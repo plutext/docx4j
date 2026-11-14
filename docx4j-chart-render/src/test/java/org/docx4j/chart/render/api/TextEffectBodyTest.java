@@ -201,4 +201,48 @@ public class TextEffectBodyTest {
 		WordArtRenderer.Body c = WordArtRenderer.drawBody(run(circle), glyphs(), 24, FRAME, FRAME, null, false, theme(), false);
 		assertFalse(areas(c.getDrawing(), "wordart.fill").get(0).getGradient().isRectangular());
 	}
+
+	// ------------------------------------------------------------------ 3-D (CR-083 phase 6)
+
+	private static final String BEVEL = "<w14:props3d w14:extrusionH=\"57150\" w14:contourW=\"0\" w14:prstMaterial=\"warmMatte\">"
+			+ "<w14:bevelT w14:w=\"38100\" w14:h=\"38100\" w14:prst=\"circle\"/></w14:props3d>";
+
+	/**
+	 * A run with a bevel: its glyphs one 3-D picture from the front, which counts as their being drawn (the fork then
+	 * writes the text invisibly, which Word's PDF drops: wb60); its decorations in it
+	 */
+	@Test
+	public void aBevelledRunIsOnePictureOfItsGlyphs() throws Exception {
+		List<Shape> underline = Collections.<Shape>singletonList(new Rectangle2D.Double(0, 2, 28, 1.5));
+		WordArtRenderer.Body b = WordArtRenderer.drawBody(run(BEVEL), glyphs(), null, 24, FRAME, FRAME, underline, false, theme(), false,
+				new java.util.concurrent.atomic.AtomicLongArray(2));
+		assertTrue(b.isGlyphsDrawn());
+		assertTrue(b.isDecorationsDrawn());
+		assertEquals(1, pictures(b.getDrawing()));
+		assertTrue(areas(b.getDrawing(), "wordart.fill").isEmpty());
+		Rectangle2D r = b.getBounds();
+		// the glyphs' boxes and the underline, two or three pixels more (the picture's margin, at 200 dpi 0.36 pt a pixel)
+		assertEquals(0, r.getMinX(), 1.1);
+		assertEquals(-17, r.getMinY(), 1.1);
+		assertEquals(28, r.getMaxX(), 1.1);
+		assertEquals(3.5, r.getMaxY(), 1.1);
+	}
+
+	/** Past the conversion's budget a bevelled run is drawn as text, its 3-D reported (D29) */
+	@Test
+	public void pastTheBudgetARunIsFlat() throws Exception {
+		java.util.concurrent.atomic.AtomicLongArray spent = new java.util.concurrent.atomic.AtomicLongArray(2);
+		spent.set(0, WordArtRenderer.MAX_BODY_3D_PICTURES);
+		WordArtRenderer.Body b = WordArtRenderer.drawBody(run(BEVEL), glyphs(), null, 24, FRAME, FRAME, Collections.<Shape>emptyList(), false,
+				theme(), false, spent);
+		assertFalse(b.isGlyphsDrawn());
+		assertEquals(0, pictures(b.getDrawing()));
+		assertTrue(b.getProblems().contains(WordArtText.FLAT_3D));
+		assertTrue(b.getProblems().contains(WordArtText.OVER_LIMIT));
+		// with an outline it is still the outline's paths, flat
+		WordArtRenderer.Body o = WordArtRenderer.drawBody(run(OUTLINE + BEVEL), glyphs(), null, 24, FRAME, FRAME,
+				Collections.<Shape>emptyList(), false, theme(), false, spent);
+		assertTrue(o.isGlyphsDrawn());
+		assertFalse(areas(o.getDrawing(), "wordart.fill").isEmpty());
+	}
 }

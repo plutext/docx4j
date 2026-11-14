@@ -823,4 +823,288 @@ public class WordArtRendererTest {
 		WordArtRenderer.Drawn w = draw(para(run(g90, "wave")), fixed("textInflate"));
 		assertNull(areas(w, "wordart.fill").get(0).getGradientFrame());
 	}
+
+	// ------------------------------------------------------------------ 3-D (phase 6)
+
+	private static final String GOLD = "<w14:textFill><w14:solidFill><w14:srgbClr w14:val=\"FFC000\"/></w14:solidFill></w14:textFill>";
+
+	/** Word's Bevel's run: circle 3 pt, 4.5 pt deep, warmMatte (wa60-01) */
+	private static final String BEVEL = "<w14:props3d w14:extrusionH=\"57150\" w14:contourW=\"0\" w14:prstMaterial=\"warmMatte\">"
+			+ "<w14:bevelT w14:w=\"38100\" w14:h=\"38100\" w14:prst=\"circle\"/></w14:props3d>";
+
+	/** Word's "no 3-D", as numbering levels carry it (the corpora's six documents) */
+	private static final String NOTHING = "<w14:scene3d><w14:camera w14:prst=\"orthographicFront\"/><w14:lightRig w14:rig=\"threePt\" w14:dir=\"t\">"
+			+ "<w14:rot w14:lat=\"0\" w14:lon=\"0\" w14:rev=\"0\"/></w14:lightRig></w14:scene3d>"
+			+ "<w14:props3d w14:extrusionH=\"0\" w14:contourW=\"0\" w14:prstMaterial=\"none\"/>";
+
+	private static String scene(String camera) {
+		return "<a:scene3d><a:camera prst=\"" + camera + "\"/><a:lightRig rig=\"threePt\" dir=\"t\"/></a:scene3d>";
+	}
+
+	/** Word's form with this warp and these body 3-D properties after its autofit */
+	private static String wordForm3d(String warp, String threeD) {
+		return wordForm(warp).replace("<a:spAutoFit/>", "<a:spAutoFit/>" + threeD);
+	}
+
+	private static List<Drawing.Picture> pictures(WordArtRenderer.Drawn d) {
+		List<Drawing.Picture> out = new ArrayList<Drawing.Picture>();
+		for (Object o : d.getDrawing().getItems()) if (o instanceof Drawing.Picture) out.add((Drawing.Picture) o);
+		return out;
+	}
+
+	/** The body's camera and the runs' bevel: the whole text one picture, its glyphs' paint in it, its text invisible */
+	@Test
+	public void theBodysCameraMakesOnePicture() throws Exception {
+		WordArtRenderer.Drawn d = draw(para(run(GOLD + BEVEL, "WordArt")), wordForm3d("textNoShape", scene("isometricLeftDown")));
+		assertEquals(1, pictures(d).size());
+		assertTrue(areas(d, "wordart.fill").isEmpty());
+		assertEquals("none", texts(d).get(0).getAttribute("fill"));
+		assertFalse(d.getProblems().toString(), d.getProblems().contains(WordArtText.FLAT_3D));
+	}
+
+	/** Text with no w14:props3d under the body's camera is projected flat and unlit: its fill's colour exactly (wa60-09) */
+	@Test
+	public void textWithout3dUnderTheCameraIsUnlit() throws Exception {
+		WordArtRenderer.Drawn d = draw(para(run(GOLD, "WordArt")), wordForm3d("textNoShape", scene("isometricOffAxis1Right")
+				+ "<a:sp3d extrusionH=\"57150\"><a:bevelT w=\"38100\" h=\"38100\"/></a:sp3d>"));
+		List<Drawing.Picture> ps = pictures(d);
+		assertEquals(1, ps.size());
+		java.awt.image.BufferedImage im = ps.get(0).getImage();
+		int opaque = 0;
+		for (int y = 0; y < im.getHeight(); y++) {
+			for (int x = 0; x < im.getWidth(); x++) {
+				int c = im.getRGB(x, y);
+				if ((c >>> 24) < 255) continue;
+				opaque++;
+				// the fill, to the compositing's rounding (Word's own: 254 to 255, 190 to 192, 0)
+				assertTrue(Integer.toHexString(c), Math.abs(((c >> 16) & 255) - 0xFF) <= 2 && Math.abs(((c >> 8) & 255) - 0xC0) <= 2 && (c & 255) <= 2);
+			}
+		}
+		assertTrue(opaque > 1000);
+	}
+
+	/**
+	 * Text stands on its plane, its back there and its face its thickness in front (Word's wa60-04 against wa60-03, the
+	 * same text under isometricLeftDown with and without 7.5 pt of depth and bevel: its ink 3.9 pt further left and 2.1
+	 * pt further down, its right side where it was; were its face at the plane, its depth behind, it would reach right
+	 * and up instead)
+	 */
+	@Test
+	public void textStandsOnItsPlane() throws Exception {
+		Rectangle2D flat = pictures(draw(para(run(GOLD, "WordArt")), wordForm3d("textNoShape", scene("isometricLeftDown")))).get(0).getInto();
+		Rectangle2D deep = pictures(draw(para(run(GOLD + BEVEL, "WordArt")), wordForm3d("textNoShape", scene("isometricLeftDown")))).get(0).getInto();
+		// the face in front, moved left and down; the back where the flat text is
+		assertEquals(flat.getMinX() - 3.9, deep.getMinX(), 0.8);
+		assertEquals(flat.getMaxY() + 2.1, deep.getMaxY(), 0.8);
+		assertEquals(flat.getMaxX(), deep.getMaxX(), 0.8);
+	}
+
+	/** A run's bevel with no body scene, unwarped: its glyphs a picture from the front (wa60-05; wa60-08's camera ignored) */
+	@Test
+	public void aRunsBevelIsDrawnFromTheFront() throws Exception {
+		String camera = "<w14:scene3d><w14:camera w14:prst=\"isometricOffAxis1Right\"/><w14:lightRig w14:rig=\"threePt\" w14:dir=\"t\"/></w14:scene3d>";
+		WordArtRenderer.Drawn front = draw(para(run(GOLD + BEVEL, "WordArt")), wordForm("textNoShape"));
+		WordArtRenderer.Drawn turned = draw(para(run(GOLD + camera + BEVEL, "WordArt")), wordForm("textNoShape"));
+		assertEquals(1, pictures(front).size());
+		assertTrue(areas(front, "wordart.fill").isEmpty());
+		assertEquals("none", texts(front).get(0).getAttribute("fill"));
+		Rectangle2D a = pictures(front).get(0).getInto(), b = pictures(turned).get(0).getInto();
+		assertEquals(a, b);
+	}
+
+	/** A run's bevel on warped text with no body scene is flat, as Word draws it (wa60-11), and not reported */
+	@Test
+	public void aRunsBevelOnWarpedTextIsFlat() throws Exception {
+		WordArtRenderer.Drawn d = draw(para(run(GOLD + BEVEL, "WordArt")), wordForm("textArchUp"));
+		assertTrue(pictures(d).isEmpty());
+		assertFalse(areas(d, "wordart.fill").isEmpty());
+		assertFalse(d.getProblems().contains(WordArtText.FLAT_3D));
+		// with the body's scene, front, it is bevelled (wg11-05)
+		WordArtRenderer.Drawn s = draw(para(run(GOLD + BEVEL, "WordArt")), wordForm3d("textArchUp", scene("orthographicFront")));
+		assertEquals(1, pictures(s).size());
+	}
+
+	/** Word's "no 3-D" and a w14:scene3d alone draw nothing: the run stays text, and isn't a body effect */
+	@Test
+	public void noThreeDIsText() throws Exception {
+		WordArtRenderer.Drawn d = draw(para(run(GOLD + NOTHING, "WordArt")), wordForm("textNoShape"));
+		assertTrue(pictures(d).isEmpty());
+		assertEquals("#FFC000", texts(d).get(0).getAttribute("fill").toUpperCase(java.util.Locale.ROOT));
+		WordArtText art = read(para(run(NOTHING, "WordArt")), wordForm("textNoShape"));
+		assertNull(art.getParagraphs().get(0).getRuns().get(0).getShape3D());
+		assertNull(art.getWholeScene());
+		org.docx4j.wml.RPr rPr = (org.docx4j.wml.RPr) XmlUtils.unmarshalString("<w:rPr " + NS + ">" + NOTHING + "</w:rPr>");
+		assertFalse(WordArtText.hasBodyEffect(rPr));
+		org.docx4j.wml.RPr bevel = (org.docx4j.wml.RPr) XmlUtils.unmarshalString("<w:rPr " + NS + ">" + BEVEL + "</w:rPr>");
+		assertTrue(WordArtText.hasBodyEffect(bevel));
+		assertNotNull(TextEffects.shape3d(bevel.getProps3D()));
+		assertEquals(57150, TextEffects.shape3d(bevel.getProps3D()).getExtrusionH());
+	}
+
+	/** a:flatTx keeps the text flat and real under the body's camera (wa60-10) */
+	@Test
+	public void flatTextStaysText() throws Exception {
+		WordArtRenderer.Drawn d = draw(para(run(GOLD, "WordArt")), wordForm3d("textNoShape", scene("perspectiveRelaxed") + "<a:flatTx/>"));
+		assertTrue(pictures(d).isEmpty());
+		assertEquals("#FFC000", texts(d).get(0).getAttribute("fill").toUpperCase(java.util.Locale.ROOT));
+	}
+
+	// ------------------------------------------------------------------ 3-D: round cr083-phase6
+
+	private static final String CONTOUR = "<w14:props3d w14:contourW=\"38100\" w14:prstMaterial=\"warmMatte\">"
+			+ "<w14:contourClr><w14:srgbClr w14:val=\"FF0000\"/></w14:contourClr></w14:props3d>";
+
+	private static String rig(String rig) {
+		return "<w14:scene3d><w14:camera w14:prst=\"orthographicFront\"/><w14:lightRig w14:rig=\"" + rig + "\" w14:dir=\"t\">"
+				+ "<w14:rot w14:lat=\"0\" w14:lon=\"0\" w14:rev=\"0\"/></w14:lightRig></w14:scene3d>";
+	}
+
+	private static WordArtRenderer.Drawn drawBody(String body) throws Exception {
+		WordprocessingMLPackage pkg = pkg(body);
+		WordArtText art = WordArtText.of(shape(pkg), pkg);
+		assertNotNull(art);
+		return WordArtRenderer.draw(art, ChartFonts.of(pkg.getMainDocumentPart()), ThemeColors.of(pkg), 3657600, 1828800, null);
+	}
+
+	private static int opaque(Drawing.Picture p) {
+		java.awt.image.BufferedImage im = p.getImage();
+		int n = 0;
+		for (int y = 0; y < im.getHeight(); y++) for (int x = 0; x < im.getWidth(); x++) if ((im.getRGB(x, y) >>> 24) > 127) n++;
+		return n;
+	}
+
+	/**
+	 * A contour or a material alone draws nothing, from the front or turned: the run stays text, or under the body's
+	 * camera is projected unlit (wa70-06, -07, wa73-16, wb90-02, -03)
+	 */
+	@Test
+	public void aContourAloneDrawsNothing() throws Exception {
+		WordArtRenderer.Drawn d = draw(para(run(GOLD + CONTOUR, "WordArt")), wordForm("textNoShape"));
+		assertTrue(pictures(d).isEmpty());
+		assertEquals("#FFC000", texts(d).get(0).getAttribute("fill").toUpperCase(java.util.Locale.ROOT));
+		org.docx4j.wml.RPr rPr = (org.docx4j.wml.RPr) XmlUtils.unmarshalString("<w:rPr " + NS + ">" + CONTOUR + "</w:rPr>");
+		assertFalse(WordArtText.hasBodyEffect(rPr));
+		WordArtRenderer.Drawn turned = draw(para(run(GOLD + CONTOUR, "WordArt")), wordForm3d("textNoShape", scene("isometricLeftDown")));
+		java.awt.image.BufferedImage im = pictures(turned).get(0).getImage();
+		for (int y = 0; y < im.getHeight(); y++) {
+			for (int x = 0; x < im.getWidth(); x++) {
+				int c = im.getRGB(x, y);
+				if ((c >>> 24) == 255) assertTrue(Integer.toHexString(c), Math.abs(((c >> 16) & 255) - 0xFF) <= 2 && Math.abs(((c >> 8) & 255) - 0xC0) <= 2);
+			}
+		}
+	}
+
+	/**
+	 * A run's w14:scene3d alone lights its face, a picture (wa70-08, wb90-04: harsh); Word's default rig alone is kept as
+	 * text, its face within 7/255 of the fill (wa70-05, wb90-01; D30)
+	 */
+	@Test
+	public void aRunsRigAloneLightsItsFace() throws Exception {
+		WordArtRenderer.Drawn harsh = draw(para(run(GOLD + rig("harsh"), "WordArt")), wordForm("textNoShape"));
+		assertEquals(1, pictures(harsh).size());
+		assertEquals("none", texts(harsh).get(0).getAttribute("fill"));
+		org.docx4j.wml.RPr h = (org.docx4j.wml.RPr) XmlUtils.unmarshalString("<w:rPr " + NS + ">" + rig("harsh") + "</w:rPr>");
+		assertTrue(WordArtText.hasBodyEffect(h));
+		WordArtRenderer.Drawn threePt = draw(para(run(GOLD + rig("threePt"), "WordArt")), wordForm("textNoShape"));
+		assertTrue(pictures(threePt).isEmpty());
+		org.docx4j.wml.RPr t = (org.docx4j.wml.RPr) XmlUtils.unmarshalString("<w:rPr " + NS + ">" + rig("threePt") + "</w:rPr>");
+		assertFalse(WordArtText.hasBodyEffect(t));
+	}
+
+	/** a:flatTx: the runs' bevel isn't drawn either (wa70-12) */
+	@Test
+	public void flatTextDropsTheRunsBevel() throws Exception {
+		WordArtRenderer.Drawn d = draw(para(run(GOLD + BEVEL, "WordArt")), wordForm3d("textNoShape", scene("isometricLeftDown") + "<a:flatTx/>"));
+		assertTrue(pictures(d).isEmpty());
+	}
+
+	/** Under the body's front camera, a run with no 3-D stays text beside a bevelled one in the picture (wa70-13) */
+	@Test
+	public void fromTheFrontARunWithout3dStaysText() throws Exception {
+		WordArtRenderer.Drawn d = draw(para(run(GOLD + NOTHING, "Word") + run(GOLD + BEVEL, "Art")), wordForm3d("textNoShape", scene("orthographicFront")));
+		assertEquals(1, pictures(d).size());
+		boolean word = false, art = false;
+		for (Element e : texts(d)) {
+			if (e.getTextContent().contains("Word")) word = "#FFC000".equalsIgnoreCase(e.getAttribute("fill"));
+			if (e.getTextContent().contains("Art")) art = "none".equals(e.getAttribute("fill"));
+		}
+		assertTrue("Word visible", word);
+		assertTrue("Art invisible", art);
+		// the picture is Art's alone
+		WordArtRenderer.Drawn both = draw(para(run(GOLD + BEVEL, "Word") + run(GOLD + BEVEL, "Art")), wordForm3d("textNoShape", scene("orthographicFront")));
+		assertTrue(opaque(pictures(d).get(0)) < 0.6 * opaque(pictures(both).get(0)));
+	}
+
+	/** A text box with a turning body scene, wrap square and fixed, is drawn as WordArt (wa72-01) */
+	@Test
+	public void aTextBoxWithTheBodysCameraIsWordArt() throws Exception {
+		String box = fixed(null).replace("<a:noAutofit/>", "<a:noAutofit/>" + scene("isometricLeftDown"));
+		assertNotNull(read(para(run(GOLD, "WordArt")), box));
+		assertEquals(1, pictures(draw(para(run(GOLD, "WordArt")), box)).size());
+		assertNull(read(para(run(GOLD, "WordArt")), fixed(null)));
+	}
+
+	/** A back bevel is behind the plane: the face where the front bevel and depth alone put it (wa72-17) */
+	@Test
+	public void aBackBevelIsBehindThePlane() throws Exception {
+		String back = BEVEL.replace("</w14:props3d>", "<w14:bevelB w14:w=\"76200\" w14:h=\"76200\" w14:prst=\"circle\"/></w14:props3d>");
+		Rectangle2D front = pictures(draw(para(run(GOLD + BEVEL, "WordArt")), wordForm3d("textNoShape", scene("isometricLeftDown")))).get(0).getInto();
+		Rectangle2D both = pictures(draw(para(run(GOLD + back, "WordArt")), wordForm3d("textNoShape", scene("isometricLeftDown")))).get(0).getInto();
+		// the face (left and bottom under isometricLeftDown) unmoved; the back bevel reaches further back (right)
+		assertEquals(front.getMinX(), both.getMinX(), 0.6);
+		assertTrue(both.getMaxX() > front.getMaxX() + 1);
+	}
+
+	/** A flipped box's 3-D picture isn't mirrored: Word's is the unflipped box's (wa72-13) */
+	@Test
+	public void aFlippedBoxsPictureIsntMirrored() throws Exception {
+		String plain = anchor(para(run(GOLD + BEVEL, "WordArt")), wordForm3d("textNoShape", scene("isometricLeftDown")));
+		Drawing.Picture a = pictures(drawBody(plain)).get(0), b = pictures(drawBody(plain.replace("<a:xfrm>", "<a:xfrm flipH=\"1\">"))).get(0);
+		assertEquals(a.getInto().getWidth(), b.getInto().getWidth(), 0.01);
+		java.awt.image.BufferedImage x = a.getImage(), y = b.getImage();
+		assertEquals(x.getWidth(), y.getWidth());
+		int same = 0, all = 0;
+		for (int j = 0; j < x.getHeight(); j++) {
+			for (int i = 0; i < x.getWidth(); i++) {
+				if ((x.getRGB(i, j) >>> 24) < 128) continue;
+				all++;
+				if (Math.abs((x.getRGB(i, j) >>> 24) - (y.getRGB(i, j) >>> 24)) < 32) same++;
+			}
+		}
+		assertTrue(same + " of " + all, same > 0.95 * all);
+	}
+
+	/** A transparent fill: the picture drawn opaque, then all of it at the fill's alpha, nothing seen through (wa73-14) */
+	@Test
+	public void aTransparentFillFadesThePicture() throws Exception {
+		String gold60 = "<w14:textFill><w14:solidFill><w14:srgbClr w14:val=\"FFC000\"><w14:alpha w14:val=\"40000\"/></w14:srgbClr></w14:solidFill></w14:textFill>";
+		for (String body : new String[] { wordForm("textNoShape"), wordForm3d("textNoShape", scene("isometricLeftDown")) }) {
+			java.awt.image.BufferedImage im = pictures(draw(para(run(gold60 + BEVEL, "WordArt")), body)).get(0).getImage();
+			int max = 0;
+			for (int y = 0; y < im.getHeight(); y++) for (int x = 0; x < im.getWidth(); x++) max = Math.max(max, im.getRGB(x, y) >>> 24);
+			assertEquals(153, max, 2);
+		}
+	}
+
+	/** Past the whole picture's limit, the text is drawn flat, as reported, not as front pictures */
+	@Test
+	public void pastTheLimitTheTextIsFlat() throws Exception {
+		String huge = "<w:r><w:rPr><w:sz w:val=\"3000\"/>" + GOLD + BEVEL + "</w:rPr><w:t>WW</w:t></w:r>";
+		WordArtRenderer.Drawn d = draw(para(huge), wordForm3d("textNoShape", scene("isometricLeftDown")));
+		assertTrue(pictures(d).isEmpty());
+		assertTrue(d.getProblems().toString(), d.getProblems().contains(WordArtText.FLAT_3D));
+		assertTrue(d.getProblems().toString(), d.getProblems().contains(WordArtText.OVER_LIMIT));
+		assertEquals("#FFC000", texts(d).get(0).getAttribute("fill").toUpperCase(java.util.Locale.ROOT));
+	}
+
+	/** Hollow text under 3-D is a solid of its glyphs, its face the outline's colour (wa71-24, wa73-03) */
+	@Test
+	public void hollowTextIsASolid() throws Exception {
+		String hollow = "<w14:textFill><w14:noFill/></w14:textFill>";
+		Drawing.Picture solid = pictures(draw(para(run(GOLD + BEVEL, "WordArt")), wordForm("textNoShape"))).get(0);
+		Drawing.Picture h = pictures(draw(para(run(OUTLINE + hollow + BEVEL, "WordArt")), wordForm("textNoShape"))).get(0);
+		// the glyphs' own outline, not widened by the stroke, and filled
+		assertEquals(opaque(solid), opaque(h), opaque(solid) * 0.03);
+		assertEquals(solid.getInto().getWidth(), h.getInto().getWidth(), 0.6);
+	}
 }

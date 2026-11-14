@@ -73,6 +73,34 @@ Phase 5 closed 2026-11-14 (Jason: "close phase 5"); the rest go to phase 7's gap
 Phase 4b started and closed the same day (Jason: "commit and close phase 4b"), with the fork's fop/CR-045 (merged to
 2.12-docx4j.2 at 5beea3b2d, unreleased): a shape positioned relative to the margin is placed against the body as laid
 out, as Word places it (the round cr083-phase4b-margin); wv47-14 0.05 pt from Word's; gates b494 to b496 0 movers.
+Phase 6 designed the same day (Jason: "design Phase 6 (3-D WordArt) then have fable review the design";
+`CR-083-notes/phase6-findings.md`): phase 0's 3-D probes read again (the body's camera turns the whole text as one
+picture, on a frame the box's width by its text rectangle's height; the bevel, depth and material are the runs'
+`w14:props3d`, the body's `a:sp3d` drawing nothing; a run's `w14:props3d` without a turning body camera only on
+unwarped text and always from the front; no text in Word's PDF), D25 to D29 proposed, a round of about 90 probes.
+Reviewed the same day by a Claude Fable 5.1 subagent, its 31 findings all adopted (Jason: "you may adopt fable's
+suggestions"; findings §6): the body's `a:sp3d` had been read from the picture's box, not its colours.
+Step 1 built the same day (Jason: "commence implementation"; findings §7): the whole text one `Scene3D` picture of
+parts under the body's scene, a run's front picture, body text through the fork's painter, HTML reported; found on the
+way that text stands on its plane and that a front body scene bevels warped text; phase 0's pictures within 0.6 pt
+but Follow Path's, colours within 4.3/255 but bevels wider than half the stroke (to 40/255, the round's); gate b497 0
+movers. The round `cr083-phase6` (92 probes) staged.
+The round ran 2026-11-15 and was read the same day (findings §8): the run's 3-D wins over the body's `a:sp3d`; a
+contour or a material alone draws nothing; a run's rig alone lights its face (Word's default rig kept as text, D30);
+the run's rig is read; `a:flatTx` draws no run's 3-D; from the front, runs with no 3-D stay text; a text box with the
+body's scene is WordArt; a back bevel is behind the plane; a flipped box's picture isn't mirrored; the glyphs' own
+outline is the solid. Three faults in a glyph's bevel fixed (its edge and its crease lit as flat, a grid too coarse):
+the bevel probes' colour error, placement apart, 7.5 to 25 down to 3 to 11.5/255; body bevels 16 to 37 down to 6 to
+12. Gate b498 0 movers. Open: harsh's face, the presets' tables on glyphs, the turned frames' colour.
+That reading reviewed the same day by a Claude Fable 5.1 subagent (Jason: "have fable review the work and suggest next
+steps", then "execute the suggested next steps"; findings §9):
+- a transparent fill's 3-D, which had been drawn opaque, now faded to the fill's alpha;
+- the colour measure made stricter (section 8.3's table restated: 33 of 76 lit pictures within 9/255);
+- a whole picture past its limit drawn flat, as it is reported;
+- HTML reports a rig alone;
+- gate b499 0 movers;
+- a second round, `cr083-phase6b` (55 probes), staged for what rested on one probe: the rigs on a flat face, outlines,
+  flips and `a:flatTx`, a contour with geometry, and transparency.
 Phases 1 and 2 reviewed by another Claude Fable 5.1 session the same day and its nine findings fixed (Jason: "fix all 9 as
 suggested"; phase 1-2 findings §8): decorations drawn, a warp's points capped, empty paragraphs, gate b468 0 movers.
 Needs CR-080 phase 1 (the geometry engine evaluates the warp presets), and CR-081 phase 1
@@ -779,10 +807,58 @@ catalogue (through the portfolio).
       - in HTML (D23): an inner shadow and a reflection not drawn; a scaled or skewed shadow drawn as its plain
         offset; an outline's gradient not drawn, and its compound or dash drawn solid; each reported;
       - mode 2, kept as an option and unused.
-- **Phase 6, 3-D WordArt** (D10; needs CR-081.5).
-  - `w14:props3d` and `w14:scene3d` mapped to DrawingML's `sp3d` and `scene3d`, and drawn with CR-081's 3-D.
-    Until then, phases 1 to 3 draw such text flat, with its fill, outline and effects, and report it (D9).
-  - **Gate:** the 3-D probes within the tolerance CR-081.5 sets.
+- **Phase 6, 3-D WordArt** (D10; needs CR-081.5, done).
+  - As first written: `w14:props3d` and `w14:scene3d` mapped to DrawingML's `sp3d` and `scene3d`, and drawn with
+    CR-081's 3-D. Until then, phases 1 to 3 draw such text flat, with its fill, outline and effects, and report it (D9).
+  - **Designed 2026-11-14** (Jason: "design Phase 6 (3-D WordArt) then have fable review the design";
+    `CR-083-notes/phase6-findings.md`), and reviewed the same day by a Claude Fable 5.1 subagent, its 31 findings
+    adopted (findings §6). Phase 0's 3-D probes read again (findings §1):
+    - the body's `a:scene3d` gives the camera and the light rig: a turning camera makes the whole text one picture,
+      its frame the box's width by its text rectangle's height, turned about its centre, the warped glyphs included;
+      `a:flatTx` keeps it unturned;
+    - the runs' `w14:props3d` give the bevel, depth, contour and material; the body's `a:sp3d` draws nothing (wa60-09:
+      the fill, unlit and flat); a run without `w14:props3d` under the camera is projected flat and unlit;
+    - without a turning body camera a run's `w14:props3d` is drawn only on unwarped text, always from the front:
+      `w14:scene3d`'s camera is never applied; a picture for each run, of its ink; Word's default run rig is threePt;
+    - Word's PDF has no text for either, on WordArt or in body text;
+    - the corpora's six documents with w14 3-D all have Word's "no 3-D" form (or `w14:scene3d` alone), which must
+      stay text.
+  - What docx4j draws (D25 to D29, proposed):
+    - WordArt under a turning body camera: one `Scene3D` picture of parts, the runs grouped by their `w14:props3d`
+      (none drawn flat and unlit), one z-buffer; the frame Word's; the runs' effects in its plane; the text kept
+      invisibly (D26);
+    - from the front (flat WordArt, body text through phase 5's painter, the text in mode 3): each run's part on a
+      line, its glyph paint replaced by a `Scene3D` picture, its flat effect pictures left as they are;
+    - HTML: WordArt's picture in its SVG; body text's 3-D reported (D27);
+    - VML `o:extrusion` stays flat and reported (D28); a budget by pixels and pictures (D29).
+  - The round `cr083-phase6` (about 90 probes in five files, findings §3), the bevel on the runs: which source wins,
+    whether `w14:scene3d`'s rig is read, what "draws nothing" is, `a:flatTx` with a bevel, the bevel on glyphs (width,
+    height, small sizes), the frame under each camera and box, the turned box, runs with different bevels under one
+    camera, the paint and effects in the picture, runs and lines, body text.
+  - **Step 1 built 2026-11-14** (Jason: "commence implementation"; findings §7): `Scene3D` parts in one z-buffer (CR-081's
+    call unchanged), an unlit part, a text part's distance from its outline's segments (planar facets); the whole text
+    one picture under the body's scene, the text standing on its plane; a run's front picture; body text through the
+    painter, its text in mode 3, the conversion's budget; HTML's `TextThreeD`. Against phase 0's pictures: ink boxes
+    within 0.6 pt but Follow Path's 0.81, colours within 4.3/255 but where a bevel is wider than half the stroke (12 to
+    41/255). Gate b497: 0 movers; the six "no 3-D" documents carry no text-effect id. The round staged (92 probes).
+  - **Round read 2026-11-15** (findings §8), and the code matched: the rules in D25's revision below and D30; a glyph's
+    bevel lit at each cell's corners on their own slopes (its edge and its crease had been lit as flat) on a grid of
+    two cells a pixel. Placement within 0.60 pt but four layout cases; colour, placement apart, 28 of 76 lit pictures
+    within 9/255 and 8 more within 9.7. Gate b498: 0 movers, the corpora's text-effect ids unchanged. Open (findings
+    §8.4): harsh's lit face (0.55 of the fill in Word, 0.83 in CR-081's fit), the presets' shading tables on glyphs,
+    the turned frames' colour (11 to 17), small text, a shape's own 3-D carrying its text.
+  - **Reviewed 2026-11-15** by a Claude Fable 5.1 subagent (findings §9). It found:
+    - a transparent fill's 3-D drawn opaque (wa73-14), now faded to its alpha;
+    - the colour measure's coverage too loose, now 95%: 33 of 76 lit pictures within 9/255;
+    - a whole picture past its limit drawn as front pictures yet reported flat, now drawn flat;
+    - HTML not reporting a rig alone;
+    - a gradient outline's hollow face.
+
+    Gate b499: 0 movers. The second round `cr083-phase6b` (55 probes in six files, findings §9.4) staged.
+  - **Gate:** each picture's ink box within 0.60 pt of Word's, the 0.5-alpha crossings' 95th percentile within 0.60 pt
+    of the other's boundary both ways, the colour where both are opaque, each glyph fitted to its place, within 9/255
+    mean a probe per size class (CR-081.5's tolerances, adapted to glyphs by the review and the round: findings §8.5);
+    the corpora unmoved, with no new text-effect id in the six documents (findings §4).
 - **Phase 7, the gap report** (D9).
   - Every WordArt in the probes and a load-survey sample (through the portfolio) is rendered. Each one not drawn as
     Word draws it is listed with its reason.
@@ -801,6 +877,9 @@ catalogue (through the portfolio).
   tagged-PDF work, if any, has to place it in the structure. Noted, not solved here.
 - **Line breaking.** WordArt text is laid out by this CR's line layout, not by FOP. A long WordArt that Word wraps
   inside a narrow box may break differently. Phase 0's two-line probes measure it.
+- **Text boxes with a turning camera** (phase 6): a text box whose body has a turning `a:scene3d` is drawn as WordArt,
+  whatever its wrap, so a multi-paragraph text box with a camera goes through this CR's line layout, not FOP's
+  (wa72-01: 0.90 pt off at one line). The fidelity corpora have none; the load survey would count them.
 
 ## 8. Decisions (owner: Jason; recommendations)
 
@@ -1025,6 +1104,61 @@ Proposed with phase 5's design, 2026-11-14 (phase 5 findings §1, §2):
   today. Shapes' after the round's three shape probes. A VML `colors` list with the default method keeps phase 4's
   curve between its colours (unmeasured).
 
+Proposed with phase 6's design, 2026-11-14 (phase 6 findings §1, §2); D30 with its round, 2026-11-15 (findings §8.1):
+
+- **D25. Which 3-D Word draws, and from where.** On WordArt the body's `a:scene3d` gives the camera and the light
+  rig: with a turning camera (`Scene3D.turnsText`'s rule), or a run's `w14:props3d` that draws something, it makes the
+  whole text one 3-D drawing, its frame the box's width by its text rectangle's height, turned about its centre, the
+  warped glyphs included, the text standing on its plane (its back there, its thickness in front: wa60-04);
+  `a:flatTx` keeps it unturned.
+  The runs' `w14:props3d` give the bevel, depth, contour and material, the body's `a:sp3d` nothing (wa60-09 and -12:
+  the fill, unlit and flat), and a run without `w14:props3d` under the camera is projected flat and unlit; runs with
+  different 3-D are parts of one picture with one z-buffer. Without the body's scene, a run's `w14:props3d` is
+  drawn on unwarped text only (flat WordArt, body text), each run's part on a line its own picture, from the front, lit
+  by the body's rig or else Word's run default (threePt from t): Word never applies `w14:scene3d`'s camera (wa60-08
+  and wb60-04 are the same picture objects as their front controls). A run's 3-D with no bevel, no depth and no
+  contour, or a `w14:scene3d` alone, draws nothing and stays text (the corpora's six documents). Where the body's
+  `a:sp3d` and a run's `w14:props3d` differ, the body's `a:sp3d` from the front, `a:flatTx` with a run's bevel, whether
+  `w14:scene3d`'s light rig is read, and whether a material alone lights the face: as the round finds.
+  Recommendation: as Word measures. It replaces phase 6's first reading (`w14:scene3d` mapped as DrawingML's scene).
+  **Revised 2026-11-14 by the design's review** (finding 1; Jason: "you may adopt fable's suggestions"): the design
+  had taken the bevel and depth from the body's `a:sp3d`, reading wa60-09's picture box and not its colours. **And by
+  step 1** (findings §7.2): a front body scene makes the whole text one picture where a run has 3-D (wg11-05, wg12-05:
+  warped and bevelled; wa60-11, with no body scene, flat), and the text stands on its plane. **And by the round**
+  (findings §8.1): the run's `w14:props3d` wins over the body's `a:sp3d`; a contour or a material alone draws nothing,
+  turned or not (the run projected unlit); a run's `w14:scene3d` alone lights its face, and its light rig is read
+  (D30); `a:flatTx` draws no run's 3-D; from the front, runs with no 3-D stay text, out of the picture; a text box with
+  the body's scene is drawn as WordArt, whatever its wrap; a back bevel is behind the plane; the box's flips don't
+  mirror the picture; the glyphs' own outline is the solid, an outline painted on its face, hollow text filled in the
+  outline's colour.
+- **D30. Word's default rig alone stays text.** Word draws a run whose `w14:scene3d` lights a face with no bevel or
+  depth as a picture, Word's "no 3-D" form included (round cr083-phase6, wa70-05, wb90-01). Under its default rig
+  (threePt from t, unturned) that face is the fill within 7/255 (199 for 192; up to 9 on a channel near 245, clamped
+  at 255), and the form is what the corpora's six
+  documents carry on numbering levels, and 6251 on its hyperlinks: drawing it would turn their numbers and links into
+  pictures for a difference no reader sees. Any other rig is drawn (wa70-08, harsh: 141 for 255). Alternative: as
+  Word, every such run a picture (the six documents' numbers and 6251's links). Recommendation: keep it text.
+- **D26. 3-D text kept invisibly.** Word's PDF has no text for 3-D WordArt or 3-D body runs. D10 keeps WordArt's
+  invisibly; the same for body runs, the fork writing a 3-D run's text in mode 3 under its picture, as phase 5's glyph
+  paths. Every run of a 3-D WordArt is painted as glyph paths (a picture can't hold SVG text), its spans invisible in
+  PDF and HTML alike. Under a turned camera the invisible text is at its flat place, where search highlights it: FO
+  can't turn text in 3-D. Recommendation: yes.
+- **D27. HTML.** WordArt's 3-D picture in its inline SVG, as the PDF's. Body text's 3-D has no CSS: the run stays text
+  in its fill's colour, its other effects as D23, and `render.wordart.body_effect` is reported, as D23's other gaps
+  are; a picture per run would lose the text's flow and selection. Recommendation: yes.
+- **D28. VML `o:extrusion`**: flat and reported (`render.wordart.flat_3d`), listed by phase 7. VML 3-D is its own
+  model (viewpoint, skew, its own lighting and metal), Word has written none since 2007, no corpus document or probe
+  has one, and mapping it needs a round and a fit of its own. Alternative: map it now, from a round of VML extrusions.
+  Recommendation: flat and reported; a later CR if the load survey finds it.
+- **D29. A budget for 3-D pictures**, by pixels and pictures, as phase 3 caps WordArt's effect pictures: pixels bound
+  the output's size and the time together (the review measured about 0.33 microseconds a grid cell; 1,000 pictures of
+  11 pt lines about 20 s and 20 to 40 MB of PNG). Body text: past 1,000 pictures or 64 million pixels in a conversion
+  (counted by the conversion's painter), the rest drawn flat with its fill, outline and effects. WordArt: a cap of its
+  own each, as phase 3's. Either way `render.wordart.flat_3d` and `render.wordart.over_limit` are reported. (A glyph's
+  3-D grid is two cells a pixel, so its cells count four times: the body's 64 million trip first, at about 640 lines of
+  14 pt; findings §9.1.)
+  Recommendation: yes.
+
 ## 9. Out of scope
 
 `w14:ligatures`, `w14:numForm`, `w14:numSpacing`, `w14:stylisticSets` and `w14:cntxtAlts`, which are OpenType
@@ -1061,8 +1195,9 @@ Phase 0 three days; phase 1 three days (the line layout and invisible text); pha
 review: the shapetypes and the round two, the code five (the geometry source, the evaluator, the stretch, groups and
 paint, the routes), the gate one); phase 5 six days docx4j-side (revised by its design and its review: the round one,
 step 1 one, the painter and the routes three, the gate one), plus the fork's CR (fop/CR-043: about four days, its session's, each
-painter and the serializer and the subset's glyph ids included; mode 2 half a day more if the gate calls for it); phase 6 two days after
-CR-081.5; phase 7 one day; phase 8 half a day. About six weeks.
+painter and the serializer and the subset's glyph ids included; mode 2 half a day more if the gate calls for it); phase 6 five
+days (revised by its design: the round one, the code three (the body's picture, the runs' pictures, body text and
+HTML), the gate one); phase 7 one day; phase 8 half a day. About six weeks.
 
 ## 12. Specifications
 

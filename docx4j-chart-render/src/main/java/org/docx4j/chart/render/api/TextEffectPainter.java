@@ -115,6 +115,9 @@ public final class TextEffectPainter implements BiFunction<String, Map<String, O
 
 	private final Function<String, Entry> table;
 
+	/** The conversion's 3-D pictures and their grid cells so far (CR-083 phase 6, D29): the painter is one a conversion */
+	private final java.util.concurrent.atomic.AtomicLongArray budget = new java.util.concurrent.atomic.AtomicLongArray(2);
+
 	/** @param table the conversion's runs by their ids */
 	public TextEffectPainter(Function<String, Entry> table) {
 		this.table = table;
@@ -141,7 +144,7 @@ public final class TextEffectPainter implements BiFunction<String, Map<String, O
 				frame.getWidth() + extra, frame.getHeight()) : frame;
 		List<Shape> decorations = decorations(m);
 		WordArtRenderer.Body b = WordArtRenderer.drawBody(e.run, glyphs, thickening(m, glyphs, size), size, frame, gradientFrame,
-				decorations, rtl, e.theme, over);
+				decorations, rtl, e.theme, over, budget);
 		for (String p : b.getProblems()) report(p + ": a run's text effect");
 		Map<String, Object> out = new HashMap<String, Object>();
 		Document svg = b.toSvg();

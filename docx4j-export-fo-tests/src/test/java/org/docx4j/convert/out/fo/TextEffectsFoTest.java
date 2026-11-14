@@ -7,6 +7,7 @@ package org.docx4j.convert.out.fo;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -70,6 +71,30 @@ public class TextEffectsFoTest {
 		assertFalse(WordArtText.hasBodyEffect(rPr("<w14:textFill><w14:solidFill><w14:srgbClr w14:val=\"C00000\"/></w14:solidFill></w14:textFill>")));
 		assertTrue(WordArtText.hasBodyEffect(rPr("<w14:textFill><w14:solidFill><w14:srgbClr w14:val=\"C00000\">"
 				+ "<w14:alpha w14:val=\"40000\"/></w14:srgbClr></w14:solidFill></w14:textFill>")));
+	}
+
+	/**
+	 * 3-D that draws something is a body effect, without room (CR-083 phase 6); Word's "no 3-D", as numbering levels
+	 * carry it (the corpora's six documents), and a w14:scene3d alone aren't
+	 */
+	@Test
+	public void threeDIsAnEffectWithoutRoom() throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		RPr bevel = rPr("<w:sz w:val=\"28\"/><w14:props3d w14:extrusionH=\"57150\" w14:prstMaterial=\"warmMatte\">"
+				+ "<w14:bevelT w14:w=\"38100\" w14:h=\"38100\" w14:prst=\"circle\"/></w14:props3d>");
+		assertTrue(WordArtText.hasBodyEffect(bevel));
+		assertNotNull(WordArtText.bodyRun(pkg, bevel).getShape3D());
+		assertNull(TextEffectsFo.room(WordArtText.bodyRun(pkg, bevel), bevel));
+		String scene = "<w14:scene3d><w14:camera w14:prst=\"orthographicFront\"/><w14:lightRig w14:rig=\"threePt\" w14:dir=\"t\">"
+				+ "<w14:rot w14:lat=\"0\" w14:lon=\"0\" w14:rev=\"0\"/></w14:lightRig></w14:scene3d>";
+		assertFalse(WordArtText.hasBodyEffect(rPr("<w:sz w:val=\"28\"/>" + scene
+				+ "<w14:props3d w14:extrusionH=\"0\" w14:contourW=\"0\" w14:prstMaterial=\"none\"/>")));
+		assertFalse(WordArtText.hasBodyEffect(rPr("<w:sz w:val=\"28\"/>" + scene)));
+		// a bevel of no width draws nothing; nor does a contour alone (round cr083-phase6, wb90-03, -10); a rig other
+		// than Word's default lights the face alone (wb90-04)
+		assertFalse(WordArtText.hasBodyEffect(rPr("<w14:props3d><w14:bevelT w14:w=\"0\" w14:h=\"38100\"/></w14:props3d>")));
+		assertFalse(WordArtText.hasBodyEffect(rPr("<w14:props3d w14:contourW=\"38100\"/>")));
+		assertTrue(WordArtText.hasBodyEffect(rPr("<w:sz w:val=\"28\"/>" + scene.replace("threePt", "harsh"))));
 	}
 
 	/** The conversion keeps one table, which its painter reads; none where the renderer lacks the capability */

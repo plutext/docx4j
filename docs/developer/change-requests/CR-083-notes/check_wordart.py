@@ -88,6 +88,11 @@ def check(sch, docx, tmp):
             dst.writestr(n, data)
     errors += cp.check(os.path.join(sch, 'all.xsd'), staged, tmp)
     for n, x in hdrs.items():
+        # a header's w14 run effects cut out and checked with the document's, and its mc:AlternateContent read as Word
+        # reads it, as check_probes reads the document's (CR-083 phase 6: a WordArt in a header)
+        x, more = cut_w14(x)
+        blocks += more
+        x = cp.AC.sub(r'\1', x)
         f = os.path.join(tmp, 'hdr.xml')
         open(f, 'w', encoding='utf-8').write(x.replace(' mc:Ignorable="w14"', '', 1))
         r = subprocess.run(['xmllint', '--noout', '--schema', os.path.join(sch, 'all.xsd'), f], capture_output=True, text=True)

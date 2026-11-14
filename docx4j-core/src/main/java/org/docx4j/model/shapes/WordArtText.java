@@ -79,7 +79,11 @@ public final class WordArtText {
 	/** A run's shadow, glow or reflection that couldn't be drawn as Word draws it (CR-083 phase 3) */
 	public static final String EFFECT = "render.wordart.effect";
 
-	/** 3-D WordArt ({@code w14:props3d}, {@code w14:scene3d}, the bodyPr's {@code a:scene3d} or {@code a:sp3d}), drawn flat (D10) */
+	/**
+	 * 3-D drawn flat, with its fill, outline and effects: a VML WordArt's {@code o:extrusion} (D28); a 3-D picture past
+	 * the renderer's grid or its budget (D29). Since phase 6 not for what Word draws in 3-D, which is drawn so (D25), nor
+	 * for 3-D that draws nothing, nor for a warped text's {@code w14:props3d}, which Word draws flat too
+	 */
 	public static final String FLAT_3D = "render.wordart.flat_3d";
 
 	/** A warp docx4j has no definition of: the text drawn unwarped */
@@ -128,6 +132,9 @@ public final class WordArtText {
 		CTLineProperties outline;
 		boolean shadow, glow, reflection, threeD, textFill, alpha;
 		org.docx4j.dml.CTEffectList effects;
+		/** its {@code w14:props3d} as DrawingML's, where it draws something (CR-083 phase 6); its {@code w14:scene3d}'s */
+		org.docx4j.dml.CTShape3D shape3d;
+		org.docx4j.dml.CTScene3D scene3d;
 		String lang;
 		RPr rPr;
 		/** the paragraph mark of a paragraph with no runs: no text, its line's height */
@@ -248,9 +255,33 @@ public final class WordArtText {
 			return effects;
 		}
 
-		/** It has 3-D ({@code w14:props3d} or {@code w14:scene3d}) */
+		/**
+		 * It has 3-D that draws something: a {@code w14:props3d} with a bevel or depth, or a {@code w14:scene3d} lighting
+		 * its face alone ({@link WordArtText#lightsAlone}; not Word's "no 3-D" form: CR-083 phase 6 findings section 8); or a VML WordArt's
+		 * {@code o:extrusion}, which is drawn flat (D28)
+		 */
 		public boolean isThreeD() {
 			return threeD;
+		}
+
+		/**
+		 * Its {@code w14:props3d} as DrawingML's {@code a:sp3d}: its bevels, depth, contour and material (CR-083 phase 6,
+		 * D25); null where it has none, or none that draws anything ({@link WordArtText#drawsNothing(org.docx4j.w14.CTProps3D)})
+		 *
+		 * @since 17.3.7
+		 */
+		public org.docx4j.dml.CTShape3D getShape3D() {
+			return shape3d;
+		}
+
+		/**
+		 * Its {@code w14:scene3d} as DrawingML's {@code a:scene3d}, or null: Word never applies its camera (CR-083 phase 6
+		 * findings section 1.2); its light rig as the round finds
+		 *
+		 * @since 17.3.7
+		 */
+		public org.docx4j.dml.CTScene3D getScene3D() {
+			return scene3d;
 		}
 
 		/**
@@ -444,7 +475,7 @@ public final class WordArtText {
 	}
 
 	/**
-	 * The gaps found reading it (stable codes, CR-083 D9): {@link #FLAT_3D}; {@link #EFFECT} for a run whose effects
+	 * The gaps found reading it (stable codes, CR-083 D9): {@link #FLAT_3D} for VML's 3-D; {@link #EFFECT} for a run whose effects
 	 * couldn't be read; the renderer adds its own
 	 */
 	public List<String> getProblems() {
@@ -462,8 +493,11 @@ public final class WordArtText {
 				: b.getPrstTxWarp().getPrst().value();
 		boolean warped = warp != null && !"textNoShape".equals(warp);
 		boolean wordForm = "textNoShape".equals(warp) && b.getWrap() == org.docx4j.dml.STTextWrappingType.NONE;
+		// the body's 3-D scene: a text box whose camera turns its text, or whose runs' 3-D it lights, is drawn as Word
+		// draws WordArt (round cr083-phase6, wa72-01 to -03, -07: a fixed box, wrap square, under isometricLeftDown)
+		boolean scene = b != null && b.getScene3D() != null && b.getFlatTx() == null;
 		// a text box with no warp is WordArt only by a run's effects: none in its runs or its styles, and it is text
-		if (!warped && !wordForm && !mayHaveTextEffects(wsp.getTxbx().getTxbxContent(), pkg)) return null;
+		if (!warped && !wordForm && !scene && !mayHaveTextEffects(wsp.getTxbx().getTxbxContent(), pkg)) return null;
 		List<Paragraph> paragraphs = new ArrayList<Paragraph>();
 		List<String> problems = new ArrayList<String>();
 		String unread;
@@ -479,20 +513,17 @@ public final class WordArtText {
 				if (r.lineBreak || r.mark) continue;
 				any = true;
 				if (r.paint(false) != Paint.TEXT) paths = true;
-				if (r.threeD && !problems.contains(FLAT_3D)) problems.add(FLAT_3D);
 				// a shadow, glow or reflection none of which could be read: nothing drawn, its room not taken
 				if (r.hasEffect() && r.effects == null && !problems.contains(EFFECT)) problems.add(EFFECT);
 			}
 		}
-		if (!(warped || wordForm || paths) || !any) return null;
+		WordArtText art = new WordArtText(wsp, paragraphs, problems, warped);
+		if (!(warped || wordForm || paths || (scene && art.getWholeScene() != null)) || !any) return null;
 		if (unread != null) {
 			log.warn(CONTENT + ": WordArt holding " + unread + " is left as text (CR-083 D9)");
 			return null;
 		}
-		if (b != null && (b.getScene3D() != null && !is2d(b.getScene3D()) || b.getSp3D() != null) && !problems.contains(FLAT_3D)) {
-			problems.add(FLAT_3D);
-		}
-		return new WordArtText(wsp, paragraphs, problems, warped);
+		return art;
 	}
 
 	/**
@@ -541,10 +572,117 @@ public final class WordArtText {
 		return false;
 	}
 
-	/** A bodyPr scene3d that is only Word's flat default (an orthographic front camera, no turn) */
-	private static boolean is2d(org.docx4j.dml.CTScene3D s) {
-		return s.getCamera() == null || s.getCamera().getPrst() == org.docx4j.dml.STPresetCameraType.ORTHOGRAPHIC_FRONT
-				&& s.getCamera().getRot() == null;
+	/**
+	 * Whether a scene's camera turns what it shows: any camera but orthographicFront, or a turn ({@code a:rot}) that
+	 * isn't zero (as chart-render's {@code Scene3D.turnsText}; the phase 6 review, finding 11: a zero {@code a:rot} on
+	 * a front camera is flat)
+	 *
+	 * @since 17.3.7
+	 */
+	public static boolean turns(org.docx4j.dml.CTScene3D scene) {
+		org.docx4j.dml.CTCamera c = scene == null ? null : scene.getCamera();
+		if (c == null) return false;
+		if (c.getPrst() != null && c.getPrst() != org.docx4j.dml.STPresetCameraType.ORTHOGRAPHIC_FRONT) return true;
+		return c.getRot() != null && (c.getRot().getLat() != 0 || c.getRot().getLon() != 0 || c.getRot().getRev() != 0);
+	}
+
+	/**
+	 * The body's 3-D scene where it makes the whole text one 3-D drawing (CR-083 phase 6, D25; findings sections 1.1,
+	 * 7): the body has an {@code a:scene3d} and no {@code a:flatTx}, and its camera turns the text or a run has a
+	 * {@code w14:props3d} that draws something. Its camera and light rig are the drawing's, the runs' {@code w14:props3d}
+	 * its geometry, warped text included (wg11-05, wg12-05: the gallery's 3-D styles on textArchUp and textWave1, a
+	 * front camera, bevelled; where wa60-11, a run's bevel with no body scene on textArchUp, is flat). Null otherwise.
+	 *
+	 * @since 17.3.7
+	 */
+	public org.docx4j.dml.CTScene3D getWholeScene() {
+		CTTextBodyProperties b = shape == null ? null : shape.getBodyPr();
+		if (b == null || b.getFlatTx() != null || b.getScene3D() == null) return null;
+		if (turns(b.getScene3D())) return b.getScene3D();
+		for (Paragraph p : paragraphs) for (Run r : p.runs) if (r.shape3d != null) return b.getScene3D();
+		return null;
+	}
+
+	/**
+	 * Whether the body says its text is flat ({@code a:flatTx}): Word draws the runs' {@code w14:props3d} not at all, the
+	 * text flat and unturned under the body's camera (round cr083-phase6, wa70-12: a run's bevel under isometricLeftDown,
+	 * drawn as the glyphs' outlines in its fill)
+	 *
+	 * @since 17.3.7
+	 */
+	public boolean isFlatText() {
+		CTTextBodyProperties b = shape == null ? null : shape.getBodyPr();
+		return b != null && b.getFlatTx() != null;
+	}
+
+	/**
+	 * The body's 3-D scene, turning or not: its light rig lights the runs' {@code w14:props3d} (CR-083 phase 6 findings
+	 * section 1.1, wg10-10); null where it has none
+	 *
+	 * @since 17.3.7
+	 */
+	public org.docx4j.dml.CTScene3D getBodyScene() {
+		CTTextBodyProperties b = shape == null ? null : shape.getBodyPr();
+		return b == null ? null : b.getScene3D();
+	}
+
+	/**
+	 * A run's {@code w14:props3d} that Word draws no geometry of: no bevel (or one of no width or height) and no depth,
+	 * whatever its contour and material: Word's "no 3-D" form, which numbering levels and styles carry (CR-083 phase 6
+	 * findings section 1.4: the corpora's six documents), and a contour or a material alone, which Word draws nothing of,
+	 * from the front or turned (round cr083-phase6: wa70-06, -07, wa73-16, wb90-02, -03, -10). A bevel's missing width or
+	 * height is DrawingML's default, 6 pt. A {@code w14:scene3d} beside it may still light the face
+	 * ({@link #lightsAlone}).
+	 *
+	 * @since 17.3.7
+	 */
+	public static boolean drawsNothing(org.docx4j.w14.CTProps3D p) {
+		if (p == null) return true;
+		if (p.getExtrusionH() != null && p.getExtrusionH() > 0) return false;
+		for (org.docx4j.w14.CTBevel b : new org.docx4j.w14.CTBevel[] { p.getBevelT(), p.getBevelB() }) {
+			if (b == null) continue;
+			boolean w = b.getW() == null || b.getW() > 0, h = b.getH() == null || b.getH() > 0;
+			if (w && h) return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Whether a run's {@code w14:scene3d} lights its face where its {@code w14:props3d} draws no geometry: Word draws such
+	 * a run as a picture of its face lit by the scene's light rig (round cr083-phase6: wa70-08, wb90-04, a harsh rig alone,
+	 * the face 141/255 of its fill's 192), except under Word's default rig (threePt from t, unturned), which docx4j keeps
+	 * as text: Word's face there is its fill within 7/255 (wa70-05, wb90-01, Word's "no 3-D" form: 199 for 192), and the
+	 * corpora's numbering levels and hyperlinks carry it (findings section 1.4; D30, proposed)
+	 *
+	 * @since 17.3.7
+	 */
+	public static boolean lightsAlone(org.docx4j.w14.CTScene3D scene, org.docx4j.w14.CTProps3D p) {
+		if (scene == null || !drawsNothing(p)) return false;
+		org.docx4j.w14.CTLightRig rig = scene.getLightRig();
+		if (rig == null) return false;
+		boolean threePt = rig.getRig() == null || rig.getRig() == org.docx4j.w14.STLightRigType.THREE_PT;
+		boolean top = rig.getDir() == null || rig.getDir() == org.docx4j.w14.STLightRigDirection.T;
+		org.docx4j.w14.CTSphereCoords rot = rig.getRot();
+		boolean unturned = rot == null || (rot.getLat() == 0 && rot.getLon() == 0 && rot.getRev() == 0);
+		return !(threePt && top && unturned);
+	}
+
+	/**
+	 * A run's 3-D as DrawingML's {@code a:sp3d}, or null where it draws nothing: its {@code w14:props3d}'s geometry
+	 * where it has a bevel or depth; a flat face (its material, no contour) where its {@code w14:scene3d} lights it alone
+	 * ({@link #lightsAlone})
+	 */
+	static org.docx4j.dml.CTShape3D shape3d(RPr rPr) {
+		if (rPr == null) return null;
+		org.docx4j.w14.CTProps3D p = rPr.getProps3D();
+		if (p != null && !drawsNothing(p)) return TextEffects.shape3d(p);
+		if (!lightsAlone(rPr.getScene3D(), p)) return null;
+		org.docx4j.dml.CTShape3D flat = p == null ? new org.docx4j.dml.CTShape3D() : TextEffects.shape3d(p);
+		if (flat == null) return null;
+		flat.setContourW(0L);
+		flat.setExtrusionH(0L);
+		flat.setContourClr(null);
+		return flat;
 	}
 
 	// ------------------------------------------------------------------ reading
@@ -575,8 +713,9 @@ public final class WordArtText {
 
 	/**
 	 * Whether Word draws more of a body run than its text in its colour (CR-083 phase 5): a fill other than solid and
-	 * opaque (a gradient, a transparent colour, none), a visible outline, a shadow, a glow or a reflection. 3-D alone is
-	 * phase 6's.
+	 * opaque (a gradient, a transparent colour, none), a visible outline, a shadow, a glow or a reflection; and (phase 6)
+	 * 3-D that draws something: a {@code w14:props3d} with a bevel or depth ({@link #drawsNothing(org.docx4j.w14.CTProps3D)}),
+	 * or a {@code w14:scene3d} lighting the face alone ({@link #lightsAlone}), not Word's "no 3-D" form.
 	 *
 	 * @since 17.3.7
 	 */
@@ -585,6 +724,8 @@ public final class WordArtText {
 		if (rPr.getGlow() != null && rPr.getGlow().getRad() != null && rPr.getGlow().getRad() > 0) return true;
 		if (rPr.getShadow14() != null && !drawsNothing(rPr.getShadow14())) return true;
 		if (rPr.getReflection() != null && !drawsNothing(rPr.getReflection())) return true;
+		if (rPr.getProps3D() != null && !drawsNothing(rPr.getProps3D())) return true;
+		if (lightsAlone(rPr.getScene3D(), rPr.getProps3D())) return true;
 		if (rPr.getTextOutline() != null) {
 			org.docx4j.w14.CTTextOutlineEffect o = rPr.getTextOutline();
 			if (o.getNoFill() == null && (o.getSolidFill() != null || o.getGradFill() != null)) return true;
@@ -833,7 +974,9 @@ public final class WordArtText {
 				run.glow = rPr.getGlow() != null;
 				run.reflection = rPr.getReflection() != null;
 				if (run.hasEffect()) run.effects = TextEffects.effects(rPr);
-				run.threeD = rPr.getProps3D() != null || rPr.getScene3D() != null;
+				run.shape3d = shape3d(rPr);
+				run.threeD = run.shape3d != null;
+				if (run.threeD) run.scene3d = TextEffects.scene3d(rPr.getScene3D());
 				if (rPr.getLang() != null) run.lang = rPr.getLang().getVal();
 				decorations(run, rPr);
 			}

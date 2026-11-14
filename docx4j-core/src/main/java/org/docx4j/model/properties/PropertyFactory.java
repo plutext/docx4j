@@ -49,6 +49,7 @@ import org.docx4j.model.properties.run.FontColor;
 import org.docx4j.model.properties.run.TextFill;
 import org.docx4j.model.properties.run.TextOutline;
 import org.docx4j.model.properties.run.TextShadow;
+import org.docx4j.model.properties.run.TextThreeD;
 import org.docx4j.model.properties.run.FontSize;
 import org.docx4j.model.properties.run.HighlightColor;
 import org.docx4j.model.properties.run.Italics;
@@ -382,6 +383,8 @@ public class PropertyFactory {
 			properties.add(new TextOutline(rPr.getTextOutline()));
 		if (rPr.getGlow() != null || rPr.getShadow14() != null || rPr.getReflection() != null)
 			properties.add(new TextShadow(rPr));
+		if (rPr.getProps3D() != null || rPr.getScene3D() != null)
+			properties.add(new TextThreeD(rPr));
 		
 		return setThemeColors(properties, themeColors(wmlPackage));		
 	}

@@ -178,6 +178,42 @@ public final class TextEffects {
 		return any ? list : null;
 	}
 
+	/**
+	 * A run's {@code w14:props3d} as DrawingML's {@code a:sp3d} (CR-083 phase 6): the same bevels, depth, contour,
+	 * material and colours ([MS-DOCX] §2.6.3.23), the colours converted as a fill's; null where it has none, or it can't
+	 * be read.
+	 *
+	 * @since 17.3.7
+	 */
+	public static org.docx4j.dml.CTShape3D shape3d(org.docx4j.w14.CTProps3D props) {
+		if (props == null) return null;
+		try {
+			return convert(new JAXBElement<org.docx4j.w14.CTProps3D>(new QName(W14, "props3d"), org.docx4j.w14.CTProps3D.class, props),
+					org.docx4j.dml.CTShape3D.class, "sp3d", NO_ATTRIBUTES);
+		} catch (Exception e) {
+			log.warn("A w14:props3d couldn't be read: " + e.getMessage());
+			return null;
+		}
+	}
+
+	/**
+	 * A run's {@code w14:scene3d} as DrawingML's {@code a:scene3d} (CR-083 phase 6; [MS-DOCX] §2.6.3.26): its camera and
+	 * light rig; null where it has none, or it can't be read. Word never applies a run's camera (phase 6 findings section
+	 * 1.2): the caller decides what it reads.
+	 *
+	 * @since 17.3.7
+	 */
+	public static org.docx4j.dml.CTScene3D scene3d(org.docx4j.w14.CTScene3D scene) {
+		if (scene == null) return null;
+		try {
+			return convert(new JAXBElement<org.docx4j.w14.CTScene3D>(new QName(W14, "scene3d"), org.docx4j.w14.CTScene3D.class, scene),
+					org.docx4j.dml.CTScene3D.class);
+		} catch (Exception e) {
+			log.warn("A w14:scene3d couldn't be read: " + e.getMessage());
+			return null;
+		}
+	}
+
 	/** Word's inner shadow: {@code sx} and {@code sy} 0, {@code algn="none"} (the gallery's style 15) */
 	public static boolean isInner(CTShadow s) {
 		return s != null && s.getSx() != null && s.getSx() == 0 && s.getSy() != null && s.getSy() == 0

@@ -637,7 +637,13 @@ public final class WordArtRenderer {
 		List<Span> spans = new ArrayList<Span>();
 		Drawing over = new Drawing(w, h);
 		// flat effects are drawn within the box across and its text rectangle up and down (Word's clip)
-		Rectangle2D glyphs = paint(layout, warped, theme, turn, drawing, over, spans, problems, new Rectangle2D.Double(0, rect.y, w, rect.height));
+		// the body's 3-D picture turns with the box but isn't mirrored by its flips (round cr083-phase6, wa72-13: flipped
+		// across, Word's picture is the unflipped box's)
+		org.docx4j.dml.CTTransform2D xfrm = wsp.getSpPr() == null ? null : wsp.getSpPr().getXfrm();
+		AffineTransform unflipped = xfrm == null || xfrm.getRot() == 0 ? new AffineTransform()
+				: ShapeRenderer.turn(0, 0, w, h, xfrm.getRot() / 60000.0, false, false);
+		Rectangle2D glyphs = paint(layout, warped, theme, turn, drawing, over, spans, problems, new Rectangle2D.Double(0, rect.y, w, rect.height),
+				art.getWholeScene(), art.getBodyScene(), art.isFlatText(), unflipped);
 		bounds = union(bounds, glyphs);
 		bounds = union(bounds, new Rectangle2D.Double(0, 0, w, h));
 
@@ -877,6 +883,24 @@ public final class WordArtRenderer {
 	 */
 	private static Rectangle2D paint(Layout layout, Warped warped, ThemeColors theme, AffineTransform turn, Drawing drawing, Drawing over,
 			List<Span> spans, List<String> problems, Rectangle2D clip) {
+		return paint(layout, warped, theme, turn, drawing, over, spans, problems, clip, null, null, false, turn);
+	}
+
+	/**
+	 * As above, with 3-D (CR-083 phase 6, D25): under the body's scene the whole text one 3-D picture
+	 * ({@link #wholeThreeD}); otherwise, on unwarped text, each run with a {@code w14:props3d}'s glyph paint replaced by a
+	 * 3-D picture from the front, a line at a time ({@link #frontThreeD}), its effects left flat. Either way its text is
+	 * invisible (D26).
+	 *
+	 * @param clip the frame: the box across and its text rectangle down (Word's clip of flat effects, and the 3-D frame)
+	 * @param turning the body's scene where it makes the whole text one 3-D picture ({@link WordArtText#getWholeScene}), or null
+	 * @param body the body's scene, whose light rig lights the runs' 3-D from the front, or null for the run's own
+	 * @param flatText the body's {@code a:flatTx}: the runs' 3-D not drawn ({@link WordArtText#isFlatText})
+	 * @param unflipped the box's turn without its flips, which the body's 3-D picture takes
+	 */
+	private static Rectangle2D paint(Layout layout, Warped warped, ThemeColors theme, AffineTransform turn, Drawing drawing, Drawing over,
+			List<Span> spans, List<String> problems, Rectangle2D clip, org.docx4j.dml.CTScene3D turning, org.docx4j.dml.CTScene3D body,
+			boolean flatText, AffineTransform unflipped) {
 		// the glyphs where Word draws them: unwarped, or by the warp
 		Map<Glyph, Shape> drawn = new HashMap<Glyph, Shape>();
 		for (Line l : layout.lines) {
@@ -900,6 +924,61 @@ public final class WordArtRenderer {
 			}
 		}
 
+		// the body's scene: the text one 3-D picture (from the front, its runs with 3-D alone)
+		boolean whole = false;
+		Rectangle2D painted = null;
+		java.util.Set<WordArtText.Run> invisible = new java.util.HashSet<WordArtText.Run>();
+		if (turning != null && clip != null) {
+			Rectangle2D three = wholeThreeD(layout, warped != null, followed != null, drawn, theme, unflipped, drawing, problems, clip, turning,
+					invisible);
+			if (three != null) {
+				whole = true;
+				painted = three;
+				painted = union(painted, paintRest(layout, warped != null, drawn, theme, turn, drawing, problems, invisible));
+			} else {
+				// past the grid's limit or the budget: drawn flat, as reported, not as front pictures
+				if (!problems.contains(WordArtText.FLAT_3D)) problems.add(WordArtText.FLAT_3D);
+				invisible.clear();
+				flatText = true;
+			}
+		}
+		if (!whole) painted = paintFlat(layout, warped, followed, drawn, theme, turn, drawing, over, problems, clip, body, invisible, flatText);
+		text(layout, warped != null, followed, theme, turn, spans, false, invisible);
+		return painted;
+	}
+
+	/**
+	 * Under the body's front camera, the runs with no 3-D, left out of its picture, as they are drawn flat: Word keeps
+	 * them as text (round cr083-phase6, wa70-03, -13); those it draws as outlines, drawn so. Their effects are the
+	 * picture's ({@link #wholeThreeD}).
+	 */
+	private static Rectangle2D paintRest(Layout layout, boolean warped, Map<Glyph, Shape> drawn, ThemeColors theme, AffineTransform turn,
+			Drawing drawing, List<String> problems, java.util.Set<WordArtText.Run> inPicture) {
+		Map<WordArtText.Run, Path2D.Double> byRun = new java.util.LinkedHashMap<WordArtText.Run, Path2D.Double>();
+		for (Line l : layout.lines) {
+			for (Glyph g : l.glyphs) {
+				Shape s = drawn.get(g);
+				if (s == null || inPicture.contains(g.run)) continue;
+				byRun.computeIfAbsent(g.run, r -> new Path2D.Double(Path2D.WIND_NON_ZERO)).append(turn.createTransformedShape(s), false);
+			}
+		}
+		Map<WordArtText.Run, Rectangle2D> frames = warped ? new HashMap<WordArtText.Run, Rectangle2D>() : frames(layout);
+		Fills fills = new Fills(theme);
+		Rectangle2D painted = null;
+		for (Map.Entry<WordArtText.Run, Path2D.Double> e : byRun.entrySet()) {
+			WordArtText.Run r = e.getKey();
+			if (r.paint(warped) != WordArtText.Paint.PATHS) continue;
+			Rectangle2D frame = frames.get(r);
+			painted = paintGlyphs(r, e.getValue(), frame == null ? null : turn.createTransformedShape(frame).getBounds2D(), fills, theme,
+					drawing, problems, painted);
+		}
+		return painted;
+	}
+
+	/** The runs painted flat (phases 1 to 5), a run's front 3-D replacing its glyph paint; the runs drawn so in invisible */
+	private static Rectangle2D paintFlat(Layout layout, Warped warped, Map<Glyph, double[]> followed, Map<Glyph, Shape> drawn,
+			ThemeColors theme, AffineTransform turn, Drawing drawing, Drawing over, List<String> problems, Rectangle2D clip,
+			org.docx4j.dml.CTScene3D body, java.util.Set<WordArtText.Run> invisible, boolean flatText) {
 		// a run's shading and highlight behind it, where the text isn't warped (as the FO output draws them)
 		boolean decorations = false;
 		for (Line l : layout.lines) for (Glyph g : l.glyphs) decorations |= g.run.hasDecoration();
@@ -936,23 +1015,20 @@ public final class WordArtRenderer {
 				byRun.computeIfAbsent(g.run, r -> new Path2D.Double(Path2D.WIND_NON_ZERO)).append(turn.createTransformedShape(s), false);
 			}
 		}
-		// on flat text a gradient spans the run's frame, not its ink: its advance across, its font's ascent to descent
-		// down (wa30-14, wg10-06 to -08: Word's axis 43.9 pt at 36 pt, the ink's 23.9; a warp's frame is unmeasured)
-		Map<WordArtText.Run, Rectangle2D> frames = new HashMap<WordArtText.Run, Rectangle2D>();
-		if (warped == null) {
-			for (Line l : layout.lines) {
-				for (Glyph g : l.glyphs) {
-					if (g.lineBreak || g.font == null) continue;
-					double size = g.font.getSize2D(), base = baseline(l, g);
-					Rectangle2D.Double box = new Rectangle2D.Double(l.x0 + g.x, base - g.run.getAscent() * size, g.advance,
-							(g.run.getAscent() + g.run.getDescent()) * size);
-					frames.merge(g.run, box, (a, b) -> a.createUnion(b));
-				}
-			}
-		}
+		Map<WordArtText.Run, Rectangle2D> frames = warped == null ? frames(layout) : new HashMap<WordArtText.Run, Rectangle2D>();
 		Fills fills = new Fills(theme);
+		long[] budget = new long[2];
 		for (Map.Entry<WordArtText.Run, Path2D.Double> e : byRun.entrySet()) {
 			WordArtText.Run r = e.getKey();
+			if (warped == null && r.getShape3D() != null && !flatText) {
+				Rectangle2D three = frontThreeD(layout, r, drawn, frames.get(r), fills, theme, turn, drawing, problems, body, budget);
+				if (three != null) {
+					painted = union(painted, three);
+					invisible.add(r);
+					continue;
+				}
+				if (!problems.contains(WordArtText.FLAT_3D)) problems.add(WordArtText.FLAT_3D);
+			}
 			if (r.paint(warped != null) != WordArtText.Paint.PATHS) continue;
 			Rectangle2D frame = frames.get(r);
 			painted = paintGlyphs(r, e.getValue(), frame == null ? null : turn.createTransformedShape(frame).getBounds2D(), fills,
@@ -995,14 +1071,22 @@ public final class WordArtRenderer {
 			}
 		}
 
-		// the text: real where Word keeps it, invisible where it draws outlines, at the unwarped layout (Follow Path: scaled)
+		return painted;
+	}
+
+	/**
+	 * The text: real where Word keeps it, invisible where it draws outlines or 3-D (all of it under the body's turning
+	 * camera, D26), at the unwarped layout (Follow Path: scaled)
+	 */
+	private static void text(Layout layout, boolean warped, Map<Glyph, double[]> followed, ThemeColors theme, AffineTransform turn,
+			List<Span> spans, boolean whole, java.util.Set<WordArtText.Run> invisible) {
 		for (Line l : layout.lines) {
 			Span span = null;
 			for (Glyph g : l.glyphs) {
 				if (g.lineBreak || g.chars == null || g.chars.isEmpty()) continue;
-				WordArtText.Paint how = g.run.paint(warped != null);
+				WordArtText.Paint how = g.run.paint(warped);
 				Color fill = null;
-				if (how == WordArtText.Paint.TEXT) {
+				if (how == WordArtText.Paint.TEXT && !whole && !invisible.contains(g.run)) {
 					Object f = g.run.getFill();
 					fill = f instanceof CTSolidColorFillProperties ? Fills.awt(DrawingMLColors.resolve(f, theme)) : Fills.awt(g.run.getColour());
 					if (fill == null) fill = Color.BLACK;
@@ -1046,7 +1130,258 @@ public final class WordArtRenderer {
 		}
 		// spans of spaces alone carry nothing
 		spans.removeIf(s -> s.text.toString().trim().isEmpty());
+	}
+
+	/**
+	 * On flat text a gradient spans the run's frame, not its ink: its advance across, its font's ascent to descent down
+	 * (wa30-14, wg10-06 to -08: Word's axis 43.9 pt at 36 pt, the ink's 23.9; a warp's frame is unmeasured)
+	 */
+	private static Map<WordArtText.Run, Rectangle2D> frames(Layout layout) {
+		Map<WordArtText.Run, Rectangle2D> frames = new HashMap<WordArtText.Run, Rectangle2D>();
+		for (Line l : layout.lines) {
+			for (Glyph g : l.glyphs) {
+				if (g.lineBreak || g.font == null) continue;
+				double size = g.font.getSize2D(), base = baseline(l, g);
+				Rectangle2D.Double box = new Rectangle2D.Double(l.x0 + g.x, base - g.run.getAscent() * size, g.advance,
+						(g.run.getAscent() + g.run.getDescent()) * size);
+				frames.merge(g.run, box, (a, b) -> a.createUnion(b));
+			}
+		}
+		return frames;
+	}
+
+	// ------------------------------------------------------------------ 3-D (phase 6)
+
+	/** The pictures' resolution: Word's 200 dpi, or less where docx4j.convert.out.effects.pixelsPerPoint caps it */
+	private static double threeDPixelsPerPoint() {
+		double ppt = Effects.BASE_PIXELS_PER_POINT, cap = ShapeRenderer.maxPixelsPerPoint();
+		return cap > 0 ? Math.min(ppt, cap) : ppt;
+	}
+
+	/**
+	 * The whole text one 3-D picture, under the body's scene (CR-083 phase 6, D25; phase 6 findings sections 1.1, 2.2,
+	 * 7): the runs grouped by their {@code w14:props3d}, each group a part of one {@link Scene3D} picture with its own
+	 * bevel, depth, contour and material, a group with none projected flat and unlit (wa60-03, -09); the frame the box
+	 * across and its text rectangle down, turned about its centre; the runs' shadows, glows and reflections drawn flat,
+	 * clipped to the frame as phase 3 clips them, then in the frame's plane under the text; an inner shadow in the face.
+	 * Every run is painted as glyph paths (a picture can't hold text, D26). The picture takes no clip. A turned box turns
+	 * the picture after (the design's hypothesis (a)). The picture's bounds in the drawing, or null where it couldn't be
+	 * made (past the grid's limit or the budget: then drawn flat and reported).
+	 */
+	private static Rectangle2D wholeThreeD(Layout layout, boolean warped, boolean follow, Map<Glyph, Shape> drawn, ThemeColors theme,
+			AffineTransform turn, Drawing drawing, List<String> problems, Rectangle2D frame, org.docx4j.dml.CTScene3D scene,
+			java.util.Set<WordArtText.Run> inPicture) {
+		// from the front, the runs with no 3-D aren't in the picture: Word keeps them as text (wa70-03, -13)
+		boolean front = !WordArtText.turns(scene);
+		double w = drawing.getWidth(), h = drawing.getHeight();
+		double ppt = threeDPixelsPerPoint();
+		Rectangle2D ink = null;
+		for (Shape s : drawn.values()) ink = union(ink, s.getBounds2D());
+		if (ink == null) return null;
+		if (cells(ink, ppt) * Scene3D.GLYPH_GRID * Scene3D.GLYPH_GRID > MAX_EFFECT_PIXELS) {
+			if (!problems.contains(WordArtText.OVER_LIMIT)) problems.add(WordArtText.OVER_LIMIT);
+			return null;
+		}
+		boolean decorated = false;
+		for (Line l : layout.lines) for (Glyph g : l.glyphs) decorated |= g.run.hasDecoration();
+		if (decorated && !problems.contains(WordArtText.DECORATION)) problems.add(WordArtText.DECORATION);
+
+		// the effects, flat, unturned, clipped to the frame where the text isn't warped (phase 3); an inner shadow over
+		Drawing under = new Drawing(w, h), over = new Drawing(w, h);
+		effects(layout, warped, follow, drawn, theme, new AffineTransform(), under, over, problems, null, warped ? null : frame);
+
+		// the parts: the runs grouped by their 3-D, in their order
+		Map<String, List<WordArtText.Run>> groups = new java.util.LinkedHashMap<String, List<WordArtText.Run>>();
+		Map<WordArtText.Run, Path2D.Double> byRun = new java.util.LinkedHashMap<WordArtText.Run, Path2D.Double>();
+		for (Line l : layout.lines) {
+			for (Glyph g : l.glyphs) {
+				Shape s = drawn.get(g);
+				if (s == null) continue;
+				byRun.computeIfAbsent(g.run, r -> new Path2D.Double(Path2D.WIND_NON_ZERO)).append(s, false);
+			}
+		}
+		for (WordArtText.Run r : byRun.keySet()) groups.computeIfAbsent(key(r.getShape3D(), theme), k -> new ArrayList<WordArtText.Run>()).add(r);
+		Map<WordArtText.Run, Rectangle2D> frames = warped ? new HashMap<WordArtText.Run, Rectangle2D>() : frames(layout);
+		Fills fills = new Fills(theme);
+		final double fy = frame.getY();
+		List<Scene3D.Part> parts = new ArrayList<Scene3D.Part>();
+		for (List<WordArtText.Run> group : groups.values()) {
+			if (front && group.get(0).getShape3D() == null) continue;
+			final Drawing face = new Drawing(w, h);
+			Path2D.Double glyphs = new Path2D.Double(Path2D.WIND_NON_ZERO);
+			for (WordArtText.Run r : group) {
+				glyphs.append(byRun.get(r), false);
+				face3d(r, byRun.get(r), theme, face);
+				paintGlyphs(r, byRun.get(r), frames.get(r), fills, theme, face, problems, null);
+			}
+			if (face.getItems().isEmpty()) continue;
+			// the glyphs' own outline, an outline's paint on its face within it (wa73-02, -03)
+			final Shape outline = glyphs;
+			final Drawing inner = over;
+			Effects.Painter painter = g -> {
+				g.translate(0, -fy);
+				Shape clip = g.getClip();
+				g.clip(outline);
+				face.paint(g);
+				inner.paint(g);
+				g.setClip(clip);
+				g.translate(0, fy);
+			};
+			org.docx4j.dml.CTShape3D sp = standing(group.get(0).getShape3D());
+			parts.add(new Scene3D.Part(painter, AffineTransform.getTranslateInstance(0, -fy).createTransformedShape(outline), sp, sp != null, true));
+			inPicture.addAll(group);
+		}
+		if (parts.isEmpty()) return null;
+		List<Scene3D.Picture> planes = new ArrayList<Scene3D.Picture>();
+		for (Object o : under.getItems()) {
+			if (!(o instanceof Drawing.Picture)) continue;
+			Drawing.Picture p = cropped((Drawing.Picture) o);
+			if (p == null) continue;
+			Rectangle2D in = p.getInto();
+			planes.add(Scene3D.Picture.of(p.getImage(), new Rectangle2D.Double(in.getX(), in.getY() - fy, in.getWidth(), in.getHeight())));
+		}
+		Scene3D.Picture three = Scene3D.draw(parts, frame.getWidth(), frame.getHeight(), scene, theme, ppt, problems, planes);
+		if (three == null) return null;
+		// a transparent fill: the picture drawn opaque, then the whole of it at the fill's alpha (wa73-14), where its runs
+		// share one; runs of different alphas in one picture are drawn opaque (unmeasured)
+		double opacity = -1;
+		for (WordArtText.Run r : inPicture) {
+			double o = opacity(r, theme);
+			opacity = opacity < 0 || Math.abs(opacity - o) < 1e-6 ? o : 1;
+		}
+		Rectangle2D.Double pl = three.getPlace();
+		Drawing.Picture picture = placed(faded(three.getImage(), opacity), new Rectangle2D.Double(pl.x, pl.y + fy, pl.width, pl.height), turn, ppt);
+		drawing.add(picture);
+		return picture.getInto();
+	}
+
+	/**
+	 * A run's glyphs on each of its lines as a 3-D picture from the front, in place of its glyph paint (CR-083 phase 6,
+	 * D25; phase 6 findings section 2.3): the face its paint, the outline its painted areas, an orthographicFront camera,
+	 * the body's light rig or Word's default for a run; its effects stay the flat pictures already drawn. The pictures'
+	 * bounds, or null where one couldn't be made (past the grid's limit or the budget: the run is then drawn flat).
+	 *
+	 * @param budget the WordArt's pictures and grid cells so far
+	 */
+	private static Rectangle2D frontThreeD(Layout layout, WordArtText.Run r, Map<Glyph, Shape> drawn, Rectangle2D frame, Fills fills,
+			ThemeColors theme, AffineTransform turn, Drawing drawing, List<String> problems, org.docx4j.dml.CTScene3D body, long[] budget) {
+		double w = drawing.getWidth(), h = drawing.getHeight(), ppt = threeDPixelsPerPoint();
+		List<Drawing.Picture> pictures = new ArrayList<Drawing.Picture>();
+		Rectangle2D painted = null;
+		for (Line l : layout.lines) {
+			Path2D.Double glyphs = new Path2D.Double(Path2D.WIND_NON_ZERO);
+			boolean any = false;
+			for (Glyph g : l.glyphs) {
+				Shape s = g.run == r ? drawn.get(g) : null;
+				if (s == null) continue;
+				glyphs.append(s, false);
+				any = true;
+			}
+			if (!any) continue;
+			final Drawing face = new Drawing(w, h);
+			face3d(r, glyphs, theme, face);
+			paintGlyphs(r, glyphs, frame, fills, theme, face, problems, null);
+			if (face.getItems().isEmpty()) continue;
+			budget[0]++;
+			budget[1] += cells(glyphs.getBounds2D(), ppt) * Scene3D.GLYPH_GRID * Scene3D.GLYPH_GRID;
+			if (budget[0] > MAX_EFFECT_PICTURES || budget[1] > MAX_EFFECT_PIXELS) {
+				if (!problems.contains(WordArtText.OVER_LIMIT)) problems.add(WordArtText.OVER_LIMIT);
+				return null;
+			}
+			Drawing.Picture three = frontPicture(face, glyphs, r.getShape3D(), body != null ? body : r.getScene3D(), opacity(r, theme), theme,
+					problems, null);
+			if (three == null) return null;
+			pictures.add(placed(three.getImage(), three.getInto(), turn, ppt));
+		}
+		for (Drawing.Picture p : pictures) {
+			drawing.add(p);
+			painted = union(painted, p.getInto());
+		}
 		return painted;
+	}
+
+	/**
+	 * Text's 3-D stands on its plane: its depth's back at the plane, its face its depth and top bevel in front (wa60-04:
+	 * Word's turned, extruded text is the projection of its depth and bevel, 7.5 pt, in front of where a shape's face
+	 * would be: phase 6 findings section 7), where a shape's face is at the plane and its depth behind (CR-081 phase 5a).
+	 * A back bevel is behind the plane (round cr083-phase6, wa72-17: a 6 pt back bevel moves Word's face not at all). A
+	 * copy of sp, its {@code z} the thickness.
+	 */
+	private static org.docx4j.dml.CTShape3D standing(org.docx4j.dml.CTShape3D sp) {
+		if (sp == null) return null;
+		org.docx4j.dml.CTShape3D c = (org.docx4j.dml.CTShape3D) sp.copy();
+		long thick = sp.getExtrusionH() + (sp.getBevelT() != null ? sp.getBevelT().getH() : 0);
+		c.setZ(sp.getZ() + thick);
+		return c;
+	}
+
+	/** A front scene lit as the body's scene says (its light rig alone), or Word's run default where it has none */
+	private static org.docx4j.dml.CTScene3D frontScene(org.docx4j.dml.CTScene3D body) {
+		if (body == null || body.getLightRig() == null) return null;
+		org.docx4j.dml.CTScene3D s = new org.docx4j.dml.CTScene3D();
+		s.setLightRig(body.getLightRig());
+		return s;
+	}
+
+	/** A key for a run's 3-D: runs with the same draw as one part */
+	private static String key(org.docx4j.dml.CTShape3D sp, ThemeColors theme) {
+		if (sp == null) return "";
+		StringBuilder k = new StringBuilder();
+		k.append(sp.getExtrusionH()).append(',').append(sp.getContourW()).append(',').append(sp.getPrstMaterial()).append(',').append(sp.getZ());
+		for (org.docx4j.dml.CTBevel b : new org.docx4j.dml.CTBevel[] { sp.getBevelT(), sp.getBevelB() }) {
+			k.append(';');
+			if (b != null) k.append(b.getW()).append(',').append(b.getH()).append(',').append(b.getPrst());
+		}
+		for (org.docx4j.dml.CTColor c : new org.docx4j.dml.CTColor[] { sp.getExtrusionClr(), sp.getContourClr() }) {
+			Color a = c == null ? null : Fills.awt(DrawingMLColors.resolve(c, theme));
+			k.append(';').append(a == null ? "" : Integer.toHexString(a.getRGB()));
+		}
+		return k.toString();
+	}
+
+	/** The grid cells a 3-D picture of these bounds takes at this resolution */
+	private static long cells(Rectangle2D r, double ppt) {
+		return (long) Math.ceil(r.getWidth() * ppt + 3) * (long) Math.ceil(r.getHeight() * ppt + 3);
+	}
+
+	/** A picture placed in the drawing: as it is, or turned with the box (redrawn on a grid of the same resolution) */
+	private static Drawing.Picture placed(java.awt.image.BufferedImage image, Rectangle2D place, AffineTransform turn, double ppt) {
+		if (turn == null || turn.isIdentity()) return new Drawing.Picture(image, place, null);
+		Rectangle2D into = turn.createTransformedShape(place).getBounds2D();
+		int pw = Math.max(1, (int) Math.ceil(into.getWidth() * ppt)), ph = Math.max(1, (int) Math.ceil(into.getHeight() * ppt));
+		java.awt.image.BufferedImage im = new java.awt.image.BufferedImage(pw, ph, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+		java.awt.Graphics2D g = im.createGraphics();
+		g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+		g.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
+		g.scale(ppt, ppt);
+		g.translate(-into.getX(), -into.getY());
+		g.transform(turn);
+		g.drawImage(image, new AffineTransform(place.getWidth() / image.getWidth(), 0, 0, place.getHeight() / image.getHeight(), place.getX(),
+				place.getY()), null);
+		g.dispose();
+		return new Drawing.Picture(im, new Rectangle2D.Double(into.getX(), into.getY(), pw / ppt, ph / ppt), null);
+	}
+
+	/** A picture cut to its clip's bounds (a flat effect's clip is the frame, a rectangle), or as it is with none */
+	private static Drawing.Picture cropped(Drawing.Picture p) {
+		Shape clip = p.getClip();
+		if (clip == null) return p;
+		Rectangle2D in = p.getInto(), cut = in.createIntersection(clip.getBounds2D());
+		if (cut.isEmpty()) return null;
+		java.awt.image.BufferedImage im = p.getImage();
+		double sx = im.getWidth() / in.getWidth(), sy = im.getHeight() / in.getHeight();
+		int x0 = (int) Math.floor((cut.getMinX() - in.getX()) * sx), y0 = (int) Math.floor((cut.getMinY() - in.getY()) * sy);
+		int x1 = (int) Math.ceil((cut.getMaxX() - in.getX()) * sx), y1 = (int) Math.ceil((cut.getMaxY() - in.getY()) * sy);
+		x0 = Math.max(0, x0);
+		y0 = Math.max(0, y0);
+		x1 = Math.min(im.getWidth(), x1);
+		y1 = Math.min(im.getHeight(), y1);
+		if (x1 <= x0 || y1 <= y0) return null;
+		java.awt.image.BufferedImage sub = new java.awt.image.BufferedImage(x1 - x0, y1 - y0, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+		java.awt.Graphics2D g = sub.createGraphics();
+		g.drawImage(im, -x0, -y0, null);
+		g.dispose();
+		return new Drawing.Picture(sub, new Rectangle2D.Double(in.getX() + x0 / sx, in.getY() + y0 / sy, (x1 - x0) / sx, (y1 - y0) / sy), null);
 	}
 
 	// ------------------------------------------------------------------ effects (phase 3)
@@ -1256,6 +1591,22 @@ public final class WordArtRenderer {
 	 */
 	public static Body drawBody(WordArtText.Run r, Shape glyphs, Shape thickening, double size, Rectangle2D frame,
 			Rectangle2D gradientFrame, List<Shape> decorations, boolean rtl, ThemeColors theme, boolean over) {
+		return drawBody(r, glyphs, thickening, size, frame, gradientFrame, decorations, rtl, theme, over, null);
+	}
+
+	/**
+	 * As above, with 3-D (CR-083 phase 6, D25, D26): a run with a {@code w14:props3d} that draws something has its glyphs
+	 * (and its decorations) painted as the face of one 3-D picture from the front, lit by Word's default for a run
+	 * (threePt from t: wb60-05 is wb60-01's picture), its effects under it as phase 5 draws them; the glyphs then count as
+	 * drawn, so that the fork writes its text invisibly, which Word's PDF drops. Past the conversion's budget (D29) the
+	 * run is drawn flat and reported.
+	 *
+	 * @param budget the conversion's 3-D pictures and grid cells so far ({@link #MAX_BODY_3D_PICTURES},
+	 *        {@link #MAX_BODY_3D_CELLS}), or null for none
+	 */
+	public static Body drawBody(WordArtText.Run r, Shape glyphs, Shape thickening, double size, Rectangle2D frame,
+			Rectangle2D gradientFrame, List<Shape> decorations, boolean rtl, ThemeColors theme, boolean over,
+			java.util.concurrent.atomic.AtomicLongArray budget) {
 		List<String> problems = new ArrayList<String>();
 		Drawing drawing = new Drawing(Math.max(1, frame.getWidth()), Math.max(1, frame.getHeight()));
 		Drawing inner = new Drawing(Math.max(1, frame.getWidth()), Math.max(1, frame.getHeight()));
@@ -1280,19 +1631,130 @@ public final class WordArtRenderer {
 		}
 		WordArtText.Paint paint = r.paint(false);
 		boolean paths = paint == WordArtText.Paint.PATHS;
-		boolean decorated = false;
-		if (!over && paths) {
+		boolean three = !over && r.getShape3D() != null;
+		boolean decorated = false, glyphsDrawn = !over && paint != WordArtText.Paint.TEXT;
+		if (!over && (paths || three)) {
 			Fills fills = new Fills(theme);
-			if (thickening != null) painted = paintGlyphs(r, thickening, gradientFrame, rtl, false, fills, theme, drawing, problems, painted);
-			painted = paintGlyphs(r, glyphs, gradientFrame, rtl, fills, theme, drawing, problems, painted);
+			Drawing target = three ? new Drawing(drawing.getWidth(), drawing.getHeight()) : drawing;
+			Rectangle2D p = three ? null : painted;
+			Path2D.Double outline = three ? new Path2D.Double(Path2D.WIND_NON_ZERO) : null;
+			if (three) {
+				outline.append(glyphs, false);
+				if (thickening != null) outline.append(thickening, false);
+				if (decorations != null) for (Shape d : decorations) outline.append(d, false);
+				face3d(r, outline, theme, target);
+			}
+			if (thickening != null) p = paintGlyphs(r, thickening, gradientFrame, rtl, false, fills, theme, target, problems, p);
+			p = paintGlyphs(r, glyphs, gradientFrame, rtl, fills, theme, target, problems, p);
 			if (decorations != null) {
 				for (Shape d : decorations) {
-					painted = paintGlyphs(r, d, gradientFrame, rtl, fills, theme, drawing, problems, painted);
+					p = paintGlyphs(r, d, gradientFrame, rtl, fills, theme, target, problems, p);
 					decorated = true;
 				}
 			}
+			if (!three) {
+				painted = p;
+			} else {
+				Drawing.Picture picture = target.getItems().isEmpty() ? null
+						: frontPicture(target, outline, r.getShape3D(), r.getScene3D(), opacity(r, theme), theme, problems, budget);
+				if (picture != null) {
+					drawing.add(picture);
+					painted = union(painted, picture.getInto());
+					glyphsDrawn = true;
+				} else {
+					if (!target.getItems().isEmpty() && !problems.contains(WordArtText.FLAT_3D)) problems.add(WordArtText.FLAT_3D);
+					if (paths) {
+						drawing.getItems().addAll(target.getItems());
+						painted = union(painted, p);
+					} else {
+						decorated = false;      // the fork draws the text, and its decorations, as it would
+					}
+				}
+			}
 		}
-		return new Body(over ? inner : drawing, painted, !over && paint != WordArtText.Paint.TEXT, decorated, problems);
+		return new Body(over ? inner : drawing, painted, glyphsDrawn, decorated, problems);
+	}
+
+	/**
+	 * Under a run's 3-D, its glyphs are a solid of their own outline: a run with no fill and an outline has a face of
+	 * its outline's colour (round cr083-phase6, wa71-24, wa73-03: Word's picture of hollow text is the glyphs, filled in
+	 * the outline's red, bevelled), its outline painted on it after
+	 */
+	private static void face3d(WordArtText.Run r, Shape glyphs, ThemeColors theme, Drawing face) {
+		if (!(r.getFill() instanceof CTNoFillProperties)) return;
+		CTLineProperties ln = r.getOutline();
+		if (ln == null || ln.getNoFill() != null) return;
+		if (ln.getSolidFill() != null) {
+			Color c = Fills.awt(DrawingMLColors.resolve(ln.getSolidFill(), theme));
+			if (c != null) face.add(new Drawing.Area(glyphs, c, null, 0, "wordart.fill"));
+		} else if (ln.getGradFill() != null) {
+			// a gradient outline: its gradient over the glyphs (unmeasured; as the solid's)
+			Drawing.Gradient gr = new Fills(theme).wordGradient(ln.getGradFill());
+			if (gr != null) {
+				Drawing.Area a = new Drawing.Area(glyphs, gr.getColours()[0], null, 0, "wordart.fill");
+				a.setGradient(gr);
+				face.add(a);
+			}
+		}
+	}
+
+	/** A conversion's body text draws at most this many 3-D pictures (D29); the rest are drawn flat */
+	public static final long MAX_BODY_3D_PICTURES = 1000;
+
+	/** ... and at most this many grid cells in all: about 20 s at the review's measured 0.33 microseconds a cell (D29) */
+	public static final long MAX_BODY_3D_CELLS = 64_000_000L;
+
+	/**
+	 * A face as one 3-D picture from the front (CR-083 phase 6): its paint the face, its painted areas the outline, an
+	 * orthographicFront camera, lit by the scene's light rig (null: Word's default for a run, threePt from t). Null where
+	 * it couldn't be made, or the budget is spent (then reported).
+	 */
+	private static Drawing.Picture frontPicture(Drawing face, Shape outline, org.docx4j.dml.CTShape3D sp, org.docx4j.dml.CTScene3D rig,
+			double opacity, ThemeColors theme, List<String> problems, java.util.concurrent.atomic.AtomicLongArray budget) {
+		double ppt = threeDPixelsPerPoint();
+		long cells = cells(outline.getBounds2D(), ppt) * Scene3D.GLYPH_GRID * Scene3D.GLYPH_GRID;
+		if (budget != null) {
+			long n = budget.incrementAndGet(0), c = budget.addAndGet(1, cells);
+			if (n > MAX_BODY_3D_PICTURES || c > MAX_BODY_3D_CELLS) {
+				if (!problems.contains(WordArtText.OVER_LIMIT)) problems.add(WordArtText.OVER_LIMIT);
+				return null;
+			}
+		}
+		Effects.Painter painter = g -> {
+			Shape clip = g.getClip();
+			g.clip(outline);
+			face.paint(g);
+			g.setClip(clip);
+		};
+		Scene3D.Picture three = Scene3D.draw(Collections.singletonList(new Scene3D.Part(painter, outline, sp, true, true)), face.getWidth(),
+				face.getHeight(), frontScene(rig), theme, ppt, problems, Collections.<Scene3D.Picture>emptyList());
+		return three == null ? null : new Drawing.Picture(faded(three.getImage(), opacity), three.getPlace(), null);
+	}
+
+	/**
+	 * A run's solid fill's opacity, 1 for any other fill: Word draws a transparent fill's 3-D opaque and then the whole
+	 * picture at the fill's alpha (round cr083-phase6, wa73-14: 40% transparency, every pixel of Word's picture at 0.60,
+	 * none seen through to the sides behind)
+	 */
+	private static double opacity(WordArtText.Run r, ThemeColors theme) {
+		Object f = r.getFill();
+		if (!(f instanceof CTSolidColorFillProperties)) return 1;
+		Color c = Fills.awt(DrawingMLColors.resolve(f, theme));
+		return c == null ? 1 : c.getAlpha() / 255.0;
+	}
+
+	/** The picture with its alpha times opacity (itself where opacity is 1) */
+	private static java.awt.image.BufferedImage faded(java.awt.image.BufferedImage im, double opacity) {
+		if (!(opacity >= 0) || opacity >= 1) return im;
+		java.awt.image.BufferedImage out = new java.awt.image.BufferedImage(im.getWidth(), im.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < im.getHeight(); y++) {
+			for (int x = 0; x < im.getWidth(); x++) {
+				int c = im.getRGB(x, y);
+				int a = (int) Math.round((c >>> 24) * opacity);
+				out.setRGB(x, y, (a << 24) | (c & 0xffffff));
+			}
+		}
+		return out;
 	}
 
 	/** What a drawing's pictures and areas cover; null where it has none */

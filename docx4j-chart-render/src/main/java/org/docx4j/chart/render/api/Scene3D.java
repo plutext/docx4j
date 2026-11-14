@@ -414,7 +414,103 @@ public final class Scene3D {
 	 */
 	public static Picture draw(Effects.Painter face, Shape outline, double w, double h, CTScene3D scene, CTShape3D sp, ThemeColors theme,
 			double pixelsPerPoint, List<String> problems, List<Picture> under) {
+		return draw(Collections.singletonList(new Part(face, outline, sp, true)), w, h, scene, theme, pixelsPerPoint, problems, under);
+	}
+
+	/**
+	 * A part of a 3-D drawing (CR-083 phase 6): its face (as painted, in the drawing's box), the outline it extrudes and
+	 * bevels, and its 3-D; or, not lit, its face projected flat as it is, unshaded (WordArt's runs with no
+	 * {@code w14:props3d} under its body's camera: phase 6 findings section 1.1, wa60-09)
+	 */
+	public static final class Part {
+		final Effects.Painter face;
+		final Shape outline;
+		final CTShape3D sp;
+		final boolean lit;
+		/** its distance from its outline taken from the outline's segments, not the grid's mask (text: see below) */
+		final boolean exact;
+
+		/**
+		 * @param sp its bevels, depth, contour and material, or null for none
+		 * @param lit whether it is lit; a part that isn't is flat whatever sp says
+		 */
+		public Part(Effects.Painter face, Shape outline, CTShape3D sp, boolean lit) {
+			this(face, outline, sp, lit, false);
+		}
+
+		/**
+		 * As above; exact for text, whose strokes are a few pixels across: within its bevels' band its distance from its
+		 * outline is taken from the outline's segments, so that a bevel's slopes are planar and meet at a sharp ridge, as
+		 * Word's mesh is (CR-083 phase 6 findings section 7: the mask's distance gave a 3 pt bevel on a 3.5 pt stroke
+		 * stair-stepped slopes)
+		 */
+		public Part(Effects.Painter face, Shape outline, CTShape3D sp, boolean lit, boolean exact) {
+			this.face = face;
+			this.outline = outline;
+			this.sp = lit ? sp : null;
+			this.lit = lit;
+			this.exact = exact;
+		}
+	}
+
+	/**
+	 * The drawing in 3-D from its parts, each with its own geometry, under one camera and light rig, in one picture: the
+	 * parts hide each other where they overlap (one z-buffer), and the effects are under them all.
+	 *
+	 * @param parts its parts, in their order (a later part over an earlier one at the same depth)
+	 * @return the picture, or null where nothing is painted, or a part's grid passes the limit
+	 */
+	public static Picture draw(List<Part> parts, double w, double h, CTScene3D scene, ThemeColors theme, double pixelsPerPoint,
+			List<String> problems, List<Picture> under) {
 		Camera cam = new Camera(scene == null ? null : scene.getCamera());
+		double cx = w / 2, cy = h / 2, s = pixelsPerPoint;
+		List<Lighting> lights = new ArrayList<Lighting>();
+		boolean layered = false, approximate = false;
+		for (Part p : parts) {
+			Lighting l = lighting(scene, p.sp, cam);
+			lights.add(l);
+			if (p.lit) {
+				layered |= l.material.translucent();
+				approximate |= l.approximate;
+			}
+		}
+		Raster r = new Raster(cam, cx, cy, s, layered);
+		double zUnder = Double.POSITIVE_INFINITY;
+		for (int i = 0; i < parts.size(); i++) {
+			double z = part(r, parts.get(i), lights.get(i), cam, cx, cy, s, theme);
+			if (Double.isInfinite(z)) return null;      // past the grid's limit
+			if (!Double.isNaN(z)) zUnder = Math.min(zUnder, z);
+		}
+		if (Double.isInfinite(zUnder)) return null;     // nothing painted
+		// the effects, in the drawing's plane, behind its back
+		for (Picture e : under) {
+			BufferedImage im = e.getImage();
+			Rectangle2D.Double pl = e.getPlace();
+			int iw = im.getWidth(), ih = im.getHeight();
+			double ex = pl.width / iw, ey = pl.height / ih;
+			for (int y = 0; y < ih; y++) {
+				for (int x = 0; x < iw; x++) {
+					int c = im.getRGB(x, y);
+					if ((c >>> 24) == 0) continue;
+					double px = pl.x + x * ex - cx, py = pl.y + y * ey - cy;
+					r.quad(px, py, zUnder, px + ex, py, zUnder, px + ex, py + ey, zUnder, px, py + ey, zUnder, c);
+				}
+			}
+		}
+		if (approximate && problems != null && !problems.contains(SHADING)) problems.add(SHADING);
+		return r.picture();
+	}
+
+	/**
+	 * One part drawn into the raster: its front, sides, back and contour. The depth the effects' plane is at behind it;
+	 * NaN where it paints nothing; infinite where its grid passes the limit.
+	 */
+	private static double part(Raster r, Part part, Lighting light, Camera cam, double cx, double cy, double s, ThemeColors theme) {
+		if (part.exact) s *= GLYPH_GRID;
+		Effects.Painter face = part.face;
+		Shape outline = part.outline;
+		CTShape3D sp = part.sp;
+		boolean lit = part.lit;
 		double bevelW = 0, bevelH = 0, backW = 0, backH = 0;
 		STBevelPresetType topProfile = null, backProfile = null;
 		double depth = sp == null ? 0 : sp.getExtrusionH() / 12700.0, z0 = sp == null ? 0 : sp.getZ() / 12700.0;
@@ -435,15 +531,15 @@ public final class Scene3D {
 		// half-width in its colour where there is no top bevel
 		double rim = sp == null ? 0 : sp.getContourW() / 12700.0 / 2;
 		Color contourColour = rim > 0 && sp.getContourClr() != null ? Fills.awt(DrawingMLColors.resolve(sp.getContourClr(), theme)) : null;
-		Lighting light = lighting(scene, sp, cam);
 		int cuts = bevelH > 0 && bevelW > 0 && (topProfile == null || topProfile == STBevelPresetType.CIRCLE) ? cuts(bevelW, bevelH) : 0;
 
 		// the face and the outline, sampled at the grid (one cell a pixel at the picture's resolution)
-		double s = pixelsPerPoint;
+		if (outline == null) return Double.NaN;
 		Rectangle2D ob = outline.getBounds2D();
 		int gx0 = (int) Math.floor(ob.getMinX() * s) - 1, gy0 = (int) Math.floor(ob.getMinY() * s) - 1;
 		int gw = (int) Math.ceil(ob.getMaxX() * s) + 2 - gx0, gh = (int) Math.ceil(ob.getMaxY() * s) + 2 - gy0;
-		if (gw <= 2 || gh <= 2 || (long) gw * gh > 40_000_000L) return null;
+		if (gw <= 2 || gh <= 2) return Double.NaN;
+		if ((long) gw * gh > 40_000_000L) return Double.POSITIVE_INFINITY;
 		BufferedImage tex = new BufferedImage(gw, gh, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D g = tex.createGraphics();
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -470,15 +566,16 @@ public final class Scene3D {
 		for (int i = 0; i < inside.length; i++) outside[i] = !inside[i];
 		double[] away = distanceInside(outside, gw, gh);
 		double[] sdf = new double[dist.length];
-		for (int i = 0; i < dist.length; i++) {
-			sdf[i] = inside[i] ? (dist[i] - 0.5) / s : -(away[i] - 0.5) / s;
-			dist[i] = Math.max(0, sdf[i]);
+		for (int i = 0; i < dist.length; i++) sdf[i] = inside[i] ? (dist[i] - 0.5) / s : -(away[i] - 0.5) / s;
+		double[] dirX = null, dirY = null;
+		if (part.exact) {
+			dirX = new double[sdf.length];
+			dirY = new double[sdf.length];
+			exactDistance(outline, inside, sdf, gx0, gy0, gw, gh, s, Math.max(Math.max(bevelW, backW), 2 * rim) + 2 / s, dirX, dirY);
 		}
+		for (int i = 0; i < dist.length; i++) dist[i] = Math.max(0, sdf[i]);
 
-		// the frame's centre: the model's origin
-		double cx = w / 2, cy = h / 2;
-		boolean layered = light.material.translucent();
-		Raster r = new Raster(cam, cx, cy, s, layered);
+		boolean layered = lit && light.material.translucent();
 
 		// the front: a height field over the grid
 		double[] zf = new double[gw * gh];
@@ -511,12 +608,28 @@ public final class Scene3D {
 				// (phase 5b findings section 5)
 				double gl = Math.hypot(gxs, gys), dCell = meanInside(dist, inside, a, b, c, dd);
 				int shaded;
+				if (!lit) {
+					r.quad(pa[0], pa[1], za, pb[0], pb[1], zb, pd[0], pd[1], zd, pc[0], pc[1], zc, colour);
+					continue;
+				}
+				// a glyph's bevel (CR-083 phase 6, round cr083-phase6): each corner lit on its own slope, its direction the
+				// exact distance's, its place in the profile its distance (a corner outside on the outline, where the quad
+				// has moved it), and the cell the mean of its corners' colours, as Word's mesh lights its vertices and
+				// blends between them. The height field's slope fails a glyph twice: across the outline (its outside
+				// corners taken from inside ones, no step: the edge lit as if flat) and across the ridge where a bevel wider
+				// than half the stroke meets itself (opposite slopes cancel: the crease lit as a flat top, where Word's is
+				// a mix of its two sides)
+				if (part.exact && bevelH > 0 && bevelW > 0 && minDist(dist, inside, a, b, c, dd) < bevelW) {
+					r.quad(pa[0], pa[1], za, pb[0], pb[1], zb, pd[0], pd[1], zd, pc[0], pc[1], zc,
+							corners(colour, new int[] { a, b, c, dd }, dist, dirX, dirY, topProfile, cuts, bevelW, bevelH, cam, light));
+					continue;
+				}
+				double ddx = ((dist[b] - dist[a]) + (dist[dd] - dist[c])) / (2 * q), ddy = ((dist[c] - dist[a]) + (dist[dd] - dist[b])) / (2 * q);
 				double shadeSlope = bevelH > 0 && dCell < bevelW ? shadeSlope(topProfile, dCell / bevelW) : Double.NaN;
 				if (cuts > 0 && dCell < bevelW && gl > 1e-9) {
 					shaded = blended(colour, gxs / gl, gys / gl, dCell / bevelW, cuts, bevelW, bevelH, cam, light);
 				} else if (!Double.isNaN(shadeSlope)) {
 					// the preset's shading profile, along the distance's gradient (its direction in)
-					double ddx = ((dist[b] - dist[a]) + (dist[dd] - dist[c])) / (2 * q), ddy = ((dist[c] - dist[a]) + (dist[dd] - dist[b])) / (2 * q);
 					double dl = Math.hypot(ddx, ddy), sl = shadeSlope * bevelH / bevelW;
 					shaded = dl > 1e-9 ? shade(colour, cam.turnVector(-sl * ddx / dl, -sl * ddy / dl, 1), light) : shade(colour, n, light);
 				} else {
@@ -575,24 +688,114 @@ public final class Scene3D {
 			int colour = contourColour != null ? contourColour.getRGB() : sideColour != null ? sideColour.getRGB() : 0xff808080;
 			contourRim(r, cam, light, rings(outline, 0.25), cx, cy, zA, zB, rim, colour);
 		}
-		// the effects, in the drawing's plane, behind its back
-		double zUnder = z0 - bevelH - depth - backH - Math.max(0, 2 * rim - bevelH) - 0.02;
-		for (Picture e : under) {
-			BufferedImage im = e.getImage();
-			Rectangle2D.Double pl = e.getPlace();
-			int iw = im.getWidth(), ih = im.getHeight();
-			double ex = pl.width / iw, ey = pl.height / ih;
-			for (int y = 0; y < ih; y++) {
-				for (int x = 0; x < iw; x++) {
-					int c = im.getRGB(x, y);
-					if ((c >>> 24) == 0) continue;
-					double px = pl.x + x * ex - cx, py = pl.y + y * ey - cy;
-					r.quad(px, py, zUnder, px + ex, py, zUnder, px + ex, py + ey, zUnder, px, py + ey, zUnder, c);
+		// the effects' plane, behind its back
+		return z0 - bevelH - depth - backH - Math.max(0, 2 * rim - bevelH) - 0.02;
+	}
+
+	/**
+	 * The signed distance (points, positive inside) of each grid sample within band of the outline, from the outline's
+	 * segments (flattened to 0.02 pt), in place of the mask's: a sample's distance to the nearest segment, its sign the
+	 * mask's. Segments are bucketed by the band, so that each sample looks at the buckets about it.
+	 */
+	static void exactDistance(Shape outline, boolean[] inside, double[] sdf, int gx0, int gy0, int gw, int gh, double s, double band) {
+		exactDistance(outline, inside, sdf, gx0, gy0, gw, gh, s, band, null, null);
+	}
+
+	/**
+	 * As above, and each such sample's direction in (a unit vector, from the nearest point of the outline towards it where
+	 * it is inside, away where outside: the distance's gradient) into dirX and dirY where they aren't null; NaN elsewhere
+	 */
+	static void exactDistance(Shape outline, boolean[] inside, double[] sdf, int gx0, int gy0, int gw, int gh, double s, double band,
+			double[] dirX, double[] dirY) {
+		if (dirX != null) java.util.Arrays.fill(dirX, Double.NaN);
+		if (dirY != null) java.util.Arrays.fill(dirY, Double.NaN);
+		if (!(band > 0)) return;
+		List<double[]> segs = new ArrayList<double[]>();
+		double[] c = new double[6], first = null, last = null;
+		for (PathIterator it = outline.getPathIterator(null, 0.02); !it.isDone(); it.next()) {
+			int t = it.currentSegment(c);
+			if (t == PathIterator.SEG_MOVETO) {
+				if (first != null && last != null) segs.add(new double[] { last[0], last[1], first[0], first[1] });
+				first = new double[] { c[0], c[1] };
+				last = first;
+			} else if (t == PathIterator.SEG_LINETO && last != null) {
+				segs.add(new double[] { last[0], last[1], c[0], c[1] });
+				last = new double[] { c[0], c[1] };
+			} else if (t == PathIterator.SEG_CLOSE && first != null && last != null) {
+				segs.add(new double[] { last[0], last[1], first[0], first[1] });
+				last = first;
+			}
+		}
+		if (first != null && last != null && (last[0] != first[0] || last[1] != first[1])) segs.add(new double[] { last[0], last[1], first[0], first[1] });
+		if (segs.isEmpty()) return;
+		// buckets of the band's size, in points, over the grid
+		double x0 = gx0 / s, y0 = gy0 / s;
+		int bw = Math.max(1, (int) Math.ceil(gw / s / band)), bh = Math.max(1, (int) Math.ceil(gh / s / band));
+		if ((long) bw * bh > 4_000_000L) return;
+		List<List<double[]>> buckets = new ArrayList<List<double[]>>(bw * bh);
+		for (int i = 0; i < bw * bh; i++) buckets.add(null);
+		for (double[] g : segs) {
+			int bx0 = clampIndex((int) Math.floor((Math.min(g[0], g[2]) - x0) / band), bw), bx1 = clampIndex((int) Math.floor((Math.max(g[0], g[2]) - x0) / band), bw);
+			int by0 = clampIndex((int) Math.floor((Math.min(g[1], g[3]) - y0) / band), bh), by1 = clampIndex((int) Math.floor((Math.max(g[1], g[3]) - y0) / band), bh);
+			for (int by = by0; by <= by1; by++) {
+				for (int bx = bx0; bx <= bx1; bx++) {
+					List<double[]> b = buckets.get(by * bw + bx);
+					if (b == null) buckets.set(by * bw + bx, b = new ArrayList<double[]>());
+					b.add(g);
 				}
 			}
 		}
-		if (light.approximate && problems != null && !problems.contains(SHADING)) problems.add(SHADING);
-		return r.picture();
+		for (int y = 0; y < gh; y++) {
+			for (int x = 0; x < gw; x++) {
+				int i = y * gw + x;
+				if (Math.abs(sdf[i]) > band) continue;
+				double px = (x + gx0 + 0.5) / s, py = (y + gy0 + 0.5) / s;
+				int bx = clampIndex((int) Math.floor((px - x0) / band), bw), by = clampIndex((int) Math.floor((py - y0) / band), bh);
+				double best = Double.MAX_VALUE;
+				double[] nearest = null;
+				for (int ny = Math.max(0, by - 1); ny <= Math.min(bh - 1, by + 1); ny++) {
+					for (int nx = Math.max(0, bx - 1); nx <= Math.min(bw - 1, bx + 1); nx++) {
+						List<double[]> b = buckets.get(ny * bw + nx);
+						if (b == null) continue;
+						for (double[] g : b) {
+							double d2 = segmentDistance2(px, py, g);
+							if (d2 < best) {
+								best = d2;
+								nearest = g;
+							}
+						}
+					}
+				}
+				if (best == Double.MAX_VALUE) continue;
+				double d = Math.sqrt(best);
+				if (d <= band) {
+					sdf[i] = inside[i] ? d : -d;
+					if (dirX != null && dirY != null && d > 1e-9) {
+						// the nearest point of the nearest segment
+						double ex = nearest[2] - nearest[0], ey = nearest[3] - nearest[1], l2 = ex * ex + ey * ey;
+						double t = l2 > 0 ? Math.max(0, Math.min(1, ((px - nearest[0]) * ex + (py - nearest[1]) * ey) / l2)) : 0;
+						double vx = px - (nearest[0] + t * ex), vy = py - (nearest[1] + t * ey), vl = Math.hypot(vx, vy);
+						if (vl > 1e-12) {
+							double sign = inside[i] ? 1 : -1;
+							dirX[i] = sign * vx / vl;
+							dirY[i] = sign * vy / vl;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	private static int clampIndex(int i, int n) {
+		return Math.max(0, Math.min(n - 1, i));
+	}
+
+	/** The squared distance from (px, py) to the segment g = {x1, y1, x2, y2} */
+	private static double segmentDistance2(double px, double py, double[] g) {
+		double dx = g[2] - g[0], dy = g[3] - g[1], l2 = dx * dx + dy * dy;
+		double t = l2 > 0 ? Math.max(0, Math.min(1, ((px - g[0]) * dx + (py - g[1]) * dy) / l2)) : 0;
+		double ex = g[0] + t * dx - px, ey = g[1] + t * dy - py;
+		return ex * ex + ey * ey;
 	}
 
 	/**
@@ -973,6 +1176,13 @@ public final class Scene3D {
 	}
 
 	/** A drawing's lights in the camera's space, and its material */
+	/**
+	 * A glyph part's grid: cells a pixel apart blur a bevel's crease and its edge over two pixels, where Word's mesh has
+	 * them sharp (CR-083 phase 6, round cr083-phase6 wa71: half a pixel apart, the colour error with placement apart
+	 * 17.4 to 13.4 at 11 pt, 11.6 to 9.2 at 24 pt; a third of a pixel no better)
+	 */
+	static final int GLYPH_GRID = 2;
+
 	static final class Lighting {
 		/** the rig's ambient, {r, g, b} */
 		final double[] ambient;
@@ -1058,6 +1268,46 @@ public final class Scene3D {
 	 * the cuts either side, of the quarter circle's angle phi (t = 1 - cos phi), and blended by t between them, as
 	 * Word's (Gouraud's) is
 	 */
+	/**
+	 * A glyph's bevel cell's colour (CR-083 phase 6): the mean of its corners', each lit on its own slope (a circle's at
+	 * its cuts, blended; another preset's by its shading profile), or as the flat face past the bevel or where its
+	 * direction is unknown
+	 */
+	private static int corners(int argb, int[] cells, double[] dist, double[] dirX, double[] dirY, STBevelPresetType profile, int cuts,
+			double w, double h, Camera cam, Lighting light) {
+		double[] sum = new double[4];
+		for (int i : cells) {
+			double d = dist[i], ux = dirX[i], uy = dirY[i];
+			int c;
+			if (d >= w || Double.isNaN(ux) || Double.isNaN(uy)) {
+				c = d >= w ? shade(argb, cam.turnVector(0, 0, 1), light) : shadeAt(argb, ux, uy, d, profile, cuts, w, h, cam, light);
+			} else {
+				c = shadeAt(argb, ux, uy, d, profile, cuts, w, h, cam, light);
+			}
+			sum[0] += c >>> 24;
+			sum[1] += (c >> 16) & 0xff;
+			sum[2] += (c >> 8) & 0xff;
+			sum[3] += c & 0xff;
+		}
+		int n = cells.length;
+		return clamp(sum[0] / n) << 24 | clamp(sum[1] / n) << 16 | clamp(sum[2] / n) << 8 | clamp(sum[3] / n);
+	}
+
+	/** A bevel lit at d in from the outline, facing out against (ux, uy); flat where the direction is unknown */
+	private static int shadeAt(int argb, double ux, double uy, double d, STBevelPresetType profile, int cuts, double w, double h,
+			Camera cam, Lighting light) {
+		if (Double.isNaN(ux) || Double.isNaN(uy)) return shade(argb, cam.turnVector(0, 0, 1), light);
+		if (cuts > 0) return blended(argb, ux, uy, d / w, cuts, w, h, cam, light);
+		double slope = shadeSlope(profile, d / w);
+		if (Double.isNaN(slope)) {
+			// a preset with no shading profile: its profile's own slope
+			double e = Math.min(1e-3, w * 1e-3);
+			slope = (profile(profile, Math.min(1, (d + e) / w)) - profile(profile, Math.max(0, (d - e) / w))) / (2 * e / w);
+		}
+		double sl = slope * h / w;
+		return shade(argb, cam.turnVector(-sl * ux, -sl * uy, 1), light);
+	}
+
 	static int blended(int argb, double ux, double uy, double t, int cuts, double w, double h, Camera cam, Lighting light) {
 		double phi = Math.acos(Math.max(-1, Math.min(1, 1 - Math.max(0, Math.min(1, t))))), step = Math.PI / 2 / cuts;
 		int k = Math.min(cuts - 1, (int) Math.floor(phi / step));

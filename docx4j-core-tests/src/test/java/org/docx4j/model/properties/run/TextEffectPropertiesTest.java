@@ -205,6 +205,29 @@ public class TextEffectPropertiesTest {
 		assertTrue(s, s.contains("linear-gradient(90deg, #FF0000 21%, #0000FF 88%)"));
 	}
 
+	/**
+	 * Body text's 3-D in HTML (CR-083 phase 6, D27): no CSS for it, the run in its fill's colour; nothing written for the
+	 * 3-D, in HTML or FO
+	 */
+	@Test
+	public void htmlThreeDIsTheRunsFill() throws Exception {
+		String bevel = "<w14:props3d w14:extrusionH=\"57150\" w14:prstMaterial=\"warmMatte\">"
+				+ "<w14:bevelT w14:w=\"38100\" w14:h=\"38100\" w14:prst=\"circle\"/></w14:props3d>";
+		String s = css(fill(RED) + bevel);
+		assertTrue(s, s.contains("color: #C00000;"));
+		assertFalse(s, s.contains("3d"));
+		boolean found = false;
+		for (Property p : PropertyFactory.createProperties(PKG, rPr(bevel))) found |= p instanceof TextThreeD;
+		assertTrue(found);
+		// a rig alone, which the PDF draws (CR-083 phase 6 findings section 8.1), is reported too: no CSS
+		String harsh = "<w14:scene3d><w14:camera w14:prst=\"orthographicFront\"/><w14:lightRig w14:rig=\"harsh\" w14:dir=\"t\"/></w14:scene3d>";
+		found = false;
+		for (Property p : PropertyFactory.createProperties(PKG, rPr(harsh))) found |= p instanceof TextThreeD;
+		assertTrue(found);
+		String h = css(fill(RED) + harsh);
+		assertFalse(h, h.contains("3d"));
+	}
+
 	@Test
 	public void htmlNoFillAndOutline() throws Exception {
 		String hollow = css(fill("<w14:noFill/>") + OUTLINE);
