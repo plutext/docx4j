@@ -12,8 +12,8 @@ This note holds what is known before the round (section 1), the design (section 
 which corrected it again and found the bevel's shading on glyphs, and that reading's review by Fable and what followed
 (section 9: section 8's numbers are restated there, by a stricter measure), and the second round, cr083-phase6b, read
 (section 10), reviewed and the third round staged (sections 10.4 and 10.5), and the third round read (section 11), built on
-(section 12), and the fourth round read (section 13), and the walls' round (section 14). The decisions it proposes are D25 to D30
-in the CR (§8).
+(section 12), and the fourth round read (section 13), and the walls' round (section 14); phase 6 closed (section 15). The decisions it proposes are
+D25 to D30 in the CR (§8), left as proposed.
 
 ## 1. What is known before the round (2026-11-14)
 
@@ -1369,3 +1369,43 @@ walls' highlight model (the four cameras would fit it), perhaps the cameras' vie
 chart-render 148, export-fo-tests' effect classes 19, all pass. By `tally_3d.py`: round one 46 of 85 within 9/255
 (45), round five 33 of 33 (31); rounds two to four unchanged. **Gate b505** (these bins on fork r89) against b496: **0
 movers**, events equal.
+
+## 15. Phase 6 closed (2026-11-15)
+
+Jason: "i guess we can close phase 6 without formally deciding D25-D30!". Closed at 34629cfd7. D25 to D30 stay as
+proposed in the CR, built as written.
+
+### 15.1 Where it stands
+
+Five Word rounds, 294 probes: cr083-phase6 (92), -6b (55), -6c (75), -6d (39) and -6e (33). Within 9/255 of Word's
+colour, each glyph fitted to its place, by `tally_3d.py`, at 34629cfd7:
+
+| Round | paired | within 9/255 | translucent (by alpha) | unpaired (flat pages, D30) |
+|---|---|---|---|---|
+| cr083-phase6 | 85 | 46 | 2 | 9 |
+| cr083-phase6b | 42 | 36 | 9 | 8 |
+| cr083-phase6c | 55 | 49 | 6 | 13 |
+| cr083-phase6d | 39 | 30 | 0 | 0 |
+| cr083-phase6e | 33 | 33 | 0 | 0 |
+
+Placement is within 0.62 pt, but for the layout cases section 8.1 names. Gates b497 to b505: 0 movers. The four corpora
+have no 3-D WordArt; the six documents with Word's "no 3-D" form keep their text (D30).
+
+### 15.2 For phase 7's gap report
+
+| Item | Where | Error /255 |
+|---|---|---|
+| The walls' highlight under turned cameras: isometricOffAxis1Right's about twice docx4j's; doubling it worsens other cameras | §14.3; wa86-09 to -12 | 7 to 8 |
+| White on a bevel's steep outer slopes under isometricLeftDown | §13.6, §14.1; wa72-12, wa73-05 | about 10 |
+| A wide contour over a bevel covering the face | wa81-08, wa83-19, -21, wa77-05 | 8 to 19 |
+| Powder and flat materials on text | wa85-01, -02, -06, wa82-06 | 26 to 43 |
+| The presets' shading tables on glyphs (convex, slope, softRound, hardEdge) | §8.4 | 9 to 11 |
+| Small text (11 to 14 pt bevels) | §8.4 | 7 to 10 |
+| Follow Path and warps under a camera | wa72-15 | about 11 |
+| A shape's own 3-D carrying its text | wa73-18 | unmeasured |
+| Decorations (underline, highlight) under the body's scene | reported, `render.wordart.decoration` | unmeasured |
+| VML `o:extrusion`, drawn flat (D28) | reported, `render.wordart.flat_3d` | |
+| Runs of different alphas in one picture | wa78-07, drawn opaque | 10 |
+| A transparent fill's colour under a camera | wa78-02, -03 | 14 to 16 |
+| The face lit with no material, turned lat 30 | wa84-01 | 5.3 |
+| The corner bands on side walls, and the fill's recess, measured directly (fitted now) | §13.4 | |

@@ -141,6 +141,8 @@ need work, ask fable for help"):
 Gates b503 and b504 0 movers. Committed 07c9aaf3f. The walls' round cr083-phase6e (33 probes) read (§14; Jason: "yes,
 build and stage it"): the walls' shading under a camera is CR-081's, text and shape alike. An oblique camera's view is
 built (its walls catch Word's highlight; the round's oblique pages 8.4-9.6 to 3.0-4.3/255); gate b505 0 movers.
+Phase 6 closed 2026-11-15, D25 to D30 left as proposed and built as written (Jason: "i guess we can close phase 6
+without formally deciding D25-D30!"); the rest go to phase 7's gap report (phase 6's Closed bullet).
 Phases 1 and 2 reviewed by another Claude Fable 5.1 session the same day and its nine findings fixed (Jason: "fix all 9 as
 suggested"; phase 1-2 findings §8): decorations drawn, a warp's points capped, empty paragraphs, gate b468 0 movers.
 Needs CR-080 phase 1 (the geometry engine evaluates the warp presets), and CR-081 phase 1
@@ -924,6 +926,22 @@ catalogue (through the portfolio).
     and flat on text, the walls facing +x.
   - **Committed 07c9aaf3f.** The walls' round cr083-phase6e read (§14): an oblique camera's view for the highlight,
     built (for CR-081's shapes too); the walls' highlight under turned cameras open. Gate b505: 0 movers.
+  - **Closed** 2026-11-15 (Jason: "i guess we can close phase 6 without formally deciding D25-D30!"), at 34629cfd7.
+    - D25 to D30 stay as proposed, built as written.
+    - Five Word rounds, 294 probes: within 9/255 of Word's, rounds one to five 46 of 85, 36 of 42, 49 of 55, 30 of 39
+      and 33 of 33 paired pictures (findings §15).
+    - The rest go to phase 7's gap report (findings §15):
+      - the walls' highlight under turned cameras (isometricOffAxis1Right about twice docx4j's);
+      - white on a bevel's steep slopes under isometricLeftDown;
+      - a wide contour over a bevel covering the face;
+      - powder and flat materials on text;
+      - the presets' shading tables on glyphs, and small text;
+      - Follow Path and warps under a camera;
+      - a shape's own 3-D carrying its text;
+      - decorations under the body's scene;
+      - VML `o:extrusion`, drawn flat (D28);
+      - runs of different alphas in one picture;
+      - the face lit with no material turned lat 30 (5.3/255).
   - **Gate:** each picture's ink box within 0.60 pt of Word's, the 0.5-alpha crossings' 95th percentile within 0.60 pt
     of the other's boundary both ways, the colour where both are opaque, each glyph fitted to its place, within 9/255
     mean a probe per size class (CR-081.5's tolerances, adapted to glyphs by the review and the round: findings §8.5);
@@ -1173,7 +1191,9 @@ Proposed with phase 5's design, 2026-11-14 (phase 5 findings §1, §2):
   today. Shapes' after the round's three shape probes. A VML `colors` list with the default method keeps phase 4's
   curve between its colours (unmeasured).
 
-Proposed with phase 6's design, 2026-11-14 (phase 6 findings §1, §2); D30 with its round, 2026-11-15 (findings §8.1):
+Proposed with phase 6's design, 2026-11-14 (phase 6 findings §1, §2); D30 with its round, 2026-11-15 (findings §8.1).
+Not formally decided: phase 6 closed with them as proposed and built (Jason, 2026-11-15: "i guess we can close phase 6
+without formally deciding D25-D30!"):
 
 - **D25. Which 3-D Word draws, and from where.** On WordArt the body's `a:scene3d` gives the camera and the light
   rig: with a turning camera (`Scene3D.turnsText`'s rule), or a run's `w14:props3d` that draws something, it makes the
