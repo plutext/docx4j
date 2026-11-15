@@ -477,16 +477,20 @@ public final class Scene3D {
 		Camera cam = new Camera(scene == null ? null : scene.getCamera());
 		double cx = w / 2, cy = h / 2, s = pixelsPerPoint;
 		List<Lighting> lights = new ArrayList<Lighting>();
-		boolean layered = false, approximate = false;
+		boolean layered = false, oneLayer = false, approximate = false;
 		for (Part p : parts) {
 			Lighting l = lighting(scene, p.sp, cam, p.bare);
 			lights.add(l);
 			if (p.lit) {
-				layered |= l.material.translucent();
+				// a shape's translucent material composites its surfaces (CR-081 phase 5b-2); a glyph's shows its nearest
+				// alone (CR-083 phase 6 findings section 11.4: clear text at 0.48 alpha under isometricLeftDown with 6 or 12 pt
+				// of depth, where composited it was 0.47 and 0.65)
+				if (p.exact) oneLayer |= l.material.translucent();
+				else layered |= l.material.translucent();
 				approximate |= l.approximate;
 			}
 		}
-		Raster r = new Raster(cam, cx, cy, s, layered);
+		Raster r = new Raster(cam, cx, cy, s, layered, oneLayer && !layered);
 		double zUnder = Double.POSITIVE_INFINITY;
 		for (int i = 0; i < parts.size(); i++) {
 			double z = part(r, parts.get(i), lights.get(i), cam, cx, cy, s, theme);
@@ -591,9 +595,15 @@ public final class Scene3D {
 
 		// the front: a height field over the grid
 		double[] zf = new double[gw * gh];
+		// a glyph's contour with no top bevel: its fill RECESS_RIMS rims behind the contour's ring, whose inner half rounds
+		// down to it from the outline (a quarter ellipse, a rim wide and the recess deep, its top on the outline at the
+		// face; CR-083 phase 6 findings section 13.4: wa83's gold seen turned is thinner on the sides facing the camera,
+		// shifted towards the back and bordered by more red on the sides facing away, its silhouette unmoved)
+		boolean recess = part.exact && rim > 0 && bevelH == 0 && contourColour != null;
 		for (int i = 0; i < zf.length; i++) {
 			if (!inside[i]) continue;
 			zf[i] = bevelH > 0 && bevelW > 0 && dist[i] < bevelW ? -bevelH * (1 - profile(topProfile, dist[i] / bevelW)) : 0;
+			if (recess) zf[i] = dist[i] < rim ? -RECESS_RIMS * rim + RECESS_RIMS * Math.sqrt(Math.max(0, rim * rim - dist[i] * dist[i])) : -RECESS_RIMS * rim;
 			zf[i] += z0;
 		}
 		for (int y = 0; y + 1 < gh; y++) {
@@ -705,7 +715,17 @@ public final class Scene3D {
 		if (rim > 0) {
 			double zA = Math.min(z0 - bevelH, z0 - rim), zB = zA - depth;
 			int colour = contourColour != null ? contourColour.getRGB() : sideColour != null ? sideColour.getRGB() : 0xff808080;
-			contourRim(r, cam, part.exact ? null : light, rings(outline, 0.25), cx, cy, zA, zB, rim, colour);
+			List<double[]> ring = rings(outline, 0.25);
+			int[] walls = null;
+			if (part.exact) {
+				// a glyph's walls between its rings: the sides' colour, as the sides below the rim
+				walls = new int[ring.size()];
+				for (int i = 0; i < walls.length; i++) {
+					double[] seg = ring.get(i);
+					walls[i] = sideColour != null ? sideColour.getRGB() : texelNear(tex, (seg[0] + seg[2]) / 2 * s - gx0, (seg[1] + seg[3]) / 2 * s - gy0);
+				}
+			}
+			contourRim(r, cam, light, ring, cx, cy, zA, zB, rim, colour, walls);
 		}
 		// the effects' plane, behind its back
 		return z0 - bevelH - depth - backH - Math.max(0, 2 * rim - bevelH) - 0.02;
@@ -842,11 +862,40 @@ public final class Scene3D {
 	/**
 	 * The contour's rim: the outline swept, offset outwards along its normal by a profile from its front (on the outline,
 	 * at zA + rim) round a quarter circle to rim out at zA, straight to zB, and round a quarter circle back to the outline
-	 * at zB - rim; its corners rounded (the normal turned between a vertex's two segments). Unlit, its colour as it is,
-	 * where light is null (a glyph's).
+	 * at zB - rim; its corners rounded (the normal turned between a vertex's two segments). A shape's is lit, all its
+	 * colour. A glyph's (walls, its segments' wall colours, given) is Word's text contour: its two ends, a ring round the
+	 * face and one round the back, and its corners its colour, unlit; its straight part between the rings along a side
+	 * that side's wall, lit (CR-083 phase 6 findings sections 10.4, 11.3).
 	 */
+	/** A glyph's contour's corner: a vertex its outline turns by this much or more (degrees); a curve's flattening turns less */
+	static final double CORNER = 30;
+
+	/**
+	 * A glyph's contour with depth (CR-083 phase 6 findings section 13.4, round cr083-phase6d: wa83, "HOH" 72 pt bold, a
+	 * blue extrusion, contours 1 to 6 pt by depths 6, 12 and 24 pt under isometricLeftDown; and rounds 6b and 6c), in rims
+	 * (half the contour's width), none of it going with the depth:
+	 * <ul>
+	 * <li>the front ring is the rim's rounded front end alone: along a side wall the extrusion's colour begins a rim behind
+	 * the face (measured 1.2 to 1.3 rims; a reach of 0.3 rim more fitted worse);</li>
+	 * <li>the back ring reaches two rims along the straight part from its end, a rim behind the extrusion's back face: the
+	 * wall ends a rim before that face (measured 1.9 to 2.1 rims);</li>
+	 * <li>a corner's band (a vertex turning {@link #CORNER} or more) covers its arc and CORNER_BAND rims of the flat wall
+	 * each side of it: across a stem's top wall the two bands leave a lit sliver of the stem's width less 1.12 contour
+	 * widths (1.1 rims each beside the arc). 1.25 is taken, near that measure; the colour fit prefers 1.75 (1: 179.8,
+	 * 1.25: 176.8, 1.5: 172.8, 1.75: 169.8, 2: 171.9 summed over wa83's fifteen turned pages, before the recess; with it,
+	 * 1.25: 113.0, 1.75: 107.1), plausibly making up for docx4j's walls facing +x, about 20/255 darker than Word's;</li>
+	 * <li>the fill sits RECESS_RIMS rims behind the ring, whose inner half rounds down to it from the outline (the fill's
+	 * gold seen turned is thinner on the sides facing the camera, shifted towards the back, bordered by more red on the
+	 * sides facing away, the silhouette unmoved; 0.5: 114.8, 0.75: 107.1, 1: 113.1).</li>
+	 * </ul>
+	 */
+	static final double RING_FRONT = 0;
+	static final double RING_BACK = 2;
+	static final double CORNER_BAND = 1.25;
+	static final double RECESS_RIMS = 0.75;
+
 	private static void contourRim(Raster r, Camera cam, Lighting light, List<double[]> segments, double cx, double cy, double zA,
-			double zB, double rim, int colour) {
+			double zB, double rim, int colour, int[] walls) {
 		// the profile: (out, z, normal out, normal z), each end the measured shape: Word's 6 and 12 pt contours seen edge
 		// on (fxf2-01, -02), their reach out by their depth from the rim's middle, both in half-widths, agree: 1 at 0, 0.88
 		// at 0.25, 0.77 at 0.45, 0.66 at 0.6, 0.55 at 0.75, 0.44 at 0.87, and a blunt end at 0.9
@@ -854,38 +903,151 @@ public final class Scene3D {
 		List<double[]> prof = new ArrayList<double[]>();
 		for (int k = t.length - 1; k >= 0; k--) prof.add(end(t, o, k, rim, zA, 1));          // the front end, out to its middle
 		for (int k = 0; k < t.length; k++) prof.add(end(t, o, k, rim, zB, -1));              // the back, from its middle
-		// the sweep's stations: (x, y, normal x, normal y), each segment's ends, and at each vertex the normal turned from the
-		// one segment's to the next's
+		int n = segments.size();
+		// each segment's length and outward normal (y down: the ring's left-hand normal, turned by its winding)
+		double[] len = new double[n], nX = new double[n], nY = new double[n];
+		for (int i = 0; i < n; i++) {
+			double[] seg = segments.get(i);
+			double ex = seg[2] - seg[0], ey = seg[3] - seg[1];
+			len[i] = Math.hypot(ex, ey);
+			if (len[i] == 0) continue;
+			nX[i] = -ey / len[i];
+			nY[i] = ex / len[i];
+			if (seg[4] < 0) {
+				nX[i] = -nX[i];
+				nY[i] = -nY[i];
+			}
+		}
+		// a glyph's corner bands: how much of each segment is the contour's colour from its start (redA) and its end (redB),
+		// CORNER_BAND rims along the wall each way from a corner, over as many segments as that takes
+		double[] redA = new double[n], redB = new double[n];
+		if (walls != null && CORNER_BAND > 0) {
+			int[] prev = new int[n], next = new int[n];
+			subpaths(segments, len, prev, next);
+			for (int i = 0; i < n; i++) {
+				if (len[i] == 0 || prev[i] < 0) continue;
+				int p = prev[i];
+				double d = Math.abs(turnAngle(nX[p], nY[p], nX[i], nY[i]));
+				if (d < Math.toRadians(CORNER)) continue;
+				double left = CORNER_BAND * rim;
+				for (int j = i, guard = 0; j >= 0 && left > 0 && guard < n; j = next[j], guard++) {
+					double take = Math.min(len[j], left);
+					redA[j] = Math.max(redA[j], take);
+					left -= take;
+				}
+				left = CORNER_BAND * rim;
+				for (int j = p, guard = 0; j >= 0 && left > 0 && guard < n; j = prev[j], guard++) {
+					double take = Math.min(len[j], left);
+					redB[j] = Math.max(redB[j], take);
+					left -= take;
+				}
+			}
+		}
+		// the sweep's stations: (x, y, normal x, normal y, its segment's wall colour, a corner, its segment or -1), each
+		// segment's ends, and at each vertex the normal turned from the one segment's to the next's
 		List<double[]> stations = new ArrayList<double[]>();
 		double[] prevN = null, first = null;
-		for (int i = 0; i < segments.size(); i++) {
+		double wall = 0;
+		for (int i = 0; i < n; i++) {
 			double[] seg = segments.get(i);
-			double ex = seg[2] - seg[0], ey = seg[3] - seg[1], len = Math.hypot(ex, ey);
-			if (len == 0) continue;
-			// the outward normal (y down: the ring's left-hand normal, turned by its winding)
-			double nx = -ey / len, ny = ex / len;
-			if (seg[4] < 0) {
-				nx = -nx;
-				ny = -ny;
-			}
-			if (prevN != null) turn(stations, seg[0], seg[1], prevN, new double[] { nx, ny });
-			stations.add(new double[] { seg[0], seg[1], nx, ny });
-			stations.add(new double[] { seg[2], seg[3], nx, ny });
+			if (len[i] == 0) continue;
+			double nx = nX[i], ny = nY[i];
+			if (prevN != null) turn(stations, seg[0], seg[1], prevN, new double[] { nx, ny }, wall);
+			wall = walls == null ? 0 : walls[i];
+			stations.add(new double[] { seg[0], seg[1], nx, ny, wall, 0, i });
+			stations.add(new double[] { seg[2], seg[3], nx, ny, wall, 0, i });
 			prevN = new double[] { nx, ny };
 			if (first == null) first = new double[] { seg[0], seg[1], nx, ny };
 		}
-		if (first != null && prevN != null) turn(stations, first[0], first[1], prevN, new double[] { first[2], first[3] });
+		if (first != null && prevN != null) turn(stations, first[0], first[1], prevN, new double[] { first[2], first[3] }, wall);
 		for (int i = 0; i + 1 < stations.size(); i++) {
 			double[] a = stations.get(i), b = stations.get(i + 1);
 			if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 2 && (a[2] != b[2] || a[3] != b[3])) continue;    // across subpaths
+			// a glyph's (walls given): its rim's ends, its corners' arcs and the bands beside them its colour, unlit;
+			// between, its walls lit (CR-083 phase 6 findings sections 11.3, 13.4: wa81-06's and wa83's HOH, every edge of
+			// the solid red, its walls the extrusion's)
+			boolean corner = a[5] != 0 || b[5] != 0;
+			int seg = a[6] >= 0 && a[6] == b[6] ? (int) a[6] : -1;
 			for (int k = 0; k + 1 < prof.size(); k++) {
 				double[] p0 = prof.get(k), p1 = prof.get(k + 1);
 				double nzx = (a[2] + b[2]) / 2 * (p0[2] + p1[2]) / 2, nzy = (a[3] + b[3]) / 2 * (p0[2] + p1[2]) / 2, nzz = (p0[3] + p1[3]) / 2;
-				int shaded = light == null ? colour : shade(colour, cam.turnVector(nzx, nzy, nzz), light);
+				boolean side = walls != null && k == t.length - 1 && !corner;
+				if (side) {
+					// the straight part along a segment (or at a vertex turning less than a corner, a curve's flattening):
+					// the corner bands at its ends, and between them the front ring, the wall, and the back ring
+					double fa = seg < 0 ? 0 : Math.min(1, redA[seg] / len[seg]), fb = seg < 0 ? 0 : Math.min(1, redB[seg] / len[seg]);
+					double[] nrm = cam.turnVector(nzx, nzy, nzz);
+					double ox = p0[0], L = p0[1] - p1[1];
+					double ef = Math.min(RING_FRONT * rim, L), eb = Math.min(RING_BACK * rim, L - ef);
+					double za = p0[1] - ef, zb = p1[1] + eb;
+					if (fa + fb >= 1) {
+						rimQuad(r, a, b, 0, 1, ox, p0[1], p1[1], cx, cy, colour);
+						continue;
+					}
+					if (fa > 0) rimQuad(r, a, b, 0, fa, ox, p0[1], p1[1], cx, cy, colour);
+					if (fb > 0) rimQuad(r, a, b, 1 - fb, 1, ox, p0[1], p1[1], cx, cy, colour);
+					double[][] cuts = { { p0[1], za, 0 }, { za, zb, 1 }, { zb, p1[1], 0 } };
+					for (double[] c : cuts) {
+						if (c[0] - c[1] <= 0) continue;
+						int col = c[2] == 1 ? shade((int) (long) a[4], nrm, light) : colour;
+						rimQuad(r, a, b, fa, 1 - fb, ox, c[0], c[1], cx, cy, col);
+					}
+					continue;
+				}
+				int shaded = walls != null ? colour : shade(colour, cam.turnVector(nzx, nzy, nzz), light);
 				r.quad(a[0] + a[2] * p0[0] - cx, a[1] + a[3] * p0[0] - cy, p0[1], b[0] + b[2] * p0[0] - cx, b[1] + b[3] * p0[0] - cy, p0[1],
 						b[0] + b[2] * p1[0] - cx, b[1] + b[3] * p1[0] - cy, p1[1], a[0] + a[2] * p1[0] - cx, a[1] + a[3] * p1[0] - cy, p1[1], shaded);
 			}
 		}
+	}
+
+	/** A quad of the rim's straight part between stations a and b (one segment's ends), from u0 to u1 along it, out by ox, from z0 to z1 */
+	private static void rimQuad(Raster r, double[] a, double[] b, double u0, double u1, double ox, double z0, double z1, double cx, double cy, int colour) {
+		double ax = a[0] + a[2] * ox - cx, ay = a[1] + a[3] * ox - cy, bx = b[0] + b[2] * ox - cx, by = b[1] + b[3] * ox - cy;
+		double x0 = ax + (bx - ax) * u0, y0 = ay + (by - ay) * u0, x1 = ax + (bx - ax) * u1, y1 = ay + (by - ay) * u1;
+		r.quad(x0, y0, z0, x1, y1, z0, x1, y1, z1, x0, y0, z1, colour);
+	}
+
+	/**
+	 * Each segment's previous and next within its subpath (segments listed in order, each subpath closed, so that a
+	 * subpath ends where the next doesn't start at its end), -1 where it has none; a zero-length segment is skipped
+	 */
+	private static void subpaths(List<double[]> segments, double[] len, int[] prev, int[] next) {
+		int n = segments.size();
+		java.util.Arrays.fill(prev, -1);
+		java.util.Arrays.fill(next, -1);
+		int start = -1, last = -1;
+		for (int i = 0; i <= n; i++) {
+			boolean breakHere = i == n;
+			if (!breakHere && last >= 0) {
+				double[] p = segments.get(last), q = segments.get(i);
+				breakHere = Math.hypot(p[2] - q[0], p[3] - q[1]) > 1e-6;
+			}
+			if (breakHere && start >= 0 && last >= 0) {
+				double[] p = segments.get(last), q = segments.get(start);
+				if (Math.hypot(p[2] - q[0], p[3] - q[1]) <= 1e-6) {    // closed: wrap
+					next[last] = start;
+					prev[start] = last;
+				}
+				start = -1;
+			}
+			if (i == n) break;
+			if (len[i] == 0) continue;
+			if (start < 0) start = i;
+			else {
+				next[last] = i;
+				prev[i] = last;
+			}
+			last = i;
+		}
+	}
+
+	/** The signed turn from one normal to the next, radians in (-pi, pi] */
+	private static double turnAngle(double x0, double y0, double x1, double y1) {
+		double d = Math.atan2(y1, x1) - Math.atan2(y0, x0);
+		while (d > Math.PI) d -= 2 * Math.PI;
+		while (d <= -Math.PI) d += 2 * Math.PI;
+		return d;
 	}
 
 	/** A point of a rim's end: its reach out, its depth (from z, towards the face for side 1, the back for -1), its normal */
@@ -901,16 +1063,20 @@ public final class Scene3D {
 		return new double[] { rim * o[k], z + side * rim * t[k], nout / len, side * Math.abs(nz) / len };
 	}
 
-	/** Stations at a vertex, the normal turned from one segment's to the next's, a step a fifteen degrees */
-	private static void turn(List<double[]> stations, double x, double y, double[] from, double[] to) {
+	/**
+	 * Stations at a vertex, the normal turned from one segment's to the next's, a step a fifteen degrees; a corner where it
+	 * turns {@link #CORNER} or more
+	 */
+	private static void turn(List<double[]> stations, double x, double y, double[] from, double[] to, double wall) {
 		double a0 = Math.atan2(from[1], from[0]), a1 = Math.atan2(to[1], to[0]);
 		double d = a1 - a0;
 		while (d > Math.PI) d -= 2 * Math.PI;
 		while (d < -Math.PI) d += 2 * Math.PI;
 		int steps = (int) Math.ceil(Math.abs(d) / Math.toRadians(15));
+		double corner = Math.abs(d) >= Math.toRadians(CORNER) ? 1 : 0;
 		for (int k = 1; k < steps; k++) {
 			double a = a0 + d * k / steps;
-			stations.add(new double[] { x, y, Math.cos(a), Math.sin(a) });
+			stations.add(new double[] { x, y, Math.cos(a), Math.sin(a), wall, corner, -1 });
 		}
 	}
 
@@ -1571,17 +1737,24 @@ public final class Scene3D {
 		private double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
 		/** Translucent surfaces: one surface's triangles meeting at a sample replace, not composite, each other */
 		private final boolean layered;
+		/** Each sample its nearest surface's colour alone, whatever its alpha: a translucent glyph's one layer */
+		private final boolean nearest;
 
 		Raster(Camera cam, double cx, double cy, double s) {
 			this(cam, cx, cy, s, false);
 		}
 
 		Raster(Camera cam, double cx, double cy, double s, boolean layered) {
+			this(cam, cx, cy, s, layered, false);
+		}
+
+		Raster(Camera cam, double cx, double cy, double s, boolean layered, boolean nearest) {
 			this.cam = cam;
 			this.cx = cx;
 			this.cy = cy;
 			this.s = s;
 			this.layered = layered;
+			this.nearest = nearest;
 		}
 
 		void quad(double x1, double y1, double z1, double x2, double y2, double z2, double x3, double y3, double z3, double x4, double y4,
@@ -1631,6 +1804,13 @@ public final class Scene3D {
 						if (w0 < -1e-9 || w1 < -1e-9 || w2 < -1e-9) continue;
 						double z = w0 * v[2] + w1 * v[5] + w2 * v[8];
 						int i = y * W + x;
+						if (nearest) {
+							if (z >= zb[i]) {
+								px[i] = colour;
+								zb[i] = z;
+							}
+							continue;
+						}
 						// an edge cell's partial alpha is composited, not replaced: over what is behind it, under what is
 						// in front (else the face's antialiased edge leaves a seam over the sides it stands in front of)
 						if (layered && Math.abs(z - zb[i]) < 1e-6) {

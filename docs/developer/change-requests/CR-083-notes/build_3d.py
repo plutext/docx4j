@@ -64,8 +64,20 @@ each of the second round rests on one probe for, and the open items that need a 
   wa82  translucent materials: clear with depth alone, front and turned, 6 and 12 pt; clear on blue; translucentPowder
         turned; powder turned (a control)
 
-usage: build_3d.py <staging dir> [cr083-phase6 | cr083-phase6b | cr083-phase6c]   (writes the set's probe list beside
-this script)"""
+The fourth round, cr083-phase6d (phase6-findings.md section 12.4), what the third left open:
+
+  wa83  the contour's rings: "HOH" in 72 pt bold, a blue extrusion (its walls apart from its red rings), contours of 1,
+        2, 3, 4.5 and 6 pt by depths of 6, 12 and 24 pt under isometricLeftDown (how far a ring reaches along a wall);
+        then contours of 1.5, 3, 4.5 and 6 pt over a circle 3 pt bevel, and a 6 pt contour over bevels 1.5 and 6 pt
+        wide, from the front (when the contour covers the face)
+  wa84  a rig turned: harsh alone on a face with no geometry, lat 30 and 330, lon 30 and 330; harsh with 6 pt of depth,
+        lat 30 and 330 (the turn's sign)
+  wa85  materials on text, the runs' bevel and depth under isometricLeftDown: powder from the front and turned, plastic,
+        softEdge, dkEdge, flat, softmetal, legacyPlastic, legacyMetal; material none with a bevel, front and turned; a
+        harsh rig with a props3d of no geometry and no prstMaterial
+
+usage: build_3d.py <staging dir> [cr083-phase6 | cr083-phase6b | cr083-phase6c | cr083-phase6d]   (writes the set's probe
+list beside this script)"""
 import hashlib, json, os, re, sys
 
 import build_wordart as bw
@@ -106,9 +118,9 @@ def p3d(bevel=('circle', 38100, 38100), depth=0, material='warmMatte', contour=0
     return f'<w14:props3d{a}>{b}</w14:props3d>' if b else f'<w14:props3d{a}/>'
 
 
-def w14scene(camera='orthographicFront', rig='threePt', d='t', rev=0, lat=0):
+def w14scene(camera='orthographicFront', rig='threePt', d='t', rev=0, lat=0, lon=0):
     return (f'<w14:scene3d><w14:camera w14:prst="{camera}"/><w14:lightRig w14:rig="{rig}" w14:dir="{d}">'
-            f'<w14:rot w14:lat="{lat}" w14:lon="0" w14:rev="{rev}"/></w14:lightRig></w14:scene3d>')
+            f'<w14:rot w14:lat="{lat}" w14:lon="{lon}" w14:rev="{rev}"/></w14:lightRig></w14:scene3d>')
 
 
 NOTHING = w14scene() + '<w14:props3d w14:extrusionH="0" w14:contourW="0" w14:prstMaterial="none"/>'
@@ -524,6 +536,57 @@ def fam_clear():
     ]
 
 
+# ------------------------------------------------------------------------------------------------- the fourth round
+
+BLUE = '0070C0'
+
+
+def fam_contour_c():
+    out = []
+    for depth in (6, 12, 24):
+        for w in (1, 2, 3, 4.5, 6):
+            out.append(art(f'a {w:g} pt red contour and {depth} pt of blue depth on "HOH", isometricLeftDown',
+                           p3d(None, depth=int(depth * EMU), contour=int(w * EMU), contour_clr=RED, depth_clr=BLUE),
+                           body3d=scene(ISO), text=('HOH',), **BIG))
+    for w in (1.5, 3, 4.5, 6):
+        out.append(art(f'a {w:g} pt red contour over a circle 3 pt bevel on "HOH", front', p3d(contour=int(w * EMU), contour_clr=RED),
+                       body3d=FRONT, text=('HOH',), **BIG))
+    for bw_ in (1.5, 6):
+        out.append(art(f'a 6 pt red contour over a circle {bw_:g} pt bevel on "HOH", front',
+                       p3d(('circle', int(bw_ * EMU), 38100), contour=76200, contour_clr=RED), body3d=FRONT, text=('HOH',), **BIG))
+    return out
+
+
+def fam_lat():
+    return [
+        art("a run's harsh rig alone turned lat 30", w14scene(rig='harsh', lat=1800000), **BIG),
+        art("a run's harsh rig alone turned lat 330", w14scene(rig='harsh', lat=19800000), **BIG),
+        art("a run's harsh rig alone turned lon 30", w14scene(rig='harsh', lon=1800000), **BIG),
+        art("a run's harsh rig alone turned lon 330", w14scene(rig='harsh', lon=19800000), **BIG),
+        art("a run's harsh rig turned lat 30, 6 pt of depth", w14scene(rig='harsh', lat=1800000) + DEPTH6, **BIG),
+        art("a run's harsh rig turned lat 330, 6 pt of depth", w14scene(rig='harsh', lat=19800000) + DEPTH6, **BIG),
+    ]
+
+
+def fam_materials():
+    out = [art('material powder, the runs\' bevel and depth, front', p3d(depth=57150, material='powder'), body3d=FRONT, **BIG)]
+    for m in ('powder', 'plastic', 'softEdge', 'dkEdge', 'flat', 'softmetal', 'legacyPlastic', 'legacyMetal'):
+        out.append(art(f'material {m}, the runs\' bevel and depth, isometricLeftDown', p3d(depth=57150, material=m), body3d=scene(ISO), **BIG))
+    out += [
+        art('material none, the runs\' bevel and depth, front', p3d(depth=57150, material='none'), body3d=FRONT, **BIG),
+        art('material none, the runs\' bevel and depth, isometricLeftDown', p3d(depth=57150, material='none'), body3d=scene(ISO), **BIG),
+        art("a run's harsh rig with a props3d of no geometry and no prstMaterial", w14scene(rig='harsh') + p3d(None, material=None), **BIG),
+    ]
+    return out
+
+
+FILES_D = [
+    ('wa83-3d-contour-c', fam_contour_c, {}),
+    ('wa84-3d-lat', fam_lat, {}),
+    ('wa85-3d-materials', fam_materials, {}),
+]
+
+
 FILES_C = [
     ('wa79-3d-flat-rigs', fam_flat_rigs, {}),
     ('wa80-3d-flip-b', fam_flip_b, {}),
@@ -552,7 +615,7 @@ FILES = [
 
 
 ROUNDS = {'cr083-phase6': (FILES, 'probes-3d.tsv'), 'cr083-phase6b': (FILES_B, 'probes-3d-b.tsv'),
-          'cr083-phase6c': (FILES_C, 'probes-3d-c.tsv')}
+          'cr083-phase6c': (FILES_C, 'probes-3d-c.tsv'), 'cr083-phase6d': (FILES_D, 'probes-3d-d.tsv')}
 
 
 def main(staging, round_name=SET):

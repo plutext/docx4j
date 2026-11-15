@@ -11,8 +11,8 @@ This note holds what is known before the round (section 1), the design (section 
 5 are as revised by it), step 1 built (section 7), which corrected section 2.1 once more, the round read (section 8),
 which corrected it again and found the bevel's shading on glyphs, and that reading's review by Fable and what followed
 (section 9: section 8's numbers are restated there, by a stricter measure), and the second round, cr083-phase6b, read
-(section 10), reviewed and the third round staged (sections 10.4 and 10.5), and the third round read (section 11). The
-decisions it proposes are D25 to D30 in the CR (§8).
+(section 10), reviewed and the third round staged (sections 10.4 and 10.5), and the third round read (section 11), built on
+(section 12), and the fourth round read (section 13). The decisions it proposes are D25 to D30 in the CR (§8).
 
 ## 1. What is known before the round (2026-11-14)
 
@@ -1057,3 +1057,196 @@ Jason: "commit then build" (the reading committed ee21205fa, then section 11.7's
   Word's face (docx4j's harsh was 212/160 for Word's 141/106). chart-render 146, core-tests' `TextEffectPropertiesTest`
   15, export-fo-tests' effect classes 19: all pass.
 - **Gate b502** (these bins on fork r89) against b496: **0 movers**, events equal.
+
+## 12. The contour's rings and clear text as one layer (2026-11-15)
+
+Jason: "build contour rings and clear material, then do the fourth Word round".
+
+### 12.1 The contour with depth
+
+**Word's text contour with depth is the solid grown by the rim, its edges rounded in the contour's colour, its walls
+between the colour of its extrusion, lit.** Up close on "HOH" (wa81-06):
+- every edge of the extruded letter is red: the face's outline, the back's, and each edge running back from a sharp
+  corner;
+- the flat walls between them are the fill's gold, lit (blue with `extrusionClr` blue, wa81-01);
+- its silhouette is the outline grown by the rim along the whole depth.
+
+Two variants without the grown walls failed: rings at the face and back alone, and rings with corners. Each put the
+silhouette between the rings a rim inside Word's (crossings p95 0.4 to 2.4 pt).
+
+**Built** (`Scene3D.contourRim`, a glyph's, its walls' colours given):
+- the rim's geometry stays CR-081's, the whole depth;
+- its two rounded ends, and the straight part at each corner (a vertex turning 30 degrees or more), are the contour's
+  colour, unlit;
+- along each side, the straight part is that side's wall colour (`extrusionClr`, else the face's paint at the
+  outline), lit;
+- each ring reaches `RING` = 2 rims along the side past its rounded end.
+
+The reach was fitted on the nine turned contour pages of rounds two and three (sum of colour errors /255): rim the
+whole depth 137.0; reach 0 rims 151.9, 1 rim 109.5, **2 rims 107.6**, 3 rims 114.4, 4 rims 122.6. A 1 pt contour fits
+best at 0 (13.7), a 6 pt at 2 or more: how the reach goes with width and depth is the fourth round's.
+
+| Page | before | now |
+|---|---|---|
+| wa81-02, 1 pt contour | 33.1 | 15.4 |
+| wa81-06, HOH | 20.8 | 14.2 |
+| wa81-05, isometricTopUp | 16.3 | 13.8 |
+| wa77-02 | 12.8 | 11.2 |
+| wa81-04, isometricRightUp | 12.8 | 10.7 |
+| wa81-01, blue extrusion | 17.0 | 18.3 |
+
+wa81-03 (3.8), wa77-05 (7.6) and the front views are unchanged; placement is unchanged everywhere. Shapes keep CR-081's
+rim. Test: `WordArtRendererTest.aGlyphsContourLeavesItsWallsBetweenRings` (HOH with a blue extrusion: its walls blue,
+its rings red).
+
+### 12.2 Clear text as one layer
+
+**Word shows a translucent material on text as one layer, the nearest surface's.** A shape's surfaces are composited,
+as CR-081 measured. Unaligned alpha percentiles 10/25/50/75/90:
+
+| Page | Word | docx4j composited | one layer |
+|---|---|---|---|
+| wa82-02, clear with 6 pt of depth, turned | 0.33 0.48 0.48 0.48 0.53 | 0.36 0.47 0.48 0.71 0.76 | 0.34 0.47 0.47 0.47 0.48 |
+| wa82-03, the same with 12 pt | 0.33 0.47 0.48 0.48 0.66 | 0.37 0.48 0.66 0.73 0.84 | 0.34 0.47 0.47 0.48 0.48 |
+| wa78-04, clear with a bevel and depth, turned | 0.20 0.30 0.40 0.48 0.64 | 0.34 0.48 0.63 0.75 0.85 | 0.20 0.29 0.38 0.48 0.61 |
+
+**Built:** `Scene3D.Raster`'s `nearest` mode, each sample its nearest surface's colour whatever its alpha. A picture
+uses it when a translucent lit part is a glyph's and none is a shape's. Results:
+- translucentPowder (wa82-05): alpha 0.54 to 0.40 (Word's 0.42);
+- the ink boxes of the clear pages: 22.65 to 7.87 pt (a box at the 0.5 alpha these pictures sit at is noise);
+- wa82-05's ink box 2.23 to 0.25 pt.
+
+Test: `clearTextIsOneLayer` (median 0.48).
+
+`gate_3d.py` now aligns a translucent picture by its faint ink (0.05). Its 0.5 box had misplaced docx4j's, and with
+it the alpha and colour measures (wa78-04 read 0.24 where the unaligned percentiles say 0.38). By it, now:
+- wa78-04: 0.37 for 0.40, colour 14.8 (19.8 composited);
+- wa82-02 to -04: 0.47 for 0.48, colour 8.9 to 13.3 (15.6 to 23.9);
+- wa82-05: 0.40 for 0.42, colour 20.0.
+
+### 12.3 Tests and gate
+
+`WordArtRendererTest` +2; chart-render 148 (`Scene3DTest`'s shading unchanged at 1.93 / 255), export-fo-tests'
+effect classes 19: all pass. By `tally_3d.py`, rounds one, two and three are unchanged at 45 of 85, 35 of 42 and 44 of
+55 within 9/255 (the contours that improved are still past 9), and no picture but wa81-01 moved the worse way.
+**Gate b503** (these bins on fork r89) against b496: **0 movers**, events equal.
+
+### 12.4 The fourth round staged: cr083-phase6d
+
+`build_3d.py <staging> cr083-phase6d` (`probes-3d-d.tsv`): 3 files, 39 probes, all valid (`check_wordart.py`).
+docx4j renders each, a page a probe. Staged 2026-11-15 under `bridge/staging/cr083-phase6d`, the hashes checked.
+
+- **wa83, the contour's rings** ("HOH", 72 pt bold), 21 probes:
+  - contours of 1, 2, 3, 4.5 and 6 pt by depths of 6, 12 and 24 pt under isometricLeftDown, with a blue extrusion so
+    that the walls stand apart from the red rings: how far a ring reaches along a wall, with the width and the depth
+    (section 12.1's `RING`);
+  - contours of 1.5, 3, 4.5 and 6 pt over a circle 3 pt bevel, and a 6 pt contour over bevels 1.5 and 6 pt wide, from
+    the front: when the contour covers the face (section 11.3: wa81-08, wa77-05).
+- **wa84, a rig turned** (72 pt bold), 6 probes: harsh alone on a face with no geometry, turned lat 30 and 330 and lon
+  30 and 330; harsh with 6 pt of depth, lat 30 and 330 (the turn's sign, section 11.7).
+- **wa85, materials on text** (72 pt bold, the runs' bevel and 4.5 pt of depth), 12 probes:
+  - powder from the front and turned (section 11.4: 29.4/255);
+  - plastic, softEdge, dkEdge, flat, softmetal, legacyPlastic and legacyMetal, turned (CR-081's fits on text, unmeasured);
+  - material none with a bevel, front and turned (section 11.7: unmeasured with geometry);
+  - a harsh rig with a props3d of no geometry and no `prstMaterial` (none or [MS-DOCX]'s warmMatte).
+
+## 13. The fourth round read: cr083-phase6d (2026-11-15)
+
+The round ran on the VM on 15 November, 12:32 to 12:33 (bridge 22479f7; to-vm 303 and 304), on Jason's go. It had 3
+jobs and the controls `cr083u-mu-control-a` and `-b`, all opened silently, with no dialogs, problems or kills: 39 pages,
+one probe a page. Word's save changed none of the 3-D. It filled in `extrusionH="0"` and `contourW="0"`, kept material
+none with a bevel, and wrote wa85-12's empty `w14:props3d` as `prstMaterial="warmMatte"`, the schema's default made
+explicit (the portfolio's comparison). docx4j's side is section 12's code (gate b503).
+
+### 13.1 A rig turned (wa84, 72 pt bold)
+
+| Probe | Word | docx4j | fitted /255 |
+|---|---|---|---|
+| wa84-01, harsh alone, lat 30 | 133/100/0 | 142/107/0 | 5.3 |
+| wa84-02, harsh alone, lat 330 | 129/98/0 | 132/99/0 | 1.4 |
+| wa84-03, harsh alone, lon 30 | 255/212/0 | 255/213/0 | 0.4 |
+| wa84-04, harsh alone, lon 330 | 0/0/0 | 4/3/0 | 2.3 |
+| wa84-05, harsh with 6 pt of depth, lat 30 | 206/156/1 | 211/159/1 | 2.7 |
+| wa84-06, the same, lat 330 | 199/150/0 | 201/151/1 | 1.3 |
+
+**The turn's sign is CR-081's on text too:** lon in both directions within 2.3, and lat with depth within 2.7.
+Section 11.7's open question is settled: the 0.557 against Word's 0.521 at lat 30 is the face-with-no-material rule's
+residual (5.3/255), not the sign; its lat 330 is 1.4.
+
+### 13.2 Materials on text (wa85, 72 pt bold, the runs' bevel and 4.5 pt of depth)
+
+- **Within 9/255, turned:** plastic 7.0, softEdge 7.6, dkEdge 7.1, legacyPlastic 7.0, legacyMetal 6.8; softmetal 9.9.
+  CR-081's fits hold on text as on shapes, about as well as warmMatte's bevels (section 10).
+- **Material none with a bevel is warmMatte** (wa85-10 front 6.6, -11 turned 7.4): drawn so. Section 11.7's rule
+  (no ambient) is for a face with no geometry alone.
+- **A `w14:props3d` with no `prstMaterial` is warmMatte** (wa85-12, 0.3; Word's save writes it so), as built.
+- **Powder** is open: 26.1 from the front, 29.4 turned (as wa82-06). Word's face is 252/230/41 from the front and
+  217/170/11 turned; docx4j's is 255/255/3 and 255/234/43, too bright.
+- **Flat** is open: 42.6. Word's face is 247/187/1, nearly the fill unlit; docx4j's is 187/154/55, CR-081's fit (its own
+  light, wash and rim) on a grey ellipse. A flat material on text may be the fill unshaded. One probe; unmeasured from
+  the front.
+
+### 13.3 The contour's rings (wa83)
+
+Jason: "contour rings still need work, ask fable for help". A Claude Fable 5.1 subagent took wa83 and the earlier
+contour pages. It worked on a copy of `Scene3D` compiled alone against a frozen copy of docx4j's classes, read-only on
+the repository. It measured run lengths along the projected depth direction and across it. Its tools, patch and
+results are archived in `~/claude-scratch-archive/docx4j/2026-11-15-cr083-6r/fable-ring/`.
+
+### 13.4 Word's rule for a glyph's contour with depth, built
+
+In rims (half the contour's width):
+
+- **Nothing goes with the depth** (CONFIRMED): along a side the lit wall is the depth less 1.15 contour widths (1.07 to
+  1.25) at 6, 12 and 24 pt alike.
+- **The front ring is the rim's rounded front end alone** (CONFIRMED): the red run from the face along a dark wall is
+  1.32 contour widths on all fifteen turned pages, about 1.0 of it the face's ring crossed obliquely.
+- **The back ring reaches two rims along the straight part from its end** (CONFIRMED): Word's back run is 1.05
+  contour widths, docx4j's 1.12 (section 12.1's value, kept).
+- **A corner's band covers its arc and about 1.1 rims of the wall each side** (CONFIRMED on the top walls: the lit
+  sliver across a stem's top is its width less 1.12 contour widths). Bands are drawn at concave edges too (the
+  crossbar meeting a stem). A curve's flattening turns less than a corner and has none.
+- **The fill sits 0.75 rim behind the ring**, the ring's inner half rounding down to it from the outline (a quarter
+  ellipse). The effect is CONFIRMED; its depth and shape are fitted (0.5: 114.8, 0.75: 107.1, 1: 113.1 summed over
+  wa83's turned pages). Turned, Word's gold is thinner on the sides facing the camera, shifted back, with more red on
+  the sides facing away; the silhouette is unmoved. A front view is unaffected.
+- The silhouette, the outline grown by the rim the whole depth, is right as built (crossings p95 0.44 pt or less).
+- Word's walls facing +x are about 20/255 lighter than docx4j's: lighting, not the contour (open).
+
+**Built** (`Scene3D`: `RING_FRONT` 0, `RING_BACK` 2, `CORNER_BAND`, `RECESS_RIMS` 0.75; `contourRim` splits each
+side's straight part along its length (the corner bands) and its depth (the front ring, the wall, the back ring);
+`part()` recesses a glyph's fill where it has a contour and no top bevel). The subagent's fit preferred a corner band
+of 1.75 rims. **1.25 is taken**, near the measure, because the fit plausibly makes up for the walls' 20/255. That
+costs 6 on wa83's sum and 0.4 on the nine pages below.
+
+| Pages (sum of fitted colour /255) | the rim all red (ff5ac596e) | section 12 (RING 2) | now |
+|---|---|---|---|
+| wa77-02, -05, wa81-01 to -06, -10 (nine turned) | 137.0 | 107.6 | 65.1 |
+| wa83-01 to -15 (turned, 1 to 6 pt by 6, 12, 24 pt) | 474.5 | 261.4 | 113.0 |
+| front views (wa77, wa81: eight; wa83-16 to -21: six) | 43.2; 59.0 | the same | the same |
+
+Per page:
+- wa83-01 to -15 now 3.2 to 12.1; the 6 pt by 24 pt is the worst. There 3.9 is red where Word shows wall: the bands,
+  which Word keeps narrower on the top walls.
+- wa77-02 5.9; wa81-01 8.9, -02 10.9, -04 6.5, -05 8.1, -06 5.7, -10 7.7.
+- By `tally_3d.py`: round two 36 of 42 within 9/255 (35), round three 49 of 55 (44), round four 30 of 39 (18), round
+  one 45 of 85 as before. No picture moved the worse way. The translucent pictures of rounds one to three are now
+  measured with section 12.2's alignment.
+
+Open:
+- the corner bands on side walls (unmeasured; the top walls' 1.1 is taken for both);
+- the recess measured edge-on (lat 90) rather than fitted;
+- a contour over a bevel covering the face (wa81-08 18.8, wa83-19 13.1, -21 15.9);
+- the walls facing +x.
+
+Tests: chart-render 148 (`aGlyphsContourLeavesItsWallsBetweenRings` holds), export-fo-tests' effect classes 19.
+**Gate b504** (these bins on fork r89) against b496: **0 movers**, events equal.
+
+### 13.5 Open after the fourth round
+
+1. A contour over a bevel covering the face (wa81-08, wa83-19, -21; wa77-05).
+2. Powder (26 to 29) and flat (42.6) on text (section 13.2).
+3. The walls facing +x under isometricLeftDown, about 20/255 too dark.
+4. The corner bands on side walls, and the recess, measured directly.
+5. From section 8.4: the presets' shading tables on glyphs, small text, Follow Path under a camera, a shape's own 3-D
+   carrying its text, decorations under the body's scene.

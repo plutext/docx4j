@@ -1275,6 +1275,53 @@ public class WordArtRendererTest {
 	}
 
 	/**
+	 * A glyph's contour with depth is a ring round its face and one round its back, its corners, and its walls between the
+	 * rings the extrusion's colour, lit (round cr083-phase6c, wa81-01 and -06: Word's walls blue with a blue extrusionClr,
+	 * where the rim the whole depth had covered them in red)
+	 */
+	@Test
+	public void aGlyphsContourLeavesItsWallsBetweenRings() throws Exception {
+		String blue = "<w14:props3d w14:extrusionH=\"152400\" w14:contourW=\"38100\" w14:prstMaterial=\"warmMatte\">"
+				+ "<w14:extrusionClr><w14:srgbClr w14:val=\"0070C0\"/></w14:extrusionClr>"
+				+ "<w14:contourClr><w14:srgbClr w14:val=\"C00000\"/></w14:contourClr></w14:props3d>";
+		String big = "<w:r><w:rPr><w:b/><w:sz w:val=\"144\"/>" + GOLD + blue + "</w:rPr><w:t>HOH</w:t></w:r>";
+		java.awt.image.BufferedImage im = pictures(draw(para(big), wordForm3d("textNoShape", scene("isometricLeftDown")))).get(0).getImage();
+		int opaque = 0, walls = 0, red = 0;
+		for (int y = 0; y < im.getHeight(); y++) {
+			for (int x = 0; x < im.getWidth(); x++) {
+				int c = im.getRGB(x, y);
+				if ((c >>> 24) < 255) continue;
+				opaque++;
+				int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+				if (b > r + 8 && b > 8) walls++;
+				if (r == 0xC0 && g == 0 && b == 0) red++;
+			}
+		}
+		assertTrue(walls + " of " + opaque, walls > 0.1 * opaque);
+		assertTrue(red + " of " + opaque, red > 0.1 * opaque);
+	}
+
+	/**
+	 * Clear material on text is one layer, its nearest surface's alpha: under isometricLeftDown with 12 pt of depth the
+	 * median 0.48, as Word's (round cr083-phase6c, wa82-03), where its surfaces composited were 0.66
+	 */
+	@Test
+	public void clearTextIsOneLayer() throws Exception {
+		String clear = "<w14:props3d w14:extrusionH=\"152400\" w14:prstMaterial=\"clear\"/>";
+		String big = "<w:r><w:rPr><w:b/><w:sz w:val=\"144\"/>" + GOLD + clear + "</w:rPr><w:t>WordArt</w:t></w:r>";
+		java.awt.image.BufferedImage im = pictures(draw(para(big), wordForm3d("textNoShape", scene("isometricLeftDown")))).get(0).getImage();
+		List<Integer> alphas = new ArrayList<Integer>();
+		for (int y = 0; y < im.getHeight(); y++) {
+			for (int x = 0; x < im.getWidth(); x++) {
+				int a = im.getRGB(x, y) >>> 24;
+				if (a > 12) alphas.add(a);
+			}
+		}
+		java.util.Collections.sort(alphas);
+		assertEquals(0.48, alphas.get(alphas.size() / 2) / 255.0, 0.03);
+	}
+
+	/**
 	 * A hole's sides face into it: the outward normal of a counter's segments points to the hole's middle, whichever way
 	 * it winds and under either winding rule (an o's inner wall had been lit as facing the other way, its contour's rim
 	 * drawn under the face: wa77-01 to -03)

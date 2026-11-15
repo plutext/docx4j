@@ -130,6 +130,15 @@ The third round ran and was read the same day (findings §11):
   Fable 5.1 subagent (Jason: "have fable look into the flat face misses"; §11.7): Office's soft lights, which CR-081's
   fit had split into ambient. Seven rig tables were refitted, better on CR-081's pictures too.
 Committed ee21205fa; then built (Jason: "commit then build"; §11.8): wa79's 27 rigs within 5.3/255; gate b502 0 movers.
+Then (§12, §13; Jason: "build contour rings and clear material, then do the fourth Word round", "contour rings still
+need work, ask fable for help"):
+- clear text is drawn as one layer, as Word's;
+- the fourth round cr083-phase6d (39 probes) was read:
+  - the rig's turn is CR-081's;
+  - the materials on text are within 10/255 but powder's and flat's;
+- a glyph's contour with depth is drawn by Word's rule: its rings, its corner bands, its walls lit between, its fill
+  recessed (found with a Fable 5.1 subagent). The turned contour pages are 3.2 to 12.1/255, from up to 57.
+Gates b503 and b504 0 movers.
 Phases 1 and 2 reviewed by another Claude Fable 5.1 session the same day and its nine findings fixed (Jason: "fix all 9 as
 suggested"; phase 1-2 findings §8): decorations drawn, a warp's points capped, empty paragraphs, gate b468 0 movers.
 Needs CR-080 phase 1 (the geometry engine evaluates the warp presets), and CR-081 phase 1
@@ -907,6 +916,10 @@ catalogue (through the portfolio).
   - **Committed ee21205fa.** Soft lights and the face with no material built (findings §11.8): wa79 within 5.3/255,
     CR-081's shading test 2.07 to 1.93; rounds one, two, three 45 of 85, 35 of 42, 44 of 55 within 9/255. Gate b502: 0
     movers.
+  - **Committed ff5ac596e.** Clear text as one layer (findings §12.2). The fourth round cr083-phase6d read (§13). A
+    glyph's contour with depth drawn by Word's rule (§13.4, with a Fable 5.1 subagent). Rounds one to four 45 of 85, 36
+    of 42, 49 of 55, 30 of 39 within 9/255. Gates b503, b504: 0 movers. Open (§13.5): a contour over a bevel, powder
+    and flat on text, the walls facing +x.
   - **Gate:** each picture's ink box within 0.60 pt of Word's, the 0.5-alpha crossings' 95th percentile within 0.60 pt
     of the other's boundary both ways, the colour where both are opaque, each glyph fitted to its place, within 9/255
     mean a probe per size class (CR-081.5's tolerances, adapted to glyphs by the review and the round: findings §8.5);

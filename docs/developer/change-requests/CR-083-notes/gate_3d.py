@@ -47,8 +47,8 @@ def sample(p, X, Y):
         rgb[ok] = r[j[ok], i[ok]]
     return a, rgb
 
-def ink(p):
-    ys, xs = np.nonzero(p['a'] > 0.5)
+def ink(p, at=0.5):
+    ys, xs = np.nonzero(p['a'] > at)
     h, w = p['a'].shape
     sx, sy = (p['x1'] - p['x0']) / w, (p['y1'] - p['y0']) / h
     return (p['x0'] + xs.min() * sx, p['y0'] + ys.min() * sy, p['x0'] + (xs.max() + 1) * sx, p['y0'] + (ys.max() + 1) * sy)
@@ -164,7 +164,10 @@ def near(pts, other):
 def compare(w, d, align=False):
     wi, di = ink(w), ink(d)
     if align:      # docx4j's moved so its ink box's centre is Word's: the 3-D alone, not the layout
-        dx, dy = (wi[0] + wi[2] - di[0] - di[2]) / 2, (wi[1] + wi[3] - di[1] - di[3]) / 2
+        # a translucent picture by its faint ink (0.05): its 0.5 box is a few pixels near that alpha (round cr083-phase6c)
+        faint = (w['a'][w['a'] > 0.05] >= 0.9).mean() < 0.2
+        wa, da = (ink(w, 0.05), ink(d, 0.05)) if faint else (wi, di)
+        dx, dy = (wa[0] + wa[2] - da[0] - da[2]) / 2, (wa[1] + wa[3] - da[1] - da[3]) / 2
         d = dict(d, x0=d['x0'] + dx, x1=d['x1'] + dx, y0=d['y0'] + dy, y1=d['y1'] + dy)
         di = ink(d)
     out = {'dink': max(abs(a - b) for a, b in zip(wi, di)), 'wink': wi, 'dinkb': di}
