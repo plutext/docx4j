@@ -138,7 +138,9 @@ need work, ask fable for help"):
   - the materials on text are within 10/255 but powder's and flat's;
 - a glyph's contour with depth is drawn by Word's rule: its rings, its corner bands, its walls lit between, its fill
   recessed (found with a Fable 5.1 subagent). The turned contour pages are 3.2 to 12.1/255, from up to 57.
-Gates b503 and b504 0 movers.
+Gates b503 and b504 0 movers. Committed 07c9aaf3f. The walls' round cr083-phase6e (33 probes) read (§14; Jason: "yes,
+build and stage it"): the walls' shading under a camera is CR-081's, text and shape alike. An oblique camera's view is
+built (its walls catch Word's highlight; the round's oblique pages 8.4-9.6 to 3.0-4.3/255); gate b505 0 movers.
 Phases 1 and 2 reviewed by another Claude Fable 5.1 session the same day and its nine findings fixed (Jason: "fix all 9 as
 suggested"; phase 1-2 findings §8): decorations drawn, a warp's points capped, empty paragraphs, gate b468 0 movers.
 Needs CR-080 phase 1 (the geometry engine evaluates the warp presets), and CR-081 phase 1
@@ -920,6 +922,8 @@ catalogue (through the portfolio).
     glyph's contour with depth drawn by Word's rule (§13.4, with a Fable 5.1 subagent). Rounds one to four 45 of 85, 36
     of 42, 49 of 55, 30 of 39 within 9/255. Gates b503, b504: 0 movers. Open (§13.5): a contour over a bevel, powder
     and flat on text, the walls facing +x.
+  - **Committed 07c9aaf3f.** The walls' round cr083-phase6e read (§14): an oblique camera's view for the highlight,
+    built (for CR-081's shapes too); the walls' highlight under turned cameras open. Gate b505: 0 movers.
   - **Gate:** each picture's ink box within 0.60 pt of Word's, the 0.5-alpha crossings' 95th percentile within 0.60 pt
     of the other's boundary both ways, the colour where both are opaque, each glyph fitted to its place, within 9/255
     mean a probe per size class (CR-081.5's tolerances, adapted to glyphs by the review and the round: findings §8.5);

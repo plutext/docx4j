@@ -1413,12 +1413,19 @@ public final class Scene3D {
 		final Material material;
 		/** The rig or the material isn't one fitted */
 		final boolean approximate;
+		/** Towards the viewer, in the camera's space: (0, 0, 1) but under an oblique camera */
+		final double[] view;
 
 		Lighting(double[] ambient, double[][] lights, Material material, boolean approximate) {
+			this(ambient, lights, material, approximate, new double[] { 0, 0, 1 });
+		}
+
+		Lighting(double[] ambient, double[][] lights, Material material, boolean approximate, double[] view) {
 			this.ambient = ambient;
 			this.lights = lights;
 			this.material = material;
 			this.approximate = approximate;
+			this.view = view;
 		}
 	}
 
@@ -1477,7 +1484,16 @@ public final class Scene3D {
 					: new double[] { t[0], t[1], t[2], d[3], d[3], d[3], d[4], d[4], d[4], 0 };
 		}
 		double[] ambient = def[0].length == 3 ? def[0] : new double[] { def[0][0], def[0][0], def[0][0] };
-		return new Lighting(ambient, lights, mat, approximate);
+		// an oblique camera doesn't turn the drawing but shears its depth along (obliqueX, obliqueY): its viewer is along
+		// (obliqueX, obliqueY, 1), the highlight's and the facing's view (CR-083 phase 6 findings section 14, round
+		// cr083-phase6e: under obliqueTopLeft the walls facing it catch the highlight Word's do, which from (0, 0, 1) no
+		// wall can; the walls round's text 95.9 to 75.5 / 255 summed, its shapes 33.5 to 17.0)
+		double[] view = { 0, 0, 1 };
+		if (cam.obliqueX != 0 || cam.obliqueY != 0) {
+			double vl = Math.sqrt(cam.obliqueX * cam.obliqueX + cam.obliqueY * cam.obliqueY + 1);
+			view = new double[] { cam.obliqueX / vl, cam.obliqueY / vl, 1 / vl };
+		}
+		return new Lighting(ambient, lights, mat, approximate, view);
 	}
 
 	/**
@@ -1564,7 +1580,7 @@ public final class Scene3D {
 
 	/**
 	 * Word's shading: the colour times the ambient and each light's diffuse share (a soft light's by 1 + n.L: its wrap),
-	 * then each light's highlight added
+	 * then each light's highlight added, with the view the lighting's (0, 0, 1, but an oblique camera's own)
 	 * (Phong's: its reflection's with the view, (0, 0, 1); Blinn's half vector fits Word's turned views less well, 2.51 /
 	 * 255 against 1.64, but the legacy materials' better), clamped; the material's terms as {@link Material}'s
 	 */
@@ -1573,10 +1589,13 @@ public final class Scene3D {
 		if (len == 0) return argb;
 		double nx = n[0] / len, ny = n[1] / len, nz = n[2] / len;
 		Material m = l.material;
-		if (m.translucent() && nz < 0) {     // a side seen from inside: lit as facing the viewer
+		double[] v = l.view;
+		double nv = nx * v[0] + ny * v[1] + nz * v[2];
+		if (m.translucent() && nv < 0) {     // a side seen from inside: lit as facing the viewer
 			nx = -nx;
 			ny = -ny;
 			nz = -nz;
+			nv = -nv;
 		}
 		double[] diffuse = { l.ambient[0] * m.ambient + m.own, l.ambient[1] * m.ambient + m.own, l.ambient[2] * m.ambient + m.own },
 				spec = new double[3];
@@ -1589,16 +1608,16 @@ public final class Scene3D {
 			if (d <= 0 || m.highlight <= 0) continue;
 			double rv;
 			if (m.blinn) {
-				double hx = li[0], hy = li[1], hz = li[2] + 1, hl = Math.sqrt(hx * hx + hy * hy + hz * hz);
+				double hx = li[0] + v[0], hy = li[1] + v[1], hz = li[2] + v[2], hl = Math.sqrt(hx * hx + hy * hy + hz * hz);
 				rv = hl > 0 ? (nx * hx + ny * hy + nz * hz) / hl : 0;
 			} else {
-				rv = 2 * d * nz - li[2];
+				rv = 2 * d * nv - (li[0] * v[0] + li[1] * v[1] + li[2] * v[2]);
 			}
 			if (rv <= 0) continue;
 			double p = Math.pow(rv, m.exponent);
 			for (int k = 0; k < 3; k++) spec[k] += li[6 + k] * p;
 		}
-		double facing = Math.max(0, nz), edge = m.edge > 0 ? Math.pow(facing, m.edge) : 1;
+		double facing = Math.max(0, nv), edge = m.edge > 0 ? Math.pow(facing, m.edge) : 1;
 		double rim = m.rim > 0 ? 255 * m.rim * Math.pow(1 - facing, m.rimExponent) : 0;
 		int a = argb >>> 24;
 		if (m.alpha1 != 0 || m.alpha0 != 1) a = clamp(a * Math.max(0, Math.min(1, m.alpha0 + m.alpha1 * nz)));

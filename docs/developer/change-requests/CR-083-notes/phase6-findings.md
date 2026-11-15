@@ -12,7 +12,8 @@ This note holds what is known before the round (section 1), the design (section 
 which corrected it again and found the bevel's shading on glyphs, and that reading's review by Fable and what followed
 (section 9: section 8's numbers are restated there, by a stricter measure), and the second round, cr083-phase6b, read
 (section 10), reviewed and the third round staged (sections 10.4 and 10.5), and the third round read (section 11), built on
-(section 12), and the fourth round read (section 13). The decisions it proposes are D25 to D30 in the CR (§8).
+(section 12), and the fourth round read (section 13), and the walls' round (section 14). The decisions it proposes are D25 to D30
+in the CR (§8).
 
 ## 1. What is known before the round (2026-11-14)
 
@@ -1250,3 +1251,121 @@ Tests: chart-render 148 (`aGlyphsContourLeavesItsWallsBetweenRings` holds), expo
 4. The corner bands on side walls, and the recess, measured directly.
 5. From section 8.4: the presets' shading tables on glyphs, small text, Follow Path under a camera, a shape's own 3-D
    carrying its text, decorations under the body's scene.
+
+### 13.6 The walls' colour, looked into (2026-11-15, nothing changed)
+
+Jason: "'docx4j draws the walls facing right about 20/255 too dark' can we fix that?"
+
+- **The claim doesn't hold where it was made.** On wa83, every turned page, Fable's own aligned class breakdown gives
+  Word's dark blue walls 1/18/31 and docx4j's 0/19/32. wa83's remaining error is at boundaries (red against wall), not
+  in the walls' colour. The 0/53/88 against 0/37/64 Fable quoted is no main mode of either picture.
+- **A real wall gap is on gold walls under a camera.** On wa72-12, -17, wa73-05, wa76-02 (bevel and 4.5 pt of depth),
+  aligned:
+
+  | Wall | Word | docx4j |
+  |---|---|---|
+  | lit | 172/136/19 | 170/130/7 |
+  | dark | 61/47/7 | 57/43/1 |
+  | wa72-11's (12 pt of depth, obliqueTopLeft) | 184/144/21 | 166/127/3 |
+
+  As diffuse plus white, Word's lit wall is 0.60 of the fill plus 19 white; docx4j's is 0.64 plus 7. The walls make up
+  about 7 of each such page's 10.4/255. CR-081 found the same on shapes (phase5b-findings section 7: "a coloured
+  extrusion's highlight: 12/255 brighter in Word's than the model gives; grey walls fit").
+- **Tried, on a scratch copy of Scene3D, none kept** (summed fitted colour over wa72-08 to -20, base 124.7; the front
+  views wa71, 182.8; the contour pages wa83, 113.0):
+  - all surfaces' highlight by Blinn's half vector: 161.0, front views 449.7;
+  - Phong exponent 6 or 4 (warmMatte's is 8): 125.1, 130.4, front views 196.0, 255.1;
+  - highlight doubled: 134.0;
+  - the lights fixed to the camera rather than turned with the drawing: 377.2;
+  - the walls' highlight alone by Blinn: 126.0;
+  - the walls' highlight alone at exponent 4: 121.5; at exponent 2: 119.9 (wa83 120.3);
+  - the walls' highlight alone tripled: 125.8.
+  A broader or stronger white on the walls adds the blue Word has but overshoots red and green. Word's lit wall differs
+  by +2/+6/+12, which reads as less diffuse plus white, or the wall lit by a different normal.
+- Open: the walls' shading. Its candidates are a normal smoothed between the wall and the face, or Word's own
+  extrusion shading. It wants a round of walls alone: an extruded bar in grey, gold, blue and red, under three cameras,
+  on text and on a shape.
+
+### 13.7 The fifth round staged: cr083-phase6e, the walls
+
+Jason: "yes, build and stage it". `build_3d.py <staging> cr083-phase6e` (`probes-3d-e.tsv`): 2 files, 33 probes, all
+valid (`check_wordart.py`). docx4j renders each, a page a probe. Round four rebuilds identically. Staged 2026-11-15
+under `bridge/staging/cr083-phase6e`, the hashes checked. Every probe has 12 pt of depth and no bevel, so only the
+face and the walls show.
+
+- **wa86, text** ("I" in 72 pt bold), 19 probes:
+  - fills grey 808080, gold FFC000, blue 0070C0 and red C00000, under isometricLeftDown, obliqueTopLeft and
+    isometricOffAxis1Right (warmMatte);
+  - grey and gold matte, under the first two (no highlight: the diffuse part alone);
+  - gold with a grey and a blue extrusionClr under isometricLeftDown;
+  - white.
+- **wa87, a shape** (the text box itself, 72 by 72 pt, filled, its own `a:sp3d` extrusionH 12 pt, no line, its text a
+  space), 14 probes: the same fills and cameras; grey and gold matte under isometricLeftDown.
+
+Read them by surface: each wall's colour in Word and docx4j, text against shape, warmMatte against matte, and the
+fills against each other.
+
+## 14. The walls' round read: cr083-phase6e (2026-11-15)
+
+The round ran on the VM on 15 November, 14:17 to 14:18 (bridge 22479f7; to-vm 305 and 306), on Jason's go. It had 2
+jobs and the controls `cr083v-mu-control-a` and `-b`, all opened silently, with no dialogs, problems or kills: 33 pages.
+Word's save changed none of the 3-D. It kept the white "I"'s `w14:textFill` and wrote no `w:color` for it (the
+portfolio's comparison). docx4j's side is 07c9aaf3f.
+
+### 14.1 What it shows
+
+Fitted colour /255 at 07c9aaf3f:
+
+| Camera | text ("I", wa86) | shape (wa87) |
+|---|---|---|
+| isometricLeftDown | 1.8 to 4.3 | 0.8 to 1.6 |
+| obliqueTopLeft | 8.3 to 9.6 | 4.2 to 5.7 |
+| isometricOffAxis1Right | 7.2 to 8.2 | 1.5 to 1.7 |
+
+Each wall's colour is the same on text and on a shape. The shapes' numbers are lower only because a box's walls are
+less of its picture. So **this is CR-081's shading of an extrusion's walls under these cameras, not text's**. On gold,
+as diffuse plus white:
+- obliqueTopLeft's lit wall: Word's 188/148/36, docx4j's 156/116/4. The diffuse is the same, 152 of red; the white is
+  36 against 4.
+- isometricOffAxis1Right's: Word's 204/164/52, docx4j's 180/148/28. The diffuse is the same; the white is 52 against 28.
+- isometricLeftDown's lit wall: within 8, no highlight in either.
+
+Section 13.6's gap on wa72-12 and wa73-05 (isometricLeftDown, a bevel and 4.5 pt of depth: Word's white 19 against 7)
+isn't the walls'. Under isometricLeftDown the bare walls match within 8, with no highlight in either. It is more likely
+the bevel's steep outer slopes, which that breakdown classed with the walls (open).
+
+### 14.2 An oblique camera's view, built
+
+`Scene3D.Camera` takes an oblique preset as a shear of the depth along (obliqueX, obliqueY), the drawing unturned. Its
+lighting looked from (0, 0, 1), from which a wall (n.z = 0) can catch no highlight. The projection's rays run along
+(obliqueX, obliqueY, 1): **the viewer is there**, above and to the left for obliqueTopLeft. `Scene3D.lighting` now gives
+an oblique camera that view, and `shade` takes the highlight (Phong's reflection, Blinn's half vector) and the facing
+(the edge and rim terms, a translucent side's inside) from it. The turned and front cameras keep (0, 0, 1).
+
+Results, fitted colour /255:
+- wa86-05 to -08: 8.4, 8.3, 9.5, 9.6 to 3.0, 4.0, 4.1, 4.3;
+- wa87-05 to -08: 4.7, 4.2, 5.7, 5.7 to 0.5, 0.9, 1.2, 1.2;
+- wa72-11 (obliqueTopLeft, 12 pt of depth): 10.3 to 6.0.
+
+Nothing else moved by 0.3 in any round. Its wall is now 172/132/20 against Word's 188/148/36. A view sheared twice as
+far matches that wall exactly, but moves the face and costs more than it gains (the shapes 0.5 to 1.2 become 3.4 to 4.8).
+The projection's own direction is kept. `Scene3DTest`'s shading (357 probes) is unchanged at 1.93/255; none of its
+probes is oblique.
+
+### 14.3 Tried, not kept: the walls' highlight doubled
+
+Under isometricOffAxis1Right, Word's walls' white is about twice docx4j's. CR-081 phase 5b found a coloured shape's
+walls "12/255 brighter" under this camera. Doubling the walls' highlight alone (the sides, and a glyph's walls between
+its contour's rings), with section 14.2:
+- the walls' round: text 95.9 to 50.1 summed, shapes 33.5 to 12.7;
+- but worse elsewhere: wa81-04 (isometricRightUp) 6.5 to 8.6, wa81-05 (isometricTopUp) 8.1 to 9.0, wa72-10
+  (perspectiveRelaxed) 9.7 to 10.9.
+
+It fits one camera, not a rule, and isn't kept. The walls' highlight under turned cameras stays open: perhaps the
+walls' highlight model (the four cameras would fit it), perhaps the cameras' view.
+
+### 14.4 Tests and gate
+
+chart-render 148, export-fo-tests' effect classes 19, all pass. By `tally_3d.py`: round one 46 of 85 within 9/255
+(45), round five 33 of 33 (31); rounds two to four unchanged. **Gate b505** (these bins on fork r89) against b496: **0
+movers**, events equal.

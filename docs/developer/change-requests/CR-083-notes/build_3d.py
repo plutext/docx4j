@@ -76,8 +76,18 @@ The fourth round, cr083-phase6d (phase6-findings.md section 12.4), what the thir
         softEdge, dkEdge, flat, softmetal, legacyPlastic, legacyMetal; material none with a bevel, front and turned; a
         harsh rig with a props3d of no geometry and no prstMaterial
 
-usage: build_3d.py <staging dir> [cr083-phase6 | cr083-phase6b | cr083-phase6c | cr083-phase6d]   (writes the set's probe
-list beside this script)"""
+The fifth round, cr083-phase6e (phase6-findings.md section 13.6), the extrusion's walls alone, no bevel: Word's gold
+walls under a camera are lit as less diffuse and more white than docx4j's (+2/+6/+12 on a lit wall), as CR-081 found
+of a coloured shape's walls, grey walls fitting:
+
+  wa86  text: "I" in 72 pt bold, 12 pt of depth: fills grey, gold, blue and red under isometricLeftDown, obliqueTopLeft
+        and isometricOffAxis1Right; grey and gold matte (no highlight) under the first two; gold with a grey and a blue
+        extrusionClr; white
+  wa87  a shape: the text box itself, 72 by 72 pt, filled and extruded 12 pt, no line: the same fills and cameras;
+        grey and gold matte
+
+usage: build_3d.py <staging dir> [cr083-phase6 | cr083-phase6b | cr083-phase6c | cr083-phase6d | cr083-phase6e]   (writes
+the set's probe list beside this script)"""
 import hashlib, json, os, re, sys
 
 import build_wordart as bw
@@ -151,7 +161,7 @@ _n = [0]
 
 
 def art(note, runs_fx='', text=('WordArt',), body3d='', warp='textNoShape', size=36, bold=False, fill=GOLD, paras=None,
-        box=None, wrap='none', anchor='t', ins=bw.INS, xfrm='', spfill=None, sppr3d='', header=False, geom=None):
+        box=None, wrap='none', anchor='t', ins=bw.INS, xfrm='', spfill=None, sppr3d='', header=False, geom=None, ln=None):
     """A WordArt page. runs_fx the run's w14 effects after its fill; text its lines (a paragraph each); paras, if given,
     a list of lists of bw.Run, in place of text; box (cx, cy) a fixed box (noAutofit) in place of Word's form; geom a
     preset geometry in place of rect"""
@@ -163,6 +173,8 @@ def art(note, runs_fx='', text=('WordArt',), body3d='', warp='textNoShape', size
             for r in p:
                 r.fx = order(r.fx)
     kw = dict(autofit='spAutoFit', size=bw.WORD_BOX) if box is None else dict(autofit='noAutofit', size=box)
+    if ln is not None:
+        kw['ln'] = ln
     a = bw.Art(note, paras, warp=warp, wrap=wrap, anchor=anchor, ins=ins, body3d=body3d, **kw)
     g = a.graphic()
     if xfrm:
@@ -580,6 +592,53 @@ def fam_materials():
     return out
 
 
+# ------------------------------------------------------------------------------------------------- the fifth round
+
+WALL_FILLS = (('grey', '808080'), ('gold', 'FFC000'), ('blue', BLUE), ('red', RED))
+WALL_CAMERAS = (ISO, 'obliqueTopLeft', 'isometricOffAxis1Right')
+DEPTH12 = 152400
+
+
+def fam_walls_text():
+    out = []
+    for cam in WALL_CAMERAS:
+        for name, clr in WALL_FILLS:
+            out.append(art(f'"I", {name} ({clr}), 12 pt of depth, {cam}', p3d(None, depth=DEPTH12), body3d=scene(cam), text=('I',),
+                           fill=bw.text_fill(bw.solid(clr)), **BIG))
+    for cam in WALL_CAMERAS[:2]:
+        for name, clr in WALL_FILLS[:2]:
+            out.append(art(f'"I", {name} ({clr}), 12 pt of depth, material matte, {cam}', p3d(None, depth=DEPTH12, material='matte'),
+                           body3d=scene(cam), text=('I',), fill=bw.text_fill(bw.solid(clr)), **BIG))
+    for name, clr in (('grey', '808080'), ('blue', BLUE)):
+        out.append(art(f'"I", gold, 12 pt of {name} depth (extrusionClr {clr}), {ISO}', p3d(None, depth=DEPTH12, depth_clr=clr),
+                       body3d=scene(ISO), text=('I',), **BIG))
+    out.append(art(f'"I", white (FFFFFF), 12 pt of depth, {ISO}', p3d(None, depth=DEPTH12), body3d=scene(ISO), text=('I',),
+                   fill=bw.text_fill(bw.solid('FFFFFF')), **BIG))
+    return out
+
+
+def wall_shape(note, clr, cam, material=None):
+    m = f' prstMaterial="{material}"' if material else ''
+    return art(note, text=(' ',), box=(72 * EMU, 72 * EMU), wrap='square', ln='<a:ln><a:noFill/></a:ln>',
+               spfill=f'<a:solidFill><a:srgbClr val="{clr}"/></a:solidFill>', sppr3d=scene(cam) + f'<a:sp3d extrusionH="{DEPTH12}"{m}/>')
+
+
+def fam_walls_shape():
+    out = []
+    for cam in WALL_CAMERAS:
+        for name, clr in WALL_FILLS:
+            out.append(wall_shape(f'a 72 pt square shape, {name} ({clr}), 12 pt of depth, {cam}', clr, cam))
+    for name, clr in WALL_FILLS[:2]:
+        out.append(wall_shape(f'a 72 pt square shape, {name} ({clr}), 12 pt of depth, material matte, {ISO}', clr, ISO, 'matte'))
+    return out
+
+
+FILES_E = [
+    ('wa86-3d-walls-text', fam_walls_text, {}),
+    ('wa87-3d-walls-shape', fam_walls_shape, {}),
+]
+
+
 FILES_D = [
     ('wa83-3d-contour-c', fam_contour_c, {}),
     ('wa84-3d-lat', fam_lat, {}),
@@ -615,7 +674,8 @@ FILES = [
 
 
 ROUNDS = {'cr083-phase6': (FILES, 'probes-3d.tsv'), 'cr083-phase6b': (FILES_B, 'probes-3d-b.tsv'),
-          'cr083-phase6c': (FILES_C, 'probes-3d-c.tsv'), 'cr083-phase6d': (FILES_D, 'probes-3d-d.tsv')}
+          'cr083-phase6c': (FILES_C, 'probes-3d-c.tsv'), 'cr083-phase6d': (FILES_D, 'probes-3d-d.tsv'),
+          'cr083-phase6e': (FILES_E, 'probes-3d-e.tsv')}
 
 
 def main(staging, round_name=SET):
