@@ -1,7 +1,7 @@
 # CR-082: SmartArt drawn - from its drawing cache (`dsp:drawing`), and by its own layout definition where there is none
 
-Status: PROPOSED 2026-11-09. Drafted on Jason's request (the four CRs of 2026-11-09; see CR-080's Status). Not
-started; D1 to D10 open (§8). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
+Status: PROPOSED 2026-11-09. Drafted on Jason's request (the four CRs of 2026-11-09; see CR-080's Status). Phase
+0 under way (below); D2 and D11 decided 2026-11-16, as recommended (§8); D1 and D3 to D10 open. Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
 c0a66b610, Apache POI trunk ae62bb5116 and docxide-pdf 9508da2, and the specifications in §12. Revised 2026-11-09
 (Jason: "add a rendering phase to the CRs where appropriate: WordArt or SmartArt we can't output is a gap"):
 - phase 4 draws a diagram that has no cache by running its own layout definition (D1, D8);
@@ -21,6 +21,20 @@ text-rotation rule and its VML shape-type table"):
 - LibreOffice is a black-box oracle only (CR-080 D11);
 - POI's `txXfrm` rule (CR-082) and its `ShapeType` table (CR-083, CR-080 D6) are written independently and not
   ported.
+
+Phase 0 begun 2026-11-15 (Jason: "start CR-082 (smart art) phase 0"):
+- `DiagramDrawingPart` typed `CTDrawing` as D2 recommends, with a test;
+- the PowerPoint gallery moved into docx and read by docx4j, all 229;
+- Word's round (`cr082-phase0`, 24 jobs) run the same evening, all silent;
+- the load survey's count from 94 shards.
+
+What Word's round found:
+- Word lays every diagram out again at open, and never draws a cache it is given;
+- its layout equals PowerPoint's to the EMU;
+- the text's angle is the shape's `rot` plus `txXfrm`'s, so D3 needs no upright rule of its own;
+- text at an angle that isn't a right angle has no text layer in Word's PDF (new D11, decided 2026-11-16: (a), SVG text).
+
+The record is `CR-082-notes/phase0-findings.md`.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -68,9 +82,20 @@ drawing's `CTDrawing`, so its typed `getJaxbElement()` throws (§1).
   docxide-pdf's case37 (its roadmap, 2026-11-08) shows the consequence: a hand-built SmartArt with an empty data model
   beside a full drawing cache is drawn by Word as five default blocks, not as the cache. So the cache is Word's drawing
   only for a file Word saved last (D4).
+  - **Measured in phase 0** (Word 16.0.20326.20318): Word lays every diagram out again at open and never draws a
+    cache it is given.
+    - A changed node's new text is drawn, and the saved cache follows it.
+    - Two diagrams sharing one drawing part are each drawn from their own data.
+    - A data model with no nodes is drawn as nothing. Case37's default blocks didn't happen.
+    - Word's layout equals PowerPoint's to the EMU (229 gallery diagrams).
 - A diagram's shapes carry `dsp:txXfrm`, the text's rectangle, separate from the shape's. For a rotated shape, PowerPoint
   and Word turn the text so that it reads upright. [MS-ODRAWXML] §2.10.3.5 defines `txXfrm` only as "a 2-D transform
   to be applied to the text body of the shape", so the rule is measured in phase 0 and written from that (D3).
+  - **Measured in phase 0:** the text's angle is `(xfrm rot + txXfrm rot) mod 360`. A layout that keeps text upright
+    writes `txXfrm rot` = `-rot` in the cache; a node the user turned (`custAng`) turns its text with it, upside
+    down at 180.
+  - Text whose angle isn't a multiple of 90 degrees is drawn by Word as outlines with no text at all, visible or
+    invisible (D11).
 - SmartArt text is DrawingML text (`a:txBody`: `a:bodyPr` with insets, anchor, `vert`, `rot` and `a:normAutofit
   fontScale lnSpcReduction`; `a:p`, `a:r`, bullets), not WordprocessingML.
 
@@ -148,8 +173,11 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
 1. **Phase 0 fix**: `DiagramDrawingPart` becomes `JaxbDmlPart<CTDrawing>` (D2).
 2. **Locate**: from `dgm:relIds r:dm`, the data part, its `dsp:dataModelExt relId`, then the drawing part, a relationship
    of the part that holds the drawing (body, header, footer, note), as `InspectWalk` already does, and then of the
-   main document part. [MS-ODRAWXML] §2.1.3 names only the main document as a WordprocessingML source, so phase 0
-   saves a SmartArt in a header and in a footnote to see which part Word relates it from. Never a relationship of the
+   main document part. [MS-ODRAWXML] §2.1.3 names only the main document as a WordprocessingML source. Phase 0 found
+   Word and the corpus relating it from the host part:
+   - Word's saves of header and footnote diagrams do, and so does every one of 4,766 drawing relationships in 94
+     shards of the load survey;
+   - Word allows a diagram in a footnote too. Never a relationship of the
    data part: rust-office found a data part's image relationship of the same id shadowing the
    drawing.
 3. **Draw**: the diagram is one SVG of the inline's or anchor's extent. Its `dsp:spTree` is flattened as CR-080
@@ -158,8 +186,8 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
    Picture fills (`a:blipFill` in a `dsp:spPr`) resolve through the drawing part's relationships.
 4. **Text** (D3): each shape's `a:txBody` laid out in its `dsp:txXfrm` (or the geometry's text rectangle when absent),
    with `normAutofit`'s stored `fontScale` and `lnSpcReduction` applied as Word stored them (not recomputed), drawn as
-   SVG text with chart-render's `TextWrap`, turned upright by docx4j's own rule, written from phase 0's measurement of
-   rotated shapes. Theme fonts (`+mn-lt`, `+mj-lt`) and the
+   SVG text with chart-render's `TextWrap`, turned by the shape's `rot` plus `txXfrm`'s (phase 0; there is no
+   separate upright rule). Theme fonts (`+mn-lt`, `+mj-lt`) and the
    diagram's `a:fontRef` resolve through the theme; fonts map through `PhysicalFonts` as the rest of the PDF does.
 5. **Into the FO**: the SVG goes into the place the inline or anchor already has (`WordLayoutFixups`, as a picture),
    so the 432 by 100pt diagram reserves its extent. That is a layout change, gated.
@@ -182,6 +210,7 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       local artifacts").
     - The repository keeps to small fixtures, as docx4j-core-tests' six SmartArt files do.
   - **Gate:** core-tests; numbers committed.
+  - **Begun 2026-11-15**: see `CR-082-notes/phase0-findings.md`.
 - **Phase 1, the shapes.**
   - Locate, flatten and draw every `dsp:sp` and `dsp:grpSp`, with no text yet, in FO (visitor and XSLT); the
     diagram's extent reserved.
@@ -250,8 +279,10 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
   earlier draft left the layout engine to a later CR.
 - **D2. `DiagramDrawingPart` typed `CTDrawing`.** It changes a public class's generic type. The typed getter throws
   today, so no caller can be using it successfully. Recommendation: yes, in phase 0, with a CHANGELOG API note.
+  **Decided 2026-11-16 by Jason: "CR-082 phase 0 D2 and D11 as recommended".**
 - **D3. SmartArt text as SVG text** (chart-render's `TextWrap` and `TextStyle`), not FO. It is DrawingML text, as a
-  chart's is; SVG turns it at any angle, and FO only by 90 degrees. Recommendation: yes.
+  chart's is; SVG turns it at any angle, and FO only by 90 degrees. Recommendation: yes. Phase 0: the angle is the
+  cache's own, `rot` plus `txXfrm rot` (§2).
 - **D4. A stale cache is drawn as it is, and reported when a check finds it stale.** The check:
   - compares the data part's `dgm:pt` model ids, and their text, with the drawing's `dsp:sp` `modelId`s and `a:t`
     text;
@@ -277,6 +308,17 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
   6's gate can count them. The same mechanism serves CR-083's WordArt and CR-081's 3-D. Recommendation: yes.
 - **D10. A cache for SmartArt docx4j creates** (phase 5). Recommendation: yes. It costs little once the engine exists,
   and it makes docx4j's SmartArt readable by consumers that only replay caches.
+- **D11. Text at an angle that isn't a right angle** (added from phase 0). **Decided 2026-11-16 by Jason, as
+  recommended: (a).**
+  - Word draws such text as filled outlines with no text layer, visible or invisible: 15 text shapes over 5 gallery
+    layouts, and every custAng in sa20 that isn't a right angle. Its WordArt, by contrast, keeps invisible text
+    under its outlines (CR-083 D2).
+  - The options:
+    - (a) SVG text turned to the angle: searchable and selectable, where Word's isn't. The glyphs are the same, so
+      the drawing doesn't differ. A known departure, listed in phase 6's report;
+    - (b) outlines with no text, as Word does, through CR-083's glyph outlines;
+    - (c) outlines over invisible text, as CR-083 does for WordArt.
+  - Recommendation: (a). It is the simplest, it keeps the text a reader can search, and it changes no pixel.
 
 ## 9. Out of scope
 

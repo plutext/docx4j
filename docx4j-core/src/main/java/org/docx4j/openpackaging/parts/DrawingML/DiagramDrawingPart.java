@@ -28,7 +28,7 @@ import org.docx4j.TraversalUtil;
 import org.docx4j.jaxb.McMode;
 import org.docx4j.TraversalUtil.Callback;
 import org.docx4j.XmlUtils;
-import org.docx4j.dml.diagram.CTDataModel;
+import org.docx4j.dml.diagram2008.CTDrawing;
 import org.docx4j.dml.diagram2008.CTShape;
 import org.docx4j.openpackaging.exceptions.InvalidFormatException;
 import org.docx4j.openpackaging.parts.PartName;
@@ -51,8 +51,12 @@ import org.slf4j.LoggerFactory;
  * At http://msdn.microsoft.com/en-us/library/documentformat.openxml.office.drawing.drawing.aspx
  * it seems to be called DiagramPersistLayoutPart,
  * which would be better.
+ *
+ * Its content is a dsp:drawing ({@link CTDrawing}).  Before 17.3.7 the class was
+ * declared JaxbDmlPart&lt;CTDataModel&gt;, so its typed getJaxbElement() threw a
+ * ClassCastException (CR-082 D2).
  */
-public final class DiagramDrawingPart extends JaxbDmlPart<CTDataModel> {
+public final class DiagramDrawingPart extends JaxbDmlPart<CTDrawing> {
 	
 /* From http://msdn.microsoft.com/en-us/library/dd909877(v=office.12).aspx
  * 

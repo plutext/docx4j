@@ -1,0 +1,25 @@
+file	status	diagrams	sp	grpSp	cxnSp	prst	custGeom	txBody	txXfrm	txXfrmRot	spRot	flip	blipFill	effects	sp3d	scene3d	bodyRot	vert	normAutofit	buChar	runs	modelText	cacheText	missingText	modelIdsInCache
+sa10-gallery-01.docx	ok	20	145	0	0	{chord=6,ellipse=21,hexagon=6,leftRightArrow=1,pie=3,rect=81,round2SameRect=12,roundRect=15}	0	85	85	12	21	0	0	0	2	0	0	0	0	31	101	101	16	0	145
+sa10-gallery-02.docx	ok	20	161	0	0	{blockArc=1,chevron=14,ellipse=14,flowChartManualOperation=3,homePlate=3,leftBrace=3,line=2,parallelogram=7,rect=83,round2SameRect=10,roundRect=21}	0	92	92	14	14	0	0	0	2	0	0	0	0	25	105	102	16	0	161
+sa10-gallery-03.docx	ok	20	166	0	0	{blockArc=1,chevron=19,circularArrow=2,donut=3,ellipse=38,leftCircularArrow=2,notchedRightArrow=3,rect=56,rightArrow=10,roundRect=30,teardrop=2}	0	99	99	1	10	0	0	0	0	0	0	0	0	33	103	103	16	0	166
+sa10-gallery-04.docx	ok	20	168	0	0	{blockArc=2,chevron=6,downArrow=2,ellipse=66,flowChartExtract=2,homePlate=1,rect=36,rightArrow=14,roundRect=29,swooshArrow=1,triangle=2,upArrowCallout=2,wedgeRectCallout=3}	2	90	90	5	11	0	0	0	2	0	0	0	0	24	106	100	19	0	168
+sa10-gallery-05.docx	ok	20	122	0	0	{bentUpArrow=2,blockArc=5,chevron=3,circularArrow=3,corner=3,ellipse=22,hexagon=6,leftRightArrow=3,line=3,rect=13,rightArrow=14,round2SameRect=3,roundRect=30,swooshArrow=1,triangle=2}	9	84	84	11	29	0	0	0	2	0	0	0	0	36	100	100	16	0	122
+sa10-gallery-06.docx	ok	20	196	0	0	{arc=10,blockArc=3,circularArrow=12,ellipse=9,line=5,pie=3,rect=34,roundRect=67}	53	113	113	0	11	0	0	0	5	0	0	0	0	14	106	106	16	0	196
+sa10-gallery-07.docx	ok	20	155	0	0	{downArrow=4,ellipse=33,leftArrow=3,leftRightRibbon=1,line=12,mathMinus=1,pie=3,rect=47,roundRect=25,triangle=1,upArrow=1}	24	89	89	3	20	0	0	0	2	0	0	0	0	10	91	91	16	0	155
+sa10-gallery-08.docx	ok	20	105	0	0	{circularArrow=7,downArrow=2,ellipse=33,funnel=1,gear6=3,gear9=2,leftCircularArrow=2,line=2,mathEqual=3,mathPlus=3,pieWedge=4,plus=1,rect=11,rightArrow=5,round2DiagRect=1,round2SameRect=2,roundRect=12,upArrow=4}	7	74	74	6	21	0	0	0	2	0	0	0	0	24	84	84	16	0	105
+sa10-gallery-09.docx	ok	20	103	0	0	{diamond=1,donut=3,ellipse=8,flowChartConnector=2,mathPlus=1,nonIsoscelesTrapezoid=7,pie=3,quadArrow=1,rect=23,rightArrow=1,round1Rect=4,round2SameRect=3,roundRect=19,trapezoid=12,triangle=15}	0	65	65	11	16	0	0	0	3	0	0	0	0	37	91	91	16	0	103
+sa10-gallery-10.docx	ok	20	185	0	0	{blockArc=1,donut=3,ellipse=25,frame=3,halfFrame=12,hexagon=12,line=5,rect=121,wedgeRectCallout=3}	0	65	65	0	12	0	0	0	7	0	0	0	0	37	100	100	16	0	185
+sa10-gallery-11.docx	ok	20	245	0	0	{ellipse=32,line=3,rect=185,round2SameRect=6,roundRect=19}	0	170	170	5	6	0	0	0	61	0	0	0	0	6	130	102	24	0	245
+sa10-gallery-12.docx	ok	9	127	0	0	{ellipse=21,rect=94,roundRect=12}	0	78	78	0	0	0	0	0	0	0	0	0	0	1	50	46	20	0	127
+sa19-nocache.docx	no-dataModelExt	15	0	0	0	{}	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+sa20-rotation.docx	no-dataModelExt	24	0	0	0	{}	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+sa30-header-hostrel.docx	relId-not-drawing:null	1	0	0	0	{}	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+sa31-header-mainrel.docx	ok	1	3	0	0	{rect=3}	0	3	3	0	0	0	0	0	0	0	0	0	0	0	3	3	3	0	3
+sa32-header-nocache.docx	no-dataModelExt	1	0	0	0	{}	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+sa33-footnote-hostrel.docx	relId-not-drawing:null	1	0	0	0	{}	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+sa34-footnote-nocache.docx	no-dataModelExt	1	0	0	0	{}	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+sa40-stale-text.docx	ok	1	3	0	0	{rect=3}	0	3	3	0	0	0	0	0	0	0	0	0	0	0	3	3	3	1 [Changed in the data part only]	3
+sa41-empty-data.docx	ok	1	3	0	0	{rect=3}	0	3	3	0	0	0	0	0	0	0	0	0	0	0	3	0	3	0	3
+sa42-shared-cache.docx	ok	2	6	0	0	{rect=6}	0	6	6	0	0	0	0	0	0	0	0	0	0	0	6	6	3	1 [Changed in the data part only]	6
+sa50-glox-hier2level.docx	no-dataModelExt	1	0	0	0	{}	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+sa51-glox-vertical-process-pair.docx	no-dataModelExt	1	0	0	0	{}	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
