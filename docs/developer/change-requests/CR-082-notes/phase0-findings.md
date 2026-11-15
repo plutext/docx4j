@@ -224,8 +224,8 @@ layouts are Word 2007's.
 first) has 413 documents: all 7 outside the main document, all 6 stale, 100 of the 115 with no cache, and 300 of the
 2,889 others.
 
-## 5. Still to do in phase 0
+## 5. Phase 0 closed
 
-- The gate (core-tests, passed 2026-11-15 at 2,705 run, 0 failures, before Word's round; rerun before the commit) and
-  the commit, on Jason's word.
+- The gate: core-tests 2,705 run, 0 failures, on 2026-11-15 and again on 2026-11-16 before the commit (066d8b562, on
+  Jason's "commit all that").
 - D2 and D11 decided 2026-11-16 by Jason: "CR-082 phase 0 D2 and D11 as recommended" (CR §8).

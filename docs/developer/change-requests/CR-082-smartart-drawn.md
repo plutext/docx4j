@@ -1,7 +1,7 @@
 # CR-082: SmartArt drawn - from its drawing cache (`dsp:drawing`), and by its own layout definition where there is none
 
 Status: PROPOSED 2026-11-09. Drafted on Jason's request (the four CRs of 2026-11-09; see CR-080's Status). Phase
-0 under way (below); D2 and D11 decided 2026-11-16, as recommended (§8); D1 and D3 to D10 open. Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
+0 done 2026-11-16 (066d8b562; below); D2 and D11 decided 2026-11-16, as recommended (§8); D1 and D3 to D10 open. Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
 c0a66b610, Apache POI trunk ae62bb5116 and docxide-pdf 9508da2, and the specifications in §12. Revised 2026-11-09
 (Jason: "add a rendering phase to the CRs where appropriate: WordArt or SmartArt we can't output is a gap"):
 - phase 4 draws a diagram that has no cache by running its own layout definition (D1, D8);
@@ -210,7 +210,8 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       local artifacts").
     - The repository keeps to small fixtures, as docx4j-core-tests' six SmartArt files do.
   - **Gate:** core-tests; numbers committed.
-  - **Begun 2026-11-15**: see `CR-082-notes/phase0-findings.md`.
+  - **Done 2026-11-16** (begun 2026-11-15; committed 066d8b562, core-tests 2,705 run, 0 failures): see
+    `CR-082-notes/phase0-findings.md`.
 - **Phase 1, the shapes.**
   - Locate, flatten and draw every `dsp:sp` and `dsp:grpSp`, with no text yet, in FO (visitor and XSLT); the
     diagram's extent reserved.
