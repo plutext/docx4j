@@ -1,0 +1,17 @@
+set	file	probe	styles	theme	mode	note
+word-defaults	wdd01-nostyles	wdd01	none	2023	15	no styles part; the 2023 theme (Aptos); mode 15
+word-defaults	wdd02-nostyles-2013	wdd02	none	2013	15	no styles part; the 2013 theme (Calibri); mode 15
+word-defaults	wdd03-nostyles-notheme	wdd03	none	none	15	no styles part; no theme part; mode 15
+word-defaults	wdd04-nostyles-mode12	wdd04	none	2023	12	no styles part; the 2023 theme; mode 12
+word-defaults	wdd05-nostyles-nosettings	wdd05	none	2023	none	no styles part; the 2023 theme; no settings part
+word-defaults	wdd06-document-only	wdd06	none	none	none	no styles, theme or settings part: the document alone
+word-defaults	wdd07-nodefaults	wdd07	no-docdefaults	2023	15	styles with no w:docDefaults (a character style alone, as wb82); the 2023 theme; mode 15
+word-defaults	wdd08-nodefaults-2013	wdd08	no-docdefaults	2013	15	styles with no w:docDefaults; the 2013 theme; mode 15
+word-defaults	wdd09-nodefaults-notheme	wdd09	no-docdefaults	none	15	styles with no w:docDefaults; no theme part; mode 15
+word-defaults	wdd10-nodefaults-mode12	wdd10	no-docdefaults	2023	12	styles with no w:docDefaults; the 2023 theme; mode 12
+word-defaults	wdd11-empty-styles	wdd11	empty	2023	15	an empty w:styles; the 2023 theme; mode 15
+word-defaults	wdd12-empty-docdefaults	wdd12	empty-docdefaults	2023	15	an empty w:docDefaults; the 2023 theme; mode 15
+word-defaults	wdd13-empty-rpr-ppr	wdd13	empty-rpr-ppr	2023	15	w:docDefaults with an empty w:rPr and w:pPr; the 2023 theme; mode 15
+word-defaults	wdd14-bare-normal	wdd14	bare-normal	2023	15	a Normal style with nothing in it, no w:docDefaults; the 2023 theme; mode 15
+word-defaults	wdd15-word365	wdd15	word365	2023	15	control: the defaults Word 365 writes (minor theme font, 12 pt, after 8 pt, 1.16 lines)
+word-defaults	wdd16-standard	wdd16	standard	2023	15	control: the standard's defaults stated (Times New Roman 10 pt, single, no spacing)
