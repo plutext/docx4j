@@ -2,7 +2,8 @@
 
 Copyright 2026, Plutext Pty Ltd. / This file is part of docx4j.
 
-Status: PROPOSED 2026-11-16, drafted on Jason's word ("draft the VML CR"). It is the "later CR" that CR-080 D6 called
+Status: ACCEPTED 2026-11-16 (Jason: "CR-086 (VML) D1 to D12 As recommended"): D1 to D12 as recommended (§8).
+Proposed 2026-11-16, drafted on Jason's word ("draft the VML CR"). It is the "later CR" that CR-080 D6 called
 for (decided 2026-11-10: "a later CR, once the load survey's counts (queued) are in"); the counts are in (§4). Read
 against docx4j 4a1d3cc04 (VERSION_17_3_7), the load survey of 2026-11-11 (3,242,806 documents) and the specifications
 in §12. Nothing is built. Phase 0 is a Word measurement through the word-bridge, with purpose-built probes only.
@@ -392,6 +393,7 @@ oracle.
   (4), HTML (5). Alternative: text boxes first, as the reach says. Recommendation: **as listed**: a single shape's
   drawing is what the text box's fill and border reuse, and its gate is clean (0 movers), so the text-box gate's
   movers are then all its own.
+  **Decided 2026-11-16: as recommended** (Jason, 2026-11-16: "CR-086 (VML) D1 to D12 As recommended").
 - **D2. Where a `v:shape` with no path gets its geometry.**
   - (a) Word's own built-in shapetypes, harvested through the bridge for every type Word's object model writes, shipped
     as a resource beside `word-wordart-shapetypes.xml` (or merged into one file), read where the part defines no
@@ -407,6 +409,7 @@ oracle.
   such document, not a document's content; ECMA-376 Part 4 has no definitions to cite instead. The resource carries a
   provenance comment as the WordArt one does. If Word draws nothing for an undefined non-WordArt id (phase 0), (a)'s
   resource is still the oracle for the shapetypes Word writes, and the built-in lookup stays at 136 to 175.
+  **Decided 2026-11-16: as recommended** (Jason, 2026-11-16: "CR-086 (VML) D1 to D12 As recommended").
 - **D3. The drawing back end: reuse CR-080's, with a public entry.** `ShapeRenderer` gains
   `draw(ShapeOutlines, fill, line, w, h, turn, pictures)`, the body of `paintShape`, as `WordArtRenderer.drawVml`
   takes a geometry; VML paint is mapped to DrawingML objects by `VmlPaint` (from `VmlWordArt`) where phase 0 shows
@@ -417,15 +420,18 @@ oracle.
   (flat, D9). Alternative: a VML renderer of its own over `Drawing`. Recommendation: **yes, the shared entry**. The
   fills, dashes, caps, joins, bands and heads are measured already; VML adds parameters, not kinds, in most of its
   attributes.
+  **Decided 2026-11-16: as recommended** (Jason, 2026-11-16: "CR-086 (VML) D1 to D12 As recommended").
 - **D4. A VML text box's shape drawn under its text, `setBorders` replaced.** Its fill and stroke by the same drawing
   as a shape's, the geometry its element's (a `v:roundrect` text box has round corners), the container unchanged.
   Alternative: keep `setBorders` and add the fill only. Recommendation: **yes**, in its own phase with its own gate,
   since it moves the corpora.
+  **Decided 2026-11-16: as recommended** (Jason, 2026-11-16: "CR-086 (VML) D1 to D12 As recommended").
 - **D5. Horizontal rules drawn.** A `v:rect` with `o:hr="t"` is Word's horizontal line (Borders and Shading, Horizontal
   Line): a rectangle whose width is `o:hrpct` of the column, aligned by `o:hralign`, filled by `fillcolor` (grey by
   default), `o:hrnoshade` and `o:hrstd` read; drawn as phase 0 measures it, in its paragraph's line. Today it is lost
   with two log lines (§1.2). Recommendation: **yes**, phase 3. The `v:rect` count holds them; the VML pass counts
   them apart.
+  **Decided 2026-11-16: as recommended** (Jason, 2026-11-16: "CR-086 (VML) D1 to D12 As recommended").
 - **D6. Gap codes.** `render.shape.vml` (CR-080 D9's "until D6's CR") is retired when phase 4 lands. In its place, each
   once a drawing: `render.shape.vml_fill` (a `tile`, `pattern` or `frame` fill drawn in its colour, until drawn),
   `render.shape.vml_line` (a compound or custom-dashed line drawn single or solid, until drawn),
@@ -435,31 +441,38 @@ oracle.
   nothing, so this is a notice, not a loss). VML geometry already reports `render.shape.bad_geometry` and
   `render.shape.over_limit` through `ShapeOutlines`. The fidelity gate's event counter is being changed to count
   `render.*` lines, so each code is counted with no new plumbing. Recommendation: **yes**.
+  **Decided 2026-11-16: as recommended** (Jason, 2026-11-16: "CR-086 (VML) D1 to D12 As recommended").
 - **D7. HTML.** A VML shape in its line as a DrawingML shape is, and a VML text box's text over its drawing (new: HTML
   loses it today, §1.5), by both routes, through a VML entry on `ShapeDrawer`. A shape in a header or footer: drawn
   where the DrawingML one is (HTML writes headers only in paged media), and left out where it is WordArt-like (CR-083
   D17); to confirm with the probes. Recommendation: **yes**, phase 5.
+  **Decided 2026-11-16: as recommended** (Jason, 2026-11-16: "CR-086 (VML) D1 to D12 As recommended").
 - **D8. Limits against hostile VML**, as CR-080 D10 and `VmlGeometry` have them, plus: 8,192 points in a `v:polyline`
   (counted as path commands), angles and lengths finite and within 32 bits, a group depth of 16 (as
   `FOShapes.members` stops; the survey's deepest DrawingML group is 102, reported past 16), and the drawing's bounds
   within the page's coordinate space. Past a limit the shape is its box and `render.shape.over_limit`.
   Recommendation: **yes**, each tested at and past it.
+  **Decided 2026-11-16: as recommended** (Jason, 2026-11-16: "CR-086 (VML) D1 to D12 As recommended").
 - **D9. `o:extrusion` out, drawn flat and reported** (`render.shape.vml_3d`), as CR-083 D28 has it for WordArt: VML
   3-D is its own model, Word has written none since 2007, no corpus document has one, and the survey didn't count
   it. Recommendation: **yes**; a later CR if the VML pass finds them.
+  **Decided 2026-11-16: as recommended** (Jason, 2026-11-16: "CR-086 (VML) D1 to D12 As recommended").
 - **D10. Ink, OLE and host controls out.** `o:ink` isn't drawn (DrawingML ink isn't either, CR-080 phase 3); an OLE
   shape (`o:ole`) is drawn as its `v:imagedata` picture already and nothing more; a host control (spt 201, 10,434
   documents) is a legacy form control's shell, drawn as its picture where it has one and reported where it hasn't.
   Phase 0 has one probe of each to see what Word draws. Recommendation: **yes**, unless the probe shows Word draws
   the shell.
+  **Decided 2026-11-16: as recommended** (Jason, 2026-11-16: "CR-086 (VML) D1 to D12 As recommended").
 - **D11. One VML length reader.** `VmlShapes.length` (bare number as pixels, Part 4's rule) and
   `FOTextBoxes.vmlStrokePt` (bare as points, 100 and over as EMU) disagree (§1.6). Recommendation: **the one phase 0
   measures Word to use**, in `VmlShapes`, with `FOTextBoxes` calling it; the EMU heuristic kept only if a probe shows
   Word reads a large bare number so.
+  **Decided 2026-11-16: as recommended** (Jason, 2026-11-16: "CR-086 (VML) D1 to D12 As recommended").
 - **D12. The `mc` policy is unchanged.** This CR draws VML that is the document's own (`McSelection.isOwnContent`,
   `McSelection.java:132`) and a Fallback only where `docx4j.jaxb.mc.preferChoice` is set empty, as CR-021 §8.5 and
   CR-080 D12/D13 have it. No new property. Recommendation: **yes**; with the default, a Word-written shape still
   draws its `wps` Choice, and this CR's VML drawing is never a second drawing of the same shape.
+  **Decided 2026-11-16: as recommended** (Jason, 2026-11-16: "CR-086 (VML) D1 to D12 As recommended").
 
 ## 9. Out of scope
 
