@@ -215,10 +215,16 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
 - **Phase 1, the shapes.**
   - Locate, flatten and draw every `dsp:sp` and `dsp:grpSp`, with no text yet, in FO (visitor and XSLT); the
     diagram's extent reserved.
+  - A diagram with no cache (177 diagrams in 115 documents, almost all Word 2007; phase 0 findings §4) gets its
+    extent reserved, empty, and is reported (`render.smartart.no_engine`). Phase 2 fills it with D1's text list
+    (Jason, 2026-11-16).
   - **Gate:** probes' shapes within CR-080's tolerance; a fidelity gate against the then baseline (only documents with
     SmartArt should move); the Enterprise manual's p40 checked by page.
 - **Phase 2, the text.**
   - `a:txBody` as SVG text in `txXfrm`, autofit as stored, bullets, upright rotation.
+  - A diagram with no cache: D1's list, the data model's `node` and `asst` points' text indented by depth, in the
+    extent phase 1 reserved, with the same SVG text, still reported (`render.smartart.no_engine`) until phase 4 draws
+    it (Jason, 2026-11-16).
   - **Gate:** probes' text positions within tolerance (to be set from Word against itself).
 - **Phase 3, the rest.**
   - `dsp:cxnSp` connectors (CR-080.3), anchored diagrams wrapping as pictures do, headers and footers, HTML output
@@ -279,6 +285,8 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
   always reported (D9). Recommendation: yes. A SmartArt that docx4j can't output is a gap (Jason, 2026-11-09), and the
   earlier draft left the layout engine to a later CR.
   **Decided 2026-11-16: as recommended** (Jason 2026-11-16: "CR-082 As recommended: D1, D3, D4, D5, D7, D8, D9, D10 / D6: draft a separate CR").
+  Until phase 4, the list is the only drawing a diagram with no cache gets: phase 1 reserves its extent and reports it,
+  phase 2 draws the list (Jason, 2026-11-16, asked which phase builds it: "Box in 1, list in 2").
 - **D2. `DiagramDrawingPart` typed `CTDrawing`.** It changes a public class's generic type. The typed getter throws
   today, so no caller can be using it successfully. Recommendation: yes, in phase 0, with a CHANGELOG API note.
   **Decided 2026-11-16 by Jason: "CR-082 phase 0 D2 and D11 as recommended".**
