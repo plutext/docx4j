@@ -131,8 +131,8 @@ public class VmlShapesTest {
 		VmlShapes.Resolved r = VmlShapes.resolve(shapes(root).get(0), root);
 		assertNull(r.getShapetype());
 		assertNull(r.getPath());
-		// still WordArt (Word draws whatever on says, wv43-11), but with no path: nothing to draw
-		assertTrue(r.isTextPath());
+		// and so no v:path saying textpathok: not WordArt (CR-083 D31), as Word draws no text for it (wv43-06)
+		assertFalse(r.isTextPath());
 		assertTrue(VmlGeometry.outlines(r.definition(), 100, 100).getOutlines().isEmpty());
 	}
 
@@ -175,10 +175,58 @@ public class VmlShapesTest {
 		assertArrayEquals(new Integer[] { 6629 }, VmlShapes.resolve(shapes(root).get(0), root).getAdj());
 	}
 
-	/** on="f" doesn't stop Word drawing it (cr083-phase4's wv43-11) */
+	/** on="f" on the shape: Word draws no text, the shape's path instead (cr083-phase4's wv43-11; CR-083 D31) */
 	@Test
-	public void onOffIsStillWordArt() throws Exception {
+	public void onOffIsNotWordArt() throws Exception {
 		Object root = hdr("<w:pict>" + T136 + mark("a", "#_x0000_t136", "X").replace("<v:textpath ", "<v:textpath on=\"f\" ") + "</w:pict>");
+		assertFalse(VmlShapes.resolve(shapes(root).get(0), root).isTextPath());
+		// its shapetype's on="t" reaches it when the shape doesn't say
+		root = hdr("<w:pict>" + T136 + mark("a", "#_x0000_t136", "X") + "</w:pict>");
+		assertTrue(VmlShapes.resolve(shapes(root).get(0), root).isTextPath());
+	}
+
+	/**
+	 * A shape naming Word's own id with no v:shapetype of it in the part takes Word's built-in type (CR-083 D33;
+	 * cr083-phase7's wv52-01 drawn as with Word's 136 defined, -05 and -06 as 144 and 154); an id not of Word's types
+	 * resolves to nothing (wv52-07)
+	 */
+	@Test
+	public void anUndefinedBuiltInIdIsWordsOwnType() throws Exception {
+		Object root = hdr("<w:pict>" + mark("a", "#_x0000_t136", "X") + "</w:pict>");
+		VmlShapes.Resolved r = VmlShapes.resolve(shapes(root).get(0), root);
+		assertNotNull(r.getShapetype());
+		assertEquals("m@7,l@8,m@5,21600l@6,21600e", r.getPath());
+		assertArrayEquals(new Integer[] { 10800 }, r.getAdj());
+		assertTrue(r.isTextPath());
+		assertEquals(2, VmlGeometry.subPaths(VmlGeometry.outlines(r.definition(), 468, 117).getOutlines().get(0).getPath()).size());
+		// Follow Path's arch: its own path
+		root = hdr("<w:pict>" + mark("a", "#_x0000_t144", "X") + "</w:pict>");
+		assertTrue(VmlShapes.resolve(shapes(root).get(0), root).getPath().startsWith("al10800,10800,10800,10800"));
+		// not one of Word's WordArt types: nothing
+		root = hdr("<w:pict>" + mark("a", "#_x0000_t9136", "X") + "</w:pict>");
+		assertNull(VmlShapes.resolve(shapes(root).get(0), root).getShapetype());
+		assertNull(VmlShapes.builtIn("#_x0000_t75"));
+		assertNull(VmlShapes.builtIn("#_x0000_t136w"));
+	}
+
+	/** The part's own shapetype of that id wins over Word's built-in */
+	@Test
+	public void thePartsOwnShapetypeWinsOverTheBuiltIn() throws Exception {
+		String slanted = T136.replace("path=\"m@7,l@8,m@5,21600l@6,21600e\"", "path=\"m0,0l21600,10800m0,21600l21600,21600e\"");
+		Object root = hdr("<w:pict>" + slanted + mark("a", "#_x0000_t136", "X") + "</w:pict>");
+		assertEquals("m0,0l21600,10800m0,21600l21600,21600e", VmlShapes.resolve(shapes(root).get(0), root).getPath());
+	}
+
+	/** textpathok="f" on its shapetype's v:path, or none at all: not WordArt (wv43-12, -05; CR-083 D31) */
+	@Test
+	public void textpathokOffOrAbsentIsNotWordArt() throws Exception {
+		Object root = hdr("<w:pict>" + T136.replace("textpathok=\"t\"", "textpathok=\"f\"") + mark("a", "#_x0000_t136", "X") + "</w:pict>");
+		assertFalse(VmlShapes.resolve(shapes(root).get(0), root).isTextPath());
+		root = hdr("<w:pict>" + T136.replace(" textpathok=\"t\"", "") + mark("a", "#_x0000_t136", "X") + "</w:pict>");
+		assertFalse(VmlShapes.resolve(shapes(root).get(0), root).isTextPath());
+		// the shape's own v:path saying it over a shapetype that doesn't
+		root = hdr("<w:pict>" + T136.replace(" textpathok=\"t\"", "") + mark("a", "#_x0000_t136", "X")
+				.replace("<v:textpath ", "<v:path textpathok=\"t\"/><v:textpath ") + "</w:pict>");
 		assertTrue(VmlShapes.resolve(shapes(root).get(0), root).isTextPath());
 	}
 
@@ -191,10 +239,14 @@ public class VmlShapesTest {
 		assertEquals("m0,10800l21600,0m0,21600l21600,21600e", VmlShapes.resolve(shapes(root).get(0), root).getPath());
 	}
 
-	/** A shapetype after its shape doesn't count: the shape has none (cr083-phase4b's wv49-05, Word draws nothing) */
+	/**
+	 * A shapetype after its shape doesn't count: the shape has none (cr083-phase4b's wv49-05, Word draws nothing). The
+	 * probe's id was its own, _x0000_t9505, not one of Word's types; for Word's own id the built-in would apply (D33)
+	 */
 	@Test
 	public void aShapetypeAfterItsShapeDoesntCount() throws Exception {
-		Object root = hdr("<w:pict>" + mark("a", "#_x0000_t136", "X") + T136 + "</w:pict>");
+		Object root = hdr("<w:pict>" + mark("a", "#_x0000_t9505", "X") + T136.replace("\"_x0000_t136\"", "\"_x0000_t9505\"")
+				+ "</w:pict>");
 		VmlShapes.Resolved r = VmlShapes.resolve(shapes(root).get(0), root);
 		assertNull(r.getShapetype());
 		assertNull(r.getPath());

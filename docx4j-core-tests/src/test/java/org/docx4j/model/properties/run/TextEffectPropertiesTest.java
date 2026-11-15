@@ -144,11 +144,11 @@ public class TextEffectPropertiesTest {
 	}
 
 	@Test
-	public void aFillsAlphaIsTheColoursAlpha() throws Exception {
-		// wb50-02: w14:alpha 40000 is a transparency, drawn at 0.6 (153 of 255)
-		assertEquals("#C0000099", fo("<w:color w:val=\"000000\"/>" + fill(alpha("C00000", 40000))));
-		// FOP draws a colour of alpha 00 opaque: none left is written 01
-		assertEquals("#C0000001", fo(fill(alpha("C00000", 100000))));
+	public void aFillsAlphaIsLeftOffItsFoColour() throws Exception {
+		// CR-083 D32: FOP carries a text colour's alpha on to the rest of the page (wb50-02's plain words at 60%); the
+		// painter draws the run at its alpha
+		assertEquals("#C00000", fo("<w:color w:val=\"000000\"/>" + fill(alpha("C00000", 40000))));
+		assertEquals("#C00000", fo(fill(alpha("C00000", 100000))));
 	}
 
 	@Test

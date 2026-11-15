@@ -39,9 +39,10 @@ import org.w3c.dom.Element;
  * <p>Word draws a run with a solid {@code w14:textFill} in the fill's colour, whatever its {@code w:color} (phase 0,
  * wb50-01), and one whose fill has a {@code w14:alpha} at that alpha (wb50-02: {@code w14:alpha} is a transparency,
  * 40000 drawn at 0.6). So the PDF output writes the fill's colour as the run's {@code color}, after
- * {@link FontColor}'s, which it replaces; with an alpha as "#RRGGBBAA", which FOP draws at that alpha (a fill with
- * no opacity left as 01: FOP draws 00 opaque). Word draws a transparent run as glyph paths over invisible text, so
- * the text stays real here where Word's isn't (a known departure, CR-083 D20). A gradient fill and no fill wait for the
+ * {@link FontColor}'s, which it replaces, without its alpha (D32: FOP would carry a text colour's alpha on to the rest
+ * of the page). Word draws a transparent run as glyph paths over invisible text, and so does the FO renderer fork's
+ * painter, at the fill's alpha (phase 5); the text stays real here where Word's isn't (a known departure, CR-083
+ * D20). A gradient fill and no fill wait for the
  * FO renderer fork's text effects (CR-083 phase 5's painter): the PDF output keeps {@code w:color} for them, as it
  * did.</p>
  *

@@ -145,9 +145,32 @@ public final class TextEffectsFo {
 	 * @param rPr the run's effective properties
 	 */
 	public static void mark(OpcPackage pkg, AbstractConversionSettings settings, RPr rPr, Element foInline) {
+		if (!enabled()) reportOpaque(rPr);
 		String room = enter(pkg, settings, rPr, foInline);
 		if (foInline != null && foInline.hasAttribute(HINT_TEXT_EFFECT)) foInline.setAttribute(HINT_TEXT_EFFECT_KEY, key(rPr));
 		if (room != null) foInline.setAttribute(HINT_EFFECT_ROOM, room);
+	}
+
+	/** What {@link #reportOpaque} has reported at warn: each again at debug */
+	private static final java.util.Set<String> REPORTED = ConcurrentHashMap.newKeySet();
+
+	/**
+	 * A run's transparent solid {@code w14:textFill} where the renderer doesn't paint text effects: its FO colour has no
+	 * alpha (CR-083 D32, {@code TextEffectCss.fo}), so the run is drawn opaque, and reported.
+	 */
+	static void reportOpaque(RPr rPr) {
+		if (rPr == null || rPr.getTextFill() == null) return;
+		Object dml = TextEffects.fill(rPr.getTextFill());
+		if (!(dml instanceof org.docx4j.dml.CTSolidColorFillProperties)
+				|| !TextEffects.hasAlpha((org.docx4j.dml.CTSolidColorFillProperties) dml)) {
+			return;
+		}
+		String what = "a transparent text fill drawn opaque: the renderer doesn't paint text effects";
+		if (REPORTED.add(what)) {
+			log.warn(WordArtText.BODY_EFFECT + ": " + what + " (reported once)");
+		} else if (log.isDebugEnabled()) {
+			log.debug(WordArtText.BODY_EFFECT + ": " + what);
+		}
 	}
 
 	/**

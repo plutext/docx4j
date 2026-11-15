@@ -102,7 +102,8 @@ public class TextFillFoTest extends AbstractXSLFOTest {
 			String s = foString(doc(), flags);
 			Document fo = XmlUtils.getNewDocumentBuilder().parse(new ByteArrayInputStream(s.getBytes("UTF-8")));
 			assertEquals(pathway + "FILLED", "#C00000", attribute(fo, "FILLED", "color"));
-			assertEquals(pathway + "ALPHA", "#C0000099", attribute(fo, "ALPHA", "color"));
+			// its alpha left off (CR-083 D32): the painter draws it
+			assertEquals(pathway + "ALPHA", "#C00000", attribute(fo, "ALPHA", "color"));
 			assertEquals(pathway + "SCHEME", "#E97132", attribute(fo, "SCHEME", "color"));
 			assertEquals(pathway + "STYLED", "#00B050", attribute(fo, "STYLED", "color"));
 			assertEquals(pathway + "GRADIENT", "#2F5597", attribute(fo, "GRADIENT", "color"));

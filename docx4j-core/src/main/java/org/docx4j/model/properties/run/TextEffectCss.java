@@ -50,15 +50,14 @@ final class TextEffectCss {
 	}
 
 	/**
-	 * A colour as XSL-FO: "#RRGGBB" where opaque, else "#RRGGBBAA", which FOP draws at that alpha. FOP writes no alpha for
-	 * 00 (it draws such a colour opaque), so a colour with no opacity left is written 01, as near invisible as FOP draws.
+	 * A colour as XSL-FO: "#RRGGBB", its alpha left off (CR-083 D32). FOP draws a text colour's alpha ("#RRGGBBAA")
+	 * through a graphics state it sets outside the text object and never sets back, so every later text on the page
+	 * took the run's alpha (phase 7 findings section 5.2: wb50-02's plain words at 60%). A transparent run is drawn at
+	 * its alpha by the FO renderer fork's painter, as glyph paths over invisible text (D2, D20); without the painter it
+	 * is drawn opaque, and reported ({@code TextEffectsFo}).
 	 */
 	static String fo(ResolvedColor c) {
-		String hex = "#" + c.toHex();
-		if (c.getAlpha() >= ResolvedColor.OPAQUE) return hex;
-		int a = (int) Math.round(255.0 * c.getAlpha() / ResolvedColor.OPAQUE);
-		a = Math.max(1, Math.min(254, a));
-		return hex + String.format(Locale.ROOT, "%02X", a);
+		return "#" + c.toHex();
 	}
 
 	/** A number with at most {@code places} decimals, trailing zeros dropped */

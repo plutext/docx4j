@@ -420,6 +420,9 @@ both drawing nothing 14, then 15; one drawing nothing 5, then 2. Word's 40 shape
 - **`prod` by 0 is its first argument** (wv43-23: the line at 5400). 
 - **An adj is held to its handle's range** (`xrange`, `yrange`): wv42-49 (136's 23313, its range 6629 to 14971) drawn
   as 14971; Word's save keeps 23313. `VmlShapes.Resolved.getAdj`.
+- **Corrected by phase 7 (findings section 5.1, CR-083 D31): they do.** Word draws no text on wv43-11 or -12 (nor on
+  wv43-05, with no shapetype); it strokes the shape's path. The measure here (the box of all filled paths) passed them
+  because Word's white-filled shape and docx4j's glyphs share a box. What follows is the reading as it was.
 - **`on` and `textpathok` don't stop it**: Word draws a shape whose text path says `on="f"` (wv43-11) and one whose
   shapetype's `v:path` says `textpathok="f"` (wv43-12; its save drops the attribute). WordArt is a text path with text;
   a shape with no path draws nothing (wv20, wv43-06, -30). `isTextPath`.

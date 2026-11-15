@@ -143,6 +143,17 @@ build and stage it"): the walls' shading under a camera is CR-081's, text and sh
 built (its walls catch Word's highlight; the round's oblique pages 8.4-9.6 to 3.0-4.3/255); gate b505 0 movers.
 Phase 6 closed 2026-11-15, D25 to D30 left as proposed and built as written (Jason: "i guess we can close phase 6
 without formally deciding D25-D30!"); the rest go to phase 7's gap report (phase 6's Closed bullet).
+Phase 7 begun 2026-11-15 (Jason: "commence phase 7"; `CR-083-notes/phase7-findings.md`): every round's probes
+rendered (93 files, 1,855 drawings, PDF and HTML) and compared with Word's page by page; the gate met, none undrawn;
+every round's numbers as its phase left them; found and proposed D31 (VML text paths Word draws as shapes) and D32
+(a body run's transparency fading the page's text); a 1,330-document load-survey sample rendered (412 of 9,938 drawings
+reported, chiefly faces with no file; 280 VML WordArt with an undefined `_x0000_t136`, Word unmeasured). D31 and D32
+decided as recommended and built (Jason: "D31 and D32 as recommended. Do the probe."; gate b506 0 movers). Phase 7
+closed the same day, phase 7b opened for what the round cr083-phase7 shows (Jason: "close phase 7 now, with a phase 7b
+for whatever the probe shows").
+Phase 7b's round read the same day: Word draws an undefined `#_x0000_tNNN` as its built-in type. D33 decided and built
+(Jason: "ship the harvested definitions as D33 (a) proposes"): Word's 40 WordArt shapetypes shipped as a resource; gate
+b507 0 movers. Phase 7b closed the same day (Jason: "close 7b, commit, then Order a fix CR for Word's defaults").
 Phases 1 and 2 reviewed by another Claude Fable 5.1 session the same day and its nine findings fixed (Jason: "fix all 9 as
 suggested"; phase 1-2 findings §8): decorations drawn, a warp's points capped, empty paragraphs, gate b468 0 movers.
 Needs CR-080 phase 1 (the geometry engine evaluates the warp presets), and CR-081 phase 1
@@ -950,6 +961,56 @@ catalogue (through the portfolio).
   - Every WordArt in the probes and a load-survey sample (through the portfolio) is rendered. Each one not drawn as
     Word draws it is listed with its reason.
   - **Gate:** none undrawn among the probes; the rest listed with their counts in the record of the phase.
+  - **Begun 2026-11-15** (Jason: "commence phase 7"; `CR-083-notes/phase7-findings.md`), at 42ab6bfec on fork r89.
+    - Every round's own probe files rendered, in PDF and HTML: 93 files, 2,047 pages, 1,855 drawings. Each drawing's
+      codes were listed by a driver that draws it as `FOShapes` does.
+    - Every page compared with Word's by its ink, and each round's own gate run again.
+    - The gate is met: no probe that Word draws is undrawn.
+    - Every round's numbers are as its phase left them, but for we13, which is better (phase 5's painter).
+    - Reported: nine drawings in PDF; in HTML, 93 body runs (D23, D27).
+    - Found:
+      - VML text paths that Word draws as shapes, which phase 4 had misread (D31, proposed);
+      - a body run's transparent fill fading the rest of its page's text in PDF (D32, proposed);
+      - Word's run defaults with no styles part, which are not CR-083's.
+    - The load-survey sample: 1,330 documents drawn by the portfolio from the 94 shards home, in seven strata, read in
+      place (findings §6). 9,938 drawings; every warp preset drew; 412 drawings carry a code, `render.wordart.font` the
+      commonest (335, Impact first: a font set without it). 280 VML WordArt in 25 documents point at `#_x0000_t136` with no
+      shapetype in the package and draw nothing: Word unmeasured, a one-page probe proposed. D31 would change one drawing.
+      22 documents fail in the FO route for reasons that aren't WordArt's.
+  - **D31 and D32 decided and built** 2026-11-15 (Jason: "D31 and D32 as recommended. Do the probe."; findings §8):
+    wv43-05, -11 and -12 blank as Word draws no text there; wb50-02's and wb91-02's plain words opaque; gate b506 0
+    movers. The FOP side of D32 is Enterprise CR-001 §6.6 item 74 (Apache's since FOP-3091), with the fork's session.
+  - **Closed** 2026-11-15 (Jason: "close phase 7 now, with a phase 7b for whatever the probe shows"). The gap report is
+    findings §2 to §6:
+    - none undrawn among the probes;
+    - every round's numbers as its phase left them;
+    - the sample's 412 reported drawings by code;
+    - the open items of phases 1 to 6 with their counts.
+
+    Not CR-083's, handed on: Word's run defaults with no styles part or no `w:docDefaults` (findings §5.3, being
+    measured), the sample's 22 conversion failures (§5.7), wv46-20 (§5.4).
+- **Phase 7b, VML WordArt whose shapetype the package never defines** (phase 7 findings §5.6; Jason, 2026-11-15).
+  - 280 VML WordArt in 25 of the 1,330 sampled documents point at `#_x0000_t136` with no `v:shapetype` anywhere in the
+    package (most written by Word or Outlook). docx4j draws them empty, by D31 as by the part's rule (D17).
+  - The round cr083-phase7 (wv52 in mode 12, wv53 in mode 15, nine probes each; `build_vml.py`) asks whether Word
+    draws them as its built-in type: the sample's form, with and without its extrusion, with `o:spt` on the shape,
+    undefined 144 and 154, a nonsense id, an undefined text box (202), and a control.
+  - Whatever it shows is built here: if Word draws its built-in type for an undefined `_x0000_tNNN`, docx4j takes the
+    definition from Word's own (`shapetypes-word.xml`), a revision of D6 and D16 (which ship no table) for Jason; if
+    not, nothing changes and the report says so.
+  - **Round read 2026-11-15** (findings §10): Word draws an undefined `#_x0000_t136`, `t144` and `t154` as its
+    built-in types; pages 01, 02 and 04 pixel for pixel the control with Word's 136 defined, 03 with its extrusion in
+    3-D. `#_x0000_t9136` draws nothing. Word's save writes each built-in's `v:shapetype`, its 136 the same as phase 4a's.
+    Mode 12 and mode 15 alike. D33 proposed.
+  - **D33 decided and built** the same day (findings §11): the round's pages as Word's within 0.3 pt but the
+    extrusion's (flat, D28); the phase 4 rounds and Word's 40 shapetypes unmoved; the sample's 280 undefined 136 drawn.
+    Full suites green (core-tests 2,701, chart-render 148, export-fo-tests 990); gate b507 0 movers. The phase's gate
+    is met.
+  - **Gate:** the round's probes as Word draws them; the sample's 25 documents rendered again; a fidelity gate.
+  - **Closed** 2026-11-15 (Jason: "close 7b, commit, then Order a fix CR for Word's defaults"). The FOP side of D32
+    closed in the fork the same day (fop/CR-046, merged to 2.12-docx4j.2 at 0e3c70a39, unreleased; gate b508 0 movers);
+    D32 stays while docx4j-export-fo builds against released FOP. Word's defaults where a package states none (phase 7
+    findings §9) go to a CR of their own.
 - **Phase 8, CHANGELOG, Getting Started.**
 
 ## 7. Risks
@@ -1255,6 +1316,42 @@ without formally deciding D25-D30!"):
   3-D grid is two cells a pixel, so its cells count four times: the body's 64 million trip first, at about 640 lines of
   14 pt; findings §9.1.)
   Recommendation: yes.
+- **D31. A VML text path is WordArt only where its merged `v:path/@textpathok` and `v:textpath/@on` are both true**
+  (phase 7 findings §5.1), as VML's defaults (both false) have it. Word draws text on exactly those of the probes'
+  374 VML WordArt drawings. On wv43-05 (`textpathok` absent), -11 (`on="f"`) and -12 (`textpathok="f"`) it draws none:
+  it strokes the shape's path. Phase 4 (findings §7) read those pages the other way: its measure was the box of all
+  the filled paths, which Word's white-filled shape and docx4j's glyphs share. Recommendation: yes; such a shape isn't
+  WordArt, and docx4j, which doesn't draw a plain VML shape, draws nothing for it.
+  **Decided 2026-11-15** (Jason: "D31 and D32 as recommended"). Built (`VmlShapes.Resolved.isTextPath`): of the 303
+  phase 4 probes only wv43-05, -11 and -12 move, to blank; of the load-survey sample's 2,316 VML WordArt, one.
+- **D32. A body run's transparency stays off the FO's text colour** (phase 7 findings §5.2). FOP sets the alpha's
+  graphics state for the run's (invisible) text and never sets it back, so the rest of the page's text is drawn at the
+  run's alpha (wb50-02: the line's plain words at 60%). Recommendation:
+  - docx4j writes the colour without its alpha: the painter draws the run as paths (D2), and without the painter
+    the run is drawn opaque and reported (`render.wordart.body_effect`);
+  - the fork sets the state back (Enterprise CR-001 §6.6, with the fork's session).
+
+  **Decided 2026-11-15** (Jason: "D31 and D32 as recommended"). docx4j's side built (`TextEffectCss.fo`,
+  `TextEffectsFo.reportOpaque`): wb50-02's and wb91-02's plain words at alpha 1. The leak is Apache's, since FOP-3091:
+  Enterprise CR-001 §6.6 item 74, asked of the fork's session.
+- **D33. An undefined built-in shapetype is Word's own** (phase 7b; phase 7 findings §10). A VML shape whose `type` is
+  `#_x0000_tNNN`, with no `v:shapetype` of that id before it in its part, takes Word's built-in definition of type NNN.
+  - Word draws it so: cr083-phase7's undefined 136 pixel for pixel as with Word's 136 defined, 144 and 154 each as its
+    own shape, in mode 12 and mode 15. Word's save then writes each one's `v:shapetype`, the same as phase 4a's harvest.
+  - An id that isn't Word's form (`#_x0000_t9136`, wv43-06's `t9099`) still draws nothing, as Word.
+  - This revises D6 and D16, which ship no table of Word's definitions. docx4j would ship one: the 40 WordArt types
+    136 to 175 from `shapetypes-word.xml` (phase 4a), as a resource read only for such a shape. They are Microsoft's
+    shape data as Word writes it into every such document (D16's reasoning), already in this repository's notes.
+  - Reach: the load-survey sample's 280 VML WordArt in 25 of 1,330 documents, most written by Word or Outlook, which
+    docx4j draws empty today.
+  - Alternatives:
+    - (b) no table: such a shape drawn empty as now, but reported (`render.wordart.bad_geometry`, today silent);
+    - (c) the table as (a), but only for 136, the type of all 280 in the sample.
+
+  Recommendation: (a), with (b)'s report kept for any other id that doesn't resolve.
+  **Decided 2026-11-15** (Jason: "ship the harvested definitions as D33 (a) proposes"; on copyright, phase 7 findings
+  §11). Built (`VmlShapes.builtIn`, `word-wordart-shapetypes.xml`): (a) alone, since Word draws nothing for an id
+  that isn't its own, so there is nothing to report there.
 
 ## 9. Out of scope
 

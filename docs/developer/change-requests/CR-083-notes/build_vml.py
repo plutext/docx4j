@@ -788,6 +788,70 @@ def package(path, probes, mode):
         if image:
             z.writestr('word/media/image1.png', png())
 
+# ------------------------------------------------------------------------------------------------- wv52, wv53
+
+# CR-083 phase 7 (findings section 5.6): VML WordArt pointing at Word's own shapetype id with no v:shapetype anywhere in
+# the package, in the load-survey sample's form (280 shapes in 25 documents, most written by Word or Outlook): only
+# type, fillcolor, stroked and a positioned style with a rotation; o:extrusion v:ext="view" autorotationcenter="t" (not
+# on); a text path of style and string; w10:wrap type="none". Does Word draw them as its built-in type?
+SAMPLE_EXTRUSION = '<o:extrusion v:ext="view" autorotationcenter="t"/>'
+SAMPLE_WRAP = '<w10:wrap type="none"/>'
+
+
+class Undefined(V):
+    """A shape of the sample's form pointing at _x0000_t<tid>, which no v:shapetype in the package defines"""
+
+    def __init__(self, note, tid='136', spt=136, children=SAMPLE_EXTRUSION, own='', fill='#C00000'):
+        V.__init__(self, note, spt=spt, tid=tid, shapetype='', attrs=f'fillcolor="{fill}" stroked="f"', own=own,
+                   textpath={'style': f'font-family:&quot;{FONT}&quot;;font-size:40pt'},
+                   children=children, wrap=SAMPLE_WRAP, style=pos_style(extra='rotation:0;'))
+
+    def summary(self):
+        return f'type #_x0000_t{self.tid} (no shapetype in the package); "{self.text}"'
+
+    def shape_xml(self, n, style=None):
+        # the sample's shapes have no id and no o:spid
+        return re.sub(r' id="WordArt\d+" o:spid="_x0000_s\d+"', '', V.shape_xml(self, n, style), count=1)
+
+    def type_xml(self, typed):
+        return ''
+
+
+class Defined(Undefined):
+    """The control: the same shape, with Word's own shapetype for its type written just before it"""
+
+    def summary(self):
+        return f'type #_x0000_t{self.tid} (Word\'s shapetype before it); "{self.text}"'
+
+    def type_xml(self, typed):
+        return TYPES[self.spt]
+
+
+def textbox_page(self, n, typed):
+    """A VML text box (_x0000_t202) with no shapetype in the package, as two sample documents have"""
+    return (f'<w:r><w:pict><v:shape id="TextBox{n}" o:spid="_x0000_s{1024 + n}" type="#_x0000_t202" '
+            f'style="{pos_style(z=n)}" fillcolor="#FFFF99" stroked="t" strokeweight=".75pt"><v:textbox>'
+            f'<w:txbxContent><w:p><w:r><w:rPr><w:sz w:val="40"/></w:rPr><w:t>Text box</w:t></w:r></w:p></w:txbxContent>'
+            f'</v:textbox>{SAMPLE_WRAP}</v:shape></w:pict></w:r>', '')
+
+
+def fam_undefined():
+    tb = V('a text box, type #_x0000_t202, no shapetype in the package (two sample documents)', text='Text box',
+           raw=textbox_page)
+    tb.summary = lambda: 'type #_x0000_t202 (no shapetype in the package); a v:textbox "Text box"'
+    return [
+        Undefined("the sample's form: type #_x0000_t136, no shapetype, o:extrusion not on"),
+        Undefined('the same with no o:extrusion', children=''),
+        Undefined('the same with o:extrusion on="t" (3-D)', children='<o:extrusion v:ext="view" on="t" autorotationcenter="t"/>'),
+        Undefined('the same with o:spt="136" on the shape', own=' o:spt="136"'),
+        Undefined('type #_x0000_t144 (Follow Path, arch up), no shapetype', tid='144', spt=144),
+        Undefined('type #_x0000_t154 (Cascade Up), no shapetype', tid='154', spt=154),  # staged as "(Wave 1)": a mislabel
+        Undefined('type #_x0000_t9136, no shapetype (an id Word has no type for: wv43-06\'s control)', tid='9136'),
+        tb,
+        Defined("control: the sample's form with Word's 136 shapetype before it"),
+    ]
+
+
 FILES = [('wv41-two-lines', fam_two_lines, 12),
          ('wv42-adj', fam_adj, 12),
          ('wv43-geometry', fam_geometry, 12),
@@ -799,7 +863,8 @@ FILES = [('wv41-two-lines', fam_two_lines, 12),
 
 SETS = {SET: FILES,
         'cr083-phase4b': [('wv49-settle', fam_settle, 12), ('wv50-settle-marks', fam_settle_marks, 15)],
-        'cr083-phase4b-margin': [('wv51-margin', fam_margin, 15)]}
+        'cr083-phase4b-margin': [('wv51-margin', fam_margin, 15)],
+        'cr083-phase7': [('wv52-undefined', fam_undefined, 12), ('wv53-undefined-mode15', fam_undefined, 15)]}
 
 def main(staging, setname=SET):
     files = SETS[setname]

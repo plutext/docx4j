@@ -57,6 +57,8 @@ import jakarta.xml.bind.JAXBElement;
  */
 public final class VmlShapes {
 
+	private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(VmlShapes.class);
+
 	private VmlShapes() {}
 
 	/**
@@ -190,7 +192,48 @@ public final class VmlShapes {
 				if (type == null) again.misses.add(ref);
 			}
 		}
+		if (type == null && ref != null) type = builtIn(ref);
 		return new Resolved(shape, type);
+	}
+
+	/** Word's own id for a built-in shapetype: {@code #_x0000_t} and the type's number */
+	private static final java.util.regex.Pattern BUILT_IN_ID = java.util.regex.Pattern.compile("#?_x0000_t(\\d{1,4})");
+
+	/**
+	 * Word's built-in definition of the shapetype a shape names, where no {@code v:shapetype} of that id comes before it
+	 * in its part: Word draws such a shape by its built-in type (CR-083 D33; cr083-phase7: an undefined
+	 * {@code #_x0000_t136} drawn as with Word's 136 written before it, 144 and 154 each as its own). docx4j has Word's
+	 * definitions of the legacy WordArt types 136 to 175 ({@code word-wordart-shapetypes.xml}); any other id resolves to
+	 * nothing, as one that isn't Word's form does in Word ({@code #_x0000_t9136}: nothing drawn).
+	 *
+	 * @return the definition, shared and never to be changed; null for none
+	 */
+	public static CTShapetype builtIn(String ref) {
+		java.util.regex.Matcher m = ref == null ? null : BUILT_IN_ID.matcher(ref.trim());
+		if (m == null || !m.matches()) return null;
+		return BuiltIns.TYPES.get(Integer.valueOf(m.group(1)));
+	}
+
+	/** Word's WordArt shapetypes, read once */
+	private static final class BuiltIns {
+		static final Map<Integer, CTShapetype> TYPES = read("org/docx4j/model/shapes/word-wordart-shapetypes.xml");
+
+		private static Map<Integer, CTShapetype> read(String resource) {
+			Map<Integer, CTShapetype> out = new HashMap<Integer, CTShapetype>();
+			try (java.io.InputStream is = org.docx4j.utils.ResourceUtils.getResource(resource)) {
+				org.w3c.dom.Document dom = XmlUtils.getNewDocumentBuilder().parse(is);
+				for (org.w3c.dom.Node n = dom.getDocumentElement().getFirstChild(); n != null; n = n.getNextSibling()) {
+					if (!(n instanceof org.w3c.dom.Element) || !"shapetype".equals(n.getLocalName())) continue;
+					Object o = XmlUtils.unwrap(XmlUtils.unmarshal(n, org.docx4j.jaxb.Context.jc, CTShapetype.class));
+					if (!(o instanceof CTShapetype)) continue;
+					java.util.regex.Matcher m = BUILT_IN_ID.matcher(String.valueOf(((CTShapetype) o).getVmlId()));
+					if (m.matches()) out.put(Integer.valueOf(m.group(1)), (CTShapetype) o);
+				}
+			} catch (Exception e) {
+				log.warn("Word's WordArt shapetypes couldn't be read: " + e);
+			}
+			return Collections.unmodifiableMap(out);
+		}
 	}
 
 	/** A shape and its shapetype (or none), read attribute by attribute. */
@@ -308,14 +351,18 @@ public final class VmlShapes {
 		}
 
 		/**
-		 * Whether this is WordArt: it has a text path with text. Word draws it whatever {@code on} and {@code textpathok}
-		 * say (cr083-phase4's wv43-11 and -12: on="f" on the shape, textpathok="f" on its shapetype, both drawn); what it
-		 * draws is its geometry's, and a shape with no path draws nothing.
+		 * Whether this is WordArt: it has a text path with text, which is {@code on}, on a {@code v:path} that says
+		 * {@code textpathok}, each merged from the shape and its shapetype and each false by default, as VML has them
+		 * (CR-083 D31). Word keeps to those defaults: on cr083-phase4's wv43-11 ({@code on="f"}), -12
+		 * ({@code textpathok="f"}) and -05 (no shapetype, so no {@code textpathok}) it draws no text, and on all 371
+		 * others of the probes' VML WordArt both are true (phase 7 findings section 5.1). A shape that isn't WordArt
+		 * isn't drawn here; one that is draws its geometry's text, and one with no path draws nothing.
 		 */
 		public boolean isTextPath() {
 			if (!has(CTTextPath.class)) return false;
 			String s = child(CTTextPath.class, CTTextPath::getString);
-			return s != null && !s.isEmpty();
+			if (s == null || s.isEmpty()) return false;
+			return isTrue(child(CTTextPath.class, CTTextPath::getOn)) && isTrue(child(CTPath.class, CTPath::getTextpathok));
 		}
 
 		/** The geometry's definition, for {@link VmlGeometry}. */
