@@ -1,0 +1,408 @@
+set	file	page	probe	mode	note	summary
+cr086-phase0d	vs30-builtin	1	vs30-01	12	type #_x0000_t4 (harvested o:spt 4) with no shapetype in the package	v:shape type="#_x0000_t4", no shapetype
+cr086-phase0d	vs30-builtin	2	vs30-02	12	type #_x0000_t5 (harvested o:spt 5) with no shapetype in the package	v:shape type="#_x0000_t5", no shapetype
+cr086-phase0d	vs30-builtin	3	vs30-03	12	type #_x0000_t6 (harvested o:spt 6) with no shapetype in the package	v:shape type="#_x0000_t6", no shapetype
+cr086-phase0d	vs30-builtin	4	vs30-04	12	type #_x0000_t7 (harvested o:spt 7) with no shapetype in the package	v:shape type="#_x0000_t7", no shapetype
+cr086-phase0d	vs30-builtin	5	vs30-05	12	type #_x0000_t8 (harvested o:spt 8) with no shapetype in the package	v:shape type="#_x0000_t8", no shapetype
+cr086-phase0d	vs30-builtin	6	vs30-06	12	type #_x0000_t9 (harvested o:spt 9) with no shapetype in the package	v:shape type="#_x0000_t9", no shapetype
+cr086-phase0d	vs30-builtin	7	vs30-07	12	type #_x0000_t10 (harvested o:spt 10) with no shapetype in the package	v:shape type="#_x0000_t10", no shapetype
+cr086-phase0d	vs30-builtin	8	vs30-08	12	type #_x0000_t11 (harvested o:spt 11) with no shapetype in the package	v:shape type="#_x0000_t11", no shapetype
+cr086-phase0d	vs30-builtin	9	vs30-09	12	type #_x0000_t12 (harvested o:spt 12) with no shapetype in the package	v:shape type="#_x0000_t12", no shapetype
+cr086-phase0d	vs30-builtin	10	vs30-10	12	type #_x0000_t13 (harvested o:spt 13) with no shapetype in the package	v:shape type="#_x0000_t13", no shapetype
+cr086-phase0d	vs30-builtin	11	vs30-11	12	type #_x0000_t15 (harvested o:spt 15) with no shapetype in the package	v:shape type="#_x0000_t15", no shapetype
+cr086-phase0d	vs30-builtin	12	vs30-12	12	type #_x0000_t16 (harvested o:spt 16) with no shapetype in the package	v:shape type="#_x0000_t16", no shapetype
+cr086-phase0d	vs30-builtin	13	vs30-13	12	type #_x0000_t17 (harvested o:spt 17) with no shapetype in the package	v:shape type="#_x0000_t17", no shapetype
+cr086-phase0d	vs30-builtin	14	vs30-14	12	type #_x0000_t19 (harvested o:spt 19) with no shapetype in the package	v:shape type="#_x0000_t19", no shapetype
+cr086-phase0d	vs30-builtin	15	vs30-15	12	type #_x0000_t21 (harvested o:spt 21) with no shapetype in the package	v:shape type="#_x0000_t21", no shapetype
+cr086-phase0d	vs30-builtin	16	vs30-16	12	type #_x0000_t22 (harvested o:spt 22) with no shapetype in the package	v:shape type="#_x0000_t22", no shapetype
+cr086-phase0d	vs30-builtin	17	vs30-17	12	type #_x0000_t23 (harvested o:spt 23) with no shapetype in the package	v:shape type="#_x0000_t23", no shapetype
+cr086-phase0d	vs30-builtin	18	vs30-18	12	type #_x0000_t32 (harvested o:spt 32) with no shapetype in the package	v:shape type="#_x0000_t32", no shapetype
+cr086-phase0d	vs30-builtin	19	vs30-19	12	type #_x0000_t34 (harvested o:spt 34) with no shapetype in the package	v:shape type="#_x0000_t34", no shapetype
+cr086-phase0d	vs30-builtin	20	vs30-20	12	type #_x0000_t38 (harvested o:spt 38) with no shapetype in the package	v:shape type="#_x0000_t38", no shapetype
+cr086-phase0d	vs30-builtin	21	vs30-21	12	type #_x0000_t41 (harvested o:spt 41) with no shapetype in the package	v:shape type="#_x0000_t41", no shapetype
+cr086-phase0d	vs30-builtin	22	vs30-22	12	type #_x0000_t42 (harvested o:spt 42) with no shapetype in the package	v:shape type="#_x0000_t42", no shapetype
+cr086-phase0d	vs30-builtin	23	vs30-23	12	type #_x0000_t43 (harvested o:spt 43) with no shapetype in the package	v:shape type="#_x0000_t43", no shapetype
+cr086-phase0d	vs30-builtin	24	vs30-24	12	type #_x0000_t44 (harvested o:spt 44) with no shapetype in the package	v:shape type="#_x0000_t44", no shapetype
+cr086-phase0d	vs30-builtin	25	vs30-25	12	type #_x0000_t45 (harvested o:spt 45) with no shapetype in the package	v:shape type="#_x0000_t45", no shapetype
+cr086-phase0d	vs30-builtin	26	vs30-26	12	type #_x0000_t46 (harvested o:spt 46) with no shapetype in the package	v:shape type="#_x0000_t46", no shapetype
+cr086-phase0d	vs30-builtin	27	vs30-27	12	type #_x0000_t47 (harvested o:spt 47) with no shapetype in the package	v:shape type="#_x0000_t47", no shapetype
+cr086-phase0d	vs30-builtin	28	vs30-28	12	type #_x0000_t48 (harvested o:spt 48) with no shapetype in the package	v:shape type="#_x0000_t48", no shapetype
+cr086-phase0d	vs30-builtin	29	vs30-29	12	type #_x0000_t49 (harvested o:spt 49) with no shapetype in the package	v:shape type="#_x0000_t49", no shapetype
+cr086-phase0d	vs30-builtin	30	vs30-30	12	type #_x0000_t50 (harvested o:spt 50) with no shapetype in the package	v:shape type="#_x0000_t50", no shapetype
+cr086-phase0d	vs30-builtin	31	vs30-31	12	type #_x0000_t51 (harvested o:spt 51) with no shapetype in the package	v:shape type="#_x0000_t51", no shapetype
+cr086-phase0d	vs30-builtin	32	vs30-32	12	type #_x0000_t52 (harvested o:spt 52) with no shapetype in the package	v:shape type="#_x0000_t52", no shapetype
+cr086-phase0d	vs30-builtin	33	vs30-33	12	type #_x0000_t53 (harvested o:spt 53) with no shapetype in the package	v:shape type="#_x0000_t53", no shapetype
+cr086-phase0d	vs30-builtin	34	vs30-34	12	type #_x0000_t54 (harvested o:spt 54) with no shapetype in the package	v:shape type="#_x0000_t54", no shapetype
+cr086-phase0d	vs30-builtin	35	vs30-35	12	type #_x0000_t55 (harvested o:spt 55) with no shapetype in the package	v:shape type="#_x0000_t55", no shapetype
+cr086-phase0d	vs30-builtin	36	vs30-36	12	type #_x0000_t56 (harvested o:spt 56) with no shapetype in the package	v:shape type="#_x0000_t56", no shapetype
+cr086-phase0d	vs30-builtin	37	vs30-37	12	type #_x0000_t57 (harvested o:spt 57) with no shapetype in the package	v:shape type="#_x0000_t57", no shapetype
+cr086-phase0d	vs30-builtin	38	vs30-38	12	type #_x0000_t58 (harvested o:spt 58) with no shapetype in the package	v:shape type="#_x0000_t58", no shapetype
+cr086-phase0d	vs30-builtin	39	vs30-39	12	type #_x0000_t59 (harvested o:spt 59) with no shapetype in the package	v:shape type="#_x0000_t59", no shapetype
+cr086-phase0d	vs30-builtin	40	vs30-40	12	type #_x0000_t60 (harvested o:spt 60) with no shapetype in the package	v:shape type="#_x0000_t60", no shapetype
+cr086-phase0d	vs30-builtin	41	vs30-41	12	type #_x0000_t61 (harvested o:spt 61) with no shapetype in the package	v:shape type="#_x0000_t61", no shapetype
+cr086-phase0d	vs30-builtin	42	vs30-42	12	type #_x0000_t62 (harvested o:spt 62) with no shapetype in the package	v:shape type="#_x0000_t62", no shapetype
+cr086-phase0d	vs30-builtin	43	vs30-43	12	type #_x0000_t63 (harvested o:spt 63) with no shapetype in the package	v:shape type="#_x0000_t63", no shapetype
+cr086-phase0d	vs30-builtin	44	vs30-44	12	type #_x0000_t64 (harvested o:spt 64) with no shapetype in the package	v:shape type="#_x0000_t64", no shapetype
+cr086-phase0d	vs30-builtin	45	vs30-45	12	type #_x0000_t65 (harvested o:spt 65) with no shapetype in the package	v:shape type="#_x0000_t65", no shapetype
+cr086-phase0d	vs30-builtin	46	vs30-46	12	type #_x0000_t66 (harvested o:spt 66) with no shapetype in the package	v:shape type="#_x0000_t66", no shapetype
+cr086-phase0d	vs30-builtin	47	vs30-47	12	type #_x0000_t67 (harvested o:spt 67) with no shapetype in the package	v:shape type="#_x0000_t67", no shapetype
+cr086-phase0d	vs30-builtin	48	vs30-48	12	type #_x0000_t68 (harvested o:spt 68) with no shapetype in the package	v:shape type="#_x0000_t68", no shapetype
+cr086-phase0d	vs30-builtin	49	vs30-49	12	type #_x0000_t69 (harvested o:spt 69) with no shapetype in the package	v:shape type="#_x0000_t69", no shapetype
+cr086-phase0d	vs30-builtin	50	vs30-50	12	type #_x0000_t70 (harvested o:spt 70) with no shapetype in the package	v:shape type="#_x0000_t70", no shapetype
+cr086-phase0d	vs30-builtin	51	vs30-51	12	type #_x0000_t71 (harvested o:spt 71) with no shapetype in the package	v:shape type="#_x0000_t71", no shapetype
+cr086-phase0d	vs30-builtin	52	vs30-52	12	type #_x0000_t72 (harvested o:spt 72) with no shapetype in the package	v:shape type="#_x0000_t72", no shapetype
+cr086-phase0d	vs30-builtin	53	vs30-53	12	type #_x0000_t73 (harvested o:spt 73) with no shapetype in the package	v:shape type="#_x0000_t73", no shapetype
+cr086-phase0d	vs30-builtin	54	vs30-54	12	type #_x0000_t74 (harvested o:spt 74) with no shapetype in the package	v:shape type="#_x0000_t74", no shapetype
+cr086-phase0d	vs30-builtin	55	vs30-55	12	type #_x0000_t75 (harvested o:spt 75) with no shapetype in the package	v:shape type="#_x0000_t75", no shapetype
+cr086-phase0d	vs30-builtin	56	vs30-56	12	type #_x0000_t76 (harvested o:spt 76) with no shapetype in the package	v:shape type="#_x0000_t76", no shapetype
+cr086-phase0d	vs30-builtin	57	vs30-57	12	type #_x0000_t77 (harvested o:spt 77) with no shapetype in the package	v:shape type="#_x0000_t77", no shapetype
+cr086-phase0d	vs30-builtin	58	vs30-58	12	type #_x0000_t78 (harvested o:spt 78) with no shapetype in the package	v:shape type="#_x0000_t78", no shapetype
+cr086-phase0d	vs30-builtin	59	vs30-59	12	type #_x0000_t79 (harvested o:spt 79) with no shapetype in the package	v:shape type="#_x0000_t79", no shapetype
+cr086-phase0d	vs30-builtin	60	vs30-60	12	type #_x0000_t80 (harvested o:spt 80) with no shapetype in the package	v:shape type="#_x0000_t80", no shapetype
+cr086-phase0d	vs30-builtin	61	vs30-61	12	type #_x0000_t81 (harvested o:spt 81) with no shapetype in the package	v:shape type="#_x0000_t81", no shapetype
+cr086-phase0d	vs30-builtin	62	vs30-62	12	type #_x0000_t82 (harvested o:spt 82) with no shapetype in the package	v:shape type="#_x0000_t82", no shapetype
+cr086-phase0d	vs30-builtin	63	vs30-63	12	type #_x0000_t83 (harvested o:spt 83) with no shapetype in the package	v:shape type="#_x0000_t83", no shapetype
+cr086-phase0d	vs30-builtin	64	vs30-64	12	type #_x0000_t84 (harvested o:spt 84) with no shapetype in the package	v:shape type="#_x0000_t84", no shapetype
+cr086-phase0d	vs30-builtin	65	vs30-65	12	type #_x0000_t85 (harvested o:spt 85) with no shapetype in the package	v:shape type="#_x0000_t85", no shapetype
+cr086-phase0d	vs30-builtin	66	vs30-66	12	type #_x0000_t86 (harvested o:spt 86) with no shapetype in the package	v:shape type="#_x0000_t86", no shapetype
+cr086-phase0d	vs30-builtin	67	vs30-67	12	type #_x0000_t87 (harvested o:spt 87) with no shapetype in the package	v:shape type="#_x0000_t87", no shapetype
+cr086-phase0d	vs30-builtin	68	vs30-68	12	type #_x0000_t88 (harvested o:spt 88) with no shapetype in the package	v:shape type="#_x0000_t88", no shapetype
+cr086-phase0d	vs30-builtin	69	vs30-69	12	type #_x0000_t89 (harvested o:spt 89) with no shapetype in the package	v:shape type="#_x0000_t89", no shapetype
+cr086-phase0d	vs30-builtin	70	vs30-70	12	type #_x0000_t90 (harvested o:spt 90) with no shapetype in the package	v:shape type="#_x0000_t90", no shapetype
+cr086-phase0d	vs30-builtin	71	vs30-71	12	type #_x0000_t91 (harvested o:spt 91) with no shapetype in the package	v:shape type="#_x0000_t91", no shapetype
+cr086-phase0d	vs30-builtin	72	vs30-72	12	type #_x0000_t92 (harvested o:spt 92) with no shapetype in the package	v:shape type="#_x0000_t92", no shapetype
+cr086-phase0d	vs30-builtin	73	vs30-73	12	type #_x0000_t93 (harvested o:spt 93) with no shapetype in the package	v:shape type="#_x0000_t93", no shapetype
+cr086-phase0d	vs30-builtin	74	vs30-74	12	type #_x0000_t94 (harvested o:spt 94) with no shapetype in the package	v:shape type="#_x0000_t94", no shapetype
+cr086-phase0d	vs30-builtin	75	vs30-75	12	type #_x0000_t95 (harvested o:spt 95) with no shapetype in the package	v:shape type="#_x0000_t95", no shapetype
+cr086-phase0d	vs30-builtin	76	vs30-76	12	type #_x0000_t96 (harvested o:spt 96) with no shapetype in the package	v:shape type="#_x0000_t96", no shapetype
+cr086-phase0d	vs30-builtin	77	vs30-77	12	type #_x0000_t97 (harvested o:spt 97) with no shapetype in the package	v:shape type="#_x0000_t97", no shapetype
+cr086-phase0d	vs30-builtin	78	vs30-78	12	type #_x0000_t98 (harvested o:spt 98) with no shapetype in the package	v:shape type="#_x0000_t98", no shapetype
+cr086-phase0d	vs30-builtin	79	vs30-79	12	type #_x0000_t99 (harvested o:spt 99) with no shapetype in the package	v:shape type="#_x0000_t99", no shapetype
+cr086-phase0d	vs30-builtin	80	vs30-80	12	type #_x0000_t101 (harvested o:spt 101) with no shapetype in the package	v:shape type="#_x0000_t101", no shapetype
+cr086-phase0d	vs30-builtin	81	vs30-81	12	type #_x0000_t102 (harvested o:spt 102) with no shapetype in the package	v:shape type="#_x0000_t102", no shapetype
+cr086-phase0d	vs30-builtin	82	vs30-82	12	type #_x0000_t103 (harvested o:spt 103) with no shapetype in the package	v:shape type="#_x0000_t103", no shapetype
+cr086-phase0d	vs30-builtin	83	vs30-83	12	type #_x0000_t104 (harvested o:spt 104) with no shapetype in the package	v:shape type="#_x0000_t104", no shapetype
+cr086-phase0d	vs30-builtin	84	vs30-84	12	type #_x0000_t105 (harvested o:spt 105) with no shapetype in the package	v:shape type="#_x0000_t105", no shapetype
+cr086-phase0d	vs30-builtin	85	vs30-85	12	type #_x0000_t106 (harvested o:spt 106) with no shapetype in the package	v:shape type="#_x0000_t106", no shapetype
+cr086-phase0d	vs30-builtin	86	vs30-86	12	type #_x0000_t107 (harvested o:spt 107) with no shapetype in the package	v:shape type="#_x0000_t107", no shapetype
+cr086-phase0d	vs30-builtin	87	vs30-87	12	type #_x0000_t108 (harvested o:spt 108) with no shapetype in the package	v:shape type="#_x0000_t108", no shapetype
+cr086-phase0d	vs30-builtin	88	vs30-88	12	type #_x0000_t109 (harvested o:spt 109) with no shapetype in the package	v:shape type="#_x0000_t109", no shapetype
+cr086-phase0d	vs30-builtin	89	vs30-89	12	type #_x0000_t110 (harvested o:spt 110) with no shapetype in the package	v:shape type="#_x0000_t110", no shapetype
+cr086-phase0d	vs30-builtin	90	vs30-90	12	type #_x0000_t111 (harvested o:spt 111) with no shapetype in the package	v:shape type="#_x0000_t111", no shapetype
+cr086-phase0d	vs30-builtin	91	vs30-91	12	type #_x0000_t112 (harvested o:spt 112) with no shapetype in the package	v:shape type="#_x0000_t112", no shapetype
+cr086-phase0d	vs30-builtin	92	vs30-92	12	type #_x0000_t113 (harvested o:spt 113) with no shapetype in the package	v:shape type="#_x0000_t113", no shapetype
+cr086-phase0d	vs30-builtin	93	vs30-93	12	type #_x0000_t114 (harvested o:spt 114) with no shapetype in the package	v:shape type="#_x0000_t114", no shapetype
+cr086-phase0d	vs30-builtin	94	vs30-94	12	type #_x0000_t115 (harvested o:spt 115) with no shapetype in the package	v:shape type="#_x0000_t115", no shapetype
+cr086-phase0d	vs30-builtin	95	vs30-95	12	type #_x0000_t116 (harvested o:spt 116) with no shapetype in the package	v:shape type="#_x0000_t116", no shapetype
+cr086-phase0d	vs30-builtin	96	vs30-96	12	type #_x0000_t117 (harvested o:spt 117) with no shapetype in the package	v:shape type="#_x0000_t117", no shapetype
+cr086-phase0d	vs30-builtin	97	vs30-97	12	type #_x0000_t118 (harvested o:spt 118) with no shapetype in the package	v:shape type="#_x0000_t118", no shapetype
+cr086-phase0d	vs30-builtin	98	vs30-98	12	type #_x0000_t119 (harvested o:spt 119) with no shapetype in the package	v:shape type="#_x0000_t119", no shapetype
+cr086-phase0d	vs30-builtin	99	vs30-99	12	type #_x0000_t120 (harvested o:spt 120) with no shapetype in the package	v:shape type="#_x0000_t120", no shapetype
+cr086-phase0d	vs30-builtin	100	vs30-100	12	type #_x0000_t121 (harvested o:spt 121) with no shapetype in the package	v:shape type="#_x0000_t121", no shapetype
+cr086-phase0d	vs30-builtin	101	vs30-101	12	type #_x0000_t122 (harvested o:spt 122) with no shapetype in the package	v:shape type="#_x0000_t122", no shapetype
+cr086-phase0d	vs30-builtin	102	vs30-102	12	type #_x0000_t123 (harvested o:spt 123) with no shapetype in the package	v:shape type="#_x0000_t123", no shapetype
+cr086-phase0d	vs30-builtin	103	vs30-103	12	type #_x0000_t124 (harvested o:spt 124) with no shapetype in the package	v:shape type="#_x0000_t124", no shapetype
+cr086-phase0d	vs30-builtin	104	vs30-104	12	type #_x0000_t125 (harvested o:spt 125) with no shapetype in the package	v:shape type="#_x0000_t125", no shapetype
+cr086-phase0d	vs30-builtin	105	vs30-105	12	type #_x0000_t126 (harvested o:spt 126) with no shapetype in the package	v:shape type="#_x0000_t126", no shapetype
+cr086-phase0d	vs30-builtin	106	vs30-106	12	type #_x0000_t127 (harvested o:spt 127) with no shapetype in the package	v:shape type="#_x0000_t127", no shapetype
+cr086-phase0d	vs30-builtin	107	vs30-107	12	type #_x0000_t128 (harvested o:spt 128) with no shapetype in the package	v:shape type="#_x0000_t128", no shapetype
+cr086-phase0d	vs30-builtin	108	vs30-108	12	type #_x0000_t129 (harvested o:spt 129) with no shapetype in the package	v:shape type="#_x0000_t129", no shapetype
+cr086-phase0d	vs30-builtin	109	vs30-109	12	type #_x0000_t130 (harvested o:spt 130) with no shapetype in the package	v:shape type="#_x0000_t130", no shapetype
+cr086-phase0d	vs30-builtin	110	vs30-110	12	type #_x0000_t131 (harvested o:spt 131) with no shapetype in the package	v:shape type="#_x0000_t131", no shapetype
+cr086-phase0d	vs30-builtin	111	vs30-111	12	type #_x0000_t132 (harvested o:spt 132) with no shapetype in the package	v:shape type="#_x0000_t132", no shapetype
+cr086-phase0d	vs30-builtin	112	vs30-112	12	type #_x0000_t133 (harvested o:spt 133) with no shapetype in the package	v:shape type="#_x0000_t133", no shapetype
+cr086-phase0d	vs30-builtin	113	vs30-113	12	type #_x0000_t134 (harvested o:spt 134) with no shapetype in the package	v:shape type="#_x0000_t134", no shapetype
+cr086-phase0d	vs30-builtin	114	vs30-114	12	type #_x0000_t135 (harvested o:spt 135) with no shapetype in the package	v:shape type="#_x0000_t135", no shapetype
+cr086-phase0d	vs30-builtin	115	vs30-115	12	type #_x0000_t176 (harvested o:spt 176) with no shapetype in the package	v:shape type="#_x0000_t176", no shapetype
+cr086-phase0d	vs30-builtin	116	vs30-116	12	type #_x0000_t177 (harvested o:spt 177) with no shapetype in the package	v:shape type="#_x0000_t177", no shapetype
+cr086-phase0d	vs30-builtin	117	vs30-117	12	type #_x0000_t178 (harvested o:spt 178) with no shapetype in the package	v:shape type="#_x0000_t178", no shapetype
+cr086-phase0d	vs30-builtin	118	vs30-118	12	type #_x0000_t179 (harvested o:spt 179) with no shapetype in the package	v:shape type="#_x0000_t179", no shapetype
+cr086-phase0d	vs30-builtin	119	vs30-119	12	type #_x0000_t180 (harvested o:spt 180) with no shapetype in the package	v:shape type="#_x0000_t180", no shapetype
+cr086-phase0d	vs30-builtin	120	vs30-120	12	type #_x0000_t181 (harvested o:spt 181) with no shapetype in the package	v:shape type="#_x0000_t181", no shapetype
+cr086-phase0d	vs30-builtin	121	vs30-121	12	type #_x0000_t182 (harvested o:spt 182) with no shapetype in the package	v:shape type="#_x0000_t182", no shapetype
+cr086-phase0d	vs30-builtin	122	vs30-122	12	type #_x0000_t183 (harvested o:spt 183) with no shapetype in the package	v:shape type="#_x0000_t183", no shapetype
+cr086-phase0d	vs30-builtin	123	vs30-123	12	type #_x0000_t184 (harvested o:spt 184) with no shapetype in the package	v:shape type="#_x0000_t184", no shapetype
+cr086-phase0d	vs30-builtin	124	vs30-124	12	type #_x0000_t185 (harvested o:spt 185) with no shapetype in the package	v:shape type="#_x0000_t185", no shapetype
+cr086-phase0d	vs30-builtin	125	vs30-125	12	type #_x0000_t186 (harvested o:spt 186) with no shapetype in the package	v:shape type="#_x0000_t186", no shapetype
+cr086-phase0d	vs30-builtin	126	vs30-126	12	type #_x0000_t187 (harvested o:spt 187) with no shapetype in the package	v:shape type="#_x0000_t187", no shapetype
+cr086-phase0d	vs30-builtin	127	vs30-127	12	type #_x0000_t188 (harvested o:spt 188) with no shapetype in the package	v:shape type="#_x0000_t188", no shapetype
+cr086-phase0d	vs30-builtin	128	vs30-128	12	type #_x0000_t189 (harvested o:spt 189) with no shapetype in the package	v:shape type="#_x0000_t189", no shapetype
+cr086-phase0d	vs30-builtin	129	vs30-129	12	type #_x0000_t190 (harvested o:spt 190) with no shapetype in the package	v:shape type="#_x0000_t190", no shapetype
+cr086-phase0d	vs30-builtin	130	vs30-130	12	type #_x0000_t191 (harvested o:spt 191) with no shapetype in the package	v:shape type="#_x0000_t191", no shapetype
+cr086-phase0d	vs30-builtin	131	vs30-131	12	type #_x0000_t192 (harvested o:spt 192) with no shapetype in the package	v:shape type="#_x0000_t192", no shapetype
+cr086-phase0d	vs30-builtin	132	vs30-132	12	type #_x0000_t193 (harvested o:spt 193) with no shapetype in the package	v:shape type="#_x0000_t193", no shapetype
+cr086-phase0d	vs30-builtin	133	vs30-133	12	type #_x0000_t194 (harvested o:spt 194) with no shapetype in the package	v:shape type="#_x0000_t194", no shapetype
+cr086-phase0d	vs30-builtin	134	vs30-134	12	type #_x0000_t195 (harvested o:spt 195) with no shapetype in the package	v:shape type="#_x0000_t195", no shapetype
+cr086-phase0d	vs30-builtin	135	vs30-135	12	type #_x0000_t196 (harvested o:spt 196) with no shapetype in the package	v:shape type="#_x0000_t196", no shapetype
+cr086-phase0d	vs30-builtin	136	vs30-136	12	type #_x0000_t197 (harvested o:spt 197) with no shapetype in the package	v:shape type="#_x0000_t197", no shapetype
+cr086-phase0d	vs30-builtin	137	vs30-137	12	type #_x0000_t198 (harvested o:spt 198) with no shapetype in the package	v:shape type="#_x0000_t198", no shapetype
+cr086-phase0d	vs30-builtin	138	vs30-138	12	type #_x0000_t199 (harvested o:spt 199) with no shapetype in the package	v:shape type="#_x0000_t199", no shapetype
+cr086-phase0d	vs30-builtin	139	vs30-139	12	type #_x0000_t200 (harvested o:spt 200) with no shapetype in the package	v:shape type="#_x0000_t200", no shapetype
+cr086-phase0d	vs30-builtin	140	vs30-140	12	type #_x0000_t202 (harvested o:spt 202) with no shapetype in the package	v:shape type="#_x0000_t202", no shapetype
+cr086-phase0d	vs31-adj	1	vs31-01	12	o:spt 5, adj value 0 moved from 10800 to 17280	v:shape type="#_x0000_t5" adj="17280" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	2	vs31-02	12	o:spt 7, adj value 0 moved from 5400 to 15120	v:shape type="#_x0000_t7" adj="15120" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	3	vs31-03	12	o:spt 8, adj value 0 moved from 5400 to 8640	v:shape type="#_x0000_t8" adj="8640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	4	vs31-04	12	o:spt 9, adj value 0 moved from 5400 to 8640	v:shape type="#_x0000_t9" adj="8640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	5	vs31-05	12	o:spt 10, adj value 0 moved from 6326 to 2530	v:shape type="#_x0000_t10" adj="2530" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	6	vs31-06	12	o:spt 11, adj value 0 moved from 5400 to 8640	v:shape type="#_x0000_t11" adj="8640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	7	vs31-07	12	o:spt 13, adj value 0 moved from 16200 to 6480	v:shape type="#_x0000_t13" adj="6480" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	8	vs31-08	12	o:spt 13, adj value 1 moved from 5400 to 8640	v:shape type="#_x0000_t13" adj=",8640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	9	vs31-09	12	o:spt 15, adj value 0 moved from 16200 to 6480	v:shape type="#_x0000_t15" adj="6480" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	10	vs31-10	12	o:spt 16, adj value 0 moved from 5400 to 15120	v:shape type="#_x0000_t16" adj="15120" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	11	vs31-11	12	o:spt 17, adj value 0 moved from 1800 to 6120	v:shape type="#_x0000_t17" adj="6120" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	12	vs31-12	12	o:spt 19, adj value 0 moved from -5898240 to -2949120	v:shape type="#_x0000_t19" adj="-2949120" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	13	vs31-13	12	o:spt 19, adj value 3 moved from 21600 to 12960	v:shape type="#_x0000_t19" adj=",,,12960" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	14	vs31-14	12	o:spt 19, adj value 4 moved from 21600 to 12960	v:shape type="#_x0000_t19" adj=",,,,12960" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	15	vs31-15	12	o:spt 21, adj value 0 moved from 3600 to 7920	v:shape type="#_x0000_t21" adj="7920" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	16	vs31-16	12	o:spt 22, adj value 0 moved from 5400 to 8640	v:shape type="#_x0000_t22" adj="8640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	17	vs31-17	12	o:spt 23, adj value 0 moved from 5400 to 8640	v:shape type="#_x0000_t23" adj="8640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	18	vs31-18	12	o:spt 34, adj value 0 moved from 10800 to 6480	v:shape type="#_x0000_t34" adj="6480" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	19	vs31-19	12	o:spt 41, adj value 0 moved from -8280 to -4968	v:shape type="#_x0000_t41" adj="-4968" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	20	vs31-20	12	o:spt 41, adj value 1 moved from 24300 to 14580	v:shape type="#_x0000_t41" adj=",14580" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	21	vs31-21	12	o:spt 41, adj value 2 moved from -1800 to -1080	v:shape type="#_x0000_t41" adj=",,-1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	22	vs31-22	12	o:spt 41, adj value 3 moved from 4050 to 2430	v:shape type="#_x0000_t41" adj=",,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	23	vs31-23	12	o:spt 42, adj value 0 moved from -10080 to -6048	v:shape type="#_x0000_t42" adj="-6048" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	24	vs31-24	12	o:spt 42, adj value 1 moved from 24300 to 14580	v:shape type="#_x0000_t42" adj=",14580" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	25	vs31-25	12	o:spt 42, adj value 2 moved from -3600 to -2160	v:shape type="#_x0000_t42" adj=",,-2160" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	26	vs31-26	12	o:spt 42, adj value 3 moved from 4050 to 2430	v:shape type="#_x0000_t42" adj=",,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	27	vs31-27	12	o:spt 42, adj value 4 moved from -1800 to -1080	v:shape type="#_x0000_t42" adj=",,,,-1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	28	vs31-28	12	o:spt 42, adj value 5 moved from 4050 to 2430	v:shape type="#_x0000_t42" adj=",,,,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	29	vs31-29	12	o:spt 43, adj value 0 moved from 23400 to 14040	v:shape type="#_x0000_t43" adj="14040" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	30	vs31-30	12	o:spt 43, adj value 1 moved from 24400 to 14640	v:shape type="#_x0000_t43" adj=",14640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	31	vs31-31	12	o:spt 43, adj value 2 moved from 25200 to 15120	v:shape type="#_x0000_t43" adj=",,15120" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	32	vs31-32	12	o:spt 43, adj value 3 moved from 21600 to 12960	v:shape type="#_x0000_t43" adj=",,,12960" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	33	vs31-33	12	o:spt 43, adj value 4 moved from 25200 to 15120	v:shape type="#_x0000_t43" adj=",,,,15120" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	34	vs31-34	12	o:spt 43, adj value 5 moved from 4050 to 2430	v:shape type="#_x0000_t43" adj=",,,,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	35	vs31-35	12	o:spt 43, adj value 6 moved from 23400 to 14040	v:shape type="#_x0000_t43" adj=",,,,,,14040" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	36	vs31-36	12	o:spt 43, adj value 7 moved from 4050 to 2430	v:shape type="#_x0000_t43" adj=",,,,,,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	37	vs31-37	12	o:spt 44, adj value 0 moved from -8280 to -4968	v:shape type="#_x0000_t44" adj="-4968" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	38	vs31-38	12	o:spt 44, adj value 1 moved from 24300 to 14580	v:shape type="#_x0000_t44" adj=",14580" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	39	vs31-39	12	o:spt 44, adj value 2 moved from -1800 to -1080	v:shape type="#_x0000_t44" adj=",,-1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	40	vs31-40	12	o:spt 44, adj value 3 moved from 4050 to 2430	v:shape type="#_x0000_t44" adj=",,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	41	vs31-41	12	o:spt 45, adj value 0 moved from -10080 to -6048	v:shape type="#_x0000_t45" adj="-6048" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	42	vs31-42	12	o:spt 45, adj value 1 moved from 24300 to 14580	v:shape type="#_x0000_t45" adj=",14580" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	43	vs31-43	12	o:spt 45, adj value 2 moved from -3600 to -2160	v:shape type="#_x0000_t45" adj=",,-2160" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	44	vs31-44	12	o:spt 45, adj value 3 moved from 4050 to 2430	v:shape type="#_x0000_t45" adj=",,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	45	vs31-45	12	o:spt 45, adj value 4 moved from -1800 to -1080	v:shape type="#_x0000_t45" adj=",,,,-1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	46	vs31-46	12	o:spt 45, adj value 5 moved from 4050 to 2430	v:shape type="#_x0000_t45" adj=",,,,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	47	vs31-47	12	o:spt 46, adj value 0 moved from 23400 to 14040	v:shape type="#_x0000_t46" adj="14040" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	48	vs31-48	12	o:spt 46, adj value 1 moved from 24400 to 14640	v:shape type="#_x0000_t46" adj=",14640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	49	vs31-49	12	o:spt 46, adj value 2 moved from 25200 to 15120	v:shape type="#_x0000_t46" adj=",,15120" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	50	vs31-50	12	o:spt 46, adj value 3 moved from 21600 to 12960	v:shape type="#_x0000_t46" adj=",,,12960" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	51	vs31-51	12	o:spt 46, adj value 4 moved from 25200 to 15120	v:shape type="#_x0000_t46" adj=",,,,15120" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	52	vs31-52	12	o:spt 46, adj value 5 moved from 4050 to 2430	v:shape type="#_x0000_t46" adj=",,,,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	53	vs31-53	12	o:spt 46, adj value 6 moved from 23400 to 14040	v:shape type="#_x0000_t46" adj=",,,,,,14040" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	54	vs31-54	12	o:spt 46, adj value 7 moved from 4050 to 2430	v:shape type="#_x0000_t46" adj=",,,,,,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	55	vs31-55	12	o:spt 47, adj value 0 moved from -8280 to -4968	v:shape type="#_x0000_t47" adj="-4968" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	56	vs31-56	12	o:spt 47, adj value 1 moved from 24300 to 14580	v:shape type="#_x0000_t47" adj=",14580" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	57	vs31-57	12	o:spt 47, adj value 2 moved from -1800 to -1080	v:shape type="#_x0000_t47" adj=",,-1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	58	vs31-58	12	o:spt 47, adj value 3 moved from 4050 to 2430	v:shape type="#_x0000_t47" adj=",,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	59	vs31-59	12	o:spt 48, adj value 0 moved from -10080 to -6048	v:shape type="#_x0000_t48" adj="-6048" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	60	vs31-60	12	o:spt 48, adj value 1 moved from 24300 to 14580	v:shape type="#_x0000_t48" adj=",14580" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	61	vs31-61	12	o:spt 48, adj value 2 moved from -3600 to -2160	v:shape type="#_x0000_t48" adj=",,-2160" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	62	vs31-62	12	o:spt 48, adj value 3 moved from 4050 to 2430	v:shape type="#_x0000_t48" adj=",,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	63	vs31-63	12	o:spt 48, adj value 4 moved from -1800 to -1080	v:shape type="#_x0000_t48" adj=",,,,-1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	64	vs31-64	12	o:spt 48, adj value 5 moved from 4050 to 2430	v:shape type="#_x0000_t48" adj=",,,,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	65	vs31-65	12	o:spt 49, adj value 0 moved from 23400 to 14040	v:shape type="#_x0000_t49" adj="14040" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	66	vs31-66	12	o:spt 49, adj value 1 moved from 24400 to 14640	v:shape type="#_x0000_t49" adj=",14640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	67	vs31-67	12	o:spt 49, adj value 2 moved from 25200 to 15120	v:shape type="#_x0000_t49" adj=",,15120" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	68	vs31-68	12	o:spt 49, adj value 3 moved from 21600 to 12960	v:shape type="#_x0000_t49" adj=",,,12960" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	69	vs31-69	12	o:spt 49, adj value 4 moved from 25200 to 15120	v:shape type="#_x0000_t49" adj=",,,,15120" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	70	vs31-70	12	o:spt 49, adj value 5 moved from 4050 to 2430	v:shape type="#_x0000_t49" adj=",,,,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	71	vs31-71	12	o:spt 49, adj value 6 moved from 23400 to 14040	v:shape type="#_x0000_t49" adj=",,,,,,14040" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	72	vs31-72	12	o:spt 49, adj value 7 moved from 4050 to 2430	v:shape type="#_x0000_t49" adj=",,,,,,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	73	vs31-73	12	o:spt 50, adj value 0 moved from -8280 to -4968	v:shape type="#_x0000_t50" adj="-4968" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	74	vs31-74	12	o:spt 50, adj value 1 moved from 24300 to 14580	v:shape type="#_x0000_t50" adj=",14580" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	75	vs31-75	12	o:spt 50, adj value 2 moved from -1800 to -1080	v:shape type="#_x0000_t50" adj=",,-1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	76	vs31-76	12	o:spt 50, adj value 3 moved from 4050 to 2430	v:shape type="#_x0000_t50" adj=",,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	77	vs31-77	12	o:spt 51, adj value 0 moved from -10080 to -6048	v:shape type="#_x0000_t51" adj="-6048" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	78	vs31-78	12	o:spt 51, adj value 1 moved from 24300 to 14580	v:shape type="#_x0000_t51" adj=",14580" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	79	vs31-79	12	o:spt 51, adj value 2 moved from -3600 to -2160	v:shape type="#_x0000_t51" adj=",,-2160" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	80	vs31-80	12	o:spt 51, adj value 3 moved from 4050 to 2430	v:shape type="#_x0000_t51" adj=",,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	81	vs31-81	12	o:spt 51, adj value 4 moved from -1800 to -1080	v:shape type="#_x0000_t51" adj=",,,,-1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	82	vs31-82	12	o:spt 51, adj value 5 moved from 4050 to 2430	v:shape type="#_x0000_t51" adj=",,,,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	83	vs31-83	12	o:spt 52, adj value 0 moved from 23400 to 14040	v:shape type="#_x0000_t52" adj="14040" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	84	vs31-84	12	o:spt 52, adj value 1 moved from 24400 to 14640	v:shape type="#_x0000_t52" adj=",14640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	85	vs31-85	12	o:spt 52, adj value 2 moved from 25200 to 15120	v:shape type="#_x0000_t52" adj=",,15120" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	86	vs31-86	12	o:spt 52, adj value 3 moved from 21600 to 12960	v:shape type="#_x0000_t52" adj=",,,12960" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	87	vs31-87	12	o:spt 52, adj value 4 moved from 25200 to 15120	v:shape type="#_x0000_t52" adj=",,,,15120" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	88	vs31-88	12	o:spt 52, adj value 5 moved from 4050 to 2430	v:shape type="#_x0000_t52" adj=",,,,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	89	vs31-89	12	o:spt 52, adj value 6 moved from 23400 to 14040	v:shape type="#_x0000_t52" adj=",,,,,,14040" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	90	vs31-90	12	o:spt 52, adj value 7 moved from 4050 to 2430	v:shape type="#_x0000_t52" adj=",,,,,,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	91	vs31-91	12	o:spt 53, adj value 0 moved from 5400 to 7020	v:shape type="#_x0000_t53" adj="7020" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	92	vs31-92	12	o:spt 53, adj value 1 moved from 2700 to 5400	v:shape type="#_x0000_t53" adj=",5400" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	93	vs31-93	12	o:spt 54, adj value 0 moved from 5400 to 7020	v:shape type="#_x0000_t54" adj="7020" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	94	vs31-94	12	o:spt 54, adj value 1 moved from 18900 to 16200	v:shape type="#_x0000_t54" adj=",16200" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	95	vs31-95	12	o:spt 55, adj value 0 moved from 16200 to 6480	v:shape type="#_x0000_t55" adj="6480" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	96	vs31-96	12	o:spt 57, adj value 0 moved from 2700 to 5400	v:shape type="#_x0000_t57" adj="5400" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	97	vs31-97	12	o:spt 58, adj value 0 moved from 2538 to 7495	v:shape type="#_x0000_t58" adj="7495" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	98	vs31-98	12	o:spt 59, adj value 0 moved from 2700 to 7560	v:shape type="#_x0000_t59" adj="7560" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	99	vs31-99	12	o:spt 60, adj value 0 moved from 2700 to 7560	v:shape type="#_x0000_t60" adj="7560" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	100	vs31-100	12	o:spt 61, adj value 0 moved from 1350 to 810	v:shape type="#_x0000_t61" adj="810" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	101	vs31-101	12	o:spt 61, adj value 1 moved from 25920 to 15552	v:shape type="#_x0000_t61" adj=",15552" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	102	vs31-102	12	o:spt 62, adj value 0 moved from 1350 to 810	v:shape type="#_x0000_t62" adj="810" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	103	vs31-103	12	o:spt 62, adj value 1 moved from 25920 to 15552	v:shape type="#_x0000_t62" adj=",15552" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	104	vs31-104	12	o:spt 63, adj value 0 moved from 1350 to 810	v:shape type="#_x0000_t63" adj="810" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	105	vs31-105	12	o:spt 63, adj value 1 moved from 25920 to 15552	v:shape type="#_x0000_t63" adj=",15552" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	106	vs31-106	12	o:spt 64, adj value 0 moved from 2809 to 1123	v:shape type="#_x0000_t64" adj="1123" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	107	vs31-107	12	o:spt 64, adj value 1 moved from 10800 to 12096	v:shape type="#_x0000_t64" adj=",12096" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	108	vs31-108	12	o:spt 65, adj value 0 moved from 18900 to 14040	v:shape type="#_x0000_t65" adj="14040" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	109	vs31-109	12	o:spt 66, adj value 0 moved from 5400 to 15120	v:shape type="#_x0000_t66" adj="15120" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	110	vs31-110	12	o:spt 66, adj value 1 moved from 5400 to 8640	v:shape type="#_x0000_t66" adj=",8640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	111	vs31-111	12	o:spt 67, adj value 0 moved from 16200 to 6480	v:shape type="#_x0000_t67" adj="6480" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	112	vs31-112	12	o:spt 67, adj value 1 moved from 5400 to 8640	v:shape type="#_x0000_t67" adj=",8640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	113	vs31-113	12	o:spt 68, adj value 0 moved from 5400 to 15120	v:shape type="#_x0000_t68" adj="15120" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	114	vs31-114	12	o:spt 68, adj value 1 moved from 5400 to 8640	v:shape type="#_x0000_t68" adj=",8640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	115	vs31-115	12	o:spt 69, adj value 0 moved from 4320 to 8208	v:shape type="#_x0000_t69" adj="8208" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	116	vs31-116	12	o:spt 69, adj value 1 moved from 5400 to 8640	v:shape type="#_x0000_t69" adj=",8640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	117	vs31-117	12	o:spt 70, adj value 0 moved from 5400 to 8640	v:shape type="#_x0000_t70" adj="8640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	118	vs31-118	12	o:spt 70, adj value 1 moved from 4320 to 8208	v:shape type="#_x0000_t70" adj=",8208" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	119	vs31-119	12	o:spt 76, adj value 0 moved from 6480 to 3888	v:shape type="#_x0000_t76" adj="3888" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	120	vs31-120	12	o:spt 76, adj value 1 moved from 8640 to 5184	v:shape type="#_x0000_t76" adj=",5184" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	121	vs31-121	12	o:spt 76, adj value 2 moved from 4320 to 2592	v:shape type="#_x0000_t76" adj=",,2592" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	122	vs31-122	12	o:spt 77, adj value 0 moved from 7200 to 4320	v:shape type="#_x0000_t77" adj="4320" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	123	vs31-123	12	o:spt 77, adj value 1 moved from 5400 to 3240	v:shape type="#_x0000_t77" adj=",3240" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	124	vs31-124	12	o:spt 77, adj value 2 moved from 3600 to 2160	v:shape type="#_x0000_t77" adj=",,2160" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	125	vs31-125	12	o:spt 77, adj value 3 moved from 8100 to 4860	v:shape type="#_x0000_t77" adj=",,,4860" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	126	vs31-126	12	o:spt 78, adj value 0 moved from 14400 to 8640	v:shape type="#_x0000_t78" adj="8640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	127	vs31-127	12	o:spt 78, adj value 1 moved from 5400 to 3240	v:shape type="#_x0000_t78" adj=",3240" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	128	vs31-128	12	o:spt 78, adj value 2 moved from 18000 to 10800	v:shape type="#_x0000_t78" adj=",,10800" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	129	vs31-129	12	o:spt 78, adj value 3 moved from 8100 to 4860	v:shape type="#_x0000_t78" adj=",,,4860" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	130	vs31-130	12	o:spt 79, adj value 0 moved from 7200 to 4320	v:shape type="#_x0000_t79" adj="4320" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	131	vs31-131	12	o:spt 79, adj value 1 moved from 5400 to 3240	v:shape type="#_x0000_t79" adj=",3240" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	132	vs31-132	12	o:spt 79, adj value 2 moved from 3600 to 2160	v:shape type="#_x0000_t79" adj=",,2160" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	133	vs31-133	12	o:spt 79, adj value 3 moved from 8100 to 4860	v:shape type="#_x0000_t79" adj=",,,4860" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	134	vs31-134	12	o:spt 80, adj value 0 moved from 14400 to 8640	v:shape type="#_x0000_t80" adj="8640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	135	vs31-135	12	o:spt 80, adj value 1 moved from 5400 to 3240	v:shape type="#_x0000_t80" adj=",3240" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	136	vs31-136	12	o:spt 80, adj value 2 moved from 18000 to 10800	v:shape type="#_x0000_t80" adj=",,10800" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	137	vs31-137	12	o:spt 80, adj value 3 moved from 8100 to 4860	v:shape type="#_x0000_t80" adj=",,,4860" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	138	vs31-138	12	o:spt 81, adj value 0 moved from 5400 to 3240	v:shape type="#_x0000_t81" adj="3240" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	139	vs31-139	12	o:spt 81, adj value 1 moved from 5400 to 3240	v:shape type="#_x0000_t81" adj=",3240" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	140	vs31-140	12	o:spt 81, adj value 2 moved from 2700 to 1620	v:shape type="#_x0000_t81" adj=",,1620" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	141	vs31-141	12	o:spt 81, adj value 3 moved from 8100 to 4860	v:shape type="#_x0000_t81" adj=",,,4860" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	142	vs31-142	12	o:spt 82, adj value 0 moved from 5400 to 3240	v:shape type="#_x0000_t82" adj="3240" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	143	vs31-143	12	o:spt 82, adj value 1 moved from 5400 to 3240	v:shape type="#_x0000_t82" adj=",3240" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	144	vs31-144	12	o:spt 82, adj value 2 moved from 2700 to 1620	v:shape type="#_x0000_t82" adj=",,1620" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	145	vs31-145	12	o:spt 82, adj value 3 moved from 8100 to 4860	v:shape type="#_x0000_t82" adj=",,,4860" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	146	vs31-146	12	o:spt 83, adj value 0 moved from 5400 to 3240	v:shape type="#_x0000_t83" adj="3240" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	147	vs31-147	12	o:spt 83, adj value 1 moved from 8100 to 4860	v:shape type="#_x0000_t83" adj=",4860" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	148	vs31-148	12	o:spt 83, adj value 2 moved from 2700 to 1620	v:shape type="#_x0000_t83" adj=",,1620" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	149	vs31-149	12	o:spt 83, adj value 3 moved from 9450 to 5670	v:shape type="#_x0000_t83" adj=",,,5670" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	150	vs31-150	12	o:spt 84, adj value 0 moved from 2700 to 7560	v:shape type="#_x0000_t84" adj="7560" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	151	vs31-151	12	o:spt 85, adj value 0 moved from 1800 to 7200	v:shape type="#_x0000_t85" adj="7200" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	152	vs31-152	12	o:spt 86, adj value 0 moved from 1800 to 7200	v:shape type="#_x0000_t86" adj="7200" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	153	vs31-153	12	o:spt 87, adj value 0 moved from 1800 to 1080	v:shape type="#_x0000_t87" adj="1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	154	vs31-154	12	o:spt 87, adj value 1 moved from 10800 to 6480	v:shape type="#_x0000_t87" adj=",6480" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	155	vs31-155	12	o:spt 88, adj value 0 moved from 1800 to 1080	v:shape type="#_x0000_t88" adj="1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	156	vs31-156	12	o:spt 88, adj value 1 moved from 10800 to 6480	v:shape type="#_x0000_t88" adj=",6480" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	157	vs31-157	12	o:spt 89, adj value 0 moved from 9257 to 5554	v:shape type="#_x0000_t89" adj="5554" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	158	vs31-158	12	o:spt 89, adj value 1 moved from 18514 to 11108	v:shape type="#_x0000_t89" adj=",11108" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	159	vs31-159	12	o:spt 89, adj value 2 moved from 6171 to 3702	v:shape type="#_x0000_t89" adj=",,3702" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	160	vs31-160	12	o:spt 90, adj value 0 moved from 9257 to 5554	v:shape type="#_x0000_t90" adj="5554" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	161	vs31-161	12	o:spt 90, adj value 1 moved from 18514 to 11108	v:shape type="#_x0000_t90" adj=",11108" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	162	vs31-162	12	o:spt 90, adj value 2 moved from 7200 to 4320	v:shape type="#_x0000_t90" adj=",,4320" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	163	vs31-163	12	o:spt 91, adj value 0 moved from 15126 to 19010	v:shape type="#_x0000_t91" adj="19010" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	164	vs31-164	12	o:spt 91, adj value 1 moved from 2912 to 4812	v:shape type="#_x0000_t91" adj=",4812" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	165	vs31-165	12	o:spt 92, adj value 0 moved from 2700 to 7560	v:shape type="#_x0000_t92" adj="7560" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	166	vs31-166	12	o:spt 93, adj value 0 moved from 16200 to 8505	v:shape type="#_x0000_t93" adj="8505" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	167	vs31-167	12	o:spt 93, adj value 1 moved from 5400 to 8640	v:shape type="#_x0000_t93" adj=",8640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	168	vs31-168	12	o:spt 94, adj value 0 moved from 16200 to 6480	v:shape type="#_x0000_t94" adj="6480" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	169	vs31-169	12	o:spt 94, adj value 1 moved from 5400 to 8640	v:shape type="#_x0000_t94" adj=",8640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	170	vs31-170	12	o:spt 95, adj value 0 moved from 11796480 to 8847360	v:shape type="#_x0000_t95" adj="8847360" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	171	vs31-171	12	o:spt 95, adj value 1 moved from 5400 to 3240	v:shape type="#_x0000_t95" adj=",3240" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	172	vs31-172	12	o:spt 96, adj value 0 moved from 17520 to 16314	v:shape type="#_x0000_t96" adj="16314" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	173	vs31-173	12	o:spt 97, adj value 0 moved from 2700 to 4320	v:shape type="#_x0000_t97" adj="4320" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	174	vs31-174	12	o:spt 98, adj value 0 moved from 2700 to 4320	v:shape type="#_x0000_t98" adj="4320" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	175	vs31-175	12	o:spt 99, adj value 0 moved from -11796480 to -8847360	v:shape type="#_x0000_t99" adj="-8847360" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	176	vs31-176	12	o:spt 99, adj value 2 moved from 5400 to 3240	v:shape type="#_x0000_t99" adj=",,3240" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	177	vs31-177	12	o:spt 102, adj value 0 moved from 12960 to 7776	v:shape type="#_x0000_t102" adj="7776" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	178	vs31-178	12	o:spt 102, adj value 1 moved from 19440 to 11664	v:shape type="#_x0000_t102" adj=",11664" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	179	vs31-179	12	o:spt 102, adj value 2 moved from 14400 to 8640	v:shape type="#_x0000_t102" adj=",,8640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	180	vs31-180	12	o:spt 103, adj value 0 moved from 12960 to 7776	v:shape type="#_x0000_t103" adj="7776" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	181	vs31-181	12	o:spt 103, adj value 1 moved from 19440 to 11664	v:shape type="#_x0000_t103" adj=",11664" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	182	vs31-182	12	o:spt 103, adj value 2 moved from 7200 to 4320	v:shape type="#_x0000_t103" adj=",,4320" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	183	vs31-183	12	o:spt 104, adj value 0 moved from 12960 to 7776	v:shape type="#_x0000_t104" adj="7776" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	184	vs31-184	12	o:spt 104, adj value 1 moved from 19440 to 11664	v:shape type="#_x0000_t104" adj=",11664" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	185	vs31-185	12	o:spt 104, adj value 2 moved from 7200 to 4320	v:shape type="#_x0000_t104" adj=",,4320" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	186	vs31-186	12	o:spt 105, adj value 0 moved from 12960 to 7776	v:shape type="#_x0000_t105" adj="7776" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	187	vs31-187	12	o:spt 105, adj value 1 moved from 19440 to 11664	v:shape type="#_x0000_t105" adj=",11664" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	188	vs31-188	12	o:spt 105, adj value 2 moved from 14400 to 8640	v:shape type="#_x0000_t105" adj=",,8640" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	189	vs31-189	12	o:spt 106, adj value 0 moved from 1350 to 810	v:shape type="#_x0000_t106" adj="810" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	190	vs31-190	12	o:spt 106, adj value 1 moved from 25920 to 15552	v:shape type="#_x0000_t106" adj=",15552" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	191	vs31-191	12	o:spt 107, adj value 0 moved from 5400 to 3240	v:shape type="#_x0000_t107" adj="3240" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	192	vs31-192	12	o:spt 107, adj value 1 moved from 5400 to 3240	v:shape type="#_x0000_t107" adj=",3240" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	193	vs31-193	12	o:spt 107, adj value 2 moved from 18900 to 11340	v:shape type="#_x0000_t107" adj=",,11340" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	194	vs31-194	12	o:spt 108, adj value 0 moved from 5400 to 3240	v:shape type="#_x0000_t108" adj="3240" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	195	vs31-195	12	o:spt 108, adj value 1 moved from 16200 to 9720	v:shape type="#_x0000_t108" adj=",9720" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	196	vs31-196	12	o:spt 108, adj value 2 moved from 2700 to 1620	v:shape type="#_x0000_t108" adj=",,1620" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	197	vs31-197	12	o:spt 176, adj value 0 moved from 2700 to 1620	v:shape type="#_x0000_t176" adj="1620" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	198	vs31-198	12	o:spt 178, adj value 0 moved from -1800 to -1080	v:shape type="#_x0000_t178" adj="-1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	199	vs31-199	12	o:spt 178, adj value 1 moved from 24300 to 14580	v:shape type="#_x0000_t178" adj=",14580" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	200	vs31-200	12	o:spt 178, adj value 2 moved from -1800 to -1080	v:shape type="#_x0000_t178" adj=",,-1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	201	vs31-201	12	o:spt 178, adj value 3 moved from 4050 to 2430	v:shape type="#_x0000_t178" adj=",,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	202	vs31-202	12	o:spt 179, adj value 0 moved from -1800 to -1080	v:shape type="#_x0000_t179" adj="-1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	203	vs31-203	12	o:spt 179, adj value 1 moved from 24300 to 14580	v:shape type="#_x0000_t179" adj=",14580" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	204	vs31-204	12	o:spt 179, adj value 2 moved from -1800 to -1080	v:shape type="#_x0000_t179" adj=",,-1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	205	vs31-205	12	o:spt 179, adj value 3 moved from 4050 to 2430	v:shape type="#_x0000_t179" adj=",,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	206	vs31-206	12	o:spt 180, adj value 0 moved from -1800 to -1080	v:shape type="#_x0000_t180" adj="-1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	207	vs31-207	12	o:spt 180, adj value 1 moved from 24300 to 14580	v:shape type="#_x0000_t180" adj=",14580" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	208	vs31-208	12	o:spt 180, adj value 2 moved from -1800 to -1080	v:shape type="#_x0000_t180" adj=",,-1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	209	vs31-209	12	o:spt 180, adj value 3 moved from 4050 to 2430	v:shape type="#_x0000_t180" adj=",,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	210	vs31-210	12	o:spt 181, adj value 0 moved from -1800 to -1080	v:shape type="#_x0000_t181" adj="-1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	211	vs31-211	12	o:spt 181, adj value 1 moved from 24300 to 14580	v:shape type="#_x0000_t181" adj=",14580" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	212	vs31-212	12	o:spt 181, adj value 2 moved from -1800 to -1080	v:shape type="#_x0000_t181" adj=",,-1080" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	213	vs31-213	12	o:spt 181, adj value 3 moved from 4050 to 2430	v:shape type="#_x0000_t181" adj=",,,2430" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	214	vs31-214	12	o:spt 182, adj value 0 moved from 6480 to 3888	v:shape type="#_x0000_t182" adj="3888" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	215	vs31-215	12	o:spt 182, adj value 1 moved from 8640 to 5184	v:shape type="#_x0000_t182" adj=",5184" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	216	vs31-216	12	o:spt 182, adj value 2 moved from 6171 to 3702	v:shape type="#_x0000_t182" adj=",,3702" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	217	vs31-217	12	o:spt 183, adj value 0 moved from 5400 to 8235	v:shape type="#_x0000_t183" adj="8235" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	218	vs31-218	12	o:spt 184, adj value 0 moved from 10800 to 4320	v:shape type="#_x0000_t184" adj="4320" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	219	vs31-219	12	o:spt 185, adj value 0 moved from 3600 to 7920	v:shape type="#_x0000_t185" adj="7920" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	220	vs31-220	12	o:spt 186, adj value 0 moved from 1800 to 3960	v:shape type="#_x0000_t186" adj="3960" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	221	vs31-221	12	o:spt 187, adj value 0 moved from 8100 to 3240	v:shape type="#_x0000_t187" adj="3240" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	222	vs31-222	12	o:spt 188, adj value 0 moved from 1404 to 561	v:shape type="#_x0000_t188" adj="561" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	223	vs31-223	12	o:spt 188, adj value 1 moved from 10800 to 12096	v:shape type="#_x0000_t188" adj=",12096" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	224	vs31-224	12	o:spt 189, adj value 0 moved from 1350 to 3780	v:shape type="#_x0000_t189" adj="3780" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	225	vs31-225	12	o:spt 190, adj value 0 moved from 1350 to 3780	v:shape type="#_x0000_t190" adj="3780" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	226	vs31-226	12	o:spt 191, adj value 0 moved from 1350 to 3780	v:shape type="#_x0000_t191" adj="3780" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	227	vs31-227	12	o:spt 192, adj value 0 moved from 1350 to 3780	v:shape type="#_x0000_t192" adj="3780" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	228	vs31-228	12	o:spt 193, adj value 0 moved from 1350 to 3780	v:shape type="#_x0000_t193" adj="3780" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	229	vs31-229	12	o:spt 194, adj value 0 moved from 1350 to 3780	v:shape type="#_x0000_t194" adj="3780" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	230	vs31-230	12	o:spt 195, adj value 0 moved from 1350 to 3780	v:shape type="#_x0000_t195" adj="3780" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	231	vs31-231	12	o:spt 196, adj value 0 moved from 1350 to 3780	v:shape type="#_x0000_t196" adj="3780" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	232	vs31-232	12	o:spt 197, adj value 0 moved from 1350 to 3780	v:shape type="#_x0000_t197" adj="3780" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	233	vs31-233	12	o:spt 198, adj value 0 moved from 1350 to 3780	v:shape type="#_x0000_t198" adj="3780" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	234	vs31-234	12	o:spt 199, adj value 0 moved from 1350 to 3780	v:shape type="#_x0000_t199" adj="3780" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs31-adj	235	vs31-235	12	o:spt 200, adj value 0 moved from 1350 to 3780	v:shape type="#_x0000_t200" adj="3780" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs32-connectors	1	vs32-01	12	connector 32 (straight), o:connectortype straight, its defaults	v:shape type="#_x0000_t32" o:connectortype="straight" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs32-connectors	2	vs32-02	12	connector 32 (straight) with an endarrow	v:shape type="#_x0000_t32" o:connectortype="straight" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs32-connectors	3	vs32-03	12	connector 34 (elbow), o:connectortype elbow, its defaults	v:shape type="#_x0000_t34" o:connectortype="elbow" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs32-connectors	4	vs32-04	12	connector 34 (elbow) as Word's AddConnector wrote it: rotation 90, flip x, adj ",19440,-11045"	v:shape type="#_x0000_t34" o:connectortype="elbow" adj=",19440,-11045" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs32-connectors	5	vs32-05	12	connector 34 (elbow), adj 5400	v:shape type="#_x0000_t34" o:connectortype="elbow" adj="5400" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs32-connectors	6	vs32-06	12	connector 34 (elbow) with an endarrow	v:shape type="#_x0000_t34" o:connectortype="elbow" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs32-connectors	7	vs32-07	12	connector 38 (curved), o:connectortype curved, its defaults	v:shape type="#_x0000_t38" o:connectortype="curved" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs32-connectors	8	vs32-08	12	connector 38 (curved) as Word's AddConnector wrote it: rotation 90, flip x, adj ",19440,-11045"	v:shape type="#_x0000_t38" o:connectortype="curved" adj="10800,19440,-11045" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs32-connectors	9	vs32-09	12	connector 38 (curved), adj 5400	v:shape type="#_x0000_t38" o:connectortype="curved" adj="5400" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs32-connectors	10	vs32-10	12	connector 38 (curved) with an endarrow	v:shape type="#_x0000_t38" o:connectortype="curved" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs32-connectors	11	vs32-11	12	connector type 33, no shapetype (Word's built-in?)	v:shape type="#_x0000_t33", no shapetype
+cr086-phase0d	vs32-connectors	12	vs32-12	12	connector type 35, no shapetype (Word's built-in?)	v:shape type="#_x0000_t35", no shapetype
+cr086-phase0d	vs32-connectors	13	vs32-13	12	connector type 36, no shapetype (Word's built-in?)	v:shape type="#_x0000_t36", no shapetype
+cr086-phase0d	vs32-connectors	14	vs32-14	12	connector type 37, no shapetype (Word's built-in?)	v:shape type="#_x0000_t37", no shapetype
+cr086-phase0d	vs32-connectors	15	vs32-15	12	connector type 39, no shapetype (Word's built-in?)	v:shape type="#_x0000_t39", no shapetype
+cr086-phase0d	vs32-connectors	16	vs32-16	12	connector type 40, no shapetype (Word's built-in?)	v:shape type="#_x0000_t40", no shapetype
+cr086-phase0d	vs33-open	1	vs33-01	12	no coordsize, own path, no type (vs11-22 again: 1000?)	v:shape path="m0,1000l500,0,1000,1000xe"
+cr086-phase0d	vs33-open	2	vs33-02	12	no coordsize on the shape, its own path, a type whose shapetype has coordsize 1000,1000	v:shape type="#_x0000_t9101" path="m0,1000l500,0,1000,1000xe"
+cr086-phase0d	vs33-open	3	vs33-03	12	no coordsize on the shape, its own path, a type whose shapetype has none	v:shape type="#_x0000_t9102" path="m0,1000l500,0,1000,1000xe"
+cr086-phase0d	vs33-open	4	vs33-04	12	the shapetype's path in 1000s and no coordsize anywhere (CR-083: 21600?)	v:shape type="#_x0000_t9103"
+cr086-phase0d	vs33-open	5	vs33-05	12	the shapetype's path in 21600s and no coordsize anywhere	v:shape type="#_x0000_t9104"
+cr086-phase0d	vs33-open	6	vs33-06	12	a bare length in style: width:144;height:72 (pixels: 108 by 54?)	v:rect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0d	vs33-open	7	vs33-07	12	v:stroke weight="2" (bare)	v:rect filled="f" <v:stroke weight="2"/>
+cr086-phase0d	vs33-open	8	vs33-08	12	v:stroke weight="25400" (bare)	v:rect filled="f" <v:stroke weight="25400"/>
+cr086-phase0d	vs33-open	9	vs33-09	12	strokeweight="2pt" with v:stroke weight="2" (bare): which wins	v:rect filled="f" strokeweight="2pt" <v:stroke weight="2"/>
+cr086-phase0d	vs33-open	10	vs33-10	12	v:shadow on with no color: 808080 or 868686?	v:rect fillcolor="#336699" <v:shadow on="t" offset="4pt,4pt"/>
+cr086-phase0d	vs34a-paths	1	vs34-28	12	the shape's own path (a triangle) over its shapetype's (a rectangle)	v:shape type="#_x0000_t9001" coordsize="21600,21600" path="m0,21600l10800,0,21600,21600xe"
+cr086-phase0d	vs34b-paths	1	vs34-29	12	the shapetype's path (a triangle), the shape with none	v:shape type="#_x0000_t9002" coordsize="21600,21600"
+cr086-phase0d	vs34c-paths	1	vs34-30	12	a shapetype of only o:spt 5 (no path), the shape with none	v:shape type="#_x0000_t9003" coordsize="21600,21600"
+cr086-phase0d	vs34d-paths	1	vs34-31	12	neither path nor type (Word draws nothing? CR-083 D6)	v:shape
+cr086-phase0d	vs34e-paths	1	vs34-32	12	adj on the shape over its shapetype's (the apex moved from 10800 to 2700)	v:shape type="#_x0000_t9004" coordsize="21600,21600" adj="2700"
+cr086-phase0d	vs34f-paths	1	vs34-33	12	two shapetypes of one id: the first a triangle, the second a rectangle (CR-083: the last)	v:shape type="#_x0000_t9005" coordsize="21600,21600"

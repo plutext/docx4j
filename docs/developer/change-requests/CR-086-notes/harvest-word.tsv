@@ -1,0 +1,378 @@
+document	mode	page	label	elements	type	spt	path	formulas	adj	handles	textboxrect	wps
+vs00-autoshapes	12	1	vs00-autoshapes-001: AddShape 1	v:rect				0		0		False
+vs00-autoshapes	12	2	vs00-autoshapes-002: AddShape 2	v:shape	_x0000_t7	7	type	13	5400	1	1800,1800,19800,19800;8100,8100,13500,13500;10800,10800,10800,10800	False
+vs00-autoshapes	12	3	vs00-autoshapes-003: AddShape 3	v:shape	_x0000_t8	8	type	13	5400	1	1800,1800,19800,19800;4500,4500,17100,17100;7200,7200,14400,14400	False
+vs00-autoshapes	12	4	vs00-autoshapes-004: AddShape 4	v:shape	_x0000_t4	4	type	0		0	5400,5400,16200,16200	False
+vs00-autoshapes	12	5	vs00-autoshapes-005: AddShape 5	v:roundrect				0		0		False
+vs00-autoshapes	12	6	vs00-autoshapes-006: AddShape 6	v:shape	_x0000_t10	10	type	10	6326	1	0,0,21600,21600;2700,2700,18900,18900;5400,5400,16200,16200	False
+vs00-autoshapes	12	7	vs00-autoshapes-007: AddShape 7	v:shape	_x0000_t5	5	type	3	10800	1	0,10800,10800,18000;5400,10800,16200,18000;10800,10800,21600,18000;0,7200,7200,21600;7200,7200,14400,21600;14400,7200,21600,21600	False
+vs00-autoshapes	12	8	vs00-autoshapes-008: AddShape 8	v:shape	_x0000_t6	6	type	0		0	1800,12600,12600,19800	False
+vs00-autoshapes	12	9	vs00-autoshapes-009: AddShape 9	v:oval				0		0		False
+vs00-autoshapes	12	10	vs00-autoshapes-010: AddShape 10	v:shape	_x0000_t9	9	type	6	5400	1	1800,1800,19800,19800;3600,3600,18000,18000;6300,6300,15300,15300	False
+vs00-autoshapes	12	11	vs00-autoshapes-011: AddShape 11	v:shape	_x0000_t11	11	type	10	5400	1	0,0,21600,21600;5400,5400,16200,16200;10800,10800,10800,10800	False
+vs00-autoshapes	12	12	vs00-autoshapes-012: AddShape 12	v:shape	_x0000_t56	56	type	0		0	4200,5077,17400,21600	False
+vs00-autoshapes	12	13	vs00-autoshapes-013: AddShape 13	v:shape	_x0000_t22	22	type	3	5400	1	0,@0,21600,@2	False
+vs00-autoshapes	12	14	vs00-autoshapes-014: AddShape 14	v:shape	_x0000_t16	16	type	7	5400	1	0,@0,@1,21600	False
+vs00-autoshapes	12	15	vs00-autoshapes-015: AddShape 15	v:shape	_x0000_t84	84	type	9	2700	1	@0,@0,@1,@2	False
+vs00-autoshapes	12	16	vs00-autoshapes-016: AddShape 16	v:shape	_x0000_t65	65	type	14	18900	1	0,0,21600,@13	False
+vs00-autoshapes	12	17	vs00-autoshapes-017: AddShape 17	v:shape	_x0000_t96	96	type	4	17520	1	3163,3163,18437,18437	False
+vs00-autoshapes	12	18	vs00-autoshapes-018: AddShape 18	v:shape	_x0000_t23	23	type	6	5400	1	3163,3163,18437,18437	False
+vs00-autoshapes	12	19	vs00-autoshapes-019: AddShape 19	v:shape	_x0000_t57	57	type	17	2700	1	3163,3163,18437,18437	False
+vs00-autoshapes	12	20	vs00-autoshapes-020: AddShape 20	v:shape	_x0000_t95	95	type	43	11796480,5400	1	@36,@40,@37,@42	False
+vs00-autoshapes	12	21	vs00-autoshapes-021: AddShape 21	v:shape	_x0000_t74	74	type	0		0	5037,2277,16557,13677	False
+vs00-autoshapes	12	22	vs00-autoshapes-022: AddShape 22	v:shape	_x0000_t73	73	type	0		0	8757,7437,13917,14277	False
+vs00-autoshapes	12	23	vs00-autoshapes-023: AddShape 23	v:shape	_x0000_t183	183	type	21	5400	1	@9,@9,@8,@8	False
+vs00-autoshapes	12	24	vs00-autoshapes-024: AddShape 24	v:shape	_x0000_t184	184	type	17	10800	1	@12,@15,@0,@16	False
+vs00-autoshapes	12	25	vs00-autoshapes-025: AddShape 25	v:shape	_x0000_t19	19	type	3	-5898240,,,21600,21600	2		False
+vs00-autoshapes	12	26	vs00-autoshapes-026: AddShape 26	v:shape	_x0000_t185	185	type	10	3600	1	@3,@3,@4,@5	False
+vs00-autoshapes	12	27	vs00-autoshapes-027: AddShape 27	v:shape	_x0000_t186	186	type	15	1800	1	@13,@11,@14,@12	False
+vs00-autoshapes	12	28	vs00-autoshapes-028: AddShape 28	v:shape	_x0000_t21	21	type	10	3600	1	@3,@3,@4,@5	False
+vs00-autoshapes	12	29	vs00-autoshapes-029: AddShape 29	v:shape	_x0000_t85	85	type	4	1800	1	6326,@2,21600,@3	False
+vs00-autoshapes	12	30	vs00-autoshapes-030: AddShape 30	v:shape	_x0000_t86	86	type	4	1800	1	0,@2,15274,@3	False
+vs00-autoshapes	12	31	vs00-autoshapes-031: AddShape 31	v:shape	_x0000_t87	87	type	12	1800,10800	2	13963,@4,21600,@5	False
+vs00-autoshapes	12	32	vs00-autoshapes-032: AddShape 32	v:shape	_x0000_t88	88	type	12	1800,10800	2	0,@4,7637,@5	False
+vs00-autoshapes	12	33	vs00-autoshapes-033: AddShape 33	v:shape	_x0000_t13	13	type	7	16200,5400	1	0,@1,@6,@2	False
+vs00-autoshapes	12	34	vs00-autoshapes-034: AddShape 34	v:shape	_x0000_t66	66	type	5	5400,5400	1	@4,@1,21600,@2	False
+vs00-autoshapes	12	35	vs00-autoshapes-035: AddShape 35	v:shape	_x0000_t68	68	type	5	5400,5400	1	@1,@4,@2,21600	False
+vs00-autoshapes	12	36	vs00-autoshapes-036: AddShape 36	v:shape	_x0000_t67	67	type	7	16200,5400	1	@1,0,@2,@6	False
+vs00-autoshapes	12	37	vs00-autoshapes-037: AddShape 37	v:shape	_x0000_t69	69	type	7	4320,5400	1	@5,@1,@6,@3	False
+vs00-autoshapes	12	38	vs00-autoshapes-038: AddShape 38	v:shape	_x0000_t70	70	type	7	5400,4320	1	@1,@5,@3,@6	False
+vs00-autoshapes	12	39	vs00-autoshapes-039: AddShape 39	v:shape	_x0000_t76	76	type	10	6480,8640,4320	2	@8,@1,@9,@4;@1,@8,@4,@9	False
+vs00-autoshapes	12	40	vs00-autoshapes-040: AddShape 40	v:shape	_x0000_t182	182	type	18	6480,8640,6171	2	@13,@6,@14,@9;@1,@17,@4,@9	False
+vs00-autoshapes	12	41	vs00-autoshapes-041: AddShape 41	v:shape	_x0000_t91	91	type	9	15126,2912	1	12427,@1,@8,@2;0,12158,@4,21600	False
+vs00-autoshapes	12	42	vs00-autoshapes-042: AddShape 42	v:shape	_x0000_t101	101	type	0		0	0,8310,6110,21600	False
+vs00-autoshapes	12	43	vs00-autoshapes-043: AddShape 43	v:shape	_x0000_t89	89	type	13	9257,18514,6171	2	@12,@5,@1,@1;@5,@12,@1,@1	False
+vs00-autoshapes	12	44	vs00-autoshapes-044: AddShape 44	v:shape	_x0000_t90	90	type	18	9257,18514,7200	2	0,@12,@1,21600;@5,@17,@1,21600	False
+vs00-autoshapes	12	45	vs00-autoshapes-045: AddShape 45	v:shape	_x0000_t102	102	type	49	12960,19440,14400	3	@47,@45,@48,@46	False
+vs00-autoshapes	12	46	vs00-autoshapes-046: AddShape 46	v:shape	_x0000_t103	103	type	45	12960,19440,7200	3	@43,@41,@44,@42	False
+vs00-autoshapes	12	47	vs00-autoshapes-047: AddShape 47	v:shape	_x0000_t104	104	type	45	12960,19440,7200	3	@41,@43,@42,@44	False
+vs00-autoshapes	12	48	vs00-autoshapes-048: AddShape 48	v:shape	_x0000_t105	105	type	49	12960,19440,14400	3	@45,@47,@46,@48	False
+vs00-autoshapes	12	49	vs00-autoshapes-049: AddShape 49	v:shape	_x0000_t93	93	type	7	16200,5400	1	3375,@1,@6,@2	False
+vs00-autoshapes	12	50	vs00-autoshapes-050: AddShape 50	v:shape	_x0000_t94	94	type	7	16200,5400	1	@5,@1,@6,@2	False
+vs00-autoshapes	12	51	vs00-autoshapes-051: AddShape 51	v:shape	_x0000_t15	15	type	2	16200	1	0,0,10800,21600;0,0,16200,21600;0,0,21600,21600	False
+vs00-autoshapes	12	52	vs00-autoshapes-052: AddShape 52	v:shape	_x0000_t55	55	type	3	16200	1	0,0,10800,21600;0,0,16200,21600;0,0,21600,21600	False
+vs00-autoshapes	12	53	vs00-autoshapes-053: AddShape 53	v:shape	_x0000_t78	78	type	7	14400,5400,18000,8100	3	0,0,@0,21600	False
+vs00-autoshapes	12	54	vs00-autoshapes-054: AddShape 54	v:shape	_x0000_t77	77	type	8	7200,5400,3600,8100	3	@0,0,21600,21600	False
+vs00-autoshapes	12	55	vs00-autoshapes-055: AddShape 55	v:shape	_x0000_t79	79	type	8	7200,5400,3600,8100	3	0,@0,21600,21600	False
+vs00-autoshapes	12	56	vs00-autoshapes-056: AddShape 56	v:shape	_x0000_t80	80	type	7	14400,5400,18000,8100	3	0,0,21600,@0	False
+vs00-autoshapes	12	57	vs00-autoshapes-057: AddShape 57	v:shape	_x0000_t81	81	type	10	5400,5400,2700,8100	3	@0,0,@8,21600	False
+vs00-autoshapes	12	58	vs00-autoshapes-058: AddShape 58	v:shape	_x0000_t82	82	type	10	5400,5400,2700,8100	3	0,@0,21600,@8	False
+vs00-autoshapes	12	59	vs00-autoshapes-059: AddShape 59	v:shape	_x0000_t83	83	type	10	5400,8100,2700,9450	3	@0,@0,@8,@8	False
+vs00-autoshapes	12	60	vs00-autoshapes-060: AddShape 60	v:shape	_x0000_t99	99	type	50	-11796480,,5400	2	3163,3163,18437,18437	False
+vs00-autoshapes	12	61	vs00-autoshapes-061: AddShape 61	v:shape	_x0000_t109	109	type	0		0		False
+vs00-autoshapes	12	62	vs00-autoshapes-062: AddShape 62	v:shape	_x0000_t176	176	type	10	2700	0	@3,@3,@4,@5	False
+vs00-autoshapes	12	63	vs00-autoshapes-063: AddShape 63	v:shape	_x0000_t110	110	type	0		0	5400,5400,16200,16200	False
+vs00-autoshapes	12	64	vs00-autoshapes-064: AddShape 64	v:shape	_x0000_t111	111	type	0		0	4321,0,17204,21600	False
+vs00-autoshapes	12	65	vs00-autoshapes-065: AddShape 65	v:shape	_x0000_t112	112	type	0		0	2610,0,18990,21600	False
+vs00-autoshapes	12	66	vs00-autoshapes-066: AddShape 66	v:shape	_x0000_t113	113	type	0		0	4236,4236,21600,21600	False
+vs00-autoshapes	12	67	vs00-autoshapes-067: AddShape 67	v:shape	_x0000_t114	114	type	0		0	0,0,21600,17322	False
+vs00-autoshapes	12	68	vs00-autoshapes-068: AddShape 68	v:shape	_x0000_t115	115	type	0		0	0,3675,18595,18022	False
+vs00-autoshapes	12	69	vs00-autoshapes-069: AddShape 69	v:shape	_x0000_t116	116	type	0		0	1018,3163,20582,18437	False
+vs00-autoshapes	12	70	vs00-autoshapes-070: AddShape 70	v:shape	_x0000_t117	117	type	0		0	4353,0,17214,21600	False
+vs00-autoshapes	12	71	vs00-autoshapes-071: AddShape 71	v:shape	_x0000_t118	118	type	0		0	0,4291,21600,21600	False
+vs00-autoshapes	12	72	vs00-autoshapes-072: AddShape 72	v:shape	_x0000_t119	119	type	0		0	4321,0,17204,21600	False
+vs00-autoshapes	12	73	vs00-autoshapes-073: AddShape 73	v:shape	_x0000_t120	120	type	0		0	3163,3163,18437,18437	False
+vs00-autoshapes	12	74	vs00-autoshapes-074: AddShape 74	v:shape	_x0000_t177	177	type	0		0	0,0,21600,17255	False
+vs00-autoshapes	12	75	vs00-autoshapes-075: AddShape 75	v:shape	_x0000_t121	121	type	0		0	0,4321,21600,21600	False
+vs00-autoshapes	12	76	vs00-autoshapes-076: AddShape 76	v:shape	_x0000_t122	122	type	0		0	0,4337,21600,17260	False
+vs00-autoshapes	12	77	vs00-autoshapes-077: AddShape 77	v:shape	_x0000_t123	123	type	0		0	3163,3163,18437,18437	False
+vs00-autoshapes	12	78	vs00-autoshapes-078: AddShape 78	v:shape	_x0000_t124	124	type	0		0	3163,3163,18437,18437	False
+vs00-autoshapes	12	79	vs00-autoshapes-079: AddShape 79	v:shape	_x0000_t125	125	type	0		0	5400,5400,16200,16200	False
+vs00-autoshapes	12	80	vs00-autoshapes-080: AddShape 80	v:shape	_x0000_t126	126	type	0		0	5400,5400,16200,16200	False
+vs00-autoshapes	12	81	vs00-autoshapes-081: AddShape 81	v:shape	_x0000_t127	127	type	0		0	5400,10800,16200,21600	False
+vs00-autoshapes	12	82	vs00-autoshapes-082: AddShape 82	v:shape	_x0000_t128	128	type	0		0	5400,0,16200,10800	False
+vs00-autoshapes	12	83	vs00-autoshapes-083: AddShape 83	v:shape	_x0000_t130	130	type	0		0	3600,0,17997,21600	False
+vs00-autoshapes	12	84	vs00-autoshapes-084: AddShape 84	v:shape	_x0000_t135	135	type	0		0	0,3163,18437,18437	False
+vs00-autoshapes	12	85	vs00-autoshapes-085: AddShape 85	v:shape	_x0000_t131	131	type	0		0	3163,3163,18437,18437	False
+vs00-autoshapes	12	86	vs00-autoshapes-086: AddShape 86	v:shape	_x0000_t132	132	type	0		0	0,6782,21600,18209	False
+vs00-autoshapes	12	87	vs00-autoshapes-087: AddShape 87	v:shape	_x0000_t133	133	type	0		0	3581,0,14438,21600	False
+vs00-autoshapes	12	88	vs00-autoshapes-088: AddShape 88	v:shape	_x0000_t134	134	type	0		0	3567,0,17955,21600	False
+vs00-autoshapes	12	89	vs00-autoshapes-089: AddShape 89	v:shape	_x0000_t71	71	type	0		0	4627,6320,16702,13937	False
+vs00-autoshapes	12	90	vs00-autoshapes-090: AddShape 90	v:shape	_x0000_t72	72	type	0		0	5372,6382,14640,15935	False
+vs00-autoshapes	12	91	vs00-autoshapes-091: AddShape 91	v:shape	_x0000_t187	187	type	4	8100	1	@3,@3,@2,@2	False
+vs00-autoshapes	12	92	vs00-autoshapes-092: AddShape 92	v:shape	_x0000_t12	12	type	0		0	6720,8259,14880,15628	False
+vs00-autoshapes	12	93	vs00-autoshapes-093: AddShape 93	v:shape	_x0000_t58	58	type	10	2538	1	@9,@9,@8,@8	False
+vs00-autoshapes	12	94	vs00-autoshapes-094: AddShape 94	v:shape	_x0000_t59	59	type	16	2700	1	@15,@15,@14,@14	False
+vs00-autoshapes	12	95	vs00-autoshapes-095: AddShape 95	v:shape	_x0000_t92	92	type	22	2700	1	@21,@21,@20,@20	False
+vs00-autoshapes	12	96	vs00-autoshapes-096: AddShape 96	v:shape	_x0000_t60	60	type	28	2700	1	@27,@27,@26,@26	False
+vs00-autoshapes	12	97	vs00-autoshapes-097: AddShape 97	v:shape	_x0000_t54	54	type	30	5400,18900	2	@0,0,@9,@10	False
+vs00-autoshapes	12	98	vs00-autoshapes-098: AddShape 98	v:shape	_x0000_t53	53	type	23	5400,2700	2	@0,@10,@9,21600	False
+vs00-autoshapes	12	99	vs00-autoshapes-099: AddShape 99	v:shape	_x0000_t108	108	type	44	5400,16200,2700	3	@0,@22,@19,@1	False
+vs00-autoshapes	12	100	vs00-autoshapes-100: AddShape 100	v:shape	_x0000_t107	107	type	48	5400,5400,18900	3	@0,@1,@22,@25	False
+vs00-autoshapes	12	101	vs00-autoshapes-101: AddShape 101	v:shape	_x0000_t97	97	type	15	2700	1	@1,@1,@10,@7	False
+vs00-autoshapes	12	102	vs00-autoshapes-102: AddShape 102	v:shape	_x0000_t98	98	type	15	2700	1	@1,@1,@7,@10	False
+vs00-autoshapes	12	103	vs00-autoshapes-103: AddShape 103	v:shape	_x0000_t64	64	type	39	2809,10800	2	@31,@33,@32,@34	False
+vs00-autoshapes	12	104	vs00-autoshapes-104: AddShape 104	v:shape	_x0000_t188	188	type	52	1404,10800	2	@46,@48,@47,@49	False
+vs00-autoshapes	12	105	vs00-autoshapes-105: AddShape 105	v:shape	_x0000_t61	61	type	36	1350,25920	1		False
+vs00-autoshapes	12	106	vs00-autoshapes-106: AddShape 106	v:shape	_x0000_t62	62	type	36	1350,25920	1	791,791,20809,20809	False
+vs00-autoshapes	12	107	vs00-autoshapes-107: AddShape 107	v:shape	_x0000_t63	63	type	23	1350,25920	1	3163,3163,18437,18437	False
+vs00-autoshapes	12	108	vs00-autoshapes-108: AddShape 108	v:shape	_x0000_t106	106	type	40	1350,25920	1	2977,3262,17087,17337	False
+vs00-autoshapes	12	109	vs00-autoshapes-109: AddShape 109	v:shape	_x0000_t180	180	type	4	-1800,24300,-1800,4050	2		False
+vs00-autoshapes	12	110	vs00-autoshapes-110: AddShape 110	v:shape	_x0000_t47	47	type	4	-8280,24300,-1800,4050	2		False
+vs00-autoshapes	12	111	vs00-autoshapes-111: AddShape 111	v:shape	_x0000_t48	48	type	6	-10080,24300,-3600,4050,-1800,4050	3		False
+vs00-autoshapes	12	112	vs00-autoshapes-112: AddShape 112	v:shape	_x0000_t49	49	type	8	23400,24400,25200,21600,25200,4050,23400,4050	4		False
+vs00-autoshapes	12	113	vs00-autoshapes-113: AddShape 113	v:shape	_x0000_t179	179	type	4	-1800,24300,-1800,4050	2		False
+vs00-autoshapes	12	114	vs00-autoshapes-114: AddShape 114	v:shape	_x0000_t44	44	type	4	-8280,24300,-1800,4050	2		False
+vs00-autoshapes	12	115	vs00-autoshapes-115: AddShape 115	v:shape	_x0000_t45	45	type	6	-10080,24300,-3600,4050,-1800,4050	3		False
+vs00-autoshapes	12	116	vs00-autoshapes-116: AddShape 116	v:shape	_x0000_t46	46	type	8	23400,24400,25200,21600,25200,4050,23400,4050	4		False
+vs00-autoshapes	12	117	vs00-autoshapes-117: AddShape 117	v:shape	_x0000_t178	178	type	4	-1800,24300,-1800,4050	2		False
+vs00-autoshapes	12	118	vs00-autoshapes-118: AddShape 118	v:shape	_x0000_t41	41	type	4	-8280,24300,-1800,4050	2		False
+vs00-autoshapes	12	119	vs00-autoshapes-119: AddShape 119	v:shape	_x0000_t42	42	type	6	-10080,24300,-3600,4050,-1800,4050	3		False
+vs00-autoshapes	12	120	vs00-autoshapes-120: AddShape 120	v:shape	_x0000_t43	43	type	8	23400,24400,25200,21600,25200,4050,23400,4050	4		False
+vs00-autoshapes	12	121	vs00-autoshapes-121: AddShape 121	v:shape	_x0000_t181	181	type	4	-1800,24300,-1800,4050	2		False
+vs00-autoshapes	12	122	vs00-autoshapes-122: AddShape 122	v:shape	_x0000_t50	50	type	4	-8280,24300,-1800,4050	2		False
+vs00-autoshapes	12	123	vs00-autoshapes-123: AddShape 123	v:shape	_x0000_t51	51	type	6	-10080,24300,-3600,4050,-1800,4050	3		False
+vs00-autoshapes	12	124	vs00-autoshapes-124: AddShape 124	v:shape	_x0000_t52	52	type	8	23400,24400,25200,21600,25200,4050,23400,4050	4		False
+vs00-autoshapes	12	125	vs00-autoshapes-125: AddShape 125	v:shape	_x0000_t189	189	type	9	1350	1	@0,@0,@1,@2	False
+vs00-autoshapes	12	126	vs00-autoshapes-126: AddShape 126	v:shape	_x0000_t190	190	type	50	1350	1	@0,@0,@1,@2	False
+vs00-autoshapes	12	127	vs00-autoshapes-127: AddShape 127	v:shape	_x0000_t191	191	type	62	1350	1	@0,@0,@1,@2	False
+vs00-autoshapes	12	128	vs00-autoshapes-128: AddShape 128	v:shape	_x0000_t192	192	type	57	1350	1	@0,@0,@1,@2	False
+vs00-autoshapes	12	129	vs00-autoshapes-129: AddShape 129	v:shape	_x0000_t194	194	type	18	1350	1	@0,@0,@1,@2	False
+vs00-autoshapes	12	130	vs00-autoshapes-130: AddShape 130	v:shape	_x0000_t193	193	type	18	1350	1	@0,@0,@1,@2	False
+vs00-autoshapes	12	131	vs00-autoshapes-131: AddShape 131	v:shape	_x0000_t196	196	type	25	1350	1	@0,@0,@1,@2	False
+vs00-autoshapes	12	132	vs00-autoshapes-132: AddShape 132	v:shape	_x0000_t195	195	type	25	1350	1	@0,@0,@1,@2	False
+vs00-autoshapes	12	133	vs00-autoshapes-133: AddShape 133	v:shape	_x0000_t197	197	type	40	1350	1	@0,@0,@1,@2	False
+vs00-autoshapes	12	134	vs00-autoshapes-134: AddShape 134	v:shape	_x0000_t198	198	type	22	1350	1	@0,@0,@1,@2	False
+vs00-autoshapes	12	135	vs00-autoshapes-135: AddShape 135	v:shape	_x0000_t199	199	type	39	1350	1	@0,@0,@1,@2	False
+vs00-autoshapes	12	136	vs00-autoshapes-136: AddShape 136	v:shape	_x0000_t200	200	type	71	1350	1	@0,@0,@1,@2	False
+vs00-autoshapes	12	137	vs00-autoshapes-137: AddShape 137	v:shape	_x0000_t17	17	type	1	1800	1	1054,1054,20545,16945	False
+vs00-autoshapes	12	138	vs00-autoshapes-138: AddShape 139					0		0		False
+vs00-autoshapes	12	139	vs00-autoshapes-139: AddShape 140					0		0		False
+vs00-autoshapes	12	140	vs00-autoshapes-140: AddShape 141					0		0		False
+vs00-autoshapes	12	141	vs00-autoshapes-141: AddShape 142					0		0		False
+vs00-autoshapes	12	142	vs00-autoshapes-142: AddShape 143					0		0		False
+vs00-autoshapes	12	143	vs00-autoshapes-143: AddShape 144					0		0		False
+vs00-autoshapes	12	144	vs00-autoshapes-144: AddShape 145					0		0		False
+vs00-autoshapes	12	145	vs00-autoshapes-145: AddShape 146					0		0		False
+vs00-autoshapes	12	146	vs00-autoshapes-146: AddShape 147					0		0		False
+vs00-autoshapes	12	147	vs00-autoshapes-147: AddShape 148					0		0		False
+vs00-autoshapes	12	148	vs00-autoshapes-148: AddShape 149					0		0		False
+vs00-autoshapes	12	149	vs00-autoshapes-149: AddShape 150					0		0		False
+vs00-autoshapes	12	150	vs00-autoshapes-150: AddShape 151					0		0		False
+vs00-autoshapes	12	151	vs00-autoshapes-151: AddShape 152					0		0		False
+vs00-autoshapes	12	152	vs00-autoshapes-152: AddShape 153					0		0		False
+vs00-autoshapes	12	153	vs00-autoshapes-153: AddShape 154					0		0		False
+vs00-autoshapes	12	154	vs00-autoshapes-154: AddShape 155					0		0		False
+vs00-autoshapes	12	155	vs00-autoshapes-155: AddShape 156					0		0		False
+vs00-autoshapes	12	156	vs00-autoshapes-156: AddShape 157					0		0		False
+vs00-autoshapes	12	157	vs00-autoshapes-157: AddShape 158					0		0		False
+vs00-autoshapes	12	158	vs00-autoshapes-158: AddShape 159					0		0		False
+vs00-autoshapes	12	159	vs00-autoshapes-159: AddShape 160					0		0		False
+vs00-autoshapes	12	160	vs00-autoshapes-160: AddShape 161					0		0		False
+vs00-autoshapes	12	161	vs00-autoshapes-161: AddShape 162					0		0		False
+vs00-autoshapes	12	162	vs00-autoshapes-162: AddShape 163					0		0		False
+vs00-autoshapes	12	163	vs00-autoshapes-163: AddShape 164					0		0		False
+vs00-autoshapes	12	164	vs00-autoshapes-164: AddShape 165					0		0		False
+vs00-autoshapes	12	165	vs00-autoshapes-165: AddShape 166					0		0		False
+vs00-autoshapes	12	166	vs00-autoshapes-166: AddShape 167					0		0		False
+vs00-autoshapes	12	167	vs00-autoshapes-167: AddShape 168					0		0		False
+vs00-autoshapes	12	168	vs00-autoshapes-168: AddShape 169					0		0		False
+vs00-autoshapes	12	169	vs00-autoshapes-169: AddShape 170					0		0		False
+vs00-autoshapes	12	170	vs00-autoshapes-170: AddShape 171					0		0		False
+vs00-autoshapes	12	171	vs00-autoshapes-171: AddShape 172					0		0		False
+vs00-autoshapes	12	172	vs00-autoshapes-172: AddShape 173					0		0		False
+vs00-autoshapes	12	173	vs00-autoshapes-173: AddShape 174					0		0		False
+vs00-autoshapes	12	174	vs00-autoshapes-174: AddShape 175					0		0		False
+vs00-autoshapes	12	175	vs00-autoshapes-175: AddShape 176					0		0		False
+vs00-autoshapes	12	176	vs00-autoshapes-176: AddShape 177					0		0		False
+vs00-autoshapes	12	177	vs00-autoshapes-177: AddShape 178					0		0		False
+vs00-autoshapes	12	178	vs00-autoshapes-178: AddShape 179					0		0		False
+vs00-autoshapes	12	179	vs00-autoshapes-179: AddShape 180					0		0		False
+vs00-autoshapes	12	180	vs00-autoshapes-180: AddShape 181					0		0		False
+vs00-autoshapes	12	181	vs00-autoshapes-181: AddShape 182					0		0		False
+vs00-autoshapes	12	182	vs00-autoshapes-182: AddShape 183					0		0		False
+vs01-autoshapes-m15	15	1	vs01-autoshapes-m15-001: AddShape 1	v:rect				0		0		True
+vs01-autoshapes-m15	15	2	vs01-autoshapes-m15-002: AddShape 2	v:shape	_x0000_t7			0		0		True
+vs01-autoshapes-m15	15	3	vs01-autoshapes-m15-003: AddShape 3	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	4	vs01-autoshapes-m15-004: AddShape 4	v:shape	_x0000_t4			0		0		True
+vs01-autoshapes-m15	15	5	vs01-autoshapes-m15-005: AddShape 5	v:roundrect				0		0		True
+vs01-autoshapes-m15	15	6	vs01-autoshapes-m15-006: AddShape 6	v:shape	_x0000_t10			0		0		True
+vs01-autoshapes-m15	15	7	vs01-autoshapes-m15-007: AddShape 7	v:shape	_x0000_t5			0		0		True
+vs01-autoshapes-m15	15	8	vs01-autoshapes-m15-008: AddShape 8	v:shape	_x0000_t6			0		0		True
+vs01-autoshapes-m15	15	9	vs01-autoshapes-m15-009: AddShape 9	v:oval				0		0		True
+vs01-autoshapes-m15	15	10	vs01-autoshapes-m15-010: AddShape 10	v:shape	_x0000_t9			0		0		True
+vs01-autoshapes-m15	15	11	vs01-autoshapes-m15-011: AddShape 11	v:shape	_x0000_t11			0		0		True
+vs01-autoshapes-m15	15	12	vs01-autoshapes-m15-012: AddShape 12	v:shape	_x0000_t56			0		0		True
+vs01-autoshapes-m15	15	13	vs01-autoshapes-m15-013: AddShape 13	v:shape	_x0000_t22			0		0		True
+vs01-autoshapes-m15	15	14	vs01-autoshapes-m15-014: AddShape 14	v:shape	_x0000_t16			0		0		True
+vs01-autoshapes-m15	15	15	vs01-autoshapes-m15-015: AddShape 15	v:shape	_x0000_t84			0		0		True
+vs01-autoshapes-m15	15	16	vs01-autoshapes-m15-016: AddShape 16	v:shape	_x0000_t65			0		0		True
+vs01-autoshapes-m15	15	17	vs01-autoshapes-m15-017: AddShape 17	v:shape	_x0000_t96			0		0		True
+vs01-autoshapes-m15	15	18	vs01-autoshapes-m15-018: AddShape 18	v:shape	_x0000_t23			0		0		True
+vs01-autoshapes-m15	15	19	vs01-autoshapes-m15-019: AddShape 19	v:shape	_x0000_t57			0		0		True
+vs01-autoshapes-m15	15	20	vs01-autoshapes-m15-020: AddShape 20	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	21	vs01-autoshapes-m15-021: AddShape 21	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	22	vs01-autoshapes-m15-022: AddShape 22	v:shape	_x0000_t73			0		0		True
+vs01-autoshapes-m15	15	23	vs01-autoshapes-m15-023: AddShape 23	v:shape	_x0000_t183			0		0		True
+vs01-autoshapes-m15	15	24	vs01-autoshapes-m15-024: AddShape 24	v:shape	_x0000_t184			0		0		True
+vs01-autoshapes-m15	15	25	vs01-autoshapes-m15-025: AddShape 25	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	26	vs01-autoshapes-m15-026: AddShape 26	v:shape	_x0000_t185			0		0		True
+vs01-autoshapes-m15	15	27	vs01-autoshapes-m15-027: AddShape 27	v:shape	_x0000_t186			0		0		True
+vs01-autoshapes-m15	15	28	vs01-autoshapes-m15-028: AddShape 28	v:shape	_x0000_t21			0		0		True
+vs01-autoshapes-m15	15	29	vs01-autoshapes-m15-029: AddShape 29	v:shape	_x0000_t85			0		0		True
+vs01-autoshapes-m15	15	30	vs01-autoshapes-m15-030: AddShape 30	v:shape	_x0000_t86			0		0		True
+vs01-autoshapes-m15	15	31	vs01-autoshapes-m15-031: AddShape 31	v:shape	_x0000_t87			0		0		True
+vs01-autoshapes-m15	15	32	vs01-autoshapes-m15-032: AddShape 32	v:shape	_x0000_t88			0		0		True
+vs01-autoshapes-m15	15	33	vs01-autoshapes-m15-033: AddShape 33	v:shape	_x0000_t13			0		0		True
+vs01-autoshapes-m15	15	34	vs01-autoshapes-m15-034: AddShape 34	v:shape	_x0000_t66			0		0		True
+vs01-autoshapes-m15	15	35	vs01-autoshapes-m15-035: AddShape 35	v:shape	_x0000_t68			0		0		True
+vs01-autoshapes-m15	15	36	vs01-autoshapes-m15-036: AddShape 36	v:shape	_x0000_t67			0		0		True
+vs01-autoshapes-m15	15	37	vs01-autoshapes-m15-037: AddShape 37	v:shape	_x0000_t69			0		0		True
+vs01-autoshapes-m15	15	38	vs01-autoshapes-m15-038: AddShape 38	v:shape	_x0000_t70			0		0		True
+vs01-autoshapes-m15	15	39	vs01-autoshapes-m15-039: AddShape 39	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	40	vs01-autoshapes-m15-040: AddShape 40	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	41	vs01-autoshapes-m15-041: AddShape 41	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	42	vs01-autoshapes-m15-042: AddShape 42	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	43	vs01-autoshapes-m15-043: AddShape 43	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	44	vs01-autoshapes-m15-044: AddShape 44	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	45	vs01-autoshapes-m15-045: AddShape 45	v:shape	_x0000_t102			0		0		True
+vs01-autoshapes-m15	15	46	vs01-autoshapes-m15-046: AddShape 46	v:shape	_x0000_t103			0		0		True
+vs01-autoshapes-m15	15	47	vs01-autoshapes-m15-047: AddShape 47	v:shape	_x0000_t104			0		0		True
+vs01-autoshapes-m15	15	48	vs01-autoshapes-m15-048: AddShape 48	v:shape	_x0000_t105			0		0		True
+vs01-autoshapes-m15	15	49	vs01-autoshapes-m15-049: AddShape 49	v:shape	_x0000_t93			0		0		True
+vs01-autoshapes-m15	15	50	vs01-autoshapes-m15-050: AddShape 50	v:shape	_x0000_t94			0		0		True
+vs01-autoshapes-m15	15	51	vs01-autoshapes-m15-051: AddShape 51	v:shape	_x0000_t15			0		0		True
+vs01-autoshapes-m15	15	52	vs01-autoshapes-m15-052: AddShape 52	v:shape	_x0000_t55			0		0		True
+vs01-autoshapes-m15	15	53	vs01-autoshapes-m15-053: AddShape 53	v:shape	_x0000_t78			0		0		True
+vs01-autoshapes-m15	15	54	vs01-autoshapes-m15-054: AddShape 54	v:shape	_x0000_t77			0		0		True
+vs01-autoshapes-m15	15	55	vs01-autoshapes-m15-055: AddShape 55	v:shape	_x0000_t79			0		0		True
+vs01-autoshapes-m15	15	56	vs01-autoshapes-m15-056: AddShape 56	v:shape	_x0000_t80			0		0		True
+vs01-autoshapes-m15	15	57	vs01-autoshapes-m15-057: AddShape 57	v:shape	_x0000_t81			0		0		True
+vs01-autoshapes-m15	15	58	vs01-autoshapes-m15-058: AddShape 58	v:shape	_x0000_t82			0		0		True
+vs01-autoshapes-m15	15	59	vs01-autoshapes-m15-059: AddShape 59	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	60	vs01-autoshapes-m15-060: AddShape 60	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	61	vs01-autoshapes-m15-061: AddShape 61	v:shape	_x0000_t109			0		0		True
+vs01-autoshapes-m15	15	62	vs01-autoshapes-m15-062: AddShape 62	v:shape	_x0000_t176			0		0		True
+vs01-autoshapes-m15	15	63	vs01-autoshapes-m15-063: AddShape 63	v:shape	_x0000_t110			0		0		True
+vs01-autoshapes-m15	15	64	vs01-autoshapes-m15-064: AddShape 64	v:shape	_x0000_t111			0		0		True
+vs01-autoshapes-m15	15	65	vs01-autoshapes-m15-065: AddShape 65	v:shape	_x0000_t112			0		0		True
+vs01-autoshapes-m15	15	66	vs01-autoshapes-m15-066: AddShape 66	v:shape	_x0000_t113			0		0		True
+vs01-autoshapes-m15	15	67	vs01-autoshapes-m15-067: AddShape 67	v:shape	_x0000_t114			0		0		True
+vs01-autoshapes-m15	15	68	vs01-autoshapes-m15-068: AddShape 68	v:shape	_x0000_t115			0		0		True
+vs01-autoshapes-m15	15	69	vs01-autoshapes-m15-069: AddShape 69	v:shape	_x0000_t116			0		0		True
+vs01-autoshapes-m15	15	70	vs01-autoshapes-m15-070: AddShape 70	v:shape	_x0000_t117			0		0		True
+vs01-autoshapes-m15	15	71	vs01-autoshapes-m15-071: AddShape 71	v:shape	_x0000_t118			0		0		True
+vs01-autoshapes-m15	15	72	vs01-autoshapes-m15-072: AddShape 72	v:shape	_x0000_t119			0		0		True
+vs01-autoshapes-m15	15	73	vs01-autoshapes-m15-073: AddShape 73	v:shape	_x0000_t120			0		0		True
+vs01-autoshapes-m15	15	74	vs01-autoshapes-m15-074: AddShape 74	v:shape	_x0000_t177			0		0		True
+vs01-autoshapes-m15	15	75	vs01-autoshapes-m15-075: AddShape 75	v:shape	_x0000_t121			0		0		True
+vs01-autoshapes-m15	15	76	vs01-autoshapes-m15-076: AddShape 76	v:shape	_x0000_t122			0		0		True
+vs01-autoshapes-m15	15	77	vs01-autoshapes-m15-077: AddShape 77	v:shape	_x0000_t123			0		0		True
+vs01-autoshapes-m15	15	78	vs01-autoshapes-m15-078: AddShape 78	v:shape	_x0000_t124			0		0		True
+vs01-autoshapes-m15	15	79	vs01-autoshapes-m15-079: AddShape 79	v:shape	_x0000_t125			0		0		True
+vs01-autoshapes-m15	15	80	vs01-autoshapes-m15-080: AddShape 80	v:shape	_x0000_t126			0		0		True
+vs01-autoshapes-m15	15	81	vs01-autoshapes-m15-081: AddShape 81	v:shape	_x0000_t127			0		0		True
+vs01-autoshapes-m15	15	82	vs01-autoshapes-m15-082: AddShape 82	v:shape	_x0000_t128			0		0		True
+vs01-autoshapes-m15	15	83	vs01-autoshapes-m15-083: AddShape 83	v:shape	_x0000_t130			0		0		True
+vs01-autoshapes-m15	15	84	vs01-autoshapes-m15-084: AddShape 84	v:shape	_x0000_t135			0		0		True
+vs01-autoshapes-m15	15	85	vs01-autoshapes-m15-085: AddShape 85	v:shape	_x0000_t131			0		0		True
+vs01-autoshapes-m15	15	86	vs01-autoshapes-m15-086: AddShape 86	v:shape	_x0000_t132			0		0		True
+vs01-autoshapes-m15	15	87	vs01-autoshapes-m15-087: AddShape 87	v:shape	_x0000_t133			0		0		True
+vs01-autoshapes-m15	15	88	vs01-autoshapes-m15-088: AddShape 88	v:shape	_x0000_t134			0		0		True
+vs01-autoshapes-m15	15	89	vs01-autoshapes-m15-089: AddShape 89	v:shape	_x0000_t71			0		0		True
+vs01-autoshapes-m15	15	90	vs01-autoshapes-m15-090: AddShape 90	v:shape	_x0000_t72			0		0		True
+vs01-autoshapes-m15	15	91	vs01-autoshapes-m15-091: AddShape 91	v:shape	_x0000_t187			0		0		True
+vs01-autoshapes-m15	15	92	vs01-autoshapes-m15-092: AddShape 92	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	93	vs01-autoshapes-m15-093: AddShape 93	v:shape	_x0000_t58			0		0		True
+vs01-autoshapes-m15	15	94	vs01-autoshapes-m15-094: AddShape 94	v:shape	_x0000_t59			0		0		True
+vs01-autoshapes-m15	15	95	vs01-autoshapes-m15-095: AddShape 95	v:shape	_x0000_t92			0		0		True
+vs01-autoshapes-m15	15	96	vs01-autoshapes-m15-096: AddShape 96	v:shape	_x0000_t60			0		0		True
+vs01-autoshapes-m15	15	97	vs01-autoshapes-m15-097: AddShape 97	v:shape	_x0000_t54			0		0		True
+vs01-autoshapes-m15	15	98	vs01-autoshapes-m15-098: AddShape 98	v:shape	_x0000_t53			0		0		True
+vs01-autoshapes-m15	15	99	vs01-autoshapes-m15-099: AddShape 99	v:shape	_x0000_t108			0		0		True
+vs01-autoshapes-m15	15	100	vs01-autoshapes-m15-100: AddShape 100	v:shape	_x0000_t107			0		0		True
+vs01-autoshapes-m15	15	101	vs01-autoshapes-m15-101: AddShape 101	v:shape	_x0000_t97			0		0		True
+vs01-autoshapes-m15	15	102	vs01-autoshapes-m15-102: AddShape 102	v:shape	_x0000_t98			0		0		True
+vs01-autoshapes-m15	15	103	vs01-autoshapes-m15-103: AddShape 103	v:shape	_x0000_t64			0		0		True
+vs01-autoshapes-m15	15	104	vs01-autoshapes-m15-104: AddShape 104	v:shape	_x0000_t188			0		0		True
+vs01-autoshapes-m15	15	105	vs01-autoshapes-m15-105: AddShape 105	v:shape	_x0000_t61			0		0		True
+vs01-autoshapes-m15	15	106	vs01-autoshapes-m15-106: AddShape 106	v:shape	_x0000_t62			0		0		True
+vs01-autoshapes-m15	15	107	vs01-autoshapes-m15-107: AddShape 107	v:shape	_x0000_t63			0		0		True
+vs01-autoshapes-m15	15	108	vs01-autoshapes-m15-108: AddShape 108	v:shape	_x0000_t106			0		0		True
+vs01-autoshapes-m15	15	109	vs01-autoshapes-m15-109: AddShape 109	v:shape	_x0000_t47			0		0		True
+vs01-autoshapes-m15	15	110	vs01-autoshapes-m15-110: AddShape 110	v:shape	_x0000_t47			0		0		True
+vs01-autoshapes-m15	15	111	vs01-autoshapes-m15-111: AddShape 111	v:shape	_x0000_t48			0		0		True
+vs01-autoshapes-m15	15	112	vs01-autoshapes-m15-112: AddShape 112	v:shape	_x0000_t49			0		0		True
+vs01-autoshapes-m15	15	113	vs01-autoshapes-m15-113: AddShape 113	v:shape	_x0000_t41			0		0		True
+vs01-autoshapes-m15	15	114	vs01-autoshapes-m15-114: AddShape 114	v:shape	_x0000_t44			0		0		True
+vs01-autoshapes-m15	15	115	vs01-autoshapes-m15-115: AddShape 115	v:shape	_x0000_t45			0		0		True
+vs01-autoshapes-m15	15	116	vs01-autoshapes-m15-116: AddShape 116	v:shape	_x0000_t46			0		0		True
+vs01-autoshapes-m15	15	117	vs01-autoshapes-m15-117: AddShape 117	v:shape	_x0000_t41			0		0		True
+vs01-autoshapes-m15	15	118	vs01-autoshapes-m15-118: AddShape 118	v:shape	_x0000_t41			0		0		True
+vs01-autoshapes-m15	15	119	vs01-autoshapes-m15-119: AddShape 119	v:shape	_x0000_t42			0		0		True
+vs01-autoshapes-m15	15	120	vs01-autoshapes-m15-120: AddShape 120	v:shape	_x0000_t43			0		0		True
+vs01-autoshapes-m15	15	121	vs01-autoshapes-m15-121: AddShape 121	v:shape	_x0000_t47			0		0		True
+vs01-autoshapes-m15	15	122	vs01-autoshapes-m15-122: AddShape 122	v:shape	_x0000_t50			0		0		True
+vs01-autoshapes-m15	15	123	vs01-autoshapes-m15-123: AddShape 123	v:shape	_x0000_t51			0		0		True
+vs01-autoshapes-m15	15	124	vs01-autoshapes-m15-124: AddShape 124	v:shape	_x0000_t52			0		0		True
+vs01-autoshapes-m15	15	125	vs01-autoshapes-m15-125: AddShape 125	v:shape	_x0000_t189			0		0		True
+vs01-autoshapes-m15	15	126	vs01-autoshapes-m15-126: AddShape 126	v:shape	_x0000_t190			0		0		True
+vs01-autoshapes-m15	15	127	vs01-autoshapes-m15-127: AddShape 127	v:shape	_x0000_t191			0		0		True
+vs01-autoshapes-m15	15	128	vs01-autoshapes-m15-128: AddShape 128	v:shape	_x0000_t192			0		0		True
+vs01-autoshapes-m15	15	129	vs01-autoshapes-m15-129: AddShape 129	v:shape	_x0000_t194			0		0		True
+vs01-autoshapes-m15	15	130	vs01-autoshapes-m15-130: AddShape 130	v:shape	_x0000_t193			0		0		True
+vs01-autoshapes-m15	15	131	vs01-autoshapes-m15-131: AddShape 131	v:shape	_x0000_t196			0		0		True
+vs01-autoshapes-m15	15	132	vs01-autoshapes-m15-132: AddShape 132	v:shape	_x0000_t195			0		0		True
+vs01-autoshapes-m15	15	133	vs01-autoshapes-m15-133: AddShape 133	v:shape	_x0000_t197			0		0		True
+vs01-autoshapes-m15	15	134	vs01-autoshapes-m15-134: AddShape 134	v:shape	_x0000_t198			0		0		True
+vs01-autoshapes-m15	15	135	vs01-autoshapes-m15-135: AddShape 135	v:shape	_x0000_t199			0		0		True
+vs01-autoshapes-m15	15	136	vs01-autoshapes-m15-136: AddShape 136	v:shape	_x0000_t200			0		0		True
+vs01-autoshapes-m15	15	137	vs01-autoshapes-m15-137: AddShape 137	v:shape	_x0000_t62			0		0		True
+vs01-autoshapes-m15	15	138	vs01-autoshapes-m15-138: AddShape 139	v:shape	_x0000_t129			0		0		True
+vs01-autoshapes-m15	15	139	vs01-autoshapes-m15-139: AddShape 140	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	140	vs01-autoshapes-m15-140: AddShape 141	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	141	vs01-autoshapes-m15-141: AddShape 142	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	142	vs01-autoshapes-m15-142: AddShape 143	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	143	vs01-autoshapes-m15-143: AddShape 144	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	144	vs01-autoshapes-m15-144: AddShape 145	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	145	vs01-autoshapes-m15-145: AddShape 146	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	146	vs01-autoshapes-m15-146: AddShape 147	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	147	vs01-autoshapes-m15-147: AddShape 148	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	148	vs01-autoshapes-m15-148: AddShape 149	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	149	vs01-autoshapes-m15-149: AddShape 150	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	150	vs01-autoshapes-m15-150: AddShape 151	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	151	vs01-autoshapes-m15-151: AddShape 152	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	152	vs01-autoshapes-m15-152: AddShape 153	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	153	vs01-autoshapes-m15-153: AddShape 154	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	154	vs01-autoshapes-m15-154: AddShape 155	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	155	vs01-autoshapes-m15-155: AddShape 156	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	156	vs01-autoshapes-m15-156: AddShape 157	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	157	vs01-autoshapes-m15-157: AddShape 158	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	158	vs01-autoshapes-m15-158: AddShape 159	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	159	vs01-autoshapes-m15-159: AddShape 160	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	160	vs01-autoshapes-m15-160: AddShape 161	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	161	vs01-autoshapes-m15-161: AddShape 162	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	162	vs01-autoshapes-m15-162: AddShape 163	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	163	vs01-autoshapes-m15-163: AddShape 164	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	164	vs01-autoshapes-m15-164: AddShape 165	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	165	vs01-autoshapes-m15-165: AddShape 166	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	166	vs01-autoshapes-m15-166: AddShape 167	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	167	vs01-autoshapes-m15-167: AddShape 168	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	168	vs01-autoshapes-m15-168: AddShape 169	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	169	vs01-autoshapes-m15-169: AddShape 170	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	170	vs01-autoshapes-m15-170: AddShape 171	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	171	vs01-autoshapes-m15-171: AddShape 172	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	172	vs01-autoshapes-m15-172: AddShape 173	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	173	vs01-autoshapes-m15-173: AddShape 174	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	174	vs01-autoshapes-m15-174: AddShape 175	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	175	vs01-autoshapes-m15-175: AddShape 176	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	176	vs01-autoshapes-m15-176: AddShape 177	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	177	vs01-autoshapes-m15-177: AddShape 178	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	178	vs01-autoshapes-m15-178: AddShape 179	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	179	vs01-autoshapes-m15-179: AddShape 180	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	180	vs01-autoshapes-m15-180: AddShape 181	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	181	vs01-autoshapes-m15-181: AddShape 182	v:shape			own	0		0		True
+vs01-autoshapes-m15	15	182	vs01-autoshapes-m15-182: AddShape 183	v:shape			own	0		0		True
+vs02-others	12	1	vs02-others-01: AddLine	v:line				0		0		False
+vs02-others	12	2	vs02-others-02: AddConnector 1	v:shape	_x0000_t32	32	type	0		0		False
+vs02-others	12	3	vs02-others-03: AddConnector 2	v:shape	_x0000_t34	34	type	1	10800	1		False
+vs02-others	12	4	vs02-others-04: AddConnector 3	v:shape	_x0000_t38	38	type	3		1		False
+vs02-others	12	5	vs02-others-05: AddPolyline open	v:polyline				0		0		False
+vs02-others	12	6	vs02-others-06: AddPolyline closed	v:shape			own	0		0		False
+vs02-others	12	7	vs02-others-07: AddCurve	v:shape			own	0		0		False
+vs02-others	12	8	vs02-others-08: BuildFreeform	v:shape			own	0		0		False
+vs02-others	12	9	Text boxvs02-others-09: AddTextbox	v:shape	_x0000_t202	202	type	0		0		False
+vs02-others	12	10	vs02-others-10: AddPicture					0		0		False
+vs02-others	12	11		v:group v:shape v:rect				0		0		False
+vs02-others	12	12	vs02-others-12: Group	v:group v:rect v:rect				0		0		False
+vs02-others	12	13	vs02-others-13: InlineShapes.AddHorizontalLineStandard	v:rect				0		0		False

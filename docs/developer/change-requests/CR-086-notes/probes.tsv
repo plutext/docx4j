@@ -1,0 +1,304 @@
+set	file	page	probe	mode	note	summary
+cr086-phase0	vs10-presets	1	vs10-01	12	v:rect 144 by 72 pt, filled and stroked	v:rect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	2	vs10-02	12	v:rect 100 by 100 pt, filled and stroked	v:rect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	3	vs10-03	12	v:oval 144 by 72 pt, filled and stroked	v:oval fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	4	vs10-04	12	v:oval 100 by 100 pt, filled and stroked	v:oval fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	5	vs10-05	12	v:roundrect 144 by 72 pt, filled and stroked	v:roundrect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	6	vs10-06	12	v:roundrect 100 by 100 pt, filled and stroked	v:roundrect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	7	vs10-07	12	v:roundrect arcsize absent (VML default .2)	v:roundrect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	8	vs10-08	12	v:roundrect arcsize 0	v:roundrect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt" arcsize="0"
+cr086-phase0	vs10-presets	9	vs10-09	12	v:roundrect arcsize .1	v:roundrect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt" arcsize=".1"
+cr086-phase0	vs10-presets	10	vs10-10	12	v:roundrect arcsize .3	v:roundrect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt" arcsize=".3"
+cr086-phase0	vs10-presets	11	vs10-11	12	v:roundrect arcsize .5	v:roundrect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt" arcsize=".5"
+cr086-phase0	vs10-presets	12	vs10-12	12	v:roundrect arcsize 10923f	v:roundrect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt" arcsize="10923f"
+cr086-phase0	vs10-presets	13	vs10-13	12	v:roundrect arcsize 1	v:roundrect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt" arcsize="1"
+cr086-phase0	vs10-presets	14	vs10-14	12	v:line top left to bottom right	v:line from="180pt,252pt" to="324pt,324pt"
+cr086-phase0	vs10-presets	15	vs10-15	12	v:line bottom right to top left	v:line from="324pt,324pt" to="180pt,252pt"
+cr086-phase0	vs10-presets	16	vs10-16	12	v:line bottom left to top right	v:line from="180pt,324pt" to="324pt,252pt"
+cr086-phase0	vs10-presets	17	vs10-17	12	v:line level	v:line from="180pt,252pt" to="324pt,252pt"
+cr086-phase0	vs10-presets	18	vs10-18	12	v:line upright	v:line from="180pt,252pt" to="180pt,324pt"
+cr086-phase0	vs10-presets	19	vs10-19	12	v:line top left to bottom right, the margin form (margin-left/top, from/to inside)	v:line (margin form) from="0pt,0pt" to="144pt,72pt"
+cr086-phase0	vs10-presets	20	vs10-20	12	v:line no from or to (VML defaults 0,0 and 10,10)	v:line, no from/to
+cr086-phase0	vs10-presets	21	vs10-21	12	v:polyline open zigzag, filled="f"	v:polyline points="180pt,324pt,216pt,252pt,252pt,324pt,288pt,252pt,324pt,324pt" filled="f" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	22	vs10-22	12	v:polyline open zigzag, filled (VML default)	v:polyline points="180pt,324pt,216pt,252pt,252pt,324pt,288pt,252pt,324pt,324pt" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	23	vs10-23	12	v:polyline closed triangle, filled	v:polyline points="180pt,324pt,252pt,252pt,324pt,324pt,180pt,324pt" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	24	vs10-24	12	v:polyline closed triangle, filled="f"	v:polyline points="180pt,324pt,252pt,252pt,324pt,324pt,180pt,324pt" filled="f" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	25	vs10-25	12	v:polyline open zigzag, the margin form	v:polyline (margin form) points="0pt,72pt,36pt,0pt,72pt,72pt,108pt,0pt,144pt,72pt" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	26	vs10-26	12	v:polyline crossing itself (a bow tie; the fill rule)	v:polyline points="180pt,252pt,324pt,324pt,324pt,252pt,180pt,324pt,180pt,252pt" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	27	vs10-27	12	v:arc startAngle 0 endAngle 90, filled="f"	v:arc startAngle="0" endAngle="90" filled="f" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	28	vs10-28	12	v:arc startAngle 90 endAngle 0, filled="f"	v:arc startAngle="90" endAngle="0" filled="f" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	29	vs10-29	12	v:arc startAngle 0 endAngle 180, filled="f"	v:arc startAngle="0" endAngle="180" filled="f" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	30	vs10-30	12	v:arc startAngle 180 endAngle 0, filled="f"	v:arc startAngle="180" endAngle="0" filled="f" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	31	vs10-31	12	v:arc startAngle -90 endAngle 90, filled="f"	v:arc startAngle="-90" endAngle="90" filled="f" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	32	vs10-32	12	v:arc startAngle 45 endAngle 315, filled="f"	v:arc startAngle="45" endAngle="315" filled="f" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	33	vs10-33	12	v:arc startAngle 315 endAngle 45, filled="f"	v:arc startAngle="315" endAngle="45" filled="f" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	34	vs10-34	12	v:arc startAngle 0 endAngle 360, filled="f"	v:arc startAngle="0" endAngle="360" filled="f" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	35	vs10-35	12	v:arc 0 to 90, filled (the pie or the chord?)	v:arc startAngle="0" endAngle="90" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	36	vs10-36	12	v:arc with no angles (VML defaults -180 and null)	v:arc fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	37	vs10-37	12	v:curve an S (controls on either side)	v:curve from="180pt,324pt" control1="228pt,216pt" control2="276pt,360pt" to="324pt,324pt" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	38	vs10-38	12	v:curve an arch (both controls above)	v:curve from="180pt,324pt" control1="216pt,252pt" control2="288pt,252pt" to="324pt,324pt" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	39	vs10-39	12	v:curve an arch, the margin form	v:curve (margin form) from="0pt,72pt" control1="36pt,0pt" control2="108pt,0pt" to="144pt,72pt" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs10-presets	40	vs10-40	12	v:curve an arch, filled="t"	v:curve from="180pt,324pt" control1="216pt,252pt" control2="288pt,252pt" to="324pt,324pt" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs11-paths	1	vs11-01	12	m l x e: a triangle	v:shape coordsize="21600,21600" path="m0,21600l10800,0,21600,21600xe"
+cr086-phase0	vs11-paths	2	vs11-02	12	the same triangle not closed (no x): is it filled, and is the last side stroked?	v:shape coordsize="21600,21600" path="m0,21600l10800,0,21600,21600e"
+cr086-phase0	vs11-paths	3	vs11-03	12	r (relative lineto)	v:shape coordsize="21600,21600" path="m0,21600r10800,-21600,10800,21600xe"
+cr086-phase0	vs11-paths	4	vs11-04	12	t (relative moveto) between two triangles	v:shape coordsize="21600,21600" path="m0,21600l5400,0,10800,21600xt0,0l5400,0r5400,21600,5400,-21600xe"
+cr086-phase0	vs11-paths	5	vs11-05	12	c (curveto): a lens	v:shape coordsize="21600,21600" path="m0,10800c5400,0,16200,0,21600,10800c16200,21600,5400,21600,0,10800xe"
+cr086-phase0	vs11-paths	6	vs11-06	12	v (relative curveto)	v:shape coordsize="21600,21600" path="m0,10800v5400,-10800,16200,-10800,21600,0,-5400,10800,-16200,10800,-21600,0xe"
+cr086-phase0	vs11-paths	7	vs11-07	12	qx then qy: an ellipse from four quarters	v:shape coordsize="21600,21600" path="m10800,qx21600,10800qy10800,21600qx0,10800qy10800,xe"
+cr086-phase0	vs11-paths	8	vs11-08	12	qb: a quadratic Bezier through (10800,-10800)	v:shape coordsize="21600,21600" path="m0,21600qb10800,-10800,21600,21600xe"
+cr086-phase0	vs11-paths	9	vs11-09	12	qb with two control points (a spline)	v:shape coordsize="21600,21600" path="m0,21600qb5400,0,16200,0,21600,21600xe"
+cr086-phase0	vs11-paths	10	vs11-10	12	ae: an angleellipseto, a full ellipse	v:shape coordsize="21600,21600" path="ae10800,10800,10800,10800,0,23592960xe"
+cr086-phase0	vs11-paths	11	vs11-11	12	al: an angleellipse with its implied moveto, 90 to 270	v:shape coordsize="21600,21600" path="al10800,10800,10800,10800,5898240,11796480xe"
+cr086-phase0	vs11-paths	12	vs11-12	12	at: arcto, from the left point to the right (anticlockwise)	v:shape coordsize="21600,21600" path="at0,0,21600,21600,0,10800,21600,10800xe"
+cr086-phase0	vs11-paths	13	vs11-13	12	ar: arc, from the left point to the right (a moveto)	v:shape coordsize="21600,21600" path="ar0,0,21600,21600,0,10800,21600,10800xe"
+cr086-phase0	vs11-paths	14	vs11-14	12	wa: clockwisearcto, left to right	v:shape coordsize="21600,21600" path="wa0,0,21600,21600,0,10800,21600,10800xe"
+cr086-phase0	vs11-paths	15	vs11-15	12	wr: clockwisearc, left to right	v:shape coordsize="21600,21600" path="wr0,0,21600,21600,0,10800,21600,10800xe"
+cr086-phase0	vs11-paths	16	vs11-16	12	two sub-paths, one in the other (a frame: even-odd or nonzero?)	v:shape coordsize="21600,21600" path="m0,0l21600,0,21600,21600,0,21600xm5400,5400l16200,5400,16200,16200,5400,16200xe"
+cr086-phase0	vs11-paths	17	vs11-17	12	two sub-paths, the inner wound the other way	v:shape coordsize="21600,21600" path="m0,0l21600,0,21600,21600,0,21600xm5400,5400l5400,16200,16200,16200,16200,5400xe"
+cr086-phase0	vs11-paths	18	vs11-18	12	two sets: the first nf (stroked only), the second ns (filled only)	v:shape coordsize="21600,21600" path="m0,0l10000,0,10000,21600,0,21600xnfem11600,0l21600,0,21600,21600,11600,21600xnse"
+cr086-phase0	vs11-paths	19	vs11-19	12	coordsize 1000,1000	v:shape coordsize="1000,1000" path="m0,1000l500,0,1000,1000xe"
+cr086-phase0	vs11-paths	20	vs11-20	12	coordsize 100,50 (not square)	v:shape coordsize="100,50" path="m0,50l50,0,100,50xe"
+cr086-phase0	vs11-paths	21	vs11-21	12	coordorigin -500,-500 with coordsize 1000,1000	v:shape coordsize="1000,1000" coordorigin="-500,-500" path="m-500,500l0,-500,500,500xe"
+cr086-phase0	vs11-paths	22	vs11-22	12	no coordsize (VML default 1000,1000)	v:shape path="m0,1000l500,0,1000,1000xe"
+cr086-phase0	vs11-paths	23	vs11-23	12	a path past its coordsize (to 2x the box)	v:shape coordsize="21600,21600" path="m0,21600l21600,-21600,43200,21600xe"
+cr086-phase0	vs11-paths	24	vs11-24	12	formulas and adj on the shape: the apex at @0 (adj 5400)	v:shape coordsize="21600,21600" path="m0,21600l@0,0,21600,21600xe" adj="5400"
+cr086-phase0	vs11-paths	25	vs11-25	12	limo="10800,10800" (a limo stretch point) on a triangle	v:shape coordsize="21600,21600" path="m0,21600l10800,0,21600,21600xe" o:spt="100"
+cr086-phase0	vs11-paths	26	vs11-26	12	textboxrect on the v:path, with a text box (where the text goes)	v:shape coordsize="21600,21600" path="m0,0l21600,0,21600,21600,0,21600xe"
+cr086-phase0	vs11-paths	27	vs11-27	12	a path with an error (an unknown command "z9") after a triangle	v:shape coordsize="21600,21600" path="m0,21600l10800,0,21600,21600xz9e"
+cr086-phase0	vs11-paths	28	vs11-28	12	the shape's own path (a triangle) over its shapetype's (a rectangle)	v:shape type="#_x0000_t9001" coordsize="21600,21600" path="m0,21600l10800,0,21600,21600xe"
+cr086-phase0	vs11-paths	29	vs11-29	12	the shapetype's path (a triangle), the shape with none	v:shape type="#_x0000_t9002" coordsize="21600,21600"
+cr086-phase0	vs11-paths	30	vs11-30	12	a shapetype of only o:spt 5 (no path), the shape with none	v:shape type="#_x0000_t9003" coordsize="21600,21600"
+cr086-phase0	vs11-paths	31	vs11-31	12	neither path nor type (Word draws nothing? CR-083 D6)	v:shape
+cr086-phase0	vs11-paths	32	vs11-32	12	adj on the shape over its shapetype's (the apex moved from 10800 to 2700)	v:shape type="#_x0000_t9004" coordsize="21600,21600" adj="2700"
+cr086-phase0	vs11-paths	33	vs11-33	12	two shapetypes of one id: the first a triangle, the second a rectangle (CR-083: the last)	v:shape type="#_x0000_t9005" coordsize="21600,21600"
+cr086-phase0	vs12-undefined	1	vs12-01	12	type #_x0000_t1 (rectangle) with no shapetype in the package	v:shape type="#_x0000_t1", no shapetype
+cr086-phase0	vs12-undefined	2	vs12-02	12	type #_x0000_t3 (ellipse) with no shapetype in the package	v:shape type="#_x0000_t3", no shapetype
+cr086-phase0	vs12-undefined	3	vs12-03	12	type #_x0000_t4 (diamond) with no shapetype in the package	v:shape type="#_x0000_t4", no shapetype
+cr086-phase0	vs12-undefined	4	vs12-04	12	type #_x0000_t5 (isosceles triangle) with no shapetype in the package	v:shape type="#_x0000_t5", no shapetype
+cr086-phase0	vs12-undefined	5	vs12-05	12	type #_x0000_t13 (right arrow) with no shapetype in the package	v:shape type="#_x0000_t13", no shapetype
+cr086-phase0	vs12-undefined	6	vs12-06	12	type #_x0000_t20 (line) with no shapetype in the package	v:shape type="#_x0000_t20", no shapetype
+cr086-phase0	vs12-undefined	7	vs12-07	12	type #_x0000_t32 (straight connector) with no shapetype in the package	v:shape type="#_x0000_t32", no shapetype
+cr086-phase0	vs12-undefined	8	vs12-08	12	type #_x0000_t34 (bent connector 3) with no shapetype in the package	v:shape type="#_x0000_t34", no shapetype
+cr086-phase0	vs12-undefined	9	vs12-09	12	type #_x0000_t67 (down arrow) with no shapetype in the package	v:shape type="#_x0000_t67", no shapetype
+cr086-phase0	vs12-undefined	10	vs12-10	12	type #_x0000_t109 (flowchart process) with no shapetype in the package	v:shape type="#_x0000_t109", no shapetype
+cr086-phase0	vs12-undefined	11	vs12-11	12	type #_x0000_t176 (flowchart alternate process) with no shapetype in the package	v:shape type="#_x0000_t176", no shapetype
+cr086-phase0	vs12-undefined	12	vs12-12	12	type #_x0000_t202 (text box) with no shapetype in the package	v:shape type="#_x0000_t202", no shapetype
+cr086-phase0	vs12-undefined	13	vs12-13	12	type #_x0000_t9999 (no such type) with no shapetype in the package	v:shape type="#_x0000_t9999", no shapetype
+cr086-phase0	vs12-undefined	14	vs12-14	12	type #_x0000_t4 (diamond) with o:spt="4" on the shape too, no shapetype	v:shape type="#_x0000_t4" o:spt="4" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs12-undefined	15	vs12-15	12	o:spt="4" (diamond) on the shape, no type	v:shape o:spt="4" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs12-undefined	16	vs12-16	12	type #_x0000_t13 (right arrow) with o:spt="13" on the shape too, no shapetype	v:shape type="#_x0000_t13" o:spt="13" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs12-undefined	17	vs12-17	12	o:spt="13" (right arrow) on the shape, no type	v:shape o:spt="13" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs12-undefined	18	vs12-18	12	type #_x0000_t4 (diamond) with a shapetype of only its o:spt (no path)	v:shape type="#_x0000_t4" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs12-undefined	19	vs12-19	12	type #_x0000_t5 (isosceles triangle) with a shapetype of only its o:spt (no path)	v:shape type="#_x0000_t5" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs12-undefined	20	vs12-20	12	type #_x0000_t5 with no shapetype, adj="5400" (does the built-in take it?)	v:shape type="#_x0000_t5" adj="5400" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs13-fills	1	vs13-01	12	no fillcolor (VML default white), default stroke	v:rect
+cr086-phase0	vs13-fills	2	vs13-02	12	fillcolor="red"	v:rect fillcolor="red"
+cr086-phase0	vs13-fills	3	vs13-03	12	fillcolor="#336699"	v:rect fillcolor="#336699"
+cr086-phase0	vs13-fills	4	vs13-04	12	fillcolor="#336699 [4]" (a colour and a scheme index)	v:rect fillcolor="#336699 [4]"
+cr086-phase0	vs13-fills	5	vs13-05	12	fillcolor="windowText" (a system colour)	v:rect fillcolor="windowText"
+cr086-phase0	vs13-fills	6	vs13-06	12	fillcolor="buttonFace"	v:rect fillcolor="buttonFace"
+cr086-phase0	vs13-fills	7	vs13-07	12	fillcolor="#369" (three digits)	v:rect fillcolor="#369"
+cr086-phase0	vs13-fills	8	vs13-08	12	filled="f" (the stroke alone)	v:rect filled="f" fillcolor="red"
+cr086-phase0	vs13-fills	9	vs13-09	12	v:fill opacity .5	v:rect fillcolor="#336699" <v:fill opacity=".5"/>
+cr086-phase0	vs13-fills	10	vs13-10	12	v:fill opacity 32768f (a fraction of 65536)	v:rect fillcolor="#336699" <v:fill opacity="32768f"/>
+cr086-phase0	vs13-fills	11	vs13-11	12	v:fill color="red" over fillcolor="blue" (which wins)	v:rect fillcolor="blue" <v:fill color="red"/>
+cr086-phase0	vs13-fills	12	vs13-12	12	v:fill on="f"	v:rect fillcolor="red" <v:fill on="f"/>
+cr086-phase0	vs13-fills	13	vs13-13	12	gradient red to blue, angle 0	v:rect fillcolor="red" <v:fill color2="blue" angle="0" type="gradient"/>
+cr086-phase0	vs13-fills	14	vs13-14	12	gradient red to blue, angle 45	v:rect fillcolor="red" <v:fill color2="blue" angle="45" type="gradient"/>
+cr086-phase0	vs13-fills	15	vs13-15	12	gradient red to blue, angle 90	v:rect fillcolor="red" <v:fill color2="blue" angle="90" type="gradient"/>
+cr086-phase0	vs13-fills	16	vs13-16	12	gradient red to blue, angle -135	v:rect fillcolor="red" <v:fill color2="blue" angle="-135" type="gradient"/>
+cr086-phase0	vs13-fills	17	vs13-17	12	gradient red to blue, focus 50%	v:rect fillcolor="red" <v:fill color2="blue" focus="50%" type="gradient"/>
+cr086-phase0	vs13-fills	18	vs13-18	12	gradient red to blue, focus 100%	v:rect fillcolor="red" <v:fill color2="blue" focus="100%" type="gradient"/>
+cr086-phase0	vs13-fills	19	vs13-19	12	gradient red to blue, focus -50%	v:rect fillcolor="red" <v:fill color2="blue" focus="-50%" type="gradient"/>
+cr086-phase0	vs13-fills	20	vs13-20	12	gradient red to blue, method none	v:rect fillcolor="red" <v:fill color2="blue" method="none" type="gradient"/>
+cr086-phase0	vs13-fills	21	vs13-21	12	gradient red to blue, method linear	v:rect fillcolor="red" <v:fill color2="blue" method="linear" type="gradient"/>
+cr086-phase0	vs13-fills	22	vs13-22	12	gradient red to blue, method linear sigma	v:rect fillcolor="red" <v:fill color2="blue" method="linear sigma" type="gradient"/>
+cr086-phase0	vs13-fills	23	vs13-23	12	gradient red to blue, method any	v:rect fillcolor="red" <v:fill color2="blue" method="any" type="gradient"/>
+cr086-phase0	vs13-fills	24	vs13-24	12	gradient with a colours list (red, yellow at 50%, blue)	v:rect fillcolor="red" <v:fill color2="blue" colors="0 red;32768f yellow;1 blue" method="none" type="gradient"/>
+cr086-phase0	vs13-fills	25	vs13-25	12	gradient opacity .2 to o:opacity2 .8	v:rect fillcolor="red" <v:fill color2="blue" opacity=".2" o:opacity2=".8" type="gradient"/>
+cr086-phase0	vs13-fills	26	vs13-26	12	gradient with no color2 (VML default white)	v:rect fillcolor="red" <v:fill type="gradient"/>
+cr086-phase0	vs13-fills	27	vs13-27	12	gradient color2 "fill lighten(51)"	v:rect fillcolor="red" <v:fill color2="fill lighten(51)" type="gradient"/>
+cr086-phase0	vs13-fills	28	vs13-28	12	gradientRadial, focusposition .5,.5, focussize 0,0	v:rect fillcolor="red" <v:fill color2="blue" focusposition=".5,.5" focussize="0,0" type="gradientRadial"/>
+cr086-phase0	vs13-fills	29	vs13-29	12	gradientRadial, focusposition 0,0	v:rect fillcolor="red" <v:fill color2="blue" focusposition="0,0" focussize="0,0" type="gradientRadial"/>
+cr086-phase0	vs13-fills	30	vs13-30	12	gradientRadial, focusposition .5,.5, focussize .5,.5	v:rect fillcolor="red" <v:fill color2="blue" focusposition=".5,.5" focussize=".5,.5" type="gradientRadial"/>
+cr086-phase0	vs13-fills	31	vs13-31	12	gradientRadial on an oval	v:oval fillcolor="red" <v:fill color2="blue" focusposition=".5,.5" focussize="" type="gradientRadial"/>
+cr086-phase0	vs13-fills	32	vs13-32	12	pattern with the picture, red on yellow	v:rect fillcolor="red" <v:fill r:id="rIdImg1" o:title="" color2="yellow" type="pattern"/>
+cr086-phase0	vs13-fills	33	vs13-33	12	tile with the picture	v:rect fillcolor="red" <v:fill r:id="rIdImg1" o:title="" type="tile"/>
+cr086-phase0	vs13-fills	34	vs13-34	12	tile, size 12pt,12pt	v:rect fillcolor="red" <v:fill r:id="rIdImg1" o:title="" size="12pt,12pt" type="tile"/>
+cr086-phase0	vs13-fills	35	vs13-35	12	tile, origin .5,.5	v:rect fillcolor="red" <v:fill r:id="rIdImg1" o:title="" origin=".5,.5" type="tile"/>
+cr086-phase0	vs13-fills	36	vs13-36	12	frame with the picture (stretched?)	v:rect fillcolor="red" <v:fill r:id="rIdImg1" o:title="" type="frame"/>
+cr086-phase0	vs13-fills	37	vs13-37	12	frame, aspect atleast	v:rect fillcolor="red" <v:fill r:id="rIdImg1" o:title="" aspect="atLeast" type="frame"/>
+cr086-phase0	vs13-fills	38	vs13-38	12	frame, aspect atmost	v:rect fillcolor="red" <v:fill r:id="rIdImg1" o:title="" aspect="atMost" type="frame"/>
+cr086-phase0	vs13-fills	39	vs13-39	12	frame on an oval	v:oval fillcolor="red" <v:fill r:id="rIdImg1" o:title="" type="frame"/>
+cr086-phase0	vs13-fills	40	vs13-40	12	a v:line with fillcolor red, filled="t"	v:line from="180pt,252pt" to="324pt,324pt" filled="t" fillcolor="red"
+cr086-phase0	vs14-strokes	1	vs14-01	12	strokeweight="1pt"	v:rect filled="f" strokeweight="1pt"
+cr086-phase0	vs14-strokes	2	vs14-02	12	strokeweight="4px"	v:rect filled="f" strokeweight="4px"
+cr086-phase0	vs14-strokes	3	vs14-03	12	strokeweight="1mm"	v:rect filled="f" strokeweight="1mm"
+cr086-phase0	vs14-strokes	4	vs14-04	12	strokeweight=".05in"	v:rect filled="f" strokeweight=".05in"
+cr086-phase0	vs14-strokes	5	vs14-05	12	strokeweight=".1cm"	v:rect filled="f" strokeweight=".1cm"
+cr086-phase0	vs14-strokes	6	vs14-06	12	strokeweight="1pc"	v:rect filled="f" strokeweight="1pc"
+cr086-phase0	vs14-strokes	7	vs14-07	12	strokeweight="2" (bare: pixels? points? EMU?)	v:rect filled="f" strokeweight="2"
+cr086-phase0	vs14-strokes	8	vs14-08	12	strokeweight="12700" (bare: pixels? points? EMU?)	v:rect filled="f" strokeweight="12700"
+cr086-phase0	vs14-strokes	9	vs14-09	12	strokeweight="100" (bare: pixels? points? EMU?)	v:rect filled="f" strokeweight="100"
+cr086-phase0	vs14-strokes	10	vs14-10	12	strokeweight="99" (bare: pixels? points? EMU?)	v:rect filled="f" strokeweight="99"
+cr086-phase0	vs14-strokes	11	vs14-11	12	no strokeweight (VML default .75pt), strokecolor red	v:rect filled="f" strokecolor="red"
+cr086-phase0	vs14-strokes	12	vs14-12	12	strokecolor "fill darken(118)" over fillcolor red, 4pt	v:rect fillcolor="red" strokecolor="fill darken(118)" strokeweight="4pt"
+cr086-phase0	vs14-strokes	13	vs14-13	12	strokecolor "#336699 [4]", 4pt	v:rect filled="f" strokecolor="#336699 [4]" strokeweight="4pt"
+cr086-phase0	vs14-strokes	14	vs14-14	12	stroked="f"	v:rect fillcolor="red" stroked="f"
+cr086-phase0	vs14-strokes	15	vs14-15	12	v:stroke on="f"	v:rect fillcolor="red" <v:stroke on="f"/>
+cr086-phase0	vs14-strokes	16	vs14-16	12	v:stroke opacity .5, 6pt, over a red fill	v:rect fillcolor="red" strokeweight="6pt" <v:stroke opacity=".5"/>
+cr086-phase0	vs14-strokes	17	vs14-17	12	v:stroke color and weight over the attributes (blue 3pt over red 1pt)	v:rect filled="f" strokecolor="red" strokeweight="1pt" <v:stroke color="blue" weight="3pt"/>
+cr086-phase0	vs14-strokes	18	vs14-18	12	dashstyle solid, 2pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="2pt"
+cr086-phase0	vs14-strokes	19	vs14-19	12	dashstyle shortdash, 2pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="2pt"
+cr086-phase0	vs14-strokes	20	vs14-20	12	dashstyle shortdot, 2pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="2pt"
+cr086-phase0	vs14-strokes	21	vs14-21	12	dashstyle shortdashdot, 2pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="2pt"
+cr086-phase0	vs14-strokes	22	vs14-22	12	dashstyle shortdashdotdot, 2pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="2pt"
+cr086-phase0	vs14-strokes	23	vs14-23	12	dashstyle dot, 2pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="2pt"
+cr086-phase0	vs14-strokes	24	vs14-24	12	dashstyle dash, 2pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="2pt"
+cr086-phase0	vs14-strokes	25	vs14-25	12	dashstyle longdash, 2pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="2pt"
+cr086-phase0	vs14-strokes	26	vs14-26	12	dashstyle dashdot, 2pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="2pt"
+cr086-phase0	vs14-strokes	27	vs14-27	12	dashstyle longdashdot, 2pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="2pt"
+cr086-phase0	vs14-strokes	28	vs14-28	12	dashstyle longdashdotdot, 2pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="2pt"
+cr086-phase0	vs14-strokes	29	vs14-29	12	dashstyle a custom array "4 2 1 2", 2pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="2pt"
+cr086-phase0	vs14-strokes	30	vs14-30	12	dashstyle dash, 2pt, endcap round	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="2pt"
+cr086-phase0	vs14-strokes	31	vs14-31	12	dashstyle dash on a rectangle, 2pt (where the dashes start)	v:rect filled="f" strokeweight="2pt" <v:stroke dashstyle="dash"/>
+cr086-phase0	vs14-strokes	32	vs14-32	12	linestyle single, 1pt	v:rect filled="f" strokeweight="1pt" <v:stroke linestyle="single"/>
+cr086-phase0	vs14-strokes	33	vs14-33	12	linestyle single, 3pt	v:rect filled="f" strokeweight="3pt" <v:stroke linestyle="single"/>
+cr086-phase0	vs14-strokes	34	vs14-34	12	linestyle single, 6pt	v:rect filled="f" strokeweight="6pt" <v:stroke linestyle="single"/>
+cr086-phase0	vs14-strokes	35	vs14-35	12	linestyle thinThin, 1pt	v:rect filled="f" strokeweight="1pt" <v:stroke linestyle="thinThin"/>
+cr086-phase0	vs14-strokes	36	vs14-36	12	linestyle thinThin, 3pt	v:rect filled="f" strokeweight="3pt" <v:stroke linestyle="thinThin"/>
+cr086-phase0	vs14-strokes	37	vs14-37	12	linestyle thinThin, 6pt	v:rect filled="f" strokeweight="6pt" <v:stroke linestyle="thinThin"/>
+cr086-phase0	vs14-strokes	38	vs14-38	12	linestyle thinThick, 1pt	v:rect filled="f" strokeweight="1pt" <v:stroke linestyle="thinThick"/>
+cr086-phase0	vs14-strokes	39	vs14-39	12	linestyle thinThick, 3pt	v:rect filled="f" strokeweight="3pt" <v:stroke linestyle="thinThick"/>
+cr086-phase0	vs14-strokes	40	vs14-40	12	linestyle thinThick, 6pt	v:rect filled="f" strokeweight="6pt" <v:stroke linestyle="thinThick"/>
+cr086-phase0	vs14-strokes	41	vs14-41	12	linestyle thickThin, 1pt	v:rect filled="f" strokeweight="1pt" <v:stroke linestyle="thickThin"/>
+cr086-phase0	vs14-strokes	42	vs14-42	12	linestyle thickThin, 3pt	v:rect filled="f" strokeweight="3pt" <v:stroke linestyle="thickThin"/>
+cr086-phase0	vs14-strokes	43	vs14-43	12	linestyle thickThin, 6pt	v:rect filled="f" strokeweight="6pt" <v:stroke linestyle="thickThin"/>
+cr086-phase0	vs14-strokes	44	vs14-44	12	linestyle thickBetweenThin, 1pt	v:rect filled="f" strokeweight="1pt" <v:stroke linestyle="thickBetweenThin"/>
+cr086-phase0	vs14-strokes	45	vs14-45	12	linestyle thickBetweenThin, 3pt	v:rect filled="f" strokeweight="3pt" <v:stroke linestyle="thickBetweenThin"/>
+cr086-phase0	vs14-strokes	46	vs14-46	12	linestyle thickBetweenThin, 6pt	v:rect filled="f" strokeweight="6pt" <v:stroke linestyle="thickBetweenThin"/>
+cr086-phase0	vs14-strokes	47	vs14-47	12	joinstyle round, 6pt, a sharp open polyline	v:polyline points="180pt,324pt,216pt,252pt,252pt,324pt" filled="f" strokeweight="6pt"
+cr086-phase0	vs14-strokes	48	vs14-48	12	joinstyle bevel, 6pt, a sharp open polyline	v:polyline points="180pt,324pt,216pt,252pt,252pt,324pt" filled="f" strokeweight="6pt"
+cr086-phase0	vs14-strokes	49	vs14-49	12	joinstyle miter, 6pt, a sharp open polyline	v:polyline points="180pt,324pt,216pt,252pt,252pt,324pt" filled="f" strokeweight="6pt"
+cr086-phase0	vs14-strokes	50	vs14-50	12	joinstyle miter, miterlimit 1, 6pt	v:polyline points="180pt,324pt,216pt,252pt,252pt,324pt" filled="f" strokeweight="6pt"
+cr086-phase0	vs14-strokes	51	vs14-51	12	joinstyle miter, miterlimit 8, 6pt	v:polyline points="180pt,324pt,216pt,252pt,252pt,324pt" filled="f" strokeweight="6pt"
+cr086-phase0	vs14-strokes	52	vs14-52	12	endcap flat, 8pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="8pt"
+cr086-phase0	vs14-strokes	53	vs14-53	12	endcap square, 8pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="8pt"
+cr086-phase0	vs14-strokes	54	vs14-54	12	endcap round, 8pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="8pt"
+cr086-phase0	vs14-strokes	55	vs14-55	12	endarrow block, its default size, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	56	vs14-56	12	endarrow classic, its default size, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	57	vs14-57	12	endarrow oval, its default size, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	58	vs14-58	12	endarrow diamond, its default size, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	59	vs14-59	12	endarrow open, its default size, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	60	vs14-60	12	startarrow block, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	61	vs14-61	12	startarrow classic, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	62	vs14-62	12	startarrow oval, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	63	vs14-63	12	startarrow diamond, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	64	vs14-64	12	startarrow open, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	65	vs14-65	12	endarrow block, width narrow, length short, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	66	vs14-66	12	endarrow block, width narrow, length medium, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	67	vs14-67	12	endarrow block, width narrow, length long, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	68	vs14-68	12	endarrow block, width medium, length short, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	69	vs14-69	12	endarrow block, width medium, length medium, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	70	vs14-70	12	endarrow block, width medium, length long, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	71	vs14-71	12	endarrow block, width wide, length short, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	72	vs14-72	12	endarrow block, width wide, length medium, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	73	vs14-73	12	endarrow block, width wide, length long, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	74	vs14-74	12	endarrow block at 6pt (the head scales with the weight?)	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="6pt"
+cr086-phase0	vs14-strokes	75	vs14-75	12	both ends: startarrow oval, endarrow open, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	76	vs14-76	12	endarrow classic on a dashed line, 1.5pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	77	vs14-77	12	endarrow block on a v:curve (the head along the tangent)	v:curve from="180pt,324pt" control1="216pt,252pt" control2="288pt,252pt" to="324pt,324pt" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	78	vs14-78	12	endarrow block on an open polyline	v:polyline points="180pt,324pt,252pt,252pt,324pt,324pt" filled="f" strokeweight="1.5pt"
+cr086-phase0	vs14-strokes	79	vs14-79	12	endarrow block on a closed rectangle (ignored?)	v:rect filled="f" strokeweight="1.5pt" <v:stroke endarrow="block"/>
+cr086-phase0	vs15-shadows	1	vs15-01	12	v:shadow: v:shadow on, its defaults	v:rect fillcolor="#336699" strokecolor="#1F4E79" strokeweight="1pt" <v:shadow on="t"/>
+cr086-phase0	vs15-shadows	2	vs15-02	12	v:shadow: offset 4pt,4pt	v:rect fillcolor="#336699" strokecolor="#1F4E79" strokeweight="1pt" <v:shadow on="t" offset="4pt,4pt"/>
+cr086-phase0	vs15-shadows	3	vs15-03	12	v:shadow: offset -3pt,2pt	v:rect fillcolor="#336699" strokecolor="#1F4E79" strokeweight="1pt" <v:shadow on="t" offset="-3pt,2pt"/>
+cr086-phase0	vs15-shadows	4	vs15-04	12	v:shadow: offset as a percentage, 10%,10%	v:rect fillcolor="#336699" strokecolor="#1F4E79" strokeweight="1pt" <v:shadow on="t" offset="10%,10%"/>
+cr086-phase0	vs15-shadows	5	vs15-05	12	v:shadow: red at .5	v:rect fillcolor="#336699" strokecolor="#1F4E79" strokeweight="1pt" <v:shadow on="t" color="red" opacity=".5" offset="4pt,4pt"/>
+cr086-phase0	vs15-shadows	6	vs15-06	12	v:shadow: double	v:rect fillcolor="#336699" strokecolor="#1F4E79" strokeweight="1pt" <v:shadow on="t" type="double" color="#868686" color2="red" offset="3pt,3pt" offset2="6pt,6pt"/>
+cr086-phase0	vs15-shadows	7	vs15-07	12	v:shadow: perspective	v:rect fillcolor="#336699" strokecolor="#1F4E79" strokeweight="1pt" <v:shadow on="t" type="perspective" color="#868686" opacity=".5" offset="0,0" origin="0,.5" matrix=",,,.5,,-4768371582e-16"/>
+cr086-phase0	vs15-shadows	8	vs15-08	12	v:shadow: emboss	v:rect fillcolor="#336699" strokecolor="#1F4E79" strokeweight="1pt" <v:shadow on="t" type="emboss" color="#868686"/>
+cr086-phase0	vs15-shadows	9	vs15-09	12	v:shadow: obscured	v:rect fillcolor="#336699" strokecolor="#1F4E79" strokeweight="1pt" <v:shadow on="t" obscured="t" offset="4pt,4pt"/>
+cr086-phase0	vs15-shadows	10	vs15-10	12	v:shadow: no on (off)	v:rect fillcolor="#336699" strokecolor="#1F4E79" strokeweight="1pt" <v:shadow color="#868686"/>
+cr086-phase0	vs15-shadows	11	vs15-11	12	v:shadow offset 4pt,4pt on an oval	v:oval fillcolor="#336699" strokecolor="#1F4E79" strokeweight="1pt" <v:shadow on="t" offset="4pt,4pt"/>
+cr086-phase0	vs15-shadows	12	vs15-12	12	v:shadow offset 4pt,4pt on an unfilled rectangle (a shadow of the stroke?)	v:rect filled="f" strokecolor="#1F4E79" strokeweight="1pt" <v:shadow on="t" offset="4pt,4pt"/>
+cr086-phase0	vs15-shadows	13	vs15-13	12	v:shadow offset 4pt,4pt on a line, 3pt	v:line from="180pt,288pt" to="324pt,288pt" strokeweight="3pt"
+cr086-phase0	vs15-shadows	14	vs15-14	12	v:shadow offset 4pt,4pt, fill opacity .5	v:rect fillcolor="#336699" strokecolor="#1F4E79" strokeweight="1pt" <v:fill opacity=".5"/><v:shadow on="t" offset="4pt,4pt"/>
+cr086-phase0	vs15-shadows	15	vs15-15	12	o:extrusion on (3-D; D9 draws it flat)	v:rect fillcolor="#336699" strokecolor="#1F4E79" strokeweight="1pt" <o:extrusion v:ext="view" on="t"/>
+cr086-phase0	vs16-textboxes	1	vs16-01	12	text box (spt 202) at Word's defaults: white fill, black .75pt	v:shape type="#_x0000_t202" filled="t" stroked="t" with a v:textbox
+cr086-phase0	vs16-textboxes	2	vs16-02	12	text box (spt 202) yellow, red 2pt	v:shape type="#_x0000_t202" fillcolor="#FFFF99" strokecolor="red" strokeweight="2pt" with a v:textbox
+cr086-phase0	vs16-textboxes	3	vs16-03	12	text box (spt 202) yellow, red 2pt, inset 0,0,0,0	v:shape type="#_x0000_t202" fillcolor="#FFFF99" strokecolor="red" strokeweight="2pt" with a v:textbox inset=0,0,0,0
+cr086-phase0	vs16-textboxes	4	vs16-04	12	text box (spt 202) yellow, red 2pt, inset 18pt,9pt,18pt,9pt	v:shape type="#_x0000_t202" fillcolor="#FFFF99" strokecolor="red" strokeweight="2pt" with a v:textbox inset=18pt,9pt,18pt,9pt
+cr086-phase0	vs16-textboxes	5	vs16-05	12	text box (spt 202) stroked="f"	v:shape type="#_x0000_t202" fillcolor="#FFFF99" stroked="f" with a v:textbox
+cr086-phase0	vs16-textboxes	6	vs16-06	12	text box (spt 202) filled="f"	v:shape type="#_x0000_t202" filled="f" strokecolor="red" strokeweight="2pt" with a v:textbox
+cr086-phase0	vs16-textboxes	7	vs16-07	12	text box (spt 202) a dashed 2pt stroke	v:shape type="#_x0000_t202" fillcolor="#FFFF99" strokecolor="red" strokeweight="2pt" with a v:textbox
+cr086-phase0	vs16-textboxes	8	vs16-08	12	text box (spt 202) strokeweight="2" (bare)	v:shape type="#_x0000_t202" fillcolor="#FFFF99" strokecolor="red" strokeweight="2" with a v:textbox
+cr086-phase0	vs16-textboxes	9	vs16-09	12	text box (spt 202) strokeweight="25400" (bare, large: EMU?)	v:shape type="#_x0000_t202" fillcolor="#FFFF99" strokecolor="red" strokeweight="25400" with a v:textbox
+cr086-phase0	vs16-textboxes	10	vs16-10	12	text box (spt 202) a gradient fill	v:shape type="#_x0000_t202" fillcolor="#FFFF99" strokecolor="red" strokeweight="2pt" with a v:textbox
+cr086-phase0	vs16-textboxes	11	vs16-11	12	text box in a v:rect	v:rect fillcolor="#FFFF99" strokecolor="red" strokeweight="2pt" with a v:textbox
+cr086-phase0	vs16-textboxes	12	vs16-12	12	text box in a v:roundrect (arcsize .3)	v:roundrect fillcolor="#FFFF99" strokecolor="red" strokeweight="2pt" arcsize=".3" with a v:textbox
+cr086-phase0	vs16-textboxes	13	vs16-13	12	text box in a v:oval	v:oval fillcolor="#FFFF99" strokecolor="red" strokeweight="2pt" with a v:textbox
+cr086-phase0	vs16-textboxes	14	vs16-14	12	text box (spt 202) with w10 borders: a 4pt red top (does Word draw them over the stroke?)	v:shape type="#_x0000_t202" fillcolor="#FFFF99" strokecolor="red" strokeweight="2pt" with a v:textbox
+cr086-phase0	vs16-textboxes	15	vs16-15	12	text box (spt 202) with a shadow	v:shape type="#_x0000_t202" fillcolor="#FFFF99" strokecolor="red" strokeweight="2pt" with a v:textbox
+cr086-phase0	vs16-textboxes	16	vs16-16	12	a picture (spt 75), no stroke (Word's form)	v:shape type="#_x0000_t75"
+cr086-phase0	vs16-textboxes	17	vs16-17	12	a picture (spt 75), stroked="t" strokecolor red 3pt (its frame)	v:shape type="#_x0000_t75" stroked="t" strokecolor="red" strokeweight="3pt"
+cr086-phase0	vs16-textboxes	18	vs16-18	12	a picture (spt 75), strokecolor red only (stroked stays the shapetype's "f"?)	v:shape type="#_x0000_t75" strokecolor="red" strokeweight="3pt"
+cr086-phase0	vs16-textboxes	19	vs16-19	12	a picture (spt 75), v:stroke dashed red 3pt	v:shape type="#_x0000_t75" stroked="t" strokecolor="red" strokeweight="3pt"
+cr086-phase0	vs16-textboxes	20	vs16-20	12	a picture (spt 75), filled="t" fillcolor yellow (under a picture with no alpha: unseen?)	v:shape type="#_x0000_t75" filled="t" fillcolor="yellow"
+cr086-phase0	vs17-rules	1	vs17-01	12	Word's standard horizontal line (o:hrstd, centred, grey)	v:rect style="width:0;height:1.5pt" o:hralign="center" o:hrstd="t" o:hr="t" fillcolor="#a0a0a0" stroked="f"
+cr086-phase0	vs17-rules	2	vs17-02	12	o:hrpct="500" (50%), centred	v:rect style="width:0;height:1.5pt" o:hrpct="500" o:hralign="center" o:hr="t" fillcolor="#a0a0a0" stroked="f"
+cr086-phase0	vs17-rules	3	vs17-03	12	o:hrpct="500", left	v:rect style="width:0;height:1.5pt" o:hrpct="500" o:hralign="left" o:hr="t" fillcolor="#a0a0a0" stroked="f"
+cr086-phase0	vs17-rules	4	vs17-04	12	o:hrpct="500", right	v:rect style="width:0;height:1.5pt" o:hrpct="500" o:hralign="right" o:hr="t" fillcolor="#a0a0a0" stroked="f"
+cr086-phase0	vs17-rules	5	vs17-05	12	o:hrpct="1000" (100%)	v:rect style="width:0;height:1.5pt" o:hrpct="1000" o:hralign="center" o:hr="t" fillcolor="#a0a0a0" stroked="f"
+cr086-phase0	vs17-rules	6	vs17-06	12	o:hrpct="0" (0: the column?)	v:rect style="width:0;height:1.5pt" o:hrpct="0" o:hralign="center" o:hr="t" fillcolor="#a0a0a0" stroked="f"
+cr086-phase0	vs17-rules	7	vs17-07	12	o:hrpct="333", width:200pt given too (which wins)	v:rect style="width:200pt;height:1.5pt" o:hrpct="333" o:hralign="center" o:hr="t" fillcolor="#a0a0a0" stroked="f"
+cr086-phase0	vs17-rules	8	vs17-08	12	height 4pt, red, o:hrnoshade	v:rect style="width:0;height:4pt" o:hralign="center" o:hrstd="t" o:hrnoshade="t" o:hr="t" fillcolor="red" stroked="f"
+cr086-phase0	vs17-rules	9	vs17-09	12	height 4pt, red, shaded (o:hrnoshade absent)	v:rect style="width:0;height:4pt" o:hralign="center" o:hrstd="t" o:hr="t" fillcolor="red" stroked="f"
+cr086-phase0	vs17-rules	10	vs17-10	12	height 10pt, o:hrstd="f", no fillcolor	v:rect style="width:0;height:10pt" o:hralign="center" o:hrstd="f" o:hr="t" stroked="f"
+cr086-phase0	vs17-rules	11	vs17-11	12	o:hrstd="t" with o:hrnoshade="t" and no fillcolor	v:rect style="width:0;height:3pt" o:hralign="center" o:hrstd="t" o:hrnoshade="t" o:hr="t" stroked="f"
+cr086-phase0	vs17-rules	12	vs17-12	12	stroked (no stroked="f"), 4pt	v:rect style="width:0;height:4pt" o:hralign="center" o:hrstd="t" o:hr="t" fillcolor="#a0a0a0"
+cr086-phase0	vs17-rules	13	vs17-13	12	in a table cell	v:rect style="width:0;height:1.5pt" o:hralign="center" o:hrstd="t" o:hr="t" fillcolor="#a0a0a0" stroked="f" in a table cell
+cr086-phase0	vs17-rules	14	vs17-14	12	width:200pt with no o:hrpct (the style's width)	v:rect style="width:200pt;height:1.5pt" o:hralign="center" o:hr="t" fillcolor="#a0a0a0" stroked="f"
+cr086-phase0	vs18-groups	1	vs18-01	12	a group: a rectangle at (100, 100) 400 by 300 and an oval at (500, 100) 400 by 300, in 1000 by 500	v:group coordsize 1000,500 coordorigin 0,0
+cr086-phase0	vs18-groups	2	vs18-02	12	coordorigin 1000,1000: the rectangle at (1100, 1100)	v:group coordsize 1000,500 coordorigin 1000,1000
+cr086-phase0	vs18-groups	3	vs18-03	12	coordsize 2000,500 (members stretched across)	v:group coordsize 2000,500 coordorigin 0,0
+cr086-phase0	vs18-groups	4	vs18-04	12	a line and a roundrect in a group	v:group coordsize 1000,500 coordorigin 0,0
+cr086-phase0	vs18-groups	5	vs18-05	12	a child turned 30 in the group	v:group coordsize 1000,500 coordorigin 0,0
+cr086-phase0	vs18-groups	6	vs18-06	12	the group turned 30	v:group coordsize 1000,500 coordorigin 0,0
+cr086-phase0	vs18-groups	7	vs18-07	12	the group flip:x (a triangle path child shows it)	v:group coordsize 1000,500 coordorigin 0,0
+cr086-phase0	vs18-groups	8	vs18-08	12	fillcolor on the group, none on the members (inherited?)	v:group coordsize 1000,500 coordorigin 0,0 fillcolor="red"
+cr086-phase0	vs18-groups	9	vs18-09	12	two levels: an inner group (500, 0) 500 by 500 of 100s, a rectangle (10, 10) 80 by 40 in it	v:group coordsize 1000,500 coordorigin 0,0
+cr086-phase0	vs18-groups	10	vs18-10	12	a group in a w:object	v:group coordsize 1000,500 coordorigin 0,0
+cr086-phase0	vs18-groups	11	vs18-11	12	a text box (spt 202) in a group	v:group coordsize 1000,500 coordorigin 0,0
+cr086-phase0	vs19-placement	1	vs19-01	12	inline (no position): text before and after	v:rect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs19-placement	2	vs19-02	12	an inline v:oval	v:oval fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs19-placement	3	vs19-03	12	anchored to the margin at 108, 180 (the page's 180, 252)	v:rect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs19-placement	4	vs19-04	12	anchored to the column and the paragraph (text) at 36, 20	v:rect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs19-placement	5	vs19-05	12	behind the body text (z-index negative), silver	v:rect fillcolor="silver" stroked="f"
+cr086-phase0	vs19-placement	6	vs19-06	12	in front of the body text, silver	v:rect fillcolor="silver" stroked="f"
+cr086-phase0	vs19-placement	7	vs19-07	12	wrapped square, body text round it	v:rect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs19-placement	8	vs19-08	12	a rectangle turned 30	v:rect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs19-placement	9	vs19-09	12	a rectangle turned 90	v:rect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs19-placement	10	vs19-10	12	a right triangle flip:x	v:shape coordsize="21600,21600" path="m0,21600l0,0,21600,21600xe" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs19-placement	11	vs19-11	12	a right triangle flip:y	v:shape coordsize="21600,21600" path="m0,21600l0,0,21600,21600xe" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs19-placement	12	vs19-12	12	a right triangle flip:x y	v:shape coordsize="21600,21600" path="m0,21600l0,0,21600,21600xe" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs19-placement	13	vs19-13	12	a right triangle turned 30 and flip:x	v:shape coordsize="21600,21600" path="m0,21600l0,0,21600,21600xe" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs19-placement	14	vs19-14	12	an oval turned 45	v:oval fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs19-placement	15	vs19-15	12	a line turned 30 (rotation on a v:line)	v:line from="180pt,252pt" to="324pt,252pt" strokeweight="2pt"
+cr086-phase0	vs19-placement	16	vs19-16	12	in a table cell, 10 and 10 from the cell (o:allowincell default)	v:rect 72x36pt at (10, 10) relative to text, in a cell
+cr086-phase0	vs20-misc	1	vs20-01	12	a host control (spt 201) with a picture, no control part	v:shape type="#_x0000_t201"
+cr086-phase0	vs20-misc	2	vs20-02	12	a host control (spt 201) with no picture	v:shape type="#_x0000_t201"
+cr086-phase0	vs20-misc	3	vs20-03	12	a host control (spt 201) with no picture, filled and stroked	v:shape type="#_x0000_t201" filled="t" stroked="t" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs20-misc	4	vs20-04	12	o:ink holding no data (an ink shape's shell)	v:shape coordsize="21600,21600" path="m0,0l21600,21600e" fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs21-mode15	1	vs21-01	15	v:rect 144 by 72 pt, filled and stroked, in a mode-15 document	v:rect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs21-mode15	2	vs21-02	15	v:oval 144 by 72 pt, filled and stroked, in a mode-15 document	v:oval fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs21-mode15	3	vs21-03	15	v:roundrect arcsize absent (VML default .2), in a mode-15 document	v:roundrect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs21-mode15	4	vs21-04	15	v:line top left to bottom right, in a mode-15 document	v:line from="180pt,252pt" to="324pt,324pt"
+cr086-phase0	vs21-mode15	5	vs21-05	15	v:polyline open zigzag, filled="f", in a mode-15 document	v:polyline points="180pt,324pt,216pt,252pt,252pt,324pt,288pt,252pt,324pt,324pt" filled="f" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs21-mode15	6	vs21-06	15	gradient red to blue, angle 45, in a mode-15 document	v:rect fillcolor="red" <v:fill color2="blue" angle="45" type="gradient"/>
+cr086-phase0	vs21-mode15	7	vs21-07	15	strokeweight="4px", in a mode-15 document	v:rect filled="f" strokeweight="4px"
+cr086-phase0	vs21-mode15	8	vs21-08	15	text box (spt 202) yellow, red 2pt, in a mode-15 document	v:shape type="#_x0000_t202" fillcolor="#FFFF99" strokecolor="red" strokeweight="2pt" with a v:textbox
+cr086-phase0	vs22-header	1	vs22-01	12	a rectangle in the header, positioned on the page	in the header: v:rect fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1pt"
+cr086-phase0	vs22-header	2	vs22-02	12	an oval in the header, behind the text, silver	in the header: v:oval fillcolor="silver" stroked="f"
+cr086-phase0	vs22-header	3	vs22-03	12	a text box (spt 202) in the header	in the header: v:shape type="#_x0000_t202" fillcolor="#FFFF99" strokecolor="red" strokeweight="2pt"

@@ -322,6 +322,31 @@ oracle.
   - **Findings** in `CR-086-notes/phase0-findings.md`, with a §5 of what they change in phases 1 to 4, for Jason.
   - **Gate:** probes and Word's PDFs on the share, the numbers committed; the harvested definitions committed with
     their provenance comment, as `word-wordart-shapetypes.xml` has one.
+  - **As built, round 1** (2026-11-16, Jason: "do CR-086 phase 0"): `CR-086-notes/build_vml_shapes.py` (on CR-083's
+    `build_vml.py` packages), `probes.tsv`; set `cr086-phase0`, 13 files, 303 probes, staged and ordered through the
+    portfolio: vs10 the preset elements (40; `v:line`, `v:polyline` and `v:curve` in the page-points form and the
+    margin form, since which one Word writes is the harvest's to show), vs11 paths (33), vs12 D2's question, a type
+    `#_x0000_tNNN` with no shapetype in the package for 12 built-in numbers and 9999 (20), vs13 fills (40), vs14
+    strokes (79), vs15 shadows (15), vs16 text boxes and picture frames (20), vs17 horizontal rules (14), vs18 groups
+    (11), vs19 placement (16), vs20 host control and ink (4), vs21 eight in mode 15, vs22 three in a header. All pass
+    CR-083's `check_wordart.py` (ECMA transitional and VML schemas; `v:arc` takes `startAngle`/`endAngle`, camel case,
+    as the schema and docx4j's `CTArc` have them). `CR-086-notes/read_vml_shapes.py` reads Word's PDFs into
+    `phase0-word.json` and `.tsv` through CR-080's `read_shapes.py`, in the frame at (180, 252). The harvest
+    (`legacy-shapes`: every `MsoAutoShapeType` in modes 12 and 15, lines, connectors, freeforms, a text box, a
+    picture, a canvas, a group, a horizontal line) is asked of the Word VM session through the portfolio, with the
+    survey's VML pass (c); round 2 (each harvested type at its defaults and with its adjust values moved, connectors)
+    is built from it.
+  - **Ran** (2026-11-16): cr086-phase0 stopped at vs11-paths (Word's SaveAs opened Save As: one of vs11-28 to -33
+    stops Word saving a docx); cr086-phase0b, on the bridge that answers that dialog with Cancel and still makes the
+    PDF, ran the rest, all silent. The harvest (cr086-phase0a, `legacy-shapes`) ran clean: `harvest_shapes.py` gives
+    `CR-086-notes/shapetypes-word.xml`, 140 types, and `harvest-word.tsv`. Round 1's findings are in
+    `CR-086-notes/phase0-findings.md`: among them, Word draws an undefined `#_x0000_tNNN` by its built-in definition for
+    every number probed (D2 (a) for the whole range), and a bare `strokeweight` is EMU (D11 settled). Round 2,
+    cr086-phase0d (407 probes: every harvested type with no shapetype and with its adjust values moved, connectors,
+    the open questions), ran the same day: Word's built-in definition of every harvested type is the one it writes
+    (D2 (a) type by type), the default `coordsize` is 1000 for a typeless shape's own path and 21,600 otherwise, a bare
+    length is EMU in a stroke weight and pixels in `style`, and Word can't save a docx holding a shape with both its
+    own path and a type (findings section 7). Phase 0 waits only on the survey's VML pass (c).
 - **Phase 1, the geometry.**
   - `VmlShapes.resolve` for every `VmlAllShapeAttributes` element; the preset elements' paths; Word's built-in
     definitions for every harvested type (D2); a shape with no geometry reported.
