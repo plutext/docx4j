@@ -95,6 +95,9 @@ public final class WordArtRenderer {
 
 	private static final String SVG_NS = "http://www.w3.org/2000/svg";
 
+	/** FOP's extension namespace, which the fork's {@code fox:gsub-features} on SVG text is in (fop/CR-047) */
+	private static final String FOX_NS = org.docx4j.fonts.RunFontSelector.FOX_NS;
+
 	/** AWT's logical families: a font made of a face with no file is one of them */
 	private static final java.util.Set<String> LOGICAL = new java.util.HashSet<String>(java.util.Arrays.asList("Dialog", "DialogInput",
 			"SansSerif", "Serif", "Monospaced"));
@@ -180,9 +183,23 @@ public final class WordArtRenderer {
 		 * as a chart's.
 		 */
 		public Document toSvg() {
+			return toSvg(false);
+		}
+
+		/**
+		 * As {@link #toSvg()}, each text element carrying its run's w14:ligatures as {@code fox:gsub-features} where
+		 * {@code gsubFeatures} is true: for an FO renderer that reads it on SVG text (fork fop/CR-047, capability
+		 * svg-gsub-features), which otherwise applies the font's standard ligatures to all SVG text. The value is the FO
+		 * output's for a run's inline ({@link org.docx4j.fonts.RunFontSelector#gsubFeaturesDelta}): {@code -liga} (with
+		 * {@code -ccmp} where the text takes no composition) where the run asks for no standard ligatures, none where it
+		 * asks for them.
+		 *
+		 * @since 17.3.7
+		 */
+		public Document toSvg(boolean gsubFeatures) {
 			Document doc = SvgWriter.toSvg(drawing, bounds);
 			Element root = doc.getDocumentElement();
-			for (Span s : spans) root.appendChild(s.element(doc));
+			for (Span s : spans) root.appendChild(s.element(doc, gsubFeatures));
 			if (over != null && !over.getItems().isEmpty()) {
 				Element top = SvgWriter.toSvg(over, bounds).getDocumentElement();
 				for (org.w3c.dom.Node n = top.getFirstChild(); n != null; n = n.getNextSibling()) {
@@ -206,8 +223,10 @@ public final class WordArtRenderer {
 		/** null: invisible */
 		Color fill;
 		AffineTransform transform;
+		/** its run's {@code fox:gsub-features} value ({@link #gsubFeatures(WordArtText.Run)}), or null */
+		String gsub;
 
-		Element element(Document doc) {
+		Element element(Document doc, boolean gsubFeatures) {
 			Element t = doc.createElementNS(SVG_NS, "text");
 			StringBuilder x = new StringBuilder();
 			for (Double d : xs) x.append(x.length() == 0 ? "" : " ").append(num(d));
@@ -225,6 +244,7 @@ public final class WordArtRenderer {
 			}
 			t.setAttributeNS(null, "stroke", "none");
 			t.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
+			if (gsubFeatures && gsub != null) t.setAttributeNS(FOX_NS, "fox:gsub-features", gsub);
 			if (transform != null && !transform.isIdentity()) {
 				double[] m = new double[6];
 				transform.getMatrix(m);
@@ -234,6 +254,17 @@ public final class WordArtRenderer {
 			t.setTextContent(text.toString());
 			return t;
 		}
+	}
+
+	/**
+	 * The {@code fox:gsub-features} value for a run's SVG text: the FO output's for its inline, from its effective
+	 * w14:ligatures and its text ({@link org.docx4j.fonts.RunFontSelector#gsubFeaturesDelta}). A run with no properties
+	 * (VML WordArt's) asks for none, Word's default.
+	 */
+	static String gsubFeatures(WordArtText.Run run) {
+		org.docx4j.wml.RPr rPr = run.getRPr();
+		org.docx4j.w14.STLigatures val = rPr == null || rPr.getLigatures() == null ? null : rPr.getLigatures().getVal();
+		return org.docx4j.fonts.RunFontSelector.gsubFeaturesDelta(val, run.getText());
 	}
 
 	/**
@@ -1087,6 +1118,7 @@ public final class WordArtRenderer {
 	 */
 	private static void text(Layout layout, boolean warped, Map<Glyph, double[]> followed, ThemeColors theme, AffineTransform turn,
 			List<Span> spans, boolean whole, java.util.Set<WordArtText.Run> invisible) {
+		Map<WordArtText.Run, String> gsub = new HashMap<WordArtText.Run, String>();
 		for (Line l : layout.lines) {
 			Span span = null;
 			for (Glyph g : l.glyphs) {
@@ -1104,6 +1136,7 @@ public final class WordArtRenderer {
 					Span one = new Span();
 					one.font = g.font;
 					one.face = g.run.getFace();
+					one.gsub = gsub.computeIfAbsent(g.run, WordArtRenderer::gsubFeatures);
 					one.size = g.font.getSize2D() * f[0];
 					one.fill = fill;
 					one.y = 0;
@@ -1118,9 +1151,11 @@ public final class WordArtRenderer {
 					continue;
 				}
 				double scale = 1, x = l.x0 + g.x, y = baseline(l, g);
+				String delta = gsub.computeIfAbsent(g.run, WordArtRenderer::gsubFeatures);
 				if (span == null || span.font != g.font || Math.abs(span.size - g.font.getSize2D()) > 1e-9
-						|| !same(span.fill, fill) || Math.abs(span.y - y) > 1e-6) {
+						|| !same(span.fill, fill) || Math.abs(span.y - y) > 1e-6 || !java.util.Objects.equals(span.gsub, delta)) {
 					span = new Span();
+					span.gsub = delta;
 					span.font = g.font;
 					span.face = g.run.getFace();
 					span.size = g.font.getSize2D() * scale;

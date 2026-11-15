@@ -142,7 +142,7 @@ final class FOShapes {
 		if (drawn.getText() != null && !drawn.getText().isEmpty()) {
 			ifo.setAttributeNS("http://xmlgraphics.apache.org/fop/extensions", "fox:alt-text", drawn.getText());
 		}
-		ifo.appendChild(doc.importNode(drawn.toSvg().getDocumentElement(), true));
+		ifo.appendChild(doc.importNode(drawn.toSvg(FOConversionContext.svgGsubFeatures()).getDocumentElement(), true));
 		block.appendChild(ifo);
 		abs.appendChild(block);
 		container.insertBefore(abs, container.getFirstChild());
@@ -213,7 +213,7 @@ final class FOShapes {
 				if (drawn.getText() != null && !drawn.getText().isEmpty()) {
 					ifo.setAttributeNS("http://xmlgraphics.apache.org/fop/extensions", "fox:alt-text", drawn.getText());
 				}
-				ifo.appendChild(doc.importNode(drawn.toSvg().getDocumentElement(), true));
+				ifo.appendChild(doc.importNode(drawn.toSvg(FOConversionContext.svgGsubFeatures()).getDocumentElement(), true));
 				frag.appendChild(ifo);
 			}
 			return frag;

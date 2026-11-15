@@ -236,6 +236,22 @@ public class FOConversionContext extends AbstractWmlConversionContext {
 		if ("false".equalsIgnoreCase(p)) return false;
 		return FopCapabilities.has(FopCapabilities.Capability.GSUB_FEATURES);
 	}
+
+	/**
+	 * Whether to write Word's ligature setting as {@code fox:gsub-features} on the SVG text docx4j writes (WordArt):
+	 * when the FO renderer has the SVG hook (fork fop/CR-047, {@code svg-gsub-features}), unless
+	 * docx4j.convert.out.fo.gsubFeatures says otherwise, as for {@link #gsubFeatures()}; never where
+	 * docx4j.convert.out.fo.ligatures=true, which applies the font's features to everything, as on a body run.
+	 *
+	 * @since 17.3.7
+	 */
+	static boolean svgGsubFeatures() {
+		if (org.docx4j.Docx4jProperties.getProperty("docx4j.convert.out.fo.ligatures", false)) return false;
+		String p = org.docx4j.Docx4jProperties.getProperty("docx4j.convert.out.fo.gsubFeatures");
+		if ("true".equalsIgnoreCase(p)) return true;
+		if ("false".equalsIgnoreCase(p)) return false;
+		return FopCapabilities.has(FopCapabilities.Capability.SVG_GSUB_FEATURES);
+	}
 	
 	
 	protected FORenderer initializeFoRenderer(FOSettings settings) {

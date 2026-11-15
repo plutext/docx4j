@@ -460,6 +460,27 @@ public class RunFontSelector {
     }
 
     /**
+     * The {@code fox:gsub-features} value for a span of text in a run of this w14:ligatures,
+     * as the FO output writes it on a run's inline: {@link #ligatureDelta}, for the scripts it
+     * is written for, with {@code -ccmp} where the text takes no composition.  For text
+     * docx4j writes outside the FO's inlines, which the FO renderer shapes all the same: SVG
+     * text, where the renderer reads the attribute on {@code text} and {@code tspan} (fork
+     * fop/CR-047, capability svg-gsub-features).
+     *
+     * @param val the run's effective w14:ligatures value, null where none is stated
+     * @param text the span's text
+     * @return the delta, or null where none is to be written
+     * @since 17.3.7
+     */
+    public static String gsubFeaturesDelta(org.docx4j.w14.STLigatures val, CharSequence text) {
+    	String delta = ligatureDelta(val);
+    	if (delta==null || text==null || text.length()==0) return null;
+    	int[] cps = text.codePoints().toArray();
+    	if (!gsubFeaturesScripts(cps)) return null;
+    	return noComposition(cps) ? delta + " -ccmp" : delta;
+    }
+
+    /**
      * Whether this span's text takes no glyph composition: Latin, Greek and Cyrillic (and
      * common characters) holding no combining mark of its own, in a run which asks for no
      * ligatures.  Word applies no {@code ccmp} to such text, and FOP does: Cambria's

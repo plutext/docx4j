@@ -41,7 +41,13 @@ Changes in Version 17.3.7
 - Beside such a picture, a paragraph's leading tab is measured from the margin, its stops under the picture skipped, as Word measures it, on a renderer with the fork's `fixed-tab-beside-obstacle` (CR-032).
 - 3-D drawings are drawn with Word's geometry: its 62 cameras, bevels, extrusion, contour and depth, on pictures and shapes, their shadows, glows and reflections in their plane; shaded as Word shades them: all 27 light rigs, their directions and rotations, and every material but legacyWireframe, clear and translucentPowder among them; legacyWireframe is approximated and reported (CR-081; needs docx4j-chart-render).
 - A picture's colour adjustments are drawn as Word draws them: Recolor, brightness and contrast, transparency, Set Transparent Color and the rest of `a:blip`'s effects, and a VML picture's; an adjusted metafile is drawn as a 200 dpi picture, as Word draws it. `hsl` and `blur`, which Word draws black or not at all, follow the standard; what isn't drawn as Word draws it is logged (`render.picture.*`) (CR-084).
-- What isn't drawn as Word draws it is logged with a code (`render.effect.*`), in PDF and HTML, now also a picture's colour adjustments where they aren't drawn (`blip_recolour`) and a metafile picture's frame and effects (`metafile`) (CR-081).
+- WordArt is drawn: its box sized to its text as Word sizes it, its warp (every `a:prstTxWarp` preset, Follow Path among them), its glyphs' outline and solid or gradient fill, as glyph paths over invisible text that stays searchable (CR-083; needs docx4j-chart-render).
+- WordArt's shadow, glow and reflection are drawn, with the room Word gives them; 3-D WordArt is drawn under its camera and light rig, shaded as 3-D shapes are (CR-083).
+- VML WordArt (`v:textpath`) is drawn from its shapetype's path and formulas, with its fill, line and shadow; where the package doesn't define its shapetype, Word's own is used (CR-083).
+- A shape or picture placed against the margin (a watermark, say) is placed against the body as laid out, below a header that overflows the margin, as Word places it, on a renderer with the fork's `margin-y` (2.12-docx4j.2) (CR-083).
+- Text effects on body text are drawn: a run's outline, gradient fill, shadow, glow and reflection, on a renderer with the fork's `text-effects` (2.12-docx4j.2); elsewhere a solid `w14:textFill` is the run's colour, drawn opaque, and the rest is reported (CR-083; needs docx4j-chart-render).
+- WordArt's text takes its run's ligature setting (`w14:ligatures`) as body text does, on a renderer with the fork's `svg-gsub-features` (2.12-docx4j.2): a run that asks for none gets none, where FOP had applied the font's ligatures to all SVG text (fop/CR-047).
+- What isn't drawn as Word draws it is logged with a code (`render.effect.*`), in PDF and HTML, now also a picture's colour adjustments where they aren't drawn (`blip_recolour`) and a metafile picture's frame and effects (`metafile`) (CR-081); WordArt's with `render.wordart.*`, a face with no font file the commonest (CR-083).
 
 - The paragraphs in a bordered or shaded group no longer take the first one's bold, colour or alignment, and an empty `w:pBdr` (ONLYOFFICE writes one in every style) makes no group: a contract's clauses had come out in a heading's bold blue.
 - In a table cell, a paragraph after the list or table the cell opens with keeps its auto spacing before; it had been taken for the cell's first.
@@ -54,11 +60,17 @@ Changes in Version 17.3.7
 - A shape's effects are drawn in its SVG, as in the PDF (CR-081).
 - 3-D pictures and shapes are drawn in their SVG, as in the PDF (CR-081).
 - A picture's colour adjustments are drawn, as in the PDF; a picture without any is written as stored (CR-084).
+- WordArt is drawn in an inline SVG, as in the PDF (CR-083).
+- A body run's text effects are written in CSS: its solid or gradient fill, its outline (`-webkit-text-stroke`), its shadow and glow (`text-shadow`); what CSS can't carry is reported (CR-083).
 
 ### Shapes
 - `org.docx4j.model.shapes.ShapeGeometry` evaluates a shape's preset or custom geometry as Word does (Apache POI's geometry engine, repackaged).
 - `org.docx4j.model.shapes.ShapeDrawer` draws a shape, group or canvas to SVG where docx4j-chart-render (which provides it) is on the classpath; `ShapeText` gives where Word sets a shape's text.
 - `ShapeDrawer.drawPicture` and docx4j-chart-render's `Effects` draw a picture's frame and DrawingML effects as Word does; `docx4j.convert.out.effects.pixelsPerPoint` bounds their resolution.
+- `VmlShapes` resolves a VML shape's shapetype as Word does, `VmlGeometry` evaluates its path and formulas, and `WordArtText` lays out WordArt's text (CR-083).
+
+### Reading documents
+- A SmartArt's drawing part reads as its drawing. **API change:** `DiagramDrawingPart` is now `JaxbDmlPart<CTDrawing>` (`org.docx4j.dml.diagram2008`); its `getJaxbElement()` had thrown `ClassCastException` (CR-082).
 
 ### Text extraction
 - A numbered paragraph read without a numbering part in the package raises `part.absent` (REQ-801, WD 0.76).

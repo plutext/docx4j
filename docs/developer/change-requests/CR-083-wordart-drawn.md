@@ -1,6 +1,7 @@
 # CR-083: WordArt drawn - text warps (`a:prstTxWarp`), text outlines, fills, shadows and glows, and VML WordArt
 
-Status: ACCEPTED 2026-11-12 (Jason: "do CR-083 phases 1 and 2", after D1 to D11 were decided). Proposed 2026-11-09,
+Status: COMPLETE 2026-11-15 (phase 8: Jason, "do phase 8, the CHANGELOG; nothing needed in Getting Started"). ACCEPTED
+2026-11-12 (Jason: "do CR-083 phases 1 and 2", after D1 to D11 were decided). Proposed 2026-11-09,
 drafted on Jason's request (the four CRs of 2026-11-09; see CR-080's Status). Phase 0 run and read 2026-11-12
 (073bce285); D1 to D11 decided the same day (§8): D2, D3, D5, D6 and D10 from its findings, the rest as recommended.
 Phases 1 and 2 built 2026-11-12 (`CR-083-notes/phase1-2-findings.md`): WordArt laid out, sized, warped and
@@ -154,6 +155,7 @@ for whatever the probe shows").
 Phase 7b's round read the same day: Word draws an undefined `#_x0000_tNNN` as its built-in type. D33 decided and built
 (Jason: "ship the harvested definitions as D33 (a) proposes"): Word's 40 WordArt shapetypes shipped as a resource; gate
 b507 0 movers. Phase 7b closed the same day (Jason: "close 7b, commit, then Order a fix CR for Word's defaults").
+Phase 8 done the same day: the CHANGELOG's 17.3.7 entries; Getting Started needs nothing (Jason). CR-083 is complete.
 Phases 1 and 2 reviewed by another Claude Fable 5.1 session the same day and its nine findings fixed (Jason: "fix all 9 as
 suggested"; phase 1-2 findings §8): decorations drawn, a warp's points capped, empty paragraphs, gate b468 0 movers.
 Needs CR-080 phase 1 (the geometry engine evaluates the warp presets), and CR-081 phase 1
@@ -1012,6 +1014,9 @@ catalogue (through the portfolio).
     D32 stays while docx4j-export-fo builds against released FOP. Word's defaults where a package states none (phase 7
     findings §9) go to a CR of their own.
 - **Phase 8, CHANGELOG, Getting Started.**
+  - **Done** 2026-11-15 (Jason: "do phase 8, the CHANGELOG; nothing needed in Getting Started"): eight entries in
+    17.3.7's PDF output, HTML output and Shapes sections, and the PDF's report-codes entry extended for
+    `render.wordart.*`. Getting Started is unchanged.
 
 ## 7. Risks
 
@@ -1357,6 +1362,25 @@ without formally deciding D25-D30!"):
 
 `w14:ligatures`, `w14:numForm`, `w14:numSpacing`, `w14:stylisticSets` and `w14:cntxtAlts`, which are OpenType
 features, not effects; pptx text warps (pptx4j could use the same code later); PowerPoint's transform on autofit text.
+
+**`w14:ligatures` since 2026-11-16** (Jason: "do the docx4j side of CR-047"; fork fop/CR-047 §3.3):
+- **Why:** FOP applied the font's standard ligatures to all SVG text, so WordArt in a run that asks for none was
+  drawn with them, and before fop/CR-047's part A a ligature in SVG text garbled the font's whole text layer,
+  body text included (Enterprise CR-001 §6.6 item 75).
+- **What:** each SVG `text` WordArt writes carries its run's effective `w14:ligatures` as `fox:gsub-features`,
+  the value the FO output writes on the run's inline (`RunFontSelector.gsubFeaturesDelta`: `-liga`, with `-ccmp`
+  where the text takes no composition; none where the run asks for the standard ligatures, or the script isn't one
+  the subtraction is written for). Runs that differ are separate text elements. `WordArtRenderer.Drawn.toSvg(boolean)`;
+  the HTML output's SVG is as before.
+- **Gate:** written where the renderer has `svg-gsub-features` (`FopCapabilities.Capability.SVG_GSUB_FEATURES`, the
+  fork's 2.12-docx4j.2), unless `docx4j.convert.out.fo.gsubFeatures` forces it either way; never under
+  `docx4j.convert.out.fo.ligatures=true`.
+- **Tests:** chart-render's `WordArtLigaturesTest` (5) and export-fo-tests' `WordArtLigaturesFoTest` (5, both
+  routes). On r91 the PDF test reads "office reflection" as single letters in the body text's subset font; with the
+  attribute off, FOP draws "ffi", "fl" and "ti" as one glyph each.
+- **Not done, unmeasured:** a run Word draws as outlines (warped, outlined, a gradient) takes its glyphs from AWT,
+  whose layout applies no standard ligature. So such a run that asks for ligatures is drawn without them. Whether
+  Word ligates WordArt as it ligates body text is unmeasured.
 
 ## 10. Hand-offs
 

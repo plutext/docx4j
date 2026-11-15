@@ -253,7 +253,14 @@ public final class FopCapabilities {
 		 *  margin, bottom: the footer's past the bottom one, center: half the two). Word positions a shape relative to the
 		 *  margin against the body as laid out (cr083-phase4b-margin, CR-083-notes/phase4-findings.md section 11).
 		 *  Without it the top is the stated margins', as before.  @since 17.3.7 */
-		MARGIN_Y("margin-y");
+		MARGIN_Y("margin-y"),
+		/** {@code fox:gsub-features} on SVG {@code text}, {@code tspan} or an ancestor, nearest wins, an empty value
+		 *  ending the walk (fork fop/CR-047 part B): the FO hook's delta, for SVG text in a FOP font, so WordArt's text
+		 *  takes its run's w14:ligatures as body text does ({@link FOShapes}).  The renderer that has it also has part A,
+		 *  the two shipping in one change: SVG text after a ligature publishes its letters to ToUnicode, and so does the
+		 *  FO text in the same font.  PDF and PostScript output only: the Java2D and AFP font wrappers drop the delta, as
+		 *  they drop the FO hook's.  @since 17.3.7 */
+		SVG_GSUB_FEATURES("svg-gsub-features");
 
 		private final String key;
 
