@@ -604,15 +604,16 @@ public final class WordArtText {
 	}
 
 	/**
-	 * Whether the body says its text is flat ({@code a:flatTx}): Word draws the runs' {@code w14:props3d} not at all, the
+	 * Whether the body says its text is flat ({@code a:flatTx}) under its scene: Word draws the runs' 3-D not at all, the
 	 * text flat and unturned under the body's camera (round cr083-phase6, wa70-12: a run's bevel under isometricLeftDown,
-	 * drawn as the glyphs' outlines in its fill)
+	 * drawn as the glyphs' outlines in its fill; cr083-phase6b, wa76-09, -11: a run's rig alone, a front scene). With no
+	 * {@code a:scene3d} it says nothing: the runs' 3-D is drawn as without it (wa76-08: a run's bevel, bevelled)
 	 *
 	 * @since 17.3.7
 	 */
 	public boolean isFlatText() {
 		CTTextBodyProperties b = shape == null ? null : shape.getBodyPr();
-		return b != null && b.getFlatTx() != null;
+		return b != null && b.getFlatTx() != null && b.getScene3D() != null;
 	}
 
 	/**

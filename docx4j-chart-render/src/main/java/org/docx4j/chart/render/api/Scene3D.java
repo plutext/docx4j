@@ -603,7 +603,14 @@ public final class Scene3D {
 				double[] n = cam.turnVector(-gxs, -gys, 1);
 				if (layered && n[2] < 0) continue;     // a translucent drawing's cap facing away isn't drawn
 				int colour = texel(tex, x, y, true);
-				if (rim > 0 && bevelH == 0 && contourColour != null && minDist(dist, inside, a, b, c, dd) < rim) colour = contourColour.getRGB();
+				boolean contour = rim > 0 && bevelH == 0 && contourColour != null && minDist(dist, inside, a, b, c, dd) < rim;
+				if (contour) colour = contourColour.getRGB();
+				// a glyph's contour is its colour, unlit (CR-083 phase 6, round cr083-phase6b: wa77-01, -05, -06, wb91-04, 98
+				// to 100% of Word's pixels exactly it); a shape's is lit (CR-081 phase 5b)
+				if (contour && part.exact) {
+					r.quad(pa[0], pa[1], za, pb[0], pb[1], zb, pd[0], pd[1], zd, pc[0], pc[1], zc, colour);
+					continue;
+				}
 				// a circle top bevel is lit as Word lights it: at its profile's cuts, the colour blended between them
 				// (phase 5b findings section 5)
 				double gl = Math.hypot(gxs, gys), dCell = meanInside(dist, inside, a, b, c, dd);
@@ -686,7 +693,7 @@ public final class Scene3D {
 		if (rim > 0) {
 			double zA = Math.min(z0 - bevelH, z0 - rim), zB = zA - depth;
 			int colour = contourColour != null ? contourColour.getRGB() : sideColour != null ? sideColour.getRGB() : 0xff808080;
-			contourRim(r, cam, light, rings(outline, 0.25), cx, cy, zA, zB, rim, colour);
+			contourRim(r, cam, part.exact ? null : light, rings(outline, 0.25), cx, cy, zA, zB, rim, colour);
 		}
 		// the effects' plane, behind its back
 		return z0 - bevelH - depth - backH - Math.max(0, 2 * rim - bevelH) - 0.02;
@@ -823,7 +830,8 @@ public final class Scene3D {
 	/**
 	 * The contour's rim: the outline swept, offset outwards along its normal by a profile from its front (on the outline,
 	 * at zA + rim) round a quarter circle to rim out at zA, straight to zB, and round a quarter circle back to the outline
-	 * at zB - rim; its corners rounded (the normal turned between a vertex's two segments).
+	 * at zB - rim; its corners rounded (the normal turned between a vertex's two segments). Unlit, its colour as it is,
+	 * where light is null (a glyph's).
 	 */
 	private static void contourRim(Raster r, Camera cam, Lighting light, List<double[]> segments, double cx, double cy, double zA,
 			double zB, double rim, int colour) {
@@ -861,7 +869,7 @@ public final class Scene3D {
 			for (int k = 0; k + 1 < prof.size(); k++) {
 				double[] p0 = prof.get(k), p1 = prof.get(k + 1);
 				double nzx = (a[2] + b[2]) / 2 * (p0[2] + p1[2]) / 2, nzy = (a[3] + b[3]) / 2 * (p0[2] + p1[2]) / 2, nzz = (p0[3] + p1[3]) / 2;
-				int shaded = shade(colour, cam.turnVector(nzx, nzy, nzz), light);
+				int shaded = light == null ? colour : shade(colour, cam.turnVector(nzx, nzy, nzz), light);
 				r.quad(a[0] + a[2] * p0[0] - cx, a[1] + a[3] * p0[0] - cy, p0[1], b[0] + b[2] * p0[0] - cx, b[1] + b[3] * p0[0] - cy, p0[1],
 						b[0] + b[2] * p1[0] - cx, b[1] + b[3] * p1[0] - cy, p1[1], a[0] + a[2] * p1[0] - cx, a[1] + a[3] * p1[0] - cy, p1[1], shaded);
 			}
@@ -1385,40 +1393,68 @@ public final class Scene3D {
 
 	/** The outline as segments {x1, y1, x2, y2, winding sign}, flattened to that many points */
 	static List<double[]> rings(Shape outline, double flatness) {
-		List<double[]> out = new ArrayList<double[]>();
 		PathIterator it = outline.getPathIterator(null, flatness);
+		// the flattened outline, under its own winding rule: which side of a segment is outside is asked of it, not of the
+		// outline, from whose curves a segment's middle is up to the flatness away
+		java.awt.geom.Path2D.Double flat = new java.awt.geom.Path2D.Double(it.getWindingRule());
 		double[] c = new double[6];
 		double sx = 0, sy = 0, lx = 0, ly = 0;
+		List<List<double[]>> subs = new ArrayList<List<double[]>>();
 		List<double[]> sub = new ArrayList<double[]>();
 		while (!it.isDone()) {
 			int t = it.currentSegment(c);
 			if (t == PathIterator.SEG_MOVETO) {
-				close(out, sub);
+				if (!sub.isEmpty()) subs.add(sub);
+				sub = new ArrayList<double[]>();
 				sx = lx = c[0];
 				sy = ly = c[1];
+				flat.moveTo(c[0], c[1]);
 			} else if (t == PathIterator.SEG_LINETO) {
 				sub.add(new double[] { lx, ly, c[0], c[1] });
 				lx = c[0];
 				ly = c[1];
+				flat.lineTo(c[0], c[1]);
 			} else if (t == PathIterator.SEG_CLOSE) {
 				if (lx != sx || ly != sy) sub.add(new double[] { lx, ly, sx, sy });
 				lx = sx;
 				ly = sy;
+				flat.closePath();
 			}
 			it.next();
 		}
-		close(out, sub);
+		if (!sub.isEmpty()) subs.add(sub);
+		List<double[]> out = new ArrayList<double[]>();
+		for (List<double[]> one : subs) close(out, one, flat);
 		return out;
 	}
 
-	/** A subpath's segments, with the sign that turns their left-hand normal outward (by its signed area) */
-	private static void close(List<double[]> out, List<double[]> sub) {
+	/**
+	 * A subpath's segments, with the sign that turns their left-hand normal outward from the outline: the side its longest
+	 * segment's middle has the (flattened) outline's outside on. A hole's (a glyph's counter's) outward is into the hole,
+	 * which its own signed area gets backwards (CR-083 phase 6: an o's inner wall lit as if it faced the other way, its
+	 * contour's rim under the face, wa77-01 to -03); by the signed area where neither side or both are outside.
+	 */
+	private static void close(List<double[]> out, List<double[]> sub, Shape flat) {
 		if (sub.isEmpty()) return;
 		double area = 0;
 		for (double[] s : sub) area += s[0] * s[3] - s[2] * s[1];
 		double sign = area >= 0 ? -1 : 1;    // y down: a positive signed area runs clockwise on the page
+		double[] longest = null;
+		double most = 0;
+		for (double[] s : sub) {
+			double len = Math.hypot(s[2] - s[0], s[3] - s[1]);
+			if (len > most) {
+				most = len;
+				longest = s;
+			}
+		}
+		if (longest != null) {
+			double mx = (longest[0] + longest[2]) / 2, my = (longest[1] + longest[3]) / 2;
+			double nx = -(longest[3] - longest[1]) / most, ny = (longest[2] - longest[0]) / most, e = Math.min(0.01, most / 4);
+			boolean left = flat.contains(mx + nx * e, my + ny * e), right = flat.contains(mx - nx * e, my - ny * e);
+			if (left != right) sign = left ? -1 : 1;
+		}
 		for (double[] s : sub) out.add(new double[] { s[0], s[1], s[2], s[3], sign });
-		sub.clear();
 	}
 
 	/** The Euclidean distance of each inside cell to the nearest outside one, in cells */

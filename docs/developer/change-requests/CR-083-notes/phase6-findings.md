@@ -10,8 +10,9 @@ This note holds what is known before the round (section 1), the design (section 
 (section 4), the steps (section 5), the design's review (section 6), whose 31 findings were all adopted (sections 1 to
 5 are as revised by it), step 1 built (section 7), which corrected section 2.1 once more, the round read (section 8),
 which corrected it again and found the bevel's shading on glyphs, and that reading's review by Fable and what followed
-(section 9: section 8's numbers are restated there, by a stricter measure). The decisions it proposes are D25 to D30 in
-the CR (§8).
+(section 9: section 8's numbers are restated there, by a stricter measure), and the second round, cr083-phase6b, read
+(section 10), reviewed and the third round staged (sections 10.4 and 10.5), and the third round read (section 11). The
+decisions it proposes are D25 to D30 in the CR (§8).
 
 ## 1. What is known before the round (2026-11-14)
 
@@ -714,3 +715,317 @@ Still for phase 7 or 8, untouched here:
 - Follow Path under a camera (wa72-15: the counters' inner walls);
 - a shape's own 3-D carrying its text (wa73-18);
 - decorations under the body's scene.
+
+## 10. The second round read: cr083-phase6b (2026-11-15)
+
+The round ran on the VM on 15 November, 07:30 to 07:32 (Word 16.0.20326.20318; to-vm 299 and 300), after the commit
+b230d6211. It had 6 jobs and the controls `cr083r-mu-control-a` and `-b`, with no dialogs, problems or kills: 55 pages,
+one probe a page. docx4j's side was the committed code first, then this section's changes. The measures are section
+9.1's: the ink box unaligned; the colour aligned and fitted, at 95% coverage.
+
+### 10.1 What Word does
+
+| Probes | Word | Rule |
+|---|---|---|
+| wa74-02, -05 to -09, wb91-01 | harsh, soft, flood, balanced and threePt turned (lat 30), each on a face with 6 pt of depth: harsh 213/160, as docx4j's 212/160 | **every rig as CR-081 fitted it**, once the run has geometry (0.3 to 4.0/255) |
+| wa74-01, -04 | harsh on a face with no bevel or depth, with no props3d or Word's "no 3-D" props3d: 141/106 (0.553 of the fill) | **open**: a non-default rig lighting a face with no geometry is lit at 0.553 under harsh, where its model gives 0.831 (section 10.3) |
+| wa74-10, wb91-05 | threePt alone (6251's form), gold and the hyperlink's 0563C1: pictures at 255/200/0 and 5/102/200, 1.033 times the fill | **D30 as measured**: 7/255 on the default material too; docx4j keeps it text |
+| wa74-11 to -14 | the body's rig against a run's: under the body's front or turned threePt, a run's harsh rig is not used | the body's rig wins, as built (5.1 to 9.4) |
+| wa75-01 to -07, -11 | outlines of 1.5, 3 and 6 pt over the fill on 72 pt bold, with a bevel 7.5 to 9.0, with depth alone 3.0 to 3.1, hollow 4.4, no body scene 8.2 | the glyphs' outline the solid, the outline painted on its face within it: as built. wa73-02's 16.7 at 36 pt regular is that size's |
+| wa75-10 | a hollow text's gradient outline: the gradient spans the run's frame | as a fill's (now docx4j's: 18.3 to 10.6) |
+| wa76-01 | flipped across and turned 30 degrees: wa72-12's picture exactly | flipping across ignored, the turn after (as built) |
+| wa76-02, -03 | flipped down, and both ways: **the text turned a half turn in its plane before the camera**, its depth on the side the unflipped text's is | a half turn in the plane, not after (the committed code turned the picture after the camera: its shape right, its light from below, and no glyph's colour fitted, 55.3 unaligned; with the half turn in the plane 15.4, as the unflipped's 14.4. Corrected by section 10.4: this said 52.9, an intermediate build's) |
+| wa76-05, -06 | flat WordArt flipped across, and flipped and turned: **the text not mirrored**, turned as unflipped | **docx4j had mirrored flat WordArt's text** in a flipped box since phase 1 (DrawingML; VML's mirroring, phase 4, stands): now never mirrored, flipped down a half turn |
+| wa76-04 | flipped across, a run's bevel, no body scene: drawn flat (the glyphs' outlines in the fill, no bevel) | **a flipped box's runs' 3-D with no body scene isn't drawn** |
+| wa76-07 | flipped across, the body's front scene, a plain run beside a bevelled one: as unflipped | as built, with the text unmirrored |
+| wa76-08 | `a:flatTx` with no `a:scene3d`, a run's bevel: **bevelled**, as with no `a:flatTx` | `a:flatTx` says nothing without the body's scene (docx4j had dropped the bevel) |
+| wa76-09, -11 | `a:flatTx` under the camera with a run's harsh rig alone, and under a front scene with a bevel: flat | as built |
+| wa77-01 to -06 | a contour with 12 pt of depth, with a bevel, with both | drawn by CR-081's rim: shape within 0.12 to 0.22 pt aligned, but under the camera 1.25 pt off (wa77-02), colour 10.2 to 31.4 (**open**; section 10.4: the contour is unlit, 0.3 to 12.8) |
+| wa78-01, -06, -08 | a fill at 40% with depth, with a shadow, with no body scene: the picture at 0.60 | as built (the colour 0.8 from the front; 11.3 and 19.1) |
+| wa78-02, -03 | the same under isometricLeftDown: 0.60 | alpha as built; colour 19.3, 22.2 (**open**) |
+| wa78-04 | material clear under isometricLeftDown: Word's alpha 0.40, docx4j's 0.61 (its translucent face composited over the sides behind) | **open** (front, wa73-17, both 0.42) |
+| wa78-05 | a gradient with a stop at 60% transparency: Word's picture fades down the gradient, 0.82 to 0.56 over the glyphs | the picture at the gradient's opacity (now docx4j's, from the front: 0.62 for Word's 0.65; colour 26.3) |
+| wa78-07 | a transparent run beside an opaque one in one turned picture | drawn opaque (11.3); Word's per-run alpha unmeasured |
+
+### 10.2 What changed (uncommitted)
+
+- **`WordArtRenderer.draw`: Word's flip rule for DrawingML WordArt.** The text's turn is the box's, plus a half turn
+  when the box is flipped down; it is never mirrored. Under the body's camera, the half turn is the text's in its plane
+  (`wholeThreeD`'s `inPlane`: its glyphs, frames and effects turned before the camera), and the box's turn the
+  picture's after. A flipped box's runs' 3-D with no body scene is drawn flat.
+- **`WordArtText.isFlatText`** needs the body's `a:scene3d`.
+- **`WordArtRenderer.graded`:** a front picture of a run whose gradient has a transparent stop takes the gradient's
+  opacity across it, over the run's frame. This applies to front pictures, the whole picture from the front with one
+  run, and body text.
+- **`face3d`'s gradient** spans the run's frame.
+- **A light rig fixed to the page** under a turned box was tried and reverted. Turning the lights the other way about
+  the view made the turned boxes worse with either sign (wa72-12 14.2 to 28.2 and 30.0; wa76-02 79.4). Word turns the
+  lit picture, as built; wa72-12's 14.2 is the unturned box's 14.4.
+- **Tests:** `WordArtRendererTest` +3:
+  - flipped text isn't mirrored (across, down, both);
+  - a flipped box's bevel is flat with no body scene, and `a:flatTx` with no scene keeps it;
+  - a transparent gradient fades the picture.
+
+  chart-render 142, core-tests' `TextEffectPropertiesTest` 15, export-fo-tests' effect classes 19: all pass.
+- **Gate b500** (these bins on fork r89) against b496: **0 movers**, events equal, the probes' 324 the same, the
+  corpora's text-effect ids as before. Round one re-rendered with these changes is unchanged (42 of its 85 paired
+  pictures within 9/255, by `tally_3d.py`: section 10.4).
+- **Round two by the gate (section 8.5):**
+  - 25 of the 42 paired pictures within 9/255 and 27 within 10, by `tally_3d.py` (section 10.4; this said "19 of 36
+    lit pictures, 6 unlit", a hand count that left out every picture within 1/255 as unlit);
+  - the translucent ones by alpha (wa78: 0.60 for 0.60 but -04);
+  - placement within 0.62 pt but wa77-02 (1.25), wa78-04 (the 0.5-alpha ink box on a 0.40 picture) and wa78-05
+    (1.20, the same);
+  - wa74 and wa75's 72 pt bold at 0.61 to 0.62, as round one's.
+
+### 10.3 Open, for phase 7's list or a third round
+
+- **A non-default rig lighting a face with no geometry** (harsh 0.553; its lights by any half, or ambient and half the
+  diffuse, give 0.549, but threePt's own case is the full model's 1.033). Other rigs alone are unmeasured. docx4j
+  draws the full model: 41.7/255 on harsh. The third round's wa79 (section 10.5).
+- **The contour with geometry** (wa77): its place under the camera and its colour. Its colour is section 10.4's;
+  the walls between its rims are open (section 10.4, wa81).
+- **Translucency under a turned camera:** clear material's alpha (0.40 for 0.61), a transparent fill's colour (19 to
+  22; 15 to 18.5 after section 10.4), and runs of different alphas in one picture. Clear is the third round's wa82.
+- From section 8.4:
+  - the presets' shading tables on glyphs;
+  - small text;
+  - the turned frames' colour (14; 10.4 after section 10.4's counters);
+  - Follow Path under a camera (wa72-15 12.7, 10.7 after the counters);
+  - a shape's own 3-D carrying its text;
+  - decorations under the body's scene.
+
+### 10.4 The reading reviewed, and the fixes (2026-11-15)
+
+Jason: "have fable review", then "do the pre-commit fixes and stage the third round". A Claude Fable 5.1 subagent
+reviewed sections 10.1 to 10.3 and their code read-only, against Word's pictures. It confirmed the flip rule where
+measured (wa76-01 to -07; VML untouched), `isFlatText` (wa76-08), `graded` (once a picture; `opacity` and it
+exclusive), `face3d`'s frame, the three tests, and the reverted light experiment. Its findings, and what was done:
+
+| # | Finding | Done |
+|---|---|---|
+| 1 | **`wholeThreeD` turned the effects' clip twice under flipV**: it passed the text rectangle turned by `inPlane` as the clip, and `turned` turns a clip with its picture. Equal insets in every probe hid it | The unturned rectangle is the clip. Test: flipped down, the top inset 0 and the bottom 72 pt, a shadow under the front scene (cut away before) |
+| 2 | **Word's contour on text is unlit, in its exact colour**: 98 to 100% of Word's opaque pixels exactly C00000 on wa77-01, -05, -06, wb91-04 (78% on -02, the rest its walls), docx4j's 0 to 2%. CR-081 phase 5b found a shape's rim lit; a glyph's isn't | A glyph part's contour (`Scene3D.Part` exact) is drawn its colour, unlit: the face's band and the rim. Test: 95% of the opaque pixels exactly the contour's colour, from the front and under the front scene |
+| 3 | The counts weren't reproducible: "19 of 36" and "33 of 76" were hand counts | `tally_3d.py` counts `gate_3d.py --align --all`'s output. The hand counts had left out every picture within 1/255 as "unlit" (9 in round one, 6 in round two); a lit picture can be that close (wa77-01 now 0.4), so every paired opaque picture now counts |
+| 4 | "52.9 to 15.4" for wa76-02 was against an intermediate build | Section 10.1 corrected: the committed code fitted nothing (55.3 unaligned) |
+| - | PLAUSIBLE: on wa77-02 Word's extrusion walls between the contour's rims are the fill's colour | Seen in the W's notches: Word's walls dark gold where docx4j's rim, swept front to back, covers them in red. Open: the third round's wa81 |
+
+**Found while checking finding 2: a hole's sides faced the wrong way.** `Scene3D.rings` turned each subpath's normal
+outward by the subpath's own signed area, which for a hole (a glyph's counter) points into the solid. So a counter's
+walls were lit as if they faced the other way, and the contour's rim in a counter was swept under the face: the o's
+inner ring 4.66 pt across in docx4j against Word's 6.09, the 1.5 pt rim missing. The side is now the one the
+flattened outline's outside is on, at the middle of the subpath's longest segment (the flattened polygon, not the
+curves: a chord's middle is up to the flatness inside a curve, and an o has no straight side). The o's edges now
+match Word's to 0.01 pt. CR-081's shapes take the same rule; none of its probes has a hole, and `Scene3DTest`'s 357
+pass unchanged. Test: an annulus's inner segments face its middle, as an `Area` and under even-odd.
+
+The fitted colour error /255, aligned, at gate b500's build and now:
+
+| Probes | b500 | now |
+|---|---|---|
+| wa77-01, -06, wb91-04 (its two pictures): a contour with 12 pt of depth | 10.6, 10.2, 9.9 and 11.2 | **0.4, 0.3, 0.6 and 0.0** |
+| wa77-02 to -05 | 24.7, 15.5, 20.8, 31.4 | 12.8, 8.8, 6.5, 7.6 |
+| the crossings' p95 (the counters' rims): wa77-01, -03, -06; wb91-04's two; wa77-04 | 1.56 to 1.57; 1.47, 0.99; 0.54 | 0.28 to 0.30; 0.53, 0.38; 0.31 |
+| wa72-10 to -15, -20, wa73-05, -10: turned and flipped frames, under the camera | 13.3 to 14.9 | 9.7 to 10.7 |
+| wa72-16, -17 | 13.7, 17.5 | 9.2, 13.8 |
+| wa76-01 to -03: flipped under the camera | 14.2, 15.4, 15.4 | 10.2, 10.6, 10.6 |
+| wa78-02, -03: a transparent fill under the camera, its colour (alpha 0.60 both) | 19.3, 22.2 | 15.2, 18.5 |
+| wa70-04, wa73-11, -15, wa74-14, wa75-09, wa78-07 | 12.1, 4.9, 7.4, 9.4, 10.3, 11.3 | 11.5, 4.4, 5.8, 8.9, 9.5, 10.2 |
+
+No other picture of either round moved by 0.3/255, nor any ink box by 0.05 pt or crossings' p95 by 0.1 pt, and none
+moved the worse way.
+
+By `tally_3d.py` (every paired opaque picture; the translucent are measured by alpha, section 10.1):
+
+| | b500 | now |
+|---|---|---|
+| Round one (85 paired, 2 translucent, 7 unmeasured, 9 unpaired) | 42 within 9/255, 48 within 10 | 42, 50 |
+| Round two (42 paired, 9 translucent, 8 unpaired) | 25, 27 | **33, 34** |
+
+Round two's past 9: harsh on a face with no geometry (wa74-01, -04, 41.7: section 10.3), wa77-02 (12.8: its walls),
+wa76-01 to -03 (10.2 to 10.6), wa75-10 (10.6), wa75-09 and wa78-07 (9.5, 10.2).
+
+Still open from the review's list:
+
+- wa77-05: Word's face is wholly its 6 pt contour's red over a 3 pt bevel; docx4j shows the bevel's gold within the
+  rim (7.6, within the gate). wa81-08 and -09 ask from the front.
+- The effects under a half turn, warped text and Follow Path flipped down, the half turn's centre with unequal insets,
+  a callout's text rectangle flipped, and a rig alone in a flipped box (drawn flat): all unmeasured, the third
+  round's wa80.
+
+Tests: `WordArtRendererTest` +3 (the clip, the contour, the counters), each failing on the code before.
+chart-render 145 (`Scene3DTest` included), core-tests' `TextEffectPropertiesTest` 15, export-fo-tests' effect classes
+19: all pass. **Gate b501** (these bins on fork r89) against b496: **0 movers**, events equal.
+
+### 10.5 The third round staged: cr083-phase6c
+
+`build_3d.py <staging> cr083-phase6c` (`probes-3d-c.tsv`): 4 files, 75 probes. docx4j renders all four, a page a
+probe. Staged 2026-11-15 under `bridge/staging/cr083-phase6c`, the hashes checked.
+
+- **wa79, every rig on a face with no geometry** (72 pt bold), 40 probes, to fit harsh's 0.553:
+  - each of the 15 named rigs and the 12 legacy ones alone;
+  - harsh from tl, l, b and r, and turned lat 30 and rev 90;
+  - soft, flood and contrasting with Word's "no 3-D" props3d;
+  - harsh with material metal;
+  - harsh on white and on blue, soft on white (the ambient and the diffuse apart).
+- **wa80, flips**, 17 probes:
+  - flat text flipped down, both ways, and down and turned 30;
+  - the top inset 0 and the bottom 20 pt flipped down, flat (with an unflipped control) and under isometricLeftDown:
+    the half turn's centre;
+  - flipped down and turned 30 under the camera;
+  - a shadow flipped down, flat, and under the front scene with those insets (finding 1's case);
+  - Follow Path (textArchUp) and textWave1 flipped down;
+  - a run's bevel with no body scene flipped down; a run's harsh rig alone flipped across and down;
+  - a wedgeRectCallout flipped across, and unflipped: the geometry's text rectangle;
+  - flipped down, a plain run beside a bevelled one under the front scene.
+- **wa81, the contour with geometry**, 11 probes:
+  - a blue extrusion colour with a 3 pt contour and 12 pt of depth under isometricLeftDown: which colour the walls
+    between the rims take;
+  - contours of 1 and 6 pt with 12 pt of depth;
+  - isometricRightUp and isometricTopUp (the other walls);
+  - "HOH" under isometricLeftDown (notches and a counter);
+  - a gradient fill; a 6 pt contour with a bevel and depth from the front; a 1.5 pt contour with a bevel on 72 pt
+    bold; material metal; the body's harsh rig.
+- **wa82, translucent materials** (72 pt bold), 7 probes: clear with depth alone, 6 pt from the front and turned, and
+  12 pt turned; clear on blue; translucentPowder turned; powder turned (a control); a clear run beside a plain one.
+
+## 11. The third round read: cr083-phase6c (2026-11-15)
+
+The round ran on the VM on 15 November, 10:49 to 10:50 (bridge 22479f7; to-vm 301 and 302), on Jason's go. It had 4
+jobs and the controls `cr083t-mu-control-a` and `-b`, all opened silently, with no dialogs, problems or kills: 75 pages,
+one probe a page. docx4j's side is section 10.4's code (gate b501). Word's save dropped the `w14:props3d` of Word's "no
+3-D" form (wa79-34 to -36) and kept their `w14:scene3d`; it filled in `extrusionH="0"` and `contourW="0"` where absent,
+and changed nothing else of the 3-D, the flips, the warps or the callout (the portfolio's comparison). `gate_3d.py` now
+reports a picture with no pixel at 0.5 alpha by its alpha alone (wa82-01) where it had stopped. This section reads the
+round; no code has changed for it.
+
+### 11.1 A rig alone on a face with no geometry (wa79, 72 pt bold)
+
+Word's face, median of its opaque pixels, as a share of the fill (G; R too where a coloured rig makes it differ),
+against docx4j's now and against the rig table's diffuse share alone, with no ambient and no highlight (D+:
+`Scene3D.RIGS`, sum D_i max(0, z_i)):
+
+| Rig | Word | docx4j now | D+ |
+|---|---|---|---|
+| threePt (D30: docx4j keeps it text) | 1.042 | text | 1.004 |
+| balanced, flood, twoPt | 0.823, 0.729, 0.734 | 0.984, 0.854, 1.010 | 0.818, 0.730, 0.730 |
+| harsh (also from tl, l, b, r, and rev 90) | 0.552 | 0.831 | 0.565 |
+| harsh turned lat 30 | 0.521 | 0.828 | 0.555 |
+| soft | 0.672 | 0.958 | 0.508 |
+| morning, sunrise, sunset, chilly, freezing (coloured) | 0.854, 0.792, 0.698, 0.885, 0.750 | within 1.7/255 but chilly 16.4 | 0.831, 0.772, 0.660, 0.878, 0.739 |
+| contrasting, flat, glow, brightRoom | **0 (black)** | 1.0 | 0.001 to 0.010 |
+| legacyFlat2 to 4 | 0.42 to 0.45 | 0.72 to 0.76 | 0.20 to 0.32 |
+| legacyNormal2 to 4 | 0.31 to 0.34 | 0.46 to 0.50 | 0.22 to 0.24 |
+| legacyHarsh2 to 4 | 0.15 to 0.20 | 8.0/255 | 0.155 to 0.202 |
+| legacyFlat1, legacyNormal1, legacyHarsh1 | saturated, blue 147, 171, 202 on gold | blue 43 to 59 | 1.01 to 1.16 |
+
+What it shows:
+
+- **A factor of the fill, one per rig:** harsh 0.553 on gold, white and blue alike; soft 0.671 on gold and white. No
+  highlight: blue stays 0 on gold, where docx4j's has 4 to 7.
+- **The rig's direction and rev don't change it** (wa79-28 to -31, -33: all 0.552), as a front face's own symmetry
+  says; lat does (0.521).
+- **The rig's ambient doesn't light it:** the four rigs that are all ambient in CR-081's fit draw the face black.
+- **The diffuse share alone, D+, fits 14 rigs within 0.04** (and harsh within 0.013), but not soft (0.508 for
+  0.672), legacyFlat2 to 4 (0.10 to 0.22 short) or legacyNormal2 to 4 (0.07 to 0.12 short); no response shape tried
+  ((1+z)/2, |z|, z squared, its root, a step) and no ambient weight does better (rms 14.3/255 for D+; 13.3 with 0.06
+  of the ambient). The three "1" legacy rigs, each with a light at z = 1, add white about 3.4 times the table's highlight.
+- **Word's "no 3-D" props3d is the same as none** (wa79-34 to -36 equal -03, -05, -06: Word drops it on save), but
+  **material metal lights it as CR-081's model does** (wa79-37: docx4j 2.7/255): the rule is the material none's, the
+  default where a run has no props3d.
+- So D30 stands (threePt is the one rig whose factor is near 1), and section 10.3's harsh 0.553 is explained in kind:
+  a face with no geometry and no material is lit by the rig's lights alone, without its ambient or highlight.
+
+Two ways to draw it, for Jason: **(a)** D+ (the rig table's lights, no ambient or highlight; rms 14/255 over the 27,
+the turned rigs by the same table), or **(b)** Word's 27 measured factors per channel for an unturned rig (exact at
+these), D+'s ratio carrying a lat or lon turn. Either replaces docx4j's 17 to 47/255 on these faces (8 of 39 within 9
+now). Superseded by section 11.7.
+
+### 11.2 Flips (wa80)
+
+Every probe matches Word's orientation and place: ink boxes within 1 pt at 144 dpi (a pixel), the flat ones by raster.
+
+- Flat text flipped down, both ways, and down and turned 30 (wa80-01 to -03): upside down, as built.
+- **The half turn is about the box's centre** with the top inset 0 and the bottom 20 pt, flat and under the camera
+  (wa80-04, -06): the text's place as docx4j's (box 0.5 pt; -06 colour 10.6).
+- An outer shadow flipped down (wa80-08) falls with the turned text, as docx4j's (alpha 0.50 and 0.50, ink 0.13 pt);
+  under the front scene with those insets (wa80-09, section 10.4's finding 1) 11.2, ink 0.26 pt.
+- Follow Path and textWave1 flipped down (wa80-10, -11): as docx4j's.
+- **A run's bevel or a rig alone in a flipped box is drawn flat** (wa80-12 to -14: Word's flat gold, unlit), as
+  docx4j's.
+- A wedgeRectCallout flipped across (wa80-15): its text where the unflipped callout's is (wa80-16), as docx4j's.
+- Under the camera, the pictures' colour 10.4 to 11.2 (wa80-06, -07, -09), the turned frames' (section 10.4).
+
+The flip rule (section 10.1) is confirmed on every case the review listed.
+
+### 11.3 The contour with depth (wa81)
+
+**Word draws a text contour as two rings, at the face and at the back, and the walls between them as the extrusion:**
+on "HOH" under isometricLeftDown (wa81-06) each letter's walls are the fill's gold, lit, between a red ring round the
+face and one round the back; with `extrusionClr` blue (wa81-01) they are blue; with a 1 pt contour (-02) the same,
+thinner rings. docx4j sweeps the contour's rim the whole depth, the walls all red: 12.8 to 33.1/255 on the turned
+pages (wa81-01, -02, -04, -05, -06, -10), as wa77-02's 12.8 (section 10.4). Where no wall shows it matches: a 6 pt
+contour turned 3.8 (its rings cover the walls), a gradient from the front 0.5, the body's harsh rig 0.2, a 1.5 pt
+contour over a bevel on 72 pt bold 7.7.
+
+Also: **a 6 pt contour over a 3 pt bevel covers the face** from the front (wa81-08, 18.8; and wa77-05 turned): Word's
+face all red, docx4j's gold within the rim. A 3 pt contour over the same bevel doesn't (wa77-03, 8.8). Unexplained.
+
+### 11.4 Translucent materials (wa82, 72 pt bold)
+
+- Clear with 6 pt of depth: from the front both at 0.10 alpha (wa82-01); turned 0.48 and 0.47 (-02), on blue 0.48 and
+  0.47 (-04). With 12 pt (-03) **Word stays at 0.48 where docx4j's is 0.65**, as wa78-04's 0.40 and 0.61: Word's text
+  shows one layer, its alpha not growing with depth; docx4j composites the sides behind the face (CR-081's shape
+  rule). Colour where both are past 0.3: 48 to 69/255 (the alpha's spread).
+- translucentPowder turned: 0.42 and 0.49 (-05).
+- **Powder (opaque, the control) turned: 29.4/255**, docx4j's face 255/234/43 against Word's 217/170/11 (-06): CR-081's
+  powder fit (3.09/255 on shapes) doesn't hold on text.
+
+### 11.5 The count
+
+By `tally_3d.py`: 13 of the 55 paired pictures within 9/255; 6 translucent (by alpha, above); 13 pages without a
+picture on either side (wa80's flat ones, compared by raster) or on Word's alone (wa79-01, D30). Past 9: wa79's
+no-geometry faces (31), the contour's walls (wa81, 7), the turned pictures' 10.4 to 11.2 (wa80, 3), powder (wa82-06).
+
+### 11.6 Open, from this round
+
+1. The face with no geometry: section 11.7's rule (soft lights, and material none), then wa79 re-gated.
+2. The contour as two rings and the walls the extrusion's, lit (wa81, wa77-02): measured enough to build; the rings'
+   depth (how far each reaches along the walls) is to be fitted from wa81-02, -06.
+3. Clear on text as one layer (wa82-03, wa78-04).
+4. Powder on text (wa82-06).
+5. A wide contour over a bevel covering the face (wa81-08, wa77-05).
+
+### 11.7 The misses explained: soft lights (2026-11-15)
+
+Jason: "have fable look into the flat face misses". A Claude Fable 5.1 subagent, read-only, against wa79 and CR-081's own
+pictures and fit inputs (its pipeline reproduced CR-081's stored fits exactly before any change). Its scripts and
+tables are archived in `~/claude-scratch-archive/docx4j/2026-11-15-cr083-6r/fable-flat/`.
+
+- **What material none removes is the rig's true ambient** (CONFIRMED on Word's pixels, no fit): Word's face past
+  the bevel under matte in CR-081's front-on probes, less wa79's face, is the table's ambient within 0.01 for 20 rigs.
+  For legacyFlat2 to 4 it is 0.312 each, and for legacyNormal2 to 4 0.141 to 0.156: a constant for the family,
+  whatever the light's direction, where the fitted ambients vary (0.42 to 0.52, 0.22 to 0.27). Soft's is 0.297 of
+  its fitted 0.429.
+- **Those rigs have soft lights.** [MS-ODRAW]'s 3D-Style Boolean Properties: `fc3DKeyHarsh` and `fc3DFillHarsh`, 0
+  "an infinite, uniform, planar light source", 1 "a directional light source"; the key's default 1, the fill's 0
+  (checked against the page). A soft light I (1 + n.L) / 2 is, on any geometry, ambient I/2 plus a Lambert light I/2,
+  so a bevel's pictures can't tell them apart and CR-081's fit put half of each soft light into the ambient. Only a
+  face with material none, which drops the true ambient and keeps the soft light's constant half, separates them.
+- **The rule:** colour = fill (A_material A_rig + sum D_i max(0, n.L_i + w_i)) + 255 ks sum S_i max(0, R_i.v)^p, with
+  w_i = 0 for a harsh light and 1 for a soft one. Material none (no `w14:props3d`, or Word's "no 3-D" one): A_material
+  0, ks 3.41, p at least 32. Every other material: A_material 1, as now, so for harsh lights the formula is today's.
+- **Seven tables refitted** (soft, legacyFlat2 to 4, legacyNormal2 to 4) with the soft lights' w = 1 and the
+  constraint that the face with material none is wa79's: each **better on CR-081's pictures than the table it
+  replaces** (soft 2.90 to 0.69 mean; legacyFlat4 1.97 to 0.72; the rest 0.64 to 0.73) and exact on wa79. The same
+  constraint without soft lights is worse than the tables (legacyFlat2 1.42, soft 1.79). Harsh refitted so finds no
+  soft light. The refits look like Office's extrusion lights: legacyFlat2 an ambient 0.305 (MS-ODRAW's
+  `c3DAmbientIntensity` default, 0x4E20), a harsh key and a soft fill (PLAUSIBLE identification).
+- **The white of legacyFlat1, legacyNormal1 and legacyHarsh1** is 3.41 times the table's highlight of their frontal
+  light (3.407, 3.406, 3.456; CONFIRMED); balanced's, twoPt's and threePt's blue 0 bound the exponent at 32 or more.
+- **wa79 under the rule** (the 20 tables kept, the 7 replaced; re-run here): mean 1.8/255 per channel, worst 7.3
+  (sunset; morning 5.7, sunrise 4.4: their tables' small ambient, 0.01 to 0.02, is also light), threePt 7.2 (D30
+  keeps it text). harsh on white and blue, and soft on white, follow within 3.
+- **Open:** harsh turned lat 30 is 0.557 by the rule with `lighting()`'s turn (6.5/255 on G), Word's 0.521; the
+  opposite lat sign gives 0.516 (1/255). One probe can't settle the sign (a lat 30 and 330 pair on a run would; CR-081
+  measured a shape's sign within 2.2/255, fxh5). Material none on a face with geometry is unmeasured.

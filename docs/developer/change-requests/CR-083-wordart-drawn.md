@@ -95,12 +95,43 @@ the bevel probes' colour error, placement apart, 7.5 to 25 down to 3 to 11.5/255
 That reading reviewed the same day by a Claude Fable 5.1 subagent (Jason: "have fable review the work and suggest next
 steps", then "execute the suggested next steps"; findings §9):
 - a transparent fill's 3-D, which had been drawn opaque, now faded to the fill's alpha;
-- the colour measure made stricter (section 8.3's table restated: 33 of 76 lit pictures within 9/255);
+- the colour measure made stricter (section 8.3's table restated: 33 of 76 lit pictures within 9/255, a hand count;
+  42 of 85 paired by findings §10.4's `tally_3d.py`);
 - a whole picture past its limit drawn flat, as it is reported;
 - HTML reports a rig alone;
 - gate b499 0 movers;
 - a second round, `cr083-phase6b` (55 probes), staged for what rested on one probe: the rigs on a flat face, outlines,
   flips and `a:flatTx`, a contour with geometry, and transparency.
+
+Committed b230d6211. The second round ran the same day and was read (findings §10):
+- every rig matches CR-081's fit on a face with geometry;
+- the body's rig wins over a run's;
+- Word never mirrors a DrawingML text box's text (docx4j had, since phase 1): a box flipped down turns its text a half
+  turn, in its plane before a camera;
+- a flipped box's runs' 3-D with no body scene is flat;
+- `a:flatTx` says nothing without a body scene;
+- a gradient's transparent stops fade the picture.
+
+Gate b500: 0 movers. Open: a non-default rig on a face with no geometry, the contour with geometry, and translucency
+under a camera.
+That reading reviewed the same day by a Claude Fable 5.1 subagent (Jason: "have fable review", then "do the pre-commit
+fixes and stage the third round"; findings §10.4):
+- the effects' clip of a box flipped down was turned twice, now once;
+- a glyph's contour is drawn its colour, unlit, as Word's (wa77-01 10.6 to 0.4/255);
+- found beside it, a hole's sides faced the wrong way (a counter's walls lit backwards, its contour's rim under the
+  face), for shapes too; the turned frames 14 to 10.4;
+- the counts now `tally_3d.py`'s: round two 33 of 42 paired pictures within 9/255 (25 at b500), round one 42 of 85;
+- gate b501 0 movers;
+- a third round, `cr083-phase6c` (75 probes), staged: every rig on a face with no geometry, flips, the contour's walls,
+  clear material.
+
+The third round ran and was read the same day (findings §11):
+- every flip case matches;
+- a text contour with depth is two rings, at the face and the back, its walls the extrusion's colour (open);
+- clear material on text is one layer (open);
+- a rig alone on a face with no geometry is lit without its ambient or highlight. Its misses were explained by a Claude
+  Fable 5.1 subagent (Jason: "have fable look into the flat face misses"; §11.7): Office's soft lights, which CR-081's
+  fit had split into ambient. Seven rig tables were refitted, better on CR-081's pictures too; to be built.
 Phases 1 and 2 reviewed by another Claude Fable 5.1 session the same day and its nine findings fixed (Jason: "fix all 9 as
 suggested"; phase 1-2 findings §8): decorations drawn, a warp's points capped, empty paragraphs, gate b468 0 movers.
 Needs CR-080 phase 1 (the geometry engine evaluates the warp presets), and CR-081 phase 1
@@ -855,6 +886,26 @@ catalogue (through the portfolio).
     - a gradient outline's hollow face.
 
     Gate b499: 0 movers. The second round `cr083-phase6b` (55 probes in six files, findings §9.4) staged.
+  - **Committed b230d6211.** **Second round read 2026-11-15** (findings §10), and the code matched (D25's revision by
+    it):
+    - flips: never mirrored; flipped down, a half turn of the text in its plane;
+    - a flipped box's runs' 3-D with no body scene flat;
+    - `a:flatTx` only under a body scene;
+    - a transparent gradient's opacity across a front picture.
+
+    Round two: 25 of 42 paired pictures within 9/255 (findings §10.4's count). Round one unchanged. Gate b500: 0
+    movers.
+  - **Reviewed again 2026-11-15** by a Claude Fable 5.1 subagent (findings §10.4):
+    - the effects' clip under a half turn turned twice;
+    - a glyph's contour unlit in its colour (Word 98 to 100% exactly it);
+    - and, found beside it, a hole's outward normal backwards (`Scene3D.rings`), for CR-081's shapes too (none
+      measured has a hole).
+
+    All fixed, with a test each. Round two 33 of 42 within 9/255, round one 42 of 85 (`tally_3d.py`). Gate b501: 0
+    movers. The third round `cr083-phase6c` (75 probes in four files, findings §10.5) staged.
+  - **Third round read 2026-11-15** (findings §11): the flip rule confirmed on every case; the contour's rings and
+    walls, clear as one layer, and powder on text measured, open; the face with no geometry explained by soft lights
+    (§11.7, a Fable 5.1 subagent), its build next.
   - **Gate:** each picture's ink box within 0.60 pt of Word's, the 0.5-alpha crossings' 95th percentile within 0.60 pt
     of the other's boundary both ways, the colour where both are opaque, each glyph fitted to its place, within 9/255
     mean a probe per size class (CR-081.5's tolerances, adapted to glyphs by the review and the round: findings §8.5);
@@ -1130,7 +1181,15 @@ Proposed with phase 6's design, 2026-11-14 (phase 6 findings §1, §2); D30 with
   (D30); `a:flatTx` draws no run's 3-D; from the front, runs with no 3-D stay text, out of the picture; a text box with
   the body's scene is drawn as WordArt, whatever its wrap; a back bevel is behind the plane; the box's flips don't
   mirror the picture; the glyphs' own outline is the solid, an outline painted on its face, hollow text filled in the
-  outline's colour.
+  outline's colour. **And by the second round** (findings §10.1):
+  - every rig lights a face with geometry as CR-081 fitted it;
+  - under a body scene the body's rig, not a run's;
+  - Word never mirrors a DrawingML text box's text: flipped across it is as unflipped, flipped down it turns a half
+    turn, in its plane before a camera (the box's own turn is the picture's, after);
+  - a flipped box's runs' 3-D with no body scene isn't drawn;
+  - `a:flatTx` says nothing without the body's `a:scene3d`;
+  - a gradient's transparent stops fade the picture;
+  - a glyph's contour is its colour, unlit (a shape's, CR-081's, is lit).
 - **D30. Word's default rig alone stays text.** Word draws a run whose `w14:scene3d` lights a face with no bevel or
   depth as a picture, Word's "no 3-D" form included (round cr083-phase6, wa70-05, wb90-01). Under its default rig
   (threePt from t, unturned) that face is the fill within 7/255 (199 for 192; up to 9 on a channel near 245, clamped

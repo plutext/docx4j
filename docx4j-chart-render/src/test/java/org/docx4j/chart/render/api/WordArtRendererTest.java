@@ -22,6 +22,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.awt.geom.Rectangle2D;
 import java.io.ByteArrayInputStream;
@@ -1097,6 +1098,55 @@ public class WordArtRendererTest {
 		assertEquals("#FFC000", texts(d).get(0).getAttribute("fill").toUpperCase(java.util.Locale.ROOT));
 	}
 
+	// ------------------------------------------------------------------ 3-D: round cr083-phase6b
+
+	private static double[] matrix(String transform) {
+		if (transform == null || !transform.startsWith("matrix(")) return new double[] { 1, 0, 0, 1, 0, 0 };
+		String[] p = transform.substring(7, transform.length() - 1).trim().split("[ ,]+");
+		double[] m = new double[6];
+		for (int i = 0; i < 6; i++) m[i] = Double.parseDouble(p[i]);
+		return m;
+	}
+
+	/** Word never mirrors a DrawingML text box's text: flipped across, as unflipped; flipped down, a half turn (wa76-02 to -06) */
+	@Test
+	public void flippedTextIsntMirrored() throws Exception {
+		String plain = anchor(para(run(GOLD, "WordArt")), wordForm("textNoShape"));
+		for (String flip : new String[] { "flipH=\"1\"", "flipV=\"1\"", "flipH=\"1\" flipV=\"1\"" }) {
+			double[] m = matrix(texts(drawBody(plain.replace("<a:xfrm>", "<a:xfrm " + flip + ">"))).get(0).getAttribute("transform"));
+			assertTrue(flip, m[0] * m[3] - m[1] * m[2] > 0);
+			assertEquals(flip, flip.contains("flipV") ? -1 : 1, m[0], 1e-6);
+		}
+	}
+
+	/** A flipped box's runs' 3-D with no body scene isn't drawn (wa76-04); a:flatTx with no a:scene3d keeps it (wa76-08) */
+	@Test
+	public void aFlippedBoxsRunBevelIsFlat() throws Exception {
+		String plain = anchor(para(run(GOLD + BEVEL, "WordArt")), wordForm("textNoShape"));
+		assertEquals(1, pictures(drawBody(plain)).size());
+		assertTrue(pictures(drawBody(plain.replace("<a:xfrm>", "<a:xfrm flipH=\"1\">"))).isEmpty());
+		assertEquals(1, pictures(draw(para(run(GOLD + BEVEL, "WordArt")), wordForm3d("textNoShape", "<a:flatTx/>"))).size());
+	}
+
+	/** A gradient with a transparent stop: the front picture fades down it (wa78-05: Word's 0.82 at the top, 0.56 below) */
+	@Test
+	public void aTransparentGradientFadesThePicture() throws Exception {
+		String grad = "<w14:textFill><w14:gradFill><w14:gsLst><w14:gs w14:pos=\"0\"><w14:srgbClr w14:val=\"C00000\"/></w14:gs>"
+				+ "<w14:gs w14:pos=\"100000\"><w14:srgbClr w14:val=\"0070C0\"><w14:alpha w14:val=\"60000\"/></w14:srgbClr></w14:gs></w14:gsLst>"
+				+ "<w14:lin w14:ang=\"5400000\" w14:scaled=\"0\"/></w14:gradFill></w14:textFill>";
+		java.awt.image.BufferedImage im = pictures(draw(para(run(grad + BEVEL, "WordArt")), wordForm("textNoShape"))).get(0).getImage();
+		int h = im.getHeight();
+		double top = maxAlpha(im, 0, h / 3), bottom = maxAlpha(im, 2 * h / 3, h);
+		assertTrue(top + " " + bottom, top > bottom + 40);
+		assertTrue(bottom > 80);
+	}
+
+	private static double maxAlpha(java.awt.image.BufferedImage im, int y0, int y1) {
+		int max = 0;
+		for (int y = y0; y < y1; y++) for (int x = 0; x < im.getWidth(); x++) max = Math.max(max, im.getRGB(x, y) >>> 24);
+		return max;
+	}
+
 	/** Hollow text under 3-D is a solid of its glyphs, its face the outline's colour (wa71-24, wa73-03) */
 	@Test
 	public void hollowTextIsASolid() throws Exception {
@@ -1106,5 +1156,117 @@ public class WordArtRendererTest {
 		// the glyphs' own outline, not widened by the stroke, and filled
 		assertEquals(opaque(solid), opaque(h), opaque(solid) * 0.03);
 		assertEquals(solid.getInto().getWidth(), h.getInto().getWidth(), 0.6);
+	}
+
+	// ------------------------------------------------------------------ 3-D: the second round's review
+
+	/** Each row of a picture's that has a pixel past this alpha, as the drawing's y of the row's middle */
+	private static List<Double> inkRows(Drawing.Picture p, int alpha) {
+		java.awt.image.BufferedImage im = p.getImage();
+		Rectangle2D into = p.getInto();
+		List<Double> out = new ArrayList<Double>();
+		for (int y = 0; y < im.getHeight(); y++) {
+			for (int x = 0; x < im.getWidth(); x++) {
+				if ((im.getRGB(x, y) >>> 24) > alpha) {
+					out.add(into.getY() + (y + 0.5) * into.getHeight() / im.getHeight());
+					break;
+				}
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Flipped down, with the top inset 0 and the bottom 72 pt, the effects' clip is the text rectangle turned with the text
+	 * (the review's finding 1: it was turned twice, back onto the unturned rectangle). The 144 pt box's text rectangle is
+	 * 0 to 72 unturned, 72 to 144 turned; the shadow, 40 pt below the text unturned, is above it turned, within 72 to 144
+	 * (turned twice, the clip was the unturned rectangle, and the shadow was cut away)
+	 */
+	@Test
+	public void aFlippedBoxsEffectsAreClippedToItsTurnedText() throws Exception {
+		String insets = wordForm3d("textNoShape", scene("orthographicFront")).replace("tIns=\"45720\"", "tIns=\"0\"").replace("bIns=\"45720\"",
+				"bIns=\"914400\"");
+		String box = anchor(para(run(GOLD + BEVEL + shadow(0, 40, 90, 100000, 100000, "tl"), "WordArt")), insets);
+		List<Drawing.Picture> ps = pictures(drawBody(box.replace("<a:xfrm>", "<a:xfrm flipV=\"1\">")));
+		assertEquals(1, ps.size());
+		// the shadow's black at 60% transparency
+		List<Double> rows = inkRows(ps.get(0), 20);
+		double top = Double.MAX_VALUE;
+		boolean shadow = false;
+		for (double y : rows) {
+			top = Math.min(top, y);
+			shadow |= y > 76 && y < 92;
+		}
+		assertTrue("nothing above the turned text rectangle: " + top, top > 71);
+		StringBuilder spans = new StringBuilder();
+		double start = Double.NaN, last = Double.NaN;
+		for (double y : rows) {
+			if (Double.isNaN(start)) start = y;
+			else if (y - last > 1) {
+				spans.append(String.format(" %.1f-%.1f", start, last));
+				start = y;
+			}
+			last = y;
+		}
+		spans.append(String.format(" %.1f-%.1f", start, last));
+		assertTrue("the shadow within it:" + spans + " into " + ps.get(0).getInto(), shadow);
+	}
+
+	/** A glyph's contour is its colour, unlit: 98 to 100% of Word's opaque pixels exactly C00000 (wa77-01, -06, wb91-04) */
+	@Test
+	public void aGlyphsContourIsUnlit() throws Exception {
+		String contour = "<w14:props3d w14:extrusionH=\"152400\" w14:contourW=\"38100\" w14:prstMaterial=\"warmMatte\">"
+				+ "<w14:contourClr><w14:srgbClr w14:val=\"C00000\"/></w14:contourClr></w14:props3d>";
+		for (String body : new String[] { wordForm("textNoShape"), wordForm3d("textNoShape", scene("orthographicFront")) }) {
+			java.awt.image.BufferedImage im = pictures(draw(para(run(GOLD + contour, "WordArt")), body)).get(0).getImage();
+			int opaque = 0, exact = 0;
+			for (int y = 0; y < im.getHeight(); y++) {
+				for (int x = 0; x < im.getWidth(); x++) {
+					int c = im.getRGB(x, y);
+					if ((c >>> 24) < 230) continue;
+					opaque++;
+					if (Math.abs(((c >> 16) & 255) - 0xC0) <= 3 && ((c >> 8) & 255) <= 3 && (c & 255) <= 3) exact++;
+				}
+			}
+			assertTrue(exact + " of " + opaque, exact > 0.95 * opaque);
+		}
+	}
+
+	/**
+	 * A hole's sides face into it: the outward normal of a counter's segments points to the hole's middle, whichever way
+	 * it winds and under either winding rule (an o's inner wall had been lit as facing the other way, its contour's rim
+	 * drawn under the face: wa77-01 to -03)
+	 */
+	@Test
+	public void aCountersSidesFaceIntoIt() {
+		java.awt.geom.Ellipse2D outer = new java.awt.geom.Ellipse2D.Double(0, 0, 40, 40), inner = new java.awt.geom.Ellipse2D.Double(10, 10, 20, 20);
+		java.awt.geom.Area area = new java.awt.geom.Area(outer);
+		area.subtract(new java.awt.geom.Area(inner));
+		java.awt.geom.Path2D.Double evenOdd = new java.awt.geom.Path2D.Double(java.awt.geom.Path2D.WIND_EVEN_ODD);
+		evenOdd.append(outer, false);
+		evenOdd.append(inner, false);
+		for (java.awt.Shape s : new java.awt.Shape[] { area, evenOdd }) {
+			int inward = 0, outward = 0;
+			for (double[] seg : Scene3D.rings(s, 0.25)) {
+				double ex = seg[2] - seg[0], ey = seg[3] - seg[1], len = Math.hypot(ex, ey);
+				if (len == 0) continue;
+				double nx = -ey / len, ny = ex / len;
+				if (seg[4] < 0) {
+					nx = -nx;
+					ny = -ny;
+				}
+				double mx = (seg[0] + seg[2]) / 2 - 20, my = (seg[1] + seg[3]) / 2 - 20;
+				// towards the middle (the hole's side) where the segment is the inner ring's, away where the outer's
+				double towards = -(nx * mx + ny * my) / Math.hypot(mx, my);
+				if (Math.hypot(mx, my) < 15) {
+					if (towards > 0.9) inward++;
+					else fail("an inner segment facing " + towards);
+				} else {
+					if (towards < -0.9) outward++;
+					else fail("an outer segment facing " + towards);
+				}
+			}
+			assertTrue(inward > 10 && outward > 10);
+		}
 	}
 }

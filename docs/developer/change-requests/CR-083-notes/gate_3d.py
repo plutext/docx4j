@@ -201,6 +201,12 @@ for n, (ws, ds) in enumerate(zip(wp, dp), 1):
         print(n, 'word %d docx4j %d pictures' % (len(ws), len(ds))); continue
     pairs = list(zip(ws, ds)) if allp else [(max(ws, key=lambda p: (p['a'] > 0.5).sum()), max(ds, key=lambda p: (p['a'] > 0.5).sum()))]
     for k, (w, d) in enumerate(pairs):
+        if not (w['a'] > 0.5).any() or not (d['a'] > 0.5).any():
+            # no ink at 0.5 on a side (clear material: round cr083-phase6c, wa82): its alpha alone, unaligned
+            t = translucent(w, d)
+            print('%2d.%d no ink at 0.5 alpha (W %d px, D %d px)  alpha W %.2f D %.2f colour %s' % (
+                n, k, (w['a'] > 0.5).sum(), (d['a'] > 0.5).sum(), t[0], t[1], '-' if t[2] is None else '%.1f' % t[2]))
+            continue
         c = compare(w, d, align)
         print('%2d.%d ink %.2f  cross max %.2f mean %.2f p95 %.2f  colour %s fitted %s  W(%.1f,%.1f,%.1f,%.1f) D(%.1f,%.1f,%.1f,%.1f) prof %s' % (
             n, k, c['dink'], *c['cross'], ('%.1f' % c['colour']) if 'colour' in c else '-', (('%.1f' % c['fitted']) + ('@%.2f' % c['cover'])) if c.get('fitted') is not None else '-', *c['wink'], *c['dinkb'], c.get('prof', '')) + (

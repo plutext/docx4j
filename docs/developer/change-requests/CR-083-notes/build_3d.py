@@ -47,7 +47,25 @@ the first left resting on one probe or unmeasured:
   wb91  body text: a harsh rig with depth, a transparent fill, an outline over the fill, a contour with depth, a
         hyperlink's threePt rig alone
 
-usage: build_3d.py <staging dir> [cr083-phase6 | cr083-phase6b]   (writes the set's probe list beside this script)"""
+The third round, cr083-phase6c (phase6-findings.md section 10.5, from the review of the second round's reading): a rule
+each of the second round rests on one probe for, and the open items that need a fit:
+
+  wa79  every light rig alone on a face with no bevel or depth (72 pt bold): the 15 named and the 12 legacy; harsh
+        from four directions and turned; three with Word's "no 3-D" props3d; harsh with material metal; harsh and soft
+        on white, harsh on blue (to fit harsh's 0.553)
+  wa80  flips: flat text flipped down and both ways; the top inset 0 and the bottom 20 pt, flipped down, flat and under
+        isometricLeftDown (the half turn's centre); flipped down and turned under the camera; a shadow flipped down,
+        flat and under the front scene with unequal insets; Follow Path and textWave1 flipped down; a run's bevel and a
+        run's rig alone with no body scene, flipped down and across; a callout flipped across (its text rectangle);
+        flipped down with a plain run beside a bevelled one under the front scene
+  wa81  the contour with geometry: a coloured extrusion with a contour (the wall between its rims); contours of 1 and 6
+        pt with 12 pt of depth turned; under isometricRightUp and isometricTopUp; on a gradient fill; the face's
+        contour with a bevel from the front; with a metal material and a harsh rig; on HOH under isometricLeftDown
+  wa82  translucent materials: clear with depth alone, front and turned, 6 and 12 pt; clear on blue; translucentPowder
+        turned; powder turned (a control)
+
+usage: build_3d.py <staging dir> [cr083-phase6 | cr083-phase6b | cr083-phase6c]   (writes the set's probe list beside
+this script)"""
 import hashlib, json, os, re, sys
 
 import build_wordart as bw
@@ -121,9 +139,10 @@ _n = [0]
 
 
 def art(note, runs_fx='', text=('WordArt',), body3d='', warp='textNoShape', size=36, bold=False, fill=GOLD, paras=None,
-        box=None, wrap='none', anchor='t', ins=bw.INS, xfrm='', spfill=None, sppr3d='', header=False):
+        box=None, wrap='none', anchor='t', ins=bw.INS, xfrm='', spfill=None, sppr3d='', header=False, geom=None):
     """A WordArt page. runs_fx the run's w14 effects after its fill; text its lines (a paragraph each); paras, if given,
-    a list of lists of bw.Run, in place of text; box (cx, cy) a fixed box (noAutofit) in place of Word's form"""
+    a list of lists of bw.Run, in place of text; box (cx, cy) a fixed box (noAutofit) in place of Word's form; geom a
+    preset geometry in place of rect"""
     _n[0] += 1
     if paras is None:
         paras = [[bw.Run(t, size=size, bold=bold, fx=order((fill or '') + runs_fx))] for t in text]
@@ -136,6 +155,8 @@ def art(note, runs_fx='', text=('WordArt',), body3d='', warp='textNoShape', size
     g = a.graphic()
     if xfrm:
         g = g.replace('<a:xfrm>', f'<a:xfrm{xfrm}>', 1)
+    if geom:
+        g = g.replace('<a:prstGeom prst="rect">', f'<a:prstGeom prst="{geom}">', 1)
     if spfill:
         g = g.replace('</a:prstGeom><a:noFill/>', f'</a:prstGeom>{spfill}', 1)
     if sppr3d:
@@ -406,6 +427,111 @@ def fam_body_b():
     ]
 
 
+# ------------------------------------------------------------------------------------------------- the third round
+
+RIGS_NAMED = ('threePt', 'balanced', 'soft', 'harsh', 'flood', 'contrasting', 'morning', 'sunrise', 'sunset', 'chilly', 'freezing',
+              'flat', 'twoPt', 'glow', 'brightRoom')
+RIGS_LEGACY = tuple(f'legacy{k}{n}' for k in ('Flat', 'Normal', 'Harsh') for n in range(1, 5))
+
+
+def fam_flat_rigs():
+    out = [art(f"a run's {rig} rig alone, no bevel or depth", w14scene(rig=rig), **BIG) for rig in RIGS_NAMED + RIGS_LEGACY]
+    out += [art(f"a run's harsh rig alone from {d}", w14scene(rig='harsh', d=d), **BIG) for d in ('tl', 'l', 'b', 'r')]
+    out += [
+        art("a run's harsh rig alone turned lat 30", w14scene(rig='harsh', lat=1800000), **BIG),
+        art("a run's harsh rig alone turned rev 90", w14scene(rig='harsh', rev=5400000), **BIG),
+    ]
+    out += [art(f"a run's {rig} rig with Word's \"no 3-D\" props3d (material none)", w14scene(rig=rig) + NONE_FORM, **BIG)
+            for rig in ('soft', 'flood', 'contrasting')]
+    out += [
+        art("a run's harsh rig, material metal, no bevel or depth", w14scene(rig='harsh') + p3d(None, material='metal'), **BIG),
+        art("a run's harsh rig alone on a white fill", w14scene(rig='harsh'), fill=bw.text_fill(bw.solid('FFFFFF')), **BIG),
+        art("a run's harsh rig alone on a blue fill (0070C0)", w14scene(rig='harsh'), fill=bw.text_fill(bw.solid('0070C0')), **BIG),
+        art("a run's soft rig alone on a white fill", w14scene(rig='soft'), fill=bw.text_fill(bw.solid('FFFFFF')), **BIG),
+    ]
+    return out
+
+
+def fam_flip_b():
+    shadow = bw.shadow(blurRad=0, dist=50800, dir=2700000, alpha=50000)
+    low = (91440, 0, 91440, 254000)          # the top inset 0, the bottom 20 pt
+    plain = [[bw.Run('Word', fx=GOLD), bw.Run('Art', fx=GOLD + WORD_BEVEL)]]
+    return [
+        art('flipped down, flat WordArt with no 3-D', xfrm=' flipV="1"'),
+        art('flipped both ways, flat WordArt with no 3-D', xfrm=' flipH="1" flipV="1"'),
+        art('flipped down and turned 30 degrees, flat WordArt with no 3-D', xfrm=' rot="1800000" flipV="1"'),
+        art('flipped down, the top inset 0 and the bottom 20 pt, flat (the half turn\'s centre)', ins=low, xfrm=' flipV="1"'),
+        art('the same, not flipped (a control)', ins=low),
+        art('flipped down, the top inset 0 and the bottom 20 pt, isometricLeftDown, the runs\' bevel', WORD_BEVEL,
+            body3d=scene(ISO) + sp3d(), ins=low, xfrm=' flipV="1"'),
+        art('flipped down and turned 30 degrees, isometricLeftDown, the runs\' bevel', WORD_BEVEL, body3d=scene(ISO) + sp3d(),
+            xfrm=' rot="1800000" flipV="1"'),
+        art('flipped down, an outer shadow 4 pt at 45 degrees, flat', shadow, xfrm=' flipV="1"'),
+        art('flipped down, the shadow and the runs\' bevel under the front scene, the top inset 0 and the bottom 20 pt',
+            shadow + WORD_BEVEL, body3d=FRONT, ins=low, xfrm=' flipV="1"'),
+        art('flipped down, Follow Path (textArchUp), flat', warp='textArchUp', xfrm=' flipV="1"'),
+        art('flipped down, textWave1, flat', warp='textWave1', xfrm=' flipV="1"'),
+        art('flipped down, a run\'s bevel, no body scene', BEVEL, xfrm=' flipV="1"'),
+        art('flipped across, a run\'s harsh rig alone, no body scene', w14scene(rig='harsh'), xfrm=' flipH="1"', **BIG),
+        art('flipped down, a run\'s harsh rig alone, no body scene', w14scene(rig='harsh'), xfrm=' flipV="1"', **BIG),
+        art('a wedgeRectCallout box (filled light grey) flipped across, flat text (its text rectangle)', geom='wedgeRectCallout',
+            spfill='<a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill>', box=(216 * EMU, 108 * EMU), wrap='square',
+            xfrm=' flipH="1"'),
+        art('the same callout not flipped (a control)', geom='wedgeRectCallout', spfill='<a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill>',
+            box=(216 * EMU, 108 * EMU), wrap='square'),
+        art('flipped down, the front scene, a plain run beside a bevelled one', paras=plain, body3d=FRONT, xfrm=' flipV="1"'),
+    ]
+
+
+def fam_contour_b():
+    deep = dict(depth=152400, contour=38100, contour_clr=RED)
+    return [
+        art('a 3 pt red contour, 12 pt of blue depth (extrusionClr 0070C0), isometricLeftDown', p3d(None, depth_clr='0070C0', **deep),
+            body3d=scene(ISO)),
+        art('a 1 pt red contour and 12 pt of depth, isometricLeftDown', p3d(None, depth=152400, contour=12700, contour_clr=RED),
+            body3d=scene(ISO)),
+        art('a 6 pt red contour and 12 pt of depth, isometricLeftDown', p3d(None, depth=152400, contour=76200, contour_clr=RED),
+            body3d=scene(ISO)),
+        art('a 3 pt red contour and 12 pt of depth, isometricRightUp', p3d(None, **deep), body3d=scene('isometricRightUp')),
+        art('a 3 pt red contour and 12 pt of depth, isometricTopUp', p3d(None, **deep), body3d=scene('isometricTopUp')),
+        art('a 3 pt red contour and 12 pt of depth on "HOH", isometricLeftDown', p3d(None, **deep), body3d=scene(ISO), text=('HOH',),
+            **BIG),
+        art('a 3 pt red contour and 12 pt of depth on a gradient fill (gold to blue down), front', p3d(None, **deep), body3d=FRONT,
+            fill=bw.text_fill(bw.grad([(0, 'FFC000'), (100000, '0070C0')]))),
+        art('a 6 pt red contour, a circle 3 pt bevel and 6 pt of depth, front', p3d(depth=76200, contour=76200, contour_clr=RED),
+            body3d=FRONT),
+        art('a 1.5 pt red contour and a circle 3 pt bevel, front, 72 pt bold', p3d(contour=19050, contour_clr=RED), body3d=FRONT, **BIG),
+        art('a 3 pt red contour and 12 pt of depth, material metal, isometricLeftDown', p3d(None, material='metal', **deep),
+            body3d=scene(ISO)),
+        art('a 3 pt red contour and 12 pt of depth, the body\'s harsh rig, front', p3d(None, **deep), body3d=scene(rig='harsh')),
+    ]
+
+
+def fam_clear():
+    blue = bw.text_fill(bw.solid('0070C0'))
+    return [
+        art('material clear, 6 pt of depth alone, front', p3d(None, depth=76200, material='clear'), body3d=FRONT, **BIG),
+        art('material clear, 6 pt of depth alone, isometricLeftDown', p3d(None, depth=76200, material='clear'), body3d=scene(ISO), **BIG),
+        art('material clear, 12 pt of depth alone, isometricLeftDown', p3d(None, depth=152400, material='clear'), body3d=scene(ISO), **BIG),
+        art('material clear, 6 pt of depth alone, a blue fill, isometricLeftDown', p3d(None, depth=76200, material='clear'),
+            body3d=scene(ISO), fill=blue, **BIG),
+        art('material translucentPowder, the runs\' bevel and depth, isometricLeftDown', p3d(depth=57150, material='translucentPowder'),
+            body3d=scene(ISO), **BIG),
+        art('material powder, the runs\' bevel and depth, isometricLeftDown (a control)', p3d(depth=57150, material='powder'),
+            body3d=scene(ISO), **BIG),
+        art('material clear, the runs\' bevel and depth, a run with no 3-D beside it, isometricLeftDown',
+            paras=[[bw.Run('Word', fx=GOLD), bw.Run('Art', fx=GOLD + p3d(depth=57150, material='clear'))]], body3d=scene(ISO), **BIG),
+    ]
+
+
+FILES_C = [
+    ('wa79-3d-flat-rigs', fam_flat_rigs, {}),
+    ('wa80-3d-flip-b', fam_flip_b, {}),
+    ('wa81-3d-contour-b', fam_contour_b, {}),
+    ('wa82-3d-clear', fam_clear, {}),
+]
+
+
 FILES_B = [
     ('wa74-3d-rig', fam_rig, {}),
     ('wa75-3d-outline', fam_outline, {}),
@@ -425,7 +551,8 @@ FILES = [
 ]
 
 
-ROUNDS = {'cr083-phase6': (FILES, 'probes-3d.tsv'), 'cr083-phase6b': (FILES_B, 'probes-3d-b.tsv')}
+ROUNDS = {'cr083-phase6': (FILES, 'probes-3d.tsv'), 'cr083-phase6b': (FILES_B, 'probes-3d-b.tsv'),
+          'cr083-phase6c': (FILES_C, 'probes-3d-c.tsv')}
 
 
 def main(staging, round_name=SET):
