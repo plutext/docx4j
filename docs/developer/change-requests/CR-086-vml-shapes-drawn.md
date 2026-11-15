@@ -4,7 +4,7 @@ Copyright 2026, Plutext Pty Ltd. / This file is part of docx4j.
 
 Status: ACCEPTED 2026-11-16 (Jason: "CR-086 (VML) D1 to D12 As recommended"): D1 to D12 as recommended (§8); D13 (phase
 1's finding) decided as recommended 2026-11-16 (Jason: "D13 as recommended"). Phase 0 done 2026-11-16 (the survey's VML pass (c) in for 92% of the catalogue); phase 1 done
-2026-11-16; phase 2 built 2026-11-16 (uncommitted).
+2026-11-16; phase 2 done 2026-11-16.
 Proposed 2026-11-16, drafted on Jason's word ("draft the VML CR"). It is the "later CR" that CR-080 D6 called
 for (decided 2026-11-10: "a later CR, once the load survey's counts (queued) are in"); the counts are in (§4). Read
 against docx4j 4a1d3cc04 (VERSION_17_3_7), the load survey of 2026-11-11 (3,242,806 documents) and the specifications
