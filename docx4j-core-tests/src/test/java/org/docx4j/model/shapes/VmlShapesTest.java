@@ -205,8 +205,28 @@ public class VmlShapesTest {
 		// not one of Word's WordArt types: nothing
 		root = hdr("<w:pict>" + mark("a", "#_x0000_t9136", "X") + "</w:pict>");
 		assertNull(VmlShapes.resolve(shapes(root).get(0), root).getShapetype());
-		assertNull(VmlShapes.builtIn("#_x0000_t75"));
+		// every type Word writes has its built-in (CR-086 D2, phase 0's vs30); one Word hasn't, none (vs12-13)
+		assertNotNull(VmlShapes.builtIn("#_x0000_t75"));
+		assertNull(VmlShapes.builtIn("#_x0000_t9999"));
 		assertNull(VmlShapes.builtIn("#_x0000_t136w"));
+	}
+
+	/** [MS-ODRAW]'s MSOSPT names (CR-086 D2 (c)): 0 to 202, and one for every built-in type docx4j has. */
+	@Test
+	public void everyTypeNumberHasItsName() {
+		assertEquals("msosptNotPrimitive", VmlShapes.typeName(0));
+		assertEquals("msosptRectangle", VmlShapes.typeName(1));
+		assertEquals("msosptStraightConnector1", VmlShapes.typeName(32));
+		assertEquals("msosptPictureFrame", VmlShapes.typeName(75));
+		assertEquals("msosptTextPlainText", VmlShapes.typeName(136));
+		assertEquals("msosptTextBox", VmlShapes.typeName(202));
+		for (int n = 0; n <= 202; n++) assertNotNull(String.valueOf(n), VmlShapes.typeName(n));
+		assertNull(VmlShapes.typeName(203));
+		assertNull(VmlShapes.typeName(-1));
+		for (Integer n : VmlShapes.builtInTypes()) assertNotNull("built-in " + n, VmlShapes.typeName(n));
+		assertEquals(189, VmlShapes.builtInTypes().size()); // the 40 WordArt types, the 140 harvested, 9 written
+		assertEquals(5, VmlShapes.typeNumber("#_x0000_t5"));
+		assertEquals(-1, VmlShapes.typeNumber("#_x0000_s5"));
 	}
 
 	/** The part's own shapetype of that id wins over Word's built-in */

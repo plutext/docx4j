@@ -2,7 +2,7 @@
 
 Copyright 2026, Plutext Pty Ltd. / This file is part of docx4j.
 
-Status: rounds 1 and 2 and the harvest read (2026-11-16); the load survey's VML pass (c) still to come (section 8).
+Status: rounds 1 and 2, the harvest and the load survey's VML pass (c) read (2026-11-16); phase 1's findings in section 9.
 Jason, 2026-11-16: "do CR-086 phase 0".
 
 ## 0. The rounds
@@ -271,8 +271,76 @@ and vs33-open (probes 02 and 03); no file Word saved holds such a shape (the por
 draws them too; it is a fact about producers' documents, not a rendering rule. Word itself never writes the
 combination (section 6).
 
-## 8. Still to come
+## 8. The load survey's VML pass (c)
 
-- The load survey's VML pass (c) (the portfolio, running over 2.98 M documents; the last shards tonight): fill kinds,
-  strokes, shadows, groups, rules, text box hosts, compatibility modes, typeless shapes, bare stroke weights. It sets
-  phase 2's order among the paint kinds and closes the `spt=(none)` question of CR-086 section 7.
+The portfolio, 2026-11-16: `~/fidelity-cc/owed/2026-11-16-cr086-phase0/` (README.md, summary.json), 235 of 256 shards
+(00 to ea), 2,976,620 documents, 0.918 of the catalogue; each element's total within 1% of the 11 November survey
+scaled; on 1,500 documents equal to `cr080.vml.*` exactly. 311,698 documents hold a VML shape element. Every count is
+[documents, occurrences], outside `mc:Fallback`. Shards eb to ff follow.
+
+- **The form Word can't save is in the corpus** (section 7): 213 documents, 977 shapes, hold a `v:shape` with its own
+  `path` and a `type` naming a shapetype with a path in the part; 206 of them (969 shapes) are arcs, a shapetype of
+  `o:spt` 19 and the shape's own path, written by Word 12 (172), 14 (19), 16 (11), 15 (6), Outlook 12 (4). So Word 2007
+  wrote arcs so. Phase 1 reads the shape's own path in its own `coordsize` (21,600 where it has none, as it has a type),
+  not the shapetype's, as Word draws vs33-02 and -03. A probe in Word 2007's arc form would say whether today's Word
+  saves it.
+- **Fills** (`v:fill type`, in a shape): absent 31,900 documents, solid 3,180, gradient 3,937, gradientRadial 510,
+  pattern 792, tile 428, frame 551 (`v:background` apart).
+- **Strokes**: `dashstyle` solid 3,151, dash 2,265, a custom array 1,916, longdash 351, dashdot 194, dot 116, others
+  under 100 each; `linestyle` thickThin 1,920, thinThin 1,346, thinThick 943, thickBetweenThin 477; `endarrow` block
+  5,848 documents (62,749 shapes), open 762, classic 230, oval 101, diamond 55; `startarrow` block 864, others under 200.
+- **Shadows**: `on` 8,131 documents; `type` perspective 3,815, double 166, emboss 156. **`o:extrusion`** 984
+  documents, `on` in 435 (D9: drawn flat and reported).
+- **Groups**: 24,832 documents, 438,110 groups; depth 1 in 18,126, 2 in 5,597, 3 in 660, 4 in 177, 5 in 128; 40 in 3
+  documents, the deepest 56 (D8's 16 is a reporting limit for phase 4; the index walks any depth). `editas` canvas
+  2,026 documents, orgchart 86, others under 20.
+- **Text box hosts** (documents): spt 202 neither fill attribute 35,324, `filled="f"` 34,395, `fillcolor` 8,578;
+  `v:rect` 7,214, 4,443, 4,185; `v:roundrect` 1,599, 478, 1,839; `v:oval` 919, 264, 1,085; another spt 2,869, 608,
+  2,219; `v:line` 91. So about half of spt 202's text boxes say `filled="f"`, and phase 3's fill reaches the rest.
+- **Rules**: `v:rect o:hr="t"` 30,749 documents (150,081); `o:hr` on a `v:shape` 1,144.
+- **Compatibility mode** of the documents with VML: absent 107,435, 15 in 81,907, 14 in 60,019, 12 in 43,616, 11 in
+  18,311.
+- **`v:shape` with no `o:spt` of its own**: its type resolves 1,605,797 shapes (236,781 documents); its own path
+  557,250 (13,258), 1,014 of them with a type too; neither 2,423 (108 documents). **`#_x0000_tNNN` that resolves to
+  nothing in its part**: 75 in 19,527 documents (103,018 shapes), 202 in 2,388 (44,372), 32 in 1,004 (2,899), 136 in
+  129, the rest single digits. Phase 1's built-ins resolve all of these but 201 (the host control, D10: its picture) and
+  204 (not a type Word has).
+- **spt 75 with a stroke** (`strokecolor`, `stroked="t"` or `v:stroke`): 1,632 documents of 162,407 (phase 3's frame).
+- **Bare `strokeweight`**: under 100 in 2,498 documents (42,889 shapes), 100 or more in 3; `v:stroke weight` bare 100
+  or more 46. With a unit 51,234 documents. D11's EMU reading (phase 2) thins the first group's lines to 0.24 pt as
+  Word draws them.
+
+## 9. Phase 1 (2026-11-16)
+
+Built as CR-086 section 6, phase 1, "As built". Against the oracle (`VmlGeometryWordTest`, 494 probes of vs10 to vs12
+and vs30 to vs33, each read in its own document as Word read it): 490 within 0.1 pt, the farthest 0.027 pt; the four
+others are paint (three connectors with arrowheads, drawn by Word as one fill; a shadow). Four rules came from the
+oracle, not from section 1:
+
+### 9.1 Path rules Word draws by
+
+- **`al`, `ar` and `wr` join an open sub-path in a shape's outline.** Part 4 gives each an implied moveto, and CR-083's
+  WordArt types 147 to 151 use them so (each starts a line of text). But Word draws types 95, 99 and 102 to 108,
+  whose paths repeat `ar` and `wr` parameter lists and mix them with `at` and `wa` (block arc, circular arrow, the
+  curved arrows, the ribbons), each as one sub-path: the arc joined to the current point with a line (vs30-75: the
+  block arc's two `al` ellipses joined by its ends). So `VmlGeometry` reads them as a moveto in a text path
+  (`Definition.textPath`) and as joined in an outline. 13 types, at their defaults and adjusted (vs30, vs31).
+- **After `x` the current point is the last point given, not the sub-path's start** (vs11-04:
+  `m0,21600l5400,0,10800,21600xt0,0...` starts its second triangle at 10800,21600).
+- **An unknown command is skipped with its values** (vs11-27, `z9`), the rest drawn; `VmlGeometry` reported the whole
+  geometry bad before.
+- `qb` closed by `x` is a closed spline (section 1.3); `limo` moves what is past the limo point out by the slack; both
+  as section 1.3 has them, and checked (vs11-08, -09, -25; type 176's corners at 144 by 72).
+
+### 9.2 Word shades 27 types
+
+For cube (16), can (22), the ribbons (53, 54, 107, 108), folded corner (65), bevel (84), smiley (96), the scrolls (97,
+98), the curved arrows (102 to 105) and the action buttons (189 to 200), Word's PDF paints, after the shape's fill,
+faces in its colour lightened and darkened: 9DC3E6 also as B0CFEB (+20%: `lightenLess`), C4DBF0 (+40%: `lighten`),
+7E9DB9 (80%: `darkenLess`) and 5E758A (60%: `darken`), DrawingML's four modes exactly, on faces DrawingML's presets of
+those shapes have (a cube's top and side, a bevel's four, a can's lid, an action button's icon). The VML shapetypes
+have no such paths, and Word paints the faces with the shapetype in the document too (vs31), so Word draws these types
+from definitions of its own for the shading. docx4j's outline and first fill are Word's within 0.027 pt for every one
+(41 probes adjusted, 27 at their defaults); the faces aren't drawn. Reach: at most 2,095 documents, 5,709 shapes, by
+the 11 November survey's `o:spt` counts. CR-086 D13, decided 2026-11-16 (a): written from Word's drawings into a
+resource, drawn in phase 2.

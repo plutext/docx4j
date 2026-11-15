@@ -53,9 +53,15 @@ import org.docx4j.dml.STPathFillMode;
  * fd (degrees &times; 2<sup>16</sup>), a sweep past a turn drawn as a turn; {@code at}, {@code ar}, {@code wa},
  * {@code wr} take a bounding box and two radial points, {@code at}/{@code ar} counterclockwise and {@code wa}/{@code wr}
  * clockwise, equal points a whole ellipse, as GDI's {@code Arc}. Angles go counterclockwise as seen on the page, as
- * GDI's do ({@link #ANGLE_SIGN}).</li>
+ * GDI's do ({@link #ANGLE_SIGN}). {@code qb} followed by {@code x} is a closed spline: every point it gives a control
+ * point, the curve returning to the sub-path's start (CR-086 phase 0, vs11-08 and -09).</li>
  * <li>A {@code coordsize} side that is absent or not positive is 21,600, as Word reads it (the standard's default is
- * 1,000); {@code coordorigin} defaults to 0,0. {@code prod} with a divisor of 0 is its first argument, as Word's.</li>
+ * 1,000), but for a shape's own path where the shape has no {@code type}, which Word reads in 1,000s (CR-086 phase 0,
+ * vs11-22, vs33-01): the caller says which ({@link Definition#defaultCoordsize(int)}). {@code coordorigin} defaults to
+ * 0,0. {@code prod} with a divisor of 0 is its first argument, as Word's.</li>
+ * <li>{@code limo} (a {@code v:path}'s): where the box isn't the coordinate space's shape, the path is scaled by the
+ * smaller of the two scales, and what lies past the limo point on the longer axis is moved out by the slack, so that
+ * the far edge is the box's (CR-086 phase 0, vs11-25: a triangle's apex at 36 pt in a 288 by 72 box).</li>
  * <li>The named values: {@code width}, {@code height}, {@code xcenter}, {@code ycenter} from the coordinate space;
  * {@code xlimo}, {@code ylimo} from {@code limo}; {@code hasfill}, {@code hasstroke} and {@code lineDrawn} 1 or 0;
  * {@code pixelWidth}, {@code pixelHeight} and {@code pixelLineWidth} at 96 pixels an inch; {@code emuWidth},
@@ -83,7 +89,7 @@ public final class VmlGeometry {
 
 	/**
 	 * The direction of VML's angles: +1 counterclockwise as seen on the page (y down), as GDI's {@code AngleArc} and
-	 * {@code Arc}. Provisional until Word's arch shapetypes (types 144 to 151) are measured (CR-083 phase 4 round).
+	 * {@code Arc}: {@code ae} and {@code al} start at 3 o'clock and go first to the top (CR-086 phase 0, vs11-10, -11).
 	 */
 	static final int ANGLE_SIGN = 1;
 
@@ -97,6 +103,10 @@ public final class VmlGeometry {
 		private String coordsize, coordorigin, textboxrect, limo;
 		private boolean filled = true, stroked = true;
 		private double strokeWeightPt = 0.75;
+		private int defaultCoordsize = DEFAULT_COORDSIZE;
+		private boolean textPath;
+		private double unitPt;
+		private String problem, detail;
 
 		public Definition path(String path) {
 			this.path = path;
@@ -140,6 +150,43 @@ public final class VmlGeometry {
 			this.filled = filled;
 			this.stroked = stroked;
 			this.strokeWeightPt = strokeWeightPt;
+			return this;
+		}
+
+		/**
+		 * The side of the coordinate space where {@code coordsize} gives none: 21,600 (Word's, the default), or 1,000 for
+		 * a shape's own path where the shape has no {@code type} (CR-086 phase 0).
+		 */
+		public Definition defaultCoordsize(int side) {
+			this.defaultCoordsize = side > 0 ? side : DEFAULT_COORDSIZE;
+			return this;
+		}
+
+		/**
+		 * A path in fixed units, not in a coordinate space fitted to the box: each unit this many points, from the shape's
+		 * own position, whatever its size (a {@code v:line}'s, {@code v:polyline}'s or {@code v:curve}'s points, which
+		 * Word draws at their offsets from the shape's position: CR-086 phase 0, vs10-14 and -19). 0 (the default) for a
+		 * coordinate space.
+		 */
+		public Definition units(double pointsPerUnit) {
+			this.unitPt = pointsPerUnit > 0 && Double.isFinite(pointsPerUnit) ? pointsPerUnit : 0;
+			return this;
+		}
+
+		/**
+		 * Whether the path is a WordArt's text path: there each {@code al}, {@code ar} and {@code wr} starts a line of
+		 * text, as Part 4 has it (a moveto; CR-083's arch types 147 to 151); in a shape's outline Word joins one to an
+		 * open sub-path with a line (CR-086 phase 0: types 95, 99 and 102 to 108 drawn as one sub-path each).
+		 */
+		public Definition textPath(boolean textPath) {
+			this.textPath = textPath;
+			return this;
+		}
+
+		/** A geometry that is the box with this problem, whatever else it says (one past a limit before it was written). */
+		Definition problem(String code, String what) {
+			this.problem = code;
+			this.detail = what;
 			return this;
 		}
 
@@ -211,6 +258,7 @@ public final class VmlGeometry {
 	 */
 	public static ShapeOutlines outlines(Definition d, double widthPt, double heightPt) {
 		double w = Math.max(0, widthPt), h = Math.max(0, heightPt);
+		if (d.problem != null) return ShapeOutlines.box(w, h, d.problem, d.detail);
 		try {
 			Space space = new Space(d, w, h);
 			long[] f = formulas(d.formulas, d.adj, space);
@@ -231,17 +279,22 @@ public final class VmlGeometry {
 	static final class Space {
 		final double ox, oy, cw, ch, w, h;
 		final long limoX, limoY;
+		final boolean limo;
 		final boolean filled, stroked;
 		final double strokeWeightPt;
+		/** points a unit, for a path in fixed units; 0 for a coordinate space fitted to the box */
+		final double unitPt;
+		final boolean textPath;
 
 		Space(Definition d, double w, double h) {
 			long[] size = pair(d.coordsize);
-			cw = size == null || size[0] <= 0 ? DEFAULT_COORDSIZE : size[0];
-			ch = size == null || size[1] <= 0 ? DEFAULT_COORDSIZE : size[1];
+			cw = size == null || size[0] <= 0 ? d.defaultCoordsize : size[0];
+			ch = size == null || size[1] <= 0 ? d.defaultCoordsize : size[1];
 			long[] origin = pair(d.coordorigin);
 			ox = origin == null ? 0 : origin[0];
 			oy = origin == null ? 0 : origin[1];
 			long[] l = pair(d.limo);
+			limo = l != null;
 			limoX = l == null ? 0 : l[0];
 			limoY = l == null ? 0 : l[1];
 			this.w = w;
@@ -249,13 +302,53 @@ public final class VmlGeometry {
 			filled = d.filled;
 			stroked = d.stroked;
 			strokeWeightPt = d.strokeWeightPt;
+			unitPt = d.unitPt;
+			textPath = d.textPath;
 		}
 
-		/** The transform from the coordinate space to points. */
+		/** The transform from the coordinate space to points, where it is one ({@link #isLinear()}). */
 		AffineTransform toPoints() {
+			if (unitPt > 0) return AffineTransform.getScaleInstance(unitPt, unitPt);
 			AffineTransform at = AffineTransform.getScaleInstance(w / cw, h / ch);
 			at.translate(-ox, -oy);
 			return at;
+		}
+
+		/** Whether {@link #toPoints()} maps every point: false where a {@code limo} stretches the path. */
+		boolean isLinear() {
+			return unitPt > 0 || !limo || w * ch == h * cw;
+		}
+
+		/** A point of the coordinate space in points, {@code limo} applied. */
+		void map(double[] xy, int at) {
+			double x = xy[at], y = xy[at + 1];
+			if (isLinear()) {
+				toPoints().transform(xy, at, xy, at, 1);
+				return;
+			}
+			// the smaller scale for both axes; past the limo point the slack of the longer axis added (vs11-25)
+			double s = Math.min(w / cw, h / ch);
+			xy[at] = (x - ox) * s + (x > limoX ? w - cw * s : 0);
+			xy[at + 1] = (y - oy) * s + (y > limoY ? h - ch * s : 0);
+		}
+
+		/** A path of the coordinate space in points. */
+		Path2D.Double map(Path2D path) {
+			if (isLinear()) return new Path2D.Double(path, toPoints());
+			Path2D.Double out = new Path2D.Double(path.getWindingRule());
+			double[] c = new double[6];
+			for (PathIterator it = path.getPathIterator(null); !it.isDone(); it.next()) {
+				int type = it.currentSegment(c);
+				switch (type) {
+				case PathIterator.SEG_MOVETO: map(c, 0); out.moveTo(c[0], c[1]); break;
+				case PathIterator.SEG_LINETO: map(c, 0); out.lineTo(c[0], c[1]); break;
+				case PathIterator.SEG_QUADTO: map(c, 0); map(c, 2); out.quadTo(c[0], c[1], c[2], c[3]); break;
+				case PathIterator.SEG_CUBICTO: map(c, 0); map(c, 2); map(c, 4); out.curveTo(c[0], c[1], c[2], c[3], c[4], c[5]); break;
+				case PathIterator.SEG_CLOSE: out.closePath(); break;
+				default: break;
+				}
+			}
+			return out;
 		}
 
 		long named(String name) {
@@ -441,12 +534,16 @@ public final class VmlGeometry {
 				for (String t : TWO_LETTER) if (t.equals(two)) name = two;
 			}
 			if (name == null) {
-				if ("mlcxetrv".indexOf(c) < 0) throw new Bad("an unknown command at " + i + ": " + c);
 				name = String.valueOf(c);
 			}
 			i += name.length();
 			int end = i;
 			while (end < n && !Character.isLetter(path.charAt(end))) end++;
+			if (name.length() == 1 && "mlcxetrv".indexOf(c) < 0) {
+				// a command Part 4 doesn't have, with its values: skipped, the rest drawn, as Word draws it (vs11-27, "z9")
+				i = end;
+				continue;
+			}
 			out.add(new Command(name, values(path.substring(i, end), f, adj, space)));
 			if (out.size() > GeometryReader.MAX_COMMANDS) throw new OverLimit("more than " + GeometryReader.MAX_COMMANDS + " commands");
 			i = end;
@@ -523,16 +620,17 @@ public final class VmlGeometry {
 	static List<ShapeOutline> paths(String path, long[] f, Integer[] adj, Space space) {
 		List<Command> commands = commands(path, f, adj, space);
 		List<ShapeOutline> sets = new ArrayList<ShapeOutline>();
-		AffineTransform toPoints = space.toPoints();
 		Builder b = new Builder();
-		for (Command cmd : commands) {
+		boolean moves = space.textPath;
+		for (int c = 0; c < commands.size(); c++) {
+			Command cmd = commands.get(c);
 			String name = cmd.name;
 			long[] v = cmd.values;
 			int k = arity(name);
 			if (k == 0) {
 				switch (name) {
 				case "x": b.close(); break;
-				case "e": b.end(sets, toPoints); break;
+				case "e": b.end(sets, space); break;
 				case "nf": b.filled = false; break;
 				case "ns": b.stroked = false; break;
 				default: break;
@@ -540,7 +638,8 @@ public final class VmlGeometry {
 				continue;
 			}
 			if (name.equals("qb")) {
-				b.quadratic(pad(v, 2));
+				boolean closed = c + 1 < commands.size() && commands.get(c + 1).name.equals("x");
+				b.quadratic(pad(v, 2), closed);
 				continue;
 			}
 			v = pad(v, k);
@@ -556,11 +655,11 @@ public final class VmlGeometry {
 				case "r": b.lineTo(b.x + p[0], b.y + p[1]); break;
 				case "v": b.curveTo(b.x + p[0], b.y + p[1], b.x + p[2], b.y + p[3], b.x + p[4], b.y + p[5]); break;
 				case "ae": b.angleArc(p, false); break;
-				case "al": b.angleArc(p, true); break;
+				case "al": b.angleArc(p, moves); break;
 				case "at": b.boxArc(p, false, false); break;
-				case "ar": b.boxArc(p, true, false); break;
+				case "ar": b.boxArc(p, moves, false); break;
 				case "wa": b.boxArc(p, false, true); break;
-				case "wr": b.boxArc(p, true, true); break;
+				case "wr": b.boxArc(p, moves, true); break;
 				case "qx": b.quadrant(p[0], p[1], (g / 2) % 2 == 0); break;
 				case "qy": b.quadrant(p[0], p[1], (g / 2) % 2 == 1); break;
 				default: break;
@@ -568,7 +667,7 @@ public final class VmlGeometry {
 				if (b.subPaths > GeometryReader.MAX_PATHS) throw new OverLimit("more than " + GeometryReader.MAX_PATHS + " sub-paths");
 			}
 		}
-		b.end(sets, toPoints);
+		b.end(sets, space);
 		return sets;
 	}
 
@@ -610,16 +709,20 @@ public final class VmlGeometry {
 			y = py;
 		}
 
+		/**
+		 * The sub-path closed: the next command starts another, from the last point given, not the sub-path's start, as
+		 * Word draws it (CR-086 phase 0, vs11-04: {@code ...l5400,0,10800,21600xt0,0l...} starts its second sub-path
+		 * at 10800,21600).
+		 */
 		void close() {
 			if (!open) return;
 			path.closePath();
-			x = startX;
-			y = startY;
+			open = false;
 		}
 
-		void end(List<ShapeOutline> sets, AffineTransform toPoints) {
+		void end(List<ShapeOutline> sets, Space space) {
 			if (path.getCurrentPoint() != null) {
-				Path2D.Double p = new Path2D.Double(path, toPoints);
+				Path2D.Double p = space.map(path);
 				sets.add(new ShapeOutline(p, filled ? STPathFillMode.NORM : STPathFillMode.NONE, stroked, true));
 			}
 			path = new Path2D.Double(Path2D.WIND_EVEN_ODD);
@@ -637,9 +740,25 @@ public final class VmlGeometry {
 			else curveTo(x0, y0 + k * (py - y0), px - k * (px - x0), py, px, py);
 		}
 
-		/** Quadratic curves through control points, OpenType's way, to the last point; from it, closed, if none is current. */
-		void quadratic(long[] v) {
+		/**
+		 * Quadratic curves through control points, OpenType's way, to the last point; from it, closed, if none is current.
+		 * Closed (an {@code x} follows), every point is a control point and the curves return to the sub-path's start, as
+		 * Word draws it (vs11-08: {@code m0,21600qb10800,-10800,21600,21600x} is the quadratic to the middle of the last
+		 * two points, and one back to the start through the last).
+		 */
+		void quadratic(long[] v, boolean closed) {
 			int n = v.length / 2;
+			if (closed && open && n >= 1) {
+				double sx = startX, sy = startY;
+				for (int i = 0; i < n; i++) {
+					double cx = v[2 * i], cy = v[2 * i + 1];
+					double nx = i == n - 1 ? sx : (cx + v[2 * i + 2]) / 2, ny = i == n - 1 ? sy : (cy + v[2 * i + 3]) / 2;
+					path.quadTo(cx, cy, nx, ny);
+					x = nx;
+					y = ny;
+				}
+				return;
+			}
 			double ex = v[2 * n - 2], ey = v[2 * n - 1];
 			boolean closeAfter = !open;
 			if (!open) moveTo(ex, ey);
@@ -728,9 +847,9 @@ public final class VmlGeometry {
 		String first = textboxrect.split(";")[0];
 		long[] v = values(first, f, adj, space);
 		if (v.length < 4) return whole;
-		AffineTransform at = space.toPoints();
 		double[] pts = { v[0], v[1], v[2], v[3] };
-		at.transform(pts, 0, pts, 0, 2);
+		space.map(pts, 0);
+		space.map(pts, 2);
 		return new Rectangle2D.Double(Math.min(pts[0], pts[2]), Math.min(pts[1], pts[3]), Math.abs(pts[2] - pts[0]),
 				Math.abs(pts[3] - pts[1]));
 	}

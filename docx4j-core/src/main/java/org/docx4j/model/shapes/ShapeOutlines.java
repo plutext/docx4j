@@ -49,6 +49,13 @@ public final class ShapeOutlines {
 	/** A geometry past one of {@link ShapeGeometry}'s limits against hostile input (CR-080 D10). */
 	public static final String OVER_LIMIT = "render.shape.over_limit";
 
+	/**
+	 * A VML shape with no geometry to draw: a {@code v:shape} with no path whose {@code type} names no shapetype in its
+	 * part and none of Word's built-in types, a {@code v:line} with no {@code from} or {@code to}, a {@code v:polyline}
+	 * with no points (CR-086 D6). Word draws nothing for it either, so this is a notice, not a loss; its outlines are none.
+	 */
+	public static final String VML_NO_GEOMETRY = "render.shape.vml_no_geometry";
+
 	/** One connection site ({@code a:cxn}): where a connector may attach, and the angle it leaves at. */
 	public static final class ConnectionSite {
 		private final Point2D.Double position;
@@ -99,6 +106,12 @@ public final class ShapeOutlines {
 				new Rectangle2D.Double(0, 0, widthPt, heightPt), Collections.<ConnectionSite>emptyList(), problem, detail);
 	}
 
+	/** No outlines, with the code and what it found ({@link #VML_NO_GEOMETRY}): nothing drawn, as Word draws nothing. */
+	static ShapeOutlines none(String problem, String detail) {
+		return new ShapeOutlines(Collections.<ShapeOutline>emptyList(), new Rectangle2D.Double(), Collections.<ConnectionSite>emptyList(),
+				problem, detail);
+	}
+
 	/** The paths, in document order. Empty for a shape with no geometry. */
 	public List<ShapeOutline> getOutlines() {
 		return outlines;
@@ -116,7 +129,7 @@ public final class ShapeOutlines {
 
 	/**
 	 * Null where the geometry was evaluated as defined; otherwise {@link #UNKNOWN_PRESET}, {@link #BAD_GEOMETRY} or
-	 * {@link #OVER_LIMIT}, and the outlines are the shape's box.
+	 * {@link #OVER_LIMIT}, and the outlines are the shape's box; or {@link #VML_NO_GEOMETRY}, and there are none.
 	 */
 	public String getProblem() {
 		return problem;

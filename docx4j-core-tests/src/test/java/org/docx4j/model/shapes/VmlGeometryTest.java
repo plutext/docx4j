@@ -285,8 +285,10 @@ public class VmlGeometryTest {
 
 	@Test
 	public void whatCantBeReadOrIsPastALimit() {
-		assertEquals(ShapeOutlines.BAD_GEOMETRY,
-				VmlGeometry.outlines(new VmlGeometry.Definition().path("m0,0z10,10e"), 10, 10).getProblem());
+		// a command Part 4 hasn't is skipped with its values, as Word draws it (CR-086 phase 0, vs11-27)
+		ShapeOutlines skipped = VmlGeometry.outlines(new VmlGeometry.Definition().path("m0,0z10,10l10,0e"), 10, 10);
+		assertNull(skipped.getProblem());
+		assertEquals(10 * 10 / 21600.0, skipped.getOutlines().get(0).getPath().getBounds2D().getWidth(), 1e-9);
 		assertEquals(ShapeOutlines.BAD_GEOMETRY, VmlGeometry.outlines(new VmlGeometry.Definition()
 				.formulas(Arrays.asList("frobnicate 1 2 3")).path("m0,0l1,1e"), 10, 10).getProblem());
 		assertEquals(ShapeOutlines.BAD_GEOMETRY, VmlGeometry.outlines(new VmlGeometry.Definition()

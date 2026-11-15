@@ -2,7 +2,9 @@
 
 Copyright 2026, Plutext Pty Ltd. / This file is part of docx4j.
 
-Status: ACCEPTED 2026-11-16 (Jason: "CR-086 (VML) D1 to D12 As recommended"): D1 to D12 as recommended (§8).
+Status: ACCEPTED 2026-11-16 (Jason: "CR-086 (VML) D1 to D12 As recommended"): D1 to D12 as recommended (§8); D13 (phase
+1's finding) decided as recommended 2026-11-16 (Jason: "D13 as recommended"). Phase 0 done 2026-11-16 (the survey's VML pass (c) in for 92% of the catalogue); phase 1 done
+2026-11-16.
 Proposed 2026-11-16, drafted on Jason's word ("draft the VML CR"). It is the "later CR" that CR-080 D6 called
 for (decided 2026-11-10: "a later CR, once the load survey's counts (queued) are in"); the counts are in (§4). Read
 against docx4j 4a1d3cc04 (VERSION_17_3_7), the load survey of 2026-11-11 (3,242,806 documents) and the specifications
@@ -346,7 +348,8 @@ oracle.
     the open questions), ran the same day: Word's built-in definition of every harvested type is the one it writes
     (D2 (a) type by type), the default `coordsize` is 1000 for a typeless shape's own path and 21,600 otherwise, a bare
     length is EMU in a stroke weight and pixels in `style`, and Word can't save a docx holding a shape with both its
-    own path and a type (findings section 7). Phase 0 waits only on the survey's VML pass (c).
+    own path and a type (findings section 7). The survey's VML pass (c) came in the same day for 235 of 256 shards
+    (2,976,620 documents, 0.918 of the catalogue; the rest to follow): findings section 8.
 - **Phase 1, the geometry.**
   - `VmlShapes.resolve` for every `VmlAllShapeAttributes` element; the preset elements' paths; Word's built-in
     definitions for every harvested type (D2); a shape with no geometry reported.
@@ -356,8 +359,38 @@ oracle.
   - Hostile input: a `v:polyline` with a million points, a `v:arc` with angles past 32 bits, a group 100 deep (the
     survey's deepest DrawingML group is 102; `FOShapes.members` stops at 16): each bounded and reported (D8).
   - **Gate:** core-tests; mutants, one rule each.
+  - **As built** (2026-11-16, Jason: "start CR-086 phase 1"; "commit phase 1"). `VmlShapes.resolve(VmlShapeElements, ...)`
+    takes every element (`Resolved.getKind()`, `getElement()`; the `CTShape` entry kept for WordArt), and
+    `Resolved.outlines(w, h)` is any element's geometry, `render.shape.vml_no_geometry` (`ShapeOutlines.none`) where
+    Word draws nothing. `VmlPresets` (new, package-private) writes each preset element's path in VML's own path
+    language, so `VmlGeometry` evaluates every kind alike: `v:roundrect`'s corners by formulas on `emuWidth` and
+    `emuHeight`; `v:line`, `v:polyline` and `v:curve` in EMU from the shape's position (`Definition.units`); `v:arc` as an
+    `ae` with Word's clockwise-from-12 angles. `VmlGeometry` gains the default `coordsize` from the caller (1,000 for a
+    typeless shape's own path, which also no longer takes its shapetype's `coordsize`), `limo`, `qb` closed by `x` as a
+    closed spline, and, from the oracle (findings section 9), `al`, `ar` and `wr` joining an open sub-path in an outline
+    (a moveto still in a text path, `Definition.textPath`), `x` leaving the current point at the last point, and an
+    unknown command skipped. Word's built-ins: `word-vml-shapetypes.xml` (the 140 harvested types, and 1, 3, 20, 33,
+    35 to 37, 39, 40 written from Word's drawings), read beside the WordArt file. Tests:
+    `VmlGeometryWordTest` (494 probes of vs10 to vs12 and vs30 to vs33, each read in its own document from
+    `shapes/cr086-word.tsv.gz`, written by `CR-086-notes/export_test_paths.py`; 490 within the 0.1 pt, the farthest
+    0.027 pt, 4 left to phase 2 as paint), `VmlPresetsTest` (kinds, a line's offsets, the notice, D8's limits: 8,192
+    points, a million, coordinates past 32 bits of EMU, angles past 32 bits, a group 100 deep), and
+    `OutlineMeasure`, CR-080's measure taken out of `ShapeGeometryTest` for both. Gate: core-tests 2,717, chart-render
+    and the FO suite pass; 18 mutants, one rule each (the closed `qb`, `limo`, both `coordsize` rules, the joined arcs,
+    `x`'s point, the skipped command, `v:arc`'s angle, sweep and default, `v:roundrect`'s clamp, default and `f`, the
+    line's fill and units, the built-ins, the point limit, the notice), all killed. Word shades 27 types with faces their
+    shapetypes don't have: held as a known departure until phase 2 draws them (D13 (a)). The text rectangles of a `v:roundrect` and
+    `v:oval` text box stay with phase 3 (findings section 5). D2 (c)'s names table: `msospt-names.tsv` (203 names, 0
+    to 202, from [MS-ODRAW] 2.4.24 in Microsoft's DOCX of 2025-08-19, by `CR-086-notes/msospt_names.py`; names and
+    numbers only), `VmlShapes.typeName`, in the notice's detail. Every built-in has a name; of the 203, 14 have no
+    built-in: 0 (custom geometry), 24 to 31 (the old text shapes), 14, 100 and 201 (which [MS-ODRAW] says aren't to be
+    used), and 2 (round rectangle) and 18 (seal), which no object-model call makes and phase 0 didn't probe as types
+    with no shapetype: a probe for a later round.
 - **Phase 2, a single shape drawn.**
   - `VmlPaint`; `ShapeRenderer`'s public entry; arrowheads, dashes, compound lines, shadows as phase 0 finds them;
+    Word's shaded faces on the 27 types (D13 (a): written from vs30's and vs31's drawings into a resource by `o:spt`,
+    on each shapetype's formulas, painted with the fill modes; `VmlGeometryWordTest`'s `WORD_SHADES` departure then
+    removed);
     the FO routes (visitor and XSLT) for every element and `w:object`; HTML left for phase 5 but the service entry.
   - **Gate:** the probes within tolerance (fills and strokes within CR-080's 0.085 pt by the XOR-thickness measure
     where Word draws vectors; colours exact); a fidelity gate against the then baseline: 0 movers expected, since the
@@ -498,6 +531,25 @@ oracle.
   CR-080 D12/D13 have it. No new property. Recommendation: **yes**; with the default, a Word-written shape still
   draws its `wps` Choice, and this CR's VML drawing is never a second drawing of the same shape.
   **Decided 2026-11-16: as recommended** (Jason, 2026-11-16: "CR-086 (VML) D1 to D12 As recommended").
+
+- **D13. Word's shaded faces** (phase 1 found it, findings section 9.2). For 27 types (cube 16, can 22, the
+  ribbons 53, 54, 107, 108, folded corner 65, bevel 84, smiley 96, the scrolls 97, 98, the curved arrows 102 to 105,
+  the action buttons 189 to 200) Word paints, over the shape's fill, faces in its fill lightened and darkened by
+  exactly DrawingML's `lightenLess`, `lighten`, `darkenLess` and `darken`, as DrawingML's presets of those shapes have
+  them; the VML shapetypes have no such paths, and Word paints them with the shapetype written in the document too
+  (vs31). docx4j draws each one's outline and fill within 0.027 pt, and no faces. At most 2,095 documents, 5,709
+  shapes (the load survey's `o:spt` counts for the 27).
+  - (a) the faces written from Word's drawings into a docx4j resource by `o:spt`, in VML's path language on each
+    shapetype's formulas, tested against vs30 and vs31 (each at its defaults and with each adjust value moved) and
+    drawn with the fill modes `ShapeRenderer` already paints for DrawingML;
+  - (b) the faces taken from DrawingML's preset of each type (`presetShapeDefinitions.xml`, `ShapeGeometry`), with
+    the adjust values mapped (D2 (b)'s table, for these 27 only), tested the same way; Word's VML and DrawingML
+    adjust values differ by axis on a box that isn't square, which only a non-square probe would show;
+  - (c) no faces: the shape's fill alone, reported once a drawing (`render.shape.vml_fill`).
+
+  Recommendation: **(a), in phase 2** with the paint, since the faces are paint (fill modes) on geometry that is
+  right; (c) meanwhile.
+  **Decided 2026-11-16: as recommended** (Jason, 2026-11-16: "D13 as recommended"): (a), in phase 2.
 
 ## 9. Out of scope
 
