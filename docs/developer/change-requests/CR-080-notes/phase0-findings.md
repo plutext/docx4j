@@ -131,7 +131,7 @@ Accepted 2026-11-10 (Jason: "CR-080 decisions as recommended"), and written into
 
 ## 6. Not yet done in phase 0
 
-- The load survey's counts of shapes, through the portfolio.
+- The load survey's counts of shapes, through the portfolio. Came 2026-11-12; read into the CR's §4.1 on 2026-11-16.
 - The licence notes for repackaging POI's geometry (`legals/NOTICE`), which D1's decision needs.
 - Reading the numbers against an engine. Phase 1 compares POI's geometry with the paths in `phase0-word.json`.
 - What isn't probed: VML shapes (D6, a later CR), wrapping (phase 4), and `behindDoc` stacking.

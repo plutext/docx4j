@@ -56,8 +56,8 @@ is CR-081's, through word-bridge.
 - Round 2, `cr080-phase0-r2` (3 files, 36 probes: transforms, groups, canvases), ran silent on 2026-11-10. 1,319
   probes are read in all.
 - `CR-080-notes/phase0-findings.md` has the rules measured: lines, dashes, arrowheads, fill modes, style references
-  by theme, text, groups and canvases. Its §5 lists what they change in phase 2, for Jason. Phase 0 still needs the
-  load survey's counts (queued with the portfolio).
+  by theme, text, groups and canvases. Its §5 lists what they change in phase 2, for Jason. The load survey's counts
+  came 2026-11-12 and are read in §4.1 (2026-11-16).
 - `CR-080-notes/licence-notes.md` (2026-11-10; Jason: "draft the licence notes") has the licence notes. The geometry
   engine is copied from POI 5.5.1 rather than trunk, since trunk's copy needs Java 16. It brings `PaintStyle` with
   it, and `legals/NOTICE` gains the text in its §5. Along the way it found that docx4j's own
@@ -184,6 +184,41 @@ whose text boxes have fills and lines) and not layout. So phase 0 counts shapes 
 (3.72M documents; its `parts` column and a feature pass, through the portfolio), and builds probe documents, since
 corpus documents can't be the only oracle.
 
+### 4.1 The load survey's counts (run 2026-11-11, delivered 2026-11-12; read in 2026-11-16)
+
+The feature pass over 3,242,806 documents (`~/fidelity-cc/owed/2026-11-12/docs-load-survey-cr080-081-084.json`,
+through the portfolio; counts as documents, then occurrences). The fidelity corpora's few shapes are not the measure
+of this CR's reach; these are.
+- **Shapes:**
+  - `wps:wsp` in 525,708 documents (16%), 4,181,092 shapes;
+  - with a text box in 382,067 documents;
+  - without one in 277,574 documents, 2,379,380 shapes. That is phase 4's path. The corpus gates passed it with 0
+    movers only because the corpora hold no text-less shape; the 21 probe pages are its whole measurement.
+- **Presets on a `wps:wsp`:**
+  - `rect` in 412,932 documents, `line` in 120,498, `straightConnector1` in 44,593, `roundRect` in 20,941 and
+    `ellipse` in 16,534;
+  - then the arrows (`rightArrow` 4,188, `downArrow` 3,544), `bentConnector3` 2,667, `triangle` 2,292 and
+    `bracketPair` 1,925.
+- **Custom geometry:** `a:custGeom` on a `wps:wsp` in 46,742 documents, 801,930 shapes. Also 376 documents hold geometry
+  under Office 2018's sketched lines (`ask:lineSketchStyleProps`). docx4j reads no extension there and draws the
+  line plain; how Word draws it is unmeasured.
+- **Groups and canvases:**
+  - `wpg:wgp` in 82,260 documents, `wpc:wpc` in 4,643;
+  - groups nested 3 or more deep in 4,480 documents, 10 or more in 193, at most 102 deep in one.
+  - `Walk.children` has no depth guard of its own; the XML parser's element depth limit (256, `XmlParserLimits`)
+    bounds the tree.
+- **Connectors:** in 156,027 documents, and with `stCxn` or `endCxn` in 1,229. Word draws a connector's stored
+  geometry and doesn't follow `stCxn` and `endCxn` (phase 3, fp91-017), and so does docx4j.
+- **Pictures with geometry:** `pic:pic` with a preset other than `rect`:
+  - `roundRect` 2,145 documents, `ellipse` 1,667, `round2DiagRect` 290, `snip2DiagRect` 112;
+  - CR-081 draws them.
+- **VML read by Word** (outside an `mc:Fallback`; D6's CR):
+  - `v:rect` 70,006 documents, `v:line` 29,258, `v:roundrect` 5,508, `v:oval` 5,323, `v:polyline` 467;
+  - `v:shape` by shape type: 75 (picture frame) 177,014, 202 (text box) 74,269, 136 (WordArt, CR-083) 23,477, 32
+    (connector) 21,759, none (its own path) 14,407, 201 10,434, 100 4,135.
+- **Not counted:** the survey counts elements, so it has no geometry sizes (D10), no overlaps and no later-paragraph
+  `behindDoc` shapes (§7's painting order).
+
 ## 5. Approach
 
 1. **Geometry in docx4j-core** (`org.docx4j.model.shapes`, D2). POI's engine is repackaged. Beside it,
@@ -217,7 +252,7 @@ corpus documents can't be the only oracle.
     arrowhead sizes of each type; groups nested three deep with rotation and flips; a canvas; connectors (straight, bent,
     curved). Word 365 saves each and makes its PDF (bridge). The numbers come from `mutool trace` of the paths, and
     the raster difference comes second.
-  - The load survey's counts (via portfolio).
+  - The load survey's counts (via portfolio). Came 2026-11-12, read 2026-11-16 (§4.1).
   - The repackaging decision's licence notes (`legals/NOTICE`; each copied file keeps its ASF header under CR-011's
     Plutext notice).
   - **Gate:** probes and Word's PDFs on the share, the numbers committed.
@@ -397,10 +432,19 @@ corpus documents can't be the only oracle.
       `over_limit`, and `render.shape.picture_missing`, a picture fill whose picture ImageIO can't read. The
       gate's `events.py` counts FOP's warnings only, so it needs a kind for these; the message writer isn't called
       yet.
+      - **2026-11-16:** `events.py` now counts them, as a `render` kind: a docx4j logger's `render.<area>.<code>`
+        line. `events.py <run> --codes` lists them by code and document. So the gates read gap counts beside FOP's
+        events, CR-082's first.
+      - The message writer is still not called.
+      - `PictureEffects` reports each of its codes once per JVM, and the harness converts every document in one JVM,
+        so only the first document with such a code counts it.
     - **Not done, or unmeasured** (phase 2's additions to the list above):
       - a compound line on an open path, its bands mirrored;
       - dashes with a square cap, left as the preset's;
       - a turned shape's text, which stays level;
+        - **TODO (2026-11-16, Jason):** when CR-082 phase 2 builds SVG text at any angle, draw a turned shape's text
+          with it.
+        - D3's "turned, as text" then holds at any angle, not only by right angles (FOP's `reference-orientation`).
       - a turned shape's picture fill, which stays square to the page;
       - a pattern line;
       - the `rect` and `shape` gradient paths, drawn as radial;
@@ -700,8 +744,9 @@ corpus documents can't be the only oracle.
   factors aren't in the standard. Phase 0 measures them.
 - **Painting order.** FOP has no `z-index`. A shape behind text in a later paragraph can only be painted under the
   lines that follow it in document order, and overlapping shapes in one paragraph ignore `relativeHeight`.
-  docxide-pdf names the same limit ("needs a pre-pass"). Phase 0 counts overlaps and later-paragraph `behindDoc` shapes
-  in the load survey before any pre-pass is built.
+  docxide-pdf names the same limit ("needs a pre-pass"). Phase 0 was to count overlaps and later-paragraph `behindDoc`
+  shapes in the load survey before any pre-pass is built. The survey that ran has no such count (§4.1), so it is still
+  owed before a pre-pass; `relativeHeight` is read nowhere in the FO output today.
 - **Hostile geometry.** A `custGeom` with huge guide lists or paths, or an extent near 2^31 EMU, can cost memory and
   time; D10 bounds them, and the SVG written for one drawing is bounded too.
 - **FOP and SVG.** Batik draws SVG paths, gradients and pictures as vectors and PDF images. Chart-render relies on
@@ -739,7 +784,8 @@ corpus documents can't be the only oracle.
   producers. Recommendation: **a later CR**, once phase 0 has counted them: through docx4j's own table from [MS-ODRAW]
   §2.4.24 `MSOSPT` (o:spt to preset, with the adjust units mapped and checked against Word) for preset shape types,
   plus a `v:path` parser.
-  **Decided 2026-11-10: as recommended** (Jason, 2026-11-10: "CR-080 decisions as recommended"): a later CR, once the load survey's counts (queued) are in.
+  **Decided 2026-11-10: as recommended** (Jason, 2026-11-10: "CR-080 decisions as recommended"): a later CR, once the load survey's counts (queued) are in. The counts came 2026-11-12 (§4.1), and the CR is CR-086,
+  drafted 2026-11-16 (Jason: "draft the VML CR").
 - **D7. The oracle.** Word's PDFs through the bridge, paths read as numbers (`mutool trace`), then the raster against
   Word's. docxide-pdf's references are Word for Mac's online export, so they are not ours. Recommendation: yes.
   **Decided 2026-11-10: as recommended** (Jason, 2026-11-10: "CR-080 decisions as recommended"). Phase 0 read the paths with `CR-080-notes/pdfpaths.py`, not
@@ -766,7 +812,8 @@ corpus documents can't be the only oracle.
   (`render.shape.over_limit`). Recommendation: yes, the numbers confirmed against the probes and the load survey's
   largest real `custGeom`.
   **Decided 2026-11-10: as recommended** (Jason, 2026-11-10: "CR-080 decisions as recommended"). The probes are within the limits; the load survey's largest
-  `custGeom` (queued) confirms them.
+  `custGeom` (queued) confirms them. The survey that ran counts elements only, not their sizes (§4.1), so that
+  confirmation isn't available from it: the limits stand on the probes. A size query would need the survey run again.
 - **D11. MPL-2.0 sources are black-box only**, in all four CRs (Jason, 2026-11-09: "make the LibreOffice wording
   black-box only"). LibreOffice is run, not read: probe documents are converted with `soffice` and its output
   compared with Word's and docx4j's. Its source is not read while docx4j's code is written, because a Java translation

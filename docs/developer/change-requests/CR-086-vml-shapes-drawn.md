@@ -1,0 +1,541 @@
+# CR-086: VML shapes drawn in PDF and HTML - the preset elements, `v:shape` by shapetype and by path, fills and strokes, text boxes' shapes, horizontal rules and groups
+
+Copyright 2026, Plutext Pty Ltd. / This file is part of docx4j.
+
+Status: PROPOSED 2026-11-16, drafted on Jason's word ("draft the VML CR"). It is the "later CR" that CR-080 D6 called
+for (decided 2026-11-10: "a later CR, once the load survey's counts (queued) are in"); the counts are in (§4). Read
+against docx4j 4a1d3cc04 (VERSION_17_3_7), the load survey of 2026-11-11 (3,242,806 documents) and the specifications
+in §12. Nothing is built. Phase 0 is a Word measurement through the word-bridge, with purpose-built probes only.
+
+Owner: Jason Harrop. Drafted with Claude Fable 5.1.
+
+## 0. Summary
+
+docx4j draws a DrawingML shape as Word does (CR-080), and a VML WordArt (CR-083 phase 4). It draws no other VML shape.
+A `v:rect`, `v:roundrect`, `v:oval`, `v:line`, `v:polyline`, `v:arc`, `v:curve`, or a `v:shape` with a shapetype or a
+path of its own, has no fill and no stroke in the PDF; most are not written at all, and the XSLT leaves the comment
+"TODO: handle w:pict containing other than ./v:shape/v:imagedata". A VML text box has its text, a solid default border
+and no fill. A VML horizontal rule (`v:rect o:hr`) is lost. In HTML a VML text box is lost whole, text included.
+
+Word reads VML only where no DrawingML is written. Under CR-051's word mode docx4j reads the DrawingML Choice wherever
+there is one (`McSelection.PREFER_CHOICE_DEFAULT` is `wps wpg wpc` since CR-080 D13: `McSelection.java:97`), so this
+CR is about VML that is the document's own: documents from Word 2007 and earlier, from Word in compatibility mode 12,
+and from other producers (CR-080 D6). The load survey counts it outside any `mc:Fallback`: 177,014 documents with a
+VML picture frame, 74,269 with a VML text box, 70,006 with a `v:rect`, 29,258 with a `v:line`, 21,759 with a straight
+connector (§4).
+
+This CR draws them as Word does. The geometry is CR-083 phase 4's VML engine, `VmlShapes` and `VmlGeometry`
+(`org.docx4j.model.shapes`), extended from `v:shape` to the preset elements and to a shape whose geometry Word holds
+as a built-in shapetype. The painting is CR-080's `ShapeRenderer` in docx4j-chart-render, given a public entry that
+takes a geometry and a DrawingML fill and line, as `WordArtRenderer.drawVml` already takes a geometry
+(`WordArtRenderer.java:721`). VML's own paint (`v:fill`, `v:stroke`, `v:shadow`) is mapped to DrawingML where Word
+draws the two the same, measured, and drawn by code of its own where VML has what DrawingML hasn't. The drawing goes
+into the FO as SVG under the shape's text, and into HTML as CR-080 phase 5 writes a shape. Phase 0 measures Word.
+
+## 1. What docx4j does today (read from the code at 4a1d3cc04)
+
+### 1.1 The engine CR-083 phase 4 built, used for WordArt only
+
+- **`VmlShapes`** (`docx4j-core/src/main/java/org/docx4j/model/shapes/VmlShapes.java:58`) resolves a `v:shape`
+  against its `v:shapetype` as Word does: the last shapetype of its `type`'s id before it in its part, groups included
+  (`Index`, :68), each attribute the shape doesn't give taken from the shapetype (`Resolved`, :240). Where the part
+  defines none and the id is Word's own form `#_x0000_tNNN`, Word's own definition is taken (`builtIn`, :211; CR-083
+  D33), read from `word-wordart-shapetypes.xml` in `docx4j-core/src/main/resources/org/docx4j/model/shapes/`: the 40
+  WordArt types, 136 to 175, and no other. `resolve` takes a `CTShape` only (:165, :176): a `v:rect`, `v:oval` or
+  another preset element has no entry. `Resolved` gives `isFilled` (:377), `isStroked` (:385), `strokeWeightPt`
+  (:393), the geometry's `definition()` (:369) and `isTextPath` (:361, CR-083 D31).
+- **`VmlGeometry`** (`VmlGeometry.java:70`) evaluates `v:formulas` and `v:path` (Part 4 §19.1.2.4's 18 operations and
+  §19.1.2.14's commands) in `coordsize` and gives `ShapeOutlines` at the shape's size in points (`outlines`, :212):
+  each `e`-delimited set an outline with its `nf`/`ns` flags, and the text box rectangle. Bounded as CR-080 D10 bounds
+  DrawingML: 128 formulas (:73), 1 MiB of text, 8,192 commands, 256 sub-paths (:64-66); past a limit or unreadable it
+  gives the box with `render.shape.over_limit` or `render.shape.bad_geometry` (:221-226). Its default `coordsize` is
+  Word's 21,600 (:79), and its rules for what the standard leaves open are stated in its javadoc. Its result is the
+  type `ShapeRenderer` paints (`ShapeOutlines.java:38`, `ShapeOutline.java:30`), so a VML geometry can go where a
+  DrawingML one goes. It was written "so that CR-080 D6's later CR (VML shapes) reuses it" (CR-083 §6, phase 4).
+- **`VmlWordArt`** (`VmlWordArt.java:60`) maps VML paint to DrawingML for the WordArt renderer: `v:fill` to
+  `a:noFill`, `a:solidFill` (with `opacity` as alpha) or `a:gradFill` (`gradient` linear with Word's angle rule,
+  `gradientRadial` as a `circle` path; `colors`, `focus` and `method` read), and `tile`, `pattern` and `frame` drawn
+  in their colour and reported (`fill`, :257); `v:stroke` to `a:ln` (weight, colour, opacity, `dashstyle` presets
+  (:403), join, cap; a compound `linestyle` drawn single and reported; `outline`, :377); `v:shadow` to copies of the
+  glyphs (`shadows`, :427). `VmlColours.rgb` (`VmlColours.java:43`) reads VML's colour forms (named, system,
+  `#RRGGBB [n]`, `fill darken(n)`). These are written for text; the VML shape needs the same mapping for its geometry.
+- **In the FO**, `FOShapes.vmlWordArt` (`docx4j-export-fo/src/main/java/org/docx4j/convert/out/fo/FOShapes.java:164`)
+  draws a `w:pict` or `w:object` whose `v:shape` is WordArt, placed by the VML picture container
+  (`FOTextBoxes.createVmlPictureContainer`, `FOTextBoxes.java:172`) or in its line. `FOShapes.vmlGroup` (:258) draws
+  a `v:group` holding WordArt: its WordArt and pictures at their boxes through `coordsize` and `coordorigin`
+  (`members`, :327); every other member, and a turn or flip of the group, is reported `render.shape.vml` (:267, :340,
+  :358-359) and not drawn. A group with no WordArt returns null, "for CR-080 D6's CR" (:254).
+- **In HTML**, `HtmlShapes.vmlWordArt` (`docx4j-core/src/main/java/org/docx4j/convert/out/html/HtmlShapes.java:192`)
+  writes the same SVG in a box in its line, through the `ShapeDrawer` service (`ShapeDrawer.java:41`), whose
+  `drawVmlWordArt` takes a `ShapeOutlines` (:100). `ShapeDrawer.draw` (:50) takes a `wps:wsp`, `wpg:wgp` or `wpc:wpc`
+  and nothing VML.
+
+### 1.2 A plain VML shape in the FO: what is drawn, what is lost, what is logged
+
+- **The visitor** (`AbstractVisitorExporterGenerator.java:524-547`, docx4j-core): a `w:pict` with a `v:textbox` goes
+  to the pict writer (`AbstractPictWriter.WRITER_ID`); any other is taken for a picture, `createImage(IMAGE_E10)`. The
+  FO generator's E10 branch (`FOExporterVisitorGenerator.java:685-703`) tries VML WordArt first
+  (`XsltFOFunctions.createVmlWordArt`), then `WordXmlPictureE10.createXslFoImgE10`, which logs "Couldn't find
+  imageData!" at error level and returns null where there is no `v:imagedata` (`WordXmlPictureE10.java:203`); the
+  visitor then warns "Couldn't render w:pict content (no textbox, no image)" (:538) and writes nothing. So a `v:rect`,
+  `v:roundrect`, `v:oval`, `v:line`, `v:polyline`, `v:arc`, `v:curve`, a `v:shape` with an `o:spt` or a `v:path`, and a
+  horizontal rule (`v:rect o:hr`, named in the comment at :536) are all lost, each with two log lines. `vmlShape`
+  (:710) already finds any `VmlShapeElements` but a shapetype, so the dispatch can reach them.
+- **A `w:object`** (:552-585): a `v:group` holding WordArt is drawn; a shape with `v:imagedata` is a picture; anything
+  else is "nothing to render" at debug level.
+- **The XSLT** (`docx2fo.xslt:648-700`): `v:shape/v:imagedata` is a picture (:651); a text path or a `v:group` is
+  WordArt (:663); `v:shape/v:textbox` (:668) and `v:rect/v:textbox` (:681) are text boxes through
+  `XsltCommonFunctions.toNode`; everything else writes the comment "TODO: handle w:pict containing other than
+  ./v:shape/v:imagedata" and the message writer's `notImplemented` (:695-697). A `v:roundrect` or `v:oval` holding a
+  text box falls there too: its text is lost by this route, where the visitor's `getTextBox` finds it. `w:object`
+  (:712-733) is the same but for text boxes.
+- **Nothing reads a VML shape's paint.** No file in docx4j-export-fo or in docx4j-core's `convert.out` or
+  `model.images` calls `getFillcolor` or `getStrokecolor`; the only readers are `VmlWordArt` (§1.1).
+
+### 1.3 A VML text box's shape
+
+- `FOPictWriterAbstract` (`docx4j-export-fo/.../FOPictWriterAbstract.java`) takes the first `VmlShapeElements` of the
+  `w:pict` (:108-123), its `v:textbox` (:125-141; "Couldn't find v:textbox in w:shape" otherwise), and builds the
+  container `WordLayoutFixups.anchorTextBox` places (`textBoxNode`, :229-256): position, size, insets, half the
+  stroke (`FOTextBoxes.vmlStrokePt`, `FOTextBoxes.java:424`).
+- Its border is `setBorders` (:287-292): the four `border-*-style` set to `solid` unless `stroked="f"`, with no width
+  and no colour, so FOP's defaults. `strokeweight`, `strokecolor`, `v:stroke`'s dash, and the shape's geometry (a
+  `v:roundrect`'s corners, a `v:oval`) aren't drawn. `fillcolor` and `v:fill` aren't read: the box has no fill.
+- The one measured rule is the stroke's share of the inset (17.3.1); CR-083 phase 4b added the margin-relative hint
+  (`HINT_ANCHOR_MARGIN_Y`). The register's open VML text-box items are layout (vertical text, wrap coordinates, the
+  vertical origin): not this CR's.
+
+### 1.4 A VML picture (`o:spt` 75, `v:imagedata`)
+
+The picture route (`WordXmlPictureE10`, `XsltFOFunctions.createVmlPicture` :335, `anchorVmlPicture` :389) draws the
+picture at its box and places it; CR-084 drew its colour adjustments. Its frame isn't drawn: a `strokecolor` or
+`v:stroke` round a VML picture, which Word draws as a line round it, is lost. (CR-081 phase 2 drew a DrawingML
+picture's frame, `ShapeRenderer.pictureFrame`, :380.)
+
+### 1.5 HTML
+
+`HTMLExporterVisitorGenerator.java:188-197`: a `w:pict` is a picture or nothing, with the warning "Couldn't render
+w:pict content (no image; VML textboxes are not supported in HTML output)". So a VML text box's text is lost in HTML,
+by both routes (`docx2xhtml-core.xslt:430-449` has the same three branches as the FO's and the same TODO), where a
+DrawingML text box has had its text over its drawing since CR-080 phase 5.
+
+### 1.6 Two readers of a VML length disagree
+
+`FOTextBoxes.vmlStrokePt` (:424) reads a bare `strokeweight` as points, and one of 100 or more as EMU;
+`VmlShapes.length` (:421) reads a bare number as pixels at 96 an inch (0.75 pt), as Part 4 says. Word's own
+`strokeweight` carries its unit. Phase 0 probes a bare number and the CR settles on one reader (D11).
+
+## 2. What Word does (known; phase 0 measures the rest)
+
+- Word draws a VML shape from its shapetype's `path` and `formulas`, not its `o:spt`: a shapetype carrying only its
+  `o:spt` draws nothing (CR-083 D6, measured on WordArt). A shape whose `type` is `#_x0000_tNNN` with no shapetype of
+  that id before it in its part is drawn by Word's built-in definition of NNN (CR-083 D33, cr083-phase7; measured for
+  136, 144 and 154). Whether Word holds a built-in definition for every `MSOSPT` number, and draws an undefined
+  `#_x0000_t4` as a diamond, is unmeasured; phase 0 harvests and probes it (D2).
+- A shapetype's `path` is Word's; the preset elements (`v:rect`, `v:oval`, ...) have no path in the markup. Word
+  writes its rectangles as `v:rect`, its rounded rectangles as `v:roundrect` (with `arcsize`), its ellipses as
+  `v:oval` and its lines as `v:line` (expected from its saves; phase 0's harvest shows what it writes for each
+  AutoShape).
+- A shape's shapetype is the last of its id before it in the part (CR-083 phase 4b); a shape's `style` placement
+  properties are its own, not inherited (Part 4 §19.1.2.23's list; `VmlShapes:40-47`).
+- `coordsize` absent or 0 is 21,600 (CR-083 phase 4, wv43-14, -15). VML fills are even-odd on WordArt (CR-083 phase 4
+  findings §1.1); on shapes, expected the same (CR-080 phase 2 found DrawingML's even-odd).
+- A VML gradient runs from `color2` at its `focus` to `color` at its ends, blended by Word's curve unless `method` is
+  `none` (CR-083 phase 4 findings §10); a `v:shadow` is a copy under the glyphs, offset by its `offset` (CR-083 D19).
+  Whether a shape's shadow is the same copy of its outline is for phase 0.
+- VML's defaults: `filled` and `stroked` true, the fill white and the stroke black at 0.75 pt (Part 4; `VmlShapes:393`
+  takes 0.75 pt where no weight is stated; `VmlWordArt.fillColour` :249 takes white). Whether a `v:line` is filled by
+  default (a line has no area) and what Word draws for `v:polyline` with `filled` on are for phase 0.
+- Office's notes: `master` present means true, and `chromakey` and `opacity` on a shapetype aren't supported
+  ([MS-OI29500] 2.1.1809); `v-text-align` and the `textpath` rules (2.1.1812) are CR-083's.
+- Painting order in a paragraph is document order in FOP (CR-080 §5.4): VML's `z-index` and `mso-position-*` are
+  placement, and `WordLayoutFixups` already places the VML container behind or in front (CR-083 phase 4's routes).
+
+Phase 0 measures these on Word 365 (the VM, 2608) through the bridge.
+
+## 3. Sources
+
+### 3.1 In docx4j
+
+| Piece | What it gives this CR | What this CR adds |
+|---|---|---|
+| `VmlShapes`, `VmlGeometry` (CR-083 phase 4) | Shapetype resolution, Word's built-in lookup, the formula and path evaluator, the limits, `ShapeOutlines` | Resolution for the preset elements (no shapetype); geometry for `v:rect`, `v:roundrect` (`arcsize`), `v:oval`, `v:line` (`from`, `to`), `v:polyline` (`points`), `v:arc` (`startangle`, `endangle`), `v:curve` (`from`, `control1`, `control2`, `to`); Word's built-in shapetypes beyond 136 to 175 (D2) |
+| `VmlWordArt.fill`, `.outline`, `.shadows`, `VmlColours` | VML paint as DrawingML objects, measured on WordArt | Lifted into a shared `VmlPaint` in `org.docx4j.model.shapes`, so WordArt and shapes read one mapping; arrowheads, custom dash arrays, compound lines and the fill kinds WordArt reported (D3) |
+| `ShapeRenderer` (CR-080, CR-081) | Fills (solid, gradient, pattern, picture), lines (dashes, caps, joins, compound bands `band` :1458, arrowheads `head` :1560), turns, groups, SVG | A public entry taking a `ShapeOutlines` with a fill and a line, as `drawVml` takes one for WordArt (D3); today `draw` computes the outlines from the `spPr` itself (:245) and `paintShape`, `Fill` and `Line` are private (:261, :1080, :1219) |
+| `FOShapes`, `FOTextBoxes`, `XsltFOFunctions`, `WordLayoutFixups` | The VML container and its placement (page, margin, column; behind and in front; in a cell; margin-relative), the group's member mapping | The drawing as the container's first child, as `FOShapes.addWordArt` does; the group's other members drawn |
+| `HtmlShapes`, `ShapeDrawer` | The box in its line, the service to chart-render | A VML entry on the service; a VML text box's text over its drawing |
+| `FOPictWriterAbstract` | The VML text box's container and insets | The drawing in place of `setBorders` (D4) |
+
+### 3.2 Specifications and Word's data
+
+- ISO/IEC 29500-4 §19.1 VML and §19.2 Office drawing (the `o:` attributes: `spt`, `hr`, `connectortype`, `extrusion`).
+- [MS-ODRAW] §2.4.24 `MSOSPT`, the shape type numbers `o:spt` uses, for the names table (D2 (b)'s cross-check and
+  the gap report's names). Written from the specification, not from POI's `ShapeType` (CR-080 D6; Jason,
+  2026-11-09). POI's table is at most a cross-check: it carries no 100, 201 or 202.
+- Word's own shapetype definitions, harvested through the bridge as CR-083 D16 harvested the 40 WordArt types (D2).
+  CR-083 phase 7 findings §11 (Jason, 2026-11-15) settled the copyright question for the 40: "functional geometry,
+  which Word writes into every document holding legacy WordArt"; ECMA-376 Part 4 has the vocabulary but not the
+  definitions. The same reasoning covers the other types, each of which Word writes into every document holding
+  such a shape in mode 12. `CR-080-notes/licence-notes.md` governs copied code; none is copied here.
+
+### 3.3 Not used
+
+POI's `DrawShape`, `HSLF` and `ShapeType` (CR-080 §3.1); docxide-pdf (CR-080 D8: a cross-check at most; its roadmap
+names "VML shapetype-to-preset mapping" as open, CR-083 §3); LibreOffice as a black-box oracle only (CR-080 D11).
+
+## 4. Corpus facts (the load survey, 2026-11-11; 3,242,806 documents)
+
+`/home/jharrop/fidelity-cc/owed/2026-11-12/docs-load-survey-cr080-081-084.json`, keys `cr080.vml.*`, each
+`[documents, occurrences]`, counted only outside an `mc:Fallback`: the VML Word reads. One key,
+`cr080.vml_in_read_fallback.v:rect`, has 1 document.
+
+| VML | Documents | Occurrences | Of 3,242,806 |
+|---|---|---|---|
+| `v:shape` spt 75 (picture frame) | 177,014 | 958,058 | 5.46% |
+| `v:shape` spt 202 (text box) | 74,269 | 666,456 | 2.29% |
+| `v:rect` (includes `o:hr` rules) | 70,006 | 523,555 | 2.16% |
+| `v:line` | 29,258 | 396,789 | 0.90% |
+| `v:shape` spt 136 (WordArt, CR-083) | 23,477 | 70,023 | 0.72% |
+| `v:shape` spt 32 (straight connector) | 21,759 | 142,367 | 0.67% |
+| `v:shape` spt (none) | 14,407 | 599,424 | 0.44% |
+| `v:shape` spt 201 (host control) | 10,434 | 13,781 | 0.32% |
+| `v:roundrect` | 5,508 | 31,423 | 0.17% |
+| `v:oval` | 5,323 | 40,616 | 0.16% |
+| `v:shape` spt 100 | 4,135 | 51,126 | 0.13% |
+| `v:shape` spt 13 (right arrow) | 1,089 | 4,045 | |
+| `v:shape` spt 34 (bent connector) | 1,026 | 4,262 | |
+| `v:shape` spt 67 (down arrow) | 900 | 4,799 | |
+| `v:shape` spt 176 (flowchart alternate process) | 879 | 2,749 | |
+| `v:shape` spt 144 (WordArt arch) | 782 | 1,035 | |
+| `v:shape` spt 5 (triangle), 109 (flowchart process) | 762, 758 | 2,847, 5,844 | |
+| `v:polyline` | 467 | 5,115 | |
+| `v:shape` spt (custom type) | 394 | 7,748 | |
+| `v:curve` | 10 | 16 | |
+| `v:arc` | 1 | 1 | |
+
+- 313 keys in all; 306 `o:spt` values. Every number from 0 to 301 occurs; 203 to 301 are 1 or 2 documents each (a
+  test suite enumerating them, most likely). The 40 WordArt types, 136 to 175, are 27,200 documents together, 23,477
+  of them type 136 (Word's text watermark; CR-083).
+- `v:shape` with an `o:spt` is 1.6 to 3 times `v:rect` for its one type only because 75 and 202 are Word's picture
+  and text box, both already handled for their content (§1.3, §1.4); what this CR adds to them is their fill and
+  stroke. Past those, `v:rect` and `v:line` are the reach: 99,264 documents between them.
+- `spt=(none)`, 14,407 documents and 599,424 shapes: a `v:shape` whose `o:spt` sits on its shapetype only, or
+  nowhere, so its kind isn't known from the key. Word writes a shape that way (`type` only, the spt on the
+  shapetype); so does a freeform with its own `path`. Phase 0 can't resolve them from the survey.
+- For comparison, DrawingML: `cr080.wps:wsp` 525,708 documents, `wpg:wgp` 82,260, `wpc:wpc` 4,643, connectors
+  156,027. VML's reach is a fifth of DrawingML's by document, and these are documents whose shapes draw nothing today.
+
+**What the survey can't tell** (asked of it only what CR-080 D6 named): the fill kinds (`v:fill type`), the strokes
+(`dashstyle`, `linestyle`, arrows), shadows and `o:extrusion`; `v:group` and what it holds; which element holds a
+`v:textbox` and whether it has a fill; `o:hr` among the rectangles; whether a shape is inline or positioned, and in a
+header; the document's compatibility mode; which `spt=(none)` shapes have their own `path`; how many spt 75 pictures
+have a stroke. Phase 0 asks the portfolio for a VML pass (c) over the same catalogue for these (§10), and builds its
+probes from the standard's vocabulary meanwhile, as CR-080 did.
+
+The four fidelity corpora (557 documents) were chosen for text. Their own VML (not a Fallback) is text boxes and
+pictures; the register's VML items are all text-box placement (`vml-box-vertical-origin`, the ledgers' layout-flow
+and wrapcoords items). None holds a `v:roundrect`, `v:oval` or `v:line` outside a Fallback (grep of the parts,
+2026-11-16: the two test fixtures that do are `document_altContent.xml` and `2010-mcAlternateContent-in-header.xml`,
+both Fallbacks). So the corpora gate this CR's text-box phase (phase 3) and barely its others; the probes are the
+oracle.
+
+## 5. Approach
+
+1. **Geometry in docx4j-core** (`org.docx4j.model.shapes`, beside `VmlShapes` and `VmlGeometry`, as CR-080 D2 and D5
+   put the code). `VmlShapes.resolve` takes any `VmlAllShapeAttributes` element (`CTRect`, `CTRoundRect`, `CTOval`,
+   `CTLine`, `CTPolyLine`, `CTArc`, `CTCurve`, `CTShape`, `CTImage` implement it); a preset element's `definition()`
+   is a path written from its own attributes (`v:roundrect`'s `arcsize`, `v:line`'s `from` and `to`, `v:polyline`'s
+   `points`, `v:arc`'s angles, `v:curve`'s control points), in a `coordsize` of its own, so that `VmlGeometry`
+   evaluates every kind the same way. A `v:shape` with a `type` Word's form and no shapetype takes Word's built-in
+   definition from a resource that grows from the 40 WordArt types to every type phase 0 harvests (D2). A `v:shape`
+   with neither path nor shapetype draws nothing, as Word does (CR-083 D6), and is reported.
+2. **Paint in docx4j-core** (`VmlPaint`, lifted from `VmlWordArt`): `v:fill`, `fillcolor`, `opacity` to a DrawingML
+   fill; `v:stroke`, `strokecolor`, `strokeweight` to `a:ln` with its dash, join, cap and arrowheads (VML's `block`,
+   `classic`, `oval`, `diamond`, `open` with `startarrowwidth`/`-length` and the end's, to DrawingML's `triangle`,
+   `stealth`, `oval`, `diamond`, `arrow` and the sizes Word draws, measured); `v:shadow` to the shape's outline
+   copied and filled, as Word draws a WordArt's (CR-083 D19), measured on shapes. What has no DrawingML counterpart is
+   drawn by code of its own in chart-render, or reported (D3): `frame` fills, `tile` and `pattern` with a picture,
+   a custom `dashstyle` array, a compound `linestyle`, a `perspective` shadow, `o:extrusion`.
+3. **Drawing in docx4j-chart-render**: `ShapeRenderer.draw(ShapeOutlines, fill, line, w, h, turn, pictures)`, public,
+   the body of today's private `paintShape` with its even-odd fills, bands and arrowheads; a VML group through
+   `FOShapes.members`' mapping, flattened into one drawing as `drawGroup` does a `wpg:wgp` (its turn and flip composed
+   as CR-080 phase 3 measured for DrawingML, measured again for VML).
+4. **Into the FO** (both routes, visitor and XSLT): the drawing is the first child of the VML container
+   `FOTextBoxes.createVmlContainer` builds (text box) or `createVmlPictureContainer` (positioned shape), under the
+   text, as `FOShapes.addWordArt` places WordArt; an inline shape an `fo:instream-foreign-object` in its line, as an
+   inline VML WordArt is (`FOShapes.java:206-220`). A VML text box's `setBorders` goes; its drawing takes its place
+   (D4). A VML picture's frame is drawn round the picture as a DrawingML picture's is (CR-081 phase 2). A horizontal
+   rule is a rectangle with Word's rule for `o:hrpct`, `o:hralign`, `o:hrstd` and `o:hrnoshade` (D5).
+5. **HTML**: the same SVG in a box in its line (`HtmlShapes`), a VML text box's paragraphs over it as a DrawingML
+   shape's are (CR-080 phase 5), through a VML entry on `ShapeDrawer` (D7).
+6. **Gaps reported, not silent** (CR-080 D9): `render.shape.*` codes once a drawing, through the message writer and
+   the log line the gate counts. `render.shape.vml` is retired (D6).
+
+## 6. Phases
+
+- **Phase 0, the oracle and the counts.**
+  - **The harvest** (D2): a word-bridge script, as CR-083 D16 (a)'s, in a mode-12 document: every AutoShape Word's
+    object model offers (`Shapes.AddShape` over `MsoAutoShapeType`), a line, each connector kind (`AddConnector`), a
+    freeform (`BuildFreeform`), a text box (`AddTextbox`), a picture, a rectangle made a horizontal rule by Word's own
+    command if the model allows it; saved as docx and PDF. From the save: the element Word writes for each (a
+    `v:rect`, a `v:roundrect`, a `v:oval`, a `v:line`, or a `v:shape` with a `v:shapetype`), the shapetype's `o:spt`,
+    `path`, `formulas`, `adj`, `handles` and `textboxrect`, harvested by `o:spt` (`MsoAutoShapeType`'s order isn't
+    `MSOSPT`'s, as CR-083 found), into `CR-086-notes/shapetypes-word.xml`. From the PDF: Word's drawing of each at its
+    default. The Word VM session writes the script and Jason installs it (minutes of his time; CR-083 D16).
+  - **The probes** (`CR-086-notes/build_vml_shapes.py`, from `CR-083-notes/build_vml.py`'s form and
+    `CR-080-notes/build_shapes.py`'s sets): one probe to a page, each shape positioned absolutely at (180 pt, 252 pt)
+    with no wrap so that its frame in the PDF is known exactly, in mode 12 (what Word 2007 wrote), with a copy of one
+    file in mode 15 to see whether the mode changes the drawing. Valid against the transitional schemas and the VML
+    schemas (`CR-081-notes/check_probes.py`, extended by CR-083 for VML). Sets:
+    - each preset element at 144 by 72 and 100 by 100 pt, filled and stroked; `v:roundrect` at four `arcsize`
+      values; `v:line` in each direction; `v:polyline` open and closed, `filled` on and off; `v:arc` over four angle
+      pairs, each way round; `v:curve`;
+    - `v:shape` with each harvested shapetype at its default `adj` and with each adjust value moved, as CR-083's wv42;
+      the same type as `#_x0000_tNNN` with no shapetype in the part (D2's question), and with a shapetype carrying
+      only its `o:spt`;
+    - `v:shape` with its own `path`: each command, `qx`/`qy`, `nf`/`ns` sets, `textboxrect`, `limo`; a shape's own
+      path over its shapetype's; `coordsize` and `coordorigin`;
+    - fills: `fillcolor` in each colour form, `opacity`, `v:fill` of each `type` (`gradient` with `angle`, `focus`,
+      `colors`, `method`; `gradientRadial` with `focussize` and `focusposition`; `pattern` and `tile` with a picture,
+      `aspect`, `size`, `origin`; `frame`), `filled="f"`, a fill on a `v:line`;
+    - strokes: `strokeweight` with each unit and bare (§1.6), `strokecolor`, `opacity`, each `dashstyle` preset and
+      a custom array, each `linestyle` at three weights, `joinstyle`, `endcap`, `miterlimit`, and the six arrow types
+      at each width and length on each end, on a line and on a curve; `stroked="f"`;
+    - `v:shadow` of each `type` with `offset`, `offset2`, `color`, `color2`, `opacity`; one `o:extrusion` (to record
+      Word's flat or 3-D drawing; drawn flat, D9);
+    - text boxes: a `v:shape` (spt 202), `v:rect`, `v:roundrect` and `v:oval` each with a `v:textbox`, filled and
+      stroked, with and without `inset`, and the text's place read from the glyph, as CR-080's text rectangles were;
+    - horizontal rules: `v:rect o:hr` with `o:hrpct`, `o:hralign`, `o:hrstd`, `o:hrnoshade`, a `fillcolor`, as Word's
+      Borders and Shading dialog writes them;
+    - groups: two levels, `coordsize` and `coordorigin` on each, a child's `left` and `top` in group units, a turned
+      and a flipped group, `fillcolor` on the group, a group in a `w:object`;
+    - connectors: `o:connectortype` straight, elbow and curved with their shapetypes, stored geometry only;
+    - placement: inline, absolute to page, margin and text, `z-index` negative, in a header, in a table cell, turned
+      and flipped;
+    - a host control (spt 201) with and without `v:imagedata`, an `o:ink` shape, an OLE shape, to see what Word draws
+      (expected: the picture or nothing; D10).
+    About 650 probes in 14 files. Word's PDFs are read as numbers with `CR-080-notes/pdfpaths.py` through a reader
+    from `read_shapes.py` (each probe's fills and strokes in the shape's frame, their colours, widths, caps, joins,
+    dashes and alpha; shadings; pictures), then the raster.
+  - **The counts**: the survey's (§4), and the VML pass (c) asked of the portfolio for what it can't tell.
+  - **Findings** in `CR-086-notes/phase0-findings.md`, with a §5 of what they change in phases 1 to 4, for Jason.
+  - **Gate:** probes and Word's PDFs on the share, the numbers committed; the harvested definitions committed with
+    their provenance comment, as `word-wordart-shapetypes.xml` has one.
+- **Phase 1, the geometry.**
+  - `VmlShapes.resolve` for every `VmlAllShapeAttributes` element; the preset elements' paths; Word's built-in
+    definitions for every harvested type (D2); a shape with no geometry reported.
+  - `VmlGeometry` tested against phase 0's paths: every preset element and every harvested type within 0.1 pt of
+    Word's at 100 by 100 pt by CR-080's outline measure (`ShapeGeometryTest`'s), the text box rectangles within
+    Word's 1/300-inch grid.
+  - Hostile input: a `v:polyline` with a million points, a `v:arc` with angles past 32 bits, a group 100 deep (the
+    survey's deepest DrawingML group is 102; `FOShapes.members` stops at 16): each bounded and reported (D8).
+  - **Gate:** core-tests; mutants, one rule each.
+- **Phase 2, a single shape drawn.**
+  - `VmlPaint`; `ShapeRenderer`'s public entry; arrowheads, dashes, compound lines, shadows as phase 0 finds them;
+    the FO routes (visitor and XSLT) for every element and `w:object`; HTML left for phase 5 but the service entry.
+  - **Gate:** the probes within tolerance (fills and strokes within CR-080's 0.085 pt by the XOR-thickness measure
+    where Word draws vectors; colours exact); a fidelity gate against the then baseline: 0 movers expected, since the
+    corpora's own VML is text boxes and pictures; events equal but the new codes.
+- **Phase 3, text boxes' shapes, pictures' frames and horizontal rules** (D4, D5).
+  - The VML text box's drawing under its text, `setBorders` gone; a `v:roundrect` or `v:oval` text box reaching the
+    text box route by the XSLT too (§1.2); the VML picture's frame; `o:hr`.
+  - **Gate:** the text-box probes' glyphs within 0.5 pt of Word's (CR-080 phase 2's text gate); a fidelity gate,
+    movers read: this phase changes every VML text box's border and gives it a fill, so movers are expected, and each
+    is read against Word's page (a white box hiding body text is the known risk, §7).
+- **Phase 4, groups** (D18's remainder).
+  - A `v:group`'s shapes drawn into one drawing in the group's frame, turn and flip composed as phase 0 measures; its
+    text boxes and WordArt and pictures as `FOShapes.vmlGroup` places them; `render.shape.vml` retired (D6).
+  - **Gate:** the group probes within tolerance; a fidelity gate, 0 movers expected.
+- **Phase 5, HTML** (D7).
+  - A VML shape in its line as a DrawingML shape is (CR-080 phase 5); a VML text box's text over its drawing, in the
+    `span` form `HtmlShapes.phrasing` writes, by both routes; nothing from a header or footer where it would repeat on
+    every page (CR-083 D17's rule, for a watermark-like shape; to confirm).
+  - **Gate:** the corpus documents with their own VML converted both ways, no word lost, text boxes' words gained;
+    `HtmlShapesTest` and chart-render's `ShapeHtmlTest` extended; a browser look at the probe files.
+- **Phase 6, CHANGELOG, Getting Started, the register.**
+  - A CHANGELOG line each for phases 2 to 5 under 17.3.7's Shapes; Getting Started's PDF and HTML sections say VML
+    shapes are drawn (one tracked change each, for Jason's review in Word, as CR-080 phase 6 did it).
+  - The register: `drawingml-fills-not-painted`'s "VML shapes without a Choice open (CR-080 D6)" closed, the gates
+    recorded; the portfolio told (§10).
+
+## 7. Risks
+
+- **A filled text box hides text.** FOP paints in document order and has no `z-index` (CR-080 §5.4). A white VML text
+  box placed otherwise than Word's now covers body text where today its missing fill showed it. CR-080 phase 2 saw
+  this with the `wps` Choice (5075). Phase 3's gate reads every mover against Word's page; a text box whose `z-index`
+  is negative stays behind, as `WordLayoutFixups` already puts it.
+- **The border changes for every VML text box.** `setBorders` gives FOP's default width and colour; the drawing gives
+  Word's `strokeweight` and `strokecolor`. The corpora hold many (10855, 12147, 1139, 3117 and others in the
+  ledgers), so phase 3 moves lines where a border's width changes the inset by a fraction of a point. The gate is the
+  measure; the inset rule is already the stroke's half (17.3.1).
+- **`spt=(none)` is a quarter of the VML `v:shape` documents, and the survey can't say what they are.** If most are
+  Word's own writing (type on the shapetype), phase 1 covers them; if many are producers' shapes with no path and no
+  shapetype, Word draws nothing and so does docx4j (reported). The VML pass (c) settles it before phase 2's scope is
+  final.
+- **Mode 12 against mode 15.** Word's reading of VML may differ by compatibility mode (CR-083 phase 7b found none for
+  WordArt, modes 12 and 15 alike). One file is staged twice to see.
+- **Word's built-in table may not exist for every type.** If an undefined `#_x0000_t4` draws nothing in Word, D2's
+  resource is read only where Word reads it, and a producer's typeless shape is reported.
+- **Hostile input.** A `v:polyline`'s `points` and a `v:arc`'s angles are unbounded strings; D8 bounds them as D10
+  bounded `custGeom`.
+- **Two length readers** (§1.6): settling on one changes the inset of any text box whose `strokeweight` is bare.
+  Phase 0 measures Word's reading; the survey's VML pass counts bare weights.
+
+## 8. Decisions (owner: Jason; recommendations)
+
+- **D1. Scope and order, by reach.** In: the preset elements (`v:rect`, `v:roundrect`, `v:oval`, `v:line`,
+  `v:polyline`, `v:arc`, `v:curve`); `v:shape` by its shapetype's path, by Word's built-in definition, and by its own
+  `path`; fills (solid, gradient, radial, pattern, tile, frame) and strokes (weight, colour, opacity, dash, join, cap,
+  compound, arrowheads); shadows; the shapes of text boxes and the frames of pictures; horizontal rules; groups;
+  connectors' stored geometry; HTML. Order: geometry (1), single shapes (2), text boxes, picture frames and rules (3:
+  the largest reach, 177,014 and 74,269 and the rules among 70,006 documents, but a layout change with movers), groups
+  (4), HTML (5). Alternative: text boxes first, as the reach says. Recommendation: **as listed**: a single shape's
+  drawing is what the text box's fill and border reuse, and its gate is clean (0 movers), so the text-box gate's
+  movers are then all its own.
+- **D2. Where a `v:shape` with no path gets its geometry.**
+  - (a) Word's own built-in shapetypes, harvested through the bridge for every type Word's object model writes, shipped
+    as a resource beside `word-wordart-shapetypes.xml` (or merged into one file), read where the part defines no
+    shapetype of the id and the id is Word's form, as `VmlShapes.builtIn` reads the 40 today (CR-083 D33);
+  - (b) a table from [MS-ODRAW] §2.4.24 `MSOSPT` number to a DrawingML preset name, drawn by CR-080's definitions with
+    the adjust units mapped (CR-080 D6's wording);
+  - (c) (a) for drawing, and the `MSOSPT` names table for reporting, for the ports and as a cross-check of the harvest
+    (a type whose harvested path isn't the DrawingML preset's, scaled, is a finding).
+
+  Recommendation: **(c)**. Word draws a VML shape from a shapetype's path (CR-083 D6) and an undefined built-in from
+  its own definition (D33): the harvest is what Word draws, and (b) would be a translation to check against it anyway.
+  The legal reasoning is D33's (phase 7 findings §11): Microsoft's functional shape data as Word writes it into every
+  such document, not a document's content; ECMA-376 Part 4 has no definitions to cite instead. The resource carries a
+  provenance comment as the WordArt one does. If Word draws nothing for an undefined non-WordArt id (phase 0), (a)'s
+  resource is still the oracle for the shapetypes Word writes, and the built-in lookup stays at 136 to 175.
+- **D3. The drawing back end: reuse CR-080's, with a public entry.** `ShapeRenderer` gains
+  `draw(ShapeOutlines, fill, line, w, h, turn, pictures)`, the body of `paintShape`, as `WordArtRenderer.drawVml`
+  takes a geometry; VML paint is mapped to DrawingML objects by `VmlPaint` (from `VmlWordArt`) where phase 0 shows
+  Word draws the two the same, and VML-only paint gets code of its own in chart-render where it hasn't a counterpart:
+  `frame` (a picture stretched into the shape; close to `a:blipFill` with `a:stretch`, to confirm), a custom
+  `dashstyle` array (`a:custDash`), a compound `linestyle` (CR-080's `band`, if Word's VML bands are the same; the
+  five VML kinds against DrawingML's four), a `perspective` shadow (reported, as CR-083 D19 has it), `o:extrusion`
+  (flat, D9). Alternative: a VML renderer of its own over `Drawing`. Recommendation: **yes, the shared entry**. The
+  fills, dashes, caps, joins, bands and heads are measured already; VML adds parameters, not kinds, in most of its
+  attributes.
+- **D4. A VML text box's shape drawn under its text, `setBorders` replaced.** Its fill and stroke by the same drawing
+  as a shape's, the geometry its element's (a `v:roundrect` text box has round corners), the container unchanged.
+  Alternative: keep `setBorders` and add the fill only. Recommendation: **yes**, in its own phase with its own gate,
+  since it moves the corpora.
+- **D5. Horizontal rules drawn.** A `v:rect` with `o:hr="t"` is Word's horizontal line (Borders and Shading, Horizontal
+  Line): a rectangle whose width is `o:hrpct` of the column, aligned by `o:hralign`, filled by `fillcolor` (grey by
+  default), `o:hrnoshade` and `o:hrstd` read; drawn as phase 0 measures it, in its paragraph's line. Today it is lost
+  with two log lines (§1.2). Recommendation: **yes**, phase 3. The `v:rect` count holds them; the VML pass counts
+  them apart.
+- **D6. Gap codes.** `render.shape.vml` (CR-080 D9's "until D6's CR") is retired when phase 4 lands. In its place, each
+  once a drawing: `render.shape.vml_fill` (a `tile`, `pattern` or `frame` fill drawn in its colour, until drawn),
+  `render.shape.vml_line` (a compound or custom-dashed line drawn single or solid, until drawn),
+  `render.shape.vml_shadow` (a shadow kind not drawn), `render.shape.vml_3d` (`o:extrusion` drawn flat),
+  `render.shape.vml_not_drawn` (a kind this CR leaves: ink, OLE without a picture, a host control's shell, a
+  diagram), and `render.shape.vml_no_geometry` (a shape with no path, no shapetype and no built-in: Word draws
+  nothing, so this is a notice, not a loss). VML geometry already reports `render.shape.bad_geometry` and
+  `render.shape.over_limit` through `ShapeOutlines`. The fidelity gate's event counter is being changed to count
+  `render.*` lines, so each code is counted with no new plumbing. Recommendation: **yes**.
+- **D7. HTML.** A VML shape in its line as a DrawingML shape is, and a VML text box's text over its drawing (new: HTML
+  loses it today, §1.5), by both routes, through a VML entry on `ShapeDrawer`. A shape in a header or footer: drawn
+  where the DrawingML one is (HTML writes headers only in paged media), and left out where it is WordArt-like (CR-083
+  D17); to confirm with the probes. Recommendation: **yes**, phase 5.
+- **D8. Limits against hostile VML**, as CR-080 D10 and `VmlGeometry` have them, plus: 8,192 points in a `v:polyline`
+  (counted as path commands), angles and lengths finite and within 32 bits, a group depth of 16 (as
+  `FOShapes.members` stops; the survey's deepest DrawingML group is 102, reported past 16), and the drawing's bounds
+  within the page's coordinate space. Past a limit the shape is its box and `render.shape.over_limit`.
+  Recommendation: **yes**, each tested at and past it.
+- **D9. `o:extrusion` out, drawn flat and reported** (`render.shape.vml_3d`), as CR-083 D28 has it for WordArt: VML
+  3-D is its own model, Word has written none since 2007, no corpus document has one, and the survey didn't count
+  it. Recommendation: **yes**; a later CR if the VML pass finds them.
+- **D10. Ink, OLE and host controls out.** `o:ink` isn't drawn (DrawingML ink isn't either, CR-080 phase 3); an OLE
+  shape (`o:ole`) is drawn as its `v:imagedata` picture already and nothing more; a host control (spt 201, 10,434
+  documents) is a legacy form control's shell, drawn as its picture where it has one and reported where it hasn't.
+  Phase 0 has one probe of each to see what Word draws. Recommendation: **yes**, unless the probe shows Word draws
+  the shell.
+- **D11. One VML length reader.** `VmlShapes.length` (bare number as pixels, Part 4's rule) and
+  `FOTextBoxes.vmlStrokePt` (bare as points, 100 and over as EMU) disagree (§1.6). Recommendation: **the one phase 0
+  measures Word to use**, in `VmlShapes`, with `FOTextBoxes` calling it; the EMU heuristic kept only if a probe shows
+  Word reads a large bare number so.
+- **D12. The `mc` policy is unchanged.** This CR draws VML that is the document's own (`McSelection.isOwnContent`,
+  `McSelection.java:132`) and a Fallback only where `docx4j.jaxb.mc.preferChoice` is set empty, as CR-021 §8.5 and
+  CR-080 D12/D13 have it. No new property. Recommendation: **yes**; with the default, a Word-written shape still
+  draws its `wps` Choice, and this CR's VML drawing is never a second drawing of the same shape.
+
+## 9. Out of scope
+
+VML 3-D (`o:extrusion`, D9); ink, OLE beyond its picture, host controls' shells (D10); `o:callout`, `o:skew`,
+`o:diagram` (Word 2003 diagrams), `o:signatureline`; VML in pptx and xlsx (xlsx's `vmlDrawing` parts hold comments'
+shapes, CR-026); the VML text box's layout items in the register (vertical text, wrap coordinates, the vertical
+origin) and its placement relative to the body (CR-083 phase 4b, done); re-routing connectors by `o:connectorpoints`
+(Word draws the stored geometry, CR-080 phase 3); anything Word itself doesn't draw, which phase 0 lists.
+
+## 10. Hand-offs
+
+- The portfolio: a registry entry, `docx4j/CR-086` with phases 0 to 6; phase 1 depends on CR-083.4 (done), phase 2 on
+  CR-080.2 (done), phase 5 on CR-080.5 (done). The VML pass (c) over the load survey's catalogue (§4: fill kinds,
+  strokes, shadows, `o:extrusion`, `v:group` and its members, `v:textbox` hosts and their fills, `o:hr`, inline against
+  positioned and the part, the compatibility mode, `path` on a typeless shape, strokes on spt 75, bare `strokeweight`).
+- The Word VM session: the harvest script (phase 0; D2), on the bridge's trusted list, for Jason to install.
+- The FO renderer fork's session: none expected. The drawing is SVG, which FOP draws already. A defect found goes to
+  Enterprise CR-001 §6.6 as the CLAUDE.md says.
+- The register (Enterprise): the `drawingml-fills-not-painted` row's VML remainder, closed by phase 6; the gates
+  recorded in `attempts.md` as each phase lands.
+- The ports (core-ts, python): none; rendering isn't in their scope. The `MSOSPT` names table (D2 (c)) and phase 0's
+  numbers are there if it ever is.
+- `legals/NOTICE`: nothing, unless code is ported after all (CR-080 D8's rule).
+
+## 11. Effort (rough)
+
+Phase 0 three days (the harvest script with the VM session, the probe builder from `build_vml.py`, the reader from
+`read_shapes.py`, two bridge rounds, the findings); phase 1 three days; phase 2 four days (the paint mapping, the
+renderer's entry, arrowheads and bands against Word's, both FO routes); phase 3 three days (the gate's movers read);
+phase 4 two days; phase 5 two days; phase 6 half a day. About three and a half weeks.
+
+## 12. Specifications
+
+Editions read: as CR-080 §12 (ECMA-376 5th edition, local copies under `~/git/safe-docx/spec-compliance/ecma-376/`;
+[MS-ODRAWXML] 35.0; [MS-OI29500] 25.0; [MS-DOCX] 23.0; [MS-ODRAW] for §2.4.24).
+
+**ISO/IEC 29500-4 (ECMA-376 Part 4), §19.1 VML:**
+- the elements: §19.1.2.19 `shape`, §19.1.2.20 `shapetype`, §19.1.2.16 `rect`, §19.1.2.17 `roundrect`, §19.1.2.13
+  `oval`, §19.1.2.12 `line`, §19.1.2.15 `polyline`, §19.1.2.1 `arc`, §19.1.2.3 `curve`, §19.1.2.7 `group`,
+  §19.1.2.22 `textbox`, §19.1.2.11 `imagedata`, §19.1.2.2 `background`;
+- geometry: §19.1.2.14 `path`, §19.1.2.6 `formulas`, §19.1.2.4 `f`, §19.1.2.9 `handles`, §19.1.2.8 `h`;
+- paint: §19.1.2.5 `fill`, §19.1.2.21 `stroke`, §19.1.2.18 `shadow`;
+- the attribute groups: `coreattrs` and `shapeattrs` (`filled`, `fillcolor`, `stroked`, `strokecolor`, `strokeweight`,
+  `opacity`, `chromakey`), and the `style` properties (`position`, `left`, `top`, `width`, `height`, `margin-*`,
+  `z-index`, `rotation`, `flip`, `mso-position-*`).
+
+**ISO/IEC 29500-4 §19.2, Office drawing** (`urn:schemas-microsoft-com:office:office`): `o:spt`, `o:connectortype`,
+`o:hr`, `o:hrpct`, `o:hralign`, `o:hrstd`, `o:hrnoshade`, `o:allowincell`, `o:ole`, `o:gfxdata` (CR-048),
+§19.2.2.11 `extrusion` (D9), §19.2.2.2 `callout`, §19.2.2.15 `ink`, §19.2.2.20 `OLEObject`, §19.2.2.8 `diagram`,
+§19.2.2.31 `skew`, §19.2.2.30 `signatureline` (all out of scope, §9); §19.2.2.13 `o:fill` and §19.2.2.1, .6, .16,
+.26, .32 (a text box's strokes by side). The `o:` attributes (`spt`, `hr`, `hrpct`, `hralign`, `hrstd`, `hrnoshade`,
+`connectortype`, `allowincell`, `ole`) are described on the shape elements in §19.1.2. Section numbers checked against
+the 5th edition's text (2026-11-16).
+
+**ISO/IEC 29500-4 §19.3, Word's `w10` elements:** §19.3.2.6 `wrap` (type, side, anchorx, anchory), which
+`FOPictWriterAbstract` and `AbstractVisitorExporterGenerator.vmlWrapType` already read; §19.3.2.1 `anchorlock`;
+§19.3.2.2 to .5 `borderbottom`, `borderleft`, `borderright`, `bordertop` (a text box's borders by side; phase 0 has one
+probe, to see whether Word draws them over the stroke).
+
+**ISO/IEC 29500-3 (Part 3)**: §7.5 to §7.7 `AlternateContent`, `Choice`, `Fallback`: Word writes a shape's VML as a
+Fallback beside its `wps` Choice; D12 keeps CR-051's reading.
+
+**[MS-ODRAW] §2.4.24 `MSOSPT`**: the shape type numbers (0 to 202) `o:spt` carries, for D2 (c)'s names table. The
+survey's numbers above 202 are 1 or 2 documents each.
+
+**[MS-OI29500]: Office's notes:** 2.1.1808 (§19.1.2.19 `shape`), 2.1.1809 (§19.1.2.20 `shapetype`: `master` present
+means true; `chromakey` and `opacity` not supported), 2.1.1812 (§19.1.2.23 `textpath`; CR-083's). Phase 0 reads the
+notes for `fill`, `stroke`, `shadow`, `rect`, `roundrect`, `oval`, `line`, `polyline`, `arc` and `curve` on
+learn.microsoft.com and records each that changes a drawing.
+
+**Where docx4j binds it**: `org.docx4j.vml` (`CTShape`, `CTShapetype`, `CTRect` with `getHr`, `getHrstd`,
+`getHrnoshade`, `CTRoundRect.getArcsize`, `CTLine.getFrom`/`getTo`, `CTPolyLine.getPoints`, `CTArc.getStartAngle`/
+`getEndAngle`, `CTCurve.getControl1`/`getControl2`, `CTGroup`, `CTFill` with `STFillType` solid, gradient,
+gradientRadial, tile, pattern, frame; `CTStroke` with `STStrokeLineStyle` single, thinThin, thinThick, thickThin,
+thickBetweenThin, `STStrokeArrowType` none, block, classic, oval, diamond, open, its widths and lengths,
+`STStrokeJoinStyle`, `STStrokeEndCap`, `dashstyle` a string; `CTShadow`), `org.docx4j.vml.officedrawing`
+(`STConnectorType` none, straight, elbow, curved; `CTExtrusion`, `CTInk`, `CTOLEObject`) and
+`org.docx4j.vml.wordprocessingDrawing.CTWrap`; all generated from `xsd/ROOT.xsd` (CR-048 kept Word's attributes on
+them).
