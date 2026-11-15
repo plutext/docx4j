@@ -1232,6 +1232,48 @@ public class WordArtRendererTest {
 		}
 	}
 
+	/** The median colour {r, g, b} of a picture's opaque pixels */
+	private static int[] faceColour(Drawing.Picture p) {
+		java.awt.image.BufferedImage im = p.getImage();
+		List<int[]> px = new ArrayList<int[]>();
+		for (int y = 0; y < im.getHeight(); y++) {
+			for (int x = 0; x < im.getWidth(); x++) {
+				int c = im.getRGB(x, y);
+				if ((c >>> 24) == 255) px.add(new int[] { (c >> 16) & 255, (c >> 8) & 255, c & 255 });
+			}
+		}
+		int[] out = new int[3];
+		for (int k = 0; k < 3; k++) {
+			final int ch = k;
+			px.sort((a, b) -> Integer.compare(a[ch], b[ch]));
+			out[k] = px.get(px.size() / 2)[k];
+		}
+		return out;
+	}
+
+	/**
+	 * A rig alone lights a face with no material by its lights and not its ambient (round cr083-phase6c, wa79; findings
+	 * section 11.7): Word's harsh 141/106/0 of FFC000, soft 171/129/0 (its soft lights), contrasting black (all ambient);
+	 * Word's "no 3-D" props3d as none; with material metal, CR-081's model (Word's 213/160)
+	 */
+	@Test
+	public void aRigAloneLightsAFaceWithNoMaterialByItsLights() throws Exception {
+		String[][] cases = { { rig("harsh"), "141,106,0" }, { rig("soft"), "171,129,0" }, { rig("contrasting"), "0,0,0" },
+				{ rig("harsh") + "<w14:props3d w14:extrusionH=\"0\" w14:contourW=\"0\" w14:prstMaterial=\"none\"/>", "141,106,0" },
+				{ rig("harsh") + "<w14:props3d w14:prstMaterial=\"metal\"/>", "213,160,0" } };
+		for (String[] c : cases) {
+			WordArtRenderer.Drawn d = draw(para(run(GOLD + c[0], "WordArt")), wordForm("textNoShape"));
+			int[] face = faceColour(pictures(d).get(0)), word = new int[3];
+			String[] w = c[1].split(",");
+			for (int k = 0; k < 3; k++) word[k] = Integer.parseInt(w[k]);
+			for (int k = 0; k < 3; k++) assertEquals(c[1] + " " + java.util.Arrays.toString(face), word[k], face[k], 6);
+		}
+		WordArtText art = read(para(run(GOLD + rig("harsh"), "WordArt")), wordForm("textNoShape"));
+		assertTrue(art.getParagraphs().get(0).getRuns().get(0).hasNoMaterial());
+		art = read(para(run(GOLD + rig("harsh") + BEVEL, "WordArt")), wordForm("textNoShape"));
+		assertFalse(art.getParagraphs().get(0).getRuns().get(0).hasNoMaterial());
+	}
+
 	/**
 	 * A hole's sides face into it: the outward normal of a counter's segments points to the hole's middle, whichever way
 	 * it winds and under either winding rule (an o's inner wall had been lit as facing the other way, its contour's rim

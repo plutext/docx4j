@@ -102,7 +102,6 @@ steps", then "execute the suggested next steps"; findings §9):
 - gate b499 0 movers;
 - a second round, `cr083-phase6b` (55 probes), staged for what rested on one probe: the rigs on a flat face, outlines,
   flips and `a:flatTx`, a contour with geometry, and transparency.
-
 Committed b230d6211. The second round ran the same day and was read (findings §10):
 - every rig matches CR-081's fit on a face with geometry;
 - the body's rig wins over a run's;
@@ -111,7 +110,6 @@ Committed b230d6211. The second round ran the same day and was read (findings §
 - a flipped box's runs' 3-D with no body scene is flat;
 - `a:flatTx` says nothing without a body scene;
 - a gradient's transparent stops fade the picture.
-
 Gate b500: 0 movers. Open: a non-default rig on a face with no geometry, the contour with geometry, and translucency
 under a camera.
 That reading reviewed the same day by a Claude Fable 5.1 subagent (Jason: "have fable review", then "do the pre-commit
@@ -124,14 +122,14 @@ fixes and stage the third round"; findings §10.4):
 - gate b501 0 movers;
 - a third round, `cr083-phase6c` (75 probes), staged: every rig on a face with no geometry, flips, the contour's walls,
   clear material.
-
 The third round ran and was read the same day (findings §11):
 - every flip case matches;
 - a text contour with depth is two rings, at the face and the back, its walls the extrusion's colour (open);
 - clear material on text is one layer (open);
 - a rig alone on a face with no geometry is lit without its ambient or highlight. Its misses were explained by a Claude
   Fable 5.1 subagent (Jason: "have fable look into the flat face misses"; §11.7): Office's soft lights, which CR-081's
-  fit had split into ambient. Seven rig tables were refitted, better on CR-081's pictures too; to be built.
+  fit had split into ambient. Seven rig tables were refitted, better on CR-081's pictures too.
+Committed ee21205fa; then built (Jason: "commit then build"; §11.8): wa79's 27 rigs within 5.3/255; gate b502 0 movers.
 Phases 1 and 2 reviewed by another Claude Fable 5.1 session the same day and its nine findings fixed (Jason: "fix all 9 as
 suggested"; phase 1-2 findings §8): decorations drawn, a warp's points capped, empty paragraphs, gate b468 0 movers.
 Needs CR-080 phase 1 (the geometry engine evaluates the warp presets), and CR-081 phase 1
@@ -906,6 +904,9 @@ catalogue (through the portfolio).
   - **Third round read 2026-11-15** (findings §11): the flip rule confirmed on every case; the contour's rings and
     walls, clear as one layer, and powder on text measured, open; the face with no geometry explained by soft lights
     (§11.7, a Fable 5.1 subagent), its build next.
+  - **Committed ee21205fa.** Soft lights and the face with no material built (findings §11.8): wa79 within 5.3/255,
+    CR-081's shading test 2.07 to 1.93; rounds one, two, three 45 of 85, 35 of 42, 44 of 55 within 9/255. Gate b502: 0
+    movers.
   - **Gate:** each picture's ink box within 0.60 pt of Word's, the 0.5-alpha crossings' 95th percentile within 0.60 pt
     of the other's boundary both ways, the colour where both are opaque, each glyph fitted to its place, within 9/255
     mean a probe per size class (CR-081.5's tolerances, adapted to glyphs by the review and the round: findings §8.5);

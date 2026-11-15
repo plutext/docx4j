@@ -135,6 +135,8 @@ public final class WordArtText {
 		/** its {@code w14:props3d} as DrawingML's, where it draws something (CR-083 phase 6); its {@code w14:scene3d}'s */
 		org.docx4j.dml.CTShape3D shape3d;
 		org.docx4j.dml.CTScene3D scene3d;
+		/** its rig lights a face with no geometry and no material ({@link #hasNoMaterial()}) */
+		boolean noMaterial;
 		String lang;
 		RPr rPr;
 		/** the paragraph mark of a paragraph with no runs: no text, its line's height */
@@ -282,6 +284,19 @@ public final class WordArtText {
 		 */
 		public org.docx4j.dml.CTScene3D getScene3D() {
 			return scene3d;
+		}
+
+		/**
+		 * Its {@code w14:scene3d} lights its face alone ({@link WordArtText#lightsAlone}) and it has no material: no
+		 * {@code w14:props3d}, or one whose {@code prstMaterial} is none (Word's "no 3-D" form). Word lights that face by its
+		 * rig's lights without the rig's ambient (CR-083 phase 6 findings section 11.7, round cr083-phase6c's wa79); with a
+		 * material (metal, wa79-37) as any other 3-D. A {@code w14:props3d} with no {@code prstMaterial} isn't measured,
+		 * and is taken as [MS-DOCX]'s warmMatte.
+		 *
+		 * @since 17.3.7
+		 */
+		public boolean hasNoMaterial() {
+			return noMaterial;
 		}
 
 		/**
@@ -668,6 +683,12 @@ public final class WordArtText {
 		return !(threePt && top && unturned);
 	}
 
+	/** A run whose rig lights a face with no geometry and no material ({@link Run#hasNoMaterial()}) */
+	static boolean noMaterial(RPr rPr) {
+		org.docx4j.w14.CTProps3D p = rPr.getProps3D();
+		return lightsAlone(rPr.getScene3D(), p) && (p == null || p.getPrstMaterial() == org.docx4j.w14.STPresetMaterialType.NONE);
+	}
+
 	/**
 	 * A run's 3-D as DrawingML's {@code a:sp3d}, or null where it draws nothing: its {@code w14:props3d}'s geometry
 	 * where it has a bevel or depth; a flat face (its material, no contour) where its {@code w14:scene3d} lights it alone
@@ -977,6 +998,7 @@ public final class WordArtText {
 				if (run.hasEffect()) run.effects = TextEffects.effects(rPr);
 				run.shape3d = shape3d(rPr);
 				run.threeD = run.shape3d != null;
+				run.noMaterial = run.threeD && noMaterial(rPr);
 				if (run.threeD) run.scene3d = TextEffects.scene3d(rPr.getScene3D());
 				if (rPr.getLang() != null) run.lang = rPr.getLang().getVal();
 				decorations(run, rPr);

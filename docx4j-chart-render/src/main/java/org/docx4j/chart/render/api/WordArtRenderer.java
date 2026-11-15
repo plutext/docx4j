@@ -1211,7 +1211,9 @@ public final class WordArtRenderer {
 				byRun.computeIfAbsent(g.run, r -> new Path2D.Double(Path2D.WIND_NON_ZERO)).append(inPlane.createTransformedShape(s), false);
 			}
 		}
-		for (WordArtText.Run r : byRun.keySet()) groups.computeIfAbsent(key(r.getShape3D(), theme), k -> new ArrayList<WordArtText.Run>()).add(r);
+		for (WordArtText.Run r : byRun.keySet()) {
+			groups.computeIfAbsent(key(r.getShape3D(), theme) + (r.hasNoMaterial() ? ";bare" : ""), k -> new ArrayList<WordArtText.Run>()).add(r);
+		}
 		Map<WordArtText.Run, Rectangle2D> frames = warped ? new HashMap<WordArtText.Run, Rectangle2D>() : frames(layout);
 		if (!inPlane.isIdentity()) frames.replaceAll((r, b) -> inPlane.createTransformedShape(b).getBounds2D());
 		Fills fills = new Fills(theme);
@@ -1240,7 +1242,8 @@ public final class WordArtRenderer {
 				g.translate(0, fy);
 			};
 			org.docx4j.dml.CTShape3D sp = standing(group.get(0).getShape3D());
-			parts.add(new Scene3D.Part(painter, AffineTransform.getTranslateInstance(0, -fy).createTransformedShape(outline), sp, sp != null, true));
+			parts.add(new Scene3D.Part(painter, AffineTransform.getTranslateInstance(0, -fy).createTransformedShape(outline), sp, sp != null, true,
+					group.get(0).hasNoMaterial()));
 			inPicture.addAll(group);
 		}
 		if (parts.isEmpty()) return null;
@@ -1307,8 +1310,8 @@ public final class WordArtRenderer {
 				if (!problems.contains(WordArtText.OVER_LIMIT)) problems.add(WordArtText.OVER_LIMIT);
 				return null;
 			}
-			Drawing.Picture three = frontPicture(face, glyphs, r.getShape3D(), body != null ? body : r.getScene3D(), opacity(r, theme), theme,
-					problems, null);
+			Drawing.Picture three = frontPicture(face, glyphs, r.getShape3D(), r.hasNoMaterial(), body != null ? body : r.getScene3D(),
+					opacity(r, theme), theme, problems, null);
 			if (three == null) return null;
 			pictures.add(placed(graded(three.getImage(), three.getInto(), r, frame, theme), three.getInto(), turn, ppt));
 		}
@@ -1675,7 +1678,7 @@ public final class WordArtRenderer {
 				painted = p;
 			} else {
 				Drawing.Picture picture = target.getItems().isEmpty() ? null
-						: frontPicture(target, outline, r.getShape3D(), r.getScene3D(), opacity(r, theme), theme, problems, budget);
+						: frontPicture(target, outline, r.getShape3D(), r.hasNoMaterial(), r.getScene3D(), opacity(r, theme), theme, problems, budget);
 				if (picture != null) {
 					picture = new Drawing.Picture(graded(picture.getImage(), picture.getInto(), r, gradientFrame, theme), picture.getInto(), null);
 				}
@@ -1729,10 +1732,11 @@ public final class WordArtRenderer {
 
 	/**
 	 * A face as one 3-D picture from the front (CR-083 phase 6): its paint the face, its painted areas the outline, an
-	 * orthographicFront camera, lit by the scene's light rig (null: Word's default for a run, threePt from t). Null where
-	 * it couldn't be made, or the budget is spent (then reported).
+	 * orthographicFront camera, lit by the scene's light rig (null: Word's default for a run, threePt from t); bare, with no
+	 * material ({@link WordArtText.Run#hasNoMaterial()}). Null where it couldn't be made, or the budget is spent (then
+	 * reported).
 	 */
-	private static Drawing.Picture frontPicture(Drawing face, Shape outline, org.docx4j.dml.CTShape3D sp, org.docx4j.dml.CTScene3D rig,
+	private static Drawing.Picture frontPicture(Drawing face, Shape outline, org.docx4j.dml.CTShape3D sp, boolean bare, org.docx4j.dml.CTScene3D rig,
 			double opacity, ThemeColors theme, List<String> problems, java.util.concurrent.atomic.AtomicLongArray budget) {
 		double ppt = threeDPixelsPerPoint();
 		long cells = cells(outline.getBounds2D(), ppt) * Scene3D.GLYPH_GRID * Scene3D.GLYPH_GRID;
@@ -1749,7 +1753,7 @@ public final class WordArtRenderer {
 			face.paint(g);
 			g.setClip(clip);
 		};
-		Scene3D.Picture three = Scene3D.draw(Collections.singletonList(new Scene3D.Part(painter, outline, sp, true, true)), face.getWidth(),
+		Scene3D.Picture three = Scene3D.draw(Collections.singletonList(new Scene3D.Part(painter, outline, sp, true, true, bare)), face.getWidth(),
 				face.getHeight(), frontScene(rig), theme, ppt, problems, Collections.<Scene3D.Picture>emptyList());
 		return three == null ? null : new Drawing.Picture(faded(three.getImage(), opacity), three.getPlace(), null);
 	}

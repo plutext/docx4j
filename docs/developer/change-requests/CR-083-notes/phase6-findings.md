@@ -1029,3 +1029,31 @@ tables are archived in `~/claude-scratch-archive/docx4j/2026-11-15-cr083-6r/fabl
 - **Open:** harsh turned lat 30 is 0.557 by the rule with `lighting()`'s turn (6.5/255 on G), Word's 0.521; the
   opposite lat sign gives 0.516 (1/255). One probe can't settle the sign (a lat 30 and 330 pair on a run would; CR-081
   measured a shape's sign within 2.2/255, fxh5). Material none on a face with geometry is unmeasured.
+
+### 11.8 Built (2026-11-15, uncommitted)
+
+Jason: "commit then build" (the reading committed ee21205fa, then section 11.7's rule built):
+
+- **`Scene3D`:**
+  - a light's row may end in its wrap; a soft light (wrap 1) lights by max(0, n.L + 1), and its highlight still needs
+    n.L > 0;
+  - the seven tables are replaced by section 11.7's refits, every light kept, as tested;
+  - `BARE`, no material: no share of the rig's ambient, highlight 3.41, exponent 64;
+  - `Part`'s `bare` flag chooses it.
+- **`WordArtText.Run.hasNoMaterial()`:** a rig lighting a face alone with no `w14:props3d`, or one whose
+  `prstMaterial` is none. A geometry-less props3d with no `prstMaterial` is taken as warmMatte (unmeasured). The flag
+  reaches the whole picture's parts (its own group) and the front pictures, WordArt and body text alike.
+- **CR-081's shading test** (`Scene3DTest`, 357 probes against Word): mean 2.07 to 1.93/255, worst unchanged (8.47).
+- **wa79:** every rig within 5.3/255 (was 17 to 47 on 31 pages); harsh alone 2.0 in all three rounds (wa70-08,
+  wb90-04, wa74-01, -04: 41.7 before). Morning, sunrise, sunset and freezing moved 1.0 to 2.9 the other way (to 3.6 at
+  most): their tables' ambient of 0.01 to 0.02 is light that the face with no material keeps (section 11.7's
+  optional refit).
+- **By `tally_3d.py`:**
+  - round one 45 of 85 within 9/255 (42);
+  - round two 35 of 42 (33; wa74-06, soft with depth, 4.0 to 0.3);
+  - round three 44 of 55 (13).
+  No other picture of any round moved by 0.3/255.
+- **Tests:** `WordArtRendererTest` +1: harsh, soft, contrasting, Word's "no 3-D" form and metal, each within 6/255 of
+  Word's face (docx4j's harsh was 212/160 for Word's 141/106). chart-render 146, core-tests' `TextEffectPropertiesTest`
+  15, export-fo-tests' effect classes 19: all pass.
+- **Gate b502** (these bins on fork r89) against b496: **0 movers**, events equal.

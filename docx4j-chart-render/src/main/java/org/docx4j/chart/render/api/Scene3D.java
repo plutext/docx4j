@@ -429,6 +429,8 @@ public final class Scene3D {
 		final boolean lit;
 		/** its distance from its outline taken from the outline's segments, not the grid's mask (text: see below) */
 		final boolean exact;
+		/** lit with no material: {@link #BARE}'s (text whose rig lights a face with no geometry alone; see below) */
+		final boolean bare;
 
 		/**
 		 * @param sp its bevels, depth, contour and material, or null for none
@@ -445,11 +447,21 @@ public final class Scene3D {
 		 * stair-stepped slopes)
 		 */
 		public Part(Effects.Painter face, Shape outline, CTShape3D sp, boolean lit, boolean exact) {
+			this(face, outline, sp, lit, exact, false);
+		}
+
+		/**
+		 * As above; bare where it has no material: a run whose {@code w14:scene3d} lights a face with no geometry alone, with
+		 * no {@code w14:props3d} or Word's "no 3-D" one (material none), which Word lights by its rig's lights without the
+		 * rig's ambient ({@link #BARE}; CR-083 phase 6 findings section 11.7, round cr083-phase6c's wa79)
+		 */
+		public Part(Effects.Painter face, Shape outline, CTShape3D sp, boolean lit, boolean exact, boolean bare) {
 			this.face = face;
 			this.outline = outline;
 			this.sp = lit ? sp : null;
 			this.lit = lit;
 			this.exact = exact;
+			this.bare = bare;
 		}
 	}
 
@@ -467,7 +479,7 @@ public final class Scene3D {
 		List<Lighting> lights = new ArrayList<Lighting>();
 		boolean layered = false, approximate = false;
 		for (Part p : parts) {
-			Lighting l = lighting(scene, p.sp, cam);
+			Lighting l = lighting(scene, p.sp, cam, p.bare);
 			lights.add(l);
 			if (p.lit) {
 				layered |= l.material.translucent();
@@ -956,12 +968,30 @@ public final class Scene3D {
 	 * 5b-2: phase5b2-findings.md, by fit_rigs_b2.py from cr081-phase5b2-r1's fxh1 to fxh3, each rig under warmMatte and
 	 * matte from five views) are coloured: the ambient {r, g, b}, then each light's {x, y, z, diffuse r, g, b, highlight
 	 * r, g, b}; four lights, five for freezing and brightRoom, whose fits a fifth improves (worst 6.22 to 3.75 / 255, and
-	 * mean 3.66 to 2.50).
+	 * mean 3.66 to 2.50). A row may end in its light's wrap: 1 for a soft light, lighting n by max(0, n.L + 1), as [MS-ODRAW]'s
+	 * "infinite, uniform, planar light source" (fc3DFillHarsh 0, the fill light's default); 0, or no tenth number, a harsh
+	 * one. On a bevel a soft light is ambient and a harsh light alike, half each, so CR-081's fit had put half of each into
+	 * the ambient; a face lit with no material ({@link #BARE}) tells them apart. Soft and the legacy Flat and Normal 2 to 4
+	 * were refitted so (CR-083 phase 6 findings section 11.7, by a Claude Fable 5.1 subagent), each closer to CR-081's
+	 * pictures than its table had been.
 	 */
 	private static final Map<STLightRigType, double[][]> RIGS = new EnumMap<STLightRigType, double[][]>(STLightRigType.class);
 
 	/** Word's materials */
 	private static final Map<STPresetMaterialType, Material> MATERIALS = new EnumMap<STPresetMaterialType, Material>(STPresetMaterialType.class);
+
+	/**
+	 * No material (CR-083 phase 6 findings section 11.7, round cr083-phase6c's wa79): the face of text whose
+	 * {@code w14:scene3d} lights it alone, with no {@code w14:props3d} or Word's "no 3-D" one (material none). Word lights it
+	 * by the rig's lights and not its ambient: the four rigs CR-081's fit found all ambient (contrasting, flat, glow,
+	 * brightRoom) draw it black, the rest the fill times their lights' share (harsh 0.553 on gold, white and blue alike).
+	 * Its highlight is 3.41 times warmMatte's, of an exponent large enough that only a light from the front shows (the
+	 * three legacy "1" rigs' white: 3.407, 3.406, 3.456; balanced's, twoPt's and threePt's none at z 0.74 to 0.77: 32 at
+	 * least, 64 taken). With the seven rigs refitted with soft lights, wa79's 27 rigs within 1.8 / 255 on average, 7.3 at
+	 * worst (sunset). Material metal there is lit as CR-081's model (wa79-37, 2.7); material none on a face with geometry
+	 * isn't measured.
+	 */
+	static final Material BARE = new Material(0, 1, 0, 0, 3.41, 64, 0, 1, false, 1, 0, 0);
 
 	/**
 	 * A material (phase 5b findings, and phase 5b-2's: phase5b2-findings.md, by fit_materials_b2.py and
@@ -977,6 +1007,8 @@ public final class Scene3D {
 	static final class Material {
 		final double own, diffuse, wash, edge, highlight, exponent, rim, rimExponent, alpha0, alpha1;
 		final boolean blinn;
+		/** the share of the rig's ambient it takes: 1, but none for {@link #BARE} */
+		final double ambient;
 
 		Material(double own, double diffuse, double wash, double edge, double highlight, double exponent, double rim, double rimExponent,
 				boolean blinn) {
@@ -985,6 +1017,12 @@ public final class Scene3D {
 
 		Material(double own, double diffuse, double wash, double edge, double highlight, double exponent, double rim, double rimExponent,
 				boolean blinn, double alpha0, double alpha1) {
+			this(own, diffuse, wash, edge, highlight, exponent, rim, rimExponent, blinn, alpha0, alpha1, 1);
+		}
+
+		Material(double own, double diffuse, double wash, double edge, double highlight, double exponent, double rim, double rimExponent,
+				boolean blinn, double alpha0, double alpha1, double ambient) {
+			this.ambient = ambient;
 			this.own = own;
 			this.diffuse = diffuse;
 			this.wash = wash;
@@ -1022,57 +1060,67 @@ public final class Scene3D {
 		RIGS.put(STLightRigType.CONTRASTING, new double[][] { { 1.0002 }, { 0.9841, 0.0482, -0.1709, 0.0015, 0.0323 },
 				{ 0.9992, -0.0117, 0.0393, 0.0007, 0.2553 }, { -1.0000, 0.0036, 0.0053, 0.0027, 0.2725 },
 				{ -0.9060, 0.0471, 0.4207, 0.0017, 0.0151 } });
-		RIGS.put(STLightRigType.SOFT, new double[][] { { 0.4287 }, { 0.0347, -0.0918, 0.9952, 0.3839, 0.0075 },
-				{ -0.3997, -0.9150, -0.0555, 0.3321, 0.0084 }, { 0.2447, -0.6879, 0.6833, 0.1711, 0.2199 },
-				{ 0.9771, -0.2100, 0.0340, 0.2694, 0 } });
+		// soft: soft lights (wrap 1; findings section 11.7): mean 0.69, worst 1.33 / 255 on CR-081's pictures, the face with no
+		// material 0.6719 of the fill (Word's 0.6719, wa79)
+		RIGS.put(STLightRigType.SOFT, new double[][] { { 0.2936, 0.2923, 0.2878 },
+				{ 0.2470, -0.6554, 0.7137, 0.2225, 0.2278, 0.2443, 0.1291, 0.1291, 0.1292, 1 },
+				{ 0.2385, -0.7310, 0.6394, 0.1138, 0.1126, 0.1431, 0.0422, 0.0424, 0.0419, 1 },
+				{ 0.2650, -0.7348, 0.6244, 0.0633, 0.0596, 0.0143, 0.0615, 0.0614, 0.0618, 1 },
+				{ 0.0982, -0.0768, -0.9922, 0.0000, 0.0006, 0.0036, 0.0029, 0.0037, 0.0036, 1 } });
 		// legacyFlat1: mean 1.27, worst 1.66 / 255
 		RIGS.put(STLightRigType.LEGACY_FLAT_1, new double[][] { { 0.2995, 0.2995, 0.2995 },
 				{ -0.5130, 0.7787, 0.3612, 0.3075, 0.3075, 0.3075, 0.0014, 0.0014, 0.0014 },
 				{ 0.9377, 0.0206, 0.3468, 0.3252, 0.3252, 0.3252, 0.0000, 0.0000, 0.0000 },
 				{ -0.0058, 0.0162, 0.9999, 0.8317, 0.8317, 0.8317, 0.1692, 0.1692, 0.1692 },
 				{ -0.4547, -0.8258, 0.3335, 0.3242, 0.3242, 0.3242, 0.0101, 0.0101, 0.0101 } });
-		// legacyFlat2: mean 1.06, worst 1.67 / 255
-		RIGS.put(STLightRigType.LEGACY_FLAT_2, new double[][] { { 0.4188, 0.4188, 0.4188 },
-				{ -0.6406, -0.7543, 0.1438, 0.4944, 0.4944, 0.4944, 0.1669, 0.1669, 0.1669 },
-				{ 0.8865, -0.0761, -0.4564, 0.2435, 0.2435, 0.2435, 0.0000, 0.0000, 0.0000 },
-				{ 0.2849, -0.6587, 0.6964, 0.2418, 0.2418, 0.2418, 0.0000, 0.0000, 0.0000 },
-				{ 0.7114, 0.6296, 0.3123, 0.2498, 0.2498, 0.2498, 0.0012, 0.0012, 0.0012 } });
-		// legacyFlat3: mean 0.77, worst 1.13 / 255
-		RIGS.put(STLightRigType.LEGACY_FLAT_3, new double[][] { { 0.4833, 0.4833, 0.4833 },
-				{ -0.9733, 0.0070, 0.2293, 0.4005, 0.4005, 0.4005, 0.1614, 0.1614, 0.1614 },
-				{ 0.9867, 0.0220, -0.1614, 0.2978, 0.2978, 0.2978, 0.0021, 0.0021, 0.0021 },
-				{ 0.2802, 0.4772, 0.8329, 0.1793, 0.1793, 0.1793, 0.0000, 0.0000, 0.0000 },
-				{ 0.3744, -0.8689, 0.3239, 0.1152, 0.1152, 0.1152, 0.0059, 0.0059, 0.0059 } });
-		// legacyFlat4: mean 1.97, worst 2.89 / 255
-		RIGS.put(STLightRigType.LEGACY_FLAT_4, new double[][] { { 0.5200, 0.5200, 0.5200 },
-				{ 0.4940, 0.3199, 0.8085, 0.1210, 0.1210, 0.1210, 0.0000, 0.0000, 0.0000 },
-				{ 0.9566, -0.2906, 0.0205, 0.2875, 0.2875, 0.2875, 0.0034, 0.0034, 0.0034 },
-				{ -0.6945, 0.6956, 0.1835, 0.0002, 0.0002, 0.0002, 0.1435, 0.1435, 0.1435 },
-				{ -0.4926, 0.8465, 0.2021, 0.4779, 0.4779, 0.4779, 0.0037, 0.0037, 0.0037 } });
+		// legacyFlat2: soft lights (wrap 1; findings section 11.7): mean 0.73, worst 1.04 / 255 on CR-081's pictures, the face with no
+		// material 0.4221 of the fill (Word's 0.4219, wa79)
+		RIGS.put(STLightRigType.LEGACY_FLAT_2, new double[][] { { 0.3046, 0.3061, 0.2998 },
+				{ -0.6981, -0.7022, 0.1401, 0.5672, 0.5663, 0.5713, 0.1637, 0.1639, 0.1626, 0 },
+				{ 0.9742, 0.1146, -0.1944, 0.0105, 0.0094, 0.0122, 0.0016, 0.0000, 0.0000, 1 },
+				{ 0.9366, 0.1396, -0.3213, 0.0001, 0.0011, 0.0002, 0.0012, 0.0033, 0.0017, 1 },
+				{ 0.9752, -0.0088, 0.2212, 0.2749, 0.2738, 0.2770, 0.0008, 0.0009, 0.0008, 1 } });
+		// legacyFlat3: soft lights (wrap 1; findings section 11.7): mean 0.70, worst 1.06 / 255 on CR-081's pictures, the face with no
+		// material 0.4534 of the fill (Word's 0.4531, wa79)
+		RIGS.put(STLightRigType.LEGACY_FLAT_3, new double[][] { { 0.3055, 0.3072, 0.2935 },
+				{ -0.9809, -0.0015, 0.1944, 0.5543, 0.5522, 0.5683, 0.1713, 0.1713, 0.1709, 0 },
+				{ 0.8842, 0.0241, 0.4664, 0.1324, 0.1326, 0.1318, 0.0001, 0.0001, 0.0001, 1 },
+				{ 0.9994, -0.0171, -0.0285, 0.1507, 0.1493, 0.1589, 0.0007, 0.0009, 0.0000, 1 },
+				{ 0.8550, -0.0009, 0.5186, 0.0045, 0.0043, 0.0061, 0.0004, 0.0003, 0.0001, 1 } });
+		// legacyFlat4: soft lights (wrap 1; findings section 11.7): mean 0.72, worst 0.93 / 255 on CR-081's pictures, the face with no
+		// material 0.4220 of the fill (Word's 0.4219, wa79)
+		RIGS.put(STLightRigType.LEGACY_FLAT_4, new double[][] { { 0.3033, 0.3048, 0.2998 },
+				{ -0.7037, 0.6968, 0.1385, 0.5677, 0.5665, 0.5712, 0.1619, 0.1622, 0.1614, 0 },
+				{ 0.9898, 0.0002, 0.1422, 0.0979, 0.0968, 0.1071, 0.0016, 0.0021, 0.0002, 1 },
+				{ 0.9731, 0.0308, 0.2282, 0.1565, 0.1564, 0.1420, 0.0000, 0.0000, 0.0000, 1 },
+				{ 0.9621, -0.0228, 0.2717, 0.0322, 0.0321, 0.0402, 0.0004, 0.0000, 0.0013, 1 } });
 		// legacyNormal1: mean 0.90, worst 1.21 / 255
 		RIGS.put(STLightRigType.LEGACY_NORMAL_1, new double[][] { { 0.1422, 0.1422, 0.1422 },
 				{ -0.6525, 0.6278, 0.4245, 0.2049, 0.2049, 0.2049, 0.0010, 0.0010, 0.0010 },
 				{ 0.8925, 0.2302, 0.3878, 0.2037, 0.2037, 0.2037, 0.0000, 0.0000, 0.0000 },
 				{ 0.0003, 0.0071, 1.0000, 0.7997, 0.7997, 0.7997, 0.1969, 0.1969, 0.1969 },
 				{ -0.2392, -0.8954, 0.3756, 0.2105, 0.2105, 0.2105, 0.0078, 0.0078, 0.0078 } });
-		// legacyNormal2: mean 0.89, worst 1.38 / 255
-		RIGS.put(STLightRigType.LEGACY_NORMAL_2, new double[][] { { 0.2233, 0.2233, 0.2233 },
-				{ -0.6747, -0.7257, 0.1351, 0.6082, 0.6082, 0.6082, 0.1938, 0.1938, 0.1938 },
-				{ 0.8696, -0.0872, -0.4860, 0.1496, 0.1496, 0.1496, 0.0000, 0.0000, 0.0000 },
-				{ 0.2696, -0.6525, 0.7082, 0.1600, 0.1600, 0.1600, 0.0000, 0.0001, 0.0000 },
-				{ 0.7326, 0.6266, 0.2660, 0.1599, 0.1599, 0.1599, 0.0015, 0.0015, 0.0015 } });
-		// legacyNormal3: mean 0.72, worst 1.12 / 255
-		RIGS.put(STLightRigType.LEGACY_NORMAL_3, new double[][] { { 0.2713, 0.2713, 0.2713 },
-				{ -0.9760, 0.0073, 0.2175, 0.5491, 0.5491, 0.5491, 0.1913, 0.1913, 0.1913 },
-				{ 0.9894, 0.0296, -0.1423, 0.1793, 0.1793, 0.1793, 0.0004, 0.0004, 0.0004 },
-				{ 0.3237, 0.4448, 0.8351, 0.1034, 0.1034, 0.1034, 0.0000, 0.0000, 0.0000 },
-				{ 0.3939, -0.8647, 0.3117, 0.0669, 0.0669, 0.0669, 0.0030, 0.0030, 0.0030 } });
-		// legacyNormal4: mean 1.03, worst 1.48 / 255
-		RIGS.put(STLightRigType.LEGACY_NORMAL_4, new double[][] { { 0.2356, 0.2356, 0.2356 },
-				{ 0.9089, -0.2529, -0.3316, 0.1813, 0.1813, 0.1813, 0.0000, 0.0000, 0.0000 },
-				{ 0.4398, -0.4188, 0.7945, 0.1158, 0.1158, 0.1158, 0.0036, 0.0035, 0.0035 },
-				{ -0.6611, 0.7423, 0.1090, 0.6095, 0.6095, 0.6095, 0.1981, 0.1981, 0.1981 },
-				{ 0.4714, 0.7377, 0.4832, 0.1299, 0.1299, 0.1299, 0.0001, 0.0000, 0.0001 } });
+		// legacyNormal2: soft lights (wrap 1; findings section 11.7): mean 0.64, worst 0.99 / 255 on CR-081's pictures, the face with no
+		// material 0.3126 of the fill (Word's 0.3125, wa79)
+		RIGS.put(STLightRigType.LEGACY_NORMAL_2, new double[][] { { 0.1430, 0.1441, 0.1422 },
+				{ -0.7032, -0.6980, 0.1357, 0.6609, 0.6603, 0.6611, 0.1384, 0.1395, 0.1358, 0 },
+				{ 0.7172, 0.2970, 0.6304, 0.0371, 0.0369, 0.0372, 0.0000, 0.0000, 0.0000, 1 },
+				{ 0.9930, -0.0872, 0.0795, 0.1515, 0.1509, 0.1519, 0.0001, 0.0002, 0.0001, 1 },
+				{ -0.6992, -0.6991, 0.1497, 0.0000, 0.0000, 0.0002, 0.0520, 0.0512, 0.0544, 1 } });
+		// legacyNormal3: soft lights (wrap 1; findings section 11.7): mean 0.67, worst 1.05 / 255 on CR-081's pictures, the face with no
+		// material 0.3439 of the fill (Word's 0.3438, wa79)
+		RIGS.put(STLightRigType.LEGACY_NORMAL_3, new double[][] { { 0.1523, 0.1537, 0.1496 },
+				{ -0.9806, -0.0027, 0.1958, 0.6532, 0.6522, 0.6555, 0.0096, 0.0098, 0.0048, 0 },
+				{ 0.6985, -0.4546, -0.5527, 0.0074, 0.0070, 0.0082, 0.0009, 0.0011, 0.0005, 1 },
+				{ 0.9716, 0.0237, 0.2356, 0.1730, 0.1724, 0.1742, 0.0002, 0.0003, 0.0002, 1 },
+				{ -0.9788, 0.0035, 0.2046, 0.0001, 0.0000, 0.0004, 0.1863, 0.1861, 0.1910, 1 } });
+		// legacyNormal4: soft lights (wrap 1; findings section 11.7): mean 0.70, worst 1.07 / 255 on CR-081's pictures, the face with no
+		// material 0.3126 of the fill (Word's 0.3125, wa79)
+		RIGS.put(STLightRigType.LEGACY_NORMAL_4, new double[][] { { 0.1420, 0.1432, 0.1405 },
+				{ 0.9809, -0.1537, -0.1191, 0.0555, 0.0549, 0.0570, 0.0013, 0.0017, 0.0007, 1 },
+				{ 0.8934, -0.1372, 0.4279, 0.0678, 0.0672, 0.0688, 0.0001, 0.0000, 0.0000, 1 },
+				{ -0.7036, 0.6975, 0.1355, 0.6593, 0.6582, 0.6613, 0.1904, 0.1906, 0.1903, 0 },
+				{ 0.9271, 0.3213, 0.1929, 0.0660, 0.0663, 0.0647, 0.0008, 0.0011, 0.0010, 1 } });
 		// legacyHarsh1: mean 0.69, worst 1.02 / 255
 		RIGS.put(STLightRigType.LEGACY_HARSH_1, new double[][] { { 0.0450, 0.0450, 0.0450 },
 				{ -0.1650, -0.4964, 0.8523, 0.0029, 0.0029, 0.0029, 0.0041, 0.0041, 0.0041 },
@@ -1194,7 +1242,7 @@ public final class Scene3D {
 	static final class Lighting {
 		/** the rig's ambient, {r, g, b} */
 		final double[] ambient;
-		/** {x, y, z, diffuse r, g, b, highlight r, g, b} */
+		/** {x, y, z, diffuse r, g, b, highlight r, g, b, wrap} */
 		final double[][] lights;
 		final Material material;
 		/** The rig or the material isn't one fitted */
@@ -1215,12 +1263,17 @@ public final class Scene3D {
 	 * (phase 5b findings section 2); its material's highlight
 	 */
 	static Lighting lighting(CTScene3D scene, CTShape3D sp, Camera cam) {
+		return lighting(scene, sp, cam, false);
+	}
+
+	/** As above; with no material ({@link #BARE}) where bare */
+	static Lighting lighting(CTScene3D scene, CTShape3D sp, Camera cam, boolean bare) {
 		CTLightRig rig = scene != null ? scene.getLightRig() : null;
 		STLightRigType type = rig != null && rig.getRig() != null ? rig.getRig() : STLightRigType.THREE_PT;
 		boolean approximate = !RIGS.containsKey(type);
 		double[][] def = RIGS.containsKey(type) ? RIGS.get(type) : RIGS.get(STLightRigType.THREE_PT);
 		STPresetMaterialType mt = sp != null ? sp.getPrstMaterial() : STPresetMaterialType.WARM_MATTE;
-		Material mat = MATERIALS.get(mt);
+		Material mat = bare ? BARE : MATERIALS.get(mt);
 		if (mat == null) {
 			approximate = true;
 			mat = MATERIALS.get(STPresetMaterialType.WARM_MATTE);
@@ -1254,8 +1307,8 @@ public final class Scene3D {
 			double x0 = d[0], y0 = d[1] * cl - d[2] * sl, z0 = d[1] * sl + d[2] * cl;
 			double x1 = x0 * co + z0 * so, z1 = -x0 * so + z0 * co;
 			double[] t = cam.turnVector(x1 * c - y0 * sn, x1 * sn + y0 * c, z1);
-			lights[i - 1] = d.length == 9 ? new double[] { t[0], t[1], t[2], d[3], d[4], d[5], d[6], d[7], d[8] }
-					: new double[] { t[0], t[1], t[2], d[3], d[3], d[3], d[4], d[4], d[4] };
+			lights[i - 1] = d.length >= 9 ? new double[] { t[0], t[1], t[2], d[3], d[4], d[5], d[6], d[7], d[8], d.length > 9 ? d[9] : 0 }
+					: new double[] { t[0], t[1], t[2], d[3], d[3], d[3], d[4], d[4], d[4], 0 };
 		}
 		double[] ambient = def[0].length == 3 ? def[0] : new double[] { def[0][0], def[0][0], def[0][0] };
 		return new Lighting(ambient, lights, mat, approximate);
@@ -1344,7 +1397,8 @@ public final class Scene3D {
 	}
 
 	/**
-	 * Word's shading: the colour times the ambient and each light's diffuse share, then each light's highlight added
+	 * Word's shading: the colour times the ambient and each light's diffuse share (a soft light's by 1 + n.L: its wrap),
+	 * then each light's highlight added
 	 * (Phong's: its reflection's with the view, (0, 0, 1); Blinn's half vector fits Word's turned views less well, 2.51 /
 	 * 255 against 1.64, but the legacy materials' better), clamped; the material's terms as {@link Material}'s
 	 */
@@ -1358,12 +1412,15 @@ public final class Scene3D {
 			ny = -ny;
 			nz = -nz;
 		}
-		double[] diffuse = { l.ambient[0] + m.own, l.ambient[1] + m.own, l.ambient[2] + m.own }, spec = new double[3];
+		double[] diffuse = { l.ambient[0] * m.ambient + m.own, l.ambient[1] * m.ambient + m.own, l.ambient[2] * m.ambient + m.own },
+				spec = new double[3];
 		for (double[] li : l.lights) {
 			double d = nx * li[0] + ny * li[1] + nz * li[2];
-			if (d <= 0) continue;
-			for (int k = 0; k < 3; k++) diffuse[k] += m.diffuse * li[3 + k] * d;
-			if (m.highlight <= 0) continue;
+			// a soft light (wrap 1) lights a face turned from it too, by (1 + n.L): half of it the ambient a bevel can't tell
+			// from it, which CR-081's fit had put there (findings section 11.7)
+			double lit = d + (li.length > 9 ? li[9] : 0);
+			if (lit > 0) for (int k = 0; k < 3; k++) diffuse[k] += m.diffuse * li[3 + k] * lit;
+			if (d <= 0 || m.highlight <= 0) continue;
 			double rv;
 			if (m.blinn) {
 				double hx = li[0], hy = li[1], hz = li[2] + 1, hl = Math.sqrt(hx * hx + hy * hy + hz * hz);
