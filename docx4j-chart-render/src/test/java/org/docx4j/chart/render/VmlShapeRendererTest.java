@@ -1,0 +1,262 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+ */
+package org.docx4j.chart.render;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
+import java.awt.image.BufferedImage;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeSet;
+import java.util.zip.GZIPInputStream;
+
+import org.docx4j.TraversalUtil;
+import org.docx4j.XmlUtils;
+import org.docx4j.chart.render.api.ShapeRenderer;
+import org.docx4j.model.shapes.VmlShapes;
+import org.docx4j.vml.CTGroup;
+import org.docx4j.vml.CTShapetype;
+import org.docx4j.vml.VmlShapeElements;
+import org.junit.BeforeClass;
+import org.junit.Test;
+
+import jakarta.xml.bind.JAXBElement;
+
+/**
+ * {@link ShapeRenderer#drawVml} against what Word 16.0.20326.20318's PDFs of CR-086 phase 0's probes paint
+ * (shapes/cr086-word-drawn.jsonl.gz, from CR-086-notes/export_drawn.py): each probe's element read in its own document
+ * as Word read it, drawn with its paint, and compared with Word's drawing by CR-080's measure
+ * ({@link ShapeRendererTest#apart}: the thickness of where the two paint differently) and by its colours.
+ */
+public class VmlShapeRendererTest {
+
+	/** Every probe paints within this of where Word paints, in points (CR-080's) */
+	private static final double TOLERANCE = 0.1;
+
+	/** Where phase 0 put each shape's box on the page */
+	private static final double X0 = 180, Y0 = 252;
+
+	/** The probes that don't, each with its bound (Infinity: not compared) and why */
+	private static final Map<String, Object[]> KNOWN = new HashMap<String, Object[]>();
+	static {
+		KNOWN.put("vs15-07", new Object[] { Double.POSITIVE_INFINITY, "a perspective shadow: not drawn, reported (D6)" });
+		KNOWN.put("vs14-77", new Object[] { 0.15, "a triangle head on a curve: its base meets the curve a little differently (CR-080's fp31-069)" });
+		KNOWN.put("vs32-16", new Object[] { 0.45, "connector 40: Word's path starts with two curves of no length, which the measure strokes with a dot of its round join" });
+		for (String id : new String[] { "vs31-178", "vs31-181", "vs31-184", "vs31-187" }) {
+			KNOWN.put(id, new Object[] { 0.12, "a curved arrow, its arrow's width moved: the sharp tip's mitre lengthens the geometry's 0.02pt" });
+		}
+		KNOWN.put("vs15-15", new Object[] { Double.POSITIVE_INFINITY, "o:extrusion: Word draws it in 3-D, docx4j flat, reported (D9)" });
+	}
+
+	/** In docx4j's PDFs, also these */
+	private static final Map<String, Object[]> PDF_KNOWN = new HashMap<String, Object[]>();
+	static {
+		PDF_KNOWN.put("vs11-26", new Object[] { Double.POSITIVE_INFINITY, "a text box: its shape is drawn in phase 3 (D4), its border until then" });
+	}
+
+	private static final List<Map<String, Object>> PROBES = new ArrayList<Map<String, Object>>();
+	private static final Map<String, Object> DOCS = new HashMap<String, Object>();
+	private static final Map<String, List<VmlShapeElements>> PAGES = new HashMap<String, List<VmlShapeElements>>();
+	private static BufferedImage picture;
+
+	@BeforeClass
+	public static void read() throws Exception {
+		try (InputStream in = new GZIPInputStream(VmlShapeRendererTest.class.getClassLoader().getResourceAsStream("shapes/cr086-word-drawn.jsonl.gz"));
+				BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+			for (String line; (line = r.readLine()) != null; ) {
+				Map<String, Object> o = Json.object(Json.parse(line));
+				if (o.containsKey("doc")) {
+					Object doc = XmlUtils.unmarshalString((String) o.get("xml"));
+					DOCS.put((String) o.get("doc"), doc);
+					PAGES.put((String) o.get("doc"), elements(doc));
+				} else {
+					PROBES.add(o);
+				}
+			}
+		}
+		try (InputStream in = VmlShapeRendererTest.class.getClassLoader().getResourceAsStream("shapes/cr086-picture.png")) {
+			picture = javax.imageio.ImageIO.read(in);
+		}
+		assertEquals(15, DOCS.size());
+		assertEquals(636, PROBES.size());
+	}
+
+	/** The shape element of each w:pict or w:object, in document order: page n's probe is the n-th. */
+	private static List<VmlShapeElements> elements(Object doc) {
+		final List<VmlShapeElements> out = new ArrayList<VmlShapeElements>();
+		new TraversalUtil(doc, new TraversalUtil.CallbackImpl() {
+			@Override
+			public List<Object> apply(Object o) {
+				Object u = XmlUtils.unwrap(o);
+				List<Object> any = u instanceof org.docx4j.wml.Pict ? ((org.docx4j.wml.Pict) u).getAnyAndAny()
+						: u instanceof org.docx4j.wml.CTObject ? ((org.docx4j.wml.CTObject) u).getAnyAndAny() : null;
+				if (any == null) return null;
+				VmlShapeElements found = null;
+				for (Object a : any) {
+					Object v = a instanceof JAXBElement ? ((JAXBElement<?>) a).getValue() : a;
+					if (v instanceof VmlShapeElements && !(v instanceof CTShapetype) && !(v instanceof CTGroup)) {
+						found = (VmlShapeElements) v;
+						break;
+					}
+				}
+				out.add(found);
+				return null;
+			}
+		});
+		return out;
+	}
+
+	static Map<String, String> style(String css) {
+		Map<String, String> out = new LinkedHashMap<String, String>();
+		if (css == null) return out;
+		for (String decl : css.split(";")) {
+			int c = decl.indexOf(':');
+			if (c > 0) out.put(decl.substring(0, c).trim().toLowerCase(Locale.ROOT), decl.substring(c + 1).trim());
+		}
+		return out;
+	}
+
+	/** docx4j's drawing of a probe, and the transform from its frame to Word's (the page less (180, 252)) */
+	private static Object[] draw(Map<String, Object> p) {
+		VmlShapeElements e = PAGES.get(p.get("file")).get(Json.number(p.get("page")).intValue() - 1);
+		assertNotNull(p.get("probe") + ": no element", e);
+		VmlShapes.Resolved r = VmlShapes.resolve(e, DOCS.get(p.get("file")), null);
+		Map<String, String> st = style(r.getStyle());
+		double w = VmlShapes.length(st.get("width"), 0), h = VmlShapes.length(st.get("height"), 0);
+		double x = VmlShapes.length(st.get("margin-left"), 0), y = VmlShapes.length(st.get("margin-top"), 0);
+		String flip = st.getOrDefault("flip", "");
+		String rot = st.get("rotation");
+		double turn = rot == null ? 0 : rot.endsWith("fd") ? Double.parseDouble(rot.substring(0, rot.length() - 2)) / 65536 : Double.parseDouble(rot);
+		ShapeRenderer.Drawn drawn = ShapeRenderer.drawVml(r, null, w, h, turn, flip.contains("x"), flip.contains("y"), id -> picture);
+		return new Object[] { drawn, AffineTransform.getTranslateInstance(x - X0, y - Y0) };
+	}
+
+	@Test
+	public void everyProbePaintsWhereWordDoes() {
+		List<String> off = new ArrayList<String>();
+		double worst = 0;
+		String farthest = "";
+		for (Map<String, Object> p : PROBES) {
+			String id = (String) p.get("probe");
+			Object[] d = draw(p);
+			ShapeRenderer.Drawn drawn = (ShapeRenderer.Drawn) d[0];
+			Area ours = ShapeRendererTest.ours(drawn).createTransformedArea((AffineTransform) d[1]);
+			ShapeRendererTest.where = "";
+			Object[] known = KNOWN.get(id);
+			double bound = known == null ? TOLERANCE : (Double) known[0];
+			if (Double.isInfinite(bound)) continue;
+			double dist = ShapeRendererTest.apart(ShapeRendererTest.word(p), ours);
+			TreeSet<String> wc = ShapeRendererTest.wordColours(p), oc = ShapeRendererTest.ourColours(drawn);
+			if (known == null && dist > worst) {
+				worst = dist;
+				farthest = id;
+			}
+			if (dist > bound || !wc.equals(oc)) {
+				off.add(String.format("%s %.3f %s%s (%s)", id, dist, ShapeRendererTest.where, wc.equals(oc) ? "" : " colours " + wc + ", ours " + oc,
+						p.get("note")));
+			}
+		}
+		for (String l : off) System.out.println("   " + l);
+		assertTrue(off.size() + " of " + PROBES.size() + " probes off Word: " + off, off.isEmpty());
+		System.out.println(PROBES.size() + " probes, the farthest " + String.format("%.3f", worst) + " pt from Word's (" + farthest + "), but for "
+				+ KNOWN.keySet());
+	}
+
+	/**
+	 * The end button (195): Word fills its icon, sets its shapetype fills, darkened only, not also in the shape's fill
+	 * (vs30-134: one 9DC3E6 fill, the button's).
+	 */
+	@Test
+	public void anEndButtonsIconIsDarkenedOnly() throws Exception {
+		Object doc = XmlUtils.unmarshalString("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
+				+ " xmlns:v=\"urn:schemas-microsoft-com:vml\"><w:body><w:p><w:r><w:pict><v:shape style=\"width:100pt;height:100pt\""
+				+ " type=\"#_x0000_t195\" fillcolor=\"#9DC3E6\"/></w:pict></w:r></w:p></w:body></w:document>");
+		VmlShapeElements e = elements(doc).get(0);
+		ShapeRenderer.Drawn drawn = ShapeRenderer.drawVml(VmlShapes.resolve(e, doc, null), null, 100, 100, 0, false, false, null);
+		int plain = 0, darkened = 0;
+		for (Object o : drawn.getDrawing().getItems()) {
+			if (!(o instanceof org.docx4j.chart.render.api.Drawing.Area)) continue;
+			java.awt.Color c = ((org.docx4j.chart.render.api.Drawing.Area) o).getFill();
+			if (c == null) continue;
+			if (c.getRGB() == new java.awt.Color(0x9D, 0xC3, 0xE6).getRGB()) plain++;
+			if (c.getRGB() == new java.awt.Color(0x5E, 0x75, 0x8A).getRGB()) darkened++;
+		}
+		assertEquals("the button's fill alone", 1, plain);
+		assertEquals("the bevel's right face and the icon's two sets", 3, darkened);
+	}
+
+	/**
+	 * CR-086 phase 2's gate on the PDF: docx4j's PDFs of phase 0's probe files, read as Word's are
+	 * (CR-086-notes/read_vml_shapes.py --out, then export_drawn.py --json --out), against Word's, by the same measure.
+	 * Run where -Dcr086.pdfDraws names that file; skipped otherwise, as the PDFs come from docx4j-export-fo.
+	 */
+	@Test
+	public void docx4jsPdfsPaintWhereWordsDo() throws Exception {
+		String file = System.getProperty("cr086.pdfDraws");
+		org.junit.Assume.assumeTrue("no -Dcr086.pdfDraws", file != null);
+		Map<String, Map<String, Object>> ours = new HashMap<String, Map<String, Object>>();
+		try (InputStream in = new GZIPInputStream(new java.io.FileInputStream(file));
+				BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+			for (String line; (line = r.readLine()) != null; ) {
+				Map<String, Object> p = Json.object(Json.parse(line));
+				if (p.containsKey("probe")) ours.put((String) p.get("probe"), p);
+			}
+		}
+		List<String> off = new ArrayList<String>(), missing = new ArrayList<String>();
+		double worst = 0;
+		int n = 0;
+		for (Map<String, Object> p : PROBES) {
+			String id = (String) p.get("probe");
+			Object[] known = PDF_KNOWN.containsKey(id) ? PDF_KNOWN.get(id) : KNOWN.get(id);
+			double bound = known == null ? TOLERANCE : (Double) known[0];
+			if (Double.isInfinite(bound)) continue;
+			Map<String, Object> o = ours.get(id);
+			if (o == null) {
+				if (!Json.list(p.get("draws")).isEmpty()) missing.add(id);
+				continue;
+			}
+			n++;
+			ShapeRendererTest.where = "";
+			double dist = ShapeRendererTest.apart(ShapeRendererTest.word(p), ShapeRendererTest.word(o));
+			TreeSet<String> wc = ShapeRendererTest.wordColours(p), oc = ShapeRendererTest.wordColours(o);
+			if (known == null) worst = Math.max(worst, dist);
+			if (dist > bound || !wc.equals(oc)) {
+				off.add(String.format("%s %.3f %s%s (%s)", id, dist, ShapeRendererTest.where, wc.equals(oc) ? "" : " colours " + wc + ", docx4j's " + oc,
+						p.get("note")));
+			}
+		}
+		for (String l : off) System.out.println("   " + l);
+		System.out.println(n + " probes in docx4j's PDFs, " + off.size() + " off Word's, " + missing.size() + " missing " + missing + "; the farthest "
+				+ String.format("%.3f", worst) + " pt, but for " + KNOWN.keySet() + " and " + PDF_KNOWN.keySet());
+		assertTrue(off.size() + " of " + n + " probes in docx4j's PDFs off Word's", off.isEmpty());
+		assertTrue(missing + " not drawn in docx4j's PDFs", missing.isEmpty());
+	}
+}

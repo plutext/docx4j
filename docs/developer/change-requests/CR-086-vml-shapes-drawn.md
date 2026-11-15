@@ -4,7 +4,7 @@ Copyright 2026, Plutext Pty Ltd. / This file is part of docx4j.
 
 Status: ACCEPTED 2026-11-16 (Jason: "CR-086 (VML) D1 to D12 As recommended"): D1 to D12 as recommended (§8); D13 (phase
 1's finding) decided as recommended 2026-11-16 (Jason: "D13 as recommended"). Phase 0 done 2026-11-16 (the survey's VML pass (c) in for 92% of the catalogue); phase 1 done
-2026-11-16.
+2026-11-16; phase 2 built 2026-11-16 (uncommitted).
 Proposed 2026-11-16, drafted on Jason's word ("draft the VML CR"). It is the "later CR" that CR-080 D6 called
 for (decided 2026-11-10: "a later CR, once the load survey's counts (queued) are in"); the counts are in (§4). Read
 against docx4j 4a1d3cc04 (VERSION_17_3_7), the load survey of 2026-11-11 (3,242,806 documents) and the specifications
@@ -395,6 +395,46 @@ oracle.
   - **Gate:** the probes within tolerance (fills and strokes within CR-080's 0.085 pt by the XOR-thickness measure
     where Word draws vectors; colours exact); a fidelity gate against the then baseline: 0 movers expected, since the
     corpora's own VML is text boxes and pictures; events equal but the new codes.
+  - **As built** (2026-11-16, Jason: "start CR-086 phase 2"). Core: `VmlPaint` (new, `org.docx4j.model.shapes`, the
+    reading lifted from `VmlWordArt`, which now calls it): the fill (`v:fill color` over `fillcolor`, opacity, CR-083's
+    gradients) and the line (`v:stroke` over the attributes, the weight drawn at least 0.24 pt, `dashstyle` as
+    `a:prstDash` and a custom array as `sysDash`, `linestyle` as `cmpd`, the arrowheads as `a:headEnd`/`a:tailEnd`,
+    the join the stroke's, else round, but mitred on a `v:rect`, `v:image` and `v:arc`, the cap the stroke's, else flat)
+    as DrawingML's; a picture fill (`VmlPaint.Picture`: tile, pattern, frame); the shadows (`VmlPaint.Shadow`, 808080
+    at 2 pt by default, as `VmlWordArt` had them); the codes `render.shape.vml_fill`, `vml_line`, `vml_shadow`,
+    `vml_3d`, `vml_not_drawn`. D11: `VmlShapes.strokeWeight` reads a bare weight as EMU, `Resolved.strokeWeightPt` and
+    `FOTextBoxes.vmlStrokePt` call it, `VmlShapes.length` keeps a bare style length as pixels. D13 (a): `VmlShades`
+    and `word-vml-shades.xml`, the 27 types' faces in VML's path language on each shapetype's formulas, each after a set
+    of the path, or a set filled in a mode in place of the fill (195, 196). `ShapeDrawer.drawVml`, the HTML entry
+    (phase 5). chart-render: `ShapeRenderer.draw(ShapeOutlines, fill, line, ...)` (D3's entry) and `drawVml`: the
+    shadows under the shape, then set by set its fill, Word's faces and its stroke; turned, then mirrored, about the
+    box's centre (a `v:line` about its own); a VML line's compound bands at its join and two bands under 2 pt, VML's
+    `open` head, a single filled rectangle mitred where no join is stated; face colours truncated as Word's VML ones
+    are (`modify(..., truncated)`). FO: `FOShapes.vmlShape` places the drawing as a VML picture is, positioned or in
+    its line, in a `w:pict` or `w:object`, by the visitor (`createImage` and a new `createVmlShape` hook on the
+    w:object route, null in the base class, so HTML is unchanged) and the XSLT (an `xsl:when` in each template for a
+    preset element or `v:shape` with no text box and no picture); not a text box, a picture, an `o:hr` (phase 3), a
+    group (phase 4), or a host control's shell (reported, D10). A box of no size is placed by its drawing's bounds; a
+    bare style length is pixels.
+    Tests: chart-render `VmlShapeRendererTest` (636 probes of vs10 to vs15, vs19-08 to -15 and vs30 to vs33,
+    `shapes/cr086-word-drawn.jsonl.gz` from `CR-086-notes/export_drawn.py`): within 0.1 pt and the colours exact but
+    eight named (a perspective shadow and an extrusion, not drawn as Word draws them; four curved arrows' tips at 0.103,
+    a head on a curve at 0.106, connector 40 at 0.40 in the measure); `VmlGeometryWordTest` compares Word's shaded
+    faces with docx4j's mode by mode (68 probes, within 0.005 pt; `WORD_SHADES` removed; the fixture's fills now carry
+    their colour); core `VmlPaintTest`; export-fo-tests `VmlShapeFoTest` (both routes). Findings section 10 holds the
+    rules the oracle gave.
+    Gate: docx4j's own PDFs of the 15 probe files by both routes, read as Word's (`read_vml_shapes.py --out`,
+    `export_drawn.py --json --out`, `-Dcr086.pdfDraws`): 633 probes, 0 off Word's, the farthest 0.100 pt, by the
+    visitor and the XSLT alike. Fidelity gate b511 (HEAD 87ee3b2c7 plus this, on r91) against b510: 0 movers, events
+    equal, every scoreboard byte-identical; the corpora hold no VML shape this route draws (their VML is text boxes,
+    pictures, WordArt, groups and rules), and no text box with a bare stroke weight moved, so it shows no regression
+    only. Regression: core-tests 2,728, chart-render 155, the FO suite 999, all pass. 28 mutants, one rule each (the
+    EMU weight, the thinnest line, the mitred elements, the custom dash, the compound styles, the open head and its
+    apex, the arrow sizes, the shadow's colour, offset and stroke, the frame over the fill and its cover, the turn
+    then the flip, a line's centre, the filled rectangle's mitre, the bands at the join and under 2 pt, the truncated
+    face colours, the set filled in place of the fill, the faces read, a face's mode, no faces on an own path, the
+    connectors' mitre, and in the FO the box of no size, the bare style length, the rule and the host control left
+    out), all killed by a failing test.
 - **Phase 3, text boxes' shapes, pictures' frames and horizontal rules** (D4, D5).
   - The VML text box's drawing under its text, `setBorders` gone; a `v:roundrect` or `v:oval` text box reaching the
     text box route by the XSLT too (§1.2); the VML picture's frame; `o:hr`.

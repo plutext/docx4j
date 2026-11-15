@@ -102,6 +102,23 @@ public interface ShapeDrawer {
 		return null;
 	}
 
+	/**
+	 * A VML shape ({@link VmlShapes.Resolved}: a preset element or a {@code v:shape}) drawn as Word draws it, its
+	 * geometry, paint and shaded faces (CR-086 phase 2), as SVG, for an output docx4j-core writes itself (HTML, CR-086
+	 * phase 5).
+	 *
+	 * @param w its width in points
+	 * @param h its height
+	 * @param rotation its style's rotation, degrees clockwise
+	 * @param pictures a picture fill's picture by its relationship id, or null where it can't be had
+	 * @return null where this drawer doesn't draw VML shapes; a drawing that paints nothing where Word draws nothing
+	 * @since 17.3.7
+	 */
+	default Drawing drawVml(VmlShapes.Resolved shape, ThemeColors theme, double w, double h, double rotation, boolean flipH, boolean flipV,
+			Function<String, BufferedImage> pictures) {
+		return null;
+	}
+
 	/** A WordArt drawn: points from its box's top left, y down; the box is the one Word draws, not the extent */
 	interface WordArtDrawing {
 

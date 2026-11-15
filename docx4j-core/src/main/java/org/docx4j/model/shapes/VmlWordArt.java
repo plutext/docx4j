@@ -24,17 +24,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import org.docx4j.XmlUtils;
-import org.docx4j.jaxb.Context;
 import org.docx4j.model.color.ResolvedColor;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
-import org.docx4j.vml.CTFill;
 import org.docx4j.vml.CTShadow;
-import org.docx4j.vml.CTShape;
-import org.docx4j.vml.CTShapetype;
-import org.docx4j.vml.CTStroke;
 import org.docx4j.vml.CTTextPath;
-import org.docx4j.vml.STFillType;
 import org.docx4j.vml.STShadowType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -245,53 +238,14 @@ public final class VmlWordArt {
 
 	// ------------------------------------------------------------------ paint (D19)
 
-	/** The fill's colour: {@code v:fill color}, else {@code fillcolor}, else VML's default, white */
+	/** The fill's colour: {@code v:fill color}, else {@code fillcolor}, else VML's default, white ({@link VmlPaint#fillColour}) */
 	public static String fillColour(VmlShapes.Resolved r) {
-		String c = r.child(CTFill.class, CTFill::getColor);
-		if (c == null) c = r.attribute(CTShape::getFillcolor, CTShapetype::getFillcolor);
-		String rgb = VmlColours.rgb(c == null ? "white" : c);
-		return rgb == null ? "FFFFFF" : rgb;
+		return VmlPaint.fillColour(r);
 	}
 
-	/** {@code v:fill} as a DrawingML fill: none, solid, or a gradient */
+	/** {@code v:fill} as a DrawingML fill: none, solid, or a gradient ({@link VmlPaint}'s reading) */
 	static Object fill(VmlShapes.Resolved r, String rgb, List<String> problems) {
-		if (!r.isFilled()) return new org.docx4j.dml.CTNoFillProperties();
-		double opacity = number(r.child(CTFill.class, CTFill::getOpacity), Double.NaN);
-		if (Double.isNaN(opacity)) opacity = number(r.attribute(CTShape::getOpacity, CTShapetype::getOpacity), 1);
-		STFillType type = r.child(CTFill.class, CTFill::getType);
-		if (type == STFillType.GRADIENT || type == STFillType.GRADIENT_RADIAL) {
-			String rgb2 = VmlColours.rgb(r.child(CTFill.class, CTFill::getColor2), rgb);
-			if (rgb2 == null) rgb2 = "FFFFFF";
-			double opacity2 = number(r.child(CTFill.class, CTFill::getOpacity2), opacity);
-			double focus = number(r.child(CTFill.class, CTFill::getFocus), 0);
-			if (Math.abs(focus) > 1) focus /= 100; // "50" as well as "50%"
-			org.docx4j.vml.STFillMethod method = r.child(CTFill.class, CTFill::getMethod);
-			boolean sigma = method != org.docx4j.vml.STFillMethod.NONE && method != org.docx4j.vml.STFillMethod.LINEAR;
-			List<double[]> stops = stops(run(r.child(CTFill.class, CTFill::getColors), rgb, opacity, rgb2, opacity2), focus, sigma);
-			StringBuilder x = new StringBuilder("<a:gradFill xmlns:a=\"" + A + "\" rotWithShape=\"1\"><a:gsLst>");
-			for (double[] s : stops) {
-				x.append("<a:gs pos=\"").append(Math.round(s[0] * 100000)).append("\">")
-						.append(srgb(String.format("%06X", (int) s[1]), s[2])).append("</a:gs>");
-			}
-			x.append("</a:gsLst>");
-			if (type == STFillType.GRADIENT_RADIAL) {
-				x.append("<a:path path=\"circle\"><a:fillToRect l=\"50000\" t=\"50000\" r=\"50000\" b=\"50000\"/></a:path>");
-			} else {
-				java.math.BigDecimal angle = r.child(CTFill.class, CTFill::getAngle);
-				double vml = angle == null ? 0 : angle.doubleValue();
-				double ang = ((90 - vml) % 360 + 360) % 360; // 0 blends down (wv45-09), counterclockwise positive
-				// the angle in the box's own square, as Word draws it (wv45-10: 45 degrees in a 2:1 box at 63.4 on the page)
-				x.append("<a:lin ang=\"").append(Math.round(ang * 60000)).append("\" scaled=\"1\"/>");
-			}
-			x.append("</a:gradFill>");
-			Object g = read(x.toString(), org.docx4j.dml.CTGradientFillProperties.class);
-			if (g != null) return g;
-		} else if (type == STFillType.TILE || type == STFillType.PATTERN || type == STFillType.FRAME) {
-			// a picture fill: drawn in its colour, reported
-			if (!problems.contains(WordArtText.FILL)) problems.add(WordArtText.FILL);
-		}
-		return read("<a:solidFill xmlns:a=\"" + A + "\">" + srgb(rgb, opacity) + "</a:solidFill>",
-				org.docx4j.dml.CTSolidColorFillProperties.class);
+		return VmlPaint.fill(r, rgb, problems, WordArtText.FILL);
 	}
 
 	/**
@@ -373,48 +327,14 @@ public final class VmlWordArt {
 		return out;
 	}
 
-	/** {@code v:stroke} as a DrawingML outline, or null where it isn't stroked */
+	/** {@code v:stroke} as a DrawingML outline, or null where it isn't stroked: a compound line drawn single, reported */
 	static org.docx4j.dml.CTLineProperties outline(VmlShapes.Resolved r, String fillRgb, List<String> problems) {
-		if (!r.isStroked()) return null;
-		String c = r.child(CTStroke.class, CTStroke::getColor);
-		if (c == null) c = r.attribute(CTShape::getStrokecolor, CTShapetype::getStrokecolor);
-		String rgb = VmlColours.rgb(c == null ? "black" : c, fillRgb);
-		if (rgb == null) rgb = "000000";
-		double opacity = number(r.child(CTStroke.class, CTStroke::getOpacity), 1);
-		long w = Math.round(r.strokeWeightPt() * 12700);
-		org.docx4j.vml.STStrokeLineStyle ls = r.child(CTStroke.class, CTStroke::getLinestyle);
-		if (ls != null && ls != org.docx4j.vml.STStrokeLineStyle.SINGLE && !problems.contains(WordArtText.OUTLINE)) {
-			problems.add(WordArtText.OUTLINE); // a compound line: drawn single
-		}
-		org.docx4j.vml.STStrokeJoinStyle join = r.child(CTStroke.class, CTStroke::getJoinstyle);
-		org.docx4j.vml.STStrokeEndCap cap = r.child(CTStroke.class, CTStroke::getEndcap);
-		String capAttr = cap == org.docx4j.vml.STStrokeEndCap.ROUND ? "rnd" : cap == org.docx4j.vml.STStrokeEndCap.SQUARE ? "sq" : "flat";
-		StringBuilder x = new StringBuilder("<a:ln xmlns:a=\"" + A + "\" w=\"" + w + "\" cap=\"" + capAttr + "\">");
-		x.append("<a:solidFill>").append(srgb(rgb, opacity)).append("</a:solidFill>");
-		x.append("<a:prstDash val=\"").append(dash(r.child(CTStroke.class, CTStroke::getDashstyle))).append("\"/>");
-		if (join == org.docx4j.vml.STStrokeJoinStyle.BEVEL) x.append("<a:bevel/>");
-		else if (join == org.docx4j.vml.STStrokeJoinStyle.MITER) x.append("<a:miter lim=\"800000\"/>");
-		else x.append("<a:round/>"); // VML's default
-		x.append("</a:ln>");
-		return (org.docx4j.dml.CTLineProperties) read(x.toString(), org.docx4j.dml.CTLineProperties.class);
+		return VmlPaint.line(r, fillRgb, problems, WordArtText.OUTLINE, false);
 	}
 
 	/** VML's {@code dashstyle} as DrawingML's preset dash; solid for a custom one */
 	static String dash(String v) {
-		if (v == null) return "solid";
-		switch (v.trim().toLowerCase(Locale.ROOT)) {
-		case "shortdash": return "sysDash";
-		case "shortdot": return "sysDot";
-		case "shortdashdot": return "sysDashDot";
-		case "shortdashdotdot": return "sysDashDotDot";
-		case "dot": return "dot";
-		case "dash": return "dash";
-		case "longdash": return "lgDash";
-		case "dashdot": return "dashDot";
-		case "longdashdot": return "lgDashDot";
-		case "longdashdotdot": return "lgDashDotDot";
-		default: return "solid";
-		}
+		return VmlPaint.dash(v, false);
 	}
 
 	/**
@@ -425,34 +345,12 @@ public final class VmlWordArt {
 	 * then the glyphs; at its defaults only). A perspective (copies Word turns and lightens) none, reported in {@link #of}.
 	 */
 	public static java.util.List<double[]> shadows(VmlShapes.Resolved r, double w, double h) {
-		java.util.List<double[]> out = new java.util.ArrayList<double[]>();
-		if (r == null || !r.has(CTShadow.class) || !isOn(r.child(CTShadow.class, CTShadow::getOn))) return out;
-		STShadowType type = r.child(CTShadow.class, CTShadow::getType);
-		if (type == STShadowType.PERSPECTIVE) return out;
-		String fillRgb = fillColour(r);
-		double opacity = number(r.child(CTShadow.class, CTShadow::getOpacity), 1);
-		if (type == STShadowType.DOUBLE || type == STShadowType.EMBOSS) {
-			double[] o2 = offset(r.child(CTShadow.class, CTShadow::getOffset2), w, h, -2, -2);
-			String c2 = VmlColours.rgb(r.child(CTShadow.class, CTShadow::getColor2), fillRgb);
-			out.add(new double[] { o2[0], o2[1], Integer.parseInt(c2 == null ? "CBCBCB" : c2, 16), opacity });
-		}
-		double[] o = offset(r.child(CTShadow.class, CTShadow::getOffset), w, h, 2, 2);
-		String c = VmlColours.rgb(r.child(CTShadow.class, CTShadow::getColor), fillRgb);
-		out.add(new double[] { o[0], o[1], Integer.parseInt(c == null ? "808080" : c, 16), opacity });
-		return out;
+		return VmlPaint.shadows(r, w, h);
 	}
 
 	/** A shadow's offset: lengths, or percentages of the shape's width and height; the default where left out */
 	static double[] offset(String v, double w, double h, double dx, double dy) {
-		if (v == null || v.trim().isEmpty()) return new double[] { dx, dy };
-		String[] p = v.split(",", -1);
-		double[] out = { dx, dy };
-		for (int i = 0; i < 2 && i < p.length; i++) {
-			String s = p[i].trim();
-			if (s.isEmpty()) { out[i] = 0; continue; }
-			out[i] = s.endsWith("%") ? number(s, 0) * (i == 0 ? w : h) : VmlShapes.length(s, 0);
-		}
-		return out;
+		return VmlPaint.offset(v, w, h, dx, dy);
 	}
 
 	/** {@code v:shadow} reported where it isn't drawn as Word draws it: perspective ({@link #shadows} draws the rest) */
@@ -478,18 +376,5 @@ public final class VmlWordArt {
 		return truthy(v);
 	}
 
-	private static String srgb(String rgb, double opacity) {
-		StringBuilder s = new StringBuilder("<a:srgbClr val=\"").append(rgb).append("\">");
-		if (opacity < 1) s.append("<a:alpha val=\"").append(Math.max(0, Math.round(opacity * 100000))).append("\"/>");
-		return s.append("</a:srgbClr>").toString();
-	}
 
-	private static Object read(String xml, Class<?> as) {
-		try {
-			return XmlUtils.unwrap(XmlUtils.unmarshalString(xml, Context.jc, as));
-		} catch (Exception e) {
-			log.warn("VML WordArt paint couldn't be read: " + e.getMessage());
-			return null;
-		}
-	}
 }

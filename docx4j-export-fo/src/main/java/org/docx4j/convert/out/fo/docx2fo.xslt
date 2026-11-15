@@ -691,6 +691,11 @@
 		  		$conversionContext,$currentNode, $childResults)"/>	  		
 			
 		</xsl:when>
+		<xsl:when test="(./v:shape | ./v:rect[not(@o:hr='t' or @o:hr='true')] | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)[not(v:textbox) and not(v:imagedata)]">
+			<!--  a VML shape drawn: a preset element or a v:shape, with no picture and no text box (17.3.7, CR-086 phase 2) -->
+		  	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createVmlShape(
+		  	$conversionContext, .)" />
+		</xsl:when>
 		<xsl:otherwise>
 			<xsl:comment>TODO: handle w:pict containing other than ./v:shape/v:imagedata</xsl:comment>
 			<xsl:copy-of 
@@ -724,6 +729,11 @@
 		<xsl:when test="./v:group">
 			<!--  a VML group holding WordArt (17.3.7, CR-083 phase 4, D18) -->
 		  	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createVmlWordArt(
+		  	$conversionContext, .)" />
+		</xsl:when>
+		<xsl:when test="(./v:shape | ./v:rect[not(@o:hr='t' or @o:hr='true')] | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)[not(v:textbox) and not(v:imagedata)]">
+			<!--  a VML shape drawn, as in a w:pict (17.3.7, CR-086 phase 2) -->
+		  	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createVmlShape(
 		  	$conversionContext, .)" />
 		</xsl:when>
 		<xsl:otherwise>

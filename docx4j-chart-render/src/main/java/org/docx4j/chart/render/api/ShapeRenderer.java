@@ -253,6 +253,241 @@ public final class ShapeRenderer {
 		return new Drawn(drawing, bounds == null ? new Rectangle2D.Double(0, 0, w, h) : rect(bounds), outlines, problems);
 	}
 
+	// ------------------------------------------------------------------ a VML shape (CR-086 phase 2)
+
+	/**
+	 * A geometry drawn with a fill and a line given as DrawingML's (CR-086 D3): the body of a DrawingML shape's drawing,
+	 * its fills, then its lines, path by path, for a geometry from elsewhere (VML's).
+	 *
+	 * @param outlines the geometry at its size
+	 * @param fill a DrawingML fill ({@code a:solidFill}, {@code a:gradFill}, ...), or null for none
+	 * @param line a DrawingML line, or null for none
+	 * @param w the shape's width in points
+	 * @param h its height
+	 * @param turn where the geometry is drawn in the shape's frame (its turn and flip about the box's centre), or null
+	 * @param pictures gives a picture fill's picture, or null
+	 * @since 17.3.7 (CR-086 phase 2)
+	 */
+	public static Drawn draw(ShapeOutlines outlines, Object fill, CTLineProperties line, ThemeColors theme, double w, double h, AffineTransform turn,
+			Pictures pictures) {
+		CTShapeProperties sp = new CTShapeProperties();
+		if (fill instanceof CTSolidColorFillProperties) sp.setSolidFill((CTSolidColorFillProperties) fill);
+		else if (fill instanceof CTGradientFillProperties) sp.setGradFill((CTGradientFillProperties) fill);
+		else if (fill instanceof CTPatternFillProperties) sp.setPattFill((CTPatternFillProperties) fill);
+		else if (fill instanceof CTBlipFillProperties) sp.setBlipFill((CTBlipFillProperties) fill);
+		else sp.setNoFill(new org.docx4j.dml.CTNoFillProperties());
+		sp.setLn(line);
+		List<String> problems = new ArrayList<String>();
+		if (outlines.getProblem() != null) problems.add(outlines.getProblem());
+		Drawing drawing = new Drawing(w, h);
+		Rectangle2D bounds = paintShape(drawing, sp, null, theme == null ? ThemeColors.of((org.docx4j.dml.Theme) null) : theme, outlines, w, h,
+				turn == null ? new AffineTransform() : turn, pictures, null, problems);
+		return new Drawn(drawing, bounds == null ? new Rectangle2D.Double(0, 0, w, h) : rect(bounds), outlines, problems);
+	}
+
+	/**
+	 * A VML shape turned and flipped as its style says, about its box's centre: turned clockwise, then mirrored, as Word
+	 * draws it (CR-086 phase 0's vs19-13, a right triangle turned 30 and flipped across, and VML WordArt alike:
+	 * cr083-phase4's wv46-12)
+	 */
+	public static AffineTransform vmlTurn(double rotation, boolean flipH, boolean flipV, double w, double h) {
+		return vmlTurnAbout(rotation, flipH, flipV, w / 2, h / 2);
+	}
+
+	private static AffineTransform vmlTurnAbout(double rotation, boolean flipH, boolean flipV, double cx, double cy) {
+		AffineTransform t = new AffineTransform();
+		boolean turned = Double.isFinite(rotation) && rotation % 360 != 0;
+		if (!turned && !flipH && !flipV) return t;
+		t.translate(cx, cy);
+		t.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+		if (turned) t.rotate(Math.toRadians(rotation));
+		t.translate(-cx, -cy);
+		return t;
+	}
+
+	/**
+	 * A VML shape drawn as Word draws it (CR-086 phase 2): its geometry ({@code VmlShapes.Resolved#outlines}), its paint
+	 * ({@link org.docx4j.model.shapes.VmlPaint}) and Word's shaded faces on the 27 types it shades
+	 * ({@link org.docx4j.model.shapes.VmlShades}, D13). The shadows first, under it (each the shape's filled outline, or
+	 * its stroke where it has no fill, moved on the page: vs15); then each {@code e}-delimited set of its path in turn, its
+	 * fill, the faces Word paints over that set's fill, and its stroke, as Word paints them (vs30's smiley: the face's
+	 * fill and stroke, the mouth's stroke, the eyes' fill and stroke); the arrowheads on the first stroked set's start
+	 * and the last's end. Flipped, then turned, about its box's centre ({@link #vmlTurn}).
+	 *
+	 * @param w its width in points
+	 * @param h its height
+	 * @param rotation its style's {@code rotation}, degrees clockwise
+	 * @param pictures gives a picture fill's picture by its relationship id, or null
+	 * @return the drawing, empty where Word draws nothing ({@code render.shape.vml_no_geometry}); its gaps a code each
+	 * @since 17.3.7 (CR-086 phase 2)
+	 */
+	public static Drawn drawVml(org.docx4j.model.shapes.VmlShapes.Resolved r, ThemeColors theme, double w, double h, double rotation,
+			boolean flipH, boolean flipV, Pictures pictures) {
+		ShapeOutlines outlines = r.outlines(w, h);
+		List<String> problems = new ArrayList<String>();
+		if (outlines.getProblem() != null) problems.add(outlines.getProblem());
+		Drawing drawing = new Drawing(w, h);
+		if (outlines.getOutlines().isEmpty()) return new Drawn(drawing, new Rectangle2D.Double(0, 0, w, h), outlines, problems);
+		org.docx4j.model.shapes.VmlPaint paint = org.docx4j.model.shapes.VmlPaint.of(r, w, h);
+		for (String p : paint.getProblems()) if (!problems.contains(p)) problems.add(p);
+		ThemeColors th = theme == null ? ThemeColors.of((org.docx4j.dml.Theme) null) : theme;
+		Fill fill = paint.getFill() == null || paint.getFill() instanceof org.docx4j.dml.CTNoFillProperties ? null : new Fill(paint.getFill(), new Fills(th));
+		Line line = null, mitred = null;
+		if (paint.getLine() != null) {
+			CTShapeProperties holder = new CTShapeProperties();
+			holder.setLn(paint.getLine());
+			line = line(holder, null, th, null);
+			if (line != null) {
+				line.vml = true;
+				// a rectangle's corners Word mitres where the stroke states no join (vs11-26, -33, type 1: vs12-01)
+				mitred = paint.isJoinStated() ? line : line.withJoin(BasicStroke.JOIN_MITER);
+			}
+		}
+		org.docx4j.model.shapes.VmlPaint.Picture picture = paint.getPicture();
+		BufferedImage img = picture == null || pictures == null ? null : pictures.picture(picture.getRelId());
+		if (picture != null && img == null) {
+			// no picture to draw: in its colour, reported
+			if (!problems.contains(org.docx4j.model.shapes.VmlPaint.FILL)) problems.add(org.docx4j.model.shapes.VmlPaint.FILL);
+			if (fill == null) fill = new Fill(solidOf(picture.getColour()), new Fills(th));
+			picture = null;
+		}
+		boolean filled = fill != null || picture != null;
+		// a v:line turns about its own centre, its from and to's (vs19-15: a line with no width or height turned 30)
+		Rectangle2D about = r.getKind() == org.docx4j.model.shapes.VmlShapes.Kind.LINE ? outlines.getOutlines().get(0).getPath().getBounds2D()
+				: new Rectangle2D.Double(0, 0, w, h);
+		AffineTransform turn = vmlTurnAbout(rotation, flipH, flipV, about.getCenterX(), about.getCenterY());
+		Shape box = turn.createTransformedShape(new Rectangle2D.Double(0, 0, w, h));
+		Rectangle2D bounds = null;
+
+		// the shadows, under the shape: its filled outline, or its stroke where it has no fill, moved on the page
+		for (org.docx4j.model.shapes.VmlPaint.Shadow sh : paint.getShadows()) {
+			Color c = new Color(Integer.parseInt(sh.getRgb(), 16) | ((int) Math.round(255 * sh.getOpacity()) << 24), true);
+			AffineTransform moved = AffineTransform.getTranslateInstance(sh.getDx(), sh.getDy());
+			moved.concatenate(turn);
+			for (ShapeOutline o : outlines.getOutlines()) {
+				if (filled && o.getFill() != STPathFillMode.NONE) {
+					Path2D.Double evenOdd = new Path2D.Double(Path2D.WIND_EVEN_ODD);
+					evenOdd.append(o.getPath(), false);
+					Shape s = moved.createTransformedShape(evenOdd);
+					if (new Area(s).isEmpty()) continue;
+					drawing.add(new Drawing.Area(s, c, null, 0, "shape.shadow"));
+					bounds = union(bounds, s.getBounds2D());
+				} else if (!filled && line != null && o.isStroked()) {
+					Shape s = moved.createTransformedShape(o.getPath());
+					double lw = line.width <= 0 ? HAIRLINE : line.width;
+					Drawing.Area a = new Drawing.Area(s, null, c, lw, "shape.shadow");
+					Stroke st = line.stroke(lw);
+					a.setStroke(st);
+					drawing.add(a);
+					bounds = union(bounds, st.createStrokedShape(s).getBounds2D());
+				}
+			}
+		}
+
+		List<org.docx4j.model.shapes.VmlShades.Face> faces = filled ? org.docx4j.model.shapes.VmlShades.faces(r, w, h)
+				: Collections.<org.docx4j.model.shapes.VmlShades.Face>emptyList();
+		List<ShapeOutline> sets = outlines.getOutlines();
+		int firstStroked = -1, lastStroked = -1;
+		for (int i = 0; i < sets.size(); i++) {
+			if (!sets.get(i).isStroked()) continue;
+			if (firstStroked < 0) firstStroked = i;
+			lastStroked = i;
+		}
+		for (int i = 0; i < sets.size(); i++) {
+			ShapeOutline o = sets.get(i);
+			boolean ownFill = true;
+			for (org.docx4j.model.shapes.VmlShades.Face f : faces) if (f.getSet() == i && f.isSetFill()) ownFill = false;
+			if (filled && (o.getFill() != STPathFillMode.NONE || !ownFill)) {
+				Path2D.Double evenOdd = new Path2D.Double(Path2D.WIND_EVEN_ODD);
+				evenOdd.append(o.getPath(), false);
+				Shape s = turn.createTransformedShape(evenOdd);
+				if (ownFill && !new Area(s).isEmpty()) {
+					if (fill != null) bounds = union(bounds, fill.paint(drawing, s, o.getFill(), box, pictures, problems));
+					if (picture != null) bounds = union(bounds, vmlPicture(drawing, s, box.getBounds2D(), picture, img));
+				}
+				for (org.docx4j.model.shapes.VmlShades.Face f : faces) {
+					if (f.getSet() != i) continue;
+					Path2D.Double fp = new Path2D.Double(Path2D.WIND_EVEN_ODD);
+					fp.append(f.getOutline().getPath(), false);
+					Shape fs = turn.createTransformedShape(fp);
+					if (new Area(fs).isEmpty()) continue;
+					Fill faceFill = new Fill(fill != null ? fill.fill : solidOf(picture.getColour()), new Fills(th), true);
+					bounds = union(bounds, faceFill.paint(drawing, fs, f.getOutline().getFill(), box, pictures, problems));
+				}
+			}
+			if (line != null && o.isStroked()) {
+				// one filled rectangle Word mitres where the stroke states no join (vs11-26, -33, vs12-01), but not a frame
+				// of two (vs11-16, -17) nor an nf one (vs11-18)
+				Line l = filled && o.getFill() != STPathFillMode.NONE && oneRectangle(o.getPath()) ? mitred : line;
+				bounds = union(bounds, l.paint(drawing, o.getPath(), turn, i == firstStroked, i == lastStroked));
+			}
+		}
+		return new Drawn(drawing, bounds == null ? new Rectangle2D.Double(0, 0, w, h) : rect(bounds), outlines, problems);
+	}
+
+	/** Whether the path is a single axis-aligned rectangle */
+	private static boolean oneRectangle(Path2D.Double path) {
+		int moves = 0;
+		for (PathIterator it = path.getPathIterator(null); !it.isDone(); it.next()) {
+			if (it.currentSegment(new double[6]) == PathIterator.SEG_MOVETO) moves++;
+		}
+		return moves == 1 && asRe(path) != path;
+	}
+
+	private static CTSolidColorFillProperties solidOf(String hex) {
+		CTSolidColorFillProperties sf = new CTSolidColorFillProperties();
+		org.docx4j.dml.CTSRgbColor c = new org.docx4j.dml.CTSRgbColor();
+		c.setVal(hex);
+		sf.setSrgbClr(c);
+		return sf;
+	}
+
+	/**
+	 * A VML picture fill (vs13-32 to -39): a tile the picture at 0.75 pt a pixel (or its {@code size}) from the box's
+	 * top left less its {@code origin}, a pattern the same in two colours, a frame the picture stretched to the box, or
+	 * by {@code aspect} covering it ({@code atLeast}) or fitted in it ({@code atMost}), centred; each clipped to the
+	 * shape. The area painted.
+	 */
+	private static Rectangle2D vmlPicture(Drawing d, Shape s, Rectangle2D box, org.docx4j.model.shapes.VmlPaint.Picture p, BufferedImage img) {
+		double iw = img.getWidth() * 0.75, ih = img.getHeight() * 0.75;
+		switch (p.getKind()) {
+			case FRAME: {
+				Rectangle2D into = box;
+				if (!"ignore".equals(p.getAspect()) && iw > 0 && ih > 0) {
+					double k = "atLeast".equals(p.getAspect()) ? Math.max(box.getWidth() / iw, box.getHeight() / ih)
+							: Math.min(box.getWidth() / iw, box.getHeight() / ih);
+					double fw = iw * k, fh = ih * k;
+					into = new Rectangle2D.Double(box.getCenterX() - fw / 2, box.getCenterY() - fh / 2, fw, fh);
+				}
+				d.add(new Drawing.Picture(img, into, s));
+				return s.getBounds2D();
+			}
+			default: {
+				BufferedImage tile = p.getKind() == org.docx4j.model.shapes.VmlPaint.Picture.Kind.PATTERN ? twoColour(img, p) : img;
+				double tw = Double.isNaN(p.getSizeWidth()) ? iw : p.getSizeWidth(), th = Double.isNaN(p.getSizeHeight()) ? ih : p.getSizeHeight();
+				if (!(tw > 0) || !(th > 0)) return null;
+				Drawing.Area a = new Drawing.Area(s, null, null, 0, "shape.fill");
+				a.setPaint(new java.awt.TexturePaint(tile, new Rectangle2D.Double(box.getX() - p.getOriginX() * tw, box.getY() - p.getOriginY() * th, tw, th)));
+				d.add(a);
+				return s.getBounds2D();
+			}
+		}
+	}
+
+	/** A pattern's picture in its two colours: its dark pixels the fill's colour, its light ones {@code color2} */
+	private static BufferedImage twoColour(BufferedImage img, org.docx4j.model.shapes.VmlPaint.Picture p) {
+		int fg = 0xFF000000 | Integer.parseInt(p.getColour(), 16), bg = 0xFF000000 | Integer.parseInt(p.getColour2(), 16);
+		BufferedImage out = new BufferedImage(img.getWidth(), img.getHeight(), BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < img.getHeight(); y++) {
+			for (int x = 0; x < img.getWidth(); x++) {
+				int c = img.getRGB(x, y);
+				double lum = 0.299 * ((c >> 16) & 255) + 0.587 * ((c >> 8) & 255) + 0.114 * (c & 255);
+				out.setRGB(x, y, lum < 128 ? fg : bg);
+			}
+		}
+		return out;
+	}
+
 	/**
 	 * A shape's fills, then its lines, path by path, as Word paints them, into the drawing: its geometry at its size (w,
 	 * h, points), placed by the transform (its turn, and for a group's child where the group puts it); a:grpFill takes
@@ -1080,10 +1315,21 @@ public final class ShapeRenderer {
 	private static final class Fill {
 		final Object fill;
 		final Fills fills;
+		/** a fill mode's colour truncated, as Word's VML faces are ({@link #modify(Color, STPathFillMode, boolean)}) */
+		final boolean truncated;
 
 		Fill(Object fill, Fills fills) {
+			this(fill, fills, false);
+		}
+
+		Fill(Object fill, Fills fills, boolean truncated) {
 			this.fill = fill;
 			this.fills = fills;
+			this.truncated = truncated;
+		}
+
+		private Color modify(Color c, STPathFillMode mode) {
+			return ShapeRenderer.modify(c, mode, truncated);
 		}
 
 		/** The area painted; null where nothing is */
@@ -1136,6 +1382,15 @@ public final class ShapeRenderer {
 
 	/** The fill mode's lightening or darkening, as Word's (CR-080 phase 0, on 4472C4) */
 	static Color modify(Color c, STPathFillMode mode) {
+		return modify(c, mode, false);
+	}
+
+	/**
+	 * The fill mode's lightening or darkening: rounded, as Word's DrawingML shapes' (CR-080 phase 0: 4472C4 lightenLess
+	 * 698ED0), or truncated, as Word's shaded faces on a VML shape (CR-086 phase 0, vs30: 9DC3E6 lightenLess B0CFEB,
+	 * lighten C4DBF0, darkenLess 7E9DB9, darken 5E758A)
+	 */
+	static Color modify(Color c, STPathFillMode mode, boolean truncated) {
 		if (c == null || mode == null) return c;
 		double f;
 		boolean lighten;
@@ -1147,7 +1402,10 @@ public final class ShapeRenderer {
 			default: return c;
 		}
 		int[] v = { c.getRed(), c.getGreen(), c.getBlue() };
-		for (int i = 0; i < 3; i++) v[i] = (int) Math.round(lighten ? v[i] + f * (255 - v[i]) : v[i] * f);
+		for (int i = 0; i < 3; i++) {
+			double m = lighten ? v[i] + f * (255 - v[i]) : v[i] * f;
+			v[i] = (int) (truncated ? Math.floor(m + 1e-9) : Math.round(m));
+		}
 		return new Color(v[0], v[1], v[2], c.getAlpha());
 	}
 
@@ -1224,6 +1482,29 @@ public final class ShapeRenderer {
 		int join = BasicStroke.JOIN_ROUND;
 		List<org.docx4j.dml.CTDashStop> custDash;
 		CTLineEndProperties head, tail;
+		/**
+		 * a VML shape's line (CR-086 phase 2): its compound bands at its join, every compound style drawn as two bands
+		 * under 2pt, and an {@code open} head ({@code arrow}) as Word draws VML's
+		 */
+		boolean vml;
+
+		/** This line with another join */
+		Line withJoin(int j) {
+			Line l = new Line();
+			l.paint = paint;
+			l.fills = fills;
+			l.width = width;
+			l.cap = cap;
+			l.cmpd = cmpd;
+			l.algn = algn;
+			l.dash = dash;
+			l.join = j;
+			l.custDash = custDash;
+			l.head = head;
+			l.tail = tail;
+			l.vml = vml;
+			return l;
+		}
 
 		/** Paints a stroked path, with its arrowheads where it is the first or the last; the area painted */
 		Rectangle2D paint(Drawing d, Path2D.Double path, AffineTransform turn, boolean first, boolean last) {
@@ -1251,7 +1532,7 @@ public final class ShapeRenderer {
 					double headBack = 0, tailBack = 0;
 					if (first && end(head) != null) {
 						double[] dir = direction(pts, true, length(head, width));
-						Head hd = head(head, width, pts.get(0), dir);
+						Head hd = head(head, width, pts.get(0), dir, vml);
 						if (hd != null) {
 							heads.add(hd.shape);
 							headBack = hd.back;
@@ -1259,7 +1540,7 @@ public final class ShapeRenderer {
 					}
 					if (last && end(tail) != null) {
 						double[] dir = direction(pts, false, length(tail, width));
-						Head hd = head(tail, width, pts.get(pts.size() - 1), dir);
+						Head hd = head(tail, width, pts.get(pts.size() - 1), dir, vml);
 						if (hd != null) {
 							heads.add(hd.shape);
 							tailBack = hd.back;
@@ -1304,7 +1585,12 @@ public final class ShapeRenderer {
 			boolean compound = !"sng".equals(cmpd), inside = "in".equals(algn) && !open && !outside;
 			if (compound || inside) {
 				// Word draws these as filled bands (phase 0: fp30-056 to -059, -061); a picture's all outside
-				Area band = outside ? band(shape, w, false, cmpd, false, true, join) : band(shape, w, open, compound ? cmpd : "sng", inside);
+				String c = compound ? cmpd : "sng";
+				// a VML line's bands: at its join (vs14-35 to -46: a rectangle's square), and two under 2pt, whatever the
+				// style (vs14-38, -41, -44 at 1pt: three equal parts; at 3 and 6pt DrawingML's own)
+				if (vml && compound && w < 2) c = "dbl";
+				Area band = outside ? band(shape, w, false, cmpd, false, true, join)
+						: vml ? band(shape, w, open, c, inside, false, join) : band(shape, w, open, c, inside);
 				Drawing.Area a = new Drawing.Area(band, colour, null, 0, "shape.line");
 				if (gradient != null) a.setGradient(gradient);
 				else if (pattern != null) a.setPattern(pattern);
@@ -1558,6 +1844,15 @@ public final class ShapeRenderer {
 	 * outer tip the end, its arms round-ended, 2s, 3s or 4.5s back and 1.25s, 1.75s or 2.5s across from its apex.
 	 */
 	static Head head(CTLineEndProperties e, double lineWidth, double[] end, double[] dir) {
+		return head(e, lineWidth, end, dir, false);
+	}
+
+	/**
+	 * As {@link #head(CTLineEndProperties, double, double[], double[])}; for VML's {@code open} ({@code arrow}), as Word
+	 * draws it (CR-086 phase 0, vs14-59, -64, -75): DrawingML's V, but its apex s back from the end on the line, where
+	 * the line stops.
+	 */
+	static Head head(CTLineEndProperties e, double lineWidth, double[] end, double[] dir, boolean vml) {
 		String type = end(e);
 		if (type == null) return null;
 		double s = Math.max(lineWidth, 2);
@@ -1599,7 +1894,7 @@ public final class ShapeRenderer {
 				 * the apex. */
 				double lw = Math.max(lineWidth, HAIRLINE), wu = units(e.getW());
 				double back = (lu == 2 ? 2 : lu == 3 ? 3 : 4.5) * s, across = (wu == 2 ? 1.25 : wu == 3 ? 1.75 : 2.5) * s;
-				double apex = lw / 2 / Math.sin(Math.atan2(across, back));
+				double apex = vml ? s : lw / 2 / Math.sin(Math.atan2(across, back));
 				double ax = ex - apex * ux, ay = ey - apex * uy;
 				Path2D.Double v = new Path2D.Double();
 				v.moveTo(ax - back * ux + across * nx, ay - back * uy + across * ny);

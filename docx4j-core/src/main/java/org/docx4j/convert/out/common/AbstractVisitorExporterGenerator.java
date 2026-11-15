@@ -579,7 +579,13 @@ public abstract class AbstractVisitorExporterGenerator<CC extends AbstractWmlCon
 					getCurrentParent().appendChild( document.importNode(foreignFragment, true) );
 				}
 			} else {
-				log.debug("w:object without v:imagedata: nothing to render");
+				// a VML shape (CR-086 phase 2), where this output draws one
+				DocumentFragment drawn = createVmlShape(conversionContext, o);
+				if (drawn != null && drawn.hasChildNodes()) {
+					getCurrentParent().appendChild( document.importNode(drawn, true) );
+				} else {
+					log.debug("w:object without v:imagedata: nothing to render");
+				}
 			}
 
 
@@ -797,6 +803,18 @@ public abstract class AbstractVisitorExporterGenerator<CC extends AbstractWmlCon
 	 * @since 17.3.3
 	 */
 	protected DocumentFragment createChartBox(CC conversionContext, Object anchorOrInline) {
+		return null;
+	}
+
+	/**
+	 * A w:object's VML shape drawn in this output, where it holds a shape and no picture (CR-086 phase 2); the default
+	 * writes nothing, as before 17.3.7.
+	 *
+	 * @param object the w:object
+	 * @return the fragment, empty where nothing is drawn; null where the output doesn't draw VML shapes
+	 * @since 17.3.7
+	 */
+	protected DocumentFragment createVmlShape(CC conversionContext, Object object) {
 		return null;
 	}
 	

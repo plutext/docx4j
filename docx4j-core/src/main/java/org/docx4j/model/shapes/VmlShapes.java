@@ -651,12 +651,15 @@ public final class VmlShapes {
 			return on == null || isTrue(on);
 		}
 
-		/** The stroke's weight in points: {@code v:stroke weight}, else {@code strokeweight}, else 0.75 pt (VML's 1 px). */
+		/**
+		 * The stroke's weight in points, as given: {@code v:stroke weight}, else {@code strokeweight}, else 0.75 pt (VML's
+		 * 1 px); a bare number EMU ({@link VmlShapes#strokeWeight(String, double)}). Word draws a line thinner than
+		 * {@link VmlShapes#THINNEST_LINE} at that width, and sets a text box's text in by half this one.
+		 */
 		public double strokeWeightPt() {
 			String w = child(org.docx4j.vml.CTStroke.class, org.docx4j.vml.CTStroke::getWeight);
 			if (w == null) w = common(a -> a.strokeweight, CTShapetype::getStrokeweight);
-			double pt = VmlShapes.length(w, Double.NaN);
-			return Double.isNaN(pt) || pt < 0 ? 0.75 : pt;
+			return VmlShapes.strokeWeight(w, 0.75);
 		}
 	}
 
@@ -675,10 +678,40 @@ public final class VmlShapes {
 	}
 
 	/**
+	 * The thinnest line Word draws, in points: a stroke weight under it is drawn at it (CR-086 phase 0 findings section
+	 * 2.2: bare weights "2", "99" and "100", EMU, each drawn 0.24 pt wide).
+	 */
+	public static final double THINNEST_LINE = 0.24;
+
+	/**
+	 * A stroke weight ({@code strokeweight}, {@code v:stroke weight}) in points: a length with a unit as
+	 * {@link #length(String, double)} reads it, and a bare number EMU, 12,700 to the point, as Word reads one (CR-086 D11,
+	 * phase 0 findings section 2.2: "12700" drawn 1 pt, "25400" 2 pt, and a text box's text set in by half the EMU
+	 * weight). A bare length in {@code style} is pixels: that is {@link #length(String, double)}'s. The default for null,
+	 * for what can't be read, and for a negative weight.
+	 */
+	public static double strokeWeight(String s, double dflt) {
+		if (s == null) return dflt;
+		String t = s.trim();
+		if (t.isEmpty()) return dflt;
+		double pt;
+		if (t.matches("[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?")) {
+			try {
+				pt = Double.parseDouble(t) / 12700;
+			} catch (NumberFormatException e) {
+				return dflt;
+			}
+		} else {
+			pt = length(t, Double.NaN);
+		}
+		return Double.isFinite(pt) && pt >= 0 ? pt : dflt;
+	}
+
+	/**
 	 * A VML length in points: a number with a unit ({@code pt}, {@code in}, {@code cm}, {@code mm}, {@code pc},
-	 * {@code px} at 96 an inch, {@code emu}), or none (pixels, Part 4 says; Word writes {@code strokeweight} in points
-	 * with the unit, and EMU as a plain number in some attributes, so a plain number is taken as pixels here). The
-	 * default for null or what can't be read.
+	 * {@code px} at 96 an inch, {@code emu}), or none: pixels, as Part 4 says and as Word reads a bare length in
+	 * {@code style} (CR-086 phase 0's vs33-06: {@code width:144;height:72} drawn 108 by 54 pt). A stroke weight is read
+	 * otherwise ({@link #strokeWeight(String, double)}). The default for null or what can't be read.
 	 */
 	public static double length(String s, double dflt) {
 		if (s == null) return dflt;

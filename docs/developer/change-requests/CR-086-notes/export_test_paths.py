@@ -11,8 +11,9 @@ Two kinds of line:
     P  probe  file  page  Word's draws
 A probe is the VML element in its page's w:pict (the page-th w:pict or w:object of the document, in order), read in its
 document, so that a shapetype written by an earlier probe of the file counts as it did for Word. The draws are
-';'-separated, each 'F' (a fill) or 'S' (a stroke) and its path: 'M x y', 'L x y', 'C x1 y1 x2 y2 x3 y3', 'Z', in points
-from (180 pt, 252 pt) on the page, y down, as Word's PDF drew it.
+';'-separated, each 'F' (a fill; 'F:RRGGBB' with its colour where it is one, since CR-086 phase 2) or 'S' (a stroke)
+and its path: 'M x y', 'L x y', 'C x1 y1 x2 y2 x3 y3', 'Z', in points from (180 pt, 252 pt) on the page, y down, as
+Word's PDF drew it.
 
 usage: export_test_paths.py"""
 import gzip, io, json, os, sys
@@ -64,7 +65,9 @@ def main():
             draws = []
             for dr in d['draws']:
                 if dr['kind'] in ('fill', 'fillstroke'):
-                    draws.append('F ' + path(dr['subpaths']))
+                    # a fill's colour where it is one (not a pattern or shading), for Word's shaded faces (phase 2)
+                    c = dr['fill'] if len(dr['fill'] or '') == 6 else ''
+                    draws.append('F' + (':' + c if c else '') + ' ' + path(dr['subpaths']))
                 if dr['kind'] in ('stroke', 'fillstroke'):
                     draws.append('S ' + path(dr['subpaths']))
             rows.append(['P', pid, name, str(page), ';'.join(draws)])

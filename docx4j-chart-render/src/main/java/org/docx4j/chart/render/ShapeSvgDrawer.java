@@ -72,6 +72,14 @@ public final class ShapeSvgDrawer implements ShapeDrawer {
 				theme, w, h, rotation, flipH, flipV, withText));
 	}
 
+	/** A VML shape (CR-086 phase 2), for docx4j-core's HTML output (phase 5) */
+	@Override
+	public Drawing drawVml(org.docx4j.model.shapes.VmlShapes.Resolved shape, ThemeColors theme, double w, double h, double rotation,
+			boolean flipH, boolean flipV, Function<String, BufferedImage> pictures) {
+		if (shape == null) return null;
+		return new Svg(ShapeRenderer.drawVml(shape, theme, w, h, rotation, flipH, flipV, pictures == null ? relId -> null : pictures::apply));
+	}
+
 	private static WordArtDrawing wordArt(final org.docx4j.chart.render.api.WordArtRenderer.Drawn d) {
 		if (d == null) return null;
 		return new WordArtDrawing() {

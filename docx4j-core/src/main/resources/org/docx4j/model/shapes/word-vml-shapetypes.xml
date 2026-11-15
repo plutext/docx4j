@@ -13,7 +13,8 @@
      for 1, 3 and 20; no object-model call makes the connectors 33, 35, 36, 37, 39 and 40): written for docx4j from
      Word's drawings of them (CR-086 phase 0, vs12-01, -02, -06 and vs32-11 to -16), not Word's definitions. The
      connectors' adjust values are Word's defaults as drawn; how Word moves 39's and 40's isn't measured, and these
-     draw them at their defaults whatever adj says. -->
+     draw them at their defaults whatever adj says. The bent connectors 33, 35 and 36 are mitred as Word draws them
+     (vs32-11 to -13), as its own 34 says (CR-086 phase 2). -->
 <shapetypes xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <!-- o:spt 4, from vs00-autoshapes -->
 <v:shapetype id="_x0000_t4" coordsize="21600,21600" o:spt="4" path="m10800,l,10800,10800,21600,21600,10800xe"><v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect" textboxrect="5400,5400,16200,16200"/></v:shapetype>
@@ -302,11 +303,11 @@
 <!-- o:spt 20 (line), written for docx4j from Word's drawing (vs12-06): stroked, not filled -->
 <v:shapetype id="_x0000_t20" coordsize="21600,21600" o:spt="20" o:oned="t" path="m0,0l21600,21600e" filled="f"/>
 <!-- o:spt 33 (bent connector, two segments), written for docx4j from Word's drawing (vs32-11) -->
-<v:shapetype id="_x0000_t33" coordsize="21600,21600" o:spt="33" o:oned="t" path="m0,0l21600,0,21600,21600e" filled="f"/>
+<v:shapetype id="_x0000_t33" coordsize="21600,21600" o:spt="33" o:oned="t" path="m0,0l21600,0,21600,21600e" filled="f"><v:stroke joinstyle="miter"/></v:shapetype>
 <!-- o:spt 35 (bent connector, four segments), written for docx4j from Word's drawing at its defaults (vs32-12) -->
-<v:shapetype id="_x0000_t35" coordsize="21600,21600" o:spt="35" o:oned="t" adj="10800,10800" path="m0,0l@0,0,@0,@1,21600,@1,21600,21600e" filled="f"><v:formulas><v:f eqn="val #0"/><v:f eqn="val #1"/></v:formulas></v:shapetype>
+<v:shapetype id="_x0000_t35" coordsize="21600,21600" o:spt="35" o:oned="t" adj="10800,10800" path="m0,0l@0,0,@0,@1,21600,@1,21600,21600e" filled="f"><v:stroke joinstyle="miter"/><v:formulas><v:f eqn="val #0"/><v:f eqn="val #1"/></v:formulas></v:shapetype>
 <!-- o:spt 36 (bent connector, five segments), written for docx4j from Word's drawing at its defaults (vs32-13) -->
-<v:shapetype id="_x0000_t36" coordsize="21600,21600" o:spt="36" o:oned="t" adj="10800,10800,10800" path="m0,0l@0,0,@0,@1,@2,@1,@2,21600,21600,21600e" filled="f"><v:formulas><v:f eqn="val #0"/><v:f eqn="val #1"/><v:f eqn="val #2"/></v:formulas></v:shapetype>
+<v:shapetype id="_x0000_t36" coordsize="21600,21600" o:spt="36" o:oned="t" adj="10800,10800,10800" path="m0,0l@0,0,@0,@1,@2,@1,@2,21600,21600,21600e" filled="f"><v:stroke joinstyle="miter"/><v:formulas><v:f eqn="val #0"/><v:f eqn="val #1"/><v:f eqn="val #2"/></v:formulas></v:shapetype>
 <!-- o:spt 37 (curved connector, one curve), written for docx4j from Word's drawing (vs32-14) -->
 <v:shapetype id="_x0000_t37" coordsize="21600,21600" o:spt="37" o:oned="t" path="m0,0c10800,0,21600,10800,21600,21600e" filled="f"/>
 <!-- o:spt 39 (curved connector), written for docx4j from Word's drawing at its defaults (vs32-15) -->

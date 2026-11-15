@@ -378,6 +378,26 @@ public class XsltFOFunctions {
     }
 
     /**
+     * A w:pict or w:object holding a VML shape, drawn (CR-086 phase 2): a preset element ({@code v:rect},
+     * {@code v:oval}, {@code v:line}, ...) or a {@code v:shape}, with no picture and no text box, for the XSLT's
+     * w:pict and w:object templates and the visitor's w:object route; WordArt and a group holding WordArt as
+     * {@link #createVmlWordArt(AbstractWmlConversionContext, Object)} draws them.
+     *
+     * @param pict the w:pict or w:object as JAXB, or (XSLT) a NodeIterator over it
+     * @return the fragment, empty where nothing is drawn
+     * @since 17.3.7
+     */
+    public static DocumentFragment createVmlShape(FOConversionContext context, NodeIterator pict) {
+		return createVmlShape((AbstractWmlConversionContext) context, (Object) pict);
+    }
+
+    /** As above, for the visitor (a w:pict or w:object as JAXB) */
+    public static DocumentFragment createVmlShape(AbstractWmlConversionContext context, Object pict) {
+		DocumentFragment frag = createVmlWordArt(context, pict);
+		return frag != null ? frag : XmlUtils.neww3cDomDocument().createDocumentFragment();
+    }
+
+    /**
      * The fo:external-graphic of an absolutely positioned VML picture, in the
      * fo:block-container WordLayoutFixups places (the same treatment a VML text box
      * gets, see {@link FOTextBoxes}).  A picture the shape lays out in the line, or a

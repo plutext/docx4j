@@ -707,6 +707,12 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 		return null;
 	}
 
+	/** A w:object's VML shape, drawn as a w:pict's is (CR-086 phase 2).  @since 17.3.7 */
+	@Override
+	protected DocumentFragment createVmlShape(FOConversionContext conversionContext, Object object) {
+		return XsltFOFunctions.createVmlShape(conversionContext, object);
+	}
+
 	/** A chart's box: an fo:instream-foreign-object of its extent, anchored as a picture
 	 *  would be (CR-035).  @since 17.3.3 */
 	@Override

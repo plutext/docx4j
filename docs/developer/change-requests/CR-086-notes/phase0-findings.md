@@ -2,7 +2,7 @@
 
 Copyright 2026, Plutext Pty Ltd. / This file is part of docx4j.
 
-Status: rounds 1 and 2, the harvest and the load survey's VML pass (c) read (2026-11-16); phase 1's findings in section 9.
+Status: rounds 1 and 2, the harvest and the load survey's VML pass (c) read (2026-11-16); phase 1's findings in section 9, phase 2's in section 10.
 Jason, 2026-11-16: "do CR-086 phase 0".
 
 ## 0. The rounds
@@ -344,3 +344,60 @@ from definitions of its own for the shading. docx4j's outline and first fill are
 (41 probes adjusted, 27 at their defaults); the faces aren't drawn. Reach: at most 2,095 documents, 5,709 shapes, by
 the 11 November survey's `o:spt` counts. CR-086 D13, decided 2026-11-16 (a): written from Word's drawings into a
 resource, drawn in phase 2.
+
+## 10. Phase 2 (2026-11-16)
+
+Built as CR-086 section 6, phase 2, "As built". Against the oracle (docx4j-chart-render's `VmlShapeRendererTest`, 636
+probes of vs10 to vs15, vs19-08 to -15 and vs30 to vs33, each read in its own document and drawn with its paint, by
+CR-080's measure, the thickness of where the two paint differently, and the colours exact; and core's
+`VmlGeometryWordTest`, Word's shaded faces against docx4j's mode by mode). These rules came from the oracle, not from
+section 2:
+
+### 10.1 Paint rules Word draws by
+
+- **The join** is the stroke's `joinstyle` (the shape's, else its shapetype's: 114 of Word's 142 write `miter`), else
+  round, as Part 4 has it; but a `v:rect`, a `v:image` and a `v:arc` are mitred (vs10), and **a set that is one filled
+  axis-aligned rectangle is mitred** whatever its default (vs11-26, -33: a shape's own rectangle path; vs12-01: type 1),
+  where a frame of two rectangles (vs11-16, -17) and an `nf` rectangle (vs11-18) are round. The connectors 33, 35 and
+  36, which phase 1 wrote from Word's drawings, are mitred (vs32-11 to -13), as Word's own 34 says.
+- **The cap** is the stroke's `endcap`, else flat: a line's, an arc's, a dashed rectangle's (vs14-31). A closed path's
+  cap is unseen undashed (Word's PDF says round there).
+- **A turn and a flip**: the shape is turned, then mirrored, about its box's centre (vs19-13, a right triangle turned 30
+  and flipped across; the same as VML WordArt, cr083-phase4's wv46-12). Section 4's "mirrors first, then turns" is
+  this read the other way round (a mirror then a turn of -30). **A `v:line` turns about its own centre**, its `from`
+  and `to`'s (vs19-15, a line with no width or height).
+- **Compound lines** are DrawingML's bands exactly at 3 and 6 pt (`thinThin` as `dbl` 1:1:1, `thinThick` 1:1:3 thick
+  inside, `thickThin` 3:1:1 thick outside, `thickBetweenThin` as `tri`), their corners the line's join (a rectangle's
+  square, where CR-080's are round). At 1 pt every style is drawn as two bands of a third each (vs14-38, -41, -44);
+  where between 1 and 3 pt that starts isn't measured (docx4j: under 2 pt).
+- **Arrowheads** are CR-080's DrawingML heads at Word's sizes (`block` triangle, `classic` stealth, `oval`, `diamond`;
+  narrow/medium/wide and short/medium/long as sm/med/lg), but **`open` isn't DrawingML's `arrow`**: the V's centre
+  apex is s back from the end (s the larger of the line's width and 2 pt), and the line stops there (vs14-59, -64, -75:
+  at 1.5 pt the apex at 142, the outer tip at 143.49), where DrawingML's puts the outer tip at the end.
+- **Shadows** are drawn as section 2.3 has them, each moved on the page after the shape's turn: every vs15 probe within
+  0.1 pt but the perspective one (not drawn, `render.shape.vml_shadow`) and the extrusion (flat, `render.shape.vml_3d`).
+- **Picture fills**: a tile at 0.75 pt a pixel (or `size`) from the box's top left less `origin` times the tile
+  (vs13-33 to -35); a frame stretched, covering (`atLeast`) or fitted (`atMost`), centred, over the fill (vs13-36 to
+  -39). Word draws a `pattern` from a 16-pixel cell at 0.36 pt a pixel (vs13-32), not the picture's: docx4j draws the
+  picture in two colours at its own size and reports `render.shape.vml_fill`.
+- **The shaded faces' colours are truncated**, where DrawingML's are rounded: 9DC3E6 lightenLess B0CFEB (176.6 to
+  176), but DrawingML's 4472C4 lightenLess 698ED0 (207.8 to 208, CR-080 phase 0). Same factors (0.2, 0.4, 0.807, 0.6).
+- **The faces as written** (`word-vml-shades.xml`): most are sets the shapetype's path already has, drawn `nf`, closed
+  and filled in a mode (the ribbons' and ellipse ribbons' folds, the folded corner, the smiley's eyes, the action
+  buttons' icons); the rest are regions between points it has (the cube's top and side, the bevel's and the action
+  buttons' four bevels, the can's lid, the scrolls' rolls, the curved arrows' inner faces, each an arc of the outer
+  ellipse and one of the inner). The end and beginning buttons (195, 196) fill their icons, sets the shapetype fills,
+  darkened in place of the fill. All 68 shaded probes' faces within 0.005 pt of Word's, colours exact.
+- **A bare length in a shape's style is pixels** on the shape's route (vs33-06), where `FOTextBoxes.pts`, which text
+  boxes and pictures use, reads points.
+- **A box of no size** (Word's `v:line`, `v:polyline` and `v:curve` with `from` and `to` in the page's points) is
+  placed in the FO by its drawing's bounds: the fixups take a box of no height at offset 0 for one off the page.
+
+### 10.2 In the measure, not in the drawing
+
+- Connector 40 (vs32-16): Word's path starts with two curves of no length, which the measure strokes with a dot of its
+  round join (0.40 pt).
+- The curved arrows with their arrow's width moved (vs31-178, -181, -184, -187): 0.102 to 0.103 pt at the arrow's
+  sharp mitred tip, which lengthens the geometry's 0.02 pt.
+- A triangle head on a `v:curve` (vs14-77): 0.106 pt, as CR-080's fp31-069.
+- Gradients and radial gradients are compared as regions only: Word's shadings' colours aren't read.

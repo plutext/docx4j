@@ -71,20 +71,24 @@ public class VmlGeometryWordTest {
 			"vs33-10"));                     // a shadow
 
 	/**
-	 * Word's departure, by type: these 27 types Word shades as DrawingML's presets of them are shaded, with faces in its
-	 * fill lightened and darkened ({@code lightenLess}, {@code lighten}, {@code darkenLess}, {@code darken}: 9DC3E6 drawn
-	 * also as B0CFEB, C4DBF0, 7E9DB9, 5E758A), faces their VML shapetypes don't have. docx4j draws the outline and the
-	 * fill and not the faces until phase 2 draws them (CR-086 D13 (a)); here their strokes and Word's first fill are held to the
-	 * tolerance, and Word's faces must still be there.
+	 * Word's shaded faces (CR-086 D13 (a), phase 2): on 27 types Word paints, over the fill (9DC3E6 in the probes), faces
+	 * in it lightened and darkened, each colour a fill mode: docx4j's faces ({@link VmlShades}) of that mode are compared
+	 * with Word's fills of that colour.
 	 */
-	private static final java.util.Set<Integer> WORD_SHADES = new java.util.HashSet<Integer>(java.util.Arrays.asList(
-			16, 22, 53, 54, 65, 84, 96, 97, 98, 102, 103, 104, 105, 107, 108,
-			189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200));
+	private static final Map<String, STPathFillMode> SHADES = new HashMap<String, STPathFillMode>();
+	static {
+		SHADES.put("B0CFEB", STPathFillMode.LIGHTEN_LESS);
+		SHADES.put("C4DBF0", STPathFillMode.LIGHTEN);
+		SHADES.put("7E9DB9", STPathFillMode.DARKEN_LESS);
+		SHADES.put("5E758A", STPathFillMode.DARKEN);
+	}
 
 	private static final class Probe {
 		String id, file;
 		int page;
 		final List<Path2D.Double> fills = new ArrayList<Path2D.Double>(), strokes = new ArrayList<Path2D.Double>();
+		/** each fill's colour, hex, or "" for a pattern or shading */
+		final List<String> colours = new ArrayList<String>();
 	}
 
 	private static final Map<String, Probe> PROBES = new LinkedHashMap<String, Probe>();
@@ -111,7 +115,15 @@ public class VmlGeometryWordTest {
 				p.page = Integer.parseInt(f[3]);
 				if (!f[4].isEmpty()) {
 					for (String draw : f[4].split(";")) {
-						(draw.startsWith("F") ? p.fills : p.strokes).add(OutlineMeasure.path(draw.substring(2)));
+						// 'F path', 'F:RRGGBB path' (a fill and its colour), 'S path'
+						String colour = draw.length() > 8 && draw.charAt(1) == ':' ? draw.substring(2, 8) : "";
+						Path2D.Double path = OutlineMeasure.path(draw.substring(colour.isEmpty() ? 2 : 9));
+						if (draw.startsWith("F")) {
+							p.fills.add(path);
+							p.colours.add(colour);
+						} else {
+							p.strokes.add(path);
+						}
 					}
 				}
 				PROBES.put(p.id, p);
@@ -156,8 +168,8 @@ public class VmlGeometryWordTest {
 		return out;
 	}
 
-	/** docx4j's drawing of a probe, in Word's frame: its fills and its strokes. */
-	private static List<List<Path2D.Double>> ours(Probe p, ShapeOutlines[] got, boolean[] shaded) {
+	/** docx4j's drawing of a probe, in Word's frame: its fills, its strokes, and its shaded faces by mode. */
+	private static List<List<Path2D.Double>> ours(Probe p, ShapeOutlines[] got, Map<STPathFillMode, List<Path2D.Double>> faces) {
 		VmlShapeElements e = PAGES.get(p.file).get(p.page - 1);
 		assertNotNull(p.id + ": no element on page " + p.page, e);
 		VmlShapes.Resolved r = VmlShapes.resolve(e, DOCS.get(p.file), null);
@@ -166,20 +178,27 @@ public class VmlGeometryWordTest {
 		double x = VmlShapes.length(st.get("margin-left"), 0), y = VmlShapes.length(st.get("margin-top"), 0);
 		ShapeOutlines o = r.outlines(w, h);
 		got[0] = o;
-		shaded[0] = r.getShapetype() != null && r.getShapetype().getSpt() != null
-				&& WORD_SHADES.contains(Math.round(r.getShapetype().getSpt()));
-		// the style's flip, then its turn, about the box's centre (phase 0 findings section 4), as phase 2 draws it
+		// the style's turn, then its flip, about the box's centre, as Word draws it (phase 2: vs19-13) and phase 2 draws it
 		AffineTransform toFrame = AffineTransform.getTranslateInstance(x - X0, y - Y0);
 		String flip = st.getOrDefault("flip", "");
 		double turn = st.containsKey("rotation") ? Double.parseDouble(st.get("rotation").replace("fd", "")) : 0;
-		toFrame.rotate(Math.toRadians(turn), w / 2, h / 2);
 		toFrame.translate(w / 2, h / 2);
 		toFrame.scale(flip.contains("x") ? -1 : 1, flip.contains("y") ? -1 : 1);
+		toFrame.rotate(Math.toRadians(turn));
 		toFrame.translate(-w / 2, -h / 2);
+		if (r.isFilled()) {
+			for (VmlShades.Face f : VmlShades.faces(r, w, h)) {
+				faces.computeIfAbsent(f.getOutline().getFill(), k -> new ArrayList<Path2D.Double>())
+						.add(new Path2D.Double(f.getOutline().getPath(), toFrame));
+			}
+		}
 		List<Path2D.Double> fills = new ArrayList<Path2D.Double>(), strokes = new ArrayList<Path2D.Double>();
-		for (ShapeOutline s : o.getOutlines()) {
+		java.util.Set<Integer> setFills = new java.util.HashSet<Integer>();
+		if (r.isFilled()) for (VmlShades.Face f : VmlShades.faces(r, w, h)) if (f.isSetFill()) setFills.add(f.getSet());
+		for (int i = 0; i < o.getOutlines().size(); i++) {
+			ShapeOutline s = o.getOutlines().get(i);
 			Path2D.Double path = new Path2D.Double(s.getPath(), toFrame);
-			if (r.isFilled() && s.getFill() != STPathFillMode.NONE) fills.add(path);
+			if (r.isFilled() && s.getFill() != STPathFillMode.NONE && !setFills.contains(i)) fills.add(path);
 			if (r.isStroked() && s.isStroked()) strokes.add(path);
 		}
 		List<List<Path2D.Double>> out = new ArrayList<List<Path2D.Double>>();
@@ -191,7 +210,7 @@ public class VmlGeometryWordTest {
 	/** Each probe of these files drawn by docx4j as Word drew it: its fills, and its strokes, within the tolerance. */
 	private static void drawsAsWord(String... prefixes) {
 		List<String> off = new ArrayList<String>();
-		int n = 0, departs = 0;
+		int n = 0, shaded = 0;
 		double worst = 0;
 		for (Probe p : PROBES.values()) {
 			boolean mine = false;
@@ -199,29 +218,41 @@ public class VmlGeometryWordTest {
 			if (!mine || PAINT.contains(p.id)) continue;
 			n++;
 			ShapeOutlines[] got = new ShapeOutlines[1];
-			boolean[] shaded = new boolean[1];
-			List<List<Path2D.Double>> ours = ours(p, got, shaded);
+			Map<STPathFillMode, List<Path2D.Double>> faces = new java.util.EnumMap<STPathFillMode, List<Path2D.Double>>(STPathFillMode.class);
+			List<List<Path2D.Double>> ours = ours(p, got, faces);
 			String problem = got[0].getProblem();
 			if (problem != null && !problem.equals(ShapeOutlines.VML_NO_GEOMETRY)) {
 				off.add(p.id + ": " + problem + " " + got[0].getDetail());
 				continue;
 			}
-			// a fill with no area paints nothing, whether or not Word's PDF has one; a shaded type's first fill only
-			if (shaded[0]) {
-				departs++;
-				if (p.fills.size() < 2) off.add(p.id + ": a known departure (Word's shaded faces) no longer");
+			// Word's fills by colour: a shaded face's colour against docx4j's faces of its mode, the rest against the
+			// shape's own fills; a fill with no area paints nothing, whether or not Word's PDF has one
+			Map<STPathFillMode, List<Path2D.Double>> wordFaces = new java.util.EnumMap<STPathFillMode, List<Path2D.Double>>(STPathFillMode.class);
+			List<Path2D.Double> words = new ArrayList<Path2D.Double>();
+			for (int i = 0; i < p.fills.size(); i++) {
+				STPathFillMode mode = SHADES.get(p.colours.get(i));
+				if (mode == null) words.add(p.fills.get(i));
+				else wordFaces.computeIfAbsent(mode, k -> new ArrayList<Path2D.Double>()).add(p.fills.get(i));
 			}
-			// (an action button's icon is a set of its own, which Word shades: the first set against Word's first fill)
-			List<Path2D.Double> words = shaded[0] && !p.fills.isEmpty() ? p.fills.subList(0, 1) : p.fills;
-			List<Path2D.Double> first = shaded[0] && !ours.get(0).isEmpty() ? ours.get(0).subList(0, 1) : ours.get(0);
-			double df = OutlineMeasure.distance(OutlineMeasure.withArea(words), OutlineMeasure.withArea(first), true);
+			if (!faces.isEmpty() || !wordFaces.isEmpty()) shaded++;
+			if (!wordFaces.keySet().equals(faces.keySet())) {
+				off.add(p.id + ": Word's shaded faces " + wordFaces.keySet() + ", docx4j's " + faces.keySet());
+				continue;
+			}
+			double dfaces = 0;
+			for (Map.Entry<STPathFillMode, List<Path2D.Double>> e : wordFaces.entrySet()) {
+				dfaces = Math.max(dfaces, OutlineMeasure.distance(OutlineMeasure.withArea(e.getValue()), OutlineMeasure.withArea(faces.get(e.getKey())), true));
+			}
+			double df = OutlineMeasure.distance(OutlineMeasure.withArea(words), OutlineMeasure.withArea(ours.get(0)), true);
 			double ds = OutlineMeasure.distance(p.strokes, ours.get(1), false);
-			worst = Math.max(worst, Math.max(df, ds));
-			if (df > TOLERANCE || ds > TOLERANCE) off.add(String.format("%s fill %.3f stroke %.3f", p.id, df, ds));
+			worst = Math.max(worst, Math.max(dfaces, Math.max(df, ds)));
+			if (df > TOLERANCE || ds > TOLERANCE || dfaces > TOLERANCE) {
+				off.add(String.format("%s fill %.3f stroke %.3f faces %.3f", p.id, df, ds, dfaces));
+			}
 		}
 		assertTrue("no probes", n > 0);
 		assertTrue(off.size() + " of " + n + " off Word by more than " + TOLERANCE + " pt: " + off, off.isEmpty());
-		System.out.println(String.join(", ", prefixes) + ": " + n + " probes (" + departs + " shaded by Word, their faces not drawn), the farthest "
+		System.out.println(String.join(", ", prefixes) + ": " + n + " probes (" + shaded + " with Word's shaded faces), the farthest "
 				+ String.format("%.3f", worst) + " pt from Word's");
 	}
 

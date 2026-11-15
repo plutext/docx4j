@@ -420,7 +420,10 @@ public class FOTextBoxes {
 
 	/** A VML shape's stroke width in points: 0 where it says stroked="f", its
 	 *  strokeweight where it gives one (pt, or another CSS unit; a bare number is
-	 *  points), and VML's default of 0.75pt otherwise.  @since 17.3.1 */
+	 *  EMU, as Word reads it: CR-086 D11, one reader,
+	 *  {@link org.docx4j.model.shapes.VmlShapes#strokeWeight(String, double)}; until
+	 *  17.3.7 a bare number under 100 was read as points), and VML's default of 0.75pt
+	 *  otherwise.  @since 17.3.1 */
 	public static double vmlStrokePt(org.docx4j.vml.VmlShapeElements shape) {
 		if (!(shape instanceof org.docx4j.vml.VmlAllShapeAttributes)) return 0.75;
 		org.docx4j.vml.VmlAllShapeAttributes a = (org.docx4j.vml.VmlAllShapeAttributes) shape;
@@ -429,12 +432,7 @@ public class FOTextBoxes {
 				|| stroked.equals(org.docx4j.vml.STTrueFalse.FALSE))) {
 			return 0;
 		}
-		String weight = a.getStrokeweight();
-		if (weight==null || weight.trim().length()==0) return 0.75;
-		double v = pts(weight.trim(), -1);
-		if (v < 0) return 0.75;
-		// a bare number this large is in EMU (12700 to the point), as DrawingML's are
-		return weight.trim().matches("[0-9]+") && v >= 100 ? v / 12700 : v;
+		return org.docx4j.model.shapes.VmlShapes.strokeWeight(a.getStrokeweight(), 0.75);
 	}
 
 	/** The v:textbox/@inset ("0,0,0,0", "1mm,2pt,,") in points, or null for Word's default. */
