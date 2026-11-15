@@ -1,7 +1,7 @@
 # CR-082: SmartArt drawn - from its drawing cache (`dsp:drawing`), and by its own layout definition where there is none
 
 Status: PROPOSED 2026-11-09. Drafted on Jason's request (the four CRs of 2026-11-09; see CR-080's Status). Phase
-0 done 2026-11-16 (066d8b562; below); D2 and D11 decided 2026-11-16, as recommended (§8); D1 and D3 to D10 open. Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
+0 done 2026-11-16 (066d8b562; below); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
 c0a66b610, Apache POI trunk ae62bb5116 and docxide-pdf 9508da2, and the specifications in §12. Revised 2026-11-09
 (Jason: "add a rendering phase to the CRs where appropriate: WordArt or SmartArt we can't output is a gap"):
 - phase 4 draws a diagram that has no cache by running its own layout definition (D1, D8);
@@ -278,12 +278,14 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
   office-open-xml-viewer and rust-office do. It is used for a layout or algorithm the engine can't yet run, and it is
   always reported (D9). Recommendation: yes. A SmartArt that docx4j can't output is a gap (Jason, 2026-11-09), and the
   earlier draft left the layout engine to a later CR.
+  **Decided 2026-11-16: as recommended** (Jason 2026-11-16: "CR-082 As recommended: D1, D3, D4, D5, D7, D8, D9, D10 / D6: draft a separate CR").
 - **D2. `DiagramDrawingPart` typed `CTDrawing`.** It changes a public class's generic type. The typed getter throws
   today, so no caller can be using it successfully. Recommendation: yes, in phase 0, with a CHANGELOG API note.
   **Decided 2026-11-16 by Jason: "CR-082 phase 0 D2 and D11 as recommended".**
 - **D3. SmartArt text as SVG text** (chart-render's `TextWrap` and `TextStyle`), not FO. It is DrawingML text, as a
   chart's is; SVG turns it at any angle, and FO only by 90 degrees. Recommendation: yes. Phase 0: the angle is the
   cache's own, `rot` plus `txXfrm rot` (§2).
+  **Decided 2026-11-16: as recommended** (Jason 2026-11-16: "CR-082 As recommended: D1, D3, D4, D5, D7, D8, D9, D10 / D6: draft a separate CR").
 - **D4. A stale cache is drawn as it is, and reported when a check finds it stale.** The check:
   - compares the data part's `dgm:pt` model ids, and their text, with the drawing's `dsp:sp` `modelId`s and `a:t`
     text;
@@ -292,23 +294,30 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
   Where the layout engine reproduces that layout (phase 4), a stale cache is laid out afresh instead, as Word does at
   open. Optionally, `docx4j.convert.out.smartart.cache=ignore` reserves the extent and draws nothing, for callers who
   want that. Recommendation: draw it and report it, with the property, off by default.
+  **Decided 2026-11-16: as recommended** (Jason 2026-11-16: "CR-082 As recommended: D1, D3, D4, D5, D7, D8, D9, D10 / D6: draft a separate CR").
 - **D5. Where the code lives**: with CR-080's drawing (docx4j-chart-render). Recommendation: yes.
+  **Decided 2026-11-16: as recommended** (Jason 2026-11-16: "CR-082 As recommended: D1, D3, D4, D5, D7, D8, D9, D10 / D6: draft a separate CR").
 - **D6. pptx**: pptx4j's SVG export could draw `p:graphicFrame` SmartArt from the same cache. Recommendation: not in
   this CR. Note it in §10.
+  **Decided 2026-11-16: a separate CR** (Jason 2026-11-16: "CR-082 As recommended: D1, D3, D4, D5, D7, D8, D9, D10 / D6: draft a separate CR"): CR-087, pptx SmartArt drawn by pptx4j's SVG export from the same cache.
 - **D7. The text model** keeps reading SmartArt's text from the data part (CR-046/CR-050), as Word's text does, not
   from the cache. Recommendation: yes, unchanged.
+  **Decided 2026-11-16: as recommended** (Jason 2026-11-16: "CR-082 As recommended: D1, D3, D4, D5, D7, D8, D9, D10 / D6: draft a separate CR").
 - **D8. The layout engine: measure ChristopherVR/ooxml's three paths against Word's caches, then port what reproduces
   Word** (Apache-2.0, TypeScript). It is the most complete found (§3), but its own project trusts its general engine
   only for an allow-list of layouts, so the port's scope is decided from phase 4's measurement, not assumed. Its `NOTICE` is reproduced in `legals/NOTICE`, as Apache-2.0 §4(d) requires, and each ported file names
   its source and commit. Its built-in layout library is not ported: that is PowerPoint's own `dgm:layoutDef` content,
   and a reader needs none because every file carries its own layout part. aurochs (MIT) is a cross-check, and
   LibreOffice (MPL-2.0) a black-box oracle only (CR-080 D11). Recommendation: yes, the measurement first, behind its go/no-go.
+  **Decided 2026-11-16: as recommended** (Jason 2026-11-16: "CR-082 As recommended: D1, D3, D4, D5, D7, D8, D9, D10 / D6: draft a separate CR").
 - **D9. Gaps are reported, not silent.** Each drawing not drawn as Word draws it is reported through the log, with a
   stable code (`render.smartart.no_engine`, `render.smartart.flat_3d`, `render.smartart.stale_cache` and so on), once
   per diagram, through CR-080 D9's two mechanisms: the message writer and the gate's event lines. A caller and phase
   6's gate can count them. The same mechanism serves CR-083's WordArt and CR-081's 3-D. Recommendation: yes.
+  **Decided 2026-11-16: as recommended** (Jason 2026-11-16: "CR-082 As recommended: D1, D3, D4, D5, D7, D8, D9, D10 / D6: draft a separate CR").
 - **D10. A cache for SmartArt docx4j creates** (phase 5). Recommendation: yes. It costs little once the engine exists,
   and it makes docx4j's SmartArt readable by consumers that only replay caches.
+  **Decided 2026-11-16: as recommended** (Jason 2026-11-16: "CR-082 As recommended: D1, D3, D4, D5, D7, D8, D9, D10 / D6: draft a separate CR").
 - **D11. Text at an angle that isn't a right angle** (added from phase 0). **Decided 2026-11-16 by Jason, as
   recommended: (a).**
   - Word draws such text as filled outlines with no text layer, visible or invisible: 15 text shapes over 5 gallery
@@ -336,7 +345,7 @@ meanwhile (D9).
   committed (D8).
 - docx4j-generated-objects-ts and the Python port: the `DiagramDrawingPart` typing (D2), as a note, if they mirror the
   part classes.
-- pptx4j (D6): a note for later.
+- pptx4j (D6): a CR of its own, CR-087 (Jason, 2026-11-16).
 
 ## 11. Effort (rough)
 
