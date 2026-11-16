@@ -778,10 +778,113 @@ PHASE0D = [('vs30-builtin', fam_builtin_each, 12), ('vs31-adj', fam_adj_each, 12
            ('vs33-open', fam_open, 12)]
 PHASE0D += [(f'vs34{c}-paths', fam_paths, 12, 'vs34', [n]) for c, n in zip('abcdef', range(28, 34))]
 
+# ------------------------------------------------------------------------------------------ phase 3, cr086-phase3a
+#
+# Two questions phase 3 left (phase0-findings section 11):
+#   vs40  a shadow: Word strokes a spt 202 text box's shadow as well as filling it (vs16-15), where a v:rect's it only fills
+#         (vs15): is it the text box or the v:shape? Each 144 by 72, 2 pt stroke, shadow offset 4pt,4pt.
+#   vs41  a picture's frame in its line (spt 75, stroked): where it is drawn, and whether it takes room in the line. Each
+#         page: "Before" [picture 72 by 72] "after." in an 11 pt paragraph, then "Next line." below.
+
+SH = '<v:shadow on="t" offset="4pt,4pt"/>'
+F2 = 'fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="2pt"'
+
+def fam_shadows3():
+    tb = txbx()
+    return [P('v:shape type 1 (built-in rectangle), no text box, with a shadow', 'v:shape', style=pos(),
+              attrs=f'type="#_x0000_t1" {F2}', kids=SH, what='v:shape type 1, no text box, shadow'),
+            P('v:shape type 202, no text box, with a shadow', 'v:shape', style=pos(), attrs=f'type="#_x0000_t202" {F2}',
+              kids=SH, types=['202']),
+            P('v:shape with its own rectangle path, no type, no text box, with a shadow', 'v:shape', style=pos(),
+              attrs=f'coordsize="21600,21600" path="m0,0l21600,0,21600,21600,0,21600xe" {F2}', kids=SH),
+            rect('v:rect, no text box, a 2 pt stroke, with a shadow (vs15-02 at 2 pt)', F2, SH),
+            rect('v:rect with a text box, with a shadow', F2, SH + tb),
+            rect('v:roundrect with a text box, with a shadow', F2 + ' arcsize=".2"', SH + tb, el='v:roundrect'),
+            rect('v:oval, no text box, with a shadow', F2, SH, el='v:oval'),
+            P('v:shape type 202 with a text box, with a shadow (vs16-15 again)', 'v:shape', style=pos(),
+              attrs=f'type="#_x0000_t202" {F2}', kids=SH + tb, types=['202']),
+            P('v:shape type 202 with a text box, filled="f", with a shadow', 'v:shape', style=pos(),
+              attrs='type="#_x0000_t202" filled="f" strokecolor="#1F4E79" strokeweight="2pt"', kids=SH + tb, types=['202']),
+            P('v:shape type 202 with a text box, stroked="f", with a shadow', 'v:shape', style=pos(),
+              attrs='type="#_x0000_t202" fillcolor="#9DC3E6" stroked="f"', kids=SH + tb, types=['202'])]
+
+def inline_pic(note, attrs, kids=''):
+    def page_xml(p, n, typed):
+        t = '' if '75' in typed else T75
+        typed.add('75')
+        pict = (f'<w:r><w:pict>{t}<v:shape id="P{n}" o:spid="_x0000_i{1024 + n}" type="#_x0000_t75" '
+                f'style="width:72pt;height:72pt" {attrs}><v:imagedata r:id="rIdImg1" o:title=""/>{kids}</v:shape></w:pict></w:r>')
+        para = (f'<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>'
+                f'<w:r><w:rPr><w:sz w:val="22"/></w:rPr><w:t xml:space="preserve">Before </w:t></w:r>{pict}'
+                f'<w:r><w:rPr><w:sz w:val="22"/></w:rPr><w:t xml:space="preserve"> after.</w:t></w:r></w:p>')
+        nxt = bw.para([bw.Run('Next line.', size=11)], jc='left')
+        return '', para + nxt
+    return P(note, None, page_xml=page_xml, what=f'inline v:shape type 75, 72 by 72 pt, {attrs} {kids}'.strip())
+
+def fam_inline_frames():
+    red = 'stroked="t" strokecolor="red"'
+    return [inline_pic('an inline picture, no stroke (its line, for the others)', ''),
+            inline_pic('an inline picture, stroked red 3 pt', red + ' strokeweight="3pt"'),
+            inline_pic('an inline picture, stroked red 3 pt, dashed', red + ' strokeweight="3pt"', '<v:stroke dashstyle="dash"/>'),
+            inline_pic('an inline picture, stroked red 8 pt (room in the line?)', red + ' strokeweight="8pt"'),
+            inline_pic('an inline picture, stroked="t" alone (black 0.75 pt)', 'stroked="t"'),
+            inline_pic('an inline picture, stroked red 3 pt, dotted', red + ' strokeweight="3pt"', '<v:stroke dashstyle="1 1"/>')]
+
+def fam_vertical():
+    """vs42: text boxes whose text runs down the box (v:textbox layout-flow:vertical): the shape drawn as the box, the
+    text turned, as phase 3 draws it in a container turned by its reference-orientation"""
+    def vtb(note, el, attrs, kids='', alt=False, w=144, h=72, types=(), extra=''):
+        st = 'layout-flow:vertical' + (';mso-layout-flow-alt:bottom-to-top' if alt else '')
+        return P(note, el, style=pos(w, h, extra=extra), attrs=attrs, kids=kids + txbx(size=24, style=st), types=types,
+                 what=f'{el} {attrs} {kids} with a v:textbox style="{st}"'.strip())
+    t202 = 'type="#_x0000_t202" '
+    grad = '<v:fill color2="#FFFF99" type="gradient"/>'
+    return [vtb('vertical text box (spt 202), filled and stroked 2pt', 'v:shape', t202 + F2, types=['202']),
+            vtb('vertical text box, bottom to top', 'v:shape', t202 + F2, alt=True, types=['202']),
+            vtb('vertical text box, a gradient fill (its direction shows a turn)', 'v:shape', t202 + F2, grad, types=['202']),
+            vtb('vertical text box, a gradient fill, bottom to top', 'v:shape', t202 + F2, grad, alt=True, types=['202']),
+            vtb('vertical text box, a dashed stroke', 'v:shape', t202 + F2, '<v:stroke dashstyle="dash"/>', types=['202']),
+            vtb('vertical text box in a v:roundrect, 100 by 144 (taller than wide)', 'v:roundrect', F2 + ' arcsize=".3"', w=100, h=144),
+            vtb('vertical text box with a shadow', 'v:shape', t202 + F2, SH, types=['202']),
+            vtb('vertical text box turned 30 (rotation:30)', 'v:shape', t202 + F2, types=['202'], extra='rotation:30;')]
+
+PHASE3A = [('vs40-shadows', fam_shadows3, 12), ('vs41-inline-frames', fam_inline_frames, 12), ('vs42-vertical', fam_vertical, 12)]
+
+# ------------------------------------------------------------------------------------------ phase 3, cr086-phase3b
+#
+#   vs43  the line width at which Word strokes a filled shape's shadow (vs15: not at 1 pt; vs40: at 2 pt)
+#   vs44  a picture's border as Word 2003 wrote it (w10:bordertop and the like, o:bordertopcolor), in its line and
+#         positioned: vs41 found no frame drawn for a stroked picture in its line
+
+def fam_shadow_weights():
+    out = [rect(f'v:rect filled, a {wt} pt stroke, with a shadow', f'fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="{wt}pt"', SH)
+           for wt in ('0.75', '1', '1.25', '1.5', '1.75', '2.25', '3')]
+    out.append(rect('v:oval filled, a 1.5 pt stroke, with a shadow', 'fillcolor="#9DC3E6" strokecolor="#1F4E79" strokeweight="1.5pt"', SH,
+                    el='v:oval'))
+    return out
+
+BORDERS = ''.join(f'<w10:border{side} type="single" width="24"/>' for side in ('top', 'left', 'bottom', 'right'))
+BCOLOURS = ' '.join(f'o:border{side}color="red"' for side in ('top', 'left', 'bottom', 'right'))
+
+def fam_picture_borders():
+    out = [inline_pic('an inline picture, Word 2003\'s border: w10:border* single 24 (3 pt?), red', BCOLOURS, BORDERS),
+           inline_pic('an inline picture, w10:bordertop alone, red', 'o:bordertopcolor="red"', '<w10:bordertop type="single" width="24"/>'),
+           inline_pic('an inline picture, w10:border* single 8, no colour', '', BORDERS.replace('width="24"', 'width="8"')),
+           P('a positioned picture, w10:border* single 24, red', 'v:shape', style=pos(100, 100), attrs='type="#_x0000_t75" ' + BCOLOURS,
+             kids='<v:imagedata r:id="rIdImg1" o:title=""/>' + BORDERS, types=['75']),
+           P('a positioned picture, w10:border* single 24, red, and stroked blue 3 pt', 'v:shape', style=pos(100, 100),
+             attrs='type="#_x0000_t75" stroked="t" strokecolor="blue" strokeweight="3pt" ' + BCOLOURS,
+             kids='<v:imagedata r:id="rIdImg1" o:title=""/>' + BORDERS, types=['75'])]
+    return out
+
+PHASE3B = [('vs43-shadow-weights', fam_shadow_weights, 12), ('vs44-picture-borders', fam_picture_borders, 12)]
+
 SETS = {SET: FILES,
         # the vs11 parts last, so that the 11 others run even if the bridge stops at the first dialog
         'cr086-phase0b': FILES[2:] + [(name, fam_paths, 12, 'vs11', list(picks)) for name, picks in VS11_PARTS],
-        'cr086-phase0d': PHASE0D}
+        'cr086-phase0d': PHASE0D,
+        'cr086-phase3a': PHASE3A,
+        'cr086-phase3b': PHASE3B}
 
 def main(staging, setname=SET):
     files = SETS[setname]

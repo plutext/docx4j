@@ -323,15 +323,87 @@ public final class ShapeRenderer {
 	 */
 	public static Drawn drawVml(org.docx4j.model.shapes.VmlShapes.Resolved r, ThemeColors theme, double w, double h, double rotation,
 			boolean flipH, boolean flipV, Pictures pictures) {
+		return drawVml(r, theme, w, h, rotation, flipH, flipV, pictures, true);
+	}
+
+	/**
+	 * The line width from which a filled VML shape's shadow is stroked as well as filled, in points: Word strokes it at
+	 * 1.5, 1.75, 2, 2.25 and 3 pt, a text box or not, a v:shape or a preset element (cr086-phase3b's vs43, phase3a's vs40,
+	 * vs16-15), and fills it only at 0.75, 1 and 1.25 pt (vs43, vs15); between 1.25 and 1.5 unmeasured.
+	 */
+	static final double SHADOW_STROKE_FROM = 1.5;
+
+	/**
+	 * A VML picture's frame (CR-086 phase 3), drawn over the picture: the stroke of its shapetype's path where the shape
+	 * is stroked (its own {@code stroked="t"} over the picture shapetype's {@code "f"}; a {@code strokecolor} alone
+	 * doesn't: vs16-18), which for Word's picture shapetype (spt 75) is the box moved out by half the line on Word's
+	 * 1/300-inch pixels (vs16-17: a 3 pt line round a 100 pt picture from -1.68 to 101.44), dashed as the line says
+	 * (vs16-19). Not its fill, which Word doesn't draw under a picture (vs16-20), nor its shadow (unmeasured). The picture
+	 * route draws its picture unturned, so the frame is too.
+	 *
+	 * @param w the picture's width in points
+	 * @param h its height
+	 * @return the frame, empty where the shape isn't stroked
+	 * @since 17.3.7 (CR-086 phase 3)
+	 */
+	public static Drawn drawVmlFrame(org.docx4j.model.shapes.VmlShapes.Resolved r, ThemeColors theme, double w, double h) {
+		if (r == null || !r.isStroked()) {
+			return new Drawn(new Drawing(w, h), new Rectangle2D.Double(0, 0, w, h), r == null ? null : r.outlines(w, h), new ArrayList<String>());
+		}
+		return drawVml(r, theme, w, h, 0, false, false, null, false);
+	}
+
+	/** Word's colours for a standard horizontal rule's bevel: its top and left edges, and its bottom and right (vs17-01) */
+	private static final Color RULE_SHADE = new Color(0xA0A0A0), RULE_LIGHT = new Color(0xE3E3E3);
+
+	/** The width of a rule's bevel lines: Word's 1/300 inch (vs17-01) */
+	private static final double RULE_BEVEL = 0.24;
+
+	/**
+	 * A VML horizontal rule ({@code v:rect o:hr="t"}, CR-086 D5, phase 3) at its width and height: the rectangle's fill
+	 * (white where it has no {@code fillcolor}, VML's default: vs17-10, -11) and stroke (black 0.75 pt where it isn't
+	 * {@code stroked="f"}: vs17-12), drawn as any {@code v:rect}; and where it is Word's standard rule
+	 * ({@code o:hrstd="t"}) and shaded (no {@code o:hrnoshade}), Word's bevel over them: lines of 1/300 inch inside its
+	 * edges, A0A0A0 along the top and down the left, E3E3E3 down the right and along the bottom, each in its colour
+	 * whatever the fill's (vs17-01, -09, -12). A rule with no {@code o:hrstd} isn't bevelled (vs17-02 to -07, -10, -14).
+	 * Its width and height are Word's whole pixels of 1/300 inch, at least one.
+	 *
+	 * @since 17.3.7 (CR-086 phase 3)
+	 */
+	public static Drawn drawVmlRule(org.docx4j.model.shapes.VmlShapes.Resolved r, ThemeColors theme, double w, double h, boolean bevel) {
+		// in whole pixels of 1/300 inch, at least one: a rule 1.5, 3, 4 and 10 pt high Word draws 1.44, 3.12, 4.08 and
+		// 10.08 high, the column's 451.3 pt 451.2 wide, its half 225.6, and no width one pixel (vs17)
+		w = Math.max(1, Math.round(w / RULE_BEVEL)) * RULE_BEVEL;
+		h = Math.max(1, Math.round(h / RULE_BEVEL)) * RULE_BEVEL;
+		Drawn drawn = drawVml(r, theme, w, h, 0, false, false, null, true);
+		if (!bevel || !(w > 2 * RULE_BEVEL) || !(h > 2 * RULE_BEVEL)) return drawn;
+		double t = RULE_BEVEL;
+		Drawing d = drawn.getDrawing();
+		// in Word's order: the top's corners its shade, the bottom's its light (vs17-01)
+		d.add(new Drawing.Area(new Rectangle2D.Double(0, 0, w, t), RULE_SHADE, null, 0, "shape.face"));
+		d.add(new Drawing.Area(new Rectangle2D.Double(0, t, t, h - 2 * t), RULE_SHADE, null, 0, "shape.face"));
+		d.add(new Drawing.Area(new Rectangle2D.Double(w - t, t, t, h - 2 * t), RULE_LIGHT, null, 0, "shape.face"));
+		d.add(new Drawing.Area(new Rectangle2D.Double(0, h - t, w, t), RULE_LIGHT, null, 0, "shape.face"));
+		Rectangle2D.Double b = drawn.getBounds();
+		Rectangle2D.Double u = rect(b.createUnion(new Rectangle2D.Double(0, 0, w, h)));
+		return new Drawn(d, u, drawn.getOutlines(), drawn.getProblems());
+	}
+
+	private static Drawn drawVml(org.docx4j.model.shapes.VmlShapes.Resolved r, ThemeColors theme, double w, double h, double rotation,
+			boolean flipH, boolean flipV, Pictures pictures, boolean painted) {
 		ShapeOutlines outlines = r.outlines(w, h);
 		List<String> problems = new ArrayList<String>();
 		if (outlines.getProblem() != null) problems.add(outlines.getProblem());
 		Drawing drawing = new Drawing(w, h);
 		if (outlines.getOutlines().isEmpty()) return new Drawn(drawing, new Rectangle2D.Double(0, 0, w, h), outlines, problems);
 		org.docx4j.model.shapes.VmlPaint paint = org.docx4j.model.shapes.VmlPaint.of(r, w, h);
-		for (String p : paint.getProblems()) if (!problems.contains(p)) problems.add(p);
+		for (String p : paint.getProblems()) {
+			// a frame is its line: the fill's and the shadow's gaps aren't its own
+			if (!problems.contains(p) && (painted || org.docx4j.model.shapes.VmlPaint.LINE.equals(p))) problems.add(p);
+		}
 		ThemeColors th = theme == null ? ThemeColors.of((org.docx4j.dml.Theme) null) : theme;
-		Fill fill = paint.getFill() == null || paint.getFill() instanceof org.docx4j.dml.CTNoFillProperties ? null : new Fill(paint.getFill(), new Fills(th));
+		Fill fill = !painted || paint.getFill() == null || paint.getFill() instanceof org.docx4j.dml.CTNoFillProperties ? null
+				: new Fill(paint.getFill(), new Fills(th));
 		Line line = null, mitred = null;
 		if (paint.getLine() != null) {
 			CTShapeProperties holder = new CTShapeProperties();
@@ -343,7 +415,7 @@ public final class ShapeRenderer {
 				mitred = paint.isJoinStated() ? line : line.withJoin(BasicStroke.JOIN_MITER);
 			}
 		}
-		org.docx4j.model.shapes.VmlPaint.Picture picture = paint.getPicture();
+		org.docx4j.model.shapes.VmlPaint.Picture picture = painted ? paint.getPicture() : null;
 		BufferedImage img = picture == null || pictures == null ? null : pictures.picture(picture.getRelId());
 		if (picture != null && img == null) {
 			// no picture to draw: in its colour, reported
@@ -360,7 +432,7 @@ public final class ShapeRenderer {
 		Rectangle2D bounds = null;
 
 		// the shadows, under the shape: its filled outline, or its stroke where it has no fill, moved on the page
-		for (org.docx4j.model.shapes.VmlPaint.Shadow sh : paint.getShadows()) {
+		for (org.docx4j.model.shapes.VmlPaint.Shadow sh : painted ? paint.getShadows() : Collections.<org.docx4j.model.shapes.VmlPaint.Shadow>emptyList()) {
 			Color c = new Color(Integer.parseInt(sh.getRgb(), 16) | ((int) Math.round(255 * sh.getOpacity()) << 24), true);
 			AffineTransform moved = AffineTransform.getTranslateInstance(sh.getDx(), sh.getDy());
 			moved.concatenate(turn);
@@ -372,6 +444,16 @@ public final class ShapeRenderer {
 					if (new Area(s).isEmpty()) continue;
 					drawing.add(new Drawing.Area(s, c, null, 0, "shape.shadow"));
 					bounds = union(bounds, s.getBounds2D());
+					if (line != null && o.isStroked() && line.width >= SHADOW_STROKE_FROM - 1e-9) {
+						// and its stroke, in the shape's line and join (cr086-phase3a's vs40, phase3b's vs43: every kind, from 1.5 pt)
+						Line l = oneRectangle(o.getPath()) ? mitred : line;
+						Shape ls = moved.createTransformedShape(o.getPath());
+						Drawing.Area a = new Drawing.Area(ls, null, c, l.width, "shape.shadow");
+						Stroke st = l.stroke(l.width);
+						a.setStroke(st);
+						drawing.add(a);
+						bounds = union(bounds, st.createStrokedShape(ls).getBounds2D());
+					}
 				} else if (!filled && line != null && o.isStroked()) {
 					Shape s = moved.createTransformedShape(o.getPath());
 					double lw = line.width <= 0 ? HAIRLINE : line.width;

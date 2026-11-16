@@ -64,7 +64,9 @@ import org.docx4j.dml.STPathFillMode;
  * the far edge is the box's (CR-086 phase 0, vs11-25: a triangle's apex at 36 pt in a 288 by 72 box).</li>
  * <li>The named values: {@code width}, {@code height}, {@code xcenter}, {@code ycenter} from the coordinate space;
  * {@code xlimo}, {@code ylimo} from {@code limo}; {@code hasfill}, {@code hasstroke} and {@code lineDrawn} 1 or 0;
- * {@code pixelWidth}, {@code pixelHeight} and {@code pixelLineWidth} at 96 pixels an inch; {@code emuWidth},
+ * {@code pixelWidth}, {@code pixelHeight} and {@code pixelLineWidth} at 300 pixels an inch, Word's (CR-086 phase 3: the
+ * picture shapetype's frame, spt 75, at Word's -1.68 to 101.44 pt round a 100 pt picture with a 3 pt line, vs16-17;
+ * at 96 an inch, -1.5 to 101.5); {@code emuWidth},
  * {@code emuHeight} and their halves from the shape's size.</li>
  * </ul>
  * Bounded against hostile input as {@link ShapeGeometry} is (CR-080 D10): 128 formulas (the standard's limit), 1 MiB of
@@ -275,6 +277,9 @@ public final class VmlGeometry {
 		}
 	}
 
+	/** The pixels an inch of {@code pixelWidth}, {@code pixelHeight} and {@code pixelLineWidth}: Word's 1/300 inch (vs16-17). */
+	static final double PIXELS_AN_INCH = 300;
+
 	/** The coordinate space and the named values. */
 	static final class Space {
 		final double ox, oy, cw, ch, w, h;
@@ -362,9 +367,9 @@ public final class VmlGeometry {
 			case "hasfill": return filled ? 1 : 0;
 			case "hasstroke":
 			case "linedrawn": return stroked ? 1 : 0;
-			case "pixellinewidth": return stroked ? Math.round(strokeWeightPt * 96 / 72) : 0;
-			case "pixelwidth": return Math.round(w * 96 / 72);
-			case "pixelheight": return Math.round(h * 96 / 72);
+			case "pixellinewidth": return stroked ? Math.round(strokeWeightPt * PIXELS_AN_INCH / 72) : 0;
+			case "pixelwidth": return Math.round(w * PIXELS_AN_INCH / 72);
+			case "pixelheight": return Math.round(h * PIXELS_AN_INCH / 72);
 			case "emuwidth": return Math.round(w * 12700);
 			case "emuheight": return Math.round(h * 12700);
 			case "emuwidth2": return Math.round(w * 12700 / 2);

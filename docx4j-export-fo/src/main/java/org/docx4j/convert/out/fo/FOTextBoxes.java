@@ -62,6 +62,11 @@ public class FOTextBoxes {
 
 	private FOTextBoxes() {}
 
+	/** Word's default text box insets, l t r b, in points: a copy.  @since 17.3.7 */
+	static double[] defaultInset() {
+		return DEFAULT_INSET.clone();
+	}
+
 	/** True where WordLayoutFixups will be run, so hints on the FO are removed again. */
 	public static boolean isEnabled() {
 		return WordLayoutFixups.isEnabled();
@@ -390,6 +395,59 @@ public class FOTextBoxes {
 		container.setAttribute("start-indent", "0pt");
 		container.setAttribute("end-indent", "0pt");
 		container.removeAttribute(WordLayoutFixups.HINT_TEXTBOX_START);
+	}
+
+	/**
+	 * A text box whose text runs down it ({@link #applyLayoutFlow}: the container turned a quarter) made an unturned box
+	 * with the turned text in a block-container of its own in it (in one placing it at the start inset), the box set as a
+	 * level one is ({@link #createContainer}: its width and height, the insets as padding and start-indent), the turned
+	 * container filling its content (its
+	 * {@code inline-progression-dimension} the box's height less the insets across it, its
+	 * {@code block-progression-dimension} the width less those along it).
+	 *
+	 * <p>Word sets the text in by the insets at the box's own edges, as a level box's (cr086-phase3a's vs42: top to
+	 * bottom, the first glyph 8.5 pt in from the box's right and 4.6 pt down, the inset and half a 2 pt line's 8.2 and
+	 * 4.6 and the glyph's side; bottom to top, 8.5 in from the left and 4.5 up from the foot), where the turned container
+	 * alone, which takes the insets off its dimensions but can't take them as its place, set it 7.6 pt right and 4.6 pt
+	 * up of Word's top to bottom, 0.9 pt left of the box bottom to top (17.2.0 to 17.3.6). The drawing of the box goes in
+	 * the unturned box too: FOP neither turns an absolutely positioned child of a turned container nor places it in the
+	 * container's unturned frame (vs42 in docx4j's PDF with the drawing in the turned container: drawn 72 by 144, 16.4 pt
+	 * left of its place top to bottom, 9.2 pt above it bottom to top).</p>
+	 *
+	 * @param in the insets with the stroke's half, l t r b, or null for Word's defaults
+	 * @return the element the text goes in: the container where it isn't turned, else the turned container in it
+	 * @since 17.3.7 (CR-086 phase 3)
+	 */
+	static Element turnedText(Document doc, Element container, double w, double h, double[] in) {
+		if (container == null || !container.hasAttribute("reference-orientation")) return container;
+		double[] i = in == null ? DEFAULT_INSET : in;
+		if (w > 0 && w <= i[0] + i[2]) {
+			double scale = w / (i[0] + i[2]);
+			i = new double[] { i[0] * scale, i[1], i[2] * scale, i[3] };
+		}
+		Element text = doc.createElementNS(XSL_FO, "fo:block-container");
+		for (String a : new String[] { "reference-orientation", "inline-progression-dimension", "block-progression-dimension" }) {
+			if (container.hasAttribute(a)) text.setAttribute(a, container.getAttribute(a));
+			container.removeAttribute(a);
+		}
+		text.setAttribute("start-indent", "0pt");
+		text.setAttribute("end-indent", "0pt");
+		/* placed at the inset by an unturned container round it: the turned container's own start-indent would be its
+		 * text's too, inherited, and along the line in the turned frame (vs42: 8.2 pt down the box) */
+		Element place = doc.createElementNS(XSL_FO, "fo:block-container");
+		place.setAttribute("start-indent", pt(Math.max(0, i[0])));
+		place.setAttribute("end-indent", "0pt");
+		place.appendChild(text);
+		// the box as a level one's (createContainer)
+		if (w > i[2]) container.setAttribute("width", pt(w - i[2]));
+		if (h > i[1] + i[3]) container.setAttribute("height", pt(h - i[1] - i[3]));
+		if (i[1] > 0) container.setAttribute("padding-top", pt(i[1]));
+		if (i[2] > 0) container.setAttribute("padding-right", pt(i[2]));
+		if (i[3] > 0) container.setAttribute("padding-bottom", pt(i[3]));
+		container.setAttribute("start-indent", pt(Math.max(0, i[0])));
+		container.setAttribute("end-indent", "0pt");
+		container.appendChild(place);
+		return text;
 	}
 
 	/** Word's wrapping styles, as the fixups know them. */

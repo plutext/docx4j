@@ -843,3 +843,40 @@ vs34c-paths	1	vs34-30	a shapetype of only o:spt 5 (no path), the shape with none
 vs34d-paths	1	vs34-31	neither path nor type (Word draws nothing? CR-083 D6)	0	0	0	0										
 vs34e-paths	1	vs34-32	adj on the shape over its shapetype's (the apex moved from 10800 to 2700)	1	1	0	0	0.00 0.00 144.00 72.00	0.00 0.00 144.00 72.00	1.0	1	1		9DC3E6	1F4E79	(1.0, 1.0)	
 vs34f-paths	1	vs34-33	two shapetypes of one id: the first a triangle, the second a rectangle (CR-083: the last)	1	1	0	0	0.00 0.00 144.00 72.00	0.00 0.00 144.00 72.00	1.0	1	0		9DC3E6	1F4E79	(1.0, 1.0)	
+vs40-shadows	1	vs40-01	v:shape type 1 (built-in rectangle), no text box, with a shadow	2	2	0	0	0.00 0.00 148.00 76.00	0.00 0.00 148.00 76.00	2.0	1	0		808080 9DC3E6	1F4E79 808080	(1.0, 1.0)	
+vs40-shadows	2	vs40-02	v:shape type 202, no text box, with a shadow	2	2	0	0	0.00 0.00 148.00 76.00	0.00 0.00 148.00 76.00	2.0	1	0		808080 9DC3E6	1F4E79 808080	(1.0, 1.0)	
+vs40-shadows	3	vs40-03	v:shape with its own rectangle path, no type, no text box, with a shadow	2	2	0	0	0.00 0.00 148.00 76.00	0.00 0.00 148.00 76.00	2.0	1	0		808080 9DC3E6	1F4E79 808080	(1.0, 1.0)	
+vs40-shadows	4	vs40-04	v:rect, no text box, a 2 pt stroke, with a shadow (vs15-02 at 2 pt)	2	2	0	0	0.00 0.00 148.00 76.00	0.00 0.00 148.00 76.00	2.0	1	0		808080 9DC3E6	1F4E79 808080	(1.0, 1.0)	
+vs40-shadows	5	vs40-05	v:rect with a text box, with a shadow	2	2	0	0	0.00 0.00 148.00 76.00	0.00 0.00 148.00 76.00	2.0	1	0		808080 9DC3E6	1F4E79 808080	(1.0, 1.0)	8.23 10.26 17.77 23.35
+vs40-shadows	6	vs40-06	v:roundrect with a text box, with a shadow	2	2	0	0	0.00 0.00 148.00 76.00	0.00 0.00 148.00 76.00	2.0	1	1		808080 9DC3E6	1F4E79 808080	(1.0, 1.0)	12.07 14.34 21.61 27.43
+vs40-shadows	7	vs40-07	v:oval, no text box, with a shadow	2	2	0	0	0.00 0.00 148.00 76.00	0.00 0.00 148.00 76.00	2.0	1	1		808080 9DC3E6	1F4E79 808080	(1.0, 1.0)	
+vs40-shadows	8	vs40-08	v:shape type 202 with a text box, with a shadow (vs16-15 again)	2	2	0	0	0.00 0.00 148.00 76.00	0.00 0.00 148.00 76.00	2.0	1	0		808080 9DC3E6	1F4E79 808080	(1.0, 1.0)	8.23 10.26 17.77 23.35
+vs40-shadows	9	vs40-09	"v:shape type 202 with a text box, filled=""f"", with a shadow"	0	2	0	0		0.00 0.00 148.00 76.00	2.0	1	0			1F4E79 808080	(1.0, 1.0)	8.23 10.26 17.77 23.35
+vs40-shadows	10	vs40-10	"v:shape type 202 with a text box, stroked=""f"", with a shadow"	2	0	0	0	0.00 0.00 148.00 76.00						808080 9DC3E6		(1.0, 1.0)	7.27 9.54 16.81 22.63
+vs41-inline-frames	1	vs41-01	an inline picture, no stroke (its line, for the others)	0	0	0	1										
+vs41-inline-frames	2	vs41-02	an inline picture, stroked red 3 pt	0	0	0	1										
+vs41-inline-frames	3	vs41-03	an inline picture, stroked red 3 pt, dashed	0	0	0	1										
+vs41-inline-frames	4	vs41-04	an inline picture, stroked red 8 pt (room in the line?)	0	0	0	1										
+vs41-inline-frames	5	vs41-05	"an inline picture, stroked=""t"" alone (black 0.75 pt)"	0	0	0	1										
+vs41-inline-frames	6	vs41-06	an inline picture, stroked red 3 pt, dotted	0	0	0	1										
+vs42-vertical	1	vs42-01	vertical text box (spt 202), filled and stroked 2pt	1	1	0	0	0.00 0.00 144.00 72.00	0.00 0.00 144.00 72.00	2.0	1	0		9DC3E6	1F4E79	(1.0, 1.0)	
+vs42-vertical	2	vs42-02	vertical text box, bottom to top	1	1	0	0	0.00 0.00 144.00 72.00	0.00 0.00 144.00 72.00	2.0	1	0		9DC3E6	1F4E79	(1.0, 1.0)	
+vs42-vertical	3	vs42-03	vertical text box, a gradient fill (its direction shows a turn)	1	1	0	0	0.00 0.00 144.00 72.00	0.00 0.00 144.00 72.00	2.0	1	0		P14	1F4E79	(1.0, 1.0)	
+vs42-vertical	4	vs42-04	vertical text box, a gradient fill, bottom to top	1	1	0	0	0.00 0.00 144.00 72.00	0.00 0.00 144.00 72.00	2.0	1	0		P18	1F4E79	(1.0, 1.0)	
+vs42-vertical	5	vs42-05	vertical text box, a dashed stroke	1	1	0	0	0.00 0.00 144.00 72.00	0.00 0.00 144.00 72.00	2.0	0	0	8 6	9DC3E6	1F4E79	(1.0, 1.0)	
+vs42-vertical	6	vs42-06	vertical text box in a v:roundrect, 100 by 144 (taller than wide)	1	1	0	0	0.00 0.00 100.00 144.00	0.00 0.00 100.00 144.00	2.0	1	1		9DC3E6	1F4E79	(1.0, 1.0)	
+vs42-vertical	7	vs42-07	vertical text box with a shadow	2	2	0	0	0.00 0.00 148.00 76.00	0.00 0.00 148.00 76.00	2.0	1	0		808080 9DC3E6	1F4E79 808080	(1.0, 1.0)	
+vs42-vertical	8	vs42-08	vertical text box turned 30 (rotation:30)	1	1	0	0	-8.35 -31.18 152.35 103.18	-8.35 -31.18 152.35 103.18	2.0	1	0		9DC3E6	1F4E79	(1.0, 1.0)	
+vs43-shadow-weights	1	vs43-01	v:rect filled, a 0.75 pt stroke, with a shadow	2	1	0	0	0.00 0.00 148.00 76.00	0.00 0.00 144.00 72.00	0.75	1	0		808080 9DC3E6	1F4E79	(1.0, 1.0)	
+vs43-shadow-weights	2	vs43-02	v:rect filled, a 1 pt stroke, with a shadow	2	1	0	0	0.00 0.00 148.00 76.00	0.00 0.00 144.00 72.00	1.0	1	0		808080 9DC3E6	1F4E79	(1.0, 1.0)	
+vs43-shadow-weights	3	vs43-03	v:rect filled, a 1.25 pt stroke, with a shadow	2	1	0	0	0.00 0.00 148.00 76.00	0.00 0.00 144.00 72.00	1.25	1	0		808080 9DC3E6	1F4E79	(1.0, 1.0)	
+vs43-shadow-weights	4	vs43-04	v:rect filled, a 1.5 pt stroke, with a shadow	2	2	0	0	0.00 0.00 148.00 76.00	0.00 0.00 148.00 76.00	1.5	1	0		808080 9DC3E6	1F4E79 808080	(1.0, 1.0)	
+vs43-shadow-weights	5	vs43-05	v:rect filled, a 1.75 pt stroke, with a shadow	2	2	0	0	0.00 0.00 148.00 76.00	0.00 0.00 148.00 76.00	1.75	1	0		808080 9DC3E6	1F4E79 808080	(1.0, 1.0)	
+vs43-shadow-weights	6	vs43-06	v:rect filled, a 2.25 pt stroke, with a shadow	2	2	0	0	0.00 0.00 148.00 76.00	0.00 0.00 148.00 76.00	2.25	1	0		808080 9DC3E6	1F4E79 808080	(1.0, 1.0)	
+vs43-shadow-weights	7	vs43-07	v:rect filled, a 3 pt stroke, with a shadow	2	2	0	0	0.00 0.00 148.00 76.00	0.00 0.00 148.00 76.00	3.0	1	0		808080 9DC3E6	1F4E79 808080	(1.0, 1.0)	
+vs43-shadow-weights	8	vs43-08	v:oval filled, a 1.5 pt stroke, with a shadow	2	2	0	0	0.00 0.00 148.00 76.00	0.00 0.00 148.00 76.00	1.5	1	1		808080 9DC3E6	1F4E79 808080	(1.0, 1.0)	
+vs44-picture-borders	1	vs44-01	an inline picture, Word 2003's border: w10:border* single 24 (3 pt?), red	12	0	0	1	-74.83 -78.91 2.95 -1.13						FF0000		(1.0, 1.0)	
+vs44-picture-borders	2	vs44-02	an inline picture, w10:bordertop alone, red	1	0	0	1	-74.83 -112.99 -2.81 -110.11						FF0000		(1.0, 1.0)	
+vs44-picture-borders	3	vs44-03	an inline picture, w10:border* single 8, no colour	12	0	0	1	-74.83 -96.19 -0.89 -22.25						000000		(1.0, 1.0)	
+vs44-picture-borders	4	vs44-04	a positioned picture, w10:border* single 24, red	0	0	0	1										
+vs44-picture-borders	5	vs44-05	a positioned picture, w10:border* single 24, red, and stroked blue 3 pt	0	1	0	1		-1.68 -1.68 101.44 101.44	3.0	1	0			0000FF	(1.0, 1.0)	

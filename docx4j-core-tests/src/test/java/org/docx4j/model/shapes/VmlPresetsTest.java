@@ -175,4 +175,41 @@ public class VmlPresetsTest {
 		}
 		return null;
 	}
+
+	/**
+	 * CR-086 phase 3: a v:roundrect's text rectangle is 1 - cos 45 of its radius in (Office's spt 2's), a v:oval's the
+	 * square inscribed (spt 3's), a v:rect's the box: read, by the FO, in the box less the text's insets (vs16-12, -13).
+	 */
+	@Test
+	public void aRoundedRectanglesAndAnOvalsTextRectangle() throws Exception {
+		// 127.6 by 62.8: vs16-12's box, 144 by 72 less 8.2 and 4.6 a side; arcsize .3 of 62.8 is 18.84, its 0.2929 5.52
+		Rectangle2D t = resolve("<v:roundrect arcsize=\".3\"/>").outlines(127.6, 62.8).getTextRectangle();
+		assertEquals(5.52, t.getMinX(), 0.01);
+		assertEquals(5.52, t.getMinY(), 0.01);
+		assertEquals(127.6 - 5.52, t.getMaxX(), 0.01);
+		assertEquals(62.8 - 5.52, t.getMaxY(), 0.01);
+		// 127.6 by 90.8, vs16-13's: 0.1464 of each side
+		t = resolve("<v:oval/>").outlines(127.6, 90.8).getTextRectangle();
+		assertEquals(18.69, t.getMinX(), 0.01);
+		assertEquals(13.30, t.getMinY(), 0.01);
+		t = resolve("<v:rect/>").outlines(100, 50).getTextRectangle();
+		assertEquals(new Rectangle2D.Double(0, 0, 100, 50), t);
+	}
+
+	/**
+	 * CR-086 phase 3: pixelLineWidth, pixelWidth and pixelHeight are Word's 1/300 inch: the picture shapetype's path
+	 * (spt 75) round a 100pt picture with a 3pt line runs from -1.68 to 101.44, as Word strokes the frame (vs16-17)
+	 */
+	@Test
+	public void aPicturesPathIsOutByWordsPixels() throws Exception {
+		VmlShapes.Resolved r = resolve("<v:shape style=\"width:100pt;height:100pt\" type=\"#_x0000_t75\" stroked=\"t\" strokeweight=\"3pt\"/>");
+		Rectangle2D b = r.outlines(100, 100).getOutlines().get(0).getPath().getBounds2D();
+		assertEquals(-1.68, b.getMinX(), 0.005);
+		assertEquals(-1.68, b.getMinY(), 0.005);
+		assertEquals(101.44, b.getMaxX(), 0.005);
+		assertEquals(101.44, b.getMaxY(), 0.005);
+		// unstroked, the box
+		b = resolve("<v:shape style=\"width:100pt;height:100pt\" type=\"#_x0000_t75\"/>").outlines(100, 100).getOutlines().get(0).getPath().getBounds2D();
+		assertEquals(new Rectangle2D.Double(0, 0, 100, 100), b);
+	}
 }

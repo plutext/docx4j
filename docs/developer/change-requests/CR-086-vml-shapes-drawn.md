@@ -4,7 +4,7 @@ Copyright 2026, Plutext Pty Ltd. / This file is part of docx4j.
 
 Status: ACCEPTED 2026-11-16 (Jason: "CR-086 (VML) D1 to D12 As recommended"): D1 to D12 as recommended (§8); D13 (phase
 1's finding) decided as recommended 2026-11-16 (Jason: "D13 as recommended"). Phase 0 done 2026-11-16 (the survey's VML pass (c) in for 92% of the catalogue); phase 1 done
-2026-11-16; phase 2 done 2026-11-16.
+2026-11-16; phase 2 done 2026-11-16; phase 3 done 2026-11-16.
 Proposed 2026-11-16, drafted on Jason's word ("draft the VML CR"). It is the "later CR" that CR-080 D6 called
 for (decided 2026-11-10: "a later CR, once the load survey's counts (queued) are in"); the counts are in (§4). Read
 against docx4j 4a1d3cc04 (VERSION_17_3_7), the load survey of 2026-11-11 (3,242,806 documents) and the specifications
@@ -441,6 +441,76 @@ oracle.
   - **Gate:** the text-box probes' glyphs within 0.5 pt of Word's (CR-080 phase 2's text gate); a fidelity gate,
     movers read: this phase changes every VML text box's border and gives it a fill, so movers are expected, and each
     is read against Word's page (a white box hiding body text is the known risk, §7).
+  - **As built** (2026-11-16, Jason: "do CR-086 phase 3"; findings section 11, which corrects section 3 on two points).
+    Text boxes: `FOPictWriterAbstract.textBoxNode` draws the element's shape under its text
+    (`FOShapes.addVmlTextBoxShape`: phase 2's `ShapeRenderer.drawVml`, its fill, stroke, dash, gradient and shadow), first
+    in the container as a DrawingML text box's is, where `setBorders` gave FOP's default border and no fill (the legacy
+    routes without WordLayoutFixups keep their debugging border); a box whose text runs down it (`layout-flow:vertical`)
+    is unturned, with the drawing, its text turned in a container of its own placed at the inset
+    (`FOTextBoxes.turnedText`; cr086-phase3a, below). The text is laid out in the element's text rectangle read in the box less its insets
+    (`FOShapes.vmlTextInsets`; findings 11.2): `VmlPresets` gives `v:roundrect` (1 - cos 45 of the radius) and `v:oval`
+    (the inscribed square) theirs, and a shapetype's `textboxrect` now counts too. The XSLT routes a text box in any
+    element to the text box route, as the visitor does (`v:roundrect`'s and `v:oval`'s were lost). Pictures:
+    `XsltFOFunctions.anchorVmlPicture` takes the `w:pict` (the XSLT's `createVmlPicture` a second iterator over it) and
+    draws the frame where the shape is stroked (`ShapeRenderer.drawVmlFrame`: the stroke of the picture shapetype's path,
+    no fill, no shadow), over a positioned picture in its container; a picture in its line has no frame, but its borders
+    in Word 2003's form (`w10:border*`) as the graphic's FO border (`FOShapes.inlineBorders`; cr086-phase3a and -3b,
+    below). `VmlGeometry`'s pixel is Word's 1/300 inch (only spt 75 uses one). Rules:
+    `FOShapes.vmlRule` (from `vmlWordArt`, which both routes call, so the XSLT's drawable `xsl:when` no longer excludes
+    `o:hr`; one with `v:imagedata` stays a picture): a block of its own in its paragraph, `o:hrpct` of the column, aligned
+    by `o:hralign`, drawn by `ShapeRenderer.drawVmlRule` (the rectangle's fill and stroke, Word's bevel where `o:hrstd`
+    and not `o:hrnoshade`, its size in Word's pixels); `WordLayoutFixups.ruleLines` moves it down its line by the
+    paragraph's leading and by its stroke's half (`baseline-shift`), Word putting a rule's line's leading above it.
+    Tests: chart-render `VmlShapeRendererTest` with vs16 and vs17 (670 probes, 17 files; vs16-15's shadow and three
+    rules' bevels named, vs17-13 not compared: findings 11.3), `docx4jsPdfsPaintWhereWordsDo` (vs17 left to
+    `CR-086-notes/rule_lines.py`, the rule's place against the lines either side); core `VmlPresetsTest` (the text
+    rectangles, the pixel), `VmlGeometryTest` (the pixel's named values); export-fo-tests `VmlShapeFoTest` (both routes:
+    the drawing under the text and no border, the text rectangles, a vertical box, the frame positioned and inline, the
+    rules' width, alignment, bevel and line).
+    Gate: the text-box probes' glyphs (vs16-01 to -15, vs11-26) within 0.35 pt of Word's by both routes; the picture
+    frames (vs16-16 to -20) Word's to 0.01 pt; the rules (`rule_lines.py`) 13 of 14 within 0.5 pt, vs17-13 (in a cell)
+    1.7 pt (findings 11.3); phase 2's PDF gate unchanged (633 probes, 0 off). Fidelity gate b512 (HEAD 3b83aea9c plus
+    this, r91) against b511: 15 movers (4 up, 11 down), each read against Word's page. Two have words that moved, all
+    but 14 of 554 nearer Word's: 6614 (400 words up 1 pt, FOP's default top border gone; 386 nearer) and 4991 (154, its
+    callouts' text in their text rectangle; all nearer, +19). The other 13 have no word moved: the harness reads their
+    lines otherwise because a text box's stroke is now one path, as Word's PDF draws it, where FOP's four border strokes
+    were thin vertical rules its line reader splits at; their line counts came to Word's (174: 1,620 to Word's 1,141;
+    11783: 363 to 289 against 275; 7046: 999 to 910 against 920), the parity falling where docx4j's own baselines in
+    boxes side by side differ from Word's. Seen as pictures, 11783 and 6614 draw their boxes' fills and frames as Word
+    does; in 11783 a grey box now paints over the foot of a box whose text docx4j sets longer than Word (an overflow it
+    had before, which Word hasn't). Events: `render.shape.vml_shadow` 68 (12147's perspective shadows, D6), `bcov` +7
+    (9454's header arrow, spt 13: its text in the arrow's text rectangle overflows the box, on 7 pages). Regression:
+    core-tests 2,730, chart-render 156 (158 with the two tests the mutants asked for), the FO suite 1,004 (10 in
+    `VmlShapeFoTest`), all pass. 21 mutants, one rule each (the oval's and the roundrect's text rectangles, the 1/300-inch
+    pixel, the text rectangle of the inner box, the text box's drawing, the vertical box turned back, the frame's lack of
+    fill, over the picture, in the positioned container and as an inline border, the bevel's `o:hrstd`, colour and order,
+    the rule in pixels, `o:hrpct` absent, `o:hralign` right, the leading above and the stroke's depth, the XSLT's text box
+    and rule routes, the rule's route), all killed by a failing test; two survived the first run and gained a test each
+    (`VmlShapeRendererTest.aPicturesFrameHasNoFill`, `aRulesBevelIsInWordsOrder`).
+  - **The departures, measured** (2026-11-16, Jason: "let's look in to the 3 'Departures and gaps', the first two with
+    extra probes and the third by rendering to pdf"; findings 11.5). cr086-phase3a (vs40 shadows, vs41 pictures stroked in
+    their line, vs42 text boxes whose text runs down them; 24 probes) and cr086-phase3b (vs43 shadows by line width, vs44
+    pictures with Word 2003's borders; 13), all silent. What they changed:
+    - a filled shape's shadow is stroked too from a 1.5 pt line, every kind alike (`ShapeRenderer.SHADOW_STROKE_FROM`):
+      vs16-15 wasn't the text box, phase 0's shadows were all at 1 pt; its named departure gone;
+    - a stroked picture in its line has no frame and takes no room (vs41): the FO border phase 3 drew is gone; its
+      `w10:border*` borders are drawn, outside it and taking their room, the bottom one on the baseline, in whole 1/300-inch
+      pixels (vs44, `FOShapes.inlineBorders`; a positioned picture's aren't, nor does Word keep them);
+    - a text box whose text runs down it: rendering vs42 found phase 3's drawing wrong (FOP neither turns an absolutely
+      positioned child of a turned block-container nor places it in the unturned frame: drawn 72 by 144, 16.4 pt left of
+      its place), and Word's PDF found its text 7.6 pt right and 4.6 pt up of Word's since 17.2.0. Now the box is unturned
+      and set as a level box, with the drawing, and the text turned in a container placed at the inset
+      (`FOTextBoxes.turnedText`): the 8 boxes Word's to 0.01 pt, every first glyph within 0.33 pt, by both routes.
+    Tests: `VmlShapeRendererTest` 696 probes, 20 files (vs40, vs42, vs43 added; vs16-15 no longer named;
+    `aShadowIsStrokedFrom1Point5`), `VmlShapeFoTest` 11 (the vertical box's structure and insets, no inline frame,
+    `aPictureInItsLineHasWord2003sBorders`). docx4j's PDFs of vs43 and vs44: the shadows' fills and strokes as Word's, the
+    inline borders within 0.1 pt of Word's against the baseline. Gate b513 (b512's tree plus these, r91) against b511: the
+    same 15 movers and scores as b512, read there; against b512, 0 movers, one document changed under the threshold
+    (16_es-CO_tbl_1139, its vertical box's text nearer Word's: the largest line offset 7.12 to 0.29 pt in real2). The
+    corpora's other vertical VML boxes (68, 3117, 6416) and shadows (2570, 12147's perspective ones) didn't change a line.
+    Regression: core-tests 2,730, chart-render 159, the FO suite 1,006, all pass. Mutants: 26 (the 21 less the inline
+    border, the vertical turn back replaced by the turned text's container, its inset place and indent, the shadow's
+    stroke and its cut-off, the inline `w10` borders and their width in pixels), all killed by a failing test.
 - **Phase 4, groups** (D18's remainder).
   - A `v:group`'s shapes drawn into one drawing in the group's frame, turn and flip composed as phase 0 measures; its
     text boxes and WordArt and pictures as `FOShapes.vmlGroup` places them; `render.shape.vml` retired (D6).

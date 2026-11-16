@@ -173,7 +173,8 @@ public class VmlGeometryTest {
 				"val emuWidth2", "val pixelLineWidth", "val hasfill", "val lineDrawn");
 		VmlGeometry.Definition d = new VmlGeometry.Definition().coordsize("200,100").coordorigin("100,50").paint(false, true, 0.75);
 		long[] f = VmlGeometry.formulas(eqns, new Integer[0], new VmlGeometry.Space(d, 72, 36));
-		assertArrayEquals(new long[] { 200, 100, 200, 100, 96, 457200, 1, 0, 1 }, f);
+		// the pixels Word's 1/300 inch (CR-086 phase 3, vs16-17): 72pt is 300, a 0.75pt line 3 (at 96 an inch, 96 and 1)
+		assertArrayEquals(new long[] { 200, 100, 200, 100, 300, 457200, 3, 0, 1 }, f);
 	}
 
 	@Test

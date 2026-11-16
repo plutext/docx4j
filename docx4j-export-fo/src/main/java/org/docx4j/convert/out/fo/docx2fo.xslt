@@ -654,8 +654,10 @@
 
 		  	<!--  an absolutely positioned VML picture is placed as Word places it,
 		  	      instead of taking a line at the end of its paragraph (17.1.0) -->
+		  	<!--  its frame drawn where its shape is stroked (17.3.7, CR-086 phase 3) -->
 		  	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createVmlPicture(
 		  	$conversionContext,
+  			$wpict,
   			$wpict,
   			string(./v:shape/@style),
   			string(./v:shape/w10:wrap/@type))" />
@@ -665,10 +667,11 @@
 		  	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createVmlWordArt(
 		  	$conversionContext, .)" />
 		</xsl:when>
-		<xsl:when test="./v:shape/v:textbox">
-			<!--  from 3.0.1 -->
+		<xsl:when test="(./v:shape | ./v:rect | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)/v:textbox">
+			<!--  a text box (from 3.0.1): in any VML element, as the visitor takes it (17.3.7, CR-086 phase 3: a
+			      v:roundrect's and a v:oval's were lost); its shape drawn under its text -->
 			<xsl:variable name="childResults">
-				<xsl:apply-templates  select="./v:shape/v:textbox/w:txbxContent/*" /> 
+				<xsl:apply-templates  select="((./v:shape | ./v:rect | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)/v:textbox)[1]/w:txbxContent/*" />
 			</xsl:variable>
 	
 			<xsl:variable name="currentNode" select="." />  			
@@ -678,21 +681,9 @@
 		  		$conversionContext,$currentNode, $childResults)"/>	  		
 			
 		</xsl:when>
-		<xsl:when test="./v:rect/v:textbox">
-			<!--  from 3.0.1 -->
-			<xsl:variable name="childResults">
-				<xsl:apply-templates  select="./v:rect/v:textbox/w:txbxContent/*" /> 
-			</xsl:variable>
-	
-			<xsl:variable name="currentNode" select="." />  			
-	
-			<!--  Create the XSL FO table in Java -->
-		  	<xsl:copy-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.toNode(
-		  		$conversionContext,$currentNode, $childResults)"/>	  		
-			
-		</xsl:when>
-		<xsl:when test="(./v:shape | ./v:rect[not(@o:hr='t' or @o:hr='true')] | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)[not(v:textbox) and not(v:imagedata)]">
-			<!--  a VML shape drawn: a preset element or a v:shape, with no picture and no text box (17.3.7, CR-086 phase 2) -->
+		<xsl:when test="(./v:shape | ./v:rect | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)[not(v:textbox) and not(v:imagedata)]">
+			<!--  a VML shape drawn: a preset element or a v:shape, with no picture and no text box (17.3.7, CR-086 phase 2);
+			      a horizontal rule (o:hr) too (phase 3) -->
 		  	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createVmlShape(
 		  	$conversionContext, .)" />
 		</xsl:when>
@@ -723,6 +714,7 @@
 		  	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createVmlPicture(
 		  	$conversionContext,
   			$wobject,
+  			$wobject,
   			string(./v:shape/@style),
   			string(./v:shape/w10:wrap/@type))" />
 		</xsl:when>
@@ -731,8 +723,8 @@
 		  	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createVmlWordArt(
 		  	$conversionContext, .)" />
 		</xsl:when>
-		<xsl:when test="(./v:shape | ./v:rect[not(@o:hr='t' or @o:hr='true')] | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)[not(v:textbox) and not(v:imagedata)]">
-			<!--  a VML shape drawn, as in a w:pict (17.3.7, CR-086 phase 2) -->
+		<xsl:when test="(./v:shape | ./v:rect | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)[not(v:textbox) and not(v:imagedata)]">
+			<!--  a VML shape drawn, as in a w:pict (17.3.7, CR-086 phase 2); a horizontal rule too (phase 3) -->
 		  	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createVmlShape(
 		  	$conversionContext, .)" />
 		</xsl:when>

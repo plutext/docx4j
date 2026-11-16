@@ -158,7 +158,7 @@ final class FOShapes {
 	 * isn't written again (D17).
 	 *
 	 * Any other VML shape, a preset element or a {@code v:shape}, that isn't a picture, a text box, a horizontal rule or a
-	 * group, is drawn by {@link #vmlShape} (CR-086 phase 2).
+	 * group, is drawn by {@link #vmlShape} (CR-086 phase 2); a horizontal rule by {@link #vmlRule} (phase 3).
 	 *
 	 * @param pict the w:pict or w:object, as JAXB
 	 * @return the fragment, empty where Word draws nothing (its geometry has no text path); null where the shape isn't
@@ -177,6 +177,8 @@ final class FOShapes {
 		}
 		if (element == null) return null;
 		Part part0 = context.getCurrentPart();
+		// a horizontal rule (CR-086 D5, phase 3); one Word draws as a picture (v:imagedata) is the picture route's
+		if (isVmlRule(element) && !hasImageData(element)) return vmlRule(context, element);
 		if (!(element instanceof org.docx4j.vml.CTShape)) {
 			return vmlShape(context, org.docx4j.model.shapes.VmlShapes.resolve(element, root(part0), context.getVmlShapetypes()));
 		}
@@ -329,8 +331,265 @@ final class FOShapes {
 		}
 	}
 
+	// ------------------------------------------------------------------ a text box's shape, a picture's frame, a rule (CR-086 phase 3)
+
+	/** The VML element read with its shapetype (the part's, else Word's built-in), for the part being converted */
+	static org.docx4j.model.shapes.VmlShapes.Resolved resolve(AbstractWmlConversionContext context, org.docx4j.vml.VmlShapeElements e) {
+		if (e == null || context == null) return null;
+		try {
+			return org.docx4j.model.shapes.VmlShapes.resolve(e, root(context.getCurrentPart()), context.getVmlShapetypes());
+		} catch (RuntimeException x) {
+			log.warn("render.shape.bad_geometry: a VML shape couldn't be read: " + x, x);
+			return null;
+		}
+	}
+
+	/**
+	 * A VML text box's insets with its element's text rectangle (CR-086 phase 3): Word lays the text out in the
+	 * geometry's text rectangle ({@code textboxrect}: a {@code v:roundrect}'s 1 - cos 45 of its radius in, a
+	 * {@code v:oval}'s inscribed square, a shapetype's own), taken of the box less the insets (the inset and half the
+	 * stroke) at that box's size, and the insets outside it: vs16-12, a {@code v:roundrect} of arcsize .3, 144 by 72 pt,
+	 * its text 5.52 pt further in than a rectangle's (its radius on the 127.6 by 62.8 pt inside, 18.84 pt, not the box's
+	 * 21.6); vs16-13, a {@code v:oval} 144 by 100 pt, 18.72 pt; vs11-26, a shape's {@code textboxrect} from the middle,
+	 * the text at 72.0 of 144 pt, not at 72 + the inset.
+	 *
+	 * @param in the insets with the stroke's half, l t r b
+	 * @return the insets with the text rectangle's, or {@code in} where it is the box or there is no room
+	 */
+	static double[] vmlTextInsets(org.docx4j.model.shapes.VmlShapes.Resolved r, double[] in, double w, double h) {
+		if (r == null || in == null) return in;
+		double iw = w - in[0] - in[2], ih = h - in[1] - in[3];
+		if (!(iw > 0) || !(ih > 0)) return in;
+		try {
+			ShapeOutlines o = r.outlines(iw, ih);
+			if (o.getProblem() != null || o.getTextRectangle() == null) return in;
+			Rectangle2D t = o.getTextRectangle();
+			double[] add = { t.getMinX(), t.getMinY(), iw - t.getMaxX(), ih - t.getMaxY() };
+			double[] out = in.clone();
+			boolean any = false;
+			for (int i = 0; i < 4; i++) {
+				double a = Math.max(0, Math.min(add[i], i % 2 == 0 ? iw : ih));
+				if (a > 1e-6) any = true;
+				out[i] += a;
+			}
+			return any ? out : in;
+		} catch (RuntimeException x) {
+			return in;
+		}
+	}
+
+	/**
+	 * A VML text box's shape drawn under its text (CR-086 D4, phase 3), in place of the solid border FOP's defaults
+	 * drew: its element's geometry ({@code v:rect}, {@code v:roundrect}'s corners, {@code v:oval}, a shapetype's path) and
+	 * its paint (white and black 0.75 pt by default, a {@code v:fill}, a {@code v:stroke}'s dash, a shadow), as any VML
+	 * shape is drawn ({@link ShapeRenderer#drawVml}; vs16-01 to -15), turned and flipped as its style says, its text
+	 * level. Its gaps are logged, a code each (D6).
+	 *
+	 * <p>A text box whose text runs down it is turned inside its unturned container ({@link FOTextBoxes#turnedText}), so
+	 * the drawing is in the box's own frame.</p>
+	 *
+	 * @param container the text box's container ({@link FOTextBoxes#createVmlContainer}), unturned, its drawing inserted
+	 *        first
+	 * @param props the shape's style
+	 * @return whether a drawing was added
+	 */
+	static boolean addVmlTextBoxShape(AbstractWmlConversionContext context, Document doc, Element container,
+			org.docx4j.model.shapes.VmlShapes.Resolved r, java.util.Map<String, String> props) {
+		if (r == null || container == null || props == null) return false;
+		try {
+			double w = FOTextBoxes.pts(props.get("width"), 0), h = FOTextBoxes.pts(props.get("height"), 0);
+			if (!(w > 0) || !(h > 0)) return false;
+			String flip = props.getOrDefault("flip", "").toLowerCase(Locale.ROOT);
+			final Part host = context.getCurrentPart();
+			ShapeRenderer.Drawn drawn = ShapeRenderer.drawVml(r, ThemeColors.of(context.getWmlPackage()), w, h, rotation(props.get("rotation")),
+					flip.contains("x"), flip.contains("y"), relId -> picture(host, relId));
+			for (String code : drawn.getProblems()) {
+				String detail = code.equals(drawn.getOutlines().getProblem()) ? drawn.getOutlines().getDetail() : null;
+				log.warn(code + ": a VML text box's shape (" + r.getElement().getClass().getSimpleName() + ")"
+						+ (detail == null ? "" : ", " + detail) + " (CR-086 D6)");
+			}
+			if (drawn.isEmpty()) return false;
+			addDrawing(doc, container, drawn, 0, 0);
+			return true;
+		} catch (RuntimeException | OutOfMemoryError e) {
+			log.warn("render.shape.bad_geometry: a VML text box's shape couldn't be drawn: " + e, e);
+			return false;
+		}
+	}
+
+	/**
+	 * A VML picture's frame (CR-086 phase 3), where its shape is stroked ({@link ShapeRenderer#drawVmlFrame}); null where
+	 * it has none or it can't be drawn.
+	 *
+	 * @param pict the w:pict or w:object holding the picture
+	 */
+	static ShapeRenderer.Drawn vmlPictureFrame(AbstractWmlConversionContext context, org.docx4j.wml.CTPictureBase pict) {
+		if (pict == null || context == null) return null;
+		org.docx4j.vml.VmlShapeElements e = null;
+		for (Object o : pict.getAnyAndAny()) {
+			Object u = org.docx4j.XmlUtils.unwrap(o);
+			if (u instanceof org.docx4j.vml.VmlShapeElements && !(u instanceof org.docx4j.vml.CTShapetype)) {
+				e = (org.docx4j.vml.VmlShapeElements) u;
+				break;
+			}
+		}
+		if (!(e instanceof org.docx4j.vml.CTShape)) return null;
+		org.docx4j.model.shapes.VmlShapes.Resolved r = resolve(context, e);
+		if (r == null || !r.has(org.docx4j.vml.CTImageData.class) || !r.isStroked()) return null;
+		try {
+			java.util.Map<String, String> props = FOTextBoxes.parseStyle(r.getStyle());
+			double w = FOTextBoxes.pts(props.get("width"), 0), h = FOTextBoxes.pts(props.get("height"), 0);
+			if (!(w > 0) || !(h > 0)) return null;
+			ShapeRenderer.Drawn drawn = ShapeRenderer.drawVmlFrame(r, ThemeColors.of(context.getWmlPackage()), w, h);
+			for (String code : drawn.getProblems()) log.warn(code + ": a VML picture's frame (CR-086 D6)");
+			return drawn.isEmpty() ? null : drawn;
+		} catch (RuntimeException | OutOfMemoryError x) {
+			log.warn("render.shape.bad_geometry: a VML picture's frame couldn't be drawn: " + x, x);
+			return null;
+		}
+	}
+
+	/**
+	 * The frame as an absolutely positioned block-container at its bounds in a container whose content rectangle is the
+	 * picture's box, after the picture, so FOP paints it over the picture as Word does (vs16-17: the picture, then its
+	 * stroke)
+	 */
+	static void appendFrame(Document doc, Element container, ShapeRenderer.Drawn frame) {
+		addDrawing(doc, container, frame, 0, 0);
+		Element abs = (Element) container.getFirstChild();
+		container.removeChild(abs);
+		container.appendChild(abs);
+	}
+
+	/**
+	 * A picture's borders in its line as Word 2003 wrote them ({@code w10:bordertop}, {@code -left}, {@code -bottom},
+	 * {@code -right}, coloured by {@code o:bordertopcolor} and the like), as the graphic's FO border: Word draws them
+	 * outside the picture, taking their room in the line, the bottom one on the baseline (cr086-phase3b's vs44-01: the
+	 * picture 2.88 pt right of an unbordered one's, the text after it 5.76 pt), each side alone (vs44-02); their width the
+	 * {@code width}'s eighths of a point in whole pixels of 1/300 inch (24 drawn 2.88 pt, 8 drawn 0.96 pt: vs44-01, -03);
+	 * their colour the side's, else ({@code this} or none) the shape's line colour, black by default (vs44-03). A
+	 * positioned picture's Word draws none (vs44-04, -05; Word drops them on its save), nor a stroked picture's frame in
+	 * its line (vs41). Only {@code single} is measured; {@code double}, {@code dot} and the dashes are FO's own.
+	 */
+	static void inlineBorders(AbstractWmlConversionContext context, org.docx4j.wml.CTPictureBase pict, Element graphic) {
+		if (graphic == null || pict == null) return;
+		org.docx4j.vml.CTShape shape = null;
+		for (Object o : pict.getAnyAndAny()) {
+			Object u = org.docx4j.XmlUtils.unwrap(o);
+			if (u instanceof org.docx4j.vml.CTShape) {
+				shape = (org.docx4j.vml.CTShape) u;
+				break;
+			}
+		}
+		if (shape == null) return;
+		String line = org.docx4j.model.shapes.VmlColours.rgb(shape.getStrokecolor());
+		for (jakarta.xml.bind.JAXBElement<?> j : shape.getEGShapeElements()) {
+			if (!(j.getValue() instanceof org.docx4j.vml.wordprocessingDrawing.CTBorder)) continue;
+			org.docx4j.vml.wordprocessingDrawing.CTBorder b = (org.docx4j.vml.wordprocessingDrawing.CTBorder) j.getValue();
+			String side = j.getName().getLocalPart().replace("border", "");
+			if (!("top".equals(side) || "left".equals(side) || "bottom".equals(side) || "right".equals(side))) continue;
+			if (b.getType() == null || b.getType() == org.docx4j.vml.wordprocessingDrawing.STBorderType.NONE) continue;
+			if (b.getWidth() == null || b.getWidth().signum() <= 0 || b.getWidth().bitLength() > 31) continue;
+			double px = Math.max(1, Math.floor(b.getWidth().intValue() / 8.0 * 300 / 72 + 1e-9));
+			String style;
+			switch (b.getType()) {
+				case DOUBLE: style = "double"; break;
+				case DOT: style = "dotted"; break;
+				case DASH: case DOT_DASH: case DASH_DOT_DOT: style = "dashed"; break;
+				default: style = "solid";
+			}
+			String c = null;
+			switch (side) {
+				case "top": c = shape.getBordertopcolor(); break;
+				case "left": c = shape.getBorderleftcolor(); break;
+				case "bottom": c = shape.getBorderbottomcolor(); break;
+				default: c = shape.getBorderrightcolor();
+			}
+			String rgb = c == null || "this".equalsIgnoreCase(c.trim()) ? null : org.docx4j.model.shapes.VmlColours.rgb(c);
+			if (rgb == null) rgb = line == null ? "000000" : line;
+			graphic.setAttribute("border-" + side + "-style", style);
+			graphic.setAttribute("border-" + side + "-width", pt(px * 72 / 300));
+			graphic.setAttribute("border-" + side + "-color", "#" + rgb);
+		}
+	}
+
+	/**
+	 * Whether the VML element is a horizontal rule ({@code o:hr="t"}: Word's Borders and Shading, Horizontal Line), which
+	 * {@link #vmlRule} draws
+	 */
+	static boolean isVmlRule(org.docx4j.vml.VmlShapeElements e) {
+		if (!(e instanceof org.docx4j.vml.VmlAllCoreAttributes)) return false;
+		org.docx4j.vml.officedrawing.STTrueFalse hr = ((org.docx4j.vml.VmlAllCoreAttributes) e).getHr();
+		return hr == org.docx4j.vml.officedrawing.STTrueFalse.T || hr == org.docx4j.vml.officedrawing.STTrueFalse.TRUE;
+	}
+
+	private static boolean hasImageData(org.docx4j.vml.VmlShapeElements e) {
+		for (jakarta.xml.bind.JAXBElement<?> j : e.getEGShapeElements()) {
+			if (j.getValue() instanceof org.docx4j.vml.CTImageData) return true;
+		}
+		return false;
+	}
+
+	private static boolean isTrue(org.docx4j.vml.officedrawing.STTrueFalse v) {
+		return v == org.docx4j.vml.officedrawing.STTrueFalse.T || v == org.docx4j.vml.officedrawing.STTrueFalse.TRUE;
+	}
+
+	/**
+	 * A VML horizontal rule drawn (CR-086 D5, phase 3), as Word lays it out (phase 0 findings section 3, vs17): a line
+	 * of its own in its paragraph, of the paragraph's height, the rule on its baseline (vs17-01, -08, -10: the rule's
+	 * foot at the same place at 1.5, 4 and 10 pt high, the line after unmoved), {@code o:hrpct} tenths of a percent of
+	 * the column wide (absent, 100%; 0, no
+	 * width; the style's {@code width} not read: vs17-07, -14), its style's {@code height} high, aligned by
+	 * {@code o:hralign} (left, center, right; absent, left), drawn by {@link ShapeRenderer#drawVmlRule}. In a table cell
+	 * the rule is still the column's width, aligned in the cell (vs17-13).
+	 *
+	 * @return the fragment; null where the element isn't a rule
+	 */
+	static org.w3c.dom.DocumentFragment vmlRule(AbstractWmlConversionContext context, org.docx4j.vml.VmlShapeElements e) {
+		if (!isVmlRule(e)) return null;
+		org.docx4j.model.shapes.VmlShapes.Resolved r = resolve(context, e);
+		if (r == null) return null;
+		try {
+			org.docx4j.vml.VmlAllCoreAttributes a = (org.docx4j.vml.VmlAllCoreAttributes) e;
+			java.util.Map<String, String> props = FOTextBoxes.parseStyle(a.getStyle());
+			double h = FOTextBoxes.pts(props.get("height"), 0);
+			double col = context.getSections().getCurrentSection().getPageDimensions().getWritableWidthTwips() / 20d;
+			double pct = 1;
+			if (a.getHrpct() != null) pct = Math.max(0, Math.min(1000, a.getHrpct())) / 1000d;
+			double w = col * pct;
+			Document doc = org.docx4j.XmlUtils.neww3cDomDocument();
+			org.w3c.dom.DocumentFragment frag = doc.createDocumentFragment();
+			if (!(h > 0)) return frag;
+			boolean bevel = isTrue(a.getHrstd()) && !isTrue(a.getHrnoshade());
+			// in Word's pixels; a rule of no width one of them (vs17-06)
+			ShapeRenderer.Drawn drawn = ShapeRenderer.drawVmlRule(r, ThemeColors.of(context.getWmlPackage()), w, h, bevel);
+			for (String code : drawn.getProblems()) log.warn(code + ": a VML horizontal rule (CR-086 D6)");
+			Element block = doc.createElementNS(XSL_FO, "fo:block");
+			String align = a.getHralign() == null ? "left" : a.getHralign().value();
+			block.setAttribute("text-align", "center".equals(align) ? "center" : "right".equals(align) ? "end" : "start");
+			block.setAttribute("text-align-last", "center".equals(align) ? "center" : "right".equals(align) ? "end" : "start");
+			block.setAttribute("text-indent", "0pt");
+			// its line, the paragraph's with its leading above the rule, and its foot the rule's, not its stroke's
+			// (WordLayoutFixups.ruleLines)
+			Rectangle2D.Double b = drawn.getBounds();
+			double foot = Math.max(1, Math.round(h / 0.24)) * 0.24; // drawVmlRule's height, in Word's pixels
+			if (FOTextBoxes.isEnabled()) block.setAttribute(WordLayoutFixups.HINT_RULE, pt(Math.max(0, b.getMaxY() - foot)));
+			Element ifo = doc.createElementNS(XSL_FO, "fo:instream-foreign-object");
+			ifo.setAttribute("content-width", pt(b.width));
+			ifo.setAttribute("content-height", pt(b.height));
+			ifo.setAttribute("scaling", "non-uniform");
+			ifo.appendChild(doc.importNode(drawn.toSvg().getDocumentElement(), true));
+			block.appendChild(ifo);
+			frag.appendChild(block);
+			return frag;
+		} catch (RuntimeException | OutOfMemoryError x) {
+			log.warn("render.shape.bad_geometry: a VML horizontal rule couldn't be drawn: " + x, x);
+			return null;
+		}
+	}
+
 	/** The style's lengths of the box */
-	private static final String[] BOX = { "width", "height", "margin-left", "margin-top", "left", "top" };
+	private static final String[] BOX ={ "width", "height", "margin-left", "margin-top", "left", "top" };
 
 	/**
 	 * The style with each of its box's bare lengths in points, read as pixels, as Word reads them (CR-086 phase 0's

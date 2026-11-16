@@ -340,6 +340,35 @@ public class XsltFOFunctions {
     }
 
     /**
+     * As {@link #createVmlPicture(FOConversionContext, NodeIterator, String, String)}, with the picture's frame drawn
+     * where its shape is stroked (CR-086 phase 3, {@link #anchorVmlPicture(AbstractWmlConversionContext,
+     * DocumentFragment, String, String, org.docx4j.wml.CTPictureBase)}).
+     *
+     * @param again the same w:pict or w:object, read for its shape
+     * @since 17.3.7
+     */
+    public static DocumentFragment createVmlPicture(FOConversionContext context,
+			NodeIterator wpict, NodeIterator again, String style, String wrapType) {
+
+		DocumentFragment frag = org.docx4j.model.images.WordXmlPictureE10.createXslFoImgE10(context, wpict);
+		return anchorVmlPicture(context, frag, style, wrapType, pictureBase(again));
+    }
+
+    /** The w:pict or w:object the iterator is over, as JAXB; null where it can't be read */
+    private static org.docx4j.wml.CTPictureBase pictureBase(NodeIterator it) {
+		org.w3c.dom.Node n = it == null ? null : it.nextNode();
+		if (n == null) return null;
+		try {
+			Object jaxb = XmlUtils.unwrap(XmlUtils.unmarshal(n, Context.jc,
+					"object".equals(n.getLocalName()) ? org.docx4j.wml.CTObject.class : org.docx4j.wml.Pict.class));
+			return jaxb instanceof org.docx4j.wml.CTPictureBase ? (org.docx4j.wml.CTPictureBase) jaxb : null;
+		} catch (Exception e) {
+			log.warn("A VML picture's shape couldn't be read for its frame: " + e.getMessage());
+			return null;
+		}
+    }
+
+    /**
      * A w:pict or w:object holding VML WordArt, drawn (CR-083 phase 4): for the visitor's picture route and the XSLT's
      * w:pict template alike.
      *
@@ -408,22 +437,43 @@ public class XsltFOFunctions {
      */
     public static DocumentFragment anchorVmlPicture(AbstractWmlConversionContext context,
 			DocumentFragment frag, String style, String wrapType) {
+		return anchorVmlPicture(context, frag, style, wrapType, null);
+    }
 
-		if (frag==null || !FOTextBoxes.isEnabled()) return frag;
+    /**
+     * As {@link #anchorVmlPicture(AbstractWmlConversionContext, DocumentFragment, String, String)}, the picture's frame
+     * drawn where its shape is stroked (CR-086 phase 3, {@link FOShapes#vmlPictureFrame}): over a positioned picture, in
+     * its container, as Word draws it. Round a picture in its line Word draws none (cr086-phase3a's vs41), but its
+     * borders in Word 2003's form ({@link FOShapes#inlineBorders}).
+     *
+     * @param pict the w:pict or w:object holding the picture, or null for no frame
+     * @since 17.3.7
+     */
+    public static DocumentFragment anchorVmlPicture(AbstractWmlConversionContext context,
+			DocumentFragment frag, String style, String wrapType, org.docx4j.wml.CTPictureBase pict) {
+
+		if (frag==null) return frag;
+		Element graphic = null;
+		for (Node n = frag.getFirstChild(); n!=null; n = n.getNextSibling()) {
+			// instream-foreign-object too: a WMF/EMF picture is drawn as SVG inside
+			// one of those since 17.1.0 (CR-011)
+			if (n instanceof Element && ("external-graphic".equals(n.getLocalName())
+					|| "instream-foreign-object".equals(n.getLocalName()))) {
+				graphic = (Element)n;
+				break;
+			}
+		}
+		java.util.Map<String, String> props = FOTextBoxes.parseStyle(style);
+		// a picture in its line: Word draws no frame round it, stroked or not, and the line is the unframed one's
+		// (cr086-phase3a's vs41: 3 pt solid, dashed and dotted, 8 pt, and the default 0.75 pt); it draws its borders in
+		// Word 2003's form, w10:border* (cr086-phase3b's vs44)
+		if (!FOTextBoxes.isPositioned(props)) {
+			FOShapes.inlineBorders(context, pict, graphic);
+			return frag;
+		}
+		if (!FOTextBoxes.isEnabled()) return frag;
+		org.docx4j.chart.render.api.ShapeRenderer.Drawn frame = graphic == null ? null : FOShapes.vmlPictureFrame(context, pict);
 		try {
-	    	java.util.Map<String, String> props = FOTextBoxes.parseStyle(style);
-	    	if (!FOTextBoxes.isPositioned(props)) return frag;
-
-	    	Element graphic = null;
-	    	for (Node n = frag.getFirstChild(); n!=null; n = n.getNextSibling()) {
-	    		// instream-foreign-object too: a WMF/EMF picture is drawn as SVG inside
-	    		// one of those since 17.1.0 (CR-011)
-	    		if (n instanceof Element && ("external-graphic".equals(n.getLocalName())
-	    				|| "instream-foreign-object".equals(n.getLocalName()))) {
-	    			graphic = (Element)n;
-	    			break;
-	    		}
-	    	}
 	    	if (graphic==null) return frag;
 
 	    	Document doc = frag.getOwnerDocument();
@@ -449,6 +499,8 @@ public class XsltFOFunctions {
 	    	frag.removeChild(graphic);
 	    	holder.appendChild(graphic);
 	    	container.appendChild(holder);
+	    	// the frame over the picture, the container's content rectangle being the picture's box (CR-086 phase 3)
+	    	if (frame != null) FOShapes.appendFrame(doc, container, frame);
 	    	frag.appendChild(container);
 	    	return frag;
 		} catch (Exception e) {

@@ -2,7 +2,7 @@
 
 Copyright 2026, Plutext Pty Ltd. / This file is part of docx4j.
 
-Status: rounds 1 and 2, the harvest and the load survey's VML pass (c) read (2026-11-16); phase 1's findings in section 9, phase 2's in section 10.
+Status: rounds 1 and 2, the harvest and the load survey's VML pass (c) read (2026-11-16); phase 1's findings in section 9, phase 2's in section 10, phase 3's in section 11 (which corrects section 3 on two points).
 Jason, 2026-11-16: "do CR-086 phase 0".
 
 ## 0. The rounds
@@ -211,11 +211,11 @@ the definitions and checks each against Word's drawing of it without a shapetype
   - the width is `o:hrpct` tenths of a percent of the column (500 is half), the style's `width` ignored; **absent is
     100%** (vs17-01, -14), and 0 is zero width;
   - `o:hralign` left, center, right as named; the height is the style's `height`;
-  - **shaded** (no `o:hrnoshade`) is Word's bevelled rule: the fill, then a frame of hairline rectangles, A0A0A0 at
+  - **shaded** (no `o:hrnoshade`; and `o:hrstd="t"`, section 11.1) is Word's bevelled rule: the fill, then a frame of hairline rectangles, A0A0A0 at
     the top and left and E3E3E3 at the bottom and right (vs17-01, -09); `o:hrnoshade="t"` is the plain fill;
   - with no `fillcolor` the fill is white (VML's default; vs17-10, -11); a rule not `stroked="f"` is also stroked black
     0.75 pt (vs17-12);
-  - in a table cell its width is the cell's (vs17-13).
+  - in a table cell its width is the cell's (vs17-13). *Corrected in section 11.1: the column's, centred on the cell.*
 
 ## 4. Groups and placement (phase 4 and the placement already done)
 
@@ -401,3 +401,92 @@ section 2:
   sharp mitred tip, which lengthens the geometry's 0.02 pt.
 - A triangle head on a `v:curve` (vs14-77): 0.106 pt, as CR-080's fp31-069.
 - Gradients and radial gradients are compared as regions only: Word's shadings' colours aren't read.
+
+## 11. Phase 3 (2026-11-16)
+
+Built as CR-086 section 6, phase 3, "As built". Read against vs16 and vs17 again, and vs11-26: docx4j's PDFs of them by
+both routes (`read_vml_shapes.py --out`), and Word's drawing in docx4j-chart-render's `VmlShapeRendererTest` (vs16, vs17
+added to its fixture). Two corrections to section 3 first.
+
+### 11.1 Corrections to section 3
+
+- **A rule is bevelled only where it says `o:hrstd="t"`** (and not `o:hrnoshade`): vs17-02 to -07 and -14, with no
+  `o:hrstd` and no `o:hrnoshade`, are a plain fill; vs17-10, `o:hrstd="f"`, likewise. Section 3 had "shaded (no
+  `o:hrnoshade`)" alone.
+- **In a table cell a rule is the column's width, not the cell's**, centred on the cell (vs17-13: 451.2 pt wide in a
+  200 pt cell, its centre the cell's to 0.1 pt, overrunning it both ways).
+
+### 11.2 Rules Word draws by
+
+- **A text box's text rectangle is read in the box less its insets**: the inset and half the stroke are taken off the
+  box first, and the element's text rectangle is that box's (a `v:roundrect`'s 1 - cos 45 of its radius in, as Office's
+  spt 2's `textboxrect` has it; a `v:oval`'s inscribed square, spt 3's; a shapetype's own `textboxrect`), at that box's
+  size. vs16-12: arcsize .3 of the inner 62.8 pt, not of the box's 72, puts the text 5.52 pt further in (Word 13.75,
+  docx4j 13.72); vs16-13: 18.69 pt of the inner 127.6 (Word 18.72); vs11-26: a `textboxrect` from the middle puts the
+  text at 72.0 of 144 pt, where the inset added to the rectangle's edge would have put it at 79.6 (Word 72.10).
+- **Word's VML pixel is 1/300 inch.** The picture shapetype (spt 75) moves its path out by `pixelLineWidth`: at 300 an
+  inch, a 3 pt line round a 100 pt picture is stroked from -1.68 to 101.44, Word's exactly (vs16-17, -19); at 96 an inch
+  (phase 1's reading) it was -1.5 to 101.5. Only spt 75 uses the pixel values.
+- **A rule's width and height are whole pixels of 1/300 inch**: 1.5, 3, 4 and 10 pt high drawn 1.44, 3.12, 4.08 and
+  10.08; the 451.3 pt column 451.2 wide, its half 225.6; `o:hrpct="0"` one pixel (vs17).
+- **A rule is a line of its paragraph, its leading above it.** In an 11 pt paragraph at a multiple of 1.15, the rule's
+  foot is where a text line's baseline would be if its 2.01 pt of leading were above the text, not below as Word puts a
+  text line's; the next line is where it is after a line of text (vs17-01, -08, -10: the foot 15.32 to 15.81 pt below
+  the line above's baseline at 1.5, 4 and 10 pt high). docx4j moves the rule down by the leading in its line
+  (`WordLayoutFixups.ruleLines`); `rule_lines.py` reads the place: 13 of 14 within 0.5 pt (the farthest 0.46).
+- **A rule's bevel** is four lines of a pixel: the top and left A0A0A0, the right and bottom E3E3E3, the top's corners the
+  shade and the bottom's the light, whatever the fill's colour (vs17-01, -09, -12); Word puts its lines on its grid (the
+  right one 0.22 pt past the fill's edge), docx4j inside the fill.
+
+### 11.3 Departures
+
+- **A rule in a table cell** (vs17-13): docx4j's rule is 1.7 pt lower against the line above than Word's (outside a cell
+  within 0.3). The local conversion's fonts aren't Word's (Carlito for Aptos: each cell paragraph 0.47 pt taller than
+  Word's), and one probe can't separate the two. The table itself sits 5.9 pt left of Word's, which is the table's.
+
+Settled by cr086-phase3a and -3b (section 11.5): a text box's shadow (vs16-15), a picture's frame in its line, and a
+text box whose text runs down it.
+
+### 11.4 Unmeasured, followed
+
+- **A picture's frame turned or flipped**: the picture route draws the picture unturned, so the frame is unturned too.
+- **A picture's shadow**: not drawn (phase 0 probed none).
+- **A shadow's stroke between 1.25 and 1.5 pt**: stroked from 1.5 (section 11.5).
+- **A picture's border in Word 2003's form other than `single`**: `double`, `dot` and the dashes as FO draws them.
+- **A rule with text beside it in its paragraph**: the rule is a block of its own, so text before and after it is on
+  lines of their own. To measure: "abc", a rule, "def" in one paragraph.
+- **A rule in a paragraph with an exact line**: left on the baseline.
+
+### 11.5 cr086-phase3a and -3b (2026-11-16)
+
+Two rounds for the questions phase 3 left (Jason: "let's look in to the 3 'Departures and gaps'"): cr086-phase3a (bridge
+157341a, VM go 265, 75 s: vs40 shadows, 10 probes; vs41 pictures stroked in their line, 6; vs42 text boxes whose text
+runs down them, 8) and cr086-phase3b (go 267, 54 s: vs43 shadows by line width, 8; vs44 pictures with Word 2003's
+borders, 5). All silent; read into `phase0-word.json` (`probes-phase3a.tsv`, `probes-phase3b.tsv`).
+
+- **A filled shape's shadow is stroked from a 1.5 pt line**, as well as filled, in the shape's line width and join:
+  every kind alike, a `v:shape` of type 1 or 202 or its own path, a `v:rect`, `v:roundrect` or `v:oval`, a text box or
+  not (vs40, all at 2 pt; vs16-15); at 1.5, 1.75, 2.25 and 3 pt and an oval at 1.5 (vs43-04 to -08); not at 0.75, 1 or
+  1.25 (vs43-01 to -03, vs15). So vs16-15 wasn't the text box: phase 0's shadows were all at 1 pt. An unfilled shape's
+  shadow is its stroke (vs40-09, vs15-12), as phase 2 has it; an unstroked one's its fill (vs40-10).
+- **A stroked picture in its line has no frame** (vs41): 3 pt solid, dashed and dotted, 8 pt and the default 0.75 pt
+  alike, and the line is the unframed picture's (the picture at 105.1, the text after it at 179.35, as with none).
+  Phase 3 had drawn one as the graphic's FO border, taking its room: wrong on both counts, and taken out.
+- **A picture's borders in Word 2003's form are drawn in its line**: `w10:bordertop`, `-left`, `-bottom`, `-right`, their
+  colour `o:bordertopcolor` and the like (vs44-01 to -03): outside the picture, taking their room (the picture 2.9 pt
+  right of an unbordered one's, the text after it 5.76 pt), the bottom one on the baseline; a side alone where only it
+  is written (vs44-02); the width's eighths of a point in whole pixels of 1/300 inch (24 drawn 2.88, 8 drawn 0.96); no
+  colour black (Word's save writes `this`, vs44-03). A positioned picture's aren't drawn, and Word's save drops them
+  (vs44-04, -05; its stroke still draws its frame). docx4j draws them as the graphic's FO border: within 0.1 pt of
+  Word's against the baseline, the same width (77.76 against 77.78 pt).
+- **A text box whose text runs down it** (`layout-flow:vertical`, vs42): its shape is drawn as the box, unturned
+  (a gradient, a dash, a shadow, a `v:roundrect`'s corners, a turn of 30 all as a level box's), and its text set in by the
+  insets at the box's own edges: top to bottom the first glyph 8.5 pt in from the box's right and 4.6 pt down (the inset
+  and half the 2 pt line, 8.2 and 4.6, and the glyph's side), bottom to top 8.5 pt in from the left and 4.5 up from the
+  foot; turned 30, the text level, as a level box's (section 10.1). docx4j's drawing in phase 3 as built was wrong (FOP
+  neither turns an absolutely positioned child of a turned block-container nor places it in the container's unturned
+  frame: drawn 72 by 144, 16.4 pt left of its place top to bottom, 9.2 pt above it bottom to top), and its text had been
+  set 7.6 pt right and 4.6 pt up of Word's top to bottom, 0.9 pt outside the box bottom to top, since 17.2.0 (the
+  turned container took the insets off its size, not as its place). Now the box is unturned, padded and indented as a
+  level box, with the drawing, and the text turned in a container of its own placed at the inset: all 8 boxes Word's to
+  0.01 pt, every first glyph within 0.33 pt, by both routes.

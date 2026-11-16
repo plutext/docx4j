@@ -33,9 +33,11 @@ import org.docx4j.vml.CTRoundRect;
  * attributes, so that {@link VmlGeometry} evaluates it as it does a {@code v:shape}'s. As Word draws them (CR-086 phase
  * 0 findings section 1.2):
  * <ul>
- * <li>{@code v:rect} and {@code v:image}: the box. {@code v:oval}: the ellipse in it, four quarters.</li>
+ * <li>{@code v:rect} and {@code v:image}: the box. {@code v:oval}: the ellipse in it, four quarters; its text rectangle
+ * the square inscribed (Office's spt 3's, CR-086 phase 3).</li>
  * <li>{@code v:roundrect}: the corner radius {@code arcsize} of the shorter side, at most half of it; absent is 0.2, and
- * a value with {@code f} is in 65,536ths (vs10-07 to -13).</li>
+ * a value with {@code f} is in 65,536ths (vs10-07 to -13); its text rectangle 1 - cos 45 of the radius in (Office's spt
+ * 2's, CR-086 phase 3).</li>
  * <li>{@code v:line}: {@code from} to {@code to}, offsets from the shape's own position (0 where the style gives none:
  * Word's form, the page's points), never filled (vs10-14 to -20, vs13-40).</li>
  * <li>{@code v:polyline}: {@code points} in order, not closed; a fill closes it implicitly (vs10-21 to -26).</li>
@@ -67,6 +69,12 @@ final class VmlPresets {
 	private static final String ELLIPSE = "m10800,0qx21600,10800,10800,21600,0,10800,10800,0xe";
 
 	/**
+	 * An ellipse's text rectangle, Office's for its ellipse (spt 3): the square inscribed, 1 - cos 45 of the half side in
+	 * from each edge (CR-086 phase 3; vs16-13, read in the box less the text's insets: FOPictWriterAbstract).
+	 */
+	private static final String ELLIPSE_TEXT = "3163,3163,18437,18437";
+
+	/**
 	 * A rounded rectangle in a 21,600 square: r (EMU) = min(arcsize of the shorter side, half of it), and its radii in the
 	 * coordinate space by the box's own sides in EMU, so that the corners are round whatever the box's shape.
 	 */
@@ -82,7 +90,7 @@ final class VmlPresets {
 			switch (r.getKind()) {
 			case RECT:
 			case IMAGE: return d.path(BOX);
-			case OVAL: return d.path(ELLIPSE);
+			case OVAL: return d.path(ELLIPSE).textboxrect(ELLIPSE_TEXT);
 			case ROUNDRECT: return roundrect(d, ((CTRoundRect) e).getArcsize());
 			case ARC: return arc(d, (CTArc) e);
 			case LINE: {
@@ -144,7 +152,12 @@ final class VmlPresets {
 				"prod @3 21600 emuWidth",       // @4 the radius across
 				"prod @3 21600 emuHeight",      // @5 the radius down
 				"sum 21600 0 @4",               // @6
-				"sum 21600 0 @5"));             // @7
+				"sum 21600 0 @5",               // @7
+				"prod @4 2929 10000",           // @8 the text rectangle's inset across: 1 - cos 45 of the radius
+				"prod @5 2929 10000",           // @9 and down
+				"sum 21600 0 @8",               // @10
+				"sum 21600 0 @9"))              // @11
+				.textboxrect("@8,@9,@10,@11");
 	}
 
 	/**

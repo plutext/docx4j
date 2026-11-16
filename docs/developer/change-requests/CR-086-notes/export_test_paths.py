@@ -39,7 +39,7 @@ def path(subpaths):
 def files():
     """(file, mode, [(probe id, P)]) for each file Word ran, as build_vml_shapes.main numbers them"""
     seen = set()
-    for setname in ('cr086-phase0', 'cr086-phase0b', 'cr086-phase0d'):
+    for setname in ('cr086-phase0', 'cr086-phase0b', 'cr086-phase0d', 'cr086-phase3a', 'cr086-phase3b'):
         for name, fam, mode, *sub in b.SETS[setname]:
             if not name.startswith(PREFIXES) or name in seen:
                 continue

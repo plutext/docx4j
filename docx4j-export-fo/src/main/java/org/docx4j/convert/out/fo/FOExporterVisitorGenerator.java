@@ -697,7 +697,8 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 							= vmlShape((org.docx4j.wml.CTPictureBase)anchorOrInline);
 					if (shape instanceof org.docx4j.vml.VmlAllCoreAttributes) {
 						e10 = XsltFOFunctions.anchorVmlPicture(conversionContext, e10,
-								((org.docx4j.vml.VmlAllCoreAttributes)shape).getStyle(), vmlWrapType(shape));
+								((org.docx4j.vml.VmlAllCoreAttributes)shape).getStyle(), vmlWrapType(shape),
+								(org.docx4j.wml.CTPictureBase)anchorOrInline);
 					}
 				}
 				return e10;

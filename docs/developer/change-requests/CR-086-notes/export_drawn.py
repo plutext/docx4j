@@ -6,7 +6,9 @@ the same bytes), from phase 0's probe builder (build_vml_shapes.py) and Word's P
 (read_vml_shapes.py): every probe whose shape Word drew in the frame at (180 pt, 252 pt): the preset elements (vs10),
 paths (vs11), types with no shapetype (vs12), fills (vs13), strokes (vs14), shadows (vs15), the turned and flipped
 placements (vs19-08 to -15), every harvested type at its defaults (vs30) and adjusted (vs31), connectors (vs32) and
-the open questions (vs33). Also writes the probes' picture beside it (shapes/cr086-picture.png), for the picture fills.
+the open questions (vs33); for phase 3, text boxes' shapes and pictures' frames (vs16) and horizontal rules (vs17, their
+draws page positions less (180, 252), as read_vml_shapes.py reads them); cr086-phase3a's shadows (vs40) and vertical
+text boxes (vs42), and phase3b's shadows by line width (vs43). Also writes the probes' picture beside it (shapes/cr086-picture.png), for the picture fills.
 
 One JSON object a line:
     {"doc": file, "xml": the file's word/document.xml as Word was given it}
@@ -32,7 +34,7 @@ cr080 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(cr080)
 
 OUT_DIR = os.path.join(HERE, '..', '..', '..', '..', 'docx4j-chart-render', 'src', 'test', 'resources', 'shapes')
-PREFIXES = ('vs10', 'vs11', 'vs12', 'vs13', 'vs14', 'vs15', 'vs19', 'vs30', 'vs31', 'vs32', 'vs33')
+PREFIXES = ('vs10', 'vs11', 'vs12', 'vs13', 'vs14', 'vs15', 'vs16', 'vs17', 'vs19', 'vs30', 'vs31', 'vs32', 'vs33', 'vs40', 'vs42', 'vs43')
 # vs19's probes in the frame at (180, 252): the turned and flipped ones (the rest are inline, margin- or text-relative,
 # lower on the page, or in a cell)
 VS19 = {f'vs19-{n:02d}' for n in range(8, 16)}

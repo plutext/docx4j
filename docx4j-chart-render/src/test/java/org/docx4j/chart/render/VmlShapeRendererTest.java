@@ -74,12 +74,21 @@ public class VmlShapeRendererTest {
 			KNOWN.put(id, new Object[] { 0.12, "a curved arrow, its arrow's width moved: the sharp tip's mitre lengthens the geometry's 0.02pt" });
 		}
 		KNOWN.put("vs15-15", new Object[] { Double.POSITIVE_INFINITY, "o:extrusion: Word draws it in 3-D, docx4j flat, reported (D9)" });
+		KNOWN.put("vs17-13", new Object[] { Double.POSITIVE_INFINITY, "a rule in a table cell: the page's draws are the cell's borders too; its place is the FO's (VmlShapeFoTest)" });
+		// a rule's bevel: Word's lines of 1/300 inch on its grid, the right one just outside the fill's edge (0.22pt), docx4j's inside it
+		for (String id : new String[] { "vs17-01", "vs17-09", "vs17-12" }) {
+			KNOWN.put(id, new Object[] { 0.25, "a standard rule's bevel lines on Word's 1/300-inch grid, the right one past the fill's edge" });
+		}
 	}
 
 	/** In docx4j's PDFs, also these */
 	private static final Map<String, Object[]> PDF_KNOWN = new HashMap<String, Object[]>();
 	static {
-		PDF_KNOWN.put("vs11-26", new Object[] { Double.POSITIVE_INFINITY, "a text box: its shape is drawn in phase 3 (D4), its border until then" });
+		// a rule is in its line, and the label lines above it wrap otherwise in docx4j (Carlito for Aptos): its place against
+		// the lines either side is CR-086-notes/rule_lines.py's
+		for (int i = 1; i <= 14; i++) {
+			PDF_KNOWN.put(String.format("vs17-%02d", i), new Object[] { Double.POSITIVE_INFINITY, "a rule: its line's place on the page" });
+		}
 	}
 
 	private static final List<Map<String, Object>> PROBES = new ArrayList<Map<String, Object>>();
@@ -105,8 +114,8 @@ public class VmlShapeRendererTest {
 		try (InputStream in = VmlShapeRendererTest.class.getClassLoader().getResourceAsStream("shapes/cr086-picture.png")) {
 			picture = javax.imageio.ImageIO.read(in);
 		}
-		assertEquals(15, DOCS.size());
-		assertEquals(636, PROBES.size());
+		assertEquals(20, DOCS.size());
+		assertEquals(696, PROBES.size());
 	}
 
 	/** The shape element of each w:pict or w:object, in document order: page n's probe is the n-th. */
@@ -152,11 +161,37 @@ public class VmlShapeRendererTest {
 		Map<String, String> st = style(r.getStyle());
 		double w = VmlShapes.length(st.get("width"), 0), h = VmlShapes.length(st.get("height"), 0);
 		double x = VmlShapes.length(st.get("margin-left"), 0), y = VmlShapes.length(st.get("margin-top"), 0);
+		if (isRule(e)) {
+			/* a rule (phase 3): its width (o:hrpct of the column) and place (its line) are the FO's, so it is drawn at the
+			 * width of Word's and at its own place; the height its style's, the drawing (fill, stroke, bevel) this test's */
+			Map<String, Object> first = new HashMap<String, Object>();
+			first.put("draws", Json.list(p.get("draws")).subList(0, 1));
+			java.awt.geom.Rectangle2D b = ShapeRendererTest.word(first).getBounds2D();
+			org.docx4j.vml.VmlAllCoreAttributes a = (org.docx4j.vml.VmlAllCoreAttributes) e;
+			boolean bevel = isTrue(a.getHrstd()) && !isTrue(a.getHrnoshade());
+			ShapeRenderer.Drawn drawn = ShapeRenderer.drawVmlRule(r, null, b.getWidth(), h, bevel);
+			// its foot at Word's fill's, its height in Word's pixels as drawVmlRule draws it
+			return new Object[] { drawn, AffineTransform.getTranslateInstance(b.getX(), b.getMaxY() - Math.round(h / 0.24) * 0.24) };
+		}
+		if (r.has(org.docx4j.vml.CTImageData.class)) {
+			// a picture (phase 3): its box, as Word's picture is compared by its box, and its frame
+			ShapeRenderer.Drawn drawn = ShapeRenderer.drawVmlFrame(r, null, w, h);
+			drawn.getDrawing().add(new org.docx4j.chart.render.api.Drawing.Picture(picture, new java.awt.geom.Rectangle2D.Double(0, 0, w, h), null));
+			return new Object[] { drawn, AffineTransform.getTranslateInstance(x - X0, y - Y0) };
+		}
 		String flip = st.getOrDefault("flip", "");
 		String rot = st.get("rotation");
 		double turn = rot == null ? 0 : rot.endsWith("fd") ? Double.parseDouble(rot.substring(0, rot.length() - 2)) / 65536 : Double.parseDouble(rot);
 		ShapeRenderer.Drawn drawn = ShapeRenderer.drawVml(r, null, w, h, turn, flip.contains("x"), flip.contains("y"), id -> picture);
 		return new Object[] { drawn, AffineTransform.getTranslateInstance(x - X0, y - Y0) };
+	}
+
+	private static boolean isRule(VmlShapeElements e) {
+		return e instanceof org.docx4j.vml.VmlAllCoreAttributes && isTrue(((org.docx4j.vml.VmlAllCoreAttributes) e).getHr());
+	}
+
+	private static boolean isTrue(org.docx4j.vml.officedrawing.STTrueFalse v) {
+		return v == org.docx4j.vml.officedrawing.STTrueFalse.T || v == org.docx4j.vml.officedrawing.STTrueFalse.TRUE;
 	}
 
 	@Test
@@ -211,6 +246,53 @@ public class VmlShapeRendererTest {
 		}
 		assertEquals("the button's fill alone", 1, plain);
 		assertEquals("the bevel's right face and the icon's two sets", 3, darkened);
+	}
+
+	/** A VML document of one w:pict holding this, its first element resolved */
+	private static VmlShapes.Resolved one(String vml) throws Exception {
+		Object doc = XmlUtils.unmarshalString("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
+				+ " xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\"><w:body><w:p><w:r><w:pict>"
+				+ vml + "</w:pict></w:r></w:p></w:body></w:document>");
+		return VmlShapes.resolve(elements(doc).get(0), doc, null);
+	}
+
+	/** A picture's frame (phase 3) is its line alone: a stroked picture's fillcolor isn't drawn under it (vs16-20) */
+	@Test
+	public void aPicturesFrameHasNoFill() throws Exception {
+		ShapeRenderer.Drawn drawn = ShapeRenderer.drawVmlFrame(one("<v:shape style=\"width:100pt;height:100pt\" type=\"#_x0000_t75\""
+				+ " stroked=\"t\" strokecolor=\"red\" strokeweight=\"3pt\" filled=\"t\" fillcolor=\"yellow\"/>"), null, 100, 100);
+		assertTrue(drawn.isEmpty() ? "no frame" : "drawn", !drawn.isEmpty());
+		assertEquals(new TreeSet<String>(java.util.Collections.singleton("FF0000")), ShapeRendererTest.ourColours(drawn));
+	}
+
+	/** A filled shape's shadow is stroked from a 1.5pt line, not at 1.25 (cr086-phase3b's vs43-03, -04) */
+	@Test
+	public void aShadowIsStrokedFrom1Point5() throws Exception {
+		for (String[] c : new String[][] { { "1.25", "1" }, { "1.5", "2" } }) {
+			ShapeRenderer.Drawn drawn = ShapeRenderer.drawVml(one("<v:rect style=\"width:144pt;height:72pt\" fillcolor=\"#9DC3E6\""
+					+ " strokecolor=\"#1F4E79\" strokeweight=\"" + c[0] + "pt\"><v:shadow on=\"t\" offset=\"4pt,4pt\"/></v:rect>"), null, 144, 72, 0,
+					false, false, null);
+			int shadow = 0;
+			for (Object o : drawn.getDrawing().getItems()) {
+				org.docx4j.chart.render.api.Drawing.Area a = (org.docx4j.chart.render.api.Drawing.Area) o;
+				if ("shape.shadow".equals(a.getRole())) shadow++;
+			}
+			assertEquals(c[0] + "pt", Integer.parseInt(c[1]), shadow);
+		}
+	}
+
+	/** A standard rule's bevel (phase 3, vs17-01): the top and left lines A0A0A0, then the right and bottom E3E3E3, last */
+	@Test
+	public void aRulesBevelIsInWordsOrder() throws Exception {
+		ShapeRenderer.Drawn drawn = ShapeRenderer.drawVmlRule(one("<v:rect style=\"width:0;height:4pt\" o:hr=\"t\" o:hrstd=\"t\""
+				+ " fillcolor=\"red\" stroked=\"f\"/>"), null, 451.2, 4, true);
+		List<Object> items = drawn.getDrawing().getItems();
+		String[] expected = { "FF0000", "A0A0A0", "A0A0A0", "E3E3E3", "E3E3E3" };
+		assertEquals(expected.length, items.size());
+		for (int i = 0; i < expected.length; i++) {
+			java.awt.Color c = ((org.docx4j.chart.render.api.Drawing.Area) items.get(i)).getFill();
+			assertEquals("item " + i, expected[i], String.format("%06X", c.getRGB() & 0xFFFFFF));
+		}
 	}
 
 	/**

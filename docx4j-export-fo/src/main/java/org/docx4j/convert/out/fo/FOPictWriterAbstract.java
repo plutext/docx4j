@@ -218,8 +218,9 @@ public abstract class FOPictWriterAbstract extends AbstractPictWriter {
 	 * The VML text box as an fo:block-container carrying its content and the
 	 * geometry hints WordLayoutFixups places it with: Word's position
 	 * (mso-position-horizontal(-relative) / -vertical(-relative), margin-left/top,
-	 * width/height from the v:shape's @style), its insets and, unless the shape is
-	 * stroked="f", its border.
+	 * width/height from the v:shape's @style), its insets in its element's text
+	 * rectangle, and its shape drawn under its text (CR-086 phase 3; until 17.3.7 a
+	 * solid border of FOP's defaults unless stroked="f").
 	 *
 	 * <p>Until 17.0.5 this was an fo:block-container with position="absolute" (not
 	 * an XSL-FO property) nested in an fo:inline, which FOP did not paint at all.</p>
@@ -236,9 +237,13 @@ public abstract class FOPictWriterAbstract extends AbstractPictWriter {
 		}
 		PageDimensions pageDimensions = context.getSections().getCurrentSection().getPageDimensions();
 
-		// the text is set in by half the stroke as well as by the inset (17.3.1)
-		Element container = FOTextBoxes.createVmlContainer(doc, props, wrapType,
-				FOTextBoxes.withStroke(FOTextBoxes.inset(textBox.getInset()), FOTextBoxes.vmlStrokePt(shape)),
+		// the text is set in by half the stroke as well as by the inset (17.3.1), and in the element's text rectangle
+		// (CR-086 phase 3: a v:roundrect's, a v:oval's, a shapetype's textboxrect)
+		org.docx4j.model.shapes.VmlShapes.Resolved resolved = FOShapes.resolve(context, shape);
+		double[] insets = FOTextBoxes.withStroke(FOTextBoxes.inset(textBox.getInset()), FOTextBoxes.vmlStrokePt(shape));
+		insets = FOShapes.vmlTextInsets(resolved, insets == null ? FOTextBoxes.defaultInset() : insets,
+				FOTextBoxes.pts(props.get("width"), 0), FOTextBoxes.pts(props.get("height"), 0));
+		Element container = FOTextBoxes.createVmlContainer(doc, props, wrapType, insets,
 				pageDimensions, textBox.getStyle(), org.docx4j.jaxb.McSelection.isOwnContent(shape));
 		// in a table cell Word measures the position from the cell: in mode 15 always,
 		// below it unless o:allowincell="f" (@since 17.3.3)
@@ -251,25 +256,16 @@ public abstract class FOPictWriterAbstract extends AbstractPictWriter {
 		FOTextBoxes.stampCellPlacement(container, props, allowInCell || org.docx4j.openpackaging.parts.WordprocessingML
 				.DocumentSettingsPart.getCompatibilityMode(context.getWmlPackage()) >= 15);
 
-		if (stroked(shape)) {
-			setBorders(container);
-		}
+		// the shape drawn under its text, its fill and stroke as Word's (CR-086 D4, phase 3), where until 17.3.7 the
+		// container had a solid border of FOP's defaults (setBorders) and no fill
+		// text running down the box: turned in a container of its own in the unturned box (CR-086 phase 3)
+		Element text = FOTextBoxes.turnedText(doc, container, FOTextBoxes.pts(props.get("width"), 0),
+				FOTextBoxes.pts(props.get("height"), 0), insets);
+		FOShapes.addVmlTextBoxShape(context, doc, container, resolved, props);
 		if (modelContent!=null) {
-			XmlUtils.treeCopy(modelContent.getChildNodes(), container);
+			XmlUtils.treeCopy(modelContent.getChildNodes(), text);
 		}
 		return container;
-	}
-
-	/** Word draws a text box's border unless the shape says stroked="f". */
-	private static boolean stroked(org.docx4j.vml.VmlShapeElements shape) {
-		if (shape instanceof org.docx4j.vml.VmlAllShapeAttributes) {
-			org.docx4j.vml.STTrueFalse stroked = ((org.docx4j.vml.VmlAllShapeAttributes)shape).getStroked();
-			if (stroked!=null) {
-				return !(stroked.equals(org.docx4j.vml.STTrueFalse.F)
-						|| stroked.equals(org.docx4j.vml.STTrueFalse.FALSE));
-			}
-		}
-		return true;
 	}
 
 	abstract public Node handleVTextBoxNoWrap(AbstractWmlConversionContext context,
@@ -284,6 +280,7 @@ public abstract class FOPictWriterAbstract extends AbstractPictWriter {
 	
 
 
+	/** The legacy routes' debugging border (no WordLayoutFixups); the text box route draws the shape (CR-086 phase 3). */
 	protected void setBorders(Element ret) {
 		ret.setAttribute("border-left-style", "solid");
 		ret.setAttribute("border-top-style", "solid");

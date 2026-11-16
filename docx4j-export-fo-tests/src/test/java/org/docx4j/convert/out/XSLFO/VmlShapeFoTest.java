@@ -35,8 +35,9 @@ import org.w3c.dom.NodeList;
 
 /**
  * A VML shape drawn in the FO, by the visitor and the XSLT alike (CR-086 phase 2): each preset element and a
- * {@code v:shape}, in a {@code w:pict} or a {@code w:object}, positioned or in its line, as SVG; not a horizontal rule
- * (phase 3), a text box's shape (phase 3) nor a shape Word draws nothing for.
+ * {@code v:shape}, in a {@code w:pict} or a {@code w:object}, positioned or in its line, as SVG; not a shape Word draws
+ * nothing for. Phase 3: a text box's shape under its text, in its element's text rectangle; a picture's frame; a
+ * horizontal rule.
  */
 public class VmlShapeFoTest {
 
@@ -143,15 +144,234 @@ public class VmlShapeFoTest {
 	@Test
 	public void whatThisPhaseLeavesIsNotDrawnHere() throws Exception {
 		for (int flags : BOTH) {
-			// a horizontal rule (phase 3), a type Word has none of, a shape with neither path nor type: nothing drawn
-			// (as Word writes one, width 0 and o:hrpct, and one with a width and a stroke, which would be drawn as a rectangle)
-			assertEquals(route(flags) + ": o:hr", 0, svgs(pict("<v:rect style=\"width:0;height:1.5pt\" o:hr=\"t\" o:hrstd=\"t\" fillcolor=\"#a0a0a0\" stroked=\"f\"/>"), flags));
-			assertEquals(route(flags) + ": o:hr", 0, svgs(pict("<v:rect style=\"width:144pt;height:3pt\" o:hr=\"t\" o:hrpct=\"500\" fillcolor=\"red\"/>"), flags));
+			// a type Word has none of, a shape with neither path nor type: nothing drawn
 			assertEquals(route(flags) + ": no such type", 0, svgs(pict("<v:shape style=\"" + AT + "\" type=\"#_x0000_t9999\"/>"), flags));
 			assertEquals(route(flags) + ": no geometry", 0, svgs(pict("<v:shape style=\"" + AT + "\"/>"), flags));
 			// a host control's shell with no picture (D10)
 			assertEquals(route(flags) + ": host control", 0, svgs(pict("<v:shapetype id=\"_x0000_t201\" coordsize=\"21600,21600\" o:spt=\"201\""
 					+ " path=\"m,l,21600r21600,l21600,xe\"/><v:shape style=\"" + AT + "\" type=\"#_x0000_t201\"/>"), flags));
+		}
+	}
+
+	// ------------------------------------------------------------------ phase 3
+
+	private static final String FO_NS = "http://www.w3.org/1999/XSL/Format";
+
+	private static final String T202 = "<v:shapetype id=\"_x0000_t202\" coordsize=\"21600,21600\" o:spt=\"202\" path=\"m,l,21600r21600,l21600,xe\">"
+			+ "<v:stroke joinstyle=\"miter\"/><v:path gradientshapeok=\"t\" o:connecttype=\"rect\"/></v:shapetype>";
+
+	private static String textBox(String el, String attrs, String style) {
+		return "<" + el + " style=\"" + style + "\" " + attrs + "><v:textbox><w:txbxContent><w:p><w:r><w:t>inside</w:t></w:r></w:p>"
+				+ "</w:txbxContent></v:textbox></" + el + ">";
+	}
+
+	/** The text box's container: the block-container holding its text */
+	private static Element textContainer(org.w3c.dom.Document doc) {
+		NodeList all = doc.getElementsByTagNameNS(FO_NS, "block-container");
+		Element found = null;
+		for (int i = 0; i < all.getLength(); i++) {
+			Element c = (Element) all.item(i);
+			if (c.getTextContent().contains("inside") && c.hasAttribute("start-indent") && !c.getAttribute("start-indent").equals("0pt")) found = c;
+		}
+		return found;
+	}
+
+	private static double pt(String v) {
+		return Double.parseDouble(v.replace("pt", ""));
+	}
+
+	@Test
+	public void aTextBoxsShapeIsDrawnUnderItsText() throws Exception {
+		for (int flags : BOTH) {
+			org.w3c.dom.Document doc = fo(pict(T202 + textBox("v:shape", "type=\"#_x0000_t202\" fillcolor=\"#FFFF99\" strokecolor=\"red\" strokeweight=\"2pt\"", AT)), flags);
+			Element c = textContainer(doc);
+			assertTrue(route(flags) + ": the text box", c != null);
+			// the drawing first, under the text, and no border of FOP's (setBorders, until 17.3.7)
+			Element first = (Element) c.getElementsByTagNameNS(FO_NS, "block-container").item(0);
+			assertEquals(route(flags), "absolute", first.getAttribute("absolute-position"));
+			assertEquals(route(flags), 1, first.getElementsByTagNameNS(SVG_NS, "svg").getLength());
+			assertEquals(route(flags), "", c.getAttribute("border-left-style"));
+			java.util.Set<String> f = fills(doc);
+			assertTrue(route(flags) + ": " + f, f.contains("#ffff99") || f.contains("rgb(255,255,153)"));
+			// the text at the inset and half the stroke
+			assertEquals(route(flags), 8.2, pt(c.getAttribute("start-indent")), 0.01);
+			// neither filled nor stroked: nothing drawn
+			doc = fo(pict(T202 + textBox("v:shape", "type=\"#_x0000_t202\" filled=\"f\" stroked=\"f\"", AT)), flags);
+			assertEquals(route(flags) + ": not filled or stroked", 0, doc.getElementsByTagNameNS(SVG_NS, "svg").getLength());
+		}
+	}
+
+	@Test
+	public void aVerticalTextBoxsShapeIsTheBoxs() throws Exception {
+		for (int flags : BOTH) {
+			// layout-flow:vertical: the drawing in the unturned box, 144 by 72 (and a 1pt line's half), and the text turned in a
+			// container of its own in it; FOP neither turns an absolute child of a turned container nor places it in the
+			// unturned frame (cr086-phase3a's vs42 in docx4j's PDF)
+			org.w3c.dom.Document doc = fo(pict(T202 + textBox("v:shape", "type=\"#_x0000_t202\" fillcolor=\"#FFFF99\" strokecolor=\"red\" strokeweight=\"1pt\"", AT)
+					.replace("<v:textbox>", "<v:textbox style=\"layout-flow:vertical\">")), flags);
+			Element svg = (Element) doc.getElementsByTagNameNS(SVG_NS, "svg").item(0);
+			Element abs = (Element) svg.getParentNode().getParentNode().getParentNode();
+			Element box = (Element) abs.getParentNode();
+			assertEquals(route(flags), "", box.getAttribute("reference-orientation"));
+			assertEquals(route(flags), 145, pt(abs.getAttribute("width")), 0.01);
+			assertEquals(route(flags), 73, pt(abs.getAttribute("height")), 0.01);
+			assertEquals(route(flags), -0.5, pt(abs.getAttribute("left")), 0.01);
+			Element turned = null;
+			NodeList in = box.getElementsByTagNameNS(FO_NS, "block-container");
+			for (int i = 0; i < in.getLength(); i++) {
+				if (((Element) in.item(i)).hasAttribute("reference-orientation")) turned = (Element) in.item(i);
+			}
+			assertTrue(route(flags) + ": the turned text", turned != null && turned.getTextContent().contains("inside"));
+			assertEquals(route(flags), "-90", turned.getAttribute("reference-orientation"));
+			// at the insets, the box's own (vs42: Word's text 4.6pt down and 8.5pt in from the right, at 2pt): the box padded
+			// above by the inset and the line's half, the turned text placed in by them and not indented along its line
+			assertEquals(route(flags), 3.6 + 0.5, pt(box.getAttribute("padding-top")), 0.01);
+			assertEquals(route(flags), 7.2 + 0.5, pt(((Element) turned.getParentNode()).getAttribute("start-indent")), 0.01);
+			assertEquals(route(flags), 0, pt(turned.getAttribute("start-indent")), 0.01);
+		}
+	}
+
+	@Test
+	public void aRoundedOrOvalTextBoxsTextIsInItsTextRectangle() throws Exception {
+		for (int flags : BOTH) {
+			// vs16-12: a v:roundrect of arcsize .3, 144 by 72, 2pt: the text 5.52pt further in, the radius on the box less the
+			// insets (Word's 13.75 for the glyph); the XSLT took a v:roundrect's text box for no text box until 17.3.7
+			org.w3c.dom.Document doc = fo(pict(textBox("v:roundrect", "arcsize=\".3\" fillcolor=\"#FFFF99\" strokecolor=\"red\" strokeweight=\"2pt\"", AT)), flags);
+			Element c = textContainer(doc);
+			assertTrue(route(flags) + ": the v:roundrect's text", c != null);
+			assertEquals(route(flags), 13.72, pt(c.getAttribute("start-indent")), 0.03);
+			assertEquals(route(flags), 1, c.getElementsByTagNameNS(SVG_NS, "svg").getLength());
+			// vs16-13: a v:oval 144 by 100, the square inscribed in the box less the insets: 18.69pt in (Word's 18.72)
+			doc = fo(pict(textBox("v:oval", "fillcolor=\"#FFFF99\" strokecolor=\"red\" strokeweight=\"2pt\"",
+					AT.replace("height:72pt", "height:100pt"))), flags);
+			c = textContainer(doc);
+			assertTrue(route(flags) + ": the v:oval's text", c != null);
+			assertEquals(route(flags), 8.2 + 18.69, pt(c.getAttribute("start-indent")), 0.03);
+		}
+	}
+
+	private static final String T75 = "<v:shapetype id=\"_x0000_t75\" coordsize=\"21600,21600\" o:spt=\"75\" o:preferrelative=\"t\""
+			+ " path=\"m@4@5l@4@11@9@11@9@5xe\" filled=\"f\" stroked=\"f\"><v:stroke joinstyle=\"miter\"/><v:formulas>"
+			+ "<v:f eqn=\"if lineDrawn pixelLineWidth 0\"/><v:f eqn=\"sum @0 1 0\"/><v:f eqn=\"sum 0 0 @1\"/><v:f eqn=\"prod @2 1 2\"/>"
+			+ "<v:f eqn=\"prod @3 21600 pixelWidth\"/><v:f eqn=\"prod @3 21600 pixelHeight\"/><v:f eqn=\"sum @0 0 1\"/><v:f eqn=\"prod @6 1 2\"/>"
+			+ "<v:f eqn=\"prod @7 21600 pixelWidth\"/><v:f eqn=\"sum @8 21600 0\"/><v:f eqn=\"prod @7 21600 pixelHeight\"/>"
+			+ "<v:f eqn=\"sum @10 21600 0\"/></v:formulas><v:path o:extrusionok=\"f\" gradientshapeok=\"t\" o:connecttype=\"rect\"/>"
+			+ "</v:shapetype>";
+
+	/** A package whose picture's relationship is rId-pic, with the body given */
+	private static org.w3c.dom.Document foWithPicture(String body, int flags) throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(24, 24, java.awt.image.BufferedImage.TYPE_INT_RGB);
+		ByteArrayOutputStream png = new ByteArrayOutputStream();
+		javax.imageio.ImageIO.write(img, "png", png);
+		org.docx4j.openpackaging.parts.WordprocessingML.BinaryPartAbstractImage part
+				= org.docx4j.openpackaging.parts.WordprocessingML.BinaryPartAbstractImage.createImagePart(pkg, png.toByteArray());
+		String rel = part.getSourceRelationships().get(0).getId();
+		pkg.getMainDocumentPart().setJaxbElement((Document) XmlUtils.unmarshalString("<w:document " + NS
+				+ " xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>" + body.replace("rId-pic", rel)
+				+ "<w:p><w:r><w:t>body text</w:t></w:r></w:p>" + SECT_PR + "</w:body></w:document>"));
+		FOSettings foSettings = Docx4J.createFOSettings();
+		foSettings.setWmlPackage(pkg);
+		foSettings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
+		ByteArrayOutputStream baos = new ByteArrayOutputStream();
+		Docx4J.toFO(foSettings, baos, flags);
+		return XmlUtils.getNewDocumentBuilder().parse(new ByteArrayInputStream(baos.toByteArray()));
+	}
+
+	private static String picture(String style, String attrs) {
+		return pict(T75 + "<v:shape style=\"" + style + "\" type=\"#_x0000_t75\" " + attrs + "><v:imagedata r:id=\"rId-pic\" o:title=\"\"/></v:shape>");
+	}
+
+	@Test
+	public void aPicturesFrameIsDrawnWhereItsShapeIsStroked() throws Exception {
+		String box = AT.replace("width:144pt;height:72pt", "width:100pt;height:100pt");
+		for (int flags : BOTH) {
+			// vs16-17: stroked="t", red 3pt: the frame over the picture, from -1.68 to 101.44
+			org.w3c.dom.Document doc = foWithPicture(picture(box, "stroked=\"t\" strokecolor=\"red\" strokeweight=\"3pt\""), flags);
+			NodeList svgs = doc.getElementsByTagNameNS(SVG_NS, "svg");
+			assertEquals(route(flags) + ": the frame", 1, svgs.getLength());
+			Element abs = (Element) svgs.item(0).getParentNode().getParentNode().getParentNode();
+			assertEquals(route(flags), -3.18, pt(abs.getAttribute("left")), 0.01);
+			assertEquals(route(flags), 106.12, pt(abs.getAttribute("width")), 0.01);
+			// after the picture, so painted over it
+			Element prev = (Element) abs.getPreviousSibling();
+			assertEquals(route(flags), 1, prev.getElementsByTagNameNS(FO_NS, "external-graphic").getLength());
+			// vs16-18: a strokecolor alone leaves the shapetype's stroked="f"
+			doc = foWithPicture(picture(box, "strokecolor=\"red\" strokeweight=\"3pt\""), flags);
+			assertEquals(route(flags) + ": no frame", 0, doc.getElementsByTagNameNS(SVG_NS, "svg").getLength());
+			// in its line: Word draws no frame (cr086-phase3a's vs41), and the line is the unframed one's
+			doc = foWithPicture(picture("width:100pt;height:100pt", "stroked=\"t\" strokecolor=\"red\" strokeweight=\"3pt\""), flags);
+			Element g = (Element) doc.getElementsByTagNameNS(FO_NS, "external-graphic").item(0);
+			assertEquals(route(flags), "", g.getAttribute("border-left-style"));
+			assertEquals(route(flags) + ": no frame", 0, doc.getElementsByTagNameNS(SVG_NS, "svg").getLength());
+		}
+	}
+
+	@Test
+	public void aPictureInItsLineHasWord2003sBorders() throws Exception {
+		for (int flags : BOTH) {
+			// vs44-01: w10:border* single 24, red: drawn outside the picture, 2.88pt (3pt in Word's pixels)
+			org.w3c.dom.Document doc = foWithPicture(pict(T75 + "<v:shape style=\"width:72pt;height:72pt\" type=\"#_x0000_t75\""
+					+ " o:bordertopcolor=\"red\" o:borderleftcolor=\"red\"><v:imagedata r:id=\"rId-pic\" o:title=\"\"/>"
+					+ "<w10:bordertop type=\"single\" width=\"24\"/><w10:borderleft type=\"single\" width=\"8\"/></v:shape>"), flags);
+			Element g = (Element) doc.getElementsByTagNameNS(FO_NS, "external-graphic").item(0);
+			assertEquals(route(flags), "solid", g.getAttribute("border-top-style"));
+			assertEquals(route(flags), 2.88, pt(g.getAttribute("border-top-width")), 0.001);
+			assertEquals(route(flags), "#FF0000", g.getAttribute("border-top-color").toUpperCase(java.util.Locale.ROOT));
+			// vs44-03: 8 is 0.96pt
+			assertEquals(route(flags), 0.96, pt(g.getAttribute("border-left-width")), 0.001);
+			// a side not written isn't drawn (vs44-02)
+			assertEquals(route(flags), "", g.getAttribute("border-bottom-style"));
+			// positioned: none (vs44-04)
+			doc = foWithPicture(pict(T75 + "<v:shape style=\"" + AT + "\" type=\"#_x0000_t75\" o:bordertopcolor=\"red\">"
+					+ "<v:imagedata r:id=\"rId-pic\" o:title=\"\"/><w10:bordertop type=\"single\" width=\"24\"/></v:shape>"), flags);
+			g = (Element) doc.getElementsByTagNameNS(FO_NS, "external-graphic").item(0);
+			assertEquals(route(flags), "", g.getAttribute("border-top-style"));
+		}
+	}
+
+	/** The rules' instream-foreign-objects */
+	private static java.util.List<Element> ruleGraphics(org.w3c.dom.Document doc) {
+		java.util.List<Element> out = new java.util.ArrayList<Element>();
+		NodeList all = doc.getElementsByTagNameNS(FO_NS, "instream-foreign-object");
+		for (int i = 0; i < all.getLength(); i++) out.add((Element) all.item(i));
+		return out;
+	}
+
+	@Test
+	public void aHorizontalRuleIsDrawnInItsLine() throws Exception {
+		for (int flags : BOTH) {
+			// vs17-01: Word's standard rule, the column's width (A4, 1 inch margins: 451.3pt, in Word's pixels 451.2), centred
+			org.w3c.dom.Document doc = fo(pict("<v:rect style=\"width:0;height:1.5pt\" o:hralign=\"center\" o:hrstd=\"t\" o:hr=\"t\""
+					+ " fillcolor=\"#a0a0a0\" stroked=\"f\"/>"), flags);
+			java.util.List<Element> g = ruleGraphics(doc);
+			assertEquals(route(flags), 1, g.size());
+			assertEquals(route(flags), 451.2, pt(g.get(0).getAttribute("content-width")), 0.001);
+			assertEquals(route(flags), 1.44, pt(g.get(0).getAttribute("content-height")), 0.001);
+			assertEquals(route(flags), "center", ((Element) g.get(0).getParentNode()).getAttribute("text-align"));
+			// the bevel: A0A0A0 and E3E3E3 lines over the fill
+			java.util.Set<String> f = fills(doc);
+			assertTrue(route(flags) + ": " + f, f.contains("#e3e3e3") || f.contains("rgb(227,227,227)"));
+			// vs17-02 to -04, -07, -14: o:hrpct, the style's width not read, aligned; no o:hrstd, no bevel
+			doc = fo(pict("<v:rect style=\"width:200pt;height:1.5pt\" o:hrpct=\"500\" o:hralign=\"right\" o:hr=\"t\" fillcolor=\"#a0a0a0\" stroked=\"f\"/>"), flags);
+			g = ruleGraphics(doc);
+			assertEquals(route(flags), 225.6, pt(g.get(0).getAttribute("content-width")), 0.001);
+			assertEquals(route(flags), "end", ((Element) g.get(0).getParentNode()).getAttribute("text-align"));
+			f = fills(doc);
+			assertTrue(route(flags) + ": " + f, !f.contains("#e3e3e3") && !f.contains("rgb(227,227,227)"));
+			// vs17-01's line: an 11pt paragraph at 1.15, its leading (2.01pt) above the rule (WordLayoutFixups.ruleLines)
+			doc = fo("<w:p><w:pPr><w:spacing w:line=\"276\" w:lineRule=\"auto\"/><w:rPr><w:sz w:val=\"22\"/></w:rPr></w:pPr><w:r>"
+					+ "<w:rPr><w:sz w:val=\"22\"/></w:rPr><w:pict><v:rect style=\"width:0;height:1.5pt\" o:hralign=\"center\" o:hrstd=\"t\" o:hr=\"t\""
+					+ " fillcolor=\"#a0a0a0\" stroked=\"f\"/></w:pict></w:r></w:p>", flags);
+			g = ruleGraphics(doc);
+			double leading = pt(g.get(0).getAttribute("baseline-shift"));
+			assertTrue(route(flags) + ": " + leading, leading < -1);
+			// vs17-12: stroked (black 0.75pt), its foot the fill's, not the stroke's: down by the stroke's half too
+			doc = fo("<w:p><w:pPr><w:spacing w:line=\"276\" w:lineRule=\"auto\"/><w:rPr><w:sz w:val=\"22\"/></w:rPr></w:pPr><w:r>"
+					+ "<w:rPr><w:sz w:val=\"22\"/></w:rPr><w:pict><v:rect style=\"width:0;height:4pt\" o:hralign=\"center\" o:hrstd=\"t\" o:hr=\"t\""
+					+ " fillcolor=\"#a0a0a0\"/></w:pict></w:r></w:p>", flags);
+			g = ruleGraphics(doc);
+			assertEquals(route(flags), leading - 0.375, pt(g.get(0).getAttribute("baseline-shift")), 0.002);
 		}
 	}
 }

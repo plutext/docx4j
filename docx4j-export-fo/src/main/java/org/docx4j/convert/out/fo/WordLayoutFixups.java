@@ -172,6 +172,7 @@ public final class WordLayoutFixups {
 		disregardBaselineShifts(doc);
 		combineLetterSpacing(doc);
 		imageOnlyLineBox(doc);
+		ruleLines(doc); // before lineBoxAttributes, which turns the line hints it writes into the line manager's
 		inlineLabelGaps(doc);
 		listLabelLines(doc);
 		lineBoxAttributes(doc, compatibilityMode, hyphenation, compat);
@@ -488,6 +489,52 @@ public final class WordLayoutFixups {
 			 * w:lineRule="auto" paragraph (J13's twin): letting it through changed
 			 * nothing at all, because that paragraph's break is real.  @since 17.1.0 */
 			state[1] = 1; // a painting leader, a page-number, a nested block, ...
+		}
+	}
+
+	// ------------------------------------------------------------ 0a. a horizontal rule's line
+
+	/** Marks the block a VML horizontal rule is drawn in (FOShapes.vmlRule), its value the drawing's depth below the rule's
+	 *  foot in points: its line is laid out by {@link #ruleLines}. */
+	public static final String HINT_RULE = "docx4j-rule";
+
+	/**
+	 * The line a VML horizontal rule is on (CR-086 phase 3): Word lays it out as one of its paragraph's lines, of that
+	 * line's height, but with the line spacing's extra leading above the rule, its foot on the baseline below it, where a
+	 * line of text has its leading below (vs17-01, -08, -10: an 11 pt paragraph at a multiple of 1.15, its line 15.44 pt
+	 * of a 13.43 pt box, the rule's foot 12.2 to 12.7 pt below the line's top whether it is 1.5, 4 or 10 pt high, and the
+	 * next line where it is after a line of text; the line manager's way, the foot on a text line's baseline, put it 2.4
+	 * pt high). So the rule's line is left as FOP lays it out, the paragraph's (the line after it where Word's), and the
+	 * rule moved down in it by the leading ({@code baseline-shift}), which keeps it within the line's descent; and by its
+	 * stroke's half, the drawing's depth below the rule's foot, which the hint's value is (vs17-12: stroked 0.75pt, its
+	 * foot 0.36pt high without). Where the paragraph has no line box hint, or no leading, or an exact line, the leading
+	 * isn't added. (The rule's block
+	 * given the paragraph's line box for the line manager made the line the rule's height.)
+	 */
+	static void ruleLines(Document doc) {
+		for (Element block : elements(doc, "block")) {
+			if (!block.hasAttribute(HINT_RULE)) continue;
+			// the drawing's depth below the rule's foot (its stroke's half), which the foot is raised by
+			double shift = -lengthPt(block.getAttribute(HINT_RULE));
+			block.removeAttribute(HINT_RULE);
+			Element para = null;
+			for (Node n = block.getParentNode(); n instanceof Element; n = n.getParentNode()) {
+				if (isFo((Element) n, "block") && ((Element) n).hasAttribute(HINT_LINE_BOX)) {
+					para = (Element) n;
+					break;
+				}
+			}
+			if (para != null && !"exact".equals(para.getAttribute(HINT_LINE_RULE))) {
+				double box = lengthPt(para.getAttribute(HINT_LINE_BOX));
+				double lineHeight = lengthPt(para.getAttribute("line-height"));
+				if (box > 0 && lineHeight > box) shift += box - lineHeight;
+			}
+			if (Math.abs(shift) < 0.005) continue;
+			for (Node n = block.getFirstChild(); n != null; n = n.getNextSibling()) {
+				if (n instanceof Element && isFo((Element) n, "instream-foreign-object")) {
+					((Element) n).setAttribute("baseline-shift", org.docx4j.fonts.WordLineMetrics.format(shift));
+				}
+			}
 		}
 	}
 
