@@ -1825,8 +1825,9 @@ public class WordLayoutFixupsTest {
 		assertTrue(out, holderOf(out).contains("height=\"900pt\""));
 	}
 
-	/** In a header or footer, a table cell or a multi-column section, top and bottom is as square for now (findings
-	 *  13.2 to 13.4: Word's header and footer rules are the region's extent's, not the flow's). */
+	/** In a header or footer, a table cell or a multi-column section, top and bottom is as square (findings 13.2 to
+	 *  13.4: Word's header and footer rules are the region's extent's, not the flow's).  A header's or footer's below
+	 *  mode 15 on fop/CR-048's renderer is phase 4b's (regionPlace, below); this is mode 15. */
 	@Test
 	public void aTopAndBottomBoxInAHeaderIsAsSquare() {
 		String hdr = "<fo:root " + NS + "><fo:page-sequence><fo:static-content flow-name=\"xsl-region-before\">"
@@ -2172,5 +2173,191 @@ public class WordLayoutFixupsTest {
 		assertEquals("36pt", ((org.w3c.dom.Element)blocks.item(0)).getAttribute("text-indent"));
 		assertEquals("18pt", ((org.w3c.dom.Element)blocks.item(2)).getAttribute("text-indent"));
 		assertFalse(((org.w3c.dom.Element)blocks.item(3)).hasAttribute("text-indent"));
+	}
+
+	// ------------------------------------------- CR-086 phase 4b: a header's or footer's wrapped shape (findings 13, 15)
+
+	/** Word's page of rounds cr086-phase4a and 4b: A4, 72pt margins, the header and footer at 35.4pt. */
+	private static String regions(String header, String footer) {
+		return "<fo:root " + NS + "><fo:layout-master-set><fo:simple-page-master master-name=\"m\" page-width=\"595.3pt\""
+				+ " page-height=\"841.9pt\" margin-top=\"35.4pt\" margin-bottom=\"35.4pt\" margin-left=\"72pt\" margin-right=\"72pt\">"
+				+ "<fo:region-body margin-top=\"36.6pt\" margin-bottom=\"36.6pt\"/><fo:region-before extent=\"420pt\"/>"
+				+ "<fo:region-after extent=\"420pt\"/></fo:simple-page-master></fo:layout-master-set>"
+				+ "<fo:page-sequence master-reference=\"m\">"
+				+ (header == null ? "" : "<fo:static-content flow-name=\"xsl-region-before\">" + header + "</fo:static-content>")
+				+ (footer == null ? "" : "<fo:static-content flow-name=\"xsl-region-after\">" + footer + "</fo:static-content>")
+				+ "<fo:flow flow-name=\"xsl-region-body\"><fo:block>body</fo:block></fo:flow></fo:page-sequence></fo:root>";
+	}
+
+	/** On fop/CR-048's renderer (region-wrapped-shapes) or not, in this compatibility mode. */
+	private static String withRegionShapes(boolean on, String fo, int mode) {
+		WordLayoutFixups.regionWrappedShapesForTest = on;
+		try {
+			return WordLayoutFixups.apply(fo, mode);
+		} finally {
+			WordLayoutFixups.regionWrappedShapesForTest = null;
+		}
+	}
+
+	/** The positioned container that holds the text box (the one with "box" in it). */
+	private static String boxOf(String out) {
+		int open = out.lastIndexOf("<fo:block-container", out.indexOf("<fo:block>box"));
+		return out.substring(open, out.indexOf('>', open) + 1);
+	}
+
+	/**
+	 * A header's box wrapped top and bottom or square, at the header's top: Word leaves the header's text where it would
+	 * be and starts the body below the box's foot, its distance below included (p4a-10, 11, 44; p4b-03, 09).  On
+	 * fop/CR-048's renderer the box is positioned, taking no room in the region, and marked; the renderer moves the
+	 * body's edge.  Its distances are the box's own: the renderer's band is the container's allocation, its padding
+	 * included.
+	 */
+	@Test
+	public void aHeadersWrappedBoxIsPositionedAndMarked() {
+		String out = withRegionShapes(true, regions(tabBox("topAndBottom", "451.3", "t:0pt", "9 9 0 12"), null), 12);
+		String box = boxOf(out);
+		assertTrue(box, box.contains("absolute-position=\"absolute\""));
+		assertTrue(box, box.contains(" top=\"3.85pt\""));
+		assertTrue(box, box.contains("fox:wrap=\"top-and-bottom\""));
+		assertTrue("before after start end: " + box, box.contains("fox:wrap-distances=\"0pt 12pt 9pt 9pt\""));
+		assertTrue("no room in the region: " + out, holderOf(out).contains("height=\"0pt\""));
+		assertFalse("hints stripped", out.contains("docx4j-anchor"));
+		// square, on both sides (the renderer counts it where it leaves no room beside it)
+		String square = boxOf(withRegionShapes(true, regions(tabBox("square", "451.3", "t:0pt", "9 9 0 0"), null), 12));
+		assertTrue(square, square.contains("fox:wrap=\"square\""));
+		assertTrue(square, square.contains("fox:wrap-sides=\"both\""));
+		// its paragraph's lines before it count: the second of two header lines
+		String second = withRegionShapes(true, regions("<fo:block line-height=\"13.44pt\">first</fo:block>"
+				+ tabBox("topAndBottom", "451.3", "t:0pt", "9 9 0 0"), null), 12);
+		assertTrue(second, boxOf(second).contains("fox:wrap"));
+	}
+
+	/** Without the renderer's hook, as before: top and bottom as square, column-wide, reserving its height in the
+	 *  region (the header's text below it too). */
+	@Test
+	public void withoutRegionWrappedShapesAHeadersBoxIsAsBefore() {
+		String out = withRegionShapes(false, regions(tabBox("topAndBottom", "451.3", "t:0pt", "9 9 0 0"), null), 12);
+		assertFalse(out, out.contains("fox:wrap"));
+		assertTrue(out, holderOf(out).contains("height=\"100pt\""));
+	}
+
+	/**
+	 * A header's band that doesn't reach the body's top: Word clears it as an obstacle on the page (p4b-04 to 08), which
+	 * the region's extent can't say; the renderer wouldn't count it.  So the box is placed as before.  So is one whose
+	 * paragraph comes after something docx4j can't measure (a table), and one in a table's cell (p4b-18, 19: Word doesn't
+	 * move the body).
+	 */
+	@Test
+	public void aHeadersBoxThatDoesNotReachTheBodyIsAsBefore() {
+		// 35.4 + 44.6 = 80, below the body's top at 72
+		String below = withRegionShapes(true, regions(tabBox("topAndBottom", "451.3", "t:44.6pt", "9 9 0 0"), null), 12);
+		assertFalse(below, below.contains("fox:wrap"));
+		assertTrue(below, holderOf(below).contains("height=\"144.6pt\""));
+		// with 12pt above, its band reaches 68: counted
+		String reaching = withRegionShapes(true, regions(tabBox("topAndBottom", "451.3", "t:44.6pt", "9 9 12 0"), null), 12);
+		assertTrue(reaching, boxOf(reaching).contains("fox:wrap=\"top-and-bottom\""));
+		String table = "<fo:table><fo:table-body><fo:table-row><fo:table-cell><fo:block>t</fo:block></fo:table-cell>"
+				+ "</fo:table-row></fo:table-body></fo:table>";
+		String after = withRegionShapes(true, regions("<fo:block>" + table + "</fo:block>"
+				+ tabBox("topAndBottom", "451.3", "t:0pt", "9 9 0 0"), null), 12);
+		assertFalse(after, after.contains("fox:wrap"));
+		String cell = withRegionShapes(true, regions(table.replace("<fo:block>t</fo:block>",
+				tabBox("topAndBottom", "200", "t:0pt", "9 9 0 0")), null), 12);
+		assertFalse(cell, cell.contains("fox:wrap"));
+		// a picture in a cell too (it is out of the tree, in its holder, by the time it is placed)
+		String pictureCell = withRegionShapes(true, regions(table.replace("<fo:block>t</fo:block>",
+				anchored("topAndBottom", "0", "p:0", "")), null), 12);
+		assertFalse(pictureCell, pictureCell.contains("fox:wrap"));
+		// three header lines before it (40.32pt): at 75.72, below the body's top
+		String line = "<fo:block line-height=\"13.44pt\">line</fo:block>";
+		String lower = withRegionShapes(true, regions(line + line + line + tabBox("topAndBottom", "451.3", "t:0pt", "9 9 0 0"), null), 12);
+		assertFalse(lower, lower.contains("fox:wrap"));
+	}
+
+	/** From mode 15 Word moves a header's text below a box wrapped top and bottom, as in the body (p4a-51, p4b-21),
+	 *  which the reservation comes near: as before. */
+	@Test
+	public void aHeadersBoxFromMode15IsAsBefore() {
+		String out = withRegionShapes(true, regions(tabBox("topAndBottom", "451.3", "t:0pt", "9 9 0 0"), null), 15);
+		assertFalse(out, out.contains("fox:wrap"));
+		assertTrue(out, holderOf(out).contains("height=\"100pt\""));
+	}
+
+	/**
+	 * A footer's wrapped box that would run off the page: Word moves it up onto it, its foot at the page's, and stops
+	 * the body above its band (p4a-40, 41, 43; p4b-11 with 12pt above).  Fixed there, and marked.  One that fits below
+	 * its paragraph stays there, absolute, marked where its band reaches the body's foot.
+	 */
+	@Test
+	public void aFootersWrappedBoxIsMovedUpOntoThePageAndMarked() {
+		// its paragraph's top a line above the region's foot (806.5), 793.06: 100pt from there runs off the page, so the
+		// box is at 841.9 - 100 = 741.9
+		String out = withRegionShapes(true, regions(null, tabBox("topAndBottom", "451.3", "t:0pt", "9 9 12 0")), 12);
+		String box = boxOf(out);
+		assertTrue(box, box.contains("absolute-position=\"fixed\""));
+		assertTrue(box, box.contains(" top=\"745.75pt\""));
+		assertTrue(box, box.contains("fox:wrap=\"top-and-bottom\""));
+		assertTrue(box, box.contains("fox:wrap-distances=\"12pt 0pt 9pt 9pt\""));
+		assertTrue(out, holderOf(out).contains("height=\"0pt\""));
+		// 20pt high, 25pt above its paragraph (768.06): on the page, absolute, its band reaching above the body's foot (769.9)
+		String fits = withRegionShapes(true, regions(null, tabBox("topAndBottom", "451.3", "t:-25pt", "9 9 0 0")
+				.replace("docx4j-anchor-h=\"100pt\"", "docx4j-anchor-h=\"20pt\"")), 12);
+		assertTrue(fits, boxOf(fits).contains("absolute-position=\"absolute\""));
+		assertTrue(fits, boxOf(fits).contains(" top=\"-21.15pt\""));
+		assertTrue(fits, boxOf(fits).contains("fox:wrap"));
+		// 20pt above (773.06), it doesn't reach: as before; with 12pt above it does
+		String clear = tabBox("topAndBottom", "451.3", "t:-20pt", "9 9 0 0").replace("docx4j-anchor-h=\"100pt\"", "docx4j-anchor-h=\"20pt\"");
+		assertFalse(withRegionShapes(true, regions(null, clear), 12).contains("fox:wrap"));
+		assertTrue(withRegionShapes(true, regions(null, clear.replace("9 9 0 0", "9 9 12 0")), 12).contains("fox:wrap"));
+		// with a line after its paragraph, the paragraph is a line higher (759.62): it reaches
+		assertTrue(withRegionShapes(true, regions(null, clear + "<fo:block line-height=\"13.44pt\">line</fo:block>"), 12)
+				.contains("fox:wrap"));
+	}
+
+	/** A shape relative to the margin is placed by the renderer from the text's edge (fop/CR-045), which wouldn't count
+	 *  it, and Word's in a header isn't measured: not marked.  Relative to the page, it is (fixed). */
+	@Test
+	public void aHeadersMarginRelativeBoxIsNotMarked() {
+		String page = tabBox("topAndBottom", "451.3", "page:0pt", "9 9 0 0");
+		String margin = withRegionShapes(true, regions(page.replace("docx4j-anchor-dist",
+				"docx4j-anchor-margin-y=\"top 72 769.9\" docx4j-anchor-dist"), null), 12);
+		assertFalse(margin, margin.contains("fox:wrap"));
+		String out = withRegionShapes(true, regions(page, null), 12);
+		assertTrue(out, boxOf(out).contains("absolute-position=\"fixed\""));
+		assertTrue(out, boxOf(out).contains("fox:wrap=\"top-and-bottom\""));
+		// above the page's top, moved down onto it (p4c-06: Word's at 0 for -25)
+		String above = withRegionShapes(true, regions(tabBox("topAndBottom", "451.3", "page:-25pt", "9 9 0 0"), null), 12);
+		assertTrue(above, boxOf(above).contains(" top=\"3.85pt\""));
+	}
+
+	/**
+	 * A header's DrawingML picture or shape wrapped top and bottom (p4a-12; p4b-10, 13): positioned, as corpus 17's rule
+	 * had it where its paragraph held nothing else, and now in a paragraph of text too, and marked.  Without the hook,
+	 * as before.
+	 */
+	@Test
+	public void aHeadersWrappedPictureIsPositionedAndMarked() throws Exception {
+		String pic = anchored("topAndBottom", "0", "p:0", "").replace("docx4j-anchor-dist=\"9 9 0 0\"", "docx4j-anchor-dist=\"9 9 0 12\"");
+		String out = withRegionShapes(true, regions(pic, null), 12);
+		org.w3c.dom.Document d = parse(out);
+		org.w3c.dom.Element g = (org.w3c.dom.Element) d.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format", "external-graphic").item(0);
+		org.w3c.dom.Element abs = (org.w3c.dom.Element) g.getParentNode().getParentNode();
+		assertEquals("absolute", abs.getAttribute("absolute-position"));
+		assertEquals("top-and-bottom", abs.getAttributeNS("http://xmlgraphics.apache.org/fop/extensions", "wrap"));
+		assertEquals("0pt 12pt 9pt 9pt", abs.getAttributeNS("http://xmlgraphics.apache.org/fop/extensions", "wrap-distances"));
+		assertEquals("0pt", ((org.w3c.dom.Element) abs.getParentNode()).getAttribute("height"));
+		// square: its sides
+		String square = withRegionShapes(true, regions(anchored("square", "0", "p:0", SQUARE + " docx4j-anchor-sides=\"right\""), null), 12);
+		assertTrue(square, square.contains("fox:wrap=\"square\""));
+		assertTrue(square, square.contains("fox:wrap-sides=\"right\""));
+		assertFalse(withRegionShapes(false, regions(pic, null), 12).contains("fox:wrap"));
+		// above the page's top (35.4 - 40), moved down onto it, fixed at 0 (p4c-01, 05; corpus 12363)
+		org.w3c.dom.Document above = parse(withRegionShapes(true, regions(anchored("topAndBottom", "0", "p:-40", ""), null), 12));
+		org.w3c.dom.Element moved = (org.w3c.dom.Element) above.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format", "external-graphic")
+				.item(0).getParentNode().getParentNode();
+		assertEquals("fixed", moved.getAttribute("absolute-position"));
+		assertEquals("0pt", moved.getAttribute("top"));
+		// not wrapped: nothing (p4a-42, 45)
+		assertFalse(withRegionShapes(true, regions(anchored("none", "0", "p:0", ""), null), 12).contains("fox:wrap"));
 	}
 }

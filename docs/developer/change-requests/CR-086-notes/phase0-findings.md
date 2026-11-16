@@ -2,7 +2,7 @@
 
 Copyright 2026, Plutext Pty Ltd. / This file is part of docx4j.
 
-Status: rounds 1 and 2, the harvest and the load survey's VML pass (c) read (2026-11-16); phase 1's findings in section 9, phase 2's in section 10, phase 3's in section 11 (which corrects section 3 on two points), phase 4's in section 12.
+Status: rounds 1 and 2, the harvest and the load survey's VML pass (c) read (2026-11-16); phase 1's findings in section 9, phase 2's in section 10, phase 3's in section 11 (which corrects section 3 on two points), phase 4's in section 12, phase 4a's in 13, phase 5's in 14, round cr086-phase4b in 15, phase 4b's in 16.
 Jason, 2026-11-16: "do CR-086 phase 0".
 
 ## 0. The rounds
@@ -798,3 +798,120 @@ line's top is its yMax less 13.44.
   - Not a narrow square box until design B (15.1).
   - A header's floating table, which Word clears (15.5), would need docx4j to position it first. Today it stays in
     the region's flow.
+
+## 16. Phase 4b: a header's or footer's wrapped shape, as built (2026-11-17)
+
+Jason, 2026-11-17: "start CR-086 phase 4b". Docx4j marks the shape for fop/CR-048's renderer (design A, drop r92); CR
+§6 phase 4b's As built has the rule. Read here: the rounds' probes converted by docx4j on r92 (the visitor; Word's
+fonts, `~/fidelity-fonts/vm-common`), before (4a009ee45) and after, against Word's PDFs, by `read_phase4b.py`. L01 is
+the body's first line's yMax; "last" is page 1's last body line; "box" the yellow shape's top and foot.
+
+| Probe | Word L01 | Word last | Word box | before L01 | before last | before box | after L01 | after last | after box |
+|---|---|---|---|---|---|---|---|---|---|
+| p4a-02 | 85.45 | L51 756.93 | 760.9-840.9 | 85.66 | L47 703.35 | 713.1-793.1 | 85.66 | L51 757.06 | 761.9-841.9 |
+| p4a-03 | 85.45 | L50 756.93 | 760.9-840.9 | 85.66 | L46 703.35 | 713.1-793.1 | 85.66 | L50 757.06 | 761.9-841.9 |
+| p4a-04 | 85.45 | L51 756.93 | 760.9-840.9 | 85.66 | L47 703.35 | 713.1-793.1 | 85.66 | L51 757.06 | 761.9-841.9 |
+| p4a-05 | 85.45 | L50 756.93 | 760.9-840.9 | 85.66 | L50 757.06 | 793.1-873.1 | 85.66 | L50 757.06 | 761.9-841.9 |
+| p4a-06 | 85.45 | L50 756.93 | 759.6-841.3 | 85.66 | L50 757.06 | 805.3-887.0 | 85.66 | L50 757.06 | 760.2-841.9 |
+| p4a-07 | 85.45 | L51 756.93 | 760.9-840.9 | 85.66 | L51 757.06 | 793.1-873.1 | 85.66 | L51 757.06 | 761.9-841.9 |
+| p4a-08 | 85.45 | L50 756.93 | 761.9-841.9 | 85.66 | L46 703.35 | 713.1-793.1 | 85.66 | L50 757.06 | 761.9-841.9 |
+| p4a-09 | 85.45 | L50 756.93 | 761.9-841.9 | 85.66 | L50 757.06 | 793.1-873.1 | 85.66 | L50 757.06 | 761.9-841.9 |
+| p4a-10 | 103.69 | L49 761.73 | 35.4-89.4 | 129.92 | L47 761.03 | 35.4-89.4 | 103.06 | L49 761.03 | 35.4-89.4 |
+| p4a-11 | 103.69 | L50 761.73 | 35.4-89.4 | 116.49 | L49 761.03 | 35.4-89.4 | 103.06 | L50 761.03 | 35.4-89.4 |
+| p4a-12 | 102.73 | L49 761.01 | 35.4-89.4 | 85.66 | L50 757.06 | 35.4-89.4 | 103.06 | L49 761.03 | 35.4-89.4 |
+| p4a-40 | 85.45 | L41 636.18 | 640.9-840.9 | 85.66 | L37 582.50 | 593.1-793.1 | 85.66 | L41 636.21 | 641.9-841.9 |
+| p4a-41 | 85.45 | L42 636.18 | 640.9-840.9 | 85.66 | L38 582.50 | 593.1-793.1 | 85.66 | L42 636.21 | 641.9-841.9 |
+| p4a-42 | 85.45 | L51 756.93 | 791.9-991.9 | 85.66 | L51 757.06 | 793.1-993.1 | 85.66 | L51 757.06 | 793.1-993.1 |
+| p4a-43 | 85.45 | L42 636.18 | 641.9-841.9 | 85.66 | L51 757.06 | 793.1-993.1 | 85.66 | L42 636.21 | 641.9-841.9 |
+| p4a-44 | 103.69 | L49 761.73 | 35.4-89.4 | 129.92 | L47 761.03 | 35.4-89.4 | 103.06 | L49 761.03 | 35.4-89.4 |
+| p4a-45 | 85.45 | L50 756.93 | 35.4-89.4 | 85.66 | L50 757.06 | 35.4-89.4 | 85.66 | L50 757.06 | 35.4-89.4 |
+| p4a-46 | 102.73 | L50 761.01 | 35.4-89.4 | 85.66 | L51 757.06 | 35.4-89.4 | 103.06 | L50 761.03 | 35.4-89.4 |
+| p4a-51 | 131.80 | L48 762.93 | 35.4-89.4 | 129.92 | L48 761.03 | 35.4-89.4 | 129.92 | L48 761.03 | 35.4-89.4 |
+| p4b-01 | - | L50 756.93 | 35.4-89.4 | 85.66 | L51 757.06 | 35.4-89.4 | 85.66 | L51 757.06 | 35.4-89.4 |
+| p4b-02 | - | L50 756.93 | 35.4-89.4 | 85.66 | L50 757.06 | 35.4-89.4 | 85.66 | L50 757.06 | 35.4-89.4 |
+| p4b-03 | 103.69 | L49 761.73 | 35.4-89.4 | 85.66 | L50 757.06 | 35.4-89.4 | 103.06 | L49 761.03 | 35.4-89.4 |
+| p4b-04 | 147.88 | L46 765.81 | 80.0-134.0 | 174.52 | L44 765.35 | 80.0-134.0 | 174.52 | L44 765.35 | 80.0-134.0 |
+| p4b-05 | 141.16 | L46 758.85 | 73.0-127.0 | 167.52 | L44 758.35 | 73.0-127.0 | 167.52 | L44 758.35 | 73.0-127.0 |
+| p4b-06 | 147.88 | L47 765.81 | 80.0-134.0 | 174.52 | L45 765.35 | 80.0-134.0 | 174.52 | L45 765.35 | 80.0-134.0 |
+| p4b-07 | 147.40 | L46 765.33 | 80.0-134.0 | 85.66 | L50 757.06 | 80.0-134.0 | 85.66 | L50 757.06 | 80.0-134.0 |
+| p4b-08 | 85.45 | L46 757.89 | 300.0-354.0 | 85.66 | L51 757.06 | 300.0-354.0 | 85.66 | L51 757.06 | 300.0-354.0 |
+| p4b-09 | 115.69 | L48 760.29 | 35.4-89.4 | 141.92 | L46 759.61 | 35.4-89.4 | 115.06 | L48 759.61 | 35.4-89.4 |
+| p4b-10 | 114.73 | L49 759.57 | 35.4-89.4 | 85.66 | L51 757.06 | 35.4-89.4 | 115.06 | L49 759.61 | 35.4-89.4 |
+| p4b-11 | 85.45 | L41 622.74 | 640.9-840.9 | 85.66 | L38 582.50 | 593.1-793.1 | 85.66 | L41 622.78 | 641.9-841.9 |
+| p4b-12 | 103.69 | L49 761.73 | 35.4-89.4 | 129.92 | L47 761.03 | 35.4-89.4 | 103.06 | L49 761.03 | 35.4-89.4 |
+| p4b-13 | 102.73 | L49 761.01 | 35.4-89.4 | 85.66 | L50 757.06 | 35.4-89.4 | 103.06 | L49 761.03 | 35.4-89.4 |
+| p4b-14 | 147.88 | L46 765.81 | 80.0-134.0 | 174.52 | L44 765.35 | 80.0-134.0 | 174.52 | L44 765.35 | 80.0-134.0 |
+| p4b-15 | 115.93 | L49 760.77 | - | 116.20 | L49 760.75 | - | 116.20 | L49 760.75 | - |
+| p4b-16 | 103.21 | L49 761.49 | 35.8-89.3 | 116.49 | L48 761.03 | 35.6-89.2 | 116.49 | L48 761.03 | 35.6-89.2 |
+| p4b-17 | 103.45 | L50 761.49 | 36.0-89.5 | 116.49 | L49 761.03 | 35.6-89.2 | 116.49 | L49 761.03 | 35.6-89.2 |
+| p4b-18 | 92.65 | L50 764.37 | 36.6-96.7 | 92.49 | L50 763.89 | 35.6-95.6 | 92.49 | L50 763.89 | 35.6-95.6 |
+| p4b-19 | 92.65 | L50 764.37 | 35.9-95.9 | 92.49 | L50 763.89 | 35.6-95.6 | 92.49 | L50 763.89 | 35.6-95.6 |
+| p4b-20 | 147.88 | L46 765.81 | 80.0-134.0 | 174.52 | L44 765.35 | 80.0-134.0 | 174.52 | L44 765.35 | 80.0-134.0 |
+| p4b-21 | 130.84 | L47 762.21 | 35.4-89.4 | 85.66 | L50 757.06 | 35.4-89.4 | 85.66 | L50 757.06 | 35.4-89.4 |
+
+### 16.1 Read
+
+- **Header, the band reaching the body's top** (p4a-10 to 12, 44, 46; p4b-03, 09, 10, 12, 13): L01 at 103.06 for
+  Word's 103.69 (VML) and 102.73 (DrawingML), 115.06 with 12 pt below for 115.69 and 114.73. The header's own text is
+  where Word's is (p4a-10 62.49 for 63.37; p4a-11 49.06 for 48.73); before, VML had moved it below the box and the
+  body 12 to 26 pt low, and DrawingML left the body at the margin, 17 pt high. Width doesn't matter (p4b-03, 144 pt).
+- **Footer** (p4a-40, 41, 43; p4b-11): the 200 pt box at 641.9 to 841.9 (Word's DrawingML; its VML at 640.9 to 840.9,
+  1 pt higher, not emulated) and page 1's last line at Word's, line for line (636.21 for 636.18; 622.78 for 622.74 with
+  12 pt above). Before, VML reserved the box in the footer (the last line 54 pt high) and DrawingML left it off the
+  page. Round 1's 80 pt footers (p4a-02 to 09): the boxes moved up onto the page, Word's place to 1 pt, and the four
+  lines p4a-02, 03, 04 and 08 had lost to the reservation back.
+- **Unchanged, as designed:** a narrow square box (p4b-01, 02: Word runs two lines beside it; the renderer doesn't
+  count a band with room beside it, so the body is at the margin, as before); a band below the margin (p4b-04 to 08,
+  14, 20: placed as before, the VML box's reservation 26.6 pt low of Word's, the DrawingML shape's and the page's at the
+  margin); not wrapped (p4a-42, 45); mode 15 (p4a-51; p4b-20, 21); a header's floating table (p4b-16, 17); a box in a
+  header table's cell (p4b-18, 19); p4b-15's text-only header.
+- **The margin-relative box** (p4b-12): at 72.0, Word's; before, 116.26 (it had followed the VML box's reservation).
+- **Corpus 12363** (real2, real-c2; Word's PDF): a header picture 90.75 by 110.25 pt wrapped top and bottom, 25.25 pt
+  above its paragraph at the page's top (a header distance of 0). Word draws it from 0 to 110.25, moved down onto the
+  page, the body below it (L01 122.85). docx4j drew it at -25.25 and, marked there, put L01 at 99.60; moved down as
+  Word moves it, at 124.85. Round cr086-phase4b2 confirms the rule (16.3).
+
+- **Load survey** (397 documents of dirs 00 and 7f with a header or footer shape wrapped, every third of 1,189; a
+  copy of the build counting `regionPlace`'s answers): 74 marked. Of the rest, a header's from mode 15 193, a band
+  short of the body's edge 87, margin-relative 24, in a table cell 19, after a table in the region 19 (documents,
+  some in more than one). 66 of the 74 convert the same, every word in place. 7 move, all letterhead pictures or
+  banners wrapped square across the column, each as the rule has it: the body at the picture's foot (001d07e4 +55.5,
+  004e28bc +14.7, 7f2b2bc5 +78.0, 0045f1ba +2.6, 7f65c3ce 12 to 10 pages for Word's 11), above a footer's picture
+  (7f53feb6, 77 to 79 pages), or the header's text no longer below a reserved picture (7f67d106, -13.8). Word's PDFs of
+  survey documents aren't to be had, so the rule is the probes', not checked on these.
+
+### 16.3 Round cr086-phase4b2: a header's shape above the page (2026-11-17)
+
+Jason, 2026-11-17: "stage a probe for a Word round" (`build_phase4b2.py`, `probes-phase4b2.tsv`); 8 probes, Word
+16.0.20326.20318, all opened silently (to-vm 338, go 278). A 451.3 by 110 shape and a paragraph "Header text"; header
+distance 0 unless stated; mode 12 unless stated. Word's saved docx keep the offsets as written: the move is Word's
+layout's, not its file's.
+
+| Probe | Case | Word: shape, L01 | docx4j before | docx4j after |
+|---|---|---|---|---|
+| p4c-01 | DrawingML, top and bottom, -25 from its paragraph | 0-110, 123.40 | -25-85, 85.66 | 0-110, 123.66 |
+| p4c-02 | VML text box, as 01 | 0.5-110.5, 124.36 | 0-110, 150.52 (reserved) | 0-110, 123.66 |
+| p4c-03 | DrawingML, square, as 01 | 0-110, 123.40 | -25-85, 85.66 | 0-110, 123.66 |
+| p4c-04 | DrawingML, not wrapped, as 01 | -25-85, 85.45 | -25-85, 85.66 | -25-85, 85.66 |
+| p4c-05 | header distance 35.4, -50 from its paragraph | 0-110, 123.40 | -14.6-95.4, 85.66 | 0-110, 123.66 |
+| p4c-06 | -25 from the page | 0-110, 123.40 | -25-85, 85.66 | 0-110, 123.66 |
+| p4c-07 | mode 15, as 01 | -25-85, 126.52, header text 113.05 | -25-85, 85.66 | -25-85, 85.66 |
+| p4c-08 | at its paragraph, 0 (control) | 0-110, 123.40 | 0-110, 85.66 | 0-110, 123.66 |
+
+- **A header's wrapped shape that would start above the page is moved down onto it**, its top at the page's, the body
+  below it as below the same shape at 0 (p4c-08): top and bottom or square, VML or DrawingML, relative to its
+  paragraph or to the page. The mirror of the footer's (13.3, 13.4).
+- **Not wrapped, it isn't moved** (p4c-04), as a footer's isn't (p4a-42).
+- **Mode 15 is different** (p4c-07): the shape stays above the page; the header's text goes below its band (the shape's
+  paragraph's line below 85, "Header text" at 113.05) and the body below the text (126.52), as in the body (13.1) and
+  p4a-51. docx4j places a mode 15 header's shape as before: here 41 pt high. A rule of its own, not phase 4b's.
+
+### 16.2 Not done
+
+- **On Apache FOP** (the extent pre-pass, `FOPAreaTreeHelper.calculateHFExtents`) nothing changes: the pre-pass isn't
+  taught the rule. CR §6 planned it for both.
+- **Design B** (fop/CR-048 §8.7): a header's band below the margin, and a narrow square box's lines beside it.
+- **A header's floating table** (15.5): docx4j would need to position it first.
+- **Mode 15 headers** (16.3, p4a-51): the header's text below the shape's band; docx4j's VML reservation comes near, its
+  DrawingML shape leaves the body at the margin.
+

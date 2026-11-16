@@ -260,7 +260,17 @@ public final class FopCapabilities {
 		 *  the two shipping in one change: SVG text after a ligature publishes its letters to ToUnicode, and so does the
 		 *  FO text in the same font.  PDF and PostScript output only: the Java2D and AFP font wrappers drop the delta, as
 		 *  they drop the FO hook's.  @since 17.3.7 */
-		SVG_GSUB_FEATURES("svg-gsub-features");
+		SVG_GSUB_FEATURES("svg-gsub-features"),
+		/** {@code fox:wrap} (with {@code fox:wrap-sides} and {@code fox:wrap-distances}) on an absolutely positioned or
+		 *  fixed block-container in the static content of a region with {@code fox:extent="measured"} (fork fop/CR-048):
+		 *  the body keeps clear of the container's band where the band reaches the body's edge, the region keeping its
+		 *  text's extent.  Word puts the body below a header's wrapped shape and above a footer's, its text where it
+		 *  would be without it (docx4j CR-086 phase 4b, findings 13.2 to 13.4 and 15).  The fork doesn't count a
+		 *  container in a table cell, one with {@code docx4j:margin-y}, or a square band leaving room beside it.  Without
+		 *  it docx4j writes no marker there: on an older renderer {@code fox:wrap} in static content made the body's
+		 *  lines obstacle-aware for the whole page-sequence and moved no edge ({@link WordLayoutFixups}).
+		 *  @since 17.3.7 */
+		REGION_WRAPPED_SHAPES("region-wrapped-shapes");
 
 		private final String key;
 

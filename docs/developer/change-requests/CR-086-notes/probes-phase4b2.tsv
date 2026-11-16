@@ -1,0 +1,9 @@
+set	file	probe	mode	where	note
+cr086-phase4b2	p4c-01	p4c-01	12	header	header distance 0; header: a DrawingML shape 451.3 x 110 top and bottom, 25 pt above its paragraph
+cr086-phase4b2	p4c-02	p4c-02	12	header	header distance 0; header: a VML text box 451.3 x 110 top and bottom, 25 pt above its paragraph
+cr086-phase4b2	p4c-03	p4c-03	12	header	header distance 0; header: a DrawingML shape 451.3 x 110 square, 25 pt above its paragraph
+cr086-phase4b2	p4c-04	p4c-04	12	header	header distance 0; header: a DrawingML shape 451.3 x 110 not wrapped, 25 pt above its paragraph
+cr086-phase4b2	p4c-05	p4c-05	12	header	header distance 35.4; header: a DrawingML shape 451.3 x 110 top and bottom, 50 pt above its paragraph
+cr086-phase4b2	p4c-06	p4c-06	12	header	header distance 0; header: a DrawingML shape 451.3 x 110 top and bottom, -25 pt from the page top
+cr086-phase4b2	p4c-07	p4c-07	15	header	mode 15; header distance 0; header: a DrawingML shape 451.3 x 110 top and bottom, 25 pt above its paragraph
+cr086-phase4b2	p4c-08	p4c-08	12	header	header distance 0; header: a DrawingML shape 451.3 x 110 top and bottom at its paragraph (control)

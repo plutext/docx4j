@@ -178,7 +178,7 @@ public final class WordLayoutFixups {
 		lineBoxAttributes(doc, compatibilityMode, hyphenation, compat);
 		wrapLineBreakBlocks(doc); // before any float is made: the floats' FOP-crash checks look for this shape
 		positionFrames(doc);
-		anchorImages(doc);
+		anchorImages(doc, compatibilityMode);
 		anchorTextBoxes(doc, compatibilityMode);
 		textBoxStartIndents(doc);
 		anchorFloatingTables(doc);
@@ -1116,10 +1116,15 @@ public final class WordLayoutFixups {
 	 *  writes as {@code docx4j:margin-y} and {@code docx4j:margin-box} for a renderer with
 	 *  {@link FopCapabilities.Capability#MARGIN_Y}.  @since 17.3.7 */
 	public static final String HINT_ANCHOR_MARGIN_Y = "docx4j-anchor-margin-y";
+	/** On a header's or footer's VML group, which is anchored as one not wrapped (its height would be the region's): its
+	 *  wrap all the same, "topAndBottom" or "square", for {@link #regionPlace} (FOShapes; CR-086 phase 4b).
+	 *  @since 17.3.7 */
+	public static final String HINT_ANCHOR_REGION_WRAP = "docx4j-anchor-region-wrap";
 	private static final String[] ANCHOR_HINTS = { HINT_ANCHOR, HINT_ANCHOR_W, HINT_ANCHOR_H,
 			HINT_ANCHOR_X, HINT_ANCHOR_Y, "docx4j-anchor-dist", "docx4j-anchor-behind",
 			HINT_ANCHOR_COL, HINT_ANCHOR_ML, HINT_TEXTBOX_BESIDE, HINT_ANCHOR_CELL, HINT_ANCHOR_SIDES,
-			HINT_ANCHOR_CELL_FOOT, HINT_ANCHOR_HREF, HINT_ANCHOR_EFFECT, HINT_ANCHOR_WRAP, HINT_ANCHOR_MARGIN_Y };
+			HINT_ANCHOR_CELL_FOOT, HINT_ANCHOR_HREF, HINT_ANCHOR_EFFECT, HINT_ANCHOR_WRAP, HINT_ANCHOR_MARGIN_Y,
+			HINT_ANCHOR_REGION_WRAP };
 
 	/** Tests only: whether the renderer has {@link FopCapabilities.Capability#MARGIN_Y}, null to ask it.  @since 17.3.7 */
 	static Boolean marginYForTest;
@@ -1201,6 +1206,147 @@ public final class WordLayoutFixups {
 			}
 		}
 		return false;
+	}
+
+	// ------------------------------------------------------------ 0d. a header's or footer's wrapped shape
+
+	/** Tests only: what {@link #regionWrappedShapes} answers, null to ask the renderer.  @since 17.3.7 */
+	static Boolean regionWrappedShapesForTest;
+
+	/**
+	 * Whether a header's or footer's wrapped shape may carry {@code fox:wrap}: on fop/CR-048's renderer
+	 * ({@link FopCapabilities.Capability#REGION_WRAPPED_SHAPES}), where it measures the regions' extents
+	 * ({@link LayoutMasterSetBuilder#measuredRegionExtents()}), which is what the marker reads.  @since 17.3.7
+	 */
+	static boolean regionWrappedShapes() {
+		if (regionWrappedShapesForTest != null) return regionWrappedShapesForTest;
+		return FopCapabilities.has(FopCapabilities.Capability.REGION_WRAPPED_SHAPES)
+				&& LayoutMasterSetBuilder.measuredRegionExtents();
+	}
+
+	/** Where {@link #regionPlace} puts a shape: fixed on the page at {@code top}, or absolute at {@code top} from its
+	 *  paragraph's top.  */
+	static final class RegionPlace {
+		final boolean fixed;
+		final double top;
+		RegionPlace(boolean fixed, double top) {
+			this.fixed = fixed;
+			this.top = top;
+		}
+	}
+
+	/**
+	 * A header's or footer's shape Word wraps, square or top and bottom (CR-086 phase 4b; findings 13.2 to 13.4, 15).
+	 * Word lays the region's text out as though the shape weren't there, and keeps the body clear of the shape's band
+	 * (the shape grown by its wrap distances above and below): below a header's, above a footer's, a footer's shape
+	 * moved up first so that its foot is on the page where it would run off it.  On fop/CR-048's renderer the shape is
+	 * positioned, taking no room in its region, and marked ({@code fox:wrap}), and the renderer moves the body's edge
+	 * to the band where the band reaches it ({@link #regionWrappedShapes}).  That models only a band that reaches the
+	 * body's edge: Word clears a header's band below the margin too, as an obstacle on the page (p4b-04 to 08), which
+	 * the region's extent can't say, so such a shape is placed as before (a VML box column-wide, reserving its height
+	 * in the region, which puts the body below it and the region's text too).  docx4j estimates where the band is from
+	 * the stated margins and a line for each of the region's paragraphs before the shape's (a footer's: from it on);
+	 * where the region holds anything else before it (a table), it can't, and the shape is placed as before.
+	 *
+	 * <p>Not: a shape in a table cell (Word doesn't move the body for a box in a header table's cell, p4b-18 and 19;
+	 * the renderer wouldn't count it), one positioned relative to the margin (the renderer moves it with the text's
+	 * edge, fop/CR-045, and wouldn't count it; Word's isn't measured), or one in a header from mode 15, where Word
+	 * moves the header's text below a top and bottom box as in the body (p4a-51, p4b-21), which docx4j's reservation
+	 * comes near.  A footer's shape from mode 15 isn't measured; it is taken as mode 12's.</p>
+	 *
+	 * @param wrap Word's wrap: "topAndBottom" or "square" (square, tight and through); anything else is not wrapped
+	 * @param off the shape's top: on the page where pageY, else from its paragraph's top
+	 * @param before its band above it (its distance, top and bottom's or square's)
+	 * @param after its band below it
+	 * @return where to put it, or null where it is placed as before
+	 * @since 17.3.7
+	 */
+	static RegionPlace regionPlace(Element para, Element shape, String wrap, boolean pageY, double off, double h,
+			double before, double after, int compatibilityMode) {
+		if (!"topAndBottom".equals(wrap) && !"square".equals(wrap)) return null;
+		if (!regionWrappedShapes()) return null;
+		String flow = staticContentFlowName(para);
+		if (flow == null) return null;
+		boolean header = flow.startsWith("xsl-region-before");
+		if (!header && !flow.startsWith("xsl-region-after")) return null;
+		if (ancestorCell(para) != null || ancestorCell(shape) != null) return null; // (a picture is out of the tree by now)
+		if (pageY && shape.getAttribute(HINT_ANCHOR_MARGIN_Y).trim().length() > 0) return null;
+		if (header && compatibilityMode >= 15) return null;
+		Element rb = regionBody(para);
+		if (rb == null || !(rb.getParentNode() instanceof Element)) return null;
+		Element spm = (Element) rb.getParentNode();
+		double pageH = lengthPt(spm.getAttribute("page-height"));
+		if (pageH <= 0) return null;
+		boolean fixed = pageY;
+		double boxTop;
+		if (header) {
+			double regionTop = lengthPt(spm.getAttribute("margin-top"));
+			double edge = regionTop + lengthPt(rb.getAttribute("margin-top"));
+			if (pageY) {
+				boxTop = off;
+			} else {
+				double above = regionHeightPt(para, true);
+				if (Double.isNaN(above)) return null;
+				boxTop = regionTop + above + off;
+			}
+			/* And a header's that would start above the page is moved down onto it, its top at the page's, the mirror
+			 * of the footer's (round cr086-phase4b2, findings 16.3: a shape 110pt high, wrapped top and bottom or
+			 * square, VML or DrawingML, 25pt above its paragraph at the page's top or 50pt above one at 35.4, or at
+			 * -25pt from the page, drawn by Word from 0 to 110 and the body below it, as the shape at 0 is; not
+			 * wrapped, it stays above the page, p4c-04; corpus 12363 the same).  */
+			if (boxTop < 0) {
+				fixed = true;
+				off = 0;
+				boxTop = 0;
+			}
+			// the band reaches the body's top, and ends below it
+			if (boxTop - before > edge + 0.01 || boxTop + h + after <= edge) return null;
+		} else {
+			double regionFoot = pageH - lengthPt(spm.getAttribute("margin-bottom"));
+			double edge = regionFoot - lengthPt(rb.getAttribute("margin-bottom"));
+			if (pageY) {
+				boxTop = off;
+			} else {
+				double from = regionHeightPt(para, false);
+				if (Double.isNaN(from)) return null;
+				boxTop = regionFoot - from + off;
+				/* Word moves a wrapped footer shape that would run off the page up onto it, its foot at the page's
+				 * (p4a-40, 41, 43: 200pt at its paragraph's top, 793.1, drawn from 641.9 to 841.9 in DrawingML and
+				 * 640.9 to 840.9 in VML; findings 13.3 and 13.4).  Not wrapped, it runs off (p4a-42).  */
+				if (boxTop + h > pageH) {
+					fixed = true;
+					off = pageH - h;
+					boxTop = off;
+				}
+			}
+			// the band reaches the body's foot, and begins above it
+			if (boxTop + h + after < edge - 0.01 || boxTop - before >= edge) return null;
+		}
+		return new RegionPlace(fixed, off);
+	}
+
+	/**
+	 * How far a header's paragraph is below its region's top (above, true), or a footer's top above its region's foot
+	 * (false): a line, and the spaces before and after, for each of the region's paragraphs before it (from it on);
+	 * NaN where one of them is anything but a paragraph.  @since 17.3.7
+	 */
+	private static double regionHeightPt(Element para, boolean above) {
+		Element top = para;
+		while (top.getParentNode() instanceof Element && !isFo((Element) top.getParentNode(), "static-content")) {
+			top = (Element) top.getParentNode();
+		}
+		if (!(top.getParentNode() instanceof Element)) return Double.NaN;
+		double sum = 0;
+		for (Node n = above ? top.getPreviousSibling() : top; n != null; n = above ? n.getPreviousSibling() : n.getNextSibling()) {
+			if (!(n instanceof Element)) continue;
+			Element e = (Element) n;
+			if (!isFo(e, "block") || e.getElementsByTagNameNS(FO_NS, "table").getLength() > 0
+					|| e.getElementsByTagNameNS(FO_NS, "list-block").getLength() > 0) {
+				return Double.NaN;
+			}
+			sum += blockHeightPt(e);
+		}
+		return sum;
 	}
 
 	// ------------------------------------------------------------ 0e. text frames
@@ -1916,6 +2062,11 @@ public final class WordLayoutFixups {
 	 * wrapping.</p>
 	 */
 	static void anchorImages(Document doc) {
+		anchorImages(doc, 12);
+	}
+
+	/** @param compatibilityMode the document's, for a header's shape ({@link #regionPlace})  @since 17.3.7 */
+	static void anchorImages(Document doc, int compatibilityMode) {
 		// instream-foreign-object as well as external-graphic: since 17.1.0 a WMF/EMF
 		// picture is drawn as SVG inside one of those (CR-011), and it anchors the same
 		List<Element> graphics = elements(doc, "external-graphic");
@@ -1924,7 +2075,7 @@ public final class WordLayoutFixups {
 			String kind = g.getAttribute(HINT_ANCHOR);
 			if (kind == null || kind.length() == 0) continue;
 			try {
-				anchorImage(doc, g, kind);
+				anchorImage(doc, g, kind, compatibilityMode);
 			} catch (RuntimeException e) {
 				log.warn("Anchored picture left in the flow: " + e.getMessage(), e);
 			}
@@ -1932,7 +2083,7 @@ public final class WordLayoutFixups {
 		}
 	}
 
-	private static void anchorImage(Document doc, Element g, String kind) {
+	private static void anchorImage(Document doc, Element g, String kind, int compatibilityMode) {
 		double w = Double.parseDouble(g.getAttribute("docx4j-anchor-w"));
 		double h = Double.parseDouble(g.getAttribute("docx4j-anchor-h"));
 		double x = Double.parseDouble(g.getAttribute("docx4j-anchor-x"));
@@ -2001,6 +2152,18 @@ public final class WordLayoutFixups {
 		holder.appendChild(g); // moves it out of its run
 
 		final String wrapKind = kind;  // Word's wrap, before the cases below override it
+		/* A header's or footer's wrapped picture or shape, on fop/CR-048's renderer: positioned, the region's text as
+		 * without it (the rule of corpus 17, below, for every one), and the body kept clear of its band (regionPlace;
+		 * CR-086 phase 4b).  */
+		RegionPlace region = inCell == null ? regionPlace(para, g, kind, pageY, off, h, distT, distB, compatibilityMode) : null;
+		if (region != null) {
+			Element positioned = positioned(doc, holder, x, region.top, w, h, region.fixed, ml);
+			wrapAround(firstElementChild(positioned), "square".equals(kind) ? "square" : "top-and-bottom",
+					"square".equals(kind) ? (g.getAttribute(HINT_ANCHOR_SIDES).length() > 0 ? g.getAttribute(HINT_ANCHOR_SIDES) : "both") : "",
+					distT, distB, distL, distR);
+			insertAnchorWrapper(para, positioned);
+			return;
+		}
 		if (pageY) kind = "none"; // FOP cannot wrap text around a page-positioned object
 		/* A picture Word draws behind the text (wp:anchor/@behindDoc="1") is wrapped as one in
 		 * front of it is: behindDoc says where it is painted, its wrap element how the text goes
@@ -3886,6 +4049,39 @@ public final class WordLayoutFixups {
 		 * reserves its height at its paragraph, at any width (a narrow one reserved none).  A box taller than the
 		 * body keeps the reservation: Word, as docx4j, takes the paragraph and the box to the next page (p4a-24, 25).
 		 * In a header or footer, a table cell or a multi-column section, as square for now.  @since 17.3.7 */
+		/* A header's or footer's wrapped box, on fop/CR-048's renderer: positioned, the region's text as without it, and
+		 * the body kept clear of its band (regionPlace; CR-086 phase 4b).  A group comes as one not wrapped, its wrap in
+		 * a hint of its own (FOShapes).  */
+		RegionPlace region = null;
+		double[] regionDist = null; // before, after, start, end
+		String regionSides = "";
+		if (inCell == null) {
+			String regionWrap = box.hasAttribute(HINT_ANCHOR_REGION_WRAP) ? box.getAttribute(HINT_ANCHOR_REGION_WRAP) : kind;
+			String[] d = box.getAttribute("docx4j-anchor-dist").trim().split("\\s+");
+			regionDist = d.length == 4
+					? new double[] { lengthPt(d[2] + "pt"), lengthPt(d[3] + "pt"), lengthPt(d[0] + "pt"), lengthPt(d[1] + "pt") }
+					: new double[4];
+			String[] b = box.getAttribute(HINT_TEXTBOX_BESIDE).trim().split("\\s+");
+			if ("square".equals(regionWrap) && b.length >= 3) {
+				regionDist[2] = lengthPt(b[0]);
+				regionDist[3] = lengthPt(b[1]);
+				regionDist[1] = lengthPt(b[2]);
+				if (b.length > 3) regionSides = b[3];
+			}
+			region = regionPlace(para, box, regionWrap, pageY, off, h, regionDist[0], regionDist[1], compatibilityMode);
+			if (region != null) {
+				kind = "none";
+				if (region.fixed && !pageY) {
+					pageY = true; // a footer's, moved up onto the page
+					y = "page:" + region.top;
+				}
+				off = region.top;
+				regionWrap = "topAndBottom".equals(regionWrap) ? "top-and-bottom" : "square";
+				regionSides = "square".equals(regionWrap) ? (regionSides.length() > 0 ? regionSides : "both") : "";
+				box.setAttribute(HINT_ANCHOR_REGION_WRAP, regionWrap);
+			}
+		}
+
 		boolean clear = false;
 		double bandT = 0, bandB = 0; // a top and bottom box's distances above and below
 		if ("topAndBottom".equals(kind)) {
@@ -3988,6 +4184,12 @@ public final class WordLayoutFixups {
 				if (space > 0 && hook(FopCapabilities.Capability.BOX_TOP_SPACE)) {
 					box.setAttributeNS(org.docx4j.fonts.RunFontSelector.FOX_NS, "fox:top-space", pt(space));
 				}
+			}
+			if (region != null) {
+				/* The renderer's band is the container's allocation, its padding included (fop/CR-048 3.2), so the
+				 * distances are the box's own */
+				wrapAround(box, box.getAttribute(HINT_ANCHOR_REGION_WRAP), regionSides,
+						regionDist[0], regionDist[1], regionDist[2], regionDist[3]);
 			}
 			if (clear) {
 				/* Top and bottom: the lines that meet it go below it (above).  The fork's obstacle is the container

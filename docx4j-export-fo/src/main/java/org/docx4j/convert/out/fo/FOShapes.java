@@ -707,6 +707,17 @@ final class FOShapes {
 			Element container = positioned ? FOTextBoxes.createVmlPictureContainer(doc, gp, hf ? "none" : groupWrapType(group),
 					context.getSections().getCurrentSection().getPageDimensions())
 					: FOTextBoxes.createContainer(doc, "inline", gw, gh, 0, "p:0", 0, 0, new double[] { 0, 0, 0, 0 });
+			/* What its wrap is all the same: where the renderer can keep the body clear of a header's or footer's shape
+			 * without the region taking its height, the fixups do (WordLayoutFixups.regionPlace; CR-086 phase 4b) */
+			if (positioned && hf && !"none".equals(groupWrapType(group))) {
+				container.setAttribute(WordLayoutFixups.HINT_ANCHOR_REGION_WRAP,
+						"topAndBottom".equals(groupWrapType(group)) ? "topAndBottom" : "square");
+				container.setAttribute(org.docx4j.model.images.WordXmlPictureE20.HINT_ANCHOR_DIST,
+						FOTextBoxes.fmt(FOTextBoxes.pts(gp.get("mso-wrap-distance-left"), 9)) + " "
+						+ FOTextBoxes.fmt(FOTextBoxes.pts(gp.get("mso-wrap-distance-right"), 9)) + " "
+						+ FOTextBoxes.fmt(FOTextBoxes.pts(gp.get("mso-wrap-distance-top"), 0)) + " "
+						+ FOTextBoxes.fmt(FOTextBoxes.pts(gp.get("mso-wrap-distance-bottom"), 0)));
+			}
 			if (positioned) {
 				FOTextBoxes.stampCellPlacement(container, gp, org.docx4j.openpackaging.parts.WordprocessingML
 						.DocumentSettingsPart.getCompatibilityMode(context.getWmlPackage()) >= 15);
