@@ -254,7 +254,7 @@ final class FOShapes {
 			return false;
 		default:
 		}
-		if (r.isTextPath() || r.has(org.docx4j.vml.CTImageData.class) || r.has(org.docx4j.vml.CTTextbox.class)) return false;
+		if (r.isTextPath() || r.hasPicture() || r.has(org.docx4j.vml.CTTextbox.class)) return false;
 		org.docx4j.vml.VmlShapeElements e = r.getElement();
 		if (e instanceof org.docx4j.vml.VmlAllCoreAttributes) {
 			org.docx4j.vml.officedrawing.STTrueFalse hr = ((org.docx4j.vml.VmlAllCoreAttributes) e).getHr();
@@ -362,25 +362,7 @@ final class FOShapes {
 	 * @return the insets with the text rectangle's, or {@code in} where it is the box or there is no room
 	 */
 	static double[] vmlTextInsets(org.docx4j.model.shapes.VmlShapes.Resolved r, double[] in, double w, double h) {
-		if (r == null || in == null) return in;
-		double iw = w - in[0] - in[2], ih = h - in[1] - in[3];
-		if (!(iw > 0) || !(ih > 0)) return in;
-		try {
-			ShapeOutlines o = r.outlines(iw, ih);
-			if (o.getProblem() != null || o.getTextRectangle() == null) return in;
-			Rectangle2D t = o.getTextRectangle();
-			double[] add = { t.getMinX(), t.getMinY(), iw - t.getMaxX(), ih - t.getMaxY() };
-			double[] out = in.clone();
-			boolean any = false;
-			for (int i = 0; i < 4; i++) {
-				double a = Math.max(0, Math.min(add[i], i % 2 == 0 ? iw : ih));
-				if (a > 1e-6) any = true;
-				out[i] += a;
-			}
-			return any ? out : in;
-		} catch (RuntimeException x) {
-			return in;
-		}
+		return org.docx4j.model.shapes.VmlTextBoxes.textInsets(r, in, w, h);
 	}
 
 	/**
@@ -440,7 +422,7 @@ final class FOShapes {
 		}
 		if (!(e instanceof org.docx4j.vml.CTShape)) return null;
 		org.docx4j.model.shapes.VmlShapes.Resolved r = resolve(context, e);
-		if (r == null || !r.has(org.docx4j.vml.CTImageData.class) || !r.isStroked()) return null;
+		if (r == null || !r.hasPicture() || !r.isStroked()) return null;
 		try {
 			java.util.Map<String, String> props = FOTextBoxes.parseStyle(r.getStyle());
 			double w = FOTextBoxes.pts(props.get("width"), 0), h = FOTextBoxes.pts(props.get("height"), 0);
@@ -530,7 +512,8 @@ final class FOShapes {
 
 	private static boolean hasImageData(org.docx4j.vml.VmlShapeElements e) {
 		for (jakarta.xml.bind.JAXBElement<?> j : e.getEGShapeElements()) {
-			if (j.getValue() instanceof org.docx4j.vml.CTImageData) return true;
+			if (j.getValue() instanceof org.docx4j.vml.CTImageData
+					&& org.docx4j.model.shapes.VmlShapes.namesPicture((org.docx4j.vml.CTImageData) j.getValue())) return true;
 		}
 		return false;
 	}
@@ -674,13 +657,7 @@ final class FOShapes {
 
 	/** A VML element's text box with content, or null */
 	static org.docx4j.vml.CTTextbox textBox(org.docx4j.vml.VmlShapeElements e) {
-		for (jakarta.xml.bind.JAXBElement<?> j : e.getEGShapeElements()) {
-			if (j.getValue() instanceof org.docx4j.vml.CTTextbox) {
-				org.docx4j.vml.CTTextbox t = (org.docx4j.vml.CTTextbox) j.getValue();
-				return t.getTxbxContent() == null ? null : t;
-			}
-		}
-		return null;
+		return org.docx4j.model.shapes.VmlTextBoxes.textBox(e);
 	}
 
 	/**
@@ -740,7 +717,7 @@ final class FOShapes {
 				Rectangle2D.Double box = m.getBox();
 				org.docx4j.vml.CTTextbox t = textBox(e);
 				org.docx4j.model.shapes.VmlShapes.Resolved r = m.getOutlines() == null || t != null ? resolve(context, e) : null;
-				if (m.getOutlines() == null && r != null && (r.isTextPath() || r.has(org.docx4j.vml.CTImageData.class))) {
+				if (m.getOutlines() == null && r != null && (r.isTextPath() || r.hasPicture())) {
 					Element at = doc.createElementNS(XSL_FO, "fo:block-container");
 					at.setAttribute("absolute-position", "absolute");
 					at.setAttribute("left", pt(box.x));

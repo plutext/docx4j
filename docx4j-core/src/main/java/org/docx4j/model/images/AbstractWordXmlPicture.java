@@ -155,6 +155,11 @@ public abstract class AbstractWordXmlPicture {
     }
 	
 	
+	/** The img's style attribute in HTML: the style as it is.  @since 17.3.7 */
+	protected String htmlStyle() {
+		return style;
+	}
+
 	public Document createHtmlImageElement()
     {
 
@@ -180,9 +185,10 @@ public abstract class AbstractWordXmlPicture {
             	imageElement.setAttribute("alt", alt);
             }
 
-            if (style !=null && !style.equals("") )
+            String htmlStyle = htmlStyle();
+            if (htmlStyle !=null && !htmlStyle.equals("") )
             {
-            	imageElement.setAttribute("style", style);
+            	imageElement.setAttribute("style", htmlStyle);
             }
 
             /* The picture at its size: CSS fixes a pixel at 1/96in and a point at 1/72in, and

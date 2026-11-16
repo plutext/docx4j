@@ -490,10 +490,7 @@ public class FOTextBoxes {
 	 * @since 17.3.1
 	 */
 	public static double[] withStroke(double[] inset, double strokePt) {
-		if (strokePt <= 0) return inset;
-		double[] in = (inset==null ? DEFAULT_INSET : inset).clone();
-		for (int i = 0; i < in.length; i++) in[i] += strokePt / 2;
-		return in;
+		return org.docx4j.model.shapes.VmlTextBoxes.withStroke(inset, strokePt);
 	}
 
 	/** A VML shape's stroke width in points: 0 where it says stroked="f", its
@@ -503,26 +500,12 @@ public class FOTextBoxes {
 	 *  17.3.7 a bare number under 100 was read as points), and VML's default of 0.75pt
 	 *  otherwise.  @since 17.3.1 */
 	public static double vmlStrokePt(org.docx4j.vml.VmlShapeElements shape) {
-		if (!(shape instanceof org.docx4j.vml.VmlAllShapeAttributes)) return 0.75;
-		org.docx4j.vml.VmlAllShapeAttributes a = (org.docx4j.vml.VmlAllShapeAttributes) shape;
-		org.docx4j.vml.STTrueFalse stroked = a.getStroked();
-		if (stroked!=null && (stroked.equals(org.docx4j.vml.STTrueFalse.F)
-				|| stroked.equals(org.docx4j.vml.STTrueFalse.FALSE))) {
-			return 0;
-		}
-		return org.docx4j.model.shapes.VmlShapes.strokeWeight(a.getStrokeweight(), 0.75);
+		return org.docx4j.model.shapes.VmlTextBoxes.strokePt(shape);
 	}
 
 	/** The v:textbox/@inset ("0,0,0,0", "1mm,2pt,,") in points, or null for Word's default. */
 	public static double[] inset(String inset) {
-		if (inset==null || inset.trim().length()==0) return null;
-		String[] parts = inset.split(",", -1);
-		double[] result = new double[] { DEFAULT_INSET[0], DEFAULT_INSET[1], DEFAULT_INSET[2], DEFAULT_INSET[3] };
-		for (int i = 0; i < 4 && i < parts.length; i++) {
-			String v = parts[i].trim();
-			if (v.length() > 0) result[i] = measure(v, result[i]);
-		}
-		return result;
+		return org.docx4j.model.shapes.VmlTextBoxes.inset(inset);
 	}
 
 	/** A VML measurement (pt, in, mm, cm, pc, px or bare points) in points. */

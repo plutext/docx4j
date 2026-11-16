@@ -648,3 +648,153 @@ rectangle from mutool's trace. docx4j's PDFs (visitor, faa3fc4ac) read the same 
   page's first paragraphs below it (145 pt) and the document a page more. What Word does with the value is unmeasured,
   and the document can't go to the bridge; so a box whose reference isn't one of Word's stays square, as before phase
   4a (`FOTextBoxes.KNOWN_VERTICAL_RELATIVE`).
+
+## 14. Phase 5: HTML (2026-11-16)
+
+No Word round: HTML has no Word to measure against. The drawing is the PDF's, and its placement is the one CR-080
+phase 5 gave DrawingML (a box in its line). The gate is the load survey's documents with VML of their own, converted
+to HTML before and after, by both routes.
+
+### 14.1 The sample
+
+- Two of the corpus's 235 directories (`00`, `7f`; about 25,000 documents) scanned for `w:pict` and `w:object` outside
+  `mc:Fallback`, in the body, headers and footers: 2,613 documents with VML; 1,347 with a text box, shape, group or
+  rule. Sample: 500 of those (random, seed 86) and 100 with VML pictures only. By kind (a document under each of its
+  own): text box 212 (84 in a header or footer), shape 186 (43), group 65 (18), rule 70 (18), picture 139 (72), WordArt
+  8 (5).
+
+### 14.2 Words
+
+- Visitor: 594 documents compared (6 fail to load before and after); 213 gain words, 32,861 in all, the text boxes'
+  and groups' text HTML lost until now. 2 documents count 24 words lost, but not one character is lost: two runs
+  ("…to the de" and "sired promotion.") were one span before and are two now, and the counter reads a word per text node.
+- XSLT: 593 compared (one more times out at 180 s, before and after); 211 gain 31,638 words; none lost.
+- Drawn: 6,533 boxes where there were 180 (the DrawingML shapes'), 1,911 text containers where there were 92, 74
+  rules. The picture route's red `[null img]` marker, which stood for every VML shape that wasn't a picture: 6,441
+  before, 21 after.
+- The routes agree box for box in every document both convert.
+- Time: the visitor 83.6 s to 88.6 s for the 600 documents (+6%; the most in one document 1.1 s); the XSLT 846 s to
+  856 s (+1%).
+
+### 14.3 Found on the way, then fixed (Jason, 2026-11-17: "fix those 2 things found on the way")
+
+- **A `v:imagedata` naming no picture** (a `v:rect` or `v:roundrect` whose `v:imagedata` holds only an `embosscolor`,
+  beside a `v:shadow type="emboss"`). Both outputs took any `v:imagedata` for a picture, so neither drew these
+  shapes. Round cr086-phase5a (4 probes, `build_phase5a.py`) shows what Word does:
+  - p5a-01 (the survey's form) is drawn exactly as p5a-02, the same shape without the `v:imagedata`: the fill and the
+    emboss's two faces.
+  - p5a-03 (a `v:rect`) and p5a-04 (a `v:shape` of type 75), each with a `v:imagedata` of no `r:id`, are drawn as
+    shapes: the fill and stroke, and the stroke alone.
+  - So a `v:imagedata` is a picture only where it names one (`VmlShapes.namesPicture`: `r:id`, `o:relid`, `r:pict`,
+    `r:href`, `src`, `o:href`). PDF and HTML both use that rule, by both routes. docx4j now draws the same paths for
+    p5a-01 to 04.
+  - Not changed: docx4j's emboss faces are grey (0.80, 0.50) and drawn under the fill. Word's are the fill's tints
+    (1 1 .761, .6 .6 .361) and drawn over it.
+- **Two more causes of the markers**, found when the rule above left 4 of the 21:
+  - A `w:pict` holding only a `v:shapetype` (one a `w:object` after it uses) now writes nothing in the visitor, as the
+    XSLT already did.
+  - A picture held by a `v:rect` (a Publisher-made document's) is now drawn by the picture route, in PDF and HTML.
+    `WordXmlPictureE10` read only a `v:shape`, so the picture was lost.
+  - The sample's markers are now 0.
+- **A positioned VML picture in HTML.** The picture route wrote the VML style into the `img`
+  (`position:absolute;margin-left:180pt;margin-top:252pt`). Pictures stood at those offsets from whatever box held
+  them, and on a page of several they piled up at one place. Now the `img` keeps only `width`, `height` and
+  `visibility` (`WordXmlPictureE10.htmlStyle`), and stands in its line as every drawing in HTML does.
+- Not changed: a text box's `v-text-anchor` and its text's direction (`layout-flow`) aren't read in HTML, just as a
+  DrawingML shape's turned text isn't (CR-080 D3). In the PDF its text runs down the box (phase 3); in HTML it stays
+  level.
+- Gates: b518 (the imagedata rule) against b517, and b519 (the `v:rect` picture) against b518, both on r91: 0 movers
+  each, events equal.
+
+## 15. Round cr086-phase4b: a header's or footer's wrapped shape and the body (2026-11-17)
+
+Jason, 2026-11-17: "Run Word round cr086-phase4b". The round covers fop/CR-048 §8.4's four questions (its D4), the
+header floating table (§2), and §9's letterhead cell and edge cases. There are 21 probes (`build_phase4b.py`,
+`read_phase4b.py`), Word 16.0.20326.20318, all opened silently. Mode 12 unless stated; A4, 72 pt margins, header and
+footer at 35.4 pt.
+
+The control is a body whose top is at the margin: L01's yMax is 85.45 (p4b-08, p4b-11). A body line is 13.44 pt, so a
+line's top is its yMax less 13.44.
+
+### 15.1 A narrow box at the header's top (144 by 54, 35.4 to 89.4)
+
+- **Wrapped square, VML and DrawingML (p4b-01, 02): the body's lines run beside the box**, as beside a square
+  obstacle in the body.
+  - L01's two lines start at x 225.9 (VML) and 225.2 (DML): the box's right edge (216) plus its 9 pt distance.
+  - They sit at the usual heights (yMax 85.45 and 98.9).
+  - L02 is back at x 72 (yMax 112.3, top 98.9), below the box's foot.
+- **Wrapped top and bottom (p4b-03): the body goes below the box**, L01 yMax 103.69 (top 90.25). This is 4a's
+  column-wide box's 90.3; the width is irrelevant, as in the body.
+
+### 15.2 A header box below the margin: Word clears it wherever it is
+
+- **Just below the margin.** Every line that meets the box's band goes below it, at any wrap:
+
+  | Probe | Box | L01 yMax (top) |
+  |---|---|---|
+  | p4b-04, VML top and bottom | 80 to 134 | 147.88 (134.44) |
+  | p4b-06, VML square, column-wide | 80 to 134 | 147.88 (134.44) |
+  | p4b-07, DML | 80 to 134 | 147.40 (133.96) |
+  | p4b-20, mode 15 | 80 to 134 | 147.88 (134.44) |
+  | p4b-05, VML | 73 to 127 | 141.16 (127.72) |
+
+- **Mid-page (p4b-08):** a box relative to the page at 300 to 354. L01 is at the margin; L16 ends at 286.89 and L17
+  starts at 354.83. The body's lines skip the band as they skip a body obstacle's, so 4 lines fewer fit on the page.
+- So a header's wrapped shape is an obstacle to the body on every page, wherever it is. It is not only an edge that
+  the body starts below.
+
+### 15.3 Distances (12 pt)
+
+- **Below a header box (35.4 to 89.4).** L01 yMax 115.69 for VML (p4b-09) and 114.73 for DML (p4b-10). Without the
+  distance they are 103.69 and 102.73 (p4b-12, 13). The band is the box grown by its distance.
+- **Above a footer box (640.9 to 840.9, p4b-11).** The last line's yMax is 622.74 (L41), against 636.2 without the
+  distance (p4a-40): one line fewer, and the body's foot is above 628.9.
+
+### 15.4 A margin-relative shape (a blue box 0 pt below the margin, not wrapped): fop/CR-048 D3
+
+- **The header's wrapped box doesn't move it.** The blue box is at 72.0, the stated margin:
+  - under a VML box at the header's top (p4b-12), where the body itself starts at 90.25;
+  - under the DML twin (p4b-13);
+  - under a box below the margin (p4b-14).
+- **A header of text does move it (p4b-15, the control).** Four lines, the last ending at 102.49: the blue box is at
+  102.55, as Enterprise CR-001 §6.6 item 73's rule has it.
+- **Mode 15 (p4b-21).** The header's text goes below the DML box (yMax 117.37), and the blue box follows the text, to
+  117.48.
+- So the margin a shape is placed from is the header's text's (item 73), not the body's edge as a wrapped shape moves
+  it. CR-048 §3.6 keeps to the text's edges, its default.
+
+### 15.5 A header's floating table (one cell 54 pt high): the body clears it as it clears a shape
+
+- p4b-16, at the page's 35.4 (35.76 to 89.30): L01 yMax 103.21 (top 89.77).
+- p4b-17, at its paragraph (36.00 to 89.54): L01 yMax 103.45 (top 90.01).
+- The header's paragraph after the table stays on its line (yMax 48.73), in the table's band, as a wrapped shape
+  leaves the header's text in mode 12.
+- docx4j today leaves a header's floating table in the region's flow. So the table takes room in the header, the
+  header's text goes below it, and the extent is the table and the text. Every floating-table path in
+  `WordLayoutFixups` (`anchorFloatingTable`, `floatFloatingTable`, `inFlowOffset`) returns unless the table's parent
+  is the `fo:flow`. So none marks a header's table, and docx4j's FO for p4b-16 and 17 has no `fox:wrap`, by either
+  route.
+
+### 15.6 A box in a header table's cell doesn't move the body
+
+- The setup: a letterhead table of one row, exactly 30 pt, with a 200 by 60 box wrapped top and bottom in its second
+  cell (VML 36.65 to 96.65, p4b-18; DML 35.90 to 95.90, p4b-19).
+- The body starts below the header's text (Header text yMax 79.45; L01 yMax 92.65, top 79.21).
+- Its first line runs under the box (L01's words at x 298 to 498, y 79.2 to 92.7).
+
+### 15.7 For fop/CR-048
+
+- **What its reach models correctly:** a band that reaches the body's edge from the header's top (p4b-03, 09, 10, 12,
+  13, 21; 4a's p4a-10 to 12, 44, 46) and the footer's (p4b-11; p4a-40, 41, 43), with the distances (15.3).
+- **What it doesn't model:**
+  - A band below the margin: Word clears it at any distance, mid-page included (15.2). Design B, the region's marked
+    shapes as obstacles on every page, models it. A tolerance of about a line would cover p4b-04 and 05 (8 pt and
+    1 pt below) but not p4b-08.
+  - A narrow box wrapped square: Word runs the body beside it (15.1). The reach would move the whole body below a
+    144 pt box where Word wraps two lines beside it; design B models this case too.
+- **D3 is answered:** margin-relative shapes stay on the text's edges (15.4).
+- **What docx4j marks** (fop/CR-048 §3.2, D2):
+  - Not a shape in a header table's cell (15.6).
+  - Not a narrow square box until design B (15.1).
+  - A header's floating table, which Word clears (15.5), would need docx4j to position it first. Today it stays in
+    the region's flow.

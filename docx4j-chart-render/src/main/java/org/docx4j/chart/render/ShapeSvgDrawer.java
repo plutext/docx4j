@@ -80,6 +80,30 @@ public final class ShapeSvgDrawer implements ShapeDrawer {
 		return new Svg(ShapeRenderer.drawVml(shape, theme, w, h, rotation, flipH, flipV, pictures == null ? relId -> null : pictures::apply));
 	}
 
+	/** A VML group (CR-086 phase 4), for docx4j-core's HTML output (phase 5) */
+	@Override
+	public Drawing drawVmlGroup(org.docx4j.vml.CTGroup group, Object root,
+			java.util.Map<Object, org.docx4j.model.shapes.VmlShapes.Index> cache, ThemeColors theme, double w, double h, double rotation,
+			boolean flipH, boolean flipV, Function<String, BufferedImage> pictures) {
+		if (group == null) return null;
+		return new Svg(ShapeRenderer.drawVmlGroup(group, root, cache, theme, w, h, rotation, flipH, flipV,
+				pictures == null ? relId -> null : pictures::apply));
+	}
+
+	/** A VML horizontal rule (CR-086 phase 3), for HTML (phase 5) */
+	@Override
+	public Drawing drawVmlRule(org.docx4j.model.shapes.VmlShapes.Resolved rule, ThemeColors theme, double w, double h, boolean bevel) {
+		if (rule == null) return null;
+		return new Svg(ShapeRenderer.drawVmlRule(rule, theme, w, h, bevel));
+	}
+
+	/** A VML picture's frame (CR-086 phase 3), for HTML (phase 5) */
+	@Override
+	public Drawing drawVmlFrame(org.docx4j.model.shapes.VmlShapes.Resolved picture, ThemeColors theme, double w, double h) {
+		if (picture == null) return null;
+		return new Svg(ShapeRenderer.drawVmlFrame(picture, theme, w, h));
+	}
+
 	private static WordArtDrawing wordArt(final org.docx4j.chart.render.api.WordArtRenderer.Drawn d) {
 		if (d == null) return null;
 		return new WordArtDrawing() {
@@ -440,6 +464,21 @@ public final class ShapeSvgDrawer implements ShapeDrawer {
 					@Override
 					public ShapeOutlines getOutlines() {
 						return p.getOutlines();
+					}
+
+					@Override
+					public double getRotation() {
+						return p.getRotation();
+					}
+
+					@Override
+					public boolean isFlipH() {
+						return p.isFlipH();
+					}
+
+					@Override
+					public boolean isFlipV() {
+						return p.isFlipV();
 					}
 				});
 			}

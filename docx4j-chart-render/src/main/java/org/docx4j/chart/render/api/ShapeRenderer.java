@@ -428,7 +428,7 @@ public final class ShapeRenderer {
 				}
 				bounds = union(bounds, paintVml(drawing, r, outlines, theme, b.width, b.height, m.getRotation(), m.isFlipH(), m.isFlipV(),
 						pictures, true, AffineTransform.getTranslateInstance(b.x, b.y), problems));
-			} else if (isHostControl(r) && !r.has(org.docx4j.vml.CTImageData.class)) {
+			} else if (isHostControl(r) && !r.hasPicture()) {
 				if (!problems.contains(org.docx4j.model.shapes.VmlPaint.NOT_DRAWN)) problems.add(org.docx4j.model.shapes.VmlPaint.NOT_DRAWN);
 			}
 			placed.add(new Placed(m.getElement(), b, m.getRotation(), m.isFlipH(), m.isFlipV(), outlines));
@@ -445,7 +445,7 @@ public final class ShapeRenderer {
 				return false;
 			default:
 		}
-		return !r.isTextPath() && !r.has(org.docx4j.vml.CTImageData.class) && !isHostControl(r);
+		return !r.isTextPath() && !r.hasPicture() && !isHostControl(r);
 	}
 
 	private static boolean isHostControl(org.docx4j.model.shapes.VmlShapes.Resolved r) {

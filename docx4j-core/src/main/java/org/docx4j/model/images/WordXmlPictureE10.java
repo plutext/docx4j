@@ -118,7 +118,9 @@ public class WordXmlPictureE10 extends AbstractWordXmlPicture {
 
     }
 
-	CTShape shape=null;
+	/** The picture's VML element: a v:shape, or (17.3.7, CR-086 findings 14.3) a v:rect, v:roundrect, v:oval or any
+	 *  other holding the v:imagedata */
+	org.docx4j.vml.VmlShapeElements shape=null;
 
 	private void findShape() {
 		if (pict==null) return;
@@ -128,9 +130,17 @@ public class WordXmlPictureE10 extends AbstractWordXmlPicture {
     				JAXBElement jb = (JAXBElement)o;
     				if (jb.getDeclaredType().getName().equals("org.docx4j.vml.CTShapetype")) {
 //    					shapeType = (CTShapetype)jb.getValue();
-    				} else if (jb.getDeclaredType().getName().equals("org.docx4j.vml.CTShape")) {
-    					shape = (CTShape)jb.getValue();
+    				} else if (jb.getValue() instanceof org.docx4j.vml.VmlShapeElements
+    						&& jb.getValue() instanceof org.docx4j.vml.VmlAllCoreAttributes
+    						&& !(jb.getValue() instanceof org.docx4j.vml.CTGroup)
+    						&& holdsImageData((org.docx4j.vml.VmlShapeElements)jb.getValue())) {
+    					// the element holding the picture: a v:shape, or (17.3.7) a preset element (a
+    					// Publisher-made v:rect, say), whose picture Word draws in its box and which until
+    					// then was lost
+    					shape = (org.docx4j.vml.VmlShapeElements)jb.getValue();
     					break;
+    				} else if (jb.getValue() instanceof CTShape) {
+    					if (shape == null) shape = (CTShape)jb.getValue(); // as before 17.3.7: the first v:shape
     				} else {
 	    				log.info("Skipping " +
 	    						XmlUtils.JAXBElementDebug((JAXBElement)o)
@@ -144,23 +154,31 @@ public class WordXmlPictureE10 extends AbstractWordXmlPicture {
 		
 	}
 
+	private static boolean holdsImageData(org.docx4j.vml.VmlShapeElements e) {
+		if (e.getEGShapeElements()==null) return false;
+		for (Object o : e.getEGShapeElements()) {
+			if (XmlUtils.unwrap(o) instanceof CTImageData) return true;
+		}
+		return false;
+	}
+
 	CTImageData imageData = null;
 	
 	private void findImageData() {
 		
-    	if (shape.getPathOrFormulasOrHandles()==null) {
+    	if (shape.getEGShapeElements()==null) {
             if(log.isDebugEnabled()) {
                 log.debug("Shape had no any: " + XmlUtils.marshaltoString(shape, true));
             }
     	} else {
-    		for (Object o : shape.getPathOrFormulasOrHandles() ) {
+    		for (Object o : shape.getEGShapeElements() ) {
     			
     			Object o2 = XmlUtils.unwrap(o);
     			if (o2 instanceof org.docx4j.vml.CTImageData) {
 					imageData = (CTImageData)o2;
 					break;
     			} else {
-    				log.error( o.getClass().getName() );
+    				log.debug("Not the picture: " + o2.getClass().getName()); // v:stroke, v:fill, v:path...
     			}
     		}
     	}
@@ -361,15 +379,46 @@ public class WordXmlPictureE10 extends AbstractWordXmlPicture {
 //	}
 	
 	
-    private void readStandardAttributes(CTShape shape) {
-//        this.id = shape.getId();
-        this.id = shape.getVmlId();
-    	
-        this.pType = shape.getType(); 
-        this.alt = shape.getAlt();
-        this.style = shape.getStyle();
+    private void readStandardAttributes(org.docx4j.vml.VmlShapeElements e) {
+    	if (e instanceof CTShape) {
+    		CTShape shape = (CTShape) e;
+	        this.id = shape.getVmlId();
+	        this.pType = shape.getType();
+    	}
+    	if (e instanceof org.docx4j.vml.VmlAllCoreAttributes) {
+    		org.docx4j.vml.VmlAllCoreAttributes a = (org.docx4j.vml.VmlAllCoreAttributes) e;
+	        this.alt = a.getAlt();
+	        this.style = a.getStyle();
+    	}
     }
     
+    /** The VML properties an img in its line keeps (17.3.7, CR-086 findings 14.3) */
+    private static final java.util.Set<String> HTML_STYLE = new java.util.HashSet<String>(
+    		java.util.Arrays.asList("width", "height", "visibility"));
+
+    /**
+     * The shape's style as CSS for an img in its line: its width, height and visibility. HTML writes a VML picture in its
+     * line, as it writes every drawing; until 17.3.7 the img took the whole of the VML style, so a positioned picture
+     * ({@code position:absolute;margin-left:180pt;margin-top:252pt}) stood at those offsets from whatever box held it,
+     * pictures on different pages piling up at one place, and its {@code mso-*} and {@code z-index} went with it.
+     * @since 17.3.7
+     */
+    @Override
+    protected String htmlStyle() {
+    	String style = getStyle();
+    	if (style == null) return null;
+    	StringBuilder out = new StringBuilder();
+    	for (String decl : style.split(";")) {
+    		int colon = decl.indexOf(':');
+    		if (colon <= 0) continue;
+    		String name = decl.substring(0, colon).trim().toLowerCase(java.util.Locale.ROOT);
+    		if (!HTML_STYLE.contains(name)) continue;
+    		if (out.length() > 0) out.append(';');
+    		out.append(name).append(':').append(decl.substring(colon + 1).trim());
+    	}
+    	return out.toString();
+    }
+
     private void readDimensions(String style) {
         // E10: <v:shape style="width:428.25pt;height:321pt"
         // hmm, don't want a whole CSS parser just for this..

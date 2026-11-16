@@ -446,6 +446,18 @@ public final class VmlShapes {
 			return own(kind) != null || inherited(kind) != null;
 		}
 
+		/**
+		 * Whether it is a picture: a {@code v:image}, or a {@code v:imagedata} that names one ({@link #namesPicture}).
+		 * A {@code v:imagedata} naming none (an {@code embosscolor} alone, beside an emboss shadow) leaves the element a
+		 * shape, drawn as one (CR-086 findings 14.3).
+		 *
+		 * @since 17.3.7
+		 */
+		public boolean hasPicture() {
+			if (kind == Kind.IMAGE) return true;
+			return namesPicture(own(org.docx4j.vml.CTImageData.class)) || namesPicture(inherited(org.docx4j.vml.CTImageData.class));
+		}
+
 		/** An attribute of a child element: the shape's child's if it gives it, else the shapetype's child's. */
 		public <E, T> T child(Class<E> kind, Function<E, T> attribute) {
 			E o = own(kind);
@@ -670,6 +682,22 @@ public final class VmlShapes {
 			if (kind.isInstance(u)) return kind.cast(u);
 		}
 		return null;
+	}
+
+	/**
+	 * Whether a {@code v:imagedata} names a picture: its {@code r:id}, {@code o:relid}, {@code r:pict}, {@code r:href},
+	 * {@code src} or {@code o:href}. The XSLTs' test is the same: {@code v:imagedata[@r:id or @o:relid or @r:pict or
+	 * @r:href or @src or @o:href]}.
+	 *
+	 * @param d null for none
+	 * @since 17.3.7
+	 */
+	public static boolean namesPicture(org.docx4j.vml.CTImageData d) {
+		if (d == null) return false;
+		for (String v : new String[] { d.getId(), d.getRelid(), d.getPict(), d.getHref(), d.getSrc(), d.getOhref() }) {
+			if (v != null && !v.trim().isEmpty()) return true;
+		}
+		return false;
 	}
 
 	/** {@code t} or {@code true}. */

@@ -119,6 +119,45 @@ public interface ShapeDrawer {
 		return null;
 	}
 
+	/**
+	 * A VML group ({@code v:group}) drawn as one drawing in its frame, w by h points (CR-086 phase 4), as SVG, for HTML
+	 * (phase 5): its members mapped through {@code coordorigin} and {@code coordsize}, nested groups' too, the group's
+	 * turn and flips composed with each member's, each painted as a single shape is. Its WordArt and pictures aren't
+	 * painted: they are {@link Drawing#getChildren()} with the rest, the child the VML element, for the caller to place.
+	 *
+	 * @param root the part's content (its JAXB root), for the shapetypes, or null
+	 * @param cache the part's shapetype indexes, or null
+	 * @param rotation the group's style's rotation, degrees clockwise
+	 * @return null where this drawer doesn't draw VML groups
+	 * @since 17.3.7
+	 */
+	default Drawing drawVmlGroup(org.docx4j.vml.CTGroup group, Object root, java.util.Map<Object, VmlShapes.Index> cache,
+			ThemeColors theme, double w, double h, double rotation, boolean flipH, boolean flipV, Function<String, BufferedImage> pictures) {
+		return null;
+	}
+
+	/**
+	 * A VML horizontal rule ({@code o:hr}) drawn at its width and height (CR-086 D5, phase 3), Word's bevel over it where
+	 * {@code bevel}, as SVG, for HTML (phase 5)
+	 *
+	 * @return null where this drawer doesn't draw VML rules
+	 * @since 17.3.7
+	 */
+	default Drawing drawVmlRule(VmlShapes.Resolved rule, ThemeColors theme, double w, double h, boolean bevel) {
+		return null;
+	}
+
+	/**
+	 * A VML picture's frame (CR-086 phase 3), w by h the picture's box in points: the stroke of its shapetype's path
+	 * where the shape is stroked, as SVG, for HTML (phase 5)
+	 *
+	 * @return null where this drawer doesn't draw VML frames; empty where the shape isn't stroked
+	 * @since 17.3.7
+	 */
+	default Drawing drawVmlFrame(VmlShapes.Resolved picture, ThemeColors theme, double w, double h) {
+		return null;
+	}
+
 	/** A WordArt drawn: points from its box's top left, y down; the box is the one Word draws, not the extent */
 	interface WordArtDrawing {
 
@@ -230,6 +269,19 @@ public interface ShapeDrawer {
 
 		/** Its geometry at its box (its text rectangle) */
 		ShapeOutlines getOutlines();
+
+		/** Its turn, clockwise, in degrees, about its box's centre (a VML group's member: CR-086 phase 5) */
+		default double getRotation() {
+			return 0;
+		}
+
+		default boolean isFlipH() {
+			return false;
+		}
+
+		default boolean isFlipV() {
+			return false;
+		}
 	}
 
 	// ------------------------------------------------------------------ lookup

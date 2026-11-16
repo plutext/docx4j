@@ -142,6 +142,24 @@ public class VmlShapeFoTest {
 		}
 	}
 
+	/**
+	 * A v:imagedata that names no picture (an embosscolor alone, beside an emboss shadow: the load survey's form) leaves
+	 * its element a shape, drawn (CR-086 findings 14.3); until 17.3.7 it was taken for a picture and nothing was drawn
+	 */
+	@Test
+	public void anImagedataNamingNoPictureLeavesAShape() throws Exception {
+		String[] els = {
+				"<v:roundrect style=\"" + AT + "\" arcsize=\"10923f\" fillcolor=\"#f2f2f2\" stroked=\"f\">"
+						+ "<v:imagedata embosscolor=\"shadow add(51)\"/><v:shadow on=\"t\" type=\"emboss\" color=\"lineOrFill darken(153)\""
+						+ " color2=\"shadow add(102)\" offset=\"-1pt,-1pt\"/></v:roundrect>",
+				"<v:rect style=\"" + AT + "\" fillcolor=\"#9DC3E6\"><v:imagedata o:title=\"\"/></v:rect>",
+				"<v:shape style=\"" + AT + "\" type=\"#_x0000_t5\" fillcolor=\"#9DC3E6\"><v:imagedata o:title=\"\"/></v:shape>" };
+		for (int flags : BOTH) {
+			for (String el : els) assertEquals(route(flags) + ": " + el, 1, svgs(pict(el), flags));
+			assertEquals(route(flags) + ": in a w:object", 1, svgs("<w:p><w:r><w:object>" + els[1] + "</w:object></w:r></w:p>", flags));
+		}
+	}
+
 	@Test
 	public void whatThisPhaseLeavesIsNotDrawnHere() throws Exception {
 		for (int flags : BOTH) {
@@ -305,6 +323,19 @@ public class VmlShapeFoTest {
 			Element g = (Element) doc.getElementsByTagNameNS(FO_NS, "external-graphic").item(0);
 			assertEquals(route(flags), "", g.getAttribute("border-left-style"));
 			assertEquals(route(flags) + ": no frame", 0, doc.getElementsByTagNameNS(SVG_NS, "svg").getLength());
+		}
+	}
+
+	/**
+	 * A picture held by a preset element (a Publisher-made v:rect, stroked="f", positioned) is drawn by the picture route
+	 * as a v:shape's is (CR-086 findings 14.3: until 17.3.7 the route read only a v:shape, and the picture was lost)
+	 */
+	@Test
+	public void aRectsPictureIsDrawn() throws Exception {
+		String rect = pict("<v:rect style=\"" + AT + "\" filled=\"f\" stroked=\"f\"><v:imagedata r:id=\"rId-pic\" o:title=\"\"/></v:rect>");
+		for (int flags : BOTH) {
+			org.w3c.dom.Document doc = foWithPicture(rect, flags);
+			assertEquals(route(flags), 1, doc.getElementsByTagNameNS(FO_NS, "external-graphic").getLength());
 		}
 	}
 

@@ -648,7 +648,7 @@
 <xsl:template match="w:pict">
 
 	<xsl:choose>
-		<xsl:when test="./v:shape/v:imagedata">
+		<xsl:when test="(./v:shape | ./v:rect | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)/v:imagedata[@r:id or @o:relid or @r:pict or @r:href or @src or @o:href]">
 
 	  		<xsl:variable name="wpict" select="."/>
 
@@ -659,8 +659,8 @@
 		  	$conversionContext,
   			$wpict,
   			$wpict,
-  			string(./v:shape/@style),
-  			string(./v:shape/w10:wrap/@type))" />
+  			string((./v:shape | ./v:rect | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)[v:imagedata][1]/@style),
+  			string((./v:shape | ./v:rect | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)[v:imagedata][1]/w10:wrap/@type))" />
 		</xsl:when>
 		<xsl:when test="./v:group">
 			<!--  a VML group drawn as one, its WordArt and pictures over it, each of its text boxes' text converted in
@@ -693,7 +693,7 @@
 		  		$conversionContext,$currentNode, $childResults)"/>	  		
 			
 		</xsl:when>
-		<xsl:when test="(./v:shape | ./v:rect | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)[not(v:textbox) and not(v:imagedata)]">
+		<xsl:when test="(./v:shape | ./v:rect | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)[not(v:textbox) and not(v:imagedata[@r:id or @o:relid or @r:pict or @r:href or @src or @o:href])]">
 			<!--  a VML shape drawn: a preset element or a v:shape, with no picture and no text box (17.3.7, CR-086 phase 2);
 			      a horizontal rule (o:hr) too (phase 3) -->
 		  	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createVmlShape(
@@ -719,7 +719,7 @@
 <xsl:template match="w:object">
 
 	<xsl:choose>
-		<xsl:when test="./v:shape/v:imagedata">
+		<xsl:when test="(./v:shape | ./v:rect | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)/v:imagedata[@r:id or @o:relid or @r:pict or @r:href or @src or @o:href]">
 
 	  		<xsl:variable name="wobject" select="."/>
 
@@ -727,8 +727,8 @@
 		  	$conversionContext,
   			$wobject,
   			$wobject,
-  			string(./v:shape/@style),
-  			string(./v:shape/w10:wrap/@type))" />
+  			string((./v:shape | ./v:rect | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)[v:imagedata][1]/@style),
+  			string((./v:shape | ./v:rect | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)[v:imagedata][1]/w10:wrap/@type))" />
 		</xsl:when>
 		<xsl:when test="./v:group">
 			<!--  a VML group drawn as one, as in a w:pict (vs18-10), its WordArt and pictures over it, each of its text boxes' text converted in
@@ -742,7 +742,7 @@
 		  	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createVmlGroup(
 		  	$conversionContext, ., $childResults)" />
 		</xsl:when>
-		<xsl:when test="(./v:shape | ./v:rect | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)[not(v:textbox) and not(v:imagedata)]">
+		<xsl:when test="(./v:shape | ./v:rect | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)[not(v:textbox) and not(v:imagedata[@r:id or @o:relid or @r:pict or @r:href or @src or @o:href])]">
 			<!--  a VML shape drawn, as in a w:pict (17.3.7, CR-086 phase 2); a horizontal rule too (phase 3) -->
 		  	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createVmlShape(
 		  	$conversionContext, .)" />

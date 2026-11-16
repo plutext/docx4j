@@ -185,17 +185,14 @@ public class HTMLExporterVisitorGenerator extends AbstractVisitorExporterGenerat
 			handleSdt((SdtElement)o);
 			return null;
 
-		} else if (o instanceof org.docx4j.wml.Pict) {
+		} else if (o instanceof org.docx4j.wml.Pict
+				|| o instanceof org.docx4j.wml.CTObject) {
 
-			// the XSLT renders only the v:imagedata case (there is no HTML pict
-			// writer); without this, the base class would dispatch a textbox pict
-			// to the registry, whose no-writer fallback put raw WML in the output
-			DocumentFragment foreignFragment = createImage(IMAGE_E10, conversionContext, o);
-			if (foreignFragment==null) {
-				getLog().warn("Couldn't render w:pict content (no image; VML textboxes are not supported in HTML output)");
-			} else {
-				getCurrentParent().appendChild(document.importNode(foreignFragment, true));
-			}
+			// VML: a group, a text box, a rule or a shape drawn, a text box's text over its
+			// drawing (17.3.7, CR-086 phase 5); else WordArt or a picture. Until 17.3.7 a
+			// w:pict was a picture or nothing ("VML textboxes are not supported in HTML
+			// output"), and the base class's w:object route the same
+			handleVml((org.docx4j.wml.CTPictureBase)o);
 			return null;
 
 		} else if (o instanceof CTMoveBookmark
@@ -237,6 +234,11 @@ public class HTMLExporterVisitorGenerator extends AbstractVisitorExporterGenerat
 			// its text was already converted in apply (handleShape)
 			return false;
 		}
+		if (o instanceof org.docx4j.wml.CTPictureBase) {
+			// a w:pict or w:object: converted whole in apply (handleVml), its text boxes'
+			// text included; its VML elements have nothing more to emit (17.3.7, CR-086 phase 5)
+			return false;
+		}
 		if (o instanceof org.docx4j.math.CTOMath
 				|| o instanceof org.docx4j.math.CTOMathPara) {
 			// converted whole in apply(); don't descend into the OMML children
@@ -258,6 +260,39 @@ public class HTMLExporterVisitorGenerator extends AbstractVisitorExporterGenerat
 					getFactory().createInstance(conversionContext, document, container);
 			new TraversalUtil(box.shapes.get(i).getTxbx().getTxbxContent().getContent(), generator);
 			HtmlShapes.phrasing(container);
+		}
+	}
+
+	/**
+	 * A w:pict or w:object: its VML drawn, and each text box's text walked into its container ({@link HtmlShapes#vml});
+	 * else WordArt or a picture ({@link #createImage}).  @since 17.3.7 (CR-086 phase 5)
+	 */
+	private void handleVml(org.docx4j.wml.CTPictureBase pict) {
+		if (HtmlShapes.vmlElement(pict)==null) {
+			// no shape: a w:pict holding only a v:shapetype (for a w:object after it, say), which
+			// Word draws nothing of; the picture route would write its "[null img]" (the XSLT
+			// writes nothing)
+			getLog().debug("w:pict or w:object with no VML shape: nothing to render");
+			return;
+		}
+		HtmlShapes.VmlBox box = HtmlShapes.vml(conversionContext, pict, document);
+		if (box!=null) {
+			for (int i = 0; i < box.boxes.size(); i++) {
+				Element container = box.texts.get(i);
+				if (container==null) continue;
+				AbstractVisitorExporterGenerator<HTMLConversionContext> generator =
+						getFactory().createInstance(conversionContext, document, container);
+				new TraversalUtil(box.boxes.get(i).getTxbxContent().getContent(), generator);
+				HtmlShapes.phrasing(container);
+			}
+			if (box.fragment.hasChildNodes()) getCurrentParent().appendChild(box.fragment);
+			return;
+		}
+		DocumentFragment foreignFragment = createImage(IMAGE_E10, conversionContext, pict);
+		if (foreignFragment==null) {
+			getLog().warn("Couldn't render w:pict content (VML neither drawn nor a picture)");
+		} else {
+			getCurrentParent().appendChild(document.importNode(foreignFragment, true));
 		}
 	}
 
@@ -600,6 +635,8 @@ public class HTMLExporterVisitorGenerator extends AbstractVisitorExporterGenerat
 					// VML WordArt: drawn, not taken for a picture (CR-083 phase 4)
 					DocumentFragment art = HtmlShapes.vmlWordArt(conversionContext, anchorOrInline);
 					if (art != null) return art;
+					// a picture, its frame drawn over it where its shape is stroked (CR-086 phase 5)
+					return HtmlShapes.vmlPicture(conversionContext, anchorOrInline);
 				}
 				return WordXmlPictureE10.createHtmlImgE10(conversionContext, anchorOrInline);
 			case IMAGE_E20:

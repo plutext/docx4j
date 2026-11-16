@@ -44,7 +44,8 @@ public class HtmlShapesTest {
 	private static final String NS = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
 			+ " xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\""
 			+ " xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\""
-			+ " xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"";
+			+ " xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\""
+			+ " xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\"";
 	private static final int[] BOTH = { Docx4J.FLAG_NONE, Docx4J.FLAG_EXPORT_PREFER_XSL };
 
 	private static String shape(String text) {
@@ -140,6 +141,50 @@ public class HtmlShapesTest {
 			assertTrue(route(flags), box != null);
 			assertEquals(route(flags), "img", box.attr("role"));
 			assertEquals(route(flags), "Shape 1", box.attr("aria-label"));
+		}
+	}
+	/**
+	 * A VML text box with nothing to draw its shape (CR-086 phase 5): its box in its paragraph, its text over it at its
+	 * insets, once, whole inside the paragraph when an HTML parser reads it; until 17.3.7 its text was lost in HTML
+	 */
+	@Test
+	public void aVmlTextBoxsTextIsWrittenWithNothingDrawn() throws Exception {
+		String body = "<w:p><w:r><w:t>before</w:t></w:r><w:r><w:pict><v:shape style=\"width:200pt;height:100pt\" type=\"#_x0000_t202\" stroked=\"f\">"
+				+ "<v:textbox><w:txbxContent><w:p><w:r><w:t>IN THE VML BOX</w:t></w:r></w:p><w:p><w:r><w:t>SECOND</w:t></w:r></w:p>"
+				+ "</w:txbxContent></v:textbox></v:shape></w:pict></w:r><w:r><w:t>after</w:t></w:r></w:p>";
+		for (int flags : BOTH) {
+			org.jsoup.nodes.Document doc = Jsoup.parse(html(body, flags));
+			Elements boxes = doc.select("span.docx4j-shape");
+			assertEquals(route(flags), 1, boxes.size());
+			assertEquals(route(flags), 0, boxes.first().select("svg").size());
+			Element text = boxes.first().selectFirst("span.docx4j-shape-text");
+			assertTrue(route(flags), text != null && text.text().contains("IN THE VML BOX") && text.text().contains("SECOND"));
+			// Word's default inset (no stroke)
+			assertTrue(route(flags) + ": " + text.attr("style"), text.attr("style").contains("padding:3.6pt 7.2pt 3.6pt 7.2pt"));
+			Element p = boxes.first().parent();
+			while (p != null && !"p".equals(p.tagName())) p = p.parent();
+			assertTrue(route(flags) + ": in its paragraph", p != null && p.text().contains("before") && p.text().contains("after"));
+			String all = doc.body().text();
+			assertEquals(route(flags), all.indexOf("IN THE VML BOX"), all.lastIndexOf("IN THE VML BOX"));
+		}
+	}
+
+	/** A VML group's text boxes' text with nothing to draw it: at their members' boxes, in document order, once each */
+	@Test
+	public void aVmlGroupsTextIsWrittenWithNothingDrawn() throws Exception {
+		String body = "<w:p><w:r><w:pict><v:group style=\"width:200pt;height:100pt\" coordsize=\"200,100\">"
+				+ "<v:rect style=\"position:absolute;left:0;top:0;width:100;height:100\"><v:textbox><w:txbxContent><w:p><w:r><w:t>LEFT</w:t></w:r></w:p>"
+				+ "</w:txbxContent></v:textbox></v:rect>"
+				+ "<v:rect style=\"position:absolute;left:100;top:0;width:100;height:100\"><v:textbox><w:txbxContent><w:p><w:r><w:t>RIGHT</w:t></w:r></w:p>"
+				+ "</w:txbxContent></v:textbox></v:rect></v:group></w:pict></w:r></w:p>";
+		for (int flags : BOTH) {
+			org.jsoup.nodes.Document doc = Jsoup.parse(html(body, flags));
+			Elements texts = doc.select("span.docx4j-shape > span.docx4j-shape-text");
+			assertEquals(route(flags), 2, texts.size());
+			assertTrue(route(flags), texts.get(0).text().contains("LEFT") && texts.get(0).attr("style").contains("left:0pt"));
+			assertTrue(route(flags), texts.get(1).text().contains("RIGHT") && texts.get(1).attr("style").contains("left:100pt"));
+			String all = doc.body().text();
+			assertEquals(route(flags), all.indexOf("RIGHT"), all.lastIndexOf("RIGHT"));
 		}
 	}
 }

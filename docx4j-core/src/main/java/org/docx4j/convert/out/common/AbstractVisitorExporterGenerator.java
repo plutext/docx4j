@@ -726,12 +726,16 @@ public abstract class AbstractVisitorExporterGenerator<CC extends AbstractWmlCon
 		return null;
 	}
 
-	/** Whether this shape has a v:imagedata, ie a picture to draw.  @since 17.1.0 */
+	/** Whether this shape has a v:imagedata that names a picture, ie a picture to draw
+	 *  (one naming none, an embosscolor alone, leaves it a shape: 17.3.7, CR-086 findings
+	 *  14.3).  @since 17.1.0 */
 	protected static boolean hasImageData(org.docx4j.vml.VmlShapeElements shape) {
 
 		if (shape==null) return false;
 		for (Object o2 : shape.getEGShapeElements() ) {
-			if (XmlUtils.unwrap(o2) instanceof org.docx4j.vml.CTImageData) return true;
+			Object u = XmlUtils.unwrap(o2);
+			if (u instanceof org.docx4j.vml.CTImageData
+					&& org.docx4j.model.shapes.VmlShapes.namesPicture((org.docx4j.vml.CTImageData) u)) return true;
 		}
 		return false;
 	}

@@ -1,0 +1,22 @@
+set	file	probe	mode	where	note
+cr086-phase4b	p4b-01	p4b-01	12	header	header: a VML text box 144 x 54 wrapped square at its paragraph, then Header text
+cr086-phase4b	p4b-02	p4b-02	12	header	header: a DrawingML shape 144 x 54 wrapped square at its paragraph, then Header text
+cr086-phase4b	p4b-03	p4b-03	12	header	header: a VML text box 144 x 54 wrapped top and bottom at its paragraph, then Header text
+cr086-phase4b	p4b-04	p4b-04	12	header	header: a VML text box 451.3 x 54 top and bottom, 44.6 pt below its paragraph (80 to 134)
+cr086-phase4b	p4b-05	p4b-05	12	header	header: a VML text box 451.3 x 54 top and bottom, 37.6 pt below its paragraph (73 to 127)
+cr086-phase4b	p4b-06	p4b-06	12	header	header: a VML text box 451.3 x 54 square, 44.6 pt below its paragraph (80 to 134)
+cr086-phase4b	p4b-07	p4b-07	12	header	header: a DrawingML shape 451.3 x 54 top and bottom, 44.6 pt below its paragraph (80 to 134)
+cr086-phase4b	p4b-08	p4b-08	12	header	header: a VML text box 451.3 x 54 top and bottom, 300 pt from the page top
+cr086-phase4b	p4b-09	p4b-09	12	header	header: a VML text box 451.3 x 54 top and bottom at its paragraph, 12 pt wrap distance below
+cr086-phase4b	p4b-10	p4b-10	12	header	header: a DrawingML shape 451.3 x 54 top and bottom at its paragraph, distB 12 pt
+cr086-phase4b	p4b-11	p4b-11	12	footer	footer: a VML text box 451.3 x 200 top and bottom, 12 pt wrap distance above
+cr086-phase4b	p4b-12	p4b-12	12	header	margin-relative blue box in L01; header: a VML box 451.3 x 54 top and bottom at its paragraph
+cr086-phase4b	p4b-13	p4b-13	12	header	margin-relative blue DrawingML shape in L01; header: a DrawingML shape 451.3 x 54 top and bottom
+cr086-phase4b	p4b-14	p4b-14	12	header	margin-relative blue box in L01; header: a VML box 451.3 x 54 top and bottom 44.6 pt down
+cr086-phase4b	p4b-15	p4b-15	12	header	margin-relative blue box in L01; header: four lines of text, no shape (control)
+cr086-phase4b	p4b-16	p4b-16	12	header	header: a floating table, a yellow cell 54 pt high, at the page 35.4 pt, then Header text
+cr086-phase4b	p4b-17	p4b-17	12	header	header: a floating table, a yellow cell 54 pt high, at its paragraph, then Header text
+cr086-phase4b	p4b-18	p4b-18	12	header	header: a letterhead table 30 pt, a VML box 200 x 60 top and bottom in its second cell
+cr086-phase4b	p4b-19	p4b-19	12	header	header: a letterhead table 30 pt, a DrawingML shape 200 x 60 top and bottom in its second cell
+cr086-phase4b	p4b-20	p4b-20	15	header	mode 15; header: a VML text box 451.3 x 54 top and bottom, 44.6 pt below its paragraph
+cr086-phase4b	p4b-21	p4b-21	15	header	mode 15; margin-relative blue DrawingML shape in L01; header: a DrawingML shape 451.3 x 54 top and bottom

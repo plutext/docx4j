@@ -430,22 +430,18 @@
 	<xsl:template match="w:pict">
 	
 		<xsl:choose>
-			<xsl:when test="./v:shape/v:imagedata">
-	
-			  	<xsl:variable name="wpict" select="."/>
-			  	
-			  	<xsl:copy-of select="java:org.docx4j.model.images.WordXmlPictureE10.createHtmlImgE10( 
+			<xsl:when test="(./v:shape | ./v:rect | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)/v:imagedata[@r:id or @o:relid or @r:pict or @r:href or @src or @o:href]">
+				<!--  a picture, its frame drawn over it where its shape is stroked (17.3.7, CR-086 phase 5) -->
+			  	<xsl:copy-of select="java:org.docx4j.convert.out.html.HtmlShapes.vmlPicture( 
 			  			$conversionContext, 
-			  			$wpict)" />
+			  			.)" />
 			</xsl:when>
 			<xsl:when test="./v:shape/v:textpath or //v:shapetype[concat('#', @id) = current()/v:shape/@type]/v:textpath">
 				<!--  VML WordArt, drawn (17.3.7, CR-083 phase 4) -->
 			  	<xsl:copy-of select="java:org.docx4j.convert.out.html.HtmlShapes.vmlWordArtXslt($conversionContext, .)" />
 			</xsl:when>
 			<xsl:otherwise>
-				<xsl:comment>TODO: handle w:pict containing other than ./v:shape/v:imagedata</xsl:comment>
-			<xsl:copy-of
-				select="java:org.docx4j.convert.out.common.XsltCommonFunctions.notImplemented($conversionContext,., ' without v:imagedata ' )" />
+				<xsl:call-template name="vml"/>
 			</xsl:otherwise>
 		</xsl:choose>
 
@@ -458,19 +454,41 @@
 	<xsl:template match="w:object">
 
 		<xsl:choose>
-			<xsl:when test="./v:shape/v:imagedata">
-
-			  	<xsl:variable name="wobject" select="."/>
-
-			  	<xsl:copy-of select="java:org.docx4j.model.images.WordXmlPictureE10.createHtmlImgE10(
+			<xsl:when test="(./v:shape | ./v:rect | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)/v:imagedata[@r:id or @o:relid or @r:pict or @r:href or @src or @o:href]">
+				<!--  its frame drawn over it where its shape is stroked (17.3.7, CR-086 phase 5) -->
+			  	<xsl:copy-of select="java:org.docx4j.convert.out.html.HtmlShapes.vmlPicture(
 			  			$conversionContext,
-			  			$wobject)" />
+			  			.)" />
 			</xsl:when>
 			<xsl:otherwise>
-				<xsl:comment>TODO: handle w:object containing other than ./v:shape/v:imagedata</xsl:comment>
+				<!--  a VML shape drawn, as in a w:pict (17.3.7, CR-086 phase 5) -->
+				<xsl:call-template name="vml"/>
 			</xsl:otherwise>
 		</xsl:choose>
 
+	</xsl:template>
+
+	<!--  A w:pict's or w:object's VML drawn in its line, as a DrawingML shape is: a group, its WordArt and
+	      pictures over it, a horizontal rule, a text box, or any other shape (17.3.7, CR-086 phase 5); each text box's
+	      text converted, a box each in document order, for the container at its shape's box (HtmlShapes.vml, which
+	      takes the first VML element as this does). Until 17.3.7 all of it was lost, text boxes' text included. -->
+	<xsl:template name="vml">
+		<xsl:variable name="first" select="(./*[namespace-uri()='urn:schemas-microsoft-com:vml'][not(self::v:shapetype)])[1]"/>
+		<xsl:variable name="childResults">
+			<xsl:choose>
+				<xsl:when test="$first/self::v:group">
+					<xsl:for-each select="$first//v:textbox[w:txbxContent][parent::*/parent::v:group][count(ancestor::v:group) - count(current()/ancestor::v:group) &lt;= 16][count(ancestor::w:txbxContent) = count(current()/ancestor::w:txbxContent)]">
+						<box><xsl:apply-templates select="w:txbxContent/*"/></box>
+					</xsl:for-each>
+				</xsl:when>
+				<xsl:otherwise>
+					<xsl:for-each select="($first/v:textbox[w:txbxContent])[1]">
+						<box><xsl:apply-templates select="w:txbxContent/*"/></box>
+					</xsl:for-each>
+				</xsl:otherwise>
+			</xsl:choose>
+		</xsl:variable>
+		<xsl:copy-of select="java:org.docx4j.convert.out.html.HtmlShapes.vmlXslt($conversionContext, ., $childResults)" />
 	</xsl:template>
 
 

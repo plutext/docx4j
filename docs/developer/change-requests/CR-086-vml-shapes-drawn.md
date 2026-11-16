@@ -4,7 +4,8 @@ Copyright 2026, Plutext Pty Ltd. / This file is part of docx4j.
 
 Status: ACCEPTED 2026-11-16 (Jason: "CR-086 (VML) D1 to D12 As recommended"): D1 to D12 as recommended (§8); D13 (phase
 1's finding) decided as recommended 2026-11-16 (Jason: "D13 as recommended"). Phase 0 done 2026-11-16 (the survey's VML pass (c) in for 92% of the catalogue); phase 1 done
-2026-11-16; phase 2 done 2026-11-16; phase 3 done 2026-11-16; phase 4 done 2026-11-16; phase 4a done 2026-11-16 (top and bottom in the body); phase 4b (headers and footers) to do.
+2026-11-16; phase 2 done 2026-11-16; phase 3 done 2026-11-16; phase 4 done 2026-11-16; phase 4a done 2026-11-16 (top and bottom in the body); phase 4b (headers and footers) to do; phase 5 (HTML) done
+2026-11-16.
 Proposed 2026-11-16, drafted on Jason's word ("draft the VML CR"). It is the "later CR" that CR-080 D6 called
 for (decided 2026-11-10: "a later CR, once the load survey's counts (queued) are in"); the counts are in (§4). Read
 against docx4j 4a1d3cc04 (VERSION_17_3_7), the load survey of 2026-11-11 (3,242,806 documents) and the specifications
@@ -629,12 +630,64 @@ oracle.
     groups and `anchorImage`'s corpus 17 rule replaced by it.
   - **Gate:** round cr086-phase4a's and 4a2's header and footer probes by both routes against Word's; the survey's
     documents with header and footer shapes before and after; a fidelity gate, its movers read.
+  - **Round cr086-phase4b** (2026-11-17, Jason: "Run Word round cr086-phase4b"; registry 4b0; findings section 15):
+    the four questions of fop/CR-048 §8.4 and three more. What it found:
+    - A narrow header box wrapped square has the body run beside it.
+    - A header box below the margin is cleared wherever it is, mid-page too.
+    - The wrap distances count, in a header and a footer.
+    - A margin-relative shape keeps to the header's text, not to a wrapped shape's edge (CR-048 D3).
+    - A header's floating table is cleared as a shape is.
+    - A box in a header table's cell doesn't move the body.
+    So CR-048's reach models only bands that reach the edge; design B (obstacles on every page) or a tolerance is
+    Jason's choice (15.7).
 - **Phase 5, HTML** (D7).
   - A VML shape in its line as a DrawingML shape is (CR-080 phase 5); a VML text box's text over its drawing, in the
     `span` form `HtmlShapes.phrasing` writes, by both routes; nothing from a header or footer where it would repeat on
     every page (CR-083 D17's rule, for a watermark-like shape; to confirm).
   - **Gate:** the corpus documents with their own VML converted both ways, no word lost, text boxes' words gained;
     `HtmlShapesTest` and chart-render's `ShapeHtmlTest` extended; a browser look at the probe files.
+  - **As built** (2026-11-16, Jason: "start CR-086 phase 5"; findings section 14). Core: `HtmlShapes.vml` takes a
+    `w:pict` or `w:object` by its first VML element, as `FOShapes` does, for the visitor and the XSLT alike. A group is
+    one box of its size, with its shapes in one drawing (`ShapeDrawer.drawVmlGroup`). Over the drawing go its WordArt,
+    turned as the group turns it (not in a header or footer: CR-083 D17), its pictures at their boxes by the picture
+    route, and each text box's text at its member's box. A horizontal rule is a block of its own, `o:hrpct` of the
+    column wide, aligned by `o:hralign`, bevelled as Word's standard rule (`drawVmlRule`). A text box has its shape
+    drawn under its text (`drawVml`), the text set in by its inset, half its stroke and its element's text rectangle.
+    Any other preset element or `v:shape` is drawn in a box of its size; a line with no size takes the box of what it
+    paints. A picture whose shape is stroked has its frame drawn over it (`HtmlShapes.vmlPicture`, `drawVmlFrame`).
+    WordArt and pictures keep their routes. Positioned shapes are in their line, as DrawingML's are in HTML. A
+    header's or footer's shape is written where a DrawingML one is (D7: HTML writes the header only for paged media);
+    its WordArt isn't, as before. A text box's text is the `span` form `HtmlShapes.phrasing` writes. Without a
+    `ShapeDrawer` nothing is drawn, and a text box's or a group's text is still written at its box. `ShapeDrawer`
+    gains `drawVmlGroup`, `drawVmlRule` and `drawVmlFrame`, and a group child's turn and flips (`Child.getRotation`,
+    `isFlipH`, `isFlipV`); chart-render's `ShapeSvgDrawer` implements them over phase 3's and phase 4's
+    `ShapeRenderer` entries. Where a text box's text is set in its shape moved from export-fo (`FOTextBoxes.inset`,
+    `withStroke`, `vmlStrokePt`, `FOShapes.vmlTextInsets`, `textBox`) to core's `VmlTextBoxes`, which both outputs
+    call; the FO suite is unchanged (1,023 pass). The HTML visitor converts a `w:pict` or `w:object` whole
+    (`handleVml`) and no longer walks into it (that walk only wrote the debug "NOT IMPLEMENTED" line for each VML
+    element). The XSLT's two templates call one named template, `vml`, which collects the text boxes' converted text
+    in document order, as the FO's does. Until 17.3.7 all of this was lost in HTML (the red "[null img]" marker in its
+    place), text boxes' text included.
+    Tests: chart-render `VmlShapeHtmlTest` (new, 13, both routes: a rect, a positioned shape, a line's bounds, a
+    roundrect text box's insets, an inset of its own, a group with a nested group's text box, a group in a `w:object`,
+    a rule at half the column centred, a stroked picture's frame and an unstroked one, a shape that paints nothing,
+    WordArt in a `w:pict` and in a `w:object`); core-tests `HtmlShapesTest` +2 (with no drawer, a text box's and a
+    group's text at their boxes). Suites: core-tests 2,741, chart-render 172, FO 1,023; no failures. Mutants: 10 in
+    the new code (insets, the text rectangle, a rule's width and alignment, a group member's box, a line's box, the
+    frame's order, the visitor's walk, the XSLT's WordArt fallback, a drawing that paints nothing), all killed (the
+    text rectangle's after its test was tightened).
+    Gate (findings 14): 600 load-survey documents with VML of their own, converted before and after by both routes.
+    The visitor gains 32,861 words in 213 documents and the XSLT 31,638 in 211; no character is lost by either route.
+    The `[null img]` markers go from 6,441 to 21 (14.3). The routes agree box for box. Time is +6% for the visitor
+    and +1% for the XSLT. A browser look (headless Chrome) at the probe files vs10 (presets), vs16 (text boxes, picture
+    frames), vs17 (rules) and vs18 (groups), by both routes: drawn as the PDF draws them.
+  - **Follow-ups** (2026-11-17, Jason: "fix those 2 things found on the way"; findings 14.3; round cr086-phase5a):
+    - A `v:imagedata` naming no picture leaves its element a shape (`VmlShapes.namesPicture`, `Resolved.hasPicture`),
+      as Word draws it, in PDF and HTML by both routes.
+    - A picture held by a `v:rect` or another preset element is drawn by the picture route; it was lost.
+    - A `w:pict` holding only a shapetype writes nothing in HTML.
+    - A VML picture's `img` keeps only `width`, `height` and `visibility`, so it stands in its line.
+    - Gates b518 and b519: 0 movers each. The HTML sample's `[null img]` markers: 0.
 - **Phase 6, CHANGELOG, Getting Started, the register.**
   - A CHANGELOG line each for phases 2 to 5 under 17.3.7's Shapes; Getting Started's PDF and HTML sections say VML
     shapes are drawn (one tracked change each, for Jason's review in Word, as CR-080 phase 6 did it).

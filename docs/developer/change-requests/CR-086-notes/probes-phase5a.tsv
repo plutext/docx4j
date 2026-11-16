@@ -1,0 +1,5 @@
+set	file	probe	mode	where	note
+cr086-phase5a	p5a-01	p5a-01	12	5	L05: a v:roundrect, its v:imagedata only an embosscolor, an emboss shadow
+cr086-phase5a	p5a-02	p5a-02	12	5	L05: a v:roundrect with an emboss shadow, no v:imagedata (control)
+cr086-phase5a	p5a-03	p5a-03	12	5	L05: a v:rect, stroked, its v:imagedata with no r:id
+cr086-phase5a	p5a-04	p5a-04	12	5	L05: a v:shape of type 75, stroked, its v:imagedata with no r:id
