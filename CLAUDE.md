@@ -48,6 +48,20 @@ Each release lives on its own `VERSION_x_y_z` branch (e.g. `VERSION_17_0_1` is c
   the "Contributors to this release" block of the current release (their name as
   they give it, or their GitHub login), if not already there (Jason, 2026-10-30).
 
+## Shell commands: the safe form
+
+Claude Code flags a deletion through a variable ("Dangerous rm operation on possibly-empty variable path") and, in an
+unattended session, blocks it. Don't write one (Jason, 2026-11-17):
+
+- No `rm` (`-r`, `-f` or plain) on a path built from a variable. Use the literal path, or guard every variable with
+  `${VAR:?}`, so an empty one stops the command: `rm -rf -- "${P:?}/${d:?}"`, never `rm -rf "$P/$d"`.
+- No `rm` of a glob after `cd` to a variable path (`cd "$S" && rm -f *`).
+- Prefer not deleting at all: write into a fresh, newly named folder (`mkdir -p "$S/run2"`) rather than clearing an
+  old one. A scratch folder needs no cleaning, and a new folder needs no emptying.
+- Quote every expanded path, and put `--` before the paths of `rm`, `mv` and `cp`.
+- Rewrite a file through a temporary and `mv`, never with `>` onto the file being read.
+- Copy inputs from the VM share (`~/vbShares/...`) into scratch; don't symlink into it.
+
 ## Module map
 
 - **docx4j-core** — the main library. Note `org/pptx4j`, `org/xlsx4j`, `org/glox4j` (SmartArt), and `org/opendope` are top-level *packages inside docx4j-core*, not separate modules.
