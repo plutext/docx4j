@@ -2155,6 +2155,18 @@ public final class WordLayoutFixups {
 			if (bandWith(doc, para, holder, Math.max(0, x), w, Math.max(0, off), h, distB)) {
 				return;   // it joined the drawing beside it; that band reserves the height
 			}
+			/* Word moves every line that meets the band below it, not only the anchor paragraph's: at 30pt below
+			 * its paragraph the anchor's one line and the next paragraph's stand above the picture (CR-086 phase
+			 * 4a, findings 13.1: p4a-32, where the rule below set the anchor's line under the band).  On the fork's
+			 * obstacles the picture is positioned and the lines that meet it go below it, as a text box's do
+			 * (anchorTextBox); where the band begins within the first line, the rule below.  @since 17.3.7 */
+			if (obstaclesInTheLine() && inBodyFlow(para) && !inListItem(para) && !otherWrappedAnchors(para, g)
+					&& linePitchPt(para) > 0 && off - distT >= linePitchPt(para) - 0.01) {
+				wrapper = positioned(doc, holder, x, off, w, h, false, ml);
+				wrapAround(firstElementChild(wrapper), "top-and-bottom", "", distT, distB, 0, 0);
+				insertAnchorWrapper(para, wrapper);
+				return;
+			}
 			if (floatsAllowed(para) && !otherWrappedAnchors(para, g)
 					&& linePitchPt(para) > 0 && Math.floor((off - distT) / linePitchPt(para)) >= 1) {
 				/* Word keeps the anchor paragraph's lines that end above a top-and-bottom picture's
@@ -3866,6 +3878,41 @@ public final class WordLayoutFixups {
 		// is in and Word wraps the text beside the box within its own column: measured,
 		// reserving a 186.75pt box's height in a 213pt column cost a page and took line
 		// parity from 0.478 to 0.087 (@since 17.1.0)
+		/* Wrapped top and bottom, Word moves every line that meets the box (grown by its distances above and below)
+		 * below it, whatever its width, the lines before it staying (CR-086 phase 4a, findings section 13.1: at 30pt
+		 * below its paragraph the anchor's line and the next stand above the box; a box 144pt wide clears the lines as
+		 * one across the column; relative to the page, the band where the box is; VML and DrawingML alike).  On the
+		 * fork's obstacles that is what a positioned box with fox:wrap="top-and-bottom" does; without them the box
+		 * reserves its height at its paragraph, at any width (a narrow one reserved none).  A box taller than the
+		 * body keeps the reservation: Word, as docx4j, takes the paragraph and the box to the next page (p4a-24, 25).
+		 * In a header or footer, a table cell or a multi-column section, as square for now.  @since 17.3.7 */
+		boolean clear = false;
+		double bandT = 0, bandB = 0; // a top and bottom box's distances above and below
+		if ("topAndBottom".equals(kind)) {
+			String[] d = box.getAttribute("docx4j-anchor-dist").trim().split("\\s+");
+			if (d.length == 4) {
+				bandT = lengthPt(d[2] + "pt");
+				bandB = lengthPt(d[3] + "pt");
+			}
+			double body = bodyHeightPt(para);
+			boolean tall = !pageY && body > 0 && Math.max(0, off) + h > body;
+			/* Where the band begins within the anchor's first line, that line and every one after it meet it: the
+			 * box reserves its height at the paragraph's top, which is that (p4a-20, 22, 23: Word's line before
+			 * the paragraph goes below as well, by 0.06pt; docx4j's stays).  Where it begins lower the first lines
+			 * stand above it, which the fork's obstacle gives, held in the paragraph as a positioned box is; it
+			 * isn't given where the band meets the holder's own line: the fork moves the holder, and the box,
+			 * below the band (p4a-20 on an obstacle: the box 100pt low).  */
+			double pitch = linePitchPt(para);
+			boolean below = pageY || (pitch > 0 && off - bandT >= pitch - 0.01);
+			if (oneColumn > 0 || !inBodyFlow(para)) {
+				kind = "square";
+			} else if (obstaclesInTheLine() && !inListItem(para) && !tall && below) {
+				clear = true;
+				kind = "none";
+			} else {
+				kind = "reserve";
+			}
+		}
 		if ("square".equals(kind) && oneColumn > 0) kind = "none";
 		if ("square".equals(kind) && col > 0 && w < 0.6 * col) kind = "none";
 		// a wider box with room beside it: positioned too, and its band kept clear (@since 17.3.1)
@@ -3942,6 +3989,16 @@ public final class WordLayoutFixups {
 					box.setAttributeNS(org.docx4j.fonts.RunFontSelector.FOX_NS, "fox:top-space", pt(space));
 				}
 			}
+			if (clear) {
+				/* Top and bottom: the lines that meet it go below it (above).  The fork's obstacle is the container
+				 * from its top, which is the box's content edge (its padding goes up from there, above), so the band
+				 * is asked for a top inset higher and a top inset shorter: its edges the box's border's (CR-086
+				 * phase 4a: p4a-21's lines below the box 3.1pt low, p4a-26's 2.6pt).  */
+				double inset = lengthPt(box.getAttribute("padding-top"));
+				wrapAround(box, "top-and-bottom", "", 0, 0, 0, 0);
+				box.setAttributeNS(org.docx4j.fonts.RunFontSelector.FOX_NS, "fox:wrap-distances",
+						pt(bandT + inset) + " " + pt(bandB - inset) + " 0pt 0pt");
+			}
 			// a box Word wraps square, tight or through: on the fork's obstacles the page's lines
 			// wrap round it (CR-032 phase 5)
 			String beside = box.getAttribute(HINT_TEXTBOX_BESIDE).trim();
@@ -3970,18 +4027,19 @@ public final class WordLayoutFixups {
 				}
 			}
 		} else {
-			// wrapped: reserve the box's height where Word puts it.  The indent goes on
-			// the wrapper, whose reference area the box then starts at (the box resets
-			// the inherited indent for its own content).
-			if (h > 0) wrapper.setAttribute("height", pt(h));
-			if (off > 0) wrapper.setAttribute("padding-top", pt(off));
-			/* A negative offset puts the box out into the margin, which is where Word
-			 * draws it; clamping it to zero moved the box and everything laid out with
-			 * it back to the column edge.  Measured: a landscape planner whose text box
-			 * is anchored at -41.0pt has Word's box content rect at 31.0..1141.7 - its
-			 * border rect starting 48.2pt left of the column - where ours started at
-			 * 72.0, a constant +41.0pt on every line of the page.  @since 17.1.0 */
-			wrapper.setAttribute("start-indent", pt(x));
+			// wrapped: reserve the box's height where Word puts it, the box below its offset (a negative one taken as
+			// 0) and, top and bottom, its distance below after it (CR-086 phase 4a)
+			double reserved = Math.max(0, off) + h + bandB;
+			if (reserved > 0) wrapper.setAttribute("height", pt(reserved));
+			/* The box in it is placed as a positioned one is, at its offset and at x: in the flow its start-indent,
+			 * its left inset (FOTextBoxes.createContainer), moved the box itself and then its text again, the box
+			 * drawn its left inset and half its stroke right of Word's and its text twice that (CR-086 phase 4a,
+			 * findings 13.4: the box at 79.45 for Word's 72.0, its text at 86.9 for 79.46).  A negative x puts the
+			 * box out into the margin, which is where Word draws it (17.1.0: a landscape planner's text box anchored
+			 * at -41.0pt, Word's box content rect at 31.0..1141.7).  @since 17.3.7 */
+			box.setAttribute("absolute-position", "absolute");
+			box.setAttribute("top", pt(Math.max(0, off) + lengthPt(box.getAttribute("padding-top"))));
+			box.setAttribute("left", pt(x));
 		}
 		resetTextBox(box);
 		box.getParentNode().removeChild(box);

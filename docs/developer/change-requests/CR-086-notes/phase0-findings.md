@@ -558,3 +558,93 @@ WordArt group, its score unchanged): Word's re-save writes a group as `wpg` with
   where it falls, leaving a page almost empty after it, as a VML text box wrapped so is placed (the fixups'). Neither is
   the drawing's; both are the placement CR-086 left as it was.
 
+
+## 13. Phase 4a: where a wrapped box takes room (round cr086-phase4a, 2026-11-16)
+
+25 one-section documents (`build_phase4a.py`; `probes-phase4a.tsv`), mode 12, A4 with 72 pt margins, 70 one-line body
+paragraphs in Aptos 11 pt (a line every 13.44 pt); saved by Word 16.0.20326.20318 through the bridge (to-vm 332), all
+silent. The eight DrawingML twins met the Compatibility Checker on the docx save (Word wrote them as VML), not on the
+PDF, which is drawn from the input as staged. Read by `read_phase4a.py`: each line's place from pdftotext, each shape's
+rectangle from mutool's trace. docx4j's PDFs (visitor, faa3fc4ac) read the same way.
+
+### 13.1 In the body, wrapped top and bottom
+
+- **Every line whose box meets the shape's band goes below it; every other line stays.** The band is the shape's
+  top to its foot (distances 0 here). It isn't the anchor paragraph's lines alone: relative to the paragraph at 30 pt
+  (p4a-21, VML; p4a-32, a DrawingML shape), the anchor's line and the next paragraph's stand above the box, the third
+  line below it.
+- **At 0 pt, the line before the anchor paragraph goes below too** (p4a-20, 22, 23; 28, 29, 31): the box is at 125.7,
+  the anchor paragraph's top at 125.76 (as if the position were taken down to the twip), so the previous line meets
+  the band by 0.06 pt. VML and DrawingML alike.
+- **Its width doesn't matter**: a box 144 pt wide (p4a-22, 31) clears the lines as one across the column does.
+- **Relative to the page** (p4a-26, 400 pt down): the band is cleared where the box is, the lines after it carried on
+  below it.
+- **Too tall for what is left of the page** (p4a-24, 25, 30, at L48, 200 pt): the anchor paragraph and the shape go to
+  the next page, the shape at its top and the paragraph below it. docx4j does this already.
+- docx4j today (`anchorTextBox`, VML boxes and groups and DrawingML text boxes): a box at least 0.6 of the column wide
+  reserves its height at its paragraph, the whole paragraph below it (at 30 pt, the anchor's line and the next
+  below the box, Word's above it; at 0 pt, the previous line above it, Word's below); a narrower one, or one relative
+  to the page, takes no room at all. `anchorImage` (DrawingML pictures and shapes without text): at 0 pt the previous
+  line above the box; at 30 pt its rule (the lines of the anchor paragraph that fit above) puts the anchor's one line
+  below the band, Word's above it with the next.
+
+### 13.2 In a header
+
+- **A shape wrapped top and bottom doesn't move the header's text** (p4a-10 a paragraph of only the box then one of
+  text, p4a-11 the box in a paragraph of text, p4a-12 a DrawingML shape): the text stands where it would without it,
+  under the box.
+- **The body starts below the shape's foot**: L01's line from 89.4 to 90.3 for a box from 35.4 to 89.4 (VML 90.3,
+  DrawingML 89.3), where a header of text ends at 72.
+- docx4j today: VML moves the header's text below the box and the body below that (p4a-10 the body 25.9 pt low, p4a-11
+  12.3); the DrawingML shape (`anchorImage`'s corpus 17 rule) leaves the body at the margin (17.5 pt high).
+
+### 13.3 In a footer
+
+- **A shape that would run off the page's foot is moved up onto it**: a box 80 pt high anchored at the footer
+  paragraph's top (793.1) is drawn from 760.9 to 840.9 (VML), 761.9 to 841.9 (DrawingML); a VML group 81.65 high from
+  759.65 to 841.3. Square, top and bottom and through, wide and narrow, a paragraph of only the shape or one of text,
+  alike.
+- **The body's foot**: unchanged in all eight (the last line at 756.9, as with the footer of text alone). The round
+  can't tell whether the shape bounds the body: moved up, its top at 760.9 is below the last line's foot (757.4).
+- docx4j today: the box at its paragraph's top, partly off the page (groups, the narrow box, the DrawingML shape) or,
+  wide VML and DrawingML text boxes, reserving its height in the footer: the body's foot 54 pt high (4 lines).
+
+### 13.4 Round 2 (cr086-phase4a2, 13 documents, the same day; three of them mode 15)
+
+- **A footer's wrapped shape bounds the body**: a box 200 pt high (p4a-40 top and bottom, 41 square, 43 DrawingML) is
+  moved up to the page's foot (640.9 to 840.9; DrawingML 641.9 to 841.9) and the body's last line ends above its top
+  (636.2, where the footer of text alone has 756.9). Not wrapped (p4a-42), the box stays at its paragraph, running off
+  the page (791.85 to 991.85), and the body is as without it. So round 1's footers were only short of the body.
+- **A header's shape wrapped square** (p4a-44 VML, 46 DrawingML) is as one wrapped top and bottom (13.2): the header's
+  text where it would be, the body below the shape's foot. Not wrapped (p4a-45), the body at the margin, the text in
+  place: docx4j already does this.
+- **Mode 15 differs in a header**: the box wrapped top and bottom (p4a-51) moves the header's text below it, as in the
+  body (the second paragraph at 118.33, the body at 131.8); mode 12's (p4a-10) stays at 63.37. docx4j's reservation
+  comes within 2.3 pt of mode 15's.
+- **Distances** (p4a-47 VML `mso-wrap-distance-top`/`-bottom` 12 pt, 48 DrawingML distT/distB 12 pt): the band is the box
+  grown by them: at 30 pt below its paragraph the anchor's line stays above (it ends 4.5 pt above the band), the next
+  goes below the band's foot (281.6 and 281.1).
+- **The line before at 0 pt**: in mode 15 a VML box still takes it below (p4a-49, at 125.7), a DrawingML shape doesn't
+  (p4a-50, at 125.71, the line before above it); and it is the paragraph with its space after that meets the band
+  (p4a-52: 6 pt after L04, the box at 131.7, L04 below it all the same).
+
+### 13.5 Not measured
+
+- A footer in mode 15; a header's shape wrapped square in mode 15; tight and through in a header; a footer's shape
+  that isn't wrapped but in a paragraph of text; a shape relative to the page or the margin in a header or footer.
+
+### 13.6 Side issue found
+
+- In the reserving case docx4j drew a VML or DrawingML text box 7.45 pt right of Word's (its left inset and half its
+  stroke), its text twice that (p4a-02, 10, 20 and the others reserving): in the flow the box's start-indent moved the
+  box and then its content again.
+
+### 13.7 A vertical reference Word's VML doesn't define
+
+- A load-survey document's VML text box (655.4 by 131.55 pt, wrapped top and bottom, holding a table) says
+  `mso-position-vertical-relative:paragraph`, a value Word's VML doesn't define (Word writes `text` for a box relative
+  to its paragraph; `text`, `line`, `page`, `margin` and the four margin areas are its values). docx4j reads any value it
+  doesn't know as the page, so the box stood at 35.57 pt on the page; as top and bottom, cleared there, it took the
+  page's first paragraphs below it (145 pt) and the document a page more. What Word does with the value is unmeasured,
+  and the document can't go to the bridge; so a box whose reference isn't one of Word's stays square, as before phase
+  4a (`FOTextBoxes.KNOWN_VERTICAL_RELATIVE`).

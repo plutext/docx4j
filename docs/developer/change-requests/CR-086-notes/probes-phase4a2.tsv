@@ -1,0 +1,14 @@
+set	file	probe	mode	where	note
+cr086-phase4a2	p4a-40	p4a-40	12	footer	footer: a VML text box 451.3 x 200 wrapped top and bottom, its paragraph only the box
+cr086-phase4a2	p4a-41	p4a-41	12	footer	footer: a VML text box 451.3 x 200 wrapped square, its paragraph only the box
+cr086-phase4a2	p4a-42	p4a-42	12	footer	footer: a VML text box 451.3 x 200 not wrapped, its paragraph only the box
+cr086-phase4a2	p4a-43	p4a-43	12	footer	footer: a DrawingML shape without text 451.3 x 200 wrapped top and bottom
+cr086-phase4a2	p4a-44	p4a-44	12	header	header: a VML text box 451.3 x 54 wrapped square, its paragraph only the box, then Header text
+cr086-phase4a2	p4a-45	p4a-45	12	header	header: a VML text box 451.3 x 54 not wrapped, its paragraph only the box, then Header text
+cr086-phase4a2	p4a-46	p4a-46	12	header	header: a DrawingML shape 451.3 x 54 wrapped square, then Header text
+cr086-phase4a2	p4a-47	p4a-47	12	5	L05: a VML box 451.3 x 100 top and bottom, 30 pt down, wrap distances 12 pt
+cr086-phase4a2	p4a-48	p4a-48	12	5	L05: a DrawingML shape 451.3 x 100 top and bottom, 30 pt down, distT distB 12 pt
+cr086-phase4a2	p4a-49	p4a-49	15	5	L05: a VML box 451.3 x 100 top and bottom, 0 pt, mode 15
+cr086-phase4a2	p4a-50	p4a-50	15	5	L05: a DrawingML shape 451.3 x 100 top and bottom, 0 pt, mode 15
+cr086-phase4a2	p4a-51	p4a-51	15	header	header: a VML box 451.3 x 54 top and bottom, then Header text, mode 15
+cr086-phase4a2	p4a-52	p4a-52	12	5	L05: a VML box 451.3 x 100 top and bottom, 0 pt, 6 pt after L04

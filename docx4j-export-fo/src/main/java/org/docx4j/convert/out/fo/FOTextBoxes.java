@@ -291,7 +291,13 @@ public class FOTextBoxes {
 			}
 		}
 
-		Element container = createContainer(doc, kind(wrapType), w, h, x, y, colW, mL, inset);
+		/* Top and bottom clears the lines that meet the box where it is (CR-086 phase 4a), so where its vertical
+		 * reference is a value Word's VML doesn't define it stays square, as before: a load-survey document's text box
+		 * says mso-position-vertical-relative:paragraph (Word writes text), which docx4j reads as the page, and cleared
+		 * there it took the page's first paragraphs below it (a page more); what Word does with it is unmeasured. */
+		String kind = kind(wrapType);
+		if ("topAndBottom".equals(kind) && relV != null && !KNOWN_VERTICAL_RELATIVE.contains(relV)) kind = "square";
+		Element container = createContainer(doc, kind, w, h, x, y, colW, mL, inset);
 		// what x is relative to, for a float beside it (WordLayoutFixups.anchorTextBox)
 		if (ownVml) container.setAttribute(WordLayoutFixups.HINT_ANCHOR_HREF, relH == null ? "text" : relH);
 		if (marginY != null && container.hasAttribute(WordLayoutFixups.HINT_ANCHOR_Y)) {
@@ -305,6 +311,14 @@ public class FOTextBoxes {
 					pt(pts(props.get("mso-wrap-distance-left"), 9)) + " "
 					+ pt(pts(props.get("mso-wrap-distance-right"), 9)) + " "
 					+ pt(pts(props.get("mso-wrap-distance-bottom"), 0)));
+		}
+		/* Top and bottom: the band the lines keep clear is the box grown by its distances above and below (0 where
+		 * the style states none), in the form a DrawingML anchor's are (WordXmlPictureE20.HINT_ANCHOR_DIST: left,
+		 * right, top, bottom in points).  CR-086 phase 4a.  @since 17.3.7 */
+		if ("topAndBottom".equals(wrapType)) {
+			container.setAttribute(org.docx4j.model.images.WordXmlPictureE20.HINT_ANCHOR_DIST,
+					fmt(pts(props.get("mso-wrap-distance-left"), 9)) + " " + fmt(pts(props.get("mso-wrap-distance-right"), 9))
+					+ " " + fmt(pts(props.get("mso-wrap-distance-top"), 0)) + " " + fmt(pts(props.get("mso-wrap-distance-bottom"), 0)));
 		}
 		Map<String, String> flow = parseStyle(textboxStyle);
 		if (!flow.containsKey("layout-flow")) flow = props;
@@ -450,9 +464,15 @@ public class FOTextBoxes {
 		return text;
 	}
 
-	/** Word's wrapping styles, as the fixups know them. */
+	/** The values of mso-position-vertical-relative Word's VML defines (and docx4j places by).  @since 17.3.7 */
+	private static final java.util.Set<String> KNOWN_VERTICAL_RELATIVE = new java.util.HashSet<String>(java.util.Arrays.asList(
+			"text", "line", "page", "margin", "top-margin-area", "bottom-margin-area", "inner-margin-area", "outer-margin-area"));
+
+	/** Word's wrapping styles, as the fixups know them: none, topAndBottom (the lines that meet the box go below it,
+	 *  CR-086 phase 4a), or square (square, tight and through: text beside it).  */
 	private static String kind(String wrapType) {
-		return ("none".equals(wrapType) || wrapType==null) ? "none" : "square";
+		if ("none".equals(wrapType) || wrapType==null) return "none";
+		return "topAndBottom".equals(wrapType) ? "topAndBottom" : "square";
 	}
 
 	/**

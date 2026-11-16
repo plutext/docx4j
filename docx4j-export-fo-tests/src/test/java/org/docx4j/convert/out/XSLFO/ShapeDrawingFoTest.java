@@ -289,9 +289,12 @@ public class ShapeDrawingFoTest extends AbstractXSLFOTest {
 
 	/** A shape with no text wrapped top and bottom reserves its band as a picture does: drawn at its offset, 36pt
 	 *  down, out of the flow, and the band at the paragraph's top as tall as its offset and height, 36 + 90pt, less the
-	 *  lines that fit above it (Word keeps those above; docx4j sets them below, the rest where Word's are: 17.3.7) */
+	 *  lines that fit above it (Word keeps those above; docx4j sets them below, the rest where Word's are: 17.3.7).  On
+	 *  the fork's obstacles the lines that meet it go below it instead, and there is no band (CR-086 phase 4a). */
 	@Test
 	public void aShapeWithNoTextWrappedTopAndBottomReservesItsBand() throws Exception {
+		boolean obstacles = org.docx4j.convert.out.fo.FopCapabilities.has(
+				org.docx4j.convert.out.fo.FopCapabilities.Capability.OBSTACLES_IN_THE_LINE);
 		for (int flags : BOTH) {
 			org.w3c.dom.Document doc = fo(anchored(RED_RECT, null, "<wps:bodyPr/>").replace("<wp:wrapNone/>", "<wp:wrapTopAndBottom/>"), flags);
 			Element svg = (Element) svgs(doc).item(0);
@@ -303,6 +306,12 @@ public class ShapeDrawingFoTest extends AbstractXSLFOTest {
 			Element para = (Element) abs.getParentNode().getParentNode();
 			double pitch = pt(para.getAttribute("line-height"));
 			assertTrue("flags " + flags + ": a pitch", pitch > 0 && pitch <= 36);
+			if (obstacles) {
+				assertEquals("flags " + flags, "top-and-bottom",
+						abs.getAttributeNS("http://xmlgraphics.apache.org/fop/extensions", "wrap"));
+				assertNoHints("flags " + flags, doc);
+				continue;
+			}
 			Element band = null;
 			for (org.w3c.dom.Node n = para.getFirstChild(); n != null; n = n.getNextSibling()) {
 				if (n instanceof Element && "block-container".equals(n.getLocalName()) && !"0pt".equals(((Element) n).getAttribute("height"))) band = (Element) n;

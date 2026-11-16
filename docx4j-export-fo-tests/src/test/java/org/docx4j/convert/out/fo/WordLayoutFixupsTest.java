@@ -780,11 +780,12 @@ public class WordLayoutFixupsTest {
 	}
 
 	/** Top and bottom, 24pt below the top of a paragraph of 11.5pt lines: the picture drawn at its offset, and the band
-	 *  at the paragraph's top shorter by the two lines Word keeps above it, 24 + 85.04 - 23pt.  @since 17.3.7 */
+	 *  at the paragraph's top shorter by the two lines Word keeps above it, 24 + 85.04 - 23pt.  Without the fork's
+	 *  obstacles, which clear the band instead (CR-086 phase 4a).  @since 17.3.7 */
 	@Test
 	public void topAndBottomLeavesRoomForTheLinesAboveIt() {
-		String out = WordLayoutFixups.apply(flow(anchored("topAndBottom", "168.96", "p:24", "")
-				.replace("<fo:block docx4j-pstyle=\"\" space-before=\"6pt\">", "<fo:block docx4j-pstyle=\"\" space-before=\"6pt\" line-height=\"11.5pt\">")), 15);
+		String out = withObstacles(false, flow(anchored("topAndBottom", "168.96", "p:24", "")
+				.replace("<fo:block docx4j-pstyle=\"\" space-before=\"6pt\">", "<fo:block docx4j-pstyle=\"\" space-before=\"6pt\" line-height=\"11.5pt\">")));
 		assertFalse(out, out.contains("fo:float"));
 		assertTrue(out, out.contains("top=\"24pt\"") && out.contains("left=\"168.96pt\""));
 		assertTrue(out, out.contains("height=\"86.04pt\""));
@@ -1730,6 +1731,126 @@ public class WordLayoutFixupsTest {
 	}
 
 	private static final String SQUARE = " docx4j-anchor-wrap=\"square\"";
+
+	// ------------------------------------------- CR-086 phase 4a: wrapped top and bottom (findings section 13)
+
+	/** A text box wrapped as kind says, w wide and 100pt high, at y, in a paragraph of 13.44pt lines, with its inset as
+	 *  FOTextBoxes.createContainer gives it (7.45pt in, 3.85pt down), then a paragraph after it */
+	private static String tabBox(String kind, String w, String y, String dist) {
+		return "<fo:block docx4j-pstyle=\"\" line-height=\"13.44pt\"><fo:inline>anchor</fo:inline>"
+				+ "<fo:block-container docx4j-anchor=\"" + kind + "\" docx4j-anchor-w=\"" + w + "pt\" docx4j-anchor-h=\"100pt\""
+				+ " docx4j-anchor-x=\"0pt\" docx4j-anchor-col=\"451.3pt\" docx4j-anchor-ml=\"72pt\" docx4j-anchor-y=\"" + y + "\""
+				+ " docx4j-anchor-dist=\"" + dist + "\" start-indent=\"7.45pt\" padding-top=\"3.85pt\" padding-bottom=\"3.85pt\""
+				+ " height=\"92.3pt\"><fo:block>box</fo:block></fo:block-container></fo:block><fo:block>after</fo:block>";
+	}
+
+	/** The container that holds the box (the box's parent), as the fixups' output has it */
+	private static String holderOf(String out) {
+		int box = out.indexOf("<fo:block>box");
+		int open = out.lastIndexOf("<fo:block-container", out.lastIndexOf("<fo:block-container", box) - 1);
+		return out.substring(open, out.indexOf('>', open) + 1);
+	}
+
+	/**
+	 * Wrapped top and bottom and below its paragraph's first line, on the fork's obstacles a box is positioned where
+	 * Word puts it and the lines that meet it go below it: Word keeps the anchor's line and the next above a box 30pt
+	 * down (p4a-21).  The obstacle is the container from its content edge, so the band is asked for the top inset higher
+	 * and the top inset shorter: its edges the box's border's (p4a-21's lines 3.1pt low without).
+	 */
+	@Test
+	public void aTopAndBottomBoxBelowItsFirstLineIsAnObstacle() {
+		String out = withObstacles(true, flow(tabBox("topAndBottom", "451.3", "t:30pt", "9 9 0 0")));
+		assertTrue(out, out.contains("absolute-position=\"absolute\""));
+		assertTrue(out, out.contains("fox:wrap=\"top-and-bottom\""));
+		assertTrue(out, out.contains("fox:wrap-distances=\"3.85pt -3.85pt 0pt 0pt\""));
+		assertTrue(out, out.contains("top=\"33.85pt\""));
+		assertFalse("reserved too", holderOf(out).contains("height=\"130pt\""));
+		// its distances grow the band (p4a-47: 12pt above and below)
+		String dist = withObstacles(true, flow(tabBox("topAndBottom", "451.3", "t:30pt", "9 9 12 12")));
+		assertTrue(dist, dist.contains("fox:wrap-distances=\"15.85pt 8.15pt 0pt 0pt\""));
+		// relative to the page too (p4a-26), fixed
+		String page = withObstacles(true, flow(tabBox("topAndBottom", "451.3", "page:400pt", "9 9 0 0")));
+		assertTrue(page, page.contains("absolute-position=\"fixed\""));
+		assertTrue(page, page.contains("fox:wrap=\"top-and-bottom\""));
+	}
+
+	/**
+	 * Where the band begins within the anchor's first line, that line and every one after go below it: the box
+	 * reserves its height at the paragraph's top, positioned in the reservation where Word draws it.  On an obstacle
+	 * the fork moved the box's holder, and the box, below its own band (p4a-20: 100pt low).
+	 */
+	@Test
+	public void aTopAndBottomBoxInItsFirstLineReservesItsHeight() {
+		String out = withObstacles(true, flow(tabBox("topAndBottom", "451.3", "t:0pt", "9 9 0 0")));
+		assertFalse(out, out.contains("fox:wrap"));
+		assertTrue(out, holderOf(out).contains("height=\"100pt\""));
+		assertTrue(out, out.contains("top=\"3.85pt\""));
+	}
+
+	/**
+	 * Without the obstacles a box wrapped top and bottom reserves its height at any width: Word clears the lines round
+	 * a box 144pt wide as round one across the column (p4a-22); as square, one that narrow took no room.  The band
+	 * runs on past the box by its distance below.
+	 */
+	@Test
+	public void aNarrowTopAndBottomBoxReservesItsHeightWithoutObstacles() {
+		String out = withObstacles(false, flow(tabBox("topAndBottom", "144", "t:30pt", "9 9 0 12")));
+		assertTrue(out, holderOf(out).contains("height=\"142pt\""));
+		assertTrue(out, out.contains("top=\"33.85pt\""));
+		// as square it is positioned and takes no room, as before
+		String square = withObstacles(false, flow(tabBox("square", "144", "t:30pt", "9 9 0 0")));
+		assertTrue(square, holderOf(square).contains("height=\"0pt\""));
+	}
+
+	/**
+	 * A box that reserves its height is drawn at its x, its text its inset in: in the flow the box's start-indent (its
+	 * inset) moved the box and then its text again, the box 7.45pt right of Word's and its text 14.9 (findings 13.6:
+	 * p4a-20, 79.45 for Word's 72.0).  Now it is positioned in the reservation as a box out of the flow is.
+	 */
+	@Test
+	public void aReservedBoxIsAtItsXNotItsInset() {
+		String out = withObstacles(false, flow(tabBox("square", "451.3", "t:30pt", "9 9 0 0")));
+		assertTrue(out, holderOf(out).contains("height=\"130pt\""));
+		assertTrue(out, out.contains("left=\"0pt\""));
+		assertTrue(out, out.contains("absolute-position=\"absolute\""));
+		assertTrue("the reservation not indented to x", holderOf(out).contains("start-indent=\"0pt\""));
+	}
+
+	/** A box too tall for what its offset leaves of the body keeps its reservation, obstacles or not: Word takes the
+	 *  paragraph and the box to the next page, as the reservation does (p4a-24, 25: 200pt at the page's foot). */
+	@Test
+	public void aTopAndBottomBoxTallerThanTheBodyReservesItsHeight() {
+		String out = withObstacles(true, page(tabBox("topAndBottom", "451.3", "t:800pt", "9 9 0 0")));
+		assertFalse(out, out.contains("fox:wrap"));
+		assertTrue(out, holderOf(out).contains("height=\"900pt\""));
+	}
+
+	/** In a header or footer, a table cell or a multi-column section, top and bottom is as square for now (findings
+	 *  13.2 to 13.4: Word's header and footer rules are the region's extent's, not the flow's). */
+	@Test
+	public void aTopAndBottomBoxInAHeaderIsAsSquare() {
+		String hdr = "<fo:root " + NS + "><fo:page-sequence><fo:static-content flow-name=\"xsl-region-before\">"
+				+ tabBox("topAndBottom", "451.3", "t:30pt", "9 9 0 0") + "</fo:static-content>"
+				+ "<fo:flow flow-name=\"xsl-region-body\"><fo:block>body</fo:block></fo:flow></fo:page-sequence></fo:root>";
+		String out = withObstacles(true, hdr);
+		assertFalse(out, out.contains("fox:wrap"));
+		assertTrue(out, holderOf(out).contains("height=\"130pt\""));
+	}
+
+	/**
+	 * A picture wrapped top and bottom below its paragraph's first line is an obstacle on the fork too: Word keeps the
+	 * anchor's one line and the next paragraph's above a picture 30pt down, where the rule of the lines that fit above
+	 * set the anchor's line under the band (p4a-32).  In the first line, that rule still.
+	 */
+	@Test
+	public void aTopAndBottomPictureBelowItsFirstLineIsAnObstacle() {
+		String in = flow(anchored("topAndBottom", "0", "p:30", "").replace("space-before=\"6pt\"", "line-height=\"13.44pt\""));
+		String out = withObstacles(true, in);
+		assertTrue(out, out.contains("fox:wrap=\"top-and-bottom\""));
+		assertTrue(out, out.contains("absolute-position=\"absolute\""));
+		String first = withObstacles(true, flow(anchored("topAndBottom", "0", "p:0", "").replace("space-before=\"6pt\"", "line-height=\"13.44pt\"")));
+		assertFalse(first, first.contains("fox:wrap"));
+	}
 
 	/** Without the line segments, or wrapped on one side only, it floats as before.  @since 17.3.7 */
 	@Test

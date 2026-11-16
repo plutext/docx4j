@@ -19,6 +19,7 @@
 package org.docx4j.convert.out.XSLFO;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
@@ -482,15 +483,72 @@ public class VmlShapeFoTest {
 		}
 	}
 
-	/** Whether a container reserves the group's 30pt below its 90pt offset, holding its drawing */
+	/** Whether a container reserves the group's 30pt below its 90pt offset, holding its drawing there (CR-086 phase
+	 *  4a: the box positioned in the reservation at its offset, not set in by it) */
 	private static boolean reserved(org.w3c.dom.Document doc) {
+		return reserved(doc, "120pt", "90pt");
+	}
+
+	private static boolean reserved(org.w3c.dom.Document doc, String height, String top) {
 		NodeList nl = doc.getElementsByTagNameNS(FO_NS, "block-container");
 		for (int i = 0; i < nl.getLength(); i++) {
 			Element el = (Element) nl.item(i);
-			if ("30pt".equals(el.getAttribute("height")) && "90pt".equals(el.getAttribute("padding-top"))
-					&& el.getElementsByTagNameNS(SVG_NS, "svg").getLength() == 1) return true;
+			if (!height.equals(el.getAttribute("height")) || el.getElementsByTagNameNS(SVG_NS, "svg").getLength() != 1) continue;
+			Element box = firstChildElement(el);
+			if (box != null && "absolute".equals(box.getAttribute("absolute-position")) && top.equals(box.getAttribute("top"))) {
+				return true;
+			}
 		}
 		return false;
+	}
+
+	private static Element firstChildElement(Element el) {
+		for (org.w3c.dom.Node n = el.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (n instanceof Element) return (Element) n;
+		}
+		return null;
+	}
+
+	/**
+	 * A box wrapped top and bottom whose vertical reference is a value Word's VML doesn't define (a load-survey
+	 * document's mso-position-vertical-relative:paragraph, which docx4j reads as the page) is no obstacle, as before
+	 * phase 4a: cleared at the page's top it took the page's first paragraphs below it, a page more, where what Word
+	 * does with the value is unmeasured.  One relative to the page is, where the renderer has obstacles.
+	 */
+	@Test
+	public void aTopAndBottomBoxOfAnUnknownReferenceIsNoObstacle() throws Exception {
+		String style = "position:absolute;margin-left:0;margin-top:35pt;width:400pt;height:60pt;"
+				+ "mso-position-horizontal-relative:text;mso-position-vertical-relative:REL";
+		String wrap = "</v:shape>";
+		for (int flags : BOTH) {
+			String odd = pict(T202 + textBox("v:shape", "type=\"#_x0000_t202\"", style.replace("REL", "paragraph"))
+					.replace(wrap, "<w10:wrap type=\"topAndBottom\"/>" + wrap));
+			assertFalse(route(flags), XmlUtils.w3CDomNodeToString(fo(odd, flags)).contains("top-and-bottom"));
+			if (!org.docx4j.convert.out.fo.FopCapabilities.has(org.docx4j.convert.out.fo.FopCapabilities.Capability.OBSTACLES_IN_THE_LINE)) continue;
+			String page = odd.replace("vertical-relative:paragraph", "vertical-relative:page");
+			assertTrue(route(flags), XmlUtils.w3CDomNodeToString(fo(page, flags)).contains("top-and-bottom"));
+		}
+	}
+
+	/**
+	 * Wrapped top and bottom, a box's wrap reaches the fixups as such, not as square (CR-086 phase 4a, findings 13.1):
+	 * a narrow group at its paragraph's top, which Word clears every line from (p4a-22: 144pt wide as one across the
+	 * column), reserves its height, where as square a box that narrow took none.
+	 */
+	@Test
+	public void aNarrowGroupWrappedTopAndBottomReservesItsHeight() throws Exception {
+		String g = "<v:group style=\"position:absolute;margin-left:0;margin-top:0;width:144pt;height:30pt;"
+				+ "mso-position-horizontal-relative:text;mso-position-vertical-relative:text\" coordsize=\"1000,500\">"
+				+ "<v:rect style=\"position:absolute;left:0;top:0;width:1000;height:500\" fillcolor=\"red\"/>WRAP</v:group>";
+		for (int flags : BOTH) {
+			assertTrue(route(flags) + ": top and bottom",
+					reserved(fo(pict(g.replace("WRAP", "<w10:wrap type=\"topAndBottom\"/>")), flags), "30pt", "0pt"));
+			assertFalse(route(flags) + ": square", reserved(fo(pict(g.replace("WRAP", "<w10:wrap type=\"square\"/>")), flags), "30pt", "0pt"));
+			// the band runs on past the box by its distance below (p4a-47: mso-wrap-distance-bottom 12pt)
+			String apart = g.replace("mso-position-vertical-relative:text", "mso-position-vertical-relative:text;mso-wrap-distance-bottom:12pt");
+			assertTrue(route(flags) + ": distance below",
+					reserved(fo(pict(apart.replace("WRAP", "<w10:wrap type=\"topAndBottom\"/>")), flags), "42pt", "0pt"));
+		}
 	}
 
 	/**

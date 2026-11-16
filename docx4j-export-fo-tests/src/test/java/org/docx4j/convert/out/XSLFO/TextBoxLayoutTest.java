@@ -154,18 +154,26 @@ public class TextBoxLayoutTest extends AbstractXSLFOTest {
 		org.w3c.dom.Document doc = fo(wrapped, Docx4J.FLAG_NONE);
 		assertTrue("a wrapped text box should not be an fo:float",
 				doc.getElementsByTagNameNS(FO_NS, "float").getLength() == 0);
+		// the reservation is its offset and its height, 90 + 30pt, in the flow; the box in it at its offset and x
+		// (CR-086 phase 4a: in the flow the box's own start-indent had set it its inset right of Word's)
 		Element wrapper = null;
 		NodeList nl = doc.getElementsByTagNameNS(FO_NS, "block-container");
 		for (int i = 0; i < nl.getLength(); i++) {
 			Element el = (Element)nl.item(i);
-			if (el.getTextContent().contains(BOX_TEXT) && el.getAttribute("start-indent").equals("100pt")) {
+			if (el.getTextContent().contains(BOX_TEXT) && el.getAttribute("height").equals("120pt")) {
 				wrapper = el;
 			}
 		}
 		assertNotNull("no container reserving the box's space", wrapper);
-		assertEquals("30pt", wrapper.getAttribute("height"));
-		assertEquals("90pt", wrapper.getAttribute("padding-top"));
 		assertEquals("", wrapper.getAttribute("absolute-position"));
+		Element box = null;
+		for (org.w3c.dom.Node n = wrapper.getFirstChild(); n != null && box == null; n = n.getNextSibling()) {
+			if (n instanceof Element) box = (Element) n;
+		}
+		assertNotNull(box);
+		assertEquals("absolute", box.getAttribute("absolute-position"));
+		assertEquals("100pt", box.getAttribute("left"));
+		assertTrue(box.getAttribute("top"), box.getAttribute("top").startsWith("9"));
 	}
 
 	private static boolean sideFloatEdges() {

@@ -4,7 +4,7 @@ Copyright 2026, Plutext Pty Ltd. / This file is part of docx4j.
 
 Status: ACCEPTED 2026-11-16 (Jason: "CR-086 (VML) D1 to D12 As recommended"): D1 to D12 as recommended (§8); D13 (phase
 1's finding) decided as recommended 2026-11-16 (Jason: "D13 as recommended"). Phase 0 done 2026-11-16 (the survey's VML pass (c) in for 92% of the catalogue); phase 1 done
-2026-11-16; phase 2 done 2026-11-16; phase 3 done 2026-11-16; phase 4 done 2026-11-16.
+2026-11-16; phase 2 done 2026-11-16; phase 3 done 2026-11-16; phase 4 done 2026-11-16; phase 4a done 2026-11-16 (top and bottom in the body); phase 4b (headers and footers) to do.
 Proposed 2026-11-16, drafted on Jason's word ("draft the VML CR"). It is the "later CR" that CR-080 D6 called
 for (decided 2026-11-10: "a later CR, once the load survey's counts (queued) are in"); the counts are in (§4). Read
 against docx4j 4a1d3cc04 (VERSION_17_3_7), the load survey of 2026-11-11 (3,242,806 documents) and the specifications
@@ -553,6 +553,82 @@ oracle.
     stroke half, top, left and text rectangle, the inline group, the group's drawing, its wrap, a header's unwrapped, both
     routes' text and the XSLT's nested boxes, WordArt turned, the drawing of no area), all killed by a failing test; two
     survived the first run and gained a test each (`aTextBoxInAGroupIsInItsTextRectangle`, `aGroupsWordArtTurnsWithIt`).
+- **Phase 4a, a VML box's wrap where it takes room** (phase 4's two follow-ups; Jason, 2026-11-16: "commit phase 4
+  then do the 2 follow-ups as a phase 4a").
+  - Today a VML text box, picture frame, shape or group goes through `WordLayoutFixups.anchorTextBox`, which reads every
+    wrap but none as "square": one at least 0.6 of the column wide reserves its height at its paragraph, a narrower one
+    takes no room. So a box wrapped top and bottom reserves its height where its paragraph falls (on a page too short for
+    it, the paragraph and the box go over, leaving the page nearly empty: findings 12.4), and a narrow one has the text
+    run under it; in a header or footer a wide one reserves its height in the region's extent (phase 4 places a group
+    there unwrapped; a text box isn't changed). A DrawingML text box takes the same path (`XsltFOFunctions.createShapeTextBox` turns its
+    top and bottom into "square"); DrawingML pictures and shapes without text take `anchorImage`, which has rules
+    measured on Word for both cases: a header's or footer's paragraph of only floating drawings takes no room, and its
+    region is measured without them (corpus 17; `FOPAreaTreeHelper.dropFloatingDrawingsFromHeadersFooters`); a
+    top-and-bottom picture's band is cut by the lines that end above it (fw10-07, fw11-07); one taller than the body
+    reserves nothing.
+  - **Measure first** (round cr086-phase4a): VML text boxes and groups wrapped square, top and bottom and through, wide
+    and narrow, in a footer and a header (a paragraph of only the shape, one with text) and in the body (relative to
+    the paragraph at 0 and 30 pt, to the page; near the page's foot where the box doesn't fit), each beside its
+    DrawingML twins (a text box, and a shape without text, which `anchorImage` places); Word's PDFs read for the body's
+    lines and the regions' extents.
+  - Then the rules Word shows: a box placed by `anchorTextBox` as `anchorImage` places a drawing where Word places
+    them alike, top and bottom distinguished from square; phase 4's header and footer rule for groups replaced by the
+    rule Word shows, for text boxes and groups both. Whether DrawingML text boxes, on the same path, take the rules too
+    is for the round to show and the gate to read (a decision for Jason if they move the corpora).
+  - **Gate:** the round's probes in docx4j's PDFs by both routes against Word's; the load survey's documents with groups
+    wrapped top and bottom (`00750c`, `00f2de`, `0131e1` among phase 4's 18) and footer text boxes converted before and
+    after; a fidelity gate, its movers read.
+  - Not in 4a: an inline group wider or taller than its column (the other seven of phase 4's ten one page past
+    Word's count).
+  - **As built** (2026-11-16; Jason: all three paths take the rule, a second round run, headers and footers a phase
+    4b; findings section 13). Two Word rounds, cr086-phase4a (25 documents) and cr086-phase4a2 (13), measured the rule:
+    wrapped top and bottom, every line that meets the box's band (the box grown by its distances above and below) goes
+    below it, whatever the box's width, the lines before it staying; relative to the page, the band where the box is;
+    VML and DrawingML alike (13.1, 13.4). Export-fo: `FOTextBoxes` keeps top and bottom as its own wrap (it was read as
+    square, a narrow box taking no room) and gives a VML box's `mso-wrap-distance-*` in DrawingML's hint form; a vertical
+    reference Word's VML doesn't define (a load-survey document's `paragraph`, read as the page) stays square (13.7);
+    `XsltFOFunctions` no longer turns a DrawingML text box's, WordArt's or group's top and bottom into square.
+    `WordLayoutFixups.anchorTextBox` (VML boxes and groups, DrawingML text boxes): in the body, on the fork's obstacles,
+    a box whose band begins below its paragraph's first line, or relative to the page, is positioned where Word puts it
+    and is a `top-and-bottom` obstacle, its band asked for at its border's edges (the obstacle is the container from its
+    content edge: the lines below 3.1 pt low without); one whose band begins within the first line, or without the
+    obstacles, reserves its offset, height and distance below at its paragraph, at any width (on an obstacle the fork
+    moved the box's holder, and the box, below its own band); one taller than the body keeps the reservation (Word, as
+    docx4j, takes the paragraph and the box to the next page). `anchorImage` (DrawingML pictures and shapes without text)
+    the same obstacle where the band begins below the first line, where its rule of the lines that fit above set the
+    anchor's one line under the band (p4a-32). And a box that reserves its height is positioned in the reservation at its
+    offset and x: in the flow its start-indent (its inset) had moved the box its inset and half its stroke right of
+    Word's, and its text twice that (13.6). Headers, footers, table cells and multi-column sections are as before (phase
+    4b). Departure: at 0 pt Word's box is a little above its paragraph's top (as if its position were taken down to the
+    twip), so the line before goes below the box too (VML in modes 12 and 15, DrawingML in mode 12); docx4j's stays
+    above it, one line ahead from there.
+    Tests: export-fo-tests `WordLayoutFixupsTest` +7 (an obstacle below the first line, its distances and the page;
+    the first line's reservation; a narrow box without obstacles; a reserved box at its x; a header's as square; a
+    picture's obstacle; one taller than the body), `VmlShapeFoTest` +2 (a narrow group reserving, its distance below;
+    an unknown reference no obstacle); `ShapeDrawingFoTest` and `TextBoxLayoutTest` follow the new rule. The round's
+    probes on r91: the body's lines where Word's to 1 pt below a box 30 pt down (p4a-21, 47, 48) and relative to the page
+    (p4a-26, 1.3), DrawingML's 30 pt picture line for line (p4a-32), the boxes at Word's x; the 0 pt departure one line.
+    Fidelity gate b517 (faa3fc4ac plus this, r91) against b516: 1 mover, real3's 4957 +23 lines, 61 pages to Word's 60,
+    0.979 to 0.992 (its two pictures wrapped top and bottom 75 and 237 pt below their paragraphs); 8371's events only
+    (a tight picture wider than the room beside it, which `anchorImage` wraps top and bottom, now an obstacle; no line
+    moved). The load survey's 408 documents with groups at b516 and b517 on r91: the same 389
+    converted, 6 differ, each a page fewer, every one toward the page count Word saved (5 to it: 00750c, 00b325, 00f2de,
+    015000, 02e97c); none gained, 161 characters lost, a header's or a page number's on the page that went. Regression: the FO suite 1,023,
+    all pass. Mutants: 12, all killed by a failing test (two, the VML distances' hint and the reservation of one too
+    tall, after a test each).
+- **Phase 4b, a header's or footer's wrapped shape in its region's extent** (Jason, 2026-11-16: the header and footer
+  rule a phase of its own).
+  - Word (findings 13.2 to 13.4, mode 12): a wrapped shape in a header doesn't move the header's text, and the body
+    starts below the shape's foot; one in a footer is moved up onto the page (its foot at the page's) and the body's foot
+    stops above its top; one not wrapped takes no room, in either. In mode 15 a header's box wrapped top and bottom moves
+    the header's text below it, as in the body. VML and DrawingML alike.
+  - docx4j measures a region's extent from its blocks (`FOPAreaTreeHelper.calculateHFExtents`, after
+    `dropFloatingDrawingsFromHeadersFooters`), or the fork's renderer does (`askRendererToMeasure`); neither counts a
+    positioned shape. So: the shape positioned where Word puts it (a footer's moved up onto the page) and its rectangle
+    in the extent, by docx4j's pre-pass and by the fork (a fork CR for the renderer's measure); phase 4's unwrapped
+    groups and `anchorImage`'s corpus 17 rule replaced by it.
+  - **Gate:** round cr086-phase4a's and 4a2's header and footer probes by both routes against Word's; the survey's
+    documents with header and footer shapes before and after; a fidelity gate, its movers read.
 - **Phase 5, HTML** (D7).
   - A VML shape in its line as a DrawingML shape is (CR-080 phase 5); a VML text box's text over its drawing, in the
     `span` form `HtmlShapes.phrasing` writes, by both routes; nothing from a header or footer where it would repeat on

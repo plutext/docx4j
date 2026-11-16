@@ -630,11 +630,7 @@ public class XsltFOFunctions {
 				&& FOTextBoxes.isEnabled()) {
 			org.docx4j.model.images.WordXmlPictureE20.stampAnchorHints(container,
 					(org.docx4j.dml.wordprocessingDrawing.Anchor)anchorOrInline, context);
-			if ("topAndBottom".equals(container.getAttribute(WordLayoutFixups.HINT_ANCHOR))) {
-				// the fixups' text box cases are "none" (out of the flow) and "square"
-				// (reserve the box's height); topAndBottom is the latter
-				container.setAttribute(WordLayoutFixups.HINT_ANCHOR, "square");
-			}
+			// topAndBottom stays: the fixups clear the lines that meet the box (CR-086 phase 4a)
 			stampTextBeside(container, (org.docx4j.dml.wordprocessingDrawing.Anchor)anchorOrInline);
 		}
 		// the text where the shape anchors it in its text rectangle: top, middle or foot (CR-080 phase 2)
@@ -668,9 +664,7 @@ public class XsltFOFunctions {
 			size.setCy(Math.max(1, Math.round(h * 12700)));
 			anchor.setExtent(size);
 			org.docx4j.model.images.WordXmlPictureE20.stampAnchorHints(container, anchor, context);
-			if ("topAndBottom".equals(container.getAttribute(WordLayoutFixups.HINT_ANCHOR))) {
-				container.setAttribute(WordLayoutFixups.HINT_ANCHOR, "square");
-			}
+			// topAndBottom stays: the fixups clear the lines that meet the box (CR-086 phase 4a)
 			stampTextBeside(container, anchor);
 		}
 		FOShapes.addWordArt(document, container, art);
@@ -966,9 +960,7 @@ public class XsltFOFunctions {
 		if (!inline) {
 			org.docx4j.model.images.WordXmlPictureE20.stampAnchorHints(container,
 					(org.docx4j.dml.wordprocessingDrawing.Anchor)anchorOrInline, context);
-			if ("topAndBottom".equals(container.getAttribute(WordLayoutFixups.HINT_ANCHOR))) {
-				container.setAttribute(WordLayoutFixups.HINT_ANCHOR, "square");
-			}
+			// topAndBottom stays: the fixups clear the lines that meet the box (CR-086 phase 4a)
 			stampTextBeside(container, (org.docx4j.dml.wordprocessingDrawing.Anchor)anchorOrInline);
 		}
 		if (drawn!=null && !drawn.isEmpty()) FOShapes.addDrawing(document, container, drawn);
