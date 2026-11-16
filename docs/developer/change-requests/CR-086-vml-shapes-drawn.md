@@ -5,7 +5,8 @@ Copyright 2026, Plutext Pty Ltd. / This file is part of docx4j.
 Status: ACCEPTED 2026-11-16 (Jason: "CR-086 (VML) D1 to D12 As recommended"): D1 to D12 as recommended (§8); D13 (phase
 1's finding) decided as recommended 2026-11-16 (Jason: "D13 as recommended"). Phase 0 done 2026-11-16 (the survey's VML pass (c) in for 92% of the catalogue); phase 1 done
 2026-11-16; phase 2 done 2026-11-16; phase 3 done 2026-11-16; phase 4 done 2026-11-16; phase 4a done 2026-11-16 (top and bottom in the body); phase 4b done 2026-11-17 (headers and footers, on fop/CR-048);
-phase 4c (a mode 15 header's or footer's wrapped shape) done 2026-11-17; phase 5 (HTML) done 2026-11-16.
+phase 4c (a mode 15 header's or footer's wrapped shape) done 2026-11-17; phase 5 (HTML) done 2026-11-16; phase 6
+(CHANGELOG, Getting Started, the register) done 2026-11-17: CR-086 complete.
 Proposed 2026-11-16, drafted on Jason's word ("draft the VML CR"). It is the "later CR" that CR-080 D6 called
 for (decided 2026-11-10: "a later CR, once the load survey's counts (queued) are in"); the counts are in (§4). Read
 against docx4j 4a1d3cc04 (VERSION_17_3_7), the load survey of 2026-11-11 (3,242,806 documents) and the specifications
@@ -749,7 +750,7 @@ oracle.
     export-fo-tests 1,046; no failures. Mutants: 26, all killed (six after a test each: page-relative, not wrapped,
     another static content, a cell, the distance above; the two guards').
     Round cr086-phase4c's probes on r92 (findings 17.4): within 2 pt of Word's but p4d-03, 04 (the departure), where
-    b523 had been 13 to 45 pt out (p4d-06: the body 23.5 pt low; 07, 08: 13.6 low; 01, 13, 14: 45 to 46 high, 12: 57;
+    b523 had been 13 to 57 pt out (p4d-06: the body 23.5 pt low; 07, 08: 13.6 low; 01, 13, 14: 45 to 46 high, 12: 57;
     16, 17: the box moved up off Word's place, 4 lines more on the page), by both routes.
     Fidelity gate b524 (97a318f39 plus this, r92) against b523: 0 movers, every event count equal (the corpora's mode 15
     header shapes: 12502's, page-sized, as before by the guard). The load survey's 239 mode 15 documents of phase 4b's
@@ -761,9 +762,9 @@ oracle.
     the repository; 00923d9b's OLE seal as a plain picture of the same shape, which docx4j lays out word for word as the
     original). 00923d9b, a form whose 64.8 pt seal takes the header's text below it: Word's PDF has 20 pages, as
     docx4j now has (16 before; the saved count, 17, is stale), its header's text at 134.34 for docx4j's 135.31 (70.51
-    before). 008304ae: Word's body begins at 125.69, docx4j's now 126.03 (113.14 before); its second page is another
-    cause, a table header cell's last characters broken onto a line of their own in docx4j, which the header's
-    12.6 pt had hidden. No character lost but the headers and footers of the pages moved.
+    before). 008304ae: Word's body begins at 125.69, docx4j's now 126.03 (113.14 before); its second page was the
+    survey's, which ran without Word's fonts (a table header cell's text in a wider face than its own, a line more):
+    converted with them, docx4j's page is Word's one, every baseline at Word's. No character lost but the headers and footers of the pages moved.
 - **Phase 5, HTML** (D7).
   - A VML shape in its line as a DrawingML shape is (CR-080 phase 5); a VML text box's text over its drawing, in the
     `span` form `HtmlShapes.phrasing` writes, by both routes; nothing from a header or footer where it would repeat on
@@ -817,6 +818,16 @@ oracle.
     shapes are drawn (one tracked change each, for Jason's review in Word, as CR-080 phase 6 did it).
   - The register: `drawingml-fills-not-painted`'s "VML shapes without a Choice open (CR-080 D6)" closed, the gates
     recorded; the portfolio told (§10).
+  - **As built** (2026-11-17, Jason: "do phase 6"). CHANGELOG, 17.3.7: five lines under PDF output (VML shapes; a
+    text box's shape, picture frames and rules; groups; top and bottom; a header's or footer's wrapped shape, on the
+    fork's `region-wrapped-shapes` and, from mode 15, on any renderer), one under HTML output, one under Shapes (the
+    API). Getting Started (the docx, for Jason's review in Word, md and PDF not regenerated while changes are
+    pending): a tracked insertion in the PDF chapter's Shapes paragraph (VML drawn; the header and footer wrap) and one
+    in the HTML chapter, beside CR-080 phase 6's insertions still pending there; CR-080's pending "Not yet drawn: VML
+    shapes, SmartArt and WordArt." ended before that sentence, the new insertion closing on "Not yet drawn:
+    SmartArt."; and a tracked deletion of "or WordArt (DrawingML or VML)" from the HTML chapter's sentence on what it
+    can't handle (CR-083 draws WordArt in both outputs, which the guide hadn't said). The register (Enterprise):
+    `drawingml-fills-not-painted`'s VML lead closed, CR-086's gates b511 to b524 listed.
 
 ## 7. Risks
 

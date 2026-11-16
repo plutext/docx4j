@@ -44,6 +44,11 @@ Changes in Version 17.3.7
 - WordArt is drawn: its box sized to its text as Word sizes it, its warp (every `a:prstTxWarp` preset, Follow Path among them), its glyphs' outline and solid or gradient fill, as glyph paths over invisible text that stays searchable (CR-083; needs docx4j-chart-render).
 - WordArt's shadow, glow and reflection are drawn, with the room Word gives them; 3-D WordArt is drawn under its camera and light rig, shaded as 3-D shapes are (CR-083).
 - VML WordArt (`v:textpath`) is drawn from its shapetype's path and formulas, with its fill, line and shadow; where the package doesn't define its shapetype, Word's own is used (CR-083).
+- VML shapes are drawn as Word draws them: the preset elements (`v:rect`, `v:oval`, `v:roundrect`, `v:line`, `v:polyline`, `v:curve`, `v:arc`) and `v:shape` by its shapetype or path, with their fill, line, arrowheads, shadow and Word's 3-D faces; they had been drawn as nothing (CR-086; needs docx4j-chart-render).
+- A VML text box's shape is drawn under its text, which is set in the shape's text rectangle; it had FOP's default border and no fill. A stroked VML picture's frame is drawn, and horizontal rules (`o:hr`) as Word's (CR-086).
+- VML groups are drawn as one drawing, their text boxes' text placed in them (CR-086).
+- A text box wrapped top and bottom takes only the lines that meet it below it, those before it staying, on a renderer with the fork's `obstacles-in-the-line`; elsewhere it reserves its height at its paragraph, now at any width (CR-086).
+- A header's or footer's wrapped shape or picture keeps the body clear of it as Word does, the region's text where it would be and a footer's shape moved up onto the page, on a renderer with the fork's `region-wrapped-shapes` (2.12-docx4j.2); from compatibility mode 15 the header's or footer's own text goes below the shape, as Word lays it out, on any renderer (CR-086).
 - A shape or picture placed against the margin (a watermark, say) is placed against the body as laid out, below a header that overflows the margin, as Word places it, on a renderer with the fork's `margin-y` (2.12-docx4j.2) (CR-083).
 - Text effects on body text are drawn: a run's outline, gradient fill, shadow, glow and reflection, on a renderer with the fork's `text-effects` (2.12-docx4j.2); elsewhere a solid `w14:textFill` is the run's colour, drawn opaque, and the rest is reported (CR-083; needs docx4j-chart-render).
 - WordArt's text takes its run's ligature setting (`w14:ligatures`) as body text does, on a renderer with the fork's `svg-gsub-features` (2.12-docx4j.2): a run that asks for none gets none, where FOP had applied the font's ligatures to all SVG text (fop/CR-047).
@@ -62,12 +67,14 @@ Changes in Version 17.3.7
 - A picture's colour adjustments are drawn, as in the PDF; a picture without any is written as stored (CR-084).
 - WordArt is drawn in an inline SVG, as in the PDF (CR-083).
 - A body run's text effects are written in CSS: its solid or gradient fill, its outline (`-webkit-text-stroke`), its shadow and glow (`text-shadow`); what CSS can't carry is reported (CR-083).
+- VML shapes, text boxes, groups, horizontal rules and pictures' frames are drawn, as in the PDF, by both routes; a VML text box's text had been lost, with a "[null img]" marker in its place (CR-086).
 
 ### Shapes
 - `org.docx4j.model.shapes.ShapeGeometry` evaluates a shape's preset or custom geometry as Word does (Apache POI's geometry engine, repackaged).
 - `org.docx4j.model.shapes.ShapeDrawer` draws a shape, group or canvas to SVG where docx4j-chart-render (which provides it) is on the classpath; `ShapeText` gives where Word sets a shape's text.
 - `ShapeDrawer.drawPicture` and docx4j-chart-render's `Effects` draw a picture's frame and DrawingML effects as Word does; `docx4j.convert.out.effects.pixelsPerPoint` bounds their resolution.
 - `VmlShapes` resolves a VML shape's shapetype as Word does, `VmlGeometry` evaluates its path and formulas, and `WordArtText` lays out WordArt's text (CR-083).
+- `VmlShapes.resolve` takes every VML element, `VmlPaint` reads its fill, line and shadow as DrawingML's, and `VmlGroup` walks a group to its members; `ShapeDrawer` gains `drawVml`, `drawVmlGroup`, `drawVmlRule` and `drawVmlFrame` (CR-086).
 
 ### Reading documents
 - A SmartArt's drawing part reads as its drawing. **API change:** `DiagramDrawingPart` is now `JaxbDmlPart<CTDrawing>` (`org.docx4j.dml.diagram2008`); its `getJaxbElement()` had thrown `ClassCastException` (CR-082).
