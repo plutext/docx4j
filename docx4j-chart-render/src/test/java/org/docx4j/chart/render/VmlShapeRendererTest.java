@@ -89,6 +89,10 @@ public class VmlShapeRendererTest {
 		for (int i = 1; i <= 14; i++) {
 			PDF_KNOWN.put(String.format("vs17-%02d", i), new Object[] { Double.POSITIVE_INFINITY, "a rule: its line's place on the page" });
 		}
+		/* a turned group's members: Word's are 0.01 and 0.04 pt left of where the turn puts them (their boxes' left at
+		 * 25.35 and 94.60 for 25.359 and 94.641: truncated to twips, it seems, on two points), docx4j's where it puts them;
+		 * 0.079 in the drawing, 0.106 once in the PDF */
+		PDF_KNOWN.put("vs18-06", new Object[] { 0.12, "a turned group's members: Word's 0.01 and 0.04 pt left of the turn's place" });
 	}
 
 	private static final List<Map<String, Object>> PROBES = new ArrayList<Map<String, Object>>();
@@ -114,11 +118,11 @@ public class VmlShapeRendererTest {
 		try (InputStream in = VmlShapeRendererTest.class.getClassLoader().getResourceAsStream("shapes/cr086-picture.png")) {
 			picture = javax.imageio.ImageIO.read(in);
 		}
-		assertEquals(20, DOCS.size());
-		assertEquals(696, PROBES.size());
+		assertEquals(21, DOCS.size());
+		assertEquals(707, PROBES.size());
 	}
 
-	/** The shape element of each w:pict or w:object, in document order: page n's probe is the n-th. */
+	/** The shape element (or group) of each w:pict or w:object, in document order: page n's probe is the n-th. */
 	private static List<VmlShapeElements> elements(Object doc) {
 		final List<VmlShapeElements> out = new ArrayList<VmlShapeElements>();
 		new TraversalUtil(doc, new TraversalUtil.CallbackImpl() {
@@ -131,7 +135,7 @@ public class VmlShapeRendererTest {
 				VmlShapeElements found = null;
 				for (Object a : any) {
 					Object v = a instanceof JAXBElement ? ((JAXBElement<?>) a).getValue() : a;
-					if (v instanceof VmlShapeElements && !(v instanceof CTShapetype) && !(v instanceof CTGroup)) {
+					if (v instanceof VmlShapeElements && !(v instanceof CTShapetype)) {
 						found = (VmlShapeElements) v;
 						break;
 					}
@@ -157,6 +161,17 @@ public class VmlShapeRendererTest {
 	private static Object[] draw(Map<String, Object> p) {
 		VmlShapeElements e = PAGES.get(p.get("file")).get(Json.number(p.get("page")).intValue() - 1);
 		assertNotNull(p.get("probe") + ": no element", e);
+		if (e instanceof CTGroup) {
+			// a group (phase 4): its members into one drawing in its frame
+			CTGroup g = (CTGroup) e;
+			Map<String, String> st = style(g.getStyle());
+			double w = VmlShapes.length(st.get("width"), 0), h = VmlShapes.length(st.get("height"), 0);
+			double x = VmlShapes.length(st.get("margin-left"), 0), y = VmlShapes.length(st.get("margin-top"), 0);
+			String flip = st.getOrDefault("flip", "");
+			ShapeRenderer.Drawn drawn = ShapeRenderer.drawVmlGroup(g, DOCS.get(p.get("file")), null, null, w, h,
+					org.docx4j.model.shapes.VmlGroup.rotation(st.get("rotation")), flip.contains("x"), flip.contains("y"), id -> picture);
+			return new Object[] { drawn, AffineTransform.getTranslateInstance(x - X0, y - Y0) };
+		}
 		VmlShapes.Resolved r = VmlShapes.resolve(e, DOCS.get(p.get("file")), null);
 		Map<String, String> st = style(r.getStyle());
 		double w = VmlShapes.length(st.get("width"), 0), h = VmlShapes.length(st.get("height"), 0);

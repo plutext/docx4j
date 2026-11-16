@@ -158,7 +158,8 @@ final class FOShapes {
 	 * isn't written again (D17).
 	 *
 	 * Any other VML shape, a preset element or a {@code v:shape}, that isn't a picture, a text box, a horizontal rule or a
-	 * group, is drawn by {@link #vmlShape} (CR-086 phase 2); a horizontal rule by {@link #vmlRule} (phase 3).
+	 * group, is drawn by {@link #vmlShape} (CR-086 phase 2); a horizontal rule by {@link #vmlRule} (phase 3); a group by
+	 * {@link #vmlGroup} (phase 4), here without its text boxes' text.
 	 *
 	 * @param pict the w:pict or w:object, as JAXB
 	 * @return the fragment, empty where Word draws nothing (its geometry has no text path); null where the shape isn't
@@ -169,7 +170,11 @@ final class FOShapes {
 		org.docx4j.vml.VmlShapeElements element = null;
 		for (Object o : pict.getAnyAndAny()) {
 			Object u = org.docx4j.XmlUtils.unwrap(o);
-			if (u instanceof org.docx4j.vml.CTGroup) return vmlGroup(context, (org.docx4j.vml.CTGroup) u);
+			if (u instanceof org.docx4j.vml.CTGroup) {
+				// a group (CR-086 phase 4); its text boxes' text is the caller's (XsltFOFunctions.createVmlGroup)
+				VmlGroupFo g = vmlGroup(context, (org.docx4j.vml.CTGroup) u);
+				return g == null ? null : g.frag;
+			}
 			if (u instanceof org.docx4j.vml.VmlShapeElements && !(u instanceof org.docx4j.vml.CTShapetype)) {
 				element = (org.docx4j.vml.VmlShapeElements) u;
 				break;
@@ -289,7 +294,7 @@ final class FOShapes {
 				String detail = code.equals(drawn.getOutlines().getProblem()) ? drawn.getOutlines().getDetail() : null;
 				log.warn(code + ": a VML shape (" + kind + ")" + (detail == null ? "" : ", " + detail) + " (CR-086 D6)");
 			}
-			if (drawn.isEmpty()) return frag; // Word draws nothing
+			if (paintsNothing(drawn)) return frag; // Word draws nothing
 			if (FOTextBoxes.isEnabled() && FOTextBoxes.isPositioned(props)) {
 				org.docx4j.model.structure.PageDimensions pd = context.getSections().getCurrentSection().getPageDimensions();
 				org.docx4j.vml.VmlShapeElements e = r.getElement();
@@ -408,7 +413,7 @@ final class FOShapes {
 				log.warn(code + ": a VML text box's shape (" + r.getElement().getClass().getSimpleName() + ")"
 						+ (detail == null ? "" : ", " + detail) + " (CR-086 D6)");
 			}
-			if (drawn.isEmpty()) return false;
+			if (paintsNothing(drawn)) return false;
 			addDrawing(doc, container, drawn, 0, 0);
 			return true;
 		} catch (RuntimeException | OutOfMemoryError e) {
@@ -442,7 +447,7 @@ final class FOShapes {
 			if (!(w > 0) || !(h > 0)) return null;
 			ShapeRenderer.Drawn drawn = ShapeRenderer.drawVmlFrame(r, ThemeColors.of(context.getWmlPackage()), w, h);
 			for (String code : drawn.getProblems()) log.warn(code + ": a VML picture's frame (CR-086 D6)");
-			return drawn.isEmpty() ? null : drawn;
+			return paintsNothing(drawn) ? null : drawn;
 		} catch (RuntimeException | OutOfMemoryError x) {
 			log.warn("render.shape.bad_geometry: a VML picture's frame couldn't be drawn: " + x, x);
 			return null;
@@ -623,161 +628,230 @@ final class FOShapes {
 				? ((org.docx4j.openpackaging.parts.JaxbXmlPart<?>) part).getJaxbElement() : null;
 	}
 
-	/** A VML WordArt drawn at a size (its style's rotation and flip), or null where it can't be */
+	/** A VML WordArt drawn at a size, turned and flipped so, or null where it can't be */
 	private static org.docx4j.chart.render.api.WordArtRenderer.Drawn drawVml(AbstractWmlConversionContext context,
-			org.docx4j.model.shapes.VmlShapes.Resolved r, double w, double h, java.util.Map<String, String> props) {
+			org.docx4j.model.shapes.VmlShapes.Resolved r, double w, double h, double rotation, boolean flipH, boolean flipV,
+			java.util.Map<String, String> props) {
 		org.docx4j.model.shapes.WordArtText art = org.docx4j.model.shapes.VmlWordArt.of(r, context.getWmlPackage());
 		if (art == null) return null;
 		Part part = context.getCurrentPart();
-		String flip = props.getOrDefault("flip", "").toLowerCase(Locale.ROOT);
 		boolean hf = part instanceof org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart
 				|| part instanceof org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
 		ShapeOutlines geometry = org.docx4j.model.shapes.VmlGeometry.outlines(r.definition(), w, h);
 		org.docx4j.chart.render.api.WordArtRenderer.Drawn drawn = org.docx4j.chart.render.api.WordArtRenderer.drawVml(art, geometry,
 				org.docx4j.model.chart.ChartFonts.of(part), ThemeColors.of(context.getWmlPackage()), w, h,
-				rotation(props.get("rotation")), flip.contains("x"), flip.contains("y"), !hf,
-				props.get("mso-position-vertical"));
+				rotation, flipH, flipV, !hf, props.get("mso-position-vertical"));
 		if (drawn != null) for (String code : drawn.getProblems()) log.warn(code + ": VML WordArt (CR-083 D9)");
 		return drawn;
 	}
 
+	/** A VML group in the FO: its fragment, and its text boxes with the containers their text goes in */
+	static final class VmlGroupFo {
+		/** The group placed: positioned, or in its line; empty where nothing is drawn */
+		final org.w3c.dom.DocumentFragment frag;
+		/** Every text box with content in it, nested groups' too, in document order (the XSLT's {@code box}es) */
+		final List<org.docx4j.vml.CTTextbox> boxes;
+		/** Each one's container, or null where its shape has no room for it */
+		final List<Element> texts;
+
+		VmlGroupFo(org.w3c.dom.DocumentFragment frag, List<org.docx4j.vml.CTTextbox> boxes, List<Element> texts) {
+			this.frag = frag;
+			this.boxes = boxes;
+			this.texts = texts;
+		}
+	}
+
+	/** The first VML group a w:pict or w:object holds, or null */
+	static org.docx4j.vml.CTGroup group(org.docx4j.wml.CTPictureBase pict) {
+		if (pict == null) return null;
+		for (Object o : pict.getAnyAndAny()) {
+			Object u = org.docx4j.XmlUtils.unwrap(o);
+			if (u instanceof org.docx4j.vml.CTGroup) return (org.docx4j.vml.CTGroup) u;
+			if (u instanceof org.docx4j.vml.VmlShapeElements && !(u instanceof org.docx4j.vml.CTShapetype)) return null;
+		}
+		return null;
+	}
+
+	/** A VML element's text box with content, or null */
+	static org.docx4j.vml.CTTextbox textBox(org.docx4j.vml.VmlShapeElements e) {
+		for (jakarta.xml.bind.JAXBElement<?> j : e.getEGShapeElements()) {
+			if (j.getValue() instanceof org.docx4j.vml.CTTextbox) {
+				org.docx4j.vml.CTTextbox t = (org.docx4j.vml.CTTextbox) j.getValue();
+				return t.getTxbxContent() == null ? null : t;
+			}
+		}
+		return null;
+	}
+
 	/**
-	 * A VML group holding WordArt (D18): placed by its own style as a VML picture is, each WordArt and picture in it in
-	 * a container at its box, mapped through the group's {@code coordorigin} and {@code coordsize} from its
-	 * {@code left}, {@code top}, {@code width} and {@code height} (a group in the group mapped in turn); the group's
-	 * other shapes, and a turn or flip of the group, reported ({@code render.shape.vml}), the group drawn unturned. A
-	 * group with no WordArt is left as it was (null), for CR-080 D6's CR.
+	 * A VML group ({@code v:group}) drawn (CR-086 phase 4, D18): its shapes into one drawing in its frame
+	 * ({@link ShapeRenderer#drawVmlGroup}: members mapped through {@code coordorigin} and {@code coordsize}, nested
+	 * groups', the group's turn and flips composed with each member's), placed by its own style as a VML picture is
+	 * ({@link FOTextBoxes#createVmlPictureContainer}: page, margin, centred, in a cell; one with no position in its
+	 * line). Over the drawing, each WordArt in a container at its box, turned as the group turns it (CR-083 D18 drew it
+	 * unturned), and each picture through the picture route at its box, unturned; then each text box's text in a
+	 * container at its shape's box, set in by its insets, half its stroke and its element's text rectangle as a single
+	 * text box's is (phase 3), level (vs18-11: the box drawn with its shape). Its gaps are logged, a code each (D6).
+	 *
+	 * @return null where it can't be drawn
 	 */
-	static org.w3c.dom.DocumentFragment vmlGroup(AbstractWmlConversionContext context, org.docx4j.vml.CTGroup group) {
+	static VmlGroupFo vmlGroup(AbstractWmlConversionContext context, org.docx4j.vml.CTGroup group) {
 		try {
 			Part part = context.getCurrentPart();
 			Object root = root(part);
-			List<Object[]> members = new ArrayList<Object[]>();
-			boolean[] art = { false };
-			java.util.Map<String, String> gp = FOTextBoxes.parseStyle(group.getStyle());
+			java.util.Map<String, String> gp = pixels(FOTextBoxes.parseStyle(group.getStyle()));
 			double gw = FOTextBoxes.pts(gp.get("width"), 0), gh = FOTextBoxes.pts(gp.get("height"), 0);
-			List<String> problems = new ArrayList<String>();
-			members(group, new double[] { 0, 0, gw, gh }, root, context.getVmlShapetypes(), members, art, problems, 0);
-			if (!art[0]) return null;
-			if (rotation(gp.get("rotation")) != 0 || gp.containsKey("flip")) problems.add("render.shape.vml");
-			for (String code : problems) log.warn(code + ": in a VML group with WordArt (CR-083 D18)");
+			String flip = gp.getOrDefault("flip", "").toLowerCase(Locale.ROOT);
+			final Part host = part;
+			ShapeRenderer.Drawn drawn = ShapeRenderer.drawVmlGroup(group, root, context.getVmlShapetypes(),
+					ThemeColors.of(context.getWmlPackage()), gw, gh, rotation(gp.get("rotation")), flip.contains("x"), flip.contains("y"),
+					relId -> picture(host, relId));
+			for (String code : drawn.getProblems()) log.warn(code + ": a VML group (CR-086 D6)");
 			Document doc = org.docx4j.XmlUtils.neww3cDomDocument();
 			org.w3c.dom.DocumentFragment frag = doc.createDocumentFragment();
-			if (!(gw > 0) || !(gh > 0)) return frag;
-			org.docx4j.model.structure.PageDimensions pd = context.getSections().getCurrentSection().getPageDimensions();
-			Element container = FOTextBoxes.isEnabled() && FOTextBoxes.isPositioned(gp)
-					? FOTextBoxes.createVmlPictureContainer(doc, gp, "none", pd)
-					: FOTextBoxes.createContainer(doc, "inline", gw, gh, 0, "p:0", 0, 0, new double[] { 0, 0, 0, 0 });
-			for (Object[] m : members) {
-				double[] box = (double[]) m[1];
-				Element at = doc.createElementNS(XSL_FO, "fo:block-container");
-				at.setAttribute("absolute-position", "absolute");
-				at.setAttribute("left", pt(box[0]));
-				at.setAttribute("top", pt(box[1]));
-				at.setAttribute("width", pt(box[2]));
-				at.setAttribute("height", pt(box[3]));
-				at.setAttribute("overflow", "visible");
-				if (m[0] instanceof org.docx4j.model.shapes.VmlShapes.Resolved) {
-					org.docx4j.model.shapes.VmlShapes.Resolved r = (org.docx4j.model.shapes.VmlShapes.Resolved) m[0];
-					org.docx4j.chart.render.api.WordArtRenderer.Drawn drawn = drawVml(context, r, box[2], box[3],
-							FOTextBoxes.parseStyle(r.getStyle()));
-					if (drawn == null || drawn.isEmpty()) continue;
-					addWordArt(doc, at, drawn);
-					at.appendChild(doc.createElementNS(XSL_FO, "fo:block"));
-				} else {
-					// a picture: through the picture route, at its box
-					org.docx4j.vml.CTShape pic = org.docx4j.XmlUtils.deepCopy((org.docx4j.vml.CTShape) m[0]);
-					pic.setStyle("width:" + FOTextBoxes.fmt(box[2]) + "pt;height:" + FOTextBoxes.fmt(box[3]) + "pt");
-					org.docx4j.wml.Pict tmp = new org.docx4j.wml.Pict();
-					tmp.getAnyAndAny().add(new org.docx4j.vml.ObjectFactory().createShape(pic));
-					org.w3c.dom.DocumentFragment f = org.docx4j.model.images.WordXmlPictureE10.createXslFoImgE10(context, tmp);
-					if (f == null) continue;
-					Element block = doc.createElementNS(XSL_FO, "fo:block");
-					block.setAttribute("font-size", "0.1pt");
-					block.setAttribute("line-height", "0pt");
-					for (org.w3c.dom.Node n = f.getFirstChild(); n != null; n = n.getNextSibling()) {
-						org.w3c.dom.Node copy = doc.importNode(n, true);
-						if (copy instanceof Element) {
-							((Element) copy).setAttribute("content-width", pt(box[2]));
-							((Element) copy).setAttribute("content-height", pt(box[3]));
-						}
-						block.appendChild(copy);
+			List<org.docx4j.vml.CTTextbox> boxes = new ArrayList<org.docx4j.vml.CTTextbox>();
+			List<Element> texts = new ArrayList<Element>();
+			if (!(gw > 0) || !(gh > 0)) {
+				for (ShapeRenderer.Placed p : drawn.getChildren()) {
+					org.docx4j.vml.CTTextbox t = textBox((org.docx4j.vml.VmlShapeElements) p.getChild());
+					if (t != null) {
+						boxes.add(t);
+						texts.add(null);
 					}
-					at.appendChild(block);
 				}
-				container.appendChild(at);
+				return new VmlGroupFo(frag, boxes, texts);
 			}
+			boolean positioned = FOTextBoxes.isEnabled() && FOTextBoxes.isPositioned(gp);
+			/* in a header or footer, not wrapped: a wrapped container reserves its height in its flow, and in a footer that
+			 * is the footer's extent, the body's foot moved up by the group (a load-survey document's footer group, 81.65 pt
+			 * wrapped through: 16 pages where Word has 10) */
+			boolean hf = part instanceof org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart
+					|| part instanceof org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
+			Element container = positioned ? FOTextBoxes.createVmlPictureContainer(doc, gp, hf ? "none" : groupWrapType(group),
+					context.getSections().getCurrentSection().getPageDimensions())
+					: FOTextBoxes.createContainer(doc, "inline", gw, gh, 0, "p:0", 0, 0, new double[] { 0, 0, 0, 0 });
+			if (positioned) {
+				FOTextBoxes.stampCellPlacement(container, gp, org.docx4j.openpackaging.parts.WordprocessingML
+						.DocumentSettingsPart.getCompatibilityMode(context.getWmlPackage()) >= 15);
+			}
+			boolean more = false; // anything over the drawing
+			for (ShapeRenderer.Placed m : drawn.getChildren()) {
+				org.docx4j.vml.VmlShapeElements e = (org.docx4j.vml.VmlShapeElements) m.getChild();
+				Rectangle2D.Double box = m.getBox();
+				org.docx4j.vml.CTTextbox t = textBox(e);
+				org.docx4j.model.shapes.VmlShapes.Resolved r = m.getOutlines() == null || t != null ? resolve(context, e) : null;
+				if (m.getOutlines() == null && r != null && (r.isTextPath() || r.has(org.docx4j.vml.CTImageData.class))) {
+					Element at = doc.createElementNS(XSL_FO, "fo:block-container");
+					at.setAttribute("absolute-position", "absolute");
+					at.setAttribute("left", pt(box.x));
+					at.setAttribute("top", pt(box.y));
+					at.setAttribute("width", pt(box.width));
+					at.setAttribute("height", pt(box.height));
+					at.setAttribute("overflow", "visible");
+					if (r.isTextPath()) {
+						org.docx4j.chart.render.api.WordArtRenderer.Drawn art = drawVml(context, r, box.width, box.height, m.getRotation(),
+								m.isFlipH(), m.isFlipV(), FOTextBoxes.parseStyle(r.getStyle()));
+						if (art == null || art.isEmpty()) continue;
+						addWordArt(doc, at, art);
+						at.appendChild(doc.createElementNS(XSL_FO, "fo:block"));
+					} else if (e instanceof org.docx4j.vml.CTShape) {
+						// a picture: through the picture route, at its box (unturned: the route draws a picture so)
+						org.docx4j.vml.CTShape pic = org.docx4j.XmlUtils.deepCopy((org.docx4j.vml.CTShape) e);
+						pic.setStyle("width:" + FOTextBoxes.fmt(box.width) + "pt;height:" + FOTextBoxes.fmt(box.height) + "pt");
+						org.docx4j.wml.Pict tmp = new org.docx4j.wml.Pict();
+						tmp.getAnyAndAny().add(new org.docx4j.vml.ObjectFactory().createShape(pic));
+						org.w3c.dom.DocumentFragment f = org.docx4j.model.images.WordXmlPictureE10.createXslFoImgE10(context, tmp);
+						if (f == null) continue;
+						Element block = doc.createElementNS(XSL_FO, "fo:block");
+						block.setAttribute("font-size", "0.1pt");
+						block.setAttribute("line-height", "0pt");
+						for (org.w3c.dom.Node n = f.getFirstChild(); n != null; n = n.getNextSibling()) {
+							org.w3c.dom.Node copy = doc.importNode(n, true);
+							if (copy instanceof Element) {
+								((Element) copy).setAttribute("content-width", pt(box.width));
+								((Element) copy).setAttribute("content-height", pt(box.height));
+							}
+							block.appendChild(copy);
+						}
+						at.appendChild(block);
+					} else {
+						continue;
+					}
+					container.appendChild(at);
+					more = true;
+				}
+				if (t != null) {
+					boxes.add(t);
+					Element text = null;
+					if (box.width > 0 && box.height > 0) {
+						// as a single text box's (FOPictWriterAbstract.textBoxNode): its inset, half its stroke, its text rectangle
+						double[] in = FOTextBoxes.withStroke(FOTextBoxes.inset(t.getInset()), FOTextBoxes.vmlStrokePt(e));
+						in = vmlTextInsets(r, in == null ? FOTextBoxes.defaultInset() : in, box.width, box.height);
+						text = FOTextBoxes.createContainer(doc, "inline", box.width, box.height, 0, "p:0", 0, 0, in);
+						text.setAttribute("absolute-position", "absolute");
+						text.setAttribute("left", pt(box.x));
+						text.setAttribute("top", pt(box.y + WordLayoutFixups.lengthPt(text.getAttribute("padding-top"))));
+						container.appendChild(text);
+						more = true;
+					}
+					texts.add(text);
+				}
+			}
+			if (paintsNothing(drawn) && !more) return new VmlGroupFo(frag, boxes, texts); // Word draws nothing
+			if (!positioned && !more) {
+				// in its line, at its bounds
+				Rectangle2D.Double b = drawn.getBounds();
+				Element ifo = doc.createElementNS(XSL_FO, "fo:instream-foreign-object");
+				ifo.setAttribute("content-width", pt(b.width));
+				ifo.setAttribute("content-height", pt(b.height));
+				ifo.setAttribute("scaling", "non-uniform");
+				ifo.appendChild(doc.importNode(drawn.toSvg().getDocumentElement(), true));
+				frag.appendChild(ifo);
+				return new VmlGroupFo(frag, boxes, texts);
+			}
+			if (!paintsNothing(drawn)) addDrawing(doc, container, drawn);
 			container.appendChild(doc.createElementNS(XSL_FO, "fo:block"));
-			frag.appendChild(container);
-			return frag;
+			frag.appendChild(positioned ? container : inLine(doc, container, gw, gh));
+			return new VmlGroupFo(frag, boxes, texts);
 		} catch (RuntimeException | OutOfMemoryError e) {
-			log.warn("render.wordart.content: a VML group's WordArt couldn't be drawn: " + e, e);
+			log.warn("render.shape.bad_geometry: a VML group couldn't be drawn: " + e, e);
 			return null;
 		}
 	}
 
-	/**
-	 * A group's WordArt and pictures, each with its box in the outer group's points, from its parent's coordinates:
-	 * {resolved WordArt or picture shape, {x, y, w, h}}
-	 *
-	 * @param frame the group's box in the outer group's points: {x, y, w, h}
-	 */
-	private static void members(org.docx4j.vml.CTGroup g, double[] frame, Object root,
-			java.util.Map<Object, org.docx4j.model.shapes.VmlShapes.Index> cache, List<Object[]> out, boolean[] art,
-			List<String> problems, int depth) {
-		if (depth > 16) return;
-		long[] origin = pair(g.getCoordorigin(), 0, 0), size = pair(g.getCoordsize(), 1000, 1000);
-		double sx = frame[2] / (size[0] > 0 ? size[0] : 1000), sy = frame[3] / (size[1] > 0 ? size[1] : 1000);
+	/** The group's own {@code w10:wrap} type, or "none" */
+	private static String groupWrapType(org.docx4j.vml.CTGroup g) {
 		for (jakarta.xml.bind.JAXBElement<?> j : g.getPathOrFormulasOrHandles()) {
-			Object u = j.getValue();
-			if (!(u instanceof org.docx4j.vml.CTShape || u instanceof org.docx4j.vml.CTGroup)) {
-				if (u instanceof org.docx4j.vml.VmlShapeElements && !(u instanceof org.docx4j.vml.CTShapetype)
-						&& !problems.contains("render.shape.vml")) problems.add("render.shape.vml");
-				continue;
-			}
-			String style = u instanceof org.docx4j.vml.CTShape ? ((org.docx4j.vml.CTShape) u).getStyle() : ((org.docx4j.vml.CTGroup) u).getStyle();
-			java.util.Map<String, String> p = FOTextBoxes.parseStyle(style);
-			double x = frame[0] + (number(p.get("left")) - origin[0]) * sx, y = frame[1] + (number(p.get("top")) - origin[1]) * sy;
-			double[] box = { x, y, number(p.get("width")) * sx, number(p.get("height")) * sy };
-			if (u instanceof org.docx4j.vml.CTGroup) {
-				members((org.docx4j.vml.CTGroup) u, box, root, cache, out, art, problems, depth + 1);
-				continue;
-			}
-			org.docx4j.vml.CTShape shape = (org.docx4j.vml.CTShape) u;
-			org.docx4j.model.shapes.VmlShapes.Resolved r = org.docx4j.model.shapes.VmlShapes.resolve(shape, root, cache);
-			if (r.isTextPath()) {
-				out.add(new Object[] { r, box });
-				art[0] = true;
-			} else if (r.has(org.docx4j.vml.CTImageData.class)) {
-				out.add(new Object[] { shape, box });
-			} else if (!problems.contains("render.shape.vml")) {
-				problems.add("render.shape.vml");
+			if (j.getValue() instanceof org.docx4j.vml.wordprocessingDrawing.CTWrap) {
+				org.docx4j.vml.wordprocessingDrawing.CTWrap wr = (org.docx4j.vml.wordprocessingDrawing.CTWrap) j.getValue();
+				if (wr.getType() != null) return wr.getType().value();
 			}
 		}
+		return "none";
 	}
 
-	/** A group child's coordinate: a plain number in the group's units (or with a unit, read as points) */
-	private static double number(String v) {
-		if (v == null) return 0;
-		try {
-			return Double.parseDouble(v.trim());
-		} catch (NumberFormatException e) {
-			return FOTextBoxes.pts(v, 0);
-		}
-	}
-
-	private static long[] pair(String s, long a, long b) {
-		long[] out = { a, b };
-		if (s == null) return out;
-		String[] p = s.split(",", -1);
-		for (int i = 0; i < 2 && i < p.length; i++) {
-			try {
-				if (!p[i].trim().isEmpty()) out[i] = Long.parseLong(p[i].trim());
-			} catch (NumberFormatException e) {
-				// as given
-			}
-		}
-		return out;
+	/**
+	 * A container of w by h in its line: an fo:inline-container of its size holding it, absolutely positioned at its
+	 * top left, as an inline DrawingML group is ({@link XsltFOFunctions#placeInline})
+	 */
+	private static Element inLine(Document doc, Element container, double w, double h) {
+		Element holder = doc.createElementNS(XSL_FO, "fo:inline-container");
+		holder.setAttribute("width", pt(w));
+		holder.setAttribute("height", pt(h));
+		holder.setAttribute("alignment-adjust", "after-edge");
+		holder.setAttribute("overflow", "visible");
+		Element box = doc.createElementNS(XSL_FO, "fo:block-container");
+		box.setAttribute("width", pt(w));
+		box.setAttribute("height", pt(h));
+		box.setAttribute("start-indent", "0pt");
+		box.setAttribute("end-indent", "0pt");
+		box.setAttribute("overflow", "visible");
+		container.setAttribute("absolute-position", "absolute");
+		container.setAttribute("left", "0pt");
+		container.setAttribute("top", "0pt");
+		box.appendChild(container);
+		holder.appendChild(box);
+		return holder;
 	}
 
 	/** A VML style's {@code rotation}: degrees clockwise, or fd ({@code 20643840fd}) */
@@ -858,8 +932,20 @@ final class FOShapes {
 		addDrawing(doc, container, drawn, 0, 0);
 	}
 
+	/**
+	 * Whether a drawing paints nothing: no item, or bounds of no area (a v:line of no length with flat caps: its SVG of no
+	 * width, which FOP scales by NaN, leaving the page unreadable; CR-086 phase 4, seen once a group's text box's own
+	 * w:pict was converted)
+	 */
+	static boolean paintsNothing(ShapeRenderer.Drawn drawn) {
+		if (drawn == null || drawn.isEmpty()) return true;
+		Rectangle2D.Double b = drawn.getBounds();
+		return !(b.width > 0 && b.height > 0);
+	}
+
 	/** As {@link #addDrawing(Document, Element, ShapeRenderer.Drawn)}, the drawing moved by (dx, dy) in the container */
 	static void addDrawing(Document doc, Element container, ShapeRenderer.Drawn drawn, double dx, double dy) {
+		if (paintsNothing(drawn)) return;
 		Rectangle2D.Double b = drawn.getBounds();
 		double paddingTop = WordLayoutFixups.lengthPt(container.getAttribute("padding-top"));
 		Element abs = doc.createElementNS(XSL_FO, "fo:block-container");

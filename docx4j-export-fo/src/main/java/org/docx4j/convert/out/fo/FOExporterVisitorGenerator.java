@@ -95,6 +95,14 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 			handleP((P)o);
 			return null;
 
+		} else if (o instanceof org.docx4j.wml.CTPictureBase
+				&& FOShapes.group((org.docx4j.wml.CTPictureBase)o)!=null) {
+
+			// a VML group, in a w:pict or a w:object: drawn as one, its text boxes' text each in a container at its
+			// shape's box (17.3.7, CR-086 phase 4)
+			handleVmlGroup((org.docx4j.wml.CTPictureBase)o);
+			return null;
+
 		} else if ((o instanceof org.docx4j.dml.wordprocessingDrawing.Anchor
 				|| o instanceof org.docx4j.dml.wordprocessingDrawing.Inline)
 				&& (XsltFOFunctions.shapeTextBox(o)!=null || XsltFOFunctions.isDrawnShape(o))) {
@@ -405,6 +413,27 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 		}
 	}
 
+	/** A VML group, drawn, with its text boxes' text. @since 17.3.7 (CR-086 phase 4) */
+	private void handleVmlGroup(org.docx4j.wml.CTPictureBase pict) {
+
+		FOShapes.VmlGroupFo g = FOShapes.vmlGroup(conversionContext, FOShapes.group(pict));
+		if (g==null) return;
+		for (int i = 0; i < g.boxes.size(); i++) {
+			Element container = g.texts.get(i);
+			if (container==null) continue;
+			// converted here, then copied into the group's container, which is in the group's own document
+			DocumentFragment text = document.createDocumentFragment();
+			conversionContext.enterTextBox();
+			try {
+				new TraversalUtil(g.boxes.get(i).getTxbxContent().getContent(), childGenerator(text));
+			} finally {
+				conversionContext.exitTextBox();
+			}
+			XmlUtils.treeCopy(text.getChildNodes(), container);
+		}
+		if (g.frag.hasChildNodes()) getCurrentParent().appendChild(document.importNode(g.frag, true));
+	}
+
 	/** The shape's text box, as a positioned container of the box's paragraphs. @since 17.0.5 */
 	private void handleShapeTextBox(Object anchorOrInline) {
 
@@ -471,6 +500,10 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 				|| o instanceof org.docx4j.dml.wordprocessingDrawing.Inline)
 				&& (XsltFOFunctions.isShape(o) || XsltFOFunctions.isShapeGroup(o))) {
 			// its text box was already converted in apply (handleShapeTextBox, handleShapeGroup), or Word shows none (CR-080)
+			return false;
+		}
+		if (o instanceof org.docx4j.wml.CTPictureBase && FOShapes.group((org.docx4j.wml.CTPictureBase)o)!=null) {
+			// a VML group: drawn, its text boxes converted, in apply (handleVmlGroup)
 			return false;
 		}
 		if (o instanceof org.docx4j.math.CTOMath

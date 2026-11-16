@@ -374,4 +374,155 @@ public class VmlShapeFoTest {
 			assertEquals(route(flags), leading - 0.375, pt(g.get(0).getAttribute("baseline-shift")), 0.002);
 		}
 	}
+
+	// ------------------------------------------------------------------ phase 4
+
+	/** A group positioned on the page at (180, 252), 200 by 100 pt, of 1,000 by 500 */
+	private static String group(String members) {
+		return "<v:group style=\"position:absolute;margin-left:180pt;margin-top:252pt;width:200pt;height:100pt;z-index:1;"
+				+ "mso-position-horizontal-relative:page;mso-position-vertical-relative:page\" coordsize=\"1000,500\">" + members
+				+ "</v:group>";
+	}
+
+	private static String boxed(String word, String style) {
+		return "<v:shape style=\"position:absolute;" + style + "\" type=\"#_x0000_t202\" fillcolor=\"#FFFF99\" strokecolor=\"red\""
+				+ " strokeweight=\"2pt\"><v:textbox><w:txbxContent><w:p><w:r><w:t>" + word + "</w:t></w:r></w:p></w:txbxContent>"
+				+ "</v:textbox></v:shape>";
+	}
+
+	/** The block-container whose own text is this word's, at its innermost */
+	private static Element holding(org.w3c.dom.Document doc, String word) {
+		NodeList all = doc.getElementsByTagNameNS(FO_NS, "block-container");
+		Element found = null;
+		for (int i = 0; i < all.getLength(); i++) {
+			Element c = (Element) all.item(i);
+			if (c.getTextContent().trim().equals(word)) found = c;
+		}
+		return found;
+	}
+
+	/**
+	 * vs18's forms: a group's shapes in one drawing, nested groups' too, and each text box's text in a container at its
+	 * shape's box, set in by its inset and half its stroke (vs18-11: the text lost by both routes until phase 4)
+	 */
+	@Test
+	public void aGroupIsOneDrawingWithItsTextBoxesText() throws Exception {
+		String g = T202 + group("<v:rect style=\"position:absolute;left:0;top:0;width:100;height:100\" fillcolor=\"#9DC3E6\"/>"
+				+ boxed("first", "left:100;top:100;width:800;height:150")
+				+ "<v:group style=\"position:absolute;left:0;top:250;width:1000;height:250\" coordsize=\"100,100\">"
+				+ boxed("second", "left:50;top:0;width:50;height:100") + "</v:group>");
+		for (int flags : BOTH) {
+			org.w3c.dom.Document doc = fo(pict(g), flags);
+			assertEquals(route(flags) + ": one drawing", 1, doc.getElementsByTagNameNS(SVG_NS, "svg").getLength());
+			java.util.Set<String> f = fills(doc);
+			assertTrue(route(flags) + ": " + f, f.contains("#9dc3e6") || f.contains("rgb(157,195,230)"));
+			assertTrue(route(flags) + ": " + f, f.contains("#ffff99") || f.contains("rgb(255,255,153)"));
+			Element first = holding(doc, "first");
+			assertTrue(route(flags) + ": the first text box's text", first != null);
+			// at (20, 20) in the group, 160 by 30, the text in by 7.2 and 3.6 and the 2pt line's half
+			assertEquals(route(flags), "absolute", first.getAttribute("absolute-position"));
+			assertEquals(route(flags), 20, pt(first.getAttribute("left")), 1e-6);
+			assertEquals(route(flags), 20, pt(first.getAttribute("top")) - pt(first.getAttribute("padding-top")), 1e-6);
+			assertEquals(route(flags), 8.2, pt(first.getAttribute("start-indent")), 1e-6);
+			assertEquals(route(flags), 4.6, pt(first.getAttribute("padding-top")), 1e-6);
+			// the inner group's: (100, 50) in the group, 100 by 50
+			Element second = holding(doc, "second");
+			assertTrue(route(flags) + ": the nested text box's text", second != null);
+			assertEquals(route(flags), 100, pt(second.getAttribute("left")), 1e-6);
+			assertEquals(route(flags), 50, pt(second.getAttribute("top")) - pt(second.getAttribute("padding-top")), 1e-6);
+			// both in the group's container, after its drawing
+			assertTrue(route(flags), first.getParentNode() == second.getParentNode());
+			Element drawing = (Element) ((Element) first.getParentNode()).getElementsByTagNameNS(FO_NS, "block-container").item(0);
+			assertEquals(route(flags), 1, drawing.getElementsByTagNameNS(SVG_NS, "svg").getLength());
+		}
+	}
+
+	/** vs18-10: a group in a w:object is drawn as one in a w:pict; a group in its line is a drawing in its line */
+	@Test
+	public void aGroupInAnObjectAndInItsLine() throws Exception {
+		String members = "<v:rect style=\"position:absolute;left:100;top:100;width:400;height:300\" fillcolor=\"red\"/>"
+				+ "<v:oval style=\"position:absolute;left:500;top:100;width:400;height:300\" fillcolor=\"red\"/>";
+		for (int flags : BOTH) {
+			assertEquals(route(flags) + ": in a w:object", 1, svgs("<w:p><w:r><w:object w:dxaOrig=\"4000\" w:dyaOrig=\"2000\">"
+					+ group(members) + "</w:object></w:r></w:p>", flags));
+			org.w3c.dom.Document doc = fo(pict("<v:group style=\"width:200pt;height:100pt\" coordsize=\"1000,500\">" + members + "</v:group>"),
+					flags);
+			NodeList ifo = doc.getElementsByTagNameNS(FO_NS, "instream-foreign-object");
+			assertEquals(route(flags) + ": inline", 1, ifo.getLength());
+			// the drawing's bounds: the two shapes, 160 by 60 and the default 0.75pt line
+			assertEquals(route(flags), 160.75, pt(((Element) ifo.item(0)).getAttribute("content-width")), 1e-6);
+			for (org.w3c.dom.Node n = ifo.item(0).getParentNode(); n instanceof Element; n = n.getParentNode()) {
+				assertEquals(route(flags) + ": in its line", "", ((Element) n).getAttribute("absolute-position"));
+			}
+		}
+	}
+
+	/** What Word draws nothing of draws nothing: a group of a host control's shell (D10) and a typeless, pathless shape */
+	@Test
+	public void aGroupOfNothingDrawnIsNothing() throws Exception {
+		String g = group("<v:shapetype id=\"_x0000_t201\" coordsize=\"21600,21600\" o:spt=\"201\" path=\"m,l,21600r21600,l21600,xe\"/>"
+				+ "<v:shape style=\"position:absolute;left:0;top:0;width:500;height:500\" type=\"#_x0000_t201\"/>"
+				+ "<v:shape style=\"position:absolute;left:500;top:0;width:500;height:500\"/>");
+		for (int flags : BOTH) assertEquals(route(flags), 0, svgs(pict(g), flags));
+	}
+
+	/**
+	 * A group is wrapped by its own w10:wrap, as a VML text box is (TextBoxLayoutTest): 400 of the column's 451.3pt
+	 * leave no room beside it, so the text clears it, its height reserved below its offset; unwrapped, it isn't
+	 */
+	@Test
+	public void aGroupIsWrappedByItsOwnWrap() throws Exception {
+		String g = "<v:group style=\"position:absolute;margin-left:100pt;margin-top:90pt;width:400pt;height:30pt;"
+				+ "mso-position-horizontal:absolute;mso-position-horizontal-relative:text;mso-position-vertical:absolute;"
+				+ "mso-position-vertical-relative:text\" coordsize=\"1000,500\"><v:rect style=\"position:absolute;left:0;top:0;width:1000;"
+				+ "height:500\" fillcolor=\"red\"/>WRAP</v:group>";
+		for (int flags : BOTH) {
+			assertTrue(route(flags) + ": wrapped square", reserved(fo(pict(g.replace("WRAP", "<w10:wrap type=\"square\"/>")), flags)));
+			assertTrue(route(flags) + ": not wrapped", !reserved(fo(pict(g.replace("WRAP", "")), flags)));
+		}
+	}
+
+	/** Whether a container reserves the group's 30pt below its 90pt offset, holding its drawing */
+	private static boolean reserved(org.w3c.dom.Document doc) {
+		NodeList nl = doc.getElementsByTagNameNS(FO_NS, "block-container");
+		for (int i = 0; i < nl.getLength(); i++) {
+			Element el = (Element) nl.item(i);
+			if ("30pt".equals(el.getAttribute("height")) && "90pt".equals(el.getAttribute("padding-top"))
+					&& el.getElementsByTagNameNS(SVG_NS, "svg").getLength() == 1) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * A v:line of no length with flat caps paints nothing, and no SVG is written for it: one of no width FOP scaled by
+	 * NaN, which left its page unreadable (a load-survey document, its line in a text box in a group, phase 4)
+	 */
+	@Test
+	public void aLineOfNoLengthWritesNoDrawing() throws Exception {
+		String line = "<v:line style=\"position:absolute;z-index:1;mso-position-horizontal-relative:page;mso-position-vertical-relative:page\""
+				+ " from=\"200pt,300pt\" to=\"200pt,300pt\" strokeweight=\"2pt\"/>";
+		for (int flags : BOTH) {
+			assertEquals(route(flags) + ": positioned", 0, svgs(pict(line), flags));
+			assertEquals(route(flags) + ": in its line", 0, svgs(pict(line.replace("position:absolute;", "")), flags));
+		}
+	}
+
+	/**
+	 * A text box in a group is set in its element's text rectangle as one alone is (phase 3, FOShapes.vmlTextInsets): a
+	 * v:oval's text in its inscribed square, taken of the box less the insets and the stroke's half
+	 */
+	@Test
+	public void aTextBoxInAGroupIsInItsTextRectangle() throws Exception {
+		String box = "<EL style=\"position:absolute;left:LEFT;top:0;width:500;height:500\" fillcolor=\"#FFFF99\"><v:textbox><w:txbxContent>"
+				+ "<w:p><w:r><w:t>WORD</w:t></w:r></w:p></w:txbxContent></v:textbox></EL>";
+		String g = group(box.replace("EL", "v:rect").replace("LEFT", "0").replace("WORD", "square")
+				+ box.replace("EL", "v:oval").replace("LEFT", "500").replace("WORD", "round"));
+		for (int flags : BOTH) {
+			org.w3c.dom.Document doc = fo(pict(g), flags);
+			// each 100 by 50pt; inside the 7.2 and 3.6pt insets and the 0.75pt line's half, 84.85 by 42.05
+			Element square = holding(doc, "square"), round = holding(doc, "round");
+			assertEquals(route(flags), 7.575, pt(square.getAttribute("start-indent")), 0.01);
+			assertEquals(route(flags), 7.575 + 84.85 * 3163 / 21600, pt(round.getAttribute("start-indent")), 0.01);
+		}
+	}
 }

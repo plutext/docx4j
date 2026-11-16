@@ -662,7 +662,19 @@
   			string(./v:shape/@style),
   			string(./v:shape/w10:wrap/@type))" />
 		</xsl:when>
-		<xsl:when test="./v:shape/v:textpath or //v:shapetype[concat('#', @id) = current()/v:shape/@type]/v:textpath or ./v:group">
+		<xsl:when test="./v:group">
+			<!--  a VML group drawn as one, its WordArt and pictures over it, each of its text boxes' text converted in
+			      document order, a box each, for the container at its shape's box (17.3.7, CR-086 phase 4; CR-083
+			      phase 4 drew a group's WordArt alone) -->
+			<xsl:variable name="childResults">
+				<xsl:for-each select="./v:group//v:textbox[w:txbxContent][parent::*/parent::v:group][count(ancestor::v:group) - count(current()/ancestor::v:group) &lt;= 16][count(ancestor::w:txbxContent) = count(current()/ancestor::w:txbxContent)]">
+					<box><xsl:apply-templates select="w:txbxContent/*"/></box>
+				</xsl:for-each>
+			</xsl:variable>
+		  	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createVmlGroup(
+		  	$conversionContext, ., $childResults)" />
+		</xsl:when>
+		<xsl:when test="./v:shape/v:textpath or //v:shapetype[concat('#', @id) = current()/v:shape/@type]/v:textpath">
 			<!--  VML WordArt, drawn from its shapetype's path and formulas (17.3.7, CR-083 phase 4) -->
 		  	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createVmlWordArt(
 		  	$conversionContext, .)" />
@@ -719,9 +731,16 @@
   			string(./v:shape/w10:wrap/@type))" />
 		</xsl:when>
 		<xsl:when test="./v:group">
-			<!--  a VML group holding WordArt (17.3.7, CR-083 phase 4, D18) -->
-		  	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createVmlWordArt(
-		  	$conversionContext, .)" />
+			<!--  a VML group drawn as one, as in a w:pict (vs18-10), its WordArt and pictures over it, each of its text boxes' text converted in
+			      document order, a box each, for the container at its shape's box (17.3.7, CR-086 phase 4; CR-083
+			      phase 4 drew a group's WordArt alone) -->
+			<xsl:variable name="childResults">
+				<xsl:for-each select="./v:group//v:textbox[w:txbxContent][parent::*/parent::v:group][count(ancestor::v:group) - count(current()/ancestor::v:group) &lt;= 16][count(ancestor::w:txbxContent) = count(current()/ancestor::w:txbxContent)]">
+					<box><xsl:apply-templates select="w:txbxContent/*"/></box>
+				</xsl:for-each>
+			</xsl:variable>
+		  	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createVmlGroup(
+		  	$conversionContext, ., $childResults)" />
 		</xsl:when>
 		<xsl:when test="(./v:shape | ./v:rect | ./v:roundrect | ./v:oval | ./v:line | ./v:polyline | ./v:arc | ./v:curve)[not(v:textbox) and not(v:imagedata)]">
 			<!--  a VML shape drawn, as in a w:pict (17.3.7, CR-086 phase 2); a horizontal rule too (phase 3) -->

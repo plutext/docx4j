@@ -4,7 +4,7 @@ Copyright 2026, Plutext Pty Ltd. / This file is part of docx4j.
 
 Status: ACCEPTED 2026-11-16 (Jason: "CR-086 (VML) D1 to D12 As recommended"): D1 to D12 as recommended (§8); D13 (phase
 1's finding) decided as recommended 2026-11-16 (Jason: "D13 as recommended"). Phase 0 done 2026-11-16 (the survey's VML pass (c) in for 92% of the catalogue); phase 1 done
-2026-11-16; phase 2 done 2026-11-16; phase 3 done 2026-11-16.
+2026-11-16; phase 2 done 2026-11-16; phase 3 done 2026-11-16; phase 4 done 2026-11-16.
 Proposed 2026-11-16, drafted on Jason's word ("draft the VML CR"). It is the "later CR" that CR-080 D6 called
 for (decided 2026-11-10: "a later CR, once the load survey's counts (queued) are in"); the counts are in (§4). Read
 against docx4j 4a1d3cc04 (VERSION_17_3_7), the load survey of 2026-11-11 (3,242,806 documents) and the specifications
@@ -515,6 +515,44 @@ oracle.
   - A `v:group`'s shapes drawn into one drawing in the group's frame, turn and flip composed as phase 0 measures; its
     text boxes and WordArt and pictures as `FOShapes.vmlGroup` places them; `render.shape.vml` retired (D6).
   - **Gate:** the group probes within tolerance; a fidelity gate, 0 movers expected.
+  - **As built** (2026-11-16, Jason: "do CR-086 phase 4"; findings section 12). Core: `VmlGroup.members` walks a
+    `v:group` to each shape where Word draws it: its box through `coordorigin` and `coordsize` (1,000 square where
+    absent), nested groups in turn to `VmlGroup.MAX_DEPTH` 16 (past it the rest isn't walked, `render.shape.over_limit`,
+    D8), the group's turn and flips composed with the member's as VML has them (turned, then mirrored: under a member's
+    own single mirror the group's turn is taken off its own); a `v:line`, `v:polyline` or `v:curve` has its points in the
+    group's units, its box their bounds. Chart-render: `ShapeRenderer.drawVmlGroup` paints every member into one drawing
+    (`drawVml`'s body, now `paintVml`, at a member's place), a text box's shape included; WordArt, pictures and a host
+    control's shell are children for the caller (`Drawn.getChildren`, a `Placed` each). Export-fo: `FOShapes.vmlGroup`
+    places the drawing in the group's container (by its style, as a VML picture is; in its line where it isn't
+    positioned), each WordArt at its box turned as the group turns it (CR-083 phase 4 drew it unturned and reported
+    `render.shape.vml`), each picture by the picture route at its box, and each text box's text in a container at its
+    shape's box, set in by its inset, half its stroke and its element's text rectangle (phase 3's rules); the group's own
+    `w10:wrap` places it, but in a header or footer it is unwrapped (findings 12.1). Both routes fill the text: the
+    visitor's `handleVmlGroup`, the XSLT's `createVmlGroup` with a `box` per text box in document order. Until now a
+    group's text boxes' text was lost by both routes, and any group without WordArt drew nothing. `render.shape.vml` is
+    retired (D6): nothing writes it. On the way, a drawing of no area writes no SVG (`FOShapes.paintsNothing`): a `v:line`
+    of no length with flat caps was an SVG of no width, which FOP scales by NaN, leaving its page unreadable (phase 2's
+    route, met once a group's text box's own `w:pict` was converted; findings 12.4).
+    Tests: chart-render `VmlShapeRendererTest` with vs18 (707 probes, 21 files; the group probes 0 to 0.079 pt from
+    Word's; vs18-06 named in the PDF comparison at 0.12: Word's turned members 0.01 and 0.04 pt left of the turn's place,
+    findings 12.2); core `VmlGroupTest` 9 (the mapping, nesting, turns, every flip and turn against the transforms composed,
+    lines in group units, the fill not inherited, 16 deep and past it); export-fo-tests `VmlShapeFoTest` 17 (one drawing
+    and the text boxes' text, nested, in a `w:object`, in its line, nothing drawn, the wrap, the text rectangle, a line of
+    no length) and `VmlWordArtFoTest` (a group's WordArt turned with it; a header's group unwrapped).
+    Gate: vs18 in docx4j's PDFs by both routes, 691 probes 0 off Word's (the text box's text 208.20 pt from the page's
+    left, Word's 208.15). Fidelity gate b516 (5d8aa4bad plus this, r91) against b513: 0 movers, every event count equal
+    (b514 and b515, this phase before the two fixes above, also 0): the corpora hold one VML group outside a Fallback,
+    real3's 10976, CR-083's WordArt group, unchanged. So the load survey's 408 documents with groups (shards 00 to 03)
+    were converted at b513 and here (findings 12.4): by the visitor the same 389 converted, 58,774 characters gained and
+    25 lost (digits and hyphens where a page or line moved), by the XSLT on the first 100 12,007 gained and none lost; 18
+    page counts changed, 6 to Word's saved count and 10 one past it, each by content now drawn, the two read placed by
+    the wrap rules phase 4 didn't change. Regression: core-tests 2,739, chart-render 159, the FO suite 1,014, all pass.
+    Mutants: 29, one rule each (the composed turn under a mirror, the mirrors, the centre moved by the group's turn, turn
+    then mirror, `coordorigin`, `coordsize` absent, a line's units and position, the depth, a nested group's space, a
+    member's place and order of transforms, a line mapped to its box, a text box drawn, a host control not, the text's
+    stroke half, top, left and text rectangle, the inline group, the group's drawing, its wrap, a header's unwrapped, both
+    routes' text and the XSLT's nested boxes, WordArt turned, the drawing of no area), all killed by a failing test; two
+    survived the first run and gained a test each (`aTextBoxInAGroupIsInItsTextRectangle`, `aGroupsWordArtTurnsWithIt`).
 - **Phase 5, HTML** (D7).
   - A VML shape in its line as a DrawingML shape is (CR-080 phase 5); a VML text box's text over its drawing, in the
     `span` form `HtmlShapes.phrasing` writes, by both routes; nothing from a header or footer where it would repeat on

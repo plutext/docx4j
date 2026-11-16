@@ -363,7 +363,7 @@ public class XsltFOFunctions {
 					"object".equals(n.getLocalName()) ? org.docx4j.wml.CTObject.class : org.docx4j.wml.Pict.class));
 			return jaxb instanceof org.docx4j.wml.CTPictureBase ? (org.docx4j.wml.CTPictureBase) jaxb : null;
 		} catch (Exception e) {
-			log.warn("A VML picture's shape couldn't be read for its frame: " + e.getMessage());
+			log.warn("A w:pict or w:object couldn't be read (its VML picture's frame, its group): " + e.getMessage());
 			return null;
 		}
     }
@@ -404,6 +404,37 @@ public class XsltFOFunctions {
 			return XmlUtils.neww3cDomDocument().createDocumentFragment();
 		}
 		return frag;
+    }
+
+    /**
+     * A w:pict or w:object holding a VML group, drawn as one with its text boxes' text (CR-086 phase 4,
+     * {@link FOShapes#vmlGroup}), for the XSLT's w:pict and w:object templates. childResults holds one element for each
+     * text box in the group (its {@code v:textbox}es with a {@code w:txbxContent}, nested groups' too, in document
+     * order: the XSLT's {@code box}), with that text box's converted content.
+     *
+     * @return the fragment, empty where nothing is drawn
+     * @since 17.3.7
+     */
+    public static DocumentFragment createVmlGroup(FOConversionContext context, NodeIterator pict, NodeIterator childResultsIt) {
+		org.docx4j.wml.CTPictureBase p = pictureBase(pict);
+		FOShapes.VmlGroupFo g = p == null ? null : FOShapes.vmlGroup(context, FOShapes.group(p));
+		if (g == null) return XmlUtils.neww3cDomDocument().createDocumentFragment();
+		Node results = (childResultsIt==null) ? null : childResultsIt.nextNode();
+		List<Node> boxes = new ArrayList<Node>();
+		if (results!=null) {
+			for (Node n = results.getFirstChild(); n!=null; n = n.getNextSibling()) {
+				if (n.getNodeType()==Node.ELEMENT_NODE && "box".equals(n.getLocalName())) boxes.add(n);
+			}
+		}
+		if (boxes.size() != g.texts.size()) {
+			log.warn("A VML group's " + g.texts.size() + " text boxes, but " + boxes.size() + " converted: each where it falls");
+		}
+		for (int i = 0; i < g.texts.size() && i < boxes.size(); i++) {
+			if (g.texts.get(i)!=null) {
+				for (Node n = boxes.get(i).getFirstChild(); n!=null; n = n.getNextSibling()) XmlUtils.treeCopy(n, g.texts.get(i));
+			}
+		}
+		return g.frag;
     }
 
     /**

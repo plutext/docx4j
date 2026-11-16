@@ -171,6 +171,60 @@ public class VmlWordArtFoTest extends AbstractXSLFOTest {
 		}
 	}
 
+	/**
+	 * A group's WordArt turns with the group (CR-086 phase 4; CR-083 phase 4 drew it unturned): its member 100 by 50pt in
+	 * a group turned 90 is drawn 97.8pt high, its glyphs' run down the page (50.2pt unturned; the drawing's width takes in
+	 * its box)
+	 */
+	@Test
+	public void aGroupsWordArtTurnsWithIt() throws Exception {
+		String group = "<w:p><w:r><w:pict><v:group id=\"g\" style=\"position:absolute;margin-left:72pt;margin-top:72pt;"
+				+ "width:200pt;height:100pt;rotation:90;z-index:1;mso-position-horizontal-relative:page;mso-position-vertical-relative:page\" "
+				+ "coordsize=\"2000,1000\">" + T136
+				+ "<v:shape id=\"s\" type=\"#_x0000_t136\" style=\"position:absolute;left:200;top:100;width:1000;height:500\" "
+				+ "fillcolor=\"blue\" strokecolor=\"blue\"><v:textpath style=\"font-family:&quot;Arial&quot;;font-size:8pt\" "
+				+ "string=\"Grouped\"/></v:shape></v:group></w:pict></w:r></w:p>";
+		for (int flags : BOTH) {
+			org.w3c.dom.Document fo = fo(pkg(group, null), flags);
+			NodeList ifo = fo.getElementsByTagNameNS(FO_NS, "instream-foreign-object");
+			Element art = null;
+			for (int i = 0; i < ifo.getLength(); i++) {
+				Element e = (Element) ifo.item(i);
+				if (e.getAttribute("fox:alt-text").contains("Grouped") || e.getAttributeNS("http://xmlgraphics.apache.org/fop/extensions", "alt-text").contains("Grouped")) art = e;
+			}
+			assertTrue("flags " + flags + ": the WordArt", art != null);
+			double w = Double.parseDouble(art.getAttribute("content-width").replace("pt", ""));
+			double h = Double.parseDouble(art.getAttribute("content-height").replace("pt", ""));
+			assertTrue("flags " + flags + ": turned, " + w + " by " + h, h > 90);
+		}
+	}
+
+	/**
+	 * A group in a header or footer is drawn and isn't wrapped: a wrapped one reserves its height in its flow, which in a
+	 * footer is the footer's extent (a load-survey document's footer group wrapped through: 16 pages where Word has 10).
+	 * The same group in the body reserves it (VmlShapeFoTest.aGroupIsWrappedByItsOwnWrap).
+	 */
+	@Test
+	public void aGroupInAHeaderIsntWrapped() throws Exception {
+		String group = "<w:p><w:r><w:pict><v:group style=\"position:absolute;margin-left:100pt;margin-top:90pt;width:400pt;"
+				+ "height:30pt;mso-position-horizontal:absolute;mso-position-horizontal-relative:text;mso-position-vertical:absolute;"
+				+ "mso-position-vertical-relative:text\" coordsize=\"1000,500\"><v:rect style=\"position:absolute;left:0;top:0;"
+				+ "width:1000;height:500\" fillcolor=\"red\"/><w10:wrap type=\"through\"/></v:group></w:pict></w:r></w:p>";
+		for (int flags : BOTH) {
+			org.w3c.dom.Document fo = fo(pkg("<w:p/>", group), flags);
+			assertTrue("flags " + flags + ": drawn", paths(fo, "static-content") > 0);
+			NodeList nl = fo.getElementsByTagNameNS(FO_NS, "static-content");
+			for (int i = 0; i < nl.getLength(); i++) {
+				NodeList bc = ((Element) nl.item(i)).getElementsByTagNameNS(FO_NS, "block-container");
+				for (int j = 0; j < bc.getLength(); j++) {
+					Element e = (Element) bc.item(j);
+					assertFalse("flags " + flags + ": its height reserved", "30pt".equals(e.getAttribute("height"))
+							&& "90pt".equals(e.getAttribute("padding-top")));
+				}
+			}
+		}
+	}
+
 	@Test
 	public void aShapetypeWithOnlyItsSptDrawsNothing() throws Exception {
 		String sptOnly = "<v:shapetype id=\"_x0000_t136\" coordsize=\"21600,21600\" o:spt=\"136\"><v:path textpathok=\"t\"/>"

@@ -389,13 +389,91 @@ public final class ShapeRenderer {
 		return new Drawn(d, u, drawn.getOutlines(), drawn.getProblems());
 	}
 
+	/**
+	 * A VML group ({@code v:group}) drawn at its size (CR-086 phase 4): its shapes, nested groups' too, into one
+	 * drawing in the group's frame, each where Word draws it ({@link org.docx4j.model.shapes.VmlGroup}: mapped through
+	 * {@code coordorigin} and {@code coordsize}, the group's turn and flips composed with its own) and painted as a
+	 * single shape is ({@link #drawVml}), in document order; a text box's shape too (vs18-11). Its WordArt (a text
+	 * path) and its pictures ({@code v:imagedata}, {@code v:image}) aren't painted, nor a host control's shell (spt 201,
+	 * D10): they are {@link Drawn#getChildren()} with the rest, for the caller to place. Each child is a
+	 * {@link Placed} whose child is the VML element, and whose outlines are its geometry at its box's size (null for
+	 * those not painted).
+	 *
+	 * @param root the part's content (its JAXB root), for the shapetypes, or null to find it from the group's parents
+	 * @param cache the part's shapetype indexes, or null
+	 * @param w the group's width in points
+	 * @param h its height
+	 * @param rotation the group's style's {@code rotation}, degrees clockwise
+	 * @since 17.3.7 (CR-086 phase 4)
+	 */
+	public static Drawn drawVmlGroup(org.docx4j.vml.CTGroup group, Object root,
+			java.util.Map<Object, org.docx4j.model.shapes.VmlShapes.Index> cache, ThemeColors theme, double w, double h, double rotation,
+			boolean flipH, boolean flipV, Pictures pictures) {
+		org.docx4j.model.shapes.VmlGroup.Members members = org.docx4j.model.shapes.VmlGroup.members(group, w, h, rotation, flipH, flipV,
+				root, cache);
+		Drawing drawing = new Drawing(w, h);
+		List<String> problems = new ArrayList<String>(members.getProblems());
+		List<Placed> placed = new ArrayList<Placed>();
+		Rectangle2D bounds = null;
+		for (org.docx4j.model.shapes.VmlGroup.Member m : members.getMembers()) {
+			org.docx4j.model.shapes.VmlShapes.Resolved r = m.getResolved();
+			Rectangle2D.Double b = m.getBox();
+			ShapeOutlines outlines = null;
+			if (isPaintedInGroup(r)) {
+				outlines = r.outlines(b.width, b.height);
+				AffineTransform g = m.getGeometry();
+				if (g != null) {
+					// a line's points, in its group's coordinates, to its box's frame
+					for (ShapeOutline o : outlines.getOutlines()) o.getPath().transform(g);
+				}
+				bounds = union(bounds, paintVml(drawing, r, outlines, theme, b.width, b.height, m.getRotation(), m.isFlipH(), m.isFlipV(),
+						pictures, true, AffineTransform.getTranslateInstance(b.x, b.y), problems));
+			} else if (isHostControl(r) && !r.has(org.docx4j.vml.CTImageData.class)) {
+				if (!problems.contains(org.docx4j.model.shapes.VmlPaint.NOT_DRAWN)) problems.add(org.docx4j.model.shapes.VmlPaint.NOT_DRAWN);
+			}
+			placed.add(new Placed(m.getElement(), b, m.getRotation(), m.isFlipH(), m.isFlipV(), outlines));
+		}
+		return new Drawn(drawing, bounds == null ? new Rectangle2D.Double(0, 0, w, h) : rect(bounds),
+				ShapeGeometry.outlines((CTShapeProperties) null, Math.round(w * 12700), Math.round(h * 12700)), problems, placed);
+	}
+
+	/** Whether a group's member is painted into its drawing: not WordArt, a picture, a host control's shell nor a non-shape */
+	private static boolean isPaintedInGroup(org.docx4j.model.shapes.VmlShapes.Resolved r) {
+		switch (r.getKind()) {
+			case IMAGE:
+			case OTHER:
+				return false;
+			default:
+		}
+		return !r.isTextPath() && !r.has(org.docx4j.vml.CTImageData.class) && !isHostControl(r);
+	}
+
+	private static boolean isHostControl(org.docx4j.model.shapes.VmlShapes.Resolved r) {
+		org.docx4j.vml.CTShapetype st = r.getShapetype();
+		return st != null && st.getSpt() != null && Math.round(st.getSpt()) == 201;
+	}
+
 	private static Drawn drawVml(org.docx4j.model.shapes.VmlShapes.Resolved r, ThemeColors theme, double w, double h, double rotation,
 			boolean flipH, boolean flipV, Pictures pictures, boolean painted) {
 		ShapeOutlines outlines = r.outlines(w, h);
 		List<String> problems = new ArrayList<String>();
-		if (outlines.getProblem() != null) problems.add(outlines.getProblem());
 		Drawing drawing = new Drawing(w, h);
-		if (outlines.getOutlines().isEmpty()) return new Drawn(drawing, new Rectangle2D.Double(0, 0, w, h), outlines, problems);
+		Rectangle2D bounds = paintVml(drawing, r, outlines, theme, w, h, rotation, flipH, flipV, pictures, painted, null, problems);
+		return new Drawn(drawing, bounds == null ? new Rectangle2D.Double(0, 0, w, h) : rect(bounds), outlines, problems);
+	}
+
+	/**
+	 * The VML shape painted into the drawing ({@link #drawVml}), its box at {@code place} (null: at the drawing's top
+	 * left), its gaps added to {@code problems}
+	 *
+	 * @param outlines its geometry at its box's size, in the box's frame
+	 * @return what it paints, in the drawing's frame; null for nothing
+	 */
+	private static Rectangle2D paintVml(Drawing drawing, org.docx4j.model.shapes.VmlShapes.Resolved r, ShapeOutlines outlines,
+			ThemeColors theme, double w, double h, double rotation, boolean flipH, boolean flipV, Pictures pictures, boolean painted,
+			AffineTransform place, List<String> problems) {
+		if (outlines.getProblem() != null && !problems.contains(outlines.getProblem())) problems.add(outlines.getProblem());
+		if (outlines.getOutlines().isEmpty()) return null;
 		org.docx4j.model.shapes.VmlPaint paint = org.docx4j.model.shapes.VmlPaint.of(r, w, h);
 		for (String p : paint.getProblems()) {
 			// a frame is its line: the fill's and the shadow's gaps aren't its own
@@ -428,6 +506,11 @@ public final class ShapeRenderer {
 		Rectangle2D about = r.getKind() == org.docx4j.model.shapes.VmlShapes.Kind.LINE ? outlines.getOutlines().get(0).getPath().getBounds2D()
 				: new Rectangle2D.Double(0, 0, w, h);
 		AffineTransform turn = vmlTurnAbout(rotation, flipH, flipV, about.getCenterX(), about.getCenterY());
+		if (place != null) {
+			AffineTransform t = new AffineTransform(place);
+			t.concatenate(turn);
+			turn = t;
+		}
 		Shape box = turn.createTransformedShape(new Rectangle2D.Double(0, 0, w, h));
 		Rectangle2D bounds = null;
 
@@ -504,7 +587,7 @@ public final class ShapeRenderer {
 				bounds = union(bounds, l.paint(drawing, o.getPath(), turn, i == firstStroked, i == lastStroked));
 			}
 		}
-		return new Drawn(drawing, bounds == null ? new Rectangle2D.Double(0, 0, w, h) : rect(bounds), outlines, problems);
+		return bounds;
 	}
 
 	/** Whether the path is a single axis-aligned rectangle */

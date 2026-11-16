@@ -2,7 +2,7 @@
 
 Copyright 2026, Plutext Pty Ltd. / This file is part of docx4j.
 
-Status: rounds 1 and 2, the harvest and the load survey's VML pass (c) read (2026-11-16); phase 1's findings in section 9, phase 2's in section 10, phase 3's in section 11 (which corrects section 3 on two points).
+Status: rounds 1 and 2, the harvest and the load survey's VML pass (c) read (2026-11-16); phase 1's findings in section 9, phase 2's in section 10, phase 3's in section 11 (which corrects section 3 on two points), phase 4's in section 12.
 Jason, 2026-11-16: "do CR-086 phase 0".
 
 ## 0. The rounds
@@ -490,3 +490,71 @@ borders, 5). All silent; read into `phase0-word.json` (`probes-phase3a.tsv`, `pr
   turned container took the insets off its size, not as its place). Now the box is unturned, padded and indented as a
   level box, with the drawing, and the text turned in a container of its own placed at the inset: all 8 boxes Word's to
   0.01 pt, every first glyph within 0.33 pt, by both routes.
+
+## 12. Phase 4 (2026-11-16)
+
+Built as CR-086 section 6, phase 4, "As built". Against the oracle: vs18's 11 probes added to docx4j-chart-render's
+`VmlShapeRendererTest` (707 probes, 21 files), each group drawn whole by `ShapeRenderer.drawVmlGroup`; and docx4j's PDFs
+of vs18 by both routes.
+
+### 12.1 Rules Word draws by
+
+- **A member's box** is its `left`, `top`, `width` and `height` in its group's coordinates, mapped by `coordorigin` and
+  `coordsize` (1,000 square where absent) to the group's box; a nested group's members in turn (section 4). A box is
+  scaled, its drawing not: a member's line is its own width in any group (vs18-04, a 2 pt line in a group of 0.2 pt a
+  unit).
+- **A `v:line`, `v:polyline` or `v:curve` in a group** has its points in the group's coordinates, offsets from its
+  position (vs18-04: `0,0` to `1000,500` corner to corner of the group); it turns about its points' centre, as a line
+  does alone (section 10.1).
+- **Turns and flips compose as VML's own**: turned, then mirrored (section 10.1). A group's turn moves each member's
+  centre about the group's centre and adds to the member's turn (vs18-06); its flip mirrors the member's centre and
+  the member with it (vs18-07). Under a member's own single mirror the group's turn is taken off the member's, the
+  composition `M(g) R(g) M(c) R(c)` written as one turn and one mirror; this, beyond vs18-05 to -07, is the algebra,
+  not measured (core's `VmlGroupTest` checks it against the transforms composed, every flip and turn).
+- **The group's fill isn't its members'** (vs18-08), and a text box in a group is drawn with its shape and its text
+  placed as a text box's alone (vs18-11: the text 208.20 pt from the page's left, Word's 208.15; by both routes).
+
+- **A group in a header or footer is placed unwrapped.** Its wrap reserves its height in its flow, which in a footer is
+  the footer's extent: a load-survey document's footer group (81.65 pt, 12.25 pt below its paragraph, wrapped `through`)
+  moved the body's foot up and made 16 pages where Word's own count is 10 (docx4j's before phase 4: 11, the group not
+  drawn). Unwrapped, it is 11 again. Inferred from Word's page count, not measured on a probe; a wrapped VML text box in
+  a footer is placed by the same fixups and wasn't changed here.
+
+### 12.2 In the measure, not in the drawing
+
+- **vs18-06, a turned group**: Word's two members are 0.01 and 0.04 pt left of where the turn puts them, their boxes'
+  left at 25.35 and 94.60 for 25.359 and 94.641, as if truncated to twips (rounding would give 94.65); the y's exact.
+  Two points don't make a rule: docx4j puts them where the turn does (0.079 pt in the drawing, 0.106 in docx4j's PDF,
+  named in the PDF comparison).
+
+### 12.3 Unmeasured, followed
+
+- A member's `left` or `top` with a unit (`10pt`) is read as that many of the group's units, as CR-083 phase 4 read a
+  WordArt group's; Word writes bare numbers.
+- A picture in a turned group is drawn by the picture route at its box, unturned (as a turned picture alone is); WordArt
+  in one is turned with it (CR-083 phase 4 drew it unturned and reported `render.shape.vml`).
+- A text box's text in a turned group stays level at its box, as a turned text box's alone does (section 11.5); one
+  whose text runs down it (`layout-flow:vertical`) is set level in a group.
+- Paint order: the group's shapes, then its WordArt and pictures, then its text boxes' text, over them all; Word paints
+  members in document order, so a picture under a later shape shows over it in docx4j.
+
+### 12.4 The load survey's documents with groups
+
+408 documents holding a `v:group` outside any `mc:Fallback` (the VML pass (c)'s shards 00 to 03), converted by docx4j at
+phase 3 (b513's classes) and at phase 4, both from the local corpus; Word's PDFs of them aren't to hand, so this is a
+robustness and text check, not a fidelity one. The fidelity corpora hold one such document (real3's 10976, CR-083's
+WordArt group, its score unchanged): Word's re-save writes a group as `wpg` with a VML Fallback.
+
+- **Visitor, 408 documents**: the same 389 converted and the same 19 refused (packages docx4j can't load) by both; 156
+  differ, 58,774 characters gained (groups' text boxes, until now lost), 25 lost over 5 documents (9 at most, digits and
+  hyphens only: page numbers where a page moved, a word broken at another line's end); 315 s against 385 s.
+- **XSLT, the first 100**: 94 converted by both, 35 differ, 12,007 characters gained, none lost.
+- **Found and fixed on the way**: a `v:line` of no length (flat caps) drawn as an SVG of no width, which FOP scales by NaN:
+  the PDF's page unreadable (two documents, 829 and 221 characters lost). It is phase 2's single-shape route, reached once
+  a group's text box's own `w:pict` was converted; a drawing of no area now writes no SVG (`FOShapes.paintsNothing`).
+- **Page counts**: 18 documents changed, each by content now drawn; against the page count Word saved in
+  `docProps/app.xml`, 6 came to it, 10 went one page past it, 2 have none. Two read: an inline group 127 pt high (a
+  banner Word shows, docx4j lost) pushing a page's last lines over; a group wrapped `topAndBottom` reserving its height
+  where it falls, leaving a page almost empty after it, as a VML text box wrapped so is placed (the fixups'). Neither is
+  the drawing's; both are the placement CR-086 left as it was.
+
