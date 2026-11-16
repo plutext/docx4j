@@ -87,9 +87,8 @@ public class RegionWrappedShapesFoTest {
 			+ "<a:srgbClr val=\"000000\"/></a:solidFill></a:ln></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic>"
 			+ "</wp:anchor></w:drawing></w:r></w:p>";
 
-	/** The FO of Word's page of rounds cr086-phase4a and 4b (A4, 72 pt margins, the header and footer at 35.4 pt). */
-	private static org.w3c.dom.Document fo(String header, String footer, int flags) throws Exception {
-		Docx4jProperties.setProperty(MEASURED, "true"); // no extent pre-pass: the FO is all that is read
+	/** Word's page of rounds cr086-phase4a and 4b (A4, 72 pt margins, the header and footer at 35.4 pt), in this mode. */
+	private static WordprocessingMLPackage pkg(String header, String footer, int mode) throws Exception {
 		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
 		String refs = "";
 		if (header != null) {
@@ -110,8 +109,18 @@ public class RegionWrappedShapesFoTest {
 				+ "<w:p><w:r><w:t>body</w:t></w:r></w:p><w:sectPr>" + refs + "<w:pgSz w:w=\"11906\" w:h=\"16838\"/>"
 				+ "<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"708\" w:footer=\"708\"/>"
 				+ "</w:sectPr></w:body></w:document>"));
-		// mode 12, as Word's probes are: from mode 15 a header's box is placed as before
-		pkg.getMainDocumentPart().getDocumentSettingsPart(true).setCompatibilityMode(12);
+		pkg.getMainDocumentPart().getDocumentSettingsPart(true).setCompatibilityMode(mode);
+		return pkg;
+	}
+
+	/** Its FO, mode 12 as Word's probes are unless stated (from mode 15 a header's shape is in its flow, below). */
+	private static org.w3c.dom.Document fo(String header, String footer, int flags) throws Exception {
+		return fo(header, footer, flags, 12);
+	}
+
+	private static org.w3c.dom.Document fo(String header, String footer, int flags, int mode) throws Exception {
+		Docx4jProperties.setProperty(MEASURED, "true"); // no extent pre-pass: the FO is all that is read
+		WordprocessingMLPackage pkg = pkg(header, footer, mode);
 		FOSettings settings = Docx4J.createFOSettings();
 		settings.setOpcPackage(pkg);
 		settings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
@@ -199,6 +208,97 @@ public class RegionWrappedShapesFoTest {
 			assertEquals(route(flags), "fixed", box.getAttribute("absolute-position"));
 			assertEquals(route(flags), 641.9 + WordLayoutFixups.lengthPt(box.getAttribute("padding-top")),
 					WordLayoutFixups.lengthPt(box.getAttribute("top")), 0.01);
+		}
+	}
+
+	// --------------------------------------------- CR-086 phase 4c: from mode 15, in the region's flow (findings 17)
+
+	/** The static content's empty reservations (a block-container holding only an empty block), their heights. */
+	private static java.util.List<String> reservations(org.w3c.dom.Document doc) {
+		java.util.List<String> found = new java.util.ArrayList<String>();
+		NodeList all = doc.getElementsByTagNameNS(FO, "block-container");
+		for (int i = 0; i < all.getLength(); i++) {
+			Element c = (Element) all.item(i);
+			// emptyBox's form: one empty block of a 0.1pt font
+			NodeList inside = c.getElementsByTagNameNS("*", "*");
+			if (inside.getLength() != 1 || !"0.1pt".equals(((Element) inside.item(0)).getAttribute("font-size"))) continue;
+			for (org.w3c.dom.Node n = c; n instanceof Element; n = n.getParentNode()) {
+				if (FO.equals(n.getNamespaceURI()) && "static-content".equals(n.getLocalName())) found.add(c.getAttribute("height"));
+			}
+		}
+		return found;
+	}
+
+	/** A positioned container in the static content, or null. */
+	private static Element positionedIn(org.w3c.dom.Document doc) {
+		NodeList all = doc.getElementsByTagNameNS(FO, "block-container");
+		for (int i = 0; i < all.getLength(); i++) {
+			Element c = (Element) all.item(i);
+			if (c.getAttribute("absolute-position").length() == 0) continue;
+			for (org.w3c.dom.Node n = c; n instanceof Element; n = n.getParentNode()) {
+				if (FO.equals(n.getNamespaceURI()) && "static-content".equals(n.getLocalName())) return c;
+			}
+		}
+		return null;
+	}
+
+	/** From mode 15 a header's VML box, group and DrawingML shape at the header's top move the header's text below them
+	 *  (p4a-51, p4d-02, 13, p4b-21): positioned, not marked, their band reserved in the header (the group's distance
+	 *  below included), with the renderer's hook or without it. */
+	@Test
+	public void aMode15HeadersShapesAreInTheHeadersFlow() throws Exception {
+		for (int flags : ROUTES) {
+			for (boolean on : new boolean[] { true, false }) {
+				String at = route(flags) + (on ? "" : ", without the hook");
+				WordLayoutFixups.regionWrappedShapesForTest = on;
+				org.w3c.dom.Document box = fo(vmlBox("topAndBottom", "54") + TEXT, null, flags, 15);
+				assertNull(at, marked(box));
+				assertEquals(at, "absolute", positionedIn(box).getAttribute("absolute-position"));
+				assertEquals(at, java.util.Collections.singletonList("54pt"), reservations(box));
+				org.w3c.dom.Document group = fo(GROUP + TEXT, null, flags, 15);
+				assertNull(at, marked(group));
+				assertEquals(at, java.util.Collections.singletonList("66pt"), reservations(group));
+				org.w3c.dom.Document shape = fo(DML + TEXT, null, flags, 15);
+				assertNull(at, marked(shape));
+				assertEquals(at, java.util.Collections.singletonList("54pt"), reservations(shape));
+			}
+		}
+	}
+
+	/** From mode 15 a footer's 200 pt box isn't moved up onto the page: the footer's line goes below it, the footer
+	 *  growing up (p4d-16, 17): positioned at its paragraph's top, its band reserved in the footer, not marked. */
+	@Test
+	public void aMode15FootersBoxIsInTheFootersFlow() throws Exception {
+		for (int flags : ROUTES) {
+			WordLayoutFixups.regionWrappedShapesForTest = true;
+			org.w3c.dom.Document doc = fo(null, vmlBox("topAndBottom", "200"), flags, 15);
+			assertNull(route(flags), marked(doc));
+			assertEquals(route(flags), "absolute", positionedIn(doc).getAttribute("absolute-position"));
+			assertEquals(route(flags), java.util.Collections.singletonList("200pt"), reservations(doc));
+		}
+	}
+
+	/** A DrawingML shape in a paragraph of its own, as the extent pre-pass's copy (Apache FOP's route) has it: below
+	 *  mode 15 taken out (Word doesn't size the region round it, 17.1.0); from mode 15 kept where the fixups reserve
+	 *  its band (wrapped top and bottom, or square at least 0.6 of the column wide, relative to its paragraph, no taller
+	 *  than the page's body). */
+	@Test
+	public void thePrePassKeepsAMode15HeadersWrappedDrawing() throws Exception {
+		String narrow = DML.replace("<wp:wrapTopAndBottom/>", "<wp:wrapSquare wrapText=\"bothSides\"/>")
+				.replace("cx=\"5731510\"", "cx=\"1828800\"");
+		String square = DML.replace("<wp:wrapTopAndBottom/>", "<wp:wrapSquare wrapText=\"bothSides\"/>");
+		String page = DML.replace("relativeFrom=\"paragraph\"", "relativeFrom=\"page\"");
+		String tall = DML.replace("cy=\"685800\"", "cy=\"10160000\""); // 800pt, the body 697.9
+		Object[][] cases = { { DML, 12, false }, { DML, 15, true }, { square, 15, true }, { narrow, 15, false },
+				{ page, 15, false }, { tall, 15, false } };
+		for (Object[] c : cases) {
+			WordprocessingMLPackage pkg = pkg((String) c[0] + TEXT, null, (Integer) c[1]);
+			FOPAreaTreeHelper.dropFloatingDrawingsFromHeadersFooters(pkg);
+			HeaderPart hp = (HeaderPart) pkg.getParts().get(new PartName("/word/header1.xml"));
+			boolean kept = XmlUtils.marshaltoString(hp.getJaxbElement()).contains("wp:anchor")
+					|| XmlUtils.marshaltoString(hp.getJaxbElement()).contains(":anchor ");
+			assertEquals(c[1] + " " + ((String) c[0]).substring(((String) c[0]).indexOf("<wp:wrap"), ((String) c[0]).indexOf("<wp:docPr")),
+					c[2], kept);
 		}
 	}
 }

@@ -915,3 +915,88 @@ layout's, not its file's.
 - **Mode 15 headers** (16.3, p4a-51): the header's text below the shape's band; docx4j's VML reservation comes near, its
   DrawingML shape leaves the body at the margin.
 
+
+## 17. Round cr086-phase4c: a mode 15 header's and footer's wrapped shape (2026-11-17)
+
+Jason, 2026-11-17: "start CR-086 phase 4c". There are 18 probes (`build_phase4c.py`, `probes-phase4c.tsv`), Word
+16.0.20326.20318, all opened silently (to-vm 340, go 280). Mode 15 unless stated; A4, 72 pt margins, header and footer
+at 35.4 pt (p4d-06: 0); a shape's paragraph holds only the shape unless stated, then a paragraph "Header text". Read by
+`read_phase4b.py <dir> p4d`; a line's yMax, its top 13.44 above. docx4j's column is b523's (97a318f39 on r92).
+
+| Probe | Case | Word: header's lines; L01 | docx4j b523 |
+|---|---|---|---|
+| p4d-01 | DML square, 451.3 x 54 at 0 | 117.37; 130.84 | 62.49; 85.66 |
+| p4d-02 | VML square, as 01 | 118.33; 131.80 | 116.49; 129.92 (reserved) |
+| p4d-03 | VML square, 144 x 54 | 63.37 at x 225.9; 85.45 at x 225.9, L02 at 72 below the box | 62.49 at 72; 85.66 across the box |
+| p4d-04 | DML square, as 03 | 63.37 at x 225.2; as 03 | as 03 |
+| p4d-05 | VML top and bottom, 144 x 54 | 118.33; 131.80 | 62.49; 85.66 (narrow: no room) |
+| p4d-06 | VML 451.3 x 110 at -25, header distance 0 | box -25 to 85; 113.53; 127.00 | box 0 to 110; 137.09; 150.52 |
+| p4d-07 | DML 451.3 x 54 16 pt down in the first of three lines | 48.73, 118.81, 132.28; 145.72 | 119.06, 132.49, 145.92; 159.35 |
+| p4d-08 | VML, as 07 | 48.73, 119.29, 132.76; 146.20 | as 07 |
+| p4d-09 | VML at 0 in a paragraph "Header" | 103.69, 117.13; 130.36 | 103.06, 116.49; 129.92 |
+| p4d-10 | DML 20 pt down in the one paragraph "Header text" (band 55.4 to 109.4) | 48.73; 122.92 | 123.06; 136.49 |
+| p4d-11 | VML, 12 pt below | 130.36; 143.80 | 128.49; 141.92 |
+| p4d-12 | DML, distB 12 pt | 129.40; 142.84 | 62.49; 85.66 |
+| p4d-13 | VML group | 118.33; 131.80 | 62.49; 85.66 |
+| p4d-14 | DML picture | 117.37; 130.84 | 62.49; 85.66 |
+| p4d-15 | mode 14, VML at 0 (p4a-51) | 63.37; 103.69 | 62.49; 103.06 |
+| p4d-16 | footer, VML 451.3 x 200 | box 590.85 to 790.85; last L37 582.40 | box 641.9 to 841.9; L41 636.21 |
+| p4d-17 | footer, DML, as 16 | box 591.85 to 791.85; L37 582.40 | as 16 |
+| p4d-18 | footer, "Footer text" holding a VML 451.3 x 54, then a line | box 724.9 to 778.9; 793.19, 806.63; L47 716.85 | box 725.64 to 779.64; 793.31, 806.73; L47 716.78 |
+
+### 17.1 A mode 15 header: the body's rule in the header's flow
+
+- **The header's lines that meet the shape's band go below it; the others stay**, as in the body (13.1). In p4d-07
+  and 08 the first line (35.4 to 48.84) stays above a band from 51.4; the next two go below its foot (105.4); the body
+  starts below them. A shape at 0 in a paragraph of text takes its own line below it (p4d-09).
+- **Wrap square across the column is the same as top and bottom** (p4d-01, 02 against p4b-21, p4a-51). So is a
+  narrow box wrapped top and bottom (p4d-05). A narrow box wrapped square has the header's text run beside it
+  (p4d-03, 04: "Header text" at x 225.9, the box's edge plus its 9 pt), and the body's first line too, as in mode 12
+  (p4b-01, 02).
+- **The distances grow the band** (p4d-11, 12: 12 pt below, the next line 12 pt lower).
+- **A group and a picture are as a shape** (p4d-13 as p4d-02's VML; p4d-14 as p4d-01's DrawingML).
+- **The shape isn't moved onto the page** (p4d-06, p4c-07): at -25 to 85, the shape's paragraph's line goes below 85
+  and the rest follow.
+- **A band reaching below the header's text bounds the body** (p4d-10: the line stays above a band from 55.4, the body
+  starts below its foot, 109.4), as mode 12's mark does.
+- VML's lines stand 0.5 pt below DrawingML's twins' (as in the body).
+- **Mode 14 is mode 12's** (p4d-15: the header's text unmoved, the body below the box). The rule is mode 15's.
+
+### 17.2 A mode 15 footer: the shape in the footer's flow
+
+- **The shape isn't moved up onto the page; the footer's lines that meet its band go below it and the footer grows up**
+  (p4d-16, 17: a 200 pt box in a paragraph of its own is at 590.85 to 790.85, its paragraph's line under it to the
+  footer's foot, 806.5; the body's last line ends above the box's top). In mode 12 the box is moved up to 640.9 to
+  840.9 and the footer's line stays (p4a-40, 43).
+- p4d-18: a 54 pt box in "Footer text" is above that line and the next, the body's foot above it. docx4j's reservation
+  already has it (within 0.75 pt).
+
+### 17.3 For the build
+
+- In mode 15, a header's or footer's shape wrapped top and bottom, or square across the column, is placed by the body's
+  rule (`anchorTextBox`, `anchorImage`, phase 4a) in the region's flow: its band reserved at the line it meets, its
+  offset kept (not floored at 0, nor moved onto the page). A narrow square one stays as before (no room; a departure, as
+  in the body and mode 12).
+- Where the band reaches below the region's text (p4d-10), phase 4b's mark keeps the body clear of it.
+- docx4j today: a VML box at 0 is near (p4d-02, 09, 11, 18 within 2 pt); everything else is 13 to 45 pt out.
+
+### 17.4 As built (2026-11-17)
+
+`WordLayoutFixups.regionBand` (CR §6 phase 4c As built). docx4j's PDFs on r92 (visitor; the pre-pass route,
+`measuredRegionExtents=false`, the same), header's lines; L01 (Word's in brackets):
+
+| Probe | docx4j after | docx4j b523 |
+|---|---|---|
+| p4d-01 | 116.5, 143.3; 129.92 (117.37; 130.84) | 62.5; 85.66 |
+| p4d-05 | 116.5; 129.92 (118.33; 131.80) | 62.5; 85.66 |
+| p4d-06 | box -25 to 85; 112.1; 125.52 (113.53; 127.00) | box 0 to 110; 150.52 |
+| p4d-07, 08 | 49.1, 119.1, 132.5; 145.92 (48.73, 118.81, 132.28; 145.72) | 119.1, 132.5, 145.9; 159.35 |
+| p4d-10 | 49.1; 123.06 (48.73; 122.92) | 123.1; 136.49 |
+| p4d-12 | 128.5; 141.92 (129.40; 142.84) | 62.5; 85.66 |
+| p4d-13 | 116.5; 129.92 (118.33; 131.80) | 62.5; 85.66 |
+| p4d-14 | 116.5; 129.92 (117.37; 130.84) | 62.5; 85.66 |
+| p4d-16, 17 | box 593.1 to 793.1; last L37 582.50 (590.85; L37 582.40) | box 641.9 to 841.9; L41 |
+
+Unchanged (already within 2 pt): p4d-02, 09, 11, 15, 18. Unchanged and a departure: p4d-03, 04 (a narrow square box: the
+header's text and the body's first line not beside it). The 1 to 2 pt left is the line under a paragraph holding only
+the shape: Word's 14.5 (DrawingML) or 15.5 (VML), docx4j's the pitch, 13.44.

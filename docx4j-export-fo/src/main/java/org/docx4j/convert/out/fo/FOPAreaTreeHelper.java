@@ -219,6 +219,23 @@ public class FOPAreaTreeHelper {
     	org.docx4j.openpackaging.parts.relationships.RelationshipsPart relPart
     		= hfPkg.getMainDocumentPart().getRelationshipsPart();
     	if (relPart==null) return;
+    	/* From mode 15 Word lays a header's or footer's text round a shape it wraps top and bottom (or square, too wide
+    	 * for text beside it) as the body's, and the region grows by its band, which WordLayoutFixups.regionBand
+    	 * reserves: such a drawing stays in the copy measured (CR-086 phase 4c, findings 17).  @since 17.3.7 */
+    	boolean keepWrapped = false;
+    	long column = 0, body = 0; // twips
+    	try {
+    		keepWrapped = org.docx4j.openpackaging.parts.WordprocessingML.DocumentSettingsPart.getCompatibilityMode(hfPkg) >= 15;
+    		java.util.List<org.docx4j.model.structure.SectionWrapper> sections = hfPkg.getDocumentModel().getSections();
+    		if (keepWrapped && !sections.isEmpty()) {
+    			org.docx4j.model.structure.PageDimensions page = sections.get(sections.size() - 1).getPageDimensions();
+    			column = page.getWritableWidthTwips();
+    			body = page.getPgSz().getH().longValue() - Math.abs(page.getPgMar().getTop().longValue())
+    					- Math.abs(page.getPgMar().getBottom().longValue());
+    		}
+    	} catch (RuntimeException e) {
+    		log.warn(e.getMessage());
+    	}
     	for (org.docx4j.relationships.Relationship rs : relPart.getRelationships().getRelationship()) {
     		Object hdrFtr = null;
     		try {
@@ -238,7 +255,7 @@ public class FOPAreaTreeHelper {
     		 * another, where restricting it to the header's own paragraphs keeps both
     		 * page-count fixes and loses neither. */
     		// CR-021: ALL - rewrites the exporter's copy, so floats are removed from every branch
-    		FloatingDrawingRemover remover = new FloatingDrawingRemover();
+    		FloatingDrawingRemover remover = new FloatingDrawingRemover(keepWrapped, column, body);
     		remover.setMcMode(McMode.ALL);
     		try {
 	    		for (Object child : ((org.docx4j.wml.ContentAccessor)hdrFtr).getContent()) {
@@ -295,6 +312,22 @@ public class FOPAreaTreeHelper {
 
     	/** The paragraphs whose whole content was floating, emptied by this remover. */
     	final java.util.Set<Object> emptied = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Object, Boolean>());
+
+    	/** From mode 15: keep a drawing wrapped top and bottom, or square at least 0.6 of the column (twips) wide,
+    	 *  relative to its paragraph, no taller than the page's body (twips) (WordLayoutFixups.regionBand).  */
+    	private final boolean keepWrapped;
+    	private final long column;
+    	private final long body;
+
+    	FloatingDrawingRemover() {
+    		this(false, 0, 0);
+    	}
+
+    	FloatingDrawingRemover(boolean keepWrapped, long column, long body) {
+    		this.keepWrapped = keepWrapped;
+    		this.column = column;
+    		this.body = body;
+    	}
 
 		@Override
 		public List<Object> apply(Object o) {
@@ -378,9 +411,26 @@ public class FOPAreaTreeHelper {
 
 		private boolean isFloating(org.docx4j.wml.Drawing d) {
 			for (Object o : d.getAnchorOrInline()) {
-				if (XmlUtils.unwrap(o) instanceof org.docx4j.dml.wordprocessingDrawing.Anchor) return true;
+				Object u = XmlUtils.unwrap(o);
+				if (u instanceof org.docx4j.dml.wordprocessingDrawing.Anchor) {
+					return !(keepWrapped && wrapsInRegionFlow((org.docx4j.dml.wordprocessingDrawing.Anchor) u));
+				}
 			}
 			return false;
+		}
+
+		private boolean wrapsInRegionFlow(org.docx4j.dml.wordprocessingDrawing.Anchor a) {
+			org.docx4j.dml.wordprocessingDrawing.STRelFromV relV
+					= a.getPositionV() == null ? null : a.getPositionV().getRelativeFrom();
+			if (relV != null && relV != org.docx4j.dml.wordprocessingDrawing.STRelFromV.PARAGRAPH
+					&& relV != org.docx4j.dml.wordprocessingDrawing.STRelFromV.LINE) {
+				return false;
+			}
+			if (body > 0 && a.getExtent() != null && a.getExtent().getCy() > body * 635) return false;
+			if (a.getWrapTopAndBottom() != null) return true;
+			if (a.getWrapSquare() == null && a.getWrapTight() == null && a.getWrapThrough() == null) return false;
+			// square: as wide as WordLayoutFixups takes for no text beside it (an extent in EMU, 635 a twip)
+			return column <= 0 || a.getExtent() == null || a.getExtent().getCx() >= 0.6 * column * 635;
 		}
     }
 

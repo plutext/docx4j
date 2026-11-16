@@ -748,16 +748,23 @@ public class WordLayoutFixupsTest {
 		assertTrue(out, out.contains("height=\"62.19pt\""));
 	}
 
-	/** In a header a picture above its paragraph's top keeps reserving its whole band at the paragraph's top, as before
-	 *  17.3.7: a header is sized by what is in it (7733's logos: 110 lines fewer with the band cut, gate b407). */
+	/** Below mode 15 a header's picture above its paragraph's top keeps reserving its whole band at the paragraph's top,
+	 *  as before 17.3.7: a header is sized by what is in it (7733's logos, mode 14: 110 lines fewer with the band cut,
+	 *  gate b407).  From mode 15 Word leaves it at its offset and the header's lines go below its foot (p4c-07, p4d-06):
+	 *  positioned there, and the band below the paragraph's top reserved (CR-086 phase 4c). */
 	@Test
 	public void aHeaderPictureAboveItsParagraphKeepsItsBand() {
 		String fo = "<fo:root " + NS + "><fo:page-sequence><fo:static-content flow-name=\"xsl-region-before\">"
 				+ anchored("topAndBottom", "72", "p:-10", "") + "</fo:static-content><fo:flow flow-name=\"xsl-region-body\">"
 				+ "<fo:block>body</fo:block></fo:flow></fo:page-sequence></fo:root>";
-		String out = WordLayoutFixups.apply(fo, 15);
+		String out = WordLayoutFixups.apply(fo, 14);
 		assertFalse(out, out.contains("absolute-position"));
 		assertTrue(out, out.contains("height=\"85.04pt\""));
+		String mode15 = WordLayoutFixups.apply(fo, 15);
+		assertTrue(mode15, mode15.contains("absolute-position=\"absolute\""));
+		assertTrue(mode15, mode15.contains(" top=\"-10pt\""));
+		assertTrue(mode15, mode15.contains("height=\"75.04pt\""));
+		assertTrue("the band before the text: " + mode15, mode15.indexOf("height=\"75.04pt\"") < mode15.indexOf(">text<"));
 	}
 
 	/** Two top-and-bottom pictures in one paragraph keep sharing one band (bandWith), though lines would fit above
@@ -1825,17 +1832,22 @@ public class WordLayoutFixupsTest {
 		assertTrue(out, holderOf(out).contains("height=\"900pt\""));
 	}
 
-	/** In a header or footer, a table cell or a multi-column section, top and bottom is as square (findings 13.2 to
-	 *  13.4: Word's header and footer rules are the region's extent's, not the flow's).  A header's or footer's below
-	 *  mode 15 on fop/CR-048's renderer is phase 4b's (regionPlace, below); this is mode 15. */
+	/** In a header or footer top and bottom isn't the fork's obstacle (findings 13.2 to 13.4: below mode 15 Word's rule
+	 *  is the region's extent's, phase 4b's regionPlace, below).  From mode 15 it is the body's rule in the region's
+	 *  flow (regionBand; CR-086 phase 4c): 30pt down, the anchor's line stays above the box, which is positioned at its
+	 *  offset, and the band is reserved after that line (130 - 13.44), before the next paragraph (p4d-07, 08). */
 	@Test
-	public void aTopAndBottomBoxInAHeaderIsAsSquare() {
+	public void aTopAndBottomBoxInAMode15HeaderReservesItsBandBelowTheLineAbove() {
 		String hdr = "<fo:root " + NS + "><fo:page-sequence><fo:static-content flow-name=\"xsl-region-before\">"
 				+ tabBox("topAndBottom", "451.3", "t:30pt", "9 9 0 0") + "</fo:static-content>"
 				+ "<fo:flow flow-name=\"xsl-region-body\"><fo:block>body</fo:block></fo:flow></fo:page-sequence></fo:root>";
 		String out = withObstacles(true, hdr);
 		assertFalse(out, out.contains("fox:wrap"));
-		assertTrue(out, holderOf(out).contains("height=\"130pt\""));
+		assertTrue(out, holderOf(out).contains("height=\"0pt\""));
+		assertTrue(out, boxOf(out).contains("absolute-position=\"absolute\""));
+		assertTrue(out, boxOf(out).contains(" top=\"33.85pt\""));
+		assertTrue(out, out.contains("<fo:block-container end-indent=\"0pt\" height=\"116.56pt\" start-indent=\"0pt\">"
+				+ "<fo:block font-size=\"0.1pt\" line-height=\"0pt\"/></fo:block-container><fo:block>after</fo:block>"));
 	}
 
 	/**
@@ -2274,13 +2286,138 @@ public class WordLayoutFixupsTest {
 		assertFalse(lower, lower.contains("fox:wrap"));
 	}
 
-	/** From mode 15 Word moves a header's text below a box wrapped top and bottom, as in the body (p4a-51, p4b-21),
-	 *  which the reservation comes near: as before. */
+	/** From mode 15 Word moves a header's text below a box wrapped top and bottom, as in the body (p4a-51, p4b-21,
+	 *  p4d-02): not marked; positioned, its band reserved at its paragraph's top (regionBand; CR-086 phase 4c). */
 	@Test
-	public void aHeadersBoxFromMode15IsAsBefore() {
+	public void aHeadersBoxFromMode15IsInTheHeadersFlow() {
 		String out = withRegionShapes(true, regions(tabBox("topAndBottom", "451.3", "t:0pt", "9 9 0 0"), null), 15);
 		assertFalse(out, out.contains("fox:wrap"));
-		assertTrue(out, holderOf(out).contains("height=\"100pt\""));
+		assertTrue(out, holderOf(out).contains("height=\"0pt\""));
+		assertTrue(out, boxOf(out).contains(" top=\"3.85pt\""));
+		assertTrue("the band before the anchor's text: " + out,
+				out.indexOf("height=\"100pt\"") > 0 && out.indexOf("height=\"100pt\"") < out.indexOf(">anchor<"));
+	}
+
+	/** The empty block-container reserving this height, as the fixups write it ({@code emptyBox}). */
+	private static String band(String h) {
+		return "<fo:block-container end-indent=\"0pt\" height=\"" + h + "\" start-indent=\"0pt\">"
+				+ "<fo:block font-size=\"0.1pt\" line-height=\"0pt\"/></fo:block-container>";
+	}
+
+	private static final String LINE = "<fo:block line-height=\"13.44pt\">line</fo:block>";
+
+	/**
+	 * From mode 15 the header's lines before a band stay above it and the rest go below it, as in the body (p4d-07, 08:
+	 * 16pt down in the first of three lines, the first stays).  The band (the box 40pt down, 40 to 140) goes before the
+	 * first block whose line would meet it: the anchor's line (to 13.44) and the next (to 26.88) end above it, the
+	 * third (to 40.32) doesn't, so 140 - 26.88 before it.  Below every line (p4d-10; p4b-20), after the region's last:
+	 * the body below the band.  Before a block it can't estimate (a table), whatever is left of the band.
+	 */
+	@Test
+	public void aMode15HeadersBandGoesBeforeTheFirstLineItMeets() {
+		String three = tabBox("topAndBottom", "451.3", "t:40pt", "9 9 0 0").replace("<fo:block>after</fo:block>", LINE + LINE);
+		String out = withRegionShapes(true, regions(three, null), 15);
+		assertTrue(out, out.contains(LINE + band("113.12pt") + LINE));
+		assertTrue(out, boxOf(out).contains(" top=\"43.85pt\""));
+		// below the region's text: after it
+		String low = tabBox("topAndBottom", "451.3", "t:20pt", "9 9 0 0").replace("<fo:block>after</fo:block>", "");
+		String end = withRegionShapes(true, regions(low, null), 15);
+		assertTrue(end, end.contains(band("106.56pt") + "</fo:static-content>"));
+		// a table next: before it
+		String table = "<fo:table><fo:table-body><fo:table-row><fo:table-cell><fo:block>t</fo:block></fo:table-cell>"
+				+ "</fo:table-row></fo:table-body></fo:table>";
+		String tbl = withRegionShapes(true, regions(tabBox("topAndBottom", "451.3", "t:40pt", "9 9 0 0")
+				.replace("<fo:block>after</fo:block>", "<fo:block line-height=\"13.44pt\">" + table + "</fo:block>"), null), 15);
+		assertTrue(tbl, tbl.contains(band("126.56pt") + "<fo:block line-height=\"13.44pt\"><fo:table>"));
+	}
+
+	/** Where the band begins within a later line of a paragraph of several, docx4j can't split the paragraph: the band
+	 *  at its top, shorter by the lines above it, which go below it instead (anchorImage's rule in the body).  A box
+	 *  above the page stays there (p4c-07, p4d-06: Word's at -25), the lines below its foot. */
+	@Test
+	public void aMode15HeadersBandInALongParagraphIsAtItsTop() {
+		StringBuilder x = new StringBuilder();
+		for (int i = 0; i < 200; i++) x.append('x'); // 200 characters at 5.5pt: 3 lines of 451.3
+		String out = withRegionShapes(true, regions(tabBox("topAndBottom", "451.3", "t:16pt", "9 9 0 0")
+				.replace(">anchor<", ">" + x + "<"), null), 15);
+		assertTrue(out, out.indexOf(band("102.56pt")) > 0 && out.indexOf(band("102.56pt")) < out.indexOf(">xxx"));
+		String above = withRegionShapes(true, regions(tabBox("topAndBottom", "451.3", "t:-25pt", "9 9 0 0"), null), 15);
+		assertTrue(above, boxOf(above).contains(" top=\"-21.15pt\""));
+		assertTrue(above, boxOf(above).contains("absolute-position=\"absolute\""));
+		assertTrue(above, above.indexOf(band("75pt")) > 0 && above.indexOf(band("75pt")) < above.indexOf(">anchor<"));
+	}
+
+	/** From mode 15: a narrow box wrapped top and bottom reserves its band as a wide one (p4d-05); square, narrow enough
+	 *  for text beside it, it takes no room, as before (Word runs the header's text beside it, p4d-03, 04); square across
+	 *  the column as top and bottom (p4d-01, 02).  A group, written as one not wrapped, by its hint (p4d-13).  Its
+	 *  distances grow the band (p4d-11, 12).  One taller than the page's body is as before.  Mode 14 is mode 12's
+	 *  (p4d-15): marked, no band. */
+	@Test
+	public void aMode15HeadersBandByWrapAndWidth() {
+		String narrow = withRegionShapes(true, regions(tabBox("topAndBottom", "144", "t:0pt", "9 9 0 0"), null), 15);
+		assertTrue(narrow, narrow.contains(band("100pt")));
+		String square = withRegionShapes(true, regions(tabBox("square", "144", "t:0pt", "9 9 0 0"), null), 15);
+		assertFalse(square, square.contains(band("100pt")));
+		assertFalse(square, square.contains("fox:wrap"));
+		String wide = withRegionShapes(true, regions(tabBox("square", "451.3", "t:0pt", "9 9 0 0"), null), 15);
+		assertTrue(wide, wide.contains(band("100pt")));
+		String group = withRegionShapes(true, regions(tabBox("none", "451.3", "t:0pt", "9 9 0 12")
+				.replace("docx4j-anchor=\"none\"", "docx4j-anchor=\"none\" docx4j-anchor-region-wrap=\"topAndBottom\""), null), 15);
+		assertTrue(group, group.contains(band("112pt")));
+		// taller than the page's body (697.9): as before (corpus 12502's page-sized picture)
+		String tall = withRegionShapes(true, regions(tabBox("topAndBottom", "451.3", "t:0pt", "9 9 0 0")
+				.replace("docx4j-anchor-h=\"100pt\"", "docx4j-anchor-h=\"700pt\""), null), 15);
+		assertFalse(tall, tall.contains(band("700pt")));
+		assertTrue(tall, tall.contains("height=\"700pt\"")); // the reservation of 17.1.0, in the box's holder
+		String mode14 = withRegionShapes(true, regions(tabBox("topAndBottom", "451.3", "t:0pt", "9 9 0 0"), null), 14);
+		assertTrue(mode14, mode14.contains("fox:wrap=\"top-and-bottom\""));
+		assertFalse(mode14, mode14.contains(band("100pt")));
+	}
+
+	/** From mode 15, as before: a shape not wrapped; one relative to the page (unmeasured); one in a header table's
+	 *  cell; one in a static content other than the header or footer.  The distance above counts: a box 20pt down with
+	 *  12pt above meets the first line, so its band (120) is at the paragraph's top; without it, after the line. */
+	@Test
+	public void aMode15HeadersBandIsNotFor() {
+		String none = withRegionShapes(true, regions(tabBox("none", "451.3", "t:0pt", "9 9 0 0"), null), 15);
+		assertFalse(none, none.contains(band("100pt")));
+		String page = withRegionShapes(true, regions(tabBox("topAndBottom", "451.3", "page:40pt", "9 9 0 0"), null), 15);
+		assertFalse("no band at all: " + page, page.contains("<fo:block font-size=\"0.1pt\" line-height=\"0pt\"/></fo:block-container>"));
+		String table = "<fo:table><fo:table-body><fo:table-row><fo:table-cell><fo:block>t</fo:block></fo:table-cell>"
+				+ "</fo:table-row></fo:table-body></fo:table>";
+		String cell = withRegionShapes(true, regions(table.replace("<fo:block>t</fo:block>",
+				tabBox("topAndBottom", "451.3", "t:0pt", "9 9 0 0")), null), 15);
+		assertFalse(cell, cell.contains(band("100pt")));
+		String separator = withRegionShapes(true, regions(tabBox("topAndBottom", "451.3", "t:0pt", "9 9 0 0"), null)
+				.replace("xsl-region-before", "xsl-footnote-separator"), 15);
+		assertFalse(separator, separator.contains(band("100pt")));
+		String above = withRegionShapes(true, regions(tabBox("topAndBottom", "451.3", "t:20pt", "9 9 12 0"), null), 15);
+		assertTrue(above, above.indexOf(band("120pt")) > 0 && above.indexOf(band("120pt")) < above.indexOf(">anchor<"));
+		String without = withRegionShapes(true, regions(tabBox("topAndBottom", "451.3", "t:20pt", "9 9 0 0"), null), 15);
+		assertTrue(without, without.contains(band("106.56pt") + "<fo:block>after</fo:block>"));
+	}
+
+	/** From mode 15 a footer's box isn't moved up onto the page nor marked: its band reserved in the footer's flow, the
+	 *  footer growing up (p4d-16, 17, 18). */
+	@Test
+	public void aMode15FootersBoxIsInTheFootersFlow() {
+		String out = withRegionShapes(true, regions(null, tabBox("topAndBottom", "451.3", "t:0pt", "9 9 12 0")), 15);
+		assertFalse(out, out.contains("fox:wrap"));
+		assertTrue(out, boxOf(out).contains("absolute-position=\"absolute\""));
+		assertTrue(out, boxOf(out).contains(" top=\"3.85pt\""));
+		assertTrue(out, out.indexOf(band("100pt")) > 0 && out.indexOf(band("100pt")) < out.indexOf(">anchor<"));
+	}
+
+	/** A mode 15 header's DrawingML picture or shape (anchorImage): positioned at its offset, its band (with distB)
+	 *  reserved before the paragraph's text (p4d-01, 12, 14); a narrow square one as before, taking no room. */
+	@Test
+	public void aMode15HeadersPictureReservesItsBand() {
+		String pic = anchored("topAndBottom", "0", "p:0", "").replace("docx4j-anchor-dist=\"9 9 0 0\"", "docx4j-anchor-dist=\"9 9 0 12\"");
+		String out = WordLayoutFixups.apply(regions(pic, null), 15);
+		assertTrue(out, out.contains("absolute-position=\"absolute\""));
+		assertTrue(out, out.indexOf(band("97.04pt")) > 0 && out.indexOf(band("97.04pt")) < out.indexOf(">text<"));
+		String narrow = WordLayoutFixups.apply(regions(anchored("square", "0", "p:0", ""), null), 15);
+		assertFalse(narrow, narrow.contains(band("85.04pt")));
 	}
 
 	/**

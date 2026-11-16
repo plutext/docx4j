@@ -1250,9 +1250,8 @@ public final class WordLayoutFixups {
 	 *
 	 * <p>Not: a shape in a table cell (Word doesn't move the body for a box in a header table's cell, p4b-18 and 19;
 	 * the renderer wouldn't count it), one positioned relative to the margin (the renderer moves it with the text's
-	 * edge, fop/CR-045, and wouldn't count it; Word's isn't measured), or one in a header from mode 15, where Word
-	 * moves the header's text below a top and bottom box as in the body (p4a-51, p4b-21), which docx4j's reservation
-	 * comes near.  A footer's shape from mode 15 isn't measured; it is taken as mode 12's.</p>
+	 * edge, fop/CR-045, and wouldn't count it; Word's isn't measured), or one in a header or footer from mode 15, where
+	 * Word lays the region's text round it as the body's ({@link #regionBand}; CR-086 phase 4c).</p>
 	 *
 	 * @param wrap Word's wrap: "topAndBottom" or "square" (square, tight and through); anything else is not wrapped
 	 * @param off the shape's top: on the page where pageY, else from its paragraph's top
@@ -1271,7 +1270,7 @@ public final class WordLayoutFixups {
 		if (!header && !flow.startsWith("xsl-region-after")) return null;
 		if (ancestorCell(para) != null || ancestorCell(shape) != null) return null; // (a picture is out of the tree by now)
 		if (pageY && shape.getAttribute(HINT_ANCHOR_MARGIN_Y).trim().length() > 0) return null;
-		if (header && compatibilityMode >= 15) return null;
+		if (compatibilityMode >= 15) return null; // regionBand
 		Element rb = regionBody(para);
 		if (rb == null || !(rb.getParentNode() instanceof Element)) return null;
 		Element spm = (Element) rb.getParentNode();
@@ -1346,6 +1345,118 @@ public final class WordLayoutFixups {
 			}
 			sum += blockHeightPt(e);
 		}
+		return sum;
+	}
+
+	/** Where {@link #regionBand} reserves a band: at the anchor paragraph's top ({@code before} null and not
+	 *  {@code atEnd}), before a block after it, or after the region's last.  @since 17.3.7 */
+	static final class RegionBand {
+		final Element before;
+		final boolean atEnd;
+		final double height;
+		RegionBand(Element before, boolean atEnd, double height) {
+			this.before = before;
+			this.atEnd = atEnd;
+			this.height = height;
+		}
+		void reserve(Document doc, Element para) {
+			if (height <= 0) return;
+			Element space = emptyBox(doc, -1, height);
+			if (before != null) before.getParentNode().insertBefore(space, before);
+			else if (atEnd) para.getParentNode().appendChild(space);
+			else insertAnchorWrapper(para, space);
+		}
+	}
+
+	/**
+	 * A header's or footer's shape from mode 15 that Word wraps top and bottom, or square too wide for text beside it:
+	 * Word lays the region's own text round it as the body's (findings 13.1): every line that meets its band (the shape
+	 * grown by its distances above and below) goes below it, the lines before it stay, and the region is as tall as
+	 * that makes it (CR-086 phase 4c, round cr086-phase4c, findings 17).  Measured, all mode 15: a box at its
+	 * paragraph's top takes that paragraph's line below it and the next paragraph's (p4a-51, p4b-21, p4d-01, 02, 05,
+	 * 09: square as top and bottom, a narrow box as a wide one, VML, DrawingML, a group and a picture alike, p4d-13,
+	 * 14); 16pt down, the line before stays and the next two go below it (p4d-07, 08); a band below the region's last
+	 * line leaves its text and puts the body below the band (p4d-10; p4b-20, a box 44.6pt down: the next paragraph's
+	 * line stays above it); a shape above the page isn't moved onto it, the lines going below its foot (p4c-07,
+	 * p4d-06); the distances grow the band (p4d-11, 12).  A footer's is the same, the footer growing up, its shape
+	 * not moved up onto the page (p4d-16, 17, 18).  Mode 14 is mode 12's (p4d-15).
+	 *
+	 * <p>So the shape is positioned at its offset, not floored at 0, and its band reserved in the region's flow before
+	 * the first line it meets: at the anchor paragraph's top where its first line meets the band; else before the
+	 * first block after it whose line would, the blocks before it estimated a line each at their pitch (the anchor
+	 * paragraph its estimated lines); after the region's last where none does.  Where the band begins within a later
+	 * line of the anchor paragraph, the reservation at its top is shorter by the lines above the band, which go below it
+	 * instead (anchorImage's rule in the body).  The region's extent, measured by the renderer or by the pre-pass (which
+	 * keeps such drawings in mode 15, FOPAreaTreeHelper), counts it, so the body starts below it.  Not: a shape in a
+	 * table cell, one relative to the page or the margin (unmeasured), a square one narrow enough for text beside it
+	 * (Word runs the region's text and the body's beside it, p4d-03, 04; docx4j's take no room, as before), one whose
+	 * band is taller than the page's body (unmeasured; as the body's).</p>
+	 *
+	 * @param wrap Word's wrap: "topAndBottom" or "square" (square, tight and through)
+	 * @param narrow whether the shape is narrow enough for text beside it
+	 * @param off the shape's top from its paragraph's top
+	 * @param before its band above it
+	 * @param after its band below it
+	 * @param col the column's width, for the anchor paragraph's lines
+	 * @return where to reserve the band, or null where the shape is placed as before
+	 * @since 17.3.7
+	 */
+	static RegionBand regionBand(Element para, Element shape, String wrap, boolean narrow, boolean pageY, double off,
+			double h, double before, double after, double col, int compatibilityMode) {
+		if (compatibilityMode < 15 || pageY) return null;
+		boolean square = "square".equals(wrap);
+		if (!"topAndBottom".equals(wrap) && !square) return null;
+		if (square && narrow) return null;
+		String flow = staticContentFlowName(para);
+		if (flow == null || !(flow.startsWith("xsl-region-before") || flow.startsWith("xsl-region-after"))) return null;
+		if (ancestorCell(para) != null || (shape != null && ancestorCell(shape) != null)) return null;
+		double top = off - before, foot = off + h + after;
+		/* One taller than the page's body is placed as before, as the body's is (anchorImage): corpus 12502's
+		 * first-page header holds a page-sized picture (mode 15, behind the text, wrapped tight), which Word draws
+		 * behind its cover, where reserving it left the body no height.  Word's isn't measured.  */
+		double body = bodyHeightPt(para);
+		if (body > 0 && foot > body) return null;
+		double pitch = linePitchPt(para);
+		int above = pitch > 0 ? (int) Math.floor((top + 0.01) / pitch) : 0;
+		if (above <= 0) return new RegionBand(null, false, Math.max(0, foot));
+		int lines = estimatedLines(para, shape, col);
+		if (above < lines) return new RegionBand(null, false, Math.max(0, foot - above * pitch));
+		double used = lines * pitch + lengthPt(para.getAttribute("space-after"));
+		for (Node n = para.getNextSibling(); n != null; n = n.getNextSibling()) {
+			if (!(n instanceof Element)) continue;
+			Element e = (Element) n;
+			if (takesNoSpace(e)) continue;
+			double p = linePitchPt(e);
+			if (!isFo(e, "block") || p <= 0 || e.getElementsByTagNameNS(FO_NS, "table").getLength() > 0
+					|| e.getElementsByTagNameNS(FO_NS, "list-block").getLength() > 0) {
+				return new RegionBand(e, false, Math.max(0, foot - used)); // not estimated: below the band
+			}
+			double next = used + lengthPt(e.getAttribute("space-before")) + estimatedLines(e, null, col) * p;
+			if (next > top + 0.01) return new RegionBand(e, false, Math.max(0, foot - used));
+			used = next + lengthPt(e.getAttribute("space-after"));
+		}
+		return new RegionBand(null, true, Math.max(0, foot - used));
+	}
+
+	/** A block's lines, estimated from its text (a character half its font's size wide) and the column; at least 1;
+	 *  1 where the column isn't known.  What {@code exclude} holds (the shape's own text) isn't counted.  */
+	private static int estimatedLines(Element block, Element exclude, double col) {
+		if (col <= 0) return 1;
+		double size = lengthPt(block.getAttribute("font-size"));
+		if (size <= 0) size = 11;
+		int chars = textLength(block, exclude);
+		return Math.max(1, (int) Math.ceil(chars * size * 0.5 / col));
+	}
+
+	private static int textLength(Node n, Element exclude) {
+		if (n == exclude) return 0;
+		if (n instanceof org.w3c.dom.Text) return ((org.w3c.dom.Text) n).getData().trim().length();
+		if (n instanceof Element && isFo((Element) n, "block-container")
+				&& ((Element) n).getAttribute("absolute-position").length() > 0) {
+			return 0; // a positioned shape's text
+		}
+		int sum = 0;
+		for (Node c = n.getFirstChild(); c != null; c = c.getNextSibling()) sum += textLength(c, exclude);
 		return sum;
 	}
 
@@ -2162,6 +2273,15 @@ public final class WordLayoutFixups {
 					"square".equals(kind) ? (g.getAttribute(HINT_ANCHOR_SIDES).length() > 0 ? g.getAttribute(HINT_ANCHOR_SIDES) : "both") : "",
 					distT, distB, distL, distR);
 			insertAnchorWrapper(para, positioned);
+			return;
+		}
+		/* From mode 15: positioned at its offset, its band reserved in the region's flow (regionBand; CR-086 phase 4c) */
+		RegionBand band15 = inCell == null
+				? regionBand(para, null, kind, col > 0 && w < 0.6 * col, pageY, off, h, distT, distB, col, compatibilityMode)
+				: null;
+		if (band15 != null) {
+			insertAnchorWrapper(para, positioned(doc, holder, x, off, w, h, false, ml));
+			band15.reserve(doc, para);
 			return;
 		}
 		if (pageY) kind = "none"; // FOP cannot wrap text around a page-positioned object
@@ -4053,6 +4173,7 @@ public final class WordLayoutFixups {
 		 * the body kept clear of its band (regionPlace; CR-086 phase 4b).  A group comes as one not wrapped, its wrap in
 		 * a hint of its own (FOShapes).  */
 		RegionPlace region = null;
+		RegionBand regionBand = null; // from mode 15 (CR-086 phase 4c)
 		double[] regionDist = null; // before, after, start, end
 		String regionSides = "";
 		if (inCell == null) {
@@ -4079,6 +4200,11 @@ public final class WordLayoutFixups {
 				regionWrap = "topAndBottom".equals(regionWrap) ? "top-and-bottom" : "square";
 				regionSides = "square".equals(regionWrap) ? (regionSides.length() > 0 ? regionSides : "both") : "";
 				box.setAttribute(HINT_ANCHOR_REGION_WRAP, regionWrap);
+			} else {
+				/* From mode 15 positioned at its offset, its band reserved in the region's flow (regionBand) */
+				regionBand = regionBand(para, box, regionWrap, col > 0 && w < 0.6 * col, pageY, off, h,
+						regionDist[0], regionDist[1], col, compatibilityMode);
+				if (regionBand != null) kind = "none";
 			}
 		}
 
@@ -4248,6 +4374,7 @@ public final class WordLayoutFixups {
 		wrapper.appendChild(box);
 		if (inCell != null) insertAtCellTop(cell, wrapper);
 		else insertAnchorWrapper(para, wrapper);
+		if (regionBand != null) regionBand.reserve(doc, para);
 		/* A box goes with its paragraph's first line; FOP may break between two block-level
 		 * children.  Probe vml-box-page-top's K9 (Word's goldens of 5 November 2026): the
 		 * paragraph over the page's foot, Word's box beside it on the next page, docx4j's

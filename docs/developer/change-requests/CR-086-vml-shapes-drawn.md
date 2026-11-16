@@ -5,7 +5,7 @@ Copyright 2026, Plutext Pty Ltd. / This file is part of docx4j.
 Status: ACCEPTED 2026-11-16 (Jason: "CR-086 (VML) D1 to D12 As recommended"): D1 to D12 as recommended (§8); D13 (phase
 1's finding) decided as recommended 2026-11-16 (Jason: "D13 as recommended"). Phase 0 done 2026-11-16 (the survey's VML pass (c) in for 92% of the catalogue); phase 1 done
 2026-11-16; phase 2 done 2026-11-16; phase 3 done 2026-11-16; phase 4 done 2026-11-16; phase 4a done 2026-11-16 (top and bottom in the body); phase 4b done 2026-11-17 (headers and footers, on fop/CR-048);
-phase 4c (a mode 15 header's wrapped shape) proposed 2026-11-17; phase 5 (HTML) done 2026-11-16.
+phase 4c (a mode 15 header's or footer's wrapped shape) done 2026-11-17; phase 5 (HTML) done 2026-11-16.
 Proposed 2026-11-16, drafted on Jason's word ("draft the VML CR"). It is the "later CR" that CR-080 D6 called
 for (decided 2026-11-10: "a later CR, once the load survey's counts (queued) are in"); the counts are in (§4). Read
 against docx4j 4a1d3cc04 (VERSION_17_3_7), the load survey of 2026-11-11 (3,242,806 documents) and the specifications
@@ -695,7 +695,7 @@ oracle.
     11), or stops above a footer's (7f53feb6, a footer picture 21.5 pt into the body: 77 to 79 pages, Word's saved
     count, 1, stale), or no longer goes below the header's text that Word leaves under the picture (7f67d106, -13.8).
     No character lost but the headers and footers of the pages gone; 1 PDF missing on one side (7f1c1ed9).
-- **Phase 4c, a mode 15 header's wrapped shape** (Jason, 2026-11-17: "we will need the mode-15 case rule soon").
+- **Phase 4c, a mode 15 header's (or footer's) wrapped shape** (Jason, 2026-11-17: "we will need the mode-15 case rule soon").
   - Word (findings 16.3, p4c-07; 13.4, p4a-51; 15, p4b-20, 21): from mode 15 a header's shape wrapped top and bottom
     moves the header's own text below its band, as in the body (13.1), and the body below that text; the shape is not
     moved onto the page (p4c-07: at -25 to 85, the header's text at 113.05, the body's first line at 126.52). Phase 4b
@@ -708,6 +708,62 @@ oracle.
   - The likely build: the body's rule (`anchorTextBox`, `anchorImage`) applied in the region's flow, the band reserved at
     the paragraph where it begins within the first line, its offset kept (not floored at 0), and phase 4b's mark where
     the band still reaches the body's edge.
+  - **Round cr086-phase4c** (2026-11-17, Jason: "start CR-086 phase 4c"; findings section 17): 18 probes, mode 15
+    unless stated. What it found:
+    - The header's lines that meet the shape's band go below it and the lines before it stay, as in the body: 16 pt
+      down in the first of three lines, the first line stays above it (p4d-07, 08).
+    - Square across the column is as top and bottom (p4d-01, 02); so is a narrow box top and bottom (p4d-05). A
+      narrow box wrapped square has the header's text and the body's first line run beside it (p4d-03, 04).
+    - A group and a picture are as a shape (p4d-13, 14); the distances grow the band (p4d-11, 12).
+    - A shape above the page isn't moved onto it, the lines going below its foot (p4d-06, the VML twin of p4c-07).
+    - A band below the header's last line leaves that line and bounds the body (p4d-10).
+    - A footer's is the same, the footer growing up, its shape not moved up onto the page (p4d-16, 17, 18).
+    - Mode 14 is mode 12's (p4d-15).
+  - **As built** (2026-11-17): `WordLayoutFixups.regionBand`. From mode 15, a header's or footer's shape wrapped top
+    and bottom, or square at least 0.6 of the column wide, relative to its paragraph, is positioned at its offset (not
+    floored at 0, nor moved onto the page) and its band (the shape grown by its distances above and below) reserved in
+    the region's flow before the first line it meets: at the anchor paragraph's top where its first line meets it;
+    else before the first block after it whose line would, the blocks before it estimated a line each at their pitch
+    (the anchor paragraph's lines estimated from its text); after the region's last where none does. Where the band
+    begins in a later line of the anchor paragraph, the reservation at its top is shorter by the lines above it (the
+    body's rule without the fork's obstacles, `anchorImage`). Both paths: `anchorTextBox` (VML and DrawingML text
+    boxes, a VML group by its hint) and `anchorImage` (DrawingML pictures and shapes). `regionPlace` now leaves a
+    footer's from mode 15 to it too (phase 4b had taken a mode 15 footer as mode 12's, unmeasured: it is not). Not:
+    a narrow square shape (no room, as before: a departure, Word runs the text beside it); a shape in a table cell,
+    or relative to the page or the margin (unmeasured); a band taller than the page's body (as before: corpus 12502's
+    page-sized first-page picture, mode 15, behind the text and wrapped tight, which reserving would leave no body).
+    The region's extent counts the reservation by either route: the renderer's measure, and Apache FOP's pre-pass,
+    whose copy (`FOPAreaTreeHelper.dropFloatingDrawingsFromHeadersFooters`) now keeps, from mode 15, a DrawingML
+    drawing the fixups reserve. No renderer change. Departure: the line under a shape whose paragraph holds only the
+    shape is Word's 14.5 (DrawingML) or 15.5 pt (VML) high, docx4j's its pitch (13.44 here), so the header's text
+    after it is 1 to 2 pt high (as phase 4a's VML reservation was).
+    Phase 4b's mark isn't needed: the band is in the region, so the region's extent reaches its foot (p4d-10).
+    Tests: export-fo-tests `WordLayoutFixupsTest` (three of phase 4a's and 4b's tests that held mode 15 as before now
+    hold the measured rule; +6: the band before the first line it meets, after the last, before a table; in a long
+    paragraph at its top, shortened; a shape above the page kept there; by wrap and width, a group's hint, distances,
+    one taller than the body, mode 14 as 12; a footer's; a picture's; not for a shape not wrapped, page-relative, in a
+    cell, in another static content, the distance above), `RegionWrappedShapesFoTest` +3 (both routes, with and without
+    the renderer's hook: a VML box, a group and a DrawingML shape in a header; a footer's box; the pre-pass's copy
+    keeping a mode 15 drawing, not a narrow square, a page-relative or a taller one, nor one below mode 15),
+    `MeasuredRegionExtentsTest` (corpus 17's rule held in its mode, 14; +1 for mode 15). Suites: export-fo 111,
+    export-fo-tests 1,046; no failures. Mutants: 26, all killed (six after a test each: page-relative, not wrapped,
+    another static content, a cell, the distance above; the two guards').
+    Round cr086-phase4c's probes on r92 (findings 17.4): within 2 pt of Word's but p4d-03, 04 (the departure), where
+    b523 had been 13 to 45 pt out (p4d-06: the body 23.5 pt low; 07, 08: 13.6 low; 01, 13, 14: 45 to 46 high, 12: 57;
+    16, 17: the box moved up off Word's place, 4 lines more on the page), by both routes.
+    Fidelity gate b524 (97a318f39 plus this, r92) against b523: 0 movers, every event count equal (the corpora's mode 15
+    header shapes: 12502's, page-sized, as before by the guard). The load survey's 239 mode 15 documents of phase 4b's
+    sample (397 with header or footer shapes wrapped), b523 and b524: 237 converted both sides, 200 identical, 37
+    moved, each a letterhead or footer picture, banner or box wrapped top and bottom or square across the column (most
+    above their paragraphs, which phase 4b had left at the margin), the region's text and the body below its band. 4
+    changed their page count: 2 to Word's saved count (7f01baa7 1 to 2, 7fa5ae77 2 to 3), 2 away from it, both then
+    sent through Word (round cr086-phase4c-survey, Jason 2026-11-17: survey documents may go to the bridge, never into
+    the repository; 00923d9b's OLE seal as a plain picture of the same shape, which docx4j lays out word for word as the
+    original). 00923d9b, a form whose 64.8 pt seal takes the header's text below it: Word's PDF has 20 pages, as
+    docx4j now has (16 before; the saved count, 17, is stale), its header's text at 134.34 for docx4j's 135.31 (70.51
+    before). 008304ae: Word's body begins at 125.69, docx4j's now 126.03 (113.14 before); its second page is another
+    cause, a table header cell's last characters broken onto a line of their own in docx4j, which the header's
+    12.6 pt had hidden. No character lost but the headers and footers of the pages moved.
 - **Phase 5, HTML** (D7).
   - A VML shape in its line as a DrawingML shape is (CR-080 phase 5); a VML text box's text over its drawing, in the
     `span` form `HtmlShapes.phrasing` writes, by both routes; nothing from a header or footer where it would repeat on

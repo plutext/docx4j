@@ -1,0 +1,19 @@
+set	file	probe	mode	where	note
+cr086-phase4c	p4d-01	p4d-01	15	header	mode 15; header: a DrawingML shape 451.3 x 54 square at its paragraph, then Header text
+cr086-phase4c	p4d-02	p4d-02	15	header	mode 15; header: a VML text box 451.3 x 54 square at its paragraph, then Header text
+cr086-phase4c	p4d-03	p4d-03	15	header	mode 15; header: a VML text box 144 x 54 square at its paragraph, then Header text
+cr086-phase4c	p4d-04	p4d-04	15	header	mode 15; header: a DrawingML shape 144 x 54 square at its paragraph, then Header text
+cr086-phase4c	p4d-05	p4d-05	15	header	mode 15; header: a VML text box 144 x 54 top and bottom at its paragraph, then Header text
+cr086-phase4c	p4d-06	p4d-06	15	header	mode 15; header distance 0; header: a VML text box 451.3 x 110 top and bottom, 25 pt above its paragraph
+cr086-phase4c	p4d-07	p4d-07	15	header	mode 15; header of three lines, a DrawingML shape 451.3 x 54 top and bottom 16 pt down in the first
+cr086-phase4c	p4d-08	p4d-08	15	header	mode 15; header of three lines, a VML text box 451.3 x 54 top and bottom 16 pt down in the first
+cr086-phase4c	p4d-09	p4d-09	15	header	mode 15; header: Header then a VML text box 451.3 x 54 top and bottom in one paragraph, then Header text
+cr086-phase4c	p4d-10	p4d-10	15	header	mode 15; header: one paragraph Header text, a DrawingML shape 451.3 x 54 top and bottom 20 pt down
+cr086-phase4c	p4d-11	p4d-11	15	header	mode 15; header: a VML text box 451.3 x 54 top and bottom, 12 pt wrap distance below
+cr086-phase4c	p4d-12	p4d-12	15	header	mode 15; header: a DrawingML shape 451.3 x 54 top and bottom, distB 12 pt
+cr086-phase4c	p4d-13	p4d-13	15	header	mode 15; header: a VML group 451.3 x 54 top and bottom at its paragraph, then Header text
+cr086-phase4c	p4d-14	p4d-14	15	header	mode 15; header: a DrawingML picture 451.3 x 54 top and bottom at its paragraph, then Header text
+cr086-phase4c	p4d-15	p4d-15	14	header	mode 14; header: a VML text box 451.3 x 54 top and bottom at its paragraph, then Header text
+cr086-phase4c	p4d-16	p4d-16	15	footer	mode 15; footer: a VML text box 451.3 x 200 top and bottom, its paragraph only the box
+cr086-phase4c	p4d-17	p4d-17	15	footer	mode 15; footer: a DrawingML shape 451.3 x 200 top and bottom, its paragraph only the shape
+cr086-phase4c	p4d-18	p4d-18	15	footer	mode 15; footer: Footer text holding a VML text box 451.3 x 54 top and bottom, then Footer line two

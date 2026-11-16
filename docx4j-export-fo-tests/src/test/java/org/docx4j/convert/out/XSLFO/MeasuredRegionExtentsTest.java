@@ -241,8 +241,15 @@ public class MeasuredRegionExtentsTest extends AbstractXSLFOTest {
 	}
 
 	/** A header whose one paragraph holds this paragraph content. */
+	/** In corpus document 17's mode, 14: from mode 15 Word lays the header's text round a wrapped picture
+	 *  (WordLayoutFixups.regionBand, CR-086 phase 4c). */
 	private static WordprocessingMLPackage headerPkg(String paragraphContent) throws Exception {
+		return headerPkg(paragraphContent, 14);
+	}
+
+	private static WordprocessingMLPackage headerPkg(String paragraphContent, int mode) throws Exception {
 		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		pkg.getMainDocumentPart().getDocumentSettingsPart(true).setCompatibilityMode(mode);
 		HeaderPart hp = new HeaderPart(new PartName("/word/header1.xml"));
 		hp.setPackage(pkg);
 		String hdrRel = pkg.getMainDocumentPart().addTargetPart(hp).getId();
@@ -293,6 +300,23 @@ public class MeasuredRegionExtentsTest extends AbstractXSLFOTest {
 	public void anAnchorOnlyHeaderPictureTakesNoSpace() throws Exception {
 		checkAnchorOnly(Docx4J.FLAG_NONE);
 		checkAnchorOnly(Docx4J.FLAG_EXPORT_PREFER_XSL);
+	}
+
+	/** From mode 15 Word moves the header's text below a wrapped picture and the region grows by it, as in the body
+	 *  (CR-086 phase 4c, round cr086-phase4c: p4d-14): the picture positioned, its band reserved in the header, which
+	 *  is asked to be measured.  */
+	@Test
+	public void aMode15AnchorOnlyHeaderPictureReservesItsBand() throws Exception {
+		Docx4jProperties.setProperty(PROPERTY, "true");
+		for (int flags : new int[] { Docx4J.FLAG_NONE, Docx4J.FLAG_EXPORT_PREFER_XSL }) {
+			org.w3c.dom.Document doc = fo(headerPkg(anchoredPicture("RELID", "<wp:wrapTopAndBottom/>"), 15), flags);
+			List<Element> containers = headerContainers(doc);
+			assertEquals("the zero-height container, the positioned one in it, and the band", 3, containers.size());
+			assertEquals("0pt", containers.get(0).getAttribute("height"));
+			assertEquals("absolute", containers.get(1).getAttribute("absolute-position"));
+			assertTrue(containers.get(2).getAttribute("height"), pt(containers.get(2).getAttribute("height")) > 70f);
+			assertTrue("the header asked to be measured", measured(child(master(doc, "s1-default"), "region-before")));
+		}
 	}
 
 	/** Beside text in its paragraph the picture keeps its height: the pre-pass measures it there
