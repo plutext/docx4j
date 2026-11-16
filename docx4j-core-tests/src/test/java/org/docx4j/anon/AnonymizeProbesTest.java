@@ -896,4 +896,46 @@ public class AnonymizeProbesTest {
 		assertTrue(all, all.contains(">XE<") || all.contains("> XE <"));
 	}
 
+	/**
+	 * A section's header and footer survive: their references stay, resolving to the scrubbed parts. The settings'
+	 * relationship rule had removed every CTRel, header and footer references with them, so an anonymised document had
+	 * no header or footer on any page (docx4j-ts-editor, 2026-11-17).
+	 */
+	@Test
+	public void headersAndFootersStayReferenced() throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		mdp(pkg).getContent().add(paragraph("Body text"));
+		org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart hp
+				= new org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart(new PartName("/word/header1.xml"));
+		org.docx4j.wml.Hdr hdr = F.createHdr();
+		hdr.getContent().add(paragraph("AcmeHeaderSecret"));
+		hp.setJaxbElement(hdr);
+		Relationship hr = mdp(pkg).addTargetPart(hp);
+		org.docx4j.openpackaging.parts.WordprocessingML.FooterPart fp
+				= new org.docx4j.openpackaging.parts.WordprocessingML.FooterPart(new PartName("/word/footer1.xml"));
+		org.docx4j.wml.Ftr ftr = F.createFtr();
+		ftr.getContent().add(paragraph("AcmeFooterSecret"));
+		fp.setJaxbElement(ftr);
+		Relationship fr = mdp(pkg).addTargetPart(fp);
+		org.docx4j.wml.SectPr sectPr = mdp(pkg).getJaxbElement().getBody().getSectPr();
+		org.docx4j.wml.HeaderReference href = F.createHeaderReference();
+		href.setId(hr.getId());
+		href.setType(org.docx4j.wml.HdrFtrRef.DEFAULT);
+		sectPr.getEGHdrFtrReferences().add(href);
+		org.docx4j.wml.FooterReference fref = F.createFooterReference();
+		fref.setId(fr.getId());
+		fref.setType(org.docx4j.wml.HdrFtrRef.DEFAULT);
+		sectPr.getEGHdrFtrReferences().add(fref);
+
+		AnonymizeResult r = new Anonymize(pkg).go();
+		assertClean(r);
+		assertGone(allXml(pkg), "AcmeHeaderSecret", "AcmeFooterSecret");
+		org.docx4j.wml.SectPr after = mdp(pkg).getJaxbElement().getBody().getSectPr();
+		assertEquals("both references kept", 2, after.getEGHdrFtrReferences().size());
+		for (org.docx4j.wml.CTRel ref : after.getEGHdrFtrReferences()) {
+			assertNotNull("resolves to a part: " + ref.getId(), mdp(pkg).getRelationshipsPart().getPart(ref.getId()));
+		}
+		assertFalse(r.getNotes().toString(), r.getNotes().toString().contains("settings relationship removed"));
+	}
+
 }

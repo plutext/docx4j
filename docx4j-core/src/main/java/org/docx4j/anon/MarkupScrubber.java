@@ -310,6 +310,11 @@ public class MarkupScrubber implements JaxbGraphWalker.Visitor {
 			notes.accept("w:docVars removed");
 			return Action.REMOVE;
 		}
+		/* A section's header and footer references are CTRels too, to parts this scrubs and keeps: removing them left
+		 * every header and footer orphaned, none on any page (docx4j-ts-editor, 2026-11-17).  @since 17.3.7 */
+		if (o instanceof org.docx4j.wml.HeaderReference || o instanceof org.docx4j.wml.FooterReference) {
+			return Action.CONTINUE;
+		}
 		if (o instanceof CTRel) {
 			// w:attachedTemplate, w:printerSettings, mail-merge sources: relationships to
 			// outside the package, or to a part STRICT removes

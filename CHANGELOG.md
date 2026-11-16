@@ -84,6 +84,7 @@ Changes in Version 17.3.7
 
 ### Anonymiser
 - A field instruction Word splits across runs (`w:instrText`) is scrubbed as one; an argument in a later run had been kept as if it were the field's keyword (an `XE` index entry's text survived).
+- A section's header and footer references are kept; every one had been removed, leaving the headers and footers unreferenced and no page with any.
 
 
 
