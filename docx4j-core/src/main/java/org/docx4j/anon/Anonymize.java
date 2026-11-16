@@ -346,6 +346,7 @@ public class Anonymize {
 			}
 			log.debug("Scrubbing " + p.getPartName().getName());
 			latinizer.latinText = null;
+			latinizer.startPart();
 			markupScrubber.setCurrentPart(p);
 			if (spreadsheetScrubber != null) spreadsheetScrubber.setCurrentPart(p);
 			new JaxbGraphWalker(composite).walk(contents);

@@ -868,4 +868,32 @@ public class AnonymizeProbesTest {
 		assertGone(allXml(pkg), "AcmeFallbackTitle");
 	}
 
+	/**
+	 * An XE field whose instruction Word split across two runs, a w:lastRenderedPageBreak between them (as in a
+	 * 250-page specification document, 2026-11-17): the entry's text in the second run is scrambled, and the
+	 * result verifies clean; a field in one run beside it is scrubbed as before.
+	 */
+	@Test
+	public void anInstructionSplitAcrossRunsIsScrubbed() throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		P p = F.createP();
+		p.getContent().add(run("Body text"));
+		p.getContent().add(fldCharRun(STFldCharType.BEGIN));
+		p.getContent().add(instrRun(" XE "));
+		R second = instrRun("\"Structures:CT_AcmeSecretEntry complex type\" ");
+		second.getContent().add(0, F.createRLastRenderedPageBreak(F.createRLastRenderedPageBreak()));
+		p.getContent().add(second);
+		p.getContent().add(fldCharRun(STFldCharType.END));
+		p.getContent().add(fldCharRun(STFldCharType.BEGIN));
+		p.getContent().add(instrRun(" XE \"Whole:AcmeOtherEntry\" "));
+		p.getContent().add(fldCharRun(STFldCharType.END));
+		mdp(pkg).getContent().add(p);
+
+		AnonymizeResult r = new Anonymize(pkg).go();
+		assertClean(r);
+		String all = allXml(pkg);
+		assertGone(all, "AcmeSecretEntry", "Structures", "complex type", "AcmeOtherEntry");
+		assertTrue(all, all.contains(">XE<") || all.contains("> XE <"));
+	}
+
 }

@@ -82,6 +82,9 @@ Changes in Version 17.3.7
 ### Text extraction
 - A numbered paragraph read without a numbering part in the package raises `part.absent` (REQ-801, WD 0.76).
 
+### Anonymiser
+- A field instruction Word splits across runs (`w:instrText`) is scrubbed as one; an argument in a later run had been kept as if it were the field's keyword (an `XE` index entry's text survived).
+
 
 
 Version 17.3.6

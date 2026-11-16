@@ -108,4 +108,28 @@ public class FieldInstructionsTest {
 		assertEquals(null, FieldInstructions.keyword("   "));
 	}
 
+
+	/**
+	 * Word may split an instruction across w:instrText runs: each later run continues the field, its first token an
+	 * argument, not a keyword (an XE entry's text in a run after " XE " survived the scrub; 2026-11-17).
+	 */
+	@Test
+	public void anInstructionSplitAcrossRunsIsScrubbedAsOne() {
+		FieldInstructions.Field xe = new FieldInstructions.Field();
+		assertEquals(" XE ", fi.scrub(" XE ", xe));
+		assertEquals("\"XXXXXXXXXX:XX_XXXXXXXXXXXXXXXXXX XXXXXXX XXXX\" ",
+				fi.scrub("\"Structures:CT_PositivePercentage complex type\" ", xe));
+		// a bookmark argument in the next run is still mapped
+		FieldInstructions.Field ref = new FieldInstructions.Field();
+		assertEquals(" REF ", fi.scrub(" REF ", ref));
+		assertEquals("bm_12 \\h ", fi.scrub("SecretClause \\h ", ref));
+		// a switch at a run's end: its picture, in the next run, is kept
+		FieldInstructions.Field fmt = new FieldInstructions.Field();
+		assertEquals(" MERGEFIELD XXXX \\* ", fi.scrub(" MERGEFIELD Name \\* ", fmt));
+		assertEquals("MERGEFORMAT ", fi.scrub("MERGEFORMAT ", fmt));
+		// a run of only spaces first: the keyword is the next run's
+		FieldInstructions.Field blank = new FieldInstructions.Field();
+		assertEquals(" ", fi.scrub(" ", blank));
+		assertEquals("XE \"XXXX\"", fi.scrub("XE \"Acme\"", blank));
+	}
 }

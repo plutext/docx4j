@@ -111,19 +111,43 @@ public class FieldInstructions {
 		return tokens.isEmpty() ? null : tokens.get(0).text.toUpperCase(Locale.ROOT);
 	}
 
+	/**
+	 * One complex field's instruction as far as it has been read: Word may split an instruction across several
+	 * {@code w:instrText} (here ` XE `, then a {@code w:lastRenderedPageBreak}, then the quoted entry), and only
+	 * the first holds the keyword.  Scrubbed one by one, a later one's first token was taken for a keyword and kept
+	 * (an index entry's text survived; 2026-11-17).  @since 17.3.7
+	 */
+	public static final class Field {
+		String keyword;          // upper-cased, null until the first token is read
+		String pendingSwitch;    // the switch whose argument the next token is
+		boolean firstArgSeen;
+	}
+
+	/** An instruction on its own: a {@code w:fldSimple}'s, or a complex field's held in one {@code w:instrText}. */
 	public String scrub(String instr) {
+		return scrub(instr, new Field());
+	}
+
+	/**
+	 * One {@code w:instrText} of a complex field, the field's state carried from its earlier ones: the keyword is the
+	 * field's first token, and every token after it, in this run or a later one, is treated as an argument or a
+	 * switch.  @since 17.3.7
+	 */
+	public String scrub(String instr, Field field) {
 		if (instr == null || instr.trim().isEmpty()) return instr;
 
 		List<Token> tokens = tokenize(instr);
 		if (tokens.isEmpty()) return instr;
 
-		String keyword = tokens.get(0).text.toUpperCase(Locale.ROOT);
+		boolean keywordHere = field.keyword == null;
+		if (keywordHere) field.keyword = tokens.get(0).text.toUpperCase(Locale.ROOT);
+		String keyword = field.keyword;
 		if (NO_ARGUMENT.contains(keyword)) return instr;
 
 		StringBuilder out = new StringBuilder();
 		int pos = 0;
-		String pendingSwitch = null; // the switch whose argument the next token is
-		boolean firstArgSeen = false;
+		String pendingSwitch = field.pendingSwitch;
+		boolean firstArgSeen = field.firstArgSeen;
 
 		for (int i = 0; i < tokens.size(); i++) {
 			Token t = tokens.get(i);
@@ -131,7 +155,7 @@ public class FieldInstructions {
 			pos = t.end;
 
 			String replacement;
-			if (i == 0) {
+			if (i == 0 && keywordHere) {
 				replacement = t.text; // the keyword
 			} else if (t.kind == Kind.SWITCH) {
 				out.append(t.text);
@@ -152,11 +176,13 @@ public class FieldInstructions {
 			} else {
 				replacement = scramble(t);
 			}
-			if (i > 0 && pendingSwitch == null) firstArgSeen = true;
+			if ((i > 0 || !keywordHere) && pendingSwitch == null) firstArgSeen = true;
 			pendingSwitch = null;
 			out.append(replacement);
 		}
 		out.append(instr, pos, instr.length());
+		field.pendingSwitch = pendingSwitch;
+		field.firstArgSeen = firstArgSeen;
 		return out.toString();
 	}
 

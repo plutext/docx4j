@@ -26,6 +26,8 @@ import org.docx4j.wml.CTPlaceholder;
 import org.docx4j.wml.CTSdtListItem;
 import org.docx4j.wml.CTSimpleField;
 import org.docx4j.wml.DelText;
+import org.docx4j.wml.FldChar;
+import org.docx4j.wml.STFldCharType;
 import org.docx4j.wml.Lvl;
 import org.docx4j.wml.P;
 import org.docx4j.wml.PPr;
@@ -115,6 +117,15 @@ public class ScrambleText implements JaxbGraphWalker.Visitor {
 
 	PPr ppr = null;
 	RPr rpr = null;
+
+	/** The complex fields open at this point of the walk, innermost last: each one's instruction is scrubbed as one,
+	 *  across its w:instrText (FieldInstructions.Field).  @since 17.3.7 */
+	private final java.util.ArrayDeque<FieldInstructions.Field> fields = new java.util.ArrayDeque<FieldInstructions.Field>();
+
+	/** A part's walk begins: no field is open (one a part leaves unclosed doesn't reach the next).  @since 17.3.7 */
+	void startPart() {
+		fields.clear();
+	}
 
 	/** digits are randomised in text, kept in instructions and names */
 	private boolean scrambleDigits = true;
@@ -303,6 +314,15 @@ public class ScrambleText implements JaxbGraphWalker.Visitor {
 			rpr = ((R) o).getRPr();
 			return Action.CONTINUE;
 		}
+		if (o instanceof FldChar) {
+			STFldCharType type = ((FldChar) o).getFldCharType();
+			if (type == STFldCharType.BEGIN) {
+				fields.push(new FieldInstructions.Field());
+			} else if (type == STFldCharType.END && !fields.isEmpty()) {
+				fields.pop();
+			}
+			return Action.CONTINUE;
+		}
 
 		// WML text
 		if (o instanceof Text) {
@@ -310,7 +330,9 @@ public class ScrambleText implements JaxbGraphWalker.Visitor {
 			if (wrapper != null
 					&& (wrapper.getName().getLocalPart().equals("instrText")
 							|| wrapper.getName().getLocalPart().equals("delInstrText"))) {
-				t.setValue(fieldInstructions.scrub(t.getValue()));
+				// an instruction outside any field's begin (a damaged field) is scrubbed on its own
+				t.setValue(fields.isEmpty() ? fieldInstructions.scrub(t.getValue())
+						: fieldInstructions.scrub(t.getValue(), fields.peek()));
 			} else {
 				t.setValue(inParagraph(t.getValue()));
 			}
