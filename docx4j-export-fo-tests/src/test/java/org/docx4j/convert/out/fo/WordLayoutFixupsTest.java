@@ -1775,6 +1775,20 @@ public class WordLayoutFixupsTest {
 		assertTrue(neg, neg.contains("docx4j:top-clamp=\"0pt\""));
 	}
 
+	/** allowOverlap="0" on its anchor is written on the band (fop/CR-050 section 16); nothing where it may overlap. */
+	@Test
+	public void aMarkedBandSaysWhereItsAnchorAllowsNoOverlap() {
+		WordLayoutOn.assume();
+		String out = withAnchoredBand(true, flow(anchored("topAndBottom", "0", "p:0", TOP_AND_BOTTOM + " docx4j-anchor-overlap=\"0\"")));
+		assertTrue(out, out.contains("docx4j:allow-overlap=\"0\""));
+		assertFalse("hint stripped", out.contains("docx4j-anchor-overlap"));
+		assertFalse(withAnchoredBand(true, flow(anchored("topAndBottom", "0", "p:0", TOP_AND_BOTTOM))).contains("allow-overlap"));
+		String page = withAnchoredBand(true, flow(anchored("topAndBottom", "0", "page:200", TOP_AND_BOTTOM + " docx4j-anchor-overlap=\"0\"")));
+		assertTrue("page-relative too: " + page, page.contains("docx4j:allow-overlap=\"0\""));
+		String off = withAnchoredBand(false, flow(anchored("topAndBottom", "0", "p:0", TOP_AND_BOTTOM + " docx4j-anchor-overlap=\"0\"")));
+		assertFalse("without the capability: " + off, off.contains("allow-overlap"));
+	}
+
 	/** Square on both sides, on line segments, is marked too, keeping its square wrap; one side only is not. */
 	@Test
 	public void aParagraphAnchoredSquarePictureOnBothSidesIsAMarkedBand() {
@@ -1833,6 +1847,10 @@ public class WordLayoutFixupsTest {
 		assertTrue("its effect top and bottom in the band", out.contains("fox:wrap-distances=\"23.85pt 0.15pt 0pt 0pt\""));
 		assertTrue(out, out.contains("docx4j:anchored-band=\"word\""));
 		assertTrue(out, out.contains("docx4j:top-clamp=\"20pt\""));
+		assertFalse(out, out.contains("allow-overlap"));
+		// allowOverlap="0" on its anchor is written on the box's band too
+		String no = withAnchoredBand(true, flow(box.replace("docx4j-anchor-dist=", "docx4j-anchor-overlap=\"0\" docx4j-anchor-dist=")));
+		assertTrue(no, no.contains("docx4j:allow-overlap=\"0\""));
 		// without the capability, in its first line it reserves its height as before (p4a-20)
 		assertFalse(withAnchoredBand(false, flow(box)).contains("fox:wrap"));
 	}

@@ -1120,11 +1120,14 @@ public final class WordLayoutFixups {
 	 *  wrap all the same, "topAndBottom" or "square", for {@link #regionPlace} (FOShapes; CR-086 phase 4b).
 	 *  @since 17.3.7 */
 	public static final String HINT_ANCHOR_REGION_WRAP = "docx4j-anchor-region-wrap";
+	/** "0" where a DrawingML anchor says allowOverlap="0" (WordXmlPictureE20.HINT_ANCHOR_OVERLAP), written on a marked
+	 *  band as {@code docx4j:allow-overlap="0"} (fop/CR-050).  @since 17.3.7 */
+	public static final String HINT_ANCHOR_OVERLAP = "docx4j-anchor-overlap";
 	private static final String[] ANCHOR_HINTS = { HINT_ANCHOR, HINT_ANCHOR_W, HINT_ANCHOR_H,
 			HINT_ANCHOR_X, HINT_ANCHOR_Y, "docx4j-anchor-dist", "docx4j-anchor-behind",
 			HINT_ANCHOR_COL, HINT_ANCHOR_ML, HINT_TEXTBOX_BESIDE, HINT_ANCHOR_CELL, HINT_ANCHOR_SIDES,
 			HINT_ANCHOR_CELL_FOOT, HINT_ANCHOR_HREF, HINT_ANCHOR_EFFECT, HINT_ANCHOR_WRAP, HINT_ANCHOR_MARGIN_Y,
-			HINT_ANCHOR_REGION_WRAP };
+			HINT_ANCHOR_REGION_WRAP, HINT_ANCHOR_OVERLAP };
 
 	/** Tests only: whether the renderer has {@link FopCapabilities.Capability#MARGIN_Y}, null to ask it.  @since 17.3.7 */
 	static Boolean marginYForTest;
@@ -2386,7 +2389,7 @@ public final class WordLayoutFixups {
 				Element marked = positioned(doc, holder, x, off, w, h, false, ml);
 				if (band) wrapAround(firstElementChild(marked), "top-and-bottom", "", distT, distB, 0, 0);
 				else wrapAround(firstElementChild(marked), "square", "both", distT, distB, distL, distR);
-				markAnchoredBand(doc, firstElementChild(marked), effectTop, true);
+				markAnchoredBand(doc, firstElementChild(marked), effectTop, true, noOverlap(g));
 				insertAnchorWrapper(para, marked);
 				return;
 			}
@@ -2511,7 +2514,7 @@ public final class WordLayoutFixups {
 						g.getAttribute(HINT_ANCHOR_SIDES), distT, distB, distL, distR);
 				// top and bottom: the lines its band meets below it, those before its anchor too (fop/CR-050; an04)
 				if ("topAndBottom".equals(wrapKind) && anchoredBand() && !inListItem(para)) {
-					markAnchoredBand(doc, firstElementChild(wrapper), 0, false);
+					markAnchoredBand(doc, firstElementChild(wrapper), 0, false, noOverlap(g));
 				}
 			}
 		}
@@ -2899,16 +2902,23 @@ public final class WordLayoutFixups {
 		return FopCapabilities.has(FopCapabilities.Capability.ANCHORED_DRAWING_BAND) && extensionNamespace() != null;
 	}
 
+	/** Whether the drawing's anchor says it may not overlap another (allowOverlap="0").  @since 17.3.7 */
+	private static boolean noOverlap(Element hinted) {
+		return "0".equals(hinted.getAttribute(HINT_ANCHOR_OVERLAP));
+	}
+
 	/**
-	 * Marks a positioned, wrapped drawing as one Word places (fop/CR-050): {@code docx4j:anchored-band="word"}, and where
-	 * it is anchored in its paragraph {@code docx4j:top-clamp}, its stated effect extent's top.  @since 17.3.7
+	 * Marks a positioned, wrapped drawing as one Word places (fop/CR-050): {@code docx4j:anchored-band="word"}; where
+	 * it is anchored in its paragraph {@code docx4j:top-clamp}, its stated effect extent's top; and where its anchor
+	 * says allowOverlap="0", {@code docx4j:allow-overlap="0"}.  @since 17.3.7
 	 */
-	private static void markAnchoredBand(Document doc, Element box, double effectTop, boolean clamp) {
+	private static void markAnchoredBand(Document doc, Element box, double effectTop, boolean clamp, boolean noOverlap) {
 		String ns = extensionNamespace();
 		if (ns == null || box == null) return;
 		if (!doc.getDocumentElement().hasAttribute("xmlns:docx4j")) doc.getDocumentElement().setAttributeNS(XMLNS, "xmlns:docx4j", ns);
 		box.setAttributeNS(ns, "docx4j:anchored-band", "word");
 		if (clamp) box.setAttributeNS(ns, "docx4j:top-clamp", pt(Math.max(0, effectTop)));
+		if (noOverlap) box.setAttributeNS(ns, "docx4j:allow-overlap", "0");
 	}
 
 	/** Whether this wrapper's box (or the box itself) is a marked anchored band */
@@ -4398,7 +4408,7 @@ public final class WordLayoutFixups {
 						effectT = Math.max(0, Double.parseDouble(eff[1]));
 						effectB = Math.max(0, Double.parseDouble(eff[3]));
 					}
-					markAnchoredBand(doc, box, effectT, !pageY);
+					markAnchoredBand(doc, box, effectT, !pageY, noOverlap(box));
 				}
 				box.setAttributeNS(org.docx4j.fonts.RunFontSelector.FOX_NS, "fox:wrap-distances",
 						pt(bandT + effectT + inset) + " " + pt(bandB + effectB - inset) + " 0pt 0pt");

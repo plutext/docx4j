@@ -661,6 +661,10 @@ public class WordXmlPictureE20 extends AbstractWordXmlPicture {
     public static final String HINT_ANCHOR_Y = "docx4j-anchor-y";
     public static final String HINT_ANCHOR_DIST = "docx4j-anchor-dist";
     public static final String HINT_ANCHOR_BEHIND = "docx4j-anchor-behind";
+    /** "0" where the anchor says allowOverlap="0" (it is required: docx4j reads it absent as 0, as Word must have it):
+     *  the drawing is not to overlap another, which fork fop/CR-050's renderer is told on a marked band
+     *  (WordLayoutFixups).  @since 17.3.7 */
+    public static final String HINT_ANCHOR_OVERLAP = "docx4j-anchor-overlap";
     public static final String HINT_ANCHOR_COL = "docx4j-anchor-col";
     public static final String HINT_ANCHOR_ML = "docx4j-anchor-ml";
     /** Where the object goes when its anchor is in a table cell and Word lays it out in the
@@ -829,6 +833,7 @@ public class WordXmlPictureE20 extends AbstractWordXmlPicture {
 	    	g.setAttribute(HINT_ANCHOR_DIST, fmt(emu(anchor.getDistL())) + " " + fmt(emu(anchor.getDistR()))
 	    			+ " " + fmt(emu(anchor.getDistT())) + " " + fmt(emu(anchor.getDistB())));
 	    	if (anchor.isBehindDoc()) g.setAttribute(HINT_ANCHOR_BEHIND, "1");
+	    	if (!anchor.isAllowOverlap()) g.setAttribute(HINT_ANCHOR_OVERLAP, "0");
 	    	if ((anchor.getWrapSquare()!=null || anchor.getWrapTopAndBottom()!=null) && eL + eT + eR + eB > 0) {
 	    		g.setAttribute(HINT_ANCHOR_EFFECT, fmt(eL) + " " + fmt(eT) + " " + fmt(eR) + " " + fmt(eB));
 	    	}
