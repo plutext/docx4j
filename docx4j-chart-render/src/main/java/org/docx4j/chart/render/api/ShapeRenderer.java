@@ -171,7 +171,7 @@ public final class ShapeRenderer {
 			this.outlines = outlines;
 		}
 
-		/** The {@link CTWordprocessingShape} or {@link Pic} */
+		/** The {@link CTWordprocessingShape} or {@link Pic}; a SmartArt cache's {@code dsp:sp} ({@link org.docx4j.dml.diagram2008.CTShape}) */
 		public Object getChild() {
 			return child;
 		}
@@ -1285,6 +1285,48 @@ public final class ShapeRenderer {
 		return walk.drawn(w, h);
 	}
 
+	/**
+	 * A SmartArt diagram drawn from its drawing cache ({@code dsp:drawing}, CR-082 phase 1): its shape tree's shapes,
+	 * nested groups' too, into one drawing in the diagram's frame, each where the cache places it, as a group's are
+	 * ({@link Placed}). The cache's offsets are EMU from the diagram's top left, at its extent; a {@code dsp:grpSpPr}
+	 * with a transform maps its child space as a group's does. No text yet (phase 2).
+	 *
+	 * @param cx its width in EMU, its anchor's extent
+	 * @param cy its height in EMU
+	 * @param pictures gives a picture fill's picture, by a relationship of the drawing part
+	 * @since 17.3.7 (CR-082 phase 1)
+	 */
+	public static Drawn drawDiagram(org.docx4j.dml.diagram2008.CTDrawing diagram, ThemeColors theme, long cx, long cy, Pictures pictures) {
+		double w = cx / 12700.0, h = cy / 12700.0;
+		Walk walk = new Walk(new Drawing(w, h), theme, pictures);
+		org.docx4j.dml.diagram2008.CTGroupShape tree = diagram == null ? null : diagram.getSpTree();
+		CTGroupShapeProperties gp = tree == null ? null : tree.getGrpSpPr();
+		CTGroupTransform2D x = gp == null ? null : gp.getXfrm();
+		Frame top = new Frame(0, 0, w, h, x == null ? 0 : x.getRot() / 60000.0, x != null && x.isFlipH(), x != null && x.isFlipV());
+		top.childSpace(x);
+		top.fill = groupFill(gp, null, theme);
+		groupEffects(gp, walk.problems);
+		if (tree != null) walk.children(top, tree.getSpOrGrpSp());
+		return walk.drawn(w, h);
+	}
+
+	/**
+	 * Whether a SmartArt shape's text body shows text: a run with some. Word writes a txBody on shapes with none (165 of
+	 * the 1,963 shapes in phase 1's oracle), and such a shape's effects aren't text's to cast.
+	 */
+	static boolean hasText(org.docx4j.dml.CTTextBody body) {
+		if (body == null) return false;
+		for (org.docx4j.dml.CTTextParagraph p : body.getP()) {
+			for (Object r : p.getEGTextRun()) {
+				Object v = r instanceof jakarta.xml.bind.JAXBElement ? ((jakarta.xml.bind.JAXBElement<?>) r).getValue() : r;
+				String t = v instanceof org.docx4j.dml.CTRegularTextRun ? ((org.docx4j.dml.CTRegularTextRun) v).getT()
+						: v instanceof org.docx4j.dml.CTTextField ? ((org.docx4j.dml.CTTextField) v).getT() : null;
+				if (t != null && !t.trim().isEmpty()) return true;
+			}
+		}
+		return false;
+	}
+
 	/** A group's box in the drawing's frame (points), its turn and flips, the child space it maps from, its fill */
 	private static final class Frame {
 		final double x, y, w, h, rotation;
@@ -1358,19 +1400,31 @@ public final class ShapeRenderer {
 					shape(parent, c, sp, null);
 				} else if (c instanceof CTWordprocessingGroup) {
 					CTWordprocessingGroup g = (CTWordprocessingGroup) c;
-					CTGroupTransform2D x = g.getGrpSpPr() == null ? null : g.getGrpSpPr().getXfrm();
-					Frame f = x == null ? parent.place(0, 0, 0, 0, 0, false, false)
-							: parent.place(x.getOff() == null ? 0 : x.getOff().getX(), x.getOff() == null ? 0 : x.getOff().getY(),
-									x.getExt() == null ? 0 : x.getExt().getCx(), x.getExt() == null ? 0 : x.getExt().getCy(), x.getRot() / 60000.0,
-									x.isFlipH(), x.isFlipV());
-					f.childSpace(x);
-					f.fill = groupFill(g.getGrpSpPr(), parent.fill, theme);
-					groupEffects(g.getGrpSpPr(), problems);
-					children(f, g.getWspOrGrpSpOrGraphicFrame());
+					children(group(parent, g.getGrpSpPr()), g.getWspOrGrpSpOrGraphicFrame());
+				} else if (c instanceof org.docx4j.dml.diagram2008.CTShape) {
+					// a SmartArt's cached shape (CR-082 phase 1)
+					org.docx4j.dml.diagram2008.CTShape sp = (org.docx4j.dml.diagram2008.CTShape) c;
+					shape(parent, c, sp.getSpPr(), sp.getStyle());
+				} else if (c instanceof org.docx4j.dml.diagram2008.CTGroupShape) {
+					org.docx4j.dml.diagram2008.CTGroupShape g = (org.docx4j.dml.diagram2008.CTGroupShape) c;
+					children(group(parent, g.getGrpSpPr()), g.getSpOrGrpSp());
 				} else {
 					if (!problems.contains(CHILD_NOT_DRAWN)) problems.add(CHILD_NOT_DRAWN);
 				}
 			}
+		}
+
+		/** A nested group's frame in its parent's: its box, turn and flips, its child space, its fill, its effects reported */
+		Frame group(Frame parent, CTGroupShapeProperties gp) {
+			CTGroupTransform2D x = gp == null ? null : gp.getXfrm();
+			Frame f = x == null ? parent.place(0, 0, 0, 0, 0, false, false)
+					: parent.place(x.getOff() == null ? 0 : x.getOff().getX(), x.getOff() == null ? 0 : x.getOff().getY(),
+							x.getExt() == null ? 0 : x.getExt().getCx(), x.getExt() == null ? 0 : x.getExt().getCy(), x.getRot() / 60000.0,
+							x.isFlipH(), x.isFlipV());
+			f.childSpace(x);
+			f.fill = groupFill(gp, parent.fill, theme);
+			groupEffects(gp, problems);
+			return f;
 		}
 
 		void shape(Frame parent, Object child, CTShapeProperties sp, CTShapeStyle style) {
@@ -1388,7 +1442,9 @@ public final class ShapeRenderer {
 			// its effects, round its own drawing (CR-081 phase 3); a picture's own spPr's
 			CTShapeProperties own = child instanceof Pic ? ((Pic) child).getSpPr() : sp;
 			painted = effects(drawing, from, own, style, theme, parent.fill, new Rectangle2D.Double(f.x, f.y, f.w, f.h),
-					child instanceof CTWordprocessingShape && org.docx4j.model.shapes.ShapeText.hasText((CTWordprocessingShape) child), painted, problems);
+					child instanceof CTWordprocessingShape && org.docx4j.model.shapes.ShapeText.hasText((CTWordprocessingShape) child)
+							|| child instanceof org.docx4j.dml.diagram2008.CTShape && hasText(((org.docx4j.dml.diagram2008.CTShape) child).getTxBody()),
+					painted, problems);
 			bounds = union(bounds, painted);
 			placed.add(new Placed(child, new Rectangle2D.Double(f.x, f.y, f.w, f.h), f.rotation, f.flipH, f.flipV, outlines));
 		}

@@ -616,6 +616,16 @@ public abstract class AbstractVisitorExporterGenerator<CC extends AbstractWmlCon
 				getCurrentParent().appendChild(document.importNode(box, true));
 			}
 
+		} else if (XmlUtils.unwrap(o) instanceof org.docx4j.dml.diagram.CTRelIds) {
+			/* A SmartArt diagram (dgm:relIds): in PDF, its shapes drawn from its drawing cache as a
+			 * picture of its extent (CR-082 phase 1).  Until 17.3.7 it fell to the catch-all below.
+			 * @since 17.3.7 */
+			DocumentFragment box = createDiagramBox(conversionContext, anchorOrInline);
+			anchorOrInline = null;
+			if (box != null) {
+				getCurrentParent().appendChild(document.importNode(box, true));
+			}
+
 		} else if ((o instanceof org.docx4j.wml.ProofErr) ||
 				   (o instanceof org.docx4j.wml.R.LastRenderedPageBreak) ||
 				   (o instanceof org.docx4j.wml.CTMarkupRange)) {
@@ -807,6 +817,18 @@ public abstract class AbstractVisitorExporterGenerator<CC extends AbstractWmlCon
 	 * @since 17.3.3
 	 */
 	protected DocumentFragment createChartBox(CC conversionContext, Object anchorOrInline) {
+		return null;
+	}
+
+	/**
+	 * A SmartArt diagram in this output (CR-082); the default draws nothing and says so, as the
+	 * catch-all did before 17.3.7.
+	 *
+	 * @param anchorOrInline the diagram's wp:inline or wp:anchor
+	 * @since 17.3.7 (CR-082 phase 1)
+	 */
+	protected DocumentFragment createDiagramBox(CC conversionContext, Object anchorOrInline) {
+		log.warn("render.smartart.not_drawn: a SmartArt diagram isn't drawn in this output (CR-082)");
 		return null;
 	}
 

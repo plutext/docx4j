@@ -1,7 +1,7 @@
 # CR-082: SmartArt drawn - from its drawing cache (`dsp:drawing`), and by its own layout definition where there is none
 
 Status: PROPOSED 2026-11-09. Drafted on Jason's request (the four CRs of 2026-11-09; see CR-080's Status). Phase
-0 done 2026-11-16 (066d8b562; below); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
+0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
 c0a66b610, Apache POI trunk ae62bb5116 and docxide-pdf 9508da2, and the specifications in §12. Revised 2026-11-09
 (Jason: "add a rendering phase to the CRs where appropriate: WordArt or SmartArt we can't output is a gap"):
 - phase 4 draws a diagram that has no cache by running its own layout definition (D1, D8);
@@ -220,6 +220,18 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     (Jason, 2026-11-16).
   - **Gate:** probes' shapes within CR-080's tolerance; a fidelity gate against the then baseline (only documents with
     SmartArt should move); the Enterprise manual's p40 checked by page.
+  - **Done 2026-11-17** (built by an Opus 5.5 session, reviewed by a Fable 5.1 subagent, at Jason's word): see
+    `CR-082-notes/phase1-findings.md`.
+    - `DiagramRef` (core, `org.docx4j.model.diagram`, a host `Part`: CR-087 D4's locator), `ShapeRenderer.drawDiagram`
+      (chart-render), `XsltFOFunctions.createSmartArt` by both routes: the diagram a picture of its extent;
+      `render.smartart.no_engine` for one with no cache, `render.smartart.broken` for a broken package.
+    - Word's PDFs: every path within 0.084pt, page by page, both routes; `DiagramRendererTest` 228 of 230 diagrams
+      within 0.1pt, two named; the manual's p40 drawn, pages 40 to 43 as Word's.
+    - Gates b526 and (after the review) b527 against b525: 0 movers, events equal (no corpus document has SmartArt). The load survey's sample (413
+      documents): no diagram failed to draw; the 14 documents that fail fail as they did before.
+    - Found, for later phases: a footnote's diagram isn't drawn, as the conversion never makes the footnotes part
+      current (phase 3); Word keeps an inline line past the page's foot where docx4j moves it on (a register lead);
+      a `wedgeRectCallout` at adjustments 0 (CR-080's geometry). D4's stale check isn't built yet (phase 2 or 6).
 - **Phase 2, the text.**
   - `a:txBody` as SVG text in `txXfrm`, autofit as stored, bullets, upright rotation.
   - A diagram with no cache: D1's list, the data model's `node` and `asst` points' text indented by depth, in the

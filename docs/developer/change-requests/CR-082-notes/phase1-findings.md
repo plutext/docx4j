@@ -1,0 +1,131 @@
+# CR-082 phase 1: the shapes (findings)
+
+Begun and built 2026-11-17 on Jason's word ("start CR-082 phase 1"; "you implement, fable reviews": built by an Opus 5.5
+session, reviewed before the commit by a Claude Fable 5.1 subagent, §6).
+
+## 1. What was built
+
+- **The locator** (docx4j-core, `org.docx4j.model.diagram.DiagramRef`, exported): from a host `Part` and a `wp:inline`
+  or `wp:anchor` (or its `dgm:relIds`), the data part (`r:dm`), its `dsp:dataModelExt relId`, and the drawing part as a
+  relationship of the host; the main document part's only where the host has no relationship of that id and the part
+  is this diagram's cache (§6) (phase 0 §3.4, §4). Never the data part's own relationships. Where there is no drawing it says why: `no_cache` (no `dataModelExt`, as Word 2007 wrote),
+  `cache_missing` (the relId names nothing), `no_data`. It takes a `Part`, not a WordprocessingML part, so that CR-087
+  (pptx) can call it (CR-087 D4).
+- **The drawing** (docx4j-chart-render, `ShapeRenderer.drawDiagram(CTDrawing, ThemeColors, cx, cy, Pictures)`): the
+  shape tree walked as CR-080's group walk walks a `wpg:wgp`, with `dsp:sp` and `dsp:grpSp` branches; the spTree's
+  `grpSpPr` maps a child space as a group's does where it has a transform (Word's never has). Each shape is drawn by
+  CR-080's `paintShape` and CR-081's effects; its `spPr` and `dsp:style` resolve against the document's theme. The
+  cache's fills and lines are explicit theme colours with `hueOff`, `satOff`, `lumOff` and `alphaOff`, which
+  `DrawingMLColors` already applies. Picture fills resolve through the drawing part's relationships. The CR-080 wpg
+  branch's frame setup was factored into `Walk.group`, unchanged.
+- **The FO**, both routes: `XsltFOFunctions.createSmartArt` gives the diagram as a picture of its extent
+  (`createShapePicture`, CR-080 phase 4: placed and wrapped as a picture is, inline on its line with its effect extent,
+  anchored through the anchor hints). The XSLT's `wp:inline|wp:anchor` template has a `dgm:relIds` case; the visitor
+  meets `dgm:relIds` in `AbstractVisitorExporterGenerator` beside the chart's case and calls the new
+  `createDiagramBox` hook, which the FO generator overrides (the HTML one keeps the default: a warning,
+  `render.smartart.not_drawn`, as the catch-all warned before; HTML is phase 3).
+- **A diagram with no cache** keeps its extent, empty, and is reported once (`render.smartart.no_engine`, with the
+  locator's reason). Phase 2 draws D1's list in it. One whose data part is missing, or whose cache can't be read, is
+  reported as a broken package (`render.smartart.broken`), its extent kept the same way.
+- Not in phase 1: text (phase 2), `dsp:cxnSp` (phase 3), D4's stale check and its property (not named in phase 1's
+  scope; phase 2 or 6).
+
+## 2. Against Word
+
+**Word's PDFs, page by page** (phase 0's round: `bridge/portfolio/sa10-gallery-01..12`, `sa19`, `sa20`, `sa30` to `sa34`,
+`sa40` to `sa42`, `sa50`, `sa51`; each job's Word save converted by docx4j, both routes, fonts vm-common):
+- every painted path of Word's matched one of docx4j's on every page whose diagram has no text Word draws as outlines,
+  within 0.084pt by box (the curves sampled, not their control points: Word splits an arc at other points). The
+  0.084pt is one offset of the whole page, the line above the diagram;
+- the visitor and the XSLT matched Word alike, page for page, and their PDFs hold the same text (24 files);
+- header diagrams (sa30, sa31, sa32) drawn from the header's relationships, as Word's;
+- the two footnote probes (sa33, sa34) not drawn: §4.
+
+**The unit test** (`DiagramRendererTest`, docx4j-chart-render): 255 diagrams, Word's save's cache beside Word's PDF's
+draws (`shapes/cr082-word-diagrams.jsonl.gz`, written by `export_diagrams.py`; the drawing parts only, the layout
+definitions stay on the share). Measured as CR-080's `GroupRendererTest` measures (the thickness of the region where
+the two disagree), the two aligned at their fills' top left:
+- 228 of 230 within 0.1pt, the farthest 0.100pt; colours Word's; placed within 0.24pt of Word's frame where the
+  frame is the extent's size (65; §6);
+- 25 set aside until phase 2: text Word draws as outlines (turned by an angle that isn't a right angle, phase 0 §3.3),
+  found from the cache itself;
+- two named, each with a ceiling: g05-12 Block Cycle 0.117pt, an arrowhead at the end of an arc, which Word fills as
+  one outline and docx4j strokes and fills apart (CR-080's triangle head on an arc was 0.133pt for the same reason);
+  g04-11 Interconnected Block Process 31.75pt, §3.
+
+What the measure needed (none of it a difference in the drawing):
+- `ShapeRendererTest.apart` draws the region at 40 pixels a point but caps the picture at 12 million pixels; a 650 by
+  400pt diagram took it down to 7, where one pixel read as 0.15 to 0.3pt. Measured in 60pt tiles;
+- aligned at the fills, not at all that's painted: a white line's miters reach past the geometry;
+- docx4j's paths measured as the SVG writes them, to 1/10000pt: a trapezoid whose top has no width has its two
+  corners 3e-6pt apart in the drawing and one point in the PDF, where its line's miter is drawn as Word's; Java's
+  stroker, given the unrounded corners, drew no miter;
+- a line of alpha 0 (the timeline layouts' dots) is drawn invisibly by docx4j and not at all by Word; only what is
+  visible is counted.
+
+**The Enterprise manual** (the register's lead, p40: Word's 432 by 100pt diagram had been one 25pt line): drawn at its
+extent, its lines as Word's; pages 40 to 43 hold Word's text, the 75pt shift and the two headings' moves gone. The
+diagram's own text is phase 2's.
+
+**The fidelity gate**: b526 against b525 (r93), and b527 after the review's changes (§6): 0 movers, every event count
+equal, 557 documents and the probes scored; the header probes and sa31's fallback drawn alike after the review.
+None of them has SmartArt, so the gate shows only that nothing else moved, the group walk's refactor included.
+
+**The load survey's sample** (phase 0 §4's 413 documents: 300 cached, 100 with no cache, the 7 outside the main
+document, the 6 stale; read in place, never copied into the repository; the build before the review's changes):
+- 399 of 413 converted by the visitor; the 14 others fail as they do without this change (b525's classes, the same 14:
+  FOP's table-cell row spans, a footnote in an inline, a missing picture, and others), none in the diagram;
+- no diagram failed to draw (no `render.shape.bad_geometry`);
+- 155 diagrams reported `render.smartart.no_engine`: 145 with no cache, 10 whose data names a cache the package
+  doesn't hold. 10 `render.effect.shape_text` (before the review's text test, §6);
+- the XSLT route: 405 of 413; its 8 failures fail by that route without this change too (7 of them among the visitor's
+  14); 157 diagrams reported, 147 with no cache and 10 with a cache the package lacks (two more than the visitor
+  reached before its own failures); none failed to draw.
+
+## 3. `wedgeRectCallout` with both adjustments 0
+
+Interconnected Block Process draws three `wedgeRectCallout`s; one has `adj1` and `adj2` both 0, its tip at the box's
+centre. By ECMA-376's guides the wedge is drawn in from the left edge to the centre (`xl` is `t1`, which is `xPos`, as
+`dxPos` isn't above 0). Word draws the box without it: the wedge's three points are on the left edge (`l`, `y2`;
+`l`, `vc`; `l`, `y1`), and the other sides as the guides say (`xt` = `x1`, `yt` = `t`; `xr` = `r`; `xb` = `x1`). One
+shape in 229 diagrams, so no rule is made of it; noted for CR-080's preset geometry.
+
+## 4. Footnotes: the conversion's current part
+
+Neither FO route makes the footnotes part current while a footnote is converted (only the main document and headers
+and footers call `setCurrentPart`), so a relationship id in a footnote is looked up in the main document's
+relationships. The footnote probes' diagrams find no data part (`no_data`), reported as `render.smartart.broken`, a
+misnomer here: the package is whole, the lookup is the conversion's. The corpus has no footnote diagram (phase 0 §4); a
+picture in a footnote would meet the same lookup. Phase 3 (headers, footers and notes).
+
+## 5. Paging: Word keeps a line that overflows the page
+
+sa20-rotation's third diagram, turned 30 degrees, has a top effect extent of 66pt: label line, effect extent, the
+400pt extent and its bottom extent come to 18pt more than the page's body. Word keeps the diagram on the label's page,
+past the bottom margin; docx4j moves it to the next, and every later page of the probe is one on. Word's frame (its
+invisible stroke round the diagram) starts 60pt down on every page, so Word does count the effect extent in the line.
+A paging rule for any inline drawing, not SmartArt's: a lead for the register.
+
+## 6. The review
+
+A Claude Fable 5.1 subagent reviewed the change before the commit, at Jason's word ("you implement, fable reviews").
+Read-only; no blocker. Applied:
+- the main document's fallback (§1) had taken any cache at the same id: ids are each part's own, so a header's dangling
+  relId (15 in the corpus, phase 0 §4) could draw another diagram's cache. Now only where the host has no relationship
+  of that id at all, and only a cache of this diagram (a shape's `modelId` one of the data's points'), else
+  `cache_missing`; tested both ways (`SmartArtFoTest`);
+- the unit test's alignment could absorb a shift of the whole drawing. It is now bounded where Word's frame is the
+  extent's size (65 diagrams, all within 0.24pt, one step of Word's grid; the test fails under 50 checked), and
+  `SmartArtFoTest` asserts the shapes' coordinates by both routes;
+- `render.effect.shape_text` was asked of every shape with a `dsp:txBody`, which Word writes on shapes with no text
+  (165 of the oracle's 1,963): now of a shape whose runs hold text;
+- `render.smartart.no_engine` is now only a diagram with no cache (or one its data names and the package lacks); a
+  missing data part or an unreadable cache is `render.smartart.broken`;
+- the visitor catches a failure in the diagram as the XSLT does, and goes on;
+- the colours are checked for the two named departures too.
+
+Noted, not changed: 25 of the 255 diagrams (20 of sa20's 24) are set aside until phase 2, so turned shapes are checked
+by the gallery's turned layouts and sa20's placement assertion; a nested `dsp:grpSp` has no oracle (none in the
+gallery, the probes or the corpus' caches) and shares CR-080's group walk; `InspectWalk.smartArt` locates the cache
+from the host's relationships only, so for an sa31-style file the text model finds no cache where the FO draws one
+(CR-087 D4 points it at `DiagramRef`).

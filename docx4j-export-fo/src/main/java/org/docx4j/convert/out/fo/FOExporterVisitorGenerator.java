@@ -754,6 +754,24 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 		return org.docx4j.model.chart.ChartBox.createXslFo(conversionContext, anchorOrInline);
 	}
 
+	/** A SmartArt diagram: a picture of its extent, its shapes drawn from its cache (the XSLT's createSmartArt).
+	 *  @since 17.3.7 (CR-082 phase 1) */
+	@Override
+	protected DocumentFragment createDiagramBox(FOConversionContext conversionContext, Object anchorOrInline) {
+		Element picture;
+		try {
+			picture = XsltFOFunctions.createSmartArt(conversionContext, anchorOrInline, document);
+		} catch (RuntimeException e) {
+			// as the XSLT's form: logged, and the conversion goes on
+			log.error(e.getMessage(), e);
+			return null;
+		}
+		if (picture==null) return null;
+		DocumentFragment f = document.createDocumentFragment();
+		f.appendChild(picture);
+		return f;
+	}
+
 	// vmlShape and vmlWrapType moved to AbstractVisitorExporterGenerator in 17.1.0,
 	// so the w:object branch there can use them too.
 

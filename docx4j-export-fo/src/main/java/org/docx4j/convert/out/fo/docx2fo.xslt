@@ -15,13 +15,14 @@
 	xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"
 	xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup"
 	xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas"
+	xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"
 	xmlns:fo="http://www.w3.org/1999/XSL/Format"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:xlink="http://www.w3.org/1999/xlink"
 	xmlns:fox="http://xmlgraphics.apache.org/fop/extensions"
 	xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"
     version="1.0"
-        exclude-result-prefixes="java w a o v WX aml w10 pkg wp pic wps wpg wpc r m">
+        exclude-result-prefixes="java w a o v WX aml w10 pkg wp pic wps wpg wpc dgm r m">
 
   <!-- xmlns:xlink above is deliberate, and must not be added to
        exclude-result-prefixes: it puts the declaration on fo:root, which is what
@@ -626,6 +627,12 @@
   			<!--  a DrawingML shape with no text box: drawn as a picture of its extent, placed and wrapped as a
   			      picture is (17.3.7, CR-080 phases 2 and 4) -->
 		   	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createShapeDrawing(
+		   			$conversionContext, $wpinline)" />
+  		</xsl:when>
+  		<xsl:when test="./a:graphic/a:graphicData/dgm:relIds">
+  			<!--  a SmartArt diagram: its shapes drawn from its drawing cache as a picture of its extent, placed and
+  			      wrapped as a picture is; one with no cache keeps its extent, empty (17.3.7, CR-082 phase 1) -->
+		   	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createSmartArt(
 		   			$conversionContext, $wpinline)" />
   		</xsl:when>
   		<xsl:when test="./a:graphic/a:graphicData[@uri='http://schemas.openxmlformats.org/drawingml/2006/chart' or @uri='http://schemas.microsoft.com/office/drawing/2014/chartex']">

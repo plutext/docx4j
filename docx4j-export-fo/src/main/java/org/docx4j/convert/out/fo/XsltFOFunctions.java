@@ -882,6 +882,45 @@ public class XsltFOFunctions {
 		}
     }
 
+    // ------------------------------------------------------------------ SmartArt (CR-082 phase 1)
+
+    /**
+     * A SmartArt diagram (a:graphicData's dgm:relIds) as a picture of its extent, placed and wrapped as a picture is
+     * ({@link #createShapePicture}): its shapes drawn from its drawing cache, no text yet (phase 2). One with no cache
+     * keeps its extent, empty, and is reported (render.smartart.no_engine; phase 2 draws its text there). Until 17.3.7
+     * a diagram was nothing at all, so the text after it moved up into its place. Null where the anchor holds no
+     * diagram, or the diagram takes no space.
+     *
+     * @since 17.3.7 (CR-082 phase 1)
+     */
+    static Element createSmartArt(AbstractWmlConversionContext context, Object anchorOrInline, Document document) {
+		org.docx4j.model.diagram.DiagramRef ref = org.docx4j.model.diagram.DiagramRef.of(context.getCurrentPart(), anchorOrInline);
+		if (ref==null || ref.getWidth()==null || ref.getHeight()==null) return null;
+		org.docx4j.chart.render.api.ShapeRenderer.Drawn drawn = FOShapes.drawDiagram(context, ref, ref.getWidth(), ref.getHeight());
+		return createShapePicture(context, anchorOrInline, document, drawn);
+    }
+
+    /** The XSLT pathway's form of createSmartArt.  @since 17.3.7 (CR-082 phase 1) */
+    public static DocumentFragment createSmartArt(FOConversionContext context, NodeIterator anchorIt) {
+		try {
+			Node anchorNode = (anchorIt==null) ? null : anchorIt.nextNode();
+			if (anchorNode==null) return null;
+			Unmarshaller u = Context.jc.createUnmarshaller();
+			u.setEventHandler(new org.docx4j.jaxb.JaxbValidationEventHandler());
+			Object anchorOrInline = XmlUtils.unwrap(u.unmarshal(anchorNode));
+			Document document = XmlUtils.getNewDocumentBuilder().newDocument();
+			Element picture = createSmartArt(context, anchorOrInline, document);
+			if (picture==null) return null;
+			document.appendChild(picture);
+			DocumentFragment docfrag = document.createDocumentFragment();
+			docfrag.appendChild(document.getDocumentElement());
+			return docfrag;
+		} catch (Exception e) {
+			log.error(e.getMessage(), e);
+			return null;
+		}
+    }
+
     // ------------------------------------------------------------------ groups and canvases (CR-080 phase 3)
 
     /** The group (wpg:wgp) or canvas (wpc:wpc) in this wp:anchor or wp:inline, or null */
