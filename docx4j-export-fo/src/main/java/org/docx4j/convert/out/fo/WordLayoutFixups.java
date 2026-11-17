@@ -2214,6 +2214,7 @@ public final class WordLayoutFixups {
 		 * well, which WordXmlPictureE20 now takes).  Tight and through carry no such hint: Word
 		 * wraps their polygon in the extent's box.  @since 17.3.7 */
 		String[] effect = g.getAttribute(HINT_ANCHOR_EFFECT).trim().split("\\s+");
+		final double effectTop = effect.length == 4 ? Double.parseDouble(effect[1]) : 0;
 		if (effect.length == 4) {
 			distL += Double.parseDouble(effect[0]);
 			distT += Double.parseDouble(effect[1]);
@@ -2369,6 +2370,27 @@ public final class WordLayoutFixups {
 		 * sized by what is in it, and there reserving the whole band stays nearer Word's (7733's
 		 * header and footer logos at -45.6 and -6.95pt: 110 lines fewer at gate b407 with the
 		 * band cut).  @since 17.3.7 */
+		/* A drawing anchored in its paragraph and wrapped top and bottom, or square on both sides on line segments, on the
+		 * fork's anchored bands (fop/CR-050): Word places it once, from where its paragraph lies, keeps it below the body's
+		 * top less its stated effect top, and sets every line its band meets below it (beside it, square), the page's first
+		 * and the paragraphs before its anchor's too; drawings in turn (CR-001 section 6.6 items 78 and 79; rounds
+		 * anchor-top and cr050-probes, docx4j CR-082-notes/phase1-findings.md section 5: an01 at 36 + 103, an05's -30pt
+		 * at 36, the label below the band; c06 below a header past the margin at 66 + 103). So it is the obstacle, marked,
+		 * at its offset whatever the offset, the clamp its stated effect top (not distT). Not in a table cell or a list
+		 * item, nor wrapped tight or through.  @since 17.3.7 */
+		if (anchoredBand() && !pageY && inCell == null && obstaclesInTheLine() && inBodyFlow(para) && !inListItem(para)) {
+			boolean band = "topAndBottom".equals(kind);
+			boolean square = "square".equals(kind) && lineSegments() && "square".equals(g.getAttribute(HINT_ANCHOR_WRAP))
+					&& ("both".equals(g.getAttribute(HINT_ANCHOR_SIDES)) || g.getAttribute(HINT_ANCHOR_SIDES).length() == 0);
+			if (band || square) {
+				Element marked = positioned(doc, holder, x, off, w, h, false, ml);
+				if (band) wrapAround(firstElementChild(marked), "top-and-bottom", "", distT, distB, 0, 0);
+				else wrapAround(firstElementChild(marked), "square", "both", distT, distB, distL, distR);
+				markAnchoredBand(doc, firstElementChild(marked), effectTop, true);
+				insertAnchorWrapper(para, marked);
+				return;
+			}
+		}
 		if (off < 0 && floatsAllowed(para) && ("square".equals(kind) || "topAndBottom".equals(kind))) {
 			double band = off + h + distB;
 			Element positioned = positioned(doc, holder, x, off, w, h, false, ml);
@@ -2487,6 +2509,10 @@ public final class WordLayoutFixups {
 					&& obstaclesInTheLine() && inBodyFlow(para)) {
 				wrapAround(firstElementChild(wrapper), "square".equals(wrapKind) ? "square" : "top-and-bottom",
 						g.getAttribute(HINT_ANCHOR_SIDES), distT, distB, distL, distR);
+				// top and bottom: the lines its band meets below it, those before its anchor too (fop/CR-050; an04)
+				if ("topAndBottom".equals(wrapKind) && anchoredBand() && !inListItem(para)) {
+					markAnchoredBand(doc, firstElementChild(wrapper), 0, false);
+				}
 			}
 		}
 		if (inCell != null) insertAtCellTop(cell, wrapper);
@@ -2852,8 +2878,46 @@ public final class WordLayoutFixups {
 		Node at = para.getFirstChild();
 		if (!takesNoSpace(wrapper)) {
 			while (at instanceof Element && takesNoSpace((Element) at)) at = at.getNextSibling();
+		} else if (isAnchoredBand(wrapper)) {
+			/* after the paragraph's anchored bands already placed, whatever lies between them: the fork places a
+			 * paragraph's in FO order, and Word in document order (fop/CR-050; cr050-probes c08, a second drawing at +150
+			 * placed below the first's band) */
+			for (Node n = para.getFirstChild(); n instanceof Element && takesNoSpace((Element) n); n = n.getNextSibling()) {
+				if (isAnchoredBand((Element) n)) at = n.getNextSibling();
+			}
 		}
 		para.insertBefore(wrapper, at); // insertBefore(w, null) appends
+	}
+
+	/** Tests only: what {@link #anchoredBand} answers, null to ask the renderer.  @since 17.3.7 */
+	static Boolean anchoredBandForTest;
+
+	/** Whether the renderer places marked anchored bands as Word does (fop/CR-050), and the marker can be written: where
+	 *  docx4j writes no docx4j: attributes (Word layout off) the drawings are placed as before.  @since 17.3.7 */
+	static boolean anchoredBand() {
+		if (anchoredBandForTest != null) return anchoredBandForTest;
+		return FopCapabilities.has(FopCapabilities.Capability.ANCHORED_DRAWING_BAND) && extensionNamespace() != null;
+	}
+
+	/**
+	 * Marks a positioned, wrapped drawing as one Word places (fop/CR-050): {@code docx4j:anchored-band="word"}, and where
+	 * it is anchored in its paragraph {@code docx4j:top-clamp}, its stated effect extent's top.  @since 17.3.7
+	 */
+	private static void markAnchoredBand(Document doc, Element box, double effectTop, boolean clamp) {
+		String ns = extensionNamespace();
+		if (ns == null || box == null) return;
+		if (!doc.getDocumentElement().hasAttribute("xmlns:docx4j")) doc.getDocumentElement().setAttributeNS(XMLNS, "xmlns:docx4j", ns);
+		box.setAttributeNS(ns, "docx4j:anchored-band", "word");
+		if (clamp) box.setAttributeNS(ns, "docx4j:top-clamp", pt(Math.max(0, effectTop)));
+	}
+
+	/** Whether this wrapper's box (or the box itself) is a marked anchored band */
+	private static boolean isAnchoredBand(Element el) {
+		String ns = extensionNamespace();
+		if (ns == null) return false;
+		if (el.hasAttributeNS(ns, "anchored-band")) return true;
+		Element first = firstElementChild(el);
+		return first != null && first.hasAttributeNS(ns, "anchored-band");
 	}
 
 	/**
@@ -4228,7 +4292,7 @@ public final class WordLayoutFixups {
 			boolean below = pageY || (pitch > 0 && off - bandT >= pitch - 0.01);
 			if (oneColumn > 0 || !inBodyFlow(para)) {
 				kind = "square";
-			} else if (obstaclesInTheLine() && !inListItem(para) && !tall && below) {
+			} else if (obstaclesInTheLine() && !inListItem(para) && !tall && (below || anchoredBand())) {
 				clear = true;
 				kind = "none";
 			} else {
@@ -4324,8 +4388,20 @@ public final class WordLayoutFixups {
 				 * phase 4a: p4a-21's lines below the box 3.1pt low, p4a-26's 2.6pt).  */
 				double inset = lengthPt(box.getAttribute("padding-top"));
 				wrapAround(box, "top-and-bottom", "", 0, 0, 0, 0);
+				/* On the fork's anchored bands the box is placed as Word places a drawing (fop/CR-050), its band with its
+				 * stated effect extent above and below, as a picture's (anchorImage), the clamp its effect top (an09: the
+				 * label below a WordArt with 20pt stated, Word's 128). */
+				double effectT = 0, effectB = 0;
+				if (anchoredBand()) {
+					String[] eff = box.getAttribute(HINT_ANCHOR_EFFECT).trim().split("\\s+");
+					if (eff.length == 4) {
+						effectT = Math.max(0, Double.parseDouble(eff[1]));
+						effectB = Math.max(0, Double.parseDouble(eff[3]));
+					}
+					markAnchoredBand(doc, box, effectT, !pageY);
+				}
 				box.setAttributeNS(org.docx4j.fonts.RunFontSelector.FOX_NS, "fox:wrap-distances",
-						pt(bandT + inset) + " " + pt(bandB - inset) + " 0pt 0pt");
+						pt(bandT + effectT + inset) + " " + pt(bandB + effectB - inset) + " 0pt 0pt");
 			}
 			// a box Word wraps square, tight or through: on the fork's obstacles the page's lines
 			// wrap round it (CR-032 phase 5)

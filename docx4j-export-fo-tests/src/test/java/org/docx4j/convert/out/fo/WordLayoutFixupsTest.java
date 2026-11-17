@@ -1739,6 +1739,118 @@ public class WordLayoutFixupsTest {
 
 	private static final String SQUARE = " docx4j-anchor-wrap=\"square\"";
 
+	// ------------------------------------------- fop/CR-050: anchored drawings placed as Word places them
+
+	/** On the obstacles renderer with line segments, with or without fop/CR-050's anchored bands. */
+	private static String withAnchoredBand(boolean on, String fo) {
+		WordLayoutFixups.anchoredBandForTest = on;
+		try {
+			return withObstacles(true, true, fo);
+		} finally {
+			WordLayoutFixups.anchoredBandForTest = null;
+		}
+	}
+
+	private static final String TOP_AND_BOTTOM = " docx4j-anchor-wrap=\"topAndBottom\"";
+
+	/**
+	 * On fop/CR-050's renderer a picture anchored in its paragraph and wrapped top and bottom is an obstacle at its
+	 * offset, whatever the offset, marked as a band Word places (CR-001 section 6.6 items 78 and 79): an05's -30pt,
+	 * which without the capability is placed by docx4j's own rules; the clamp is its stated effect top, not distT (c04).
+	 */
+	@Test
+	public void aParagraphAnchoredTopAndBottomPictureIsAMarkedBand() {
+		WordLayoutOn.assume();
+		String fo = flow(anchored("topAndBottom", "0", "p:-30", TOP_AND_BOTTOM + " docx4j-anchor-effect=\"0 6 0 0\""));
+		String out = withAnchoredBand(true, fo);
+		assertTrue(out, out.contains("absolute-position=\"absolute\""));
+		assertTrue(out, out.contains("top=\"-30pt\""));
+		assertTrue(out, out.contains("fox:wrap=\"top-and-bottom\""));
+		assertTrue(out, out.contains("docx4j:anchored-band=\"word\""));
+		assertTrue("the stated effect top, not distT (9)", out.contains("docx4j:top-clamp=\"6pt\""));
+		assertFalse("hints stripped", out.contains("docx4j-anchor"));
+		assertFalse("without the capability", withAnchoredBand(false, fo).contains("anchored-band"));
+		// a negative stated top clamps at 0
+		String neg = withAnchoredBand(true, flow(anchored("topAndBottom", "0", "p:0", TOP_AND_BOTTOM + " docx4j-anchor-effect=\"0 -4 0 0\"")));
+		assertTrue(neg, neg.contains("docx4j:top-clamp=\"0pt\""));
+	}
+
+	/** Square on both sides, on line segments, is marked too, keeping its square wrap; one side only is not. */
+	@Test
+	public void aParagraphAnchoredSquarePictureOnBothSidesIsAMarkedBand() {
+		WordLayoutOn.assume();
+		String out = withAnchoredBand(true, flow(anchored("square", "169", "p:12", SQUARE + " docx4j-anchor-sides=\"both\"")));
+		assertTrue(out, out.contains("fox:wrap=\"square\""));
+		assertTrue(out, out.contains("fox:wrap-sides=\"both\""));
+		assertTrue(out, out.contains("docx4j:anchored-band=\"word\""));
+		assertTrue(out, out.contains("docx4j:top-clamp=\"0pt\""));
+		String left = withAnchoredBand(true, flow(anchored("square", "169", "p:12", SQUARE + " docx4j-anchor-sides=\"left\"")));
+		assertFalse(left, left.contains("anchored-band"));
+	}
+
+	/** A page-relative band is marked without a clamp: Word places it where it says (an04). */
+	@Test
+	public void aPageAnchoredTopAndBottomPictureIsMarkedWithoutAClamp() {
+		WordLayoutOn.assume();
+		String out = withAnchoredBand(true, flow(anchored("topAndBottom", "0", "page:200", TOP_AND_BOTTOM)));
+		assertTrue(out, out.contains("fox:wrap=\"top-and-bottom\""));
+		assertTrue(out, out.contains("docx4j:anchored-band=\"word\""));
+		assertFalse(out, out.contains("top-clamp"));
+	}
+
+	/** Two drawings in a paragraph keep their document order, which the fork places them in (c08). */
+	@Test
+	public void aParagraphsMarkedBandsKeepDocumentOrder() {
+		WordLayoutOn.assume();
+		String two = "<fo:block docx4j-pstyle=\"\"><fo:inline>text</fo:inline>"
+				+ "<fo:inline><fo:external-graphic src=\"first.png\" content-width=\"113px\" content-height=\"85px\""
+				+ " docx4j-anchor=\"topAndBottom\" docx4j-anchor-w=\"113.39\" docx4j-anchor-h=\"85.04\" docx4j-anchor-x=\"0\""
+				+ " docx4j-anchor-y=\"p:0\" docx4j-anchor-dist=\"0 0 0 0\" docx4j-anchor-col=\"451.3\" docx4j-anchor-ml=\"72\""
+				+ TOP_AND_BOTTOM + "/></fo:inline>"
+				+ "<fo:inline><fo:external-graphic src=\"between.png\" content-width=\"113px\" content-height=\"85px\""
+				+ " docx4j-anchor=\"none\" docx4j-anchor-w=\"113.39\" docx4j-anchor-h=\"85.04\" docx4j-anchor-x=\"120\""
+				+ " docx4j-anchor-y=\"p:40\" docx4j-anchor-dist=\"0 0 0 0\" docx4j-anchor-col=\"451.3\" docx4j-anchor-ml=\"72\"/></fo:inline>"
+				+ "<fo:inline><fo:external-graphic src=\"second.png\" content-width=\"113px\" content-height=\"85px\""
+				+ " docx4j-anchor=\"topAndBottom\" docx4j-anchor-w=\"113.39\" docx4j-anchor-h=\"85.04\" docx4j-anchor-x=\"240\""
+				+ " docx4j-anchor-y=\"p:150\" docx4j-anchor-dist=\"0 0 0 0\" docx4j-anchor-col=\"451.3\" docx4j-anchor-ml=\"72\""
+				+ TOP_AND_BOTTOM + "/></fo:inline></fo:block>";
+		String out = withAnchoredBand(true, flow(two));
+		assertEquals(out, 2, count(out, "docx4j:anchored-band=\"word\""));
+		assertTrue("document order", out.indexOf("first.png") < out.indexOf("second.png"));
+		assertTrue("the unmarked one placed too: " + out, out.contains("between.png"));
+		assertTrue("both before the text", out.indexOf("second.png") < out.indexOf(">text<"));
+	}
+
+	/** A text box wrapped top and bottom is the obstacle at any offset on the capability, its band grown by its stated
+	 *  effect extent above and below, clamped by its effect top (an09). */
+	@Test
+	public void aTopAndBottomBoxIsAMarkedBandWithItsEffectExtent() {
+		WordLayoutOn.assume();
+		String box = tabBox("topAndBottom", "451.3", "t:0pt", "9 9 0 0").replace("docx4j-anchor-dist=",
+				"docx4j-anchor-effect=\"0 20 0 4\" docx4j-anchor-dist=");
+		String out = withAnchoredBand(true, flow(box));
+		assertTrue(out, out.contains("fox:wrap=\"top-and-bottom\""));
+		assertTrue("its effect top and bottom in the band", out.contains("fox:wrap-distances=\"23.85pt 0.15pt 0pt 0pt\""));
+		assertTrue(out, out.contains("docx4j:anchored-band=\"word\""));
+		assertTrue(out, out.contains("docx4j:top-clamp=\"20pt\""));
+		// without the capability, in its first line it reserves its height as before (p4a-20)
+		assertFalse(withAnchoredBand(false, flow(box)).contains("fox:wrap"));
+	}
+
+	/** Not in a list item, where the fork's obstacles do not reach. */
+	@Test
+	public void aDrawingInAListItemIsNotMarked() {
+		WordLayoutOn.assume();
+		String out = withAnchoredBand(true, flow("<fo:list-block><fo:list-item><fo:list-item-label><fo:block/>"
+				+ "</fo:list-item-label><fo:list-item-body>"
+				+ anchored("topAndBottom", "0", "p:0", TOP_AND_BOTTOM) + "</fo:list-item-body></fo:list-item></fo:list-block>"));
+		assertFalse(out, out.contains("anchored-band"));
+		String page = withAnchoredBand(true, flow("<fo:list-block><fo:list-item><fo:list-item-label><fo:block/>"
+				+ "</fo:list-item-label><fo:list-item-body>"
+				+ anchored("topAndBottom", "0", "page:200", TOP_AND_BOTTOM) + "</fo:list-item-body></fo:list-item></fo:list-block>"));
+		assertFalse("page-relative too: " + page, page.contains("anchored-band"));
+	}
+
 	// ------------------------------------------- CR-086 phase 4a: wrapped top and bottom (findings section 13)
 
 	/** A text box wrapped as kind says, w wide and 100pt high, at y, in a paragraph of 13.44pt lines, with its inset as

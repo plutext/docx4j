@@ -270,7 +270,15 @@ public final class FopCapabilities {
 		 *  it docx4j writes no marker there: on an older renderer {@code fox:wrap} in static content made the body's
 		 *  lines obstacle-aware for the whole page-sequence and moved no edge ({@link WordLayoutFixups}).
 		 *  @since 17.3.7 */
-		REGION_WRAPPED_SHAPES("region-wrapped-shapes");
+		REGION_WRAPPED_SHAPES("region-wrapped-shapes"),
+		/** {@code docx4j:anchored-band="word"} on a positioned block-container with {@code fox:wrap} (fork fop/CR-050): a
+		 *  drawing anchored in its paragraph is placed once, where its holder first lies, and drawn there; with
+		 *  {@code docx4j:top-clamp} (its stated effect top) it is moved down until its top less that is at the body's top
+		 *  as laid out; and every line its band meets goes below it (beside it, square), the page's first line and the
+		 *  paragraphs before the anchor's too; a paragraph's marked drawings are placed in turn, in FO order. Word's rules
+		 *  (CR-001 section 6.6 items 78 and 79; docx4j CR-082-notes/phase1-findings.md section 5, rounds anchor-top and
+		 *  cr050-probes). Without it docx4j writes no marker, and such a drawing is placed as before.  @since 17.3.7 */
+		ANCHORED_DRAWING_BAND("anchored-drawing-band");
 
 		private final String key;
 
