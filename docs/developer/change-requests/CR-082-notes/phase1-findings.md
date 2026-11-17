@@ -195,6 +195,13 @@ diagrams out: kept, past the foot.
   plus its after (p01 108, p02 120, p03 114); a pushed paragraph, the anchor's or a preceding label's, keeps only its
   share (p02, p03 at the foot; p04's label at the foot + 6). r96 measured the origin from the previous foot and kept a
   pushed paragraph's whole before: for the fork.
+  Round cr050-frame (`build_frame.py`, 2026-11-18, Jason "do the frame round"): a frame's band keeps the share too.
+  f01, a text-anchored notBeside frame 200 x 100 exact after an 18pt after: the frame at 114, the next paragraph (24
+  before) at its foot + 6; f02, the frame at page 100: the next paragraph at 206, the share reckoned against line 5's
+  after through the frame's paragraph. For the fork's CR-024 (unmarked bands). docx4j leaves a text-anchored notBeside
+  frame in the flow without its w:h or w:w (one line, not 100pt): a docx4j lead. docx4j's writer change committed
+  a6b9845cf (Fable-reviewed); the review found r97 stacking an overlapping pair of marked drawings in one paragraph
+  (V 0 and 0, H 0 and 150), which Word bands together (bandWith's measurement): for the fork.
 
 ## 6. The review
 
