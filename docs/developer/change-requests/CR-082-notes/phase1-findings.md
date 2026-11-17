@@ -208,6 +208,10 @@ diagrams out: kept, past the foot.
   the stated offset. In two paragraphs (o04) the second is below the first band, not overlapping, not moved. Not
   measured: a move left, down, or the distances in the clearance. docx4j writes docx4j:allow-overlap="0" (04608a440);
   the move is the fork's (fop/CR-050 section 16).
+  Round cr050-overlap2 (`build_overlap2.py`, Jason "yes stage"): the later drawing goes to the earlier's right edge if
+  it fits, whichever side it overlaps from (d01); else to its left edge (r01); else below it, at its foot and its own
+  stated x, the band then to its foot (r02); flush, no distL/distR in the clearance (t01 to t03). Column or page as
+  the bound for "fits": not separated.
 
 ## 6. The review
 
