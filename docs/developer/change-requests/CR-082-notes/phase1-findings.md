@@ -183,6 +183,13 @@ diagrams out: kept, past the foot.
   its edge is the body's real top, below a header past the margin (c06 at 66 + 103); two drawings in a paragraph are
   placed in turn, each from where the paragraph lies after the bands before it (c08's second at its paragraph's 251 +
   150; c09's at 178).
+  Rounds cr050-space and cr050-mid (`build_space.py`, `build_mid.py`, 2026-11-18): a paragraph pushed below a
+  top-and-bottom band keeps its space-before, at the page top and mid-page, modes 15 and 12; the gap between two
+  paragraphs is max(after, before), the later paragraph's share of it max(before, prevAfter) - prevAfter; the
+  paragraph-relative origin is the paragraph's top before that share (s03 at the page top 36, clamped to 42; m01 96;
+  m02 after an 18pt after 114; m03 -12 at 84), and a pushed paragraph keeps its share (m02's text at the foot + 6).
+  The fork measures the origin above the resolved space-before from drop r96 (Jason, in the fork session: "Fork now,
+  probe in parallel"); docx4j keeps writing the offset.
 
 ## 6. The review
 
