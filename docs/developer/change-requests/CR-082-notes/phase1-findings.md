@@ -190,6 +190,11 @@ diagrams out: kept, past the foot.
   m02 after an 18pt after 114; m03 -12 at 84), and a pushed paragraph keeps its share (m02's text at the foot + 6).
   The fork measures the origin above the resolved space-before from drop r96 (Jason, in the fork session: "Fork now,
   probe in parallel"); docx4j keeps writing the offset.
+  Round cr050-share (`build_share.py`, 2026-11-18; Jason in the fork session "Probe first, then decide") confirms the
+  share model in all six probes: the gap max(after, before) (p00 at 96 + 24, not + 42); the origin the previous foot
+  plus its after (p01 108, p02 120, p03 114); a pushed paragraph, the anchor's or a preceding label's, keeps only its
+  share (p02, p03 at the foot; p04's label at the foot + 6). r96 measured the origin from the previous foot and kept a
+  pushed paragraph's whole before: for the fork.
 
 ## 6. The review
 
