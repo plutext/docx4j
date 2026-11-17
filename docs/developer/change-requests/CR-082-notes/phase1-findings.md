@@ -139,21 +139,38 @@ relationships in their notes have hyperlinks only (layout unchanged); 4899's PDF
 docx4j writes "Endnotes" (fe15: Word fits the 400pt diagram on page 1, docx4j's heading pushes it to page 2;
 `XsltFOFunctions.endnotesHeading` documents the choice).
 
-## 5. Paging: not a Word rule (withdrawn 2026-11-17)
+## 5. An inline drawing's effect extent: page fit and place (2026-11-17)
 
-sa20-rotation's third diagram, turned 30 degrees, has a top effect extent of 66pt in Word's save, which docx4j read:
-label, effect extent, extent and bottom extent come to 18pt more than the page's body, and docx4j moves the diagram to
-the next page, where Word's PDF had kept it. It looked like a paging rule. It isn't:
-- **the input had no effect extent** (`wp:effectExtent` 0 on all 24 diagrams, built by `build_probes.py`): Word laid it
-  out with the extent alone, which fits, and wrote the 66pt only on save;
-- **Word's PDF of its own save** (round `sa20-resave`, 2026-11-17) has 42 pages, as docx4j's PDF of it does: from
-  probe 03 on, each label stays and the diagram goes to the next page;
-- **pictures** (round `inline-overflow`, `CR-082-notes/build_overflow.py`, 9 probes: a 12pt label, then a 430 to 470pt
-  inline picture whose effect extent comes from a shadow up or down): Word moves the picture wherever extent and
-  effect extent don't fit together, up or down, with space before or text beside it, and keeps one first on its page;
-  docx4j agrees on every page and every picture and shadow within 0.3pt.
+Jason, after phase 1's sa20-rotation (Word's PDF kept a turned diagram on its page past the foot, docx4j moved it):
+"fix inline drawing on its page even when it runs past the bottom margin"; then "maybe it is rotation which is the
+key"; then "(1) does Word do the same thing with rotated Word Art? (2) what happens with diagrams at the top of a page,
+rotated so that some of their content is above the page (or its margin, or intrudes on the header)?". Five Word rounds
+(bridge 157341a), each measured against docx4j's renders:
 
-Word lays an inline drawing out with the effect extent the file states, as docx4j does. Nothing to change.
+| Round | Probes (builder) | Found |
+|---|---|---|
+| inline-overflow | 9 pictures, shadows up or down (`build_overflow.py`) | Word moves a picture whose extent and stated effect extent don't fit; keeps one first on its page; docx4j agrees on every page within 0.3pt |
+| sa20-resave | Word's own save of sa20 | 42 pages, as docx4j's of it: the effect extent Word stated (66pt) moves the diagram |
+| inline-overflow-2 | 7 diagrams from Word's sa20 save, 6 turned or shadowed pictures (`build_overflow2.py`) | pictures follow the STATED extent, page and place; SmartArt Word's OWN: a made-up 40pt ignored, a 0 under a node turned 30 degrees taken as 66pt |
+| sa-effect-extent-survey | the phase 0 sample's 6 documents whose stated extent is more than 8pt from docx4j's drawn overhang (load survey; 1d881b5faa with its OLE equations made pictures, on Jason's word) | Word's save keeps the stated extents (31 of 32); a rule replacing any side 8pt off made 2 of the 6 worse (185533dfd6 a page more, 1d881b5faa's page starts 7/9 -> 3/9) |
+| top-and-wordart | WordArt turned 30 degrees inline and anchored, and drawings first on a page with a header, margin 36 or 10pt (`build_top.py`) | WordArt follows the STATED extent (wa02, wa03 move; tp08, wa05 placed by it); a drawing first on its page stays, its overhang over the header and past the page's edge unless stated (picture -25.6pt, WordArt -64pt); a diagram is pushed down below its own overhang (tp04 37.6, tp05 17.6pt) |
+
+**Word's rule**, as measured: a picture's and WordArt's effect extent is the one the file states, for whether it
+fits and where it goes; a SmartArt diagram's is the one Word works out from its own layout of it, which in a
+Word-saved file is the stated one. sa20's input stated 0 and had no cache, so Word broke its pages before laying the
+diagrams out: kept, past the foot.
+
+**docx4j**, as of this note:
+- pictures: as Word, page and place (a turned picture is drawn unturned: the register's `rotated-inline-picture`);
+- SmartArt (`XsltFOFunctions.drawnEffectExtent`): the stated extent kept, unless it is 0 on every side and docx4j's
+  drawing of the cache reaches more than 8pt past the extent, when the drawn overhang is taken. Word's own saves state
+  0 where docx4j's drawing reaches up to 1.6pt past (line widths), real documents up to 5.3pt, a turned node 65pt: the
+  8pt is a judgement from those. sd04, sd07, tp04, tp05 now on Word's pages and places (within 0.6pt); the six survey
+  documents render exactly as before; a made-up non-zero extent (sd02, sd03) is honoured where Word ignores it, a case
+  no real producer was seen to write. `SmartArtFoTest.aDiagramStatedZeroIsLaidOutWithItsDrawingsOverhang`, boundary
+  7.9/8.1pt included. Gates b529 (an earlier, broader rule) and b530: 0 movers (no corpus document has SmartArt);
+- WordArt: docx4j ignores the stated effect extent, inline and anchored (wa02, wa03 stay on page 1 where Word moves
+  them; tp08, wa05 drawn about 104 to 108pt above Word's). CR-083's; for Jason.
 
 ## 6. The review
 

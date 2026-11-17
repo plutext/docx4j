@@ -297,6 +297,67 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 		}
 	}
 
+	/** The diagram's wp:inline and its cache, in doc(true) */
+	private static org.docx4j.dml.wordprocessingDrawing.Inline inlineOf(WordprocessingMLPackage pkg) {
+		return (org.docx4j.dml.wordprocessingDrawing.Inline) inline((P) pkg.getMainDocumentPart().getContent().get(1));
+	}
+
+	private static double padding(org.w3c.dom.Document fo, String side) {
+		Element ifo = (Element) fo.getElementsByTagNameNS(FO, "instream-foreign-object").item(0);
+		String v = ifo.getAttribute("padding-" + side);
+		return v.isEmpty() ? 0 : Double.parseDouble(v.replace("pt", ""));
+	}
+
+	/**
+	 * A diagram whose effect extent is stated 0 on every side (a producer that doesn't work it out) is laid out with its
+	 * drawing's overhang where that is more than 8pt, as Word lays it out (rounds inline-overflow-2): a cache whose box
+	 * reaches 20pt above the extent is laid out 20pt down. A stated extent other than 0 is kept (Word's own, in a
+	 * Word-saved file: round sa-effect-extent-survey); a small overhang with 0 stated stays 0, as Word's saves state.
+	 */
+	@Test
+	public void aDiagramStatedZeroIsLaidOutWithItsDrawingsOverhang() throws Exception {
+		for (int flags : PATHWAYS) {
+			// the blue box moved 20pt above the extent; nothing stated
+			WordprocessingMLPackage up = doc(true);
+			DiagramRef ref = DiagramRef.of(up.getMainDocumentPart(), inlineOf(up));
+			org.docx4j.dml.diagram2008.CTShape blue = (org.docx4j.dml.diagram2008.CTShape) XmlUtils.unwrap(
+					ref.getDrawing().getSpTree().getSpOrGrpSp().get(0));
+			blue.getSpPr().getXfrm().getOff().setY(-254000);
+			org.w3c.dom.Document upFo = fo(up, flags);
+			assertEquals(pathway(flags), 20, padding(upFo, "top"), 0.01);
+			for (String side : new String[] { "bottom", "left", "right" }) assertEquals(pathway(flags) + side, 0, padding(upFo, side), 0.01);
+
+			// the same, 1pt stated above: stated, so kept, though the drawing reaches 20pt (Word's saves keep theirs)
+			WordprocessingMLPackage one = doc(true);
+			DiagramRef oref = DiagramRef.of(one.getMainDocumentPart(), inlineOf(one));
+			((org.docx4j.dml.diagram2008.CTShape) XmlUtils.unwrap(oref.getDrawing().getSpTree().getSpOrGrpSp().get(0)))
+					.getSpPr().getXfrm().getOff().setY(-254000);
+			inlineOf(one).getEffectExtent().setT(12700L);
+			assertEquals(pathway(flags), 1, padding(fo(one, flags), "top"), 0.01);
+
+			// the boundary: 7.9pt above, nothing stated, stays 0; 8.1pt is taken
+			for (double pt : new double[] { 7.9, 8.1 }) {
+				WordprocessingMLPackage edge = doc(true);
+				DiagramRef eref = DiagramRef.of(edge.getMainDocumentPart(), inlineOf(edge));
+				((org.docx4j.dml.diagram2008.CTShape) XmlUtils.unwrap(eref.getDrawing().getSpTree().getSpOrGrpSp().get(0)))
+						.getSpPr().getXfrm().getOff().setY(-Math.round(pt * 12700));
+				assertEquals(pathway(flags) + pt, pt < 8 ? 0 : pt, padding(fo(edge, flags), "top"), 0.01);
+			}
+
+			// 5pt above, nothing stated: within what Word's own saves state as 0
+			WordprocessingMLPackage small = doc(true);
+			DiagramRef sref = DiagramRef.of(small.getMainDocumentPart(), inlineOf(small));
+			((org.docx4j.dml.diagram2008.CTShape) XmlUtils.unwrap(sref.getDrawing().getSpTree().getSpOrGrpSp().get(0)))
+					.getSpPr().getXfrm().getOff().setY(-63500);
+			assertEquals(pathway(flags), 0, padding(fo(small, flags), "top"), 0.01);
+
+			// 40pt stated above, with nothing there: stated, so kept
+			WordprocessingMLPackage made = doc(true);
+			inlineOf(made).getEffectExtent().setT(508000L);
+			assertEquals(pathway(flags), 40, padding(fo(made, flags), "top"), 0.01);
+		}
+	}
+
 	/** The locator: the drawing part from the data part's relId, a relationship of the host; why there is none */
 	@Test
 	public void theLocatorFindsTheCacheFromTheHost() throws Exception {

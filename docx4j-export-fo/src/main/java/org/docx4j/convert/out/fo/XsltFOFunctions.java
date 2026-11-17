@@ -897,7 +897,62 @@ public class XsltFOFunctions {
 		org.docx4j.model.diagram.DiagramRef ref = org.docx4j.model.diagram.DiagramRef.of(context.getCurrentPart(), anchorOrInline);
 		if (ref==null || ref.getWidth()==null || ref.getHeight()==null) return null;
 		org.docx4j.chart.render.api.ShapeRenderer.Drawn drawn = FOShapes.drawDiagram(context, ref, ref.getWidth(), ref.getHeight());
-		return createShapePicture(context, anchorOrInline, document, drawn);
+		return createShapePicture(context, drawnEffectExtent(anchorOrInline, drawn, ref.getWidth(), ref.getHeight()), document, drawn);
+    }
+
+    /**
+     * How far a diagram's drawing must reach past its extent, on some side, for a stated effect extent of 0 on every side
+     * to be taken as not worked out (in EMU, 8pt). Word's own saves state 0 where docx4j's drawing of the cache reaches
+     * up to 1.6pt past (line widths); real documents up to 5.3pt (CR-082 phase 0's sample, 411 diagrams); a node turned
+     * 30 degrees 65pt. The 8pt between is a judgement from those, not a rule of Word's.  @since 17.3.7
+     */
+    static final long SMARTART_EFFECT_TOLERANCE = 8 * 12700;
+
+    /**
+     * The anchor or inline with the effect extent Word lays a SmartArt diagram out with. Word works it out from its own
+     * layout of the diagram, and in a Word-saved file the stated wp:effectExtent is that, so it is kept: on real
+     * documents Word's save keeps the stated value, and docx4j's drawing of the cache is the poorer estimate (a cache
+     * laid out at another size, its text not yet drawn; round sa-effect-extent-survey). A producer that doesn't
+     * work it out states 0 on every side; where the drawing then reaches more than {@link #SMARTART_EFFECT_TOLERANCE}
+     * past the extent (a node turned 30 degrees, 66pt), the drawn overhang is taken, as Word lays it out (rounds
+     * inline-overflow-2, sa20-rotation). A picture's is always the stated one, as Word's is. The anchor or inline as it
+     * is where nothing changes; else a copy.  @since 17.3.7 (CR-082)
+     */
+    static Object drawnEffectExtent(Object anchorOrInline, org.docx4j.chart.render.api.ShapeRenderer.Drawn drawn, long cx, long cy) {
+		if (drawn==null || drawn.isEmpty()) return anchorOrInline;
+		org.docx4j.dml.wordprocessingDrawing.CTEffectExtent stated = null;
+		if (anchorOrInline instanceof org.docx4j.dml.wordprocessingDrawing.Inline) {
+			stated = ((org.docx4j.dml.wordprocessingDrawing.Inline)anchorOrInline).getEffectExtent();
+		} else if (anchorOrInline instanceof org.docx4j.dml.wordprocessingDrawing.Anchor) {
+			stated = ((org.docx4j.dml.wordprocessingDrawing.Anchor)anchorOrInline).getEffectExtent();
+		} else {
+			return anchorOrInline;
+		}
+		// a stated extent other than 0 is Word's (or at least worked out): kept
+		if (stated!=null && (stated.getL()!=0 || stated.getT()!=0 || stated.getR()!=0 || stated.getB()!=0)) return anchorOrInline;
+		java.awt.geom.Rectangle2D b = drawn.getBounds();
+		long[] over = { emuUp(-b.getX()), emuUp(-b.getY()), emuUp(b.getMaxX() - cx / 12700d), emuUp(b.getMaxY() - cy / 12700d) };
+		long most = Math.max(Math.max(over[0], over[1]), Math.max(over[2], over[3]));
+		if (most <= SMARTART_EFFECT_TOLERANCE) return anchorOrInline;
+		org.docx4j.dml.wordprocessingDrawing.CTEffectExtent e = new org.docx4j.dml.wordprocessingDrawing.CTEffectExtent();
+		e.setL(over[0]);
+		e.setT(over[1]);
+		e.setR(over[2]);
+		e.setB(over[3]);
+		log.debug("A SmartArt diagram's effect extent, stated 0, taken from its drawing: " + java.util.Arrays.toString(over));
+		if (anchorOrInline instanceof org.docx4j.dml.wordprocessingDrawing.Inline) {
+			org.docx4j.dml.wordprocessingDrawing.Inline copy = XmlUtils.deepCopy((org.docx4j.dml.wordprocessingDrawing.Inline)anchorOrInline);
+			copy.setEffectExtent(e);
+			return copy;
+		}
+		org.docx4j.dml.wordprocessingDrawing.Anchor copy = XmlUtils.deepCopy((org.docx4j.dml.wordprocessingDrawing.Anchor)anchorOrInline);
+		copy.setEffectExtent(e);
+		return copy;
+    }
+
+    /** Points past the box, as whole EMU rounded up; none where it doesn't reach past */
+    private static long emuUp(double pt) {
+		return pt <= 0 ? 0 : (long)Math.ceil(pt * 12700 - 1e-6);
     }
 
     /** The XSLT pathway's form of createSmartArt.  @since 17.3.7 (CR-082 phase 1) */
