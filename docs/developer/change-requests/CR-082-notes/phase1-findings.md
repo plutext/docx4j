@@ -176,6 +176,13 @@ diagrams out: kept, past the foot.
   36 + 20), not for wrapNone or page- and margin-relative; and moves a preceding paragraph's line that meets a
   top-and-bottom band below it. docx4j does neither (wa05 still 96pt high). Both depend on the paragraph's place on
   the page, which docx4j's FO doesn't know: for the FOP fork (register: causes/anchored-picture-wrap-geometry.md).
+  Raised 2026-11-18 as CR-001 §6.6 items 78 and 79; the fork's fop/CR-050 (ordered by Jason, "§8 decisions as
+  recommended"), with docx4j's marked FOs for an01 to an09 from a scratch writer (`docx4j:anchored-band="word"`,
+  `docx4j:top-clamp`). Round cr050-probes (`build_cr050.py`, c01 to c09): square wrap clamps too, its lines beside
+  the band, the preceding paragraph's included; the clamp is the stated effect top only, not distT (c04 at 36 + 20);
+  its edge is the body's real top, below a header past the margin (c06 at 66 + 103); two drawings in a paragraph are
+  placed in turn, each from where the paragraph lies after the bands before it (c08's second at its paragraph's 251 +
+  150; c09's at 178).
 
 ## 6. The review
 
