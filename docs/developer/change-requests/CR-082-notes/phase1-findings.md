@@ -169,8 +169,13 @@ diagrams out: kept, past the foot.
   documents render exactly as before; a made-up non-zero extent (sd02, sd03) is honoured where Word ignores it, a case
   no real producer was seen to write. `SmartArtFoTest.aDiagramStatedZeroIsLaidOutWithItsDrawingsOverhang`, boundary
   7.9/8.1pt included. Gates b529 (an earlier, broader rule) and b530: 0 movers (no corpus document has SmartArt);
-- WordArt: docx4j ignores the stated effect extent, inline and anchored (wa02, wa03 stay on page 1 where Word moves
-  them; tp08, wa05 drawn about 104 to 108pt above Word's). CR-083's; for Jason.
+- WordArt, inline (and any inline text box or group): the stated effect extent round it in its line, as a picture's
+  (bce5c4cf7, Jason "fix it"): wa02, wa03 on Word's page 2, tp08 placed by it; gate b531 0 movers;
+- anchored drawings (round anchor-top, `build_anchor.py`, 9 probes): Word keeps a paragraph-relative, wrapped
+  drawing below the top margin, its stated effect extent included (an01 at 36 + 103, an05 -30 -> 36, an09 about
+  36 + 20), not for wrapNone or page- and margin-relative; and moves a preceding paragraph's line that meets a
+  top-and-bottom band below it. docx4j does neither (wa05 still 96pt high). Both depend on the paragraph's place on
+  the page, which docx4j's FO doesn't know: for the FOP fork (register: causes/anchored-picture-wrap-geometry.md).
 
 ## 6. The review
 
