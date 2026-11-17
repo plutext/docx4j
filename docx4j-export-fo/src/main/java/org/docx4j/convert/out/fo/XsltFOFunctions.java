@@ -784,9 +784,20 @@ public class XsltFOFunctions {
 				// the extent
 			}
 		}
+		// its stated effect extent round it, as an inline picture's (17.3.5): Word sets the line taller by its top and
+		// bottom, the text after it further right by its left and right, the box in from the line's top by its top; for
+		// whether the line fits the page too (WordArt: rounds inline-overflow-2, top-and-wordart; 17.3.7)
+		double el = 0, et = 0, er = 0, eb = 0;
+		org.docx4j.dml.wordprocessingDrawing.CTEffectExtent e = ((org.docx4j.dml.wordprocessingDrawing.Inline)anchorOrInline).getEffectExtent();
+		if (e!=null) {
+			el = Math.max(0, e.getL()) / 12700d;
+			et = Math.max(0, e.getT()) / 12700d;
+			er = Math.max(0, e.getR()) / 12700d;
+			eb = Math.max(0, e.getB()) / 12700d;
+		}
 		Element holder = document.createElementNS("http://www.w3.org/1999/XSL/Format", "fo:inline-container");
-		holder.setAttribute("width", FOTextBoxes.pt(w));
-		holder.setAttribute("height", FOTextBoxes.pt(h));
+		holder.setAttribute("width", FOTextBoxes.pt(el + w + er));
+		holder.setAttribute("height", FOTextBoxes.pt(et + h + eb));
 		holder.setAttribute("alignment-adjust", "after-edge");
 		holder.setAttribute("overflow", "visible");
 		Element box = document.createElementNS("http://www.w3.org/1999/XSL/Format", "fo:block-container");
@@ -796,8 +807,9 @@ public class XsltFOFunctions {
 		box.setAttribute("end-indent", "0pt");
 		box.setAttribute("overflow", "visible");
 		container.setAttribute("absolute-position", "absolute");
-		container.setAttribute("left", "0pt");
-		container.setAttribute("top", container.hasAttribute("padding-top") ? container.getAttribute("padding-top") : "0pt");
+		container.setAttribute("left", FOTextBoxes.pt(el));
+		double paddingTop = container.hasAttribute("padding-top") ? WordLayoutFixups.lengthPt(container.getAttribute("padding-top")) : 0;
+		container.setAttribute("top", FOTextBoxes.pt(et + paddingTop));
 		box.appendChild(container);
 		holder.appendChild(box);
 		return holder;

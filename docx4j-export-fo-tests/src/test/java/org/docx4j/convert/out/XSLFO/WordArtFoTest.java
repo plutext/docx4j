@@ -125,6 +125,53 @@ public class WordArtFoTest extends AbstractXSLFOTest {
 		return found;
 	}
 
+	/** As anchored, inline: a text box stored 288 x 144pt, with this wp:effectExtent (EMU: l t r b) */
+	private static String inline(String text, String bodyPr, long l, long t, long r, long b) {
+		return "<w:p><w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">"
+				+ "<wp:extent cx=\"3657600\" cy=\"1828800\"/><wp:effectExtent l=\"" + l + "\" t=\"" + t + "\" r=\"" + r + "\" b=\"" + b + "\"/>"
+				+ "<wp:docPr id=\"1\" name=\"Text Box 1\"/>"
+				+ "<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp>"
+				+ "<wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"3657600\" cy=\"1828800\"/></a:xfrm>"
+				+ "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></wps:spPr>"
+				+ "<wps:txbx><w:txbxContent><w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/><w:jc w:val=\"center\"/></w:pPr>"
+				+ "<w:r><w:rPr><w:sz w:val=\"72\"/></w:rPr><w:t>" + text + "</w:t></w:r></w:p></w:txbxContent></wps:txbx>" + bodyPr
+				+ "</wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>";
+	}
+
+	/**
+	 * An inline WordArt's stated effect extent is round its box in its line, as an inline picture's: the line taller by
+	 * its top and bottom, the text after it further right by its left and right, the box in from the line's top by its
+	 * top. Word places it, and decides whether it fits the page, by the stated extent (rounds inline-overflow-2,
+	 * top-and-wordart; docx4j CR-082-notes/phase1-findings.md §5). Until 17.3.7 the line was the box alone.
+	 */
+	@Test
+	public void anInlineWordArtsStatedEffectExtentIsRoundIt() throws Exception {
+		for (int flags : BOTH) {
+			String bp = bodyPr("textPlain", false);
+			org.w3c.dom.Document none = fo(inline("WordArt", bp, 0, 0, 0, 0), flags);
+			org.w3c.dom.Document some = fo(inline("WordArt", bp, 12700 * 5, 12700 * 30, 12700 * 7, 12700 * 10), flags);
+			Element h0 = (Element) none.getElementsByTagNameNS(FO_NS, "inline-container").item(0);
+			Element h1 = (Element) some.getElementsByTagNameNS(FO_NS, "inline-container").item(0);
+			String flag = flags == Docx4J.FLAG_NONE ? "visitor" : "XSLT";
+			assertNotNull(flag, h0);
+			assertNotNull(flag, h1);
+			assertEquals(flag, pt(h0.getAttribute("height")) + 40, pt(h1.getAttribute("height")), 0.01);
+			assertEquals(flag, pt(h0.getAttribute("width")) + 12, pt(h1.getAttribute("width")), 0.01);
+			// the box set in by the left and top
+			Element box1 = (Element) h1.getElementsByTagNameNS(FO_NS, "block-container").item(1);
+			assertEquals(flag, 5, pt(box1.getAttribute("left")), 0.01);
+			Element box0 = (Element) h0.getElementsByTagNameNS(FO_NS, "block-container").item(1);
+			assertEquals(flag, pt(box0.getAttribute("top")) + 30, pt(box1.getAttribute("top")), 0.01);
+
+			// a plain text box, its top inset 3.6pt its container's padding-top: the box in by the effect's top and that
+			org.w3c.dom.Document plain = fo(inline("text box", bodyPr(null, false), 0, 12700 * 30, 0, 0), flags);
+			Element hp = (Element) plain.getElementsByTagNameNS(FO_NS, "inline-container").item(0);
+			Element boxp = (Element) hp.getElementsByTagNameNS(FO_NS, "block-container").item(1);
+			assertEquals(flag, 3.6, pt(boxp.getAttribute("padding-top")), 0.01);
+			assertEquals(flag, 33.6, pt(boxp.getAttribute("top")), 0.01);
+		}
+	}
+
 	/** Word's own WordArt: its box its text's (wrap none, spAutoFit), not the 288 x 144pt stored; no text container */
 	@Test
 	public void wordArtIsItsDrawingInTheBoxWordDraws() throws Exception {
