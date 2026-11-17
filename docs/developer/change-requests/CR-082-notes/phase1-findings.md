@@ -202,6 +202,12 @@ diagrams out: kept, past the foot.
   frame in the flow without its w:h or w:w (one line, not 100pt): a docx4j lead. docx4j's writer change committed
   a6b9845cf (Fable-reviewed); the review found r97 stacking an overlapping pair of marked drawings in one paragraph
   (V 0 and 0, H 0 and 150), which Word bands together (bandWith's measurement): for the fork.
+  Round cr050-overlap (`build_overlap.py`, 2026-11-18, Jason "stage the allowOverlap round"): where two drawings of a
+  paragraph would overlap and either says allowOverlap="0" (o03: the first only), Word moves the later one right until
+  it clears (x 236 = the first's right edge), at its height, the band unchanged; page-relative too (o05); its save keeps
+  the stated offset. In two paragraphs (o04) the second is below the first band, not overlapping, not moved. Not
+  measured: a move left, down, or the distances in the clearance. docx4j writes docx4j:allow-overlap="0" (04608a440);
+  the move is the fork's (fop/CR-050 section 16).
 
 ## 6. The review
 
