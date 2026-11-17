@@ -335,8 +335,11 @@
 						<!-- built in XsltFOFunctions, so the visitor pathway writes the same one -->
 						<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.endnotesHeading($conversionContext)" />
 						
+						<!-- the endnotes part current while they are converted (17.3.7) -->
+						<xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.enterEndnotesPart($conversionContext)"/>
 						<xsl:apply-templates
 								select="java:org.docx4j.convert.out.common.XsltCommonFunctions.getEndnotes($conversionContext)" />
+						<xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.exitPart($conversionContext)"/>
 					</xsl:if>
 
 				  	<xsl:call-template name="pretty-print-block"/>
@@ -1083,9 +1086,12 @@
 	     does: no hanging indent, the number (w:footnoteRef) inline in the first paragraph.
 	     The body inherits nothing of the paragraph the note is referenced from
 	     (XsltFOFunctions.footnoteBody; CR-030 D10). -->
+	<!-- the footnotes part current while the note is converted, its relationships its pictures' and links' (17.3.7) -->
 	<xsl:variable name="noteContent">
+	    <xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.enterFootnotesPart($conversionContext)"/>
 	    <xsl:apply-templates
 				select="java:org.docx4j.convert.out.common.XsltCommonFunctions.getFootnote($conversionContext, $id)" />
+	    <xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.exitPart($conversionContext)"/>
 	</xsl:variable>
 	<fo:footnote>
 	    <fo:inline><xsl:copy-of select="$fnStyled"/></fo:inline>

@@ -367,9 +367,12 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 			// across all the footnotes (CR-014 P7), not the body's
 			conversionContext.enterStory(conversionContext.getNumberingStates().forPart(
 					conversionContext.getWmlPackage().getMainDocumentPart().getFootnotesPart()));
+			// the footnotes part current while it is converted: its relationships are its pictures' and links' (17.3.7)
+			conversionContext.enterPart(conversionContext.getWmlPackage().getMainDocumentPart().getFootnotesPart());
 			try {
 				new TraversalUtil(ftn.getContent(), generator);
 			} finally {
+				conversionContext.exitPart();
 				conversionContext.exitStory();
 			}
 		} catch (Exception e) {

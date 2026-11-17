@@ -257,6 +257,46 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 		}
 	}
 
+	/**
+	 * A footnote's and an endnote's diagram: their parts are the notes part's relationships, as Word writes them (phase 0
+	 * §3.4), and the notes part is current while a note is converted (until 17.3.7 it wasn't, and the diagram was lost)
+	 */
+	@Test
+	public void aNotesDiagramIsDrawnFromTheNotesPartsRelationships() throws Exception {
+		for (boolean endnote : new boolean[] { false, true }) {
+			for (int flags : PATHWAYS) {
+				WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+				org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart mdp = pkg.getMainDocumentPart();
+				String w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+				String kind = endnote ? "endnote" : "footnote";
+				String seps = "<w:" + kind + " w:type=\"separator\" w:id=\"-1\"><w:p><w:r><w:separator/></w:r></w:p></w:" + kind + ">"
+						+ "<w:" + kind + " w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:" + kind + ">";
+				Part notes;
+				if (endnote) {
+					org.docx4j.openpackaging.parts.WordprocessingML.EndnotesPart ep = new org.docx4j.openpackaging.parts.WordprocessingML.EndnotesPart();
+					ep.setJaxbElement((org.docx4j.wml.CTEndnotes) XmlUtils.unwrap(XmlUtils.unmarshalString("<w:endnotes xmlns:w=\"" + w + "\">" + seps + "</w:endnotes>")));
+					mdp.addTargetPart(ep);
+					notes = ep;
+				} else {
+					org.docx4j.openpackaging.parts.WordprocessingML.FootnotesPart fp = new org.docx4j.openpackaging.parts.WordprocessingML.FootnotesPart();
+					fp.setJaxbElement((org.docx4j.wml.CTFootnotes) XmlUtils.unwrap(XmlUtils.unmarshalString("<w:footnotes xmlns:w=\"" + w + "\">" + seps + "</w:footnotes>")));
+					mdp.addTargetPart(fp);
+					notes = fp;
+				}
+				org.docx4j.wml.CTFtnEdn note = (org.docx4j.wml.CTFtnEdn) XmlUtils.unwrap(XmlUtils.unmarshalString(
+						"<w:" + kind + " xmlns:w=\"" + w + "\" w:id=\"1\"><w:p><w:r><w:" + kind + "Ref/></w:r></w:p></w:" + kind + ">",
+						org.docx4j.jaxb.Context.jc, org.docx4j.wml.CTFtnEdn.class));
+				note.getContent().add(XmlUtils.unmarshalString(diagram(pkg, notes, 1, true)));
+				if (endnote) ((org.docx4j.openpackaging.parts.WordprocessingML.EndnotesPart) notes).getJaxbElement().getEndnote().add(note);
+				else ((org.docx4j.openpackaging.parts.WordprocessingML.FootnotesPart) notes).getJaxbElement().getFootnote().add(note);
+				mdp.getContent().add(XmlUtils.unmarshalString("<w:p xmlns:w=\"" + w + "\"><w:r><w:t>Body.</w:t></w:r><w:r><w:" + kind
+						+ "Reference w:id=\"1\"/></w:r></w:p>"));
+				String f = fills(svg(fo(pkg, flags), flags));
+				assertTrue(pathway(flags) + kind + ": " + f, f.contains("#1f4e79"));
+			}
+		}
+	}
+
 	/** The locator: the drawing part from the data part's relId, a relationship of the host; why there is none */
 	@Test
 	public void theLocatorFindsTheCacheFromTheHost() throws Exception {

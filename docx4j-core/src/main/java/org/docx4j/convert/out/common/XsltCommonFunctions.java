@@ -575,6 +575,30 @@ public class XsltCommonFunctions {
 		context.setCurrentPartMainDocument();
 	}
 
+	/**
+	 * The footnotes part made current while a footnote is converted (see
+	 * {@link AbstractWmlConversionContext#enterPart}); an empty string, so that it can be called from inside the
+	 * variable the note's content is built in, before it, with {@link #exitPart} after.
+	 *
+	 * @since 17.3.7
+	 */
+	public static String enterFootnotesPart(AbstractWmlConversionContext context) {
+		context.enterPart(context.getWmlPackage().getMainDocumentPart().getFootnotesPart());
+		return "";
+	}
+
+	/** As {@link #enterFootnotesPart}, the endnotes part.  @since 17.3.7 */
+	public static String enterEndnotesPart(AbstractWmlConversionContext context) {
+		context.enterPart(context.getWmlPackage().getMainDocumentPart().getEndNotesPart());
+		return "";
+	}
+
+	/** The part current before the last enter...Part made current again; an empty string.  @since 17.3.7 */
+	public static String exitPart(AbstractWmlConversionContext context) {
+		context.exitPart();
+		return "";
+	}
+
 	public static void setCurrentPartDefaultHeader(AbstractWmlConversionContext context) {
 		ConversionSectionWrapper currentSection = context.getSections().getCurrentSection();
 		context.setCurrentPart(currentSection.getHeaderFooterPolicy().getDefaultHeader());

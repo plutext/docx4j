@@ -57,6 +57,7 @@ Changes in Version 17.3.7
 - The paragraphs in a bordered or shaded group no longer take the first one's bold, colour or alignment, and an empty `w:pBdr` (ONLYOFFICE writes one in every style) makes no group: a contract's clauses had come out in a heading's bold blue.
 - In a table cell, a paragraph after the list or table the cell opens with keeps its auto spacing before; it had been taken for the cell's first.
 - Two pictures named alike but for their extension (`logo.png`, `logo.gif`), cropped alike, are drawn as themselves; one had been drawn for both. A cropped or adjusted picture written to an image folder is now named with its source's extension (`image1-png-<hash>.png`, was `image1-<hash>.png`).
+- A footnote's or endnote's pictures (DrawingML and VML), charts and SmartArt are drawn, and its hyperlinks link: their relationship ids had been looked up in the main document's relationships, and the pictures lost. By the XSLT route, a footnote's numbered paragraph no longer takes a number from the body's list.
 
 ### HTML output
 - Shapes, groups and canvases are drawn (inline SVG) with their text over them; the XSLT route had dropped a shape's text (CR-080).
@@ -68,6 +69,7 @@ Changes in Version 17.3.7
 - WordArt is drawn in an inline SVG, as in the PDF (CR-083).
 - A body run's text effects are written in CSS: its solid or gradient fill, its outline (`-webkit-text-stroke`), its shadow and glow (`text-shadow`); what CSS can't carry is reported (CR-083).
 - VML shapes, text boxes, groups, horizontal rules and pictures' frames are drawn, as in the PDF, by both routes; a VML text box's text had been lost, with a "[null img]" marker in its place (CR-086).
+- A footnote's or endnote's pictures are written and its hyperlinks link, as in the PDF; a note's picture had pointed at nothing.
 
 ### Shapes
 - `org.docx4j.model.shapes.ShapeGeometry` evaluates a shape's preset or custom geometry as Word does (Apache POI's geometry engine, repackaged).

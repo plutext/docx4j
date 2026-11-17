@@ -456,6 +456,29 @@ public abstract class AbstractWmlConversionContext extends AbstractConversionCon
 	public void setCurrentPartMainDocument() {
 		setCurrentPart(getWmlPackage().getMainDocumentPart());
 	}
+
+	/** The parts current before each {@link #enterPart}, innermost last */
+	private final java.util.List<Part> enclosingParts = new java.util.ArrayList<Part>();
+
+	/**
+	 * Makes this part current while its content is converted, inside another's: a footnote's or an endnote's, whose
+	 * relationships (its pictures, charts, diagrams, hyperlinks) are the notes part's, not the main document's.
+	 * {@link #exitPart()} makes the one before current again. Until 17.3.7 the main document stayed current in a note,
+	 * and a note's relationship ids were looked up in its relationships: a note's picture, chart or diagram was lost
+	 * (or another part taken for it), and its hyperlinks went nowhere.
+	 *
+	 * @since 17.3.7
+	 */
+	public void enterPart(Part part) {
+		enclosingParts.add(currentPart);
+		setCurrentPart(part);
+	}
+
+	/** Makes the part current before the last {@link #enterPart} current again.  @since 17.3.7 */
+	public void exitPart() {
+		if (enclosingParts.isEmpty()) return;
+		setCurrentPart(enclosingParts.remove(enclosingParts.size() - 1));
+	}
 	
 	public ConversionSectionWrappers getSections() {
 		return conversionSectionWrappers;

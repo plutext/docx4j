@@ -229,9 +229,12 @@ public class FOExporterVisitorDelegate extends AbstractVisitorExporterDelegate<F
 			// numbered paragraphs in endnotes count in the endnotes part's own story (CR-014 P7)
 			conversionContext.enterStory(conversionContext.getNumberingStates().forPart(
 					conversionContext.getWmlPackage().getMainDocumentPart().getEndNotesPart()));
+			// the endnotes part current while it is converted: its relationships are its pictures' and links' (17.3.7)
+			conversionContext.enterPart(conversionContext.getWmlPackage().getMainDocumentPart().getEndNotesPart());
 			try {
 				new TraversalUtil(endnote.getContent(), generator);
 			} finally {
+				conversionContext.exitPart();
 				conversionContext.exitStory();
 			}
 		}

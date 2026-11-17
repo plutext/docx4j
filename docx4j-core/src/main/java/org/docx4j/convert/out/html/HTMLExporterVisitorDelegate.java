@@ -244,9 +244,12 @@ public class HTMLExporterVisitorDelegate extends AbstractVisitorExporterDelegate
 			generator.noteNumber = i - 1;
 			// numbered paragraphs in the notes count in the part's own story (CR-014 P7)
 			conversionContext.enterStory(conversionContext.getNumberingStates().forPart(part));
+			// the notes part current while it is converted: its relationships are its pictures' and links' (17.3.7)
+			conversionContext.enterPart(part);
 			try {
 				new TraversalUtil(note.getContent(), generator);
 			} finally {
+				conversionContext.exitPart();
 				conversionContext.exitStory();
 			}
 		}

@@ -95,16 +95,65 @@ shape in 229 diagrams, so no rule is made of it; noted for CR-080's preset geome
 Neither FO route makes the footnotes part current while a footnote is converted (only the main document and headers
 and footers call `setCurrentPart`), so a relationship id in a footnote is looked up in the main document's
 relationships. The footnote probes' diagrams find no data part (`no_data`), reported as `render.smartart.broken`, a
-misnomer here: the package is whole, the lookup is the conversion's. The corpus has no footnote diagram (phase 0 §4); a
+misnomer here: the package is whole, the lookup is the conversion's. Fixed the same day (§4a). The corpus has no footnote diagram (phase 0 §4); a
 picture in a footnote would meet the same lookup. Phase 3 (headers, footers and notes).
 
-## 5. Paging: Word keeps a line that overflows the page
+## 4a. Notes' relationships: fixed 2026-11-17
 
-sa20-rotation's third diagram, turned 30 degrees, has a top effect extent of 66pt: label line, effect extent, the
-400pt extent and its bottom extent come to 18pt more than the page's body. Word keeps the diagram on the label's page,
-past the bottom margin; docx4j moves it to the next, and every later page of the probe is one on. Word's frame (its
-invisible stroke round the diagram) starts 60pt down on every page, so Word does count the effect extent in the line.
-A paging rule for any inline drawing, not SmartArt's: a lead for the register.
+Jason, the same day: "fix diagram/picture in footnote/endnote - probe first".
+
+**The probes** (`BuildNoteProbes.java`; Word round `cr082-notes`, bridge 157341a, 2026-11-17 12:03, all six opened
+silently, none repaired): a DrawingML picture in a footnote (fe10) and in an endnote (fe11), a VML picture in a
+footnote (fe12), external hyperlinks in a footnote and an endnote (fe13), Word's default bar chart in a footnote (fe14),
+sa33's diagram moved into an endnote (fe15), each related from its notes part, its id that part's rId1 (the main
+document's rId1 is its styles part).
+
+**Before** (both FO routes): every one lost. The pictures: "Invalid part type id: rId1, class = StyleDefinitionsPart",
+an empty `fo:external-graphic`; the chart and the diagram not drawn; the links plain text. HTML alike: the notes'
+`img` pointing at no file, their links missing.
+
+**Word**: draws them all; the notes' pictures at their size at the margin, where docx4j now draws them. Its save keeps
+each note's relationships in its notes part (and drops fe15's footnotes part's five unused ones). fe12 tells nothing:
+Word reserved the VML picture's space (the footnote's text where fe10's is) but drew nothing, the probe's shapetype
+having no `v:formulas` for its path's `@4`; docx4j draws it, as fe10's.
+
+**The fix**: `AbstractWmlConversionContext.enterPart`/`exitPart`, the notes part current while a note is converted:
+the FO visitor's footnotes (`FOExporterVisitorGenerator`) and endnotes (`FOExporterVisitorDelegate`), the FO XSLT's
+(`docx2fo.xslt`, `XsltCommonFunctions.enterFootnotesPart`, `enterEndnotesPart`, `exitPart`, called in the variable
+the note is built in), and HTML's (`HTMLExporterVisitorDelegate`, `docx2xhtml-core.xslt`). Pictures, charts,
+diagrams and hyperlinks in notes all resolve. In the XSLT a footnote's numbered paragraph now counts in the
+footnotes' own story, as the visitor's did (CR-014 P7): the story falls back to the current part. Before, it counted
+in the body's, and, the note being converted inside its paragraph before that paragraph's label was numbered, it took
+the body's number: a list whose first item cites a footnote holding an item of the same list was numbered 2., 3. in
+the body (the note 1.); now 1., 2. (`NoteRelationshipsFoTest.aNotesListCountsInTheNotesOwnStory`).
+
+**After**: every probe drawn and linked by both routes, in PDF and HTML. `NoteRelationshipsFoTest` (a VML picture
+in the footnote too),
+`SmartArtFoTest.aNotesDiagramIsDrawnFromTheNotesPartsRelationships`, `NoteRelationshipsHtmlTest`; each fails with
+the notes part left uncurrent. Reviewed by a Fable 5.1 subagent: no blocker; its points on numbering, a VML picture and
+the tests applied. Gate b528 against b527: 0 movers, events equal. The corpora's five documents with
+relationships in their notes have hyperlinks only (layout unchanged); 4899's PDF has 82 links where it had 32.
+
+**Seen, not this fix's**: Word's footnote area sits 9.5pt higher than docx4j's (fe10, fe14: the footnote's text at
+662.8pt, docx4j's 672.3); Word writes endnotes straight after the body under a separator, with no heading, where
+docx4j writes "Endnotes" (fe15: Word fits the 400pt diagram on page 1, docx4j's heading pushes it to page 2;
+`XsltFOFunctions.endnotesHeading` documents the choice).
+
+## 5. Paging: not a Word rule (withdrawn 2026-11-17)
+
+sa20-rotation's third diagram, turned 30 degrees, has a top effect extent of 66pt in Word's save, which docx4j read:
+label, effect extent, extent and bottom extent come to 18pt more than the page's body, and docx4j moves the diagram to
+the next page, where Word's PDF had kept it. It looked like a paging rule. It isn't:
+- **the input had no effect extent** (`wp:effectExtent` 0 on all 24 diagrams, built by `build_probes.py`): Word laid it
+  out with the extent alone, which fits, and wrote the 66pt only on save;
+- **Word's PDF of its own save** (round `sa20-resave`, 2026-11-17) has 42 pages, as docx4j's PDF of it does: from
+  probe 03 on, each label stays and the diagram goes to the next page;
+- **pictures** (round `inline-overflow`, `CR-082-notes/build_overflow.py`, 9 probes: a 12pt label, then a 430 to 470pt
+  inline picture whose effect extent comes from a shadow up or down): Word moves the picture wherever extent and
+  effect extent don't fit together, up or down, with space before or text beside it, and keeps one first on its page;
+  docx4j agrees on every page and every picture and shadow within 0.3pt.
+
+Word lays an inline drawing out with the effect extent the file states, as docx4j does. Nothing to change.
 
 ## 6. The review
 

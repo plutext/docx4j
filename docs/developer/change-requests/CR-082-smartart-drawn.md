@@ -229,8 +229,9 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       within 0.1pt, two named; the manual's p40 drawn, pages 40 to 43 as Word's.
     - Gates b526 and (after the review) b527 against b525: 0 movers, events equal (no corpus document has SmartArt). The load survey's sample (413
       documents): no diagram failed to draw; the 14 documents that fail fail as they did before.
-    - Found, for later phases: a footnote's diagram isn't drawn, as the conversion never makes the footnotes part
-      current (phase 3); Word keeps an inline line past the page's foot where docx4j moves it on (a register lead);
+    - Found: a note's diagram (and picture, chart, hyperlink) was lost, as the conversion never made the notes part
+      current: fixed the same day, PDF and HTML (findings §4a); an inline line past the page's foot proved a probe artefact (Word lays out with the effect extent the file states,
+      as docx4j does; findings §5);
       a `wedgeRectCallout` at adjustments 0 (CR-080's geometry). D4's stale check isn't built yet (phase 2 or 6).
 - **Phase 2, the text.**
   - `a:txBody` as SVG text in `txXfrm`, autofit as stored, bullets, upright rotation.

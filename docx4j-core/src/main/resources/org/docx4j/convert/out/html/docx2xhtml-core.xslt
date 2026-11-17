@@ -118,8 +118,11 @@
 			<xsl:if
 				test="java:org.docx4j.convert.out.common.XsltCommonFunctions.hasFootnotesPart($conversionContext)">
 				<div class="footnotes">
+					<!-- the notes part current while they are converted (17.3.7) -->
+					<xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.enterFootnotesPart($conversionContext)"/>
 					<xsl:apply-templates
 						select="java:org.docx4j.convert.out.common.XsltCommonFunctions.getFootnotes($conversionContext)" />
+					<xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.exitPart($conversionContext)"/>
 				</div>
 			</xsl:if>
 
@@ -128,8 +131,11 @@
 			<xsl:if
 				test="java:org.docx4j.convert.out.common.XsltCommonFunctions.hasEndnotesPart($conversionContext)">
 				<div class="endnotes">
+					<!-- the notes part current while they are converted (17.3.7) -->
+					<xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.enterEndnotesPart($conversionContext)"/>
 					<xsl:apply-templates
 						select="java:org.docx4j.convert.out.common.XsltCommonFunctions.getEndnotes($conversionContext)" />
+					<xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.exitPart($conversionContext)"/>
 				</div>
 			</xsl:if>
 
