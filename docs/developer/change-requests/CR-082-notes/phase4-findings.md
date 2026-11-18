@@ -725,3 +725,110 @@ Word's cached text bodies, in the gallery's 1,370 paragraphs:
   (88).
 
 The text fit measures the body Word would write, at each candidate size, with phase 2's text layout (`TextBody`).
+
+### 13.3 Step 2: the text fit
+
+What was ported, from ooxml's `text-fit.ts`, `font-groups.ts`, `font-search.ts`, `text-grow.ts`, `node-text.ts` and
+`engine-context.ts`, and how it changed:
+
+- **What is measured:** each shape's text as the body Word caches for it (`NodeTextBody`, §13.2), laid out by phase
+  2's text layout. ooxml used PowerPoint's advance tables and a line model of its own.
+  - `TextBody` is split into a layout pass, which both the measure and the draw use, and a paint pass. The
+    chart-render suite is unchanged.
+  - The measure gives the text block's height and whether a line overflows its width (a word broken at the edge).
+- **Where it is measured:** in the shape's text box (`txXfrm`, §13.1), less the body's insets.
+- **The fit:**
+  - Whole points, from the node's `primFontSz` down to its `primFontSz` rule.
+  - The sizes are resolved together:
+    - an `equ` group shares one size;
+    - a node capped by `lte` follows its reference once the reference shrinks;
+    - nodes of one layout node share one size.
+  - An `sp` shape presenting a `tx` shape's point takes that shape's size.
+- **The in-layout search:** where a length is a multiple of the font size, the size decides the layout. The
+  layout is then searched a point at a time, and a `tx` node that a rule lets grow is as tall as its text.
+  - Vertical Bullet List, Vertical Box List, Horizontal Bullet List and Basic Chevron Process draw now. Before,
+    they drew nothing.
+
+Five rules found in Word's caches on the way, each scored without loss elsewhere:
+
+1. **A margin stated as another margin follows it once the size is known.** Trapezoid List's `rMarg` is its `lMarg`,
+   and `lMarg` is 0.5 × the size. ooxml gave `rMarg` the default 0.56 × the size.
+   - `cr082-lin`: the diagrams with every size Word's went from 58 to 67 of 70.
+   - Word writes `rIns` 1/8 pt above `lIns` (388938 against 387350 EMU at 61 pt): not modelled.
+2. **Custom text (`custT` on the point's `prSet`) keeps the size its runs state, and isn't fitted.** The gallery has
+   none; 79% of Word's round carries hand edits.
+   - In Word's round, 194 of the 312 shapes compared are custom text. Their sizes are the data's own, which Word
+     copies into its cache, so they agree by construction: they show the rule, not the fit. Of the other 118, which
+     are fitted, 64 are Word's.
+   - Custom text is left out of the shared sizes, from the data: in 8 of the 10 diagrams of Word's round where a
+     custom and a plain point share a layout node, Word caches them at different sizes, both ways round
+     (`s82-330643255b-01`: custom 20 pt, plain 33; `s82-016cd69daf-01`: 9 and 7).
+3. **A point without text is an empty paragraph, which takes its line.** Basic Matrix's empty child is a bullet
+   paragraph of its own (`endParaRPr` at 0.78 × the size).
+   - The data's run formatting (bold, ...) is kept in the body, as Word keeps it.
+4. **A node's own literal `primFontSz` yields to one an ancestor states for it.** Phased Process's `circ1Tx` states
+   20 pt, and its ancestor states 65 pt for it by name. Word fits from 65 and caps at `parentText`'s 22.
+   - Measured there only: a literal (no `op`) stated for the node's descendants by name. An ancestor's `op="equ"`
+     literal is taken alike by analogy: no cached diagram pairs one with a node's own literal.
+5. **An unstated margin is 0.56 × the size** (ooxml's, from PowerPoint): Basic Matrix's cached `lIns` is 0.56 × 26 pt.
+
+**The fit criterion is strict:** the text block's height must not exceed the inner height. Two caches sit on the
+edge, on opposite sides:
+- Basic Venn's 5 lines fit at 24 pt in Word, though our block is 0.006 pt over.
+- Descending Block List's single line doesn't fit at 34 pt in Word, though our block is only 0.002 pt over.
+
+No tolerance takes both: 0.01 pt gains the one and loses the other, and 0.1 or 0.5 pt lose more. A Word round of
+one text at heights a hundredth of a point apart, for 1 to 5 lines, would settle Word's own rounding.
+
+**Results** (`SmartArtLayoutSpikeTest`, columns 13 to 15 compare each matched shape's first run size with Word's):
+
+| Set | Diagrams with exact boxes whose sizes are all Word's | Shapes' sizes as Word's |
+|---|---|---|
+| The gallery | 51 of 53 | 322 of 538 |
+| Word's cacheless round | 7 of 8 | 258 of 312 (194 custom text, 64 of 118 fitted) |
+| `cr082-lin` | 67 of 68 | 228 of 237 |
+| `cr082-handedits` | 24 of 27 | 75 of 87 |
+
+- **Boxes:** unchanged where they were exact. 7 gallery diagrams that drew nothing now draw, and 2 more draw all
+  their shapes (Accent Process, Vertical Circle List); 10 of Word's round that drew nothing now draw, and one more
+  (`list1`) is exact.
+- **Text boxes:** unchanged (Word's round's exact diagrams now 43 of 43).
+- **The other misses** are mostly in diagrams whose boxes are still wrong (the algorithms not yet ported, or
+  geometry).
+
+**Not explained:**
+
+- **`s82-0b2ae5f6ed-02` (Vertical Block List, Word's round):** every box is exact, and `parentText` is fitted at 14
+  pt, where Word has 18 on 4 of 8 shapes. The text is Cyrillic in Calibri; Carlito, measuring it, covers Cyrillic.
+- **Bubble Picture List's 31 pt.** It fits none of its boxes by our measure (Node One's text needs 100 pt in 72).
+  The size comes from somewhere else in the layout.
+- **The hand-scaled probes `he3-03`, `-04` and `-05`:** Word is 1 to 2 pt below the fit.
+  - In `he3-05` all three nodes are scaled twice as wide, and two single-line paragraphs fit at 31 pt by 1.7 pt.
+    Word takes 30.
+  - In `he3-03` only node 1 is scaled. Word takes 29 for every node, and its unscaled nodes fit 30.
+  - Process2's rules grow `w` up to 4× between its two font rules. A probe round is needed before the rules are
+    run in order.
+- **Not yet done:**
+  - a transition's label isn't sized;
+  - the search sizes a custom-text node's geometry at the searched size;
+  - Vertical Action List's `bgOutline` is fitted in its own text box, not `parentText`'s (§13.1).
+
+**The review:** Fable 5.1 reviewed the step and found no defect in the code.
+- It checked the translation against ooxml's sources, `TextBody`'s split (its drawing unchanged), the five rules
+  against the caches, and the numbers against the scoring.
+- It found these, all applied:
+  - stale or incomplete attribution headers;
+  - Word's round's sizes overclaimed, since most are custom text, now counted apart;
+  - rule 4's `equ` case unmeasured, now stated;
+  - a `moveWith` carrier sizing the text where it isn't a `tx` node, which ooxml doesn't do (now as ooxml);
+  - the evidence for leaving custom text out of the shared sizes, now cited.
+
+**Two Word rounds staged** (Jason, 2026-11-19: "do the Fit threshold word round and the Hand-scaled probes";
+`build_phase4_fit_probes.py`):
+- **`cr082-fit`** (21 jobs, 282 diagrams): a one-node layout whose text box is the frame, with no insets. It holds
+  1, 2, 3 or 5 paragraphs, or one with a bulleted child, at 13, 24, 34 and 48 pt. Each frame is our block's
+  height plus −0.25 to +0.08 pt, and our engine takes S exactly where the offset is 0 or more. Basic Venn and
+  Descending Block List are included as the gallery has them.
+- **`cr082-scale`** (5 jobs, 64 diagrams): Vertical Process with `custScaleX` 100% to 300% and `custScaleY` 80% to
+  150%, on every node and on node 1 alone, also in a frame 1.5 times as tall. Basic Process is the control. Each
+  is run on the gallery's text and with every label "Ag".

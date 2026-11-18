@@ -1,0 +1,114 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    Translated into Java from ChristopherVR/ooxml (https://github.com/ChristopherVR/ooxml),
+    src/core/diagram/engine/text-grow.ts at commit 9ff78cf6a7c65dbeabb84a89a1099af4258decc7,
+    Copyright 2025-present pptx-viewer contributors, licensed under the Apache License,
+    Version 2.0. Changed by Plutext: the text is measured as the body Word caches for it.
+
+ */
+package org.docx4j.chart.render.smartart.layout;
+
+import org.docx4j.chart.render.smartart.layout.LayoutDefinition.Rule;
+
+/**
+ * Text-driven sizing (ECMA-376 Part 1, 21.4.2): a tx node a rule lets grow (dgm:rule type="h"
+ * val="INF") is as tall as its constraints make it or as its text needs at the size the layout is
+ * being built around, whichever is more (Vertical Bullet List's parentText, 0.52 x primFontSz
+ * until a label wraps). Only inside a font search, where the node's size is known.
+ */
+final class TextGrow {
+
+	private TextGrow() {
+	}
+
+	/** Beyond the text block, what a grown box holds: em. */
+	static final double GROW_SLACK_EM = 0.04;
+
+	/** Whether a rule reaching {@code node} lets its {@code type} grow without bound. */
+	static boolean canGrow(LayoutNode node, String type) {
+		if (unbounded(node, node, "self", type)) {
+			return true;
+		}
+		if (node.parent != null && unbounded(node.parent, node, "ch", type)) {
+			return true;
+		}
+		for (LayoutNode anc = node.parent; anc != null; anc = anc.parent) {
+			if (unbounded(anc, node, "des", type)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean unbounded(LayoutNode declaring, LayoutNode node, String rel, String type) {
+		for (Rule r : declaring.rules) {
+			if (r.type.equals(type) && r.rel.equals(rel) && (r.forName == null || r.forName.equals(node.name))
+					&& r.val == Double.POSITIVE_INFINITY) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The height {@code node}'s text needs at width w, or null (no size yet, no text, a word too wide). */
+	static Double needHeight(LayoutNode node, double w, double h) {
+		LayoutContext context = LayoutContext.of(node);
+		Double font = LayoutFont.of(node);
+		if (context == null || context.measure == null || font == null || !(w > 0)) {
+			return null;
+		}
+		NodeText text = context.textOf(node);
+		if (text == null) {
+			return null;
+		}
+		int size = (int) Math.floor(font + 1e-9);
+		double[] margins = TextFit.margins(node, size, ref -> {
+			Double f = LayoutFont.of(ref);
+			return f == null ? null : (int) Math.floor(f + 1e-9);
+		});
+		double height = Math.max(h, 1e-3);
+		for (int i = 0; i < 12; i++) {
+			double[] box = SmartArtLayout.textRectSize(node, w, height);
+			double[] m = context.measure.measure(NodeTextBody.of(text, size, margins, TextFit.anchor(node)), box[0], 1e6);
+			if (m == null || m[1] != 0) {
+				return null;
+			}
+			double need = m[0] + GROW_SLACK_EM * size + margins[1] + margins[3];
+			if (box[1] >= need - 1e-6) {
+				return height;
+			}
+			height += need - box[1];
+		}
+		return height;
+	}
+
+	/** A w x h size grown to fit the node's text where its rules allow: {w, h}. */
+	static double[] grown(LayoutNode node, double w, double h) {
+		double gh = h;
+		if (node.growFloorH != null && node.growFloorH > gh) {
+			gh = node.growFloorH;
+		}
+		if (canGrow(node, "h")) {
+			Double need = needHeight(node, w, gh);
+			if (need != null && need > gh) {
+				gh = need;
+			}
+		}
+		return new double[] { w, gh };
+	}
+}

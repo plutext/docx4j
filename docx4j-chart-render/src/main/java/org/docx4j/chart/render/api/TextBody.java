@@ -96,6 +96,8 @@ final class TextBody {
 		double start, width, ascent, descent, height, before, afterSpace, marR;
 		/** from the line's top to its baseline */
 		double drop;
+		/** a word wider than a whole line was broken onto it */
+		boolean broken;
 		/** the bullet, on a paragraph's first line */
 		Piece bullet;
 		double bulletX;
@@ -186,6 +188,33 @@ final class TextBody {
 	 */
 	static Rectangle2D draw(Drawing drawing, CTTextBody body, CTShapeStyle style, ChartFonts fonts, ThemeColors theme, Rectangle2D.Double rect,
 			double angle, List<String> problems) {
+		Laid laid = layout(body, style, fonts, theme, rect, angle, problems);
+		return laid == null ? null : paint(drawing, laid);
+	}
+
+	/**
+	 * The body laid out in a w x h rectangle (points) as {@link #draw} lays it out, nothing drawn: {height of the
+	 * text block, 1 where a line overflows its width (a word broken at the edge, or wider than the line), the inner
+	 * width, the inner height, what of the height is the last line's descent below its line}; null where the body
+	 * has no lines
+	 */
+	static double[] measure(CTTextBody body, CTShapeStyle style, ChartFonts fonts, ThemeColors theme, double w, double h) {
+		Laid laid = layout(body, style, fonts, theme, new Rectangle2D.Double(0, 0, w, h), 0, new ArrayList<String>());
+		return laid == null ? null : new double[] { laid.height, laid.overflow ? 1 : 0, laid.iw, laid.ih, laid.below };
+	}
+
+	/** A body laid out: its lines, the inner rectangle (from the centre), the block's height and placing */
+	private static final class Laid {
+		List<Line> lines;
+		double cx, cy, iw, ih, ox, oy, turn, height;
+		/** what of the height is the last line's descent below its line */
+		double below;
+		boolean wrap, overflow, anchorCtr;
+		String anchor;
+	}
+
+	private static Laid layout(CTTextBody body, CTShapeStyle style, ChartFonts fonts, ThemeColors theme, Rectangle2D.Double rect, double angle,
+			List<String> problems) {
 		if (body == null || fonts == null || rect == null) return null;
 		CTTextBodyProperties bp = body.getBodyPr() != null ? body.getBodyPr() : new CTTextBodyProperties();
 		double l = pt(bp.getLIns(), 7.2), t = pt(bp.getTIns(), 3.6), r = pt(bp.getRIns(), 7.2), b = pt(bp.getBIns(), 3.6);
@@ -320,18 +349,44 @@ final class TextBody {
 		}
 		if (lines.isEmpty()) return null;
 
-		// the block: anchored, then each line placed
+		// the block's height
 		double height = 0;
 		for (Line x : lines) height += x.before + x.height + x.afterSpace;
 		// the block reaches the last line's descent, below its height where its baseline is three quarters down
 		Line last = lines.get(lines.size() - 1);
-		height += Math.max(0, last.drop + last.descent - last.height);
-		String anchor = bp.getAnchor() == null ? "t" : bp.getAnchor().value();
+		double below = Math.max(0, last.drop + last.descent - last.height);
+		height += below;
+		Laid laid = new Laid();
+		laid.below = below;
+		laid.lines = lines;
+		laid.cx = cx;
+		laid.cy = cy;
+		laid.iw = iw;
+		laid.ih = ih;
+		laid.ox = ox;
+		laid.oy = oy;
+		laid.turn = turn;
+		laid.height = height;
+		laid.wrap = wrap;
+		laid.anchor = bp.getAnchor() == null ? "t" : bp.getAnchor().value();
+		laid.anchorCtr = Boolean.TRUE.equals(bp.isAnchorCtr());
+		for (Line x : lines) {
+			if (x.broken || wrap && x.start + x.width > iw - x.marR + 1e-9) laid.overflow = true;
+		}
+		return laid;
+	}
+
+	/** A laid-out body drawn: anchored, then each line placed */
+	private static Rectangle2D paint(Drawing drawing, Laid laid) {
+		List<Line> lines = laid.lines;
+		double cx = laid.cx, cy = laid.cy, iw = laid.iw, ih = laid.ih, ox = laid.ox, oy = laid.oy, turn = laid.turn, height = laid.height;
+		boolean wrap = laid.wrap;
+		String anchor = laid.anchor;
 		double top = -ih / 2 + oy;
 		if ("ctr".equals(anchor)) top += (ih - height) / 2;
 		else if ("b".equals(anchor)) top += ih - height;
 		double left = -iw / 2 + ox, width = iw;
-		if (Boolean.TRUE.equals(bp.isAnchorCtr())) {
+		if (laid.anchorCtr) {
 			double widest = 0;
 			for (Line x : lines) widest = Math.max(widest, x.start + x.width);
 			left += (iw - widest) / 2;
@@ -557,6 +612,7 @@ final class TextBody {
 			// a word wider than a whole line: broken at the edge
 			while (!wd.isEmpty() && line.pieces.isEmpty() && line.start + ww > right && length(wd) > 1) {
 				List<Piece> head = fit(wd, right - line.start);
+				line.broken = true;
 				line.pieces.addAll(head);
 				line.width = width(head);
 				out.add(line);

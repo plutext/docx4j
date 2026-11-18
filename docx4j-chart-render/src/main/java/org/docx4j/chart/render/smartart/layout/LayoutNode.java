@@ -132,6 +132,10 @@ final class LayoutNode {
 	Double growFloorH;
 	/** The font size (points) a running font search fixed for this node. */
 	Double forcedFontPt;
+	/** The font types a literal constraint of an ancestor's has set (the node's own literal yields). */
+	final java.util.Set<String> ancestorFontTypes = new java.util.HashSet<>();
+	/** The tree's text context: on the root only. */
+	LayoutContext context;
 	/** The types holding a font-relative length set during a font search. */
 	final java.util.Set<String> fontAssignedTypes = new java.util.HashSet<>();
 

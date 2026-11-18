@@ -18,8 +18,7 @@
     Translated into Java from ChristopherVR/ooxml (https://github.com/ChristopherVR/ooxml),
     src/core/diagram/engine/layout-driver.ts, registry.ts and preferred-size.ts at commit
     9ff78cf6a7c65dbeabb84a89a1099af4258decc7, Copyright 2025-present pptx-viewer
-    contributors, licensed under the Apache License, Version 2.0. Changed by Plutext:
-    no font search or text growth yet (the spike lays out geometry).
+    contributors, licensed under the Apache License, Version 2.0.
 
  */
 package org.docx4j.chart.render.smartart.layout;
@@ -119,6 +118,18 @@ final class LayoutDriver {
 	static final Set<String> SUPPORTED = new HashSet<>(Arrays.asList("lin", "conn", "tx", "sp", "composite"));
 
 	static void layoutSubtree(LayoutNode node) {
+		if (node.box == null) {
+			return;
+		}
+		FontSearch.Plan plan = FontSearch.plan(node);
+		if (plan != null) {
+			FontSearch.layout(node, plan, () -> layoutSubtreeOnce(node));
+			return;
+		}
+		layoutSubtreeOnce(node);
+	}
+
+	private static void layoutSubtreeOnce(LayoutNode node) {
 		Box box = node.box;
 		if (box == null) {
 			return;
@@ -187,12 +198,11 @@ final class LayoutDriver {
 		applySelfSizeConstraints(child);
 		Double w = child.values.get("w");
 		Double h = child.values.get("h");
-		double gw = clamp(child, "w", w == null ? fallbackW : w);
-		double gh = clamp(child, "h", h == null ? fallbackH : h);
-		if (child.growFloorH != null && child.growFloorH > gh) {
-			gh = child.growFloorH;
-		}
-		return new double[] { clamp(child, "w", gw), clamp(child, "h", gh) };
+		// text growth is bounded by the node's own lte constraints: Horizontal Bullet List's parTx may
+		// grow to fit its label but not past 0.4 x w, where a second line shrinks the font instead
+		double[] grown = TextGrow.grown(child, clamp(child, "w", w == null ? fallbackW : w),
+				clamp(child, "h", h == null ? fallbackH : h));
+		return new double[] { clamp(child, "w", grown[0]), clamp(child, "h", grown[1]) };
 	}
 
 	private static double clamp(LayoutNode node, String type, double value) {

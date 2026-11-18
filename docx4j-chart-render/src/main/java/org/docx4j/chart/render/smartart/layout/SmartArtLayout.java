@@ -17,7 +17,7 @@
 
     Translated into Java from ChristopherVR/ooxml (https://github.com/ChristopherVR/ooxml),
     src/core/diagram/engine/engine.ts, engine-to-result.ts (its collection of the drawn
-    nodes), render-filter.ts and shape-transform.ts at commit
+    nodes), engine-fonts.ts, render-filter.ts and shape-transform.ts at commit
     9ff78cf6a7c65dbeabb84a89a1099af4258decc7, Copyright 2025-present pptx-viewer
     contributors, licensed under the Apache License, Version 2.0. Changed by Plutext: the
     result is the list of shapes the diagram draws, in points, not ooxml's rendered nodes.
@@ -41,9 +41,20 @@ import org.docx4j.dml.diagram.CTDiagramDefinition;
 
 /**
  * Lays a SmartArt diagram out from its own layout definition and data, as Word would cache it in a
- * drawing part (CR-082 phase 4). The spike: geometry only, no text fit.
+ * drawing part (CR-082 phase 4). With a {@link TextMeasure}, the text is fitted as Word fits it:
+ * each shape's size and the text body Word caches for it.
  */
 public final class SmartArtLayout {
+
+	/** How the text Word would cache is measured: chart-render's text layout. */
+	public interface TextMeasure {
+		/**
+		 * {@code body} laid out in a w x h rectangle (points): {the text block's height, 1 where a
+		 * line overflows its width, else 0, the inner width, the inner height}, or null where it has
+		 * no lines.
+		 */
+		double[] measure(CTTextBody body, double w, double h);
+	}
 
 	/** A shape the diagram draws, in points from the frame's top left. */
 	public static final class Shape {
@@ -67,6 +78,20 @@ public final class SmartArtLayout {
 		final LayoutNode node;
 		/** Whether a text carrier was folded into it. */
 		boolean folded;
+		/** The font size its text is fitted at (points), with a text measure; else null. */
+		public Integer fontPt;
+		/** Its first paragraph's size (a bullet's or a descendant's is smaller); null as fontPt. */
+		public Double firstParagraphPt;
+		/** Whether its size is custom text's own (custT), not fitted. */
+		boolean customText;
+		/** The text body Word would cache, at fontPt; null as fontPt. */
+		public CTTextBody textBody;
+		/** The points it presents, in order, those folded into it last. */
+		List<Point> points = new ArrayList<>();
+		/** The node whose tx parameters lay its text out (a folded carrier, else its own). */
+		LayoutNode paramsNode;
+		/** The node whose box and constraints size its text (a carrier, else its own). */
+		LayoutNode textNode;
 
 		Shape(LayoutNode node, String layoutNode, String preset, double x, double y, double w, double h, double rot,
 				String text, int order) {
@@ -193,8 +218,16 @@ public final class SmartArtLayout {
 		return g;
 	}
 
-	/** Lay out {@code data} with {@code layout} in a frame of {@code w} x {@code h} points. */
+	/** Lay out {@code data} with {@code layout} in a frame of {@code w} x {@code h} points, its text unsized. */
 	public static Result layout(CTDataModel data, CTDiagramDefinition layout, double w, double h) {
+		return layout(data, layout, w, h, null);
+	}
+
+	/**
+	 * Lay out {@code data} with {@code layout} in a frame of {@code w} x {@code h} points, its text
+	 * fitted with {@code measure} (null: unsized, and nothing sized by text).
+	 */
+	public static Result layout(CTDataModel data, CTDiagramDefinition layout, double w, double h, TextMeasure measure) {
 		LayoutDefinition def = LayoutDefinition.of(layout);
 		if (def == null) {
 			return new Result(Collections.emptyList(), "no layout node");
@@ -214,11 +247,135 @@ public final class SmartArtLayout {
 				return new Result(Collections.emptyList(), "algorithm " + n.algType());
 			}
 		}
+		root.context = new LayoutContext(measure);
 		LayoutDriver.layoutTree(root, w, h);
 		List<Shape> shapes = new ArrayList<>();
 		collect(Collections.singletonList(root), shapes);
 		foldTextCarriers(shapes);
+		if (measure != null) {
+			fitText(shapes, measure);
+		}
 		return new Result(shapes, null);
+	}
+
+	/**
+	 * Every shape's text fitted (ooxml's engine-fonts.ts): each node's text, then the sizes resolved
+	 * together (FontGroups). An sp shape presenting the point a tx shape presents shows its text at
+	 * the tx shape's size (Vertical Action List's bgOutline at parentText's).
+	 */
+	private static void fitText(List<Shape> shapes, TextMeasure measure) {
+		java.util.Map<LayoutNode, NodeText> texts = new java.util.LinkedHashMap<>();
+		java.util.Map<LayoutNode, double[]> boxes = new java.util.IdentityHashMap<>();
+		java.util.Map<Point, LayoutNode> txBySource = new java.util.HashMap<>();
+		for (Shape s : shapes) {
+			if (s.textNode == null || s.textBox == null || "conn".equals(s.node.algType())) {
+				continue;
+			}
+			NodeText t = NodeText.of(s.paramsNode, s.points, s.textNode);
+			if (t == null || t.isEmpty()) {
+				continue;
+			}
+			texts.put(s.textNode, t);
+			boxes.put(s.textNode, new double[] { s.textBox[2], s.textBox[3] });
+			if ("tx".equals(s.textNode.algType()) && !s.points.isEmpty()) {
+				txBySource.putIfAbsent(s.points.get(0), s.textNode);
+			}
+		}
+		// custom text (custT): the points' own sizes, not fitted
+		java.util.Map<LayoutNode, Double> custom = new java.util.IdentityHashMap<>();
+		for (Shape s : shapes) {
+			Double sz = s.textNode == null || !texts.containsKey(s.textNode) ? null : customSize(s.points);
+			if (sz != null) {
+				custom.put(s.textNode, sz);
+			}
+		}
+		java.util.Map<LayoutNode, LayoutNode> twinOf = new java.util.IdentityHashMap<>();
+		List<FontGroups.Entry> entries = new ArrayList<>();
+		for (Shape s : shapes) {
+			NodeText t = s.textNode == null ? null : texts.get(s.textNode);
+			if (t == null || twinOf.containsKey(s.textNode) || custom.containsKey(s.textNode)) {
+				continue;
+			}
+			LayoutNode twin = "tx".equals(s.textNode.algType()) || s.points.isEmpty() ? null : txBySource.get(s.points.get(0));
+			if (twin != null && twin != s.textNode && texts.containsKey(twin)) {
+				twinOf.put(s.textNode, twin);
+			} else {
+				double[] b = boxes.get(s.textNode);
+				entries.add(new FontGroups.Entry(s.textNode, t, b[0], b[1]));
+			}
+		}
+		java.util.Map<LayoutNode, Integer> sizes = FontGroups.resolve(entries, measure);
+		for (java.util.Map.Entry<LayoutNode, Double> e : custom.entrySet()) {
+			sizes.put(e.getKey(), (int) Math.round(e.getValue()));
+		}
+		for (java.util.Map.Entry<LayoutNode, LayoutNode> e : twinOf.entrySet()) {
+			Integer size = sizes.get(e.getValue());
+			if (size != null) {
+				sizes.put(e.getKey(), size);
+			}
+		}
+		for (Shape s : shapes) {
+			NodeText t = s.textNode == null ? null : texts.get(s.textNode);
+			Integer size = t == null ? null : sizes.get(s.textNode);
+			if (size == null) {
+				continue;
+			}
+			s.fontPt = size;
+			Double own = custom.get(s.textNode);
+			s.firstParagraphPt = own != null ? own : (double) t.size(t.paragraphs.get(0), size);
+			s.customText = own != null;
+			s.textBody = TextFit.body(s.textNode, t, size, sizes::get);
+		}
+	}
+
+	/**
+	 * Where every point is custom text (prSet custT, ECMA-376 Part 1, 21.4.3.7: its formatting set
+	 * by hand), Word keeps the size its runs state: the first run's (points), or null where a point
+	 * isn't custom or states none.
+	 */
+	static Double customSize(List<Point> points) {
+		Double out = null;
+		for (Point p : points) {
+			if (p.source == null || p.source.getPrSet() == null || !Boolean.TRUE.equals(p.source.getPrSet().isCustT())) {
+				return null;
+			}
+			if (out == null && p.source.getT() != null) {
+				for (org.docx4j.dml.CTTextParagraph para : p.source.getT().getP()) {
+					for (Object o : para.getEGTextRun()) {
+						Object v = o instanceof JAXBElement ? ((JAXBElement<?>) o).getValue() : o;
+						if (v instanceof CTRegularTextRun && ((CTRegularTextRun) v).getRPr() != null
+								&& ((CTRegularTextRun) v).getRPr().getSz() != null && out == null) {
+							out = ((CTRegularTextRun) v).getRPr().getSz() / 100.0;
+						}
+					}
+				}
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * The size (points, w and h) of a node's text rectangle over a w x h box: the preset's, in the
+	 * shape's own frame (a quarter-turned shape's sides swapped), read back upright where autoTxRot
+	 * keeps the text upright (ooxml's textBoxAt).
+	 */
+	static double[] textRectSize(LayoutNode n, double boxW, double boxH) {
+		double rot = n.shape == null ? 0 : n.shape.rot;
+		long quarter = Math.round(rot / 90);
+		boolean sideways = Math.abs(quarter) % 2 == 1 && Math.abs(rot - quarter * 90) < 1e-6;
+		double w = sideways ? boxH : boxW;
+		double h = sideways ? boxW : boxH;
+		org.docx4j.dml.CTPresetGeometry2D prst = n.shape == null || n.shape.type == null ? null
+				: presetGeometry(n, n.shape.type);
+		double tw = w, th = h;
+		if (prst != null && w > 0 && h > 0) {
+			java.awt.geom.Rectangle2D.Double r = org.docx4j.model.shapes.ShapeGeometry
+					.outlines(prst, Math.round(w * 12700), Math.round(h * 12700)).getTextRectangle();
+			tw = Math.max(0, r.width);
+			th = Math.max(0, r.height);
+		}
+		String autoTxRot = n.alg.param("autoTxRot") == null ? "upr" : n.alg.param("autoTxRot");
+		return sideways && "upr".equals(autoTxRot) ? new double[] { th, tw } : new double[] { tw, th };
 	}
 
 	/**
@@ -267,6 +424,9 @@ public final class SmartArtLayout {
 			target.text = c.text;
 			target.textBox = c.textBox;
 			target.folded = true;
+			target.points = c.points;
+			target.paramsNode = c.node;
+			target.textNode = c.node;
 			shapes.remove(i--);
 		}
 	}
@@ -281,6 +441,10 @@ public final class SmartArtLayout {
 					LayoutNode carrier = merge.carrierByTarget.get(n.name);
 					Shape from = carrier == null ? null : shape(carrier, null);
 					s.textBox = textBox(from != null ? from : s);
+					// the carrier sizes the text where it is a tx node (engine-to-result.ts)
+					if (carrier != null && "tx".equals(carrier.algType())) {
+						s.textNode = carrier;
+					}
 					out.add(s);
 				}
 			}
@@ -298,6 +462,24 @@ public final class SmartArtLayout {
 			return null;
 		}
 		String text = text(n, folded);
+		List<Point> points = MoveWithMerge.sources(n);
+		if (folded != null) {
+			for (Point p : folded) {
+				if (!points.contains(p)) {
+					points.add(p);
+				}
+			}
+		}
+		Shape s = shape(n, folded, text);
+		if (s != null) {
+			s.points = points;
+			s.paramsNode = n;
+			s.textNode = n;
+		}
+		return s;
+	}
+
+	private static Shape shape(LayoutNode n, List<Point> folded, String text) {
 		String preset;
 		if ("conn".equals(n.algType())) {
 			preset = AlgConnector.preset(n);

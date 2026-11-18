@@ -323,6 +323,16 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       - Geometry alone: the gallery 40 of 229 exact to the EMU, 13 more but for hidden text carriers (ooxml's
         `moveWith` merge, not yet ported); Word's cacheless round 5 of 158 (94 on algorithms not yet ported).
       - Estimate for B: about 3 to 5 weeks (§12.5); the hand edits are measurable a round per algorithm.
+    - **The port of B, from 2026-11-18** (findings §13; each step Fable-reviewed):
+      - step 1 (208aafd68): hidden text carriers folded as Word folds them, and each shape's text box (`txXfrm`).
+        The gallery 53 of 229 exact to the EMU, Word's round 8 of 158.
+      - step 2: the text fit. Each shape's text body is the one Word caches (§13.2), measured with phase 2's text
+        layout. Sizes are fitted, shared across nodes and searched where they size the layout (ooxml's
+        `text-fit`, `font-groups`, `font-search`, `text-grow`). Custom text (`custT`) keeps its own size.
+        - Sizes as Word cached them, where every box is exact: the gallery 51 of 53 diagrams, Word's round 7 of 8,
+          `cr082-lin` 67 of 68, `cr082-handedits` 24 of 27.
+        - Shapes: 322 of 538 in the gallery. In Word's round, 64 of 118 fitted shapes, plus 194 custom-text shapes,
+          which agree by construction. The rest are mostly in diagrams whose boxes are still wrong.
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.

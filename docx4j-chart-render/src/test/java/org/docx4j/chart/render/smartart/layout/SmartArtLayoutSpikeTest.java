@@ -63,6 +63,8 @@ public class SmartArtLayoutSpikeTest {
 		String text;
 		/** dsp:txXfrm, or null */
 		long[] tx;
+		/** the first run's sz (points), or null */
+		Double sz;
 	}
 
 	static String entry(ZipFile z, String name) throws IOException {
@@ -111,6 +113,10 @@ public class SmartArtLayoutSpikeTest {
 						for (Object r : p.getEGTextRun()) {
 							Object rv = r instanceof JAXBElement ? ((JAXBElement<?>) r).getValue() : r;
 							if (rv instanceof CTRegularTextRun && ((CTRegularTextRun) rv).getT() != null) {
+								CTRegularTextRun run = (CTRegularTextRun) rv;
+								if (c.sz == null && run.getRPr() != null && run.getRPr().getSz() != null && !run.getT().trim().isEmpty()) {
+									c.sz = run.getRPr().getSz() / 100.0;
+								}
 								sb.append(((CTRegularTextRun) rv).getT());
 							}
 						}
@@ -130,6 +136,9 @@ public class SmartArtLayoutSpikeTest {
 	private static final Pattern FRAME = Pattern
 			.compile("<p:graphicFrame>.*?<a:ext cx=\"(\\d+)\" cy=\"(\\d+)\"/>", Pattern.DOTALL);
 
+	/** -Dsmartart.notext: geometry alone, as the spike ran. */
+	private static final boolean NO_TEXT = Boolean.getBoolean("smartart.notext");
+
 	@Test
 	public void gallery() throws Exception {
 		String dir = System.getProperty("smartart.gallery");
@@ -137,15 +146,19 @@ public class SmartArtLayoutSpikeTest {
 		String report = System.getProperty("smartart.report", "target/smartart-spike.tsv");
 		boolean trace = Boolean.getBoolean("smartart.trace");
 		if (trace) {
-			// the lin fits, logged at debug
+			// the lin fits and the text fits, logged at debug (the test module reads logback's first)
+			SmartArtLayoutSpikeTest.class.getModule().addReads(org.slf4j.LoggerFactory.getILoggerFactory().getClass().getModule());
 			((ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(AlgLinear.class))
+					.setLevel(ch.qos.logback.classic.Level.DEBUG);
+			((ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(TextFit.class))
 					.setLevel(ch.qos.logback.classic.Level.DEBUG);
 		}
 		File[] files = new File(dir).listFiles((d, n) -> n.endsWith(".pptx"));
 		Arrays.sort(files);
 		int exact = 0, total = 0;
 		try (PrintWriter out = new PrintWriter(report, "UTF-8")) {
-			out.println("file\tlayout\tstatus\tcached\tproduced\tmatched\tmaxEmu\tdetail\ttxChecked\ttxExact\ttxMaxEmu\ttxDetail");
+			out.println("file\tlayout\tstatus\tcached\tproduced\tmatched\tmaxEmu\tdetail\ttxChecked\ttxExact\ttxMaxEmu\ttxDetail"
+					+ "\tszChecked\tszExact\tszDetail\tszCustom\tszCustomExact");
 			for (File f : files) {
 				try (ZipFile z = new ZipFile(f)) {
 					String data = entry(z, "ppt/diagrams/data1.xml");
@@ -162,6 +175,10 @@ public class SmartArtLayoutSpikeTest {
 					double wPt = Long.parseLong(m.group(1)) / 12700.0;
 					double hPt = Long.parseLong(m.group(2)) / 12700.0;
 					CTDiagramDefinition def = (CTDiagramDefinition) unmarshal(layout);
+					String themeXml = entry(z, "ppt/theme/theme1.xml");
+					org.docx4j.dml.Theme theme = themeXml == null ? null : (org.docx4j.dml.Theme) unmarshal(themeXml);
+					SmartArtLayout.TextMeasure measure = org.docx4j.chart.render.api.DiagramTextMeasures
+							.of(org.docx4j.model.chart.ChartFonts.of(theme, null), org.docx4j.model.color.ThemeColors.of(theme));
 					List<Cached> cached = cache((CTDrawing) unmarshal(drawing));
 					String id = def.getUniqueId() == null ? "" : def.getUniqueId().replaceAll(".*/", "");
 					total++;
@@ -170,7 +187,7 @@ public class SmartArtLayoutSpikeTest {
 					}
 					SmartArtLayout.Result r;
 					try {
-						r = SmartArtLayout.layout((CTDataModel) unmarshal(data), def, wPt, hPt);
+						r = SmartArtLayout.layout((CTDataModel) unmarshal(data), def, wPt, hPt, NO_TEXT ? null : measure);
 					} catch (RuntimeException e) {
 						out.println(f.getName() + "\t" + id + "\terror\t" + cached.size() + "\t\t\t\t" + e);
 						continue;
@@ -185,6 +202,8 @@ public class SmartArtLayoutSpikeTest {
 					int matched = 0;
 					int txChecked = 0, txExact = 0;
 					long txWorst = 0;
+					int szChecked = 0, szExact = 0, szCustom = 0, szCustomExact = 0;
+					StringBuilder szDetail = new StringBuilder();
 					StringBuilder txDetail = new StringBuilder();
 					StringBuilder detail = new StringBuilder();
 					for (Cached c : cached) {
@@ -229,6 +248,23 @@ public class SmartArtLayoutSpikeTest {
 							}
 							txWorst = Math.max(txWorst, d);
 						}
+						// the text's size against Word's first run
+						if (c.sz != null && !c.text.isEmpty()) {
+							szChecked++;
+							boolean same = best.firstParagraphPt != null && Math.abs(best.firstParagraphPt - c.sz) < 1e-9;
+							if (best.customText) {
+								// custom text: the data's own size, compared with Word's copy of it
+								szCustom++;
+								if (same) {
+									szCustomExact++;
+								}
+							}
+							if (same) {
+								szExact++;
+							} else {
+								szDetail.append(String.format(Locale.ROOT, "%s %s vs %s; ", best.layoutNode, best.firstParagraphPt, c.sz));
+							}
+						}
 						if (dm > 1) {
 							detail.append(String.format(Locale.ROOT, "%s(%d,%d,%d,%d vs %d,%d,%d,%d) ", c.preset,
 									emu(best.x), emu(best.y), emu(best.w), emu(best.h), c.x, c.y, c.w, c.h));
@@ -253,7 +289,7 @@ public class SmartArtLayoutSpikeTest {
 					}
 					out.println(f.getName() + "\t" + id + "\t" + status + "\t" + cached.size() + "\t" + r.shapes.size()
 							+ "\t" + matched + "\t" + worst + "\t" + detail + "\t" + txChecked + "\t" + txExact + "\t" + txWorst
-							+ "\t" + txDetail);
+							+ "\t" + txDetail + "\t" + szChecked + "\t" + szExact + "\t" + szDetail + "\t" + szCustom + "\t" + szCustomExact);
 				}
 			}
 			out.println("# exact " + exact + " of " + total);

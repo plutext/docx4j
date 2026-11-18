@@ -19,7 +19,10 @@
     src/core/diagram/engine/constraint-eval.ts, constraint-units.ts,
     constraint-fill-idiom.ts, font-length.ts and layout-font.ts at commit
     9ff78cf6a7c65dbeabb84a89a1099af4258decc7, Copyright 2025-present pptx-viewer
-    contributors, licensed under the Apache License, Version 2.0.
+    contributors, licensed under the Apache License, Version 2.0. Changed by Plutext, from Word's
+    caches (CR-082 phase 4 findings §13.3): a margin stated as a margin that waits on a font size
+    waits with it (Trapezoid List's rMarg = lMarg); a node's own literal font size yields to one
+    an ancestor states for it (Phased Process's circ1Tx).
 
  */
 package org.docx4j.chart.render.smartart.layout;
@@ -288,6 +291,16 @@ final class Constraints {
 		return false;
 	}
 
+	/** Whether {@code node}'s margin {@code type} waits on a font size (deferred). */
+	static boolean fontMargin(LayoutNode node, String type) {
+		for (Deferred d : node.deferred) {
+			if (d.type.equals(type) && (FONT_TYPES.contains(d.refType) || MARGIN_TYPES.contains(d.refType))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** Apply one constraint declared on {@code node}. */
 	static void apply(LayoutNode node, Constraint c) {
 		List<LayoutNode> targets = related(node, c.rel, c.forName, c.ptType);
@@ -322,6 +335,15 @@ final class Constraints {
 				return;
 			}
 			Double base = valueOf(ref, c.refType);
+			if (base == null && MARGIN_TYPES.contains(c.type) && MARGIN_TYPES.contains(c.refType) && fontMargin(ref, c.refType)) {
+				// a margin from a margin that reads a font size: resolved with it once the text is fitted
+				// (Trapezoid List's rMarg = lMarg = 0.5 x primFontSz)
+				for (LayoutNode t : targets) {
+					t.deferred.removeIf(d -> d.source == c);
+					t.deferred.add(new Deferred(c, c.type, c.op, ref, c.refType, c.fact));
+				}
+				return;
+			}
 			if (base == null) {
 				return;
 			}
@@ -339,6 +361,14 @@ final class Constraints {
 			return;
 		}
 		for (LayoutNode t : targets) {
+			// a node's own literal font size is a default: one an ancestor states for it wins (Phased
+			// Process's circ1Tx states 20, its ancestor 65 for it by name; Word fits from 65)
+			if (t == node && FONT_TYPES.contains(c.type) && "none".equals(c.op) && t.ancestorFontTypes.contains(c.type)) {
+				continue;
+			}
+			if (t != node && FONT_TYPES.contains(c.type) && ("none".equals(c.op) || "equ".equals(c.op))) {
+				t.ancestorFontTypes.add(c.type);
+			}
 			assign(t, c, value);
 		}
 	}
