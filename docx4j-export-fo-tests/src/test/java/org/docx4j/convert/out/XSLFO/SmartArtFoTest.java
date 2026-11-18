@@ -129,11 +129,11 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 	}
 
 	/** The diagram in the host part, its parts related from there; with no cache where cached is false */
-	private static String diagram(WordprocessingMLPackage pkg, Part host, int n, boolean cached) throws Exception {
+	static String diagram(WordprocessingMLPackage pkg, Part host, int n, boolean cached) throws Exception {
 		return diagram(pkg, host, n, cached, false);
 	}
 
-	private static String diagram(WordprocessingMLPackage pkg, Part host, int n, boolean cached, boolean nodes) throws Exception {
+	static String diagram(WordprocessingMLPackage pkg, Part host, int n, boolean cached, boolean nodes) throws Exception {
 		String drawingId = null;
 		if (cached) {
 			DiagramDrawingPart drawing = new DiagramDrawingPart(new PartName("/word/diagrams/drawing" + n + ".xml"));
@@ -154,12 +154,12 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 	}
 
 	/** BEFORE, the diagram (200 x 100pt), AFTER */
-	private static WordprocessingMLPackage doc(boolean cached) throws Exception {
+	static WordprocessingMLPackage doc(boolean cached) throws Exception {
 		return doc(cached, false);
 	}
 
 	/** BEFORE, the diagram (200 x 100pt; its data with nodes), AFTER */
-	private static WordprocessingMLPackage doc(boolean cached, boolean nodes) throws Exception {
+	static WordprocessingMLPackage doc(boolean cached, boolean nodes) throws Exception {
 		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
 		List<Object> body = pkg.getMainDocumentPart().getContent();
 		body.add(pkg.getMainDocumentPart().createParagraphOfText("BEFORE the diagram."));
@@ -192,7 +192,7 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 	}
 
 	/** The fills an SVG paints, lower-case hex (the SVG writes rgb(r,g,b)) */
-	private static String fills(Element svg) {
+	static String fills(Element svg) {
 		StringBuilder out = new StringBuilder();
 		NodeList all = svg.getElementsByTagNameNS(SVG, "*");
 		for (int i = 0; i < all.getLength(); i++) {
@@ -255,7 +255,7 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 	}
 
 	/** The SVG's texts, in order, each with its x and y (Batik writes them as text elements' x and y, or a transform) */
-	private static Map<String, double[]> texts(Element svg) {
+	static Map<String, double[]> texts(Element svg) {
 		Map<String, double[]> out = new java.util.LinkedHashMap<String, double[]>();
 		NodeList ts = svg.getElementsByTagNameNS(SVG, "text");
 		for (int i = 0; i < ts.getLength(); i++) {
@@ -279,14 +279,14 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 	}
 
 	/** An SVG colour as lower-case hex: the SVG writes rgb(r,g,b) */
-	private static String hex(String fill) {
+	static String hex(String fill) {
 		String f = fill.toLowerCase(java.util.Locale.ROOT).replace(" ", "");
 		java.util.regex.Matcher m = java.util.regex.Pattern.compile("rgb\\((\\d+),(\\d+),(\\d+)\\)").matcher(f);
 		return m.matches() ? String.format("#%02x%02x%02x", Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3))) : f;
 	}
 
 	/** The box of the points of the paths an SVG fills with this colour (straight lines: a rectangle's) */
-	private static double[] box(Element svg, String colour) {
+	static double[] box(Element svg, String colour) {
 		double[] b = { Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE };
 		NodeList paths = svg.getElementsByTagNameNS(SVG, "path");
 		for (int i = 0; i < paths.getLength(); i++) {
@@ -315,6 +315,30 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 			Element svg = svg(fo(doc(false), flags), flags);
 			assertEquals(pathway(flags), "", fills(svg));
 			assertEquals(pathway(flags), 0, svg.getElementsByTagNameNS(SVG, "path").getLength());
+		}
+	}
+
+	/**
+	 * A {@code dsp:cxnSp} in a cache (phase 3): [MS-ODRAWXML]'s spTree holds only {@code dsp:sp} and {@code dsp:grpSp},
+	 * PowerPoint and Word draw a diagram's connectors as {@code dsp:sp}, and no cache seen has one (phase 0: the gallery,
+	 * the probes, 4,766 caches of the load survey). One a producer writes all the same is dropped as the part is read
+	 * (JaxbXmlPart's strict first pass fails, logged as an error with its stack trace; the second, lenient pass warns and
+	 * drops it); the shapes either side of it are drawn.
+	 */
+	@Test
+	public void aConnectorTheSchemaLacksLosesNoOtherShape() throws Exception {
+		String cxn = "<dsp:cxnSp modelId=\"{99999999-9999-9999-9999-999999999999}\"><dsp:nvCxnSpPr><dsp:cNvPr id=\"5\" name=\"\"/>"
+				+ "<dsp:cNvCxnSpPr/></dsp:nvCxnSpPr><dsp:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1270000\" cy=\"0\"/></a:xfrm>"
+				+ "<a:prstGeom prst=\"line\"><a:avLst/></a:prstGeom></dsp:spPr></dsp:cxnSp>";
+		int at = DRAWING.indexOf("<dsp:sp modelId=\"{22222222");
+		String xml = DRAWING.substring(0, at) + cxn + DRAWING.substring(at);
+		for (int flags : PATHWAYS) {
+			WordprocessingMLPackage pkg = doc(true);
+			DiagramDrawingPart part = DiagramRef.of(pkg.getMainDocumentPart(), inlineOf(pkg)).getDrawingPart();
+			part.unmarshal(new ByteArrayInputStream(xml.getBytes("UTF-8")));
+			assertEquals(pathway(flags), 2, part.getJaxbElement().getSpTree().getSpOrGrpSp().size());
+			String f = fills(svg(fo(pkg, flags), flags));
+			assertTrue(pathway(flags) + f, f.contains("#1f4e79") && f.contains("#c00000"));
 		}
 	}
 

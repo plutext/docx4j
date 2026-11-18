@@ -908,7 +908,7 @@ public class XsltFOFunctions {
     static Element createSmartArt(AbstractWmlConversionContext context, Object anchorOrInline, Document document) {
 		org.docx4j.model.diagram.DiagramRef ref = org.docx4j.model.diagram.DiagramRef.of(context.getCurrentPart(), anchorOrInline);
 		if (ref==null || ref.getWidth()==null || ref.getHeight()==null) return null;
-		org.docx4j.chart.render.api.ShapeRenderer.Drawn drawn = FOShapes.drawDiagram(context, ref, ref.getWidth(), ref.getHeight());
+		org.docx4j.chart.render.api.ShapeRenderer.Drawn drawn = FOShapes.drawDiagram(context, ref);
 		return createShapePicture(context, drawnEffectExtent(anchorOrInline, drawn, ref.getWidth(), ref.getHeight()), document, drawn);
     }
 

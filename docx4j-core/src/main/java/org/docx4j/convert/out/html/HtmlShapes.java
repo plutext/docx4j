@@ -181,6 +181,88 @@ public final class HtmlShapes {
 		return new Box(box, shapes, texts);
 	}
 
+	/** The class a SmartArt diagram's box has besides {@link #BOX_CLASS} */
+	public static final String DIAGRAM_CLASS = "docx4j-smartart";
+
+	/**
+	 * A SmartArt diagram (a:graphicData's dgm:relIds; CR-082 phase 3): a box of its extent in its line, as a shape's
+	 * ({@link #create}), holding the diagram as the PDF draws it ({@link ShapeDrawer#drawDiagram}): from its drawing
+	 * cache, its shapes and their text, the text SVG text a reader can find and select; one with no cache, its data
+	 * model's text as a list, cut off at the extent. What a cached drawing paints past its extent (a turned node) shows.
+	 * The box is empty, and reported, where no {@link ShapeDrawer} on the classpath draws SmartArt
+	 * (docx4j-chart-render's does), or the package is broken. Null where the anchor holds no diagram or it has no extent, or, anchored with no wrap, it
+	 * paints nothing. Until 17.3.7 a diagram was nothing at all in HTML.
+	 *
+	 * @since 17.3.7 (CR-082 phase 3)
+	 */
+	public static Element diagram(AbstractWmlConversionContext context, Object anchorOrInline, Document document) {
+		Part host = context == null ? null : context.getCurrentPart();
+		org.docx4j.model.diagram.DiagramRef ref = org.docx4j.model.diagram.DiagramRef.of(host, anchorOrInline);
+		if (ref == null || ref.getWidth() == null || ref.getHeight() == null || ref.getWidth() <= 0 && ref.getHeight() <= 0) return null;
+		long cx = ref.getWidth(), cy = ref.getHeight();
+		double w = Math.max(LEAST_EXTENT_PT, cx / 12700d);
+		double h = Math.max(LEAST_EXTENT_PT, cy / 12700d);
+		ShapeDrawer drawer = ShapeDrawer.getDrawer();
+		ShapeDrawer.Drawing drawn = null;
+		if (drawer == null) {
+			log.warn("render.smartart.not_drawn: a SmartArt diagram isn't drawn in HTML: no ShapeDrawer (docx4j-chart-render) on the classpath, its extent left empty (CR-082)");
+		} else {
+			try {
+				// the drawer logs its gaps (render.smartart.*, render.shape.*), as the PDF's
+				drawn = drawer.drawDiagram(ref, ThemeColors.of(context.getWmlPackage()));
+			} catch (UnsupportedOperationException e) {
+				log.warn("render.smartart.not_drawn: a SmartArt diagram isn't drawn in HTML: " + drawer.getClass().getName() + " doesn't draw SmartArt, its extent left empty (CR-082)");
+			} catch (RuntimeException e) {
+				log.warn("render.shape.bad_geometry: a SmartArt diagram couldn't be drawn in HTML: " + e, e);
+			}
+		}
+		boolean paints = drawn != null && !drawn.isEmpty();
+		if (!paints && anchorOrInline instanceof Anchor && takesNoSpace((Anchor) anchorOrInline)) return null;
+
+		Element box = document.createElement("span");
+		box.setAttribute("class", BOX_CLASS + " " + DIAGRAM_CLASS);
+		box.setAttribute("style", "display:inline-block;position:relative;vertical-align:bottom;width:" + pt(w) + ";height:" + pt(h));
+		// a figure, named as the document names it; its text, in the svg, is the diagram's own (not aria-hidden)
+		box.setAttribute("role", "figure");
+		box.setAttribute("aria-label", label(anchorOrInline, "Diagram"));
+		if (paints) {
+			Element svg = (Element) document.importNode(drawn.toSvg().getDocumentElement(), true);
+			svg.setAttribute("width", pt(w));
+			svg.setAttribute("height", pt(h));
+			svg.setAttribute("viewBox", "0 0 " + num(w) + " " + num(h));
+			svg.setAttribute("preserveAspectRatio", "none");
+			// a cache's drawing shows what it paints past its extent, as the PDF's; a list (no cache) is cut off at it
+			String overflow = ref.getDrawing() == null ? "hidden" : "visible";
+			svg.setAttribute("overflow", overflow);
+			svg.setAttribute("style", "position:absolute;left:0;top:0;overflow:" + overflow);
+			SvgIds.prefix(svg, idPrefix(context, anchorOrInline));
+			box.appendChild(svg);
+		}
+		return box;
+	}
+
+	/** For the XSLT's wp:inline|wp:anchor template, a dgm:relIds: {@link #diagram}, or nothing */
+	public static org.w3c.dom.DocumentFragment diagramXslt(org.docx4j.convert.out.html.HTMLConversionContext context,
+			org.w3c.dom.traversal.NodeIterator anchorIt) {
+		try {
+			Node anchorNode = anchorIt == null ? null : anchorIt.nextNode();
+			if (anchorNode == null) return null;
+			jakarta.xml.bind.Unmarshaller u = org.docx4j.jaxb.Context.jc.createUnmarshaller();
+			u.setEventHandler(new org.docx4j.jaxb.JaxbValidationEventHandler());
+			Object anchorOrInline = org.docx4j.XmlUtils.unwrap(u.unmarshal(anchorNode));
+			Document document = org.docx4j.XmlUtils.getNewDocumentBuilder().newDocument();
+			Element box = diagram(context, anchorOrInline, document);
+			if (box == null) return null;
+			document.appendChild(box);
+			org.w3c.dom.DocumentFragment f = document.createDocumentFragment();
+			f.appendChild(document.getDocumentElement());
+			return f;
+		} catch (Exception e) {
+			log.error(e.getMessage(), e);
+			return null;
+		}
+	}
+
 	/**
 	 * A w:pict or w:object holding VML WordArt (CR-083 phase 4), drawn: the SVG the PDF has, in its line at its box,
 	 * where HTML writes a VML picture (it positions none). Not written from a header or footer (D17).
@@ -943,11 +1025,16 @@ public final class HtmlShapes {
 
 	/** The shape's alternative text: its docPr's description, else its name, else "Shape" */
 	private static String label(Object anchorOrInline) {
+		return label(anchorOrInline, "Shape");
+	}
+
+	/** The drawing's alternative text: its docPr's description, else its name, else the fallback */
+	private static String label(Object anchorOrInline, String fallback) {
 		org.docx4j.dml.CTNonVisualDrawingProps pr = anchorOrInline instanceof Anchor ? ((Anchor) anchorOrInline).getDocPr()
 				: anchorOrInline instanceof Inline ? ((Inline) anchorOrInline).getDocPr() : null;
 		if (pr != null && pr.getDescr() != null && !pr.getDescr().trim().isEmpty()) return pr.getDescr().trim();
 		if (pr != null && pr.getName() != null && !pr.getName().trim().isEmpty()) return pr.getName().trim();
-		return "Shape";
+		return fallback;
 	}
 
 	/** A prefix unique to this drawing in the document: its part's name and its docPr id */

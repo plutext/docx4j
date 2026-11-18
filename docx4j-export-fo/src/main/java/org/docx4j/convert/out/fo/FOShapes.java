@@ -994,62 +994,13 @@ final class FOShapes {
 	// ------------------------------------------------------------------ SmartArt (CR-082 phase 1)
 
 	/**
-	 * A SmartArt diagram not drawn, as Word would draw it, for want of a layout engine: one with no cache, or a cache its
-	 * data names and the package doesn't hold (CR-082 D9; phase 4 lays it out)
+	 * The SmartArt diagram drawn at its extent, as {@link org.docx4j.chart.render.api.SmartArt#draw} draws it for every
+	 * output: from its drawing cache, its text included; one with no cache as its data model's text, a list, reported;
+	 * null where it has no extent, its package is broken or it can't be drawn. Its gaps are logged, a code each.
 	 */
-	static final String SMARTART_NO_ENGINE = "render.smartart.no_engine";
-
-	/** A SmartArt diagram whose data part isn't there, or whose cache can't be read: a broken package, not drawn */
-	static final String SMARTART_BROKEN = "render.smartart.broken";
-
-	/**
-	 * The SmartArt diagram drawn from its drawing cache at its extent ({@link ShapeRenderer#drawDiagram}), its text
-	 * included (phase 2), its pictures through the drawing part's relationships. One with no cache is its data model's
-	 * text as a list ({@link ShapeRenderer#drawDiagramList}, D1), reported ({@link #SMARTART_NO_ENGINE}); null where its
-	 * package is broken ({@link #SMARTART_BROKEN}) or it can't be drawn. Its gaps are logged, a code each.
-	 */
-	static ShapeRenderer.Drawn drawDiagram(AbstractWmlConversionContext context, org.docx4j.model.diagram.DiagramRef ref, long cx, long cy) {
-		if (ref == null || cx <= 0 && cy <= 0) return null;
-		org.docx4j.dml.diagram2008.CTDrawing drawing = ref.getDrawing();
-		if (drawing == null) {
-			String missing = ref.getMissing();
-			if (org.docx4j.model.diagram.DiagramRef.NO_CACHE.equals(missing) || org.docx4j.model.diagram.DiagramRef.CACHE_MISSING.equals(missing)) {
-				// D1: its data model's text, as a list in its extent, until a layout engine draws it (phase 4); reported
-				// once, with what became of it
-				ShapeRenderer.Drawn list = null;
-				RuntimeException failed = null;
-				try {
-					org.docx4j.dml.diagram.CTDataModel data = ref.getDataPart() == null ? null : ref.getDataPart().getJaxbElement();
-					if (data != null) {
-						list = ShapeRenderer.drawDiagramList(data, org.docx4j.model.chart.ChartFonts.of(context.getCurrentPart()),
-								ThemeColors.of(context.getWmlPackage()), cx, cy);
-					}
-				} catch (RuntimeException e) {
-					failed = e;
-				}
-				String what = failed != null ? "its extent left empty, its text not drawn as a list: " + failed
-						: list == null || list.isEmpty() ? "its extent left empty (no text)" : "its text drawn as a list in its extent";
-				if (failed != null) log.warn(SMARTART_NO_ENGINE + ": a SmartArt diagram with no drawing cache (" + missing + "), " + what + " (CR-082 D1, D9)", failed);
-				else log.warn(SMARTART_NO_ENGINE + ": a SmartArt diagram with no drawing cache (" + missing + "), " + what + " (CR-082 D1, D9)");
-				if (list != null) for (String code : list.getProblems()) log.warn(code + ": a SmartArt diagram's list (CR-082 D9)");
-				return list;
-			} else {
-				log.warn(SMARTART_BROKEN + ": a SmartArt diagram " + (missing == null ? "whose drawing cache can't be read" : "whose data part isn't there ("
-						+ missing + ")") + ", its extent left empty (CR-082 D9)");
-			}
-			return null;
-		}
-		try {
-			final Part cache = ref.getDrawingPart();
-			ShapeRenderer.Drawn drawn = ShapeRenderer.drawDiagram(drawing, org.docx4j.model.chart.ChartFonts.of(context.getCurrentPart()),
-					ThemeColors.of(context.getWmlPackage()), cx, cy,
-					relId -> picture(cache, relId));
-			for (String code : drawn.getProblems()) log.warn(code + ": a SmartArt diagram (CR-082 D9)");
-			return drawn;
-		} catch (RuntimeException e) {
-			log.warn("render.shape.bad_geometry: a SmartArt diagram couldn't be drawn: " + e, e);
-			return null;
-		}
+	static ShapeRenderer.Drawn drawDiagram(AbstractWmlConversionContext context, org.docx4j.model.diagram.DiagramRef ref) {
+		if (ref == null) return null;
+		return org.docx4j.chart.render.api.SmartArt.draw(ref, ThemeColors.of(context.getWmlPackage()), null);
 	}
 
 	/**

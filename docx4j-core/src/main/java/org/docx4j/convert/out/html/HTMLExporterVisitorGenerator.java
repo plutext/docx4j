@@ -650,6 +650,16 @@ public class HTMLExporterVisitorGenerator extends AbstractVisitorExporterGenerat
 	protected DocumentFragment createChartBox(HTMLConversionContext conversionContext, Object anchorOrInline) {
 		return org.docx4j.model.chart.ChartBox.createHtml(conversionContext, anchorOrInline);
 	}
+
+	/** A SmartArt diagram: its box, the diagram drawn in it ({@link HtmlShapes#diagram}).  @since 17.3.7 (CR-082 phase 3) */
+	@Override
+	protected DocumentFragment createDiagramBox(HTMLConversionContext conversionContext, Object anchorOrInline) {
+		Element box = HtmlShapes.diagram(conversionContext, anchorOrInline, document);
+		if (box==null) return null;
+		DocumentFragment f = document.createDocumentFragment();
+		f.appendChild(box);
+		return f;
+	}
 	
 	/**
 	 * Not used by this generator since 17.0.4: the paragraph element is built via

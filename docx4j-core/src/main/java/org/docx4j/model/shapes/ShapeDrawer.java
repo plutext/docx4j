@@ -71,6 +71,22 @@ public interface ShapeDrawer {
 	}
 
 	/**
+	 * A SmartArt diagram drawn at its extent ({@link org.docx4j.model.diagram.DiagramRef#getWidth()} by its height), as
+	 * the PDF output draws it (CR-082 phase 3), as SVG, for an output docx4j-core writes itself (HTML): from its drawing
+	 * cache ({@code dsp:drawing}), its shapes and their text, its fonts its host part's; one with no cache as its data
+	 * model's text, a list in its extent (D1). A drawer that draws diagrams logs their gaps itself, a code each
+	 * ({@code render.smartart.*}, {@code render.shape.*}), a broken package included.
+	 *
+	 * @return null where the diagram isn't drawn (reported by the drawer); this default, for a drawer that doesn't draw
+	 *         SmartArt, throws {@link UnsupportedOperationException}, which the caller reports
+	 *         ({@code render.smartart.not_drawn})
+	 * @since 17.3.7
+	 */
+	default Drawing drawDiagram(org.docx4j.model.diagram.DiagramRef ref, ThemeColors theme) {
+		throw new UnsupportedOperationException("this ShapeDrawer doesn't draw SmartArt");
+	}
+
+	/**
 	 * A text box drawn as WordArt (CR-083): its shape at the box Word draws and its text laid out, warped and painted
 	 * as Word's PDF paints it, as SVG, for an output docx4j-core writes itself (HTML).
 	 *

@@ -1,7 +1,7 @@
 # CR-082: SmartArt drawn - from its drawing cache (`dsp:drawing`), and by its own layout definition where there is none
 
 Status: PROPOSED 2026-11-09. Drafted on Jason's request (the four CRs of 2026-11-09; see CR-080's Status). Phase
-0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); phase 2 done 2026-11-18 (below); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
+0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); phase 2 done 2026-11-18 (below); phase 3 done 2026-11-18 (below); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
 c0a66b610, Apache POI trunk ae62bb5116 and docxide-pdf 9508da2, and the specifications in §12. Revised 2026-11-09
 (Jason: "add a rendering phase to the CRs where appropriate: WordArt or SmartArt we can't output is a gap"):
 - phase 4 draws a diagram that has no cache by running its own layout definition (D1, D8);
@@ -260,9 +260,23 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       predicts it; phase 4's.
     - Gate b547 against b546: 0 movers, events equal (no corpus document has SmartArt). The load survey's sample:
       no diagram fails to draw, 150 drawn as lists.
+- **Phase 3, the rest.**
   - `dsp:cxnSp` connectors (CR-080.3), anchored diagrams wrapping as pictures do, headers and footers, HTML output
     (CR-080 D5).
   - **Gate:** probes; corpora.
+  - **Done 2026-11-18** (built by an Opus 5.5 session, reviewed by a Fable 5.1 subagent, at Jason's word): see
+    `CR-082-notes/phase3-findings.md`.
+    - `dsp:cxnSp` isn't in the diagram drawing's schema (`dsp:spTree` holds `dsp:sp` and `dsp:grpSp`); PowerPoint and
+      Word draw connectors as `dsp:sp`, and no cache seen has one. One a producer writes is dropped as the part is
+      read, the shapes beside it drawn; tested.
+    - One policy for every output, `SmartArt.draw` (chart-render, moved from the PDF's FOShapes): HTML draws the
+      diagram as the PDF does, by both routes (`ShapeDrawer.drawDiagram`, `HtmlShapes.diagram`), its text SVG text.
+    - Round cr082-phase3 (9 probes: anchored square, tight, top and bottom, behind, in front; a header's and two
+      footer diagrams): every diagram drawn from Word's cache, six pages word for word with Word's within 0.49pt.
+      A diagram wraps exactly as a picture of its extent does; where the page isn't Word's (tight wrap's both sides,
+      two footer cases) a picture's isn't either, recorded in the fidelity register.
+    - Gates b548 and (after the review) b549 against b547: 0 movers, scoreboards identical. The load survey's sample in
+      HTML: 411 and 412 of 413 converted (the failures older, not the diagram's), 655 diagrams drawn, 152 as lists.
 - **Phase 4, diagrams without a cache: the layout engine** (D1, D8).
   - **First, the measurement and the go/no-go.**
     - ChristopherVR/ooxml's three paths (the engine on its allow-list, the legacy interpreter and the heuristic) are

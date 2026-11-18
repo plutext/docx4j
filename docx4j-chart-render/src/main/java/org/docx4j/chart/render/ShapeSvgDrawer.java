@@ -34,6 +34,7 @@ import java.util.function.Function;
 
 import org.docx4j.chart.render.api.Effects;
 import org.docx4j.chart.render.api.Scene3D;
+import org.docx4j.chart.render.api.SmartArt;
 import org.docx4j.chart.render.api.ShapeRenderer;
 import org.docx4j.chart.render.api.SvgWriter;
 import org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingCanvas.CTWordprocessingCanvas;
@@ -70,6 +71,13 @@ public final class ShapeSvgDrawer implements ShapeDrawer {
 			boolean flipV, boolean withText) {
 		return wordArt(org.docx4j.chart.render.api.WordArtRenderer.drawVml(art, geometry, org.docx4j.model.chart.ChartFonts.of(host),
 				theme, w, h, rotation, flipH, flipV, withText));
+	}
+
+	/** A SmartArt diagram (CR-082 phase 3), for docx4j-core's HTML output, as the PDF draws it ({@link SmartArt#draw}) */
+	@Override
+	public Drawing drawDiagram(org.docx4j.model.diagram.DiagramRef ref, ThemeColors theme) {
+		ShapeRenderer.Drawn drawn = SmartArt.draw(ref, theme, "HTML");
+		return drawn == null ? null : new Svg(drawn);
 	}
 
 	/** A VML shape (CR-086 phase 2), for docx4j-core's HTML output (phase 5) */

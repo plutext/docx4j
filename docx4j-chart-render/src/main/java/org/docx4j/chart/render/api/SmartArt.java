@@ -1,0 +1,123 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+ */
+package org.docx4j.chart.render.api;
+
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+
+import org.docx4j.model.chart.ChartFonts;
+import org.docx4j.model.color.ThemeColors;
+import org.docx4j.model.diagram.DiagramRef;
+import org.docx4j.openpackaging.parts.Part;
+import org.docx4j.openpackaging.parts.WordprocessingML.BinaryPart;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * A SmartArt diagram drawn for an output, as each of docx4j's outputs draws it (CR-082): from its drawing cache where
+ * it has one ({@link ShapeRenderer#drawDiagram}, its text included); else its data model's text as a list in its
+ * extent ({@link ShapeRenderer#drawDiagramList}, D1), reported; else nothing, reported. The PDF (both routes) and the
+ * HTML output (through {@code ShapeSvgDrawer}) call this, so that a diagram is drawn, and its gaps reported, alike.
+ *
+ * @since 17.3.7 (CR-082 phase 3: from docx4j-export-fo's FOShapes, phases 1 and 2)
+ */
+public final class SmartArt {
+
+	private static final Logger log = LoggerFactory.getLogger(SmartArt.class);
+
+	/**
+	 * A SmartArt diagram not drawn, as Word would draw it, for want of a layout engine: one with no cache, or a cache its
+	 * data names and the package doesn't hold (CR-082 D9; phase 4 lays it out)
+	 */
+	public static final String NO_ENGINE = "render.smartart.no_engine";
+
+	/** A SmartArt diagram whose data part isn't there, or whose cache can't be read: a broken package, not drawn */
+	public static final String BROKEN = "render.smartart.broken";
+
+	private SmartArt() {}
+
+	/**
+	 * The diagram drawn at its extent ({@link DiagramRef#getWidth()} by {@link DiagramRef#getHeight()}, EMU): from its
+	 * drawing cache, its pictures through the drawing part's relationships, its fonts its host part's
+	 * ({@link DiagramRef#getHost()}); one with no cache (or one its data names and the package lacks) as its data
+	 * model's text, a list, reported once ({@link #NO_ENGINE}), with what became of it. Null where it has no extent, its
+	 * package is broken ({@link #BROKEN}), or it can't be drawn ({@code render.shape.bad_geometry}). Its gaps are logged,
+	 * a code each, at warn.
+	 *
+	 * @param output what it is drawn for, for the log ("PDF", "HTML"), or null
+	 */
+	public static ShapeRenderer.Drawn draw(DiagramRef ref, ThemeColors theme, String output) {
+		if (ref == null || ref.getWidth() == null || ref.getHeight() == null) return null;
+		long cx = ref.getWidth(), cy = ref.getHeight();
+		if (cx <= 0 && cy <= 0) return null;
+		Part host = ref.getHost();
+		String in = output == null ? "" : " in " + output;
+		org.docx4j.dml.diagram2008.CTDrawing drawing = ref.getDrawing();
+		if (drawing == null) {
+			String missing = ref.getMissing();
+			if (DiagramRef.NO_CACHE.equals(missing) || DiagramRef.CACHE_MISSING.equals(missing)) {
+				// D1: its data model's text, as a list in its extent, until a layout engine draws it (phase 4); reported
+				// once, with what became of it
+				ShapeRenderer.Drawn list = null;
+				RuntimeException failed = null;
+				try {
+					org.docx4j.dml.diagram.CTDataModel data = ref.getDataPart() == null ? null : ref.getDataPart().getJaxbElement();
+					if (data != null) list = ShapeRenderer.drawDiagramList(data, ChartFonts.of(host), theme, cx, cy);
+				} catch (RuntimeException e) {
+					failed = e;
+				}
+				String what = failed != null ? "its extent left empty, its text not drawn as a list: " + failed
+						: list == null || list.isEmpty() ? "its extent left empty (no text)" : "its text drawn as a list in its extent";
+				String message = NO_ENGINE + ": a SmartArt diagram with no drawing cache (" + missing + ")" + in + ", " + what + " (CR-082 D1, D9)";
+				if (failed != null) log.warn(message, failed);
+				else log.warn(message);
+				if (list != null) for (String code : list.getProblems()) log.warn(code + ": a SmartArt diagram's list" + in + " (CR-082 D9)");
+				return list;
+			}
+			log.warn(BROKEN + ": a SmartArt diagram " + (missing == null ? "whose drawing cache can't be read" : "whose data part isn't there ("
+					+ missing + ")") + in + ", its extent left empty (CR-082 D9)");
+			return null;
+		}
+		try {
+			final Part cache = ref.getDrawingPart();
+			ShapeRenderer.Drawn drawn = ShapeRenderer.drawDiagram(drawing, ChartFonts.of(host), theme, cx, cy, relId -> picture(cache, relId));
+			for (String code : drawn.getProblems()) log.warn(code + ": a SmartArt diagram" + in + " (CR-082 D9)");
+			return drawn;
+		} catch (RuntimeException e) {
+			log.warn("render.shape.bad_geometry: a SmartArt diagram couldn't be drawn" + in + ": " + e, e);
+			return null;
+		}
+	}
+
+	/** A picture fill's picture, by a relationship of the drawing part; null where ImageIO can't read it */
+	private static BufferedImage picture(Part host, String relId) {
+		try {
+			if (host == null || host.getRelationshipsPart() == null) return null;
+			Part p = host.getRelationshipsPart().getPart(relId);
+			if (!(p instanceof BinaryPart)) return null;
+			java.nio.ByteBuffer b = ((BinaryPart) p).getBuffer();
+			byte[] bytes = new byte[b.remaining()];
+			b.duplicate().get(bytes);
+			return javax.imageio.ImageIO.read(new ByteArrayInputStream(bytes));
+		} catch (Exception e) {
+			log.debug("A picture fill's picture couldn't be read: " + e);
+			return null;
+		}
+	}
+}

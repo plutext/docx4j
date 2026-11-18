@@ -989,10 +989,16 @@ public class XsltHTMLFunctions {
     }
 
     /** A run's element: a span, or a sup or sub (since 17.3.5, CR-069), each merged with its like. */
-    /** A DrawingML shape's box (HtmlShapes): copied whole, never merged into or collapsed with a run's span */
+    /**
+     * A DrawingML shape's box (HtmlShapes; a SmartArt diagram's too, whose class has a second token): copied whole,
+     * never merged into or collapsed with a run's span
+     */
     private static boolean isShapeBox(Node n) {
-    	return n instanceof Element && "span".equals(n.getLocalName()!=null ? n.getLocalName() : n.getNodeName())
-    			&& HtmlShapes.BOX_CLASS.equals(((Element) n).getAttribute("class"));
+    	if (!(n instanceof Element) || !"span".equals(n.getLocalName()!=null ? n.getLocalName() : n.getNodeName())) return false;
+    	for (String c : ((Element) n).getAttribute("class").trim().split("\\s+")) {
+    		if (HtmlShapes.BOX_CLASS.equals(c)) return true;
+    	}
+    	return false;
     }
 
     private static boolean isRunElement(Node n) {
