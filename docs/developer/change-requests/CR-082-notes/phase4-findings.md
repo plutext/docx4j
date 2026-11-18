@@ -663,3 +663,65 @@ Its corrections, applied:
 - **The hand edits on the other algorithms:** about a day each (a round, then the rules).
 - **So B is about 3 to 5 weeks in all.** The geometry can be held to Word's EMU where the rules are measured, which
   ooxml's engine wasn't.
+
+## 13. The port of B (from 2026-11-18)
+
+Jason, 2026-11-18: "commit when Fable's done, then start the port". The spike's commit is 0182c4866. Each step is
+scored with `SmartArtLayoutSpikeTest` on the gallery, Word's round on the cacheless sample, and the two probe rounds.
+Nothing is committed until Fable has reviewed it.
+
+### 13.1 Step 1: hidden text carriers, and the text box
+
+- **ooxml's `moveWith` merge, ported** (`MoveWithMerge`, from `move-with-merge.ts`): a hidden carrier whose points
+  cover its `moveWith` sibling's is drawn by that sibling.
+- **Without `moveWith`, Word does the same** (Basic Venn, Grouped List, Phased Process, ...). A hidden text carrier
+  presenting everything a visible shape of the same data point presents isn't a shape in Word's cache. Its text
+  is drawn by that shape, laid out in the carrier's box (`foldTextCarriers`).
+  - Folding into a visible shape that presents nothing is wrong: Word keeps the carrier separate in Theme Picture
+    Accent and Theme Picture Alternating Accent.
+- **The text box (`dsp:txXfrm`):** the text rectangle of the geometry that holds the text (the shape's preset, or
+  a folded carrier's, with the layout's adjustments) over its box.
+  - For a quarter-turned shape, the rectangle's centre turns with the shape.
+  - Its sides swap only where the text is kept upright. That is `autoTxRot` `upr` (the default), at any quarter
+    turn; every cached `sp` with text is upright too. Under `grav` the sides swap only at 180°: measured at 90° and
+    270° (Opposing Ideas, Horizontal Multi-Level Hierarchy), not at 180°.
+  - Quarter turns only: Word snaps upright text at other angles too (Converging Arrows), not ported.
+  - A layout's adjustment `idx n` is the preset's nth (hexagon's second is `vf`). Angles are named in a table,
+    since `pie`, `arc` and `blockArc` default some to 0 (Fable).
+  - The harness now compares every matched shape's text box with Word's `txXfrm`.
+- **Results:**
+  - Boxes: the gallery **53 of 229** exact (was 40 exact, with 13 more exact but for hidden carriers); Word's round
+    **8 of 158** (was 5); nothing lost.
+  - Text boxes in the exact diagrams, within 2 EMU (the text rectangle is evaluated at the box's whole EMU, Word's in
+    floats):
+    - the gallery: 175 of 179;
+    - Word's round: 34 of 34;
+    - `cr082-lin`: 231 of 231;
+    - `cr082-handedits`: 81 of 81.
+  - The gallery's 4 misses:
+    - Staggered Process's carrier, whose width the port gets wrong (Word: 0.778 of the node, the port: 0.859);
+    - Vertical Action List's `bgOutline` ×3. Its `txXfrm` is the text rectangle of `parentText`, the visible `tx`
+      sibling presenting the same point; the port uses its own.
+- **The review:** Fable 5.1 reviewed the step twice. It confirmed the translation, the fold and the text rectangle
+  from the caches, and found the angle defaults, the `sp` rule and the `moveWith` path's missing text box, all
+  applied.
+- **Not measured:**
+  - a carrier covering two visible shapes of its point;
+  - a carrier of a transition's text, which can't fold into its connector, so a labelled arrow would be drawn
+    twice: a probe before the connectors' step.
+
+### 13.2 Ground for step 2, the text fit
+
+Word's cached text bodies, in the gallery's 1,370 paragraphs:
+- **The node's own paragraph:** level 0, no bullet, line spacing 90%, space after 35%.
+- **A child's paragraph:**
+  - level 1, a "•" bullet;
+  - line spacing 90%, space after 15%;
+  - its size round(0.78 × the parent's);
+  - its indent the negative of its margin;
+  - the margin in 4.5 pt steps by its size: 4.5 pt to 11 pt, 9 pt to 15, 13.5 pt to 19, 18 pt to 27, 22.5 pt to 47.
+- **Every paragraph:** a tab stop of 3.5 × the size.
+- **The body:** insets are the layout's margins. It is anchored at the centre (686), the top (318) or the bottom
+  (88).
+
+The text fit measures the body Word would write, at each candidate size, with phase 2's text layout (`TextBody`).

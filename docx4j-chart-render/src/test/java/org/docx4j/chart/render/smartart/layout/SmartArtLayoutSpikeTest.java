@@ -61,6 +61,8 @@ public class SmartArtLayoutSpikeTest {
 		long x, y, w, h;
 		double rot;
 		String text;
+		/** dsp:txXfrm, or null */
+		long[] tx;
 	}
 
 	static String entry(ZipFile z, String name) throws IOException {
@@ -99,6 +101,10 @@ public class SmartArtLayoutSpikeTest {
 				c.w = xf.getExt().getCx();
 				c.h = xf.getExt().getCy();
 				c.rot = xf.getRot() / 60000.0;
+				CTTransform2D t = sp.getTxXfrm();
+				if (t != null && t.getOff() != null && t.getExt() != null) {
+					c.tx = new long[] { t.getOff().getX(), t.getOff().getY(), t.getExt().getCx(), t.getExt().getCy() };
+				}
 				StringBuilder sb = new StringBuilder();
 				if (sp.getTxBody() != null) {
 					for (CTTextParagraph p : sp.getTxBody().getP()) {
@@ -139,7 +145,7 @@ public class SmartArtLayoutSpikeTest {
 		Arrays.sort(files);
 		int exact = 0, total = 0;
 		try (PrintWriter out = new PrintWriter(report, "UTF-8")) {
-			out.println("file\tlayout\tstatus\tcached\tproduced\tmatched\tmaxEmu\tdetail");
+			out.println("file\tlayout\tstatus\tcached\tproduced\tmatched\tmaxEmu\tdetail\ttxChecked\ttxExact\ttxMaxEmu\ttxDetail");
 			for (File f : files) {
 				try (ZipFile z = new ZipFile(f)) {
 					String data = entry(z, "ppt/diagrams/data1.xml");
@@ -177,6 +183,9 @@ public class SmartArtLayoutSpikeTest {
 					List<SmartArtLayout.Shape> left = new ArrayList<>(r.shapes);
 					long worst = 0;
 					int matched = 0;
+					int txChecked = 0, txExact = 0;
+					long txWorst = 0;
+					StringBuilder txDetail = new StringBuilder();
 					StringBuilder detail = new StringBuilder();
 					for (Cached c : cached) {
 						SmartArtLayout.Shape best = null;
@@ -203,6 +212,23 @@ public class SmartArtLayoutSpikeTest {
 						long dm = Math.max(Math.max(Math.abs(emu(best.x) - c.x), Math.abs(emu(best.y) - c.y)),
 								Math.max(Math.abs(emu(best.w) - c.w), Math.abs(emu(best.h) - c.h)));
 						worst = Math.max(worst, dm);
+						// the text box against Word's dsp:txXfrm, where Word wrote one and the text isn't empty
+						if (c.tx != null && best.textBox != null && !c.text.isEmpty()) {
+							long[] e = { emu(best.textBox[0]), emu(best.textBox[1]), emu(best.textBox[2]), emu(best.textBox[3]) };
+							long d = 0;
+							for (int q = 0; q < 4; q++) {
+								d = Math.max(d, Math.abs(e[q] - c.tx[q]));
+							}
+							txChecked++;
+							// 2 EMU: the text rectangle is evaluated at the box's whole EMU, Word's in floats
+							if (d <= 2) {
+								txExact++;
+							} else {
+								txDetail.append(String.format(Locale.ROOT, "%s/%s(%d,%d,%d,%d vs %d,%d,%d,%d) ", best.layoutNode,
+										best.preset, e[0], e[1], e[2], e[3], c.tx[0], c.tx[1], c.tx[2], c.tx[3]));
+							}
+							txWorst = Math.max(txWorst, d);
+						}
 						if (dm > 1) {
 							detail.append(String.format(Locale.ROOT, "%s(%d,%d,%d,%d vs %d,%d,%d,%d) ", c.preset,
 									emu(best.x), emu(best.y), emu(best.w), emu(best.h), c.x, c.y, c.w, c.h));
@@ -215,6 +241,10 @@ public class SmartArtLayoutSpikeTest {
 						String band = worst <= 1 ? "exact" : worst <= 127 ? "0.01pt" : worst <= 12700 ? "1pt" : "off";
 						// every cached shape matched; shapes Word doesn't cache (a hidden text carrier) aside
 						status = r.shapes.size() == cached.size() ? band : band + "+extra";
+						for (SmartArtLayout.Shape x : left) {
+							detail.append(String.format(Locale.ROOT, "EXTRA %s/%s(%d,%d,%d,%d) ", x.layoutNode, x.preset,
+									emu(x.x), emu(x.y), emu(x.w), emu(x.h)));
+						}
 					} else {
 						status = "shapes";
 					}
@@ -222,7 +252,8 @@ public class SmartArtLayoutSpikeTest {
 						exact++;
 					}
 					out.println(f.getName() + "\t" + id + "\t" + status + "\t" + cached.size() + "\t" + r.shapes.size()
-							+ "\t" + matched + "\t" + worst + "\t" + detail);
+							+ "\t" + matched + "\t" + worst + "\t" + detail + "\t" + txChecked + "\t" + txExact + "\t" + txWorst
+							+ "\t" + txDetail);
 				}
 			}
 			out.println("# exact " + exact + " of " + total);

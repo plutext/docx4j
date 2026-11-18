@@ -16,12 +16,11 @@
     limitations under the License.
 
     Translated into Java from ChristopherVR/ooxml (https://github.com/ChristopherVR/ooxml),
-    src/core/diagram/engine/engine.ts, render-filter.ts and shape-transform.ts at commit
+    src/core/diagram/engine/engine.ts, engine-to-result.ts (its collection of the drawn
+    nodes), render-filter.ts and shape-transform.ts at commit
     9ff78cf6a7c65dbeabb84a89a1099af4258decc7, Copyright 2025-present pptx-viewer
     contributors, licensed under the Apache License, Version 2.0. Changed by Plutext: the
-    result is the list of shapes the diagram draws, in points, not ooxml's rendered nodes;
-    engine-to-result.ts's moveWith merge (move-with-merge.ts) isn't ported yet, so a hidden
-    text carrier Word doesn't cache is listed as a shape.
+    result is the list of shapes the diagram draws, in points, not ooxml's rendered nodes.
 
  */
 package org.docx4j.chart.render.smartart.layout;
@@ -58,11 +57,20 @@ public final class SmartArtLayout {
 		/** Degrees clockwise. */
 		public final double rot;
 		/** The presented text, paragraphs joined by newlines. */
-		public final String text;
+		public String text;
+		/**
+		 * Where the text is laid out (dsp:txXfrm): x, y, w, h, the text rectangle of the geometry
+		 * that holds the text over its box: the shape's own, or a folded text carrier's.
+		 */
+		public double[] textBox;
 		final int order;
+		final LayoutNode node;
+		/** Whether a text carrier was folded into it. */
+		boolean folded;
 
-		Shape(String layoutNode, String preset, double x, double y, double w, double h, double rot, String text,
-				int order) {
+		Shape(LayoutNode node, String layoutNode, String preset, double x, double y, double w, double h, double rot,
+				String text, int order) {
+			this.node = node;
 			this.layoutNode = layoutNode;
 			this.preset = preset;
 			this.x = x;
@@ -93,7 +101,96 @@ public final class SmartArtLayout {
 		}
 	}
 
+	private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SmartArtLayout.class);
+
 	private SmartArtLayout() {
+	}
+
+	/**
+	 * The text rectangle of a shape's geometry (its preset with the layout's adjustments) over its
+	 * box, in points, turned with the shape by quarter turns: Word's dsp:txXfrm. Quarter turns only
+	 * (Word also snaps upright text at other angles: Converging Arrows, not ported).
+	 */
+	static double[] textBox(Shape s) {
+		org.docx4j.dml.CTPresetGeometry2D prst = presetGeometry(s.node, s.preset);
+		if (prst == null || !(s.w > 0) || !(s.h > 0)) {
+			return new double[] { s.x, s.y, s.w, s.h };
+		}
+		java.awt.geom.Rectangle2D.Double r = org.docx4j.model.shapes.ShapeGeometry
+				.outlines(prst, Math.round(s.w * 12700), Math.round(s.h * 12700)).getTextRectangle();
+		double x = s.x + r.x, y = s.y + r.y, w = r.width, h = r.height;
+		// the text is kept upright by autoTxRot upr (the default; every cached sp with text is upright)
+		// at any quarter turn, by grav only upside down (measured at 90 and 270, not at 180)
+		long quarters = Math.round(s.rot / 90);
+		String autoTxRot = s.node.alg.param("autoTxRot") == null ? "upr" : s.node.alg.param("autoTxRot");
+		boolean upright = "upr".equals(autoTxRot) || ("grav".equals(autoTxRot) && Math.floorMod(quarters, 4) == 2);
+		// either way the text rectangle's centre turns with the shape; upright text also swaps its sides
+		if (Math.abs(s.rot - quarters * 90) < 1e-6 && quarters % 4 != 0) {
+			double cx = s.x + s.w / 2, cy = s.y + s.h / 2;
+			double dx = x + w / 2 - cx, dy = y + h / 2 - cy;
+			double rad = Math.toRadians(quarters * 90);
+			double ndx = dx * Math.cos(rad) - dy * Math.sin(rad), ndy = dx * Math.sin(rad) + dy * Math.cos(rad);
+			if (upright && quarters % 2 != 0) {
+				double t = w;
+				w = h;
+				h = t;
+			}
+			x = cx + ndx - w / 2;
+			y = cy + ndy - h / 2;
+		}
+		return new double[] { x, y, w, h };
+	}
+
+	/** Angle adjustments whose default (0) doesn't show them to be angles, and the rest, by name. */
+	private static final java.util.Set<String> ANGLE_GUIDES = new java.util.HashSet<>(java.util.Arrays.asList(
+			"pie.adj1", "pie.adj2", "arc.adj1", "arc.adj2", "blockArc.adj1", "blockArc.adj2", "chord.adj1",
+			"chord.adj2", "circularArrow.adj2", "circularArrow.adj3", "circularArrow.adj4", "leftCircularArrow.adj2",
+			"leftCircularArrow.adj3", "leftCircularArrow.adj4", "leftRightCircularArrow.adj2",
+			"leftRightCircularArrow.adj3", "leftRightCircularArrow.adj4", "mathNotEqual.adj2"));
+
+	/** The preset with the layout's adjustments, a layout's idx n being the preset's nth. */
+	private static org.docx4j.dml.CTPresetGeometry2D presetGeometry(LayoutNode n, String preset) {
+		org.docx4j.dml.STShapeType type;
+		try {
+			type = org.docx4j.dml.STShapeType.fromValue(preset);
+		} catch (IllegalArgumentException e) {
+			return null;
+		}
+		org.docx4j.dml.CTPresetGeometry2D g = new org.docx4j.dml.CTPresetGeometry2D();
+		g.setPrst(type);
+		java.util.Map<Integer, Double> adj = n.shape == null ? null : n.shape.adj;
+		if (adj == null || adj.isEmpty()) {
+			return g;
+		}
+		// the preset's adjustments in order: a layout's idx n is the nth (adj, or hexagon's vf)
+		java.util.List<String> names = new java.util.ArrayList<>();
+		java.util.Map<String, Double> defaults = new java.util.HashMap<>();
+		org.docx4j.dml.CTCustomGeometry2D def = org.docx4j.model.shapes.PresetGeometries.getInstance().get(preset);
+		if (def != null && def.getAvLst() != null) {
+			for (org.docx4j.dml.CTGeomGuide gd : def.getAvLst().getGd()) {
+				names.add(gd.getName());
+				String f = gd.getFmla() == null ? "" : gd.getFmla().trim();
+				try {
+					defaults.put(gd.getName(), f.startsWith("val ") ? Double.parseDouble(f.substring(4).trim()) : 0);
+				} catch (NumberFormatException e) {
+					defaults.put(gd.getName(), 0.0);
+				}
+			}
+		}
+		org.docx4j.dml.CTGeomGuideList av = new org.docx4j.dml.CTGeomGuideList();
+		for (java.util.Map.Entry<Integer, Double> e : adj.entrySet()) {
+			int i = e.getKey();
+			String name = i >= 1 && i <= names.size() ? names.get(i - 1) : "adj" + i;
+			Double d = defaults.get(name);
+			// a layout gives an angle in degrees (60,000ths in DrawingML), a length as a fraction
+			boolean angle = ANGLE_GUIDES.contains(preset + "." + name) || (d != null && Math.abs(d) >= 1_000_000);
+			org.docx4j.dml.CTGeomGuide gd = new org.docx4j.dml.CTGeomGuide();
+			gd.setName(name);
+			gd.setFmla("val " + Math.round(e.getValue() * (angle ? 60000 : 100000)));
+			av.getGd().add(gd);
+		}
+		g.setAvLst(av);
+		return g;
 	}
 
 	/** Lay out {@code data} with {@code layout} in a frame of {@code w} x {@code h} points. */
@@ -119,16 +216,79 @@ public final class SmartArtLayout {
 		}
 		LayoutDriver.layoutTree(root, w, h);
 		List<Shape> shapes = new ArrayList<>();
-		for (LayoutNode n : root.flatten()) {
-			Shape s = shape(n);
-			if (s != null) {
-				shapes.add(s);
-			}
-		}
+		collect(Collections.singletonList(root), shapes);
+		foldTextCarriers(shapes);
 		return new Result(shapes, null);
 	}
 
-	private static Shape shape(LayoutNode n) {
+	/**
+	 * A hidden text carrier (hideGeom, with text) that presents everything a visible shape made for
+	 * the same data point presents is no shape of its own in Word's cache: its text is drawn by that
+	 * shape, laid out in the carrier's box (the shape's dsp:txXfrm). Basic Venn's circ1Tx goes into
+	 * its circle. moveWith's rule without the attribute; the nearest such shape before the carrier is
+	 * taken, else the nearest after.
+	 *
+	 * <p>Not measured: a carrier covering two visible shapes of its point (the nearest in document
+	 * order is taken); a carrier of a transition's text, which can't fold into its connector (conn
+	 * shapes aren't targets), so a labelled arrow would be drawn twice.</p>
+	 */
+	private static void foldTextCarriers(List<Shape> shapes) {
+		for (int i = 0; i < shapes.size(); i++) {
+			Shape c = shapes.get(i);
+			if (c.textBox == null) {
+				c.textBox = textBox(c);
+			}
+			if (c.node.shape == null || !c.node.shape.hideGeom || c.text.trim().isEmpty()
+					|| "conn".equals(c.node.algType())) {
+				continue;
+			}
+			Shape target = null;
+			for (int d = 1; target == null && d < shapes.size(); d++) {
+				for (int j : new int[] { i - d, i + d }) {
+					if (j < 0 || j >= shapes.size()) {
+						continue;
+					}
+					Shape t = shapes.get(j);
+					List<Point> own = MoveWithMerge.sources(t.node);
+					if (t.node.point == c.node.point && !t.node.shape.hideGeom && !own.isEmpty()
+							&& MoveWithMerge.sources(c.node).containsAll(own) && !"conn".equals(t.node.algType())) {
+						target = t;
+						break;
+					}
+				}
+			}
+			if (target == null || target.folded) {
+				// a second carrier for one shape: the first is kept (none in the gallery)
+				if (target != null) {
+					log.warn("SmartArt: a second text carrier, " + c.layoutNode + ", for " + target.layoutNode);
+				}
+				continue;
+			}
+			target.text = c.text;
+			target.textBox = c.textBox;
+			target.folded = true;
+			shapes.remove(i--);
+		}
+	}
+
+	/** Each sibling group in document order, with its moveWith merge applied. */
+	private static void collect(List<LayoutNode> siblings, List<Shape> out) {
+		MoveWithMerge merge = MoveWithMerge.of(siblings);
+		for (LayoutNode n : siblings) {
+			if (!merge.suppressed.contains(n)) {
+				Shape s = shape(n, merge.extraByTarget.get(n.name));
+				if (s != null) {
+					LayoutNode carrier = merge.carrierByTarget.get(n.name);
+					Shape from = carrier == null ? null : shape(carrier, null);
+					s.textBox = textBox(from != null ? from : s);
+					out.add(s);
+				}
+			}
+			collect(n.children, out);
+		}
+	}
+
+	private static Shape shape(LayoutNode n, List<Point> folded) {
 		if (n.shape == null || n.shape.type == null || n.box == null) {
 			return null;
 		}
@@ -137,7 +297,7 @@ public final class SmartArtLayout {
 		if (!(n.box.h > 0) || !(n.box.w > 0 || (conn && n.box.w == 0))) {
 			return null;
 		}
-		String text = text(n);
+		String text = text(n, folded);
 		String preset;
 		if ("conn".equals(n.algType())) {
 			preset = AlgConnector.preset(n);
@@ -156,15 +316,23 @@ public final class SmartArtLayout {
 		if (Math.abs(quarter) % 2 == 1 && Math.abs(n.shape.rot - quarter * 90) < 1e-6) {
 			double cx = box.x + box.w / 2;
 			double cy = box.y + box.h / 2;
-			return new Shape(n.name, preset, cx - box.h / 2, cy - box.w / 2, box.h, box.w, rotation, text, n.order);
+			return new Shape(n, n.name, preset, cx - box.h / 2, cy - box.w / 2, box.h, box.w, rotation, text, n.order);
 		}
-		return new Shape(n.name, preset, box.x, box.y, box.w, box.h, rotation, text, n.order);
+		return new Shape(n, n.name, preset, box.x, box.y, box.w, box.h, rotation, text, n.order);
 	}
 
 	/** The text a node presents: each presented content point's paragraphs. */
-	static String text(LayoutNode n) {
+	static String text(LayoutNode n, List<Point> folded) {
+		List<Point> points = new ArrayList<>(n.presOf);
+		if (folded != null) {
+			for (Point p : folded) {
+				if (!points.contains(p)) {
+					points.add(p);
+				}
+			}
+		}
 		StringBuilder sb = new StringBuilder();
-		for (Point p : n.presOf) {
+		for (Point p : points) {
 			if (p.source == null || p.source.getT() == null) {
 				continue;
 			}
