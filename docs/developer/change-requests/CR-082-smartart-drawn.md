@@ -333,6 +333,11 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
           `cr082-lin` 67 of 68, `cr082-handedits` 24 of 27.
         - Shapes: 322 of 538 in the gallery. In Word's round, 64 of 118 fitted shapes, plus 194 custom-text shapes,
           which agree by construction. The rest are mostly in diagrams whose boxes are still wrong.
+      - Word's rounds `cr082-fit` and `cr082-scale` (findings §13.4):
+        - Word's fit threshold is within −0.01 to +0.02 pt of our text block, varying with the size; its rounding
+          isn't found. A margin of 0.0075 pt, ported, takes 265 of 282 probes.
+        - Under hand scaling, Word's size grows less than the box, and identical nodes can differ by a point; not
+          ported.
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.

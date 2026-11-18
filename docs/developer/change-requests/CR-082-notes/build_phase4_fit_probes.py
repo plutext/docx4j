@@ -3,7 +3,7 @@
 """CR-082 phase 4, the port's step 2 (findings section 13.3; Jason 2026-11-19: "do the Fit threshold word round and the
 Hand-scaled probes"): two Word rounds, every diagram with no cache, so that Word lays each out at open and caches it.
 
-    python3 -I build_phase4_fit_probes.py <gallery>/docx <control.docx> <staging-dir>
+    python3 -I build_phase4_fit_probes.py <gallery>/docx <control.docx> <staging-dir> [fit-scale | grow]
 
 cr082-fit, where Word's text fit flips. Basic Venn fits at 24 pt in Word with our text block 0.006 pt over its box;
 Descending Block List doesn't fit at 34 pt with ours 0.002 pt over. A layout of one tx node filling the frame, no
@@ -22,6 +22,14 @@ gallery's data, as it is and with every label "Ag" (no wrapping):
 - sc3-process2-one custScaleX on node 1 alone, 150% to 300%;
 - sc4-process2-tall the first three at a frame 1.5 times as tall (so the run isn't height-bound);
 - sc5-process1     Basic Process, custScaleX and custScaleY on every node: the control.
+cr082-grow (findings section 13.4; Jason 2026-11-19: "order the Word round to show how far the size grows"): in
+cr082-scale, Basic Process's nodes scaled up took a size between the fits of their scaled and unscaled boxes (Word 56
+and 58 where the scaled box holds 62 and 65), and the third of three identical nodes a point less. Basic Process, every
+label "Ag" unless said:
+- gr1-one-y     custScaleY on node 1 alone, 100% to 150% in 5% steps;
+- gr2-every-y   custScaleY on every node, the same steps;
+- gr3-gallery-y custScaleY on every node, the gallery's text (it wraps), the same steps;
+- gr4-x         custScaleX on every node, 80% to 120% in 5% steps; and node 3 alone at custScaleY 120% and 150%.
 The gallery's files stay on the share (phase 0 section 2); only this script is committed."""
 import math
 import os
@@ -93,6 +101,7 @@ def fit_data(d, structure):
 
 def main():
     gallery, control, out = sys.argv[1:4]
+    which = sys.argv[4] if len(sys.argv) > 4 else "fit-scale"
     read = lambda name: bp.read_diagram(os.path.join(gallery, name + ".docx"))  # noqa: E731
 
     def build(set_name, docs):
@@ -122,6 +131,9 @@ def main():
         return sum(len(items) for _, items in docs)
 
     nc = {"cache": False}
+    if which == "grow":
+        grow(read, build, nc)
+        return
     base = read("basic-block-list--flat3")
     custom = dict(base, parts=dict(base["parts"], layout=LAYOUT))
     fit = [("fit0-gallery", [(read("basic-venn--flat3"), "Basic Venn, the gallery's data, no cache", nc),
@@ -169,6 +181,27 @@ def main():
     n_sc = build("cr082-scale", sc)
     print(f"staged cr082-fit ({len(fit)} jobs, {n_fit} diagrams) and cr082-scale ({len(sc)} jobs, {n_sc} diagrams), "
           "each with its control")
+
+
+def grow(read, build, nc):
+    p1 = read("basic-process--flat3")
+    n1 = len(p4.node_ids(p1["parts"]["data"]))
+    ag = dict(p1, parts=dict(p1["parts"], data=p4.relabelled(p1, "Ag")))
+    steps = range(100, 155, 5)
+
+    def item(d, edits, title):
+        return (d, f"process1, {title}, no cache", dict(nc, data=p4.edited(d, edits)))
+
+    def every(attr, pct):
+        return {i: f'{attr}="{pct * 1000}"' for i in range(n1)}
+
+    jobs = [("gr1-one-y", [item(ag, {0: f'custScaleY="{p * 1000}"'}, f"node 1 custScaleY {p}%, every label Ag") for p in steps]),
+            ("gr2-every-y", [item(ag, every("custScaleY", p), f"every node custScaleY {p}%, every label Ag") for p in steps]),
+            ("gr3-gallery-y", [item(p1, every("custScaleY", p), f"every node custScaleY {p}%, the gallery's data") for p in steps]),
+            ("gr4-x", [item(ag, every("custScaleX", p), f"every node custScaleX {p}%, every label Ag") for p in range(80, 125, 5)]
+             + [item(ag, {2: f'custScaleY="{p * 1000}"'}, f"node 3 custScaleY {p}%, every label Ag") for p in (120, 150)])]
+    n = build("cr082-grow", jobs)
+    print(f"staged cr082-grow ({len(jobs)} jobs, {n} diagrams), with its control")
 
 
 if __name__ == "__main__":

@@ -832,3 +832,77 @@ one text at heights a hundredth of a point apart, for 1 to 5 lines, would settle
 - **`cr082-scale`** (5 jobs, 64 diagrams): Vertical Process with `custScaleX` 100% to 300% and `custScaleY` 80% to
   150%, on every node and on node 1 alone, also in a frame 1.5 times as tall. Basic Process is the control. Each
   is run on the gallery's text and with every label "Ag".
+
+### 13.4 Word's rounds cr082-fit and cr082-scale (2026-11-19)
+
+All 30 jobs were silent: 26 probes and 4 controls. Word cached every diagram, and kept the custom layout definition
+and every `cust*` attribute. Results are scored with `SmartArtLayoutSpikeTest` after `phase4/docx_to_pptx.py`.
+
+**`cr082-fit`: where Word's fit flips.**
+- Basic Venn and Descending Block List, laid out by Word itself, give the gallery's 24 pt and 33 pt. Word agrees
+  with the gallery's caches.
+- Across the 20 series (1, 2, 3 or 5 paragraphs, or one with a bulleted child, at 13, 24, 34 and 48 pt), Word's
+  threshold lies within −0.01 to +0.02 pt of our block.
+- In the paragraph series it depends on the size more than on the line count:
+  - at 24 pt Word wants our block or a little less (5 paragraphs: 0.005 to 0.01 pt less, as Basic Venn's 5 lines);
+  - at 13, 34 and 48 pt it wants 0.005 to 0.01 pt more, and at 13 and 48 pt 0.01 to 0.02 pt more for 3 and 5
+    paragraphs.
+- The bulleted series differs: 24 and 48 pt want 0.005 to 0.01 pt more, 34 pt our block or up to 0.005 less, and
+  13 pt 0 to 0.005 more.
+- No rounding of the line pitch, the paragraph spacing, the descent below the last line or the whole block, to
+  any unit tried (twips, 1/100 pt, 1/8 to 1/1024 pt, 576 to 2400 dpi; rounded, down or up, separately or
+  together), reproduces more than 14 of the 20 intervals. Word's rounding isn't found.
+- **Ported:** the text fits where our block plus 0.0075 pt fits (`TextFit.FIT_MARGIN_PT`).
+  - 265 of the round's 282 diagrams take Word's size, against 247 under the strict rule.
+  - Any margin strictly between 0.005 and 0.01 pt scores the same, since the frames step by 0.005 pt. 0.0075 is the
+    middle of that plateau, not a value measured to that precision.
+  - Nothing changes in the gallery, Word's cacheless round, `cr082-lin` or `cr082-handedits`.
+  - Basic Venn is the case left: our block is 0.006 pt over its inner height, and Word fits it.
+
+**`cr082-scale`: the text under hand scaling.** Every box is exact in 62 of the 64 diagrams, and every text box
+(`txXfrm`) too. Word's sizes are ours in 37:
+- **Scaled down, ours mostly match.** Ours match in:
+  - Vertical Process with every node at `custScaleY` 80% or 90% (both texts, both frames);
+  - Basic Process taller or shorter with "Ag";
+  - Basic Process narrower with the gallery's text.
+
+  Not in Basic Process narrower with "Ag": as the nodes widen from 80% to 120%, Word's size falls 61, 58, 52, 48,
+  and ours is 3 to 4 pt over on the two narrowed boxes.
+- **Scaled up, with "Ag", Word's size grows less than the box.** Basic Process with every node taller:
+
+  | | 80% | 90% | 110% | 120% | 150% |
+  |---|---|---|---|---|---|
+  | Word | 45 | 50 | 56 | 58, 58, 57 | 58, 58, 57 |
+  | Ours | 45 | 50 | 62 | 65 | 65 |
+
+  - At 120% the box holds 65 pt by our measure, and 58 pt leaves 17 pt of its 81 pt unused, so the box isn't
+    what stops Word.
+  - With the gallery's text (it wraps) the misses are 1 pt either way: ours 1 pt over at `custScaleX` 120% and
+    `custScaleY` 110%, 120% and 150%, and 1 pt under at `custScaleX` 110% and `custScaleY` 90%.
+  - The three nodes have identical boxes, text boxes and text, yet the third is cached at 57 pt (its insets
+    follow, 0.3 × 57). So Word's fit under hand scaling isn't a function of the box and the text alone.
+- **Vertical Process:**
+  - wider nodes (`custScaleX` 200% to 300%, the gallery's text) take 30 pt where we fit 31, and up to 150% they
+    match;
+  - node 1 alone at 200% or 300% takes 29 pt where we fit 31;
+  - taller nodes take 1 to 4 pt less than our fit;
+  - in the frame 1.5 times as tall, the misses start at `custScaleX` 150% and `custScaleY` 120%.
+- **Tried and dropped:** fitting in the node's box before its hand scale, where the scale enlarges it, gets 39 of
+  the 64 against 37.
+  - Where the scaled box was over, it undershoots Word by 1 to 10 pt, so Word sits between the two boxes.
+  - The exceptions are Basic Process narrowed to 80% and 90% with "Ag", where Word is below both.
+  - Not ported.
+- **What it suggests:** Word fits once before the hand edits, then lets the size grow only partly into the edited
+  box, with some state from node to node.
+- **Word's round `cr082-grow`, staged** (Jason, 2026-11-19: "order the Word round to show how far the size grows";
+  `build_phase4_fit_probes.py ... grow`). 4 jobs, 44 diagrams, all on Basic Process:
+  - `custScaleY` 100% to 150% in 5% steps, on node 1 alone and on every node, with "Ag" (100% is the base of the
+    curve, which `cr082-scale` lacked);
+  - the same on every node with the gallery's text;
+  - `custScaleX` 80% to 120% on every node, with "Ag";
+  - node 3 alone at `custScaleY` 120% and 150%.
+
+**The review:** Fable 5.1 checked the margin against a sweep over the 280 probe frames, and every number in this
+section against the data. It found three sentences that went past the data, now narrowed: scaled-down sizes
+matching, scaled-up sizes growing less with the gallery's text, and the unscaled-box trial's exceptions. It asked
+for a 100% base, the gallery's text and the 80% and 90% widths in the next round, all in `cr082-grow`.

@@ -57,6 +57,15 @@ final class TextFit {
 	 */
 	static final double DEFAULT_MARGIN_FACTOR = 0.56;
 
+	/**
+	 * What Word wants beyond our text block for the text to fit (Word's round cr082-fit: 1 to 5
+	 * paragraphs and a bulleted child at 13 to 48 pt, frames 0.25 pt below to 0.08 pt above our block).
+	 * Word's own threshold is within -0.01 to +0.02 pt of our block, varying with the size (its
+	 * rounding, not found); with 0.0075 pt 265 of the 282 diagrams take Word's size, against 247 with none.
+	 * Any margin between 0.005 and 0.01 pt scores alike (the frames step by 0.005 pt): the plateau's middle.
+	 */
+	static final double FIT_MARGIN_PT = 0.0075;
+
 	private static final String[] SIDES = { "lMarg", "tMarg", "rMarg", "bMarg" };
 
 	/** A node's whole-point start and floor. */
@@ -186,9 +195,7 @@ final class TextFit {
 		if (m == null) {
 			return true;
 		}
-		// strictly: Basic Venn fits 0.006 pt over in Word, Descending Block List not 0.002 pt over (a probe
-		// round's question, findings §13.3); no tolerance scores best
-		boolean fits = m[2] > 0 && m[3] > 0 && m[1] == 0 && m[0] <= m[3] + 1e-6;
+		boolean fits = m[2] > 0 && m[3] > 0 && m[1] == 0 && m[0] + FIT_MARGIN_PT <= m[3];
 		if (log.isDebugEnabled()) {
 			log.debug(String.format(java.util.Locale.ROOT, "fit %s %dpt in %.3fx%.3f: inner %.3fx%.3f, block %.3f%s -> %s", node.name,
 					sizePt, w, h, m[2], m[3], m[0], m[1] != 0 ? " overflow" : "", fits));
