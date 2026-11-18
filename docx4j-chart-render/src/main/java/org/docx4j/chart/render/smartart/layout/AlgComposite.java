@@ -1,0 +1,168 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    Translated into Java from ChristopherVR/ooxml (https://github.com/ChristopherVR/ooxml),
+    src/core/diagram/engine/alg-composite.ts at commit 9ff78cf6a7c65dbeabb84a89a1099af4258decc7,
+    Copyright 2025-present pptx-viewer contributors, licensed under the Apache License,
+    Version 2.0.
+
+ */
+package org.docx4j.chart.render.smartart.layout;
+
+import java.util.Map;
+
+import org.docx4j.chart.render.smartart.layout.LayoutNode.Box;
+
+/**
+ * The composite algorithm (ECMA-376 Part 1, 21.4.2): each child placed by its own l, t, r, b, w, h,
+ * ctrX, ctrY (and the *Off offsets) from the composite's top left. A size nothing fixes is the
+ * composite's own, a position nothing fixes the origin.
+ */
+final class AlgComposite {
+
+	private AlgComposite() {
+	}
+
+	private static double axis(Map<String, Double> v, double size, String near, String far, String center) {
+		Double start = v.get(near);
+		if (start != null) {
+			return start;
+		}
+		Double end = v.get(far);
+		if (end != null) {
+			return end - size;
+		}
+		Double mid = v.get(center);
+		if (mid != null) {
+			return mid - size / 2;
+		}
+		return 0;
+	}
+
+	private static double size(Map<String, Double> v, double preferred, boolean hasOwn, String near, String far,
+			String center) {
+		if (hasOwn) {
+			return preferred;
+		}
+		Double start = v.get(near);
+		Double end = v.get(far);
+		if (start != null && end != null) {
+			return end - start;
+		}
+		Double mid = v.get(center);
+		if (mid != null && start != null) {
+			return (mid - start) * 2;
+		}
+		if (mid != null && end != null) {
+			return (end - mid) * 2;
+		}
+		return preferred;
+	}
+
+	private static double get(Map<String, Double> v, String k) {
+		Double d = v.get(k);
+		return d == null ? 0 : d;
+	}
+
+	static void childBoxes(LayoutNode node, Box box) {
+		for (LayoutNode child : node.children) {
+			boolean hasW = child.values.containsKey("w");
+			boolean hasH = child.values.containsKey("h");
+			double[] preferred = LayoutDriver.preferredSize(child, box.w, box.h);
+			Map<String, Double> v = child.values;
+			double w = size(v, preferred[0], hasW || v.containsKey("w"), "l", "r", "ctrX") + get(v, "wOff");
+			double h = size(v, preferred[1], hasH || v.containsKey("h"), "t", "b", "ctrY") + get(v, "hOff");
+			double l = axis(v, w, "l", "r", "ctrX") + get(v, "lOff") + get(v, "ctrXOff");
+			double t = axis(v, h, "t", "b", "ctrY") + get(v, "tOff") + get(v, "ctrYOff");
+			child.box = new Box(box.x + l, box.y + t, w, h);
+		}
+	}
+
+	static double alignStart(double free, String align, String start, String end) {
+		if (start.equals(align)) {
+			return 0;
+		}
+		if (end.equals(align)) {
+			return free;
+		}
+		return free / 2;
+	}
+
+	/** The whole node, or with an ar parameter the largest box of that aspect that fits, aligned. */
+	static Box frame(LayoutNode node, Box box) {
+		double ratio;
+		try {
+			String ar = node.alg.param("ar");
+			ratio = ar == null ? Double.NaN : Double.parseDouble(ar);
+		} catch (NumberFormatException e) {
+			ratio = Double.NaN;
+		}
+		if (!(ratio > 0) || Double.isInfinite(ratio) || box.w <= 0 || box.h <= 0) {
+			return box;
+		}
+		double w = Math.min(box.w, box.h * ratio);
+		double h = w / ratio;
+		return new Box(box.x + alignStart(box.w - w, node.alg.param("horzAlign"), "l", "r"),
+				box.y + alignStart(box.h - h, node.alg.param("vertAlign"), "t", "b"), w, h);
+	}
+
+	static void arrange(LayoutNode node) {
+		Box box = node.box;
+		if (box == null) {
+			return;
+		}
+		Box frame = frame(node, box);
+		if (frame != box) {
+			LayoutDriver.evaluateWithReference(node, frame.w, frame.h);
+		}
+		childBoxes(node, frame);
+		align(node, frame);
+	}
+
+	/** The children's bounding box aligned in the frame (centred unless none). */
+	private static void align(LayoutNode node, Box frame) {
+		double left = Double.POSITIVE_INFINITY, top = Double.POSITIVE_INFINITY;
+		double right = Double.NEGATIVE_INFINITY, bottom = Double.NEGATIVE_INFINITY;
+		boolean any = false;
+		for (LayoutNode c : node.children) {
+			if (c.box == null) {
+				continue;
+			}
+			any = true;
+			left = Math.min(left, c.box.x);
+			top = Math.min(top, c.box.y);
+			right = Math.max(right, c.box.x + c.box.w);
+			bottom = Math.max(bottom, c.box.y + c.box.h);
+		}
+		if (!any) {
+			return;
+		}
+		String horz = node.alg.param("horzAlign");
+		String vert = node.alg.param("vertAlign");
+		double dx = "none".equals(horz) ? 0 : frame.x + alignStart(frame.w - (right - left), horz, "l", "r") - left;
+		double dy = "none".equals(vert) ? 0 : frame.y + alignStart(frame.h - (bottom - top), vert, "t", "b") - top;
+		if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9) {
+			return;
+		}
+		for (LayoutNode c : node.children) {
+			if (c.box != null) {
+				c.box.x += dx;
+				c.box.y += dy;
+			}
+		}
+	}
+}

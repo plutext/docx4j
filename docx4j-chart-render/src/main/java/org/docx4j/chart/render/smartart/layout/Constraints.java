@@ -1,0 +1,345 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    Translated into Java from ChristopherVR/ooxml (https://github.com/ChristopherVR/ooxml),
+    src/core/diagram/engine/constraint-eval.ts, constraint-units.ts,
+    constraint-fill-idiom.ts, font-length.ts and layout-font.ts at commit
+    9ff78cf6a7c65dbeabb84a89a1099af4258decc7, Copyright 2025-present pptx-viewer
+    contributors, licensed under the Apache License, Version 2.0.
+
+ */
+package org.docx4j.chart.render.smartart.layout;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+import org.docx4j.chart.render.smartart.layout.LayoutDefinition.Constraint;
+import org.docx4j.chart.render.smartart.layout.LayoutNode.Deferred;
+import org.docx4j.chart.render.smartart.layout.LayoutNode.EqualityGroup;
+
+/**
+ * Constraint evaluation (ECMA-376 Part 1, 21.4.2 dgm:constr). A node's constrLst assigns values to
+ * itself, its children or its descendants, filtered by layout node name and point type: a literal
+ * val, or another node's value times fact. A literal length is millimetres, converted here to
+ * points. A constraint that reads a font size is deferred until the text is fitted.
+ */
+final class Constraints {
+
+	private Constraints() {
+	}
+
+	static final double POINTS_PER_MM = 72 / 25.4;
+
+	/** Types that are lengths: a literal is millimetres. */
+	static final Set<String> LENGTH_TYPES = new HashSet<>(Arrays.asList("w", "h", "l", "t", "r", "b", "ctrX",
+			"ctrY", "lOff", "tOff", "rOff", "bOff", "ctrXOff", "ctrYOff", "wOff", "hOff", "sp", "sibSp", "secSibSp",
+			"begPad", "endPad", "connDist", "bendDist", "diam", "stemThick"));
+
+	/**
+	 * Text margins are points, not millimetres: a literal rMarg val="20" is a 20 pt inset, and one
+	 * read off a length is that length in millimetres, as points.
+	 */
+	static final Set<String> MARGIN_TYPES = new HashSet<>(Arrays.asList("lMarg", "rMarg", "tMarg", "bMarg"));
+
+	static final Set<String> FONT_TYPES = new HashSet<>(Arrays.asList("primFontSz", "secFontSz"));
+
+	/** Types an algorithm computes itself; a bare constraint mustn't zero them. */
+	static final Set<String> COMPUTED_TYPES = Collections.singleton("connDist");
+
+	private static final Pattern USER_VAR = Pattern.compile("user[A-Z]");
+
+	/** A geometry type, or a userA to userZ variable, which the layouts only give lengths. */
+	static boolean isLengthReference(String refType) {
+		return LENGTH_TYPES.contains(refType) || USER_VAR.matcher(refType).matches();
+	}
+
+	/** Store a value on {@code target}, or a bound for gte/lte. */
+	static void assign(LayoutNode target, Constraint c, double value) {
+		switch (c.op) {
+		case "gte":
+			target.minValues.merge(c.type, value, Math::max);
+			return;
+		case "lte":
+			target.maxValues.merge(c.type, value, Math::min);
+			return;
+		default:
+			target.values.put(c.type, value);
+		}
+	}
+
+	/** The nodes a constraint addresses from {@code node}. */
+	static List<LayoutNode> related(LayoutNode node, String rel, String name, String ptType) {
+		List<LayoutNode> out = new ArrayList<>();
+		if ("self".equals(rel)) {
+			if (name == null || node.name.equals(name)) {
+				out.add(node);
+			}
+			return out;
+		}
+		if ("ch".equals(rel)) {
+			for (LayoutNode c : node.children) {
+				if (matches(c, name, ptType)) {
+					out.add(c);
+				}
+			}
+			return out;
+		}
+		descendants(node, name, ptType, out);
+		return out;
+	}
+
+	private static void descendants(LayoutNode node, String name, String ptType, List<LayoutNode> out) {
+		for (LayoutNode c : node.children) {
+			if (matches(c, name, ptType)) {
+				out.add(c);
+			}
+			descendants(c, name, ptType, out);
+		}
+	}
+
+	private static boolean matches(LayoutNode c, String name, String ptType) {
+		return (name == null || c.name.equals(name)) && (Axis.matches(c.point, ptType)
+				|| (!c.presOf.isEmpty() && Axis.matches(c.presOf.get(0), ptType)));
+	}
+
+	// ---- values, solved per axis
+
+	private static final String[] HORIZONTAL = { "l", "r", "ctrX", "w" };
+	private static final String[] VERTICAL = { "t", "b", "ctrY", "h" };
+
+	/** Any two of start, end, centre and size determine the others; want is 0..3 as the arrays. */
+	private static Double axisValue(LayoutNode node, String[] keys, int want) {
+		Double start = node.values.get(keys[0]);
+		Double end = node.values.get(keys[1]);
+		Double center = node.values.get(keys[2]);
+		Double size = node.values.get(keys[3]);
+		if (size == null) {
+			if (start != null && end != null) {
+				size = end - start;
+			} else if (center != null && start != null) {
+				size = (center - start) * 2;
+			} else if (center != null && end != null) {
+				size = (end - center) * 2;
+			} else if (node.box != null) {
+				size = "w".equals(keys[3]) ? node.box.w : node.box.h;
+			}
+		}
+		if (want == 3) {
+			return size;
+		}
+		Double origin = start;
+		if (origin == null && size != null) {
+			if (end != null) {
+				origin = end - size;
+			} else if (center != null) {
+				origin = center - size / 2;
+			}
+		}
+		if (origin == null || size == null) {
+			return null;
+		}
+		switch (want) {
+		case 0:
+			return origin;
+		case 1:
+			return origin + size;
+		default:
+			return origin + size / 2;
+		}
+	}
+
+	/**
+	 * A node's value of {@code type}: one assigned (within its bounds and its text-grown floor), or
+	 * one derived from the others on its axis, or its box's size.
+	 */
+	static Double valueOf(LayoutNode node, String type) {
+		Double direct = node.values.get(type);
+		if (direct != null) {
+			return bounded(node, type, direct);
+		}
+		for (int i = 0; i < 4; i++) {
+			if (HORIZONTAL[i].equals(type)) {
+				return axisValue(node, HORIZONTAL, i);
+			}
+			if (VERTICAL[i].equals(type)) {
+				return axisValue(node, VERTICAL, i);
+			}
+		}
+		return null;
+	}
+
+	private static double bounded(LayoutNode node, String type, double value) {
+		double out = value;
+		Double max = node.maxValues.get(type);
+		Double min = node.minValues.get(type);
+		if (max != null && out > max) {
+			out = max;
+		}
+		if (min != null && out < min) {
+			out = min;
+		}
+		Double grown = "w".equals(type) ? node.growFloorW : "h".equals(type) ? node.growFloorH : null;
+		return grown != null && grown > out ? grown : out;
+	}
+
+	// ---- the fill and centre idiom (Basic Pyramid's level: ctrX and w both bare literals)
+
+	private static String peerOf(String type) {
+		switch (type) {
+		case "ctrX":
+			return "w";
+		case "w":
+			return "ctrX";
+		case "ctrY":
+			return "h";
+		case "h":
+			return "ctrY";
+		default:
+			return null;
+		}
+	}
+
+	private static boolean hasFillIdiomPeer(LayoutNode node, Constraint c) {
+		String peer = peerOf(c.type);
+		if (peer == null) {
+			return false;
+		}
+		for (Constraint o : node.constraints) {
+			if (o != c && o.type.equals(peer) && o.rel.equals(c.rel) && java.util.Objects.equals(o.forName, c.forName)
+					&& o.ptType.equals(c.ptType) && "none".equals(o.refType) && o.hasVal) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static Double fillIdiomFraction(LayoutNode node, Constraint c) {
+		if (c.val < 0 || c.val >= 1) {
+			return null;
+		}
+		boolean horizontal = "ctrX".equals(c.type) || "w".equals(c.type);
+		Double ref = node.values.get(horizontal ? "w" : "h");
+		return ref == null ? null : c.val * ref;
+	}
+
+	private static Double literal(LayoutNode node, Constraint c) {
+		if (hasFillIdiomPeer(node, c)) {
+			return fillIdiomFraction(node, c);
+		}
+		return LENGTH_TYPES.contains(c.type) ? c.val * POINTS_PER_MM : c.val;
+	}
+
+	// ---- font-relative lengths
+
+	static boolean fontAssigned(LayoutNode node, String type) {
+		return node.fontAssignedTypes.contains(type);
+	}
+
+	/** A length that reads a font size is fact x size millimetres, known only during a font search. */
+	private static void resolveFontLength(List<LayoutNode> targets, Constraint c, LayoutNode ref) {
+		if (!LENGTH_TYPES.contains(c.type)) {
+			return;
+		}
+		Double font = LayoutFont.ref(ref, c.refType);
+		if (font == null) {
+			return;
+		}
+		for (LayoutNode t : targets) {
+			assign(t, c, font * c.fact * POINTS_PER_MM);
+			if ("none".equals(c.op) || "equ".equals(c.op)) {
+				t.fontAssignedTypes.add(c.type);
+			}
+		}
+	}
+
+	/**
+	 * A reference bound beside a font-relative assignment of the same value from the same node
+	 * doesn't bind (Vertical Box List's negativeSpace).
+	 */
+	private static boolean isShadowedBound(LayoutNode node, Constraint c) {
+		if ((!"lte".equals(c.op) && !"gte".equals(c.op)) || "none".equals(c.refType)) {
+			return false;
+		}
+		for (Constraint o : node.constraints) {
+			if (o != c && o.type.equals(c.type) && o.rel.equals(c.rel) && java.util.Objects.equals(o.forName, c.forName)
+					&& ("none".equals(o.op) || "equ".equals(o.op)) && FONT_TYPES.contains(o.refType)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Apply one constraint declared on {@code node}. */
+	static void apply(LayoutNode node, Constraint c) {
+		List<LayoutNode> targets = related(node, c.rel, c.forName, c.ptType);
+		if (targets.isEmpty() || isShadowedBound(node, c)) {
+			return;
+		}
+		if ("equ".equals(c.op)) {
+			node.groups.add(new EqualityGroup(c.type, targets));
+		}
+		if (!"none".equals(c.refType)) {
+			LayoutNode ref;
+			if ("self".equals(c.refFor) && c.refForName == null) {
+				ref = node;
+			} else {
+				List<LayoutNode> refs = related(node, c.refFor, c.refForName, c.refPtType);
+				ref = refs.isEmpty() ? null : refs.get(0);
+			}
+			if (ref == null) {
+				return;
+			}
+			if (FONT_TYPES.contains(c.refType)) {
+				for (LayoutNode t : targets) {
+					t.deferred.removeIf(d -> d.source == c);
+					t.deferred.add(new Deferred(c, c.type, c.op, ref, c.refType, c.fact));
+				}
+				if ("equ".equals(c.op)) {
+					List<LayoutNode> members = new ArrayList<>(targets);
+					members.add(ref);
+					node.groups.add(new EqualityGroup(c.type, members));
+				}
+				resolveFontLength(targets, c, ref);
+				return;
+			}
+			Double base = valueOf(ref, c.refType);
+			if (base == null) {
+				return;
+			}
+			double unit = MARGIN_TYPES.contains(c.type) && isLengthReference(c.refType) ? 1 / POINTS_PER_MM : 1;
+			for (LayoutNode t : targets) {
+				assign(t, c, base * c.fact * unit);
+			}
+			return;
+		}
+		if (!c.hasVal && (!"none".equals(c.op) || COMPUTED_TYPES.contains(c.type))) {
+			return;
+		}
+		Double value = literal(node, c);
+		if (value == null) {
+			return;
+		}
+		for (LayoutNode t : targets) {
+			assign(t, c, value);
+		}
+	}
+}

@@ -427,3 +427,239 @@ Its corrections are applied:
 - the run time's source;
 - a note on faces and scripts in the font fit (§10.4);
 - the spike's scope marked as proposed.
+
+## 11. The spike (2026-11-18)
+
+Jason, 2026-11-18: "start the CR-082 phase 4 spike" (§10.6), then "yes to all 3 decisions": the NOTICE as drafted,
+Fable's review then the commit, and the two Word rounds proposed in §11.5. This section records the spike as first
+run; §12 records the rounds and the rules they found, which supersede §11.2's open question and §11.4's model.
+
+### 11.1 What was ported
+
+- **`legals/NOTICE`:** ChristopherVR/ooxml at 9ff78cf6a, Apache-2.0, "Copyright 2025-present pptx-viewer
+  contributors" (its LICENSE), its NOTICE quoted whole, naming `org.docx4j.chart.render.smartart.layout`.
+- **The engine's core, in `docx4j-chart-render`** (`org.docx4j.chart.render.smartart.layout`, about 2,200 lines of
+  Java code, comments aside, from about 2,200 of TypeScript's):
+  - the layout definition read from docx4j's JAXB `dgm:layoutDef`;
+  - the data model from `dgm:dataModel`, with the variables and hand edits Word records on presentation points;
+  - axes, `if` conditions and the presentation tree;
+  - constraints and their units, and the layout driver;
+  - `lin`, `composite`, `conn`, `tx` and `sp`.
+
+  Each file names its source files and the commit, and says what Plutext changed.
+- **Not ported:** the text fit (font search, text growth, metrics), `snake`, `cycle`, `pyra`,
+  `hierRoot`/`hierChild`, ooxml's `moveWith` merge (`move-with-merge.ts`), and the drawing part's output. A diagram
+  using another algorithm is declined.
+- **The harness:** `SmartArtLayoutSpikeTest` lays each pptx's diagram out from its own data and layout definition,
+  and compares the shapes with Word's cache in EMU (engine points × 12,700, truncated).
+  - Statuses: exact, within 0.01 pt or 1 pt, or off; `+extra` when every cached shape is matched but the engine draws
+    more; shapes; empty; declined.
+  - It runs only when given a folder of decks (`-Dsmartart.gallery`); the gallery isn't committed.
+
+### 11.2 Word's `lin` fit is a bisection
+
+- **In the caches:** where a `lin` or `snake` run is shrunk to fit, Word's boxes are a whole number of 1/4096ths of
+  the run's length, in the gallery and in Word's round alike, whatever the frame:
+  - Basic Process 1076;
+  - Linear Venn and Basic Bending Process 1574;
+  - Basic Chevron Process 1462;
+  - Horizontal Bullet List 1248;
+  - Table List 1364.
+
+  The EMU are the float truncated (Linear Venn: 3,172,209.96 cached as 3,172,209). So Word bisects the reference
+  scale on [0, 1]. ooxml solves for the exact scale, which is why its Basic Process is 0.57 pt off (§4).
+- **First port:** 12 steps, so the floor of the exact k. Basic Chevron Process (flat3) and Chevron Accent Process
+  became exact to the EMU.
+- **Where Word was one quantum short, in some layouts:**
+  - Across the gallery's fits, the port's k and Word's agreed or Word's was one below, never above. The exact split
+    depends on which fits are counted: 21 and 15 when Word's quantized box was found near the port's; 8 and 18 when
+    Word's k was read off the first mismatched shape (Fable's recount).
+  - No constant margin explains it: Word rejects Basic Process's run 0.54 pt short of the frame, and accepts
+    Chevron Accent Process's 0.15 pt short.
+  - A constant 1/8 pt per shape child turned 7 diagrams exact and 3 inexact.
+  - §12.1 settles it: the bisection's stop isn't a fixed number of steps.
+
+### 11.3 Results, geometry only, as first run
+
+- **The gallery (229):** in Fable's recount of the same output, geometry was exact in **42**:
+  - 29 exact to the EMU in every shape (offset and extent);
+  - 13 with every cached shape exact, but with more drawn: a hidden text carrier Word doesn't cache, which ooxml's
+    `moveWith` merge (not ported) folds away.
+- **The other gallery diagrams:**
+  - 7 drew nothing: a height sized by a font, and the text fit isn't ported (Vertical Bullet List ×3, Basic Chevron
+    Process hier5 and hier8, Horizontal Bullet List, Vertical Box List);
+  - 13 were within 1 pt, 36 off, the rest with shapes missing;
+  - 93 declined (the algorithms not ported).
+- **Not comparable with ooxml:** ooxml's engine has 12 diagrams within 0.01 pt (§4). That counts its text and font
+  sizes over all its algorithms; this counts geometry alone, over five algorithms.
+- **Word's round (155 + 3 empty):** 3 exact (hList6, vList5, HexagonRadial), as for ooxml (§10.2); 94 declined.
+
+### 11.4 Hand edits, from the corpus
+
+- **Two diagrams read from the caches:**
+  - Basic Process (s82-0b2ae5f6ed-06, three nodes scaled 70% to 84%): each node is its scale times one base size.
+    The arrows' slots stay 0.4 × the base, unscaled, and the run, with the scaled nodes in it, is fitted and
+    centred. So the scaled sizes take part in the fit; it isn't a transform after layout, as ooxml's legacy
+    interpreter applies it. The base is 0.99901 of the scaled run's exact fit, not a whole k/4096.
+  - Vertical Process (s82-2a3742a575-06, ten nodes, widths scaled up to 426%): the base height is again a close
+    fit, but the base width is 2.75 × the base height where the layout says 1.8 ×.
+- **A first model** (scaled sizes in the `lin` run, slots unscaled) changed 10 of the round's edited diagrams on
+  the ported algorithms: 9 closer, 1 worse, none exact.
+- **The corpus couldn't say more.** Its diagrams carry their edit history, and probes were proposed (§12.2).
+
+### 11.5 The estimate, as first proposed
+
+- **The core** took about half a day.
+- **The rest of the engine** is about 2,300 lines of code (of its 4,500): the text fit, `snake`, `cycle`, `pyra` and
+  the hierarchies. Styles, colours and our own drawing part are new. With the gallery as the test, about 1.5 to 2
+  weeks.
+- **B's five fixes:** 1 to 2 weeks more.
+- **The hand edits:** after a probe round. Two small rounds were proposed and run (§12).
+
+### 11.6 The review
+
+A Claude Fable 5.1 subagent reviewed the spike before any commit: the NOTICE, the twelve files against their
+TypeScript, the harness and §11. Re-running the harness, it reproduced the gallery's output exactly. It found:
+- the translation faithful;
+- the reflection on `CTConstraint.val` sound under JPMS;
+- the 1/4096 quantization beyond doubt;
+- §11's conclusions standing.
+
+Its corrections, applied:
+- §11.3 restated (the 13 exact with extra shapes, the 7 empty, ooxml's 12 not comparable);
+- the `moveWith` omission declared in `SmartArtLayout`'s header;
+- `lin` refits along the flow alone before falling back to a uniform shrink, where chasing the thickness left no
+  fit;
+- `pos`/`revPos` count a node's assistants among its siblings, as ooxml does;
+- the per-shape hypothesis's switch removed;
+- the trace moved to a debug logger;
+- presentation points read in document order;
+- the harness's `empty` and `+extra` statuses.
+
+## 12. Word's rounds on the `lin` fit and the hand edits (2026-11-18)
+
+### 12.1 The `lin` fit: the bisection stops within 1/512
+
+- **The round, `cr082-lin`** (6 jobs, 70 diagrams, every one with no cache; built by `build_phase4_probes.py`;
+  bridge to-vm 394, all silent). On Basic Process, Linear Venn and Trapezoid List:
+  - 2 to 7 generated nodes;
+  - the same 3 nodes at widths of 2 to 9 inches;
+  - frame heights set to bind at k0 + 1/16 … 15/16;
+  - labels all "A", or all three lines long;
+  - the gallery's own data, as it is and with its presentation points removed.
+- **The rule.** Word bisects the scale on [0, 1] and stops once `hi − lo ≤ lo / 512`, taking `lo`.
+  - It reproduces all 70 of the round's probes. The tolerance that does lies between 0.00186 and 0.00205;
+    1/512 is 0.00195.
+  - No other kind of rule fits (Fable's recount, independent of this one):
+    - every fixed number of steps fails (12 steps miss 37 probes), and so does an absolute stop;
+    - taking `hi` or the midpoint fails.
+
+    A stop measured against `hi`, the midpoint or the exact scale, rather than `lo`, can't be told apart from
+    this one.
+  - So the grid is 2^-(9+m) for a scale in [2^-m, 2^-(m-1)): 4/4096 above 1/2, 2/4096 from 1/4, 1/4096 from 1/8,
+    1/8192 from 1/16. Every gallery k between 1/4 and 1/2 is even (1076, 1574, 1462, 1364, 1300, ...), and Basic
+    Process with 7 nodes gives 435.5/4096.
+  - The one-short cases of §11.2 are the grid's: Basic Process's exact 1077.9 falls to 1076 on a grid of 2;
+    Linear Venn with 2 nodes, exact 2275.6, falls to 2272 on a grid of 4.
+- **What doesn't matter:** the frame's width (2 to 9 inches give the same k), the text, and the presentation
+  points (both forms of the gallery's data give the gallery's cache).
+- **Thickness:** Linear Venn's height (`h = w`, set by its parent) is chased by the bisection. Basic Process's (its
+  own `h = 0.6 w`) never is: in a short frame the scale stays 1076 and the nodes are cut to the frame's height.
+- **The thickness rule rests on two layouts.** Linear Venn's height is set by its parent from a reference, and
+  Word chases it; Basic Process's comes from its own constraint, and Word doesn't. A rival reading explains the
+  same two equally well: Word relaxes a child's ruled size (Basic Process's node has `h` rules; Linear Venn's
+  none) instead of shrinking the scale. A short frame would tell them apart:
+  - Closed Chevron Process (its own `h = w`, no rule): this port says clamp, the rival says chase;
+  - Horizontal Bullet List (parent sizes `h`, a ruled child): this port says chase, the rival says relax.
+- **Ported:** `AlgLinear` stops as Word does. It chases the thickness only when the parent's constraints size it
+  from a reference, holds a size across the flow to the box, and takes a scale under 1 EMU along the run as no
+  fit.
+  - `cr082-lin`: **68 of 70 exact**. The other 2 are Basic Process at 2 and 3 inches, whose nodes Word grows for
+    their text (the text fit isn't ported).
+  - The gallery's ten one-short diagrams became exact: Basic Process ×3, Basic Timeline ×3, Closed Chevron Process,
+    Linear Venn, Picture Accent Process, Table List.
+
+### 12.2 The hand edits
+
+- **The round, `cr082-handedits`** (4 jobs, 29 diagrams, no cache, on the gallery's data):
+  - `custScaleX`/`Y` on one node or on all, on Basic Process and Vertical Process;
+  - the same in a short frame;
+  - `custLinFactX`/`Y` and `custLinFactNeighborX`/`Y`.
+
+  All silent. Word kept every attribute.
+- **What Word does:**
+  - **`custScaleX`/`Y`:** scale the node's size from the layout's own. The scale along the flow takes part in the
+    fit; the transition slots stay unscaled. With one Basic Process node at 50%, the run 0.5 + 1 + 1 + 2 × 0.4
+    gives base 1240 (ideal 1241.2); one node at 120% gives 1024 (4096 / 4.0). Across the flow the node is scaled
+    and centred, and the fit ignores it (Vertical Process's node at 150% across leaves the rest unchanged).
+  - **`custLinFactX`/`Y`:** move the node by that fraction of its own width or height.
+  - **`custLinFactNeighborX`:** moves the node by that fraction of the neighbouring transition's slot. At 100% it
+    meets its neighbour and the arrow has no length; at −50% the node stops at the frame's edge.
+  - **`custLinFactNeighborY`:** moves the node by that fraction of its own height, across a horizontal flow.
+- **The connectors, as these probes show them** (also unedited):
+  - a connector's thickness is its size across the line: `w` for a vertical one (Vertical Process: `w = 0.9 h`),
+    where ooxml always took `h`;
+  - it is read off the joined node's size before its hand scale;
+  - where hand-moved nodes overlap, the arrow spans the overlap, each pad at its own node's edge;
+  - where they meet, the arrow is cached with no length.
+- **Ported:** `AlgLinear` and `AlgConnector` apply these rules. `cr082-handedits`: **27 of 29 exact**.
+  - Basic Process with its first node at 150%: the width is on the grid (952), but Word's nodes are 9.4% taller,
+    probably text growth.
+  - In a short frame with every node scaled 80% both ways, Word's base is 1278.75/4096 where 1280 is expected:
+    exactly 1280 × (1 − 1/1024). The corpus's s82-0b2ae5f6ed-06 (§11.4) is 0.99901 of its exact fit. Both are
+    cases where a hand-scaled node's height was held by the frame, and neither is on the bisection's grid. A probe
+    of short frames at a few heights would test it.
+- **Measured on Basic Process and Vertical Process only** (left to right and top to bottom). Not measured:
+  - `fromR` (the gallery has no reversed deck);
+  - `custLinFact*` on a vertical flow (the port assumes the same rules on the other axis);
+  - a `lin` nested in a composite (the port keeps a moved node inside the `lin`'s box; Word may use the frame);
+  - a node scaled across the flow and held to the box, read back for a connector's thickness;
+  - edits on a drawn shape that isn't the `lin`'s own child (composite > shape): the port reads edits only on
+    the `lin`'s children.
+- **Vertical Process unedited** is now exact too, in the gallery and in one of Word's round (s82-2baa9dd54e-01).
+
+### 12.3 Results now
+
+| Set | exact | exact, + extra shapes | within 1 pt | off | shapes | empty | declined |
+|---|---|---|---|---|---|---|---|
+| gallery (229) | 40 | 13 | 4 | 45 | 27 | 7 | 93 |
+| Word's round (158) | 5 | 3 | 1 | 36 | 7 | 12 | 94 |
+| `cr082-lin` (70) | 68 | | | 2 | | | |
+| `cr082-handedits` (29) | 27 | | 1 | 1 | | | |
+
+- **The gallery:** nothing exact before is lost. Four got worse:
+  - Architecture Layout and Table Hierarchy ×3: a `w gte` self-reference the port doesn't handle. They were wrong
+    before too, one frame-sized shape where Word has many; now several wrong shapes.
+  - Three more moved by under 3,000 EMU on a coarser grid, all of them off already.
+- **Word's round:** exact 3 → 5 (process2 s82-2baa9dd54e-01 and venn3 s82-4f145c6b26-01 joined).
+- **Of the round's 64 diagrams laid out:**
+  - 12 closer, 47 unchanged, 5 worse;
+  - 3 of the worse are by more than a few hundred EMU. Their edits are extreme (`custScaleX` up to 2000%,
+    `custLinFactX` 433%), and more of their shapes are now matched, so their worst shape isn't measured as it was.
+- **The round's edited diagrams are mostly on the algorithms not ported:** hierarchies, cycles, `snake`. Their
+  scoring waits on those.
+
+### 12.4 The review
+
+The same Fable 5.1 subagent reviewed the changes made after its first review (§11.6). It recomputed the rule from
+Word's caches alone and found it the only kind that fits all 70 probes (§12.1). It also re-derived every number in
+§12.3.
+
+Its corrections, applied:
+- the grid statement;
+- a scale under 1 EMU taken as no fit;
+- the thickness rule's two layouts and its rival;
+- the list of what isn't measured;
+- the four worse gallery diagrams.
+
+### 12.5 The estimate (B), revised
+
+- **The hand edits are no longer the unknown.** The probes made them measurable at a cost of one round. Per
+  algorithm the rules are short, though they must be measured again where other algorithms apply them (`snake`,
+  `cycle`, the hierarchies).
+- **The rest of the engine:** 1.5 to 2 weeks, as §11.5. The text fit is the part with no Word rule measured yet; a
+  round like `cr082-lin` would serve it.
+- **B's five fixes:** 1 to 2 weeks.
+- **The hand edits on the other algorithms:** about a day each (a round, then the rules).
+- **So B is about 3 to 5 weeks in all.** The geometry can be held to Word's EMU where the rules are measured, which
+  ooxml's engine wasn't.

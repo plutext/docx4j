@@ -63,6 +63,27 @@ docx4j-core's org.docx4j.model.shapes.PresetGeometries is based on Apache POI's
 org.apache.poi.xslf.model.geom.PresetGeometries, which the ASF licenses under the
 Apache License, Version 2.0
 
+docx4j-chart-render's org.docx4j.chart.render.smartart.layout (the SmartArt layout
+engine, from docx4j 17.3.7) is a translation into Java of portions of ChristopherVR/ooxml
+(https://github.com/ChristopherVR/ooxml), chiefly src/core/diagram/engine, at commit
+9ff78cf6a7c65dbeabb84a89a1099af4258decc7, Copyright 2025-present pptx-viewer contributors,
+licensed under the Apache License, Version 2.0. Each translated file names its source file
+and that commit. The NOTICE of ChristopherVR/ooxml reads:
+
+    ooxml-core contains modern OOXML modules extracted from ChristopherVR/docx-viewer and
+    ChristopherVR/pptx-viewer, Copyright ChristopherVR, licensed under the Apache License,
+    Version 2.0. The Apache License text is included in LICENSE. PROVENANCE.md records
+    where each module came from.
+
+    The pptx area also contains PowerPoint glyph-advance measurements
+    (font-advance-widths*.generated.ts: numeric widths measured through COM automation; no
+    font software is included). Third-party runtime dependencies are listed in
+    THIRD-PARTY-LICENSES.
+
+    The math area includes Apache-2.0 equation conversion modules extracted from
+    ChristopherVR/pptx-viewer. Their source paths and modifications are recorded in
+    PROVENANCE.md.
+
 org.docx4j.org.apache.xerces.util.EncodingMap.java repackages a file 
 from xercesImpl 2.11.0.  The ASF licenses this file under the Apache License, Version 2.0
 

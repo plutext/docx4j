@@ -1,7 +1,7 @@
 # CR-082: SmartArt drawn - from its drawing cache (`dsp:drawing`), and by its own layout definition where there is none
 
 Status: PROPOSED 2026-11-09. Drafted on Jason's request (the four CRs of 2026-11-09; see CR-080's Status). Phase
-0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); phase 2 done 2026-11-18 (below); phase 3 done 2026-11-18 (below); phase 4's measurement done 2026-11-18 with Word's round on the cacheless sample, and Jason's go/no-go: option B, a spike first (below); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
+0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); phase 2 done 2026-11-18 (below); phase 3 done 2026-11-18 (below); phase 4's measurement done 2026-11-18 with Word's round on the cacheless sample, and Jason's go/no-go: option B, a spike first; the spike done 2026-11-18 with Word's rounds cr082-lin and cr082-handedits, and the port of B started (below); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
 c0a66b610, Apache POI trunk ae62bb5116 and docxide-pdf 9508da2, and the specifications in §12. Revised 2026-11-09
 (Jason: "add a rendering phase to the CRs where appropriate: WordArt or SmartArt we can't output is a gap"):
 - phase 4 draws a diagram that has no cache by running its own layout definition (D1, D8);
@@ -312,6 +312,17 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
         Java, then the commonest hand edits, scored on this round's edited diagrams.
       - ooxml's NOTICE goes to `legals/NOTICE` first (D8).
       - B's estimate is set from the spike's result.
+    - **The spike, 2026-11-18** (findings §11, §12; Fable-reviewed): the engine's core ported to Java
+      (`docx4j-chart-render`, `org.docx4j.chart.render.smartart.layout`: `lin`, `composite`, `conn`, `tx`, `sp`; no
+      text fit yet); ooxml's NOTICE in `legals/NOTICE` (Jason: approved).
+      - Word fits a `lin` run by a bisection on its scale that stops within 1/512 of its lower bound (Word's round
+        `cr082-lin`, 70 of 70 probes). ooxml lacks it. Ported, it reproduces 68 of the round's 70 diagrams to the
+        EMU, the other 2 needing the text fit.
+      - The hand edits (`custScaleX`/`Y`, `custLinFact*`), measured on Word's round `cr082-handedits`, and the
+        connectors' thickness and overlap rules: 27 of 29 to the EMU.
+      - Geometry alone: the gallery 40 of 229 exact to the EMU, 13 more but for hidden text carriers (ooxml's
+        `moveWith` merge, not yet ported); Word's cacheless round 5 of 158 (94 on algorithms not yet ported).
+      - Estimate for B: about 3 to 5 weeks (§12.5); the hand edits are measurable a round per algorithm.
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.

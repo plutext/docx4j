@@ -1,0 +1,342 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    Translated into Java from ChristopherVR/ooxml (https://github.com/ChristopherVR/ooxml),
+    src/core/diagram/engine/alg-linear.ts at commit 9ff78cf6a7c65dbeabb84a89a1099af4258decc7,
+    Copyright 2025-present pptx-viewer contributors, licensed under the Apache License,
+    Version 2.0. Changed by Plutext: the run is fitted as Word fits it, by a bisection on
+    the reference scale that stops within 1/512 of its lower bound, where ooxml solved for
+    the exact scale; a run that fits nowhere while its thickness is chased is fitted along
+    the flow alone; and the hand edits custScaleX/Y and custLinFact* are applied as Word
+    applies them (CR-082 phase 4: findings sections 11 and 12, Word's rounds cr082-lin and
+    cr082-handedits).
+
+ */
+package org.docx4j.chart.render.smartart.layout;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.docx4j.chart.render.smartart.layout.LayoutNode.Box;
+import org.docx4j.dml.diagram.CTElemPropSet;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The lin algorithm (ECMA-376 Part 1, 21.4.2): children one after another along linDir (fromL by
+ * default, fromR, fromT, fromB) at their constraint sizes plus sibSp. A run longer than the node
+ * shrinks the node's reference size along the flow, its constraints re-evaluated, so every size
+ * derived from it shrinks together. The run is then aligned by nodeHorzAlign / nodeVertAlign.
+ *
+ * <p>Word's scale is a bisection on [0, 1] that stops once the interval is within
+ * {@link #STOP} of its lower bound, which it takes. So the grid is 2^-(9+m) for a scale in
+ * [2^-m, 2^-(m-1)): 4/4096 above 1/2, 2/4096 from 1/4 (Basic Process: 1076/4096 of the frame's
+ * width, where the exact fit is 1077.9), 1/4096 from 1/8, 1/8192 from 1/16 (Basic Process with 7
+ * nodes: 435.5). Measured on Word's round cr082-lin: 70 of 70 probes.</p>
+ *
+ * <p>Hand edits (ECMA-376 Part 1, 21.4.3.7 prSet), measured on Word's round cr082-handedits: a
+ * node's custScaleX / custScaleY scale its size; the scale along the flow takes part in the fit,
+ * the transition slots stay unscaled, and a size across the flow is scaled, then held to the
+ * node's box. custLinFactX / Y move the node by that fraction of its own width / height;
+ * custLinFactNeighborX / Y by that fraction of the neighbouring slot along the flow, or of its
+ * own size across it; a node moved is kept inside the run's box.</p>
+ */
+final class AlgLinear {
+
+	private AlgLinear() {
+	}
+
+	private static final Logger log = LoggerFactory.getLogger(AlgLinear.class);
+
+	/** Word's bisection stops once hi - lo is within this fraction of lo. */
+	static final double STOP = 1.0 / 512;
+
+	/** A bound on the bisection's steps (the stop is reached in about 12). */
+	static final int MAX_STEPS = 64;
+
+	private static CTElemPropSet prSet(LayoutNode child) {
+		return child.point.presByName.get(child.name);
+	}
+
+	/** A node's custScaleX (x) or custScaleY, as a factor. */
+	static double custScale(LayoutNode child, boolean x) {
+		CTElemPropSet pr = prSet(child);
+		Integer v = pr == null ? null : x ? pr.getCustScaleX() : pr.getCustScaleY();
+		return v == null ? 1 : v / 100000.0;
+	}
+
+	private static double factor(Integer v) {
+		return v == null ? 0 : v / 100000.0;
+	}
+
+	static final class Measure {
+		final List<double[]> sizes;
+		final double total;
+		final double cross;
+		final double spacing;
+
+		Measure(List<double[]> sizes, double total, double cross, double spacing) {
+			this.sizes = sizes;
+			this.total = total;
+			this.cross = cross;
+			this.spacing = spacing;
+		}
+	}
+
+	private static Measure measure(LayoutNode node, Box box, boolean horizontal, double scale, boolean uniform) {
+		double refW = horizontal || uniform ? box.w * scale : box.w;
+		double refH = !horizontal || uniform ? box.h * scale : box.h;
+		LayoutDriver.evaluateWithReference(node, refW, refH);
+		List<double[]> sizes = new ArrayList<>();
+		List<double[]> scaled = new ArrayList<>();
+		for (LayoutNode child : node.children) {
+			double[] preferred = LayoutDriver.preferredSize(child, horizontal ? 0 : refW, horizontal ? refH : 0);
+			double[] size = bounded(child, preferred, horizontal);
+			sizes.add(size);
+			scaled.add(new double[] { size[0] * custScale(child, true), size[1] * custScale(child, false) });
+		}
+		Double sibSp = node.values.get("sibSp");
+		double spacing = sibSp == null ? 0 : sibSp;
+		double total = spacing * Math.max(0, sizes.size() - 1);
+		double cross = 0;
+		for (int i = 0; i < sizes.size(); i++) {
+			// the hand-scaled length takes part in the fit; the thickness Word chases is the layout's
+			total += horizontal ? scaled.get(i)[0] : scaled.get(i)[1];
+			cross = Math.max(cross, horizontal ? sizes.get(i)[1] : sizes.get(i)[0]);
+		}
+		return new Measure(scaled, total, cross, spacing);
+	}
+
+	/**
+	 * A child sized INF along either axis takes its content's own extent; so does a nested
+	 * arrangement no constraint sizes along the flow.
+	 */
+	private static double[] bounded(LayoutNode child, double[] size, boolean horizontal) {
+		boolean nested = !child.children.isEmpty()
+				&& ("lin".equals(child.algType()) || "composite".equals(child.algType()));
+		boolean unsizedAlong = nested && !child.values.containsKey(horizontal ? "w" : "h");
+		boolean unsizedAcross = nested && "lin".equals(child.algType()) && !isAssigned(child, horizontal ? "h" : "w");
+		if (Double.isFinite(size[0]) && Double.isFinite(size[1]) && !unsizedAlong && !unsizedAcross) {
+			return size;
+		}
+		boolean unsizedW = horizontal ? unsizedAlong : unsizedAcross;
+		boolean unsizedH = horizontal ? unsizedAcross : unsizedAlong;
+		boolean measured = unsizedAlong || unsizedAcross;
+		double w = Double.isFinite(size[0]) && !unsizedW ? size[0]
+				: measured ? measuredExtent(child, size, true) : contentExtent(child, true);
+		double h = Double.isFinite(size[1]) && !unsizedH ? size[1]
+				: measured ? measuredExtent(child, size, false) : contentExtent(child, false);
+		return new double[] { w, h };
+	}
+
+	/** Whether an ancestor assigned the node's type, rather than its own last layout. */
+	private static boolean isAssigned(LayoutNode node, String type) {
+		Double v = node.values.get(type);
+		if (v == null) {
+			return false;
+		}
+		return node.selfRef == null || v != node.selfRef["w".equals(type) ? 0 : 1];
+	}
+
+	private static double measuredExtent(LayoutNode node, double[] size, boolean horizontal) {
+		Map<String, Double> saved = new HashMap<>(node.values);
+		LayoutDriver.evaluateWithReference(node, size[0], size[1]);
+		double extent = contentExtent(node, horizontal);
+		node.values.clear();
+		node.values.putAll(saved);
+		return extent;
+	}
+
+	private static double contentExtent(LayoutNode node, boolean horizontal) {
+		String dir = node.alg.param("linDir") == null ? "fromL" : node.alg.param("linDir");
+		boolean flowsHorizontally = "fromL".equals(dir) || "fromR".equals(dir);
+		if (node.children.isEmpty()) {
+			return 0;
+		}
+		double sum = 0, max = 0;
+		for (LayoutNode child : node.children) {
+			double[] s = LayoutDriver.preferredSize(child, 0, 0);
+			double v = horizontal ? s[0] : s[1];
+			v = Double.isFinite(v) ? v : 0;
+			sum += v;
+			max = Math.max(max, v);
+		}
+		if ("lin".equals(node.algType()) && flowsHorizontally == horizontal) {
+			Double sibSp = node.values.get("sibSp");
+			return sum + (sibSp == null ? 0 : sibSp) * (node.children.size() - 1);
+		}
+		return Math.max(0, max);
+	}
+
+	private static boolean fits(Measure m, double along, double across, boolean crossLimited) {
+		return m.total <= along + 1e-9 && (!crossLimited || m.cross <= across + 1e-9);
+	}
+
+	/** Whether one of the node's own constraints sizes its children across the flow from a reference. */
+	private static boolean sizesCross(LayoutNode node, boolean horizontal) {
+		String type = horizontal ? "h" : "w";
+		for (LayoutDefinition.Constraint c : node.constraints) {
+			if (type.equals(c.type) && !"self".equals(c.rel) && !"none".equals(c.refType)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Word's bisection: the scale it settles on, or 0 when none fits. */
+	private static double bisect(LayoutNode node, Box box, boolean horizontal, boolean crossLimited) {
+		double along = horizontal ? box.w : box.h;
+		double across = horizontal ? box.h : box.w;
+		double lo = 0, hi = 1;
+		for (int i = 0; i < MAX_STEPS && !(lo > 0 && hi - lo <= lo * STOP); i++) {
+			double mid = (lo + hi) / 2;
+			if (fits(measure(node, box, horizontal, mid, false), along, across, crossLimited)) {
+				lo = mid;
+			} else {
+				hi = mid;
+			}
+		}
+		return lo;
+	}
+
+	/** Fit the run: Word's bisection on the flow reference's scale. */
+	static Measure fit(LayoutNode node, Box box, boolean horizontal) {
+		double along = horizontal ? box.w : box.h;
+		double across = horizontal ? box.h : box.w;
+		Measure full = measure(node, box, horizontal, 1, false);
+		// thickness is chased only when this node's constraints size it from a reference that
+		// shrinks with the flow's (Linear Venn's h = w); a child's own aspect (Basic Process's
+		// h = 0.6 w) is held to the box instead (cr082-lin's lin5-cross)
+		boolean crossLimited = full.cross > across + 1e-9 && sizesCross(node, horizontal)
+				&& measure(node, box, horizontal, 0.5, false).cross < full.cross - 1e-6;
+		if (fits(full, along, across, crossLimited)) {
+			return measure(node, box, horizontal, 1, false);
+		}
+		double lo = bisect(node, box, horizontal, crossLimited);
+		// a scale too small to draw (under 1 EMU along the run) fits nowhere
+		if (lo * along < 1.0 / 12700) {
+			lo = 0;
+		}
+		if (lo == 0 && crossLimited) {
+			// a thickness that shrinks only to a floor still too thick: fit along the flow alone
+			lo = bisect(node, box, horizontal, false);
+			if (lo * along < 1.0 / 12700) {
+				lo = 0;
+			}
+		}
+		Measure fitted = measure(node, box, horizontal, lo, false);
+		if (log.isDebugEnabled()) {
+			log.debug(String.format("lin %s %s along=%.4f k=%.3f total=%.4f slack=%.5f full=%.4f", node.name,
+					horizontal ? "H" : "V", along, lo * 4096, fitted.total, along - fitted.total, full.total));
+		}
+		if (lo == 0) {
+			Measure uniform = fitUniform(node, box, horizontal, fitted);
+			if (uniform != null) {
+				return uniform;
+			}
+			fitted = measure(node, box, horizontal, lo, false);
+		}
+		return fitted;
+	}
+
+	/** Shrink both reference axes, for a run the flow reference can't shorten. */
+	private static Measure fitUniform(LayoutNode node, Box box, boolean horizontal, Measure stuck) {
+		double along = horizontal ? box.w : box.h;
+		double scale = 1;
+		Measure current = measure(node, box, horizontal, 1, true);
+		for (int i = 0; i < 12 && current.total > along + 1e-3; i++) {
+			Measure next = measure(node, box, horizontal, scale * (along / current.total), true);
+			if (next.total >= current.total - 1e-6) {
+				break;
+			}
+			scale *= along / current.total;
+			current = next;
+		}
+		return current.total >= stuck.total - 1e-6 ? null : current;
+	}
+
+	private static double alignOffset(double free, String align, String start, String end) {
+		return AlgComposite.alignStart(free, align, start, end);
+	}
+
+	static void arrange(LayoutNode node) {
+		Box box = node.box;
+		if (box == null || node.children.isEmpty()) {
+			return;
+		}
+		String dir = node.alg.param("linDir") == null ? "fromL" : node.alg.param("linDir");
+		boolean horizontal = "fromL".equals(dir) || "fromR".equals(dir);
+		boolean reverse = "fromR".equals(dir) || "fromB".equals(dir);
+		Measure fitted = fit(node, box, horizontal);
+		double along = horizontal ? box.w : box.h;
+		double across = horizontal ? box.h : box.w;
+		double groupOffset = horizontal
+				? alignOffset(along - fitted.total, node.alg.param("nodeHorzAlign"), "l", "r")
+				: alignOffset(along - fitted.total, node.alg.param("nodeVertAlign"), "t", "b");
+		double band = Math.min(across, fitted.cross);
+		double bandOffset = horizontal ? alignOffset(across - band, node.alg.param("vertAlign"), "t", "b")
+				: alignOffset(across - band, node.alg.param("horzAlign"), "l", "r");
+		double cursor = groupOffset;
+		for (int i = 0; i < node.children.size(); i++) {
+			LayoutNode child = node.children.get(i);
+			double[] size = fitted.sizes.get(i);
+			double length = horizontal ? size[0] : size[1];
+			// a size across the flow (hand-scaled or not) is held to the run's box
+			double thickness = Math.min(horizontal ? size[1] : size[0], across);
+			double crossOffset = bandOffset + (horizontal
+					? alignOffset(band - thickness, node.alg.param("nodeVertAlign"), "t", "b")
+					: alignOffset(band - thickness, node.alg.param("nodeHorzAlign"), "l", "r"));
+			double start = reverse ? along - cursor - length : cursor;
+			child.box = horizontal ? new Box(box.x + start, box.y + crossOffset, length, thickness)
+					: new Box(box.x + crossOffset, box.y + start, thickness, length);
+			cursor += length + fitted.spacing;
+		}
+		for (int i = 0; i < node.children.size(); i++) {
+			moveByHandEdits(node.children.get(i), box, horizontal, neighbourSlot(fitted, i, horizontal));
+		}
+	}
+
+	/** The length along the flow of the slot after child i (else before it): its transition's. */
+	private static double neighbourSlot(Measure fitted, int i, boolean horizontal) {
+		int j = i + 1 < fitted.sizes.size() ? i + 1 : i - 1;
+		if (j < 0) {
+			return 0;
+		}
+		double[] s = fitted.sizes.get(j);
+		return horizontal ? s[0] : s[1];
+	}
+
+	/** custLinFactX/Y and custLinFactNeighborX/Y: the node moved, kept inside the run's box. */
+	private static void moveByHandEdits(LayoutNode child, Box box, boolean horizontal, double slot) {
+		CTElemPropSet pr = prSet(child);
+		if (pr == null || child.box == null) {
+			return;
+		}
+		Box b = child.box;
+		double dx = factor(pr.getCustLinFactX()) * b.w
+				+ factor(pr.getCustLinFactNeighborX()) * (horizontal ? slot : b.w);
+		double dy = factor(pr.getCustLinFactY()) * b.h
+				+ factor(pr.getCustLinFactNeighborY()) * (horizontal ? b.h : slot);
+		if (dx == 0 && dy == 0) {
+			return;
+		}
+		b.x = Math.max(box.x, Math.min(b.x + dx, box.x + box.w - b.w));
+		b.y = Math.max(box.y, Math.min(b.y + dy, box.y + box.h - b.h));
+	}
+}

@@ -1,0 +1,177 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    Translated into Java from ChristopherVR/ooxml (https://github.com/ChristopherVR/ooxml),
+    src/core/diagram/engine/pres-tree.ts and engine-node.ts at commit
+    9ff78cf6a7c65dbeabb84a89a1099af4258decc7, Copyright 2025-present pptx-viewer
+    contributors, licensed under the Apache License, Version 2.0. Changed by Plutext:
+    the presentation node and the engine's state on it are one class.
+
+ */
+package org.docx4j.chart.render.smartart.layout;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.docx4j.chart.render.smartart.layout.DataModel.Point;
+import org.docx4j.chart.render.smartart.layout.LayoutDefinition.Algorithm;
+import org.docx4j.chart.render.smartart.layout.LayoutDefinition.Constraint;
+import org.docx4j.chart.render.smartart.layout.LayoutDefinition.Rule;
+import org.docx4j.chart.render.smartart.layout.LayoutDefinition.Shape;
+
+/**
+ * One instance of a dgm:layoutNode, created for the data point in context when its statement is
+ * reached (ECMA-376 Part 1, 21.4.2.19, 21.4.4), with the state the layout puts on it: the values
+ * its own and its ancestors' constraints gave it, and its box. Lengths are in points.
+ */
+final class LayoutNode {
+
+	static final class Box {
+		double x;
+		double y;
+		double w;
+		double h;
+
+		Box(double x, double y, double w, double h) {
+			this.x = x;
+			this.y = y;
+			this.w = w;
+			this.h = h;
+		}
+
+		Box copy() {
+			return new Box(x, y, w, h);
+		}
+
+		@Override
+		public String toString() {
+			return String.format("[%.4f %.4f %.4f %.4f]", x, y, w, h);
+		}
+	}
+
+	/** A constraint that reads a font size, resolved once the text is fitted. */
+	static final class Deferred {
+		final Object source;
+		final String type;
+		final String op;
+		final LayoutNode ref;
+		final String refType;
+		final double fact;
+
+		Deferred(Object source, String type, String op, LayoutNode ref, String refType, double fact) {
+			this.source = source;
+			this.type = type;
+			this.op = op;
+			this.ref = ref;
+			this.refType = refType;
+			this.fact = fact;
+		}
+	}
+
+	/** Nodes whose value of {@code type} must end up equal (op="equ"). */
+	static final class EqualityGroup {
+		final String type;
+		final List<LayoutNode> members;
+
+		EqualityGroup(String type, List<LayoutNode> members) {
+			this.type = type;
+			this.members = members;
+		}
+	}
+
+	final String name;
+	final String styleLbl;
+	final String moveWith;
+	/** The data point in context when this instance was made. */
+	final Point point;
+	Algorithm alg = new Algorithm("sp", new HashMap<>());
+	Shape shape;
+	/** Points whose text this node presents. */
+	List<Point> presOf = new ArrayList<>();
+	boolean hasPresOf;
+	/** Whether presOf's last step includes the point itself (self, desOrSelf, ancstOrSelf). */
+	boolean presOfAnchored;
+	final List<Constraint> constraints = new ArrayList<>();
+	final List<Rule> rules = new ArrayList<>();
+	final Map<String, String> vars = new HashMap<>();
+	final List<LayoutNode> children = new ArrayList<>();
+	final LayoutNode parent;
+	/** Document order, for a stable z-order. */
+	final int order;
+
+	// ---- layout state
+	final Map<String, Double> values = new HashMap<>();
+	final Map<String, Double> minValues = new HashMap<>();
+	final Map<String, Double> maxValues = new HashMap<>();
+	final List<Deferred> deferred = new ArrayList<>();
+	List<EqualityGroup> groups = new ArrayList<>();
+	Box box;
+	/** Degrees: the algorithm's rotation (a connector's line); the shape's rot is added on output. */
+	double rotation;
+	Double fontSize;
+	/** The reference size this node's own last constraint evaluation wrote into values. */
+	double[] selfRef;
+	/** The minimum size a text-grown node takes. */
+	Double growFloorW;
+	Double growFloorH;
+	/** The font size (points) a running font search fixed for this node. */
+	Double forcedFontPt;
+	/** The types holding a font-relative length set during a font search. */
+	final java.util.Set<String> fontAssignedTypes = new java.util.HashSet<>();
+
+	LayoutNode(String name, String styleLbl, String moveWith, Point point, LayoutNode parent, int order) {
+		this.name = name;
+		this.styleLbl = styleLbl;
+		this.moveWith = moveWith;
+		this.point = point;
+		this.parent = parent;
+		this.order = order;
+	}
+
+	String algType() {
+		return alg.type;
+	}
+
+	LayoutNode root() {
+		LayoutNode n = this;
+		while (n.parent != null) {
+			n = n.parent;
+		}
+		return n;
+	}
+
+	/** Every node of the subtree, pre-order. */
+	List<LayoutNode> flatten() {
+		List<LayoutNode> out = new ArrayList<>();
+		flatten(this, out);
+		return out;
+	}
+
+	private static void flatten(LayoutNode n, List<LayoutNode> out) {
+		out.add(n);
+		for (LayoutNode c : n.children) {
+			flatten(c, out);
+		}
+	}
+
+	@Override
+	public String toString() {
+		return name + "(" + alg.type + ")" + point + " " + box;
+	}
+}
