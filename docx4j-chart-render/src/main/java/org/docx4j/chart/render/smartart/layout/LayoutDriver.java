@@ -187,6 +187,7 @@ final class LayoutDriver {
 	static void layoutTree(LayoutNode root, double w, double h) {
 		root.box = new Box(0, 0, w, h);
 		layoutSubtree(root);
+		AlgComposite.handMoves(root);
 		List<LayoutNode> conns = new ArrayList<>();
 		connectors(root, conns);
 		for (LayoutNode c : conns) {

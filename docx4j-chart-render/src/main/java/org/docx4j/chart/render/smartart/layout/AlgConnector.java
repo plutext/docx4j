@@ -109,7 +109,7 @@ final class AlgConnector {
 		Box srcExtent = src == null ? null : extent(src, dst);
 		if (src != null && dst != null && "1D".equals(node.alg.param("dim")) && srcExtent != null) {
 			// a 1D line between hierarchy nodes; elsewhere (cycles, snakes) not yet measured
-			route1D(node, src.box, dst.box, srcExtent, extent(dst, null));
+			route1D(node, src.box, dst.box, srcExtent, extent(dst, null), dst.handShift);
 		} else if (src != null && dst != null) {
 			double sx = src.box.x + src.box.w / 2;
 			double sy = src.box.y + src.box.h / 2;
@@ -198,12 +198,6 @@ final class AlgConnector {
 	}
 
 	/**
-	 * A 1D connector: from the source's begPts to the destination's endPts (of those listed, the
-	 * nearest pair), straight (connRout stra) or bent at right angles (bend): leaving and arriving
-	 * along each point's way out, a line between two parallel ends bent halfway across the gap. Its
-	 * box is the line's bounding box, its path the line's points.
-	 */
-	/**
 	 * What the hierarchy node holding a shape draws: the visible shapes of its hierRoot's own parts,
 	 * or null outside a hierarchy. A bend between two rows is halfway across the gap between these
 	 * (Hierarchy: the background and its offset text box together, not the background alone).
@@ -243,7 +237,9 @@ final class AlgConnector {
 			for (LayoutNode n : part.flatten()) {
 				boolean draws = n.shape != null && n.shape.type != null && !n.shape.hideGeom;
 				if (draws && n.box != null && n.box.w > 0 && n.box.h > 0) {
-					boxes.add(n.box);
+					// where the hierarchy packed it, before any hand move
+					boxes.add(n.handShift == null ? n.box
+							: new Box(n.box.x - n.handShift[0], n.box.y - n.handShift[1], n.box.w, n.box.h));
 				}
 			}
 		}
@@ -259,10 +255,23 @@ final class AlgConnector {
 	}
 
 	static void route1D(LayoutNode node, Box src, Box dst) {
-		route1D(node, src, dst, null, null);
+		route1D(node, src, dst, null, null, null);
 	}
 
-	static void route1D(LayoutNode node, Box src, Box dst, Box srcExtent, Box dstExtent) {
+	/**
+	 * A 1D connector: from the source's begPts to the destination's endPts (of those listed, the
+	 * nearest pair), straight (connRout stra) or bent at right angles (bend): leaving and arriving
+	 * along each point's way out, a line between two parallel ends bent halfway across the gap. Its
+	 * box is the line's bounding box, its path the line's points.
+	 * <p>
+	 * dstShift: the destination's hand move, which a bend between rows follows (Organization Chart
+	 * and Hierarchy, Word's round cr082-step3, h2 and h3); a moved source's isn't followed, but the
+	 * bend is held between the line's ends, its leg of no length dropped (a manager moved down past
+	 * it, round cr082-moves, m1). A bent route
+	 * that would leave a point against its way out, or arrive against its way in, is drawn straight
+	 * (a report moved past its child's side, or above its manager).
+	 */
+	static void route1D(LayoutNode node, Box src, Box dst, Box srcExtent, Box dstExtent, double[] dstShift) {
 		double[] beg = null, end = null;
 		double best = Double.POSITIVE_INFINITY;
 		for (double[] b : points(src, node.alg.param("begPts"), dst)) {
@@ -278,7 +287,7 @@ final class AlgConnector {
 		java.util.List<double[]> path = new java.util.ArrayList<>();
 		path.add(new double[] { beg[0], beg[1] });
 		String rout = node.alg.param("connRout");
-		if ("bend".equals(rout) || "curve".equals(rout)) {
+		if (("bend".equals(rout) || "curve".equals(rout)) && bendable(beg, end)) {
 			boolean begVertical = beg[2] == 0;
 			boolean endVertical = end[2] == 0;
 			if (begVertical && endVertical) {
@@ -287,8 +296,9 @@ final class AlgConnector {
 					if (srcExtent != null && dstExtent != null) {
 						double a = beg[3] > 0 ? srcExtent.y + srcExtent.h : srcExtent.y;
 						double b = end[3] > 0 ? dstExtent.y + dstExtent.h : dstExtent.y;
-						y = (a + b) / 2;
+						y = (a + b) / 2 + (dstShift == null ? 0 : dstShift[1]);
 					}
+					y = between(y, beg[1], end[1]);
 					path.add(new double[] { beg[0], y });
 					path.add(new double[] { end[0], y });
 				}
@@ -298,8 +308,9 @@ final class AlgConnector {
 					if (srcExtent != null && dstExtent != null) {
 						double a = beg[2] > 0 ? srcExtent.x + srcExtent.w : srcExtent.x;
 						double b = end[2] > 0 ? dstExtent.x + dstExtent.w : dstExtent.x;
-						x = (a + b) / 2;
+						x = (a + b) / 2 + (dstShift == null ? 0 : dstShift[0]);
 					}
+					x = between(x, beg[0], end[0]);
 					path.add(new double[] { x, beg[1] });
 					path.add(new double[] { x, end[1] });
 				}
@@ -310,6 +321,13 @@ final class AlgConnector {
 			}
 		}
 		path.add(new double[] { end[0], end[1] });
+		// a leg of no length is dropped (a bend held at its end)
+		for (int i = path.size() - 1; i > 0; i--) {
+			double[] p = path.get(i), q = path.get(i - 1);
+			if (Math.abs(p[0] - q[0]) < 1e-9 && Math.abs(p[1] - q[1]) < 1e-9 && path.size() > 2) {
+				path.remove(i);
+			}
+		}
 		double x0 = Double.POSITIVE_INFINITY, y0 = Double.POSITIVE_INFINITY;
 		double x1 = Double.NEGATIVE_INFINITY, y1 = Double.NEGATIVE_INFINITY;
 		for (double[] p : path) {
@@ -319,19 +337,38 @@ final class AlgConnector {
 			y1 = Math.max(y1, p[1]);
 		}
 		// a line of no extent across is cached in a box 0.1 inch across, the line down its middle
-		// (Organization Chart's straight drop, Horizontal Organization Chart's level line)
-		if (x1 - x0 < 1e-9) {
+		// (Organization Chart's straight drop, Horizontal Organization Chart's level line); one
+		// shorter than that takes the same box from its near end, reaching past its far end
+		// (Hierarchy's drop to a report its manager was moved onto, h3: once measured)
+		if (x1 - x0 < MIN_LINE_BOX) {
 			x0 -= MIN_LINE_BOX / 2;
-			x1 += MIN_LINE_BOX / 2;
+			x1 = x0 + MIN_LINE_BOX;
 		}
-		if (y1 - y0 < 1e-9) {
+		if (y1 - y0 < MIN_LINE_BOX) {
 			y0 -= MIN_LINE_BOX / 2;
-			y1 += MIN_LINE_BOX / 2;
+			y1 = y0 + MIN_LINE_BOX;
 		}
 		node.box = new Box(x0, y0, x1 - x0, y1 - y0);
 		node.path = path;
 		node.values.put("connDist", best);
 		node.rotation = 0;
+	}
+
+	/** v held between the two ends a and b. */
+	private static double between(double v, double a, double b) {
+		return Math.max(Math.min(a, b), Math.min(Math.max(a, b), v));
+	}
+
+	/**
+	 * Whether a right-angled route can leave beg along its way out and arrive at end along its way
+	 * in: each leg runs from the one point toward the other.
+	 */
+	private static boolean bendable(double[] beg, double[] end) {
+		double dx = end[0] - beg[0], dy = end[1] - beg[1];
+		boolean begVertical = beg[2] == 0, endVertical = end[2] == 0;
+		double leave = begVertical ? dy * beg[3] : dx * beg[2];
+		double arrive = endVertical ? -dy * end[3] : -dx * end[2];
+		return leave >= -1e-9 && arrive >= -1e-9;
 	}
 
 	private static double normaliseAngle(double degrees) {

@@ -122,6 +122,8 @@ final class LayoutNode {
 	final List<Deferred> deferred = new ArrayList<>();
 	List<EqualityGroup> groups = new ArrayList<>();
 	Box box;
+	/** How far a hand move (custLinFact*) shifted this node after layout, {dx, dy}; null for none. */
+	double[] handShift;
 	/** A 1D connector's line, points in the frame (points); else null. */
 	List<double[]> path;
 	/** Degrees: the algorithm's rotation (a connector's line); the shape's rot is added on output. */

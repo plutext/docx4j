@@ -351,6 +351,14 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
         about its centre, and a hierarchy packs by what it draws (Organization Chart's scale probes, 10 of 10
         within 0.1 pt; Hierarchy's 4 of 4); hierarchy connectors routed as Word's `custGeom` lines. Within 1 pt:
         the gallery 105 (was 96), Word's cacheless round 41 (was 18). The round's moves, cycles, snakes and pyramid not yet ported.
+      - The hierarchies' moves (findings §13.8): `custLinFact*` moves a composite's child alone by the fraction of
+        its own size, held to the frame; its lines follow, a bend keeping its distance from the moved node, a bend
+        that can't reach it drawn straight. h2 10 of 10 and h3 8 of 8 within 1 pt (were 0 and 5); Word's cacheless
+        round 54 within 1 pt (was 41), the gallery unchanged.
+      - Word's round `cr082-moves` (findings §13.9): the frame holds a moved node on every side; a hand-scaled node
+        moves by its unscaled size; a bend is held between the line's ends (a manager moved down past it); a
+        snake's nodes move as a composite's, a cycle's don't. Organization Chart 16 of 16 and Hierarchy 10 of 10
+        within 1 pt; Basic Radial's hub and Horizontal Hierarchy wait on their own layouts.
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.

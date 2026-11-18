@@ -1129,3 +1129,114 @@ found the drawn-extent packing applied to every overhanging composite, not only 
 Organization Chart got worse; now gated); the hand scale reaching a snake's cells (now excluded); the bend ignoring
 an assistant band (now counted); 1D routing drawing unmeasured lines outside hierarchies (now gated); and text points,
 all applied. The `moveWith` split above came after it, from Hierarchy's probes.
+
+### 13.8 The hierarchies' moves (2026-11-19)
+
+Jason: "port the hierarchy moves". From §13.7's round, h2 (Organization Chart, edits on a report's and the
+manager's `rootText`) and h3 (Hierarchy, on `text2` and `text3`), read against the unedited Organization Chart
+(h1-01; h2 has no control of its own) and h3-01:
+
+- **The node alone moves**, by the edit's fraction of its own width (`X`) or height (`Y`); `custLinFactNeighborX`/`Y`
+  and `custLinFactX`/`Y` alike. Organization Chart's report, 208.28 × 104.14 pt: `NeighborX` 50% +104.14, 100%
+  +208.28, `NeighborY` ±50% ±52.07, `X` and `Y` 30% +62.48, +31.24, `custLinFactX` 50% +104.14, `custLinFactY` 50%
+  +52.07. Hierarchy's: `NeighborX` 50% +77.12 (0.5 × 154.25), `NeighborY` 50% +48.97 (0.5 × 97.95), a third-level
+  node's `NeighborX` −50% −77.12. Every node in these two layouts is the size of its neighbours, so they don't
+  tell its own size from a neighbour's; Basic Pyramid does (§13.9). That a hand-scaled node moves by its
+  unscaled size, both forms summed, rests on two survey diagrams now exact: s82-118bd487de-01 (Vertical Picture
+  List, `custScaleX` 59.9% with `NeighborX` −19.7%; by the scaled box it would be 40% short) and
+  s82-0b2ae5f6ed-08 (Opposing Ideas, `custScaleX` 146% with `custLinFactX` −35.9% and `NeighborX` −100%); and on
+  §13.9's m1.
+- Nothing else is laid out again: the report's own report stays where it was, as do its neighbours, and a moved
+  manager leaves its reports. A sibling that `moveWith`s it (Hierarchy's background) follows by as much.
+- It stays inside the frame: `NeighborX` −50% from x 68.81 stops at 0.00. The frame, not the hierarchy's box: in
+  s82-18dd367838-01 (Hierarchy) the root, moved up 72.50 pt from y 68.72, stops at 0.00 where the hierarchy's box
+  starts at 60.08, and its background, following by the same 68.72, ends 8.64 pt above the frame.
+- **Its lines follow.** The line from its manager to it, and from it to its reports, are routed to where it is now:
+  - a bend between rows keeps its distance from the moved node: Organization Chart's down by 52.07, the bend by
+    52.07; Hierarchy's by 48.97 and 48.97. Halfway across the gap between the drawn extents where they were packed,
+    then moved with the destination. A moved source's move isn't followed: s82-18dd367838-01's root moved up,
+    its three reports' bends at the packed 128.26 plus each report's own move (−22.18, −17.91, −52.03); a source
+    moved down past the bend is §13.9's;
+  - a right-angled route that would leave a point against its way out, or arrive against its way in, is drawn
+    straight: a report moved right past its child's side (Organization Chart's hanging line, from 0.1 of the
+    report's width in, going straight to the child's left or right side, whichever is nearer), and a report moved
+    up above its manager's bottom (the line straight from the manager's bottom to the report's top);
+  - a line shorter than 0.1 inch across keeps the 0.1 inch box of §13.7, from 3.6 pt before its top or left end:
+    Hierarchy's drop to a report its manager was moved onto (4.11 pt long, box 7.2 pt from 3.6 pt above the line's
+    top), the path's far end outside the box. Also a survey Organization Chart's 4.3 pt elbow, and
+    s82-18dd367838-01's legs of 6.82 and 2.56 pt across (the lesser end its begin in one, its end in the other).
+
+Ported: `AlgComposite.handMoves`, a pass over the laid-out tree before the connectors, for a composite's children
+(a `lin`'s have their own rule, §12.2), by the node's size before any hand scale; `AlgConnector.route1D` (the bend's
+extents where packed, plus the destination's move; `bendable`; the short-line box). The moves in composites
+outside hierarchies follow the same rule: Vertical Picture List (vList4) and Upward Arrow (arrow2), which §13.7
+found off by exactly the move (calling them Basic List and Up Arrow), are now exact.
+
+| Within 1 pt (exact to the EMU) | §13.7 | Now |
+|---|---|---|
+| The gallery | 105 (76) | 105 (76) |
+| Word's cacheless round | 41 (16) | 54 (23) |
+| h2 Organization Chart, moves | 0 of 10 | 10 of 10 |
+| h3 Hierarchy, scale and moves | 5 of 8 | 8 of 8 |
+
+In Word's cacheless round, exact now: Opposing Ideas, Vertical Picture List ×2, Staggered Process (vProcess5, which
+§13.7 called Vertical Process 5), Upward Arrow, Segmented Process ×2 (one was within 1 pt); within 1 pt now:
+Organization Chart ×4, Hierarchy ×2, Vertical Picture List. Nothing got worse in any set;
+`cr082-lin`, `-handedits`, `-fit` and `-scale` are unchanged. Those Organization Charts and Hierarchies are left up
+to 0.42 pt off; the residuals aren't traced. Test: `SmartArtAlgorithmsTest` (`hierarchyHandMoves`).
+
+What this round left unmeasured (a moved manager's bend, the frame's right and bottom edges, a hand-scaled node
+moved in a hierarchy, moves in snakes, cycles and pyramids) is §13.9's round.
+
+**The review:** Fable 5.1 checked every rule above against the caches and the counts against the score files. It
+found a bend that would land outside the line's ends drawn as a retrograde elbow (a source moved toward its
+reports past the bend): §13.9 measured it and the bend is now held between the ends. Its other points are applied
+above: the own-size evidence, the frame clamp and moved source in s82-18dd367838-01, the short-line wording, and a
+stronger test (a hand-scaled node, a follower, the nodes that stay). Two are left as notes: `moveWith` is followed
+among siblings only (Organization Chart's assistant connector names the manager's text in another composite; it
+draws nothing), and a snake cell's children are moved though not hand-scaled (unmeasured).
+
+### 13.9 Word's round cr082-moves (2026-11-19)
+
+Jason: "let's do another round which covers those things". Round `cr082-moves` (`build_phase4_moves_probes.py`):
+4 jobs, 50 diagrams, all cacheless, all silent (to-vm 403). Each layout's first diagram is its control, except the
+snakes', which are cr082-step3's s1.
+
+| Job | Probes | Within 1 pt, §13.8's port | Now |
+|---|---|---|---|
+| m1 Organization Chart | 16 | 13 | 16 |
+| m2 Hierarchy | 10 | 10 | 10 |
+| m3 Horizontal Organization Chart / Horizontal Hierarchy | 5 / 4 | 5 / 0 | 5 / 0 |
+| m4 Basic Cycle / Radial / Pyramid | 4 / 4 / 3 | 4 / 0 / 3 | 4 / 0 / 3 |
+| m4 Basic Block List / Vertical Bending Process | 2 / 2 | 0 / 0 | 1 / 0 |
+
+What it showed:
+- **A source moved past the bend (m1-02, -05):** the manager moved down 31.24 pt, its bottom at 135.43, below the
+  packed bend at 126.06. Word holds the bend at the manager's bottom and drops the leg of no length: the line runs
+  across, then down (three points). With the report moved too (m1-06) the bend follows the report, as in §13.8.
+  Ported: the bend held between the line's ends, a repeated point dropped. Its mirror is unmeasured: a report moved
+  up by more than half the gap but less than the whole (Organization Chart `NeighborY` −21% to −42%; the round has
+  −20%, its bend still inside, and −50%, straight) now bends at the manager's bottom, as m1-02.
+- **The frame holds it on every side:** Node Four pushed right stops at the right edge (x 441.72 = 650 − 208.28),
+  Node Three pushed 300% down at the bottom (y 295.86), the manager pushed up at the top (0.00, from 0.05), and Node
+  Four, already at the bottom, moves only the 0.05 pt to the edge. The manager moved below its reports' top (m1-03) gets straight lines up to them.
+- **A hand-scaled node moves by its unscaled size** in a hierarchy too: 150% wide with `NeighborX` 50% moves 104.14
+  from where the scale alone puts it (0.5 × 208.28), 80% wide with `custLinFactX` 50% the same, 150% tall with
+  `NeighborY` 50% 46.07 (0.5 × 92.14, the tree's refitted unscaled height); scaled 150% and pushed −100%, it stops
+  at 0.00. Already so in §13.8's port.
+- **Own size, not a neighbour's:** Basic Pyramid's top band (147.33 wide over a band of 294.67) moves 44.20 for
+  `NeighborX` 30%, 0.3 of its own width; band 2 `NeighborY` 50% moves 66.67 (0.5 × 133.33). Already exact.
+- **Snakes move their nodes the same way:** Basic Block List's node 1 `NeighborX`/`Y` 50% (s1-06, -07) +153.77
+  and +92.26, half its own 307.54 × 184.53; node 2 `custLinFactX` 50% stops at the right edge (+2.08). Ported (a
+  snake's children were not moved). Vertical Bending Process's nodes, in composites, already moved right; its
+  arrows are off as in its control.
+- **A cycle's nodes don't move:** Basic Cycle ignores `NeighborX`, `NeighborY` and `custLinFactX` on its nodes
+  (Word's boxes as the control's). Already so: a cycle's children aren't moved.
+- Not ported: Basic Radial's hub moved 105.02 for `NeighborX` 30% (0.78 of its 134.46; spokes' moves ignored),
+  read when the radial's own layout is right (its control is 69 pt off); Horizontal Hierarchy (control off, §13.7's
+  rotated lines); a snake cell scaled (m4-13, the snake refits; §13.6's open item).
+
+`cr082-step3` gains s1-06 and s1-07 (exact); the gallery, Word's cacheless round, `cr082-lin`, `-handedits`, `-fit`
+and `-scale` are unchanged. Test: `hierarchyHandMoves` (the bend held at a manager moved down, the right edge, a
+hand-scaled node).
+

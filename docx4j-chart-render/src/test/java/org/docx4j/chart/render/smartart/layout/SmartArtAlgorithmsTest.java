@@ -380,4 +380,98 @@ public class SmartArtAlgorithmsTest {
 		assertEquals(0.8 * kids.get(1).h, kids.get(0).h, 1e-6);
 		assertEquals(kids.get(1).y, kids.get(0).y, 1e-6);
 	}
+
+	/**
+	 * {@link #hierarchyHandScale}'s layout with elbow lines, the root's node in a composite too, and in
+	 * each child's composite a shape that moves with its node; edits (none if empty) on the presentation
+	 * point of node {@code who} named {@code presName}.
+	 */
+	private static SmartArtLayout.Result moved(String who, String presName, String attrs) throws Exception {
+		String pres = attrs.isEmpty() ? ""
+				: "<dgm:pt modelId=\"p" + who + "\" type=\"pres\"><dgm:prSet presAssocID=\"" + who + "\" presName=\""
+						+ presName + "\" " + attrs + "/><dgm:spPr/></dgm:pt>";
+		String follower = "<dgm:layoutNode name=\"follow2\" moveWith=\"node2\"><dgm:alg type=\"sp\"/>"
+				+ "<dgm:shape type=\"ellipse\"/><dgm:presOf/><dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode>";
+		String comp2 = "<dgm:layoutNode name=\"comp2\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:constrLst>"
+				+ constr("type=\"w\" for=\"ch\" forName=\"node2\" refType=\"w\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"node2\" refType=\"h\"") + "</dgm:constrLst><dgm:ruleLst/>"
+				+ NODE.replace("name=\"node\"", "name=\"node2\"") + follower + "</dgm:layoutNode>";
+		String comp1 = "<dgm:layoutNode name=\"comp1\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:constrLst>"
+				+ constr("type=\"w\" for=\"ch\" forName=\"node\" refType=\"w\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"node\" refType=\"h\"") + "</dgm:constrLst><dgm:ruleLst/>"
+				+ NODE + "</dgm:layoutNode>";
+		String layout = hierarchy(ELBOW).replace(NODE.replace("name=\"node\"", "name=\"node2\""), comp2)
+				.replace(NODE, comp1)
+				.replace(constr("type=\"w\" for=\"des\" forName=\"node2\" refType=\"w\""),
+						constr("type=\"w\" for=\"des\" forName=\"comp2\" refType=\"w\""))
+				.replace(constr("type=\"h\" for=\"des\" forName=\"node2\" refType=\"w\" fact=\"0.5\""),
+						constr("type=\"h\" for=\"des\" forName=\"comp2\" refType=\"w\" fact=\"0.5\""))
+				.replace(constr("type=\"w\" for=\"des\" forName=\"node\" refType=\"w\""),
+						constr("type=\"w\" for=\"des\" forName=\"comp1\" refType=\"w\""))
+				.replace(constr("type=\"h\" for=\"des\" forName=\"node\" refType=\"w\" fact=\"0.5\""),
+						constr("type=\"h\" for=\"des\" forName=\"comp1\" refType=\"w\" fact=\"0.5\""));
+		// a tall frame: room to move down
+		return SmartArtLayout.layout(dataWith(pres, node("a", "0"), node("b", "a"), node("c", "a")), def(layout), 650,
+				800);
+	}
+
+	private static SmartArtLayout.Result moved(String attrs) throws Exception {
+		return moved("b", "node2", attrs);
+	}
+
+	@Test
+	public void hierarchyHandMoves() throws Exception {
+		// Organization Chart and Hierarchy (Word's rounds cr082-step3 and cr082-moves): custLinFact* moves
+		// the node alone, by the fraction of its own unscaled width or height, the neighbour form as the
+		// plain one; what moves with it follows
+		SmartArtLayout.Result r0 = moved("");
+		SmartArtLayout.Shape b0 = named(r0, "node2").get(0), c0 = named(r0, "node2").get(1);
+		SmartArtLayout.Shape f0 = named(r0, "follow2").get(0);
+		SmartArtLayout.Shape root0 = named(r0, "node").get(0), line0 = named(r0, "line").get(0);
+		for (String attrs : new String[] { "custLinFactNeighborX=\"50000\"", "custLinFactX=\"50000\"" }) {
+			SmartArtLayout.Result r = moved(attrs);
+			SmartArtLayout.Shape b = named(r, "node2").get(0), c = named(r, "node2").get(1);
+			assertEquals(attrs, b0.x + 0.5 * b0.w, b.x, 1e-6);
+			assertEquals(b0.y, b.y, 1e-9);
+			assertEquals(f0.x + 0.5 * b0.w, named(r, "follow2").get(0).x, 1e-6);
+			assertEquals(c0.x, c.x, 1e-9);
+			assertEquals(c0.x, named(r, "follow2").get(1).x, 1e-9);
+			assertEquals(root0.x, named(r, "node").get(0).x, 1e-9);
+			// its line still bent, to its new top centre
+			SmartArtLayout.Shape line = named(r, "line").get(0);
+			assertEquals(4, line.path.length);
+			assertEquals(b.x + b.w / 2, line.x + line.path[3][0], 1e-6);
+		}
+		// hand-scaled to half its width (the tree repacked around it): it moves by half its unscaled
+		// width, its whole scaled width (m1-14)
+		SmartArtLayout.Shape scaled = named(moved("custScaleX=\"50000\""), "node2").get(0);
+		SmartArtLayout.Result r = moved("custScaleX=\"50000\" custLinFactX=\"50000\"");
+		assertEquals(scaled.x + scaled.w, named(r, "node2").get(0).x, 1e-6);
+		// down by half its height: the bend keeps its distance above the node; nothing else moves
+		r = moved("custLinFactNeighborY=\"50000\"");
+		SmartArtLayout.Shape b = named(r, "node2").get(0);
+		assertEquals(b0.y + 0.5 * b0.h, b.y, 1e-6);
+		assertEquals(c0.y, named(r, "node2").get(1).y, 1e-9);
+		assertEquals(root0.y, named(r, "node").get(0).y, 1e-9);
+		SmartArtLayout.Shape line = named(r, "line").get(0);
+		assertEquals(line0.y + line0.path[1][1] + 0.5 * b0.h, line.y + line.path[1][1], 1e-6);
+		// up past its manager's bottom: no bend can reach it, the line is straight (h2-05)
+		r = moved("custLinFactNeighborY=\"-150000\"");
+		assertEquals(2, named(r, "line").get(0).path.length);
+		// far left: held at the frame's edge (h2-02), far right likewise (m1-09)
+		r = moved("custLinFactNeighborX=\"-500000\"");
+		assertEquals(0, named(r, "node2").get(0).x, 1e-9);
+		r = moved("c", "node2", "custLinFactNeighborX=\"500000\"");
+		SmartArtLayout.Shape c = named(r, "node2").get(1);
+		assertEquals(650, c.x + c.w, 1e-9);
+		// the manager moved down past the bend (gap 0.2 of its height, the bend halfway): the bend is held
+		// at the manager's bottom, its leg of no length dropped (m1-02)
+		r = moved("a", "node", "custLinFactNeighborY=\"15000\"");
+		SmartArtLayout.Shape root = named(r, "node").get(0);
+		assertEquals(root0.y + 0.15 * root0.h, root.y, 1e-6);
+		for (SmartArtLayout.Shape l : named(r, "line")) {
+			assertEquals(3, l.path.length);
+			assertEquals(root.y + root.h, l.y + l.path[1][1], 1e-6);
+		}
+	}
 }

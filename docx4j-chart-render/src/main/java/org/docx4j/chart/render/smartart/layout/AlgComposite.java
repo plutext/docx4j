@@ -133,6 +133,80 @@ final class AlgComposite {
 		child.box = new Box(b.x + (b.w - w) / 2, b.y + (b.h - h) / 2, w, h);
 	}
 
+	/**
+	 * The algorithms whose children a hand move moves by their own size: a composite's, a snake's
+	 * (Basic Block List, round cr082-moves, m4: held at the frame's right edge too). A cycle's
+	 * children don't move (Basic Cycle, m4); a lin's have their own rule.
+	 */
+	private static final java.util.Set<String> MOVED_BY_OWN_SIZE = new java.util.HashSet<>(
+			java.util.Arrays.asList("composite", "snake"));
+
+	/**
+	 * custLinFactX / Y and custLinFactNeighborX / Y on a composite's or a snake's children
+	 * (ECMA-376 Part 1, 21.4.3.7), applied once the whole diagram is laid out: the child moves by
+	 * the fraction of its own width (X) or height (Y) before any hand scale, both forms alike, and
+	 * stays inside the diagram's frame; the siblings that move with it follow by as much. Nothing
+	 * is laid out again: in a hierarchy the node leaves its subtree, its neighbours and its manager where they were
+	 * (Organization Chart and Hierarchy, Word's round cr082-step3, h2 and h3). A hand-scaled node
+	 * moves by its unscaled size, and the frame holds it on every side (round cr082-moves, m1).
+	 * A lin's children have their own rule ({@link AlgLinear}).
+	 */
+	static void handMoves(LayoutNode root) {
+		Box frame = root.box;
+		if (frame == null) {
+			return;
+		}
+		for (LayoutNode node : root.flatten()) {
+			if (node.parent == null || !MOVED_BY_OWN_SIZE.contains(node.parent.algType()) || node.box == null) {
+				continue;
+			}
+			double[] d = handMove(node, frame);
+			if (d == null) {
+				continue;
+			}
+			shift(node, d[0], d[1]);
+			for (LayoutNode sibling : node.parent.children) {
+				if (sibling != node && node.name != null && node.name.equals(sibling.moveWith)) {
+					shift(sibling, d[0], d[1]);
+				}
+			}
+		}
+	}
+
+	/** The child's move {dx, dy} by its own custLinFact* edits, held to the frame; null for none. */
+	private static double[] handMove(LayoutNode node, Box frame) {
+		org.docx4j.dml.diagram.CTElemPropSet pr = node.point.presByName.get(node.name);
+		if (pr == null) {
+			return null;
+		}
+		double fx = factor(pr.getCustLinFactX()) + factor(pr.getCustLinFactNeighborX());
+		double fy = factor(pr.getCustLinFactY()) + factor(pr.getCustLinFactNeighborY());
+		if (fx == 0 && fy == 0) {
+			return null;
+		}
+		Box b = node.box;
+		double w = b.w / AlgLinear.custScale(node, true);
+		double h = b.h / AlgLinear.custScale(node, false);
+		double x = Math.max(frame.x, Math.min(b.x + fx * w, frame.x + frame.w - b.w));
+		double y = Math.max(frame.y, Math.min(b.y + fy * h, frame.y + frame.h - b.h));
+		return new double[] { x - b.x, y - b.y };
+	}
+
+	private static double factor(Integer v) {
+		return v == null ? 0 : v / 100000.0;
+	}
+
+	private static void shift(LayoutNode node, double dx, double dy) {
+		for (LayoutNode n : node.flatten()) {
+			if (n.box != null) {
+				n.box.x += dx;
+				n.box.y += dy;
+				n.handShift = n.handShift == null ? new double[] { dx, dy }
+						: new double[] { n.handShift[0] + dx, n.handShift[1] + dy };
+			}
+		}
+	}
+
 	static double alignStart(double free, String align, String start, String end) {
 		if (start.equals(align)) {
 			return 0;
