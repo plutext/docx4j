@@ -43,13 +43,20 @@ final class HierShape {
 		final double y;
 		final double w;
 		final double h;
+		/** Whether it only places its node, and isn't part of the outline (a part a hand scale shrank). */
+		final boolean placeOnly;
 
 		Rect(LayoutNode node, double x, double y, double w, double h) {
+			this(node, x, y, w, h, false);
+		}
+
+		Rect(LayoutNode node, double x, double y, double w, double h, boolean placeOnly) {
 			this.node = node;
 			this.x = x;
 			this.y = y;
 			this.w = w;
 			this.h = h;
+			this.placeOnly = placeOnly;
 		}
 
 		Box box() {
@@ -68,7 +75,7 @@ final class HierShape {
 	HierShape shift(double dx, double dy) {
 		List<Rect> out = new ArrayList<>(rects.size());
 		for (Rect r : rects) {
-			out.add(new Rect(r.node, r.x + dx, r.y + dy, r.w, r.h));
+			out.add(new Rect(r.node, r.x + dx, r.y + dy, r.w, r.h, r.placeOnly));
 		}
 		return new HierShape(out, new Box(head.x + dx, head.y + dy, head.w, head.h));
 	}
@@ -80,7 +87,9 @@ final class HierShape {
 	static Box boundsOfRects(List<Rect> rects) {
 		List<Box> boxes = new ArrayList<>(rects.size());
 		for (Rect r : rects) {
-			boxes.add(r.box());
+			if (!r.placeOnly) {
+				boxes.add(r.box());
+			}
 		}
 		return boundsOf(boxes);
 	}
@@ -105,6 +114,9 @@ final class HierShape {
 		double offset = Double.NEGATIVE_INFINITY;
 		for (Rect a : placed) {
 			for (Rect b : next) {
+				if (a.placeOnly || b.placeOnly) {
+					continue;
+				}
 				boolean overlaps = vertical ? a.x < b.x + b.w - 1e-9 && b.x < a.x + a.w - 1e-9
 						: a.y < b.y + b.h - 1e-9 && b.y < a.y + a.h - 1e-9;
 				if (!overlaps) {

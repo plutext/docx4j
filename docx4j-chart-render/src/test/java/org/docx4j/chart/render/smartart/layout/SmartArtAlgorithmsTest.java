@@ -47,7 +47,12 @@ public class SmartArtAlgorithmsTest {
 
 	/** A data model: points[i] is {id, type, parentId}; type null for a node. */
 	private static CTDataModel data(String[]... points) throws Exception {
-		StringBuilder pts = new StringBuilder("<dgm:pt modelId=\"0\" type=\"doc\"><dgm:prSet/><dgm:spPr/>"
+		return dataWith("", points);
+	}
+
+	/** A data model with presentation points of its own (raw dgm:pt), for hand edits. */
+	private static CTDataModel dataWith(String presPts, String[]... points) throws Exception {
+		StringBuilder pts = new StringBuilder(presPts).append("<dgm:pt modelId=\"0\" type=\"doc\"><dgm:prSet/><dgm:spPr/>"
 				+ "<dgm:t><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"en-US\"/></a:p></dgm:t></dgm:pt>");
 		StringBuilder cxns = new StringBuilder();
 		java.util.Map<String, Integer> ord = new java.util.HashMap<>();
@@ -219,11 +224,16 @@ public class SmartArtAlgorithmsTest {
 
 	// ---- hierarchy
 
-	@Test
-	public void hierarchyRootCentredOverItsChildren() throws Exception {
+	/** Two levels: a root over its children's row; line, if not empty, a 1D connector to each child. */
+	private static String hierarchy(String line) {
 		String inner = "<dgm:layoutNode name=\"child\"><dgm:alg type=\"hierRoot\"/><dgm:shape/><dgm:constrLst/>"
 				+ "<dgm:ruleLst/>" + NODE.replace("name=\"node\"", "name=\"node2\"") + "</dgm:layoutNode>";
-		String layout = "<dgm:layoutNode name=\"top\"><dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst>"
+		String kids = line.isEmpty() ? "<dgm:forEach name=\"kids\" axis=\"ch\" ptType=\"node\">" + inner + "</dgm:forEach>"
+				: "<dgm:forEach name=\"kids\" axis=\"ch\"><dgm:forEach name=\"pt\" axis=\"self\" ptType=\"parTrans\">"
+						+ "<dgm:layoutNode name=\"line\"><dgm:alg type=\"conn\">" + line + "</dgm:alg><dgm:shape type=\"conn\"/>"
+						+ "<dgm:presOf axis=\"self\"/><dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode></dgm:forEach>"
+						+ "<dgm:forEach name=\"kid\" axis=\"self\" ptType=\"node\">" + inner + "</dgm:forEach></dgm:forEach>";
+		return "<dgm:layoutNode name=\"top\"><dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst>"
 				+ constr("type=\"w\" for=\"des\" forName=\"node\" refType=\"w\"")
 				+ constr("type=\"h\" for=\"des\" forName=\"node\" refType=\"w\" fact=\"0.5\"")
 				+ constr("type=\"w\" for=\"des\" forName=\"node2\" refType=\"w\"")
@@ -233,10 +243,17 @@ public class SmartArtAlgorithmsTest {
 				+ "</dgm:constrLst><dgm:ruleLst/><dgm:forEach name=\"tops\" axis=\"ch\" ptType=\"node\">"
 				+ "<dgm:layoutNode name=\"root\"><dgm:alg type=\"hierRoot\"/><dgm:shape/><dgm:constrLst/><dgm:ruleLst/>"
 				+ NODE + "<dgm:layoutNode name=\"row\"><dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst/>"
-				+ "<dgm:ruleLst/><dgm:forEach name=\"kids\" axis=\"ch\" ptType=\"node\">" + inner
-				+ "</dgm:forEach></dgm:layoutNode></dgm:layoutNode></dgm:forEach></dgm:layoutNode>";
+				+ "<dgm:ruleLst/>" + kids + "</dgm:layoutNode></dgm:layoutNode></dgm:forEach></dgm:layoutNode>";
+	}
+
+	private static final String ELBOW = "<dgm:param type=\"dim\" val=\"1D\"/><dgm:param type=\"connRout\" val=\"bend\"/>"
+			+ "<dgm:param type=\"begPts\" val=\"bCtr\"/><dgm:param type=\"endPts\" val=\"tCtr\"/>"
+			+ "<dgm:param type=\"endSty\" val=\"noArr\"/>";
+
+	@Test
+	public void hierarchyRootCentredOverItsChildren() throws Exception {
 		SmartArtLayout.Result r = SmartArtLayout.layout(data(node("a", "0"), node("b", "a"), node("c", "a")),
-				def(layout), 650, 400);
+				def(hierarchy("")), 650, 400);
 		SmartArtLayout.Shape root = named(r, "node").get(0);
 		List<SmartArtLayout.Shape> kids = named(r, "node2");
 		assertEquals(2, kids.size());
@@ -254,38 +271,32 @@ public class SmartArtAlgorithmsTest {
 	// ---- connector thickness
 
 	@Test
-	public void connectorThicknessIsAcrossTheFlow() throws Exception {
-		// Vertical Process: the transition's h is its slot along the flow, its own w = 0.9 h the
-		// arrow's thickness
+	public void connectorThickness() throws Exception {
+		// Vertical Process: the transition's h is its slot along the flow and its size across the line;
+		// its w = 0.9 h, its head hArH = w (Word's round cr082-step3, k1)
 		String vertical = "<dgm:layoutNode name=\"flow\"><dgm:alg type=\"lin\"><dgm:param type=\"linDir\" val=\"fromT\"/>"
 				+ "</dgm:alg><dgm:shape/><dgm:constrLst>"
 				+ constr("type=\"h\" for=\"ch\" ptType=\"node\" refType=\"h\"")
 				+ constr("type=\"h\" for=\"ch\" ptType=\"sibTrans\" refType=\"h\" refFor=\"ch\" refPtType=\"node\" fact=\"0.5\"")
 				+ constr("type=\"w\" for=\"ch\" ptType=\"node\" refType=\"w\" fact=\"0.5\"")
 				+ "</dgm:constrLst><dgm:ruleLst/><dgm:forEach name=\"nodes\" axis=\"ch\" ptType=\"node\">" + NODE
-				+ String.format(ARROW, constr("type=\"w\" refType=\"h\" fact=\"0.9\"") + constr("type=\"connDist\""))
+				+ String.format(ARROW, constr("type=\"w\" refType=\"h\" fact=\"0.9\"") + constr("type=\"connDist\"")
+						+ "%s")
 				+ "</dgm:forEach></dgm:layoutNode>";
-		SmartArtLayout.Result r = SmartArtLayout.layout(data(flat(2)), def(vertical), 600, 400);
-		SmartArtLayout.Shape node = named(r, "node").get(0);
-		SmartArtLayout.Shape arrow = named(r, "sibTrans").get(0);
-		assertEquals(90, arrow.rot, 1e-9);
-		double across = 0.9 * 0.5 * node.h;
-		assertEquals(across, arrow.h, 1e-6);
-		// an arrow is as thick as its head (Process List)
-		String headed = vertical.replace(constr("type=\"connDist\""),
-				constr("type=\"connDist\"") + constr("type=\"hArH\" refType=\"w\" fact=\"0.5\""));
-		r = SmartArtLayout.layout(data(flat(2)), def(headed), 600, 400);
-		assertEquals(0.5 * across, named(r, "sibTrans").get(0).h, 1e-6);
-		// a connector without heads is its stem, 0.6 of the size across where none is stated
-		// (Vertical Bending Process), else its stemThick (Numbered Dots Vertical)
-		String stem = vertical.replace("<dgm:alg type=\"conn\"/>", "<dgm:alg type=\"conn\">"
-				+ "<dgm:param type=\"begSty\" val=\"noArr\"/><dgm:param type=\"endSty\" val=\"noArr\"/></dgm:alg>");
-		r = SmartArtLayout.layout(data(flat(2)), def(stem), 600, 400);
-		assertEquals("rect", named(r, "sibTrans").get(0).preset);
-		assertEquals(0.6 * across, named(r, "sibTrans").get(0).h, 1e-6);
-		r = SmartArtLayout.layout(data(flat(2)), def(stem.replace(constr("type=\"connDist\""),
-				constr("type=\"connDist\"") + constr("type=\"stemThick\" refType=\"w\" fact=\"0.3\""))), 600, 400);
-		assertEquals(0.3 * across, named(r, "sibTrans").get(0).h, 1e-6);
+		String noArr = "<dgm:alg type=\"conn\"><dgm:param type=\"begSty\" val=\"noArr\"/>"
+				+ "<dgm:param type=\"endSty\" val=\"noArr\"/></dgm:alg>";
+		double slot = 1; // thickness() returns its ratio to the slot, half the node's height
+		// as the gallery's: the head, w
+		assertEquals(0.9 * slot, thickness(vertical, constr("type=\"hArH\" refType=\"w\""), false), 1e-6);
+		// a head thinner than the stem's default (0.6 h): the stem
+		assertEquals(0.6 * slot, thickness(vertical, constr("type=\"hArH\" refType=\"w\" fact=\"0.5\""), false), 1e-6);
+		// no head stated: h
+		assertEquals(slot, thickness(vertical, "", false), 1e-6);
+		// no arrowheads: the stem, 0.6 h, else its stemThick
+		assertEquals(0.6 * slot, thickness(vertical.replace("<dgm:alg type=\"conn\"/>", noArr), "", true), 1e-6);
+		assertEquals(0.3 * 0.9 * slot, thickness(vertical.replace("<dgm:alg type=\"conn\"/>", noArr),
+				constr("type=\"stemThick\" refType=\"w\" fact=\"0.3\""), true), 1e-6);
+		SmartArtLayout.Result r;
 		// Basic Bending Process: in a row snake the arrow between the lines keeps h = 0.62 w
 		String bending = snake(NODE, "")
 				.replace("<dgm:layoutNode name=\"sibTrans\"><dgm:alg type=\"sp\"/><dgm:shape/><dgm:constrLst/>",
@@ -298,9 +309,75 @@ public class SmartArtAlgorithmsTest {
 		assertEquals(2, arrows.size());
 		assertEquals(0, arrows.get(0).rot, 1e-9);
 		assertEquals(90, arrows.get(1).rot, 1e-9);
-		// both at 0.62 of the transition's w, 0.1 of the cells' (unscaled) width
+		// both at their h, 0.62 of the transition's w, 0.1 of the cells' (unscaled) width
 		double cellW = named(r, "node").get(0).w;
 		assertEquals(0.62 * 0.1 * cellW, arrows.get(0).h, 1e-6);
 		assertEquals(0.62 * 0.1 * cellW, arrows.get(1).h, 1e-6);
+	}
+
+	private static double thickness(String layout, String constraints, boolean line) throws Exception {
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(flat(2)), def(String.format(layout, constraints)), 600, 400);
+		SmartArtLayout.Shape arrow = named(r, "sibTrans").get(0);
+		assertEquals(90, arrow.rot, 1e-9);
+		assertEquals(line ? "rect" : "rightArrow", arrow.preset);
+		return arrow.h / (0.5 * named(r, "node").get(0).h);
+	}
+
+	@Test
+	public void hierarchyElbowConnectors() throws Exception {
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(node("a", "0"), node("b", "a"), node("c", "a")),
+				def(hierarchy(ELBOW)), 650, 400);
+		SmartArtLayout.Shape root = named(r, "node").get(0);
+		List<SmartArtLayout.Shape> kids = named(r, "node2");
+		List<SmartArtLayout.Shape> lines = named(r, "line");
+		assertEquals(2, lines.size());
+		for (int i = 0; i < 2; i++) {
+			SmartArtLayout.Shape line = lines.get(i), kid = kids.get(i);
+			assertEquals("custGeom", line.preset);
+			double[][] p = line.path;
+			assertEquals(4, p.length);
+			// from the root's bottom centre down halfway across the gap, across, down to the child's top centre
+			assertEquals(root.x + root.w / 2, line.x + p[0][0], 1e-6);
+			assertEquals(root.y + root.h, line.y + p[0][1], 1e-6);
+			assertEquals((root.y + root.h + kid.y) / 2, line.y + p[1][1], 1e-6);
+			assertEquals(kid.x + kid.w / 2, line.x + p[3][0], 1e-6);
+			assertEquals(kid.y, line.y + p[3][1], 1e-6);
+		}
+		// a child straight below: a straight drop, cached in a box 0.1 inch wide (91440 EMU)
+		r = SmartArtLayout.layout(data(node("a", "0"), node("b", "a")), def(hierarchy(ELBOW)), 650, 400);
+		SmartArtLayout.Shape drop = named(r, "line").get(0);
+		assertEquals(2, drop.path.length);
+		assertEquals(91440, Math.round(drop.w * EMU));
+		assertEquals(drop.w / 2, drop.path[0][0], 1e-9);
+	}
+
+	@Test
+	public void hierarchyHandScale() throws Exception {
+		// Organization Chart (Word's round cr082-step3, h1): a node scaled 150% wide, about its centre;
+		// the row packs by what is drawn, sibSp (0.1 of a node) from its edge
+		String pres = "<dgm:pt modelId=\"pb\" type=\"pres\"><dgm:prSet presAssocID=\"b\" presName=\"node2\""
+				+ " custScaleX=\"150000\"/><dgm:spPr/></dgm:pt>";
+		// each child's node in a composite, as Organization Chart's rootText in rootComposite
+		String comp = "<dgm:layoutNode name=\"comp2\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:constrLst>"
+				+ constr("type=\"w\" for=\"ch\" forName=\"node2\" refType=\"w\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"node2\" refType=\"h\"") + "</dgm:constrLst><dgm:ruleLst/>"
+				+ NODE.replace("name=\"node\"", "name=\"node2\"") + "</dgm:layoutNode>";
+		String layout = hierarchy("").replace(NODE.replace("name=\"node\"", "name=\"node2\""), comp)
+				.replace(constr("type=\"w\" for=\"des\" forName=\"node2\" refType=\"w\""),
+						constr("type=\"w\" for=\"des\" forName=\"comp2\" refType=\"w\""))
+				.replace(constr("type=\"h\" for=\"des\" forName=\"node2\" refType=\"w\" fact=\"0.5\""),
+						constr("type=\"h\" for=\"des\" forName=\"comp2\" refType=\"w\" fact=\"0.5\""));
+		SmartArtLayout.Result r = SmartArtLayout.layout(dataWith(pres, node("a", "0"), node("b", "a"), node("c", "a")),
+				def(layout), 650, 400);
+		List<SmartArtLayout.Shape> kids = named(r, "node2");
+		assertEquals(1.5 * kids.get(1).w, kids.get(0).w, 1e-6);
+		assertEquals(kids.get(0).h, kids.get(1).h, 1e-9);
+		assertEquals(0.1 * kids.get(1).w, kids.get(1).x - (kids.get(0).x + kids.get(0).w), 1e-6);
+		// shrunk to 80% tall: it keeps its row's top (h1-05)
+		r = SmartArtLayout.layout(dataWith(pres.replace("custScaleX", "custScaleY").replace("150000", "80000"),
+				node("a", "0"), node("b", "a"), node("c", "a")), def(layout), 650, 400);
+		kids = named(r, "node2");
+		assertEquals(0.8 * kids.get(1).h, kids.get(0).h, 1e-6);
+		assertEquals(kids.get(1).y, kids.get(0).y, 1e-6);
 	}
 }

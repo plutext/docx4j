@@ -19,10 +19,9 @@
     src/core/diagram/engine/alg-connector.ts, connector-size.ts and connector-shape.ts at
     commit 9ff78cf6a7c65dbeabb84a89a1099af4258decc7, Copyright 2025-present pptx-viewer
     contributors, licensed under the Apache License, Version 2.0. Changed by Plutext, as
-    Word's round cr082-handedits and the gallery's caches measured it: an arrow is as thick
-    as its head (hArH), a connector without heads as its stem (stemThick, else 0.6 of the size
-    across), where unstated the size across the placing algorithm's flow (w in a vertical lin,
-    else h), read off the joined node's size before its hand scale; and where
+    Word's rounds cr082-handedits and cr082-step3 measured it: a connector's h is its size
+    across, an arrow's box the thicker of its head (hArH, else h) and its stem (stemThick, else
+    0.6 h), a connector without heads its stem, read off the joined node's size before its hand scale; and where
     hand-moved nodes overlap, the arrow spans the overlap, or is of no length where they meet.
 
  */
@@ -107,7 +106,11 @@ final class AlgConnector {
 		LayoutNode root = node.root();
 		LayoutNode src = find(root, ends[0], node.alg.param("srcNode"), node);
 		LayoutNode dst = find(root, ends[1], node.alg.param("dstNode"), node);
-		if (src != null && dst != null) {
+		Box srcExtent = src == null ? null : extent(src, dst);
+		if (src != null && dst != null && "1D".equals(node.alg.param("dim")) && srcExtent != null) {
+			// a 1D line between hierarchy nodes; elsewhere (cycles, snakes) not yet measured
+			route1D(node, src.box, dst.box, srcExtent, extent(dst, null));
+		} else if (src != null && dst != null) {
 			double sx = src.box.x + src.box.w / 2;
 			double sy = src.box.y + src.box.h / 2;
 			double ex = dst.box.x + dst.box.w / 2;
@@ -136,11 +139,7 @@ final class AlgConnector {
 				double mid = near + (startGap <= length - endGap ? begPad : endPad) + arrowLength / 2;
 				double cx = sx + dx * mid;
 				double cy = sy + dy * mid;
-				// the size across is across the parent algorithm's flow, whichever way this line
-				// runs: a vertical lin's w, a row snake's h even between its lines (Basic Bending
-				// Process), a cycle's h (Basic Cycle)
-				boolean vertical = flowsVertically(node.parent);
-				double thickness = thickness(node, vertical ? box.w : box.h, vertical);
+				double thickness = thickness(node, box.h);
 				node.box = new Box(cx - arrowLength / 2, cy - thickness / 2, arrowLength, thickness);
 				node.rotation = normaliseAngle(Math.toDegrees(Math.atan2(dy, dx)));
 			}
@@ -151,17 +150,188 @@ final class AlgConnector {
 		}
 	}
 
-	/** Whether the algorithm placing the connector is a lin flowing down the page (fromT, fromB). */
-	static boolean flowsVertically(LayoutNode parent) {
-		if (parent == null) {
-			return false;
+	/** The extent across of a straight line's box: 0.1 inch (91440 EMU), in points. */
+	static final double MIN_LINE_BOX = 7.2;
+
+	/** A connection point of a box (ECMA-376 Part 1, 21.4.7.18 ST_ConnectorPoint): {x, y, dx, dy}, the way out. */
+	private static double[] point(Box b, String code) {
+		switch (code) {
+		case "tCtr":
+			return new double[] { b.x + b.w / 2, b.y, 0, -1 };
+		case "bCtr":
+			return new double[] { b.x + b.w / 2, b.y + b.h, 0, 1 };
+		case "midL":
+			return new double[] { b.x, b.y + b.h / 2, -1, 0 };
+		case "midR":
+			return new double[] { b.x + b.w, b.y + b.h / 2, 1, 0 };
+		case "tL":
+			return new double[] { b.x, b.y, 0, -1 };
+		case "tR":
+			return new double[] { b.x + b.w, b.y, 0, -1 };
+		case "bL":
+			return new double[] { b.x, b.y + b.h, 0, 1 };
+		case "bR":
+			return new double[] { b.x + b.w, b.y + b.h, 0, 1 };
+		default:
+			return null;
 		}
-		if ("lin".equals(parent.algType())) {
-			String dir = parent.alg.param("linDir");
-			return "fromT".equals(dir) || "fromB".equals(dir);
+	}
+
+	private static java.util.List<double[]> points(Box b, String codes, Box other) {
+		java.util.List<double[]> out = new java.util.ArrayList<>();
+		if (codes != null) {
+			for (String code : codes.trim().split("[\\s,]+")) {
+				double[] p = point(b, code);
+				if (p != null) {
+					out.add(p);
+				}
+			}
 		}
-		// a column snake's transitions keep h (Vertical Bending Process)
-		return false;
+		if (out.isEmpty()) {
+			// auto: the side facing the other box's centre
+			double dx = other.x + other.w / 2 - (b.x + b.w / 2);
+			double dy = other.y + other.h / 2 - (b.y + b.h / 2);
+			out.add(point(b, Math.abs(dy) * b.w >= Math.abs(dx) * b.h ? (dy >= 0 ? "bCtr" : "tCtr")
+					: (dx >= 0 ? "midR" : "midL")));
+		}
+		return out;
+	}
+
+	/**
+	 * A 1D connector: from the source's begPts to the destination's endPts (of those listed, the
+	 * nearest pair), straight (connRout stra) or bent at right angles (bend): leaving and arriving
+	 * along each point's way out, a line between two parallel ends bent halfway across the gap. Its
+	 * box is the line's bounding box, its path the line's points.
+	 */
+	/**
+	 * What the hierarchy node holding a shape draws: the visible shapes of its hierRoot's own parts,
+	 * or null outside a hierarchy. A bend between two rows is halfway across the gap between these
+	 * (Hierarchy: the background and its offset text box together, not the background alone).
+	 */
+	private static Box extent(LayoutNode shape, LayoutNode toward) {
+		LayoutNode root = hierRoot(shape);
+		if (root == null) {
+			return null;
+		}
+		java.util.List<LayoutNode> parts = new java.util.ArrayList<>();
+		for (LayoutNode part : root.children) {
+			if (!"hierChild".equals(part.algType()) && !"conn".equals(part.algType())) {
+				parts.add(part);
+			}
+		}
+		// to a report below an assistant band, the band is above the gap (Word's cacheless round:
+		// the bend halfway between the band's bottom and the row's top)
+		LayoutNode to = toward == null ? null : hierRoot(toward);
+		if (to != null && to.point.type != DataModel.PointType.ASST) {
+			for (LayoutNode row : root.children) {
+				if (!"hierChild".equals(row.algType())) {
+					continue;
+				}
+				for (LayoutNode item : row.children) {
+					if ("hierRoot".equals(item.algType()) && item.point.type == DataModel.PointType.ASST) {
+						for (LayoutNode part : item.children) {
+							if (!"hierChild".equals(part.algType()) && !"conn".equals(part.algType())) {
+								parts.add(part);
+							}
+						}
+					}
+				}
+			}
+		}
+		java.util.List<Box> boxes = new java.util.ArrayList<>();
+		for (LayoutNode part : parts) {
+			for (LayoutNode n : part.flatten()) {
+				boolean draws = n.shape != null && n.shape.type != null && !n.shape.hideGeom;
+				if (draws && n.box != null && n.box.w > 0 && n.box.h > 0) {
+					boxes.add(n.box);
+				}
+			}
+		}
+		return boxes.isEmpty() ? null : HierShape.boundsOf(boxes);
+	}
+
+	private static LayoutNode hierRoot(LayoutNode shape) {
+		LayoutNode root = shape.parent;
+		while (root != null && !"hierRoot".equals(root.algType())) {
+			root = root.parent;
+		}
+		return root;
+	}
+
+	static void route1D(LayoutNode node, Box src, Box dst) {
+		route1D(node, src, dst, null, null);
+	}
+
+	static void route1D(LayoutNode node, Box src, Box dst, Box srcExtent, Box dstExtent) {
+		double[] beg = null, end = null;
+		double best = Double.POSITIVE_INFINITY;
+		for (double[] b : points(src, node.alg.param("begPts"), dst)) {
+			for (double[] e : points(dst, node.alg.param("endPts"), src)) {
+				double d = Math.hypot(e[0] - b[0], e[1] - b[1]);
+				if (d < best - 1e-9) {
+					best = d;
+					beg = b;
+					end = e;
+				}
+			}
+		}
+		java.util.List<double[]> path = new java.util.ArrayList<>();
+		path.add(new double[] { beg[0], beg[1] });
+		String rout = node.alg.param("connRout");
+		if ("bend".equals(rout) || "curve".equals(rout)) {
+			boolean begVertical = beg[2] == 0;
+			boolean endVertical = end[2] == 0;
+			if (begVertical && endVertical) {
+				if (Math.abs(beg[0] - end[0]) > 1e-9) {
+					double y = (beg[1] + end[1]) / 2;
+					if (srcExtent != null && dstExtent != null) {
+						double a = beg[3] > 0 ? srcExtent.y + srcExtent.h : srcExtent.y;
+						double b = end[3] > 0 ? dstExtent.y + dstExtent.h : dstExtent.y;
+						y = (a + b) / 2;
+					}
+					path.add(new double[] { beg[0], y });
+					path.add(new double[] { end[0], y });
+				}
+			} else if (!begVertical && !endVertical) {
+				if (Math.abs(beg[1] - end[1]) > 1e-9) {
+					double x = (beg[0] + end[0]) / 2;
+					if (srcExtent != null && dstExtent != null) {
+						double a = beg[2] > 0 ? srcExtent.x + srcExtent.w : srcExtent.x;
+						double b = end[2] > 0 ? dstExtent.x + dstExtent.w : dstExtent.x;
+						x = (a + b) / 2;
+					}
+					path.add(new double[] { x, beg[1] });
+					path.add(new double[] { x, end[1] });
+				}
+			} else if (begVertical) {
+				path.add(new double[] { beg[0], end[1] });
+			} else {
+				path.add(new double[] { end[0], beg[1] });
+			}
+		}
+		path.add(new double[] { end[0], end[1] });
+		double x0 = Double.POSITIVE_INFINITY, y0 = Double.POSITIVE_INFINITY;
+		double x1 = Double.NEGATIVE_INFINITY, y1 = Double.NEGATIVE_INFINITY;
+		for (double[] p : path) {
+			x0 = Math.min(x0, p[0]);
+			y0 = Math.min(y0, p[1]);
+			x1 = Math.max(x1, p[0]);
+			y1 = Math.max(y1, p[1]);
+		}
+		// a line of no extent across is cached in a box 0.1 inch across, the line down its middle
+		// (Organization Chart's straight drop, Horizontal Organization Chart's level line)
+		if (x1 - x0 < 1e-9) {
+			x0 -= MIN_LINE_BOX / 2;
+			x1 += MIN_LINE_BOX / 2;
+		}
+		if (y1 - y0 < 1e-9) {
+			y0 -= MIN_LINE_BOX / 2;
+			y1 += MIN_LINE_BOX / 2;
+		}
+		node.box = new Box(x0, y0, x1 - x0, y1 - y0);
+		node.path = path;
+		node.values.put("connDist", best);
+		node.rotation = 0;
 	}
 
 	private static double normaliseAngle(double degrees) {
@@ -173,7 +343,7 @@ final class AlgConnector {
 	 * The connector's thickness: a parent constraint that sizes it off a content node is
 	 * re-derived from that node's final box, then the connector's own size constraints apply.
 	 */
-	static double thickness(LayoutNode node, double fallback, boolean vertical) {
+	static double thickness(LayoutNode node, double fallback) {
 		LayoutNode parent = node.parent;
 		boolean resized = false;
 		if (parent != null) {
@@ -212,20 +382,21 @@ final class AlgConnector {
 				}
 			}
 		}
-		// across the flow: h, or w where a lin places it down the page
-		Double v = node.values.get(vertical ? "w" : "h");
+		// h is the size across the line, whichever way the line runs (Word's round cr082-step3, k1)
+		Double v = node.values.get("h");
 		double across = resized && v != null && v > 0 ? v : fallback;
-		// an arrow is as thick as its head (Process List: hArH = 0.5 h, where the slot is h); a
-		// connector without heads is its stem (Numbered Dots Vertical: stemThick = 0.3 h; Vertical
-		// Bending Process, none stated: 0.6 of the size across)
+		// an arrow's box holds its head and its stem: the thicker of hArH (else h) and stemThick (else
+		// 0.6 h); a connector without heads is its stem (Process List: hArH = 0.5 h; Numbered Dots
+		// Vertical: stemThick = 0.3 h; Vertical Bending Process, none stated: 0.6 h)
+		Double head = node.values.get("hArH");
+		Double stated = node.values.get("stemThick");
+		double stem = stated != null && stated > 0 ? stated : DEFAULT_STEM * across;
 		String preset = preset(node);
 		if (preset != null && !"rect".equals(preset)) {
-			Double head = node.values.get("hArH");
-			return head != null && head > 0 ? head : across;
+			return Math.max(head != null && head > 0 ? head : across, stem);
 		}
 		if ("rect".equals(preset) && "conn".equals(node.shape.type)) {
-			Double stem = node.values.get("stemThick");
-			return stem != null && stem > 0 ? stem : DEFAULT_STEM * across;
+			return stem;
 		}
 		return across;
 	}
@@ -257,6 +428,9 @@ final class AlgConnector {
 		String type = node.shape == null ? null : node.shape.type;
 		if (type == null || node.shape.hideGeom || !node.values.containsKey("connDist")) {
 			return null;
+		}
+		if (node.path != null) {
+			return "conn".equals(type) ? "custGeom" : type;
 		}
 		if (!"conn".equals(type)) {
 			return type;

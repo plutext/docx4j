@@ -1043,3 +1043,89 @@ stem rule above. It also found that Word's ring is at the exact fit; that the gr
 constraint width, which nothing measured (dropped); a spacer's missing size falling back to `sibSp` where ooxml
 takes 0; an empty `hierAlign`; Picture Strips' number; and tests that derived their expectations from the output.
 All are applied.
+
+### 13.7 Word's round cr082-step3, and the hierarchies' connectors (2026-11-19)
+
+Jason: "do the Word rounds for step 3, then the Hierarchy connectors". One round, `cr082-step3`
+(`build_phase4_step3_probes.py`): 9 jobs, 78 diagrams, every one cacheless, all silent (to-vm 401). The hand edits are
+on the presentation points Word puts them on, at values from Word's cacheless sample. That sample carries them mostly
+on the hierarchies: 9 of 20 Organization Charts, 5 of 11 Hierarchies, every Hierarchy List and Horizontal
+Multi-Level Hierarchy. Next come the radial cycles; the pyramids carry none.
+
+| Job | Probes | Within 1 pt when first scored | Now |
+|---|---|---|---|
+| h1 Organization Chart, `custScaleX`/`Y` | 10 | 1 | 10 |
+| h2 Organization Chart, `custLinFact*` | 10 | 0 | 0 |
+| h3 Hierarchy, scale and moves | 8 | 0 | 5 |
+| c1 Basic Radial, scale and `custRadScale*` | 11 | 0 | 0 |
+| c2 Basic Cycle, the same | 6 | 2 | 2 |
+| s1 Basic Block List, Vertical Bending Process | 12 | 1 | 1 |
+| p1 Basic Pyramid | 4 | 1 | 1 |
+| l1 Labeled Hierarchy, generated trees | 8 | 0 | 0 |
+| k1 connector layouts of our own | 9 | 4 | 9 |
+
+What it settled, and what is ported:
+- **A connector's thickness (k1, nine layouts under `urn:docx4j.org/cr082/k-*`).** A connector's `h` is its size
+  across the line, whichever way the line runs. An arrow's box holds its head and its stem: the thicker of `hArH`
+  (else `h`) and `stemThick` (else 0.6 `h`). A connector without arrowheads is its stem. This replaces §13.6's rule
+  (across the placing algorithm's flow), which held only because Vertical Process states `hArH` = `w`:
+  - Vertical Process with `hArH` 0.5 `w`: 27 pt, its `stemThick` 0.6 `w`;
+  - with no `hArH`: 50 pt, its `h`;
+  - with no arrowheads and no `stemThick`: 30 pt, 0.6 `h`;
+  - Basic Bending Process and Basic Cycle with `hArH` 0.5 `h`: their default stem, 0.6 `h`.
+- **A hand-scaled shape in a composite is scaled about its centre (h1, h3), and a node that `moveWith`s it
+  follows it.** A follower inside its leader keeps its place on it, scaled with it: Organization Chart's
+  `rootConnector` inside `rootText`, so the hanging line leaves 0.1 of the scaled width in. A follower reaching
+  outside its leader moves as the leader's top left does, keeping its offset: Hierarchy's background behind its
+  text. Both scale as the leader does. The split rests on these two layouts; each rule alone breaks the other
+  (a survey Organization Chart with 25 scaled nodes, or four Hierarchy probes).
+  - A hierarchy whose node has a hand-scaled shape measures and packs it by what it draws. A report scaled 150%
+    wide pushes its row apart by its growth; one scaled taller keeps its row's top and drops its subtree; a shrunk
+    one keeps its row's top, and the tree narrows around it. The tree is then fitted to the frame as before.
+  - All 10 Organization Chart probes are within 0.1 pt (0.0925), the control's own residual being 0.06. Hierarchy's
+    scale probes: 4 of 4 within 0.13 pt.
+  - Not in a `snake`'s cells, which the snake doesn't yet measure scaled (Vertical Bending Process got worse, so
+    it's left out).
+  - In Word's cacheless round, 3 diagrams became exact (Horizontal Bullet List, Basic Matrix, Vertical Process 5:
+    composites with hand-scaled children), and three Organization Charts came within 1 pt. Elsewhere, Basic List
+    (vList4) and Up Arrow (arrow2) agree with the centre scaling; their remaining error is the moves.
+- **The hierarchies' connectors (`dim` 1D).** Word caches each as a `custGeom` polyline, and the port now routes it:
+  - from the source's `begPts` to the destination's `endPts`, of those listed the nearest pair;
+  - straight, or for `connRout` `bend` at right angles: leaving and arriving along each point's way out, two
+    parallel ends bent halfway across the gap between the two hierarchy nodes' drawn extents (their visible
+    shapes; Hierarchy: its background and offset text box together, not the background alone), a manager's
+    assistant band counting as above the gap for a report below it (two survey Organization Charts);
+  - a straight line of no extent across is cached in a box 0.1 inch (91440 EMU) across, the line down its middle.
+  - Only between hierarchy nodes: 1D lines elsewhere (Basic Radial, Block Cycle, Sub-Step Process, Repeating
+    Bending Process) aren't measured and stay undrawn.
+  - The harness now compares each line's points with Word's path.
+  - Organization Chart ×3, Hierarchy ×3, Horizontal Organization Chart and Horizontal Multi-Level Hierarchy now
+    have every shape within 1 pt (Organization Chart within 0.16 pt). The table below counts both changes.
+
+| Within 1 pt (exact to the EMU) | §13.6 | Now |
+|---|---|---|
+| The gallery | 96 (76) | 105 (76) |
+| Word's cacheless round | 18 (13) | 41 (16) |
+
+`cr082-lin`, `-handedits`, `-fit` and `-scale` are unchanged. Tests: `SmartArtAlgorithmsTest` (connector thickness
+as k1; a hierarchy's elbow lines and straight drop; a hand-scaled report).
+
+Not yet ported, with the round's data in hand:
+- **Moves (h2, h3):** `custLinFactNeighborX`/`Y` and `custLinFactX`/`Y` on hierarchy nodes; Word's cacheless round
+  carries them on 9 of 20 Organization Charts. Read from h2: the node alone moves (not its subtree), by the fraction
+  of its own width or height, either form, kept inside the frame.
+- **The cycles (c1, c2):** `custScaleX`/`Y` on a spoke, and `custRadScaleRad`/`custRadScaleInc`. Basic Radial's
+  control is itself 69 pt off; its hub and spokes are wrong before any edit.
+- **The snakes (s1) and the pyramid (p1):** a scaled cell, or a scaled band.
+- **Labeled Hierarchy (l1):** Word's layouts of 1 to 3 top nodes, for the hierarchy nested in a `lin`.
+- **Horizontal Hierarchy:** Word caches a straight diagonal 1D line as a horizontal path of its length, turned to
+  the line's angle; its box across is the connector's own `h` (60908 EMU in flat3, 38481 in hier5, 28067 in hier8),
+  not a constant. Not ported.
+- Smaller: a 1D line skips the `connDist`-relative constraints the 2D path applies; a quarter-turned 1D shape's
+  path would be misplaced (no layout has one).
+
+**The review:** Fable 5.1 checked the rules against the round's caches and the numbers against the score files. It
+found the drawn-extent packing applied to every overhanging composite, not only a hand-scaled one (Name and Title
+Organization Chart got worse; now gated); the hand scale reaching a snake's cells (now excluded); the bend ignoring
+an assistant band (now counted); 1D routing drawing unmeasured lines outside hierarchies (now gated); and text points,
+all applied. The `moveWith` split above came after it, from Hierarchy's probes.

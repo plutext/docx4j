@@ -65,6 +65,24 @@ public class SmartArtLayoutSpikeTest {
 		long[] tx;
 		/** the first run's sz (points), or null */
 		Double sz;
+		/** a custGeom's first path, its points in EMU from the box's top left, or null */
+		List<long[]> path;
+	}
+
+	private static List<long[]> path(CTShape sp) {
+		org.docx4j.dml.CTCustomGeometry2D g = sp.getSpPr().getCustGeom();
+		if (g == null || g.getPathLst() == null || g.getPathLst().getPath().isEmpty()) {
+			return null;
+		}
+		List<long[]> out = new ArrayList<>();
+		for (Object o : g.getPathLst().getPath().get(0).getCloseOrMoveToOrLnTo()) {
+			org.docx4j.dml.CTAdjPoint2D pt = o instanceof org.docx4j.dml.CTPath2DMoveTo ? ((org.docx4j.dml.CTPath2DMoveTo) o).getPt()
+					: o instanceof org.docx4j.dml.CTPath2DLineTo ? ((org.docx4j.dml.CTPath2DLineTo) o).getPt() : null;
+			if (pt != null) {
+				out.add(new long[] { Long.parseLong(pt.getX()), Long.parseLong(pt.getY()) });
+			}
+		}
+		return out;
 	}
 
 	static String entry(ZipFile z, String name) throws IOException {
@@ -103,6 +121,7 @@ public class SmartArtLayoutSpikeTest {
 				c.w = xf.getExt().getCx();
 				c.h = xf.getExt().getCy();
 				c.rot = xf.getRot() / 60000.0;
+				c.path = path(sp);
 				CTTransform2D t = sp.getTxXfrm();
 				if (t != null && t.getOff() != null && t.getExt() != null) {
 					c.tx = new long[] { t.getOff().getX(), t.getOff().getY(), t.getExt().getCx(), t.getExt().getCy() };
@@ -230,6 +249,30 @@ public class SmartArtLayoutSpikeTest {
 						matched++;
 						long dm = Math.max(Math.max(Math.abs(emu(best.x) - c.x), Math.abs(emu(best.y) - c.y)),
 								Math.max(Math.abs(emu(best.w) - c.w), Math.abs(emu(best.h) - c.h)));
+						// a line's points against Word's path (a different count is off)
+						if (c.path != null && best.path != null) {
+							long pd = 0;
+							if (c.path.size() != best.path.length) {
+								pd = 1000000;
+							} else {
+								for (int q = 0; q < best.path.length; q++) {
+									pd = Math.max(pd, Math.max(Math.abs(emu(best.path[q][0]) - c.path.get(q)[0]),
+											Math.abs(emu(best.path[q][1]) - c.path.get(q)[1])));
+								}
+							}
+							if (pd > 1) {
+								StringBuilder pts = new StringBuilder();
+								for (double[] q : best.path) {
+									pts.append(emu(q[0])).append(',').append(emu(q[1])).append(' ');
+								}
+								StringBuilder cpts = new StringBuilder();
+								for (long[] q : c.path) {
+									cpts.append(q[0]).append(',').append(q[1]).append(' ');
+								}
+								detail.append("PATH(" + pts.toString().trim() + " vs " + cpts.toString().trim() + ") ");
+							}
+							dm = Math.max(dm, pd);
+						}
 						worst = Math.max(worst, dm);
 						// the text box against Word's dsp:txXfrm, where Word wrote one and the text isn't empty
 						if (c.tx != null && best.textBox != null && !c.text.isEmpty()) {

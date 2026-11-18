@@ -122,6 +122,8 @@ final class LayoutNode {
 	final List<Deferred> deferred = new ArrayList<>();
 	List<EqualityGroup> groups = new ArrayList<>();
 	Box box;
+	/** A 1D connector's line, points in the frame (points); else null. */
+	List<double[]> path;
 	/** Degrees: the algorithm's rotation (a connector's line); the shape's rot is added on output. */
 	double rotation;
 	Double fontSize;

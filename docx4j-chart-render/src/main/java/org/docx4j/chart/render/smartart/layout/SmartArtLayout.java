@@ -86,6 +86,8 @@ public final class SmartArtLayout {
 		boolean customText;
 		/** The text body Word would cache, at fontPt; null as fontPt. */
 		public CTTextBody textBody;
+		/** A 1D connector's line: points relative to x, y; else null. */
+		public double[][] path;
 		/** The points it presents, in order, those folded into it last. */
 		List<Point> points = new ArrayList<>();
 		/** The node whose tx parameters lay its text out (a folded carrier, else its own). */
@@ -461,7 +463,12 @@ public final class SmartArtLayout {
 		}
 		// a connector between hand-moved nodes that meet is cached with no length
 		boolean conn = "conn".equals(n.algType());
-		if (!(n.box.h > 0) || !(n.box.w > 0 || (conn && n.box.w == 0))) {
+		if (conn && n.path != null) {
+			// a 1D line: one of its sides may be of no length
+			if (!(n.box.w > 0 || n.box.h > 0)) {
+				return null;
+			}
+		} else if (!(n.box.h > 0) || !(n.box.w > 0 || (conn && n.box.w == 0))) {
 			return null;
 		}
 		String text = text(n, folded);
@@ -474,6 +481,12 @@ public final class SmartArtLayout {
 			}
 		}
 		Shape s = shape(n, folded, text);
+		if (s != null && n.path != null) {
+			s.path = new double[n.path.size()][];
+			for (int i = 0; i < n.path.size(); i++) {
+				s.path[i] = new double[] { n.path.get(i)[0] - s.x, n.path.get(i)[1] - s.y };
+			}
+		}
 		if (s != null) {
 			s.points = points;
 			s.paramsNode = n;

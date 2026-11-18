@@ -132,7 +132,9 @@ final class AlgHier {
 		double ox = box.x + (box.w - bounds.w * scale) / 2 - bounds.x * scale;
 		double oy = box.y + (box.h - bounds.h * scale) / 2 - bounds.y * scale;
 		for (Rect r : shape.rects) {
-			r.node.box = new Box(ox + r.x * scale, oy + r.y * scale, r.w * scale, r.h * scale);
+			if (r.node != null) {
+				r.node.box = new Box(ox + r.x * scale, oy + r.y * scale, r.w * scale, r.h * scale);
+			}
 		}
 		fitContainers(node);
 	}
@@ -326,8 +328,16 @@ final class AlgHier {
 		double w = size[0], h = size[1], partW = size[2], partH = size[3], dx0 = size[4], dy0 = size[5];
 		Box head = new Box(0, 0, w, h);
 		List<Rect> own = new ArrayList<>();
+		// where a hand scale makes what the node draws differ from its parts, the drawn extent is its
+		// outline and the parts only place (Word's round cr082-step3, h1: a shrunk report keeps its
+		// row's top, and the tree narrows around it)
+		boolean drawn = size[6] != 0
+				&& (Math.abs(w - partW) > 1e-9 || Math.abs(h - partH) > 1e-9 || dx0 != 0 || dy0 != 0);
 		for (LayoutNode part : parts) {
-			own.add(new Rect(part, dx0, dy0, partW, partH));
+			own.add(new Rect(part, dx0, dy0, partW, partH, drawn));
+		}
+		if (drawn) {
+			own.add(new Rect(null, 0, 0, w, h));
 		}
 		List<LayoutNode> rowNodes = rowsOf(root);
 		if (rowNodes.isEmpty()) {
@@ -394,7 +404,8 @@ final class AlgHier {
 	/**
 	 * A node's drawn extent: its parts' own w and h, widened to whatever their children reach once
 	 * the composite lays them out (Name and Title Organization Chart's title box runs from 0.2 w to
-	 * 1.1 w). {w, h, partW, partH, dx, dy}: the part's offset inside the extent.
+	 * 1.1 w). {w, h, partW, partH, dx, dy, handScaled}: the part's offset inside the extent, and 1 where a
+	 * child is hand-scaled.
 	 */
 	static double[] nodeSize(List<LayoutNode> parts) {
 		double partW = 0, partH = 0;
@@ -404,7 +415,11 @@ final class AlgHier {
 			partW = Math.max(partW, w == null ? 0 : w);
 			partH = Math.max(partH, h == null ? 0 : h);
 		}
-		double x0 = 0, y0 = 0, x1 = partW, y1 = partH;
+		// the extent is what the parts draw: a hand-scaled shape narrower or wider than its part
+		// changes it (Word's round cr082-step3, h1)
+		boolean handScaled = false;
+		double x0 = Double.POSITIVE_INFINITY, y0 = Double.POSITIVE_INFINITY;
+		double x1 = Double.NEGATIVE_INFINITY, y1 = Double.NEGATIVE_INFINITY;
 		for (LayoutNode p : parts) {
 			if (!"composite".equals(p.algType()) || !(partW > 0) || !(partH > 0)) {
 				continue;
@@ -417,12 +432,25 @@ final class AlgHier {
 				if (b == null || !(b.w > 0) || !(b.h > 0)) {
 					continue;
 				}
+				handScaled |= AlgLinear.custScale(c, true) != 1 || AlgLinear.custScale(c, false) != 1;
 				x0 = Math.min(x0, b.x);
 				y0 = Math.min(y0, b.y);
 				x1 = Math.max(x1, b.x + b.w);
 				y1 = Math.max(y1, b.y + b.h);
 			}
 		}
-		return new double[] { x1 - x0, y1 - y0, partW, partH, -x0, -y0 };
+		if (x0 > x1 || !handScaled) {
+			x0 = Math.min(0, x0);
+			y0 = Math.min(0, y0);
+			x1 = Math.max(partW, x1);
+			y1 = Math.max(partH, y1);
+		}
+		if (x0 > x1) {
+			x0 = 0;
+			y0 = 0;
+			x1 = partW;
+			y1 = partH;
+		}
+		return new double[] { x1 - x0, y1 - y0, partW, partH, -x0, -y0, handScaled ? 1 : 0 };
 	}
 }

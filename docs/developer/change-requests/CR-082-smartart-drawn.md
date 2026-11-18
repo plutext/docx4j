@@ -346,6 +346,11 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
         cell with an `ar` takes its frame; a connector is as thick as its arrowhead (`hArH`) or its stem
         (`stemThick`), else the size across its placing algorithm's flow (the spike had it across its own line). The gallery 76 of 229 exact (was 53, 0 declined), Word's round 13 of 158 (1
         declined). Most hierarchies have every box right, lacking only their connectors (B's first fix).
+      - Word's round `cr082-step3` and the hierarchies' connectors (findings §13.7): a connector's `h` is its size
+        across, an arrow's box the thicker of its head and its stem; a hand-scaled shape in a composite scales
+        about its centre, and a hierarchy packs by what it draws (Organization Chart's scale probes, 10 of 10
+        within 0.1 pt; Hierarchy's 4 of 4); hierarchy connectors routed as Word's `custGeom` lines. Within 1 pt:
+        the gallery 105 (was 96), Word's cacheless round 41 (was 18). The round's moves, cycles, snakes and pyramid not yet ported.
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.

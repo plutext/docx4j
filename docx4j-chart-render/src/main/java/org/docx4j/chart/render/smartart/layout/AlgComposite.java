@@ -79,6 +79,7 @@ final class AlgComposite {
 	}
 
 	static void childBoxes(LayoutNode node, Box box) {
+		java.util.Map<String, Box[]> scaled = new java.util.HashMap<>();
 		for (LayoutNode child : node.children) {
 			boolean hasW = child.values.containsKey("w");
 			boolean hasH = child.values.containsKey("h");
@@ -89,7 +90,47 @@ final class AlgComposite {
 			double l = axis(v, w, "l", "r", "ctrX") + get(v, "lOff") + get(v, "ctrXOff");
 			double t = axis(v, h, "t", "b", "ctrY") + get(v, "tOff") + get(v, "ctrYOff");
 			child.box = new Box(box.x + l, box.y + t, w, h);
+			Box before = child.box;
+			// a snake's cell isn't measured scaled yet: its children unscaled (Vertical Bending Process)
+			if (node.parent == null || !"snake".equals(node.parent.algType())) {
+				handScale(child);
+			}
+			if (child.box != before) {
+				scaled.put(child.name, new Box[] { before, child.box });
+			}
 		}
+		// a node moving with a hand-scaled sibling: one inside it keeps its place on it, scaled with
+		// it (Organization Chart's rootConnector in rootText: the hanging line leaves 0.1 of the
+		// scaled width in); one reaching outside it moves as its top left does, its offset kept
+		// (Hierarchy's background behind its text). Both scale as it does. Two layouts measured.
+		for (LayoutNode child : node.children) {
+			Box[] t = child.moveWith == null ? null : scaled.get(child.moveWith);
+			if (t == null || child.box == null || t[0].w <= 0 || t[0].h <= 0) {
+				continue;
+			}
+			double fx = t[1].w / t[0].w, fy = t[1].h / t[0].h;
+			Box b = child.box;
+			boolean within = b.x >= t[0].x - 1e-9 && b.y >= t[0].y - 1e-9 && b.x + b.w <= t[0].x + t[0].w + 1e-9
+					&& b.y + b.h <= t[0].y + t[0].h + 1e-9;
+			child.box = within
+					? new Box(t[1].x + (b.x - t[0].x) * fx, t[1].y + (b.y - t[0].y) * fy, b.w * fx, b.h * fy)
+					: new Box(b.x + t[1].x - t[0].x, b.y + t[1].y - t[0].y, b.w * fx, b.h * fy);
+		}
+	}
+
+	/**
+	 * A child's custScaleX / custScaleY (ECMA-376 Part 1, 21.4.3.7): its box scaled about its centre
+	 * (Organization Chart's report, Word's round cr082-step3, h1).
+	 */
+	static void handScale(LayoutNode child) {
+		double sx = AlgLinear.custScale(child, true);
+		double sy = AlgLinear.custScale(child, false);
+		if (sx == 1 && sy == 1) {
+			return;
+		}
+		Box b = child.box;
+		double w = b.w * sx, h = b.h * sy;
+		child.box = new Box(b.x + (b.w - w) / 2, b.y + (b.h - h) / 2, w, h);
 	}
 
 	static double alignStart(double free, String align, String start, String end) {
