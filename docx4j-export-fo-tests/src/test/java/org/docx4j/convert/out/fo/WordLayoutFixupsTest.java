@@ -2144,6 +2144,24 @@ public class WordLayoutFixupsTest {
 		assertTrue(out, out.contains("space-before=\"24pt\">below"));
 	}
 
+	/** A page-anchored frame is filled with the shading its paragraphs share (Word's round cr050-frame f02: 200 x 100,
+	 *  where docx4j filled the paragraph's line); paragraphs shaded differently keep their own.  @since 17.3.7 */
+	@Test
+	public void aPageFrameIsFilledWithItsParagraphsShading() throws Exception {
+		String spec = "page:page:720:2000:::4000:2000:exact:notBeside::::";
+		String out = WordLayoutFixups.apply(flow("<fo:block>before</fo:block>"
+				+ "<fo:block docx4j-frame=\"" + spec + "\" background-color=\"#FFFF99\">one</fo:block>"
+				+ "<fo:block docx4j-frame=\"" + spec + "\" background-color=\"#FFFF99\">two</fo:block>"
+				+ "<fo:block>after</fo:block>"), 15);
+		assertTrue(out, out.matches("(?s).*<fo:block-container[^>]*absolute-position=\"fixed\"[^>]*background-color=\"#FFFF99\".*")
+				|| out.matches("(?s).*<fo:block-container[^>]*background-color=\"#FFFF99\"[^>]*absolute-position=\"fixed\".*"));
+		String mixed = WordLayoutFixups.apply(flow("<fo:block>before</fo:block>"
+				+ "<fo:block docx4j-frame=\"" + spec + "\" background-color=\"#FFFF99\">one</fo:block>"
+				+ "<fo:block docx4j-frame=\"" + spec + "\">two</fo:block>"
+				+ "<fo:block>after</fo:block>"), 15);
+		assertFalse(mixed, mixed.matches("(?s).*<fo:block-container[^>]*background-color.*"));
+	}
+
 	/** A w:h that w:hRule auto ignores does not split a frame (6603's "Our reference", h 567
 	 *  from its style, and "&lt;Kurzzeichen HR&gt;", no h: one frame in Word); an exact one does.
 	 *  @since 17.3.3 */

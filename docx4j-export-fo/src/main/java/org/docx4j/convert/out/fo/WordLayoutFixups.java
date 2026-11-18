@@ -1755,6 +1755,7 @@ public final class WordLayoutFixups {
 				reserveBand(parent, after, group, f[9], top, reservedTo);
 			}
 			moveInto(abs, group);
+			frameFill(abs, group);
 			parent.insertBefore(wrapper, after); // insertBefore(w, null) appends
 		}
 	}
@@ -1808,10 +1809,7 @@ public final class WordLayoutFixups {
 		frame.setAttribute("overflow", "visible");
 		frame.setAttribute("start-indent", pt(w > 0 ? Math.max(0, x) : 0));
 		frame.setAttribute("end-indent", "0pt");
-		// shading the frame's paragraphs share fills the whole frame, as Word's does (f01: 200 x 100)
-		String fill = units.get(0).getAttribute("background-color");
-		for (Element unit : units) if (!fill.equals(unit.getAttribute("background-color"))) fill = "";
-		if (fill.length() > 0) frame.setAttribute("background-color", fill);
+		frameFill(frame, units);
 		parent.insertBefore(frame, units.get(0));
 		for (Element unit : units) {
 			unit.getParentNode().removeChild(unit);
@@ -1822,6 +1820,19 @@ public final class WordLayoutFixups {
 			dropPagination(unit);
 			frame.appendChild(unit);
 		}
+	}
+
+	/**
+	 * The shading a frame's paragraphs share fills the whole frame, as Word's does: round cr050-frame (docx4j
+	 * CR-082-notes/build_frame.py, Word 365, 2026-11-18), a frame 200 x 100 exact, its one paragraph shaded, filled
+	 * 200 x 100 anchored to the text (f01) and to the page (f02), where the paragraph's own background covered its line.
+	 * Paragraphs shaded differently, or some not at all, keep their own.  @since 17.3.7
+	 */
+	private static void frameFill(Element frame, List<Element> blocks) {
+		if (blocks.isEmpty()) return;
+		String fill = blocks.get(0).getAttribute("background-color");
+		for (Element block : blocks) if (!fill.equals(block.getAttribute("background-color"))) return;
+		if (fill.length() > 0 && !"transparent".equals(fill)) frame.setAttribute("background-color", fill);
 	}
 
 	/** Whether every element child of the block is one of the group's blocks, or holds only such blocks. */
