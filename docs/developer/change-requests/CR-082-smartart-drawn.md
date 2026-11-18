@@ -338,6 +338,9 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
           isn't found. A margin of 0.0075 pt, ported, takes 265 of 282 probes.
         - Under hand scaling, Word's size grows less than the box, and identical nodes can differ by a point; not
           ported.
+      - Word's round `cr082-grow` (findings §13.5): a hand scale that makes nodes taller barely moves Word's size
+        (Basic Process: 56 pt to 110%, then 58 pt flat to 150% while the box grows by a third). The cap's source
+        isn't found; not ported.
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.

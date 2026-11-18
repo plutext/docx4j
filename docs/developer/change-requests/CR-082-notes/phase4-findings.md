@@ -906,3 +906,54 @@ and every `cust*` attribute. Results are scored with `SmartArtLayoutSpikeTest` a
 section against the data. It found three sentences that went past the data, now narrowed: scaled-down sizes
 matching, scaled-up sizes growing less with the gallery's text, and the unscaled-box trial's exceptions. It asked
 for a 100% base, the gallery's text and the 80% and 90% widths in the next round, all in `cr082-grow`.
+
+### 13.5 Word's round cr082-grow: how far the size grows (2026-11-19)
+
+Jason: "order the Word round to show how far the size grows". All 6 jobs were silent (4 probes and 2 controls),
+and every box of the 44 diagrams is exact. Basic Process, every label "Ag" unless said:
+
+| Hand scale | Word's size | Ours | The text box's height (pt) | What it holds by our measure |
+|---|---|---|---|---|
+| none | 56 | 56 | 96.4 | 56 |
+| node 1 alone, `custScaleY` 105% to 150% | 56 | 56 | (the others unscaled) | (the others bind) |
+| node 3 alone, `custScaleY` 120%, 150% | 56 | 56 | | |
+| every node `custScaleY` 105%, 110% | 56 | 59, 62 | 101.3, 106.1 | 59, 62 |
+| every node `custScaleY` 115% to 150% | 58, 58, 57 | 65 | 110.9 to 144.7 | 65 to 84 (the rule caps 65) |
+| every node `custScaleX` 80%, 85% | 61 | 65, 64 | 114.7, 109.5 | 67, 64 |
+| every node `custScaleX` 90%, 95% | 58, 56 | 61, 58 | 104.9, 100.6 | 61, 58 |
+| every node `custScaleX` 105% to 120% | 54, 52, 50, 48 | the same | 92.9 to 83.4 | the same |
+
+With the gallery's text (it wraps), every node `custScaleY` 100% to 150%: Word 19, 19, 20, 21 (115% to 145%), then
+22; ours 1 pt over from 105%.
+
+What it shows:
+- **A node scaled alone doesn't move the shared size.** Its unscaled siblings bind, as the port has it.
+- **Where the layout makes the box smaller, Word fits to it, as we do.** Wider nodes shrink the run, and with it
+  every box's height: Word's size falls 56 to 48, and ours is the same.
+- **Where the hand scale makes the box taller, Word's size barely follows:**
+  - nothing at 105% and 110%;
+  - then 58 pt, flat from 115% to 150%, while the box grows from 111 to 145 pt;
+  - from 115%, Word's 58 pt is what a 99 to 100.6 pt box would hold; at 105% and 110%, its 56 pt is what the
+    unscaled 96.4 pt box holds.
+- **Narrower nodes (80% to 95%) get taller through the layout, and Word follows only part of the way:** 56, 58, then
+  61 at both 85% and 80%.
+- **The third of three identical nodes is again a point lower** (57 pt) at every height from 115%, though its box, text
+  box and text are the first two's.
+
+What it doesn't show is where the cap comes from:
+- **Word's size here isn't a function of the text box's height.** The same height gives different sizes: 104.9 pt
+  (narrower, 90%) gives 58, and 106.1 pt (taller, 110%) gives 56. The third node at 57 would need 97.2 to 98.9 pt,
+  beside its siblings' identical boxes.
+- It isn't the node's text box, which holds 65 pt or more.
+- It isn't the node's own rules: `primFontSz` to 18, `h` up to 1.5 times, `primFontSz` to 5, `h` unbounded.
+- It isn't the transition arrows: their `connectorText` is capped at 0.8 × the node's size, not the other way.
+
+Fitting in the box before the hand scale (§13.4) gives 56 pt for every taller node, 2 pt under Word from 115%. For
+narrower nodes it doesn't apply, since the X scale changes their height only through the layout. **Not ported:**
+the port keeps fitting the hand-scaled box, over Word by up to 8 pt on hand-scaled-up nodes (65 against the third
+node's 57). Hand scaling is common in Word's cacheless sample, so this stays open, with these
+three rounds as its data.
+
+**The review:** Fable 5.1 checked every size and text-box height against Word's results. It found that "as if the
+box were 99.5 pt, whatever its height" went past the data, since Word's size here isn't a function of the box's
+height, and that the margin over Word is 8 pt, not 7. Both are corrected, with smaller wording points.
