@@ -1,0 +1,177 @@
+layout	category	datasets	engineFirst	engine	legacy	heuristic	chain	algs	uniqueId
+Accent Process	process	hier5	True	no	no	no	no	composite conn lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/process3
+Accented Picture	picture	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2008/layout/AccentedPicture
+Alternating Circle Process	timeline	hier5	True	shapes-exact	no	no	shapes-exact	composite lin sp tx	urn:microsoft.com/office/officeart/2024/layout/AlternatingCircleProcess
+Alternating Flow	process	hier5	True	no	no	no	no	composite conn lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hProcess4
+Alternating Hexagons	list	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2008/layout/AlternatingHexagons
+Alternating Picture Blocks	picture	hier5	True	shapes-rough	no	no	shapes-rough	composite lin sp tx	urn:microsoft.com/office/officeart/2008/layout/AlternatingPictureBlocks
+Alternating Picture Circles	picture	hier5	True	shapes-exact	no	no	shapes-exact	composite lin sp tx	urn:microsoft.com/office/officeart/2008/layout/AlternatingPictureCircles
+Architecture Layout	hierarchy	hier5	False	no	shapes-rough	no	shapes-rough	lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/architecture
+Arrow Ribbon	relationship	fallback-n2	False	shapes-exact	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/arrow6
+Ascending Picture Accent Process	process	hier5	True	no	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2008/layout/AscendingPictureAccentProcess
+Balance	relationship	hier5	False	no	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/balance1
+Basic Bending Process	process	hier5	True	exact	no	no	exact	conn snake tx	urn:microsoft.com/office/officeart/2005/8/layout/process5
+Basic Block List	list	flat3,hier5,hier8	True	exact	close	no	exact	snake sp tx	urn:microsoft.com/office/officeart/2005/8/layout/default
+Basic Chevron Process	process	flat3,hier5,hier8	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/chevron1
+Basic Cycle	cycle	flat3,hier5,hier8	True	exact	no	no	exact	conn cycle tx	urn:microsoft.com/office/officeart/2005/8/layout/cycle2
+Basic Matrix	matrix	fallback-n1	True	exact	no	no	exact	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/matrix3
+Basic Pie	relationship	hier5	True	exact	no	no	exact	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/chart3
+Basic Process	process	flat3,hier5,hier8	False	exact	no	no	no	conn lin tx	urn:microsoft.com/office/officeart/2005/8/layout/process1
+Basic Pyramid	pyramid	flat3,hier5,hier8	True	no	no	no	no	composite pyra sp tx	urn:microsoft.com/office/officeart/2005/8/layout/pyramid1
+Basic Radial	relationship	hier5	False	no	no	no	no	conn cycle tx	urn:microsoft.com/office/officeart/2005/8/layout/radial1
+Basic Target	relationship	flat3,hier5	True	no	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/target1
+Basic Timeline	process	flat3,hier5,hier8	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hProcess11
+Basic Venn	relationship	flat3,hier5	True	shapes-exact	no	no	shapes-exact	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/venn1
+Bending Picture Accent List	list	flat3,hier5,hier8	True	shapes-exact	no	no	shapes-exact	composite snake sp tx	urn:microsoft.com/office/officeart/2005/8/layout/bList2
+Bending Picture Blocks	picture	hier5	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2008/layout/BendingPictureBlocks
+Bending Picture Caption	picture	hier5	True	shapes-rough	no	no	shapes-rough	composite snake sp tx	urn:microsoft.com/office/officeart/2008/layout/BendingPictureCaption
+Bending Picture Caption List	picture	hier5	True	shapes-exact	no	no	shapes-exact	composite snake sp tx	urn:microsoft.com/office/officeart/2008/layout/BendingPictureCaptionList
+Bending Picture Semi-Transparent Text	picture	hier5	True	shapes-close	no	no	shapes-close	composite snake sp tx	urn:microsoft.com/office/officeart/2008/layout/BendingPictureSemiTransparentText
+Block Cycle	cycle	hier5	False	no	no	no	no	conn cycle sp tx	urn:microsoft.com/office/officeart/2005/8/layout/cycle5
+Bubble Picture List	picture	hier5	True	no	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2008/layout/BubblePictureList
+Bullet Timeline	process	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2024/layout/BulletTimeline
+Bullet Timeline Inverted	process	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2024/layout/BulletTimelineInverted
+Captioned Pictures	picture	hier5	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2008/layout/CaptionedPictures
+Chevron Accent Process	process	hier5	True	exact	no	no	exact	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/chevronAccent+Icon
+Chevron List	process	hier5	True	no	no	no	no	lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/lProcess3
+Circle Accent Timeline	process	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2008/layout/CircleAccentTimeline
+Circle Arrow Process	process	hier5	True	no	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2009/layout/CircleArrowProcess
+Circle Picture Hierarchy	hierarchy	hier5	False	no	no	no	no	composite conn hierChild hierRoot sp tx	urn:microsoft.com/office/officeart/2009/layout/CirclePictureHierarchy
+Circle Process	process	hier5	True	no	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2011/layout/CircleProcess
+Circle Relationship	relationship	hier5	True	exact	no	no	exact	composite sp tx	urn:microsoft.com/office/officeart/2009/3/layout/CircleRelationship
+Circular Bending Process	process	hier5	True	rough	no	no	rough	composite conn snake sp tx	urn:microsoft.com/office/officeart/2005/8/layout/bProcess2
+Circular Picture Callout	picture	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2008/layout/CircularPictureCallout
+Closed Chevron Process	process	hier5	True	exact	no	no	exact	lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hChevron3
+Continuous Arrow Process	process	hier5	False	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hProcess3
+Continuous Block Process	process	flat3,hier5,hier8	True	shapes-rough	no	no	shapes-rough	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hProcess9
+Continuous Cycle	cycle	flat3,hier5,hier8	False	no	no	no	no	composite conn cycle sp tx	urn:microsoft.com/office/officeart/2005/8/layout/cycle3
+Continuous Picture List	list	hier5	True	shapes-exact	no	no	shapes-exact	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hList7
+Converging Arrows	relationship	hier5	True	shapes-rough	no	no	shapes-rough	cycle tx	urn:microsoft.com/office/officeart/2005/8/layout/arrow5
+Converging Radial	relationship	hier5	False	no	no	no	no	conn cycle tx	urn:microsoft.com/office/officeart/2005/8/layout/radial4
+Converging Text	process	fallback-n4	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2011/layout/ConvergingText
+Counterbalance Arrows	relationship	fallback-n2	True	no	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/arrow3
+Cycle Matrix	relationship	fallback-n2	True	shapes-close	no	no	shapes-close	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/cycle4
+Descending Block List	list	hier5	True	shapes-exact	no	no	shapes-exact	composite sp tx	urn:microsoft.com/office/officeart/2009/3/layout/BlockDescendingList
+Descending Process	process	hier5	True	no	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2009/3/layout/DescendingProcess
+Detailed Process	process	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hProcess7
+Diverging Arrows	relationship	hier5	True	shapes-rough	no	no	shapes-rough	cycle tx	urn:microsoft.com/office/officeart/2005/8/layout/arrow1
+Diverging Radial 	relationship	hier5	False	no	no	no	no	conn cycle tx	urn:microsoft.com/office/officeart/2005/8/layout/radial5
+Equation	relationship	flat3,hier5,hier8	True	shapes-close	no	no	shapes-close	lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/equation1
+Framed Text Picture	picture	hier5	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2009/3/layout/FramedTextPicture
+Funnel	relationship	flat3	True	no	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/funnel1
+Gear	relationship	flat3,hier5	True	no	no	no	no	composite conn sp tx	urn:microsoft.com/office/officeart/2005/8/layout/gear1
+Grid Matrix	matrix	fallback-n1	True	exact	no	no	exact	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/matrix2
+Grouped List	list	hier5	True	shapes-exact	no	no	shapes-exact	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/lProcess2
+Half Circle Organization Chart	hierarchy	hier5	True	no	no	no	no	composite conn hierChild hierRoot sp tx	urn:microsoft.com/office/officeart/2008/layout/HalfCircleOrganizationChart
+Hexagon Cluster	picture	hier5	True	shapes-exact	no	no	shapes-exact	composite sp tx	urn:microsoft.com/office/officeart/2008/layout/HexagonCluster
+Hexagon Radial	cycle	hier5	True	shapes-exact	no	no	shapes-exact	composite sp tx	urn:microsoft.com/office/officeart/2011/layout/HexagonRadial
+Hierarchy	hierarchy	flat3,hier5,hier8	True	no	no	no	no	composite conn hierChild hierRoot sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hierarchy1
+Hierarchy List	hierarchy	hier5	False	no	no	no	no	composite conn hierChild hierRoot sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hierarchy3
+Horizontal Action List	textcard	hier5	False	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2024/layout/HorizontalActionList
+Horizontal Bullet List	list	hier5	True	close	no	no	close	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hList1
+Horizontal Hierarchy	hierarchy	flat3,hier5,hier8	True	no	no	no	no	conn hierChild hierRoot tx	urn:microsoft.com/office/officeart/2005/8/layout/hierarchy2
+Horizontal Labeled Hierarchy	hierarchy	hier5	False	declined	no	no	no	composite conn hierChild hierRoot lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hierarchy5
+Horizontal Multi-Level Hierarchy	hierarchy	hier5	True	no	no	no	no	conn hierChild hierRoot tx	urn:microsoft.com/office/officeart/2008/layout/HorizontalMultiLevelHierarchy
+Horizontal Organization Chart	hierarchy	hier5	True	no	no	no	no	composite conn hierChild hierRoot sp tx	urn:microsoft.com/office/officeart/2009/3/layout/HorizontalOrganizationChart
+Horizontal Picture List	list	hier5	True	shapes-exact	no	no	shapes-exact	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/pList2
+Icon Circle Label List	list	hier5	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2024/layout/IconCircleLabelList
+Increasing Arrows Process	process	hier5	True	exact	no	no	exact	composite tx	urn:microsoft.com/office/officeart/2009/3/layout/IncreasingArrowsProcess
+Increasing Circle Process	list	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2008/layout/IncreasingCircleProcess
+Interconnected Block Process	process	hier5	True	shapes-exact	no	no	shapes-exact	composite sp tx	urn:microsoft.com/office/officeart/2011/layout/InterconnectedBlockProcess
+Interconnected Rings	relationship	hier5	True	exact	no	no	exact	composite tx	urn:microsoft.com/office/officeart/2005/8/layout/rings+Icon
+Inverted Pyramid	pyramid	hier5	True	no	no	no	no	composite pyra sp tx	urn:microsoft.com/office/officeart/2005/8/layout/pyramid3
+Labeled Hierarchy	hierarchy	hier5	False	declined	no	no	no	composite conn hierChild hierRoot lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hierarchy6
+Linear Venn	relationship	hier5	True	exact	no	no	exact	lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/venn3
+Lined List	hierarchy	hier5	True	no	no	no	no	lin sp tx	urn:microsoft.com/office/officeart/2008/layout/LinedList
+Meet The Team	meettheteam	flat3,hier5,hier8	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2024/layout/MeetTheTeam
+Meet The Team Card	meettheteam	hier5	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2024/layout/MeetTheTeamCard
+Meet The Team Card Vertical	meettheteam	hier5	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2024/layout/MeetTheTeamCardVertical
+Meet The Team Oval	meettheteam	hier5	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2024/layout/MeetTheTeamOval
+Multidirectional Cycle	cycle	hier5	False	no	no	no	no	conn cycle tx	urn:microsoft.com/office/officeart/2005/8/layout/cycle7
+Name and Title Organization Chart	hierarchy	hier5	False	no	no	no	no	composite conn hierChild hierRoot sp tx	urn:microsoft.com/office/officeart/2008/layout/NameandTitleOrganizationalChart
+Nested Target	relationship	hier5	True	shapes-close	no	no	shapes-close	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/target2
+Nondirectional Cycle	cycle	hier5	False	no	no	no	no	conn cycle sp tx	urn:microsoft.com/office/officeart/2005/8/layout/cycle6
+Numbered Card List	textcard	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2024/layout/NumberedTitleCardList
+Numbered Dots Horizontal	timeline	hier5	True	no	no	no	no	composite conn lin sp tx	urn:microsoft.com/office/officeart/2026/layout/NumberedDotsHorizontal
+Numbered Dots Vertical	timeline	hier5	True	no	no	no	no	composite conn lin sp tx	urn:microsoft.com/office/officeart/2026/layout/NumberedDotsVertical
+Numbered Linear Arrow Process	process	hier5	False	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2024/layout/NumberedLinearArrowProcess
+Numbered Title List	textcard	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2024/layout/NumberedTitleList
+Opposing Arrows	relationship	fallback-n2	True	no	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/arrow4
+Opposing Ideas	relationship	fallback-n4	True	shapes-exact	no	no	shapes-exact	composite sp tx	urn:microsoft.com/office/officeart/2009/3/layout/OpposingIdeas
+Organization Chart	hierarchy	flat3,hier5,hier8	True	no	no	no	no	composite conn hierChild hierRoot sp tx	urn:microsoft.com/office/officeart/2005/8/layout/orgChart1
+Phased Process	process	hier5	True	no	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2009/3/layout/PhasedProcess
+Picture Accent Blocks	picture	hier5	False	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2008/layout/PictureAccentBlocks
+Picture Accent List	list	flat3,hier5,hier8	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hList2
+Picture Accent Process	process	hier5	True	shapes-exact	no	no	shapes-exact	composite conn lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hProcess10
+Picture Caption List	list	hier5	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2005/8/layout/pList1
+Picture Frame	picture	hier5	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2011/layout/Picture Frame
+Picture Grid	picture	flat3,hier5,hier8	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2008/layout/PictureGrid
+Picture Lineup	picture	hier5	False	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2008/layout/PictureLineup
+Picture Organization Chart	hierarchy	hier5	False	no	no	no	no	composite conn hierChild hierRoot sp tx	urn:microsoft.com/office/officeart/2005/8/layout/pictureOrgChart+Icon
+Picture Strips	list	hier5	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2008/layout/PictureStrips
+Pie Process	list	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2009/3/layout/PieProcess
+Plus and Minus	relationship	fallback-n2	True	no	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2009/3/layout/PlusandMinus
+Process Arrows	process	hier5	True	shapes-exact	no	no	shapes-exact	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hProcess6
+Process List	process	hier5	True	rough	no	no	rough	conn lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/lProcess1
+Pyramid List	pyramid	flat3,hier5,hier8	True	shapes-rough	no	no	shapes-rough	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/pyramid2
+Radial Cluster	relationship	hier5	False	no	no	no	no	composite conn cycle tx	urn:microsoft.com/office/officeart/2008/layout/RadialCluster
+Radial Cycle	cycle	flat3,hier5,hier8	False	no	no	no	no	composite conn cycle sp tx	urn:microsoft.com/office/officeart/2005/8/layout/radial6
+Radial List	relationship	hier5	False	no	no	no	no	composite conn cycle sp tx	urn:microsoft.com/office/officeart/2005/8/layout/radial2
+Radial Picture List	picture	fallback-n4	True	no	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2011/layout/RadialPictureList
+Radial Venn	relationship	hier5	False	no	no	no	no	composite cycle tx	urn:microsoft.com/office/officeart/2005/8/layout/radial3
+Random to Result Process	process	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2009/3/layout/RandomtoResultProcess
+Repeating Bending Process	process	hier5	True	no	no	no	no	conn snake tx	urn:microsoft.com/office/officeart/2005/8/layout/bProcess3
+Reverse List	relationship	fallback-n2	True	exact	no	no	exact	composite sp tx	urn:microsoft.com/office/officeart/2009/layout/ReverseList
+Segmented Cycle	cycle	hier5	True	no	no	no	no	composite conn sp tx	urn:microsoft.com/office/officeart/2005/8/layout/cycle8
+Segmented Process	process	hier5	True	shapes-exact	no	no	shapes-exact	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/process4
+Segmented Pyramid	pyramid	flat3,hier5,hier8	True	exact	no	no	exact	composite tx	urn:microsoft.com/office/officeart/2005/8/layout/pyramid4
+Small Dots Horizontal	timeline	flat3,hier5,hier8	True	shapes-exact	no	no	shapes-exact	composite lin sp tx	urn:microsoft.com/office/officeart/2026/layout/SmallDotsHorizontal
+Small Dots Vertical	timeline	hier5	True	exact	no	no	exact	composite lin sp tx	urn:microsoft.com/office/officeart/2026/layout/SmallDotsVertical
+Snapshot Picture List	picture	hier5	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2009/3/layout/SnapshotPictureList
+Spiral Picture	picture	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2009/3/layout/SpiralPicture
+Square Accent List	list	flat3,hier5,hier8	False	no	no	no	no	composite hierChild hierRoot sp tx	urn:microsoft.com/office/officeart/2008/layout/SquareAccentList
+Stacked List	list	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hList9
+Stacked Venn	relationship	hier5	False	no	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/venn2
+Staggered Process	process	hier5	True	shapes-exact	no	no	shapes-exact	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/vProcess5
+Step Down Process	process	hier5	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2005/8/layout/StepDownProcess
+Step Up Process	process	hier5	False	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2009/3/layout/StepUpProcess
+Sub-Step Process	process	hier5	True	no	no	no	no	conn lin sp tx	urn:microsoft.com/office/officeart/2009/3/layout/SubStepProcess
+Tab List	list	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2011/layout/TabList
+Tabbed Arc	relationship	hier5	True	shapes-rough	no	no	shapes-rough	cycle tx	urn:diagrams.loki3.com/TabbedArc+Icon
+Table Hierarchy	hierarchy	flat3,hier5,hier8	False	no	shapes-rough	no	shapes-rough	lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hierarchy4
+Table List	list	hier5	True	exact	no	no	exact	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hList3
+Target List	relationship	hier5	True	shapes-exact	no	no	shapes-exact	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/target3
+Text Card Short Line	textcard	flat3,hier5,hier8	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2026/layout/TextCardShortLine
+Text Card Short Line Number	textcard	hier5	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2026/layout/TextCardShortLineNumber
+Text Card Short Line Quote	textcard	hier5	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2026/layout/TextCardShortLineQuote
+Text Card Short Line Wide	textcard	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2026/layout/TextCardShortLineWide
+Text Card Side Line Icon	textcard	hier5	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2026/layout/TextCardSideLineIcon
+Text Card Side Line Numbered	textcard	hier5	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2026/layout/TextCardSideLineNumbered
+Text Card Side Line Quote	textcard	hier5	True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2026/layout/TextCardSideLineQuote
+Text Card Side Line Wide Image	textcard	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2026/layout/TextCardSideLineWideImage
+Text Cycle	cycle	flat3,hier5,hier8	True	no	no	no	no	conn cycle sp tx	urn:microsoft.com/office/officeart/2005/8/layout/cycle1
+Theme Picture Accent	picture	hier5	True	shapes-exact	no	no	shapes-exact	composite sp tx	urn:microsoft.com/office/officeart/2011/layout/ThemePictureAccent
+Theme Picture Alternating Accent	picture	hier5	True	shapes-exact	no	no	shapes-exact	composite sp tx	urn:microsoft.com/office/officeart/2011/layout/ThemePictureAlternatingAccent
+Theme Picture Grid	picture	hier5	True	no	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2011/layout/ThemePictureGrid
+Title Picture Lineup	picture	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2008/layout/TitlePictureLineup
+Titled Matrix	matrix	fallback-n1	True	exact	no	no	exact	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/matrix1
+Titled Picture Accent List	picture	hier5	False	no	no	no	no	composite hierChild hierRoot sp tx	urn:microsoft.com/office/officeart/2008/layout/PictureAccentList
+Titled Picture Blocks	picture	hier5	True	shapes-rough	no	no	shapes-rough	composite snake sp tx	urn:microsoft.com/office/officeart/2008/layout/TitledPictureBlocks
+Trapezoid List	list	hier5	True	shapes-exact	no	no	shapes-exact	lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/hList6
+Upward Arrow	process	hier5	True	no	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/arrow2
+Varying Width List	list	hier5	True	no	no	no	no	lin sp tx	urn:diagrams.loki3.com/VaryingWidthList
+Vertical Accent List	list	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2008/layout/VerticalAccentList
+Vertical Action List	list	hier5	True	exact	no	no	exact	composite lin sp tx	urn:microsoft.com/office/officeart/2024/layout/VerticalActionList
+Vertical Arrow List	process	hier5	True	exact	no	no	exact	lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/vList6
+Vertical Bending Process	process	hier5	True	rough	no	no	rough	composite conn snake sp tx	urn:microsoft.com/office/officeart/2005/8/layout/bProcess4
+Vertical Block List	list	hier5	True	no	no	no	no	lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/vList5
+Vertical Box List	list	hier5	True	exact	no	no	exact	lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/list1
+Vertical Bracket List	list	hier5	False	no	no	no	no	lin sp tx	urn:diagrams.loki3.com/BracketList
+Vertical Bullet List	list	flat3,hier5,hier8	True	no	no	no	no	lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/vList2
+Vertical Chevron List	process	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/chevron2
+Vertical Circle List	list	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2008/layout/VerticalCircleList
+Vertical Curved List	list	hier5	True	no	no	no	no	composite conn cycle sp tx	urn:microsoft.com/office/officeart/2008/layout/VerticalCurvedList
+Vertical Equation	relationship	hier5	True	no	no	no	no	conn lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/equation2
+Vertical Picture Accent List	list	hier5	True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/vList3
+Vertical Picture List	list	hier5	True	shapes-exact	no	no	shapes-exact	composite lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/vList4
+Vertical Process	process	hier5	False	close	no	no	no	conn lin tx	urn:microsoft.com/office/officeart/2005/8/layout/process2

@@ -1,0 +1,17 @@
+layout	category	datasets	engineFirst	engine	legacy	heuristic	chain	algs	uniqueId
+AccentedPicture	None		True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2008/layout/AccentedPicture
+AlternatingCircleProcess#1	None		False	shapes-exact	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2024/layout/AlternatingCircleProcess#1
+AlternatingHexagons	None		True	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2008/layout/AlternatingHexagons
+CircleArrowProcess	None		True	no	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2009/layout/CircleArrowProcess
+HorizontalActionList	None		False	no	no	no	no	composite lin sp tx	urn:microsoft.com/office/officeart/2024/layout/HorizontalActionList
+MeetTheTeam	None		True	no	no	no	no	composite snake sp tx	urn:microsoft.com/office/officeart/2024/layout/MeetTheTeam
+architecture	None		False	no	shapes-rough	no	shapes-rough	lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/architecture
+arrow6	None		False	shapes-exact	no	no	no	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/arrow6
+cycle2	None	,	True	exact	no	no	exact	conn cycle tx	urn:microsoft.com/office/officeart/2005/8/layout/cycle2
+cycle8	None		True	no	no	no	no	composite conn sp tx	urn:microsoft.com/office/officeart/2005/8/layout/cycle8
+default	None	,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,	True	no	no	no	no	snake sp tx	urn:microsoft.com/office/officeart/2005/8/layout/default
+matrix3	None		True	exact	no	no	exact	composite sp tx	urn:microsoft.com/office/officeart/2005/8/layout/matrix3
+mylayout	None	,	False	no	declined	declined	no	composite conn hierChild hierRoot lin sp tx	mylayout
+process3	None		True	no	no	no	no	composite conn lin sp tx	urn:microsoft.com/office/officeart/2005/8/layout/process3
+pyramid1	None		True	shapes-exact	shapes-exact	shapes-rough	shapes-exact	composite pyra sp tx	urn:microsoft.com/office/officeart/2005/8/layout/pyramid1
+radial1	None		False	no	no	no	no	conn cycle tx	urn:microsoft.com/office/officeart/2005/8/layout/radial1

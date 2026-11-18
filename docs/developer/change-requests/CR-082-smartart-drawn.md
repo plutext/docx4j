@@ -1,7 +1,7 @@
 # CR-082: SmartArt drawn - from its drawing cache (`dsp:drawing`), and by its own layout definition where there is none
 
 Status: PROPOSED 2026-11-09. Drafted on Jason's request (the four CRs of 2026-11-09; see CR-080's Status). Phase
-0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); phase 2 done 2026-11-18 (below); phase 3 done 2026-11-18 (below); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
+0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); phase 2 done 2026-11-18 (below); phase 3 done 2026-11-18 (below); phase 4's measurement done 2026-11-18, its go/no-go Jason's (below); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
 c0a66b610, Apache POI trunk ae62bb5116 and docxide-pdf 9508da2, and the specifications in §12. Revised 2026-11-09
 (Jason: "add a rendering phase to the CRs where appropriate: WordArt or SmartArt we can't output is a gap"):
 - phase 4 draws a diagram that has no cache by running its own layout definition (D1, D8);
@@ -286,6 +286,18 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     - From that list, Jason decides what is ported: the engine alone for the layouts it reproduces, the interpreter as
       well, or nothing.
     - The estimate is set then.
+    - **Measured 2026-11-18** (`CR-082-notes/phase4-findings.md`, harness in `phase4/`; ooxml at 9ff78cf6a):
+      - within 1% of the frame, the engine reproduces 23 of the gallery's 176 layouts (35 of its 229 diagrams), the
+        best of them to the EMU;
+      - legacy reproduces 1 layout and the heuristic none.
+      - What separates the rest is classed: shapes omitted (12 layouts, 7 of them `conn` connectors, among them the
+        hierarchies and org charts, every box right), shapes painted (15), font fit (10), text on the wrong shapes
+        (18), geometry (96).
+      - Of the load survey's cacheless sample (158 diagrams), the layouts of 18 are reproduced as the engine stands,
+        and of about 61 to 70 with five named fixes. The engine declines any diagram with an assistant node, which the
+        gallery lacks and 9 of the 100 cacheless documents have.
+      - Options A (the engine for its 23), B (A with the fixes) and C (nothing), with a Word round on the 100
+        cacheless documents recommended first, are for Jason's go/no-go (findings §7).
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.
