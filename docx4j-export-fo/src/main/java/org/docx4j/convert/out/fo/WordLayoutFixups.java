@@ -1701,7 +1701,11 @@ public final class WordLayoutFixups {
 		 * @since 17.3.3 */
 		if (absolute && ancestorCell(first) != null) return;
 		if (!absolute) {
-			floatFrame(doc, group, w, left - marginLeft, y, measure, hSpace, vSpace, wrap);
+			if ("notBeside".equals(wrap)) {
+				inFlowFrame(doc, group, w, h, hRule, left - marginLeft);
+			} else {
+				floatFrame(doc, group, w, left - marginLeft, y, measure, hSpace, vSpace, wrap);
+			}
 			return;
 		}
 		if (w <= 0) w = Math.max(0, measure - (left - marginLeft));
@@ -1753,6 +1757,86 @@ public final class WordLayoutFixups {
 			moveInto(abs, group);
 			parent.insertBefore(wrapper, after); // insertBefore(w, null) appends
 		}
+	}
+
+	/**
+	 * A frame anchored to the text that lets no text beside it ({@code w:wrap="notBeside"}): it stays in the flow, where
+	 * it is the band it is in Word, in a container of the frame's width ({@code w:w}) and, where its {@code w:hRule} is
+	 * exact, its height ({@code w:h}), as a page-anchored frame's ({@link #positionFrame}); at its offset across the
+	 * column only where it has a width. Word places it where the gap above its anchor paragraph begins, below the space
+	 * after the paragraph before, and gives the paragraph below it only its share of that gap, max(0, before - after):
+	 * round cr050-frame f01 (docx4j CR-082-notes/build_frame.py, Word 365, 2026-11-18: a frame 200 x 100 exact after a
+	 * paragraph with 18pt after, the next with 24pt before; Word's frame at 114 to 214, filled with its paragraph's
+	 * shading, the next paragraph at 220; docx4j's frame had been a line high, the next paragraph at 150). A frame with
+	 * neither a width nor an exact height is left as it was, a paragraph in the flow (a minimum height in the flow is
+	 * honoured by no renderer); so is one in a table cell, which Word does not position. Not applied, unmeasured: its
+	 * {@code w:y}, and its own paragraphs' spacing against the gap.  @since 17.3.7
+	 */
+	private static void inFlowFrame(Document doc, List<Element> group, double w, double h, String hRule, double x) {
+		Element first = group.get(0), last = group.get(group.size() - 1);
+		boolean exact = h > 0 && "exact".equals(hRule);
+		if (!(w > 0) && !exact) return;
+		if (ancestorCell(first) != null) return;
+		/* what moves: each paragraph, or the block paragraph shading put round the frame's paragraphs alone, so that
+		 * its background is the frame's width (Word's fill is the frame's 200 x 100 in f01) */
+		List<Element> units = new ArrayList<>();
+		for (Element block : group) {
+			Element unit = block;
+			while (unit.getParentNode() instanceof Element && isFo((Element) unit.getParentNode(), "block")
+					&& onlyFrom((Element) unit.getParentNode(), group)) {
+				unit = (Element) unit.getParentNode();
+			}
+			if (!units.contains(unit)) units.add(unit);
+		}
+		Node parent = units.get(0).getParentNode();
+		if (parent == null) return;
+		// the paragraph below keeps only its share of the gap the paragraph above began
+		Element before = previousElementSibling(units.get(0));
+		Element below = nextInTheFlow(last);
+		if (before != null && isFo(before, "block") && below != null && isFo(below, "block")
+				&& below.getAttribute(HINT_FRAME).length() == 0) {
+			double after = spacePt(before, "space-after");
+			double spaceBefore = spacePt(below, "space-before");
+			if (after > 0 && spaceBefore > 0) {
+				below.removeAttribute("space-before.optimum");
+				below.setAttribute("space-before", pt(Math.max(0, spaceBefore - after)));
+			}
+		}
+		Element frame = doc.createElementNS(FO_NS, "fo:block-container");
+		if (w > 0) frame.setAttribute("width", pt(w));
+		if (exact) frame.setAttribute("height", pt(h));
+		frame.setAttribute("overflow", "visible");
+		frame.setAttribute("start-indent", pt(w > 0 ? Math.max(0, x) : 0));
+		frame.setAttribute("end-indent", "0pt");
+		// shading the frame's paragraphs share fills the whole frame, as Word's does (f01: 200 x 100)
+		String fill = units.get(0).getAttribute("background-color");
+		for (Element unit : units) if (!fill.equals(unit.getAttribute("background-color"))) fill = "";
+		if (fill.length() > 0) frame.setAttribute("background-color", fill);
+		parent.insertBefore(frame, units.get(0));
+		for (Element unit : units) {
+			unit.getParentNode().removeChild(unit);
+			/* a paragraph's indents are Word's inside its frame, measured from the frame's edge as from the
+			 * container's here; where it states none it would inherit the container's offset */
+			if (!unit.hasAttribute("start-indent")) unit.setAttribute("start-indent", "0pt");
+			if (!unit.hasAttribute("end-indent")) unit.setAttribute("end-indent", "0pt");
+			dropPagination(unit);
+			frame.appendChild(unit);
+		}
+	}
+
+	/** Whether every element child of the block is one of the group's blocks, or holds only such blocks. */
+	private static boolean onlyFrom(Element block, List<Element> group) {
+		boolean any = false;
+		for (Node n = block.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (!(n instanceof Element)) {
+				if (n.getTextContent().trim().length() > 0) return false;
+				continue;
+			}
+			Element child = (Element) n;
+			if (!group.contains(child) && !(isFo(child, "block") && onlyFrom(child, group))) return false;
+			any = true;
+		}
+		return any;
 	}
 
 	/**
@@ -8268,6 +8352,12 @@ public final class WordLayoutFixups {
 	private static Element nextElementSibling(Element el) {
 		Node n = el.getNextSibling();
 		while (n != null && !(n instanceof Element)) n = n.getNextSibling();
+		return (Element) n;
+	}
+
+	private static Element previousElementSibling(Element el) {
+		Node n = el.getPreviousSibling();
+		while (n != null && !(n instanceof Element)) n = n.getPreviousSibling();
 		return (Element) n;
 	}
 

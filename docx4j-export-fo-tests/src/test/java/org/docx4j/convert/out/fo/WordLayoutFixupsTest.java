@@ -2083,6 +2083,67 @@ public class WordLayoutFixupsTest {
 		assertEquals("one frame", 1, fixed);
 	}
 
+	/**
+	 * A frame anchored to the text that lets no text beside it stays in the flow at its own width and height (Word's
+	 * round cr050-frame f01: 200 x 100 exact, filled with its paragraph's shading), and the paragraph below it keeps only
+	 * its share of the gap, max(0, 24 - 18): Word's next paragraph at the frame's foot + 6.  @since 17.3.7
+	 */
+	@Test
+	public void aTextFrameNotBesideKeepsItsHeightInTheFlow() throws Exception {
+		String spec = "margin:text:0:0:::4000:2000:exact:notBeside::::";
+		String out = WordLayoutFixups.apply(flow("<fo:block space-after=\"18pt\">before</fo:block>"
+				+ "<fo:block background-color=\"#FFFF99\"><fo:block docx4j-frame=\"" + spec + "\" background-color=\"#FFFF99\">"
+				+ "frame</fo:block></fo:block>"
+				+ "<fo:block space-before=\"24pt\">below</fo:block>"), 15);
+		org.w3c.dom.Document d = parse(out);
+		org.w3c.dom.NodeList bcs = d.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format", "block-container");
+		assertEquals(out, 1, bcs.getLength());
+		org.w3c.dom.Element frame = (org.w3c.dom.Element) bcs.item(0);
+		assertEquals(out, "200pt", frame.getAttribute("width"));
+		assertEquals(out, "100pt", frame.getAttribute("height"));
+		assertEquals("the shading fills the frame", "#FFFF99", frame.getAttribute("background-color"));
+		assertEquals("in the flow", "", frame.getAttribute("absolute-position"));
+		assertEquals("the shading block moved in whole", "fo:flow", ((org.w3c.dom.Element) frame.getParentNode()).getTagName());
+		assertTrue(out, out.contains("space-before=\"6pt\">below"));
+		// at least or auto: its width, its text's height (no renderer honours a minimum in the flow)
+		String atLeast = WordLayoutFixups.apply(flow("<fo:block docx4j-frame=\"margin:text:0:0:::4000:2000:atLeast:notBeside::::\">f</fo:block>"), 15);
+		assertTrue(atLeast, atLeast.contains("width=\"200pt\""));
+		assertFalse(atLeast, atLeast.contains("height=\"100pt\"") || atLeast.contains("minimum"));
+		// neither a width nor an exact height: left a paragraph, as before
+		String none = WordLayoutFixups.apply(flow("<fo:block space-after=\"18pt\">a</fo:block>"
+				+ "<fo:block docx4j-frame=\"margin:text:0:0::right::2000:auto:notBeside::::\">f</fo:block>"
+				+ "<fo:block space-before=\"24pt\">below</fo:block>"), 15);
+		assertFalse(none, none.contains("block-container"));
+		assertTrue(none, none.contains("space-before=\"24pt\">below"));
+		// no width, exact: no offset across the column (its w:x or xAlign would put a box of no width at it)
+		String noWidth = WordLayoutFixups.apply(flow("<fo:block docx4j-frame=\"margin:text:1440:0::::2000:exact:notBeside::::\">f</fo:block>"), 15);
+		assertTrue(noWidth, noWidth.contains("height=\"100pt\""));
+		assertTrue(noWidth, noWidth.matches("(?s).*<fo:block-container[^>]*start-indent=\"0pt\".*"));
+		assertFalse(noWidth, noWidth.contains("width="));
+		// a paragraph's indents inside the frame are kept; one stating none is at the frame's edge
+		String ind = WordLayoutFixups.apply(flow("<fo:block docx4j-frame=\"margin:text:72:0:::4000:2000:exact:notBeside::::\""
+				+ " start-indent=\"36pt\" keep-with-next=\"always\">f</fo:block>"
+				+ "<fo:block docx4j-frame=\"margin:text:72:0:::4000:2000:exact:notBeside::::\">g</fo:block>"), 15);
+		assertTrue("its w:x, 72 twips: " + ind, ind.matches("(?s).*<fo:block-container[^>]*start-indent=\"3\\.6pt\".*"));
+		assertTrue(ind, ind.contains("start-indent=\"36pt\""));
+		assertTrue(ind, ind.matches("(?s).*start-indent=\"0pt\"[^>]*>g<.*"));
+		assertFalse("pagination dropped: " + ind, ind.contains("keep-with-next"));
+		// no space after above it: the space before kept
+		String noAfter = WordLayoutFixups.apply(flow("<fo:block>before</fo:block><fo:block docx4j-frame=\"" + spec + "\">f</fo:block>"
+				+ "<fo:block space-before=\"24pt\">below</fo:block>"), 15);
+		assertTrue(noAfter, noAfter.contains("space-before=\"24pt\">below"));
+	}
+
+	/** In a table cell Word does not position a frame: a text frame not beside stays as it was.  @since 17.3.7 */
+	@Test
+	public void aTextFrameNotBesideInACellIsLeftAlone() {
+		String out = WordLayoutFixups.apply(flow("<fo:table><fo:table-body><fo:table-row><fo:table-cell><fo:block space-after=\"18pt\">a</fo:block>"
+				+ "<fo:block docx4j-frame=\"margin:text:0:0:::4000:2000:exact:notBeside::::\">f</fo:block>"
+				+ "<fo:block space-before=\"24pt\">below</fo:block></fo:table-cell></fo:table-row></fo:table-body></fo:table>"), 15);
+		assertFalse(out, out.contains("block-container"));
+		assertTrue(out, out.contains("space-before=\"24pt\">below"));
+	}
+
 	/** A w:h that w:hRule auto ignores does not split a frame (6603's "Our reference", h 567
 	 *  from its style, and "&lt;Kurzzeichen HR&gt;", no h: one frame in Word); an exact one does.
 	 *  @since 17.3.3 */
