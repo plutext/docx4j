@@ -1,0 +1,428 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+    Translated into Java from ChristopherVR/ooxml (https://github.com/ChristopherVR/ooxml),
+    src/core/diagram/engine/alg-hier.ts, hier-measure.ts, hier-node-size.ts, hier-hang.ts and
+    hier-assistants.ts at commit 9ff78cf6a7c65dbeabb84a89a1099af4258decc7, Copyright
+    2025-present pptx-viewer contributors, licensed under the Apache License, Version 2.0.
+
+ */
+package org.docx4j.chart.render.smartart.layout;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.docx4j.chart.render.smartart.layout.DataModel.PointType;
+import org.docx4j.chart.render.smartart.layout.HierShape.Rect;
+import org.docx4j.chart.render.smartart.layout.LayoutDefinition.Constraint;
+import org.docx4j.chart.render.smartart.layout.LayoutNode.Box;
+
+/**
+ * The hierRoot and hierChild algorithms (ECMA-376 Part 1, 21.4.2): the hierarchy and org-chart
+ * family. A definition unrolls the recursion by hand: a hierChild fans out its points, one
+ * hierRoot each; a hierRoot holds its own node (a composite) and hierChild rows one generation
+ * deeper (an org chart adds a row for assistants).
+ *
+ * <p>ooxml's model, measured on the gallery's Hierarchy and Organization Chart caches: the tree is
+ * laid out once, bottom up, in the definition's unscaled space (every node at the w and h its
+ * composite was given, sibSp between siblings, sp between a node and its rows; subtrees packed by
+ * outline), then scaled uniformly to fit the frame and centred on what it draws. The outermost
+ * hierarchy node places every one below it; the nested ones keep those boxes.</p>
+ *
+ * <ul>
+ * <li>hierAlign puts the node on one side of its rows (t, b, l, r), aligned along it (CtrCh /
+ * CtrDes centred, L / T start, R / B end).</li>
+ * <li>A tL / tR node over vertical columns (hierChild linDir fromT) hangs them, inset by its
+ * alignOff of its width (else 0.25), one sp below it.</li>
+ * <li>Assistants pair up in a band one sp below their manager, above the other rows, either side
+ * of the manager's centre line, sibSp / 2 from it; a row with secLinDir splits its items the same
+ * way.</li>
+ * </ul>
+ */
+final class AlgHier {
+
+	private AlgHier() {
+	}
+
+	private static final Set<String> HIER_ALGS = new HashSet<>(Arrays.asList("hierRoot", "hierChild"));
+
+	/** A hanging column's inset from the parent's near edge, as a fraction of its width. */
+	static final double HANG_OFFSET_RATIO = 0.25;
+
+	static boolean isHier(LayoutNode node) {
+		return HIER_ALGS.contains(node.algType());
+	}
+
+	private static boolean hasHierAncestor(LayoutNode node) {
+		for (LayoutNode a = node.parent; a != null; a = a.parent) {
+			if (isHier(a)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * An assistant this port can't place: the band is modelled below a manager heading its rows
+	 * from the top; one aligned to another side (a horizontal org chart) is declined.
+	 */
+	static boolean isUnplacedAssistant(LayoutNode node) {
+		if (!"hierRoot".equals(node.algType()) || node.point.type != PointType.ASST) {
+			return false;
+		}
+		LayoutNode manager = node.parent == null ? null : node.parent.parent;
+		if (manager == null || !"hierRoot".equals(manager.algType())) {
+			return true;
+		}
+		String hierAlign = manager.alg.param("hierAlign") == null ? "tCtrCh" : manager.alg.param("hierAlign");
+		return !hierAlign.startsWith("t");
+	}
+
+	static void arrange(LayoutNode node) {
+		if (hasHierAncestor(node)) {
+			return;
+		}
+		placeScaled(node, "hierRoot".equals(node.algType()) ? measureRoot(node) : measureChild(node));
+	}
+
+	/** Every hierarchy container below node gets the bounds of what it holds. */
+	private static Box fitContainers(LayoutNode node) {
+		List<Box> boxes = new ArrayList<>();
+		for (LayoutNode c : node.children) {
+			Box inner = isHier(c) ? fitContainers(c) : c.box;
+			if (inner != null && inner.w > 0 && inner.h > 0) {
+				boxes.add(inner);
+			}
+		}
+		if (boxes.isEmpty()) {
+			return null;
+		}
+		Box bounds = HierShape.boundsOf(boxes);
+		if (isHier(node) && hasHierAncestor(node)) {
+			node.box = bounds;
+		}
+		return bounds;
+	}
+
+	/** The shape scaled uniformly into the node's box, centred on what it draws. */
+	private static void placeScaled(LayoutNode node, HierShape shape) {
+		Box box = node.box;
+		Box bounds = shape.bounds();
+		if (box == null || !(bounds.w > 0) || !(bounds.h > 0)) {
+			return;
+		}
+		double scale = Math.min(box.w / bounds.w, box.h / bounds.h);
+		double ox = box.x + (box.w - bounds.w * scale) / 2 - bounds.x * scale;
+		double oy = box.y + (box.h - bounds.h * scale) / 2 - bounds.y * scale;
+		for (Rect r : shape.rects) {
+			r.node.box = new Box(ox + r.x * scale, oy + r.y * scale, r.w * scale, r.h * scale);
+		}
+		fitContainers(node);
+	}
+
+	// ---- measuring (hier-measure.ts)
+
+	/** The node's hierRoot children: its items. */
+	static List<LayoutNode> itemsOf(LayoutNode node) {
+		List<LayoutNode> out = new ArrayList<>();
+		for (LayoutNode c : node.children) {
+			if ("hierRoot".equals(c.algType())) {
+				out.add(c);
+			}
+		}
+		return out;
+	}
+
+	private static List<LayoutNode> rowsOf(LayoutNode root) {
+		List<LayoutNode> out = new ArrayList<>();
+		for (LayoutNode c : root.children) {
+			if ("hierChild".equals(c.algType()) && !itemsOf(c).isEmpty()) {
+				out.add(c);
+			}
+		}
+		return out;
+	}
+
+	/** The node's own parts: everything but a nested row or a connector. */
+	private static List<LayoutNode> partsOf(LayoutNode root) {
+		List<LayoutNode> out = new ArrayList<>();
+		for (LayoutNode c : root.children) {
+			if (!"hierChild".equals(c.algType()) && !"conn".equals(c.algType())) {
+				out.add(c);
+			}
+		}
+		return out;
+	}
+
+	private static double value(LayoutNode node, String type) {
+		Double v = node.values.get(type);
+		return v == null ? 0 : Math.max(0, v);
+	}
+
+	/** Shapes packed one after another along an axis, gap apart by outline. */
+	private static HierShape pack(List<HierShape> shapes, boolean vertical, double gap, boolean end) {
+		List<Rect> rects = new ArrayList<>();
+		List<Box> heads = new ArrayList<>();
+		double thickness = 0;
+		for (HierShape s : shapes) {
+			thickness = Math.max(thickness, vertical ? s.bounds().w : s.bounds().h);
+		}
+		for (HierShape shape : shapes) {
+			Box b = shape.bounds();
+			double across = vertical ? b.w : b.h;
+			// aligned across the axis: start by default, end for chAlign b / r
+			double crossShift = end ? thickness - across : 0;
+			HierShape placed = vertical ? shape.shift(crossShift - b.x, 0) : shape.shift(0, crossShift - b.y);
+			if (!rects.isEmpty() && vertical) {
+				// a column stacks whole subtrees: Left Hanging's next report drops below the
+				// previous one's deepest child
+				Box above = HierShape.boundsOfRects(rects);
+				placed = placed.shift(0, above.y + above.h + gap - placed.bounds().y);
+			} else if (!rects.isEmpty()) {
+				double offset = HierShape.packOffset(rects, placed.rects, gap, vertical);
+				if (offset == Double.NEGATIVE_INFINITY) {
+					Box prev = heads.get(heads.size() - 1);
+					offset = vertical ? prev.y + prev.h + gap - placed.head.y : prev.x + prev.w + gap - placed.head.x;
+				}
+				placed = vertical ? placed.shift(0, offset) : placed.shift(offset, 0);
+			}
+			rects.addAll(placed.rects);
+			heads.add(placed.head);
+		}
+		return new HierShape(rects, HierShape.boundsOf(heads));
+	}
+
+	/** A hierChild row: its items along linDir, packed sibSp apart, aligned across by chAlign. */
+	static HierShape measureChild(LayoutNode node) {
+		String linDir = node.alg.param("linDir") == null ? "fromL" : node.alg.param("linDir");
+		boolean vertical = "fromT".equals(linDir) || "fromB".equals(linDir);
+		boolean reversed = "fromR".equals(linDir) || "fromB".equals(linDir);
+		List<HierShape> items = new ArrayList<>();
+		for (LayoutNode item : itemsOf(node)) {
+			items.add(measureRoot(item));
+		}
+		if (reversed) {
+			java.util.Collections.reverse(items);
+		}
+		String chAlign = node.alg.param("chAlign") == null ? "" : node.alg.param("chAlign");
+		return pack(items, vertical, value(node, "sibSp"), "b".equals(chAlign) || "r".equals(chAlign));
+	}
+
+	/** Shift along the alignment axis lining the rows' heads up with the node. */
+	private static double alignShift(Box node, Box heads, String align, boolean vertical) {
+		double n0 = vertical ? node.x : node.y, nLen = vertical ? node.w : node.h;
+		double g0 = vertical ? heads.x : heads.y, gLen = vertical ? heads.w : heads.h;
+		if ("start".equals(align)) {
+			return n0 - g0;
+		}
+		if ("end".equals(align)) {
+			return n0 + nLen - (g0 + gLen);
+		}
+		return n0 + nLen / 2 - (g0 + gLen / 2);
+	}
+
+	/**
+	 * How far a hanging column sits in from the node's aligned edge, as a fraction of its width:
+	 * the node's own alignOff as stated (the org charts state 0.25, or 0.65 once the node has an
+	 * assistant), else 0.25.
+	 */
+	private static double hangInset(LayoutNode root) {
+		Double declared = null;
+		for (Constraint c : root.constraints) {
+			if ("alignOff".equals(c.type) && "self".equals(c.rel) && "none".equals(c.refType) && c.hasVal) {
+				declared = c.val;
+				break;
+			}
+		}
+		if (declared == null) {
+			declared = root.values.get("alignOff");
+		}
+		return declared != null && declared > 0 ? declared : HANG_OFFSET_RATIO;
+	}
+
+	private static boolean isColumn(LayoutNode row) {
+		String linDir = row.alg.param("linDir");
+		return "fromT".equals(linDir) || "fromB".equals(linDir);
+	}
+
+	private static boolean isAssistantRow(LayoutNode row) {
+		List<LayoutNode> items = itemsOf(row);
+		if (items.isEmpty() || !"hierChild".equals(row.algType())) {
+			return false;
+		}
+		for (LayoutNode item : items) {
+			if (item.point.type != PointType.ASST) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static boolean isTwoColumnRow(LayoutNode row) {
+		return row.alg.param("secLinDir") != null;
+	}
+
+	/** The items of the rows, measured. */
+	private static List<HierShape> measuredItems(List<LayoutNode> rows) {
+		List<HierShape> out = new ArrayList<>();
+		for (LayoutNode row : rows) {
+			for (LayoutNode item : itemsOf(row)) {
+				out.add(measureRoot(item));
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Shapes in two columns either side of the line centre from top: items alternate left, right;
+	 * each column stacks its items sp apart, left-aligned, the left column ending and the right
+	 * starting gap / 2 from the line. Returns {rects, bottom}.
+	 */
+	private static double placeTwoColumns(List<HierShape> shapes, double centre, double top, double gap, double sp,
+			List<Rect> out) {
+		double bottom = top;
+		for (int side = 0; side < 2; side++) {
+			double width = 0;
+			for (int i = side; i < shapes.size(); i += 2) {
+				width = Math.max(width, shapes.get(i).bounds().w);
+			}
+			double left = side == 0 ? centre - gap / 2 - width : centre + gap / 2;
+			double y = top;
+			for (int i = side; i < shapes.size(); i += 2) {
+				HierShape s = shapes.get(i);
+				Box b = s.bounds();
+				out.addAll(s.shift(left - b.x, y - b.y).rects);
+				y += b.h + sp;
+				bottom = Math.max(bottom, y - sp);
+			}
+		}
+		return bottom;
+	}
+
+	/**
+	 * A hierRoot: its own node and, on the side hierAlign names, its rows (stacked sp apart), the
+	 * node aligned against the rows' own nodes. A tL / tR node over vertical columns hangs them.
+	 */
+	static HierShape measureRoot(LayoutNode root) {
+		List<LayoutNode> parts = partsOf(root);
+		double[] size = nodeSize(parts);
+		double w = size[0], h = size[1], partW = size[2], partH = size[3], dx0 = size[4], dy0 = size[5];
+		Box head = new Box(0, 0, w, h);
+		List<Rect> own = new ArrayList<>();
+		for (LayoutNode part : parts) {
+			own.add(new Rect(part, dx0, dy0, partW, partH));
+		}
+		List<LayoutNode> rowNodes = rowsOf(root);
+		if (rowNodes.isEmpty()) {
+			return new HierShape(own, head);
+		}
+		double sp = value(root, "sp");
+		String hierAlign = root.alg.param("hierAlign") == null ? "tCtrCh" : root.alg.param("hierAlign");
+		String side = hierAlign.isEmpty() ? "" : hierAlign.substring(0, 1);
+		String rest = hierAlign.isEmpty() ? "" : hierAlign.substring(1);
+		String align = rest.startsWith("Ctr") ? "center" : "L".equals(rest) || "T".equals(rest) ? "start" : "end";
+		boolean vertical = "t".equals(side) || "b".equals(side);
+		List<LayoutNode> assistantRows = new ArrayList<>();
+		List<LayoutNode> rows = new ArrayList<>();
+		for (LayoutNode row : rowNodes) {
+			("t".equals(side) && isAssistantRow(row) ? assistantRows : rows).add(row);
+		}
+		double top = h + sp;
+		double centre = dx0 + partW / 2;
+		List<Rect> all = new ArrayList<>(own);
+		if (!assistantRows.isEmpty()) {
+			double bottom = placeTwoColumns(measuredItems(assistantRows), centre, top,
+					value(assistantRows.get(0), "sibSp"), sp, all);
+			top = bottom + sp;
+		}
+		if (rows.isEmpty()) {
+			return new HierShape(all, head);
+		}
+		boolean twoColumns = "t".equals(side);
+		for (LayoutNode row : rows) {
+			twoColumns &= isTwoColumnRow(row);
+		}
+		if (twoColumns) {
+			placeTwoColumns(measuredItems(rows), centre, top, value(rows.get(0), "sibSp"), sp, all);
+			return new HierShape(all, head);
+		}
+		List<HierShape> measured = new ArrayList<>();
+		for (LayoutNode row : rows) {
+			measured.add(measureChild(row));
+		}
+		HierShape group = pack(measured, vertical, sp, false);
+		Box gb = group.bounds();
+		HierShape placed;
+		if (vertical) {
+			double dy = "t".equals(side) ? top - gb.y : -sp - (gb.y + gb.h);
+			double dx = alignShift(head, group.head, align, true);
+			boolean columns = true;
+			for (LayoutNode row : rows) {
+				columns &= isColumn(row);
+			}
+			if ("t".equals(side) && !"center".equals(align) && columns) {
+				double inset = hangInset(root) * w;
+				dx = "start".equals(align) ? head.x + inset - group.head.x
+						: head.x + head.w - inset - (group.head.x + group.head.w);
+			}
+			placed = group.shift(dx, dy);
+		} else {
+			double dx = "l".equals(side) ? w + sp - gb.x : -sp - (gb.x + gb.w);
+			placed = group.shift(dx, alignShift(head, group.head, align, false));
+		}
+		all.addAll(placed.rects);
+		return new HierShape(all, head);
+	}
+
+	/**
+	 * A node's drawn extent: its parts' own w and h, widened to whatever their children reach once
+	 * the composite lays them out (Name and Title Organization Chart's title box runs from 0.2 w to
+	 * 1.1 w). {w, h, partW, partH, dx, dy}: the part's offset inside the extent.
+	 */
+	static double[] nodeSize(List<LayoutNode> parts) {
+		double partW = 0, partH = 0;
+		for (LayoutNode p : parts) {
+			Double w = p.values.get("w");
+			Double h = p.values.get("h");
+			partW = Math.max(partW, w == null ? 0 : w);
+			partH = Math.max(partH, h == null ? 0 : h);
+		}
+		double x0 = 0, y0 = 0, x1 = partW, y1 = partH;
+		for (LayoutNode p : parts) {
+			if (!"composite".equals(p.algType()) || !(partW > 0) || !(partH > 0)) {
+				continue;
+			}
+			p.box = new Box(0, 0, partW, partH);
+			LayoutDriver.evaluateWithReference(p, partW, partH);
+			AlgComposite.arrange(p);
+			for (LayoutNode c : p.children) {
+				Box b = c.box;
+				if (b == null || !(b.w > 0) || !(b.h > 0)) {
+					continue;
+				}
+				x0 = Math.min(x0, b.x);
+				y0 = Math.min(y0, b.y);
+				x1 = Math.max(x1, b.x + b.w);
+				y1 = Math.max(y1, b.y + b.h);
+			}
+		}
+		return new double[] { x1 - x0, y1 - y0, partW, partH, -x0, -y0 };
+	}
+}

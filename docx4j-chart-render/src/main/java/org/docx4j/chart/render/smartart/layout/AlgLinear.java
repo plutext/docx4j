@@ -203,16 +203,33 @@ final class AlgLinear {
 	private static double bisect(LayoutNode node, Box box, boolean horizontal, boolean crossLimited) {
 		double along = horizontal ? box.w : box.h;
 		double across = horizontal ? box.h : box.w;
+		return bisect(mid -> fits(measure(node, box, horizontal, mid, false), along, across, crossLimited));
+	}
+
+	/**
+	 * Word's bisection on a scale in [0, 1]: the lower bound once the interval is within
+	 * {@link #STOP} of it, or 0 when no scale tried fits. Word fits snake and cycle the same way
+	 * (findings section 13.6).
+	 */
+	static double bisect(java.util.function.DoublePredicate fits) {
 		double lo = 0, hi = 1;
 		for (int i = 0; i < MAX_STEPS && !(lo > 0 && hi - lo <= lo * STOP); i++) {
 			double mid = (lo + hi) / 2;
-			if (fits(measure(node, box, horizontal, mid, false), along, across, crossLimited)) {
+			if (fits.test(mid)) {
 				lo = mid;
 			} else {
 				hi = mid;
 			}
 		}
 		return lo;
+	}
+
+	/** The largest scale on Word's bisection grid not over {@code exact}, where exact &lt; 1. */
+	static double gridScale(double exact) {
+		if (!(exact < 1)) {
+			return 1;
+		}
+		return bisect(mid -> mid <= exact + 1e-12);
 	}
 
 	/** Fit the run: Word's bisection on the flow reference's scale. */

@@ -341,6 +341,11 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       - Word's round `cr082-grow` (findings §13.5): a hand scale that makes nodes taller barely moves Word's size
         (Basic Process: 56 pt to 110%, then 58 pt flat to 150% while the box grows by a third). The cap's source
         isn't found; not ported.
+      - step 3 (findings §13.6): `snake`, `cycle`, `pyra` and the hierarchies (`hierRoot`, `hierChild`, assistants)
+        ported. From Word's caches: a snake's and a cycle's scale is on `lin`'s bisection grid; a composite snake
+        cell with an `ar` takes its frame; a connector is as thick as its arrowhead (`hArH`) or its stem
+        (`stemThick`), else the size across its placing algorithm's flow (the spike had it across its own line). The gallery 76 of 229 exact (was 53, 0 declined), Word's round 13 of 158 (1
+        declined). Most hierarchies have every box right, lacking only their connectors (B's first fix).
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.

@@ -246,6 +246,9 @@ public final class SmartArtLayout {
 			if (!LayoutDriver.SUPPORTED.contains(n.algType())) {
 				return new Result(Collections.emptyList(), "algorithm " + n.algType());
 			}
+			if (AlgHier.isUnplacedAssistant(n)) {
+				return new Result(Collections.emptyList(), "assistant beside its manager");
+			}
 		}
 		root.context = new LayoutContext(measure);
 		LayoutDriver.layoutTree(root, w, h);

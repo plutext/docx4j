@@ -44,6 +44,8 @@ final class LayoutDriver {
 	private LayoutDriver() {
 	}
 
+	private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(LayoutDriver.class);
+
 	private static final Set<String> SELF_GEOMETRY = new HashSet<>(
 			Arrays.asList("w", "h", "l", "t", "r", "b", "ctrX", "ctrY"));
 
@@ -104,6 +106,19 @@ final class LayoutDriver {
 		case "conn":
 			AlgConnector.arrange(node);
 			return;
+		case "snake":
+			AlgSnake.arrange(node);
+			return;
+		case "cycle":
+			AlgCycle.arrange(node);
+			return;
+		case "pyra":
+			AlgPyramid.arrange(node);
+			return;
+		case "hierRoot":
+		case "hierChild":
+			AlgHier.arrange(node);
+			return;
 		case "tx":
 		case "sp":
 			fillChildren(node);
@@ -115,7 +130,18 @@ final class LayoutDriver {
 	}
 
 	/** The algorithms this engine runs. */
-	static final Set<String> SUPPORTED = new HashSet<>(Arrays.asList("lin", "conn", "tx", "sp", "composite"));
+	static final Set<String> SUPPORTED = new HashSet<>(Arrays.asList("lin", "conn", "tx", "sp", "composite", "snake",
+			"cycle", "pyra", "hierRoot", "hierChild"));
+
+	/**
+	 * A pass run after the node's children and their subtrees are laid out, for a correction that
+	 * needs a descendant's final box (pyra's pyraAcctRatio split).
+	 */
+	static void arrangePost(LayoutNode node) {
+		if ("pyra".equals(node.algType())) {
+			AlgPyramid.accentSplit(node);
+		}
+	}
 
 	static void layoutSubtree(LayoutNode node) {
 		if (node.box == null) {
@@ -145,6 +171,7 @@ final class LayoutDriver {
 			}
 			layoutSubtree(c);
 		}
+		arrangePost(node);
 	}
 
 	private static void connectors(LayoutNode node, List<LayoutNode> out) {
@@ -167,6 +194,22 @@ final class LayoutDriver {
 			for (LayoutNode child : c.children) {
 				layoutSubtree(child);
 			}
+		}
+		if (log.isDebugEnabled()) {
+			StringBuilder sb = new StringBuilder("tree:");
+			dump(root, 0, sb);
+			log.debug(sb.toString());
+		}
+	}
+
+	private static void dump(LayoutNode n, int depth, StringBuilder sb) {
+		sb.append('\n');
+		for (int i = 0; i < depth; i++) {
+			sb.append("  ");
+		}
+		sb.append(n);
+		for (LayoutNode c : n.children) {
+			dump(c, depth + 1, sb);
 		}
 	}
 

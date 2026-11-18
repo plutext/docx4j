@@ -957,3 +957,89 @@ three rounds as its data.
 **The review:** Fable 5.1 checked every size and text-box height against Word's results. It found that "as if the
 box were 99.5 pt, whatever its height" went past the data, since Word's size here isn't a function of the box's
 height, and that the margin over Word is 8 pt, not 7. Both are corrected, with smaller wording points.
+
+### 13.6 Step 3: snake, cycle, pyra and the hierarchies (2026-11-19)
+
+Jason: "let's do step 3". Ported from ooxml's `alg-snake.ts` and `snake-rule-fit.ts` (`AlgSnake`), `alg-cycle.ts`
+(`AlgCycle`), `alg-pyra.ts` (`AlgPyramid`), and `alg-hier.ts`, `hier-measure.ts`, `hier-node-size.ts`, `hier-hang.ts`,
+`hier-assistants.ts` and `hier-shape.ts` (`AlgHier`, `HierShape`). `LayoutDriver` runs them, and runs `pyra`'s
+accent split after a pyramid's bands are laid out (ooxml's `resolvePost`). An assistant whose manager doesn't head
+its rows from the top (a horizontal organization chart) is declined, as in ooxml.
+
+Rules from Word's caches, where ooxml differs:
+- **A `snake`'s and a `cycle`'s scale is on `lin`'s bisection grid (§12.1).** ooxml took the exact fit.
+  - Basic Block List: the cell is 969/2048 of the snake's reference width, 3905808 EMU after truncation, as Word
+    cached it; the exact fit is 3907692. Its height, 0.6 of that, is Word's too.
+  - Basic Cycle: the ring item is 548/2048 of the 650 pt its constraints give it (2208857 EMU), Word's to the EMU.
+    The ring itself stays at the exact fit: Word's cached centres lie on that ring to 0.003 pt, and on the gridded
+    one only to 0.04 pt (Fable's lead). Where the ring would make the item larger than its constraints give it,
+    the port keeps ooxml's exact scale; that case isn't measured.
+  - With this, Basic Block List ×3 and Basic Bending Process are exact, and Basic Cycle ×3 within 0.004 pt.
+  - It moved Picture Grid ×3 0.84 pt and Continuous Cycle ×3 0.18 pt further from Word, in diagrams already 14 pt
+    and 59 pt off.
+- **A `snake` cell that is a `composite` with an `ar` takes the frame it draws.** Picture Caption List's cell has
+  `ar` 0.943 and `h` 1.06 `w`, and Word's pitch is the frame's width plus the gap (0.1 of the unreduced width):
+  2578604 + 257968 EMU. Its cells now land at Word's x to the EMU. Their frames' heights still differ by 1150 EMU
+  (746 of it in the picture's box): Word's frame is 1.06 × its width tall, not width / `ar` (open). Captioned Pictures and one diagram of Word's round
+  became exact with it.
+- **A connector's thickness: an arrow is as thick as its head (`hArH`), a connector without heads as its stem
+  (`stemThick`, else 0.6 of the size across). Where neither is stated, the size across is across the placing
+  algorithm's flow, not across the connector's own line.** This corrects the spike's rule (§12.2, "w for a
+  vertical one"), which held for the vertical `lin` alone; Fable's review found the arrowhead and stem cases. Six
+  gallery layouts, each to the EMU or within 0.2 pt:
+  - Vertical Process (`lin` `fromT`): the transition's `h` is its slot along the flow, its own `w` (0.9 `h`) the size
+    across, and its `hArH` is that `w`.
+  - Process List (`lin` `fromT`): `hArH` = 2 × 0.25 `h`, 110039 EMU where the slot is 220080. The port drew the slot
+    (8.7 pt off); now 0.2 pt.
+  - Basic Bending Process (a row `snake`): no `hArH`; the arrow between the lines runs down the page, yet its
+    thickness is the `h` (0.62 `w`) of the arrows along them. Basic Cycle: `h` too.
+  - Vertical Bending Process (a column `snake`, no heads, no `stemThick`): 0.6 × `h`, 318510 EMU. Numbered Dots
+    Vertical (no heads): its `stemThick`, 0.3 `h`.
+  - The rule rests on the caches of these six; no Word round has probed it.
+  - With it, Basic Cycle ×3 came within 1 pt (before the ring above), Process List within 0.2 pt, and Vertical
+    Bending Process draws its two connectors (the layout was declined before this step), 1.6 pt off: their bends
+    (`begPts` lists) aren't routed.
+
+Results (`cr082-lin`, `cr082-handedits`, `cr082-fit` and `cr082-scale` unchanged):
+
+| | Exact to the EMU | Was (§13.5) | Declined |
+|---|---|---|---|
+| The gallery | 76 of 229 | 53 | 0 (was 93) |
+| Word's cacheless round | 13 of 158 | 9 | 1 (was 94) |
+
+- **The gallery's 93 newly placed diagrams:** 23 exact, 9 within 1 pt, 24 off, 35 with shapes missing, 2 empty.
+  - Exact: Basic Pyramid ×3 and Inverted Pyramid; Meet the Team ×2 and its Card, Card Vertical and Oval forms;
+    Text Card Short Line ×2 and its five other forms; Basic Block List ×3; Basic Bending Process; Bending Picture
+    Caption List; Captioned Pictures; Icon Circle Label List.
+  - **The hierarchies' boxes are right; their connectors are missing.** In 13 of the gallery's 18 hierarchies
+    (Hierarchy, Horizontal Hierarchy and Organization Chart ×3 each, Half Circle, Horizontal Multi-Level and
+    Horizontal Organization Chart, Picture Organization Chart), every box the port draws is within 0.5 pt of Word's;
+    the shapes missing are the elbow connectors. In Word's round, 15 of 55 hierarchies are the same (Organization
+    Chart, Hierarchy). The connectors are B's first fix.
+  - Labeled Hierarchy and Horizontal Labeled Hierarchy draw nothing. Their `hierChild` sits in a `lin` that sizes it
+    in neither direction, so the hierarchy is scaled to nothing. ooxml declines both. Word's rule for a hierarchy
+    nested in a `lin` isn't measured (open).
+- **Against ooxml's own engine** on the same 93 (phase 4's measurement, its exact path): the port draws the same
+  boxes, but closer where the three rules above apply, and Converging and Diverging Radial draw all 7 of Word's
+  shapes (ooxml 5). Picture Strips is 11 pt off where ooxml was 183. Two layouts are further from Word than ooxml,
+  both far: Square Accent List ×2 (220 pt off, ooxml 166) and Step Up Process (261, ooxml 258). The difference lies
+  in parts ported before this step, not traced. Picture Grid and Continuous Cycle moved slightly away with the
+  grid (above).
+- **Text sizes**, where every box is exact: the gallery 67 of 76 diagrams.
+- **Tests:** `SmartArtAlgorithmsTest`, on layouts of its own shaped as the gallery's (the grid; a snake's cells and
+  its composite frame, to Picture Caption List's cached EMU; a ring; a pyramid's bands; a root centred over its
+  children; a connector's thickness from its head, its stem, a vertical `lin` and a row `snake`).
+
+Not measured, and proposed as Word rounds before the rules are ported:
+- the hand edits on `snake`, `cycle`, `pyra` and the hierarchies (§12.5: a round each);
+- a hierarchy nested in a `lin` (Labeled Hierarchy);
+- the connectors' thickness (`hArH`, `stemThick`, the size across), from caches alone;
+- the composite frame's height.
+
+**The review:** Fable 5.1 checked the translation line by line against ooxml's sources (no other difference) and
+the departures against Word's caches. It found that the connector rule as first written (across the flow alone)
+was contradicted by Process List, Vertical Bending Process and Numbered Dots Vertical, and proposed the head and
+stem rule above. It also found that Word's ring is at the exact fit; that the grid had capped a ring item at its
+constraint width, which nothing measured (dropped); a spacer's missing size falling back to `sibSp` where ooxml
+takes 0; an empty `hierAlign`; Picture Strips' number; and tests that derived their expectations from the output.
+All are applied.

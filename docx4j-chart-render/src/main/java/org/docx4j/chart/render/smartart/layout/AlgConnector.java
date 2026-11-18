@@ -19,8 +19,10 @@
     src/core/diagram/engine/alg-connector.ts, connector-size.ts and connector-shape.ts at
     commit 9ff78cf6a7c65dbeabb84a89a1099af4258decc7, Copyright 2025-present pptx-viewer
     contributors, licensed under the Apache License, Version 2.0. Changed by Plutext, as
-    Word's round cr082-handedits measured it: the thickness is the size across the line (w
-    for a vertical one), read off the joined node's size before its hand scale; and where
+    Word's round cr082-handedits and the gallery's caches measured it: an arrow is as thick
+    as its head (hArH), a connector without heads as its stem (stemThick, else 0.6 of the size
+    across), where unstated the size across the placing algorithm's flow (w in a vertical lin,
+    else h), read off the joined node's size before its hand scale; and where
     hand-moved nodes overlap, the arrow spans the overlap, or is of no length where they meet.
 
  */
@@ -134,7 +136,10 @@ final class AlgConnector {
 				double mid = near + (startGap <= length - endGap ? begPad : endPad) + arrowLength / 2;
 				double cx = sx + dx * mid;
 				double cy = sy + dy * mid;
-				boolean vertical = Math.abs(dy) > Math.abs(dx);
+				// the size across is across the parent algorithm's flow, whichever way this line
+				// runs: a vertical lin's w, a row snake's h even between its lines (Basic Bending
+				// Process), a cycle's h (Basic Cycle)
+				boolean vertical = flowsVertically(node.parent);
 				double thickness = thickness(node, vertical ? box.w : box.h, vertical);
 				node.box = new Box(cx - arrowLength / 2, cy - thickness / 2, arrowLength, thickness);
 				node.rotation = normaliseAngle(Math.toDegrees(Math.atan2(dy, dx)));
@@ -144,6 +149,19 @@ final class AlgConnector {
 			c.box = node.box.copy();
 			c.rotation = node.rotation;
 		}
+	}
+
+	/** Whether the algorithm placing the connector is a lin flowing down the page (fromT, fromB). */
+	static boolean flowsVertically(LayoutNode parent) {
+		if (parent == null) {
+			return false;
+		}
+		if ("lin".equals(parent.algType())) {
+			String dir = parent.alg.param("linDir");
+			return "fromT".equals(dir) || "fromB".equals(dir);
+		}
+		// a column snake's transitions keep h (Vertical Bending Process)
+		return false;
 	}
 
 	private static double normaliseAngle(double degrees) {
@@ -187,11 +205,36 @@ final class AlgConnector {
 					Constraints.apply(node, c);
 				}
 			}
+			// the arrow's own dimensions follow its re-derived size
+			for (Constraint c : node.constraints) {
+				if ("self".equals(c.rel) && ARROW_DIMENSIONS.contains(c.type)) {
+					Constraints.apply(node, c);
+				}
+			}
 		}
-		// across the line: h for a horizontal connector, w for a vertical one
-		Double across = node.values.get(vertical ? "w" : "h");
-		return resized && across != null && across > 0 ? across : fallback;
+		// across the flow: h, or w where a lin places it down the page
+		Double v = node.values.get(vertical ? "w" : "h");
+		double across = resized && v != null && v > 0 ? v : fallback;
+		// an arrow is as thick as its head (Process List: hArH = 0.5 h, where the slot is h); a
+		// connector without heads is its stem (Numbered Dots Vertical: stemThick = 0.3 h; Vertical
+		// Bending Process, none stated: 0.6 of the size across)
+		String preset = preset(node);
+		if (preset != null && !"rect".equals(preset)) {
+			Double head = node.values.get("hArH");
+			return head != null && head > 0 ? head : across;
+		}
+		if ("rect".equals(preset) && "conn".equals(node.shape.type)) {
+			Double stem = node.values.get("stemThick");
+			return stem != null && stem > 0 ? stem : DEFAULT_STEM * across;
+		}
+		return across;
 	}
+
+	/** A stem's thickness where none is stated, as a fraction of the size across the flow. */
+	static final double DEFAULT_STEM = 0.6;
+
+	private static final java.util.Set<String> ARROW_DIMENSIONS = new java.util.HashSet<>(
+			java.util.Arrays.asList("wArH", "hArH", "stemThick"));
 
 	private static boolean isSize(String type) {
 		return "w".equals(type) || "h".equals(type);
