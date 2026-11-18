@@ -240,11 +240,11 @@ public class SchemaGapsTest {
 
 		assertEquals(1, pp.getJaxbElement().getPerson().size());
 		org.docx4j.w15.CTPerson person = pp.getJaxbElement().getPerson().get(0);
-		assertEquals("Buck Cronk", person.getAuthor());
+		assertEquals("Example Author", person.getAuthor());
 		assertNull("Word did not write w15:contact here", person.getContact());
 
 		String people = savedPart("word/people.xml");
-		assertTrue("w15:author lost", people.contains("w15:author=\"Buck Cronk\""));
+		assertTrue("w15:author lost", people.contains("w15:author=\"Example Author\""));
 		assertFalse("a w15:contact was invented", people.contains("w15:contact="));
 	}
 
