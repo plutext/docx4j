@@ -76,6 +76,8 @@ for f, c in sorted(caches.items()):
     m = meta.get(f, {}); r = paths[f]
     fw, fh = c['frame'][2] / EMU, c['frame'][3] / EMU
     cs = cache_shapes(c)
+    if 'paths' not in r:  # their loader found no diagram (§10: an empty one, whose cache is empty too)
+        print(f, 'not compared:', r.get('error'), '; cached shapes', len(cs), file=sys.stderr); continue
     for path in [k for k in ('engine', 'engineRaw', 'engineExact', 'legacy', 'heuristic', 'chain') if k in r['paths']]:
         pr = r['paths'][path]
         row = {'file': f, 'layout': m.get('layoutName'), 'category': m.get('category'), 'dataset': m.get('dataset'),

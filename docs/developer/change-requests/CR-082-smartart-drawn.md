@@ -1,7 +1,7 @@
 # CR-082: SmartArt drawn - from its drawing cache (`dsp:drawing`), and by its own layout definition where there is none
 
 Status: PROPOSED 2026-11-09. Drafted on Jason's request (the four CRs of 2026-11-09; see CR-080's Status). Phase
-0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); phase 2 done 2026-11-18 (below); phase 3 done 2026-11-18 (below); phase 4's measurement done 2026-11-18, its go/no-go Jason's (below); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
+0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); phase 2 done 2026-11-18 (below); phase 3 done 2026-11-18 (below); phase 4's measurement done 2026-11-18 with Word's round on the cacheless sample, and Jason's go/no-go: option B, a spike first (below); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
 c0a66b610, Apache POI trunk ae62bb5116 and docxide-pdf 9508da2, and the specifications in §12. Revised 2026-11-09
 (Jason: "add a rendering phase to the CRs where appropriate: WordArt or SmartArt we can't output is a gap"):
 - phase 4 draws a diagram that has no cache by running its own layout definition (D1, D8);
@@ -298,6 +298,20 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
         gallery lacks and 9 of the 100 cacheless documents have.
       - Options A (the engine for its 23), B (A with the fixes) and C (nothing), with a Word round on the 100
         cacheless documents recommended first, are for Jason's go/no-go (findings §7).
+    - **Word's round, 2026-11-18** (findings §10): Word laid out the 100 cacheless documents' 158 diagrams (155
+      scored). That overturns the forecast:
+      - the engine reproduces 3, not 18;
+      - its boxes are within 1% in 28.
+      - 79% of the diagrams carry hand edits (`custT`, `custScaleX`/`Y`, `custLinFactNeighborX`/`Y`, ...). The gallery
+        has none, and the engine reads none of them.
+      - In all but one of the 11 unedited hierarchies and org charts every box is right, with only the connectors
+        missing.
+      - The engine declines only an assistant it can't place: 1 diagram, not 9.
+    - **Decided 2026-11-18 (Jason): "I favour option B with a spike first."**
+      - The spike as proposed (findings §10.6): the engine's core and `alg-linear`, Basic Process to the EMU in
+        Java, then the commonest hand edits, scored on this round's edited diagrams.
+      - ooxml's NOTICE goes to `legals/NOTICE` first (D8).
+      - B's estimate is set from the spike's result.
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.
