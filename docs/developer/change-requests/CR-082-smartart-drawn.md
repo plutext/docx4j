@@ -401,6 +401,10 @@ meanwhile (D9).
 - docx4j-generated-objects-ts and the Python port: the `DiagramDrawingPart` typing (D2), as a note, if they mirror the
   part classes.
 - pptx4j (D6): a CR of its own, CR-087 (Jason, 2026-11-16).
+- HTML's SVG text, charts' and diagrams' together (Jason, 2026-11-18: "make it a follow-up for charts and
+  diagrams"): the text names only the physical face docx4j's font mapping chose for the PDF, with no document face
+  or generic family after it, and is split at kerning pairs placed at that face's advances, so a browser without
+  the face draws its default serif with gaps (phase 3 findings §5). Not this CR's.
 
 ## 11. Effort (rough)
 

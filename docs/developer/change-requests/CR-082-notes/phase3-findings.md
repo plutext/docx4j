@@ -96,7 +96,8 @@ place, 0.00pt. So where docx4j's page differs from Word's, it does for a picture
   fonts' Aptos), with no generic family after it, and each run is split at its kerning pairs, placed at that face's
   advances. A browser without the face draws its default serif, the pieces at the mapped face's places. Charts in
   HTML are drawn by the same `SvgWriter` and do the same (CR-037 D6); `docx4j.chart.render.textAsShapes` draws
-  outlines instead, for both. Not changed here: a follow-up for charts and diagrams together.
+  outlines instead, for both. Not changed here: a follow-up for charts and diagrams together (Jason, 2026-11-18:
+  "make it a follow-up for charts and diagrams"; CR §10).
 
 ## 6. The load survey's sample
 
