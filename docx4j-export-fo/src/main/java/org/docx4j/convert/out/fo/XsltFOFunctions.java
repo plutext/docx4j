@@ -898,12 +898,12 @@ public class XsltFOFunctions {
 
     /**
      * A SmartArt diagram (a:graphicData's dgm:relIds) as a picture of its extent, placed and wrapped as a picture is
-     * ({@link #createShapePicture}): its shapes drawn from its drawing cache, no text yet (phase 2). One with no cache
-     * keeps its extent, empty, and is reported (render.smartart.no_engine; phase 2 draws its text there). Until 17.3.7
-     * a diagram was nothing at all, so the text after it moved up into its place. Null where the anchor holds no
-     * diagram, or the diagram takes no space.
+     * ({@link #createShapePicture}): its shapes and their text drawn from its drawing cache (phases 1 and 2). One with
+     * no cache is its data model's text as a list in its extent, and is reported (render.smartart.no_engine; D1, phase
+     * 2). Until 17.3.7 a diagram was nothing at all, so the text after it moved up into its place. Null where the anchor
+     * holds no diagram, or the diagram takes no space.
      *
-     * @since 17.3.7 (CR-082 phase 1)
+     * @since 17.3.7 (CR-082 phases 1 and 2)
      */
     static Element createSmartArt(AbstractWmlConversionContext context, Object anchorOrInline, Document document) {
 		org.docx4j.model.diagram.DiagramRef ref = org.docx4j.model.diagram.DiagramRef.of(context.getCurrentPart(), anchorOrInline);

@@ -1003,9 +1003,10 @@ final class FOShapes {
 	static final String SMARTART_BROKEN = "render.smartart.broken";
 
 	/**
-	 * The SmartArt diagram drawn from its drawing cache at its extent ({@link ShapeRenderer#drawDiagram}), its pictures
-	 * through the drawing part's relationships; null where it has no cache ({@link #SMARTART_NO_ENGINE}), its package is
-	 * broken ({@link #SMARTART_BROKEN}), or it can't be drawn. Its gaps are logged, a code each.
+	 * The SmartArt diagram drawn from its drawing cache at its extent ({@link ShapeRenderer#drawDiagram}), its text
+	 * included (phase 2), its pictures through the drawing part's relationships. One with no cache is its data model's
+	 * text as a list ({@link ShapeRenderer#drawDiagramList}, D1), reported ({@link #SMARTART_NO_ENGINE}); null where its
+	 * package is broken ({@link #SMARTART_BROKEN}) or it can't be drawn. Its gaps are logged, a code each.
 	 */
 	static ShapeRenderer.Drawn drawDiagram(AbstractWmlConversionContext context, org.docx4j.model.diagram.DiagramRef ref, long cx, long cy) {
 		if (ref == null || cx <= 0 && cy <= 0) return null;
@@ -1013,7 +1014,25 @@ final class FOShapes {
 		if (drawing == null) {
 			String missing = ref.getMissing();
 			if (org.docx4j.model.diagram.DiagramRef.NO_CACHE.equals(missing) || org.docx4j.model.diagram.DiagramRef.CACHE_MISSING.equals(missing)) {
-				log.warn(SMARTART_NO_ENGINE + ": a SmartArt diagram with no drawing cache (" + missing + "), its extent left empty (CR-082 D9)");
+				// D1: its data model's text, as a list in its extent, until a layout engine draws it (phase 4); reported
+				// once, with what became of it
+				ShapeRenderer.Drawn list = null;
+				RuntimeException failed = null;
+				try {
+					org.docx4j.dml.diagram.CTDataModel data = ref.getDataPart() == null ? null : ref.getDataPart().getJaxbElement();
+					if (data != null) {
+						list = ShapeRenderer.drawDiagramList(data, org.docx4j.model.chart.ChartFonts.of(context.getCurrentPart()),
+								ThemeColors.of(context.getWmlPackage()), cx, cy);
+					}
+				} catch (RuntimeException e) {
+					failed = e;
+				}
+				String what = failed != null ? "its extent left empty, its text not drawn as a list: " + failed
+						: list == null || list.isEmpty() ? "its extent left empty (no text)" : "its text drawn as a list in its extent";
+				if (failed != null) log.warn(SMARTART_NO_ENGINE + ": a SmartArt diagram with no drawing cache (" + missing + "), " + what + " (CR-082 D1, D9)", failed);
+				else log.warn(SMARTART_NO_ENGINE + ": a SmartArt diagram with no drawing cache (" + missing + "), " + what + " (CR-082 D1, D9)");
+				if (list != null) for (String code : list.getProblems()) log.warn(code + ": a SmartArt diagram's list (CR-082 D9)");
+				return list;
 			} else {
 				log.warn(SMARTART_BROKEN + ": a SmartArt diagram " + (missing == null ? "whose drawing cache can't be read" : "whose data part isn't there ("
 						+ missing + ")") + ", its extent left empty (CR-082 D9)");
@@ -1022,7 +1041,8 @@ final class FOShapes {
 		}
 		try {
 			final Part cache = ref.getDrawingPart();
-			ShapeRenderer.Drawn drawn = ShapeRenderer.drawDiagram(drawing, ThemeColors.of(context.getWmlPackage()), cx, cy,
+			ShapeRenderer.Drawn drawn = ShapeRenderer.drawDiagram(drawing, org.docx4j.model.chart.ChartFonts.of(context.getCurrentPart()),
+					ThemeColors.of(context.getWmlPackage()), cx, cy,
 					relId -> picture(cache, relId));
 			for (String code : drawn.getProblems()) log.warn(code + ": a SmartArt diagram (CR-082 D9)");
 			return drawn;

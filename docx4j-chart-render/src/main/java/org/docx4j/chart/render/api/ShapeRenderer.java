@@ -1289,16 +1289,22 @@ public final class ShapeRenderer {
 	 * A SmartArt diagram drawn from its drawing cache ({@code dsp:drawing}, CR-082 phase 1): its shape tree's shapes,
 	 * nested groups' too, into one drawing in the diagram's frame, each where the cache places it, as a group's are
 	 * ({@link Placed}). The cache's offsets are EMU from the diagram's top left, at its extent; a {@code dsp:grpSpPr}
-	 * with a transform maps its child space as a group's does. No text yet (phase 2).
+	 * with a transform maps its child space as a group's does. Each shape's text (phase 2) is drawn over it, in the
+	 * cache's text rectangle ({@code dsp:txXfrm}: in the drawing's frame, not the shape's), turned by the shape's
+	 * rotation and the rectangle's together (phase 0 §3.3); a shape with no {@code txXfrm} sets it in its geometry's
+	 * text rectangle, turned with the shape. See {@link TextBody}.
 	 *
+	 * @param fonts the document's theme faces and font mapping, the text's; null draws the shapes alone
 	 * @param cx its width in EMU, its anchor's extent
 	 * @param cy its height in EMU
 	 * @param pictures gives a picture fill's picture, by a relationship of the drawing part
-	 * @since 17.3.7 (CR-082 phase 1)
+	 * @since 17.3.7 (CR-082 phases 1 and 2)
 	 */
-	public static Drawn drawDiagram(org.docx4j.dml.diagram2008.CTDrawing diagram, ThemeColors theme, long cx, long cy, Pictures pictures) {
+	public static Drawn drawDiagram(org.docx4j.dml.diagram2008.CTDrawing diagram, org.docx4j.model.chart.ChartFonts fonts, ThemeColors theme,
+			long cx, long cy, Pictures pictures) {
 		double w = cx / 12700.0, h = cy / 12700.0;
 		Walk walk = new Walk(new Drawing(w, h), theme, pictures);
+		walk.fonts = fonts;
 		org.docx4j.dml.diagram2008.CTGroupShape tree = diagram == null ? null : diagram.getSpTree();
 		CTGroupShapeProperties gp = tree == null ? null : tree.getGrpSpPr();
 		CTGroupTransform2D x = gp == null ? null : gp.getXfrm();
@@ -1308,6 +1314,130 @@ public final class ShapeRenderer {
 		groupEffects(gp, walk.problems);
 		if (tree != null) walk.children(top, tree.getSpOrGrpSp());
 		return walk.drawn(w, h);
+	}
+
+	/** The size a diagram's list starts at (DrawingML's default) and the smallest it is made to fit, in points */
+	private static final double LIST_SIZE = 18, LIST_SMALLEST = 6;
+
+	/**
+	 * A SmartArt diagram with no drawing cache drawn as its text, a list (CR-082 D1, phase 2): the data model's
+	 * {@code node} and {@code asst} points' text in the order their parent connections give, each indented 18pt a
+	 * level below the document's point (or, where the model has none, below the points that are no point's child), in the theme's body face and the theme's text colour, at the largest size
+	 * from 18pt down to 6pt at which the list fits the diagram's extent. What still doesn't fit at 6pt is cut off at
+	 * the extent. It is a degradation, not Word's drawing: Word lays the diagram out by its layout definition (phase 4).
+	 *
+	 * @param fonts the document's theme faces and font mapping
+	 * @param cx its width in EMU, its anchor's extent
+	 * @param cy its height in EMU
+	 * @since 17.3.7 (CR-082 phase 2)
+	 */
+	public static Drawn drawDiagramList(org.docx4j.dml.diagram.CTDataModel data, org.docx4j.model.chart.ChartFonts fonts, ThemeColors theme,
+			long cx, long cy) {
+		double w = cx / 12700.0, h = cy / 12700.0;
+		List<Object[]> items = diagramListItems(data);
+		Drawing best = new Drawing(w, h);
+		List<String> problems = new ArrayList<String>();
+		if (!items.isEmpty() && fonts != null) {
+			Rectangle2D.Double box = new Rectangle2D.Double(0, 0, w, h);
+			for (double size = LIST_SIZE; size >= LIST_SMALLEST; size -= size > 12 ? 2 : 1) {
+				Drawing d = new Drawing(w, h);
+				List<String> p = new ArrayList<String>();
+				Rectangle2D painted = TextBody.draw(d, diagramListBody(items, size), null, fonts, theme, box, 0, p);
+				best = d;
+				problems = p;
+				if (painted == null || painted.getMaxY() <= h + 1e-6) break;
+			}
+		}
+		// the extent is the canvas: a list too long for it at the smallest size is cut off there
+		return new Drawn(best, new Rectangle2D.Double(0, 0, w, h), ShapeGeometry.outlines((CTShapeProperties) null, cx, cy), problems);
+	}
+
+	/** The data model's node and assistant points' text, each with its depth below the document's point, in order */
+	static List<Object[]> diagramListItems(org.docx4j.dml.diagram.CTDataModel data) {
+		List<Object[]> out = new ArrayList<Object[]>();
+		if (data == null || data.getPtLst() == null) return out;
+		java.util.Map<String, org.docx4j.dml.diagram.CTPt> byId = new java.util.LinkedHashMap<String, org.docx4j.dml.diagram.CTPt>();
+		org.docx4j.dml.diagram.CTPt root = null;
+		for (org.docx4j.dml.diagram.CTPt pt : data.getPtLst().getPt()) {
+			if (pt.getModelId() != null) byId.put(pt.getModelId(), pt);
+			if (root == null && pt.getType() == org.docx4j.dml.diagram.STPtType.DOC) root = pt;
+		}
+		java.util.Map<String, List<org.docx4j.dml.diagram.CTCxn>> children = new java.util.HashMap<String, List<org.docx4j.dml.diagram.CTCxn>>();
+		if (data.getCxnLst() != null) {
+			for (org.docx4j.dml.diagram.CTCxn c : data.getCxnLst().getCxn()) {
+				if (c.getType() != org.docx4j.dml.diagram.STCxnType.PAR_OF || c.getSrcId() == null) continue;
+				children.computeIfAbsent(c.getSrcId(), k -> new ArrayList<org.docx4j.dml.diagram.CTCxn>()).add(c);
+			}
+		}
+		for (List<org.docx4j.dml.diagram.CTCxn> l : children.values()) l.sort((a, b) -> Long.compare(a.getSrcOrd(), b.getSrcOrd()));
+		java.util.Set<String> seen = new java.util.HashSet<String>();
+		if (root != null) {
+			walkList(root.getModelId(), -1, byId, children, seen, out);
+		} else {
+			// no document point: each point no parent connection names as a child is a top
+			java.util.Set<String> childIds = new java.util.HashSet<String>();
+			for (List<org.docx4j.dml.diagram.CTCxn> l : children.values()) for (org.docx4j.dml.diagram.CTCxn c : l) childIds.add(c.getDestId());
+			for (org.docx4j.dml.diagram.CTPt pt : byId.values()) {
+				if (!childIds.contains(pt.getModelId()) && isListed(pt)) walkList(pt.getModelId(), 0, byId, children, seen, out);
+			}
+		}
+		// points no parent connection reaches (a model without a document point), in their order, at the top level
+		for (org.docx4j.dml.diagram.CTPt pt : byId.values()) {
+			if (!seen.contains(pt.getModelId()) && isListed(pt)) addListItem(pt, 0, out);
+		}
+		return out;
+	}
+
+	private static void walkList(String id, int depth, java.util.Map<String, org.docx4j.dml.diagram.CTPt> byId,
+			java.util.Map<String, List<org.docx4j.dml.diagram.CTCxn>> children, java.util.Set<String> seen, List<Object[]> out) {
+		if (id == null || !seen.add(id)) return;
+		org.docx4j.dml.diagram.CTPt pt = byId.get(id);
+		if (pt != null && depth >= 0 && isListed(pt)) addListItem(pt, depth, out);
+		List<org.docx4j.dml.diagram.CTCxn> cs = children.get(id);
+		if (cs != null) for (org.docx4j.dml.diagram.CTCxn c : cs) walkList(c.getDestId(), depth + 1, byId, children, seen, out);
+	}
+
+	private static boolean isListed(org.docx4j.dml.diagram.CTPt pt) {
+		return pt.getType() == org.docx4j.dml.diagram.STPtType.NODE || pt.getType() == org.docx4j.dml.diagram.STPtType.ASST;
+	}
+
+	/** A point's paragraphs with text, each an item at its depth */
+	private static void addListItem(org.docx4j.dml.diagram.CTPt pt, int depth, List<Object[]> out) {
+		if (pt.getT() == null) return;
+		for (org.docx4j.dml.CTTextParagraph p : pt.getT().getP()) {
+			StringBuilder sb = new StringBuilder();
+			for (Object r : p.getEGTextRun()) {
+				Object v = org.docx4j.XmlUtils.unwrap(r);
+				if (v instanceof org.docx4j.dml.CTRegularTextRun && ((org.docx4j.dml.CTRegularTextRun) v).getT() != null) sb.append(((org.docx4j.dml.CTRegularTextRun) v).getT());
+				else if (v instanceof org.docx4j.dml.CTTextField && ((org.docx4j.dml.CTTextField) v).getT() != null) sb.append(((org.docx4j.dml.CTTextField) v).getT());
+				else if (v instanceof org.docx4j.dml.CTTextLineBreak) sb.append(' ');
+			}
+			String t = sb.toString().trim();
+			if (!t.isEmpty()) out.add(new Object[] { Math.min(depth, 8), t });
+		}
+	}
+
+	/** The list as a text body: a paragraph an item, its margin 18pt a level, in size points, at the top of the box */
+	private static org.docx4j.dml.CTTextBody diagramListBody(List<Object[]> items, double size) {
+		org.docx4j.dml.CTTextBody body = new org.docx4j.dml.CTTextBody();
+		org.docx4j.dml.CTTextBodyProperties bp = new org.docx4j.dml.CTTextBodyProperties();
+		bp.setAnchor(org.docx4j.dml.STTextAnchoringType.T);
+		body.setBodyPr(bp);
+		for (Object[] item : items) {
+			org.docx4j.dml.CTTextParagraph p = new org.docx4j.dml.CTTextParagraph();
+			org.docx4j.dml.CTTextParagraphProperties pp = new org.docx4j.dml.CTTextParagraphProperties();
+			pp.setMarL((Integer) item[0] * 228600);
+			pp.setLvl((Integer) item[0]);
+			p.setPPr(pp);
+			org.docx4j.dml.CTRegularTextRun r = new org.docx4j.dml.CTRegularTextRun();
+			org.docx4j.dml.CTTextCharacterProperties rp = new org.docx4j.dml.CTTextCharacterProperties();
+			rp.setSz((int) Math.round(size * 100));
+			r.setRPr(rp);
+			r.setT((String) item[1]);
+			p.getEGTextRun().add(r);
+			body.getP().add(p);
+		}
+		return body;
 	}
 
 	/**
@@ -1381,6 +1511,8 @@ public final class ShapeRenderer {
 		final List<String> problems = new ArrayList<String>();
 		final List<Placed> placed = new ArrayList<Placed>();
 		Rectangle2D bounds;
+		/** a SmartArt's text's fonts (CR-082 phase 2); none, no text */
+		org.docx4j.model.chart.ChartFonts fonts;
 
 		Walk(Drawing drawing, ThemeColors theme, Pictures pictures) {
 			this.drawing = drawing;
@@ -1446,7 +1578,36 @@ public final class ShapeRenderer {
 							|| child instanceof org.docx4j.dml.diagram2008.CTShape && hasText(((org.docx4j.dml.diagram2008.CTShape) child).getTxBody()),
 					painted, problems);
 			bounds = union(bounds, painted);
+			if (fonts != null && child instanceof org.docx4j.dml.diagram2008.CTShape) {
+				bounds = union(bounds, diagramText(parent, f, (org.docx4j.dml.diagram2008.CTShape) child, style, outlines));
+			}
 			placed.add(new Placed(child, new Rectangle2D.Double(f.x, f.y, f.w, f.h), f.rotation, f.flipH, f.flipV, outlines));
+		}
+
+		/**
+		 * A SmartArt shape's text, drawn over it (CR-082 phase 2): in its txXfrm, a box in its parent's child space as the
+		 * shape's own is, turned by the shape's rotation plus the txXfrm's about its own centre; without one, in the
+		 * geometry's text rectangle, turned with the shape about the shape's centre
+		 */
+		Rectangle2D diagramText(Frame parent, Frame f, org.docx4j.dml.diagram2008.CTShape sp, CTShapeStyle style, ShapeOutlines outlines) {
+			if (!hasText(sp.getTxBody())) return null;
+			Rectangle2D.Double rect;
+			double angle;
+			CTTransform2D tx = sp.getTxXfrm();
+			if (tx != null && tx.getExt() != null) {
+				double shapeRot = sp.getSpPr() != null && sp.getSpPr().getXfrm() != null ? sp.getSpPr().getXfrm().getRot() / 60000.0 : 0;
+				Frame t = parent.place(tx.getOff() == null ? 0 : tx.getOff().getX(), tx.getOff() == null ? 0 : tx.getOff().getY(), tx.getExt().getCx(),
+						tx.getExt().getCy(), shapeRot + tx.getRot() / 60000.0, false, false);
+				rect = new Rectangle2D.Double(t.x, t.y, t.w, t.h);
+				angle = t.rotation;
+			} else {
+				Rectangle2D.Double tr = outlines.getTextRectangle() != null ? outlines.getTextRectangle() : new Rectangle2D.Double(0, 0, f.w, f.h);
+				java.awt.geom.Point2D c = turn(f.x, f.y, f.w, f.h, f.rotation, f.flipH, f.flipV)
+						.transform(new java.awt.geom.Point2D.Double(f.x + tr.getCenterX(), f.y + tr.getCenterY()), null);
+				rect = new Rectangle2D.Double(c.getX() - tr.width / 2, c.getY() - tr.height / 2, tr.width, tr.height);
+				angle = f.rotation;
+			}
+			return TextBody.draw(drawing, sp.getTxBody(), style, fonts, theme, rect, angle, problems);
 		}
 
 		Drawn drawn(double w, double h) {

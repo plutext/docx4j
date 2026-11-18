@@ -1,7 +1,7 @@
 # CR-082: SmartArt drawn - from its drawing cache (`dsp:drawing`), and by its own layout definition where there is none
 
 Status: PROPOSED 2026-11-09. Drafted on Jason's request (the four CRs of 2026-11-09; see CR-080's Status). Phase
-0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
+0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); phase 2 done 2026-11-18 (below); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
 c0a66b610, Apache POI trunk ae62bb5116 and docxide-pdf 9508da2, and the specifications in §12. Revised 2026-11-09
 (Jason: "add a rendering phase to the CRs where appropriate: WordArt or SmartArt we can't output is a gap"):
 - phase 4 draws a diagram that has no cache by running its own layout definition (D1, D8);
@@ -239,7 +239,27 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     extent phase 1 reserved, with the same SVG text, still reported (`render.smartart.no_engine`) until phase 4 draws
     it (Jason, 2026-11-16).
   - **Gate:** probes' text positions within tolerance (to be set from Word against itself).
-- **Phase 3, the rest.**
+  - **Done 2026-11-18** (built by an Opus 5.5 session, reviewed by a Fable 5.1 subagent, at Jason's word): see
+    `CR-082-notes/phase2-findings.md`.
+    - `TextBody` (chart-render, package-private) lays each cached shape's text out in its `txXfrm`, a box in the
+      drawing's frame, turned by the shape's rotation plus its own. The text is drawn as SVG text, searchable in the
+      PDF, and turned text too (D11 (a)).
+    - Lines are wrapped at spaces, with the spacing's share of ascent plus descent. The baseline is the height less the
+      descent, never above three quarters of the height: Word's rule, from round cr082-lnspc (Jason: "do the Word
+      sweep of line spacings from 10% to 100%"), within 0.63pt at every spacing.
+    - Also: bullets and automatic numbers aligned with their line, autofit as stored, `vert` and `vert270`.
+    - `ShapeRenderer.drawDiagramList` draws D1's list for a diagram with no cache, by both routes, still reported.
+    - The tolerance set from Word against itself is 1.0pt. Word puts its frame and its text each on a 1/300-inch
+      grid, and its glyphs up to 0.4pt from the font's advances. Against Word:
+      - 2,156 texts in 266 diagrams: median 0.17pt, the farthest 0.84;
+      - turned text against Word's outlines (25 diagrams): within 0.57pt;
+      - the PDFs, both routes: 3,548 of 3,554 gallery words within 0.87pt;
+      - the manual's p40 diagram text where Word's is.
+    - The one departure is a 0.25pt line-break knife edge (g11-08).
+    - Word's text colour differs from the cache's in 11 of 255 diagrams, and neither the cache nor the colours part
+      predicts it; phase 4's.
+    - Gate b547 against b546: 0 movers, events equal (no corpus document has SmartArt). The load survey's sample:
+      no diagram fails to draw, 150 drawn as lists.
   - `dsp:cxnSp` connectors (CR-080.3), anchored diagrams wrapping as pictures do, headers and footers, HTML output
     (CR-080 D5).
   - **Gate:** probes; corpora.

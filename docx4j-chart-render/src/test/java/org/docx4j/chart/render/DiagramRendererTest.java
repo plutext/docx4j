@@ -78,7 +78,7 @@ public class DiagramRendererTest {
 	static ShapeRenderer.Drawn draw(Map<String, Object> p) throws Exception {
 		String[] size = ((String) p.get("size")).split("x");
 		long cx = Math.round(Double.parseDouble(size[0].trim()) * 12700), cy = Math.round(Double.parseDouble(size[1].trim()) * 12700);
-		return ShapeRenderer.drawDiagram(drawing(p), theme, cx, cy, id -> null);
+		return ShapeRenderer.drawDiagram(drawing(p), null, theme, cx, cy, id -> null);
 	}
 
 	/**
@@ -319,7 +319,7 @@ public class DiagramRendererTest {
 		assertNotNull(p);
 		CTDrawing d = drawing(p);
 		String[] size = ((String) p.get("size")).split("x");
-		List<ShapeRenderer.Placed> placed = ShapeRenderer.drawDiagram(d, theme, Math.round(Double.parseDouble(size[0].trim()) * 12700),
+		List<ShapeRenderer.Placed> placed = ShapeRenderer.drawDiagram(d, null, theme, Math.round(Double.parseDouble(size[0].trim()) * 12700),
 				Math.round(Double.parseDouble(size[1].trim()) * 12700), id -> null).getChildren();
 		assertEquals(d.getSpTree().getSpOrGrpSp().size(), placed.size());
 		CTShape first = (CTShape) XmlUtils.unwrap(d.getSpTree().getSpOrGrpSp().get(0));
@@ -335,7 +335,7 @@ public class DiagramRendererTest {
 	public void anEmptyCacheDrawsNothing() throws Exception {
 		CTDrawing d = new CTDrawing();
 		d.setSpTree(new CTGroupShape());
-		assertTrue(ShapeRenderer.drawDiagram(d, theme, 12700 * 100, 12700 * 50, null).isEmpty());
-		assertTrue(ShapeRenderer.drawDiagram(null, theme, 12700 * 100, 12700 * 50, null).isEmpty());
+		assertTrue(ShapeRenderer.drawDiagram(d, null, theme, 12700 * 100, 12700 * 50, null).isEmpty());
+		assertTrue(ShapeRenderer.drawDiagram(null, null, theme, 12700 * 100, 12700 * 50, null).isEmpty());
 	}
 }

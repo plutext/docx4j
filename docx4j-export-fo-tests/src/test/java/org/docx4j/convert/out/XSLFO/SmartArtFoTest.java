@@ -25,6 +25,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -52,8 +53,9 @@ import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
 /**
- * CR-082 phase 1: a SmartArt diagram in the PDF, its shapes drawn from its drawing cache ({@code dsp:drawing}) as a
- * picture of its extent, by both routes; one with no cache keeps its extent, empty. Until 17.3.7 a diagram was nothing,
+ * CR-082 phases 1 and 2: a SmartArt diagram in the PDF, its shapes and their text drawn from its drawing cache
+ * ({@code dsp:drawing}) as a picture of its extent, by both routes; one with no cache shows its data model's text as a
+ * list there (D1), and keeps its extent empty where it has none. Until 17.3.7 a diagram was nothing,
  * and the text after it moved up into its place. The package is made here: a data part naming its cache by the host
  * part's relationship ({@code dsp:dataModelExt relId}, as Word writes it), and the cache, two shapes; no layout part,
  * which drawing from the cache doesn't read.
@@ -72,24 +74,54 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 	private static final String DSP = "http://schemas.microsoft.com/office/drawing/2008/diagram";
 	private static final String A = "http://schemas.openxmlformats.org/drawingml/2006/main";
 
-	/** The cache: a blue box at the top left, 100 x 50pt, and a red one turned 30 degrees, 80 x 40pt */
+	/**
+	 * The cache: a blue box at the top left, 100 x 50pt, its text "Alpha" white and centred in it (phase 2), and a red
+	 * one turned 30 degrees, 80 x 40pt
+	 */
 	private static final String DRAWING = "<dsp:drawing xmlns:dsp=\"" + DSP + "\" xmlns:a=\"" + A + "\"><dsp:spTree>"
 			+ "<dsp:nvGrpSpPr><dsp:cNvPr id=\"0\" name=\"\"/><dsp:cNvGrpSpPr/></dsp:nvGrpSpPr><dsp:grpSpPr/>"
-			+ shape("{11111111-1111-1111-1111-111111111111}", "", 0, 0, 1270000, 635000, "1F4E79")
-			+ shape("{22222222-2222-2222-2222-222222222222}", " rot=\"1800000\"", 1397000, 381000, 1016000, 508000, "C00000")
+			+ shape("{11111111-1111-1111-1111-111111111111}", "", 0, 0, 1270000, 635000, "1F4E79", "Alpha")
+			+ shape("{22222222-2222-2222-2222-222222222222}", " rot=\"1800000\"", 1397000, 381000, 1016000, 508000, "C00000", null)
 			+ "</dsp:spTree></dsp:drawing>";
 
-	private static String shape(String modelId, String rot, long x, long y, long cx, long cy, String rgb) {
+	private static String shape(String modelId, String rot, long x, long y, long cx, long cy, String rgb, String text) {
+		String box = "<a:off x=\"" + x + "\" y=\"" + y + "\"/><a:ext cx=\"" + cx + "\" cy=\"" + cy + "\"/>";
 		return "<dsp:sp modelId=\"" + modelId + "\"><dsp:nvSpPr><dsp:cNvPr id=\"0\" name=\"\"/><dsp:cNvSpPr/></dsp:nvSpPr><dsp:spPr>"
-				+ "<a:xfrm" + rot + "><a:off x=\"" + x + "\" y=\"" + y + "\"/><a:ext cx=\"" + cx + "\" cy=\"" + cy + "\"/></a:xfrm>"
+				+ "<a:xfrm" + rot + ">" + box + "</a:xfrm>"
 				+ "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val=\"" + rgb + "\"/></a:solidFill>"
-				+ "<a:ln><a:noFill/></a:ln></dsp:spPr></dsp:sp>";
+				+ "<a:ln><a:noFill/></a:ln></dsp:spPr>"
+				+ (text == null ? "" : "<dsp:txBody><a:bodyPr anchor=\"ctr\"/><a:lstStyle/><a:p><a:pPr algn=\"ctr\"/><a:r><a:rPr lang=\"en-US\" sz=\"1800\">"
+						+ "<a:solidFill><a:srgbClr val=\"FFFFFF\"/></a:solidFill></a:rPr><a:t>" + text + "</a:t></a:r></a:p></dsp:txBody>"
+						+ "<dsp:txXfrm>" + box + "</dsp:txXfrm>")
+				+ "</dsp:sp>";
 	}
 
+	/** A node's point in the data model, its text t */
+	private static String node(String id, String t) {
+		return "<dgm:pt modelId=\"" + id + "\"><dgm:prSet/><dgm:spPr/><dgm:t><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang=\"en-US\"/><a:t>" + t
+				+ "</a:t></a:r></a:p></dgm:t></dgm:pt>";
+	}
+
+	/** Its parent connection: src's child dest, its ord'th */
+	private static String parOf(String src, String dest, int ord) {
+		return "<dgm:cxn modelId=\"{C" + src.substring(2, 10) + "-" + ord + dest.substring(30) + "}\" srcId=\"" + src + "\" destId=\"" + dest
+				+ "\" srcOrd=\"" + ord + "\" destOrd=\"0\"/>";
+	}
+
+	private static final String DOC = "{00000000-0000-0000-0000-000000000001}", ONE = "{00000000-0000-0000-0000-000000000002}",
+			TWO = "{00000000-0000-0000-0000-000000000003}", THREE = "{00000000-0000-0000-0000-000000000004}";
+
 	private static String data(String drawingRelId) {
+		return data(drawingRelId, false);
+	}
+
+	/** The data model; with nodes, "One" (and below it "Two") and "Three", as the document's point's children */
+	private static String data(String drawingRelId, boolean nodes) {
 		return "<dgm:dataModel xmlns:dgm=\"" + DGM + "\" xmlns:a=\"" + A + "\"><dgm:ptLst>"
-				+ "<dgm:pt modelId=\"{00000000-0000-0000-0000-000000000001}\" type=\"doc\"><dgm:prSet/><dgm:spPr/><dgm:t><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"en-US\"/></a:p></dgm:t></dgm:pt>"
-				+ "</dgm:ptLst><dgm:cxnLst/><dgm:bg/><dgm:whole/>"
+				+ "<dgm:pt modelId=\"" + DOC + "\" type=\"doc\"><dgm:prSet/><dgm:spPr/><dgm:t><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"en-US\"/></a:p></dgm:t></dgm:pt>"
+				+ (nodes ? node(THREE, "Three") + node(TWO, "Two") + node(ONE, "One") : "")
+				+ "</dgm:ptLst>" + (nodes ? "<dgm:cxnLst>" + parOf(DOC, THREE, 1) + parOf(ONE, TWO, 0) + parOf(DOC, ONE, 0) + "</dgm:cxnLst>" : "<dgm:cxnLst/>")
+				+ "<dgm:bg/><dgm:whole/>"
 				+ (drawingRelId == null ? "" : "<dgm:extLst><a:ext uri=\"http://schemas.microsoft.com/office/drawing/2008/diagram\">"
 						+ "<dsp:dataModelExt xmlns:dsp=\"" + DSP + "\" relId=\"" + drawingRelId + "\" minVer=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\"/>"
 						+ "</a:ext></dgm:extLst>")
@@ -98,6 +130,10 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 
 	/** The diagram in the host part, its parts related from there; with no cache where cached is false */
 	private static String diagram(WordprocessingMLPackage pkg, Part host, int n, boolean cached) throws Exception {
+		return diagram(pkg, host, n, cached, false);
+	}
+
+	private static String diagram(WordprocessingMLPackage pkg, Part host, int n, boolean cached, boolean nodes) throws Exception {
 		String drawingId = null;
 		if (cached) {
 			DiagramDrawingPart drawing = new DiagramDrawingPart(new PartName("/word/diagrams/drawing" + n + ".xml"));
@@ -105,7 +141,7 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 			drawingId = host.addTargetPart(drawing).getId();
 		}
 		DiagramDataPart data = new DiagramDataPart(new PartName("/word/diagrams/data" + n + ".xml"));
-		data.setJaxbElement((CTDataModel) XmlUtils.unwrap(XmlUtils.unmarshalString(data(drawingId))));
+		data.setJaxbElement((CTDataModel) XmlUtils.unwrap(XmlUtils.unmarshalString(data(drawingId, nodes))));
 		Relationship dm = host.addTargetPart(data);
 		return "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:r><w:drawing>"
 				+ "<wp:inline xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">"
@@ -119,10 +155,15 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 
 	/** BEFORE, the diagram (200 x 100pt), AFTER */
 	private static WordprocessingMLPackage doc(boolean cached) throws Exception {
+		return doc(cached, false);
+	}
+
+	/** BEFORE, the diagram (200 x 100pt; its data with nodes), AFTER */
+	private static WordprocessingMLPackage doc(boolean cached, boolean nodes) throws Exception {
 		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
 		List<Object> body = pkg.getMainDocumentPart().getContent();
 		body.add(pkg.getMainDocumentPart().createParagraphOfText("BEFORE the diagram."));
-		body.add(XmlUtils.unmarshalString(diagram(pkg, pkg.getMainDocumentPart(), 1, cached)));
+		body.add(XmlUtils.unmarshalString(diagram(pkg, pkg.getMainDocumentPart(), 1, cached, nodes)));
 		body.add(pkg.getMainDocumentPart().createParagraphOfText("AFTER the diagram."));
 		return pkg;
 	}
@@ -179,6 +220,61 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 			assertEquals(pathway(flags), 50, (red[1] + red[3]) / 2, 0.01);
 			// turned 30 degrees: 80 x 40 makes a box 89.3 x 74.6
 			assertEquals(pathway(flags), 80 * Math.cos(Math.PI / 6) + 40 * Math.sin(Math.PI / 6), red[2] - red[0], 0.01);
+			// the blue box's text, as text (phase 2), white, within the box
+			Map<String, double[]> texts = texts(svg);
+			assertTrue(pathway(flags) + texts.keySet(), texts.containsKey("Alpha"));
+			double[] alpha = texts.get("Alpha");
+			assertTrue(pathway(flags) + java.util.Arrays.toString(alpha), alpha[0] > 0 && alpha[0] < 50 && alpha[1] > 25 && alpha[1] < 50);
+		}
+	}
+
+	/** The cached text is text in the PDF, searchable, by both routes (D3, D11) */
+	@Test
+	public void theCachedTextIsTextInThePdf() throws Exception {
+		for (int flags : PATHWAYS) {
+			assertTrue(pathway(flags), pdfText(doc(true), flags).contains("Alpha"));
+		}
+	}
+
+	/**
+	 * A diagram with no cache: its data model's text as a list in its extent (D1), in the order the parent connections
+	 * give, not the points' order; a level down indented
+	 */
+	@Test
+	public void aDiagramWithNoCacheShowsItsTextAsAList() throws Exception {
+		for (int flags : PATHWAYS) {
+			Element svg = svg(fo(doc(false, true), flags), flags);
+			Map<String, double[]> texts = texts(svg);
+			assertEquals(pathway(flags) + texts.keySet(), java.util.Arrays.asList("One", "Two", "Three"), new ArrayList<String>(texts.keySet()));
+			double[] one = texts.get("One"), two = texts.get("Two"), three = texts.get("Three");
+			assertTrue(pathway(flags), one[1] < two[1] && two[1] < three[1] && three[1] < 100);
+			assertEquals(pathway(flags), 18, two[0] - one[0], 0.01);
+			assertEquals(pathway(flags), one[0], three[0], 0.01);
+			assertTrue(pathway(flags), pdfText(doc(false, true), flags).contains("Two"));
+		}
+	}
+
+	/** The SVG's texts, in order, each with its x and y (Batik writes them as text elements' x and y, or a transform) */
+	private static Map<String, double[]> texts(Element svg) {
+		Map<String, double[]> out = new java.util.LinkedHashMap<String, double[]>();
+		NodeList ts = svg.getElementsByTagNameNS(SVG, "text");
+		for (int i = 0; i < ts.getLength(); i++) {
+			Element t = (Element) ts.item(i);
+			String x = t.getAttribute("x"), y = t.getAttribute("y");
+			out.put(t.getTextContent().trim(), new double[] { x.isEmpty() ? Double.NaN : Double.parseDouble(x.split("[ ,]")[0]),
+					y.isEmpty() ? Double.NaN : Double.parseDouble(y.split("[ ,]")[0]) });
+		}
+		return out;
+	}
+
+	/** The PDF's text */
+	private static String pdfText(WordprocessingMLPackage pkg, int flags) throws Exception {
+		FOSettings foSettings = Docx4J.createFOSettings();
+		foSettings.setOpcPackage(pkg);
+		ByteArrayOutputStream baos = new ByteArrayOutputStream();
+		Docx4J.toFO(foSettings, baos, flags);
+		try (PDDocument d = Loader.loadPDF(baos.toByteArray())) {
+			return new PDFTextStripper().getText(d);
 		}
 	}
 
@@ -212,6 +308,7 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 		return b;
 	}
 
+	/** A diagram with no cache and no text keeps its extent, empty */
 	@Test
 	public void aDiagramWithNoCacheKeepsItsExtentEmpty() throws Exception {
 		for (int flags : PATHWAYS) {
