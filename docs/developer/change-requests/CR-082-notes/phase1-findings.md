@@ -212,6 +212,9 @@ diagrams out: kept, past the foot.
   it fits, whichever side it overlaps from (d01); else to its left edge (r01); else below it, at its foot and its own
   stated x, the band then to its foot (r02); flush, no distL/distR in the clearance (t01 to t03). Column or page as
   the bound for "fits": not separated.
+  Round cr050-fits (`build_overlap3.py`, Jason "do the column-or-page probe"): the bound is the page, not the column
+  (cp01 right to 436-536 past the column's 508 rather than left within it; cp02 right; cp03 left to 8); order as
+  before.
 
 ## 6. The review
 
