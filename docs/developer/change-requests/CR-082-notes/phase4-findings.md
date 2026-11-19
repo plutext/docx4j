@@ -1440,3 +1440,40 @@ Radial List now draws its three lines, which Word draws, but its layout is far o
 so they are too (the gallery file's summed error up). Otherwise nothing worse; the sets of §13.12 unchanged.
 Test: `radialHubAndSpokes` (the hub's move, both forms).
 
+### 13.14 Word's round cr082-radial2: the residue's sweep (2026-11-19)
+
+Jason: "let's do another word round on the residue". Round `cr082-radial2` (`build_phase4_radial2_probes.py`):
+3 jobs, 34 cacheless Basic Radials, all silent (to-vm 407), only the frame varied: s1, 4 spokes at 650 × H for H
+380 to 420 pt in 2.5 pt steps; s2, 3 spokes at 650 × H for H 395 to 405 in 1 pt steps; s3, 4 spokes at
+174.75 × 132 (127/128 in §13.13) scaled 1, 1.5, 2, 2.5, 3 and 4 times. Every probe height-limited.
+
+What it settles:
+- **The proportion decides, not the size or the text.** s3's six frames, the same shape from 132 to 528 pt tall,
+  all come out 127/128 of the grid, while their font sizes run from 9/13 to 37/53 pt.
+- **Two stages.** Word's item size is always the grid value (k/4096 of the width, k the floor of the exact fit) or
+  one step below it, and then either kept or multiplied by 127/128: s2-03 is one step below and then 127/128 of
+  that (840.38 = 847 × 127/128). One exception: s2-04 (H 398) is 843.196/4096, neither 850 nor 849 × 127/128 (by
+  329 EMU), and alone in s2 its radius has no excess over 1.3 × its size.
+- **What stage two is** (Fable's review): in every 127/128 case the drawing is, to within 0.1 pt, the size of the
+  previous, 2.5 pt shorter probe's: it didn't grow with the frame, only its items shrank. Undone (× 128/127), it
+  would overflow the frame by 0.02 to 0.21 pt in five of s1's six and fit by 26 EMU in the sixth, where every
+  other drawing has 1907 to 4205 EMU to spare each side. So: where stage one's layout doesn't fit, everything is
+  multiplied by 127/128. The open question is stage one's radius: it isn't 1.3 × the item size but sits above it
+  by 0.02 to 0.23 grid steps in the on cases, up to 0.82 in the one-below and 0.79 to 1.33 in the 127/128, an excess
+  that scales with the frame (s3), so geometric, not rounding. A bisection on the size with a constant excess
+  doesn't reproduce the choices (s1-09 would fit at 700, Word 699).
+- **The pattern along the sweep** (s1, the exact fit's k and Word's outcome; −1 one step below, on, 127 the
+  127/128): 665.16 −1, 669.54 127, 673.92 on, 678.29 −1, 682.67 127, 687.04 −1, 691.42 127, 695.80 on, 700.17 −1,
+  704.55 on, 708.92 127, 713.30 −1, 717.68 127, 722.05 −1, 726.43 127, 730.80 on, 735.18 −1. s2 (3 spokes): 127 from
+  843.77 to 858.72 (848.04 −1 then 127), on at 860.85 and 862.99, −1 at 865.13. Quasi-periodic, about two grid
+  steps; not a function of the exact fit's offset above the grid (offset 0.54 gives 127 at 669.54 and on at 704.55;
+  0.92 gives on at 673.92 and 127 at 708.92).
+- The fill of the frame's height separates the outcomes as §13.13 found: 0.9918 to 0.9927 for 127, 0.9983 to
+  0.9993 for the others.
+
+Ruled out as the selector (with Fable's review): the exact fit's offset above the grid; k mod 2, 4, 8; the frame's
+height in pixels or twips; a bisection stopping at 1/128 or topped at the exact fit; the spoke gap or radius on a
+dyadic, 1/8 pt or pixel grid; the text. Not ported: the port keeps the grid value (within 0.5 pt of Word's for the
+−1 and on cases, 1.5 to 1.7 pt over it for 127). Next, if wanted: a 0.5 pt sweep over one period (4 spokes,
+650 × 380 to 390) would show whether stage one's radius is a staircase of its own or follows the frame.
+
