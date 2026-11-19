@@ -2,8 +2,11 @@
 # Copyright 2026, Plutext Pty Ltd. This file is part of docx4j (Apache-2.0).
 """CR-082 phase 4, the radial's size residue (findings section 13.13; Jason 2026-11-19: "let's do another word round
 on the residue"): one Word round, cr082-radial2, every diagram with no cache, so that Word lays each out at open.
+With the argument radius, round cr082-radial3 instead (findings section 13.14; Jason 2026-11-19: "do the Word round
+to settle the radius: 4 spokes, 650 pt wide, heights 380 to 390 pt in 0.5 pt steps (21 probes)"): whether stage
+one's ring radius steps on a grid of its own or follows the frame.
 
-    python3 -I build_phase4_radial2_probes.py <gallery>/docx <control.docx> <staging-dir>
+    python3 -I build_phase4_radial2_probes.py <gallery>/docx <control.docx> <staging-dir> [radius]
 
 Word's Basic Radial item size is, against the port's (the bisection grid of the exact fit), one grid step below
 it, on it, or 127/128 of it; the 127/128 drawings fill their limiting side 0.992 where the others fill 0.998-0.999,
@@ -34,6 +37,11 @@ def main():
         data = tree(radial, [("Hub", [(f"Spoke {i}", []) for i in range(1, n + 1)])])
         return (d, f"Basic Radial, {n} spokes, {w:g} x {h:g} pt, no cache", dict(nc, data=data))
 
+    if sys.argv[4:] == ["radius"]:
+        jobs = [("t1-radius", [gen(4, 650, 380 + 0.5 * i) for i in range(21)])]
+        n = fp_build(out, control, "cr082-radial3", jobs)
+        print(f"staged cr082-radial3 ({len(jobs)} job, {n} diagrams), with its control")
+        return
     jobs = [("s1-four", [gen(4, 650, 380 + 2.5 * i) for i in range(17)]),
             ("s2-three", [gen(3, 650, 395 + i) for i in range(11)]),
             ("s3-scale", [gen(4, 174.75 * k, 132 * k) for k in (1, 1.5, 2, 2.5, 3, 4)])]

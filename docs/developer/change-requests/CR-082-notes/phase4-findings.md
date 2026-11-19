@@ -1477,3 +1477,31 @@ dyadic, 1/8 pt or pixel grid; the text. Not ported: the port keeps the grid valu
 −1 and on cases, 1.5 to 1.7 pt over it for 127). Next, if wanted: a 0.5 pt sweep over one period (4 spokes,
 650 × 380 to 390) would show whether stage one's radius is a staircase of its own or follows the frame.
 
+### 13.15 Word's round cr082-radial3: stage one's radius (2026-11-19)
+
+Jason: "do the Word round to settle the radius: 4 spokes, 650 pt wide, heights 380 to 390 pt in 0.5 pt steps (21
+probes)". Round `cr082-radial3` (`build_phase4_radial2_probes.py radius`): 1 job, 21 cacheless Basic Radials, all
+silent (to-vm 409).
+
+- **The radius is neither a staircase of its own nor smooth in the frame.** Its excess over 1.3 × the item size,
+  in EMU, by height from 380 to 390 pt: 1801, 3198, 1266, 2673, 2796, 2484, 2166, 1450, 1796, 704, 406, 415, 1968,
+  3363, 2507, 564, 1973, 24, 22, 3210, 3001 (0.002 to 0.26 pt), jumping between neighbours 0.5 pt apart and
+  following none of the item's outcome, the exact fit's offset or the text: the fonts step at 383.5 and again at
+  384.0/384.5 (26/38, 27/39, 27/38 pt) and the excess varies as much within a font group. At the same stage-one
+  size it differs between neighbouring frames (k = 670: 2183 at 383.0, 1450 at 383.5; k = 676: 3390 and 2507), so it
+  depends on the frame at a fixed size, while §13.14's s3 showed it scales with the frame at a fixed proportion.
+  Positions are not rounded into it: the hub's centre is (frame − d) / 2 to the EMU, the spokes' follow r exactly;
+  no period of 1 pt, 1 px, fractions of a point, 1 twip, 1 mm or 1/128 shows in it (Fable's scan).
+- The outcomes in 0.5 pt steps: −1, −1 then 127, on, 127, 127, 127, 127, −1, 127, −1, on, on, 127, 127, −1, −1, −1,
+  −1, on, 127, 127. §13.14's second stage holds: every 127/128 probe has 35512 to 39150 EMU of slack to the frame,
+  every other one 4092 to 8238. Undoing the shrink, the stage-one layouts that were shrunk leave −2859 to +1084 EMU
+  (four of ten actually fit, by 0.03 to 0.09 pt), the kept ones at least 4091 (and 3814 in §13.14's s1): the
+  trigger is a minimum slack between about 0.09 and 0.30 pt (0.25 pt = 3175 EMU would fit), not strictly an
+  overflow; the pre-shrink radius is inferred (r × 128/127), so the window is good to a few hundred EMU.
+- So stage one's layout carries a small, irregular radius excess that decides whether it fits, and nothing measured
+  predicts it: the selector is not reachable from the frame alone. It may come from a part of Word's layout the
+  harness doesn't see (an iteration with the connectors' text, a floating-point path).
+
+Stopped here: what's left is at most 1.7 pt on Basic Radial alone, and the port keeps the grid value (within 0.5 pt
+outside the 127/128 cases).
+
