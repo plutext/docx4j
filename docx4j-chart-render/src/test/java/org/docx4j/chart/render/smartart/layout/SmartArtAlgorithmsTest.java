@@ -178,6 +178,23 @@ public class SmartArtAlgorithmsTest {
 		assertEquals(2836572, (nodes.get(1).x - nodes.get(0).x) * EMU, 1);
 	}
 
+	@Test
+	public void snakeHandScaledCell() throws Exception {
+		// Basic Block List (findings 13.12, s1-02): a cell 150% wide enters the flow at that width, alone
+		// on its line, centred; the others keep the base size, which still fits
+		String pres = "<dgm:pt modelId=\"p0\" type=\"pres\"><dgm:prSet presAssocID=\"n0\" presName=\"node\""
+				+ " custScaleX=\"150000\"/><dgm:spPr/></dgm:pt>";
+		SmartArtLayout.Result r = SmartArtLayout.layout(dataWith(pres, flat(3)), def(snake(NODE, "")), 650, 400);
+		List<SmartArtLayout.Shape> cells = named(r, "node");
+		assertEquals(3905808, (long) (cells.get(1).w * EMU));
+		assertEquals(1.5 * cells.get(1).w, cells.get(0).w, 1e-6);
+		assertEquals(cells.get(1).h, cells.get(0).h, 1e-9);
+		assertEquals(325, cells.get(0).x + cells.get(0).w / 2, 1e-6);
+		// the other two share the next line
+		assertEquals(cells.get(1).y, cells.get(2).y, 1e-9);
+		assertTrue(cells.get(1).y > cells.get(0).y + cells.get(0).h);
+	}
+
 	// ---- cycle
 
 	@Test
@@ -202,6 +219,55 @@ public class SmartArtAlgorithmsTest {
 		assertTrue(items.get(1).y > top.y);
 	}
 
+	/** Basic Radial's shape: a hub of the cycle's width, three spokes as wide, sp 0.3 of a spoke apart. */
+	private static SmartArtLayout.Result radial(String presPts) throws Exception {
+		String ellipse = "<dgm:alg type=\"tx\"/><dgm:shape type=\"ellipse\"/><dgm:presOf axis=\"self\"/><dgm:constrLst>"
+				+ constr("type=\"h\" refType=\"w\"") + "</dgm:constrLst><dgm:ruleLst/>";
+		String layout = "<dgm:layoutNode name=\"cycle\"><dgm:alg type=\"cycle\"><dgm:param type=\"ctrShpMap\" val=\"fNode\"/>"
+				+ "</dgm:alg><dgm:shape/><dgm:constrLst>"
+				+ constr("type=\"w\" for=\"ch\" forName=\"centerShape\" refType=\"w\"")
+				+ constr("type=\"w\" for=\"ch\" forName=\"node\" refType=\"w\" refFor=\"ch\" refForName=\"centerShape\" op=\"equ\"")
+				+ constr("type=\"sp\" refType=\"w\" refFor=\"ch\" refForName=\"node\" fact=\"0.3\"")
+				+ constr("type=\"sibSp\" refType=\"w\" refFor=\"ch\" refForName=\"node\" fact=\"0.3\"")
+				+ "</dgm:constrLst><dgm:ruleLst/><dgm:forEach name=\"hub\" axis=\"ch\" ptType=\"node\" cnt=\"1\">"
+				+ "<dgm:layoutNode name=\"centerShape\">" + ellipse + "</dgm:layoutNode>"
+				// the spokes in the hub's context, the hub's children
+				+ "<dgm:forEach name=\"spokes\" axis=\"ch\"><dgm:forEach name=\"n\" axis=\"self\" ptType=\"node\">"
+				+ "<dgm:layoutNode name=\"node\">" + ellipse + "</dgm:layoutNode></dgm:forEach></dgm:forEach>"
+				+ "</dgm:forEach></dgm:layoutNode>";
+		return SmartArtLayout.layout(dataWith(presPts, node("h", "0"), node("a", "h"), node("b", "h"), node("c", "h")),
+				def(layout), 650, 400);
+	}
+
+	@Test
+	public void radialHubAndSpokes() throws Exception {
+		// Basic Radial (findings 13.11): the hub and spokes at their constraint sizes, the spokes at the
+		// hub's and a spoke's half widths and sp from the hub's centre, the whole fitted to the frame
+		SmartArtLayout.Result r = radial("");
+		SmartArtLayout.Shape hub = named(r, "centerShape").get(0);
+		List<SmartArtLayout.Shape> spokes = named(r, "node");
+		assertEquals(3, spokes.size());
+		double hx = hub.x + hub.w / 2, hy = hub.y + hub.h / 2;
+		for (SmartArtLayout.Shape s : spokes) {
+			assertEquals(hub.w, s.w, 1e-9);
+			double radius = Math.hypot(s.x + s.w / 2 - hx, s.y + s.h / 2 - hy);
+			// the ring at the exact fit, the items on the grid below it: within a grid step
+			assertEquals(1.3, radius / s.w, 0.002);
+		}
+		// height-limited: 1.5 r + d = 2.95 d fills 400 (the item a grid step under it)
+		SmartArtLayout.Shape top = spokes.get(0);
+		assertEquals(400 / 2.95, top.w, 0.3);
+		assertTrue(top.w <= 400 / 2.95);
+		// a spoke hand-scaled 150% tall grows about its centre and the drawing is centred again (c1-03)
+		SmartArtLayout.Result scaled = radial("<dgm:pt modelId=\"pa\" type=\"pres\"><dgm:prSet presAssocID=\"a\" "
+				+ "presName=\"node\" custScaleY=\"150000\"/><dgm:spPr/></dgm:pt>");
+		SmartArtLayout.Shape top2 = named(scaled, "node").get(0), hub2 = named(scaled, "centerShape").get(0);
+		assertEquals(1.5 * top.h, top2.h, 1e-6);
+		// it reaches a quarter of its height higher; centred again, everything drops by half that
+		assertEquals(0.125 * top.h, hub2.y - hub.y, 1e-6);
+		assertEquals(0.125 * top.h, top2.y + top2.h / 2 - (top.y + top.h / 2), 1e-6);
+	}
+
 	// ---- pyra
 
 	@Test
@@ -219,6 +285,36 @@ public class SmartArtAlgorithmsTest {
 			// band i's wide edge (i + 1) / n of the base, centred
 			assertEquals(600 * (i + 1) / 3.0, b.w, 1e-9);
 			assertEquals(300, b.x + b.w / 2, 1e-9);
+		}
+	}
+
+	@Test
+	public void pyramidHandScaledBand() throws Exception {
+		// Basic Pyramid (findings 13.12, p1-03): a band's level 150% tall takes 1.5 shares of the height,
+		// and each band's wide edge is where its bottom falls on the triangle
+		String level = "<dgm:layoutNode name=\"level\"><dgm:alg type=\"tx\"/><dgm:shape type=\"trapezoid\"/>"
+				+ "<dgm:presOf axis=\"desOrSelf\" ptType=\"node\"/><dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode>";
+		String band = "<dgm:layoutNode name=\"band\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:constrLst>"
+				+ constr("type=\"w\" for=\"ch\" forName=\"level\" refType=\"w\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"level\" refType=\"h\"") + "</dgm:constrLst><dgm:ruleLst/>"
+				+ level + "</dgm:layoutNode>";
+		String layout = "<dgm:layoutNode name=\"pyramid\"><dgm:alg type=\"pyra\"/><dgm:shape/><dgm:constrLst/>"
+				+ "<dgm:ruleLst/><dgm:forEach name=\"nodes\" axis=\"ch\" ptType=\"node\">" + band
+				+ "</dgm:forEach></dgm:layoutNode>";
+		String pres = "<dgm:pt modelId=\"p1\" type=\"pres\"><dgm:prSet presAssocID=\"n1\" presName=\"level\""
+				+ " custScaleY=\"150000\"/><dgm:spPr/></dgm:pt>";
+		SmartArtLayout.Result r = SmartArtLayout.layout(dataWith(pres, flat(3)), def(layout), 600, 300);
+		List<SmartArtLayout.Shape> bands = named(r, "level");
+		double share = 300 / 3.5;
+		double[] heights = { share, 1.5 * share, share }, bottoms = { 1, 2.5, 3.5 };
+		double top = 0;
+		for (int i = 0; i < 3; i++) {
+			SmartArtLayout.Shape b = bands.get(i);
+			assertEquals(heights[i], b.h, 1e-6);
+			assertEquals(top, b.y, 1e-6);
+			assertEquals(600 * bottoms[i] / 3.5, b.w, 1e-6);
+			assertEquals(300, b.x + b.w / 2, 1e-6);
+			top += heights[i];
 		}
 	}
 
@@ -473,5 +569,78 @@ public class SmartArtAlgorithmsTest {
 			assertEquals(3, l.path.length);
 			assertEquals(root.y + root.h, l.y + l.path[1][1], 1e-6);
 		}
+	}
+
+	@Test
+	public void hierarchyStraightLines() throws Exception {
+		// Horizontal Hierarchy (findings 13.10): a straight 1D line whose connector states its own h
+		// is cached as a horizontal line down a box as long as the line and h thick (h scaled as the
+		// tree was fitted), turned about its centre to the line's angle
+		String straight = "<dgm:param type=\"dim\" val=\"1D\"/><dgm:param type=\"begPts\" val=\"bCtr\"/>"
+				+ "<dgm:param type=\"endPts\" val=\"tCtr\"/><dgm:param type=\"endSty\" val=\"noArr\"/>";
+		String layout = hierarchy(straight).replace("<dgm:presOf axis=\"self\"/><dgm:constrLst/>",
+				"<dgm:presOf axis=\"self\"/><dgm:constrLst>" + constr("type=\"h\" val=\"5\"") + "</dgm:constrLst>");
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(node("a", "0"), node("b", "a"), node("c", "a")),
+				def(layout), 650, 400);
+		SmartArtLayout.Shape root = named(r, "node").get(0);
+		double scale = 650 / 1365.0;
+		for (int i = 0; i < 2; i++) {
+			SmartArtLayout.Shape line = named(r, "line").get(i), kid = named(r, "node2").get(i);
+			double bx = root.x + root.w / 2, by = root.y + root.h, ex = kid.x + kid.w / 2, ey = kid.y;
+			double length = Math.hypot(ex - bx, ey - by);
+			assertEquals(length, line.w, 1e-6);
+			assertEquals(5 * 72 / 25.4 * scale, line.h, 1e-6);
+			assertEquals((bx + ex) / 2, line.x + line.w / 2, 1e-6);
+			assertEquals((by + ey) / 2, line.y + line.h / 2, 1e-6);
+			double angle = (Math.toDegrees(Math.atan2(ey - by, ex - bx)) + 360) % 360;
+			assertEquals(angle, line.rot, 1e-3);
+			assertEquals(2, line.path.length);
+			assertEquals(line.h / 2, line.path[0][1], 1e-9);
+			assertEquals(line.w, line.path[1][0], 1e-9);
+		}
+	}
+
+	@Test
+	public void hierarchyInALin() throws Exception {
+		// Labeled Hierarchy (findings 13.10): a lin holding a hierarchy fits its natural size on Word's
+		// bisection grid, both axes alike: unscaled 1365 x 715 (two 650 x 325 nodes under one, 65 apart)
+		// in 650 x 400, so the width-limited scale 650 / 1365 on the grid
+		String layout = "<dgm:layoutNode name=\"flow\"><dgm:alg type=\"lin\"><dgm:param type=\"linDir\" val=\"fromT\"/>"
+				+ "</dgm:alg><dgm:shape/><dgm:constrLst/><dgm:ruleLst/>"
+				+ hierarchy("") + "</dgm:layoutNode>";
+		// the hierarchy's sizes come from above it: move its constraints onto the lin
+		String constraints = layout.substring(layout.indexOf("<dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst>")
+				+ "<dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst>".length());
+		constraints = constraints.substring(0, constraints.indexOf("</dgm:constrLst>"));
+		layout = layout.replace("<dgm:shape/><dgm:constrLst/><dgm:ruleLst/><dgm:layoutNode name=\"top\">",
+				"<dgm:shape/><dgm:constrLst>" + constraints + "</dgm:constrLst><dgm:ruleLst/><dgm:layoutNode name=\"top\">")
+				.replace("<dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst>" + constraints + "</dgm:constrLst>",
+						"<dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst/>");
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(node("a", "0"), node("b", "a"), node("c", "a")),
+				def(layout), 650, 400);
+		SmartArtLayout.Shape root = named(r, "node").get(0);
+		double grid = AlgLinear.gridScale(650 / 1365.0);
+		assertEquals(650 * grid, root.w, 1e-6);
+		assertEquals(325 * grid, root.h, 1e-6);
+		// centred along the flow, the lin's default
+		assertEquals((400 - 715 * grid) / 2, root.y, 1e-6);
+	}
+
+	@Test
+	public void bareUserVariableIsADeclaration() throws Exception {
+		// Labeled Hierarchy's rectComp (findings 13.10): a bare <constr type="userA"/> declares the
+		// variable; a value an ancestor set for it stands (here 0.25 of the frame's width)
+		String inner = "<dgm:layoutNode name=\"inner\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:constrLst>"
+				+ constr("type=\"userA\"") + constr("type=\"w\" for=\"ch\" forName=\"node\" refType=\"userA\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"node\" refType=\"userA\"")
+				+ "</dgm:constrLst><dgm:ruleLst/><dgm:forEach name=\"one\" axis=\"ch\" ptType=\"node\" cnt=\"1\">" + NODE
+				+ "</dgm:forEach></dgm:layoutNode>";
+		String layout = "<dgm:layoutNode name=\"outer\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:constrLst>"
+				+ constr("type=\"userA\" for=\"des\" refType=\"w\" fact=\"0.25\"") + "</dgm:constrLst><dgm:ruleLst/>"
+				+ inner + "</dgm:layoutNode>";
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(flat(1)), def(layout), 600, 400);
+		SmartArtLayout.Shape n = named(r, "node").get(0);
+		assertEquals(150, n.w, 1e-9);
+		assertEquals(150, n.h, 1e-9);
 	}
 }

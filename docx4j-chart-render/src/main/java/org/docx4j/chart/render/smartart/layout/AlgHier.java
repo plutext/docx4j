@@ -121,6 +121,13 @@ final class AlgHier {
 		return bounds;
 	}
 
+	/** A hierarchy's extent in the definition's unscaled space, or null for none. */
+	static Box naturalSize(LayoutNode node) {
+		HierShape shape = "hierRoot".equals(node.algType()) ? measureRoot(node) : measureChild(node);
+		Box b = shape.bounds();
+		return b != null && b.w > 0 && b.h > 0 ? b : null;
+	}
+
 	/** The shape scaled uniformly into the node's box, centred on what it draws. */
 	private static void placeScaled(LayoutNode node, HierShape shape) {
 		Box box = node.box;
@@ -129,6 +136,9 @@ final class AlgHier {
 			return;
 		}
 		double scale = Math.min(box.w / bounds.w, box.h / bounds.h);
+		for (LayoutNode n : node.flatten()) {
+			n.hierScale = scale;
+		}
 		double ox = box.x + (box.w - bounds.w * scale) / 2 - bounds.x * scale;
 		double oy = box.y + (box.h - bounds.h * scale) / 2 - bounds.y * scale;
 		for (Rect r : shape.rects) {

@@ -135,11 +135,12 @@ final class AlgComposite {
 
 	/**
 	 * The algorithms whose children a hand move moves by their own size: a composite's, a snake's
-	 * (Basic Block List, round cr082-moves, m4: held at the frame's right edge too). A cycle's
-	 * children don't move (Basic Cycle, m4); a lin's have their own rule.
+	 * (Basic Block List, round cr082-moves, m4: held at the frame's right edge too), a hierRoot's
+	 * (Horizontal Hierarchy's text, m3). A cycle's children don't move (Basic Cycle, m4); a lin's
+	 * have their own rule.
 	 */
 	private static final java.util.Set<String> MOVED_BY_OWN_SIZE = new java.util.HashSet<>(
-			java.util.Arrays.asList("composite", "snake"));
+			java.util.Arrays.asList("composite", "snake", "hierRoot"));
 
 	/**
 	 * custLinFactX / Y and custLinFactNeighborX / Y on a composite's or a snake's children
@@ -246,6 +247,51 @@ final class AlgComposite {
 		}
 		childBoxes(node, frame);
 		align(node, frame);
+	}
+
+	/**
+	 * After the subtree is laid out, for a composite holding a lin that holds a hierarchy (Labeled
+	 * Hierarchy, round cr082-step3, l1, its only measured case): align what the children draw, not
+	 * their boxes, which fill the frame (the tree fitted smaller than its lin, a band list that
+	 * draws nothing). Not wider: a lin of dots whose text is hidden geometry would be dragged to
+	 * centre the dots (Numbered Dots, Small Dots, Bullet Timeline).
+	 */
+	static void alignDrawn(LayoutNode node) {
+		Box frame = node.box == null ? null : frame(node, node.box);
+		if (frame == null) {
+			return;
+		}
+		java.util.List<Box> drawn = new java.util.ArrayList<>();
+		boolean container = false;
+		for (LayoutNode c : node.children) {
+			container |= "lin".equals(c.algType()) && AlgLinear.holdsHierarchy(c);
+			for (LayoutNode n : c.flatten()) {
+				boolean draws = n.shape != null && n.shape.type != null && !n.shape.hideGeom
+						&& !"conn".equals(n.algType());
+				if (draws && n.box != null && n.box.w > 0 && n.box.h > 0) {
+					drawn.add(n.box);
+				}
+			}
+		}
+		if (!container || drawn.isEmpty()) {
+			return;
+		}
+		Box b = HierShape.boundsOf(drawn);
+		String horz = node.alg.param("horzAlign");
+		String vert = node.alg.param("vertAlign");
+		double dx = "none".equals(horz) ? 0 : frame.x + alignStart(frame.w - b.w, horz, "l", "r") - b.x;
+		double dy = "none".equals(vert) ? 0 : frame.y + alignStart(frame.h - b.h, vert, "t", "b") - b.y;
+		if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9) {
+			return;
+		}
+		for (LayoutNode c : node.children) {
+			for (LayoutNode n : c.flatten()) {
+				if (n.box != null) {
+					n.box.x += dx;
+					n.box.y += dy;
+				}
+			}
+		}
 	}
 
 	/** The children's bounding box aligned in the frame (centred unless none). */

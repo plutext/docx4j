@@ -359,6 +359,13 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
         moves by its unscaled size; a bend is held between the line's ends (a manager moved down past it); a
         snake's nodes move as a composite's, a cycle's don't. Organization Chart 16 of 16 and Hierarchy 10 of 10
         within 1 pt; Basic Radial's hub and Horizontal Hierarchy wait on their own layouts.
+      - The four candidates (findings §13.10 to §13.12): Horizontal Hierarchy's straight lines (a box as long as
+        the line, as thick as its `h`, turned to its angle) and its moves; Labeled Hierarchy (a `lin` fits the tree
+        on its grid; bands from the laid-out level); Basic Radial sized by its constraints, its spokes drawn, the
+        rings' `custScale` and `custRadScaleRad`; hand scale in snakes and in Basic Pyramid. Within 1 pt: the
+        gallery 110 (was 105), Word's cacheless round 60 (was 54), cr082-step3 58 of 78 (was 43). Open: Basic
+        Radial's 127/128 residue, `custRadScaleInc`, three-band Labeled Hierarchy, Vertical Bending Process's scaled
+        cells.
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.

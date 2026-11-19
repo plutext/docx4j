@@ -153,6 +153,64 @@ final class AlgCycle {
 		}
 	}
 
+	private static boolean sized(List<LayoutNode> group) {
+		Double w = group.get(0).values.get("w");
+		return w != null && w > 0;
+	}
+
+	private static double value(LayoutNode node, String type) {
+		Double v = node.values.get(type);
+		return v == null ? 0 : Math.max(0, v);
+	}
+
+	/**
+	 * A ring round a hub whose size its constraints state (Basic Radial, Radial Cycle): every item
+	 * at the size its constraints give it, the ring's radius the hub's and an item's half widths
+	 * and sp apart, or, where more, the chord between neighbours an item's width and sibSp; the
+	 * whole fitted to the box by one scale, the slack centred; the items on Word's bisection grid
+	 * of their size, the ring at the exact fit (as {@link #arrange}'s plain ring).
+	 */
+	private static void arrangeRadial(LayoutNode node, Box box, List<LayoutNode> hub, List<List<LayoutNode>> groups,
+			double stAng, double step, double hOverW, boolean rotPath) {
+		int n = groups.size();
+		double hubW = value(hub.get(0), "w");
+		double hubH = hubW * Math.max(0.01, aspect(hub));
+		double itemW = value(groups.get(0).get(0), "w");
+		double itemH = itemW * hOverW;
+		double sinHalf = Math.sin(Math.toRadians(Math.abs(step)) / 2);
+		double radial = (Math.max(hubW, hubH) + Math.max(itemW, itemH)) / 2 + value(node, "sp");
+		double chord = sinHalf > 1e-6 ? (itemW + value(node, "sibSp")) / (2 * sinHalf) : 0;
+		double r = Math.max(radial, chord);
+		double[] xs = new double[n], ys = new double[n];
+		double minX = -hubW / 2, maxX = hubW / 2, minY = -hubH / 2, maxY = hubH / 2;
+		for (int i = 0; i < n; i++) {
+			double a = Math.toRadians(stAng + i * step - 90);
+			xs[i] = r * Math.cos(a);
+			ys[i] = r * Math.sin(a);
+			minX = Math.min(minX, xs[i] - itemW / 2);
+			maxX = Math.max(maxX, xs[i] + itemW / 2);
+			minY = Math.min(minY, ys[i] - itemH / 2);
+			maxY = Math.max(maxY, ys[i] + itemH / 2);
+		}
+		double scale = Math.min(box.w / (maxX - minX), box.h / (maxY - minY));
+		double item = AlgLinear.gridScale(Math.min(1, scale));
+		// a length the layout states (a spoke's 5 mm thickness) scales with the ring
+		for (LayoutNode c : node.flatten()) {
+			c.hierScale = scale;
+		}
+		double offsetX = box.x + (box.w - (maxX - minX) * scale) / 2 - minX * scale;
+		double offsetY = box.y + (box.h - (maxY - minY) * scale) / 2 - minY * scale;
+		for (int i = 0; i < n; i++) {
+			placeCentred(groups.get(i), offsetX + xs[i] * scale, offsetY + ys[i] * scale, itemW * item, itemH * item);
+			if (rotPath) {
+				rotate(groups.get(i), stAng + i * step);
+			}
+		}
+		placeCentred(hub, offsetX, offsetY, hubW * item, hubH * item);
+		handEdits(node, box, hub, groups, offsetX, offsetY);
+		placeTransitions(node, offsetX, offsetY, itemW * item, itemH * item);
+	}
+
 	static void arrange(LayoutNode node) {
 		Box box = node.box;
 		if (box == null) {
@@ -195,6 +253,10 @@ final class AlgCycle {
 
 		boolean full = Math.abs(spanAng) >= 360;
 		double step = full ? spanAng / n : spanAng / (n - 1);
+		if (hub != null && sized(hub) && sized(groups.get(0))) {
+			arrangeRadial(node, box, hub, groups, stAng, step, hOverW, rotPath);
+			return;
+		}
 		double sinHalf = Math.sin(Math.toRadians(Math.abs(step)) / 2);
 		// the chord between neighbours is (1 + gap) item widths
 		double r0 = sinHalf > 1e-6 ? (1 + gap) / (2 * sinHalf) : 0;
@@ -243,6 +305,69 @@ final class AlgCycle {
 			double hubSize = Math.max(1, naturalHub * scale * 2);
 			placeCentred(hub, hubCx, hubCy, hubSize, hubSize);
 		}
+		handEdits(node, box, hub, groups, -minX * scale + offsetX, -minY * scale + offsetY);
 		placeTransitions(node, cx0, cy0, itemW, itemH);
+	}
+
+	private static org.docx4j.dml.diagram.CTElemPropSet prSet(LayoutNode item) {
+		return item.point.presByName.get(item.name);
+	}
+
+	/**
+	 * A ring's hand edits (Word's round cr082-step3, c1 Basic Radial and c2 Basic Cycle): an item's
+	 * custScaleX / Y scales it about its centre and the drawing is centred in the box again, not
+	 * refitted; then an item's custRadScaleRad moves its centre along its radius from the ring's
+	 * centre by that factor, held inside the box, nothing else moving.
+	 */
+	private static void handEdits(LayoutNode node, Box box, List<LayoutNode> hub, List<List<LayoutNode>> groups,
+			double cx, double cy) {
+		List<List<LayoutNode>> all = new ArrayList<>(groups);
+		if (hub != null) {
+			all.add(hub);
+		}
+		boolean scaled = false;
+		for (List<LayoutNode> group : all) {
+			for (LayoutNode item : group) {
+				Box before = item.box;
+				AlgComposite.handScale(item);
+				scaled |= item.box != before;
+			}
+		}
+		if (scaled) {
+			double x0 = Double.POSITIVE_INFINITY, y0 = Double.POSITIVE_INFINITY;
+			double x1 = Double.NEGATIVE_INFINITY, y1 = Double.NEGATIVE_INFINITY;
+			for (List<LayoutNode> group : all) {
+				for (LayoutNode item : group) {
+					Box b = item.box;
+					x0 = Math.min(x0, b.x);
+					y0 = Math.min(y0, b.y);
+					x1 = Math.max(x1, b.x + b.w);
+					y1 = Math.max(y1, b.y + b.h);
+				}
+			}
+			double dx = box.x + (box.w - (x1 - x0)) / 2 - x0, dy = box.y + (box.h - (y1 - y0)) / 2 - y0;
+			for (List<LayoutNode> group : all) {
+				for (LayoutNode item : group) {
+					item.box = new Box(item.box.x + dx, item.box.y + dy, item.box.w, item.box.h);
+				}
+			}
+			cx += dx;
+			cy += dy;
+		}
+		for (List<LayoutNode> group : groups) {
+			org.docx4j.dml.diagram.CTElemPropSet pr = prSet(group.get(0));
+			Integer rad = pr == null ? null : pr.getCustRadScaleRad();
+			if (rad == null) {
+				continue;
+			}
+			double f = rad / 100000.0;
+			for (LayoutNode item : group) {
+				Box b = item.box;
+				double ix = b.x + b.w / 2, iy = b.y + b.h / 2;
+				double x = Math.max(box.x, Math.min(cx + (ix - cx) * f - b.w / 2, box.x + box.w - b.w));
+				double y = Math.max(box.y, Math.min(cy + (iy - cy) * f - b.h / 2, box.y + box.h - b.h));
+				item.box = new Box(x, y, b.w, b.h);
+			}
+		}
 	}
 }

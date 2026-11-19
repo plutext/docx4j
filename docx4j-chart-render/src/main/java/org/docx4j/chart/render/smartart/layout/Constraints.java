@@ -174,6 +174,56 @@ final class Constraints {
 	 * A node's value of {@code type}: one assigned (within its bounds and its text-grown floor), or
 	 * one derived from the others on its axis, or its box's size.
 	 */
+	private static final Set<String> GEOMETRY = new java.util.HashSet<>(
+			java.util.Arrays.asList("w", "h", "l", "t", "r", "b", "ctrX", "ctrY"));
+
+	/**
+	 * Before node is laid out: its ancestors' op="equ" constraints whose reference node is already
+	 * laid out read the size it was laid out at, where that differs from what their targets hold,
+	 * and the equalities after them in the same list follow. Labeled Hierarchy's bands are 1.2 of
+	 * the tree's level height as the lin fitted it, the spacers between them its scaled sp (round
+	 * cr082-step3, l1).
+	 */
+	static void refreshFromPlaced(LayoutNode node) {
+		java.util.Deque<LayoutNode> ancestors = new java.util.ArrayDeque<>();
+		for (LayoutNode a = node.parent; a != null; a = a.parent) {
+			ancestors.push(a);
+		}
+		for (LayoutNode a : ancestors) {
+			boolean changed = false;
+			for (Constraint c : a.constraints) {
+				if (!"equ".equals(c.op) || "none".equals(c.refType) || "self".equals(c.rel)
+						|| FONT_TYPES.contains(c.refType)) {
+					continue;
+				}
+				List<LayoutNode> refs = related(a, c.refFor, c.refForName, c.refPtType);
+				LayoutNode ref = "self".equals(c.refFor) && c.refForName == null ? a : refs.isEmpty() ? null : refs.get(0);
+				if (ref == null) {
+					continue;
+				}
+				boolean laid = ref.placed && ref.box != null && ("w".equals(c.refType) || "h".equals(c.refType));
+				if (!laid && !changed) {
+					continue;
+				}
+				Double base = laid ? Double.valueOf("w".equals(c.refType) ? ref.box.w : ref.box.h) : valueOf(ref, c.refType);
+				if (base == null) {
+					continue;
+				}
+				double v = base * c.fact;
+				for (LayoutNode t : related(a, c.rel, c.forName, c.ptType)) {
+					if (t.placed && GEOMETRY.contains(c.type)) {
+						continue;
+					}
+					Double old = t.values.get(c.type);
+					if (old == null || Math.abs(old - v) > 1e-9) {
+						assign(t, c, v);
+						changed = true;
+					}
+				}
+			}
+		}
+	}
+
 	static Double valueOf(LayoutNode node, String type) {
 		Double direct = node.values.get(type);
 		if (direct != null) {
@@ -360,7 +410,13 @@ final class Constraints {
 		if (value == null) {
 			return;
 		}
+		boolean declaration = !c.hasVal && "none".equals(c.op) && USER_VAR.matcher(c.type).matches();
 		for (LayoutNode t : targets) {
+			// a bare user variable declares it: a value set from above stands (Labeled Hierarchy's
+			// rectComp declares userA, which its mainComposite sets)
+			if (declaration && t.values.containsKey(c.type)) {
+				continue;
+			}
 			// a node's own literal font size is a default: one an ancestor states for it wins (Phased
 			// Process's circ1Tx states 20, its ancestor 65 for it by name; Word fits from 65)
 			if (t == node && FONT_TYPES.contains(c.type) && "none".equals(c.op) && t.ancestorFontTypes.contains(c.type)) {

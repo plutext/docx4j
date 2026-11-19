@@ -1240,3 +1240,159 @@ What it showed:
 and `-scale` are unchanged. Test: `hierarchyHandMoves` (the bend held at a manager moved down, the right edge, a
 hand-scaled node).
 
+### 13.10 Horizontal Hierarchy's lines, and Labeled Hierarchy (2026-11-19)
+
+Jason: "let's address those 4 candidates in whatever order makes the most sense to you". These two first: the rule
+for the first was half known from §13.7, the second had one blocking defect.
+
+**Horizontal Hierarchy.** Its 1D connector has no `connRout` (straight) and states its own `h` (5 mm). Word caches
+such a line as a horizontal line down the middle of a box as long as the line and `h` thick, turned about its
+centre to the line's angle: path (0, h/2) to (L, h/2), `rot` the angle from begin to end. In a hierarchy `h` scales
+as the tree was fitted to the frame (5 mm × 0.2136 = 38452 EMU in hier5, 60908 in flat3, 28125 in hier8, as
+§13.7 read). A line drawn level takes the same box, not §13.7's 0.1 inch one (`connRout bend` lines keep that).
+Basic Radial's spokes are cached the same way (`rot` 270, 30, 150; §13.11). Its text nodes sit under `hierRoot`
+itself, not in a composite; Word moves them by their own size as the others (round cr082-moves, m3: `NeighborX`
+50% +0.5 w, `NeighborY` 50% +0.5 h, the root's `NeighborX` 30% +0.3 w), so a `hierRoot`'s children join the moved
+ones. Ported: `AlgConnector.straightLine`, `LayoutNode.hierScale` (set by `AlgHier.placeScaled`), `hierRoot` in
+`AlgComposite.MOVED_BY_OWN_SIZE`. The gallery's three within 1 pt (hier8 exact), m3's four Horizontal Hierarchy
+probes within 1 pt. The survey's two are still off, by their hand-scaled nodes' packing.
+
+**Labeled Hierarchy** (and Horizontal Labeled Hierarchy). The first top node's tree is a `hierChild` inside a `lin`
+(hierFlow); the other top nodes are background bands in a second `lin` (bgShapesFlow, `forEach st="2"`). The
+port drew it empty: the `lin` saw no size for the tree. Word's caches:
+- The `lin` fits the tree's natural size (every node at the size its ancestors state, unscaled) with its usual
+  bisection, both axes alike, limited along or across the flow: level1Shape 157.74 pt = 650 × 994/4096 (the
+  gallery's hier5, height-limited), 249.78 = 650 × 1574/4096 (l1-02), 192.02 = 650 × 1210/4096 (l1-04,
+  width-limited, with firstBuf scaled with it), 599.85 = 650 × 3780/4096 (l1-06, one node).
+- With a band (l1-04), the composite above them (mainComposite, `vertAlign mid`) centres what its children draw,
+  not their boxes, which fill the frame: band and tree together 39.99 pt down. Without one (hier5, l1-01, -02, -03,
+  -06) the tree's 0.2 pt off the top is its own centring in its box. Only this vertical case is measured; taken as
+  Labeled Hierarchy's rule, not a composite's in general.
+- A band is 1.2 × the tree's level height as fitted (153.61 = 1.2 × 128.01), its spacer the scaled `sp`: the
+  mainComposite's `op="equ"` constraints read the level node as laid out. The band's composite declares `userA`
+  with a bare constraint, which doesn't override the value set from above.
+Ported: `AlgLinear.measure` scales a run holding a hierarchy whole (`AlgHier.naturalSize`), cross-limited;
+`AlgComposite.alignDrawn` re-aligns, after layout, a composite holding a `lin` that holds a hierarchy by what its
+subtree draws (first written for any composite holding a `lin`, it moved eight other layouts by a constant: Numbered
+Dots, Small Dots and Bullet Timeline, whose dots are the only visible shapes in their `lin`; Fable's review found
+it, the gate keeps them where they were); `Constraints.refreshFromPlaced` re-applies an ancestor's `op="equ"`
+constraints whose reference is laid out at another size (and those after them in its list) before a node is laid
+out; a bare `user*` constraint is a declaration. The refresh changes only Labeled Hierarchy among the 105 gallery
+files carrying such constraints (a geometry value it refreshes on a node its parent has placed is overwritten by
+that node's own evaluation, so it reaches deeper descendants and non-geometry types). Unmeasured: a hand-scaled or
+text-grown reference now carries its size to deeper descendants (Labeled Hierarchy's bands would follow a
+`custScaleY` on level1Shape). The gallery's two and l1-01, -02, -03, -04, -06, -07 within 0.01 pt or exact (were empty). Not yet:
+three top nodes (l1-05: Word shrinks the bands to the frame, 184.11 where 1.2 × the level is 187.96, and fits the
+tree 0.2 pt smaller than our grid scale), and Horizontal Labeled Hierarchy's band (l1-08: Word leaves it at the left
+of its composite, which states no alignment, where the port centres it as every other composite; one probe).
+
+| Within 1 pt (exact to the EMU) | §13.9 | Now |
+|---|---|---|
+| The gallery | 105 (76) | 110 (78) |
+| Word's cacheless round | 54 (23) | 54 (23) |
+| `cr082-step3` | 43 (12) | 49 (13) |
+| `cr082-moves` | 39 (4) | 43 (4) |
+
+The declaration rule, not the refresh, is what moves three layouts outside the family: a bare `userT`/`userP`/
+`userD` no longer zeroes a value set from above, so Continuous Arrow Process (gallery 3 to 6 shapes, nearer; the
+survey's s82-016cd69daf-01 6 shapes, its new ones farther) and Spiral Picture (8 to 20 shapes, the new ones up to
+261 pt off; summed error up) draw what Word draws, not yet where. Three survey Labeled Hierarchies draw (were
+empty), still off; s82-263fd318d6-01's 61 shapes far off. The straight-line rule also redraws Horizontal Multi-Level
+Hierarchy's survey lines (s82-0b2ae5f6ed-09 to -14, s82-50c0711da2-01: 2-point paths, boxes L × h; some nearer,
+some farther; those layouts are off by their packing). Gated by a per-shape mover comparison
+(`movers.py`: every file whose summed shape error changed, not only its status), nothing else moved;
+`cr082-lin`, `-handedits`, `-fit` and `-scale` unchanged. Tests: `SmartArtAlgorithmsTest`
+(`hierarchyStraightLines`, `hierarchyInALin`, `bareUserVariableIsADeclaration`); the refresh rests on l1-04.
+
+### 13.11 The cycles: Basic Radial's layout, and the rings' hand edits (2026-11-19)
+
+**Basic Radial.** Unedited, it was 69 pt off. The port, after ooxml, sized the hub to whatever cleared the ring,
+where Word sizes it by its constraints: the hub at the cycle's width, every spoke `equ` to it (Radial Cycle: 0.7 of
+it), `sp` and `sibSp` 0.3 of a spoke. Word's caches (the gallery, c1-01, five survey files, Radial Cycle ×3): the
+spokes' centres lie at the hub's and a spoke's half widths plus `sp` from the hub's centre (r / d 1.3002 to
+1.3019 in Basic Radial, gap 0.3008 to 0.3029 of d in Radial Cycle), or, where more, at the chord of a spoke's width
+and `sibSp` between neighbours (eight spokes); the whole fitted to the frame by one scale and centred. Ported
+(`AlgCycle.arrangeRadial`, for a hub and items whose constraints size them): the ring at the exact fit, the items
+on the bisection grid of their size, as the plain ring (§13.6); a port choice, not a reading: Word's radius
+(175.026) is neither the exact fit's (176.27) nor 1.3 of its items (174.80), and the port's r / d (1.3006) lies
+inside the measured range. The spokes are 1D straight lines with `auto` ends:
+drawn now, from edge to edge on the line through the centres, cached as §13.10's straight lines, their 5 mm `h`
+scaled with the ring (2.93 pt = 14.17 × 0.2069).
+
+The sizes leave a residue. In four caches (the gallery's, Word's own c1-01, two survey files) the items are 127/128
+of the grid size, exactly (Basic Radial's d = 650 × 854/4096 × 127/128 = 134.4636); in three (Radial Cycle flat3,
+two survey files) they are on the grid. Applying 127/128 takes the first four within 0.13 pt and puts the other
+three 1.4 to 1.5 pt off; what selects it isn't found, so it isn't ported. Basic Radial (gallery, c1) is 1.6 pt off,
+Radial Cycle hier5/hier8 still off (their own structure), four of the survey's nine within 1 pt (were all short of
+shapes).
+
+**The rings' hand edits** (Word's round cr082-step3: c1 on Basic Radial, c2 on Basic Cycle; read against c1-01 and
+c2-01):
+- `custScaleX`/`Y` on an item (a spoke, the hub, a Basic Cycle node): it scales about its centre, and the drawing
+  is centred in the frame again, not refitted: a spoke 150% tall (c1-03) grows 33.62 above, and everything drops
+  16.81, half of it; 80% (c1-04) the reverse; every spoke 120% (c1-05) grows about its centre, nothing else
+  moving; the hub 150% (c1-11) likewise. Basic Cycle's node 150% (c2-02): the same.
+- `custRadScaleRad` moves the item's centre along its radius from the ring's centre by the factor, held inside the
+  frame, nothing else moving and nothing centred again: 80% (c1-07) +35.01 = 0.2 × 175.03; 120% (c1-06) stops at
+  the top; every spoke 120% (c1-08) at the top and bottom; Basic Cycle's 120% at the top (c2-04), 80% on every
+  node (c2-05) inward.
+- Ported, both: `AlgCycle.handEdits`. Basic Cycle c2-02, -04, -05 within 0.01 pt (c2-02 and -05 were off, c2-04
+  within 1 pt); Basic Radial's edits
+  follow Word's to its base residue.
+- Not ported: `custRadScaleInc` (c1-09, -10, c2-06: the item doesn't move round the ring as a fraction of the step
+  would; its distance from the centre changes too); every Basic Cycle node 80% (c2-03, each 8.70 pt further right
+  and down than about its centre); the hub moved (round cr082-moves m4-08: `NeighborX` 30% moves it 105.02 =
+  0.3 × 2r, one probe); a spoke's moves are ignored, as Basic Cycle's (m4).
+
+| Within 1 pt (exact to the EMU) | §13.10 | Now |
+|---|---|---|
+| The gallery | 110 (78) | 110 (78) |
+| Word's cacheless round | 54 (23) | 58 (23) |
+| `cr082-step3` | 49 (13) | 51 (13) |
+| `cr082-moves` | 43 (4) | 43 (4) |
+
+Every Basic Radial now draws all its shapes (were short: the gallery's, c1's eleven, m4's four, the survey's nine).
+Nothing got worse; `cr082-lin`, `-handedits`, `-fit` and `-scale` unchanged. Test: `radialHubAndSpokes`.
+
+### 13.12 Hand scale in snakes and pyramids (2026-11-19)
+
+From §13.7's round: s1 (Basic Block List, Vertical Bending Process) and p1 (Basic Pyramid), plus cr082-moves m4.
+
+**Snakes** (Basic Block List; read against s1-01):
+- A hand-scaled cell enters the flow at its scaled size, and a line breaks where the next cell no longer fits:
+  one node 150% wide (s1-02) sits alone on the first line, 461.32 pt wide, centred, the other two under it.
+- A line is as tall as its tallest cell, the cells centred across it (s1-03: one node 150% tall, the line 224.80,
+  its neighbour 37.46 pt down in it), and each line is centred along the grid.
+- The base size is the largest on the bisection grid that fits so: 969/2048 of the width with one node 150% wide
+  (the control's, unchanged), 818/2048 with every node 120%, 663/2048 with every node 150% tall, 787/2048 with
+  one node 150% tall: all four, worked from these rules, are Word's.
+- Ported (`AlgSnake.arrangeScaled`, only where a cell is hand-scaled and no transition between cells draws, since
+  it places none; unedited snakes keep §13.6's grid): s1-02 to
+  -05 and m4-13 (scaled and moved) exact to the EMU; two survey Basic Block Lists exact (were off).
+- Not ported: Vertical Bending Process, whose scaled node is inside a composite cell and refits the cell
+  (s1-09 to -11; its unedited arrows are themselves 1.6 pt off); `grDir` other than `tL` with scaled cells is laid
+  out from the top left.
+
+**Basic Pyramid** (read against p1-01):
+- A band's level `custScaleY` gives it that many shares of the height, the others one each (p1-03, band 2 150%:
+  114.29, 171.43, 114.29 = 400), and every band's wide edge is where its bottom falls on the triangle (band 1
+  126.29 = 442 × 114.29 / 400, band 2 315.71).
+- A level's `custScaleX` scales it about its centre (p1-02, band 1 80%: 117.87 wide, centre still 221.00); where
+  that takes the pyramid past the node's left edge, everything moves right to start there again (p1-04, every
+  band 120%: +44.20; the bottom band 530.40 wide from 0).
+- The accent starts at the level's right edge in by half the triangle's step (73.67; 206.27 in p1-02, 279.93 and
+  456.73 in p1-04), and still reaches the node's right edge.
+- Ported (`AlgPyramid.arrange`, `accentSplit`, `alignLeft`): p1-02, -03, -04 exact (were off). Unmeasured:
+  every band shrunk (the pyramid would stay at the left edge: the realignment only undoes an overflow), and a
+  taller band that carries an accent (the port gives the accent the base band height, centred in the share).
+
+| Within 1 pt (exact to the EMU) | §13.11 | Now |
+|---|---|---|
+| The gallery | 110 (78) | 110 (78) |
+| Word's cacheless round | 58 (23) | 60 (25) |
+| `cr082-step3` | 51 (13) | 58 (20) |
+| `cr082-moves` | 43 (4) | 44 (5) |
+
+Gated by `movers.py` against §13.11's state: 10 files better, none worse. Tests: `snakeHandScaledCell`,
+`pyramidHandScaledBand`.
+

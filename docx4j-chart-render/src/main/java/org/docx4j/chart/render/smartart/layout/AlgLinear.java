@@ -100,19 +100,29 @@ final class AlgLinear {
 	}
 
 	private static Measure measure(LayoutNode node, Box box, boolean horizontal, double scale, boolean uniform) {
-		double refW = horizontal || uniform ? box.w * scale : box.w;
-		double refH = !horizontal || uniform ? box.h * scale : box.h;
+		// a run holding a hierarchy: sized from above, not by this node's reference; the run's natural
+		// sizes are scaled whole (Labeled Hierarchy's tree, round cr082-step3, l1)
+		boolean whole = holdsHierarchy(node);
+		double refW = !whole && (horizontal || uniform) ? box.w * scale : box.w;
+		double refH = !whole && (!horizontal || uniform) ? box.h * scale : box.h;
 		LayoutDriver.evaluateWithReference(node, refW, refH);
 		List<double[]> sizes = new ArrayList<>();
 		List<double[]> scaled = new ArrayList<>();
 		for (LayoutNode child : node.children) {
 			double[] preferred = LayoutDriver.preferredSize(child, horizontal ? 0 : refW, horizontal ? refH : 0);
 			double[] size = bounded(child, preferred, horizontal);
+			if (whole) {
+				if (AlgHier.isHier(child) && !child.values.containsKey("w") && !child.values.containsKey("h")) {
+					Box natural = AlgHier.naturalSize(child);
+					size = natural == null ? new double[] { 0, 0 } : new double[] { natural.w, natural.h };
+				}
+				size = new double[] { size[0] * scale, size[1] * scale };
+			}
 			sizes.add(size);
 			scaled.add(new double[] { size[0] * custScale(child, true), size[1] * custScale(child, false) });
 		}
 		Double sibSp = node.values.get("sibSp");
-		double spacing = sibSp == null ? 0 : sibSp;
+		double spacing = sibSp == null ? 0 : whole ? sibSp * scale : sibSp;
 		double total = spacing * Math.max(0, sizes.size() - 1);
 		double cross = 0;
 		for (int i = 0; i < sizes.size(); i++) {
@@ -188,6 +198,16 @@ final class AlgLinear {
 		return m.total <= along + 1e-9 && (!crossLimited || m.cross <= across + 1e-9);
 	}
 
+	/** Whether a child of the run is a hierarchy (hierRoot, hierChild). */
+	static boolean holdsHierarchy(LayoutNode node) {
+		for (LayoutNode c : node.children) {
+			if (AlgHier.isHier(c)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** Whether one of the node's own constraints sizes its children across the flow from a reference. */
 	private static boolean sizesCross(LayoutNode node, boolean horizontal) {
 		String type = horizontal ? "h" : "w";
@@ -240,8 +260,8 @@ final class AlgLinear {
 		// thickness is chased only when this node's constraints size it from a reference that
 		// shrinks with the flow's (Linear Venn's h = w); a child's own aspect (Basic Process's
 		// h = 0.6 w) is held to the box instead (cr082-lin's lin5-cross)
-		boolean crossLimited = full.cross > across + 1e-9 && sizesCross(node, horizontal)
-				&& measure(node, box, horizontal, 0.5, false).cross < full.cross - 1e-6;
+		boolean crossLimited = full.cross > across + 1e-9 && (holdsHierarchy(node) || sizesCross(node, horizontal)
+				&& measure(node, box, horizontal, 0.5, false).cross < full.cross - 1e-6);
 		if (fits(full, along, across, crossLimited)) {
 			return measure(node, box, horizontal, 1, false);
 		}

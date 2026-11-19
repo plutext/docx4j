@@ -211,6 +211,10 @@ final class AlgSnake {
 			return;
 		}
 		int n = cells.size();
+		if (ruled == null && handScaled(cells) && !drawsSpacer(spacers)) {
+			arrangeScaled(node, box, cells, spacers, m, row);
+			return;
+		}
 		int[] dims = ruled != null ? dimsFor(ruled.cols, n, row) : chooseDims(node, n, m, box, row);
 		double[] size = gridSize(dims, m, row);
 		// shrink to fit, never grow (Text Card Short Line's four 0.22 W cards keep that width), by
@@ -256,6 +260,129 @@ final class AlgSnake {
 		}
 		for (LayoutNode s : spacers) {
 			s.box = new Box(box.x, box.y, 0, 0);
+		}
+	}
+
+	// ---- hand-scaled cells (Word's round cr082-step3, s1)
+
+	/**
+	 * Whether a transition between cells draws (a bending process's arrow): the hand-scaled path
+	 * places none, so it's taken only where they draw nothing (Basic Block List).
+	 */
+	private static boolean drawsSpacer(List<LayoutNode> spacers) {
+		for (LayoutNode s : spacers) {
+			for (LayoutNode n : s.flatten()) {
+				if (n.shape != null && n.shape.type != null && !n.shape.hideGeom) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private static boolean handScaled(List<LayoutNode> cells) {
+		for (LayoutNode c : cells) {
+			if (AlgLinear.custScale(c, true) != 1 || AlgLinear.custScale(c, false) != 1) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Lines of cells at trial scale s: each cell's {along, across} hand-scaled, wrapped greedily. */
+	private static List<List<double[]>> flow(List<LayoutNode> cells, Metrics m, double s, double alongMax, boolean row) {
+		List<List<double[]>> lines = new ArrayList<>();
+		List<double[]> line = new ArrayList<>();
+		double used = 0;
+		for (LayoutNode c : cells) {
+			double w = m.cellW * s * AlgLinear.custScale(c, true), h = m.cellH * s * AlgLinear.custScale(c, false);
+			double along = row ? w : h;
+			double next = line.isEmpty() ? along : used + m.along * s + along;
+			if (!line.isEmpty() && next > alongMax + 1e-9) {
+				lines.add(line);
+				line = new ArrayList<>();
+				next = along;
+			}
+			line.add(new double[] { w, h });
+			used = next;
+		}
+		lines.add(line);
+		return lines;
+	}
+
+	private static double lineAcross(List<double[]> line, boolean row) {
+		double t = 0;
+		for (double[] c : line) {
+			t = Math.max(t, row ? c[1] : c[0]);
+		}
+		return t;
+	}
+
+	private static double lineAlong(List<double[]> line, double gap, boolean row) {
+		double t = gap * (line.size() - 1);
+		for (double[] c : line) {
+			t += row ? c[0] : c[1];
+		}
+		return t;
+	}
+
+	/**
+	 * A snake with hand-scaled cells (Basic Block List, round cr082-step3, s1): the cells enter the
+	 * flow at their scaled size, a line breaking where the next no longer fits; a line is as thick
+	 * as its thickest cell, the cells centred across it; each line centred along the grid; the base
+	 * size on the bisection grid of the largest that fits (Basic Block List with one node 150% wide:
+	 * the same 969/2048, the node alone on its line; every node 120%: 818/2048; every node 150% tall:
+	 * 663/2048; one node 150% tall: 787/2048).
+	 */
+	private static void arrangeScaled(LayoutNode node, Box box, List<LayoutNode> cells, List<LayoutNode> spacers,
+			Metrics m, boolean row) {
+		double alongMax = row ? box.w : box.h, acrossMax = row ? box.h : box.w;
+		double scale = AlgLinear.bisect(s -> {
+			List<List<double[]>> lines = flow(cells, m, s, alongMax, row);
+			double across = m.across * s * (lines.size() - 1);
+			for (List<double[]> l : lines) {
+				across += lineAcross(l, row);
+				if (lineAlong(l, m.along * s, row) > alongMax + 1e-9) {
+					return false;
+				}
+			}
+			return across <= acrossMax + 1e-9;
+		});
+		if (!(scale > 0)) {
+			return;
+		}
+		List<List<double[]>> lines = flow(cells, m, scale, alongMax, row);
+		double gapAlong = m.along * scale, gapAcross = m.across * scale;
+		double gridAlong = 0, gridAcross = gapAcross * (lines.size() - 1);
+		for (List<double[]> l : lines) {
+			gridAlong = Math.max(gridAlong, lineAlong(l, gapAlong, row));
+			gridAcross += lineAcross(l, row);
+		}
+		double gridW = row ? gridAlong : gridAcross, gridH = row ? gridAcross : gridAlong;
+		double x0 = box.x + AlgComposite.alignStart(box.w - gridW, node.alg.param("horzAlign"), "l", "r");
+		double y0 = box.y + AlgComposite.alignStart(box.h - gridH, node.alg.param("vertAlign"), "t", "b");
+		boolean reverseAlternate = "revDir".equals(node.alg.param("contDir"));
+		int i = 0;
+		double acrossAt = 0;
+		for (int li = 0; li < lines.size(); li++) {
+			List<double[]> l = lines.get(li);
+			double thick = lineAcross(l, row);
+			double len = lineAlong(l, gapAlong, row);
+			double alongAt = (gridAlong - len) / 2;
+			boolean reversed = reverseAlternate && li % 2 == 1;
+			for (int k = 0; k < l.size(); k++) {
+				double[] c = l.get(reversed ? l.size() - 1 - k : k);
+				LayoutNode cell = cells.get(i + (reversed ? l.size() - 1 - k : k));
+				double cAlong = row ? c[0] : c[1], cAcross = row ? c[1] : c[0];
+				double a = alongAt, b = acrossAt + (thick - cAcross) / 2;
+				cell.box = row ? new Box(x0 + a, y0 + b, c[0], c[1]) : new Box(x0 + b, y0 + a, c[0], c[1]);
+				alongAt += cAlong + gapAlong;
+			}
+			i += l.size();
+			acrossAt += thick + gapAcross;
+		}
+		for (LayoutNode sp : spacers) {
+			sp.box = new Box(box.x, box.y, 0, 0);
 		}
 	}
 

@@ -97,14 +97,36 @@ final class AlgPyramid {
 		Double sibSp = node.values.get("sibSp");
 		Double sp = node.values.get("sp");
 		double gap = Math.max(0, sibSp != null ? sibSp : sp != null ? sp : 0);
-		double bandH = Math.max(0, (box.h - gap * (n - 1)) / n);
-		double bandCx = box.x + box.w / 2;
+		// a band's level hand-scaled taller takes that share of the height, and the triangle's edge
+		// follows the bands' bottoms (Basic Pyramid, round cr082-step3, p1-03); the level's own hand
+		// scale then grows it about its centre to fill its share
+		double[] sy = new double[n];
+		double total = 0;
 		for (int i = 0; i < n; i++) {
-			double top = box.y + i * (bandH + gap);
-			int effective = inverted ? n - 1 - i : i;
-			double halfWide = box.w * (effective + 1) / n / 2;
-			children.get(i).box = new Box(bandCx - halfWide, top, halfWide * 2, bandH);
+			LayoutNode lvl = findNamed(children.get(i), lvlName);
+			sy[i] = lvl == null ? 1 : AlgLinear.custScale(lvl, false);
+			total += sy[i];
 		}
+		double bandH = Math.max(0, (box.h - gap * (n - 1)) / total);
+		double bandCx = box.x + box.w / 2;
+		double top = box.y;
+		for (int i = 0; i < n; i++) {
+			double wide = edge(sy, i + 1, inverted, total);
+			double slot = bandH * sy[i];
+			children.get(i).box = new Box(bandCx - box.w * wide / 2, top + (slot - bandH) / 2, box.w * wide, bandH);
+			top += slot + gap;
+		}
+	}
+
+	/** The triangle's width, as a fraction, at the bottom of the first k bands (apex at the top). */
+	private static double edge(double[] sy, int k, boolean inverted, double total) {
+		double sum = 0;
+		int n = sy.length;
+		for (int j = 0; j < k; j++) {
+			sum += sy[j];
+		}
+		// apex down: band i's wide edge is its top, the share above it subtracted from the whole
+		return inverted ? (total - (sum - sy[k - 1])) / total : sum / total;
 	}
 
 	private static double scaleFrom(double x, double anchor, double scale) {
@@ -149,13 +171,61 @@ final class AlgPyramid {
 				}
 				d.box = new Box(scaleFrom(d.box.x, box.x, scale), d.box.y, d.box.w * scale, d.box.h);
 			}
-			// the accent starts at the band's scaled narrow corner, not its shrunk wide one
-			int effective = inverted ? n - 1 - i : i;
-			double halfNarrow = box.w * effective / n / 2;
-			double left = scaleFrom(bandCx + halfNarrow, box.x, scale);
+			// the accent starts at the band's narrow corner: the level's right edge, in by half the
+			// triangle's step (where the level is hand-scaled, from its scaled edge: p1-02, p1-04)
+			LayoutNode lvl = findNamed(item, param(node, "pyraLvlNode", "level"));
+			Box own = lvl != null && lvl.box != null ? lvl.box : itemBox;
+			double wide = itemBox.w, narrow = narrowWidth(node, items, i, inverted, box);
+			double left = own.x + own.w - (wide - narrow) * scale / 2;
 			double right = box.x + box.w;
 			for (LayoutNode a : accents) {
 				a.box = new Box(left, itemBox.y, Math.max(0, right - left), itemBox.h);
+			}
+		}
+		alignLeft(node, items, box, accentNames(node));
+	}
+
+	private static Set<String> accentNames(LayoutNode node) {
+		Set<String> out = new HashSet<>();
+		out.add(param(node, "pyraAcctBkgdNode", "acctBkgd"));
+		out.add(param(node, "pyraAcctTxNode", "acctTx"));
+		return out;
+	}
+
+	/** Band i's narrow edge before the split: the next band's wide one above it (apex up). */
+	private static double narrowWidth(LayoutNode node, List<LayoutNode> items, int i, boolean inverted, Box box) {
+		int j = inverted ? i + 1 : i - 1;
+		return j < 0 || j >= items.size() || items.get(j).box == null ? 0 : items.get(j).box.w;
+	}
+
+	/**
+	 * Hand-scaled wider, the bands' content reaches past the node's left edge: the pyramid moves
+	 * right to start there again, the accents' right edges staying at the node's (p1-04: every
+	 * level 120% wide, +44.20).
+	 */
+	private static void alignLeft(LayoutNode node, List<LayoutNode> items, Box box, Set<String> accents) {
+		double minX = Double.POSITIVE_INFINITY;
+		for (LayoutNode item : items) {
+			for (LayoutNode d : item.flatten()) {
+				if (d != item && d.box != null && !accents.contains(d.name) && d.shape != null && d.shape.type != null) {
+					minX = Math.min(minX, d.box.x);
+				}
+			}
+		}
+		if (!(minX < box.x - 1e-9)) {
+			return;
+		}
+		double dx = box.x - minX;
+		for (LayoutNode item : items) {
+			for (LayoutNode d : item.flatten()) {
+				if (d == item || d.box == null) {
+					continue;
+				}
+				if (accents.contains(d.name)) {
+					d.box = new Box(d.box.x + dx, d.box.y, Math.max(0, d.box.w - dx), d.box.h);
+				} else {
+					d.box = new Box(d.box.x + dx, d.box.y, d.box.w, d.box.h);
+				}
 			}
 		}
 	}

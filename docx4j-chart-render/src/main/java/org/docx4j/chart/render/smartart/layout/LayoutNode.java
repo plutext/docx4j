@@ -124,6 +124,13 @@ final class LayoutNode {
 	Box box;
 	/** How far a hand move (custLinFact*) shifted this node after layout, {dx, dy}; null for none. */
 	double[] handShift;
+	/** Whether this node's subtree is laid out (its box final). */
+	boolean placed;
+	/**
+	 * The scale a hierarchy (or a radial cycle) above this node was fitted to its frame by, which
+	 * a length the layout states scales by (a straight line's h); 1 outside one.
+	 */
+	double hierScale = 1;
 	/** A 1D connector's line, points in the frame (points); else null. */
 	List<double[]> path;
 	/** Degrees: the algorithm's rotation (a connector's line); the shape's rot is added on output. */

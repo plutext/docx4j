@@ -110,6 +110,9 @@ final class AlgConnector {
 		if (src != null && dst != null && "1D".equals(node.alg.param("dim")) && srcExtent != null) {
 			// a 1D line between hierarchy nodes; elsewhere (cycles, snakes) not yet measured
 			route1D(node, src.box, dst.box, srcExtent, extent(dst, null), dst.handShift);
+		} else if (src != null && dst != null && "1D".equals(node.alg.param("dim")) && autoStraight(node)
+				&& centreLine(node, src, dst)) {
+			// a straight line between the shapes' edges on the line through their centres
 		} else if (src != null && dst != null) {
 			double sx = src.box.x + src.box.w / 2;
 			double sy = src.box.y + src.box.h / 2;
@@ -321,6 +324,10 @@ final class AlgConnector {
 			}
 		}
 		path.add(new double[] { end[0], end[1] });
+		if (path.size() == 2 && !("bend".equals(rout) || "curve".equals(rout)) && straightLine(node, beg, end)) {
+			node.values.put("connDist", best);
+			return;
+		}
 		// a leg of no length is dropped (a bend held at its end)
 		for (int i = path.size() - 1; i > 0; i--) {
 			double[] p = path.get(i), q = path.get(i - 1);
@@ -352,6 +359,71 @@ final class AlgConnector {
 		node.path = path;
 		node.values.put("connDist", best);
 		node.rotation = 0;
+	}
+
+	/**
+	 * A straight line (connRout stra, the default) whose connector states its own h: Word caches it
+	 * as a horizontal line down the middle of a box as long as the line and as thick as h, turned
+	 * about its centre to the line's angle (Horizontal Hierarchy; Basic Radial's spokes alike). In a
+	 * hierarchy h scales as the tree was fitted. A bent line is a polyline in its bounding box.
+	 */
+	private static boolean straightLine(LayoutNode node, double[] beg, double[] end) {
+		Constraint own = null;
+		for (Constraint c : node.constraints) {
+			if (LayoutDriver.isSelfSizeConstraint(c) && "h".equals(c.type)) {
+				own = c;
+			}
+		}
+		double length = Math.hypot(end[0] - beg[0], end[1] - beg[1]);
+		if (own == null || !(length > 0)) {
+			return false;
+		}
+		Constraints.apply(node, own);
+		Double h = node.values.get("h");
+		if (h == null || !(h > 0)) {
+			return false;
+		}
+		double t = h * node.hierScale;
+		double cx = (beg[0] + end[0]) / 2, cy = (beg[1] + end[1]) / 2;
+		node.box = new Box(cx - length / 2, cy - t / 2, length, t);
+		java.util.List<double[]> path = new java.util.ArrayList<>();
+		path.add(new double[] { node.box.x, cy });
+		path.add(new double[] { node.box.x + length, cy });
+		node.path = path;
+		node.rotation = normaliseAngle(Math.toDegrees(Math.atan2(end[1] - beg[1], end[0] - beg[0])));
+		return true;
+	}
+
+	/** A 1D line whose ends are auto (or unstated) and which isn't bent. */
+	private static boolean autoStraight(LayoutNode node) {
+		String rout = node.alg.param("connRout");
+		String beg = node.alg.param("begPts"), end = node.alg.param("endPts");
+		return (rout == null || "stra".equals(rout)) && (beg == null || "auto".equals(beg))
+				&& (end == null || "auto".equals(end));
+	}
+
+	/**
+	 * Basic Radial's spokes: a 1D line from the source's edge to the destination's on the line
+	 * through their centres, cached as {@link #straightLine} does; false where it can't be.
+	 */
+	private static boolean centreLine(LayoutNode node, LayoutNode src, LayoutNode dst) {
+		double sx = src.box.x + src.box.w / 2, sy = src.box.y + src.box.h / 2;
+		double ex = dst.box.x + dst.box.w / 2, ey = dst.box.y + dst.box.h / 2;
+		double length = Math.hypot(ex - sx, ey - sy);
+		if (!(length > 0)) {
+			return false;
+		}
+		double dx = (ex - sx) / length, dy = (ey - sy) / length;
+		double a = edgeDistance(src, src.box, dx, dy), b = length - edgeDistance(dst, dst.box, dx, dy);
+		if (!(b > a)) {
+			return false;
+		}
+		double[] beg = { sx + dx * a, sy + dy * a }, end = { sx + dx * b, sy + dy * b };
+		if (!straightLine(node, beg, end)) {
+			return false;
+		}
+		node.values.put("connDist", b - a);
+		return true;
 	}
 
 	/** v held between the two ends a and b. */

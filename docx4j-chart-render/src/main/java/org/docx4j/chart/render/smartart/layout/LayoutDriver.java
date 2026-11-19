@@ -141,6 +141,9 @@ final class LayoutDriver {
 		if ("pyra".equals(node.algType())) {
 			AlgPyramid.accentSplit(node);
 		}
+		if ("composite".equals(node.algType())) {
+			AlgComposite.alignDrawn(node);
+		}
 	}
 
 	static void layoutSubtree(LayoutNode node) {
@@ -160,6 +163,7 @@ final class LayoutDriver {
 		if (box == null) {
 			return;
 		}
+		Constraints.refreshFromPlaced(node);
 		evaluateWithReference(node, box.w, box.h);
 		if ("conn".equals(node.algType())) {
 			return; // routed once every shape it joins has its box
@@ -172,6 +176,7 @@ final class LayoutDriver {
 			layoutSubtree(c);
 		}
 		arrangePost(node);
+		node.placed = true;
 	}
 
 	private static void connectors(LayoutNode node, List<LayoutNode> out) {
