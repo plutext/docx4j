@@ -415,14 +415,16 @@ final class AlgConnector {
 		}
 		double dx = (ex - sx) / length, dy = (ey - sy) / length;
 		double a = edgeDistance(src, src.box, dx, dy), b = length - edgeDistance(dst, dst.box, dx, dy);
-		if (!(b > a)) {
+		// where the shapes overlap (a hub moved onto a spoke) the line still runs from the source's
+		// edge to the destination's, backwards (round cr082-radial, r4-03: rot 241.98, 35.33 long)
+		if (Math.abs(b - a) < 1e-9) {
 			return false;
 		}
 		double[] beg = { sx + dx * a, sy + dy * a }, end = { sx + dx * b, sy + dy * b };
 		if (!straightLine(node, beg, end)) {
 			return false;
 		}
-		node.values.put("connDist", b - a);
+		node.values.put("connDist", Math.abs(b - a));
 		return true;
 	}
 

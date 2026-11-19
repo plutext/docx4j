@@ -266,6 +266,14 @@ public class SmartArtAlgorithmsTest {
 		// it reaches a quarter of its height higher; centred again, everything drops by half that
 		assertEquals(0.125 * top.h, hub2.y - hub.y, 1e-6);
 		assertEquals(0.125 * top.h, top2.y + top2.h / 2 - (top.y + top.h / 2), 1e-6);
+		// the hub moved: by the fraction of the ring's diameter, either form, its spokes staying (r4)
+		double ring = Math.hypot(top.x + top.w / 2 - hx, top.y + top.h / 2 - hy);
+		for (String attrs : new String[] { "custLinFactNeighborX=\"30000\"", "custLinFactX=\"30000\"" }) {
+			SmartArtLayout.Result moved = radial("<dgm:pt modelId=\"ph\" type=\"pres\"><dgm:prSet presAssocID=\"h\" "
+					+ "presName=\"centerShape\" " + attrs + "/><dgm:spPr/></dgm:pt>");
+			assertEquals(attrs, hub.x + 0.3 * 2 * ring, named(moved, "centerShape").get(0).x, 1e-6);
+			assertEquals(top.x, named(moved, "node").get(0).x, 1e-9);
+		}
 	}
 
 	// ---- pyra

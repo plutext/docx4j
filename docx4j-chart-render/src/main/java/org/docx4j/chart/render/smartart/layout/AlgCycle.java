@@ -207,7 +207,7 @@ final class AlgCycle {
 			}
 		}
 		placeCentred(hub, offsetX, offsetY, hubW * item, hubH * item);
-		handEdits(node, box, hub, groups, offsetX, offsetY);
+		handEdits(node, box, hub, groups, offsetX, offsetY, r * scale);
 		placeTransitions(node, offsetX, offsetY, itemW * item, itemH * item);
 	}
 
@@ -305,8 +305,12 @@ final class AlgCycle {
 			double hubSize = Math.max(1, naturalHub * scale * 2);
 			placeCentred(hub, hubCx, hubCy, hubSize, hubSize);
 		}
-		handEdits(node, box, hub, groups, -minX * scale + offsetX, -minY * scale + offsetY);
+		handEdits(node, box, hub, groups, -minX * scale + offsetX, -minY * scale + offsetY, r0 * scale);
 		placeTransitions(node, cx0, cy0, itemW, itemH);
+	}
+
+	private static double fraction(Integer v) {
+		return v == null ? 0 : v / 100000.0;
 	}
 
 	private static org.docx4j.dml.diagram.CTElemPropSet prSet(LayoutNode item) {
@@ -317,10 +321,13 @@ final class AlgCycle {
 	 * A ring's hand edits (Word's round cr082-step3, c1 Basic Radial and c2 Basic Cycle): an item's
 	 * custScaleX / Y scales it about its centre and the drawing is centred in the box again, not
 	 * refitted; then an item's custRadScaleRad moves its centre along its radius from the ring's
-	 * centre by that factor, held inside the box, nothing else moving.
+	 * centre by that factor, held inside the box, nothing else moving. The hub's custLinFactX / Y and
+	 * custLinFactNeighborX / Y alike move it by that fraction of the ring's diameter as laid out,
+	 * held inside the box (Basic Radial, round cr082-radial, r4: 10, 30, 50, -30 % of 2r; the same
+	 * with the spokes' radius or the hub's width edited); a ring item's own moves are ignored.
 	 */
 	private static void handEdits(LayoutNode node, Box box, List<LayoutNode> hub, List<List<LayoutNode>> groups,
-			double cx, double cy) {
+			double cx, double cy, double radius) {
 		List<List<LayoutNode>> all = new ArrayList<>(groups);
 		if (hub != null) {
 			all.add(hub);
@@ -353,6 +360,19 @@ final class AlgCycle {
 			}
 			cx += dx;
 			cy += dy;
+		}
+		org.docx4j.dml.diagram.CTElemPropSet hubPr = hub == null ? null : prSet(hub.get(0));
+		if (hubPr != null) {
+			double fx = fraction(hubPr.getCustLinFactX()) + fraction(hubPr.getCustLinFactNeighborX());
+			double fy = fraction(hubPr.getCustLinFactY()) + fraction(hubPr.getCustLinFactNeighborY());
+			if (fx != 0 || fy != 0) {
+				for (LayoutNode item : hub) {
+					Box b = item.box;
+					double x = Math.max(box.x, Math.min(b.x + fx * 2 * radius, box.x + box.w - b.w));
+					double y = Math.max(box.y, Math.min(b.y + fy * 2 * radius, box.y + box.h - b.h));
+					item.box = new Box(x, y, b.w, b.h);
+				}
+			}
 		}
 		for (List<LayoutNode> group : groups) {
 			org.docx4j.dml.diagram.CTElemPropSet pr = prSet(group.get(0));

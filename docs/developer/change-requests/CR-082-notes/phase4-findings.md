@@ -1396,3 +1396,47 @@ From §13.7's round: s1 (Basic Block List, Vertical Bending Process) and p1 (Bas
 Gated by `movers.py` against §13.11's state: 10 files better, none worse. Tests: `snakeHandScaledCell`,
 `pyramidHandScaledBand`.
 
+### 13.13 Word's round cr082-radial: the radial's residue and the hub move (2026-11-19)
+
+Jason: "stage the Word round for the radial residue and hub move". Round `cr082-radial`
+(`build_phase4_radial_probes.py`): 4 jobs, 38 diagrams, all cacheless, all silent (to-vm 405). r1: Basic Radial with
+2 to 8 spokes (short labels) at 650 × 400 pt, 3 spokes with long labels, the gallery's data; r2: 3 spokes at five
+other frames, 4 spokes at the gallery's and the two survey frames, 8 at 432 × 432; r3: Radial Cycle; r4: the hub's
+moves.
+
+**The hub move** (r4, against r4-01): the hub's `custLinFactNeighborX` 10, 30, 50, −30 % moves it +35.01, +105.02,
++175.03, −105.02 pt: the fraction of the ring's diameter, 2r = 350.05. `custLinFactX` 30 % the same; `Y` the same
+(`NeighborY` −30 % −105.02; +30 % stops at the frame's bottom, held inside it as §13.8's moves are). It is the ring
+as laid out, before edits: with every spoke's `custRadScaleRad` 80 % (r4-10) and with the hub 150 % wide (r4-12)
+the move is still 105.02; in a 400 × 400 frame (r4-14) 0.3 × 317.53, its 2r. The spokes don't move. Where the hub
+then overlaps a spoke, Word still draws the line between their edges on the centre line, running backwards (r4-03:
+`rot` 241.98, 35.33 pt long). Ported: `AlgCycle.handEdits` (the hub's move, by the ring's radius as placed) and
+`AlgConnector.centreLine` (an overlap drawn backwards). All fifteen r4 probes now sit at their control's residue
+(were seven short of shapes); m4-08 likewise.
+
+**The residue is not one rule.** Word's item size against the port's (the bisection grid of the exact fit):
+- one grid step below it, in seven: 2, 4, 6, 7, 8 spokes at 650 × 400 (699, 699, 699, 654, 572 / 4096 where the
+  port has 700, 700, 700, 655, 573), 3 spokes at 300 × 200 and 900 × 300, 8 at 432 × 432;
+- on it, in one: 4 spokes at 432 × 410.62 (1080/4096, as the survey file);
+- 127/128 of it, in five: 3 spokes at 650 × 400 (with long labels too: the text doesn't decide it), 400 × 400,
+  400 × 650 and 432 × 410.62, 4 spokes at 174.75 × 132; and 5 spokes at 127/128 of a step below.
+- The ring's radius is a little over the rule's in every case (by 0.003 pt where the spokes lie on the axes, up
+  to 0.31 pt), varying as the size's offset does.
+None of spoke count, the limiting axis, the frame's size or the label length separates the groups, nor the exact
+fit's offset above the grid value (interleaved across the groups). What does separate them (Fable's review): the
+drawing's fill of its limiting side falls in two clean bands, 0.9983 to 0.9992 for every one-below and on-grid
+case and 0.9919 to 0.9925 for every 127/128 one. So the 127/128 is a second shrink of about 1/128 after a fit
+that already left about 0.1 % slack, not another quantisation. Its trigger isn't the grid value overflowing once
+Word's radius excess is added (3 spokes at 854/4096 would overflow, 4 at 700/4096 wouldn't, and both are shrunk
+or stepped down). The hub-to-spoke gap is on no grid (852.03/4096 of its natural 0.3 W for 3 spokes), so Word's
+radius isn't 1.3 × a quantised size: its positions come from something other than the item size. A sweep would
+show where the regime flips: 4 spokes, whose three frames gave all three outcomes, over a fine range of frames,
+and 3 spokes at 650 × H for H 395 to 405 pt. A step down for
+every case was tried: closer in every other file, farther in the two on the grid (2837716c48-01 and r2-07); not
+ported. The residue stays: 1.5 to 1.7 pt in the 127/128 group, under 0.5 pt in the others; 11 of r1 and r2's 18 within 1 pt.
+
+Radial Cycle (r3) is still short of shapes: its own structure (oneComp, dummy nodes) isn't the radial path's.
+Radial List now draws its three lines, which Word draws, but its layout is far off (its hub circle 650 pt wide),
+so they are too (the gallery file's summed error up). Otherwise nothing worse; the sets of §13.12 unchanged.
+Test: `radialHubAndSpokes` (the hub's move, both forms).
+
