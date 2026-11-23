@@ -135,7 +135,10 @@ final class AlgHier {
 		if (box == null || !(bounds.w > 0) || !(bounds.h > 0)) {
 			return;
 		}
-		double scale = Math.min(box.w / bounds.w, box.h / bounds.h);
+		double exact = Math.min(box.w / bounds.w, box.h / bounds.h);
+		// on Word's bisection grid, as a lin's and a snake's (Hierarchy List, the outermost node a
+		// hierChild: the gallery's hier5 at 1060/4096, the exact fit 1061.3)
+		double scale = exact < 1 ? AlgLinear.gridScale(exact) : exact;
 		for (LayoutNode n : node.flatten()) {
 			n.hierScale = scale;
 		}
@@ -155,7 +158,10 @@ final class AlgHier {
 
 	// ---- measuring (hier-measure.ts)
 
-	/** The node's hierRoot children: its items. */
+	/**
+	 * The node's items: its hierRoot children, else the shapes it holds directly, each an item of
+	 * its own (Hierarchy List's childShape column holds its childText boxes and their connectors).
+	 */
 	static List<LayoutNode> itemsOf(LayoutNode node) {
 		List<LayoutNode> out = new ArrayList<>();
 		for (LayoutNode c : node.children) {
@@ -163,7 +169,25 @@ final class AlgHier {
 				out.add(c);
 			}
 		}
+		if (out.isEmpty() && "hierChild".equals(node.algType())) {
+			for (LayoutNode c : node.children) {
+				if (!isHier(c) && !"conn".equals(c.algType()) && value(c, "w") > 0 && value(c, "h") > 0) {
+					out.add(c);
+				}
+			}
+		}
 		return out;
+	}
+
+	/** An item measured: a hierRoot's tree, or a shape at the size its constraints give it. */
+	private static HierShape measureItem(LayoutNode item) {
+		if ("hierRoot".equals(item.algType())) {
+			return measureRoot(item);
+		}
+		double w = value(item, "w"), h = value(item, "h");
+		List<Rect> rects = new ArrayList<>();
+		rects.add(new Rect(item, 0, 0, w, h));
+		return new HierShape(rects, new Box(0, 0, w, h));
 	}
 
 	private static List<LayoutNode> rowsOf(LayoutNode root) {
@@ -232,7 +256,7 @@ final class AlgHier {
 		boolean reversed = "fromR".equals(linDir) || "fromB".equals(linDir);
 		List<HierShape> items = new ArrayList<>();
 		for (LayoutNode item : itemsOf(node)) {
-			items.add(measureRoot(item));
+			items.add(measureItem(item));
 		}
 		if (reversed) {
 			java.util.Collections.reverse(items);
@@ -300,7 +324,7 @@ final class AlgHier {
 		List<HierShape> out = new ArrayList<>();
 		for (LayoutNode row : rows) {
 			for (LayoutNode item : itemsOf(row)) {
-				out.add(measureRoot(item));
+				out.add(measureItem(item));
 			}
 		}
 		return out;
@@ -418,8 +442,8 @@ final class AlgHier {
 	/**
 	 * A node's drawn extent: its parts' own w and h, widened to whatever their children reach once
 	 * the composite lays them out (Name and Title Organization Chart's title box runs from 0.2 w to
-	 * 1.1 w). {w, h, partW, partH, dx, dy, handScaled}: the part's offset inside the extent, and 1 where a
-	 * child is hand-scaled.
+	 * 1.1 w). {w, h, partW, partH, dx, dy, drawn}: the part's offset inside the extent, and 1 where the
+	 * extent is what the parts draw (a child hand-scaled, or the children drawing within the part).
 	 */
 	static double[] nodeSize(List<LayoutNode> parts) {
 		double partW = 0, partH = 0;
@@ -468,7 +492,11 @@ final class AlgHier {
 				y1 = Math.max(y1, b.y + b.h);
 			}
 		}
-		if (x0 > x1 || !handScaled) {
+		// the extent is what the composite's children draw where they draw anything: Hierarchy's
+		// composite states h 0.667 w, its text reaches 0.6665 w, and Word steps the levels and fits
+		// the tree by the latter (the gallery's hier5 at 1080/4096)
+		boolean drawnOnly = x0 <= x1 && !handScaled;
+		if (!drawnOnly && (x0 > x1 || !handScaled)) {
 			x0 = Math.min(0, x0);
 			y0 = Math.min(0, y0);
 			x1 = Math.max(partW, x1);
@@ -480,6 +508,6 @@ final class AlgHier {
 			x1 = partW;
 			y1 = partH;
 		}
-		return new double[] { x1 - x0, y1 - y0, partW, partH, -x0, -y0, handScaled ? 1 : 0 };
+		return new double[] { x1 - x0, y1 - y0, partW, partH, -x0, -y0, handScaled || drawnOnly ? 1 : 0 };
 	}
 }

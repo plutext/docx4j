@@ -1721,3 +1721,42 @@ Jason: "Radial List's sizes", then "Stage a round", then "Port the measured tabl
   0.23 pt (5 spokes: the spokes' positions, Word's grid); the gallery's Radial List within 1 pt (the gallery 115,
   was 114). Nothing else moved (the per-shape gate). Tests: `radialListRing`, `radialListSpokesLeaveConnSiteBox`.
 
+### 13.22 Hierarchy List, and the hierarchies' fit (2026-11-23)
+
+Jason: "Hierarchy List next then after that do Organization Chart". The survey's 9 Hierarchy Lists and the gallery's
+one were all short of shapes; from the caches in hand (the gallery, the survey, rounds cr082-step3 and cr082-moves),
+no new round.
+
+- **A column of plain shapes.** Hierarchy List's root holds its children in a hierChild (`childShape`, fromT,
+  chAlign l) whose items are `childText` boxes and their connectors, not hierRoots; `AlgHier.itemsOf` took only
+  hierRoots, so the column was empty, the children never placed and the root scaled to the frame. A row with no
+  hierRoot holds its drawing shapes as items, each at the size its constraints give it: the gallery's sample hangs
+  them as Word does, alignOff (0.2) of the root's width in, sp below it, sibSp apart.
+- **The fit is on Word's bisection grid.** Where a hierarchy is the drawing's outermost node (all the gallery's
+  hierarchies and org charts: a hierChild at the root), its scale is the largest on the grid a lin's and a snake's
+  fit use, not the exact fit: Hierarchy List's sample at 1060/4096 exactly (the exact fit 1061.3). This put
+  Organization Chart, Horizontal Organization Chart, Horizontal Hierarchy, Horizontal Multi-Level Hierarchy and
+  Picture Organization Chart exact wherever their boxes were already right (the gallery, the survey, all of rounds
+  cr082-step3 h1/h2 and cr082-moves m1/m3), from errors of 0.2 to 10 pt.
+- **A node is what it draws.** Hierarchy's composite states h 0.667 w; its background (top left) and text (0.1 w in,
+  0.095 w down, 0.5715 w tall) reach 0.6665 w. Word steps the levels by the drawn extent and sp (0.25 of the stated
+  h): 0.83325 composite widths (the gallery's hier5), and fits the tree by it (1080/4096; the stated box gives
+  1079.96, a grid step lower). `AlgHier.nodeSize` took the larger of the stated box and the drawn one, and the tree's
+  bounds the composite's stated box; both now take what the composite's children draw, wherever they draw within it.
+  Hierarchy exact everywhere (the gallery's three, the survey's 11, rounds cr082-step3 h3 and cr082-moves m2, 26 in
+  all, were within 1 pt).
+- Gate (per shape, against the Radial List commit): 120 better, 10 worse. Within 1 pt: the gallery 116 of 229 (was
+  115), exact 91 (was 79); the survey 69 of 158, exact 52 (was 25); cr082-step3 exact 50 of 78 (was 22); cr082-moves
+  exact 41 of 50 (was 6); Circle Picture Hierarchy's summed error from 461 to 39 pt (still off). Worse: the survey's 7
+  hand-scaled Hierarchy Lists (now drawn in full, their custScaleX/Y not yet ported); Name and Title Organization
+  Chart, off before and after (its boxes are text-sized, 13 % narrower than ours, and neither the stated nor the drawn
+  extent gives Word's column gap: open); Square Accent List flat3 by 117 EMU (off).
+- Tests: `hierarchyListColumnOfShapes`, `hierarchyLevelsByWhatTheyDraw`; `hierarchyRootCentredOverItsChildren` and
+  `hierarchyStraightLines` now expect the grid scale.
+- Open (Fable's review): a row's composite items are measured by their stated box, not by what their children draw
+  (the fallback also reaches Square Accent List's and Titled Picture Accent List's childComposite rows, both off
+  before and after); the drawn extent counts a hidden (hideGeom) or shapeless child too (no gallery layout has one
+  reaching past its visible ones). Both unmeasured.
+- Next: Hierarchy List's hand edits (the survey's: custScaleX/Y on rootText and childText, up to 11 times wide;
+  custLinFactNeighborX/Y on both), a Word round.
+

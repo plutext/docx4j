@@ -590,8 +590,9 @@ public class SmartArtAlgorithmsTest {
 		SmartArtLayout.Shape root = named(r, "node").get(0);
 		List<SmartArtLayout.Shape> kids = named(r, "node2");
 		assertEquals(2, kids.size());
-		// unscaled: two 650 x 325 nodes 65 apart under one, 65 below it; scaled to the frame's width
-		double scale = 650 / 1365.0;
+		// unscaled: two 650 x 325 nodes 65 apart under one, 65 below it; scaled to the frame's width,
+		// on Word's bisection grid (findings 13.22)
+		double scale = AlgLinear.gridScale(650 / 1365.0);
 		assertEquals(650 * scale, root.w, 1e-6);
 		assertEquals(kids.get(0).y, kids.get(1).y, 1e-9);
 		assertEquals(root.y + root.h + 65 * scale, kids.get(0).y, 1e-6);
@@ -824,6 +825,91 @@ public class SmartArtAlgorithmsTest {
 	}
 
 	@Test
+	public void hierarchyListColumnOfShapes() throws Exception {
+		// Hierarchy List (findings 13.22): a hierChild column holding its items as plain shapes, not
+		// hierRoots, hangs them below the root, alignOff of its width in, sp below it, sibSp apart
+		String text = "<dgm:alg type=\"tx\"/><dgm:shape type=\"roundRect\"/><dgm:presOf axis=\"self\"/><dgm:constrLst/>"
+				+ "<dgm:ruleLst/>";
+		String layout = "<dgm:layoutNode name=\"diagram\"><dgm:alg type=\"hierChild\"><dgm:param type=\"linDir\" val=\"fromL\"/>"
+				+ "</dgm:alg><dgm:shape/><dgm:presOf/><dgm:constrLst>"
+				+ constr("type=\"w\" for=\"des\" forName=\"rootComposite\" refType=\"w\"")
+				+ constr("type=\"h\" for=\"des\" forName=\"rootComposite\" refType=\"w\" fact=\"0.5\"")
+				+ constr("type=\"w\" for=\"des\" forName=\"childText\" refType=\"w\" refFor=\"des\" refForName=\"rootComposite\" fact=\"0.8\"")
+				+ constr("type=\"h\" for=\"des\" forName=\"childText\" refType=\"h\" refFor=\"des\" refForName=\"rootComposite\"")
+				+ constr("type=\"sibSp\" refType=\"w\" refFor=\"des\" refForName=\"rootComposite\" fact=\"0.25\"")
+				+ constr("type=\"sibSp\" for=\"des\" forName=\"childShape\" refType=\"h\" refFor=\"des\" refForName=\"childText\" fact=\"0.25\"")
+				+ constr("type=\"sp\" for=\"des\" forName=\"root\" refType=\"h\" refFor=\"des\" refForName=\"childText\" fact=\"0.25\"")
+				+ "</dgm:constrLst><dgm:ruleLst/><dgm:forEach name=\"tops\" axis=\"ch\" ptType=\"node\">"
+				+ "<dgm:layoutNode name=\"root\"><dgm:alg type=\"hierRoot\"><dgm:param type=\"hierAlign\" val=\"tL\"/></dgm:alg>"
+				+ "<dgm:shape/><dgm:presOf/><dgm:constrLst>" + constr("type=\"alignOff\" val=\"0.2\"") + "</dgm:constrLst><dgm:ruleLst/>"
+				+ "<dgm:layoutNode name=\"rootComposite\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:presOf/><dgm:constrLst>"
+				+ constr("type=\"w\" for=\"ch\" forName=\"rootText\" refType=\"w\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"rootText\" refType=\"h\"") + "</dgm:constrLst><dgm:ruleLst/>"
+				+ "<dgm:layoutNode name=\"rootText\">" + text + "</dgm:layoutNode></dgm:layoutNode>"
+				+ "<dgm:layoutNode name=\"childShape\"><dgm:alg type=\"hierChild\"><dgm:param type=\"chAlign\" val=\"l\"/>"
+				+ "<dgm:param type=\"linDir\" val=\"fromT\"/></dgm:alg><dgm:shape/><dgm:presOf/><dgm:constrLst/><dgm:ruleLst/>"
+				+ "<dgm:forEach name=\"kids\" axis=\"ch\" ptType=\"node\"><dgm:layoutNode name=\"childText\">" + text
+				+ "</dgm:layoutNode></dgm:forEach></dgm:layoutNode></dgm:layoutNode></dgm:forEach></dgm:layoutNode>";
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(node("a", "0"), node("b", "a"), node("c", "a"), node("d", "a")),
+				def(layout), 650, 400);
+		SmartArtLayout.Shape root = named(r, "rootText").get(0);
+		List<SmartArtLayout.Shape> kids = named(r, "childText");
+		assertEquals(3, kids.size());
+		double gap = 0.25 * root.h;
+		for (int i = 0; i < 3; i++) {
+			SmartArtLayout.Shape k = kids.get(i);
+			assertEquals(0.8 * root.w, k.w, 1e-6);
+			assertEquals(root.h, k.h, 1e-6);
+			assertEquals(root.x + 0.2 * root.w, k.x, 1e-6);
+			assertEquals(root.y + root.h + gap + i * (k.h + gap), k.y, 1e-6);
+		}
+		// unscaled: 650 wide, 325 + 3 x (81.25 + 325) tall; fitted to the height on Word's grid,
+		// the slack centred (the gallery's hier5: 1060/4096 exactly, as Word)
+		double scale = AlgLinear.gridScale(400 / (325 + 3 * (81.25 + 325)));
+		assertEquals(650 * scale, root.w, 1e-6);
+		assertEquals((400 - (kids.get(2).y + kids.get(2).h - root.y)) / 2, root.y, 1e-6);
+	}
+
+	@Test
+	public void hierarchyLevelsByWhatTheyDraw() throws Exception {
+		// Hierarchy (findings 13.22): a composite stating h 0.667 w, its background at its top left and
+		// its text 0.1 w in and 0.095 w down, reaching 0.6665 w: Word steps the levels, and fits the
+		// tree, by what the composite draws
+		String comp = "<dgm:layoutNode name=\"comp\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:presOf/><dgm:constrLst>"
+				+ constr("type=\"w\" for=\"ch\" forName=\"background\" refType=\"w\" fact=\"0.9\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"background\" refType=\"w\" fact=\"0.5715\"")
+				+ constr("type=\"t\" for=\"ch\" forName=\"background\"") + constr("type=\"l\" for=\"ch\" forName=\"background\"")
+				+ constr("type=\"w\" for=\"ch\" forName=\"text\" refType=\"w\" fact=\"0.9\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"text\" refType=\"w\" fact=\"0.5715\"")
+				+ constr("type=\"t\" for=\"ch\" forName=\"text\" refType=\"w\" fact=\"0.095\"")
+				+ constr("type=\"l\" for=\"ch\" forName=\"text\" refType=\"w\" fact=\"0.1\"") + "</dgm:constrLst><dgm:ruleLst/>"
+				+ "<dgm:layoutNode name=\"background\"><dgm:alg type=\"sp\"/><dgm:shape type=\"roundRect\"/><dgm:presOf/>"
+				+ "<dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode>"
+				+ "<dgm:layoutNode name=\"text\"><dgm:alg type=\"tx\"/><dgm:shape type=\"roundRect\"/><dgm:presOf axis=\"self\"/>"
+				+ "<dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode></dgm:layoutNode>";
+		String layout = "<dgm:layoutNode name=\"top\"><dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst>"
+				+ constr("type=\"w\" for=\"des\" forName=\"comp\" refType=\"w\"")
+				+ constr("type=\"h\" for=\"des\" forName=\"comp\" refType=\"w\" fact=\"0.667\"")
+				+ constr("type=\"sp\" for=\"des\" forName=\"root\" refType=\"h\" refFor=\"des\" refForName=\"comp\" fact=\"0.25\"")
+				+ "</dgm:constrLst><dgm:ruleLst/><dgm:forEach name=\"tops\" axis=\"ch\" ptType=\"node\">"
+				+ "<dgm:layoutNode name=\"root\"><dgm:alg type=\"hierRoot\"/><dgm:shape/><dgm:constrLst/><dgm:ruleLst/>" + comp
+				+ "<dgm:layoutNode name=\"row\"><dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst/><dgm:ruleLst/>"
+				+ "<dgm:forEach name=\"kids\" axis=\"ch\" ptType=\"node\"><dgm:layoutNode name=\"root\"><dgm:alg type=\"hierRoot\"/>"
+				+ "<dgm:shape/><dgm:constrLst/><dgm:ruleLst/>" + comp + "</dgm:layoutNode></dgm:forEach>"
+				+ "</dgm:layoutNode></dgm:layoutNode></dgm:forEach></dgm:layoutNode>";
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(node("a", "0"), node("b", "a")), def(layout), 650, 400);
+		List<SmartArtLayout.Shape> backs = named(r, "background");
+		assertEquals(2, backs.size());
+		SmartArtLayout.Shape top = backs.get(0), kid = backs.get(1);
+		// the composite is 650 wide unscaled; its background 0.9 of it
+		double s = top.w / (0.9 * 650);
+		// the step: what the composite draws (0.6665 w) and sp (0.25 of its stated h)
+		assertEquals((0.6665 + 0.25 * 0.667) * 650 * s, kid.y - top.y, 1e-6);
+		// the fit by the drawn tree: 2 x 0.6665 + 0.16675 composite widths tall, on Word's grid
+		assertEquals(AlgLinear.gridScale(400 / ((2 * 0.6665 + 0.25 * 0.667) * 650)), s, 1e-9);
+	}
+
+	@Test
 	public void hierarchyStraightLines() throws Exception {
 		// Horizontal Hierarchy (findings 13.10): a straight 1D line whose connector states its own h
 		// is cached as a horizontal line down a box as long as the line and h thick (h scaled as the
@@ -835,7 +921,7 @@ public class SmartArtAlgorithmsTest {
 		SmartArtLayout.Result r = SmartArtLayout.layout(data(node("a", "0"), node("b", "a"), node("c", "a")),
 				def(layout), 650, 400);
 		SmartArtLayout.Shape root = named(r, "node").get(0);
-		double scale = 650 / 1365.0;
+		double scale = AlgLinear.gridScale(650 / 1365.0);
 		for (int i = 0; i < 2; i++) {
 			SmartArtLayout.Shape line = named(r, "line").get(i), kid = named(r, "node2").get(i);
 			double bx = root.x + root.w / 2, by = root.y + root.h, ex = kid.x + kid.w / 2, ey = kid.y;
