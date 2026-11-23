@@ -1604,3 +1604,38 @@ four). A sweep of the frame for four top nodes would show whether the shortfall 
 `linCompositeFromUserVariable` (and a part sized from the composite's own width keeping the stated size; the port
 takes a user variable's literal as points, which no layout measures).
 
+### 13.18 Word's rounds cr082-labeled2 and -labeled3: the bands' shrink (2026-11-23)
+
+Jason: "do Labeled Hierarchy's band shrink, via that sweep", then (after the first) "Sweep 4 and 5 bands first".
+Rounds `cr082-labeled2` (53 probes: 4 top nodes, three bands, at 650 × 380 to 520 pt in 5 pt steps; 3 top nodes at
+650 × 380 to 500; 4 top nodes at 550 to 750 × 400, the level varying) and `cr082-labeled3` (32: 5 and 6 top nodes,
+four and five bands, at 650 × 380 to 680 in 20 pt steps), all silent (to-vm 413, 415); `build_phase4_labeled_probes.py`
+`shrink` and `shrink2`; `tools/bands.py` reads them.
+
+- The gap between bands is 0.2 × the level, every probe, never shrunk; the tree is unchanged by the bands.
+- The shrink is smooth, no staircase: the bands grow steadily with the frame until they reach 1.2 × the level.
+- Three bands fit band = (H − 0.4 L − 0.24 L) / 2.8 within 0.2 pt over all 42 three-band probes (the height sweep,
+  the width sweep and b1-05, -06): equivalently the stack falls short of the frame by about 0.2 × (1.2 L − band).
+- That form doesn't hold: its constant, fitted per probe, drifts with the height within one band count (0.245 to
+  0.274 for four bands, 0.275 to 0.311 for five), and the shortfall over (1.2 L − band) runs 0.23 to 0.41. The
+  shortfall grows with the band count (at the smallest frames about 0.07, 0.15 and 0.20 L for three, four and five
+  bands) and falls as the frame grows.
+- Ruled out as the mechanism: shrinking userA for the bands (the gap would follow it); fitting the band composites'
+  stated height (the lin's h) with the spacers fixed, at either the spacer's 0.4 L box or its 0.2 L drawn height;
+  the spacer's userB or hOff taking the shrunk userA in the fit only.
+
+- One curve underneath (Fable's review): writing the fit as nb × band + (nb − 1) × R = H, each spacer reserves
+  R = 0.2 L + e, and e is nearly one function of the bands' shrink d = (1.2 L − band) / L for all three band
+  counts: e ≈ 0.1 d L up to d ≈ 0.3 (where every three-band probe lies, hence 2.8 = 3 − 2 × 0.1), bending to about
+  0.045 to 0.05 L by d ≈ 0.6 and level to d = 0.8 (at matched d, three, four and five bands give e of 0.0319, 0.0296,
+  0.0296 L at d 0.31; 0.0441, 0.0429, 0.0420 L at d 0.46). The band count enters only through the number of
+  spacers; why a spacer's reservation grows with the bands' shrink at a tenth of it and levels near a quarter of the
+  gap is not found. Further ruled out: every lin fit built from the constraints, solved for all 76 shrunk probes
+  (composites at their stated height, H or 0.98 H, or at 1.2 L × s; spacers at 0.2 L, 0.4 L or their scaled
+  forms; target H or 0.98 H): their slopes (1/nb, 1.2/(nb + 0.2), 1.2/(1.6 nb − 0.4)) miss the measured one, the
+  best by 3.5 pt; the bisection grid on the band's share of 1.2 L, H or 0.98 H; a power law in the deficit. A round
+  editing the spacer's own constants (its 0.4 and −0.2) at a fixed frame would separate the slope from the level.
+
+Not ported: the port keeps the bands unshrunk where they don't fit. None of the survey's Labeled Hierarchies has
+bands (§13.17), so the gap is in the probes alone; stopped here.
+
