@@ -3,7 +3,15 @@
 """CR-082 phase 4, Labeled Hierarchy's bands (findings sections 13.10, 13.16; Jason 2026-11-23: "stage it"): one Word
 round, cr082-labeled, every diagram with no cache, so that Word lays each out at open and caches it.
 
-    python3 -I build_phase4_labeled_probes.py <gallery>/docx <control.docx> <staging-dir> [shrink | shrink2]
+    python3 -I build_phase4_labeled_probes.py <gallery>/docx <control.docx> <staging-dir> [shrink | shrink2 | spacer]
+
+With spacer, round cr082-labeled4 (findings section 13.18; Jason 2026-11-23: "do the Word round editing the spacer's
+own constants"): each spacer reserves 0.2 L plus an extra that rises with the bands' shrink at a tenth of it and levels
+near 0.05 L; the layout's own constants are edited, each variant under a uniqueId of ours (urn:docx4j.org/cr082/lh-*)
+so that Word reads the file's definition, at two frames where the bands shrink (4 and 6 top nodes, 650 x 400 pt):
+- e1-hoff       the spacer's hOff (-0.2 userA): 0, -0.1, -0.2 (the control, under our uniqueId), -0.3;
+- e2-height     the spacer's h (userB): x 0.5, x 1.5;
+- e3-band       the band's h (1.2 userA): 1.0, 1.4 (the bands' cap moves).
 
 With shrink2, round cr082-labeled3 (Jason 2026-11-23: "Sweep 4 and 5 bands first"): three bands fit band =
 (H - 0.4 L - 0.24 L) / 2.8 to 0.2 pt over 42 probes, four bands that form only to about 1 pt on three; the band
@@ -44,6 +52,23 @@ def tops(k, deep=False):
     return [("Top 1", first)] + [(f"Top {t}", [(f"Child {t}.1", [])]) for t in range(2, k + 1)]
 
 
+def lh_variant(d, uid, swaps):
+    """d's layout under uniqueId urn:docx4j.org/cr082/<uid>, each (old, new) in swaps replaced (old must occur)."""
+    import re
+    lay = d["parts"]["layout"]
+    lay, n = re.subn(r'uniqueId="[^"]*"', f'uniqueId="urn:docx4j.org/cr082/{uid}"', lay, count=1)
+    assert n == 1
+    for old, new in swaps:
+        assert old in lay, (uid, old)
+        lay = lay.replace(old, new)
+    return dict(d, parts=dict(d["parts"], layout=lay))
+
+
+HOFF = '<dgm:constr type="hOff" for="ch" forName="vSp" refType="userA" fact="-0.2"/>'
+VSP_H = '<dgm:constr type="h" for="ch" forName="vSp" refType="userB"/>'
+BAND_H = '<dgm:constr type="h" for="ch" forName="bgRect" refType="userA" fact="1.2"/>'
+
+
 def main():
     gallery, control, out = sys.argv[1:4]
     read = lambda name: bp.read_diagram(os.path.join(gallery, name + ".docx"))  # noqa: E731
@@ -55,6 +80,21 @@ def main():
         title = f"{label}, {k} top nodes{', a deeper first tree' if deep else ''}, {w:g} x {h:g} pt, no cache"
         return (sized, title, dict(nc, data=tree(d, tops(k, deep))))
 
+    if sys.argv[4:] == ["spacer"]:
+        def variant(uid, swaps, label):
+            v = lh_variant(lab, uid, swaps)
+            return [gen(v, f"Labeled Hierarchy, {label}", k, 650, 400) for k in (4, 6)]
+        jobs = [("e1-hoff", variant("lh-hoff-0", [(HOFF, HOFF.replace('fact="-0.2"', 'fact="0"'))], "the spacer's hOff 0")
+                 + variant("lh-hoff-01", [(HOFF, HOFF.replace('-0.2', '-0.1'))], "the spacer's hOff -0.1 userA")
+                 + variant("lh-hoff-02", [], "its definition under our uniqueId")
+                 + variant("lh-hoff-03", [(HOFF, HOFF.replace('-0.2', '-0.3'))], "the spacer's hOff -0.3 userA")),
+                ("e2-height", variant("lh-vsp-05", [(VSP_H, VSP_H.replace('/>', ' fact="0.5"/>'))], "the spacer's h 0.5 userB")
+                 + variant("lh-vsp-15", [(VSP_H, VSP_H.replace('/>', ' fact="1.5"/>'))], "the spacer's h 1.5 userB")),
+                ("e3-band", variant("lh-band-10", [(BAND_H, BAND_H.replace('1.2', '1.0'))], "the band's h 1.0 userA")
+                 + variant("lh-band-14", [(BAND_H, BAND_H.replace('1.2', '1.4'))], "the band's h 1.4 userA"))]
+        n = fp_build(out, control, "cr082-labeled4", jobs)
+        print(f"staged cr082-labeled4 ({len(jobs)} jobs, {n} diagrams), with its control")
+        return
     if sys.argv[4:] == ["shrink2"]:
         jobs = [("d1-five-h", [gen(lab, "Labeled Hierarchy", 5, 650, 380 + 20 * i) for i in range(16)]),
                 ("d2-six-h", [gen(lab, "Labeled Hierarchy", 6, 650, 380 + 20 * i) for i in range(16)])]

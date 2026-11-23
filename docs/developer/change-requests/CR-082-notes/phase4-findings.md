@@ -1639,3 +1639,26 @@ four and five bands, at 650 × 380 to 680 in 20 pt steps), all silent (to-vm 413
 Not ported: the port keeps the bands unshrunk where they don't fit. None of the survey's Labeled Hierarchies has
 bands (§13.17), so the gap is in the probes alone; stopped here.
 
+### 13.19 Word's round cr082-labeled4: the spacer's own constants (2026-11-23)
+
+Jason: "do the Word round editing the spacer's own constants". Round `cr082-labeled4`
+(`build_phase4_labeled_probes.py spacer`): 3 jobs, 16 cacheless Labeled Hierarchies at 650 × 400 pt with 4 and 6 top
+nodes (three and five bands, shrunk), each with the layout's definition edited under a uniqueId of ours
+(`urn:docx4j.org/cr082/lh-*`, so Word reads the file's): the spacer's hOff (−0.2 userA) at 0, −0.1, −0.2 and −0.3;
+the spacer's h (userB) × 0.5 and × 1.5; the band's h (1.2 userA) at 1.0 and 1.4. All silent (to-vm 417). Word kept
+the definitions (dropping `fact="1.0"` as the default) and rewrote each data part's loTypeId to the uniqueId.
+
+With R a spacer's reservation (nb × band + (nb − 1) × R = H) and e = R less the drawn gap:
+- **The extra belongs to the drawn spacer.** With the spacer drawn 0 tall (h × 0.5: 0.2 L − 0.2 L), e is 0.0014 L and
+  0.0004 L (three and five bands), where it is 0.03 to 0.05 L otherwise.
+- **Only the drawn height counts, not how it is made.** A spacer 0.4 L tall from h × 1.5 (0.6 L − 0.2 L) and one
+  from hOff 0 (0.4 L) give the same bands to the EMU at both frames.
+- **For one gap, e still grows with the bands' shrink and levels** (three bands, gap 0.2 L, the cap moved by the
+  band's fact): d 0.100, 0.313, 0.522 give e 0.0122, 0.0319, 0.0456 L (e / d 0.122, 0.102, 0.087), as §13.18's curve.
+- **Across gaps no simple form holds**: three bands with gaps 0.1, 0.2, 0.3, 0.4 L (hOff −0.3 to 0) give e 0.0155,
+  0.0319, 0.0462, 0.0554 L at d 0.235, 0.313, 0.389, 0.462; e / gap runs 0.155, 0.160, 0.154, 0.139 (nearly a fixed
+  share of the gap) but e / (d × gap) 0.66 to 0.30, and the five-band probes' e / gap 0.086 to 0.36.
+
+So the reservation is a property of the drawn spacer, about 0.15 of its height in the three-band probes, and less
+where the bands are shrunk further; the function isn't found. Not ported; stopped (no survey file has bands).
+
