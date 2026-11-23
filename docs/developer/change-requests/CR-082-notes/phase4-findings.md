@@ -1662,3 +1662,31 @@ With R a spacer's reservation (nb × band + (nb − 1) × R = H) and e = R less 
 So the reservation is a property of the drawn spacer, about 0.15 of its height in the three-band probes, and less
 where the bands are shrunk further; the function isn't found. Not ported; stopped (no survey file has bands).
 
+### 13.20 Word's round cr082-radialcycle: Radial Cycle with three spokes, and more (2026-11-23)
+
+Jason: "three-spoke Radial Cycle", then "Stage a round". With 3 spokes Word's drawing filled only 94.6 % of the
+frame's height, and with 6 its ring was 4 pt larger than the radial rule (§13.11). Round `cr082-radialcycle`
+(`build_phase4_radial_probes.py cycle`): 2 jobs, 16 cacheless Radial Cycles, all silent (to-vm 419): 2 to 10 spokes
+at 650 × 400 pt; 3 and 6 spokes at 500 × 500, 900 × 300 and 400 × 650; 3 with long labels. `tools/rcycle.py`.
+
+- **The ring's length per spoke.** From 6 spokes up the radius outgrows the radial rule (r / radial 1.027, 1.194,
+  1.363, 1.530, 1.700 for 6 to 10) and the chord rule too (which would give 0.86 to 1.39 of it): the ring's length
+  per spoke, 2πr / n, is 1.628, 1.623, 1.621, 1.617, 1.618 of a spoke's width, drifting by just the chord-to-arc
+  correction of the spoke's own width. Measured instead as the arc between neighbouring spokes' edges (Fable's
+  review), (2π / n − 2 asin(d / 2r)) r is 0.610, 0.610, 0.611, 0.609, 0.611 d (0.607 to 0.616 at the other frames, the
+  survey's 10-spoke file 0.615): no trend, about twice sibSp (0.3 d) and Word's usual 1 to 2 % radius excess. Basic
+  Radial (no curved transitions) keeps the chord rule (§13.11, its 8-spoke survey file).
+- **The ring counts in the fit.** 3 and 5 spokes get the same scale (954/4096 at 650 × 400), 2 and 4 the same as each
+  other (893): with no spoke at the bottom, the fit reaches below the spokes and the drawn arcs (D/2 = r + t/4) to
+  about the radius plus the transitions' h (0.24 of a spoke), which reproduces 3 spokes' scale at all three other
+  frames within a grid step (500 × 500: 1552/4096; 900 × 300: 517), three at 400 × 650 (1615 against Word's 1612,
+  width-limited by the spokes, Word's radius excess). It isn't t/4: D/2 − r = 0.036 d = t/4 in every probe, and the
+  fit's reach below the centre is 0.2405 d over r, where h = 0.24 d.
+- Labels don't change it (long labels = short, as with Basic Radial).
+- Ported (`AlgCycle.arrangeRadial`, for a ring whose transitions are curved connectors): on a full ring, the radius
+  at least that leaving 0.61 / 0.3 sibSp between neighbouring spokes' edges (`EDGE_ARC_SIBSP`; exactly 2 put one
+  probe of 16 off, 1.62 per spoke left 6 spokes 0.5 % short), and the ring out to the radius plus the transitions'
+  h in the fitted bounds. All 16 probes within 1 pt (were 2); the gallery's hier5
+  and hier8 Radial Cycles and the survey's 10-spoke one within 1 pt (were off); cr082-radial's r3-03 and -05 too.
+  Nothing else moved (the per-shape gate). Tests: `ringArcs` (the ring in the fit), `ringLengthPerSpoke` (the edge arc).
+

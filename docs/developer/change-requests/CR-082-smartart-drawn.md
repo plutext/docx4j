@@ -373,6 +373,9 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       - Word's round `cr082-labeled` (findings §13.17): a `lin`'s composite sizing its parts from a user variable
         takes their extent along the flow (Labeled Hierarchy's bands); 11 of the round's 18 within 1 pt (was 2),
         l1-08 exact. The bands' shrink where they don't fit isn't ported.
+      - Word's round `cr082-radialcycle` (findings §13.20): a ring drawn by curved transitions leaves about twice sibSp
+        of ring between neighbouring spokes' edges and counts the ring in the fit (to the radius plus the transitions' h);
+        Radial Cycle with 2 to 10 spokes within 1 pt, the gallery 114 within 1 pt (was 112).
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.

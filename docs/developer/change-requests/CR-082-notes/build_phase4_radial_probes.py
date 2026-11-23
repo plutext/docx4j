@@ -4,7 +4,13 @@
 the radial residue and hub move"): one Word round, cr082-radial, every diagram with no cache, so that Word lays each
 out at open and caches it.
 
-    python3 -I build_phase4_radial_probes.py <gallery>/docx <control.docx> <staging-dir>
+    python3 -I build_phase4_radial_probes.py <gallery>/docx <control.docx> <staging-dir> [cycle]
+
+With cycle, round cr082-radialcycle instead (findings section 13.16; Jason 2026-11-23: "three-spoke Radial Cycle",
+"Stage a round"): Radial Cycle with 2 and 4 spokes is right; with 3 Word fits the drawing to taller bounds (it fills
+94.6 % of the frame's height), with 6 its ring is 4 pt larger than the radial rule:
+- g1-spokes     Radial Cycle with 2 to 10 spokes (short labels) at 650 x 400 pt;
+- g2-frames     3 and 6 spokes at 500 x 500, 900 x 300 and 400 x 650 pt; 3 spokes with long labels.
 
 The residue: Basic Radial's items are, in four caches, 127/128 of the size on lin's bisection grid, and in three on
 the grid; what selects it isn't known. The jobs vary what differs between those caches:
@@ -46,6 +52,14 @@ def main():
     def gen(d, n, title, w=650, h=400, label=lambda i: f"Spoke {i}"):
         return (frame(d, w, h), f"{title}, {n} spokes, {w:g} x {h:g} pt, no cache", dict(nc, data=tree(d, spokes(n, label))))
 
+    if sys.argv[4:] == ["cycle"]:
+        jobs = [("g1-spokes", [gen(rcycle, n, "Radial Cycle") for n in range(2, 11)]),
+                ("g2-frames", [gen(rcycle, n, "Radial Cycle", w, h) for n in (3, 6) for w, h in ((500, 500), (900, 300),
+                                                                                                (400, 650))]
+                 + [gen(rcycle, 3, "Radial Cycle, long labels", label=lambda i: f"Spoke {i} has a much longer label")])]
+        n = fp_build(out, control, "cr082-radialcycle", jobs)
+        print(f"staged cr082-radialcycle ({len(jobs)} jobs, {n} diagrams), with its control")
+        return
     jobs = [("r1-spokes",
              [(radial, "Basic Radial, the gallery's data, no cache", nc)]
              + [gen(radial, n, "Basic Radial") for n in range(2, 9)]

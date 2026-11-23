@@ -246,8 +246,16 @@ public class SmartArtAlgorithmsTest {
 		return radial(presPts, false);
 	}
 
+	private static SmartArtLayout.Result radialData(String[][] points) throws Exception {
+		return radial("", true, points);
+	}
+
 	/** Basic Radial's shape, with arcs: Radial Cycle's curved sibTrans connectors between the spokes. */
 	private static SmartArtLayout.Result radial(String presPts, boolean arcs) throws Exception {
+		return radial(presPts, arcs, new String[][] { node("h", "0"), node("a", "h"), node("b", "h"), node("c", "h") });
+	}
+
+	private static SmartArtLayout.Result radial(String presPts, boolean arcs, String[][] points) throws Exception {
 		String ellipse = "<dgm:alg type=\"tx\"/><dgm:shape type=\"ellipse\"/><dgm:presOf axis=\"self\"/><dgm:constrLst>"
 				+ constr("type=\"h\" refType=\"w\"") + "</dgm:constrLst><dgm:ruleLst/>";
 		String layout = "<dgm:layoutNode name=\"cycle\"><dgm:alg type=\"cycle\"><dgm:param type=\"ctrShpMap\" val=\"fNode\"/>"
@@ -273,8 +281,7 @@ public class SmartArtAlgorithmsTest {
 					constr("type=\"h\" for=\"ch\" forName=\"sibTrans\" refType=\"w\" refFor=\"ch\" refForName=\"node\" fact=\"0.24\"")
 							+ "</dgm:constrLst><dgm:ruleLst/><dgm:forEach name=\"hub\"");
 		}
-		return SmartArtLayout.layout(dataWith(presPts, node("h", "0"), node("a", "h"), node("b", "h"), node("c", "h")),
-				def(layout), 650, 400);
+		return SmartArtLayout.layout(dataWith(presPts, points), def(layout), 650, 400);
 	}
 
 	@Test
@@ -351,6 +358,28 @@ public class SmartArtAlgorithmsTest {
 			}
 		}
 		assertTrue(fromTop);
+		// the ring drawn by curved transitions counts in the fit out to the radius plus their h (0.24 of
+		// a spoke): with three spokes, none at the bottom, the drawing doesn't fill the frame (findings 13.20)
+		double bottom = Math.max(hy + 0.5 * ring + s0.h / 2, arcs.get(0).y + arcs.get(0).h);
+		double top = spokes.get(0).y;
+		assertTrue(bottom - top < 400 - 1);
+		assertEquals(400, (hy + ring + 0.24 * s0.w) - top, 1);
+	}
+
+	@Test
+	public void ringLengthPerSpoke() throws Exception {
+		// Radial Cycle with many spokes (findings 13.20): about twice sibSp of the ring between spokes' edges
+		String[][] data = new String[11][];
+		data[0] = node("h", "0");
+		for (int i = 1; i <= 10; i++) {
+			data[i] = node("s" + i, "h");
+		}
+		SmartArtLayout.Result r = radialData(data);
+		SmartArtLayout.Shape hub = named(r, "centerShape").get(0), s0 = named(r, "node").get(0);
+		double ring = Math.hypot(s0.x + s0.w / 2 - (hub.x + hub.w / 2), s0.y + s0.h / 2 - (hub.y + hub.h / 2));
+		// the arc between neighbouring spokes' edges is 0.61 of a spoke (about twice its sibSp, 0.3)
+		double edge = (2 * Math.PI / 10 - 2 * Math.asin(s0.w / (2 * ring))) * ring;
+		assertEquals(AlgCycle.EDGE_ARC_SIBSP * 0.3 * s0.w, edge, 0.005 * s0.w);
 	}
 
 	// ---- pyra

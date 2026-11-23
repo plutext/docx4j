@@ -168,6 +168,39 @@ final class AlgCycle {
 		}
 	}
 
+	/**
+	 * Where curved transitions draw the ring, the arc between neighbouring spokes' edges, in sibSp:
+	 * measured 0.61 of a spoke's width against sibSp's 0.3 for 6 to 10 spokes, constant to 0.002 where
+	 * the arc per spoke drifts from 1.628 to 1.618 (Fable's review, round cr082-radialcycle): twice
+	 * sibSp and Word's usual 1 to 2 % radius excess; exactly twice puts one probe of 16 off.
+	 */
+	static final double EDGE_ARC_SIBSP = 0.61 / 0.3;
+
+	/** The radius at which n spokes of width w leave arcs of gap between their edges: bisected. */
+	static double edgeArcRadius(int n, double w, double gap) {
+		double lo = w / 2, hi = n * (w + gap);
+		for (int i = 0; i < 100; i++) {
+			double r = (lo + hi) / 2;
+			double edge = (2 * Math.PI / n - 2 * Math.asin(Math.min(1, w / (2 * r)))) * r;
+			if (edge < gap) {
+				lo = r;
+			} else {
+				hi = r;
+			}
+		}
+		return hi;
+	}
+
+	/** The h of the cycle's curved transitions (connRout curve), unscaled; -1 where it has none. */
+	private static double curvedTransitionH(LayoutNode node) {
+		for (LayoutNode c : node.children) {
+			if (isTransition(c) && "conn".equals(c.algType()) && "curve".equals(c.alg.param("connRout"))) {
+				return value(c, "h");
+			}
+		}
+		return -1;
+	}
+
 	private static boolean sized(List<LayoutNode> group) {
 		Double w = group.get(0).values.get("w");
 		return w != null && w > 0;
@@ -196,8 +229,22 @@ final class AlgCycle {
 		double radial = (Math.max(hubW, hubH) + Math.max(itemW, itemH)) / 2 + value(node, "sp");
 		double chord = sinHalf > 1e-6 ? (itemW + value(node, "sibSp")) / (2 * sinHalf) : 0;
 		double r = Math.max(radial, chord);
+		// a ring drawn by curved transitions (Radial Cycle's arcs): Word leaves twice sibSp of the
+		// ring between neighbouring spokes' edges ({@link #EDGE_ARC_SIBSP}), and counts the ring itself,
+		// out to the radius plus the transitions' h, in the drawing it fits (3 and 5 spokes: 954/4096
+		// at 650 x 400), round cr082-radialcycle
+		double arcH = curvedTransitionH(node);
+		if (arcH >= 0 && Math.abs(step) * n >= 359.999) {
+			r = Math.max(r, edgeArcRadius(n, itemW, EDGE_ARC_SIBSP * value(node, "sibSp")));
+		}
 		double[] xs = new double[n], ys = new double[n];
 		double minX = -hubW / 2, maxX = hubW / 2, minY = -hubH / 2, maxY = hubH / 2;
+		if (arcH >= 0) {
+			minX = Math.min(minX, -(r + arcH));
+			maxX = Math.max(maxX, r + arcH);
+			minY = Math.min(minY, -(r + arcH));
+			maxY = Math.max(maxY, r + arcH);
+		}
 		for (int i = 0; i < n; i++) {
 			double a = Math.toRadians(stAng + i * step - 90);
 			xs[i] = r * Math.cos(a);
