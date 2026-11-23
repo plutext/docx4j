@@ -386,6 +386,9 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       - Word's round `cr082-hlist` (findings §13.23): a Hierarchy List child's hand scale is its size in the column,
         its hand move moves it alone after the fit; the round's 27 and the survey's 9 Hierarchy Lists exact; the survey
         61 exact, 78 within 1 pt (were 52, 69).
+      - Organization Chart (findings §13.24): a report's bend below an assistant band counts the assistants' own
+        reports; every Organization Chart in the gallery, the survey and the rounds exact; the survey 66 exact, 83
+        within 1 pt (were 61, 78).
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.

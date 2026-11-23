@@ -219,7 +219,9 @@ final class AlgConnector {
 			}
 		}
 		// to a report below an assistant band, the band is above the gap (Word's cacheless round:
-		// the bend halfway between the band's bottom and the row's top)
+		// the bend halfway between the band's bottom and the row's top), the assistants' own reports
+		// with them (the survey's s82-1908132b44-01 and s82-1c6896fa8d-01: an assistant's hung column
+		// or row reaching below it)
 		LayoutNode to = toward == null ? null : hierRoot(toward);
 		if (to != null && to.point.type != DataModel.PointType.ASST) {
 			for (LayoutNode row : root.children) {
@@ -229,7 +231,7 @@ final class AlgConnector {
 				for (LayoutNode item : row.children) {
 					if ("hierRoot".equals(item.algType()) && item.point.type == DataModel.PointType.ASST) {
 						for (LayoutNode part : item.children) {
-							if (!"hierChild".equals(part.algType()) && !"conn".equals(part.algType())) {
+							if (!"conn".equals(part.algType())) {
 								parts.add(part);
 							}
 						}
@@ -240,7 +242,8 @@ final class AlgConnector {
 		java.util.List<Box> boxes = new java.util.ArrayList<>();
 		for (LayoutNode part : parts) {
 			for (LayoutNode n : part.flatten()) {
-				boolean draws = n.shape != null && n.shape.type != null && !n.shape.hideGeom;
+				boolean draws = n.shape != null && n.shape.type != null && !n.shape.hideGeom
+						&& !"conn".equals(n.algType());
 				if (draws && n.box != null && n.box.w > 0 && n.box.h > 0) {
 					// where the hierarchy packed it, before any hand move
 					boxes.add(n.handShift == null ? n.box

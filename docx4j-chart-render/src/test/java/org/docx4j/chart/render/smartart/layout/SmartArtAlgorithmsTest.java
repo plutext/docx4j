@@ -947,6 +947,57 @@ public class SmartArtAlgorithmsTest {
 	}
 
 	@Test
+	public void orgChartBendBelowAssistantsReports() throws Exception {
+		// Organization Chart (findings 13.24): a report's elbow under an assistant band bends halfway
+		// between the band's bottom, the assistant's own reports included, and the report's top
+		// (the survey's s82-1908132b44-01, s82-1c6896fa8d-01)
+		String box = "<dgm:alg type=\"tx\"/><dgm:shape type=\"rect\"/><dgm:presOf axis=\"self\"/><dgm:constrLst/><dgm:ruleLst/>";
+		String sub = "<dgm:layoutNode name=\"subRow\"><dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst/><dgm:ruleLst/>"
+				+ "<dgm:forEach name=\"subs\" axis=\"ch\" ptType=\"node\"><dgm:layoutNode name=\"subRoot\"><dgm:alg type=\"hierRoot\"/>"
+				+ "<dgm:shape/><dgm:constrLst/><dgm:ruleLst/><dgm:layoutNode name=\"sub\">" + box + "</dgm:layoutNode>"
+				+ "</dgm:layoutNode></dgm:forEach></dgm:layoutNode>";
+		String layout = "<dgm:layoutNode name=\"top\"><dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst>"
+				+ constr("type=\"w\" for=\"des\" forName=\"boss\" refType=\"w\"")
+				+ constr("type=\"h\" for=\"des\" forName=\"boss\" refType=\"w\" fact=\"0.5\"")
+				+ constr("type=\"w\" for=\"des\" forName=\"aide\" refType=\"w\"")
+				+ constr("type=\"h\" for=\"des\" forName=\"aide\" refType=\"w\" fact=\"0.5\"")
+				+ constr("type=\"w\" for=\"des\" forName=\"sub\" refType=\"w\"")
+				+ constr("type=\"h\" for=\"des\" forName=\"sub\" refType=\"w\" fact=\"0.5\"")
+				+ constr("type=\"w\" for=\"des\" forName=\"report\" refType=\"w\"")
+				+ constr("type=\"h\" for=\"des\" forName=\"report\" refType=\"w\" fact=\"0.5\"")
+				+ constr("type=\"sibSp\" for=\"des\" refType=\"w\" fact=\"0.1\"")
+				+ constr("type=\"sp\" for=\"des\" refType=\"w\" fact=\"0.1\"")
+				+ "</dgm:constrLst><dgm:ruleLst/><dgm:forEach name=\"tops\" axis=\"ch\" ptType=\"node\">"
+				+ "<dgm:layoutNode name=\"root\"><dgm:alg type=\"hierRoot\"/><dgm:shape/><dgm:constrLst/><dgm:ruleLst/>"
+				+ "<dgm:layoutNode name=\"boss\">" + box + "</dgm:layoutNode>"
+				+ "<dgm:layoutNode name=\"aides\"><dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst/><dgm:ruleLst/>"
+				+ "<dgm:forEach name=\"as\" axis=\"ch\" ptType=\"asst\"><dgm:layoutNode name=\"aideRoot\"><dgm:alg type=\"hierRoot\"/>"
+				+ "<dgm:shape/><dgm:constrLst/><dgm:ruleLst/><dgm:layoutNode name=\"aide\">" + box + "</dgm:layoutNode>" + sub
+				+ "</dgm:layoutNode></dgm:forEach></dgm:layoutNode>"
+				+ "<dgm:layoutNode name=\"reports\"><dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst/><dgm:ruleLst/>"
+				+ "<dgm:forEach name=\"rs\" axis=\"ch\" ptType=\"nonAsst\">"
+				+ "<dgm:forEach name=\"pt\" axis=\"precedSib\" ptType=\"parTrans\" st=\"-1\" cnt=\"1\">"
+				+ "<dgm:layoutNode name=\"line\"><dgm:alg type=\"conn\">" + ELBOW + "</dgm:alg><dgm:shape type=\"conn\"/>"
+				+ "<dgm:presOf axis=\"self\"/><dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode></dgm:forEach>"
+				+ "<dgm:layoutNode name=\"reportRoot\"><dgm:alg type=\"hierRoot\"/>"
+				+ "<dgm:shape/><dgm:constrLst/><dgm:ruleLst/><dgm:layoutNode name=\"report\">" + box + "</dgm:layoutNode>"
+				+ "</dgm:layoutNode></dgm:forEach></dgm:layoutNode></dgm:layoutNode></dgm:forEach></dgm:layoutNode>";
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(node("m", "0"), new String[] { "a", "asst", "m" }, node("s", "a"),
+				node("p", "m"), node("q", "m")), def(layout), 650, 400);
+		SmartArtLayout.Shape aide = named(r, "aide").get(0), sub0 = named(r, "sub").get(0);
+		List<SmartArtLayout.Shape> reports = named(r, "report"), lines = named(r, "line");
+		assertEquals(2, reports.size());
+		assertEquals(2, lines.size());
+		// the assistant's own report hangs below it, and the band reaches down with it
+		assertTrue(sub0.y > aide.y + aide.h);
+		double bend = (sub0.y + sub0.h + reports.get(0).y) / 2;
+		for (SmartArtLayout.Shape l : lines) {
+			assertEquals(4, l.path.length);
+			assertEquals(bend, l.y + l.path[1][1], 1e-6);
+		}
+	}
+
+	@Test
 	public void hierarchyStraightLines() throws Exception {
 		// Horizontal Hierarchy (findings 13.10): a straight 1D line whose connector states its own h
 		// is cached as a horizontal line down a box as long as the line and h thick (h scaled as the

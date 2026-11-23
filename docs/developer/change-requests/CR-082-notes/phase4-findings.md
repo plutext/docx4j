@@ -1786,3 +1786,23 @@ confirmed to the VM 21:36): 3 jobs, 27 cacheless Hierarchy Lists, all silent (to
   times, custLinFactNeighborX/Y on root and children). Nothing else moved (the per-shape gate). The survey 61 exact,
   78 within 1 pt of 158 (were 52 and 69). Test: `hierarchyListHandEdits`.
 
+### 13.24 Organization Chart: the bend below an assistant's own reports (2026-11-23)
+
+Jason: "after that do Organization Chart". After §13.22 the survey's Organization Charts were exact but for two (and
+three "empty"), from the caches in hand.
+
+- **The assistant band includes the assistants' reports.** In s82-1908132b44-01 the assistant has two reports of its
+  own, hung in a column below it (to 172.19 pt), and in s82-1c6896fa8d-01 an assistant's report sits below it (to
+  288.0 pt). Word bends the manager's report lines halfway between the bottom of that subtree and the reports' top
+  (178.10 and 303.74 pt), where we bent at the assistant's own box. `AlgConnector.extent` now counts each
+  assistant's whole subtree, connectors aside. Both exact (were off); nothing else moved. Both have an assistant's
+  reports one level deep; a deeper subtree is round cr082-orgchart's (§13.25). The packer already stacks the report
+  row below the whole band, so the bend can't pass the row's top before a hand move (Fable's review).
+- **The three "empty" files are node-less.** Each data model holds only its doc point, and Word cached an empty
+  drawing; we drew nothing too. The harness (`SmartArtLayoutSpikeTest`) now scores nothing drawn against nothing
+  cached as exact where the data holds no node or assistant point (it scored "empty"); an empty cache of a diagram
+  with nodes stays "empty".
+- The survey's 20 Organization Charts are exact, with the gallery's 3 and rounds cr082-step3 h1/h2 and cr082-moves
+  m1 (36). The survey 66 exact (3 of them the node-less files), 83 within 1 pt of 158 (were 61, 78). Test:
+  `orgChartBendBelowAssistantsReports`.
+

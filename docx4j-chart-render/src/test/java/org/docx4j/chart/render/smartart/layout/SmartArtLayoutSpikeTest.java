@@ -155,6 +155,9 @@ public class SmartArtLayoutSpikeTest {
 	private static final Pattern FRAME = Pattern
 			.compile("<p:graphicFrame>.*?<a:ext cx=\"(\\d+)\" cy=\"(\\d+)\"/>", Pattern.DOTALL);
 
+	/** A data model's node or assistant point (a point with no type is a node). */
+	private static final Pattern NODE_POINT = Pattern.compile("<dgm:pt modelId=\"[^\"]*\"(?: type=\"(?:node|asst)\"|(?! type=))[\\s/>]");
+
 	/** -Dsmartart.notext: geometry alone, as the spike ran. */
 	private static final boolean NO_TEXT = Boolean.getBoolean("smartart.notext");
 
@@ -314,7 +317,11 @@ public class SmartArtLayoutSpikeTest {
 						}
 					}
 					String status;
-					if (r.shapes.isEmpty()) {
+					if (r.shapes.isEmpty() && cached.isEmpty() && !NODE_POINT.matcher(data).find()) {
+						// a diagram with no nodes, which Word cached empty too: agreement (an empty cache of
+						// a diagram with nodes stays "empty")
+						status = "exact";
+					} else if (r.shapes.isEmpty()) {
 						status = "empty";
 					} else if (matched == cached.size()) {
 						String band = worst <= 1 ? "exact" : worst <= 127 ? "0.01pt" : worst <= 12700 ? "1pt" : "off";
