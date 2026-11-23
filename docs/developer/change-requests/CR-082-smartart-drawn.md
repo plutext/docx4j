@@ -393,6 +393,9 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
         reports in rows; assistants, deep and wide trees were already right; the round's 23 exact (were 20).
       - Word's round `cr082-orgchart2` (findings §13.26): assistants in rows, and Right Hanging over reports that
         overhang left aligned by the column's extent, confirmed; the round's 20 exact with no change.
+      - Vertical Block List (findings §13.27): a row nested in a column occupies its content's extent, hand scales
+        included, its parts sized from its stated size; the gallery's and a survey file exact, the survey's other three
+        within 1 pt, 0 worse; the gallery 92 exact, 117 within 1 pt, the survey 67, 87 (were 91, 116; 66, 83).
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.

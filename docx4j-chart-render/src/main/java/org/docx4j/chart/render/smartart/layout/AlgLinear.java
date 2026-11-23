@@ -90,12 +90,15 @@ final class AlgLinear {
 		final double total;
 		final double cross;
 		final double spacing;
+		/** A nested run's stated size, where sizes holds its content's extent; else null. */
+		final List<double[]> stated;
 
-		Measure(List<double[]> sizes, double total, double cross, double spacing) {
+		Measure(List<double[]> sizes, double total, double cross, double spacing, List<double[]> stated) {
 			this.sizes = sizes;
 			this.total = total;
 			this.cross = cross;
 			this.spacing = spacing;
+			this.stated = stated;
 		}
 	}
 
@@ -108,6 +111,7 @@ final class AlgLinear {
 		LayoutDriver.evaluateWithReference(node, refW, refH);
 		List<double[]> sizes = new ArrayList<>();
 		List<double[]> scaled = new ArrayList<>();
+		List<double[]> stated = new ArrayList<>();
 		for (LayoutNode child : node.children) {
 			double[] preferred = LayoutDriver.preferredSize(child, horizontal ? 0 : refW, horizontal ? refH : 0);
 			double[] size = bounded(child, preferred, horizontal);
@@ -119,6 +123,13 @@ final class AlgLinear {
 				}
 				size = new double[] { size[0] * scale, size[1] * scale };
 			}
+			boolean run = !whole && isCrossRun(child, horizontal);
+			// a nested run's stated size is its constraints' (preferred), not bounded's (Vertical Bracket
+			// List's rows: the per-shape gate)
+			double[] own = run && Double.isFinite(preferred[0]) && Double.isFinite(preferred[1]) ? preferred : size;
+			double[] content = run ? runContent(child, own) : null;
+			stated.add(content == null ? null : own);
+			size = content == null ? size : content;
 			sizes.add(size);
 			scaled.add(new double[] { size[0] * custScale(child, true), size[1] * custScale(child, false) });
 		}
@@ -126,12 +137,82 @@ final class AlgLinear {
 		double spacing = sibSp == null ? 0 : whole ? sibSp * scale : sibSp;
 		double total = spacing * Math.max(0, sizes.size() - 1);
 		double cross = 0;
+		boolean runs = false;
+		for (double[] st : stated) {
+			runs |= st != null;
+		}
 		for (int i = 0; i < sizes.size(); i++) {
 			// the hand-scaled length takes part in the fit; the thickness Word chases is the layout's
 			total += horizontal ? scaled.get(i)[0] : scaled.get(i)[1];
-			cross = Math.max(cross, horizontal ? sizes.get(i)[1] : sizes.get(i)[0]);
+			// beside nested runs, a spacer (alg sp, drawing nothing) doesn't widen the band
+			if (!(runs && "sp".equals(node.children.get(i).algType()))) {
+				cross = Math.max(cross, horizontal ? sizes.get(i)[1] : sizes.get(i)[0]);
+			}
 		}
-		return new Measure(scaled, total, cross, spacing);
+		return new Measure(scaled, total, cross, spacing, stated);
+	}
+
+	private static boolean flowsHorizontally(LayoutNode node) {
+		String dir = node.alg.param("linDir") == null ? "fromL" : node.alg.param("linDir");
+		return "fromL".equals(dir) || "fromR".equals(dir);
+	}
+
+	/**
+	 * A row nested in a column: a horizontal lin in a vertical one (Vertical Block List's linNode,
+	 * fromL in fromT). Not a column in a row: measured on its own, such a run loses the sizes its
+	 * ancestors state for its parts (Continuous Arrow Process's linV, its heights from linH), and
+	 * the per-shape gate moved Detailed Process and Stacked List closer but two process layouts
+	 * further off; unmeasured.
+	 */
+	private static boolean isCrossRun(LayoutNode child, boolean horizontal) {
+		return "lin".equals(child.algType()) && !child.children.isEmpty() && !holdsHierarchy(child)
+				&& !horizontal && flowsHorizontally(child);
+	}
+
+	/**
+	 * The extent {w, h} a nested run's content takes at its stated size, its parts' hand scales
+	 * applied: what it occupies in the run holding it (Word's round-trip caches: s82-34fb37500a-01,
+	 * rows of parentText at custScaleY 0.31 to 0.34, the column fitted to the scaled rows;
+	 * s82-191bb65ce0-02, a row's descendantText at custScaleX 0.98, the rows centred by the widest;
+	 * the gallery's Vertical Block List, a row with no descendantText at the column's left).
+	 */
+	private static double[] runContent(LayoutNode run, double[] size) {
+		if (!(size[0] > 0) || !(size[1] > 0)) {
+			return null;
+		}
+		List<LayoutNode> nodes = run.flatten();
+		List<Map<String, Double>> saved = new ArrayList<>();
+		List<double[]> selfRefs = new ArrayList<>();
+		for (LayoutNode n : nodes) {
+			saved.add(new HashMap<>(n.values));
+			selfRefs.add(n.selfRef);
+		}
+		Box keep = run.box;
+		boolean h = flowsHorizontally(run);
+		Measure m;
+		try {
+			run.box = new Box(0, 0, size[0], size[1]);
+			m = fit(run, run.box, h);
+		} finally {
+			for (int i = 0; i < nodes.size(); i++) {
+				nodes.get(i).values.clear();
+				nodes.get(i).values.putAll(saved.get(i));
+				nodes.get(i).selfRef = selfRefs.get(i);
+			}
+			run.box = keep;
+		}
+		// across, each part held to the row's stated size, then its hand scale: a part hand-scaled past
+		// the row widens the row's slot (s82-191bb65ce0-02's second row: descendantText 0.8 x 1.5163 of
+		// the row's h, the column fitted to it)
+		double limit = h ? size[1] : size[0];
+		double across = 0;
+		for (int i = 0; i < m.sizes.size(); i++) {
+			double cs = custScale(run.children.get(i), !h);
+			double[] s = m.sizes.get(i);
+			across = Math.max(across, cs > 0 ? Math.min((h ? s[1] : s[0]) / cs, limit) * cs : 0);
+		}
+		double along = Math.min(m.total, h ? size[0] : size[1]);
+		return h ? new double[] { along, across } : new double[] { across, along };
 	}
 
 	/**
@@ -406,19 +487,37 @@ final class AlgLinear {
 		double band = Math.min(across, fitted.cross);
 		double bandOffset = horizontal ? alignOffset(across - band, node.alg.param("vertAlign"), "t", "b")
 				: alignOffset(across - band, node.alg.param("horzAlign"), "l", "r");
+		Box slot = node.slot;
+		if (slot != null) {
+			// a nested run lays its content in the slot the run holding it gave it
+			double from = horizontal ? slot.x - box.x : slot.y - box.y;
+			groupOffset = reverse ? along - fitted.total - from : from;
+			band = horizontal ? slot.h : slot.w;
+			bandOffset = horizontal ? slot.y - box.y : slot.x - box.x;
+		}
 		double cursor = groupOffset;
 		for (int i = 0; i < node.children.size(); i++) {
 			LayoutNode child = node.children.get(i);
 			double[] size = fitted.sizes.get(i);
 			double length = horizontal ? size[0] : size[1];
-			// a size across the flow (hand-scaled or not) is held to the run's box
-			double thickness = Math.min(horizontal ? size[1] : size[0], across);
+			// a size across the flow (hand-scaled or not) is held to the run's box, or a nested run's
+			// to its slot
+			double thickness = Math.min(horizontal ? size[1] : size[0], slot != null ? band : across);
 			double crossOffset = bandOffset + (horizontal
 					? alignOffset(band - thickness, node.alg.param("nodeVertAlign"), "t", "b")
 					: alignOffset(band - thickness, node.alg.param("nodeHorzAlign"), "l", "r"));
 			double start = reverse ? along - cursor - length : cursor;
 			child.box = horizontal ? new Box(box.x + start, box.y + crossOffset, length, thickness)
 					: new Box(box.x + crossOffset, box.y + start, thickness, length);
+			double[] st = fitted.stated.get(i);
+			child.slot = st == null ? null : child.box;
+			if (st != null) {
+				// the run keeps its stated size, inside this box, its content going to the slot
+				double w = Math.min(st[0], box.w), h = Math.min(st[1], box.h);
+				Box s = child.box;
+				child.box = new Box(Math.max(box.x, Math.min(s.x, box.x + box.w - w)),
+						Math.max(box.y, Math.min(s.y, box.y + box.h - h)), w, h);
+			}
 			cursor += length + fitted.spacing;
 		}
 		for (int i = 0; i < node.children.size(); i++) {

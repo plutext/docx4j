@@ -907,6 +907,82 @@ public class SmartArtAlgorithmsTest {
 		assertEquals(650 - (kids.get(1).x + 1.5 * k0.w), root.x, 1e-6);
 	}
 
+	/** Vertical Block List's shape: a column (fromT, nodes at the left) of rows (fromL): parentText, descendantText if any. */
+	private static String blockList() {
+		String text = "<dgm:alg type=\"tx\"/><dgm:shape type=\"roundRect\"/><dgm:presOf axis=\"self\"/><dgm:constrLst/>"
+				+ "<dgm:ruleLst/>";
+		return "<dgm:layoutNode name=\"column\"><dgm:alg type=\"lin\"><dgm:param type=\"linDir\" val=\"fromT\"/>"
+				+ "<dgm:param type=\"nodeHorzAlign\" val=\"l\"/></dgm:alg><dgm:shape/><dgm:presOf/><dgm:constrLst>"
+				+ constr("type=\"h\" for=\"ch\" forName=\"row\" refType=\"h\"")
+				+ constr("type=\"w\" for=\"ch\" forName=\"row\" refType=\"w\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"sp\" refType=\"h\" fact=\"0.05\"")
+				+ "</dgm:constrLst><dgm:ruleLst/><dgm:forEach name=\"rows\" axis=\"ch\" ptType=\"node\">"
+				+ "<dgm:layoutNode name=\"row\"><dgm:alg type=\"lin\"><dgm:param type=\"linDir\" val=\"fromL\"/></dgm:alg>"
+				+ "<dgm:shape/><dgm:presOf/><dgm:constrLst>"
+				+ constr("type=\"w\" for=\"ch\" forName=\"parentText\" refType=\"w\" fact=\"0.36\"")
+				+ constr("type=\"w\" for=\"ch\" forName=\"descendantText\" refType=\"w\" fact=\"0.64\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"parentText\" refType=\"h\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"descendantText\" refType=\"h\" refFor=\"ch\" refForName=\"parentText\" fact=\"0.8\"")
+				+ "</dgm:constrLst><dgm:ruleLst/><dgm:layoutNode name=\"parentText\">" + text + "</dgm:layoutNode>"
+				+ "<dgm:choose name=\"c\"><dgm:if name=\"i\" axis=\"ch\" ptType=\"node\" func=\"cnt\" op=\"gte\" val=\"1\">"
+				+ "<dgm:layoutNode name=\"descendantText\"><dgm:alg type=\"tx\"/><dgm:shape type=\"rect\"/>"
+				+ "<dgm:presOf axis=\"des\" ptType=\"node\"/><dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode></dgm:if>"
+				+ "<dgm:else name=\"e\"/></dgm:choose></dgm:layoutNode>"
+				+ "<dgm:forEach name=\"sib\" axis=\"followSib\" ptType=\"sibTrans\" cnt=\"1\"><dgm:layoutNode name=\"sp\">"
+				+ "<dgm:alg type=\"sp\"/><dgm:shape/><dgm:presOf/><dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode></dgm:forEach>"
+				+ "</dgm:forEach></dgm:layoutNode>";
+	}
+
+	@Test
+	public void blockListRowsTakeTheirContent() throws Exception {
+		// Vertical Block List (findings 13.27): a row nested in the column occupies its content's extent,
+		// hand scales included, its parts still sized from the row's stated size. A row with no
+		// descendantText keeps its parentText at the column's left (the gallery's hier5), not centred
+		String[][] tree = { node("a", "0"), node("b", "a"), node("c", "0") };
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(tree), def(blockList()), 650, 400);
+		List<SmartArtLayout.Shape> parents = named(r, "parentText");
+		assertEquals(2, parents.size());
+		assertEquals(0, parents.get(1).x, 1e-6);
+		assertEquals(0.36 * 650, parents.get(1).w, 1e-6);
+		// the widest row's descendantText at custScaleX 0.9: the rows centred by that row's content,
+		// each at the band's left (s82-191bb65ce0-02)
+		String narrow = "<dgm:pt modelId=\"pb\" type=\"pres\"><dgm:prSet presAssocID=\"a\" presName=\"descendantText\" "
+				+ "custScaleX=\"90000\"/><dgm:spPr/></dgm:pt>";
+		r = SmartArtLayout.layout(dataWith(narrow, tree), def(blockList()), 650, 400);
+		parents = named(r, "parentText");
+		double band = (0.36 + 0.64 * 0.9) * 650;
+		assertEquals((650 - band) / 2, parents.get(0).x, 1e-6);
+		assertEquals((650 - band) / 2, parents.get(1).x, 1e-6);
+		assertEquals(0.36 * 650, parents.get(1).w, 1e-6);
+		// two rows of parentText alone at custScaleY 0.5: the column fitted to the scaled rows, each row
+		// half its stated height, plus the spacer (s82-34fb37500a-01)
+		String[][] two = { node("a", "0"), node("c", "0") };
+		String low = "<dgm:pt modelId=\"pa\" type=\"pres\"><dgm:prSet presAssocID=\"a\" presName=\"parentText\" "
+				+ "custScaleY=\"50000\"/><dgm:spPr/></dgm:pt><dgm:pt modelId=\"pc\" type=\"pres\"><dgm:prSet "
+				+ "presAssocID=\"c\" presName=\"parentText\" custScaleY=\"50000\"/><dgm:spPr/></dgm:pt>";
+		r = SmartArtLayout.layout(dataWith(low, two), def(blockList()), 650, 400);
+		parents = named(r, "parentText");
+		double s = AlgLinear.bisect(mid -> (2 * 0.5 + 0.05) * mid <= 1 + 1e-9);
+		assertEquals(0.5 * 400 * s, parents.get(0).h, 1e-6);
+		assertEquals(parents.get(0).y + 0.5 * 400 * s + 0.05 * 400 * s, parents.get(1).y, 1e-6);
+		// each part sized from the row's stated width, not its content's; both rows a block of their own
+		// width, centred
+		for (SmartArtLayout.Shape p : parents) {
+			assertEquals(0.36 * 650, p.w, 1e-6);
+			assertEquals((650 - 0.36 * 650) / 2, p.x, 1e-6);
+		}
+		// a descendantText at custScaleY 1.5 (0.8 x 1.5 = 1.2 of its row's h): its row's slot is that tall,
+		// the column fitted to it, the parentText centred in it (s82-191bb65ce0-02's second row)
+		String tall = "<dgm:pt modelId=\"pb\" type=\"pres\"><dgm:prSet presAssocID=\"a\" presName=\"descendantText\" "
+				+ "custScaleY=\"150000\"/><dgm:spPr/></dgm:pt>";
+		r = SmartArtLayout.layout(dataWith(tall, tree), def(blockList()), 650, 400);
+		parents = named(r, "parentText");
+		double row = 400 * AlgLinear.bisect(mid -> (1.2 + 1 + 0.05) * mid <= 1 + 1e-9);
+		assertEquals(row, parents.get(0).h, 1e-6);
+		assertEquals(1.2 * row, named(r, "descendantText").get(0).h, 1e-6);
+		assertEquals(parents.get(0).y + (1.2 * row - row) / 2 + 0.05 * row + row, parents.get(1).y, 1e-6);
+	}
+
 	@Test
 	public void hierarchyLevelsByWhatTheyDraw() throws Exception {
 		// Hierarchy (findings 13.22): a composite stating h 0.667 w, its background at its top left and

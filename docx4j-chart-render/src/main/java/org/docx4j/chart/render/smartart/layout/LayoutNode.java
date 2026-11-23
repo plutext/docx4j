@@ -133,6 +133,11 @@ final class LayoutNode {
 	/** Whether this node's subtree is laid out (its box final). */
 	boolean placed;
 	/**
+	 * Where a run nested across a lin lays its content (its extent with hand scales), the box it
+	 * keeps being the size its constraints state, which its parts are sized from; else null.
+	 */
+	Box slot;
+	/**
 	 * The scale a hierarchy (or a radial cycle) above this node was fitted to its frame by, which
 	 * a length the layout states scales by (a straight line's h); 1 outside one.
 	 */

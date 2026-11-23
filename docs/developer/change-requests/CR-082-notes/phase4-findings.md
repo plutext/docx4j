@@ -1855,3 +1855,49 @@ cr082-orgchart's four-level tree (o3-shape's first diagram), whose cache Word wr
   frame's left edge. Also exact: a Left Hanging, a Both and a Right Hanging report under a Right Hanging root, a Left
   Hanging root over the same tree, hier8's root at Left Hanging and at Right Hanging over a Left Hanging and a Both
   report, and hier5's root at Right Hanging over one or two Left Hanging reports.
+
+### 13.27 Vertical Block List: a row takes its content's extent (2026-11-23)
+
+Jason: "then Vertical Bullet List and Vertical Box List". (Word's Vertical Box List is list1 and its Vertical Block
+List vList5; the "Vertical Box List" proposed in the last summary was vList5, which this section takes, from the
+caches in hand.) vList5 is a column (lin fromT, nodeHorzAlign l) of rows (linNode, lin fromL): parentText 0.36 w and,
+for a node with children, descendantText 0.64 w, 0.8 of parentText's h. The gallery's file and four of the survey's
+five were off.
+
+- **A row nested in a column occupies its content's extent, hand scales included, both ways,** while its parts are
+  still sized from the row's stated size (parentText 0.36 of the row's w, not of its content's). The caches:
+  - The gallery's hier5: a row with no descendantText keeps its parentText at the column's left (x 0), where we
+    centred it in a full-width row (208 pt).
+  - s82-191bb65ce0-02 (frame 5486400 wide): the first row's descendantText at custScaleX 0.9837 leaves
+    (1 - 0.9837) x 0.64 w; Word centres the block of rows by that widest row (28617 EMU in, its half) and sets every
+    row at the block's left. Its second row's descendantText at custScaleY 1.5163 stands 0.8 x 1.5163 = 1.21 of the
+    row's height: Word gives the row a slot that tall, centres the parentText in it (the row pitch 425834 + 21292 +
+    45360, 45360 = (516554 - 425834) / 2) and fits the column to it (545/4096 of the frame).
+  - s82-34fb37500a-01: every parentText at custScaleY 0.31 to 0.34; Word fits the column to the scaled rows (scale
+    950/1024, the first parentText 458851 EMU high), where the column's fit saw each row's stated height.
+- `AlgLinear.measure` measures such a row (a horizontal lin in a vertical one) by its content at its stated size
+  (`runContent`: across, each part's unscaled size held to the row, then its hand scale), and `arrange` keeps the
+  row its stated box, held inside the column, and hands it the slot its content goes to (`LayoutNode.slot`), its
+  parts' thickness held to the slot, not the box. Beside such rows a spacer (alg sp, which draws nothing) no longer
+  widens the column's band. A part's unscaled size is held to the row: without that, a part sized from its text
+  (Vertical Bracket List) widened its row without bound and the diagram drew nothing. The row's measure restores the
+  values, box and self-reference it changes, and a row's stated size is the one its constraints give, not `bounded`'s (without
+  that, Vertical Bracket List's gain shrank: 925475 EMU summed off, against 373977).
+- **Only a row in a column.** Applied to a column nested in a row as well, the per-shape gate moved 11 files closer
+  and 7 further: Continuous Arrow Process's linV, measured on its own, loses the heights linH states for its
+  descendants, and its boxes collapsed; Detailed Process and Stacked List came closer, an hProcess7 variant
+  (s82-362d1de4c2-01) and Table Hierarchy further off. Unmeasured; left alone.
+- Per-shape gate against m28: 0 worse, 8 better. The gallery's Vertical Block List and s82-34fb37500a-01 exact;
+  s82-405110843d-01, s82-191bb65ce0-02 and s82-108229240d-01 within 1 pt. Their remainders are custLinFactNeighborY moves on a parentText or
+  descendantText, which Word takes of the part's unscaled height and lets leave the row, where we hold the part to
+  the row's box or take the scaled height (191bb's 'Return': 0.01814 x 425834 = 7725 EMU); and in 191bb, the row whose
+  part overhangs is fitted one grid step down (1023/1024), where we keep it at 1 (Fable's review); Lined List, Vertical Bracket List and the survey's Vertical Box List (list1) closer. The
+  gallery 92 exact, 117 within 1 pt; the survey 67, 87 (were 91, 116; 66, 83). Test: `blockListRowsTakeTheirContent`.
+- Not covered by the test (no cache exercises them; mutated, they change nothing in the caches): a row stated larger
+  than its column (the clamp), a fromB or fromR run's slot, a row's own hand move (the slot doesn't follow it). A
+  lead from the review: taking the constraints' stated size even where it isn't finite moved both of the survey's
+  Vertical Box Lists closer (s82-1c92d242be-01 to exact) and nothing in the vertical lists further; not gated.
+- Still off: the Vertical Bullet Lists (vList2) and the Vertical Box List (list1, s82-06e942e40c-02): custom text whose
+  parentText is hand-scaled, where our font search, measuring the custom text at its own size, never fits it and goes
+  to the floor. Word's caches of those match the hand-sized box the data point carries (spPr xfrm), as at the edit,
+  so they can't say what Word does at a fresh layout: round cr082-vlist (§13.28), staged.
