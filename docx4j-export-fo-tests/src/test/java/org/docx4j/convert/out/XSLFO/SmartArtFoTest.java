@@ -117,9 +117,18 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 
 	/** The data model; with nodes, "One" (and below it "Two") and "Three", as the document's point's children */
 	private static String data(String drawingRelId, boolean nodes) {
+		return data(drawingRelId, nodes, true);
+	}
+
+	/** As above; with cacheNodes, a cached diagram's data holds its cache's shapes as nodes, as a real file's does */
+	private static String data(String drawingRelId, boolean nodes, boolean cacheNodes) {
 		return "<dgm:dataModel xmlns:dgm=\"" + DGM + "\" xmlns:a=\"" + A + "\"><dgm:ptLst>"
 				+ "<dgm:pt modelId=\"" + DOC + "\" type=\"doc\"><dgm:prSet/><dgm:spPr/><dgm:t><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"en-US\"/></a:p></dgm:t></dgm:pt>"
 				+ (nodes ? node(THREE, "Three") + node(TWO, "Two") + node(ONE, "One") : "")
+				// a cache's shapes are its data's points (CR-082 D4: a cache beside data with no node, or whose shapes name no
+				// point of it, is stale, and Word draws such data as nothing)
+				+ (!nodes && cacheNodes && drawingRelId != null ? node("{11111111-1111-1111-1111-111111111111}", "Alpha")
+						+ "<dgm:pt modelId=\"{22222222-2222-2222-2222-222222222222}\"><dgm:prSet/><dgm:spPr/></dgm:pt>" : "")
 				+ "</dgm:ptLst>" + (nodes ? "<dgm:cxnLst>" + parOf(DOC, THREE, 1) + parOf(ONE, TWO, 0) + parOf(DOC, ONE, 0) + "</dgm:cxnLst>" : "<dgm:cxnLst/>")
 				+ "<dgm:bg/><dgm:whole/>"
 				+ (drawingRelId == null ? "" : "<dgm:extLst><a:ext uri=\"http://schemas.microsoft.com/office/drawing/2008/diagram\">"
@@ -517,7 +526,8 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 			HeaderPart header = new HeaderPart();
 			pkg.getMainDocumentPart().addTargetPart(header);
 			DiagramDataPart data = new DiagramDataPart(new PartName("/word/diagrams/data1.xml"));
-			data.setJaxbElement((CTDataModel) XmlUtils.unwrap(XmlUtils.unmarshalString(data(drawingId))));
+			// the data holds only the document's point: the cache is this diagram's only where a shape names it
+			data.setJaxbElement((CTDataModel) XmlUtils.unwrap(XmlUtils.unmarshalString(data(drawingId, false, false))));
 			Relationship dm = header.addTargetPart(data);
 			assertNull(header.getRelationshipsPart().getRelationshipByID(drawingId));
 			org.docx4j.dml.diagram.CTRelIds ids = new org.docx4j.dml.diagram.CTRelIds();

@@ -83,13 +83,46 @@ public class CachelessSmartArtTest {
 
 	/** The deck's diagram in a docx, with no cache (its data's dataModelExt taken out), on the given layout id. */
 	private static DiagramRef diagram(Map<String, String> deck, String layoutId) throws Exception {
+		return diagram(deck, layoutId, null);
+	}
+
+	/**
+	 * With {@code staleText}, Word's cache is kept and the data's "Node One" changed to it: a stale cache (D4); else no
+	 * cache.
+	 */
+	private static DiagramRef diagram(Map<String, String> deck, String layoutId, String staleText) throws Exception {
+		return diagram(deck, layoutId, staleText, null, null);
+	}
+
+	/**
+	 * As above; {@code dataXml} and {@code drawingXml}, where given, in place of the deck's data and cache (the data's
+	 * cache relationship id written as {@code RELID}).
+	 */
+	private static DiagramRef diagram(Map<String, String> deck, String layoutId, String staleText, String dataXml,
+			String drawingXml) throws Exception {
 		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
 		Part main = pkg.getMainDocumentPart();
 		ThemePart theme = new ThemePart(new PartName("/word/theme/theme1.xml"));
 		theme.setJaxbElement((Theme) xml(deck.get("ppt/theme/theme1.xml")));
 		main.addTargetPart(theme);
 		DiagramDataPart data = new DiagramDataPart(new PartName("/word/diagrams/data1.xml"));
-		data.setJaxbElement((CTDataModel) xml(deck.get("ppt/diagrams/data1.xml").replaceAll("(?s)<dgm:extLst><a:ext uri=\"http://schemas.microsoft.com/office/drawing/2008/diagram\">.*?</dgm:extLst>", "")));
+		boolean cached = staleText != null || drawingXml != null;
+		if (dataXml == null) {
+			dataXml = deck.get("ppt/diagrams/data1.xml");
+		}
+		if (!cached) {
+			dataXml = dataXml.replaceAll("(?s)<dgm:extLst><a:ext uri=\"http://schemas.microsoft.com/office/drawing/2008/diagram\">.*?</dgm:extLst>", "");
+		} else {
+			org.docx4j.openpackaging.parts.DrawingML.DiagramDrawingPart drawing = new org.docx4j.openpackaging.parts.DrawingML.DiagramDrawingPart(
+					new PartName("/word/diagrams/drawing1.xml"));
+			drawing.setJaxbElement((CTDrawing) xml(drawingXml != null ? drawingXml : deck.get("ppt/diagrams/drawing1.xml")));
+			String id = main.addTargetPart(drawing).getId();
+			dataXml = dataXml.replace("RELID", id).replaceAll("relId=\"[^\"]*\"", "relId=\"" + id + "\"");
+			if (staleText != null) {
+				dataXml = dataXml.replace("<a:t>Node One</a:t>", "<a:t>" + staleText + "</a:t>");
+			}
+		}
+		data.setJaxbElement((CTDataModel) xml(dataXml));
 		DiagramLayoutPart layout = new DiagramLayoutPart(new PartName("/word/diagrams/layout1.xml"));
 		CTDiagramDefinition def = (CTDiagramDefinition) xml(deck.get("ppt/diagrams/layout1.xml"));
 		if (layoutId != null) {
@@ -109,7 +142,7 @@ public class CachelessSmartArtTest {
 				+ "</a:graphicData></a:graphic></wp:inline>";
 		DiagramRef ref = DiagramRef.of(main, XmlUtils.unmarshalString(inline));
 		assertNotNull(ref);
-		assertEquals(DiagramRef.NO_CACHE, ref.getMissing());
+		assertEquals(cached ? null : DiagramRef.NO_CACHE, ref.getMissing());
 		return ref;
 	}
 
@@ -135,6 +168,79 @@ public class CachelessSmartArtTest {
 			assertEquals("w " + i, a.width, b.width, 1e-3);
 			assertEquals("h " + i, a.height, b.height, 1e-3);
 		}
+	}
+
+	/** The text the drawing shows, as its SVG's */
+	private static String text(ShapeRenderer.Drawn d) {
+		return SvgWriter.toSvg(d.getDrawing()).getDocumentElement().getTextContent();
+	}
+
+	@Test
+	public void aStaleCacheOnAListedLayoutIsLaidOutAfreshAsWordDoes() throws Exception {
+		// D4: the data's text isn't in the cache; Word lays the diagram out again at open (phase 0's sa40)
+		Map<String, String> deck = deck();
+		ThemeColors theme = theme(deck);
+		ShapeRenderer.Drawn d = SmartArt.draw(diagram(deck, null, "Changed in the data"), theme, "test");
+		assertNotNull(d);
+		String t = text(d);
+		org.junit.Assert.assertTrue(t, t.contains("Changed"));
+		org.junit.Assert.assertFalse(t, t.contains("Node One"));
+	}
+
+	@Test
+	public void aStaleCacheOnAnotherLayoutIsDrawnAsItIsOrLeftEmpty() throws Exception {
+		Map<String, String> deck = deck();
+		ThemeColors theme = theme(deck);
+		String unlisted = "urn:example.com/not/a/listed/layout";
+		ShapeRenderer.Drawn d = SmartArt.draw(diagram(deck, unlisted, "Changed in the data"), theme, "test");
+		assertNotNull(d);
+		org.junit.Assert.assertTrue(text(d).contains("Node One"));
+		String before = org.docx4j.Docx4jProperties.getProperty(SmartArt.CACHE_PROPERTY);
+		org.docx4j.Docx4jProperties.setProperty(SmartArt.CACHE_PROPERTY, " Ignore");
+		try {
+			org.junit.Assert.assertNull(SmartArt.draw(diagram(deck, unlisted, "Changed in the data"), theme, "test"));
+			// a cache that isn't stale is drawn whatever the property says
+			assertNotNull(SmartArt.draw(diagram(deck, unlisted, "Node One"), theme, "test"));
+		} finally {
+			if (before == null) {
+				org.docx4j.Docx4jProperties.getProperties().remove(SmartArt.CACHE_PROPERTY);
+			} else {
+				org.docx4j.Docx4jProperties.setProperty(SmartArt.CACHE_PROPERTY, before);
+			}
+		}
+	}
+
+	/** Word's cache with every shape taken out: an empty shape tree */
+	private static String emptied(Map<String, String> deck) {
+		return deck.get("ppt/diagrams/drawing1.xml").replaceAll("(?s)<dsp:sp\\b.*?</dsp:sp>", "");
+	}
+
+	@Test
+	public void aCacheHoldingNoShapeIsNoCache() throws Exception {
+		// 8 of the load survey's 9 stale diagrams: an empty shape tree beside a full data model; laid out where listed,
+		// else the text as a list, as a diagram with no cache is
+		Map<String, String> deck = deck();
+		ThemeColors theme = theme(deck);
+		ShapeRenderer.Drawn laid = SmartArt.draw(diagram(deck, null, null, null, emptied(deck)), theme, "test");
+		ShapeRenderer.Drawn fresh = SmartArt.draw(diagram(deck, null), theme, "test");
+		assertEquals(fresh.getChildren().size(), laid.getChildren().size());
+		org.junit.Assert.assertTrue(text(laid).contains("Node One"));
+		ShapeRenderer.Drawn list = SmartArt.draw(diagram(deck, "urn:example.com/not/a/listed/layout", null, null, emptied(deck)), theme, "test");
+		org.junit.Assert.assertTrue(text(list).contains("Node One"));
+	}
+
+	@Test
+	public void aStaleCacheBesideDataWithNoNodeIsDrawnAsNothing() throws Exception {
+		// phase 0's sa41: the data has no node, the cache three shapes; Word draws nothing. The cache's shapes name no
+		// point of the data (D4's model-id half)
+		Map<String, String> deck = deck();
+		ThemeColors theme = theme(deck);
+		String data = "<dgm:dataModel xmlns:dgm=\"" + DGM + "\" xmlns:a=\"" + A + "\"><dgm:ptLst>"
+				+ "<dgm:pt modelId=\"{00000000-0000-0000-0000-000000000001}\" type=\"doc\"><dgm:prSet/><dgm:spPr/></dgm:pt>"
+				+ "</dgm:ptLst><dgm:cxnLst/><dgm:bg/><dgm:whole/><dgm:extLst><a:ext uri=\"http://schemas.microsoft.com/office/drawing/2008/diagram\">"
+				+ "<dsp:dataModelExt xmlns:dsp=\"http://schemas.microsoft.com/office/drawing/2008/diagram\" relId=\"RELID\" minVer=\"" + DGM + "\"/>"
+				+ "</a:ext></dgm:extLst></dgm:dataModel>";
+		org.junit.Assert.assertNull(SmartArt.draw(diagram(deck, null, null, data, deck.get("ppt/diagrams/drawing1.xml")), theme, "test"));
 	}
 
 	@Test

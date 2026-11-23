@@ -2060,3 +2060,61 @@ commit before), against b549 (phase 3's): 0 movers, every event count equal, so 
 document of the four corpora, nor any probe, has SmartArt (cached or not), so the gate shows that nothing else moved,
 not the engine on real documents: that is the survey's evidence above, against Word's caches. Word's PDFs of the
 cacheless documents, the CR's last check for phase 4, aren't in hand.
+
+### 13.30 Phase 4 finished: Word's PDFs of the cacheless documents, and D4's stale cache (2026-11-24)
+
+Jason: "do those 2 things to finish phase 4".
+
+**Word's PDFs of the cacheless documents.** No new round: the round of 2026-11-18 (§10) asked Word for a PDF of each
+of the 100 cacheless documents with its save, and the bridge kept them (`bridge/portfolio/s82-*/`): the original
+document and Word's PDF of it, laid out at open. 99 pairs (one job left no PDF) were scored with the fidelity harness's
+`score` (our PDF against Word's, line by line: the corpus gate's measure), with b550's classes (a cacheless diagram is
+its text as a list) and with b551's (the engine). The documents and PDFs stay in the scratchpad (load-survey
+documents, never in the repository).
+- 95 documents score (4 fail to export alike, unrelated: FO validation and export exceptions). Line parity better in
+  48, worse in none, the same in 47; the mean 0.749 to 0.815; lines matched to Word's 98,768 to 99,430 of 109,383. No
+  page count changed. The largest: s82-2c527b89d2 0.09 to 1.00 (an Organization Chart and a Horizontal Hierarchy),
+  s82-5c2407a9f8 0.09 to 0.93, s82-1908132b44 0.00 to 0.76, s82-5d200a8226 0.23 to 0.85.
+- By eye (pages side by side): the engine's diagrams are Word's (s82-5d200a8226's 4-4-4 grid of boxes, its colours'
+  span, Word's on its page 2 by its own page break). Two things Word draws that we don't: a diagram's background
+  (`dgm:bg`, a marble picture in s82-2c527b89d2); and the page flow after an inline diagram there differs (the heading
+  below it sits higher in ours, under the list too, so not the engine's).
+- Ours took 79.5 s on 12 threads where the list took 26.1 s: the text fit's search, unprofiled.
+
+**D4, a stale cache** (`StaleCache`). D4's two halves: phase 0's text check (§2), a `node` or `asst` point's text in
+the data that isn't a paragraph of the cache; and the model-id check, a cached shape whose `modelId` is no point of
+the data. The text half was quiet on all 229 gallery files and flagged only what was planted (sa40's changed text,
+sa42's shared part); it is quiet too on Word's own caches of the 158 survey diagrams. The model-id half is quiet on the
+gallery's and the survey's 3,904 cached shapes and on phase 0's whole sample (413 documents); it finds sa41 (a data
+model with no node beside a cache of three shapes), which the text half misses. Word never draws the cache it is given:
+it lays every diagram out at open (phase 0 §3.1). So `SmartArt.draw`:
+- a stale cache is laid out afresh where its layout is listed (`render.smartart.laid_out`, "as Word does at open");
+  else drawn as it is and reported (`render.smartart.stale_cache`), or with `docx4j.convert.out.smartart.cache=ignore`
+  (any case) its extent left empty (D4's option, off by default);
+- beside a data model with no node, nothing is drawn, as Word drew nothing for sa41 (`render.smartart.no_node`, info);
+- a cache holding no shape at all beside a data model with nodes is no cache (`empty_cache`): laid out where listed,
+  else D1's list (Fable's review: drawn "as it is" it was blank).
+- The load survey's 6 stale documents (phase 0's sample, 9 diagrams), rendered: 8 diagrams have an empty cache beside
+  a full data model, and every one of them sits in a group (6, `wpg:wgp`) or a locked canvas (2, `lc:lockedCanvas`, the
+  Organization Chart and the Basic Venn), where docx4j doesn't draw a diagram at all, before and after: D4 never sees
+  them. A group's is reported (`render.shape.child_not_drawn`, 5 lines in the run); a locked canvas is dropped with no
+  report, a D9 gap of CR-080's drawing (Fable's review). Over every host part of phase 0's sample, 13 of 524 diagram
+  references have a shape-less cache, one of them beside data with no node; none of 6,177 cached shapes names a point
+  its data lacks, and no full cache sits beside data with no node, so the two new rules fire on no sampled document but
+  the planted ones. A producer that wrote shape ids of its own would have every diagram reported stale and relaid where
+  listed; never blanked, unless its data has no node. The ninth, a Chevron
+  List whose missing text is math (the cache holds `a14:m` where the data has the math as plain runs), is the text
+  check's false positive; not listed, it is drawn as before and now reported (`render.smartart.stale_cache`, seen in
+  the run). A diagram in a canvas or group is a gap of its own, open.
+- Tests: `CachelessSmartArtTest` (the fixture's cache kept, "Node One" changed in the data: on the listed layout laid
+  out, the new text drawn and not the old; unlisted, the cache drawn; with `ignore`, nothing; a fresh cache drawn
+  whatever the property says; an emptied cache laid out, or listed; a cache beside data with no node, nothing).
+  export-fo-tests' synthetic SmartArt had a two-shape cache beside data with no node, which Word draws as nothing:
+  its data now holds the cache's shapes as nodes, as a real file's does (`SmartArtFoTest.data`). chart-render 243
+  tests, export-fo-tests 1,082: pass. The Word-PDF scoring rerun with these classes: identical. The corpora have no SmartArt, so their gate stands (b551).
+
+**Phase 4 is done** (CR §6's gate: the gallery's layouts measured against Word's caches, each failure named, §13.1 to
+§13.29; core-tests; the corpora unmoved; Word's PDFs of the cacheless documents). Open, for later: a diagram's
+background; a diagram in a group (not drawn, reported) or a locked canvas (not drawn, not reported); a fresh layout of a stale picture layout loses the
+cache's pictures (`relId -> null`); the text fit's time; Organization Chart's point; the Text Card numbers; the leads of
+§13.27 to §13.29.
