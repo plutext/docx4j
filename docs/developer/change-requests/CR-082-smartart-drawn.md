@@ -389,6 +389,8 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       - Organization Chart (findings §13.24): a report's bend below an assistant band counts the assistants' own
         reports; every Organization Chart in the gallery, the survey and the rounds exact; the survey 66 exact, 83
         within 1 pt (were 61, 78).
+      - Word's round `cr082-orgchart` (findings §13.25): Left Hanging aligns its column's whole extent, Both pairs its
+        reports in rows; assistants, deep and wide trees were already right; the round's 23 exact (were 20).
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.

@@ -997,6 +997,76 @@ public class SmartArtAlgorithmsTest {
 		}
 	}
 
+	/** A tree of hierRoots named lvl0, lvl1, ...: each a box over a row (linDir, secLinDir) of the next level. */
+	private static String orgLevels(String[] hierAlign, String[] alignOff, String[] rowParams, int depth) {
+		String inner = "";
+		for (int i = depth - 1; i >= 0; i--) {
+			String row = i == depth - 1 ? ""
+					: "<dgm:layoutNode name=\"row" + i + "\"><dgm:alg type=\"hierChild\">" + rowParams[i] + "</dgm:alg><dgm:shape/>"
+							+ "<dgm:constrLst/><dgm:ruleLst/><dgm:forEach name=\"k" + i + "\" axis=\"ch\" ptType=\"node\">" + inner
+							+ "</dgm:forEach></dgm:layoutNode>";
+			inner = "<dgm:layoutNode name=\"lvl" + i + "\"><dgm:alg type=\"hierRoot\">"
+					+ (hierAlign[i] == null ? "" : "<dgm:param type=\"hierAlign\" val=\"" + hierAlign[i] + "\"/>") + "</dgm:alg>"
+					+ "<dgm:shape/><dgm:constrLst>"
+					+ (alignOff[i] == null ? "" : constr("type=\"alignOff\" val=\"" + alignOff[i] + "\"")) + "</dgm:constrLst>"
+					+ "<dgm:ruleLst/><dgm:layoutNode name=\"box" + i + "\"><dgm:alg type=\"tx\"/><dgm:shape type=\"rect\"/>"
+					+ "<dgm:presOf axis=\"self\"/><dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode>" + row + "</dgm:layoutNode>";
+		}
+		StringBuilder sizes = new StringBuilder();
+		for (int i = 0; i < depth; i++) {
+			sizes.append(constr("type=\"w\" for=\"des\" forName=\"box" + i + "\" refType=\"w\""))
+					.append(constr("type=\"h\" for=\"des\" forName=\"box" + i + "\" refType=\"w\" fact=\"0.5\""));
+		}
+		return "<dgm:layoutNode name=\"top\"><dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst>" + sizes
+				+ constr("type=\"sibSp\" for=\"des\" refType=\"w\" fact=\"0.2\"") + constr("type=\"sp\" for=\"des\" refType=\"w\" fact=\"0.1\"")
+				+ "</dgm:constrLst><dgm:ruleLst/><dgm:forEach name=\"tops\" axis=\"ch\" ptType=\"node\">" + inner
+				+ "</dgm:forEach></dgm:layoutNode>";
+	}
+
+	@Test
+	public void orgChartLeftHangingByTheColumnsExtent() throws Exception {
+		// Organization Chart's Left Hanging (findings 13.25, round cr082-orgchart o1-04): the column's whole
+		// extent, its reports' own reports hung right of them included, ends alignOff of the manager's
+		// width in from its right edge
+		String col = "<dgm:param type=\"linDir\" val=\"fromT\"/>";
+		String layout = orgLevels(new String[] { "tR", "tL", null }, new String[] { "0.25", "0.25", null },
+				new String[] { col, col }, 3);
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(node("m", "0"), node("a", "m"), node("b", "m"), node("a1", "a"),
+				node("b1", "b")), def(layout), 650, 400);
+		SmartArtLayout.Shape m = named(r, "box0").get(0);
+		List<SmartArtLayout.Shape> reports = named(r, "box1"), subs = named(r, "box2");
+		double w = m.w;
+		// each report's report hangs 0.25 of its width right of it
+		assertEquals(reports.get(0).x + 0.25 * w, subs.get(0).x, 1e-6);
+		// the column's right edge (its reports' reports) 0.25 w in from the manager's right edge
+		assertEquals(m.x + m.w - 0.25 * w, subs.get(0).x + subs.get(0).w, 1e-6);
+		assertEquals(m.x - 0.5 * w, reports.get(0).x, 1e-6);
+	}
+
+	@Test
+	public void orgChartBothInRows() throws Exception {
+		// Organization Chart's Both (findings 13.25, o1-07): reports alternate left and right of the
+		// manager's centre line, a pair to a row; a row starts sp below the deeper of the pair above,
+		// subtrees included
+		String both = "<dgm:param type=\"linDir\" val=\"fromL\"/><dgm:param type=\"secLinDir\" val=\"fromT\"/>";
+		String col = "<dgm:param type=\"linDir\" val=\"fromT\"/>";
+		String layout = orgLevels(new String[] { null, "tL", null }, new String[] { null, "0.25", null },
+				new String[] { both, col }, 3);
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(node("m", "0"), node("a", "m"), node("b", "m"), node("c", "m"),
+				node("b1", "b")), def(layout), 650, 400);
+		SmartArtLayout.Shape m = named(r, "box0").get(0);
+		List<SmartArtLayout.Shape> reports = named(r, "box1");
+		SmartArtLayout.Shape a = reports.get(0), b = reports.get(1), c = reports.get(2), b1 = named(r, "box2").get(0);
+		double sp = 0.1 * m.w, sibSp = 0.2 * m.w, mid = m.x + m.w / 2;
+		// a left, b right of the centre line, sibSp / 2 off it, in one row
+		assertEquals(mid - sibSp / 2, a.x + a.w, 1e-6);
+		assertEquals(mid + sibSp / 2, b.x, 1e-6);
+		assertEquals(a.y, b.y, 1e-9);
+		// c, left, starts below b's report, not below a
+		assertEquals(b1.y + b1.h + sp, c.y, 1e-6);
+		assertEquals(a.x, c.x, 1e-9);
+	}
+
 	@Test
 	public void hierarchyStraightLines() throws Exception {
 		// Horizontal Hierarchy (findings 13.10): a straight 1D line whose connector states its own h

@@ -335,27 +335,33 @@ final class AlgHier {
 	}
 
 	/**
-	 * Shapes in two columns either side of the line centre from top: items alternate left, right;
-	 * each column stacks its items sp apart, left-aligned, the left column ending and the right
-	 * starting gap / 2 from the line. Returns {rects, bottom}.
+	 * Shapes in two columns either side of the line centre from top: items alternate left, right,
+	 * a pair to a row; each row starts sp below the deeper of the pair above, subtrees included
+	 * (Organization Chart's Both, Word's round cr082-orgchart, o1-07); left-aligned in each
+	 * column, the left column ending and the right starting gap / 2 from the line. Returns the
+	 * bottom.
 	 */
 	private static double placeTwoColumns(List<HierShape> shapes, double centre, double top, double gap, double sp,
 			List<Rect> out) {
-		double bottom = top;
+		double[] left = new double[2];
 		for (int side = 0; side < 2; side++) {
 			double width = 0;
 			for (int i = side; i < shapes.size(); i += 2) {
 				width = Math.max(width, shapes.get(i).bounds().w);
 			}
-			double left = side == 0 ? centre - gap / 2 - width : centre + gap / 2;
-			double y = top;
-			for (int i = side; i < shapes.size(); i += 2) {
-				HierShape s = shapes.get(i);
+			left[side] = side == 0 ? centre - gap / 2 - width : centre + gap / 2;
+		}
+		double y = top, bottom = top;
+		for (int i = 0; i < shapes.size(); i += 2) {
+			double rowBottom = y;
+			for (int k = i; k < Math.min(i + 2, shapes.size()); k++) {
+				HierShape s = shapes.get(k);
 				Box b = s.bounds();
-				out.addAll(s.shift(left - b.x, y - b.y).rects);
-				y += b.h + sp;
-				bottom = Math.max(bottom, y - sp);
+				out.addAll(s.shift(left[k - i] - b.x, y - b.y).rects);
+				rowBottom = Math.max(rowBottom, y + b.h);
 			}
+			bottom = rowBottom;
+			y = rowBottom + sp;
 		}
 		return bottom;
 	}
@@ -430,9 +436,11 @@ final class AlgHier {
 				columns &= isColumn(row);
 			}
 			if ("t".equals(side) && !"center".equals(align) && columns) {
+				// the column's whole extent, its items' own subtrees included, held the inset in from the
+				// node's edge (Organization Chart, Left Hanging over reports with reports: Word's round
+				// cr082-orgchart, o1-04)
 				double inset = hangInset(root) * w;
-				dx = "start".equals(align) ? head.x + inset - group.head.x
-						: head.x + head.w - inset - (group.head.x + group.head.w);
+				dx = "start".equals(align) ? head.x + inset - gb.x : head.x + head.w - inset - (gb.x + gb.w);
 			}
 			placed = group.shift(dx, dy);
 		} else {

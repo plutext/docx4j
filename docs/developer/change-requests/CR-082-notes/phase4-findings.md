@@ -1806,3 +1806,31 @@ three "empty"), from the caches in hand.
   m1 (36). The survey 66 exact (3 of them the node-less files), 83 within 1 pt of 158 (were 61, 78). Test:
   `orgChartBendBelowAssistantsReports`.
 
+### 13.25 Word's round cr082-orgchart: Organization Chart's layouts and assistants (2026-11-23)
+
+Every Organization Chart in hand was exact (§13.24), but none used a layout other than Standard, and only two had an
+assistant with reports. Round `cr082-orgchart` (`build_phase4_orgchart_probes.py`), on Jason's standing word for
+CR-082 rounds: 3 jobs, 23 cacheless Organization Charts, all silent (to-vm 425, Word 16.0.20326.20318), the
+generated assistants included (Word kept all 12 asst points and added its own presentation points).
+
+- **Already exact: 20 of 23.** Every assistant case (o2: one, two and three assistants; an assistant with one, two
+  and three reports of its own, with a report that has a report, with no other report beside it; reports each with
+  an assistant), the shapes (o3: four levels, eight reports, hier8 at 900 × 300 and 400 × 650), hier5's root at
+  Standard, Both and Right Hanging, and hier8's five-report node at Left Hanging, Right Hanging and Standard. (Word
+  saves an edited Standard as `<dgm:hierBranch/>`, the schema default.)
+- **Left Hanging aligns the column's whole extent.** orgChart1's Left Hanging is hierAlign tR with alignOff 0.25,
+  Right Hanging tL with 0.25. hier5's root at Left Hanging (o1-04) hangs reports that have reports of their own, each
+  hung 0.25 w right of its report: Word puts the column's right edge, those reports' reports included, 0.25 w in
+  from the root's right edge (the reports 0.5 w left of the root), where we aligned the reports alone (0.25 w).
+  Right Hanging over reports that hang right can't tell the two apart (the overhang is on the far side), nor
+  hier8's leaf reports. `AlgHier.measureRoot` aligns a hanging column by its bounds. A Right Hanging node whose report
+  overhangs left (a Standard report with two reports, or a Left Hanging one) is unmeasured; o1-11's right column
+  (Both, a Left Hanging report in it) aligns by its bounds too (Fable's review).
+- **Both pairs its reports in rows.** hier8's node at Both (o1-07; o1-11 with a Left Hanging report under it): its
+  five reports alternate left and right of its centre line, sibSp apart, a pair to a row, and each row starts sp below
+  the deeper of the pair above, subtrees included (the second row below Branch B Grandchild's report, on the right).
+  We stacked each column on its own. `AlgHier.placeTwoColumns` now places by rows; the assistant band shares it, and
+  no assistant probe tells the two rules apart.
+- All 23 exact (were 20); nothing else moved (the per-shape gate). Tests: `orgChartLeftHangingByTheColumnsExtent`,
+  `orgChartBothInRows`.
+
