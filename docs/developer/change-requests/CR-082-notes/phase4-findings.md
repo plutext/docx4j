@@ -2035,8 +2035,8 @@ a pass and took in the two Text Card layouts whose number, a transition's text, 
 review.) The survey is what the list is scored on: its cacheless diagrams on the 75, 97 of 157, 73 of them within 1 pt;
 the 24 others mostly hand edits not yet ported (Vertical Bullet List's four, Horizontal Multi-Level Hierarchy's three,
 list1's two, ...), three Organization Charts 2 to 9 pt off in their text (7 for 9, 30 for 37, 34 for 25). Stricter,
-every survey instance too: 64 layouts, 31 survey diagrams drawn, all within 1 pt. The looser list is the default, for
-Jason's call; the rest of the survey is its text as a list.
+every survey instance too: 64 layouts, 31 survey diagrams drawn, all within 1 pt. **Decided 2026-11-24:** the 75
+(Jason: "keep the default, 75 layouts"). The rest of the survey is its text as a list.
 
 **Tests:** `SmartArtDrawingTest` (the colour lists on Word's values; the z-order on trees shaped as Hierarchy,
 Vertical Box List and Picture Accent List; the text box's turns and a carrier's; a hand line's merge; ooxml's Basic
@@ -2052,4 +2052,11 @@ child's hand edits). A shape's id is 0 throughout: phase 5 must number them.
 
 **Open:** a transition's text in a `tx` node (Text Card's numbers) isn't drawn; D4's stale-cache check, and laying out a stale cache afresh; the Organization Chart point; the label rule
 without presentation points (phase 5); the scheme-to-RGB documents; an explicit `hueDir`; Horizontal Bullet List 6's
-text a little low in its box; the pyramids' text boxes; the corpus gate (a cacheless diagram is now drawn, by design).
+text a little low in its box; the pyramids' text boxes.
+
+**The corpus gate** (Jason: "then do the corpus gate"; register attempts 2026-11-24): b550, docx4j ed0d11319 (the
+commit before), against b549 (phase 3's): 0 movers, every event count equal, so phase 4's steps (the text fit's
+`TextBody` split among them) moved nothing. b551, 71af3eb01, against b550: 0 movers, every event count equal. No
+document of the four corpora, nor any probe, has SmartArt (cached or not), so the gate shows that nothing else moved,
+not the engine on real documents: that is the survey's evidence above, against Word's caches. Word's PDFs of the
+cacheless documents, the CR's last check for phase 4, aren't in hand.

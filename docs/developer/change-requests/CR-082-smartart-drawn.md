@@ -406,8 +406,9 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
         carrier's box only where it is a `tx` node (Organization Chart's text 33 pt, was 14); the text box's turn. Wired
         into `SmartArt.draw`: a diagram with no cache on one of 75 layouts (every gallery and round instance within 1 pt)
         is laid out and drawn (`render.smartart.laid_out`), else its text is a list, `render.smartart.no_engine` saying why; of
-        the survey's 157 cacheless diagrams, 97 drawn, 73 of them within 1 pt. Open: D4's stale-cache check, the corpus
-        gate.
+        the survey's 157 cacheless diagrams, 97 drawn, 73 of them within 1 pt. The 75 decided 2026-11-24 (Jason: "keep
+        the default, 75 layouts"). Corpus gate b550/b551: 0 movers (no corpus document has SmartArt). Open: D4's
+        stale-cache check; Word's PDFs of cacheless documents.
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.
