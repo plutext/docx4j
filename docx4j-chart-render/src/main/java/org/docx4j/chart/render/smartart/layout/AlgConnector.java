@@ -107,7 +107,9 @@ final class AlgConnector {
 		LayoutNode src = find(root, ends[0], node.alg.param("srcNode"), node);
 		LayoutNode dst = find(root, ends[1], node.alg.param("dstNode"), node);
 		Box srcExtent = src == null ? null : extent(src, dst);
-		if (src != null && dst != null && "1D".equals(node.alg.param("dim")) && srcExtent != null) {
+		if (src != null && dst != null && "curve".equals(node.alg.param("connRout")) && ringArc(node, src, dst)) {
+			// drawn as an arc of the ring the two items lie on
+		} else if (src != null && dst != null && "1D".equals(node.alg.param("dim")) && srcExtent != null) {
 			// a 1D line between hierarchy nodes; elsewhere (cycles, snakes) not yet measured
 			route1D(node, src.box, dst.box, srcExtent, extent(dst, null), dst.handShift);
 		} else if (src != null && dst != null && "1D".equals(node.alg.param("dim")) && autoStraight(node)
@@ -394,6 +396,50 @@ final class AlgConnector {
 		return true;
 	}
 
+	/**
+	 * A curved connector between two items of one ring (Radial Cycle, connRout curve, ends ctr): Word
+	 * caches a blockArc from the source's angle to the destination's, clockwise, its thickness the
+	 * connector's stem (0.6 h without arrowheads), in a square on the ring's centre 2r + half that thickness across
+	 * (329.20 pt in the gallery's hier5, 307.72 in flat3).
+	 */
+	private static boolean ringArc(LayoutNode node, LayoutNode src, LayoutNode dst) {
+		LayoutNode cycle = src.parent;
+		while (cycle != null && cycle.ring == null) {
+			cycle = cycle.parent;
+		}
+		if (cycle == null || !isDescendant(dst, cycle)) {
+			return false;
+		}
+		double cx = cycle.ring[0], cy = cycle.ring[1], r = cycle.ring[2];
+		// the connector's h, its stem without arrowheads (0.6 h: flat3's 14.28 pt of 23.81)
+		boolean heads = "arr".equals(node.alg.param("begSty")) || !"noArr".equals(
+				node.alg.param("endSty") == null ? "arr" : node.alg.param("endSty"));
+		double t = thickness(node, node.box.h) * (heads ? 1 : DEFAULT_STEM);
+		if (!(r > 0) || !(t > 0)) {
+			return false;
+		}
+		double d = 2 * r + t / 2;
+		node.box = new Box(cx - d / 2, cy - d / 2, d, d);
+		node.arc = new double[] { angle(src.box, cx, cy), angle(dst.box, cx, cy), t / d };
+		node.values.put("connDist", r);
+		node.rotation = 0;
+		return true;
+	}
+
+	private static double angle(Box b, double cx, double cy) {
+		double a = Math.toDegrees(Math.atan2(b.y + b.h / 2 - cy, b.x + b.w / 2 - cx));
+		return ((Math.round(a * 1000) / 1000.0) % 360 + 360) % 360;
+	}
+
+	private static boolean isDescendant(LayoutNode n, LayoutNode ancestor) {
+		for (LayoutNode a = n.parent; a != null; a = a.parent) {
+			if (a == ancestor) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** A 1D line whose ends are auto (or unstated) and which isn't bent. */
 	private static boolean autoStraight(LayoutNode node) {
 		String rout = node.alg.param("connRout");
@@ -542,6 +588,9 @@ final class AlgConnector {
 		}
 		if (node.path != null) {
 			return "conn".equals(type) ? "custGeom" : type;
+		}
+		if (node.arc != null) {
+			return "blockArc";
 		}
 		if (!"conn".equals(type)) {
 			return type;

@@ -257,6 +257,9 @@ final class AlgSnake {
 			double gapX = row ? along : across;
 			double gapY = row ? across : along;
 			cell.box = new Box(x0 + col * (cw + gapX), y0 + rowIdx * (ch + gapY), cw, ch);
+			for (LayoutNode d : cell.flatten()) {
+				d.hierScale = scale;
+			}
 		}
 		for (LayoutNode s : spacers) {
 			s.box = new Box(box.x, box.y, 0, 0);
@@ -266,13 +269,15 @@ final class AlgSnake {
 	// ---- hand-scaled cells (Word's round cr082-step3, s1)
 
 	/**
-	 * Whether a transition between cells draws (a bending process's arrow): the hand-scaled path
-	 * places none, so it's taken only where they draw nothing (Basic Block List).
+	 * Whether a transition between cells draws a shape that isn't a connector: the hand-scaled path
+	 * places none, so it's taken only where they draw nothing or are connectors, routed later
+	 * (Basic Block List; Vertical Bending Process's arrows).
 	 */
 	private static boolean drawsSpacer(List<LayoutNode> spacers) {
 		for (LayoutNode s : spacers) {
 			for (LayoutNode n : s.flatten()) {
-				if (n.shape != null && n.shape.type != null && !n.shape.hideGeom) {
+				// a connector is routed once the cells have their boxes, so it isn't lost
+				if (!"conn".equals(n.algType()) && n.shape != null && n.shape.type != null && !n.shape.hideGeom) {
 					return true;
 				}
 			}
@@ -282,20 +287,70 @@ final class AlgSnake {
 
 	private static boolean handScaled(List<LayoutNode> cells) {
 		for (LayoutNode c : cells) {
-			if (AlgLinear.custScale(c, true) != 1 || AlgLinear.custScale(c, false) != 1) {
+			if (cellScale(c, true) != 1 || cellScale(c, false) != 1) {
 				return true;
 			}
 		}
 		return false;
 	}
 
-	/** Lines of cells at trial scale s: each cell's {along, across} hand-scaled, wrapped greedily. */
+	/**
+	 * A cell's hand scale: its own, else that of the child that fills it (Vertical Bending Process's
+	 * node, sized w and h from its compNode, carries the edit: round cr082-step3, s1-09 to -11).
+	 */
+	static double cellScale(LayoutNode cell, boolean x) {
+		double own = AlgLinear.custScale(cell, x);
+		if (own != 1 || !"composite".equals(cell.algType())) {
+			return own;
+		}
+		for (LayoutNode child : cell.children) {
+			if (fills(cell, child, "w") && fills(cell, child, "h")) {
+				double f = AlgLinear.custScale(child, x);
+				if (f != 1) {
+					return f;
+				}
+			}
+		}
+		return 1;
+	}
+
+	private static boolean fills(LayoutNode cell, LayoutNode child, String type) {
+		for (Constraint c : cell.constraints) {
+			if (type.equals(c.type) && type.equals(c.refType) && child.name.equals(c.forName) && "ch".equals(c.rel)
+					&& c.fact == 1 && c.refForName == null) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Lines of cells at trial scale s: each cell's {w, h} hand-scaled, wrapped greedily; with
+	 * bkpt="bal" (or "fixed") in lines of the length the unscaled grid takes, lineLen, as Word keeps
+	 * Vertical Bending Process's two-and-one with every node 200% tall (s1-10).
+	 */
+	private static List<List<double[]>> flow(LayoutNode node, List<LayoutNode> cells, Metrics m, double s, double alongMax,
+			boolean row, int lineLen) {
+		if (lineLen <= 0) {
+			return flow(cells, m, s, alongMax, row);
+		}
+		List<List<double[]>> lines = new ArrayList<>();
+		for (int i = 0; i < cells.size(); i++) {
+			if (i % lineLen == 0) {
+				lines.add(new ArrayList<>());
+			}
+			LayoutNode c = cells.get(i);
+			lines.get(lines.size() - 1).add(new double[] { m.cellW * s * cellScale(c, true), m.cellH * s * cellScale(c, false) });
+		}
+		return lines;
+	}
+
 	private static List<List<double[]>> flow(List<LayoutNode> cells, Metrics m, double s, double alongMax, boolean row) {
 		List<List<double[]>> lines = new ArrayList<>();
 		List<double[]> line = new ArrayList<>();
 		double used = 0;
 		for (LayoutNode c : cells) {
-			double w = m.cellW * s * AlgLinear.custScale(c, true), h = m.cellH * s * AlgLinear.custScale(c, false);
+			double w = m.cellW * s * cellScale(c, true), h = m.cellH * s * cellScale(c, false);
 			double along = row ? w : h;
 			double next = line.isEmpty() ? along : used + m.along * s + along;
 			if (!line.isEmpty() && next > alongMax + 1e-9) {
@@ -337,8 +392,11 @@ final class AlgSnake {
 	private static void arrangeScaled(LayoutNode node, Box box, List<LayoutNode> cells, List<LayoutNode> spacers,
 			Metrics m, boolean row) {
 		double alongMax = row ? box.w : box.h, acrossMax = row ? box.h : box.w;
+		String bkpt = node.alg.param("bkpt");
+		int[] dims = "bal".equals(bkpt) || "fixed".equals(bkpt) ? chooseDims(node, cells.size(), m, box, row) : null;
+		int lineLen = dims == null ? 0 : row ? dims[0] : dims[1];
 		double scale = AlgLinear.bisect(s -> {
-			List<List<double[]>> lines = flow(cells, m, s, alongMax, row);
+			List<List<double[]>> lines = flow(node, cells, m, s, alongMax, row, lineLen);
 			double across = m.across * s * (lines.size() - 1);
 			for (List<double[]> l : lines) {
 				across += lineAcross(l, row);
@@ -351,7 +409,7 @@ final class AlgSnake {
 		if (!(scale > 0)) {
 			return;
 		}
-		List<List<double[]>> lines = flow(cells, m, scale, alongMax, row);
+		List<List<double[]>> lines = flow(node, cells, m, scale, alongMax, row, lineLen);
 		double gapAlong = m.along * scale, gapAcross = m.across * scale;
 		double gridAlong = 0, gridAcross = gapAcross * (lines.size() - 1);
 		for (List<double[]> l : lines) {
@@ -362,20 +420,35 @@ final class AlgSnake {
 		double x0 = box.x + AlgComposite.alignStart(box.w - gridW, node.alg.param("horzAlign"), "l", "r");
 		double y0 = box.y + AlgComposite.alignStart(box.h - gridH, node.alg.param("vertAlign"), "t", "b");
 		boolean reverseAlternate = "revDir".equals(node.alg.param("contDir"));
+		boolean centreLines = "ctr".equals(node.alg.param("off"));
 		int i = 0;
 		double acrossAt = 0;
 		for (int li = 0; li < lines.size(); li++) {
 			List<double[]> l = lines.get(li);
 			double thick = lineAcross(l, row);
 			double len = lineAlong(l, gapAlong, row);
-			double alongAt = (gridAlong - len) / 2;
 			boolean reversed = reverseAlternate && li % 2 == 1;
+			// off="ctr" centres a line along the grid; otherwise it starts at its own end, a reversed
+			// line from the far end (a short one hugs it, as the unscaled grid's)
+			double alongAt = centreLines ? (gridAlong - len) / 2 : reversed ? gridAlong - len : 0;
 			for (int k = 0; k < l.size(); k++) {
 				double[] c = l.get(reversed ? l.size() - 1 - k : k);
 				LayoutNode cell = cells.get(i + (reversed ? l.size() - 1 - k : k));
 				double cAlong = row ? c[0] : c[1], cAcross = row ? c[1] : c[0];
 				double a = alongAt, b = acrossAt + (thick - cAcross) / 2;
 				cell.box = row ? new Box(x0 + a, y0 + b, c[0], c[1]) : new Box(x0 + b, y0 + a, c[0], c[1]);
+				// a composite cell whose filling child carries the edit keeps its base size, centred on
+				// the slot, the child scaled about that centre to fill it and the cell's other parts
+				// where they sit in it (Vertical Bending Process's connector points: s1-09 to -11)
+				if (AlgLinear.custScale(cell, true) == 1 && AlgLinear.custScale(cell, false) == 1
+						&& (cellScale(cell, true) != 1 || cellScale(cell, false) != 1)) {
+					double bw = m.cellW * scale, bh = m.cellH * scale;
+					Box slot = cell.box;
+					cell.box = new Box(slot.x + (slot.w - bw) / 2, slot.y + (slot.h - bh) / 2, bw, bh);
+				}
+				for (LayoutNode d : cell.flatten()) {
+					d.hierScale = scale;
+				}
 				alongAt += cAlong + gapAlong;
 			}
 			i += l.size();

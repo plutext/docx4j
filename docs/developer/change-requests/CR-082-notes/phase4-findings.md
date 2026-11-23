@@ -1505,3 +1505,61 @@ silent (to-vm 409).
 Stopped here: what's left is at most 1.7 pt on Basic Radial alone, and the port keeps the grid value (within 0.5 pt
 outside the 127/128 cases).
 
+### 13.16 The other open items (2026-11-23)
+
+Jason: "move on to the other open items" (those of §13.10 to §13.13). From the rounds' data in hand, no new round.
+
+- **`custRadScaleInc`** turns the item about the ring's centre by its fraction of half the step between items,
+  then holds it to the frame: Basic Radial c1-10 (−20 %) from 30° to 18°, radius unchanged; c1-09 and Basic Cycle
+  c2-06 (+20 %) by 12° then held at the frame's bottom, x as turned. Half the step, not a fixed 60°: the survey's
+  radials measure the unit directly (Fable's review): 7 spokes (step 51.43°), −25.068 % turned −6.45° and −2.747 %
+  −0.71°, a unit of 25.7°; 5 spokes (step 72°), +184.265 % +66.34°, −199.672 % −71.88°, +10.68 % +3.84°, +1.525 %
+  +0.55°, a unit of 36.0° each time. Ported (`AlgCycle.handEdits`); c2-06 within 0.01 pt, c1-09 and -10 at their
+  control's residue; those survey files much nearer (547408 → 194122, 5774833 → 148379 EMU), the rest their stacked
+  scale and radius edits.
+- **Vertical Bending Process.** Its connectors join `dummyConnPt`s, 1 mm literal squares in each cell: Word scales
+  that 1 mm as the snake was fitted (1.215 pt at 0.4287), which the port kept at 2.835 pt; both unedited arrows
+  were 1.62 pt short and 0.81 pt off in x and y, exactly that. Ported: a literal size inside a snake's cell
+  scales with the snake (`AlgComposite.childBoxes`, `hierScale` set by `AlgSnake`). Its hand-scaled cells: the edit
+  sits on the node filling the cell, which counts as the cell's (`AlgSnake.cellScale`); with `bkpt bal` the lines
+  keep the unscaled grid's length (two and one, as Word keeps with every node 200 % tall) rather than breaking
+  greedily; a line not centred (`off` unset) starts at its own end, a reversed one from the far end; and the cell
+  keeps its base size centred on its slot, the node scaled about that centre and the cell's other parts where they
+  sit in it (the connector points stay: §13.7's `moveWith` mapping isn't applied in a snake's cell). The hand-scaled
+  path no longer skips connector transitions (they're routed after layout, their thickness from the snake's size
+  constraint: a bending process with drawn arrows and a hand-scaled cell should keep them, unmeasured). The gallery's Vertical Bending Process,
+  s1-08 and m4-14 exact; s1-09 to -12 and m4-15 within 1 pt; the survey's three 18565695 / 17548609 / 1819069 →
+  257951 / 52086 / 8962 EMU (two within 1 pt).
+- **Labeled Hierarchy, and every shape directly under a `hierRoot`.** The survey's Labeled Hierarchies carry hand
+  scale on level1Shape and level2Shape, which sit under their `hierRoot` (not in a composite) and weren't scaled.
+  Now measured by their scaled extent and scaled about their centre once placed (`AlgHier.nodeSize`,
+  `placeScaled`). It reaches Horizontal Multi-Level Hierarchy too (its text under `hierRoot`): four of its eight
+  survey files within 1 pt (were all off; -13 is 3.7 pt, the rest further), a survey Horizontal Hierarchy within 1 pt; the three Labeled
+  Hierarchies much nearer (2816358 / 2567289 / 93180393 → 1715920 / 393709 / 5114611), still off. l1-05 (three
+  bands: Word shrinks the bands to the frame) and l1-08 (the band at its composite's left) stay open: making a
+  composite that states no alignment not align (l1-08's reading) put 43 files worse, five exact ones off.
+- **Radial Cycle's ring.** Its `connRout="curve"` transitions, ends `ctr`, are cached as `blockArc`s on the ring's
+  centre: a square 2r + t/2 across, t the connector's stem (0.6 of its h, h being 0.24 of a spoke's width; adj3 = t/D),
+  adj1 and adj2 the source's and destination's angles (329.20 pt in hier5, 307.72 in flat3). Ported
+  (`AlgConnector.ringArc`, `LayoutNode.ring`/`arc`, the arc's adjustments in `presetGeometry`). Radial Cycle with
+  2 and 4 spokes within 1 pt (the gallery's flat3, cr082-radial r3-01, -02, -04); with 3 (hier5, hier8, r3-03)
+  Word's drawing fills neither side of the frame, even counting the arcs, so its size follows something else (its
+  `diam` 170 mm?): open; with 6 (r3-05) 2.7 pt off.
+  Block Cycle, Nondirectional Cycle and Text Cycle now produce all six of their shapes (were three), with no
+  blockArc among them and their errors as before (the per-shape gate counts a new, misplaced shape as it did a
+  missing one).
+- **Radial List.** Its hub is `centerShape`, at the diagram's own point (presenting the first child), which the
+  ring took for a transition: a child at a point that is neither content nor a transition is now the hub.
+  Structure right, sizes still far off (its spokes are wider than tall composites on a 60° arc): open.
+
+| Within 1 pt (exact to the EMU) | §13.13 | Now |
+|---|---|---|
+| The gallery | 110 (78) | 112 (79) |
+| Word's cacheless round | 60 (25) | 67 (25) |
+| `cr082-step3` | 58 (20) | 64 (21) |
+| `cr082-moves` | 44 (5) | 46 (6) |
+| `cr082-radial` | 11 (0) | 14 (0) |
+
+Gated per shape at each step (`movers.py`): against §13.13's state 44 files better, none worse. Tests: `radialHubAndSpokes`
+(`custRadScaleInc`), `ringArcs`, `snakeCellLiteralScales`, `hierarchyHandScaleUnderHierRoot`.
+

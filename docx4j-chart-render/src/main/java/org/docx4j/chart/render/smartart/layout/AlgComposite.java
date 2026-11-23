@@ -84,6 +84,15 @@ final class AlgComposite {
 			boolean hasW = child.values.containsKey("w");
 			boolean hasH = child.values.containsKey("h");
 			double[] preferred = LayoutDriver.preferredSize(child, box.w, box.h);
+			// a literal size inside a snake's cell scales as the snake was fitted (Vertical Bending
+			// Process's 1 mm dummyConnPt, the connectors' ends: 1.215 pt at its 0.4287)
+			if (node.hierScale != 1) {
+				for (LayoutDefinition.Constraint c : child.constraints) {
+					if (LayoutDriver.isSelfSizeConstraint(c) && "none".equals(c.refType) && "none".equals(c.op) && c.hasVal) {
+						preferred["w".equals(c.type) ? 0 : 1] *= node.hierScale;
+					}
+				}
+			}
 			Map<String, Double> v = child.values;
 			double w = size(v, preferred[0], hasW || v.containsKey("w"), "l", "r", "ctrX") + get(v, "wOff");
 			double h = size(v, preferred[1], hasH || v.containsKey("h"), "t", "b", "ctrY") + get(v, "hOff");
@@ -91,10 +100,7 @@ final class AlgComposite {
 			double t = axis(v, h, "t", "b", "ctrY") + get(v, "tOff") + get(v, "ctrYOff");
 			child.box = new Box(box.x + l, box.y + t, w, h);
 			Box before = child.box;
-			// a snake's cell isn't measured scaled yet: its children unscaled (Vertical Bending Process)
-			if (node.parent == null || !"snake".equals(node.parent.algType())) {
-				handScale(child);
-			}
+			handScale(child);
 			if (child.box != before) {
 				scaled.put(child.name, new Box[] { before, child.box });
 			}
@@ -103,8 +109,11 @@ final class AlgComposite {
 		// it (Organization Chart's rootConnector in rootText: the hanging line leaves 0.1 of the
 		// scaled width in); one reaching outside it moves as its top left does, its offset kept
 		// (Hierarchy's background behind its text). Both scale as it does. Two layouts measured.
+		// in a snake's cell the other parts stay where they sit in it (Vertical Bending Process's
+		// connector points, moveWith its node: round cr082-step3 s1-09 to -11)
+		boolean snakeCell = node.parent != null && "snake".equals(node.parent.algType());
 		for (LayoutNode child : node.children) {
-			Box[] t = child.moveWith == null ? null : scaled.get(child.moveWith);
+			Box[] t = child.moveWith == null || snakeCell ? null : scaled.get(child.moveWith);
 			if (t == null || child.box == null || t[0].w <= 0 || t[0].h <= 0) {
 				continue;
 			}

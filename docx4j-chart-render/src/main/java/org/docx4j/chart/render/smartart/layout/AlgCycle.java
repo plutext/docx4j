@@ -127,10 +127,25 @@ final class AlgCycle {
 		}
 	}
 
+	/** A child at a point that is neither content nor a transition (the cycle's own): the hub. */
+	private static List<LayoutNode> ownHub(LayoutNode node) {
+		List<LayoutNode> out = new ArrayList<>();
+		for (LayoutNode c : node.children) {
+			if (!c.point.isContent() && !isTransition(c)) {
+				out.add(c);
+			}
+		}
+		return out.isEmpty() ? null : out;
+	}
+
+	private static boolean isTransition(LayoutNode c) {
+		return c.point.type == DataModel.PointType.SIB_TRANS || c.point.type == DataModel.PointType.PAR_TRANS;
+	}
+
 	/** Transitions (a conn and its label) get a box at the centre: the connector pass re-places them. */
 	private static void placeTransitions(LayoutNode node, double cx, double cy, double fallbackW, double fallbackH) {
 		for (LayoutNode c : node.children) {
-			if (c.point.isContent()) {
+			if (c.point.isContent() || !isTransition(c)) {
 				continue;
 			}
 			double[] size = LayoutDriver.preferredSize(c, fallbackW, fallbackH);
@@ -207,7 +222,8 @@ final class AlgCycle {
 			}
 		}
 		placeCentred(hub, offsetX, offsetY, hubW * item, hubH * item);
-		handEdits(node, box, hub, groups, offsetX, offsetY, r * scale);
+		handEdits(node, box, hub, groups, offsetX, offsetY, r * scale, step);
+		node.ring = new double[] { offsetX, offsetY, r * scale };
 		placeTransitions(node, offsetX, offsetY, itemW * item, itemH * item);
 	}
 
@@ -220,7 +236,15 @@ final class AlgCycle {
 		if (groups.isEmpty()) {
 			return;
 		}
-		List<LayoutNode> hub = "fNode".equals(node.alg.param("ctrShpMap")) ? groups.remove(0) : null;
+		List<LayoutNode> hub = null;
+		if ("fNode".equals(node.alg.param("ctrShpMap"))) {
+			// a hub at the diagram's own point, presenting the first child (Radial List's centerShape),
+			// else the first content point's
+			hub = ownHub(node);
+			if (hub == null) {
+				hub = groups.remove(0);
+			}
+		}
 		int n = groups.size();
 		double cx0 = box.x + box.w / 2;
 		double cy0 = box.y + box.h / 2;
@@ -305,9 +329,17 @@ final class AlgCycle {
 			double hubSize = Math.max(1, naturalHub * scale * 2);
 			placeCentred(hub, hubCx, hubCy, hubSize, hubSize);
 		}
-		handEdits(node, box, hub, groups, -minX * scale + offsetX, -minY * scale + offsetY, r0 * scale);
+		handEdits(node, box, hub, groups, -minX * scale + offsetX, -minY * scale + offsetY, r0 * scale, step);
+		node.ring = new double[] { -minX * scale + offsetX, -minY * scale + offsetY, r0 * scale };
 		placeTransitions(node, cx0, cy0, itemW, itemH);
 	}
+
+	/**
+	 * custRadScaleInc turns an item about the ring's centre by its fraction of half the step between items
+	 * (Basic Radial and Basic Cycle with 3 items, round cr082-step3 c1-09, -10, c2-06: 20% turns 12 degrees; the
+	 * survey's 5- and 7-spoke radials confirm half the step, not a fixed angle).
+	 */
+	static final double INC_UNIT = 0.5;
 
 	private static double fraction(Integer v) {
 		return v == null ? 0 : v / 100000.0;
@@ -321,13 +353,14 @@ final class AlgCycle {
 	 * A ring's hand edits (Word's round cr082-step3, c1 Basic Radial and c2 Basic Cycle): an item's
 	 * custScaleX / Y scales it about its centre and the drawing is centred in the box again, not
 	 * refitted; then an item's custRadScaleRad moves its centre along its radius from the ring's
-	 * centre by that factor, held inside the box, nothing else moving. The hub's custLinFactX / Y and
+	 * centre by that factor and its custRadScaleInc turns it about that centre ({@link #INC_UNIT}),
+	 * held inside the box, nothing else moving. The hub's custLinFactX / Y and
 	 * custLinFactNeighborX / Y alike move it by that fraction of the ring's diameter as laid out,
 	 * held inside the box (Basic Radial, round cr082-radial, r4: 10, 30, 50, -30 % of 2r; the same
 	 * with the spokes' radius or the hub's width edited); a ring item's own moves are ignored.
 	 */
 	private static void handEdits(LayoutNode node, Box box, List<LayoutNode> hub, List<List<LayoutNode>> groups,
-			double cx, double cy, double radius) {
+			double cx, double cy, double radius, double step) {
 		List<List<LayoutNode>> all = new ArrayList<>(groups);
 		if (hub != null) {
 			all.add(hub);
@@ -377,15 +410,19 @@ final class AlgCycle {
 		for (List<LayoutNode> group : groups) {
 			org.docx4j.dml.diagram.CTElemPropSet pr = prSet(group.get(0));
 			Integer rad = pr == null ? null : pr.getCustRadScaleRad();
-			if (rad == null) {
+			Integer inc = pr == null ? null : pr.getCustRadScaleInc();
+			if (rad == null && inc == null) {
 				continue;
 			}
-			double f = rad / 100000.0;
+			double f = rad == null ? 1 : rad / 100000.0;
+			double turn = Math.toRadians(fraction(inc) * step * INC_UNIT);
 			for (LayoutNode item : group) {
 				Box b = item.box;
-				double ix = b.x + b.w / 2, iy = b.y + b.h / 2;
-				double x = Math.max(box.x, Math.min(cx + (ix - cx) * f - b.w / 2, box.x + box.w - b.w));
-				double y = Math.max(box.y, Math.min(cy + (iy - cy) * f - b.h / 2, box.y + box.h - b.h));
+				double ix = b.x + b.w / 2 - cx, iy = b.y + b.h / 2 - cy;
+				double rx = (ix * Math.cos(turn) - iy * Math.sin(turn)) * f;
+				double ry = (ix * Math.sin(turn) + iy * Math.cos(turn)) * f;
+				double x = Math.max(box.x, Math.min(cx + rx - b.w / 2, box.x + box.w - b.w));
+				double y = Math.max(box.y, Math.min(cy + ry - b.h / 2, box.y + box.h - b.h));
 				item.box = new Box(x, y, b.w, b.h);
 			}
 		}

@@ -195,6 +195,28 @@ public class SmartArtAlgorithmsTest {
 		assertTrue(cells.get(1).y > cells.get(0).y + cells.get(0).h);
 	}
 
+	@Test
+	public void snakeCellLiteralScales() throws Exception {
+		// Vertical Bending Process (findings 13.16): a literal size inside a snake's cell (its 1 mm
+		// dummyConnPt) scales as the snake was fitted
+		String cell = "<dgm:layoutNode name=\"comp\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:constrLst>"
+				+ constr("type=\"w\" for=\"ch\" forName=\"node\" refType=\"w\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"node\" refType=\"h\"")
+				+ constr("type=\"l\" for=\"ch\" forName=\"dot\"") + constr("type=\"t\" for=\"ch\" forName=\"dot\"")
+				+ "</dgm:constrLst><dgm:ruleLst/>" + NODE
+				+ "<dgm:layoutNode name=\"dot\"><dgm:alg type=\"sp\"/><dgm:shape type=\"rect\"/><dgm:presOf/><dgm:constrLst>"
+				+ constr("type=\"w\" val=\"1\"") + constr("type=\"h\" val=\"1\"")
+				+ "</dgm:constrLst><dgm:ruleLst/></dgm:layoutNode></dgm:layoutNode>";
+		String layout = snake(cell, "").replace("forName=\"node\" refType=\"w\"/>", "forName=\"comp\" refType=\"w\"/>")
+				.replace("refForName=\"node\"", "refForName=\"comp\"")
+				.replace("type=\"h\" for=\"ch\" forName=\"node\" refType=\"w\" refFor=\"ch\" refForName=\"comp\"",
+						"type=\"h\" for=\"ch\" forName=\"comp\" refType=\"w\" refFor=\"ch\" refForName=\"comp\"");
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(flat(3)), def(layout), 650, 400);
+		SmartArtLayout.Shape node = named(r, "node").get(0), dot = named(r, "dot").get(0);
+		assertEquals(72 / 25.4 * node.w / 650, dot.w, 1e-6);
+		assertEquals(dot.w, dot.h, 1e-9);
+	}
+
 	// ---- cycle
 
 	@Test
@@ -221,6 +243,11 @@ public class SmartArtAlgorithmsTest {
 
 	/** Basic Radial's shape: a hub of the cycle's width, three spokes as wide, sp 0.3 of a spoke apart. */
 	private static SmartArtLayout.Result radial(String presPts) throws Exception {
+		return radial(presPts, false);
+	}
+
+	/** Basic Radial's shape, with arcs: Radial Cycle's curved sibTrans connectors between the spokes. */
+	private static SmartArtLayout.Result radial(String presPts, boolean arcs) throws Exception {
 		String ellipse = "<dgm:alg type=\"tx\"/><dgm:shape type=\"ellipse\"/><dgm:presOf axis=\"self\"/><dgm:constrLst>"
 				+ constr("type=\"h\" refType=\"w\"") + "</dgm:constrLst><dgm:ruleLst/>";
 		String layout = "<dgm:layoutNode name=\"cycle\"><dgm:alg type=\"cycle\"><dgm:param type=\"ctrShpMap\" val=\"fNode\"/>"
@@ -233,8 +260,19 @@ public class SmartArtAlgorithmsTest {
 				+ "<dgm:layoutNode name=\"centerShape\">" + ellipse + "</dgm:layoutNode>"
 				// the spokes in the hub's context, the hub's children
 				+ "<dgm:forEach name=\"spokes\" axis=\"ch\"><dgm:forEach name=\"n\" axis=\"self\" ptType=\"node\">"
-				+ "<dgm:layoutNode name=\"node\">" + ellipse + "</dgm:layoutNode></dgm:forEach></dgm:forEach>"
-				+ "</dgm:forEach></dgm:layoutNode>";
+				+ "<dgm:layoutNode name=\"node\">" + ellipse + "</dgm:layoutNode>"
+				+ (arcs ? "<dgm:forEach name=\"sib\" axis=\"followSib\" ptType=\"sibTrans\" cnt=\"1\">"
+						+ "<dgm:layoutNode name=\"sibTrans\"><dgm:alg type=\"conn\"><dgm:param type=\"connRout\" val=\"curve\"/>"
+						+ "<dgm:param type=\"begPts\" val=\"ctr\"/><dgm:param type=\"endPts\" val=\"ctr\"/>"
+						+ "<dgm:param type=\"begSty\" val=\"noArr\"/><dgm:param type=\"endSty\" val=\"noArr\"/>"
+						+ "<dgm:param type=\"dstNode\" val=\"node\"/></dgm:alg><dgm:shape type=\"conn\"/>"
+						+ "<dgm:presOf axis=\"self\"/><dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode></dgm:forEach>" : "")
+				+ "</dgm:forEach></dgm:forEach></dgm:forEach></dgm:layoutNode>";
+		if (arcs) {
+			layout = layout.replace("</dgm:constrLst><dgm:ruleLst/><dgm:forEach name=\"hub\"",
+					constr("type=\"h\" for=\"ch\" forName=\"sibTrans\" refType=\"w\" refFor=\"ch\" refForName=\"node\" fact=\"0.24\"")
+							+ "</dgm:constrLst><dgm:ruleLst/><dgm:forEach name=\"hub\"");
+		}
 		return SmartArtLayout.layout(dataWith(presPts, node("h", "0"), node("a", "h"), node("b", "h"), node("c", "h")),
 				def(layout), 650, 400);
 	}
@@ -274,6 +312,45 @@ public class SmartArtAlgorithmsTest {
 			assertEquals(attrs, hub.x + 0.3 * 2 * ring, named(moved, "centerShape").get(0).x, 1e-6);
 			assertEquals(top.x, named(moved, "node").get(0).x, 1e-9);
 		}
+		// custRadScaleInc 20% on a spoke: turned about the hub by 0.2 of half the step, 12 degrees (c1-10)
+		SmartArtLayout.Result turned = radial("<dgm:pt modelId=\"pb\" type=\"pres\"><dgm:prSet presAssocID=\"b\" "
+				+ "presName=\"node\" custRadScaleInc=\"-20000\"/><dgm:spPr/></dgm:pt>");
+		SmartArtLayout.Shape b0 = spokes.get(1), b1 = named(turned, "node").get(1);
+		double a0 = Math.atan2(b0.y + b0.h / 2 - hy, b0.x + b0.w / 2 - hx);
+		double a1 = Math.atan2(b1.y + b1.h / 2 - hy, b1.x + b1.w / 2 - hx);
+		assertEquals(-12, Math.toDegrees(a1 - a0), 1e-6);
+	}
+
+	@Test
+	public void ringArcs() throws Exception {
+		// Radial Cycle (findings 13.16): a curved connector between two spokes is a blockArc on the ring's
+		// centre, 2r + t/2 across, t its stem (0.6 of h = 0.24 spoke), from the source's angle to the destination's
+		SmartArtLayout.Result r = radial("", true);
+		SmartArtLayout.Shape hub = named(r, "centerShape").get(0);
+		List<SmartArtLayout.Shape> spokes = named(r, "node"), arcs = named(r, "sibTrans");
+		// the arcs between neighbours (this test data's transition points don't wrap the last to the first)
+		assertTrue(arcs.size() >= 2);
+		double hx = hub.x + hub.w / 2, hy = hub.y + hub.h / 2;
+		SmartArtLayout.Shape s0 = spokes.get(0);
+		double ring = Math.hypot(s0.x + s0.w / 2 - hx, s0.y + s0.h / 2 - hy);
+		for (SmartArtLayout.Shape a : arcs) {
+			assertEquals("blockArc", a.preset);
+			assertEquals(a.w, a.h, 1e-9);
+			assertEquals(hx, a.x + a.w / 2, 1e-6);
+			assertEquals(hy, a.y + a.h / 2, 1e-6);
+			assertEquals(2 * ring + 0.6 * 0.24 * s0.w / 2, a.w, 1e-6);
+			assertEquals(0.6 * 0.24 * s0.w / a.w, a.node.arc[2], 1e-9);
+		}
+		// clockwise from the source's angle to the destination's, DrawingML's degrees (y down): the top
+		// spoke's arc runs from 270 to 30
+		boolean fromTop = false;
+		for (SmartArtLayout.Shape a : arcs) {
+			if (Math.abs(a.node.arc[0] - 270) < 1e-6) {
+				assertEquals(30, a.node.arc[1], 1e-6);
+				fromTop = true;
+			}
+		}
+		assertTrue(fromTop);
 	}
 
 	// ---- pyra
@@ -453,6 +530,21 @@ public class SmartArtAlgorithmsTest {
 		assertEquals(2, drop.path.length);
 		assertEquals(91440, Math.round(drop.w * EMU));
 		assertEquals(drop.w / 2, drop.path[0][0], 1e-9);
+	}
+
+	@Test
+	public void hierarchyHandScaleUnderHierRoot() throws Exception {
+		// Labeled Hierarchy's level1Shape and Horizontal Multi-Level Hierarchy's text (findings 13.16): a
+		// shape directly under its hierRoot is hand-scaled about its centre too
+		String pres = "<dgm:pt modelId=\"pa\" type=\"pres\"><dgm:prSet presAssocID=\"a\" presName=\"node\""
+				+ " custScaleX=\"150000\"/><dgm:spPr/></dgm:pt>";
+		SmartArtLayout.Result r = SmartArtLayout.layout(dataWith(pres, node("a", "0"), node("b", "a"), node("c", "a")),
+				def(hierarchy("")), 650, 400);
+		SmartArtLayout.Shape root = named(r, "node").get(0);
+		List<SmartArtLayout.Shape> kids = named(r, "node2");
+		assertEquals(1.5 * kids.get(0).w, root.w, 1e-6);
+		assertEquals(kids.get(0).h, root.h, 1e-6);
+		assertEquals((kids.get(0).x + kids.get(1).x + kids.get(1).w) / 2, root.x + root.w / 2, 1e-6);
 	}
 
 	@Test

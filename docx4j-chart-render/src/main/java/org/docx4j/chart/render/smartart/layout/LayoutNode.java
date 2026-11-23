@@ -124,6 +124,10 @@ final class LayoutNode {
 	Box box;
 	/** How far a hand move (custLinFact*) shifted this node after layout, {dx, dy}; null for none. */
 	double[] handShift;
+	/** A cycle's ring as placed, {cx, cy, r}; null for other nodes. */
+	double[] ring;
+	/** A curved connector drawn as a blockArc: {adj1, adj2 in degrees, adj3 a fraction}; else null. */
+	double[] arc;
 	/** Whether this node's subtree is laid out (its box final). */
 	boolean placed;
 	/**

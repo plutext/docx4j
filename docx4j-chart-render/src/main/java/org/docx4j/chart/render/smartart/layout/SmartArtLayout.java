@@ -186,6 +186,13 @@ public final class SmartArtLayout {
 		org.docx4j.dml.CTPresetGeometry2D g = new org.docx4j.dml.CTPresetGeometry2D();
 		g.setPrst(type);
 		java.util.Map<Integer, Double> adj = n.shape == null ? null : n.shape.adj;
+		if (n.arc != null) {
+			// a ring's arc: its start and end angles and its thickness, the node's own
+			adj = new java.util.LinkedHashMap<>();
+			adj.put(1, n.arc[0]);
+			adj.put(2, n.arc[1]);
+			adj.put(3, n.arc[2]);
+		}
 		if (adj == null || adj.isEmpty()) {
 			return g;
 		}

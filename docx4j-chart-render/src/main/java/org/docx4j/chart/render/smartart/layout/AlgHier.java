@@ -144,6 +144,10 @@ final class AlgHier {
 		for (Rect r : shape.rects) {
 			if (r.node != null) {
 				r.node.box = new Box(ox + r.x * scale, oy + r.y * scale, r.w * scale, r.h * scale);
+				if (r.node.parent != null && "hierRoot".equals(r.node.parent.algType()) && !isHier(r.node)
+						&& !"composite".equals(r.node.algType()) && !"conn".equals(r.node.algType())) {
+					AlgComposite.handScale(r.node);
+				}
 			}
 		}
 		fitContainers(node);
@@ -431,7 +435,22 @@ final class AlgHier {
 		double x0 = Double.POSITIVE_INFINITY, y0 = Double.POSITIVE_INFINITY;
 		double x1 = Double.NEGATIVE_INFINITY, y1 = Double.NEGATIVE_INFINITY;
 		for (LayoutNode p : parts) {
-			if (!"composite".equals(p.algType()) || !(partW > 0) || !(partH > 0)) {
+			if (!(partW > 0) || !(partH > 0)) {
+				continue;
+			}
+			if (!"composite".equals(p.algType())) {
+				// a shape directly under the hierRoot (Labeled Hierarchy's level1Shape, Horizontal
+				// Hierarchy's text) hand-scaled about its centre
+				double sx = AlgLinear.custScale(p, true), sy = AlgLinear.custScale(p, false);
+				if (p.shape == null || p.shape.type == null || (sx == 1 && sy == 1)) {
+					continue;
+				}
+				handScaled = true;
+				double w = partW * sx, h = partH * sy;
+				x0 = Math.min(x0, (partW - w) / 2);
+				y0 = Math.min(y0, (partH - h) / 2);
+				x1 = Math.max(x1, (partW + w) / 2);
+				y1 = Math.max(y1, (partH + h) / 2);
 				continue;
 			}
 			p.box = new Box(0, 0, partW, partH);
