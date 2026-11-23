@@ -111,6 +111,7 @@ final class AlgLinear {
 		for (LayoutNode child : node.children) {
 			double[] preferred = LayoutDriver.preferredSize(child, horizontal ? 0 : refW, horizontal ? refH : 0);
 			double[] size = bounded(child, preferred, horizontal);
+			size = contentExtent(child, size, horizontal);
 			if (whole) {
 				if (AlgHier.isHier(child) && !child.values.containsKey("w") && !child.values.containsKey("h")) {
 					Box natural = AlgHier.naturalSize(child);
@@ -196,6 +197,65 @@ final class AlgLinear {
 
 	private static boolean fits(Measure m, double along, double across, boolean crossLimited) {
 		return m.total <= along + 1e-9 && (!crossLimited || m.cross <= across + 1e-9);
+	}
+
+	/**
+	 * A composite child sizing its parts from a user variable, whose parts don't depend on its own
+	 * size along the flow, takes their extent along it, not its stated size (Labeled Hierarchy's
+	 * rectComp and spComp: w or h the lin's, the band 1.2 of the tree's level, the spacer userB: round
+	 * cr082-labeled, the bands spaced a band plus a spacer apart from the lin's start): laid out at its
+	 * size and at half of it, the same extent means the parts are their own. Not wider: chevron and
+	 * picture lists' composites, their content as independent, keep their stated size.
+	 */
+	private static double[] contentExtent(LayoutNode child, double[] size, boolean horizontal) {
+		if (!"composite".equals(child.algType()) || child.children.isEmpty() || !(size[0] > 0) || !(size[1] > 0)
+				|| !sizesFromUserVariable(child)) {
+			return size;
+		}
+		List<LayoutNode> nodes = child.flatten();
+		List<java.util.Map<String, Double>> saved = new ArrayList<>();
+		for (LayoutNode n : nodes) {
+			saved.add(new java.util.HashMap<>(n.values));
+		}
+		Box keep = child.box;
+		double a = extentAlong(child, size[0], size[1], horizontal);
+		double b = horizontal ? extentAlong(child, size[0] / 2, size[1], true) : extentAlong(child, size[0], size[1] / 2, false);
+		for (int i = 0; i < nodes.size(); i++) {
+			nodes.get(i).values.clear();
+			nodes.get(i).values.putAll(saved.get(i));
+		}
+		child.box = keep;
+		double along = horizontal ? size[0] : size[1];
+		if (a > 0 && Math.abs(a - b) < 1e-6 && a < along - 1e-6) {
+			return horizontal ? new double[] { a, size[1] } : new double[] { size[0], a };
+		}
+		return size;
+	}
+
+	/** Whether the composite sizes a part from a user variable (userA to userZ), not from itself. */
+	private static boolean sizesFromUserVariable(LayoutNode comp) {
+		for (LayoutDefinition.Constraint c : comp.constraints) {
+			if (("w".equals(c.type) || "h".equals(c.type)) && c.refType != null && c.refType.matches("user[A-Z]")) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static double extentAlong(LayoutNode comp, double w, double h, boolean horizontal) {
+		Box box = new Box(0, 0, w, h);
+		comp.box = box;
+		LayoutDriver.evaluateWithReference(comp, w, h);
+		AlgComposite.childBoxes(comp, box);
+		double lo = Double.POSITIVE_INFINITY, hi = Double.NEGATIVE_INFINITY;
+		for (LayoutNode c : comp.children) {
+			if (c.box == null) {
+				continue;
+			}
+			lo = Math.min(lo, horizontal ? c.box.x : c.box.y);
+			hi = Math.max(hi, horizontal ? c.box.x + c.box.w : c.box.y + c.box.h);
+		}
+		return hi > lo ? hi - lo : 0;
 	}
 
 	/** Whether a child of the run is a hierarchy (hierRoot, hierChild). */

@@ -743,4 +743,34 @@ public class SmartArtAlgorithmsTest {
 		assertEquals(150, n.w, 1e-9);
 		assertEquals(150, n.h, 1e-9);
 	}
+
+	@Test
+	public void linCompositeFromUserVariable() throws Exception {
+		// Horizontal Labeled Hierarchy's bands (findings 13.17): a lin's composite child sizing its part
+		// from a user variable takes the part's extent along the flow, not its stated (the lin's) width
+		String band = "<dgm:layoutNode name=\"band\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:constrLst>"
+				+ constr("type=\"userA\"") + constr("type=\"l\" for=\"ch\" forName=\"node\"")
+				+ constr("type=\"w\" for=\"ch\" forName=\"node\" refType=\"userA\" fact=\"1.2\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"node\" refType=\"h\"") + "</dgm:constrLst><dgm:ruleLst/>"
+				+ NODE + "</dgm:layoutNode>";
+		String layout = "<dgm:layoutNode name=\"flow\"><dgm:alg type=\"lin\"><dgm:param type=\"nodeHorzAlign\" val=\"l\"/>"
+				+ "</dgm:alg><dgm:shape/><dgm:constrLst>" + constr("type=\"userA\" for=\"des\" val=\"50\"")
+				+ constr("type=\"w\" for=\"ch\" forName=\"band\" refType=\"w\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"band\" refType=\"h\"") + "</dgm:constrLst><dgm:ruleLst/>"
+				+ "<dgm:forEach name=\"nodes\" axis=\"ch\" ptType=\"node\">" + band + "</dgm:forEach></dgm:layoutNode>";
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(flat(2)), def(layout), 650, 400);
+		List<SmartArtLayout.Shape> nodes = named(r, "node");
+		// the port takes a user variable's literal as points (no layout gives one a literal and uses it as a
+		// length, so Word's unit for it is unmeasured)
+		double w = 1.2 * 50;
+		assertEquals(w, nodes.get(0).w, 1e-6);
+		// each band as wide as its node, from the lin's start, the second straight after the first
+		assertEquals(0, nodes.get(0).x, 1e-6);
+		assertEquals(w, nodes.get(1).x, 1e-6);
+		// its part sized from the composite's own width instead: it keeps its stated width, the lin's
+		r = SmartArtLayout.layout(data(flat(2)), def(layout.replace("refType=\"userA\" fact=\"1.2\"",
+				"refType=\"w\" fact=\"0.5\"")), 650, 400);
+		nodes = named(r, "node");
+		assertEquals(nodes.get(0).w * 2, nodes.get(1).x - nodes.get(0).x, 1e-6);
+	}
 }

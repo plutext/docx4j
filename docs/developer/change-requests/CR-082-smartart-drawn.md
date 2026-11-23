@@ -370,6 +370,9 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
         Process (a snake cell's literal sizes scale; hand-scaled cells); hand scale on shapes directly under a
         `hierRoot` (Labeled and Horizontal Multi-Level Hierarchy); Radial Cycle's ring arcs; Radial List's hub.
         Within 1 pt: the gallery 112, Word's cacheless round 67 (was 60), cr082-step3 64 of 78.
+      - Word's round `cr082-labeled` (findings §13.17): a `lin`'s composite sizing its parts from a user variable
+        takes their extent along the flow (Labeled Hierarchy's bands); 11 of the round's 18 within 1 pt (was 2),
+        l1-08 exact. The bands' shrink where they don't fit isn't ported.
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.

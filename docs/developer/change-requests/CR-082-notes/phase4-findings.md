@@ -1563,3 +1563,44 @@ Jason: "move on to the other open items" (those of §13.10 to §13.13). From the
 Gated per shape at each step (`movers.py`): against §13.13's state 44 files better, none worse. Tests: `radialHubAndSpokes`
 (`custRadScaleInc`), `ringArcs`, `snakeCellLiteralScales`, `hierarchyHandScaleUnderHierRoot`.
 
+### 13.17 Word's round cr082-labeled: Labeled Hierarchy's bands (2026-11-23)
+
+Jason: "let's look at Labeled Hierarchy with three top nodes, and the horizontal variant's band", then "stage it".
+Two readings were tried first on l1-05 and l1-08 alone and dropped: a composite that states no alignment doesn't
+align (43 files worse), the same only inside a `lin` (14 worse, two exact ones off). Round `cr082-labeled`
+(`build_phase4_labeled_probes.py`): 2 jobs, 18 cacheless diagrams, all silent (to-vm 411). b1: Labeled Hierarchy
+with 3, 4 and 5 top nodes at 650 × 400, 650 × 500 and 500 × 400 pt, two with a deeper first tree, the gallery's
+data; b2: Horizontal Labeled Hierarchy with 2, 3 and 4 top nodes, 3 at two other frames, the gallery's data.
+
+- **The tree is the bands' independent**: its level is 1210/4096 of the width in every two-row probe and 950/4096
+  under the deeper tree, as without bands.
+- **The gap between bands** is 0.2 × the level's height (width, horizontally), always: the spacer's userB (0.4 ×
+  the level) less its hOff (0.2 × userA), never shrunk.
+- **The bands sit from the band lin's start, one after another**: horizontally the second band starts a band plus a
+  gap after the first (343.44 = 294.37 + 49.07 pt), and the whole content (bands and tree) is then centred in the
+  frame (6.09 pt with three top nodes). Each band's composite (rectComp, `w` the lin's) is only as wide as its band:
+  the port centred the band in a 650 pt composite. Explicitly placed children not being aligned was tried too (59
+  worse).
+- **Ported:** a `lin`'s composite child that sizes a part from a user variable (`userA`..`userZ`), and whose parts'
+  extent along the flow doesn't change with its size (laid out at its size and at half), takes that extent along the
+  flow, not its stated size (`AlgLinear.contentExtent`). Without the user-variable gate, Continuous Picture List and
+  the chevron and picture lists, whose composites' content is as independent, went off (14 worse). Within 0.01 pt or
+  exact now: every vertical probe whose bands fit unshrunk (b1-02, -03, -04, -07, -11), b2-02, -03, -05 exact (were
+  off), l1-08 exact; b1-12 within 1 pt; l1-05 nearer (575101 → 176824 EMU). The round 11 of 18 within 1 pt (was 2).
+- **Not ported: the bands' shrink.** Where the bands don't fit, Word shrinks them but not the gaps, and the stack
+  doesn't fill the frame (b1-05: three bands 113.54 where 1.2 × the level is 153.61, the stack 391.82 of 400; b1-08:
+  four 76.06, 381.04). Empirically band ≈ (H − c × nb × L) / (nb − 0.2), c 0.214 for three bands and 0.218 for four,
+  which no structure derived from the layout reproduces; b1-05, -06, -08, -09, -10, b2-04, -06 stay off.
+
+Gated per shape against §13.16's state: 18 files better, Spiral Picture worse by 0.34 pt on eight shapes already 100
+pt or more out. The gate's reach (Fable's review): in the gallery, Labeled and Horizontal Labeled Hierarchy's rectComp
+and spComp, Spiral Picture's dot composites (sized from userD) and Vertical Circle List's (from userI, unmoved: their
+extent changes with size); in the survey, the three Labeled Hierarchies. Requiring the lin to state the composite's
+size as its own (rectComp's w or h) would leave Spiral Picture alone but also the spacers (spComp, given no size),
+and lost every band case (16 worse): kept as is, Spiral Picture the soft counterexample. The bands' tree was also
+checked against the lin's 0.98 H box and the frame as the shrink's limit: neither holds (b1-07's unshrunk stack
+exceeds the box and is kept; the shrunk stacks fill the frame to within 1 pt in two cases and leave 8 to 19 pt in
+four). A sweep of the frame for four top nodes would show whether the shortfall is a staircase. Test:
+`linCompositeFromUserVariable` (and a part sized from the composite's own width keeping the stated size; the port
+takes a user variable's literal as points, which no layout measures).
+
