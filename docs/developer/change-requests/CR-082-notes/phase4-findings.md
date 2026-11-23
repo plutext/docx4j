@@ -1834,3 +1834,24 @@ generated assistants included (Word kept all 12 asst points and added its own pr
 - All 23 exact (were 20); nothing else moved (the per-shape gate). Tests: `orgChartLeftHangingByTheColumnsExtent`,
   `orgChartBothInRows`.
 
+### 13.26 Word's round cr082-orgchart2: the two Organization Chart cases §13.25 left open (2026-11-23)
+
+Jason: "check against Word: Right Hanging, when a report's own reports stick out to the left. A group of three or more
+assistants where the second one has the deeper subtree". Round `cr082-orgchart2` (`build_phase4_orgchart2_probes.py`),
+on his standing word for CR-082 rounds: 2 jobs, 20 cacheless Organization Charts, all silent (Word
+16.0.20326.20318). q2-hang edits hierBranch in place on the gallery's hier5 and hier8 and, new, on Word's own save of
+cr082-orgchart's four-level tree (o3-shape's first diagram), whose cache Word wrote again byte for byte once removed.
+
+- **All 20 exact, with no change**: the rules of §13.25 hold where the two used to be indistinguishable.
+- **Assistants go in rows.** q1-assist-01 (Assistant 2, on the right, with two reports of its own): Assistant 3 starts
+  sp below Aide 2 (280.43 pt, Aide 2 to 259.71), not below Assistant 1 (119.57), which a column rule would give. The
+  other seven (the second with a report's report, with three reports among four assistants; the first and the second
+  both with reports; the first alone with reports, where the rules agree; no other report; five assistants; four
+  beside three reports) agree.
+- **Right Hanging aligns the column's whole extent too.** q2-hang-02 (four levels, Root Right Hanging): Level 2's
+  Standard reports span 207.78 to 472.12 pt and overhang Level 2 (280.14) on the left; the column's left edge is
+  0.25 w in from Root's (177.88 + 0.25 × 119.61). In q2-hang-07 (hier8, Branch A Root Right Hanging over Branch A
+  Child's five reports) the column's left edge is again 0.25 w in from the root's (26.72 pt), and the root goes to the
+  frame's left edge. Also exact: a Left Hanging, a Both and a Right Hanging report under a Right Hanging root, a Left
+  Hanging root over the same tree, hier8's root at Left Hanging and at Right Hanging over a Left Hanging and a Both
+  report, and hier5's root at Right Hanging over one or two Left Hanging reports.
