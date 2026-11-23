@@ -1760,3 +1760,29 @@ no new round.
 - Next: Hierarchy List's hand edits (the survey's: custScaleX/Y on rootText and childText, up to 11 times wide;
   custLinFactNeighborX/Y on both), a Word round.
 
+### 13.23 Word's round cr082-hlist: Hierarchy List's hand edits (2026-11-23)
+
+The survey's Hierarchy Lists are hand-edited (§13.22). Round `cr082-hlist` (`build_phase4_hlist_probes.py`), run on
+Jason's standing word for CR-082 rounds ("run whatever word probes you need without asking me for permission",
+confirmed to the VM 21:36): 3 jobs, 27 cacheless Hierarchy Lists, all silent (to-vm 423, Word 16.0.20326.20318).
+
+- **The control, unedited trees and frames** (h1-01; h3: two roots of two, one of one and of six, three of 1, 2 and 3; 900 × 300 and
+  400 × 650) and **rootText's own edits** (custScaleX/Y 150 %, 300 % / 85 %; custLinFactNeighborX 30 %, -23.83 %,
+  NeighborY 30 %) were already exact with §13.22: 13 of 27 before any port.
+- **A childText's hand scale is its size in the column.** custScaleX 150 % (h1-05) draws Node Two 1.5 times wide with
+  its left edge where the column starts (chAlign l), and the tree is fitted again and centred on the wider column
+  (the root 33.64 pt further left, half the extra width); custScaleY 150 % (h1-07) or 50 % (h1-08) packs the column at
+  the scaled height, sibSp apart, and refits (1.5 times: the scale from 1060 to 960/4096). Unlike a hierarchy node's
+  hand scale (about its centre, §13.7), the item is measured scaled. Ported: `AlgHier.measureItem` takes the item's
+  custScaleX/Y.
+- **A childText's hand move moves it alone, after the fit.** custLinFactNeighborX ±30 % moves Node Two by 0.3 of its
+  width (40.37 pt), NeighborY 30 % by 0.3 of its height; nothing else moves or refits, and its connector follows
+  (bent back past the root's connector line where it goes left, h2-05). Scaled and moved (h2-09: 150 %, NeighborX
+  50 %), it moves by half its unscaled width, the drawing centred on the scaled column. That is
+  `AlgComposite.handMoves`' rule for a composite's, a snake's and a hierRoot's children; a hierChild's plain-shape
+  items now take it too. Its hold inside the frame (by the scaled box) is cr082-moves m1's rule for a composite's
+  children, not measured here (h2-09's moved edge is 140 pt inside).
+- All 27 exact (were 13); the survey's 9 Hierarchy Lists exact (were shapes short or off: custScaleX up to 11.2
+  times, custLinFactNeighborX/Y on root and children). Nothing else moved (the per-shape gate). The survey 61 exact,
+  78 within 1 pt of 158 (were 52 and 69). Test: `hierarchyListHandEdits`.
+

@@ -145,11 +145,12 @@ final class AlgComposite {
 	/**
 	 * The algorithms whose children a hand move moves by their own size: a composite's, a snake's
 	 * (Basic Block List, round cr082-moves, m4: held at the frame's right edge too), a hierRoot's
-	 * (Horizontal Hierarchy's text, m3). A cycle's children don't move (Basic Cycle, m4); a lin's
+	 * (Horizontal Hierarchy's text, m3), a hierChild's that are plain shapes (Hierarchy List's
+	 * childText, round cr082-hlist, h2). A cycle's children don't move (Basic Cycle, m4); a lin's
 	 * have their own rule.
 	 */
 	private static final java.util.Set<String> MOVED_BY_OWN_SIZE = new java.util.HashSet<>(
-			java.util.Arrays.asList("composite", "snake", "hierRoot"));
+			java.util.Arrays.asList("composite", "snake", "hierRoot", "hierChild"));
 
 	/**
 	 * custLinFactX / Y and custLinFactNeighborX / Y on a composite's or a snake's children

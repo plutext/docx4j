@@ -383,6 +383,9 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
         items; an outermost hierarchy's scale on Word's bisection grid; a node's extent what its composite draws.
         Hierarchy, Organization Chart and the horizontal hierarchies exact wherever their boxes were right; exact:
         the gallery 91 (was 79), the survey 52 (was 25), cr082-step3 50 of 78 (was 22), cr082-moves 41 of 50 (was 6).
+      - Word's round `cr082-hlist` (findings §13.23): a Hierarchy List child's hand scale is its size in the column,
+        its hand move moves it alone after the fit; the round's 27 and the survey's 9 Hierarchy Lists exact; the survey
+        61 exact, 78 within 1 pt (were 52, 69).
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.

@@ -824,13 +824,11 @@ public class SmartArtAlgorithmsTest {
 		}
 	}
 
-	@Test
-	public void hierarchyListColumnOfShapes() throws Exception {
-		// Hierarchy List (findings 13.22): a hierChild column holding its items as plain shapes, not
-		// hierRoots, hangs them below the root, alignOff of its width in, sp below it, sibSp apart
+	/** Hierarchy List's shape: a root over a column of childText shapes (its hierChild's items). */
+	private static String hierarchyList() {
 		String text = "<dgm:alg type=\"tx\"/><dgm:shape type=\"roundRect\"/><dgm:presOf axis=\"self\"/><dgm:constrLst/>"
 				+ "<dgm:ruleLst/>";
-		String layout = "<dgm:layoutNode name=\"diagram\"><dgm:alg type=\"hierChild\"><dgm:param type=\"linDir\" val=\"fromL\"/>"
+		return "<dgm:layoutNode name=\"diagram\"><dgm:alg type=\"hierChild\"><dgm:param type=\"linDir\" val=\"fromL\"/>"
 				+ "</dgm:alg><dgm:shape/><dgm:presOf/><dgm:constrLst>"
 				+ constr("type=\"w\" for=\"des\" forName=\"rootComposite\" refType=\"w\"")
 				+ constr("type=\"h\" for=\"des\" forName=\"rootComposite\" refType=\"w\" fact=\"0.5\"")
@@ -850,6 +848,13 @@ public class SmartArtAlgorithmsTest {
 				+ "<dgm:param type=\"linDir\" val=\"fromT\"/></dgm:alg><dgm:shape/><dgm:presOf/><dgm:constrLst/><dgm:ruleLst/>"
 				+ "<dgm:forEach name=\"kids\" axis=\"ch\" ptType=\"node\"><dgm:layoutNode name=\"childText\">" + text
 				+ "</dgm:layoutNode></dgm:forEach></dgm:layoutNode></dgm:layoutNode></dgm:forEach></dgm:layoutNode>";
+	}
+
+	@Test
+	public void hierarchyListColumnOfShapes() throws Exception {
+		// Hierarchy List (findings 13.22): a hierChild column holding its items as plain shapes, not
+		// hierRoots, hangs them below the root, alignOff of its width in, sp below it, sibSp apart
+		String layout = hierarchyList();
 		SmartArtLayout.Result r = SmartArtLayout.layout(data(node("a", "0"), node("b", "a"), node("c", "a"), node("d", "a")),
 				def(layout), 650, 400);
 		SmartArtLayout.Shape root = named(r, "rootText").get(0);
@@ -868,6 +873,38 @@ public class SmartArtAlgorithmsTest {
 		double scale = AlgLinear.gridScale(400 / (325 + 3 * (81.25 + 325)));
 		assertEquals(650 * scale, root.w, 1e-6);
 		assertEquals((400 - (kids.get(2).y + kids.get(2).h - root.y)) / 2, root.y, 1e-6);
+	}
+
+	@Test
+	public void hierarchyListHandEdits() throws Exception {
+		// Hierarchy List (findings 13.23, round cr082-hlist): a childText hand-scaled is measured at its
+		// scaled size, the column packing and left-aligning it so (h1); one moved goes by the fraction of
+		// its own unscaled width after the fit, nothing refitted (h2-09)
+		String[][] tree = { node("a", "0"), node("b", "a"), node("c", "a"), node("d", "a") };
+		SmartArtLayout.Result plain = SmartArtLayout.layout(data(tree), def(hierarchyList()), 650, 400);
+		SmartArtLayout.Shape k0 = named(plain, "childText").get(0);
+		String tall = "<dgm:pt modelId=\"pb\" type=\"pres\"><dgm:prSet presAssocID=\"b\" presName=\"childText\" "
+				+ "custScaleY=\"150000\"/><dgm:spPr/></dgm:pt>";
+		SmartArtLayout.Result r = SmartArtLayout.layout(dataWith(tall, tree), def(hierarchyList()), 650, 400);
+		SmartArtLayout.Shape root = named(r, "rootText").get(0);
+		List<SmartArtLayout.Shape> kids = named(r, "childText");
+		double h = root.h, gap = 0.25 * h;
+		assertEquals(1.5 * h, kids.get(0).h, 1e-6);
+		assertEquals(kids.get(0).y + 1.5 * h + gap, kids.get(1).y, 1e-6);
+		// the taller column fitted again: a smaller scale
+		assertTrue(root.w < named(plain, "rootText").get(0).w - 1);
+		String wideMoved = "<dgm:pt modelId=\"pb\" type=\"pres\"><dgm:prSet presAssocID=\"b\" presName=\"childText\" "
+				+ "custScaleX=\"150000\" custLinFactNeighborX=\"50000\"/><dgm:spPr/></dgm:pt>";
+		r = SmartArtLayout.layout(dataWith(wideMoved, tree), def(hierarchyList()), 650, 400);
+		root = named(r, "rootText").get(0);
+		kids = named(r, "childText");
+		// the width the fit saw (the column's widest, 1.5 of 0.8), the left edge where the column
+		// starts, then the move by half its unscaled width
+		assertEquals(1.5 * k0.w, kids.get(0).w, 1e-6);
+		assertEquals(kids.get(1).x + 0.5 * k0.w, kids.get(0).x, 1e-6);
+		assertEquals(root.x + 0.2 * root.w, kids.get(1).x, 1e-6);
+		// the drawing centred on the scaled column, not the moved one
+		assertEquals(650 - (kids.get(1).x + 1.5 * k0.w), root.x, 1e-6);
 	}
 
 	@Test

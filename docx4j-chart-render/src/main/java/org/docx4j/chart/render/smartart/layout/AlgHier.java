@@ -179,12 +179,16 @@ final class AlgHier {
 		return out;
 	}
 
-	/** An item measured: a hierRoot's tree, or a shape at the size its constraints give it. */
+	/**
+	 * An item measured: a hierRoot's tree, or a shape at the size its constraints give it, hand
+	 * scale applied (Hierarchy List's childText: the column packs and aligns it at its scaled size,
+	 * its left edge kept, round cr082-hlist h1).
+	 */
 	private static HierShape measureItem(LayoutNode item) {
 		if ("hierRoot".equals(item.algType())) {
 			return measureRoot(item);
 		}
-		double w = value(item, "w"), h = value(item, "h");
+		double w = value(item, "w") * AlgLinear.custScale(item, true), h = value(item, "h") * AlgLinear.custScale(item, false);
 		List<Rect> rects = new ArrayList<>();
 		rects.add(new Rect(item, 0, 0, w, h));
 		return new HierShape(rects, new Box(0, 0, w, h));
