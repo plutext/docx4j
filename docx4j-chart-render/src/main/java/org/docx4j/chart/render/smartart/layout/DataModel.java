@@ -59,6 +59,8 @@ final class DataModel {
 		final Map<String, Map<String, String>> varsByName = new HashMap<>();
 		/** The presentation point's properties (its hand edits), by layout node name. */
 		final Map<String, org.docx4j.dml.diagram.CTElemPropSet> presByName = new HashMap<>();
+		/** The presentation point itself (its modelId, its spPr: Word's cache of the shape), by layout node name. */
+		final Map<String, CTPt> presPtByName = new HashMap<>();
 
 		Point(String id, PointType type, CTPt source) {
 			this.id = id;
@@ -187,6 +189,7 @@ final class DataModel {
 			return;
 		}
 		data.presByName.put(pres.getPrSet().getPresName(), pres.getPrSet());
+		data.presPtByName.put(pres.getPrSet().getPresName(), pres);
 		if (pres.getPrSet().getPresLayoutVars() == null) {
 			return;
 		}

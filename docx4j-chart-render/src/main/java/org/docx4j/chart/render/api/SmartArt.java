@@ -21,6 +21,9 @@ package org.docx4j.chart.render.api;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 
+import org.docx4j.chart.render.smartart.layout.AllowedLayouts;
+import org.docx4j.chart.render.smartart.layout.SmartArtDrawing;
+import org.docx4j.chart.render.smartart.layout.SmartArtLayout;
 import org.docx4j.model.chart.ChartFonts;
 import org.docx4j.model.color.ThemeColors;
 import org.docx4j.model.diagram.DiagramRef;
@@ -31,9 +34,11 @@ import org.slf4j.LoggerFactory;
 
 /**
  * A SmartArt diagram drawn for an output, as each of docx4j's outputs draws it (CR-082): from its drawing cache where
- * it has one ({@link ShapeRenderer#drawDiagram}, its text included); else its data model's text as a list in its
- * extent ({@link ShapeRenderer#drawDiagramList}, D1), reported; else nothing, reported. The PDF (both routes) and the
- * HTML output (through {@code ShapeSvgDrawer}) call this, so that a diagram is drawn, and its gaps reported, alike.
+ * it has one ({@link ShapeRenderer#drawDiagram}, its text included); else laid out from its own layout definition by
+ * the layout engine, where its layout is one the engine reproduces (phase 4, D1, D8), and drawn as that cache; else
+ * its data model's text as a list in its extent ({@link ShapeRenderer#drawDiagramList}, D1), reported; else nothing,
+ * reported. The PDF (both routes) and the HTML output (through {@code ShapeSvgDrawer}) call this, so that a diagram is
+ * drawn, and its gaps reported, alike.
  *
  * @since 17.3.7 (CR-082 phase 3: from docx4j-export-fo's FOShapes, phases 1 and 2)
  */
@@ -42,10 +47,17 @@ public final class SmartArt {
 	private static final Logger log = LoggerFactory.getLogger(SmartArt.class);
 
 	/**
-	 * A SmartArt diagram not drawn, as Word would draw it, for want of a layout engine: one with no cache, or a cache its
-	 * data names and the package doesn't hold (CR-082 D9; phase 4 lays it out)
+	 * A SmartArt diagram not drawn as Word would draw it, for want of a layout engine: one with no cache, or a cache its
+	 * data names and the package doesn't hold, whose layout the engine doesn't reproduce (CR-082 D9; phase 4 lays out
+	 * the rest), drawn as its text, a list
 	 */
 	public static final String NO_ENGINE = "render.smartart.no_engine";
+
+	/**
+	 * A SmartArt diagram with no cache laid out by the layout engine, as Word lays it out at open (CR-082 phase 4): not a
+	 * gap, logged at info
+	 */
+	public static final String LAID_OUT = "render.smartart.laid_out";
 
 	/** A SmartArt diagram whose data part isn't there, or whose cache can't be read: a broken package, not drawn */
 	public static final String BROKEN = "render.smartart.broken";
@@ -72,8 +84,23 @@ public final class SmartArt {
 		if (drawing == null) {
 			String missing = ref.getMissing();
 			if (DiagramRef.NO_CACHE.equals(missing) || DiagramRef.CACHE_MISSING.equals(missing)) {
-				// D1: its data model's text, as a list in its extent, until a layout engine draws it (phase 4); reported
-				// once, with what became of it
+				// D1: laid out by its layout definition where the engine reproduces its layout (phase 4)
+				String notLaidOut;
+				try {
+					Object laid = layOut(ref, theme, host, cx, cy);
+					if (laid instanceof ShapeRenderer.Drawn) {
+						ShapeRenderer.Drawn drawn = (ShapeRenderer.Drawn) laid;
+						log.info(LAID_OUT + ": a SmartArt diagram with no drawing cache (" + missing + ")" + in
+								+ ", laid out from its layout definition (CR-082 phase 4)");
+						for (String code : drawn.getProblems()) log.warn(code + ": a SmartArt diagram laid out" + in + " (CR-082 D9)");
+						return drawn;
+					}
+					notLaidOut = laid == null ? "nothing drawn" : (String) laid;
+				} catch (RuntimeException e) {
+					log.debug("The layout engine failed", e);
+					notLaidOut = "the layout engine failed: " + e;
+				}
+				// else its data model's text, as a list in its extent; reported once, with what became of it and why
 				ShapeRenderer.Drawn list = null;
 				RuntimeException failed = null;
 				try {
@@ -84,7 +111,8 @@ public final class SmartArt {
 				}
 				String what = failed != null ? "its extent left empty, its text not drawn as a list: " + failed
 						: list == null || list.isEmpty() ? "its extent left empty (no text)" : "its text drawn as a list in its extent";
-				String message = NO_ENGINE + ": a SmartArt diagram with no drawing cache (" + missing + ")" + in + ", " + what + " (CR-082 D1, D9)";
+				String message = NO_ENGINE + ": a SmartArt diagram with no drawing cache (" + missing + ")" + in + ", " + what + "; not laid out: "
+						+ notLaidOut + " (CR-082 D1, D9)";
 				if (failed != null) log.warn(message, failed);
 				else log.warn(message);
 				if (list != null) for (String code : list.getProblems()) log.warn(code + ": a SmartArt diagram's list" + in + " (CR-082 D9)");
@@ -103,6 +131,30 @@ public final class SmartArt {
 			log.warn("render.shape.bad_geometry: a SmartArt diagram couldn't be drawn" + in + ": " + e, e);
 			return null;
 		}
+	}
+
+	/**
+	 * A diagram with no cache laid out by the engine (CR-082 phase 4): its layout definition run on its data, the shapes
+	 * painted from its quick style and colours ({@code SmartArtDrawing}), and drawn as a cache is. The drawing, or why
+	 * the engine didn't lay it out (a String).
+	 */
+	private static Object layOut(DiagramRef ref, ThemeColors theme, Part host, long cx, long cy) {
+		org.docx4j.dml.diagram.CTDataModel data = ref.getDataPart() == null ? null : ref.getDataPart().getJaxbElement();
+		if (data == null) return "no data model";
+		org.docx4j.openpackaging.parts.DrawingML.DiagramLayoutPart lp = ref.getLayoutPart();
+		org.docx4j.dml.diagram.CTDiagramDefinition def = lp == null ? null : lp.getJaxbElement();
+		if (def == null) return "no layout definition";
+		if (!AllowedLayouts.allows(def.getUniqueId())) return "its layout (" + def.getUniqueId() + ") isn't one the engine reproduces";
+		ChartFonts fonts = ChartFonts.of(host);
+		SmartArtLayout.Result r = SmartArtLayout.layout(data, def, cx / 12700.0, cy / 12700.0, DiagramTextMeasure.of(fonts, theme));
+		if (r.declined != null) return "the engine declined it (" + r.declined + ")";
+		if (r.shapes.isEmpty()) return "the engine laid out no shapes";
+		org.docx4j.openpackaging.parts.DrawingML.DiagramStylePart sp = ref.getStylePart();
+		org.docx4j.openpackaging.parts.DrawingML.DiagramColorsPart cp = ref.getColorsPart();
+		org.docx4j.dml.diagram2008.CTDrawing drawing = SmartArtDrawing.of(r, new SmartArtDrawing.Styles(sp == null ? null : sp.getJaxbElement(),
+				cp == null ? null : cp.getJaxbElement(), theme));
+		// no picture: a layout's picture placeholders draw as their shapes
+		return ShapeRenderer.drawDiagram(drawing, fonts, theme, cx, cy, relId -> null);
 	}
 
 	/** A picture fill's picture, by a relationship of the drawing part; null where ImageIO can't read it */

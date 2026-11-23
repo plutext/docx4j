@@ -1,7 +1,7 @@
 # CR-082: SmartArt drawn - from its drawing cache (`dsp:drawing`), and by its own layout definition where there is none
 
 Status: PROPOSED 2026-11-09. Drafted on Jason's request (the four CRs of 2026-11-09; see CR-080's Status). Phase
-0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); phase 2 done 2026-11-18 (below); phase 3 done 2026-11-18 (below); phase 4's measurement done 2026-11-18 with Word's round on the cacheless sample, and Jason's go/no-go: option B, a spike first; the spike done 2026-11-18 with Word's rounds cr082-lin and cr082-handedits, and the port of B started (below); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
+0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); phase 2 done 2026-11-18 (below); phase 3 done 2026-11-18 (below); phase 4's measurement done 2026-11-18 with Word's round on the cacheless sample, and Jason's go/no-go: option B, a spike first; the spike done 2026-11-18 with Word's rounds cr082-lin and cr082-handedits, and the port of B started (below); the rest of B done 2026-11-24, the engine wired in for 75 layouts (findings §13.29); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
 c0a66b610, Apache POI trunk ae62bb5116 and docxide-pdf 9508da2, and the specifications in §12. Revised 2026-11-09
 (Jason: "add a rendering phase to the CRs where appropriate: WordArt or SmartArt we can't output is a gap"):
 - phase 4 draws a diagram that has no cache by running its own layout definition (D1, D8);
@@ -400,6 +400,14 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
         65 as if unscaled, then scaled; custom text is inset by its own size; a grown row's height is scaled once; a
         row 0.04 pt past its frame doesn't fit. The round's 9 of 14 exact (were 2); 0 worse; the survey 68 exact, 89
         within 1 pt (were 67, 87). Text too large for its scaled row (4 probes) and list1's s82-06e942e40c-02 open.
+      - The rest of B (findings §13.29): the engine's layout written as the `dsp:drawing` Word would cache
+        (`SmartArtDrawing`), painted by the quick style, colours and theme as Word paints (the gallery's matched shapes
+        1,776 of 1,778, the survey's 1,853 of 1,934, every round's), in Word's z-order (every diagram whose boxes are Word's); a text
+        carrier's box only where it is a `tx` node (Organization Chart's text 33 pt, was 14); the text box's turn. Wired
+        into `SmartArt.draw`: a diagram with no cache on one of 75 layouts (every gallery and round instance within 1 pt)
+        is laid out and drawn (`render.smartart.laid_out`), else its text is a list, `render.smartart.no_engine` saying why; of
+        the survey's 157 cacheless diagrams, 97 drawn, 73 of them within 1 pt. Open: D4's stale-cache check, the corpus
+        gate.
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.

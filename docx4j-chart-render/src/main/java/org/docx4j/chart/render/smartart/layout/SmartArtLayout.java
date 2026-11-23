@@ -70,7 +70,8 @@ public final class SmartArtLayout {
 		/** The presented text, paragraphs joined by newlines. */
 		public String text;
 		/**
-		 * Where the text is laid out (dsp:txXfrm): x, y, w, h, the text rectangle of the geometry
+		 * Where the text is laid out (dsp:txXfrm): x, y, w, h and its own turn (degrees: the opposite of
+		 * the shape's quarter turns where the text is kept upright), the text rectangle of the geometry
 		 * that holds the text over its box: the shape's own, or a folded text carrier's.
 		 */
 		public double[] textBox;
@@ -141,7 +142,7 @@ public final class SmartArtLayout {
 	static double[] textBox(Shape s) {
 		org.docx4j.dml.CTPresetGeometry2D prst = presetGeometry(s.node, s.preset);
 		if (prst == null || !(s.w > 0) || !(s.h > 0)) {
-			return new double[] { s.x, s.y, s.w, s.h };
+			return new double[] { s.x, s.y, s.w, s.h, 0 };
 		}
 		java.awt.geom.Rectangle2D.Double r = org.docx4j.model.shapes.ShapeGeometry
 				.outlines(prst, Math.round(s.w * 12700), Math.round(s.h * 12700)).getTextRectangle();
@@ -151,8 +152,15 @@ public final class SmartArtLayout {
 		long quarters = Math.round(s.rot / 90);
 		String autoTxRot = s.node.alg.param("autoTxRot") == null ? "upr" : s.node.alg.param("autoTxRot");
 		boolean upright = "upr".equals(autoTxRot) || ("grav".equals(autoTxRot) && Math.floorMod(quarters, 4) == 2);
-		// either way the text rectangle's centre turns with the shape; upright text also swaps its sides
+		// either way the text rectangle's centre turns with the shape; upright text also swaps its sides, and is
+		// turned back by the opposite quarter turns (Word's txXfrm rot: 90 on a shape at 270, Horizontal Bullet List 6)
+		double textRot = 0;
 		if (Math.abs(s.rot - quarters * 90) < 1e-6 && quarters % 4 != 0) {
+			if (upright) {
+				// held to [-180, 180): -90 on a shape at 90 (Vertical Block List), -180 at 180 (Inverted Pyramid),
+				// 90 at 270 (Horizontal Bullet List 6)
+				textRot = Math.floorMod(-quarters * 90 + 180, 360) - 180;
+			}
 			double cx = s.x + s.w / 2, cy = s.y + s.h / 2;
 			double dx = x + w / 2 - cx, dy = y + h / 2 - cy;
 			double rad = Math.toRadians(quarters * 90);
@@ -165,7 +173,20 @@ public final class SmartArtLayout {
 			x = cx + ndx - w / 2;
 			y = cy + ndy - h / 2;
 		}
-		return new double[] { x, y, w, h };
+		return new double[] { x, y, w, h, textRot };
+	}
+
+	/**
+	 * A carrier's text box in the shape that draws it: its turn plus the carrier's own turn relative to
+	 * the shape, in [0, 360) (Descending Block List's carrier at -90 under grav: Word's txXfrm rot 270).
+	 */
+	static double[] turnedBy(double[] textBox, double rot) {
+		double[] out = java.util.Arrays.copyOf(textBox, 5);
+		double r = ((rot % 360) + 360) % 360;
+		if (Math.abs(r) > 1e-9 && Math.abs(r - 360) > 1e-9) {
+			out[4] = textBox.length > 4 ? textBox[4] + r : r;
+		}
+		return out;
 	}
 
 	/** Angle adjustments whose default (0) doesn't show them to be angles, and the rest, by name. */
@@ -176,7 +197,7 @@ public final class SmartArtLayout {
 			"leftRightCircularArrow.adj3", "leftRightCircularArrow.adj4", "mathNotEqual.adj2"));
 
 	/** The preset with the layout's adjustments, a layout's idx n being the preset's nth. */
-	private static org.docx4j.dml.CTPresetGeometry2D presetGeometry(LayoutNode n, String preset) {
+	static org.docx4j.dml.CTPresetGeometry2D presetGeometry(LayoutNode n, String preset) {
 		org.docx4j.dml.STShapeType type;
 		try {
 			type = org.docx4j.dml.STShapeType.fromValue(preset);
@@ -435,7 +456,7 @@ public final class SmartArtLayout {
 				continue;
 			}
 			target.text = c.text;
-			target.textBox = c.textBox;
+			target.textBox = turnedBy(c.textBox, c.rot - target.rot);
 			target.folded = true;
 			target.points = c.points;
 			target.paramsNode = c.node;
@@ -452,8 +473,10 @@ public final class SmartArtLayout {
 				Shape s = shape(n, merge.extraByTarget.get(n.name));
 				if (s != null) {
 					LayoutNode carrier = merge.carrierByTarget.get(n.name);
-					Shape from = carrier == null ? null : shape(carrier, null);
-					s.textBox = textBox(from != null ? from : s);
+					// the carrier's box holds the text only where it is a text node: Organization Chart's
+					// rootConnector (an sp, a fifth of rootText's width) leaves the text in rootText's box
+					Shape from = carrier == null || !"tx".equals(carrier.algType()) ? null : shape(carrier, null);
+					s.textBox = from != null ? turnedBy(textBox(from), from.rot - s.rot) : textBox(s);
 					// the carrier sizes the text where it is a tx node (engine-to-result.ts)
 					if (carrier != null && "tx".equals(carrier.algType())) {
 						s.textNode = carrier;

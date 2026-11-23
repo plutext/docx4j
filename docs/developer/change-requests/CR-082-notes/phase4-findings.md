@@ -1951,3 +1951,105 @@ his standing word for CR-082 rounds: 2 jobs, 14 cacheless Vertical Bullet Lists 
   falls to the floor. Down to 23 the rows' bars (childText) spill above the frame; below that, the four paragraphs
   of the tallest row measure 115.67 pt in our text layout, where Word's text box is 82.95 pt high, cached noAutofit.
   It is the text's measure, not the layout; unmeasured.
+
+### 13.29 The rest of B: the drawing cache, its z-order, and the engine wired in (2026-11-24)
+
+Jason: "ok let's get on to the rest of B". Of B's five fixes (§7.2), (1) connectors (§13.7, §13.10, §13.16), (4) the
+text fit (§13.3 on) and (5) assistants (§13.24 to §13.26) were done, and the sixth, the hand edits, ported algorithm by
+algorithm. (3), text only where `presOf` binds it, holds by construction: the harness pairs a shape with Word's only
+where their text agrees. What was left was (2), painting, and drawing the engine's layout at all: nothing outside the
+tests called it, and a diagram with no cache was still its text as a list. From Word's caches in hand, no new round.
+
+**The drawing cache (`SmartArtDrawing`).** The engine's shapes are written as the `dsp:drawing` Word would cache, so
+phase 1's drawing code draws them, and phase 5 can write it. The painting rules were found against Word's caches (a
+prototype on the gallery and the survey, 3,904 shapes, then the Java with the harness comparing each matched shape's
+fill, line, effects and `dsp:style` with Word's):
+- **Label:** the presentation point's `presStyleLbl`, `presStyleIdx` and `presStyleCnt`. All 158 cacheless data parts
+  of the survey carry presentation points. With none (docx4j's own SmartArt, phase 5), the layout node's label and the
+  shape's place among its shapes: that agrees with Word's points for 1,292 of 1,778 gallery shapes and 758 of 1,934
+  survey shapes, phase 5's to settle.
+- **`dsp:style`:** the quick style's for the label, verbatim (3,857 of 3,904); a hand-set style instead, on the
+  presentation point's `prSet` or on the data point's (s82-090c0cc9ad-01), its references' colours as they stand.
+- **Fill:** the theme's fill style for `fillRef idx`, its `phClr` the colours part's `fillClrLst` colour for the index,
+  followed by `hueOff`, `satOff`, `lumOff` and `alphaOff` (0 but for a span), then `phClr`'s own transforms; the quick
+  style's gradients with `rotWithShape="0"` (a hand style's keep the theme's). No fill: index 0, `hideGeom`, a 1D
+  connector (Hierarchy 3's transitions carry a hand fill; Word caches none).
+- **Line:** the theme's line style for `lnRef idx`, its `phClr` the `linClrLst` colour, the theme's own transforms on
+  `phClr` dropped (kept under a hand style); index 0 is `<a:ln><a:noFill/></a:ln>`; `hideGeom` keeps the line style
+  with no fill. A connector's ends from its `conn` algorithm's `begSty`/`endSty`.
+- **Effects:** the theme's effect style for `effectRef idx`.
+- **Hand edits:** `spPr` on the presentation point, else on the data point the shape presents: its own where it
+  presents it, else the one point it presents (Name and Title Organization Chart's title box takes its transition's
+  `noFill`), else none (Vertical Box List's `childText`, presenting the children, keeps the style's fill). A hand line
+  is merged over the style's attribute by attribute.
+- **Colour lists:** `repeat` takes the index's colour, wrapping (colorful1: 7 nodes on 5 colours). `span` (the
+  default, where a list states no `meth`) runs from the first colour to the last over the count,
+  `idx / (cnt - 1)`, in HSL, as offsets on the first colour (every such list in the gallery and the survey has two
+  colours; a longer one is taken piecewise, unmeasured); the hue by its plain difference, either way round (187.5°
+  up, accent3 to accent4; 165.6° down, accent5 to accent6), no colours part stating `hueDir`. `cycle` runs to the last
+  colour at the middle and back, `min(idx, cnt - idx) / (cnt / 2)` (11 arrows: out by 1/5.5 to 5, 6 as 5, back to 1 at
+  10). Colours are taken unrounded (`DrawingMLColors.resolveUnrounded`, new): a 20 % tint's hue is lost to 8 bits.
+- **Results:** the gallery 1,776 of 1,778 matched shapes painted as Word's (227 of 229 diagrams), the 2 a pairing
+  artefact; the survey 1,853 of 1,934 (139 of 151); every shape of every round (the harness now pairs shapes of one box,
+  Radial Cycle's arcs, by their presentation point). Of the survey's 81: 25 are span offsets within 100 units of Word's
+  (0.002° of hue, 0.001 % of saturation: Word's HSL arithmetic isn't plain HSL; none of 8-bit, HLS-240 or rounding
+  reproduces it); pairing artefacts (Radial Cycle's arcs share one box; a geometry-off hierarchy's connectors pair
+  across levels); 7 documents whose caches resolve scheme colours to RGB (`srgbClr 4F81BD` for accent1, `sysClr
+  window` for lt1; unexplained, not ported); one hand line's width.
+
+**The z-order.** Word's cache order: (1) the layout tree in pre-order, each node's children stably sorted by index plus
+their positive `zOrderOff` (Picture Accent List's +4 and +2 lift within an item; Bubble Picture List's 99999 to the top
+in tree order; Vertical Block List's +3 above its own item's text, not the next item); (2) hidden nodes that draw
+nothing left out; (3) each node keyed by its place plus its negative `zOrderOff`, held to 0, sorted by key, a tie the
+later node first (Hierarchy's connectors at -999 behind everything, the last made first; Vertical Box List's -2 behind
+its own item's parent; Descending Block List's -10, three of them behind everything in reverse). Four other models
+were measured and left more: insertion among the drawn shapes (177 inversions in the gallery), sibling sort (385),
+moves through the whole list (95). The rule puts every diagram whose boxes are Word's, in the gallery, the survey and
+every round, in Word's order (Radial Cycle's arcs, last first, checked in its caches' adjustments); the inversions left
+are in geometry-off files, where pairs aren't reliable.
+
+**A text carrier's box.** Organization Chart's text was fitted in a fifth of its box (14 pt where Word has 33): its
+`rootConnector`, a hidden `sp` moving with `rootText`, was taken as the carrier whose box holds the text. Word's
+`txXfrm` is `rootText`'s own box: the carrier's box now holds the text only where the carrier is a `tx` node. Text boxes
+Word's: the survey 598 of 1,076 (was 368), the Organization Chart rounds 150 of 150 and 150 of 150 (were 0), Hierarchy
+List's 116 of 116 (were 86); sizes the survey 925 (was 859), cr082-orgchart 119 of 150 (was 0); 144 files better, none
+worse; geometry unmoved (`movers.py`, every set). Organization Chart now comes out a point over Word's (34 for 33, 37
+for 36, 24 for 23): the text measure, open.
+
+**The text box's turn.** Word turns upright text back on a quarter-turned shape: `txXfrm rot` minus the shape's turn,
+held to [-180, 180) (-90 at 90, Vertical Block List; -180 at 180, Inverted Pyramid; 90 at 270, Horizontal Bullet List
+6). A folded carrier adds its own turn relative to the shape, in [0, 360) (Descending Block List's carrier at -90 under
+`grav`: 270). Word writes 180 either way round in different layouts; the harness compares turns modulo 360. Our
+drawing of Horizontal Bullet List 6 had its text sideways; now as Word's.
+
+**Wired in.** `SmartArt.draw`, for a diagram with no cache (or a cache the package lacks): the engine lays it out from
+its layout definition (`DiagramRef.getLayoutPart`, `getStylePart`, `getColorsPart`, new), `SmartArtDrawing` writes the
+cache, and `ShapeRenderer.drawDiagram` draws it as a cached one, logged at info (`render.smartart.laid_out`). Where the
+layout isn't listed, the engine declines, or it fails, the list is drawn as before, `render.smartart.no_engine` now
+saying why.
+
+**The allow-list** (`allowed-layouts.txt`, from `phase4/allowed_layouts.py` on the reports): the layouts whose every
+instance in the gallery and in Word's rounds, hand-edited probes included, is within 1 pt of Word's cache in every box
+and every text size, a text the engine leaves unsized counting as a miss: 75. (A first list counted an unsized text as
+a pass and took in the two Text Card layouts whose number, a transition's text, the engine doesn't draw; Fable's
+review.) The survey is what the list is scored on: its cacheless diagrams on the 75, 97 of 157, 73 of them within 1 pt;
+the 24 others mostly hand edits not yet ported (Vertical Bullet List's four, Horizontal Multi-Level Hierarchy's three,
+list1's two, ...), three Organization Charts 2 to 9 pt off in their text (7 for 9, 30 for 37, 34 for 25). Stricter,
+every survey instance too: 64 layouts, 31 survey diagrams drawn, all within 1 pt. The looser list is the default, for
+Jason's call; the rest of the survey is its text as a list.
+
+**Tests:** `SmartArtDrawingTest` (the colour lists on Word's values; the z-order on trees shaped as Hierarchy,
+Vertical Box List and Picture Accent List; the text box's turns and a carrier's; a hand line's merge; ooxml's Basic
+Block List painted as Word's cache);
+`CachelessSmartArtTest` (that fixture with its cache taken away: drawn by the engine where Word's cache places each
+shape; on an unlisted layout, a list). The fixture is ooxml's (Apache-2.0, `src/test/resources/smartart/README.md`).
+chart-render 236 tests, core-tests 2,746, the PDF and HTML SmartArt tests: all pass.
+
+**Unmeasured, none in the gallery or the survey:** an empty colour list under a fill or line reference (no fill) or
+an effect reference (the theme's effects as they stand); a hand style's reference with no colour; a shape presenting
+one point that is neither its own nor a transition (Vertical Box List's childText with one child would take that
+child's hand edits). A shape's id is 0 throughout: phase 5 must number them.
+
+**Open:** a transition's text in a `tx` node (Text Card's numbers) isn't drawn; D4's stale-cache check, and laying out a stale cache afresh; the Organization Chart point; the label rule
+without presentation points (phase 5); the scheme-to-RGB documents; an explicit `hueDir`; Horizontal Bullet List 6's
+text a little low in its box; the pyramids' text boxes; the corpus gate (a cacheless diagram is now drawn, by design).

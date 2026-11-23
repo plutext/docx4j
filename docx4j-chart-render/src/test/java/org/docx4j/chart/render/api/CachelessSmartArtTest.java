@@ -1,0 +1,149 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+ */
+package org.docx4j.chart.render.api;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+import org.docx4j.XmlUtils;
+import org.docx4j.dml.Theme;
+import org.docx4j.dml.diagram.CTColorTransform;
+import org.docx4j.dml.diagram.CTDataModel;
+import org.docx4j.dml.diagram.CTDiagramDefinition;
+import org.docx4j.dml.diagram.CTStyleDefinition;
+import org.docx4j.dml.diagram2008.CTDrawing;
+import org.docx4j.model.chart.ChartFonts;
+import org.docx4j.model.color.ThemeColors;
+import org.docx4j.model.diagram.DiagramRef;
+import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.openpackaging.parts.Part;
+import org.docx4j.openpackaging.parts.PartName;
+import org.docx4j.openpackaging.parts.ThemePart;
+import org.docx4j.openpackaging.parts.DrawingML.DiagramColorsPart;
+import org.docx4j.openpackaging.parts.DrawingML.DiagramDataPart;
+import org.docx4j.openpackaging.parts.DrawingML.DiagramLayoutPart;
+import org.docx4j.openpackaging.parts.DrawingML.DiagramStylePart;
+import org.junit.Test;
+
+/**
+ * A SmartArt diagram with no drawing cache is laid out from its own layout definition where the engine reproduces
+ * its layout (CR-082 phase 4, findings §13.29), and drawn as Word's cache of it would be; on another layout, it is its
+ * text as a list (D1). The fixture is ChristopherVR/ooxml's Basic Block List (smartart/README.md), with Word's cache.
+ */
+public class CachelessSmartArtTest {
+
+	private static final String DGM = "http://schemas.openxmlformats.org/drawingml/2006/diagram";
+	private static final String A = "http://schemas.openxmlformats.org/drawingml/2006/main";
+	private static final long CX = 8255000, CY = 5080000;
+
+	private static Map<String, String> deck() throws Exception {
+		Map<String, String> out = new HashMap<>();
+		try (InputStream in = CachelessSmartArtTest.class.getResourceAsStream("/smartart/basic-block-list--hier5.pptx");
+				ZipInputStream z = new ZipInputStream(in)) {
+			for (ZipEntry e; (e = z.getNextEntry()) != null;) {
+				if (e.getName().endsWith(".xml")) {
+					ByteArrayOutputStream b = new ByteArrayOutputStream();
+					z.transferTo(b);
+					out.put(e.getName(), new String(b.toByteArray(), StandardCharsets.UTF_8));
+				}
+			}
+		}
+		return out;
+	}
+
+	private static Object xml(String s) throws Exception {
+		return XmlUtils.unwrap(XmlUtils.unmarshalString(s));
+	}
+
+	/** The deck's diagram in a docx, with no cache (its data's dataModelExt taken out), on the given layout id. */
+	private static DiagramRef diagram(Map<String, String> deck, String layoutId) throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		Part main = pkg.getMainDocumentPart();
+		ThemePart theme = new ThemePart(new PartName("/word/theme/theme1.xml"));
+		theme.setJaxbElement((Theme) xml(deck.get("ppt/theme/theme1.xml")));
+		main.addTargetPart(theme);
+		DiagramDataPart data = new DiagramDataPart(new PartName("/word/diagrams/data1.xml"));
+		data.setJaxbElement((CTDataModel) xml(deck.get("ppt/diagrams/data1.xml").replaceAll("(?s)<dgm:extLst><a:ext uri=\"http://schemas.microsoft.com/office/drawing/2008/diagram\">.*?</dgm:extLst>", "")));
+		DiagramLayoutPart layout = new DiagramLayoutPart(new PartName("/word/diagrams/layout1.xml"));
+		CTDiagramDefinition def = (CTDiagramDefinition) xml(deck.get("ppt/diagrams/layout1.xml"));
+		if (layoutId != null) {
+			def.setUniqueId(layoutId);
+		}
+		layout.setJaxbElement(def);
+		DiagramStylePart style = new DiagramStylePart(new PartName("/word/diagrams/quickStyle1.xml"));
+		style.setJaxbElement((CTStyleDefinition) xml(deck.get("ppt/diagrams/quickStyle1.xml")));
+		DiagramColorsPart colours = new DiagramColorsPart(new PartName("/word/diagrams/colors1.xml"));
+		colours.setJaxbElement((CTColorTransform) xml(deck.get("ppt/diagrams/colors1.xml")));
+		String inline = "<wp:inline xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\">"
+				+ "<wp:extent cx=\"" + CX + "\" cy=\"" + CY + "\"/><wp:docPr id=\"1\" name=\"Diagram 1\"/>"
+				+ "<a:graphic xmlns:a=\"" + A + "\"><a:graphicData uri=\"" + DGM + "\">"
+				+ "<dgm:relIds xmlns:dgm=\"" + DGM + "\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\""
+				+ " r:dm=\"" + main.addTargetPart(data).getId() + "\" r:lo=\"" + main.addTargetPart(layout).getId() + "\" r:qs=\""
+				+ main.addTargetPart(style).getId() + "\" r:cs=\"" + main.addTargetPart(colours).getId() + "\"/>"
+				+ "</a:graphicData></a:graphic></wp:inline>";
+		DiagramRef ref = DiagramRef.of(main, XmlUtils.unmarshalString(inline));
+		assertNotNull(ref);
+		assertEquals(DiagramRef.NO_CACHE, ref.getMissing());
+		return ref;
+	}
+
+	private static ThemeColors theme(Map<String, String> deck) throws Exception {
+		return ThemeColors.of((Theme) xml(deck.get("ppt/theme/theme1.xml")));
+	}
+
+	@Test
+	public void aDiagramWithNoCacheOnAListedLayoutIsDrawnAsWordsCacheIs() throws Exception {
+		Map<String, String> deck = deck();
+		ThemeColors theme = theme(deck);
+		ShapeRenderer.Drawn word = ShapeRenderer.drawDiagram((CTDrawing) xml(deck.get("ppt/diagrams/drawing1.xml")),
+				ChartFonts.of((Theme) xml(deck.get("ppt/theme/theme1.xml")), null), theme, CX, CY, relId -> null);
+		ShapeRenderer.Drawn laid = SmartArt.draw(diagram(deck, null), theme, "test");
+		assertNotNull(laid);
+		List<ShapeRenderer.Placed> w = word.getChildren(), l = laid.getChildren();
+		assertEquals(w.size(), l.size());
+		for (int i = 0; i < w.size(); i++) {
+			java.awt.geom.Rectangle2D.Double a = w.get(i).getBox(), b = l.get(i).getBox();
+			// Word's cache to the EMU, the engine's points truncated to it: within 1/12700 pt
+			assertEquals("x " + i, a.x, b.x, 1e-3);
+			assertEquals("y " + i, a.y, b.y, 1e-3);
+			assertEquals("w " + i, a.width, b.width, 1e-3);
+			assertEquals("h " + i, a.height, b.height, 1e-3);
+		}
+	}
+
+	@Test
+	public void aDiagramWithNoCacheOnAnotherLayoutIsItsTextAsAList() throws Exception {
+		Map<String, String> deck = deck();
+		ThemeColors theme = theme(deck);
+		ShapeRenderer.Drawn list = SmartArt.draw(diagram(deck, "urn:example.com/not/a/listed/layout"), theme, "test");
+		ShapeRenderer.Drawn laid = SmartArt.draw(diagram(deck, null), theme, "test");
+		assertNotNull(list);
+		assertNotEquals(laid.getChildren().size(), list.getChildren().size());
+	}
+}

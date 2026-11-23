@@ -67,6 +67,34 @@ public class SmartArtLayoutSpikeTest {
 		Double sz;
 		/** a custGeom's first path, its points in EMU from the box's top left, or null */
 		List<long[]> path;
+		/** the cached shape itself, and its place in the cache (z-order) */
+		CTShape sp;
+		int index;
+	}
+
+	/** A dsp:sp as XML, by one marshaller, for comparing painting. */
+	static String spXml(CTShape sp) {
+		return XmlUtils.marshaltoString(new JAXBElement<>(new javax.xml.namespace.QName(
+				"http://schemas.microsoft.com/office/drawing/2008/diagram", "sp"), CTShape.class, sp), true, false);
+	}
+
+	private static final Pattern FILL = Pattern.compile(
+			"</a:(?:prstGeom|custGeom)>(<a:(?:noFill|solidFill|gradFill|blipFill|pattFill|grpFill)\\b.*?)(?=<a:ln\\b|<a:effectLst|<a:effectDag|<a:scene3d|<a:sp3d|</dsp:spPr>)",
+			Pattern.DOTALL);
+	private static final Pattern LN = Pattern.compile("<a:ln\\b[^>]*/>|<a:ln\\b.*?</a:ln>", Pattern.DOTALL);
+	private static final Pattern EFFECT = Pattern.compile("<a:effectLst/>|<a:effectLst>.*?</a:effectLst>", Pattern.DOTALL);
+	private static final Pattern STYLE = Pattern.compile("<dsp:style>.*?</dsp:style>", Pattern.DOTALL);
+
+	/** {fill, ln, effectLst, style} of a dsp:sp's XML ("" where absent) */
+	static String[] paintParts(String xml) {
+		String spPr = xml.replaceAll("(?s).*?(<dsp:spPr>.*?</dsp:spPr>).*", "$1");
+		String[] out = new String[4];
+		Pattern[] ps = { FILL, LN, EFFECT, STYLE };
+		for (int i = 0; i < 4; i++) {
+			Matcher m = ps[i].matcher(i == 3 ? xml : spPr);
+			out[i] = m.find() ? (i == 0 ? m.group(1) : m.group()) : "";
+		}
+		return out;
 	}
 
 	private static List<long[]> path(CTShape sp) {
@@ -115,6 +143,8 @@ public class SmartArtLayoutSpikeTest {
 					continue;
 				}
 				Cached c = new Cached();
+				c.sp = sp;
+				c.index = out.size();
 				c.preset = sp.getSpPr().getPrstGeom() != null ? sp.getSpPr().getPrstGeom().getPrst().value() : "custGeom";
 				c.x = xf.getOff().getX();
 				c.y = xf.getOff().getY();
@@ -124,7 +154,7 @@ public class SmartArtLayoutSpikeTest {
 				c.path = path(sp);
 				CTTransform2D t = sp.getTxXfrm();
 				if (t != null && t.getOff() != null && t.getExt() != null) {
-					c.tx = new long[] { t.getOff().getX(), t.getOff().getY(), t.getExt().getCx(), t.getExt().getCy() };
+					c.tx = new long[] { t.getOff().getX(), t.getOff().getY(), t.getExt().getCx(), t.getExt().getCy(), t.getRot() };
 				}
 				StringBuilder sb = new StringBuilder();
 				if (sp.getTxBody() != null) {
@@ -180,7 +210,9 @@ public class SmartArtLayoutSpikeTest {
 		int exact = 0, total = 0;
 		try (PrintWriter out = new PrintWriter(report, "UTF-8")) {
 			out.println("file\tlayout\tstatus\tcached\tproduced\tmatched\tmaxEmu\tdetail\ttxChecked\ttxExact\ttxMaxEmu\ttxDetail"
-					+ "\tszChecked\tszExact\tszDetail\tszCustom\tszCustomExact");
+					+ "\tszChecked\tszExact\tszDetail\tszCustom\tszCustomExact"
+					+ "\tpaintChecked\tpaintExact\tfillExact\tlnExact\teffectExact\tstyleExact\tpaintDetail"
+					+ "\tlabelChecked\tlabelExact\tlabelDetail\tzInversions\tidExact\tidDetail");
 			for (File f : files) {
 				try (ZipFile z = new ZipFile(f)) {
 					String data = entry(z, "ppt/diagrams/data1.xml");
@@ -202,6 +234,12 @@ public class SmartArtLayoutSpikeTest {
 					SmartArtLayout.TextMeasure measure = org.docx4j.chart.render.api.DiagramTextMeasures
 							.of(org.docx4j.model.chart.ChartFonts.of(theme, null), org.docx4j.model.color.ThemeColors.of(theme));
 					List<Cached> cached = cache((CTDrawing) unmarshal(drawing));
+					String qsXml = entry(z, "ppt/diagrams/quickStyle1.xml");
+					String csXml = entry(z, "ppt/diagrams/colors1.xml");
+					SmartArtDrawing.Styles styles = new SmartArtDrawing.Styles(
+							qsXml == null ? null : (org.docx4j.dml.diagram.CTStyleDefinition) unmarshal(qsXml),
+							csXml == null ? null : (org.docx4j.dml.diagram.CTColorTransform) unmarshal(csXml),
+							org.docx4j.model.color.ThemeColors.of(theme));
 					String id = def.getUniqueId() == null ? "" : def.getUniqueId().replaceAll(".*/", "");
 					total++;
 					if (trace) {
@@ -218,6 +256,19 @@ public class SmartArtLayoutSpikeTest {
 						out.println(f.getName() + "\t" + id + "\tdeclined\t" + cached.size() + "\t\t\t\t" + r.declined);
 						continue;
 					}
+					CTDrawing ours = SmartArtDrawing.of(r, styles);
+					java.util.Map<SmartArtLayout.Shape, CTShape> oursBy = new java.util.IdentityHashMap<>();
+					List<SmartArtLayout.Shape> zOrdered = SmartArtDrawing.zOrder(r.shapes);
+					for (int q = 0; q < zOrdered.size(); q++) {
+						oursBy.put(zOrdered.get(q), (CTShape) ours.getSpTree().getSpOrGrpSp().get(q));
+					}
+					java.util.Map<SmartArtLayout.Shape, SmartArtDrawing.Label> computed = SmartArtDrawing.computedLabels(r.shapes);
+					int paintChecked = 0, paintExact = 0, labelChecked = 0, labelExact = 0, zInv = 0, idExact = 0;
+					StringBuilder idDetail = new StringBuilder();
+					int[] partExact = new int[4];
+					StringBuilder paintDetail = new StringBuilder();
+					StringBuilder labelDetail = new StringBuilder();
+					List<int[]> zPairs = new ArrayList<>();
 					// greedy match: the nearest unmatched shape of the same preset and text
 					List<SmartArtLayout.Shape> left = new ArrayList<>(r.shapes);
 					long worst = 0;
@@ -240,6 +291,10 @@ public class SmartArtLayoutSpikeTest {
 							if (!s.text.replaceAll("\\s+", "").equals(c.text)) {
 								d += 1e8;
 							}
+							// shapes of one box (Radial Cycle's arcs) paired by their presentation point
+							if (c.sp.getModelId() != null && !c.sp.getModelId().equals(oursBy.get(s).getModelId())) {
+								d += 0.5;
+							}
 							if (d < bestD) {
 								bestD = d;
 								best = s;
@@ -250,6 +305,55 @@ public class SmartArtLayoutSpikeTest {
 						}
 						left.remove(best);
 						matched++;
+						zPairs.add(new int[] { zOrdered.indexOf(best), c.index });
+						// painting against Word's
+						{
+							String[] w = paintParts(spXml(c.sp));
+							String[] o = paintParts(spXml(oursBy.get(best)));
+							paintChecked++;
+							if (c.sp.getModelId() != null && c.sp.getModelId().equals(oursBy.get(best).getModelId())) {
+								idExact++;
+							} else if (idDetail.length() < 400) {
+								idDetail.append(best.layoutNode).append(' ').append(oursBy.get(best).getModelId()).append(" vs ")
+										.append(c.sp.getModelId()).append("; ");
+							}
+							boolean all = true;
+							for (int q = 0; q < 4; q++) {
+								if (w[q].equals(o[q])) {
+									partExact[q]++;
+								} else {
+									all = false;
+								}
+							}
+							if (all) {
+								paintExact++;
+							} else if (paintDetail.length() < 1500) {
+								String[] nm = { "fill", "ln", "eff", "style" };
+								for (int q = 0; q < 4; q++) {
+									if (!w[q].equals(o[q])) {
+										paintDetail.append(best.layoutNode).append(' ').append(nm[q]).append(" ours ")
+												.append(o[q].replaceAll("\\s+", " ")).append(" word ").append(w[q].replaceAll("\\s+", " ")).append(" | ");
+									}
+								}
+							}
+						}
+						// the computed label against Word's pres point
+						{
+							org.docx4j.dml.diagram.CTPt pt = SmartArtDrawing.presPoint(best);
+							SmartArtDrawing.Label cl = computed.get(best);
+							if (pt != null && pt.getPrSet() != null && pt.getPrSet().getPresStyleLbl() != null) {
+								labelChecked++;
+								org.docx4j.dml.diagram.CTElemPropSet ps = pt.getPrSet();
+								int wi = ps.getPresStyleIdx() == null ? 0 : ps.getPresStyleIdx();
+								int wc = ps.getPresStyleCnt() == null ? 0 : ps.getPresStyleCnt();
+								if (ps.getPresStyleLbl().equals(cl.name) && wi == cl.idx && wc == cl.cnt) {
+									labelExact++;
+								} else if (labelDetail.length() < 600) {
+									labelDetail.append(String.format(Locale.ROOT, "%s %s/%d/%d vs %s/%d/%d; ", best.layoutNode, cl.name, cl.idx,
+											cl.cnt, ps.getPresStyleLbl(), wi, wc));
+								}
+							}
+						}
 						long dm = Math.max(Math.max(Math.abs(emu(best.x) - c.x), Math.abs(emu(best.y) - c.y)),
 								Math.max(Math.abs(emu(best.w) - c.w), Math.abs(emu(best.h) - c.h)));
 						// a line's points against Word's path (a different count is off)
@@ -279,10 +383,17 @@ public class SmartArtLayoutSpikeTest {
 						worst = Math.max(worst, dm);
 						// the text box against Word's dsp:txXfrm, where Word wrote one and the text isn't empty
 						if (c.tx != null && best.textBox != null && !c.text.isEmpty()) {
-							long[] e = { emu(best.textBox[0]), emu(best.textBox[1]), emu(best.textBox[2]), emu(best.textBox[3]) };
+							long[] e = { emu(best.textBox[0]), emu(best.textBox[1]), emu(best.textBox[2]), emu(best.textBox[3]),
+									Math.round((best.textBox.length > 4 ? best.textBox[4] : 0) * 60000) };
 							long d = 0;
 							for (int q = 0; q < 4; q++) {
 								d = Math.max(d, Math.abs(e[q] - c.tx[q]));
+							}
+							// the text's own turn against Word's txXfrm rot (60000ths of a degree), a whole turn apart alike
+							// (Word writes 180 as -180 in some layouts, +180 in others)
+							if (Math.floorMod(e[4] - c.tx[4], 21600000L) != 0) {
+								d = Math.max(d, 1000000);
+								txDetail.append("ROT(" + e[4] + " vs " + c.tx[4] + ") ");
 							}
 							txChecked++;
 							// 2 EMU: the text rectangle is evaluated at the box's whole EMU, Word's in floats
@@ -337,9 +448,35 @@ public class SmartArtLayoutSpikeTest {
 					if ("exact".equals(status)) {
 						exact++;
 					}
+					if (System.getProperty("smartart.zdebug") != null && f.getName().matches(System.getProperty("smartart.zdebug"))) {
+						StringBuilder wz = new StringBuilder(), oz = new StringBuilder();
+						zPairs.sort((p1, p2) -> Integer.compare(p1[1], p2[1]));
+						for (int[] zp : zPairs) {
+							wz.append(zOrdered.get(zp[0]).layoutNode).append('#').append(zp[0]).append(' ');
+						}
+						for (SmartArtLayout.Shape zs : zOrdered) {
+							StringBuilder path = new StringBuilder();
+							for (LayoutNode pn = zs.node; pn.parent != null; pn = pn.parent) {
+								path.insert(0, "/" + pn.parent.name + "[" + pn.parent.children.indexOf(pn) + "]");
+							}
+							oz.append(zs.layoutNode).append('(').append(zs.node.shape == null ? 0 : zs.node.shape.zOrderOff).append(' ').append(path).append(") ");
+						}
+						System.err.println("ZDEBUG " + f.getName() + "\n  word " + wz + "\n  ours " + oz);
+					}
+					// z-order: pairs whose order in our drawing differs from Word's
+					for (int a = 0; a < zPairs.size(); a++) {
+						for (int b = a + 1; b < zPairs.size(); b++) {
+							if (Integer.signum(zPairs.get(a)[0] - zPairs.get(b)[0]) != Integer.signum(zPairs.get(a)[1] - zPairs.get(b)[1])) {
+								zInv++;
+							}
+						}
+					}
 					out.println(f.getName() + "\t" + id + "\t" + status + "\t" + cached.size() + "\t" + r.shapes.size()
 							+ "\t" + matched + "\t" + worst + "\t" + detail + "\t" + txChecked + "\t" + txExact + "\t" + txWorst
-							+ "\t" + txDetail + "\t" + szChecked + "\t" + szExact + "\t" + szDetail + "\t" + szCustom + "\t" + szCustomExact);
+							+ "\t" + txDetail + "\t" + szChecked + "\t" + szExact + "\t" + szDetail + "\t" + szCustom + "\t" + szCustomExact
+							+ "\t" + paintChecked + "\t" + paintExact + "\t" + partExact[0] + "\t" + partExact[1] + "\t" + partExact[2]
+							+ "\t" + partExact[3] + "\t" + paintDetail.toString().replace('\t', ' ') + "\t" + labelChecked + "\t" + labelExact
+							+ "\t" + labelDetail + "\t" + zInv + "\t" + idExact + "\t" + idDetail);
 				}
 			}
 			out.println("# exact " + exact + " of " + total);

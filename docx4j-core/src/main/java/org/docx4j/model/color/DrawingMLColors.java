@@ -90,6 +90,23 @@ public final class DrawingMLColors {
 		return transform(base, transforms(c));
 	}
 
+	/**
+	 * The colour {@link #resolve} gives, as {red, green, blue, alpha}, each 0 to 1, before its channels
+	 * are rounded to 8 bits: for arithmetic on a colour where that rounding shows (the hue of a tint
+	 * near white, a SmartArt colour list's span, CR-082 phase 4).
+	 *
+	 * @return null where {@link #resolve} returns null
+	 * @since 17.3.7
+	 */
+	public static double[] resolveUnrounded(Object colour, ThemeColors theme) {
+		Object c = kind(XmlUtils.unwrap(colour));
+		if (c == null) return null;
+		ResolvedColor base = base(c, theme);
+		if (base == null) return null;
+		double[] t = transformUnrounded(base, transforms(c));
+		return new double[] { t[0], t[1], t[2], ColorMath.clamp01(t[3]) };
+	}
+
 	/** The colour element inside a holder, or the element itself */
 	private static Object kind(Object o) {
 		if (o instanceof CTColor) {
@@ -177,7 +194,21 @@ public final class DrawingMLColors {
 	/** A colour with transforms applied in document order */
 	static ResolvedColor transform(ResolvedColor base, List<JAXBElement<?>> transforms) {
 		if (transforms == null || transforms.isEmpty()) return base;
+		double[] t = transformUnrounded(base, transforms);
+		double r = t[0], g = t[1], b = t[2], alpha = t[3];
+		if (t[4] != 0) return ResolvedColor.rgb(ColorMath.channelHalfDown(r), ColorMath.channelHalfDown(g), ColorMath.channelHalfDown(b))
+				.withAlpha((int) Math.round(ColorMath.clamp01(alpha) * 100000));
+		return ResolvedColor.rgb(ColorMath.channel(r), ColorMath.channel(g), ColorMath.channel(b))
+				.withAlpha((int) Math.round(ColorMath.clamp01(alpha) * 100000));
+	}
+
+	/**
+	 * {red, green, blue, alpha (unclamped), 1 where the last change was a luminance transform (it
+	 * rounds half down), else 0}: the transforms applied in document order, nothing rounded
+	 */
+	private static double[] transformUnrounded(ResolvedColor base, List<JAXBElement<?>> transforms) {
 		double r = base.getRed() / 255.0, g = base.getGreen() / 255.0, b = base.getBlue() / 255.0;
+		if (transforms == null || transforms.isEmpty()) return new double[] { r, g, b, base.getAlpha() / 100000.0, 0 };
 		double alpha = base.getAlpha() / 100000.0;
 		boolean lumLast = false;   // the last change to the colour a luminance transform: it rounds half down
 		for (JAXBElement<?> t : transforms) {
@@ -266,10 +297,7 @@ public final class DrawingMLColors {
 				log.debug("Ignoring an unknown colour transform " + name);
 			}
 		}
-		if (lumLast) return ResolvedColor.rgb(ColorMath.channelHalfDown(r), ColorMath.channelHalfDown(g), ColorMath.channelHalfDown(b))
-				.withAlpha((int) Math.round(ColorMath.clamp01(alpha) * 100000));
-		return ResolvedColor.rgb(ColorMath.channel(r), ColorMath.channel(g), ColorMath.channel(b))
-				.withAlpha((int) Math.round(ColorMath.clamp01(alpha) * 100000));
+		return new double[] { r, g, b, alpha, lumLast ? 1 : 0 };
 	}
 
 	/** red, redOff, redMod (and green, blue): the channel in linear RGB */

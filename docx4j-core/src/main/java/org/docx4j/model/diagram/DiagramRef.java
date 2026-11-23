@@ -221,6 +221,40 @@ public final class DiagramRef {
 		return dataPart;
 	}
 
+	/**
+	 * The diagram's layout definition part ({@code dgm:relIds r:lo}), or null where the host doesn't hold it:
+	 * what a layout engine lays a diagram with no cache out by (CR-082 phase 4)
+	 *
+	 * @since 17.3.7
+	 */
+	public org.docx4j.openpackaging.parts.DrawingML.DiagramLayoutPart getLayoutPart() {
+		Part p = relIds == null ? null : related(host, relIds.getLo());
+		return p instanceof org.docx4j.openpackaging.parts.DrawingML.DiagramLayoutPart
+				? (org.docx4j.openpackaging.parts.DrawingML.DiagramLayoutPart) p : null;
+	}
+
+	/**
+	 * The diagram's quick style part ({@code r:qs}), or null where the host doesn't hold it
+	 *
+	 * @since 17.3.7
+	 */
+	public org.docx4j.openpackaging.parts.DrawingML.DiagramStylePart getStylePart() {
+		Part p = relIds == null ? null : related(host, relIds.getQs());
+		return p instanceof org.docx4j.openpackaging.parts.DrawingML.DiagramStylePart
+				? (org.docx4j.openpackaging.parts.DrawingML.DiagramStylePart) p : null;
+	}
+
+	/**
+	 * The diagram's colours part ({@code r:cs}), or null where the host doesn't hold it
+	 *
+	 * @since 17.3.7
+	 */
+	public org.docx4j.openpackaging.parts.DrawingML.DiagramColorsPart getColorsPart() {
+		Part p = relIds == null ? null : related(host, relIds.getCs());
+		return p instanceof org.docx4j.openpackaging.parts.DrawingML.DiagramColorsPart
+				? (org.docx4j.openpackaging.parts.DrawingML.DiagramColorsPart) p : null;
+	}
+
 	/** The part Word caches its layout in, or null where there is none ({@link #getMissing()} says why) */
 	public DiagramDrawingPart getDrawingPart() {
 		return drawingPart;
