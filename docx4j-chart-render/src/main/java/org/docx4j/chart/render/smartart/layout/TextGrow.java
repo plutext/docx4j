@@ -76,7 +76,7 @@ final class TextGrow {
 		if (text == null) {
 			return null;
 		}
-		int size = (int) Math.floor(font + 1e-9);
+		int size = text.sizeAt(font);
 		double[] margins = TextFit.margins(node, size, ref -> {
 			Double f = LayoutFont.of(ref);
 			return f == null ? null : (int) Math.floor(f + 1e-9);

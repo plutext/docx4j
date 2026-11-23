@@ -216,6 +216,94 @@ public class SmartArtTextFitTest {
 		assertTrue(nodes.get(1).fontPt > 14);
 	}
 
+	/**
+	 * Vertical Bullet List's (vList2) frame: rows 0.52 x primFontSz high (in mm), growing to their
+	 * text, 0.08 x primFontSz apart, primFontSz 65 down to 5.
+	 */
+	private static final String ROWS = "<dgm:layoutDef " + NS + " uniqueId=\"test/rows\">"
+			+ "<dgm:layoutNode name=\"linear\"><dgm:alg type=\"lin\"><dgm:param type=\"linDir\" val=\"fromT\"/>"
+			+ "<dgm:param type=\"vertAlign\" val=\"mid\"/></dgm:alg><dgm:shape/>"
+			+ "<dgm:constrLst>"
+			+ "<dgm:constr type=\"w\" for=\"ch\" forName=\"parentText\" refType=\"w\"/>"
+			+ "<dgm:constr type=\"h\" for=\"ch\" forName=\"parentText\" refType=\"primFontSz\" refFor=\"ch\" refForName=\"parentText\" fact=\"0.52\"/>"
+			+ "<dgm:constr type=\"h\" for=\"ch\" forName=\"parentText\" op=\"equ\"/>"
+			+ "<dgm:constr type=\"primFontSz\" for=\"ch\" forName=\"parentText\" op=\"equ\" val=\"65\"/>"
+			+ "<dgm:constr type=\"h\" for=\"ch\" forName=\"spacer\" refType=\"primFontSz\" refFor=\"ch\" refForName=\"parentText\" fact=\"0.08\"/>"
+			+ "</dgm:constrLst>"
+			+ "<dgm:ruleLst><dgm:rule type=\"primFontSz\" for=\"ch\" forName=\"parentText\" val=\"5\" fact=\"NaN\" max=\"NaN\"/></dgm:ruleLst>"
+			+ "<dgm:forEach name=\"Name0\" axis=\"ch\" ptType=\"node\">"
+			+ "<dgm:layoutNode name=\"parentText\"><dgm:alg type=\"tx\"/><dgm:shape type=\"roundRect\"/>"
+			+ "<dgm:presOf axis=\"self\"/>"
+			+ "<dgm:constrLst>"
+			+ "<dgm:constr type=\"tMarg\" refType=\"primFontSz\" fact=\"0.3\"/>"
+			+ "<dgm:constr type=\"bMarg\" refType=\"primFontSz\" fact=\"0.3\"/>"
+			+ "<dgm:constr type=\"lMarg\" refType=\"primFontSz\" fact=\"0.3\"/>"
+			+ "<dgm:constr type=\"rMarg\" refType=\"primFontSz\" fact=\"0.3\"/>"
+			+ "</dgm:constrLst>"
+			+ "<dgm:ruleLst><dgm:rule type=\"h\" val=\"INF\" fact=\"NaN\" max=\"NaN\"/></dgm:ruleLst>"
+			+ "</dgm:layoutNode>"
+			+ "<dgm:forEach name=\"Name1\" axis=\"followSib\" ptType=\"sibTrans\" cnt=\"1\">"
+			+ "<dgm:layoutNode name=\"spacer\"><dgm:alg type=\"sp\"/><dgm:shape/><dgm:presOf/></dgm:layoutNode>"
+			+ "</dgm:forEach></dgm:forEach></dgm:layoutNode></dgm:layoutDef>";
+
+	/** Rows of custom text at 14 pt, each parentText hand-scaled to custScaleY (thousandths of a percent). */
+	private static CTDataModel scaledRows(int custScaleY, String... texts) throws Exception {
+		Item[] items = new Item[texts.length];
+		for (int i = 0; i < texts.length; i++) {
+			items[i] = new Item(texts[i], null, 1400);
+		}
+		CTDataModel data = data(items);
+		StringBuilder pres = new StringBuilder();
+		for (int i = 0; i < texts.length; i++) {
+			pres.append("<dgm:pt modelId=\"r" + i + "\" type=\"pres\"><dgm:prSet presAssocID=\"n" + i
+					+ "\" presName=\"parentText\" presStyleLbl=\"node1\" presStyleIdx=\"" + i + "\" presStyleCnt=\"" + texts.length
+					+ "\" custScaleY=\"" + custScaleY + "\"/><dgm:spPr/></dgm:pt>");
+		}
+		String xml = XmlUtils.marshaltoString(data).replace("</dgm:ptLst>", pres + "</dgm:ptLst>");
+		return (CTDataModel) XmlUtils.unwrap(XmlUtils.unmarshalString(xml));
+	}
+
+	private static List<SmartArtLayout.Shape> rows(SmartArtLayout.Result r) {
+		assertNull(r.declined);
+		List<SmartArtLayout.Shape> out = new ArrayList<>();
+		for (SmartArtLayout.Shape s : r.shapes) {
+			if ("parentText".equals(s.layoutNode)) {
+				out.add(s);
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Word's round cr082-vlist: custom text in hand-scaled rows. Word lays the rows out at
+	 * primFontSz 65, as if unscaled, then scales each row (the spacing unscaled): the custom text,
+	 * inset by its own size, fits. Rows scaled past the frame step primFontSz down whole points,
+	 * the rows' heights scaled once.
+	 */
+	@Test
+	public void handScaledRowsOfCustomText() throws Exception {
+		CTDiagramDefinition rows = (CTDiagramDefinition) XmlUtils.unwrap(XmlUtils.unmarshalString(ROWS));
+		double mm = 72 / 25.4;
+		// 35 %: v1-custom-03, the rows 0.35 x 0.52 x 65 mm, 0.08 x 65 mm apart, centred in 400 pt
+		List<SmartArtLayout.Shape> small = rows(SmartArtLayout.layout(scaledRows(35000, "Alpha", "Beta", "Gamma"), rows, 650, 400, MEASURE));
+		assertEquals(3, small.size());
+		assertEquals(0.35 * 0.52 * 65 * mm, small.get(0).h, 0.01);
+		assertEquals(0.08 * 65 * mm, small.get(1).y - small.get(0).y - small.get(0).h, 0.01);
+		assertEquals(400, 2 * small.get(0).y + 3 * small.get(0).h + 2 * 0.08 * 65 * mm, 0.01);
+		// the custom text's own 14 pt, inset 0.3 x 14 pt (not x 65)
+		assertEquals(14, (int) small.get(0).fontPt);
+		assertEquals(Math.round(0.3 * 14 * 12700), (long) small.get(0).textBody.getBodyPr().getLIns());
+		// 150 %: v1-custom-05, 3 x 1.5 x 0.52 x 57 mm and their spacing pass 400 pt; at 56 they fit
+		List<SmartArtLayout.Shape> large = rows(SmartArtLayout.layout(scaledRows(150000, "Alpha", "Beta", "Gamma"), rows, 650, 400, MEASURE));
+		assertEquals(3, large.size());
+		assertEquals(1.5 * 0.52 * 56 * mm, large.get(0).h, 0.01);
+		assertEquals(0.08 * 56 * mm, large.get(1).y - large.get(0).y - large.get(0).h, 0.01);
+		// 432 x 120 pt: v1-custom-09, at 60 the rows pass the frame by 0.075 pt in all (0.0375 at each end), so 59
+		List<SmartArtLayout.Shape> tight = rows(SmartArtLayout.layout(scaledRows(35000, "Alpha", "Beta", "Gamma"), rows, 432, 120, MEASURE));
+		assertEquals(3, tight.size());
+		assertEquals(0.35 * 0.52 * 59 * mm, tight.get(0).h, 0.01);
+	}
+
 	@Test
 	public void withoutAMeasureTheTextIsUnsized() throws Exception {
 		SmartArtLayout.Result r = SmartArtLayout.layout(data(new Item("Alpha", null, null)), layout(), 540, 300);

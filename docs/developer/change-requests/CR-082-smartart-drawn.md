@@ -396,6 +396,10 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       - Vertical Block List (findings §13.27): a row nested in a column occupies its content's extent, hand scales
         included, its parts sized from its stated size; the gallery's and a survey file exact, the survey's other three
         within 1 pt, 0 worse; the gallery 92 exact, 117 within 1 pt, the survey 67, 87 (were 91, 116; 66, 83).
+      - Word's round `cr082-vlist` (findings §13.28): hand-scaled Vertical Bullet List rows are laid out at primFontSz
+        65 as if unscaled, then scaled; custom text is inset by its own size; a grown row's height is scaled once; a
+        row 0.04 pt past its frame doesn't fit. The round's 9 of 14 exact (were 2); 0 worse; the survey 68 exact, 89
+        within 1 pt (were 67, 87). Text too large for its scaled row (4 probes) and list1's s82-06e942e40c-02 open.
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.

@@ -82,6 +82,27 @@ final class NodeText {
 		return true;
 	}
 
+	/**
+	 * The size {@code font} lays this text out at: where every paragraph is custom text (custT)
+	 * stating its size, the first run's (Word insets it by that size, not the searched one: its
+	 * round cr082-vlist, 14 pt custom text inset 0.3 x 14 = 4.2 pt in a row sized by 65 pt), else
+	 * {@code font} to the whole point below.
+	 */
+	int sizeAt(double font) {
+		Integer own = null;
+		for (Paragraph p : paragraphs) {
+			if (!p.custom) {
+				return (int) Math.floor(font + 1e-9);
+			}
+			for (CTRegularTextRun r : p.runs) {
+				if (own == null && r.getRPr() != null && r.getRPr().getSz() != null) {
+					own = (int) Math.round(r.getRPr().getSz() / 100.0);
+				}
+			}
+		}
+		return own != null ? own : (int) Math.floor(font + 1e-9);
+	}
+
 	boolean isBullet(Paragraph p) {
 		return bulletLevel > 0 && p.level >= bulletLevel;
 	}

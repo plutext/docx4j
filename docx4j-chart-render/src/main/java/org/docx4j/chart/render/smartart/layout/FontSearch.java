@@ -51,8 +51,11 @@ final class FontSearch {
 	private static final Set<String> LENGTHS = new HashSet<>(
 			Arrays.asList("w", "h", "l", "t", "r", "b", "ctrX", "ctrY", "sibSp", "sp"));
 
-	/** How far a descendant may reach past the searching node's box: points. */
-	private static final double SPILL_TOLERANCE_PT = 0.5;
+	/**
+	 * How far a descendant may reach past the searching node's box: points. Word's round cr082-vlist
+	 * (v1-custom-09): rows 0.04 pt past their frame at 60 pt don't fit, Word takes 59; was 0.5.
+	 */
+	private static final double SPILL_TOLERANCE_PT = 0.01;
 
 	/** The search a node runs: its rule and the nodes whose size it picks. */
 	static final class Plan {
@@ -134,7 +137,7 @@ final class FontSearch {
 			NodeText text = font == null ? null : context.textOf(n);
 			if (text != null) {
 				double[] tb = SmartArtLayout.textRectSize(n, b.w, b.h);
-				int size = (int) Math.floor(font + 1e-9);
+				int size = text.sizeAt(font);
 				if (!TextFit.fitsAt(n, text, size, tb[0], tb[1], context.measure, ref -> {
 					Double f = LayoutFont.of(ref);
 					return f == null ? null : (int) Math.floor(f + 1e-9);
@@ -150,7 +153,10 @@ final class FontSearch {
 	private static void recordGrowth(LayoutNode node) {
 		List<LayoutNode> nodes = node.flatten();
 		for (LayoutNode n : nodes) {
-			Double grown = n.box == null ? null : n.box.h;
+			// the floor is a constraint's height, before the node's hand scale (custScaleY): Word's round
+			// cr082-vlist, parentText at 150 %, else scaled twice
+			double cs = AlgLinear.custScale(n, false);
+			Double grown = n.box == null ? null : cs > 0 ? n.box.h / cs : n.box.h;
 			if (grown != null && TextGrow.canGrow(n, "h") && (n.growFloorH == null || grown > n.growFloorH)) {
 				n.growFloorH = grown;
 			}

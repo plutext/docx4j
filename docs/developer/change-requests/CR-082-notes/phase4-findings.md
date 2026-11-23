@@ -1900,4 +1900,54 @@ five were off.
 - Still off: the Vertical Bullet Lists (vList2) and the Vertical Box List (list1, s82-06e942e40c-02): custom text whose
   parentText is hand-scaled, where our font search, measuring the custom text at its own size, never fits it and goes
   to the floor. Word's caches of those match the hand-sized box the data point carries (spPr xfrm), as at the edit,
-  so they can't say what Word does at a fresh layout: round cr082-vlist (§13.28), staged.
+  so they can't say what Word does at a fresh layout: round cr082-vlist (§13.28).
+
+### 13.28 Word's round cr082-vlist: custom text in hand-scaled rows (2026-11-24)
+
+Jason: "then Vertical Bullet List and Vertical Box List". Round `cr082-vlist` (`build_phase4_vlist_probes.py`), on
+his standing word for CR-082 rounds: 2 jobs, 14 cacheless Vertical Bullet Lists (vList2), all silent (Word
+16.0.20326.20318). vList2's rows (parentText) are 0.52 x primFontSz high (mm) and grow to their text (rule h INF),
+0.08 x primFontSz apart (spacer), primFontSz 65 down to 5. 2 of the 14 were exact; now 9, and one within 1 pt.
+
+- **Word lays hand-scaled rows out at primFontSz 65, as if unscaled, then scales each row; the spacing stays
+  unscaled.** v1-custom-03 (custom text at 14 pt, every parentText custScaleY 35 %): rows 0.35 x 95.81 = 33.53 pt high,
+  14.74 pt apart (0.08 x 65 mm), the stack centred (134.96 pt from the top); at 55 % 52.70 pt, the same gaps. The
+  custom text keeps its 14 pt and is inset 0.3 x 14 = 4.2 pt. We inset it by the size being searched (0.3 x 65 pt),
+  so the 14 pt text never fitted the scaled row, and the search went to its floor (5 pt): rows 7.2 pt high, 1.1 pt
+  apart. `NodeText.sizeAt`: the size a text is laid out at in the search's fit and in a node's growth is custom
+  text's own, where every paragraph is custom and states one.
+- **Rows scaled past their frame step primFontSz down whole points, each row's height scaled once.** v1-custom-05
+  (150 %): at 57 the rows and gaps make 403.95 pt in a 400 pt frame; Word takes 56 (rows 1.5 x 0.52 x 56 mm =
+  123.82 pt, 12.70 pt apart). The search remembers the height a row's text grew it to as a floor for the next pass;
+  it took the row's box after the hand scale, and the next pass scaled it again (95.81 x 1.5 x 1.5, 215.57 pt at 65),
+  so the rows, 2.25 x their constraint at every step, first fitted at 38 (126.03 pt, 8.62 pt apart). The floor is now taken before the hand scale
+  (`FontSearch.recordGrowth`); v2-box-03 and -04 (hier5, childText at custScaleY 102 %) were off by the same cause.
+- **A row past its frame by 0.04 pt doesn't fit.** v1-custom-09 (432 x 120 pt, 35 %): at 60 the rows overshoot the
+  frame by 0.04 pt at each end, and Word takes 59; our spill tolerance was 0.5 pt (from step 2, §13.3), now 0.01.
+- **The data point's own box (spPr xfrm, Word's record of a hand resize) plays no part in a fresh layout.** v2-box-01
+  and -02 state Alpha's box (0, 119062, 8255000 x 419100); Word's rows are those of the same diagram without it. So the
+  survey's three off Vertical Bullet Lists (s82-0b2ae5f6ed-04, -05, -07), whose caches equal that box, as drawn at
+  the hand edit, can't come from a fresh layout. Their sizes now match, and they come closer.
+- Per-shape gate against m33: 0 worse, 7 better. s82-1c92d242be-02 within 1 pt, s82-21f1a076c3-02 (Horizontal Bullet
+  List, hList1) exact, five more closer (the three above, s82-21f1a076c3-01, hProcess3's s82-016cd69daf-01). The
+  survey 68 exact, 89 within 1 pt (were 67, 87); the gallery unchanged (92, 117). Test: `handScaledRowsOfCustomText`
+  (35 %, 150 %, the 120 pt frame; each of the three changes reverted fails it).
+- **Still off: text that doesn't fit its hand-scaled row** (4 of the 14). In each, Word's spacing is 0.08 x 64 mm
+  (14.51 pt): primFontSz one step down, no further.
+  - v1-custom-10: two paragraphs of 14 pt custom text at 35 %, 432 x 160 pt. The rows are 0.35 x 0.52 x 64 mm
+    (33.02 pt), and the text overflows them.
+  - v1-custom-08: 40 pt custom text at 35 %. The rows are 44.37 pt (0.35 x 126.77, grown, unscaled, to about Beta's
+    two lines).
+  - v1-custom-06: plain text at 35 %. The rows are 97.51 pt and the text 31 pt, its largest size that fits that
+    box by our estimate of its lines: the row's size is not the text's.
+  - v1-custom-07: as 06, with Alpha custom text at 14 pt.
+
+  We step down to the floor. Four probes of one layout fit "one step, then the text is fitted to the rows apart from
+  primFontSz", but that rule is unexplained, so it isn't ported. v1-custom-01 (the round's control, no edit) is
+  within 1 pt (0.33 pt in the rows' height, as before).
+- **The Vertical Box List (list1)**: the gallery's hier5 and s82-1c92d242be-01 within 1 pt, s82-0b2ae5f6ed-15
+  exact, unchanged. s82-06e942e40c-02 (rows of 12 pt custom text in Times New Roman, Cyrillic, at custScaleY 1.35 to
+  2.47 and hand-moved) is still off, by another cause: its rows sit at primFontSz 16 in Word's cache, but our search
+  falls to the floor. Down to 23 the rows' bars (childText) spill above the frame; below that, the four paragraphs
+  of the tallest row measure 115.67 pt in our text layout, where Word's text box is 82.95 pt high, cached noAutofit.
+  It is the text's measure, not the layout; unmeasured.
