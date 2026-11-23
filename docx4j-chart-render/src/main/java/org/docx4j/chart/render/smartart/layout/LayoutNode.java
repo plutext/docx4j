@@ -124,6 +124,8 @@ final class LayoutNode {
 	Box box;
 	/** How far a hand move (custLinFact*) shifted this node after layout, {dx, dy}; null for none. */
 	double[] handShift;
+	/** The layout definition's uniqueId: on the root only. */
+	String layoutId;
 	/** A cycle's ring as placed, {cx, cy, r}; null for other nodes. */
 	double[] ring;
 	/** A curved connector drawn as a blockArc: {adj1, adj2 in degrees, adj3 a fraction}; else null. */

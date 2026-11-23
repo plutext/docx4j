@@ -4,9 +4,16 @@
 the radial residue and hub move"): one Word round, cr082-radial, every diagram with no cache, so that Word lays each
 out at open and caches it.
 
-    python3 -I build_phase4_radial_probes.py <gallery>/docx <control.docx> <staging-dir> [cycle]
+    python3 -I build_phase4_radial_probes.py <gallery>/docx <control.docx> <staging-dir> [cycle | list]
 
-With cycle, round cr082-radialcycle instead (findings section 13.16; Jason 2026-11-23: "three-spoke Radial Cycle",
+With list, round cr082-radiallist (findings section 13.21; Jason 2026-11-23: "Radial List's sizes", "Stage a round"):
+the gallery's one sample (3 spokes) leaves the ring's radius 38 pt beyond what its constraints explain, its spoke
+composites' content (0.4 + 0.04 + 0.6) wider than their stated width, and the arc per spoke count unseen:
+- k1-spokes     Radial List with 1 to 5 spokes, each with a child (its text beside it), at 650 x 400 pt;
+                the same without children; the gallery's data (its control);
+- k2-frames     3 spokes with children at 500 x 500, 900 x 300 and 400 x 650 pt, 4 at 500 x 500.
+
+With cycle, round cr082-radialcycle instead (findings section 13.20; Jason 2026-11-23: "three-spoke Radial Cycle",
 "Stage a round"): Radial Cycle with 2 and 4 spokes is right; with 3 Word fits the drawing to taller bounds (it fills
 94.6 % of the frame's height), with 6 its ring is 4 pt larger than the radial rule:
 - g1-spokes     Radial Cycle with 2 to 10 spokes (short labels) at 650 x 400 pt;
@@ -52,6 +59,20 @@ def main():
     def gen(d, n, title, w=650, h=400, label=lambda i: f"Spoke {i}"):
         return (frame(d, w, h), f"{title}, {n} spokes, {w:g} x {h:g} pt, no cache", dict(nc, data=tree(d, spokes(n, label))))
 
+    if sys.argv[4:] == ["list"]:
+        rlist = read("radial-list--hier5")
+
+        def lst(n, kids, w=650, h=400):
+            spec = [(f"Spoke {i}", [(f"Detail {i}", [])] if kids else []) for i in range(1, n + 1)]
+            title = f"Radial List, {n} spokes{' with children' if kids else ''}, {w:g} x {h:g} pt, no cache"
+            return (frame(rlist, w, h), title, dict(nc, data=tree(rlist, spec)))
+        jobs = [("k1-spokes", [(rlist, "Radial List, the gallery's data, no cache", nc)]
+                 + [lst(n, True) for n in range(1, 6)] + [lst(n, False) for n in range(1, 6)]),
+                ("k2-frames", [lst(3, True, w, h) for w, h in ((500, 500), (900, 300), (400, 650))]
+                 + [lst(4, True, 500, 500)])]
+        n = fp_build(out, control, "cr082-radiallist", jobs)
+        print(f"staged cr082-radiallist ({len(jobs)} jobs, {n} diagrams), with its control")
+        return
     if sys.argv[4:] == ["cycle"]:
         jobs = [("g1-spokes", [gen(rcycle, n, "Radial Cycle") for n in range(2, 11)]),
                 ("g2-frames", [gen(rcycle, n, "Radial Cycle", w, h) for n in (3, 6) for w, h in ((500, 500), (900, 300),

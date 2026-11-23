@@ -242,6 +242,23 @@ final class AlgLinear {
 		return false;
 	}
 
+	/** A composite's parts' extent {w, h} laid out at w x h, its and its parts' values kept. */
+	static double[] contentSize(LayoutNode comp, double w, double h) {
+		List<LayoutNode> nodes = comp.flatten();
+		List<java.util.Map<String, Double>> saved = new ArrayList<>();
+		for (LayoutNode n : nodes) {
+			saved.add(new java.util.HashMap<>(n.values));
+		}
+		Box keep = comp.box;
+		double cw = extentAlong(comp, w, h, true), ch = extentAlong(comp, w, h, false);
+		for (int i = 0; i < nodes.size(); i++) {
+			nodes.get(i).values.clear();
+			nodes.get(i).values.putAll(saved.get(i));
+		}
+		comp.box = keep;
+		return new double[] { cw, ch };
+	}
+
 	private static double extentAlong(LayoutNode comp, double w, double h, boolean horizontal) {
 		Box box = new Box(0, 0, w, h);
 		comp.box = box;

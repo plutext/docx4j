@@ -1690,3 +1690,34 @@ at 650 × 400 pt; 3 and 6 spokes at 500 × 500, 900 × 300 and 400 × 650; 3 wit
   and hier8 Radial Cycles and the survey's 10-spoke one within 1 pt (were off); cr082-radial's r3-03 and -05 too.
   Nothing else moved (the per-shape gate). Tests: `ringArcs` (the ring in the fit), `ringLengthPerSpoke` (the edge arc).
 
+### 13.21 Word's round cr082-radiallist: Radial List's sizes (2026-11-23)
+
+Jason: "Radial List's sizes", then "Stage a round", then "Port the measured table". The gallery's one Radial List
+(3 spokes) left the ring's radius 38 pt beyond what its constraints explain, and its spokes' content (title 0.4, gap
+0.04, text 0.6 of the composite) wider than the composite's stated width. Round `cr082-radiallist`
+(`build_phase4_radial_probes.py list`): 2 jobs, 15 cacheless Radial Lists, all silent (to-vm 421): the gallery's data;
+1 to 5 spokes at 650 × 400 pt with a child each, and the same without; 3 spokes at 500 × 500, 900 × 300 and
+400 × 650, 4 at 500 × 500. `tools/rlist.py`.
+
+- **Children change nothing.** With and without a child per spoke, every probe is the same to the EMU: the text
+  beside the title counts in the layout whether or not it has anything to say.
+- **A spoke is its content.** The ring places each spoke's composite by what it holds, title, gap and text,
+  1.56 of the hub wide where the composite states 1.5, its centre on the ring (3 spokes at 650 × 400: the
+  title's centre 92.32 pt, 0.48 of the hub, inside the content's).
+- **The radius, per spoke count.** The ring's radius over the hub's width is 1.3694, 1.4532, 1.4787, 1.4931 and
+  2.0556 for 1 to 5 spokes (the layout's chMax), the same at every frame. One spoke follows the radial rule (the hub's
+  and the content's half widths and the literal sp, 20 mm) to 0.6 pt; no rule found for 2 to 5. Given the radius,
+  the fit is exact (3 spokes: 1212/4096 at 650 × 400).
+- **The arcs are the layout's own.** One spoke at 90° (span 360), two from 70° by 40°, three from 60° by 30°, four
+  and five from 45° over 90°, clockwise from 12 o'clock.
+- **The spokes leave the hub's connSite at its box.** connSite is an ellipse 0.7 of the hub with `hideGeom`, and the
+  line starts on its box's edge, not its circle (k1-spokes-04: 1163667 EMU out at 42.72°, where the circle is
+  854924); it ends on the title's circle. A hidden geometry clips as its box.
+- Ported: `AlgCycle.arrangeRadial`, for Radial List's layout (`radial2`), bounds each spoke by its composite's content
+  (`AlgLinear.contentSize`) and takes the ring's radius from the measured table (`RADIAL_LIST_RATIO`); its one
+  spoke round the sized hub is a ring of one (it was laid out as a lone item, the hub a quarter of the frame;
+  other layouts' one spoke, unmeasured, unchanged);
+  `AlgConnector.edgeDistance` clips a hidden ellipse as its box. All 15 probes within 1 pt (were none), the worst
+  0.23 pt (5 spokes: the spokes' positions, Word's grid); the gallery's Radial List within 1 pt (the gallery 115,
+  was 114). Nothing else moved (the per-shape gate). Tests: `radialListRing`, `radialListSpokesLeaveConnSiteBox`.
+

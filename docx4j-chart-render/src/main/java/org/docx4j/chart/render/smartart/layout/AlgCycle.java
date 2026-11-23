@@ -168,6 +168,16 @@ final class AlgCycle {
 		}
 	}
 
+	/** Radial List's layout. */
+	static final String RADIAL_LIST = "urn:microsoft.com/office/officeart/2005/8/layout/radial2";
+
+	/**
+	 * Radial List's ring radius over its hub's width, by spoke count (1 to 5, its chMax), measured in
+	 * Word's caches and the same at every frame (round cr082-radiallist): only one spoke follows the
+	 * radial rule (hub and content half widths and the literal sp, to 0.5 pt); no rule found for 2 to 5.
+	 */
+	static final double[] RADIAL_LIST_RATIO = { 1.3694, 1.4532, 1.4787, 1.4931, 2.0556 };
+
 	/**
 	 * Where curved transitions draw the ring, the arc between neighbouring spokes' edges, in sibSp:
 	 * measured 0.61 of a spoke's width against sibSp's 0.3 for 6 to 10 spokes, constant to 0.002 where
@@ -234,6 +244,19 @@ final class AlgCycle {
 		// out to the radius plus the transitions' h, in the drawing it fits (3 and 5 spokes: 954/4096
 		// at 650 x 400), round cr082-radialcycle
 		double arcH = curvedTransitionH(node);
+		// Radial List: its spokes count as their composite's content (title, gap and text, 1.56 of the
+		// hub where the composite states 1.5), and the ring's radius is measured per spoke count, no
+		// rule found (round cr082-radiallist, constant across frames)
+		double boundW = itemW, boundH = itemH;
+		if (RADIAL_LIST.equals(node.root().layoutId) && n <= RADIAL_LIST_RATIO.length
+				&& "composite".equals(groups.get(0).get(0).algType())) {
+			double[] content = AlgLinear.contentSize(groups.get(0).get(0), itemW, itemH);
+			if (content[0] > 0 && content[1] > 0) {
+				boundW = content[0];
+				boundH = content[1];
+			}
+			r = RADIAL_LIST_RATIO[n - 1] * hubW;
+		}
 		if (arcH >= 0 && Math.abs(step) * n >= 359.999) {
 			r = Math.max(r, edgeArcRadius(n, itemW, EDGE_ARC_SIBSP * value(node, "sibSp")));
 		}
@@ -249,10 +272,10 @@ final class AlgCycle {
 			double a = Math.toRadians(stAng + i * step - 90);
 			xs[i] = r * Math.cos(a);
 			ys[i] = r * Math.sin(a);
-			minX = Math.min(minX, xs[i] - itemW / 2);
-			maxX = Math.max(maxX, xs[i] + itemW / 2);
-			minY = Math.min(minY, ys[i] - itemH / 2);
-			maxY = Math.max(maxY, ys[i] + itemH / 2);
+			minX = Math.min(minX, xs[i] - boundW / 2);
+			maxX = Math.max(maxX, xs[i] + boundW / 2);
+			minY = Math.min(minY, ys[i] - boundH / 2);
+			maxY = Math.max(maxY, ys[i] + boundH / 2);
 		}
 		double scale = Math.min(box.w / (maxX - minX), box.h / (maxY - minY));
 		double item = AlgLinear.gridScale(Math.min(1, scale));
@@ -308,7 +331,11 @@ final class AlgCycle {
 		double spanAng = param(node, "spanAng", 360);
 		boolean rotPath = "alongPath".equals(node.alg.param("rotPath"));
 
-		if (n == 1) {
+		// Radial List's one spoke round its sized hub is a ring of one (round cr082-radiallist: the
+		// spoke at stAng, the radius its measured ratio); other layouts' one spoke is unmeasured
+		boolean ringOfOne = RADIAL_LIST.equals(node.root().layoutId) && Math.abs(spanAng) >= 360 && hub != null
+				&& sized(hub) && sized(groups.get(0));
+		if (n == 1 && !ringOfOne) {
 			double w0 = box.w;
 			double h0 = Math.min(box.h, box.w * hOverW);
 			placeCentred(groups.get(0), cx0, cy0, w0, h0);

@@ -382,6 +382,129 @@ public class SmartArtAlgorithmsTest {
 		assertEquals(AlgCycle.EDGE_ARC_SIBSP * 0.3 * s0.w, edge, 0.005 * s0.w);
 	}
 
+	/**
+	 * Radial List's shape (its layout's uniqueId): a hub (connSite, a hidden ellipse 0.7 of it, and the
+	 * visible one) at the cycle's own point, and n spokes, each a composite 1.5 hub wide of a title
+	 * ellipse 0.4 of it, a gap of 0.04 and its children's text 0.6 wide, joined to the hub's connSite.
+	 */
+	private static SmartArtLayout.Result radialList(int n, boolean children) throws Exception {
+		double[][] angles = { { 90, 360 }, { 70, 40 }, { 60, 60 }, { 45, 90 } };
+		double[] a = angles[Math.min(n, 4) - 1];
+		String sp = "<dgm:alg type=\"sp\"/><dgm:shape type=\"ellipse\"%s/><dgm:presOf/><dgm:constrLst/><dgm:ruleLst/>";
+		String layout = "<dgm:layoutNode name=\"composite\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:presOf/><dgm:constrLst>"
+				+ constr("type=\"w\" for=\"ch\" forName=\"cycle\" refType=\"w\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"cycle\" refType=\"h\"") + "</dgm:constrLst><dgm:ruleLst/>"
+				+ "<dgm:layoutNode name=\"cycle\"><dgm:alg type=\"cycle\"><dgm:param type=\"stAng\" val=\"" + a[0] + "\"/>"
+				+ "<dgm:param type=\"spanAng\" val=\"" + a[1] + "\"/><dgm:param type=\"ctrShpMap\" val=\"fNode\"/></dgm:alg>"
+				+ "<dgm:shape/><dgm:presOf/><dgm:constrLst>" + constr("type=\"sp\" val=\"20\"")
+				+ constr("type=\"w\" for=\"ch\" forName=\"centerShape\" refType=\"w\"")
+				+ constr("type=\"w\" for=\"ch\" forName=\"node\" refType=\"w\" refFor=\"ch\" refForName=\"centerShape\" fact=\"1.5\"")
+				+ constr("type=\"sibSp\" refType=\"w\" refFor=\"ch\" refForName=\"centerShape\" op=\"equ\" fact=\"0.08\"")
+				+ "</dgm:constrLst><dgm:ruleLst/>"
+				+ "<dgm:layoutNode name=\"centerShape\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:presOf/><dgm:constrLst>"
+				+ constr("type=\"w\" for=\"ch\" forName=\"connSite\" refType=\"w\" fact=\"0.7\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"connSite\" refType=\"w\" fact=\"0.7\"")
+				+ constr("type=\"ctrX\" for=\"ch\" forName=\"connSite\" refType=\"w\" fact=\"0.5\"")
+				+ constr("type=\"ctrY\" for=\"ch\" forName=\"connSite\" refType=\"h\" fact=\"0.5\"")
+				+ constr("type=\"w\" for=\"ch\" forName=\"visible\" refType=\"w\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"visible\" refType=\"w\"")
+				+ constr("type=\"ctrX\" for=\"ch\" forName=\"visible\" refType=\"w\" fact=\"0.5\"")
+				+ constr("type=\"ctrY\" for=\"ch\" forName=\"visible\" refType=\"h\" fact=\"0.5\"") + "</dgm:constrLst><dgm:ruleLst/>"
+				+ "<dgm:layoutNode name=\"connSite\">" + String.format(sp, " hideGeom=\"1\"") + "</dgm:layoutNode>"
+				+ "<dgm:layoutNode name=\"visible\">" + String.format(sp, "") + "</dgm:layoutNode></dgm:layoutNode>"
+				+ "<dgm:forEach name=\"spokes\" axis=\"ch\"><dgm:forEach name=\"n\" axis=\"self\" ptType=\"node\">"
+				+ "<dgm:layoutNode name=\"node\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:presOf/><dgm:constrLst>"
+				+ constr("type=\"t\" for=\"ch\" forName=\"parentNode\"") + constr("type=\"l\" for=\"ch\" forName=\"parentNode\"")
+				+ constr("type=\"w\" for=\"ch\" forName=\"parentNode\" refType=\"w\" fact=\"0.4\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"parentNode\" refType=\"w\" refFor=\"ch\" refForName=\"parentNode\" op=\"equ\"")
+				+ constr("type=\"ctrY\" for=\"ch\" forName=\"childNode\" refType=\"h\" refFor=\"ch\" refForName=\"parentNode\" fact=\"0.5\"")
+				+ constr("type=\"l\" for=\"ch\" forName=\"childNode\" refType=\"w\" refFor=\"ch\" refForName=\"parentNode\" op=\"equ\" fact=\"1.1\"")
+				+ constr("type=\"w\" for=\"ch\" forName=\"childNode\" refType=\"w\" fact=\"0.6\"")
+				+ constr("type=\"h\" for=\"ch\" forName=\"childNode\" refType=\"h\" refFor=\"ch\" refForName=\"parentNode\"")
+				+ "</dgm:constrLst><dgm:ruleLst/>"
+				+ "<dgm:layoutNode name=\"parentNode\"><dgm:alg type=\"tx\"/><dgm:shape type=\"ellipse\"/><dgm:presOf axis=\"self\"/>"
+				+ "<dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode>"
+				+ "<dgm:layoutNode name=\"childNode\" moveWith=\"parentNode\"><dgm:alg type=\"tx\"/><dgm:shape type=\"rect\"/>"
+				+ "<dgm:presOf axis=\"des\" ptType=\"node\"/><dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode></dgm:layoutNode>"
+				+ "</dgm:forEach><dgm:forEach name=\"tr\" axis=\"self\" ptType=\"parTrans\" cnt=\"1\">"
+				+ "<dgm:layoutNode name=\"spoke\"><dgm:alg type=\"conn\"><dgm:param type=\"dim\" val=\"1D\"/>"
+				+ "<dgm:param type=\"endSty\" val=\"noArr\"/><dgm:param type=\"begPts\" val=\"auto\"/>"
+				+ "<dgm:param type=\"endPts\" val=\"auto\"/><dgm:param type=\"srcNode\" val=\"connSite\"/>"
+				+ "<dgm:param type=\"dstNode\" val=\"parentNode\"/></dgm:alg><dgm:shape type=\"conn\"/><dgm:presOf axis=\"self\"/>"
+				+ "<dgm:constrLst>" + constr("type=\"connDist\"") + constr("type=\"w\" val=\"1\"") + constr("type=\"h\" val=\"5\"")
+				+ "</dgm:constrLst><dgm:ruleLst/></dgm:layoutNode></dgm:forEach></dgm:forEach></dgm:layoutNode></dgm:layoutNode>";
+		CTDiagramDefinition def = def(layout);
+		def.setUniqueId(AlgCycle.RADIAL_LIST);
+		String[][] points = new String[children ? 2 * n : n][];
+		for (int i = 0; i < n; i++) {
+			points[i] = node("s" + i, "0");
+			if (children) {
+				points[n + i] = node("d" + i, "s" + i);
+			}
+		}
+		return SmartArtLayout.layout(data(points), def, 650, 400);
+	}
+
+	@Test
+	public void radialListRing() throws Exception {
+		// Radial List (findings 13.21): each spoke centred on the ring by its content (title, gap and
+		// text), the ring's radius its measured ratio to the hub's width for the spoke count, the
+		// first spoke at stAng clockwise from 12 o'clock, the rest spanAng / (n - 1) on
+		for (int n = 1; n <= 5; n++) {
+			for (boolean children : new boolean[] { true, false }) {
+				SmartArtLayout.Result r = radialList(n, children);
+				SmartArtLayout.Shape hub = named(r, "visible").get(0);
+				List<SmartArtLayout.Shape> titles = named(r, "parentNode");
+				assertEquals(n, titles.size());
+				// the fit, by the content's bounds and the ratio: Word's hub, 650 k / 4096 wide
+				int[] k = { 1546, 1548, 1212, 929, 718 };
+				assertEquals(n + " spokes, children " + children, 650.0 * k[n - 1] / 4096, hub.w, 1e-6);
+				double hx = hub.x + hub.w / 2, hy = hub.y + hub.h / 2;
+				double[] a = n == 1 ? new double[] { 90, 0 } : n == 2 ? new double[] { 70, 40 }
+						: n == 3 ? new double[] { 60, 30 } : new double[] { 45, 90.0 / (n - 1) };
+				for (int i = 0; i < n; i++) {
+					SmartArtLayout.Shape t = titles.get(i);
+					// the content: the title 0.4 of the composite, the gap 0.04, the text 0.6
+					double cx = t.x + t.w * 1.04 / 0.4 / 2, cy = t.y + t.h / 2;
+					double ang = Math.toDegrees(Math.atan2(cx - hx, hy - cy));
+					assertEquals(n + " spokes, children " + children, a[0] + i * a[1], ang, 1e-6);
+					// the items on Word's bisection grid, the ring at the exact fit: within a grid step (5
+					// spokes' hub 718/4096 of the frame's width, a step 0.14 % of it)
+					assertEquals(n + " spokes, children " + children, 1,
+							Math.hypot(cx - hx, cy - hy) / hub.w / AlgCycle.RADIAL_LIST_RATIO[n - 1], 0.002);
+				}
+			}
+		}
+	}
+
+	@Test
+	public void radialListSpokesLeaveConnSiteBox() throws Exception {
+		// Radial List's spokes (findings 13.21): from the hub's connSite, a hidden ellipse, at its box's
+		// edge (Word's k1-spokes-04: 1163667 EMU out at 42.72 degrees where the circle would be 854924),
+		// to the title's outline
+		SmartArtLayout.Result r = radialList(3, true);
+		SmartArtLayout.Shape hub = named(r, "visible").get(0);
+		double hx = hub.x + hub.w / 2, hy = hub.y + hub.h / 2, site = 0.35 * hub.w;
+		List<SmartArtLayout.Shape> lines = named(r, "spoke"), titles = named(r, "parentNode");
+		assertEquals(3, lines.size());
+		for (SmartArtLayout.Shape l : lines) {
+			double c = Math.cos(Math.toRadians(l.rot)), s = Math.sin(Math.toRadians(l.rot));
+			double mx = l.x + l.w / 2, my = l.y + l.h / 2;
+			double[] p = { mx - c * l.w / 2, my - s * l.w / 2 }, q = { mx + c * l.w / 2, my + s * l.w / 2 };
+			double[] beg = Math.hypot(p[0] - hx, p[1] - hy) < Math.hypot(q[0] - hx, q[1] - hy) ? p : q;
+			double[] end = beg == p ? q : p;
+			// the start on connSite's box: |dx| or |dy| its half width, the other within it
+			double dx = Math.abs(beg[0] - hx), dy = Math.abs(beg[1] - hy);
+			assertEquals(site, Math.max(dx, dy), 1e-3);
+			// the end on a title's circle
+			double best = Double.MAX_VALUE;
+			for (SmartArtLayout.Shape t : titles) {
+				best = Math.min(best, Math.abs(Math.hypot(end[0] - (t.x + t.w / 2), end[1] - (t.y + t.h / 2)) - t.w / 2));
+			}
+			assertEquals(0, best, 1e-3);
+		}
+	}
+
 	// ---- pyra
 
 	@Test

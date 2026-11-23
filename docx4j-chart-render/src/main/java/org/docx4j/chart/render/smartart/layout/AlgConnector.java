@@ -568,11 +568,16 @@ final class AlgConnector {
 		return "w".equals(type) || "h".equals(type);
 	}
 
-	/** From a shape's centre to its outline along (dx, dy). */
+	/**
+	 * From a shape's centre to its outline along (dx, dy). A hidden geometry (hideGeom) is its box:
+	 * Radial List's spokes leave the hub's connSite, a hidden ellipse, at its box's edge (round
+	 * cr082-radiallist).
+	 */
 	static double edgeDistance(LayoutNode shape, Box box, double dx, double dy) {
 		double halfW = box.w / 2;
 		double halfH = box.h / 2;
-		if (shape.shape != null && "ellipse".equals(shape.shape.type) && halfW > 0 && halfH > 0) {
+		if (shape.shape != null && "ellipse".equals(shape.shape.type) && !shape.shape.hideGeom && halfW > 0
+				&& halfH > 0) {
 			return (halfW * halfH) / Math.hypot(halfH * dx, halfW * dy);
 		}
 		double tx = dx == 0 ? Double.POSITIVE_INFINITY : halfW / Math.abs(dx);

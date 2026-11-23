@@ -260,6 +260,7 @@ public final class SmartArtLayout {
 			}
 		}
 		root.context = new LayoutContext(measure);
+		root.layoutId = def.uniqueId;
 		LayoutDriver.layoutTree(root, w, h);
 		List<Shape> shapes = new ArrayList<>();
 		collect(Collections.singletonList(root), shapes);

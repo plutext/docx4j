@@ -376,6 +376,9 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       - Word's round `cr082-radialcycle` (findings §13.20): a ring drawn by curved transitions leaves about twice sibSp
         of ring between neighbouring spokes' edges and counts the ring in the fit (to the radius plus the transitions' h);
         Radial Cycle with 2 to 10 spokes within 1 pt, the gallery 114 within 1 pt (was 112).
+      - Word's round `cr082-radiallist` (findings §13.21): Radial List's spokes bounded by their composite's content,
+        the ring's radius measured per spoke count (no rule for 2 to 5), one spoke a ring of one, a hidden ellipse
+        clipped as its box; the round's 15 within 1 pt (were none), the gallery 115 (was 114).
   - Then the port: the chosen paths ported to Java. It takes the file's own layout definition
     (layout nodes, `alg`, `choose`/`if`, `forEach`, `constrLst`, `ruleLst`, `presOf`, `shape`) with the data model,
     quick style and colours, and gives the `dsp:spTree` Word would have cached. Phases 1 to 3 draw it.
