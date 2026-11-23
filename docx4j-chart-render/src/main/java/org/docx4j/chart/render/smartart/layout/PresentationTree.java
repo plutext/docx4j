@@ -131,6 +131,7 @@ final class PresentationTree {
 				node.rules.addAll(((RulesStatement) s).rules);
 			} else if (s instanceof VarsStatement) {
 				node.vars.putAll(((VarsStatement) s).vars);
+				node.varLst = ((VarsStatement) s).source;
 				node.vars.putAll(recorded(point, node.name));
 			}
 		}

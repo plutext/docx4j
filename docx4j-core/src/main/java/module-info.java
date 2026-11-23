@@ -230,6 +230,8 @@ module org.docx4j.core {
     uses org.docx4j.model.chart.ChartRenderer;
     // docx4j-chart-render provides this too: a shape drawn for HTML (CR-080 phase 5)
     uses org.docx4j.model.shapes.ShapeDrawer;
+    // docx4j-chart-render provides this too: a SmartArt diagram's presentation model and drawing cache written (CR-082 phase 5)
+    uses org.docx4j.model.diagram.DiagramCacheWriter;
     // a chartex renderer provides this (the Enterprise jar's; CR-039)
     uses org.docx4j.model.chart.ChartExRenderer;
 

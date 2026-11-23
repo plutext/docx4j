@@ -296,9 +296,12 @@ final class LayoutDefinition {
 
 	static final class VarsStatement extends Statement {
 		final Map<String, String> vars;
+		/** The varLst as the definition states it: a presentation point's presLayoutVars (CR-082 phase 5). */
+		final CTLayoutVariablePropertySet source;
 
-		VarsStatement(Map<String, String> vars) {
+		VarsStatement(Map<String, String> vars, CTLayoutVariablePropertySet source) {
 			this.vars = vars;
+			this.source = source;
 		}
 	}
 
@@ -340,7 +343,7 @@ final class LayoutDefinition {
 		if (o instanceof CTForEach) {
 			CTForEach f = (CTForEach) o;
 			ForEach forEach = new ForEach(emptyToNull(f.getName()), emptyToNull(f.getRef()),
-					iterator(f.getAxis(), f.getPtType(), f.getHideLastTrans(), f.getSt(), f.getCnt(), f.getStep()));
+					iterator(f));
 			body(f.getAlgOrShapeOrPresOf(), forEach.body, named);
 			if (forEach.name != null) {
 				named.put(forEach.name, forEach);
@@ -352,8 +355,7 @@ final class LayoutDefinition {
 			Choose choose = new Choose();
 			for (CTWhen when : c.getIf()) {
 				Branch b = new Branch(new Condition(
-						iterator(when.getAxis(), when.getPtType(), when.getHideLastTrans(), when.getSt(),
-								when.getCnt(), when.getStep()),
+						iterator(when),
 						when.getFunc() == null ? "cnt" : when.getFunc().value(), when.getArg(),
 						when.getOp() == null ? "equ" : when.getOp().value(),
 						when.getVal() == null ? "" : when.getVal()));
@@ -392,7 +394,7 @@ final class LayoutDefinition {
 		if (o instanceof CTPresentationOf) {
 			CTPresentationOf p = (CTPresentationOf) o;
 			return new PresOfStatement(
-					iterator(p.getAxis(), p.getPtType(), p.getHideLastTrans(), p.getSt(), p.getCnt(), p.getStep()));
+					iterator(p));
 		}
 		if (o instanceof CTConstraints) {
 			List<Constraint> list = new ArrayList<>();
@@ -411,7 +413,7 @@ final class LayoutDefinition {
 			return new RulesStatement(list);
 		}
 		if (o instanceof CTLayoutVariablePropertySet) {
-			return new VarsStatement(variables((CTLayoutVariablePropertySet) o));
+			return new VarsStatement(variables((CTLayoutVariablePropertySet) o), (CTLayoutVariablePropertySet) o);
 		}
 		return null;
 	}
@@ -489,6 +491,43 @@ final class LayoutDefinition {
 		}
 		// only if reflection fails: an explicit val="0" then reads as absent
 		return c.getVal() == 0 ? null : c.getVal();
+	}
+
+	/**
+	 * The iterator attributes of a forEach, if or presOf, read as written: their generated getters make an empty list of
+	 * an absent attribute, which JAXB then writes as {@code attr=""}, so that laying a diagram out would change its
+	 * layout definition (Word, given such a definition, saves it as a copy of its own, its uniqueId with "#1": CR-082
+	 * phase 5's round).
+	 */
+	@SuppressWarnings("unchecked")
+	private static Iterator iterator(Object o) {
+		return iterator((List<STAxisType>) raw(o, "axis"), (List<STElementType>) raw(o, "ptType"), (List<Boolean>) raw(o, "hideLastTrans"),
+				(List<Integer>) raw(o, "st"), (List<Long>) raw(o, "cnt"), (List<Integer>) raw(o, "step"));
+	}
+
+	private static final Map<String, Field> LISTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/** A list attribute's field as it stands, an absent one an empty list (not stored); by its getter if reflection fails. */
+	private static List<?> raw(Object o, String name) {
+		try {
+			Field f = LISTS.computeIfAbsent(o.getClass().getName() + "." + name, k -> {
+				try {
+					Field x = o.getClass().getDeclaredField(name);
+					x.setAccessible(true);
+					return x;
+				} catch (ReflectiveOperationException | RuntimeException e) {
+					throw new IllegalStateException(e);
+				}
+			});
+			List<?> v = (List<?>) f.get(o);
+			return v == null ? Collections.emptyList() : v;
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			try {
+				return (List<?>) o.getClass().getMethod("get" + Character.toUpperCase(name.charAt(0)) + name.substring(1)).invoke(o);
+			} catch (ReflectiveOperationException e2) {
+				return Collections.emptyList();
+			}
+		}
 	}
 
 	private static Iterator iterator(List<STAxisType> axis, List<STElementType> ptType, List<Boolean> hideLastTrans,

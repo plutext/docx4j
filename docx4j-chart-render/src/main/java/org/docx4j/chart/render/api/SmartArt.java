@@ -236,6 +236,91 @@ public final class SmartArt {
 		return ShapeRenderer.drawDiagram(drawing, fonts, theme, cx, cy, relId -> null);
 	}
 
+	/**
+	 * {@code smartart.cache.unlisted}: a drawing cache written for a diagram whose layout isn't one the engine is known
+	 * to reproduce as Word does (phase 4's allow-list), on the caller's word (CR-082 phase 5); logged at info
+	 */
+	public static final String CACHE_UNLISTED = "smartart.cache.unlisted";
+
+	private static final String DIAGRAM_EXT = "http://schemas.microsoft.com/office/drawing/2008/diagram";
+	private static final String DIAGRAM_NS = "http://schemas.openxmlformats.org/drawingml/2006/diagram";
+
+	/**
+	 * What Word saves beside a diagram once it has laid it out, written for one docx4j made (CR-082 phase 5, D10): the
+	 * diagram laid out by the engine ({@code SmartArtCache}), its presentation model written into its data part (its
+	 * layout part's unnamed elements named as Word names them), and
+	 * its drawing cache as a {@code DiagramDrawingPart} of its host, named by a {@code dsp:dataModelExt} in its data
+	 * model, so that a reader that draws only the cache draws it too. Its text is fitted in its host's theme fonts.
+	 * Prefer {@link org.docx4j.model.diagram.DiagramCache#write}, which needs no dependency on this module.
+	 *
+	 * @param anyLayout whether a layout not on the allow-list is written too ({@link #CACHE_UNLISTED})
+	 * @param replacePresentation whether presentation points its data model holds are replaced
+	 * @return null where written, else why not
+	 */
+	public static String writeCache(DiagramRef ref, boolean anyLayout, boolean replacePresentation) {
+		if (ref == null) return "no diagram";
+		if (ref.getMissing() == null) return "it has a drawing cache already";
+		if (!DiagramRef.NO_CACHE.equals(ref.getMissing())) return "its data part names no drawing cache it has (" + ref.getMissing() + ")";
+		if (ref.getWidth() == null || ref.getHeight() == null || ref.getWidth() <= 0 || ref.getHeight() <= 0) return "it has no extent";
+		org.docx4j.openpackaging.parts.DrawingML.DiagramDataPart dp = ref.getDataPart();
+		org.docx4j.dml.diagram.CTDataModel data = dp == null ? null : dp.getJaxbElement();
+		if (data == null) return "no data model";
+		org.docx4j.openpackaging.parts.DrawingML.DiagramLayoutPart lp = ref.getLayoutPart();
+		org.docx4j.dml.diagram.CTDiagramDefinition def = lp == null ? null : lp.getJaxbElement();
+		if (def == null) return "no layout definition";
+		boolean listed = AllowedLayouts.allows(def.getUniqueId());
+		if (!listed && !anyLayout) return "its layout (" + def.getUniqueId() + ") isn't one the engine reproduces";
+		// as they were, should the drawing part not be added after the data model is written
+		org.docx4j.dml.diagram.CTPtList ptLst = data.getPtLst();
+		org.docx4j.dml.diagram.CTCxnList cxnLst = data.getCxnLst();
+		Part host = ref.getHost();
+		ThemeColors theme = ThemeColors.of(host);
+		ChartFonts fonts = ChartFonts.of(host);
+		org.docx4j.openpackaging.parts.DrawingML.DiagramStylePart sp = ref.getStylePart();
+		org.docx4j.openpackaging.parts.DrawingML.DiagramColorsPart cp = ref.getColorsPart();
+		org.docx4j.chart.render.smartart.layout.SmartArtCache.Written w = org.docx4j.chart.render.smartart.layout.SmartArtCache.write(data, def,
+				ref.getWidth() / 12700.0, ref.getHeight() / 12700.0, DiagramTextMeasure.of(fonts, theme),
+				new SmartArtDrawing.Styles(sp == null ? null : sp.getJaxbElement(), cp == null ? null : cp.getJaxbElement(), theme),
+				replacePresentation);
+		if (w.declined != null) return w.declined;
+		// the presentation points name the layout's nodes as Word names them
+		lp.setJaxbElement(w.layout);
+		try {
+			org.docx4j.openpackaging.parts.DrawingML.DiagramDrawingPart drawing = new org.docx4j.openpackaging.parts.DrawingML.DiagramDrawingPart(
+					new org.docx4j.openpackaging.parts.PartName(drawingPartName(dp)));
+			drawing.setJaxbElement(w.drawing);
+			org.docx4j.relationships.Relationship rel = host.addTargetPart(drawing,
+					org.docx4j.openpackaging.parts.relationships.RelationshipsPart.AddPartBehaviour.RENAME_IF_NAME_EXISTS);
+			org.docx4j.dml.diagram2008.CTDataModelExtBlock block = new org.docx4j.dml.diagram2008.CTDataModelExtBlock();
+			block.setRelId(rel.getId());
+			block.setMinVer(DIAGRAM_NS);
+			org.docx4j.dml.CTOfficeArtExtension ext = new org.docx4j.dml.CTOfficeArtExtension();
+			ext.setUri(DIAGRAM_EXT);
+			ext.setAny(new org.docx4j.dml.diagram2008.ObjectFactory().createDataModelExt(block));
+			if (data.getExtLst() == null) data.setExtLst(new org.docx4j.dml.CTOfficeArtExtensionList());
+			data.getExtLst().getExt().removeIf(e -> DIAGRAM_EXT.equals(e.getUri()));
+			data.getExtLst().getExt().add(ext);
+		} catch (org.docx4j.openpackaging.exceptions.InvalidFormatException e) {
+			data.setPtLst(ptLst);
+			data.setCxnLst(cxnLst);
+			lp.setJaxbElement(def);
+			return "its drawing part couldn't be added: " + e;
+		}
+		if (!listed) {
+			log.info(CACHE_UNLISTED + ": a drawing cache written for a SmartArt diagram whose layout (" + def.getUniqueId()
+					+ ") isn't on the allow-list (CR-082 phase 5)");
+		}
+		return null;
+	}
+
+	/** The drawing part's name beside the data part's: /word/diagrams/data3.xml gives drawing3.xml */
+	private static String drawingPartName(Part data) {
+		String name = data.getPartName().getName();
+		int slash = name.lastIndexOf('/');
+		String dir = name.substring(0, slash + 1), file = name.substring(slash + 1);
+		return dir + (file.startsWith("data") ? "drawing" + file.substring(4) : "drawing1.xml");
+	}
+
 	/** A picture fill's picture, by a relationship of the drawing part; null where ImageIO can't read it */
 	private static BufferedImage picture(Part host, String relId) {
 		try {

@@ -122,10 +122,17 @@ public final class SmartArtLayout {
 		public final List<Shape> shapes;
 		/** null when laid out, else why not. */
 		public final String declined;
+		/** The presentation tree laid out, every layout node instance (CR-082 phase 5's presentation points); null if declined. */
+		final LayoutNode root;
 
 		Result(List<Shape> shapes, String declined) {
+			this(shapes, declined, null);
+		}
+
+		Result(List<Shape> shapes, String declined, LayoutNode root) {
 			this.shapes = shapes;
 			this.declined = declined;
+			this.root = root;
 		}
 	}
 
@@ -289,7 +296,7 @@ public final class SmartArtLayout {
 		if (measure != null) {
 			fitText(shapes, measure);
 		}
-		return new Result(shapes, null);
+		return new Result(shapes, null, root);
 	}
 
 	/**

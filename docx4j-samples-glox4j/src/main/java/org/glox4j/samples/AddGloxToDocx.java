@@ -6,12 +6,15 @@ import org.docx4j.XmlUtils;
 import org.docx4j.dml.diagram.CTDataModel;
 import org.docx4j.dml.diagram.CTElemPropSet;
 import org.docx4j.dml.diagram.ObjectFactory;
+import org.docx4j.model.diagram.DiagramCache;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.DrawingML.DiagramColorsPart;
 import org.docx4j.openpackaging.parts.DrawingML.DiagramDataPart;
 import org.docx4j.openpackaging.parts.DrawingML.DiagramLayoutPart;
 import org.docx4j.openpackaging.parts.DrawingML.DiagramStylePart;
+import org.docx4j.wml.Drawing;
 import org.docx4j.wml.P;
+import org.docx4j.wml.R;
 import org.glox4j.openpackaging.packages.GloxPackage;
 
 /**
@@ -31,7 +34,9 @@ public class AddGloxToDocx {
 	 */
 	public static void main(String[] args) throws Exception {
 
-		String inputfilepath = System.getProperty("user.dir") + "/sample-docs/Hier2Level.glox";
+		// [glox file [output docx]]
+		String inputfilepath = args.length > 0 ? args[0] : System.getProperty("user.dir") + "/sample-docs/Hier2Level.glox";
+		String outputfilepath = args.length > 1 ? args[1] : System.getProperty("user.dir") + "/glox-p1.docx";
 //			inputfilepath = System.getProperty("user.dir") + "/sample-docs/extracted/SmartArt-BasicChevronProcess.pptx.glox";
 //		String inputfilepath = System.getProperty("user.dir") + "/RectTimeline2.glox";
 
@@ -101,15 +106,29 @@ public class AddGloxToDocx {
 		String styleRelId = wordMLPackage.getMainDocumentPart().addTargetPart(style).getId();
 
 		// Now use it in the docx
-		wordMLPackage.getMainDocumentPart().addObject(
-				createSmartArt( layoutRelId,  dataRelId, colorsRelId,  styleRelId));
+		P p = createSmartArt( layoutRelId,  dataRelId, colorsRelId,  styleRelId);
+		wordMLPackage.getMainDocumentPart().addObject(p);
+
+		// Lay it out, and write the presentation model and drawing cache Word would save, so that a
+		// reader that draws only the cache (LibreOffice, a viewer) draws it too (CR-082 phase 5).
+		// Needs docx4j-chart-render; a glox layout isn't on the engine's allow-list, so ask for any layout.
+		String notWritten = DiagramCache.write(wordMLPackage.getMainDocumentPart(), inline(p), true, false);
+		if (notWritten != null) {
+			System.out.println("No drawing cache: " + notWritten);
+		}
 
 
-		wordMLPackage.save(new java.io.File(
-				System.getProperty("user.dir") + "/glox-p1.docx" ) );
+		wordMLPackage.save(new java.io.File(outputfilepath));
 
 		System.out.println("Done!");
 
+	}
+
+	/** The wp:inline in the paragraph createSmartArt makes */
+	static Object inline(P p) {
+		R r = (R) p.getContent().get(0);
+		Drawing drawing = (Drawing) XmlUtils.unwrap(r.getContent().get(0));
+		return drawing.getAnchorOrInline().get(0);
 	}
 
 	public static P createSmartArt(String layoutRelId, String dataRelId,

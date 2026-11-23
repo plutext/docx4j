@@ -76,8 +76,8 @@ import org.docx4j.model.color.ThemeColors;
  *
  * <ul>
  * <li>Label: the presentation point's {@code presStyleLbl}, {@code presStyleIdx} and
- * {@code presStyleCnt}; with none (SmartArt made without presentation points, phase 5), the layout
- * node's label (or its nearest ancestor's) and the shape's place among that label's shapes.</li>
+ * {@code presStyleCnt}; with none (SmartArt made without presentation points, phase 5), as Word
+ * gives them ({@link StyleLabels}).</li>
  * <li>{@code dsp:style}: the quick style's {@code dgm:style} for the label; a style set by hand
  * ({@code prSet/style} on the presentation point, else on the data point the shape takes its hand
  * edits from) instead, its references' colours used as they stand.</li>
@@ -104,7 +104,7 @@ import org.docx4j.model.color.ThemeColors;
  * reference (no fill), under an effect reference (the theme's effects as they stand); a hand style's
  * reference with no colour (no fill); a shape presenting one point not its own other than a
  * transition (taken as {@link #editedPoint} says). Rotations are written as Word writes the text box's
- * (negative turns kept); every shape's id is 0, which phase 5 must number.</p>
+ * (negative turns kept); every shape's id is 0 and its name empty, as in every cache Word writes.</p>
  */
 public final class SmartArtDrawing {
 
@@ -165,6 +165,14 @@ public final class SmartArtDrawing {
 
 	/** The diagram's drawing cache: its shapes in Word's z-order ({@link #zOrder}). */
 	public static CTDrawing of(SmartArtLayout.Result r, Styles styles) {
+		return of(r, styles, null);
+	}
+
+	/**
+	 * The drawing cache, each shape's modelId its node's presentation point's in {@code ids} where
+	 * it has one there (the presentation points phase 5 writes), else as {@link #of(SmartArtLayout.Result, Styles)}.
+	 */
+	static CTDrawing of(SmartArtLayout.Result r, Styles styles, Map<LayoutNode, String> ids) {
 		CTDrawing d = new CTDrawing();
 		CTGroupShape tree = new CTGroupShape();
 		CTGroupShapeNonVisual nv = new CTGroupShapeNonVisual();
@@ -178,7 +186,12 @@ public final class SmartArtDrawing {
 		}
 		Map<Shape, Label> labels = labels(r.shapes);
 		for (Shape s : zOrder(r.shapes)) {
-			tree.getSpOrGrpSp().add(shape(s, labels.get(s), styles));
+			CTShape sp = shape(s, labels.get(s), styles);
+			String id = ids == null ? null : ids.get(s.node);
+			if (id != null) {
+				sp.setModelId(id);
+			}
+			tree.getSpOrGrpSp().add(sp);
 		}
 		return d;
 	}
@@ -275,28 +288,9 @@ public final class SmartArtDrawing {
 		return s.node == null || s.node.point == null ? null : s.node.point.presPtByName.get(s.node.name);
 	}
 
-	/** The layout node's style label, else its nearest ancestor's. */
-	static String nodeLabel(LayoutNode n) {
-		for (LayoutNode m = n; m != null; m = m.parent) {
-			if (m.styleLbl != null && !m.styleLbl.isEmpty()) {
-				return m.styleLbl;
-			}
-		}
-		return null;
-	}
-
-	/** Each shape's label: its pres point's, else its node's with its place among the label's shapes. */
+	/** Each shape's label: its pres point's, else its node's as Word gives it ({@link StyleLabels}). */
 	static Map<Shape, Label> labels(List<Shape> shapes) {
-		Map<String, Integer> counts = new HashMap<>();
-		Map<Shape, Integer> place = new IdentityHashMap<>();
-		for (Shape s : shapes) {
-			String l = nodeLabel(s.node);
-			if (l != null) {
-				int k = counts.getOrDefault(l, 0);
-				place.put(s, k);
-				counts.put(l, k + 1);
-			}
-		}
+		Map<Shape, Label> computed = computedLabels(shapes);
 		Map<Shape, Label> out = new IdentityHashMap<>();
 		for (Shape s : shapes) {
 			CTPt pt = presPoint(s);
@@ -305,29 +299,24 @@ public final class SmartArtDrawing {
 				out.put(s, new Label(ps.getPresStyleLbl(), ps.getPresStyleIdx() == null ? 0 : ps.getPresStyleIdx(),
 						ps.getPresStyleCnt() == null ? 0 : ps.getPresStyleCnt()));
 			} else {
-				String l = nodeLabel(s.node);
-				out.put(s, new Label(l, place.getOrDefault(s, 0), l == null ? 0 : counts.get(l)));
+				out.put(s, computed.get(s));
 			}
 		}
 		return out;
 	}
 
-	/** A shape's computed label, ignoring its pres point (to measure the rule against Word's). */
+	/** A shape's computed label, its node's ({@link StyleLabels}), ignoring its pres point (to measure the rule against Word's). */
 	static Map<Shape, Label> computedLabels(List<Shape> shapes) {
-		Map<String, Integer> counts = new HashMap<>();
-		Map<Shape, Integer> place = new IdentityHashMap<>();
+		Map<LayoutNode, StyleLabels.Label> byNode = new IdentityHashMap<>();
 		for (Shape s : shapes) {
-			String l = nodeLabel(s.node);
-			if (l != null) {
-				int k = counts.getOrDefault(l, 0);
-				place.put(s, k);
-				counts.put(l, k + 1);
+			if (!byNode.containsKey(s.node)) {
+				byNode.putAll(StyleLabels.of(s.node.root()));
 			}
 		}
 		Map<Shape, Label> out = new IdentityHashMap<>();
 		for (Shape s : shapes) {
-			String l = nodeLabel(s.node);
-			out.put(s, new Label(l, place.getOrDefault(s, 0), l == null ? 0 : counts.get(l)));
+			StyleLabels.Label l = byNode.get(s.node);
+			out.put(s, l == null ? new Label(null, 0, 0) : new Label(l.name, l.idx, l.cnt));
 		}
 		return out;
 	}

@@ -110,6 +110,8 @@ final class LayoutNode {
 	final List<Constraint> constraints = new ArrayList<>();
 	final List<Rule> rules = new ArrayList<>();
 	final Map<String, String> vars = new HashMap<>();
+	/** The definition's varLst for this node, as stated, or null: Word writes it on the presentation point. */
+	org.docx4j.dml.diagram.CTLayoutVariablePropertySet varLst;
 	final List<LayoutNode> children = new ArrayList<>();
 	final LayoutNode parent;
 	/** Document order, for a stable z-order. */

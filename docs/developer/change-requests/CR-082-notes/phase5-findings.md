@@ -1,0 +1,209 @@
+# CR-082 phase 5: a cache for docx4j's own SmartArt (findings)
+
+Begun 2026-11-24 on Jason's word ("start CR-082 phase 5"). Phase 5 (§6, D10): SmartArt docx4j makes
+(`CreateDocxWithSmartArt`, glox4j's `AddGloxToDocx`) is given the drawing cache Word would save, so that a reader that
+draws only the cache (LibreOffice, a viewer, an earlier docx4j) draws it too. Implemented by an Opus 5.5 session,
+reviewed by a Claude Fable 5.1 subagent (§7).
+
+## 1. Jason's decisions (2026-11-24)
+
+Asked before the writer was built:
+
+- **The data model:** the full presentation model, as Word's save writes it: presentation points, `presOf` and
+  `presParOf` connections, and the transitions the data lacks. The cache's shapes carry their presentation points'
+  ids. (The recommendation was the cache alone, each shape the id of the data point it presents. Jason chose the full
+  model.)
+- **The layouts:** the 75 on phase 4's allow-list by default; the caller can ask for any layout the engine lays out,
+  and an unlisted one written is logged (`smartart.cache.unlisted`). As recommended.
+- **The round:** 24 Nov cleared of golden cuts for a Word round.
+
+## 2. What Word writes beside a diagram it laid out (phase 0's sa50 and sa51)
+
+Phase 0's sa50 and sa51 are docx4j's own SmartArt (`AddGloxToDocx` over the two CC-BY glox layouts, no cache), each
+saved by Word. They show what Word adds:
+
+- **Transitions:** a `parTrans` and a `sibTrans` point for each parent connection, each naming the connection
+  (`cxnId`); the connection names them (`parTransId`, `sibTransId`).
+- **Presentation points:** one for each layout node instance, in tree order (pre-order), including nodes that draw
+  nothing (containers). Each has its `presName`, the point it is placed for (`presAssocID`) and its style label. A node
+  with no label has only `presStyleCnt="0"`. The layout node's `varLst` is copied as `presLayoutVars`, as the
+  definition states it.
+- **presOf:** from each point an instance presents to its presentation point. `srcOrd` is the presentation's place
+  among that point's presentations; `destOrd` is the point's place among the instance's. Only an instance with a
+  geometry presents: a composite's `presOf axis="self"` gives no connection. The root presents the doc.
+- **presParOf:** from each instance's presentation point to each child's, `srcOrd` the child's place.
+- **Names:** Word names every unnamed `layoutNode`, `choose`, `if`, `else` and `forEach` of the definition when it
+  reads it: `Name0`, `Name1`, ... in document order, a named element taking no number. A `choose` with no `else` is
+  given an empty one, which takes a number after its `if`s. The presentation points use those names, and Word's save
+  writes the definition so named.
+- **The cache:** every shape's `cNvPr` is `id="0" name=""`. That holds in every cache Word wrote, sa50 and sa51 and the
+  survey's alike, so phase 4's "number them" is moot.
+
+## 3. The style label without presentation points (the gallery, 229 diagrams)
+
+Phase 4 left open which label a shape takes when the data has no presentation points (findings §13.29). The rule,
+measured on the gallery's PowerPoint presentation points (`StyleLabels`):
+
+- **The name:**
+  - the layout node's own `styleLbl`;
+  - else that of the nearest ancestor presenting the same point (a connector's text takes its connector's);
+  - else, where the node has a geometry, by the point it presents:
+    - a node, or the doc: `node` and its depth, 1 to 4;
+    - a parent transition: `parChTrans1D` and its child's depth;
+    - a sibling transition: `sibTrans1D1` or `sibTrans2D1` by its connector's `dim`, resolved through `choose`;
+    - an assistant: `asst` and its depth (unmeasured);
+  - else none.
+
+  1,936 of the 1,945 drawn layout nodes take the label PowerPoint gave them. The harness's shapes: 1,774 of 1,778
+  (was 1,414 with phase 4's rule, which left 364 unlabelled, so unpainted).
+- **The index and count:**
+  - counted among the instances with the label that have a geometry, in tree order;
+  - an instance that presents text counts as the point it is placed for; one that presents nothing counts as itself
+    (Basic Target's line and dot: 6 for 3 points);
+  - a second presentation of a point counts as the first where it has the first's label (a connector's text), else
+    not (Basic Pyramid's `levelTx`, Hier2Level's `rootConnector1`: 0 and 0).
+
+  Name, index and count all agree with PowerPoint on 1,412 of 1,778 shapes (phase 4's rule: 1,292). The remainder sit
+  in newer layouts (Meet the Team, Text Card), whose gallery counts look stale: PowerPoint writes idx 0, 0, 1 for
+  three nodes in Accent Process. They agree exactly with Word's fresh points for sa50 and sa51. Under docx4j's default
+  colours (`accent1_2`, one colour a list) the index changes no paint.
+
+## 4. Measured before the round
+
+The engine, on sa50's and sa51's own data (no presentation points) against Word's caches:
+- geometry 13 of 13 shapes at 0 EMU;
+- with the label rule, paint as Word's.
+
+The writer's output for the same two diagrams (`AddGloxToDocx`) against Word's saves:
+- presentation points: equal in order, name, point, label, index, count and variables (12 and 17);
+- transitions: 6 and 18, equal;
+- presOf and presParOf: 18 and 30, equal;
+- caches: the same shapes in the same order, the same boxes, fill, line, effects and style.
+
+Two differences remain:
+- an empty placeholder (no text) has no text body in ours, where Word writes an empty paragraph at its fitted size
+  (`sz` 4300, 4100). It draws the same;
+- Vertical Process Pair's arrows: Word writes `adj1 60000 adj2 50000`, ours none (below).
+
+**Adjustments (`avLst`), a new column in the harness:** 1,589 of the gallery's 1,698 matched preset shapes have
+Word's adjustments.
+- Most of the rest draw the same: Word lists every adjustment of a preset once the layout states any, and writes an
+  angle in [0, 21,600,000).
+- The real differences, not phase 5's, recorded for the engine:
+  - 2D connector arrows (Word's `adj1` 60000, or 66700 to 75000 in some layouts; ours the preset's default);
+  - the pyramids' trapezoids (`adj` 55250, 81250);
+  - arcs' thickness (`blockArc adj3`).
+
+**An engine defect found and fixed:** a parent connection with no `parTransId` reads it as the schema default, `"0"`.
+In docx4j's own data that is the doc's modelId, so the engine's data model took the doc for the transition, and
+replaced the doc in its index. Every Word-saved file names its transitions, so the defect showed only in docx4j's own
+data. A transition id now counts only where it names a transition point (`DataModel`, `SmartArtCache`).
+
+**Not in the round:** `CreateDocxWithSmartArt`'s XSLT route, built from Hier2Level's data through
+`DiagramDataUnflatten`, gave a data model of the doc point alone, so the engine laid out nothing and no cache was
+written. That route is 2011 code, for `AlgHier` layouts only, and its own sample's inputs aren't in the repository.
+It is wired (its presentation points are replaced), but untested on a real input. Open.
+
+**A docx4j defect found building the round:** `RelationshipsPart.removePart` leaves the removed part's content-type
+override in place (its `// TODO`). A docx4j save then names a part the package lacks. The portfolio's pre-flight
+caught it. The round's builder removes the override itself. Not CR-082's; reported to Jason.
+
+## 5. Word's round cr082-phase5 (2026-11-24, Word 16.0.20326.20318)
+
+The round was run on Jason's standing word for CR-082 rounds; he cleared 24 Nov of golden cuts. It had 152 jobs:
+- for each of the 75 allow-listed layouts, the gallery's diagram made as docx4j makes SmartArt: no presentation
+  points, no presentation connections, no transitions, no cache. Once bare (`p5-<layout>-bare`), and once given its
+  presentation model and cache by `DiagramCache.write` (`p5-<layout>-own`);
+- the two glox files by `AddGloxToDocx`'s route, their sample points given text.
+
+The builder is `SmartArtCacheProbes` (chart-render's tests), staged by `stage_phase5_probes.py`, read by
+`read_phase5_round.py`.
+
+The portfolio's pre-flight stopped the first staging. The bare files kept the content-type override of the cache
+part the builder had removed (§4, `removePart`). They were rebuilt without it.
+
+- **Opened:** every job silent, controls included, with no dialog. **The gate's first half passes: Word opens every
+  file docx4j wrote.**
+- **Our cache against Word's re-save of our file:**
+  - every box and font size within 1 pt in 77 of 77 (turns compared modulo 360°, as phase 4's harness does);
+  - text boxes off in 3 layouts: Vertical Action List's turned text, Inverted Pyramid (`pyramid3`) and `vProcess5`.
+    These are phase 4's known text-box gaps, the same with and without Word's presentation points, so not phase 5's;
+  - paint in 590 of 602 shapes. The 12 others differ only by an empty `<a:sp3d/>` Word adds, which draws nothing;
+  - shape order the same in all 77.
+- **Our model changes nothing in Word:** Word's save of our file equals its save of the bare one in all 75 layouts,
+  every shape's box, size and paint (602 of 602).
+  - Word keeps the presentation points it is given. It doesn't recompute them; it lays out afresh and rewrites the
+    cache.
+- **Our model against Word's own for the same data (its save of the bare file):**
+  - presentation points equal in 932 of 1,121; the whole model equal in 41 of 75 layouts;
+  - transitions and connections: their structure follows the points;
+  - the rest is index and count: Word counts some second presentations per instance (Meet the Team's name and role:
+    8 for 4 points; Circle Arrow Process 5 for 3), and gives 0 and 0 to some text presenting children or descendants
+    (Interconnected Block Process, Opposing Ideas, Reverse List);
+  - 9 points differ in name: a node with no geometry that Word leaves unlabelled;
+  - none of it changes Word's drawing (above). The 75 bare saves are the oracle for a later rule. Open.
+- **Found by the round, fixed:** each of our 75 layout parts came back with its uniqueId renamed with "#1"
+  (`.../venn1#1`, the data's `loTypeId` following), so Word took the definition as a copy of its own, changed:
+  - the layout parts carried empty attributes the bare ones don't (`hideLastTrans=""`, `step=""`, `st=""`, `cnt=""`,
+    `axis=""`, `ptType=""` on `forEach`, `if` and `presOf`; 121 of one kind in Venn);
+  - the cause is the engine. It read those attributes through JAXB's generated getters, which make an empty list of an
+    absent attribute, and JAXB writes an empty list as `attr=""`. So laying a diagram out changed its definition in
+    memory. That reached phase 4's drawing too: a document drawn to PDF, then saved, would have had its layout parts
+    so changed;
+  - `LayoutDefinition` now reads them as written (the fast deep copy, which copies fields, was never the cause:
+    Fable's second review);
+  - `SmartArtCacheModelTest.layingOutLeavesTheDefinitionAsItWas` pins it;
+  - the rebuilt files' caches and data parts are byte-identical to the round's; only the layout parts changed.
+- **The confirmation round cr082-phase5b** (the same day, 77 jobs: the own files rebuilt with the fix): every job
+  silent. Word kept every layout's uniqueId (no "#1"). Its saved layout part is byte-identical to its save of the
+  matching bare file in all 75 layouts. The caches compare as in cr082-phase5.
+
+**Phase 5's gate passes:** Word opens every file docx4j wrote silently, and the cache in Word's re-save matches
+docx4j's within phase 4's tolerance (boxes and font sizes within 1 pt) in all 77.
+
+**Open, for a later step:**
+- the presentation points' index and count for the layouts where Word counts differently. Word's drawing doesn't
+  change, and the 75 bare saves are the oracle;
+- an empty placeholder's text body;
+- the 2D connector arrows', pyramids' and arcs' adjustments;
+- the 3 text boxes (phase 4's);
+- `CreateDocxWithSmartArt`'s XSLT route on a real input.
+
+## 6. The regression gate
+
+Phase 4's geometry gate (every set, gallery, survey and rounds; `movers.py` per shape), m41 against m40: 0 worse, 0
+better. Paint, text boxes and font sizes are unchanged in the gallery and the survey (1,776 of 1,778; 1,853 of 1,934).
+Every Word-saved diagram carries its presentation points and names its transitions, so neither the label rule nor
+the transition fix reaches them. After the round's fix (`LayoutDefinition` reading list attributes as written), m42
+against m40: again 0 worse, 0 better. Tests:
+- chart-render: 253, all pass;
+- docx4j-core-tests: 2,746, all pass;
+- the PDF and HTML SmartArt tests (`SmartArtFoTest`, `SmartArtHtmlTest`, `NoteRelationshipsFoTest`): 24, all pass.
+
+## 7. Review
+
+A Claude Fable 5.1 subagent reviewed the diff before commit. It found nothing blocking; three medium findings and some
+low ones:
+
+- **Applied:**
+  - `SmartArt.writeCache` wrote the data model and renamed the layout before adding the drawing part. A failure there
+    left the presentation model with no cache, and a retry was then declined. The data and layout are now restored.
+  - A content point with no parent connection was placed under the doc by the engine with synthetic transition ids,
+    so the model named points the data lacks. Such a data model is now declined, as is one with a point of two
+    parents.
+  - The tests now check that every id the model names resolves, after writing and after replacing.
+  - The writer's javadoc was corrected: what it changes in the data, the ids unique per data part, and that Word's
+    transition points also carry `spPr` and text.
+- **Not applied:** that a `conn` with no `dim` should default to 1D. The gallery says otherwise: Basic Process's and
+  its kin's sibling connectors state no `dim`, and their 54 drawn nodes are all `sibTrans2D1`.
+- **Noted:** `CreateDocxWithSmartArt` now writes a cache whenever chart-render is on the classpath (D10, for phase 7's
+  CHANGELOG).
+
+The 77 files the round is built from are byte-for-byte the same under the changes.
+
+A second review, of the round's fix (`LayoutDefinition` reading the list attributes by reflection), found it sound:
+- a list stated is read as before;
+- the `opens` it needs is there.
+
+It also showed the switch to a classic deep copy unneeded: the fast copy copies fields, so it keeps absent attributes
+absent. That switch was reverted. The files are the same as those of cr082-phase5b.

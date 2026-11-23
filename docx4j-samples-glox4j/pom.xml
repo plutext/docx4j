@@ -93,6 +93,14 @@
 		   -->
 		</dependency>
 
+		<!-- the SmartArt layout engine: writes the diagram's drawing cache, so that a reader that draws
+		     only the cache (LibreOffice, a viewer) draws it (CR-082 phase 5); without it, no cache -->
+		<dependency>
+			<groupId>org.docx4j</groupId>
+			<artifactId>docx4j-chart-render</artifactId>
+			<version>${project.version}</version>
+		</dependency>
+
 		<!--  choose your preferred logging implementation, for example: -->
 
 		<dependency>

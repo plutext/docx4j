@@ -28,6 +28,7 @@ import javax.xml.transform.stream.StreamSource;
 import org.docx4j.UnitsOfMeasurement;
 import org.docx4j.XmlUtils;
 import org.docx4j.dml.diagram.CTDiagramDefinition;
+import org.docx4j.model.diagram.DiagramCache;
 import org.docx4j.model.structure.MarginsWellKnown;
 import org.docx4j.model.structure.PageDimensions;
 import org.docx4j.model.structure.PageSizePaper;
@@ -105,10 +106,36 @@ public class CreateDocxWithSmartArt extends CreateWithSmartArtAbstract {
 				- (pd.getPgMar().getTop().intValue()+pd.getPgMar().getBottom().intValue() ));   //"3200400";
 		
 		// Now use it in the docx
-		wordMLPackage.getMainDocumentPart().addObject(
-				createSmartArt( layoutRelId,  dataRelId, colorsRelId,  styleRelId, cx, cy)); 
-		
+		P p = createSmartArt( layoutRelId,  dataRelId, colorsRelId,  styleRelId, cx, cy);
+		wordMLPackage.getMainDocumentPart().addObject(p);
+
+		// Lay it out, and write the presentation model and drawing cache Word would save, so that a
+		// reader that draws only the cache (LibreOffice, a viewer) draws it too (CR-082 phase 5). Needs
+		// docx4j-chart-render on the classpath; the presentation points the layout tree's XSLT made
+		// are replaced by the engine's.
+		DiagramCache.write(wordMLPackage.getMainDocumentPart(), inline(p), cacheAnyLayout, true);
+
 		return wordMLPackage;
+	}
+
+	private boolean cacheAnyLayout;
+
+	/**
+	 * Whether {@link #createSmartArtDocx} writes a drawing cache for a layout the SmartArt layout
+	 * engine isn't known to reproduce as Word does (docx4j-chart-render's allow-list); by default not,
+	 * and such a diagram has no cache (Word lays it out at open either way).
+	 *
+	 * @since 17.3.7
+	 */
+	public void setCacheAnyLayout(boolean cacheAnyLayout) {
+		this.cacheAnyLayout = cacheAnyLayout;
+	}
+
+	/** The wp:inline in the paragraph createSmartArt makes */
+	private static Object inline(P p) {
+		org.docx4j.wml.R r = (org.docx4j.wml.R) p.getContent().get(0);
+		org.docx4j.wml.Drawing drawing = (org.docx4j.wml.Drawing) XmlUtils.unwrap(r.getContent().get(0));
+		return drawing.getAnchorOrInline().get(0);
 	}
 		
 	public static P createSmartArt(String layoutRelId, String dataRelId, 

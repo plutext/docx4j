@@ -1,7 +1,7 @@
 # CR-082: SmartArt drawn - from its drawing cache (`dsp:drawing`), and by its own layout definition where there is none
 
 Status: PROPOSED 2026-11-09. Drafted on Jason's request (the four CRs of 2026-11-09; see CR-080's Status). Phase
-0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); phase 2 done 2026-11-18 (below); phase 3 done 2026-11-18 (below); phase 4's measurement done 2026-11-18 with Word's round on the cacheless sample, and Jason's go/no-go: option B, a spike first; the spike done 2026-11-18 with Word's rounds cr082-lin and cr082-handedits, and the port of B started (below); the rest of B done 2026-11-24, the engine wired in for 75 layouts (findings §13.29); phase 4 done 2026-11-24 with D4's stale cache and Word's PDFs (findings §13.30); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
+0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); phase 2 done 2026-11-18 (below); phase 3 done 2026-11-18 (below); phase 4's measurement done 2026-11-18 with Word's round on the cacheless sample, and Jason's go/no-go: option B, a spike first; the spike done 2026-11-18 with Word's rounds cr082-lin and cr082-handedits, and the port of B started (below); the rest of B done 2026-11-24, the engine wired in for 75 layouts (findings §13.29); phase 4 done 2026-11-24 with D4's stale cache and Word's PDFs (findings §13.30); phase 5 done 2026-11-24, docx4j's own SmartArt given Word's presentation model and a drawing cache, Word's rounds cr082-phase5 and cr082-phase5b (`phase5-findings.md`); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
 c0a66b610, Apache POI trunk ae62bb5116 and docxide-pdf 9508da2, and the specifications in §12. Revised 2026-11-09
 (Jason: "add a rendering phase to the CRs where appropriate: WordArt or SmartArt we can't output is a gap"):
 - phase 4 draws a diagram that has no cache by running its own layout definition (D1, D8);
@@ -429,6 +429,22 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     cache (LibreOffice, viewers, docx4j's own earlier versions) draws the diagram too.
   - **Gate:** Word opens each file silently (bridge), and the cache in Word's re-save matches docx4j's within
     phase 4's tolerance.
+  - Done 2026-11-24 (`CR-082-notes/phase5-findings.md`; Jason: "start phase 5").
+    - Jason's decisions (2026-11-24): the full presentation model, as Word's save writes it; the 75 allow-listed
+      layouts by default, any layout on the caller's word.
+    - `DiagramCache.write` in docx4j-core finds docx4j-chart-render's `DiagramCacheWriter` (ServiceLoader). Into the
+      data part it writes the transitions the data lacks, a presentation point for each layout node instance (label,
+      index and count by `StyleLabels`), and the `presOf` and `presParOf` connections. It names the layout's unnamed
+      elements as Word does. It adds the cache as a `DiagramDrawingPart` named by `dsp:dataModelExt`.
+    - `CreateDocxWithSmartArt` and `AddGloxToDocx` call it.
+    - Word's round cr082-phase5 (152 jobs, 75 layouts bare and with docx4j's model, and the two glox files): every
+      file opened silently; every cache within 1 pt of Word's re-save; Word's save of ours equal to its save of the
+      bare file in every layout, geometry and paint.
+    - The round found that laying a diagram out wrote empty attributes into its layout definition (JAXB's list
+      getters), so that Word renamed it "#1". Fixed; cr082-phase5b confirmed it.
+    - An engine defect fixed: an absent transition id read as "0", the doc's own id.
+    - Open: the presentation points' index and count where Word counts otherwise (no change in Word's drawing);
+      adjustments of 2D connector arrows; an empty placeholder's text body; the XSLT route on a real input.
 - **Phase 6, the gap report** (D9).
   - Every SmartArt in the probes, the gallery and a load-survey sample (through the portfolio) is rendered. Each one not
     drawn as its cache or as Word draws it is listed with its reason, for example: an algorithm not implemented, a

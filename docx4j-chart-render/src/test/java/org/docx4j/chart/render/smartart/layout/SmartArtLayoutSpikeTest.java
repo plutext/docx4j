@@ -131,6 +131,17 @@ public class SmartArtLayoutSpikeTest {
 		return out;
 	}
 
+	/** A preset's adjustments as name=formula, in order; "" for none. */
+	private static String avList(org.docx4j.dml.CTPresetGeometry2D g) {
+		StringBuilder sb = new StringBuilder();
+		if (g.getAvLst() != null) {
+			for (org.docx4j.dml.CTGeomGuide gd : g.getAvLst().getGd()) {
+				sb.append(gd.getName()).append('=').append(gd.getFmla()).append(' ');
+			}
+		}
+		return sb.toString().trim();
+	}
+
 	private static void collect(CTGroupShape g, List<Cached> out) {
 		for (Object o : g.getSpOrGrpSp()) {
 			Object v = o instanceof JAXBElement ? ((JAXBElement<?>) o).getValue() : o;
@@ -212,7 +223,7 @@ public class SmartArtLayoutSpikeTest {
 			out.println("file\tlayout\tstatus\tcached\tproduced\tmatched\tmaxEmu\tdetail\ttxChecked\ttxExact\ttxMaxEmu\ttxDetail"
 					+ "\tszChecked\tszExact\tszDetail\tszCustom\tszCustomExact"
 					+ "\tpaintChecked\tpaintExact\tfillExact\tlnExact\teffectExact\tstyleExact\tpaintDetail"
-					+ "\tlabelChecked\tlabelExact\tlabelDetail\tzInversions\tidExact\tidDetail");
+					+ "\tlabelChecked\tlabelExact\tlabelDetail\tzInversions\tidExact\tidDetail\tavChecked\tavExact\tavDetail");
 			for (File f : files) {
 				try (ZipFile z = new ZipFile(f)) {
 					String data = entry(z, "ppt/diagrams/data1.xml");
@@ -265,6 +276,9 @@ public class SmartArtLayoutSpikeTest {
 					java.util.Map<SmartArtLayout.Shape, SmartArtDrawing.Label> computed = SmartArtDrawing.computedLabels(r.shapes);
 					int paintChecked = 0, paintExact = 0, labelChecked = 0, labelExact = 0, zInv = 0, idExact = 0;
 					StringBuilder idDetail = new StringBuilder();
+					// a preset's adjustments (avLst) as Word caches them (CR-082 phase 5)
+					int avChecked = 0, avExact = 0;
+					StringBuilder avDetail = new StringBuilder();
 					int[] partExact = new int[4];
 					StringBuilder paintDetail = new StringBuilder();
 					StringBuilder labelDetail = new StringBuilder();
@@ -311,6 +325,16 @@ public class SmartArtLayoutSpikeTest {
 							String[] w = paintParts(spXml(c.sp));
 							String[] o = paintParts(spXml(oursBy.get(best)));
 							paintChecked++;
+							if (c.sp.getSpPr() != null && c.sp.getSpPr().getPrstGeom() != null) {
+								avChecked++;
+								String wa = avList(c.sp.getSpPr().getPrstGeom()), oa = oursBy.get(best).getSpPr().getPrstGeom() == null ? "-"
+										: avList(oursBy.get(best).getSpPr().getPrstGeom());
+								if (wa.equals(oa)) {
+									avExact++;
+								} else if (avDetail.length() < 400) {
+									avDetail.append(best.layoutNode).append(' ').append(best.preset).append(" ours ").append(oa).append(" word ").append(wa).append("; ");
+								}
+							}
 							if (c.sp.getModelId() != null && c.sp.getModelId().equals(oursBy.get(best).getModelId())) {
 								idExact++;
 							} else if (idDetail.length() < 400) {
@@ -476,7 +500,7 @@ public class SmartArtLayoutSpikeTest {
 							+ "\t" + txDetail + "\t" + szChecked + "\t" + szExact + "\t" + szDetail + "\t" + szCustom + "\t" + szCustomExact
 							+ "\t" + paintChecked + "\t" + paintExact + "\t" + partExact[0] + "\t" + partExact[1] + "\t" + partExact[2]
 							+ "\t" + partExact[3] + "\t" + paintDetail.toString().replace('\t', ' ') + "\t" + labelChecked + "\t" + labelExact
-							+ "\t" + labelDetail + "\t" + zInv + "\t" + idExact + "\t" + idDetail);
+							+ "\t" + labelDetail + "\t" + zInv + "\t" + idExact + "\t" + idDetail + "\t" + avChecked + "\t" + avExact + "\t" + avDetail);
 				}
 			}
 			out.println("# exact " + exact + " of " + total);

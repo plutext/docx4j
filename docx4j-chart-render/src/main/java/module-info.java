@@ -20,5 +20,8 @@ module org.docx4j.chart.render {
 	// a DrawingML shape, group or canvas drawn for docx4j-core's HTML output (CR-080 phase 5)
 	provides org.docx4j.model.shapes.ShapeDrawer
 		with org.docx4j.chart.render.ShapeSvgDrawer;
+	// a SmartArt diagram docx4j made given its presentation model and drawing cache (CR-082 phase 5)
+	provides org.docx4j.model.diagram.DiagramCacheWriter
+		with org.docx4j.chart.render.SmartArtCacheWriter;
 
 }

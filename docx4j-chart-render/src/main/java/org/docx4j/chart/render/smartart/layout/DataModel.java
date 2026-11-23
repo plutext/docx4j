@@ -146,8 +146,10 @@ final class DataModel {
 			});
 			for (Point p : list) {
 				CTCxn cxn = cxnByChild.get(p.id);
-				String par = cxn != null && cxn.getParTransId() != null ? cxn.getParTransId() : p.id + "#parTrans";
-				String sib = cxn != null && cxn.getSibTransId() != null ? cxn.getSibTransId() : p.id + "#sibTrans";
+				// an absent id reads as "0" (the schema's default), which may be the doc's or a node's own id:
+				// a transition id counts only where it names a transition point
+				String par = cxn != null && isTransition(byModelId.get(cxn.getParTransId()), STPtType.PAR_TRANS) ? cxn.getParTransId() : p.id + "#parTrans";
+				String sib = cxn != null && isTransition(byModelId.get(cxn.getSibTransId()), STPtType.SIB_TRANS) ? cxn.getSibTransId() : p.id + "#sibTrans";
 				Point parTrans = new Point(par, PointType.PAR_TRANS, byModelId.get(par));
 				Point sibTrans = new Point(sib, PointType.SIB_TRANS, byModelId.get(sib));
 				parTrans.parent = parent;
@@ -182,6 +184,10 @@ final class DataModel {
 			}
 		}
 		return new DataModel(doc, byId);
+	}
+
+	private static boolean isTransition(CTPt pt, STPtType type) {
+		return pt != null && pt.getType() == type;
 	}
 
 	private static void recordVars(Point data, CTPt pres) {
