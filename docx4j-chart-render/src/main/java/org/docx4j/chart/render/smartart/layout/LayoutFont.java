@@ -40,13 +40,38 @@ final class LayoutFont {
 
 	private static final double SECONDARY_SCALE = 0.78;
 
+	/**
+	 * The font size variable a node's text is sized by: secFontSz where its primFontSz is defined from its own
+	 * secFontSz, or where nothing gives it a primFontSz (a constraint or a rule reaching it) and something gives it a
+	 * secFontSz (Radial List's childNode, its secFontSz 65 and its secFontSz rule down to 5: the spoke's descendants'
+	 * text fitted by it, as Word fits it, not shown at 0.78 of a primFontSz it doesn't have); else primFontSz.
+	 */
 	static String sizingVariable(LayoutNode node) {
 		for (Deferred d : node.deferred) {
 			if ("primFontSz".equals(d.type) && "secFontSz".equals(d.refType) && d.ref == node) {
 				return "secFontSz";
 			}
 		}
+		if (!sized(node, "primFontSz") && sized(node, "secFontSz")) {
+			return "secFontSz";
+		}
 		return "primFontSz";
+	}
+
+	/**
+	 * Whether a constraint (a value, a bound, or one deferred to another size) or a rule gives the node this font size;
+	 * a secFontSz defined from the node's own primFontSz (Vertical Box List's childText) doesn't count as one
+	 */
+	private static boolean sized(LayoutNode node, String type) {
+		if (node.values.containsKey(type) || node.maxValues.containsKey(type) || node.minValues.containsKey(type)) {
+			return true;
+		}
+		for (Deferred d : node.deferred) {
+			if (type.equals(d.type) && !(d.ref == node && "primFontSz".equals(d.refType))) {
+				return true;
+			}
+		}
+		return !TextFit.ruleFloors(node, type).isEmpty();
 	}
 
 	static Double of(LayoutNode node) {

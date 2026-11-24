@@ -201,6 +201,43 @@ public class SmartArtCacheModelTest {
 		}
 	}
 
+	/**
+	 * A node given a secFontSz and no primFontSz (Radial List's childNode: secFontSz 65 from its root, its own
+	 * secFontSz rule down to 5) is sized by secFontSz, so its text is fitted by that rule; one given a primFontSz is
+	 * sized by it, as before
+	 */
+	@Test
+	public void aNodeGivenOnlyASecFontSzIsSizedByIt() throws Exception {
+		CTDiagramDefinition def = (CTDiagramDefinition) XmlUtils.unwrap(XmlUtils.unmarshalString(
+				"<dgm:layoutDef xmlns:dgm=\"" + DGM + "\" uniqueId=\"x\"><dgm:layoutNode name=\"root\"><dgm:alg type=\"lin\"/>"
+						+ "<dgm:shape/><dgm:presOf/><dgm:constrLst><dgm:constr type=\"w\" for=\"ch\" refType=\"w\" fact=\"0.4\"/>"
+						+ "<dgm:constr type=\"h\" for=\"ch\" refType=\"h\"/>"
+						+ "<dgm:constr type=\"secFontSz\" for=\"ch\" forName=\"c\" op=\"equ\" val=\"65\"/>"
+						+ "<dgm:constr type=\"primFontSz\" for=\"ch\" forName=\"p\" op=\"equ\" val=\"65\"/></dgm:constrLst>"
+						+ "<dgm:forEach axis=\"ch\" ptType=\"node\">"
+						+ "<dgm:layoutNode name=\"p\"><dgm:alg type=\"tx\"/><dgm:shape type=\"rect\"/><dgm:presOf axis=\"self\"/>"
+						+ "<dgm:ruleLst><dgm:rule type=\"primFontSz\" val=\"5\"/></dgm:ruleLst></dgm:layoutNode>"
+						+ "<dgm:layoutNode name=\"c\"><dgm:alg type=\"tx\"/><dgm:shape type=\"rect\"/><dgm:presOf axis=\"des\" ptType=\"node\"/>"
+						+ "<dgm:ruleLst><dgm:rule type=\"secFontSz\" val=\"5\"/></dgm:ruleLst></dgm:layoutNode>"
+						+ "</dgm:forEach></dgm:layoutNode></dgm:layoutDef>"));
+		CTDataModel data = (CTDataModel) XmlUtils.unwrap(XmlUtils.unmarshalString("<dgm:dataModel xmlns:dgm=\"" + DGM + "\"><dgm:ptLst>"
+				+ "<dgm:pt modelId=\"0\" type=\"doc\"/><dgm:pt modelId=\"1\"/></dgm:ptLst><dgm:cxnLst>"
+				+ "<dgm:cxn modelId=\"c1\" srcId=\"0\" destId=\"1\" srcOrd=\"0\" destOrd=\"0\"/></dgm:cxnLst></dgm:dataModel>"));
+		SmartArtLayout.Result r = SmartArtLayout.layout(data, def, 400, 100);
+		assertNull(r.declined);
+		Map<String, String> variable = new HashMap<>();
+		for (LayoutNode n : r.root.flatten()) {
+			if (n.name.equals("p") || n.name.equals("c")) variable.put(n.name, LayoutFont.sizingVariable(n));
+		}
+		assertEquals("primFontSz", variable.get("p"));
+		assertEquals("secFontSz", variable.get("c"));
+		LayoutNode c = null;
+		for (LayoutNode n : r.root.flatten()) if (n.name.equals("c")) c = n;
+		TextFit.Bounds b = TextFit.bounds(c);
+		assertEquals(65, b.start);
+		assertEquals(5, b.floor);
+	}
+
 	@Test
 	public void anAbsentTransitionIdIsNotTheDocsOwn() throws Exception {
 		// a parOf connection without parTransId reads its default, "0": here the doc's own modelId

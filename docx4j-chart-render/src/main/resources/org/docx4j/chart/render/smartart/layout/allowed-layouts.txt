@@ -71,6 +71,7 @@ urn:microsoft.com/office/officeart/2005/8/layout/process4
 urn:microsoft.com/office/officeart/2005/8/layout/process5
 urn:microsoft.com/office/officeart/2005/8/layout/pyramid3
 urn:microsoft.com/office/officeart/2005/8/layout/pyramid4
+urn:microsoft.com/office/officeart/2005/8/layout/radial2
 urn:microsoft.com/office/officeart/2005/8/layout/radial6
 urn:microsoft.com/office/officeart/2005/8/layout/rings+Icon
 urn:microsoft.com/office/officeart/2005/8/layout/vList2

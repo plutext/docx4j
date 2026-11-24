@@ -79,7 +79,7 @@ final class TextFit {
 		}
 	}
 
-	private static List<Double> ruleFloors(LayoutNode node, String type) {
+	static List<Double> ruleFloors(LayoutNode node, String type) {
 		List<Double> floors = new ArrayList<>();
 		collect(node, node, "self", type, floors);
 		if (node.parent != null) {

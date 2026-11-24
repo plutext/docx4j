@@ -337,3 +337,38 @@ m47 adds just the two numbered Text Cards, every instance now within 1 pt in box
 (`presOf axis="des"` with no `ptType`, over labelled transitions). Its custom text size, and its one point's hand
 edits, would then count both points.
 
+## 10. Radial List's text sizes, and the survey's Labeled Hierarchies (2026-11-24)
+
+Jason, of phase 4's open list ("Labeled Hierarchy with three top nodes, and the horizontal variant's band; Radial
+Cycle with 3 spokes; Radial List's sizes"): "go ahead with those two", that is Radial List's sizes and a look at why
+the survey's Labeled Hierarchies are off. Radial Cycle was fixed in phase 4 (§13.20; all within 1 pt, and listed).
+The band shrink stays stopped: three rounds didn't find its function, and no survey document has bands.
+
+**Radial List.** Phase 4 put its geometry right (§13.21), but its children's text came out at 51 pt in every probe,
+where Word has 29 to 65.
+- The cause: `childNode` is sized by `secFontSz`, 65 from its root, with its own `secFontSz` rule down to 5. The
+  engine took a node as sized by `secFontSz` only where its `primFontSz` is defined from it, so `childNode` was taken
+  as `primFontSz`-sized. It had no `primFontSz` start or rule, so it wasn't fitted, and its descendants' text was shown
+  at 0.78 of 65.
+- The fix: `LayoutFont.sizingVariable` takes a node that nothing gives a `primFontSz` (no constraint, deferred size or
+  rule reaching it), but something gives a `secFontSz`, as sized by `secFontSz`. It is then fitted by that start and
+  rule, its text at the fitted size.
+- Gate m48 against m47: text sizes 11 files better, 0 worse. Round cr082-radiallist 76 of 76 (was 46), and the
+  gallery's Radial List; geometry 0 movers, paint unchanged.
+- The allow-list, regenerated from m48, adds `radial2` alone: 78 layouts.
+- Test: `SmartArtCacheModelTest.aNodeGivenOnlyASecFontSzIsSizedByIt`. Reviewed by a Claude Fable 5.1 subagent: a
+  secFontSz defined from the node's own primFontSz doesn't count. Follow-up: `FontGroups` unions only primFontSz
+  equality groups, so a secFontSz group over differently named nodes would be fitted node by node (Radial List's is
+  one name, equalised by name).
+
+**The survey's Labeled Hierarchies.** Three of them are off: s82-00e97867c4-01, -0b1e20ee77-01 and -263fd318d6-01.
+In each, every shape is matched, but boxes or connector bends are off by up to 28.7 pt. None has bands. All three are
+hand-edited:
+- s82-00e97867c4-01: hand scales (`custScaleX`/`Y` 75 to 91 %) and neighbour moves (`custLinFactNeighborX`/`Y`) on
+  the level shapes;
+- s82-0b1e20ee77-01: hand scales up to 166 %, custom text, a neighbour move;
+- s82-263fd318d6-01: 53 hand-set boxes and moves of 100 to 400 %.
+
+Labeled Hierarchy's hand edits were never measured; phase 4 measured Hierarchy List's (round cr082-hlist) and
+Organization Chart's. Fixing them would take a round of that kind (hand scales and moves on the level shapes, and a
+hand-set box). Open.

@@ -453,7 +453,8 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       - Left open: a knife-edge in Word's own width arithmetic (up to 0.008 pt), the gallery's "Node Two has".
     - Then charts kerned the same way (round cr082-kernsrc: Word kerns chart text by the table, WordArt and body text
       by GPOS, as docx4j already does), and Text Card's numbers (phase 5 findings §9): a transition's text a node
-      presents is fitted and drawn. The allow-list is 77 layouts.
+      presents is fitted and drawn. Then Radial List's children's text (§10): a node given only a secFontSz is
+      fitted by it. The allow-list is 78 layouts. The survey's off Labeled Hierarchies are hand edits, unmeasured.
 - **Phase 6, the gap report** (D9).
   - Every SmartArt in the probes, the gallery and a load-survey sample (through the portfolio) is rendered. Each one not
     drawn as its cache or as Word draws it is listed with its reason, for example: an algorithm not implemented, a
