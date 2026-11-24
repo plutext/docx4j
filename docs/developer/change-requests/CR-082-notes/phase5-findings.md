@@ -466,3 +466,117 @@ The rule, found by a Claude Fable 5.1 subagent from rounds 1 to 3 (60 cases, the
   shrunk shape inside a composite part (none either), a lin holding a hierarchy across the flow (the step is for a
   top-down lin only), a tree that fits its frame at scale 1 (the lin returns before the step), and several top
   nodes with a shrunk shape (every probe had one).
+
+## 12. Word's round cr082-scaleaxes: the leads §11 left, and Basic Process's rule walk (2026-11-24)
+
+Jason, after §11: "could those two rules apply to solve any of our other outstanding CR-082 issues?", then "do a round
+covering leads 1 and 2", then "yes, go ahead with the Fable analysis and port". The round was run on his standing word
+for CR-082 rounds: `build_scale_axes_probes.py`, 63 diagrams with no cache, all silent (to-vm 451 and 452).
+- hm1 to hm4 (40 diagrams) are Horizontal Multi-Level Hierarchies: the gallery's tree, and flat trees as the survey's,
+  each at the survey's frames with its hand scales.
+- pc1 to pc3 (23 diagrams) are Basic Process: the survey's s82-0b2ae5f6ed-06 frame (432 × 73 pt), round
+  cr082-handedits's he2 frame (6.5 × 0.9 in) and a tall one (432 × 200 pt), under custScaleX and custScaleY pairs.
+
+**Lead 1 is not reproduced.** The survey's Horizontal Multi-Level Hierarchies s82-0b2ae5f6ed-09 to -14 and
+s82-090c0cc9ad-01 are each Word's drawing at 1023/1024 of ours. That is one grid step, as Labeled Hierarchy's second
+step. All 40 probes are exact, though, with those files' own hand scales and moves at their frames. So the step
+comes from something the probes lack, not from the edits. The survey's labels are long, custom-sized Cyrillic text;
+the probes' are short. Each file is within 0.36 pt. Left open.
+
+**Lead 2 is not the clamp.** In s82-0b2ae5f6ed-06 every node's drawn height is custScaleY × min(its unscaled height,
+the frame). A trial held the height to the frame before the hand scale (`AlgLinear.arrange`), and gated 1 better and
+4 worse. Among the worse were he2-process1-cross-04 and -05, where Word holds the scaled height. It was reverted. The
+round then showed that even the unedited diagram at 432 × 73 pt is off. Word makes Basic Process's nodes taller when
+the text needs it. That is the rule list our engine read only in part.
+
+**The rule walk (found by a Claude Fable 5.1 subagent).** Basic Process's node states its rules in this order:
+primFontSz 18, h fact 1.5, primFontSz 5, h INF. Word tries them in that order. The engine took the lowest floor
+(5) at once and never applied the h rule. The subagent read Word's caches of 134 Basic Process diagrams: this round's
+pc (23), and rounds cr082-grow (44), -scale (18), -handedits (19) and -lin (30). It set them beside our own measure's
+need tables. Measured, to the EMU where a height is named:
+- **The growth is a step.** Word's height is base × (1 + 3k/64) × custScaleY, with k a whole number: 1, 2, 4, 11 and
+  13 were seen. Here base is the node's constraint height, 0.6 × its width before custScaleX. 3/64 is the rule's 1.5
+  in 32nds (an inference). It is not a bisection: no fixed font's test gives 67/64 in pc1-04, -06, -09 and -11.
+- **One k for the row.** Every node grows by the same k, each times its own custScaleY. The lin's fit (its widths and
+  spacing) is unchanged, the taller nodes are centred, and the connectors follow.
+- **Where Word grows to.** F0 is the largest size that fits ungrown. Word grows for the band above it: F0 + 1, and the
+  sizes above that keep its line count, 18 at most. Inside a band the height the text needs is its size times a
+  constant (4.146 pt a point in he1-scale-01, 5.313 in pc1-survey-01). An added line raises that by 1.17 or more.
+  Measured against the node's height instead, a wide node's added line can look small: 0.19 of he1-scale-01's
+  102.45 pt, inside the 0.08 to 0.11 of a band step. So the port compares per point. k is the fewest steps that
+  hold the band's top.
+  - pc3-tall-02 grows to 14 (k 4), where 15 would add a line.
+  - pc3-tall-03 grows to 18 (k 11, past 1.5).
+  - lin4-widths-02 grows to 18 (k 13), and its 2/3 copy -01 to 12 (k 13).
+  - he1-05 grows to 18 (k 2); sc5-05 and sc5-11 to 18 (k 1).
+  - Three readings are refuted: grow until 18 fits, the largest size within 1.5, and the fewest steps (k 1).
+- **The box.** Where the band's height would pass the lin's box, Word takes one step if that fits, else none, and
+  never fills the box. pc1-03, -04, -06, -09 and -11 had room for 2 to 7 steps and took 1. A node already held to
+  the box doesn't grow (13 diagrams).
+  - The one step is also refused where 0.6 × the drawn width passes the box. he2-04 had room for two and took none.
+    One diagram supports this; pc2-03's step is refused by the box alone.
+- **The text then.** The font is the largest size that fits the final box, 18 at most. This holds in all 39 diagrams
+  where the first rule fails or the box holds.
+
+**Not converged.** These parts of the port are fitted guesses, recorded as such in `RuleWalk`:
+- **Rows scaled below 1 across.** With every node at custScaleY 0.8, pc3-tall-02 grew 4 steps. he1-10 and sc5-09
+  (X 1, Y 0.8, a 400 pt frame) wanted 4 for 18 and took none. sc5-11 (Y 0.9) wanted 1 and took it. Three ports were
+  gated on the Basic Process sets:
+  - No limit: 14 better, 2 worse (he1-10, sc5-09, which were exact).
+  - At most one step: pc3-tall-02 stays off, he1-10 and sc5-09 worse.
+  - Growth only where one step suffices: 12 better, 0 worse, but pc3-tall-02 and pc1-10 stay off.
+  - Kept: with custScaleY below 1, growing for 18 only where one step holds the text, any band below 18 as measured.
+    This is the only reading that fits all four uniform-scale cases.
+- **A row whose nodes' custScaleY differ** takes one step at most (pc3-tall-01, the survey's scales in a tall frame:
+  Word 11 pt, k 1).
+  - Where one node is scaled among unscaled ones (pc1-13 to -15, pc2-05, the survey's s82-0b2ae5f6ed-06 and
+    s82-2f1699761b-01), the unscaled nodes fill the box exactly, off the grid. The lin's fit is then a grid step lower
+    (1023/1024): a second pass whose mechanism is open. These stay off.
+- **pc1-10** (X 1.2, Y 0.8): Word took k 4 and we take 2. It sits on a 12 pt line-break knife edge (Word's inner
+  width is 0.01 pt from our flip), and its fonts are now right.
+- **The scaled-up font anomaly** of phase 4 §13.4 and §13.5 is untouched. In boxes hand-scaled up, Word's font is
+  below the largest that fits, and there the first rule holds.
+
+**Ported.**
+- `RuleWalk` reads a tx node's own rules, in order, for a finite h fact between two font rules, under a horizontal
+  lin. Where the row's fitted size is below the first rule's, it computes the band, the steps and the box's refusal.
+  It then sets each node's `ruleGrowth` and caps its text at 18 (`ruleCapPt`, read by `TextFit.bounds`).
+  - Unmeasured, and so left ungrown: a size above the fit whose text is wider than its box at any height, and a row
+    that doesn't fit even at 5 pt ungrown.
+- `AlgLinear.arrange` draws the growth and doesn't fit it: the run's scale is kept. It records each node's height
+  before the hold (`LayoutNode.linCross`).
+- `SmartArtLayout.layout` then lays out and fits a freshly built tree once more. A laid-out tree is not re-laid
+  safely: forcing a second pass over the same tree with no growth moved 11 gallery and 17 survey diagrams. A fresh
+  tree moved none.
+- Tests: `SmartArtTextFitTest.ruleWalkGrowsTheNodesBetweenItsFontRules`, `ruleWalkGrowsNothingWhereTheFirstRuleHolds`,
+  `ruleWalkRefusedByTheBoxTakesOneStep`, `ruleWalkBandEndsWhereALineIsAdded` (he1-scale-01's and pc3-tall-02's needs),
+  `ruleWalkParsed`.
+- Reviewed by a Claude Fable 5.1 subagent. It re-derived pc3-tall-02 and -03, lin4-01, he1-05 and pc1-10 through
+  the code. It found the band's jump measured against the height (fixed, per point, with the test above). It also
+  found the 0.6 × width gate applied to the target as well as to the one step (now the one step only, as measured),
+  and "two diagrams" for that gate (one). The gate was unchanged by the fixes.
+
+**Results.**
+- pc: 15 of 23 exact (was 5). lin 70 of 70 (was 68), he 28 of 29 (was 27), scale 64 of 64 (was 62), grow 44 of 44
+  (unchanged). The 8 still off are pc1-10, the mixed rows (pc1-13, -14, -15, pc2-01, -05) and pc2-02 and -04
+  (0.23 pt, as before).
+- The gate against bf7c33ad7 (per shape, the 15 sets, plus pc and grow): 17 diagrams better, 0 worse, all Basic
+  Process. The gallery's three Basic Processes stay exact (their text fits at 18). The survey's two stay off (the
+  mixed rows), so the survey is unchanged at 69 exact, 93 within 1 pt.
+
+**Reach.** Only Basic Process (process1) states the walk as ported. A scan of the gallery's and the survey's layouts
+found these related rule lists, none ported:
+- Vertical Process (process2) states primFontSz 18, w fact 4, primFontSz 5: a w rule. In s82-2aa7dd53a6-01 (unedited)
+  Word's node is 2.085 times the layout's width, on neither grid. It needs its own round.
+- Closed Chevron Process and Vertical Chevron List (chevron2) state an h val first, then their font rules: absolute
+  values. Our geometry there is off for other reasons.
+- Rules that state a size before any font rule are unmeasured: AccentedPicture's desText, CircularPictureCallout,
+  hProcess9, bProcess3's connectorText, and the connTx of Horizontal Multi-Level Hierarchy, hierarchy2, hierarchy5
+  and radial1.
+
+**Rounds that would decide the open points** (the subagent's specs, in the scratch folder's `fit-order/SPEC.md`):
+- R1, one step or the most allowed: pc1-01 at frames of 74 to 84 pt.
+- R2, custScaleY below 1 in a tall frame: he1-10 at Y 0.95 to 0.7, with and without X 0.8.
+- R3, a band whose top needs 15 to 20 steps.
+- R4, mixed rows: pc1-14's node 1 at four scales and three frames.
+- R5, Vertical Process's w rule.

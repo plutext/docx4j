@@ -304,6 +304,118 @@ public class SmartArtTextFitTest {
 		assertEquals(0.35 * 0.52 * 59 * mm, tight.get(0).h, 0.01);
 	}
 
+	/** The block list with Basic Process's node rules: primFontSz 18, h fact 1.5, primFontSz 5, h INF. */
+	private static CTDiagramDefinition walkLayout() throws Exception {
+		String rules = "<dgm:ruleLst><dgm:rule type=\"primFontSz\" val=\"5\" fact=\"NaN\" max=\"NaN\"/></dgm:ruleLst>";
+		assertEquals(1, LAYOUT.split(java.util.regex.Pattern.quote(rules), -1).length - 1);
+		String walk = LAYOUT.replace(rules, "<dgm:ruleLst><dgm:rule type=\"primFontSz\" val=\"18\" fact=\"NaN\" max=\"NaN\"/>"
+				+ "<dgm:rule type=\"h\" val=\"NaN\" fact=\"1.5\" max=\"NaN\"/>"
+				+ "<dgm:rule type=\"primFontSz\" val=\"5\" fact=\"NaN\" max=\"NaN\"/>"
+				+ "<dgm:rule type=\"h\" val=\"INF\" fact=\"NaN\" max=\"NaN\"/></dgm:ruleLst>").replace("test/blocks", "test/walk");
+		return (CTDiagramDefinition) XmlUtils.unwrap(XmlUtils.unmarshalString(walk));
+	}
+
+	private static final String LONG = "Beta has a noticeably longer label than the others, long enough to need several lines";
+
+	/**
+	 * Phase 5 findings section 12 (Word's rounds cr082-scaleaxes, -grow, -scale, -handedits, -lin): a
+	 * label that doesn't fit at the first font rule's 18 pt makes every node taller by whole steps of
+	 * 3/64 of its height before the text shrinks below 18; the run's widths and spacing stay, the
+	 * taller nodes centred; the text then fitted in the grown box, 18 pt at most.
+	 */
+	@Test
+	public void ruleWalkGrowsTheNodesBetweenItsFontRules() throws Exception {
+		CTDataModel data = data(new Item("Alpha", null, null), new Item(LONG, null, null), new Item("Gamma", null, null));
+		List<SmartArtLayout.Shape> plain = nodes(SmartArtLayout.layout(data, layout(), 540, 300, MEASURE));
+		List<SmartArtLayout.Shape> grown = nodes(SmartArtLayout.layout(data, walkLayout(), 540, 300, MEASURE));
+		assertEquals(3, grown.size());
+		assertTrue("the long label doesn't fit at 18 ungrown", plain.get(0).fontPt < 18);
+		double base = 0.6 * plain.get(0).w;
+		double k = (grown.get(0).h / base - 1) * 64 / 3;
+		assertTrue("grown, by k = " + k, k > 0.5);
+		assertEquals("a whole number of steps", Math.rint(k), k, 1e-6);
+		for (int i = 0; i < 3; i++) {
+			SmartArtLayout.Shape g = grown.get(i), p = plain.get(i);
+			assertEquals("the run's fit stays", p.x, g.x, 1e-6);
+			assertEquals(p.w, g.w, 1e-6);
+			assertEquals("one height for the row", grown.get(0).h, g.h, 1e-9);
+			assertEquals("centred", 300, 2 * g.y + g.h, 1e-6);
+			assertTrue(g.fontPt <= 18);
+			assertEquals((int) grown.get(0).fontPt, (int) g.fontPt);
+		}
+		int size = grown.get(1).fontPt;
+		assertTrue(size > plain.get(1).fontPt);
+		assertTrue(fits(grown.get(1), size));
+		// one step fewer, the size taken doesn't fit
+		SmartArtLayout.Shape b = grown.get(1);
+		double[] fewer = SmartArtLayout.textRectSize(b.textNode, b.w, base * (1 + 3 * (Math.rint(k) - 1) / 64));
+		assertFalse(TextFit.fitsAt(b.textNode, NodeText.of(b.paramsNode, b.points, b.textNode), size, fewer[0], fewer[1], MEASURE, null));
+	}
+
+	@Test
+	public void ruleWalkGrowsNothingWhereTheFirstRuleHolds() throws Exception {
+		CTDataModel data = data(new Item("A", null, null), new Item("B", null, null), new Item("C", null, null));
+		List<SmartArtLayout.Shape> nodes = nodes(SmartArtLayout.layout(data, walkLayout(), 540, 300, MEASURE));
+		assertTrue(nodes.get(0).fontPt > 18);
+		assertEquals(0.6 * nodes.get(0).w, nodes.get(0).h, 1e-6);
+	}
+
+	/** Where the band's height would pass the run's box, Word takes one step if it fits, else none. */
+	@Test
+	public void ruleWalkRefusedByTheBoxTakesOneStep() throws Exception {
+		CTDataModel data = data(new Item("Alpha", null, null), new Item(LONG, null, null), new Item("Gamma", null, null));
+		List<SmartArtLayout.Shape> tall = nodes(SmartArtLayout.layout(data, walkLayout(), 540, 300, MEASURE));
+		double base = 0.6 * tall.get(0).w;
+		assertTrue(tall.get(0).h > base * (1 + 3.0 / 64) + 1e-6);
+		double frame = base * (1 + 3.0 / 64) + 0.5;
+		List<SmartArtLayout.Shape> low = nodes(SmartArtLayout.layout(data, walkLayout(), 540, frame, MEASURE));
+		assertEquals(base * (1 + 3.0 / 64), low.get(0).h, 1e-6);
+		// no room for even one step: none
+		List<SmartArtLayout.Shape> none = nodes(SmartArtLayout.layout(data, walkLayout(), 540, base + 0.5, MEASURE));
+		assertEquals(base, none.get(0).h, 1e-6);
+	}
+
+	/** Needs (points) by size, 0 below {@code from}: {@code perPt} times the size, a line added where it changes. */
+	private static double[] needs(int from, double... byPt) {
+		double[] n = new double[19];
+		for (int size = from; size <= 18; size++) {
+			n[size] = byPt[size - from];
+		}
+		return n;
+	}
+
+	/**
+	 * The band (findings section 12), per point of size. he1-process1-scale-01's node 1, 170.75 pt wide: 38.73
+	 * pt at 13, then 4.1464 pt a point from 14 to 17, a line added at 14 that is only 0.189 of its 102.45 pt
+	 * height; pc3-tall-02's 69.08, 74.39 at 13 and 14 (5.313 a point), a line at 15 (6.48).
+	 */
+	@Test
+	public void ruleWalkBandEndsWhereALineIsAdded() {
+		double[] he1 = needs(13, 38.73, 14 * 4.1464, 15 * 4.1464, 16 * 4.1464, 17 * 4.1464, 18 * 4.1464);
+		assertEquals("13, not past the line added at 14", 13, RuleWalk.bandTop(12, 18, new double[][] { he1 }));
+		assertEquals("from 14, one band up to the cap", 18, RuleWalk.bandTop(13, 18, new double[][] { he1 }));
+		double[] pc3 = needs(13, 69.08, 74.39, 97.2, 103.68, 110.16, 116.64);
+		assertEquals(14, RuleWalk.bandTop(12, 18, new double[][] { pc3 }));
+		// any member's added line ends the row's band
+		assertEquals(14, RuleWalk.bandTop(13, 18, new double[][] { he1, pc3 }));
+		// a size no height holds ends it too
+		double[] wide = needs(13, 69.08, 74.39, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY,
+				Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
+		assertEquals(14, RuleWalk.bandTop(12, 18, new double[][] { wide }));
+		assertEquals("the size above the fit, at the cap", 18, RuleWalk.bandTop(17, 18, new double[][] { he1 }));
+	}
+
+	@Test
+	public void ruleWalkParsed() throws Exception {
+		LayoutNode node = SmartArtLayout.layout(data(new Item("A", null, null)), walkLayout(), 540, 300, MEASURE).root.children.get(0);
+		assertEquals("node", node.name);
+		RuleWalk.Walk walk = RuleWalk.of(node);
+		assertNotNull(walk);
+		assertEquals(18, walk.firstFloor);
+		assertEquals(1.5 / 32, walk.step, 0);
+		assertNull(RuleWalk.of(SmartArtLayout.layout(data(new Item("A", null, null)), layout(), 540, 300, MEASURE).root.children.get(0)));
+	}
+
 	@Test
 	public void withoutAMeasureTheTextIsUnsized() throws Exception {
 		SmartArtLayout.Result r = SmartArtLayout.layout(data(new Item("Alpha", null, null)), layout(), 540, 300);

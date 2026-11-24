@@ -462,6 +462,12 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       Then a shape shrunk in height (rounds cr082-lhedit3 and -4; the rule found by a Fable subagent, then
       confirmed blind): Word measures it at its own height, centred on what it draws, and cuts the lin's fit by a
       second step. All four rounds 86 of 88 within 0.01 pt; 0 worse.
+    - Then Basic Process's rule walk (Jason: "do a round covering leads 1 and 2", then "yes, go ahead with the
+      Fable analysis and port"; round cr082-scaleaxes, phase 5 findings §12; the rule found by a Fable subagent).
+      Where a node's text doesn't fit at its first font rule's 18 pt, Word makes the row's nodes taller by whole
+      steps of 3/64 before the text shrinks. The row grows for the band of sizes that keep the line count, and
+      takes one step where the box refuses more. pc 15 of 23 exact (was 5); 17 diagrams better, 0 worse. The
+      walk with custScaleY below 1, mixed rows and §11's lead 1 are left open.
 - **Phase 6, the gap report** (D9).
   - Every SmartArt in the probes, the gallery and a load-survey sample (through the portfolio) is rendered. Each one not
     drawn as its cache or as Word draws it is listed with its reason, for example: an algorithm not implemented, a

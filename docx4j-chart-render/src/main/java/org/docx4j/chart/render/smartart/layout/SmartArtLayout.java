@@ -289,6 +289,24 @@ public final class SmartArtLayout {
 		}
 		root.context = new LayoutContext(measure);
 		root.layoutId = def.uniqueId;
+		List<Shape> shapes = layoutAndFit(root, w, h, measure);
+		if (measure != null && RuleWalk.grow(shapes, measure)) {
+			// a node grew between its font rules: a fresh tree (a laid-out one keeps state) laid out
+			// around it, its text fitted there
+			LayoutNode again = PresentationTree.build(def, model.doc, dir);
+			if (again != null && RuleWalk.carry(root, again)) {
+				again.context = new LayoutContext(measure);
+				again.layoutId = def.uniqueId;
+				root = again;
+				shapes = layoutAndFit(root, w, h, measure);
+			} else {
+				log.warn("diagram {}: its tree built again differs; its nodes not grown", def.uniqueId);
+			}
+		}
+		return new Result(shapes, null, root);
+	}
+
+	private static List<Shape> layoutAndFit(LayoutNode root, double w, double h, TextMeasure measure) {
 		LayoutDriver.layoutTree(root, w, h);
 		List<Shape> shapes = new ArrayList<>();
 		collect(Collections.singletonList(root), shapes);
@@ -296,7 +314,7 @@ public final class SmartArtLayout {
 		if (measure != null) {
 			fitText(shapes, measure);
 		}
-		return new Result(shapes, null, root);
+		return shapes;
 	}
 
 	/**

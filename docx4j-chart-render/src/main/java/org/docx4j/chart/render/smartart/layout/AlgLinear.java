@@ -529,7 +529,10 @@ final class AlgLinear {
 			double length = horizontal ? size[0] : size[1];
 			// a size across the flow (hand-scaled or not) is held to the run's box, or a nested run's
 			// to its slot
-			double thickness = Math.min(horizontal ? size[1] : size[0], slot != null ? band : across);
+			// a rule walk's growth (RuleWalk: Basic Process's h fact 1.5 between its font rules) is drawn,
+			// not fitted: the run's scale stays
+			child.linCross = horizontal ? size[1] : size[0];
+			double thickness = Math.min(horizontal ? size[1] * child.ruleGrowth : size[0], slot != null ? band : across);
 			double crossOffset = bandOffset + (horizontal
 					? alignOffset(band - thickness, node.alg.param("nodeVertAlign"), "t", "b")
 					: alignOffset(band - thickness, node.alg.param("nodeHorzAlign"), "l", "r"));

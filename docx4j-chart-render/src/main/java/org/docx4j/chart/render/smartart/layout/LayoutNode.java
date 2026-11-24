@@ -157,6 +157,15 @@ final class LayoutNode {
 	/** The minimum size a text-grown node takes. */
 	Double growFloorW;
 	Double growFloorH;
+	/**
+	 * The size across its lin's flow the lin gave this node before holding it to the lin's box
+	 * (custScaleY applied, no rule growth); null outside a lin.
+	 */
+	Double linCross;
+	/** The factor a rule walk (RuleWalk) grew this node across its lin's flow by; 1 where none did. */
+	double ruleGrowth = 1;
+	/** The largest size a rule walk lets this node's text take (its first font rule's), or null. */
+	Integer ruleCapPt;
 	/** The font size (points) a running font search fixed for this node. */
 	Double forcedFontPt;
 	/** The font types a literal constraint of an ancestor's has set (the node's own literal yields). */

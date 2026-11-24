@@ -123,6 +123,9 @@ final class TextFit {
 		if (cap != null && cap > 0) {
 			start = Math.min(start, cap);
 		}
+		if (node.ruleCapPt != null) {
+			start = Math.min(start, node.ruleCapPt);
+		}
 		int s = Math.max(ABSOLUTE_FLOOR_PT, (int) Math.floor(start + 1e-9));
 		List<Double> floors = ruleFloors(node, variable);
 		int floor = s;
