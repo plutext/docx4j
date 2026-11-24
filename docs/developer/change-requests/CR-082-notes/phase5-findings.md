@@ -258,4 +258,33 @@ single text, the frame's width stepped so that the box's room crosses the text's
 - The 15 cr082-orgchart sizes still a point over are the gallery's "Node Two has" knife-edge above. The same text
   stands in the moves and scales rounds' Organization Charts.
 
-**Open:** the knife-edge's arithmetic; whether Word kerns chart text by the table too (unmeasured).
+**Open:** the knife-edge's arithmetic.
+
+**Charts and WordArt** (Jason: "determine whether a similar kern fix would also help Charts and WordArt by measuring
+there"). Word's round **cr082-kernsrc** set "Assistant Spoke AVATAR" in Aptos 36 pt five ways:
+- body text, a plain text box, flat WordArt and warped WordArt (`build_kern_source_probes.py`, with CR-083's builder);
+- a chart's title, `kern="1200"` and `kern="0"`, on docx4j's own clustered-column test chart;
+- a one-node Organization Chart (the control).
+
+`read_kern_source_round.py` reads Word's PDF content streams. Within a TJ string glyphs stand at their plain
+advances, and a word's adjustments summed are its kerning, give or take Word's rounding of glyph positions (a few
+units of 2048). What each separates:
+- "Assistant": the table gives +8, GPOS −25 ("ss" −33 is GPOS's alone);
+- "Spoke": the table −49, GPOS −41 (weaker, 8 units apart);
+- "AVATAR": −342 either way, so 0 means not kerned.
+
+| text | Assistant | Spoke | AVATAR | kerned by |
+|---|---|---|---|---|
+| chart title, kern 1200 | +8.2 | −49.2 | −354 | the legacy table |
+| chart title, kern 0 | (+8.2) | (+4.1) | 0 | not kerned |
+| SmartArt (control) | +16.4 | −47.1 | −324 | the legacy table |
+| body text, text box, WordArt flat and warped (6 pages) | −24.6 | −32.8 | −332 | GPOS |
+
+What this shows:
+- Word kerns **chart text as it kerns SmartArt**, by the font's legacy table, and honours `kern`. docx4j's charts kern
+  by GPOS, so the same fix applies to them: their `ChartFonts` kerning by the table.
+- Word kerns **WordArt** (and text boxes and body text) by GPOS, which docx4j's WordArt drawing already does. No
+  change is needed there.
+- The pages without `w:kern` were kerned too: Word's save gave the document a styles part whose rPrDefault has
+  `w:kern w:val="2"`.
+- Not CR-082's: Word kerns body text by GPOS, so docx4j's PDF of body text should too, where FOP kerns it.
