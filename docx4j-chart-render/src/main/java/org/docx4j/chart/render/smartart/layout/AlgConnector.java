@@ -111,7 +111,7 @@ final class AlgConnector {
 			// drawn as an arc of the ring the two items lie on
 		} else if (src != null && dst != null && "1D".equals(node.alg.param("dim")) && srcExtent != null) {
 			// a 1D line between hierarchy nodes; elsewhere (cycles, snakes) not yet measured
-			route1D(node, src.box, dst.box, srcExtent, extent(dst, null), dst.handShift);
+			route1D(node, src.box, dst.box, srcExtent, extent(dst, null), src.handShift, dst.handShift);
 		} else if (src != null && dst != null && "1D".equals(node.alg.param("dim")) && autoStraight(node)
 				&& centreLine(node, src, dst)) {
 			// a straight line between the shapes' edges on the line through their centres
@@ -263,7 +263,7 @@ final class AlgConnector {
 	}
 
 	static void route1D(LayoutNode node, Box src, Box dst) {
-		route1D(node, src, dst, null, null, null);
+		route1D(node, src, dst, null, null, null, null);
 	}
 
 	/**
@@ -278,8 +278,14 @@ final class AlgConnector {
 	 * it, round cr082-moves, m1). A bent route
 	 * that would leave a point against its way out, or arrive against its way in, is drawn straight
 	 * (a report moved past its child's side, or above its manager).
+	 * <p>
+	 * That holds for bendPt end (Organization Chart, Hierarchy). Without it (Labeled Hierarchy) the
+	 * bend is halfway across the gap as both moves leave it: Word's round cr082-lhedit, le2 (a
+	 * level shape moved down or up, either end).
 	 */
-	static void route1D(LayoutNode node, Box src, Box dst, Box srcExtent, Box dstExtent, double[] dstShift) {
+	static void route1D(LayoutNode node, Box src, Box dst, Box srcExtent, Box dstExtent, double[] srcShift,
+			double[] dstShift) {
+		boolean bendAtEnd = "end".equals(node.alg.param("bendPt"));
 		double[] beg = null, end = null;
 		double best = Double.POSITIVE_INFINITY;
 		for (double[] b : points(src, node.alg.param("begPts"), dst)) {
@@ -304,7 +310,7 @@ final class AlgConnector {
 					if (srcExtent != null && dstExtent != null) {
 						double a = beg[3] > 0 ? srcExtent.y + srcExtent.h : srcExtent.y;
 						double b = end[3] > 0 ? dstExtent.y + dstExtent.h : dstExtent.y;
-						y = (a + b) / 2 + (dstShift == null ? 0 : dstShift[1]);
+						y = (a + b) / 2 + shift(dstShift, 1, bendAtEnd ? 1 : 0.5) + shift(srcShift, 1, bendAtEnd ? 0 : 0.5);
 					}
 					y = between(y, beg[1], end[1]);
 					path.add(new double[] { beg[0], y });
@@ -316,7 +322,7 @@ final class AlgConnector {
 					if (srcExtent != null && dstExtent != null) {
 						double a = beg[2] > 0 ? srcExtent.x + srcExtent.w : srcExtent.x;
 						double b = end[2] > 0 ? dstExtent.x + dstExtent.w : dstExtent.x;
-						x = (a + b) / 2 + (dstShift == null ? 0 : dstShift[0]);
+						x = (a + b) / 2 + shift(dstShift, 0, bendAtEnd ? 1 : 0.5) + shift(srcShift, 0, bendAtEnd ? 0 : 0.5);
 					}
 					x = between(x, beg[0], end[0]);
 					path.add(new double[] { x, beg[1] });
@@ -364,6 +370,10 @@ final class AlgConnector {
 		node.path = path;
 		node.values.put("connDist", best);
 		node.rotation = 0;
+	}
+
+	private static double shift(double[] move, int axis, double share) {
+		return move == null ? 0 : move[axis] * share;
 	}
 
 	/**

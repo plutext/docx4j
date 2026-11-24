@@ -144,6 +144,9 @@ final class LayoutNode {
 	 * a length the layout states scales by (a straight line's h); 1 outside one.
 	 */
 	double hierScale = 1;
+
+	/** Whether a lin holding this hierarchy fitted its scale (AlgHier.placeScaled keeps it). */
+	boolean linFitted;
 	/** A 1D connector's line, points in the frame (points); else null. */
 	List<double[]> path;
 	/** Degrees: the algorithm's rotation (a connector's line); the shape's rot is added on output. */

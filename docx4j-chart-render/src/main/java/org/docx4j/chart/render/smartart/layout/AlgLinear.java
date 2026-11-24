@@ -436,6 +436,33 @@ final class AlgLinear {
 			}
 		}
 		Measure fitted = measure(node, box, horizontal, lo, false);
+		if (!horizontal && lo > 0 && holdsHierarchy(node)) {
+			// Word's second step (Labeled Hierarchy, rounds cr082-lhedit 1 to 4: phase 5 findings section 11):
+			// where a hand scale shrinks a shape, the tree is measured larger than it draws
+			// (AlgHier.measuredExtent), and the scale is cut by the bisection's step on the frame over that
+			// measure times the frame over the drawn extent, the tighter of the two axes
+			double grownH = 0, grownW = 0;
+			for (LayoutNode c : node.children) {
+				if (AlgHier.isHier(c) && !c.values.containsKey("w") && !c.values.containsKey("h")) {
+					Box n = AlgHier.naturalSize(c);
+					Double mh = n == null ? null : AlgHier.measuredExtent(c, false);
+					Double mw = n == null ? null : AlgHier.measuredExtent(c, true);
+					grownH += mh != null && mh > n.h ? (mh - n.h) * lo : 0;
+					grownW = Math.max(grownW, mw != null && mw > n.w ? (mw - n.w) * lo : 0);
+				}
+			}
+			double step = 1;
+			if (grownH > 0 && fitted.total > 0) {
+				step = (along / fitted.total) * (along / (fitted.total + grownH));
+			}
+			if (grownW > 0 && fitted.cross > 0) {
+				step = Math.min(step, (across / fitted.cross) * (across / (fitted.cross + grownW)));
+			}
+			if (step < 1) {
+				lo *= gridScale(step);
+				fitted = measure(node, box, horizontal, lo, false);
+			}
+		}
 		if (log.isDebugEnabled()) {
 			log.debug(String.format("lin %s %s along=%.4f k=%.3f total=%.4f slack=%.5f full=%.4f", node.name,
 					horizontal ? "H" : "V", along, lo * 4096, fitted.total, along - fitted.total, full.total));
@@ -509,6 +536,7 @@ final class AlgLinear {
 			double start = reverse ? along - cursor - length : cursor;
 			child.box = horizontal ? new Box(box.x + start, box.y + crossOffset, length, thickness)
 					: new Box(box.x + crossOffset, box.y + start, thickness, length);
+			child.linFitted = AlgHier.isHier(child);
 			double[] st = fitted.stated.get(i);
 			child.slot = st == null ? null : child.box;
 			if (st != null) {

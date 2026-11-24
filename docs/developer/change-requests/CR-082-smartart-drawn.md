@@ -454,7 +454,14 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     - Then charts kerned the same way (round cr082-kernsrc: Word kerns chart text by the table, WordArt and body text
       by GPOS, as docx4j already does), and Text Card's numbers (phase 5 findings §9): a transition's text a node
       presents is fitted and drawn. Then Radial List's children's text (§10): a node given only a secFontSz is
-      fitted by it. The allow-list is 78 layouts. The survey's off Labeled Hierarchies are hand edits, unmeasured.
+      fitted by it. The allow-list is 78 layouts. The survey's off Labeled Hierarchies are hand edits.
+    - Then Labeled Hierarchy's hand edits (Jason: "do the Labeled Hierarchy hand edits round"; rounds cr082-lhedit
+      to -lhedit4, phase 5 findings §11): a connector that states no bendPt bends halfway across the gap after
+      both ends' moves. Labeled Hierarchy's moves are within 0.01 pt; one survey Horizontal Multi-Level Hierarchy
+      is exact and three more nearer; 0 worse.
+      Then a shape shrunk in height (rounds cr082-lhedit3 and -4; the rule found by a Fable subagent, then
+      confirmed blind): Word measures it at its own height, centred on what it draws, and cuts the lin's fit by a
+      second step. All four rounds 86 of 88 within 0.01 pt; 0 worse.
 - **Phase 6, the gap report** (D9).
   - Every SmartArt in the probes, the gallery and a load-survey sample (through the portfolio) is rendered. Each one not
     drawn as its cache or as Word draws it is listed with its reason, for example: an algorithm not implemented, a

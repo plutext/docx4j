@@ -583,6 +583,9 @@ public class SmartArtAlgorithmsTest {
 			+ "<dgm:param type=\"begPts\" val=\"bCtr\"/><dgm:param type=\"endPts\" val=\"tCtr\"/>"
 			+ "<dgm:param type=\"endSty\" val=\"noArr\"/>";
 
+	/** Organization Chart's and Hierarchy's elbow: bendPt end. */
+	private static final String ELBOW_AT_END = ELBOW + "<dgm:param type=\"bendPt\" val=\"end\"/>";
+
 	@Test
 	public void hierarchyRootCentredOverItsChildren() throws Exception {
 		SmartArtLayout.Result r = SmartArtLayout.layout(data(node("a", "0"), node("b", "a"), node("c", "a")),
@@ -736,6 +739,11 @@ public class SmartArtAlgorithmsTest {
 	 * point of node {@code who} named {@code presName}.
 	 */
 	private static SmartArtLayout.Result moved(String who, String presName, String attrs) throws Exception {
+		return moved(who, presName, attrs, ELBOW_AT_END);
+	}
+
+	/** {@link #moved(String, String, String)} with the lines' own conn params. */
+	private static SmartArtLayout.Result moved(String who, String presName, String attrs, String line) throws Exception {
 		String pres = attrs.isEmpty() ? ""
 				: "<dgm:pt modelId=\"p" + who + "\" type=\"pres\"><dgm:prSet presAssocID=\"" + who + "\" presName=\""
 						+ presName + "\" " + attrs + "/><dgm:spPr/></dgm:pt>";
@@ -749,7 +757,7 @@ public class SmartArtAlgorithmsTest {
 				+ constr("type=\"w\" for=\"ch\" forName=\"node\" refType=\"w\"")
 				+ constr("type=\"h\" for=\"ch\" forName=\"node\" refType=\"h\"") + "</dgm:constrLst><dgm:ruleLst/>"
 				+ NODE + "</dgm:layoutNode>";
-		String layout = hierarchy(ELBOW).replace(NODE.replace("name=\"node\"", "name=\"node2\""), comp2)
+		String layout = hierarchy(line).replace(NODE.replace("name=\"node\"", "name=\"node2\""), comp2)
 				.replace(NODE, comp1)
 				.replace(constr("type=\"w\" for=\"des\" forName=\"node2\" refType=\"w\""),
 						constr("type=\"w\" for=\"des\" forName=\"comp2\" refType=\"w\""))
@@ -821,6 +829,21 @@ public class SmartArtAlgorithmsTest {
 		for (SmartArtLayout.Shape l : named(r, "line")) {
 			assertEquals(3, l.path.length);
 			assertEquals(root.y + root.h, l.y + l.path[1][1], 1e-6);
+		}
+	}
+
+	@Test
+	public void bendHalfwayAfterMovesWithoutBendPtEnd() throws Exception {
+		// Labeled Hierarchy's elbow states no bendPt: the bend is halfway across the gap as the moves leave
+		// it, whichever end moved (Word's round cr082-lhedit, le2-03, -09, -10)
+		for (String[] edit : new String[][] { { "b", "node2", "custLinFactNeighborY=\"30000\"" },
+				{ "b", "node2", "custLinFactNeighborY=\"-10000\"" }, { "a", "node", "custLinFactNeighborY=\"15000\"" },
+				{ "a", "node", "custLinFactY=\"10000\"" } }) {
+			SmartArtLayout.Result r = moved(edit[0], edit[1], edit[2], ELBOW);
+			SmartArtLayout.Shape root = named(r, "node").get(0), b = named(r, "node2").get(0);
+			SmartArtLayout.Shape line = named(r, "line").get(0);
+			assertEquals(edit[2], 4, line.path.length);
+			assertEquals(edit[2], (root.y + root.h + b.y) / 2, line.y + line.path[1][1], 1e-6);
 		}
 	}
 
@@ -1196,6 +1219,54 @@ public class SmartArtAlgorithmsTest {
 		assertEquals(325 * grid, root.h, 1e-6);
 		// centred along the flow, the lin's default
 		assertEquals((400 - 715 * grid) / 2, root.y, 1e-6);
+	}
+
+	@Test
+	public void hierarchyInALinShrunkShapeSecondStep() throws Exception {
+		// Labeled Hierarchy's hand-shrunk shapes (Word's rounds cr082-lhedit 1 to 4, phase 5 findings section
+		// 11): drawn top-kept, but measured at its own height centred on what it draws, and each hierRoot and
+		// row centring what it measured on what it draws; the lin's fit is then cut by Word's step on the
+		// frame over that measure times the frame over the drawn extent. hierarchyInALin's layout at
+		// 650 x 300, height-limited: unscaled 1365 x 715
+		String layout = "<dgm:layoutNode name=\"flow\"><dgm:alg type=\"lin\"><dgm:param type=\"linDir\" val=\"fromT\"/>"
+				+ "</dgm:alg><dgm:shape/><dgm:constrLst/><dgm:ruleLst/>"
+				+ hierarchy("") + "</dgm:layoutNode>";
+		String constraints = layout.substring(layout.indexOf("<dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst>")
+				+ "<dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst>".length());
+		constraints = constraints.substring(0, constraints.indexOf("</dgm:constrLst>"));
+		layout = layout.replace("<dgm:shape/><dgm:constrLst/><dgm:ruleLst/><dgm:layoutNode name=\"top\">",
+				"<dgm:shape/><dgm:constrLst>" + constraints + "</dgm:constrLst><dgm:ruleLst/><dgm:layoutNode name=\"top\">")
+				.replace("<dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst>" + constraints + "</dgm:constrLst>",
+						"<dgm:alg type=\"hierChild\"/><dgm:shape/><dgm:constrLst/>");
+		String pres = "<dgm:pt modelId=\"pb\" type=\"pres\"><dgm:prSet presAssocID=\"b\" presName=\"node2\""
+				+ " custScaleY=\"50000\"/><dgm:spPr/></dgm:pt>";
+		SmartArtLayout.Result r = SmartArtLayout.layout(dataWith(pres, node("a", "0"), node("b", "a"), node("c", "a")),
+				def(layout), 650, 300);
+		SmartArtLayout.Shape root = named(r, "node").get(0);
+		List<SmartArtLayout.Shape> kids = named(r, "node2");
+		// the first fit, to the drawn extent (c keeps the tree 715 tall); b, a leaf in the root's row, measured
+		// (1 - 0.5) / 4 of 325 taller: 755.625; the step on Word's 1/1024 grid
+		double lo = AlgLinear.gridScale(300 / 715.0);
+		double step = AlgLinear.gridScale((300 / (715 * lo)) * (300 / (755.625 * lo)));
+		assertTrue(step < 1);
+		assertEquals(325 * lo * step, root.h, 1e-6);
+		assertEquals(0.5 * root.h, kids.get(0).h, 1e-6);
+		assertEquals(kids.get(1).y, kids.get(0).y, 1e-9);
+		// drawn centred along the flow
+		assertEquals((300 - 715 * lo * step) / 2, root.y, 1e-6);
+		// enlarged instead: measured at its own height inside what it draws, so no step
+		r = SmartArtLayout.layout(dataWith(pres.replace("50000", "150000"), node("a", "0"), node("b", "a"),
+				node("c", "a")), def(layout), 650, 300);
+		assertEquals(325 * AlgLinear.gridScale(300 / 877.5), named(r, "node").get(0).h, 1e-6);
+		// across, where the fit is width-limited (650 x 500): c narrowed to 50 % draws the tree 1040 wide, but
+		// is measured 650 wide centred on what it draws, the row and the root centring theirs: 1202.5 (the
+		// survey's s82-00e97867c4-01, three narrowed leaves)
+		r = SmartArtLayout.layout(dataWith(pres.replace("presAssocID=\"b\"", "presAssocID=\"c\"")
+				.replace("custScaleY", "custScaleX"), node("a", "0"), node("b", "a"), node("c", "a")), def(layout), 650, 500);
+		double across = AlgLinear.gridScale(650 / 1040.0);
+		double stepX = AlgLinear.gridScale((650 / (1040 * across)) * (650 / (1202.5 * across)));
+		assertTrue(stepX < 1);
+		assertEquals(650 * across * stepX, named(r, "node").get(0).w, 1e-6);
 	}
 
 	@Test

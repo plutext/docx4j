@@ -128,6 +128,111 @@ final class AlgHier {
 		return b != null && b.w > 0 && b.h > 0 ? b : null;
 	}
 
+	/**
+	 * The extent Word measures a top-down hierarchy as along one axis, where a shape directly under a
+	 * hierRoot is shrunk by a hand scale on it (custScaleY, or custScaleX across): Word draws the shape
+	 * top-kept, its subtree below its scaled bottom (the drawn extent, {@link #naturalSize}), but measures the
+	 * shape at its own size centred on what it draws, and every hierRoot and row then centres what it
+	 * measured on what it draws. Each level halves a shrink's growth: (1 - s)/2 for the root, (1 - s)/4 for a
+	 * leaf in the root's row, (1 - s)/8 below it; growths in sibling branches overlap rather than add, and an
+	 * enlarged parent takes in its child's. Word's rounds cr082-lhedit 1 to 4 (phase 5 findings section
+	 * 11), Labeled Hierarchy; across, the survey's s82-00e97867c4-01 (three narrowed leaves, the fit
+	 * width-limited). In the definition's unscaled space; null for a hierarchy that doesn't grow (no shape
+	 * shrunk on the axis, or not top-down).
+	 */
+	static Double measuredExtent(LayoutNode node, boolean x) {
+		HierShape shape = "hierRoot".equals(node.algType()) ? measureRoot(node) : measureChild(node);
+		java.util.Map<LayoutNode, Rect> at = new java.util.IdentityHashMap<>();
+		for (Rect r : shape.rects) {
+			if (r.node != null) {
+				at.put(r.node, r);
+			}
+		}
+		boolean[] grows = { false };
+		double[] m = "hierRoot".equals(node.algType()) ? measuredRoot(node, at, x, grows) : measuredRow(node, at, x, grows);
+		return m == null || !grows[0] ? null : m[2];
+	}
+
+	/** {drawn start, drawn end, measured extent} of a hierRoot on the axis, or null where it isn't top-down. */
+	private static double[] measuredRoot(LayoutNode root, java.util.Map<LayoutNode, Rect> at, boolean x, boolean[] grows) {
+		String hierAlign = root.alg.param("hierAlign") == null ? "tCtrCh" : root.alg.param("hierAlign");
+		if (!hierAlign.startsWith("t")) {
+			return null;
+		}
+		double[] acc = { Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY,
+				Double.NEGATIVE_INFINITY };
+		for (LayoutNode part : partsOf(root)) {
+			add(acc, measuredShape(part, at.get(part), x, grows));
+		}
+		for (LayoutNode row : rowsOf(root)) {
+			double[] r = measuredRow(row, at, x, grows);
+			if (r == null) {
+				return null;
+			}
+			add(acc, r);
+		}
+		return acc[0] > acc[1] ? null : new double[] { acc[0], acc[1], acc[3] - acc[2] };
+	}
+
+	/** {drawn start, drawn end, measured extent} of a row of items, each centred on what it draws. */
+	private static double[] measuredRow(LayoutNode row, java.util.Map<LayoutNode, Rect> at, boolean x, boolean[] grows) {
+		double[] acc = { Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY,
+				Double.NEGATIVE_INFINITY };
+		for (LayoutNode item : itemsOf(row)) {
+			// a plain-shape item (Hierarchy List's childText) is packed at its scaled size (round cr082-hlist,
+			// h1: no growth), its rect already scaled (measureItem): as it stands
+			double[] r = "hierRoot".equals(item.algType()) ? measuredRoot(item, at, x, grows)
+					: asItStands(at.get(item), x);
+			if (r == null) {
+				return null;
+			}
+			add(acc, r);
+		}
+		return acc[0] > acc[1] ? null : new double[] { acc[0], acc[1], acc[3] - acc[2] };
+	}
+
+	/** Takes in {drawn start, drawn end, measured extent}, the measure centred on what is drawn. */
+	private static void add(double[] acc, double[] r) {
+		if (r == null) {
+			return;
+		}
+		double c = (r[0] + r[1]) / 2;
+		acc[0] = Math.min(acc[0], r[0]);
+		acc[1] = Math.max(acc[1], r[1]);
+		acc[2] = Math.min(acc[2], c - r[2] / 2);
+		acc[3] = Math.max(acc[3], c + r[2] / 2);
+	}
+
+	/** {drawn start, drawn end, measured extent} of a rect drawn as measured, or null for none. */
+	private static double[] asItStands(Rect r, boolean x) {
+		double len = r == null ? 0 : x ? r.w : r.h;
+		if (!(len > 0)) {
+			return null;
+		}
+		double from = x ? r.x : r.y;
+		return new double[] { from, from + len, len };
+	}
+
+	/**
+	 * {drawn start, drawn end, measured extent} of a part: its rect is its own (unscaled) box, centred on what
+	 * it draws (nodeSize); a shape scaled by s draws s of its size about that centre and is measured at its
+	 * own size either way, so that an enlarged parent takes in a shrunk child's growth (cr082-lhedit4, lv2-04:
+	 * Node Two at 150 % over Node Five at 50 %, no step). A composite part as it stands.
+	 */
+	private static double[] measuredShape(LayoutNode part, Rect r, boolean x, boolean[] grows) {
+		double len = r == null ? 0 : x ? r.w : r.h;
+		if (!(len > 0)) {
+			return null;
+		}
+		double s = "composite".equals(part.algType()) || part.shape == null || part.shape.type == null ? 1
+				: AlgLinear.custScale(part, x);
+		double c = (x ? r.x : r.y) + len / 2;
+		if (s < 1) {
+			grows[0] = true;
+		}
+		return new double[] { c - s * len / 2, c + s * len / 2, len };
+	}
+
 	/** The shape scaled uniformly into the node's box, centred on what it draws. */
 	private static void placeScaled(LayoutNode node, HierShape shape) {
 		Box box = node.box;
@@ -138,7 +243,9 @@ final class AlgHier {
 		double exact = Math.min(box.w / bounds.w, box.h / bounds.h);
 		// on Word's bisection grid, as a lin's and a snake's (Hierarchy List, the outermost node a
 		// hierChild: the gallery's hier5 at 1060/4096, the exact fit 1061.3)
-		double scale = exact < 1 ? AlgLinear.gridScale(exact) : exact;
+		// a lin holding the hierarchy has fitted it already, on its own grid and Word's second step
+		// (Labeled Hierarchy, measuredExtent): its scale is kept
+		double scale = exact < 1 && !node.linFitted ? AlgLinear.gridScale(exact) : exact;
 		for (LayoutNode n : node.flatten()) {
 			n.hierScale = scale;
 		}

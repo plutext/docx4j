@@ -367,8 +367,102 @@ hand-edited:
 - s82-00e97867c4-01: hand scales (`custScaleX`/`Y` 75 to 91 %) and neighbour moves (`custLinFactNeighborX`/`Y`) on
   the level shapes;
 - s82-0b1e20ee77-01: hand scales up to 166 %, custom text, a neighbour move;
-- s82-263fd318d6-01: 53 hand-set boxes and moves of 100 to 400 %.
+- s82-263fd318d6-01: hand scales of 300 to 610 % and moves of 100 to 500 % on every level shape. (Its data points
+  also carry 53 `a:xfrm` boxes; none is a box of Word's cache, so they are stale and not hand-set boxes: §11.)
 
 Labeled Hierarchy's hand edits were never measured; phase 4 measured Hierarchy List's (round cr082-hlist) and
 Organization Chart's. Fixing them would take a round of that kind (hand scales and moves on the level shapes, and a
 hand-set box). Open.
+
+## 11. Word's rounds cr082-lhedit and cr082-lhedit2: Labeled Hierarchy's hand edits (2026-11-24)
+
+Jason: "do the Labeled Hierarchy hand edits round". Both rounds were run on his standing word for CR-082 rounds (24 Nov
+cleared): `build_labeled_edit_probes.py` (and its `shrink` mode), every diagram cacheless, on the gallery's Labeled
+Hierarchy (hier5: one top node, so no bands), the edits on level1Shape and level2Shape.
+- cr082-lhedit: 3 jobs, 40 diagrams, all silent (to-vm 443, Word 16.0.20326.20318). le1 hand scales, le2 moves,
+  le3 the three survey files' edits on the gallery's tree at their frames.
+- cr082-lhedit2: 3 jobs, 17 diagrams, all silent (to-vm 445). custScaleY under 100 % on one shape at a time.
+- cr082-lhedit3: 3 jobs, 20 diagrams, all silent (to-vm 447): generated trees (three and four branches, an uneven
+  one), their presentation points docx4j's own (`DiagramCache.write`, the cache then removed; Word kept them, and
+  the layout's uniqueId), shrunk shapes.
+- cr082-lhedit4: 2 jobs, 11 diagrams, all silent (to-vm 449): the rule's blind test, each probe's predicted step in
+  its title before Word ran it. Jason, after round 2: "yes, it is worth another round".
+
+**Already within 0.01 pt: 21 of the 40** (22 within 1 pt). The unedited tree at four frames, every shape scaled up
+(custScaleY over 100 %) or in width alone (root 150 % and 400 % / 200 %, a child or leaf 150 % or 50 % wide, every
+child 150 % wide), every move across (custLinFactNeighborX and custLinFactX, ±30 %, a scaled shape moved), and a
+leaf moved up (its drop straight).
+
+**A bend without bendPt end is halfway across the gap after the moves.** Every move up or down was off by the
+connector alone: the shapes were where Word puts them. Organization Chart's and Hierarchy's connectors state
+`bendPt="end"`, and there the bend keeps its distance from the moved destination (phase 4 §13.8, §13.9). Labeled
+Hierarchy's connector states no bendPt. There Word bends halfway between the two ends as the moves leave them, whichever
+end moved:
+- the root moved down 30 % (le2-03, custLinFactNeighborY; le2-06, custLinFactY): the bend is halfway across the
+  33.5 pt left between it and its children, not at the packed bend;
+- Node Two moved down or up 30 % (le2-09, -10), and moved by both forms at once (le2-14), and Node Three moved by all
+  four (le2-15): the bend halfway between the root's bottom and its moved top, and from it to its child likewise.
+- Ported: `AlgConnector.route1D` adds half of each end's move where bendPt isn't end, the whole destination's where it
+  is. le2 15 of 15 within 0.01 pt (was 8), le3's moves alone within 0.01 pt.
+- The rule reaches every bent hierarchy connector without bendPt end. Measured: Labeled Hierarchy's vertical bends,
+  either end moved (le2), and Horizontal Multi-Level Hierarchy's horizontal bends with the source moved (the survey).
+  Unmeasured: a horizontal bend's moved destination, and the organisation charts' auto-ended hanging and assistant
+  connectors (no case in the gate moves one). The gate (per shape, against m49): 6 files
+  better, 0 worse, text sizes unchanged. Better: the survey's Labeled Hierarchies s82-00e97867c4-01 (1715920 → 300571
+  EMU summed) and s82-263fd318d6-01 (5114611 → 2697851), and four of its Horizontal Multi-Level Hierarchies, whose
+  connectors also state no bendPt (s82-0b2ae5f6ed-13 now exact, -09 within 1 pt, -11 and -12 nearer). Two of their
+  bends moved 89 and 9 EMU further from Word's (-10, -14, a move the frame clamps), inside their 0.1 pt residual.
+- Tests: `SmartArtAlgorithmsTest.bendHalfwayAfterMovesWithoutBendPtEnd`. `hierarchyHandMoves` now states Organization
+  Chart's `bendPt="end"`, which it had been testing without saying.
+
+**A shape shrunk in height: Word measures it at its own height.** Every remaining miss of round 1 had a level shape
+with custScaleY under 100 %. Word packs and draws such a shape as we do: it keeps its top, its subtree follows its
+scaled bottom, siblings stay top-aligned. Its whole drawing was smaller, though, by 0.2 to 7 %, centred in the frame.
+The rule, found by a Claude Fable 5.1 subagent from rounds 1 to 3 (60 cases, the moves aside) and confirmed blind by round 4:
+- **Word fits twice.** The first fit is the lin's, to the drawn extent D, as the port's. The second multiplies it
+  by a step on the bisection's grid (1/1024 near 1): x/1024 for x = 1012 (the root at 91 %), 1009 (one child at
+  50 %), 954 (the root at 50 %), and so on; every final scale is the first fit's times an integer x, to 0.01.
+- **What the second step measures (M2).** The shrunk shape is measured at its own unscaled height, centred on what it
+  draws: drawn [t, t + sH], measured [t - (1 - s)H/2, t + sH + (1 - s)H/2]. An enlarged shape is measured at its
+  own height too, inside what it draws. A hierRoot's box is the union of its shape's and its row's measured boxes,
+  centred on what the hierRoot draws (its shape's top to its subtree's bottom). A row's box is the union of its
+  items' boxes, centred on the row's drawn extent. M2 is the top hierRoot's height. So each level halves a
+  shrink's growth:
+  - (1 - s)/2 for the root;
+  - (1 - s)/4 for a leaf in the root's row (the uneven tree's B: 0.125 at 50 %, twice a deeper shape's);
+  - (1 - s)/8 below it, at any depth;
+  - growth in sibling branches overlaps rather than adds (every leaf of three branches at 50 % is 0.125, as two
+    of them; lt1-three-03);
+  - an enlarged parent takes in its child's growth (lv2-04: Node Two 150 % over Node Five 50 %, no step).
+- **The step's test.** The step is Word's bisection (`AlgLinear.gridScale`) of (F / M2) × (F / D), F the frame
+  along the flow: the frame over the measure, times the first fit's own slack. A plain F / M2 misses 33 of the 60
+  cases by a grid step, and F / M2 plus the slack misses 3.
+- **Blind (round 4): 10 of 11 as predicted.** Among them: the uneven tree's A at 50 % (998), A1 (1011), B at 30 and
+  70 % (990, 1009); a three-branch root at 30 % in 432 × 260 (1014, where the slack decides); Root and A1 at 50 %
+  (938), Root, A and B at 50 % (903). The 11th, Node Two 150 % over Node Five 50 %, was as predicted (no step) but
+  the port's first cut measured the enlarged shape at its drawn height; fixed.
+- **Across too.** The survey's s82-00e97867c4-01 is width-limited, three leaves narrowed (custScaleX 85 to 91 %),
+  and Word cut it by 1012/1024. The same measure across the tree (each shape at its own width, centred on what it
+  draws; each hierRoot and row centred on its drawn extent), with the step the tighter of the two axes', puts it
+  within 0.01 pt (8 EMU; 1.9 pt off after the bend fix, 28.7 pt before it). One file, not a round.
+- Ported: `AlgHier.measuredExtent` (top-down hierarchies, either axis; a shape directly under its hierRoot), the
+  step in `AlgLinear.fit` for a lin holding a hierarchy, and `LayoutNode.linFitted`, so that `AlgHier.placeScaled` keeps the
+  lin's scale rather than putting it back on its own grid.
+- All four rounds: 86 of 88 within 0.01 pt, 88 within 1 pt (were 30 of 88 within 0.01 pt; round 1 was 21 of 40
+  before this section's fixes). The two at 0.19 pt (every child at 85 %, and two leaves at 70 %: the same measure,
+  a knife-edge) need the level's h as exactly 2/3 of its w. The layout states fact 0.66667, and every unscaled level
+  shape in Word's caches is 2/3 of its width to the EMU, so Word holds it as 2/3. Not ported: it would touch every
+  layout stating such a fact.
+- The survey: s82-0b1e20ee77-01 and s82-00e97867c4-01 are within 0.01 pt (against m49 they were 6.4 and 28.7 pt
+  off). The gate (per shape, 15 sets) against the bend fix
+  alone: 2 files better, 0 worse; against m49, 7 better, 0 worse (by each file's largest error; summed over its
+  shapes, the bend fix leaves s82-50c0711da2-01, a Horizontal Multi-Level Hierarchy 220 pt off, 9334 EMU worse
+  over 58 shapes), text sizes unchanged. The survey 69 exact, 93
+  within 1 pt of 158 (were 68 and 89).
+- Tests: `SmartArtAlgorithmsTest.hierarchyInALinShrunkShapeSecondStep`. Readers in the scratch folder (`lab/step.py`,
+  `lab/extra.py`, the subagent's `rule/model.py`).
+- Not measured: s82-263fd318d6-01's scales of 300 to 610 % on 30 shapes under hand moves of up to 500 %, still off.
+  Nor are: a left-to-right hierarchy (no step: `measuredExtent` gives none where a hierRoot isn't top-down), a
+  shrunk shape inside a composite part (none either), a lin holding a hierarchy across the flow (the step is for a
+  top-down lin only), a tree that fits its frame at scale 1 (the lin returns before the step), and several top
+  nodes with a shrunk shape (every probe had one).
