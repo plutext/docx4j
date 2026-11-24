@@ -200,7 +200,7 @@ final class TextBody {
 	 */
 	static double[] measure(CTTextBody body, CTShapeStyle style, ChartFonts fonts, ThemeColors theme, double w, double h) {
 		Laid laid = layout(body, style, fonts, theme, new Rectangle2D.Double(0, 0, w, h), 0, new ArrayList<String>());
-		return laid == null ? null : new double[] { laid.height, laid.overflow ? 1 : 0, laid.iw, laid.ih, laid.below };
+		return laid == null ? null : new double[] { laid.height, laid.overflow ? 1 : 0, laid.iw, laid.ih, laid.below, laid.slack };
 	}
 
 	/** A body laid out: its lines, the inner rectangle (from the centre), the block's height and placing */
@@ -209,6 +209,8 @@ final class TextBody {
 		double cx, cy, iw, ih, ox, oy, turn, height;
 		/** what of the height is the last line's descent below its line */
 		double below;
+		/** the least room a line leaves at its end (negative where one overflows) */
+		double slack = Double.MAX_VALUE;
 		boolean wrap, overflow, anchorCtr;
 		String anchor;
 	}
@@ -372,6 +374,7 @@ final class TextBody {
 		laid.anchorCtr = Boolean.TRUE.equals(bp.isAnchorCtr());
 		for (Line x : lines) {
 			if (x.broken || wrap && x.start + x.width > iw - x.marR + 1e-9) laid.overflow = true;
+			laid.slack = Math.min(laid.slack, iw - x.marR - x.start - x.width);
 		}
 		return laid;
 	}

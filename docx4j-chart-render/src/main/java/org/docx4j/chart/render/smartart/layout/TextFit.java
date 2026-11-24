@@ -197,8 +197,8 @@ final class TextFit {
 		}
 		boolean fits = m[2] > 0 && m[3] > 0 && m[1] == 0 && m[0] + FIT_MARGIN_PT <= m[3];
 		if (log.isDebugEnabled()) {
-			log.debug(String.format(java.util.Locale.ROOT, "fit %s %dpt in %.3fx%.3f: inner %.3fx%.3f, block %.3f%s -> %s", node.name,
-					sizePt, w, h, m[2], m[3], m[0], m[1] != 0 ? " overflow" : "", fits));
+			log.debug(String.format(java.util.Locale.ROOT, "fit %s %dpt in %.3fx%.3f: inner %.3fx%.3f, block %.3f, slack %.3f%s -> %s", node.name,
+					sizePt, w, h, m[2], m[3], m[0], m.length > 5 ? m[5] : Double.NaN, m[1] != 0 ? " overflow" : "", fits));
 		}
 		return fits;
 	}

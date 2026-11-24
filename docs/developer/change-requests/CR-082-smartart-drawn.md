@@ -445,6 +445,12 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     - An engine defect fixed: an absent transition id read as "0", the doc's own id.
     - Open: the presentation points' index and count where Word counts otherwise (no change in Word's drawing);
       adjustments of 2D connector arrows; an empty placeholder's text body; the XSLT route on a real input.
+    - Then Organization Chart's text a point over Word's (Jason: "fix the org chart text size"; phase 5 findings
+      §8). Word's rounds cr082-orgfit, cr082-orgspace and cr082-orgprec show that Word kerns a diagram's text by the
+      font's legacy `kern` table, not GPOS. `KernTable` and `ChartFonts.withFontKernTables` now kern SmartArt's fit
+      and drawing so, where the face's file has the table. Akasia has none, so it is unchanged.
+      - With Word's Aptos: cr082-orgchart 135 of 150 sizes (was 119), Hierarchy List 116 of 116; 0 worse.
+      - Left open: a knife-edge in Word's own width arithmetic (up to 0.008 pt), the gallery's "Node Two has".
 - **Phase 6, the gap report** (D9).
   - Every SmartArt in the probes, the gallery and a load-survey sample (through the portfolio) is rendered. Each one not
     drawn as its cache or as Word draws it is listed with its reason, for example: an algorithm not implemented, a

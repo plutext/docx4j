@@ -28,6 +28,7 @@ import org.docx4j.dml.BaseStyles;
 import org.docx4j.dml.FontCollection;
 import org.docx4j.dml.Theme;
 import org.docx4j.fonts.IdentityPlusMapper;
+import org.docx4j.fonts.KernTable;
 import org.docx4j.fonts.Mapper;
 import org.docx4j.openpackaging.packages.OpcPackage;
 import org.docx4j.openpackaging.packages.SpreadsheetMLPackage;
@@ -62,10 +63,14 @@ public final class ChartFonts {
 	private final Mapper mapper;
 	private final Docx4jDrawFontManager manager;
 	/** the faces this object has mapped */
-	private final Set<String> mapped = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
-	private final Map<String, Font> fonts = new ConcurrentHashMap<String, Font>();
+	private final Set<String> mapped;
+	private final Map<String, Font> fonts;
 	/** the faces each AWT family drawn stands for (Carlito: Calibri) */
-	private final Map<String, Set<String>> facesByFamily = new ConcurrentHashMap<String, Set<String>>();
+	private final Map<String, Set<String>> facesByFamily;
+	/** whether a face is kerned by its file's legacy kern table, where it has one ({@link #withFontKernTables}) */
+	private final boolean fontKernTables;
+	/** each face's kern table, or none, as {@link #kernTable} found it */
+	private final Map<String, java.util.Optional<KernTable>> kernTables;
 
 	private ChartFonts(String majorLatin, String minorLatin, Mapper mapper) {
 		Docx4jProperties.DefaultTheme t = Docx4jProperties.getDefaultTheme();
@@ -73,6 +78,61 @@ public final class ChartFonts {
 		this.minorLatin = minorLatin == null || minorLatin.isEmpty() ? t.minorLatin() : minorLatin;
 		this.mapper = mapper == null ? new IdentityPlusMapper() : mapper;
 		this.manager = new Docx4jDrawFontManager(this.mapper);
+		this.mapped = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
+		this.fonts = new ConcurrentHashMap<String, Font>();
+		this.facesByFamily = new ConcurrentHashMap<String, Set<String>>();
+		this.kernTables = new ConcurrentHashMap<String, java.util.Optional<KernTable>>();
+		this.fontKernTables = false;
+	}
+
+	/** The same fonts (and the same caches), kerned as {@code fontKernTables} says */
+	private ChartFonts(ChartFonts base, boolean fontKernTables) {
+		this.majorLatin = base.majorLatin;
+		this.minorLatin = base.minorLatin;
+		this.mapper = base.mapper;
+		this.manager = base.manager;
+		this.mapped = base.mapped;
+		this.fonts = base.fonts;
+		this.facesByFamily = base.facesByFamily;
+		this.kernTables = base.kernTables;
+		this.fontKernTables = fontKernTables;
+	}
+
+	/**
+	 * These fonts, a face kerned by its file's legacy {@code kern} table where the file has one ({@link KernTable}),
+	 * else by the font's GPOS kerning as before: as Word kerns a SmartArt diagram's text (CR-082, Word's round
+	 * cr082-orgfit). A face drawn from a file without the table (Akasia, docx4j's metric clone of Aptos, has none) is
+	 * kerned as before.
+	 *
+	 * @since 17.3.7
+	 */
+	public ChartFonts withFontKernTables() {
+		return fontKernTables ? this : new ChartFonts(this, true);
+	}
+
+	/** Whether a face is kerned by its file's legacy kern table, where it has one ({@link #withFontKernTables}) */
+	public boolean kernsByFontKernTables() {
+		return fontKernTables;
+	}
+
+	/**
+	 * The legacy kern table of the file a typeface (as {@link #face} resolves it) is drawn in, or null where that
+	 * file has none, or it isn't drawn from a file
+	 *
+	 * @since 17.3.7
+	 */
+	public KernTable kernTable(String typeface, boolean bold, boolean italic) {
+		String face = face(typeface);
+		map(face);
+		java.util.Optional<KernTable> t = kernTables.computeIfAbsent(face + "|" + bold + "|" + italic, k -> {
+			try {
+				return java.util.Optional.ofNullable(KernTable.of(manager.fontFile(face, bold, italic)));
+			} catch (RuntimeException e) {
+				log.debug("No kern table for " + face + ": " + e);
+				return java.util.Optional.empty();
+			}
+		});
+		return t.orElse(null);
 	}
 
 	/**

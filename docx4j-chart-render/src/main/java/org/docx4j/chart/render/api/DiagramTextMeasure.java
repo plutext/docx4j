@@ -37,8 +37,9 @@ final class DiagramTextMeasure implements SmartArtLayout.TextMeasure {
 		this.theme = theme;
 	}
 
+	/** Measured as Word measures a diagram's text: kerned by the face's legacy kern table where its file has one (CR-082) */
 	static SmartArtLayout.TextMeasure of(ChartFonts fonts, ThemeColors theme) {
-		return new DiagramTextMeasure(fonts, theme);
+		return new DiagramTextMeasure(fonts == null ? null : fonts.withFontKernTables(), theme);
 	}
 
 	@Override

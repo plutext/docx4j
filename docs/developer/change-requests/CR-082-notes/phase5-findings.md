@@ -207,3 +207,55 @@ A second review, of the round's fix (`LayoutDefinition` reading the list attribu
 
 It also showed the switch to a classic deep copy unneeded: the fast copy copies fields, so it keeps absent attributes
 absent. That switch was reverted. The files are the same as those of cr082-phase5b.
+
+## 8. Organization Chart's text a point over Word's (2026-11-24)
+
+Jason, after phase 5: "fix the org chart text size". Phase 4 had left it open (§13.29): Organization Chart's text was
+a point over Word's (34 for 33, 37 for 36, 24 for 23). The boxes were Word's; the round cr082-orgchart had 119 of 150
+sizes right.
+
+**Ruled out, measured:**
+- **The font.** The harness measures Aptos in Akasia, docx4j's metric clone. Its advances and its GPOS kerned widths
+  equal real Aptos's to 0.001 pt, Aptos 2.00 equal to 2.01.
+- **The hierarchy's scale.** It doesn't separate the right sizes from the wrong ones.
+- **A fit threshold.** Word accepts 0.145 pt of slack in Radial Cycle but rejects 0.157 in Organization Chart.
+- **"Word fits unkerned."** That fixed every Organization Chart but made Radial Cycle, Radial List, Horizontal and
+  Labeled Hierarchy, Basic Pyramid and Horizontal Bullet List a point small: gate m43, 35 files better, 22 worse;
+  reverted.
+
+**Word's rounds**, on Jason's standing word (24 Nov cleared), each made of one-node Organization Charts holding a
+single text, the frame's width stepped so that the box's room crosses the text's width at a target size:
+- **cr082-orgfit** (5 jobs, 126 diagrams, 0.025 to 0.03 pt steps). Word's threshold is the plain advances plus the
+  font's legacy `kern` table, exactly: Assistant at 37 and at 24, Spoke at 29, AVATAR at 30 and Minimum at 30. Word
+  doesn't use the GPOS `kern` feature, which Java applies and which holds pairs the table lacks. Aptos's table has
+  11,103 pairs; Assistant's "ss" (−33 units) is GPOS's alone, as is Spoke's "Sp" (+8).
+- **cr082-orgspace** (9 jobs, 135 diagrams, 0.02 pt steps). Texts with 1, 2 and 4 spaces at 30, 34 and 37 pt: Word
+  measures a space exactly, so it isn't rounded to a twip.
+- **cr082-orgprec** (3 jobs, 63 diagrams, steps of 12 to 13 EMU, 0.001 pt):
+  - at that precision Word's widths differ from the exact glyph sum by a few thousandths of a point, either way:
+    Minimum at 30 0.002 to 0.003 pt wider, AVATAR at 30 0.002 to 0.003 narrower, the gallery's "Node Two has" at 34
+    0.007 to 0.008 wider;
+  - no rounding grid reproduces all fifteen measured brackets; it is Word's own arithmetic;
+  - the gallery's Organization Chart, whose room exceeds the exact width by 0.0025 pt, falls on that knife-edge.
+    That is found and measured, not reproduced.
+
+**The fix:** a diagram's text is kerned as Word kerns it.
+- `KernTable` (docx4j-core) reads a TrueType file's legacy table, in design units.
+- `ChartFonts.withFontKernTables()` gives a face that table where its file has one.
+- `TextStyle` then leaves the font unkerned and adds the table's pairs to widths. `Drawing` draws runs at those places,
+  so the PDF, the HTML and the cache agree with the fit.
+- `SmartArt` uses it to fit and to draw (Word's cache, the engine's layout, the cache writer). Charts and WordArt keep
+  GPOS, as Word wasn't measured there.
+- A face drawn from a file without the table is kerned as before. Akasia, docx4j's Aptos clone, has none, so docx4j as
+  it ships draws Aptos text as before. The fix applies where the real face is installed, as on Windows.
+
+**Gate:**
+- With Word's Aptos registered from scratch (`-Dsmartart.fonts`, never committed), m44 against m42:
+  - sizes 6 files better, 0 worse;
+  - cr082-orgchart 135 of 150 (was 119); Hierarchy List 116 of 116 (was 110); a Radial Cycle file exact;
+  - geometry 0 movers.
+- Without it (Akasia), m45: nothing moves.
+- The 15 cr082-orgchart sizes still a point over are the gallery's "Node Two has" knife-edge above. The same text
+  stands in the moves and scales rounds' Organization Charts.
+
+**Open:** the knife-edge's arithmetic; whether Word kerns chart text by the table too (unmeasured).

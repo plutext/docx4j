@@ -55,6 +55,11 @@ public final class TextStyle {
 	private final Color colour;
 	private final int kern;
 	private final Font font;
+	/**
+	 * The legacy kern table this style kerns by, where its fonts say so ({@link ChartFonts#withFontKernTables}) and its
+	 * face's file has one: its font is then left unkerned and the table's pairs added; else null
+	 */
+	private final org.docx4j.fonts.KernTable kernTable;
 	private final double ascent, line;
 	/** the space after each character, in points (DrawingML's spc), and capitals (cap="all") */
 	private final double spc;
@@ -81,11 +86,16 @@ public final class TextStyle {
 		this.colour = colour;
 		this.kern = kern;
 		Font f = fonts.font(typeface, bold, italic, size);
+		org.docx4j.fonts.KernTable table = null;
 		if (kern > 0 && size * 100 >= kern) {
-			f = f.deriveFont(java.util.Collections.singletonMap(java.awt.font.TextAttribute.KERNING,
-					java.awt.font.TextAttribute.KERNING_ON));
+			table = fonts.kernsByFontKernTables() ? fonts.kernTable(typeface, bold, italic) : null;
+			if (table == null) {
+				f = f.deriveFont(java.util.Collections.singletonMap(java.awt.font.TextAttribute.KERNING,
+						java.awt.font.TextAttribute.KERNING_ON));
+			}
 		}
 		this.font = f;
+		this.kernTable = table;
 		LineMetrics lm = font.getLineMetrics("Xg", FRC);
 		this.ascent = lm.getAscent();
 		this.line = lm.getAscent() + lm.getDescent() + lm.getLeading();
@@ -161,7 +171,37 @@ public final class TextStyle {
 	public double width(String s) {
 		if (s.isEmpty()) return 0;
 		String u = shown(s);
-		return font.getStringBounds(u, FRC).getWidth() + u.length() * spc;
+		return font.getStringBounds(u, FRC).getWidth() + u.length() * spc + (kernTable == null ? 0 : kerning(u)[u.length()]);
+	}
+
+	/**
+	 * The kern table's adjustments before each character, accumulated: [i] is what the pairs up to character i add
+	 * (in points), [length] the whole text's; all 0 where the text's glyphs aren't one a character
+	 */
+	private double[] kerning(String u) {
+		double[] out = new double[u.length() + 1];
+		if (shaped(u)) return out;
+		java.awt.font.GlyphVector gv = font.createGlyphVector(FRC, u);
+		if (gv.getNumGlyphs() != u.length()) return out;
+		double scale = size / kernTable.getUnitsPerEm();
+		for (int i = 1; i < u.length(); i++) {
+			out[i] = out[i - 1] + kernTable.pair(gv.getGlyphCode(i - 1), gv.getGlyphCode(i)) * scale;
+		}
+		out[u.length()] = out[u.length() - 1];
+		return out;
+	}
+
+	/**
+	 * Whether a text needs shaping (a complex script, a surrogate pair): kern table pairs on its nominal glyphs aren't
+	 * the shaped text's, and runs split at them would break its joining; such text is measured and drawn as before
+	 */
+	private static boolean shaped(String u) {
+		char[] cs = u.toCharArray();
+		if (Font.textRequiresLayout(cs, 0, cs.length)) return true;
+		for (char c : cs) {
+			if (Character.isSurrogate(c)) return true;
+		}
+		return false;
 	}
 
 	/** This style, never kerned (an axis's labels') */
@@ -211,7 +251,21 @@ public final class TextStyle {
 		// (a run ending in spaces is drawn to its last glyph: its spaces' width off, r15-title-runs)
 		String drawn = t.replaceAll(" +$", "");
 		if (drawn.length() < t.length()) width = width(drawn);
-		return new Drawing.Text(shown(t), fonts.face(typeface), font, colour, x, baseline, drawn.isEmpty() ? width : width - spc, angle, role,
-				spc);
+		Drawing.Text text = new Drawing.Text(shown(t), fonts.face(typeface), font, colour, x, baseline, drawn.isEmpty() ? width : width - spc, angle,
+				role, spc);
+		if (kernTable != null) {
+			// each character's place: its unkerned advance from the start, and the table's pairs before it
+			String u = shown(t);
+			double[] k = kerning(u);
+			java.awt.font.GlyphVector gv = shaped(u) ? null : font.createGlyphVector(FRC, u);
+			if (gv != null && gv.getNumGlyphs() == u.length()) {
+				double[] places = new double[u.length()];
+				for (int i = 0; i < u.length(); i++) {
+					places[i] = gv.getGlyphPosition(i).getX() + k[i] + i * spc;
+				}
+				text.setPlaces(places, k);
+			}
+		}
+		return text;
 	}
 }

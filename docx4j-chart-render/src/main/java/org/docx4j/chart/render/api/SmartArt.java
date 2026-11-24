@@ -203,7 +203,8 @@ public final class SmartArt {
 		}
 		try {
 			final Part cache = ref.getDrawingPart();
-			ShapeRenderer.Drawn drawn = ShapeRenderer.drawDiagram(drawing, ChartFonts.of(host), theme, cx, cy, relId -> picture(cache, relId));
+			// its text kerned as Word kerns a diagram's, by the face's legacy kern table where it has one (CR-082)
+			ShapeRenderer.Drawn drawn = ShapeRenderer.drawDiagram(drawing, ChartFonts.of(host).withFontKernTables(), theme, cx, cy, relId -> picture(cache, relId));
 			for (String code : drawn.getProblems()) log.warn(code + ": a SmartArt diagram" + in + " (CR-082 D9)");
 			return drawn;
 		} catch (RuntimeException e) {
@@ -224,7 +225,7 @@ public final class SmartArt {
 		org.docx4j.dml.diagram.CTDiagramDefinition def = lp == null ? null : lp.getJaxbElement();
 		if (def == null) return "no layout definition";
 		if (!AllowedLayouts.allows(def.getUniqueId())) return "its layout (" + def.getUniqueId() + ") isn't one the engine reproduces";
-		ChartFonts fonts = ChartFonts.of(host);
+		ChartFonts fonts = ChartFonts.of(host).withFontKernTables();
 		SmartArtLayout.Result r = SmartArtLayout.layout(data, def, cx / 12700.0, cy / 12700.0, DiagramTextMeasure.of(fonts, theme));
 		if (r.declined != null) return "the engine declined it (" + r.declined + ")";
 		if (r.shapes.isEmpty()) return "the engine laid out no shapes";
@@ -275,7 +276,7 @@ public final class SmartArt {
 		org.docx4j.dml.diagram.CTCxnList cxnLst = data.getCxnLst();
 		Part host = ref.getHost();
 		ThemeColors theme = ThemeColors.of(host);
-		ChartFonts fonts = ChartFonts.of(host);
+		ChartFonts fonts = ChartFonts.of(host).withFontKernTables();
 		org.docx4j.openpackaging.parts.DrawingML.DiagramStylePart sp = ref.getStylePart();
 		org.docx4j.openpackaging.parts.DrawingML.DiagramColorsPart cp = ref.getColorsPart();
 		org.docx4j.chart.render.smartart.layout.SmartArtCache.Written w = org.docx4j.chart.render.smartart.layout.SmartArtCache.write(data, def,

@@ -216,6 +216,14 @@ public class SmartArtLayoutSpikeTest {
 			((ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(TextFit.class))
 					.setLevel(ch.qos.logback.classic.Level.DEBUG);
 		}
+		// faces Word has and docx4j doesn't ship (Aptos, whose legacy kern table Word kerns a diagram by: Akasia, the
+		// clone docx4j ships, has none), registered from a folder (never committed: Microsoft's fonts)
+		String fontDir = System.getProperty("smartart.fonts");
+		if (fontDir != null) {
+			for (File ttf : new File(fontDir).listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".ttf"))) {
+				org.docx4j.fonts.PhysicalFonts.addPhysicalFont(ttf.toURI());
+			}
+		}
 		File[] files = new File(dir).listFiles((d, n) -> n.endsWith(".pptx"));
 		Arrays.sort(files);
 		int exact = 0, total = 0;

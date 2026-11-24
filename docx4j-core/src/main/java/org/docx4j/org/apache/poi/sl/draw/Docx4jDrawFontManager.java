@@ -290,6 +290,21 @@ public class Docx4jDrawFontManager extends DrawFontManagerDefault {
         return super.createAWTFont(graphics, fontInfo, fontSize, bold, italic);
     }
 
+    /**
+     * The font file {@link #createAWTFont} draws this face in, bold and italic as asked, or null where it doesn't
+     * draw it from a file of docx4j's (an installed face AWT resolves by name, or none): for reading the file's own
+     * tables, as a SmartArt diagram's legacy kern table (CR-082).
+     *
+     * @since 17.3.7
+     */
+    public URI fontFile(String typeface, boolean bold, boolean italic) {
+        PhysicalFont resolved = resolved(typeface, bold, italic);
+        if (resolved == null || fontFromFile(resolved) == null) {
+            return null;
+        }
+        return resolved.getEmbeddedURI();
+    }
+
     private static PhysicalFont physicalFont(String typeface) {
         if (typeface == null || typeface.isEmpty()) {
             return null;

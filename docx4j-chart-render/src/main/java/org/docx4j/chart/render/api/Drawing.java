@@ -667,6 +667,22 @@ public final class Drawing {
 		private final String role;
 		/** the space after each character (DrawingML's spc), in points */
 		private final double spacing;
+		/**
+		 * Where each character is drawn from the start, a kern table's pairs included ({@link TextStyle}), and those
+		 * pairs accumulated; null where the font kerns itself
+		 */
+		private double[] places, kerned;
+
+		/** Each character's place from the start, and the kern table's adjustments before each, accumulated */
+		void setPlaces(double[] places, double[] kerned) {
+			this.places = places;
+			this.kerned = kerned;
+		}
+
+		/** Each character's place from the start where a kern table kerns it, else null */
+		double[] places() {
+			return places;
+		}
 
 		public Text(String text, String face, Font font, Color colour, double x, double baseline, double width, double angle, String role) {
 			this(text, face, font, colour, x, baseline, width, angle, role, 0);
@@ -918,6 +934,17 @@ public final class Drawing {
 	 */
 	private static void drawString(Graphics2D g, Text t, boolean raster) {
 		float x = (float) t.x, y = (float) t.baseline;
+		if (t.places != null && t.places.length == t.text.length()) {
+			// kerned by a kern table: runs split at each kerned pair, each from its place
+			int start = 0;
+			for (int i = 1; i <= t.text.length(); i++) {
+				if (i == t.text.length() || t.spacing != 0 || Math.abs(t.kerned[i] - t.kerned[i - 1]) > 1e-6) {
+					g.drawString(t.text.substring(start, i), x + (float) t.places[start], y);
+					start = i;
+				}
+			}
+			return;
+		}
 		if (t.spacing != 0 && t.text.length() > 1) {
 			// letter-spaced: each character from its kerned place and the spacing before it
 			char[] cs = t.text.toCharArray();
