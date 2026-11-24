@@ -478,6 +478,11 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       the drawn box, with two measured clauses. A first node scaled with short text grows the row past the box or
       fills it, and the lin's fit then steps 1023/1024. The round goes from 39 to 60 of 68 exact; gate 1 better,
       0 worse. Tall boxes with the text in a scaled node, and nodes scaled wider, are left open.
+      Then the tall boxes (Jason: "can we prepare rounds R10 to R12 in parallel?"; round cr082-rulewalk3, phase 5
+      findings §15; the rule found by a Fable subagent): the size is bounded by the node's height in the fill, and
+      where it reaches 18 Word redoes the walk for what the drawn box holds. The 32nd step is taken. Every Basic
+      Process diagram of Word's rounds is now exact in geometry but 8 with a node scaled wider; 35 better, 0 worse.
+      The survey's two (custom-sized text) and nodes scaled wider are left open.
 - **Phase 6, the gap report** (D9).
   - Every SmartArt in the probes, the gallery and a load-survey sample (through the portfolio) is rendered. Each one not
     drawn as its cache or as Word draws it is listed with its reason, for example: an algorithm not implemented, a

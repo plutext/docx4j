@@ -799,3 +799,97 @@ unscaled width either. Word wraps that text at neither width. Not converged.
 - R11, the 32nd step: the 21-word label with the width stepped so that 15 pt needs 2.46 to 2.52 times the base.
 - R12, nodes scaled wider: node 1 at custScaleX 150 and 120 % with one-line labels of 20 to 44 characters, to read
   Word's break width.
+
+## 15. Word's round cr082-rulewalk3: tall boxes, the range's end, nodes scaled wider (2026-11-25)
+
+Jason, after §14: "can we prepare rounds R10 to R12 in parallel?". The round was run on his standing word for CR-082
+rounds, 25 November cleared: `build_rule_walk3_probes.py`, 63 Basic Process diagrams with no cache, all silent (to-vm
+457, the VM's 404). Every label is the gallery's or the builder's own English.
+- rw10 (34): every node at custScaleY 80 % at 432 wide and frames 105 to 400 pt, the same with custScaleX 80 %, and
+  node 2 at custScaleY 90 and 50 % in frames of 120 to 600 pt.
+- rw11 (10): the 21-word middle label at 400 pt high and widths of 99.5 to 95 % of 432 pt.
+- rw12 (19): node 1 at custScaleX 150 and 120 % with labels of 20 to 44 characters, the others one word; and the
+  five-clause label in node 1 at custScaleX 100 to 150 %. Word's PDF gives node 1's line breaks.
+
+With §14's port the engine had 40 of the 63 exact.
+
+**Tall boxes (found by a Claude Fable 5.1 subagent, `fit-order4/SPEC.md` in the scratch folder).** §14's open point
+is two things.
+- **The size is bounded by the fill, not by the box.** Where a scaled node holds the text, or every node is scaled
+  alike, the size is the largest up to 18 whose text, at the drawn width, fits the node's height in the fill (its
+  custScaleY times the box, over the first node's), and which some step holds in the unscaled geometry. The step is
+  that size's fewest.
+  - rw10-tall-12 to -14 (custScaleX and Y 80 %, frames 105, 110 and 115) take 2, 2 and 3 steps: 16, 16 and 17 pt's
+    steps at the unscaled width, the size set by the drawn width against the box. §14's held search gave 18 at 4
+    steps at all three.
+  - Node 2 at custScaleY 50 % among unscaled nodes: the walk goes for 14 pt at 2 steps in a 150 pt frame and 15 at 4
+    in 200 (its fill 75 and 100 pt); Word then writes 8 and 9 pt in the drawn box. The same text in node 1 at the same scale and frame (rw7-mixed-10) takes 4 steps where node 2
+    takes 1 (rw7-long-04): the fill's reference is the first node.
+- **The collapse.** Where that size is the first rule's 18, Word redoes the walk for the size the drawn box at 18's
+  step holds, and draws that size's step.
+  - rw10-tall-04 to -11 (custScaleY 80 %, frames 120 to 400): 18 at 16 steps (119.16 pt within 120); the drawn box
+    there holds 15; 15's step is 4; Word draws 4 steps and 12 pt at every frame from 120 to 400. From 105 to 115,
+    where 18 isn't reached, it draws 12 to 14 steps and 15 pt: a taller box draws shorter nodes.
+  - Node 2 at 90 %: 12 steps and 15 pt at every frame from 120 to 600. At 50 %: 1, 1, 2, 4, 1, 1, 1 steps for frames
+    100 to 600, as Word draws them.
+  - rw4-mixed-15 and pc3-tall-01 likewise.
+  - Not in a row scaled alike along the run: rw10-tall-15 to -22 and rw6-05 to -09 (custScaleX and Y 80 % on every
+    node) keep 18's step at 14 pt: 4 steps in rw10-tall-15 to -22 and rw6-05, 10, 10, 15 and 15 in rw6-06 to -09. Fitted: "scaled alike along" and "scaled the same both ways" fit the same
+    13 diagrams.
+- **The clauses.** The first rule's size at one drawn step is unchanged. §14's "held unscaled node" clause becomes:
+  where the walk ends at no step and its size is above the drawn box's ungrown fit, one step that gains nothing.
+  Besides rw6-18 and -19 and pc1-03, -06, -09 and -11, this gives rw7-long-01, -04 and -08, rw10-tall-29 and -32 to
+  -34 and pc3-tall-01, and none where the two agree (rw4-mixed-05, rw7-long-02, rw6-16 and -17). §14's clause tested
+  the held box at the unscaled width; this one tests the fill at the drawn width. No measured row tells them apart.
+
+**The 32nd step is taken.** rw11-04 to -07 draw 2.5 times the base to the EMU (rw11-04: 2118639 EMU); rw11-01 to -03
+take 31 steps; from 96 % wide the size drops to 14. `MAX_STEPS` 32 inclusive is right.
+
+**Nodes scaled wider.** The one-line labels wrapped at Word's own sizes (29 pt and below), so the round didn't
+isolate a break width. What the PDF shows is that every line Word draws fits the drawn text width at its size and
+the next word wouldn't: at Word's size the breaks are the drawn width's. Our geometry is exact in all 19, but Word's
+font is a point below our fit in 15 of them. It refuses sizes with room to spare by both width and height: rw12-03
+refuses 25 pt with 4.5 pt of width and 15 pt of height to spare. Yet it accepts others at smaller margins (rw12-15 at
+about 1 pt, by lines times their pitch). So no width and no height allowance explains it. It is Word's autofit in a node scaled wider, by a rule not
+read: the same family as rw9-10 and -15, rw2-knife-01, -02 and -06 and rw2-scaley-16 to -21. Also seen there:
+rw2-scaley-16 to -18 (custScaleX 120 %, custScaleY 95 to 85 %) are drawn at the unscaled height, off the step grid.
+
+**Not converged.**
+- Why the collapse happens only where 18 was reached, and why not in a row scaled alike along (or scaled the same both
+  ways: R13 separates them). The one-step clauses have no mechanism beyond the measurements.
+- Three choices of the port that no measurement pins: the size's step searched unbounded by the box (it differs only
+  where a node's fill passes the box), the collapse's size taken in the drawn box unheld, and "alike along" asking
+  custScaleY equal as well as custScaleX (R13 should include a row with custScaleX equal and custScaleY not). The
+  fill's reference is the first node with text.
+- Word's font in a node scaled wider, and the unscaled height of rw2-scaley-16 to -18 (R14).
+- The lin's 1023/1024 step, and the fill's reference where every node is scaled differently (one diagram).
+
+**Ported.**
+- `RuleWalk.growRow`, the branch for a scaled node holding the text: the size bounded by the fill at the drawn width,
+  its step in the unscaled geometry, the collapse (not in a row scaled alike along), and the two clauses. The other
+  branches are unchanged.
+- Tests: `SmartArtTextFitTest.ruleWalkScaledRowCollapsesWhereTheFirstRuleIsReached` (a sweep of frames against the
+  rule, a taller box drawing shorter nodes), `ruleWalkScaledRowIsBoundedByTheFill` (node 2 at 50 % at rw10-tall-30's
+  geometry, a frame where the box's bound would give another step; and the same text in node 1, a frame where the
+  reference moves the step) and `ruleWalkRowScaledAlikeAlongKeepsTheFirstRuleStep` (rw6-05's geometry, both readings
+  separated). The existing tests pass unchanged.
+- Reviewed by a Claude Fable 5.1 subagent, which recomputed the counts, the steps and the rw12 margins and ran the tests
+  against mutants (HEAD's branch, no collapse, the collapse everywhere, no clauses, the reference 1, the box's bound).
+  It found the fill-bound test passing with the box's bound too (its label needed no growth): rewritten as above, the
+  reference case added. It also found the three unpinned choices above and comment slips, all recorded.
+
+**Results.**
+- This round: 63 of 63 exact in geometry (was 40): rw10 34 of 34 (was 11), rw11 10 of 10, rw12 19 of 19. rw12's
+  fonts are a point over Word's in 15, as before.
+- §14's round: 68 of 68 (was 60). cr082-rulewalk: 67 of 75 (64); the 8 still off are all custScaleX 120 %
+  (rw2-knife-01, -02, -06, rw2-scaley-16 to -19 and -21). pc 23 of 23 (22). lin, scale, grow, he and Vertical Process
+  unchanged.
+- 35 diagrams better, 0 worse across those sets. The gate against 98bc2be31 (the 15 sets): 0 better, 0 worse.
+- Module tests: 269 run, 0 failures (4 skipped).
+
+**Rounds that would decide what is left** (the subagent's specs, `fit-order4/SPEC.md` §5):
+- R13, the collapse's exception: every node at custScaleX 80 % with custScaleY 90, 70 and 50 %; at X and Y 90 % and
+  70 %; node 2 alone at X and Y 80 %; pc3-tall-01's deck at other frames.
+- R14, nodes scaled wider: labels short enough to stay one line (the height alone decides) and two-word labels whose
+  first word nearly fills the width (the break alone decides); the same in an unscaled node of the same drawn size;
+  and rw2-scaley-16's deck at other frames for the unscaled height.
