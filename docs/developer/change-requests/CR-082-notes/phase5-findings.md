@@ -580,3 +580,103 @@ found these related rule lists, none ported:
 - R3, a band whose top needs 15 to 20 steps.
 - R4, mixed rows: pc1-14's node 1 at four scales and three frames.
 - R5, Vertical Process's w rule.
+
+## 13. Word's round cr082-rulewalk: the rule walk's open points, R1 to R5 (2026-11-25)
+
+Jason, after §12: "do the rounds covering R1 to R5". The round was run on his standing word for CR-082 rounds, with
+25 November cleared and rw5's labels allowed by him in the VM's session: `build_rule_walk_probes.py`, 91 diagrams with
+no cache, all silent (to-vm 453 and 454).
+- rw1 to rw4 (75 diagrams) are Basic Process: pc1-01 at frames 73 to 200 pt high (rw1); every node at custScaleY 100
+  to 70 %, plain and with custScaleX 80 and 120 %, at the gallery's 650 × 400 pt (rw2-scaley); pc1-10 at widths 98 to
+  102 % (rw2-knife); the middle label lengthened from 9 to 40 words at 432 × 200 and 432 × 400 pt (rw3); one node
+  hand-scaled among unscaled ones at three frames (rw4).
+- rw5 (16 diagrams) is Vertical Process (process2) with one-line labels of several lengths and one three-line
+  label, at the survey's
+  s82-2aa7dd53a6-01 frame (356.25 × 159 pt) and twice as tall. The builder reads that file's five labels from the
+  survey's copy when it builds; they are not in the repository.
+
+With §12's port the engine had 23 of the 75 Basic Process diagrams exact and 5 of the 16 Vertical Process ones.
+
+**The range (found by a Claude Fable 5.1 subagent, `fit-order2/SPEC.md` in the scratch folder).** A size rule between
+two font rules is a search of 32 steps from the constraint's value to the rule's fact times the constraint's
+reference:
+- Basic Process states `h = 0.6 w` and `rule h fact 1.5`: h runs from 0.6 w to 1.5 w, each step 0.9 w / 32. That is
+  §12's 3/64 of the base, which matched only because 1.5 × 0.6 = 1.5 − 0.6. At most 32 steps: 2.5 times the base.
+- Vertical Process states `w = 1.8 h` and `rule w fact 4`: w runs from 1.8 h to 4 h, each step 2.2 h / 32. All 11
+  grown widths of rw5 are on that grid within 1 EMU (k 3 to 26). §12's formula would have given 4 × 1.8 h / 32.
+- rw3's heights are the same in the 200 and 400 pt frames: the step doesn't depend on the frame. The largest k seen
+  is 31; 32 itself is untested.
+
+**The search, where no node is hand-scaled across the run.** Word takes the largest size up to the first rule's
+(18) that some step from 0 to 32 holds, every node's height held to the run's box, at the fewest steps. A step past
+the box is held to it. The text is then the largest size that fits the final box. Every such diagram follows it: the 36
+in the subagent's table (whose need tables exist), and he1-05 and sc5-05 beside them:
+- rw1: frames 73.01 and 74 pt give 13 pt at one step (14 needs 74.39); 75 to 78 give 14 at two (15 needs 79.74);
+  80 gives 15 with the height 80.000, the fourth step (80.858) held to the box; 81 to 100 give 15 at four; 200 gives
+  18 at sixteen.
+- rw3: 18 pt at 16, 22 and 28 steps for the 9, 12 and 15-word labels; then 15 at 25 and 31, 14 at 27, 13 at 28 and
+  12 at 29. In each of those five the next size needs 34 to 40 steps, past the range.
+- The older sets agree: pc1-01 (13, one step), pc3-tall-03 (18, 11), lin4-01 (12, 13: 13 pt is wider than the box
+  at any height), lin4-02 (18, 13), he1-05 (18, 2), sc5-05 (18, 1).
+- This refutes two of §12's readings. The band's top is not the target: rw1-13 and six rw3 diagrams go past it to 18,
+  and five rw3 diagrams to the largest size within the range. And the box's refusal doesn't leave one step: rw1-03 to
+  -06 take two, the most the box allows. §12's data had every tall diagram's band top at 18 or the box binding at one
+  step, so both readings fitted there.
+
+**Vertical Process.** The same search with the axes swapped reproduces all 16 rw5 diagrams: their geometry within 1
+EMU and their fonts. rw5-05 (26-character labels) and -08 (a three-line label) take 9 pt, since 10 pt needs a width
+past 4 h. The survey's s82-2aa7dd53a6-01 has rw5-01's labels and frame, but not its drawing: its fonts are now
+exact (5 of 5), and its nodes are 86.15 pt wide where Word's are 85.22, which is 28.4 steps, off the grid. Left open.
+
+**Not converged.**
+- **Rows scaled below 1 across, every node alike** (27 diagrams, 18 new). §12's reading holds in every one, but no
+  single mechanism was found. The subagent tried four and records what refutes each: the search in the drawn box, the
+  search bounded by the unscaled height, the walk on the unscaled geometry followed by one step, and the band crossed
+  by one step only where it adds a line. rw2-scaley: Y 0.95 needs no growth; Y 0.9 takes one step to 18; Y 0.85 to
+  0.7 take none, though 18 needs 3 to 8. §12's clauses stay, as fitted.
+- **One node hand-scaled among unscaled ones** (rw4, pc1-13 to -15, pc2-01 and -05). Where that node's text is short,
+  the row grows for 18 (16 steps) wherever the scaled node's height at 16 steps stays within the box, and the unscaled
+  nodes then stand past it (rw4-04: 119.04 pt in a 73 pt frame). Otherwise the row fills the box: the unscaled nodes
+  at the box, the scaled one at the box times its custScaleY. The lin's fit is then one grid step lower (1023/1024),
+  which keeps these rows 0.11 pt off even with the fill, so the fill is not ported (the subagent's S5). Where the scaled
+  node holds the long label (rw4-05, -10, -15), 11 pt at 0, 2 and 4 steps has no reading.
+- **custScaleX 1.2** (rw2-knife, rw2-scaley-15 to -21, pc1-10: 17 diagrams). Word's font disagrees with our measure
+  before any walk: in rw2-scaley-15, 18 pt fits ungrown by our measure, and Word writes 17 and grows nothing. Measured
+  at the unscaled width, 17 doesn't fit either. This is phase 4 §13.4 and §13.5's anomaly in a node hand-scaled wider,
+  not the walk.
+
+**Ported.**
+- `RuleWalk.of` takes the step from the node's size constraint across the run: its own (`h refType=w`), or its
+  parent's for it. The step is (rule fact ÷ constraint fact − 1) / 32, at most 32 steps. It accepts a vertical run with
+  a w rule.
+- `RuleWalk.growRow`: where no member is hand-scaled across, the search above. Rows with a member scaled across keep
+  §12's band, its one step on refusal and its clauses. Where their band's top needs more than 32 steps, a box shorter
+  than the range still leaves one step, as §12 did; a box that holds the range leaves none (unmeasured).
+- `AlgLinear.arrange` draws the growth on either axis. Its hold to the box is what fills the box on a step past it.
+- Tests: `SmartArtTextFitTest.ruleWalkTakesTheLargestSizeTheBoxAllows` (a sweep of frames, each against the search,
+  with a step held to the box and two steps where the box refuses), `ruleWalkScaledRowRefusedByTheBoxTakesOneStep`
+  (§12's one step, now for a row hand-scaled to 95 %), `ruleWalkTakesTheLargestSizeWithinTheRange`,
+  `ruleWalkWidensAVerticalRun` (a small Vertical Process), and `ruleWalkParsed` (the step from the constraint, the
+  parent's constraint by name or by point type, none without one or with a bound only).
+- Reviewed by a Claude Fable 5.1 subagent, which recomputed the counts, the k values and the survey file's width, and
+  ran the tests against mutants of the step, the range's end, the search, its hold and the run's thickness: each is
+  caught. It found the parent's constraint matched by name only (Office's layouts address children by point type),
+  a bound taken as the size, and a scaled row whose band needs more than 32 steps left with none where §12 took one:
+  all three fixed; the gallery has no instance of any, and the gate is unchanged by them.
+
+**Results.**
+- This round: Basic Process 49 of 75 exact (was 23). rw1 is 13 of 13, rw3 16 of 16, and rw2-scaley 1 to 14 are exact.
+  The 26 still off are 11 of the 17 custScaleX 1.2 diagrams and rw4's mixed rows (15). Vertical Process 16 of 16 (was 5).
+- The older Basic Process sets are unchanged: pc 15 of 23, lin 70 of 70, he 28 of 29, scale 64 of 64, grow 44 of 44.
+- The gate against 290d3bacc (per shape and per font, the 15 sets): 1 diagram better, 0 worse. The survey's Vertical
+  Process s82-2aa7dd53a6-01 moved from off to within 1 pt, its fonts now exact. The survey is 69 exact, 94 within
+  1 pt (was 93). The gallery's Basic and Vertical Processes stay as they were: their text fits at 18.
+- Module tests: 264 run, 0 failures (4 skipped).
+
+**Rounds that would decide what is left** (the subagent's specs, `fit-order2/SPEC.md` §4):
+- R6, rows scaled below 1: 18 at exactly two steps (Y 0.88 to 0.86); pc3-tall-02 with its label lengthened; pc1-04
+  at frames 76 to 150; he2-04's gate at frames 66 to 73.
+- R7, mixed rows: whether the first node or the scaled one decides; two scaled nodes; rw4-05's series continued; and
+  whether a scale along the run alone brings the lin's 1023/1024.
+- R8, the range's end: labels whose 15 pt needs 2.41 to 2.6 times the base.
+- R9, custScaleX above 1: Word's text box in a node scaled wider, read from the cache's txXfrm.

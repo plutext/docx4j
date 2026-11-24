@@ -468,6 +468,11 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       steps of 3/64 before the text shrinks. The row grows for the band of sizes that keep the line count, and
       takes one step where the box refuses more. pc 15 of 23 exact (was 5); 17 diagrams better, 0 worse. The
       walk with custScaleY below 1, mixed rows and §11's lead 1 are left open.
+      Then the walk's open points (Jason: "do the rounds covering R1 to R5"; round cr082-rulewalk, phase 5 findings
+      §13; the rule found by a Fable subagent). The size rule is a range of 32 steps from the node's size constraint
+      to the rule's fact of its reference. With no hand scale across, Word takes the largest size up to 18 that a step
+      holds, each node held to the box. The same search widens Vertical Process's nodes. The round's 91 diagrams go
+      from 28 to 65 exact; 1 survey diagram better, 0 worse. Rows hand-scaled across stay fitted guesses.
 - **Phase 6, the gap report** (D9).
   - Every SmartArt in the probes, the gallery and a load-survey sample (through the portfolio) is rendered. Each one not
     drawn as its cache or as Word draws it is listed with its reason, for example: an algorithm not implemented, a

@@ -306,9 +306,13 @@ public class SmartArtTextFitTest {
 
 	/** The block list with Basic Process's node rules: primFontSz 18, h fact 1.5, primFontSz 5, h INF. */
 	private static CTDiagramDefinition walkLayout() throws Exception {
+		return walkLayout(LAYOUT);
+	}
+
+	private static CTDiagramDefinition walkLayout(String layout) throws Exception {
 		String rules = "<dgm:ruleLst><dgm:rule type=\"primFontSz\" val=\"5\" fact=\"NaN\" max=\"NaN\"/></dgm:ruleLst>";
-		assertEquals(1, LAYOUT.split(java.util.regex.Pattern.quote(rules), -1).length - 1);
-		String walk = LAYOUT.replace(rules, "<dgm:ruleLst><dgm:rule type=\"primFontSz\" val=\"18\" fact=\"NaN\" max=\"NaN\"/>"
+		assertEquals(1, layout.split(java.util.regex.Pattern.quote(rules), -1).length - 1);
+		String walk = layout.replace(rules, "<dgm:ruleLst><dgm:rule type=\"primFontSz\" val=\"18\" fact=\"NaN\" max=\"NaN\"/>"
 				+ "<dgm:rule type=\"h\" val=\"NaN\" fact=\"1.5\" max=\"NaN\"/>"
 				+ "<dgm:rule type=\"primFontSz\" val=\"5\" fact=\"NaN\" max=\"NaN\"/>"
 				+ "<dgm:rule type=\"h\" val=\"INF\" fact=\"NaN\" max=\"NaN\"/></dgm:ruleLst>").replace("test/blocks", "test/walk");
@@ -316,6 +320,9 @@ public class SmartArtTextFitTest {
 	}
 
 	private static final String LONG = "Beta has a noticeably longer label than the others, long enough to need several lines";
+
+	/** A label that needs many steps for 18 pt, and holds sizes between on the way. */
+	private static final String LONGER = LONG + ", and then some more words to make it longer still";
 
 	/**
 	 * Phase 5 findings section 12 (Word's rounds cr082-scaleaxes, -grow, -scale, -handedits, -lin): a
@@ -360,19 +367,185 @@ public class SmartArtTextFitTest {
 		assertEquals(0.6 * nodes.get(0).w, nodes.get(0).h, 1e-6);
 	}
 
-	/** Where the band's height would pass the run's box, Word takes one step if it fits, else none. */
+	/**
+	 * Word's walk with no hand scale across the run (findings section 13, round cr082-rulewalk): the
+	 * largest size up to the first rule's that some step k from 0 to 32 holds, every node's height
+	 * held to the box {@code frame}, at the fewest steps; {size, k}.
+	 */
+	private static int[] search(List<SmartArtLayout.Shape> nodes, double base, double step, double frame) {
+		for (int size = 18; size >= 5; size--) {
+			for (int k = 0; k <= 32; k++) {
+				double h = Math.min(base * (1 + k * step), frame);
+				boolean all = true;
+				for (SmartArtLayout.Shape s : nodes) {
+					double[] tb = SmartArtLayout.textRectSize(s.textNode, s.w, h);
+					all &= TextFit.fitsAt(s.textNode, NodeText.of(s.paramsNode, s.points, s.textNode), size, tb[0], tb[1], MEASURE, null);
+				}
+				if (all) {
+					return new int[] { size, k };
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * rw1-frames: where the box refuses the size a taller node would hold, Word takes the most the box
+	 * allows (two steps where the box holds two), and a step past the box is held to it (rw1-07: 80.000
+	 * pt where the fourth step is 80.858).
+	 */
 	@Test
-	public void ruleWalkRefusedByTheBoxTakesOneStep() throws Exception {
-		CTDataModel data = data(new Item("Alpha", null, null), new Item(LONG, null, null), new Item("Gamma", null, null));
-		List<SmartArtLayout.Shape> tall = nodes(SmartArtLayout.layout(data, walkLayout(), 540, 300, MEASURE));
+	public void ruleWalkTakesTheLargestSizeTheBoxAllows() throws Exception {
+		CTDataModel data = data(new Item("Alpha", null, null), new Item(LONGER, null, null), new Item("Gamma", null, null));
+		List<SmartArtLayout.Shape> tall = nodes(SmartArtLayout.layout(data, walkLayout(), 540, 600, MEASURE));
 		double base = 0.6 * tall.get(0).w;
-		assertTrue(tall.get(0).h > base * (1 + 3.0 / 64) + 1e-6);
-		double frame = base * (1 + 3.0 / 64) + 0.5;
+		double step = 3.0 / 64;
+		int[] free = search(tall, base, step, 600);
+		assertTrue("the tall frame grows by more than one step: " + free[1], free[1] > 1);
+		assertEquals(base * (1 + free[1] * step), tall.get(0).h, 1e-6);
+		boolean held = false;
+		boolean between = false;
+		StringBuilder trace = new StringBuilder();
+		for (double frame = base + 0.5; frame < tall.get(0).h + 2; frame += 1.25) {
+			List<SmartArtLayout.Shape> low = nodes(SmartArtLayout.layout(data, walkLayout(), 540, frame, MEASURE));
+			int[] want = search(low, base, step, frame);
+			double h = Math.min(base * (1 + want[1] * step), frame);
+			held |= base * (1 + want[1] * step) > frame;
+			between |= want[1] > 1 && want[0] < free[0];
+			trace.append(String.format(" %.2f:%d/%d", frame, want[0], want[1]));
+			for (SmartArtLayout.Shape s : low) {
+				assertEquals("frame " + frame, h, s.h, 1e-6);
+				assertEquals("frame " + frame, want[0], (int) s.fontPt);
+			}
+		}
+		assertTrue("a step past the box, held to it", held);
+		assertTrue("more than one step where the box refuses the tall frame's size; free " + java.util.Arrays.toString(free) + " base " + base + " log " + trace, between);
+	}
+
+	/**
+	 * A row hand-scaled below 1 across the run (as pc1-03, custScaleX and Y 80 %; here 95 %, so that
+	 * the box above the unscaled height holds one step and no more) keeps the committed
+	 * reading (section 12): where the box refuses the band's target, one step.
+	 */
+	@Test
+	public void ruleWalkScaledRowRefusedByTheBoxTakesOneStep() throws Exception {
+		CTDataModel data = scaledNodes(95000, 95000, "Alpha", LONGER, "Gamma");
+		List<SmartArtLayout.Shape> tall = nodes(SmartArtLayout.layout(data, walkLayout(), 540, 600, MEASURE));
+		double b = 0.6 * tall.get(0).w; // base x custScaleY, custScaleX = custScaleY
+		// the box just above the unscaled height, so that the run's widths stay (pc1-03: 73 over 68.09):
+		// one step, 1.047 x 0.95 = 0.995 of it
+		double frame = b / 0.95 + 0.5;
+		double k = (tall.get(0).h / b - 1) * 64 / 3;
+		assertTrue("the tall frame's growth passes the box: k " + k, tall.get(0).h > frame);
 		List<SmartArtLayout.Shape> low = nodes(SmartArtLayout.layout(data, walkLayout(), 540, frame, MEASURE));
-		assertEquals(base * (1 + 3.0 / 64), low.get(0).h, 1e-6);
-		// no room for even one step: none
-		List<SmartArtLayout.Shape> none = nodes(SmartArtLayout.layout(data, walkLayout(), 540, base + 0.5, MEASURE));
-		assertEquals(base, none.get(0).h, 1e-6);
+		assertEquals(tall.get(0).w, low.get(0).w, 1e-6);
+		assertEquals(b * (1 + 3.0 / 64), low.get(0).h, 1e-6);
+	}
+
+	/** Every node of the block list hand-scaled (thousandths of a percent). */
+	private static CTDataModel scaledNodes(int custScaleX, int custScaleY, String... texts) throws Exception {
+		Item[] items = new Item[texts.length];
+		for (int i = 0; i < texts.length; i++) {
+			items[i] = new Item(texts[i], null, null);
+		}
+		StringBuilder pres = new StringBuilder();
+		for (int i = 0; i < texts.length; i++) {
+			pres.append("<dgm:pt modelId=\"r" + i + "\" type=\"pres\"><dgm:prSet presAssocID=\"n" + i
+					+ "\" presName=\"node\" presStyleLbl=\"node1\" presStyleIdx=\"" + i + "\" presStyleCnt=\"" + texts.length
+					+ "\" custScaleX=\"" + custScaleX + "\" custScaleY=\"" + custScaleY + "\"/><dgm:spPr/></dgm:pt>");
+		}
+		String xml = XmlUtils.marshaltoString(data(items)).replace("</dgm:ptLst>", pres + "</dgm:ptLst>");
+		return (CTDataModel) XmlUtils.unwrap(XmlUtils.unmarshalString(xml));
+	}
+
+	/**
+	 * rw3-band: the range ends at the 32nd step (h 2.5 x the constraint's 0.6 w = 1.5 w, the rule's
+	 * fact): a label too long for 18 pt there takes the largest size the range holds, not the band's.
+	 */
+	@Test
+	public void ruleWalkTakesTheLargestSizeWithinTheRange() throws Exception {
+		StringBuilder longer = new StringBuilder(LONG);
+		for (int i = 0; i < 3; i++) {
+			longer.append(", and then some more words to make it longer still");
+		}
+		CTDataModel data = data(new Item("Alpha", null, null), new Item(longer.toString(), null, null), new Item("Gamma", null, null));
+		List<SmartArtLayout.Shape> grown = nodes(SmartArtLayout.layout(data, walkLayout(), 540, 900, MEASURE));
+		double base = 0.6 * grown.get(0).w;
+		int[] want = search(grown, base, 3.0 / 64, 900);
+		assertTrue("below 18 even at the range's end: " + want[0], want[0] < 18);
+		assertTrue("grown far: k " + want[1], want[1] > 16 && want[1] <= 32);
+		assertEquals(base * (1 + want[1] * 3.0 / 64), grown.get(1).h, 1e-6);
+		assertEquals(want[0], (int) grown.get(1).fontPt);
+		// a point more needs more than the range: not taken however tall the frame
+		SmartArtLayout.Shape b = grown.get(1);
+		double[] end = SmartArtLayout.textRectSize(b.textNode, b.w, 2.5 * base);
+		assertFalse(TextFit.fitsAt(b.textNode, NodeText.of(b.paramsNode, b.points, b.textNode), want[0] + 1, end[0], end[1], MEASURE, null));
+	}
+
+	/**
+	 * Vertical Process (process2) in small: a vertical run, the node's own w = 1.8 h, its rules
+	 * primFontSz 18, w fact 4, primFontSz 5; the arrows half the nodes' height.
+	 */
+	private static final String VWALK = "<dgm:layoutDef " + NS + " uniqueId=\"test/vwalk\">"
+			+ "<dgm:layoutNode name=\"linearFlow\"><dgm:alg type=\"lin\"><dgm:param type=\"linDir\" val=\"fromT\"/></dgm:alg>"
+			+ "<dgm:shape/><dgm:presOf/><dgm:constrLst>"
+			+ "<dgm:constr type=\"h\" for=\"ch\" ptType=\"node\" refType=\"h\"/>"
+			+ "<dgm:constr type=\"h\" for=\"ch\" ptType=\"sibTrans\" refType=\"h\" refFor=\"ch\" refPtType=\"node\" fact=\"0.5\"/>"
+			+ "<dgm:constr type=\"w\" for=\"ch\" ptType=\"node\" op=\"equ\"/>"
+			+ "<dgm:constr type=\"primFontSz\" for=\"ch\" ptType=\"node\" op=\"equ\" val=\"65\"/>"
+			+ "</dgm:constrLst><dgm:ruleLst/>"
+			+ "<dgm:forEach name=\"Name0\" axis=\"ch\" ptType=\"node\">"
+			+ "<dgm:layoutNode name=\"node\"><dgm:alg type=\"tx\"/><dgm:shape type=\"roundRect\"/>"
+			+ "<dgm:presOf axis=\"desOrSelf\" ptType=\"node\"/><dgm:constrLst>"
+			+ "<dgm:constr type=\"w\" refType=\"h\" fact=\"1.8\"/>"
+			+ "<dgm:constr type=\"tMarg\" refType=\"primFontSz\" fact=\"0.3\"/>"
+			+ "<dgm:constr type=\"bMarg\" refType=\"primFontSz\" fact=\"0.3\"/>"
+			+ "<dgm:constr type=\"lMarg\" refType=\"primFontSz\" fact=\"0.3\"/>"
+			+ "<dgm:constr type=\"rMarg\" refType=\"primFontSz\" fact=\"0.3\"/>"
+			+ "</dgm:constrLst><dgm:ruleLst>"
+			+ "<dgm:rule type=\"primFontSz\" val=\"18\" fact=\"NaN\" max=\"NaN\"/>"
+			+ "<dgm:rule type=\"w\" val=\"NaN\" fact=\"4\" max=\"NaN\"/>"
+			+ "<dgm:rule type=\"primFontSz\" val=\"5\" fact=\"NaN\" max=\"NaN\"/>"
+			+ "</dgm:ruleLst></dgm:layoutNode>"
+			+ "<dgm:forEach name=\"Name1\" axis=\"followSib\" ptType=\"sibTrans\" cnt=\"1\">"
+			+ "<dgm:layoutNode name=\"sibTrans\"><dgm:alg type=\"sp\"/><dgm:shape/><dgm:presOf/></dgm:layoutNode>"
+			+ "</dgm:forEach></dgm:forEach></dgm:layoutNode></dgm:layoutDef>";
+
+	/**
+	 * rw5-vproc: Vertical Process's walk widens its nodes, in steps of (4 - 1.8) h / 32 (the rule's fact
+	 * less the constraint's, of the reference), to the largest size the range holds.
+	 */
+	@Test
+	public void ruleWalkWidensAVerticalRun() throws Exception {
+		CTDiagramDefinition vwalk = (CTDiagramDefinition) XmlUtils.unwrap(XmlUtils.unmarshalString(VWALK));
+		String label = "Twenty six characters long";
+		CTDataModel data = data(new Item(label, null, null), new Item(label, null, null), new Item(label, null, null),
+				new Item(label, null, null), new Item(label, null, null));
+		SmartArtLayout.Result r = SmartArtLayout.layout(data, vwalk, 356.25, 159, MEASURE);
+		List<SmartArtLayout.Shape> grown = nodes(r);
+		assertEquals(5, grown.size());
+		RuleWalk.Walk walk = RuleWalk.of(r.root.children.get(0));
+		assertNotNull(walk);
+		assertFalse(walk.horizontal);
+		assertEquals((4 / 1.8 - 1) / 32, walk.step, 1e-12);
+		SmartArtLayout.Shape b = grown.get(0);
+		double base = 1.8 * b.h;
+		double k = (b.w / base - 1) / walk.step;
+		assertTrue("widened, by k = " + k, k > 0.5 && k < 32.5);
+		assertEquals("a whole number of steps", Math.rint(k), k, 1e-6);
+		NodeText t = NodeText.of(b.paramsNode, b.points, b.textNode);
+		int size = b.fontPt;
+		assertTrue(size < 18);
+		double[] tb = SmartArtLayout.textRectSize(b.textNode, b.w, b.h);
+		assertTrue(TextFit.fitsAt(b.textNode, t, size, tb[0], tb[1], MEASURE, null));
+		double[] fewer = SmartArtLayout.textRectSize(b.textNode, base * (1 + (Math.rint(k) - 1) * walk.step), b.h);
+		assertFalse("one step fewer doesn't hold it", TextFit.fitsAt(b.textNode, t, size, fewer[0], fewer[1], MEASURE, null));
+		double[] end = SmartArtLayout.textRectSize(b.textNode, 4 * b.h, b.h);
+		assertFalse("a point more needs more than the range", TextFit.fitsAt(b.textNode, t, size + 1, end[0], end[1], MEASURE, null));
+		for (SmartArtLayout.Shape s : grown) {
+			assertEquals(b.w, s.w, 1e-9);
+			assertEquals(b.h, s.h, 1e-9);
+		}
 	}
 
 	/** Needs (points) by size, 0 below {@code from}: {@code perPt} times the size, a line added where it changes. */
@@ -412,8 +585,28 @@ public class SmartArtTextFitTest {
 		RuleWalk.Walk walk = RuleWalk.of(node);
 		assertNotNull(walk);
 		assertEquals(18, walk.firstFloor);
-		assertEquals(1.5 / 32, walk.step, 0);
+		// the constraint's 0.6 w to the rule's 1.5 w in 32 steps: 0.9 w / 32 = 3/64 of 0.6 w (the same as
+		// the rule's 1.5 / 32 here; ruleWalkWidensAVerticalRun tells the two apart)
+		assertEquals((1.5 / 0.6 - 1) / 32, walk.step, 1e-12);
+		assertTrue(walk.horizontal);
 		assertNull(RuleWalk.of(SmartArtLayout.layout(data(new Item("A", null, null)), layout(), 540, 300, MEASURE).root.children.get(0)));
+		String byName = "<dgm:constr type=\"h\" for=\"ch\" forName=\"node\" refType=\"w\" refFor=\"ch\" refForName=\"node\" fact=\"0.6\"/>";
+		// the parent's constraint for the node by its point type, as Office's layouts address children
+		RuleWalk.Walk byType = RuleWalk.of(walkNode(byName,
+				"<dgm:constr type=\"h\" for=\"ch\" ptType=\"node\" refType=\"w\" refFor=\"ch\" refPtType=\"node\" fact=\"0.5\"/>"));
+		assertNotNull(byType);
+		assertEquals((1.5 / 0.5 - 1) / 32, byType.step, 1e-12);
+		// the rules without a size constraint across, or with a bound only: no walk
+		assertNull(RuleWalk.of(walkNode(byName, "")));
+		assertNull(RuleWalk.of(walkNode(byName,
+				"<dgm:constr type=\"h\" for=\"ch\" forName=\"node\" refType=\"w\" refFor=\"ch\" refForName=\"node\" op=\"lte\" fact=\"0.6\"/>")));
+	}
+
+	/** The walk layout's first node, its size constraint {@code from} replaced by {@code to}. */
+	private static LayoutNode walkNode(String from, String to) throws Exception {
+		assertTrue(LAYOUT.contains(from));
+		return SmartArtLayout.layout(data(new Item("A", null, null)), walkLayout(LAYOUT.replace(from, to)), 540, 300, MEASURE)
+				.root.children.get(0);
 	}
 
 	@Test
