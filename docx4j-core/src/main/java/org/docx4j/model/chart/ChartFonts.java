@@ -100,8 +100,9 @@ public final class ChartFonts {
 
 	/**
 	 * These fonts, a face kerned by its file's legacy {@code kern} table where the file has one ({@link KernTable}),
-	 * else by the font's GPOS kerning as before: as Word kerns a SmartArt diagram's text (CR-082, Word's round
-	 * cr082-orgfit). A face drawn from a file without the table (Akasia, docx4j's metric clone of Aptos, has none) is
+	 * else by the font's GPOS kerning as before: as Word kerns a SmartArt diagram's text and a chart's (CR-082, Word's
+	 * rounds cr082-orgfit and cr082-kernsrc, in Aptos), where its WordArt, text boxes and body text are kerned by GPOS.
+	 * A face drawn from a file without the table (Akasia, docx4j's metric clone of Aptos, has none; nor has Carlito) is
 	 * kerned as before.
 	 *
 	 * @since 17.3.7

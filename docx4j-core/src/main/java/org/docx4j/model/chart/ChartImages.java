@@ -124,7 +124,8 @@ public final class ChartImages {
 	 */
 	public static Document toSvg(ChartRef chart, double widthPt, double heightPt) throws Docx4JException {
 		Drawn d = drawable(chart);
-		ChartFonts fonts = ChartFonts.of(chart.getHost());
+		// kerned as Word kerns a chart's text: by the face's legacy kern table, where its file has one (CR-082)
+		ChartFonts fonts = ChartFonts.of(chart.getHost()).withFontKernTables();
 		Document svg = d.toSvg(fonts, widthPt, heightPt);
 		if (svg == null) throw new Docx4JException("The chart " + chart.getName() + " couldn't be drawn as SVG");
 		documentFaces(svg.getDocumentElement(), fonts);
@@ -150,7 +151,7 @@ public final class ChartImages {
 	/** The chart as a picture, width by height points, dpi pixels an inch, on white */
 	public static BufferedImage toImage(ChartRef chart, double widthPt, double heightPt, double dpi) throws Docx4JException {
 		Drawn d = drawable(chart);
-		BufferedImage image = d.toImage(ChartFonts.of(chart.getHost()), widthPt, heightPt, dpi);
+		BufferedImage image = d.toImage(ChartFonts.of(chart.getHost()).withFontKernTables(), widthPt, heightPt, dpi);
 		if (image == null) throw new Docx4JException("The chart " + chart.getName() + " couldn't be drawn");
 		return image;
 	}
@@ -195,7 +196,7 @@ public final class ChartImages {
 				return null;
 			}
 			if (check.isSimplified()) log.info("The chart " + chart.getName() + " is " + check);
-			ChartFonts fonts = ChartFonts.of(chart.getHost());
+			ChartFonts fonts = ChartFonts.of(chart.getHost()).withFontKernTables();
 			Document svg = d.toSvg(fonts, widthPt, heightPt);
 			if (svg != null) documentFaces(svg.getDocumentElement(), fonts);
 			return svg;
@@ -212,7 +213,7 @@ public final class ChartImages {
 	static BufferedImage image(ChartRef chart, double widthPt, double heightPt, double dpi) {
 		try {
 			Drawn d = drawable(chart);
-			return d.toImage(ChartFonts.of(chart.getHost()), widthPt, heightPt, dpi);
+			return d.toImage(ChartFonts.of(chart.getHost()).withFontKernTables(), widthPt, heightPt, dpi);
 		} catch (Exception e) {
 			log.warn("The chart " + (chart == null ? "" : chart.getName()) + " couldn't be drawn as a picture: " + e.getMessage());
 			return null;

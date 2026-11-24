@@ -220,7 +220,9 @@ public class SmartArtLayoutSpikeTest {
 		// clone docx4j ships, has none), registered from a folder (never committed: Microsoft's fonts)
 		String fontDir = System.getProperty("smartart.fonts");
 		if (fontDir != null) {
-			for (File ttf : new File(fontDir).listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".ttf"))) {
+			File[] ttfs = new File(fontDir).listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".ttf"));
+			assumeTrue("-Dsmartart.fonts: no folder " + fontDir, ttfs != null);
+			for (File ttf : ttfs) {
 				org.docx4j.fonts.PhysicalFonts.addPhysicalFont(ttf.toURI());
 			}
 		}

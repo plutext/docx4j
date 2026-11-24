@@ -12,7 +12,8 @@ tells the two kernings apart where a single pair can't:
 
     python3 -I read_kern_source_round.py <results folder (bridge/portfolio)> [jobs...]
 
-Reads every text object of 20 pt or more (the probes are 36 pt; labels are 11 pt) whose font is Aptos."""
+Reads every text object of 20 pt or more (the probes are 36 pt; labels are 11 pt) whose font is Aptos (or matches the
+regular expression in KERN_FONTS: Akasia, docx4j's Aptos, to read docx4j's own PDF)."""
 import os
 import re
 import subprocess
@@ -37,7 +38,11 @@ def streams(pdf):
         if not re.search(r'/Type /Page\b', body):
             continue
         fonts = {}
-        fm = re.search(r'/Font <<(.*?)>>', body, re.S)
+        # the resources, and their font dictionary, inline or by reference (FOP writes both by reference)
+        res = re.search(r'/Resources (\d+) 0 R', body)
+        rbody = objs.get(res.group(1), '') if res else body
+        fr = re.search(r'/Font (\d+) 0 R', rbody)
+        fm = re.search(r'/Font <<(.*?)>>', rbody, re.S) if not fr else re.search(r'<<(.*)>>', objs.get(fr.group(1), ''), re.S)
         if fm:
             for name, ref in re.findall(r'/(\w+) (\d+) 0 R', fm.group(1)):
                 fobj = objs.get(ref, '')
@@ -89,7 +94,7 @@ def main():
             for m in re.finditer(r'/(\w+) ([\d.]+) Tf(.*?)ET', content, re.S):
                 font, tu = fonts.get(m.group(1), ('?', None))
                 size = float(m.group(2))
-                if size < 20 or 'Aptos' not in font:
+                if size < 20 or not re.search(os.environ.get('KERN_FONTS', 'Aptos'), font):
                     continue
                 # the text shown, as (char, adjustment before it in 1/1000 em)
                 seq = []

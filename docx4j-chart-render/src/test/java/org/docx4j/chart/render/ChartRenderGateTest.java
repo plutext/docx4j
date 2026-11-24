@@ -157,6 +157,29 @@ public class ChartRenderGateTest {
 		return c;
 	}
 
+	static {
+		// faces Office has and docx4j doesn't ship (Aptos, Calibri), which have the legacy kern tables Word kerns chart text
+		// by (Aptos measured, round cr082-kernsrc), registered from a folder (never committed: Microsoft's fonts). The
+		// registration is for the JVM: run with -Dtest=ChartRenderGateTest, so other test classes don't see the faces
+		String dir = System.getProperty("charts.fonts");
+		if (dir != null) {
+			java.io.File[] ttfs = new java.io.File(dir).listFiles((d, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".ttf"));
+			if (ttfs == null) throw new IllegalArgumentException("-Dcharts.fonts: no folder " + dir);
+			for (java.io.File f : ttfs) {
+				org.docx4j.fonts.PhysicalFonts.addPhysicalFont(f.toURI());
+			}
+		}
+	}
+
+	/**
+	 * The host's fonts as ChartImages draws a chart in them: kerned by a face's legacy kern table where its file has
+	 * one (CR-082, Word's round cr082-kernsrc); -Dcharts.kernTables=false kerns by the font's GPOS, as before
+	 */
+	static ChartFonts fonts(org.docx4j.openpackaging.parts.Part host) {
+		ChartFonts f = ChartFonts.of(host);
+		return "false".equals(System.getProperty("charts.kernTables")) ? f : f.withFontKernTables();
+	}
+
 	static ChartRef chart(String probe, String ext) throws Exception {
 		try (InputStream is = ChartRenderGateTest.class.getClassLoader().getResourceAsStream(DIR + "probes/" + probe + ext)) {
 			return Charts.in(OpcPackage.load(is)).get(0);
@@ -175,7 +198,7 @@ public class ChartRenderGateTest {
 			ChartModel m = ref.read();
 			if (!renderer.check(m, ref.getHostTheme()).isDrawn()) continue;
 			double w = Double.parseDouble(r[2]), h = Double.parseDouble(r[3]);
-			Drawing d = renderer.layout(m, ref.getHostTheme(), ChartFonts.of(ref.getHost()), w, h);
+			Drawing d = renderer.layout(m, ref.getHostTheme(), fonts(ref.getHost()), w, h);
 			String dump = text("excel-layout/" + r[0] + ".json"), trace = text("word-pdf/" + r[0] + ".json");
 			// Excel's own charts (R14's copies of CR-036's) have no docx: their layout alone
 			boolean xlsxOnly = "xlsx".equals(r[4]);
@@ -187,7 +210,7 @@ public class ChartRenderGateTest {
 				ChartRef p = chart(r[0], ".pptx");
 				ChartModel pm = p.read();
 				if (!renderer.check(pm, p.getHostTheme()).isDrawn()) continue;
-				Drawing pd = renderer.layout(pm, p.getHostTheme(), ChartFonts.of(p.getHost()), w, h);
+				Drawing pd = renderer.layout(pm, p.getHostTheme(), fonts(p.getHost()), w, h);
 				results.add(RenderGate.compare(r[0] + ".pptx", pd, Json.object(Json.parse(pptDump)), Json.object(Json.parse(pptTrace))));
 			}
 		}
@@ -202,7 +225,7 @@ public class ChartRenderGateTest {
 			}
 			ChartModel m = ref.read();
 			if (!renderer.check(m, ref.getHostTheme()).isDrawn()) continue;
-			Drawing d = renderer.layout(m, ref.getHostTheme(), ChartFonts.of(ref.getHost()), Double.parseDouble(r[2]), Double.parseDouble(r[3]));
+			Drawing d = renderer.layout(m, ref.getHostTheme(), fonts(ref.getHost()), Double.parseDouble(r[2]), Double.parseDouble(r[3]));
 			String trace = text("office/" + (r[1].endsWith(".pptx") ? "powerpoint-pdf/" : "word-pdf/") + r[0] + ".json");
 			results.add(RenderGate.drawing(r[0], d, Json.object(Json.parse(trace))));
 		}

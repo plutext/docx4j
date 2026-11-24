@@ -287,4 +287,22 @@ What this shows:
   change is needed there.
 - The pages without `w:kern` were kerned too: Word's save gave the document a styles part whose rPrDefault has
   `w:kern w:val="2"`.
-- Not CR-082's: Word kerns body text by GPOS, so docx4j's PDF of body text should too, where FOP kerns it.
+- **docx4j's PDF of body text is kerned as Word's.** Word's save of ks1-text was converted by docx4j's PDF export,
+  with Word's Aptos registered and again with Akasia. FOP places each glyph by its own `Td`, and the gaps less the plain
+  advances give its kerning: Assistant −23.4, Spoke −40.0, AVATAR −338 in both runs. That is GPOS, as Word's body text
+  is (Word's PDF: −24.6). docx4j sends a run Word kerns to the font's kerned twin, so body text needs no change.
+- **The chart change** (Jason: "then do the chart change"):
+  - `ChartImages`, a chart's SVG and picture for every output, now draws in `ChartFonts.withFontKernTables()`. A
+    chartex chart, drawn there by its own renderer, takes the mode too; only a classic chart's title was measured.
+  - The CR-037 gate uses it as well (`ChartRenderGateTest.fonts`; `-Dcharts.kernTables=false` for the old kerning,
+    `-Dcharts.fonts=<dir>` to register faces docx4j doesn't ship).
+  - With the shipped fonts (Carlito, Akasia: no table) the gate is unchanged, 531 of 665 probes, either way.
+  - With Word's Calibri and Aptos registered it is 121 either way. The real Calibri's line metrics put every text about
+    1.75 pt from where the oracle has Carlito's, so that run doesn't compare positions anyway. Not one probe differs
+    between the two kernings:
+    - no gate text in Calibri has a pair on which the two disagree;
+    - the 131 Aptos pairs that disagree are in labels below `kern`'s 12 pt.
+  - The round's own chart (ks2), drawn by `ChartImages` with Word's Aptos, splits its title's SVG runs at exactly the
+    table's pairs: `[A][ssis][t][ant Spok][e][A][V][A][T][AR]`. Nothing at "ss" or "Sp", where GPOS would kern.
+  - The gate's open "Y-Values" item (Excel kerns "Va" but not "Y-" in Calibri) is not this: both of Calibri's tables
+    have "Y-" (−117). It stays open.
