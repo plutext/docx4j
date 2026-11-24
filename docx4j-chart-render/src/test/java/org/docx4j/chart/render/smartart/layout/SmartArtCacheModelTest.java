@@ -160,6 +160,47 @@ public class SmartArtCacheModelTest {
 		assertEquals(1, data.getCxnLst().getCxn().size());
 	}
 
+	/**
+	 * A node presenting a transition that has text of its own (Text Card's numberText, its sibTrans "01") holds that
+	 * transition among its points, so that its text is fitted and drawn
+	 */
+	@Test
+	public void aTransitionsTextIsAPointOfTheNodePresentingIt() throws Exception {
+		CTDiagramDefinition def = (CTDiagramDefinition) XmlUtils.unwrap(XmlUtils.unmarshalString(
+				"<dgm:layoutDef xmlns:dgm=\"" + DGM + "\" uniqueId=\"x\"><dgm:layoutNode name=\"root\"><dgm:alg type=\"lin\"/>"
+						+ "<dgm:shape/><dgm:presOf/><dgm:constrLst><dgm:constr type=\"w\" for=\"ch\" forName=\"n\" refType=\"w\" fact=\"0.3\"/>"
+						+ "<dgm:constr type=\"h\" for=\"ch\" forName=\"n\" refType=\"h\"/><dgm:constr type=\"w\" for=\"ch\" forName=\"num\" refType=\"w\" fact=\"0.1\"/>"
+						+ "<dgm:constr type=\"h\" for=\"ch\" forName=\"num\" refType=\"h\"/></dgm:constrLst><dgm:forEach axis=\"ch\" ptType=\"node\">"
+						+ "<dgm:layoutNode name=\"n\"><dgm:alg type=\"tx\"/><dgm:shape type=\"rect\"/><dgm:presOf axis=\"self\"/></dgm:layoutNode>"
+						+ "<dgm:forEach axis=\"followSib\" ptType=\"sibTrans\" cnt=\"1\"><dgm:layoutNode name=\"num\"><dgm:alg type=\"tx\"/>"
+						+ "<dgm:shape type=\"rect\"/><dgm:presOf axis=\"self\" ptType=\"sibTrans\"/></dgm:layoutNode></dgm:forEach>"
+						+ "</dgm:forEach></dgm:layoutNode></dgm:layoutDef>"));
+		String A = "http://schemas.openxmlformats.org/drawingml/2006/main";
+		String t = "<dgm:t><a:bodyPr xmlns:a=\"" + A + "\"/><a:p xmlns:a=\"" + A + "\"><a:r><a:t>%s</a:t></a:r></a:p></dgm:t>";
+		CTDataModel data = (CTDataModel) XmlUtils.unwrap(XmlUtils.unmarshalString("<dgm:dataModel xmlns:dgm=\"" + DGM + "\"><dgm:ptLst>"
+				+ "<dgm:pt modelId=\"0\" type=\"doc\"/><dgm:pt modelId=\"1\">" + String.format(t, "One") + "</dgm:pt>"
+				+ "<dgm:pt modelId=\"2\">" + String.format(t, "Two") + "</dgm:pt>"
+				+ "<dgm:pt modelId=\"p1\" type=\"parTrans\" cxnId=\"c1\"/><dgm:pt modelId=\"s1\" type=\"sibTrans\" cxnId=\"c1\">"
+				+ String.format(t, "01") + "</dgm:pt><dgm:pt modelId=\"p2\" type=\"parTrans\" cxnId=\"c2\"/>"
+				+ "<dgm:pt modelId=\"s2\" type=\"sibTrans\" cxnId=\"c2\"/></dgm:ptLst><dgm:cxnLst>"
+				+ "<dgm:cxn modelId=\"c1\" srcId=\"0\" destId=\"1\" srcOrd=\"0\" destOrd=\"0\" parTransId=\"p1\" sibTransId=\"s1\"/>"
+				+ "<dgm:cxn modelId=\"c2\" srcId=\"0\" destId=\"2\" srcOrd=\"1\" destOrd=\"0\" parTransId=\"p2\" sibTransId=\"s2\"/>"
+				+ "</dgm:cxnLst></dgm:dataModel>"));
+		SmartArtLayout.Result r = SmartArtLayout.layout(data, def, 400, 100);
+		assertNull(r.declined);
+		SmartArtLayout.Shape number = null;
+		for (SmartArtLayout.Shape s : r.shapes) {
+			if ("num".equals(s.layoutNode) && "01".equals(s.text)) number = s;
+		}
+		assertNotNull("the number's shape: " + r.shapes, number);
+		assertEquals(1, number.points.size());
+		assertEquals(DataModel.PointType.SIB_TRANS, number.points.get(0).type);
+		// a transition with no text adds nothing (the second's)
+		for (SmartArtLayout.Shape s : r.shapes) {
+			if ("num".equals(s.layoutNode) && s != number) assertEquals(0, s.points.size());
+		}
+	}
+
 	@Test
 	public void anAbsentTransitionIdIsNotTheDocsOwn() throws Exception {
 		// a parOf connection without parTransId reads its default, "0": here the doc's own modelId

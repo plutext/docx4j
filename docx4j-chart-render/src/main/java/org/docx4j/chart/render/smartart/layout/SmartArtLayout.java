@@ -511,6 +511,13 @@ public final class SmartArtLayout {
 		}
 		String text = text(n, folded);
 		List<Point> points = MoveWithMerge.sources(n);
+		// a transition the node presents that has text of its own (Text Card's numbers: numberText presents its
+		// sibTrans, whose text is "01"), its text fitted as a point's is
+		for (Point p : n.presOf) {
+			if (!p.isContent() && !points.contains(p) && p.source != null && p.source.getT() != null && !text(p.source.getT()).isEmpty()) {
+				points.add(p);
+			}
+		}
 		if (folded != null) {
 			for (Point p : folded) {
 				if (!points.contains(p)) {

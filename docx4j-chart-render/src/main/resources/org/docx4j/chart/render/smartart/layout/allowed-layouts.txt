@@ -28,9 +28,11 @@ urn:microsoft.com/office/officeart/2009/3/layout/PhasedProcess
 urn:microsoft.com/office/officeart/2009/3/layout/PlusandMinus
 urn:microsoft.com/office/officeart/2011/layout/RadialPictureList
 urn:microsoft.com/office/officeart/2009/layout/ReverseList
+urn:microsoft.com/office/officeart/2026/layout/TextCardShortLineNumber
 urn:microsoft.com/office/officeart/2026/layout/TextCardShortLineQuote
 urn:microsoft.com/office/officeart/2026/layout/TextCardShortLineWide
 urn:microsoft.com/office/officeart/2026/layout/TextCardSideLineIcon
+urn:microsoft.com/office/officeart/2026/layout/TextCardSideLineNumbered
 urn:microsoft.com/office/officeart/2026/layout/TextCardSideLineQuote
 urn:microsoft.com/office/officeart/2026/layout/TextCardSideLineWideImage
 urn:microsoft.com/office/officeart/2011/layout/ThemePictureAccent

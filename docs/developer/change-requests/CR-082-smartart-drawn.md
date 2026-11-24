@@ -451,6 +451,9 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       and drawing so, where the face's file has the table. Akasia has none, so it is unchanged.
       - With Word's Aptos: cr082-orgchart 135 of 150 sizes (was 119), Hierarchy List 116 of 116; 0 worse.
       - Left open: a knife-edge in Word's own width arithmetic (up to 0.008 pt), the gallery's "Node Two has".
+    - Then charts kerned the same way (round cr082-kernsrc: Word kerns chart text by the table, WordArt and body text
+      by GPOS, as docx4j already does), and Text Card's numbers (phase 5 findings §9): a transition's text a node
+      presents is fitted and drawn. The allow-list is 77 layouts.
 - **Phase 6, the gap report** (D9).
   - Every SmartArt in the probes, the gallery and a load-survey sample (through the portfolio) is rendered. Each one not
     drawn as its cache or as Word draws it is listed with its reason, for example: an algorithm not implemented, a
