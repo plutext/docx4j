@@ -473,6 +473,11 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       to the rule's fact of its reference. With no hand scale across, Word takes the largest size up to 18 that a step
       holds, each node held to the box. The same search widens Vertical Process's nodes. The round's 91 diagrams go
       from 28 to 65 exact; 1 survey diagram better, 0 worse. Rows hand-scaled across stay fitted guesses.
+      Then rows hand-scaled across (Jason: "do the rounds covering R6 to R9"; round cr082-rulewalk2, phase 5 findings
+      §14; the rule found by a Fable subagent): Word runs that search on the unscaled geometry and fits the text in
+      the drawn box, with two measured clauses. A first node scaled with short text grows the row past the box or
+      fills it, and the lin's fit then steps 1023/1024. The round goes from 39 to 60 of 68 exact; gate 1 better,
+      0 worse. Tall boxes with the text in a scaled node, and nodes scaled wider, are left open.
 - **Phase 6, the gap report** (D9).
   - Every SmartArt in the probes, the gallery and a load-survey sample (through the portfolio) is rendered. Each one not
     drawn as its cache or as Word draws it is listed with its reason, for example: an algorithm not implemented, a

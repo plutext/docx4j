@@ -74,6 +74,9 @@ final class AlgLinear {
 		return child.point.presByName.get(child.name);
 	}
 
+	/** The grid step a run fitted again after a rule walk's fill or overshoot takes along the flow (LayoutNode.ruleLinStep). */
+	static final double RULE_LIN_STEP = 1023 / 1024.0;
+
 	/** A node's custScaleX (x) or custScaleY, as a factor. */
 	static double custScale(LayoutNode child, boolean x) {
 		CTElemPropSet pr = prSet(child);
@@ -506,6 +509,16 @@ final class AlgLinear {
 		boolean horizontal = "fromL".equals(dir) || "fromR".equals(dir);
 		boolean reverse = "fromR".equals(dir) || "fromB".equals(dir);
 		Measure fitted = fit(node, box, horizontal);
+		if (node.ruleLinStep) {
+			// the run one grid step smaller along the flow after a rule walk's fill or overshoot
+			// (LayoutNode.ruleLinStep): each length and the spacing by 1023/1024, the group centred as before
+			List<double[]> stepped = new ArrayList<>();
+			for (double[] sz : fitted.sizes) {
+				// both axes: a node's size across follows its size along (Basic Process's h = 0.6 w)
+				stepped.add(new double[] { sz[0] * RULE_LIN_STEP, sz[1] * RULE_LIN_STEP });
+			}
+			fitted = new Measure(stepped, fitted.total * RULE_LIN_STEP, fitted.cross, fitted.spacing * RULE_LIN_STEP, fitted.stated);
+		}
 		double along = horizontal ? box.w : box.h;
 		double across = horizontal ? box.h : box.w;
 		double groupOffset = horizontal
@@ -532,7 +545,9 @@ final class AlgLinear {
 			// a rule walk's growth (RuleWalk: Basic Process's h fact 1.5 between its font rules) is drawn,
 			// not fitted: the run's scale stays
 			child.linCross = horizontal ? size[1] : size[0];
-			double thickness = Math.min((horizontal ? size[1] : size[0]) * child.ruleGrowth, slot != null ? band : across);
+			double grown = child.ruleFill != null ? child.ruleFill * custScale(child, !horizontal)
+					: (horizontal ? size[1] : size[0]) * child.ruleGrowth;
+			double thickness = child.ruleUnheld ? grown : Math.min(grown, slot != null ? band : across);
 			double crossOffset = bandOffset + (horizontal
 					? alignOffset(band - thickness, node.alg.param("nodeVertAlign"), "t", "b")
 					: alignOffset(band - thickness, node.alg.param("nodeHorzAlign"), "l", "r"));

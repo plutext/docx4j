@@ -680,3 +680,122 @@ exact (5 of 5), and its nodes are 86.15 pt wide where Word's are 85.22, which is
   whether a scale along the run alone brings the lin's 1023/1024.
 - R8, the range's end: labels whose 15 pt needs 2.41 to 2.6 times the base.
 - R9, custScaleX above 1: Word's text box in a node scaled wider, read from the cache's txXfrm.
+
+## 14. Word's round cr082-rulewalk2: rows hand-scaled across, the range's end, nodes scaled wider (2026-11-25)
+
+Jason, after §13: "do the rounds covering R6 to R9". The round was run on his standing word for CR-082 rounds, 25
+November cleared: `build_rule_walk2_probes.py`, 68 Basic Process diagrams with no cache, all silent (to-vm 455 and
+456). Every label is the gallery's or the builder's own English.
+- rw6 (19): every node at custScaleY 89 to 86 % at 650 × 400 pt; pc3-tall-02's deck (custScaleX and Y 80 %) with its
+  middle label 9 to 14 words; pc1-04 (custScaleY 80 %) at frames 76 to 150 pt; he2-04 at frames 64.8 to 73 pt.
+- rw7 (27): one or two nodes hand-scaled among unscaled ones, the long label in the first, second or third node;
+  node 2 at 90 and 50 % in frames up to 400 pt; node 3 at custScaleX 90 % alone.
+- rw8 (7): the middle label 19 to 25 words at 432 × 400 pt. rw9 (15): node 1 at custScaleX 100, 120 and 150 %, its
+  label one to five clauses long.
+
+With §13's port the engine had 39 of the 68 exact.
+
+**Rows hand-scaled across, every node alike (found by a Claude Fable 5.1 subagent, `fit-order3/SPEC.md` in the
+scratch folder).** Word runs §13's search on the unscaled geometry, then fits the text in the drawn box at the step
+it found. The unscaled geometry is the text at the width before custScaleX and the height before custScaleY, held
+to the box. This replaces §12's band and its clauses:
+- rw6-05 to -09 (X and Y 80 %, 432 × 200 pt) take 4, 10, 10, 15 and 15 steps: the unscaled search's for 18 pt at the
+  unscaled width (135 pt). The font is 14 in all five, the largest the drawn box holds at those steps. The search in
+  the drawn box (17, 17, 24, 24, 30 steps) and the unscaled height at the drawn width (10, 10, 15, 15, 20) are both
+  refuted.
+- rw6-10 to -13 (Y 80 %, frames 76 to 100 pt) take 2, 4, 4 and 4 steps, rw1's at the same frames, with fonts 11, 12,
+  12 and 12 in the drawn box.
+- Two clauses remain, each measured on both sides:
+  - Where the unscaled box holds 18 ungrown and the drawn box doesn't, one step is taken if it holds 18, two never:
+    rw2-scaley-03 (Y 90 %) and -13 take one; rw6-01 to -04 (Y 89 to 86 %, 18 needing two steps) take none and write
+    17. This answers R6's question (i).
+  - Where the unscaled node is already held by the box, one step that gains nothing is taken where the held box would
+    hold a larger size at the unscaled width than the drawn box does: rw6-18 and -19 (frames 70 and 73) take it,
+    rw6-16 and -17 (64.8 and 66) don't, and pc1-03, -06, -09 and -11 take it. This replaces §12's 0.6 × width gate,
+    whose boundary lay between 66 and 70.
+
+**Mixed rows.**
+- The first node hand-scaled, its text short, the long label unscaled: the row grows for 18 at its unscaled step,
+  unbounded by the box. Where the first node's drawn height at that step stays within the box, the row is drawn so,
+  the unscaled nodes past the box (rw4-04 and rw7-mixed-04: 119.04 pt in a 73 pt frame). Else every node is filled
+  to its hand scale times the box, its text the box's (rw7-mixed-07: node 1 at 0.95 × 73.01, node 2 at 73.01, node 3
+  at 0.5 × 73.01). The first node decides: rw7-mixed-07 and -08 swap the scales of nodes 1 and 3.
+- In both, where a node reaches or passes the box, the lin's fit is one grid step smaller (1023/1024, about the run's
+  centre), in 24 of 24 such rows, and the heights follow the stepped width. Its cause is open; it is ported as the
+  measured factor (`AlgLinear.RULE_LIN_STEP`).
+- Another node hand-scaled with short text (rw7-mixed-05, -06, -13, -14): §13's plain search, and no step.
+- A scale along the run alone (rw7-along, node 3 at custScaleX 90 %): the plain search, no step. A scale along does
+  not bring the 1023/1024 (R7's question iv).
+- The scaled node holding the long label: the unscaled search, as for uniform rows, exact where the box binds
+  (rw7-mixed-01, -09 and -10, rw7-long-01 and -03).
+- Every node scaled differently with the first node's drawn height past the box (pc2-cross-01, one diagram): the fill
+  with the first node as the reference. Fitted.
+
+**The range's end.** rw8: 15 pt at 25 steps (19 and 20 words), 15 at 31 (21 to 23), then 14 at 27 (24 and 25 words,
+where 15 needs 2.65 times the base). All on the grid and all exact with §13's port. The 32nd step itself is still
+untested: the word counts stepped over its 1.9 % window. `MAX_STEPS` stays 32.
+
+**Nodes scaled wider (custScaleX above 1).** Word's text rectangle (txXfrm) there is the drawn shape less the usual
+insets: no special text box. But the walk doesn't grow for that node's text (rw9-10 none; rw9-15 only node 2's two
+steps), and its font is a point below our fit at the drawn width (17 where we fit 18) while 17 doesn't fit at the
+unscaled width either. Word wraps that text at neither width. Not converged.
+
+**Not converged.**
+- Tall boxes with the text in a scaled node: rw6-14 and -15 (frames 120 and 150) take 4 steps where the unscaled
+  search takes 16; rw7-long-05 to -08 take 12, 12, 4 and 1 (fewer at 400 than at 200 pt for 50 %); rw4-05, -10 and
+  -15; pc3-tall-01. Every step Word takes is the unscaled search's for some size, so the step is the unscaled
+  geometry's, but which size it stops at is not found. Nine readings were tried. The port takes the full unscaled
+  search there: these are its misses.
+- The two clauses above, the lin's step, the wrap in nodes scaled wider, the 32nd step, and the fill's reference
+  where every node is scaled (one diagram).
+- rw7-long-02 and -04 sit on a line break of the 9-word label at 9 pt (our need table and our fit differ there by
+  0.5 pt).
+
+**Ported.**
+- `RuleWalk.growRow` classifies the row. With no node scaled across, or with an unscaled first node and every scaled
+  node's text short, §13's search. With the first node scaled and every scaled node's text short, the first rule's
+  size at its unscaled step, unbounded, drawn past the box or the fill. Otherwise the unscaled search, its two
+  clauses, and the fill where the first node's drawn height passes the box (its reference the unscaled node where
+  there is one, else the first node).
+- The unscaled width is never taken narrower than the drawn one: in a node scaled wider Word wraps at neither width,
+  and the drawn width keeps rw2-scaley-19 and -20 as Word draws them.
+- `LayoutNode` gains `ruleUnheld` (drawn past the box), `ruleFill` (the box the fill holds the row to) and
+  `ruleLinStep`. `RuleWalk.carry` copies them to the second pass's tree. `AlgLinear.arrange` steps the run's fit by
+  1023/1024 where `ruleLinStep`, and draws the fill or the unheld growth.
+- §12's band (`bandTop`, `BAND_JUMP`), its need bisection and its 0.6 × width gate are removed, with the band's test.
+- Tests: `SmartArtTextFitTest.ruleWalkScaledRowTakesTheUnscaledStep` (the unscaled and drawn walks separated),
+  `ruleWalkScaledRowTakesOneStepForTheFirstRuleOnly` (a sweep of custScaleY 99 to 80 %, one step taken, two never),
+  `ruleWalkScaledRowHeldByTheBoxTakesOneStep` (a sweep of frames under the unscaled height, both outcomes), and
+  `ruleWalkFirstNodeScaled` (the overshoot, the fill, the 1023/1024 step on the nodes and the spacing about the run's
+  centre, none where every node stays inside the box, and another node scaled with no step). The held test uses a
+  variant of the test layout that states the size constraint as Basic Process does, on the node.
+
+**Results.**
+- This round: 60 of 68 exact in geometry (was 39). The 8 off are the tall boxes (rw6-14 and -15, rw7-long-05 to -08)
+  and the 9 pt line break (rw7-long-02 and -04). rw9-10 and -15 are exact in geometry, their fonts a point over
+  Word's (scaled wider).
+- The earlier Basic Process sets, against §13's port: pc 22 of 23 (was 15), he 29 of 29 (28), cr082-rulewalk 64 of 75
+  (49); lin, scale, grow and Vertical Process unchanged.
+- Across those sets and this round, 47 diagrams better and 3 worse, each in a group left open above: pc3-tall-01 (a
+  tall box; exact before only by §12's one step for mixed rows) and rw7-long-04 and -08 (the 9 pt line break, and a
+  tall box). Among those still off, five tall-box diagrams are further off than with §13's port (rw4-mixed-10 and
+  -15, rw6-scaled-14 and -15, rw7-long-06, by up to 38 pt): the full unscaled search overshoots where Word stops
+  short. Round R10 is for them.
+- The gate against 78a37d3f2 (per shape and per font, the 15 sets): 1 better (he2-process1-cross-05, 1 pt to exact,
+  by the fill), 0 worse. The survey's two Basic Processes don't move: their text is custom-sized, which the walk
+  leaves as fitted. Word draws the fill and the 1023/1024 step there.
+- Module tests: 266 run, 0 failures (4 skipped).
+- Reviewed by a Claude Fable 5.1 subagent, which recomputed every step, font and count above and ran the tests against
+  mutants (HEAD's walk, the search in the drawn box, two steps for 18, no clauses, no lin step, the lin step along
+  only, the fill's reference). It found the unscaled width narrowed for a node scaled wider, which had cost
+  rw2-scaley-20 (now never narrower than drawn: rw2-scaley-20 and -19's fonts kept), and the fill's reference taken
+  from the first node in a mixed row (now the unscaled node, as stated). Neither moved any other diagram. It also
+  found two cases untested (no lin step where every node stays inside the box, and the stepped spacing and
+  centring): both now tested.
+
+**Rounds that would decide what is left** (the subagent's specs, `fit-order3/SPEC.md` §5):
+- R10, the tall-box shortfall: pc1-01's deck at Y 80 % in frames of 105 to 400 pt, the same at X and Y 80 %, and
+  rw7-long's node 2 at 120, 150, 300 and 600 pt.
+- R11, the 32nd step: the 21-word label with the width stepped so that 15 pt needs 2.46 to 2.52 times the base.
+- R12, nodes scaled wider: node 1 at custScaleX 150 and 120 % with one-line labels of 20 to 44 characters, to read
+  Word's break width.

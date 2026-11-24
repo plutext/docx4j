@@ -422,24 +422,213 @@ public class SmartArtTextFitTest {
 		assertTrue("more than one step where the box refuses the tall frame's size; free " + java.util.Arrays.toString(free) + " base " + base + " log " + trace, between);
 	}
 
+	/** Whether every node's text fits {@code size} in a box {@code w} by {@code h} (its own insets). */
+	private static boolean allFit(List<SmartArtLayout.Shape> nodes, int size, double w, double h) {
+		for (SmartArtLayout.Shape s : nodes) {
+			double[] tb = SmartArtLayout.textRectSize(s.textNode, w, h);
+			if (!TextFit.fitsAt(s.textNode, NodeText.of(s.paramsNode, s.points, s.textNode), size, tb[0], tb[1], MEASURE, null)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** The largest size up to 18 that fits every node in {@code w} by {@code h}, or 0. */
+	private static int largest(List<SmartArtLayout.Shape> nodes, double w, double h) {
+		for (int size = 18; size >= 5; size--) {
+			if (allFit(nodes, size, w, h)) {
+				return size;
+			}
+		}
+		return 0;
+	}
+
 	/**
-	 * A row hand-scaled below 1 across the run (as pc1-03, custScaleX and Y 80 %; here 95 %, so that
-	 * the box above the unscaled height holds one step and no more) keeps the committed
-	 * reading (section 12): where the box refuses the band's target, one step.
+	 * Findings section 14, rw6-05 to -09: a row hand-scaled across below 1 takes its step from the
+	 * unscaled geometry (the search of {@link #search} with the text at the width before custScaleX and
+	 * the height before custScaleY), then fits its text in the drawn box at that step.
 	 */
 	@Test
-	public void ruleWalkScaledRowRefusedByTheBoxTakesOneStep() throws Exception {
-		CTDataModel data = scaledNodes(95000, 95000, "Alpha", LONGER, "Gamma");
-		List<SmartArtLayout.Shape> tall = nodes(SmartArtLayout.layout(data, walkLayout(), 540, 600, MEASURE));
-		double b = 0.6 * tall.get(0).w; // base x custScaleY, custScaleX = custScaleY
-		// the box just above the unscaled height, so that the run's widths stay (pc1-03: 73 over 68.09):
-		// one step, 1.047 x 0.95 = 0.995 of it
-		double frame = b / 0.95 + 0.5;
-		double k = (tall.get(0).h / b - 1) * 64 / 3;
-		assertTrue("the tall frame's growth passes the box: k " + k, tall.get(0).h > frame);
-		List<SmartArtLayout.Shape> low = nodes(SmartArtLayout.layout(data, walkLayout(), 540, frame, MEASURE));
-		assertEquals(tall.get(0).w, low.get(0).w, 1e-6);
-		assertEquals(b * (1 + 3.0 / 64), low.get(0).h, 1e-6);
+	public void ruleWalkScaledRowTakesTheUnscaledStep() throws Exception {
+		CTDataModel data = scaledNodes(80000, 80000, "Alpha", LONGER, "Gamma");
+		List<SmartArtLayout.Shape> grown = nodes(SmartArtLayout.layout(data, walkLayout(), 540, 600, MEASURE));
+		double w = grown.get(0).w; // drawn, custScaleX applied
+		double base = 0.6 * w / 0.8; // the unscaled height
+		double step = 3.0 / 64;
+		int kU = -1;
+		int kD = -1;
+		for (int size = 18; size >= 5 && kU < 0; size--) {
+			for (int k = 0; k <= 32 && kU < 0; k++) {
+				if (allFit(grown, size, w / 0.8, base * (1 + k * step))) {
+					kU = k;
+				}
+			}
+		}
+		for (int size = 18; size >= 5 && kD < 0; size--) {
+			for (int k = 0; k <= 32 && kD < 0; k++) {
+				if (allFit(grown, size, w, 0.8 * base * (1 + k * step))) {
+					kD = k;
+				}
+			}
+		}
+		assertTrue("the fixture separates the two walks: kU " + kU + ", kD " + kD, kU > 0 && kU != kD);
+		double drawn = 0.8 * base * (1 + kU * step);
+		for (SmartArtLayout.Shape s : grown) {
+			assertEquals(drawn, s.h, 1e-6);
+			assertEquals("the font the drawn box holds", largest(grown, w, drawn), (int) s.fontPt);
+		}
+	}
+
+	/**
+	 * rw2-scaley-03 and rw6-01 to -04: where the unscaled box holds the first rule's size ungrown and the
+	 * drawn box doesn't, Word takes one step if that holds it, never two.
+	 */
+	@Test
+	public void ruleWalkScaledRowTakesOneStepForTheFirstRuleOnly() throws Exception {
+		String mid = "Beta has a noticeably longer label than the others";
+		List<SmartArtLayout.Shape> plain = nodes(SmartArtLayout.layout(
+				data(new Item("Alpha", null, null), new Item(mid, null, null), new Item("Gamma", null, null)), walkLayout(), 540, 400, MEASURE));
+		double w = plain.get(0).w;
+		double base = 0.6 * w;
+		assertTrue("the first rule holds unscaled", plain.get(0).fontPt >= 18 && Math.abs(plain.get(0).h - base) < 1e-6);
+		boolean one = false;
+		boolean notTwo = false;
+		for (int y = 99; y >= 80; y--) {
+			List<SmartArtLayout.Shape> row = nodes(SmartArtLayout.layout(scaledNodes(100000, y * 1000, "Alpha", mid, "Gamma"),
+					walkLayout(), 540, 400, MEASURE));
+			double d0 = base * y / 100.0;
+			double d1 = d0 * (1 + 3.0 / 64);
+			boolean takes = !allFit(row, 18, w, d0) && allFit(row, 18, w, d1);
+			one |= takes;
+			notTwo |= !allFit(row, 18, w, d1) && allFit(row, 18, w, d0 * (1 + 6.0 / 64));
+			double h = takes ? d1 : d0;
+			for (SmartArtLayout.Shape s : row) {
+				assertEquals("custScaleY " + y + "%", h, s.h, 1e-6);
+				assertEquals("custScaleY " + y + "%", takes ? 18 : Math.min(18, largest(row, w, d0)), Math.min(18, (int) s.fontPt));
+			}
+		}
+		assertTrue("a scale where one step holds 18", one);
+		assertTrue("a scale where two would, and none is taken", notTwo);
+	}
+
+	/**
+	 * rw6-16 to -19 (he2-04's deck): the unscaled node already held by the box, one step that gains
+	 * nothing where the held box would hold a larger size at the unscaled width than the drawn box
+	 * does; else none.
+	 */
+	@Test
+	public void ruleWalkScaledRowHeldByTheBoxTakesOneStep() throws Exception {
+		CTDataModel data = scaledNodes(100000, 80000, "Alpha", LONGER, "Gamma");
+		CTDiagramDefinition own = ownWalkLayout();
+		List<SmartArtLayout.Shape> tall = nodes(SmartArtLayout.layout(data, own, 540, 600, MEASURE));
+		double w = tall.get(0).w;
+		double base = 0.6 * w;
+		double d0 = 0.8 * base;
+		double d1 = d0 * (1 + 3.0 / 64);
+		boolean step = false;
+		boolean none = false;
+		for (double frame = d0 + 0.5; frame < base; frame += 0.75) {
+			List<SmartArtLayout.Shape> low = nodes(SmartArtLayout.layout(data, own, 540, frame, MEASURE));
+			assertEquals("the run's widths stay", w, low.get(0).w, 1e-6);
+			int f0 = largest(low, w, d0);
+			boolean takes = d1 <= frame && largest(low, w, frame) > f0;
+			step |= takes;
+			none |= !takes && d1 <= frame;
+			for (SmartArtLayout.Shape s : low) {
+				assertEquals("frame " + frame, takes ? d1 : d0, s.h, 1e-6);
+				assertEquals("frame " + frame, takes ? largest(low, w, d1) : f0, (int) s.fontPt);
+			}
+		}
+		assertTrue("a frame where the useless step is taken", step);
+		assertTrue("a frame with room for it where it isn't", none);
+	}
+
+	/**
+	 * The walk layout with its size constraint stated as Basic Process states it: the node's own
+	 * {@code h refType=w fact=0.6}, the run's {@code h op=equ} for its nodes.
+	 */
+	private static CTDiagramDefinition ownWalkLayout() throws Exception {
+		String parent = "<dgm:constr type=\"h\" for=\"ch\" forName=\"node\" refType=\"w\" refFor=\"ch\" refForName=\"node\" fact=\"0.6\"/>";
+		String nodeOwn = "<dgm:constr type=\"primFontSz\" val=\"20\"/>";
+		assertTrue(LAYOUT.contains(parent) && LAYOUT.contains(nodeOwn));
+		return walkLayout(LAYOUT.replace(parent, "<dgm:constr type=\"h\" for=\"ch\" forName=\"node\" op=\"equ\"/>")
+				.replace(nodeOwn, "<dgm:constr type=\"h\" refType=\"w\" fact=\"0.6\"/>" + nodeOwn));
+	}
+
+	/** The block list's nodes, each hand-scaled by its attributes (null: none). */
+	private static CTDataModel handScaled(String[] texts, String... attrs) throws Exception {
+		Item[] items = new Item[texts.length];
+		for (int i = 0; i < texts.length; i++) {
+			items[i] = new Item(texts[i], null, null);
+		}
+		StringBuilder pres = new StringBuilder();
+		for (int i = 0; i < texts.length; i++) {
+			pres.append("<dgm:pt modelId=\"r" + i + "\" type=\"pres\"><dgm:prSet presAssocID=\"n" + i
+					+ "\" presName=\"node\" presStyleLbl=\"node1\" presStyleIdx=\"" + i + "\" presStyleCnt=\"" + texts.length + "\""
+					+ (i < attrs.length && attrs[i] != null ? " " + attrs[i] : "") + "/><dgm:spPr/></dgm:pt>");
+		}
+		String xml = XmlUtils.marshaltoString(data(items)).replace("</dgm:ptLst>", pres + "</dgm:ptLst>");
+		return (CTDataModel) XmlUtils.unwrap(XmlUtils.unmarshalString(xml));
+	}
+
+	/**
+	 * rw4 and rw7-mixed: the first node hand-scaled across, its text short, the long label unscaled. The
+	 * row grows for 18 at its unscaled step, unbounded by the box: where the first node's drawn height
+	 * stays within the box the others stand past it (rw4-04); else every node is its hand scale times
+	 * the box (rw4-01). Either way the lin's fit is one grid step smaller (1023/1024). Another node
+	 * scaled (rw7-mixed-05) is the plain search, with no step.
+	 */
+	@Test
+	public void ruleWalkFirstNodeScaled() throws Exception {
+		String[] texts = { "Alpha", LONG, "Gamma" };
+		List<SmartArtLayout.Shape> free = nodes(SmartArtLayout.layout(data(new Item("Alpha", null, null), new Item(LONG, null, null),
+				new Item("Gamma", null, null)), walkLayout(), 540, 600, MEASURE));
+		double w = free.get(0).w;
+		double base = 0.6 * w;
+		int[] want = search(free, base, 3.0 / 64, 600);
+		assertEquals("18 within the range unscaled", 18, want[0]);
+		double grown = base * (1 + want[1] * 3.0 / 64);
+		double frame = (base + grown) / 2; // the unscaled height within, its grown height past
+		List<SmartArtLayout.Shape> plain = nodes(SmartArtLayout.layout(data(new Item("Alpha", null, null), new Item(LONG, null, null),
+				new Item("Gamma", null, null)), walkLayout(), 540, frame, MEASURE));
+		assertEquals("the unscaled row has no step", w, plain.get(0).w, 1e-6);
+		double stepped = w * 1023 / 1024;
+		// node 1 at 50 %: within the box at the grown height; the others past it, at 18
+		List<SmartArtLayout.Shape> past = nodes(SmartArtLayout.layout(handScaled(texts, "custScaleY=\"50000\""), walkLayout(), 540, frame, MEASURE));
+		double g = 0.6 * stepped * (1 + want[1] * 3.0 / 64);
+		for (int i = 0; i < 3; i++) {
+			assertEquals(stepped, past.get(i).w, 1e-6);
+			assertEquals(i == 0 ? 0.5 * g : g, past.get(i).h, 1e-6);
+		}
+		// the text then fitted in the boxes so drawn (here 18 is a knife edge at the stepped width)
+		assertEquals(largest(past.subList(1, 3), stepped, g), (int) past.get(1).fontPt);
+		assertTrue(past.get(1).h > frame);
+		// the spacing stepped with the nodes, the run centred where it was
+		double gap = plain.get(1).x - plain.get(0).x - w;
+		assertEquals(gap * 1023 / 1024, past.get(1).x - past.get(0).x - stepped, 1e-6);
+		assertEquals(plain.get(0).x + plain.get(2).x + w, past.get(0).x + past.get(2).x + stepped, 1e-6);
+		// the same row in a box that holds every grown node (rw4-11 to -14): no step
+		List<SmartArtLayout.Shape> inside = nodes(SmartArtLayout.layout(handScaled(texts, "custScaleY=\"50000\""), walkLayout(), 540, 600, MEASURE));
+		for (int i = 0; i < 3; i++) {
+			assertEquals(w, inside.get(i).w, 1e-6);
+			assertEquals(i == 0 ? 0.5 * grown : grown, inside.get(i).h, 1e-6);
+		}
+		// node 1 at 99 %: its grown height passes the box: the fill
+		List<SmartArtLayout.Shape> fill = nodes(SmartArtLayout.layout(handScaled(texts, "custScaleY=\"99000\""), walkLayout(), 540, frame, MEASURE));
+		for (int i = 0; i < 3; i++) {
+			assertEquals(stepped, fill.get(i).w, 1e-6);
+			assertEquals(i == 0 ? 0.99 * frame : frame, fill.get(i).h, 1e-6);
+		}
+		// node 3 scaled: the plain search, the run unstepped
+		List<SmartArtLayout.Shape> other = nodes(SmartArtLayout.layout(handScaled(texts, null, null, "custScaleY=\"50000\""),
+				walkLayout(), 540, frame, MEASURE));
+		for (int i = 0; i < 3; i++) {
+			assertEquals(w, other.get(i).w, 1e-6);
+		}
+		for (int i = 0; i < 2; i++) {
+			assertEquals(plain.get(i).h, other.get(i).h, 1e-6);
+			assertEquals((int) plain.get(i).fontPt, (int) other.get(i).fontPt);
+		}
 	}
 
 	/** Every node of the block list hand-scaled (thousandths of a percent). */
@@ -546,36 +735,6 @@ public class SmartArtTextFitTest {
 			assertEquals(b.w, s.w, 1e-9);
 			assertEquals(b.h, s.h, 1e-9);
 		}
-	}
-
-	/** Needs (points) by size, 0 below {@code from}: {@code perPt} times the size, a line added where it changes. */
-	private static double[] needs(int from, double... byPt) {
-		double[] n = new double[19];
-		for (int size = from; size <= 18; size++) {
-			n[size] = byPt[size - from];
-		}
-		return n;
-	}
-
-	/**
-	 * The band (findings section 12), per point of size. he1-process1-scale-01's node 1, 170.75 pt wide: 38.73
-	 * pt at 13, then 4.1464 pt a point from 14 to 17, a line added at 14 that is only 0.189 of its 102.45 pt
-	 * height; pc3-tall-02's 69.08, 74.39 at 13 and 14 (5.313 a point), a line at 15 (6.48).
-	 */
-	@Test
-	public void ruleWalkBandEndsWhereALineIsAdded() {
-		double[] he1 = needs(13, 38.73, 14 * 4.1464, 15 * 4.1464, 16 * 4.1464, 17 * 4.1464, 18 * 4.1464);
-		assertEquals("13, not past the line added at 14", 13, RuleWalk.bandTop(12, 18, new double[][] { he1 }));
-		assertEquals("from 14, one band up to the cap", 18, RuleWalk.bandTop(13, 18, new double[][] { he1 }));
-		double[] pc3 = needs(13, 69.08, 74.39, 97.2, 103.68, 110.16, 116.64);
-		assertEquals(14, RuleWalk.bandTop(12, 18, new double[][] { pc3 }));
-		// any member's added line ends the row's band
-		assertEquals(14, RuleWalk.bandTop(13, 18, new double[][] { he1, pc3 }));
-		// a size no height holds ends it too
-		double[] wide = needs(13, 69.08, 74.39, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY,
-				Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
-		assertEquals(14, RuleWalk.bandTop(12, 18, new double[][] { wide }));
-		assertEquals("the size above the fit, at the cap", 18, RuleWalk.bandTop(17, 18, new double[][] { he1 }));
 	}
 
 	@Test

@@ -166,6 +166,23 @@ final class LayoutNode {
 	double ruleGrowth = 1;
 	/** The largest size a rule walk lets this node's text take (its first font rule's), or null. */
 	Integer ruleCapPt;
+	/**
+	 * A rule walk's growth drawn as it is, not held to the lin's box: a row with its first node
+	 * hand-scaled across whose other nodes stand past the box (RuleWalk's overshoot), or the fill
+	 * (every node its hand scale times the box, a node scaled larger than the reference past it).
+	 */
+	boolean ruleUnheld;
+	/**
+	 * The size across the lin's flow a rule walk's fill holds this node's row to, before the node's
+	 * hand scale across (the lin's box over the reference node's scale); null outside a fill.
+	 */
+	Double ruleFill;
+	/**
+	 * On a lin: after a rule walk's fill or overshoot its run is fitted one grid step smaller along
+	 * the flow (1023/1024, centred): round cr082-rulewalk's lead 1, measured in every such row,
+	 * its mechanism open.
+	 */
+	boolean ruleLinStep;
 	/** The font size (points) a running font search fixed for this node. */
 	Double forcedFontPt;
 	/** The font types a literal constraint of an ancestor's has set (the node's own literal yields). */
