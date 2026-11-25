@@ -668,3 +668,65 @@ Alternating Flow (3), as at HEAD.
 | U22 | Continuous Cycle of two (11.2) | the arrow dropped (its chord past its diameter) | cy4-continuous-01 | what diam is to Word at two nodes (385.2 for a ring of 256) |
 | U23 | A box-shaped plain ring other than Continuous Cycle's and Tabbed Arc's (11.2) | the slide rule | those two | Multidirectional Cycle's ring in cy9 (off for its arrows) |
 | U24 | Gear's gear3 box (11.4) | HEAD's | cy7-gear-03, gear--flat3 | the composite's ar and gear3's fit |
+
+## 12. Seventh step: Word's round cr082-edit (hand edits on the listed layouts)
+
+Begun 2026-11-26 on Jason's word. Asked whether a layout whose hand-edited instances had never been measured should
+be laid out for a hand-edited diagram, he chose "Measure instead of assuming". The list's first tier then held 94
+layouts, of which 86 had no hand-edited instance in the gate's sets. The survey's 43 hand-edited diagrams on those 86
+were 29 within 1 pt and 14 off (Grouped List 258 pt, Horizontal Multi-Level Hierarchy 220, Text Cycle 149, Vertical
+Box List 87...). One Word round, 151 diagrams with no cache (`build_phase8_edit_probes.py`; run on Jason's standing
+word for CR-082 rounds; his ruling the same day, through the VM session: "Run it, numbers are fine", so a probe may
+carry the numbers of a survey diagram's cust* attributes, never its text). It covers the 20 layouts the survey's
+hand-edited diagrams use, one job each, on the gallery's diagram at 650 x 400 pt:
+- the diagram with no edit;
+- up to two survey diagrams' edits on it;
+- one edit at a time on the shape the survey edits most: custScaleX 150 %, custScaleY 70 %, custLinFactNeighborX
+  30 %, custLinFactNeighborY -30 %;
+- custT on every content point at 14 pt;
+- on the rings, custRadScaleRad 120 % with custRadScaleInc 10 %, and Text Cycle's custAng 30 degrees.
+
+Every one silent; Word kept all 411 cust* attributes. The round is the gate's eighteenth set (`edit`), a criterion
+of the list, its edits in `layout_edits.py`'s table (131 of its 151 instances hand-edited). The engine is unchanged:
+nothing in this step is ported.
+
+### 12.1 What misses
+
+HEAD: 90 of 151 exact, 120 within 1 pt. Every unedited instance passes (20 of 20). By the edit:
+
+| Edit | Pass |
+|---|---|
+| custT alone | 22 of 24 |
+| custLinFactNeighborY | 17 of 21 |
+| custLinFactNeighborX | 16 of 20 |
+| custScaleX | 12 of 20 |
+| custScaleY | 11 of 20 |
+| custRadScaleRad and Inc | 0 of 3 |
+| the survey's edits together | 9 of 15 |
+
+The misses are spread across the layouts, with no one cause read. The worst are Segmented Cycle's first arrow scaled
+or moved (113 to 189 pt), Vertical Bullet List's parent scaled (177 pt) and Vertical Box List's (163 pt); Grouped
+List and Process List miss on four probes each. Staggered Process and Basic Venn miss on a text size only, their
+boxes exact.
+
+### 12.2 The list
+
+`allowed_layouts.py` over the 17 criterion sets with the extended edits table: **14 of the 20 move to the second
+tier** (laid out only unedited, §9): Framed Text Picture, Opposing Ideas, Upward Arrow, Text Cycle, Segmented Cycle,
+Process List, Grouped List, Vertical Box List, Segmented Process, Radial Cycle, Vertical Bullet List, Staggered
+Process, Basic Venn, Linear Venn. 6 stay in the first, every hand-edited probe within 1 pt: Horizontal Multi-Level
+Hierarchy, Table List, Vertical Block List, Vertical Picture List, Trapezoid List, Titled Matrix. The first tier 94 to
+80; the second 3 to 17.
+
+**The survey**, on the 14: of its 24 hand-edited diagrams, the 11 that were off are now drawn as lists (Grouped List
+258 pt, Text Cycle 149, Vertical Box List 87 and 3.4, Vertical Bullet List 8 to 16 four times, Radial Cycle 2.9,
+Segmented Cycle 1.2, Staggered Process a size); so are the 13 that were within 1 pt. Its 2 unedited diagrams on them
+are laid out as before. The first tier's 66 layouts with no hand-edited diagram in the survey stay unmeasured for
+edits.
+
+Module tests: 326, 0 failures; SmartArtFoTest and SmartArtHtmlTest 24 (the list's change moves none of them).
+
+### 12.3 Open
+
+Porting the hand scales and moves on the 14 layouts would bring them back to the first tier: the scales most (custScaleX
+and Y miss on 9 layouts), then the ring's radius scales. The round's decks (scratch wr1/ed/pc) are the oracle for it.

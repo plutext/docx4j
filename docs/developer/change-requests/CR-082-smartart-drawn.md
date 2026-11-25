@@ -586,6 +586,11 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     29 to 37 of 50 within 1 pt, gallery 138 to 140, no instance worse. The round a criterion now: the list 95 to 94
     (Tabbed Arc on; Continuous Cycle and Block Cycle off, at counts Word lays out otherwise). Open: Block Cycle of 8,
     Continuous of 2 and 4, Gear of 3 (U20-U24), Multidirectional Cycle, Alternating Flow.
+  - **Seventh step done 2026-11-26** (Word's round cr082-edit, 151 hand-edited and unedited diagrams on the 20 listed
+    layouts the survey's hand-edited diagrams use, findings §12; Jason: "Measure instead of assuming"). The round a
+    criterion: 14 of the 20 move to the second tier (laid out only unedited), 6 stay; the first tier 94 to 80, the
+    second 3 to 17. The survey: 11 hand-edited diagrams drawn off are lists now (13 within 1 pt with them). No engine
+    change. Open: porting the hand scales and moves on those 14.
 
 ## 7. Risks
 
