@@ -532,6 +532,20 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     D11's turned text (38 diagrams). `toPDF` failures not for diagrams (table span, FOP's LMiter, a footnote in an
     inline, two null parts; 9 files) go to CR-089.
 - **Phase 7, CHANGELOG** (with the `DiagramDrawingPart` API note), Getting Started, the register's lead closed.
+- **Phase 8, more layouts laid out** (added 2026-11-25 from phase 6's appendix, `CR-082-notes/phase6-layouts.md`;
+  Jason: "let's take it forward"). Of the 100 layouts not on the allow-list, none is refused: each is laid out, short
+  of the list's measure. In order of what each wins:
+  - a shape of no extent kept (a horizontal rule Word caches as a `line` of height 0; a connector of no length): Tab
+    List, Lined List, Title Picture Lineup, Circular Picture Callout, Radial Cluster, Sub-Step Process;
+  - the dots' missing shapes (Numbered Dots and Small Dots, horizontal and vertical), and Repeating Bending Process's
+    and Vertical Equation's connectors;
+  - the text fits gone wrong where the geometry is exact (Basic Pyramid, Picture Organization Chart, Bubble Picture
+    List) or near (Bullet Timeline and its inverted twin);
+  - the allow-list's rule per diagram: a layout exact on unedited instances laid out for a diagram with no hand edits
+    (Basic Process, Vertical Process, Basic Cycle, the Labeled Hierarchies);
+  - the `conn` algorithm's arcs and circular arrows in a cycle (most of the cycle layouts).
+  - **Gate:** each layout added as phase 4's list adds one (the gallery and Word's rounds within 1 pt in every box and
+    text size), the survey scored, the 15-set gate unmoved elsewhere, core-tests.
 
 ## 7. Risks
 

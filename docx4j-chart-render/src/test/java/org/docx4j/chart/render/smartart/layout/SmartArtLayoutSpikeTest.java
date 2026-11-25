@@ -325,6 +325,9 @@ public class SmartArtLayoutSpikeTest {
 							}
 						}
 						if (best == null || bestD >= 1e8) {
+							// a cached shape the engine has none of: named, so a short count says what is short (phase 6)
+							detail.append(String.format(Locale.ROOT, "MISSING %s(%d,%d,%d,%d)%s ", c.preset, c.x, c.y, c.w, c.h,
+									c.text.isEmpty() ? "" : "+text"));
 							continue;
 						}
 						left.remove(best);

@@ -71,6 +71,42 @@ are mostly hand-edited, so the survey is the check on any rule that leaves the e
   34 of 39 (Basic Process), 47 of 51 (Vertical Process) and 7 of 8 (Basic Cycle) within 1 pt.
 - On the layouts listed now, the survey is 75 of 97 within 1 pt, 56 of its 74 hand-edited ones among them.
 
+## Why the 100 aren't listed (Jason, 2026-11-25: "is there any low hanging fruit in the 100 we don't lay out?")
+
+None is refused: the engine lays out every one of the 100 (no gallery instance is declined or empty); none reaches the
+list's measure. By the gallery's worst instance (`SmartArtLayoutSpikeTest`, which now names a cached shape the engine has
+none of: `MISSING preset(x,y,w,h)`):
+
+| Group | Layouts | |
+|---|---|---|
+| Geometry right | 8 | 5 exact but off the list for hand-edited round probes (Basic Process, Vertical Process, Basic Cycle, Labeled Hierarchy, Horizontal Labeled Hierarchy); 3 exact in their boxes, their text sizes wrong (Basic Pyramid 38 for 31, Picture Organization Chart 34 for 25, Bubble Picture List 22 for 31) |
+| Within 10 pt | 16 | Bullet Timeline and its inverted twin size their text 3 pt for Word's 15 (a fit gone wrong); most others a point over in a text size, which the list allows, and a few points in a box |
+| Short of shapes | 21 | in 8 of them every shape drawn is exact: only the missing ones miss |
+| Over 10 pt | 53 | boxes sized otherwise, mostly `composite` layouts' constraints; no single cause read |
+
+The algorithms of the layouts not listed: `cycle` in 15 of them (2 listed), `conn` in 29 (12 listed).
+
+**The shapes missing** (gallery, every instance): 26 text-less `rect`, 22 `circularArrow` or `leftCircularArrow`, 18
+`line` (14 of no height), 15 `custGeom` (7 of no extent), and a few others. They gather in four causes:
+
+1. **A shape of no extent is dropped** (`SmartArtLayout`, the node's box: a shape with no width or no height is drawn
+   as nothing unless it is a connector with a path). Word caches a horizontal rule as a `line` of height 0: Tab List
+   (nothing else missing), Lined List, Title Picture Lineup, Circular Picture Callout; and a connector of no length in
+   Radial Cluster and Sub-Step Process.
+2. **The dots** (Numbered Dots, Small Dots, each horizontal and vertical): text-less `rect`s missing (Numbered Dots also
+   its number boxes), every shape drawn exact. Not yet read.
+3. **Connectors in a cycle**: the `conn` algorithm's arcs and circular arrows in a ring (`cycle1`, `cycle3`, `cycle5`,
+   `cycle6`, `cycle8`, Gear, hProcess4, Segmented Cycle): why 2 of 17 cycle layouts are listed.
+4. **Connectors elsewhere**: Repeating Bending Process's bent connectors, Vertical Equation's arrow (both otherwise exact).
+
+**The text sizes:** the three of exact geometry above, and Bullet Timeline's, are fits gone wrong, not the measure's
+point; a point over (Equation, Picture Accent List, Vertical Bracket List, Tabbed Arc and others) is within the list's
+measure and not what keeps those off.
+
+**Ordered by what each would win** (CR-082 phase 8): the shape of no extent and the dots (causes 1 and 2: cheap, five to
+eight layouts); the three fits of exact geometry; the hand-edit rule per diagram (above); the connectors in a cycle
+(cause 3: a category). Each gated as the list is: the gallery and Word's rounds within 1 pt, the survey scored, core-tests.
+
 ## Columns
 
 - **Laid out with no cache**: on the allow-list.
