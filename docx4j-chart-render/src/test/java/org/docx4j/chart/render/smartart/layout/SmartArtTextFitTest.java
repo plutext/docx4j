@@ -637,12 +637,31 @@ public class SmartArtTextFitTest {
 		return TextFit.fitsAt(s.textNode, NodeText.of(s.paramsNode, s.points, s.textNode), size, tb[0], tb[1], MEASURE, null);
 	}
 
-	/** The fewest steps (to 32) at which every node fits {@code size} in the unscaled geometry, or -1. */
+	/**
+	 * The fewest steps (to 32) at which every node fits {@code size} in the unscaled geometry, or -1: the
+	 * width before custScaleX, in a node scaled wider at most 18 / custScaleX (findings section 16).
+	 */
 	private static int unscaledSteps(List<SmartArtLayout.Shape> nodes, double[] sx, double[] base, int size) {
+		return unscaledSteps(nodes, sx, base, size, Wide.UNSCALED);
+	}
+
+	/** How a node scaled wider is walked: Word's, or the readings the data refute (findings section 16). */
+	private enum Wide {
+		/** at the unscaled width, at most 18 / custScaleX */
+		UNSCALED,
+		/** at the unscaled width, at the size itself */
+		UNSCALED_UNCAPPED,
+		/** never narrower than drawn (47a91fffc) */
+		DRAWN
+	}
+
+	private static int unscaledSteps(List<SmartArtLayout.Shape> nodes, double[] sx, double[] base, int size, Wide wide) {
 		for (int k = 0; k <= 32; k++) {
 			boolean all = true;
 			for (int i = 0; i < nodes.size(); i++) {
-				all &= fit1(nodes.get(i), size, nodes.get(i).w / Math.min(sx[i], 1), base[i] * (1 + k * 3.0 / 64));
+				double w = nodes.get(i).w / (wide == Wide.DRAWN ? Math.min(sx[i], 1) : sx[i]);
+				int at = wide == Wide.UNSCALED && sx[i] > 1 ? Math.min(size, (int) Math.floor(18 / sx[i] + 1e-9)) : size;
+				all &= fit1(nodes.get(i), at, w, base[i] * (1 + k * 3.0 / 64));
 			}
 			if (all) {
 				return k;
@@ -651,19 +670,39 @@ public class SmartArtTextFitTest {
 		return -1;
 	}
 
-	/**
-	 * Findings section 15's walk for a row whose text is in a hand-scaled node, from the test's own
-	 * primitives: {k, the walk's size, F*, k1} for the box {@code frame}; the nodes' drawn widths from
-	 * {@code nodes}, their hand scales {@code sx}, {@code sy}; {@code alikeAlong} the row scaled alike
-	 * along the run (no collapse).
-	 */
-	private static int[] scaledWalk(List<SmartArtLayout.Shape> nodes, double[] sx, double[] sy, double frame, boolean alikeAlong) {
-		return scaledWalk(nodes, sx, sy, frame, alikeAlong, false);
+	/** Where the walk's step is kept rather than redone: Word's, or the readings the data refute (findings section 16). */
+	private enum Keep {
+		/** where the drawn box at the step holds 18 x custScaleX */
+		SCALED,
+		/** in a row scaled alike along (custScaleX equal and below 1, custScaleY equal: 47a91fffc) */
+		ALIKE_ALONG,
+		/** in a row scaled the same both ways */
+		ISOTROPIC,
+		/** never */
+		NEVER
 	}
 
-	/** As above; {@code boxBound} bounds the size by the box in place of the fill (the reading the data refute). */
-	private static int[] scaledWalk(List<SmartArtLayout.Shape> nodes, double[] sx, double[] sy, double frame, boolean alikeAlong,
+	/**
+	 * Findings sections 15 and 16's walk for a row whose text is in a hand-scaled node, from the test's
+	 * own primitives: {k, the walk's size, F*, k1} for the box {@code frame}; the nodes' drawn widths
+	 * from {@code nodes}, their hand scales {@code sx}, {@code sy}.
+	 */
+	private static int[] scaledWalk(List<SmartArtLayout.Shape> nodes, double[] sx, double[] sy, double frame) {
+		return scaledWalk(nodes, sx, sy, frame, Keep.SCALED, false);
+	}
+
+	/**
+	 * As above; {@code keep} where the step is kept, {@code boxBound} bounds the size by the box in place
+	 * of the fill (the reading the data refute).
+	 */
+	private static int[] scaledWalk(List<SmartArtLayout.Shape> nodes, double[] sx, double[] sy, double frame, Keep keep,
 			boolean boxBound) {
+		return scaledWalk(nodes, sx, sy, frame, keep, boxBound, Wide.UNSCALED);
+	}
+
+	/** As above; {@code wide} how a node scaled wider is walked. */
+	private static int[] scaledWalk(List<SmartArtLayout.Shape> nodes, double[] sx, double[] sy, double frame, Keep keep,
+			boolean boxBound, Wide wide) {
 		int n = nodes.size();
 		double[] base = new double[n];
 		double[] drawn = new double[n];
@@ -688,7 +727,7 @@ public class SmartArtTextFitTest {
 			for (int i = 0; i < n; i++) {
 				inFill &= fit1(nodes.get(i), size, nodes.get(i).w, boxBound ? frame : sy[i] * frame / sy[0]);
 			}
-			int k = inFill ? unscaledSteps(nodes, sx, base, size) : -1;
+			int k = inFill ? unscaledSteps(nodes, sx, base, size, wide) : -1;
 			if (k >= 0) {
 				fStar = size;
 				k1 = k;
@@ -708,7 +747,24 @@ public class SmartArtTextFitTest {
 				}
 			}
 			walk = f1;
-			int k2 = f1 < 18 && !alikeAlong ? unscaledSteps(nodes, sx, base, f1) : -1;
+			boolean kept = keep != Keep.NEVER;
+			for (int i = 0; i < n; i++) {
+				switch (keep) {
+				case SCALED:
+					int scaled = (int) Math.floor(18 * sx[i] + 1e-9);
+					kept &= scaled < 18 && fit1(nodes.get(i), scaled, nodes.get(i).w, drawn[i] * (1 + k1 * 3.0 / 64));
+					break;
+				case ALIKE_ALONG:
+					kept &= sx[i] == sx[0] && sx[0] < 1 && sy[i] == sy[0];
+					break;
+				case ISOTROPIC:
+					kept &= sx[i] == sy[i] && sx[i] < 1;
+					break;
+				default:
+					break;
+				}
+			}
+			int k2 = f1 < 18 && !kept ? unscaledSteps(nodes, sx, base, f1, wide) : -1;
 			if (k2 >= 0) {
 				k = k2;
 			}
@@ -749,7 +805,7 @@ public class SmartArtTextFitTest {
 		for (double frame = base + 0.5; frame < 2.6 * base; frame += 1.5) {
 			List<SmartArtLayout.Shape> row = nodes(SmartArtLayout.layout(data, walkLayout(), 540, frame, MEASURE));
 			assertEquals(tall.get(0).w, row.get(0).w, 1e-6);
-			int[] want = scaledWalk(row, sx, sy, frame, false);
+			int[] want = scaledWalk(row, sx, sy, frame);
 			double h = Math.min(0.8 * base * (1 + want[0] * 3.0 / 64), frame);
 			for (SmartArtLayout.Shape s : row) {
 				assertEquals("frame " + frame, h, s.h, 1e-6);
@@ -784,12 +840,12 @@ public class SmartArtTextFitTest {
 		boolean byFill = false;
 		for (double frame = base + 0.5; frame < 2.6 * base; frame += 1.5) {
 			List<SmartArtLayout.Shape> row = nodes(SmartArtLayout.layout(data, walkLayout(), 432, frame, MEASURE));
-			int[] want = scaledWalk(row, sx, sy, frame, false);
+			int[] want = scaledWalk(row, sx, sy, frame);
 			double grown = base * (1 + want[0] * 3.0 / 64);
 			for (int i = 0; i < 3; i++) {
 				assertEquals("frame " + frame + ", node " + (i + 1), sy[i] * Math.min(grown, frame), row.get(i).h, 1e-6);
 			}
-			byFill |= want[0] != scaledWalk(row, sx, sy, frame, false, true)[0];
+			byFill |= want[0] != scaledWalk(row, sx, sy, frame, Keep.SCALED, true)[0];
 		}
 		assertTrue("a box where the fill, not the box, decides the step", byFill);
 		// the same text in node 1 at 50 %: the fill's reference is that node, its fill the box
@@ -799,8 +855,8 @@ public class SmartArtTextFitTest {
 		for (double frame = base + 0.5; frame < 2.6 * base; frame += 1.5) {
 			List<SmartArtLayout.Shape> second = nodes(SmartArtLayout.layout(data, walkLayout(), 432, frame, MEASURE));
 			List<SmartArtLayout.Shape> first = nodes(SmartArtLayout.layout(firstData, walkLayout(), 432, frame, MEASURE));
-			int k2 = scaledWalk(second, sx, sy, frame, false)[0];
-			int k1 = scaledWalk(first, sx, sy1, frame, false)[0];
+			int k2 = scaledWalk(second, sx, sy, frame)[0];
+			int k1 = scaledWalk(first, sx, sy1, frame)[0];
 			// node 1 drawn at its scale of the grown height (the fill only where that passes the box),
 			// the unscaled nodes held to the box
 			double g1 = base * (1 + k1 * 3.0 / 64);
@@ -812,34 +868,167 @@ public class SmartArtTextFitTest {
 	}
 
 	/**
-	 * rw6-05 to -09 and rw10-tall-12 to -22: a row scaled alike along the run as well (custScaleX and Y
-	 * 80 % on every node) keeps the first rule's step where the box holds 18; the same row scaled
-	 * across alone collapses (rw10-tall-09). Fitted: the probes don't tell "alike along" from
-	 * "isotropic".
+	 * rw13-alike (findings section 16): where the walk reaches 18, the step is kept where the drawn box
+	 * at it holds 18 times the hand scale along (in Word's round rw13-alike-01, X 0.8 Y 0.9; -06 and -07,
+	 * X = Y 0.9 and 0.7), else redone for what the drawn box holds (-02 and -03, X 0.8 Y 0.7 and 0.5;
+	 * every row with custScaleX 1). Neither "alike along" nor "isotropic". The fixture's label is not the
+	 * gallery's, so its rows keep or redo at other scales than Word's (here X 0.8 Y 0.7 keeps): it
+	 * separates the readings, it does not reproduce Word's steps.
 	 */
 	@Test
-	public void ruleWalkRowScaledAlikeAlongKeepsTheFirstRuleStep() throws Exception {
-		// rw6-05's geometry: 432 x 200, the nodes 108 wide drawn and 135 unscaled
+	public void ruleWalkCollapseIsKeptWhereTheDrawnBoxHoldsTheScaledSize() throws Exception {
+		// rw13-alike's frame, 432 x 200; the test's long label (the block list's nodes are wider than
+		// Basic Process's: the gallery's label reaches 18 with no step at most of these scales)
+		String[] texts = { "Alpha", LONG, "Gamma" };
 		double frame = 200;
-		CTDataModel both = scaledNodes(80000, 80000, "Alpha", LONG, "Gamma");
-		List<SmartArtLayout.Shape> row = nodes(SmartArtLayout.layout(both, walkLayout(), 432, frame, MEASURE));
-		double[] sx = { 0.8, 0.8, 0.8 };
-		double[] sy = { 0.8, 0.8, 0.8 };
-		int[] kept = scaledWalk(row, sx, sy, frame, true);
-		int[] collapsing = scaledWalk(row, sx, sy, frame, false);
-		assertEquals("the box holds 18", 18, kept[2]);
-		assertTrue("the fixture separates the readings: " + kept[0] + " vs " + collapsing[0], kept[0] != collapsing[0]);
-		double base = 0.6 * row.get(0).w / 0.8;
-		for (SmartArtLayout.Shape s : row) {
-			assertEquals(Math.min(0.8 * base * (1 + kept[0] * 3.0 / 64), frame), s.h, 1e-6);
+		boolean kept = false;
+		boolean redone = false;
+		boolean notAlike = false;
+		boolean notIsotropic = false;
+		double[][] rows = { { 0.8, 0.9, 0.9, 0.9 }, { 0.8, 0.8, 0.8, 0.8 }, { 0.8, 0.7, 0.7, 0.7 }, { 0.8, 0.5, 0.5, 0.5 },
+				{ 0.9, 0.9, 0.9, 0.9 }, { 0.7, 0.7, 0.7, 0.7 }, { 0.8, 0.9, 0.7, 0.5 }, { 1, 0.8, 0.8, 0.8 } };
+		for (double[] r : rows) {
+			double[] sx = { r[0], r[0], r[0] };
+			double[] sy = { r[1], r[2], r[3] };
+			String[] attrs = new String[3];
+			for (int i = 0; i < 3; i++) {
+				attrs[i] = "custScaleX=\"" + Math.round(sx[i] * 100000) + "\" custScaleY=\"" + Math.round(sy[i] * 100000) + "\"";
+			}
+			List<SmartArtLayout.Shape> row = nodes(SmartArtLayout.layout(handScaled(texts, attrs), walkLayout(), 432, frame, MEASURE));
+			String at = "X " + r[0] + " Y " + r[1] + "/" + r[2] + "/" + r[3];
+			int[] want = scaledWalk(row, sx, sy, frame);
+			assertEquals(at, 18, want[2]);
+			for (int i = 0; i < 3; i++) {
+				double base = 0.6 * row.get(i).w / sx[i];
+				assertEquals(at + ", node " + (i + 1), Math.min(sy[i] * base * (1 + want[0] * 3.0 / 64), frame), row.get(i).h, 1e-6);
+			}
+			boolean keeps = want[0] == want[3];
+			kept |= keeps;
+			redone |= !keeps;
+			notAlike |= want[0] != scaledWalk(row, sx, sy, frame, Keep.ALIKE_ALONG, false)[0];
+			notIsotropic |= want[0] != scaledWalk(row, sx, sy, frame, Keep.ISOTROPIC, false)[0];
 		}
-		// scaled across only: the collapse
-		List<SmartArtLayout.Shape> across = nodes(SmartArtLayout.layout(scaledNodes(100000, 80000, "Alpha", LONG, "Gamma"),
-				walkLayout(), 432, frame, MEASURE));
-		int[] want = scaledWalk(across, new double[] { 1, 1, 1 }, sy, frame, false);
-		assertEquals(18, want[2]);
-		assertTrue("collapsed", want[0] < want[3]);
-		assertEquals(Math.min(0.8 * 0.6 * across.get(0).w * (1 + want[0] * 3.0 / 64), frame), across.get(1).h, 1e-6);
+		assertTrue("a row whose step is kept", kept);
+		assertTrue("a row whose walk is redone", redone);
+		assertTrue("a row where \"alike along\" gives another step", notAlike);
+		assertTrue("a row where \"isotropic\" gives another step", notIsotropic);
+	}
+
+	/**
+	 * rw14-wide-25 to -27 (findings section 16): every node scaled wider (custScaleX 120 %) and shorter,
+	 * at 432 x 200: the walk is in the unscaled geometry, the width before custScaleX, at most 18 / 1.2
+	 * = 15 pt: 15 pt's step at every custScaleY where the drawn box there holds 15 (with Word's measure
+	 * all three of rw14's; with this test's, 95 and 90 %).
+	 */
+	@Test
+	public void ruleWalkNodeScaledWiderWalksAtTheUnscaledWidth() throws Exception {
+		// the test's long label (the block list's nodes are wider than Basic Process's)
+		String mid = LONG;
+		double frame = 200;
+		double[] sx = { 1.2, 1.2, 1.2 };
+		boolean notDrawn = false;
+		boolean notUncapped = false;
+		for (int y = 99; y >= 80; y--) {
+			List<SmartArtLayout.Shape> row = nodes(SmartArtLayout.layout(scaledNodes(120000, y * 1000, "Alpha", mid, "Gamma"),
+					walkLayout(), 432, frame, MEASURE));
+			double[] sy = { y / 100.0, y / 100.0, y / 100.0 };
+			double base = 0.6 * row.get(0).w / 1.2;
+			double[] bases = { base, base, base };
+			int[] want = scaledWalk(row, sx, sy, frame);
+			for (SmartArtLayout.Shape s : row) {
+				assertEquals("custScaleY " + y + "%", Math.min(sy[0] * base * (1 + want[0] * 3.0 / 64), frame), s.h, 1e-6);
+			}
+			if (y == 95 || y == 90) {
+				assertEquals("custScaleY " + y + "%: the walk reaches 18", 18, want[2]);
+				assertEquals("custScaleY " + y + "%: 15 pt's step at the unscaled width",
+						unscaledSteps(row, sx, bases, 15, Wide.UNSCALED_UNCAPPED), want[0]);
+				assertEquals("custScaleY " + y + "%: kept", want[3], want[0]);
+			}
+			notDrawn |= want[0] != scaledWalk(row, sx, sy, frame, Keep.SCALED, false, Wide.DRAWN)[0];
+			notUncapped |= want[0] != scaledWalk(row, sx, sy, frame, Keep.SCALED, false, Wide.UNSCALED_UNCAPPED)[0];
+		}
+		assertTrue("a custScaleY where the drawn width gives another step", notDrawn);
+		assertTrue("a custScaleY where the size itself at the unscaled width gives another step", notUncapped);
+	}
+
+	/**
+	 * rw2-scaley-16 to -18 = rw14-wide-28 to -30 (findings section 16, one deck, fitted): every node
+	 * scaled wider and shorter, the text's fit in the drawn box ungrown 18 exactly: the row is drawn at
+	 * the unscaled height, custScaleY not applied, the text 18. Where 18 needs more, custScaleY applied;
+	 * where the text fits above 18 (unmeasured), as drawn; not where the nodes are unscaled along or
+	 * scaled taller, nor where only one node is scaled.
+	 */
+	@Test
+	public void ruleWalkRowScaledWiderDrawsTheUnscaledHeight() throws Exception {
+		String mid = LONG;
+		boolean unscaled = false;
+		boolean walked = false;
+		for (int y = 99; y >= 70; y--) {
+			List<SmartArtLayout.Shape> row = nodes(SmartArtLayout.layout(scaledNodes(120000, y * 1000, "Alpha", mid, "Gamma"),
+					walkLayout(), 650, 400, MEASURE));
+			double u = 0.6 * row.get(0).w / 1.2;
+			boolean holds = true;
+			boolean above = true;
+			for (SmartArtLayout.Shape s : row) {
+				holds &= fit1(s, 18, s.w, u * y / 100.0);
+				above &= fit1(s, 19, s.w, u * y / 100.0);
+			}
+			for (SmartArtLayout.Shape s : row) {
+				if (holds && !above) {
+					assertEquals("custScaleY " + y + "%: the unscaled height", u, s.h, 1e-6);
+					assertEquals("custScaleY " + y + "%: the first rule's size", 18, (int) s.fontPt);
+				} else if (holds) {
+					assertEquals("custScaleY " + y + "%: a fit above 18, as drawn", u * y / 100.0, s.h, 1e-6);
+				} else {
+					assertTrue("custScaleY " + y + "%: not the unscaled height", Math.abs(s.h - u) > 1e-3);
+				}
+			}
+			unscaled |= holds && !above;
+			walked |= !holds;
+		}
+		assertTrue("a custScaleY where 18 holds ungrown", unscaled);
+		assertTrue("a custScaleY where it doesn't", walked);
+		// short labels, fitting far above 18 (unmeasured): drawn as they are, the text their fit
+		List<SmartArtLayout.Shape> large = nodes(SmartArtLayout.layout(scaledNodes(120000, 90000, "Alpha", "Beta", "Gamma"),
+				walkLayout(), 650, 400, MEASURE));
+		for (SmartArtLayout.Shape s : large) {
+			assertEquals(0.9 * 0.6 * s.w / 1.2, s.h, 1e-6);
+			assertTrue("the fit, above 18: " + s.fontPt, s.fontPt > 18);
+		}
+		// scaled wider and taller, the fit 18 exactly: the drawn height
+		boolean tallerAt18 = false;
+		for (String label : new String[] { LONG, LONGER }) {
+			for (int y = 101; y <= 150; y++) {
+				List<SmartArtLayout.Shape> taller = nodes(SmartArtLayout.layout(scaledNodes(120000, y * 1000, "Alpha", label, "Gamma"),
+						walkLayout(), 650, 400, MEASURE));
+				double u = 0.6 * taller.get(0).w / 1.2;
+				boolean at18 = true;
+				boolean at19 = true;
+				for (SmartArtLayout.Shape s : taller) {
+					at18 &= fit1(s, 18, s.w, u * y / 100.0);
+					at19 &= fit1(s, 19, s.w, u * y / 100.0);
+				}
+				if (at18 && !at19) {
+					tallerAt18 = true;
+					for (SmartArtLayout.Shape s : taller) {
+						assertEquals("custScaleY " + y + "%: the drawn height", u * y / 100.0, s.h, 1e-6);
+					}
+				}
+			}
+		}
+		assertTrue("a row scaled wider and taller whose fit is 18", tallerAt18);
+		// custScaleX 1: the drawn height
+		List<SmartArtLayout.Shape> along = nodes(SmartArtLayout.layout(scaledNodes(100000, 90000, "Alpha", mid, "Gamma"),
+				walkLayout(), 650, 400, MEASURE));
+		for (SmartArtLayout.Shape s : along) {
+			assertEquals(0.9 * 0.6 * s.w, s.h, 1e-6);
+		}
+		// node 1 alone scaled wider: its own height scaled, the others unscaled
+		List<SmartArtLayout.Shape> one = nodes(SmartArtLayout.layout(handScaled(new String[] { "Alpha", mid, "Gamma" },
+				"custScaleX=\"120000\" custScaleY=\"90000\""), walkLayout(), 650, 400, MEASURE));
+		double u1 = 0.6 * one.get(1).w;
+		assertEquals(0.9 * u1, one.get(0).h, 1e-6);
+		assertEquals(u1, one.get(1).h, 1e-6);
 	}
 
 	/** Every node of the block list hand-scaled (thousandths of a percent). */

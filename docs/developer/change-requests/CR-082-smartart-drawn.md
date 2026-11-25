@@ -483,6 +483,12 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       where it reaches 18 Word redoes the walk for what the drawn box holds. The 32nd step is taken. Every Basic
       Process diagram of Word's rounds is now exact in geometry but 8 with a node scaled wider; 35 better, 0 worse.
       The survey's two (custom-sized text) and nodes scaled wider are left open.
+      Then the collapse's exception and nodes scaled wider (Jason: "R13/R14"; round cr082-rulewalk4, phase 5 findings
+      §16; the rule found by a Fable subagent): the first walk's step is kept where the drawn box at it holds 18 times
+      the hand scale along. A node scaled wider walks at its unscaled width, at 18 over its scale, and a row of them
+      whose ungrown fit is 18 exactly is drawn at the unscaled height. The round goes from 34 to 42 of 42 exact; 12 better,
+      0 worse. Word's font in a node scaled wider, a point below the fit, is not a wrap width or an allowance; left
+      open with the 4 diagrams still off (all custScaleX 120 %).
 - **Phase 6, the gap report** (D9).
   - Every SmartArt in the probes, the gallery and a load-survey sample (through the portfolio) is rendered. Each one not
     drawn as its cache or as Word draws it is listed with its reason, for example: an algorithm not implemented, a
