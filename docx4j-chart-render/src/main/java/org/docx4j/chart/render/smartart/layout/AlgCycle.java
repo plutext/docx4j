@@ -62,7 +62,7 @@ final class AlgCycle {
 	private static List<List<LayoutNode>> groupContentChildren(LayoutNode node) {
 		Map<Point, List<LayoutNode>> byPoint = new LinkedHashMap<>();
 		for (LayoutNode c : node.children) {
-			if (!c.point.isContent()) {
+			if (!c.point.isContent() || isSpacer(c)) {
 				continue;
 			}
 			byPoint.computeIfAbsent(c.point, k -> new ArrayList<>()).add(c);
@@ -71,10 +71,21 @@ final class AlgCycle {
 	}
 
 	/**
-	 * The ring's stated sibSp or sp, as a fraction of an item's width: the constraint's fact (its
-	 * reference, an item's w, has by then been set to the node's), or a val under 1.
+	 * A spacer: a child drawing nothing (alg sp, no shape) laid out for a content point beside the point's own shape
+	 * (Text Cycle's dummy, Block Cycle's spNode). It takes a position on the ring of its own (CR-082 phase 8, findings
+	 * 10.1): Text Cycle's three nodes sit 60, 180 and 300 degrees from 12 o'clock, each a dummy's step after a dummy.
 	 */
-	private static double gapRatio(LayoutNode node) {
+	static boolean isSpacer(LayoutNode c) {
+		return "sp".equals(c.algType()) && (c.shape == null || c.shape.type == null) && c.point.isContent();
+	}
+
+	/**
+	 * The ring's stated sibSp or sp, as a fraction of an item's width: the constraint's fact (its
+	 * reference, an item's w, has by then been set to the node's), or a literal (millimetres) over the item's width as
+	 * the constraints state it before the fit (Continuous Cycle's sibSp 15 over its node's 650 pt: the ring and the
+	 * items then scale together, the gap with them; CR-082 phase 8, findings 10.2).
+	 */
+	private static double gapRatio(LayoutNode node, double refW) {
 		for (Constraint c : node.constraints) {
 			if (!"self".equals(c.rel) || (!"sibSp".equals(c.type) && !"sp".equals(c.type))) {
 				continue;
@@ -83,6 +94,9 @@ final class AlgCycle {
 				return Math.max(0, c.fact);
 			}
 			if (c.hasVal) {
+				if (refW > 0) {
+					return Math.max(0, c.val * Constraints.POINTS_PER_MM / refW);
+				}
 				return c.val < 1 ? Math.max(0, c.val) : DEFAULT_GAP_RATIO;
 			}
 		}
@@ -294,6 +308,7 @@ final class AlgCycle {
 		placeCentred(hub, offsetX, offsetY, hubW * item, hubH * item);
 		handEdits(node, box, hub, groups, offsetX, offsetY, r * scale, step);
 		node.ring = new double[] { offsetX, offsetY, r * scale };
+		node.values.put("diam", 2 * r * scale);
 		placeTransitions(node, offsetX, offsetY, itemW * item, itemH * item);
 	}
 
@@ -326,10 +341,14 @@ final class AlgCycle {
 			return;
 		}
 		double hOverW = Math.max(0.01, aspect(groups.get(0)));
-		double gap = gapRatio(node);
+		Double refW0 = groups.get(0).get(0).values.get("w");
+		double gap = gapRatio(node, refW0 == null ? 0 : refW0);
 		double stAng = param(node, "stAng", 0);
 		double spanAng = param(node, "spanAng", 360);
 		boolean rotPath = "alongPath".equals(node.alg.param("rotPath"));
+		if (hub == null && n > 1 && arrangeWithSpacers(node, box, groups, gap, stAng, spanAng, rotPath)) {
+			return;
+		}
 
 		// Radial List's one spoke round its sized hub is a ring of one (round cr082-radiallist: the
 		// spoke at stAng, the radius its measured ratio); other layouts' one spoke is unmeasured
@@ -405,7 +424,162 @@ final class AlgCycle {
 		}
 		handEdits(node, box, hub, groups, -minX * scale + offsetX, -minY * scale + offsetY, r0 * scale, step);
 		node.ring = new double[] { -minX * scale + offsetX, -minY * scale + offsetY, r0 * scale };
+		node.values.put("diam", 2 * r0 * scale);
 		placeTransitions(node, cx0, cy0, itemW, itemH);
+	}
+
+	/**
+	 * A ring with spacers among its items (CR-082 phase 8, findings 10.1, 10.2): every child, a content point's shapes
+	 * as one item and each spacer as one, takes a position in document order, spanAng over the count apart. The
+	 * radius, in the content item's width: the chord between consecutive content items (1 + the gap, as the plain
+	 * ring's), raised where a spacer and its neighbour, slid along the chord between their positions, would be nearer
+	 * than sibSp: the chord between them is the distance at which their boxes touch along that line plus sibSp
+	 * (Text Cycle: (1 + 0.42) / 2 / cos 30 + 0.15 = 0.9698 of the node, measured 0.9687 to 0.9706; Block Cycle:
+	 * (1 + 0.24) / 2 / cos 30 + 0.15 = 0.8659, measured 0.8655 to 0.8669; the gallery's PowerPoint caches and Word's
+	 * s82-4be82b195d-01). The whole is fitted to the box by one scale, the slack centred, the content items on Word's
+	 * bisection grid of their width and the ring at the exact fit, as the plain ring. Measured with three content
+	 * items only; Word's Block Cycle of twelve (s82-20533ce8a4-01) sits 5 % inside this rule's ring: unmeasured.
+	 */
+	private static boolean arrangeWithSpacers(LayoutNode node, Box box, List<List<LayoutNode>> groups, double gap,
+			double stAng, double spanAng, boolean rotPath) {
+		List<List<LayoutNode>> slots = new ArrayList<>();
+		List<Boolean> spacer = new ArrayList<>();
+		for (LayoutNode c : node.children) {
+			if (!c.point.isContent()) {
+				continue;
+			}
+			if (isSpacer(c)) {
+				List<LayoutNode> one = new ArrayList<>();
+				one.add(c);
+				slots.add(one);
+				spacer.add(true);
+				continue;
+			}
+			for (List<LayoutNode> g : groups) {
+				if (g.contains(c) && !slots.contains(g)) {
+					slots.add(g);
+					spacer.add(false);
+				}
+			}
+		}
+		if (!spacer.contains(true)) {
+			return false;
+		}
+		Double unitV = groups.get(0).get(0).values.get("w");
+		if (unitV == null || !(unitV > 0)) {
+			return false;
+		}
+		double unit = unitV;
+		int count = slots.size();
+		double[] w = new double[count], h = new double[count];
+		for (int i = 0; i < count; i++) {
+			LayoutNode first = slots.get(i).get(0);
+			double wi = value(first, "w") / unit;
+			w[i] = wi > 0 ? wi : 1;
+			h[i] = w[i] * Math.max(0.01, aspect(slots.get(i)));
+		}
+		boolean full = Math.abs(spanAng) >= 360;
+		double step = full ? spanAng / count : spanAng / (count - 1);
+		double[] theta = new double[count];
+		for (int i = 0; i < count; i++) {
+			theta[i] = stAng + i * step - 90;
+		}
+		double r0 = 0;
+		int pairs = full ? count : count - 1;
+		// the plain chord between consecutive content items
+		int previous = -1, firstContent = -1;
+		for (int i = 0; i < count; i++) {
+			if (spacer.get(i)) {
+				continue;
+			}
+			if (previous >= 0) {
+				r0 = Math.max(r0, chordRadius((w[previous] + w[i]) / 2 + gap, (i - previous) * step));
+			} else {
+				firstContent = i;
+			}
+			previous = i;
+		}
+		if (full && previous >= 0 && firstContent >= 0 && previous != firstContent) {
+			r0 = Math.max(r0, chordRadius((w[previous] + w[firstContent]) / 2 + gap, (count - previous + firstContent) * step));
+		}
+		// a spacer and its neighbour slid apart along the chord between their positions
+		for (int i = 0; i < pairs; i++) {
+			int j = (i + 1) % count;
+			if (!spacer.get(i) && !spacer.get(j)) {
+				continue;
+			}
+			double phi = Math.toRadians(theta[i] + step / 2 + 90);
+			double x = (w[i] + w[j]) / 2, y = (h[i] + h[j]) / 2;
+			double cos = Math.abs(Math.cos(phi)), sin = Math.abs(Math.sin(phi));
+			double touch = Math.min(cos > 1e-9 ? x / cos : Double.POSITIVE_INFINITY, sin > 1e-9 ? y / sin : Double.POSITIVE_INFINITY);
+			r0 = Math.max(r0, chordRadius(touch + gap, step));
+		}
+		if (!(r0 > 0)) {
+			return false;
+		}
+		double[] xs = new double[count], ys = new double[count];
+		// the drawing fitted: the items, and a circular arrow's box out to its head (Text Cycle: the ring plus
+		// 0.65 of the arrow's h, a shade past its dummy's edge, which puts the node on the grid step Word's is on)
+		double reach = r0 + curvedArrowReach(node) / unit;
+		double minX = -reach, maxX = reach, minY = -reach, maxY = reach;
+		for (int i = 0; i < count; i++) {
+			double a = Math.toRadians(theta[i]);
+			xs[i] = r0 * Math.cos(a);
+			ys[i] = r0 * Math.sin(a);
+			minX = Math.min(minX, xs[i] - w[i] / 2);
+			maxX = Math.max(maxX, xs[i] + w[i] / 2);
+			minY = Math.min(minY, ys[i] - h[i] / 2);
+			maxY = Math.max(maxY, ys[i] + h[i] / 2);
+		}
+		double boundW = Math.max(1e-6, maxX - minX), boundH = Math.max(1e-6, maxY - minY);
+		double scale = Math.min(box.w / boundW, box.h / boundH);
+		double itemScale = scale < unit ? AlgLinear.gridScale(scale / unit) * unit : scale;
+		double cx = box.x + (box.w - boundW * scale) / 2 - minX * scale;
+		double cy = box.y + (box.h - boundH * scale) / 2 - minY * scale;
+		for (int i = 0; i < count; i++) {
+			placeCentred(slots.get(i), cx + xs[i] * scale, cy + ys[i] * scale, w[i] * itemScale, h[i] * itemScale);
+			if (rotPath) {
+				rotate(slots.get(i), stAng + i * step);
+			}
+		}
+		handEdits(node, box, null, groups, cx, cy, r0 * scale, step * count / groups.size());
+		node.ring = new double[] { cx, cy, r0 * scale };
+		node.values.put("diam", 2 * r0 * scale);
+		placeTransitions(node, cx, cy, w[firstContent < 0 ? 0 : firstContent] * itemScale, h[firstContent < 0 ? 0 : firstContent] * itemScale);
+		return true;
+	}
+
+	/**
+	 * How far past the ring a 2D curved transition's circular arrow reaches, unscaled: half its stem and head
+	 * (stemThick else 0.6 h, hArH else h, less half the stem: {@link AlgConnector}'s box); 0 where there is none or it
+	 * is a 1D line on the ring (Block Cycle).
+	 */
+	private static double curvedArrowReach(LayoutNode node) {
+		double reach = 0;
+		for (LayoutNode c : node.children) {
+			String rout = c.alg.param("connRout");
+			if (!isTransition(c) || !"conn".equals(c.algType()) || !("curve".equals(rout) || "longCurve".equals(rout))
+					|| "1D".equals(c.alg.param("dim"))) {
+				continue;
+			}
+			// its own h (0.65 of its w, Text Cycle) is not evaluated until it is laid out: as an arranging algorithm
+			// reads a child's size
+			double h = LayoutDriver.preferredSize(c, value(c, "w"), value(c, "h"))[1];
+			double th = value(c, "stemThick") > 0 ? value(c, "stemThick") : AlgConnector.DEFAULT_STEM * h;
+			double head = value(c, "hArH") > 0 ? value(c, "hArH") : h;
+			reach = Math.max(reach, (th + head - th / 2) / 2);
+		}
+		return reach;
+	}
+
+	/** The radius at which a chord subtends {@code degrees} (under 180), or 0. */
+	private static double chordRadius(double chord, double degrees) {
+		double d = Math.abs(degrees) % 360;
+		if (d > 180) {
+			d = 360 - d;
+		}
+		double sinHalf = Math.sin(Math.toRadians(d) / 2);
+		return sinHalf > 1e-6 ? chord / (2 * sinHalf) : 0;
 	}
 
 	/**

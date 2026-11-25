@@ -133,6 +133,14 @@ final class LayoutNode {
 	/** A curved connector drawn as a blockArc: {adj1, adj2 in degrees, adj3 a fraction}; else null. */
 	double[] arc;
 	/**
+	 * A curved connector routed on a circle (CR-082 phase 8, findings 10): the preset it is cached as, circularArrow
+	 * (clockwise) or leftCircularArrow, its adjustments in {@link #adjustments}; or custGeom for a 1D line, whose arc
+	 * is {@link #curveArc}. Null for other nodes.
+	 */
+	String curvePreset;
+	/** A 1D curved connector's arcTo, from its box's top left: {start x, start y, radius, stAng, swAng (degrees)}. */
+	double[] curveArc;
+	/**
 	 * The preset's adjustments the algorithm gives this node, by the layout's idx (1 is the preset's first), as
 	 * fractions: a pyramid band's slope (pyra); null where the layout's own stand.
 	 */

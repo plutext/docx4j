@@ -352,9 +352,9 @@ public final class SmartArtDrawing {
 		sp.setNvSpPr(nv);
 		CTShapeProperties spPr = new CTShapeProperties();
 		spPr.setXfrm(xfrm(s.x, s.y, s.w, s.h, s.rot));
-		boolean line = s.path != null;
+		boolean line = s.path != null || s.arc != null;
 		if (line) {
-			spPr.setCustGeom(path(s));
+			spPr.setCustGeom(s.arc != null ? arc(s) : path(s));
 		} else {
 			org.docx4j.dml.CTPresetGeometry2D g = SmartArtLayout.presetGeometry(s.node, s.preset);
 			if (g != null && g.getAvLst() == null) {
@@ -377,6 +377,46 @@ public final class SmartArtDrawing {
 	private static String modelId(Shape s) {
 		String key = s.layoutNode + "|" + (s.node.point == null ? "" : s.node.point.id) + "|" + s.order;
 		return "{" + UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString().toUpperCase() + "}";
+	}
+
+	/**
+	 * A 1D curved connector as Word caches it (Block Cycle): a custGeom of one path, a moveTo and an arcTo of the
+	 * circle's radius, angles in 60,000ths of a degree (CR-082 phase 8, findings 10.6).
+	 */
+	private static org.docx4j.dml.CTCustomGeometry2D arc(Shape s) {
+		org.docx4j.dml.CTCustomGeometry2D g = emptyGeometry();
+		org.docx4j.dml.CTPath2DList lst = new org.docx4j.dml.CTPath2DList();
+		org.docx4j.dml.CTPath2D p = new org.docx4j.dml.CTPath2D();
+		org.docx4j.dml.CTAdjPoint2D pt = new org.docx4j.dml.CTAdjPoint2D();
+		pt.setX(Long.toString(emu(s.arc[0])));
+		pt.setY(Long.toString(emu(s.arc[1])));
+		org.docx4j.dml.CTPath2DMoveTo m = new org.docx4j.dml.CTPath2DMoveTo();
+		m.setPt(pt);
+		p.getCloseOrMoveToOrLnTo().add(m);
+		org.docx4j.dml.CTPath2DArcTo a = new org.docx4j.dml.CTPath2DArcTo();
+		a.setWR(Long.toString(emu(s.arc[2])));
+		a.setHR(Long.toString(emu(s.arc[2])));
+		a.setStAng(Long.toString(Math.round(s.arc[3] * 60000)));
+		a.setSwAng(Long.toString(Math.round(s.arc[4] * 60000)));
+		p.getCloseOrMoveToOrLnTo().add(a);
+		lst.getPath().add(p);
+		g.setPathLst(lst);
+		return g;
+	}
+
+	private static org.docx4j.dml.CTCustomGeometry2D emptyGeometry() {
+		org.docx4j.dml.CTCustomGeometry2D g = new org.docx4j.dml.CTCustomGeometry2D();
+		g.setAvLst(new org.docx4j.dml.CTGeomGuideList());
+		g.setGdLst(new org.docx4j.dml.CTGeomGuideList());
+		g.setAhLst(new org.docx4j.dml.CTAdjustHandleList());
+		g.setCxnLst(new org.docx4j.dml.CTConnectionSiteList());
+		org.docx4j.dml.CTGeomRect rect = new org.docx4j.dml.CTGeomRect();
+		rect.setL("0");
+		rect.setT("0");
+		rect.setR("0");
+		rect.setB("0");
+		g.setRect(rect);
+		return g;
 	}
 
 	/** A connector's line as Word caches it: a custGeom of one path, in EMU from its box. */

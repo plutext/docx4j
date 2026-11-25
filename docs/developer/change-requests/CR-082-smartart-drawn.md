@@ -571,6 +571,15 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     attribute on any point's prSet; one with a hand edit drawn as its text, as before. The tier: Basic Process, Vertical
     Process, Basic Cycle. The Labeled Hierarchies are not in it (their misses are unedited). The survey: 2 more diagrams
     laid out (exact and 0.9 pt), the 5 hand-edited ones a list as before. Next: the cycles' connectors.
+  - **Fifth step done 2026-11-26** (the connectors in a cycle, findings §10; analysed and ported by a Fable subagent):
+    a spacer takes a ring position of its own, the ring's radius from a spacer and its neighbour slid apart, a literal
+    sibSp over the item's stated width, a curved connector an arc of the circle its diam states through its two ends
+    (pads along the arc, radial ends where the ring crosses the boxes), the circularArrow's box and adjustments, a 1D
+    arc a custGeom arcTo, the ends found by name under the source's point. Gallery 101 to 103 exact, 128 to 138 within
+    1 pt; survey 94 to 97; no instance worse in any set. The list 89 to 95 (Text, Continuous, Block, Nondirectional and
+    Segmented Cycle; Vertical Equation). Open: the ring at other counts and reversed (Word's round cr082-cyc, built),
+    Gear's site rects, Multidirectional Cycle, Alternating Flow; whether layouts with no hand-edited instance measured
+    take the second tier (the survey's 4 hand-edited cycles on the six are off).
 
 ## 7. Risks
 

@@ -87,6 +87,75 @@ final class AlgConnector {
 		return found[0] != null ? found[0] : found[1];
 	}
 
+	/** {@link #find} by name only: null where no node of the name is laid out for the point. */
+	private static LayoutNode findNamed(LayoutNode scope, Point point, String name, LayoutNode skip) {
+		if (point == null || name == null) {
+			return null;
+		}
+		LayoutNode[] found = new LayoutNode[2];
+		visit(scope, point, name, skip, found);
+		return found[0] != null ? found[0] : namedWithin(scope, point, name, skip);
+	}
+
+	/**
+	 * The connector's two ends: each the node its srcNode or dstNode names laid out for its point; where the other
+	 * end's point has none of the name, the one laid out for this end's point, unless that is this end itself
+	 * (Segmented Cycle's arrow from dummy1a to dummy1b, Gear's from gear1srcNode to gear1dstNode: both laid out for
+	 * the source's point; Circular Bending Process's last arrow, dstNode shape, from the last item's shape to the
+	 * first item, which has none: its visible shape, as before; CR-082 phase 8, findings 10.4); else the point's
+	 * visible shape.
+	 */
+	private static LayoutNode[] ends(LayoutNode root, LayoutNode node, Point[] ends) {
+		String srcName = node.alg.param("srcNode"), dstName = node.alg.param("dstNode");
+		LayoutNode src = findNamed(root, ends[0], srcName, node);
+		LayoutNode dst = findNamed(root, ends[1], dstName, node);
+		// the destination only: a source of the name is not sought under the destination's point (an assistant's
+		// rootConnector, of the name an Organization Chart's connector gives its source, would stand in for the
+		// manager's, which has none: rounds oc, oc2 draw from the manager's visible shape)
+		if (dst == null && dstName != null) {
+			LayoutNode other = findNamed(root, ends[0], dstName, node);
+			if (other != null && other != src) {
+				dst = other;
+			}
+		}
+		// a name laid out for no content point at all (Segmented Cycle's dummy1a and dummy1b, the diagram's own
+		// children beside its wedges; Vertical Equation's vNodes and lastNode, its arrow's own point the diagram's):
+		// that node
+		if (src == null) {
+			src = ownNamed(root, srcName, node);
+		}
+		if (dst == null) {
+			dst = ownNamed(root, dstName, node);
+		}
+		if (src == null) {
+			src = find(root, ends[0], srcName, node);
+		}
+		if (dst == null) {
+			dst = find(root, ends[1], dstName, node);
+		}
+		return new LayoutNode[] { src, dst };
+	}
+
+	/** The first node of the name laid out for a point that is not content, or null where any of the name is. */
+	private static LayoutNode ownNamed(LayoutNode root, String name, LayoutNode skip) {
+		if (name == null) {
+			return null;
+		}
+		LayoutNode own = null;
+		for (LayoutNode n : root.flatten()) {
+			if (n == skip || !n.name.equals(name) || "conn".equals(n.algType())) {
+				continue;
+			}
+			if (n.point != null && n.point.isContent()) {
+				return null;
+			}
+			if (own == null && n.box != null) {
+				own = n;
+			}
+		}
+		return own;
+	}
+
 	/**
 	 * The first node of that name, with a box, under the first node laid out for the point (pre-order), the point's own
 	 * or a transition's, not another content point's (an organization chart's child, whose own boxes bear the name)
@@ -145,10 +214,13 @@ final class AlgConnector {
 		}
 		Point[] ends = endpoints(node.point);
 		LayoutNode root = node.root();
-		LayoutNode src = find(root, ends[0], node.alg.param("srcNode"), node);
-		LayoutNode dst = find(root, ends[1], node.alg.param("dstNode"), node);
+		LayoutNode[] joined = ends(root, node, ends);
+		LayoutNode src = joined[0];
+		LayoutNode dst = joined[1];
 		Box srcExtent = src == null ? null : extent(src, dst);
-		if (src != null && dst != null && "curve".equals(node.alg.param("connRout")) && ringArc(node, src, dst)) {
+		if (src != null && dst != null && curved(node, src, dst)) {
+			// an arc of the circle its diam states, through its two ends (findings 10)
+		} else if (src != null && dst != null && "curve".equals(node.alg.param("connRout")) && ringArc(node, src, dst)) {
 			// drawn as an arc of the ring the two items lie on
 		} else if (src != null && dst != null && "1D".equals(node.alg.param("dim")) && srcExtent != null) {
 			// a 1D line between hierarchy nodes; elsewhere (cycles, snakes) not yet measured
@@ -451,6 +523,203 @@ final class AlgConnector {
 	}
 
 	/**
+	 * A curved connector with a diameter (connRout curve or longCurve, its ends stated and not ctr; CR-082 phase 8,
+	 * findings 10.3 to 10.6): an arc of the circle of radius |diam| / 2 through its begin and end points, the centre on
+	 * the right of the chord from begin to end for a positive diam, on the left for a negative, run clockwise for curve
+	 * with a positive diam or longCurve with a negative, else counter-clockwise (Segmented Cycle, Gear, Continuous
+	 * Cycle's long way round). begPts and endPts radial are where the ring the items lie on leaves the source's box and
+	 * enters the destination's, in the direction run (Text Cycle, Block Cycle). connDist is the chord between the two
+	 * points; begPad and endPad are taken along the arc. A 2D one is cached as a circularArrow (leftCircularArrow run
+	 * counter-clockwise) in a square of |diam| + hArH + stemThick / 2 (hArH else h; stemThick else 0.6 h) on the
+	 * circle's centre: adj1 the stem, adj5 the head's half width (hArH - stemThick / 2) over the side, adj4 where the
+	 * body starts, adj2 the head's length (wArH, else h / 2) as an angle at the circle's radius, adj3 the tip less it
+	 * (plus it counter-clockwise). A 1D one (Block Cycle) is a custGeom arcTo in the circle's own square. The diam and
+	 * the arrow's dimensions are read again off the parent's constraints once the ring is placed (a cycle publishes its
+	 * diameter as diam), then the node's own off connDist and its user variables.
+	 */
+	private static boolean curved(LayoutNode node, LayoutNode src, LayoutNode dst) {
+		String rout = node.alg.param("connRout");
+		boolean longWay = "longCurve".equals(rout);
+		if (!longWay && !"curve".equals(rout)) {
+			return false;
+		}
+		String begCode = node.alg.param("begPts"), endCode = node.alg.param("endPts");
+		if (begCode == null || endCode == null || "ctr".equals(begCode) || "ctr".equals(endCode) || "auto".equals(begCode)
+				|| "auto".equals(endCode)) {
+			return false;
+		}
+		LayoutNode cycle = src.parent;
+		while (cycle != null && cycle.ring == null) {
+			cycle = cycle.parent;
+		}
+		double[] ring = cycle != null && isDescendant(dst, cycle) ? cycle.ring : null;
+		// the connector's size across, and its dimensions off the parent's constraints as the cycle placed them
+		thickness(node, node.box.h);
+		rederiveFromParent(node);
+		Double diam0 = node.values.get("diam");
+		boolean radial = "radial".equals(begCode) && "radial".equals(endCode);
+		if (radial && ring == null) {
+			return false;
+		}
+		double sign0 = diam0 == null ? 1 : Math.signum(diam0);
+		boolean cw0 = (sign0 >= 0) != longWay;
+		double[] beg, end;
+		if (radial) {
+			beg = ringCrossing(src.box, ring, cw0, true);
+			end = ringCrossing(dst.box, ring, cw0, false);
+			if (beg == null || end == null) {
+				return false;
+			}
+		} else {
+			java.util.List<double[]> b = points(src.box, begCode, dst.box), e = points(dst.box, endCode, src.box);
+			beg = b.get(0);
+			end = e.get(0);
+		}
+		double chord = Math.hypot(end[0] - beg[0], end[1] - beg[1]);
+		if (!(chord > 0)) {
+			return false;
+		}
+		node.values.put("connDist", chord);
+		for (Constraint c : node.constraints) {
+			if ("self".equals(c.rel) && c.forName == null && !"none".equals(c.refType)
+					&& ("connDist".equals(c.refType) || Constraints.isLengthReference(c.refType) && !Constraints.LENGTH_TYPES.contains(c.refType))) {
+				Double ref = node.values.get(c.refType);
+				if (ref != null) {
+					node.values.put(c.type, ref * c.fact);
+				}
+			}
+		}
+		Double diamV = node.values.get("diam");
+		if (diamV == null || !(Math.abs(diamV) > 1e-9)) {
+			return false;
+		}
+		double radius = Math.abs(diamV) / 2;
+		boolean cw = (diamV >= 0) != longWay;
+		double cx, cy;
+		if (ring != null && Math.abs(radius - ring[2]) < 1e-6) {
+			cx = ring[0];
+			cy = ring[1];
+		} else {
+			if (chord > 2 * radius + 1e-9) {
+				return false;
+			}
+			double mx = (beg[0] + end[0]) / 2, my = (beg[1] + end[1]) / 2;
+			double ux = (end[0] - beg[0]) / chord, uy = (end[1] - beg[1]) / chord;
+			double off = Math.sqrt(Math.max(0, radius * radius - chord * chord / 4));
+			// the right of the chord (y down): a positive diam; the left: a negative
+			double side = diamV >= 0 ? 1 : -1;
+			cx = mx - uy * off * side;
+			cy = my + ux * off * side;
+		}
+		double a0 = Math.toDegrees(Math.atan2(beg[1] - cy, beg[0] - cx));
+		double a1 = Math.toDegrees(Math.atan2(end[1] - cy, end[0] - cx));
+		double sweep = cw ? Math.floorMod(Math.round((a1 - a0) * 1e6), 360_000_000L) / 1e6
+				: Math.floorMod(Math.round((a0 - a1) * 1e6), 360_000_000L) / 1e6;
+		Double begV = node.values.get("begPad"), endV = node.values.get("endPad");
+		double begPad = begV != null ? begV : chord * DEFAULT_BEGIN_PAD;
+		double endPad = endV != null ? endV : chord * DEFAULT_END_PAD;
+		double dir = cw ? 1 : -1;
+		double start = a0 + dir * Math.toDegrees(begPad / radius);
+		double tip = a0 + dir * (sweep - Math.toDegrees(endPad / radius));
+		node.rotation = 0;
+		node.arc = null;
+		node.path = null;
+		if ("1D".equals(node.alg.param("dim"))) {
+			node.box = new Box(cx - radius, cy - radius, 2 * radius, 2 * radius);
+			double sx = radius + radius * Math.cos(Math.toRadians(start)), sy = radius + radius * Math.sin(Math.toRadians(start));
+			node.curveArc = new double[] { sx, sy, radius, normaliseAngle(start), dir * (sweep - Math.toDegrees((begPad + endPad) / radius)) };
+			node.curvePreset = "custGeom";
+			return true;
+		}
+		Double hV = node.values.get("h");
+		double h = hV != null && hV > 0 ? hV : node.box.h;
+		Double stem = node.values.get("stemThick"), headH = node.values.get("hArH"), headW = node.values.get("wArH");
+		double th = stem != null && stem > 0 ? stem : DEFAULT_STEM * h;
+		double thh = (headH != null && headH > 0 ? headH : h) - th / 2;
+		double side = 2 * radius + th + thh;
+		double headLen = headW != null && headW > 0 ? headW : h / 2;
+		double aAng = Math.toDegrees(headLen / radius);
+		node.box = new Box(cx - side / 2, cy - side / 2, side, side);
+		java.util.Map<Integer, Double> adj = new java.util.LinkedHashMap<>();
+		adj.put(1, th / side);
+		adj.put(2, aAng);
+		adj.put(3, normaliseAngle(tip - dir * aAng));
+		adj.put(4, normaliseAngle(start));
+		adj.put(5, thh / side);
+		node.adjustments = adj;
+		node.curvePreset = cw ? "circularArrow" : "leftCircularArrow";
+		return true;
+	}
+
+	/**
+	 * The node's values set by its parent's constraints off the parent's diam (a cycle's diameter: the connector's
+	 * diam, its userA, its arrow dimensions), read again now the parent has its diam.
+	 */
+	private static void rederiveFromParent(LayoutNode node) {
+		LayoutNode parent = node.parent;
+		if (parent == null || parent.values.get("diam") == null) {
+			return;
+		}
+		double diam = parent.values.get("diam");
+		for (Constraint c : parent.constraints) {
+			if (!"diam".equals(c.refType) || !("self".equals(c.refFor) && c.refForName == null)) {
+				continue;
+			}
+			if (Constraints.related(parent, c.rel, c.forName, c.ptType).contains(node)) {
+				node.values.put(c.type, diam * c.fact);
+			}
+		}
+	}
+
+	/**
+	 * Where a ring {cx, cy, r} crosses a box's boundary: leaving it ({@code out}) or entering it, in the direction run,
+	 * nearest the box's centre along the ring: {x, y}; null where the ring misses the box.
+	 */
+	static double[] ringCrossing(Box b, double[] ring, boolean cw, boolean out) {
+		double cx = ring[0], cy = ring[1], r = ring[2];
+		double centre = Math.toDegrees(Math.atan2(b.y + b.h / 2 - cy, b.x + b.w / 2 - cx));
+		java.util.List<double[]> hits = new java.util.ArrayList<>();
+		double[] xs = { b.x, b.x + b.w }, ys = { b.y, b.y + b.h };
+		for (double x : xs) {
+			double dx = x - cx;
+			if (Math.abs(dx) <= r) {
+				double dy = Math.sqrt(r * r - dx * dx);
+				for (double y : new double[] { cy - dy, cy + dy }) {
+					if (y >= b.y - 1e-9 && y <= b.y + b.h + 1e-9) {
+						hits.add(new double[] { x, y });
+					}
+				}
+			}
+		}
+		for (double y : ys) {
+			double dy = y - cy;
+			if (Math.abs(dy) <= r) {
+				double dx = Math.sqrt(r * r - dy * dy);
+				for (double x : new double[] { cx - dx, cx + dx }) {
+					if (x >= b.x - 1e-9 && x <= b.x + b.w + 1e-9) {
+						hits.add(new double[] { x, y });
+					}
+				}
+			}
+		}
+		double[] best = null;
+		double bestTravel = Double.POSITIVE_INFINITY;
+		for (double[] p : hits) {
+			double a = Math.toDegrees(Math.atan2(p[1] - cy, p[0] - cx));
+			// the travel from the centre's angle forward (leaving), or back to it (entering)
+			double d = (cw == out ? a - centre : centre - a) % 360;
+			if (d < -1e-9) {
+				d += 360;
+			}
+			if (d < bestTravel) {
+				bestTravel = d;
+				best = p;
+			}
+		}
+		return best;
+	}
+
+	/**
 	 * A curved connector between two items of one ring (Radial Cycle, connRout curve, ends ctr): Word
 	 * caches a blockArc from the source's angle to the destination's, clockwise, its thickness the
 	 * connector's stem (0.6 h without arrowheads), in a square on the ring's centre 2r + half that thickness across
@@ -557,6 +826,7 @@ final class AlgConnector {
 	static double thickness(LayoutNode node, double fallback) {
 		LayoutNode parent = node.parent;
 		boolean resized = false;
+		java.util.Set<String> named = new java.util.HashSet<>();
 		if (parent != null) {
 			for (Constraint c : parent.constraints) {
 				if (!isSize(c.type) || !isSize(c.refType) || ("self".equals(c.refFor) && c.refForName == null)) {
@@ -577,12 +847,19 @@ final class AlgConnector {
 				if (base > 0) {
 					node.values.put(c.type, base * c.fact);
 					resized = true;
+					if (c.forName != null) {
+						named.add(c.type);
+					}
 				}
 			}
 		}
 		if (resized) {
 			for (Constraint c : node.constraints) {
-				if (LayoutDriver.isSelfSizeConstraint(c)) {
+				// a size an ancestor states for the node by name wins over the node's own literal (Gear's connector1:
+				// h 10 mm of its own, 0.1 of gear1's w for it by name; Word's stem is 0.6 of the 22 pt), as a margin
+				// and a font size do (Constraints.yieldsToAncestor; CR-082 phase 8, findings 10.5)
+				boolean literal = "none".equals(c.refType) && "none".equals(c.op);
+				if (LayoutDriver.isSelfSizeConstraint(c) && !(literal && named.contains(c.type))) {
 					Constraints.apply(node, c);
 				}
 			}
@@ -647,6 +924,9 @@ final class AlgConnector {
 		}
 		if (node.path != null) {
 			return "conn".equals(type) ? "custGeom" : type;
+		}
+		if (node.curvePreset != null) {
+			return node.curvePreset;
 		}
 		if (node.arc != null) {
 			return "blockArc";

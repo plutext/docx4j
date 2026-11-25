@@ -404,3 +404,161 @@ new): a diagram on a second-tier id drawn laid out, the same with a custScaleX d
 laid out hand-edited; `writeCache` declining the hand-edited one (the reason naming custScaleX) and writing it on the
 caller's word. Five mutants each fail a test (the edit not checked, the second tier dropped, custScaleX or
 custRadScaleInc not read, the `unedited` mark not parsed). Module tests: 311, 0 failures; SmartArtFoTest and SmartArtHtmlTest 24.
+
+## 10. Fifth step: the connectors in a cycle (cause 3)
+
+Begun 2026-11-26 on Jason's word, from phase 6's appendix: the `conn` algorithm's arcs and circular arrows round a
+ring (cycle1, cycle3, cycle5, cycle6, cycle8, Gear, hProcess4), why 2 of 17 cycle layouts were listed. Read from the
+gallery's caches (PowerPoint's, every cycle at three nodes) and, where clean, the survey's Word caches (Text Cycle
+s82-4be82b195d-01 at three nodes agrees with the gallery's figure to 0.02 pt; Block Cycle s82-20533ce8a4-01 at twelve
+is the measurement 10.2 is short of). Analysed and ported by a Claude Fable 5.1 subagent in a worktree of its own (one
+pass: the rules, the port, the tests and their mutants, the gate, this section's draft and the probe set for the Word
+round the step leaves open); checked by the Opus 5.5 session (the diff read, the nine tests run against the engine
+before it: 6 fail and 3 error; the list regenerated over its gate with §9's edits table: the same six added, the
+second tier unchanged).
+
+### 10.1 A spacer takes a ring position of its own (Text, Block, Nondirectional Cycle)
+
+Text Cycle lays out, per node, a `dummy` (alg sp, no shape, 2.8 x sibSp square), the node and its sibTrans; Block
+and Nondirectional Cycle the node, an `spNode` (1.6 x sibSp) and the sibTrans. The engine grouped a point's children as
+one ring item, so the first node sat at 12 o'clock and the ring was 1.4 times too small. Word's three nodes sit 60,
+180 and 300 degrees from 12 o'clock in Text Cycle (dummy, node, dummy, node, ...: six positions at 60) and 0, 120, 240
+in Block Cycle (node, spNode, ...). Now every child laid out for a content point takes a position, a spacer (alg sp,
+no shape type) its own, the point's other children one together, in document order, spanAng over the count apart
+(`AlgCycle.isSpacer`, `arrangeWithSpacers`). A conn child takes none, as before (Basic Cycle's arrows between its three
+nodes, exact at HEAD).
+
+### 10.2 The ring's radius with spacers: a spacer and its neighbour slid apart along their chord
+
+In units of the node's stated width, with the ring at the exact scale s and the node on Word's grid of s: Text Cycle
+r / s in [0.9687, 0.9706] (the gallery and Word's s82-4be82b195d-01), Block Cycle [0.8655, 0.8669]; the plain chord
+rule (HEAD's, (w_a + w_b) / 2 + sibSp between neighbours) gives 0.86 and 0.77, half diagonals 1.15 and 0.92, the
+circumference as widths plus gaps 0.82 and 0.74. What fits both to four digits: the chord between a spacer and its
+neighbour is the distance at which their boxes touch when slid apart along the line between their positions (30
+degrees off the horizontal for the top item's pair at six positions: (w_a + w_b) / 2 / cos 30, or the heights over
+sin 30 where that is less) plus sibSp: Text (1 + 0.42) / 2 / cos 30 + 0.15 = 0.9698, Block (1 + 0.24) / 2 / cos 30 +
+0.15 = 0.8659. The radius is the larger of that over every such pair and the plain chord between consecutive content
+items (Basic Cycle's 0.866, which the slide rule would put at 0.955). The fit takes the items' boxes and the circular
+arrows' reach (10.5) at one scale, the slack centred, the content items on the grid, the ring exact, as the plain
+ring. Text Cycle 1035 EMU (0.08 pt: Word's ring centre lies between the fit on the arrow's box and the fit on the
+dummy's edge, 0.05 pt from each), Block and Nondirectional Cycle 1875 EMU (0.15 pt in the arc's diameter), every
+size exact (HEAD fitted 36 and 35 for Word's 27 and 26 in boxes 1.4 times too big). **Unmeasured at other counts**
+(U14): Word's Block Cycle of twelve has r / s = 3.197 where the slide rule over every pair gives 3.375 and over the
+first pair 2.970; no rule tried fits three and twelve both. That diagram carries custRadScaleRad and custRadScaleInc
+(a hand-scaled radius), so it is no measure of the rule unedited. The round's cy1 and cy2 ask.
+
+### 10.3 A literal sibSp is read over the item's stated width (Continuous Cycle)
+
+Continuous Cycle states `sibSp val="15"` (15 mm = 42.52 pt) for nodes as wide as the cycle (650 pt) before the fit.
+Word's chord between nodes is 1.0654 of the node (r 172.957, the node 280.88 = 885/2048 x 650): 1 + 42.52 / 650, the
+gap scaling with the ring to 18.4 pt. The engine read a literal of 1 or more as the default half a width (HEAD: the
+nodes 222 pt wide, 59 pt off). Now `AlgCycle.gapRatio` takes the literal over the item's width as the constraints
+state it: all three decks 289 EMU, sizes exact (HEAD 22, 26 and 20 for Word's 28, 32 and 26).
+
+### 10.4 A curved connector is an arc of the circle its diam states, through its two ends
+
+Segmented Cycle's arrowWedge1 (diam 0.84 w = 336, from dummy1a's tL to dummy1b's tL), Gear's connector1 (1.15 x gear1's
+w, from gear1srcNode's midR to gear1dstNode's tCtr, 1 mm boxes), its connector2 (-1.1 x gear2's w, a
+leftCircularArrow), Continuous Cycle's sibTransFirstNode (1.01 x userA, userA -1 x the cycle's diam, longCurve from the
+first node's midR to its midL) and the ring arcs (Text and Block Cycle: the cycle's diam, begPts/endPts radial) are
+each cached about the centre of the circle of radius |diam| / 2 through the two end points: on the right of the chord
+from begin to end for a positive diam (Segmented: (206.93, 196.0), 84 pt off the chord's midpoint; Gear's connector1
+(429.7, 287.1), cached (429.66, 287.16)), on the left for a negative (Gear's connector2; Continuous Cycle's centre
+below its chord, 69 pt above the ring's centre); run clockwise where (diam > 0) xor longCurve, else counter-clockwise
+(curve the short way, longCurve the long: Continuous's 253 degrees clockwise about a centre on its left). connDist is
+the chord; begPad and endPad are lengths along the arc (Block Cycle: 0.2 x 163.74 = 32.75 pt = 11.79 degrees at r
+159.04, the cached start's offset from the box's crossing to 0.01; Continuous: -0.2 x 280.88 reaches 18.43 degrees back
+past midR, cached 18.4; endPad 0.05 stops 4.6 short of midL). For radial ends the begin is where the ring leaves the
+source's box in the direction run and the end where it enters the destination's (Text Cycle's first arrow 0.866 to
+58.995 degrees: out through node 1's bottom edge, in through node 2's right; the third 249.46, out through node 3's
+right edge, which the ring reaches where it doesn't reach the top). Now `AlgConnector.curved` and `ringCrossing`; the
+diam and the dimensions stated off it (Continuous Cycle's wArH, hArH, stemThick and userA) are read again off the
+parent's constraints once the cycle has its ring (the cycle publishes 2r as its diam: Text Cycle's `diam val=1` with
+`rule diam INF` and Continuous Cycle's `diam refType w` are placeholders), then the connector's own off connDist and
+its user variables.
+
+The ends by name (`AlgConnector.ends`). Segmented's dummies are the composite's own children (the doc point, moveWith
+the wedge), Gear's sites both laid out for the source node, Continuous's dstNode the source's own shape, Vertical
+Equation's srcNode vNodes the lin of all the nodes: findings 3's rule (the name under the end's own point, not past
+another content point) found none and the engine drew to the point's visible shape or nothing. Now, after the name for
+the end's own point: the destination's name under the source's point (not the source itself), then a name laid out
+for no content point at all (Vertical Equation's arrow is the diagram's own child with no end points of its own: both
+its names are found there). Not the source's name under the destination's point: an assistant's
+rootConnector would stand in for a manager's that has none (the first gate: 11 Organization Chart probes of rounds oc
+and oc2 and 2 survey documents off by up to 3.7 pt; restored). Circular Bending Process's last arrow names dstNode
+`shape` for a first item named `firstNode`: the source's `shape` is the source itself, excluded, the visible shape
+stands as before. Vertical Equation's arrow, cause 4 of the appendix, is exact with it.
+
+### 10.5 The box and adjustments of a circularArrow
+
+Word caches a 2D arc as a circularArrow (leftCircularArrow counter-clockwise) in a square on the circle's centre of
+|diam| + th + thh, th the stem (stemThick, else 0.6 h) and thh the head's half width ((hArH else h) - th / 2: Text
+Cycle 0.7 h; Continuous Cycle 0.1 diam - 0.065 diam / 2 = 23.349, cached 23.349): Text 292.67 + 29.40 + 34.30 =
+356.36 (cached 356.360), Segmented 336 + 19.2 + 22.4 = 377.6, Gear 253 + 13.2 + 15.4 = 281.6, Continuous 349.37 +
+22.48 + 23.35 = 395.2. adj1 = th / side, adj5 = thh / side, adj4 the start, adj2 the head's length (wArH, else h / 2:
+Text 24.5 pt, Segmented 16, Gear 11) as an angle at the circle's radius, adj3 the tip less it (plus it
+counter-clockwise: Gear's connector2 adj4 247.3, adj3 174.82, the tip at dst 167.65). The connector's h is re-derived
+off the parent's constraints as the straight arrows' is (thickness()); where an ancestor states it for the connector
+by name, the connector's own literal yields (Gear's `h val=10` mm beside 0.1 x gear1's w = 22: the cached stem 13.2 =
+0.6 x 22), as a margin and a font size do (7.3). Gallery: Segmented Cycle exact in every box, size and adjustment;
+Gear hier5 every cached shape exact (the two site rects the engine draws, which Word doesn't cache, keep it off:
+"exact+extra"), Gear flat3's arrows exact, its gear3 off as at HEAD; Continuous's three decks 289 EMU; Text Cycle's
+adjustments within 0.02 degrees.
+
+### 10.6 A 1D curved connector is a custGeom arcTo in the circle's square
+
+Block and Nondirectional Cycle (dim 1D) are cached as a custGeom of one path, moveTo the start on the ring and arcTo
+wR = hR = r from the start angle through the sweep, in the ring's own square (318.08 = 2 x 159.04 on the ring's
+centre). Now `Shape.arc`, written by `SmartArtDrawing.arc`.
+
+### 10.7 Tests
+
+`SmartArtCycleConnectorsTest` (9): a spacer's ring position and the slide rule's radius (Text Cycle's three nodes
+within 0.1 pt of the cache); the ring arc's circularArrow box and five adjustments, the start at the box's crossing
+(a right edge, not a top the ring misses); a 1D ring arc's box, radius and pads along the ring (0.2 and
+Nondirectional's 0.01); a literal sibSp over the stated width; a longCurve with a negative diam clockwise about a
+centre left of its chord, its negative begPad and its head off wArH; an arc through two stated points found among the
+diagram's own, and found by name under the source's point; an ancestor's named size over the connector's own
+literal; a negative diam counter-clockwise as a leftCircularArrow with the centre mirrored. All nine fail at HEAD's
+engine. Each rule's mutant fails a test (17 mutants: spacers not positions; the slide rule off, or without sibSp; the
+literal sibSp as before; the arrow's reach out of the fit; the centre on the other side; longCurve the short way;
+adj3 the tip plus the head; the head's half width hArH; the head's length h; pads as fractions of the sweep; radial
+ends at the centres; the 1D box; the destination not sought under the source's point; no node of the diagram's own;
+the own literal size over the ancestor's; diam not read again off the parent).
+
+### 10.8 The gate and the list
+
+| Set | Before (exact, within 1 pt) | After |
+|---|---|---|
+| gallery (229) | 101, 128 | 103, 138 (13 better: Segmented Cycle and Vertical Equation exact; Text Cycle x3, Continuous Cycle x3, Block Cycle and Nondirectional Cycle within 1 pt with every size exact; Gear hier5 every cached shape exact (+2 site rects Word has not), Gear flat3's arrows exact; Alternating Flow's arrows drawn, off with its lin) |
+| survey (158) | 69, 94 | 70, 97 (9 better: Segmented Cycle of seven exact, Continuous Cycle of six 1148 EMU, Text Cycle of three 1204 EMU; Block Cycle of twelve, Text Cycle of twelve, Segmented of six (one arrow 1.2 pt low), Continuous of four, two Alternating Flows all their shapes now, off still) |
+| the other 14 (Word's 13 rounds and fit8) | | unchanged, instance by instance |
+
+No instance worse in any set (a first gate had 11 Organization Chart probes of rounds oc and oc2 and 2 survey
+documents off through the end search; 10.4's restriction restored them). The allow-list, regenerated by
+`allowed_layouts.py` over the 15 criterion sets: **89 to 95 layouts**, none removed: Text Cycle (`cycle1`), Continuous
+Cycle (`cycle3`), Block Cycle (`cycle5`), Nondirectional Cycle (`cycle6`), Segmented Cycle (`cycle8`), Vertical
+Equation (`equation2`). The survey's cacheless sample holds Continuous Cycle (1), Segmented Cycle (2), Text Cycle (2)
+and Block Cycle (1): drawn by the engine now. Module tests: 320, 0 failures (with §9's); SmartArtFoTest and
+SmartArtHtmlTest 24.
+
+**The survey on the six** (7 diagrams, drawn as lists before): the 3 with no hand edit within 1 pt (Text Cycle
+s82-4be82b195d-01 and Continuous Cycle s82-44018983ef-01 0.1 pt; Segmented Cycle s82-13e0ba3c2f-01 exact); the 4
+hand-edited ones off: Segmented Cycle s82-4f25d7e165-01 (custLinFactNeighborX/Y) 1.2 pt, Block Cycle
+s82-20533ce8a4-01 (custRadScaleRad/Inc, custT) 9.8 pt, Continuous Cycle s82-132307411a-01 66.7 pt and Text Cycle
+s82-3cb6c24013-01 146.6 pt (custRadScale*, custScaleX/Y, custAng). No hand-edited instance of these layouts is in the
+criterion sets, so they take the first tier by the list's rule as it stands; §9's second tier would keep those 4 a
+list. Open for Jason: whether a layout with no hand-edited instance measured goes in the second tier. Left by this step: Gear
+(the site rects; gear3's own size), Multidirectional Cycle (its straight arrows' length), Alternating Flow (its lin),
+Cycle Matrix (not a connector), and the ring at other counts (10.9, the round cr082-cyc).
+
+### 10.9 Unmeasured (the rules this step follows without a Word file behind them)
+
+| | Case | Rule followed | From | How to measure |
+|---|---|---|---|---|
+| U14 | The ring with spacers at other than three nodes (10.2) | the slide rule over every neighbouring pair, the larger of it and the plain chord | three nodes (gallery, Word's s82-4be82b195d-01); Word's twelve sits 5 % inside it | cr082-cyc cy1, cy2 |
+| U15 | What bounds the ring's fit: the circular arrow's box or the spacer's edge (10.2) | the arrow's box (which puts Text Cycle's node on Word's grid step) | 0.0013 of the node apart at 650 x 400 | cy3 (square, tall and wide frames) |
+| U16 | A negative diam's sense (10.4) | counter-clockwise, leftCircularArrow; the centre left of the chord | Gear's connector2 and Continuous Cycle's long way (two cases) | cy8 (dir rev) |
+| U17 | A ring arc with no pads stated (10.4) | the straight connector's defaults, 0.22 and 0.25 of connDist | none in the gallery states none | a probe layout |
+| U18 | Continuous Cycle's other count branches (diam 1.26 at four, 1.04, 1.1) and the literal sibSp at other counts (10.3) | as stated | three nodes | cy4 |
+| U19 | Every rule of 10.1 to 10.6 | PowerPoint's caches (the gallery) taken as Word's | phase 4's finding that the two agree; 10.2's Word case agrees | cy u-gallery |

@@ -89,6 +89,8 @@ public final class SmartArtLayout {
 		public CTTextBody textBody;
 		/** A 1D connector's line: points relative to x, y; else null. */
 		public double[][] path;
+		/** A 1D curved connector's arc, relative to x, y: {start x, start y, radius, stAng, swAng (degrees)}; else null. */
+		public double[] arc;
 		/** The points it presents, in order, those folded into it last. */
 		List<Point> points = new ArrayList<>();
 		/** The node whose tx parameters lay its text out (a folded carrier, else its own). */
@@ -563,7 +565,7 @@ public final class SmartArtLayout {
 		// a line shape, a rule (Tab List's, Lined List's: Word caches it with a height of 0), is one-dimensional too
 		// (CR-082 phase 8)
 		boolean line = "line".equals(n.shape.type) || "straightConnector1".equals(n.shape.type);
-		if (conn && n.path != null || line) {
+		if (conn && (n.path != null || n.curveArc != null) || line) {
 			// a 1D line: one of its sides may be of no length
 			if (!(n.box.w > 0 || n.box.h > 0)) {
 				return null;
@@ -597,6 +599,9 @@ public final class SmartArtLayout {
 			for (int i = 0; i < n.path.size(); i++) {
 				s.path[i] = new double[] { n.path.get(i)[0] - s.x, n.path.get(i)[1] - s.y };
 			}
+		}
+		if (s != null && n.curveArc != null && "custGeom".equals(n.curvePreset)) {
+			s.arc = n.curveArc.clone();
 		}
 		if (s != null) {
 			s.points = points;
