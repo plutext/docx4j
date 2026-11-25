@@ -41,7 +41,9 @@ import org.junit.Test;
  * was exact and the text size wasn't. A whole fill stated in time for a sibling to read it (Basic Pyramid's levelTx); the
  * pyra algorithm's slopes and turns; a margin an ancestor states winning over the node's own (Picture Organization
  * Chart); the tx algorithm's line spacing (Bubble Picture List); a size equal to a factor of another's, both ways (Bullet
- * Timeline); a secFontSz-sized node shrinking by its primFontSz rule (Numbered Dots Vertical's descText).
+ * Timeline); a secFontSz-sized node shrinking by its primFontSz rule (Numbered Dots Vertical's descText). And Word's round
+ * cr082-fit8 (§8): an empty placeholder measured by its prompt, a presented transition as a paragraph (Bubble Picture
+ * List), the data paragraph's defRPr (the bold titles), a lin's composite child squeezing its overflow (Bullet Timeline).
  */
 public class SmartArtFitRulesTest {
 
@@ -391,5 +393,212 @@ public class SmartArtFitRulesTest {
 		SmartArtLayout.Result r = SmartArtLayout.layout(data(null, "Node"), def(row("", item)), 200, 12, MEASURE);
 		int size = named(r, "desc").get(0).fontPt;
 		assertTrue(String.valueOf(size), size < 14 && size >= 7);
+	}
+
+	// ---- Word's round cr082-fit8 (§8): placeholder prompts, transitions as paragraphs, the data's defRPr, a lin child's
+	// overflow
+
+	/**
+	 * One parent, n0, with children k0, k1...: a child's text starting with "?" is an empty placeholder whose prompt is
+	 * the rest (prSet phldr="1" phldrT); one starting with "*" is bold (its paragraph's defRPr b="1"). Every transition
+	 * point is in the data.
+	 */
+	private static CTDataModel family(String parent, String... children) throws Exception {
+		StringBuilder pts = new StringBuilder("<dgm:pt modelId=\"0\" type=\"doc\"><dgm:prSet/><dgm:spPr/>"
+				+ "<dgm:t><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"en-US\"/></a:p></dgm:t></dgm:pt>");
+		StringBuilder cxns = new StringBuilder();
+		pts.append(point("n0", parent)).append("<dgm:pt modelId=\"p0\" type=\"parTrans\"/><dgm:pt modelId=\"s0\" type=\"sibTrans\"/>");
+		cxns.append(cxn("c0", "0", "n0", 0, "p0", "s0"));
+		for (int i = 0; i < children.length; i++) {
+			pts.append(point("k" + i, children[i]));
+			cxns.append(cxn("ck" + i, "n0", "k" + i, i, "pk" + i, "sk" + i));
+			pts.append("<dgm:pt modelId=\"pk").append(i).append("\" type=\"parTrans\"/><dgm:pt modelId=\"sk").append(i).append("\" type=\"sibTrans\"/>");
+		}
+		return (CTDataModel) XmlUtils.unwrap(XmlUtils.unmarshalString("<dgm:dataModel " + NS + "><dgm:ptLst>" + pts + "</dgm:ptLst><dgm:cxnLst>"
+				+ cxns + "</dgm:cxnLst><dgm:bg/><dgm:whole/></dgm:dataModel>"));
+	}
+
+	private static String point(String id, String text) {
+		if (text.startsWith("?")) {
+			return "<dgm:pt modelId=\"" + id + "\"><dgm:prSet phldrT=\"" + text.substring(1) + "\" phldr=\"1\"/><dgm:spPr/>"
+					+ "<dgm:t><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"en-US\"/></a:p></dgm:t></dgm:pt>";
+		}
+		String ppr = text.startsWith("*") ? "<a:pPr><a:defRPr b=\"1\"/></a:pPr>" : "";
+		return "<dgm:pt modelId=\"" + id + "\"><dgm:prSet/><dgm:spPr/><dgm:t><a:bodyPr/><a:lstStyle/><a:p>" + ppr
+				+ "<a:r><a:rPr lang=\"en-US\"/><a:t>" + text.replace("*", "") + "</a:t></a:r></a:p></dgm:t></dgm:pt>";
+	}
+
+	/** A composite item holding one text node of the given presOf, filling {@code wFact} x {@code hFact} of the item */
+	private static String textItem(String presOf, String params, double wFact, double hFact) {
+		return "<dgm:layoutNode name=\"item\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:presOf/><dgm:constrLst>"
+				+ "<dgm:constr type=\"w\" for=\"ch\" forName=\"text\" refType=\"w\" fact=\"" + wFact + "\"/>"
+				+ "<dgm:constr type=\"h\" for=\"ch\" forName=\"text\" refType=\"h\" fact=\"" + hFact + "\"/></dgm:constrLst><dgm:ruleLst/>"
+				+ "<dgm:layoutNode name=\"text\"><dgm:alg type=\"tx\">" + params + "</dgm:alg><dgm:shape type=\"rect\"/>" + presOf + "<dgm:constrLst>"
+				+ "<dgm:constr type=\"primFontSz\" val=\"20\"/>"
+				+ "<dgm:constr type=\"lMarg\"/><dgm:constr type=\"rMarg\"/><dgm:constr type=\"tMarg\"/><dgm:constr type=\"bMarg\"/>"
+				+ "</dgm:constrLst><dgm:ruleLst><dgm:rule type=\"primFontSz\" val=\"5\" fact=\"NaN\" max=\"NaN\"/></dgm:ruleLst></dgm:layoutNode>"
+				+ "</dgm:layoutNode>";
+	}
+
+	private static final String PROMPT = "Write a description of the significance of this event";
+
+	/**
+	 * Bullet Timeline's L2TextContainer with the gallery data: every event has an empty placeholder child whose prompt is
+	 * "Write a description of the significance of this event". Word fits the body as if the prompt were its text (15 and
+	 * 11 with the placeholders, 20 and 15 without them: Word's round cr082-fit8, bt1-gallery) and caches the paragraph
+	 * empty.
+	 */
+	@Test
+	public void anEmptyPlaceholderIsMeasuredByItsPromptAndCachedEmpty() throws Exception {
+		CTDiagramDefinition def = def(row("", textItem("<dgm:presOf axis=\"des\" ptType=\"node\"/>", "", 1, 1)));
+		// 400 x 60: "Child" and an empty line fit at 20; "Child" and the prompt on two lines don't
+		SmartArtLayout.Shape prompted = named(SmartArtLayout.layout(family("One", "Child", "?" + PROMPT), def, 400, 60, MEASURE), "text").get(0);
+		SmartArtLayout.Shape plain = named(SmartArtLayout.layout(family("One", "Child", "?"), def, 400, 60, MEASURE), "text").get(0);
+		assertEquals(20, (int) plain.fontPt);
+		assertTrue(String.valueOf(prompted.fontPt), prompted.fontPt < 20);
+		List<CTTextParagraph> ps = prompted.textBody.getP();
+		assertEquals(2, ps.size());
+		assertTrue(ps.get(1).getEGTextRun().isEmpty());
+		assertNotNull(ps.get(1).getEndParaRPr());
+		assertEquals(prompted.fontPt * 100, (int) ps.get(1).getEndParaRPr().getSz());
+	}
+
+	/**
+	 * Bubble Picture List's parent_text presents desOrSelf with no point type: Word caches a bullet paragraph for each
+	 * child's parTrans and for every sibTrans but the last, empty, at the child size, and fits the block with them (30, 22,
+	 * 17 and 12 for one to five children, Word's round cr082-fit8 bp2-kids; 35 for 31 in the gallery without them).
+	 */
+	@Test
+	public void aPresentedTransitionIsAParagraphOfItsOwn() throws Exception {
+		CTDiagramDefinition def = def(row("", textItem("<dgm:presOf axis=\"desOrSelf\"/>", "<dgm:param type=\"lnSpCh\" val=\"15\"/>", 1, 1)));
+		SmartArtLayout.Shape s = named(SmartArtLayout.layout(family("One", "A", "B"), def, 400, 400, MEASURE), "text").get(0);
+		List<CTTextParagraph> ps = s.textBody.getP();
+		String[] texts = { "One", "", "A", "", "", "B" };
+		assertEquals(texts.length, ps.size());
+		for (int i = 0; i < texts.length; i++) {
+			CTTextParagraph p = ps.get(i);
+			assertEquals(i == 0 ? 0 : 1, (int) p.getPPr().getLvl());
+			if (texts[i].isEmpty()) {
+				assertTrue(p.getEGTextRun().isEmpty());
+				assertEquals(15000, p.getPPr().getLnSpc().getSpcPct().getVal());
+				assertNotNull(p.getPPr().getBuChar());
+				assertEquals(Math.round(s.fontPt * NodeText.DESCENDANT_SCALE) * 100, (long) p.getEndParaRPr().getSz());
+			} else {
+				assertEquals(texts[i], ((org.docx4j.dml.CTRegularTextRun) p.getEGTextRun().get(0)).getT());
+			}
+		}
+	}
+
+	/**
+	 * The gallery's titles are bold by their data paragraph's defRPr (Bullet Timeline's and twenty more layouts'): Word
+	 * caches the defRPr in the paragraph and measures the text by it (Small Dots Horizontal's titleText 27 for the
+	 * engine's 28 until then; Word's round cr082-fit8 bt2-l1len-07: one long word, 13 for a plain 14).
+	 */
+	@Test
+	public void aDataParagraphsDefaultRunPropertiesAreCachedAndMeasured() throws Exception {
+		CTDiagramDefinition def = def(row("", textItem("<dgm:presOf axis=\"self\"/>", "", 1, 1)));
+		// 210 x 48: the word is 200.7 pt wide upright at 14 (Akasia, Aptos's clone), 214.4 bold; 199 bold at 13
+		SmartArtLayout.Shape bold = named(SmartArtLayout.layout(family("*Supercalifragilisticexpialidocious"), def, 210, 48, MEASURE), "text").get(0);
+		SmartArtLayout.Shape plain = named(SmartArtLayout.layout(family("Supercalifragilisticexpialidocious"), def, 210, 48, MEASURE), "text").get(0);
+		assertEquals(14, (int) plain.fontPt);
+		assertEquals(13, (int) bold.fontPt);
+		assertEquals(Boolean.TRUE, bold.textBody.getP().get(0).getPPr().getDefRPr().isB());
+		assertNull(plain.textBody.getP().get(0).getPPr().getDefRPr());
+	}
+
+	/**
+	 * A composite with a pin 0.16h square at the origin, a text at the pin's right 0.83w wide (Bullet Timeline's event) and
+	 * a block from 0.9h to 1.1h (Bullet Timeline Inverted's ConnectorPoint below its composite).
+	 */
+	private static final String OVERFLOWING = "<dgm:constrLst>"
+			+ "<dgm:constr type=\"w\" for=\"ch\" forName=\"pin\" refType=\"h\" fact=\"0.16\"/><dgm:constr type=\"h\" for=\"ch\" forName=\"pin\" refType=\"h\" fact=\"0.16\"/>"
+			+ "<dgm:constr type=\"l\" for=\"ch\" forName=\"pin\"/><dgm:constr type=\"t\" for=\"ch\" forName=\"pin\"/>"
+			+ "<dgm:constr type=\"l\" for=\"ch\" forName=\"text\" refType=\"r\" refFor=\"ch\" refForName=\"pin\"/>"
+			+ "<dgm:constr type=\"w\" for=\"ch\" forName=\"text\" refType=\"w\" fact=\"0.83\"/>"
+			+ "<dgm:constr type=\"t\" for=\"ch\" forName=\"text\"/><dgm:constr type=\"h\" for=\"ch\" forName=\"text\" refType=\"h\" fact=\"0.5\"/>"
+			+ "<dgm:constr type=\"l\" for=\"ch\" forName=\"tall\"/><dgm:constr type=\"w\" for=\"ch\" forName=\"tall\" refType=\"w\" fact=\"0.5\"/>"
+			+ "<dgm:constr type=\"t\" for=\"ch\" forName=\"tall\" refType=\"h\" fact=\"0.9\"/><dgm:constr type=\"h\" for=\"ch\" forName=\"tall\" refType=\"h\" fact=\"0.2\"/>"
+			+ "</dgm:constrLst><dgm:ruleLst/>"
+			+ "<dgm:layoutNode name=\"pin\"><dgm:alg type=\"sp\"/><dgm:shape type=\"rect\"/><dgm:presOf/><dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode>"
+			+ "<dgm:layoutNode name=\"text\"><dgm:alg type=\"tx\"/><dgm:shape type=\"rect\"/><dgm:presOf axis=\"self\"/><dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode>"
+			+ "<dgm:layoutNode name=\"tall\"><dgm:alg type=\"sp\"/><dgm:shape type=\"rect\"/><dgm:presOf/><dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode>";
+
+	/**
+	 * Bullet Timeline at 650 x 400: each event's L1 and L2 reach 0.16h + 0.83w, 7 pt past the composite the lin gave
+	 * them. Word keeps the composites where the lin put them and squeezes each one's content along x by w over that:
+	 * every position from the composite's left and every width, the ConnectLine's 0.01h too, the heights as they were
+	 * (0.9737 at 650; 0.8696 to 0.9905 at 400 to 700 wide and 2 to 8 nodes: Word's round cr082-fit8). Bullet Timeline
+	 * Inverted's ConnectorPoint reaches 0.026h below: the same along y, 0.974659, x as it was.
+	 */
+	@Test
+	public void aLinsCompositeChildSqueezesItsOverflowBackAlongThatAxis() throws Exception {
+		String item = "<dgm:layoutNode name=\"item\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:presOf/>" + OVERFLOWING + "</dgm:layoutNode>";
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(null, "One"), def(row("", item)), 200, 400);
+		// 64 + 166 = 230 wide for 200, 360 + 80 = 440 high for 400
+		double sx = 200 / 230.0, sy = 400 / 440.0;
+		SmartArtLayout.Shape pin = named(r, "pin").get(0), text = named(r, "text").get(0), tall = named(r, "tall").get(0);
+		assertEquals(0, pin.x, 1e-9);
+		assertEquals(64 * sx, pin.w, 1e-9);
+		assertEquals(64 * sy, pin.h, 1e-9);
+		assertEquals(64 * sx, text.x, 1e-9);
+		assertEquals(166 * sx, text.w, 1e-9);
+		assertEquals(200 * sy, text.h, 1e-9);
+		assertEquals(200, text.x + text.w, 1e-9);
+		assertEquals(360 * sy, tall.y, 1e-9);
+		assertEquals(80 * sy, tall.h, 1e-9);
+		assertEquals(100 * sx, tall.w, 1e-9);
+		assertEquals(400, tall.y + tall.h, 1e-9);
+	}
+
+	/**
+	 * The squeeze is a lin child's (measured there): a root composite's children keep their stated boxes (Basic Venn's
+	 * circles past its edges, Increasing Arrows Process's and Ascending Picture Accent Process's children past the bottom,
+	 * the gallery's caches), as do a cycle's (Radial List).
+	 */
+	@Test
+	public void aRootCompositeKeepsItsChildrenWhereTheyOverflow() throws Exception {
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(null, "One"),
+				def("<dgm:layoutNode name=\"root\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:presOf/>" + OVERFLOWING + "</dgm:layoutNode>"), 200, 400);
+		assertEquals(64, named(r, "pin").get(0).w, 1e-9);
+		assertEquals(166, named(r, "text").get(0).w, 1e-9);
+		assertEquals(80, named(r, "tall").get(0).h, 1e-9);
+	}
+
+	/**
+	 * Not along an axis a child may grow along (Horizontal Bullet List's parTx and desTx, rule h INF: the item grows past
+	 * the lin's h with its text and the lin takes the height; the survey's s82-21f1a076c3-02 was exact before the squeeze
+	 * and 22 for 16 with it unguarded).
+	 */
+	@Test
+	public void aCompositeWhoseChildMayGrowIsNotSqueezedAlongThatAxis() throws Exception {
+		String grown = OVERFLOWING.replace("<dgm:layoutNode name=\"tall\"><dgm:alg type=\"sp\"/><dgm:shape type=\"rect\"/><dgm:presOf/><dgm:constrLst/><dgm:ruleLst/>",
+				"<dgm:layoutNode name=\"tall\"><dgm:alg type=\"sp\"/><dgm:shape type=\"rect\"/><dgm:presOf/><dgm:constrLst/>"
+						+ "<dgm:ruleLst><dgm:rule type=\"h\" val=\"INF\" fact=\"NaN\" max=\"NaN\"/></dgm:ruleLst>");
+		assertTrue(!grown.equals(OVERFLOWING));
+		String item = "<dgm:layoutNode name=\"item\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:presOf/>" + grown + "</dgm:layoutNode>";
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(null, "One"), def(row("", item)), 200, 400);
+		// x squeezed as before, y not: the heights as stated
+		assertEquals(166 * 200 / 230.0, named(r, "text").get(0).w, 1e-9);
+		assertEquals(80, named(r, "tall").get(0).h, 1e-9);
+		assertEquals(200, named(r, "text").get(0).h, 1e-9);
+	}
+
+	/** A child past the left or top edge is left where its constraints put it (Word's factor there not read: §8.2). */
+	@Test
+	public void aChildPastTheLeftOrTopEdgeIsNotSqueezed() throws Exception {
+		String item = "<dgm:layoutNode name=\"item\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:presOf/><dgm:constrLst>"
+				+ "<dgm:constr type=\"w\" for=\"ch\" forName=\"pin\" refType=\"h\" fact=\"0.16\"/><dgm:constr type=\"h\" for=\"ch\" forName=\"pin\" refType=\"h\" fact=\"0.16\"/>"
+				+ "<dgm:constr type=\"l\" for=\"ch\" forName=\"pin\" refType=\"w\" fact=\"-0.1\"/><dgm:constr type=\"t\" for=\"ch\" forName=\"pin\" refType=\"h\" fact=\"-0.1\"/>"
+				+ "<dgm:constr type=\"l\" for=\"ch\" forName=\"text\" refType=\"w\" fact=\"0.2\"/><dgm:constr type=\"w\" for=\"ch\" forName=\"text\" refType=\"w\" fact=\"0.5\"/>"
+				+ "<dgm:constr type=\"t\" for=\"ch\" forName=\"text\"/><dgm:constr type=\"h\" for=\"ch\" forName=\"text\" refType=\"h\" fact=\"0.5\"/>"
+				+ "</dgm:constrLst><dgm:ruleLst/>"
+				+ "<dgm:layoutNode name=\"pin\"><dgm:alg type=\"sp\"/><dgm:shape type=\"rect\"/><dgm:presOf/><dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode>"
+				+ "<dgm:layoutNode name=\"text\"><dgm:alg type=\"tx\"/><dgm:shape type=\"rect\"/><dgm:presOf axis=\"self\"/><dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode>"
+				+ "</dgm:layoutNode>";
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(null, "One"), def(row("", item)), 200, 400);
+		assertEquals(64, named(r, "pin").get(0).w, 1e-9);
+		assertEquals(64, named(r, "pin").get(0).h, 1e-9);
+		assertEquals(100, named(r, "text").get(0).w, 1e-9);
+		assertEquals(200, named(r, "text").get(0).h, 1e-9);
 	}
 }

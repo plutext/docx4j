@@ -9,6 +9,8 @@ urn:microsoft.com/office/officeart/2008/layout/AscendingPictureAccentProcess
 urn:microsoft.com/office/officeart/2008/layout/BendingPictureCaptionList
 urn:microsoft.com/office/officeart/2008/layout/BendingPictureSemiTransparentText
 urn:microsoft.com/office/officeart/2009/3/layout/BlockDescendingList
+urn:microsoft.com/office/officeart/2008/layout/BubblePictureList
+urn:microsoft.com/office/officeart/2024/layout/BulletTimeline
 urn:microsoft.com/office/officeart/2008/layout/CaptionedPictures
 urn:microsoft.com/office/officeart/2009/layout/CircleArrowProcess
 urn:microsoft.com/office/officeart/2009/3/layout/CircleRelationship

@@ -194,13 +194,21 @@ final class TextFit {
 		return NodeTextBody.of(text, sizePt, margins(node, sizePt, refSize), anchor(node));
 	}
 
+	/**
+	 * The body Word measures {@code text} by at {@code sizePt}: the cached one, an empty placeholder's paragraph holding
+	 * its prompt ({@link NodeTextBody#of(NodeText, int, double[], String, boolean)}).
+	 */
+	static CTTextBody measured(LayoutNode node, NodeText text, int sizePt, Function<LayoutNode, Integer> refSize) {
+		return NodeTextBody.of(text, sizePt, margins(node, sizePt, refSize), anchor(node), true);
+	}
+
 	/** Whether {@code text} fits a w x h text box at {@code sizePt}: no line overflows, the block fits. */
 	static boolean fitsAt(LayoutNode node, NodeText text, int sizePt, double w, double h, SmartArtLayout.TextMeasure measure,
 			Function<LayoutNode, Integer> refSize) {
 		if (measure == null) {
 			return true;
 		}
-		double[] m = measure.measure(body(node, text, sizePt, refSize), w, h);
+		double[] m = measure.measure(measured(node, text, sizePt, refSize), w, h);
 		if (m == null) {
 			return true;
 		}

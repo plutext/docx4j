@@ -558,6 +558,14 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     Word's pyramid probes exact, no instance worse; Inverted Pyramid (listed) no longer drawn upside down. The list 83 to
     87 (Basic Pyramid, Picture Organization Chart, Numbered Dots Vertical, Small Dots Horizontal). Open: Bubble Picture
     List and Bullet Timeline, fits for a Word round. Next: the hand-edit rule per diagram, the cycles' connectors.
+  - **Third step done 2026-11-26** (Word's round cr082-fit8, 67 diagrams, findings §8; analysed and ported by a Fable
+    subagent): an empty placeholder measured by its prompt and cached empty, a presented transition a paragraph of its
+    own (Bubble Picture List's empty bullets), the data paragraph's defRPr cached and measured (the gallery's bold
+    titles), a lin's composite child squeezing its overflow back along that axis (Bullet Timeline's geometry). The
+    second step's rules confirmed in Word (U1, U5). The round 40 to 62 of 67 exact; gallery 100 to 101 exact, 127 to
+    128 within 1 pt; no instance worse in any set. The list 87 to 89 (Bubble Picture List, Bullet Timeline). Open:
+    Bullet Timeline Inverted's content above its divider (Word's factor not read), the all-placeholder body's own size.
+    Next: the hand-edit rule per diagram, the cycles' connectors.
 
 ## 7. Risks
 

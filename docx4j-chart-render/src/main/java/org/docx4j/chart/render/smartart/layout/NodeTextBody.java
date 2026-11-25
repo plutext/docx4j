@@ -73,6 +73,16 @@ final class NodeTextBody {
 	 * anchored at {@code anchor} (t, ctr or b).
 	 */
 	static CTTextBody of(NodeText text, int sizePt, double[] margins, String anchor) {
+		return of(text, sizePt, margins, anchor, false);
+	}
+
+	/**
+	 * As {@link #of(NodeText, int, double[], String)}; {@code measuring} builds the body Word fits the text by rather
+	 * than the one it caches: an empty placeholder's paragraph holds its prompt (phldrT) as a run at the paragraph's
+	 * size, where the cache holds the paragraph empty (Word's round cr082-fit8, Bullet Timeline: 15 and 11 with the
+	 * gallery's prompts, 20 and 15 without; CR-082 phase 8 findings 8.1).
+	 */
+	static CTTextBody of(NodeText text, int sizePt, double[] margins, String anchor, boolean measuring) {
 		CTTextBody body = new CTTextBody();
 		CTTextBodyProperties bp = new CTTextBodyProperties();
 		bp.setSpcFirstLastPara(false);
@@ -112,6 +122,10 @@ final class NodeTextBody {
 			} else {
 				pp.setBuNone(new CTTextNoBullet());
 			}
+			// the data paragraph's default run properties, cached as they are (bold titles: Word's round cr082-fit8)
+			if (p.defRPr != null) {
+				pp.setDefRPr((CTTextCharacterProperties) XmlUtils.deepCopy(p.defRPr));
+			}
 			CTTextParagraph para = new CTTextParagraph();
 			para.setPPr(pp);
 			// the data's runs, their formatting kept, at the size (a custom one's own size kept)
@@ -130,7 +144,16 @@ final class NodeTextBody {
 				run.setT(source.getT());
 				para.getEGTextRun().add(run);
 			}
-			if (p.runs.isEmpty()) {
+			if (measuring && p.prompt != null && p.runs.isEmpty()) {
+				CTRegularTextRun run = new CTRegularTextRun();
+				CTTextCharacterProperties rPr = new CTTextCharacterProperties();
+				rPr.setLang("en-US");
+				rPr.setSz(size * 100);
+				rPr.setKern(1200);
+				run.setRPr(rPr);
+				run.setT(p.prompt);
+				para.getEGTextRun().add(run);
+			} else if (p.runs.isEmpty()) {
 				CTTextCharacterProperties end = new CTTextCharacterProperties();
 				end.setLang("en-US");
 				end.setSz(size * 100);

@@ -99,6 +99,9 @@ final class AlgComposite {
 			double l = axis(v, w, "l", "r", "ctrX") + get(v, "lOff") + get(v, "ctrXOff");
 			double t = axis(v, h, "t", "b", "ctrY") + get(v, "tOff") + get(v, "ctrYOff");
 			child.box = new Box(box.x + l, box.y + t, w, h);
+		}
+		squeeze(node, box);
+		for (LayoutNode child : node.children) {
 			Box before = child.box;
 			handScale(child);
 			if (child.box != before) {
@@ -130,6 +133,47 @@ final class AlgComposite {
 			child.box = within
 					? new Box(t[1].x + (b.x - t[0].x) * fx, t[1].y + (b.y - t[0].y) * fy, b.w * fx, b.h * fy)
 					: new Box(b.x + t[1].x - t[0].x, b.y + t[1].y - t[0].y, b.w * fx, b.h * fy);
+		}
+	}
+
+	/**
+	 * Children reaching past the composite's right or bottom edge are squeezed back along that axis: every position
+	 * from the composite's origin and every size along the axis by w over the farthest right (h over the farthest
+	 * bottom), the other axis as it was (Bullet Timeline: each event's L1 and L2 at DropPin's r, 0.16h, and 0.83w wide,
+	 * 7 pt past the composite at 650 x 400; Word's L1 is 210.08 pt for the stated 215.75, its ConnectLine 0.01h x the
+	 * same 0.9737, the composites themselves where the lin put them: Word's round cr082-fit8 at 400 to 700 pt wide and 2
+	 * to 8 nodes, 0.8696 to 0.9905; Bullet Timeline Inverted's ConnectorPoint 8.32 pt below its composite, 0.974659 along
+	 * y alone). Measured past the right and the bottom edge; a child reaching past the left or top edge is left where its
+	 * constraints put it, the bounding box aligned afterwards as before (Word scales the Inverted layout's ConnectorPoint
+	 * above its composite by 0.950238 and centres the content, a factor not read: CR-082 phase 8 findings 8.2). Before
+	 * the hand scales, which are the data's, not the layout's (not measured together). Not along an axis the composite
+	 * or a child may grow along (a rule of INF: Horizontal Bullet List's composite, parTx and desTx, whose text makes
+	 * the item taller than the lin's h and the lin then takes it; the survey's s82-21f1a076c3-02, exact before).
+	 */
+	static void squeeze(LayoutNode node, Box frame) {
+		if (node.parent == null || !"lin".equals(node.parent.algType())) {
+			return;
+		}
+		double right = 0, bottom = 0;
+		boolean growsW = TextGrow.canGrow(node, "w"), growsH = TextGrow.canGrow(node, "h");
+		for (LayoutNode child : node.children) {
+			if (child.box != null) {
+				right = Math.max(right, child.box.x + child.box.w - frame.x);
+				bottom = Math.max(bottom, child.box.y + child.box.h - frame.y);
+			}
+			growsW |= TextGrow.canGrow(child, "w");
+			growsH |= TextGrow.canGrow(child, "h");
+		}
+		double sx = !growsW && frame.w > 0 && right > frame.w + 1e-9 ? frame.w / right : 1;
+		double sy = !growsH && frame.h > 0 && bottom > frame.h + 1e-9 ? frame.h / bottom : 1;
+		if (sx == 1 && sy == 1) {
+			return;
+		}
+		for (LayoutNode child : node.children) {
+			Box b = child.box;
+			if (b != null) {
+				child.box = new Box(frame.x + (b.x - frame.x) * sx, frame.y + (b.y - frame.y) * sy, b.w * sx, b.h * sy);
+			}
 		}
 	}
 

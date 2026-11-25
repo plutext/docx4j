@@ -572,11 +572,15 @@ public final class SmartArtLayout {
 			return null;
 		}
 		String text = text(n, folded);
-		List<Point> points = MoveWithMerge.sources(n);
-		// a transition the node presents that has text of its own (Text Card's numbers: numberText presents its
-		// sibTrans, whose text is "01"), its text fitted as a point's is
+		// the points the node presents, in presOf order: its content points (MoveWithMerge.sources), and a transition it
+		// presents, a paragraph of its own as a node is: one with text of its own (Text Card's numbers: numberText
+		// presents its sibTrans, whose text is "01") fitted as a point's is, one without text an empty paragraph (Bubble
+		// Picture List's parent_text, presOf desOrSelf: Word caches a bullet paragraph for each child's parTrans and for
+		// every sibTrans but the last, and fits the block with them: 30, 22, 17 and 12 for one to five children, Word's
+		// round cr082-fit8; CR-082 phase 8 findings 8.3). A transition the data has no point for is none (not measured)
+		List<Point> points = new ArrayList<>();
 		for (Point p : n.presOf) {
-			if (!p.isContent() && !points.contains(p) && p.source != null && p.source.getT() != null && !text(p.source.getT()).isEmpty()) {
+			if ((p.isContent() || p.source != null) && !points.contains(p)) {
 				points.add(p);
 			}
 		}

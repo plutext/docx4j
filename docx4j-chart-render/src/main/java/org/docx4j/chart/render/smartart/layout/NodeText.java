@@ -33,6 +33,7 @@ import jakarta.xml.bind.JAXBElement;
 import org.docx4j.chart.render.smartart.layout.DataModel.Point;
 import org.docx4j.chart.render.smartart.layout.LayoutNode.Deferred;
 import org.docx4j.dml.CTRegularTextRun;
+import org.docx4j.dml.CTTextCharacterProperties;
 import org.docx4j.dml.CTTextParagraph;
 
 /**
@@ -57,12 +58,33 @@ final class NodeText {
 		final List<CTRegularTextRun> runs;
 		/** Its point is custom text (custT): its runs keep their sizes. */
 		final boolean custom;
+		/**
+		 * An empty placeholder point's prompt (prSet phldr with phldrT, no text: the gallery's "Write a description of
+		 * the significance of this event" under every Bullet Timeline event), which Word fits the body by while caching
+		 * the paragraph empty (Word's round cr082-fit8: L1 15 and L2 11 with the prompts, 20 and 15 without them; CR-082
+		 * phase 8 findings 8.1); null for any other paragraph.
+		 */
+		final String prompt;
+		/**
+		 * The data paragraph's own default run properties (a:pPr/a:defRPr: the gallery's bold titles, Bullet Timeline's
+		 * and twenty more layouts' {@code <a:defRPr b="1"/>}, Small Dots' with a fill too), which Word caches in the
+		 * paragraph as they are and measures the text by (Word's round cr082-fit8; CR-082 phase 8 findings 8.4); null
+		 * where the data states none.
+		 */
+		final CTTextCharacterProperties defRPr;
 
 		Paragraph(String text, int level, List<CTRegularTextRun> runs, boolean custom) {
+			this(text, level, runs, custom, null, null);
+		}
+
+		Paragraph(String text, int level, List<CTRegularTextRun> runs, boolean custom, String prompt,
+				CTTextCharacterProperties defRPr) {
 			this.text = text;
 			this.level = level;
 			this.runs = runs;
 			this.custom = custom;
+			this.prompt = prompt;
+			this.defRPr = defRPr;
 		}
 	}
 
@@ -175,10 +197,12 @@ final class NodeText {
 			}
 			boolean custom = p.source.getPrSet() != null && Boolean.TRUE.equals(p.source.getPrSet().isCustT());
 			// a point without text is an empty paragraph: Word caches it, and it takes its line
-			// (Basic Matrix's empty child: a bullet paragraph of its own)
+			// (Basic Matrix's empty child: a bullet paragraph of its own; Bubble Picture List's transitions, round
+			// cr082-fit8); an empty placeholder's first paragraph carries its prompt, which the fit measures
+			String prompt = prompt(p);
 			List<CTTextParagraph> paras = p.source.getT() == null ? java.util.Collections.emptyList() : p.source.getT().getP();
 			if (paras.isEmpty()) {
-				t.paragraphs.add(new Paragraph("", level, new ArrayList<>(), custom));
+				t.paragraphs.add(new Paragraph("", level, new ArrayList<>(), custom, prompt, null));
 			}
 			for (CTTextParagraph para : paras) {
 				List<CTRegularTextRun> runs = runs(para);
@@ -186,10 +210,31 @@ final class NodeText {
 				for (CTRegularTextRun r : runs) {
 					sb.append(r.getT());
 				}
-				t.paragraphs.add(new Paragraph(sb.toString(), level, runs, custom));
+				CTTextCharacterProperties defRPr = para.getPPr() == null ? null : para.getPPr().getDefRPr();
+				t.paragraphs.add(new Paragraph(sb.toString(), level, runs, custom, prompt, defRPr));
+				prompt = null;
 			}
 		}
 		return t.paragraphs.isEmpty() ? null : t;
+	}
+
+	/**
+	 * The prompt an empty placeholder point is measured by: its prSet's phldrT where phldr is set and no paragraph of
+	 * its text has a run with text; null otherwise.
+	 */
+	static String prompt(Point p) {
+		if (p.source == null || p.source.getPrSet() == null || !Boolean.TRUE.equals(p.source.getPrSet().isPhldr())
+				|| p.source.getPrSet().getPhldrT() == null || p.source.getPrSet().getPhldrT().isEmpty()) {
+			return null;
+		}
+		if (p.source.getT() != null) {
+			for (CTTextParagraph para : p.source.getT().getP()) {
+				if (!runs(para).isEmpty()) {
+					return null;
+				}
+			}
+		}
+		return p.source.getPrSet().getPhldrT();
 	}
 
 	private static double param(LayoutNode node, String name, double dflt) {

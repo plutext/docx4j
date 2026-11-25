@@ -84,7 +84,8 @@ final class TextGrow {
 		double height = Math.max(h, 1e-3);
 		for (int i = 0; i < 12; i++) {
 			double[] box = SmartArtLayout.textRectSize(node, w, height);
-			double[] m = context.measure.measure(NodeTextBody.of(text, size, margins, TextFit.anchor(node)), box[0], 1e6);
+			// measured as the fit measures it (an empty placeholder by its prompt): not measured in a grown node
+			double[] m = context.measure.measure(NodeTextBody.of(text, size, margins, TextFit.anchor(node), true), box[0], 1e6);
 			if (m == null || m[1] != 0) {
 				return null;
 			}

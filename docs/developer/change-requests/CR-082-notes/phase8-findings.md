@@ -198,8 +198,151 @@ otherwise than we do, for a Word round; Vertical Circle List's boxes.
 
 | | Case | Rule followed | From | How to measure |
 |---|---|---|---|---|
-| U1 | An equ font reference at a factor whose target fits only smaller (7.5) | the reference comes down to the largest size whose share the target fits | symmetry with the measured direction | Bullet Timeline with a long description in L2, in a Word round |
+| U1 | An equ font reference at a factor whose target fits only smaller (7.5) | the reference comes down to the largest size whose share the target fits | symmetry with the measured direction | Bullet Timeline with a long description in L2, in a Word round (measured since: 8.5) |
 | U2 | A fill-idiom child of its own size (a literal of its own, grown text) (7.1) | centred in the composite; was at its origin | the idiom's reading | a layout with such a child, Word's cache |
 | U3 | A secFontSz-sized node whose primFontSz is a factor other than 1 of it (7.6) | the primFontSz rule's floor taken as stated | the one case at fact 1 | none in the gallery; a probe layout |
 | U4 | pyraAcctPos bef (7.2) | no slopes, turns or step text box (as before) | not in the gallery | Basic Pyramid with dir rev |
-| U5 | Every rule of 7.1 to 7.6 | PowerPoint's caches (the gallery) taken as Word's | phase 4's finding that the two agree where both are measured | the same diagrams in a Word round (7.7's pyramids are Word's) |
+| U5 | Every rule of 7.1 to 7.6 | PowerPoint's caches (the gallery) taken as Word's | phase 4's finding that the two agree where both are measured | the same diagrams in a Word round (7.7's pyramids are Word's) (measured since: 8.5) |
+
+## 8. Third step: Word's round cr082-fit8 (the two fits the second step left open)
+
+Begun 2026-11-26 on Jason's word ("do the Word round for Bubble Picture List and Bullet Timeline"). One round, 67
+diagrams with no cache (`build_phase8_fit_probes.py`): Bubble Picture List (28: the gallery's tree, children 0 to 5,
+a child of 1 to 12 words, parents of 1 to 6 words, the frame at 0.6 to 1.6 and the height halved and doubled, 1 to 8
+parents), Bullet Timeline (31: the gallery's trees, node 2's label 2 to 9 words and one long word, 400 to 1000 pt wide,
+1 to 8 nodes, a long description, the Inverted layout) and the second step's eight gallery diagrams laid out by Word
+(u5-step2). Word draws every one in Aptos (the theme's minor font); the harness measures with its metric clone Akasia.
+HEAD: 40 of 67 exact. After: 62 of 67, every size exact but one a point over (8.4). Analysed and ported by a Claude Fable 5.1 subagent
+in a worktree of its own (one pass: the rules, the port, the tests and their mutants, the gate, this section's draft);
+checked by the Opus 5.5 session (the diff read, the new tests run against the engine before it: the five rules' tests
+fail, the two guards pass; the gate's sets compared instance by instance with g27).
+
+### 8.1 An empty placeholder is measured by its prompt (Bullet Timeline)
+
+The gallery's Bullet Timeline data has, under every event, an empty placeholder child: prSet phldr="1" with phldrT
+"Write a description of the significance of this event" and no text. Word fits the body as if the prompt were the
+paragraph's text and caches the paragraph empty: the gallery's trees (bt1-gallery-01, -02) L1 15 and L2 11, where the
+engine fitted 20 and 15 (7.5's open case); the same tree generated again without the placeholders (bt1-gallery-03) is
+20 and 15 in Word, as the engine had it. Now the fit and the grow measure a body in which an empty placeholder's first paragraph holds its
+prompt as a run at the paragraph's size, and the cache holds the paragraph empty (`NodeText.prompt`,
+`NodeTextBody.of(..., measuring)`, `TextFit.measured`). All four Bullet Timeline gallery trees 5 of 5 in sizes; the
+other gallery layouts with such placeholders (Small Dots, Meet the Team, Alternating Circle Process, Numbered Dots,
+Text Card: prompts "Description" and "Role") unchanged by it.
+
+The all-placeholder body's own size. Word and PowerPoint cache the L2 bodies holding only a placeholder at 9 pt where
+the L2 holding "Node Three" is 11 (the group's); Numbered Dots Horizontal at 7 (its rule's floor) where the filled
+descText is 14; Numbered Dots Vertical, Alternating Circle Process, Small Dots, Meet the Team and Text Card at the
+filled sibling's size. One rule fits all: the body takes its group's size and comes down alone, to its floor, until the
+prompt fits on one line of the box (Akasia, unkerned: the prompt is 216.5 pt at 10 and 194.9 at 9 for Bullet Timeline's
+210.08 pt box; 151.5 at the floor 7 for Numbered Dots Horizontal's 139.4; 238.2 at 11 for Numbered Dots Vertical's 481;
+"Description" and "Role" fit at any size). **Not ported**: the engine writes no text body for a shape whose text is
+empty, so there is nowhere the 9 would go (the harness checks no empty body); the group's size is unaffected, as Word's
+is. Noted for a step that writes Word's empty bodies.
+
+### 8.2 A lin's composite child squeezes its overflow back along that axis (Bullet Timeline's geometry)
+
+Every 650-wide Bullet Timeline was 71960 EMU off at HEAD, exact at 800 and 1000 wide. Each event's composite places L1
+and L2 at DropPinPlaceHolder's r (0.16h = 51.2 pt) with w 0.83w (215.75 pt), 7 pt past the composite the lin gave it
+(259.94 pt wide, 320 high). Word keeps the composites where the lin puts them (the step 1650597 EMU, ours) and squeezes
+each one's content along x by s = w / (0.16h + 0.83w) = 0.973737: L1 210.08 pt wide, ConnectLine 0.01h x s (39572 EMU
+for 40640), every x from the composite's left x s (L1 at 634170 EMU: the composite's left, 1008 EMU, plus 51.2 x s), the
+heights as stated. The round: s = 0.8696 at 400 wide, 0.9737 at 650, 0.9873 at 700, 0.9905 with 2 nodes, 0.9376 with 5.
+The engine centred the overflowing content instead (-43511 EMU). Along y the same: Bullet Timeline Inverted's
+ConnectorPoint below the divider is centred on DropPinPlaceHolder's b (= h) and 16.64 pt tall, so the content reaches
+328.32 for 320; Word scales those composites' content by 320 / 328.32 = 0.974659 along y (L2 930838 EMU for 955040, L1
+613957 for 629919, the Bullet 205972 for 211328), x untouched. Now `AlgComposite.squeeze`: a composite whose parent is a
+lin scales its children's positions from its origin and their sizes by w over the farthest right and h over the
+farthest bottom, each axis alone, before the hand scales, and not along an axis the composite or a child may grow
+along (Horizontal Bullet List's items, rule h INF, grow past the lin's h with their text and the lin takes the height:
+the survey's s82-21f1a076c3-02 went from exact to 22 for 16 before the guard). Every regular Bullet Timeline probe exact (31 of 31 bt1 to bt5
+with 8.1 and 8.4); the Inverted layout's composites below the divider within 48 EMU (Word's content sits 0.004 pt
+lower: a constant shift, not read).
+
+The squeeze is a lin child's. Applied to every composite it undid the gallery: Basic Venn's circles reach 6.6 pt past
+its root composite on both sides, Increasing Arrows Process's childText 1.8 pt and Ascending Picture Accent Process's
+parTx 8.7 pt past the bottom, Radial List's childNode 39 pt past its cycle cell: Word keeps all of them as stated
+(exact or within 1 pt at HEAD). Snake cells (Meet the Team, Icon Circle Label List) are measured at a provisional frame
+and must not be squeezed there; Bending Picture Blocks' and Titled Picture Blocks' sizes came right under the squeeze
+with their boxes still off, and Name and Title Organization Chart's rootComposite (a hierRoot's child) came closer:
+**unmeasured** (U8), not ported.
+
+**Open**: a child past the top edge. The Inverted layout's composites above the divider centre their ConnectorPoint on
+DropPinPlaceHolder's t (= 0), so the content spans -8.32 to 320. Word scales it by 0.950238 (four shapes, to six
+digits) about the composite's top and centres it (4.009 pt free above and below). 320 / 0.950238 = 336.76 = 320 + 2.014
+x 8.32: not the span's 0.974659, not twice the overflow (0.950570: 392 EMU off in L2's height), not two passes of the
+bottom rule. Not read; such a child is left where its constraints put it and the content centred, as before.
+bt1-gallery-02 and bt6-inverted-01 to -04 stay off (99093 to 103744 EMU) with every size exact.
+
+### 8.3 A presented transition is a paragraph of its own (Bubble Picture List)
+
+Bubble Picture List's parent_text presents desOrSelf with no point type: each child's parTrans and sibTrans too (the
+last sibTrans hidden). Word caches a bullet paragraph for each of them, empty, at the child size, 15% line spacing and
+15% after: three parents with one child each (bp2-kids-02) "Node 1", "", "Item 1"; with two, "Node 1", "", "Item 1",
+"", "", "Item 2"; with five, fifteen paragraphs; the gallery's "Node One", "", "Node Two has a longer label". The
+engine presented the content points alone and fitted 35 for Word's 31 (the gallery), 35, 30, 27 and 22 for 30, 22, 17
+and 12 (one to five children), 38 to 31 for 33 to 29 (a child of 1 to 12 words). 7.4's question was the paragraphs,
+not the spacing: Word's PDFs put the items 9.905 pt apart at 9 pt over three paragraphs (3.30 each = 0.30 x 1.2207 x
+9: a 15% line and 15% after it, each of the font's single line), as the measure already had it. Now a shape's points
+are the presOf's content points and every presented transition the data has a point for, in presOf order (a textless
+one the empty paragraph a textless node already was: Basic Matrix). All 28 Bubble Picture List probes and the gallery's
+exact in every size. Only Bubble Picture List presents transitions without a point type in the gallery; a connector or
+arrow presenting its sibTrans without text now has a point whose text is empty, which the fit skips as before.
+
+### 8.4 The data paragraph's default run properties (the gallery's bold titles)
+
+26 gallery decks' data paragraphs carry `<a:pPr><a:defRPr b="1"/></a:pPr>` (Bullet Timeline, Meet the Team, Numbered
+Dots, Text Card and more; Small Dots' and Text Card Quote's with a solidFill inside). Word caches the defRPr in the
+paragraph as it is and draws the text bold (pdffonts: Aptos-Bold on those pages); the engine built the paragraph
+properties afresh, measured upright and cached no defRPr. Measured bold, the fits land: bt2-l1len-07's one long word
+"Supercalifragilisticexpialidocious" is 200.7 pt at 14 upright and 214.4 bold for a 210.08 box, 199.0 bold at 13
+(Word's 13; the engine 15, 14 with 8.2 alone); bt3-widths-01 at 400 wide 18 (19); Small Dots Horizontal hier5's
+titleText 27 (the point over since the second step: "has a longer" is 153.7 bold at 28 for 144.6); Alternating Circle
+Process's bigTitle 15 (16), Meet the Team's and Meet the Team Oval's nameText 11 (12). Now the paragraph's defRPr is
+copied into the cached paragraph (`NodeText.Paragraph.defRPr`, `NodeTextBody.of`), the run's sz and kern over it.
+Small Dots Horizontal hier8's titleText stays 19 for Word's 18: "Grandchild" bold at 19 is 96.5 pt for a 96.19 box
+less 0.0017 pt in the measure, a knife edge (Word kerns Aptos by its legacy kern table; Akasia has none).
+
+### 8.5 Confirmed
+
+U5: the second step's eight gallery diagrams laid out by Word are exact (Small Dots Horizontal hier5's titleText now
+too, 8.4; hier8's a point over). U1: a description that fits only small brings the title down with it (bt5-l2-04, -05:
+6 and 10 bullets, Word 13/10 and 8/6; 0.75 x 18 = 13.5 is cached 14), as the second step's rule has it.
+
+### 8.6 Tests
+
+`SmartArtFitRulesTest` (18, 7 new): an empty placeholder measured by its prompt and cached empty; a presented
+transition a paragraph of its own (six paragraphs for a parent and two children, the empties bullets at the child
+size at 15%); a data paragraph's defRPr cached and measured (13 bold for 14 upright); a lin's composite child squeezed
+along each overflowing axis (x by 200/230, y by 400/440, the other axis untouched); a root composite keeping its
+overflow; a composite whose child may grow not squeezed along that axis; a child past the left or top edge left alone.
+Each rule's mutant fails a test (8 mutants: the prompt not
+measured, textless transitions excluded, the defRPr not copied, no squeeze, the squeeze for every parent, along x only,
+past the left edge too, the grow guard off).
+
+### 8.7 The gate and the list
+
+| Set | Before (exact, within 1 pt) | After |
+|---|---|---|
+| gallery (229) | 100, 127 | 101, 128 (8 better: Bubble Picture List and Bullet Timeline exact, Bullet Timeline Inverted's sizes 5/5, Small Dots Horizontal hier5's and Alternating Circle Process's and the two Meet the Teams' sizes exact; 6 changed, off before and after: Picture Accent List and Picture Lineup closer, Accented Picture's desText further) |
+| survey (158) | 69, 94 | 69, 94 (unchanged instance by instance; the first gate had hList1's s82-21f1a076c3-02 worse, the grow guard restored it) |
+| fit8 (67, Word's round) | 40, 40 | 62, 62 (48 better, 3 changed: the Inverted layout's 5 within 99093 to 103744 EMU, every size exact) |
+| st3 (78) | 50, 65 | 50, 66 (l1-labeled-05 to 1pt) |
+| lab (18) | 4, 11 | 4, 13 (b1-vertical-06 and b2-horizontal-06 to 1pt; b1-vertical-05/-08/-09/-10 and b2-horizontal-04 closer, off still) |
+| the other 11 sets | | unchanged, instance by instance |
+
+No instance worse in any set. The allow-list, regenerated by `allowed_layouts.py` over the 15 sets and the round: **87 to
+89 layouts**, none removed: Bubble Picture List (`BubblePictureList`) and Bullet Timeline (`BulletTimeline`). Bullet
+Timeline Inverted stays out (8.2's open case). Module tests: 37 suites, 305 tests, 0 failures.
+
+### 8.8 Unmeasured (the rules this step follows without a Word file behind them)
+
+| | Case | Rule followed | From | How to measure |
+|---|---|---|---|---|
+| U6 | A prompt in a node a rule lets grow (TextGrow) (8.1) | measured as the fit measures it | the fit's rule | Vertical Bullet List with an empty placeholder child |
+| U7 | The size of an all-placeholder body (8.1's 9) | none written (no txBody for an empty body) | Word's and PowerPoint's caches read, not ported | write Word's empty bodies, then the one-line rule |
+| U8 | A snake's or a hierarchy's composite child whose children overflow (8.2) | left as stated (HEAD) | lin children measured; Bending/Titled Picture Blocks' sizes improve under the squeeze | Bending Picture Blocks in a Word round |
+| U9 | A child past the left edge (8.2) | left as stated, centred (HEAD) | the top edge's factor not read | Bullet Timeline Inverted above the divider is the open case |
+| U10 | The squeeze with a hand scale on the overflowing child (8.2) | squeeze, then the hand scale | order chosen | Bullet Timeline with L1 custScaleX |
+| U11 | A transition presented but absent from the data's points (8.3) | no paragraph | the data always has them in the gallery and the rounds | a probe with the cxn's parTransId missing |
+| U12 | A defRPr with a size or a face of its own (8.4) | copied as it is; the run's sz and kern over it | b="1" and b + solidFill measured | a probe with defRPr sz |
+| U13 | Picture Lineup's child with a position and no size (noted in 8.2) | the composite's whole size (HEAD) | PowerPoint's cache shows h - t | Picture Lineup in a Word round |
