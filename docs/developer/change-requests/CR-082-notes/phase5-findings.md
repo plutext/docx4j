@@ -1365,3 +1365,124 @@ fonts are the rule's in every row but the knife edges. What is worth a round is 
 - R24 (about 12): node 1 at custScaleX 200 and 300 % with "Internationalisation Beta" over widths, and every node at custScaleY 110 to
   150 % with the gallery's labels at 650 x 400: the same rule with another box, or a cap?
 - R25 (about 6): "Ag" at every node custScaleY 105 to 150 % and custScaleX 80 to 95 %: which sizes exist above 55?
+
+## 20. Word's round cr082-rulewalk8: trailing punctuation in the wrap, two below in Vertical Process, the size ceiling (2026-11-25)
+
+Jason, after §19: "let's do R23 to R25". As for §17 to §19, one Claude Fable 5.1 subagent did the analysis, the port, the tests and a
+draft of this section in its own git worktree; the Opus session ran the round, checked the port and committed. The round was run on
+his standing word for CR-082 rounds: `build_rule_walk8_probes.py`, 61 diagrams with no cache (47 Basic Process, 14 Vertical Process),
+all silent (the VM's to-vm 467, to-linux 414, to-vm 468). R24's rows scaled taller are in Vertical Process, not
+Basic Process as §19 had them: Basic Process's (gr3-gallery-y) are exact since §19. Every label is the gallery's or the builder's own English ("Ag", "Internationalisation Beta"; Vertical Process's "Node One" to "Node Five").
+- rw23-punct (8): every node at custScaleX 80 % custScaleY 79.75 % at 432 x 200 (rw22's deck) with the middle label the gallery's bare
+  and with ".", ",", ":", ";", "!", "?" and ")" appended.
+- rw23-plain (9): the same three labels unscaled at 540 x 250.784, 300 and 400 (rw22's frame before its hand scales).
+- rw24-wide (9): node 1 at custScaleX 200 % with "Internationalisation Beta" at 600 to 800 x 400, and at 300 % at 650 to 950 x 400, the
+  others one word.
+- rw24-vproc (14): Vertical Process, the gallery's labels: every node at custScaleY 110 to 150 % at 650 x 400 and 650 x 600; node 1 at
+  custScaleX 200 and 300 % at 650 x 600 and 800 x 400.
+- rw25-ceil (21): every label "Ag": every node at custScaleY 105, 110, 120 and 150 % and at custScaleX 80, 85, 90 and 95 % at 600 x 400
+  and 700 x 400; unscaled at 600, 700, 750, 800 and 900 x 400.
+
+With §19's port the engine had 52 of the 61 exact in geometry and 33 of 61 in their fonts.
+
+**Trailing punctuation hangs past the margin (R23; found by a Claude Fable 5.1 subagent, `fit-order9/SPEC.md` in the scratch folder).**
+Word writes all eight rw23-punct rows as the bare label (3 steps, 13 pt), its PDF breaking every one "Beta has a / noticeably / longer
+label than / the others<mark>". Ours kept the bare label at 4 steps and 14 pt (§19's knife edge) and took the seven marked ones to 10
+steps: in our measure the text at 18 at the unscaled width (the walk's box, 118.79 pt inside the insets) is five lines with any mark,
+the last word pushed down. Word's own widths settle it: rw23-plain's PDF at 18 has "than the others" 117.25 pt wide and "than the
+others." 122.04 (ours 117.51 and 122.41), so at 118.79 Word's marked line doesn't fit either, and Word kept it on the line. The mark
+hangs: a word's trailing punctuation is left out of the wrap's test, and the line is centred with it (the marked line's centre is the
+bare line's in both PDFs, the line 2.6 to 5.4 pt wider). Seven marks measured, one at a time; a run of marks, a mark before the line's
+end and other characters are not. rw23-plain, where "than the others." fits its 125.37 pt with room, breaks alike bare and marked and
+says nothing (all nine exact before and after).
+
+**Basic Process at custScaleX 200 and 300 % is §19's rule (R24).** rw24-wide: exact in geometry and fonts at §19's port. At 200 % node 1
+binds in two lines and Word writes a point below its fit (24, 26, 28, 30, 32 for 25 to 33); at 300 % node 1's line fits in one and
+"Gamma" binds, a point below again (25, 29, 33, 37 for 26, 30, 34, 38). §19's "two below at 200 and 300 %" was Vertical Process's.
+
+**Vertical Process: rows scaled taller are §19's rule; node 1 scaled wider alone is two below (R24).** rw24-vproc-01 to -10 (every node
+110 to 150 %): a point below the drawn fit in every row (23, 23, 22, 21, 20; 36, 36, 34, 32, 31), exact at §19's port; so
+sc2-process2-y-06, -08, -10 and sc4-process2-tall-12 (two to four below) are not of the Y scale but of their "Ag" labels (below).
+rw24-vproc-11, -13 and -14 (node 1 at 200 and 300 %, nodes 1 and 3 binding at 47, 31, 31): Word 45, 29, 29, two below where the rule
+writes one; sc3-process2-one-03, -05 and he3-process2-scale-03 (29 for 31) agree, and he3-process2-scale-05, nodes 1 *and* 2 at 200 %,
+is one below (30). The extra point comes with one node scaled wider alone among unscaled ones in this layout; what decides it is not read
+(a point per unscaled node fits the four Vertical Process rows and fails rw24-wide). rw24-vproc-12 (300 % at 650 x 600) is also off in
+geometry: Word scales the row down so that node 1 fills the frame (650 wide, the others 216.67 = 650 / 3, their unscaled 270 given up),
+ours holds node 1 to 650 and keeps the others at 270; with Word's widths node 3 binds at 40 and Word writes 38, two below again.
+
+**The size ceiling: a short label in a hand-scaled row is cut by a proportion, not a point (R25).** rw25-ceil: the unscaled rows 52, 60,
+65, 65, 65 (600 to 900 wide), exact. Every hand-scaled row is below the drawn fit by three to seven points, and the sizes written are
+dense (51 to 61, 65; never 62 to 64). Read with the grow, scale and he rows of the kind (`fit-order9/ceil9.txt`), against s*, the
+fractional size at which the binding node's block meets its inner height (65 where the start size fits):
+- Every node scaled taller (105 to 150 %, one line "Ag", 600, 650 and 700 wide): Word is the larger of the fit in the box before the hand
+  scales and 0.9 x min(s*, 65) floored (600: 52, 52, 56, 58 for fits 54, 57, 62, 65 over 52; 650: 56, 56, then 58 for 65 over 56; 700:
+  60 throughout, the unscaled fit); the proportion's band over 24 rows is [0.892, 0.908). Node 3 is a point lower wherever the row is
+  above that floor (55 for 56, 57 for 58; Word's PDF draws it so): its band [0.877, 0.894).
+- Every node scaled narrower (80 to 95 %, the height unchanged, so the box before the hand scales holds the drawn fit): Word is 0.95 x
+  min(s*, 65) floored, band [0.9502, 0.9514) over 12 rows (600: 59, 56, 53, 51 for 62, 59, 56, 54; 650 and 700: 61 where the fit is 65);
+  0.95 exactly fails one row by 0.02 pt.
+- Vertical Process, every node scaled taller with "Ag|Ag" binding in two lines (sc2-process2-y-06, -08, -10, sc4-process2-tall-12): 30,
+  30, 31, 46 for 32, 32, 34, 49, band [0.932, 0.935); node 3 a point lower again.
+- Rows scaled narrower across or wider along keep the fit (45 to 55: sc5-process1, gr4-x-06 to -09, sc2-process2-y-02, -04); one node
+  scaled taller alone keeps the unscaled nodes' fit (gr1-one-y).
+- What the sizes are not: §19's rule (one below; it fits every gallery-label row of these sets and none of the "Ag" rows); one proportion
+  for the gallery-label rows (their bands are empty: a point below is a point, not a proportion); a haircut of the box's height (the
+  plateau rows 65 -> 61 and 65 -> 58 need none); a function of the drawn height alone (700 plateaus at 60 where 600 and 650 do at 58); a
+  width bound ("Ag" is 1.09 em wide in Word's PDF); Word's line height differing from ours (the unscaled rows pin it within 0.6 %). 65 x
+  0.9 = 58.5 and 65 x 0.95 = 61.75 give the two plateaus, which is what makes the proportional reading convincing; the mechanism (an
+  autofit scale computed and then cut, or a box 5 or 10 % shorter fitted at a fractional size) is not read, nor why node 3 is a point
+  lower, nor why the proportion is the axis's. Nothing ported: three constants with no mechanism would touch the fit of every
+  hand-scaled row above 18.
+
+**Side readings.** Word's text is not always wider than ours: rw23-plain's "than the others" and "than the others." at 18 are 0.22 and
+0.30 % narrower in Word's PDF than in our measure, where §19's "Internationalisati" at 21 to 23 was 0.35 % wider. So the 0.3 % varies
+with the text, and the knife edges stay knife edges either way.
+
+**The port** (TextBody, the text measure; `port.diff` beside the spec):
+- `HANGING` (". , : ; ! ? )") and `hang`: the width of a word's trailing marks (0 where the word is marks alone: unmeasured, kept on the
+  line). `breakLines` leaves them out of the wrap's test and of the wider-than-a-line test; the line's width keeps them (`Line.hang`), so
+  an aligned line is placed with its mark, as Word draws it.
+- `layout`: a line's overflow and slack are read without its hanging marks, so the fit sees the bare label's lines.
+- Javadoc: the class's wrap bullet and the methods'.
+- TextBody lays out every SmartArt's text, drawn from Word's cache as from the engine's (PDF and HTML output too), so the hang
+  applies there; it is measured in Word's SmartArt only, not in other DrawingML text.
+
+Test in DiagramTextBodyTest (the text measure's tests):
+- `trailingPunctuationHangsPastTheMargin`: the gallery's label at 12 pt in a box as wide as its last line rounded up (its room under a
+  point); with each of the seven marks appended: the same lines, the last "than the others<mark>", centred half the mark's width further
+  left than the bare line, the measure's overflow 0 and block the bare label's; a mark that isn't the line's last word's counts and the
+  word goes down.
+
+The test fails on §19's engine (5 lines for 4) and on each mutant (`mut/`): the mark left out of the line's width (the centre), the hang
+counted as overflow (the measure's flag). A mutant letting any mark in a word hang passes: no row refutes it (none has a mark inside a
+word), so it isn't one of the round's. The existing tests pass unchanged.
+
+**Results.**
+- This round: 52 of 61 exact in geometry, as before; fonts 33 of 61, as before. The seven marked rw23-punct rows move from 269190 EMU
+  (10 steps) to the bare label's 38456 (4 steps for Word's 3, 14 for 13: §19's knife edge of the redo), so every row of the round is now
+  either exact or a known miss (rw23-punct-01 to -08 the knife edge; rw24-vproc-11 to -14 and rw25-ceil-01 to -16 the fonts above).
+- cr082-rulewalk7: rw22-edge-02 ("... the others.", the row that raised R23) moves likewise from 269190 to 38456 EMU, to the
+  knife edge of its three siblings; counts as before.
+- Every other set as before, geometry and fonts (rounds -rulewalk6 to -1, Vertical Process, pc, grow, lin, he, scale: 0 better, 0 worse).
+  The gate against 0c867bde5 (the 15 sets): 0 better, 0 worse, every count as before.
+- Module tests: 273 run, 0 failures (4 skipped); docx4j-export-fo-tests' SmartArtFoTest and SmartArtHtmlTest 21, 0 failures.
+
+**Not converged.**
+- The ceiling's proportion: 0.9 (taller, Basic Process), 0.95 (narrower), 0.935 (taller, Vertical Process's two lines), node 3 a point
+  lower; its mechanism. rw25-ceil-01 to -16, gr2-every-y-02 to -11, gr4-x-01 to -04, sc5-process1's and sc2-process2-y's "Ag" rows,
+  sc4-process2-tall-12 stay a point to seven over in their fonts, exact in geometry.
+- Vertical Process's node scaled wider alone: two below, one with two nodes scaled (rw24-vproc-11, -13, -14, sc3-process2-one-03, -05,
+  he3-process2-scale-03 a point over); rw24-vproc-12's row scaled down to the frame.
+- The redo's knife edge (rw18-edge, rw22-edge, rw23-punct: Word's text at 18 needs 0.3 % more than ours) and the measure's 0.2 to 0.35 %
+  either way; hanging punctuation beyond the seven marks, a run of them, a mark before the line's end.
+- Why 18 is skipped, the box before the hand scales, rw2-knife-02, the lin's 1023/1024, the fill's reference: as before.
+
+**Rounds that would decide what is left** (`fit-order9/SPEC.md` §4). The geometry is exact in every row of the round but the knife edges
+and rw24-vproc-12; what is left is fonts in hand-scaled rows with short labels and in Vertical Process's node scaled wider alone.
+- R26 (the ceiling's mechanism; about 12): "Ag" at X 0.8 and Y 1.2 together, X 0.8 with Y 0.9, Vertical Process at X 0.8 to 0.95, and a
+  two-line label in Basic Process at Y 1.2 to 1.5: is the proportion the axis's, the layout's or the lines'? Worth running only if the
+  ceiling's fonts matter to a consumer.
+- R27 (Vertical Process's extra point; about 6): node 1 alone at X 1.2, 1.5, 2 with a binding label, nodes 1 and 3 at X 2, node 2 alone,
+  and a frame narrower than node 1 at X 3.
+- Hanging punctuation beyond the measured (about 4): a run, quotes and brackets, a mark before the line's end. Cheap; the port's choices
+  for them are guesses.

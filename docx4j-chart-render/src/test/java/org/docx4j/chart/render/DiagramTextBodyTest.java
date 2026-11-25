@@ -104,6 +104,53 @@ public class DiagramTextBodyTest {
 		assertEquals(word.toString(), all.toString());
 	}
 
+	/**
+	 * CR-082 phase 5 findings §20 (Word's round cr082-rulewalk8, rw23-punct): a word's trailing punctuation hangs past
+	 * the right margin. The gallery's label ("Beta has a noticeably longer label than the others") in a box its last
+	 * line just fills breaks the same way with ".", ",", ":", ";", "!", "?" or ")" appended, the punctuation hanging:
+	 * the same lines, the line centred with its punctuation (Word's PDF: the line's centre is the bare line's), and the
+	 * measure reports no overflow and the same block (so the fit is the bare label's). A mark that isn't trailing
+	 * counts as before.
+	 */
+	@Test
+	public void trailingPunctuationHangsPastTheMargin() throws Exception {
+		String label = "Beta has a noticeably longer label than the others";
+		String ctr = "<a:pPr algn=\"ctr\"/>";
+		// the box: as wide as the bare label's last line, rounded up (its room under a point, less than any mark's width)
+		List<Drawing.Text> one = texts("lIns=\"0\" rIns=\"0\"", "", "<a:p>" + ctr + run("than the others") + "</a:p>", 500);
+		assertEquals(1, one.size());
+		double lineW = one.get(0).getWidth();
+		int box = (int) Math.ceil(lineW - 1e-6);
+		List<Drawing.Text> bare = texts("lIns=\"0\" rIns=\"0\"", "", "<a:p>" + ctr + run(label) + "</a:p>", box);
+		assertEquals("than the others", bare.get(bare.size() - 1).getText());
+		double[] bareM = measure(ctr + run(label), box);
+		assertEquals(0, bareM[1], 0);
+		for (String p : new String[] { ".", ",", ":", ";", "!", "?", ")" }) {
+			List<Drawing.Text> ts = texts("lIns=\"0\" rIns=\"0\"", "", "<a:p>" + ctr + run(label + p) + "</a:p>", box);
+			assertEquals(p, bare.size(), ts.size());
+			Drawing.Text last = ts.get(ts.size() - 1), bareLast = bare.get(bare.size() - 1);
+			assertEquals(p, "than the others" + p, last.getText());
+			double mark = last.getWidth() - lineW;
+			assertTrue(p, mark > 0.5);
+			// centred with the mark: half of it further left than the bare line
+			assertEquals(p, bareLast.getX() - mark / 2, last.getX(), 1e-6);
+			double[] m = measure(ctr + run(label + p), box);
+			assertEquals(p, 0, m[1], 0);
+			assertEquals(p, bareM[0], m[0], 1e-6);
+		}
+		// not trailing: the mark counts, and the word goes down a line
+		List<Drawing.Text> mid = texts("lIns=\"0\" rIns=\"0\"", "", "<a:p>" + ctr + run(label.replace("the others", "the. others")) + "</a:p>", box);
+		assertEquals(bare.size() + 1, mid.size());
+		assertEquals("others", mid.get(mid.size() - 1).getText());
+	}
+
+	/** The text measure of a body of one paragraph (its content given) in a box widthPt wide and 100pt tall: {block height, overflow, ...} */
+	private static double[] measure(String para, int widthPt) throws Exception {
+		String xml = "<dsp:txBody xmlns:dsp=\"" + DSP + "\" xmlns:a=\"" + A + "\"><a:bodyPr lIns=\"0\" rIns=\"0\"/><a:p>" + para + "</a:p></dsp:txBody>";
+		org.docx4j.dml.CTTextBody body = (org.docx4j.dml.CTTextBody) XmlUtils.unwrap(XmlUtils.unmarshalString(xml, Context.jc, org.docx4j.dml.CTTextBody.class));
+		return org.docx4j.chart.render.api.DiagramTextMeasures.of(FONTS, ThemeColors.of((org.docx4j.dml.Theme) null)).measure(body, widthPt, 100);
+	}
+
 	/** The nearest statement wins, for the bullet and the count alike: an own buAutoNum over the list style's buNone */
 	@Test
 	public void anOwnAutoNumberOverTheListStylesNoneIsCounted() throws Exception {

@@ -507,6 +507,12 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       Geometry is unchanged in every set (the round 42 of 46, its 4 off at the redo's knife edge and a wrap); fonts
       113 mended, 0 broken (the round's from 15 to 40 of 46). The walk has reached diminishing returns for Basic
       Process; what is left is the text measure and other layouts.
+      Then the text measure and Vertical Process (Jason: "let's do R23 to R25"; round cr082-rulewalk8, phase 5
+      findings §20; one Fable subagent): a word's trailing punctuation (. , : ; ! ? )) hangs past the right margin
+      in Word's wrap, the line centred with it; ported to TextBody (8 rows nearer, 0 changed elsewhere). Basic
+      Process at custScaleX 2 and 3 and Vertical Process's rows scaled taller are §19's rule. Not ported: Vertical
+      Process's node scaled wider alone (two below), and the size ceiling of short labels in hand-scaled rows (a
+      proportion of the fit: 0.9 taller, 0.95 narrower; no mechanism read).
 - **Phase 6, the gap report** (D9).
   - Every SmartArt in the probes, the gallery and a load-survey sample (through the portfolio) is rendered. Each one not
     drawn as its cache or as Word draws it is listed with its reason, for example: an algorithm not implemented, a

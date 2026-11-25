@@ -49,7 +49,9 @@ import org.docx4j.model.color.ThemeColors;
  * <ul>
  * <li>The rectangle less the body's insets ({@code lIns} and {@code rIns} 0.1in, {@code tIns} and {@code bIns}
  * 0.05in where unstated); lines wrapped to its width at spaces ({@code wrap="square"}), a word wider than a line
- * broken where it reaches the edge; not wrapped for {@code wrap="none"}.</li>
+ * broken where it reaches the edge; not wrapped for {@code wrap="none"}. A word's trailing punctuation (. , : ; ! ? ))
+ * hangs past the right margin: it doesn't push the word down a line, and the line is centred with it (Word's round
+ * cr082-rulewalk8, phase 5 findings §20; {@link #HANGING}).</li>
  * <li>A line's height is its line spacing ({@code lnSpc}: a percentage of its tallest run's font's ascent and descent,
  * or points), its baseline its height less its descent, but never above three quarters of its height (Aptos: from
  * a spacing of 92% down), the block reaching the last line's descent. Space before and after a paragraph
@@ -96,6 +98,8 @@ final class TextBody {
 		double start, width, ascent, descent, height, before, afterSpace, marR;
 		/** from the line's top to its baseline */
 		double drop;
+		/** what of its width is its last word's trailing punctuation, which hangs past the right margin ({@link #HANGING}) */
+		double hang;
 		/** a word wider than a whole line was broken onto it */
 		boolean broken;
 		/** the bullet, on a paragraph's first line */
@@ -373,8 +377,9 @@ final class TextBody {
 		laid.anchor = bp.getAnchor() == null ? "t" : bp.getAnchor().value();
 		laid.anchorCtr = Boolean.TRUE.equals(bp.isAnchorCtr());
 		for (Line x : lines) {
-			if (x.broken || wrap && x.start + x.width > iw - x.marR + 1e-9) laid.overflow = true;
-			laid.slack = Math.min(laid.slack, iw - x.marR - x.start - x.width);
+			// a line's hanging punctuation stands past the margin without overflowing it
+			if (x.broken || wrap && x.start + x.width - x.hang > iw - x.marR + 1e-9) laid.overflow = true;
+			laid.slack = Math.min(laid.slack, iw - x.marR - x.start - x.width + x.hang);
 		}
 		return laid;
 	}
@@ -564,9 +569,35 @@ final class TextBody {
 	}
 
 	/**
+	 * The punctuation a word ends with that hangs past the right margin where the word is the line's last (Word's round
+	 * cr082-rulewalk8, rw23-punct: "the others" with each of these appended breaks as the bare label does where the bare
+	 * label fills its line; CR-082 phase 5 findings §20). Other characters are not measured, nor more than one of these
+	 * (a run of them is let hang here).
+	 */
+	static final String HANGING = ".,:;!?)";
+
+	/**
+	 * The width of the trailing punctuation of a word ({@link #HANGING}), which hangs past the right margin where the
+	 * word ends its line; 0 where the word is punctuation alone (not measured: kept on the line).
+	 */
+	private static double hang(List<Piece> wd) {
+		double w = 0;
+		boolean letters = false;
+		for (int p = wd.size() - 1; p >= 0 && !letters; p--) {
+			String s = wd.get(p).text;
+			int k = s.length();
+			while (k > 0 && HANGING.indexOf(s.charAt(k - 1)) >= 0) k--;
+			letters = k > 0;
+			if (k < s.length()) w += wd.get(p).style.width(s.substring(k));
+		}
+		return letters ? w : 0;
+	}
+
+	/**
 	 * A segment's pieces broken into lines between start (the first line's, the bullet's after it) and right, later
-	 * lines from marL: at spaces, a space's width counted only where a word follows it on the line; a word wider than a
-	 * whole line broken at the character that reaches the edge
+	 * lines from marL: at spaces, a space's width counted only where a word follows it on the line; a word's trailing
+	 * punctuation let hang past the right margin ({@link #hang}), the line's width still counting it (Word centres the
+	 * line with it); a word wider than a whole line broken at the character that reaches the edge
 	 */
 	private static List<Line> breakLines(List<Piece> pieces, Line firstLine, double marL, double right) {
 		// the segment as words, each its pieces, and the spaces after each
@@ -604,8 +635,8 @@ final class TextBody {
 		List<Piece> pendingSpaces = new ArrayList<Piece>();
 		for (int w = 0; w < words.size(); w++) {
 			List<Piece> wd = new ArrayList<Piece>(words.get(w));
-			double ww = width(wd), sw = width(pendingSpaces);
-			if (!line.pieces.isEmpty() && !wd.isEmpty() && line.start + x + sw + ww > right) {
+			double ww = width(wd), sw = width(pendingSpaces), hg = hang(wd);
+			if (!line.pieces.isEmpty() && !wd.isEmpty() && line.start + x + sw + ww - hg > right) {
 				out.add(line);
 				line = next(line, marL);
 				x = 0;
@@ -613,7 +644,7 @@ final class TextBody {
 				sw = 0;
 			}
 			// a word wider than a whole line: broken at the edge
-			while (!wd.isEmpty() && line.pieces.isEmpty() && line.start + ww > right && length(wd) > 1) {
+			while (!wd.isEmpty() && line.pieces.isEmpty() && line.start + ww - hg > right && length(wd) > 1) {
 				List<Piece> head = fit(wd, right - line.start);
 				line.broken = true;
 				line.pieces.addAll(head);
@@ -622,12 +653,14 @@ final class TextBody {
 				line = next(line, marL);
 				wd = rest(wd, length(head));
 				ww = width(wd);
+				hg = hang(wd);
 			}
 			if (!line.pieces.isEmpty()) line.pieces.addAll(pendingSpaces);
 			x += line.pieces.isEmpty() ? 0 : sw;
 			line.pieces.addAll(wd);
 			x += ww;
 			line.width = x;
+			if (!wd.isEmpty()) line.hang = hg;
 			pendingSpaces = new ArrayList<Piece>(spaces.get(w));
 			if (wd.isEmpty() && line.pieces.isEmpty() && !pendingSpaces.isEmpty()) {
 				// leading spaces: on the line, with their width
