@@ -36,6 +36,7 @@ urn:microsoft.com/office/officeart/2009/layout/ReverseList
 urn:microsoft.com/office/officeart/2026/layout/SmallDotsHorizontal
 urn:microsoft.com/office/officeart/2026/layout/SmallDotsVertical
 urn:microsoft.com/office/officeart/2011/layout/TabList
+urn:diagrams.loki3.com/TabbedArc+Icon
 urn:microsoft.com/office/officeart/2026/layout/TextCardShortLineNumber
 urn:microsoft.com/office/officeart/2026/layout/TextCardShortLineQuote
 urn:microsoft.com/office/officeart/2026/layout/TextCardShortLineWide
@@ -54,8 +55,6 @@ urn:microsoft.com/office/officeart/2005/8/layout/bProcess4
 urn:microsoft.com/office/officeart/2005/8/layout/chart3
 urn:microsoft.com/office/officeart/2005/8/layout/chevronAccent+Icon
 urn:microsoft.com/office/officeart/2005/8/layout/cycle1
-urn:microsoft.com/office/officeart/2005/8/layout/cycle3
-urn:microsoft.com/office/officeart/2005/8/layout/cycle5
 urn:microsoft.com/office/officeart/2005/8/layout/cycle6
 urn:microsoft.com/office/officeart/2005/8/layout/cycle8
 urn:microsoft.com/office/officeart/2005/8/layout/default

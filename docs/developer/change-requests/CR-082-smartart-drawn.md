@@ -580,6 +580,12 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     Segmented Cycle; Vertical Equation). Open: the ring at other counts and reversed (Word's round cr082-cyc, built),
     Gear's site rects, Multidirectional Cycle, Alternating Flow; whether layouts with no hand-edited instance measured
     take the second tier (the survey's 4 hand-edited cycles on the six are off).
+  - **Sixth step done 2026-11-26** (Word's round cr082-cyc, 50 diagrams, findings §11; Fable-ported): with spacers the
+    first two pairs set the ring; a plain ring of box-shaped nodes sibSp apart by the slide rule; a head at the begin
+    runs the arc the other way, coincident ends a box apart; a hidden sp with text is no shape (Gear's sites). The round
+    29 to 37 of 50 within 1 pt, gallery 138 to 140, no instance worse. The round a criterion now: the list 95 to 94
+    (Tabbed Arc on; Continuous Cycle and Block Cycle off, at counts Word lays out otherwise). Open: Block Cycle of 8,
+    Continuous of 2 and 4, Gear of 3 (U20-U24), Multidirectional Cycle, Alternating Flow.
 
 ## 7. Risks
 

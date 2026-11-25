@@ -375,8 +375,23 @@ final class AlgCycle {
 			return;
 		}
 		double sinHalf = Math.sin(Math.toRadians(Math.abs(step)) / 2);
-		// the chord between neighbours is (1 + gap) item widths
+		// the chord between neighbours is (1 + gap) item widths; box-shaped items (rect, roundRect: not Basic Cycle's
+		// circles, which touch at their width along any line) are also at least sibSp apart when slid along the chord
+		// between the first and second positions and the second and third (Word's Continuous Cycle of seven: the
+		// nodes' half widths over cos 25.7 plus the gap, 1.175 for the plain chord's 1.065; of four: the half heights
+		// over sin 45, 0.77, which the plain chord overrules here, unmeasured why; round cr082-cyc, findings 11.2)
 		double r0 = sinHalf > 1e-6 ? (1 + gap) / (2 * sinHalf) : 0;
+		if (n > 2 && boxShaped(groups.get(0))) {
+			double[] ws = new double[n], hs = new double[n], thetas = new double[n];
+			for (int i = 0; i < n; i++) {
+				ws[i] = 1;
+				hs[i] = hOverW;
+				thetas[i] = stAng + i * step - 90;
+			}
+			for (int i = 0; i < Math.min(2, full ? n : n - 1); i++) {
+				r0 = Math.max(r0, slideRadius(ws, hs, thetas, step, gap, i, (i + 1) % n));
+			}
+		}
 		double[] xs = new double[n];
 		double[] ys = new double[n];
 		double minX = Double.POSITIVE_INFINITY, maxX = Double.NEGATIVE_INFINITY;
@@ -486,33 +501,19 @@ final class AlgCycle {
 		}
 		double r0 = 0;
 		int pairs = full ? count : count - 1;
-		// the plain chord between consecutive content items
-		int previous = -1, firstContent = -1;
-		for (int i = 0; i < count; i++) {
-			if (spacer.get(i)) {
-				continue;
-			}
-			if (previous >= 0) {
-				r0 = Math.max(r0, chordRadius((w[previous] + w[i]) / 2 + gap, (i - previous) * step));
-			} else {
+		int firstContent = -1;
+		for (int i = 0; i < count && firstContent < 0; i++) {
+			if (!spacer.get(i)) {
 				firstContent = i;
 			}
-			previous = i;
 		}
-		if (full && previous >= 0 && firstContent >= 0 && previous != firstContent) {
-			r0 = Math.max(r0, chordRadius((w[previous] + w[firstContent]) / 2 + gap, (count - previous + firstContent) * step));
-		}
-		// a spacer and its neighbour slid apart along the chord between their positions
-		for (int i = 0; i < pairs; i++) {
+		// the first item's chord to the second and the second's to the third: with a spacer among them the plain
+		// chord between content items is no floor (Word's Block Cycle of two: the nodes 0.551 of their width from the
+		// centre, below the plain 0.575), and a later pair may sit nearer than sibSp (Word's Block Cycle of twelve:
+		// the third pair 0.09 apart by this measure, the second 0.15; round cr082-cyc, findings 11.1)
+		for (int i = 0; i < Math.min(2, pairs); i++) {
 			int j = (i + 1) % count;
-			if (!spacer.get(i) && !spacer.get(j)) {
-				continue;
-			}
-			double phi = Math.toRadians(theta[i] + step / 2 + 90);
-			double x = (w[i] + w[j]) / 2, y = (h[i] + h[j]) / 2;
-			double cos = Math.abs(Math.cos(phi)), sin = Math.abs(Math.sin(phi));
-			double touch = Math.min(cos > 1e-9 ? x / cos : Double.POSITIVE_INFINITY, sin > 1e-9 ? y / sin : Double.POSITIVE_INFINITY);
-			r0 = Math.max(r0, chordRadius(touch + gap, step));
+			r0 = Math.max(r0, slideRadius(w, h, theta, step, gap, i, j));
 		}
 		if (!(r0 > 0)) {
 			return false;
@@ -570,6 +571,30 @@ final class AlgCycle {
 			reach = Math.max(reach, (th + head - th / 2) / 2);
 		}
 		return reach;
+	}
+
+	/** Whether the group's drawn shape is a box (rect, roundRect, snip and round variants), whose corners touch first. */
+	private static boolean boxShaped(List<LayoutNode> group) {
+		for (LayoutNode item : group) {
+			if (item.shape != null && item.shape.type != null && !item.shape.hideGeom) {
+				String t = item.shape.type;
+				return "rect".equals(t) || t.endsWith("RoundRect") || t.startsWith("round") || t.startsWith("snip");
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The radius at which items i and j, neighbouring positions, are sibSp apart when slid along the chord between their
+	 * positions: their boxes touch at the lesser of the half widths' sum over |cos phi| and the half heights' over
+	 * |sin phi|, phi the chord's direction (findings 10.2).
+	 */
+	private static double slideRadius(double[] w, double[] h, double[] theta, double step, double gap, int i, int j) {
+		double phi = Math.toRadians(theta[i] + step / 2 + 90);
+		double x = (w[i] + w[j]) / 2, y = (h[i] + h[j]) / 2;
+		double cos = Math.abs(Math.cos(phi)), sin = Math.abs(Math.sin(phi));
+		double touch = Math.min(cos > 1e-9 ? x / cos : Double.POSITIVE_INFINITY, sin > 1e-9 ? y / sin : Double.POSITIVE_INFINITY);
+		return chordRadius(touch + gap, step);
 	}
 
 	/** The radius at which a chord subtends {@code degrees} (under 180), or 0. */

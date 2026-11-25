@@ -163,7 +163,12 @@ public class SmartArtCycleConnectorsTest {
 
 	/** Block Cycle (cycle5): the node, a spacer and a 1D curved transition with pads per item */
 	private static CTDiagramDefinition blockCycle(String pad) throws Exception {
-		String cycle = "<dgm:layoutNode name=\"cycle\"><dgm:alg type=\"cycle\"><dgm:param type=\"stAng\" val=\"0\"/>"
+		return blockCycle(pad, 0);
+	}
+
+	/** As above, the first position at stAng (the layout states -90 under three nodes) */
+	private static CTDiagramDefinition blockCycle(String pad, int stAng) throws Exception {
+		String cycle = "<dgm:layoutNode name=\"cycle\"><dgm:alg type=\"cycle\"><dgm:param type=\"stAng\" val=\"" + stAng + "\"/>"
 				+ "<dgm:param type=\"spanAng\" val=\"360\"/></dgm:alg><dgm:shape/><dgm:presOf/><dgm:constrLst>"
 				+ "<dgm:constr type=\"w\" for=\"ch\" forName=\"node\" refType=\"w\"/>"
 				+ "<dgm:constr type=\"w\" for=\"ch\" ptType=\"sibTrans\" refType=\"w\" refFor=\"ch\" refForName=\"node\" op=\"equ\" fact=\"0.3\"/>"
@@ -269,7 +274,21 @@ public class SmartArtCycleConnectorsTest {
 	 * first node, as Gear's are.
 	 */
 	private static CTDiagramDefinition wedge(String diamFact, String own, boolean dummiesOwn) throws Exception {
+		return wedge(diamFact, own, dummiesOwn, false, false);
+	}
+
+	/**
+	 * As above; headAtBegin states begSty arr and endSty noArr (the layout's dir rev branch); single puts both dummies
+	 * at one point (0.5 w, 0.08 h) with a longCurve, as the one-wedge branch does. The first-node variant also lays out
+	 * a hidden sp site presenting the node, as Gear's gearNsrcNode does.
+	 */
+	private static CTDiagramDefinition wedge(String diamFact, String own, boolean dummiesOwn, boolean headAtBegin, boolean single)
+			throws Exception {
 		String moveWith = dummiesOwn ? " moveWith=\"wedge1\"" : "";
+		String la = single ? "0.5" : "0.5173", ta = single ? "0.08" : "0.07", lb = single ? "0.5" : "0.8811", tb = single ? "0.08" : "0.7";
+		String rout = single ? "longCurve" : "curve";
+		String sty = headAtBegin || single ? "<dgm:param type=\"begSty\" val=\"arr\"/><dgm:param type=\"endSty\" val=\"noArr\"/>"
+				: "<dgm:param type=\"begSty\" val=\"noArr\"/><dgm:param type=\"endSty\" val=\"arr\"/>";
 		String mm = "<dgm:constr type=\"w\" val=\"1\"/><dgm:constr type=\"h\" val=\"1\"/>";
 		String dummies = "<dgm:layoutNode name=\"dummy1a\"" + moveWith + "><dgm:alg type=\"sp\"/><dgm:shape/><dgm:presOf/><dgm:constrLst>" + mm
 				+ "</dgm:constrLst><dgm:ruleLst/></dgm:layoutNode>"
@@ -282,27 +301,30 @@ public class SmartArtCycleConnectorsTest {
 				+ "<dgm:constr type=\"t\" for=\"ch\" forName=\"wedge1\" refType=\"w\" fact=\"0.07\"/>"
 				+ "<dgm:constr type=\"w\" for=\"ch\" forName=\"wedge1\" refType=\"w\" fact=\"0.84\"/>"
 				+ "<dgm:constr type=\"h\" for=\"ch\" forName=\"wedge1\" refType=\"h\" fact=\"0.84\"/>"
-				+ "<dgm:constr type=\"l\" for=\"" + (dummiesOwn ? "ch" : "des") + "\" forName=\"dummy1a\" refType=\"w\" fact=\"0.5173\"/>"
-				+ "<dgm:constr type=\"t\" for=\"" + (dummiesOwn ? "ch" : "des") + "\" forName=\"dummy1a\" refType=\"h\" fact=\"0.07\"/>"
-				+ "<dgm:constr type=\"l\" for=\"" + (dummiesOwn ? "ch" : "des") + "\" forName=\"dummy1b\" refType=\"w\" fact=\"0.8811\"/>"
-				+ "<dgm:constr type=\"t\" for=\"" + (dummiesOwn ? "ch" : "des") + "\" forName=\"dummy1b\" refType=\"h\" fact=\"0.7\"/>"
+				+ "<dgm:constr type=\"l\" for=\"" + (dummiesOwn ? "ch" : "des") + "\" forName=\"dummy1a\" refType=\"w\" fact=\"" + la + "\"/>"
+				+ "<dgm:constr type=\"t\" for=\"" + (dummiesOwn ? "ch" : "des") + "\" forName=\"dummy1a\" refType=\"h\" fact=\"" + ta + "\"/>"
+				+ "<dgm:constr type=\"l\" for=\"" + (dummiesOwn ? "ch" : "des") + "\" forName=\"dummy1b\" refType=\"w\" fact=\"" + lb + "\"/>"
+				+ "<dgm:constr type=\"t\" for=\"" + (dummiesOwn ? "ch" : "des") + "\" forName=\"dummy1b\" refType=\"h\" fact=\"" + tb + "\"/>"
 				// the arrow's h off the wedge's w, as Gear's connector1 is sized off gear1 (0.08 of the composite's w)
 				+ "<dgm:constr type=\"h\" for=\"ch\" forName=\"arrowWedge1\" refType=\"w\" refFor=\"ch\" refForName=\"wedge1\" fact=\"0.095238\"/>"
 				+ "<dgm:constr type=\"diam\" for=\"ch\" forName=\"arrowWedge1\" refType=\"w\" fact=\"" + diamFact + "\"/>"
 				+ "<dgm:constr type=\"l\" for=\"ch\" forName=\"arrowWedge1\" refType=\"w\" fact=\"0.5\"/>"
 				+ "<dgm:constr type=\"t\" for=\"ch\" forName=\"arrowWedge1\" refType=\"w\" fact=\"0.5\"/>"
-				+ (dummiesOwn ? "" : "<dgm:constr type=\"w\" for=\"ch\" forName=\"item\" refType=\"w\"/><dgm:constr type=\"h\" for=\"ch\" forName=\"item\" refType=\"h\"/>")
+				+ (dummiesOwn ? "" : "<dgm:constr type=\"w\" for=\"ch\" forName=\"item\" refType=\"w\"/><dgm:constr type=\"h\" for=\"ch\" forName=\"item\" refType=\"h\"/>"
+						+ "<dgm:constr type=\"l\" for=\"des\" forName=\"site\" refType=\"w\" fact=\"0.3\"/><dgm:constr type=\"t\" for=\"des\" forName=\"site\" refType=\"h\" fact=\"0.3\"/>")
 				+ "</dgm:constrLst><dgm:ruleLst/>"
 				+ "<dgm:layoutNode name=\"wedge1\"><dgm:alg type=\"sp\"/><dgm:shape type=\"pie\"/><dgm:presOf axis=\"ch\" ptType=\"node\" cnt=\"1\"/>"
 				+ "<dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode>"
 				+ (dummiesOwn ? dummies
 						: "<dgm:forEach name=\"first\" axis=\"ch\" ptType=\"node\" cnt=\"1\"><dgm:layoutNode name=\"item\"><dgm:alg type=\"composite\">"
 								+ "<dgm:param type=\"horzAlign\" val=\"none\"/><dgm:param type=\"vertAlign\" val=\"none\"/></dgm:alg>"
-								+ "<dgm:shape/><dgm:presOf/><dgm:constrLst/><dgm:ruleLst/>" + dummies + "</dgm:layoutNode></dgm:forEach>")
+								+ "<dgm:shape/><dgm:presOf/><dgm:constrLst/><dgm:ruleLst/>" + dummies
+								+ "<dgm:layoutNode name=\"site\"><dgm:alg type=\"sp\"/><dgm:shape type=\"rect\" hideGeom=\"1\"/><dgm:presOf axis=\"self\"/>"
+								+ "<dgm:constrLst>" + mm + "</dgm:constrLst><dgm:ruleLst/></dgm:layoutNode></dgm:layoutNode></dgm:forEach>")
 				+ "<dgm:forEach name=\"sib\" axis=\"ch\" ptType=\"sibTrans\" hideLastTrans=\"0\" cnt=\"1\"><dgm:layoutNode name=\"arrowWedge1\">"
-				+ "<dgm:alg type=\"conn\"><dgm:param type=\"connRout\" val=\"curve\"/><dgm:param type=\"srcNode\" val=\"dummy1a\"/>"
+				+ "<dgm:alg type=\"conn\"><dgm:param type=\"connRout\" val=\"" + rout + "\"/><dgm:param type=\"srcNode\" val=\"dummy1a\"/>"
 				+ "<dgm:param type=\"dstNode\" val=\"dummy1b\"/><dgm:param type=\"begPts\" val=\"tL\"/><dgm:param type=\"endPts\" val=\"tL\"/>"
-				+ "<dgm:param type=\"begSty\" val=\"noArr\"/><dgm:param type=\"endSty\" val=\"arr\"/></dgm:alg><dgm:shape type=\"conn\"/><dgm:presOf/>"
+				+ sty + "</dgm:alg><dgm:shape type=\"conn\"/><dgm:presOf/>"
 				+ "<dgm:constrLst><dgm:constr type=\"w\" val=\"1\"/><dgm:constr type=\"begPad\"/><dgm:constr type=\"endPad\"/>" + own
 				+ "</dgm:constrLst><dgm:ruleLst/></dgm:layoutNode></dgm:forEach></dgm:layoutNode>";
 		return def(root);
@@ -357,5 +379,75 @@ public class SmartArtCycleConnectorsTest {
 		assertAdj("start", a, 4, 210.0, 0.02);
 		assertAdj("end", a, 3, 95.459, 0.03);
 		assertAdj("head angle", a, 2, 5.459, 0.01);
+	}
+	@Test
+	public void aBlockCycleOfTwoHasNoPlainChordFloor() throws Exception {
+		// Word's round cr082-cyc, cy2-blockcount-01: the nodes 0.551 of their width from the centre (the node and its
+		// spacer slid apart along the 45 degree chord: half heights over sin 45 plus sibSp, 0.779), under the plain
+		// chord's 0.575; the 1D arcs in the ring's 328.3 pt square
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(2), blockCycle("0.2", -90), 650, 400);
+		List<SmartArtLayout.Shape> nodes = named(r, "node");
+		assertEquals(2, nodes.size());
+		// within 0.4 pt (the round: 4031 EMU; the plain chord put them 10 pt off)
+		assertBox("node 1", nodes.get(0), 11.99, 103.25, 297.71, 193.51, 0.4);
+		assertBox("node 2", nodes.get(1), 340.30, 103.25, 297.71, 193.51, 0.4);
+		assertBox("arc", named(r, "sibTrans").get(0), 160.85, 35.85, 328.31, 328.31, 0.4);
+	}
+
+	@Test
+	public void aBlockCycleOfTwelveIsSetByItsSecondPair() throws Exception {
+		// cy2-blockcount-06: the second pair (the first spacer to the second node, 22.5 degrees off the horizontal:
+		// 0.62 / cos 22.5 + 0.15) sets the ring, 3.15 of the node; a third pair sits nearer than sibSp by that measure,
+		// which the slide over every pair (3.375) would not allow
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(12), blockCycle("0.2"), 650, 400);
+		List<SmartArtLayout.Shape> nodes = named(r, "node");
+		assertEquals(12, nodes.size());
+		// within a point (the round: 0.95 pt; the ring 0.12 % under Word's 3.1495)
+		assertBox("node 1", nodes.get(0), 296.67, 0.30, 56.65, 36.82, 1.0);
+		assertBox("node 4", nodes.get(3), 477.97, 181.59, 56.65, 36.82, 1.0);
+	}
+
+	@Test
+	public void aContinuousCycleOfSevenSlidesItsNodesApart() throws Exception {
+		// cy4-continuous-05: box-shaped nodes with no spacer are sibSp apart along the chord too: half widths over
+		// cos 25.7 plus the gap, 1.175 of the node for the plain chord's 1.065; the node 129.81 (409/2048 of 650)
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(7), continuousCycle(), 650, 400);
+		// within 0.3 pt (the round: 3105 EMU; the plain chord put them 11 pt off)
+		assertBox("first node", named(r, "nodeFirstNode").get(0), 260.10, 0.17, 129.81, 64.90, 0.3);
+		assertBox("second node", named(r, "nodeFollowingNodes").get(0), 397.77, 66.47, 129.81, 64.90, 0.3);
+	}
+
+	@Test
+	public void anArrowWithItsHeadAtTheBeginRunsTheOtherWay() throws Exception {
+		// Segmented Cycle reversed (cy8-rev-04): begSty arr, endSty noArr, the same ends and diam: the arc runs from
+		// dummy1b counter-clockwise to dummy1a, a leftCircularArrow about the same centre, adj4 30, the tip at 270
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(3), wedge("0.84", "", true, true, false), 400, 400);
+		SmartArtLayout.Shape a = named(r, "arrowWedge1").get(0);
+		assertEquals("leftCircularArrow", a.preset);
+		assertBox("arrow", a, 206.93 - 188.8, 196.0 - 188.8, 377.6, 377.6, 0.05);
+		assertAdj("start", a, 4, 30.0, 0.02);
+		assertAdj("end", a, 3, 275.459, 0.03);
+	}
+
+	@Test
+	public void anArcWhoseEndsCoincideRunsAllButAWidthRound() throws Exception {
+		// Segmented Cycle's one wedge (cy6-segmented-01): dummy1a and dummy1b both at (0.5 w, 0.08 h), a longCurve with
+		// the head at the begin: Word's circle of 168 passes through the point and a point one dummy's width (1 mm) to
+		// its right, its centre (201.42, 199.99) below them; the arrow runs clockwise from the right point (270.48) all
+		// but that width round to the tip at the left (269.52)
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(1), wedge("0.84", "", true, false, true), 400, 400);
+		SmartArtLayout.Shape a = named(r, "arrowWedge1").get(0);
+		assertEquals("circularArrow", a.preset);
+		assertBox("arrow", a, 201.417 - 188.8, 199.994 - 188.8, 377.6, 377.6, 0.05);
+		assertAdj("start", a, 4, 270.483, 0.02);
+		assertAdj("end", a, 3, 264.058, 0.03);
+	}
+
+	@Test
+	public void aHiddenSpWithTextIsNoShape() throws Exception {
+		// Gear's gear1srcNode and gear1dstNode (hideGeom rects presenting the node): Word caches none (cy7-gear, the gallery)
+		SmartArtLayout.Result r = SmartArtLayout.layout(data(3), wedge("0.84", "", false), 400, 400);
+		assertEquals(0, named(r, "site").size());
+		assertEquals(1, named(r, "arrowWedge1").size());
 	}
 }

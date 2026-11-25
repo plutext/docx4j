@@ -574,6 +574,19 @@ final class AlgConnector {
 			java.util.List<double[]> b = points(src.box, begCode, dst.box), e = points(dst.box, endCode, src.box);
 			beg = b.get(0);
 			end = e.get(0);
+			// the two ends at one point (Segmented Cycle's one wedge: dummy1a and dummy1b both at 0.5 w, 0.08 h): Word
+			// takes the end a box's width to the right, and the arc runs all but that round (round cr082-cyc, findings 11.3)
+			if (Math.hypot(end[0] - beg[0], end[1] - beg[1]) < 1e-9) {
+				end = new double[] { end[0] + dst.box.w, end[1], end[2], end[3] };
+			}
+		}
+		// the head at the begin (begSty arr, endSty noArr: Segmented Cycle reversed, its one wedge): the arc is run
+		// from the end to the begin, the other way round (findings 11.3)
+		boolean headAtBegin = "arr".equals(node.alg.param("begSty")) && "noArr".equals(node.alg.param("endSty"));
+		if (headAtBegin) {
+			double[] t = beg;
+			beg = end;
+			end = t;
 		}
 		double chord = Math.hypot(end[0] - beg[0], end[1] - beg[1]);
 		if (!(chord > 0)) {
@@ -592,6 +605,10 @@ final class AlgConnector {
 		Double diamV = node.values.get("diam");
 		if (diamV == null || !(Math.abs(diamV) > 1e-9)) {
 			return false;
+		}
+		if (headAtBegin) {
+			// the same circle run the other way: its centre on the other side of the chord, the sense turned
+			diamV = -diamV;
 		}
 		double radius = Math.abs(diamV) / 2;
 		boolean cw = (diamV >= 0) != longWay;

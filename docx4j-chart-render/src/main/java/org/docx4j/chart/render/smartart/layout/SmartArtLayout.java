@@ -642,7 +642,9 @@ public final class SmartArtLayout {
 				return null;
 			}
 		} else {
-			if (n.shape.hideGeom && text.trim().isEmpty() && !keptEmpty(n)) {
+			// a hidden sp with text (Gear's gear1srcNode and gear1dstNode, connection sites presenting the node, which
+			// the gear shows) is no shape of Word's cache either (round cr082-cyc, findings 11.4)
+			if (n.shape.hideGeom && (text.trim().isEmpty() && !keptEmpty(n) || "sp".equals(n.algType()))) {
 				return null;
 			}
 			preset = n.shape.type;
