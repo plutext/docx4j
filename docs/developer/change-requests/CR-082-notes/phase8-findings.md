@@ -346,3 +346,61 @@ Timeline Inverted stays out (8.2's open case). Module tests: 37 suites, 305 test
 | U11 | A transition presented but absent from the data's points (8.3) | no paragraph | the data always has them in the gallery and the rounds | a probe with the cxn's parTransId missing |
 | U12 | A defRPr with a size or a face of its own (8.4) | copied as it is; the run's sz and kern over it | b="1" and b + solidFill measured | a probe with defRPr sz |
 | U13 | Picture Lineup's child with a position and no size (noted in 8.2) | the composite's whole size (HEAD) | PowerPoint's cache shows h - t | Picture Lineup in a Word round |
+
+## 9. Fourth step: the allow-list's rule per diagram (hand edits)
+
+Begun 2026-11-26 on Jason's word ("do the per-diagram hand-edit rule and the cycles' connectors"), which settles the
+form phase 6's appendix left open ("The rule relaxed: unedited instances only": he leaned to a sensible rule, the
+recommendation was per diagram). Implemented by the Opus 5.5 session, reviewed by a Claude Fable 5.1 subagent (no
+defect; its minor points taken: the probe harness includes the second tier, the unlisted-cache log names the edit,
+`allowed_layouts.py` stops when the edits table doesn't match the reports and wants an unedited gallery instance). No
+Word round: the gate's sets already hold the instances.
+
+### 9.1 The rule
+
+A **hand edit** is a `cust*` attribute on any point's `dgm:prSet` in the data model (custAng, custFlipVert/Hor,
+custSzX/Y, custScaleX/Y, custT, custLinFactX/Y, custLinFactNeighborX/Y, custRadScaleRad/Inc): what a resize, a move,
+a turn or a text size set by hand in Word or PowerPoint writes (`layout_edits.py` reads the same attributes from the
+gate's decks). The allow-list gains a **second tier**: a layout not listed whose every instance with no hand edit, in
+the gallery and Word's rounds, passes the list's measure (every box and every text size within 1 pt) is listed as
+`<uniqueId> unedited`. The engine lays out a diagram on such a layout only when its data model carries no hand edit
+(`AllowedLayouts.allows(uniqueId, data)`); one with a hand edit is drawn as its text, a list, as a layout not listed
+is, and the reason given names the edit. `SmartArt.writeCache` follows the same rule (a hand-edited diagram on a
+second-tier layout is written only on the caller's word, `anyLayout`). The first tier is as it was, edited or not.
+
+### 9.2 The list
+
+`allowed_layouts.py <reports> <gallery> <edits.tsv>` (the third argument new: `layout_edits.py`'s table over the 16
+sets) over HEAD's gate (g2): the first tier unchanged, 89; the second **3**:
+
+| Layout | Unedited instances (gallery, rounds) | Hand-edited instances within 1 pt (rounds) |
+|---|---|---|
+| Basic Process (`process1`) | 3 + 28, all exact | 34 of 39 |
+| Vertical Process (`process2`) | 1 + 1, exact | 47 of 51 |
+| Basic Cycle (`cycle2`) | 3 + 2, all within 1 pt, none exact | 7 of 8 |
+
+Vertical Process's unedited instances are 2; the survey adds two more, both drawn as Word draws them (below).
+
+**The Labeled Hierarchies are not in it.** Phase 6's appendix grouped them with these three as "off for hand-edited
+round probes", but their misses carry no `cust*` attribute: the lab round's (phase 4) b1-vertical-05, -08, -09, -10
+(Labeled Hierarchy with 3 to 5 top nodes: boxes off, bgRect a point over) and b2-horizontal-04 (Horizontal Labeled
+Hierarchy: boxes off, the level shapes a point over) are unedited. The hand-edit rounds (`build_labeled_edit_probes.py`,
+cr082-lhedit) aren't in the gate's sets. They stay off for their banded trees, not for hand edits.
+
+### 9.3 The survey
+
+The survey's cacheless sample is the check (123 of its 158 diagrams are hand-edited). On the three layouts: 7 diagrams.
+**2 are now laid out**, both unedited Vertical Process: s82-2baa9dd54e-01 exact, s82-2aa7dd53a6-01 within 0.9 pt. The
+5 hand-edited stay a list, as before: Basic Process s82-0b2ae5f6ed-06 (custScaleX/Y, custT; 7 pt off) and
+s82-2f1699761b-01 (custT; 24 pt), Vertical Process s82-2a3742a575-01, -06 and s82-5995953a2b-02 (80 to 256 pt). So no
+diagram the engine draws by this rule is drawn off. The engine's layouts are unchanged (the spike harness doesn't read
+the list), so the gate's sets are as at HEAD.
+
+### 9.4 Tests
+
+`AllowedLayoutsTest` (2, new): each of the fourteen `cust*` attributes is a hand edit and none is not; the second tier
+laid out only with no hand edit, a copy's `#n` ignored, the first tier edited or not. `CachelessSmartArtTest` (12, 2
+new): a diagram on a second-tier id drawn laid out, the same with a custScaleX drawn as a list, a first-tier layout
+laid out hand-edited; `writeCache` declining the hand-edited one (the reason naming custScaleX) and writing it on the
+caller's word. Five mutants each fail a test (the edit not checked, the second tier dropped, custScaleX or
+custRadScaleInc not read, the `unedited` mark not parsed). Module tests: 311, 0 failures; SmartArtFoTest and SmartArtHtmlTest 24.

@@ -566,6 +566,11 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     128 within 1 pt; no instance worse in any set. The list 87 to 89 (Bubble Picture List, Bullet Timeline). Open:
     Bullet Timeline Inverted's content above its divider (Word's factor not read), the all-placeholder body's own size.
     Next: the hand-edit rule per diagram, the cycles' connectors.
+  - **Fourth step done 2026-11-26** (the hand-edit rule per diagram, findings §9; Jason's word decided the form): a
+    second tier of the list, a layout whose every unedited instance passes laid out only for a diagram with no `cust*`
+    attribute on any point's prSet; one with a hand edit drawn as its text, as before. The tier: Basic Process, Vertical
+    Process, Basic Cycle. The Labeled Hierarchies are not in it (their misses are unedited). The survey: 2 more diagrams
+    laid out (exact and 0.9 pt), the 5 hand-edited ones a list as before. Next: the cycles' connectors.
 
 ## 7. Risks
 

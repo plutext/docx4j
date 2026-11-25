@@ -92,3 +92,8 @@ urn:microsoft.com/office/officeart/2005/8/layout/vList6
 urn:microsoft.com/office/officeart/2005/8/layout/vProcess5
 urn:microsoft.com/office/officeart/2005/8/layout/venn1
 urn:microsoft.com/office/officeart/2005/8/layout/venn3
+# Laid out only for a diagram with no hand edit (no dgm:prSet cust* attribute; phase 8 findings §9): every
+# instance with none within 1 pt, as above; a diagram with one is drawn as its text.
+urn:microsoft.com/office/officeart/2005/8/layout/cycle2 unedited
+urn:microsoft.com/office/officeart/2005/8/layout/process1 unedited
+urn:microsoft.com/office/officeart/2005/8/layout/process2 unedited

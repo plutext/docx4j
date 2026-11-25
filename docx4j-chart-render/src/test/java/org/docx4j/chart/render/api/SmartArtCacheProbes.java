@@ -79,7 +79,8 @@ public class SmartArtCacheProbes {
 				DiagramRef ref = inline == null ? null : DiagramRef.of(pkg.getMainDocumentPart(), inline);
 				if (ref == null || ref.getLayoutPart() == null || ref.getDataPart() == null) continue;
 				String id = ref.getLayoutPart().getJaxbElement().getUniqueId();
-				if (!AllowedLayouts.allows(id) || !seen.add(id)) continue;
+				// a second-tier layout too: the data model as docx4j makes it carries no hand edit (phase 8 findings §9)
+				if (!(AllowedLayouts.allows(id) || AllowedLayouts.onlyUnedited(id)) || !seen.add(id)) continue;
 				String stem = "p5-" + id.substring(id.lastIndexOf('/') + 1).replaceAll("[^A-Za-z0-9]+", "_");
 				asDocx4jMakesIt(pkg, ref);
 				pkg.save(new File(out, stem + "-bare.docx"));

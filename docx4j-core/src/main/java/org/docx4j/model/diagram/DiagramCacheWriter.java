@@ -39,7 +39,8 @@ public interface DiagramCacheWriter {
 	 * Writes the diagram's presentation model and drawing cache.
 	 *
 	 * @param anyLayout whether to write a cache for a layout that isn't one the engine is known to
-	 *            reproduce as Word does (phase 4's allow-list); else such a diagram is declined
+	 *            reproduce as Word does (phase 4's allow-list), or for a hand-edited diagram on a layout listed
+	 *            only for one with no hand edit (CR-082 phase 8); else such a diagram is declined
 	 * @param replacePresentation whether presentation points the data model holds (made by docx4j's
 	 *            own earlier SmartArt code, {@code CreateDocxWithSmartArt}'s) are replaced; else such a
 	 *            data model is declined, its presentation points being Word's or another producer's

@@ -28,7 +28,9 @@ def tail(u):
     return u.rsplit('/', 1)[-1]
 
 
-allowed = {short(l.strip()) for l in open(allowf, encoding='utf-8') if l.strip() and not l.startswith('#')}
+lines = [l.split() for l in open(allowf, encoding='utf-8') if l.strip() and not l.startswith('#')]
+allowed = {short(f[0]) for f in lines}
+unedited = {short(f[0]) for f in lines if len(f) > 1 and f[1] == 'unedited'}  # phase 8 findings §9
 info = {}
 for r in csv.DictReader(open(os.path.join(phase4, 'gallery-layouts.tsv'), encoding='utf-8'), delimiter='\t'):
     info.setdefault(short(r['uniqueId']), r)
@@ -78,4 +80,4 @@ print('| Layout | Category | uniqueId | Laid out with no cache | Gallery (PowerP
       '| Survey cacheless (Word) | Cacheless in sample |')
 print('|---|---|---|---|---|---|---|---|---|')
 for a, cat, name, t, g, rp, missed, sv, n in rows:
-    print(f"| {name} | {cat} | {t} | {'yes' if a else 'no'} | {g} | {rp} | {missed} | {sv} | {n or ''} |")
+    print(f"| {name} | {cat} | {t} | {('unedited only' if any(u.endswith('/' + t) for u in unedited) else 'yes') if a else 'no'} | {g} | {rp} | {missed} | {sv} | {n or ''} |")

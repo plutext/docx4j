@@ -280,7 +280,7 @@ public final class SmartArt {
 		org.docx4j.openpackaging.parts.DrawingML.DiagramLayoutPart lp = ref.getLayoutPart();
 		org.docx4j.dml.diagram.CTDiagramDefinition def = lp == null ? null : lp.getJaxbElement();
 		if (def == null) return "no layout definition";
-		if (!AllowedLayouts.allows(def.getUniqueId())) return "its layout (" + def.getUniqueId() + ") isn't one the engine reproduces";
+		if (!AllowedLayouts.allows(def.getUniqueId(), data)) return notListed(def.getUniqueId(), data);
 		ChartFonts fonts = ChartFonts.of(host).withFontKernTables();
 		SmartArtLayout.Result r = SmartArtLayout.layout(data, def, cx / 12700.0, cy / 12700.0, DiagramTextMeasure.of(fonts, theme));
 		if (r.declined != null) return "the engine declined it (" + r.declined + ")";
@@ -293,9 +293,17 @@ public final class SmartArt {
 		return painter.paint(drawing, fonts, relId -> null);
 	}
 
+	/** Why a diagram on this layout isn't laid out: its layout not listed, or listed only for a diagram with no hand edit */
+	private static String notListed(String uniqueId, org.docx4j.dml.diagram.CTDataModel data) {
+		if (AllowedLayouts.onlyUnedited(uniqueId)) return "its layout (" + uniqueId + ") is one the engine reproduces only with no hand edit, and it has one ("
+				+ AllowedLayouts.handEdit(data) + ")";
+		return "its layout (" + uniqueId + ") isn't one the engine reproduces";
+	}
+
 	/**
 	 * {@code smartart.cache.unlisted}: a drawing cache written for a diagram whose layout isn't one the engine is known
-	 * to reproduce as Word does (phase 4's allow-list), on the caller's word (CR-082 phase 5); logged at info
+	 * to reproduce as Word does (phase 4's allow-list), or a hand-edited one whose layout is listed only for a diagram
+	 * with no hand edit (phase 8 findings §9), on the caller's word (CR-082 phase 5); logged at info
 	 */
 	public static final String CACHE_UNLISTED = "smartart.cache.unlisted";
 
@@ -310,7 +318,8 @@ public final class SmartArt {
 	 * model, so that a reader that draws only the cache draws it too. Its text is fitted in its host's theme fonts.
 	 * Prefer {@link org.docx4j.model.diagram.DiagramCache#write}, which needs no dependency on this module.
 	 *
-	 * @param anyLayout whether a layout not on the allow-list is written too ({@link #CACHE_UNLISTED})
+	 * @param anyLayout whether a layout not on the allow-list is written too, and a hand-edited diagram on a layout listed
+	 *            only for one with no hand edit ({@link #CACHE_UNLISTED})
 	 * @param replacePresentation whether presentation points its data model holds are replaced
 	 * @return null where written, else why not
 	 */
@@ -325,8 +334,8 @@ public final class SmartArt {
 		org.docx4j.openpackaging.parts.DrawingML.DiagramLayoutPart lp = ref.getLayoutPart();
 		org.docx4j.dml.diagram.CTDiagramDefinition def = lp == null ? null : lp.getJaxbElement();
 		if (def == null) return "no layout definition";
-		boolean listed = AllowedLayouts.allows(def.getUniqueId());
-		if (!listed && !anyLayout) return "its layout (" + def.getUniqueId() + ") isn't one the engine reproduces";
+		boolean listed = AllowedLayouts.allows(def.getUniqueId(), data);
+		if (!listed && !anyLayout) return notListed(def.getUniqueId(), data);
 		// as they were, should the drawing part not be added after the data model is written
 		org.docx4j.dml.diagram.CTPtList ptLst = data.getPtLst();
 		org.docx4j.dml.diagram.CTCxnList cxnLst = data.getCxnLst();
@@ -365,7 +374,8 @@ public final class SmartArt {
 		}
 		if (!listed) {
 			log.info(CACHE_UNLISTED + ": a drawing cache written for a SmartArt diagram whose layout (" + def.getUniqueId()
-					+ ") isn't on the allow-list (CR-082 phase 5)");
+					+ (AllowedLayouts.onlyUnedited(def.getUniqueId()) ? ") is on the allow-list only with no hand edit, and it has one (" + AllowedLayouts.handEdit(data) + ")"
+							: ") isn't on the allow-list") + " (CR-082 phase 5)");
 		}
 		return null;
 	}

@@ -307,4 +307,37 @@ public class CachelessSmartArtTest {
 		assertNotNull(list);
 		assertNotEquals(laid.getChildren().size(), list.getChildren().size());
 	}
+
+	/** The deck's data with a hand edit: a custScaleX on its first point's prSet, as a resize in Word writes */
+	private static String handEdited(Map<String, String> deck) {
+		return deck.get("ppt/diagrams/data1.xml").replaceFirst("<dgm:prSet(?=[\\s/>])", "<dgm:prSet custScaleX=\"120000\"");
+	}
+
+	/** Basic Process: listed only for a diagram with no hand edit (phase 8 findings §9) */
+	private static final String UNEDITED_ONLY = "urn:microsoft.com/office/officeart/2005/8/layout/process1";
+
+	@Test
+	public void aLayoutListedForUneditedDiagramsIsLaidOutOnlyWhereNoPointCarriesAHandEdit() throws Exception {
+		Map<String, String> deck = deck();
+		ThemeColors theme = theme(deck);
+		ShapeRenderer.Drawn laid = SmartArt.draw(diagram(deck, null), theme, "test");
+		ShapeRenderer.Drawn unedited = SmartArt.draw(diagram(deck, UNEDITED_ONLY), theme, "test");
+		ShapeRenderer.Drawn edited = SmartArt.draw(diagram(deck, UNEDITED_ONLY, null, handEdited(deck), null), theme, "test");
+		// the layout definition run is the deck's own, under the second tier's id
+		assertEquals(laid.getChildren().size(), unedited.getChildren().size());
+		assertNotNull(edited);
+		assertNotEquals(laid.getChildren().size(), edited.getChildren().size());
+		// a layout of the first tier is laid out hand-edited or not
+		assertEquals(laid.getChildren().size(), SmartArt.draw(diagram(deck, null, null, handEdited(deck), null), theme, "test").getChildren().size());
+	}
+
+	@Test
+	public void aCacheIsWrittenForAHandEditedDiagramOnALayoutListedForUneditedOnlyOnTheCallersWord() throws Exception {
+		Map<String, String> deck = deck();
+		String why = SmartArt.writeCache(diagram(deck, UNEDITED_ONLY, null, handEdited(deck), null), false, false);
+		assertNotNull(why);
+		org.junit.Assert.assertTrue(why, why.contains("only with no hand edit") && why.contains("custScaleX"));
+		assertEquals(null, SmartArt.writeCache(diagram(deck, UNEDITED_ONLY), false, true));
+		assertEquals(null, SmartArt.writeCache(diagram(deck, UNEDITED_ONLY, null, handEdited(deck), null), true, true));
+	}
 }
