@@ -195,7 +195,9 @@ public abstract class AbstractVisitorExporterGenerator<CC extends AbstractWmlCon
 			// repeating this...
 			org.docx4j.vml.CTTextbox textBox = getTextBox((org.docx4j.wml.Pict)unmarshalledNode);
 			
-			if (textBox!=null) {
+			// a v:textbox with no w:txbxContent (Word writes one) has no text to convert: until 17.3.7 an NPE that
+			// lost the whole document (CR-082 phase 6, five load-survey documents)
+			if (textBox!=null && textBox.getTxbxContent()!=null) {
 				
 				childResults = document.createDocumentFragment();
 				AbstractVisitorExporterGenerator<CC> generator = getFactory().createInstance(conversionContext, document, childResults);

@@ -244,6 +244,61 @@ public class CachelessSmartArtTest {
 	}
 
 	@Test
+	public void aDiagramWithNoCacheAndNoNodeIsDrawnAsNothing() throws Exception {
+		// phase 6: the load survey's cacheless org charts whose data holds a doc point alone; Word's save of each writes an
+		// empty cache, and draws nothing. Not the text list's empty drawing, nor a gap (render.smartart.no_node, at info)
+		Map<String, String> deck = deck();
+		ThemeColors theme = theme(deck);
+		String data = "<dgm:dataModel xmlns:dgm=\"" + DGM + "\" xmlns:a=\"" + A + "\"><dgm:ptLst>"
+				+ "<dgm:pt modelId=\"{00000000-0000-0000-0000-000000000001}\" type=\"doc\"><dgm:prSet/><dgm:spPr/></dgm:pt>"
+				+ "</dgm:ptLst><dgm:cxnLst/><dgm:bg/><dgm:whole/></dgm:dataModel>";
+		org.junit.Assert.assertNull(SmartArt.draw(diagram(deck, null, null, data, null), theme, "test"));
+		org.junit.Assert.assertNull(SmartArt.draw(diagram(deck, "urn:example.com/not/a/listed/layout", null, data, null), theme, "test"));
+	}
+
+	/** What a group's walk is handed for a diagram (CR-082 phase 6): the drawings painted, in order */
+	private static java.util.List<org.docx4j.dml.diagram2008.CTDrawing> painted(DiagramRef ref, ThemeColors theme, boolean[] drawn) {
+		java.util.List<org.docx4j.dml.diagram2008.CTDrawing> out = new java.util.ArrayList<>();
+		drawn[0] = SmartArt.diagrams(ref.getHost(), theme, "test").draw(ref.getRelIds(), CX, CY, (drawing, fonts, pictures) -> {
+			assertNotNull(fonts);
+			assertNotNull(pictures);
+			out.add(drawing);
+		});
+		return out;
+	}
+
+	@Test
+	public void aDiagramInAGroupIsResolvedAsOnePlacedByAnAnchorIs() throws Exception {
+		// phase 6: a group's, a canvas's or a locked canvas's diagram is drawn from what draw() would draw, through the
+		// group's walk: its cache; with none, the engine's where its layout is listed; else not drawn (no list in a
+		// group); with no node, nothing, as Word draws it
+		Map<String, String> deck = deck();
+		ThemeColors theme = theme(deck);
+		boolean[] drawn = new boolean[1];
+		DiagramRef cached = diagram(deck, null, null, null, deck.get("ppt/diagrams/drawing1.xml"));
+		java.util.List<org.docx4j.dml.diagram2008.CTDrawing> p = painted(cached, theme, drawn);
+		org.junit.Assert.assertTrue(drawn[0]);
+		assertEquals(1, p.size());
+		org.junit.Assert.assertSame(cached.getDrawing(), p.get(0));
+
+		p = painted(diagram(deck, null), theme, drawn);
+		org.junit.Assert.assertTrue(drawn[0]);
+		assertEquals(1, p.size());
+		assertEquals(SmartArt.draw(diagram(deck, null), theme, "test").getChildren().size(), p.get(0).getSpTree().getSpOrGrpSp().size());
+
+		p = painted(diagram(deck, "urn:example.com/not/a/listed/layout"), theme, drawn);
+		org.junit.Assert.assertFalse(drawn[0]);
+		org.junit.Assert.assertTrue(p.isEmpty());
+
+		String noNode = "<dgm:dataModel xmlns:dgm=\"" + DGM + "\" xmlns:a=\"" + A + "\"><dgm:ptLst>"
+				+ "<dgm:pt modelId=\"{00000000-0000-0000-0000-000000000001}\" type=\"doc\"><dgm:prSet/><dgm:spPr/></dgm:pt>"
+				+ "</dgm:ptLst><dgm:cxnLst/><dgm:bg/><dgm:whole/></dgm:dataModel>";
+		p = painted(diagram(deck, null, null, noNode, null), theme, drawn);
+		org.junit.Assert.assertTrue(drawn[0]);
+		org.junit.Assert.assertTrue(p.isEmpty());
+	}
+
+	@Test
 	public void aDiagramWithNoCacheOnAnotherLayoutIsItsTextAsAList() throws Exception {
 		Map<String, String> deck = deck();
 		ThemeColors theme = theme(deck);

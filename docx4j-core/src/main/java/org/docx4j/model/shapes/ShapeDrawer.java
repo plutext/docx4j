@@ -50,6 +50,20 @@ public interface ShapeDrawer {
 	Drawing draw(Object graphic, ThemeColors theme, long cx, long cy, Function<String, BufferedImage> pictures);
 
 	/**
+	 * The shape drawn at its extent, as {@link #draw(Object, ThemeColors, long, long, Function)} draws it, knowing the
+	 * part that holds it: so that a locked canvas ({@code lc:lockedCanvas}, a CTGvmlGroupShape) has its text drawn in
+	 * that part's fonts, and a SmartArt diagram in a group, a canvas or a locked canvas is drawn from its cache, through
+	 * that part's relationships. The default ignores the part.
+	 *
+	 * @param host the part that holds the drawing, whose relationships name its diagrams' parts; or null
+	 * @since 17.3.7 (CR-082 phase 6)
+	 */
+	default Drawing draw(Object graphic, org.docx4j.openpackaging.parts.Part host, ThemeColors theme, long cx, long cy,
+			Function<String, BufferedImage> pictures) {
+		return draw(graphic, theme, cx, cy, pictures);
+	}
+
+	/**
 	 * A picture drawn as Word draws it in its frame, w by h points (CR-081 phases 1 and 2): its outline ({@code
 	 * pic:spPr/a:prstGeom} or {@code a:custGeom}), which clips it; the fill behind it; its line ({@code a:ln}), wholly
 	 * outside it; and its effects ({@code a:effectLst}: outer and inner shadow, glow, soft edge, reflection), pictures

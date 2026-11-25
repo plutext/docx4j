@@ -15,6 +15,7 @@
 	xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"
 	xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup"
 	xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas"
+	xmlns:lc="http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas"
 	xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"
 	xmlns:fo="http://www.w3.org/1999/XSL/Format"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -22,7 +23,7 @@
 	xmlns:fox="http://xmlgraphics.apache.org/fop/extensions"
 	xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"
     version="1.0"
-        exclude-result-prefixes="java w a o v WX aml w10 pkg wp pic wps wpg wpc dgm r m">
+        exclude-result-prefixes="java w a o v WX aml w10 pkg wp pic wps wpg wpc lc dgm r m">
 
   <!-- xmlns:xlink above is deliberate, and must not be added to
        exclude-result-prefixes: it puts the declaration on fo:root, which is what
@@ -615,9 +616,10 @@
 		   	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createShapeTextBox(
 		   			$conversionContext, $wpinline, $childResults)" />
   		</xsl:when>
-  		<xsl:when test="./a:graphic/a:graphicData/wpg:wgp or ./a:graphic/a:graphicData/wpc:wpc">
+  		<xsl:when test="./a:graphic/a:graphicData/wpg:wgp or ./a:graphic/a:graphicData/wpc:wpc or ./a:graphic/a:graphicData/lc:lockedCanvas">
   			<!--  a DrawingML group or canvas: drawn as one, each of its shapes' text boxes converted in
-  			      document order, a box each, for the container at its box (17.3.7, CR-080 phase 3) -->
+  			      document order, a box each, for the container at its box (17.3.7, CR-080 phase 3); a locked
+  			      canvas drawn as a group, its text and a SmartArt diagram in it drawn (CR-082 phase 6) -->
 			<xsl:variable name="childResults">
 				<xsl:for-each select="./a:graphic/a:graphicData//wps:wsp[wps:txbx/w:txbxContent][count(ancestor::w:txbxContent) = count(current()/ancestor::w:txbxContent)]">
 					<box><xsl:apply-templates select="wps:txbx/w:txbxContent/*"/></box>

@@ -753,6 +753,22 @@ public final class Drawing {
 	private final double height;
 	private final List<Object> items = new ArrayList<>();
 
+	/**
+	 * How the items are mapped to the drawing's frame as they are painted, or null where they are in it already: a
+	 * locked canvas drawn at its own size and scaled to its extent, as Word scales it, text, lines and all (CR-082 phase 6)
+	 */
+	private AffineTransform view;
+
+	/** The items' mapping to the frame as painted ({@link #view}); null, none.  @since 17.3.7 (CR-082 phase 6) */
+	void setView(AffineTransform view) {
+		this.view = view;
+	}
+
+	/** The items' mapping to the frame as painted, or null.  @since 17.3.7 (CR-082 phase 6) */
+	public AffineTransform getView() {
+		return view == null ? null : new AffineTransform(view);
+	}
+
 	/** The boxes Office reports, by name: title, legend, legend.entry.N, legend.key.N, plotArea, inside, point.S.P */
 	private final Map<String, Rectangle2D> boxes = new LinkedHashMap<>();
 
@@ -849,6 +865,20 @@ public final class Drawing {
 	 * as Excel's pictures have them (a bar's edge is its colour or the background, not a blend)
 	 */
 	public void paint(Graphics2D g, boolean raster) {
+		if (view != null) {
+			AffineTransform saved = g.getTransform();
+			g.transform(view);
+			try {
+				paintItems(g, raster);
+			} finally {
+				g.setTransform(saved);
+			}
+		} else {
+			paintItems(g, raster);
+		}
+	}
+
+	private void paintItems(Graphics2D g, boolean raster) {
 		for (Object o : items) {
 			if (o instanceof Area) {
 				Area a = (Area) o;

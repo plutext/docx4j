@@ -149,16 +149,31 @@ public final class ShapeSvgDrawer implements ShapeDrawer {
 
 	@Override
 	public Drawing draw(Object graphic, ThemeColors theme, long cx, long cy, Function<String, BufferedImage> pictures) {
+		return draw(graphic, null, theme, cx, cy, pictures);
+	}
+
+	/**
+	 * As {@link #draw(Object, ThemeColors, long, long, Function)}, a SmartArt diagram in a group, a canvas or a locked
+	 * canvas drawn from its cache through the host's relationships, and a locked canvas's text in the host's fonts (CR-082
+	 * phase 6); with no host, neither (a diagram is then reported, not drawn)
+	 */
+	@Override
+	public Drawing draw(Object graphic, org.docx4j.openpackaging.parts.Part host, ThemeColors theme, long cx, long cy,
+			Function<String, BufferedImage> pictures) {
 		ShapeRenderer.Pictures p = pictures == null ? relId -> null : pictures::apply;
+		ShapeRenderer.Diagrams diagrams = host == null ? null : org.docx4j.chart.render.api.SmartArt.diagrams(host, theme, "HTML");
 		ShapeRenderer.Drawn drawn;
 		if (graphic instanceof CTWordprocessingShape) {
 			CTWordprocessingShape wsp = (CTWordprocessingShape) graphic;
 			drawn = ShapeRenderer.draw(wsp.getSpPr(), wsp.getStyle(), theme, cx, cy, p, org.docx4j.model.shapes.ShapeText.hasText(wsp),
 					wsp.getBodyPr() != null && wsp.getBodyPr().getFlatTx() != null);
 		} else if (graphic instanceof CTWordprocessingGroup) {
-			drawn = ShapeRenderer.drawGroup((CTWordprocessingGroup) graphic, theme, cx, cy, p);
+			drawn = ShapeRenderer.drawGroup((CTWordprocessingGroup) graphic, theme, cx, cy, p, diagrams);
 		} else if (graphic instanceof CTWordprocessingCanvas) {
-			drawn = ShapeRenderer.drawCanvas((CTWordprocessingCanvas) graphic, theme, cx, cy, p);
+			drawn = ShapeRenderer.drawCanvas((CTWordprocessingCanvas) graphic, theme, cx, cy, p, diagrams);
+		} else if (graphic instanceof org.docx4j.dml.CTGvmlGroupShape) {
+			drawn = ShapeRenderer.drawLockedCanvas((org.docx4j.dml.CTGvmlGroupShape) graphic, theme, cx, cy, p,
+					host == null ? null : org.docx4j.model.chart.ChartFonts.of(host).withFontKernTables(), diagrams);
 		} else {
 			return null;
 		}

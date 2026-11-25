@@ -93,7 +93,7 @@ public final class HtmlShapes {
 		}
 	}
 
-	/** The shape, group or canvas a wp:anchor or wp:inline holds, or null */
+	/** The shape, group, canvas or locked canvas (CR-082 phase 6) a wp:anchor or wp:inline holds, or null */
 	public static Object graphic(Object anchorOrInline) {
 		org.docx4j.dml.Graphic g = anchorOrInline instanceof Anchor ? ((Anchor) anchorOrInline).getGraphic()
 				: anchorOrInline instanceof Inline ? ((Inline) anchorOrInline).getGraphic() : null;
@@ -101,7 +101,8 @@ public final class HtmlShapes {
 		if (g.getGraphicData().getWordprocessingShape() != null) return g.getGraphicData().getWordprocessingShape();
 		for (Object o : g.getGraphicData().getAny()) {
 			Object v = o instanceof jakarta.xml.bind.JAXBElement ? ((jakarta.xml.bind.JAXBElement<?>) o).getValue() : o;
-			if (v instanceof CTWordprocessingShape || v instanceof CTWordprocessingGroup || v instanceof CTWordprocessingCanvas) return v;
+			if (v instanceof CTWordprocessingShape || v instanceof CTWordprocessingGroup || v instanceof CTWordprocessingCanvas
+					|| v instanceof org.docx4j.dml.CTGvmlGroupShape) return v;
 		}
 		return null;
 	}
@@ -983,7 +984,7 @@ public final class HtmlShapes {
 		try {
 			ThemeColors theme = ThemeColors.of(context.getWmlPackage());
 			final Part host = context.getCurrentPart();
-			ShapeDrawer.Drawing d = drawer.draw(graphic, theme, cx, cy, relId -> picture(host, relId));
+			ShapeDrawer.Drawing d = drawer.draw(graphic, host, theme, cx, cy, relId -> picture(host, relId));
 			if (d != null) {
 				for (String code : d.getProblems()) log.warn(code + ": a DrawingML shape in HTML (CR-080 D9)");
 			}

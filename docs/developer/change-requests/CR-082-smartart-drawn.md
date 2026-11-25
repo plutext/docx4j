@@ -1,7 +1,7 @@
 # CR-082: SmartArt drawn - from its drawing cache (`dsp:drawing`), and by its own layout definition where there is none
 
 Status: PROPOSED 2026-11-09. Drafted on Jason's request (the four CRs of 2026-11-09; see CR-080's Status). Phase
-0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); phase 2 done 2026-11-18 (below); phase 3 done 2026-11-18 (below); phase 4's measurement done 2026-11-18 with Word's round on the cacheless sample, and Jason's go/no-go: option B, a spike first; the spike done 2026-11-18 with Word's rounds cr082-lin and cr082-handedits, and the port of B started (below); the rest of B done 2026-11-24, the engine wired in for 75 layouts (findings §13.29); phase 4 done 2026-11-24 with D4's stale cache and Word's PDFs (findings §13.30); phase 5 done 2026-11-24, docx4j's own SmartArt given Word's presentation model and a drawing cache, Word's rounds cr082-phase5 and cr082-phase5b (`phase5-findings.md`); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
+0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); phase 2 done 2026-11-18 (below); phase 3 done 2026-11-18 (below); phase 4's measurement done 2026-11-18 with Word's round on the cacheless sample, and Jason's go/no-go: option B, a spike first; the spike done 2026-11-18 with Word's rounds cr082-lin and cr082-handedits, and the port of B started (below); the rest of B done 2026-11-24, the engine wired in for 75 layouts (findings §13.29); phase 4 done 2026-11-24 with D4's stale cache and Word's PDFs (findings §13.30); phase 5 done 2026-11-24, docx4j's own SmartArt given Word's presentation model and a drawing cache, Word's rounds cr082-phase5 and cr082-phase5b (`phase5-findings.md`); phase 6 done 2026-11-25, the gap report: every diagram in Word's saves drawn as Word draws it, a locked canvas and a group's diagram drawn, two NPEs that lost whole documents fixed (`phase6-findings.md`); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
 c0a66b610, Apache POI trunk ae62bb5116 and docxide-pdf 9508da2, and the specifications in §12. Revised 2026-11-09
 (Jason: "add a rendering phase to the CRs where appropriate: WordArt or SmartArt we can't output is a gap"):
 - phase 4 draws a diagram that has no cache by running its own layout definition (D1, D8);
@@ -519,6 +519,18 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     3-D style drawn flat until CR-081's phase 5, a stale cache (D4), or a relationship that points nowhere.
   - **Gate:** no undrawn diagram among Word-saved files; the rest listed, with their counts, in the CR's record of the
     phase.
+  - **Done 2026-11-25** (Jason: "start CR-082 phase 6"; `CR-082-notes/phase6-findings.md`; reviewed by a Fable 5.1
+    subagent). Rendered: 554 Word-saved files (2,634 diagrams), the gallery (229), the load survey's phase 0 sample
+    (413 documents, 668 diagrams), core-tests' fixtures; each also through `toPDF`. Found and fixed, on Jason's
+    decisions ("draw both", "fix guards in phase 6"): a diagram in a locked canvas (`lc:lockedCanvas`; one in Word's
+    saves, the gate's one miss) was not drawn, and lost the whole PDF by the visitor route: a locked canvas is now drawn
+    as a group, scaled from its own size as Word scales it, its text, pictures and diagram drawn; a diagram that is a
+    group's or a canvas's child is drawn from its cache (`SmartArt.diagrams`); a cacheless diagram with no node is drawn
+    as nothing, as Word does, not reported; an empty `v:textbox` no longer loses the document. **Gate met:** all 2,634
+    of Word's diagrams drawn as Word draws them. Listed: 66 survey diagrams on layouts the engine doesn't reproduce
+    (no_engine, 31 layouts), 1 stale cache drawn as it is, effects not drawn (shape text 16, 3-D text 2, vertical 1),
+    D11's turned text (38 diagrams). `toPDF` failures not for diagrams (table span, FOP's LMiter, a footnote in an
+    inline, two null parts; 9 files) go to CR-089.
 - **Phase 7, CHANGELOG** (with the `DiagramDrawingPart` API note), Getting Started, the register's lead closed.
 
 ## 7. Risks

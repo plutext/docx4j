@@ -15,13 +15,14 @@
     xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"
     xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup"
     xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas"
+    xmlns:lc="http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas"
     xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"
     xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:xlink="http://www.w3.org/1999/xlink"
     xmlns:w16du="http://schemas.microsoft.com/office/word/2023/wordml/word16du"
     version="1.0"
-        exclude-result-prefixes="java w a o v WX aml w10 pkg wp pic w16du wps wpg wpc dgm">	
+        exclude-result-prefixes="java w a o v WX aml w10 pkg wp pic w16du wps wpg wpc lc dgm">	
 
         <!-- xmlns:xlink is deliberate, and must not be added to
              exclude-result-prefixes: it puts the declaration on the <html> element,
@@ -419,9 +420,10 @@
   	<xsl:copy-of select="java:org.docx4j.convert.out.html.HtmlShapes.diagramXslt(
   			$conversionContext, $wpinline)" />
   		</xsl:when>
-  		<xsl:when test="./a:graphic/a:graphicData/wps:wsp or ./a:graphic/a:graphicData/wpg:wgp or ./a:graphic/a:graphicData/wpc:wpc">
+  		<xsl:when test="./a:graphic/a:graphicData/wps:wsp or ./a:graphic/a:graphicData/wpg:wgp or ./a:graphic/a:graphicData/wpc:wpc or ./a:graphic/a:graphicData/lc:lockedCanvas">
   			<!--  a DrawingML shape, group or canvas: its box, its drawing, each shape's text box converted in
-  			      document order, a box each, for the container at its place (17.3.7, CR-080 phase 5) -->
+  			      document order, a box each, for the container at its place (17.3.7, CR-080 phase 5); a locked
+  			      canvas drawn as a group, its text and a SmartArt diagram in it drawn (CR-082 phase 6) -->
 			<xsl:variable name="childResults">
 				<xsl:for-each select="./a:graphic/a:graphicData//wps:wsp[wps:txbx/w:txbxContent][count(ancestor::w:txbxContent) = count(current()/ancestor::w:txbxContent)]">
 					<box><xsl:apply-templates select="wps:txbx/w:txbxContent/*"/></box>

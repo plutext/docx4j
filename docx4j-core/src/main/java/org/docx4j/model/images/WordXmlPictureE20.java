@@ -353,6 +353,10 @@ public class WordXmlPictureE20 extends AbstractWordXmlPicture {
     	
     	WordXmlPictureE20 converter = createWordXmlPictureFromE20(context.getWmlPackage(),
         		 context.getImageHandler(), wpInline, sourcePart );
+    	// an a:blip in a drawing that holds no pic:pic (a locked canvas's picture, a picture in a shape Word draws
+    	// whole): nothing here to draw, and the drawing's own case draws it, or reports it.  Until 17.3.7, an NPE that
+    	// lost the whole document (CR-082 phase 6)
+    	if (converter==null) return null;
     	
     	if (id!=null) {
     		converter.setID(id);
@@ -381,6 +385,8 @@ public class WordXmlPictureE20 extends AbstractWordXmlPicture {
     	
     	WordXmlPictureE20 converter = createWordXmlPictureFromE20(context.getWmlPackage(),
         		 context.getImageHandler(), wpInline, sourcePart, true);
+    	// no pic:pic: as createHtmlImgE20 (CR-082 phase 6)
+    	if (converter==null) return null;
     	
         Document d = converter.withEffects(converter.createXslFoImageElement());
         converter.stampAnchorHints(d, context);
@@ -404,6 +410,8 @@ public class WordXmlPictureE20 extends AbstractWordXmlPicture {
     	
     	WordXmlPictureE20 converter = createWordXmlPictureFromE20(context.getWmlPackage(),
         		 context.getImageHandler(), wpInline, sourcePart, true);
+    	// no pic:pic: as createHtmlImgE20 (CR-082 phase 6)
+    	if (converter==null) return null;
     	
         Document d = converter.withEffects(converter.createXslFoImageElement());
         converter.stampAnchorHints(d, context);

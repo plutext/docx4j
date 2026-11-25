@@ -90,6 +90,34 @@ public final class ShapeRenderer {
 		BufferedImage picture(String relationshipId);
 	}
 
+	/**
+	 * Draws a SmartArt diagram's drawing cache where a group, a canvas or a locked canvas holds it (CR-082 phase 6): its
+	 * shapes and their text in the frame's box, as {@link #drawDiagram} draws a diagram at its extent
+	 */
+	public interface DiagramPainter {
+		/**
+		 * @param fonts its text's fonts; null draws the shapes alone
+		 * @param pictures gives a picture fill's picture, by a relationship of its drawing part
+		 */
+		void paint(org.docx4j.dml.diagram2008.CTDrawing drawing, org.docx4j.model.chart.ChartFonts fonts, Pictures pictures);
+	}
+
+	/**
+	 * The SmartArt diagrams a group, a canvas or a locked canvas holds, each a graphicFrame naming its parts
+	 * ({@code dgm:relIds}), resolved through the relationships of the part that holds the drawing (CR-082 phase 6; see
+	 * {@link SmartArt#diagrams})
+	 */
+	public interface Diagrams {
+		/**
+		 * The diagram drawn through the painter, at its frame's extent
+		 *
+		 * @return false where it isn't drawn (reported by the callee); true where it is drawn, drawn as nothing as Word
+		 *         draws it, or left empty by the caller's option (a stale cache with {@link SmartArt#CACHE_PROPERTY}
+		 *         {@code ignore}, reported by the callee)
+		 */
+		boolean draw(org.docx4j.dml.diagram.CTRelIds relIds, long cx, long cy, DiagramPainter painter);
+	}
+
 	/** A shape drawn: its drawing, the box it paints (from the shape's top left, in points), its geometry. */
 	public static final class Drawn {
 		private final Drawing drawing;
@@ -1245,8 +1273,20 @@ public final class ShapeRenderer {
 	 * @since 17.3.7 (CR-080 phase 3)
 	 */
 	public static Drawn drawGroup(CTWordprocessingGroup group, ThemeColors theme, long cx, long cy, Pictures pictures) {
+		return drawGroup(group, theme, cx, cy, pictures, null);
+	}
+
+	/**
+	 * A group drawn as {@link #drawGroup(CTWordprocessingGroup, ThemeColors, long, long, Pictures)} draws it, a SmartArt
+	 * diagram it holds (a {@code wpg:graphicFrame}) drawn from its cache at the frame's box (CR-082 phase 6)
+	 *
+	 * @param diagrams resolves a diagram's parts; null leaves a diagram undrawn ({@link #CHILD_NOT_DRAWN})
+	 * @since 17.3.7 (CR-082 phase 6)
+	 */
+	public static Drawn drawGroup(CTWordprocessingGroup group, ThemeColors theme, long cx, long cy, Pictures pictures, Diagrams diagrams) {
 		double w = cx / 12700.0, h = cy / 12700.0;
 		Walk walk = new Walk(new Drawing(w, h), theme, pictures);
+		walk.diagrams = diagrams;
 		CTGroupShapeProperties gp = group == null ? null : group.getGrpSpPr();
 		CTGroupTransform2D x = gp == null ? null : gp.getXfrm();
 		Frame top = new Frame(0, 0, w, h, x == null ? 0 : x.getRot() / 60000.0, x != null && x.isFlipH(), x != null && x.isFlipV());
@@ -1265,8 +1305,20 @@ public final class ShapeRenderer {
 	 * @since 17.3.7 (CR-080 phase 3)
 	 */
 	public static Drawn drawCanvas(CTWordprocessingCanvas canvas, ThemeColors theme, long cx, long cy, Pictures pictures) {
+		return drawCanvas(canvas, theme, cx, cy, pictures, null);
+	}
+
+	/**
+	 * A canvas drawn as {@link #drawCanvas(CTWordprocessingCanvas, ThemeColors, long, long, Pictures)} draws it, a
+	 * SmartArt diagram it holds drawn from its cache at its frame's box (CR-082 phase 6)
+	 *
+	 * @param diagrams resolves a diagram's parts; null leaves a diagram undrawn ({@link #CHILD_NOT_DRAWN})
+	 * @since 17.3.7 (CR-082 phase 6)
+	 */
+	public static Drawn drawCanvas(CTWordprocessingCanvas canvas, ThemeColors theme, long cx, long cy, Pictures pictures, Diagrams diagrams) {
 		double w = cx / 12700.0, h = cy / 12700.0;
 		Walk walk = new Walk(new Drawing(w, h), theme, pictures);
+		walk.diagrams = diagrams;
 		if (canvas != null && (canvas.getBg() != null || canvas.getWhole() != null)) {
 			CTShapeProperties box = rectangle();
 			if (canvas.getBg() != null) {
@@ -1283,6 +1335,55 @@ public final class ShapeRenderer {
 		Frame top = new Frame(0, 0, w, h, 0, false, false);
 		if (canvas != null) walk.children(top, canvas.getWspOrPicOrContentPart());
 		return walk.drawn(w, h);
+	}
+
+	/**
+	 * A locked canvas ({@code lc:lockedCanvas}: an object pasted from PowerPoint, a DrawingML group Word draws but won't
+	 * let a user edit) drawn at its size, as a group is ({@link #drawGroup}): its shapes ({@code a:sp}) with their text
+	 * ({@code a:txSp}: in its own box where it has one, else in the shape's text rectangle), connectors, pictures, nested
+	 * groups, and a SmartArt diagram a {@code a:graphicFrame} holds, drawn from its cache at the frame's box. Until
+	 * 17.3.7 nothing of it was drawn (CR-082 phase 6: a load-survey document Word draws with a cycle diagram, its text
+	 * shapes and a picture).
+	 *
+	 * <p>
+	 * Its children ({@link #getChildren()}) are placed by their boxes scaled by the view, their turns kept: where the
+	 * extent's proportions aren't the canvas's, a turned child's box and turn only approximate what is painted.
+	 *
+	 * @param fonts the text's fonts, its host part's; null draws the shapes alone
+	 * @param diagrams resolves a diagram's parts; null leaves a diagram undrawn ({@link #CHILD_NOT_DRAWN})
+	 * @since 17.3.7 (CR-082 phase 6)
+	 */
+	public static Drawn drawLockedCanvas(org.docx4j.dml.CTGvmlGroupShape canvas, ThemeColors theme, long cx, long cy, Pictures pictures,
+			org.docx4j.model.chart.ChartFonts fonts, Diagrams diagrams) {
+		double w = cx / 12700.0, h = cy / 12700.0;
+		CTGroupShapeProperties gp = canvas == null ? null : canvas.getGrpSpPr();
+		CTGroupTransform2D x = gp == null ? null : gp.getXfrm();
+		// drawn at its own size (its grpSpPr's ext, its child extent mapped to it) and scaled to its extent as a
+		// picture is, its text, lines and insets with it: Word's drawing of s82-3cb6c24013's canvas, 0.62 of its own
+		// size, its 36pt title on one line
+		long ex = x == null ? 0 : x.getExt() != null ? x.getExt().getCx() : x.getChExt() != null ? x.getChExt().getCx() : 0;
+		long ey = x == null ? 0 : x.getExt() != null ? x.getExt().getCy() : x.getChExt() != null ? x.getChExt().getCy() : 0;
+		double nw = ex > 0 ? ex / 12700.0 : w, nh = ey > 0 ? ey / 12700.0 : h;
+		Drawing drawing = new Drawing(w, h);
+		Walk walk = new Walk(drawing, theme, pictures);
+		walk.fonts = fonts;
+		walk.diagrams = diagrams;
+		Frame top = new Frame(0, 0, nw, nh, x == null ? 0 : x.getRot() / 60000.0, x != null && x.isFlipH(), x != null && x.isFlipV());
+		top.childSpace(x);
+		top.fill = groupFill(gp, null, theme);
+		groupEffects(gp, walk.problems);
+		if (canvas != null) walk.children(top, canvas.getTxSpOrSpOrCxnSp());
+		Drawn natural = walk.drawn(nw, nh);
+		if (nw == w && nh == h) return natural;
+		AffineTransform view = AffineTransform.getScaleInstance(nw > 0 ? w / nw : 1, nh > 0 ? h / nh : 1);
+		drawing.setView(view);
+		List<Placed> placed = new ArrayList<Placed>();
+		for (Placed p : natural.getChildren()) {
+			placed.add(new Placed(p.getChild(), rect(view.createTransformedShape(p.getBox()).getBounds2D()), p.getRotation(), p.isFlipH(),
+					p.isFlipV(), p.getOutlines()));
+		}
+		return new Drawn(drawing, rect(view.createTransformedShape(natural.getBounds()).getBounds2D()),
+				ShapeGeometry.outlines((CTShapeProperties) null, cx, cy), new ArrayList<String>(natural.getProblems()), placed);
 	}
 
 	/**
@@ -1507,12 +1608,15 @@ public final class ShapeRenderer {
 	private static final class Walk {
 		final Drawing drawing;
 		final ThemeColors theme;
-		final Pictures pictures;
+		/** a picture fill's picture; a nested diagram's, while it is drawn */
+		Pictures pictures;
 		final List<String> problems = new ArrayList<String>();
 		final List<Placed> placed = new ArrayList<Placed>();
 		Rectangle2D bounds;
-		/** a SmartArt's text's fonts (CR-082 phase 2); none, no text */
+		/** a SmartArt's or a locked canvas's text's fonts (CR-082 phases 2 and 6); none, no text */
 		org.docx4j.model.chart.ChartFonts fonts;
+		/** resolves a diagram a graphicFrame holds (CR-082 phase 6); none, it isn't drawn */
+		Diagrams diagrams;
 
 		Walk(Drawing drawing, ThemeColors theme, Pictures pictures) {
 			this.drawing = drawing;
@@ -1540,6 +1644,33 @@ public final class ShapeRenderer {
 				} else if (c instanceof org.docx4j.dml.diagram2008.CTGroupShape) {
 					org.docx4j.dml.diagram2008.CTGroupShape g = (org.docx4j.dml.diagram2008.CTGroupShape) c;
 					children(group(parent, g.getGrpSpPr()), g.getSpOrGrpSp());
+				} else if (c instanceof org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingGroup.CTGraphicFrame) {
+					// a group's or a canvas's graphicFrame: a SmartArt diagram drawn (CR-082 phase 6), else not drawn
+					org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingGroup.CTGraphicFrame gf
+							= (org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingGroup.CTGraphicFrame) c;
+					frame(parent, gf.getXfrm(), gf.getGraphic());
+				} else if (c instanceof org.docx4j.dml.CTGvmlGraphicalObjectFrame) {
+					// a locked canvas's (CR-082 phase 6)
+					org.docx4j.dml.CTGvmlGraphicalObjectFrame gf = (org.docx4j.dml.CTGvmlGraphicalObjectFrame) c;
+					frame(parent, gf.getXfrm(), gf.getGraphic());
+				} else if (c instanceof org.docx4j.dml.CTGvmlShape) {
+					org.docx4j.dml.CTGvmlShape sp = (org.docx4j.dml.CTGvmlShape) c;
+					shape(parent, c, sp.getSpPr(), sp.getStyle());
+				} else if (c instanceof org.docx4j.dml.CTGvmlConnector) {
+					org.docx4j.dml.CTGvmlConnector cxn = (org.docx4j.dml.CTGvmlConnector) c;
+					shape(parent, c, cxn.getSpPr(), cxn.getStyle());
+				} else if (c instanceof org.docx4j.dml.CTGvmlPicture) {
+					org.docx4j.dml.CTGvmlPicture pic = (org.docx4j.dml.CTGvmlPicture) c;
+					shape(parent, c, pictureAsShape(pic.getSpPr(), pic.getBlipFill()), null);
+				} else if (c instanceof org.docx4j.dml.CTGvmlGroupShape) {
+					org.docx4j.dml.CTGvmlGroupShape g = (org.docx4j.dml.CTGvmlGroupShape) c;
+					children(group(parent, g.getGrpSpPr()), g.getTxSpOrSpOrCxnSp());
+				} else if (c instanceof org.docx4j.dml.CTGvmlTextShape) {
+					// a locked canvas's text with no shape: in its own box
+					org.docx4j.dml.CTGvmlTextShape tx = (org.docx4j.dml.CTGvmlTextShape) c;
+					if (fonts != null && tx.getXfrm() != null && hasText(tx.getTxBody())) {
+						bounds = union(bounds, text(parent, null, tx.getTxBody(), tx.getXfrm(), 0, null, null));
+					}
 				} else {
 					if (!problems.contains(CHILD_NOT_DRAWN)) problems.add(CHILD_NOT_DRAWN);
 				}
@@ -1575,11 +1706,20 @@ public final class ShapeRenderer {
 			CTShapeProperties own = child instanceof Pic ? ((Pic) child).getSpPr() : sp;
 			painted = effects(drawing, from, own, style, theme, parent.fill, new Rectangle2D.Double(f.x, f.y, f.w, f.h),
 					child instanceof CTWordprocessingShape && org.docx4j.model.shapes.ShapeText.hasText((CTWordprocessingShape) child)
-							|| child instanceof org.docx4j.dml.diagram2008.CTShape && hasText(((org.docx4j.dml.diagram2008.CTShape) child).getTxBody()),
+							|| child instanceof org.docx4j.dml.diagram2008.CTShape && hasText(((org.docx4j.dml.diagram2008.CTShape) child).getTxBody())
+							|| child instanceof org.docx4j.dml.CTGvmlShape && ((org.docx4j.dml.CTGvmlShape) child).getTxSp() != null
+									&& hasText(((org.docx4j.dml.CTGvmlShape) child).getTxSp().getTxBody()),
 					painted, problems);
 			bounds = union(bounds, painted);
 			if (fonts != null && child instanceof org.docx4j.dml.diagram2008.CTShape) {
 				bounds = union(bounds, diagramText(parent, f, (org.docx4j.dml.diagram2008.CTShape) child, style, outlines));
+			} else if (fonts != null && child instanceof org.docx4j.dml.CTGvmlShape) {
+				org.docx4j.dml.CTGvmlTextShape tx = ((org.docx4j.dml.CTGvmlShape) child).getTxSp();
+				if (tx != null && hasText(tx.getTxBody())) {
+					// in the txSp's own box where it has one (useSpRect absent), else the shape's text rectangle
+					bounds = union(bounds, text(parent, f, tx.getTxBody(), tx.getUseSpRect() == null ? tx.getXfrm() : null, x.getRot() / 60000.0,
+							style, outlines));
+				}
 			}
 			placed.add(new Placed(child, new Rectangle2D.Double(f.x, f.y, f.w, f.h), f.rotation, f.flipH, f.flipV, outlines));
 		}
@@ -1591,15 +1731,29 @@ public final class ShapeRenderer {
 		 */
 		Rectangle2D diagramText(Frame parent, Frame f, org.docx4j.dml.diagram2008.CTShape sp, CTShapeStyle style, ShapeOutlines outlines) {
 			if (!hasText(sp.getTxBody())) return null;
+			double shapeRot = sp.getSpPr() != null && sp.getSpPr().getXfrm() != null ? sp.getSpPr().getXfrm().getRot() / 60000.0 : 0;
+			return text(parent, f, sp.getTxBody(), sp.getTxXfrm(), shapeRot, style, outlines);
+		}
+
+		/**
+		 * A text body drawn: in {@code tx}, a box in the parent's child space as the shape's own is, turned by the shape's
+		 * rotation plus its own about its own centre (phase 0 §3.3, for a SmartArt's txXfrm; a locked canvas's txSp
+		 * box taken alike, unmeasured); without one, in the geometry's text rectangle, turned with the shape about the
+		 * shape's centre
+		 *
+		 * @param f the shape's frame; null where the text has no shape (then tx is its box)
+		 */
+		Rectangle2D text(Frame parent, Frame f, org.docx4j.dml.CTTextBody body, CTTransform2D tx, double shapeRot, CTShapeStyle style,
+				ShapeOutlines outlines) {
 			Rectangle2D.Double rect;
 			double angle;
-			CTTransform2D tx = sp.getTxXfrm();
 			if (tx != null && tx.getExt() != null) {
-				double shapeRot = sp.getSpPr() != null && sp.getSpPr().getXfrm() != null ? sp.getSpPr().getXfrm().getRot() / 60000.0 : 0;
 				Frame t = parent.place(tx.getOff() == null ? 0 : tx.getOff().getX(), tx.getOff() == null ? 0 : tx.getOff().getY(), tx.getExt().getCx(),
 						tx.getExt().getCy(), shapeRot + tx.getRot() / 60000.0, false, false);
 				rect = new Rectangle2D.Double(t.x, t.y, t.w, t.h);
 				angle = t.rotation;
+			} else if (f == null) {
+				return null;
 			} else {
 				Rectangle2D.Double tr = outlines.getTextRectangle() != null ? outlines.getTextRectangle() : new Rectangle2D.Double(0, 0, f.w, f.h);
 				java.awt.geom.Point2D c = turn(f.x, f.y, f.w, f.h, f.rotation, f.flipH, f.flipV)
@@ -1607,13 +1761,83 @@ public final class ShapeRenderer {
 				rect = new Rectangle2D.Double(c.getX() - tr.width / 2, c.getY() - tr.height / 2, tr.width, tr.height);
 				angle = f.rotation;
 			}
-			return TextBody.draw(drawing, sp.getTxBody(), style, fonts, theme, rect, angle, problems);
+			return TextBody.draw(drawing, body, style, fonts, theme, rect, angle, problems);
+		}
+
+		/**
+		 * A graphicFrame in a group, a canvas or a locked canvas: a SmartArt diagram it holds drawn from its cache at the
+		 * frame's box, its cache's offsets (EMU from the diagram's top left, at its extent) mapped to the box, with its own
+		 * text's fonts and pictures (CR-082 phase 6); anything else, or a diagram not drawn, is reported
+		 * ({@link #CHILD_NOT_DRAWN})
+		 */
+		void frame(Frame parent, CTTransform2D x, org.docx4j.dml.Graphic graphic) {
+			org.docx4j.dml.diagram.CTRelIds ids = graphic == null ? null : org.docx4j.model.diagram.DiagramRef.relIds(graphic.getGraphicData());
+			if (ids == null || diagrams == null || x == null || x.getExt() == null || x.getExt().getCx() <= 0 && x.getExt().getCy() <= 0) {
+				if (!problems.contains(CHILD_NOT_DRAWN)) problems.add(CHILD_NOT_DRAWN);
+				return;
+			}
+			final long cx = x.getExt().getCx(), cy = x.getExt().getCy();
+			final Frame f = parent.place(x.getOff() == null ? 0 : x.getOff().getX(), x.getOff() == null ? 0 : x.getOff().getY(), cx, cy,
+					x.getRot() / 60000.0, x.isFlipH(), x.isFlipV());
+			// what the walk holds before the diagram: a paint that fails part way (and is then retried another way, or
+			// given up) is taken back to here, as a drawing of its own would have been dropped
+			final int itemsFrom = drawing.getItems().size(), placedFrom = placed.size();
+			boolean drawn = diagrams.draw(ids, cx, cy, (cache, textFonts, cachePictures) -> {
+				drawing.getItems().subList(itemsFrom, drawing.getItems().size()).clear();
+				placed.subList(placedFrom, placed.size()).clear();
+				org.docx4j.dml.diagram2008.CTGroupShape tree = cache == null ? null : cache.getSpTree();
+				if (tree == null) return;
+				Pictures outerPictures = pictures;
+				org.docx4j.model.chart.ChartFonts outerFonts = fonts;
+				pictures = cachePictures == null ? relId -> null : cachePictures;
+				fonts = textFonts;
+				try {
+					// the cache's child space: its extent, mapped to the frame's box; its tree's own transform as
+					// drawDiagram takes it, a turn and flips about the box and a child space
+					CTGroupTransform2D whole = new CTGroupTransform2D();
+					org.docx4j.dml.CTPoint2D zero = new org.docx4j.dml.CTPoint2D();
+					org.docx4j.dml.CTPositiveSize2D ext = new org.docx4j.dml.CTPositiveSize2D();
+					ext.setCx(cx);
+					ext.setCy(cy);
+					whole.setChOff(zero);
+					whole.setChExt(ext);
+					CTGroupShapeProperties gp = tree.getGrpSpPr();
+					CTGroupTransform2D tx = gp == null ? null : gp.getXfrm();
+					double rot = tx == null ? 0 : tx.getRot() / 60000.0;
+					// one flip in the frame reverses the tree's turn, as Frame.place takes a child's
+					Frame top = new Frame(f.x, f.y, f.w, f.h, f.flipH != f.flipV ? f.rotation - rot : f.rotation + rot,
+							f.flipH != (tx != null && tx.isFlipH()), f.flipV != (tx != null && tx.isFlipV()));
+					top.childSpace(tx != null && (tx.getChExt() != null || tx.getExt() != null) ? tx : whole);
+					top.fill = groupFill(gp, parent.fill, theme);
+					groupEffects(gp, problems);
+					children(top, tree.getSpOrGrpSp());
+				} finally {
+					pictures = outerPictures;
+					fonts = outerFonts;
+				}
+			});
+			if (!drawn) {
+				drawing.getItems().subList(itemsFrom, drawing.getItems().size()).clear();
+				placed.subList(placedFrom, placed.size()).clear();
+				if (!problems.contains(CHILD_NOT_DRAWN)) problems.add(CHILD_NOT_DRAWN);
+			}
 		}
 
 		Drawn drawn(double w, double h) {
 			return new Drawn(drawing, bounds == null ? new Rectangle2D.Double(0, 0, w, h) : rect(bounds),
 					ShapeGeometry.outlines((CTShapeProperties) null, Math.round(w * 12700), Math.round(h * 12700)), problems, placed);
 		}
+	}
+
+	/** A locked canvas's picture as a shape whose fill is the picture, as {@link #pictureAsShape(Pic)} */
+	private static CTShapeProperties pictureAsShape(CTShapeProperties own, CTBlipFillProperties blipFill) {
+		CTShapeProperties sp = own != null && (own.getPrstGeom() != null || own.getCustGeom() != null) ? shallow(own) : rectangle();
+		if (own != null) {
+			sp.setXfrm(own.getXfrm());
+			sp.setLn(own.getLn());
+		}
+		sp.setBlipFill(blipFill);
+		return sp;
 	}
 
 	/** A picture as a shape whose fill is the picture: its geometry (a rectangle where it states none) and its line */

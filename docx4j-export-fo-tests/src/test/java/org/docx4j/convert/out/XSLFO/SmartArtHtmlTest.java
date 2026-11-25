@@ -276,4 +276,26 @@ public class SmartArtHtmlTest {
 			assertEquals(pathway(flags), 0, boxes(html(anchored(false, "<wp:wrapNone/>"), flags)).size());
 		}
 	}
+
+	/** A diagram in a locked canvas (CR-082 phase 6): the canvas's box drawn, its diagram and its text in it, by both routes */
+	@Test
+	public void aLockedCanvassDiagramIsDrawnByBothRoutes() throws Exception {
+		for (int flags : new int[] { Docx4J.FLAG_NONE, Docx4J.FLAG_EXPORT_PREFER_XSL }) {
+			WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+			org.w3c.dom.Document doc = html(docOf(pkg, SmartArtFoTest.lockedCanvas(pkg, pkg.getMainDocumentPart(), 1)), flags);
+			List<Element> shapes = new java.util.ArrayList<Element>();
+			NodeList all = doc.getElementsByTagName("*");
+			for (int i = 0; i < all.getLength(); i++) {
+				Element e = (Element) all.item(i);
+				if (e.getAttribute("class").contains("docx4j-shape")) shapes.add(e);
+			}
+			assertEquals(pathway(flags), 1, shapes.size());
+			NodeList svgs = shapes.get(0).getElementsByTagNameNS("http://www.w3.org/2000/svg", "svg");
+			assertTrue(pathway(flags), svgs.getLength() > 0);
+			Element svg = (Element) svgs.item(0);
+			assertTrue(pathway(flags) + SmartArtFoTest.fills(svg), SmartArtFoTest.fills(svg).contains("#1f4e79"));
+			Map<String, double[]> texts = SmartArtFoTest.texts(svg);
+			assertTrue(pathway(flags) + texts.keySet(), texts.containsKey("Alpha") && texts.containsKey("Gamma"));
+		}
+	}
 }

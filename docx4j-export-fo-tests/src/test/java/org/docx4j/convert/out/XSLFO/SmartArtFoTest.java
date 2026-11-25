@@ -162,6 +162,35 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 				+ "</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>";
 	}
 
+	/**
+	 * The diagram (cached) in a locked canvas (lc:lockedCanvas, an object pasted from PowerPoint) whose own size, 400 x
+	 * 200pt, is twice its extent: the diagram's frame the whole canvas, a shape with text "Gamma" (a:txSp), and a
+	 * picture whose a:blip names no part (until 17.3.7, by the visitor route, an NPE that lost the whole document)
+	 */
+	static String lockedCanvas(WordprocessingMLPackage pkg, Part host, int n) throws Exception {
+		String relIds = diagram(pkg, host, n, true).replaceAll("(?s).*(<dgm:relIds .*?/>).*", "$1");
+		String box = "<a:off x=\"0\" y=\"0\"/><a:ext cx=\"5080000\" cy=\"2540000\"/>";
+		return "<w:p xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:r><w:drawing>"
+				+ "<wp:inline xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">"
+				+ "<wp:extent cx=\"2540000\" cy=\"1270000\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>"
+				+ "<wp:docPr id=\"" + n + "\" name=\"Object " + n + "\"/><wp:cNvGraphicFramePr/>"
+				+ "<a:graphic xmlns:a=\"" + A + "\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas\">"
+				+ "<lc:lockedCanvas xmlns:lc=\"http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas\">"
+				+ "<a:nvGrpSpPr><a:cNvPr id=\"0\" name=\"\"/><a:cNvGrpSpPr/></a:nvGrpSpPr><a:grpSpPr><a:xfrm>" + box
+				+ "<a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"5080000\" cy=\"2540000\"/></a:xfrm></a:grpSpPr>"
+				+ "<a:graphicFrame><a:nvGraphicFramePr><a:cNvPr id=\"4\" name=\"Diagram 3\"/><a:cNvGraphicFramePr/></a:nvGraphicFramePr>"
+				+ "<a:graphic><a:graphicData uri=\"" + DGM + "\">" + relIds + "</a:graphicData></a:graphic><a:xfrm>" + box + "</a:xfrm></a:graphicFrame>"
+				+ "<a:sp><a:nvSpPr><a:cNvPr id=\"5\" name=\"TextBox 4\"/><a:cNvSpPr txBox=\"1\"/></a:nvSpPr><a:spPr><a:xfrm>"
+				+ "<a:off x=\"2540000\" y=\"1270000\"/><a:ext cx=\"2540000\" cy=\"1270000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>"
+				+ "<a:noFill/></a:spPr><a:txSp><a:txBody><a:bodyPr wrap=\"square\"/><a:lstStyle/><a:p><a:r><a:rPr lang=\"en-US\" sz=\"2000\"/>"
+				+ "<a:t>Gamma</a:t></a:r></a:p></a:txBody><a:useSpRect/></a:txSp></a:sp>"
+				+ "<a:pic><a:nvPicPr><a:cNvPr id=\"6\" name=\"Picture 5\"/><a:cNvPicPr/></a:nvPicPr><a:blipFill>"
+				+ "<a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"rIdNoPicture\"/>"
+				+ "<a:stretch><a:fillRect/></a:stretch></a:blipFill><a:spPr><a:xfrm><a:off x=\"0\" y=\"2286000\"/><a:ext cx=\"254000\" cy=\"254000\"/></a:xfrm>"
+				+ "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></a:spPr></a:pic>"
+				+ "</lc:lockedCanvas></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>";
+	}
+
 	/** BEFORE, the diagram (200 x 100pt), AFTER */
 	static WordprocessingMLPackage doc(boolean cached) throws Exception {
 		return doc(cached, false);
@@ -234,6 +263,64 @@ public class SmartArtFoTest extends AbstractXSLFOTest {
 			assertTrue(pathway(flags) + texts.keySet(), texts.containsKey("Alpha"));
 			double[] alpha = texts.get("Alpha");
 			assertTrue(pathway(flags) + java.util.Arrays.toString(alpha), alpha[0] > 0 && alpha[0] < 50 && alpha[1] > 25 && alpha[1] < 50);
+		}
+	}
+
+	/**
+	 * A diagram in a locked canvas (phase 6): the canvas drawn as one picture of its extent by both routes, at half its
+	 * own size, as Word scales it; the diagram drawn from its cache, the shape's text drawn, and the picture whose part
+	 * is missing reported, the document not lost
+	 */
+	@Test
+	public void aLockedCanvassDiagramIsDrawnByBothRoutes() throws Exception {
+		for (int flags : PATHWAYS) {
+			WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+			List<Object> body = pkg.getMainDocumentPart().getContent();
+			body.add(pkg.getMainDocumentPart().createParagraphOfText("BEFORE the canvas."));
+			body.add(XmlUtils.unmarshalString(lockedCanvas(pkg, pkg.getMainDocumentPart(), 1)));
+			body.add(pkg.getMainDocumentPart().createParagraphOfText("AFTER the canvas."));
+			Element svg = svg(fo(pkg, flags), flags);
+			String f = fills(svg);
+			assertTrue(pathway(flags) + f, f.contains("#1f4e79"));
+			assertTrue(pathway(flags) + f, f.contains("#c00000"));
+			Map<String, double[]> texts = texts(svg);
+			assertTrue(pathway(flags) + texts.keySet(), texts.containsKey("Alpha"));
+			assertTrue(pathway(flags) + texts.keySet(), texts.containsKey("Gamma"));
+			// drawn at the canvas's own size, scaled by half to the extent
+			NodeList all = svg.getElementsByTagNameNS(SVG, "*");
+			boolean halved = false;
+			for (int i = 0; i < all.getLength(); i++) {
+				if (((Element) all.item(i)).getAttribute("transform").replace(" ", "").startsWith("matrix(0.5,0,0,0.5,")) halved = true;
+			}
+			assertTrue(pathway(flags), halved);
+			String text = pdfText(pkg, flags);
+			assertTrue(pathway(flags) + text, text.contains("AFTER the canvas.") && text.contains("Gamma"));
+		}
+	}
+
+	/**
+	 * With the Word layout fixups off, a group isn't drawn, and the visitor route walks into it: a picture's a:blip in a
+	 * locked canvas, which holds no pic:pic, is passed by (until 17.3.7 an NPE that lost the whole document; phase 6)
+	 */
+	@Test
+	public void aLockedCanvasNotDrawnLosesNothingElse() throws Exception {
+		String was = org.docx4j.Docx4jProperties.getProperty("docx4j.convert.out.fo.wordLayoutFixups");
+		org.docx4j.Docx4jProperties.setProperty("docx4j.convert.out.fo.wordLayoutFixups", "false");
+		try {
+			for (int flags : PATHWAYS) {
+				WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+				List<Object> body = pkg.getMainDocumentPart().getContent();
+				body.add(XmlUtils.unmarshalString(lockedCanvas(pkg, pkg.getMainDocumentPart(), 1)));
+				body.add(pkg.getMainDocumentPart().createParagraphOfText("AFTER the canvas."));
+				FOSettings foSettings = Docx4J.createFOSettings();
+				foSettings.setOpcPackage(pkg);
+				foSettings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
+				ByteArrayOutputStream baos = new ByteArrayOutputStream();
+				Docx4J.toFO(foSettings, baos, flags);
+				assertTrue(pathway(flags), baos.toString("UTF-8").contains("AFTER the canvas."));
+			}
+		} finally {
+			org.docx4j.Docx4jProperties.setProperty("docx4j.convert.out.fo.wordLayoutFixups", was == null ? "true" : was);
 		}
 	}
 

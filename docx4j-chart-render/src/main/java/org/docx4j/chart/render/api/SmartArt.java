@@ -70,8 +70,8 @@ public final class SmartArt {
 	public static final String STALE_CACHE = "render.smartart.stale_cache";
 
 	/**
-	 * A SmartArt diagram whose data model has no node beside a cache that holds shapes: drawn as nothing, as Word draws
-	 * it (CR-082 D4, phase 0's sa41); not a gap, logged at info
+	 * A SmartArt diagram whose data model has no node, beside a cache that holds shapes or none: drawn as nothing, as Word
+	 * draws it (CR-082 D4, phase 0's sa41; phase 6 with no cache); not a gap, logged at info
 	 */
 	public static final String NO_NODE = "render.smartart.no_node";
 
@@ -97,7 +97,7 @@ public final class SmartArt {
 	 * ({@link DiagramRef#getHost()}); a stale cache laid out afresh where its layout is listed, else drawn as it is
 	 * ({@link #STALE_CACHE}); one with no cache (or one its data names and the package lacks, or one holding no shape)
 	 * laid out where its layout is listed, else as its data model's text, a list, reported once ({@link #NO_ENGINE}),
-	 * with what became of it. Null where it has no extent, a stale cache is ignored ({@link #CACHE_PROPERTY}), its
+	 * with what became of it. Null where it has no extent, its data model has no node ({@link #NO_NODE}), a stale cache is ignored ({@link #CACHE_PROPERTY}), its
 	 * package is broken ({@link #BROKEN}), or it can't be drawn ({@code render.shape.bad_geometry}). Its gaps are logged,
 	 * a code each, at warn.
 	 *
@@ -105,10 +105,58 @@ public final class SmartArt {
 	 */
 	public static ShapeRenderer.Drawn draw(DiagramRef ref, ThemeColors theme, String output) {
 		if (ref == null || ref.getWidth() == null || ref.getHeight() == null) return null;
-		long cx = ref.getWidth(), cy = ref.getHeight();
+		final long cx = ref.getWidth(), cy = ref.getHeight();
 		if (cx <= 0 && cy <= 0) return null;
+		Object drawn = draw(ref, theme, output == null ? "" : " in " + output,
+				(drawing, fonts, pictures) -> ShapeRenderer.drawDiagram(drawing, fonts, theme, cx, cy, pictures), true);
+		return drawn instanceof ShapeRenderer.Drawn ? (ShapeRenderer.Drawn) drawn : null;
+	}
+
+	/** What is drawn: a diagram's cache, or the engine's */
+	private interface Painter {
+		/** The drawing; null where nothing is drawn */
+		ShapeRenderer.Drawn paint(org.docx4j.dml.diagram2008.CTDrawing drawing, ChartFonts fonts, ShapeRenderer.Pictures pictures);
+	}
+
+	/** A diagram drawn as nothing, as Word draws it: not a gap */
+	private static final Object NOTHING = new Object();
+
+	/**
+	 * The SmartArt diagrams a group, a canvas or a locked canvas holds (a graphicFrame's {@code dgm:relIds}), resolved
+	 * through the relationships of the part that holds the drawing, each drawn as {@link #draw} draws one placed by an
+	 * anchor, at the frame's extent, and its gaps reported alike: from its cache; a stale cache, or none, laid out where
+	 * its layout is listed. One that would be drawn as its text, a list, isn't drawn in a group, and is reported
+	 * ({@link #NO_ENGINE}); so is a broken one ({@link #BROKEN}). For {@link ShapeRenderer#drawGroup},
+	 * {@link ShapeRenderer#drawCanvas} and {@link ShapeRenderer#drawLockedCanvas}.
+	 *
+	 * @param host the part whose relationships hold the diagrams
+	 * @param output what it is drawn for, for the log ("PDF", "HTML"), or null
+	 * @since 17.3.7 (CR-082 phase 6)
+	 */
+	public static ShapeRenderer.Diagrams diagrams(Part host, ThemeColors theme, String output) {
+		final String in = (output == null ? "" : " in " + output) + ", in a group";
+		return (relIds, cx, cy, painter) -> {
+			DiagramRef ref = DiagramRef.of(host, null, relIds, cx, cy);
+			if (ref == null) return false;
+			// the painter draws into the group's drawing; a stand-in, empty, says it was drawn
+			final ShapeRenderer.Drawn drawnThere = ShapeRenderer.drawDiagram(null, null, theme, cx, cy, relId -> null);
+			Object drawn = draw(ref, theme, in, (drawing, fonts, pictures) -> {
+				painter.paint(drawing, fonts, pictures);
+				return drawnThere;
+			}, false);
+			return drawn != null;
+		};
+	}
+
+	/**
+	 * The diagram drawn by the painter, as {@link #draw(DiagramRef, ThemeColors, String)} describes, its gaps logged: the
+	 * painter's drawing, a list (where lists are drawn), {@link #NOTHING} where Word draws nothing; else null.
+	 *
+	 * @param lists whether a diagram not laid out is drawn as its text, a list; else it is reported, not drawn
+	 */
+	private static Object draw(DiagramRef ref, ThemeColors theme, String in, Painter painter, boolean lists) {
+		long cx = ref.getWidth(), cy = ref.getHeight();
 		Part host = ref.getHost();
-		String in = output == null ? "" : " in " + output;
 		org.docx4j.dml.diagram2008.CTDrawing drawing = ref.getDrawing();
 		String missing = ref.getMissing();
 		org.docx4j.dml.diagram.CTDataModel model = null;
@@ -123,11 +171,18 @@ public final class SmartArt {
 			missing = EMPTY_CACHE;
 		}
 		if (drawing == null) {
+			if ((DiagramRef.NO_CACHE.equals(missing) || DiagramRef.CACHE_MISSING.equals(missing)) && model != null && !StaleCache.hasNodes(model)) {
+				// a data model with no node and no cache: Word draws nothing, and saves an empty cache (phase 6: the load
+				// survey's s82 rounds, three org charts); not a gap
+				log.info(NO_NODE + ": a SmartArt diagram with no drawing cache (" + missing + ")" + in
+						+ ", its data with no node drawn as nothing, as Word does (CR-082 D4, phase 6)");
+				return NOTHING;
+			}
 			if (DiagramRef.NO_CACHE.equals(missing) || DiagramRef.CACHE_MISSING.equals(missing) || EMPTY_CACHE.equals(missing)) {
 				// D1: laid out by its layout definition where the engine reproduces its layout (phase 4)
 				String notLaidOut;
 				try {
-					Object laid = layOut(ref, theme, host, cx, cy);
+					Object laid = layOut(ref, theme, host, cx, cy, painter);
 					if (laid instanceof ShapeRenderer.Drawn) {
 						ShapeRenderer.Drawn drawn = (ShapeRenderer.Drawn) laid;
 						log.info(LAID_OUT + ": a SmartArt diagram with no drawing cache (" + missing + ")" + in
@@ -145,11 +200,12 @@ public final class SmartArt {
 				RuntimeException failed = null;
 				try {
 					org.docx4j.dml.diagram.CTDataModel data = ref.getDataPart() == null ? null : ref.getDataPart().getJaxbElement();
-					if (data != null) list = ShapeRenderer.drawDiagramList(data, ChartFonts.of(host), theme, cx, cy);
+					if (data != null && lists) list = ShapeRenderer.drawDiagramList(data, ChartFonts.of(host), theme, cx, cy);
 				} catch (RuntimeException e) {
 					failed = e;
 				}
-				String what = failed != null ? "its extent left empty, its text not drawn as a list: " + failed
+				String what = !lists ? "not drawn (a list isn't drawn in a group)"
+						: failed != null ? "its extent left empty, its text not drawn as a list: " + failed
 						: list == null || list.isEmpty() ? "its extent left empty (no text)" : "its text drawn as a list in its extent";
 				String message = NO_ENGINE + ": a SmartArt diagram with no drawing cache (" + missing + ")" + in + ", " + what + "; not laid out: "
 						+ notLaidOut + " (CR-082 D1, D9)";
@@ -174,12 +230,12 @@ public final class SmartArt {
 			// a data model with no node: Word draws nothing, whatever the cache holds (phase 0's sa41)
 			log.info(NO_NODE + ": a SmartArt diagram whose cache is stale (" + stale + ")" + in
 					+ ", its data with no node drawn as nothing, as Word does (CR-082 D4)");
-			return null;
+			return NOTHING;
 		}
 		if (stale != null) {
 			String notLaidOut;
 			try {
-				Object laid = layOut(ref, theme, host, cx, cy);
+				Object laid = layOut(ref, theme, host, cx, cy, painter);
 				if (laid instanceof ShapeRenderer.Drawn) {
 					ShapeRenderer.Drawn drawn = (ShapeRenderer.Drawn) laid;
 					log.info(LAID_OUT + ": a SmartArt diagram whose cache is stale (" + stale + ")" + in
@@ -196,7 +252,7 @@ public final class SmartArt {
 			if (option != null && IGNORE.equalsIgnoreCase(option.trim())) {
 				log.warn(STALE_CACHE + ": a SmartArt diagram whose cache is stale (" + stale + ")" + in + ", its extent left empty ("
 						+ CACHE_PROPERTY + "=" + IGNORE + "); not laid out: " + notLaidOut + " (CR-082 D4)");
-				return null;
+				return NOTHING;
 			}
 			log.warn(STALE_CACHE + ": a SmartArt diagram whose cache is stale (" + stale + ")" + in
 					+ ", drawn as it is, not as Word draws it; not laid out: " + notLaidOut + " (CR-082 D4, D9)");
@@ -204,8 +260,8 @@ public final class SmartArt {
 		try {
 			final Part cache = ref.getDrawingPart();
 			// its text kerned as Word kerns a diagram's, by the face's legacy kern table where it has one (CR-082)
-			ShapeRenderer.Drawn drawn = ShapeRenderer.drawDiagram(drawing, ChartFonts.of(host).withFontKernTables(), theme, cx, cy, relId -> picture(cache, relId));
-			for (String code : drawn.getProblems()) log.warn(code + ": a SmartArt diagram" + in + " (CR-082 D9)");
+			ShapeRenderer.Drawn drawn = painter.paint(drawing, ChartFonts.of(host).withFontKernTables(), relId -> picture(cache, relId));
+			if (drawn != null) for (String code : drawn.getProblems()) log.warn(code + ": a SmartArt diagram" + in + " (CR-082 D9)");
 			return drawn;
 		} catch (RuntimeException e) {
 			log.warn("render.shape.bad_geometry: a SmartArt diagram couldn't be drawn" + in + ": " + e, e);
@@ -218,7 +274,7 @@ public final class SmartArt {
 	 * painted from its quick style and colours ({@code SmartArtDrawing}), and drawn as a cache is. The drawing, or why
 	 * the engine didn't lay it out (a String).
 	 */
-	private static Object layOut(DiagramRef ref, ThemeColors theme, Part host, long cx, long cy) {
+	private static Object layOut(DiagramRef ref, ThemeColors theme, Part host, long cx, long cy, Painter painter) {
 		org.docx4j.dml.diagram.CTDataModel data = ref.getDataPart() == null ? null : ref.getDataPart().getJaxbElement();
 		if (data == null) return "no data model";
 		org.docx4j.openpackaging.parts.DrawingML.DiagramLayoutPart lp = ref.getLayoutPart();
@@ -234,7 +290,7 @@ public final class SmartArt {
 		org.docx4j.dml.diagram2008.CTDrawing drawing = SmartArtDrawing.of(r, new SmartArtDrawing.Styles(sp == null ? null : sp.getJaxbElement(),
 				cp == null ? null : cp.getJaxbElement(), theme));
 		// no picture: a layout's picture placeholders draw as their shapes
-		return ShapeRenderer.drawDiagram(drawing, fonts, theme, cx, cy, relId -> null);
+		return painter.paint(drawing, fonts, relId -> null);
 	}
 
 	/**

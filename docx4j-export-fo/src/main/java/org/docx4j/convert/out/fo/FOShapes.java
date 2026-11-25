@@ -962,27 +962,34 @@ final class FOShapes {
 
 	// ------------------------------------------------------------------ groups and canvases (CR-080 phase 3)
 
-	/** The group (wpg:wgp) or canvas (wpc:wpc) a drawing's graphicData holds, or null */
+	/** The group (wpg:wgp), canvas (wpc:wpc) or locked canvas (lc:lockedCanvas, CR-082 phase 6) a drawing's graphicData
+	 *  holds, or null */
 	static Object group(org.docx4j.dml.GraphicData gd) {
 		if (gd == null) return null;
 		for (Object o : gd.getAny()) {
 			Object v = o instanceof jakarta.xml.bind.JAXBElement ? ((jakarta.xml.bind.JAXBElement<?>) o).getValue() : o;
-			if (v instanceof CTWordprocessingGroup || v instanceof CTWordprocessingCanvas) return v;
+			if (v instanceof CTWordprocessingGroup || v instanceof CTWordprocessingCanvas || v instanceof org.docx4j.dml.CTGvmlGroupShape) return v;
 		}
 		return null;
 	}
 
-	/** The group or canvas drawn at its extent; null where it can't be. Its gaps are logged, a code each. */
+	/** The group, canvas or locked canvas drawn at its extent, a SmartArt diagram in it from its cache (CR-082 phase 6);
+	 *  null where it can't be. Its gaps are logged, a code each. */
 	static ShapeRenderer.Drawn drawGroup(AbstractWmlConversionContext context, Object group, long cx, long cy) {
 		if (group == null || cx <= 0 && cy <= 0) return null;
 		try {
 			ThemeColors theme = ThemeColors.of(context.getWmlPackage());
 			final Part host = context.getCurrentPart();
+			ShapeRenderer.Diagrams diagrams = org.docx4j.chart.render.api.SmartArt.diagrams(host, theme, null);
 			ShapeRenderer.Drawn drawn = group instanceof CTWordprocessingGroup
-					? ShapeRenderer.drawGroup((CTWordprocessingGroup) group, theme, cx, cy, relId -> picture(host, relId))
-					: ShapeRenderer.drawCanvas((CTWordprocessingCanvas) group, theme, cx, cy, relId -> picture(host, relId));
+					? ShapeRenderer.drawGroup((CTWordprocessingGroup) group, theme, cx, cy, relId -> picture(host, relId), diagrams)
+					: group instanceof CTWordprocessingCanvas
+					? ShapeRenderer.drawCanvas((CTWordprocessingCanvas) group, theme, cx, cy, relId -> picture(host, relId), diagrams)
+					: ShapeRenderer.drawLockedCanvas((org.docx4j.dml.CTGvmlGroupShape) group, theme, cx, cy, relId -> picture(host, relId),
+							org.docx4j.model.chart.ChartFonts.of(host).withFontKernTables(), diagrams);
 			for (String code : drawn.getProblems()) {
-				log.warn(code + ": a DrawingML " + (group instanceof CTWordprocessingGroup ? "group" : "canvas") + " (CR-080 D9)");
+				log.warn(code + ": a DrawingML " + (group instanceof CTWordprocessingGroup ? "group" : group instanceof CTWordprocessingCanvas ? "canvas"
+						: "locked canvas") + " (CR-080 D9)");
 			}
 			return drawn;
 		} catch (RuntimeException e) {
