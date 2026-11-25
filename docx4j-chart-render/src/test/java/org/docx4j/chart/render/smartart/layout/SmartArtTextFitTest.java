@@ -994,8 +994,11 @@ public class SmartArtTextFitTest {
 			double base = 0.6 * row.get(0).w / 1.2;
 			double[] bases = { base, base, base };
 			int[] want = scaledWalk(row, sx, sy, frame);
+			// the height: the drawn box at the step, or the unscaled height where that box holds more than the
+			// walk's box (the test below)
+			int[] wide = wideWalk(row, sx, sy, frame, WideHeight.HOLDS_MORE, WideStep.GAIN_OR_HOLDS_MORE, WideFont.BELOW_FIT);
 			for (SmartArtLayout.Shape s : row) {
-				assertEquals("custScaleY " + y + "%", Math.min(sy[0] * base * (1 + want[0] * 3.0 / 64), frame), s.h, 1e-6);
+				assertEquals("custScaleY " + y + "%", Math.min((wide[1] == 1 ? base : sy[0] * base) * (1 + wide[0] * 3.0 / 64), frame), s.h, 1e-6);
 			}
 			if (y == 95 || y == 90) {
 				assertEquals("custScaleY " + y + "%: the walk reaches 18", 18, want[2]);
@@ -1010,56 +1013,206 @@ public class SmartArtTextFitTest {
 		assertTrue("a custScaleY where the size itself at the unscaled width gives another step", notUncapped);
 	}
 
+	/** Where a row every node scaled wider and shorter is drawn at the unscaled height: Word's, or the reading the data refute (findings sections 17 and 18). */
+	private enum WideHeight {
+		/** where the drawn box at the row's step holds more than the walk's box (round cr082-rulewalk6) */
+		HOLDS_MORE,
+		/** where the drawn box at the row's step holds 18 exactly (e211e3808) */
+		EXACT_18
+	}
+
+	/** The one step such a row takes where the walk's size fits ungrown: Word's, or the readings the data refute. */
+	private enum WideStep {
+		/** where one step holds a size more than ungrown, or the ungrown drawn box holds more than the walk's box (round cr082-rulewalk6) */
+		GAIN_OR_HOLDS_MORE,
+		/** where one step holds a size more than ungrown only */
+		GAIN,
+		/** where one step holds the first rule's size only (e211e3808's first clause) */
+		FIRST_RULE
+	}
+
+	/** The text of a row drawn at the unscaled height: Word's, or the reading the data refute. */
+	private enum WideFont {
+		/** a point below the drawn box's fit at the step (round cr082-rulewalk6) */
+		BELOW_FIT,
+		/** a point below the first rule's size (e211e3808) */
+		SEVENTEEN
+	}
+
+	/** The largest size up to {@code cap} fitting every node of {@code nodes} in its box {@code ws[i]} x {@code hs[i]}, or 0. */
+	private static int largestIn(List<SmartArtLayout.Shape> nodes, double[] ws, double[] hs, int cap) {
+		for (int size = cap; size >= 5; size--) {
+			boolean all = true;
+			for (int i = 0; i < nodes.size(); i++) {
+				all &= fit1(nodes.get(i), size, ws[i], hs[i]);
+			}
+			if (all) {
+				return size;
+			}
+		}
+		return 0;
+	}
+
 	/**
-	 * rw2-scaley-16 to -18 = rw14-wide-28 to -30, rw15-band-09 and -13 (findings sections 16 and 17,
-	 * two decks, fitted): every node scaled wider and shorter, the text's fit in the drawn box 18
-	 * exactly, ungrown or at the one step the first rule's clause takes (rw15-band-13, Y 0.82: 18 at k
-	 * 1): the row is drawn at the unscaled height at that step, custScaleY not applied, the text a point
-	 * below 18 (Word's 17 in all six). Where 18 needs more, custScaleY applied; where the text fits above
-	 * 18, as drawn (rw15-band-10); not where the nodes are unscaled along or scaled taller, nor where
-	 * only one node is scaled.
+	 * Findings section 18's walk for a row every node scaled wider (custScaleX above 1) and shorter
+	 * (custScaleY below 1), from the test's own primitives: {k, the height's kind (1: the unscaled
+	 * height, 0: the drawn), the font (0: the plain fit)} for the box {@code frame}. The walk's steps and
+	 * the collapse are {@link #scaledWalk}'s; the drawn box at step k (custScaleY applied) is compared
+	 * with the walk's box (the unscaled width, the unscaled height grown by the step).
+	 */
+	private static int[] wideWalk(List<SmartArtLayout.Shape> nodes, double[] sx, double[] sy, double frame, WideHeight height, WideStep step,
+			WideFont font) {
+		int n = nodes.size();
+		double[] w = new double[n];
+		double[] wu = new double[n];
+		double[] base = new double[n];
+		for (int i = 0; i < n; i++) {
+			w[i] = nodes.get(i).w;
+			wu[i] = w[i] / sx[i];
+			base[i] = 0.6 * w[i] / sx[i];
+		}
+		java.util.function.IntUnaryOperator d = k -> {
+			double[] hs = new double[n];
+			for (int i = 0; i < n; i++) {
+				hs[i] = base[i] * sy[i] * (1 + k * 3.0 / 64);
+			}
+			return largestIn(nodes, w, hs, 19);
+		};
+		java.util.function.IntUnaryOperator a = k -> {
+			double[] hs = new double[n];
+			for (int i = 0; i < n; i++) {
+				hs[i] = base[i] * (1 + k * 3.0 / 64);
+			}
+			return largestIn(nodes, wu, hs, 19);
+		};
+		int d0 = d.applyAsInt(0);
+		if (d0 >= 18) {
+			// the first rule holds ungrown: the unscaled height where the fit is 18 exactly and the walk's box holds less
+			boolean u = d0 == 18 && (height == WideHeight.EXACT_18 || a.applyAsInt(0) < 18);
+			return new int[] { 0, u ? 1 : 0, u ? 17 : 0 };
+		}
+		int k = scaledWalk(nodes, sx, sy, frame)[0];
+		boolean room = true;
+		for (int i = 0; i < n; i++) {
+			room &= base[i] * sy[i] * (1 + 3.0 / 64) <= frame + 1e-6;
+		}
+		if (k == 0 && room) {
+			int d1 = d.applyAsInt(1);
+			switch (step) {
+			case GAIN_OR_HOLDS_MORE:
+				k = d1 > d0 || d0 > a.applyAsInt(0) ? 1 : 0;
+				break;
+			case GAIN:
+				k = d1 > d0 ? 1 : 0;
+				break;
+			default:
+				k = d1 >= 18 ? 1 : 0;
+				break;
+			}
+		}
+		int dk = d.applyAsInt(k);
+		boolean u = k > 0 && (height == WideHeight.HOLDS_MORE ? dk > a.applyAsInt(k) : dk == 18);
+		int f = u ? (font == WideFont.BELOW_FIT ? Math.min(dk, 18) - 1 : 17) : Math.min(dk, 18);
+		return new int[] { k, u ? 1 : 0, f };
+	}
+
+	/**
+	 * Rows every node scaled wider and shorter (findings sections 16 to 18; rounds cr082-rulewalk4 to
+	 * -6: rw2-scaley-16 to -21 = rw14-wide-28 to -30, rw15-band-05 to -09 and -13 to -15, rw17-wide-01
+	 * to -15, rw14-wide-25 to -27). The walk is for 18 / custScaleX in the walk's box (the unscaled
+	 * width, the unscaled height). Where the drawn box at the row's step holds more than the walk's box,
+	 * the row is drawn at the unscaled height at that step, custScaleY not applied, the text a point
+	 * below the drawn box's fit (Word's 17 where it holds 18, 15 where 16, 16 where 17: ten rows, four
+	 * frames); where it holds the walk's size, the drawn box and its fit; where less, the walk is redone
+	 * for what it holds. Where the walk's size fits ungrown, one step is taken where it holds a size
+	 * more than ungrown (650 x 400 at custScaleY 0.84 to 0.77 and 0.74 to 0.7) or where the ungrown drawn
+	 * box holds more than the walk's box (0.8 and 600 x 200, gaining nothing), none where neither (0.76,
+	 * 0.75); none where 18 fits ungrown (0.85 to 0.95: the unscaled height ungrown). Where the text fits
+	 * above 18, as drawn (rw15-band-10). The fixture's label is not the gallery's, so its cases lie at
+	 * other scales and frames than Word's: the sweep over custScaleY at 650 x 400 and over frames 200
+	 * pt tall finds a row of each kind and checks that each refuted reading gives another row.
 	 */
 	@Test
 	public void ruleWalkRowScaledWiderDrawsTheUnscaledHeight() throws Exception {
 		String mid = LONG;
-		boolean unscaled = false;
-		boolean stepped = false;
-		boolean walked = false;
+		double[] sx = { 1.2, 1.2, 1.2 };
+		List<double[]> rows = new ArrayList<>(); // {custScaleY, frame w, frame h}
 		for (int y = 99; y >= 70; y--) {
-			List<SmartArtLayout.Shape> row = nodes(SmartArtLayout.layout(scaledNodes(120000, y * 1000, "Alpha", mid, "Gamma"),
-					walkLayout(), 650, 400, MEASURE));
+			rows.add(new double[] { y / 100.0, 650, 400 });
+		}
+		for (int w = 300; w <= 760; w += 10) {
+			rows.add(new double[] { 0.9, w, 200 });
+		}
+		for (int y = 98; y >= 70; y -= 2) {
+			rows.add(new double[] { y / 100.0, 400, 200 });
+			rows.add(new double[] { y / 100.0, 480, 200 });
+			rows.add(new double[] { y / 100.0, 560, 200 });
+		}
+		boolean ungrownU = false;
+		boolean steppedU = false;
+		boolean walkedU = false;
+		boolean walkedD = false;
+		boolean stepGain = false;
+		boolean stepHoldsMore = false;
+		boolean noStep = false;
+		boolean redone = false;
+		boolean notExact18 = false;
+		boolean notGain = false;
+		boolean notFirstRule = false;
+		boolean notSeventeen = false;
+		for (double[] r : rows) {
+			double y = r[0];
+			double[] sy = { y, y, y };
+			List<SmartArtLayout.Shape> row = nodes(SmartArtLayout.layout(scaledNodes(120000, (int) Math.round(y * 100000), "Alpha", mid, "Gamma"),
+					walkLayout(), r[1], r[2], MEASURE));
+			String at = "custScaleY " + y + " at " + r[1] + " x " + r[2];
+			int[] want = wideWalk(row, sx, sy, r[2], WideHeight.HOLDS_MORE, WideStep.GAIN_OR_HOLDS_MORE, WideFont.BELOW_FIT);
 			double u = 0.6 * row.get(0).w / 1.2;
-			double u1 = u * (1 + 3.0 / 64);
-			boolean holds = true;
-			boolean above = true;
-			boolean holdsStepped = true;
-			boolean aboveStepped = true;
+			double g = 1 + want[0] * 3.0 / 64;
+			double h = Math.min(want[1] == 1 ? u * g : y * u * g, r[2]);
 			for (SmartArtLayout.Shape s : row) {
-				holds &= fit1(s, 18, s.w, u * y / 100.0);
-				above &= fit1(s, 19, s.w, u * y / 100.0);
-				holdsStepped &= fit1(s, 18, s.w, u1 * y / 100.0);
-				aboveStepped &= fit1(s, 19, s.w, u1 * y / 100.0);
-			}
-			for (SmartArtLayout.Shape s : row) {
-				if (holds && !above) {
-					assertEquals("custScaleY " + y + "%: the unscaled height", u, s.h, 1e-6);
-					assertEquals("custScaleY " + y + "%: a point below the first rule's size", 17, (int) s.fontPt);
-				} else if (holds) {
-					assertEquals("custScaleY " + y + "%: a fit above 18, as drawn", u * y / 100.0, s.h, 1e-6);
-				} else if (holdsStepped && !aboveStepped) {
-					assertEquals("custScaleY " + y + "%: 18 at one step, the unscaled height grown by it", u1, s.h, 1e-6);
-					assertEquals("custScaleY " + y + "%: a point below the first rule's size", 17, (int) s.fontPt);
-				} else {
-					assertTrue("custScaleY " + y + "%: not the unscaled height", Math.abs(s.h - u) > 1e-3 && Math.abs(s.h - u1) > 1e-3);
+				assertEquals(at + ": the height", h, s.h, 1e-6);
+				if (want[2] > 0) {
+					assertEquals(at + ": the font", want[2], (int) s.fontPt);
 				}
 			}
-			unscaled |= holds && !above;
-			stepped |= !holds && holdsStepped && !aboveStepped;
-			walked |= !holdsStepped;
+			int d0 = largestIn(row, new double[] { row.get(0).w, row.get(1).w, row.get(2).w }, new double[] { y * u, y * u, y * u }, 19);
+			if (d0 >= 18) {
+				ungrownU |= want[1] == 1;
+				continue;
+			}
+			int[] walk = scaledWalk(row, sx, sy, r[2]); // {k after the collapse, the walk's size, F*, k1}
+			if (walk[0] == 0) {
+				int[] gain = wideWalk(row, sx, sy, r[2], WideHeight.HOLDS_MORE, WideStep.GAIN, WideFont.BELOW_FIT);
+				int[] first = wideWalk(row, sx, sy, r[2], WideHeight.HOLDS_MORE, WideStep.FIRST_RULE, WideFont.BELOW_FIT);
+				stepGain |= want[0] == 1 && gain[0] == 1;
+				stepHoldsMore |= want[0] == 1 && gain[0] == 0;
+				noStep |= want[0] == 0;
+				steppedU |= want[0] == 1 && want[1] == 1;
+				notGain |= want[0] != gain[0];
+				notFirstRule |= want[0] != first[0];
+			} else {
+				redone |= walk[0] < walk[3];
+				walkedU |= want[1] == 1;
+				walkedD |= want[1] == 0 && want[0] > 0;
+			}
+			int[] exact = wideWalk(row, sx, sy, r[2], WideHeight.EXACT_18, WideStep.GAIN_OR_HOLDS_MORE, WideFont.BELOW_FIT);
+			int[] seventeen = wideWalk(row, sx, sy, r[2], WideHeight.HOLDS_MORE, WideStep.GAIN_OR_HOLDS_MORE, WideFont.SEVENTEEN);
+			notExact18 |= want[1] != exact[1];
+			notSeventeen |= want[2] != seventeen[2];
 		}
-		assertTrue("a custScaleY where 18 holds ungrown", unscaled);
-		assertTrue("a custScaleY where 18 holds at one step only", stepped);
-		assertTrue("a custScaleY where it doesn't", walked);
+		assertTrue("a row where 18 fits ungrown: the unscaled height", ungrownU);
+		assertTrue("a row where the walk's size fits ungrown and one step holds more: the unscaled height at the step", steppedU);
+		assertTrue("a row whose walk takes steps and whose drawn box there holds more than the walk's box", walkedU);
+		assertTrue("a row whose walk takes steps and whose drawn box there holds the walk's size", walkedD);
+		assertTrue("a row whose walk is redone for the drawn box's smaller fit", redone);
+		assertTrue("a row stepping where one step gains a size", stepGain);
+		assertTrue("a row stepping where the ungrown drawn box holds more than the walk's box, gaining nothing", stepHoldsMore);
+		assertTrue("a row taking no step", noStep);
+		assertTrue("a row where \"18 exactly\" gives another height", notExact18);
+		assertTrue("a row where \"a gain only\" gives another step", notGain);
+		assertTrue("a row where \"the first rule's size only\" gives another step", notFirstRule);
+		assertTrue("a row where 17 gives another font", notSeventeen);
 		// short labels, fitting far above 18 (unmeasured): drawn as they are, the text their fit
 		List<SmartArtLayout.Shape> large = nodes(SmartArtLayout.layout(scaledNodes(120000, 90000, "Alpha", "Beta", "Gamma"),
 				walkLayout(), 650, 400, MEASURE));

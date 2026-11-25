@@ -495,6 +495,12 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       shorter is drawn at the unscaled height at its step too, at 17 pt. Word's font in a node scaled wider steps
       where ours does, one size below (54 of 60 rows); not ported. The round goes from 37 to 42 of 46; 5 better,
       0 worse.
+      Then rows scaled wider and shorter, the redo's knife edge and the font (Jason: "do the rounds covering R17 to
+      R19"; round cr082-rulewalk6, phase 5 findings §18; one Fable subagent): such a row is drawn at the unscaled
+      height where the drawn box holds more than the walk's box, its text a point below the drawn fit, and takes one
+      step where it gains or where the drawn box holds more. Word never writes 18 pt in a node scaled wider; not
+      ported. The round goes from 36 to 43 of 45, and every round of cr082-rulewalk2 to -5 is exact in geometry;
+      13 better, 0 worse.
 - **Phase 6, the gap report** (D9).
   - Every SmartArt in the probes, the gallery and a load-survey sample (through the portfolio) is rendered. Each one not
     drawn as its cache or as Word draws it is listed with its reason, for example: an algorithm not implemented, a
