@@ -117,6 +117,8 @@ document's outcome and codes recorded: a diagram drawn by `SmartArt.draw` is no 
 - **Text at an angle that isn't a right angle** (D11, a known departure, not a gap): drawn as SVG text turned to the
   angle, where Word draws outlines; the drawing doesn't differ. 32 diagrams in 12 of Word's saves, 5 in the gallery, 1
   in the survey.
+- **Which layouts the engine lays out**, and how near each is to the caches in every set: `phase6-layouts.md` (78 of
+  178 layouts; the appendix Jason asked for).
 - **How near the engine's layouts are to Word's caches**: phase 4 and 5's gate sets, unchanged by this phase (gallery
   92 exact, 117 within 1pt, of 229; survey 69 and 94 of 158; the round sets as in phase 5 §20). The misses each set
   names are in phase 5's findings §19 and §20 ("Not converged").
