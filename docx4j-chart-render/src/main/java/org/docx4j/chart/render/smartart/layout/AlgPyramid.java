@@ -181,8 +181,80 @@ final class AlgPyramid {
 			for (LayoutNode a : accents) {
 				a.box = new Box(left, itemBox.y, Math.max(0, right - left), itemBox.h);
 			}
+			// pyraAcctTxMar step: the accent's text starts past the step, at the level's edge (Word's txXfrm, Basic and
+			// Inverted Pyramid in the gallery: the level's right edge to the node's; pyraAcctPos aft, the one measured)
+			LayoutNode tx = findNamed(item, txName);
+			if (tx != null && "step".equals(node.alg.param("pyraAcctTxMar")) && !"bef".equals(node.alg.param("pyraAcctPos"))) {
+				double from = Math.min(own.x + own.w, right);
+				tx.box = new Box(from, itemBox.y, right - from, itemBox.h);
+			}
 		}
 		alignLeft(node, items, box, accentNames(node));
+	}
+
+	/**
+	 * The bands' slopes and turns, as Word caches them (the gallery's Basic and Inverted Pyramid, every band): a
+	 * level's trapezoid is inset on each side by half the triangle's step across its band (scaled with the band's
+	 * content by pyraAcctRatio), its adj that inset over the shorter side of its box, and is turned 180 degrees where
+	 * the apex points down (linDir fromT). An accent beside it (pyraAcctPos aft, the one measured) is a
+	 * nonIsoscelesTrapezoid slanting the same step on its side by the level: adj1 the step and unturned where the
+	 * apex points down; turned 180 degrees with adj2 the step where it points up; its text node with no slant.
+	 */
+	static void slopes(LayoutNode node) {
+		Box box = node.box;
+		if (box == null) {
+			return;
+		}
+		Double ratio = node.values.get("pyraAcctRatio");
+		double scale = ratio != null && ratio > 0 ? 1 - ratio : 1;
+		boolean inverted = "fromT".equals(node.alg.param("linDir"));
+		boolean aft = !"bef".equals(node.alg.param("pyraAcctPos"));
+		String lvlName = param(node, "pyraLvlNode", "level");
+		String bkgdName = param(node, "pyraAcctBkgdNode", "acctBkgd");
+		String txName = param(node, "pyraAcctTxNode", "acctTx");
+		List<LayoutNode> items = contentChildren(node);
+		for (int i = 0; i < items.size(); i++) {
+			LayoutNode item = items.get(i);
+			if (item.box == null) {
+				continue;
+			}
+			double inset = (item.box.w - narrowWidth(node, items, i, inverted, box)) / 2 * scale;
+			LayoutNode lvl = findNamed(item, lvlName);
+			if (lvl != null && lvl.box != null && "trapezoid".equals(lvl.shape == null ? null : lvl.shape.type)) {
+				lvl.adjustments = adjustment(inset, lvl.box, null);
+				lvl.rotation = inverted ? 180 : 0;
+			}
+			if (scale == 1 || !aft) {
+				continue;
+			}
+			LayoutNode bkgd = findNamed(item, bkgdName);
+			if (bkgd != null && bkgd.box != null && "nonIsoscelesTrapezoid".equals(bkgd.shape == null ? null : bkgd.shape.type)) {
+				bkgd.adjustments = adjustment(inset, bkgd.box, inverted);
+				bkgd.rotation = inverted ? 0 : 180;
+			}
+			LayoutNode tx = findNamed(item, txName);
+			if (tx != null && tx.box != null && "nonIsoscelesTrapezoid".equals(tx.shape == null ? null : tx.shape.type)) {
+				java.util.Map<Integer, Double> none = new java.util.LinkedHashMap<>();
+				none.put(1, 0.0);
+				none.put(2, 0.0);
+				tx.adjustments = none;
+				tx.rotation = inverted ? 0 : 180;
+			}
+		}
+	}
+
+	/** A trapezoid's adj (first null) or a nonIsoscelesTrapezoid's adj1 (first true) or adj2 for an inset. */
+	private static java.util.Map<Integer, Double> adjustment(double inset, Box b, Boolean first) {
+		double ss = Math.min(b.w, b.h);
+		double a = ss > 0 ? Math.max(0, inset) / ss : 0;
+		java.util.Map<Integer, Double> out = new java.util.LinkedHashMap<>();
+		if (first == null) {
+			out.put(1, a);
+		} else {
+			out.put(1, first ? a : 0.0);
+			out.put(2, first ? 0.0 : a);
+		}
+		return out;
 	}
 
 	private static Set<String> accentNames(LayoutNode node) {

@@ -128,6 +128,12 @@ final class TextFit {
 		}
 		int s = Math.max(ABSOLUTE_FLOOR_PT, (int) Math.floor(start + 1e-9));
 		List<Double> floors = ruleFloors(node, variable);
+		// sized by its secFontSz with no rule for it, a node shrinks by its primFontSz rule (Numbered Dots Vertical's
+		// descText: secFontSz 14, primFontSz from it, its rule primFontSz down to 7; Word's 11, phase 8). The floor is
+		// taken as stated: measured with the primFontSz at fact 1 of the secFontSz only
+		if (floors.isEmpty() && "secFontSz".equals(variable)) {
+			floors = ruleFloors(node, "primFontSz");
+		}
 		int floor = s;
 		if (!floors.isEmpty()) {
 			double min = Double.MAX_VALUE;

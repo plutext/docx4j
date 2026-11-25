@@ -286,12 +286,19 @@ final class Constraints {
 	}
 
 	private static Double fillIdiomFraction(LayoutNode node, Constraint c) {
-		if (c.val < 0 || c.val >= 1) {
+		if (c.val < 0 || c.val > 1) {
 			return null;
 		}
 		boolean horizontal = "ctrX".equals(c.type) || "w".equals(c.type);
 		Double ref = node.values.get(horizontal ? "w" : "h");
-		return ref == null ? null : c.val * ref;
+		if (ref == null) {
+			return null;
+		}
+		// a whole one fills: the composite's own size, centred in it, stated now so that a sibling's reference to it
+		// reads it (Basic Pyramid's levelTx, at level's centre and 0.65 of its w: Word's text box, phase 8). The centre
+		// was the origin: a child of its own size (a literal of its own, grown text) is now centred, not measured
+		boolean centre = "ctrX".equals(c.type) || "ctrY".equals(c.type);
+		return c.val == 1 && centre ? ref / 2 : c.val * ref;
 	}
 
 	private static Double literal(LayoutNode node, Constraint c) {
@@ -351,6 +358,28 @@ final class Constraints {
 		return false;
 	}
 
+	/**
+	 * A node's own margin yields to one an ancestor states for it (Picture Organization Chart's rootText1: its parent
+	 * leaves room for the picture, lMarg 1.05 x w, beside the node's own 0.05 x primFontSz; Word's lIns is the
+	 * parent's, the other sides the node's). As a node's own literal font size yields (apply).
+	 */
+	private static boolean yieldsToAncestor(LayoutNode node, LayoutNode t, Constraint c) {
+		// the one measured states it for the node by name; an ancestor's for every child (no forName) or for all
+		// descendants is left as it was
+		return t == node && MARGIN_TYPES.contains(c.type) && ("none".equals(c.op) || "equ".equals(c.op))
+				&& t.ancestorMarginTypes.contains(c.type);
+	}
+
+	private static void stateAncestorMargin(LayoutNode node, LayoutNode t, Constraint c) {
+		if (t != node && c.forName != null && "ch".equals(c.rel) && MARGIN_TYPES.contains(c.type)
+				&& ("none".equals(c.op) || "equ".equals(c.op))) {
+			t.ancestorMarginTypes.add(c.type);
+			// a margin the node's own constraint deferred to its size yields too: its own runs after the ancestor's in
+			// a pass, but where the ancestor's didn't resolve in the pass the node's own ran, it is there already
+			t.deferred.removeIf(d -> d.type.equals(c.type) && d.source != c && d.ref == t);
+		}
+	}
+
 	/** Apply one constraint declared on {@code node}. */
 	static void apply(LayoutNode node, Constraint c) {
 		List<LayoutNode> targets = related(node, c.rel, c.forName, c.ptType);
@@ -374,9 +403,14 @@ final class Constraints {
 			if (FONT_TYPES.contains(c.refType)) {
 				for (LayoutNode t : targets) {
 					t.deferred.removeIf(d -> d.source == c);
-					t.deferred.add(new Deferred(c, c.type, c.op, ref, c.refType, c.fact));
+					if (!yieldsToAncestor(node, t, c)) {
+						stateAncestorMargin(node, t, c);
+						t.deferred.add(new Deferred(c, c.type, c.op, ref, c.refType, c.fact));
+					}
 				}
-				if ("equ".equals(c.op)) {
+				// equal to the reference only at fact 1: at another the targets equal each other, fact x the reference
+				// (FontGroups: Bullet Timeline's L2TextContainer 0.75 x L1TextContainer, Word's 11 beside 15)
+				if ("equ".equals(c.op) && c.fact == 1) {
 					List<LayoutNode> members = new ArrayList<>(targets);
 					members.add(ref);
 					node.groups.add(new EqualityGroup(c.type, members));
@@ -390,7 +424,10 @@ final class Constraints {
 				// (Trapezoid List's rMarg = lMarg = 0.5 x primFontSz)
 				for (LayoutNode t : targets) {
 					t.deferred.removeIf(d -> d.source == c);
-					t.deferred.add(new Deferred(c, c.type, c.op, ref, c.refType, c.fact));
+					if (!yieldsToAncestor(node, t, c)) {
+						stateAncestorMargin(node, t, c);
+						t.deferred.add(new Deferred(c, c.type, c.op, ref, c.refType, c.fact));
+					}
 				}
 				return;
 			}
@@ -399,7 +436,10 @@ final class Constraints {
 			}
 			double unit = MARGIN_TYPES.contains(c.type) && isLengthReference(c.refType) ? 1 / POINTS_PER_MM : 1;
 			for (LayoutNode t : targets) {
-				assign(t, c, base * c.fact * unit);
+				if (!yieldsToAncestor(node, t, c)) {
+					assign(t, c, base * c.fact * unit);
+					stateAncestorMargin(node, t, c);
+				}
 			}
 			return;
 		}
@@ -425,7 +465,11 @@ final class Constraints {
 			if (t != node && FONT_TYPES.contains(c.type) && ("none".equals(c.op) || "equ".equals(c.op))) {
 				t.ancestorFontTypes.add(c.type);
 			}
+			if (yieldsToAncestor(node, t, c)) {
+				continue;
+			}
 			assign(t, c, value);
+			stateAncestorMargin(node, t, c);
 		}
 	}
 }

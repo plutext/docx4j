@@ -135,11 +135,12 @@ final class LayoutDriver {
 
 	/**
 	 * A pass run after the node's children and their subtrees are laid out, for a correction that
-	 * needs a descendant's final box (pyra's pyraAcctRatio split).
+	 * needs a descendant's final box (pyra's pyraAcctRatio split and its bands' slopes).
 	 */
 	static void arrangePost(LayoutNode node) {
 		if ("pyra".equals(node.algType())) {
 			AlgPyramid.accentSplit(node);
+			AlgPyramid.slopes(node);
 		}
 		if ("composite".equals(node.algType())) {
 			AlgComposite.alignDrawn(node);

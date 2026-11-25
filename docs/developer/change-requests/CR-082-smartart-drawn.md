@@ -551,6 +551,13 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     text at the size of the visible shape of its point. Gallery 92 to 100 exact, 117 to 127 within 1 pt; the other 14
     sets unchanged; the list 78 to 83 (Basic Target, Tab List, Alternating Circle Process, Small Dots Vertical,
     Numbered Dots Horizontal). Next: the text fits (cause 4), the hand-edit rule per diagram, the cycles' connectors.
+  - **Second step done 2026-11-25** (the text fits, findings §7; Fable-reviewed): a whole fill stated in time for a
+    sibling's reference, the pyra algorithm's slopes and turns, an ancestor's margin over the node's own, the tx
+    algorithm's line spacing, a size at a factor of another's (both ways), a secondary-sized node's floor, a node placed
+    from a sibling following its hand edits. Gallery within 1 pt with every size exact 114 to 119, the survey 83 to 84,
+    Word's pyramid probes exact, no instance worse; Inverted Pyramid (listed) no longer drawn upside down. The list 83 to
+    87 (Basic Pyramid, Picture Organization Chart, Numbered Dots Vertical, Small Dots Horizontal). Open: Bubble Picture
+    List and Bullet Timeline, fits for a Word round. Next: the hand-edit rule per diagram, the cycles' connectors.
 
 ## 7. Risks
 

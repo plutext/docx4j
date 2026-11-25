@@ -41,7 +41,8 @@ import org.docx4j.dml.CTTextParagraph;
  * as a descendant; a node presenting only other points (a child-text box) shows them all alike.
  * The tx algorithm's parameters (ECMA-376 Part 1, 21.4.2) say which level is first drawn as a
  * bullet (stBulletLvl, 1-based, default 2, 0 none) and the space after a plain and a bullet
- * paragraph (lnSpAfParP, lnSpAfChP: percent, default 35 and 15).
+ * paragraph (lnSpAfParP, lnSpAfChP: percent, default 35 and 15) and their line spacing (lnSpPar, lnSpCh: percent,
+ * default 90; Bubble Picture List's bullets at 15, Theme Picture Accent's title at 100, as Word caches them).
  */
 final class NodeText {
 
@@ -71,6 +72,8 @@ final class NodeText {
 	int bulletLevel = 2;
 	double spaceAfterParent = 35;
 	double spaceAfterChild = 15;
+	double lineSpacingParent = 90;
+	double lineSpacingChild = 90;
 	double secondaryScale = DESCENDANT_SCALE;
 
 	boolean isEmpty() {
@@ -161,6 +164,8 @@ final class NodeText {
 		t.bulletLevel = (int) param(node, "stBulletLvl", 2);
 		t.spaceAfterParent = param(node, "lnSpAfParP", 35);
 		t.spaceAfterChild = param(node, "lnSpAfChP", 15);
+		t.lineSpacingParent = param(node, "lnSpPar", 90);
+		t.lineSpacingChild = param(node, "lnSpCh", 90);
 		t.secondaryScale = secondaryScale(fitNode);
 		for (int i = 0; i < points.size(); i++) {
 			int level = t.anchored && i > 0 ? 2 : 1;

@@ -132,6 +132,11 @@ final class LayoutNode {
 	double[] ring;
 	/** A curved connector drawn as a blockArc: {adj1, adj2 in degrees, adj3 a fraction}; else null. */
 	double[] arc;
+	/**
+	 * The preset's adjustments the algorithm gives this node, by the layout's idx (1 is the preset's first), as
+	 * fractions: a pyramid band's slope (pyra); null where the layout's own stand.
+	 */
+	java.util.Map<Integer, Double> adjustments;
 	/** Whether this node's subtree is laid out (its box final). */
 	boolean placed;
 	/**
@@ -149,7 +154,10 @@ final class LayoutNode {
 	boolean linFitted;
 	/** A 1D connector's line, points in the frame (points); else null. */
 	List<double[]> path;
-	/** Degrees: the algorithm's rotation (a connector's line); the shape's rot is added on output. */
+	/**
+	 * Degrees: the algorithm's rotation (a connector's line, a cycle's item, a pyramid's band or accent); the shape's
+	 * rot is added on output.
+	 */
 	double rotation;
 	Double fontSize;
 	/** The reference size this node's own last constraint evaluation wrote into values. */
@@ -187,6 +195,8 @@ final class LayoutNode {
 	Double forcedFontPt;
 	/** The font types a literal constraint of an ancestor's has set (the node's own literal yields). */
 	final java.util.Set<String> ancestorFontTypes = new java.util.HashSet<>();
+	/** The margins an ancestor's constraint has set (the node's own yields: Picture Organization Chart's lMarg). */
+	final java.util.Set<String> ancestorMarginTypes = new java.util.HashSet<>();
 	/** The tree's text context: on the root only. */
 	LayoutContext context;
 	/** The types holding a font-relative length set during a font search. */

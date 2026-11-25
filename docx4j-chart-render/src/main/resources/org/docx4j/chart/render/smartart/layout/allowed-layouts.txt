@@ -25,11 +25,13 @@ urn:microsoft.com/office/officeart/2024/layout/MeetTheTeamCard
 urn:microsoft.com/office/officeart/2024/layout/MeetTheTeamCardVertical
 urn:microsoft.com/office/officeart/2024/layout/MeetTheTeamOval
 urn:microsoft.com/office/officeart/2026/layout/NumberedDotsHorizontal
+urn:microsoft.com/office/officeart/2026/layout/NumberedDotsVertical
 urn:microsoft.com/office/officeart/2009/3/layout/OpposingIdeas
 urn:microsoft.com/office/officeart/2009/3/layout/PhasedProcess
 urn:microsoft.com/office/officeart/2009/3/layout/PlusandMinus
 urn:microsoft.com/office/officeart/2011/layout/RadialPictureList
 urn:microsoft.com/office/officeart/2009/layout/ReverseList
+urn:microsoft.com/office/officeart/2026/layout/SmallDotsHorizontal
 urn:microsoft.com/office/officeart/2026/layout/SmallDotsVertical
 urn:microsoft.com/office/officeart/2011/layout/TabList
 urn:microsoft.com/office/officeart/2026/layout/TextCardShortLineNumber
@@ -71,8 +73,10 @@ urn:microsoft.com/office/officeart/2005/8/layout/matrix3
 urn:microsoft.com/office/officeart/2005/8/layout/orgChart1
 urn:microsoft.com/office/officeart/2005/8/layout/pList1
 urn:microsoft.com/office/officeart/2005/8/layout/pList2
+urn:microsoft.com/office/officeart/2005/8/layout/pictureOrgChart+Icon
 urn:microsoft.com/office/officeart/2005/8/layout/process4
 urn:microsoft.com/office/officeart/2005/8/layout/process5
+urn:microsoft.com/office/officeart/2005/8/layout/pyramid1
 urn:microsoft.com/office/officeart/2005/8/layout/pyramid3
 urn:microsoft.com/office/officeart/2005/8/layout/pyramid4
 urn:microsoft.com/office/officeart/2005/8/layout/radial2

@@ -113,7 +113,8 @@ final class AlgComposite {
 		// connector points, moveWith its node: round cr082-step3 s1-09 to -11)
 		boolean snakeCell = node.parent != null && "snake".equals(node.parent.algType());
 		for (LayoutNode child : node.children) {
-			Box[] t = child.moveWith == null || snakeCell ? null : scaled.get(child.moveWith);
+			String with = follows(child);
+			Box[] t = with == null || snakeCell ? null : scaled.get(with);
 			if (t == null || child.box == null || t[0].w <= 0 || t[0].h <= 0) {
 				continue;
 			}
@@ -121,10 +122,48 @@ final class AlgComposite {
 			Box b = child.box;
 			boolean within = b.x >= t[0].x - 1e-9 && b.y >= t[0].y - 1e-9 && b.x + b.w <= t[0].x + t[0].w + 1e-9
 					&& b.y + b.h <= t[0].y + t[0].h + 1e-9;
+			// following by its constraints alone (no moveWith): only from inside the sibling, and not where it has a
+			// hand scale of its own (Basic Pyramid's levelTx, the one measured; review)
+			if (child.moveWith == null && (!within || AlgLinear.custScale(child, true) != 1 || AlgLinear.custScale(child, false) != 1)) {
+				continue;
+			}
 			child.box = within
 					? new Box(t[1].x + (b.x - t[0].x) * fx, t[1].y + (b.y - t[0].y) * fy, b.w * fx, b.h * fy)
 					: new Box(b.x + t[1].x - t[0].x, b.y + t[1].y - t[0].y, b.w * fx, b.h * fy);
 		}
+	}
+
+	private static final java.util.Set<String> POSITIONS = new java.util.HashSet<>(
+			java.util.Arrays.asList("l", "t", "r", "b", "ctrX", "ctrY"));
+
+	/**
+	 * The sibling a child moves and scales with by hand edits: its moveWith, or, with none, the one sibling every
+	 * constraint placing it reads (Basic Pyramid's levelTx, at level's ctrX and ctrY: Word's text box follows the
+	 * level's custScaleX/Y and custLinFactX/Y, Word's rounds cr082-step3 p1-02 to p1-04 and cr082-moves m4-other-10,
+	 * -11; CR-082 phase 8). A child placed by its own values, or from more than one sibling, follows none. One that
+	 * follows by its constraints alone takes the sibling's scale only from inside it and with no scale of its own
+	 * (childBoxes), and its move only with no move of its own (handMoves).
+	 */
+	static String follows(LayoutNode child) {
+		if (child.moveWith != null || child.parent == null) {
+			return child.moveWith;
+		}
+		String ref = null;
+		for (LayoutDefinition.Constraint c : child.parent.constraints) {
+			if (!"ch".equals(c.rel) || !POSITIONS.contains(c.type) || c.forName != null && !c.forName.equals(child.name)) {
+				continue;
+			}
+			// one placing every child (no forName) places this one too: it isn't one sibling's alone (review)
+			if (c.forName == null) {
+				return null;
+			}
+			if (!"ch".equals(c.refFor) || c.refForName == null || c.refForName.equals(child.name)
+					|| ref != null && !ref.equals(c.refForName)) {
+				return null;
+			}
+			ref = c.refForName;
+		}
+		return ref;
 	}
 
 	/**
@@ -177,7 +216,10 @@ final class AlgComposite {
 			}
 			shift(node, d[0], d[1]);
 			for (LayoutNode sibling : node.parent.children) {
-				if (sibling != node && node.name != null && node.name.equals(sibling.moveWith)) {
+				// a node following by its constraints alone, moved by hand itself, moves by its own edit only (vList4's
+				// box and img, each moved: the survey's s82-420c436a4d-01)
+				if (sibling != node && node.name != null && node.name.equals(follows(sibling))
+						&& (sibling.moveWith != null || handMove(sibling, frame) == null)) {
 					shift(sibling, d[0], d[1]);
 				}
 			}

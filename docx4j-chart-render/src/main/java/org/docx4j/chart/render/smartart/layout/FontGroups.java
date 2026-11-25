@@ -34,11 +34,14 @@ import org.docx4j.chart.render.smartart.layout.LayoutNode.EqualityGroup;
 
 /**
  * Font sizes across nodes (ECMA-376 Part 1, 21.4.2): a primFontSz constraint with op equ makes the
- * nodes it addresses share one size, the size the worst-fitting member still fits at; op lte with a
+ * nodes it addresses (and its reference, at fact 1) share one size, the size the worst-fitting member still fits at; op lte with a
  * primFontSz reference caps a node at another's final size times fact. Each node is first fitted
  * alone, then groups take their minimum and references cap their dependants, until nothing changes
  * (every step lowers a size). A margin reading another node's size is fitted against that node's
  * size from the round before, so the whole runs again until the sizes it reads are those it made.
+ * An equ reference at another fact is exact: the target the share of the reference, rounded (Bullet Timeline's 11 beside
+ * 15), and where the target fits only smaller, the reference down for it (that direction not measured: CR-082 phase 8
+ * findings 7.5).
  */
 final class FontGroups {
 
@@ -85,11 +88,14 @@ final class FontGroups {
 		final LayoutNode target;
 		final LayoutNode ref;
 		final double fact;
+		/** op equ: the target is fact x the reference, rounded, and the reference shrinks for the target. */
+		final boolean exact;
 
-		Cap(LayoutNode target, LayoutNode ref, double fact) {
+		Cap(LayoutNode target, LayoutNode ref, double fact, boolean exact) {
 			this.target = target;
 			this.ref = ref;
 			this.fact = fact;
+			this.exact = exact;
 		}
 	}
 
@@ -113,7 +119,7 @@ final class FontGroups {
 				}
 				for (Deferred d : n.deferred) {
 					if ("primFontSz".equals(d.type) && "primFontSz".equals(d.refType) && !"gte".equals(d.op) && d.ref != n) {
-						caps.add(new Cap(n, d.ref, d.fact));
+						caps.add(new Cap(n, d.ref, d.fact, "equ".equals(d.op) && d.fact != 1));
 					}
 				}
 			}
@@ -172,6 +178,26 @@ final class FontGroups {
 				Integer current = sizes.get(cap.target);
 				Integer refSize = sizes.get(cap.ref);
 				if (current == null || refSize == null) {
+					continue;
+				}
+				if (cap.exact) {
+					// equ at a factor binds both ways (Bullet Timeline: L2 0.75 x L1, Word's 15 and 11; Vertical Circle
+					// List: txLvl2 0.78 x txLvl1, 19 and 15): the target at fact x the reference, rounded, and where the
+					// target fits only smaller, the reference down to the largest size whose share it fits
+					int share = (int) Math.max(1, Math.round(refSize * cap.fact));
+					if (current < share) {
+						int ref = refSize;
+						while (ref > 1 && Math.round(ref * cap.fact) > current) {
+							ref--;
+						}
+						if (ref < refSize) {
+							sizes.put(cap.ref, ref);
+							changed = true;
+						}
+					} else if (current > share) {
+						sizes.put(cap.target, share);
+						changed = true;
+					}
 					continue;
 				}
 				// only a reference that shrank binds: Vertical Action List's descendantText keeps its 24 pt

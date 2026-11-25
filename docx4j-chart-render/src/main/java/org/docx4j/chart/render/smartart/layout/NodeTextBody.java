@@ -40,8 +40,8 @@ import org.docx4j.dml.TextFont;
 /**
  * The text body Word caches for a node's text at a size (CR-082 phase 4 findings §13.2, from the
  * gallery's 1,370 cached paragraphs): the node's own paragraphs at level 0, no bullet, line
- * spacing 90%, space after lnSpAfParP (35%); a bullet paragraph at level 1, a "•" in Arial, line
- * spacing 90%, space after lnSpAfChP (15%), at the secondary size, hanging from a margin of 4.5 pt
+ * spacing lnSpPar (90%), space after lnSpAfParP (35%); a bullet paragraph at level 1, a "•" in Arial, line
+ * spacing lnSpCh (90%), space after lnSpAfChP (15%), at the secondary size, hanging from a margin of 4.5 pt
  * to 22.5 pt by its size; a tab stop of 3.5 times the size; the body's insets the node's margins.
  */
 final class NodeTextBody {
@@ -99,7 +99,7 @@ final class NodeTextBody {
 			pp.setIndent(-marL);
 			pp.setAlgn(bullet ? STTextAlignType.L : STTextAlignType.CTR);
 			pp.setDefTabSz(emu(3.5 * size));
-			pp.setLnSpc(percent(90));
+			pp.setLnSpc(percent(bullet ? text.lineSpacingChild : text.lineSpacingParent));
 			pp.setSpcBef(percent(0));
 			pp.setSpcAft(percent(bullet ? text.spaceAfterChild : text.spaceAfterParent));
 			if (bullet) {
