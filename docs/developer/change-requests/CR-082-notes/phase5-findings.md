@@ -1245,3 +1245,123 @@ test's heights). The existing tests pass unchanged.
   drawn?); every node at custScaleX 150 % custScaleY 90 % at 480 to 650 x 200 (the walk at 12: does the comparison still decide,
   with the font a point below?).
 - R22 (4): rw13-alike's deck at 79.75 % with the label a character longer and shorter (does the switch follow the text's height?).
+
+## 19. Word's round cr082-rulewalk7: the text of a hand-scaled row, the unscaled height's bound, the knife edge's label (2026-11-25)
+
+Jason, after §18: "do the rounds covering R20 to R22". As for §17 and §18, one Claude Fable 5.1 subagent did the analysis, the
+port, the tests and a draft of this section in its own git worktree; the Opus session ran the round, checked the port (its tests
+against §18's engine, every set's counts row by row) and committed. The round was run on his standing word for CR-082 rounds, 25
+November cleared: `build_rule_walk7_probes.py`, 46 Basic Process diagrams with no cache, all silent (to-vm 465, the VM's 412). Every
+label is the gallery's or the builder's own English.
+- rw20 (30): node 1 at custScaleX 120 % with "Internationalisati Beta" (rw14-wide-05's label, the fit 23 bound by the width) drawn 186
+  to 204 pt wide in 2 pt steps; node 1 at 120 % with rw12-wide-10's 28-character line in frames 650 pt wide and 70 to 90 pt high;
+  node 1 at 150 % with "Internationalisationalis Beta" drawn 206 to 230 in 3 pt steps; node 1 at 110 % with "Internationalisati
+  Beta" drawn 188 to 200 in 3 pt steps.
+- rw21 (12): every node at custScaleX 120 % at 700 x 400 with custScaleY 98, 96, 94, 92 and 90 %, and at 720 x 400 with 95 % (the
+  walk's box holding 18 ungrown); every node at custScaleX 150 % custScaleY 90 % at 440, 480, 520, 560, 600 and 650 x 200 (the walk
+  for 12).
+- rw22 (4): every node at custScaleX 80 % custScaleY 79.75 % at 432 x 200 with the middle label as the gallery's, a character longer
+  ("... the others."), one shorter and two shorter.
+
+With §18's port the engine had 42 of the 46 exact in geometry and 15 of 46 in their fonts.
+
+**The text of a hand-scaled row: a point below the drawn fit where the drawn box holds more than the box before the hand scales, 19
+where that would be 18 (found by a Claude Fable 5.1 subagent, `fit-order8/SPEC.md` in the scratch folder).** §18 left the font in a
+node scaled wider as "a point below the fit in 56 of 83 rows, 19 always kept, 23 mostly". The round and a probe that lays every
+row's text out in its box as drawn and in the box before its hand scales (the width over custScaleX, the height over custScaleY,
+both held to the run's box) settle it:
+- "Internationalisati Beta" at 120 %, 186 to 204 pt: our fit 22, 23, 23, 23, 23, 23, 24, 24, 24, 24, Word 21, 22, 22, 22, 22, 22, 23,
+  23, 23, 23: a point below at every width, the fit 23 included, so 23 is not a kept size. At 110 %: 22, 23, 23, 24, 24 against 21,
+  22, 22, 23, 23. The 28-character line in frames 70 to 90 high: our 22 (two lines, the node held to the frame), Word 21.
+  "Internationalisationalis Beta" at 150 %: our 19, 19, 19, 19, 20, 20, 20, 21, 21, Word 19, 19, 19, 19, 19, 19, 19, 20, 20: 19 kept
+  at 150 % as at 110 and 120, 20 a point below.
+- §18's kept rows at 23 (rw19-fit-21 to -26, rw12-wide-10 to -12: three short lines bound by the height) are the rows where the box
+  before the hand scale holds 23 too: the lines are short enough for the unscaled width. rw12-wide-13, the same box and lines with a
+  longer last line, holds 21 there (four lines at the unscaled width) and takes 22. So the rule: where the drawn box holds more than
+  the box before the hand scales, the text is a point below the drawn fit, 19 where that would be 18 (18 is never written: 17 where
+  the drawn box holds 18, 19 where 19 or 20, 20 where 21, ... 36 where 37); where that box holds the drawn fit, the drawn fit.
+- The comparison is the row's, not the binding node's: rw12-wide-19 (node 1 at 150 % with a five-line label, node 2 unscaled with the
+  gallery's long label binding at 18, the row grown two steps) is written 17: node 2's own box before the hand scales is its drawn
+  box, but node 1's text holds 15 at the unscaled width. rw9-wide-15 and rw12-wide-18 alike (17); rw9-wide-11 to -14 (node 1's text
+  shorter) keep 18. Grown rows are read at their step; §17 and §18's rows drawn at the unscaled height (the font a point below the
+  drawn box's fit) and drawn at the step (the fit) are the same rule, 53 of 53, as is rw2-knife-06 (every node at 120 %, four steps:
+  13 over 12, Word 12, a miss since round -rulewalk). Both boxes are read as drawn, held to the run's box: rw20-font-11 to -16's node
+  (97.5 pt tall by its constraint) is held to 70 to 90; at that height the box before the hand scale holds 18 to 21 and Word writes 21;
+  unheld it would hold 22 in three lines.
+- Over every set the rule fits 188 of the 189 rows with a node hand-scaled along the run (custScaleX 1.05 to 1.5, rounds -rulewalk
+  to -7 and the older Basic Process sets) and changes no row the engine had right. The one miss, rw16-fit-25 (105 %), has the text
+  at 18 fitting the unscaled width by 0.002 pt. What the rule is not: a function of the fit alone (23 gives 22 and 23), a search bug
+  (no binary search over integer sizes maps the fit to Word's sizes), a narrower box or a measure (19 is taken at 0.18 pt of slack and
+  20 refused at 7.6, §18). Why 18 is skipped, and why the box before the hand scales is the one read, is not read.
+- Word's PDFs: "Internationalisati" is 154.48, 161.89 and 169.15 pt wide at 21, 22 and 23 against our 153.94, 161.27 and 168.60: Word's
+  text 0.35 % wider, as §18's 0.1 % and the knife edge's 0.3 %. rw20-font-06 (196 pt: our 24 fits by 0.16 pt, Word's 23) and -10 (204:
+  25 by a hair) are knife edges of the measure, a point below Word after the port, not two below as first read.
+
+**The unscaled height's bound (R21).** rw21-wide-01 to -05 (700 x 400, custScaleY 98 to 90 %): the drawn box holds 19 ungrown, the
+walk's box 17: drawn as they are, custScaleY applied, the text 19. rw21-wide-06 (720 x 400 at 95 %): the drawn box holds 20, the
+walk's box 18 (the case §18 left unmeasured): drawn as it is, the text 19. So the first rule holding ungrown with the drawn box above
+18 draws the row as it is whatever the walk's box holds; the unscaled height ungrown is where the drawn box holds 18 exactly and the
+walk's box less (§17's reading, bounded now on both sides). At 150 % and 90 % in 440 to 650 x 200 (the walk for 12), every row is
+drawn at the unscaled height at its step (13, 4, 2, 1, 1, 1 steps), the drawn box holding 13 to 16 over the walk box's 12 to 14,
+the fonts a point below (12, 12, 12, 13, 14, 15): the comparison decides at 150 % as at 120 %. All twelve exact in geometry at HEAD.
+
+**The knife edge's label (R22).** Word redoes all four at 79.75 % (3 steps, 13 pt), the label a character longer or shorter alike;
+ours keeps 4 steps at 14 for the gallery's and the two shorter labels, and takes 10 steps for the longer one. In our measure the text
+at 18 at the unscaled width is 95.64 pt tall for the gallery's label and both shorter ones (four lines: a character fewer changes no
+line) and 116.65 for "... the others." (five lines: the period pushes "others." down). So three rows narrow Word's switch to between
+79.75 and 79.8 % (Word's text at 18 needing 95.90 to 95.96 pt, 0.3 % more than ours) and say nothing about the label's length, and the
+fourth is a wrap difference: Word's result is the gallery label's, so its text at 18 is four lines there where ours is five (Word's
+PDF at 13 pt, the size drawn, breaks every variant as we do). Trailing punctuation hanging past the margin would do it; not measured.
+A new geometry miss of the text measure, not of the walk. §17's reading stands.
+
+**The port** (RuleWalk; `port.diff` beside the spec):
+- `belowWhereScaledHoldsMore`: where a node of the row is hand-scaled and the box before the hand scales at the row's step (held to
+  the run's box) holds less than the drawn fit, the row's text is capped a point below it, 19 where that would be 18 (`below`).
+- `finish`: the common exit of the plain search (held) and the scaled-row branch (unheld): the growth, then the cap with the drawn
+  fit at the step (ungrown the row's fit, grown up to 18). The first-rule branch: the unscaled height as before where the drawn box
+  holds 18 exactly and the walk's box less, else the cap with both boxes held.
+- `drawnFit` and `walkBoxFit` take the run's box to hold to.
+- Javadoc: the text of a hand-scaled row; the unscaled height's bound; "Not converged" rewritten.
+
+Tests in SmartArtTextFitTest:
+- `ruleWalkHandScaledRowWritesAPointBelowTheFit` on a test-side model (`scaledFont`, with the readings the data refute as an enum: a
+  point below everywhere, 18 written, the binding node's own comparison, the boxes unheld): node 1 at custScaleX 120 % with a two-word
+  label over widths (the fit 17 to 25 ungrown), a three-short-line label (the box before the hand scale holding the fit), the same
+  held to frames 60 to 100 pt tall, an unscaled node binding beside a scaled one, and grown rows (a longer label at 150 % beside the
+  long one; a short one beside it); the engine's fonts follow the model on every row; a row of each kind occurs; each refuted reading
+  gives another row; an unscaled row and one scaled narrower keep the fit.
+
+The test fails on §18's engine (22 for 21 at 500 x 400) and on each mutant (`mut/`, `mutants.txt`): a point below everywhere (24 for 25,
+and six existing tests), 18 written (18 for 19), the binding node's own comparison (17 for 16), the boxes unheld (23 for 22). The
+existing tests pass unchanged.
+
+**Results.**
+- This round: 42 of 46 exact in geometry, as before (rw22-edge-01 to -04 off: the knife edge and the wrap). Fonts exact in 40 of 46 (was
+  15): the 24 rw20 rows and rw21-wide-06 mended; rw20-font-06 and -10 a point over Word's (knife edges of the measure), the four rw22
+  rows with their geometry.
+- cr082-rulewalk6: fonts 43 of 45 (was 36: rw19-fit-01 to -04, -10 to -12; rw18-edge-01, -02 with their geometry); -rulewalk5 45 of 46
+  (was 19: rw15-band-10, rw16-fit-02 to -24, -27, -28; rw16-fit-25 the 0.002 pt knife edge); -rulewalk4 41 of 42 (was 31; rw14-wide-12 two
+  below at 150 %); -rulewalk3 63 of 63 (was 48); -rulewalk2 68 of 68 (was 66); -rulewalk 74 of 75 (was 72: rw2-knife-06 and rw2-scaley-15;
+  rw2-knife-02 with its geometry); Vertical Process 16 of 16, pc 23 of 23, lin 69 of 70 as before; grow 30 of 44 (was 20: gr3-gallery-y-02
+  to -11, every node scaled taller), he 28 of 29 (was 26), scale 53 of 64 (was 39: sc1-process2-x, sc2-process2-y-05, -07, -09, sc4-tall,
+  sc5-process1). Geometry in every set as before.
+- 113 fonts mended, none broken; 0 diagrams changed in geometry. The gate against a18d97bd1 (the 15 sets): 0 better, 0 worse, every count as before.
+- Module tests: 272 run, 0 failures (4 skipped).
+
+**Not converged.**
+- The redo's mechanism, and its knife edge (Word's text at 18 needs 0.3 % more than ours: rw18-edge-01, -02, rw22-edge-01, -03, -04);
+  the wrap of a trailing period at the unscaled width (rw22-edge-02).
+- Why 18 is skipped, and why the box before the hand scales is the one compared: measured on 189 and 53 rows, not read.
+- The fonts the rule leaves, all misses before it: short labels at the size ceiling (gr2-every-y, gr4-x, sc5-process1: ours 58 to 65,
+  Word 56 to 61), custScaleX 2 and 3 (he3-process2-scale-03, sc3-process2-one-03, -05: two below), rows scaled taller in other
+  layouts (sc2-process2-y, sc4-process2-tall-12: two or three below).
+- rw2-knife-02, the lin's 1023/1024, the fill's reference where every node is scaled differently: as before.
+
+**Rounds that would decide what is left** (`fit-order8/SPEC.md` §4). The rule walk has reached diminishing returns for Basic Process:
+the geometry is exact in every rulewalk round but the knife edges (rw2-knife-02, -06, rw18-edge-01, -02, rw22-edge-01 to -04), and the
+fonts are the rule's in every row but the knife edges. What is worth a round is the text measure and other layouts, not the walk:
+- R23 (about 6): the gallery's label with ".", ",", ":" and ";" appended at rw22's deck, and unscaled at a frame whose step depends on
+  the line count at 18: does trailing punctuation hang in Word's wrap?
+- R24 (about 12): node 1 at custScaleX 200 and 300 % with "Internationalisation Beta" over widths, and every node at custScaleY 110 to
+  150 % with the gallery's labels at 650 x 400: the same rule with another box, or a cap?
+- R25 (about 6): "Ag" at every node custScaleY 105 to 150 % and custScaleX 80 to 95 %: which sizes exist above 55?

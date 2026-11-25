@@ -1257,6 +1257,189 @@ public class SmartArtTextFitTest {
 	}
 
 
+	/** The text of a hand-scaled row: Word's, or the readings the data refute (findings section 19). */
+	private enum Below {
+		/** a point below the drawn fit where the box before the hand scales holds less, 19 where that would be 18 (round cr082-rulewalk7) */
+		ROW_HOLDS_MORE,
+		/** a point below wherever the row is hand-scaled, the box before the hand scales not read */
+		EVERYWHERE,
+		/** 18 written where the fit is 19 (a point below with no exception) */
+		EIGHTEEN,
+		/** the binding node's own boxes compared, not the row's */
+		OWN_NODE,
+		/** the boxes compared unheld by the run's box */
+		UNHELD
+	}
+
+	/**
+	 * Findings section 19's text for a hand-scaled row from the test's own primitives: the drawn fit (where the row grew,
+	 * at most 18, the walk's cap), a point below it where the box before the hand scales (the unscaled width, the unscaled
+	 * height at the row's step, both held to {@code frameH}) holds less; 19 where that would be 18. {@code sx}, {@code sy}
+	 * are the nodes' hand scales. Or one of the refuted readings.
+	 */
+	private static int scaledFont(List<SmartArtLayout.Shape> nodes, double[] sx, double[] sy, double frameH, Below reading) {
+		int n = nodes.size();
+		double[] w = new double[n];
+		double[] h = new double[n];
+		double[] wu = new double[n];
+		double[] hu = new double[n];
+		boolean grown = false;
+		boolean scaled = false;
+		for (int i = 0; i < n; i++) {
+			SmartArtLayout.Shape s = nodes.get(i);
+			w[i] = s.w;
+			h[i] = s.h;
+			wu[i] = s.w / sx[i];
+			double base = 0.6 * wu[i];
+			// the step from the drawn height (the hand scale across applied): a height between steps is a step held to
+			// the frame, the first past it
+			int k = Math.max(0, (int) Math.ceil((h[i] / (base * sy[i]) - 1) / (3.0 / 64) - 1e-9));
+			grown |= k > 0;
+			double unscaled = base * (1 + k * 3.0 / 64);
+			hu[i] = reading == Below.UNHELD ? unscaled : Math.min(unscaled, frameH);
+			scaled |= Math.abs(sx[i] - 1) > 1e-9 || Math.abs(sy[i] - 1) > 1e-9;
+		}
+		int fit = largestIn(nodes, w, h, 65);
+		int d = grown ? Math.min(fit, 18) : fit;
+		if (!scaled) {
+			return d;
+		}
+		int a;
+		if (reading == Below.OWN_NODE) {
+			int bind = 0;
+			for (int i = 1; i < n; i++) {
+				if (largestIn(nodes.subList(i, i + 1), new double[] { w[i] }, new double[] { h[i] }, 65)
+						< largestIn(nodes.subList(bind, bind + 1), new double[] { w[bind] }, new double[] { h[bind] }, 65)) {
+					bind = i;
+				}
+			}
+			a = largestIn(nodes.subList(bind, bind + 1), new double[] { wu[bind] }, new double[] { hu[bind] }, d);
+		} else {
+			a = largestIn(nodes, wu, hu, d);
+		}
+		if (reading != Below.EVERYWHERE && a >= d) {
+			return d;
+		}
+		return reading == Below.EIGHTEEN || d != 19 ? d - 1 : 19;
+	}
+
+	/**
+	 * Findings section 19 (Word's round cr082-rulewalk7 with rounds -rulewalk3 to -6 and the older sets, 188 of 189 rows):
+	 * the text of a hand-scaled row. Where the drawn box holds more than the box before the hand scales (the unscaled
+	 * width, the unscaled height, both held to the run's box), the text is a point below the drawn fit, 19 where that
+	 * would be 18 (18 is never written: rw19-fit-01 to -04 take 17 where the fit is 18, rw19-fit-05 to -09 and -13 to -20
+	 * 19 where it is 19, rw16-fit-03 to -11 19 where 20, rw20-font 21 to 23 where 22 to 24). Where the box before the hand
+	 * scales holds the drawn fit too (three short lines bound by the height: rw19-fit-21 to -26, rw12-wide-10 to -12), the
+	 * drawn fit stands. The comparison is the row's, not the binding node's (rw12-wide-19: 17 where an unscaled node's
+	 * 18 binds beside a node scaled wider holding 15 at the unscaled width); both boxes are the row's as drawn, held to
+	 * the run's box (rw20-font-11 to -16: 650 x 70 to 90, 21 where the node's unheld unscaled box would hold 22); a grown
+	 * row alike at its step (rw9-wide-15, rw12-wide-18 and -19: 17 at 18). The fixture's labels and boxes are not Word's:
+	 * node 1 scaled wider over frames finds a row of each kind, and each refuted reading gives another row.
+	 */
+	@Test
+	public void ruleWalkHandScaledRowWritesAPointBelowTheFit() throws Exception {
+		CTDiagramDefinition own = ownWalkLayout();
+		double[] one = { 1, 1, 1 };
+		boolean fit18 = false;
+		boolean fit19 = false;
+		boolean fit20 = false;
+		boolean above = false;
+		boolean kept = false;
+		boolean held = false;
+		boolean ownBinds = false;
+		boolean grownBelow = false;
+		boolean grownKept = false;
+		boolean notEverywhere = false;
+		boolean notEighteen = false;
+		boolean notOwn = false;
+		boolean notUnheld = false;
+		List<Object[]> rows = new ArrayList<>(); // {texts, node 1's custScaleX, frame w, frame h}
+		// a two-word label bound by the width, over widths: the fit 17 to 25 ungrown (the row can't grow for 18: its width binds)
+		for (int w = 500; w <= 780; w += 4) {
+			rows.add(new Object[] { new String[] { "Internationalisati Beta", "Beta", "Gamma" }, 1.2, (double) w, 400.0 });
+		}
+		// three short lines bound by the height: the box before the hand scales holds the fit too
+		for (int w = 560; w <= 720; w += 8) {
+			rows.add(new Object[] { new String[] { "Alpha beta gamma delta epsil", "Beta", "Gamma" }, 1.2, (double) w, 400.0 });
+		}
+		// the same, held to a short frame: the node's own height would hold three lines, the frame fewer
+		for (int fh = 60; fh <= 100; fh += 2) {
+			rows.add(new Object[] { new String[] { "Alpha beta gamma delta epsil", "Beta", "Gamma" }, 1.2, 650.0, (double) fh });
+		}
+		// the unscaled node binds, its neighbour scaled wider holds less at the unscaled width
+		for (int w = 560; w <= 760; w += 4) {
+			rows.add(new Object[] { new String[] { "Internationalisationalis Beta", "Internationalisationa Beta", "Gamma" }, 1.2, (double) w, 400.0 });
+		}
+		// long labels: the row grows for 18; node 1 scaled wider holds 18 at its step in the drawn box only (LONGER at 150 %),
+		// or in both (a short label)
+		for (int fh = 100; fh <= 400; fh += 6) {
+			rows.add(new Object[] { new String[] { LONGER, LONG, "Gamma" }, 1.5, 432.0, (double) fh });
+			rows.add(new Object[] { new String[] { "Alpha", LONG, "Gamma" }, 1.2, 432.0, (double) fh });
+		}
+		for (Object[] r : rows) {
+			String[] texts = (String[]) r[0];
+			double x1 = (Double) r[1];
+			double fw = (Double) r[2];
+			double fh = (Double) r[3];
+			double[] sx = { x1, 1, 1 };
+			List<SmartArtLayout.Shape> row = nodes(SmartArtLayout.layout(handScaled(texts, "custScaleX=\"" + Math.round(x1 * 100000) + "\""),
+					own, fw, fh, MEASURE));
+			String at = texts[0] + " | " + texts[1] + " at " + x1 + ", " + fw + " x " + fh;
+			int want = scaledFont(row, sx, one, fh, Below.ROW_HOLDS_MORE);
+			for (SmartArtLayout.Shape s : row) {
+				assertEquals(at + ": the font", want, (int) s.fontPt);
+			}
+			int fit = largestIn(row, new double[] { row.get(0).w, row.get(1).w, row.get(2).w },
+					new double[] { row.get(0).h, row.get(1).h, row.get(2).h }, 65);
+			double base = 0.6 * row.get(1).w;
+			boolean grown = row.get(1).h > base + 1e-6;
+			int everywhere = scaledFont(row, sx, one, fh, Below.EVERYWHERE);
+			int eighteen = scaledFont(row, sx, one, fh, Below.EIGHTEEN);
+			int ownNode = scaledFont(row, sx, one, fh, Below.OWN_NODE);
+			int unheld = scaledFont(row, sx, one, fh, Below.UNHELD);
+			if (grown) {
+				grownBelow |= want == 17;
+				grownKept |= want == 18;
+			} else {
+				fit18 |= fit == 18 && want == 17;
+				fit19 |= fit == 19 && want == 19;
+				fit20 |= fit == 20 && want == 19;
+				above |= fit > 20 && want == fit - 1;
+				kept |= fit > 18 && want == fit;
+				held |= want != unheld && fh < base;
+				ownBinds |= want != ownNode;
+			}
+			notEverywhere |= want != everywhere;
+			notEighteen |= want != eighteen;
+			notOwn |= want != ownNode;
+			notUnheld |= want != unheld;
+		}
+		assertTrue("a row whose fit is 18: 17", fit18);
+		assertTrue("a row whose fit is 19: 19", fit19);
+		assertTrue("a row whose fit is 20: 19", fit20);
+		assertTrue("a row whose fit is above 20: a point below", above);
+		assertTrue("a row whose box before the hand scales holds the fit: the fit", kept);
+		assertTrue("a row held to a short frame, the boxes compared as drawn", held);
+		assertTrue("a row whose unscaled node binds, a point below for its scaled neighbour", ownBinds);
+		assertTrue("a grown row whose box before the hand scales holds less at its step: 17", grownBelow);
+		assertTrue("a grown row whose box before the hand scales holds 18 at its step: 18", grownKept);
+		assertTrue("a row where \"a point below everywhere\" gives another font", notEverywhere);
+		assertTrue("a row where \"18 written\" gives another font", notEighteen);
+		assertTrue("a row where the binding node's own comparison gives another font", notOwn);
+		assertTrue("a row where the unheld boxes give another font", notUnheld);
+		// no hand scale: the fit (the comparison is a hand-scaled row's); scaled narrower: the box before the hand scale
+		// holds more, the fit
+		for (String attr : new String[] { null, "custScaleX=\"80000\"" }) {
+			for (int w = 500; w <= 780; w += 40) {
+				List<SmartArtLayout.Shape> plain = nodes(SmartArtLayout.layout(handScaled(new String[] { "Internationalisati Beta", "Beta", "Gamma" }, attr),
+						own, w, 400, MEASURE));
+				int fit = largestIn(plain, new double[] { plain.get(0).w, plain.get(1).w, plain.get(2).w },
+						new double[] { plain.get(0).h, plain.get(1).h, plain.get(2).h }, 65);
+				assertEquals(attr + " at " + w, fit, (int) plain.get(0).fontPt);
+			}
+		}
+	}
+
 	/** Every node of the block list hand-scaled (thousandths of a percent). */
 	private static CTDataModel scaledNodes(int custScaleX, int custScaleY, String... texts) throws Exception {
 		Item[] items = new Item[texts.length];

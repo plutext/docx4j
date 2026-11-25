@@ -501,6 +501,12 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       step where it gains or where the drawn box holds more. Word never writes 18 pt in a node scaled wider; not
       ported. The round goes from 36 to 43 of 45, and every round of cr082-rulewalk2 to -5 is exact in geometry;
       13 better, 0 worse.
+      Then the text of a hand-scaled row (Jason: "do the rounds covering R20 to R22"; round cr082-rulewalk7, phase 5
+      findings §19; one Fable subagent): where the drawn box at the row's step holds more than the box before the
+      hand scales, Word writes a point below the drawn fit, 19 where that would be 18; else the fit (188 of 189 rows).
+      Geometry is unchanged in every set (the round 42 of 46, its 4 off at the redo's knife edge and a wrap); fonts
+      113 mended, 0 broken (the round's from 15 to 40 of 46). The walk has reached diminishing returns for Basic
+      Process; what is left is the text measure and other layouts.
 - **Phase 6, the gap report** (D9).
   - Every SmartArt in the probes, the gallery and a load-survey sample (through the portfolio) is rendered. Each one not
     drawn as its cache or as Word draws it is listed with its reason, for example: an algorithm not implemented, a
