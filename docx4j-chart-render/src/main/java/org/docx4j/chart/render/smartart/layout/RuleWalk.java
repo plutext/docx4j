@@ -52,10 +52,12 @@ import org.docx4j.chart.render.smartart.layout.SmartArtLayout.TextMeasure;
  * box over the first node's) and which some step holds in the unscaled geometry (the text at the width
  * before the hand scale along, the height the constraint's; in a node scaled wider, at most the first
  * rule's size over its hand scale along, fitted); the step is that size's fewest. Where that size is
- * the first rule's, the walk is redone for the size the drawn box at that step holds (so a taller box
- * can take fewer steps), except where the drawn box at that step holds the first rule's size times the
- * hand scale along (fitted; custScaleY at least custScaleX fits the same rows). The text is
- * then fitted in the drawn box. Two one-step clauses, measured on both sides: the first rule's size
+ * the first rule's, the drawn box at that step is read in the unscaled coordinates (in a node scaled
+ * along below 1, the text at the unscaled width in the drawn height over custScaleX; else the drawn box
+ * as it is) and the walk is redone for the size it holds there (so a taller box can take fewer steps),
+ * unless that size is the first rule's (the drawn box holds the text at 18 x custScaleX; custScaleY at
+ * least custScaleX fits the same rows; section 17). The text is then fitted in the drawn box. Two
+ * one-step clauses, measured on both sides: the first rule's size
  * at one drawn step where the walk reached it ungrown (two are never taken), and one step that gains
  * nothing where the walk's size is above the drawn box's ungrown fit. Where the first node is scaled
  * and its text is short, the row grows for the first rule's size in the unscaled geometry, unbounded
@@ -63,17 +65,20 @@ import org.docx4j.chart.render.smartart.layout.SmartArtLayout.TextMeasure;
  * stand past it), else every node is filled to its hand scale times the box; where a node reaches or
  * passes the box, the lin's fit then steps down 1023/1024 (measured, its cause open). Where another
  * node is scaled, its text short, the plain search. Where every node is scaled wider and shorter and
- * the text's ungrown fit is the first rule's size exactly, the row is drawn at the unscaled height (one
- * deck, fitted; a fit above it is left as drawn, unmeasured).</p>
+ * the text's fit in the drawn box at the row's step (none, or the clauses' one) is the first rule's size
+ * exactly, the row is drawn at the unscaled height at that step, its text a point below the first rule's
+ * size (two decks, three frames; fitted; a fit above it is left as drawn, custScaleY applied).</p>
  *
- * <p>Not converged (sections 15 and 16): the redo's mechanism, and where the exception's two readings
- * differ (on rw13-alike's deck custScaleX 80 % with custScaleY between 77.3 and 80 %; and mixed rows,
- * where an unscaled node forces the redo, as before: fitted); the fill's reference
- * node where every node is scaled differently (one diagram); the font in a node scaled wider
- * (custScaleX above 1): where the scaled node's own text sets it, Word's is a point below the fit in
- * most cases, which no wrap width, inset or allowance explains (the same text in an unscaled node as
- * wide is exact); not ported. Unmeasured: custom-sized text (left as fitted); a row whose text doesn't
- * fit even at the last rule's size ungrown.</p>
+ * <p>Not converged (sections 15 to 17): the redo's mechanism beyond the unscaled coordinates; the
+ * fill's reference node where every node is scaled differently (one diagram); the font in a node
+ * scaled wider (custScaleX above 1): where the scaled node's own text sets it, Word's is a point below
+ * the fit in most cases (54 of 60 rows), the steps of Word's size falling where the fit's next size
+ * starts to hold, which no wrap width, inset or allowance explains (the same text in an unscaled node
+ * as wide is exact; the shortfall is the node's, not the row's); not ported. A row scaled wider and
+ * shorter whose step's box holds another size than the first rule's but is drawn at the unscaled
+ * height (rw15-band-06), and the one step some such rows take where the clauses give none (rw15-band-08,
+ * -14, -15, rw2-scaley-19, -21): open. Unmeasured: custom-sized text (left as fitted); a row whose text
+ * doesn't fit even at the last rule's size ungrown.</p>
  */
 final class RuleWalk {
 
@@ -254,23 +259,12 @@ final class RuleWalk {
 		if (f0 >= walk.firstFloor) {
 			// rule 1 holds. Where every node is scaled wider and across and the ungrown fit is the first rule's size
 			// exactly, the row is drawn at the unscaled height, its hand scale across not applied (round
-			// cr082-rulewalk4: rw2-scaley-16 to -18 = rw14-wide-28 to -30, one deck at one frame; fitted). A fit above
-			// the first rule's size is left as drawn (unmeasured: capping it would set short labels at 18 where Word's
-			// autofit gives them more). Word's font there is 17, a point below the fit: the autofit in a node scaled
-			// wider, not ported. Textless nodes take the growth too (unmeasured).
-			boolean unscaledHeight = f0 == walk.firstFloor;
-			for (Member m : members) {
-				unscaledHeight &= m.scaleX > 1 + 1e-9 && m.scaleY < 1 - 1e-9;
-			}
-			if (!unscaledHeight) {
-				return false;
-			}
-			for (Shape s : row) {
-				double sy = AlgLinear.custScale(s.textNode, !walk.horizontal);
-				s.textNode.ruleGrowth = sy > 0 ? 1 / sy : 1;
-				s.textNode.ruleCapPt = walk.firstFloor;
-			}
-			return true;
+			// cr082-rulewalk4: rw2-scaley-16 to -18 = rw14-wide-28 to -30 at 650 x 400; round -rulewalk5: rw15-band-09
+			// at 650 x 300; fitted). A fit above the first rule's size is left as drawn, custScaleY applied
+			// (rw15-band-10, 800 x 400: drawn at 98.09, the fit 22, Word's 21). Textless nodes take the growth too
+			// (unmeasured).
+			boolean unscaledHeight = f0 == walk.firstFloor && scaledWider(members);
+			return unscaledHeight && unscaledHeight(row, walk, 0);
 		}
 		for (Member m : members) {
 			if (!fitsAt(m, f0, m.drawn, measure, refSize)) {
@@ -393,19 +387,31 @@ final class RuleWalk {
 				}
 			}
 			fWalk = f1;
-			// the exception (round cr082-rulewalk4, rw13-alike): the walk's step is kept where the drawn box at it
-			// holds the first rule's size scaled by the hand scale along (floor(18 x custScaleX): rw13-alike-01 (X 0.8
-			// Y 0.9), -06, -07, rw6-05 to -09, rw10-tall-15 to -22); not where it holds less (rw13-alike-02 to -05,
-			// pc3-tall-01, every row with custScaleX 1). "custScaleY at least custScaleX" fits the same measured rows.
-			// An unscaled member (floor(18) not below 18) forces the redo, as before: in a mixed row the two
-			// readings differ, unmeasured (fitted).
-			boolean holdsScaled = true;
-			for (Member m : members) {
-				int scaled = (int) Math.floor(walk.firstFloor * m.scaleX + 1e-9);
-				holdsScaled &= scaled < walk.firstFloor && fitsAt(m, scaled, m.drawn * (1 + k1 * walk.step), measure, refSize);
+			// the redo's size is read in the unscaled coordinates (round cr082-rulewalk5, rw15-band-01 to -04, with
+			// rounds -rulewalk3 and -4): the drawn box at the walk's step is taken back into the unscaled node (in a
+			// node hand-scaled along below 1, the text at the unscaled width in the height over custScaleX: box and
+			// text shrunk alike; else the drawn box as it is), and the size it holds there, t2, is the walk's second
+			// target. Where t2 reaches the first rule's size (the text at 18 x custScaleX fits the drawn box) the
+			// step is kept: rw13-alike-01 (X 0.8 Y 0.9), -06, -07, rw6-05 to -09, rw10-tall-15 to -22, pc3-tall-02.
+			// Else the walk is redone for t2: rw15-band-01 to -04 (X 0.8, Y 0.775 to 0.795: the drawn box at k 4 holds
+			// 14, 14 / 0.8 = 17.5, t2 17, k 3, font 13, where §16's floor(18 x custScaleX) kept k 4 and the redo for 14
+			// gave k 1); rw13-alike-02 to -05 and pc3-tall-01 (t2 15, k 0, then one step); every row with custScaleX 1
+			// (t2 is the drawn fit, as before). "custScaleY at least custScaleX" fits every measured row too; the two
+			// differ only where 18 x custScaleX fits the drawn box by a hair (Y between 0.7954 and 0.8 on
+			// rw13-alike's deck), unmeasured. In a mixed row each member is read in its own coordinates (unmeasured).
+			int t2 = f0;
+			for (int size = walk.firstFloor; size > f0; size--) {
+				boolean all = true;
+				for (Member m : members) {
+					all &= fitsAtDrawnUnscaled(m, walk, size, k1, measure, refSize);
+				}
+				if (all) {
+					t2 = size;
+					break;
+				}
 			}
-			if (f1 < walk.firstFloor && !holdsScaled) {
-				Integer k2 = stepsUnscaled(members, walk, f1, Double.POSITIVE_INFINITY, measure, refSize);
+			if (t2 < walk.firstFloor) {
+				Integer k2 = stepsUnscaled(members, walk, t2, Double.POSITIVE_INFINITY, measure, refSize);
 				if (k2 != null) {
 					k = k2;
 				}
@@ -428,6 +434,13 @@ final class RuleWalk {
 				k = 1;
 			}
 		}
+		if (k > 0 && scaledWider(members) && holdsExactly(members, walk, k, measure, refSize)) {
+			// the unscaled height at the row's step (round cr082-rulewalk5, rw15-band-13: every node X 1.2 Y 0.82 at
+			// 650 x 400, the first rule's size reached at one step: drawn at the unscaled height grown by that step,
+			// 92.70, font 17), as the ungrown case above; one row, fitted. Not where the step's box holds another size
+			// (rw15-band-06, X 1.2 Y 0.9 at 480 x 200: k 11 holding 16, drawn at the unscaled height with 15, is open).
+			return unscaledHeight(row, walk, k);
+		}
 		Member head = members.get(0);
 		if (head.drawn * (1 + k * walk.step) > across + 1e-6) {
 			// the first node's drawn height past the box: the row held so that it fills the box, the others
@@ -439,6 +452,43 @@ final class RuleWalk {
 					first.name, f0, fStar, k1, fWalk, k, across));
 		}
 		return k > 0 && apply(row, walk, k);
+	}
+
+	/** Whether every member is hand-scaled wider along the lin and shorter across it (custScaleX above 1, custScaleY below 1). */
+	private static boolean scaledWider(List<Member> members) {
+		for (Member m : members) {
+			if (!(m.scaleX > 1 + 1e-9 && m.scaleY < 1 - 1e-9)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Whether the row's fit in the drawn boxes at step {@code k} is the first rule's size exactly (held by all, the next size not). */
+	private static boolean holdsExactly(List<Member> members, Walk walk, int k, TextMeasure measure, Function<LayoutNode, Integer> refSize) {
+		boolean first = true;
+		boolean next = true;
+		for (Member m : members) {
+			double h = m.drawn * (1 + k * walk.step);
+			first &= fitsAt(m, walk.firstFloor, h, measure, refSize);
+			next &= fitsAt(m, walk.firstFloor + 1, h, measure, refSize);
+		}
+		return first && !next;
+	}
+
+	/**
+	 * The unscaled height at step {@code k}: every node of the row grown by the step over its hand scale across
+	 * (AlgLinear.arrange draws base x custScaleY x growth, held to the box), so that custScaleY is not applied; its
+	 * text capped a point below the first rule's size, Word's font in every measured row (17 where the box holds
+	 * 18: rw2-scaley-16 to -18, rw15-band-09 and -13; fitted, the autofit of a node scaled wider, section 17); true.
+	 */
+	private static boolean unscaledHeight(List<Shape> row, Walk walk, int k) {
+		for (Shape s : row) {
+			double sy = AlgLinear.custScale(s.textNode, !walk.horizontal);
+			s.textNode.ruleGrowth = (1 + k * walk.step) / (sy > 0 ? sy : 1);
+			s.textNode.ruleCapPt = walk.firstFloor - 1;
+		}
+		return true;
 	}
 
 	/**
@@ -532,6 +582,21 @@ final class RuleWalk {
 		double[] tb = horizontal ? SmartArtLayout.textRectSize(m.node, along, acrossU)
 				: SmartArtLayout.textRectSize(m.node, acrossU, along);
 		return TextFit.fitsAt(m.node, m.text, at, tb[0], tb[1], measure, refSize);
+	}
+
+	/**
+	 * Whether {@code m}'s text at {@code size} fits the drawn box at step {@code k} taken into the unscaled
+	 * coordinates: in a node hand-scaled along below 1, the text at the unscaled width in the drawn height over
+	 * custScaleX (the box and the text shrunk alike: 18 here is 18 x custScaleX in the drawn node); else the drawn
+	 * box as it is (a node scaled wider walks at the first rule's size over its scale already, {@link #fitsAtUnscaled}).
+	 * Round cr082-rulewalk5, rw15-band-01 to -04.
+	 */
+	private static boolean fitsAtDrawnUnscaled(Member m, Walk walk, int size, int k, TextMeasure measure, Function<LayoutNode, Integer> refSize) {
+		double drawn = m.drawn * (1 + k * walk.step);
+		if (m.scaleX < 1 - 1e-9) {
+			return fitsAtUnscaled(m, walk, size, drawn / m.scaleX, measure, refSize);
+		}
+		return fitsAt(m, size, drawn, measure, refSize);
 	}
 
 	/** The fewest steps at which every member's text fits at {@code size} in the unscaled geometry held to {@code across}, or null. */

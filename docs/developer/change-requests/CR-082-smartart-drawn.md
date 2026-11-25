@@ -489,6 +489,12 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
       whose ungrown fit is 18 exactly is drawn at the unscaled height. The round goes from 34 to 42 of 42 exact; 12 better,
       0 worse. Word's font in a node scaled wider, a point below the fit, is not a wrap width or an allowance; left
       open with the 4 diagrams still off (all custScaleX 120 %).
+      Then the collapse's band and the font in a node scaled wider (Jason: "do the rounds covering R15 and R16";
+      round cr082-rulewalk5, phase 5 findings §17; analysis and port by one Fable subagent): the walk is redone for
+      the drawn box read in the unscaled coordinates, which replaces §16's exception. A row scaled wider and
+      shorter is drawn at the unscaled height at its step too, at 17 pt. Word's font in a node scaled wider steps
+      where ours does, one size below (54 of 60 rows); not ported. The round goes from 37 to 42 of 46; 5 better,
+      0 worse.
 - **Phase 6, the gap report** (D9).
   - Every SmartArt in the probes, the gallery and a load-survey sample (through the portfolio) is rendered. Each one not
     drawn as its cache or as Word draws it is listed with its reason, for example: an algorithm not implemented, a

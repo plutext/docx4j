@@ -1009,3 +1009,123 @@ mutants the third test let through (now caught). The existing tests pass unchang
   at X 80 % Y 90 % among unscaled nodes with a long label at 432 x 300 and 400 (a mixed row whose walk collapses),
   and every node at X 120 % Y 90 % with short labels and with a label fitting about 21 pt (the unscaled height above
   18).
+
+## 17. Word's round cr082-rulewalk5: the collapse's band, nodes scaled wider, the font in a node scaled wider (2026-11-25)
+
+Jason, after §16: "do the rounds covering R15 and R16", then, on how a round is run, "let's do R15/R16 that way": one
+Claude Fable 5.1 subagent did the analysis, the port, the tests and a draft of this section, in its own git worktree;
+the Opus session ran the round, checked the port (its tests against §16's engine, the round's counts) and committed.
+The round was run on his standing word for CR-082 rounds, 25 November cleared: `build_rule_walk5_probes.py`, 46 Basic
+Process diagrams with no cache, all silent (to-vm 461, the VM's 408). Every label is the gallery's or the builder's
+own English.
+- rw15 (15): every node at custScaleX 80 % with custScaleY 77.5, 78, 79 and 79.5 % at 432 x 200 (the band between
+  §16's two readings); every node at custScaleX 120 % custScaleY 90 % at 400, 480, 540 and 600 x 200, and at 650 x 300
+  and 800 x 400; node 1 alone at custScaleX 120 and 150 % with custScaleY 90 %; rw2-scaley-19's deck at custScaleY 82,
+  78 and 72 %.
+- rw16 (31): node 1 at custScaleX 120 % with "Internationalisation Beta", the frame stepped so that node 1 is drawn 185
+  to 200 pt wide in 1 pt steps, and "Alphabetic" at 188 to 202 in 2 pt steps; the first label at custScaleX 105, 110,
+  130 and 150 %; the same label in node 2, unscaled, beside node 1 scaled, and with no node scaled.
+
+With §16's port the engine had 37 of the 46 exact in geometry.
+
+**The collapse's band (found by a Claude Fable 5.1 subagent, `fit-order6/SPEC.md` in the scratch folder).** §16 left
+the exception as two readings: the step kept where the drawn box holds floor(18 x custScaleX), or where custScaleY is
+at least custScaleX. The band refutes the first and shows what the redo is:
+- rw15-band-01 to -04 (X 80 %, Y 77.5 to 79.5 %) take k 3 at 13 pt, all four. The first reading keeps k 4 (14 fits the
+  drawn box there) and writes 14; the second redoes the walk for the drawn box's fit, 14, whose step is 0, then one step:
+  12 pt. Word's k 3 is 17 pt's step at the unscaled width, the same at every custScaleY, and 17 is the drawn box's fit
+  taken back into the unscaled node: 14 / 0.8 = 17.5.
+- So the redo's size is the drawn box at the walk's step read in the unscaled coordinates: in a node scaled along below
+  1, the largest size whose text, at the unscaled width, fits the drawn height over custScaleX (the box and the text
+  shrunk alike); else the drawn box's own fit, as §15 had it. Where that size is the first rule's (the text at 18 x
+  custScaleX fits the drawn box) the step stands; else the walk is redone for it. No separate exception is needed.
+- Every measured row agrees (56 collapsing rows): rw13-alike-01, -06, -07, pc3-tall-02, rw10-tall-15 to -22, rw6-05 to
+  -09 kept; the band's four redone for 17; rw13-alike-02 to -05, -10 to -12 and pc3-tall-01 for 15 or 16 (step 0 or 1,
+  then the one-step clause, 11 and 10 pt as before); every row with custScaleX 1 for the drawn fit, as before.
+- "custScaleY at least custScaleX" fits every row too: it is this condition where the text at 18 fits the unscaled box
+  at the step by a hair. On rw13-alike's deck the two differ for custScaleY between 79.54 and 80 %; rw15-band-04 (79.5 %)
+  lies 0.04 % below. Unmeasured.
+
+**Nodes scaled wider (custScaleX above 1).**
+- The 18 / custScaleX target holds at other widths: at 400 x 200 the walk for 15 reaches k 17, the drawn box holds 14,
+  the redo gives k 15 and 14 pt; at 540 x 200 k 2 and 15 pt. Both as Word (and as §16's engine).
+- The unscaled height holds at a second frame: 650 x 300 (rw15-band-09) is drawn at the unscaled height with 17, as
+  rw2-scaley-16 to -18 at 650 x 400. It needs the fit to be 18 exactly: at 800 x 400 (-10) the fit is above 18 and the
+  row is drawn with custScaleY applied (the font 21 against our 22, below). It needs every node scaled: node 1 alone at
+  X 120 or 150 % with Y 90 % (-11, -12) keeps its scaled height, as §16's engine had it.
+- It also holds at a step: rw15-band-13 (rw2-scaley-19's deck at Y 82 %) reaches 18 at the one step the first rule's
+  clause takes, and Word draws the unscaled height grown by that step (92.70) with 17; §16's engine took the step but
+  drew 76.01 with 18.
+- The font of every row drawn at the unscaled height is 17 where the box holds 18 (six rows, two decks, three frames).
+  The rows drawn with custScaleY applied write the drawn box's fit exactly (rw15-band-05, -07, -08, -14, -15,
+  rw2-scaley-19 to -21, rw14-wide-25 to -27).
+- Open: rw15-band-06 (480 x 200, Y 90 %), whose walk for 15 takes k 11 and whose box there holds 16, is drawn at the
+  unscaled height grown by 11 steps with 15; and the one step Word takes at 600 x 200 and at Y 80, 78, 72 and 70 % on
+  the 650 x 400 deck, where the clauses give none (at 75 % it takes none). Three of those steps gain a size, two gain
+  nothing; no clause consistent with all six is found.
+
+**The font in a node scaled wider: Word's size steps where ours does, one size below (R16).**
+- "Internationalisation Beta" in node 1 at custScaleX 120 %, drawn 185 to 200 pt wide: Word writes 19 to 195 and 20
+  from 196. Our fit is 19 to 186, 20 from 187 and 21 from 196. "Alphabetic" at 188 to 202: Word 33, 34 (190 to 194), 35
+  (196 to 200), 36 (202); ours 34, 35, 36, 37 at the same widths. All four of Word's steps in the sweeps fall between
+  the same two widths as ours, one size up: Word accepts a size from the width at which the next size starts to fit
+  our layout.
+- Except at 185 and 186, where ours is 19 and Word 19 too; and in rw14-wide-07 (19 = 19), rw16-fit-26 (custScaleX 110
+  %: 19 = 19) and rw12-wide-10 to -12 (23 = 23, three lines bound by the height). Over the 60 rows where the scaled
+  node's own text sets the row's font (rw12, rw14, rw16, rw9-wide-10/15), Word is a point below ours in 54, equal in 6
+  (all with ours 19 or 23), two below in rw12-wide-19.
+- The shortfall does not grow with the scale (custScaleX 105 %: 17 against 18; 110 %: 19 = 19; 130 %: 21 against 22;
+  150 %: 23 against 24), and it is the node's, not the row's: the same label in an unscaled node beside a scaled one
+  (rw16-fit-29 to -31) is exact.
+- What it is not: a width allowance (rw14-wide-07 is accepted at 19 with 2.6 pt of line slack, rw16-fit-11 refused at
+  20 with 8.6 in the same box), a share of the line, a height test, the fit in the node unscaled isotropically times
+  the scale, a quantised scale of 18. A rule "a point below the fit" would mend 54 fonts and break 6: not ported.
+
+**The port** (RuleWalk; `port.diff` beside the spec):
+- growRow's collapse: the second target is the drawn box at the walk's step read in the unscaled coordinates
+  (`fitsAtDrawnUnscaled`: a node scaled along below 1 at the unscaled width in the drawn height over custScaleX, else
+  the drawn box); the walk is redone for it where it is below 18. §16's `holdsScaled` is gone.
+- The unscaled height where the drawn box at the row's step (none, or the clauses' one) holds 18 exactly and every
+  node is scaled wider and shorter (`holdsExactly`, `unscaledHeight`); its text capped at 17 (fitted on the six rows).
+- Javadoc: the redo, the unscaled height at a step and its font, the sweeps' finding, the open rows.
+
+Tests in SmartArtTextFitTest:
+- `ruleWalkCollapseIsRedoneInTheUnscaledCoordinates` replaces §16's exception test: a sweep over custScaleY at X 90 and
+  80 % with the test's long label; some row is kept, some redone, some in the band (a step that is neither the kept one
+  nor the drawn fit's redo); each refuted reading (floor(18 X) in the drawn box, custScaleY at least custScaleX, alike
+  along, isotropic, never kept) gives another step on some row.
+- `ruleWalkRowScaledWiderDrawsTheUnscaledHeight` now asserts 17 and the row where 18 holds at one step only.
+- The test-side model takes the redo's coordinates as a parameter beside the kept-step and wider-node readings.
+
+Each new assertion fails on §16's engine (the band's heights; 17). Mutants run against the tests (`mut/`,
+`mutants.txt`): §16's engine, the drawn fit's redo kept by custScaleY at least custScaleX, the drawn fit's redo never
+kept, the unscaled height's font 18, no unscaled height at a step: each caught by the test written for it. The existing
+tests pass unchanged.
+
+**Results.**
+- This round: 42 of 46 exact in geometry (was 37): rw15-band-01 to -04 and -13 mended; -06, -08, -14 and -15 stay
+  off (above). Fonts exact in 16 of 46 (was 10): the band's four (13), -09 and -13 (17) mended; the 28 rw16 rows and
+  -10 stay a point over Word's (the font in a node scaled wider), -06, -14, -15 with their geometry.
+- cr082-rulewalk4: 42 of 42, cr082-rulewalk3 63 of 63, cr082-rulewalk2 68 of 68, cr082-rulewalk 71 of 75 (the 4 off as
+  before: rw2-knife-02, -06, rw2-scaley-19, -21) and Vertical Process 16 of 16; pc 23, grow 44, lin 70, he 29, scale 64:
+  geometry unchanged; the fonts of rw14-wide-28 to -30 = rw2-scaley-16 to -18 now 17, Word's.
+- 5 diagrams better in geometry, 0 worse; 12 fonts mended, none broken. The gate against e452f53be (the 15 sets): 0
+  better, 0 worse, every count as before.
+- Module tests: 271 run, 0 failures (4 skipped).
+
+**Not converged.**
+- The redo's mechanism beyond the unscaled coordinates, and the exception's knife edge (custScaleY between 79.54 and
+  80 % on rw13-alike's deck, where "custScaleY at least custScaleX" differs).
+- Nodes scaled wider and shorter whose target fits ungrown or whose step's box holds more than the walk's size:
+  rw15-band-06, -08, -14, -15, rw2-scaley-19 and -21.
+- The font in a node scaled wider: 54 of 60 a point below the fit, stepping where ours steps; the procedure is not
+  read. rw2-knife-02 and -06, the lin's 1023/1024, the fill's reference where every node is scaled differently: as
+  before.
+
+**Rounds that would decide what is left** (`fit-order6/SPEC.md` §4):
+- R17 (about 16): the 650 x 400 deck at custScaleY 84 to 73 % in 1 % steps (the switches between the unscaled height,
+  a step and none); every node X 120 % Y 90 % at 460 to 580 x 200 (where the unscaled height of 480 stops before 540);
+  the 480 deck at Y 95 and 85 %.
+- R18 (4): rw13-alike's deck at custScaleY 79.6 to 79.9 % (the two readings of the exception).
+- R19 (about 20): rw14-wide-07's label at 186 to 204 pt; "Internationalisation Beta" at 175 to 184 (Word's 18 -> 19
+  against our 19 -> 20 at 186); rw12-wide-10's deck at frames 640 to 660.
