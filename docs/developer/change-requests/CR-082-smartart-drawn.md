@@ -546,6 +546,11 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
   - the `conn` algorithm's arcs and circular arrows in a cycle (most of the cycle layouts).
   - **Gate:** each layout added as phase 4's list adds one (the gallery and Word's rounds within 1 pt in every box and
     text size), the survey scored, the 15-set gate unmoved elsewhere, core-tests.
+  - **First step done 2026-11-25** (`CR-082-notes/phase8-findings.md`; Fable-reviewed): a line of no height kept, an
+    empty hidden text box kept where the layout states no bullets, a connector's ends found within its items and its
+    text at the size of the visible shape of its point. Gallery 92 to 100 exact, 117 to 127 within 1 pt; the other 14
+    sets unchanged; the list 78 to 83 (Basic Target, Tab List, Alternating Circle Process, Small Dots Vertical,
+    Numbered Dots Horizontal). Next: the text fits (cause 4), the hand-edit rule per diagram, the cycles' connectors.
 
 ## 7. Risks
 

@@ -76,7 +76,48 @@ final class AlgConnector {
 		}
 		LayoutNode[] found = new LayoutNode[2]; // named, fallback
 		visit(scope, point, name, skip, found);
+		if (found[0] == null && name != null) {
+			// the named node within what is laid out for the point, whatever its own point: Numbered Dots' numCircle,
+			// which presents the item's transition (its number), joined by the connector (CR-082 phase 8)
+			LayoutNode named = namedWithin(scope, point, name, skip);
+			if (named != null) {
+				return named;
+			}
+		}
 		return found[0] != null ? found[0] : found[1];
+	}
+
+	/**
+	 * The first node of that name, with a box, under the first node laid out for the point (pre-order), the point's own
+	 * or a transition's, not another content point's (an organization chart's child, whose own boxes bear the name)
+	 */
+	private static LayoutNode namedWithin(LayoutNode node, Point point, String name, LayoutNode skip) {
+		if (node.point == point && node != skip) {
+			return named(node, point, name, skip);
+		}
+		for (LayoutNode c : node.children) {
+			LayoutNode n = namedWithin(c, point, name, skip);
+			if (n != null) {
+				return n;
+			}
+		}
+		return null;
+	}
+
+	private static LayoutNode named(LayoutNode node, Point point, String name, LayoutNode skip) {
+		if (node.point != point && node.point != null && node.point.isContent()) {
+			return null;
+		}
+		if (node != skip && node.name.equals(name) && node.box != null && !"conn".equals(node.algType())) {
+			return node;
+		}
+		for (LayoutNode c : node.children) {
+			LayoutNode n = named(c, point, name, skip);
+			if (n != null) {
+				return n;
+			}
+		}
+		return null;
 	}
 
 	private static void visit(LayoutNode node, Point point, String name, LayoutNode skip, LayoutNode[] found) {

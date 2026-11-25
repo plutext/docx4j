@@ -385,6 +385,37 @@ public final class SmartArtLayout {
 			s.customText = own != null;
 			s.textBody = TextFit.body(s.textNode, t, size, sizes::get);
 		}
+		// a connector's text at the size of the visible shape that presents the same point, not fitted to the connector:
+		// Numbered Dots' connector, a bar 2.5pt high caching its transition's number at the number circle's 36 (CR-082
+		// phase 8). Where a hidden text box of the point draws the text (a labelled arrow's connectorText: Basic Process
+		// and others), the connector has none of its own (review)
+		for (Shape s : shapes) {
+			// its own text only, not a carrier's merged into it (MoveWithMerge), which stays as it was
+			if (!"conn".equals(s.node.algType()) || s.textNode != s.node || s.points.isEmpty()) {
+				continue;
+			}
+			NodeText t = NodeText.of(s.paramsNode, s.points, s.textNode);
+			if (t == null || t.isEmpty()) {
+				continue;
+			}
+			Point p = s.points.get(0);
+			boolean carried = false;
+			for (Shape o : shapes) {
+				if (o != s && o.node.shape != null && o.node.shape.hideGeom && "tx".equals(o.node.algType()) && o.points.contains(p)) {
+					carried = true;
+				}
+			}
+			for (Shape o : carried ? java.util.Collections.<Shape>emptyList() : shapes) {
+				if (o != s && o.fontPt != null && !"conn".equals(o.node.algType()) && o.node.shape != null && !o.node.shape.hideGeom
+						&& o.points.contains(p)) {
+					int size = o.fontPt;
+					s.fontPt = size;
+					s.firstParagraphPt = (double) t.size(t.paragraphs.get(0), size);
+					s.textBody = TextFit.body(s.textNode, t, size, n -> size);
+					break;
+				}
+			}
+		}
 	}
 
 	/**
@@ -454,7 +485,10 @@ public final class SmartArtLayout {
 			if (c.textBox == null) {
 				c.textBox = textBox(c);
 			}
-			if (c.node.shape == null || !c.node.shape.hideGeom || c.text.trim().isEmpty()
+			// an empty one is here only where Word keeps it (keptEmpty); it folds as one with text would, and is then
+			// simply no shape (review, phase 8)
+			boolean empty = c.text.trim().isEmpty();
+			if (c.node.shape == null || !c.node.shape.hideGeom || empty && !keptEmpty(c.node)
 					|| "conn".equals(c.node.algType())) {
 				continue;
 			}
@@ -472,6 +506,13 @@ public final class SmartArtLayout {
 						break;
 					}
 				}
+			}
+			if (empty) {
+				// nothing to give the target: the carrier is no shape, the target as it was
+				if (target != null) {
+					shapes.remove(i--);
+				}
+				continue;
 			}
 			if (target == null || target.folded) {
 				// a second carrier for one shape: the first is kept (none in the gallery)
@@ -519,7 +560,10 @@ public final class SmartArtLayout {
 		}
 		// a connector between hand-moved nodes that meet is cached with no length
 		boolean conn = "conn".equals(n.algType());
-		if (conn && n.path != null) {
+		// a line shape, a rule (Tab List's, Lined List's: Word caches it with a height of 0), is one-dimensional too
+		// (CR-082 phase 8)
+		boolean line = "line".equals(n.shape.type) || "straightConnector1".equals(n.shape.type);
+		if (conn && n.path != null || line) {
 			// a 1D line: one of its sides may be of no length
 			if (!(n.box.w > 0 || n.box.h > 0)) {
 				return null;
@@ -558,6 +602,29 @@ public final class SmartArtLayout {
 		return s;
 	}
 
+	/**
+	 * A hidden text node with no text that Word caches all the same (CR-082 phase 8): a node's own text box (its point a
+	 * node, not a transition) where the layout states no bullets (Small Dots' descText, Alternating Circle Process's
+	 * bigDesc and mediumDesc: the gallery's every such node). Where it states them, a bulletEnabled variable (even
+	 * {@code <bulletEnabled/>}, val false: Vertical Action List's descendantText) or a stBulletLvl parameter (Process
+	 * Arrows' childTextHidden), as in Basic Chevron Process's desTx and nine more, and where it presents a transition
+	 * (connectorText, connTx), Word leaves it out. Where it carries the text of a visible shape of its point, it folds
+	 * into that shape (foldTextCarriers). The variables are the definition's, and where the data holds Word's
+	 * presentation points, their presLayoutVars (which Word writes as the definition states them).
+	 */
+	private static boolean keptEmpty(LayoutNode n) {
+		if (!"tx".equals(n.algType()) || n.vars.containsKey("bulletEnabled") || n.alg.param("stBulletLvl") != null || n.point == null
+				|| !n.point.isContent()) {
+			return false;
+		}
+		for (Point p : n.presOf) {
+			if (!p.isContent()) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	private static Shape shape(LayoutNode n, List<Point> folded, String text) {
 		String preset;
 		if ("conn".equals(n.algType())) {
@@ -566,7 +633,7 @@ public final class SmartArtLayout {
 				return null;
 			}
 		} else {
-			if (n.shape.hideGeom && text.trim().isEmpty()) {
+			if (n.shape.hideGeom && text.trim().isEmpty() && !keptEmpty(n)) {
 				return null;
 			}
 			preset = n.shape.type;
