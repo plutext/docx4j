@@ -1,6 +1,6 @@
 # CR-082: SmartArt drawn - from its drawing cache (`dsp:drawing`), and by its own layout definition where there is none
 
-Status: PROPOSED 2026-11-09. Drafted on Jason's request (the four CRs of 2026-11-09; see CR-080's Status). Phase
+Status: COMPLETE 2026-11-27 (phase 7: Jason, "do phase 7, you may edit the Getting Started .docx with changes tracked"). PROPOSED 2026-11-09. Drafted on Jason's request (the four CRs of 2026-11-09; see CR-080's Status). Phase
 0 done 2026-11-16 (066d8b562; below); phase 1 done 2026-11-17 (below); phase 2 done 2026-11-18 (below); phase 3 done 2026-11-18 (below); phase 4's measurement done 2026-11-18 with Word's round on the cacheless sample, and Jason's go/no-go: option B, a spike first; the spike done 2026-11-18 with Word's rounds cr082-lin and cr082-handedits, and the port of B started (below); the rest of B done 2026-11-24, the engine wired in for 75 layouts (findings §13.29); phase 4 done 2026-11-24 with D4's stale cache and Word's PDFs (findings §13.30); phase 5 done 2026-11-24, docx4j's own SmartArt given Word's presentation model and a drawing cache, Word's rounds cr082-phase5 and cr082-phase5b (`phase5-findings.md`); phase 6 done 2026-11-25, the gap report: every diagram in Word's saves drawn as Word draws it, a locked canvas and a group's diagram drawn, two NPEs that lost whole documents fixed (`phase6-findings.md`); phase 8 done 2026-11-26 at its thirteenth step (fab18926d, 705e00cb4; the list 92 + 6 of 176; U53 to U55 left open in `phase8-findings.md` §18), the layouts still off taken by CR-090 (its D1); D1 to D11 decided 2026-11-16 (§8): all as recommended, but D6, a separate CR (CR-087). Needs CR-080's phases 1 and 2 (geometry and drawing a shape). Read against docx4j
 c0a66b610, Apache POI trunk ae62bb5116 and docxide-pdf 9508da2, and the specifications in §12. Revised 2026-11-09
 (Jason: "add a rendering phase to the CRs where appropriate: WordArt or SmartArt we can't output is a gap"):
@@ -532,6 +532,21 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     D11's turned text (38 diagrams). `toPDF` failures not for diagrams (table span, FOP's LMiter, a footnote in an
     inline, two null parts; 9 files) go to CR-089.
 - **Phase 7, CHANGELOG** (with the `DiagramDrawingPart` API note), Getting Started, the register's lead closed.
+  - **Done 2026-11-27** (Jason: "do phase 7, you may edit the Getting Started .docx with changes tracked").
+    - CHANGELOG 17.3.7:
+      - PDF output: SmartArt drawn from its cache; a cacheless diagram laid out on the 99 listed layouts (7 only
+        unedited), or its text as a list, reported; a locked canvas drawn.
+      - HTML output: SmartArt drawn.
+      - A SmartArt section: `DiagramCache.write`.
+      - The `DiagramDrawingPart` API note was already there (phase 0).
+    - Getting Started (`docs/Docx4j_GettingStarted.docx`), as tracked changes by "Claude Opus 5.5" in Jason's working copy,
+      left uncommitted with his own edits for his review:
+      - HTML output: "It can't handle ... SmartArt" deleted, SmartArt drawn added;
+      - PDF output: "Not yet drawn: SmartArt" taken out of an earlier session's still-pending insertion, and a SmartArt
+        paragraph added after Shapes;
+      - the SmartArt chapter: docx4j draws it, and `DiagramCache.write` gives a diagram it makes Word's drawing.
+      The md, html and pdf are derived at release (etc/GenGettingStartedDocs.java).
+    - The register's lead "A SmartArt (dgm) inline drawing is not drawn" (Enterprise `open-leads.md`, p40) closed.
 - **Phase 8, more layouts laid out** (added 2026-11-25 from phase 6's appendix, `CR-082-notes/phase6-layouts.md`;
   Jason: "let's take it forward"). Of the 100 layouts not on the allow-list, none is refused: each is laid out, short
   of the list's measure. In order of what each wins:

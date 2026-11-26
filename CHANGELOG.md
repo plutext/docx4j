@@ -55,6 +55,9 @@ Changes in Version 17.3.7
 - A shape or picture placed against the margin (a watermark, say) is placed against the body as laid out, below a header that overflows the margin, as Word places it, on a renderer with the fork's `margin-y` (2.12-docx4j.2) (CR-083).
 - Text effects on body text are drawn: a run's outline, gradient fill, shadow, glow and reflection, on a renderer with the fork's `text-effects` (2.12-docx4j.2); elsewhere a solid `w14:textFill` is the run's colour, drawn opaque, and the rest is reported (CR-083; needs docx4j-chart-render).
 - WordArt's text takes its run's ligature setting (`w14:ligatures`) as body text does, on a renderer with the fork's `svg-gsub-features` (2.12-docx4j.2): a run that asks for none gets none, where FOP had applied the font's ligatures to all SVG text (fop/CR-047).
+- SmartArt is drawn as Word draws it, from the drawing Word saves with the diagram: its shapes, lines, text and pictures, in the body, headers, footers and notes, and in groups and drawing canvases (CR-082; needs docx4j-chart-render).
+- A SmartArt diagram saved without that drawing is laid out from its layout definition as Word lays it out, on 99 of Word's 176 layouts (7 of them only where the diagram has no hand edits); on any other, its text is set in its place as a list and reported (`render.smartart.no_engine`) (CR-082, CR-090).
+- A locked canvas (`lc:lockedCanvas`) is drawn, scaled as Word scales it, with its text, pictures and diagram; it had lost the whole PDF by the visitor route (CR-082).
 - What isn't drawn as Word draws it is logged with a code (`render.effect.*`), in PDF and HTML, now also a picture's colour adjustments where they aren't drawn (`blip_recolour`) and a metafile picture's frame and effects (`metafile`) (CR-081); WordArt's with `render.wordart.*`, a face with no font file the commonest (CR-083).
 
 - The paragraphs in a bordered or shaded group no longer take the first one's bold, colour or alignment, and an empty `w:pBdr` (ONLYOFFICE writes one in every style) makes no group: a contract's clauses had come out in a heading's bold blue.
@@ -70,6 +73,7 @@ Changes in Version 17.3.7
 - 3-D pictures and shapes are drawn in their SVG, as in the PDF (CR-081).
 - A picture's colour adjustments are drawn, as in the PDF; a picture without any is written as stored (CR-084).
 - WordArt is drawn in an inline SVG, as in the PDF (CR-083).
+- SmartArt is drawn in an inline SVG, from its saved drawing or laid out, as in the PDF (CR-082).
 - A body run's text effects are written in CSS: its solid or gradient fill, its outline (`-webkit-text-stroke`), its shadow and glow (`text-shadow`); what CSS can't carry is reported (CR-083).
 - VML shapes, text boxes, groups, horizontal rules and pictures' frames are drawn, as in the PDF, by both routes; a VML text box's text had been lost, with a "[null img]" marker in its place (CR-086).
 - A footnote's or endnote's pictures are written and its hyperlinks link, as in the PDF; a note's picture had pointed at nothing.
@@ -80,6 +84,9 @@ Changes in Version 17.3.7
 - `ShapeDrawer.drawPicture` and docx4j-chart-render's `Effects` draw a picture's frame and DrawingML effects as Word does; `docx4j.convert.out.effects.pixelsPerPoint` bounds their resolution.
 - `VmlShapes` resolves a VML shape's shapetype as Word does, `VmlGeometry` evaluates its path and formulas, and `WordArtText` lays out WordArt's text (CR-083).
 - `VmlShapes.resolve` takes every VML element, `VmlPaint` reads its fill, line and shadow as DrawingML's, and `VmlGroup` walks a group to its members; `ShapeDrawer` gains `drawVml`, `drawVmlGroup`, `drawVmlRule` and `drawVmlFrame` (CR-086).
+
+### SmartArt
+- `DiagramCache.write` (`org.docx4j.model.diagram`) gives a SmartArt diagram docx4j made the presentation model and drawing Word saves with it, so that a reader that draws only that drawing (LibreOffice, a viewer) draws the diagram too; `CreateDocxWithSmartArt` and glox4j's `AddGloxToDocx` call it (CR-082; needs docx4j-chart-render).
 
 ### Reading documents
 - A SmartArt's drawing part reads as its drawing. **API change:** `DiagramDrawingPart` is now `JaxbDmlPart<CTDrawing>` (`org.docx4j.dml.diagram2008`); its `getJaxbElement()` had thrown `ClassCastException` (CR-082).
