@@ -198,3 +198,11 @@ Phases 1 to 4 are expected to be a step or two each. Phase 5 is the open-ended o
   so last pass's text-size rule is wrong on 6 of the round's 11 probes. It is kept, since it is right on the gallery and
   on cr090-radial's 13, and dormant while the layout isn't listed. Text on connectors is drawn as the connector's own
   text (U5). The engine is unchanged; the list is unchanged (92 + 6).
+- Phase 1, Word's round cr090-radial3 (95 diagrams; Jason: "One more Basic Radial round"), findings §9: the unlabelled
+  ring is the exact fit plus an offset that holds over 0.3 to 0.5 pt of frame and then changes (a remainder of the
+  fit, not a lattice of its own, not a share of the gap or the spoke). Any size rule on the connector text switches on
+  one more pass of Word's fit (it doesn't scale with the rule), and where that pass moves the ring out, the diagram
+  takes the 127/128 step. What is left is the map from one pass of Word's fit to the next: not ported, and the
+  subagent recommends parking it. The engine's ring passes all 60 no-connector probes; Basic Radial misses by 1.4 to
+  1.8 pt in the frames where Word takes the step, and is within 1 pt elsewhere. The engine and the list are
+  unchanged (92 + 6).

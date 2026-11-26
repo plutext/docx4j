@@ -356,7 +356,7 @@ round cr090-radial, seven here).
 **Phase 1 is not done.** Two rounds have located Basic Radial's step exactly and reduced it to one unread quantity;
 the next step is that quantity (U1b), by measurement.
 
-## 8. Open
+## 8. Open after round cr090-radial2 (superseded by §10)
 
 - **U1 / U1b** Basic Radial: the ring's own excess over 1.3 of the item size. With it, 7.1 gives the step. Known:
   it is there with no connector at all (§5.1); 44 to 4241 EMU at 4 spokes; it scales with the frame at a fixed
@@ -379,3 +379,93 @@ the next step is that quantity (U1b), by measurement.
 - **U5** A connector's text (7.2): drawn on the connector's shape, its box at the label's rules' limits on a
   vertical spoke and smaller on the others. Not a listing question for Basic Radial (the gallery's and every probe's
   transitions are empty).
+
+## 9. Word's round cr090-radial3 (2026-11-26)
+
+§8's U1 / U1b round, built by `build_cr090_radial3_probes.py`: 5 jobs, 95 diagrams, nothing hand-edited, no cache.
+Word opened all of them silently, repaired nothing and read all eleven new variant layouts (loTypeId rewritten on the
+90 variant diagrams, the parts kept byte for byte, every extent kept to the tenth of a point). HEAD (6eb509512) passes
+80 of 95 by the list's measure, none exactly; the 15 misses are the label-rule variants in the three shrunk frames.
+**Nothing is ported**: the round says what kind of thing the ring's excess is and what the label's rules do, and
+neither is yet a rule that predicts a frame.
+
+### 9.1 The ring's excess, with no connectors
+
+- **The radius follows the exact fit, not a lattice of its own (model A, not B).** 4 spokes, 650 x 384.0 to 386.0 in
+  0.1 pt steps (w01): from one frame to the next the radius grows by 458 or 459 EMU, which is 1.3 / 3.6 of the 1270
+  EMU of height, in 15 of the 20 steps; so within a stretch of frames it is the exact fit's radius plus a constant.
+  The constant, in EMU: -388 at 384.0 to 384.3, -297 at 384.4 to 384.7, -267 at 384.8 to 385.1, +72 at 385.2 to
+  385.6, +164 at 385.7 to 385.9, -1536 at 386.0 (-0.59 to +0.06 of a grid step of the item). It changes where the
+  item's grid size changes (384.8, 385.2, 386.0) and also twice where it doesn't (384.4 and 385.7, by +92 each time).
+  The 0.26, 0.37 and 0.52 pt "steps" of the earlier rounds were this constant changing between frames 1 pt apart.
+- **The item's grid size is not the largest that fits that radius.** From 384.4 to 384.7 the item stays at 672 /
+  4096 of the width with 2338 to 3396 EMU of slack, more than a grid step's 2015; at 384.8 it becomes 673 with 1671.
+  It is not the floor of the exact fit less a fixed margin either (673.39 gives 672 and 674.26 gives 674).
+- **The excess does not belong to the count** (w03): 6 spokes give the same item and the same radius as 4, to the
+  EMU, at all three frames (the same extent, 3.6 of the item both ways); 2, 3, 5 and 8 have excesses of their own in
+  the same range (0.02 to 1.2 grid steps; 8 spokes, where the chord sets the radius, 0.6 to 2.4).
+- **It is not a share of the gap or of the spoke's width (not C)** (w02, w04): with sp at 0.1, 0.2, 0.4 and 0.5 of a
+  spoke, and with the spokes 0.8 and 1.2 of the hub, the excess is 0.15 to 1.9 grid steps at the four frames, as at
+  0.3 and 1: it does not scale with either, and the same frame gives unrelated values across the variants.
+- So the excess is the trace of how Word's fit arrives at the frame: the radius ends within 0.6 of a grid step under
+  the exact fit's (once 0.06 over), on a path that depends on the frame and the layout's proportions in a way these
+  95 probes sample and do not reveal. The engine's ring (the exact fit's, the item at the floor of the grid) passes
+  the list's measure (1 pt) on all 60 no-connector probes of this round, as on the 42 of round cr090-radial.
+
+### 9.2 The label's rules switch a second pass on; they don't scale anything (E, not D)
+
+Five variants of connTx's rules at six frames whose stock and no-label layouts are known (w05): the w rule's factor
+0.4 or 0.2 for 0.8, the h rule's 0.5 for 1, the w rule alone, the h rule alone. **All five give the stock layout to
+the EMU in all six frames**: kept at 380, 388 and 389 with the radius 1702, 1739 and 1741 EMU under the no-label
+one, shrunk at 382, 384 and 386 from a radius 1759, 1768 and 1777 over it. So the two constants of §7.1 (0.001307 and
+0.002579 of the item) are not shares of the label's box or of its rules' limits: either rule, at any factor, switches
+the same thing on. With §7.1 (no step without a w or h rule; the font rule and the label's size, margins, rotation
+and text of no effect) the reading is: a size rule on the connector's text makes Word run its fit once more, and
+that further pass moves the radius by a fixed share of the item one way or, past a limit, back the other; where it
+moved out, the result no longer fits and the whole diagram takes the 127/128 step.
+
+That makes the step a property of Word's fit as an iteration (one more pass, a different landing), which is also
+what 9.1 says of the excess. It is why no selector could be written from the frame in six rounds: the quantity that
+decides is the state the previous pass left.
+
+### 9.3 Gate, tests, list
+
+No engine change: final.diff is empty, no test, the module suite as at 6eb509512 (361 tests). The gate is
+W/cr090-p1/port2/gate's 25 reports and HEAD's report of this round (radial3: 80 of 95; w01 22 of 22, w02 17 of 17,
+w03 16 of 16, w04 9 of 9, w05 16 of 31, its misses 1.39 to 1.49 pt in the shrunk frames). The list, regenerated with
+radial3 as a criterion set (W/cr090-p1/r3/edits.tsv, the round's 95 rows, none edited), is unchanged: 92 + 6, no
+urn:docx4j.org layout in it, the variants counting only for themselves. **Basic Radial is not listed**: its unedited
+decks miss wherever Word takes the step (the gallery's among them).
+
+### 9.4 Where Basic Radial stands, and a recommendation
+
+What is known, after CR-082's three rounds and CR-090's three: Basic Radial's item size is Word's grid value, and in
+about half the frames the diagram is then 127/128 of that (1.4 to 1.8 pt on the hub and spokes at 650 x 400). The step
+is taken when one more pass of Word's fit, switched on by the size rules of the connectors' text node, lands the ring
+0.0013 of the item further out instead of back. Whether it does depends on where the pass before left the radius,
+which follows the exact fit with an offset of up to 0.6 of a grid step that changes every 0.3 to 0.5 pt of frame
+height.
+
+What is left is the fit itself: the map from one pass to the next. Reading it would take frames stepped at 0.01 or
+0.02 pt across several of the offset's changes, with and without the rules, and very likely a model of Word's
+arithmetic (single precision, the order of its constraint passes) fitted to those; it is a reverse-engineering
+project of its own, not another round of this kind, and its prize is 1.6 pt on one layout.
+
+**Recommendation: park Basic Radial here.** The engine's layout of it is right in kind everywhere and within 1 pt
+wherever Word doesn't take the step; the list can't take it (the gallery's own instance is a step frame), so it stays
+drawn only from a cache. If it is wanted on the list regardless, the honest route is an ACCEPTED entry for the 127/128
+frames (as Vertical Bullet List's t05-14), a ruling for Jason, not a port. Phase 1's other two layouts are separate:
+Diverging Radial is ported in part and open (U2), Converging Radial is unported (U3).
+
+## 10. Open
+
+- **U1 / U1b** Basic Radial's 127/128 step and the ring's excess: reduced to Word's fit as an iteration (9.1, 9.2).
+  Parked, on the recommendation of 9.4. If reopened: 4 spokes with no connectors at 650 x 384.30 to 384.45 and 385.60
+  to 385.75 in 0.01 pt steps (where the offset changes with the item's size unchanged), the same with the stock
+  layout, and the rules' variants there.
+- **U2** Diverging Radial: what ends the bisection of the spokes' factor at 1.25, one step below it, or 1 (§7.3);
+  §5.2's port is wrong for a sentence a spoke at 425 to 550 x 400. Round designed in §8, not run.
+- **U2b** Diverging Radial's arrows where the width limits the diagram (§7.3). With U2's round.
+- **U3** Converging Radial: the walk on the hub's share and the fan's radius (§5.3). Round designed in §6, not run.
+- **U4** Radial Cycle: no label rules, so no step (§7.1); its ring's excess is U1b's, under 1 pt.
+- **U5** A connector's text is drawn on the connector's shape (§7.2). Not ported.
