@@ -25,6 +25,8 @@
  */
 package org.docx4j.chart.render.smartart.layout;
 
+import org.docx4j.XmlUtils;
+import org.docx4j.chart.render.smartart.layout.LayoutDefinition.Rule;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -309,6 +311,56 @@ public final class SmartArtLayout {
 				shapes = layoutAndFit(root, fw, fh, measure, dx, dy);
 			}
 		}
+		Rule widthRule = ringItemWidthRule(root);
+		if (widthRule != null && root.pastFrame <= 1e-6) {
+			// a ring whose first rule lets its items' width fall to a smaller factor of the hub (Diverging Radial: the
+			// spokes 1.25 of the hub, the rule 1): Word lays it out at the rule's state, hub and spokes one size, whatever
+			// the text (one letter, one word, a sentence a spoke; 3 and 5 spokes; 650 x 400 and 400 x 400), unless the
+			// spokes' text then fits only at a clearly smaller size: a sentence a spoke at 400 x 400 stays at the
+			// constraint's 1.25, 15 pt for the 13 it would have (3 spokes) and 13 or 14 for 12 (5), while 16 to 15, 38 to
+			// 35 and 33 to 30 take the rule, and a survey deck's 10 to 9 does not. The line is above 0.900 and at most
+			// 0.909 of the size: more than 0.9 here (Word's round cr090-radial, u06; CR-090 phase 1). Further rules of
+			// the list (0.9 to 0.5) were never seen taken
+			LayoutNode again = PresentationTree.build(def, model.doc, dir);
+			if (again != null) {
+				again.context = new LayoutContext(measure);
+				again.layoutId = def.uniqueId;
+				again.ringItemFact = widthRule.fact;
+				List<Shape> ruled = layoutAndFit(again, fw, fh, measure, dx, dy);
+				Integer before = smallestFont(shapes, widthRule.forName), after = smallestFont(ruled, widthRule.forName);
+				if (measure != null && hasCustomText(shapes, widthRule.forName)) {
+					// the two states again with the custom text fitted as any other, for the sizes alone
+					CTDataModel fitted = XmlUtils.deepCopy(data);
+					if (fitted.getPtLst() != null) {
+						for (org.docx4j.dml.diagram.CTPt pt : fitted.getPtLst().getPt()) {
+							if (pt.getPrSet() != null) {
+								pt.getPrSet().setCustT(null);
+							}
+						}
+					}
+					DataModel plain = DataModel.of(fitted);
+					Integer[] sizes = new Integer[2];
+					for (int i = 0; i < 2; i++) {
+						LayoutNode tree = PresentationTree.build(def, plain.doc, dir);
+						if (tree != null) {
+							tree.context = new LayoutContext(measure);
+							tree.layoutId = def.uniqueId;
+							tree.ringItemFact = i == 0 ? null : widthRule.fact;
+							sizes[i] = smallestFont(layoutAndFit(tree, fw, fh, measure, dx, dy), widthRule.forName);
+						}
+					}
+					before = sizes[0];
+					after = sizes[1];
+				}
+				// custom text (custT) is judged by the size it would be fitted at, not the size it keeps (the survey's
+				// s82-301bc1f28f-02: every text custom at 9 and 10 pt, long labels in small spokes, Word's spokes at the
+				// constraint's 1.25 of the hub before their hand scales; s82-2196321fce-01, custom too, takes the rule)
+				if (before == null || after == null || after > RING_RULE_FONT_SHARE * before + 1e-9) {
+					root = again;
+					shapes = ruled;
+				}
+			}
+		}
 		if (measure != null && RuleWalk.grow(shapes, measure)) {
 			// a node grew between its font rules: a fresh tree (a laid-out one keeps state) laid out
 			// around it, its text fitted there
@@ -323,6 +375,51 @@ public final class SmartArtLayout {
 			}
 		}
 		return new Result(shapes, null, root);
+	}
+
+	/** The share of the constraint state's text size the ring items' text must exceed for their first w rule to be taken. */
+	static final double RING_RULE_FONT_SHARE = 0.9;
+
+	/**
+	 * The root cycle's first rule where it is one on its ring items' width with a factor (no value), below the factor
+	 * the cycle's constraint sizes those items by from another child (the hub); else null.
+	 */
+	private static Rule ringItemWidthRule(LayoutNode root) {
+		if (!"cycle".equals(root.algType()) || root.rules.isEmpty()) {
+			return null;
+		}
+		Rule r = root.rules.get(0);
+		if (!"w".equals(r.type) || !"ch".equals(r.rel) || r.forName == null || Double.isNaN(r.fact) || !Double.isNaN(r.val)) {
+			return null;
+		}
+		for (LayoutDefinition.Constraint c : root.constraints) {
+			if ("w".equals(c.type) && "ch".equals(c.rel) && r.forName.equals(c.forName) && "ch".equals(c.refFor)
+					&& c.refForName != null && !c.refForName.equals(c.forName) && "w".equals(c.refType) && c.fact > r.fact + 1e-9) {
+				return r;
+			}
+		}
+		return null;
+	}
+
+	/** Whether a shape of the layout node named presents custom text (custT). */
+	private static boolean hasCustomText(List<Shape> shapes, String name) {
+		for (Shape s : shapes) {
+			if (name.equals(s.layoutNode) && customSize(s.points) != null) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The smallest fitted text size among the shapes of the layout node named; null where none has one. */
+	private static Integer smallestFont(List<Shape> shapes, String name) {
+		Integer least = null;
+		for (Shape s : shapes) {
+			if (name.equals(s.layoutNode) && s.fontPt != null && (least == null || s.fontPt < least)) {
+				least = s.fontPt;
+			}
+		}
+		return least;
 	}
 
 	private static boolean hasConnector(LayoutNode root) {

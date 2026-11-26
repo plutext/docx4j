@@ -248,10 +248,18 @@ final class AlgCycle {
 		double hubW = value(hub.get(0), "w");
 		double hubH = hubW * Math.max(0.01, aspect(hub));
 		double itemW = value(groups.get(0).get(0), "w");
+		double sibSp = value(node, "sibSp");
+		Double ruleFact = node.root().ringItemFact;
+		if (ruleFact != null && itemW > 0) {
+			// the items at their first rule's state: that factor of the hub, what is sized from them with them
+			double was = itemW;
+			itemW = hubW * ruleFact;
+			sibSp *= itemW / was;
+		}
 		double itemH = itemW * hOverW;
 		double sinHalf = Math.sin(Math.toRadians(Math.abs(step)) / 2);
 		double radial = (Math.max(hubW, hubH) + Math.max(itemW, itemH)) / 2 + value(node, "sp");
-		double chord = sinHalf > 1e-6 ? (itemW + value(node, "sibSp")) / (2 * sinHalf) : 0;
+		double chord = sinHalf > 1e-6 ? (itemW + sibSp) / (2 * sinHalf) : 0;
 		double r = Math.max(radial, chord);
 		// a ring drawn by curved transitions (Radial Cycle's arcs): Word leaves twice sibSp of the
 		// ring between neighbouring spokes' edges ({@link #EDGE_ARC_SIBSP}), and counts the ring itself,

@@ -167,6 +167,13 @@ final class LayoutNode {
 	double hierScale = 1;
 
 	/**
+	 * On the root, a cycle whose first rule lets its ring items' width fall from the factor its constraint states to the
+	 * rule's (Diverging Radial: 1.25 of the hub to 1): the rule's factor where the layout is laid out at the rule's
+	 * state (SmartArtLayout.layout, AlgCycle.arrangeRadial); null at the constraint's.
+	 */
+	Double ringItemFact;
+
+	/**
 	 * On the root: how far a nested composite keeping an aspect moved its hand-scaled content, which reached past the
 	 * frame's top or bottom, to centre it (AlgComposite.movedPastFrame); 0 for none. The diagram is then laid out again
 	 * smaller (SmartArtLayout.layout).

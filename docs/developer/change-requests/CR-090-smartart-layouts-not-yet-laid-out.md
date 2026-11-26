@@ -182,4 +182,11 @@ Phases 1 to 4 are expected to be a step or two each. Phase 5 is the open-ended o
 - Phase 0 done 2026-11-26 (0d5339fca): this CR and `CR-090-notes/layouts-not-listed.md`; accepted the same day, D1 to D5
   as recommended.
 - Phase 1 (Basic Radial) started 2026-11-26. Its first pass ported nothing: §2.1's uniform miss is CR-082's 127/128 residue, and the
-  selector needs Word's round cr090-radial (designed in `CR-090-notes/phase1-findings.md` §4; being built).
+  selector needs Word's round cr090-radial (designed in `CR-090-notes/phase1-findings.md` §4).
+- Phase 1, Word's round cr090-radial (100 diagrams, five Basic Radial variants of ours; Jason in the VM session: "Yes,
+  CR-090 is covered"), findings §5: **Basic Radial's 127/128 step is its connectors' text node** (without it, or without
+  the connectors, Word's sizes are the grid's); the selector is still unread (U1). **Diverging Radial ported**: laid out
+  at its spokes' first width rule unless their text would fit clearly smaller (more than 0.9 of the size); 11 of 13
+  probes, its gallery and two survey decks within 0.3 pt, kept off the list by its arrows' 8/9 (U2b). Converging Radial
+  read, not ported (U3). The round 59 to 70 of 100 within 1 pt, gallery 141 to 142, survey 109 to 111; nothing worse in
+  24 sets. The list unchanged (92 + 6).
