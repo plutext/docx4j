@@ -190,3 +190,11 @@ Phases 1 to 4 are expected to be a step or two each. Phase 5 is the open-ended o
   probes, its gallery and two survey decks within 0.3 pt, kept off the list by its arrows' 8/9 (U2b). Converging Radial
   read, not ported (U3). The round 59 to 70 of 100 within 1 pt, gallery 141 to 142, survey 109 to 111; nothing worse in
   24 sets. The list unchanged (92 + 6).
+- Phase 1, Word's round cr090-radial2 (108 diagrams, seven variants of the connectors' text node; Jason: "Continue
+  phase 1"), findings §7: **only the text node's width and height rules make Basic Radial's step**. They grow the ring by
+  0.001307 of the item size unless its excess passes 0.002579 of it and wraps, and the frames that don't wrap are
+  exactly the shrunk ones (11 of 11). The rule rests on the unlabelled ring's own excess, still unread (U1/U1b), so
+  nothing is ported. Diverging Radial: Word bisects its spokes' factor between 1.25 and 1 (1.2422 = 1.25 less 1/128),
+  so last pass's text-size rule is wrong on 6 of the round's 11 probes. It is kept, since it is right on the gallery and
+  on cr090-radial's 13, and dormant while the layout isn't listed. Text on connectors is drawn as the connector's own
+  text (U5). The engine is unchanged; the list is unchanged (92 + 6).
