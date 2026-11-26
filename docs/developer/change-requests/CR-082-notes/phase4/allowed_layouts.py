@@ -10,9 +10,16 @@ it is what the list is scored on. Synthetic round-only layouts (no gallery insta
 With <edits.tsv> (layout_edits.py's: set, file, edits), a second tier (phase 8 findings §9): a layout not listed whose
 every instance with no hand edit (no prSet cust* attribute) passes is listed as "<uniqueId> unedited", laid out only
 for a diagram with no hand edit.
+
+ACCEPTED names instances a miss of which Jason has ruled doesn't count against their layout (set, file: the ruling).
 """
 import csv, glob, os, re, sys, zipfile, collections
 
+ACCEPTED = {
+    # phase 8 findings §18.3: unedited, three 48-word parents, the row 1.1 pt short (U55); Jason 2026-11-26: "keep it
+    # in the second tier so unedited diagrams on it are still laid out"
+    ('open5', 't05-U51-vlist2-14.pptx'): 'Vertical Bullet List kept in the second tier',
+}
 csv.field_size_limit(10 ** 9)
 reports, gallery = sys.argv[1], sys.argv[2]
 edited = set()
@@ -38,7 +45,8 @@ for f in glob.glob(os.path.join(reports, '*.tsv')):
                 sizes = False
         if len(sys.argv) > 3 and (name, r[0]) not in known:
             sys.exit(f"{name}/{r[0]} isn't in {sys.argv[3]}: the edits table doesn't match the reports")
-        inst[re.sub(r'#\d+$', '', r[1])].append((name, boxes and sizes, (name, r[0]) in edited))
+        ok = boxes and sizes or (name, r[0]) in ACCEPTED
+        inst[re.sub(r'#\d+$', '', r[1])].append((name, ok, (name, r[0]) in edited))
 full = {}
 for f in glob.glob(os.path.join(gallery, '*.pptx')):
     m = re.search(rb'uniqueId="([^"]*)"', zipfile.ZipFile(f).read('ppt/diagrams/layout1.xml'))

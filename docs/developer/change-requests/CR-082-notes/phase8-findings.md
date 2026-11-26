@@ -1445,8 +1445,12 @@ the variant's own unedited layout (U53); the Titled Matrix variants pass.
   the first unedited Vertical Bullet List with rows several lines deep that any round has held; the layout's other
   unedited decks in the gate pass. This is the round exposing an old difference, not the port making one, and the alternative
   (keep it in the second tier, t05-14 recorded as U55) is written beside the strict list as
-  allowed-layouts-alt.txt. Committed strict, the script's rule as in the sixth step; keeping it is Jason's call.
-- No other layout moves. Strict: 92 in the first tier, 5 in the second. With Vertical Bullet List kept: 92 and 6.
+  allowed-layouts-alt.txt. Committed strict first (fab18926d), the script's rule as in the sixth step; then **Jason
+  kept it** (2026-11-26: "keep it in the second tier so unedited diagrams on it are still laid out"): Vertical Bullet
+  List stays in the second tier, laid out unedited, t05-14's 1.1 pt an accepted exception under U55 (allowed_layouts.py's
+  ACCEPTED, so a regenerated list keeps it).
+- No other layout moves: 92 in the first tier, 6 in the second (Basic Process, Vertical Process, Basic Cycle,
+  Segmented Cycle, Vertical Box List, Vertical Bullet List).
 
 ### 18.4 Open
 

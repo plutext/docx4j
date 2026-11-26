@@ -644,9 +644,9 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     stands past the frame before it centres it (not the root's ar; never sideways); custom rows overflowing at the
     font floor shrink to the frame (U51 in part). Measured, not ported: the swap thresholds to the percent (U54). The
     round 44 to 60 of 80 within 1 pt; open4 63 to 74, open3 29 to 39, open2 41 to 50, open 80 to 84, edit 147 to 148,
-    survey 108 to 109; nothing worse in 23 sets. The list: Text Cycle to the first tier; Vertical Bullet List off it
-    by the script's rule (an unedited three-parent 48-word deck 1.1 pt off at HEAD as after; keeping it unedited is
-    Jason's call): 92 + 5. Open: U53-U55.
+    survey 108 to 109; nothing worse in 23 sets. The list: Text Cycle to the first tier; Vertical Bullet List kept in
+    the second (Jason: "keep it in the second tier so unedited diagrams on it are still laid out"; an unedited
+    three-parent 48-word deck 1.1 pt off at HEAD as after, an exception under U55): 92 + 6. Open: U53-U55.
 
 ## 7. Risks
 
