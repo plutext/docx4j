@@ -624,19 +624,12 @@ public class TraversalUtil {
 		// This should work for things including w:drawing
 		if (log.isDebugEnabled()) log.debug(o.getClass().getName() + " .. looking for method which returns list "  );
 		try {
-			// the first List-returning method of the class, looked up once per class (before
+			// the class's list of children (childListGetter), looked up once per class (before
 			// 17.3.4 on every call, which made a walk's cost mostly reflection: CR-052 phase 1)
 			Method listGetter = LIST_GETTERS.get(o.getClass());
 			if (listGetter == null) {
-				listGetter = NO_LIST_GETTER;
-				Method[] methods = o.getClass().getDeclaredMethods();
-				for (int i = 0; i<methods.length; i++) {
-					Method m = methods[i];
-					if (m.getReturnType().getName().equals("java.util.List") && m.getParameterCount() == 0) {					
-						listGetter = m;
-						break;
-					}
-				}
+				listGetter = childListGetter(o.getClass());
+				if (listGetter == null) listGetter = NO_LIST_GETTER;
 				LIST_GETTERS.put(o.getClass(), listGetter);
 			}
 			if (listGetter != NO_LIST_GETTER) {
@@ -648,6 +641,52 @@ public class TraversalUtil {
 		}
 		log.debug(".. no list member");
 		return null;
+	}
+
+	/**
+	 * The getter the reflective fallback of {@link #getChildrenImpl(Object, McMode)} takes a class's
+	 * children from, or null: of the class's own public instance methods that take no argument and
+	 * return a {@code java.util.List}, those not backed by an XML attribute, the first by its field's
+	 * place in the class's {@code @XmlType} propOrder, then by name.
+	 *
+	 * <p>A list-valued attribute's getter is never taken: a JAXB getter creates the list it returns,
+	 * which then marshals as {@code attr=""} (an XSL-FO {@code layout-master-set} got
+	 * {@code keep-together=""}, which FOP logs as an ERROR), and the walk would miss the children.
+	 * Before 17.3.7 the getter was the first in {@code getDeclaredMethods()}, whose order changes
+	 * between JVM starts (issue 704).</p>
+	 */
+	static Method childListGetter(Class<?> c) {
+		List<String> propOrder = java.util.Collections.emptyList();
+		jakarta.xml.bind.annotation.XmlType xmlType = c.getAnnotation(jakarta.xml.bind.annotation.XmlType.class);
+		if (xmlType != null) propOrder = java.util.Arrays.asList(xmlType.propOrder());
+		java.lang.reflect.Field[] fields = c.getDeclaredFields();
+
+		Method best = null;
+		int bestRank = Integer.MAX_VALUE;
+		for (Method m : c.getDeclaredMethods()) {
+			int mod = m.getModifiers();
+			if (m.getReturnType() != List.class || m.getParameterCount() != 0
+					|| !java.lang.reflect.Modifier.isPublic(mod) || java.lang.reflect.Modifier.isStatic(mod)
+					|| m.isSynthetic()
+					|| m.isAnnotationPresent(jakarta.xml.bind.annotation.XmlAttribute.class)) continue;
+			// its field: XJC names it for the property (getDPt, dPt), a Java keyword with _ (getIf, _if)
+			String property = m.getName().startsWith("get") ? m.getName().substring(3) : m.getName();
+			java.lang.reflect.Field field = null;
+			for (java.lang.reflect.Field f : fields) {
+				if (f.getName().equalsIgnoreCase(property) || f.getName().equalsIgnoreCase("_" + property)) {
+					field = f;
+					break;
+				}
+			}
+			if (field != null && field.isAnnotationPresent(jakarta.xml.bind.annotation.XmlAttribute.class)) continue;
+			int rank = field == null ? -1 : propOrder.indexOf(field.getName());
+			if (rank < 0) rank = propOrder.size(); // after the schema's, by name
+			if (best == null || rank < bestRank || (rank == bestRank && m.getName().compareTo(best.getName()) < 0)) {
+				best = m;
+				bestRank = rank;
+			}
+		}
+		return best;
 	}
 
 	private static final java.util.concurrent.ConcurrentHashMap<Class<?>, Method> LIST_GETTERS

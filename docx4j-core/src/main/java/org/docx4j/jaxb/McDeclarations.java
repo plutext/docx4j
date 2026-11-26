@@ -295,9 +295,33 @@ public final class McDeclarations {
 					if (o instanceof AlternateContent.Choice) out.add((AlternateContent.Choice) o);
 					return null;
 				}
+
+				@Override
+				public List<Object> getChildren(Object o) {
+					return withAlternateContent(o, super.getChildren(o));
+				}
 			}, McMode.ALL);
 		}
 		return out;
+	}
+
+	/**
+	 * A node's children for the walk for Choices, with the mc:AlternateContent {@link TraversalUtil}
+	 * doesn't go down to: a SpreadsheetML worksheet's, and its controls', whose children are their
+	 * first list in schema order ({@code cols}, {@code control}: issue 704).
+	 */
+	private static List<Object> withAlternateContent(Object o, List<Object> children) {
+		List<Object> more = new ArrayList<Object>();
+		if (o instanceof org.xlsx4j.sml.Worksheet) {
+			org.xlsx4j.sml.Worksheet ws = (org.xlsx4j.sml.Worksheet) o;
+			if (ws.getControls() != null) more.add(ws.getControls());
+			more.addAll(ws.getAlternateContent());
+		} else if (o instanceof org.xlsx4j.sml.CTControls) {
+			more.addAll(((org.xlsx4j.sml.CTControls) o).getAlternateContent());
+		}
+		if (more.isEmpty()) return children;
+		if (children != null) more.addAll(0, children);
+		return more;
 	}
 
 	/**

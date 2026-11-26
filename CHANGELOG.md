@@ -16,9 +16,13 @@ Contributors to this release
 
 Jason Harrop
 
+durbacken (#704)
+
 Claude Opus 5.5
 
 Claude Fable 5.1
+
+Claude Fable 5.2
 
 
 Changes in Version 17.3.7
@@ -64,6 +68,7 @@ Changes in Version 17.3.7
 - In a table cell, a paragraph after the list or table the cell opens with keeps its auto spacing before; it had been taken for the cell's first.
 - Two pictures named alike but for their extension (`logo.png`, `logo.gif`), cropped alike, are drawn as themselves; one had been drawn for both. A cropped or adjusted picture written to an image folder is now named with its source's extension (`image1-png-<hash>.png`, was `image1-<hash>.png`).
 - A footnote's or endnote's pictures (DrawingML and VML), charts and SmartArt are drawn, and its hyperlinks link: their relationship ids had been looked up in the main document's relationships, and the pictures lost. By the XSLT route, a footnote's numbered paragraph no longer takes a number from the body's list.
+- The layout-master-set no longer gains an empty attribute (`keep-together=""`, `border-separation=""` ..), which FOP logged as an ERROR on some JVM starts. Issue 704.
 
 ### HTML output
 - Shapes, groups and canvases are drawn (inline SVG) with their text over them; the XSLT route had dropped a shape's text (CR-080).
@@ -87,6 +92,9 @@ Changes in Version 17.3.7
 
 ### SmartArt
 - `DiagramCache.write` (`org.docx4j.model.diagram`) gives a SmartArt diagram docx4j made the presentation model and drawing Word saves with it, so that a reader that draws only that drawing (LibreOffice, a viewer) draws the diagram too; `CreateDocxWithSmartArt` and glox4j's `AddGloxToDocx` call it (CR-082; needs docx4j-chart-render).
+
+### Traversal
+- `TraversalUtil`'s reflective fallback walks a class's first list of child elements in schema order, never a list-valued attribute (whose empty list was saved as `attr=""`); the pick had changed between JVM starts. Issue 704.
 
 ### Reading documents
 - A SmartArt's drawing part reads as its drawing. **API change:** `DiagramDrawingPart` is now `JaxbDmlPart<CTDrawing>` (`org.docx4j.dml.diagram2008`); its `getJaxbElement()` had thrown `ClassCastException` (CR-082).
