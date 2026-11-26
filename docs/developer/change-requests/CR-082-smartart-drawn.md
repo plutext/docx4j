@@ -627,6 +627,15 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     (U45), the height Word gives custom text (U46). The round 15 to 27 of 52 within 1 pt, cr082-open2 34 to 41, gallery
     140 to 141, survey 103 to 108; nothing worse in 21 sets. The list: Cycle Matrix in the second tier (90 + 8). Open:
     U43-U47 (a nested composite grown past the frame, the three above, the survey Radial Cycle's hold at the frame).
+  - **Twelfth step done 2026-11-26** (Word's round cr082-open4, 88 diagrams on the eleventh step's open questions U43-U47,
+    findings §17; Jason: "round on U43–U47"; Fable-ported). Ported: the root counts a nested composite by its box and
+    its content as it will stand (Phased Process); a part that isn't hand-scaled, carried past the frame's top or bottom
+    by a nested composite's centring, lays the diagram out again in a frame smaller by h / (h + the overshoot), centred
+    (Cycle Matrix; only under a root with an ar parameter and no connectors: which of Cycle Matrix's and Titled
+    Matrix's differences decides is U48). Measured, not ported: Text Cycle's arrow ends (U49), the swap threshold
+    bracketed at 2-7 nodes (U50, its 1 % probes listed); a custom child keeps its unedited row (U51 asks the height
+    again); the frame holds Radial Cycle's spoke in every case probed (U52). The round 57 to 63 of 88 within 1 pt,
+    cr082-open3 27 to 29; nothing worse in 22 sets. The list: Cycle Matrix to the first tier (91 + 7).
 
 ## 7. Risks
 

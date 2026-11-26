@@ -1183,3 +1183,134 @@ U44, U45 and U46).
   else in the column refitting (a Vertical Bullet List of parents only), and the same in a second font.
 - **U47** The survey's Radial Cycle spoke 1.23 pt past the frame: when the hold at the frame gives way. Wanted: a
   spoke at custScaleX 130 % with custRadScaleRad 100 % and 101 % on a diagram whose top spoke touches the frame.
+
+## 17. Twelfth step: Word's round cr082-open4 (the eleventh step's open questions)
+
+Begun 2026-11-26 on Jason's word ("round on U43–U47"), in a Claude Fable subagent's worktree (the round's design and
+builder, then the reading, port, tests, mutants, gate and this draft; the Opus session ran the round and does the
+light check, docs and commit). The round is `build_phase8_open4_probes.py`: 6 jobs, 88 diagrams, purpose-built
+content, round figures and whole percents, every diagram with no cache and its unedited pair first. Word opened all of
+them silently, repaired nothing, cached all 88, kept all 102 cust* attributes and all 545 presentation points as
+written (the generated arrows' numbering is Word's now). The runs in Arial kept face, custT and size. Nothing is
+clamped in the drawing: arrowWedge1 at custScaleX 20 % is 75.52 wide (0.2 x 377.60), the node at custRadScaleRad 70 %
+at 0.7 of the radius. HEAD (73116c4fc) passed 57 of 88 by the list's measure (46 exact).
+
+### 17.1 Rules ported
+
+- **U43, settled for the cases measured: a part carried past the frame lays the diagram out again, smaller**
+  (`AlgComposite.carriedPastFrame`, `SmartArtLayout.layout`). §16.2's reading holds at a second size and in a second
+  composite, and its trigger is now seen. Cycle Matrix's circle centres its scaled quadrant together with its
+  placeholder (§16.1), which carries the placeholder, a part that is not hand-scaled, past the frame by half the
+  overshoot; Word then lays the whole diagram out again in a frame of frame / (frame + that), centred, and lets the
+  second layout stand though it passes the frame again. quadrant1 at custScaleY 200 % (63.80 above the circle): the
+  diagram 400 / 431.90 = 0.92614 of itself, the quadrants 160.41, child1 183.01 x 118.55 at (84.20, 14.77), quadrant1's
+  top at -14.77, each to 0.01 pt of the two-layout arithmetic (s01-02). Downward the same: quadrant3 at 150 and 200 %,
+  Word's factor 0.97546 and 0.92656 for the 0.97501 and 0.92614 upward, 0.08 pt on a quadrant (s01-03, -04; the
+  difference isn't explained and is inside the measure). In the children composite: child1 at custScaleY 150 % reaches
+  32 above, the placeholder 16 past the bottom, the diagram 400 / 416 (190.00 x 184.62 at 75.00, -7.69; s01-07).
+  **Where nothing is carried past the frame nothing shrinks**: the same quadrant edits in a 400 x 400 frame, whose circle
+  is 307.69 (quadrant1 at custScaleY 150 %: everything 7.89 down, sizes as they were, s01-11; custScaleX 150 and 200 %,
+  s01-09, -10), and sideways in the 650 pt frame at 200 % (63.80 past the circle, 31.90 of centring, the frame not
+  reached: s01-05, -06, exact at HEAD). **And a hand-scaled part alone past the frame shrinks nothing**: Phased Process
+  below, as Basic Matrix's quadrants before. **Only under a root that keeps an aspect** (an `ar` parameter, as
+  Cycle Matrix's 1.3): Titled Matrix's matrix carries its unscaled tiles 10 pt past the frame's top when tile4 is at
+  custScaleY 120 %, and they stay their size (round cr082-open, op04-03; the first gate with no such guard broke it by
+  7.9 pt). Titled Matrix's root keeps no aspect and what it carries is drawn tiles, where Cycle Matrix carries a
+  placeholder: the guard takes the first difference, and which of the two decides isn't measured (U48). Vertical
+  only: no probe carried an unscaled part past the frame's side (U48). Not where the diagram has connectors (none measured; the second layout moves
+  boxes, not routed paths).
+- **U43, the second layout: the root counts a nested composite by its box and its content as it will stand**
+  (`AlgComposite.align`, `contentBounds` arranged). Phased Process's middleComposite doesn't centre its own content;
+  its circ1 at custScaleY 150 % takes 15.70..346.13 where the diagram's content was 28.83..371.18, and Word centres
+  15.70..371.18: everything 6.56 down (s02-03); at 200 % everything 19.09 down, the circle -20.28..420.29, past the
+  frame at both ends, nothing shrunk (s02-04); at custScaleX 150 % 0.60 left (s02-02). The engine counted the composite
+  by its box and moved nothing (6.6 and 19.1 pt off). The composite is counted as it will stand once it has aligned its
+  own children (Cycle Matrix's circle and children composites, already centred about their boxes, add as much on both
+  sides and the root moves nothing: the first gate without this was 12.35 pt worse on r05-12, -13 and q06-04). The
+  leftComposite's childText1_1 at 150 % either way moves nothing else (s02-05, -06, exact at HEAD: inside the content).
+
+### 17.2 Measured, not ported
+
+- **U44 (Text Cycle's arrows beside a moved node).** Eleven decks, 1.5 to 22.4 pt, unchanged. New facts. (1) A box
+  edit with no move leaves every arrow on the ring: only the angle at the scaled node's edge changes (adj4 0.87 to
+  15.82 degrees leaving a node 226.14 tall, adj3 49.39 unchanged at the next node; s03-12 to -14), and the diagram
+  re-centres on the grown content (4.13 down at custScaleY 150 %, 18.84 left at custScaleX 150 %). The engine passes two
+  of the three; at custScaleY 150 % it is 14.8 pt off (s03-13), a miss of its own. (2) With the move, the arrow leaving
+  the moved node by its bottom edge is the same circle and the same adjustments whatever the node's width (custScaleX
+  150 %, custRadScaleRad 120 %: the box of round cr082-open3's 120 % probe moved by the re-centring alone, adj3 61.85
+  and adj4 0.35 to the EMU; s03-06), while the arrow entering it by the widened side differs (164.08, -19.74 for
+  161.82, -18.09). So the point on the moved node is a point of its box's edge, not of its centre or the node's move:
+  the edge the arrow meets decides. (3) The radii walked: the first arrow's box from (146.82, -0.04) at 70 % (101.25,
+  43.01), 105 % (154.15, -4.17), 115 % (168.55, -10.76), 140 % (203.74, -19.78); the last arrow's (59.73, 4.83),
+  (156.68, -4.15), (173.47, -13.26), (203.64, -38.51). Neither is linear in the move. The rule for the second point isn't found (U49).
+- **U45 (the swap to leftCircularArrow).** Fourteen decks differ in the preset alone. custScaleX never swaps (40, 30,
+  20 %: circularArrow, the box scaled; exact at HEAD). The first arrow's custScaleY threshold by node count, with
+  §16.2's: two nodes (head at 84.5 degrees) swaps at 66, not at 70; three (24.5) at 73, not 74; four (354.5) at 70, not
+  75; five (336.5), six (324.5) and seven (316.0) at 74, not 80. The three-node arrowWedge2 (144.5) 60 / 65 and
+  arrowWedge3 (264.5) 50 / 70 as before. Every first arrow starts at 270 degrees, so the start doesn't set it; the
+  thresholds of the first arrows at three to seven nodes are compatible with a slow rise from 73.x, and two nodes sits
+  apart, lower. Still no formula; the 1 % follow-up is listed under U50.
+- **U46 (the height Word gives custom text).** Not answered: the probe didn't isolate it. With one parent (custom,
+  20 pt) and one child, the child's row is 84.76 and the parent's 95.81 whatever the child's custom size, 8 to 60 pt,
+  in the theme's face or Arial, and as with the child not custom at all (fitted at 51): a custom child's row doesn't
+  follow its text here, it keeps the row the unedited fit gave. That confirms §15's rule (custom text takes no part in
+  the search; the engine is exact on all 15) and says the rows that did grow in §16 (Vertical Bullet List's parents at
+  60 pt, Vertical Box List's children) grew because the text no longer fitted the row, not because the row hugs the
+  text. The height law needs rows the text overflows (U51).
+- **U47 (the survey's Radial Cycle spoke past the frame).** The hold at the frame stands in every combination probed:
+  the top spoke (0.17 from the frame's top) at custScaleX 130 % stays at 0.17, alone and with custRadScaleRad 100 %;
+  with 101 % it is at 0.00, as at 101 and 105 % alone (s06-02 to -06). A scale along the radius does pass the frame:
+  custScaleY 130 % puts the spoke at -7.78 and everything else 7.95 down, the content re-centred (s06-07). All seven
+  pass at HEAD (0.23 pt). So neither a wider spoke nor a stated radius nor a 1 % move lets a spoke past the frame; what
+  the survey's deck has beyond these is its turn (custRadScaleInc, negative) and two other spokes scaled along y,
+  either of which re-centres the content after the hold (U52).
+
+### 17.3 Gate, tests, list
+
+The gate is the eleventh step's twenty-one sets and open4, against the eleventh step's reports and HEAD's open4
+report: **10 decks better, none worse** by the list's measure or by distance. open4 57 to 63 of 88 (46 to 51 exact);
+open3 27 to 29 of 52 (r05-11 and -14, exact); a survey Cycle Matrix from within 1 pt to exact; the other nineteen sets
+unchanged (gate/cmpall.txt). `SmartArtOpen4RoundTest` (three tests on synthetic layouts: a root with a band and a nested composite, with and
+without a placeholder) fails at 73116c4fc on all three; eight mutants, each killed:
+
+- P1 align: a nested composite by its box alone at the root: run 3, killed by aCompositeCentringItsOwnContentCountsAsItWillStand, theRootCountsANestedCompositesScaledPartPastItsBox
+- P2 align: its content counted before its own centring: run 3, killed by aCompositeCentringItsOwnContentCountsAsItWillStand, aPartCarriedPastTheFrameLaysTheDiagramOutAgainSmaller
+- P3 align: its content alone, without its box: run 3, killed by theRootCountsANestedCompositesScaledPartPastItsBox
+- P4 layout: nothing laid out again: run 3, killed by aPartCarriedPastTheFrameLaysTheDiagramOutAgainSmaller
+- P5 layout: smaller by the whole overshoot: run 3, killed by aPartCarriedPastTheFrameLaysTheDiagramOutAgainSmaller
+- P6 layout: the second layout not centred: run 3, killed by aPartCarriedPastTheFrameLaysTheDiagramOutAgainSmaller
+- P7 align: a part past the frame's bottom not seen: run 3, killed by aPartCarriedPastTheFrameLaysTheDiagramOutAgainSmaller
+- P8 align: under a root keeping no aspect too: run 3, killed by aPartCarriedPastTheFrameLaysTheDiagramOutAgainSmaller
+
+The module suite: 355 tests in 44 classes, no failures or errors, 5 skipped (352 before, and the three new); SmartArtFoTest and SmartArtHtmlTest 24.
+
+The list, regenerated with open4 as a criterion set (W/op4/edits.tsv: 88 rows, 77 with edits or custom text):
+**Cycle Matrix moves from the second tier to the first**, every edited probe of it passing now. Phased Process stays in
+the first tier: its two edited misses at HEAD (s02-03, -04) pass with 17.1's second rule; had they stood, the list's
+rule would have laid it out unedited only. No other layout moves: 91 in the first tier, 7 in the second (Text Cycle
+on U49, Segmented Cycle on U50, Vertical Box List and Vertical Bullet List on U51 among them).
+
+### 17.4 Open
+
+- **U48** The second layout's trigger and its sideways case. The trigger: the root's `ar`, or a placeholder (not a
+  drawn shape) carried past the frame? Wanted: Cycle Matrix's layout with the root's `ar` removed (a custom layout
+  definition, as phase 4's probes built) and the same quadrant1 edit. Sideways: a part that isn't hand-scaled carried past the frame's left or right. Wanted:
+  Cycle Matrix in a frame as wide as its circle is (400 x 400 has the circle 307.69; a frame 300 wide and 400 tall
+  makes the circle the frame's width) with quadrant1 at custScaleX 150 and 200 %; and the downward factor's 0.0005
+  (quadrant3 at 150, 175, 200 %).
+- **U49** (was U44) Text Cycle: the point on a moved node's edge where an arrow leaves or enters. Known: a point of
+  the box's edge (17.2), the far end fixed, the ring's radius kept. Wanted: the moved node small enough that both
+  arrows meet the same edge (custScaleX and custScaleY 40 %), and custRadScaleRad at 110, 120, 130 % with the node at
+  custScaleY 150 % (the leaving arrow's edge moved), to read the point's position along the edge against the edge's
+  place.
+- **U50** (was U45) The swap's threshold to the percent. Probes, all arrowWedge1 custScaleY unless said: two nodes
+  67, 68, 69 %; four nodes 71, 72, 73, 74 %; five nodes 75, 76, 77, 78, 79 %; six nodes 75, 76, 77, 78, 79 %; seven
+  nodes 75, 76, 77, 78, 79 %; three nodes arrowWedge2 61, 62, 63, 64 %; three nodes arrowWedge3 55, 60, 65 % (then to
+  the percent in a later round). 28 probes and six unedited pairs.
+- **U51** (was U46) The height of custom text in a row it overflows. Wanted: a Vertical Bullet List of three parents
+  and no children, all three custom at one size a probe: 48, 54, 60, 66, 72, 84, 96 pt (r04-02 at 60 pt gave 114.24
+  where the unedited row is about 81), in the theme's face and in Arial; and Vertical Box List's children custom at 8,
+  10, 12, 14, 16, 18 pt with the parents custom too (so that nothing refits).
+- **U52** (was U47) The survey's Radial Cycle spoke 1.23 pt past the frame. Wanted: the top spoke at custScaleX 130 %
+  with custRadScaleInc -2 % and with +2 %; the top spoke unedited and a lower spoke at custScaleY 110 and 130 %; both
+  together.

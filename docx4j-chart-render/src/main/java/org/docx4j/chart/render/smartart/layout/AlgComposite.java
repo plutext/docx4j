@@ -330,6 +330,11 @@ final class AlgComposite {
 
 	/** The bounds of a composite's children laid out in its box (their values kept), or null for none. */
 	private static Box contentBounds(LayoutNode comp) {
+		return contentBounds(comp, false);
+	}
+
+	/** As above; {@code arranged}: after the composite has aligned its children as it will. */
+	private static Box contentBounds(LayoutNode comp, boolean arranged) {
 		java.util.List<LayoutNode> nodes = comp.flatten();
 		java.util.List<Map<String, Double>> saved = new java.util.ArrayList<>();
 		for (LayoutNode n : nodes) {
@@ -339,10 +344,23 @@ final class AlgComposite {
 		Box frame = frame(comp, box);
 		LayoutDriver.evaluateWithReference(comp, frame.w, frame.h);
 		childBoxes(comp, frame);
+		if (arranged) {
+			align(comp, frame);
+		}
 		java.util.List<Box> boxes = new java.util.ArrayList<>();
 		for (LayoutNode c : comp.children) {
 			if (c.box != null && c.box.w > 0 && c.box.h > 0) {
-				boxes.add(c.box);
+				Box b = c.box;
+				if (arranged && "composite".equals(c.algType()) && !c.children.isEmpty()) {
+					// as align counted it: a child aligning nothing by its content (Cycle Matrix's child1group in the children
+					// composite, child1 at 150 %: 40.30..609.70 with the placeholder, as much past the box on both sides)
+					boolean freeX = "none".equals(c.alg.param("horzAlign")), freeY = "none".equals(c.alg.param("vertAlign"));
+					Box content = freeX || freeY ? contentBounds(c) : null;
+					if (content != null) {
+						b = new Box(freeX ? content.x : b.x, freeY ? content.y : b.y, freeX ? content.w : b.w, freeY ? content.h : b.h);
+					}
+				}
+				boxes.add(b);
 			}
 		}
 		for (int i = 0; i < nodes.size(); i++) {
@@ -469,6 +487,20 @@ final class AlgComposite {
 				if (content != null && (freeX || freeY)) {
 					b = new Box(freeX ? content.x : b.x, freeY ? content.y : b.y, freeX ? content.w : b.w, freeY ? content.h : b.h);
 				}
+				// along an axis it aligns its own children on, at the root: its box and what its children take once it has
+				// aligned them, a hand-scaled part past the box counting. Phased Process's middleComposite, its circ1 at
+				// custScaleY 150 % reaching 13.1 pt above everything else: Word centres 15.70..371.18, everything 6.56 pt down;
+				// at 200 % 19.09 down, the circle past the frame at both ends and nothing shrunk; at custScaleX 150 % 0.60 left
+				// (Word's round cr082-open4, s02-02 to -04). A composite that centres its own content about its box (Cycle
+				// Matrix's circle, by its placeholder) adds as much on both sides and moves nothing here.
+				if (node.parent == null && !(freeX && freeY)) {
+					Box arranged = contentBounds(c, true);
+					if (arranged != null) {
+						double x0 = freeX ? b.x : Math.min(b.x, arranged.x), x1 = freeX ? b.x + b.w : Math.max(b.x + b.w, arranged.x + arranged.w);
+						double y0 = freeY ? b.y : Math.min(b.y, arranged.y), y1 = freeY ? b.y + b.h : Math.max(b.y + b.h, arranged.y + arranged.h);
+						b = new Box(x0, y0, x1 - x0, y1 - y0);
+					}
+				}
 			}
 			any = true;
 			left = Math.min(left, b.x);
@@ -492,5 +524,40 @@ final class AlgComposite {
 				c.box.y += dy;
 			}
 		}
+		if (edited && node.parent != null && Math.abs(dy) > 1e-9) {
+			carriedPastFrame(node);
+		}
+	}
+
+	/**
+	 * A nested composite that centred its hand-scaled content carried a part that isn't hand-scaled past the frame's top
+	 * or bottom: the root records by how much, and the diagram is laid out again in a frame smaller by frame / (frame +
+	 * that), centred (SmartArtLayout.layout). Cycle Matrix's circle, its quadrant1 at custScaleY 150 % reaching 20.50 pt
+	 * above it: the quadrants and the placeholder 10.25 down, the placeholder 10.25 past the frame's bottom, and Word's
+	 * whole diagram 400 / 410.25 of itself (round cr082-open3 r05-11, -14); at 200 % 63.80 above, 400 / 431.90; quadrant3
+	 * downward the same within 0.1 pt; child1 at custScaleY 150 % in the children composite, 400 / 416 (round cr082-open4,
+	 * s01-02 to -04 and -07). Not where everything stays inside the frame (the same edits in a 400 x 400 frame, the circle
+	 * 307.69: s01-11), and not sideways, where the frame was never reached (s01-05, -06, -09, -10). A hand-scaled part
+	 * alone past the frame shrinks nothing (Phased Process's circ1 at 200 %, s02-04; Titled Matrix's tiles).
+	 */
+	private static void carriedPastFrame(LayoutNode node) {
+		LayoutNode root = node;
+		while (root.parent != null) {
+			root = root.parent;
+		}
+		// only under a root that keeps an aspect (ar): Titled Matrix's root keeps none, and its tiles carried 10 pt past
+		// the frame's top by tile4 at custScaleY 120 % stay their size (round cr082-open, op04-03). The two layouts differ
+		// in that and in what is carried (a placeholder, drawn tiles); which of the two decides isn't measured
+		if (root.box == null || root.alg == null || root.alg.param("ar") == null) {
+			return;
+		}
+		double past = 0;
+		for (LayoutNode c : node.children) {
+			if (c.box == null || AlgLinear.custScale(c, true) != 1 || AlgLinear.custScale(c, false) != 1 || AlgLinear.handScaledPart(c)) {
+				continue;
+			}
+			past = Math.max(past, Math.max(root.box.y - c.box.y, c.box.y + c.box.h - (root.box.y + root.box.h)));
+		}
+		root.pastFrame = Math.max(root.pastFrame, past);
 	}
 }

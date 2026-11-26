@@ -291,7 +291,24 @@ public final class SmartArtLayout {
 		}
 		root.context = new LayoutContext(measure);
 		root.layoutId = def.uniqueId;
-		List<Shape> shapes = layoutAndFit(root, w, h, measure);
+		List<Shape> shapes = layoutAndFit(root, w, h, measure, 0, 0);
+		double fw = w, fh = h, dx = 0, dy = 0;
+		if (root.pastFrame > 1e-6 && h > 0 && !hasConnector(root)) {
+			// a nested composite's centring carried a part past the frame (AlgComposite.carriedPastFrame): once more, in
+			// a frame smaller by h / (h + that), centred; what the second layout carries past it stands
+			LayoutNode again = PresentationTree.build(def, model.doc, dir);
+			if (again != null) {
+				double f = h / (h + root.pastFrame);
+				fw = w * f;
+				fh = h * f;
+				dx = (w - fw) / 2;
+				dy = (h - fh) / 2;
+				again.context = new LayoutContext(measure);
+				again.layoutId = def.uniqueId;
+				root = again;
+				shapes = layoutAndFit(root, fw, fh, measure, dx, dy);
+			}
+		}
 		if (measure != null && RuleWalk.grow(shapes, measure)) {
 			// a node grew between its font rules: a fresh tree (a laid-out one keeps state) laid out
 			// around it, its text fitted there
@@ -300,7 +317,7 @@ public final class SmartArtLayout {
 				again.context = new LayoutContext(measure);
 				again.layoutId = def.uniqueId;
 				root = again;
-				shapes = layoutAndFit(root, w, h, measure);
+				shapes = layoutAndFit(root, fw, fh, measure, dx, dy);
 			} else {
 				log.warn("diagram {}: its tree built again differs; its nodes not grown", def.uniqueId);
 			}
@@ -308,8 +325,27 @@ public final class SmartArtLayout {
 		return new Result(shapes, null, root);
 	}
 
-	private static List<Shape> layoutAndFit(LayoutNode root, double w, double h, TextMeasure measure) {
+	private static boolean hasConnector(LayoutNode root) {
+		for (LayoutNode n : root.flatten()) {
+			if ("conn".equals(n.algType())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Lays the tree out in a w x h frame and moves it by (dx, dy), then collects and fits its shapes. */
+	private static List<Shape> layoutAndFit(LayoutNode root, double w, double h, TextMeasure measure, double dx, double dy) {
 		LayoutDriver.layoutTree(root, w, h);
+		if (dx != 0 || dy != 0) {
+			java.util.Set<Box> moved = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+			for (LayoutNode n : root.flatten()) {
+				if (n.box != null && moved.add(n.box)) {
+					n.box.x += dx;
+					n.box.y += dy;
+				}
+			}
+		}
 		List<Shape> shapes = new ArrayList<>();
 		collect(Collections.singletonList(root), shapes);
 		foldTextCarriers(shapes);
