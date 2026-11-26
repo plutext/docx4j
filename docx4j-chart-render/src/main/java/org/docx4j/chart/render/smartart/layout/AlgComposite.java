@@ -96,8 +96,14 @@ final class AlgComposite {
 			Map<String, Double> v = child.values;
 			double w = size(v, preferred[0], hasW || v.containsKey("w"), "l", "r", "ctrX") + get(v, "wOff");
 			double h = size(v, preferred[1], hasH || v.containsKey("h"), "t", "b", "ctrY") + get(v, "hOff");
-			double l = axis(v, w, "l", "r", "ctrX") + get(v, "lOff") + get(v, "ctrXOff");
-			double t = axis(v, h, "t", "b", "ctrY") + get(v, "tOff") + get(v, "ctrYOff");
+			// a child placed by its r (b) alone moves by its rOff (bOff) as one placed by its l moves by its lOff: Cycle
+			// Matrix's quadrant1 and quadrant4 at r = 0.5w with rOff = -0.01w, 4 pt left of where the engine put them, and
+			// quadrant1 and quadrant2 by their bOff 4 pt up, at every count and frame measured (Word's round cr082-open3,
+			// r05-01 to -09: 650 x 400, 400 x 400, 800 x 400, 650 x 650, one to four quadrants filled)
+			double l = axis(v, w, "l", "r", "ctrX") + get(v, "lOff") + get(v, "ctrXOff")
+					+ (v.containsKey("l") || v.containsKey("ctrX") ? 0 : get(v, "rOff"));
+			double t = axis(v, h, "t", "b", "ctrY") + get(v, "tOff") + get(v, "ctrYOff")
+					+ (v.containsKey("t") || v.containsKey("ctrY") ? 0 : get(v, "bOff"));
 			child.box = new Box(box.x + l, box.y + t, w, h);
 		}
 		squeeze(node, box);
@@ -435,8 +441,11 @@ final class AlgComposite {
 		double left = Double.POSITIVE_INFINITY, top = Double.POSITIVE_INFINITY;
 		double right = Double.NEGATIVE_INFINITY, bottom = Double.NEGATIVE_INFINITY;
 		boolean any = false;
-		boolean root = node.parent == null;
-		boolean edited = root && AlgLinear.handScaledPart(node);
+		// at the root, and in a nested composite too: Cycle Matrix's children composite, whose child1group (aligning
+		// nothing) holds child1 at custScaleX 150 % reaching 49.4 pt past the composite's left: Word centres the content
+		// with the placeholder, everything 24.7 pt right; child3 past its right with four nodes, 24.7 left (Word's round
+		// cr082-open3, r05-12 and -13)
+		boolean edited = AlgLinear.handScaledPart(node);
 		if (node.slot != null) {
 			// in the slot its parts' scaled extent takes, where the run or snake holding it gave one: Framed Text Picture's
 			// cell, its ParentText at custScaleX 150 % reaching 23.76 pt past the cell: the Image stays at the cell's left

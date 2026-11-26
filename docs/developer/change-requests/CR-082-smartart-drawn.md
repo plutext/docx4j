@@ -619,6 +619,14 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     25 to 34 of 56 within 1 pt, cr082-open 75 to 80, survey 101 to 103; nothing worse in 20 sets. The list: Radial
     Cycle back in the first tier (90 + 7). Open: U37-U42 (Text Cycle's arrow ends, the swap threshold, the child text's
     insets, a custom row's height, Cycle Matrix unedited).
+  - **Eleventh step done 2026-11-26** (Word's round cr082-open3, 52 diagrams on the tenth step's open questions U37-U42,
+    findings §16; Jason: "do another round on U37–U42"; Fable-ported). Ported: a composite child placed by its r or b
+    alone moves by rOff / bOff (Cycle Matrix's quadrants, 4 pt off unedited: U42); a composite child aligning nothing
+    counts by its content at any depth (U37, in part); a hand scale on a row its custom text grew scales the grown row
+    (U41, in part). Measured, not ported: Text Cycle's arrow ends (U44), Segmented Cycle's swap threshold per arrow
+    (U45), the height Word gives custom text (U46). The round 15 to 27 of 52 within 1 pt, cr082-open2 34 to 41, gallery
+    140 to 141, survey 103 to 108; nothing worse in 21 sets. The list: Cycle Matrix in the second tier (90 + 8). Open:
+    U43-U47 (a nested composite grown past the frame, the three above, the survey Radial Cycle's hold at the frame).
 
 ## 7. Risks
 

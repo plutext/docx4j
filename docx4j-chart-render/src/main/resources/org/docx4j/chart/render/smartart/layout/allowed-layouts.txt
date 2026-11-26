@@ -97,6 +97,7 @@ urn:microsoft.com/office/officeart/2005/8/layout/venn3
 # instance with none within 1 pt, as above; a diagram with one is drawn as its text.
 urn:microsoft.com/office/officeart/2005/8/layout/cycle1 unedited
 urn:microsoft.com/office/officeart/2005/8/layout/cycle2 unedited
+urn:microsoft.com/office/officeart/2005/8/layout/cycle4 unedited
 urn:microsoft.com/office/officeart/2005/8/layout/cycle8 unedited
 urn:microsoft.com/office/officeart/2005/8/layout/list1 unedited
 urn:microsoft.com/office/officeart/2005/8/layout/process1 unedited

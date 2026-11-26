@@ -115,6 +115,14 @@ final class TextGrow {
 			// scaled box holds (Word's round cr082-edit vList2-05; round cr082-open op09-02 to -05 and -08: 43, 35, 26,
 			// 40, 45 pt at 90, 70, 50 %, all rows 70 %, and 70 % in a 600 pt frame)
 			double cs = AlgLinear.custScale(node, false);
+			// a hand scale on a row of custom text (custT) scales the row its text grew, the scaled row no longer holding the
+			// text: Vertical Bullet List's parents custom at 60 pt in rows of 114.24, the first at custScaleY 70 % 79.97 and
+			// the children at 24 pt for 16 in the room it frees (Word's round cr082-open3, r04-02 and -04)
+			LayoutContext context = LayoutContext.of(node);
+			NodeText text = context == null ? null : context.textOf(node);
+			if (text != null && text.customShape()) {
+				cs = 1;
+			}
 			// the text's own need (from no height), over the scale: the floor a search recorded is the unscaled box already
 			Double need = cs > 0 && cs != 1 ? needHeight(node, w, 1e-3, false) : needHeight(node, w, gh);
 			if (need != null && cs > 0 && cs != 1) {
