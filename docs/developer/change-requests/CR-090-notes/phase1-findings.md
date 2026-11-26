@@ -457,7 +457,7 @@ drawn only from a cache. If it is wanted on the list regardless, the honest rout
 frames (as Vertical Bullet List's t05-14), a ruling for Jason, not a port. Phase 1's other two layouts are separate:
 Diverging Radial is ported in part and open (U2), Converging Radial is unported (U3).
 
-## 10. Open
+## 10. Open after round cr090-radial3 (superseded by §12)
 
 - **U1 / U1b** Basic Radial's 127/128 step and the ring's excess: reduced to Word's fit as an iteration (9.1, 9.2).
   Parked, on the recommendation of 9.4. If reopened: 4 spokes with no connectors at 650 x 384.30 to 384.45 and 385.60
@@ -468,4 +468,95 @@ Diverging Radial is ported in part and open (U2), Converging Radial is unported 
 - **U2b** Diverging Radial's arrows where the width limits the diagram (§7.3). With U2's round.
 - **U3** Converging Radial: the walk on the hub's share and the fan's radius (§5.3). Round designed in §6, not run.
 - **U4** Radial Cycle: no label rules, so no step (§7.1); its ring's excess is U1b's, under 1 pt.
+- **U5** A connector's text is drawn on the connector's shape (§7.2). Not ported.
+
+## 11. Word's round cr090-radial4 (2026-11-27)
+
+Jason chose one more Basic Radial round over parking it: the fine structure of Word's fit (§10's U1). Before the round
+the candidate models of the fit as an iteration were run against the data in hand (654 variants: the fit loop, a
+bisection of the scale, an item on the grid with a bisected radius; `radial4-design.md` §1): none reproduces
+round 3's sweep, so the round was designed as a test of four statements, each with its prediction for every probe
+written down first (`radial4-design.md` §3). Built by `build_cr090_radial4_probes.py`: 7 jobs, 106 diagrams, 4 spokes, nothing
+hand-edited, no cache; frames stepped by 0.01 pt (127 EMU). Word opened all of them silently, repaired nothing, and
+kept every extent to the EMU, the four frames 1, 2 and 64 EMU apart included (x01: the radius 1762054, 1762054,
+1762055, 1762077 for 0, 1, 2 and 64 EMU of height: it lays out from the extent as staged). HEAD (928eb86a0) passes 101
+of 106 by the list's measure; the five misses are the stock layout's shrunk frames.
+
+### 11.1 The predictions, scored
+
+c is the radius less the exact fit's (1.3 / 3.6 of the height); k the item's size in 4096ths of the width.
+
+| statement | predicted | Word | verdict |
+|---|---|---|---|
+| **B**: the radius is the exact fit's plus a constant, changing once in each of x02's and x03's windows by +91 or +92 with k unchanged | x02: c -388 then -297, k 672; x03: c +72 then +164, k 674 | x02: -388 (±1) at 384.30 to 384.34, -297 (±1) from 384.35, k 672 throughout; x03: +72 (±1) to 385.67, +164 (±1) from 385.68, k 674 throughout | **holds**, all 32 probes within 1 EMU of one column or the other |
+| **S**: the structure scales with the frame (x07: half the size, the same k, half the offsets, the change at the same proportion) | k 672; c -194 then -148.5 | k 672 (671.999); c -194 at 192.15 to 192.17, -148.5 from 192.18 (x02's 384.34 / 384.36 at this size: the same place to the frame's resolution) | **holds**, all 9 within 1 EMU |
+| **L**: with the label's rules, r is 0.001307 of the item larger unless its excess would reach 0.002579 of the item, when it is 0.001272 smaller; no wrap means x 127/128 (x04: one flip from shrunk to kept at 384.35 or 384.37; x05: all kept) | x04, B's change at 384.35: shrunk r 1750045 to 1750227 at 384.30 to 384.34, kept r 1760652 on from 384.35; x05: kept, r 1728 under the no-label one | x04: shrunk (k 666.750) r 1750044 to 1750226 at 384.30 to 384.34; kept r 1760654 at 384.35 and on; x05: kept throughout, r 1766749 at 385.60 for the no-label 1768476 (1727 under), the +92 change at 385.68 with it | **holds**, all 32 within 2 EMU |
+| **P**: the changes that leave k alone have a period of 1.3 pt: +92 inside each of x06's windows | +92 with k unchanged in 383.00 to 383.10 and in 386.90 to 387.00 | a change in each window with k unchanged, but +106.5 (c -666 to -559 between 383.02 and 383.03) and +247 (c +284.5 to +532 between 386.97 and 386.98) | **refuted as stated**: the places recur, the size doesn't |
+
+So three of the four hold to the EMU on 73 probes, at a resolution a hundred times finer than they were read at, and
+the fourth fails in a way that says something:
+
+- **The changes' places are regular.** The four now known (between 383.02 and 383.03, 384.34 and 384.35, 385.67 and
+  385.68, 386.97 and 386.98) are 1.32, 1.33 and 1.30 pt apart: each time the exact fit's radius has grown by three
+  4096ths of the width (3.005, 3.027 and 2.957, each ±0.03). They fall at even k (670, 672, 674, 676).
+- **Their sizes are not** (+106.5, +91, +92, +247), and between them the item's grid size changes with jumps of its
+  own (+30 at 672 to 673, +339 at 673 to 674, -1700 at 674 to 675 in round 3's sweep).
+- **Over the whole range measured, c is a sawtooth**: it climbs by such small steps and falls by about 1700 EMU at
+  some of the item's changes (from the four rounds' frames at 650 pt wide: +457 to -1247 at 380 to 380.5; +582 to
+  -1127 at 381 to 381.5; +164 to -1536 at 385.9 to 386.0; +532 to -1083 at 387.0 to 387.5; +657 to -964 at 388 to
+  388.5), staying between -1536 and +657. The fall is the size of the label's wrap (0.001272 of the item, 1702 to
+  1741 EMU here): the no-label layout wraps too, at its own frames.
+
+### 11.2 What this makes of the step
+
+L is confirmed exactly, so the step is a solved function of the no-label layout: with d and r of that layout, the
+stock one is shrunk by 127/128 exactly where r - 1.3 d + 0.001307 d < 0.002579 d. S says the no-label layout is a
+function of the frame's proportion alone (at a given count), and B that it is piecewise the exact fit plus a constant.
+What is still missing is the constant: a sawtooth with a regular clock (three grid steps of the radius), irregular
+rises and a fall equal to the label's wrap. That is one mechanism seen twice (once inside the no-label fit, once more
+when the label's rules add a pass), and its arithmetic is not yet written: 654 simple models fail on it.
+
+**No rule falls out that predicts the step from the frame, so nothing is ported.** The engine is 928eb86a0's.
+
+### 11.3 Gate, tests, list
+
+No engine change: final.diff is empty, no test, the module suite as at 928eb86a0 (361 tests). The gate is
+W/cr090-p1/port3/gate's 26 reports and HEAD's report of this round (radial4: 101 of 106, none exact; x01 5 of 5, x02
+17 of 17, x03 17 of 17, x04 12 of 17, x05 17 of 17, x06 23 of 23, x07 10 of 10). The list, regenerated with radial4
+as a criterion set (port4/edits.tsv: r3's table and the round's 106 rows, none edited), is unchanged: 92 + 6, no
+urn:docx4j.org layout in it. Basic Radial is not listed: x04's five shrunk frames miss, as every step frame does.
+
+### 11.4 Recommendation
+
+**Basic Radial is not portable today, and another Word round of this kind won't make it so.** The rounds have done
+what rounds can: the step's law is exact (L), the structure scales (S), the radius is the exact fit plus a
+piecewise constant (B), and Word keeps and uses every EMU, so the data are exact. What is missing is a model of the
+constant, and that is desk work on the numbers in hand (about 200 exact frames across rounds 1 to 4, at 650 pt wide,
+with the items' sizes and radii to the EMU), not a measurement.
+
+So, in order of preference:
+1. **Park the port, and give the model one bounded desk session** on the existing data (no Word): fit the sawtooth
+   (its clock is three grid steps of the radius; its fall is 0.001272 of the item; its rises are the unknown), with
+   the session's stop rule set beforehand: either it reproduces all the frames to the EMU and predicts x02 to x07
+   blind, or Basic Radial is parked for good. If it succeeds, the port is a few lines (the no-label radius, then L),
+   and one confirming round.
+2. **Park it outright.** The engine is right in kind everywhere and within 1 pt in every frame Word doesn't shrink;
+   the cost is one layout drawn only from its cache.
+3. If it must be listed regardless: an ACCEPTED ruling for the 127/128 frames, Jason's call (§9.4).
+
+A fifth round is not recommended before a model exists to test with it.
+
+## 12. Open
+
+- **U1 / U1b** Basic Radial. Known exactly: L (the step from the no-label layout), S (scaling), B (the exact fit plus
+  a piecewise constant), the constant's clock (three 4096ths of the width in the radius) and fall (0.001272 of the
+  item). Unknown: the constant's rises, and with them where the item's grid size changes. Parked or a desk session,
+  per 11.4.
+- **U2** Diverging Radial: what ends the bisection of the spokes' factor (§7.3); §5.2's port is wrong for long text at
+  425 to 550 x 400. Round designed in §8, not run.
+- **U2b** Diverging Radial's arrows where the width limits the diagram (§7.3). With U2's round.
+- **U3** Converging Radial: the walk on the hub's share and the fan's radius (§5.3). Round designed in §6, not run.
+  Its 6-spoke probe showed the same 127/128 step after its rules ran out, so U1's model, if found, is likely its last
+  stage too.
+- **U4** Radial Cycle: no label rules, so no step; its ring's offset is U1b's, under 1 pt.
 - **U5** A connector's text is drawn on the connector's shape (§7.2). Not ported.

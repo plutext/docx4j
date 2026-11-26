@@ -206,3 +206,18 @@ Phases 1 to 4 are expected to be a step or two each. Phase 5 is the open-ended o
   subagent recommends parking it. The engine's ring passes all 60 no-connector probes; Basic Radial misses by 1.4 to
   1.8 pt in the frames where Word takes the step, and is within 1 pt elsewhere. The engine and the list are
   unchanged (92 + 6).
+- Phase 1, Word's round cr090-radial4 (106 diagrams, frames stepped by 0.01 pt; Jason 2026-11-27, choosing another
+  round over parking: "option (c)"), findings §11. Before the round, 654 models of Word's fit as an iteration were
+  simulated, and none reproduced round 3's data. The round therefore tested four statements whose predictions were
+  written down first. Word kept every extent to the EMU and laid out from it.
+  - Three statements hold to within 1 or 2 EMU on 73 probes:
+    - **L**: the step is an exact function of the unlabelled layout.
+    - **S**: the layout scales with the frame's proportion.
+    - **B**: the radius is the exact fit plus a constant that changes at regular places, every three 4096ths of the
+      width in the radius.
+  - The fourth, **P**, is refuted: the constant's changes do not repeat with a fixed size (+106.5, +91, +92, +247).
+  - The constant is a sawtooth whose rises are unread, so nothing is ported. The engine and the list are unchanged
+    (92 + 6).
+  - The subagent recommends no further Word round. Its preference is to park the port and allow one bounded desk
+    session on the roughly 200 exact frames already in hand, with its stop rule fixed beforehand; otherwise park it
+    outright.
