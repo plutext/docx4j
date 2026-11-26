@@ -147,7 +147,10 @@ final class FontSearch {
 			}
 			Double font = LayoutFont.of(n);
 			NodeText text = font == null ? null : context.textOf(n);
-			if (text != null) {
+			// a custom shape's text takes no part in the search (its size is the data's): Vertical Bullet List's parents
+			// custom at 20 to 44 pt give one and the same column, the rows at the children's fitted size (Word's round
+			// cr082-open2, q05-02 to -05)
+			if (text != null && !text.customShape()) {
 				// a hand-scaled node's text against the box it grew before the scale (TextGrow: grown so that the scaled
 				// box holds the text with no slack, which the fit's own slack would fail)
 				Box grown = n.laidOut != null ? n.laidOut : b;

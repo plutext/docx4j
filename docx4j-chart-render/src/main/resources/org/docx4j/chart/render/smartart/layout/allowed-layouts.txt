@@ -84,6 +84,7 @@ urn:microsoft.com/office/officeart/2005/8/layout/pyramid1
 urn:microsoft.com/office/officeart/2005/8/layout/pyramid3
 urn:microsoft.com/office/officeart/2005/8/layout/pyramid4
 urn:microsoft.com/office/officeart/2005/8/layout/radial2
+urn:microsoft.com/office/officeart/2005/8/layout/radial6
 urn:microsoft.com/office/officeart/2005/8/layout/rings+Icon
 urn:microsoft.com/office/officeart/2005/8/layout/target1
 urn:microsoft.com/office/officeart/2005/8/layout/vList4
@@ -100,5 +101,4 @@ urn:microsoft.com/office/officeart/2005/8/layout/cycle8 unedited
 urn:microsoft.com/office/officeart/2005/8/layout/list1 unedited
 urn:microsoft.com/office/officeart/2005/8/layout/process1 unedited
 urn:microsoft.com/office/officeart/2005/8/layout/process2 unedited
-urn:microsoft.com/office/officeart/2005/8/layout/radial6 unedited
 urn:microsoft.com/office/officeart/2005/8/layout/vList2 unedited

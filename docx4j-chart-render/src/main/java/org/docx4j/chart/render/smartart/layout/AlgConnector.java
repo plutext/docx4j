@@ -564,12 +564,23 @@ final class AlgConnector {
 		double sign0 = diam0 == null ? 1 : Math.signum(diam0);
 		boolean cw0 = (sign0 >= 0) != longWay;
 		double[] beg, end;
+		boolean moved = false;
 		if (radial) {
-			beg = ringCrossing(src.box, ring, cw0, true);
-			end = ringCrossing(dst.box, ring, cw0, false);
+			// where the ring crossed the item's box as laid out; an item moved along its radius by custRadScaleRad takes
+			// that end with it, and the arc is then the circle of the stated diameter (at least a semicircle) through the
+			// moved end and the other (Text Cycle, Word's round cr082-open2, q02: a node at 80, 120, 140 %)
+			Box sb = src.laidOut != null ? src.laidOut : src.box, db = dst.laidOut != null ? dst.laidOut : dst.box;
+			beg = ringCrossing(sb, ring, cw0, true);
+			end = ringCrossing(db, ring, cw0, false);
 			if (beg == null || end == null) {
 				return false;
 			}
+			// by the centres: a hand scale about the centre moves no end
+			double[] sd = { src.box.x + src.box.w / 2 - sb.x - sb.w / 2, src.box.y + src.box.h / 2 - sb.y - sb.h / 2 };
+			double[] dd = { dst.box.x + dst.box.w / 2 - db.x - db.w / 2, dst.box.y + dst.box.h / 2 - db.y - db.h / 2 };
+			moved = Math.hypot(sd[0], sd[1]) > 1e-6 || Math.hypot(dd[0], dd[1]) > 1e-6;
+			beg = new double[] { beg[0] + sd[0], beg[1] + sd[1] };
+			end = new double[] { end[0] + dd[0], end[1] + dd[1] };
 		} else {
 			java.util.List<double[]> b = points(src.box, begCode, dst.box), e = points(dst.box, endCode, src.box);
 			beg = b.get(0);
@@ -611,6 +622,9 @@ final class AlgConnector {
 			diamV = -diamV;
 		}
 		double radius = Math.abs(diamV) / 2;
+		if (moved) {
+			radius = Math.max(radius, chord / 2);
+		}
 		boolean cw = (diamV >= 0) != longWay;
 		double cx, cy;
 		// the ring's own centre only while both ends sit on the ring: a node moved along its radius by custRadScaleRad
@@ -796,6 +810,16 @@ final class AlgConnector {
 			return false;
 		}
 		double cx = cycle.ring[0], cy = cycle.ring[1], r = cycle.ring[2];
+		// a ring item moved along its radius by custRadScaleRad takes its arcs with it: each arc is the circle of the ring's
+		// radius through both its items' centres, at least a semicircle (the radius half the chord where the ring's can't
+		// reach), its centre on the ring's side (Radial Cycle, Word's round cr082-open2: a spoke at 80, 120 and 140 % of
+		// the radius; two spokes moved; at 3, 4 and 5 spokes: q01). With both items on the ring it is the ring.
+		double[] through = throughBoth(src.box, dst.box, cx, cy, r);
+		if (through != null) {
+			cx = through[0];
+			cy = through[1];
+			r = through[2];
+		}
 		// the connector's h, its stem without arrowheads (0.6 h: flat3's 14.28 pt of 23.81)
 		boolean heads = "arr".equals(node.alg.param("begSty")) || !"noArr".equals(
 				node.alg.param("endSty") == null ? "arr" : node.alg.param("endSty"));
@@ -809,6 +833,29 @@ final class AlgConnector {
 		node.values.put("connDist", r);
 		node.rotation = 0;
 		return true;
+	}
+
+	/**
+	 * The circle {cx, cy, r} of radius {@code r} (or half the chord, where larger) through the centres of two boxes,
+	 * its centre the one nearer the ring's; null where both centres sit on the ring already (within 1 pt).
+	 */
+	static double[] throughBoth(Box a, Box b, double ringX, double ringY, double r) {
+		double ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
+		boolean aOn = Math.abs(Math.hypot(ax - ringX, ay - ringY) - r) < 1, bOn = Math.abs(Math.hypot(bx - ringX, by - ringY) - r) < 1;
+		if (aOn && bOn) {
+			return null;
+		}
+		double chord = Math.hypot(bx - ax, by - ay);
+		if (!(chord > 1e-9)) {
+			return null;
+		}
+		double radius = Math.max(r, chord / 2);
+		double mx = (ax + bx) / 2, my = (ay + by) / 2;
+		double ux = (bx - ax) / chord, uy = (by - ay) / chord;
+		double off = Math.sqrt(Math.max(0, radius * radius - chord * chord / 4));
+		double c1x = mx - uy * off, c1y = my + ux * off, c2x = mx + uy * off, c2y = my - ux * off;
+		boolean first = Math.hypot(c1x - ringX, c1y - ringY) <= Math.hypot(c2x - ringX, c2y - ringY);
+		return new double[] { first ? c1x : c2x, first ? c1y : c2y, radius };
 	}
 
 	private static double angle(Box b, double cx, double cy) {

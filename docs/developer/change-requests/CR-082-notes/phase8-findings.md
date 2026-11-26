@@ -962,3 +962,89 @@ Vertical Bullet List) are in the second tier already.
 | U35 | Vertical Box List's childText with its own 12 pt custom text (14.1) | the engine's growth (81.15 for 82.59) | op08-02, list1-03 | custT at 8, 12, 18, 24 on the children alone; the childText's txXfrm |
 | U36 | The search's size for a row hand-scaled along the column (14.1) | one to four sizes above Word | op09-03/-04/-05/-08 | the grown row's text height at each size (Word's 45.36 at 35: 1.296 em) against the engine's measure |
 | U37 | A composite child aligning its own content, grown asymmetrically past its box (14.1) | by its box | none (op04's tiles grow both ways) | a nested aligning composite with one part scaled past one side |
+
+## 15. Tenth step: Word's round cr082-open2 (the ninth step's open questions)
+
+Begun 2026-11-26 on Jason's word ("do the next round"). One round, cr082-open2 (`build_phase8_open2_probes.py`, on
+build_phase8_open_probes.py's helpers; run on Jason's standing word for CR-082 rounds): 8 jobs, 56 diagrams with no
+cache, one job a question and layout, each job's first diagram the unedited pair, purpose-built content with round
+figures. All silent, nothing repaired, every diagram cached, all 77 cust* attributes and all 521 presentation points
+(the builder's eight synthetic ones among them, written as Word numbers them) kept. HEAD (0b107f9cb) against the round:
+25 of 56 by the list's measure (15 exact, 25 within 1 pt). The port, by the Claude Fable 5.1 subagent in one pass as
+§13 and §14: **34 of 56**.
+
+### 15.1 What the round settled
+
+- **U33, the ring's connectors beside a node moved by custRadScaleRad (q01 Radial Cycle, q02 Text Cycle: 24).** Radial
+  Cycle: a spoke at 80 or 120 % takes its two arcs with it, their boxes the same size (329.20) at new places (q01-03:
+  176.85, 89.60 and 203.49, 43.46); at 140 % the boxes grow to 343.36; two spokes moved, each arc follows its own; the
+  same at four and five spokes. Each arc is the circle of the ring's radius through its two spokes' centres, its centre
+  on the ring's side of the chord, a semicircle where the chord exceeds the diameter (343.36 = 2 x 167.86 + 7.64, 167.86
+  half the chord): `AlgConnector.ringArc` through `throughBoth`. All 12 pass. Text Cycle: its circular arrows (routed
+  connectors, begPts and endPts radial) move too, by unequal amounts (31.75 and 38.35 pt from the ring's centre at
+  120 %), their boxes never changing size (356.36, even at 140 %); not through node centres. Read as the arc's end
+  moving with its node (the ring's crossing of the box as laid out, translated with it; `AlgCycle.handEdits` keeps the
+  box before the move) and the circle of the stated diameter, at least a semicircle, through the two ends: a hand
+  calculation of q02-03's crossings lands 1.3 pt from Word's centre, the engine's crossings 3.5 to 6.3 pt, so q02 comes
+  from 22 to 78 pt off to 5 to 16 and no probe passes (U38).
+- **U34, the leftCircularArrow swap (q03 Segmented Cycle: 10).** arrowWedge1 at custScaleY 60 %: swapped (as 50 and
+  70 % were); at 75, 80, 85 and 95 %: not; arrowWedge2 at 50 %: swapped (not at 70 % in cr082-open); arrowWedge3 at
+  50 %: swapped; custScaleX 50 and 90 %: not. The threshold is in (0.70, 0.75) for arrowWedge1 and in (0.50, 0.70) for
+  arrowWedge2: it depends on the wedge (its sweep), and the adjustments never change. Not ported (U39). 7 of 10 pass.
+- **U35, Vertical Box List's childText with its own custom text (q04: 6).** custT on the children at 8, 12, 18 and 24
+  pt: the parents' search ends at 38, 37, 35 and 33, the empty row's childText (the base) 75.40, 73.42, 69.45 and
+  65.48, the rows with text 77.76, 82.59, 88.98 and 94.13 (the growth 2.36, 9.17, 19.53, 28.65); the children at 12 with
+  the parents custom at 30: 82.59 again. The engine is 1.8 pt short at 8 and 1.44 at 12, within 1 pt at 18 and 24: a
+  constant of 1.5 to 2 pt missing from its growth at small sizes (an inset or the line height), no model found (U40).
+  3 of 6 pass.
+- **U36, the search with a hand-scaled row (q05 Vertical Bullet List: 8).** The parents custom at 20, 28, 35 or 44 pt in
+  a 70 % row give one and the same column (the scaled row 59.84, the others 85.49, the children 45): custom text takes
+  no part in the search nor in the growth; the rows are the primFontSz constraint at the children's fitted size.
+  Unscaled with the parents at 28 or 35: rows 81.07, children 43. Every row 70 % at 35: rows 61.91, children 47. So
+  §14's question (the grown row's text height per size) isn't answered this way, custom rows not growing. Ported:
+  `FontSearch.fits` leaves a custom shape's text out. The engine still sizes a custom row by its custom size where Word
+  takes the search's (q05-04, 44 pt: the row 83.17 for 85.49, the children 40 for 45): q05-04, -05 and -08 stay off
+  (U41). 5 of 8 pass.
+- **U37, a nested aligning composite with a part past one side (q06 Cycle Matrix, q07 Basic Matrix, q08 Grid Matrix:
+  8).** Cycle Matrix is 4 pt off unedited (its quadrants 4 pt right and down; the layout isn't on the list, the
+  gallery's instance off), so its edits can't be read yet. Word: quadrant4 (turned 270 degrees) at custScaleX 150 %
+  moves the other quadrants 10.25 right and nothing down, its own box 259.80 tall (20.50 past the frame's bottom: half
+  of it is 10.25); quadrant1 (not turned) at 150 %: the others 10.25 right; child1 at 150 % in a group aligning nothing:
+  centred where it was, nothing else moving. Basic Matrix's quad4 and Grid Matrix's rect4 (root children) at 150 %:
+  nothing moves (4 of 4 pass). U42 for the Cycle Matrix layout, U37 kept.
+
+### 15.2 Tests
+
+`SmartArtOpen2RoundTest` (2, new): the arcs of a Radial Cycle-shaped ring through a spoke moved to 120 % (the ring's
+radius through both centres, on the hub's side) and a semicircle at 140 %; a column whose parents are custom at 60 pt
+fitted as without them. Both fail on 0b107f9cb. Four mutants (the arcs left on the ring; the ring's radius kept past the chord; the circle's centre on the far side of
+the chord; custom text fitted by the search): each killed. Module tests: 349, 0 failures; SmartArtFoTest and SmartArtHtmlTest 24.
+
+### 15.3 The gate and the list
+
+Twenty sets (§14's nineteen and `open2`) against §14's gate (wr1/op-analysis/gate) and HEAD's open2 report
+(wr1/op2/h1): `open2` 15 exact / 25 within 1 pt of 56 to **15 / 34**, 18 better, none worse (the 22 left: Text Cycle's
+nine U38 arcs, the three U39 swaps, U40's three, U41's three, Cycle Matrix's four); `open` 28 / 75 of 92 to **28 / 80**
+(Radial Cycle's five U33 arcs, now through the moved spoke), none worse; `edit` 101 / 147 of 151 unchanged (one
+closer); `survey` 76 / 101 of 158 to **76 / 103** (two Radial Cycles within 1 pt now; one off either way moving
+0.0002 pt). The fifteen other sets, the gallery among them, unchanged to the EMU. A first draft moved a connector's end
+for a turn by custRadScaleInc and for a hand scale too, which lost cr082-open's op02 Inc probes and cr082-edit's
+cycle1-03/-04; the radial move alone carries an end, read at the box's centre, and both were brought back before the
+gate.
+
+`allowed_layouts.py` over the nineteen criterion sets (`open2` the nineteenth; its 44 hand-edited decks appended to the
+edits table, wr1/op2/edits.tsv): **Radial Cycle (radial6) returns to the first tier** — every hand-edited instance in the
+rounds now within 1 pt, its arcs following a moved spoke — the first tier 89 to 90, the second 8 to 7 (Text Cycle,
+Segmented Cycle, Vertical Box List, Vertical Bullet List, Basic Process, Vertical Process, Basic Cycle). No first-tier
+layout drops out: Cycle Matrix, 4 pt off unedited, was never listed. The survey (no criterion) has one hand-edited Radial Cycle still 1.2 pt off (s82-026cc773d1-01, 15,625 EMU): it is laid out now, where it was a list.
+
+### 15.4 Open
+
+| | Case | Rule followed | From | How to measure |
+|---|---|---|---|---|
+| U38 | Text Cycle's arrows beside a node moved by custRadScaleRad (15.1) | the ring's crossing of the box as laid out, moved with the node; 3.5 to 6.3 pt off | q02-02 to -12 | the arc's ends from Word's adjustments (adj3, adj4 on the 356.36 box) at 80, 120, 140 %: which points of the moved box they meet |
+| U39 | Segmented Cycle's leftCircularArrow swap (15.1) | circularArrow | q03-02, -07, -08; cr082-open op05-02, -03 | arrowWedge1 at 71, 72, 73, 74 %; arrowWedge2 at 55, 60, 65 %; a wedge of a two-node Segmented Cycle (another sweep) |
+| U40 | Vertical Box List's childText growth at 8 and 12 pt (15.1) | the engine's | q04-02, -03, -06 | Word's childText txXfrm (the insets) at 8 and 12; the same with lnSpcCh changed |
+| U41 | A custom row's height in a column searched by its children (15.1) | the custom size's | q05-04, -05, -08 | custT 60 and 10 on the parents, unscaled: the rows against the children's fitted size |
+| U42 | Cycle Matrix unedited (15.1) | the engine's, 4 pt off | q06-01, the gallery | the quadrants' placement (147.80, 22.80 for the engine's 151.80, 26.80: the circle composite 8 pt wider and taller, or offset) |
+| U37 | A nested aligning composite's part past one side (15.1) | its box | q06-02, -03 | read once U42 is settled |

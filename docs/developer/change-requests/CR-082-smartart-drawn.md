@@ -611,6 +611,14 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     within 1 pt, cr082-edit 142 to 147; nothing worse in 19 sets. The list unchanged (89 + 8). Open: U33-U37 (a ring's
     arcs beside a radius-scaled node, the wedge swap, Vertical Box List's 12 pt text, the search's size on a scaled
     row).
+  - **Tenth step done 2026-11-26** (Word's round cr082-open2, 56 diagrams on the ninth step's open questions U33-U37,
+    findings §15; Jason: "do the next round"; Fable-ported). Ported: a Radial Cycle spoke moved by its radius scale
+    takes its two arcs with it, each the ring's circle through its two spokes (U33); a Text Cycle arrow's end moves
+    with its node (closer, not yet within 1 pt); custom text takes no part in the font search (U36, in part). Measured,
+    not ported: Segmented Cycle's arrow swap is per wedge (U34), Vertical Box List's child text growth (U35). The round
+    25 to 34 of 56 within 1 pt, cr082-open 75 to 80, survey 101 to 103; nothing worse in 20 sets. The list: Radial
+    Cycle back in the first tier (90 + 7). Open: U37-U42 (Text Cycle's arrow ends, the swap threshold, the child text's
+    insets, a custom row's height, Cycle Matrix unedited).
 
 ## 7. Risks
 

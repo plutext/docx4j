@@ -711,6 +711,10 @@ final class AlgCycle {
 			for (List<LayoutNode> group : all) {
 				for (LayoutNode item : group) {
 					item.box = new Box(item.box.x + dx, item.box.y + dy, item.box.w, item.box.h);
+					if (item.laidOut != null) {
+						// the box before the hand scale moves with the drawing (a connector's end reads it: AlgConnector.curved)
+						item.laidOut = new Box(item.laidOut.x + dx, item.laidOut.y + dy, item.laidOut.w, item.laidOut.h);
+					}
 				}
 			}
 			cx += dx;
@@ -743,8 +747,14 @@ final class AlgCycle {
 			for (LayoutNode item : group) {
 				Box b = item.box;
 				double ix = b.x + b.w / 2 - cx, iy = b.y + b.h / 2 - cy;
-				double rx = (ix * Math.cos(turn) - iy * Math.sin(turn)) * f;
-				double ry = (ix * Math.sin(turn) + iy * Math.cos(turn)) * f;
+				double tx = ix * Math.cos(turn) - iy * Math.sin(turn), ty = ix * Math.sin(turn) + iy * Math.cos(turn);
+				// the box before the radial move (turned already), for a connector whose end moves with the item
+				// (AlgConnector.curved); a turn alone leaves the arcs on the ring (round cr082-open, op02-02 to -04)
+				if (rad != null && item.laidOut == null) {
+					item.laidOut = new Box(cx + tx - b.w / 2, cy + ty - b.h / 2, b.w, b.h);
+				}
+				double rx = tx * f;
+				double ry = ty * f;
 				double x = Math.max(box.x, Math.min(cx + rx - b.w / 2, box.x + box.w - b.w));
 				double y = Math.max(box.y, Math.min(cy + ry - b.h / 2, box.y + box.h - b.h));
 				item.box = new Box(x, y, b.w, b.h);
