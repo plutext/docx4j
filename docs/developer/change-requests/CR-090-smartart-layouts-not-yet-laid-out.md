@@ -234,3 +234,12 @@ Phases 1 to 4 are expected to be a step or two each. Phase 5 is the open-ended o
   - What is still unread: the size of those changes and the ring's constant itself.
   - The engine and the list are unchanged (92 + 6). Basic Radial is drawn from its cache. An ACCEPTED ruling for its
     127/128 frames is the only route to listing it.
+- Phase 1, the connector's text (U5) and Basic Radial listed by ruling (2026-11-27; Jason: "List it by ruling but fix
+  the connector-text drawing defect (U5) first"), findings §15.
+  - **U5 ported:** a transition's text node held by a 1D connector is drawn on the line, as Word caches it, not as a
+    shape of its own. Its box is centred on the line at its rules' limits, and the line is cut where the box crosses it.
+    Round cr090-radial2's v08 goes from 1 to 7 of 12 within 1 pt; the other 5 are the 127/128 frames. Nothing else in
+    the 27 gate sets moves.
+  - **The ruling:** the list script gains a per-layout bound on box misses. For Basic Radial it is 2 pt (its step misses
+    by 1.39 to 1.82 pt), with text sizes still held to 1 pt. Basic Radial enters the second tier ("radial1 unedited"),
+    because two hand-edited probes miss on text size by 2 pt (U6). The list goes from 92 + 6 to 92 + 7.

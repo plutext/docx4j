@@ -419,7 +419,10 @@ public final class SmartArtDrawing {
 		return g;
 	}
 
-	/** A connector's line as Word caches it: a custGeom of one path, in EMU from its box. */
+	/**
+	 * A connector's line as Word caches it: a custGeom of one path, in EMU from its box; a labelled line two, cut
+	 * where its text crosses it (Basic Radial's, Word's round cr090-radial2: CR-090 phase 1, U5).
+	 */
 	private static org.docx4j.dml.CTCustomGeometry2D path(Shape s) {
 		org.docx4j.dml.CTCustomGeometry2D g = new org.docx4j.dml.CTCustomGeometry2D();
 		g.setAvLst(new org.docx4j.dml.CTGeomGuideList());
@@ -433,11 +436,20 @@ public final class SmartArtDrawing {
 		rect.setB("0");
 		g.setRect(rect);
 		org.docx4j.dml.CTPath2DList lst = new org.docx4j.dml.CTPath2DList();
+		lst.getPath().add(polyline(s.path));
+		if (s.path2 != null) {
+			lst.getPath().add(polyline(s.path2));
+		}
+		g.setPathLst(lst);
+		return g;
+	}
+
+	private static org.docx4j.dml.CTPath2D polyline(double[][] points) {
 		org.docx4j.dml.CTPath2D p = new org.docx4j.dml.CTPath2D();
-		for (int i = 0; i < s.path.length; i++) {
+		for (int i = 0; i < points.length; i++) {
 			org.docx4j.dml.CTAdjPoint2D pt = new org.docx4j.dml.CTAdjPoint2D();
-			pt.setX(Long.toString(emu(s.path[i][0])));
-			pt.setY(Long.toString(emu(s.path[i][1])));
+			pt.setX(Long.toString(emu(points[i][0])));
+			pt.setY(Long.toString(emu(points[i][1])));
 			if (i == 0) {
 				org.docx4j.dml.CTPath2DMoveTo m = new org.docx4j.dml.CTPath2DMoveTo();
 				m.setPt(pt);
@@ -448,9 +460,7 @@ public final class SmartArtDrawing {
 				p.getCloseOrMoveToOrLnTo().add(l);
 			}
 		}
-		lst.getPath().add(p);
-		g.setPathLst(lst);
-		return g;
+		return p;
 	}
 
 	// ---- painting

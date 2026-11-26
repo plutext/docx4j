@@ -102,4 +102,5 @@ urn:microsoft.com/office/officeart/2005/8/layout/cycle8 unedited
 urn:microsoft.com/office/officeart/2005/8/layout/list1 unedited
 urn:microsoft.com/office/officeart/2005/8/layout/process1 unedited
 urn:microsoft.com/office/officeart/2005/8/layout/process2 unedited
+urn:microsoft.com/office/officeart/2005/8/layout/radial1 unedited
 urn:microsoft.com/office/officeart/2005/8/layout/vList2 unedited

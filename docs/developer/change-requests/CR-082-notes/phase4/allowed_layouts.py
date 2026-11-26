@@ -12,6 +12,9 @@ every instance with no hand edit (no prSet cust* attribute) passes is listed as 
 for a diagram with no hand edit.
 
 ACCEPTED names instances a miss of which Jason has ruled doesn't count against their layout (set, file: the ruling).
+ACCEPTED_LAYOUTS names layouts whose boxes Jason has ruled may miss Word's by up to a bound (the layout's short
+uniqueId: the bound in EMU and the ruling); their text sizes are held to 1 pt as any other's, and a diagram with
+shapes the engine adds or lacks still misses.
 """
 import csv, glob, os, re, sys, zipfile, collections
 
@@ -19,6 +22,12 @@ ACCEPTED = {
     # phase 8 findings §18.3: unedited, three 48-word parents, the row 1.1 pt short (U55); Jason 2026-11-26: "keep it
     # in the second tier so unedited diagrams on it are still laid out"
     ('open5', 't05-U51-vlist2-14.pptx'): 'Vertical Bullet List kept in the second tier',
+}
+ACCEPTED_LAYOUTS = {
+    # CR-090 phase 1 (findings §9 to §13): where Word takes Basic Radial's 127/128 step (an exact function of a ring the
+    # engine can't reproduce, parked for good) the engine's boxes are 1.39 to 1.82 pt off in every set; Jason
+    # 2026-11-27: "List it by ruling but fix the connector-text drawing defect (U5) first"
+    'radial1': (2 * 12700, "Basic Radial's 127/128 step"),
 }
 csv.field_size_limit(10 ** 9)
 reports, gallery = sys.argv[1], sys.argv[2]
@@ -37,6 +46,9 @@ for f in glob.glob(os.path.join(reports, '*.tsv')):
         if r[0].startswith('#') or len(r) <= c['szDetail']:
             continue
         boxes = r[2] in ('exact', '0.01pt', '1pt')
+        bound = ACCEPTED_LAYOUTS.get(re.sub(r'#\d+$', '', r[1]))
+        if not boxes and bound and r[2] == 'off' and int(r[c['maxEmu']]) <= bound[0]:
+            boxes = True
         sizes = True
         for a, b in re.findall(r' (\S+) vs (\S+);', r[c['szDetail']]):
             try:

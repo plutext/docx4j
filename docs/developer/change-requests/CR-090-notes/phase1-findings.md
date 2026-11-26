@@ -609,7 +609,7 @@ on the list, the route is an ACCEPTED ruling for the step frames (§9.4), not mo
 Gate, tests and list: no engine change; the gate, the module suite (361 tests) and the list (92 + 6) are
 928eb86a0's.
 
-## 14. Open
+## 14. Open after the desk session (superseded by §16)
 
 - **U1 / U1b** Basic Radial's 127/128 step and the ring's constant: **parked for good** (§13). Known and exact: L, S,
   B, the clock's places; unknown: the constant's arithmetic.
@@ -620,3 +620,65 @@ Gate, tests and list: no engine change; the gate, the module suite (361 tests) a
   Its last stage at 6 spokes is the same 127/128 step, so it inherits U1's limit there.
 - **U4** Radial Cycle: no label rules, so no step; its ring's constant is U1b's, under 1 pt.
 - **U5** A connector's text is drawn on the connector's shape (§7.2). Not ported.
+
+## 15. The connector's text (U5), and Basic Radial listed by ruling (2026-11-27)
+
+Jason ruled on Basic Radial after §13: "List it by ruling but fix the connector-text drawing defect (U5) first". Done
+in the main session, from Word's round cr090-radial2's v08 (§7.2), with no new round.
+
+**U5, ported.** A transition's text node held by a 1D connector (Basic Radial's connTx, a hidden tx node under the
+conn node) now folds into the line (`SmartArtLayout.foldIntoLine`), so the line shape carries the text, as Word caches
+it, instead of the text being a shape of its own (13 shapes for Word's 9). Its text box:
+- is centred on the line;
+- is at the size the node's rules let it grow to: w 0.8 and h 1 of its userA. The connector states that userA as its
+  connDist, so it is read from there; the node's own userA was resolved before the connector was placed, and is 0;
+- is turned with the line as a shape of its own would be (grav: upright at 180 only).
+
+The line is drawn as two paths, cut where the box crosses it, with the gap the box's width (`Shape.path2`; the drawing
+writes both). As before: a connector's own text, a 2D connector's (an arrow's) and text merged by moveWith.
+
+Word's later connectors' boxes are only as large as their text needs at the size the first one set: 0.777 x 0.911 of
+the length for "to" at 26 pt. That isn't ported; their boxes are the limits', so their gaps are 0.37 pt wider each side.
+
+On v08, HEAD (863190fb1) has 1 of 12 within 1 pt (the control): 11 "off+extra", 29 pt and the text unsized. Now:
+- 7 of 12 are within 1 pt;
+- the other 5 are the 127/128 frames, 1.39 to 1.49 pt off, as every stock frame Word shrinks is;
+- the text is 26 or 27 pt against Word's 26 or 27 (within 1 pt), and the first line's text box within 0.15 pt of Word's.
+
+**Gate.** HEAD's 27 reports (W/cr090-p1/port4/gate) against the change's: radial2 better 11, same 97; the other 26 sets
+the same in every instance (gallery 142, survey 111 within 1 pt, as before).
+
+**Tests.** `SmartArtConnectorTextTest`, 5 tests on a synthetic layout shaped like Basic Radial's. All 5 fail at HEAD
+(with Shape.path2 added so they compile). Six mutants are all killed:
+- no fold;
+- no cut;
+- the rule's factor ignored;
+- the second path not written;
+- the folded text not fitted;
+- the box not centred.
+
+The module suite is 366 tests (5 skipped), with 0 failures; FO/HTML 24.
+
+**The ruling.** `allowed_layouts.py` gains ACCEPTED_LAYOUTS: a layout whose boxes may miss Word's by up to a bound.
+Basic Radial's bound is 2 pt; in every set its misses are the step's, 1.39 to 1.82 pt. Its text sizes are still held to
+1 pt, and a diagram with shapes added or missing still misses; that is why v08 kept it off the list before U5.
+
+Two hand-edited probes of CR-082's round st3 miss on text size by 2 pt (c1-radial-03 and -05, at custScaleY and
+custScaleX / Y: 21 and 23 pt where the engine has 23 and 25). So Basic Radial enters the second tier: **"radial1
+unedited"**, laid out for a diagram with no hand edit and drawn as its text otherwise. The list goes from 92 + 6 to
+92 + 7. With HEAD's reports, the same ruling lists nothing: v08 misses.
+
+## 16. Open
+
+- **U1 / U1b** Basic Radial's 127/128 step and the ring's constant: parked for good (§13), the step's misses accepted by
+  Jason's ruling (§15).
+- **U2** Diverging Radial: what ends the bisection of the spokes' factor (§7.3); §5.2's port is wrong for long text at
+  425 to 550 x 400. Round designed in §8, not run.
+- **U2b** Diverging Radial's arrows where the width limits the diagram (§7.3). With U2's round.
+- **U3** Converging Radial: the walk on the hub's share and the fan's radius (§5.3). Round designed in §6, not run.
+  Its last stage at 6 spokes is the same 127/128 step, so it inherits U1's limit there.
+- **U4** Radial Cycle: no label rules, so no step; its ring's constant is U1b's, under 1 pt.
+- **U5b** The later connectors' text boxes, as large as their text needs at the size the first set (§15); not ported,
+  within 0.4 pt.
+- **U6** Two of st3's hand-edited Basic Radial probes, 2 pt over on their spokes' text size (§15): what keeps Basic
+  Radial in the second tier.

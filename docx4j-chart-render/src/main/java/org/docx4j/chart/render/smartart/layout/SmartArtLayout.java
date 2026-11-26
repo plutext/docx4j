@@ -81,6 +81,8 @@ public final class SmartArtLayout {
 		final LayoutNode node;
 		/** Whether a text carrier was folded into it. */
 		boolean folded;
+		/** Whether the carrier folded into it is a transition's text node its 1D line carries (foldIntoLine). */
+		boolean lineText;
 		/** The font size its text is fitted at (points), with a text measure; else null. */
 		public Integer fontPt;
 		/** Its first paragraph's size (a bullet's or a descendant's is smaller); null as fontPt. */
@@ -91,6 +93,11 @@ public final class SmartArtLayout {
 		public CTTextBody textBody;
 		/** A 1D connector's line: points relative to x, y; else null. */
 		public double[][] path;
+		/**
+		 * A labelled 1D connector's line beyond its text, relative to x, y: Word caches the line as two paths, cut where
+		 * the text box crosses it (path the part before, this the part after); else null (CR-090 phase 1, U5).
+		 */
+		public double[][] path2;
 		/** A 1D curved connector's arc, relative to x, y: {start x, start y, radius, stAng, swAng (degrees)}; else null. */
 		public double[] arc;
 		/** The points it presents, in order, those folded into it last. */
@@ -462,7 +469,8 @@ public final class SmartArtLayout {
 		java.util.Map<LayoutNode, double[]> boxes = new java.util.IdentityHashMap<>();
 		java.util.Map<Point, LayoutNode> txBySource = new java.util.HashMap<>();
 		for (Shape s : shapes) {
-			if (s.textNode == null || s.textBox == null || "conn".equals(s.node.algType())) {
+			// a connector's text isn't fitted here (below), but for a text node folded into a line (foldIntoLine)
+			if (s.textNode == null || s.textBox == null || "conn".equals(s.node.algType()) && !s.lineText) {
 				continue;
 			}
 			NodeText t = NodeText.of(s.paramsNode, s.points, s.textNode);
@@ -608,15 +616,106 @@ public final class SmartArtLayout {
 	}
 
 	/**
+	 * A transition's text node held by a 1D connector (Basic Radial's connTx, a hidden tx node under the conn node) is
+	 * no shape of its own in Word's cache: the line carries the text (Word's round cr090-radial2, v08; CR-090 phase 1
+	 * findings 7.2, U5). Its text box is centred on the line, at the size the node's rules let it grow to (connTx: w 0.8
+	 * and h 1 of the connector's length), turned with the line as a shape of its own would be (grav: upright at 180
+	 * only), and the line is cut where the box crosses it (two paths, the gap the box's width).
+	 *
+	 * <p>Word's measured boxes: the first connector's at the rules' limits; the others' only as large as their text
+	 * needs at the size the first set (0.777 and 0.911 of the length for "to" at 26 pt), which isn't ported: their
+	 * boxes and gaps here are the limits' (the gap 0.37 pt wider each side).</p>
+	 */
+	private static boolean foldIntoLine(List<Shape> shapes, Shape c) {
+		LayoutNode conn = c.node.parent;
+		if (conn == null || !"conn".equals(conn.algType()) || !"tx".equals(c.node.algType())) {
+			return false;
+		}
+		Shape line = null;
+		for (Shape t : shapes) {
+			if (t.node == conn && t.path != null && t.path.length == 2 && t.arc == null && !t.folded) {
+				line = t;
+				break;
+			}
+		}
+		Double w = grown(c.node, "w"), h = grown(c.node, "h");
+		if (line == null || w == null || h == null || !(w > 0) || !(h > 0)) {
+			return false;
+		}
+		double cx = line.x + line.w / 2, cy = line.y + line.h / 2;
+		Shape box = new Shape(c.node, c.layoutNode, "rect", cx - w / 2, cy - h / 2, w, h, line.rot, c.text, c.order);
+		line.text = c.text;
+		line.textBox = textBox(box);
+		line.folded = true;
+		line.lineText = true;
+		line.points = c.points;
+		line.paramsNode = c.node;
+		line.textNode = c.node;
+		// the line's own frame is the box's: the gap is the text box's width along it, about its middle
+		double[] a = line.path[0], b = line.path[1];
+		double len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+		if (w < len) {
+			double t0 = 0.5 - w / (2 * len), t1 = 0.5 + w / (2 * len);
+			double[] p0 = { a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0 };
+			double[] p1 = { a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1 };
+			line.path = new double[][] { a, p0 };
+			line.path2 = new double[][] { p1, b };
+		}
+		return true;
+	}
+
+	/**
+	 * A text node's w or h at the factor the first rule on the node itself lets it grow to (a rule of fact only:
+	 * connTx's w from 0.05 to 0.8 of its userA), of the reference its constraint names; a reference the parent states
+	 * for its children (the conn node's userA = connDist) read from the parent, the node's own being resolved before
+	 * the connector is placed. Null where the node's size isn't stated so.
+	 */
+	static Double grown(LayoutNode n, String type) {
+		LayoutDefinition.Constraint own = null;
+		for (LayoutDefinition.Constraint k : n.constraints) {
+			if (type.equals(k.type) && "self".equals(k.rel) && k.refType != null && !"none".equals(k.refType) && k.fact > 0) {
+				own = k;
+			}
+		}
+		if (own == null) {
+			return null;
+		}
+		Double ref = null;
+		if (n.parent != null) {
+			for (LayoutDefinition.Constraint k : n.parent.constraints) {
+				if (own.refType.equals(k.type) && "ch".equals(k.rel) && (k.forName == null || k.forName.equals(n.name)) && k.refType != null
+						&& n.parent.values.get(k.refType) != null) {
+					ref = n.parent.values.get(k.refType) * (k.fact > 0 ? k.fact : 1);
+				}
+			}
+		}
+		if (ref == null) {
+			ref = n.values.get(own.refType);
+		}
+		if (ref == null || !(ref > 0)) {
+			return null;
+		}
+		double fact = own.fact;
+		for (Rule r : n.rules) {
+			if (type.equals(r.type) && "self".equals(r.rel) && Double.isNaN(r.val) && !Double.isNaN(r.fact) && r.fact > 0) {
+				fact = Math.max(fact, r.fact);
+				break;
+			}
+		}
+		return fact * ref;
+	}
+
+	/**
 	 * A hidden text carrier (hideGeom, with text) that presents everything a visible shape made for
 	 * the same data point presents is no shape of its own in Word's cache: its text is drawn by that
 	 * shape, laid out in the carrier's box (the shape's dsp:txXfrm). Basic Venn's circ1Tx goes into
 	 * its circle. moveWith's rule without the attribute; the nearest such shape before the carrier is
 	 * taken, else the nearest after.
 	 *
-	 * <p>Not measured: a carrier covering two visible shapes of its point (the nearest in document
-	 * order is taken); a carrier of a transition's text, which can't fold into its connector (conn
-	 * shapes aren't targets), so a labelled arrow would be drawn twice.</p>
+	 * <p>A transition's text node held by a 1D connector folds into the line instead (foldIntoLine).
+	 * Not measured: a carrier covering two visible shapes of its point (the nearest in document
+	 * order is taken); a carrier of a transition's text held by a 2D connector (an arrow), which
+	 * isn't folded, so a labelled arrow would be drawn twice.</p>
 	 */
 	private static void foldTextCarriers(List<Shape> shapes) {
 		for (int i = 0; i < shapes.size(); i++) {
@@ -629,6 +728,10 @@ public final class SmartArtLayout {
 			boolean empty = c.text.trim().isEmpty();
 			if (c.node.shape == null || !c.node.shape.hideGeom || empty && !keptEmpty(c.node)
 					|| "conn".equals(c.node.algType())) {
+				continue;
+			}
+			if (!empty && foldIntoLine(shapes, c)) {
+				shapes.remove(i--);
 				continue;
 			}
 			Shape target = null;
