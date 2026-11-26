@@ -101,7 +101,8 @@ final class NodeTextBody {
 		body.setLstStyle(new CTTextListStyle());
 		for (NodeText.Paragraph p : text.paragraphs) {
 			boolean bullet = text.isBullet(p);
-			int size = text.size(p, sizePt);
+			// a custom shape's other paragraphs at the unfitted size whatever their level (NodeText.UNFITTED_PT)
+			int size = text.customShape() ? NodeText.UNFITTED_PT : text.size(p, sizePt);
 			CTTextParagraphProperties pp = new CTTextParagraphProperties();
 			pp.setLvl(bullet ? 1 : 0);
 			int marL = bullet ? emu(bulletMargin(size)) : 0;

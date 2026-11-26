@@ -591,6 +591,16 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     criterion: 14 of the 20 move to the second tier (laid out only unedited), 6 stay; the first tier 94 to 80, the
     second 3 to 17. The survey: 11 hand-edited diagrams drawn off are lists now (13 within 1 pt with them). No engine
     change. Open: porting the hand scales and moves on those 14.
+  - **Eighth step done 2026-11-26** (the hand edits on the second tier's 14, findings §13; Jason: "Port the hand edits
+    on the 14"; analysed and ported by a Fable subagent): sizes an ancestor states shrink with a run's fit; a child's
+    hand-scaled parts take its slot, a hand-scaled thickness held to the frame; moves held by the diagram's frame, never
+    pulled back in by it; a constraint reads a placed node's size before its hand scale; a ring's drawing keeps its
+    centre; a root composite centres what its children draw; a snake cell's slot grows to its scaled parts; a folded text
+    carrier follows its shape's hand scale; a shape with custom node text isn't fitted. The round cr082-edit 120 to 142
+    of 151 within 1 pt, survey 97 to 100; no listed layout worse in any set. The list's first tier 80 to 89 (Framed Text
+    Picture, Opposing Ideas, Upward Arrow, Process List, Grouped List, Segmented Process, Staggered Process, Basic and
+    Linear Venn), the second 17 to 8. Open: the ring's radius-and-increment scales (Radial and Text Cycle), Segmented
+    Cycle's wedge, Vertical Box and Bullet Lists' text (U25-U32).
 
 ## 7. Risks
 

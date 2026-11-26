@@ -730,3 +730,135 @@ Module tests: 326, 0 failures; SmartArtFoTest and SmartArtHtmlTest 24 (the list'
 
 Porting the hand scales and moves on the 14 layouts would bring them back to the first tier: the scales most (custScaleX
 and Y miss on 9 layouts), then the ring's radius scales. The round's decks (scratch wr1/ed/pc) are the oracle for it.
+
+## 13. Eighth step: the hand edits on the second tier's 14
+
+Begun 2026-11-26 on Jason's word ("Port the hand edits on the 14"), in a Claude Fable 5.1 subagent's worktree (analysis,
+port, tests, mutants, gate and this draft in one pass; the Opus session's light check, docs and commit). The oracle is
+§12's round cr082-edit: its 151 decks, HEAD passing 115 by the list's measure (every box and text size within 1 pt).
+Each miss was read against its unedited pair with a throwaway probe (Word's boxes by pres name beside the engine's);
+the rules were ported into the mechanisms there were (AlgLinear's hand scales and moves, AlgComposite's handScale,
+handMoves and align, AlgCycle.handEdits, the carrier fold, custT), and nothing added where one deck stood alone and no
+model fitted. **142 of 151** now pass (98 exact; from 90 / 120). **Nine of the 14 return to the first tier**: Framed Text
+Picture, Opposing Ideas, Upward Arrow, Process List, Grouped List, Segmented Process, Staggered Process, Basic Venn,
+Linear Venn. Five stay: Radial Cycle (09), Text Cycle (08), Vertical Box List (03, 1.4 pt), Vertical Bullet List (04,
+05), Segmented Cycle (02 to 05).
+
+### 13.1 Rules
+
+- **A run's sizes an ancestor states shrink with its fit** (`AlgLinear.unreachedAlong`, `statedAbove`). Vertical Box
+  List list1-04: the row's margin (0.05 of the list's w) and text (0.7, at custScaleX 150 %) overflow the row (715 for
+  650) and Word shrinks both by the bisection's 3720/4096 (29.52, 619.85), the heights as they were; Grouped List
+  lProcess2-02: the inner list's one childNode at 141.443 % in the 260 the composite above states: 259.65 = 260 x
+  1.41443 x 723/1024. The engine's bisection reached only the run's own constraints (k = 0; list1-04 collapsed to 11 pt
+  rows). Only where an ancestor states the size from a length (not a font size: Vertical Box and Bullet Lists' heights
+  broke), the run states none, every child is so stated (Table Hierarchy's rows hold a measured sub-tree: the survey's
+  s82-3f0b728414-02 lost its tree without this) and the fit isn't the no-fit fallback (scale 0).
+- **A child's parts hand-scaled past it take the slot; the child keeps its size in it** (`AlgLinear.partsHandExtent`,
+  `Measure.partLo`). Process List lProcess1-03: the header at 150 % refits the run at 15.12 h for 13.12 (42.97 pt), the
+  first column's slot 257.81 with the 171.87 column centred in it (child at 43.12), the header 257.81 about its centre;
+  Grouped List lProcess2-03: the childNode three levels down at 150 %: aNodes 193.92 = 206.30 x 3850/4096, the first
+  slot 1.2 a, aNode 19.39 in; Segmented Process process4-05: parentTextArrow at 70 %: the run refitted larger (the
+  arrow 171.52 for 152.00, the slot 120.07). The parts' scales across the flow don't enter (U31).
+- **A hand-scaled thickness is held to the frame, not a nested run's band**: the header 257.81 wide in its 171.87
+  column (lProcess1-03), childNode 232.71 in its 155.14 list (lProcess2-03); Vertical Process's box is its frame, so
+  phase 4 §12.2's rule stands there.
+- **Moves held by the diagram's frame, a lone child moved by its own size, the neighbour slot a length**
+  (`moveByHandEdits`, `neighbourSlot`). list1-03 / -07: parentText custLinFactNeighborY -13.146 % / -30 % moves 11.31 /
+  20.9 pt up out of its row, the first row's to the frame's top (the engine held it in the row: no move);
+  lProcess2-05 / -06 / -02: the lone childNode by 0.3 of its own width (49.51) and height (78: 120 to 42), to the
+  frame's top at -100 %; Linear Venn venn3-05: the first circle 14.98 right = 0.3 x |-49.96|, its overlap a negative
+  sibTrans (the engine moved it left and held it at 0).
+- **A constraint reading a placed node reads its size before the hand scale** (`LayoutNode.laidOut`,
+  `Constraints.refreshFromPlaced`). lProcess1-04: the header at custScaleY 70 % leaves the other headers' w = 4 x
+  header h at 198.05 (the engine read the scaled 34.66: 138.72).
+- **A ring's drawing keeps its centre** (`AlgCycle.drawnBounds`, the move returned so the ring's connectors follow).
+  Radial Cycle radial6-05: the top node at 70 %, its top receding 15.90: everything 7.95 up (hub 138.25 to 130.30, the
+  arcs 49.34 to 41.39), the arcs' bottom (378.54) being the drawing's; radial6-02 (a bottom node 24 % wider, 12.77
+  further left and 4.83 lower): everything 6.38 right, nothing down; radial6-03 / -04 (the hub 180 %, the top node
+  150 % wide, inside the bounds): nothing; Text Cycle cycle1-03 (a node 150 % wide): 18.84 left and its arrows with it,
+  nothing up (centring in the box, §13.11's reading, took it 14.73 up); cycle1-04: nothing. The ring's circle bounds the
+  drawing where its connectors are curves (connRout curve / longCurve); Basic Radial's spokes and Basic Cycle's arrows
+  are straight and their symmetric scales move nothing (c1-05, c2-03 as they were).
+- **The frame never pulls a moved node back in** (`AlgComposite.handMove`). Opposing Ideas OpposingIdeas-02: the arrows
+  scaled 20.03 / 24.16 past the frame's sides, moved further out by custLinFactX -36 / 56 % and custLinFactNeighborX
+  -100 / 100 %: unmoved (custLinFactNeighborY -7.44 % on the second applies, 21.28 up). The engine clamped them in.
+- **A root composite centres what its hand-scaled children draw, a composite child by its content as far as its box;
+  a nested composite aligns in its slot** (`AlgComposite.align`, `contentBounds`, `LayoutNode.slot`). Upward Arrow
+  arrow2-04: the arrow at 70 % (60..340 of 400) beside arrowDiagram3 (the frame's size, horzAlign / vertAlign none, its
+  bullets and text 101..400): everything 30 up (the engine took arrowDiagram3's box, 0..400, and moved nothing); Titled
+  Matrix matrix1-04: tile4 at 150 % past the matrix composite and the frame: nothing moves (U26); Framed Text Picture
+  FramedTextPicture-03: the cell's Image stays at the cell's left while its ParentText reaches 23.76 past the cell, the
+  slot (below) being the cell's frame; Vertical Picture List vList4-04 (img 150 %, 20 left of its row): the row's parts
+  10 right, as HEAD had it, the row's box being the slot across.
+- **A snake cell's slot grows to its hand-scaled parts** (`AlgSnake.grownSlot`): FramedTextPicture-03, the first cell's
+  slot 304.5 for 280.74, the second item 23.74 further right and the row centred again (11.87 each way), the second
+  row as it was. Left-to-right rows from the top left; other grids keep theirs (U32).
+- **A folded text carrier's box follows the shape's hand scale** (`SmartArtLayout.withHandScaleOf`). Basic Venn
+  venn1-04: circ1 at 70 %, its txXfrm 176 x 75.60 for 176 x 108 and its centre 16.80 above the circle's for 24.00: the
+  text 23 for 33; Staggered Process vProcess5-05: the carrier's 0..120 to 18..102, 26 pt for 37; vProcess5-02
+  (ThreeNodes_3 at 40.2 x 36.5 %): 171.19 wide for 425.76, the carrier's right from the unedited connector's l (the
+  hand edits come after the layout). The carrier's own constraints don't read the shape; where they do, it followed
+  already (Basic Pyramid's levelTx, p1-02, which a first draft scaled twice).
+- **A shape whose node text is custom isn't fitted** (`SmartArtLayout.customSize`, `NodeText.customShape`,
+  `NodeText.UNFITTED_PT`). FramedTextPicture-02: the first item's node 13 pt custom with a child paragraph that isn't:
+  13, the bullet **36**, and the other two items fitted together at 30 (24 unedited, the first item having set the
+  group's minimum); vProcess5-03: "Node Four" 12 pt custom, its bullet 36 in a 553 x 120 box (29 unedited), the custom
+  shapes out of the group. The shape is custom by its first point with text (a transition the shape also presents
+  doesn't count; §13.28's rule needed every point custom); its custom paragraphs keep their runs' sizes, the others are
+  cached at 36 pt whatever their level: a constant from two decks, not a fit (neither box holds the bullet's text at 36;
+  U28).
+
+### 13.2 Not ported
+
+Radial Cycle radial6-09 and Text Cycle cycle1-08 (custRadScaleRad 120 % with custRadScaleInc 10 %): Word turns the node
+4.0 degrees at the scaled radius (Text Cycle: r 175.60 = 1.2 x 146.32, -26.0 for -30; Radial Cycle then holds the node
+at the frame's top, x 285.47 = 325 + 193 sin 4.0 - 53), where §13.11's half-step (c1-09 / -10, c2-06 re-read: 12.0
+degrees for 20 %, c1-09 held at the frame's bottom) gives 6; a six-position ring's step gives 3; no model gives both
+(U25). Segmented Cycle cycle8-02 to -05: the arrowWedge scaled about its centre (566.40 wide), moved by its own size
+unheld (y -108.08), and at custScaleY 70 % cached as a leftCircularArrow 264.32 tall (U27); its box is the arc's (§10.5),
+not childBoxes', and -03 keeps the layout off the first tier regardless. Vertical Box List list1-03: the boxes right,
+the childText 82.59 for 81.15 in the rows with 12 pt text (a tenth of a line; 100.45 for 100.37 at 30 pt): 1.4 pt (U29).
+Vertical Bullet List vList2-04 / -05: the font search; Word fails every size for a parentText scaled 150 % across the
+frame (5 pt, the floor) and takes 35 for one at 70 % tall, the grown unscaled box (94.80, shared by the equ group)
+holding its text at 0.7 (66.36); the engine's 46 (the width held to the box) and 5 (U30).
+
+### 13.3 Tests
+
+`SmartArtHandEditsTest` (15, new): one a rule, on layouts of the measured layouts' shape with the round's numbers
+(3720/4096 and 3850/4096 on the grid, 259.65, 42.97, 7.95 up, 30 up, 36 pt...); 14 fail on f02f35d18's engine (the guard
+that Titled Matrix moves nothing passes there too). 13 mutants, one a rule (the shrink dropped; the parts' extent
+dropped; the move held to the run; the slot signed and none for a lone child; the scaled box read back; the ring
+centred in the box again; the frame pulling a node back; a composite child by its box; the carrier unscaled; custom by
+every point; the thickness held to the band; the snake's slot; the slot's alignment): each killed by one to three
+tests. Module tests: 339, 0 failures; SmartArtFoTest and SmartArtHtmlTest 24.
+
+### 13.4 The gate and the list
+
+Eighteen sets (§12's seventeen and `edit`) against HEAD's (wr1/cyc/g3, wr1/ed/h0): `edit` 90 exact / 120 within 1 pt of
+151 to **98 / 142**, 30 better, none worse; `gallery` 104 / 140 of 229 unchanged in count, 4 closer (Lined List to
+0.07 pt, Pyramid List x3 exact, Architecture Layout and Table Hierarchy still off), Detailed Process off either way
+with its worst shape 116 to 124 pt (its second roundRect now in the frame, its sizes as they were); `survey` 70 / 97 to
+**75 / 100** (13 closer: Grouped List s82-229c3afb72-01 and Vertical Box List s82-2f93d59dc6-01 exact, three Vertical
+Block Lists, a Radial Cycle, a Chevron List, a Pyramid List...), three off either way moving a few pt on layouts
+hundreds of pt off (hProcess3 523 to 528, hProcess4 463 to 471 and 162 to 172, their text sizes closer). The fifteen
+other sets unchanged to the EMU (st3's c1-05, c2-03 and p1-02 moved in a first draft and were brought back: the ring's
+circle only with curved connectors, the carrier scaled only where it didn't follow).
+
+`allowed_layouts.py` over the seventeen criterion sets with the edits table: the first tier **80 to 89** (the nine
+above), the second **17 to 8** (Radial Cycle, Text Cycle, Segmented Cycle, Vertical Box List, Vertical Bullet List, and
+§9's Basic Process, Vertical Process, Basic Cycle). The survey's hand-edited diagrams on the nine, drawn as lists since
+§12.2, are laid out again.
+
+### 13.5 Open
+
+| | Case | Rule followed | From | How to measure |
+|---|---|---|---|---|
+| U25 | custRadScaleInc with custRadScaleRad on a ring with spacers (13.2) | half the step (6 degrees; Word 4.0) | radial6-09, cycle1-08 | Inc alone and Rad alone on Radial Cycle and Text Cycle at 3, 4, 5 nodes |
+| U26 | A composite child's content past its box, in a root composite's centring (13.1) | counts as far as the box | arrow2-04 (inside), matrix1-04 (past) | a child whose content is inside its box on one side and past it on the other |
+| U27 | Segmented Cycle's arrowWedge hand edits (13.2) | none (the arc's box) | cycle8-02 to -05 | the leftCircularArrow swap at other custScaleY; the unheld move's bound |
+| U28 | A custom shape's non-custom paragraphs (13.1) | 36 pt | FramedTextPicture-02, vProcess5-03 | a node paragraph that isn't custom beside a custom one; other box sizes |
+| U29 | Vertical Box List's childText growth at 12 pt beside hand edits (13.2) | the engine's | list1-03 | the same column with custT 12 and no edit |
+| U30 | The font search against a hand-scaled text box (13.2) | the width held to the box; the search as it is | vList2-04, -05 | the shrunk box's text at each size; a text scaled past the frame |
+| U31 | A hand-scaled part's extent across the run's flow (13.1) | the band unchanged | none | a composite's part scaled across in a lin that chases its thickness |
+| U32 | A snake cell's parts scaled in a reversed or right-to-left grid (13.1) | the grid as it is | none | Basic Bending Process with a cell's part at 150 % |

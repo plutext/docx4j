@@ -114,18 +114,41 @@ final class NodeText {
 	 * {@code font} to the whole point below.
 	 */
 	int sizeAt(double font) {
-		Integer own = null;
-		for (Paragraph p : paragraphs) {
-			if (!p.custom) {
-				return (int) Math.floor(font + 1e-9);
-			}
-			for (CTRegularTextRun r : p.runs) {
-				if (own == null && r.getRPr() != null && r.getRPr().getSz() != null) {
-					own = (int) Math.round(r.getRPr().getSz() / 100.0);
-				}
+		Integer own = customShape() ? ownSize(paragraphs.get(0)) : null;
+		return own != null ? own : (int) Math.floor(font + 1e-9);
+	}
+
+	/**
+	 * Whether the shape's text is custom: its first paragraph (its node's own) is custom text (custT). Word then fits
+	 * none of the shape's text and leaves it out of its size group: its custom paragraphs keep their runs' sizes and
+	 * the others are cached at {@link #UNFITTED_PT} (Word's round cr082-edit: Framed Text Picture
+	 * FramedTextPicture-02, the first item's node at 13 pt custom, its child bullet 36, the other two items fitted
+	 * together at 30 for the 24 all three take unedited; Staggered Process vProcess5-03, "Node Four" 12 pt custom, its
+	 * child bullet 36 in a 553 x 120 box, for 29 unedited). A body whose first paragraph isn't custom is fitted whole.
+	 */
+	boolean customShape() {
+		return !paragraphs.isEmpty() && paragraphs.get(0).custom;
+	}
+
+	/**
+	 * The size a custom shape's paragraphs that aren't custom are cached at: 36 pt in both measured cases, a bullet
+	 * paragraph each, under a custom node paragraph of 12 and 13 pt, in boxes of 153 x 95 and 553 x 120 pt (not a fit:
+	 * neither box holds the bullet's text at 36). Two decks; a non-custom paragraph of the node's own level beside a
+	 * custom one is unmeasured (phase 8 findings, section 13).
+	 */
+	static final int UNFITTED_PT = 36;
+
+	/** A custom paragraph's own size: its first run's sz (points, rounded), or null. */
+	static Integer ownSize(Paragraph p) {
+		if (!p.custom) {
+			return null;
+		}
+		for (CTRegularTextRun r : p.runs) {
+			if (r.getRPr() != null && r.getRPr().getSz() != null) {
+				return (int) Math.round(r.getRPr().getSz() / 100.0);
 			}
 		}
-		return own != null ? own : (int) Math.floor(font + 1e-9);
+		return null;
 	}
 
 	boolean isBullet(Paragraph p) {

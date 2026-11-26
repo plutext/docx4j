@@ -236,6 +236,12 @@ final class AlgSnake {
 			log.debug(String.format("snake %s dims=%dx%d cell=%.4fx%.4f gaps=%.4f/%.4f scale=%.6f%s", node.name,
 					dims[0], dims[1], m.cellW, m.cellH, m.along, m.across, scale, ruled != null ? " ruled" : ""));
 		}
+		// a cell's parts hand-scaled past it: its slot along the line grows to their extent (partsHandExtent)
+		double[][] parts = new double[n][];
+		boolean plain = !reverseAlternate && !fromRight && !fromBottom;
+		for (int i = 0; plain && i < n; i++) {
+			parts[i] = AlgLinear.partsHandExtent(cells.get(i), cw, ch, row);
+		}
 		for (int i = 0; i < n; i++) {
 			LayoutNode cell = cells.get(i);
 			int line = i / lineLen;
@@ -257,6 +263,20 @@ final class AlgSnake {
 			double gapX = row ? along : across;
 			double gapY = row ? across : along;
 			cell.box = new Box(x0 + col * (cw + gapX), y0 + rowIdx * (ch + gapY), cw, ch);
+			double[] slot = grownSlot(parts, line, lineLen, n, pos, row ? cw : ch, node.alg.param(row ? "horzAlign" : "vertAlign"), row);
+			cell.slot = null;
+			if (slot != null) {
+				if (row) {
+					cell.box.x += slot[0];
+				} else {
+					cell.box.y += slot[0];
+				}
+				if ("composite".equals(cell.algType())) {
+					// the cell aligns its parts in its slot (AlgComposite.align): Framed Text Picture's Image stays at the
+					// cell's left, the slot having grown to the right
+					cell.slot = row ? new Box(cell.box.x + slot[1], cell.box.y, slot[2], ch) : new Box(cell.box.x, cell.box.y + slot[1], cw, slot[2]);
+				}
+			}
 			for (LayoutNode d : cell.flatten()) {
 				d.hierScale = scale;
 			}
@@ -264,6 +284,39 @@ final class AlgSnake {
 		for (LayoutNode s : spacers) {
 			s.box = new Box(box.x, box.y, 0, 0);
 		}
+	}
+
+	/**
+	 * How far along its line a cell moves where a cell of the line holds hand-scaled parts reaching past it (Framed Text
+	 * Picture, Word's round cr082-edit FramedTextPicture-03: the first item's ParentText at custScaleX 150 % reaches
+	 * 23.76 pt past its cell; the second item of the row 23.74 further right, the row centred again so both items' cells
+	 * move 11.87 outward, the second row as it was): the line's slots are each cell's size or its parts' extent, the
+	 * cell at its slot's start less where its parts begin before it; the line placed by the snake's alignment (ctr
+	 * unless l or r). Null where no cell of the line has such parts (the grid as it is). Measured on a left-to-right
+	 * row from the top left; a reversed or right-to-left grid keeps its grid.
+	 */
+	private static double[] grownSlot(double[][] parts, int line, int lineLen, int n, int pos, double cellAlong, String align, boolean row) {
+		int from = line * lineLen, to = Math.min(n, from + lineLen);
+		boolean any = false;
+		for (int j = from; j < to; j++) {
+			any |= parts[j] != null;
+		}
+		if (!any) {
+			return null;
+		}
+		double growth = 0, before = 0;
+		for (int j = from; j < to; j++) {
+			double slot = parts[j] == null ? cellAlong : Math.max(cellAlong, parts[j][1] - parts[j][0]);
+			growth += slot - cellAlong;
+			if (j - from < pos) {
+				before += slot - cellAlong;
+			}
+		}
+		double lo = parts[from + pos] == null ? 0 : Math.min(0, parts[from + pos][0]);
+		double own = parts[from + pos] == null ? cellAlong : Math.max(cellAlong, parts[from + pos][1] - parts[from + pos][0]);
+		double lineShift = AlgComposite.alignStart(-growth, align == null ? "ctr" : align, row ? "l" : "t", row ? "r" : "b");
+		// {the cell's move, its slot's start from the cell, the slot's length}
+		return new double[] { lineShift + before - lo, lo, own };
 	}
 
 	// ---- hand-scaled cells (Word's round cr082-step3, s1)

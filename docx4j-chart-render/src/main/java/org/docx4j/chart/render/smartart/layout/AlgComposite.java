@@ -222,6 +222,7 @@ final class AlgComposite {
 		}
 		Box b = child.box;
 		double w = b.w * sx, h = b.h * sy;
+		child.laidOut = b;
 		child.box = new Box(b.x + (b.w - w) / 2, b.y + (b.h - h) / 2, w, h);
 	}
 
@@ -284,8 +285,12 @@ final class AlgComposite {
 		Box b = node.box;
 		double w = b.w / AlgLinear.custScale(node, true);
 		double h = b.h / AlgLinear.custScale(node, false);
-		double x = Math.max(frame.x, Math.min(b.x + fx * w, frame.x + frame.w - b.w));
-		double y = Math.max(frame.y, Math.min(b.y + fy * h, frame.y + frame.h - b.h));
+		// the frame holds the move, never pulls the node back in: one already past the frame's edge (hand-scaled out of
+		// it) moved further out stays where it is (Opposing Ideas' arrows at 146 and 163 % with custLinFactX -36 and 56 %
+		// and custLinFactNeighborX -100 and 100 %: 20.03 and 24.16 pt past the frame's sides, unmoved; Word's round
+		// cr082-edit, OpposingIdeas-02)
+		double x = Math.max(Math.min(frame.x, b.x), Math.min(b.x + fx * w, Math.max(frame.x + frame.w - b.w, b.x)));
+		double y = Math.max(Math.min(frame.y, b.y), Math.min(b.y + fy * h, Math.max(frame.y + frame.h - b.h, b.y)));
 		return new double[] { x - b.x, y - b.y };
 	}
 
@@ -312,6 +317,31 @@ final class AlgComposite {
 			return free;
 		}
 		return free / 2;
+	}
+
+	/** The bounds of a composite's children laid out in its box (their values kept), or null for none. */
+	private static Box contentBounds(LayoutNode comp) {
+		java.util.List<LayoutNode> nodes = comp.flatten();
+		java.util.List<Map<String, Double>> saved = new java.util.ArrayList<>();
+		for (LayoutNode n : nodes) {
+			saved.add(new java.util.HashMap<>(n.values));
+		}
+		Box box = comp.box;
+		Box frame = frame(comp, box);
+		LayoutDriver.evaluateWithReference(comp, frame.w, frame.h);
+		childBoxes(comp, frame);
+		java.util.List<Box> boxes = new java.util.ArrayList<>();
+		for (LayoutNode c : comp.children) {
+			if (c.box != null && c.box.w > 0 && c.box.h > 0) {
+				boxes.add(c.box);
+			}
+		}
+		for (int i = 0; i < nodes.size(); i++) {
+			nodes.get(i).values.clear();
+			nodes.get(i).values.putAll(saved.get(i));
+		}
+		comp.box = box;
+		return boxes.isEmpty() ? null : HierShape.boundsOf(boxes);
 	}
 
 	/** The whole node, or with an ar parameter the largest box of that aspect that fits, aligned. */
@@ -390,20 +420,48 @@ final class AlgComposite {
 		}
 	}
 
-	/** The children's bounding box aligned in the frame (centred unless none). */
+	/**
+	 * The children's bounding box aligned in the frame (centred unless none). Where a descendant is hand-scaled, a
+	 * composite child counts by what its own children take, laid out in its box, not by its box: Upward Arrow's arrow at
+	 * custScaleY 70 % (60..340 of 400) beside arrowDiagram3, a composite the whole frame high whose bullets and text
+	 * reach 101..400: Word centres 60..400, everything 30 pt up (round cr082-edit, arrow2-04); the content only as far
+	 * as the child's box (Titled Matrix, matrix1-04: a tile scaled past the matrix's box moves nothing). Unedited, a
+	 * composite child's box stands (a lin's always: Numbered Dots' hidden text would drag its dots). Two layouts
+	 * measured; the rule between them is an inference (phase 8 findings, section 13).
+	 */
 	private static void align(LayoutNode node, Box frame) {
 		double left = Double.POSITIVE_INFINITY, top = Double.POSITIVE_INFINITY;
 		double right = Double.NEGATIVE_INFINITY, bottom = Double.NEGATIVE_INFINITY;
 		boolean any = false;
+		boolean root = node.parent == null;
+		boolean edited = root && AlgLinear.handScaledPart(node);
+		if (node.slot != null) {
+			// in the slot its parts' scaled extent takes, where the run or snake holding it gave one: Framed Text Picture's
+			// cell, its ParentText at custScaleX 150 % reaching 23.76 pt past the cell: the Image stays at the cell's left
+			// (round cr082-edit, FramedTextPicture-03); Vertical Picture List's comp, its img at 150 % reaching 20 pt left
+			// of the row, which is its slot: the parts 10 pt right (vList4-04)
+			frame = node.slot;
+		}
 		for (LayoutNode c : node.children) {
 			if (c.box == null) {
 				continue;
 			}
+			Box b = c.box;
+			if (edited && "composite".equals(c.algType()) && !c.children.isEmpty()) {
+				// its content, as far as its box: Titled Matrix's tile4 at custScaleX 150 % reaches 81.25 pt past its
+				// matrix composite's box and the frame, and nothing moves (round cr082-edit, matrix1-04)
+				Box content = contentBounds(c);
+				if (content != null) {
+					double x0 = Math.max(b.x, content.x), y0 = Math.max(b.y, content.y);
+					double x1 = Math.min(b.x + b.w, content.x + content.w), y1 = Math.min(b.y + b.h, content.y + content.h);
+					b = x1 > x0 && y1 > y0 ? new Box(x0, y0, x1 - x0, y1 - y0) : b;
+				}
+			}
 			any = true;
-			left = Math.min(left, c.box.x);
-			top = Math.min(top, c.box.y);
-			right = Math.max(right, c.box.x + c.box.w);
-			bottom = Math.max(bottom, c.box.y + c.box.h);
+			left = Math.min(left, b.x);
+			top = Math.min(top, b.y);
+			right = Math.max(right, b.x + b.w);
+			bottom = Math.max(bottom, b.y + b.h);
 		}
 		if (!any) {
 			return;

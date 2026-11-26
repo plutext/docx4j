@@ -36,6 +36,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.docx4j.chart.render.smartart.layout.LayoutDefinition.Constraint;
+import org.docx4j.chart.render.smartart.layout.LayoutNode.Box;
 import org.docx4j.chart.render.smartart.layout.LayoutNode.Deferred;
 import org.docx4j.chart.render.smartart.layout.LayoutNode.EqualityGroup;
 
@@ -205,7 +206,9 @@ final class Constraints {
 				if (!laid && !changed) {
 					continue;
 				}
-				Double base = laid ? Double.valueOf("w".equals(c.refType) ? ref.box.w : ref.box.h) : valueOf(ref, c.refType);
+				// a placed node's size as the layout made it, before its hand scale (LayoutNode.laidOut)
+			Box placed = ref.laidOut != null ? ref.laidOut : ref.box;
+			Double base = laid ? Double.valueOf("w".equals(c.refType) ? placed.w : placed.h) : valueOf(ref, c.refType);
 				if (base == null) {
 					continue;
 				}

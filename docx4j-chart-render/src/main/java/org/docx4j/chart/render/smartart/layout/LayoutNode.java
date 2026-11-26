@@ -152,6 +152,14 @@ final class LayoutNode {
 	 * keeps being the size its constraints state, which its parts are sized from; else null.
 	 */
 	Box slot;
+
+	/**
+	 * The box the layout gave the node before its hand scale (custScaleX / Y), set only where one applies; a
+	 * constraint reading a placed node's size reads this (Constraints.refreshFromPlaced): Process List's header at
+	 * custScaleY 70 % leaves the other columns' header w = 4 x header h at 198.05 (Word's round cr082-edit,
+	 * lProcess1-04), where the scaled 34.66 would give 138.72.
+	 */
+	Box laidOut;
 	/**
 	 * The scale a hierarchy (or a radial cycle) above this node was fitted to its frame by, which
 	 * a length the layout states scales by (a straight line's h); 1 outside one.

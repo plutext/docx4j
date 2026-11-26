@@ -306,10 +306,10 @@ final class AlgCycle {
 			}
 		}
 		placeCentred(hub, offsetX, offsetY, hubW * item, hubH * item);
-		handEdits(node, box, hub, groups, offsetX, offsetY, r * scale, step);
-		node.ring = new double[] { offsetX, offsetY, r * scale };
+		double[] moved = handEdits(node, box, hub, groups, offsetX, offsetY, r * scale, step);
+		node.ring = new double[] { offsetX + moved[0], offsetY + moved[1], r * scale };
 		node.values.put("diam", 2 * r * scale);
-		placeTransitions(node, offsetX, offsetY, itemW * item, itemH * item);
+		placeTransitions(node, offsetX + moved[0], offsetY + moved[1], itemW * item, itemH * item);
 	}
 
 	static void arrange(LayoutNode node) {
@@ -437,10 +437,10 @@ final class AlgCycle {
 			double hubSize = Math.max(1, naturalHub * scale * 2);
 			placeCentred(hub, hubCx, hubCy, hubSize, hubSize);
 		}
-		handEdits(node, box, hub, groups, -minX * scale + offsetX, -minY * scale + offsetY, r0 * scale, step);
-		node.ring = new double[] { -minX * scale + offsetX, -minY * scale + offsetY, r0 * scale };
+		double[] moved = handEdits(node, box, hub, groups, -minX * scale + offsetX, -minY * scale + offsetY, r0 * scale, step);
+		node.ring = new double[] { -minX * scale + offsetX + moved[0], -minY * scale + offsetY + moved[1], r0 * scale };
 		node.values.put("diam", 2 * r0 * scale);
-		placeTransitions(node, cx0, cy0, itemW, itemH);
+		placeTransitions(node, cx0 + moved[0], cy0 + moved[1], itemW, itemH);
 	}
 
 	/**
@@ -543,10 +543,11 @@ final class AlgCycle {
 				rotate(slots.get(i), stAng + i * step);
 			}
 		}
-		handEdits(node, box, null, groups, cx, cy, r0 * scale, step * count / groups.size());
-		node.ring = new double[] { cx, cy, r0 * scale };
+		double[] moved = handEdits(node, box, null, groups, cx, cy, r0 * scale, step * count / groups.size());
+		node.ring = new double[] { cx + moved[0], cy + moved[1], r0 * scale };
 		node.values.put("diam", 2 * r0 * scale);
-		placeTransitions(node, cx, cy, w[firstContent < 0 ? 0 : firstContent] * itemScale, h[firstContent < 0 ? 0 : firstContent] * itemScale);
+		placeTransitions(node, cx + moved[0], cy + moved[1], w[firstContent < 0 ? 0 : firstContent] * itemScale,
+				h[firstContent < 0 ? 0 : firstContent] * itemScale);
 		return true;
 	}
 
@@ -630,35 +631,77 @@ final class AlgCycle {
 	 * held inside the box, nothing else moving. The hub's custLinFactX / Y and
 	 * custLinFactNeighborX / Y alike move it by that fraction of the ring's diameter as laid out,
 	 * held inside the box (Basic Radial, round cr082-radial, r4: 10, 30, 50, -30 % of 2r; the same
-	 * with the spokes' radius or the hub's width edited); a ring item's own moves are ignored.
+	 * with the spokes' radius or the hub's width edited); a ring item's own moves are ignored. Returns how far the
+	 * drawing moved to keep its centre ({@link #drawnBounds}): the ring's connectors follow (Text Cycle's
+	 * circularArrows 18.84 pt left with their nodes, round cr082-edit cycle1-03).
 	 */
-	private static void handEdits(LayoutNode node, Box box, List<LayoutNode> hub, List<List<LayoutNode>> groups,
+	/**
+	 * The bounds {x0, y0, x1, y1} of what the ring draws: its items and hub, and the circle of the ring itself, which its
+	 * connectors draw along (Radial Cycle's blockArcs, Text Cycle's circularArrows: boxes round the ring, below the
+	 * nodes' bottoms). After an item's hand scale the drawing keeps the centre these bounds had, not the box's (Word's
+	 * round cr082-edit: Radial Cycle radial6-05, the top node at custScaleY 70 %: everything 7.95 pt up, half of the
+	 * 15.90 the top receded, where centring in the box would move it 2.7 down; radial6-02, a bottom node 24 % wider
+	 * reaching 12.77 further left and 4.83 lower: everything 6.38 right and nothing down, the arcs' bottom being the
+	 * drawing's; radial6-03 and -04, the hub or a node grown inside the bounds: nothing moves; Text Cycle cycle1-03, the
+	 * top-right node 50 % wider: 18.84 left, nothing up, where the box's centre would take it 14.73 up; cycle1-04 the
+	 * same node 70 % tall: nothing moves). Basic Radial's and Basic Cycle's drawings (round cr082-step3) are centred in
+	 * the box to begin with, so this is the rule they were read as.
+	 */
+	private static double[] drawnBounds(LayoutNode node, List<List<LayoutNode>> all, double cx, double cy, double radius) {
+		double x0 = Double.POSITIVE_INFINITY, y0 = Double.POSITIVE_INFINITY, x1 = Double.NEGATIVE_INFINITY, y1 = Double.NEGATIVE_INFINITY;
+		if (drawsRing(node)) {
+			x0 = cx - radius;
+			y0 = cy - radius;
+			x1 = cx + radius;
+			y1 = cy + radius;
+		}
+		for (List<LayoutNode> group : all) {
+			for (LayoutNode item : group) {
+				Box b = item.box;
+				x0 = Math.min(x0, b.x);
+				y0 = Math.min(y0, b.y);
+				x1 = Math.max(x1, b.x + b.w);
+				y1 = Math.max(y1, b.y + b.h);
+			}
+		}
+		return new double[] { x0, y0, x1, y1 };
+	}
+
+	/**
+	 * Whether the ring's connectors draw along its circle (connRout curve or longCurve: Radial Cycle's blockArcs, Text
+	 * Cycle's circularArrows), so that the circle bounds the drawing; Basic Radial's straight spokes and Basic Cycle's
+	 * arrows don't (round cr082-step3 c1-05, every spoke 120 %, and c2-03: nothing else moves).
+	 */
+	private static boolean drawsRing(LayoutNode node) {
+		for (LayoutNode n : node.flatten()) {
+			String rout = n.alg == null ? null : n.alg.param("connRout");
+			if ("conn".equals(n.algType()) && ("curve".equals(rout) || "longCurve".equals(rout))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static double[] handEdits(LayoutNode node, Box box, List<LayoutNode> hub, List<List<LayoutNode>> groups,
 			double cx, double cy, double radius, double step) {
+		double movedX = 0, movedY = 0;
 		List<List<LayoutNode>> all = new ArrayList<>(groups);
 		if (hub != null) {
 			all.add(hub);
 		}
 		boolean scaled = false;
+		double[] before = drawnBounds(node, all, cx, cy, radius);
 		for (List<LayoutNode> group : all) {
 			for (LayoutNode item : group) {
-				Box before = item.box;
+				Box was = item.box;
 				AlgComposite.handScale(item);
-				scaled |= item.box != before;
+				scaled |= item.box != was;
 			}
 		}
 		if (scaled) {
-			double x0 = Double.POSITIVE_INFINITY, y0 = Double.POSITIVE_INFINITY;
-			double x1 = Double.NEGATIVE_INFINITY, y1 = Double.NEGATIVE_INFINITY;
-			for (List<LayoutNode> group : all) {
-				for (LayoutNode item : group) {
-					Box b = item.box;
-					x0 = Math.min(x0, b.x);
-					y0 = Math.min(y0, b.y);
-					x1 = Math.max(x1, b.x + b.w);
-					y1 = Math.max(y1, b.y + b.h);
-				}
-			}
-			double dx = box.x + (box.w - (x1 - x0)) / 2 - x0, dy = box.y + (box.h - (y1 - y0)) / 2 - y0;
+			// the drawing keeps its centre: moved by half the change of its extent on each axis (keptCentre)
+			double[] after = drawnBounds(node, all, cx, cy, radius);
+			double dx = (before[0] + before[2] - after[0] - after[2]) / 2, dy = (before[1] + before[3] - after[1] - after[3]) / 2;
 			for (List<LayoutNode> group : all) {
 				for (LayoutNode item : group) {
 					item.box = new Box(item.box.x + dx, item.box.y + dy, item.box.w, item.box.h);
@@ -666,6 +709,8 @@ final class AlgCycle {
 			}
 			cx += dx;
 			cy += dy;
+			movedX = dx;
+			movedY = dy;
 		}
 		org.docx4j.dml.diagram.CTElemPropSet hubPr = hub == null ? null : prSet(hub.get(0));
 		if (hubPr != null) {
@@ -699,5 +744,6 @@ final class AlgCycle {
 				item.box = new Box(x, y, b.w, b.h);
 			}
 		}
+		return new double[] { movedX, movedY };
 	}
 }

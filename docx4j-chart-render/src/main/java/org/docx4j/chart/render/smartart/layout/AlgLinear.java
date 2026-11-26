@@ -95,17 +95,158 @@ final class AlgLinear {
 		final double spacing;
 		/** A nested run's stated size, where sizes holds its content's extent; else null. */
 		final List<double[]> stated;
+		/** Each child's size before its own hand scale (the layout's). */
+		final List<double[]> raw;
+		/**
+		 * Where a child's parts, not the child, are hand-scaled ({@link #partsHandExtent}): the start of their scaled
+		 * extent along the flow from the child's own start (negative where they reach before it); else null.
+		 */
+		final List<Double> partLo;
 
-		Measure(List<double[]> sizes, double total, double cross, double spacing, List<double[]> stated) {
+		Measure(List<double[]> sizes, double total, double cross, double spacing, List<double[]> stated, List<double[]> raw,
+				List<Double> partLo) {
 			this.sizes = sizes;
 			this.total = total;
 			this.cross = cross;
 			this.spacing = spacing;
 			this.stated = stated;
+			this.raw = raw;
+			this.partLo = partLo;
 		}
 	}
 
 	private static Measure measure(LayoutNode node, Box box, boolean horizontal, double scale, boolean uniform) {
+		return measure(node, box, horizontal, scale, uniform, null);
+	}
+
+	/**
+	 * Word's rounds cr082-edit (Vertical Box List list1-04, a row's parentText at custScaleX 150 %: the row's margin and
+	 * text both 3720/4096 of their stated widths, 29.52 and 619.85 pt, the heights as they were; Grouped List
+	 * lProcess2-02, the inner list's childNode at custScaleY 141.443 %: 259.65 pt = 260 x 1.41443 x 723/1024): a child's
+	 * size along the flow that this node's reference doesn't reach (an ancestor's constraint states it: {@code des}
+	 * parentLeftMargin and parentText 0.05 and 0.7 of the list's w; compChildNode's childNode h) shrinks with the
+	 * bisection's scale as one the reference sizes does. Along the flow only: the row's heights stayed. Not measured: a
+	 * literal size (val) in a run that overflows.
+	 */
+	private static double unreachedAlong(double along, double fullAlong, double scale) {
+		return Double.isFinite(along) && Math.abs(along - fullAlong) < 1e-9 ? along * scale : along;
+	}
+
+	/**
+	 * Whether an ancestor of the run (not the run itself) states the child's size of that type from a length (refType w
+	 * or h), the run stating none: the sizes {@link #unreachedAlong} shrinks. Not one from a font size (Vertical Box
+	 * List's heights from primFontSz, Vertical Bullet List's: both exact unedited and refitted by their font search), nor
+	 * one the run's own constraints state from its other axis (Process List's header h = the list's h, fitted on both
+	 * axes at once). Applied only where every child of the run is stated so (Table Hierarchy's columns, whose rows hold
+	 * a measured sub-tree beside stated heights, keep their fit: the survey's s82-3f0b728414-02).
+	 */
+	private static boolean statedAbove(LayoutNode node, LayoutNode child, String type) {
+		for (LayoutDefinition.Constraint c : node.constraints) {
+			if (type.equals(c.type) && child.name != null && child.name.equals(c.forName)) {
+				return false;
+			}
+		}
+		for (LayoutNode a = node.parent; a != null; a = a.parent) {
+			for (LayoutDefinition.Constraint c : a.constraints) {
+				if (type.equals(c.type) && child.name != null && child.name.equals(c.forName) && !"self".equals(c.rel)
+						&& ("w".equals(c.refType) || "h".equals(c.refType))) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The extent along an axis of a composite's or a nested run's hand-scaled parts, laid out in a w x h box, as {lo, hi}
+	 * from the box's start along that axis (lo negative where a part reaches before it); null where no part is
+	 * hand-scaled, or the child is a leaf. Word's round cr082-edit: Process List lProcess1-03 (vertFlow's header at
+	 * custScaleX 150 %: the run refitted at 15.12 h for 13.12, 42.97 pt, the first column's slot 257.81 wide and the
+	 * column itself 171.87 wide centred in it, its header scaled about its centre to 257.81), Grouped List lProcess2-03
+	 * (compNode's childNode at 150 %: the aNodes 193.92 = 206.30 x 3850/4096, the first slot 232.71 = 1.2 x 193.92 with
+	 * aNode 19.39 in from its start), Segmented Process process4-05 (arrowAndChildren's parentTextArrow at custScaleY
+	 * 70 %: the run refitted larger, the arrow 171.52 for 152.00, the slot 120.07). The parts' scales across the flow
+	 * don't enter (not measured).
+	 */
+	static double[] partsHandExtent(LayoutNode child, double w, double h, boolean horizontal) {
+		boolean comp = "composite".equals(child.algType()), lin = "lin".equals(child.algType());
+		if (!(comp || lin) || child.children.isEmpty() || !(w > 0) || !(h > 0) || Double.isInfinite(w) || Double.isInfinite(h)
+				|| !handScaledPart(child)) {
+			return null;
+		}
+		List<LayoutNode> nodes = child.flatten();
+		List<Map<String, Double>> saved = new ArrayList<>();
+		List<double[]> selfRefs = new ArrayList<>();
+		for (LayoutNode n : nodes) {
+			saved.add(new HashMap<>(n.values));
+			selfRefs.add(n.selfRef);
+		}
+		Box keep = child.box, keepSlot = child.slot;
+		double lo = Double.POSITIVE_INFINITY, hi = Double.NEGATIVE_INFINITY;
+		try {
+			child.box = new Box(0, 0, w, h);
+			child.slot = null;
+			LayoutDriver.evaluateWithReference(child, w, h);
+			if (comp) {
+				AlgComposite.childBoxes(child, child.box);
+				for (LayoutNode c : child.children) {
+					if (c.box != null && c.box.w > 0 && c.box.h > 0) {
+						double[] e = partExtent(c, horizontal);
+						lo = Math.min(lo, e[0]);
+						hi = Math.max(hi, e[1]);
+					}
+				}
+			} else {
+				arrange(child);
+				boolean same = flowsHorizontally(child) == horizontal;
+				for (LayoutNode c : child.children) {
+					if (c.box == null || !(c.box.w > 0) || !(c.box.h > 0)) {
+						continue;
+					}
+					if (same) {
+						double[] e = partExtent(c, horizontal);
+						lo = Math.min(lo, e[0]);
+						hi = Math.max(hi, e[1]);
+					} else {
+						// across its own flow a part is held to the run's band; its scaled thickness about its centre
+						double centre = horizontal ? c.box.x + c.box.w / 2 : c.box.y + c.box.h / 2;
+						double thick = c.linCross != null ? c.linCross : horizontal ? c.box.w : c.box.h;
+						lo = Math.min(lo, centre - thick / 2);
+						hi = Math.max(hi, centre + thick / 2);
+					}
+				}
+			}
+		} finally {
+			for (int i = 0; i < nodes.size(); i++) {
+				nodes.get(i).values.clear();
+				nodes.get(i).values.putAll(saved.get(i));
+				nodes.get(i).selfRef = selfRefs.get(i);
+			}
+			child.box = keep;
+			child.slot = keepSlot;
+		}
+		return hi > lo ? new double[] { lo, hi } : null;
+	}
+
+	/** A laid-out part's extent along the axis: its box's, or, holding hand-scaled parts of its own, theirs (Grouped
+	 * List's childNode three levels down its compNode). */
+	private static double[] partExtent(LayoutNode c, boolean horizontal) {
+		double start = horizontal ? c.box.x : c.box.y, len = horizontal ? c.box.w : c.box.h;
+		double[] inner = partsHandExtent(c, c.box.w, c.box.h, horizontal);
+		return inner == null ? new double[] { start, start + len } : new double[] { start + inner[0], start + inner[1] };
+	}
+
+	/** Whether a descendant of the node (not the node) carries a custScaleX / Y. */
+	static boolean handScaledPart(LayoutNode node) {
+		for (LayoutNode n : node.flatten()) {
+			if (n != node && (custScale(n, true) != 1 || custScale(n, false) != 1)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static Measure measure(LayoutNode node, Box box, boolean horizontal, double scale, boolean uniform, Measure full) {
 		// a run holding a hierarchy: sized from above, not by this node's reference; the run's natural
 		// sizes are scaled whole (Labeled Hierarchy's tree, round cr082-step3, l1)
 		boolean whole = holdsHierarchy(node);
@@ -115,7 +256,14 @@ final class AlgLinear {
 		List<double[]> sizes = new ArrayList<>();
 		List<double[]> scaled = new ArrayList<>();
 		List<double[]> stated = new ArrayList<>();
+		List<Double> partLo = new ArrayList<>();
+		// the sizes an ancestor states shrink with the fit only in a run whose every child is stated so (statedAbove)
+		boolean allStated = full != null && !whole && scale > 0 && scale < 1 - 1e-12;
 		for (LayoutNode child : node.children) {
+			allStated &= statedAbove(node, child, horizontal ? "w" : "h");
+		}
+		for (int i = 0; i < node.children.size(); i++) {
+			LayoutNode child = node.children.get(i);
 			double[] preferred = LayoutDriver.preferredSize(child, horizontal ? 0 : refW, horizontal ? refH : 0);
 			double[] size = bounded(child, preferred, horizontal);
 			size = contentExtent(child, size, horizontal);
@@ -133,8 +281,23 @@ final class AlgLinear {
 			double[] content = run ? runContent(child, own) : null;
 			stated.add(content == null ? null : own);
 			size = content == null ? size : content;
+			if (allStated && i < full.raw.size()) {
+				// a size the reference doesn't reach shrinks with the scale (unreachedAlong)
+				double[] f = full.raw.get(i);
+				size = horizontal ? new double[] { unreachedAlong(size[0], f[0], scale), size[1] }
+						: new double[] { size[0], unreachedAlong(size[1], f[1], scale) };
+			}
 			sizes.add(size);
-			scaled.add(new double[] { size[0] * custScale(child, true), size[1] * custScale(child, false) });
+			double sx = custScale(child, true), sy = custScale(child, false);
+			double[] parts = sx == 1 && sy == 1 && content == null ? partsHandExtent(child, size[0], size[1], horizontal) : null;
+			if (parts != null) {
+				// the parts' scaled extent takes the slot; the child itself keeps its size in it
+				partLo.add(parts[0]);
+				scaled.add(horizontal ? new double[] { parts[1] - parts[0], size[1] } : new double[] { size[0], parts[1] - parts[0] });
+			} else {
+				partLo.add(null);
+				scaled.add(new double[] { size[0] * sx, size[1] * sy });
+			}
 		}
 		Double sibSp = node.values.get("sibSp");
 		double spacing = sibSp == null ? 0 : whole ? sibSp * scale : sibSp;
@@ -152,7 +315,7 @@ final class AlgLinear {
 				cross = Math.max(cross, horizontal ? sizes.get(i)[1] : sizes.get(i)[0]);
 			}
 		}
-		return new Measure(scaled, total, cross, spacing, stated);
+		return new Measure(scaled, total, cross, spacing, stated, sizes, partLo);
 	}
 
 	private static boolean flowsHorizontally(LayoutNode node) {
@@ -381,10 +544,10 @@ final class AlgLinear {
 	}
 
 	/** Word's bisection: the scale it settles on, or 0 when none fits. */
-	private static double bisect(LayoutNode node, Box box, boolean horizontal, boolean crossLimited) {
+	private static double bisect(LayoutNode node, Box box, boolean horizontal, boolean crossLimited, Measure full) {
 		double along = horizontal ? box.w : box.h;
 		double across = horizontal ? box.h : box.w;
-		return bisect(mid -> fits(measure(node, box, horizontal, mid, false), along, across, crossLimited));
+		return bisect(mid -> fits(measure(node, box, horizontal, mid, false, full), along, across, crossLimited));
 	}
 
 	/**
@@ -426,19 +589,19 @@ final class AlgLinear {
 		if (fits(full, along, across, crossLimited)) {
 			return measure(node, box, horizontal, 1, false);
 		}
-		double lo = bisect(node, box, horizontal, crossLimited);
+		double lo = bisect(node, box, horizontal, crossLimited, full);
 		// a scale too small to draw (under 1 EMU along the run) fits nowhere
 		if (lo * along < 1.0 / 12700) {
 			lo = 0;
 		}
 		if (lo == 0 && crossLimited) {
 			// a thickness that shrinks only to a floor still too thick: fit along the flow alone
-			lo = bisect(node, box, horizontal, false);
+			lo = bisect(node, box, horizontal, false, full);
 			if (lo * along < 1.0 / 12700) {
 				lo = 0;
 			}
 		}
-		Measure fitted = measure(node, box, horizontal, lo, false);
+		Measure fitted = measure(node, box, horizontal, lo, false, full);
 		if (!horizontal && lo > 0 && holdsHierarchy(node)) {
 			// Word's second step (Labeled Hierarchy, rounds cr082-lhedit 1 to 4: phase 5 findings section 11):
 			// where a hand scale shrinks a shape, the tree is measured larger than it draws
@@ -463,7 +626,7 @@ final class AlgLinear {
 			}
 			if (step < 1) {
 				lo *= gridScale(step);
-				fitted = measure(node, box, horizontal, lo, false);
+				fitted = measure(node, box, horizontal, lo, false, full);
 			}
 		}
 		if (log.isDebugEnabled()) {
@@ -475,7 +638,7 @@ final class AlgLinear {
 			if (uniform != null) {
 				return uniform;
 			}
-			fitted = measure(node, box, horizontal, lo, false);
+			fitted = measure(node, box, horizontal, lo, false, full);
 		}
 		return fitted;
 	}
@@ -517,7 +680,8 @@ final class AlgLinear {
 				// both axes: a node's size across follows its size along (Basic Process's h = 0.6 w)
 				stepped.add(new double[] { sz[0] * RULE_LIN_STEP, sz[1] * RULE_LIN_STEP });
 			}
-			fitted = new Measure(stepped, fitted.total * RULE_LIN_STEP, fitted.cross, fitted.spacing * RULE_LIN_STEP, fitted.stated);
+			fitted = new Measure(stepped, fitted.total * RULE_LIN_STEP, fitted.cross, fitted.spacing * RULE_LIN_STEP, fitted.stated,
+					fitted.raw, fitted.partLo);
 		}
 		double along = horizontal ? box.w : box.h;
 		double across = horizontal ? box.h : box.w;
@@ -547,16 +711,45 @@ final class AlgLinear {
 			child.linCross = horizontal ? size[1] : size[0];
 			double grown = child.ruleFill != null ? child.ruleFill * custScale(child, !horizontal)
 					: (horizontal ? size[1] : size[0]) * child.ruleGrowth;
-			double thickness = child.ruleUnheld ? grown : Math.min(grown, slot != null ? band : across);
+			double limit = slot != null ? band : across;
+			Box frame = node.root().box;
+			if (custScale(child, !horizontal) != 1 && frame != null) {
+				// a hand-scaled thickness is held to the diagram's frame, not to a nested run's band: Process List's
+				// header at custScaleX 150 % is 257.81 wide in a column 171.87 wide, centred on it (Word's round cr082-edit,
+				// lProcess1-03); Grouped List's childNode 232.71 in its 155.14 inner list (lProcess2-03)
+				limit = Math.max(limit, horizontal ? frame.h : frame.w);
+			}
+			double thickness = child.ruleUnheld ? grown : Math.min(grown, limit);
 			double crossOffset = bandOffset + (horizontal
 					? alignOffset(band - thickness, node.alg.param("nodeVertAlign"), "t", "b")
 					: alignOffset(band - thickness, node.alg.param("nodeHorzAlign"), "l", "r"));
 			double start = reverse ? along - cursor - length : cursor;
-			child.box = horizontal ? new Box(box.x + start, box.y + crossOffset, length, thickness)
-					: new Box(box.x + crossOffset, box.y + start, thickness, length);
+			double own = length, slotStart = start;
+			Double lo = i < fitted.partLo.size() ? fitted.partLo.get(i) : null;
+			if (lo != null && i < fitted.raw.size()) {
+				// the slot is the parts' scaled extent (partsHandExtent); the child keeps its own size in it, where its
+				// parts' extent starts lo before its own
+				double step = node.ruleLinStep ? RULE_LIN_STEP : 1;
+				own = (horizontal ? fitted.raw.get(i)[0] : fitted.raw.get(i)[1]) * step;
+				start -= lo * step;
+			}
+			child.box = horizontal ? new Box(box.x + start, box.y + crossOffset, own, thickness)
+					: new Box(box.x + crossOffset, box.y + start, thickness, own);
+			child.laidOut = null;
+			if ((custScale(child, true) != 1 || custScale(child, false) != 1) && i < fitted.raw.size()) {
+				// the layout's own sizes, for a constraint reading them (LayoutNode.laidOut)
+				double[] raw = fitted.raw.get(i);
+				double step = node.ruleLinStep ? RULE_LIN_STEP : 1;
+				child.laidOut = new Box(child.box.x, child.box.y, raw[0] * step, raw[1] * step);
+			}
 			child.linFitted = AlgHier.isHier(child);
 			double[] st = fitted.stated.get(i);
 			child.slot = st == null ? null : child.box;
+			if (lo != null && "composite".equals(child.algType())) {
+				// a composite aligns its parts in the slot their scaled extent takes (AlgComposite.align)
+				child.slot = horizontal ? new Box(box.x + slotStart, child.box.y, length, child.box.h)
+						: new Box(child.box.x, box.y + slotStart, child.box.w, length);
+			}
 			if (st != null) {
 				// the run keeps its stated size, inside this box, its content going to the slot
 				double w = Math.min(st[0], box.w), h = Math.min(st[1], box.h);
@@ -571,17 +764,24 @@ final class AlgLinear {
 		}
 	}
 
-	/** The length along the flow of the slot after child i (else before it): its transition's. */
+	/**
+	 * The length along the flow of the slot after child i (else before it): its transition's, as a length (Linear Venn's
+	 * circles overlap by a negative sibTrans of 49.96 pt: custLinFactNeighborX 30 % moves the first 14.98 pt to the
+	 * right, Word's round cr082-edit venn3-05); a lone child's own (Grouped List's inner list, one childNode:
+	 * custLinFactNeighborY -30 % moves it up 78.00 = 0.3 x 260, lProcess2-06).
+	 */
 	private static double neighbourSlot(Measure fitted, int i, boolean horizontal) {
 		int j = i + 1 < fitted.sizes.size() ? i + 1 : i - 1;
-		if (j < 0) {
-			return 0;
-		}
-		double[] s = fitted.sizes.get(j);
-		return horizontal ? s[0] : s[1];
+		double[] s = fitted.sizes.get(j < 0 ? i : j);
+		return Math.abs(horizontal ? s[0] : s[1]);
 	}
 
-	/** custLinFactX/Y and custLinFactNeighborX/Y: the node moved, kept inside the run's box. */
+	/**
+	 * custLinFactX/Y and custLinFactNeighborX/Y: the node moved, kept inside the diagram's frame (not the run's box: a
+	 * row's parentText at custLinFactNeighborY -13.146 % moves up 11.31 = 0.13146 x 86.00 out of its row, the first row's
+	 * to the frame's top, Vertical Box List list1-03 and -07; Grouped List's childNode to the frame's top at -100 % and
+	 * -80.7 %, lProcess2-02; Word's round cr082-edit. Basic Process, the rule's first measure, is its own frame).
+	 */
 	private static void moveByHandEdits(LayoutNode child, Box box, boolean horizontal, double slot) {
 		CTElemPropSet pr = prSet(child);
 		if (pr == null || child.box == null) {
@@ -595,7 +795,8 @@ final class AlgLinear {
 		if (dx == 0 && dy == 0) {
 			return;
 		}
-		b.x = Math.max(box.x, Math.min(b.x + dx, box.x + box.w - b.w));
-		b.y = Math.max(box.y, Math.min(b.y + dy, box.y + box.h - b.h));
+		Box frame = child.root().box == null ? box : child.root().box;
+		b.x = Math.max(frame.x, Math.min(b.x + dx, frame.x + frame.w - b.w));
+		b.y = Math.max(frame.y, Math.min(b.y + dy, frame.y + frame.h - b.h));
 	}
 }

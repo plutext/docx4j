@@ -421,29 +421,32 @@ public final class SmartArtLayout {
 	}
 
 	/**
-	 * Where every point is custom text (prSet custT, ECMA-376 Part 1, 21.4.3.7: its formatting set
-	 * by hand), Word keeps the size its runs state: the first run's (points), or null where a point
-	 * isn't custom or states none.
+	 * Where the shape's first point with text is custom text (prSet custT, ECMA-376 Part 1, 21.4.3.7: its formatting
+	 * set by hand), Word keeps the size its runs state and fits none of the shape's text (NodeText.customShape): the
+	 * first run's size (points), or null where that point isn't custom or states none. Points without text of their
+	 * own (a transition the shape also presents) don't count. Measured with every point custom (Word's round
+	 * cr082-vlist) and with the node custom and its child not (round cr082-edit, FramedTextPicture-02, vProcess5-03).
 	 */
 	static Double customSize(List<Point> points) {
-		Double out = null;
 		for (Point p : points) {
-			if (p.source == null || p.source.getPrSet() == null || !Boolean.TRUE.equals(p.source.getPrSet().isCustT())) {
+			if (p.source == null || p.source.getT() == null || p.source.getT().getP().isEmpty()) {
+				continue;
+			}
+			if (p.source.getPrSet() == null || !Boolean.TRUE.equals(p.source.getPrSet().isCustT())) {
 				return null;
 			}
-			if (out == null && p.source.getT() != null) {
-				for (org.docx4j.dml.CTTextParagraph para : p.source.getT().getP()) {
-					for (Object o : para.getEGTextRun()) {
-						Object v = o instanceof JAXBElement ? ((JAXBElement<?>) o).getValue() : o;
-						if (v instanceof CTRegularTextRun && ((CTRegularTextRun) v).getRPr() != null
-								&& ((CTRegularTextRun) v).getRPr().getSz() != null && out == null) {
-							out = ((CTRegularTextRun) v).getRPr().getSz() / 100.0;
-						}
+			for (org.docx4j.dml.CTTextParagraph para : p.source.getT().getP()) {
+				for (Object o : para.getEGTextRun()) {
+					Object v = o instanceof JAXBElement ? ((JAXBElement<?>) o).getValue() : o;
+					if (v instanceof CTRegularTextRun && ((CTRegularTextRun) v).getRPr() != null
+							&& ((CTRegularTextRun) v).getRPr().getSz() != null) {
+						return ((CTRegularTextRun) v).getRPr().getSz() / 100.0;
 					}
 				}
 			}
+			return null;
 		}
-		return out;
+		return null;
 	}
 
 	/**
@@ -524,13 +527,37 @@ public final class SmartArtLayout {
 				continue;
 			}
 			target.text = c.text;
-			target.textBox = turnedBy(c.textBox, c.rot - target.rot);
+			// a carrier placed from the shape by its constraints followed the shape's hand scale already (AlgComposite.follows:
+			// Basic Pyramid's levelTx, round cr082-step3 p1-02); one placed on its own is scaled with the shape here
+			boolean followed = target.node.name != null && target.node.name.equals(AlgComposite.follows(c.node));
+			target.textBox = turnedBy(followed ? c.textBox : withHandScaleOf(c.textBox, target), c.rot - target.rot);
 			target.folded = true;
 			target.points = c.points;
 			target.paramsNode = c.node;
 			target.textNode = c.node;
 			shapes.remove(i--);
 		}
+	}
+
+	/**
+	 * A carrier's text box scaled with the shape it folds into, about the shape's centre, by the shape's custScaleX / Y:
+	 * Word's round cr082-edit, Basic Venn venn1-04 (circ1 at custScaleY 70 %: its txXfrm 176 x 75.60 for 176 x 108, its
+	 * centre 16.80 above the circle's for 24.00) and Staggered Process vProcess5-05 (ThreeNodes_1 at 70 %: the carrier's
+	 * 0..120 to 18..102, the text then 26 pt for 37) and -02 (ThreeNodes_3 at 40.208 x 36.531 %: 171.19 wide for 425.76).
+	 * The carrier's own place in the layout is the unscaled one (the hand edits come after it).
+	 */
+	private static double[] withHandScaleOf(double[] tb, Shape target) {
+		double sx = AlgLinear.custScale(target.node, true), sy = AlgLinear.custScale(target.node, false);
+		if (tb == null || sx == 1 && sy == 1 || !(sx > 0) || !(sy > 0)) {
+			return tb;
+		}
+		double cx = target.x + target.w / 2, cy = target.y + target.h / 2;
+		double[] out = tb.clone();
+		out[0] = cx + (tb[0] - cx) * sx;
+		out[1] = cy + (tb[1] - cy) * sy;
+		out[2] = tb[2] * sx;
+		out[3] = tb[3] * sy;
+		return out;
 	}
 
 	/** Each sibling group in document order, with its moveWith merge applied. */
