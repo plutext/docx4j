@@ -294,7 +294,7 @@ public final class SmartArtLayout {
 		List<Shape> shapes = layoutAndFit(root, w, h, measure, 0, 0);
 		double fw = w, fh = h, dx = 0, dy = 0;
 		if (root.pastFrame > 1e-6 && h > 0 && !hasConnector(root)) {
-			// a nested composite's centring carried a part past the frame (AlgComposite.carriedPastFrame): once more, in
+			// a nested composite centred content that reached past the frame (AlgComposite.movedPastFrame): once more, in
 			// a frame smaller by h / (h + that), centred; what the second layout carries past it stands
 			LayoutNode again = PresentationTree.build(def, model.doc, dir);
 			if (again != null) {

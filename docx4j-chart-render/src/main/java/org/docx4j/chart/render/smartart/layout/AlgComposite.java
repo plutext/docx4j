@@ -525,39 +525,44 @@ final class AlgComposite {
 			}
 		}
 		if (edited && node.parent != null && Math.abs(dy) > 1e-9) {
-			carriedPastFrame(node);
+			movedPastFrame(node, top, bottom, dy);
 		}
 	}
 
 	/**
-	 * A nested composite that centred its hand-scaled content carried a part that isn't hand-scaled past the frame's top
-	 * or bottom: the root records by how much, and the diagram is laid out again in a frame smaller by frame / (frame +
-	 * that), centred (SmartArtLayout.layout). Cycle Matrix's circle, its quadrant1 at custScaleY 150 % reaching 20.50 pt
-	 * above it: the quadrants and the placeholder 10.25 down, the placeholder 10.25 past the frame's bottom, and Word's
+	 * A nested composite keeping an aspect (an ar parameter) whose hand-scaled content reached past the frame's top or
+	 * bottom, and which centred that content by moving it: the root records the move, and the diagram is laid out again
+	 * in a frame smaller by frame / (frame + the move), centred (SmartArtLayout.layout). Cycle Matrix's circle (ar 1), its
+	 * quadrant1 at custScaleY 150 % reaching 20.50 pt above the circle and the frame: the content 10.25 down, and Word's
 	 * whole diagram 400 / 410.25 of itself (round cr082-open3 r05-11, -14); at 200 % 63.80 above, 400 / 431.90; quadrant3
-	 * downward the same within 0.1 pt; child1 at custScaleY 150 % in the children composite, 400 / 416 (round cr082-open4,
-	 * s01-02 to -04 and -07). Not where everything stays inside the frame (the same edits in a 400 x 400 frame, the circle
-	 * 307.69: s01-11), and not sideways, where the frame was never reached (s01-05, -06, -09, -10). A hand-scaled part
-	 * alone past the frame shrinks nothing (Phased Process's circ1 at 200 %, s02-04; Titled Matrix's tiles).
+	 * downward the same within 0.1 pt; child1 at custScaleY 150 % in the children composite (ar 1.3), 400 / 416 (round
+	 * cr082-open4, s01-02 to -04 and -07). What decides, from round cr082-open5:
+	 * <ul>
+	 * <li>the nested composite's aspect, not the root's: Titled Matrix's matrix keeps none and its tiles, carried 10 and
+	 * 25 pt past the frame's top by tile4 at custScaleY 120 and 150 %, stay their size, under the gallery's root and
+	 * under one given an ar (t02-02, -04, -05); Cycle Matrix under a root with its ar removed is still laid out again
+	 * (t01-05);</li>
+	 * <li>the scaled content past the frame before the composite centres it, not what is carried past it after: under
+	 * the root with no ar the circle is 320 pt of the 400, quadrant1 at 150 % reaches 16.40 above the circle and stays
+	 * 23.60 inside the frame: 8.20 down and nothing laid out again (t01-04); at 200 % it reaches 11.04 past the frame,
+	 * the content moves 25.52 and the diagram is 400 / 425.7 of itself, nothing carried past the frame (t01-05). The same
+	 * edits in a 400 x 400 frame stay inside it (round cr082-open4 s01-11);</li>
+	 * <li>vertical only: quadrant1 at custScaleX 200 % 2.9 and 2.2 pt past the frame's left in frames 400 and 300 pt wide
+	 * moves the content and shrinks nothing (round cr082-open4 s01-10, round cr082-open5 t01-08).</li>
+	 * </ul>
+	 * A composite that doesn't move its content records nothing (Phased Process's middleComposite, its circ1 the
+	 * composite's size: s02-04).
 	 */
-	private static void carriedPastFrame(LayoutNode node) {
+	private static void movedPastFrame(LayoutNode node, double top, double bottom, double dy) {
 		LayoutNode root = node;
 		while (root.parent != null) {
 			root = root.parent;
 		}
-		// only under a root that keeps an aspect (ar): Titled Matrix's root keeps none, and its tiles carried 10 pt past
-		// the frame's top by tile4 at custScaleY 120 % stay their size (round cr082-open, op04-03). The two layouts differ
-		// in that and in what is carried (a placeholder, drawn tiles); which of the two decides isn't measured
-		if (root.box == null || root.alg == null || root.alg.param("ar") == null) {
+		if (root.box == null || node.alg.param("ar") == null) {
 			return;
 		}
-		double past = 0;
-		for (LayoutNode c : node.children) {
-			if (c.box == null || AlgLinear.custScale(c, true) != 1 || AlgLinear.custScale(c, false) != 1 || AlgLinear.handScaledPart(c)) {
-				continue;
-			}
-			past = Math.max(past, Math.max(root.box.y - c.box.y, c.box.y + c.box.h - (root.box.y + root.box.h)));
+		if (top < root.box.y - 1e-6 || bottom > root.box.y + root.box.h + 1e-6) {
+			root.pastFrame = Math.max(root.pastFrame, Math.abs(dy));
 		}
-		root.pastFrame = Math.max(root.pastFrame, past);
 	}
 }

@@ -653,13 +653,13 @@ final class AlgCycle {
 	 * same node 70 % tall: nothing moves). Basic Radial's and Basic Cycle's drawings (round cr082-step3) are centred in
 	 * the box to begin with, so this is the rule they were read as.
 	 */
-	private static double[] drawnBounds(LayoutNode node, List<List<LayoutNode>> all, double cx, double cy, double radius) {
+	private static double[] drawnBounds(List<List<LayoutNode>> all, double cx, double cy, double ring) {
 		double x0 = Double.POSITIVE_INFINITY, y0 = Double.POSITIVE_INFINITY, x1 = Double.NEGATIVE_INFINITY, y1 = Double.NEGATIVE_INFINITY;
-		if (drawsRing(node)) {
-			x0 = cx - radius;
-			y0 = cy - radius;
-			x1 = cx + radius;
-			y1 = cy + radius;
+		if (ring > 0) {
+			x0 = cx - ring;
+			y0 = cy - ring;
+			x1 = cx + ring;
+			y1 = cy + ring;
 		}
 		for (List<LayoutNode> group : all) {
 			for (LayoutNode item : group) {
@@ -688,6 +688,34 @@ final class AlgCycle {
 		return false;
 	}
 
+	/**
+	 * The ring's spacers (Text Cycle's dummy between two nodes: placed on the ring, drawn as nothing) count in the
+	 * drawing's bounds with its items: {x0, y0, x1, y1} widened by them. Text Cycle's three dummies are 63.32 squares at
+	 * 12, 4 and 8 o'clock, the top one's top 0.15 from the frame's and the right one's right at 483.39: the top-right
+	 * node at custScaleY 150 % reaches 8.09 above the frame and Word moves everything 4.12 down, half of 8.09 + 0.15
+	 * (rounds cr082-open4 s03-13, cr082-open5 t03-04 to -06; by the ring's circle, 31.81 from the top, 18.85); the same
+	 * node at 40 % both ways leaves the right dummy the drawing's right, 21.86 left of the node's old edge: everything
+	 * 21.86 right (t03-02, -03).
+	 */
+	private static double[] withSpacers(LayoutNode node, List<List<LayoutNode>> all, double[] bounds) {
+		java.util.Set<LayoutNode> items = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+		for (List<LayoutNode> group : all) {
+			items.addAll(group);
+		}
+		double[] out = bounds.clone();
+		for (LayoutNode c : node.children) {
+			boolean undrawn = "sp".equals(c.algType()) && (c.shape == null || c.shape.type == null || c.shape.hideGeom);
+			if (c.box == null || items.contains(c) || !undrawn || !(c.box.w > 0) || !(c.box.h > 0)) {
+				continue;
+			}
+			out[0] = Math.min(out[0], c.box.x);
+			out[1] = Math.min(out[1], c.box.y);
+			out[2] = Math.max(out[2], c.box.x + c.box.w);
+			out[3] = Math.max(out[3], c.box.y + c.box.h);
+		}
+		return out;
+	}
+
 	private static double[] handEdits(LayoutNode node, Box box, List<LayoutNode> hub, List<List<LayoutNode>> groups,
 			double cx, double cy, double radius, double step, int positionsPerNode) {
 		double movedX = 0, movedY = 0;
@@ -696,7 +724,8 @@ final class AlgCycle {
 			all.add(hub);
 		}
 		boolean scaled = false;
-		double[] before = drawnBounds(node, all, cx, cy, radius);
+		double ring = drawsRing(node) ? radius : 0;
+		double[] before = withSpacers(node, all, drawnBounds(all, cx, cy, ring));
 		for (List<LayoutNode> group : all) {
 			for (LayoutNode item : group) {
 				Box was = item.box;
@@ -706,7 +735,7 @@ final class AlgCycle {
 		}
 		if (scaled) {
 			// the drawing keeps its centre: moved by half the change of its extent on each axis (keptCentre)
-			double[] after = drawnBounds(node, all, cx, cy, radius);
+			double[] after = withSpacers(node, all, drawnBounds(all, cx, cy, ring));
 			double dx = (before[0] + before[2] - after[0] - after[2]) / 2, dy = (before[1] + before[3] - after[1] - after[3]) / 2;
 			for (List<LayoutNode> group : all) {
 				for (LayoutNode item : group) {
@@ -755,8 +784,13 @@ final class AlgCycle {
 				}
 				double rx = tx * f;
 				double ry = ty * f;
-				double x = Math.max(box.x, Math.min(cx + rx - b.w / 2, box.x + box.w - b.w));
-				double y = Math.max(box.y, Math.min(cy + ry - b.h / 2, box.y + box.h - b.h));
+				// the frame holds the move, never pulls the item back in: one already past the frame's edge (hand-scaled
+				// out of it) moved further out stays where it is along that axis (Text Cycle's top-right node at custScaleY
+				// 150 %, its top 3.97 pt above the frame, at custRadScaleRad 110, 120 and 130 %: its x moves, its top stays
+				// at -3.97; Word's rounds cr082-open4 s03-07 and cr082-open5 t03-04 to -06), as a composite's moved child
+				// (AlgComposite.handMove)
+				double x = Math.max(Math.min(box.x, b.x), Math.min(cx + rx - b.w / 2, Math.max(box.x + box.w - b.w, b.x)));
+				double y = Math.max(Math.min(box.y, b.y), Math.min(cy + ry - b.h / 2, Math.max(box.y + box.h - b.h, b.y)));
 				item.box = new Box(x, y, b.w, b.h);
 			}
 		}

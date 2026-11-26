@@ -636,6 +636,17 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     bracketed at 2-7 nodes (U50, its 1 % probes listed); a custom child keeps its unedited row (U51 asks the height
     again); the frame holds Radial Cycle's spoke in every case probed (U52). The round 57 to 63 of 88 within 1 pt,
     cr082-open3 27 to 29; nothing worse in 22 sets. The list: Cycle Matrix to the first tier (91 + 7).
+  - **Thirteenth step done 2026-11-26** (Word's round cr082-open5, 80 diagrams on the twelfth step's open questions
+    U48-U52, with two layout definitions of ours to cross U48's candidates, findings §18; Jason: "a round on U48–U52";
+    Fable-ported). Ported: a ring's curved connector meets a moved item where the item's own ring crosses its box; a
+    ring's undrawn spacers bound its drawing; the frame holds a radial move but never pulls an item back in (the
+    survey's Radial Cycle, U52 closed); the second layout's trigger is a nested composite with an ar whose content
+    stands past the frame before it centres it (not the root's ar; never sideways); custom rows overflowing at the
+    font floor shrink to the frame (U51 in part). Measured, not ported: the swap thresholds to the percent (U54). The
+    round 44 to 60 of 80 within 1 pt; open4 63 to 74, open3 29 to 39, open2 41 to 50, open 80 to 84, edit 147 to 148,
+    survey 108 to 109; nothing worse in 23 sets. The list: Text Cycle to the first tier; Vertical Bullet List off it
+    by the script's rule (an unedited three-parent 48-word deck 1.1 pt off at HEAD as after; keeping it unedited is
+    Jason's call): 92 + 5. Open: U53-U55.
 
 ## 7. Risks
 

@@ -116,16 +116,21 @@ public class SmartArtOpen4RoundTest {
 		return nested(presPts, placeholder, full, true);
 	}
 
-	/** As above; {@code ar}: the root keeps the frame's aspect (650 x 400) by an ar parameter. */
+	/** As above; {@code ar}: the nested composite keeps its box's aspect by an ar parameter (round cr082-open5: its aspect decides, not the root's). */
 	private static SmartArtLayout.Result nested(String presPts, boolean placeholder, boolean full, boolean ar) throws Exception {
-		String mid = "<dgm:layoutNode name=\"mid\"><dgm:alg type=\"composite\"/><dgm:shape/><dgm:presOf/><dgm:constrLst>"
+		return nested(presPts, placeholder, full, ar, false);
+	}
+
+	/** As above; {@code rootAr}: the root keeps the frame's aspect (650 x 400) by an ar parameter. */
+	private static SmartArtLayout.Result nested(String presPts, boolean placeholder, boolean full, boolean ar, boolean rootAr) throws Exception {
+		String mid = "<dgm:layoutNode name=\"mid\"><dgm:alg type=\"composite\">" + (ar ? "<dgm:param type=\"ar\" val=\"" + (full ? "0.8125" : "1.625") + "\"/>" : "") + "</dgm:alg><dgm:shape/><dgm:presOf/><dgm:constrLst>"
 				+ constr("type=\"w\" for=\"ch\" forName=\"circ\" refType=\"w\"")
 				+ constr("type=\"h\" for=\"ch\" forName=\"circ\" refType=\"h\"" + (placeholder ? " fact=\"0.5\"" : ""))
 				+ constr("type=\"w\" for=\"ch\" forName=\"ph\" refType=\"w\"") + constr("type=\"h\" for=\"ch\" forName=\"ph\" refType=\"h\"")
 				+ "</dgm:constrLst><dgm:ruleLst/>" + sp("circ", "ellipse", "")
 				+ (placeholder ? "<dgm:layoutNode name=\"ph\"><dgm:alg type=\"sp\"/><dgm:shape/><dgm:presOf/><dgm:constrLst/><dgm:ruleLst/></dgm:layoutNode>" : "")
 				+ "</dgm:layoutNode>";
-		String root = "<dgm:layoutNode name=\"root\"><dgm:alg type=\"composite\">" + (ar ? "<dgm:param type=\"ar\" val=\"1.625\"/>" : "") + "</dgm:alg><dgm:shape/><dgm:presOf/><dgm:constrLst>"
+		String root = "<dgm:layoutNode name=\"root\"><dgm:alg type=\"composite\">" + (rootAr ? "<dgm:param type=\"ar\" val=\"1.625\"/>" : "") + "</dgm:alg><dgm:shape/><dgm:presOf/><dgm:constrLst>"
 				+ constr("type=\"w\" for=\"ch\" forName=\"band\" refType=\"w\" fact=\"0.4\"") + constr("type=\"h\" for=\"ch\" forName=\"band\" refType=\"h\" fact=\"0.7\"")
 				+ constr("type=\"l\" for=\"ch\" forName=\"band\"") + constr("type=\"t\" for=\"ch\" forName=\"band\" refType=\"h\" fact=\"0.2\"")
 				+ constr("type=\"l\" for=\"ch\" forName=\"mid\" refType=\"w\" fact=\"0.5\"") + constr("type=\"t\" for=\"ch\" forName=\"mid\" refType=\"h\" fact=\"" + (full ? "0" : "0.25") + "\"")
@@ -164,7 +169,7 @@ public class SmartArtOpen4RoundTest {
 		// counts the composite as it will stand, not its content before that. Here the circle (100..200, the composite's top
 		// half) at 400 % takes -50..350, the composite centres it with its placeholder (0..400, 50 down), and the root moves
 		// nothing; counted before the composite's own centring it would be -50..360 and everything 45 pt down
-		SmartArtLayout.Result r = nested(pres("0", "circ", "custScaleY=\"400000\""), true);
+		SmartArtLayout.Result r = nested(pres("0", "circ", "custScaleY=\"400000\""), true, false, false);
 		assertEquals(80.0, named(r, "band").get(0).y, 1e-6);
 		assertEquals(0.0, named(r, "circ").get(0).y, 1e-6);
 		assertEquals(400.0, named(r, "circ").get(0).h, 1e-6);
@@ -187,13 +192,28 @@ public class SmartArtOpen4RoundTest {
 		assertEquals(280 * f, band.h, 1e-6);
 		assertEquals((650 - 650 * f) / 2, band.x, 1e-6);
 		assertEquals((400 - 400 * f) / 2 + 80 * f, band.y, 1e-6);
-		// under a root that keeps no aspect nothing is laid out again (Titled Matrix, round cr082-open op04-03: its tiles
-		// carried 10 pt past the frame's top stay their size)
-		SmartArtLayout.Shape free = named(nested(pres("0", "circ", "custScaleY=\"150000\""), true, true, false), "circ").get(0);
-		assertEquals(300.0, free.h, 1e-6);
-		assertEquals(-25.0, free.y, 1e-6);
-		// inside the frame nothing is laid out again: the composite half the frame's height, the same edit
-		SmartArtLayout.Shape inside = named(nested(pres("0", "circ", "custScaleY=\"400000\""), true), "circ").get(0);
-		assertEquals(400.0, inside.h, 1e-6);
+		// under a nested composite that keeps no aspect nothing is laid out again, whatever the root keeps (Titled
+		// Matrix, round cr082-open op04-03 and round cr082-open5 t02-04, -05: its tiles carried 10 and 25 pt past the
+		// frame's top stay their size, under a root given an ar too)
+		for (boolean rootAr : new boolean[] { false, true }) {
+			SmartArtLayout.Shape free = named(nested(pres("0", "circ", "custScaleY=\"150000\""), true, true, false, rootAr), "circ").get(0);
+			assertEquals(300.0, free.h, 1e-6);
+			assertEquals(-25.0, free.y, 1e-6);
+		}
+		// the scaled content inside the frame before the composite centres it: nothing is laid out again (Cycle Matrix
+		// under a root with no ar, the circle 320 of the 400: quadrant1 at 150 % 16.40 past the circle, 8.20 down; round
+		// cr082-open5 t01-04). The composite half the frame's height (100..300), its circle (100..200) at 250 %: 25..275,
+		// centred with the placeholder 37.5 down (62.5..337.5 with the placeholder), and the root's content, 62.5..360 with
+		// the band, 11.25 up
+		SmartArtLayout.Shape inside = named(nested(pres("0", "circ", "custScaleY=\"250000\""), true), "circ").get(0);
+		assertEquals(250.0, inside.h, 1e-6);
+		assertEquals(51.25, inside.y, 1e-6);
+		// past the frame before it is centred, though nothing is past it after: laid out again by the move (t01-05: 11.04
+		// past the frame, the content 25.52 down, the diagram 400 / 425.7 of itself). The circle at 400 %: -50..350, 50
+		// down to 0..400, the second layout 400 / 450 of the first
+		double g = 400.0 / 450;
+		SmartArtLayout.Shape past = named(nested(pres("0", "circ", "custScaleY=\"400000\""), true), "circ").get(0);
+		assertEquals(400 * g, past.h, 1e-6);
+		assertEquals((400 - 400 * g) / 2, past.y, 1e-6);
 	}
 }

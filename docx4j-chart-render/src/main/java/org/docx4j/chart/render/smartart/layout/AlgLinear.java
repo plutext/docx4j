@@ -650,7 +650,68 @@ final class AlgLinear {
 			}
 			fitted = measure(node, box, horizontal, lo, false, full);
 		}
+		if (fitted.total > along + 1e-6) {
+			Measure shrunk = shrunkAlong(node, fitted, along, horizontal);
+			if (shrunk != null) {
+				fitted = shrunk;
+			}
+		}
 		return fitted;
+	}
+
+	/** Whether the child holds custom text (custT) and may grow along the flow to hold it. */
+	private static boolean customTextGrows(LayoutNode c, boolean horizontal) {
+		LayoutContext context = LayoutContext.of(c);
+		NodeText text = context == null ? null : context.textOf(c);
+		return text != null && text.customShape() && TextGrow.canGrow(c, horizontal ? "w" : "h");
+	}
+
+	/**
+	 * A run that rows grown to their custom text overflow with the font size already at its rule's floor, so that no
+	 * search can lower it further: every size along the flow by the frame over the total, on the bisection's grid; null
+	 * where the run isn't one (a child with text that isn't custom, no custom row, or a size above the floor, which the
+	 * search lowers first). Vertical Bullet List's three parents custom at 72, 84 and 96 pt, in the theme's face and in
+	 * Arial, and 48-word parents at 24 and 36 pt: Word's rows 132.49 to 132.95 whatever the text needs (139 to 350 pt),
+	 * 1.10 to 0.81 pt apart: the spacers 0.08 of the font size in mm, 14.74 pt at 65 pt and 1.13 at the rule's 5, times
+	 * the shrink. At 60 pt, which fits, the rows 113.78 and the spacers 14.73, the size not lowered (Word's round
+	 * cr082-open5, t05-04 to -07, -10 to -13, -16, -17).
+	 */
+	private static Measure shrunkAlong(LayoutNode node, Measure m, double along, boolean horizontal) {
+		if (m.sizes.size() != node.children.size() || !(m.total > 0)) {
+			return null;
+		}
+		boolean custom = false;
+		for (LayoutNode c : node.children) {
+			if (customTextGrows(c, horizontal)) {
+				Double font = LayoutFont.of(c);
+				double floor = Double.NaN;
+				for (LayoutDefinition.Rule r : node.rules) {
+					if ("primFontSz".equals(r.type) && "ch".equals(r.rel) && (r.forName == null || r.forName.equals(c.name))
+							&& r.val > 0 && !Double.isInfinite(r.val)) {
+						floor = r.val;
+					}
+				}
+				if (font == null || Double.isNaN(floor) || font > floor + 1e-9) {
+					return null;
+				}
+				custom = true;
+			} else {
+				LayoutContext context = LayoutContext.of(c);
+				NodeText text = context == null ? null : context.textOf(c);
+				if (text != null && !text.isEmpty()) {
+					return null;
+				}
+			}
+		}
+		if (!custom) {
+			return null;
+		}
+		double k = gridScale(along / m.total);
+		List<double[]> sizes = new ArrayList<>();
+		for (double[] size : m.sizes) {
+			sizes.add(horizontal ? new double[] { size[0] * k, size[1] } : new double[] { size[0], size[1] * k });
+		}
+		return new Measure(sizes, m.total * k, m.cross, m.spacing * k, m.stated, m.raw, m.partLo);
 	}
 
 	/** Shrink both reference axes, for a run the flow reference can't shorten. */

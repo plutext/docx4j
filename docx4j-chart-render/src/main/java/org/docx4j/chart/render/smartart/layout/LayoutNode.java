@@ -167,8 +167,8 @@ final class LayoutNode {
 	double hierScale = 1;
 
 	/**
-	 * On the root: how far a part that isn't itself hand-scaled was carried past the frame's top or bottom when a nested
-	 * composite centred its hand-scaled content (AlgComposite.align); 0 for none. The diagram is then laid out again
+	 * On the root: how far a nested composite keeping an aspect moved its hand-scaled content, which reached past the
+	 * frame's top or bottom, to centre it (AlgComposite.movedPastFrame); 0 for none. The diagram is then laid out again
 	 * smaller (SmartArtLayout.layout).
 	 */
 	double pastFrame;

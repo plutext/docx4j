@@ -566,21 +566,21 @@ final class AlgConnector {
 		double[] beg, end;
 		boolean moved = false;
 		if (radial) {
-			// where the ring crossed the item's box as laid out; an item moved along its radius by custRadScaleRad takes
-			// that end with it, and the arc is then the circle of the stated diameter (at least a semicircle) through the
-			// moved end and the other (Text Cycle, Word's round cr082-open2, q02: a node at 80, 120, 140 %)
-			Box sb = src.laidOut != null ? src.laidOut : src.box, db = dst.laidOut != null ? dst.laidOut : dst.box;
-			beg = ringCrossing(sb, ring, cw0, true);
-			end = ringCrossing(db, ring, cw0, false);
+			// each end where the item's own ring, the circle about the ring's centre through the item's centre as it now
+			// stands, leaves or enters its box as it now stands; with both items on the ring that is the ring's crossing. An
+			// item moved along its radius (custRadScaleRad), held at the frame or not, has a ring of its own, and the arc is
+			// then the circle of the stated diameter through the two points. Text Cycle: Word's arrows beside a node at
+			// custRadScaleRad 70 to 130 %, with its box at custScaleX 150 %, custScaleY 150 %, both at 70 or 40 %, 34 arrows
+			// to 0.01 pt (rounds cr082-open3 r01, cr082-open4 s03, cr082-open5 t03); a box scaled with no move changes the
+			// angle its arrows meet it at and nothing else (s03-12 to -14)
+			double[] sc = { src.box.x + src.box.w / 2, src.box.y + src.box.h / 2 }, dc = { dst.box.x + dst.box.w / 2, dst.box.y + dst.box.h / 2 };
+			double rs = Math.hypot(sc[0] - ring[0], sc[1] - ring[1]), rd = Math.hypot(dc[0] - ring[0], dc[1] - ring[1]);
+			beg = ringCrossing(src.box, new double[] { ring[0], ring[1], rs }, cw0, true);
+			end = ringCrossing(dst.box, new double[] { ring[0], ring[1], rd }, cw0, false);
 			if (beg == null || end == null) {
 				return false;
 			}
-			// by the centres: a hand scale about the centre moves no end
-			double[] sd = { src.box.x + src.box.w / 2 - sb.x - sb.w / 2, src.box.y + src.box.h / 2 - sb.y - sb.h / 2 };
-			double[] dd = { dst.box.x + dst.box.w / 2 - db.x - db.w / 2, dst.box.y + dst.box.h / 2 - db.y - db.h / 2 };
-			moved = Math.hypot(sd[0], sd[1]) > 1e-6 || Math.hypot(dd[0], dd[1]) > 1e-6;
-			beg = new double[] { beg[0] + sd[0], beg[1] + sd[1] };
-			end = new double[] { end[0] + dd[0], end[1] + dd[1] };
+			moved = Math.abs(rs - ring[2]) > 1e-6 || Math.abs(rd - ring[2]) > 1e-6;
 		} else {
 			java.util.List<double[]> b = points(src.box, begCode, dst.box), e = points(dst.box, endCode, src.box);
 			beg = b.get(0);

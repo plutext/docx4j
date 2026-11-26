@@ -1314,3 +1314,152 @@ on U49, Segmented Cycle on U50, Vertical Box List and Vertical Bullet List on U5
 - **U52** (was U47) The survey's Radial Cycle spoke 1.23 pt past the frame. Wanted: the top spoke at custScaleX 130 %
   with custRadScaleInc -2 % and with +2 %; the top spoke unedited and a lower spoke at custScaleY 110 and 130 %; both
   together.
+
+## 18. Thirteenth step: Word's round cr082-open5 (the twelfth step's open questions)
+
+Begun 2026-11-26 on Jason's word ("a round on U48–U52"), in a Claude Fable subagent's worktree (the round's design
+and builder, then the reading, port, tests, mutants, gate and this draft; the Opus session ran the round and does the
+light check, docs and commit). The round is `build_phase8_open5_probes.py`: 6 jobs, 80 diagrams, purpose-built
+content, round figures and whole percents, every diagram with no cache and its unedited pair first. Word opened all of
+them silently, repaired nothing, cached all 80, kept all 112 cust* attributes and all 474 presentation points. Two
+constructs were new: **variant layout definitions** (the gallery's layout with its root's algorithm element changed,
+under a uniqueId of ours: Word read the file's definition, rewrote loTypeId to it and kept the part byte for byte), and
+custom text at 72, 84 and 96 pt (kept). HEAD (9cef1bbdf) passed 44 of 80 by the list's measure (32 exact); the port
+passes **60 of 80** (34 exact), and 55 decks across the gate.
+
+### 18.1 Rules ported
+
+- **U49, settled: a ring's curved connector meets each item where the item's own ring crosses its box**
+  (`AlgConnector.curved`, the radial ends). The item's own ring is the circle about the ring's centre through the
+  item's centre as it now stands; where it leaves (or enters) the item's box as it now stands is the connector's end.
+  With both items on the ring that is the ring's crossing, as before. An item moved along its radius has a ring of
+  its own, so its end is no longer the old crossing carried along (the tenth step's reading, 1.5 to 22 pt off), and
+  the arc is the circle of the stated diameter through the two ends. Checked outside the engine first, against every
+  Text Cycle arrow beside a moved node in three rounds: custRadScaleRad 70, 85, 90, 105, 110, 115, 120, 130 %, the
+  node's box as laid out, at custScaleX 150 %, at custScaleY 150 %, and at 70 and 40 % both ways: 17 probes, 34
+  arrows, each box to 0.01 pt (r01-02 to -06, s03-02 to -11, t03-02 to -08). It explains §17.2's facts: the far end
+  doesn't move (that node's ring is the ring), a wider box changes only the arrow that meets the widened side, and a
+  box scaled with no move changes only the angle its arrows meet it at.
+- **U49: the ring's spacers bound its drawing** (`AlgCycle.withSpacers`). After an item's hand scale the drawing keeps
+  the centre its bounds had (§13); the bounds are the items, the ring's circle where connectors draw along it, and now
+  the spacers the layout places on the ring and draws as nothing (Text Cycle's dummy between two nodes: 63.32 squares,
+  the top one's top 0.15 from the frame's, the right one's right at 483.39). The top-right node at custScaleY 150 %
+  reaches 8.09 above the frame and everything moves 4.12 down, half of 8.09 + 0.15, where the engine, bounding by the
+  circle 31.81 from the top, moved it 18.85 (s03-13, 14.8 pt off, and t03-04 to -06). The same node at 40 % both ways
+  leaves the right dummy the drawing's right edge: everything 21.86 right (t03-02, -03). Two candidates were tried and
+  dropped on the way: the connectors' cached boxes (right for the top, 9.9 pt wrong sideways) and their stems' outer
+  edge (the reverse).
+- **U49 and U52: the frame holds a radial move, never pulls an item back in** (`AlgCycle.handEdits`). An item already
+  past the frame's edge (hand-scaled out of it) and moved further out stays where it is along that axis: the node at
+  custScaleY 150 %, its top at -3.97, at custRadScaleRad 110, 120 and 130 % moves along x (389.02, 401.70, 414.37) and
+  keeps its top; moved inwards (90 %) it comes back freely (3.34). The engine clamped it to the frame (0.00). This is
+  §13's rule for a composite's moved child, on a ring. **It is what the survey's Radial Cycle s82-026cc773d1-01 was**:
+  its top spoke, scaled, stands 1.23 pt above the frame and its custRadScaleRad of a hair over 100 % asked for more;
+  the engine pulled it back to 0. That deck now passes (0.09 pt), which closes U47 / U52. The probes of t06 all passed
+  at HEAD because none had the spoke past the frame before its move: a turn of 2 % either way leaves the top spoke at
+  0.19; a lower spoke at custScaleY 110 or 130 % grows about its centre and nothing else moves; the three together in
+  the shape of the survey's edits the same.
+- **U48, settled: the second layout's trigger** (`AlgComposite.movedPastFrame`, replacing the twelfth step's guard on
+  the root's ar). The two candidates were crossed with variant layouts. Titled Matrix under a root given an ar
+  (1.625, the frame's): tile4 at custScaleY 120 and 150 % carries the tiles 10 and 25 pt past the frame's top and
+  nothing shrinks, exactly as under the gallery's root (t02-02, -04, -05): **not the root's ar**. Cycle Matrix under a
+  root with its ar removed: quadrant1 at custScaleY 200 % is laid out again (t01-05): the nested composite decides,
+  and what Cycle Matrix's circle and children have that Titled Matrix's matrix lacks is an ar of their own. The same
+  variant gave the trigger's second half. Its circle is 320 of the 400 pt (below): quadrant1 at 150 % reaches 16.40
+  past the circle and stays 23.60 inside the frame, and Word centres it 8.20 down and lays nothing out again (t01-04);
+  at 200 % it reaches 11.04 past the frame, the content moves 25.52, and the diagram is 0.9396 of itself, 400 / 425.7,
+  though after the centring nothing stands past the frame at all (t01-05). So: **a nested composite that keeps an
+  aspect, whose hand-scaled content reached past the frame's top or bottom before the composite centred it, lays the
+  diagram out again in a frame of frame / (frame + the distance it moved the content)**. In the gallery's Cycle Matrix
+  the circle is the frame's height, so "past the circle" and "past the frame", and "the move" and "carried past",
+  coincided; every earlier probe is unchanged. The downward factor at a third size: quadrant3 at 175 %, 0.9504 for
+  the rule's 0.9500 (t01-02, within the measure). **Sideways never**: quadrant1 at custScaleX 150 and 200 % in a 300 x 400 frame,
+  the circle the frame's width less the children's share, 2.2 pt past the frame's left at 200 %: the content centred,
+  every size kept (t01-07, -08; exact at HEAD).
+- **U51, in part: custom rows that overflow with the font size at its floor shrink to the frame**
+  (`AlgLinear.shrunkAlong`). Three parents custom at 72, 84 or 96 pt (theme face or Arial), or 48-word parents at 24
+  or 36 pt, need more than the frame: Word's rows are 132.49 to 132.95 whatever the size, 0.81 to 1.10 pt apart, the
+  column the frame's height. The spacers give the mechanism away: they are 0.08 of the font size in mm, 14.74 pt at the
+  65 pt the search starts from (and at 60 pt custom, which fits: rows 113.78, 14.73 apart) and 1.13 at the rule's floor
+  of 5: the search took the size to its floor, and then everything along the flow was shrunk by the frame over the
+  total. The engine left the rows as they grew (139 to 350 pt, a deck up to 567 pt off). Now, only where
+  every text in the run is custom and the size is at its floor already (above it the search still lowers the size
+  first: the first gate without that condition broke four decks whose rows fit at a lower size), the run's sizes
+  shrink on the bisection's grid: 132.49 at 72 pt for Word's 132.49, 132.76 at 96 for 132.61, 133.02 at 36 pt long for
+  132.95 (t05-05 to -07, -11 to -13, -16, -17, all within 0.3 pt).
+
+### 18.2 Measured, not ported
+
+- **U50 (the swap to leftCircularArrow), to the percent.** custScaleY at which the arrow is still swapped / first
+  not: arrowWedge1 at two nodes (head at 84.5 degrees) 69 / 70; three (24.5) 73 / 74; four (354.5) 74 / 75; five
+  (336.5) 74 / 75; six (324.5) 75 / 76; seven (316.0) 74 / 75; three nodes' arrowWedge2 (144.5) 63 / 64; arrowWedge3
+  (264.5) 65 / 70 (55, 60 and 65 all swapped). So the first arrows from three nodes up swap within two percent of each
+  other (73.x to 75.x, six nodes highest, not monotone in the count or the head's angle); two nodes, whose arrow is a
+  semicircle, and the other two arrows of three sit lower (69.x, 63.x, 65 to 70), and those two have the first
+  arrow's sweep. No function of the head's angle, the start's angle or the sweep fits all eight; the preset's own
+  guides weren't worked through. Fourteen decks differ by the preset alone. Not ported: a table of eight thresholds
+  is not a rule (U54).
+- **U51, the rest: the height itself.** One point each where the rows grow and fit: 60 pt in the theme's face 113.78
+  (the engine 116.08, 2.3 over; r04-02's 114.24 with children) and in Arial 110.78 (the engine 111.37, 0.6 over). So
+  the engine's measure of Arial (Arimo here) is right and its measure of the theme's display face at 60 pt is 1.7 pt
+  taller than Word's for one line: the face's line height, not a slack law. At 36 and 48 pt the rows are the unedited
+  95.81 (the text fits them). The 48-word rows: fitted (no custom text) 123.63 at 22 pt for the engine's 122.92, and
+  custom at 18 pt 101.80 for 100.57: about 0.2 pt a line the other way, several lines deep (t05-14, -15: 1.1 and 1.8
+  pt). **t05-14 is an unedited deck that misses** (below).
+- **U48's variant with no root ar, unedited (t01-03, 64.7 pt off).** Not Cycle Matrix, and no gallery layout, but it
+  shows a rule the engine lacks: with no ar the root is the whole 650 x 400, the children composite (h = 0.77 w) wants
+  650 x 500.5, and Word lays the whole diagram out 0.8 of that: the circle 320 (quadrants 138.56), child1 197.80 x
+  128.13 at (64.74, -0.20), the children composite 0.2 pt past the frame both ends (0.8, where 400 / 500.5 is 0.7992:
+  a grid). The engine leaves the children composite its 500.5 (child1 at -50) and the circle 400. t01-04 and -05 are
+  off by the same and can't be read closer than 18.1 does (U53).
+
+### 18.3 Gate, tests, list
+
+The gate is the twelfth step's twenty-two sets and open5, against the twelfth step's reports and HEAD's open5 report:
+**55 decks better, none worse** by the list's measure or by distance. open5 44 to 60 of 80; open4 63 to 74 of 88 and
+open3 29 to 39 of 52 (Text Cycle's arrows); open2 41 to 50 of 56; open 80 to 84 of 92; edit 147 to 148 of 151; the
+survey 108 to 109 of 158 (its Radial Cycle); the other sixteen sets unchanged (gate/cmpall.txt). Tests:
+`SmartArtOpen5RoundTest` (three, on synthetic layouts shaped like Text Cycle's and Vertical Bullet List's) and
+`SmartArtOpen4RoundTest`'s second-layout test rewritten to the trigger as measured (the nested composite's ar; inside
+the frame; past it before the centring; under either root); those four fail at 9cef1bbdf. Nine mutants, each killed:
+
+- P1 second layout: whatever the nested composite keeps: run 6, killed by aCompositeCentringItsOwnContentCountsAsItWillStand, aPartCarriedPastTheFrameLaysTheDiagramOutAgainSmaller
+- P2 second layout: content inside the frame too: run 6, killed by aPartCarriedPastTheFrameLaysTheDiagramOutAgainSmaller
+- P3 second layout: past the top not seen: run 6, killed by aPartCarriedPastTheFrameLaysTheDiagramOutAgainSmaller
+- P4 arrow ends: on the ring whatever the item's radius: run 6, killed by anArrowMeetsAMovedNodeWhereItsOwnRingCrossesItsBox, theArrowsBoxesBoundTheDrawingAndTheFrameNeverPullsAnItemBackIn
+- P5 arrow ends: the entering end on the ring: run 6, killed by anArrowMeetsAMovedNodeWhereItsOwnRingCrossesItsBox, theArrowsBoxesBoundTheDrawingAndTheFrameNeverPullsAnItemBackIn
+- P6 ring bounds: spacers not counted: run 6, killed by theArrowsBoxesBoundTheDrawingAndTheFrameNeverPullsAnItemBackIn
+- P7 radial move: the frame pulls an item back in: run 6, killed by theArrowsBoxesBoundTheDrawingAndTheFrameNeverPullsAnItemBackIn
+- P8 custom rows: left to overflow: run 6, killed by customRowsThatOverflowWithTheSizeAtItsFloorShrinkToTheFrame
+- P9 custom rows: shrunk above the floor too: run 6, killed by customRowsThatOverflowWithTheSizeAtItsFloorShrinkToTheFrame
+
+The module suite: 358 tests in 45 classes, no failures or errors, 5 skipped (355 before, and the three new); SmartArtFoTest and SmartArtHtmlTest 24.
+
+The list, regenerated with open5 as a criterion set (W/op5/edits.tsv: 80 rows, 65 with edits or custom text). The
+variant-layout decks carry our uniqueIds, so the script counts them as layouts of their own: none is listed (0
+urn:docx4j.org lines) and their misses (t01-03 to -05) don't count against Cycle Matrix, rightly, since the miss is
+the variant's own unedited layout (U53); the Titled Matrix variants pass.
+- **Text Cycle moves from the second tier to the first**: every edited probe of it in five rounds passes now.
+- **Vertical Bullet List leaves the list**, from the second tier, by the script's rule: t05-14, an unedited deck (three
+  48-word parents, nothing custom), is 1.1 pt off, at HEAD as after the port (the row 122.92 for Word's 123.63). It is
+  the first unedited Vertical Bullet List with rows several lines deep that any round has held; the layout's other
+  unedited decks in the gate pass. This is the round exposing an old difference, not the port making one, and the alternative
+  (keep it in the second tier, t05-14 recorded as U55) is written beside the strict list as
+  allowed-layouts-alt.txt. Committed strict, the script's rule as in the sixth step; keeping it is Jason's call.
+- No other layout moves. Strict: 92 in the first tier, 5 in the second. With Vertical Bullet List kept: 92 and 6.
+
+### 18.4 Open
+
+- **U53** A root composite's content taller than the frame, unedited: the whole diagram laid out smaller (Cycle Matrix
+  under a root with no ar: 0.8). Only a variant layout shows it; wanted before porting: a gallery layout that does, if
+  any (a survey of root composites whose children's constraints exceed the frame), and the factor's grid (the variant
+  in frames 650 x 300, 650 x 350, 650 x 450).
+- **U54** (was U50) The swap's rule. The eight thresholds are measured; wanted is a derivation, not more probes: work
+  the circularArrow preset's guides for a box flattened to the threshold and see what changes sign there (the
+  arrowhead's fit, maxAng), then check it against 18.2's eight.
+- **U55** (was U51) Text several lines deep in a row that grows: Word's row about 0.2 pt a line taller than the
+  engine's (fitted at 22 pt, custom at 18 pt), and the theme's display face at 60 pt 1.7 pt shorter for one line.
+  Wanted: one parent, fitted, with text of 1, 2, 3, 4, 5 and 6 lines (word counts chosen to wrap so) in the theme's
+  face and in Arial; the same custom at 60 pt for one and two lines.
+- **U56** The second layout sideways under a composite keeping an aspect is settled as never (18.1) for content past
+  the frame's side; not measured: content past both the top and a side at once.

@@ -54,6 +54,7 @@ urn:microsoft.com/office/officeart/2005/8/layout/bList2
 urn:microsoft.com/office/officeart/2005/8/layout/bProcess4
 urn:microsoft.com/office/officeart/2005/8/layout/chart3
 urn:microsoft.com/office/officeart/2005/8/layout/chevronAccent+Icon
+urn:microsoft.com/office/officeart/2005/8/layout/cycle1
 urn:microsoft.com/office/officeart/2005/8/layout/cycle4
 urn:microsoft.com/office/officeart/2005/8/layout/cycle6
 urn:microsoft.com/office/officeart/2005/8/layout/default
@@ -96,10 +97,8 @@ urn:microsoft.com/office/officeart/2005/8/layout/venn1
 urn:microsoft.com/office/officeart/2005/8/layout/venn3
 # Laid out only for a diagram with no hand edit (no dgm:prSet cust* attribute; phase 8 findings §9): every
 # instance with none within 1 pt, as above; a diagram with one is drawn as its text.
-urn:microsoft.com/office/officeart/2005/8/layout/cycle1 unedited
 urn:microsoft.com/office/officeart/2005/8/layout/cycle2 unedited
 urn:microsoft.com/office/officeart/2005/8/layout/cycle8 unedited
 urn:microsoft.com/office/officeart/2005/8/layout/list1 unedited
 urn:microsoft.com/office/officeart/2005/8/layout/process1 unedited
 urn:microsoft.com/office/officeart/2005/8/layout/process2 unedited
-urn:microsoft.com/office/officeart/2005/8/layout/vList2 unedited
