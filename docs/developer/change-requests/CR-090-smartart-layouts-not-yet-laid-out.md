@@ -69,6 +69,15 @@ a placement scatter. If so, it is the cheapest win in this CR and the most valua
 Diverging Radial and Converging Radial use the same algorithm and miss by more; whether they share the cause is for
 phase 1 to read.
 
+**Corrected by phase 1 (2026-11-26, `CR-090-notes/phase1-findings.md` §1): the uniformity is an artefact.** Every set's
+base probe is the same diagram, three spokes at 650 x 400. That shape falls in CR-082 phase 4's 127/128 case (its
+§13.13 to §13.15): Word's item size is the grid's value times 127/128 where the grid's layout overshoots the frame by
+a small margin, and the hand-edited probes in rad, mv and st3 inherit it from that base. Across the gate's 26 unedited
+Basic Radials, Word's hub is either about 0.9983 of the exact fit (within 1 pt) or about 0.9915 (off). The same three
+spokes fall in each cluster at different frames. No selector could be written from the data in hand, so nothing is
+ported yet: phase 1 needs a Word round (cr090-radial, phase1-findings.md §4). Diverging Radial and Converging Radial
+don't share the cause (§2 there).
+
 ## 3. The cheap end
 
 Single gallery instances that miss by a few points. They are grouped by what the gallery's report shows.
@@ -172,4 +181,5 @@ Phases 1 to 4 are expected to be a step or two each. Phase 5 is the open-ended o
 
 - Phase 0 done 2026-11-26 (0d5339fca): this CR and `CR-090-notes/layouts-not-listed.md`; accepted the same day, D1 to D5
   as recommended.
-- Phase 1 (Basic Radial) started 2026-11-26.
+- Phase 1 (Basic Radial) started 2026-11-26. Its first pass ported nothing: §2.1's uniform miss is CR-082's 127/128 residue, and the
+  selector needs Word's round cr090-radial (designed in `CR-090-notes/phase1-findings.md` §4; being built).
