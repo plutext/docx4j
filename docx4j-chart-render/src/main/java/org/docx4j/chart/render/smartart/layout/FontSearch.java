@@ -133,10 +133,25 @@ final class FontSearch {
 					|| b.x + b.w > box.x + box.w + SPILL_TOLERANCE_PT || b.y + b.h > box.y + box.h + SPILL_TOLERANCE_PT) {
 				return false;
 			}
+			// a run's child hand-scaled past the run across its flow fits at no size: Vertical Bullet List's parentText at
+			// custScaleX 101 % or more takes the search to its floor, 5 pt (Word's rounds cr082-edit vList2-04, cr082-open
+			// op09-06 and -07); the box itself is held to the run (AlgLinear.arrange)
+			Box frame = n.root().box;
+			if (n.linCross != null && n.parent != null && "lin".equals(n.parent.algType()) && frame != null) {
+				// against the diagram's frame, as the thickness is held (AlgLinear.arrange): Vertical Box List's parentText
+				// at custScaleY 150 % spills out of its row and the search settles at 28 pt (round cr082-open, op10-03)
+				double across = AlgLinear.flowsHorizontally(n.parent) ? frame.h : frame.w;
+				if (n.linCross > across + SPILL_TOLERANCE_PT) {
+					return false;
+				}
+			}
 			Double font = LayoutFont.of(n);
 			NodeText text = font == null ? null : context.textOf(n);
 			if (text != null) {
-				double[] tb = SmartArtLayout.textRectSize(n, b.w, b.h);
+				// a hand-scaled node's text against the box it grew before the scale (TextGrow: grown so that the scaled
+				// box holds the text with no slack, which the fit's own slack would fail)
+				Box grown = n.laidOut != null ? n.laidOut : b;
+				double[] tb = SmartArtLayout.textRectSize(n, grown.w, grown.h);
 				int size = text.sizeAt(font);
 				if (!TextFit.fitsAt(n, text, size, tb[0], tb[1], context.measure, ref -> {
 					Double f = LayoutFont.of(ref);

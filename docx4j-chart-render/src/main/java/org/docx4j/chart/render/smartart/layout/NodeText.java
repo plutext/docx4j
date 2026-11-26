@@ -119,7 +119,8 @@ final class NodeText {
 	}
 
 	/**
-	 * Whether the shape's text is custom: its first paragraph (its node's own) is custom text (custT). Word then fits
+	 * Whether the shape's text is custom: any paragraph of it is custom text (custT; its node's, round cr082-edit, or a
+	 * child's alone, round cr082-open op06-07, where the node's paragraph is then cached at 36). Word then fits
 	 * none of the shape's text and leaves it out of its size group: its custom paragraphs keep their runs' sizes and
 	 * the others are cached at {@link #UNFITTED_PT} (Word's round cr082-edit: Framed Text Picture
 	 * FramedTextPicture-02, the first item's node at 13 pt custom, its child bullet 36, the other two items fitted
@@ -127,7 +128,21 @@ final class NodeText {
 	 * child bullet 36 in a 553 x 120 box, for 29 unedited). A body whose first paragraph isn't custom is fitted whole.
 	 */
 	boolean customShape() {
-		return !paragraphs.isEmpty() && paragraphs.get(0).custom;
+		for (Paragraph p : paragraphs) {
+			if (p.custom) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The size a custom shape's first paragraph is cached at: {@code own}, the size its point's runs state, where the
+	 * paragraph is custom, else {@link #UNFITTED_PT} (Word's round cr082-open, op06-07: Framed Text Picture's child at 9
+	 * pt custom and its node not: the node at 36).
+	 */
+	double firstParagraphPt(double own) {
+		return !paragraphs.isEmpty() && paragraphs.get(0).custom ? own : UNFITTED_PT;
 	}
 
 	/**

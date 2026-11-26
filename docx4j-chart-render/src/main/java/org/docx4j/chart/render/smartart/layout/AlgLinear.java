@@ -287,8 +287,18 @@ final class AlgLinear {
 				size = horizontal ? new double[] { unreachedAlong(size[0], f[0], scale), size[1] }
 						: new double[] { size[0], unreachedAlong(size[1], f[1], scale) };
 			}
-			sizes.add(size);
 			double sx = custScale(child, true), sy = custScale(child, false);
+			if (sx == 1 && sy == 1 && content == null) {
+				// a part scaled across the flow thickens its child: Process List's header at custScaleY 150 and 200 %, the
+				// column 74.27 and 99.02 tall at the top, the run's band grown and everything centred again, 12.38 and
+				// 24.76 pt up (Word's round cr082-open, op11-02 to -04; the child at 150 % the same)
+				double[] across = partsHandExtent(child, horizontal ? size[0] : box.w, horizontal ? box.h : size[1], !horizontal);
+				if (across != null) {
+					double ext = across[1] - across[0];
+					size = horizontal ? new double[] { size[0], Math.max(size[1], ext) } : new double[] { Math.max(size[0], ext), size[1] };
+				}
+			}
+			sizes.add(size);
 			double[] parts = sx == 1 && sy == 1 && content == null ? partsHandExtent(child, size[0], size[1], horizontal) : null;
 			if (parts != null) {
 				// the parts' scaled extent takes the slot; the child itself keeps its size in it
@@ -318,7 +328,7 @@ final class AlgLinear {
 		return new Measure(scaled, total, cross, spacing, stated, sizes, partLo);
 	}
 
-	private static boolean flowsHorizontally(LayoutNode node) {
+	static boolean flowsHorizontally(LayoutNode node) {
 		String dir = node.alg.param("linDir") == null ? "fromL" : node.alg.param("linDir");
 		return "fromL".equals(dir) || "fromR".equals(dir);
 	}

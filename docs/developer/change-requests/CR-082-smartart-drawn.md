@@ -601,6 +601,16 @@ in the load survey's catalogue (its `parts` column, through the portfolio).
     Picture, Opposing Ideas, Upward Arrow, Process List, Grouped List, Segmented Process, Staggered Process, Basic and
     Linear Venn), the second 17 to 8. Open: the ring's radius-and-increment scales (Radial and Text Cycle), Segmented
     Cycle's wedge, Vertical Box and Bullet Lists' text (U25-U32).
+  - **Ninth step done 2026-11-26** (Word's round cr082-open, 92 diagrams on the eighth step's open questions, findings
+    §14; Jason: "let's try to settle those open questions U25–U32 in §13 with Word rounds"; Fable-ported). Settled and
+    ported: a ring's increment scale turns a node by a share of the step between nodes (U25); content past a box counts
+    in full where the composite child aligns nothing (U26); Segmented Cycle's wedge scaled about its centre and moved
+    by its own size (U27, its arrow swap open); a custom shape's other paragraphs at 36 pt (U28); a text scaled past
+    the frame takes the font search to its floor, a row scaled along the column grows (U30, in part); a part scaled
+    across a run grows its band (U31); a reversed snake's short line hugs the far end (U32). The round 45 to 75 of 92
+    within 1 pt, cr082-edit 142 to 147; nothing worse in 19 sets. The list unchanged (89 + 8). Open: U33-U37 (a ring's
+    arcs beside a radius-scaled node, the wedge swap, Vertical Box List's 12 pt text, the search's size on a scaled
+    row).
 
 ## 7. Risks
 

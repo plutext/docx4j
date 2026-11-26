@@ -554,7 +554,7 @@ final class AlgConnector {
 		}
 		double[] ring = cycle != null && isDescendant(dst, cycle) ? cycle.ring : null;
 		// the connector's size across, and its dimensions off the parent's constraints as the cycle placed them
-		thickness(node, node.box.h);
+		thickness(node, (node.laidOut != null ? node.laidOut : node.box).h);
 		rederiveFromParent(node);
 		Double diam0 = node.values.get("diam");
 		boolean radial = "radial".equals(begCode) && "radial".equals(endCode);
@@ -613,7 +613,13 @@ final class AlgConnector {
 		double radius = Math.abs(diamV) / 2;
 		boolean cw = (diamV >= 0) != longWay;
 		double cx, cy;
-		if (ring != null && Math.abs(radius - ring[2]) < 1e-6) {
+		// the ring's own centre only while both ends sit on the ring: a node moved along its radius by custRadScaleRad
+		// takes its arcs with it, each the circle of the stated diameter through its two ends (Radial Cycle's blockArcs
+		// at 120 % and Text Cycle's circular arrows at 80 %: Word's round cr082-open, op01-05 to -07, -11, -15, op02-06,
+		// -07, -11, -15)
+		boolean onRing = ring != null && Math.abs(Math.hypot(beg[0] - ring[0], beg[1] - ring[1]) - ring[2]) < 1
+				&& Math.abs(Math.hypot(end[0] - ring[0], end[1] - ring[1]) - ring[2]) < 1;
+		if (ring != null && Math.abs(radius - ring[2]) < 1e-6 && onRing) {
 			cx = ring[0];
 			cy = ring[1];
 		} else {
@@ -665,7 +671,46 @@ final class AlgConnector {
 		adj.put(5, thh / side);
 		node.adjustments = adj;
 		node.curvePreset = cw ? "circularArrow" : "leftCircularArrow";
+		handEdits(node);
 		return true;
+	}
+
+	/**
+	 * A curved connector's hand edits (Segmented Cycle's arrowWedge1, Word's rounds cr082-edit cycle8-02 to -05 and
+	 * cr082-open op05): custScaleX / Y scale its box about its centre (150 % wide: 566.40 for 377.60; 50 to 150 % tall:
+	 * 188.80 to 566.40), the arc's adjustments as they were; custLinFactX / Y and custLinFactNeighborX / Y alike move
+	 * it by that fraction of its own (unscaled) width / height (30 %: 113.28; 50 %: 188.80), the box's centre held
+	 * inside the diagram's frame (100 %: the centre at the frame's right edge, 461.20 + 188.80 = 650; -100 % up: at
+	 * its top). Not ported: Word caches the wedge at custScaleY 50 and 70 % as a leftCircularArrow, at 90 % and above
+	 * and the second wedge at 70 % as a circularArrow (phase 8 findings, section 14).
+	 */
+	private static void handEdits(LayoutNode node) {
+		org.docx4j.dml.diagram.CTElemPropSet pr = node.point == null ? null : node.point.presByName.get(node.name);
+		if (pr == null || node.box == null) {
+			return;
+		}
+		Box b = node.box;
+		double sx = AlgLinear.custScale(node, true), sy = AlgLinear.custScale(node, false);
+		double w = b.w * sx, h = b.h * sy;
+		double cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+		double fx = fraction(pr.getCustLinFactX()) + fraction(pr.getCustLinFactNeighborX());
+		double fy = fraction(pr.getCustLinFactY()) + fraction(pr.getCustLinFactNeighborY());
+		if (sx == 1 && sy == 1 && fx == 0 && fy == 0) {
+			return;
+		}
+		node.laidOut = b;
+		Box frame = node.root().box;
+		cx += fx * b.w;
+		cy += fy * b.h;
+		if (frame != null) {
+			cx = Math.max(frame.x, Math.min(cx, frame.x + frame.w));
+			cy = Math.max(frame.y, Math.min(cy, frame.y + frame.h));
+		}
+		node.box = new Box(cx - w / 2, cy - h / 2, w, h);
+	}
+
+	private static double fraction(Integer v) {
+		return v == null ? 0 : v / 100000.0;
 	}
 
 	/**

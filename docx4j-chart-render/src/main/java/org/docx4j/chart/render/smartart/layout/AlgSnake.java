@@ -481,9 +481,13 @@ final class AlgSnake {
 			double thick = lineAcross(l, row);
 			double len = lineAlong(l, gapAlong, row);
 			boolean reversed = reverseAlternate && li % 2 == 1;
-			// off="ctr" centres a line along the grid; otherwise it starts at its own end, a reversed
-			// line from the far end (a short one hugs it, as the unscaled grid's)
-			double alongAt = centreLines ? (gridAlong - len) / 2 : reversed ? gridAlong - len : 0;
+			// off="ctr" centres a line along the grid (Basic Block List); otherwise a line starts at its own end, and in
+			// a revDir snake a short line hugs the end where the flow joins the next line: a reversed line's start, and a
+			// forward line's end where a line follows (Basic Bending Process, its first node at custScaleX 150 % alone
+			// on the first line, at the grid's right, 250.07..624.74; Word's round cr082-open, op12-02); a last forward
+			// line keeps its own end (the survey's s82-2a3742a575-03)
+			boolean last = li == lines.size() - 1;
+			double alongAt = centreLines ? (gridAlong - len) / 2 : reversed || reverseAlternate && !last ? gridAlong - len : 0;
 			for (int k = 0; k < l.size(); k++) {
 				double[] c = l.get(reversed ? l.size() - 1 - k : k);
 				LayoutNode cell = cells.get(i + (reversed ? l.size() - 1 - k : k));

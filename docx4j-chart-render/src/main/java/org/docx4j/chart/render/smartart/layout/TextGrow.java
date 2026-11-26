@@ -67,6 +67,11 @@ final class TextGrow {
 
 	/** The height {@code node}'s text needs at width w, or null (no size yet, no text, a word too wide). */
 	static Double needHeight(LayoutNode node, double w, double h) {
+		return needHeight(node, w, h, true);
+	}
+
+	/** As above; without {@code slack}, the text's height and insets alone. */
+	static Double needHeight(LayoutNode node, double w, double h, boolean slack) {
 		LayoutContext context = LayoutContext.of(node);
 		Double font = LayoutFont.of(node);
 		if (context == null || context.measure == null || font == null || !(w > 0)) {
@@ -89,7 +94,7 @@ final class TextGrow {
 			if (m == null || m[1] != 0) {
 				return null;
 			}
-			double need = m[0] + GROW_SLACK_EM * size + margins[1] + margins[3];
+			double need = m[0] + (slack ? GROW_SLACK_EM * size : 0) + margins[1] + margins[3];
 			if (box[1] >= need - 1e-6) {
 				return height;
 			}
@@ -105,7 +110,16 @@ final class TextGrow {
 			gh = node.growFloorH;
 		}
 		if (canGrow(node, "h")) {
-			Double need = needHeight(node, w, gh);
+			// a hand-scaled node grows so that its scaled box holds the text, with no slack: Vertical Bullet List's
+			// parentText at custScaleY 70 % grows to 94.80 for the 66.36 (45.36 of text and 21 of insets at 35 pt) its
+			// scaled box holds (Word's round cr082-edit vList2-05; round cr082-open op09-02 to -05 and -08: 43, 35, 26,
+			// 40, 45 pt at 90, 70, 50 %, all rows 70 %, and 70 % in a 600 pt frame)
+			double cs = AlgLinear.custScale(node, false);
+			// the text's own need (from no height), over the scale: the floor a search recorded is the unscaled box already
+			Double need = cs > 0 && cs != 1 ? needHeight(node, w, 1e-3, false) : needHeight(node, w, gh);
+			if (need != null && cs > 0 && cs != 1) {
+				need = need / cs;
+			}
 			if (need != null && need > gh) {
 				gh = need;
 			}

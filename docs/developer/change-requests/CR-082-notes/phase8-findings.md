@@ -862,3 +862,103 @@ above), the second **17 to 8** (Radial Cycle, Text Cycle, Segmented Cycle, Verti
 | U30 | The font search against a hand-scaled text box (13.2) | the width held to the box; the search as it is | vList2-04, -05 | the shrunk box's text at each size; a text scaled past the frame |
 | U31 | A hand-scaled part's extent across the run's flow (13.1) | the band unchanged | none | a composite's part scaled across in a lin that chases its thickness |
 | U32 | A snake cell's parts scaled in a reversed or right-to-left grid (13.1) | the grid as it is | none | Basic Bending Process with a cell's part at 150 % |
+
+## 14. Ninth step: Word's round cr082-open (the eighth step's open questions)
+
+Begun 2026-11-26 on Jason's word ("let's try to settle those open questions U25–U32 in §13 with Word rounds"). One
+round, cr082-open (`build_phase8_open_probes.py`; run on Jason's standing word for CR-082 rounds): 12 jobs, 92
+diagrams with no cache, one job a question (two where a question spans two layouts), each job's first diagram the
+unedited pair, purpose-built content (the gallery's diagrams and generated one-word nodes). All silent, nothing
+repaired, every diagram cached, all 87 cust* attributes kept; the thirteen presentation points the builder wrote for
+generated rings were rewritten by Word (presStyleCnt the real count, presStyleIdx renumbered with the hub left out,
+presLayoutVars added) with the edit kept, and the builder now writes them so. HEAD (f09b269de) against the round: 44
+of 92 by the list's measure (17 exact, 45 within 1 pt). The port, by the Claude Fable 5.1 subagent in one pass as §13:
+**75 of 92**.
+
+### 14.1 What the round settled
+
+- **U25, custRadScaleInc and Rad (op01 Radial Cycle, op02 Text Cycle: 30 probes).** Inc 10 % turns a node 4.0 degrees
+  at three nodes, 3.0 at four, 2.4 at five; 20 % twice that, -20 % the other way; the same with Rad 120 %. On a ring
+  where a spacer (an arc, a circular arrow) takes a position between nodes the unit is a third of the step between
+  nodes; on a plain ring (Basic Radial, Basic Cycle, §13.11) half of it: `AlgCycle.incTurn`, Inc x step / (1 + the
+  positions a node takes). Rad alone: exactly 1.2 r and 0.8 r, nothing else moving; the frame holds a node per axis
+  (op02-05, -11: y at 400 - h, x where the scaled radius put it). 21 of the 30 pass; the nine that don't are the ring's
+  connectors beside a node moved by Rad, which Word draws through the moved node (op01-05: the blockArcs' boxes 176.85,
+  89.60 and 203.49, 43.46 for 160.40, 49.34; op02-06: the two arrows 39.30 up): the engine places them on the ring
+  (U33).
+- **U26, a composite child's content past its box (op03 Upward Arrow, op04 Titled Matrix: 9).** Upward Arrow's
+  textBox3c at custScaleX 200 %, 11 pt past the frame's right: everything 8 pt left (the arrow 5 to -3): the content
+  counts in full. Titled Matrix's tiles at 120 % past the frame: nothing moves. arrowDiagram3 places its children with
+  horzAlign and vertAlign none; the matrix composite aligns its own: a root composite's composite child counts by its
+  content along an axis it leaves unaligned, by its box otherwise (`AlgComposite.align`). All 9 pass; §13's "as far as
+  the box" was the wrong reading of the same two layouts.
+- **U27, Segmented Cycle's arrowWedge (op05: 11).** custScaleY 50 and 70 %: a leftCircularArrow 188.80 and 264.32 tall;
+  90, 110, 150 %: a circularArrow 339.84, 415.36, 566.40; custScaleX 70 %: 264.32 wide; arrowWedge2 at 70 %: a
+  circularArrow; all about the centre, the adjustments as they were. custLinFactNeighborX 100 %: 318.05 right, the
+  box's centre at the frame's right edge; NeighborY -100 %: the centre at the top; custLinFactX 50 %: 188.80, half its
+  width. Ported in `AlgConnector.handEdits` (the routed arc scaled about its centre, moved by its own unscaled size,
+  the centre held in the frame); `AlgComposite.handScale` leaves a connector's stated box alone, which sizes its head
+  and stem. 9 of 11 pass; the swap to leftCircularArrow (below a threshold between 70 and 90 %, and not on arrowWedge2)
+  stays unported (U34).
+- **U28, a custom shape's non-custom paragraphs (op06 Framed Text Picture, op07 Staggered Process: 11).** 36 pt holds
+  at custT 13, 20 and 40, with two child bullets, at 400 x 250, and on Staggered Process; node 2 custom with node 1 not
+  leaves node 1 fitted alone. The child custom at 9 pt with the node not: the node's paragraph at 36 as well. A shape is
+  custom when any of its text points is (`NodeText.customShape`, `SmartArtLayout.customSize`), its first paragraph at
+  its own size where custom, else 36. All 11 pass.
+- **U29, Vertical Box List's childText at 12 pt (op08: 5).** custT 12 on every point: 82.59 again (the engine 81.15);
+  on the parents only, the 131 % scales with and without the move: exact. The 1.44 comes with the childText's own
+  custom 12 pt text (U35). 4 of 5.
+- **U30, the font search against a hand-scaled box (op09 Vertical Bullet List, op10 Vertical Box List: 11).**
+  parentText at custScaleX 101 % or 120 %: the floor, 5 pt; a text scaled past the frame across its run fits at no size
+  (`FontSearch.fits`, against the diagram's frame). At custScaleY 90, 70, 50 %: 43, 35, 26; every row 70 %: 40; 70 % in a
+  600 pt frame: 45; the scaled row's box is the grown unscaled box times the scale (66.36 = 94.80 x 0.7, 94.80 the
+  text's height and insets at 35 with no slack, shared by the equ group): `TextGrow.grown` grows a hand-scaled node to
+  its text's need over the scale, slack-free, and the search measures the text in the grown box. Vertical Box List's
+  parentText at 150 %: 28 pt. 7 of 11 pass; the engine settles one to four sizes above Word on the 70 and 50 % rows,
+  its text 2 pt taller at 35 pt (U36).
+- **U31, a part scaled across a thickness-chasing run (op11 Process List, Linear Venn: 6).** A header at 150 or
+  200 %: its column 74.27 or 99.02 tall at the band's top, the band grown and everything centred again (12.38, 24.76
+  up), no refit of the widths; the child at 150 % the same; Linear Venn's circle at 150 % about its centre, nothing
+  else. `AlgLinear.measure` takes a child's cross size from its parts' scaled extent across. All 6 pass.
+- **U32, a snake's reversed grid (op12: 9).** Basic Bending Process (revDir, no off) with node 1 at 150 %: alone on the
+  first line, at the grid's right where the reversed line below starts (250.07..624.74); node 3 at 150 % on the
+  reversed line, Vertical Bending Process, Framed Text Picture reversed and with four items: as the engine had them. A
+  short line in a revDir snake hugs the far end whether reversed or not (`AlgSnake`). All 9 pass.
+
+### 14.2 Tests
+
+`SmartArtOpenRoundTest` (8, new): the third-of-a-step turn (4.0 degrees at 10 %, -8.0 at -20 %); the root centred on a
+child's content past the frame where the child aligns nothing (16.25 left), and nothing moved where it does; the
+curved connector scaled about its centre and moved by its own width, its centre held at the frame's edge; the shape
+custom by its child (the node at 36, the child 13); the revDir snake's short first line at the far end; the band grown
+by a header at 150 % (everything a quarter header up); the search's floor for a text past the frame. 7 fail on
+f09b269de (the aligning-child guard passes there too). Nine mutants, eight killed; the ninth (content in full whatever
+the child's alignment) survives because the two readings coincide on the synthetic layout (an aligning child centres
+its content, so it grows both ways): the gate's op04 and matrix1-04 are its measure. Module tests: 347, 0 failures; SmartArtFoTest and SmartArtHtmlTest 24.
+
+### 14.3 The gate and the list
+
+Nineteen sets (§13's eighteen and `open`) against §13's gate (wr1/ed-analysis/gate) and HEAD's open report (wr1/op/h1):
+`open` 17 exact / 45 within 1 pt of 92 to **28 / 75**, 37 better, none worse (the seventeen left: the nine U33 arcs, the
+two U34 swaps, U35's one, U36's five); `edit` 98 / 142 of 151 to **101 / 147**, 7 better, none worse (left: list1-03
+and vList2-05, cycle1-08 whose arrows follow its node, cycle8-03's swap); `survey` 75 / 100 of 158 to **76 / 101**, 5
+better (s82-1c92d242be-02 and s82-2f93d59dc6-01 among them), two off either way moving 0.15 pt on Alternating Flows
+170 and 470 pt off (s82-424465ae15-01, -02). The sixteen other sets, the gallery among them, unchanged to the EMU. A
+first draft of the round's snake rule moved the survey's Repeating Bending Process (s82-2a3742a575-03) 108 pt and a
+first draft of the custom shape rounded the survey's 10.5 pt texts to 11; both corrected before the gate.
+
+`allowed_layouts.py` over the eighteen criterion sets (`open` the eighteenth; its 71 hand-edited decks appended to the
+edits table, wr1/op/edits.tsv) gives §13's list unchanged: the first tier 89, the second 8. No first-tier layout is
+pushed out by the round (Upward Arrow, Process List, Framed Text Picture, Staggered Process, Basic and Linear Venn,
+Titled Matrix pass every probe); the five with a miss (Radial Cycle, Text Cycle, Segmented Cycle, Vertical Box List,
+Vertical Bullet List) are in the second tier already.
+
+### 14.4 Open
+
+| | Case | Rule followed | From | How to measure |
+|---|---|---|---|---|
+| U33 | A ring's connectors beside a node moved by custRadScaleRad (14.1) | placed on the ring | op01-05/-06/-07/-11/-15, op02-06/-07/-11/-15 | the arc's circle from its two boxes (Radial Cycle 176.85, 89.60 / 203.49, 43.46; Text Cycle 152.80 and 140.84, -39.30): through which points, of what radius |
+| U34 | Segmented Cycle's leftCircularArrow swap (14.1) | circularArrow | op05-02, -03 | custScaleY 75, 80, 85 % on arrowWedge1; 50 % on arrowWedge2 and 3 |
+| U35 | Vertical Box List's childText with its own 12 pt custom text (14.1) | the engine's growth (81.15 for 82.59) | op08-02, list1-03 | custT at 8, 12, 18, 24 on the children alone; the childText's txXfrm |
+| U36 | The search's size for a row hand-scaled along the column (14.1) | one to four sizes above Word | op09-03/-04/-05/-08 | the grown row's text height at each size (Word's 45.36 at 35: 1.296 em) against the engine's measure |
+| U37 | A composite child aligning its own content, grown asymmetrically past its box (14.1) | by its box | none (op04's tiles grow both ways) | a nested aligning composite with one part scaled past one side |

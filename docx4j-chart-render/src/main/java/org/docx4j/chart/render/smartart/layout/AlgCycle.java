@@ -306,7 +306,7 @@ final class AlgCycle {
 			}
 		}
 		placeCentred(hub, offsetX, offsetY, hubW * item, hubH * item);
-		double[] moved = handEdits(node, box, hub, groups, offsetX, offsetY, r * scale, step);
+		double[] moved = handEdits(node, box, hub, groups, offsetX, offsetY, r * scale, step, drawsRing(node) ? 2 : 1);
 		node.ring = new double[] { offsetX + moved[0], offsetY + moved[1], r * scale };
 		node.values.put("diam", 2 * r * scale);
 		placeTransitions(node, offsetX + moved[0], offsetY + moved[1], itemW * item, itemH * item);
@@ -437,7 +437,8 @@ final class AlgCycle {
 			double hubSize = Math.max(1, naturalHub * scale * 2);
 			placeCentred(hub, hubCx, hubCy, hubSize, hubSize);
 		}
-		double[] moved = handEdits(node, box, hub, groups, -minX * scale + offsetX, -minY * scale + offsetY, r0 * scale, step);
+		double[] moved = handEdits(node, box, hub, groups, -minX * scale + offsetX, -minY * scale + offsetY, r0 * scale, step,
+				drawsRing(node) ? 2 : 1);
 		node.ring = new double[] { -minX * scale + offsetX + moved[0], -minY * scale + offsetY + moved[1], r0 * scale };
 		node.values.put("diam", 2 * r0 * scale);
 		placeTransitions(node, cx0 + moved[0], cy0 + moved[1], itemW, itemH);
@@ -543,7 +544,7 @@ final class AlgCycle {
 				rotate(slots.get(i), stAng + i * step);
 			}
 		}
-		double[] moved = handEdits(node, box, null, groups, cx, cy, r0 * scale, step * count / groups.size());
+		double[] moved = handEdits(node, box, null, groups, cx, cy, r0 * scale, step * count / groups.size(), count / groups.size());
 		node.ring = new double[] { cx + moved[0], cy + moved[1], r0 * scale };
 		node.values.put("diam", 2 * r0 * scale);
 		placeTransitions(node, cx + moved[0], cy + moved[1], w[firstContent < 0 ? 0 : firstContent] * itemScale,
@@ -609,11 +610,16 @@ final class AlgCycle {
 	}
 
 	/**
-	 * custRadScaleInc turns an item about the ring's centre by its fraction of half the step between items
-	 * (Basic Radial and Basic Cycle with 3 items, round cr082-step3 c1-09, -10, c2-06: 20% turns 12 degrees; the
-	 * survey's 5- and 7-spoke radials confirm half the step, not a fixed angle).
+	 * custRadScaleInc turns an item about the ring's centre by its fraction of the step between neighbouring nodes over
+	 * one more than the ring positions a node takes: half the step on a plain ring (Basic Radial and Basic Cycle with 3
+	 * items, round cr082-step3 c1-09, -10, c2-06: 20 % turns 12 degrees), a third of it where a spacer takes a position
+	 * between nodes (Radial Cycle's arcs, Text Cycle's circular arrows: Word's round cr082-open, op01 and op02: 10 % turns
+	 * 4.0 degrees at 3 nodes, 3.0 at 4, 2.4 at 5; 20 % twice that; -20 % the other way; with custRadScaleRad 120 % the
+	 * same turn at 1.2 r). {@code positionsPerNode} is that count.
 	 */
-	static final double INC_UNIT = 0.5;
+	static double incTurn(Integer inc, double step, int positionsPerNode) {
+		return fraction(inc) * step / (1 + positionsPerNode);
+	}
 
 	private static double fraction(Integer v) {
 		return v == null ? 0 : v / 100000.0;
@@ -683,7 +689,7 @@ final class AlgCycle {
 	}
 
 	private static double[] handEdits(LayoutNode node, Box box, List<LayoutNode> hub, List<List<LayoutNode>> groups,
-			double cx, double cy, double radius, double step) {
+			double cx, double cy, double radius, double step, int positionsPerNode) {
 		double movedX = 0, movedY = 0;
 		List<List<LayoutNode>> all = new ArrayList<>(groups);
 		if (hub != null) {
@@ -733,7 +739,7 @@ final class AlgCycle {
 				continue;
 			}
 			double f = rad == null ? 1 : rad / 100000.0;
-			double turn = Math.toRadians(fraction(inc) * step * INC_UNIT);
+			double turn = Math.toRadians(incTurn(inc, step, positionsPerNode));
 			for (LayoutNode item : group) {
 				Box b = item.box;
 				double ix = b.x + b.w / 2 - cx, iy = b.y + b.h / 2 - cy;

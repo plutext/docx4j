@@ -383,7 +383,7 @@ public final class SmartArtLayout {
 			}
 			s.fontPt = size;
 			Double own = custom.get(s.textNode);
-			s.firstParagraphPt = own != null ? own : (double) t.size(t.paragraphs.get(0), size);
+			s.firstParagraphPt = own != null ? t.firstParagraphPt(own) : (double) t.size(t.paragraphs.get(0), size);
 			s.customText = own != null;
 			s.textBody = TextFit.body(s.textNode, t, size, sizes::get);
 		}
@@ -421,11 +421,12 @@ public final class SmartArtLayout {
 	}
 
 	/**
-	 * Where the shape's first point with text is custom text (prSet custT, ECMA-376 Part 1, 21.4.3.7: its formatting
-	 * set by hand), Word keeps the size its runs state and fits none of the shape's text (NodeText.customShape): the
-	 * first run's size (points), or null where that point isn't custom or states none. Points without text of their
+	 * Where any point with text the shape presents is custom text (prSet custT, ECMA-376 Part 1, 21.4.3.7: its
+	 * formatting set by hand), Word fits none of the shape's text (NodeText.customShape): the first custom point's
+	 * first run size (points; 36 where it states none), or null where no point is custom. Points without text of their
 	 * own (a transition the shape also presents) don't count. Measured with every point custom (Word's round
-	 * cr082-vlist) and with the node custom and its child not (round cr082-edit, FramedTextPicture-02, vProcess5-03).
+	 * cr082-vlist), with the node custom and its child not (round cr082-edit, FramedTextPicture-02, vProcess5-03) and
+	 * with the child custom and the node not (round cr082-open, op06-07).
 	 */
 	static Double customSize(List<Point> points) {
 		for (Point p : points) {
@@ -433,7 +434,7 @@ public final class SmartArtLayout {
 				continue;
 			}
 			if (p.source.getPrSet() == null || !Boolean.TRUE.equals(p.source.getPrSet().isCustT())) {
-				return null;
+				continue;
 			}
 			for (org.docx4j.dml.CTTextParagraph para : p.source.getT().getP()) {
 				for (Object o : para.getEGTextRun()) {
@@ -444,7 +445,7 @@ public final class SmartArtLayout {
 					}
 				}
 			}
-			return null;
+			return (double) NodeText.UNFITTED_PT;
 		}
 		return null;
 	}

@@ -217,7 +217,10 @@ final class AlgComposite {
 	static void handScale(LayoutNode child) {
 		double sx = AlgLinear.custScale(child, true);
 		double sy = AlgLinear.custScale(child, false);
-		if (sx == 1 && sy == 1) {
+		// a connector's hand edits apply to the box its routing gives it (AlgConnector), not to the box its composite
+		// states, which sizes its arrow head and stem (Segmented Cycle's arrowWedge at custScaleY 150 %: 566.40 tall
+		// with the stem and head as they were; Word's round cr082-open, op05)
+		if (sx == 1 && sy == 1 || "conn".equals(child.algType())) {
 			return;
 		}
 		Box b = child.box;
@@ -424,10 +427,9 @@ final class AlgComposite {
 	 * The children's bounding box aligned in the frame (centred unless none). Where a descendant is hand-scaled, a
 	 * composite child counts by what its own children take, laid out in its box, not by its box: Upward Arrow's arrow at
 	 * custScaleY 70 % (60..340 of 400) beside arrowDiagram3, a composite the whole frame high whose bullets and text
-	 * reach 101..400: Word centres 60..400, everything 30 pt up (round cr082-edit, arrow2-04); the content only as far
-	 * as the child's box (Titled Matrix, matrix1-04: a tile scaled past the matrix's box moves nothing). Unedited, a
-	 * composite child's box stands (a lin's always: Numbered Dots' hidden text would drag its dots). Two layouts
-	 * measured; the rule between them is an inference (phase 8 findings, section 13).
+	 * reach 101..400: Word centres 60..400, everything 30 pt up (round cr082-edit, arrow2-04), and past the frame too
+	 * (round cr082-open, op03). Unedited, a composite child's box stands (a lin's always: Numbered Dots' hidden text
+	 * would drag its dots).
 	 */
 	private static void align(LayoutNode node, Box frame) {
 		double left = Double.POSITIVE_INFINITY, top = Double.POSITIVE_INFINITY;
@@ -448,13 +450,15 @@ final class AlgComposite {
 			}
 			Box b = c.box;
 			if (edited && "composite".equals(c.algType()) && !c.children.isEmpty()) {
-				// its content, as far as its box: Titled Matrix's tile4 at custScaleX 150 % reaches 81.25 pt past its
-				// matrix composite's box and the frame, and nothing moves (round cr082-edit, matrix1-04)
+				// its content in full, past its box too, along an axis it doesn't align its own children on (horzAlign /
+				// vertAlign none: Upward Arrow's arrowDiagram3, its last text box at custScaleX 200 % reaching 11 pt past
+				// the frame's right: everything 8 pt left; Word's round cr082-open, op03-02 and -03); its box where it
+				// aligns them (Titled Matrix's matrix, its tile4 at 120 or 150 % past the frame: nothing moves; round
+				// cr082-edit matrix1-04, round cr082-open op04)
 				Box content = contentBounds(c);
-				if (content != null) {
-					double x0 = Math.max(b.x, content.x), y0 = Math.max(b.y, content.y);
-					double x1 = Math.min(b.x + b.w, content.x + content.w), y1 = Math.min(b.y + b.h, content.y + content.h);
-					b = x1 > x0 && y1 > y0 ? new Box(x0, y0, x1 - x0, y1 - y0) : b;
+				boolean freeX = "none".equals(c.alg.param("horzAlign")), freeY = "none".equals(c.alg.param("vertAlign"));
+				if (content != null && (freeX || freeY)) {
+					b = new Box(freeX ? content.x : b.x, freeY ? content.y : b.y, freeX ? content.w : b.w, freeY ? content.h : b.h);
 				}
 			}
 			any = true;
