@@ -1,9 +1,9 @@
 # CR-090: the SmartArt layouts not yet laid out with no cache - the near misses, and the ones documents use
 
-Status: PROPOSED 2026-11-26. Drafted on Jason's word after CR-082 phase 8's thirteenth step ("draft a new CR for all of
-that (ie both the cheap end, and the layouts that matter)"), from a review of CR-082's `phase6-layouts.md` against the
-gate as it stands. Its decisions are in §6, none taken yet. **To be reviewed**: no code before the review and Jason's
-decisions.
+Status: ACCEPTED 2026-11-26: D1 to D5 as recommended (Jason: "D1-D5 as recommended; start phase 1 (Basic Radial)").
+Drafted the same day on Jason's word after CR-082 phase 8's thirteenth step ("draft a new CR for all of that (ie both
+the cheap end, and the layouts that matter)"), from a review of CR-082's `phase6-layouts.md` against the gate as it
+stood. Phase 0 done 2026-11-26 (0d5339fca); phase 1 started 2026-11-26.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -132,20 +132,23 @@ Phases 1 to 4 are expected to be a step or two each. Phase 5 is the open-ended o
   stay open in CR-082's findings §18 for a later round. CR-090 takes the layouts. (b) Close phase 8 and move U53 to U55
   here. (c) Keep phase 8 open and make this CR its continuation. *Recommended: (a).* Phase 8's scope was the 100
   layouts phase 6 left; this CR's is what is left now, and the open Us are rules of listed layouts, not new layouts.
+  **Decided 2026-11-26: (a)** (Jason).
 - **D2. Order.** (a) As §5: Basic Radial first (cheap, if §2.1 holds, and the most used), then the cheap end, then the
   expensive layouts. (b) All the layouts documents use first, in sample order. (c) The cheap end first, for the count.
-  *Recommended: (a).*
+  *Recommended: (a).* **Decided 2026-11-26: (a)** (Jason).
 - **D3. A budget for phase 5's expensive layouts.** (a) One read, one Word round and one port each. A layout not within
   1 pt after that is recorded with its causes, and the phase moves on. (b) No budget: each layout until listed.
-  *Recommended: (a).* Several of these miss by 50 to 350 pt, with no single cause read.
+  *Recommended: (a).* Several of these miss by 50 to 350 pt, with no single cause read. **Decided 2026-11-26: (a)**
+  (Jason).
 - **D4. Word rounds.** The standing word for CR-082's probe rounds covers this CR's: purpose-built probes, staged
   through the portfolio session, on days Jason has cleared of golden cuts. Survey numbers are used only under his
-  ruling of 2026-11-26 ("Run it, numbers are fine") and disclosed each time. *Confirm.*
+  ruling of 2026-11-26 ("Run it, numbers are fine") and disclosed each time. *Confirm.* **Confirmed 2026-11-26** (Jason).
 - **D5. A layout with a single gallery instance and no round.** (a) Listed on the gallery's instance alone, as the list's
   rule does now (it has done so for many layouts since phase 4). (b) A Word round with hand edits for each before it
   is listed, as CR-082 phase 8's seventh step did for the survey's layouts. *Recommended: (a)* for §3's layouts, which no
   sampled document uses. Jason's "Measure instead of assuming" (phase 8) was for layouts the survey's hand-edited
-  diagrams use, and phase 5's layouts are such, so they get (b) through their rounds anyway.
+  diagrams use, and phase 5's layouts are such, so they get (b) through their rounds anyway. **Decided 2026-11-26: (a)**
+  (Jason).
 
 ## 7. Risks
 
@@ -167,4 +170,6 @@ Phases 1 to 4 are expected to be a step or two each. Phase 5 is the open-ended o
 
 ## 9. Progress
 
-- Phase 0: this draft and `CR-090-notes/layouts-not-listed.md`, 2026-11-26. To be reviewed.
+- Phase 0 done 2026-11-26 (0d5339fca): this CR and `CR-090-notes/layouts-not-listed.md`; accepted the same day, D1 to D5
+  as recommended.
+- Phase 1 (Basic Radial) started 2026-11-26.
