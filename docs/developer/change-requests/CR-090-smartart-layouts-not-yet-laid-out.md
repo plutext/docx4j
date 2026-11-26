@@ -221,3 +221,16 @@ Phases 1 to 4 are expected to be a step or two each. Phase 5 is the open-ended o
   - The subagent recommends no further Word round. Its preference is to park the port and allow one bounded desk
     session on the roughly 200 exact frames already in hand, with its stop rule fixed beforehand; otherwise park it
     outright.
+- Phase 1, the desk session on Basic Radial (2026-11-27; Jason: "One bounded desk session", and after the subagent's
+  four-minute pass, "how about you run the session instead of fable?"), findings §13. Nothing went to Word. The stop
+  rule was fixed beforehand: every frame's item size exact and its radius within 2 EMU, from a rule with few
+  meaningful constants. **The session failed it, so Basic Radial is parked for good under phase 1**, with no further
+  rounds or desk sessions.
+  - New facts:
+    - the 1/4096 grid is on the scale, not on the coordinates;
+    - the text's size plays no part;
+    - the changes in the ring's constant that leave the item size alone fall where the exact fit's radius less one and
+      a half items reaches a fixed value, at even item sizes only.
+  - What is still unread: the size of those changes and the ring's constant itself.
+  - The engine and the list are unchanged (92 + 6). Basic Radial is drawn from its cache. An ACCEPTED ruling for its
+    127/128 frames is the only route to listing it.

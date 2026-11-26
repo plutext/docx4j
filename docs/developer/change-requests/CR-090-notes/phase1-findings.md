@@ -546,7 +546,7 @@ So, in order of preference:
 
 A fifth round is not recommended before a model exists to test with it.
 
-## 12. Open
+## 12. Open after round cr090-radial4 (superseded by §14)
 
 - **U1 / U1b** Basic Radial. Known exactly: L (the step from the no-label layout), S (scaling), B (the exact fit plus
   a piecewise constant), the constant's clock (three 4096ths of the width in the radius) and fall (0.001272 of the
@@ -559,4 +559,64 @@ A fifth round is not recommended before a model exists to test with it.
   Its 6-spoke probe showed the same 127/128 step after its rules ran out, so U1's model, if found, is likely its last
   stage too.
 - **U4** Radial Cycle: no label rules, so no step; its ring's offset is U1b's, under 1 pt.
+- **U5** A connector's text is drawn on the connector's shape (§7.2). Not ported.
+
+## 13. The desk session (2026-11-27)
+
+Jason chose §11.4's first option: one bounded desk session on Basic Radial, nothing sent to Word, with the stop rule
+fixed beforehand: a model of the unlabelled ring's constant c and of where the item's grid size k changes that gets
+every frame's k exactly and its radius within 2 EMU (the stock layout through L), is a rule with few constants of
+stated meaning, and covers the counts; anything less, and Basic Radial is parked for good.
+
+The session ran in two parts. The subagent's pass was short (about four minutes, reasoning over a table of the
+frames, no new computational search), so Jason asked the main session to run it instead; that part took about 45
+minutes over the same data, read again from Word's saves.
+
+**The session failed the stop rule. No model was found, nothing is ported, and Basic Radial is parked: no further
+rounds or desk sessions under CR-090 phase 1.**
+
+The data: 372 exact frames from rounds 1 to 4 (`W/cr090-p1/desk/frames.tsv`), 94 of them distinct no-label frames
+at 4 spokes and 650 pt wide. What the session established beyond §11 (the subagent's part in
+`W/cr090-p1/desk/MODEL.md`):
+
+- **The grid is on the scale, not on the coordinates.** With the spokes 0.8 or 1.2 of the hub (round 3's w04), the
+  hub is k / 4096 of the width and the spokes exactly 0.8 or 1.2 of it, off the grid: the constraints are multiplied
+  by a scale quantised to 1/4096.
+- **The text plays no part.** The hub's and spokes' text sizes are 39 and 30 pt in every no-label frame from 380 to
+  390 pt, so no step of the text fit lines up with a change of c.
+- **Within a stretch the radius is a fixed share of the frame.** Word solves 3.6 x = H - m with every length real
+  (the radius 1.3 x, the drawn item on the grid at or one step under x), and at the resolution of the frames that is
+  the same as r = q H with q constant on a stretch; half size gives the same q (S). Models that quantise a part
+  while the scale is solved give another slope and are out.
+- **What q is not.** It isn't a remainder of the fit; r / H isn't a multiple of 2^-16, 2^-17 or 2^-18, nor its ratio to
+  the exact fit's 1.3 / 3.6 one of 2^-16; it isn't a ratio of grid quantities such as r_g / (2 r_g + k), the hub
+  and spokes drawn at k and the ring at a grid radius r_g, since r_g comes out at no lattice. It isn't fired by a
+  limit on the slack or the excess, and the item's size isn't the largest that fits the radius. m isn't on a
+  lattice of eighths of a grid step either: three of its changes are an eighth and the others are not, and the
+  stretches' values aren't congruent. Nor is c a function of the exact fit's excess over the grid, ke - k: 0.540 and
+  0.539 give +0.096 and -0.331 of a grid step.
+- **Where the changes that leave k alone fall.** All four (k 670, 672, 674 and 676) are where 1.3 ke - 1.5 k, the
+  exact fit's radius less one and a half items in grid steps, reaches -133.40 (±0.03). The same rule puts a change
+  in the k = 673 stretch just after 385.0 pt, and there is none there (c -266.8 and -266.4 at 385.0 and 385.1), so it holds
+  at even k only. The sizes of the four changes (+106.5, +91, +92 and +247 EMU) don't follow from it.
+- L holds on every stock-like frame with a no-label twin: 44 of 44, k exact and the radius within 3 EMU.
+
+So the step remains an exact function of a layout the engine can't produce. The engine stays as it is: Basic Radial's
+ring at the exact fit, the item at the floor of the grid, within 1 pt of Word wherever Word doesn't take the 127/128
+step and 1.4 to 1.8 pt off where it does; the layout is not listed and is drawn from its cache. If it is ever wanted
+on the list, the route is an ACCEPTED ruling for the step frames (§9.4), not more measurement.
+
+Gate, tests and list: no engine change; the gate, the module suite (361 tests) and the list (92 + 6) are
+928eb86a0's.
+
+## 14. Open
+
+- **U1 / U1b** Basic Radial's 127/128 step and the ring's constant: **parked for good** (§13). Known and exact: L, S,
+  B, the clock's places; unknown: the constant's arithmetic.
+- **U2** Diverging Radial: what ends the bisection of the spokes' factor (§7.3); §5.2's port is wrong for long text at
+  425 to 550 x 400. Round designed in §8, not run.
+- **U2b** Diverging Radial's arrows where the width limits the diagram (§7.3). With U2's round.
+- **U3** Converging Radial: the walk on the hub's share and the fan's radius (§5.3). Round designed in §6, not run.
+  Its last stage at 6 spokes is the same 127/128 step, so it inherits U1's limit there.
+- **U4** Radial Cycle: no label rules, so no step; its ring's constant is U1b's, under 1 pt.
 - **U5** A connector's text is drawn on the connector's shape (§7.2). Not ported.
