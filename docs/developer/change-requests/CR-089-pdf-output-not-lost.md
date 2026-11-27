@@ -187,8 +187,11 @@ what was fixed. Then, by D1, the output's own guard.
 - The FOP fork's session: the `LMiter` case, when cut down (phase 2).
 - The FOP fork's session: H (phase 0) and I (phase 1), 2026-11-27, for 2.12-docx4j.2 on Jason's word for H ("H should go
   into 2.12-docx4j.2") and for I ("class I should go into 2.12-docx4j.2"). I fails on Apache FOP 2.12 too, so it
-  wants a FOP JIRA.
-- The FOP fork's session, after 17.3.7 (Jason: "U5 after 17.3.7"): U5, a header taller than a page (§8).
+  wants a FOP JIRA. Done 2026-11-27: fop/CR-053 (H, drop r102) and fop/CR-054 (I, drop r103) gated by docx4j (b557
+  on r102 and b558 on r103 against b556, 0 movers each; phase 0's H document and phase 6's I document convert,
+  nothing else changes) and merged into 2.12-docx4j.2 at b31eca0c6 on Jason's word.
+- The FOP fork's session, after 17.3.7 (Jason: "U5 after 17.3.7"; "U6 after 17.3.7, with U5"): U5, a header taller
+  than a page, and U6, a footnote in a repeated header placed on every page (§8; Enterprise CR-001 §6.6 item 83).
 
 ## 8. Unmeasured: rules followed that Word has not been seen to follow
 
@@ -233,3 +236,16 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   older than this CR), and u06, lost on HEAD (class A), does it now. Not a lost PDF; the fix is FOP's (the header's
   height is known only in layout: a header that doesn't fit a page isn't repeated), for the fork's session after
   17.3.7 (Jason: "U5 after 17.3.7"). Not measured: a header that fits a page but leaves no room for a row.
+- **U6. A footnote cited in a table header row that repeats** (seen in I's document once I was fixed: fop/CR-054
+  §5). **Measured 2026-11-27 by Word probe** (Jason: "run the Word probe for a footnote in a repeated table header
+  now"; bridge set cr089-fn1, to-vm 500). Three tables of 100 rows over three pages, the header row citing note 1, row
+  60 (page 2) note 2: f01 the row's own `w:tblHeader`, f02 the table style's `firstRow` (I's document's shape), f03
+  f01 at exact height (class I's shape: lost on r101, converts on r103). Word, all three alike: the repeated header
+  keeps its mark "1" on every page, and the note is laid out once, at the foot of the header's first page; page 2's
+  foot holds note 2 alone, page 3 none; the numbering is unchanged. docx4j with FOP (r101 and r103 alike, so FOP's
+  own behaviour, not CR-054's): the note at the foot of every page the header repeats on, so each later page holds a
+  line or so less (page 2 ends at R91 where Word's ends at R92). Not a lost PDF; the fix is FOP's (a repeated header's
+  footnotes are the first occurrence's, not placed again), for the fork's session: Enterprise CR-001 §6.6 item 83.
+  Apache FOP does it by design (a repeated header hands its footnotes to `addTableHeaderFootnotes`, drawn on every
+  page; a repeated footer's alike, unmeasured in Word), so the change is a Word rule in the fork, not an upstream fix.
+  After 17.3.7, with U5 (Jason: "U6 after 17.3.7, with U5").
