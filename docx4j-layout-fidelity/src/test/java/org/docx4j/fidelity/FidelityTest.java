@@ -33,10 +33,15 @@ public class FidelityTest {
 	 */
 	static final Map<String, String> APACHE_FOP_CANNOT = new TreeMap<>();
 	static {
-		String sideFloat = "FOP-3354: a side float reaching into a following table (Enterprise CR-001 §6.6 item 45)";
+		// FOP-3354 is on Apache's main (bed50fc76, 2026-10-14), a day after 2.12 branched (1e2519e23): expect these two
+		// to render on Apache's next release
+		String sideFloat = "FOP-3354: a side float reaching into a following table (Enterprise CR-001 §6.6 item 45); "
+				+ "fixed on Apache's main after 2.12 branched, so its next release renders it";
 		APACHE_FOP_CANNOT.put("float-top-crossing-table", sideFloat);
 		APACHE_FOP_CANNOT.put("table-floating-gap-text", sideFloat);
-		APACHE_FOP_CANNOT.put("surrogate-pairs-bidi", "FOP-2918: a surrogate pair in right-to-left text (fop/CR-008)");
+		// FOP-2918's pull request #115 is open (not on Apache's main at 8c1244295, 2026-11-26)
+		APACHE_FOP_CANNOT.put("surrogate-pairs-bidi", "FOP-2918: a surrogate pair in right-to-left text (fop/CR-008); "
+				+ "its pull request #115 not merged");
 	}
 
 	/**
