@@ -663,15 +663,6 @@ public abstract class AbstractVisitorExporterGenerator<CC extends AbstractWmlCon
 	}
 	
 	/**
-	 * Whether this run is hidden text (w:vanish), which Word does not print.  Only a
-	 * run with its own w:rPr is tested: a run without one can only be hidden through
-	 * its paragraph's style, in which case the paragraph mark is hidden too and the
-	 * whole paragraph goes (the XSLT pathway makes the same distinction, so the two
-	 * pathways produce the same output).
-	 *
-	 * @since 17.0.5
-	 */
-	/**
 	 * An id for this run's inline, or null for none.  Called for every run the
 	 * generator meets in a paragraph, in order, whether or not it is converted; the FO
 	 * generator counts the paragraph's text off with it, so that FOP's area tree can
@@ -683,8 +674,16 @@ public abstract class AbstractVisitorExporterGenerator<CC extends AbstractWmlCon
 		return null;
 	}
 
+	/**
+	 * Whether this run is hidden text (w:vanish), which Word does not print.  A run
+	 * with no w:rPr of its own is tested too (since 17.3.7): its paragraph's style, or
+	 * the document defaults, can hide it, and until then it was drawn, which kept its
+	 * paragraph as well.  The XSLT pathways test it likewise
+	 * ({@link XsltCommonFunctions#isHiddenRunWithoutRPr}), so the pathways agree.
+	 *
+	 * @since 17.0.5
+	 */
 	protected boolean isHiddenRun(R r) {
-		if (r.getRPr()==null) return false;
 		try {
 			return HiddenText.isHiddenRun(conversionContext.getPropertyResolver(), pPr, r.getRPr(),
 					conversionContext.getCellContext());

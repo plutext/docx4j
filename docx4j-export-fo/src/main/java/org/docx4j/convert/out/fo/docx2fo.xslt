@@ -418,6 +418,9 @@
 				  		$conversionContext, $pPrNode, $rPrNode, $childResults)" />
 	  		
 			  	</xsl:when>
+	  			<!-- a run with no w:rPr can be hidden by its paragraph's style, or the document defaults (17.3.7) -->
+	  			<xsl:when test="java:org.docx4j.convert.out.common.XsltCommonFunctions.isHiddenRunWithoutRPr(
+	  					$conversionContext, ancestor::w:p[1]/w:pPr)" />
 	  			<xsl:otherwise>
 		        	<xsl:apply-templates/>
 	  			</xsl:otherwise>

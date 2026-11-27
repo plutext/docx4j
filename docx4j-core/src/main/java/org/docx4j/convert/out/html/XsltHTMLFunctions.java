@@ -809,6 +809,13 @@ public class XsltHTMLFunctions {
 		}
     	context.getLog().debug("style '" + pStyleVal );     		
 
+    	// A paragraph whose mark is hidden text and whose content came to nothing (its runs
+    	// were all hidden, or it had none) leaves no line in Word; until 17.3.7 it was written
+    	// as a p holding a no-break space, a visible line.  As XsltFOFunctions has it.
+    	if (isEmptyContent(childResults) && isHiddenParagraph(context, pPr)) {
+    		return null;
+    	}
+
         try {
         	
             // Create a DOM document to take the results			
@@ -974,6 +981,40 @@ public class XsltHTMLFunctions {
 		} 
     	
     	return null;
+    }
+
+    /** Whether the paragraph's mark is hidden text: its effective run properties, so by the
+     *  paragraph's style or the document defaults as well.  @since 17.3.7 */
+    private static boolean isHiddenParagraph(HTMLConversionContext context, PPr pPr) {
+    	if (HiddenText.isPrinted()) return false;
+    	try {
+    		PropertyResolver propertyResolver = context.getPropertyResolver();
+    		return propertyResolver!=null && HiddenText.isHiddenParagraph(
+    				propertyResolver.getEffectiveParagraphMarkRPr(pPr, context.getCellContext()));
+    	} catch (Exception e) {
+    		log.warn("Couldn't resolve the paragraph mark's rPr for w:vanish: " + e.getMessage());
+    		return false;
+    	}
+    }
+
+    /** Whether the paragraph's converted content is nothing at all: no elements but empty
+     *  spans (which createBlock drops), and no text beyond white space the stylesheet may
+     *  have contributed.  @since 17.3.7 */
+    private static boolean isEmptyContent(Node childResults) {
+    	if (childResults==null) return true;
+    	NodeList nodes = childResults.getChildNodes();
+    	for (int i=0; nodes!=null && i<nodes.getLength(); i++) {
+    		Node n = nodes.item(i);
+    		if (n.getNodeType()==Node.ELEMENT_NODE) {
+    			if (isRunElement(n) && !n.hasChildNodes()) continue;
+    			return false;
+    		}
+    		if (n.getNodeType()==Node.TEXT_NODE || n.getNodeType()==Node.CDATA_SECTION_NODE) {
+    			String text = n.getNodeValue();
+    			if (text!=null && text.trim().length()>0) return false;
+    		}
+    	}
+    	return true;
     }
 
     /** Is this a span element?  NB safe for plain DOM nodes as well as Xalan's

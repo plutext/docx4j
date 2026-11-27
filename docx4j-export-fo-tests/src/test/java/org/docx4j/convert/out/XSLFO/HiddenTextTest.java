@@ -46,9 +46,12 @@ public class HiddenTextTest extends AbstractXSLFOTest {
 	}
 
 	private static org.w3c.dom.Document fo(int flags) throws Exception {
-		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		return fo(WordprocessingMLPackage.createPackage(), BODY, flags);
+	}
+
+	private static org.w3c.dom.Document fo(WordprocessingMLPackage pkg, String body, int flags) throws Exception {
 		pkg.getMainDocumentPart().setJaxbElement((Document)XmlUtils.unmarshalString(
-				"<w:document " + W + "><w:body>" + BODY + "</w:body></w:document>"));
+				"<w:document " + W + "><w:body>" + body + "</w:body></w:document>"));
 		FOSettings foSettings = Docx4J.createFOSettings();
 		foSettings.setWmlPackage(pkg);
 		foSettings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
@@ -89,6 +92,41 @@ public class HiddenTextTest extends AbstractXSLFOTest {
 		String text = fo(flags).getDocumentElement().getTextContent();
 		assertTrue("printHiddenText did not restore it", text.contains("Haut du formulaire"));
 		assertTrue(text.contains("Bas du formulaire"));
+	}
+
+	/**
+	 * A run with no w:rPr of its own is hidden by its paragraph style's w:vanish, and the paragraph, its mark
+	 * hidden by the style too, leaves no line; a run there which says it is not hidden is shown. Word 365, probe
+	 * mcvanish1 (mv02-marks-styles, row S3), 2026-11-28. Until 17.3.7 such a run was drawn, and its paragraph kept.
+	 */
+	private void checkParagraphStyle(int flags) throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		pkg.getMainDocumentPart().getStyleDefinitionsPart().getJaxbElement().getStyle().add((org.docx4j.wml.Style) XmlUtils.unmarshalString(
+				"<w:style " + W + " w:type=\"paragraph\" w:customStyle=\"1\" w:styleId=\"ParaHidden\"><w:name w:val=\"Para Hidden\"/>"
+				+ "<w:basedOn w:val=\"Normal\"/><w:rPr><w:vanish/></w:rPr></w:style>"));
+		String styled = "<w:p><w:pPr><w:pStyle w:val=\"ParaHidden\"/></w:pPr>";
+		org.w3c.dom.Document doc = fo(pkg, "<w:p><w:r><w:t>Before</w:t></w:r></w:p>"
+				+ styled + "<w:r><w:t>hidden by style</w:t></w:r></w:p>"
+				+ styled + "<w:r><w:t>hidden part</w:t></w:r><w:r><w:rPr><w:vanish w:val=\"0\"/></w:rPr><w:t>shown part</w:t></w:r></w:p>"
+				+ "<w:p><w:r><w:t>After</w:t></w:r></w:p>", flags);
+		String text = doc.getDocumentElement().getTextContent();
+		assertFalse("a run hidden by its paragraph style rendered: " + text, text.contains("hidden by style"));
+		assertFalse(text, text.contains("hidden part"));
+		assertTrue("a run which says it is not hidden lost: " + text, text.contains("shown part"));
+		assertTrue(text.contains("Before"));
+		assertTrue(text.contains("After"));
+		// four paragraphs, less the one the style hides whole
+		assertEquals(3, paragraphCount(doc));
+	}
+
+	@Test
+	public void paragraphStyleVisitor() throws Exception {
+		checkParagraphStyle(Docx4J.FLAG_NONE);
+	}
+
+	@Test
+	public void paragraphStyleXslt() throws Exception {
+		checkParagraphStyle(Docx4J.FLAG_EXPORT_PREFER_XSL);
 	}
 
 	@Test

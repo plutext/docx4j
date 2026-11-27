@@ -408,6 +408,26 @@ public class XsltCommonFunctions {
     	return seen;
     }
 
+    /**
+     * Whether a run with no w:rPr of its own is hidden text: its paragraph's style, or the
+     * document defaults, can carry w:vanish.  For the w:r templates, which hand a run with a
+     * w:rPr to createBlockForRPr (where it is tested) and until 17.3.7 drew every other run.
+     *
+     * @param pPrNodeIt the w:pPr of the run's w:p (may be empty)
+     * @since 17.3.7
+     */
+    public static boolean isHiddenRunWithoutRPr(AbstractWmlConversionContext conversionContext,
+    		NodeIterator pPrNodeIt) {
+
+    	try {
+    		return HiddenText.isHiddenRun(conversionContext.getPropertyResolver(), toPPr(pPrNodeIt), null,
+    				conversionContext.getCellContext());
+    	} catch (Docx4JException e) {
+    		log.warn("Couldn't resolve effective rPr for w:vanish: " + e.getMessage());
+    		return false;
+    	}
+    }
+
     private static PPr toPPr(NodeIterator pPrNodeIt) {
 
     	PPr pPr = null;
