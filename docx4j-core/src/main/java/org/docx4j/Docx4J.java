@@ -530,6 +530,8 @@ public class Docx4J {
 		BindingHandler bh = null;
 		if ((flags & FLAG_BIND_BIND_XML) == FLAG_BIND_BIND_XML) {
 
+			discardXPathCaches(wmlPackage); // the data as it is now (issue 703)
+
 			log.debug("openDoPEHandler");
 			
 			StartEvent startEvent = new StartEvent( WellKnownJobTypes.BIND, wmlPackage, WellKnownProcessSteps.BIND_BIND_XML_OpenDoPEHandler );
@@ -623,7 +625,8 @@ public class Docx4J {
 				odiab.process(wmlPackage);
 
 			new EventFinished(startEvent).publish();
-			
+
+			discardXPathCaches(wmlPackage); // no DTM of the data kept once bound (issue 703)
 		}
 		
 		// User can provide an XSLT to perform some formatting
@@ -676,6 +679,18 @@ public class Docx4J {
 		}
 
 		new EventFinished(bindJobStartEvent).publish();
+	}
+
+	/**
+	 * Each data part's XPath cache, discarded: the cache keeps the DTM of the data between
+	 * evaluations (issue 703), so a bind starts from the data as it is, changed in place or not,
+	 * and leaves no DTM behind.
+	 */
+	private static void discardXPathCaches(WordprocessingMLPackage wmlPackage) {
+		if (wmlPackage.getCustomXmlDataStorageParts() == null) return;
+		for (CustomXmlPart part : wmlPackage.getCustomXmlDataStorageParts().values()) {
+			part.discardCacheXPathObject();
+		}
 	}
 
 	protected static void insertXMLData(CustomXmlPart customXmlDataStoragePart, Document xmlDocument) throws Docx4JException {

@@ -88,6 +88,7 @@ public abstract class XmlPart extends Part {
 		try {
             DocumentBuilder documentBuilder = XmlUtils.getNewDocumentBuilder();  
             doc = documentBuilder.parse(is);
+            discardCacheXPathObject(); // its DTM is of the old document (issue 703)
 		} catch (Exception e) {
 			throw new Docx4JException("Problems parsing InputStream for part " + this.getPartName().getName(), e);
 		} 
@@ -95,6 +96,7 @@ public abstract class XmlPart extends Part {
 
 	public void setDocument( org.w3c.dom.Document doc ) {
 		this.doc = doc;
+		discardCacheXPathObject(); // its DTM is of the old document (issue 703)
 	}
 	
 	public abstract Document getDocument() throws Docx4JException;
@@ -168,6 +170,11 @@ public abstract class XmlPart extends Part {
 	 * reusing the DTMs. 
 	 * 
 	 * If you are using Saxon, then the cache won't be used.
+	 *
+	 * The DTM of the document is kept between calls (with a xalan-interpretive after 11.0.0, whose
+	 * CachedXPathAPI caches it: issue 703) until discardCacheXPathObject(), which setDocument and
+	 * setNodeValueAtXPath call;
+	 * after changing the document's DOM in place any other way, call it yourself.
 	 * 
 	 * @see discardCacheXPathObject
 
@@ -177,7 +184,7 @@ public abstract class XmlPart extends Part {
 	 * @throws Docx4JException
 	 * @since 3.3.1
 	 */
-	public String cachedXPathGetString(String xpath, String prefixMappings) throws Docx4JException {
+	public synchronized String cachedXPathGetString(String xpath, String prefixMappings) throws Docx4JException {
 
 		
 		if (xPath.getClass().getName().equals("net.sf.saxon.xpath.XPathEvaluator")) {
@@ -385,6 +392,11 @@ public abstract class XmlPart extends Part {
 	 * reusing the DTMs. 
 	 * 
 	 * If you are using Saxon, then the cache won't be used.
+	 *
+	 * The DTM of the document is kept between calls (with a xalan-interpretive after 11.0.0, whose
+	 * CachedXPathAPI caches it: issue 703) until discardCacheXPathObject(), which setDocument and
+	 * setNodeValueAtXPath call;
+	 * after changing the document's DOM in place any other way, call it yourself.
 	 * 
 	 * @see discardCacheXPathObject
 
@@ -394,7 +406,7 @@ public abstract class XmlPart extends Part {
 	 * @throws Docx4JException
 	 * @since 11.5.5
 	 */
-	public boolean cachedXPathGetBoolean(String xpath, String prefixMappings) throws Docx4JException {
+	public synchronized boolean cachedXPathGetBoolean(String xpath, String prefixMappings) throws Docx4JException {
 
 		// @since 11.5.9, standardise on property names starting with docx4j, not org.docx4j
 		String approach = Docx4jProperties.getProperty("opendope.conditions.Xpathref.XPathBoolean");
@@ -530,7 +542,7 @@ public abstract class XmlPart extends Part {
 		}
 	}
 	
-	public void discardCacheXPathObject() {
+	public synchronized void discardCacheXPathObject() {
 		
 		cachedXPathAPI = null;
 	}
@@ -586,7 +598,7 @@ public abstract class XmlPart extends Part {
 			Text t = n.getOwnerDocument().createTextNode(value);
 			n.appendChild(t);			
 			
-			// cache is now invalid
+			discardCacheXPathObject(); // the cache's DTM holds the replaced text node (issue 703)
 			return true;
 		} catch (Exception e) {
 			throw new Docx4JException("Problem setting value at xpath " + xpath);
