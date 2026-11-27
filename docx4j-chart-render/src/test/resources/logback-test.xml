@@ -12,6 +12,9 @@
 
 	<logger name="org.docx4j" level="WARN" />
 
+	<!-- the font mapper's warnings, a few per conversion (IdentityPlusMapper on Linux, a face not installed) -->
+	<logger name="org.docx4j.fonts" level="ERROR" />
+
 	<root level="INFO">
 		<appender-ref ref="STDOUT" />
 	</root>
