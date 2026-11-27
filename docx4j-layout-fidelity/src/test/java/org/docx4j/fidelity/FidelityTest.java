@@ -7,9 +7,13 @@ import static org.junit.Assume.assumeTrue;
 
 import java.io.File;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
+import org.docx4j.convert.out.fo.FopCapabilities;
 import org.docx4j.fidelity.compare.LayoutComparison;
 import org.docx4j.fidelity.corpus.Corpus;
+import org.docx4j.fidelity.corpus.Probe;
 import org.junit.Test;
 
 /**
@@ -23,14 +27,51 @@ import org.junit.Test;
  */
 public class FidelityTest {
 
+	/**
+	 * The probes Apache FOP 2.12 cannot lay out (no PDF), each an Apache FOP defect the docx4j FO renderer fixes; on
+	 * Apache FOP ({@code -Papache-fop}) these, and only these, fail. Take a probe out when Apache's release has the fix.
+	 */
+	static final Map<String, String> APACHE_FOP_CANNOT = new TreeMap<>();
+	static {
+		String sideFloat = "FOP-3354: a side float reaching into a following table (Enterprise CR-001 §6.6 item 45)";
+		APACHE_FOP_CANNOT.put("float-top-crossing-table", sideFloat);
+		APACHE_FOP_CANNOT.put("table-floating-gap-text", sideFloat);
+		APACHE_FOP_CANNOT.put("surrogate-pairs-bidi", "FOP-2918: a surrogate pair in right-to-left text (fop/CR-008)");
+	}
+
+	/**
+	 * Every probe renders, each on its own, so one that fails does not hide those after it. On the docx4j FO renderer
+	 * (the harness's default) all of them; on Apache FOP all but {@link #APACHE_FOP_CANNOT}.
+	 */
 	@Test
 	public void corpusGeneratesAndRenders() throws Exception {
 		File corpus = new File("target/fidelity/corpus");
 		Corpus.generate(corpus);
 		assertTrue(new File(corpus, "corpus.txt").exists());
-		Fidelity.render(corpus, new File("target/fidelity/fop"));
-		for (org.docx4j.fidelity.corpus.Probe p : Corpus.all()) {
-			assertTrue(p.id, new File("target/fidelity/fop", p.id + ".pdf").length() > 0);
+		File out = new File("target/fidelity/fop");
+		out.mkdirs();
+		boolean fork = FopCapabilities.get().isDocx4jRenderer();
+		Map<String, String> failed = new TreeMap<>();
+		for (File docx : Fidelity.docxFiles(corpus)) {
+			String id = docx.getName().replaceAll("\\.docx$", "");
+			try {
+				Fidelity.renderOne(docx, out, id);
+			} catch (Throwable t) { // FOP's own asserts too: surefire runs with -ea
+				Throwable root = t;
+				while (root.getCause() != null) root = root.getCause();
+				failed.put(id, String.valueOf(root) + (root.getStackTrace().length > 0 ? " at " + root.getStackTrace()[0] : ""));
+			}
+		}
+		String renderer = FopCapabilities.get().describe();
+		for (Probe p : Corpus.all()) {
+			if (!Fidelity.selected(p.id + ".docx")) continue;
+			if (!fork && APACHE_FOP_CANNOT.containsKey(p.id)) {
+				assertTrue(p.id + " renders on " + renderer + ": take it out of APACHE_FOP_CANNOT (" + APACHE_FOP_CANNOT.get(p.id) + ")",
+						failed.containsKey(p.id));
+			} else {
+				assertFalse(p.id + " on " + renderer + ": " + failed.get(p.id), failed.containsKey(p.id));
+				assertTrue(p.id, new File(out, p.id + ".pdf").length() > 0);
+			}
 		}
 	}
 

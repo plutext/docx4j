@@ -34,11 +34,13 @@ mvn clean install -DskipTests -Dgpg.skip=true -pl docx4j-export-fo,docx4j-docume
 cd docx4j-layout-fidelity && mvn -Dgpg.skip=true -DskipTests package
 
 CP="target/classes:target/lib/*"
-# The docx4j FO renderer instead of Apache FOP (CR-020): `mvn -Dgpg.skip=true -DskipTests
-# -Pfo-renderer-fork package` copies its jars to target/lib-fork, so both classpaths exist
-# side by side and a batch is scored on each; scoreboard.txt's "renderer" line says which.
-# (docx4j-export-fo need not be rebuilt with the profile: the harness declares the renderer.)
-#   CP="target/classes:target/lib-fork/*"
+# The renderer is the docx4j FO renderer, as docx4j-export-fo's (CR-020; the harness's default
+# was Apache FOP until 2026-11-28: delete a target/lib built before then, it holds Apache FOP).
+# Apache FOP instead: `mvn -Dgpg.skip=true -DskipTests -Papache-fop package` copies its jars to
+# target/lib-apache, so both classpaths exist side by side; scoreboard.txt's "renderer" line
+# says which. (docx4j-export-fo need not be rebuilt: the harness declares the renderer.) A gate
+# of the fork's development snapshot names it: -Dfo.renderer.version=2.12-docx4j.3-SNAPSHOT.
+#   CP="target/classes:target/lib-apache/*"
 java -cp "$CP" org.docx4j.fidelity.Fidelity generate  target/corpus
 java -cp "$CP" org.docx4j.fidelity.Fidelity run       target/corpus /path/to/goldens target/report [dpi]
 # -Dfidelity.only=footnotes,image-anchored restricts render/compare/run to those probes

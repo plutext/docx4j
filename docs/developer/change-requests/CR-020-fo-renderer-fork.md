@@ -193,6 +193,15 @@ claim. The b49-batch48 baseline is the last cut on Apache FOP; the first cut on
 the fork must reproduce it exactly before any fork-only change lands (§4,
 phase 0's gate).
 
+**2026-11-28: the harness's default is the fork** (Jason: "yes make the switch"), as docx4j-export-fo's has been
+since 17.3.0. Apache FOP 2.12 is `-Papache-fop`, its jars in `target/lib-apache`; `-Pfo-renderer-fork` is kept, a
+no-op but for its jars going to `target/lib-fork` as before. Why: the gates have long scored the fork alone, from
+classpaths built for them, so the Maven default was what `mvn install` tested and nothing else; and there it failed,
+on three probes Apache FOP 2.12 cannot lay out (`float-top-crossing-table` and `table-floating-gap-text`, FOP-3354,
+Enterprise CR-001 §6.6 item 45; `surrogate-pairs-bidi`, FOP-2918, fop/CR-008), which fail on 17.3.6's jars too.
+`FidelityTest.corpusGeneratesAndRenders` now renders each probe on its own and expects all of them on the fork and
+all but those three on Apache FOP, failing if a fourth fails or one of the three starts rendering.
+
 ### 3.4 Documentation
 
 `docx4j-export-fo`'s README: one section stating the two supported
