@@ -1,0 +1,19 @@
+<configuration>
+
+	<!-- Without this file logback logs every logger at DEBUG: XmlUtils.unwrap's two lines for each shape a test
+		parses (Scene3DTest's 357 probes, ...). docx4j at WARN, as in docx4j-core-tests. SmartArtGapReportTest sets
+		SmartArt's logger to INFO itself, for the codes it counts. -->
+
+	<appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+		<encoder>
+			<pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} %line - %msg%n</pattern>
+		</encoder>
+	</appender>
+
+	<logger name="org.docx4j" level="WARN" />
+
+	<root level="INFO">
+		<appender-ref ref="STDOUT" />
+	</root>
+
+</configuration>

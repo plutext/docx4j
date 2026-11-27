@@ -52,6 +52,7 @@ import org.docx4j.relationships.Relationship;
 import org.junit.Test;
 import org.slf4j.LoggerFactory;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
@@ -95,6 +96,9 @@ public class SmartArtGapReportTest {
 			SmartArtGapReportTest.class.getModule().addReads(Class.forName(c).getModule());
 		}
 		Logger log = (Logger) LoggerFactory.getLogger(SmartArt.class);
+		// the codes it counts are logged at INFO and WARN, whatever the test logback config sets for docx4j
+		Level was = log.getLevel();
+		log.setLevel(Level.INFO);
 		Capture capture = new Capture();
 		capture.start();
 		log.addAppender(capture);
@@ -231,6 +235,7 @@ public class SmartArtGapReportTest {
 			}
 		} finally {
 			log.detachAppender(capture);
+			log.setLevel(was);
 		}
 		for (Map.Entry<String, Integer> e : totals.entrySet()) System.out.println("GAPS\t" + e.getKey() + "\t" + e.getValue());
 	}
