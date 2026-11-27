@@ -5,9 +5,13 @@ run, and D1a to D1e within it as recommended (Jason: "D1 parts D1a to D1e as rec
 then progressively larger samples after the 17.3.7 release. Proposed 2026-11-25, drafted on Jason's word during
 CR-082's phase 6 ("the rest goes to a separate CR"), from that phase's `toPDF` run over 1,208 files
 (`CR-082-notes/phase6-findings.md` §2, §5). **Phase 2 started 2026-11-27, ahead of phases 0 and 1**, on Jason's word
-("tell the fork to fix now for this release, FOP's LMiter as described in CR-089"): the FOP fork's session has built
-its fix, for docx4j-fo-renderer 2.12-docx4j.2 and docx4j 17.3.7, and is running it over a 556-document corpus.
-**Phase 0 waits for that run** (Jason, 2026-11-27).
+("tell the fork to fix now for this release, FOP's LMiter as described in CR-089"). **Phase 2 done 2026-11-27**: the
+fork's fix (fop/CR-052, r101, code 295c20ee2), gated by docx4j (b552/b553), merged into 2.12-docx4j.2 as 985a2e606;
+both documents convert. 2.12-docx4j.2 is held for phase 0's result (Jason). **Phase 0 done 2026-11-27**
+(`CR-089-notes/phase0-findings.md`): 1,000 catalogue documents at random, on 17.3.7's code with r101; 4 lost (0.4 %),
+one each of A (the table span) and three new classes. F (a `HYPERLINK` field with a nested target) and G (a content
+control in a header's text box) are docx4j's FO. H (letter-spaced Malayalam text) is in the fork's
+`WordLineLayoutManager`, and was already in 2.12-docx4j.1. Phase 1 next, taking F and G.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -71,8 +75,16 @@ what was fixed. Then, by D1, the output's own guard.
 - **Phase 0, the measure.** The run of §1 over a sample drawn for no feature (through the portfolio, 1,000
   documents of the catalogue at random, D2): how many documents `toPDF` loses, by class. It decides the order of the
   phases, and whether the classes above are the common ones. After the 17.3.7 release the run is repeated on
-  progressively larger samples, each a fresh draw, and the CR revisited with what they find (D2).
-- **Phase 1, docx4j's own:** the table span, the footnote in an inline, the two null parts. **Gate:** core-tests,
+  progressively larger samples, each a fresh draw, and the CR revisited with what they find (D2). **Done
+  2026-11-27** (`CR-089-notes/phase0-findings.md`): 996 of 1,000 converted. The 4 lost are A (1) and three new
+  classes, one document each: **F**, a `HYPERLINK` field whose target is a nested field, written as an `fo:basic-link`
+  with an empty `internal-destination`; **G**, a block-level content control in a header's text box, its anchor
+  written as an `fo:inline` directly in the `fo:block-container`; **H**, letter-spaced complex-script (Malayalam)
+  text, where the fork's `WordLineLayoutManager.fixLetterSpaces` passes a negative count to `MinOptMax.mult`, as
+  2.12-docx4j.1 already did. B to E did not occur. None of the four would be saved by phase 3's guard (all four fail
+  in FOP on the FO), so phases 1 and 2 come before 3.
+- **Phase 1, docx4j's own:** the table span, the footnote in an inline (it sits in the `fo:float` docx4j writes for
+  a floating table, where XSL allows no footnote), the two null parts, and phase 0's F and G. **Gate:** core-tests,
   export-fo-tests, the run of §1, the fidelity gate's corpora unmoved.
 - **Phase 2, FOP's:** the `LMiter` case cut down and handed to the fork's session; a docx4j-side workaround only if
   one is cheap and the fork's fix is far. **Started 2026-11-27, first** (Jason: "tell the fork to fix now for this
