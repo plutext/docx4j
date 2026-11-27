@@ -1,8 +1,13 @@
 # CR-089: a PDF not lost for one element - the failures CR-082's phase 6 found in real documents
 
-Status: PROPOSED 2026-11-25. Drafted on Jason's word during CR-082's phase 6 ("the rest goes to a separate CR"), from
-that phase's `toPDF` run over 1,208 files (`CR-082-notes/phase6-findings.md` §2, §5). Its decisions are in §5, none
-taken yet. **To be reviewed**: no code before the review and Jason's decisions.
+Status: ACCEPTED 2026-11-27, every decision taken (§5): **D1** a property, strict or best-effort, with a setting per
+run, and D1a to D1e within it as recommended (Jason: "D1 parts D1a to D1e as recommended"); **D2** 1,000 documents,
+then progressively larger samples after the 17.3.7 release. Proposed 2026-11-25, drafted on Jason's word during
+CR-082's phase 6 ("the rest goes to a separate CR"), from that phase's `toPDF` run over 1,208 files
+(`CR-082-notes/phase6-findings.md` §2, §5). **Phase 2 started 2026-11-27, ahead of phases 0 and 1**, on Jason's word
+("tell the fork to fix now for this release, FOP's LMiter as described in CR-089"): the FOP fork's session has built
+its fix, for docx4j-fo-renderer 2.12-docx4j.2 and docx4j 17.3.7, and is running it over a 556-document corpus.
+**Phase 0 waits for that run** (Jason, 2026-11-27).
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -63,14 +68,18 @@ what was fixed. Then, by D1, the output's own guard.
 
 ## 4. Phases
 
-- **Phase 0, the measure.** The run of §1 over a sample drawn for no feature (through the portfolio, e.g. 2,000
-  documents of the catalogue at random): how many documents `toPDF` loses, by class. It decides the order of the
-  phases, and whether the classes above are the common ones.
+- **Phase 0, the measure.** The run of §1 over a sample drawn for no feature (through the portfolio, 1,000
+  documents of the catalogue at random, D2): how many documents `toPDF` loses, by class. It decides the order of the
+  phases, and whether the classes above are the common ones. After the 17.3.7 release the run is repeated on
+  progressively larger samples, each a fresh draw, and the CR revisited with what they find (D2).
 - **Phase 1, docx4j's own:** the table span, the footnote in an inline, the two null parts. **Gate:** core-tests,
   export-fo-tests, the run of §1, the fidelity gate's corpora unmoved.
 - **Phase 2, FOP's:** the `LMiter` case cut down and handed to the fork's session; a docx4j-side workaround only if
-  one is cheap and the fork's fix is far.
-- **Phase 3, D1** if Jason takes it.
+  one is cheap and the fork's fix is far. **Started 2026-11-27, first** (Jason: "tell the fork to fix now for this
+  release"): the two documents went to the fork's session, which reproduces, fixes and records it (Enterprise CR-001
+  §6.6) on a branch from `2.12-docx4j.2`; docx4j gates its drop; it ships in 2.12-docx4j.2 with docx4j 17.3.7.
+- **Phase 3, D1** (decided 2026-11-27): the property and its setting per run, the guard, the report per run and
+  `isFatal(code)`, by D1a to D1e.
 
 ## 5. Decisions (owner: Jason; recommendations)
 
@@ -80,8 +89,59 @@ what was fixed. Then, by D1, the output's own guard.
   kind) and goes on, as CR-080 D9 and CR-082 D9 do for drawings docx4j can't draw. FOP's own validation failures (two
   of the classes) happen after docx4j's walk, on the FO, and need the fixes themselves. Recommendation: yes, for the
   visitor route, after phase 1, so that the classes are fixed first and the guard doesn't hide them.
+
+  **Decided 2026-11-27, by a property** (Jason: "there should be a docx4j property which if set to strict throws an
+  exception and loses the whole PDF. if best-effort, an exception in converting one element continues as described in
+  D1"). It is the best-effort/strict property Jason raised on 2026-11-26 during CR-082's phase 8, for SmartArt drawn
+  off Word's layout, so one property serves both. Built in phase 3, after phase 1. Within it, D1a to D1e **decided
+  2026-11-27, as recommended** (Jason: "D1 parts D1a to D1e as recommended"):
+
+  - **D1a. Its name, values, default, and a setting per run.** `docx4j.properties` already has
+    `docx4j.Convert.Out.Lossy=true` ("If false, throw an exception if something is encountered which output processing
+    is unable to handle. TODO fully implement this."), which no code has ever read (`git log -S` finds it in no Java
+    source), so it can be renamed freely (Jason, 2026-11-27). The property is `docx4j.convert.out.errorHandling`, values
+    `best-effort` and `strict`, its default best-effort (as `Lossy`'s default, and what CR-080 D9 and CR-082 D9 already
+    do for drawings; strict is today's behaviour for an exception). `Lossy` leaves the two properties files; where a
+    user has set `Lossy=false`, it is read as strict. **The property is the default; a run can override it** on its
+    conversion settings (`AbstractConversionSettings`, so `FOSettings` and `HTMLSettings`, passed to `Docx4J.toFO` and
+    `toHTML`). One JVM may convert users' uploads, where any PDF beats none, and contracts, where none beats an
+    incomplete one; `Docx4jProperties` is JVM-wide, and switching it between runs races when two conversions run at
+    once. The CHANGELOG tells a caller who relied on the exception to set strict. Recommendation: as stated.
+    **Decided: as recommended.**
+  - **D1b. Where it applies: one control for PDF and HTML.** The choice is the caller's tolerance for incomplete
+    output, not a property of the format, and the guard sits in the walk PDF (the visitor route) and HTML share
+    (`AbstractVisitorExporterGenerator`), so one control covers both at no cost; a caller who wants them to differ sets
+    each run's settings (D1a). The XSLT route (`FLAG_EXPORT_PREFER_XSL`) keeps today's behaviour. Strict throws today's
+    exception, its message naming the element's kind. Best-effort catches a `RuntimeException` from one block-level
+    element (a paragraph, a table, a block-level content control, a drawing), writes nothing in its place, and reports
+    `render.element.failed` with the element's kind, once per element. Neither catches FOP's failures on the FO after
+    the walk (the table span, the footnote in an inline, `LMiter`): those need the fixes. Recommendation: as stated.
+    **Decided: as recommended.**
+  - **D1c. Whether strict also refuses what docx4j already leaves out and reports**: CR-080 D9's drawings docx4j can't
+    draw and CR-082 D9's diagrams not drawn (`render.shape.child_not_drawn`, `render.smartart.not_drawn`,
+    `render.smartart.no_engine` ..). Under strict these would throw too, so that strict means a whole output or none. An
+    approximation (content drawn, but not as Word draws it, such as a SmartArt layout drawn off) can't be detected at
+    runtime, so it stays logged under both (the point made on 2026-11-26); a stricter SmartArt list is CR-090's
+    question. Recommendation: strict refuses content left out, not approximations. **Decided: as recommended.**
+  - **D1d. A report per run of what was left out.** Best-effort is safe only if the caller can tell, for this
+    document, what is missing from it. Today the codes go only to the log, and four of the reporters
+    (`PictureEffects` among them) log a code once per JVM, so a later document's omissions may not be logged at all.
+    The option: every reporting point also adds its code and detail to the run's settings (D1a's object), which the
+    caller reads after the conversion (and, under strict, the exception carries the one that stopped it); the log lines
+    stay as they are. Recommendation: yes, built in phase 3 with the property; it is the largest part of the phase.
+    **Decided: as recommended.**
+  - **D1e. A finer control, by code: designed for now, built when a user asks.** A caller may want best-effort for
+    SmartArt and strict elsewhere, or the reverse. Every point where docx4j leaves something out already reports a
+    stable code (`render.smartart.not_drawn`, `render.shape.child_not_drawn`, `render.element.failed` with its kind ..),
+    so whether a failure is fatal is one function asked with the code (`isFatal(code)`), called by every reporting
+    point. In phase 3 it answers from the one setting; an override keyed by a code's prefix (for example
+    `docx4j.convert.out.errorHandling.render.smartart=best-effort`, and its counterpart on the settings) fits in later
+    without touching a call site. Strict still refuses only what docx4j knows it got wrong (D1c). Recommendation: the
+    one function in phase 3; the overrides not until a user asks. **Decided: as recommended.**
 - **D2. Phase 0's sample** drawn by the portfolio at random from the catalogue (not for a feature), its size Jason's.
-  Recommendation: 2,000 documents.
+  Recommendation: 2,000 documents. **Decided 2026-11-27: 1,000 documents**, and after the 17.3.7 release the CR is
+  revisited with progressively larger samples (Jason: "D2 sample size 1000 documents. after 17.3.7 release we will
+  revisit this CR with progressively larger sample sizes").
 
 ## 6. Risks
 
