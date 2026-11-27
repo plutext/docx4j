@@ -11,7 +11,10 @@ import org.docx4j.Docx4J;
 import org.docx4j.XmlUtils;
 import org.docx4j.convert.out.FOSettings;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.convert.out.fo.CapabilitySwitches;
 import org.docx4j.wml.Document;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -31,12 +34,50 @@ import org.w3c.dom.NodeList;
  * both renderers docx4j supports (the docx4j renderer from 2.11-docx4j.4, fop/CR-011;
  * Apache FOP 2.12, FOP-3348), so the float is left in its paragraph (item 36; gate b422).</p>
  *
+ * <p>That is the float docx4j writes for a renderer without the fork's line segments.  On docx4j-fo-renderer
+ * 2.12-docx4j.2, which has them, the picture is an obstacle in its paragraph instead, and the document lays out the
+ * same way, so each test checks that too.</p>
+ *
  * @since 17.1.0
  */
 public class AnchoredPictureFloatTest extends AbstractXSLFOTest {
 
+	@Before
+	public void withoutLineSegments() {
+		CapabilitySwitches.noneOfThem();
+	}
+
+	@After
+	public void reset() {
+		CapabilitySwitches.reset();
+	}
+
+	/** On the fork's line segments (2.12-docx4j.2, fork CR-024 phase B): no float, the picture an obstacle in its
+	 *  paragraph, wrapped square on both sides, and the document lays out. */
+	private void assertAnObstacleInItsParagraph(boolean breakFirst, int flags) throws Exception {
+		CapabilitySwitches.lineSegments(true);
+		try {
+			org.w3c.dom.Document doc = fo(pkg(breakFirst), flags);
+			assertEquals("no float", 0, doc.getElementsByTagNameNS(FO, "float").getLength());
+			Element obstacle = null;
+			NodeList containers = doc.getElementsByTagNameNS(FO, "block-container");
+			for (int i = 0; i < containers.getLength(); i++) {
+				Element c = (Element) containers.item(i);
+				if ("square".equals(c.getAttributeNS(FOX, "wrap"))) obstacle = c;
+			}
+			assertNotNull("an obstacle", obstacle);
+			assertEquals("absolute", obstacle.getAttribute("absolute-position"));
+			assertEquals("both", obstacle.getAttributeNS(FOX, "wrap-sides"));
+			assertEquals("in its paragraph", "block", obstacle.getParentNode().getParentNode().getLocalName());
+			assertTrue("nothing was laid out", lineCount(areaTree(pkg(breakFirst), flags)) > 10);
+		} finally {
+			CapabilitySwitches.lineSegments(false);
+		}
+	}
+
 	private static final String W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
 	private static final String FO = "http://www.w3.org/1999/XSL/Format";
+	private static final String FOX = "http://xmlgraphics.apache.org/fop/extensions";
 
 	/** A4 portrait, 1in margins. */
 	private static final String SECT_PR = "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/>"
@@ -150,6 +191,7 @@ public class AnchoredPictureFloatTest extends AbstractXSLFOTest {
 				blockInsideInline(doc));
 		assertEquals("FOP lays out no float at flow level; it stays in its paragraph",
 				"block", ((Element)theFloat(doc).getParentNode()).getLocalName());
+		assertAnObstacleInItsParagraph(false, Docx4J.FLAG_NONE);
 	}
 
 	/**
@@ -167,6 +209,7 @@ public class AnchoredPictureFloatTest extends AbstractXSLFOTest {
 				"block", ((Element)theFloat(doc).getParentNode()).getLocalName());
 		assertTrue("nothing was laid out",
 				lineCount(areaTree(pkg(), Docx4J.FLAG_EXPORT_PREFER_XSL)) > 10);
+		assertAnObstacleInItsParagraph(false, Docx4J.FLAG_EXPORT_PREFER_XSL);
 	}
 
 	/** A line break before the float: the float is in its paragraph, as with one after it. */
@@ -176,6 +219,7 @@ public class AnchoredPictureFloatTest extends AbstractXSLFOTest {
 		assertTrue(blockInsideInline(doc));
 		assertEquals("block", ((Element)theFloat(doc).getParentNode()).getLocalName());
 		assertTrue("nothing was laid out", lineCount(areaTree(pkg(true), Docx4J.FLAG_NONE)) > 10);
+		assertAnObstacleInItsParagraph(true, Docx4J.FLAG_NONE);
 	}
 
 	/** The document lays out: before FOP-3348, FOP threw NullPointerException here. */

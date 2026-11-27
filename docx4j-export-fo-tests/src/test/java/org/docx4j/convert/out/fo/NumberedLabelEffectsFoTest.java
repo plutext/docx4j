@@ -203,7 +203,9 @@ public class NumberedLabelEffectsFoTest {
 		}
 	}
 
-	/** Without the capability the FO is byte for byte what the renderer docx4j is built against gets */
+	/** Without the capability nothing is marked: on a renderer without text-effects (Apache FOP, or docx4j-fo-renderer
+	 *  before 2.12-docx4j.2) the FO is byte for byte what it is switched off; on one with it, the label is marked as built
+	 *  and switched off it is not */
 	@Test
 	public void nothingChangesWithoutTheCapability() throws Exception {
 		for (int route : ROUTES) {
@@ -211,7 +213,11 @@ public class NumberedLabelEffectsFoTest {
 			String asBuilt = fo(GLOW8, "left", route);
 			TextEffectsFo.enabledForTest = Boolean.FALSE;
 			String off = fo(GLOW8, "left", route);
-			assertEquals("route " + route, asBuilt, off);
+			if (FopCapabilities.has(FopCapabilities.Capability.TEXT_EFFECTS)) {
+				assertTrue("route " + route + ": marked on this renderer", asBuilt.contains("text-effect"));
+			} else {
+				assertEquals("route " + route, asBuilt, off);
+			}
 			org.w3c.dom.Document doc = dom(off);
 			Element label = labelBlock(doc);
 			assertEquals("the number is the label block's own text", 1, label.getChildNodes().getLength());

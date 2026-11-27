@@ -31,6 +31,7 @@ import org.docx4j.Docx4J;
 import org.docx4j.Docx4jProperties;
 import org.docx4j.XmlUtils;
 import org.docx4j.convert.out.FOSettings;
+import org.docx4j.convert.out.fo.CapabilitySwitches;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.PartName;
 import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
@@ -39,6 +40,7 @@ import org.docx4j.wml.Document;
 import org.docx4j.wml.Ftr;
 import org.docx4j.wml.Hdr;
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -52,7 +54,8 @@ import org.w3c.dom.NodeList;
  * is Word's: the body starts at max(top margin, header distance + header height).  Property
  * {@code docx4j.convert.out.fo.measuredRegionExtents} ({@code true} asks whatever the renderer,
  * as here; {@code false} never; by default where the renderer has
- * {@code measured-region-extents}).
+ * {@code measured-region-extents}).  The tests are of a renderer without fop/CR-048's region-wrapped shapes
+ * (2.12-docx4j.2) unless they switch it on.
  *
  * @since 17.3.1
  */
@@ -66,9 +69,15 @@ public class MeasuredRegionExtentsTest extends AbstractXSLFOTest {
 
 	private static final String HEADING1 = "<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t>Scope</w:t></w:r></w:p>";
 
+	@Before
+	public void withoutRegionWrappedShapes() {
+		CapabilitySwitches.noneOfThem();
+	}
+
 	@After
 	public void resetProperty() {
 		Docx4jProperties.getProperties().remove(PROPERTY);
+		CapabilitySwitches.reset();
 	}
 
 	private static String header(WordprocessingMLPackage pkg, String paragraphs) throws Exception {
@@ -329,6 +338,16 @@ public class MeasuredRegionExtentsTest extends AbstractXSLFOTest {
 		List<Element> containers = headerContainers(doc);
 		assertEquals("one container, reserving the picture's height", 1, containers.size());
 		assertTrue(pt(containers.get(0).getAttribute("height")) > 70f);
+		// with fop/CR-048's region-wrapped shapes (2.12-docx4j.2) the renderer keeps the room: the picture positioned in
+		// a zero-height container, wrapped top and bottom, its height its own
+		CapabilitySwitches.regionWrappedShapes(true);
+		containers = headerContainers(fo(headerPkg(anchoredPicture("RELID", "<wp:wrapTopAndBottom/>")
+				+ "<w:r><w:t>Running head</w:t></w:r>"), Docx4J.FLAG_NONE));
+		assertEquals("the zero-height container and the positioned one in it", 2, containers.size());
+		assertEquals("0pt", containers.get(0).getAttribute("height"));
+		assertEquals("absolute", containers.get(1).getAttribute("absolute-position"));
+		assertEquals("top-and-bottom", containers.get(1).getAttributeNS(FOX, "wrap"));
+		assertTrue(pt(containers.get(1).getAttribute("height")) > 70f);
 	}
 
 	private static byte[] png() throws Exception {

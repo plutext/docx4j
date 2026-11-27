@@ -8,10 +8,13 @@ import java.io.ByteArrayOutputStream;
 import org.docx4j.Docx4J;
 import org.docx4j.XmlUtils;
 import org.docx4j.convert.out.FOSettings;
+import org.docx4j.convert.out.fo.CapabilitySwitches;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.WordprocessingML.DocumentSettingsPart;
 import org.docx4j.wml.CTSettings;
 import org.docx4j.wml.Document;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -21,11 +24,22 @@ import org.w3c.dom.NodeList;
  * docx4j:tab, and its paragraph's block carries the tab stops the line manager
  * places it against (docx4j:tabs, docx4j:tab-default, docx4j:tab-ind).  Both FO
  * pathways.  What the line manager then does with them is
- * org.docx4j.fop.wordlayout.TabStopTest.
+ * org.docx4j.fop.wordlayout.TabStopTest.  The tests are of a renderer without the fork's fixed-tab-beside-obstacle
+ * (2.12-docx4j.2) unless they switch it on; its own tests are LeadingTabMarkTest's.
  *
  * @since 17.0.5
  */
 public class TabStopHintsTest {
+
+	@Before
+	public void withoutTheNewCapabilities() {
+		CapabilitySwitches.noneOfThem();
+	}
+
+	@After
+	public void reset() {
+		CapabilitySwitches.reset();
+	}
 
 	private static final String W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
 	private static final String FO = "http://www.w3.org/1999/XSL/Format";
@@ -170,6 +184,15 @@ public class TabStopHintsTest {
 			Element leader = (Element) doc.getElementsByTagNameNS(FO, "leader").item(0);
 			assertEquals("144pt", leader.getAttribute("leader-length"));   // 2880 twips
 			assertEquals("space", leader.getAttribute("leader-pattern"));
+			// with the fork's fixed-tab-beside-obstacle (2.12-docx4j.2), the same fixed leader, marked so that the renderer
+			// measures it from the margin beside an obstacle (and leaves it as written elsewhere; where Word layout is on)
+			if (!CapabilitySwitches.marksWritten()) continue;
+			CapabilitySwitches.fixedTabBesideObstacle(true);
+			leader = (Element) fo(body, null, flag).getElementsByTagNameNS(FO, "leader").item(0);
+			CapabilitySwitches.fixedTabBesideObstacle(false);
+			assertEquals("144pt", leader.getAttribute("leader-length"));
+			assertEquals("space", leader.getAttribute("leader-pattern"));
+			assertEquals("fixed", leader.getAttributeNS(NS, "tab"));
 		}
 	}
 

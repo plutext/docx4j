@@ -20,6 +20,8 @@ package org.docx4j.convert.out.XSLFO;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
@@ -29,7 +31,10 @@ import org.docx4j.Docx4J;
 import org.docx4j.XmlUtils;
 import org.docx4j.convert.out.FOSettings;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.convert.out.fo.CapabilitySwitches;
 import org.docx4j.wml.Document;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -38,14 +43,26 @@ import org.w3c.dom.NodeList;
  * A VML shape drawn in the FO, by the visitor and the XSLT alike (CR-086 phase 2): each preset element and a
  * {@code v:shape}, in a {@code w:pict} or a {@code w:object}, positioned or in its line, as SVG; not a shape Word draws
  * nothing for. Phase 3: a text box's shape under its text, in its element's text rectangle; a picture's frame; a
- * horizontal rule.
+ * horizontal rule.  The tests are of what docx4j writes for a renderer without the capabilities docx4j-fo-renderer
+ * 2.12-docx4j.2 added; where one of those changes it, the test checks that too, switched on.
  */
 public class VmlShapeFoTest {
+
+	@Before
+	public void withoutTheNewCapabilities() {
+		CapabilitySwitches.noneOfThem();
+	}
+
+	@After
+	public void reset() {
+		CapabilitySwitches.reset();
+	}
 
 	private static final String NS = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
 			+ " xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\""
 			+ " xmlns:w10=\"urn:schemas-microsoft-com:office:word\"";
 	private static final String SVG_NS = "http://www.w3.org/2000/svg";
+	private static final String FOX_NS = "http://xmlgraphics.apache.org/fop/extensions";
 	private static final String SECT_PR = "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/>"
 			+ "<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\"/></w:sectPr>";
 
@@ -579,7 +596,34 @@ public class VmlShapeFoTest {
 			String apart = g.replace("mso-position-vertical-relative:text", "mso-position-vertical-relative:text;mso-wrap-distance-bottom:12pt");
 			assertTrue(route(flags) + ": distance below",
 					reserved(fo(pict(apart.replace("WRAP", "<w10:wrap type=\"topAndBottom\"/>")), flags), "42pt", "0pt"));
+			// with fop/CR-050's anchored bands (2.12-docx4j.2) the renderer makes the band: the box marked as one Word
+			// places, wrapped top and bottom, its distance below the band's to run on by (marked where Word layout is on)
+			if (!CapabilitySwitches.marksWritten()) continue;
+			CapabilitySwitches.anchoredBand(true);
+			Element band = markedBand(fo(pict(g.replace("WRAP", "<w10:wrap type=\"topAndBottom\"/>")), flags));
+			assertNotNull(route(flags) + ": marked", band);
+			assertEquals(route(flags), "30pt", band.getAttribute("height"));
+			assertEquals(route(flags), "0pt 0pt 0pt 0pt", band.getAttributeNS(FOX_NS, "wrap-distances"));
+			band = markedBand(fo(pict(apart.replace("WRAP", "<w10:wrap type=\"topAndBottom\"/>")), flags));
+			assertNotNull(route(flags) + ": marked", band);
+			assertEquals(route(flags) + ": distance below", "0pt 12pt 0pt 0pt", band.getAttributeNS(FOX_NS, "wrap-distances"));
+			assertNull(route(flags) + ": square is no band", markedBand(fo(pict(g.replace("WRAP", "<w10:wrap type=\"square\"/>")), flags)));
+			CapabilitySwitches.anchoredBand(false);
 		}
+	}
+
+	/** The positioned container marked as a band Word places, wrapped top and bottom, or null */
+	private static Element markedBand(org.w3c.dom.Document doc) {
+		NodeList nl = doc.getElementsByTagNameNS(FO_NS, "block-container");
+		for (int i = 0; i < nl.getLength(); i++) {
+			Element el = (Element) nl.item(i);
+			org.w3c.dom.NamedNodeMap m = el.getAttributes();
+			for (int j = 0; j < m.getLength(); j++) {
+				if ("anchored-band".equals(m.item(j).getLocalName()) && "word".equals(m.item(j).getNodeValue())
+						&& "top-and-bottom".equals(el.getAttributeNS(FOX_NS, "wrap"))) return el;
+			}
+		}
+		return null;
 	}
 
 	/**

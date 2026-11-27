@@ -4,10 +4,23 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
-/** The DOM-level rules in WordLayoutFixups, on hand-written FO. */
+/** The DOM-level rules in WordLayoutFixups, on hand-written FO.  Each test is of a renderer without the capabilities
+ *  docx4j-fo-renderer 2.12-docx4j.2 added unless it switches one on (as the fop/CR-050 tests do the anchored bands). */
 public class WordLayoutFixupsTest {
+
+	@Before
+	public void withoutTheNewCapabilities() {
+		CapabilitySwitches.noneOfThem();
+	}
+
+	@After
+	public void reset() {
+		CapabilitySwitches.reset();
+	}
 
 	private static final String NS = "xmlns:fo=\"http://www.w3.org/1999/XSL/Format\"";
 
@@ -1706,13 +1719,14 @@ public class WordLayoutFixupsTest {
 
 	/** On the obstacles renderer, with or without fork CR-024 phase B's line segments. */
 	private static String withObstacles(boolean on, boolean segments, String fo) {
+		Boolean wasOn = WordLayoutFixups.obstaclesForTest, wasSegments = WordLayoutFixups.lineSegmentsForTest;
 		WordLayoutFixups.obstaclesForTest = on;
 		WordLayoutFixups.lineSegmentsForTest = segments;
 		try {
 			return WordLayoutFixups.apply(fo, 15);
 		} finally {
-			WordLayoutFixups.obstaclesForTest = null;
-			WordLayoutFixups.lineSegmentsForTest = null;
+			WordLayoutFixups.obstaclesForTest = wasOn;
+			WordLayoutFixups.lineSegmentsForTest = wasSegments;
 		}
 	}
 
@@ -1743,11 +1757,12 @@ public class WordLayoutFixupsTest {
 
 	/** On the obstacles renderer with line segments, with or without fop/CR-050's anchored bands. */
 	private static String withAnchoredBand(boolean on, String fo) {
+		Boolean was = WordLayoutFixups.anchoredBandForTest;
 		WordLayoutFixups.anchoredBandForTest = on;
 		try {
 			return withObstacles(true, true, fo);
 		} finally {
-			WordLayoutFixups.anchoredBandForTest = null;
+			WordLayoutFixups.anchoredBandForTest = was;
 		}
 	}
 
@@ -2412,11 +2427,12 @@ public class WordLayoutFixupsTest {
 
 	/** On fop/CR-048's renderer (region-wrapped-shapes) or not, in this compatibility mode. */
 	private static String withRegionShapes(boolean on, String fo, int mode) {
+		Boolean was = WordLayoutFixups.regionWrappedShapesForTest;
 		WordLayoutFixups.regionWrappedShapesForTest = on;
 		try {
 			return WordLayoutFixups.apply(fo, mode);
 		} finally {
-			WordLayoutFixups.regionWrappedShapesForTest = null;
+			WordLayoutFixups.regionWrappedShapesForTest = was;
 		}
 	}
 

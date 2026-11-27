@@ -20,6 +20,7 @@ package org.docx4j.convert.out.XSLFO;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 
 import java.io.ByteArrayOutputStream;
@@ -30,7 +31,10 @@ import org.docx4j.Docx4J;
 import org.docx4j.XmlUtils;
 import org.docx4j.convert.out.FOSettings;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.convert.out.fo.CapabilitySwitches;
 import org.docx4j.wml.Document;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -61,9 +65,23 @@ import org.w3c.dom.NodeList;
  * 2.00pt apart in Word's PDF, the offsets the docx asks for, so each keeps its own.  What
  * the band does is stop one reserving space against the other.</p>
  *
+ * <p>That band is docx4j's, for a renderer without fop/CR-050's anchored bands; on docx4j-fo-renderer 2.12-docx4j.2,
+ * which has them, docx4j marks each picture as a band Word places and the renderer makes the band, so each case is
+ * checked that way too.</p>
+ *
  * @since 17.2.0
  */
 public class AnchoredPicturesSideBySideTest extends AbstractXSLFOTest {
+
+	@Before
+	public void withoutAnchoredBands() {
+		CapabilitySwitches.noneOfThem();
+	}
+
+	@After
+	public void reset() {
+		CapabilitySwitches.reset();
+	}
 
 	private static final String W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
 	private static final String FO = "http://www.w3.org/1999/XSL/Format";
@@ -199,6 +217,44 @@ public class AnchoredPicturesSideBySideTest extends AbstractXSLFOTest {
 		return values;
 	}
 
+	/** The FO with fop/CR-050's anchored bands (2.12-docx4j.2) */
+	private org.w3c.dom.Document withAnchoredBands(int flags, String body) throws Exception {
+		CapabilitySwitches.anchoredBand(true);
+		try {
+			return foBody(flags, body);
+		} finally {
+			CapabilitySwitches.anchoredBand(false);
+		}
+	}
+
+	/** The positioned containers marked as bands Word places ({@code docx4j:anchored-band="word"}), wrapped top and
+	 *  bottom, in document order. */
+	private static List<Element> markedBands(org.w3c.dom.Document doc) {
+		List<Element> found = new ArrayList<Element>();
+		NodeList list = doc.getElementsByTagNameNS(FO, "block-container");
+		for (int i = 0; i < list.getLength(); i++) {
+			Element c = (Element) list.item(i);
+			if (!c.hasAttribute("absolute-position")) continue;
+			org.w3c.dom.NamedNodeMap m = c.getAttributes();
+			for (int j = 0; j < m.getLength(); j++) {
+				Node a = m.item(j);
+				if ("anchored-band".equals(a.getLocalName()) && "word".equals(a.getNodeValue())) {
+					assertEquals("top-and-bottom", c.getAttributeNS("http://xmlgraphics.apache.org/fop/extensions", "wrap"));
+					found.add(c);
+				}
+			}
+		}
+		return found;
+	}
+
+	/** The paragraph a positioned container is in */
+	private static Element paragraph(Element el) {
+		for (Node n = el.getParentNode(); n instanceof Element; n = n.getParentNode()) {
+			if ("block".equals(n.getLocalName())) return (Element) n;
+		}
+		return null;
+	}
+
 	/**
 	 * One band holding both pictures where the docx puts them, 112pt tall - the greatest
 	 * of its members' offset plus height - and not two bands of 110 and 112 one under the
@@ -225,6 +281,20 @@ public class AnchoredPicturesSideBySideTest extends AbstractXSLFOTest {
 		Element band = reserving(doc);
 		assertNotNull("the band reserves the flow's height once", band);
 		assertEquals("the greatest extent of its members, 12 + 100", "112pt", band.getAttribute("height"));
+
+		// with anchored bands the renderer makes the band: both marked, in their paragraph, in document order, each at
+		// its own offsets, and docx4j reserves no height for them (marked where Word layout is on)
+		if (!CapabilitySwitches.marksWritten()) return;
+		doc = withAnchoredBands(flags, "<w:p>" + anchored("@REL@", 200, 100, 0, 10, 1) + anchored("@REL@", 200, 100, secondX, 12, 2)
+				+ "<w:r><w:t>text of the anchor paragraph</w:t></w:r></w:p>");
+		List<Element> marked = markedBands(doc);
+		assertEquals("both marked", 2, marked.size());
+		assertEquals("in one paragraph", paragraph(marked.get(0)), paragraph(marked.get(1)));
+		assertEquals("0pt", marked.get(0).getAttribute("left"));
+		assertEquals(secondX + "pt", marked.get(1).getAttribute("left"));
+		assertEquals("10pt", marked.get(0).getAttribute("top"));
+		assertEquals("12pt", marked.get(1).getAttribute("top"));
+		assertEquals("docx4j reserves no height: the renderer does", 0, reservingContainers(doc));
 	}
 
 	/** (a) Two 200pt pictures at x=0 and x=240 in a 451.3pt column: room for both, and
@@ -268,6 +338,20 @@ public class AnchoredPicturesSideBySideTest extends AbstractXSLFOTest {
 		List<String> heights = reservingHeights(doc);
 		assertEquals("the first reserves its own offset plus its height", "110pt", heights.get(0));
 		assertEquals("the second its own", "112pt", heights.get(1));
+
+		// with anchored bands, each marked in its own paragraph
+		if (!CapabilitySwitches.marksWritten()) return;
+		doc = withAnchoredBands(flags, "<w:p>" + anchored("@REL@", 200, 100, 0, 10, 1)
+				+ "<w:r><w:t>the first anchor paragraph</w:t></w:r></w:p>"
+				+ "<w:p><w:r><w:t>one paragraph of text, between the two anchored ones</w:t></w:r></w:p>"
+				+ "<w:p>" + anchored("@REL@", 200, 100, 240, 12, 2)
+				+ "<w:r><w:t>the second anchor paragraph</w:t></w:r></w:p>");
+		List<Element> marked = markedBands(doc);
+		assertEquals(2, marked.size());
+		assertNotSame("a band each: a band never crosses a paragraph", paragraph(marked.get(0)), paragraph(marked.get(1)));
+		assertEquals("10pt", marked.get(0).getAttribute("top"));
+		assertEquals("12pt", marked.get(1).getAttribute("top"));
+		assertEquals(0, reservingContainers(doc));
 	}
 
 	/** One picture alone is written exactly as it was before this rule. */
@@ -281,6 +365,16 @@ public class AnchoredPicturesSideBySideTest extends AbstractXSLFOTest {
 		Element reserved = ancestor(g, "block-container", "height");
 		assertNotNull(reserved);
 		assertEquals("its offset plus its height", "110pt", reserved.getAttribute("height"));
+
+		// with anchored bands, marked at its offsets
+		if (!CapabilitySwitches.marksWritten()) return;
+		doc = withAnchoredBands(flags, "<w:p>" + anchored("@REL@", 200, 100, 30, 10, 1)
+				+ "<w:r><w:t>text of the anchor paragraph</w:t></w:r></w:p>");
+		List<Element> marked = markedBands(doc);
+		assertEquals(1, marked.size());
+		assertEquals("30pt", marked.get(0).getAttribute("left"));
+		assertEquals("10pt", marked.get(0).getAttribute("top"));
+		assertEquals(0, reservingContainers(doc));
 	}
 
 	@Test

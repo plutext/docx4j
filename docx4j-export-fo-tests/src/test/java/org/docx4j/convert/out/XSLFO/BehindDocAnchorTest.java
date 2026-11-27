@@ -1,6 +1,7 @@
 package org.docx4j.convert.out.XSLFO;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -9,7 +10,10 @@ import org.docx4j.Docx4J;
 import org.docx4j.XmlUtils;
 import org.docx4j.convert.out.FOSettings;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.convert.out.fo.CapabilitySwitches;
 import org.docx4j.wml.Document;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 /**
@@ -24,9 +28,58 @@ import org.junit.Test;
  * left out: such a picture is now drawn where its offset puts it, and only the part of its band
  * below the paragraph's top is reserved.
  *
+ * <p>The floats are what docx4j writes for a renderer without the fork's line segments and anchored bands; on
+ * docx4j-fo-renderer 2.12-docx4j.2, which has them, the picture is an obstacle in its paragraph, so the tests check that
+ * too.</p>
+ *
  * @since 17.0.6
  */
 public class BehindDocAnchorTest extends AbstractXSLFOTest {
+
+	@Before
+	public void withoutTheNewCapabilities() {
+		CapabilitySwitches.noneOfThem();
+	}
+
+	@After
+	public void reset() {
+		CapabilitySwitches.reset();
+	}
+
+	private static final String FOX = "http://xmlgraphics.apache.org/fop/extensions";
+
+	/** The FO on the fork's line segments (fork CR-024 phase B), and with fop/CR-050's anchored bands too: both
+	 *  2.12-docx4j.2's */
+	private static org.w3c.dom.Document withLineSegments(boolean bands, boolean behindDoc, long offsetV, int flags) throws Exception {
+		CapabilitySwitches.lineSegments(true);
+		CapabilitySwitches.anchoredBand(bands);
+		try {
+			return fo(behindDoc, offsetV, flags);
+		} finally {
+			CapabilitySwitches.noneOfThem();
+		}
+	}
+
+	/** The positioned container wrapped square on both sides holding the picture: an obstacle */
+	private static org.w3c.dom.Element obstacle(String message, org.w3c.dom.Document doc) {
+		assertEquals(message + ": no float", 0, doc.getElementsByTagNameNS(FO, "float").getLength());
+		org.w3c.dom.Element graphic = (org.w3c.dom.Element) doc.getElementsByTagNameNS(FO, "external-graphic").item(0);
+		org.w3c.dom.Element abs = (org.w3c.dom.Element) graphic.getParentNode().getParentNode();
+		assertEquals(message, "absolute", abs.getAttribute("absolute-position"));
+		assertEquals(message, "square", abs.getAttributeNS(FOX, "wrap"));
+		assertEquals(message, "both", abs.getAttributeNS(FOX, "wrap-sides"));
+		assertEquals(message, "0pt 0pt 9pt 9pt", abs.getAttributeNS(FOX, "wrap-distances"));
+		return abs;
+	}
+
+	/** A docx4j: attribute by its local name, or null */
+	private static String docx4j(org.w3c.dom.Element el, String local) {
+		org.w3c.dom.NamedNodeMap m = el.getAttributes();
+		for (int i = 0; i < m.getLength(); i++) {
+			if (local.equals(m.item(i).getLocalName()) && !FOX.equals(m.item(i).getNamespaceURI())) return m.item(i).getNodeValue();
+		}
+		return null;
+	}
 
 	private static final String W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
 	private static final String FO = "http://www.w3.org/1999/XSL/Format";
@@ -105,6 +158,11 @@ public class BehindDocAnchorTest extends AbstractXSLFOTest {
 		for (int flag : FLAGS) {
 			assertEquals(flagName(flag) + ": a behindDoc picture wrapped square should be an fo:float",
 					1, fo(true, flag).getElementsByTagNameNS(FO, "float").getLength());
+			// on the line segments, an obstacle as one in front is
+			org.w3c.dom.Element behind = obstacle(flagName(flag), withLineSegments(false, true, 0, flag));
+			org.w3c.dom.Element inFront = obstacle(flagName(flag), withLineSegments(false, false, 0, flag));
+			assertEquals(flagName(flag), inFront.getAttribute("left"), behind.getAttribute("left"));
+			assertEquals(flagName(flag), inFront.getAttribute("top"), behind.getAttribute("top"));
 		}
 	}
 
@@ -113,6 +171,10 @@ public class BehindDocAnchorTest extends AbstractXSLFOTest {
 		for (int flag : FLAGS) {
 			assertEquals(flagName(flag) + ": the wrapped picture should be an fo:float",
 					1, fo(false, flag).getElementsByTagNameNS(FO, "float").getLength());
+			// on the line segments, an obstacle at its offset
+			org.w3c.dom.Element abs = obstacle(flagName(flag), withLineSegments(false, false, 0, flag));
+			assertEquals(flagName(flag), "0pt", abs.getAttribute("left"));
+			assertEquals(flagName(flag), "0pt", abs.getAttribute("top"));
 		}
 	}
 
@@ -134,6 +196,17 @@ public class BehindDocAnchorTest extends AbstractXSLFOTest {
 			org.w3c.dom.Element abs = (org.w3c.dom.Element) graphic.getParentNode().getParentNode();
 			assertEquals(flagName(flag), "absolute", abs.getAttribute("absolute-position"));
 			assertEquals(flagName(flag), -22.85, Double.parseDouble(abs.getAttribute("top").replace("pt", "")), 0.01);
+
+			// on the line segments alone, the same: a picture above its paragraph is not an obstacle there
+			doc = withLineSegments(false, true, -290195, flag);
+			assertEquals(flagName(flag), 1, doc.getElementsByTagNameNS(FO, "float").getLength());
+			// with the anchored bands too (2.12-docx4j.2), an obstacle at its offset, marked as a band Word places and
+			// clamped at its paragraph's top, which the renderer reserves below (marked where Word layout is on)
+			if (!CapabilitySwitches.marksWritten()) continue;
+			abs = obstacle(flagName(flag), withLineSegments(true, true, -290195, flag));
+			assertEquals(flagName(flag), -22.85, Double.parseDouble(abs.getAttribute("top").replace("pt", "")), 0.01);
+			assertEquals(flagName(flag), "word", docx4j(abs, "anchored-band"));
+			assertNotNull(flagName(flag), docx4j(abs, "top-clamp"));
 		}
 	}
 }

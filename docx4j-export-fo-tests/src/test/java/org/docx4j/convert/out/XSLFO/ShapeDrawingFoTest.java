@@ -32,7 +32,10 @@ import org.docx4j.Docx4J;
 import org.docx4j.XmlUtils;
 import org.docx4j.convert.out.FOSettings;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.convert.out.fo.CapabilitySwitches;
 import org.docx4j.wml.Document;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -41,9 +44,20 @@ import org.w3c.dom.NodeList;
  * A DrawingML shape drawn in the FO, by the visitor and the XSLT alike (CR-080 phase 2): its drawing, SVG, the first
  * child of its container, under its text; the text in the geometry's text rectangle, where its bodyPr anchors it; no
  * text in a line. A shape, group or canvas with no text to show is a picture of its extent, placed and wrapped as a
- * picture is, anchored or inline (phase 4).
+ * picture is, anchored or inline (phase 4).  The tests are of what docx4j writes for a renderer without the capabilities
+ * docx4j-fo-renderer 2.12-docx4j.2 added; where one of those changes it, the test checks that too, switched on.
  */
 public class ShapeDrawingFoTest extends AbstractXSLFOTest {
+
+	@Before
+	public void withoutTheNewCapabilities() {
+		CapabilitySwitches.noneOfThem();
+	}
+
+	@After
+	public void reset() {
+		CapabilitySwitches.reset();
+	}
 
 	private static final String NS = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
 			+ " xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\""
@@ -53,6 +67,7 @@ public class ShapeDrawingFoTest extends AbstractXSLFOTest {
 			+ " xmlns:wpc=\"http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas\"";
 	private static final String FO_NS = "http://www.w3.org/1999/XSL/Format";
 	private static final String SVG_NS = "http://www.w3.org/2000/svg";
+	private static final String FOX_NS = "http://xmlgraphics.apache.org/fop/extensions";
 
 	private static final String SECT_PR = "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/>"
 			+ "<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\"/></w:sectPr>";
@@ -223,6 +238,31 @@ public class ShapeDrawingFoTest extends AbstractXSLFOTest {
 	}
 
 	/** The nearest ancestor of this element named so, or null */
+	/** The FO with the fork's line segments (2.12-docx4j.2, fork CR-024 phase B) */
+	private static org.w3c.dom.Document withLineSegments(String body, int flags) throws Exception {
+		CapabilitySwitches.lineSegments(true);
+		try {
+			return fo(body, flags);
+		} finally {
+			CapabilitySwitches.lineSegments(false);
+		}
+	}
+
+	/** On the fork's line segments a drawing anchored in its paragraph and wrapped square on both sides is an obstacle
+	 *  there, not a float: the positioned container holding it, wrapped square on both sides, at its offset from the
+	 *  column and the paragraph, its distances top, bottom, left, right. */
+	private static Element obstacle(String message, Element svg, double left, double top, String distances) {
+		assertNull(message + ": not a float", ancestor(svg, "float"));
+		Element abs = (Element) svg.getParentNode().getParentNode().getParentNode();
+		assertEquals(message, "absolute", abs.getAttribute("absolute-position"));
+		assertEquals(message, "square", abs.getAttributeNS(FOX_NS, "wrap"));
+		assertEquals(message, "both", abs.getAttributeNS(FOX_NS, "wrap-sides"));
+		assertEquals(message, left, pt(abs.getAttribute("left")), 0.01);
+		assertEquals(message, top, pt(abs.getAttribute("top")), 0.01);
+		assertEquals(message, distances, abs.getAttributeNS(FOX_NS, "wrap-distances"));
+		return abs;
+	}
+
 	private static Element ancestor(Element el, String localName) {
 		for (org.w3c.dom.Node n = el.getParentNode(); n != null; n = n.getParentNode()) {
 			if (n instanceof Element && localName.equals(n.getLocalName())) return (Element) n;
@@ -269,10 +309,11 @@ public class ShapeDrawingFoTest extends AbstractXSLFOTest {
 	 *  text goes below it, and nearer the left than the right.  */
 	@Test
 	public void aShapeWithNoTextWrappedSquareIsFloatedAsAPictureIs() throws Exception {
+		String shape = anchored(RED_RECT, null, "<wps:bodyPr/>").replace("<wp:wrapNone/>", "<wp:wrapSquare wrapText=\"bothSides\"/>")
+				.replace("cx=\"2286000\"", "cx=\"3810000\"").replace("distR=\"0\"", "distR=\"114300\"")
+				.replace("<wp:wrapSquare", "<wp:effectExtent l=\"0\" t=\"0\" r=\"12700\" b=\"0\"/><wp:wrapSquare");
 		for (int flags : BOTH) {
-			org.w3c.dom.Document doc = fo(anchored(RED_RECT, null, "<wps:bodyPr/>").replace("<wp:wrapNone/>", "<wp:wrapSquare wrapText=\"bothSides\"/>")
-					.replace("cx=\"2286000\"", "cx=\"3810000\"").replace("distR=\"0\"", "distR=\"114300\"")
-					.replace("<wp:wrapSquare", "<wp:effectExtent l=\"0\" t=\"0\" r=\"12700\" b=\"0\"/><wp:wrapSquare"), flags);
+			org.w3c.dom.Document doc = fo(shape, flags);
 			assertEquals("flags " + flags, 1, svgs(doc).getLength());
 			Element svg = (Element) svgs(doc).item(0);
 			assertPicture("flags " + flags, svg, 300, 90);
@@ -283,6 +324,12 @@ public class ShapeDrawingFoTest extends AbstractXSLFOTest {
 			assertEquals("flags " + flags, 72, pt(holder.getAttribute("padding-left")), 1e-6);
 			// distR and the effect extent's r, as Word wraps it (17.3.7)
 			assertEquals("flags " + flags, 10, pt(holder.getAttribute("padding-right")), 1e-6);
+			assertNoHints("flags " + flags, doc);
+			// on the fork's line segments, an obstacle at its offset, distR and the effect extent's r its right distance
+			doc = withLineSegments(shape, flags);
+			svg = (Element) svgs(doc).item(0);
+			assertPicture("flags " + flags, svg, 300, 90);
+			obstacle("flags " + flags, svg, 72, 36, "0pt 0pt 0pt 10pt");
 			assertNoHints("flags " + flags, doc);
 		}
 	}
@@ -326,10 +373,13 @@ public class ShapeDrawingFoTest extends AbstractXSLFOTest {
 	 *  the right edge 1pt in from the column's): a right float padded 1pt from the column's edge.  @since 17.3.7 */
 	@Test
 	public void anAlignmentPlacesTheBoxWithItsEffectExtent() throws Exception {
+		String square = anchored(RED_RECT, null, "<wps:bodyPr/>").replace("<wp:wrapNone/>", "<wp:wrapSquare wrapText=\"bothSides\"/>");
+		String right = square.replace("<wp:posOffset>914400</wp:posOffset></wp:positionH>", "<wp:align>right</wp:align></wp:positionH>")
+				.replace("<wp:wrapSquare", "<wp:effectExtent l=\"0\" t=\"0\" r=\"12700\" b=\"12700\"/><wp:wrapSquare");
+		String centre = square.replace("<wp:posOffset>914400</wp:posOffset></wp:positionH>", "<wp:align>center</wp:align></wp:positionH>")
+				.replace("<wp:wrapSquare", "<wp:effectExtent l=\"0\" t=\"0\" r=\"25400\" b=\"0\"/><wp:wrapSquare");
 		for (int flags : BOTH) {
-			org.w3c.dom.Document doc = fo(anchored(RED_RECT, null, "<wps:bodyPr/>").replace("<wp:wrapNone/>", "<wp:wrapSquare wrapText=\"bothSides\"/>")
-					.replace("<wp:posOffset>914400</wp:posOffset></wp:positionH>", "<wp:align>right</wp:align></wp:positionH>")
-					.replace("<wp:wrapSquare", "<wp:effectExtent l=\"0\" t=\"0\" r=\"12700\" b=\"12700\"/><wp:wrapSquare"), flags);
+			org.w3c.dom.Document doc = fo(right, flags);
 			Element svg = (Element) svgs(doc).item(0);
 			Element f = ancestor(svg, "float");
 			assertNotNull("flags " + flags, f);
@@ -337,13 +387,15 @@ public class ShapeDrawingFoTest extends AbstractXSLFOTest {
 			Element holder = (Element) svg.getParentNode().getParentNode();
 			assertEquals("flags " + flags, 1, pt(holder.getAttribute("padding-right")), 0.01);
 			// centred, the box with its effect extent (180 + 2pt) is centred in the 451.3pt column: 134.65pt in
-			doc = fo(anchored(RED_RECT, null, "<wps:bodyPr/>").replace("<wp:wrapNone/>", "<wp:wrapSquare wrapText=\"bothSides\"/>")
-					.replace("<wp:posOffset>914400</wp:posOffset></wp:positionH>", "<wp:align>center</wp:align></wp:positionH>")
-					.replace("<wp:wrapSquare", "<wp:effectExtent l=\"0\" t=\"0\" r=\"25400\" b=\"0\"/><wp:wrapSquare"), flags);
+			doc = fo(centre, flags);
 			svg = (Element) svgs(doc).item(0);
 			holder = (Element) svg.getParentNode().getParentNode();
 			assertEquals("flags " + flags, "left", ((Element) holder.getParentNode()).getAttribute("float"));
 			assertEquals("flags " + flags, 134.65, pt(holder.getAttribute("padding-left")), 0.01);
+			// on the fork's line segments, obstacles placed the same way: the right edge 1pt in from the column's
+			// (451.3 - 1 - 180), and the centred box 134.65pt in
+			obstacle("flags " + flags, (Element) svgs(withLineSegments(right, flags)).item(0), 270.3, 36, "0pt 1pt 0pt 1pt");
+			obstacle("flags " + flags, (Element) svgs(withLineSegments(centre, flags)).item(0), 134.65, 36, "0pt 0pt 0pt 2pt");
 		}
 	}
 
@@ -375,6 +427,9 @@ public class ShapeDrawingFoTest extends AbstractXSLFOTest {
 			Element svg = (Element) svgs(doc).item(0);
 			assertPicture("flags " + flags, svg, 180, 90);
 			assertNotNull("flags " + flags, ancestor(svg, "float"));
+			// on the fork's line segments, an obstacle as one in front is
+			obstacle("flags " + flags, (Element) svgs(withLineSegments(behind.replace("<wp:wrapNone/>",
+					"<wp:wrapSquare wrapText=\"bothSides\"/>"), flags)).item(0), 72, 36, "0pt 0pt 0pt 0pt");
 			doc = fo(behind, flags);
 			svg = (Element) svgs(doc).item(0);
 			assertNull("flags " + flags, ancestor(svg, "float"));
@@ -395,6 +450,12 @@ public class ShapeDrawingFoTest extends AbstractXSLFOTest {
 			assertPicture("flags " + flags, svg, 180, 90);
 			assertNull("flags " + flags + ": nothing drawn", firstElement(svg));
 			assertNotNull("flags " + flags, ancestor(svg, "float"));
+			// on the fork's line segments, an obstacle of its extent, still drawing nothing
+			svg = (Element) svgs(withLineSegments(anchored(nothing, null, "<wps:bodyPr/>").replace("<wp:wrapNone/>",
+					"<wp:wrapSquare wrapText=\"bothSides\"/>"), flags)).item(0);
+			assertPicture("flags " + flags, svg, 180, 90);
+			assertNull("flags " + flags + ": nothing drawn", firstElement(svg));
+			obstacle("flags " + flags, svg, 72, 36, "0pt 0pt 0pt 0pt");
 		}
 	}
 
@@ -551,14 +612,22 @@ public class ShapeDrawingFoTest extends AbstractXSLFOTest {
 	 *  360pt wide, under 90% of the column.  @since 17.3.7 */
 	@Test
 	public void aGroupWithNoTextWrappedSquareIsFloated() throws Exception {
+		String g = anchoredGroup(WPG, group(child(0, 0, 1828800, 914400, "ellipse", "FF0000", null)))
+				.replace("<wp:wrapNone/>", "<wp:wrapSquare wrapText=\"bothSides\"/>").replace("cx=\"2286000\"", "cx=\"4572000\"");
 		for (int flags : BOTH) {
-			org.w3c.dom.Document doc = fo(anchoredGroup(WPG, group(child(0, 0, 1828800, 914400, "ellipse", "FF0000", null)))
-					.replace("<wp:wrapNone/>", "<wp:wrapSquare wrapText=\"bothSides\"/>").replace("cx=\"2286000\"", "cx=\"4572000\""), flags);
+			org.w3c.dom.Document doc = fo(g, flags);
 			assertEquals("flags " + flags, 1, svgs(doc).getLength());
 			Element svg = (Element) svgs(doc).item(0);
 			assertPicture("flags " + flags, svg, 360, 90);
 			assertNotNull("flags " + flags, ancestor(svg, "float"));
 			assertNull("flags " + flags + ": no text container", textContainer(doc, null));
+			assertNoHints("flags " + flags, doc);
+			// on the fork's line segments, an obstacle 360pt wide
+			doc = withLineSegments(g, flags);
+			svg = (Element) svgs(doc).item(0);
+			assertPicture("flags " + flags, svg, 360, 90);
+			Element abs = obstacle("flags " + flags, svg, 72, 36, "0pt 0pt 0pt 0pt");
+			assertEquals("flags " + flags + ": no text", "", abs.getTextContent().trim());
 			assertNoHints("flags " + flags, doc);
 		}
 	}

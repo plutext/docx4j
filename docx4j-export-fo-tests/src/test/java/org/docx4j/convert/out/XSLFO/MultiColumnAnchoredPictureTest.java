@@ -11,7 +11,10 @@ import org.docx4j.Docx4J;
 import org.docx4j.XmlUtils;
 import org.docx4j.convert.out.FOSettings;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.convert.out.fo.CapabilitySwitches;
 import org.docx4j.wml.Document;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -30,12 +33,47 @@ import org.w3c.dom.NodeList;
  * in column 2, reserved 278.4pt at the head of column 1, putting the title at y=323.0
  * against Word's 37.0.</p>
  *
+ * <p>The float in one column is what docx4j writes for a renderer without the fork's line segments; on
+ * docx4j-fo-renderer 2.12-docx4j.2, which has them, the picture is an obstacle there instead, so the tests check that
+ * too.</p>
+ *
  * @since 17.1.0
  */
 public class MultiColumnAnchoredPictureTest extends AbstractXSLFOTest {
 
+	@Before
+	public void withoutLineSegments() {
+		CapabilitySwitches.noneOfThem();
+	}
+
+	@After
+	public void reset() {
+		CapabilitySwitches.reset();
+	}
+
+	/** The FO with the fork's line segments (2.12-docx4j.2, fork CR-024 phase B) */
+	private static org.w3c.dom.Document withLineSegments(WordprocessingMLPackage pkg, int flags) throws Exception {
+		CapabilitySwitches.lineSegments(true);
+		try {
+			return fo(pkg, flags);
+		} finally {
+			CapabilitySwitches.lineSegments(false);
+		}
+	}
+
+	/** On the line segments: no float, the picture an obstacle wrapped square on both sides */
+	private static void assertAnObstacle(org.w3c.dom.Document doc) {
+		assertEquals("no float", 0, count(doc, "float"));
+		Element obstacle = pictureContainer(doc);
+		assertNotNull(obstacle);
+		assertEquals("absolute", obstacle.getAttribute("absolute-position"));
+		assertEquals("square", obstacle.getAttributeNS(FOX, "wrap"));
+		assertEquals("both", obstacle.getAttributeNS(FOX, "wrap-sides"));
+	}
+
 	private static final String W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
 	private static final String FO = "http://www.w3.org/1999/XSL/Format";
+	private static final String FOX = "http://xmlgraphics.apache.org/fop/extensions";
 
 	/** A4 landscape, two columns with a 35.45pt gap: columns of 360.675pt. */
 	private static final String TWO_COLUMNS = "<w:sectPr><w:pgSz w:w=\"16838\" w:h=\"11906\" w:orient=\"landscape\"/>"
@@ -143,6 +181,12 @@ public class MultiColumnAnchoredPictureTest extends AbstractXSLFOTest {
 		Element positioned = pictureContainer(columns);
 		assertNotNull(positioned);
 		assertEquals("absolute", positioned.getAttribute("absolute-position"));
+
+		// on the line segments, an obstacle in one column; in two, positioned as without them
+		assertAnObstacle(withLineSegments(pkg(ONE_COLUMN), flags));
+		columns = withLineSegments(pkg(TWO_COLUMNS), flags);
+		assertEquals("no float in a multi-column region", 0, count(columns, "float"));
+		assertEquals("absolute", pictureContainer(columns).getAttribute("absolute-position"));
 	}
 
 	@Test
@@ -177,5 +221,7 @@ public class MultiColumnAnchoredPictureTest extends AbstractXSLFOTest {
 	public void theSamePictureInOneColumnIsStillAFloat() throws Exception {
 		org.w3c.dom.Document doc = fo(pkg(ONE_COLUMN, 4319905L, 3133725L, 5155565L), Docx4J.FLAG_NONE);
 		assertEquals(1, count(doc, "float"));
+		// on the line segments, an obstacle
+		assertAnObstacle(withLineSegments(pkg(ONE_COLUMN, 4319905L, 3133725L, 5155565L), Docx4J.FLAG_NONE));
 	}
 }

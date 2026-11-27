@@ -32,6 +32,7 @@ Changes in Version 17.3.7
 
 ### Bump deps
 
+    org.docx4j:docx4j-fo-renderer ................   2.12-docx4j.1 -> 2.12-docx4j.2
     org.docx4j.org.apache:xalan-interpretive .....   11.0.0 -> 11.0.1
     org.docx4j.org.apache:xalan-serializer .......   11.0.0 -> 11.0.1
 

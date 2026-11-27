@@ -126,4 +126,38 @@ public final class WordLayoutElementMapping {
 	/** with {@link #TABS}: "left:firstLineOffset" in twips, the paragraph's indents,
 	 *  which put the stops and the running x in one frame. */
 	public static final String TAB_IND = "tab-ind";
+
+	// docx4j-fo-renderer 2.12-docx4j.2's (17.3.7)
+
+	/** on a run's fo:inline: the id of the run's text effects, which docx4j's painter draws (fop/CR-043,
+	 *  TextEffectsFo).  @since 17.3.7 */
+	public static final String TEXT_EFFECT = "text-effect";
+	/** on a run's fo:inline, in Word mode: the room the run's effects take beyond its box, "above below" in points (one
+	 *  value for both), added to the run's ascent and descent (fop/CR-043).  @since 17.3.7 */
+	public static final String EFFECT_ROOM = "effect-room";
+	/** set by the renderer, on the intermediate format's text element: the text drawn invisibly, a text-effect painter
+	 *  having drawn its glyphs (fop/CR-043).  @since 17.3.7 */
+	public static final String INVISIBLE = "invisible";
+	/** set by the renderer, on a text area: the run's box as Word mode measures it, "ascent descent" in millipoints,
+	 *  for the text-effect painter's frame (fop/CR-043).  @since 17.3.7 */
+	public static final String SPAN_BOX = "span-box";
+	/** set by the renderer, on a text area: the width of the space suppressed after it at its line's break, in
+	 *  millipoints, for the text-effect painter's frame (fop/CR-043).  @since 17.3.7 */
+	public static final String TRAILING_SPACE = "trailing-space";
+	/** on a fixed fo:block-container placed against the margin: "top", "center" or "bottom", the edge of the margin box
+	 *  its written place was aligned to, which moves with that edge of the body as laid out (fop/CR-045).
+	 *  @since 17.3.7 */
+	public static final String MARGIN_Y = "margin-y";
+	/** with {@link #MARGIN_Y}: "top bottom", the margin box the container's written place was aligned to, in points
+	 *  from the page's top (fop/CR-045).  @since 17.3.7 */
+	public static final String MARGIN_BOX = "margin-box";
+	/** on a positioned fo:block-container with fox:wrap: "word", a drawing whose band the renderer places as Word does
+	 *  (hook anchored-drawing-band, fop/CR-050; WordLayoutFixups.markAnchoredBand).  @since 17.3.7 */
+	public static final String ANCHORED_BAND = "anchored-band";
+	/** with {@link #ANCHORED_BAND}, on an absolute container: the drawing's stated effect extent above its box, which
+	 *  its top less this length is kept at or below the flow's top by (fop/CR-050).  @since 17.3.7 */
+	public static final String TOP_CLAMP = "top-clamp";
+	/** with {@link #ANCHORED_BAND}: "0" where the drawing may not overlap another, Word's allowOverlap="0"
+	 *  (fop/CR-050 section 16).  @since 17.3.7 */
+	public static final String ALLOW_OVERLAP = "allow-overlap";
 }
