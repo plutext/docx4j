@@ -395,6 +395,9 @@ public abstract class AbstractWordXmlPicture {
             }
     }
 
+	/** A picture whose part holds no data (CR-089, class D): not drawn, its frame left empty.  @since 17.3.7 */
+	public static final String PICTURE_MISSING = "render.picture.missing";
+
 	protected void handleImageRel(ConversionImageHandler imageHandler, String imgRelId, Part sourcePart) {
 	Relationship rel = sourcePart.getRelationshipsPart().getRelationshipByID(imgRelId);
 	Part part = null;
@@ -410,6 +413,12 @@ public abstract class AbstractWordXmlPicture {
 		 */
 		if ((part != null) && (!(part instanceof BinaryPart))) {
 			log.error("Invalid part type id: " + imgRelId + ", class = " + part.getClass().getName());
+			ignoreImage = true;
+		} else if (part != null && ((BinaryPart) part).getBuffer() == null) {
+			// a part whose data can't be read (no entry in the package for it): no picture, its frame left empty
+			// (Word draws an empty frame with a cross); until 17.3.7 an NPE that lost the whole document (CR-089,
+			// class D)
+			log.warn(PICTURE_MISSING + ": " + rel.getTarget() + " (the picture's part holds no data; its frame is empty)");
 			ignoreImage = true;
 		}
 		if (!ignoreImage) {

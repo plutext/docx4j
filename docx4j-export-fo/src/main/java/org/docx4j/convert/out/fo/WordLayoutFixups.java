@@ -2020,6 +2020,7 @@ public final class WordLayoutFixups {
 		if (!floatsAllowed(first)) return;
 		if (x < -0.5 || x + w > measure + 0.5) return;
 		if (blockInsideInlineAfter(doc, last)) return;
+		for (Element e : group) if (holdsFootnote(e)) return;
 
 		// the block the float anchors to: the first one after the frame that is not
 		// itself framed (a following frame is moved out of the flow in its turn)
@@ -3140,6 +3141,17 @@ public final class WordLayoutFixups {
 	}
 
 	/**
+	 * Whether a block holds a footnote (a footnote reference in its text): XSL-FO 1.1 allows no fo:footnote inside an
+	 * fo:float (6.10.3), and FOP rejects the document, so a floating table or a frame holding one stays in the flow,
+	 * its footnote kept.  Until 17.3.7 floated, and the whole PDF was lost (CR-089, class C: a floating table with a
+	 * footnote reference in a nested table's cell).  Word floats it (the text beside it): in the flow it is set below
+	 * its anchor's text, unmeasured as Word's (CR-089 U3).  @since 17.3.7
+	 */
+	static boolean holdsFootnote(Element e) {
+		return e.getElementsByTagNameNS(FO_NS, "footnote").getLength() > 0;
+	}
+
+	/**
 	 * A text-anchored floating table (the default {@code w:vertAnchor="text"}), which Word
 	 * puts beside the text of the paragraph it is anchored to - the paragraph the w:tbl
 	 * precedes: an fo:float inside that paragraph, holding a one-row table whose columns
@@ -3157,6 +3169,10 @@ public final class WordLayoutFixups {
 	private static boolean floatFloatingTable(Document doc, Element tbl) {
 		Node parent = tbl.getParentNode();
 		if (!(parent instanceof Element) || !isFo((Element) parent, "flow")) return false;
+		if (holdsFootnote(tbl)) {
+			log.debug("Floating table left in the flow: it holds a footnote");
+			return false;
+		}
 		// A float holding a table, followed by a line break inside a run, threw on Apache
 		// FOP (TraitSetter.setVisibility, §6.6 item 36), so on Apache FOP the table stays
 		// in the flow instead.  The docx4j renderer from 2.11-docx4j.5 carries the fix (fop/CR-011, FOP-3348; the three

@@ -1,0 +1,374 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+ */
+package org.docx4j.convert.out.XSLFO;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
+
+import javax.xml.parsers.DocumentBuilderFactory;
+
+import org.docx4j.Docx4J;
+import org.docx4j.XmlUtils;
+import org.docx4j.convert.out.FOSettings;
+import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.openpackaging.parts.WordprocessingML.BinaryPartAbstractImage;
+import org.docx4j.openpackaging.parts.WordprocessingML.FootnotesPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
+import org.docx4j.openpackaging.parts.relationships.Namespaces;
+import org.docx4j.relationships.Relationship;
+import org.junit.Test;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+
+/**
+ * CR-089 phase 1: the shapes in real documents for which {@code Docx4J.toPDF} lost the whole PDF (CR-082 phase 6's run,
+ * CR-089 phase 0's 1,000 catalogue documents), each built here from what the document does, with none of its text.
+ * Each was FO that XSL forbids, or an NPE in docx4j; each now gives a PDF, and the FO is checked for the shape that
+ * was invalid.
+ */
+public class PdfNotLostTest {
+
+	private static final String FO = "http://www.w3.org/1999/XSL/Format";
+
+	private static final String NS = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" "
+			+ "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" "
+			+ "xmlns:v=\"urn:schemas-microsoft-com:vml\" "
+			+ "xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" "
+			+ "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" "
+			+ "xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"";
+
+	/** A: a merge begun in a header row (the row's own w:tblHeader) and continued into the body.  The header takes in
+	 *  the rows the merge reaches, as Word repeats them (Word probe cr089-u1, u03 and u05); a span past the
+	 *  fo:table-header is invalid, and had lost the whole PDF. */
+	@Test
+	public void aSpanOutOfAHeaderRow() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		para(mdp, "BEFORE the table.");
+		mdp.getContent().add(el("<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/></w:tblPr>"
+				+ "<w:tblGrid><w:gridCol w:w=\"3000\"/><w:gridCol w:w=\"3000\"/></w:tblGrid>"
+				+ "<w:tr><w:trPr><w:tblHeader/></w:trPr>" + tc("<w:vMerge w:val=\"restart\"/>", "MERGED") + tc("", "HEAD") + "</w:tr>"
+				+ "<w:tr>" + tc("<w:vMerge/>", null) + tc("", "BODY 1") + "</w:tr>"
+				+ "<w:tr>" + tc("", "BODY 2a") + tc("", "BODY 2b") + "</w:tr></w:tbl>"));
+		para(mdp, "AFTER the table.");
+
+		Document fo = fo(p);
+		NodeList header = fo.getElementsByTagNameNS(FO, "table-header");
+		assertEquals(1, header.getLength());
+		assertEquals("the merge's rows in the header", 2, ((Element) header.item(0)).getElementsByTagNameNS(FO, "table-row").getLength());
+		assertTrue(header.item(0).getTextContent().contains("BODY 1"));
+		assertFalse(header.item(0).getTextContent().contains("BODY 2a"));
+		assertEquals("2", cellHolding(fo, "MERGED").getAttribute("number-rows-spanned"));
+		assertPdf(p);
+	}
+
+	/** A, as three of the documents have it: every row a header row, merged in pairs, the last pair reaching the last
+	 *  row (the last row is taken out of the header, as fo:table-body needs one).  The header ends where no merge
+	 *  crosses, the last pair the body, so FOP keeps the table together, as Word does (probe cr089-u1, u01). */
+	@Test
+	public void aEveryRowAHeaderRowWithAMergeToTheLast() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		StringBuilder t = new StringBuilder("<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/></w:tblPr>"
+				+ "<w:tblGrid><w:gridCol w:w=\"3000\"/><w:gridCol w:w=\"3000\"/></w:tblGrid>");
+		for (int r = 0; r < 6; r++) {
+			t.append("<w:tr><w:trPr><w:tblHeader/></w:trPr>")
+					.append(tc(r % 2 == 0 ? "<w:vMerge w:val=\"restart\"/>" : "<w:vMerge/>", r % 2 == 0 ? "PAIR " + r : null))
+					.append(tc("", "ROW " + r)).append("</w:tr>");
+		}
+		mdp.getContent().add(el(t.append("</w:tbl>").toString()));
+		para(mdp, "AFTER the table.");
+
+		Document fo = fo(p);
+		NodeList header = fo.getElementsByTagNameNS(FO, "table-header");
+		assertEquals(1, header.getLength());
+		assertEquals(4, ((Element) header.item(0)).getElementsByTagNameNS(FO, "table-row").getLength());
+		assertTrue(fo.getElementsByTagNameNS(FO, "table-body").item(0).getTextContent().contains("PAIR 4"));
+		assertPdf(p);
+	}
+
+	/** A, the header the table style's (w:tblHeader under firstRow, no row's own): fitted to its merge as a row's own
+	 *  is, as Word repeats it (probe cr089-u1c, u08); until 17.3.7 docx4j repeated no header here. */
+	@Test
+	public void aSpanOutOfAStyleHeaderRow() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		mdp.getStyleDefinitionsPart().getContents().getStyle().add((org.docx4j.wml.Style) el(
+				"<w:style w:type=\"table\" w:styleId=\"HdrGrid\"><w:name w:val=\"HdrGrid\"/>"
+				+ "<w:tblStylePr w:type=\"firstRow\"><w:trPr><w:tblHeader/></w:trPr></w:tblStylePr></w:style>"));
+		mdp.getContent().add(el("<w:tbl><w:tblPr><w:tblStyle w:val=\"HdrGrid\"/><w:tblW w:w=\"0\" w:type=\"auto\"/>"
+				+ "<w:tblLook w:val=\"0620\" w:firstRow=\"1\" w:lastRow=\"0\" w:firstColumn=\"0\" w:lastColumn=\"0\" w:noHBand=\"1\" w:noVBand=\"1\"/></w:tblPr>"
+				+ "<w:tblGrid><w:gridCol w:w=\"3000\"/><w:gridCol w:w=\"3000\"/></w:tblGrid>"
+				+ "<w:tr>" + tc("<w:vMerge w:val=\"restart\"/>", "MERGED") + tc("", "HEAD") + "</w:tr>"
+				+ "<w:tr>" + tc("<w:vMerge/>", null) + tc("", "BODY 1") + "</w:tr>"
+				+ "<w:tr>" + tc("", "BODY 2a") + tc("", "BODY 2b") + "</w:tr></w:tbl>"));
+		para(mdp, "AFTER the table.");
+
+		Document fo = fo(p);
+		NodeList header = fo.getElementsByTagNameNS(FO, "table-header");
+		assertEquals(1, header.getLength());
+		assertEquals("the merge's rows in the header", 2, ((Element) header.item(0)).getElementsByTagNameNS(FO, "table-row").getLength());
+		assertFalse(header.item(0).getTextContent().contains("BODY 2a"));
+		assertPdf(p);
+	}
+
+	/** C: a footnote reference in a floating table (text-anchored, w:tblpPr), here in a nested table's cell.  XSL
+	 *  allows no fo:footnote inside an fo:float: the table stays in the flow, its footnote kept. */
+	@Test
+	public void cAFootnoteInAFloatingTable() throws Exception {
+		Document fo = fo(floatingTable(true));
+		NodeList notes = fo.getElementsByTagNameNS(FO, "footnote");
+		assertEquals(1, notes.getLength());
+		for (Node n = notes.item(0).getParentNode(); n != null; n = n.getParentNode()) {
+			assertFalse("a footnote inside a float", n instanceof Element && FO.equals(n.getNamespaceURI())
+					&& "float".equals(n.getLocalName()));
+		}
+		assertTrue(text(fo).contains("THE FOOTNOTE."));
+		assertPdf(floatingTable(true));
+	}
+
+	/** C's control: the same table with no footnote floats, so the test above is of the floating path. */
+	@Test
+	public void cTheSameTableWithNoFootnoteFloats() throws Exception {
+		Document fo = fo(floatingTable(false));
+		assertEquals(1, fo.getElementsByTagNameNS(FO, "float").getLength());
+	}
+
+	/** D: a picture whose part has no entry in the package: its frame drawn empty, and the rest of the document. */
+	@Test
+	public void dAPictureWhosePartHoldsNoData() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		para(mdp, "BEFORE the picture.");
+		java.awt.image.BufferedImage im = new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_RGB);
+		ByteArrayOutputStream png = new ByteArrayOutputStream();
+		javax.imageio.ImageIO.write(im, "png", png);
+		BinaryPartAbstractImage ip = BinaryPartAbstractImage.createImagePart(p, png.toByteArray());
+		org.docx4j.wml.Drawing drawing = new org.docx4j.wml.Drawing();
+		drawing.getAnchorOrInline().add(ip.createImageInline("f", "a", 1, 2, false));
+		org.docx4j.wml.R r = new org.docx4j.wml.R();
+		r.getContent().add(drawing);
+		org.docx4j.wml.P para = new org.docx4j.wml.P();
+		para.getContent().add(r);
+		mdp.getContent().add(para);
+		para(mdp, "AFTER the picture.");
+
+		WordprocessingMLPackage missing = WordprocessingMLPackage.load(new ByteArrayInputStream(
+				withoutEntries(save(p), "word/media/")));
+		String text = text(fo(missing));
+		assertTrue(text, text.contains("BEFORE the picture.") && text.contains("AFTER the picture."));
+		assertPdf(missing);
+	}
+
+	/** E: a relationship whose internal target names no part (a "#bookmark" with no TargetMode, as a producer wrote
+	 *  for its links): the conversion's copy of the package keeps it as it is, and goes on. */
+	@Test
+	public void eARelationshipToAPartThatIsNotThere() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		Relationship rel = new org.docx4j.relationships.ObjectFactory().createRelationship();
+		rel.setType(Namespaces.HYPERLINK);
+		rel.setTarget("#Somewhere");
+		mdp.getRelationshipsPart().addRelationship(rel);
+		para(mdp, "BEFORE the link.");
+		mdp.getContent().add(el("<w:p><w:bookmarkStart w:id=\"1\" w:name=\"Somewhere\"/><w:bookmarkEnd w:id=\"1\"/>"
+				+ "<w:hyperlink r:id=\"" + rel.getId() + "\"><w:r><w:t>THE LINK</w:t></w:r></w:hyperlink></w:p>"));
+		para(mdp, "AFTER the link.");
+
+		WordprocessingMLPackage loaded = WordprocessingMLPackage.load(new ByteArrayInputStream(save(p)));
+		assertTrue(text(fo(loaded)).contains("THE LINK"));
+		assertPdf(loaded);
+	}
+
+	/** F: a link with an empty destination (here w:anchor="", in the document a HYPERLINK field whose target is a
+	 *  nested field): its text, with no fo:basic-link, which needs a destination. */
+	@Test
+	public void fALinkWithAnEmptyDestination() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		para(mdp, "BEFORE the link.");
+		mdp.getContent().add(el("<w:p><w:hyperlink w:anchor=\"\"><w:r><w:t>THE LINK</w:t></w:r></w:hyperlink></w:p>"));
+		para(mdp, "AFTER the link.");
+
+		Document fo = fo(p);
+		NodeList links = fo.getElementsByTagNameNS(FO, "basic-link");
+		for (int i = 0; i < links.getLength(); i++) {
+			Element link = (Element) links.item(i);
+			assertFalse("a link with no destination",
+					link.getAttribute("internal-destination").isEmpty() && link.getAttribute("external-destination").isEmpty());
+		}
+		assertTrue(text(fo).contains("THE LINK"));
+		assertPdf(p);
+	}
+
+	/** G: a block-level content control holding block-level bookmarks, in a VML text box: the bookmark's anchor is an
+	 *  fo:block (an fo:inline is invalid among the box's blocks). */
+	@Test
+	public void gABookmarkAmongTheBlocksOfAVmlTextBox() throws Exception {
+		WordprocessingMLPackage p = textBox("<w:p><w:r><w:pict><v:shape id=\"_x0000_s1026\" type=\"#_x0000_t202\" "
+				+ "style=\"position:absolute;margin-left:0;margin-top:0;width:150pt;height:50pt;z-index:1\">"
+				+ "<v:textbox>" + TXBX_CONTENT + "</v:textbox></v:shape></w:pict></w:r></w:p>");
+		assertAnchorIsABlock(fo(p));
+		assertPdf(p);
+	}
+
+	/** G, in a DrawingML text box (wps:txbx), as in the document (there in a header). */
+	@Test
+	public void gABookmarkAmongTheBlocksOfADrawingMLTextBox() throws Exception {
+		WordprocessingMLPackage p = textBox("<w:p><w:r><w:drawing><wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" "
+				+ "simplePos=\"0\" relativeHeight=\"1\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\">"
+				+ "<wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"column\"><wp:posOffset>0</wp:posOffset></wp:positionH>"
+				+ "<wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>0</wp:posOffset></wp:positionV>"
+				+ "<wp:extent cx=\"1905000\" cy=\"635000\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/><wp:wrapSquare wrapText=\"bothSides\"/>"
+				+ "<wp:docPr id=\"1\" name=\"Text Box 1\"/><wp:cNvGraphicFramePr/>"
+				+ "<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\">"
+				+ "<wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1905000\" cy=\"635000\"/></a:xfrm>"
+				+ "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></wps:spPr>"
+				+ "<wps:txbx>" + TXBX_CONTENT + "</wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>");
+		assertAnchorIsABlock(fo(p));
+		assertPdf(p);
+	}
+
+	private static final String TXBX_CONTENT = "<w:txbxContent><w:sdt><w:sdtPr><w:id w:val=\"7\"/></w:sdtPr><w:sdtContent>"
+			+ "<w:bookmarkStart w:id=\"3\" w:name=\"InTheBox\"/><w:p><w:r><w:t>IN THE BOX</w:t></w:r></w:p><w:bookmarkEnd w:id=\"3\"/>"
+			+ "</w:sdtContent></w:sdt></w:txbxContent>";
+
+	private static void assertAnchorIsABlock(Document fo) {
+		Element anchor = null;
+		NodeList all = fo.getElementsByTagNameNS(FO, "*");
+		for (int i = 0; i < all.getLength(); i++) {
+			if ("InTheBox".equals(((Element) all.item(i)).getAttribute("id"))) anchor = (Element) all.item(i);
+		}
+		assertNotNull("the bookmark's anchor", anchor);
+		assertEquals("block", anchor.getLocalName());
+		assertTrue(text(fo).contains("IN THE BOX"));
+	}
+
+	// ------------------------------------------------------------------ fixtures
+
+	private static WordprocessingMLPackage floatingTable(boolean withFootnote) throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		FootnotesPart notes = new FootnotesPart();
+		mdp.addTargetPart(notes);
+		notes.setJaxbElement((org.docx4j.wml.CTFootnotes) XmlUtils.unwrap(XmlUtils.unmarshalString("<w:footnotes " + NS + ">"
+				+ "<w:footnote w:type=\"separator\" w:id=\"-1\"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>"
+				+ "<w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>"
+				+ "<w:footnote w:id=\"1\"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t xml:space=\"preserve\"> THE FOOTNOTE.</w:t></w:r></w:p></w:footnote>"
+				+ "</w:footnotes>")));
+		para(mdp, "BEFORE the table.");
+		String ref = withFootnote
+				? "<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:footnoteReference w:id=\"1\"/></w:r>" : "";
+		String inner = "<w:tbl><w:tblPr><w:tblW w:w=\"2000\" w:type=\"dxa\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid>"
+				+ "<w:tr><w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr><w:p><w:r><w:t>INNER</w:t></w:r>" + ref
+				+ "</w:p></w:tc></w:tr></w:tbl>";
+		mdp.getContent().add(el("<w:tbl><w:tblPr><w:tblpPr w:leftFromText=\"180\" w:rightFromText=\"180\" w:vertAnchor=\"text\" w:tblpY=\"1\"/>"
+				+ "<w:tblW w:w=\"2500\" w:type=\"dxa\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"2500\"/></w:tblGrid>"
+				+ "<w:tr><w:tc><w:tcPr><w:tcW w:w=\"2500\" w:type=\"dxa\"/></w:tcPr>" + inner + "<w:p/></w:tc></w:tr></w:tbl>"));
+		para(mdp, "ANCHOR paragraph, beside which the table floats, long enough to run beside it on more than one line.");
+		para(mdp, "AFTER the table.");
+		return p;
+	}
+
+	private static WordprocessingMLPackage textBox(String paragraphWithBox) throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		para(mdp, "BEFORE the box.");
+		mdp.getContent().add(el(paragraphWithBox));
+		para(mdp, "AFTER the box.");
+		return p;
+	}
+
+	private static String tc(String tcPr, String text) {
+		return "<w:tc><w:tcPr><w:tcW w:w=\"3000\" w:type=\"dxa\"/>" + tcPr + "</w:tcPr>"
+				+ (text == null ? "<w:p/>" : "<w:p><w:r><w:t>" + text + "</w:t></w:r></w:p>") + "</w:tc>";
+	}
+
+	private static Object el(String xml) throws Exception {
+		return XmlUtils.unmarshalString(xml.replaceFirst("<(w:[a-zA-Z]+)", "<$1 " + NS));
+	}
+
+	private static void para(MainDocumentPart mdp, String text) {
+		mdp.getContent().add(mdp.createParagraphOfText(text));
+	}
+
+	private static byte[] save(WordprocessingMLPackage p) throws Exception {
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		p.save(out);
+		return out.toByteArray();
+	}
+
+	private static byte[] withoutEntries(byte[] docx, String prefix) throws Exception {
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(docx)); ZipOutputStream zip = new ZipOutputStream(out)) {
+			for (ZipEntry e; (e = in.getNextEntry()) != null;) {
+				if (e.getName().startsWith(prefix)) continue;
+				zip.putNextEntry(new ZipEntry(e.getName()));
+				in.transferTo(zip);
+				zip.closeEntry();
+			}
+		}
+		return out.toByteArray();
+	}
+
+	// ------------------------------------------------------------------ conversion
+
+	/** The visitor route's FO (Docx4J.toFO with the internal FO mime) */
+	private static Document fo(WordprocessingMLPackage p) throws Exception {
+		FOSettings settings = Docx4J.createFOSettings();
+		settings.setOpcPackage(p);
+		settings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		Docx4J.toFO(settings, out, Docx4J.FLAG_NONE);
+		DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+		dbf.setNamespaceAware(true);
+		return dbf.newDocumentBuilder().parse(new ByteArrayInputStream(out.toByteArray()));
+	}
+
+	/** Docx4J.toPDF gives a PDF: until 17.3.7 each of these threw, and there was none */
+	private static void assertPdf(WordprocessingMLPackage p) throws Exception {
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		Docx4J.toPDF(p, out);
+		byte[] pdf = out.toByteArray();
+		assertTrue("a PDF, " + pdf.length + " bytes", pdf.length > 4 && pdf[0] == '%' && pdf[1] == 'P' && pdf[2] == 'D' && pdf[3] == 'F');
+	}
+
+	private static Element cellHolding(Document fo, String text) {
+		NodeList cells = fo.getElementsByTagNameNS(FO, "table-cell");
+		for (int i = 0; i < cells.getLength(); i++) {
+			if (cells.item(i).getTextContent().contains(text)) return (Element) cells.item(i);
+		}
+		return null;
+	}
+
+	private static String text(Document fo) {
+		return fo.getDocumentElement().getTextContent();
+	}
+}

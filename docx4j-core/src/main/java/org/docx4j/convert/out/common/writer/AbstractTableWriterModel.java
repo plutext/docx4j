@@ -290,7 +290,8 @@ public class AbstractTableWriterModel extends TableModel {
 	 * give the first row {@code <w:trPr><w:tblHeader/></w:trPr>} under {@code firstRow}, so
 	 * the header of every table using them repeats across pages, where docx4j repeated
 	 * none.  The last row is never a conditional header (fo:table-body needs a row, see
-	 * ensureFoTableBody), nor is any row where the style's w:tblLook has the condition off.
+	 * ensureFoTableBody), nor is any row where the style's w:tblLook has the condition off (Word repeats no row, and
+	 * applies none of firstRow's formatting, with tblLook's firstRow off: cr089-u1c, u10).
 	 */
 	@Override
 	protected boolean isHeaderRow(Tr tr) {
@@ -308,22 +309,62 @@ public class AbstractTableWriterModel extends TableModel {
 	}
 
 	/**
-	 * A header row which a cell spans out of cannot be written: FOP rejects a
-	 * fo:table-cell whose number-rows-spanned runs past the end of the fo:table-header.  A
-	 * row's own w:tblHeader is left as it always was; where the header status came from
-	 * the table style alone, it is given up for such a table.
+	 * The header's rows fitted to its merges, as Word repeats them (CR-089 U1, measured on the Word probes cr089-u1,
+	 * 2026-11-27).  FOP rejects a fo:table-cell whose number-rows-spanned runs past the end of the fo:table-header, and
+	 * until 17.3.7 a header row's merge into the body lost the whole PDF (CR-089, class A: four documents); a header taken
+	 * from the table style alone had been given up instead.
+	 * <ul>
+	 * <li>A merge begun in a header row takes the rows it reaches into the header: Word repeats them with it on every
+	 *   page (probe u03: row 0 the header, its merge to row 3, rows 0 to 3 repeated; u05: rows 0 and 1, row 1's merge to
+	 *   row 3, rows 0 to 3 repeated).</li>
+	 * <li>Where that would take the last row too (every row a header row, a merge reaching the last: ensureFoTableBody
+	 *   has taken the last row out of the header, as fo:table-body needs a row), the header ends at the last row boundary
+	 *   no merge crosses, the rows after it the body.  FOP keeps the header with the body's first rows, so the table is
+	 *   kept together, as Word keeps an all-header table, merged or not (u01, u02: moved whole to the next page).  Where
+	 *   no boundary is free (a merge from the first row to the last), there is no header.</li>
+	 * <li>A header the table style made (w:tblHeader under firstRow, no row's own) is fitted the same way: Word repeats
+	 *   it with the rows its merge reaches, as for a row's own w:tblHeader (cr089-u1c, 2026-11-27: u08, u03's table with
+	 *   the header the style's; CR-089 U1a).</li>
+	 * </ul>
+	 * A header taller than a page Word doesn't repeat (u06, u07); FOP repeats it on every page, with a row or two
+	 * under it (CR-089 U5, for the FOP fork), so extending a header over a long merge can make one.
 	 */
-	private void dropConditionalHeaderIfSpanned() {
-		if (!headerFromStyle || headerMaxRow < 0) return;
-		for (int r = 0; r <= headerMaxRow && r < rows.size(); r++) {
+	private void fitHeaderToSpans() {
+		if (headerMaxRow < 0) return;
+		int last = rows.size() - 1;
+		int end = Math.min(headerMaxRow, last);
+		for (int r = 0; r <= end; r++) { // end grows as a merge reaches further
 			for (TableModelCell cell : rows.get(r).getRowContents()) {
-				if (!cell.isDummy() && r + cell.getExtraRows() > headerMaxRow) {
-					log.debug("a cell of conditional header row " + r + " spans into the body; not repeating the header");
-					headerMaxRow = -1;
-					return;
-				}
+				if (!cell.isDummy() && r + cell.getExtraRows() > end) end = r + cell.getExtraRows();
 			}
 		}
+		if (end < last) {
+			if (end > headerMaxRow) {
+				log.debug("header rows 0-" + headerMaxRow + " extended to row " + end + " over their merges"
+						+ (headerFromStyle ? " (from the table style)" : ""));
+			}
+			headerMaxRow = end;
+			return;
+		}
+		for (int body = last; body > 0; body--) {
+			if (noMergeCrosses(body)) {
+				log.debug("header rows end at row " + (body - 1) + ", the last boundary no merge crosses");
+				headerMaxRow = body - 1;
+				return;
+			}
+		}
+		log.debug("a merge runs from the first row to the last; no header");
+		headerMaxRow = -1;
+	}
+
+	/** Whether no cell of the rows before this one spans into it or past it */
+	private boolean noMergeCrosses(int boundary) {
+		for (int r = 0; r < boundary; r++) {
+			for (TableModelCell cell : rows.get(r).getRowContents()) {
+				if (!cell.isDummy() && r + cell.getExtraRows() >= boundary) return false;
+			}
+		}
+		return true;
 	}
 
 	/** The table width in twips: the sum of the autofit widths when set, else the grid's. */
@@ -458,8 +499,8 @@ public class AbstractTableWriterModel extends TableModel {
 		// rows which are wholly covered by merges from elsewhere can't be written
 		dropFullySpannedRows();
 
-		// and a conditional header row a cell spans out of can't be a header
-		dropConditionalHeaderIfSpanned();
+		// and the header's rows fitted to its merges, as Word repeats them
+		fitHeaderToSpans();
 
 		// and where the rows are wider than w:tblGrid, the grid follows the rows
 		extendGridToWidestRow();

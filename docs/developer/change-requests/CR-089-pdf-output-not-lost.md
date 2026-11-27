@@ -11,7 +11,10 @@ both documents convert. 2.12-docx4j.2 is held for phase 0's result (Jason). **Ph
 (`CR-089-notes/phase0-findings.md`): 1,000 catalogue documents at random, on 17.3.7's code with r101; 4 lost (0.4 %),
 one each of A (the table span) and three new classes. F (a `HYPERLINK` field with a nested target) and G (a content
 control in a header's text box) are docx4j's FO. H (letter-spaced Malayalam text) is in the fork's
-`WordLineLayoutManager`, and was already in 2.12-docx4j.1. Phase 1 next, taking F and G.
+`WordLineLayoutManager`, and was already in 2.12-docx4j.1. **Phase 1 done 2026-11-27**: A, C, D, E, F and G fixed in
+docx4j (A by Word's header rule, measured on three Word probe rounds, §8 U1 and U1a); E's document then fails in FOP
+(class I).
+H and I are with the fork, for 2.12-docx4j.2.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -44,6 +47,10 @@ their bridge job.
 | A footnote inside an inline | 1 | `468b0473…` | FOP's validation: "fo:footnote is not a valid child of fo:inline" |
 | A binary part with no content | 1 | `45b1707e…` | `BinaryPart.getBytes` (`ByteBuffer` null) |
 | A part copied that isn't there | 1 | `3f1900f9…` | `PartialDeepCopy.deepCopyPart` (`Part.getPartName()` on null) |
+| F. A link with an empty destination (phase 0) | 1 | `d594c340…` | FOP's `BasicLink.bind`: `fo:basic-link` with `internal-destination=""` (a `HYPERLINK` field whose target is a nested field) |
+| G. A bookmark among a text box's blocks (phase 0) | 1 | `13f94796…` | FOP's `BlockContainer.validateChildNode`: the bookmark's `fo:inline` a child of the text box's `fo:block-container` |
+| H. Letter-spaced complex-script text (phase 0) | 1 | `4703c56d…` | the fork's `WordLineLayoutManager.fixLetterSpaces`: `MinOptMax.mult` given a negative count |
+| I. A footnote in a fixed-height block-container (phase 1) | 1 | `3f1900f9…`, once its `PartialDeepCopy` NPE is fixed | FOP's `PageBreakingAlgorithm.handleFootnotes` (NPE), in the block-container docx4j writes for an exact-height row; Apache FOP 2.12 too |
 
 Fixed in CR-082's phase 6 (for the record): a `v:textbox` with no `w:txbxContent` (5 documents; NPE at
 `AbstractVisitorExporterGenerator:204`) and a locked canvas's `a:blip` (2; NPE in `WordXmlPictureE20.createXslFoImgE20`).
@@ -86,6 +93,19 @@ what was fixed. Then, by D1, the output's own guard.
 - **Phase 1, docx4j's own:** the table span, the footnote in an inline (it sits in the `fo:float` docx4j writes for
   a floating table, where XSL allows no footnote), the two null parts, and phase 0's F and G. **Gate:** core-tests,
   export-fo-tests, the run of §1, the fidelity gate's corpora unmoved.
+  **Done 2026-11-27.** Each class fixed where it arises: A, a header fitted to its merges as Word repeats it, the
+  row's own header or the table style's alike (`AbstractTableWriterModel.fitHeaderToSpans`, §8 U1, U1a); C, a floating
+  table or frame holding a footnote kept in the flow (`WordLayoutFixups.holdsFootnote`); D, a picture whose part holds
+  no data left as an empty frame and reported `render.picture.missing`; E, a relationship to a part that isn't there
+  not copied (`PartialDeepCopy`); F, a link with an empty destination written as its text (`HyperlinkUtil`); G, a
+  bookmark among a text box's blocks written as an `fo:block` (`FOExporterVisitorGenerator`). Test: `PdfNotLostTest`
+  (docx4j-export-fo-tests, 10), each fixture built from the shape and failing on HEAD;
+  `TableStyleConditionalWriterTest`'s T3 now asserts the style's header fitted to its merge (U1a). Gate: core-tests
+  2,760 (0 failed), export-fo-tests 1,099 (0 failed); the fidelity corpora b556 against b553, 0 movers, events equal,
+  the probes' scoreboard unchanged (b555, before U1a, the same; b554, the first candidate, showed two 120 s timeouts
+  while the fork's runs loaded the machine; both documents convert in under 45 s); `toPDF` over phase 6's inputs,
+  rebuilt (1,318: the bridge now has 664 Word saves with a diagram), 7 lost on HEAD, 1 on phase 1 (E's document, now
+  class I), none newly lost; over phase 0's sample, 4 lost before, 1 now (H). E's document waits on I.
 - **Phase 2, FOP's:** the `LMiter` case cut down and handed to the fork's session; a docx4j-side workaround only if
   one is cheap and the fork's fix is far. **Started 2026-11-27, first** (Jason: "tell the fork to fix now for this
   release"): the two documents went to the fork's session, which reproduces, fixes and records it (Enterprise CR-001
@@ -165,3 +185,51 @@ what was fixed. Then, by D1, the output's own guard.
 
 - The portfolio: the registry entry (docx4j/CR-089, phases 0 to 3, proposed); phase 0's sample.
 - The FOP fork's session: the `LMiter` case, when cut down (phase 2).
+- The FOP fork's session: H (phase 0) and I (phase 1), 2026-11-27, for 2.12-docx4j.2 on Jason's word for H ("H should go
+  into 2.12-docx4j.2") and for I ("class I should go into 2.12-docx4j.2"). I fails on Apache FOP 2.12 too, so it
+  wants a FOP JIRA.
+- The FOP fork's session, after 17.3.7 (Jason: "U5 after 17.3.7"): U5, a header taller than a page (§8).
+
+## 8. Unmeasured: rules followed that Word has not been seen to follow
+
+As CR-043 §11 (Jason, 2026-10-16: "keep a running list of things which are unmeasured"): where phase 1 keeps a PDF by a
+rule with no Word file behind it, the case, the rule, where it comes from, and the probe that would settle it.
+
+- **U1. A merge run from a header row into the body** (A). **Settled 2026-11-27 by Word probes** (Jason: "do the Word
+  probe"; bridge sets cr089-u1 and cr089-u1b, VM gos 443 and 445). Word repeats the rows a header row's merges reach
+  along with it: u03 has row 0 the header and its merge to row 3, and u05 has rows 0 and 1 with row 1's merge to row 3;
+  rows 0 to 3 repeat on page 2 in both. The control, u04, repeats row 0 alone. Word keeps a table whose every row is a
+  header row together, moving it whole to the next page, merged (u01) or not (u02). docx4j's rule
+  (`AbstractTableWriterModel.fitHeaderToSpans`) now does both: the header takes in the rows its merges reach, and where
+  that would take the last row, it ends at the last boundary no merge crosses, so FOP keeps the table together. docx4j
+  matches Word's page 2 on all five probes. The four documents are of the two shapes: three (`0cd85e20…`,
+  `3f169104…`, `bef27c55…`) are all-header tables whose last row docx4j takes out of the header (`ensureFoTableBody`,
+  as `fo:table-body` needs a row), and in Word's PDF of `3f169104…` (bridge job s82) the two-row one is drawn once;
+  one (`1df75ee0…`) is a four-row header marked by its first row.
+- **U1a. A header the table style makes** (a `firstRow` conditional `w:tblHeader`, no row's own), where a merge
+  runs out of it. **Settled 2026-11-27 by Word probe** (Jason: "do a probe where the header comes from the table style
+  (firstRow) - we'd expect Word to treat it the same"; bridge set cr089-u1c, to-vm 498). Word treats it as a row's own
+  `w:tblHeader`: u08, u03's table with the header the style's, repeats rows 0 to 3 on page 2, as u03 does; u09, with
+  no merge, repeats row 0, as u04 does; u10, u09 with `w:tblLook` `firstRow="0"`, repeats nothing and bolds nothing,
+  so the condition is what makes the header. Only row 0 takes `firstRow`'s formatting, on both pages. docx4j had
+  given such a header up (since 17.2.0, where the style's `w:tblHeader` was first read); it now fits it to its merges
+  as it does a row's own, and matches Word's page 2 on all three. `TableStyleConditionalWriterTest`'s T3, which had
+  asserted the header given up, now asserts Word's rows.
+- **U2. A missing picture** (D). Followed: its frame is left empty, at the picture's extent. From: what an image that
+  can't be read gives in FOP. Word draws an empty frame with a cross and a line of text, as far as remembered.
+  Measure: Word's PDF of `PdfNotLostTest`'s fixture D.
+- **U3. A floating table holding a footnote** (C). Followed: the table stays in the flow, its footnote kept, as
+  `floatFloatingTable`'s other fallbacks do. Word floats it, with text beside it. Measure: Word's PDF of fixture C. If
+  Word floats it, as expected, the better fix keeps the float and moves the `fo:footnote` out of it (its reference
+  mark kept in the table, the footnote anchored after the float).
+- **U4. A HYPERLINK field whose target is a nested field** (F). Followed: the field's text, with no link. Word, it is
+  expected, evaluates the nested field and links to its result. A fixture of that shape (a nested `DOCPROPERTY`
+  target) converts on HEAD as on phase 1, so the document's shape is not yet reproduced; the fixture is the empty
+  `w:anchor`, which takes the same path. Measure: Word's PDF of a nested-target field, and which shape docx4j reads as
+  an empty destination.
+- **U5. A header taller than a page.** Word doesn't repeat it: u06 (header row 0, its merge to row 60) and u07 (61
+  header rows, no merge), each 100 rows, run R00 to R99 over pages 2 and 3 in Word, after moving the table to page 2.
+  FOP repeats it on every page with a row or two under it: 41 pages for each. u07 does that on HEAD too (a defect
+  older than this CR), and u06, lost on HEAD (class A), does it now. Not a lost PDF; the fix is FOP's (the header's
+  height is known only in layout: a header that doesn't fit a page isn't repeated), for the fork's session after
+  17.3.7 (Jason: "U5 after 17.3.7"). Not measured: a header that fits a page but leaves no room for a row.

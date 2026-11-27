@@ -72,8 +72,10 @@ public class HyperlinkUtil {
 		String internalTarget = model.getInternalTarget();
 		String externalTarget = model.getExternalTarget();
 		
-		if (internalTarget==null
-				&& externalTarget==null) {
+		// a destination that is empty is none (XSL-FO 1.1 6.9.8: a basic-link needs one): a HYPERLINK field whose
+		// target is a nested field, or an empty w:anchor; until 17.3.7 internal-destination="" lost the whole PDF
+		// (CR-089, class F)
+		if (isEmpty(internalTarget) && isEmpty(externalTarget)) {
 			log.info("hyperlink missing target; ignoring. " );
 			ret = doc.createElementNS("http://www.w3.org/1999/XSL/Format", "fo:inline");
 			return ret;
@@ -101,6 +103,10 @@ public class HyperlinkUtil {
 			ret.setAttribute("role", model.getTooltip());
 		}
 		return ret;
+	}
+
+	private static boolean isEmpty(String s) {
+		return s == null || s.isEmpty();
 	}
 
 	private static Node toHtmlNode(AbstractWmlConversionContext context, AbstractHyperlinkWriterModel model, Node content, Document doc) {

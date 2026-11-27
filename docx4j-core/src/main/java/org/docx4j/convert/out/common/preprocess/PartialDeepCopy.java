@@ -187,6 +187,14 @@ public class PartialDeepCopy {
 						// but we can relax this..
 						|| !"external".equals(sourceRelationship.getTargetMode().toLowerCase())) {
 					sourceChild = sourceRelationshipsPart.getPart(sourceRelationship);
+					if (sourceChild == null) {
+						// an internal target that isn't in the package (its part missing, or not loaded): there is nothing to
+						// copy, and the relationship is kept as it is in the source; until 17.3.7 an NPE that lost the whole
+						// document (CR-089, class E)
+						log.warn("Relationship " + sourceRelationship.getId() + " of " + sourcePart.getPartName()
+								+ " names " + sourceRelationship.getTarget() + ", which isn't in the package; not copied");
+						continue;
+					}
 					targetChild = deepCopyPart(opcPackage, targetPart, sourceChild, relationshipTypes);
 					if (sourceChild != targetChild) {
 						deepCopyRelationships(opcPackage, sourceChild, targetChild, relationshipTypes);

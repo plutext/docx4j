@@ -76,6 +76,7 @@ Changes in Version 17.3.7
 - Two pictures named alike but for their extension (`logo.png`, `logo.gif`), cropped alike, are drawn as themselves; one had been drawn for both. A cropped or adjusted picture written to an image folder is now named with its source's extension (`image1-png-<hash>.png`, was `image1-<hash>.png`).
 - A footnote's or endnote's pictures (DrawingML and VML), charts and SmartArt are drawn, and its hyperlinks link: their relationship ids had been looked up in the main document's relationships, and the pictures lost. By the XSLT route, a footnote's numbered paragraph no longer takes a number from the body's list.
 - The layout-master-set no longer gains an empty attribute (`keep-together=""`, `border-separation=""` ..), which FOP logged as an ERROR on some JVM starts. Issue 704.
+- Six shapes in real documents no longer lose the whole PDF (CR-089): a merge run from a header row into the body (the header now takes in the rows the merge reaches, and repeats them, as Word does; a header from the table style's first row, until now not repeated, too); a floating table holding a footnote (set in the flow); a picture whose part is missing (an empty frame, `render.picture.missing`); a relationship to a part that isn't there; a link with an empty destination (its text, unlinked); a bookmark among a text box's paragraphs.
 
 ### HTML output
 - Shapes, groups and canvases are drawn (inline SVG) with their text over them; the XSLT route had dropped a shape's text (CR-080).

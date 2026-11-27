@@ -73,6 +73,11 @@ public abstract class AbstractVisitorExporterGenerator<CC extends AbstractWmlCon
 	
 	protected Element currentP = null; 
 	protected Element currentSpan = null;
+
+	/** Whether this generator's content is block-level although its parentNode is a DocumentFragment: a VML text box's
+	 *  content, which its writer places in the box's container afterwards.  An output whose block-level containers
+	 *  take no inline content (XSL-FO) reads it.  @since 17.3.7 (CR-089) */
+	protected boolean blockLevelContent = false;
 	
 	protected LinkedList<Element> tr = new LinkedList<Element>();
 	protected LinkedList<Element> tc = new LinkedList<Element>();
@@ -201,6 +206,7 @@ public abstract class AbstractVisitorExporterGenerator<CC extends AbstractWmlCon
 				
 				childResults = document.createDocumentFragment();
 				AbstractVisitorExporterGenerator<CC> generator = getFactory().createInstance(conversionContext, document, childResults);
+				generator.blockLevelContent = true;
 				conversionContext.enterTextBox();
 				try {
 					new TraversalUtil(textBox.getTxbxContent().getContent(), generator);

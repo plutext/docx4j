@@ -1,7 +1,6 @@
 package org.docx4j.convert.out.common.writer;
 
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -97,7 +96,7 @@ public class TableStyleConditionalWriterTest {
 			+ table("T1", "<w:tblLook w:val=\"04A0\"/>", rows("T1", 3))
 			// T2: the same table with every conditional format off
 			+ table("T2", "<w:tblLook w:val=\"0600\" w:firstRow=\"0\" w:lastRow=\"0\" w:firstColumn=\"0\" w:lastColumn=\"0\" w:noHBand=\"1\" w:noVBand=\"1\"/>", rows("T2", 3))
-			// T3: a header cell merged down into the body: the header cannot be repeated
+			// T3: a header cell merged down into the body: the header takes in the row it reaches
 			+ table("T3", "<w:tblLook w:val=\"04A0\"/>",
 					"<w:tr>" + cell("<w:vMerge w:val=\"restart\"/>", "T3 r0c0") + cell("T3 r0c1") + cell("T3 r0c2") + "</w:tr>"
 					+ "<w:tr>" + cell("<w:vMerge/>", "") + cell("T3 r1c1") + cell("T3 r1c2") + "</w:tr>"
@@ -219,16 +218,25 @@ public class TableStyleConditionalWriterTest {
 		}
 	}
 
+	/**
+	 * A cell of the style's header row merged down into the body: the header takes in the rows the merge reaches, as
+	 * Word repeats them (CR-089 U1a: Word probe cr089-u1c, u08, rows 0 to 3 repeated with the firstRow header's merge
+	 * to row 3).  Until 17.3.7 the header was given up.  Row 1 is a header row, but not firstRow: its formatting is
+	 * its band's, as in Word, which bolds row 0 alone on every page.
+	 */
 	@Test
-	public void aHeaderCellSpanningIntoTheBodyGivesUpTheHeader() throws Exception {
+	public void aHeaderCellSpanningIntoTheBodyTakesTheRowsItReaches() throws Exception {
 		for (int flag : FLAGS) {
 			String html = html(flag);
 			String t3 = tableOf(html, "T3");
-			assertFalse("no thead " + flag, t3.contains("<thead"));
-			assertNotNull(cellTag(t3, "T3 r0c1"));
-			assertTrue(cellTag(t3, "T3 r0c1").startsWith("<td"));
-			// its formatting is still the header's
+			assertTrue("thead " + flag, t3.contains("<thead"));
+			String thead = t3.substring(t3.indexOf("<thead"), t3.indexOf("</thead>"));
+			assertTrue("row 0 in the header " + flag, thead.contains("T3 r0c1"));
+			assertTrue("row 1 in the header " + flag, thead.contains("T3 r1c1"));
+			assertFalse("row 2 in the body " + flag, thead.contains("T3 r2c1"));
+			assertTrue(cellTag(t3, "T3 r0c1").startsWith("<th"));
 			assertTrue(has(cellTag(t3, "T3 r0c1"), "background-color:\\s*#?4f81bd"));
+			assertFalse(has(cellTag(t3, "T3 r1c1"), "4f81bd"));
 		}
 	}
 

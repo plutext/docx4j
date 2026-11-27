@@ -312,9 +312,41 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 			}
 			return null;
 
+		} else if (o instanceof org.docx4j.wml.CTBookmark && (takesOnlyBlocks(getCurrentParent())
+				|| (blockLevelContent && getCurrentParent() == parentNode))) {
+
+			// a bookmark among blocks that no preprocess moved into a paragraph (BookmarkMover doesn't reach a text
+			// box's content): its anchor as an fo:block of its own, which takes no space, as an fo:inline there is FO
+			// that XSL forbids.  Until 17.3.7 the whole PDF was lost (CR-089, class G: a content control's bookmarks
+			// in a header's text box).
+			org.w3c.dom.DocumentFragment frag = document.createDocumentFragment();
+			convertToNode(conversionContext, o,
+					org.docx4j.convert.out.common.writer.AbstractBookmarkStartWriter.WRITER_ID, document, frag);
+			Node n = frag.getFirstChild();
+			if (n == null) return null; // _GoBack, or a name used before
+			Element block = createNode(document, NODE_BLOCK);
+			if (n instanceof Element && n.getNextSibling() == null && !n.hasChildNodes()
+					&& ((Element) n).hasAttribute("id")) {
+				block.setAttribute("id", ((Element) n).getAttribute("id"));
+			} else {
+				block.appendChild(frag); // a writer of the caller's own: what it wrote, in a block
+			}
+			getCurrentParent().appendChild(block);
+			return null;
 		}
 
 		return super.apply(o);
+	}
+
+	/** FO formatting objects whose children are blocks only (XSL-FO 1.1's (%block;)+ content), where an fo:inline is
+	 *  invalid: content docx4j converts into one of these directly is at block level.  @since 17.3.7 */
+	private static final java.util.Set<String> BLOCKS_ONLY = new java.util.HashSet<>(java.util.Arrays.asList(
+			"flow", "static-content", "block-container", "table-cell", "list-item-label", "list-item-body",
+			"footnote-body", "float"));
+
+	static boolean takesOnlyBlocks(Node parent) {
+		return parent instanceof Element && XSL_FO.equals(parent.getNamespaceURI())
+				&& BLOCKS_ONLY.contains(parent.getLocalName());
 	}
 
 	/** the number of the endnote whose content is being rendered (for w:endnoteRef);
