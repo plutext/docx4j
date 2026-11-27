@@ -171,7 +171,7 @@ public abstract class XmlPart extends Part {
 	 * 
 	 * If you are using Saxon, then the cache won't be used.
 	 *
-	 * The DTM of the document is kept between calls (with a xalan-interpretive after 11.0.0, whose
+	 * The DTM of the document is kept between calls (with xalan-interpretive 11.0.1 or later, whose
 	 * CachedXPathAPI caches it: issue 703) until discardCacheXPathObject(), which setDocument and
 	 * setNodeValueAtXPath call;
 	 * after changing the document's DOM in place any other way, call it yourself.
@@ -393,7 +393,7 @@ public abstract class XmlPart extends Part {
 	 * 
 	 * If you are using Saxon, then the cache won't be used.
 	 *
-	 * The DTM of the document is kept between calls (with a xalan-interpretive after 11.0.0, whose
+	 * The DTM of the document is kept between calls (with xalan-interpretive 11.0.1 or later, whose
 	 * CachedXPathAPI caches it: issue 703) until discardCacheXPathObject(), which setDocument and
 	 * setNodeValueAtXPath call;
 	 * after changing the document's DOM in place any other way, call it yourself.

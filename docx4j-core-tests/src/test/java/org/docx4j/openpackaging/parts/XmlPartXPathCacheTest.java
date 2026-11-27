@@ -30,9 +30,9 @@ import org.junit.Test;
 import org.w3c.dom.Document;
 
 /**
- * Issue 703: XmlPart's XPath cache keeps the DTM of its document between evaluations (with a
- * xalan-interpretive whose CachedXPathAPI caches it), so what changes the document discards it.
- * With xalan-interpretive 11.0.0 nothing was cached, and these pass either way.
+ * Issue 703: XmlPart's XPath cache keeps the DTM of its document between evaluations (with
+ * xalan-interpretive 11.0.1 or later, whose CachedXPathAPI caches it), so what changes the document
+ * discards it. With xalan-interpretive 11.0.0 nothing was cached, and these pass either way.
  */
 public class XmlPartXPathCacheTest {
 

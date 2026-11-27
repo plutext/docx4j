@@ -18,6 +18,8 @@ Jason Harrop
 
 durbacken (#704)
 
+lbindels (#703)
+
 Claude Opus 5.5
 
 Claude Fable 5.1
@@ -27,6 +29,11 @@ Claude Fable 5.2
 
 Changes in Version 17.3.7
 --------------------------
+
+### Bump deps
+
+    org.docx4j.org.apache:xalan-interpretive .....   11.0.0 -> 11.0.1
+    org.docx4j.org.apache:xalan-serializer .......   11.0.0 -> 11.0.1
 
 ### PDF output
 - DrawingML shapes are drawn as Word draws them: fill, line and arrowheads under their text, which is set in the shape's text rectangle (CR-080).
@@ -42,7 +49,7 @@ Changes in Version 17.3.7
 - Preset shadows (`a:prstShdw`) are drawn on pictures and shapes, as Word's vector fills (CR-081).
 - An anchored picture followed by a line break inside a run is drawn; it had been moved out of its paragraph, where FOP dropped it.
 - A picture anchored in its paragraph, wrapped square with text on both sides, has text set either side of it, as Word sets it, on a renderer with the fork's `line-segments` (2.12-docx4j.2); elsewhere it stays a side float (CR-032).
-- Beside such a picture, a paragraph's leading tab is measured from the margin, its stops under the picture skipped, as Word measures it, on a renderer with the fork's `fixed-tab-beside-obstacle` (CR-032).
+- Beside such a picture, a paragraph's leading tab is measured from the margin, its stops under the picture skipped, as Word measures it, on a renderer with the fork's `fixed-tab-beside-obstacle` (2.12-docx4j.2) (CR-032).
 - 3-D drawings are drawn with Word's geometry: its 62 cameras, bevels, extrusion, contour and depth, on pictures and shapes, their shadows, glows and reflections in their plane; shaded as Word shades them: all 27 light rigs, their directions and rotations, and every material but legacyWireframe, clear and translucentPowder among them; legacyWireframe is approximated and reported (CR-081; needs docx4j-chart-render).
 - A picture's colour adjustments are drawn as Word draws them: Recolor, brightness and contrast, transparency, Set Transparent Color and the rest of `a:blip`'s effects, and a VML picture's; an adjusted metafile is drawn as a 200 dpi picture, as Word draws it. `hsl` and `blur`, which Word draws black or not at all, follow the standard; what isn't drawn as Word draws it is logged (`render.picture.*`) (CR-084).
 - WordArt is drawn: its box sized to its text as Word sizes it, its warp (every `a:prstTxWarp` preset, Follow Path among them), its glyphs' outline and solid or gradient fill, as glyph paths over invisible text that stays searchable (CR-083; needs docx4j-chart-render).
@@ -92,6 +99,10 @@ Changes in Version 17.3.7
 
 ### SmartArt
 - `DiagramCache.write` (`org.docx4j.model.diagram`) gives a SmartArt diagram docx4j made the presentation model and drawing Word saves with it, so that a reader that draws only that drawing (LibreOffice, a viewer) draws the diagram too; `CreateDocxWithSmartArt` and glox4j's `AddGloxToDocx` call it (CR-082; needs docx4j-chart-render).
+
+### Data binding
+- Binding is much faster on data with many repeated items: an XPath no longer builds a fresh model of the whole custom XML part each time (a 619-line invoice: 33 s to 13 s). After changing a part's DOM in place, call its `discardCacheXPathObject()`. Issue 703.
+- An XPath whose prefix is bound to a namespace URI not starting with a letter (SharePoint's GUID namespaces) works; it had thrown. Issue 105.
 
 ### Traversal
 - `TraversalUtil`'s reflective fallback walks a class's first list of child elements in schema order, never a list-valued attribute (whose empty list was saved as `attr=""`); the pick had changed between JVM starts. Issue 704.
