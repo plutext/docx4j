@@ -405,6 +405,8 @@ public final class McBranchSdt {
 			if (target instanceof AlternateContent && holdsBranchSdt((AlternateContent) target)) found.add((AlternateContent) target);
 			boolean recorded = reader != null && McSourceBindings.record(target, parent, reader);
 			if (!recorded && target instanceof AlternateContent.Choice) choices.add((AlternateContent.Choice) target);
+			// CR-091: an mc:AlternateContent in run properties resolved as a part's load resolves it
+			McRunProperties.afterUnmarshal(target, parent, false);
 		}
 
 		/** The Choices seen and not recorded (no reader, or one elsewhere than their end tag), in the order completed; the list is cleared. @since 17.3.4 */

@@ -206,7 +206,7 @@ public final class RepeatedChildren {
 		}
 	}
 
-	private static final class Accessor {
+	static final class Accessor {
 		final Method getter, setter;
 
 		Accessor(Method getter, Method setter) {
@@ -218,7 +218,7 @@ public final class RepeatedChildren {
 	private static final Map<Class<?>, List<Accessor>> ACCESSORS = new ConcurrentHashMap<Class<?>, List<Accessor>>();
 
 	/** Each property with a public getter and setter of one type: its attributes and single children. A list has no setter, so isn't one. */
-	private static List<Accessor> accessors(Class<?> c) {
+	static List<Accessor> accessors(Class<?> c) {
 		List<Accessor> found = ACCESSORS.get(c);
 		if (found != null) return found;
 		found = new ArrayList<Accessor>();

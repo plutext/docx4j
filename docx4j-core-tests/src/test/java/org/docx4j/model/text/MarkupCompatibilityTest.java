@@ -140,7 +140,11 @@ public class MarkupCompatibilityTest {
 		assertTrue(Texts.of(pkg, new TextOptions().warnings(false)).warnings().isEmpty());
 	}
 
-	/** Where the schema doesn't admit the element, the stylesheet resolves it: a Choice Word understands, else nothing. */
+	/**
+	 * In run properties, a Choice Word understands, else nothing (no Fallback): until 17.3.7 the stylesheet resolved
+	 * it, the schema not admitting it there; now the schema does, and the load resolves it as Word reads it (CR-091,
+	 * McRunPropertiesTest).
+	 */
 	@Test
 	public void notAdmittedTakesAChoiceWordUnderstandsElseNothing() throws Exception {
 		String run = "<w:p><w:r><w:rPr><mc:AlternateContent%s><mc:Choice Requires=\"%s\"><w:b/></mc:Choice></mc:AlternateContent></w:rPr><w:t>X</w:t></w:r></w:p>";

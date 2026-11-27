@@ -167,6 +167,9 @@ public class Docx4jUnmarshallerListener extends Unmarshaller.Listener {
 			// the root, its end tag's declarations still in scope: what its mc:Ignorable prefixes are bound to (CR-052)
 			McSourceBindings.record(target, null, reader);
 		}
+		// CR-091: an mc:AlternateContent in run properties resolved as its unmarshal ends, over the properties read
+		// before it, and none left as the run properties' ends
+		McRunProperties.afterUnmarshal(target, parent, mainPart);
 //		else if (log.isDebugEnabled() 
 //				) {
 //

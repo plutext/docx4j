@@ -375,6 +375,7 @@
   	
 	    <xsl:when test="not(parent::*) or parent::w:r or parent::w:p or parent::w:hyperlink or parent::w:fldSimple or parent::w:smartTag or parent::w:dir or parent::w:bdo
 	    		or parent::w:numPicBullet
+	    		or parent::w:rPr
 	    		or parent::w:body or parent::w:hdr or parent::w:ftr or parent::w:tc or parent::w:footnote or parent::w:endnote or parent::w:comment
 	    		or parent::w:txbxContent or parent::w:docPartBody or parent::w:tbl or parent::w:tr
 	    		or parent::w:sdtContent or parent::w:customXml
@@ -392,7 +393,9 @@
 				     w:fldSimple, w:smartTag, w:dir, w:bdo), every block container (w:body,
 				     w:hdr, w:ftr, w:tc, w:footnote, w:endnote, w:comment, w:txbxContent,
 				     w:docPartBody), w:tbl and w:tr (D2), w:sdtContent and w:customXml at
-				     every level, and mc:Choice and mc:Fallback for nested elements.  A
+				     every level, and mc:Choice and mc:Fallback for nested elements; since
+				     17.3.7 (CR-091) every w:rPr, the run properties' element being resolved
+				     as JAXB reads it (org.docx4j.jaxb.McRunProperties).  A
 				     block-, row- or cell-level element so kept reaches the splice of
 				     org.docx4j.jaxb.McBlockLevel after unmarshal, on every path, so the
 				     branch is chosen in one place; before 17.3.4 a part sent through here
@@ -418,9 +421,11 @@
 		    </xsl:copy>
 		</xsl:when>
 
-		<!-- Any other parent: in WordprocessingML a property container (w:rPr, w:pPr,
-		     w:tblPr, w:sectPr), which the survey of CR-021 phase 0 (835 documents) never
-		     saw; in the other formats a parent the schema does
+		<!-- Any other parent: in WordprocessingML a property container (w:pPr, w:tblPr,
+		     w:sectPr), which the survey of CR-021 phase 0 (835 documents) never saw
+		     (w:rPr, which Word writes on every emoji run, is kept since 17.3.7, CR-091:
+		     the schema admits it there, and org.docx4j.jaxb.McRunProperties resolves it
+		     as Word reads it, from the unmarshal listener); in the other formats a parent the schema does
 		     does not admit (since CR-024 none is known: the survey of the
 		     repository's Office files and the corpus found only the hosts
 		     above).  The element is resolved to the one

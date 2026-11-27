@@ -41,6 +41,10 @@ REVISION HISTORY
            EG_ContentRowContent (w:tbl, row-level w:sdtContent and w:customXml) and EG_ContentCellContent (w:tr,
            cell-level w:sdtContent and w:customXml) (CR-051 phase 1; D1 (a) and D2 (a))
 
+20261128 - Add mc:AlternateContent to EG_RPrBase (CT_RPr, CT_ParaRPr, CT_RPrChange's rPr, CT_ParaRPrOriginal):
+           Word writes it in w:rPr on every emoji run and reads it in any run properties (CR-091); resolved on
+           load by org.docx4j.jaxb.McRunProperties
+
 20181124   Add w14 EG_RPrOpenType to rPr. (since docx4j 6.1.0)   
 
 20210104   Add office-word-2006-wordml.xsd    
@@ -7497,6 +7501,16 @@ PRINCIPLES:
 		
 		<xsd:sequence>
 			<xsd:element ref="rStyle" minOccurs="0"/>
+			<!-- docx4j 17.3.7 (CR-091): Word writes mc:AlternateContent here, around w:rFonts, on
+			     every run holding a w16se:symEx (an emoji), and reads one in any run properties, for
+			     any property: the first mc:Choice it understands, else the mc:Fallback, the later in
+			     document order winning where a property is also given plainly (bridge sets symex1 to
+			     symex4).  Admitted so that such a part unmarshals on the fast path; resolved as each
+			     is read (org.docx4j.jaxb.McRunProperties, from the unmarshal listener), so that a
+			     loaded document's run properties hold none.  One at most (Jason, 2026-11-28: a
+			     single property, so that no run properties object allocates a list for it; a second
+			     in a source is resolved as it is read, before it replaces the first). -->
+			<xsd:element ref="mc:AlternateContent" minOccurs="0" maxOccurs="1"/>
 			<xsd:element ref="rFonts" minOccurs="0"/>
 			<xsd:element name="b" type="BooleanDefaultTrue" minOccurs="0">
 				<xsd:annotation>

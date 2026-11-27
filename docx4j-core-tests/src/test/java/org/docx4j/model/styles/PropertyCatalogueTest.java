@@ -160,15 +160,18 @@ public class PropertyCatalogueTest {
 		assertFalse(StyleUtil.hasDirectFormatting(F.createPPr()));
 	}
 
-	/** The catalogues name every settable member of the generated classes (bar the revision records and the parent pointer). */
+	/**
+	 * The catalogues name every settable member of the generated classes (bar the revision records, the parent pointer,
+	 * and the mc:AlternateContent a load resolves into the others, CR-091).
+	 */
 	@Test
 	public void cataloguesCoverTheGeneratedMembers() {
 		Set<String> runSetters = setterNames(RPr.class);
-		runSetters.remove("rprchange");
+		runSetters.removeAll(Arrays.asList("rprchange", "alternatecontent"));
 		assertCovered("RUN", PropertyCatalogue.RUN, runSetters);
 
 		Set<String> markSetters = setterNames(ParaRPr.class);
-		markSetters.removeAll(Arrays.asList("rprchange", "ins", "del", "movefrom", "moveto"));
+		markSetters.removeAll(Arrays.asList("rprchange", "alternatecontent", "ins", "del", "movefrom", "moveto"));
 		assertCovered("RUN (as ParaRPr)", PropertyCatalogue.RUN, markSetters);
 
 		Set<String> paragraphSetters = setterNames(PPrBase.class);

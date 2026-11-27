@@ -110,6 +110,7 @@ Changes in Version 17.3.7
 - `TraversalUtil`'s reflective fallback walks a class's first list of child elements in schema order, never a list-valued attribute (whose empty list was saved as `attr=""`); the pick had changed between JVM starts. Issue 704.
 
 ### Reading documents
+- A document with emoji loads on the fast path: Word's `mc:AlternateContent` in an emoji run's properties had forced the slow path (10x on a large document) and a warning per run. The schema admits it in run properties, and the load resolves it as Word does (the first Choice Word understands, else the Fallback; docx4j had taken the Fallback). CR-091.
 - A SmartArt's drawing part reads as its drawing. **API change:** `DiagramDrawingPart` is now `JaxbDmlPart<CTDrawing>` (`org.docx4j.dml.diagram2008`); its `getJaxbElement()` had thrown `ClassCastException` (CR-082).
 
 ### Text extraction
