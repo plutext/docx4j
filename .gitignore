@@ -17,3 +17,6 @@ docx4j-core-tests/scratch
 .claude/settings.local.json
 .claude/worktrees/
 .claude/scheduled_tasks.lock
+
+# Python bytecode caches (tools and notes scripts)
+__pycache__/
