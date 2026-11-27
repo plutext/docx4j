@@ -249,6 +249,71 @@ public class MarkupCompatibilityTest {
 		assertTrue(Texts.of(pkg, new TextOptions().warnings(false)).warnings().isEmpty());
 	}
 
+	private static final String W16SE = " xmlns:w16se=\"http://schemas.microsoft.com/office/word/2015/wordml/symex\"";
+
+	private static final String EMOJI_FONT = "<w:rFonts w:ascii=\"Segoe UI Emoji\" w:eastAsia=\"Segoe UI Emoji\" w:hAnsi=\"Segoe UI Emoji\" w:cs=\"Segoe UI Emoji\"/>";
+
+	/** A run in Word's form for an emoji: a w16se Choice holding a w16se:symEx for each code, and a Fallback holding text. */
+	private static String symExRun(String rPr, String codes, String fallback) {
+		StringBuilder choice = new StringBuilder();
+		for (String code : codes.split(" ", -1)) choice.append("<w16se:symEx w16se:font=\"Segoe UI Emoji\" w16se:char=\"").append(code).append("\"/>");
+		return "<w:r>" + rPr + "<mc:AlternateContent><mc:Choice Requires=\"w16se\">" + choice + "</mc:Choice><mc:Fallback><w:t>"
+				+ fallback + "</w:t></mc:Fallback></mc:AlternateContent></w:r>";
+	}
+
+	private static String bracketed(String run) {
+		return "<w:p" + W16SE + "><w:r><w:t>[</w:t></w:r>" + run + "<w:r><w:t>]</w:t></w:r></w:p>";
+	}
+
+	/**
+	 * A w16se:symEx gives the code point of its w16se:char, as a w:sym does (REQ-601). Word's own text of bridge
+	 * set symex1's s03 (2026-11-28), whose Fallbacks held other text: the Choice every time, the hex in either case
+	 * and with leading zeros, two in one Choice in order, a symbol font's private-use code point as it is. Until
+	 * 17.3.7 the Choice was taken and gave nothing, so the emoji was lost from the text.
+	 */
+	@Test
+	public void symExGivesItsCharacter() throws Exception {
+		String[][] measured = {
+				{ "1F600", "😀" },
+				{ "1f600", "😀" },
+				{ "0001F600", "😀" },
+				{ "2764", "❤" },
+				{ "1F44D 1F3FD", "👍🏽" },
+				{ "F04A", "" },
+				// no character: nothing (a surrogate, past 10FFFF, not hex, empty)
+				{ "D800", "" },
+				{ "DFFF", "" },
+				{ "110000", "" },
+				{ "ZZ", "" },
+				{ "", "" } };
+		for (String[] m : measured) {
+			WordprocessingMLPackage pkg = MiniDocx.body(bracketed(symExRun("<w:rPr>" + EMOJI_FONT + "</w:rPr>", m[0], "fb"))).load();
+			assertEquals(m[0], "[" + m[1] + "]\n", text(pkg));
+		}
+		// no w16se:char at all: nothing
+		String noChar = symExRun("", "1F600", "fb").replace(" w16se:char=\"1F600\"", "");
+		assertEquals("[]\n", text(MiniDocx.body(bracketed(noChar)).load()));
+		// Word's own save of one (s03's): the Fallback the same character, and the run's fonts in an
+		// mc:AlternateContent of their own in w:rPr, which the load resolves; the branches agree, so no warning
+		String wordsRPr = "<w:rPr><mc:AlternateContent><mc:Choice Requires=\"w16se\">" + EMOJI_FONT + "</mc:Choice><mc:Fallback>"
+				+ EMOJI_FONT + "</mc:Fallback></mc:AlternateContent></w:rPr>";
+		WordprocessingMLPackage pkg = MiniDocx.body(bracketed(symExRun(wordsRPr, "1F600", "😀"))).load();
+		assertEquals("[😀]\n", text(pkg));
+		assertTrue(Texts.of(pkg, new TextOptions()).warnings().toString(), Texts.of(pkg, new TextOptions()).warnings().isEmpty());
+		// a Fallback with other text differs, as any other branch with text would (REQ-307)
+		pkg = MiniDocx.body(bracketed(symExRun("", "1F600", "fb"))).load();
+		List<TextWarning> warnings = Texts.of(pkg, new TextOptions()).warnings();
+		assertEquals(warnings.toString(), 1, warnings.size());
+		assertEquals(TextWarning.MCE_BRANCHES_DIFFER, warnings.get(0).getKind());
+		// drawing keeps its own rule: the Fallback, w16se not being in docx4j.jaxb.mc.preferChoice
+		AlternateContent ac = null;
+		for (Object o : ((org.docx4j.wml.R) XmlUtils.unwrap(((P) pkg.getMainDocumentPart().getContent().get(0)).getContent().get(1))).getContent()) {
+			if (XmlUtils.unwrap(o) instanceof AlternateContent) ac = (AlternateContent) XmlUtils.unwrap(o);
+		}
+		assertNotNull(ac);
+		assertTrue(McSelection.selectedBranch(McPurpose.DRAW, ac) == ac.getFallback());
+	}
+
 	/** Drawing keeps its own rule: the Fallback, with docx4j.jaxb.mc.preferChoice empty (CR-021). */
 	@Test
 	public void drawingUnchanged() throws Exception {

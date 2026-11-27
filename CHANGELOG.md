@@ -114,6 +114,7 @@ Changes in Version 17.3.7
 
 ### Text extraction
 - A numbered paragraph read without a numbering part in the package raises `part.absent` (REQ-801, WD 0.76).
+- An emoji Word stores as `w16se:symEx` is read as its character; since 17.3.4 it had given no text. Markdown export too.
 
 ### Anonymiser
 - A field instruction Word splits across runs (`w:instrText`) is scrubbed as one; an argument in a later run had been kept as if it were the field's keyword (an `XE` index entry's text survived).

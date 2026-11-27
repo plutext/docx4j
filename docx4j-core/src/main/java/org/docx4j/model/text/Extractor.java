@@ -89,6 +89,7 @@ import org.docx4j.openpackaging.parts.WordprocessingML.NumberingDefinitionsPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart;
 import org.docx4j.openpackaging.parts.relationships.RelationshipsPart;
 import org.docx4j.w15.CTCommentEx;
+import org.docx4j.w15symex.CTSymEx;
 import org.docx4j.wml.Body;
 import org.docx4j.wml.CTAltChunk;
 import org.docx4j.wml.CTBookmark;
@@ -1490,6 +1491,11 @@ final class Extractor {
 			}
 			return;
 		}
+		case "symEx": {
+			// Word's emoji, in an mc:Choice Requires="w16se" whose Fallback holds the character as text
+			if (v instanceof CTSymEx) text(para, symExText((CTSymEx) v), hidden, state);
+			return;
+		}
 		case "footnoteReference":
 		case "endnoteReference": {
 			// in a computed field's cached result, a copy of a reference: neither written nor numbered
@@ -2346,10 +2352,29 @@ final class Extractor {
 				if (v instanceof Text && "t".equals(name(item))) sb.append(((Text) v).getValue());
 				else if (v instanceof org.docx4j.math.CTText) sb.append(((org.docx4j.math.CTText) v).getValue());
 				else if (v instanceof org.docx4j.dml.CTRegularTextRun) sb.append(((org.docx4j.dml.CTRegularTextRun) v).getT());
+				else if (v instanceof CTSymEx) sb.append(symExText((CTSymEx) v));
 				return true;
 			}
 		});
 		return Texts.normalize(sb.toString());
+	}
+
+	/**
+	 * A {@code w16se:symEx}'s character: the code point its {@code w16se:char} gives in hex, as a
+	 * {@code w:sym}'s does (REQ-601), a symbol font's private-use one as it is. Word's own text, measured
+	 * (bridge set symex1, 2026-11-28): the hex in either case and with leading zeros ({@code 1f600} and
+	 * {@code 0001F600} are U+1F600), and two in one Choice give two characters in order. The font is not
+	 * consulted ({@code symbols: asis}). Empty where the value names no character: missing, empty, not hex,
+	 * a surrogate (D800 to DFFF) or past 10FFFF.
+	 */
+	static String symExText(CTSymEx symEx) {
+		String code = symEx.getChar();
+		if (code == null || !code.matches("[0-9A-Fa-f]+")) return "";
+		code = code.replaceFirst("^0+(?=.)", "");
+		if (code.length() > 6) return "";
+		int cp = Integer.parseInt(code, 16);
+		if (!Character.isValidCodePoint(cp) || (cp >= 0xD800 && cp <= 0xDFFF)) return "";
+		return new String(Character.toChars(cp));
 	}
 
 	private void warn(String kind, String address, String branch) {

@@ -1208,3 +1208,37 @@ Built:
   byte-identical but for `expected-findings.tsv`'s two rows; `BrokenPartTest` 1191 pass (six more, a row a view).
 - `part-not-read`: `numbering-absent`'s expected warning in every view is `part.absent /word/numbering.xml`, where
   it was none.
+
+## 11. Addendum: `w16se:symEx` (REQ-601; built 2026-11-28)
+
+Found while answering Jason's comment on the Getting Started guide's markup-compatibility paragraph (28 November
+2026): Word stores an emoji as an `mc:AlternateContent` whose `mc:Choice Requires="w16se"` holds a `w16se:symEx`
+(`w16se:font`, and `w16se:char` in hex) and whose `mc:Fallback` holds the character as text. The `TEXT` purpose takes
+the Choice (`symex` is in the understood set, rightly: Word reads it), and the extractor read nothing from `symEx`, so
+from phase 3 (17.3.4) every such emoji was lost from the text, the Markdown export and the text views. Drawing takes
+the Fallback and was not affected. The load survey's tally of branches read has `w16se` 11,816 times, second only to
+`wps`, `wpg` and Fallbacks.
+
+Measured on the Word bridge (set `symex1`, Word 16.0.20326.20318, 2026-11-28; Jason: "go ahead, Word measurement
+first"), from Word's UTF-8 text save of purpose-built probes whose Fallbacks held other text:
+- Word reads the Choice every time; no Fallback text appears.
+- `1F600`, `1f600` and `0001F600` all give U+1F600: hex in either case, leading zeros allowed. Word's save writes
+  `1F600`.
+- `2764` gives U+2764 (no variation selector added); two `symEx` in one Choice give both characters in order (Word's
+  save splits them into a run each); a Wingdings `F04A` gives U+F04A, the private-use code point, as a `w:sym` does.
+- Word writes no `symEx` when it saves emoji typed as plain text, with or without Segoe UI Emoji on the run: the
+  eight kinds tried (one code point, a BMP symbol, VS16, a skin tone, a ZWJ family, a flag, a keycap, two adjacent)
+  stay `w:t`, re-split into runs.
+- On every `symEx` run Word's save also writes an `mc:AlternateContent` inside `w:rPr` around `w:rFonts` (the Choice
+  the run's font, the Fallback the `symEx`'s font). docx4j's schema doesn't admit it there, so the part's first
+  unmarshal fails and the preprocessor resolves each one to its Fallback, logging a warning per run. Not changed
+  here; reported to Jason.
+
+Built: `Extractor`'s run walk gives a `symEx` the code point of its `char` (`symExText`: hex in either case, leading
+zeros allowed, the font not consulted; nothing where the value names no character: missing, empty, not
+hex, a surrogate or past 10FFFF), and the branch comparison of REQ-307 counts it, so Word's
+own form (Choice and Fallback the same character) raises nothing. `MarkupCompatibilityTest.symExGivesItsCharacter`:
+s03's six cases with Word's text, six that name no character, Word's own save with its `w:rPr` form, the
+`mce.branches_differ` of a Fallback with other text, and drawing still taking the Fallback. docx4j's text of Word's
+save of s03 equals Word's text save, character for character. The WD change (REQ-601 to name `symEx`) and the ports
+go through the portfolio.
