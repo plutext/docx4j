@@ -116,6 +116,55 @@ public class AbstractTableWriterModel extends TableModel {
 		return tbl;
 	}
 
+	/**
+	 * The table's cell spacing in twips as Word reads it, or -1 where it has none, so that the PDF and HTML writers
+	 * draw its borders separately or collapsed as Word does: the table's own {@code w:tblCellSpacing}, else its rows'
+	 * where every row states one (a row's {@code w:trPr} or {@code w:tblPrEx}; the first row's value).
+	 *
+	 * <p>Measured on Word round bdrml1 (ml03) and bdrcs1 (2026-11-28: two-row tables at each way of stating a
+	 * spacing, with table and cell borders, cell borders alone and table borders alone): a spacing of {@code w:type}
+	 * dxa, or of no type, separates the borders <em>even at 0</em> (the form HTML-made tables carry), each table and
+	 * cell border then drawn and taking its space on its own; a spacing of type auto, nil or pct is none, at 0 and
+	 * at 15 alike, the borders collapsed; a dxa 0 on the rows only separates as one on the table does.</p>
+	 *
+	 * @since 17.3.8
+	 */
+	public int getCellSpacingTwips() {
+		CTTblPrBase tblPr = effectiveTableStyle == null ? null : effectiveTableStyle.getTblPr();
+		int spacing = cellSpacingTwips(tblPr == null ? null : tblPr.getTblCellSpacing());
+		if (spacing >= 0 || tbl == null) return spacing;
+		Integer first = null;
+		for (Object o : tbl.getContent()) {
+			Object row = XmlUtils.unwrap(o);
+			if (!(row instanceof Tr)) continue;
+			int s = rowCellSpacingTwips((Tr) row);
+			if (s < 0) return -1;
+			if (first == null) first = s;
+		}
+		return first == null ? -1 : first;
+	}
+
+	/** A w:tblCellSpacing's twips, or -1 where it is none: one of w:type auto, nil or pct (see getCellSpacingTwips). */
+	public static int cellSpacingTwips(org.docx4j.wml.TblWidth spacing) {
+		if (spacing == null || spacing.getW() == null) return -1;
+		String type = spacing.getType();
+		if (type != null && !"dxa".equals(type)) return -1;
+		return Math.max(0, spacing.getW().intValue());
+	}
+
+	private static int rowCellSpacingTwips(Tr tr) {
+		if (tr.getTrPr() != null) {
+			for (JAXBElement<?> e : tr.getTrPr().getCnfStyleOrDivIdOrGridBefore()) {
+				if ("tblCellSpacing".equals(e.getName().getLocalPart()) && e.getValue() instanceof org.docx4j.wml.TblWidth) {
+					int s = cellSpacingTwips((org.docx4j.wml.TblWidth) e.getValue());
+					if (s >= 0) return s;
+				}
+			}
+		}
+		if (tr.getTblPrEx() != null) return cellSpacingTwips(tr.getTblPrEx().getTblCellSpacing());
+		return -1;
+	}
+
 	/** Column widths in twips decided by autofit (see AbstractTableWriter.computeAutofitColumnWidths),
 	 *  or null to use the grid.  @since 17.0.5 */
 	private int[] autofitColumnWidths;

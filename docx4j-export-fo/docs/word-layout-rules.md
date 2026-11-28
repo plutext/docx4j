@@ -1309,8 +1309,7 @@ dotDash, dotDotDash, dashSmallGap and dashDotStroked; ridge and groove for the 3
 width as before. On the round's cases, docx4j's mean pitch error against Word fell from 3.5pt to 0.6pt on paragraphs
 and from 3.2 to 0.5pt on tables, and from 4.5 to 0.4pt on its inside borders and cell borders over a table's (the same
 stacks; a double's lines break at a crossing so its gap stays open). The same round found Word **separating** a
-table's borders whenever `w:tblCellSpacing` is present, even at 0, where docx4j collapses them (2.3 and 3.2pt short on
-two-row tables; not yet followed). Left as they were: wave (3pt, but 3.8 at `w:sz` 12, which no `w:sz` rule explains)
+table's borders where `w:tblCellSpacing` is 0 (§6.6, "A spacing of 0"). Left as they were: wave (3pt, but 3.8 at `w:sz` 12, which no `w:sz` rule explains)
 and doubleWave (5.25pt), which no corpus document uses; a paragraph's `w:between` border, which docx4j does not
 draw; run borders (`w:bdr`), not measured. A single line is laid out at its exact width too (a `w:sz` 24 table is
 0.22pt taller than the grid width makes it), where docx4j keeps the inked width it has written since 17.2.0
@@ -3793,6 +3792,28 @@ padding either side, a 134.57pt measure, where the cell's line needs 135.3pt and
 in Word (377.4..512.5); 136.8 less the 1.5pt of `border-separation` is exactly Word's 135.3.
 `TableWriter.applyColumnCustomAttributes` now takes the gap off only where the columns are
 not content-sized (`CellSpacingAutofitTest`).
+
+<a id="s66zero"></a>**A spacing of 0 still separates the borders (17.3.8).** Word draws a table's border and every
+cell's border on their own wherever the table states `<w:tblCellSpacing w:w="0" w:type="dxa"/>` (the form HTML-made
+tables carry): edge to edge, each taking its space, a cell's left border overlapping half the table's. Measured on Word
+round bdrml1 (ml03: two-row, three-cell tables bordered outset `w:sz` 6 on the table and its cells, and inset `w:sz` 8,
+at spacing 0; the same outset table without `w:tblCellSpacing` collapses, one 0.72pt line an edge): its six horizontal
+borders stack where docx4j, reading 0 as no spacing, collapsed them into three, 2.3 and 3.2pt short; separated, outset
+and inset are drawn in 3-D (the colour on top and left, half of it on bottom and right), collapsed as plain lines. A 0
+of `w:type` **auto** is no spacing: Word collapses corpus documents 12363's and 10528's tables of that form, one line at
+each shared edge, and separating them cost 12363 283 lines in a first gate (b567). Word round **bdrcs1** then measured
+every way of stating it (two-row tables, single `w:sz` 8, with table and cell borders, cell borders alone and table
+borders alone): **only type dxa, or no type** (Word's save writes dxa), is a spacing, at any `w:w` including 0; type
+auto, nil and pct are no spacing **at 0 and at 15 alike**, drawn exactly as a table with none; and a dxa 0 stated on
+each `w:trPr` alone separates as one on the table does (Word's save copies it to `w:tblPr`).
+`AbstractTableWriterModel.getCellSpacingTwips` reads it so (the table's, else its rows' where every row states one),
+and the FO and HTML writers separate the borders at it, with the indent of a spacing above 0 (the spacing, 0, and
+half the table's left border). On bdrcs1's 27 comparable tables docx4j's pitch error against Word is now 0.17pt on
+average (2.04 before; at most 0.40). The probe's pitch is now within
+0.1 and 0.3pt of Word's (text x +0.2 and +0.4; the table's own left border straddles the margin where Word's starts on
+it, FOP not overlapping the cells' borders on the table's). Gate b568: 7733 +86 (766 moved lines closer to Word's,
+none farther), 7320 +6 twice, 5478 +4 and +5, 13321 +1; 4025 -6, whose lines break apart from Word's throughout
+(0.72, a page long, before it). 529 tables in 16 corpus documents state a 0 of type dxa, 21 in 3 of type auto.
 
 ### 6.7 Rows
 

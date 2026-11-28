@@ -100,10 +100,9 @@ public class TableWriter extends AbstractTableWriter {
 	protected void applyTableCustomAttributes(AbstractWmlConversionContext context, AbstractTableWriterModel table, 
 			TransformState transformState, Element tableRoot) throws CyclicStylesException {
 		
-	int cellSpacing = ((table.getEffectiveTableStyle().getTblPr() != null) &&
-			   (table.getEffectiveTableStyle().getTblPr().getTblCellSpacing() != null) &&
-			   (table.getEffectiveTableStyle().getTblPr().getTblCellSpacing().getW() != null) ?
-			   table.getEffectiveTableStyle().getTblPr().getTblCellSpacing().getW().intValue() : 0);
+	// -1 where the table has no cell spacing as Word reads it; a 0 of w:type dxa separates the borders too, and one
+	// of type auto, nil or pct is none (17.3.8, AbstractTableWriterModel.getCellSpacingTwips)
+	int cellSpacing = table.getCellSpacingTwips();
 	
 		// Set @class
 	    if (table.getStyleId()==null) {
@@ -123,7 +122,7 @@ public class TableWriter extends AbstractTableWriter {
 
 		// border model
 		// Handle cellSpacing as in xsl-fo to have a consistent look.
-		if (cellSpacing > 0) {
+		if (cellSpacing >= 0) {
 			HtmlCssHelper.appendStyle(tableRoot, Property.composeCss(TABLE_BORDER_MODEL, "separate"));
 			tableRoot.setAttribute("cellspacing", 
 					//WW seems only to store cellSpacing/2 but displays and applies cellSpacing * 2

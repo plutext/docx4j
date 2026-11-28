@@ -99,15 +99,14 @@ public class TableWriter extends AbstractTableWriter {
 	protected void applyTableCustomAttributes(AbstractWmlConversionContext context, 
 			AbstractTableWriterModel table, TransformState transformState, Element tableRoot) {
 		
-	int cellSpacing = ((table.getEffectiveTableStyle().getTblPr() != null) &&
-					   (table.getEffectiveTableStyle().getTblPr().getTblCellSpacing() != null) &&
-					   (table.getEffectiveTableStyle().getTblPr().getTblCellSpacing().getW() != null) ?
-					   table.getEffectiveTableStyle().getTblPr().getTblCellSpacing().getW().intValue() : 0);	   
+	int cellSpacing = table.getCellSpacingTwips();
 		// border model
 	    // borderConflictResolutionRequired in TableModel is correct, but xsl-fo only knows about a
 	    // cellSpacing (border-separation) on the table level. For this reason, cellSpacings on row-level
 	    // are ignored.
-				if (cellSpacing > 0) {
+		// A w:tblCellSpacing of 0 (type dxa) separates the borders too: Word draws the table's border and every
+		// cell's on their own wherever the table or its rows state one (17.3.8, Word rounds bdrml1, bdrcs1).
+				if (cellSpacing >= 0) {
 			tableRoot.setAttribute(TABLE_BORDER_MODEL, "separate"); // this is the default in CSS
 			tableRoot.setAttribute("border-separation", 
 					//WW seems only to store cellSpacing/2 but displays and applies cellSpacing * 2
@@ -274,7 +273,7 @@ public class TableWriter extends AbstractTableWriter {
 			}
 			int mode = compatibilityMode(context);
 			if (mode < 15) {
-				int shift = leftCellMarginTwips(table, tblPr) + cellSpacingIndentTwips(tblPr, mode);
+				int shift = leftCellMarginTwips(table, tblPr) + cellSpacingIndentTwips(table, tblPr, mode);
 				indent -= shift;
 				// Word does not shift a table nested in a w:tc (see isNested); whether
 				// this one is is not known until the FO is assembled, since in the XSLT
@@ -285,7 +284,7 @@ public class TableWriter extends AbstractTableWriter {
 							UnitsOfMeasurement.twipToBest(shift));
 				}
 			} else {
-				indent += cellSpacingIndentTwips(tblPr, mode);
+				indent += cellSpacingIndentTwips(table, tblPr, mode);
 			}
 		}
 		if (tblPr != null && tblPr.getTblpPr() != null && floatingTablesEnabled()) {
@@ -327,10 +326,9 @@ public class TableWriter extends AbstractTableWriter {
 	 * and 72 twips, 0.5pt borders, modes 14 and 15): docx4j's first text was 1.73 and 3.85pt
 	 * left of Word's at 15, and 1.87 and 4.07pt right of it at 14.  @since 17.3.1
 	 */
-	private static int cellSpacingIndentTwips(org.docx4j.wml.CTTblPrBase tblPr, int mode) {
-		if (tblPr == null || tblPr.getTblCellSpacing() == null || tblPr.getTblCellSpacing().getW() == null) return 0;
-		int spacing = tblPr.getTblCellSpacing().getW().intValue();
-		if (spacing <= 0) return 0;
+	private static int cellSpacingIndentTwips(AbstractTableWriterModel table, org.docx4j.wml.CTTblPrBase tblPr, int mode) {
+		int spacing = table.getCellSpacingTwips();
+		if (spacing < 0) return 0;
 		int border = 0; // the table's left border in twips: all its lines, as Word lays them out (BorderLines, 17.3.8)
 		org.docx4j.wml.TblBorders b = tblPr.getTblBorders();
 		if (b != null && b.getLeft() != null && b.getLeft().getSz() != null
@@ -1118,10 +1116,7 @@ public class TableWriter extends AbstractTableWriter {
 	protected void applyColumnCustomAttributes(AbstractWmlConversionContext context, AbstractTableWriterModel table, TransformState transformState, Element column, int columnIndex, int columnWidth) {
                 column.setAttribute("column-number", Integer.toString(columnIndex + 1));
 		if (columnWidth > -1) {
-			int cellSpacing = ((table.getEffectiveTableStyle().getTblPr() != null) &&
-					(table.getEffectiveTableStyle().getTblPr().getTblCellSpacing() != null) &&
-					(table.getEffectiveTableStyle().getTblPr().getTblCellSpacing().getW() != null)) ?
-					table.getEffectiveTableStyle().getTblPr().getTblCellSpacing().getW().intValue() : 0;
+			int cellSpacing = table.getCellSpacingTwips(); // as the border model reads it (17.3.8)
 			if (cellSpacing > 0 && !table.isContentSizedColumns()) {
 				// Word: a cell is its grid column less a whole gap (2 x the spacing), and a
 				// column on the table's edge also holds the outer gap's other half: an
