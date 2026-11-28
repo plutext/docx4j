@@ -92,7 +92,16 @@ what was fixed. Then, by D1, the output's own guard.
   written as an `fo:inline` directly in the `fo:block-container`; **H**, letter-spaced complex-script (Malayalam)
   text, where the fork's `WordLineLayoutManager.fixLetterSpaces` passes a negative count to `MinOptMax.mult`, as
   2.12-docx4j.1 already did. B to E did not occur. None of the four would be saved by phase 3's guard (all four fail
-  in FOP on the FO), so phases 1 and 2 come before 3.
+  in FOP on the FO), so phases 1 and 2 come before 3. **Round 2, 2026-11-29** (D2's first larger sample, Jason:
+  "let's do a 10,000 document sample, in strict mode"; `CR-089-notes/round2-findings.md`): a fresh draw of 10,000
+  (seed 20261129, disjoint from phase 0's), on ad4d13ba1 with 2.12-docx4j.2, each under strict and, where refused,
+  again under best-effort. 9,968 complete; 8 refused by strict, all converted by best-effort and saying what they lack;
+  24 lost either way (0.24 %, Wilson 95 % 0.16 to 0.36 %), none a regression since 17.3.7. The lost are new classes:
+  **J**, page margins in a universal measure (`10mm`), read as null (10, docx4j); **K**, an empty `fo:block-container`
+  (8) and **L**, an empty `fo:list-item-body` (1), docx4j's FO; **M**, a surrogate pair split in the FO (1); **N**, a
+  `mailto:` link with no address (1); **O**, a stack overflow in FOP's list layout (1); **P**, two timeouts in FOP's
+  rendering. The guard saved one document 17.3.7 lost (`handleBr`'s index -1), and the report surfaced a writer's
+  failure 17.3.7 swallowed (`FOPictWriterAbstract.getProperties`).
 - **Phase 1, docx4j's own:** the table span, the footnote in an inline (it sits in the `fo:float` docx4j writes for
   a floating table, where XSL allows no footnote), the two null parts, and phase 0's F and G. **Gate:** core-tests,
   export-fo-tests, the run of §1, the fidelity gate's corpora unmoved.
@@ -115,6 +124,15 @@ what was fixed. Then, by D1, the output's own guard.
   §6.6) on a branch from `2.12-docx4j.2`; docx4j gates its drop; it ships in 2.12-docx4j.2 with docx4j 17.3.7.
 - **Phase 3, D1** (decided 2026-11-27): the property and its setting per run, the guard, the report per run and
   `isFatal(code)`, by D1a to D1e. **Done 2026-11-29** (§9).
+- **Phase 4, round 2's classes** (opened 2026-11-29, Jason: "commit the findings, and open a phase 4 for these
+  classes, starting with J"; `CR-089-notes/round2-findings.md` §3, §4). docx4j's: **J** first (page margins in a
+  universal measure, 10 of the 24: a Word probe first, since CR-065 measured that letters in an integer attribute make
+  Word refuse the document, §8 U8); then **K** and **L** (an empty `fo:block-container`, an empty
+  `fo:list-item-body`: a block in each), **M** (a surrogate pair split in the FO), **N** (a link target that isn't a
+  URI), and the two defects strict found (`FOExporterVisitorGenerator.handleBr`'s index -1,
+  `FOPictWriterAbstract.getProperties`' index 1). The fork's: **O** (a stack overflow in list-item layout) and **P**
+  (two documents FOP's rendering doesn't finish), handed over with their FO. **Gate:** core-tests, export-fo-tests,
+  the fidelity corpora unmoved, and round 2's 24 lost and 8 refused documents run again.
 
 ## 5. Decisions (owner: Jason; recommendations)
 
@@ -290,6 +308,12 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   b575 against b572, 0 movers, events and the 326 probes equal. Not measured: what Word draws for the repaired s01 and s02 (a set saving pdf first
   would show it, the VM suggests); a damaged layout, quickStyle or colors part; a picture whose relationship is gone
   too; a linked picture; formats other than PNG.
+- **U8. A page margin in a universal measure** (round 2's J: `w:pgMar` with `w:top`, `w:right`, `w:bottom`,
+  `w:left` = `10mm`, ten documents). ECMA-376 from its second edition allows a universal measure in
+  `ST_TwipsMeasure`; CR-065 measured that Word 365 refuses a document whose integer attribute holds letters, and
+  docx4j drops the attribute (null), which `PageDimensions` doesn't survive. Unmeasured: whether Word opens such a
+  document, and if so what it reads `10mm` as (567 twips?), in a margin, the page size, an indent, spacing and a font
+  size. Measure: round cr089-j1.
 
 ## 9. Phase 3, as built (29 November 2026)
 
