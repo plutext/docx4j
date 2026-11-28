@@ -414,10 +414,11 @@ public abstract class AbstractWordXmlPicture {
 		if ((part != null) && (!(part instanceof BinaryPart))) {
 			log.error("Invalid part type id: " + imgRelId + ", class = " + part.getClass().getName());
 			ignoreImage = true;
-		} else if (part != null && ((BinaryPart) part).getBuffer() == null) {
-			// a part whose data can't be read (no entry in the package for it): no picture, its frame left empty
-			// (Word draws an empty frame with a cross); until 17.3.7 an NPE that lost the whole document (CR-089,
-			// class D)
+		} else if (part != null && (((BinaryPart) part).getBuffer() == null || ((BinaryPart) part).getBuffer().limit() == 0)) {
+			// a part whose data can't be read (no entry in the package for it), or of no bytes: no picture, its frame
+			// left empty, where Word draws a placeholder of its extent, a frame, a red cross and "The picture can't be
+			// displayed." (round cr089-brk1, p01 and p02 alike); until 17.3.7 an NPE that lost the whole document
+			// (CR-089, class D), and until 17.3.8 a part of no bytes went unreported, FOP drawing its own placeholder
 			org.docx4j.convert.out.ConversionReport.warn(log, PICTURE_MISSING, "" + rel.getTarget() + " (the picture's part holds no data; its frame is empty)");
 			ignoreImage = true;
 		}

@@ -87,6 +87,9 @@ public final class SmartArt {
 	/** Why a diagram is drawn as having no cache: its cache holds no shape though its data has nodes */
 	private static final String EMPTY_CACHE = "empty_cache";
 
+	/** Why a diagram is drawn as having no cache: its cache part can't be read (CR-089 U7) */
+	private static final String CACHE_UNREADABLE = "cache_unreadable";
+
 	/** A SmartArt diagram whose data part isn't there, or whose cache can't be read: a broken package, not drawn */
 	public static final String BROKEN = "render.smartart.broken";
 
@@ -166,20 +169,35 @@ public final class SmartArt {
 		} catch (RuntimeException e) {
 			log.debug("The data model couldn't be read", e);
 		}
+		if (model == null && ref.getDataPart() != null) {
+			// its data part named but unreadable (no entry in the package, or not well-formed): Word offers to repair
+			// the document, and a good cache beside it doesn't help (round cr089-brk1, s01: Word couldn't save it)
+			ConversionReport.warn(log, BROKEN, "a SmartArt diagram whose data part can't be read" + in
+					+ ", its extent left empty (CR-082 D9; CR-089 U7)");
+			return null;
+		}
 		// a cache holding no shape beside a data model with nodes is no cache (8 of the load survey's 9 stale diagrams)
 		if (drawing != null && StaleCache.holdsNoShape(drawing) && StaleCache.hasNodes(model)) {
 			drawing = null;
 			missing = EMPTY_CACHE;
 		}
+		if (drawing == null && missing == null && model != null) {
+			// a cache part named and there, but unreadable (not well-formed, or no entry in the package): Word lays the
+			// diagram out from its data, silently, and its save writes the cache back as it was (round cr089-brk1, s03
+			// and s04); so does docx4j, where its engine reproduces the layout.  Until 17.3.8, render.smartart.broken
+			missing = CACHE_UNREADABLE;
+		}
 		if (drawing == null) {
-			if ((DiagramRef.NO_CACHE.equals(missing) || DiagramRef.CACHE_MISSING.equals(missing)) && model != null && !StaleCache.hasNodes(model)) {
+			if ((DiagramRef.NO_CACHE.equals(missing) || DiagramRef.CACHE_MISSING.equals(missing) || CACHE_UNREADABLE.equals(missing))
+					&& model != null && !StaleCache.hasNodes(model)) {
 				// a data model with no node and no cache: Word draws nothing, and saves an empty cache (phase 6: the load
 				// survey's s82 rounds, three org charts); not a gap
 				log.info(NO_NODE + ": a SmartArt diagram with no drawing cache (" + missing + ")" + in
 						+ ", its data with no node drawn as nothing, as Word does (CR-082 D4, phase 6)");
 				return NOTHING;
 			}
-			if (DiagramRef.NO_CACHE.equals(missing) || DiagramRef.CACHE_MISSING.equals(missing) || EMPTY_CACHE.equals(missing)) {
+			if (DiagramRef.NO_CACHE.equals(missing) || DiagramRef.CACHE_MISSING.equals(missing) || EMPTY_CACHE.equals(missing)
+					|| CACHE_UNREADABLE.equals(missing)) {
 				// D1: laid out by its layout definition where the engine reproduces its layout (phase 4)
 				String notLaidOut;
 				try {

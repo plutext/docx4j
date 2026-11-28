@@ -21,6 +21,7 @@ package org.docx4j.chart.render.api;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -168,6 +169,44 @@ public class CachelessSmartArtTest {
 			assertEquals("w " + i, a.width, b.width, 1e-3);
 			assertEquals("h " + i, a.height, b.height, 1e-3);
 		}
+	}
+
+	/**
+	 * A cache part named and there, but unreadable (not well-formed, or no entry in the package: its part holds no
+	 * content), beside a data part that reads: laid out as a diagram with no cache, as Word does it silently (round
+	 * cr089-brk1, s03 and s04: Word's PDF the intact diagram's, its save the cache it had).  Until 17.3.8 it was
+	 * render.smartart.broken, its extent empty.  CR-089 U7.
+	 */
+	@Test
+	public void aCacheThatCantBeReadIsLaidOutAsWordDoes() throws Exception {
+		Map<String, String> deck = deck();
+		ThemeColors theme = theme(deck);
+		DiagramRef ref = diagram(deck, null, null, null, deck.get("ppt/diagrams/drawing1.xml"));
+		ref.getDrawingPart().setJaxbElement((CTDrawing) null);
+		assertNull(ref.getDrawing());
+		assertNull("the part is there, its content not", ref.getMissing());
+		ShapeRenderer.Drawn word = ShapeRenderer.drawDiagram((CTDrawing) xml(deck.get("ppt/diagrams/drawing1.xml")),
+				ChartFonts.of((Theme) xml(deck.get("ppt/theme/theme1.xml")), null), theme, CX, CY, relId -> null);
+		ShapeRenderer.Drawn laid = SmartArt.draw(ref, theme, "test");
+		assertNotNull(laid);
+		assertEquals(word.getChildren().size(), laid.getChildren().size());
+		for (int i = 0; i < word.getChildren().size(); i++) {
+			java.awt.geom.Rectangle2D.Double a = word.getChildren().get(i).getBox(), b = laid.getChildren().get(i).getBox();
+			assertEquals("x " + i, a.x, b.x, 1e-3);
+			assertEquals("y " + i, a.y, b.y, 1e-3);
+		}
+	}
+
+	/**
+	 * A data part named but unreadable: not drawn, render.smartart.broken, a good cache beside it or not; Word offers to
+	 * repair such a document (round cr089-brk1, s01).  CR-089 U7.
+	 */
+	@Test
+	public void aDataPartThatCantBeReadIsNotDrawn() throws Exception {
+		Map<String, String> deck = deck();
+		DiagramRef ref = diagram(deck, null, null, null, deck.get("ppt/diagrams/drawing1.xml"));
+		ref.getDataPart().setJaxbElement((CTDataModel) null);
+		assertNull(SmartArt.draw(ref, theme(deck), "test"));
 	}
 
 	/** The text the drawing shows, as its SVG's */

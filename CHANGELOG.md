@@ -32,6 +32,8 @@ Changes in Version 17.3.8
 - A paragraph or table border of one line is as wide as Word lays it out (`w:sz`/8) rather than as Word draws it on its 1/300 inch grid (0.48pt for a 0.5pt border), so a long bordered table no longer runs short.
 - A table stating a cell spacing of 0 (`w:tblCellSpacing w:w="0" w:type="dxa"`, as HTML-made tables do) has its table border and each cell's border drawn separately, as Word draws them; they were collapsed into one at each edge. A cell spacing of type auto, nil or pct is no spacing, as in Word.
 
+- A SmartArt diagram whose drawing cache can't be read (missing, or not well-formed) is laid out from its data, as Word does; it was left out. CR-089.
+
 ### PDF output
 - A run stating no underline is no longer underlined by its paragraph style's underline.
 - A paragraph with a top or bottom border and shading has its space before and after once, outside the border, as Word sets it (they were also drawn inside the box, shaded).

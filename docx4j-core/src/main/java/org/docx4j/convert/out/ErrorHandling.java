@@ -53,7 +53,9 @@ public enum ErrorHandling {
 	 * No output where docx4j left something out: the conversion throws (a {@code Docx4JException}, whose cause is an
 	 * {@link OutputIncompleteException} naming the first omission) before any of the output is written.  Content
 	 * drawn, but not as Word draws it (an effect, a fill, a font), is reported and does not stop the conversion: docx4j
-	 * can't tell every such difference.
+	 * can't tell every such difference.  Content the package itself doesn't hold stops it too, whoever is at fault: a
+	 * picture whose part holds no data ({@code render.picture.missing}), a SmartArt diagram whose data part is missing or
+	 * whose drawing cache can't be read ({@code render.smartart.broken}).
 	 */
 	STRICT("strict");
 

@@ -231,7 +231,10 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   asserted the header given up, now asserts Word's rows.
 - **U2. A missing picture** (D). Followed: its frame is left empty, at the picture's extent. From: what an image that
   can't be read gives in FOP. Word draws an empty frame with a cross and a line of text, as far as remembered.
-  Measure: Word's PDF of `PdfNotLostTest`'s fixture D.
+  **Measured 2026-11-29, round cr089-brk1** (U7, p01 and p02): Word opens the document silently and draws, at the
+  picture's full extent, a white fill, a 0.24 pt frame, a 14 x 16 px red cross at its top left and "The picture can't
+  be displayed." (as outlines, not text); a part of no bytes the same as an absent one. docx4j's empty frame keeps
+  the extent; the placeholder itself isn't drawn (not measured as wanted: content left out either way, reported).
 - **U3. A floating table holding a footnote** (C). Followed: the table stays in the flow, its footnote kept, as
   `floatFloatingTable`'s other fallbacks do. Word floats it, with text beside it. Measure: Word's PDF of fixture C. If
   Word floats it, as expected, the better fix keeps the float and moves the `fo:footnote` out of it (its reference
@@ -260,6 +263,33 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   Apache FOP does it by design (a repeated header hands its footnotes to `addTableHeaderFootnotes`, drawn on every
   page; a repeated footer's alike, unmeasured in Word), so the change is a Word rule in the fork, not an upstream fix.
   After 17.3.7, with U5 (Jason: "U6 after 17.3.7, with U5").
+- **U7. A picture or a SmartArt diagram the package doesn't fully hold** (strict's `render.picture.missing` and
+  `render.smartart.broken`, §9). Round cr089-brk1 (Jason 2026-11-29: "do the Word probe"), staged the same day: Word's
+  saves of two earlier probes (sd01-node0-stated0, a Basic Block List; io01-fits, one PNG), each broken one way. docx4j
+  on f980e7732, best-effort, before the round: s01 (the data part absent, its relationship kept) reports
+  `render.smartart.no_engine` ("no drawing cache", since the cache's only pointer is in the data part); s02 (the data
+  part and its relationship gone) `render.smartart.broken`; s03 (the cache not well-formed) and s04 (the cache
+  absent, its relationship kept) `render.smartart.broken`, where CR-082 lays a missing cache out from the data; p01
+  (the PNG part absent) `render.picture.missing`, an empty frame; p02 (the PNG part zero bytes) nothing reported, FOP
+  drawing its 1 x 1 placeholder for an `fo:external-graphic` with no source ("@src missing!" at ERROR), so strict lets
+  it through. Each left out is refused under strict. Measure: what Word draws for each, against s00 and p00.
+  **Measured 2026-11-29** (Jason gave the VM the day and the round by name, go 481; run 06:55 to 06:58, Word
+  16.0.20326.20318; both controls silent; the portfolio's reading, checked here against Word's page images). s03 and s04
+  open silently, and Word's PDF is s00's below the label (about 30 px at 72 dpi, the label's descenders); its save
+  writes the cache back byte for byte as s00 holds it: the cache is derived from the data, the layout and the styles.
+  s01 and s02 open with Word's "Word found unreadable content" repair, and Word crashed at its save
+  (mso20win32client.dll, c0000409), so neither PDF exists; s01's intact cache didn't help. p01 and p02: U2. **Followed
+  since:** a cache part that can't be read, beside a data part that reads, is laid out as a diagram with no cache
+  (`SmartArt`, `CACHE_UNREADABLE`; CR-082 D1's engine where it reproduces the layout, else its text, `no_engine`):
+  s03 and s04 now draw as s00 does (docx4j's own s00, to the pixel below the label), nothing left out, strict
+  converting them. A data part named but unreadable is `render.smartart.broken` ("whose data part can't be read"; it
+  had said `no_engine`, "no drawing cache"). A picture part of no bytes is `render.picture.missing`, as an absent one
+  (`AbstractWordXmlPicture`). Tests: `CachelessSmartArtTest` (a cache that can't be read laid out as Word's cache
+  draws it; a data part that can't be read not drawn), `ErrorHandlingTest` (a picture part of no bytes reported and
+  refused under strict). Gate: core-tests 2,814, docx4j-chart-render 368, export-fo-tests 1,135, none failed; fidelity
+  b575 against b572, 0 movers, events and the 326 probes equal. Not measured: what Word draws for the repaired s01 and s02 (a set saving pdf first
+  would show it, the VM suggests); a damaged layout, quickStyle or colors part; a picture whose relationship is gone
+  too; a linked picture; formats other than PNG.
 
 ## 9. Phase 3, as built (29 November 2026)
 
@@ -290,7 +320,11 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   picture's frame or a VML text box's shape whose drawing threw (the picture, the text, kept).
   `render.shape.vml_no_geometry` is reported as drawn (Word draws nothing either). Read so, a picture whose part
   holds no data and a diagram whose data part is missing are left out, though the package, not docx4j, is at fault:
-  strict refuses them (Jason to confirm).
+  strict refuses them (Jason 2026-11-29, "as recommended": strict promises a whole output, whoever is at fault; Word
+  shows neither, a placeholder for the picture, a repair for the diagram, §8 U2 and U7; a per-code override, D1e, is
+  the way to let them through when a user asks). Round cr089-brk1 found a diagram whose cache alone is broken to be no
+  loss to Word, which lays it out from its data: docx4j does so too since, and it is no longer `broken` (§8 U7). `ErrorHandling.STRICT`'s javadoc and
+  the properties comment say so.
 - **`isFatal(code)` (D1e).** `ConversionReport.isFatal(code)`: under strict, true for every code; an entry is fatal
   where it is left out and its code is fatal. An override by code fits there without a change to a reporting point.
 - **The guard (D1b).** `TraversalUtil.CallbackImpl.step(o)`: the walk's step for one child (apply it, walk it), drawn
@@ -338,4 +372,3 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   but for three real3 documents (144, 311 and 1,000 pages) that timed out at 120 s while the fork's corpus run and two
   Maven builds loaded the machine (load average 58 to 65); the three alone, on phase 3's classes and on b572's, give
   identical rows in 27 to 46 s each. 0 movers.
-

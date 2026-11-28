@@ -301,6 +301,30 @@ public class ErrorHandlingTest {
 		assertEquals(0, fo.size());
 	}
 
+	/** A picture part of no bytes is a picture whose part holds no data, as Word takes it (round cr089-brk1, p02: the
+	 *  same placeholder as p01's absent part): reported, and refused under strict.  Until 17.3.8 FOP drew its own
+	 *  placeholder and nothing was reported.  CR-089 U7. */
+	@Test
+	public void aPicturePartOfNoBytesIsAPictureLeftOut() throws Exception {
+		WordprocessingMLPackage empty = WordprocessingMLPackage.load(new ByteArrayInputStream(
+				withEmptyEntries(save(withPicture()), "word/media/")));
+
+		FOSettings best = settings(empty, null);
+		String text = text(fo(best));
+		assertTrue(text, text.contains("TEXT AFTER the picture"));
+		List<ConversionReport.Entry> out = best.getReport().getLeftOut();
+		assertEquals(out.toString(), 1, out.size());
+		assertEquals("render.picture.missing", out.get(0).getCode());
+
+		FOSettings strict = settings(empty, ErrorHandling.STRICT);
+		try {
+			Docx4J.toFO(strict, new ByteArrayOutputStream(), Docx4J.FLAG_NONE);
+			fail("strict, and a picture left out");
+		} catch (Docx4JException e) {
+			assertTrue(e.getMessage(), e.getMessage().startsWith("render.picture.missing: "));
+		}
+	}
+
 	/** Strict doesn't refuse what is drawn, only not as Word draws it (D1c): reported, not left out */
 	@Test
 	public void strictDrawsAnApproximation() throws Exception {
@@ -505,6 +529,18 @@ public class ErrorHandlingTest {
 				if (e.getName().startsWith(prefix)) continue;
 				zip.putNextEntry(new ZipEntry(e.getName()));
 				in.transferTo(zip);
+				zip.closeEntry();
+			}
+		}
+		return out.toByteArray();
+	}
+
+	private static byte[] withEmptyEntries(byte[] docx, String prefix) throws Exception {
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(docx)); ZipOutputStream zip = new ZipOutputStream(out)) {
+			for (ZipEntry e; (e = in.getNextEntry()) != null;) {
+				zip.putNextEntry(new ZipEntry(e.getName()));
+				if (!e.getName().startsWith(prefix)) in.transferTo(zip);
 				zip.closeEntry();
 			}
 		}
