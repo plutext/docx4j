@@ -421,6 +421,14 @@ public abstract class AbstractWordXmlPicture {
 			// (CR-089, class D), and until 17.3.8 a part of no bytes went unreported, FOP drawing its own placeholder
 			org.docx4j.convert.out.ConversionReport.warn(log, PICTURE_MISSING, "" + rel.getTarget() + " (the picture's part holds no data; its frame is empty)");
 			ignoreImage = true;
+		} else if (part == null && forXslFo && rel != null && "External".equalsIgnoreCase(rel.getTargetMode())) {
+			// a linked picture in PDF output (CR-089 D3): fetched by docx4j where docx4j.convert.out.images.fetchLinked
+			// allows it (http and https, a timeout), else its frame left empty and reported; until 17.3.8 its URL went
+			// into the FO, and FOP fetched it as it rendered, whatever its scheme and host, with no timeout.  HTML
+			// output is unchanged: the reader's browser fetches it.
+			BinaryPart fetched = LinkedPictures.forOutput(rel.getTarget());
+			if (fetched == null) ignoreImage = true;
+			else part = fetched;
 		}
 		if (!ignoreImage) {
 			cropApplied = forXslFo && crop != null && !crop.isNone()

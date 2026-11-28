@@ -163,7 +163,8 @@ what was fixed. Then, by D1, the output's own guard.
   made, and a list item there asks the page provider for the page being made, again and again (fop/CR-057, drop r105,
   on 2.12-docx4j.3); gated by docx4j, b579 on r105 against b578 on r104 (docx4j's tree as above), 0 movers, events
   equal, the probes as b577's and b574's (b578's five table probes were noise: rerun, equal); 7823cf1f converts,
-  complete under strict. The merge is Jason's. P2 (`74c96437…`, 53 of 298 rows header rows) is U5, fixed by fop/CR-056
+  complete under strict. Merged into 2.12-docx4j.3 at 98f3ca2dc on Jason's word (its release jars equal r105's);
+  2.12-docx4j.3 now holds fop/CR-055, CR-056 and CR-057, unreleased. P2 (`74c96437…`, 53 of 298 rows header rows) is U5, fixed by fop/CR-056
   on 2.12-docx4j.3: 165 pages in 6.6 s, complete under strict. **P1 (`59355cb3…`) is not FOP's:** its 16 pictures
   are linked (`a:blip r:link`, an external relationship, no copy in the package), all on one outside host, which
   doesn't answer; docx4j writes each as an `fo:external-graphic` with its https URL, and FOP's resolver
@@ -244,6 +245,19 @@ what was fixed. Then, by D1, the output's own guard.
   itself, as the walk meets it, not FOP as it renders: so the scheme and the timeout are docx4j's, a failure is in the
   report, and strict knows of it before any of the output is written. A caller who wants strict to accept an
   unfetchable linked picture has D1e's override by code (`render.picture.linked`), designed, not built.
+  **Built 2026-11-29:** `LinkedPictures` (docx4j-core, `org.docx4j.model.images`), from
+  `AbstractWordXmlPicture.handleImageRel` where a picture's relationship is external and has no part, in FO output
+  (either route): `docx4j.convert.out.images.fetchLinked` (false), `...timeoutMillis` (10,000: the connect and each
+  read; the whole read within three times it), `...maxBytes` (32 MB); http and https, redirects within them; within
+  one conversion a URL fetched once and a host that didn't answer not asked again; a picture fetched is a part the
+  image handler stores as it does an embedded one (no URL in the FO); one not fetched or whose fetch failed is the
+  frame alone (an `fo:external-graphic` with no source, at its extent) and `render.picture.linked`, left out. HTML
+  output names the URL, as before. Test: `LinkedPicturesTest` (export-fo-tests, 6, a local HTTP server counting
+  requests): not fetched by default and refused under strict; fetched once for two uses and drawn; an HTTP 404 and a
+  `file:` link left out and reported; a host that refuses asked once; HTML unchanged. P1 (`59355cb3…`) now 2.6 s,
+  refused under strict, converted under best-effort with its 16 linked pictures reported. Gate: core-tests 2,817,
+  export-fo-tests 1,148, none failed; fidelity b580 against b577, 0 movers, events and the 326 probes equal (no corpus
+  document's picture changed, so none, it seems, is linked).
 - **D2. Phase 0's sample** drawn by the portfolio at random from the catalogue (not for a feature), its size Jason's.
   Recommendation: 2,000 documents. **Decided 2026-11-27: 1,000 documents**, and after the 17.3.7 release the CR is
   revisited with progressively larger samples (Jason: "D2 sample size 1000 documents. after 17.3.7 release we will

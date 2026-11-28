@@ -42,6 +42,7 @@ Changes in Version 17.3.8
 - A line break after an empty run, and a VML text box whose style has an empty entry (`;;`), are converted; the one lost its paragraph, the other its drawing. CR-089.
 
 ### PDF output
+- **Behaviour change:** a linked picture (`a:blip r:link`, no copy in the package) is no longer fetched by FOP as it renders, whatever its URL, with no timeout. By default it isn't fetched: its frame is left empty and it is reported (`render.picture.linked`; strict refuses the document). `docx4j.convert.out.images.fetchLinked=true` has docx4j fetch it, http and https only, with a timeout. HTML output is unchanged. CR-089.
 - A run stating no underline is no longer underlined by its paragraph style's underline.
 - A paragraph with a top or bottom border and shading has its space before and after once, outside the border, as Word sets it (they were also drawn inside the box, shaded).
 

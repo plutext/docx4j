@@ -60,7 +60,8 @@ public final class ConversionReport {
 			"render.smartart.no_engine",      // drawn as its text, a list (CR-082 D9)
 			"render.smartart.broken",         // its data part or cache missing or unreadable (CR-082)
 			"render.wordart.content",         // WordArt left as text (CR-083 D9)
-			"render.picture.missing"          // a picture whose part holds no data (CR-089 class D)
+			"render.picture.missing",         // a picture whose part holds no data (CR-089 class D)
+			"render.picture.linked"           // a linked picture not fetched, or whose fetch failed (CR-089 D3)
 	));
 
 	/** One code, and its detail, reported in this conversion */
