@@ -239,6 +239,38 @@ public class HiddenMarkJoinTest {
 				+ markHidden("last"));
 		assertEquals(0, HiddenMarkJoin.process(pkg));
 		assertEquals("[E1 A, E4 A, E4 B, W A, W B, last]", body(pkg).toString());
+		// E1: the paragraph runs on though the table can't take it: no space after
+		assertEquals(BigInteger.ZERO, paragraph(pkg, 0).getPPr().getSpacing().getAfter());
+		assertFalse(paragraph(pkg, 0).getPPr().getSpacing().isAfterAutospacing());
+		// before a page break, and the wholly hidden paragraph: as they were
+		assertNull(paragraph(pkg, 2).getPPr().getSpacing());
+		assertNull(paragraph(pkg, 4).getPPr().getSpacing());
+	}
+
+	/**
+	 * hidepara2 E1, hidepara4 U3b: a hidden mark meeting a table or a frame drops the paragraph's space after, its
+	 * style's included (Word: 15.9 and 15.6 pt to the next line, where a shown mark gives 25.9 and 25.5); a shown mark
+	 * keeps it; and a joined line stopped by a table past a chained hidden mark drops it too.
+	 */
+	@Test
+	public void noSpaceAfterWhereTheJoinIsStopped() throws Exception {
+		String table = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:tc>" + p("cell")
+				+ "</w:tc></w:tr></w:tbl>";
+		String frame = "<w:framePr w:w=\"2880\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"margin\" w:xAlign=\"right\" w:y=\"1\"/>";
+		String after = "<w:spacing w:after=\"240\"/>";
+		WordprocessingMLPackage pkg = pkg(para(after, HIDE, run("T A")) + table
+				+ para(after, "", run("shown")) + table
+				+ para(after, HIDE, run("F A")) + para(frame, "", run("F B"))
+				+ markHidden("C A") + para(after, HIDE, run("C B")) + table);
+		assertEquals(1, HiddenMarkJoin.process(pkg));
+		List<Object> content = pkg.getMainDocumentPart().getContent();
+		assertEquals(BigInteger.ZERO, ((P) XmlUtils.unwrap(content.get(0))).getPPr().getSpacing().getAfter());
+		assertEquals("a shown mark keeps it", BigInteger.valueOf(240), ((P) XmlUtils.unwrap(content.get(2))).getPPr().getSpacing().getAfter());
+		assertEquals(BigInteger.ZERO, ((P) XmlUtils.unwrap(content.get(4))).getPPr().getSpacing().getAfter());
+		assertNull("the framed paragraph's own", ((P) XmlUtils.unwrap(content.get(5))).getPPr().getSpacing());
+		P chained = (P) XmlUtils.unwrap(content.get(6));
+		assertEquals("C AC B", textOf(chained));
+		assertEquals(BigInteger.ZERO, chained.getPPr().getSpacing().getAfter());
 	}
 
 	/**

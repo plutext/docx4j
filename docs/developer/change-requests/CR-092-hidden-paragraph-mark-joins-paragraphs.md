@@ -10,7 +10,8 @@ the join measured in 29 cases. Phase 1 (the join) built the same day (Jason: "st
 mover, 3310 +2, to Word's. Then the round hidepara4 (Jason: "Rules that Word hasn't been measured on: please probe
 it"; §2.2) settled §10's U1 to U8, and the step follows it (into content controls, frames alike, a hidden mark's
 section break dropped, a numbered cell-ender counted, Times New Roman for unnamed fonts; PDF's `no-underline`): gate b563
-against b562, no movers. Proposed the same day.
+against b562, no movers. Committed 126c67392. Then (Jason: "start with the space-after fix") a paragraph whose hidden
+mark meets a table or a frame has no space after (E1, U3b): gate b564, no movers. Proposed the same day.
 
 Owner: Jason Harrop. Drafted with Claude Fable 5.2.
 
@@ -268,8 +269,9 @@ for the WD, sent there as a finding, not decided here (D4).
   corpus, for the reach.
 - **Phase 1, the join.** The preprocessing step, its tests (§6), the CHANGELOG line. Gate on the fidelity corpus
   for the documents the count names.
-- **Phase 2, what phase 0 turns up** beyond the plain join (a tracked mark, a mark with a section break), if
-  anything; otherwise none.
+- **Phase 2, what phase 1 left** (the tracked mark and the section break, first named here, were done in phase 1):
+  the contextual spacing after a joined line (U8c), `w:keepNext` and `w:keepLines` across a join, a hidden section
+  break's headers and footers, a style separator made in Word itself (D5), and the load-survey count of hidden marks.
 
 ### 5.1 Phase 1, as built (28 November 2026)
 
@@ -307,6 +309,11 @@ default sets, as every preprocessing step's is, not a property; `printHiddenText
 - **Not joined:** where the next block is a barrier; where the next paragraph has an effective `w:pageBreakBefore`
   (E4); where one of the two is framed and the other isn't, or they are framed differently (U3); at a story's end;
   with `printHiddenText`.
+- **No space after where a table or a frame stops the join:** the paragraph runs on past its hidden mark (the first's,
+  or the last chained one's) though what follows can't take it, and Word sets it with no space after, its style's
+  included: 15.9 pt to a table's first line (E1) and 15.6 pt to the next line before a frame (U3b), where a shown mark
+  gives 25.9 (hidepara4 j09, "before U4a") and 25.5 (j07, "before U3a"). Direct `w:after` 0, `w:afterLines` 0,
+  `w:afterAutospacing` off.
 - **PDF output, `TextDecoration`:** a run stating `w:u w:val="none"` writes `no-underline`, which takes off the
   underline of an enclosing block (its paragraph style's, written on the `fo:block`); it wrote nothing, so a run moved
   into an underlined style's paragraph was underlined (U7a).
@@ -319,15 +326,23 @@ paragraph is mostly one line.
 Word's results reproduced, rendered with the candidate and read with `lines.py` against the bridge's PDFs: j01 to j06
 and h02 line for line (baselines within 0.2 pt; J2's centred line 3.6 pt right of Word's, the width of its text in the
 substituted font); every label as Word's (K1 "2." then "4.", K2, K3 unlabelled, K4, K5's "2." in list Y); j05's
-tracked marks; j06's S1 and S2 joined, S3 not. One difference in j03 is not the join's and was there at 17.3.7: E1's
-cell 10 pt lower than Word's (Word seems not to apply A's space after before a table). E5's "after E5", on a new page
-in the first build, is on Word's page since the section rule (U2).
+tracked marks; j06's S1 and S2 joined, S3 not. E1's cell, 10 pt lower than Word's in the first build and at 17.3.7,
+and E5's "after E5", on a new page, are where Word has them since the rules for a stopped join and for a section
+break (U2).
 
-After hidepara4 (§2.2): j07 to j12 line for line as Word's, labels, fonts, sizes and colours included, but for four
-things. Three were there at 17.3.7, with the join off: U3b's first paragraph keeps its space after before a frame,
-where Word drops it (10 pt); the inline VML text box is given no height (the lines after it 98 pt high); a paragraph
-style's highlight fills the whole line (`fo:block` background), where Word highlights the text. One is the join's:
-U8c's [A ctx + B Normal] to C ctx gap is 0 in docx4j, 8.2 pt in Word, which no rule here explains.
+After hidepara4 (§2.2): j07 to j12 line for line as Word's, labels, fonts, sizes and colours included, but for three
+things. Two were there at 17.3.7, with the join off: the inline VML text box is given no height (the lines after it
+98 pt high); a paragraph style's highlight fills the whole line (`fo:block` background), where Word highlights the
+text. One is the join's: U8c's [A ctx + B Normal] to C ctx gap is 0 in docx4j, 8.2 pt in Word, which no rule here
+explains. (U3b's 10 pt, first read as not the join's, was the stopped join's space after; it and E1 are Word's since
+the follow-up below.)
+
+**Follow-up, the stopped join's space after** (Jason: "start with the space-after fix"; 28 November 2026): E1 and
+U3b, both read at first as differences that weren't the join's, are one rule (the bullet above), measured against the
+shown-mark controls already in hidepara4. Built in `HiddenMarkJoin`; j03 and j07 render as Word's (E1's cell at 149.1
+against Word's 149.1, U3b's next line at 571.2 against 571.4), the other probes unchanged. Gate b564 against b563: the
+four corpora's scoreboards and events identical; the probes equal b562's in all 326 (b563's five table-probe movers
+were noise, as their re-run had shown).
 
 ## 6. Tests
 

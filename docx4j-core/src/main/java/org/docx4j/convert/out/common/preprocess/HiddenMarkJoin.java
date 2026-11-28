@@ -131,7 +131,8 @@ import org.slf4j.LoggerFactory;
  * table cell and a text box, and between two paragraphs framed alike, not between a frame and a paragraph outside it;
  * a section break on the hidden mark goes, the section after it taking the properties of the one the mark ended;
  * the label is the first paragraph's, formatted by its mark; borders and shading are the first's; a run keeps its own
- * paragraph style's run properties, Times New Roman 10 where nothing names a font or a size.</p>
+ * paragraph style's run properties, Times New Roman 10 where nothing names a font or a size. A paragraph whose
+ * hidden mark meets a table or a frame, which it can't join, has no space after (hidepara2 E1, hidepara4 U3b).</p>
  *
  * <p>Not joined: a wholly hidden paragraph (its own rule, CR-092 D3); anything with
  * {@code docx4j.convert.out.printHiddenText=true}.</p>
@@ -401,14 +402,21 @@ public class HiddenMarkJoin {
 
 			Item tail = first;
 			PPr tailPPr = null;
+			boolean blocked = false; // stopped at a table or a frame, past a hidden mark
 			int j = i + 1;
 			while (j < items.size()) {
 				Item next = items.get(j);
-				if (next.p == null) break; // a table
+				if (next.p == null) { // a table
+					blocked = true;
+					break;
+				}
 				PPr nextPPr = effectivePPr(next);
 				if (isOn(nextPPr.getPageBreakBefore())) break; // E4
 				// a frame and a paragraph outside it don't join; two paragraphs in one frame do (hidepara4 U3)
-				if (!framesAlike(frame, nextPPr.getFramePr())) break;
+				if (!framesAlike(frame, nextPPr.getFramePr())) {
+					blocked = true;
+					break;
+				}
 				// a section break on the hidden mark goes, the two sections one (hidepara4 U2)
 				if (tail.p.getPPr() != null && tail.p.getPPr().getSectPr() != null && tail.cell == null) {
 					sectionBreaksJoined.add(tail.p);
@@ -422,7 +430,14 @@ public class HiddenMarkJoin {
 				j++;
 				if (!chain) break;
 			}
-			if (tailPPr != null) spaceAfter(first, tailPPr);
+			if (blocked) {
+				// The paragraph runs on, though what follows can't take it: it has no space after (hidepara2 E1, a
+				// table next, 15.9 pt to the cell's text where a shown mark gives 25.9; hidepara4 U3b, a frame next,
+				// 15.6 where a shown mark gives 25.5).
+				noSpaceAfter(first);
+			} else if (tailPPr != null) {
+				spaceAfter(first, tailPPr);
+			}
 			i = j - 1;
 		}
 	}
@@ -762,6 +777,22 @@ public class HiddenMarkJoin {
 	 */
 	private static void spaceAfter(Item first, PPr lastEffective) {
 		PPrBase.Spacing from = lastEffective.getSpacing();
+		PPrBase.Spacing spacing = directSpacing(first);
+		spacing.setAfter(from == null || from.getAfter() == null ? BigInteger.ZERO : from.getAfter());
+		if (from != null && from.getAfterLines() != null) spacing.setAfterLines(from.getAfterLines());
+		spacing.setAfterAutospacing(from != null && Boolean.TRUE.equals(from.isAfterAutospacing()));
+	}
+
+	/** No space after, whatever the paragraph's style says: a hidden mark whose paragraph met a table or a frame. */
+	private static void noSpaceAfter(Item first) {
+		PPrBase.Spacing spacing = directSpacing(first);
+		spacing.setAfter(BigInteger.ZERO);
+		spacing.setAfterLines(BigInteger.ZERO);
+		spacing.setAfterAutospacing(false);
+	}
+
+	/** The paragraph's own w:spacing, made where it has none. */
+	private static PPrBase.Spacing directSpacing(Item first) {
 		PPr pPr = first.p.getPPr();
 		if (pPr == null) {
 			pPr = new PPr();
@@ -774,9 +805,7 @@ public class HiddenMarkJoin {
 			spacing.setParent(pPr);
 			pPr.setSpacing(spacing);
 		}
-		spacing.setAfter(from == null || from.getAfter() == null ? BigInteger.ZERO : from.getAfter());
-		if (from != null && from.getAfterLines() != null) spacing.setAfterLines(from.getAfterLines());
-		spacing.setAfterAutospacing(from != null && Boolean.TRUE.equals(from.isAfterAutospacing()));
+		return spacing;
 	}
 
 	/**
