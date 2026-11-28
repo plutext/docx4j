@@ -1,7 +1,7 @@
 # CR-079: `mc:AlternateContent` as the root, and a repeated container, read as Word reads them
 
 Status: ACCEPTED 2026-11-07 (Jason: "CR-079: D1–D9 as recommended."). Proposed 2026-11-06 (Jason: "reproduce it first and then write a CR"). Reproduced
-on f960df59e; phases 0 to 3 done, D8's count open (§6; 4b26e7422, e8340add0, af50deffe). Addendum 2026-11-10 (§9): a repeated child in a header or a footer, accepted (Jason: "CR-079 decisions as recommended"), D10 to D13 as recommended; phase 4 not started. Read against WD 0.103 (portfolio eceabd6), which takes phase 0, `ft-*` and `rq-*` into REQ-317 to REQ-322.
+on f960df59e; phases 0 to 3 done, D8's count open (§6; 4b26e7422, e8340add0, af50deffe). Addendum 2026-11-10 (§9): a repeated child in a header or a footer, accepted (Jason: "CR-079 decisions as recommended"), D10 to D13 as recommended, then after D10's round D10 extended to footnotes, endnotes and comments and D13 reversed (§9.6; Jason: "Record it"); phase 4 not started. Read against WD 0.103 (portfolio eceabd6), which takes phase 0, `ft-*` and `rq-*` into REQ-317 to REQ-322.
 Raised by docx4j-generated-objects-ts's Word rounds and docx-tool-identifier's run of the readers (Jason: "tell the various engines about
 the disagreement"), written up in `docx4j-portfolio/docs/text_extraction_behaviour_model.md` §7.15.
 
@@ -458,8 +458,9 @@ The ports differ:
   returns, so the listener keeps the earlier for the paragraph and sets it back when the paragraph completes. A third
   copy finds it already kept. Nothing of the later copies stays, as Word keeps nothing of them (`hf-14`: an empty first
   copy leaves none).
-- **A paragraph in a text box keeps the main part's merge** (D13). The listener counts the `w:txbxContent` open around
-  it, through `beforeUnmarshal`, which it doesn't use yet.
+- **A paragraph in a header's or footer's text box keeps the first copy too** (D13 as reversed, §9.6), so the part
+  decides alone and the listener needs no count of the text boxes open around a paragraph.
+- **Footnotes, endnotes and comments** take the main part's rules whole (D10 as extended, §9.6).
 - **The WARN** names the part, as it does now.
 - **Tests.** `RepeatedChildrenTest` against Word's saves of the 26 files, in `repeated/` beside the main part's (they
   are objects' fixtures already). `anotherPartIsLeftAsJaxbReadsIt` becomes a test of Word's reading in a footer, and,
@@ -472,14 +473,18 @@ The ports differ:
   unmeasured. *Recommended:* (a), with a small round for the notes and comments (the `w:pPr`, `w:rPr` and
   `w:sdtContent` cases in each, and a text box in a header for D13). The pPr rule differs between two stories already,
   so it can't be assumed for a third. Until then docx4j and objects differ there, and the portfolio records it.
-  **Decided 2026-11-10: (a), as recommended** (Jason: "CR-079 decisions as recommended"), with the round.
+  **Decided 2026-11-10: (a), as recommended** (Jason: "CR-079 decisions as recommended"), with the round. **The
+  round met it, and D10 now takes in footnotes, endnotes and comments with the main part's rules** (§9.6; Jason:
+  "Record it").
 - **D11. A paragraph's repeated `w:pPr` in a header or a footer.** *Recommended:* the first copy whole, as 11 of 11
   files have it, in both. **Decided 2026-11-10: as recommended.**
 - **D12. `hf-16`'s run.** A later copy's mark `w:rPr` landed on the paragraph's run. *Recommended:* not followed, as
   objects doesn't follow it. It is one file with one run, and which runs it reaches isn't known. It goes on D10's
   round. **Decided 2026-11-10: as recommended.**
 - **D13. A paragraph in a text box in a header.** *Recommended:* its own story, so it merges, as objects has it. That is
-  unmeasured, so it goes on D10's round too. **Decided 2026-11-10: as recommended.**
+  unmeasured, so it goes on D10's round too. **Decided 2026-11-10: as recommended.** **Reversed after the round**
+  (§9.6; Jason: "Record it"): a VML text box in a header reads as its header, its paragraphs' repeated `w:pPr` keeping
+  the first copy whole.
 
 ### 9.5 Phase 4, headers and footers
 
@@ -494,9 +499,29 @@ The ports differ:
 - **Hand-offs.** python, through the portfolio: Word reads every shape but `w:pPr` in a header as in the main part.
   objects has (c) already.
 - **Unmeasured:**
-  - a footnote, an endnote and a comment (D10);
-  - a text box in a header (D13);
+  - a single VML text box in a footnote, an endnote or a comment (two `w:txbxContent` in one make Word repair, §9.6);
+  - a DrawingML (`wps:txbx`) text box in a header, and a text box in a footer;
   - a `w:sdtContent` at run, row or cell level in a header;
   - `wps:txbx` in a header;
   - two mark `w:rPr`, two `w:numPr` or two `w:spacing` in one `w:pPr` there;
   - a `w:tblPr` whose later copy states what the first does (`hr-60` can't tell the first copy from a merge).
+
+### 9.6 The round for footnotes, endnotes, comments and a header's text box (D10, D13)
+
+The portfolio's `notes-comments-repeats` (registry `portfolio/notes-comments-repeat-word-check`, 501088b), built by
+its `scripts/probes/ncrepeat_build.py`. Word 16.0.20326.20232, bridge ed94a27, 66 jobs, each file twice, the runs
+agreeing and the controls silent. The portfolio read the saves with a classifier checked against the `hr-*`, `hf-*`
+and `rc-*` readings, and five were read again here (`nr-fn-20`, `nr-fn-21`, `nr-cm-21`, `nr-tb-20`, `nr-tb-21`).
+
+| Given more than once | Files | Word |
+|---|---|---|
+| In a footnote, an endnote and a comment: a paragraph's `w:pPr`, a run's `w:rPr`, `w:ind` and `w:rFonts` twice in one parent, `w:sdtContent`, `w:tblPr` | `nr-fn-*`, `nr-en-*`, `nr-cm-*` | As in the main part, 7 shapes of 7 in each: `center` then `right` gives `right`; `jc` then `ind` keeps both; the controls joined in order; the first `w:tblPr`'s `jc` stands |
+| In a VML text box in a header: a paragraph's `w:pPr` | `nr-tb-20`, `nr-tb-21` | **The first copy whole**, as in the header around it: `center` then `right` gives `center`; `jc` then `ind` keeps the `jc` alone |
+| In a VML text box in a header: the other five | `nr-tb-11` to `nr-tb-73` | As everywhere else |
+| `w:txbxContent` twice in a VML box in a footnote, an endnote or a comment | `nr-fn-12`, `nr-en-12`, `nr-cm-12` | A repair: the save keeps the container's first line and loses the box's words and the line after it |
+
+So D10's gate is met, and the notes and comments take the main part's rules. D13 doesn't hold: the header's
+first-copy rule reaches into its text box, which isn't a story of its own for this. objects' CR-022 D7 (c), which
+ends the search at a text box, departs from Word there; the portfolio has it. Where Word repairs two `w:txbxContent`
+in a note's or a comment's VML box, docx4j would join them in reverse, as in the main part, which loses nothing;
+whether one box alone there needs Word's repair isn't measured.
