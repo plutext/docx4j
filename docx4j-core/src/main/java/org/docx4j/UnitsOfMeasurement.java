@@ -235,6 +235,9 @@ public class UnitsOfMeasurement {
 	 * (CR-001 batch 48 item 9 §2, batch 49 item 5).  The CSS paths still write millimetres:
 	 * a browser has no 1/300-inch grid to honour.</p>
 	 *
+	 * <p>Since 17.3.8 the border properties no longer use it: Word lays a border out at its exact width and only
+	 * inks it on the grid, and the FO's one width serves the layout ({@code BorderLines.foWidthPt}).</p>
+	 *
 	 * @param eighths the {@code w:sz}, in eighths of a point
 	 * @since 17.2.0 (CR-001 batch 49 item 5)
 	 */

@@ -99,11 +99,10 @@ public class CellLineWidthTest extends AbstractXSLFOTest {
 		return (Element) nl.item(0);
 	}
 
-	/** What a w:sz 4 border is in the FO: 0.5pt laid on Word's 1/300 inch grid and
-	 *  truncated to 2 cells, which is what Word inks (UnitsOfMeasurement.eighthsToGridPt,
-	 *  CR-001 batch 49 item 5).  The allowance these tests check gives back the width the
-	 *  FO carries, so it is this and not the 0.5pt the docx names. */
-	private static final double BORDER_PT = 0.48;
+	/** What a w:sz 4 border is in the FO: 0.5pt, the width Word lays it out at (BorderLines.foWidthPt,
+	 *  17.3.8; until then 0.48, the width Word inks it at on its 1/300 inch grid).  The allowance these
+	 *  tests check gives back the width the FO carries. */
+	private static final double BORDER_PT = 0.5;
 
 	/** An FO length in points. */
 	private static double pt(String v) {

@@ -112,6 +112,7 @@ public class XsltFOFunctions {
         		 pStyleVal,  childResults,
         		 true, false);
 
+		keepBetweenBorderOnBordersOnly(docfrag, tag);
 		applySdtContainerMargins(docfrag, tag);
 		dropContainerInheritedText(docfrag);
 		resetContainerIndents(docfrag, tag);
@@ -120,6 +121,21 @@ public class XsltFOFunctions {
 		wrapInBidiBlockContainer(docfrag);
 
 		return docfrag;
+    }
+
+    /** The w:between hint (WordLayoutFixups.hintBetweenBorder) is a borders wrapper's: off any other container's
+     *  root, so that only the paragraphs of one border group take it.  @since 17.3.8 */
+    private static void keepBetweenBorderOnBordersOnly(DocumentFragment docfrag, String tag) {
+		if (docfrag == null || org.docx4j.convert.out.common.preprocess.Containerization.TAG_BORDERS.equals(tag)) return;
+		for (Node n = docfrag.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (!(n instanceof Element)) continue;
+			Element root = (Element) n;
+			org.w3c.dom.NamedNodeMap attrs = root.getAttributes();
+			for (int i = attrs.getLength() - 1; i >= 0; i--) {
+				String name = attrs.item(i).getNodeName();
+				if (name.startsWith(WordLayoutFixups.HINT_BETWEEN)) root.removeAttribute(name);
+			}
+		}
     }
 
     /**
@@ -135,6 +151,7 @@ public class XsltFOFunctions {
 
 		DocumentFragment docfrag = createBlock(context, pPrDirect, pStyleVal, childResults, true);
 
+		keepBetweenBorderOnBordersOnly(docfrag, tag);
 		applySdtContainerMargins(docfrag, tag);
 		dropContainerInheritedText(docfrag);
 		resetContainerIndents(docfrag, tag);
@@ -2224,6 +2241,11 @@ public class XsltFOFunctions {
 				// Ignore paragraph borders once inside the container
 				boolean ignoreBorders = !sdt;
 				createFoAttributes(wmlPackage, pPr, ((Element)foBlockElement), indentHandledByNumbering, ignoreBorders );
+				// a borders wrapper: its paragraphs' w:between border, which WordLayoutFixups.betweenBorders draws
+				// above each paragraph but the first (17.3.8)
+				if (sdt && WordLayoutFixups.isEnabled()) {
+					WordLayoutFixups.hintBetweenBorder(pPr, (Element) foBlockElement);
+				}
 			}
 						// Hints for WordLayoutFixups (removed there, so FOP never sees them): the
 			// paragraph style, and whether w:contextualSpacing applies, which needs the

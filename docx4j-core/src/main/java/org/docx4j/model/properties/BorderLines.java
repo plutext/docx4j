@@ -44,8 +44,8 @@ import org.docx4j.wml.STBorder;
  * </pre>
  * <p>Word lays the border out at the exact sum of those (173 cases: the text moves by it to 0.05pt on average, 0.16
  * at most, which is Word's own rounding of a baseline), and inks each line and gap on its 1/300 inch grid, a part
- * narrower than one cell taking one cell. A single line keeps the inked width docx4j has written since 17.2.0
- * ({@link UnitsOfMeasurement#eighthsToGridPt(int)}). {@code wave} (3pt, but 3.8 at {@code w:sz} 12) and
+ * narrower than one cell taking one cell. docx4j writes the layout width, a single line's too ({@link #foWidthPt}).
+ * {@code wave} (3pt, but 3.8 at {@code w:sz} 12) and
  * {@code doubleWave} (5.25pt) follow no {@code w:sz} rule and keep the width they had.</p>
  *
  * @since 17.3.8
@@ -96,14 +96,17 @@ public final class BorderLines {
 		return sum;
 	}
 
-	/** The width the XSL FO writes: a single line's on Word's 1/300 inch grid, as Word inks it; a border of several
-	 *  lines at the exact sum of its lines and gaps, as Word lays it out. */
+	/**
+	 * The width the XSL FO writes: the exact width Word lays the border out at ({@link #widthPt}), a single line's
+	 * included. Until 17.3.8 a single line's was written as Word inks it, w:sz/8 truncated to its 1/300 inch grid
+	 * ({@link UnitsOfMeasurement#eighthsToGridPt(int)}: 0.48 for w:sz 4, 0.72 for 6, 2.88 for 24); but Word places what
+	 * follows by the exact width (Word round bdrml1: a w:sz 24 table 0.22pt taller than the grid width makes it, and so
+	 * every bordered line and row 0.02 to 0.12pt), so the FO, which has one width for both, gave a bordered table's
+	 * rows 0.02 to 0.03pt short each at the common w:sz 4 and 6. Gate b570: the probes' tables and boxes closer to Word
+	 * almost everywhere (table-outer-border-stack's worst line 1.38 to 0.30pt), corpus document 8940 at Word's pages
+	 * (585 of 594 paired lines closer).
+	 */
 	public static double foWidthPt(STBorder val, int sz) {
-		double[] parts = parts(val, sz);
-		if (parts == null || parts.length == 1) {
-			double pt = parts == null ? sz / 8.0 : parts[0];
-			return UnitsOfMeasurement.eighthsToGridPt((int) Math.round(pt * 8));
-		}
 		return widthPt(val, sz);
 	}
 

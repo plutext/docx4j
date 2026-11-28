@@ -1310,10 +1310,33 @@ width as before. On the round's cases, docx4j's mean pitch error against Word fe
 and from 3.2 to 0.5pt on tables, and from 4.5 to 0.4pt on its inside borders and cell borders over a table's (the same
 stacks; a double's lines break at a crossing so its gap stays open). The same round found Word **separating** a
 table's borders where `w:tblCellSpacing` is 0 (§6.6, "A spacing of 0"). Left as they were: wave (3pt, but 3.8 at `w:sz` 12, which no `w:sz` rule explains)
-and doubleWave (5.25pt), which no corpus document uses; a paragraph's `w:between` border, which docx4j does not
-draw; run borders (`w:bdr`), not measured. A single line is laid out at its exact width too (a `w:sz` 24 table is
-0.22pt taller than the grid width makes it), where docx4j keeps the inked width it has written since 17.2.0
-(`UnitsOfMeasurement.eighthsToGridPt`), a difference of 0.02-0.03pt a border at the common `w:sz` 4 and 6.
+and doubleWave (5.25pt), which no corpus document uses; run borders (`w:bdr`), not measured.
+
+<a id="s3between"></a>**A `w:between` border is drawn between the paragraphs of its box (17.3.8).** Word draws it above
+every paragraph of a run sharing the border but the first, below the space between them, with its `w:space` as padding
+on both sides - below the paragraph above and above the paragraph's text - and the lines and width of a top border.
+docx4j did not draw it, so every such paragraph stood the border and its two paddings high. Measured on Word round
+bdrml1 (PBdouble-6, PBthinThickSmallGap-6: two shaded paragraphs with top, bottom and between borders at `w:space` 1,
+Normal's 10pt after): the between border 10.8pt under the first paragraph's line box, 1.20 of padding to the second's
+line top; docx4j's pitch for the pair was 4.3pt short and is 0.06. The borders wrapper carries the border as a hint
+(`WordLayoutFixups.hintBetweenBorder`, from `createBlock`); `WordLayoutFixups.betweenBorders` gives each paragraph
+block or list-block after the first, through the shading wrappers inside, the top border and padding, and the one
+before it the bottom padding. Corpus document 3236, a title page whose fields are boxed with a rule between each:
+47 lines closer to Word's, 19.9 to 0.2pt, none farther (its "Grupo" line was 20pt high). Property
+`docx4j.convert.out.fo.wordLayout.betweenBorders`. Not HTML output.
+
+<a id="s3exactwidth"></a>**A single line is laid out at its exact width too (17.3.8).** The same round: a `w:sz` 24
+table is 0.22pt taller than the grid width makes it, a single line's pitch fitting `w:sz`/8 (sz 2 to 24: 5.49 against
+5.5 exact and 5.28 on the grid). From 17.2.0 docx4j had written a single line as Word **inks** it, `w:sz`/8 truncated
+to the 1/300 inch grid (`UnitsOfMeasurement.eighthsToGridPt`: 0.48 for `w:sz` 4, 0.72 for 6), measured then on the
+bars of the `border-hanging` golden; but the FO has one width for drawing and layout, so every bordered line and row
+stood 0.02 to 0.03pt short at the common sizes (0.12 at `w:sz` 24), which a long bordered table adds up.
+`BorderLines.foWidthPt` now writes the exact width for every style. Gate b570: no probe's line parity moves, and the
+tables' and boxes' lines come closer to Word's almost everywhere (`table-outer-border-stack`'s worst 1.38 to 0.30pt,
+`table-outer-border-atleast` 1.67 to 0.23, `table-cellspacing-pitch` 0.89 to 0.29, `pbdr-group` 0.93 to 0.37);
+corpus document 8940 reaches Word's layout (0.55 to 0.98, 585 of 594 paired lines closer, 32.1 to 0.7pt), 13383 +25
+and +15; the losses are pages tipped on a knife edge (5320's last 10 lines onto a third page, 11657 -10 in 223
+pages, 6761 -6). 27 movers, about 230 lines up and 37 down. The ink is 0.02pt wider than Word's at `w:sz` 4.
 
 **Container wrappers.** Adjacent paragraphs sharing a border or shading are wrapped in one
 block by the `Containerization` preprocess, and that wrapper is built from the **first**

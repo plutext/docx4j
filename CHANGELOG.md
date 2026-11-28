@@ -27,6 +27,8 @@ Changes in Version 17.3.8
 ### PDF and HTML output
 - A paragraph whose mark is hidden text runs on into the next, as Word sets it, so a run-in heading made with Word's style separator is one line with its text, not two (`PP_COMMON_JOIN_AT_HIDDEN_MARKS`, on by default). CR-092.
 - A paragraph or table border of several lines (double, triple, thin-thick, 3-D) is as wide as all its lines and gaps, as Word lays it out; it was given the width of one line. Each style is drawn as the nearest PDF and CSS style (double, dashed, ridge, groove) rather than solid.
+- A paragraph border's `w:between` is drawn between the paragraphs of its box, with its space on both sides, as Word draws it; it was not drawn.
+- A paragraph or table border of one line is as wide as Word lays it out (`w:sz`/8) rather than as Word draws it on its 1/300 inch grid (0.48pt for a 0.5pt border), so a long bordered table no longer runs short.
 - A table stating a cell spacing of 0 (`w:tblCellSpacing w:w="0" w:type="dxa"`, as HTML-made tables do) has its table border and each cell's border drawn separately, as Word draws them; they were collapsed into one at each edge. A cell spacing of type auto, nil or pct is no spacing, as in Word.
 
 ### PDF output

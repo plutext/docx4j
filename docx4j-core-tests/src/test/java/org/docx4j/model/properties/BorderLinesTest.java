@@ -77,15 +77,16 @@ public class BorderLinesTest {
 		assertEquals(1.5, BorderLines.widthPt(STBorder.DOUBLE_WAVE, 12), 1e-9);
 	}
 
-	/** The FO writes a single line on Word's 1/300 inch grid, as Word inks it (17.2.0), and a border of several
-	 *  lines at the exact sum, as Word lays it out */
+	/** The FO writes every border at the exact width Word lays it out at, a single line's too (17.3.8; it had
+	 *  written a single line on Word's 1/300 inch grid, as Word inks it) */
 	@Test
 	public void foWidths() {
-		assertEquals(.72, BorderLines.foWidthPt(STBorder.SINGLE, 6), 1e-9);
-		assertEquals(2.88, BorderLines.foWidthPt(STBorder.SINGLE, 24), 1e-9);
-		assertEquals(2.88, BorderLines.foWidthPt(STBorder.DASH_DOT_STROKED, 6), 1e-9);
-		assertEquals(.72, BorderLines.foWidthPt(null, 6), 1e-9);
-		assertEquals(1.44, BorderLines.foWidthPt(STBorder.WAVE, 12), 1e-9);
+		assertEquals(.75, BorderLines.foWidthPt(STBorder.SINGLE, 6), 1e-9);
+		assertEquals(.5, BorderLines.foWidthPt(STBorder.SINGLE, 4), 1e-9);
+		assertEquals(3.0, BorderLines.foWidthPt(STBorder.SINGLE, 24), 1e-9);
+		assertEquals(3.0, BorderLines.foWidthPt(STBorder.DASH_DOT_STROKED, 6), 1e-9);
+		assertEquals(.75, BorderLines.foWidthPt(null, 6), 1e-9);
+		assertEquals(1.5, BorderLines.foWidthPt(STBorder.WAVE, 12), 1e-9);
 		assertEquals(2.25, BorderLines.foWidthPt(STBorder.DOUBLE, 6), 1e-9);
 		assertEquals(4.5, BorderLines.foWidthPt(STBorder.THICK_THIN_SMALL_GAP, 24), 1e-9);
 		assertEquals(0, BorderLines.foWidthPt(STBorder.DOUBLE, 0), 1e-9);
@@ -124,13 +125,13 @@ public class BorderLinesTest {
 			assertEquals(which, "2.25pt", dbl.getAttribute("border-top-width"));
 			Element single = fo(table ? new BorderTop(border(STBorder.SINGLE, 6)) : new PBorderTop(border(STBorder.SINGLE, 6)));
 			assertEquals(which, "solid", single.getAttribute("border-top-style"));
-			assertEquals(which, "0.72pt", single.getAttribute("border-top-width"));
+			assertEquals(which, "0.75pt", single.getAttribute("border-top-width"));
 			Element triple = fo(table ? new BorderTop(border(STBorder.TRIPLE, 24)) : new PBorderTop(border(STBorder.TRIPLE, 24)));
 			assertEquals(which, "double", triple.getAttribute("border-top-style"));
 			assertEquals(which, "15pt", triple.getAttribute("border-top-width"));
 			Element wave = fo(table ? new BorderTop(border(STBorder.WAVE, 6)) : new PBorderTop(border(STBorder.WAVE, 6)));
 			assertEquals(which, "solid", wave.getAttribute("border-top-style"));
-			assertEquals(which, "0.72pt", wave.getAttribute("border-top-width"));
+			assertEquals(which, "0.75pt", wave.getAttribute("border-top-width"));
 		}
 	}
 

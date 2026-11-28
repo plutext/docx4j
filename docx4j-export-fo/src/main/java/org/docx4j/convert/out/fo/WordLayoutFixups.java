@@ -215,6 +215,7 @@ public final class WordLayoutFixups {
 		fixLists(doc);
 		splitCellParagraphsBelowMode15(doc, compatibilityMode); // after fixLists and keepBreakOnlyParagraphsTogether, before stripHints
 		spacingOutsideBorders(doc); // after syncContainerSpacing (the wrapper carries the spacing) and fixLists (which puts a numbered paragraph's onto its list-block)
+		betweenBorders(doc); // after fixLists (a numbered paragraph is its list-block) and before stripHints (it reads the paragraph hint)
 		listItemPageBreaks(doc); // after fixLists, which is what puts the item's space-before on the list-block
 		spanWrapperBreaks(doc); // after listItemPageBreaks: the break may now be on the list-block
 		retainSpaceAtSpanBoundaries(doc); // after fixLists and spacingOutsideBorders, which move space onto a list-block or wrapper
@@ -6007,6 +6008,92 @@ public final class WordLayoutFixups {
 		if (!to.hasAttribute(name)) return; // the wrapper never had any
 		if (from.hasAttribute(name)) to.setAttribute(name, from.getAttribute(name));
 		else to.removeAttribute(name);
+	}
+
+	/** Prefix of the hint a borders wrapper carries for its paragraphs' {@code w:between} border: the FO attributes
+	 *  of a top border (style, width, colour, the {@code w:space} padding), each under this prefix.  @since 17.3.8 */
+	public static final String HINT_BETWEEN = "docx4j-between-";
+
+	/**
+	 * Marks a borders wrapper (createBlock, sdt) with the {@code w:between} border of the paragraph it is built from,
+	 * for {@link #betweenBorders}: nothing where there is none, or it draws nothing.  @since 17.3.8
+	 */
+	public static void hintBetweenBorder(org.docx4j.wml.PPr pPr, Element wrapper) {
+		if (pPr == null || pPr.getPBdr() == null) return;
+		org.docx4j.wml.CTBorder between = pPr.getPBdr().getBetween();
+		if (between == null || between.getVal() == null || between.getVal() == org.docx4j.wml.STBorder.NONE
+				|| between.getVal() == org.docx4j.wml.STBorder.NIL) return;
+		Element top = wrapper.getOwnerDocument().createElementNS(FO_NS, "fo:block");
+		new org.docx4j.model.properties.paragraph.PBorderTop(between).setXslFO(top);
+		NamedNodeMap attrs = top.getAttributes();
+		for (int i = 0; i < attrs.getLength(); i++) {
+			wrapper.setAttribute(HINT_BETWEEN + attrs.item(i).getNodeName(), attrs.item(i).getNodeValue());
+		}
+	}
+
+	/**
+	 * <b>A paragraph border's {@code w:between} is drawn between the paragraphs of its box.</b> Word draws it above
+	 * every paragraph of a run sharing the border but the first, below the space between them (the previous
+	 * paragraph's space after), with its {@code w:space} as padding on both sides, above the paragraph's text and
+	 * below the previous one's, as a top and a bottom border would have it; its width and lines are a top border's. docx4j did not draw it at all, so each such paragraph stood the border and its padding high.
+	 * Measured on Word round bdrml1 (2026-11-28, PBdouble-6 and PBthinThickSmallGap-6: two shaded paragraphs with
+	 * top, bottom and between borders, Normal's 10pt after): the between border 10.8 under the first paragraph's
+	 * line box (its 10pt after and the border's space above it), 1.20 of padding to the second's line top, its
+	 * stack the top's; docx4j's pitch for the pair 4.3pt short. 5 corpus documents of the four corpora's 450 draw one.
+	 *
+	 * <p>The borders wrapper carries the border ({@link #hintBetweenBorder}); each paragraph block or list-block
+	 * after the first, through the shading wrappers inside it, takes it as its top border and padding. The hint is
+	 * removed from every block, the inner shading wrapper's (built from the same paragraph) included. Property
+	 * {@code docx4j.convert.out.fo.wordLayout.betweenBorders}.</p>
+	 *
+	 * @since 17.3.8
+	 */
+	static void betweenBorders(Document doc) {
+		boolean on = org.docx4j.Docx4jProperties.getProperty("docx4j.convert.out.fo.wordLayout.betweenBorders", true);
+		List<Element> hinted = new ArrayList<>();
+		Map<Element, Map<String, String>> borders = new HashMap<>();
+		for (Element block : elements(doc, "block")) {
+			Map<String, String> border = new java.util.LinkedHashMap<>();
+			NamedNodeMap attrs = block.getAttributes();
+			for (int i = 0; i < attrs.getLength(); i++) {
+				String name = attrs.item(i).getNodeName();
+				if (name.startsWith(HINT_BETWEEN)) border.put(name.substring(HINT_BETWEEN.length()), attrs.item(i).getNodeValue());
+			}
+			if (border.isEmpty()) continue;
+			for (String name : border.keySet()) block.removeAttribute(HINT_BETWEEN + name);
+			hinted.add(block);
+			borders.put(block, border);
+		}
+		if (!on) return;
+		for (Element wrapper : hinted) {
+			boolean inner = false;
+			for (Node a = wrapper.getParentNode(); a instanceof Element; a = a.getParentNode()) {
+				if (borders.containsKey(a)) { inner = true; break; }
+			}
+			if (inner) continue;
+			List<Element> paragraphs = new ArrayList<>();
+			paragraphsOf(wrapper, paragraphs);
+			Map<String, String> border = borders.get(wrapper);
+			String space = border.get("padding-top");
+			for (int i = 1; i < paragraphs.size(); i++) {
+				for (Map.Entry<String, String> e : border.entrySet()) {
+					paragraphs.get(i).setAttribute(e.getKey(), e.getValue());
+				}
+				// the border's w:space below the paragraph above it too, as a bottom border's
+				if (space != null) paragraphs.get(i - 1).setAttribute("padding-bottom", space);
+			}
+		}
+	}
+
+	/** The paragraph blocks and list-blocks of a wrapper, in order, through the wrappers (blocks that are not
+	 *  paragraphs, block-containers) it holds. */
+	private static void paragraphsOf(Element wrapper, List<Element> out) {
+		for (Element c : blockLevelChildren(wrapper)) {
+			boolean innerWrapper = isFo(c, "block-container")
+					|| (isFo(c, "block") && !c.hasAttribute(HINT_PSTYLE) && !blockLevelChildren(c).isEmpty());
+			if (innerWrapper) paragraphsOf(c, out);
+			else out.add(c);
+		}
 	}
 
 	/**
