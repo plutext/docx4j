@@ -32,6 +32,7 @@ import org.docx4j.convert.out.common.preprocess.FieldsCombiner;
 import org.docx4j.convert.out.common.preprocess.FopWorkaroundDisablePageBreakOnFirstParagraph;
 import org.docx4j.convert.out.common.preprocess.FopWorkaroundReplacePageBreakInEachList;
 import org.docx4j.convert.out.common.preprocess.FormCheckBoxes;
+import org.docx4j.convert.out.common.preprocess.HiddenMarkJoin;
 import org.docx4j.convert.out.common.preprocess.PageBreak;
 import org.docx4j.convert.out.common.preprocess.ParagraphStylesInTableFix;
 import org.docx4j.convert.out.common.preprocess.PartialDeepCopy;
@@ -114,6 +115,7 @@ public class Preprocess extends ConversionFeatures {
 			features.contains(PP_COMMON_RESOLVE_ALTERNATE_CONTENT) || // CR-051 D6: it visits these parts
 			features.contains(PP_COMMON_CONTAINERIZATION) ||
 			features.contains(PP_COMMON_COMBINE_FIELDS) ||
+			features.contains(PP_COMMON_JOIN_AT_HIDDEN_MARKS) || // CR-092: every story's paragraphs
 			features.contains(PP_PDF_FORM_CHECKBOXES) ||
 			features.contains(PP_COMMON_ACCEPT_TRACKED_CHANGES) ||
 			features.contains(PP_COMMON_REJECT_TRACKED_CHANGES)) {
@@ -221,6 +223,12 @@ public class Preprocess extends ConversionFeatures {
 			log.debug("PP_COMMON_MOVE_BOOKMARKS");
 			BookmarkMover.process(ret);
 //			log.debug(ret.getMainDocumentPart().getXML());
+		}
+		if (features.contains(PP_COMMON_JOIN_AT_HIDDEN_MARKS)) {
+			// after the bookmarks are moved into paragraphs, so that they move with their paragraph's content;
+			// before the page breaks are split, so that a break in the joined paragraph splits it (CR-092)
+			log.debug("PP_COMMON_JOIN_AT_HIDDEN_MARKS");
+			HiddenMarkJoin.process(ret);
 		}
 		if (features.contains(PP_COMMON_MOVE_PAGEBREAK)) {
 			log.debug("PP_COMMON_MOVE_PAGEBREAK");

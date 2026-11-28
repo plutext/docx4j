@@ -2,6 +2,33 @@ CHANGELOG
 =========
 
 
+Version 17.3.8
+===============
+
+Release date
+------------
+
+[]
+
+
+Contributors to this release
+----------------------------
+
+Jason Harrop
+
+Claude Opus 5.5
+
+
+Changes in Version 17.3.8
+--------------------------
+
+### PDF and HTML output
+- A paragraph whose mark is hidden text runs on into the next, as Word sets it, so a run-in heading made with Word's style separator is one line with its text, not two (`PP_COMMON_JOIN_AT_HIDDEN_MARKS`, on by default). CR-092.
+
+### PDF output
+- A run stating no underline is no longer underlined by its paragraph style's underline.
+
+
 Version 17.3.7
 ===============
 

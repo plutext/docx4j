@@ -522,7 +522,7 @@ public class RunPropertiesWord365Test {
 
 	/**
 	 * What CSS declarations or FO attributes draw, for comparing a probe with Word's save: an off value
-	 * ({@code font-weight:normal}, {@code text-decoration:none}) is no different from none, and colours compare as
+	 * ({@code font-weight:normal}, {@code text-decoration:none} or {@code no-underline}) is no different from none, and colours compare as
 	 * upper-case hex. Anything else is compared as written, so an invalid value ({@code color:#red}) differs.
 	 */
 	static String drawn(String declarations, String sep, boolean fo) {
@@ -542,7 +542,8 @@ public class RunPropertiesWord365Test {
 			case "text-decoration":
 			case "text-decoration-line":
 				for (String t : v.split("\\s+")) {
-					if (!t.equals("none") && !t.isEmpty()) s.add("text-decoration" + sep + t);
+					// XSL-FO's no-underline (17.3.8, for a w:u none) takes off an enclosing block's: it draws nothing
+					if (!t.equals("none") && !t.startsWith("no-") && !t.isEmpty()) s.add("text-decoration" + sep + t);
 				}
 				break;
 			case "text-transform":

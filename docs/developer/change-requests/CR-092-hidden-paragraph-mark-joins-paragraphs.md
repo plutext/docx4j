@@ -5,7 +5,12 @@ the join made in preprocessing on the working copy, D3 (a) the wholly hidden par
 measurement, hidepara3), D4 (a) the text model out of scope (with the WD), D5 (a) `w:specVanish` in scope, D6 (a) no
 switch beyond `printHiddenText`. Phase 0 done the same day (§2.1, the Word rounds hidepara2 and hidepara3, on Jason's
 "commit the cell and numbering fixes and the CR-092 draft, then do the Word round" and "do the two-case Word round"):
-the join measured in 29 cases. Phase 1 (the join) not started. Proposed the same day.
+the join measured in 29 cases. Phase 1 (the join) built the same day (Jason: "start CR-092 phase 1"; §5.1):
+`HiddenMarkJoin`, under `PP_COMMON_JOIN_AT_HIDDEN_MARKS`; the probes render as Word's; gate b562 against b561, one
+mover, 3310 +2, to Word's. Then the round hidepara4 (Jason: "Rules that Word hasn't been measured on: please probe
+it"; §2.2) settled §10's U1 to U8, and the step follows it (into content controls, frames alike, a hidden mark's
+section break dropped, a numbered cell-ender counted, Times New Roman for unnamed fonts; PDF's `no-underline`): gate b563
+against b562, no movers. Proposed the same day.
 
 Owner: Jason Harrop. Drafted with Claude Fable 5.2.
 
@@ -119,7 +124,7 @@ The bridge's PDF is the markup view (j05 R0 prints a deleted run).
 | 5 | E1: A, then a table | no join: A keeps its line (A's space after seemingly not applied: 15.8 pt to the cell's text) |
 | 5 | E3: A, then B beginning with a page break | A ends page 1, B tops page 2 |
 | 5 | E4: A, then B with `w:pageBreakBefore` | no join: A on its page, B on the next |
-| 5 | E5: A's mark carries a continuous section break | joined, "E5 A section breakE5 B" |
+| 5 | E5: A's mark carries a section break (A's `w:sectPr` says continuous; the break to B is the next section's, the body's, a next page: see §2.2) | joined, "E5 A section breakE5 B"; no new page |
 | 5 | E6: A in a block content control, B outside | joined |
 | 5 | j04: a header's A (hidden mark), B | joined, "H aH b" |
 | 5 | j04: a footnote's A (hidden mark), B | joined, "1 F1 aF1 b" |
@@ -157,6 +162,30 @@ leaves no trace but its number. D3 is settled as (a), by measurement.
 
 **docx4j today** (at cc42b9997): no join anywhere, two lines in every joined case above; the cases without a join
 already match Word (C1's label on its kept line, the footnote's hidden last paragraph, the body's last).
+
+### 2.2 Phase 1: the Word round hidepara4 (28 November 2026)
+
+Jason, after phase 1 was built: "Rules that Word hasn't been measured on: please probe it" (§10's U1 to U8). Word
+16.0.20326.20318 on the bridge, six purpose-built files (`BuildJoin2.java`), each case between "before" and "after"
+lines, all opened silently; results in `bridge/portfolio/j07-join-into-r2/` to `j12-join-borders-r2/` (the first run
+waited on a Word the bridge hadn't started and was re-run). Read from the PDFs with mutool (lines, and each span's
+font, size and colour), with the portfolio session's reading alongside.
+
+| | Case | Word's PDF |
+|---|---|---|
+| U1 | A (hidden mark), then a block content control holding B; holding B1, B2; A in one control, B in the next; both in one | joined every time: "U1a AU1a B in control"; U1b B1 only, B2 its own line; across two controls |
+| U3 | A framed (hidden mark), B not; A not, B framed; A and B framed alike | no join where one is framed: A stays in its frame beside B's first line, or keeps its own line; alike: joined in one frame |
+| U2 | A's mark (hidden) carries a section break; the section after is a next page, odd page, continuous, landscape, two columns; a control with A's mark shown | the shown mark breaks the page; past a hidden one every case is joined, and the section after starts on no new page, in portrait, in one column: it takes the properties of the section the hidden mark ended, its own `w:sectPr` not applied even to its last line |
+| U4 | a cell: a, b (hidden mark), c numbered and the cell's last; d after the table | "2. U4a bU4a c last in cell", the cell two lines; d is "4.": c uses up its number |
+| U6 | joins in a cell (onto its last paragraph), a numbered list in a cell, a VML text box | joined as in the body; "4. U6b d" |
+| U5 | numbered b (hidden mark, red 18 pt) and c (blue 8 pt); the reverse; unnumbered, the second's mark 18 pt; the first's | the label takes the first's mark: "2." red 18 pt, then blue 8 pt; the second's mark doesn't raise the line (pitch 25.44); the first's hidden 18 pt mark 25.68 |
+| U7 | defaults with no font or size; a heading style (Courier New, bold, caps, red, 14 pt, underlined, highlighted) over Normal; the reverse | each run keeps its own paragraph style's run properties: the body text Times New Roman 10.08, plain, in the heading's line; the styled text Courier caps red underlined highlighted in Normal's line |
+| U8 | B bordered and shaded; A bordered and shaded; contextual spacing with A or B in a contextual style | borders and shading the first's: U8a plain, U8b A's red borders and yellow fill across the width; X ctx to [A ctx + B Normal] 0, [A+B] to C ctx 8.2 (unexplained); X ctx to [A Normal + B ctx] 17.8, [A+B] to C ctx 18.2 |
+
+**E5, read again.** hidepara2's E5 carried `w:type continuous` on A's own `w:sectPr`, which is how A's section began;
+the break between A and B is the type of the section after it, which there was the body's `w:sectPr`, stating none, a
+next page. Word joined and started no page (as U2 shows for every type). §5.1's first reading of the docx4j difference
+("a twip from the body's A4") was wrong: both `w:pgSz` are 11907 x 16839.
 
 **A Word defect, not a rule:** j04's footnote 3, after footnote 2's wholly hidden last paragraph, is drawn twice in
 Word's PDF ("3 F3 one" at y 721.3 and 746.7); Word's save holds it once. Offered to Jason for the Word defects register.
@@ -242,6 +271,64 @@ for the WD, sent there as a finding, not decided here (D4).
 - **Phase 2, what phase 0 turns up** beyond the plain join (a tracked mark, a mark with a section break), if
   anything; otherwise none.
 
+### 5.1 Phase 1, as built (28 November 2026)
+
+`org.docx4j.convert.out.common.preprocess.HiddenMarkJoin`, run by `Preprocess` under the new feature
+`PP_COMMON_JOIN_AT_HIDDEN_MARKS` (in `DEFAULT_PDF_FEATURES` and `DEFAULT_HTML_FEATURES`, and in the feature group whose
+parts the deep copy takes: body, headers, footers, notes, comments). It runs after `PP_COMMON_MOVE_BOOKMARKS`, so that a
+bookmark moved into the second paragraph moves on with its content, and before `PP_COMMON_MOVE_PAGEBREAK`, so that a
+page break in the joined paragraph splits it as Word's paragraph is split (E3). D6: the feature is a step's name in the
+default sets, as every preprocessing step's is, not a property; `printHiddenText` is the switch.
+
+- **Stories:** the body, each header, footer, footnote and endnote, each table cell, each text box (DrawingML and VML,
+  through `mc:AlternateContent` both branches). A story is flattened to its paragraphs in order, through block-level
+  content controls and custom XML, into them and out of them (U1); a table, an `w:altChunk` or an unresolved
+  `mc:AlternateContent` is a barrier no join crosses; markup between paragraphs (bookmarks, ranges) is not.
+- **The first paragraph:** its mark hidden (direct `w:vanish` decides where the mark states it; otherwise the resolver's
+  `getEffectiveParagraphMarkRPr`, in the cell's context, cached per paragraph style, mark character style and table
+  level), and something to show: a run not hidden holding text, deleted text, a tab, a break, a symbol, a picture, an
+  object or a note reference, or an equation. A first paragraph that is wholly hidden is left to the 17.3.7 rule (D3).
+- **The join:** the next paragraph's content (runs, bookmarks, fields, everything but its `w:pPr`) moves to the end of
+  the first. Where the two paragraphs' styles differ, each moved run is given as direct formatting every property whose
+  effective value the move changes (`PropertyCatalogue.RUN`, compared in the old and the new paragraph): the value it
+  had, or, where it had none and the new style gives one, the value of none (off for a toggle and the other Boolean
+  properties, `auto` colour, 10 pt, no underline, highlight, shading, border, effect or emphasis, baseline, no
+  spacing, kerning or position, 100% width; Times New Roman in each font slot nothing named, U7). The first paragraph keeps its `w:pPr` (style, numbering, indent,
+  alignment, space before, its mark) and takes the last joined paragraph's effective space after (`w:after`,
+  `w:afterLines` where stated, `w:afterAutospacing`) as direct formatting.
+- **The second paragraph** stays, empty, with `w:vanish` set on its mark: a wholly hidden paragraph, so the exporters
+  draw nothing for it and count its number (K1's "4."), and its `w:sectPr` where it has one still ends its section.
+  The last paragraph of a table cell is the exception, since a wholly hidden one keeps its line there (hidepara1 T2):
+  unnumbered, it goes; numbered, it stays and an empty block-level content control is put after it, which draws
+  nothing and makes it not the cell's last, so that its number is used up (U4).
+- **A section break on a hidden mark** (the first's, or a chained paragraph's) goes: its `w:sectPr` takes the place of
+  the next one in the body (or the body's own), so the section after has the first's properties (U2).
+- **A chain:** where the second's own mark is hidden, the third joins the first too, and so on (J3).
+- **Not joined:** where the next block is a barrier; where the next paragraph has an effective `w:pageBreakBefore`
+  (E4); where one of the two is framed and the other isn't, or they are framed differently (U3); at a story's end;
+  with `printHiddenText`.
+- **PDF output, `TextDecoration`:** a run stating `w:u w:val="none"` writes `no-underline`, which takes off the
+  underline of an enclosing block (its paragraph style's, written on the `fo:block`); it wrote nothing, so a run moved
+  into an underlined style's paragraph was underlined (U7a).
+
+`org.docx4j.model.pagination.Paginate` (CR-012) runs the same preprocessing, so its layout is the PDF's; but it keys
+page breaks by the document's paragraphs, and a break that falls in the joined-in text is reported against the first
+paragraph's key with an offset past its own text, while the second paragraph's key gets none. Left as it is: a joined
+paragraph is mostly one line.
+
+Word's results reproduced, rendered with the candidate and read with `lines.py` against the bridge's PDFs: j01 to j06
+and h02 line for line (baselines within 0.2 pt; J2's centred line 3.6 pt right of Word's, the width of its text in the
+substituted font); every label as Word's (K1 "2." then "4.", K2, K3 unlabelled, K4, K5's "2." in list Y); j05's
+tracked marks; j06's S1 and S2 joined, S3 not. One difference in j03 is not the join's and was there at 17.3.7: E1's
+cell 10 pt lower than Word's (Word seems not to apply A's space after before a table). E5's "after E5", on a new page
+in the first build, is on Word's page since the section rule (U2).
+
+After hidepara4 (§2.2): j07 to j12 line for line as Word's, labels, fonts, sizes and colours included, but for four
+things. Three were there at 17.3.7, with the join off: U3b's first paragraph keeps its space after before a frame,
+where Word drops it (10 pt); the inline VML text box is given no height (the lines after it 98 pt high); a paragraph
+style's highlight fills the whole line (`fo:block` background), where Word highlights the text. One is the join's:
+U8c's [A ctx + B Normal] to C ctx gap is 0 in docx4j, 8.2 pt in Word, which no rule here explains.
+
 ## 6. Tests
 
 - `HiddenTextTest` (docx4j-export-fo-tests) and `HtmlHiddenTextTest` (docx4j-core-tests), which hold today's rules:
@@ -279,3 +366,25 @@ for the WD, sent there as a finding, not decided here (D4).
 - 364cc44f2 (hidden by the paragraph style; HTML's wholly hidden paragraph) and the change after it (a cell's last
   paragraph; the hidden item's number), with `HiddenTextTest` and `HtmlHiddenTextTest`.
 - `org.docx4j.convert.out.common.HiddenText`.
+
+## 10. Unmeasured, followed (phase 1)
+
+Rules the step followed that Word had not been seen to apply (as CR-043 §11 keeps them: the case, the rule, where it
+came from, what would settle it). Round hidepara4 (§2.2) settled U1 to U8; the rules now built are Word's.
+
+| | Case | First built | Word (hidepara4) | Now |
+|---|---|---|---|---|
+| U1 | the next paragraph inside a block content control | no join | joined, into it and across two | joined |
+| U2 | a hidden mark carrying a section break other than continuous | no join | joined, the break gone, the section after taking the first's properties | joined, the `w:sectPr` moved on |
+| U3 | a frame on either side | no join | no join where one is framed; joined where both are framed alike | as Word |
+| U4 | the second paragraph a cell's last | removed, its number not counted | counted ("4.") | kept, hidden, an empty content control after it |
+| U5 | the joined paragraph's mark | the first's | the first's: the label's size and colour | unchanged |
+| U6 | a cell, a text box | joined | joined | unchanged |
+| U7 | a moved run's unstated properties | the ECMA-376 default; fonts left to the new style | Times New Roman 10 where nothing names them | Times New Roman in an unnamed slot; `no-underline` in PDF |
+| U8 | borders, shading, contextual spacing of the second | the first's | borders and shading the first's; contextual spacing on the first's style before, partly after (8.2 pt unexplained) | unchanged |
+| U9 | comments | not walked | not measured: not drawn | unchanged |
+
+Still not measured: `w:keepNext` and `w:keepLines` on either paragraph (a page end is needed); a hidden section-break
+mark's headers and footers (the merged section takes the first's `w:sectPr`, references included); a section break on
+a wholly hidden paragraph (not joined; the break kept); a style separator made in Word itself (D5; the bridge can't
+make one, only open and save).

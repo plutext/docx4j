@@ -150,10 +150,17 @@ public class TextDecoration extends AbstractRunProperty {
 	@Override
 	public void setXslFO(Element foElement) {
 		List<String> lines = lines();
+		// An underline stated none takes off the one an enclosing block draws (its paragraph style's), as Word
+		// sets such a run; FO's no-underline does that and nothing more. Since 17.3.8: a run moved into a paragraph
+		// of an underlined style (CR-092, hidepara4 U7a) was underlined with it.
+		boolean underlineStatedOff = u != null && u.getVal() == UnderlineEnumeration.NONE;
 		if (!lines.isEmpty()) {
+			if (underlineStatedOff) lines.add("no-underline");
 			foElement.setAttribute(FO_NAME, String.join(" ", lines));
 		} else if (strikeStatedOff()) {
 			foElement.setAttribute(FO_NAME, "none");
+		} else if (underlineStatedOff) {
+			foElement.setAttribute(FO_NAME, "no-underline");
 		}
 	}
 

@@ -198,12 +198,20 @@ public abstract class ConversionFeatures {
 	public static final String PP_COMMON_RESOLVE_ALTERNATE_CONTENT = "pp.common.resolvealternatecontent";
 
 	
+	/** Join a paragraph whose mark is hidden text to the next, as Word sets them: one paragraph with the first's
+	 *  properties and label and the last's space after, the second's number used up (HiddenMarkJoin; CR-092, measured
+	 *  in Word 365).  Word's style separator is such a mark.  On by default for PDF and HTML; with
+	 *  {@code docx4j.convert.out.printHiddenText=true} the marks are drawn and nothing is joined.
+	 *  @since 17.3.8 */
+	public static final String PP_COMMON_JOIN_AT_HIDDEN_MARKS = "pp.common.joinathiddenmarks";
+
 	/** Default features, that get applied to a PDF conversion
 	 */
 	public static final String[] DEFAULT_PDF_FEATURES = {
 		PP_COMMON_DEEP_COPY, 
 		PP_COMMON_RESOLVE_ALTERNATE_CONTENT,
 		PP_COMMON_MOVE_BOOKMARKS,
+		PP_COMMON_JOIN_AT_HIDDEN_MARKS,
 		PP_COMMON_MOVE_PAGEBREAK,
 		PP_PDF_PAGEBREAK_PARAGRAPH_LINE,
 		PP_PDF_COVERPAGE_MOVE_SECTPR, 
@@ -223,6 +231,7 @@ public abstract class ConversionFeatures {
 		PP_COMMON_DEEP_COPY, 
 		PP_COMMON_RESOLVE_ALTERNATE_CONTENT,
 		PP_COMMON_MOVE_BOOKMARKS,
+		PP_COMMON_JOIN_AT_HIDDEN_MARKS,
 		PP_COMMON_MOVE_PAGEBREAK,
 		PP_COMMON_CONTAINERIZATION,
 		PP_HTML_COLLECT_LISTS, // post 3.2.1; implemented in via XSLT only; requires SdtToListSdtTagHandler to be configured

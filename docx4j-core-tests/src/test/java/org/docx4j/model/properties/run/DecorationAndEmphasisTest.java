@@ -124,6 +124,16 @@ public class DecorationAndEmphasisTest {
 		assertEquals("line-through", fo("<w:strike/>"));
 	}
 
+	/** An underline stated none takes off the one its block draws (a paragraph style's), and nothing else (17.3.8,
+	 *  CR-092 hidepara4 U7a: Word sets a run moved into an underlined style's paragraph without it). */
+	@Test
+	public void pdfTakesOffAnUnderlineStatedNone() throws Exception {
+		assertEquals("no-underline", fo("<w:u w:val=\"none\"/>"));
+		assertEquals("line-through no-underline", fo("<w:strike/><w:u w:val=\"none\"/>"));
+		assertEquals("none", fo("<w:strike w:val=\"0\"/><w:u w:val=\"none\"/>"));
+		assertEquals("", fo("<w:b/>"));
+	}
+
 	@Test
 	public void emphasisMarksAsCss() throws Exception {
 		assertTrue(css("<w:em w:val=\"dot\"/>"), css("<w:em w:val=\"dot\"/>").contains("text-emphasis-style:filleddot;"));
