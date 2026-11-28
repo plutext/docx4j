@@ -1,7 +1,11 @@
 # CR-092: a hidden paragraph mark joins its paragraph to the next, in PDF and HTML output
 
-Status: PROPOSED 2026-11-28. Nothing built. Phase 0 (a Word round) comes first: of the join, Word has been measured
-on one case only (§2, L4).
+Status: ACCEPTED 2026-11-28 (Jason: "CR-092 decisions as recommended"): D1 (a) PDF and HTML on every route, D2 (a)
+the join made in preprocessing on the working copy, D3 (a) the wholly hidden paragraph's rule kept (settled by
+measurement, hidepara3), D4 (a) the text model out of scope (with the WD), D5 (a) `w:specVanish` in scope, D6 (a) no
+switch beyond `printHiddenText`. Phase 0 done the same day (§2.1, the Word rounds hidepara2 and hidepara3, on Jason's
+"commit the cell and numbering fixes and the CR-092 draft, then do the Word round" and "do the two-case Word round"):
+the join measured in 29 cases. Phase 1 (the join) not started. Proposed the same day.
 
 Owner: Jason Harrop. Drafted with Claude Fable 5.2.
 
@@ -94,6 +98,69 @@ next paragraph to run into, so it stays (T2, T3, T4); and T5's hidden first para
 9. **What a TOC and a PAGEREF see** for a run-in heading: Word's TOC lists the heading's part only. docx4j's TOC
    generation reads paragraphs, so it should be unaffected by an export-side join; to confirm.
 
+### 2.1 Phase 0: the Word round hidepara2 (28 November 2026)
+
+Word 16.0.20326.20318 on the bridge; six purpose-built files (`BuildJoin.java`, `createPackage`), each case between
+"before" and "after" lines; all opened silently. Results in `bridge/portfolio/j01-join-props/` to `j06-specvanish/`,
+read from the PDFs (mutool stext; plain line pitch 25.4 pt). A "hidden mark" is `w:vanish` on the mark, the runs shown.
+The bridge's PDF is the markup view (j05 R0 prints a deleted run).
+
+| Item | Case | Word's PDF |
+|---|---|---|
+| 1 | J1: A (hidden mark), B | joined, "J1 AJ1 B" |
+| 2 | J2: A centred, 1 in indent, 24 pt before, 10 pt; B right, 36 pt after, 20 pt | joined; the line centred within A's indent (centre 333.9 of 144 to 523.3); each run keeps its size; the gap before fits A's 24 pt, the gap after B's 36 pt (inferred) |
+| 4 | J3: A, B (hidden marks), C | one line, "J3 AJ3 BJ3 C" |
+| 7 | J4: the mark hidden by its paragraph style, the run shown by `w:vanish w:val="0"`; J5: the mark hidden by a character style on it | both joined |
+| 3 | K1: a, b (hidden mark), c, d | "1.", "2. K1 bK1 c", "4. K1 d": the joined line takes b's label, and c still uses up its number |
+| 3 | K2: b numbered, c not | "2. K2 bK2 c unnumbered", "3. K2 d" |
+| 3 | K3: b not numbered, c numbered | "K3 b unnumberedK3 c" with no label, at the margin; "3. K3 d": c uses up 2 |
+| 3 | K4: c at level 1; K5: c in another list | joined under b's label; K4's d "3."; K5's d "2." in list Y (c used up Y's 1) |
+| — | C1: a numbered, wholly hidden last paragraph in a cell | the line kept, its label "2." drawn, its text not |
+| 5 | E1: A, then a table | no join: A keeps its line (A's space after seemingly not applied: 15.8 pt to the cell's text) |
+| 5 | E3: A, then B beginning with a page break | A ends page 1, B tops page 2 |
+| 5 | E4: A, then B with `w:pageBreakBefore` | no join: A on its page, B on the next |
+| 5 | E5: A's mark carries a continuous section break | joined, "E5 A section breakE5 B" |
+| 5 | E6: A in a block content control, B outside | joined |
+| 5 | j04: a header's A (hidden mark), B | joined, "H aH b" |
+| 5 | j04: a footnote's A (hidden mark), B | joined, "1 F1 aF1 b" |
+| 5 | j04: a footnote's wholly hidden last paragraph | no line (unlike a cell's last) |
+| 5 | j04: the body's last paragraph, a hidden mark, before the `w:sectPr` | drawn on its own line: nothing to join |
+| 8 | R1: an inserted, hidden mark; R3: a deleted, hidden mark | joined |
+| 8 | R2: a deleted mark, not hidden | two lines (in the markup view) |
+| 6 | S1: a Heading 1 whose mark has `w:vanish` and `w:specVanish`; S2: `w:vanish` only | both joined, heading 13.92 pt and body 11.04 pt on one line |
+| 6 | S3: `w:specVanish` alone | no join |
+
+**The rule, from every row:** a paragraph whose mark is hidden (by any route: its own `w:rPr`, its paragraph style,
+a character style on the mark) doesn't end there: its runs and the next paragraph's are set as one paragraph, which
+takes the first paragraph's properties for its line (alignment, indent, the space before; the second's space after)
+and the first's label; the second paragraph still uses up its number in its own list. It does so across a continuous
+section break, out of a content control, in a header and a footnote, and in a chain. It doesn't when the next block
+is a table or begins a new page by `w:pageBreakBefore`, nor at a story's end. `w:specVanish` adds nothing visible:
+`w:vanish` makes the join.
+
+**The wholly hidden paragraph is not simply the join with nothing to show (D3).** The label differs: where the first
+paragraph has text, the joined line takes the first's label (K1, "2. K1 bK1 c"); where it is wholly hidden, the next
+paragraph's own label is drawn (hidepara1 L2, "3. L2 c", not "2."). One reading covers both, the label of the first
+joined paragraph with something to show (K1's b; K3's b, unnumbered, so none; L2's c), but the properties a wholly
+hidden first paragraph would carry (its spacing, indent, alignment, where they differ from the next's) are not
+measured in hidepara2: J2's first paragraph had text. The story ends differ too: a cell's wholly hidden last paragraph
+keeps its line, a footnote's leaves none.
+
+**hidepara3 measured it (Jason: "do the two-case Word round"; `h03-hidden-props.docx`, `BuildHiddenProps.java`):** a
+wholly hidden paragraph passes nothing to the next. W1: A wholly hidden (24 pt before, 1 in indent, centred), then B
+(36 pt after, right-aligned, 20 pt): B is right-aligned at the margin, its own, with none of A's indent or centring;
+the gap before fits B's taller line and no 24 pt; the gap after is B's 36 pt. W2: a list a, b (wholly hidden, its own
+1.5 in indent, centred, 24 pt before), c, d: "3. W2 c" at the list's own indent, left, one plain pitch after a; d is
+"4.". docx4j at cc42b9997 draws every line where Word does (baselines within 0.2 pt). So the two rules are two: a
+hidden mark joins, and the joined line takes the first paragraph's properties and label; a wholly hidden paragraph
+leaves no trace but its number. D3 is settled as (a), by measurement.
+
+**docx4j today** (at cc42b9997): no join anywhere, two lines in every joined case above; the cases without a join
+already match Word (C1's label on its kept line, the footnote's hidden last paragraph, the body's last).
+
+**A Word defect, not a rule:** j04's footnote 3, after footnote 2's wholly hidden last paragraph, is drawn twice in
+Word's PDF ("3 F3 one" at y 721.3 and 746.7); Word's save holds it once. Offered to Jason for the Word defects register.
+
 ## 3. Proposal
 
 ### 3.1 Where the join is made
@@ -147,6 +214,8 @@ for the WD, sent there as a finding, not decided here (D4).
   - (a) Keep today's rule in `createBlock`, and join only paragraphs with something to show. *Recommended* until
     phase 0 says the properties and numbering come out the same either way.
   - (b) Make it the join's degenerate case and remove the rule and its two exceptions.
+  - **Settled by measurement: (a)** (hidepara3, §2.1). The properties and the label come out differently: a wholly
+    hidden paragraph passes nothing to the next and leaves only its number, where a join takes the first's.
 - **D4. The text model.**
   - (a) Out of scope: the finding goes to the portfolio's WD, and docx4j's text model follows what it rules.
     *Recommended.*
@@ -154,6 +223,8 @@ for the WD, sent there as a finding, not decided here (D4).
 - **D5. `w:specVanish`.**
   - (a) In scope, measured in phase 0 with a style separator Word made. *Recommended:* it is the form real
     documents have, and the reason to do this at all.
+  - **Decided (a).** Phase 0 measured a built one (j06 S1: `w:vanish` with `w:specVanish` on a Heading 1's mark), which
+    Word joins as it does a plain hidden mark; a separator made in Word itself remains to check in phase 1.
   - (b) Plain `w:vanish` on the mark only.
 - **D6. A switch.**
   - (a) None beyond `printHiddenText`. *Recommended.*
