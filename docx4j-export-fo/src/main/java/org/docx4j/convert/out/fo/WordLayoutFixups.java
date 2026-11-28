@@ -5531,12 +5531,26 @@ public final class WordLayoutFixups {
 	 * copy, fails with it: measured, one corpus document was rendered with the
 	 * half-page default extents that failure leaves behind, 35 pages for Word's 3.</p>
 	 *
+	 * <p>Since 17.3.8 every other formatting object whose content model is
+	 * {@code marker* (%block;)+} as well: an {@code fo:block-container} (a cell's rotated
+	 * text, {@link TableWriter#interposeBlockContainer}, where {@code w:hideMark} took out the
+	 * cell's only paragraph, a single space; a text box or a frame with nothing to show), an
+	 * {@code fo:list-item-body} or {@code fo:list-item-label}, an {@code fo:footnote-body}, an
+	 * {@code fo:float}.  CR-089 round 2, classes K and L: nine documents of 10,000 lost their
+	 * PDF to "fo:block-container is missing child elements" or the list-item-body's.</p>
+	 *
 	 * @since 17.1.0
 	 */
 	static void blockForEmptyCell(Document doc) {
 		blockForEmptyContainers(doc, "table-cell");
 		blockForEmptyContainers(doc, "flow");
 		blockForEmptyContainers(doc, "static-content");
+		// 17.3.8 (CR-089 K, L)
+		blockForEmptyContainers(doc, "block-container");
+		blockForEmptyContainers(doc, "list-item-label");
+		blockForEmptyContainers(doc, "list-item-body");
+		blockForEmptyContainers(doc, "footnote-body");
+		blockForEmptyContainers(doc, "float");
 	}
 
 	private static void blockForEmptyContainers(Document doc, String localName) {

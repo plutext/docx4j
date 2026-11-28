@@ -18,7 +18,9 @@
  */
 package org.docx4j.wml;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -126,6 +128,63 @@ public final class LenientInteger {
 		return n;
 	}
 
+	/**
+	 * A twips or half-point measure ({@code ST_TwipsMeasure}, {@code ST_SignedTwipsMeasure}, {@code ST_HpsMeasure},
+	 * {@code ST_SignedHpsMeasure}): a universal measure where it is one ({@link #universal}), else {@link #parse}.
+	 * @since 17.3.8
+	 */
+	static BigInteger parseMeasure(String v, boolean halfPoints) {
+		if (v != null && !v.isEmpty() && Character.isLetter(v.charAt(v.length() - 1))) {
+			BigInteger u = universal(v, halfPoints);
+			if (u != null) return u;
+		}
+		return parse(v);
+	}
+
+	/** Twips in one of each unit Word reads (round cr089-j1): mm and cm at Word's 56.7 a millimetre, not 1440/25.4 */
+	private static final java.util.Map<String, BigDecimal> TWIPS_PER = new java.util.HashMap<>();
+	static {
+		TWIPS_PER.put("mm", new BigDecimal("56.7"));
+		TWIPS_PER.put("cm", new BigDecimal("567"));
+		TWIPS_PER.put("in", new BigDecimal("1440"));
+		TWIPS_PER.put("pt", new BigDecimal("20"));
+		TWIPS_PER.put("pc", new BigDecimal("240"));
+		TWIPS_PER.put("pi", new BigDecimal("240"));
+	}
+
+	private static final java.util.regex.Pattern UNIVERSAL
+			= java.util.regex.Pattern.compile("([+-]?)([0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(mm|cm|in|pt|pc|pi)");
+
+	/**
+	 * A universal measure, as Word 365 reads one (CR-089 §8 U8, round cr089-j1, 13 cases): ECMA-376 allows one in the
+	 * twips and half-point measures from its second edition ({@code ST_PositiveUniversalMeasure},
+	 * {@code ST_UniversalMeasure}), a decimal and a unit: {@code mm}, {@code cm}, {@code in}, {@code pt}, {@code pc}
+	 * or {@code pi} (a pica, as {@code pc}).  Word converts a millimetre at 56.7 twips, not 1440/25.4 (210mm is 11907,
+	 * 148mm 8391, 12.7mm 720, 10mm 567), an inch at 1,440, a point at 20, a pica at 240, and truncates; a half-point
+	 * measure is a tenth of that (24pt is 48).  It drops a minus sign: {@code -0.5cm} on {@code w:ind/@w:left} is 283,
+	 * laid out to the right (measured on that attribute alone).  Word's save writes the value so read, as an integer.
+	 * Until 17.3.8 docx4j dropped the attribute, as for any form with letters (CR-065 D3), and a page margin so lost
+	 * failed the conversion (CR-089 round 2, class J: ten documents of 10,000 give their margins as {@code 10mm}).
+	 *
+	 * @return the value, in twips or half-points, or null where the text is not a universal measure
+	 * @since 17.3.8
+	 */
+	static BigInteger universal(String v, boolean halfPoints) {
+		java.util.regex.Matcher m = UNIVERSAL.matcher(v);
+		if (!m.matches()) return null;
+		// The sign, m.group(1), is matched and deliberately not applied.  Word drops the minus sign of a universal
+		// measure: w:ind w:left="-0.5cm" is +283 twips in Word, laid out to the right and saved so (round cr089-j1,
+		// j10; Word defect WD-005 in the portfolio's word_defects.md).  ECMA-376's ST_UniversalMeasure allows a
+		// negative measure, and ST_SignedTwipsMeasure a negative value, so the standard reads it as -283; docx4j reads
+		// it as Word does (Jason 2026-11-29: "follow Word's dropped sign"), so that its output is the document Word
+		// shows.  A negative integer ("-283") keeps its sign, as before: only the universal form loses it.
+		BigDecimal twips = new BigDecimal(m.group(2).startsWith(".") ? "0" + m.group(2) : m.group(2))
+				.multiply(TWIPS_PER.get(m.group(3)));
+		BigInteger n = (halfPoints ? twips.divide(BigDecimal.TEN) : twips).setScale(0, RoundingMode.DOWN).toBigInteger();
+		report(Kind.UNIVERSAL, v, n);
+		return n;
+	}
+
 	/** The written form (the XJC {@code printMethod}): the value as held; null for null. */
 	public static String print(BigInteger v) {
 		return v == null ? null : v.toString();
@@ -205,17 +264,17 @@ public final class LenientInteger {
 	}
 
 	/** {@code ST_SignedTwipsMeasure} (w:ind left and right, w:spacing line, a tab's pos, frame and floating-table positions, cols space...): signed 16-bit. */
-	public static BigInteger parseSignedTwips(String v) { return checked(parse(v), Range.INT16); }
+	public static BigInteger parseSignedTwips(String v) { return checked(parseMeasure(v, false), Range.INT16); }
 	/** The written form of an {@code ST_SignedTwipsMeasure}: as held, an out-of-range value reported. */
 	public static String printSignedTwips(BigInteger v) { return print(checked(v, Range.INT16)); }
 
 	/** {@code ST_SignedHpsMeasure} (w:position): signed 16-bit. */
-	public static BigInteger parseSignedHps(String v) { return checked(parse(v), Range.INT16); }
+	public static BigInteger parseSignedHps(String v) { return checked(parseMeasure(v, true), Range.INT16); }
 	/** The written form of an {@code ST_SignedHpsMeasure}: as held, an out-of-range value reported. */
 	public static String printSignedHps(BigInteger v) { return print(checked(v, Range.INT16)); }
 
 	/** {@code CT_HpsMeasure/@w:val} (w:sz, w:szCs, w:kern; half-points): unsigned 16-bit. */
-	public static BigInteger parseHps(String v) { return checked(parse(v), Range.UINT16); }
+	public static BigInteger parseHps(String v) { return checked(parseMeasure(v, true), Range.UINT16); }
 	/** The written form of a {@code CT_HpsMeasure/@w:val}: as held, an out-of-range value reported. */
 	public static String printHps(BigInteger v) { return print(checked(v, Range.UINT16)); }
 
@@ -234,7 +293,7 @@ public final class LenientInteger {
 	 * frame and floating-table distances, w:defaultTabStop...): 16-bit, signed or unsigned by attribute, so only a
 	 * value outside -32768..65535 is reported, as one Word changes.
 	 */
-	public static BigInteger parseTwips(String v) { return checked(parse(v), Range.TWIPS); }
+	public static BigInteger parseTwips(String v) { return checked(parseMeasure(v, false), Range.TWIPS); }
 	/** The written form of an {@code ST_TwipsMeasure}: as held, a value outside -32768..65535 reported. */
 	public static String printTwips(BigInteger v) { return print(checked(v, Range.TWIPS)); }
 
@@ -252,11 +311,11 @@ public final class LenientInteger {
 
 	// ---- reporting (D6)
 
-	private enum Kind { TRUNCATED, EMPTY, DROPPED }
+	private enum Kind { TRUNCATED, EMPTY, DROPPED, UNIVERSAL }
 
 	/** What one scope (one part's unmarshal or marshal) read leniently (CR-065) or found outside Word's range (CR-066). */
 	public static final class Report {
-		private int truncated, empty, dropped, outOfRange;
+		private int truncated, empty, dropped, outOfRange, universal;
 		private final List<String> samples = new ArrayList<>(4);
 		private final List<String> rangeSamples = new ArrayList<>(4);
 		int depth = 1;
@@ -264,9 +323,11 @@ public final class LenientInteger {
 		public int getTruncated() { return truncated; }
 		public int getEmpty() { return empty; }
 		public int getDropped() { return dropped; }
+		/** Universal measures ({@code 10mm}, {@code 0.5in} ..) read as Word reads them (CR-089 U8). @since 17.3.8 */
+		public int getUniversal() { return universal; }
 		/** Values outside Word's range for their type (CR-066): held as written, reported at WARN. @since 17.3.5 */
 		public int getOutOfRange() { return outOfRange; }
-		public boolean isEmpty() { return truncated == 0 && empty == 0 && dropped == 0 && outOfRange == 0; }
+		public boolean isEmpty() { return truncated == 0 && empty == 0 && dropped == 0 && outOfRange == 0 && universal == 0; }
 
 		/** One line for a log: the counts and up to four of the values, text and reading. */
 		public String summary() {
@@ -274,6 +335,8 @@ public final class LenientInteger {
 			if (truncated > 0) sb.append(truncated).append(" decimal integer attribute value").append(truncated == 1 ? "" : "s").append(" truncated as Word reads them");
 			if (empty > 0) sb.append(sb.length() > 0 ? "; " : "").append(empty).append(" empty read as 0");
 			if (dropped > 0) sb.append(sb.length() > 0 ? "; " : "").append(dropped).append(" of a form Word refuses dropped");
+			if (universal > 0) sb.append(sb.length() > 0 ? "; " : "").append(universal).append(" universal measure").append(universal == 1 ? "" : "s")
+					.append(" (mm, cm, in, pt, pc, pi) read as Word reads them");
 			if (!samples.isEmpty()) sb.append(" (e.g. ").append(String.join(", ", samples)).append(")");
 			if (outOfRange > 0) {
 				sb.append(sb.length() > 0 ? "; " : "").append(CODE).append(": ").append(outOfRange).append(" integer attribute value").append(outOfRange == 1 ? "" : "s")
@@ -316,6 +379,7 @@ public final class LenientInteger {
 		switch (kind) {
 			case TRUNCATED: r.truncated++; break;
 			case EMPTY: r.empty++; break;
+			case UNIVERSAL: r.universal++; break;
 			default: r.dropped++;
 		}
 		if (r.samples.size() < 4) r.samples.add(sample);

@@ -256,6 +256,39 @@ public class PdfNotLostTest {
 		assertPdf(p);
 	}
 
+	/** J (CR-089 round 2): page margins in a universal measure (w:pgMar w:left="10mm" ..), which Word reads (567
+	 *  twips, round cr089-j1) and docx4j read as null, losing the PDF to an NPE in PageDimensions. */
+	@Test
+	public void jPageMarginsInMillimetres() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		para(mdp, "TEXT at a 10mm margin.");
+		org.docx4j.wml.SectPr sectPr = (org.docx4j.wml.SectPr) XmlUtils.unmarshalString("<w:sectPr " + NS + "><w:pgSz w:w=\"11906\" w:h=\"16838\"/>"
+				+ "<w:pgMar w:top=\"10mm\" w:right=\"10mm\" w:bottom=\"10mm\" w:left=\"10mm\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr>",
+				org.docx4j.jaxb.Context.jc, org.docx4j.wml.SectPr.class);
+		mdp.getJaxbElement().getBody().setSectPr(sectPr);
+		assertEquals(java.math.BigInteger.valueOf(567), sectPr.getPgMar().getLeft());
+		assertTrue(text(fo(p)).contains("TEXT at a 10mm margin."));
+		assertPdf(p);
+	}
+
+	/** K (CR-089 round 2): a cell turned on its side (w:textDirection btLr) whose only paragraph is a space, under
+	 *  w:hideMark, which takes that paragraph out (TableWriter.hideMark): its rotated fo:block-container was left empty,
+	 *  which FOP refuses; it is given an empty block, as an empty cell is. */
+	@Test
+	public void kARotatedCellLeftEmptyByHideMark() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		mdp.getContent().add(el("<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/></w:tblPr>"
+				+ "<w:tblGrid><w:gridCol w:w=\"715\"/><w:gridCol w:w=\"3000\"/></w:tblGrid>"
+				+ "<w:tr><w:trPr><w:trHeight w:val=\"315\"/></w:trPr>"
+				+ "<w:tc><w:tcPr><w:tcW w:w=\"715\" w:type=\"dxa\"/><w:textDirection w:val=\"btLr\"/><w:hideMark/></w:tcPr>"
+				+ "<w:p><w:r><w:t xml:space=\"preserve\"> </w:t></w:r></w:p></w:tc>"
+				+ tc("", "BESIDE") + "</w:tr></w:tbl>"));
+		para(mdp, "AFTER the table.");
+		assertPdf(p); // the FO toFO writes is the walk's, before WordLayoutFixups gives the container its block
+	}
+
 	private static final String TXBX_CONTENT = "<w:txbxContent><w:sdt><w:sdtPr><w:id w:val=\"7\"/></w:sdtPr><w:sdtContent>"
 			+ "<w:bookmarkStart w:id=\"3\" w:name=\"InTheBox\"/><w:p><w:r><w:t>IN THE BOX</w:t></w:r></w:p><w:bookmarkEnd w:id=\"3\"/>"
 			+ "</w:sdtContent></w:sdt></w:txbxContent>";

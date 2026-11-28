@@ -24,6 +24,9 @@ Claude Fable 5.2
 Changes in Version 17.3.8
 --------------------------
 
+### Loading
+- A twips or half-point measure written as a universal measure (`10mm`, `0.5in`, `12pt`, `3pc`), which ECMA-376 allows from its 2nd edition, is read as Word reads it (a millimetre at 56.7 twips, truncated; a minus sign dropped); it was dropped, and page margins so written lost the whole PDF. CR-089.
+
 ### PDF and HTML output
 - A paragraph, table, content control or drawing whose conversion fails is now left out and the rest of the document converted, where until now the whole PDF or HTML was lost. New property `docx4j.convert.out.errorHandling` (`best-effort`, the default, or `strict`), and per conversion `FOSettings`/`HTMLSettings.setErrorHandling`: under strict a conversion that leaves anything out throws and writes nothing. If you relied on the exception, set strict. The XSLT route (`FLAG_EXPORT_PREFER_XSL`) is unchanged. `getReport()` on the settings lists what each conversion left out or drew other than as Word does. The unused `docx4j.Convert.Out.Lossy` is retired (`false` reads as strict). CR-089.
 - A paragraph whose mark is hidden text runs on into the next, as Word sets it, so a run-in heading made with Word's style separator is one line with its text, not two (`PP_COMMON_JOIN_AT_HIDDEN_MARKS`, on by default). CR-092.
@@ -33,6 +36,7 @@ Changes in Version 17.3.8
 - A table stating a cell spacing of 0 (`w:tblCellSpacing w:w="0" w:type="dxa"`, as HTML-made tables do) has its table border and each cell's border drawn separately, as Word draws them; they were collapsed into one at each edge. A cell spacing of type auto, nil or pct is no spacing, as in Word.
 
 - A SmartArt diagram whose drawing cache can't be read (missing, or not well-formed) is laid out from its data, as Word does; it was left out. CR-089.
+- A text box, a cell turned on its side or a list item left with nothing to show (a `w:hideMark` cell holding only a space, say) no longer loses the whole PDF. CR-089.
 
 ### PDF output
 - A run stating no underline is no longer underlined by its paragraph style's underline.

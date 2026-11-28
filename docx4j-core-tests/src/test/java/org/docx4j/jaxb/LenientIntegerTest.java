@@ -92,6 +92,48 @@ public class LenientIntegerTest {
 		assertEquals(0, parse("+."));
 	}
 
+	/**
+	 * A universal measure in a twips or half-point measure, as Word 365 reads it (CR-089 §8 U8, round cr089-j1; Word's
+	 * save of each, and its PDF): a millimetre at 56.7 twips, truncated; an inch, a point, a pica (pc or pi) exactly; a
+	 * half-point measure a tenth of the twips; a minus sign dropped.  Until 17.3.8 the attribute was dropped.
+	 */
+	@Test
+	public void aUniversalMeasureIsReadAsWordReadsIt() {
+		assertEquals(BigInteger.valueOf(567), LenientInteger.parseTwips("10mm"));    // j01: Word saves 567
+		assertEquals(BigInteger.valueOf(567), LenientInteger.parseTwips("1cm"));     // j02
+		assertEquals(BigInteger.valueOf(720), LenientInteger.parseTwips("0.5in"));   // j03
+		assertEquals(BigInteger.valueOf(720), LenientInteger.parseTwips("36pt"));    // j04
+		assertEquals(BigInteger.valueOf(720), LenientInteger.parseTwips("3pc"));     // j05
+		assertEquals(BigInteger.valueOf(720), LenientInteger.parseTwips("3pi"));     // j06: pi, a pica
+		assertEquals(BigInteger.valueOf(720), LenientInteger.parseTwips("12.7mm"));  // j07: 720.09
+		assertEquals(BigInteger.valueOf(8391), LenientInteger.parseTwips("148mm"));  // j08: 8391.6 truncated (exact: 8390.55)
+		assertEquals(BigInteger.valueOf(11907), LenientInteger.parseTwips("210mm")); // j08: 56.7 a mm (exact: 11905.51)
+		assertEquals(BigInteger.valueOf(1134), LenientInteger.parseSignedTwips("2cm"));   // j09
+		assertEquals(BigInteger.valueOf(283), LenientInteger.parseSignedTwips("-0.5cm")); // j10: the sign dropped, 283.5 truncated
+		assertEquals(BigInteger.valueOf(48), LenientInteger.parseHps("24pt"));        // j12
+		assertEquals(BigInteger.valueOf(567), LenientInteger.parseSignedTwips("10mm")); // w:pgMar's top and bottom are signed
+		// not a universal measure: dropped as before (CR-065 D3); the integer measures that allow none read none
+		assertNull(LenientInteger.parseTwips("10px"));
+		assertNull(LenientInteger.parseTwips("10 mm"));
+		assertNull(LenientInteger.parseTwips("10MM"));
+		assertNull(LenientInteger.parse("10mm"));
+		assertNull(LenientInteger.parseEighthPoint("4pt"));
+	}
+
+	/** Round 2's class J: a section whose margins are all 10mm, read as 567 twips each */
+	@Test
+	public void pageMarginsInMillimetresAreRead() throws Exception {
+		SectPr sectPr = (SectPr) XmlUtils.unmarshalString("<w:sectPr xmlns:w=\"" + W + "\"><w:pgSz w:w=\"11906\" w:h=\"16838\"/>"
+				+ "<w:pgMar w:top=\"10mm\" w:right=\"10mm\" w:bottom=\"10mm\" w:left=\"10mm\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr>",
+				Context.jc, SectPr.class);
+		assertEquals(BigInteger.valueOf(567), sectPr.getPgMar().getLeft());
+		assertEquals(BigInteger.valueOf(567), sectPr.getPgMar().getRight());
+		assertEquals(BigInteger.valueOf(567), sectPr.getPgMar().getTop());
+		assertEquals(BigInteger.valueOf(567), sectPr.getPgMar().getBottom());
+		String out = XmlUtils.marshaltoString(sectPr, true, false);
+		assertTrue("written as twips, as Word's save writes it: " + out, out.contains("w:left=\"567\""));
+	}
+
 	@Test
 	public void theEmptyStringIsZero() {
 		assertEquals(0, parse(""));                 // A6, H60, H61

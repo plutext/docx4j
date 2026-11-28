@@ -133,6 +133,17 @@ what was fixed. Then, by D1, the output's own guard.
   `FOPictWriterAbstract.getProperties`' index 1). The fork's: **O** (a stack overflow in list-item layout) and **P**
   (two documents FOP's rendering doesn't finish), handed over with their FO. **Gate:** core-tests, export-fo-tests,
   the fidelity corpora unmoved, and round 2's 24 lost and 8 refused documents run again.
+  **J built 2026-11-29**, after round cr089-j1 (U8): Word reads a universal measure, so docx4j does, as Word does
+  (`LenientInteger.universal`); the ten documents convert, complete under strict. **K and L built the same day**:
+  K1's cause read on its document (a cell turned on its side whose only paragraph is a space, under `w:hideMark`,
+  which `TableWriter.hideMark` takes out, leaving the rotated `fo:block-container` empty); `WordLayoutFixups`'
+  `blockForEmptyCell` now gives every formatting object whose content is `(%block;)+` (a block-container, a list
+  item's label or body, a footnote's body, a float) the empty block it gives an empty cell. The nine K and L documents
+  convert. Tests: `LenientIntegerTest` (each unit at Word's values; the margins read), `PdfNotLostTest` (J; K's
+  rotated cell), `WordLayoutFixupsTest` (an empty positioned container, an empty list-item body). Gate: core-tests
+  2,816, export-fo-tests 1,138, none failed; fidelity b576 against b572, 0 movers, events and the 326 probes equal;
+  round 2's 32 problem documents run again under strict: 19 now complete (J's 10, K's 8, L's 1), the 8 refused as
+  before, 5 lost (M, N, O, P's two). Round 2's lost: 24 to 5 (0.05 %).
 
 ## 5. Decisions (owner: Jason; recommendations)
 
@@ -313,7 +324,17 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   `ST_TwipsMeasure`; CR-065 measured that Word 365 refuses a document whose integer attribute holds letters, and
   docx4j drops the attribute (null), which `PageDimensions` doesn't survive. Unmeasured: whether Word opens such a
   document, and if so what it reads `10mm` as (567 twips?), in a margin, the page size, an indent, spacing and a font
-  size. Measure: round cr089-j1.
+  size. Measure: round cr089-j1. **Measured 2026-11-29, round cr089-j1** (13 cases, go 483; read by the portfolio and
+  here, from Word's saves and PDFs): Word opens every one silently and reads each measure, its save writing it as an
+  integer. A millimetre is 56.7 twips, truncated: 10mm and 1cm are 567, 12.7mm 720, 148mm 8391 and 210mm 11907 (the
+  exact 1440/25.4 gives 8390.55 and 11905.51; 56.7 rounded would give 8392). An inch is 1,440, a point 20, a pica
+  (`pc`, and `pi` as `pc`) 240, exactly. A half-point measure is a tenth: 24pt is 48. A minus sign is dropped:
+  `w:ind w:left="-0.5cm"` is 283, laid out to the right (one attribute measured; recorded as Word defect WD-005, and
+  followed on Jason's "follow Word's dropped sign", 2026-11-29). **Followed since:**
+  `LenientInteger.universal`, from `parseTwips`, `parseSignedTwips`, `parseHps` and `parseSignedHps` (the types whose
+  schema allows a universal measure), each read reported with CR-065's per-part counts. Not measured: a negative
+  hanging, first-line or right indent; a negative half-point measure; table widths (`ST_MeasurementOrPercent`);
+  `.5in`, exponents, upper-case units (`10MM` is dropped, as before).
 
 ## 9. Phase 3, as built (29 November 2026)
 

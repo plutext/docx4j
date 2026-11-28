@@ -43,6 +43,23 @@ public class WordLayoutFixupsTest {
 		}
 	}
 
+	/**
+	 * Every formatting object whose content is {@code (%block;)+} is given an empty block where nothing is left in it:
+	 * FOP fails the whole export otherwise.  CR-089 round 2, classes K and L (17.3.8): a text box's or a rotated cell's
+	 * {@code fo:block-container}, a list item's body.
+	 */
+	@Test
+	public void anEmptyBlockOnlyContainerIsGivenABlock() {
+		String out = WordLayoutFixups.apply(flow("<fo:block>before</fo:block>"
+				+ "<fo:block-container absolute-position=\"absolute\" top=\"10pt\" left=\"10pt\" width=\"50pt\" height=\"20pt\"/>"
+				+ "<fo:list-block><fo:list-item><fo:list-item-label end-indent=\"label-end()\"><fo:block>11.</fo:block></fo:list-item-label>"
+				+ "<fo:list-item-body start-indent=\"body-start()\"/></fo:list-item></fo:list-block>"
+				+ "<fo:block>after</fo:block>"), 15);
+		assertFalse(out, out.contains("<fo:block-container absolute-position=\"absolute\" top=\"10pt\" left=\"10pt\" width=\"50pt\" height=\"20pt\"/>"));
+		assertTrue(out, out.matches("(?s).*<fo:block-container[^>]*absolute-position[^>]*><fo:block/></fo:block-container>.*"));
+		assertTrue(out, out.matches("(?s).*<fo:list-item-body[^>]*><fo:block/></fo:list-item-body>.*"));
+	}
+
 	@Test
 	public void pageBreakParagraphMergedIntoNextBlock_mode15() {
 		String in = flow("<fo:block space-before=\"0pt\">one</fo:block>"
