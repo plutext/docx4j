@@ -1290,6 +1290,32 @@ paragraph - and its right border is drawn 1.8pt past the cell's own content edge
 them outside too, for a block whose `start-indent` is inherited, so nothing had to change
 here; what did break the probe was the **cell's** borders (§6.3).
 
+<a id="s3multiline"></a>**A border of several lines is as wide as all of them (17.3.8).** `w:sz` names the width of
+one line, not of the border: Word draws a double border at `w:sz` 6 as two 0.75pt lines with 0.75pt between, 2.25pt in
+all, where docx4j gave the whole border 0.72pt, so every line after it stood 1.5pt high for each such edge (3pt for a
+box), and a cell's text sat 0.75pt left of Word's. Measured on Word round bdrml1 (a shaded paragraph box and a one-cell
+table in each of 25 line styles at `w:sz` 2, 6, 12 and 24). With w = `w:sz`/8, outside in: double w w w; triple five
+w; thinThick/thickThin/thinThickThin SmallGap w with 0.75 lines and gaps (w .75 .75, .75 .75 w, .75 .75 w .75 .75);
+MediumGap the same shapes with w/2 in place of 0.75; LargeGap 1.5 w .75, .75 w 1.5 and .75 w 1.5 w .75 (`w:sz` sets
+the gap); threeDEmboss and threeDEngrave m w m, m = max(0.75, w/2), in light grey, dark grey and black;
+dashDotStroked 3pt whatever its `w:sz`; the dotted and dashed styles, thick, outset and inset a single line of w.
+Word **lays the border out at the exact sum** - across 173 cases the text moves by it to 0.05pt on average and 0.16pt
+at most, which is Word's own rounding of a baseline; triple at `w:sz` 24 is laid out at 15.0pt and inked at 14.40 -
+and **inks each line and gap on its 1/300 inch grid**, a part narrower than one cell taking one. The same widths hold
+on a paragraph and on a table's borders, and a cell's text starts half the whole width plus the cell margin in.
+`BorderLines` holds the table; the paragraph and table border properties write a style of several lines at its exact
+sum, drawn as the nearest FO and CSS style (double for all of them - two lines and a gap, each a third; dashed for
+dotDash, dotDotDash, dashSmallGap and dashDotStroked; ridge and groove for the 3-D ones), and a single line at its grid
+width as before. On the round's cases, docx4j's mean pitch error against Word fell from 3.5pt to 0.6pt on paragraphs
+and from 3.2 to 0.5pt on tables, and from 4.5 to 0.4pt on its inside borders and cell borders over a table's (the same
+stacks; a double's lines break at a crossing so its gap stays open). The same round found Word **separating** a
+table's borders whenever `w:tblCellSpacing` is present, even at 0, where docx4j collapses them (2.3 and 3.2pt short on
+two-row tables; not yet followed). Left as they were: wave (3pt, but 3.8 at `w:sz` 12, which no `w:sz` rule explains)
+and doubleWave (5.25pt), which no corpus document uses; a paragraph's `w:between` border, which docx4j does not
+draw; run borders (`w:bdr`), not measured. A single line is laid out at its exact width too (a `w:sz` 24 table is
+0.22pt taller than the grid width makes it), where docx4j keeps the inked width it has written since 17.2.0
+(`UnitsOfMeasurement.eighthsToGridPt`), a difference of 0.02-0.03pt a border at the common `w:sz` 4 and 6.
+
 **Container wrappers.** Adjacent paragraphs sharing a border or shading are wrapped in one
 block by the `Containerization` preprocess, and that wrapper is built from the **first**
 paragraph's properties, its spacing included. Space is combined by "larger of", so the

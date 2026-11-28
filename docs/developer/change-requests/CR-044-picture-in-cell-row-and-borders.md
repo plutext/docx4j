@@ -357,6 +357,10 @@ and 211 dpi the top and bottom borders show in both, the right one at 211 dpi, f
   lines and a 0.48pt gap, 1.44pt in all; docx4j writes the FO border as 0.48pt, which FOP draws as a 0.48pt double.
   In mode 15 the cell text is then 0.6pt left of Word's (as before phase 3), and the rows are 0.96pt short at each
   such horizontal border.  For a CR of its own (every compound border style, horizontal and vertical).
+  Settled in 17.3.8 (Jason: "go ahead with the multi-line border round and fix paragraph and table borders
+  together"): Word round bdrml1 measured all 25 line styles at four widths on paragraphs and tables, and
+  `BorderLines` gives a border of several lines the exact sum of its lines and gaps (word-layout-rules.md, "A border
+  of several lines is as wide as all of them").
 - Floating tables below mode 15 and right-aligned floating tables (§3.2, "Departures"); tables whose border on one
   side differs from row to row (the first row's decides).
 - A cell's measure: docx4j's is 0.024pt short of Word's (the column less the two margins), the margin being written

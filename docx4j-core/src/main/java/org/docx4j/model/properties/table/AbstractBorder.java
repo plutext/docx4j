@@ -20,6 +20,7 @@
 package org.docx4j.model.properties.table;
 
 import org.docx4j.UnitsOfMeasurement;
+import org.docx4j.model.properties.BorderLines;
 import org.docx4j.wml.CTBorder;
 import org.docx4j.wml.STBorder;
 import org.docx4j.wml.TcPrInner;
@@ -72,32 +73,13 @@ public abstract class AbstractBorder extends AbstractTableProperty {
 		
 		String val = "";
 		if (border.getVal()!=null) {
-			STBorder stBorder = border.getVal();
-			
-			log.debug("border: " + stBorder);
-			
-			if (stBorder.equals(STBorder.NIL)
-					|| stBorder == STBorder.NONE) {
-				val = composeCss(CSS_NAME__STYLE, "none");
-			} else if (stBorder==STBorder.SINGLE) {
-				// can use == or .equals
-				val = composeCss(CSS_NAME__STYLE, "solid");				
-			} else if (stBorder == STBorder.DOUBLE
-					|| stBorder == STBorder.DOTTED
-					|| stBorder == STBorder.DASHED
-					|| stBorder == STBorder.OUTSET
-					|| stBorder == STBorder.INSET) {
-				val = composeCss(CSS_NAME__STYLE, stBorder.value() );				
-			} else {
-				// fallback
-				log.warn("Falling back to solid");
-				val = composeCss(CSS_NAME__STYLE, "solid");
-			}
+			val = composeCss(CSS_NAME__STYLE, style(border.getVal()));
 		} 
 
 		String sz = "";
 		if (border.getSz()!=null) {
-			float mm = eighthsToMM(border.getSz().intValue()); // eights of a point
+			// a border of several lines is as wide as all of them (BorderLines, 17.3.8)
+			float mm = (float) (BorderLines.widthPt(border.getVal(), border.getSz().intValue()) / 72 / 0.0394);
 			if (mm<0.262) {
 				// At 96dpi, that's 1 pixel. Anything less WebKit won't display
 				sz = composeCss(CSS_NAME__WIDTH, "1px" );
@@ -134,33 +116,14 @@ public abstract class AbstractBorder extends AbstractTableProperty {
 		if (border==null) return;
 		
 		if (border.getVal()!=null) {
-			STBorder stBorder = border.getVal();
-			
-			log.debug("border: " + stBorder);
-			
-			if (stBorder.equals(STBorder.NIL)
-					|| stBorder == STBorder.NONE) {
-				foElement.setAttribute(CSS_NAME__STYLE, "none");
-			} else if (stBorder==STBorder.SINGLE) {
-				// can use == or .equals
-				foElement.setAttribute(CSS_NAME__STYLE, "solid");				
-			} else if (stBorder == STBorder.DOUBLE
-					|| stBorder == STBorder.DOTTED
-					|| stBorder == STBorder.DASHED
-					|| stBorder == STBorder.OUTSET
-					|| stBorder == STBorder.INSET) {
-				foElement.setAttribute(CSS_NAME__STYLE, stBorder.value() );				
-			} else {
-				// fallback
-				log.warn("Falling back to solid");
-				foElement.setAttribute(CSS_NAME__STYLE, "solid");
-			}
+			foElement.setAttribute(CSS_NAME__STYLE, style(border.getVal()));
 		} 
 
 		if (border.getSz()!=null) {
-			// the eighths of a point Word names, laid on its own 1/300 inch grid
+			// the eighths of a point Word names, a single line laid on its own 1/300 inch grid; a border of
+			// several lines as wide as all of them (BorderLines, 17.3.8)
 			foElement.setAttribute(CSS_NAME__WIDTH, UnitsOfMeasurement.format2DP.format(
-					UnitsOfMeasurement.eighthsToGridPt(border.getSz().intValue())) + "pt" );
+					BorderLines.foWidthPt(border.getVal(), border.getSz().intValue())) + "pt" );
 		} 
 
 		String themed = themedColour(border);
@@ -170,6 +133,17 @@ public abstract class AbstractBorder extends AbstractTableProperty {
 			foElement.setAttribute(CSS_NAME__COLOR, borderColour(border.getColor()));
 		}
 		
+	}
+
+	/** The FO and CSS border-style drawing this line style most nearly ({@link BorderLines#style}), solid where
+	 *  neither has one. */
+	static String style(STBorder stBorder) {
+		String style = BorderLines.style(stBorder);
+		if (style == null) {
+			log.warn("Falling back to solid for border " + stBorder);
+			style = "solid";
+		}
+		return style;
 	}
 
 	public abstract void set(TcPrInner tcPr);

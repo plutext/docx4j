@@ -26,6 +26,7 @@ Changes in Version 17.3.8
 
 ### PDF and HTML output
 - A paragraph whose mark is hidden text runs on into the next, as Word sets it, so a run-in heading made with Word's style separator is one line with its text, not two (`PP_COMMON_JOIN_AT_HIDDEN_MARKS`, on by default). CR-092.
+- A paragraph or table border of several lines (double, triple, thin-thick, 3-D) is as wide as all its lines and gaps, as Word lays it out; it was given the width of one line. Each style is drawn as the nearest PDF and CSS style (double, dashed, ridge, groove) rather than solid.
 
 ### PDF output
 - A run stating no underline is no longer underlined by its paragraph style's underline.

@@ -331,12 +331,13 @@ public class TableWriter extends AbstractTableWriter {
 		if (tblPr == null || tblPr.getTblCellSpacing() == null || tblPr.getTblCellSpacing().getW() == null) return 0;
 		int spacing = tblPr.getTblCellSpacing().getW().intValue();
 		if (spacing <= 0) return 0;
-		int border = 0; // the table's left border in twips (w:sz is in eighths of a point)
+		int border = 0; // the table's left border in twips: all its lines, as Word lays them out (BorderLines, 17.3.8)
 		org.docx4j.wml.TblBorders b = tblPr.getTblBorders();
 		if (b != null && b.getLeft() != null && b.getLeft().getSz() != null
 				&& b.getLeft().getVal() != null && b.getLeft().getVal() != org.docx4j.wml.STBorder.NONE
 				&& b.getLeft().getVal() != org.docx4j.wml.STBorder.NIL) {
-			border = (int) Math.round(b.getLeft().getSz().intValue() * 2.5);
+			border = (int) Math.round(org.docx4j.model.properties.BorderLines.widthPt(
+					b.getLeft().getVal(), b.getLeft().getSz().intValue()) * 20);
 		}
 		return mode < 15 ? spacing + border : spacing + border / 2;
 	}
