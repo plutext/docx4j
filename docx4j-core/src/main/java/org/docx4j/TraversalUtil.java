@@ -239,13 +239,24 @@ public class TraversalUtil {
 						}
 					}										
 					
-					this.apply(o2);
-
-					if (this.shouldTraverse(o2)) {
-						walkJAXBElements(o2);
-					}
+					step(o2);
 
 				}
+			}
+		}
+
+		/**
+		 * The walk's step for one child (unwrapped from its JAXBElement): {@link #apply} it, then walk its children
+		 * where {@link #shouldTraverse} says to.  A callback that wants each child's step whole (to undo what it
+		 * wrote for a child that failed, say) overrides this and calls it.
+		 *
+		 * @since 17.3.8 (CR-089 D1: the PDF and HTML exporters' guard)
+		 */
+		protected void step(Object o) {
+			this.apply(o);
+
+			if (this.shouldTraverse(o)) {
+				walkJAXBElements(o);
 			}
 		}
 

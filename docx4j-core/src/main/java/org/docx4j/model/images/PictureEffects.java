@@ -497,8 +497,10 @@ final class PictureEffects {
 		}
 	}
 
-	/** Logs a code once (CR-080 D9's event line), with the first detail seen */
+	/** Logs a code once (CR-080 D9's event line), with the first detail seen; reports it to the conversion each time
+	 *  (CR-089 D1d) */
 	static void report(String code, String detail) {
+		org.docx4j.convert.out.ConversionReport.report(code, detail);
 		if (REPORTED.add(code)) log.warn(code + (detail.isEmpty() ? "" : ": " + detail) + " (a picture's effects aren't all drawn; further ones not logged)");
 	}
 

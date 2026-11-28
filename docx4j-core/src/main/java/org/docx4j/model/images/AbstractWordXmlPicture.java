@@ -418,7 +418,7 @@ public abstract class AbstractWordXmlPicture {
 			// a part whose data can't be read (no entry in the package for it): no picture, its frame left empty
 			// (Word draws an empty frame with a cross); until 17.3.7 an NPE that lost the whole document (CR-089,
 			// class D)
-			log.warn(PICTURE_MISSING + ": " + rel.getTarget() + " (the picture's part holds no data; its frame is empty)");
+			org.docx4j.convert.out.ConversionReport.warn(log, PICTURE_MISSING, "" + rel.getTarget() + " (the picture's part holds no data; its frame is empty)");
 			ignoreImage = true;
 		}
 		if (!ignoreImage) {

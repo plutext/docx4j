@@ -95,6 +95,49 @@ public abstract class AbstractConversionSettings { //implements ConversionFeatur
 		return TextView.MARKUP;
 	}
 
+	/** This conversion's own handling; null: the JVM's (CR-089 D1a).  A field, not a setting: settings are XSLT parameters. */
+	private ErrorHandling errorHandling = null;
+
+	/** The report of the last conversion run with these settings (CR-089 D1d) */
+	private ConversionReport report = null;
+
+	/**
+	 * What this conversion does where docx4j leaves something out: {@link ErrorHandling#BEST_EFFORT}, the output
+	 * without it, or {@link ErrorHandling#STRICT}, no output.  Null (the default): the property
+	 * {@value ErrorHandling#PROPERTY}'s, which is best-effort unless set.  Set it here, not in the properties, where one
+	 * JVM converts documents of both kinds: the property is the JVM's, and changing it between conversions races.
+	 *
+	 * <p>It applies to the visitor route, which {@code Docx4J.toFO} and {@code toHTML} take by default.  On the XSLT
+	 * route ({@code Docx4J.FLAG_EXPORT_PREFER_XSL}) the output is as before 17.3.8, under either value: no element
+	 * is left out in place of a failure, and strict refuses nothing.</p>
+	 *
+	 * @since 17.3.8 (CR-089 D1a)
+	 */
+	public void setErrorHandling(ErrorHandling errorHandling) {
+		this.errorHandling = errorHandling;
+	}
+
+	/** This conversion's handling: its own ({@link #setErrorHandling}), else the JVM's.  @since 17.3.8 */
+	public ErrorHandling getErrorHandling() {
+		return errorHandling != null ? errorHandling : ErrorHandling.fromProperties();
+	}
+
+	/**
+	 * What the last conversion run with these settings left out of its output, or drew other than as Word draws it,
+	 * so far as docx4j knows; null before one has run.  Each conversion starts a new report.
+	 *
+	 * @since 17.3.8 (CR-089 D1d)
+	 */
+	public ConversionReport getReport() {
+		return report;
+	}
+
+	/** For the exporter: a new report for the conversion starting with these settings.  @since 17.3.8 */
+	public ConversionReport startReport() {
+		report = new ConversionReport(getErrorHandling());
+		return report;
+	}
+
 	public void setImageDirPath(String imageDirPath) {
 		settings.put(IMAGE_DIR_PATH, imageDirPath);
 	}

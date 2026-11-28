@@ -30,6 +30,7 @@ import org.docx4j.chart.render.api.ShapeRenderer;
 import org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingCanvas.CTWordprocessingCanvas;
 import org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingGroup.CTWordprocessingGroup;
 import org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingShape.CTWordprocessingShape;
+import org.docx4j.convert.out.ConversionReport;
 import org.docx4j.convert.out.common.AbstractWmlConversionContext;
 import org.docx4j.model.color.ThemeColors;
 import org.docx4j.model.shapes.ShapeOutlines;
@@ -81,12 +82,12 @@ final class FOShapes {
 			ShapeRenderer.Drawn drawn = ShapeRenderer.draw(wsp.getSpPr(), wsp.getStyle(), theme, cx, cy, relId -> picture(host, relId), hasText(wsp),
 					wsp.getBodyPr() != null && wsp.getBodyPr().getFlatTx() != null);
 			for (String code : drawn.getProblems()) {
-				log.warn(code + ": a DrawingML shape" + (drawn.getOutlines().getDetail() == null ? "" : ", " + drawn.getOutlines().getDetail())
+				ConversionReport.warn(log, code, "a DrawingML shape" + (drawn.getOutlines().getDetail() == null ? "" : ", " + drawn.getOutlines().getDetail())
 						+ " (CR-080 D9)");
 			}
 			return drawn;
 		} catch (RuntimeException e) {
-			log.warn("render.shape.bad_geometry: a DrawingML shape couldn't be drawn: " + e, e);
+			ConversionReport.warnLeftOut(log, "render.shape.bad_geometry", "a DrawingML shape couldn't be drawn: " + e, e);
 			return null;
 		}
 	}
@@ -106,11 +107,11 @@ final class FOShapes {
 			org.docx4j.chart.render.api.WordArtRenderer.Drawn drawn = org.docx4j.chart.render.api.WordArtRenderer.draw(art,
 					org.docx4j.model.chart.ChartFonts.of(host), theme, cx, cy, relId -> picture(host, relId));
 			if (drawn == null) return null;
-			for (String code : drawn.getProblems()) log.warn(code + ": WordArt (CR-083 D9)");
+			for (String code : drawn.getProblems()) ConversionReport.warn(log, code, "WordArt (CR-083 D9)");
 			return drawn;
 		} catch (RuntimeException | OutOfMemoryError e) {
 			// out of memory too: the drawing is let go and the text box stays text, as a picture's adjustments are (CR-084)
-			log.warn("render.wordart.content: WordArt couldn't be drawn, left as text: " + e, e);
+			ConversionReport.warnLeftOut(log, "render.wordart.content", "WordArt couldn't be drawn, left as text: " + e, e);
 			return null;
 		}
 	}
@@ -208,7 +209,7 @@ final class FOShapes {
 			Document doc = org.docx4j.XmlUtils.neww3cDomDocument();
 			org.w3c.dom.DocumentFragment frag = doc.createDocumentFragment();
 			if (drawn == null) return frag;
-			for (String code : drawn.getProblems()) log.warn(code + ": VML WordArt (CR-083 D9)");
+			for (String code : drawn.getProblems()) ConversionReport.warn(log, code, "VML WordArt (CR-083 D9)");
 			if (drawn.isEmpty()) return frag; // Word draws nothing: no text path
 			if (FOTextBoxes.isEnabled() && FOTextBoxes.isPositioned(props)) {
 				org.docx4j.model.structure.PageDimensions pd = context.getSections().getCurrentSection().getPageDimensions();
@@ -233,7 +234,7 @@ final class FOShapes {
 			}
 			return frag;
 		} catch (RuntimeException | OutOfMemoryError e) {
-			log.warn("render.wordart.content: VML WordArt couldn't be drawn: " + e, e);
+			ConversionReport.warnLeftOut(log, "render.wordart.content", "VML WordArt couldn't be drawn: " + e, e);
 			return null;
 		}
 	}
@@ -281,7 +282,7 @@ final class FOShapes {
 			String kind = r.getElement().getClass().getSimpleName();
 			org.docx4j.vml.CTShapetype st = r.getShapetype();
 			if (st != null && st.getSpt() != null && Math.round(st.getSpt()) == 201) {
-				log.warn(org.docx4j.model.shapes.VmlPaint.NOT_DRAWN + ": a VML host control (o:spt 201) with no picture (CR-086 D10)");
+				ConversionReport.warn(log, org.docx4j.model.shapes.VmlPaint.NOT_DRAWN, "a VML host control (o:spt 201) with no picture (CR-086 D10)");
 				return frag;
 			}
 			java.util.Map<String, String> props = pixels(FOTextBoxes.parseStyle(r.getStyle()));
@@ -292,7 +293,7 @@ final class FOShapes {
 					flip.contains("x"), flip.contains("y"), relId -> picture(host, relId));
 			for (String code : drawn.getProblems()) {
 				String detail = code.equals(drawn.getOutlines().getProblem()) ? drawn.getOutlines().getDetail() : null;
-				log.warn(code + ": a VML shape (" + kind + ")" + (detail == null ? "" : ", " + detail) + " (CR-086 D6)");
+				ConversionReport.warn(log, code, "a VML shape (" + kind + ")" + (detail == null ? "" : ", " + detail) + " (CR-086 D6)");
 			}
 			if (paintsNothing(drawn)) return frag; // Word draws nothing
 			if (FOTextBoxes.isEnabled() && FOTextBoxes.isPositioned(props)) {
@@ -331,7 +332,7 @@ final class FOShapes {
 			}
 			return frag;
 		} catch (RuntimeException | OutOfMemoryError e) {
-			log.warn("render.shape.bad_geometry: a VML shape couldn't be drawn: " + e, e);
+			ConversionReport.warnLeftOut(log, "render.shape.bad_geometry", "a VML shape couldn't be drawn: " + e, e);
 			return null;
 		}
 	}
@@ -344,7 +345,7 @@ final class FOShapes {
 		try {
 			return org.docx4j.model.shapes.VmlShapes.resolve(e, root(context.getCurrentPart()), context.getVmlShapetypes());
 		} catch (RuntimeException x) {
-			log.warn("render.shape.bad_geometry: a VML shape couldn't be read: " + x, x);
+			ConversionReport.warnLeftOut(log, "render.shape.bad_geometry", "a VML shape couldn't be read: " + x, x);
 			return null;
 		}
 	}
@@ -392,14 +393,14 @@ final class FOShapes {
 					flip.contains("x"), flip.contains("y"), relId -> picture(host, relId));
 			for (String code : drawn.getProblems()) {
 				String detail = code.equals(drawn.getOutlines().getProblem()) ? drawn.getOutlines().getDetail() : null;
-				log.warn(code + ": a VML text box's shape (" + r.getElement().getClass().getSimpleName() + ")"
+				ConversionReport.warn(log, code, "a VML text box's shape (" + r.getElement().getClass().getSimpleName() + ")"
 						+ (detail == null ? "" : ", " + detail) + " (CR-086 D6)");
 			}
 			if (paintsNothing(drawn)) return false;
 			addDrawing(doc, container, drawn, 0, 0);
 			return true;
 		} catch (RuntimeException | OutOfMemoryError e) {
-			log.warn("render.shape.bad_geometry: a VML text box's shape couldn't be drawn: " + e, e);
+			ConversionReport.warn(log, "render.shape.bad_geometry", "a VML text box's shape couldn't be drawn: " + e, e);
 			return false;
 		}
 	}
@@ -428,10 +429,10 @@ final class FOShapes {
 			double w = FOTextBoxes.pts(props.get("width"), 0), h = FOTextBoxes.pts(props.get("height"), 0);
 			if (!(w > 0) || !(h > 0)) return null;
 			ShapeRenderer.Drawn drawn = ShapeRenderer.drawVmlFrame(r, ThemeColors.of(context.getWmlPackage()), w, h);
-			for (String code : drawn.getProblems()) log.warn(code + ": a VML picture's frame (CR-086 D6)");
+			for (String code : drawn.getProblems()) ConversionReport.warn(log, code, "a VML picture's frame (CR-086 D6)");
 			return paintsNothing(drawn) ? null : drawn;
 		} catch (RuntimeException | OutOfMemoryError x) {
-			log.warn("render.shape.bad_geometry: a VML picture's frame couldn't be drawn: " + x, x);
+			ConversionReport.warn(log, "render.shape.bad_geometry", "a VML picture's frame couldn't be drawn: " + x, x);
 			return null;
 		}
 	}
@@ -551,7 +552,7 @@ final class FOShapes {
 			boolean bevel = isTrue(a.getHrstd()) && !isTrue(a.getHrnoshade());
 			// in Word's pixels; a rule of no width one of them (vs17-06)
 			ShapeRenderer.Drawn drawn = ShapeRenderer.drawVmlRule(r, ThemeColors.of(context.getWmlPackage()), w, h, bevel);
-			for (String code : drawn.getProblems()) log.warn(code + ": a VML horizontal rule (CR-086 D6)");
+			for (String code : drawn.getProblems()) ConversionReport.warn(log, code, "a VML horizontal rule (CR-086 D6)");
 			Element block = doc.createElementNS(XSL_FO, "fo:block");
 			String align = a.getHralign() == null ? "left" : a.getHralign().value();
 			block.setAttribute("text-align", "center".equals(align) ? "center" : "right".equals(align) ? "end" : "start");
@@ -571,7 +572,7 @@ final class FOShapes {
 			frag.appendChild(block);
 			return frag;
 		} catch (RuntimeException | OutOfMemoryError x) {
-			log.warn("render.shape.bad_geometry: a VML horizontal rule couldn't be drawn: " + x, x);
+			ConversionReport.warnLeftOut(log, "render.shape.bad_geometry", "a VML horizontal rule couldn't be drawn: " + x, x);
 			return null;
 		}
 	}
@@ -624,7 +625,7 @@ final class FOShapes {
 		org.docx4j.chart.render.api.WordArtRenderer.Drawn drawn = org.docx4j.chart.render.api.WordArtRenderer.drawVml(art, geometry,
 				org.docx4j.model.chart.ChartFonts.of(part), ThemeColors.of(context.getWmlPackage()), w, h,
 				rotation, flipH, flipV, !hf, props.get("mso-position-vertical"));
-		if (drawn != null) for (String code : drawn.getProblems()) log.warn(code + ": VML WordArt (CR-083 D9)");
+		if (drawn != null) for (String code : drawn.getProblems()) ConversionReport.warn(log, code, "VML WordArt (CR-083 D9)");
 		return drawn;
 	}
 
@@ -683,7 +684,7 @@ final class FOShapes {
 			ShapeRenderer.Drawn drawn = ShapeRenderer.drawVmlGroup(group, root, context.getVmlShapetypes(),
 					ThemeColors.of(context.getWmlPackage()), gw, gh, rotation(gp.get("rotation")), flip.contains("x"), flip.contains("y"),
 					relId -> picture(host, relId));
-			for (String code : drawn.getProblems()) log.warn(code + ": a VML group (CR-086 D6)");
+			for (String code : drawn.getProblems()) ConversionReport.warn(log, code, "a VML group (CR-086 D6)");
 			Document doc = org.docx4j.XmlUtils.neww3cDomDocument();
 			org.w3c.dom.DocumentFragment frag = doc.createDocumentFragment();
 			List<org.docx4j.vml.CTTextbox> boxes = new ArrayList<org.docx4j.vml.CTTextbox>();
@@ -802,7 +803,7 @@ final class FOShapes {
 			frag.appendChild(positioned ? container : inLine(doc, container, gw, gh));
 			return new VmlGroupFo(frag, boxes, texts);
 		} catch (RuntimeException | OutOfMemoryError e) {
-			log.warn("render.shape.bad_geometry: a VML group couldn't be drawn: " + e, e);
+			ConversionReport.warnLeftOut(log, "render.shape.bad_geometry", "a VML group couldn't be drawn: " + e, e);
 			return null;
 		}
 	}
@@ -988,12 +989,12 @@ final class FOShapes {
 					: ShapeRenderer.drawLockedCanvas((org.docx4j.dml.CTGvmlGroupShape) group, theme, cx, cy, relId -> picture(host, relId),
 							org.docx4j.model.chart.ChartFonts.of(host).withFontKernTables(), diagrams);
 			for (String code : drawn.getProblems()) {
-				log.warn(code + ": a DrawingML " + (group instanceof CTWordprocessingGroup ? "group" : group instanceof CTWordprocessingCanvas ? "canvas"
+				ConversionReport.warn(log, code, "a DrawingML " + (group instanceof CTWordprocessingGroup ? "group" : group instanceof CTWordprocessingCanvas ? "canvas"
 						: "locked canvas") + " (CR-080 D9)");
 			}
 			return drawn;
 		} catch (RuntimeException e) {
-			log.warn("render.shape.bad_geometry: a DrawingML group or canvas couldn't be drawn: " + e, e);
+			ConversionReport.warnLeftOut(log, "render.shape.bad_geometry", "a DrawingML group or canvas couldn't be drawn: " + e, e);
 			return null;
 		}
 	}

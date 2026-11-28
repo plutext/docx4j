@@ -72,6 +72,7 @@ final class TextEffectCss {
 
 	/** Reports a body run's effect that CSS doesn't carry as Word draws it ({@link WordArtText#BODY_EFFECT}) */
 	static void report(String what) {
+		org.docx4j.convert.out.ConversionReport.report(WordArtText.BODY_EFFECT, what); // each time (CR-089 D1d)
 		if (REPORTED.add(what)) {
 			log.warn(WordArtText.BODY_EFFECT + ": " + what + " (reported once)");
 		} else if (log.isDebugEnabled()) {

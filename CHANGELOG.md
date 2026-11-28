@@ -25,6 +25,7 @@ Changes in Version 17.3.8
 --------------------------
 
 ### PDF and HTML output
+- A paragraph, table, content control or drawing whose conversion fails is now left out and the rest of the document converted, where until now the whole PDF or HTML was lost. New property `docx4j.convert.out.errorHandling` (`best-effort`, the default, or `strict`), and per conversion `FOSettings`/`HTMLSettings.setErrorHandling`: under strict a conversion that leaves anything out throws and writes nothing. If you relied on the exception, set strict. The XSLT route (`FLAG_EXPORT_PREFER_XSL`) is unchanged. `getReport()` on the settings lists what each conversion left out or drew other than as Word does. The unused `docx4j.Convert.Out.Lossy` is retired (`false` reads as strict). CR-089.
 - A paragraph whose mark is hidden text runs on into the next, as Word sets it, so a run-in heading made with Word's style separator is one line with its text, not two (`PP_COMMON_JOIN_AT_HIDDEN_MARKS`, on by default). CR-092.
 - A paragraph or table border of several lines (double, triple, thin-thick, 3-D) is as wide as all its lines and gaps, as Word lays it out; it was given the width of one line. Each style is drawn as the nearest PDF and CSS style (double, dashed, ridge, groove) rather than solid.
 - A paragraph border's `w:between` is drawn between the paragraphs of its box, with its space on both sides, as Word draws it; it was not drawn.

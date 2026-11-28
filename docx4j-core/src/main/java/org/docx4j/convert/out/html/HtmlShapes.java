@@ -30,6 +30,7 @@ import java.util.Map;
 import org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingCanvas.CTWordprocessingCanvas;
 import org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingGroup.CTWordprocessingGroup;
 import org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingShape.CTWordprocessingShape;
+import org.docx4j.convert.out.ConversionReport;
 import org.docx4j.convert.out.common.AbstractWmlConversionContext;
 import org.docx4j.dml.wordprocessingDrawing.Anchor;
 import org.docx4j.dml.wordprocessingDrawing.Inline;
@@ -206,15 +207,15 @@ public final class HtmlShapes {
 		ShapeDrawer drawer = ShapeDrawer.getDrawer();
 		ShapeDrawer.Drawing drawn = null;
 		if (drawer == null) {
-			log.warn("render.smartart.not_drawn: a SmartArt diagram isn't drawn in HTML: no ShapeDrawer (docx4j-chart-render) on the classpath, its extent left empty (CR-082)");
+			ConversionReport.warn(log, "render.smartart.not_drawn", "a SmartArt diagram isn't drawn in HTML: no ShapeDrawer (docx4j-chart-render) on the classpath, its extent left empty (CR-082)");
 		} else {
 			try {
 				// the drawer logs its gaps (render.smartart.*, render.shape.*), as the PDF's
 				drawn = drawer.drawDiagram(ref, ThemeColors.of(context.getWmlPackage()));
 			} catch (UnsupportedOperationException e) {
-				log.warn("render.smartart.not_drawn: a SmartArt diagram isn't drawn in HTML: " + drawer.getClass().getName() + " doesn't draw SmartArt, its extent left empty (CR-082)");
+				ConversionReport.warn(log, "render.smartart.not_drawn", "a SmartArt diagram isn't drawn in HTML: " + drawer.getClass().getName() + " doesn't draw SmartArt, its extent left empty (CR-082)");
 			} catch (RuntimeException e) {
-				log.warn("render.shape.bad_geometry: a SmartArt diagram couldn't be drawn in HTML: " + e, e);
+				ConversionReport.warnLeftOut(log, "render.shape.bad_geometry", "a SmartArt diagram couldn't be drawn in HTML: " + e, e);
 			}
 		}
 		boolean paints = drawn != null && !drawn.isEmpty();
@@ -327,7 +328,7 @@ public final class HtmlShapes {
 			ShapeDrawer.WordArtDrawing d = drawer.drawVmlWordArt(art, geometry, part, ThemeColors.of(context.getWmlPackage()), w, h,
 					rotation, flip.contains("x"), flip.contains("y"), true);
 			if (d == null) return frag;
-			for (String code : d.getProblems()) log.warn(code + ": VML WordArt in HTML (CR-083 D9)");
+			for (String code : d.getProblems()) ConversionReport.warn(log, code, "VML WordArt in HTML (CR-083 D9)");
 			Element box = document.createElement("span");
 			box.setAttribute("class", BOX_CLASS);
 			box.setAttribute("style", "display:inline-block;position:relative;vertical-align:bottom;width:" + pt(w) + ";height:" + pt(h));
@@ -346,7 +347,7 @@ public final class HtmlShapes {
 			frag.appendChild(box);
 			return frag;
 		} catch (RuntimeException | OutOfMemoryError e) {
-			log.warn("render.wordart.content: VML WordArt couldn't be drawn in HTML: " + e, e);
+			ConversionReport.warnLeftOut(log, "render.wordart.content", "VML WordArt couldn't be drawn in HTML: " + e, e);
 			return frag;
 		}
 	}
@@ -433,7 +434,7 @@ public final class HtmlShapes {
 			if (t != null) return vmlTextBox(context, e, t, r, document);
 			return vmlShape(context, r, document);
 		} catch (RuntimeException | OutOfMemoryError x) {
-			log.warn("render.shape.bad_geometry: VML couldn't be drawn in HTML: " + x, x);
+			ConversionReport.warnLeftOut(log, "render.shape.bad_geometry", "VML couldn't be drawn in HTML: " + x, x);
 			return null;
 		}
 	}
@@ -510,7 +511,7 @@ public final class HtmlShapes {
 			if (!(w > 0) || !(h > 0)) return picture;
 			ShapeDrawer.Drawing frame = drawer.drawVmlFrame(r, ThemeColors.of(context.getWmlPackage()), w, h);
 			if (frame == null) return picture;
-			for (String code : frame.getProblems()) log.warn(code + ": a VML picture's frame in HTML (CR-086 D6)");
+			for (String code : frame.getProblems()) ConversionReport.warn(log, code, "a VML picture's frame in HTML (CR-086 D6)");
 			if (paintsNothing(frame)) return picture;
 			Document document = picture.getOwnerDocument();
 			Element box = document.createElement("span");
@@ -534,7 +535,7 @@ public final class HtmlShapes {
 			picture.appendChild(box);
 			return picture;
 		} catch (RuntimeException | OutOfMemoryError x) {
-			log.warn("render.shape.bad_geometry: a VML picture's frame couldn't be drawn in HTML: " + x, x);
+			ConversionReport.warn(log, "render.shape.bad_geometry", "a VML picture's frame couldn't be drawn in HTML: " + x, x);
 			return picture;
 		}
 	}
@@ -545,7 +546,7 @@ public final class HtmlShapes {
 		VmlBox none = new VmlBox(frag, new ArrayList<org.docx4j.vml.CTTextbox>(), new ArrayList<Element>());
 		org.docx4j.vml.CTShapetype st = r.getShapetype();
 		if (st != null && st.getSpt() != null && Math.round(st.getSpt()) == 201) {
-			log.warn(org.docx4j.model.shapes.VmlPaint.NOT_DRAWN + ": a VML host control (o:spt 201) with no picture (CR-086 D10)");
+			ConversionReport.warn(log, org.docx4j.model.shapes.VmlPaint.NOT_DRAWN, "a VML host control (o:spt 201) with no picture (CR-086 D10)");
 			return none;
 		}
 		ShapeDrawer drawer = ShapeDrawer.getDrawer();
@@ -632,7 +633,7 @@ public final class HtmlShapes {
 			ShapeDrawer.Drawing drawn = drawer.drawVmlGroup(group, root, context.getVmlShapetypes(), theme, gw, gh, rotation,
 					flip.contains("x"), flip.contains("y"), relId -> picture(host, relId));
 			if (drawn != null) {
-				for (String code : drawn.getProblems()) log.warn(code + ": a VML group in HTML (CR-086 D6)");
+				for (String code : drawn.getProblems()) ConversionReport.warn(log, code, "a VML group in HTML (CR-086 D6)");
 				if (!paintsNothing(drawn)) {
 					box.appendChild(svg(document, drawn, 0, 0, gw, gh, vmlIdPrefix(context, group)));
 					paints = true;
@@ -694,7 +695,7 @@ public final class HtmlShapes {
 		ShapeDrawer.WordArtDrawing d = drawer.drawVmlWordArt(art, geometry, context.getCurrentPart(), theme, b.width, b.height,
 				m.getRotation(), m.isFlipH(), m.isFlipV(), true);
 		if (d == null) return null;
-		for (String code : d.getProblems()) log.warn(code + ": VML WordArt in a group in HTML (CR-083 D9)");
+		for (String code : d.getProblems()) ConversionReport.warn(log, code, "VML WordArt in a group in HTML (CR-083 D9)");
 		Element at = document.createElement("span");
 		at.setAttribute("style", "position:absolute;left:" + pt(b.x) + ";top:" + pt(b.y) + ";width:" + pt(b.width) + ";height:"
 				+ pt(b.height));
@@ -758,7 +759,7 @@ public final class HtmlShapes {
 		boolean bevel = isTrue(a.getHrstd()) && !isTrue(a.getHrnoshade());
 		ShapeDrawer.Drawing drawn = drawer.drawVmlRule(r, ThemeColors.of(context.getWmlPackage()), col * pct, h, bevel);
 		if (drawn == null) return none;
-		for (String code : drawn.getProblems()) log.warn(code + ": a VML horizontal rule in HTML (CR-086 D6)");
+		for (String code : drawn.getProblems()) ConversionReport.warn(log, code, "a VML horizontal rule in HTML (CR-086 D6)");
 		if (paintsNothing(drawn)) return none;
 		Rectangle2D b = drawn.getBounds();
 		String align = a.getHralign() == null ? "left" : a.getHralign().value();
@@ -785,7 +786,7 @@ public final class HtmlShapes {
 			for (String code : drawn.getProblems()) {
 				ShapeOutlines o = drawn.getOutlines();
 				String detail = o != null && code.equals(o.getProblem()) ? o.getDetail() : null;
-				log.warn(code + ": " + what + " (" + r.getElement().getClass().getSimpleName() + ")" + (detail == null ? "" : ", " + detail)
+				ConversionReport.warn(log, code, "" + what + " (" + r.getElement().getClass().getSimpleName() + ")" + (detail == null ? "" : ", " + detail)
 						+ " in HTML (CR-086 D6)");
 			}
 		}
@@ -900,7 +901,7 @@ public final class HtmlShapes {
 			final Part host = context.getCurrentPart();
 			ShapeDrawer.WordArtDrawing d = drawer.drawWordArt(art, host, theme, cx, cy, relId -> picture(host, relId));
 			if (d == null) return null;
-			for (String code : d.getProblems()) log.warn(code + ": WordArt in HTML (CR-083 D9)");
+			for (String code : d.getProblems()) ConversionReport.warn(log, code, "WordArt in HTML (CR-083 D9)");
 			double w = Math.max(LEAST_EXTENT_PT, d.getWidth()), h = Math.max(LEAST_EXTENT_PT, d.getHeight());
 			Element box = document.createElement("span");
 			box.setAttribute("class", BOX_CLASS);
@@ -924,7 +925,7 @@ public final class HtmlShapes {
 			return new Box(box, shapes, texts);
 		} catch (RuntimeException | OutOfMemoryError e) {
 			// out of memory too: the drawing is let go and the text box stays text, as a picture's adjustments are (CR-084)
-			log.warn("render.wordart.content: WordArt couldn't be drawn in HTML, left as text: " + e, e);
+			ConversionReport.warnLeftOut(log, "render.wordart.content", "WordArt couldn't be drawn in HTML, left as text: " + e, e);
 			return null;
 		}
 	}
@@ -986,11 +987,11 @@ public final class HtmlShapes {
 			final Part host = context.getCurrentPart();
 			ShapeDrawer.Drawing d = drawer.draw(graphic, host, theme, cx, cy, relId -> picture(host, relId));
 			if (d != null) {
-				for (String code : d.getProblems()) log.warn(code + ": a DrawingML shape in HTML (CR-080 D9)");
+				for (String code : d.getProblems()) ConversionReport.warn(log, code, "a DrawingML shape in HTML (CR-080 D9)");
 			}
 			return d;
 		} catch (RuntimeException e) {
-			log.warn("render.shape.bad_geometry: a DrawingML shape couldn't be drawn in HTML: " + e, e);
+			ConversionReport.warnLeftOut(log, "render.shape.bad_geometry", "a DrawingML shape couldn't be drawn in HTML: " + e, e);
 			return null;
 		}
 	}

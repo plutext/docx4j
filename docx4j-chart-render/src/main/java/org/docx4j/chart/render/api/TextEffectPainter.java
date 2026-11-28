@@ -227,6 +227,7 @@ public final class TextEffectPainter implements BiFunction<String, Map<String, O
 	}
 
 	private static void report(String what) {
+		org.docx4j.convert.out.ConversionReport.report(WordArtText.BODY_EFFECT, what); // each time (CR-089 D1d)
 		if (REPORTED.add(what)) {
 			log.warn(WordArtText.BODY_EFFECT + ": " + what + " (reported once)");
 		} else if (log.isDebugEnabled()) {

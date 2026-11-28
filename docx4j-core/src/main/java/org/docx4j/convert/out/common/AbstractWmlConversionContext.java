@@ -436,6 +436,67 @@ public abstract class AbstractWmlConversionContext extends AbstractConversionCon
 		return textBoxDepth > 0;
 	}
 
+	// ------------------------------------------------ the guard's mark (CR-089 D1)
+
+	/** Where the conversion was before an element: what {@link #reset} restores where the element's conversion
+	 *  failed part-way, leaving a table, a text box, a story, a part or a field definition entered and not left. */
+	public static class Mark {
+		private final int textBoxDepth;
+		private final int stories;
+		private final int tableFrames;
+		private final org.docx4j.wml.Tr tr;
+		private final org.docx4j.wml.Tc tc;
+		private final org.docx4j.model.table.CellContext cellContext;
+		private final Part currentPart;
+		private final int enclosingParts;
+		private final PPr currentPPr;
+		private final int complexFieldDefinitionLevel;
+		protected Mark(AbstractWmlConversionContext c) {
+			textBoxDepth = c.textBoxDepth;
+			stories = c.storyStack.size();
+			tableFrames = c.tableFrames.size();
+			TableFrame f = c.tableFrames.peek();
+			tr = f == null ? null : f.tr;
+			tc = f == null ? null : f.tc;
+			cellContext = c.cellContext;
+			currentPart = c.currentPart;
+			enclosingParts = c.enclosingParts.size();
+			currentPPr = c.currentPPr;
+			complexFieldDefinitionLevel = c.complexFieldDefinitionLevel;
+		}
+		protected void restore(AbstractWmlConversionContext c) {
+			c.textBoxDepth = textBoxDepth;
+			while (c.storyStack.size() > stories) c.storyStack.pop();
+			while (c.tableFrames.size() > tableFrames) c.tableFrames.pop();
+			TableFrame f = c.tableFrames.peek();
+			if (f != null) {
+				f.tr = tr;
+				f.tc = tc;
+			}
+			c.cellContext = cellContext;
+			c.currentPart = currentPart;
+			while (c.enclosingParts.size() > enclosingParts) c.enclosingParts.remove(c.enclosingParts.size() - 1);
+			c.currentPPr = currentPPr;
+			c.complexFieldDefinitionLevel = complexFieldDefinitionLevel;
+		}
+	}
+
+	/**
+	 * Where the conversion is now, for the visitor's guard: an element whose conversion fails is written as nothing,
+	 * and the conversion goes on from here ({@link #reset}).  Note numbers issued meanwhile stay issued, so the notes
+	 * after keep their numbers.  An output whose context holds more such state extends {@link Mark}.
+	 *
+	 * @since 17.3.8 (CR-089 D1)
+	 */
+	public Mark mark() {
+		return new Mark(this);
+	}
+
+	/** Back to where {@link #mark} was taken.  @since 17.3.8 */
+	public void reset(Mark mark) {
+		mark.restore(this);
+	}
+
 	public void setCurrentPart(Part currentPart) {
 		this.currentPart = currentPart;
 	}

@@ -28,6 +28,7 @@ import org.docx4j.convert.out.common.writer.AbstractPictWriter;
 import org.docx4j.convert.out.common.writer.AbstractSymbolWriter;
 import org.docx4j.convert.out.common.writer.AbstractTableWriter;
 import org.docx4j.openpackaging.exceptions.Docx4JException;
+import org.docx4j.openpackaging.parts.Part;
 import org.docx4j.openpackaging.parts.relationships.Namespaces;
 import org.docx4j.wml.Br;
 import org.docx4j.wml.ContentAccessor;
@@ -166,6 +167,103 @@ public abstract class AbstractVisitorExporterGenerator<CC extends AbstractWmlCon
 				   currentSpan :
 				   (currentP != null ? currentP : parentNode)
 			   );
+	}
+
+	// ------------------------------------------------ the guard (CR-089 D1)
+
+	/**
+	 * The kind of element the guard converts whole or not at all, named as its report names it; null for any other
+	 * (a run, a field, a row: a failure in one is its paragraph's or table's).  @since 17.3.8
+	 */
+	protected String guardedKind(Object o) {
+		if (o instanceof P) return "a paragraph (w:p)";
+		if (o instanceof org.docx4j.wml.Tbl) return "a table (w:tbl)";
+		if (o instanceof org.docx4j.wml.SdtBlock) return "a content control (w:sdt)";
+		if (o instanceof org.docx4j.wml.Drawing) return "a drawing (w:drawing)";
+		if (o instanceof org.docx4j.wml.Pict) return "a drawing (w:pict)";
+		if (o instanceof org.docx4j.wml.CTObject) return "an embedded object (w:object)";
+		return null;
+	}
+
+	/** Where this generator was before an element, for {@link #step}: its own state, the context's, and the last
+	 *  child of each node the element's output can go in, after which what it wrote is taken out. */
+	private final class Guard {
+		final AbstractWmlConversionContext.Mark context = conversionContext.mark();
+		final Element p = currentP;
+		final Element span = currentSpan;
+		final PPr pPr0 = pPr;
+		final RPr rPr0 = rPr;
+		final RPr effectiveRPr0 = effectiveRPr;
+		final Object anchorOrInline0 = anchorOrInline;
+		final int trs = tr.size();
+		final int tcs = tc.size();
+		final Node[] nodes = { parentNode, tc.peek(), currentP, currentSpan };
+		final Node[] lastChildren = new Node[nodes.length];
+		Guard() {
+			for (int i = 0; i < nodes.length; i++) {
+				if (nodes[i] != null) lastChildren[i] = nodes[i].getLastChild();
+			}
+		}
+		void restore() {
+			for (int i = 0; i < nodes.length; i++) {
+				Node n = nodes[i];
+				if (n == null) continue;
+				Node last = lastChildren[i];
+				if (last != null && last.getParentNode() != n) continue; // moved since: leave it
+				for (Node c = last == null ? n.getFirstChild() : last.getNextSibling(); c != null;) {
+					Node next = c.getNextSibling();
+					n.removeChild(c);
+					c = next;
+				}
+			}
+			while (tr.size() > trs) tr.pop();
+			while (tc.size() > tcs) tc.pop();
+			currentP = p;
+			currentSpan = span;
+			pPr = pPr0;
+			rPr = rPr0;
+			effectiveRPr = effectiveRPr0;
+			anchorOrInline = anchorOrInline0;
+			skipHiddenRun = false;
+			conversionContext.reset(context);
+		}
+	}
+
+	/**
+	 * One element of the walk, guarded (CR-089 D1): a paragraph, a table, a content control or a drawing whose
+	 * conversion throws a {@code RuntimeException} is, under {@link org.docx4j.convert.out.ErrorHandling#BEST_EFFORT},
+	 * written as nothing, what it had written taken out, and reported ({@code render.element.failed}, with its kind);
+	 * the conversion goes on.  Under {@link org.docx4j.convert.out.ErrorHandling#STRICT} the conversion stops, as
+	 * before 17.3.8, its exception naming the element.  The innermost such element is the one left out: a paragraph
+	 * in a table's cell, not the table.
+	 *
+	 * @since 17.3.8
+	 */
+	@Override
+	protected void step(Object o) {
+		String kind = guardedKind(o);
+		if (kind == null) {
+			super.step(o);
+			return;
+		}
+		Guard guard = new Guard();
+		try {
+			super.step(o);
+		} catch (org.docx4j.convert.out.OutputIncompleteException e) {
+			throw e; // an element inside this one, under strict
+		} catch (RuntimeException e) {
+			org.docx4j.convert.out.ConversionReport report = conversionContext.getConversionSettings() == null ? null
+					: conversionContext.getConversionSettings().getReport();
+			if (report == null) throw e; // not in an exporter's conversion: as before
+			Part part = conversionContext.getCurrentPart();
+			String detail = kind + (part == null || part.getPartName() == null ? "" : " in " + part.getPartName().getName())
+					+ ": " + e;
+			org.docx4j.convert.out.ConversionReport.Entry entry
+					= report.add(org.docx4j.convert.out.ConversionReport.ELEMENT_FAILED, detail, true, e);
+			if (entry.isFatal()) throw new org.docx4j.convert.out.OutputIncompleteException(entry, e);
+			getLog().warn(org.docx4j.convert.out.ConversionReport.ELEMENT_FAILED + ": " + detail + "; left out", e);
+			guard.restore();
+		}
 	}
 
 	
@@ -322,20 +420,23 @@ public abstract class AbstractVisitorExporterGenerator<CC extends AbstractWmlCon
 			
 		}		
 		
-		super.walkJAXBElements(o);
-		
-		if (o instanceof org.docx4j.wml.Tr) {
-			
-			tr.pop();
-			conversionContext.exitRow();
-			
-		} else if (o instanceof org.docx4j.wml.Tc) {
-			
-			tc.pop();
-			conversionContext.exitCell();
-			
-			parentNode = existingParentNode; // restore
-		}		
+		try {
+			super.walkJAXBElements(o);
+		} finally {
+			// in a finally since 17.3.8: a cell whose paragraph failed (CR-089 D1) leaves the row and table as they were
+			if (o instanceof org.docx4j.wml.Tr) {
+				
+				tr.pop();
+				conversionContext.exitRow();
+				
+			} else if (o instanceof org.docx4j.wml.Tc) {
+				
+				tc.pop();
+				conversionContext.exitCell();
+				
+				parentNode = existingParentNode; // restore
+			}		
+		}
 		
 		
 	}
@@ -835,7 +936,7 @@ public abstract class AbstractVisitorExporterGenerator<CC extends AbstractWmlCon
 	 * @since 17.3.7 (CR-082 phase 1)
 	 */
 	protected DocumentFragment createDiagramBox(CC conversionContext, Object anchorOrInline) {
-		log.warn("render.smartart.not_drawn: a SmartArt diagram isn't drawn in this output (CR-082)");
+		org.docx4j.convert.out.ConversionReport.warn(log, "render.smartart.not_drawn", "a SmartArt diagram isn't drawn in this output (CR-082)");
 		return null;
 	}
 

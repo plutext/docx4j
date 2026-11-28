@@ -22,6 +22,8 @@ package org.docx4j.convert.out.common;
 import java.io.OutputStream;
 
 import org.docx4j.convert.out.AbstractConversionSettings;
+import org.docx4j.convert.out.ConversionReport;
+import org.docx4j.convert.out.OutputIncompleteException;
 import org.docx4j.model.images.ConversionImageHandler;
 import org.docx4j.openpackaging.exceptions.CyclicStylesException;
 import org.docx4j.openpackaging.exceptions.Docx4JException;
@@ -65,6 +67,10 @@ public abstract class AbstractExporter<CS extends AbstractConversionSettings, CC
 		if (conversionSettings.getOpcPackage() instanceof WordprocessingMLPackage) {
 			((WordprocessingMLPackage) conversionSettings.getOpcPackage()).getMainDocumentPart().getReadableContents("exported");
 		}
+
+		// what this conversion leaves out, reported where it happens (CR-089 D1d): the reporting points add to the
+		// report bound to this thread.  @since 17.3.8
+		ConversionReport.Binding reportBinding = conversionSettings.startReport().bind();
 	
 		try {
 			log.debug("Start conversion");
@@ -101,6 +107,9 @@ public abstract class AbstractExporter<CS extends AbstractConversionSettings, CC
 			
 //		} catch (Docx4JException e) {
 //			throw e;
+		} catch (OutputIncompleteException e) {
+			// strict, and something was left out (CR-089 D1): no output, the omission named
+			throw new Docx4JException(e.getMessage(), e);
 		} catch (IllegalArgumentException e) {
 			if (e.getMessage().contains("Only non-null Positions with an index can be checked")) {
 				throw new Docx4JException("Exception exporting package; FOP https://issues.apache.org/bugzilla/show_bug.cgi?id=54094 .. try PP_APACHEFOP_DISABLE_PAGEBREAK_LIST_ITEM",e);				
@@ -110,6 +119,7 @@ public abstract class AbstractExporter<CS extends AbstractConversionSettings, CC
 		} catch (Exception e) {
 			throw new Docx4JException("Exception exporting package", e);
 		} finally {
+			reportBinding.close();
 			cleanupTemporaryImages(conversionSettings, conversionContext);
 		}
 	}

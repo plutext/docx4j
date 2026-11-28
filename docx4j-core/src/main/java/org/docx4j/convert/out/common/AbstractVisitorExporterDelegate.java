@@ -128,6 +128,9 @@ public abstract class AbstractVisitorExporterDelegate<CS extends AbstractConvers
     	
     	appendDocumentFooter(conversionContext, document, documentRoot); 
     	
+    	// strict, and something was left out: no output (CR-089 D1c), none of it written yet.  @since 17.3.8
+    	if (conversionSettings.getReport() != null) conversionSettings.getReport().checkComplete();
+    	
     	writeDocument(conversionContext, document, outputStream);
     	
 		new EventFinished(startEvent).publish();

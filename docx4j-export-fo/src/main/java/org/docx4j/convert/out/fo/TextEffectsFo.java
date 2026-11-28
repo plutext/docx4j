@@ -166,6 +166,7 @@ public final class TextEffectsFo {
 			return;
 		}
 		String what = "a transparent text fill drawn opaque: the renderer doesn't paint text effects";
+		org.docx4j.convert.out.ConversionReport.report(WordArtText.BODY_EFFECT, what); // each time (CR-089 D1d)
 		if (REPORTED.add(what)) {
 			log.warn(WordArtText.BODY_EFFECT + ": " + what + " (reported once)");
 		} else if (log.isDebugEnabled()) {
@@ -233,7 +234,7 @@ public final class TextEffectsFo {
 			el.setAttribute(HINT_TEXT_EFFECT, t.add(new TextEffectPainter.Entry(run, t.theme)));
 			return room(run, rPr);
 		} catch (RuntimeException e) {
-			log.warn(WordArtText.BODY_EFFECT + ": a run's text effects couldn't be read: " + e.getMessage());
+			org.docx4j.convert.out.ConversionReport.warn(log, WordArtText.BODY_EFFECT, "a run's text effects couldn't be read: " + e.getMessage());
 			return null;
 		}
 	}

@@ -24,6 +24,7 @@ import java.io.ByteArrayInputStream;
 import org.docx4j.chart.render.smartart.layout.AllowedLayouts;
 import org.docx4j.chart.render.smartart.layout.SmartArtDrawing;
 import org.docx4j.chart.render.smartart.layout.SmartArtLayout;
+import org.docx4j.convert.out.ConversionReport;
 import org.docx4j.model.chart.ChartFonts;
 import org.docx4j.model.color.ThemeColors;
 import org.docx4j.model.diagram.DiagramRef;
@@ -187,7 +188,7 @@ public final class SmartArt {
 						ShapeRenderer.Drawn drawn = (ShapeRenderer.Drawn) laid;
 						log.info(LAID_OUT + ": a SmartArt diagram with no drawing cache (" + missing + ")" + in
 								+ ", laid out from its layout definition (CR-082 phase 4)");
-						for (String code : drawn.getProblems()) log.warn(code + ": a SmartArt diagram laid out" + in + " (CR-082 D9)");
+						for (String code : drawn.getProblems()) ConversionReport.warn(log, code, "a SmartArt diagram laid out" + in + " (CR-082 D9)");
 						return drawn;
 					}
 					notLaidOut = laid == null ? "nothing drawn" : (String) laid;
@@ -207,14 +208,14 @@ public final class SmartArt {
 				String what = !lists ? "not drawn (a list isn't drawn in a group)"
 						: failed != null ? "its extent left empty, its text not drawn as a list: " + failed
 						: list == null || list.isEmpty() ? "its extent left empty (no text)" : "its text drawn as a list in its extent";
-				String message = NO_ENGINE + ": a SmartArt diagram with no drawing cache (" + missing + ")" + in + ", " + what + "; not laid out: "
+				String detail = "a SmartArt diagram with no drawing cache (" + missing + ")" + in + ", " + what + "; not laid out: "
 						+ notLaidOut + " (CR-082 D1, D9)";
-				if (failed != null) log.warn(message, failed);
-				else log.warn(message);
-				if (list != null) for (String code : list.getProblems()) log.warn(code + ": a SmartArt diagram's list" + in + " (CR-082 D9)");
+				if (failed != null) ConversionReport.warn(log, NO_ENGINE, detail, failed);
+				else ConversionReport.warn(log, NO_ENGINE, detail);
+				if (list != null) for (String code : list.getProblems()) ConversionReport.warn(log, code, "a SmartArt diagram's list" + in + " (CR-082 D9)");
 				return list;
 			}
-			log.warn(BROKEN + ": a SmartArt diagram " + (missing == null ? "whose drawing cache can't be read" : "whose data part isn't there ("
+			ConversionReport.warn(log, BROKEN, "a SmartArt diagram " + (missing == null ? "whose drawing cache can't be read" : "whose data part isn't there ("
 					+ missing + ")") + in + ", its extent left empty (CR-082 D9)");
 			return null;
 		}
@@ -240,7 +241,7 @@ public final class SmartArt {
 					ShapeRenderer.Drawn drawn = (ShapeRenderer.Drawn) laid;
 					log.info(LAID_OUT + ": a SmartArt diagram whose cache is stale (" + stale + ")" + in
 							+ ", laid out from its layout definition, as Word does at open (CR-082 D4)");
-					for (String code : drawn.getProblems()) log.warn(code + ": a SmartArt diagram laid out" + in + " (CR-082 D9)");
+					for (String code : drawn.getProblems()) ConversionReport.warn(log, code, "a SmartArt diagram laid out" + in + " (CR-082 D9)");
 					return drawn;
 				}
 				notLaidOut = laid == null ? "nothing drawn" : (String) laid;
@@ -250,21 +251,21 @@ public final class SmartArt {
 			}
 			String option = org.docx4j.Docx4jProperties.getProperty(CACHE_PROPERTY);
 			if (option != null && IGNORE.equalsIgnoreCase(option.trim())) {
-				log.warn(STALE_CACHE + ": a SmartArt diagram whose cache is stale (" + stale + ")" + in + ", its extent left empty ("
+				ConversionReport.warnLeftOut(log, STALE_CACHE, "a SmartArt diagram whose cache is stale (" + stale + ")" + in + ", its extent left empty ("
 						+ CACHE_PROPERTY + "=" + IGNORE + "); not laid out: " + notLaidOut + " (CR-082 D4)");
 				return NOTHING;
 			}
-			log.warn(STALE_CACHE + ": a SmartArt diagram whose cache is stale (" + stale + ")" + in
+			ConversionReport.warn(log, STALE_CACHE, "a SmartArt diagram whose cache is stale (" + stale + ")" + in
 					+ ", drawn as it is, not as Word draws it; not laid out: " + notLaidOut + " (CR-082 D4, D9)");
 		}
 		try {
 			final Part cache = ref.getDrawingPart();
 			// its text kerned as Word kerns a diagram's, by the face's legacy kern table where it has one (CR-082)
 			ShapeRenderer.Drawn drawn = painter.paint(drawing, ChartFonts.of(host).withFontKernTables(), relId -> picture(cache, relId));
-			if (drawn != null) for (String code : drawn.getProblems()) log.warn(code + ": a SmartArt diagram" + in + " (CR-082 D9)");
+			if (drawn != null) for (String code : drawn.getProblems()) ConversionReport.warn(log, code, "a SmartArt diagram" + in + " (CR-082 D9)");
 			return drawn;
 		} catch (RuntimeException e) {
-			log.warn("render.shape.bad_geometry: a SmartArt diagram couldn't be drawn" + in + ": " + e, e);
+			ConversionReport.warnLeftOut(log, "render.shape.bad_geometry", "a SmartArt diagram couldn't be drawn" + in + ": " + e, e);
 			return null;
 		}
 	}

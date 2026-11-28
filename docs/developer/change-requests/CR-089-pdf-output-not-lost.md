@@ -14,7 +14,10 @@ control in a header's text box) are docx4j's FO. H (letter-spaced Malayalam text
 `WordLineLayoutManager`, and was already in 2.12-docx4j.1. **Phase 1 done 2026-11-27**: A, C, D, E, F and G fixed in
 docx4j (A by Word's header rule, measured on three Word probe rounds, §8 U1 and U1a); E's document then fails in FOP
 (class I).
-H and I are with the fork, for 2.12-docx4j.2.
+H and I are with the fork, for 2.12-docx4j.2. **Phase 3 done 2026-11-29** (Jason: "yes, send U5 and U6, then start
+phase 3", "commit phase 3"; §9): `docx4j.convert.out.errorHandling`, best-effort (the default) or strict, set per
+conversion on its settings; a paragraph, table, content control or drawing that fails left out under best-effort; a
+report per conversion of what was left out; strict refuses it.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -111,7 +114,7 @@ what was fixed. Then, by D1, the output's own guard.
   release"): the two documents went to the fork's session, which reproduces, fixes and records it (Enterprise CR-001
   §6.6) on a branch from `2.12-docx4j.2`; docx4j gates its drop; it ships in 2.12-docx4j.2 with docx4j 17.3.7.
 - **Phase 3, D1** (decided 2026-11-27): the property and its setting per run, the guard, the report per run and
-  `isFatal(code)`, by D1a to D1e.
+  `isFatal(code)`, by D1a to D1e. **Done 2026-11-29** (§9).
 
 ## 5. Decisions (owner: Jason; recommendations)
 
@@ -192,6 +195,14 @@ what was fixed. Then, by D1, the output's own guard.
   nothing else changes) and merged into 2.12-docx4j.2 at b31eca0c6 on Jason's word.
 - The FOP fork's session, after 17.3.7 (Jason: "U5 after 17.3.7"; "U6 after 17.3.7, with U5"): U5, a header taller
   than a page, and U6, a footnote in a repeated header placed on every page (§8; Enterprise CR-001 §6.6 item 83).
+  Sent 2026-11-29 (Jason: "yes, send U5 and U6"), with the five probes and Word's PDFs (u06, u07, f01 to f03);
+  the fork builds each on a branch, records U5 as a new §6.6 item, and docx4j gates the drop. Built the same day:
+  fop/CR-055 (U6, Word mode: a repeated header's footnotes placed once, on the table's first page) and fop/CR-056 (U5:
+  a header taller than the page body laid out once, its rows broken as the body's), drop r104 (2.12-docx4j.3-SNAPSHOT,
+  code 3335ae2f2), §6.6 items 83 and 84. Gated by docx4j: b574 on r104 against b572, 0 movers, events and probes
+  equal; the five probes at Word's rows and notes on every page (f01 to f03 three pages, page 2 to R92, f03's to R90,
+  note 1 on page 1 alone; u06 and u07 four pages, not 41), row tops within 0.6 pt of Word's. Merged into
+  2.12-docx4j.3 at 711b21baa on Jason's word (its release jars equal r104's); unreleased.
 
 ## 8. Unmeasured: rules followed that Word has not been seen to follow
 
@@ -249,3 +260,82 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   Apache FOP does it by design (a repeated header hands its footnotes to `addTableHeaderFootnotes`, drawn on every
   page; a repeated footer's alike, unmeasured in Word), so the change is a Word rule in the fork, not an upstream fix.
   After 17.3.7, with U5 (Jason: "U6 after 17.3.7, with U5").
+
+## 9. Phase 3, as built (29 November 2026)
+
+- **The property and the setting (D1a).** `ErrorHandling` (`org.docx4j.convert.out`): `BEST_EFFORT` and `STRICT`,
+  read from `docx4j.convert.out.errorHandling` (`best-effort` or `strict`, case ignored; a value naming neither is
+  warned of and read as best-effort), else `docx4j.Convert.Out.Lossy=false` as strict, else best-effort.
+  `AbstractConversionSettings.setErrorHandling` sets a conversion's own (a field, not one of the settings, which are
+  XSLT parameters); `getErrorHandling` is that, else the property's. `Lossy` leaves both properties files, the new
+  property in its place with its comment.
+- **The report (D1d).** `ConversionReport`: an entry per code and detail, a repeat counted; each says whether the
+  content was left out (`isLeftOut`) and whether that stops the conversion (`isFatal`), and keeps the exception that
+  left it out. `AbstractExporter.export` starts a report on the settings (`getReport()`, one per conversion: the same
+  settings run twice give two) and binds it to the thread for the conversion, so that the reporting points, in
+  docx4j-core, docx4j-export-fo and docx4j-chart-render alike, add to it without a context passed down. Every
+  `render.*` WARN line now goes through `ConversionReport.warn` (or `warnLeftOut`), which logs the same line on the
+  caller's logger and adds the entry; `PictureEffects.report` and the three text-effect reporters, which log a code
+  once per JVM, add it on every call, so a later document's omissions are in its report though not in the log.
+- **What is left out, and what is drawn approximately (D1c).** The codes that mean content left out wherever they are
+  reported: `render.element.failed`, `render.shape.child_not_drawn`, `render.shape.vml_not_drawn`,
+  `render.smartart.not_drawn`, `render.smartart.no_engine` (a diagram drawn as its text), `render.smartart.broken`,
+  `render.wordart.content` (WordArt left as text), `render.picture.missing`. A reporting point also says "left out"
+  for a code that elsewhere means an approximation: a shape, group, canvas, VML shape, rule or group, or diagram whose
+  drawing threw and so isn't drawn (`render.shape.bad_geometry` at the catch sites in `FOShapes`, `HtmlShapes` and
+  `SmartArt`), and a stale diagram with `cache=ignore` (`render.smartart.stale_cache`, its extent empty). The rest are
+  drawn, not as Word draws them: a shape as its box (`bad_geometry`, `unknown_preset`, `over_limit` from a geometry),
+  a VML fill, line, shadow or extrusion, the `render.effect.*` codes, a picture's colour adjustments drawn as stored
+  (`render.picture.*` but `missing`), WordArt's other codes, vertical text, a stale cache drawn as it is, and a VML
+  picture's frame or a VML text box's shape whose drawing threw (the picture, the text, kept).
+  `render.shape.vml_no_geometry` is reported as drawn (Word draws nothing either). Read so, a picture whose part
+  holds no data and a diagram whose data part is missing are left out, though the package, not docx4j, is at fault:
+  strict refuses them (Jason to confirm).
+- **`isFatal(code)` (D1e).** `ConversionReport.isFatal(code)`: under strict, true for every code; an entry is fatal
+  where it is left out and its code is fatal. An override by code fits there without a change to a reporting point.
+- **The guard (D1b).** `TraversalUtil.CallbackImpl.step(o)`: the walk's step for one child (apply it, walk it), drawn
+  out of the loop unchanged, so that a callback can wrap it. `AbstractVisitorExporterGenerator.step` guards a
+  paragraph, a table, a block-level content control (`w:sdt` holding blocks), a `w:drawing`, a `w:pict` and a
+  `w:object`: before it, a mark of the generator (its current block and inline, the run and paragraph properties, its
+  row and cell stacks, and the last child of each node the element can write into) and of the context
+  (`AbstractWmlConversionContext.mark`: text boxes, stories, tables, the cell context, the current part and the parts
+  entered, the field definition level); if its conversion throws a `RuntimeException`, best-effort takes out what it
+  wrote, restores both marks, logs `render.element.failed` with the element's kind and part and the exception, and goes
+  on. Note numbers issued meanwhile stay issued, so the notes after keep Word's numbers. The innermost guarded element
+  is the one left out: a paragraph in a cell, not its table; a drawing, not its paragraph. The table's row and cell
+  exits are in a `finally` now, so a cell whose paragraph failed leaves its table as it was. FOP takes a cell, or a
+  header, whose only paragraph was left out (`ErrorHandlingTest` makes a PDF of each).
+- **Writers' failures.** `AbstractWriterRegistry.toNode` has always caught any exception from a writer (a table's, a
+  hyperlink's, a field's, a bookmark's, a symbol's, a VML text box's), logged "Cannot convert" at ERROR, and written
+  nothing for the element: a table whose writer threw was lost from the output with no code. It is now reported,
+  `render.element.failed` with the writer's kind, left out, so strict refuses it; the output under best-effort is as
+  before.
+- **Strict.** The guard asks `isFatal`; under strict it throws `OutputIncompleteException` (a
+  `Docx4JRuntimeException` carrying the entry, its cause the element's exception) at once, and an outer guard lets it
+  through. Content left out at a reporting point doesn't throw there (a catch around a drawing would take it); the
+  visitor delegate checks the report when the output is complete and before any of it is written
+  (`ConversionReport.checkComplete`), so strict writes nothing, neither FO nor PDF nor HTML. `AbstractExporter.export`
+  throws a `Docx4JException` with the entry's message (`render.element.failed: a paragraph (w:p) in
+  /word/document.xml: ...`), its cause the `OutputIncompleteException`.
+- **The XSLT route** (`FLAG_EXPORT_PREFER_XSL`) is as before: no guard, no refusal. Its conversion has a report too,
+  which the shared reporting points fill.
+- **Not in the report**, having no stable code: a chart not drawn (`ChartExNotice`), the visitor's catch-all for an
+  element no exporter converts ("Need to handle"), a `w:pict` with neither text box nor picture. The info lines
+  (`render.smartart.laid_out`, `no_node`) aren't reported; nor is `AllowedLayouts`' notice that its list is missing
+  (each diagram reports its own `no_engine`). FOP's failures on the FO after the walk aren't caught (phases 1 and 2).
+- **Tests.** `ErrorHandlingTest` (docx4j-export-fo-tests, 15): a paragraph made to fail by a font mapper that throws
+  for one font once the conversion has started (left out, under best-effort, in the body, in a cell's only paragraph
+  and in a header's, each through FOP to a PDF; under strict, no FO and no PDF, the message naming the paragraph, its
+  cause the mapper's exception); a drawing made to fail by an image handler (the drawing left out, its paragraph kept);
+  a link whose writer fails (left out and reported; strict refuses it); fixture D's missing picture (best-effort
+  reports it, strict refuses it); a VML shadow drawn approximately (strict converts; reported, not left out); the
+  property and a run's own setting; `Lossy=false`; a report per conversion; a code logged once per JVM
+  (`render.picture.hsl`) in each of two conversions' reports; a plain document's empty report.
+  `HtmlErrorHandlingTest` (docx4j-core-tests, 3): HTML writes a paragraph's element before its runs, and the paragraph
+  that failed part-way is taken out whole; a cell's; strict writes no HTML.
+- **Gate.** core-tests 2,814 (0 failed), export-fo-tests 1,134 (0 failed). Fidelity b573 (HEAD d6853faef with phase 3,
+  on 2.12-docx4j.2) against b572 (HEAD): the four corpora's scoreboards and events equal, the 326 probes' identical,
+  but for three real3 documents (144, 311 and 1,000 pages) that timed out at 120 s while the fork's corpus run and two
+  Maven builds loaded the machine (load average 58 to 65); the three alone, on phase 3's classes and on b572's, give
+  identical rows in 27 to 46 s each. 0 movers.
+

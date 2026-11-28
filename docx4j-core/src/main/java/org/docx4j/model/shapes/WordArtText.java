@@ -535,7 +535,7 @@ public final class WordArtText {
 		WordArtText art = new WordArtText(wsp, paragraphs, problems, warped);
 		if (!(warped || wordForm || paths || (scene && art.getWholeScene() != null)) || !any) return null;
 		if (unread != null) {
-			log.warn(CONTENT + ": WordArt holding " + unread + " is left as text (CR-083 D9)");
+			org.docx4j.convert.out.ConversionReport.warn(log, CONTENT, "WordArt holding " + unread + " is left as text (CR-083 D9)");
 			return null;
 		}
 		return art;

@@ -27,6 +27,13 @@ import jakarta.xml.bind.JAXBException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.docx4j.XmlUtils;
+import org.docx4j.convert.out.common.writer.AbstractBookmarkStartWriter;
+import org.docx4j.convert.out.common.writer.AbstractBrWriter;
+import org.docx4j.convert.out.common.writer.AbstractFldSimpleWriter;
+import org.docx4j.convert.out.common.writer.AbstractHyperlinkWriter;
+import org.docx4j.convert.out.common.writer.AbstractPictWriter;
+import org.docx4j.convert.out.common.writer.AbstractSymbolWriter;
+import org.docx4j.convert.out.common.writer.AbstractTableWriter;
 import org.w3c.dom.Document;
 import org.w3c.dom.DocumentFragment;
 import org.w3c.dom.Node;
@@ -146,7 +153,26 @@ public abstract class AbstractWriterRegistry {
 			}
 		} catch (Exception e) {
 			log.error("Cannot convert " + unmarshalledNode, e);
+			// written as nothing, as before 17.3.8: an element left out, now reported (CR-089 D1), which stops a
+			// conversion under strict
+			org.docx4j.openpackaging.parts.Part part = context == null ? null : context.getCurrentPart();
+			org.docx4j.convert.out.ConversionReport.leftOut(org.docx4j.convert.out.ConversionReport.ELEMENT_FAILED,
+					kind(modelID) + (part == null || part.getPartName() == null ? "" : " in " + part.getPartName().getName())
+					+ ": " + e, e);
 		}
 		return ret;
+	}
+
+	/** A writer's element, as {@code render.element.failed} names it */
+	private static String kind(String modelID) {
+		String what = AbstractTableWriter.WRITER_ID.equals(modelID) ? "a table"
+				: AbstractHyperlinkWriter.WRITER_ID.equals(modelID) ? "a hyperlink"
+				: AbstractFldSimpleWriter.WRITER_ID.equals(modelID) ? "a field"
+				: AbstractBookmarkStartWriter.WRITER_ID.equals(modelID) ? "a bookmark"
+				: AbstractSymbolWriter.WRITER_ID.equals(modelID) ? "a symbol"
+				: AbstractPictWriter.WRITER_ID.equals(modelID) ? "a drawing"
+				: AbstractBrWriter.WRITER_ID.equals(modelID) ? "a break"
+				: "an element";
+		return what + " (" + modelID + ")";
 	}
 }
