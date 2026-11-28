@@ -1254,10 +1254,28 @@ paragraph with 6pt before and after: Word's pitch from the previous line to the 
 paragraphs, which is why it measured the border to 0.1pt and never saw this. 64 corpus
 documents hold 843 top- or bottom-bordered paragraphs, one of them 297.
 `WordLayoutFixups.spacingOutsideBorders`: where a wrapper draws a top border the first block
-inside it (through an inner shading wrapper; a numbered paragraph's list-block) loses its
-space-before, where it draws a bottom border the last loses its space-after; the wrapper's
+inside it (an inner shading wrapper and what it holds; a numbered paragraph's list-block) loses
+its space-before, where it draws a bottom border the last loses its space-after; the wrapper's
 copies, kept in step by `syncContainerSpacing`, are drawn. Paragraphs sharing one box keep the
 spacing between them. Property `docx4j.convert.out.fo.wordLayout.spacingOutsideBorders`.
+
+A paragraph with a top or bottom border **and shading** is the borders wrapper, a shading
+wrapper in it and the paragraph in that, all three built from the one paragraph. Until 17.3.8
+the shading wrapper kept its copy of the spacing, inside the border: measured on a Word round
+(j12-join-borders, U8b: 1.5pt top and bottom borders at `w:space` 1, a yellow fill, Normal's
+10pt after), Word's pitch from the bordered line to the plain line after it is 27.9pt (the
+15.4pt line, the border and its space, the 10pt) and its box is tight around the text;
+docx4j's was 37.9, the 10pt a second time as a shaded band above the bottom border. A space
+before was doubled the same way under a top border: a corpus report's headings (a box
+border, shading, 16pt before and 6pt after) stand at y 88.3 at the top of a page in Word's
+PDF with 23.0pt to the next line, and at 117.7 below a line; docx4j's were at 104.2 with 28.9
+and at 172.3. None of the probes above has a top or
+bottom border, shading and spacing on one paragraph. Now every block at that edge inside the
+box loses the space, the shading wrapper included, and `syncContainerSpacing` reads the edge
+paragraphs through the shading wrappers, so a shaded box takes its last paragraph's space-after
+as an unshaded one does. Not measured in Word (docx4j sets them by the rule above): a shaded
+box whose paragraphs state different space-after, such a paragraph in a list, and one at the
+top or foot of a table cell.
 
 **Left and right borders cost no text width.** Word draws a paragraph's left and right
 borders **outside** the text area and `w:space` widens that gap rather than narrowing the

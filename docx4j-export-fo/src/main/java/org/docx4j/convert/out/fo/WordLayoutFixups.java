@@ -5969,25 +5969,38 @@ public final class WordLayoutFixups {
 	 * <p>The wrapper's spacing is therefore made to follow the paragraphs it holds:
 	 * space-before from the first, space-after from the last.</p>
 	 *
+	 * <p>A borders container whose paragraphs are shaded holds shading containers, not
+	 * paragraphs, and was passed over until 17.3.8: it kept its first paragraph's
+	 * space-after where the group's last paragraph states another.  It now follows the
+	 * paragraphs at its edges through the wrappers it holds.</p>
+	 *
 	 * @since 17.1.0
 	 */
 	static void syncContainerSpacing(Document doc) {
 		for (Element wrapper : elements(doc, "block")) {
 			if (wrapper.hasAttribute(HINT_PSTYLE)) continue;
-			List<Element> paras = new ArrayList<>();
-			boolean onlyParagraphs = true;
-			NodeList children = wrapper.getChildNodes();
-			for (int i = 0; i < children.getLength(); i++) {
-				Node n = children.item(i);
-				if (!(n instanceof Element)) continue;
-				Element el = (Element) n;
-				if (isFo(el, "block") && el.hasAttribute(HINT_PSTYLE)) paras.add(el);
-				else { onlyParagraphs = false; break; }
-			}
-			if (!onlyParagraphs || paras.isEmpty()) continue;
-			copySpace(paras.get(0), wrapper, "space-before");
-			copySpace(paras.get(paras.size() - 1), wrapper, "space-after");
+			Element first = edgeParagraph(wrapper, true);
+			if (first == null) continue;
+			copySpace(first, wrapper, "space-before");
+			copySpace(edgeParagraph(wrapper, false), wrapper, "space-after");
 		}
+	}
+
+	/** The first or last paragraph block of a wrapper holding nothing but paragraph blocks and wrappers of
+	 *  that kind; null for any other block (one holding a list, a table or no paragraph). */
+	private static Element edgeParagraph(Element wrapper, boolean first) {
+		Element edge = null;
+		NodeList children = wrapper.getChildNodes();
+		for (int i = 0; i < children.getLength(); i++) {
+			Node n = children.item(i);
+			if (!(n instanceof Element)) continue;
+			Element el = (Element) n;
+			if (!isFo(el, "block")) return null;
+			Element p = el.hasAttribute(HINT_PSTYLE) ? el : edgeParagraph(el, first);
+			if (p == null) return null;
+			if (edge == null || !first) edge = p;
+		}
+		return edge;
 	}
 
 	private static void copySpace(Element from, Element to, String name) {
@@ -6015,12 +6028,20 @@ public final class WordLayoutFixups {
 	 * 0.1pt, has no spacing on its bordered paragraphs and so never saw this.</p>
 	 *
 	 * <p>Where a wrapper draws a top border, the first block inside it (the paragraph's
-	 * block, or a numbered paragraph's list-block, through any inner shading wrapper)
-	 * loses its space-before; where it draws a bottom border, the last loses its
+	 * block, or a numbered paragraph's list-block, and any inner shading wrapper on the way
+	 * to it) loses its space-before; where it draws a bottom border, the last loses its
 	 * space-after.  The wrapper's own copies, kept in step with those paragraphs by
 	 * {@link #syncContainerSpacing}, are the ones drawn.  A run of paragraphs sharing one
 	 * box keeps the spacing between them.  Property
 	 * {@code docx4j.convert.out.fo.wordLayout.spacingOutsideBorders}.</p>
+	 *
+	 * <p>The inner shading wrapper kept its copy until 17.3.8, so a paragraph with a bottom
+	 * border and shading had its space-after below the border and again above it, shaded.
+	 * Measured on a Word round (j12-join-borders, U8b: a 1.5pt top and bottom border at
+	 * {@code w:space} 1, a yellow fill, 10pt after): Word's pitch from the bordered line to
+	 * the plain one after it is 27.9pt, its box tight around the text; docx4j's was 37.9.
+	 * None of the pbdr-space, pbdr-group, border-hanging and shaded-group-keeps probes has a
+	 * paragraph with a top or bottom border, shading and spacing together.</p>
 	 *
 	 * @since 17.2.0
 	 */
@@ -6033,8 +6054,8 @@ public final class WordLayoutFixups {
 			if (!top && !bottom) continue;
 			List<Element> inner = blockLevelChildren(wrapper);
 			if (inner.isEmpty()) continue;
-			if (top) stripSpace(innermost(inner.get(0), true), "space-before");
-			if (bottom) stripSpace(innermost(inner.get(inner.size() - 1), false), "space-after");
+			if (top) stripSpaceAtEdge(inner.get(0), true, "space-before");
+			if (bottom) stripSpaceAtEdge(inner.get(inner.size() - 1), false, "space-after");
 		}
 	}
 
@@ -6058,15 +6079,17 @@ public final class WordLayoutFixups {
 		return out;
 	}
 
-	/** The paragraph block or list-block at this edge, through inner wrapper blocks
-	 *  (a shading container inside a border container). */
-	private static Element innermost(Element el, boolean first) {
+	/** Takes the space off every block at this edge of a bordered wrapper: each inner wrapper block (a shading
+	 *  container inside a border container) and the paragraph block or list-block it comes down to.  An inner
+	 *  wrapper is built from the same paragraph as the outer one and so states the same space, inside the border. */
+	private static void stripSpaceAtEdge(Element el, boolean first, String name) {
 		while (isFo(el, "block") && !el.hasAttribute(HINT_PSTYLE)) {
 			List<Element> inner = blockLevelChildren(el);
 			if (inner.isEmpty()) break;
+			stripSpace(el, name);
 			el = first ? inner.get(0) : inner.get(inner.size() - 1);
 		}
-		return el;
+		stripSpace(el, name);
 	}
 
 	private static void stripSpace(Element el, String name) {

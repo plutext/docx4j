@@ -18,6 +18,8 @@ Jason Harrop
 
 Claude Opus 5.5
 
+Claude Fable 5.2
+
 
 Changes in Version 17.3.8
 --------------------------
@@ -27,6 +29,7 @@ Changes in Version 17.3.8
 
 ### PDF output
 - A run stating no underline is no longer underlined by its paragraph style's underline.
+- A paragraph with a top or bottom border and shading has its space before and after once, outside the border, as Word sets it (they were also drawn inside the box, shaded).
 
 
 Version 17.3.7

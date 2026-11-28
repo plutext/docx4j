@@ -43,6 +43,10 @@ public class BorderedParagraphSpacingTest {
 	}
 
 	private static String convert(String body) throws Exception {
+		return convert(body, Docx4J.FLAG_NONE);
+	}
+
+	private static String convert(String body, int flags) throws Exception {
 		String xml = "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>"
 				+ p("<w:spacing w:after=\"120\"/>", "before") + body + p("", "after")
 				+ "<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/>"
@@ -53,7 +57,7 @@ public class BorderedParagraphSpacingTest {
 		FOSettings settings = new FOSettings(pkg);
 		settings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
-		Docx4J.toFO(settings, baos, Docx4J.FLAG_NONE);
+		Docx4J.toFO(settings, baos, flags);
 		return baos.toString("UTF-8");
 	}
 
@@ -115,6 +119,86 @@ public class BorderedParagraphSpacingTest {
 		assertTrue(first, has(first, "space-after"));
 		assertTrue(last, has(last, "space-before"));
 		assertFalse(last, has(last, "space-after"));
+	}
+
+	private static final String SHD = "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"FFFF00\"/>";
+	private static final int[] ROUTES = { Docx4J.FLAG_NONE, Docx4J.FLAG_EXPORT_PREFER_XSL };
+
+	private static String value(String tag, String attr) {
+		Matcher m = Pattern.compile(" " + attr + "=\"([^\"]*)\"").matcher(tag);
+		return m.find() ? m.group(1) : null;
+	}
+
+	private static boolean zeroOrAbsent(String length) {
+		return length == null || length.matches("0(\\.0+)?[a-z]*");
+	}
+
+	/** A bordered and shaded paragraph is a borders wrapper holding a shading wrapper holding the paragraph, all
+	 *  three built from the one paragraph: only the outer one keeps the spacing.  The shading wrapper kept its copy
+	 *  until 17.3.8, a second space-after inside the box (Word round j12-join-borders, U8b: Word's pitch to the next
+	 *  line 27.9pt, docx4j's 37.9). */
+	@Test
+	public void aBorderedAndShadedParagraphKeepsItsSpacingOnTheOuterWrapperOnly() throws Exception {
+		for (int route : ROUTES) {
+			List<String> run = borderedRun(convert(p("<w:pBdr>" + BDR_TOP + BDR_BOTTOM + "</w:pBdr>" + SHD
+					+ "<w:spacing w:before=\"120\" w:after=\"120\"/>", "bordered and shaded"), route));
+			assertEquals(run.get(0), "6pt", value(run.get(0), "space-before"));
+			assertEquals(run.get(0), "6pt", value(run.get(0), "space-after"));
+			assertTrue("a shading wrapper and the paragraph inside: " + run, run.size() >= 3);
+			for (String inner : run.subList(1, run.size())) {
+				assertFalse(inner, has(inner, "space-before"));
+				assertFalse(inner, has(inner, "space-after"));
+			}
+		}
+	}
+
+	/** The style's space-after too (the measured case: no direct spacing, 10pt after from the document defaults). */
+	@Test
+	public void aBorderedAndShadedParagraphsStyleSpacingIsNotRepeatedInside() throws Exception {
+		for (int route : ROUTES) {
+			List<String> run = borderedRun(convert(p("<w:pBdr>" + BDR_TOP + BDR_BOTTOM + "</w:pBdr>" + SHD, "bordered and shaded"), route));
+			assertFalse(run.get(0), zeroOrAbsent(value(run.get(0), "space-after")));
+			for (String inner : run.subList(1, run.size())) assertFalse(inner, has(inner, "space-after"));
+		}
+	}
+
+	/** With no bottom border nothing separates the copies of the space-after, and they stay (as for an unshaded
+	 *  paragraph, {@link #aTopBorderOnlyLeavesTheSpaceAfterInside}). */
+	@Test
+	public void aTopBorderOnlyLeavesAShadedParagraphsSpaceAfterInside() throws Exception {
+		for (int route : ROUTES) {
+			List<String> run = borderedRun(convert(p("<w:pBdr>" + BDR_TOP + "</w:pBdr>" + SHD
+					+ "<w:spacing w:before=\"120\" w:after=\"120\"/>", "top only, shaded"), route));
+			for (String inner : run.subList(1, run.size())) {
+				assertFalse(inner, has(inner, "space-before"));
+				assertTrue(inner, has(inner, "space-after"));
+			}
+		}
+	}
+
+	/** A group of bordered and shaded paragraphs: the box's space-after is its last paragraph's, as it is for an
+	 *  unshaded group, and the spacing at the seam stays. */
+	@Test
+	public void aBorderedAndShadedGroupTakesItsLastParagraphsSpaceAfter() throws Exception {
+		String pPr = "<w:pBdr>" + BDR_TOP + BDR_BOTTOM + "</w:pBdr>" + SHD;
+		for (int route : ROUTES) {
+			List<String> run = borderedRun(convert(p(pPr + "<w:spacing w:after=\"120\"/>", "first") + p(pPr + "<w:spacing w:after=\"480\"/>", "last"), route));
+			assertEquals(run.get(0), "24pt", value(run.get(0), "space-after"));
+			int seam = 0;
+			for (String inner : run.subList(1, run.size())) {
+				String after = value(inner, "space-after");
+				if (after == null) continue;
+				assertEquals(inner, "6pt", after);
+				seam++;
+			}
+			assertEquals("the first paragraph's space-after, once: " + run, 1, seam);
+
+			run = borderedRun(convert(p(pPr + "<w:spacing w:after=\"0\"/>", "first") + p(pPr + "<w:spacing w:after=\"480\"/>", "last"), route));
+			assertEquals(run.get(0), "24pt", value(run.get(0), "space-after"));
+
+			run = borderedRun(convert(p(pPr + "<w:spacing w:after=\"480\"/>", "first") + p(pPr + "<w:spacing w:after=\"0\"/>", "last"), route));
+			assertTrue(run.get(0), zeroOrAbsent(value(run.get(0), "space-after")));
+		}
 	}
 
 	@Test
