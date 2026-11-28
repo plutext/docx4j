@@ -1273,9 +1273,14 @@ and at 172.3. None of the probes above has a top or
 bottom border, shading and spacing on one paragraph. Now every block at that edge inside the
 box loses the space, the shading wrapper included, and `syncContainerSpacing` reads the edge
 paragraphs through the shading wrappers, so a shaded box takes its last paragraph's space-after
-as an unshaded one does. Not measured in Word (docx4j sets them by the rule above): a shaded
-box whose paragraphs state different space-after, such a paragraph in a list, and one at the
-top or foot of a table cell.
+as an unshaded one does. The shapes first set by that rule were then measured, Word round
+bdrshd1 (k01 to k03, 28 November 2026), and docx4j's lines are at Word's within its 0.24pt grid:
+a shaded box whose paragraphs state different space-after takes the last one's (17.9 and 41.9
+against Word's 18.0 and 42.0); between two paragraphs the larger of after and before, not the
+sum; contextual spacing leaves none between two bordered or shaded paragraphs of a style, one
+box; a numbered one is boxed from its label; in a table cell the last paragraph's space-after
+stays inside the cell, below its border. docx4j's border padding for `w:space` 1 is 1.0pt above
+and below where Word's is 1.20 and 0.96, about 0.2pt a box.
 
 **Left and right borders cost no text width.** Word draws a paragraph's left and right
 borders **outside** the text area and `w:space` widens that gap rather than narrowing the
