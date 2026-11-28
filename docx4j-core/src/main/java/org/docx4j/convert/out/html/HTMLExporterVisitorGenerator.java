@@ -453,7 +453,8 @@ public class HTMLExporterVisitorGenerator extends AbstractVisitorExporterGenerat
 		PPr pPrCopy = (pPrDirect==null ? null : XmlUtils.deepCopy(pPrDirect));
 		DocumentFragment block = (htmlElement
 				? XsltHTMLFunctions.createListItemBlockForPPr(conversionContext, pPrCopy, pStyleVal, childResults)
-				: XsltHTMLFunctions.createBlockForPPr(conversionContext, pPrCopy, pStyleVal, childResults));
+				: XsltHTMLFunctions.createBlockForPPr(conversionContext, pPrCopy, pStyleVal, childResults,
+						org.docx4j.convert.out.common.HiddenText.endsCell(p)));
 		if (block!=null) {
 			(tc.peek()!=null ? tc.peek() : parentNode)
 					.appendChild(document.importNode(block, true));

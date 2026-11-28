@@ -568,11 +568,24 @@ public class XsltHTMLFunctions {
     		NodeIterator pPrNodeIt,
     		String pStyleVal, NodeIterator childResults ) {
 
+    	return createBlockForPPr(context, pPrNodeIt, pStyleVal, childResults, false);
+    }
+
+    /**
+     * @param endsCell whether the paragraph is the last of its table cell, which keeps its
+     *   line though wholly hidden ({@link HiddenText#endsCell})
+     * @since 17.3.7
+     */
+    public static DocumentFragment createBlockForPPr( 
+    		HTMLConversionContext context,
+    		NodeIterator pPrNodeIt,
+    		String pStyleVal, NodeIterator childResults, boolean endsCell ) {
+
     	return createBlock( 
         		 context,
         		 pPrNodeIt,
         		 pStyleVal,  childResults,
-        		  "p" );
+        		  "p", endsCell );
     	
     }
 
@@ -589,7 +602,20 @@ public class XsltHTMLFunctions {
     		PPr pPr,
     		String pStyleVal, Node childResults ) {
 
-    	return createBlock(context, pPr, pStyleVal, childResults, "p");
+    	return createBlock(context, pPr, pStyleVal, childResults, "p", false);
+    }
+
+    /**
+     * @param endsCell whether the paragraph is the last of its table cell, which keeps its
+     *   line though wholly hidden ({@link HiddenText#endsCell})
+     * @since 17.3.7
+     */
+    public static DocumentFragment createBlockForPPr(
+    		HTMLConversionContext context,
+    		PPr pPr,
+    		String pStyleVal, Node childResults, boolean endsCell ) {
+
+    	return createBlock(context, pPr, pStyleVal, childResults, "p", endsCell);
     }
 
     public static DocumentFragment createListItemBlockForPPr( 
@@ -624,6 +650,15 @@ public class XsltHTMLFunctions {
     		String pStyleVal, NodeIterator childResults,
     		String htmlElementName ) {
 
+    	return createBlock(context, pPrNodeIt, pStyleVal, childResults, htmlElementName, false);
+    }
+
+    private static DocumentFragment createBlock( 
+    		HTMLConversionContext context,
+    		NodeIterator pPrNodeIt,
+    		String pStyleVal, NodeIterator childResults,
+    		String htmlElementName, boolean endsCell ) {
+
     	// Note that this is invoked for every paragraph with a pPr node.
 
     	// incoming objects are org.apache.xml.dtm.ref.DTMNodeIterator
@@ -655,7 +690,7 @@ public class XsltHTMLFunctions {
     	}
 
     	return createBlock(context, pPr, pStyleVal,
-    			(childResults==null ? null : childResults.nextNode()), htmlElementName);
+    			(childResults==null ? null : childResults.nextNode()), htmlElementName, endsCell);
     }
 
     /**
@@ -706,6 +741,17 @@ public class XsltHTMLFunctions {
      */
     protected static Element createListLabel(HTMLConversionContext context, Document document,
     		PPr pPr, String pStyleVal, Ind mergedInd) {
+    	NumberingResult triple = numberOf(context, pPr, pStyleVal);
+    	if (triple==null) {
+    		return null;
+    	}
+    	return createListLabel(context, document, pPr, pStyleVal, mergedInd, triple);
+    }
+
+    /** The paragraph's number, counted: each call advances the list's counter, so once a
+     *  paragraph, written or not (a wholly hidden one uses up its number).  Null where
+     *  it has none.  @since 17.3.7 (extracted from createListLabel) */
+    private static NumberingResult numberOf(HTMLConversionContext context, PPr pPr, String pStyleVal) {
     	String numId = "";
     	String levelId = "";
     	if (pPr!=null && pPr.getNumPr()!=null) {
@@ -728,9 +774,11 @@ public class XsltHTMLFunctions {
     		context.getLog().error(e.getMessage(), e);
     		return null;
     	}
-    	if (triple==null) {
-    		return null;
-    	}
+    	return triple;
+    }
+
+    private static Element createListLabel(HTMLConversionContext context, Document document,
+    		PPr pPr, String pStyleVal, Ind mergedInd, NumberingResult triple) {
     	String text;
     	if (triple.getBullet()!=null) {
     		text = triple.getBullet();
@@ -785,6 +833,20 @@ public class XsltHTMLFunctions {
     		String pStyleVal, Node childResults,
     		String htmlElementName ) {
 
+    	return createBlock(context, pPr, pStyleVal, childResults, htmlElementName, false);
+    }
+
+    /**
+     * @param endsCell whether the paragraph is the last of its table cell, which keeps its
+     *   line though wholly hidden ({@link HiddenText#endsCell})
+     * @since 17.3.7
+     */
+    protected static DocumentFragment createBlock(
+    		HTMLConversionContext context,
+    		PPr pPr,
+    		String pStyleVal, Node childResults,
+    		String htmlElementName, boolean endsCell ) {
+
 		StyleTree styleTree;
 		try {
 			styleTree = context.getWmlPackage().getMainDocumentPart().getStyleTree();
@@ -811,8 +873,12 @@ public class XsltHTMLFunctions {
 
     	// A paragraph whose mark is hidden text and whose content came to nothing (its runs
     	// were all hidden, or it had none) leaves no line in Word; until 17.3.7 it was written
-    	// as a p holding a no-break space, a visible line.  As XsltFOFunctions has it.
-    	if (isEmptyContent(childResults) && isHiddenParagraph(context, pPr)) {
+    	// as a p holding a no-break space, a visible line.  As XsltFOFunctions has it: the
+    	// last paragraph of a table cell keeps its line, and a numbered one uses up its number.
+    	if (!endsCell && isEmptyContent(childResults) && isHiddenParagraph(context, pPr)) {
+    		if (LABEL_IN_BLOCK) {
+    			numberOf(context, pPr, pStyleVal);
+    		}
     		return null;
     	}
 

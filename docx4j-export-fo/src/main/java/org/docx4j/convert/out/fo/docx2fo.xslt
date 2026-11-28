@@ -381,8 +381,15 @@
 			select="java:org.docx4j.convert.out.common.XsltCommonFunctions.logInfo($conversionContext, string($childResults))" />
 	 -->		
 
+		<!-- the last paragraph of a table cell, a block-level content control round it or not:
+		     it keeps its line though wholly hidden (HiddenText.endsCell says the same in Java) -->
+		<xsl:variable name="endsCell" select="boolean((parent::w:tc and not(following-sibling::w:p or following-sibling::w:tbl or following-sibling::w:sdt))
+						or (parent::w:sdtContent/parent::w:sdt/parent::w:tc
+							and not(following-sibling::w:p or following-sibling::w:tbl or following-sibling::w:sdt)
+							and not(../../following-sibling::w:p or ../../following-sibling::w:tbl or ../../following-sibling::w:sdt)))" />
+
 	  	<xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.createBlockForPPr( 
-  			$conversionContext, $pPrNode, $pStyleVal, $childResults)" />
+  			$conversionContext, $pPrNode, $pStyleVal, $childResults, $endsCell)" />
 
 		
   </xsl:template>

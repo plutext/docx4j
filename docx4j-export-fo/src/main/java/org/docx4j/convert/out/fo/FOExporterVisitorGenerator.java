@@ -607,7 +607,8 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 		String pStyleVal = (p.getPPr()!=null && p.getPPr().getPStyle()!=null
 				? p.getPPr().getPStyle().getVal() : null);
 		DocumentFragment block = XsltFOFunctions.createBlockForPPr(
-				conversionContext, p.getPPr(), pStyleVal, childResults);
+				conversionContext, p.getPPr(), pStyleVal, childResults,
+				org.docx4j.convert.out.common.HiddenText.endsCell(p));
 		if (block!=null) {
 			// CR-012: the paragraph's id on its outermost block (fo:block, fo:list-block
 			// or the bidi fo:block-container), so that FOP's area tree names, in prod-id,

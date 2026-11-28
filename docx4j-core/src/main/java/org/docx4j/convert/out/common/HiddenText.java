@@ -20,9 +20,16 @@
 package org.docx4j.convert.out.common;
 
 import org.docx4j.Docx4jProperties;
+import org.docx4j.XmlUtils;
 import org.docx4j.model.PropertyResolver;
+import org.docx4j.wml.ContentAccessor;
+import org.docx4j.wml.P;
 import org.docx4j.wml.PPr;
 import org.docx4j.wml.RPr;
+import org.docx4j.wml.SdtBlock;
+import org.docx4j.wml.SdtContentBlock;
+import org.docx4j.wml.Tbl;
+import org.docx4j.wml.Tc;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -88,10 +95,45 @@ public class HiddenText {
 	}
 
 	/**
+	 * Whether this paragraph is the last of its table cell: nothing but markup (a bookmark's
+	 * end, say) follows it there, through a block-level content control round it as well.
+	 * Such a paragraph keeps its line though its runs and its mark are all hidden, so a cell
+	 * keeps at least one line (Word 365, probe hidepara1, 2026-11-28: a cell of one wholly
+	 * hidden paragraph is one line high, and a wholly hidden paragraph after a visible one
+	 * adds a line, where one before it adds none).  The stylesheets say the same of a w:p
+	 * in XPath.
+	 *
+	 * @since 17.3.7
+	 */
+	public static boolean endsCell(P p) {
+		Object child = p;
+		Object parent = p.getParent();
+		while (parent instanceof ContentAccessor) {
+			boolean after = false;
+			for (Object o : ((ContentAccessor) parent).getContent()) {
+				Object block = XmlUtils.unwrap(o);
+				if (block == child) {
+					after = true;
+				} else if (after && (block instanceof P || block instanceof Tbl || block instanceof SdtBlock)) {
+					return false;
+				}
+			}
+			if (!after) return false; // not where its parent pointer says
+			if (parent instanceof Tc) return true;
+			if (!(parent instanceof SdtContentBlock)) return false;
+			child = ((SdtContentBlock) parent).getParent();
+			if (!(child instanceof SdtBlock)) return false;
+			parent = ((SdtBlock) child).getParent();
+		}
+		return false;
+	}
+
+	/**
 	 * Whether a paragraph whose content converted to nothing (every run hidden, or
 	 * no runs at all) is itself to disappear: that is so when its paragraph mark is
 	 * hidden too, since then Word leaves no line behind.  A paragraph with a visible
-	 * mark still occupies a line, even with all of its text hidden.
+	 * mark still occupies a line, even with all of its text hidden; so does the last
+	 * paragraph of a table cell ({@link #endsCell}), which the caller excepts.
 	 *
 	 * @param rPrParagraphMark the <em>effective</em> run properties of the paragraph mark
 	 */

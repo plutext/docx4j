@@ -114,6 +114,90 @@ public class HtmlHiddenTextTest {
 		}
 	}
 
+	private static final String HIDDEN_MARK = "<w:pPr><w:rPr><w:vanish/></w:rPr></w:pPr>";
+	private static final String NUMBERED = "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>";
+
+	private static String html(WordprocessingMLPackage pkg, int flag) throws Exception {
+		HTMLSettings settings = Docx4J.createHTMLSettings();
+		settings.setOpcPackage(pkg);
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		Docx4J.toHTML(settings, out, flag);
+		String html = out.toString("UTF-8");
+		return html.substring(html.indexOf("<body"));
+	}
+
+	/**
+	 * The last paragraph of a table cell keeps its line though wholly hidden, so a cell keeps at least one; a wholly
+	 * hidden paragraph before it leaves none. Word 365, probe hidepara1 (h01-cells, T2 to T5), 2026-11-28.
+	 */
+	private static void aCellsLastParagraphKeepsItsLine(String writer, int flag) throws Exception {
+		String[] cells = {
+			"<w:p><w:r><w:t>C_ONE</w:t></w:r></w:p><w:p>" + HIDDEN_MARK + String.format(HIDDEN_RUN, "C_HIDDEN_LAST") + "</w:p>",
+			"<w:p>" + HIDDEN_MARK + String.format(HIDDEN_RUN, "C_HIDDEN_ONLY") + "</w:p>",
+			"<w:p><w:r><w:t>C_THREE</w:t></w:r></w:p><w:p>" + HIDDEN_MARK + "</w:p>",
+			"<w:p>" + HIDDEN_MARK + String.format(HIDDEN_RUN, "C_HIDDEN_FIRST") + "</w:p><w:p><w:r><w:t>C_FOUR</w:t></w:r></w:p>" };
+		int[] paragraphs = { 2, 1, 2, 1 };
+		StringBuilder tbl = new StringBuilder("<w:tbl " + W + "><w:tblPr><w:tblW w:w=\"4000\" w:type=\"dxa\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"4000\"/></w:tblGrid>");
+		for (String cell : cells) {
+			tbl.append("<w:tr><w:tc><w:tcPr><w:tcW w:w=\"4000\" w:type=\"dxa\"/></w:tcPr>").append(cell).append("</w:tc></w:tr>");
+		}
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		pkg.getMainDocumentPart().getContent().add(XmlUtils.unmarshalString(tbl.append("</w:tbl>").toString()));
+		String body = html(pkg, flag);
+		assertFalse(writer + ": hidden text written: " + body, body.contains("C_HIDDEN"));
+		String[] tds = body.split("<td[ >]");
+		assertEquals(writer + ": " + body, cells.length + 1, tds.length);
+		for (int i = 0; i < cells.length; i++) {
+			Matcher m = Pattern.compile("<p[ >]").matcher(tds[i + 1]);
+			int n = 0;
+			while (m.find()) n++;
+			assertEquals(writer + ": paragraphs in cell " + i + ": " + body, paragraphs[i], n);
+		}
+	}
+
+	/**
+	 * A wholly hidden numbered paragraph uses up its number: the item after it is 3. Word 365, probe hidepara1
+	 * (h02-numbered, L2), 2026-11-28.
+	 */
+	private static void aHiddenItemUsesUpItsNumber(String writer, int flag) throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		org.docx4j.openpackaging.parts.WordprocessingML.NumberingDefinitionsPart ndp = new org.docx4j.openpackaging.parts.WordprocessingML.NumberingDefinitionsPart();
+		pkg.getMainDocumentPart().addTargetPart(ndp);
+		ndp.setJaxbElement((org.docx4j.wml.Numbering) XmlUtils.unmarshalString("<w:numbering " + W + "><w:abstractNum w:abstractNumId=\"1\"><w:multiLevelType w:val=\"singleLevel\"/>"
+				+ "<w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/><w:lvlJc w:val=\"left\"/></w:lvl></w:abstractNum>"
+				+ "<w:num w:numId=\"1\"><w:abstractNumId w:val=\"1\"/></w:num></w:numbering>"));
+		String[] items = {
+			"<w:p " + W + "><w:pPr>" + NUMBERED + "</w:pPr><w:r><w:t>N_A</w:t></w:r></w:p>",
+			"<w:p " + W + "><w:pPr>" + NUMBERED + "<w:rPr><w:vanish/></w:rPr></w:pPr>" + String.format(HIDDEN_RUN, "N_HIDDEN") + "</w:p>",
+			"<w:p " + W + "><w:pPr>" + NUMBERED + "</w:pPr><w:r><w:t>N_C</w:t></w:r></w:p>" };
+		for (String item : items) pkg.getMainDocumentPart().getContent().add(XmlUtils.unmarshalString(item));
+		String body = html(pkg, flag);
+		assertFalse(writer + ": " + body, body.contains("N_HIDDEN"));
+		assertTrue(writer + ": the first item is 1: " + body, Pattern.compile(">1\\.</span>(<span[^>]*>)*N_A").matcher(body).find());
+		assertTrue(writer + ": the item after the hidden one is 3: " + body, Pattern.compile(">3\\.</span>(<span[^>]*>)*N_C").matcher(body).find());
+		assertFalse(writer + ": the hidden item's label written: " + body, body.contains(">2.</span>"));
+	}
+
+	@Test
+	public void theXslWriterKeepsACellsLastParagraph() throws Exception {
+		aCellsLastParagraphKeepsItsLine("XSL", Docx4J.FLAG_EXPORT_PREFER_XSL);
+	}
+
+	@Test
+	public void theNonXslWriterKeepsACellsLastParagraph() throws Exception {
+		aCellsLastParagraphKeepsItsLine("NonXSL", Docx4J.FLAG_EXPORT_PREFER_NONXSL);
+	}
+
+	@Test
+	public void theXslWriterCountsAHiddenItem() throws Exception {
+		aHiddenItemUsesUpItsNumber("XSL", Docx4J.FLAG_EXPORT_PREFER_XSL);
+	}
+
+	@Test
+	public void theNonXslWriterCountsAHiddenItem() throws Exception {
+		aHiddenItemUsesUpItsNumber("NonXSL", Docx4J.FLAG_EXPORT_PREFER_NONXSL);
+	}
+
 	@Test
 	public void theXslWriterHidesAsWordPrints() throws Exception {
 		hiddenAsWordPrintsIt("XSL", body(Docx4J.FLAG_EXPORT_PREFER_XSL));

@@ -79,6 +79,7 @@ Changes in Version 17.3.7
 - The layout-master-set no longer gains an empty attribute (`keep-together=""`, `border-separation=""` ..), which FOP logged as an ERROR on some JVM starts. Issue 704.
 - Six shapes in real documents no longer lose the whole PDF (CR-089): a merge run from a header row into the body (the header now takes in the rows the merge reaches, and repeats them, as Word does; a header from the table style's first row, until now not repeated, too); a floating table holding a footnote (set in the flow); a picture whose part is missing (an empty frame, `render.picture.missing`); a relationship to a part that isn't there; a link with an empty destination (its text, unlinked); a bookmark among a text box's paragraphs.
 - Text hidden by its paragraph style's `w:vanish` is not drawn, and its paragraph leaves no line, as in Word; a run with no `w:rPr` of its own had been drawn (HTML too).
+- A table cell's last paragraph keeps its line though its runs and mark are all hidden, as in Word, so a cell of hidden text keeps a line's height; and a wholly hidden numbered paragraph uses up its number, the next item numbered after it (HTML too).
 
 ### HTML output
 - Shapes, groups and canvases are drawn (inline SVG) with their text over them; the XSLT route had dropped a shape's text (CR-080).
@@ -92,7 +93,7 @@ Changes in Version 17.3.7
 - A body run's text effects are written in CSS: its solid or gradient fill, its outline (`-webkit-text-stroke`), its shadow and glow (`text-shadow`); what CSS can't carry is reported (CR-083).
 - VML shapes, text boxes, groups, horizontal rules and pictures' frames are drawn, as in the PDF, by both routes; a VML text box's text had been lost, with a "[null img]" marker in its place (CR-086).
 - A footnote's or endnote's pictures are written and its hyperlinks link, as in the PDF; a note's picture had pointed at nothing.
-- A paragraph whose runs and paragraph mark are all hidden is not written, as Word leaves no line for it; it had been a `p` holding a no-break space.
+- A paragraph whose runs and paragraph mark are all hidden is not written, as Word leaves no line for it; it had been a `p` holding a no-break space. The last paragraph of a table cell keeps its line, as in Word.
 
 ### Shapes
 - `org.docx4j.model.shapes.ShapeGeometry` evaluates a shape's preset or custom geometry as Word does (Apache POI's geometry engine, repackaged).

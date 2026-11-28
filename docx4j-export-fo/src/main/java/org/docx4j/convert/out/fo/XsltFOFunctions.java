@@ -110,7 +110,7 @@ public class XsltFOFunctions {
 		DocumentFragment docfrag = createBlock(context,
         		 pPrNodeIt,
         		 pStyleVal,  childResults,
-        		 true);
+        		 true, false);
 
 		applySdtContainerMargins(docfrag, tag);
 		dropContainerInheritedText(docfrag);
@@ -1594,11 +1594,24 @@ public class XsltFOFunctions {
 			NodeIterator pPrNodeIt,
 			String pStyleVal, NodeIterator childResults) {
 
+		return createBlockForPPr(context, pPrNodeIt, pStyleVal, childResults, false);
+    }
+
+    /**
+     * @param endsCell whether the paragraph is the last of its table cell, which keeps its
+     *   line though wholly hidden ({@link HiddenText#endsCell})
+     * @since 17.3.7
+     */
+    public static DocumentFragment createBlockForPPr(
+			FOConversionContext context,
+			NodeIterator pPrNodeIt,
+			String pStyleVal, NodeIterator childResults, boolean endsCell) {
+
 		DocumentFragment df = createBlock(
         		context,
         		pPrNodeIt,
         		pStyleVal, childResults,
-        		false);
+        		false, endsCell);
 
 		return postProcessBlockForPPr(df);
     }
@@ -1616,7 +1629,20 @@ public class XsltFOFunctions {
 			PPr pPrDirect,
 			String pStyleVal, Node childResults) {
 
-		DocumentFragment df = createBlock(context, pPrDirect, pStyleVal, childResults, false);
+		return createBlockForPPr(context, pPrDirect, pStyleVal, childResults, false);
+    }
+
+    /**
+     * @param endsCell whether the paragraph is the last of its table cell, which keeps its
+     *   line though wholly hidden ({@link HiddenText#endsCell})
+     * @since 17.3.7
+     */
+    public static DocumentFragment createBlockForPPr(
+			FOConversionContext context,
+			PPr pPrDirect,
+			String pStyleVal, Node childResults, boolean endsCell) {
+
+		DocumentFragment df = createBlock(context, pPrDirect, pStyleVal, childResults, false, endsCell);
 
 		return postProcessBlockForPPr(df);
     }
@@ -1779,7 +1805,7 @@ public class XsltFOFunctions {
 			FOConversionContext context,
 			NodeIterator pPrNodeIt,
 			String pStyleVal, NodeIterator childResults,
-			boolean sdt) {
+			boolean sdt, boolean endsCell) {
 
 		// Note that this is invoked for every paragraph with a pPr node.
 
@@ -1812,7 +1838,7 @@ public class XsltFOFunctions {
 				}
 			}
 		}
-		return createBlock(context, pPrDirect, pStyleVal, childResults.nextNode(), sdt);
+		return createBlock(context, pPrDirect, pStyleVal, childResults.nextNode(), sdt, endsCell);
     }
 
     /**
@@ -1827,6 +1853,20 @@ public class XsltFOFunctions {
 			PPr pPrDirect,
 			String pStyleVal, Node childResults,
 			boolean sdt) {
+
+		return createBlock(context, pPrDirect, pStyleVal, childResults, sdt, false);
+    }
+
+    /**
+     * @param endsCell whether the paragraph is the last of its table cell, which keeps its
+     *   line though wholly hidden ({@link HiddenText#endsCell})
+     * @since 17.3.7
+     */
+    protected static DocumentFragment createBlock(
+			FOConversionContext context,
+			PPr pPrDirect,
+			String pStyleVal, Node childResults,
+			boolean sdt, boolean endsCell) {
 
 		PropertyResolver propertyResolver;
 		try {
@@ -1926,7 +1966,18 @@ public class XsltFOFunctions {
 		// A paragraph whose mark is hidden text and whose content came to nothing (its
 		// runs were all hidden, or it had none) leaves no line at all in Word, where an
 		// empty block here would push everything below it down.  @since 17.0.5
-		if (HiddenText.isHiddenParagraph(rPrParagraphMark) && isEmptyContent(childResults)) {
+		// Not the last paragraph of a table cell, which keeps its line, so that a cell
+		// keeps at least one; and a numbered paragraph which goes uses up its number, the
+		// item after it numbered as if it were there (Word 365, probe hidepara1; 17.3.7).
+		if (!endsCell && HiddenText.isHiddenParagraph(rPrParagraphMark) && isEmptyContent(childResults)) {
+			try {
+				// counted where the block would have numbered it
+				if (!sdt && numIdVal(pPr)!=null && pPr.getNumPr().getNumId().getVal().longValue()!=0) {
+					numberFor(context.getWmlPackage(), pStyleVal, pPrDirect, pPr, context.getNumberingState());
+				}
+			} catch (Exception e) {
+				log.warn("Couldn't count a hidden paragraph's number: " + e.getMessage());
+			}
 			return null;
 		}
 
