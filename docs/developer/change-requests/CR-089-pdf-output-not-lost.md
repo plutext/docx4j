@@ -144,6 +144,33 @@ what was fixed. Then, by D1, the output's own guard.
   2,816, export-fo-tests 1,138, none failed; fidelity b576 against b572, 0 movers, events and the 326 probes equal;
   round 2's 32 problem documents run again under strict: 19 now complete (J's 10, K's 8, L's 1), the 8 refused as
   before, 5 lost (M, N, O, P's two). Round 2's lost: 24 to 5 (0.05 %).
+  **M, N and the two defects built 2026-11-29** (Jason: "go on [with] the rest of phase 4"). **M**: the equation's
+  text, tokenised by `OmmlToMathML.appendRun` one UTF-16 unit at a time, made a mathematical alphanumeric's two
+  surrogates two tokens, each a lone surrogate, which the FO serializer writes as `&#55349;`; tokenised by code point
+  now (HTML's MathML alike). **N**: FOP's `PDFFactory.getTargetUri` tries a target as a URI, then as a file name, and
+  throws where both fail (`mailto:` alone); `HyperlinkUtil.fopCanLink` asks the same, and a target FOP can't link to
+  keeps its text without a link, as F's empty one does. **handleBr**: the run before a break, where it is empty, was
+  read at index -1; the look-back now passes over empty runs. **FOPictWriterAbstract.getProperties**: a style entry
+  with no value (`z-index:1;;v-text-anchor:top`) was read at index 1; skipped now. Each reproduced on a fixture built
+  from the shape, failing (or refused by strict) on 8005a5dda and converting complete after; the four documents
+  convert, complete under strict. Tests: `OmmlToMathMLTest`, `PdfNotLostTest` (M, N), `ErrorHandlingTest` (the two
+  defects, under strict). **O and P** went to the fork's session the same day with their FO. Gate: core-tests 2,817,
+  export-fo-tests 1,142, none failed; fidelity b577 against b572, 0 movers, events and the 326 probes equal; round 2's
+  32 problem documents again under strict: 23 complete, 6 refused (3 group children not drawn, 2 pictures whose
+  relationship targets "NULL", 1 WordArt holding a table: content docx4j leaves out and says so), 3 lost (O and P's
+  two, the fork's). Round 2 now stands at 9,991 complete, 6 refused, 3 lost (0.03 %).
+  **O and P, from the fork, 2026-11-29.** O was the fork's: CR-018 measures a master's header while its first page is
+  made, and a list item there asks the page provider for the page being made, again and again (fop/CR-057, drop r105,
+  on 2.12-docx4j.3); gated by docx4j, b579 on r105 against b578 on r104 (docx4j's tree as above), 0 movers, events
+  equal, the probes as b577's and b574's (b578's five table probes were noise: rerun, equal); 7823cf1f converts,
+  complete under strict. The merge is Jason's. P2 (`74c96437…`, 53 of 298 rows header rows) is U5, fixed by fop/CR-056
+  on 2.12-docx4j.3: 165 pages in 6.6 s, complete under strict. **P1 (`59355cb3…`) is not FOP's:** its 16 pictures
+  are linked (`a:blip r:link`, an external relationship, no copy in the package), all on one outside host, which
+  doesn't answer; docx4j writes each as an `fo:external-graphic` with its https URL, and FOP's resolver
+  (`URL.openStream`) waits about 2.5 minutes each, with no timeout. Nothing is reported. docx4j's load never fetches an
+  external target (`loadExternalTargets`, false by default), but its PDF output has FOP fetch a linked picture at render
+  time: on a server converting uploaded documents, any URL a document links, an internal host or a local image (a
+  `file:` link) embedded in the PDF it returns, as CR-028 closed for SVG's external resources. **D3**, below.
 
 ## 5. Decisions (owner: Jason; recommendations)
 
@@ -202,6 +229,21 @@ what was fixed. Then, by D1, the output's own guard.
     `docx4j.convert.out.errorHandling.render.smartart=best-effort`, and its counterpart on the settings) fits in later
     without touching a call site. Strict still refuses only what docx4j knows it got wrong (D1c). Recommendation: the
     one function in phase 3; the overrides not until a user asks. **Decided: as recommended.**
+- **D3. A linked picture in PDF output** (phase 4, P1; raised 2026-11-29). An `a:blip r:link` (or a VML
+  `v:imagedata` naming an external relationship) has no copy in the package; docx4j writes its URL into the FO, and
+  FOP fetches it as it renders, with no timeout, whatever its scheme and host. The options: (a) as now, with a
+  timeout; (b) not fetched by default: the picture's frame left empty at its extent and reported as left out
+  (`render.picture.linked`), so strict refuses it, with a property to fetch (http and https only, with a timeout) for
+  callers whose documents are trusted; (c) never fetched. HTML output names the URL in the `<img>`, and the browser
+  fetches it, not the server: unchanged under each. Word fetches a linked picture as it opens the document (outside
+  Protected View; unmeasured here). Recommendation: (b), as docx4j's load already does and CR-028 did for SVG.
+  **Decided 2026-11-29: (b), docx4j fetching** (Jason: "D3 (b), docx4j fetches"). The property and strict are
+  separate: the property says whether docx4j tries to get the picture, strict what happens where it is missing. Off
+  (the default): not fetched, left out, refused under strict. On: fetched (http and https only, with a timeout); a
+  picture fetched is drawn, one that can't be is left out and reported, and strict refuses it. docx4j fetches it
+  itself, as the walk meets it, not FOP as it renders: so the scheme and the timeout are docx4j's, a failure is in the
+  report, and strict knows of it before any of the output is written. A caller who wants strict to accept an
+  unfetchable linked picture has D1e's override by code (`render.picture.linked`), designed, not built.
 - **D2. Phase 0's sample** drawn by the portfolio at random from the catalogue (not for a feature), its size Jason's.
   Recommendation: 2,000 documents. **Decided 2026-11-27: 1,000 documents**, and after the 17.3.7 release the CR is
   revisited with progressively larger samples (Jason: "D2 sample size 1000 documents. after 17.3.7 release we will

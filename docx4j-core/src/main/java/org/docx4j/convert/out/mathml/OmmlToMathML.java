@@ -210,14 +210,14 @@ public class OmmlToMathML {
 				token = el("mn");
 				token.appendChild(doc.createTextNode(s.substring(i, j)));
 				i = j;
-			} else if (Character.isLetter(c)) {
-				token = el("mi");
-				token.appendChild(doc.createTextNode(String.valueOf(c)));
-				i++;
 			} else {
-				token = el("mo");
-				token.appendChild(doc.createTextNode(String.valueOf(c)));
-				i++;
+				// a code point, not a char: a mathematical alphanumeric (U+1D400 to U+1D7FF, 𝑥, 𝐀) is a surrogate pair,
+				// and its two halves had been written as two tokens, each a lone surrogate, which the FO serializer writes
+				// as a character reference XML forbids (&#55349;): the whole PDF was lost (CR-089 round 2, class M)
+				int cp = s.codePointAt(i);
+				token = el(Character.isLetter(cp) ? "mi" : "mo");
+				token.appendChild(doc.createTextNode(new String(Character.toChars(cp))));
+				i += Character.charCount(cp);
 			}
 			if (variant != null) {
 				token.setAttribute("mathvariant", variant);

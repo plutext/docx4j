@@ -272,6 +272,39 @@ public class PdfNotLostTest {
 		assertPdf(p);
 	}
 
+	/** M (CR-089 round 2): an equation holding a mathematical alphanumeric (U+1D465, a surrogate pair), whose halves
+	 *  OmmlToMathML had made two tokens, each a lone surrogate, which the FO can't hold as XML: the whole PDF was lost. */
+	@Test
+	public void mAnEquationWithASupplementaryLetter() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		mdp.getContent().add(el("<w:p><w:r><w:t xml:space=\"preserve\">BEFORE </w:t></w:r>"
+				+ "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><m:r><m:t>\uD835\uDC65</m:t></m:r></m:oMath>"
+				+ "<w:r><w:t xml:space=\"preserve\"> AFTER</w:t></w:r></w:p>"));
+		assertTrue(text(fo(p)).contains("AFTER"));
+		assertPdf(p);
+	}
+
+	/** N (CR-089 round 2): a hyperlink whose external target is "mailto:" alone, which FOP's PDF output can't make a URI
+	 *  of (PDFFactory.getTargetUri throws), losing the whole PDF: its text is kept, with no link, as for an empty
+	 *  destination (F). */
+	@Test
+	public void nALinkToASchemeWithNothingAfterIt() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		Relationship rel = new org.docx4j.relationships.ObjectFactory().createRelationship();
+		rel.setType(Namespaces.HYPERLINK);
+		rel.setTarget("mailto:");
+		rel.setTargetMode("External");
+		mdp.getRelationshipsPart().addRelationship(rel);
+		mdp.getContent().add(el("<w:p><w:r><w:t xml:space=\"preserve\">WRITE TO </w:t></w:r><w:hyperlink r:id=\"" + rel.getId()
+				+ "\"><w:r><w:t>THE ADDRESS</w:t></w:r></w:hyperlink></w:p>"));
+		para(mdp, "AFTER the link.");
+		String text = text(fo(p));
+		assertTrue(text, text.contains("THE ADDRESS") && text.contains("AFTER the link."));
+		assertPdf(p);
+	}
+
 	/** K (CR-089 round 2): a cell turned on its side (w:textDirection btLr) whose only paragraph is a space, under
 	 *  w:hideMark, which takes that paragraph out (TableWriter.hideMark): its rotated fo:block-container was left empty,
 	 *  which FOP refuses; it is given an empty block, as an empty cell is. */

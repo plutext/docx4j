@@ -306,7 +306,11 @@ public abstract class FOPictWriterAbstract extends AbstractPictWriter {
 
 		for(final String entry : s.split(";")) {
 		    final String[] parts = entry.split(":");
-		    assert(parts.length == 2) : "Invalid entry: " + entry;
+		    if (parts.length < 2) {
+		    	// an entry with no value ("position:absolute;;z-index:1", "; "): none; until 17.3.8 an
+		    	// ArrayIndexOutOfBoundsException, which lost the drawing (CR-089 round 2, found by strict)
+		    	continue;
+		    }
 		    map.put(parts[0], parts[1]);
 		}
 		return map;

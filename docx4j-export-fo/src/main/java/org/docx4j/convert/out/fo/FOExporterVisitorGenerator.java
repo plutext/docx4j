@@ -850,10 +850,17 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 				if (pos<0) {
 					log.error("Couldn't locate w:r in w:p");
 				} else if (pos>0) {
-					Object beforeR = parentP.getContent().get(pos-1);
+					// the run before, past any empty run, which lays out nothing: an empty one there had been an index of
+					// -1, which lost the paragraph (the whole PDF until 17.3.8; CR-089 round 2's guard found it)
+					int k = pos - 1;
+					while (k > 0 && parentP.getContent().get(k) instanceof R
+							&& ((R) parentP.getContent().get(k)).getContent().isEmpty()) {
+						k--;
+					}
+					Object beforeR = parentP.getContent().get(k);
 					if (beforeR instanceof R) {
 						List list = ((R)beforeR).getContent();
-						Object previous = list.get(list.size()-1);
+						Object previous = list.isEmpty() ? null : list.get(list.size()-1);
 						if (previous instanceof Br) {
 							firstBr=false;
 						}

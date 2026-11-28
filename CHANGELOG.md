@@ -37,6 +37,9 @@ Changes in Version 17.3.8
 
 - A SmartArt diagram whose drawing cache can't be read (missing, or not well-formed) is laid out from its data, as Word does; it was left out. CR-089.
 - A text box, a cell turned on its side or a list item left with nothing to show (a `w:hideMark` cell holding only a space, say) no longer loses the whole PDF. CR-089.
+- An equation holding a mathematical letter or digit outside the Basic Multilingual Plane (𝑥, 𝐀, 𝟏) no longer loses the whole PDF or HTML. CR-089.
+- A hyperlink to a target that is no URI (`mailto:` alone) keeps its text without a link; it lost the whole PDF. CR-089.
+- A line break after an empty run, and a VML text box whose style has an empty entry (`;;`), are converted; the one lost its paragraph, the other its drawing. CR-089.
 
 ### PDF output
 - A run stating no underline is no longer underlined by its paragraph style's underline.

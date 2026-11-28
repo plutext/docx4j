@@ -66,6 +66,26 @@ public class HyperlinkUtil {
 		return ret;
 	}
 
+	/**
+	 * Whether FOP's PDF output can make a URI of this link target, as its {@code PDFFactory.getTargetUri} tries: as a
+	 * URI, else as a file name (the three-argument {@code java.net.URI}, which quotes what a URI can't hold).  FOP
+	 * throws where both fail, and the whole document is lost: a scheme with nothing after it ({@code mailto:}) is one.
+	 * @since 17.3.8 (CR-089 round 2, class N)
+	 */
+	static boolean fopCanLink(String target) {
+		try {
+			new java.net.URI(target);
+			return true;
+		} catch (java.net.URISyntaxException e) {
+			try {
+				new java.net.URI(null, target.replace('\\', '/'), null);
+				return true;
+			} catch (java.net.URISyntaxException e2) {
+				return false;
+			}
+		}
+	}
+
 	private static Node toFoNode(AbstractWmlConversionContext context, AbstractHyperlinkWriterModel model, Node content, Document doc) {
 		
 		Element ret = doc.createElementNS("http://www.w3.org/1999/XSL/Format", "fo:basic-link");
@@ -92,6 +112,12 @@ public class HyperlinkUtil {
 			location = externalTarget;
 			if ((internalTarget != null) && (internalTarget.length() > 0)) {
 				location = location + "#" + internalTarget;
+			}
+			if (!fopCanLink(location)) {
+				// a target FOP can't make a URI of (a scheme with nothing after it: "mailto:"), which until 17.3.8 lost
+				// the whole PDF at its link (CR-089 round 2, class N): the text, with no link, as for an empty one (F)
+				log.info("hyperlink target '" + location + "' is not a URI FOP can link to; its text is kept, with no link");
+				return doc.createElementNS("http://www.w3.org/1999/XSL/Format", "fo:inline");
 			}
 			location = "url(" + location + ")";
 			ret.setAttribute("external-destination", location);

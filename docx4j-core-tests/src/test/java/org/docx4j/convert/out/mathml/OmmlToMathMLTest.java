@@ -66,6 +66,26 @@ public class OmmlToMathMLTest {
 			convert("mfrac1"));
 	}
 
+	/**
+	 * A mathematical alphanumeric (U+1D400 to U+1D7FF) is one token, not two: its UTF-16 surrogates had each been an
+	 * {@code mo}, a lone surrogate, which the FO serializer writes as a character reference XML forbids, and the PDF was
+	 * lost (CR-089 round 2, class M).
+	 */
+	@Test
+	public void aSupplementaryLetterIsOneToken() throws Exception {
+		org.docx4j.math.CTOMath oMath = (org.docx4j.math.CTOMath) org.docx4j.XmlUtils.unwrap(org.docx4j.XmlUtils.unmarshalString(
+				"<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><m:r><m:t>\uD835\uDC65+\uD835\uDFCF</m:t></m:r></m:oMath>"));
+		String mathml = new OmmlToMathML().toMathMLString(oMath);
+		assertTrue(mathml, mathml.contains("<mi>\uD835\uDC65</mi>"));   // a letter: one mi
+		assertTrue(mathml, mathml.contains(">\uD835\uDFCF</"));         // a mathematical digit: one token, whole
+		assertTrue(mathml, mathml.contains("<mo>+</mo>"));
+		for (int i = 0; i < mathml.length(); i++) {
+			char c = mathml.charAt(i);
+			if (Character.isHighSurrogate(c)) assertTrue("a pair kept whole", Character.isLowSurrogate(mathml.charAt(++i)));
+			else assertTrue("no lone low surrogate", !Character.isLowSurrogate(c));
+		}
+	}
+
 	@Test
 	public void superscriptIsExact() throws Exception {
 		assertEquals(

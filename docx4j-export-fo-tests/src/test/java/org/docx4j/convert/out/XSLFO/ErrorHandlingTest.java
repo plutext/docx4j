@@ -434,6 +434,36 @@ public class ErrorHandlingTest {
 		}
 	}
 
+	/** A w:br after an empty run: FOExporterVisitorGenerator.handleBr read the empty run's last child, at index -1, and
+	 *  the paragraph failed (CR-089 round 2: the one document the guard saved; on 17.3.7 its whole PDF was lost). Now
+	 *  converted, complete under strict. */
+	@Test
+	public void aBreakAfterAnEmptyRunIsConverted() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		mdp.getContent().add(el("<w:p><w:r><w:t>FIRST LINE</w:t></w:r><w:r/><w:r><w:br/><w:t>SECOND LINE</w:t></w:r></w:p>"));
+		FOSettings s = settings(p, ErrorHandling.STRICT);
+		String text = text(fo(s));
+		assertTrue(text, text.contains("FIRST LINE") && text.contains("SECOND LINE"));
+		assertTrue(s.getReport().toString(), s.getReport().isComplete());
+	}
+
+	/** A VML text box whose style has an empty entry ("z-index:1;;v-text-anchor:top"): FOPictWriterAbstract.getProperties
+	 *  read the entry's value at index 1, the writer failed, and the drawing was dropped without a word (17.3.7) or
+	 *  reported (phase 3; refused under strict, CR-089 round 2). Now drawn, complete under strict. */
+	@Test
+	public void aVmlTextBoxWithAnEmptyStyleEntryIsDrawn() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		mdp.getContent().add(el("<w:p><w:r><w:pict><v:shape style=\"position:absolute;margin-left:30pt;margin-top:9pt;width:200pt;height:40pt;z-index:1;;v-text-anchor:top\">"
+				+ "<v:textbox><w:txbxContent><w:p><w:r><w:t>IN THE BOX</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>"));
+		para(mdp, "AFTER the box.");
+		FOSettings s = settings(p, ErrorHandling.STRICT);
+		String text = text(fo(s));
+		assertTrue(text, text.contains("IN THE BOX") && text.contains("AFTER the box."));
+		assertTrue(s.getReport().toString(), s.getReport().isComplete());
+	}
+
 	/** A document with nothing left out: a complete report */
 	@Test
 	public void nothingLeftOut() throws Exception {
