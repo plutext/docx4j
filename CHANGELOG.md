@@ -8,23 +8,19 @@ Version 17.3.7
 Release date
 ------------
 
-[]
+28 November 2026
 
 
 Contributors to this release
 ----------------------------
 
-Jason Harrop
-
 durbacken (#704)
+
+Jason Harrop
 
 lbindels (#703)
 
-Claude Opus 5.5
-
-Claude Fable 5.1
-
-Claude Fable 5.2
+Claude Opus 5.5, Fable 5.1, 5.2
 
 
 Changes in Version 17.3.7
@@ -36,94 +32,32 @@ Changes in Version 17.3.7
     org.docx4j.org.apache:xalan-interpretive .....   11.0.0 -> 11.0.1
     org.docx4j.org.apache:xalan-serializer .......   11.0.0 -> 11.0.1
 
+### Headline
+- **DrawingML and VML shapes, WordArt and SmartArt are drawn in PDF and HTML output, as Word draws them**: shapes, groups and canvases with their text; pictures' effects, frames, 3-D and colour adjustments; text effects; VML shapes, text boxes, groups and WordArt; SmartArt from the drawing Word saves with it, or laid out on 99 of Word's 176 layouts. Drawing needs docx4j-chart-render on the classpath; what isn't drawn as Word draws it is logged with a code (`render.*`). CR-080 to CR-086, CR-090.
+- On the docx4j FO renderer 2.12-docx4j.2 (the default), drawings also wrap and are placed as Word places them: text on both sides of a square-wrapped picture, top-and-bottom wraps, header and footer shapes, watermarks against the margin, text effects on body text.
+- `docx4j.jaxb.mc.preferChoice` now defaults to `wps wpg wpc`, so a shape's DrawingML is drawn rather than its VML fallback (HTML too); set it empty for the old behaviour.
+- New API: `org.docx4j.model.shapes` (`ShapeGeometry`, `ShapeText`, `VmlShapes`, `VmlGeometry`, `WordArtText`), docx4j-chart-render's `ShapeDrawer` and `Effects`, and `DiagramCache.write`, which gives a SmartArt diagram docx4j made the drawing Word saves with it.
+
 ### PDF output
-- DrawingML shapes are drawn as Word draws them: fill, line and arrowheads under their text, which is set in the shape's text rectangle (CR-080).
-- Groups and drawing canvases are drawn, their shapes' text placed in them (CR-080).
-- `docx4j.jaxb.mc.preferChoice` now defaults to `wps wpg wpc`, so a shape's, group's or canvas's DrawingML is drawn, not its VML fallback (HTML too); set it empty for the old behaviour.
-- An inline text box is set on its line, its height kept; its text was lost with the DrawingML drawn.
-- A shape, group or canvas with no text takes a picture's place and wrapping, anchored or inline; it had been drawn out of the flow, or not at all inline (CR-080).
-- Anchored pictures wrap as Word wraps them: their effect extent counted, the wrap starting distT above, behind-text pictures wrapped, a picture above its paragraph drawn there, and the text after a top-and-bottom picture no longer a line low.
-- A picture's effects are drawn as Word draws them: outer and inner shadow, glow, soft edge and reflection; a JPEG still passes through (CR-081; needs docx4j-chart-render).
-- A picture's frame is drawn: its geometry (an oval, a rounded rectangle) clips it, its line is drawn wholly outside it, and a fill behind it shows through a transparent picture (CR-081).
-- An inline picture whose crop moves an edge out keeps its place in its frame when it has an effect extent; the effect extent had replaced the crop's padding.
-- A DrawingML shape's effects are drawn, its own or its style's (`a:effectRef`) through the theme: shadows, glows, soft edges and reflections, in groups and canvases too (CR-081).
-- Preset shadows (`a:prstShdw`) are drawn on pictures and shapes, as Word's vector fills (CR-081).
-- An anchored picture followed by a line break inside a run is drawn; it had been moved out of its paragraph, where FOP dropped it.
-- A picture anchored in its paragraph, wrapped square with text on both sides, has text set either side of it, as Word sets it, on a renderer with the fork's `line-segments` (2.12-docx4j.2); elsewhere it stays a side float (CR-032).
-- Beside such a picture, a paragraph's leading tab is measured from the margin, its stops under the picture skipped, as Word measures it, on a renderer with the fork's `fixed-tab-beside-obstacle` (2.12-docx4j.2) (CR-032).
-- 3-D drawings are drawn with Word's geometry: its 62 cameras, bevels, extrusion, contour and depth, on pictures and shapes, their shadows, glows and reflections in their plane; shaded as Word shades them: all 27 light rigs, their directions and rotations, and every material but legacyWireframe, clear and translucentPowder among them; legacyWireframe is approximated and reported (CR-081; needs docx4j-chart-render).
-- A picture's colour adjustments are drawn as Word draws them: Recolor, brightness and contrast, transparency, Set Transparent Color and the rest of `a:blip`'s effects, and a VML picture's; an adjusted metafile is drawn as a 200 dpi picture, as Word draws it. `hsl` and `blur`, which Word draws black or not at all, follow the standard; what isn't drawn as Word draws it is logged (`render.picture.*`) (CR-084).
-- WordArt is drawn: its box sized to its text as Word sizes it, its warp (every `a:prstTxWarp` preset, Follow Path among them), its glyphs' outline and solid or gradient fill, as glyph paths over invisible text that stays searchable (CR-083; needs docx4j-chart-render).
-- WordArt's shadow, glow and reflection are drawn, with the room Word gives them; 3-D WordArt is drawn under its camera and light rig, shaded as 3-D shapes are (CR-083).
-- An inline WordArt, text box or group has its stated effect extent round it in its line, as an inline picture has: its line taller and the drawing lower by it, so that, as in Word, it goes to the next page where it and its effect extent don't fit.
-- VML WordArt (`v:textpath`) is drawn from its shapetype's path and formulas, with its fill, line and shadow; where the package doesn't define its shapetype, Word's own is used (CR-083).
-- VML shapes are drawn as Word draws them: the preset elements (`v:rect`, `v:oval`, `v:roundrect`, `v:line`, `v:polyline`, `v:curve`, `v:arc`) and `v:shape` by its shapetype or path, with their fill, line, arrowheads, shadow and Word's 3-D faces; they had been drawn as nothing (CR-086; needs docx4j-chart-render).
-- A VML text box's shape is drawn under its text, which is set in the shape's text rectangle; it had FOP's default border and no fill. A stroked VML picture's frame is drawn, and horizontal rules (`o:hr`) as Word's (CR-086).
-- VML groups are drawn as one drawing, their text boxes' text placed in them (CR-086).
-- A text box wrapped top and bottom takes only the lines that meet it below it, those before it staying, on a renderer with the fork's `obstacles-in-the-line`; elsewhere it reserves its height at its paragraph, now at any width (CR-086).
-- A header's or footer's wrapped shape or picture keeps the body clear of it as Word does, the region's text where it would be and a footer's shape moved up onto the page, on a renderer with the fork's `region-wrapped-shapes` (2.12-docx4j.2); from compatibility mode 15 the header's or footer's own text goes below the shape, as Word lays it out, on any renderer (CR-086).
-- An anchored picture, WordArt or text box wrapped top and bottom (or square, text on both sides) is placed as Word places it, on a renderer with the fork's `anchored-drawing-band` (2.12-docx4j.2): at its offset from its paragraph, which starts above the paragraph's share of the space before it; kept below the body's top less its stated effect extent; the lines it meets moved below it, those before its paragraph too, keeping their share of the space; a paragraph's drawings placed in turn (fop/CR-050).
-- A frame anchored to the text that lets no text beside it has its width and exact height, and the paragraph below it keeps only its share of the space between, as in Word; it had been a line high. A frame's paragraphs' shading, where they share it, fills the whole frame, as Word's does; it had filled only their lines.
-- A shape or picture placed against the margin (a watermark, say) is placed against the body as laid out, below a header that overflows the margin, as Word places it, on a renderer with the fork's `margin-y` (2.12-docx4j.2) (CR-083).
-- Text effects on body text are drawn: a run's outline, gradient fill, shadow, glow and reflection, on a renderer with the fork's `text-effects` (2.12-docx4j.2); elsewhere a solid `w14:textFill` is the run's colour, drawn opaque, and the rest is reported (CR-083; needs docx4j-chart-render).
-- WordArt's text takes its run's ligature setting (`w14:ligatures`) as body text does, on a renderer with the fork's `svg-gsub-features` (2.12-docx4j.2): a run that asks for none gets none, where FOP had applied the font's ligatures to all SVG text (fop/CR-047).
-- SmartArt is drawn as Word draws it, from the drawing Word saves with the diagram: its shapes, lines, text and pictures, in the body, headers, footers and notes, and in groups and drawing canvases (CR-082; needs docx4j-chart-render).
-- A SmartArt diagram saved without that drawing is laid out from its layout definition as Word lays it out, on 99 of Word's 176 layouts (7 of them only where the diagram has no hand edits); on any other, its text is set in its place as a list and reported (`render.smartart.no_engine`) (CR-082, CR-090).
-- A locked canvas (`lc:lockedCanvas`) is drawn, scaled as Word scales it, with its text, pictures and diagram; it had lost the whole PDF by the visitor route (CR-082).
-- What isn't drawn as Word draws it is logged with a code (`render.effect.*`), in PDF and HTML, now also a picture's colour adjustments where they aren't drawn (`blip_recolour`) and a metafile picture's frame and effects (`metafile`) (CR-081); WordArt's with `render.wordart.*`, a face with no font file the commonest (CR-083).
-
-- The paragraphs in a bordered or shaded group no longer take the first one's bold, colour or alignment, and an empty `w:pBdr` (ONLYOFFICE writes one in every style) makes no group: a contract's clauses had come out in a heading's bold blue.
-- In a table cell, a paragraph after the list or table the cell opens with keeps its auto spacing before; it had been taken for the cell's first.
-- Two pictures named alike but for their extension (`logo.png`, `logo.gif`), cropped alike, are drawn as themselves; one had been drawn for both. A cropped or adjusted picture written to an image folder is now named with its source's extension (`image1-png-<hash>.png`, was `image1-<hash>.png`).
-- A footnote's or endnote's pictures (DrawingML and VML), charts and SmartArt are drawn, and its hyperlinks link: their relationship ids had been looked up in the main document's relationships, and the pictures lost. By the XSLT route, a footnote's numbered paragraph no longer takes a number from the body's list.
-- The layout-master-set no longer gains an empty attribute (`keep-together=""`, `border-separation=""` ..), which FOP logged as an ERROR on some JVM starts. Issue 704.
-- Six shapes in real documents no longer lose the whole PDF (CR-089): a merge run from a header row into the body (the header now takes in the rows the merge reaches, and repeats them, as Word does; a header from the table style's first row, until now not repeated, too); a floating table holding a footnote (set in the flow); a picture whose part is missing (an empty frame, `render.picture.missing`); a relationship to a part that isn't there; a link with an empty destination (its text, unlinked); a bookmark among a text box's paragraphs.
-- Text hidden by its paragraph style's `w:vanish` is not drawn, and its paragraph leaves no line, as in Word; a run with no `w:rPr` of its own had been drawn (HTML too).
-- A table cell's last paragraph keeps its line though its runs and mark are all hidden, as in Word, so a cell of hidden text keeps a line's height; and a wholly hidden numbered paragraph uses up its number, the next item numbered after it (HTML too).
-
-### HTML output
-- Shapes, groups and canvases are drawn (inline SVG) with their text over them; the XSLT route had dropped a shape's text (CR-080).
-- Pictures and charts are written at their size: their points as CSS pixels at 4/3, where they had been drawn at three quarters of their size against the text.
-- A picture's effects and frame are drawn: the picture is an inline SVG with them (CR-081).
-- A shape's effects are drawn in its SVG, as in the PDF (CR-081).
-- 3-D pictures and shapes are drawn in their SVG, as in the PDF (CR-081).
-- A picture's colour adjustments are drawn, as in the PDF; a picture without any is written as stored (CR-084).
-- WordArt is drawn in an inline SVG, as in the PDF (CR-083).
-- SmartArt is drawn in an inline SVG, from its saved drawing or laid out, as in the PDF (CR-082).
-- A body run's text effects are written in CSS: its solid or gradient fill, its outline (`-webkit-text-stroke`), its shadow and glow (`text-shadow`); what CSS can't carry is reported (CR-083).
-- VML shapes, text boxes, groups, horizontal rules and pictures' frames are drawn, as in the PDF, by both routes; a VML text box's text had been lost, with a "[null img]" marker in its place (CR-086).
-- A footnote's or endnote's pictures are written and its hyperlinks link, as in the PDF; a note's picture had pointed at nothing.
-- A paragraph whose runs and paragraph mark are all hidden is not written, as Word leaves no line for it; it had been a `p` holding a no-break space. The last paragraph of a table cell keeps its line, as in Word.
-
-### Shapes
-- `org.docx4j.model.shapes.ShapeGeometry` evaluates a shape's preset or custom geometry as Word does (Apache POI's geometry engine, repackaged).
-- `org.docx4j.model.shapes.ShapeDrawer` draws a shape, group or canvas to SVG where docx4j-chart-render (which provides it) is on the classpath; `ShapeText` gives where Word sets a shape's text.
-- `ShapeDrawer.drawPicture` and docx4j-chart-render's `Effects` draw a picture's frame and DrawingML effects as Word does; `docx4j.convert.out.effects.pixelsPerPoint` bounds their resolution.
-- `VmlShapes` resolves a VML shape's shapetype as Word does, `VmlGeometry` evaluates its path and formulas, and `WordArtText` lays out WordArt's text (CR-083).
-- `VmlShapes.resolve` takes every VML element, `VmlPaint` reads its fill, line and shadow as DrawingML's, and `VmlGroup` walks a group to its members; `ShapeDrawer` gains `drawVml`, `drawVmlGroup`, `drawVmlRule` and `drawVmlFrame` (CR-086).
-
-### SmartArt
-- `DiagramCache.write` (`org.docx4j.model.diagram`) gives a SmartArt diagram docx4j made the presentation model and drawing Word saves with it, so that a reader that draws only that drawing (LibreOffice, a viewer) draws the diagram too; `CreateDocxWithSmartArt` and glox4j's `AddGloxToDocx` call it (CR-082; needs docx4j-chart-render).
-
-### Data binding
-- Binding is much faster on data with many repeated items: an XPath no longer builds a fresh model of the whole custom XML part each time (a 619-line invoice: 33 s to 13 s). After changing a part's DOM in place, call its `discardCacheXPathObject()`. Issue 703.
-- An XPath whose prefix is bound to a namespace URI not starting with a letter (SharePoint's GUID namespaces) works; it had thrown. Issue 105.
-
-### Traversal
-- `TraversalUtil`'s reflective fallback walks a class's first list of child elements in schema order, never a list-valued attribute (whose empty list was saved as `attr=""`); the pick had changed between JVM starts. Issue 704.
+- various improvements in addition to those above
 
 ### Reading documents
 - A document with emoji loads on the fast path: Word's `mc:AlternateContent` in an emoji run's properties had forced the slow path (10x on a large document) and a warning per run. The schema admits it in run properties, and the load resolves it as Word does (the first Choice Word understands, else the Fallback; docx4j had taken the Fallback). CR-091.
 - A SmartArt's drawing part reads as its drawing. **API change:** `DiagramDrawingPart` is now `JaxbDmlPart<CTDrawing>` (`org.docx4j.dml.diagram2008`); its `getJaxbElement()` had thrown `ClassCastException` (CR-082).
 
-### Text extraction
-- A numbered paragraph read without a numbering part in the package raises `part.absent` (REQ-801, WD 0.76).
-- An emoji Word stores as `w16se:symEx` is read as its character; since 17.3.4 it had given no text. Markdown export too.
+### Traversal
+- `TraversalUtil`'s reflective fallback walks a class's first list of child elements in schema order, never a list-valued attribute (whose empty list was saved as `attr=""`); the pick had changed between JVM starts. Issue 704.
+
+### Data binding
+- Binding is faster on data with many repeated items: an XPath no longer builds a fresh model of the whole custom XML part each time (a 619-line invoice: 33 s to 13 s). After changing a part's DOM in place, call its `discardCacheXPathObject()`. Issue 703.
+- An XPath whose prefix is bound to a namespace URI not starting with a letter (SharePoint's GUID namespaces) works; it had thrown. Issue 105.
 
 ### Anonymiser
 - A field instruction Word splits across runs (`w:instrText`) is scrubbed as one; an argument in a later run had been kept as if it were the field's keyword (an `XE` index entry's text survived).
 - A section's header and footer references are kept; every one had been removed, leaving the headers and footers unreferenced and no page with any.
 
+
+See https://github.com/plutext/docx4j/blob/394cf02c81e0ce4a85c6da4e8de602ec81f34101/CHANGELOG.md for details.
 
 
 Version 17.3.6

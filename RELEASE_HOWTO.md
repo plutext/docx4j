@@ -218,6 +218,8 @@ $ sudo archlinux-java set java-17-openjdk
 Update pom.xml to incremented-SNAPSHOT
 
 
+stop the build host.
+
 ----
 
 Put in /docx4j dir, for example

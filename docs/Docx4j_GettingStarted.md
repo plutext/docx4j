@@ -5,7 +5,7 @@ Contents
   
 
 
-**This guide is for docx4j 17.3.6 (Java 11 and later); most of it applies to 11.5.x as well.   **
+**This guide is for docx4j 17.3.7 (Java 11 and later); most of it applies to 11.5.x as well.   **
 
 Version numbering jumped from 11.5.14 to 17.0.0 in part because of the following API changes:
 
@@ -152,7 +152,7 @@ To use docx4j 11.4 or later, ensure any code references **jakarta.xml.bind** (no
 
 `			<artifactId>``docx4j-JAXB-ReferenceImpl``</artifactId>`
 
-`			<version>17.3.6</version>`
+`			<version>17.3.7</version>`
 
 `		</dependency>`
 
@@ -166,7 +166,7 @@ To use docx4j 11.4 or later, ensure any code references **jakarta.xml.bind** (no
 
 `			<artifactId>``docx4j-JAXB-MOXy``</artifactId>`
 
-`			<version>17.3.6</version>`
+`			<version>17.3.7</version>`
 
 `		</dependency>`
 
@@ -178,7 +178,7 @@ If you want docx4j as one file, with nothing to resolve: from 17.0.4, docx4j-bun
 
 **docx4j-bundle** holds docx4j-core, the JAXB reference implementation runtime, docx4j-digsig, docx4j-markdown and docx4j-diffx, with all their dependencies.  Its published pom declares no dependencies at all, so Maven resolves nothing else.  The slf4j API is inside; a logging provider is not (see slf4j, below).  With it alone you can load, create, edit and save docx, pptx and xlsx, bind data, extract text, export Markdown and HTML, sign documents, compare two documents, and create and edit charts.
 
-**docx4j-bundle-extras** holds what PDF output needs: docx4j-export-fo, docx4j-chart-render (which draws charts, in PDF and HTML output), docx4j's FO renderer (a fork of Apache FOP), jaxb-xslfo, Batik, JEuclid and the font modules export-fo depends on (croscore, crosextra, symbol).  It holds nothing the base jar has, so alone it does nothing: beside docx4j-bundle of the same version, Docx4J.toPDF works and charts are drawn.  Do not put Apache FOP's own jars beside it: the extras carry org.apache.fop, and docx4j warns when both are on the classpath.
+**docx4j-bundle-extras** holds what PDF output needs: docx4j-export-fo, docx4j-chart-render (which draws charts and, from 17.3.7, shapes, effects and 3-D, in PDF and HTML output), docx4j's FO renderer (a fork of Apache FOP), jaxb-xslfo, Batik, JEuclid and the font modules export-fo depends on (croscore, crosextra, symbol).  It holds nothing the base jar has, so alone it does nothing: beside docx4j-bundle of the same version, Docx4J.toPDF works and charts and shapes are drawn.  Do not put Apache FOP's own jars beside it: the extras carry org.apache.fop, and docx4j warns when both are on the classpath.
 
 With Maven, depend on the extras and the base jar comes with it (its pom names docx4j-bundle as its one dependency):
 
@@ -188,7 +188,7 @@ With Maven, depend on the extras and the base jar comes with it (its pom names d
 
 `		<artifactId>docx4j-bundle-extras</artifactId>`
 
-`		<version>17.3.6</version>`
+`		<version>17.3.7</version>`
 
 `	</dependency>`
 
@@ -422,13 +422,11 @@ What a load does with those is set by the **docx4j.jaxb.mc.onLoad** property:
 
 The mode can also be given per load (WordprocessingMLPackage.load(.., McLoadMode), Docx4J.load) or per package (OpcPackage.setMcLoadMode).  From 17.4.0 the default becomes preserve, with Word's view still what a read gives; set the property to choose now.
 
-When docx4j draws, it takes one branch: the first mc:Choice whose Requires prefixes are all named in the **docx4j.jaxb.mc.preferChoice** property, otherwise the mc:Fallback.  The property is empty by default, so docx4j draws the fallback (what the producer wrote for a reader which understands nothing extra); set it, for example to wps, or to a14 for PowerPoint equations, to draw the choice instead.  The rule lives in org.docx4j.jaxb.McSelection.  
+When docx4j draws, it takes one branch: the first mc:Choice whose Requires prefixes are all named in the **docx4j.jaxb.mc.preferChoice** property, otherwise the mc:Fallback.  From 17.3.7 the property is wps wpg wpc by default, so docx4j draws a DrawingML shape's, group's or canvas's choice, as Word does (see Shapes, below); until 17.3.6 it was empty.  Set it empty to draw the fallback (what the producer wrote for a reader which understands nothing extra) as 17.3.6 did, if a document's shapes look worse drawn from their choice.  Add a14 to draw PowerPoint equations' choice.  The rule lives in org.docx4j.jaxb.McSelection.  
 
 When docx4j reads text (the text model, the Markdown export, and a TraversalUtil walk by default) it takes, from 17.3.4, the branch ECMA-376 Part 3 prescribes: the first mc:Choice whose Requires namespaces are all ones docx4j can read, from the published list org/docx4j/jaxb/understood-namespaces.txt, otherwise the mc:Fallback.  
 
-A branch docx4j can read is not always one it can draw: it reads a wps text box from the Choice, and draws its VML fallback.  McSelection.selectedBranch(McPurpose, AlternateContent) gives either.
-
-Where a producer has written the element somewhere the schema does not admit it (Word's own output has not been seen to), the load-time preprocessor resolves that one element to the branch docx4j draws, and logs a warning naming the parent.
+A branch docx4j can read is not always one it can draw: under the default property a DrawingML shape, group or canvas, a text box among them, is read and drawn from the same choice, but a 3D model (am3d) or ink (wpi) is read from its choice and drawn from its fallback.  McSelection.selectedBranch(McPurpose, AlternateContent) gives either.
 
 # Architecture
 
@@ -1288,11 +1286,11 @@ See also AnonSingle and AnonCorpus in docx4j-samples-docx4j.  Whichever way you 
 
 docx4j can convert a docx to HTML or XHTML.  You will find the generated HTML is clean (in comparison to the HTML Word produces).
 
-Docx4j’s HTML output is suitable for documents which contain paragraphs, tables and images.  From 17.0.4, equations are output as native MathML, and from 17.3.3 charts are drawn (an inline SVG, or a PNG; see Charts).  It can’t handle more exotic features, such as SmartArt or WordArt (DrawingML or VML).
+Docx4j’s HTML output is now suitable for documents which contain most docx features:
 
-Elsewhere on the web, you’ll find XSLT which can convert docx to HTML.  That XSLT is very complex, since it has to derive effective formatting from the hierarchy.
-
-In contrast, in docx4j, that logic is implemented in Java.  Because of this, docx4j’s XSLT is simple (Java XSLT extension functions do the heavy lifting).
+- From 17.0.4, **equations** are output as native MathML, 
+- from 17.3.3 **charts** are drawn (an inline SVG, or a PNG; see Charts), and 
+- from 17.3.7 **DrawingML** shapes, groups and canvases, with their text over them (an inline SVG, where docx4j-chart-render is on the classpath; without it, the text alone).  Pictures’ and shapes’ effects, picture frames and 3-D drawings are drawn too, as in the PDF.   **VML** shapes, text boxes, groups, horizontal rules and picture frames are drawn too, as in the PDF.  From 17.3.7 **SmartArt** is drawn as well, as it is in the PDF.
 
 In docx4j, you can create output using XSLT, or by traversing the document in Java.  The façade lets you specify which:
 
@@ -1407,6 +1405,15 @@ docx4j.convert.out.fo.images.resolution (or FOSettings.setImageResolution) chang
 To make the docx itself smaller, CompressPictures.compress(wordMLPackage, "220", true) does what Word’s Compress Pictures does.
 
 **Charts.  **From 17.3.3, charts in the docx are drawn in the PDF, on both FO pathways, as Office lays them out: SVG inside `fo:instream-foreign-object`, with its text kept as text.  docx4j-export-fo brings the module that draws them, docx4j-chart-render.  See Charts, below, for what it draws and its settings.
+
+**Shapes.  **
+
+- From 17.3.7, **DrawingML** shapes, groups and drawing canvases are drawn in the PDF as Word draws them: preset and custom geometry, solid, gradient, pattern and picture fills, and lines with their dashes and arrowheads, under the shape's text, which is set in the geometry's text rectangle.  A shape with no text is placed and wrapped as a picture is.  docx4j-chart-render draws them, as it draws charts.  
+- From 17.3.7 **VML** shapes are drawn too, as Word draws them: the preset elements and v:shape with their fill, line, arrowheads and shadow; a text box's shape under its text; groups; horizontal rules; a picture's frame.  
+
+**SmartArt.  **From 17.3.7, SmartArt is drawn in the PDF as Word draws it, from the drawing Word saves with the diagram (dsp:drawing): its shapes, lines, text and pictures, in the body, headers, footers and notes, and in groups and canvases.  A diagram saved without that drawing, by an earlier docx4j or another tool, is laid out from its layout definition as Word lays it out, on the 99 of Word’s 176 layouts where docx4j’s layout matches Word’s (7 of them only where the diagram has no hand edits); on any other, its text is set in its place as a list and a warning is logged (render.smartart.no\_engine).  docx4j-chart-render draws it, as it draws charts and shapes.
+
+**Effects and 3-D.**  From 17.3.7, pictures' and shapes' effects are drawn in the PDF as Word draws them: outer and inner shadows, glows, soft edges, reflections and preset shadows; a picture's frame (its geometry clips it, its line is drawn outside it, a fill behind it shows through a transparent picture); and 3-D drawings, with Word's cameras, bevels, extrusion and contour, lit by Word's light rigs and materials.  Each effect is a picture with alpha, and a JPEG picture still passes through to the PDF (a soft edge excepted); `docx4j.convert.out.effects.pixelsPerPoint` bounds their resolution.  docx4j-chart-render draws them.  What isn't drawn as Word draws it is logged as a warning with a code: `render.effect.blip_recolour` for a picture's colour adjustments (recolour, brightness and contrast, transparency), `render.effect.metafile` for a WMF or EMF picture's frame and effects, and so on.
 
 **Hyphenation.  **From 17.1.0, hyphenation in PDF output is driven by the document, as in Word: docx4j reads w:autoHyphenation, w:hyphenationZone, w:consecutiveHyphenLimit and w:doNotHyphenateCaps from settings.xml (and w:suppressAutoHyphens on a paragraph), and hyphenates only where the document asks for it.  Nothing needs configuring per document.
 
@@ -2265,7 +2272,7 @@ Similar functionality exists for pptx and xlsx.  `ChartCreator.inSlide` puts a c
 
 ## Drawing charts
 
-docx4j’s PDF and HTML output draw a chart as Office lays it out: its title, legend, axes, gridlines and series, with data labels and axis titles, in the chart’s own colours, fills (gradients and patterns), shadows and fonts.  The drawing is done by docx4j-chart-render, which docx4j-export-fo brings with it.  For charts in HTML output, or from ChartImages, without docx4j-export-fo, add docx4j-chart-render yourself (in the zip file, its jars are in optional/chart-render).  It draws the types above, in docx, pptx and xlsx, whether docx4j or Office made the chart.
+docx4j’s PDF and HTML output draw a chart as Office lays it out: its title, legend, axes, gridlines and series, with data labels and axis titles, in the chart’s own colours, fills (gradients and patterns), shadows and fonts.  The drawing is done by docx4j-chart-render, which docx4j-export-fo brings with it.  For charts (and from 17.3.7 shapes) in HTML output, or from ChartImages, without docx4j-export-fo, add docx4j-chart-render yourself (in the zip file, its jars are in optional/chart-render).  It draws the types above, in docx, pptx and xlsx, whether docx4j or Office made the chart.
 
 In a PDF a chart is drawn as vectors, with its text kept as text (`docx4j.chart.render.textAsShapes=true` draws the text as outlines instead); in HTML it is an inline svg element (`docx4j.convert.out.html.chartAsPng=true` writes a PNG instead).  pptx’s SVG-in-HTML output draws charts too.
 
@@ -2296,7 +2303,7 @@ for (ChartRef chart : Charts.in(pkg)) {
 
 # SmartArt
 
-docx4j supports reading docx and pptx files which contain SmartArt.
+docx4j supports reading docx and pptx files which contain SmartArt.  From 17.3.7 it draws it too, in PDF and HTML output: from the drawing Word saves with the diagram, or laid out from its layout definition (see docx to PDF via XSL FO).
 
 From docx4j 2.7.0, you can also generate SmartArt.
 
@@ -2306,7 +2313,7 @@ To do this, you need:
 - an XML file specifying the list of text items you want to render graphically
 - an XSLT which can convert a transformed version of that XML file into a SmartArt data file.
 
-Docx4j can be used to insert the SmartArt parts into a docx; Word or Powerpoint will then render it when the document is opened.
+Docx4j can be used to insert the SmartArt parts into a docx; Word or Powerpoint will then render it when the document is opened.  From 17.3.7, with docx4j-chart-render on the classpath, DiagramCache.write (in org.docx4j.model.diagram) also gives such a diagram the presentation model and the drawing Word saves with it, so that a reader that draws only that drawing (LibreOffice, a viewer) draws the diagram too; CreateDocxWithSmartArt and AddGloxToDocx call it.
 
 The code can be found in:
 
