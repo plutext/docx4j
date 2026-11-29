@@ -96,6 +96,14 @@ public abstract class AbstractExporter<CS extends AbstractConversionSettings, CC
 			
 			postprocess(conversionSettings, conversionContext, intermediateOutputStream, outputStream);			
 			currentTime = logDebugStep(log, "Postprocessing", currentTime);
+
+			// best-effort, and something was left out: one line saying so, naming the document's producer, a suspected
+			// cause where it isn't Microsoft Office (CR-089 phase 8).  Strict's refusal names it in its message.
+			ConversionReport report = conversionSettings.getReport();
+			if (report != null && !report.isComplete()) {
+				log.warn("The output leaves out " + report.getLeftOut().size() + " thing(s), reported above and in "
+						+ "the conversion's report" + report.producerNote());
+			}
 			
 			if (conversionSettings.getOpcPackage()!=preprocessedPackage) {
 				// We made a temp pkg, so clean up;

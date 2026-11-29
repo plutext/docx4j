@@ -838,6 +838,51 @@ public class PdfNotLostTest {
 		}
 	}
 
+	/** CR-089 phase 8 (Jason, 2026-11-30: "Better for an error to finger the producer (eg "suspected cause
+	 *  PHPWord")"): strict's refusal ends naming the document's producer from its docProps/app.xml, a suspected cause
+	 *  where it isn't Microsoft Office, and the report holds it.  The element is round 5's AL shape, PHPWord's: a VML
+	 *  picture whose size has a decimal comma, which the walk's guard leaves out. */
+	@Test
+	public void theRefusalNamesTheProducer() throws Exception {
+		String[][] cases = {
+				{"PHPWord", null, "PHPWord", " (suspected cause: PHPWord, the document's producer per its docProps/app.xml)"},
+				{"Microsoft Office Word", "16.0000", "Microsoft Office Word 16.0000",
+						" (the document's producer: Microsoft Office Word 16.0000, per its docProps/app.xml)"},
+				{null, null, null, null}};
+		for (String[] c : cases) {
+			WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+			p.getDocPropsExtendedPart().getContents().setApplication(c[0]);
+			p.getDocPropsExtendedPart().getContents().setAppVersion(c[1]);
+			MainDocumentPart mdp = p.getMainDocumentPart();
+			para(mdp, "TEXT of a document a producer wrote.");
+			java.awt.image.BufferedImage im = new java.awt.image.BufferedImage(8, 8, java.awt.image.BufferedImage.TYPE_INT_RGB);
+			ByteArrayOutputStream png = new ByteArrayOutputStream();
+			javax.imageio.ImageIO.write(im, "png", png);
+			BinaryPartAbstractImage ip = BinaryPartAbstractImage.createImagePart(p, png.toByteArray());
+			String rid = ip.getSourceRelationships().get(0).getId();
+			mdp.getContent().add(el("<w:p><w:r><w:pict><v:shape type=\"#_x0000_t75\" stroked=\"f\" "
+					+ "style=\"width:112,5pt; height:45,75pt;\"><v:imagedata r:id=\"" + rid + "\"/></v:shape></w:pict></w:r></w:p>"));
+
+			FOSettings settings = Docx4J.createFOSettings();
+			settings.setOpcPackage(p);
+			settings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
+			settings.setErrorHandling(org.docx4j.convert.out.ErrorHandling.STRICT);
+			try {
+				Docx4J.toFO(settings, new ByteArrayOutputStream(), Docx4J.FLAG_NONE);
+				org.junit.Assert.fail("strict, and the picture left out");
+			} catch (org.docx4j.openpackaging.exceptions.Docx4JException e) {
+				assertTrue(e.getMessage(), e.getMessage().startsWith(org.docx4j.convert.out.ConversionReport.ELEMENT_FAILED));
+				if (c[3] == null) {
+					assertFalse(e.getMessage(), e.getMessage().contains("producer"));
+				} else {
+					assertTrue(e.getMessage() + " / " + settings.getReport() + " / " + org.docx4j.convert.out.ConversionReport.producerOf(p),
+							e.getMessage().endsWith(c[3]));
+				}
+			}
+			assertEquals(c[2], settings.getReport().getProducer());
+		}
+	}
+
 	/** Y (CR-089 round 3): a vertical merge begun over grid columns 4-5 whose last continuation covers column 4 alone,
 	 *  w:gridAfter taking column 5.  docx4j spanned the merged cell four rows at two columns and wrote the gridAfter
 	 *  cell in the column the merge held: FOP refused the row (more cells than columns), and the whole PDF was lost.

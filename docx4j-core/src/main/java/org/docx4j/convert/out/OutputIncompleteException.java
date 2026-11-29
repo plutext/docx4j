@@ -33,8 +33,27 @@ public class OutputIncompleteException extends Docx4JRuntimeException {
 
 	private final transient ConversionReport.Entry entry;
 
+	/**
+	 * The first thing left out, and the exception that left it out; the message ends with the document's producer
+	 * where the conversion on this thread names one ({@link ConversionReport#producerNote()}, CR-089 phase 8).
+	 */
 	public OutputIncompleteException(ConversionReport.Entry entry, Throwable cause) {
-		super(entry.getCode() + (entry.getDetail().isEmpty() ? "" : ": " + entry.getDetail()), cause);
+		this(entry, cause, noteOfCurrent());
+	}
+
+	private static String noteOfCurrent() {
+		ConversionReport r = ConversionReport.current();
+		return r == null ? "" : r.producerNote();
+	}
+
+	/**
+	 * As {@link #OutputIncompleteException(ConversionReport.Entry, Throwable)}, its message ending with the document's
+	 * producer ({@link ConversionReport#producerNote()}: {@code " (suspected cause: PHPWord, ..)"}).
+	 * @since 17.3.8 (CR-089 phase 8)
+	 */
+	public OutputIncompleteException(ConversionReport.Entry entry, Throwable cause, String producerNote) {
+		super(entry.getCode() + (entry.getDetail().isEmpty() ? "" : ": " + entry.getDetail())
+				+ (producerNote == null ? "" : producerNote), cause);
 		this.entry = entry;
 	}
 

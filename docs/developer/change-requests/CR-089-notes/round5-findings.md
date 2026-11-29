@@ -104,7 +104,10 @@ its tools in `~/fop-session-tools/2026-11-29-cr089-r5/fork/`). Nothing built; Ja
 | AL. A VML picture's size with a decimal comma | 1: `9ef94d850e…` | `width:112,5pt; height:45,75pt` in a header picture's `v:shape` style, from PHPWord (a comma-decimal locale's number): `WordXmlPictureE10`'s `Float.parseFloat` throws, and the walk's guard leaves the picture out, reported | lost (the NumberFormatException, no guard) |
 | U2. A part JAXB can't read for one value | 1: `55ad88d228…` | `o:spt="ole_rId1"`, LibreOffice 24.2 writing an OLE object's shape type where VML's schema has a float, in headers 2 and 3: JAXB's NumberFormatException makes each part unreadable (CR-065), the preprocess copy is refused (D4), and best-effort converts the document with both headers left out, reported (their text and the OLE picture) | lost (an NPE in `XmlUtils.deepCopyFast`) |
 
-Both convert under best-effort where 17.3.7 lost them; what each lacks is in the report.
+Both convert under best-effort where 17.3.7 lost them; what each lacks is in the report. Their producers, PHPWord
+and LibreOffice 24.2, are as the documents' `docProps/app.xml` state them; since phase 8 the report and strict's
+refusal name them, and `producers.md` tallies every round's producers (Jason: gather the data before deciding on a
+fix for a producer's markup).
 
 ## 6. What each needs, as read so far
 
@@ -151,7 +154,17 @@ evening (`~/fop-session-tools/2026-11-29-cr089-r5/`); V2 set aside.
   `iCCP` chunk, or as decoded pixels; upstream, FOP's raw PNG loader could ignore such a profile. To the fork's session
   for its §6.6 list.
 - **AL.** What Word reads for `112,5pt` in a VML style (a probe: 112.5, 112, or nothing), then the dimension read made
-  lenient as J's was (`LenientInteger`).
+  lenient as J's was (`LenientInteger`). **Measured on round cr089-al1** (2026-11-30, VM go 541; a header picture of
+  200 by 100 px with no pHYs, each case twice, all silent, a and b agreeing; read by the portfolio and here; Jason:
+  report, no fix until he says): Word cuts the number at the comma and reads what is left as **px**: `112,5pt` by
+  `45,75pt` is drawn 84 by 33.8 pt (112 and 45 px), and its save writes `width:84.2pt;height:33.8pt`; a comma in the
+  width alone, the width alone so read (84.2 by 45.95). So in Word, PHPWord's picture is three quarters of its
+  intended size, without a word. Word rounds a VML size to its own grid, within 0.2 pt (112.5 by 45.75 saved 112.45
+  by 45.95; 112 by 45, 111.9 by 44.85). Unmeasured: a style with no width or height is drawn as a square of 49.9 pt,
+  not the picture's own 150 by 75, from where unknown. Not fixed: on Jason's principle (phase 8), the refusal names
+  PHPWord as the suspected cause, and a fix waits for the data. Recorded as a Word defect, at Jason's word: WD-007
+  in `docx4j-portfolio`'s `docs/word_defects.md` (a VML length with a decimal comma is cut at the comma and read as
+  px).
 - **U2.** U's general case, left for Jason's word in phase 5: a value JAXB can't parse should lose that value, not the
   part (JAXB's reference implementation throws a NumberFormatException where it might report it). Where:
   `JaxbXmlPart`'s unmarshal, shared by every part.

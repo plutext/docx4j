@@ -132,9 +132,13 @@ public abstract class AbstractConversionSettings { //implements ConversionFeatur
 		return report;
 	}
 
-	/** For the exporter: a new report for the conversion starting with these settings.  @since 17.3.8 */
+	/**
+	 * For the exporter: a new report for the conversion starting with these settings, naming the document's producer
+	 * ({@link ConversionReport#producerOf}).  @since 17.3.8
+	 */
 	public ConversionReport startReport() {
 		report = new ConversionReport(getErrorHandling());
+		report.setProducer(ConversionReport.producerOf(getOpcPackage()));
 		return report;
 	}
 

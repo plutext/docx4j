@@ -28,6 +28,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.docx4j.openpackaging.packages.OpcPackage;
+import org.docx4j.openpackaging.parts.DocPropsExtendedPart;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * What one conversion to PDF or HTML left out of the document, or drew other than as Word draws it, so far as docx4j
  * knows (CR-089 D1d): read it from the settings after the conversion ({@link AbstractConversionSettings#getReport}).
@@ -129,8 +134,11 @@ public final class ConversionReport {
 		}
 	}
 
+	private static final Logger log = LoggerFactory.getLogger(ConversionReport.class);
+
 	private final ErrorHandling handling;
 	private final Map<String, Entry> entries = new LinkedHashMap<>();
+	private volatile String producer;
 
 	/** A report for one conversion under this handling (null: the JVM's, {@link ErrorHandling#fromProperties()}) */
 	public ConversionReport(ErrorHandling handling) {
@@ -140,6 +148,71 @@ public final class ConversionReport {
 	/** The handling this conversion ran under */
 	public ErrorHandling getErrorHandling() {
 		return handling;
+	}
+
+	// ------------------------------------------------------------------ the document's producer
+
+	/**
+	 * The application that wrote the document, as its {@code docProps/app.xml} names it (Application, then
+	 * AppVersion: {@code PHPWord}, {@code LibreOffice/24.2.0.3$Windows_X86_64 ..}, {@code Microsoft Office Word
+	 * 16.0000}), or null where it names none.  As the package states it: a document can claim a producer it wasn't
+	 * made by.  Set when the conversion starts.
+	 *
+	 * @since 17.3.8 (CR-089 phase 8: Jason, 2026-11-30, "Better for an error to finger the producer (eg "suspected
+	 * cause PHPWord")")
+	 */
+	public String getProducer() {
+		return producer;
+	}
+
+	/** For the exporter: the document's producer ({@link #producerOf}).  @since 17.3.8 */
+	public void setProducer(String producer) {
+		this.producer = producer;
+	}
+
+	/**
+	 * Whether the producer is a suspected cause of what was left out: one is named, and it isn't Microsoft Office.  A
+	 * document Word wrote that docx4j can't convert is more likely docx4j's defect than Word's; one another
+	 * application wrote, more often markup Word tolerates but the schema doesn't allow (CR-089's rounds: PHPWord's
+	 * {@code 112,5pt}, LibreOffice's {@code o:spt="ole_rId1"}).  @since 17.3.8
+	 */
+	public boolean isProducerSuspected() {
+		String p = producer;
+		return p != null && !p.startsWith("Microsoft");
+	}
+
+	/**
+	 * The producer, as a refusal or a summary names it: {@code " (suspected cause: PHPWord, the document's producer
+	 * per its docProps/app.xml)"}, {@code " (the document's producer: Microsoft Office Word 16.0000, per its
+	 * docProps/app.xml)"}; "" where none is named.  @since 17.3.8
+	 */
+	public String producerNote() {
+		String p = producer;
+		if (p == null) return "";
+		return isProducerSuspected()
+				? " (suspected cause: " + p + ", the document's producer per its docProps/app.xml)"
+				: " (the document's producer: " + p + ", per its docProps/app.xml)";
+	}
+
+	/**
+	 * The producer a package names in its {@code docProps/app.xml}: Application, and AppVersion where given, at
+	 * most 100 characters; null where it has no such part, the part names no application, or can't be read.  Never
+	 * throws: the conversion doesn't depend on it.  @since 17.3.8
+	 */
+	public static String producerOf(OpcPackage pkg) {
+		if (pkg == null) return null;
+		try {
+			DocPropsExtendedPart part = pkg.getDocPropsExtendedPart();
+			if (part == null) return null;
+			org.docx4j.docProps.extended.Properties props = part.getContents();
+			if (props == null || props.getApplication() == null || props.getApplication().trim().isEmpty()) return null;
+			String version = props.getAppVersion() == null ? "" : props.getAppVersion().trim();
+			String p = props.getApplication().trim() + (version.isEmpty() ? "" : " " + version);
+			return p.length() > 100 ? p.substring(0, 100) + "\u2026" : p;
+		} catch (Exception | LinkageError e) {
+			log.debug("docProps/app.xml not read for the producer: " + e.getMessage());
+			return null;
+		}
 	}
 
 	/**
@@ -187,7 +260,7 @@ public final class ConversionReport {
 	 */
 	public void checkComplete() {
 		Entry e = getFirstFatal();
-		if (e != null) throw new OutputIncompleteException(e, e.cause);
+		if (e != null) throw new OutputIncompleteException(e, e.cause, producerNote());
 	}
 
 	/** Adds an entry, or counts a repeat; returns it */
@@ -210,7 +283,8 @@ public final class ConversionReport {
 
 	@Override
 	public synchronized String toString() {
-		return "ConversionReport[" + handling + ", " + entries.values() + "]";
+		return "ConversionReport[" + handling + (producer == null ? "" : ", producer " + producer) + ", "
+				+ entries.values() + "]";
 	}
 
 	// ------------------------------------------------------------------ the reporting points

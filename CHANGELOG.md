@@ -55,6 +55,7 @@ Changes in Version 17.3.8
 - A document of two sections or more whose last section's properties are in its last paragraph, the body holding none, no longer loses the whole PDF or HTML (since 8.x). CR-089.
 - A WMF poly-polygon is filled as GDI fills it, its polygons together by the fill mode: under WINDING their overlaps were left empty, and a metafile of 2,672 polygons took the conversion past 5 minutes (now 0.05 s). CR-089.
 - A section with no `w:pgSz` is a Letter page, and one with no `w:pgMar` has margins of 1440 twips, as Word reads them, whatever the `docx4j.PageSize`, `docx4j.PageOrientationLandscape` and `docx4j.PageMargins` properties say (A4 by default). The properties now set a new document's page, and that of a body with no `w:sectPr` at all, which Word takes from the machine's defaults. CR-089.
+- The conversion's report names the document's producer, as its `docProps/app.xml` states it (`ConversionReport.getProducer`), and strict's refusal ends with it, a suspected cause where it isn't Microsoft Office ("suspected cause: PHPWord, the document's producer per its docProps/app.xml"); best-effort logs one line naming it when something was left out. CR-089.
 
 ### PDF output
 - A section whose `w:pgMar` lacks a margin (`<w:pgMar w:header="720" w:footer="720"/>`) is laid out with 1440 twips there, as Word reads it; the whole PDF was lost. CR-089.
