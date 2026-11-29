@@ -448,6 +448,84 @@ public class PdfNotLostTest {
 		assertPdf(loaded);
 	}
 
+	/** AA (CR-089 round 4): a paragraph of many breaks.  The visitor asks of each break whether it opens or ends its
+	 *  paragraph, and collected the paragraph's leaves again for each: quadratic in its breaks (a corpus document's
+	 *  16,383 breaks in 25 paragraphs took its FO past 300 s).  Now read once for the paragraph.  Here 12,000 breaks,
+	 *  each after text in its own run: the FO took 19 s, in this test's settings, and takes about 2 s. */
+	@Test
+	public void aaAParagraphOfManyBreaks() throws Exception {
+		int breaks = 12000;
+		StringBuilder sb = new StringBuilder("<w:p>");
+		for (int i = 0; i < breaks; i++) sb.append("<w:r><w:t>x</w:t><w:br/></w:r>");
+		sb.append("<w:r><w:t>THE END of the paragraph.</w:t></w:r></w:p>");
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		p.getMainDocumentPart().getContent().add(el(sb.toString()));
+		long t0 = System.nanoTime();
+		Document fo = strictFo(p);
+		long ms = (System.nanoTime() - t0) / 1000000;
+		assertTrue(text(fo).contains("THE END of the paragraph."));
+		assertTrue("the FO of " + breaks + " breaks took " + ms + " ms", ms < 10000);
+	}
+
+	/** AB (CR-089 round 4): each header's relationships a copy of the document's, so that a header names itself and
+	 *  the other (a corpus document's every header and footer): the conversion's copy of the package followed the
+	 *  cycle to a StackOverflowError, which lost the whole document.  Each part's relationships are copied once. */
+	@Test
+	public void abAHeaderWhoseRelationshipsNameItself() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart[] headers = new org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart[2];
+		Relationship[] rels = new Relationship[2];
+		for (int i = 0; i < 2; i++) {
+			headers[i] = new org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart(
+					new org.docx4j.openpackaging.parts.PartName("/word/header" + (i + 1) + ".xml"));
+			headers[i].setJaxbElement((org.docx4j.wml.Hdr) el("<w:hdr><w:p><w:r><w:t>HEADER " + (i + 1)
+					+ "</w:t></w:r></w:p></w:hdr>"));
+			rels[i] = mdp.addTargetPart(headers[i]);
+		}
+		for (org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart h : headers) {
+			for (int i = 0; i < 2; i++) {
+				Relationship rel = new org.docx4j.relationships.ObjectFactory().createRelationship();
+				rel.setType(Namespaces.HEADER);
+				rel.setTarget("header" + (i + 1) + ".xml");
+				h.getRelationshipsPart().addRelationship(rel);
+			}
+		}
+		para(mdp, "TEXT of the document.");
+		mdp.getContent().add(el("<w:p><w:pPr><w:sectPr><w:headerReference w:type=\"default\" r:id=\"" + rels[0].getId()
+				+ "\"/><w:headerReference w:type=\"first\" r:id=\"" + rels[1].getId() + "\"/><w:titlePg/></w:sectPr></w:pPr></w:p>"));
+
+		WordprocessingMLPackage loaded = WordprocessingMLPackage.load(new ByteArrayInputStream(save(p)));
+		String text = text(strictFo(loaded));
+		assertTrue(text, text.contains("TEXT of the document.") && text.contains("HEADER 1") && text.contains("HEADER 2"));
+		assertPdf(loaded);
+	}
+
+	/** AG (CR-089 round 4): a table whose w:tblStyle names a character style (a corpus document's "Heading 5 Char",
+	 *  8 tables) or a paragraph style: StyleUtil refused to merge a style of another type, and the walk's guard left
+	 *  the table out (17.3.7 silently).  Word reads such a w:tblStyle as naming none, the table taking the default
+	 *  table style (round cr089-ag1); so does docx4j, and the table is converted, complete under strict. */
+	@Test
+	public void agATableStyleThatIsNotATableStyle() throws Exception {
+		for (String id : new String[] { "AgChar", "AgPara" }) {
+			WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+			MainDocumentPart mdp = p.getMainDocumentPart();
+			boolean character = id.equals("AgChar");
+			mdp.getStyleDefinitionsPart().getJaxbElement().getStyle().add((org.docx4j.wml.Style) el(
+					"<w:style w:type=\"" + (character ? "character" : "paragraph") + "\" w:customStyle=\"1\" w:styleId=\""
+					+ id + "\"><w:name w:val=\"" + id + "\"/>" + (character ? "" : "<w:pPr><w:keepNext/></w:pPr>")
+					+ "<w:rPr><w:b/><w:sz w:val=\"28\"/></w:rPr></w:style>"));
+			para(mdp, "BEFORE the table.");
+			mdp.getContent().add(el("<w:tbl><w:tblPr><w:tblStyle w:val=\"" + id + "\"/><w:tblW w:w=\"4000\" w:type=\"dxa\"/>"
+					+ "</w:tblPr><w:tblGrid><w:gridCol w:w=\"4000\"/></w:tblGrid><w:tr>" + tc("", "THE CELL of " + id)
+					+ "</w:tr></w:tbl>"));
+			para(mdp, "AFTER the table.");
+			String text = text(strictFo(p));
+			assertTrue(text, text.contains("THE CELL of " + id));
+			assertPdf(p);
+		}
+	}
+
 	private static byte[] entry(byte[] docx, String name) throws Exception {
 		try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(docx))) {
 			for (ZipEntry e; (e = in.getNextEntry()) != null;) {

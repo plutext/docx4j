@@ -605,6 +605,16 @@ public final class PartName implements Comparable<PartName> {
 //		}
 
 	/**
+	 * The name of the relationships part of the part named, in the form the name was given: with a leading
+	 * slash ({@code /word/document.xml} gives {@code /word/_rels/document.xml.rels}), which is a part name,
+	 * or without one ({@code word/document.xml} gives {@code word/_rels/document.xml.rels}), which is the
+	 * form a {@code PartStore} and a zip entry take.
+	 * <p>
+	 * A part at the package root keeps to that as well: {@code /document.xml} gives
+	 * {@code /_rels/document.xml.rels} and {@code document.xml} gives {@code _rels/document.xml.rels}.
+	 * Before 17.3.8 the second came back with a leading slash, which no part store holds, so a package
+	 * whose main part is at its root loaded as that one part, its relationships never read (CR-089 class AH).
+	 *
 	 *  @see URIHelper.getRelationshipPartName for Wygwam's
 	 *  implementation which I only found after writing this
 	 */
@@ -625,11 +635,11 @@ public final class PartName implements Comparable<PartName> {
 //				log.info("**" + leftBit + "/_rels" + rightBit + ".rels" );
 				return leftBit + "/_rels" + rightBit + ".rels" ;
 			} else {
-				// eg partname: foo.ext (ie in root)
-				if (!rightBit.startsWith("/"))
-					rightBit="/" + rightBit;
-//				log.info("**" + "/_rels" + rightBit + ".rels" );
-				return "/_rels" + rightBit + ".rels" ;				
+				// eg partname: foo.ext or /foo.ext (ie in root): answer in the form given
+				if (rightBit.startsWith("/")) {
+					return "/_rels" + rightBit + ".rels" ;
+				}
+				return "_rels/" + rightBit + ".rels" ;
 			}
 		}
 	

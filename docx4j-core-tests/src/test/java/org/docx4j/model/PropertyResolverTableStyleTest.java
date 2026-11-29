@@ -142,7 +142,64 @@ public class PropertyResolverTableStyleTest {
 		assertNull(resolver.getEffectiveTableStyle(tblPr("Grid2")).getTblPr().getTblCellMar());
 	}
 
+	/**
+	 * CR-089 round cr089-ag1: a w:tblStyle naming no table style (a character style, a paragraph
+	 * style, a numbering style, a missing id) is read as naming none, as Word reads it: the table
+	 * takes the default table style. Here the default is named otherwise, so that it applies as
+	 * written (its 300) and is told from the built-in (108). A style of another type which held
+	 * properties threw until 17.3.8 (the table left out); a missing one took the built-in.
+	 */
+	@Test
+	public void aTblStyleNamingNoTableStyleTakesTheDefault() throws Exception {
+		tableNormal.getName().setVal("My Default");
+		otherStyle("SomeChar", "character");
+		otherStyle("SomePara", "paragraph");
+		otherStyle("SomeNum", "numbering");
+		otherStyle("NoType", null);
+		PropertyResolver resolver = new PropertyResolver(pkg);
+		for (String id : new String[] { "SomeChar", "SomePara", "SomeNum", "NoType", "Normal", "Nope" }) {
+			assertEquals(id, tableNormal.getStyleId(), resolver.getTableStyleIdOf(tblPr(id)));
+			assertEquals(id, 300, left(resolver.getEffectiveTableStyle(tblPr(id))));
+			org.junit.Assert.assertFalse(id, resolver.namesTableStyle(id));
+			org.junit.Assert.assertFalse(id, new org.docx4j.model.table.TableContext(table(id), resolver).namesStyle());
+		}
+		org.junit.Assert.assertTrue(resolver.namesTableStyle("Grid2"));
+		org.junit.Assert.assertTrue(new org.docx4j.model.table.TableContext(table("Grid2"), resolver).namesStyle());
+	}
+
+	/** The corpus documents' shape (a character style named; the default Word's Normal Table): the built-in, no throw. */
+	@Test
+	public void aCharacterStyleNamedWithTheTemplatesDefault() throws Exception {
+		otherStyle("Heading5Char", "character");
+		assertEquals(108, left(new PropertyResolver(pkg).getEffectiveTableStyle(tblPr("Heading5Char"))));
+	}
+
 	// ---------------------------------------------------------------- helpers
+
+	/** A style of another type (or none), holding properties, as the corpus documents' did. */
+	private void otherStyle(String styleId, String type) {
+		Style s = F.createStyle();
+		if (type != null) s.setType(type);
+		s.setStyleId(styleId);
+		Style.Name n = F.createStyleName();
+		n.setVal(styleId);
+		s.setName(n);
+		org.docx4j.wml.RPr rPr = F.createRPr();
+		rPr.setB(F.createBooleanDefaultTrue());
+		s.setRPr(rPr);
+		if (!"character".equals(type)) {
+			org.docx4j.wml.PPr pPr = F.createPPr();
+			pPr.setKeepNext(F.createBooleanDefaultTrue());
+			s.setPPr(pPr);
+		}
+		pkg.getMainDocumentPart().getStyleDefinitionsPart().getJaxbElement().getStyle().add(s);
+	}
+
+	private static org.docx4j.wml.Tbl table(String styleId) {
+		org.docx4j.wml.Tbl tbl = F.createTbl();
+		tbl.setTblPr(tblPr(styleId));
+		return tbl;
+	}
 
 	private static int left(Style s) {
 		return s.getTblPr().getTblCellMar().getLeft().getW().intValue();

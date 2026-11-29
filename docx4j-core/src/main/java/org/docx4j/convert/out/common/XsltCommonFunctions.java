@@ -315,19 +315,125 @@ public class XsltCommonFunctions {
     			|| leaf instanceof org.docx4j.wml.R.SoftHyphen;
     }
 
+    /**
+     * A paragraph's leaves ({@link #paragraphLeaves(P)}) read once, with what the tab and break readers below ask of
+     * a leaf's place among them: so that a converter asking of each tab and break in a paragraph asks in constant
+     * time.  Collecting the leaves again for each was quadratic in a paragraph's breaks: a corpus document of 16,383
+     * breaks in 25 paragraphs took past 300 s to reach FOP (CR-089 round 4, class AA).  The visitor's generator keeps
+     * one for the paragraph it is in; it reads the paragraph as it was made, so it is made again for a paragraph
+     * whose content has changed.
+     *
+     * <p>Each reader answers as its static namesake, which makes an index for the one question.  A leaf the
+     * paragraph holds twice (one object added at two places) is read as before, by a walk of the leaves.</p>
+     *
+     * @since 17.3.8
+     */
+    public static final class ParagraphLeafIndex {
+
+    	private final P paragraph;
+    	private final List<Object> leaves;
+    	/** each leaf's first place */
+    	private final java.util.IdentityHashMap<Object, Integer> place;
+    	/** the leaves held at more than one place */
+    	private final java.util.Set<Object> repeated;
+    	/** at i: how many of the leaves before place i are tabs, are visible, are visible and not tabs */
+    	private final int[] tabsBefore;
+    	private final int[] visibleBefore;
+    	private final int[] otherVisibleBefore;
+
+    	private ParagraphLeafIndex(P paragraph) {
+    		this.paragraph = paragraph;
+    		this.leaves = paragraphLeaves(paragraph);
+    		int n = leaves.size();
+    		place = new java.util.IdentityHashMap<Object, Integer>(n * 2);
+    		repeated = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Object, Boolean>());
+    		tabsBefore = new int[n + 1];
+    		visibleBefore = new int[n + 1];
+    		otherVisibleBefore = new int[n + 1];
+    		for (int i = 0; i < n; i++) {
+    			Object leaf = leaves.get(i);
+    			if (place.containsKey(leaf)) repeated.add(leaf);
+    			else place.put(leaf, i);
+    			boolean tab = leaf instanceof R.Tab;
+    			boolean visible = isVisibleLeaf(leaf);
+    			tabsBefore[i + 1] = tabsBefore[i] + (tab ? 1 : 0);
+    			visibleBefore[i + 1] = visibleBefore[i] + (visible ? 1 : 0);
+    			otherVisibleBefore[i + 1] = otherVisibleBefore[i] + (visible && !tab ? 1 : 0);
+    		}
+    	}
+
+    	/** The index of a paragraph's leaves (null for a null paragraph). */
+    	public static ParagraphLeafIndex of(P p) {
+    		return p == null ? null : new ParagraphLeafIndex(p);
+    	}
+
+    	/** The paragraph indexed. */
+    	public P paragraph() {
+    		return paragraph;
+    	}
+
+    	/** Whether the leaf is among the paragraph's leaves. */
+    	public boolean contains(Object leaf) {
+    		return place.containsKey(leaf);
+    	}
+
+    	/** As {@link XsltCommonFunctions#leadingTabOrdinal(R.Tab)}. */
+    	public int leadingTabOrdinal(R.Tab tab) {
+    		Integer i = place.get(tab);
+    		if (i == null) return -1;
+    		return otherVisibleBefore[i] > 0 ? -1 : tabsBefore[i];
+    	}
+
+    	/** As {@link XsltCommonFunctions#tabOrdinal(R.Tab)}. */
+    	public int tabOrdinal(R.Tab tab) {
+    		Integer i = place.get(tab);
+    		return i == null ? tabsBefore[leaves.size()] : tabsBefore[i];
+    	}
+
+    	/** As {@link XsltCommonFunctions#followingTabs(R.Tab)}. */
+    	public int followingTabs(R.Tab tab) {
+    		Integer i = place.get(tab);
+    		if (i == null) return 0;
+    		if (repeated.contains(tab)) {
+    			int tabs = 0;
+    			for (int k = i + 1; k < leaves.size(); k++) {
+    				Object leaf = leaves.get(k);
+    				if (leaf != tab && leaf instanceof R.Tab) tabs++;
+    			}
+    			return tabs;
+    		}
+    		return tabsBefore[leaves.size()] - tabsBefore[i + 1];
+    	}
+
+    	/** As {@link XsltCommonFunctions#isTrailingBreak(Br)}. */
+    	public boolean isTrailingBreak(Br br) {
+    		Integer i = place.get(br);
+    		if (i == null) return false;
+    		if (repeated.contains(br)) {
+    			for (int k = i + 1; k < leaves.size(); k++) {
+    				Object leaf = leaves.get(k);
+    				if (leaf != br && isVisibleLeaf(leaf)) return false;
+    			}
+    			return true;
+    		}
+    		return visibleBefore[leaves.size()] == visibleBefore[i + 1];
+    	}
+
+    	/** As {@link XsltCommonFunctions#isLeadingBreak(Br)}. */
+    	public boolean isLeadingBreak(Br br) {
+    		Integer i = place.get(br);
+    		return i != null && visibleBefore[i] == 0;
+    	}
+    }
+
     /** How many tabs precede this one at the start of its paragraph (0 for the
      *  first), or -1 when anything visible other than tabs comes before it.
+     *  For each tab of a paragraph, {@link ParagraphLeafIndex} reads the paragraph once.
      *  @since 17.0.5 */
     public static int leadingTabOrdinal(R.Tab tab) {
     	P p = paragraphOf(tab);
     	if (p == null) return -1;
-    	int tabs = 0;
-    	for (Object leaf : paragraphLeaves(p)) {
-    		if (leaf == tab) return tabs;
-    		if (leaf instanceof R.Tab) tabs++;
-    		else if (isVisibleLeaf(leaf)) return -1;
-    	}
-    	return -1;
+    	return ParagraphLeafIndex.of(p).leadingTabOrdinal(tab);
     }
 
     /** How many tabs precede this one in its paragraph (whatever else is between
@@ -336,12 +442,7 @@ public class XsltCommonFunctions {
     public static int tabOrdinal(R.Tab tab) {
     	P p = paragraphOf(tab);
     	if (p == null) return 0;
-    	int tabs = 0;
-    	for (Object leaf : paragraphLeaves(p)) {
-    		if (leaf == tab) return tabs;
-    		if (leaf instanceof R.Tab) tabs++;
-    	}
-    	return tabs;
+    	return ParagraphLeafIndex.of(p).tabOrdinal(tab);
     }
 
     /**
@@ -355,25 +456,16 @@ public class XsltCommonFunctions {
     public static int followingTabs(R.Tab tab) {
     	P p = paragraphOf(tab);
     	if (p == null) return 0;
-    	int tabs = 0;
-    	boolean seen = false;
-    	for (Object leaf : paragraphLeaves(p)) {
-    		if (leaf == tab) { seen = true; continue; }
-    		if (seen && leaf instanceof R.Tab) tabs++;
-    	}
-    	return tabs;
+    	return ParagraphLeafIndex.of(p).followingTabs(tab);
     }
 
-    /** Whether nothing visible follows this break in its paragraph.  @since 17.0.5 */
+    /** Whether nothing visible follows this break in its paragraph.
+     *  For each break of a paragraph, {@link ParagraphLeafIndex} reads the paragraph once.
+     *  @since 17.0.5 */
     public static boolean isTrailingBreak(Br br) {
     	P p = paragraphOf(br);
     	if (p == null) return false;
-    	boolean seen = false;
-    	for (Object leaf : paragraphLeaves(p)) {
-    		if (leaf == br) { seen = true; continue; }
-    		if (seen && isVisibleLeaf(leaf)) return false;
-    	}
-    	return seen;
+    	return ParagraphLeafIndex.of(p).isTrailingBreak(br);
     }
 
     /**
@@ -388,15 +480,8 @@ public class XsltCommonFunctions {
     public static boolean isLeadingBreak(Br br) {
     	P p = paragraphOf(br);
     	if (p == null) return false;
-    	boolean seen = false;
-    	boolean followed = false;
-    	for (Object leaf : paragraphLeaves(p)) {
-    		if (leaf == br) { seen = true; continue; }
-    		if (!isVisibleLeaf(leaf)) continue;
-    		if (!seen) return false;   // something visible before it
-    		followed = true;
-    	}
-    	/* A paragraph of nothing but this break is two lines in Word - the empty line
+    	/* nothing visible before it (ParagraphLeafIndex: visibleBefore 0).
+    	 * A paragraph of nothing but this break is two lines in Word - the empty line
     	 * before the break and the paragraph mark's line after it - so the break opens
     	 * the paragraph whether or not anything follows it.  Measured on a 311-page
     	 * corpus report whose every table is followed by such a paragraph, 152 of them
@@ -405,7 +490,7 @@ public class XsltCommonFunctions {
     	 * before the break missing, ours was one line short (42.9).  A break which ends
     	 * a paragraph after text is not this case (something visible precedes it).
     	 * @since 17.2.0 */
-    	return seen;
+    	return ParagraphLeafIndex.of(p).isLeadingBreak(br);
     }
 
     /**

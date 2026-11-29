@@ -893,7 +893,7 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 		}
 		
 		if ((br.getType()==null || br.getType().equals(STBrType.TEXT_WRAPPING))
-				&& XsltCommonFunctions.isLeadingBreak(br)) {
+				&& leafIndex(br) != null && leafIndex(br).isLeadingBreak(br)) {
 			// Word gives a break which opens a paragraph an empty line of its own, as it
 			// does one which ends it (measured, CR-001 §4.3); a no-break space makes one
 			DocumentFragment line = XsltCommonFunctions.fontSelectorForGeneratedText(conversionContext, pPr, rPr, "\u00A0");
@@ -931,7 +931,7 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 		}
 
 		if ((br.getType()==null || br.getType().equals(STBrType.TEXT_WRAPPING))
-				&& XsltCommonFunctions.isTrailingBreak(br)) {
+				&& leafIndex(br) != null && leafIndex(br).isTrailingBreak(br)) {
 			// Word gives a break at the end of a paragraph an empty line of its own
 			// (measured, CR-001 §6.10); a no-break space in the run's font makes one
 			DocumentFragment line = XsltCommonFunctions.fontSelectorForGeneratedText(conversionContext, pPr, rPr, "\u00A0");
@@ -950,9 +950,10 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 	
 	@Override
 	protected void convertTabToNode(FOConversionContext conversionContext, Document document, org.docx4j.wml.R.Tab tab) throws DOMException {
-		leadingTabOrdinal = XsltCommonFunctions.leadingTabOrdinal(tab);
-		tabOrdinal = XsltCommonFunctions.tabOrdinal(tab);
-		followingTabs = XsltCommonFunctions.followingTabs(tab);
+		XsltCommonFunctions.ParagraphLeafIndex leaves = leafIndex(tab);
+		leadingTabOrdinal = leaves == null ? -1 : leaves.leadingTabOrdinal(tab);
+		tabOrdinal = leaves == null ? 0 : leaves.tabOrdinal(tab);
+		followingTabs = leaves == null ? 0 : leaves.followingTabs(tab);
 		try {
 			convertTabToNode(conversionContext, document);
 		} finally {
@@ -960,6 +961,22 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 			tabOrdinal = 0;
 			followingTabs = 0;
 		}
+	}
+
+	/** The leaves of the paragraph whose tabs and breaks are being converted, read once for the paragraph, not once
+	 *  for each tab and break: that was quadratic in a paragraph's breaks (CR-089 round 4, class AA: 16,383 breaks in
+	 *  25 paragraphs, past 300 s).  @since 17.3.8 */
+	private XsltCommonFunctions.ParagraphLeafIndex leafIndex;
+
+	/** The index of the leaf's paragraph (null where it is in none), made again for another paragraph, or for a leaf
+	 *  the one made doesn't hold.  @since 17.3.8 */
+	private XsltCommonFunctions.ParagraphLeafIndex leafIndex(Object leaf) {
+		P p = XsltCommonFunctions.paragraphOf(leaf);
+		if (p == null) return null;
+		if (leafIndex == null || leafIndex.paragraph() != p || !leafIndex.contains(leaf)) {
+			leafIndex = XsltCommonFunctions.ParagraphLeafIndex.of(p);
+		}
+		return leafIndex;
 	}
 
 	/** the tab being converted: how many tabs precede it at its paragraph's start, or -1 */

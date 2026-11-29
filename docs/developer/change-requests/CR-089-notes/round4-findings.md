@@ -112,8 +112,26 @@ unchanged) converts the document under strict in 17.5 s.
   gate b589 against b588, 0 movers, events and probes equal; CR-092 §5.1.
 - **AA.** `isTrailingBreak` (and the leading-tab and leading-break readers beside it): the paragraph's leaves
   collected once per paragraph (or the trailing break found in one pass and remembered), not once per break.
+  **Fixed in phase 6** (2026-11-29): `XsltCommonFunctions.ParagraphLeafIndex` reads a paragraph's leaves once, with
+  each leaf's place and the counts before it (tabs, visible leaves, visible leaves other than tabs), and answers the
+  five readers (`leadingTabOrdinal`, `tabOrdinal`, `followingTabs`, `isTrailingBreak`, `isLeadingBreak`) in constant
+  time; the visitor's generator keeps the index of the paragraph it is in, made again for another. The static readers
+  answer as before (each makes an index for its one question); a leaf held at two places is read by a walk, as
+  before. Tests: `ParagraphLeafIndexTest` (the index against 17.3.7's walk, kept in the test as its oracle, on 22
+  leaves of 9 paragraphs; a leaf held twice; another paragraph's leaf; 20,000 breaks in a quarter of a second, where
+  the walk ran past 13 minutes) and `PdfNotLostTest.aaAParagraphOfManyBreaks` (12,000 breaks: the visitor's FO in
+  19 s before, 2 s now). The document: complete under strict in 27 s, where HEAD took 293 s, 7 s inside the limit
+  (round 4's r106 run timed out).
 - **AB.** `PartialDeepCopy.deepCopyRelationships`: each part copied once (a set of parts visited), so that a cycle
-  ends. D4's guard didn't catch it: a `StackOverflowError` is not an `Exception`.
+  ends. D4's guard didn't catch it: a `StackOverflowError` is not an `Exception`. **Fixed in phase 6**: a part already
+  in the copy has its relationships walked no further (they are copied, or being copied further up the walk; the
+  copy's own parts are the set visited), so a cycle ends. On the way: a part reached from two parts had its
+  relationships copied once for each, its copy's relationships part holding each twice; now once. Tests:
+  `PartialDeepCopyTest` (each header's relationships naming itself and the other, saved and loaded:
+  `StackOverflowError` before; a header related from the document and from a footer: its relationship copied twice
+  before) and `PdfNotLostTest.abAHeaderWhoseRelationshipsNameItself` (`StackOverflowError` before; now its FO under
+  strict, both headers' text, and a PDF). The document: complete under strict in 2.9 s, nothing reported.
+  `Docx4J.clone` makes the same copy, and had the same overflow.
 - **AC.** Whether Word opens 140 nested content controls (a probe), and whether a main part past the limit should be
   reported for what it is (CR-075's repairs, the load) rather than lost at the export.
 - **AD, AE, AF's `18c5…`, T2.** For the fork's session, with their FO, the stacks above and Apache FOP's results.
@@ -123,7 +141,40 @@ unchanged) converts the document under strict in 17.5 s.
   (phase 5) works around a picture FOP can't get past. The upstream defects to the fork's session to record.
 - **AG.** A `w:tblStyle` naming a style that isn't a table style read as no style (the default table style, else
   Normal Table), as Word is likely to (to be measured: a probe with a character style and a paragraph style named).
+  **Measured and fixed in phase 6** (round cr089-ag1, CR §8 U11): Word draws a table whose `w:tblStyle` names a
+  character, paragraph or numbering style, or a missing one, exactly as the table naming none, with the default
+  table style, and its save names that style instead. `PropertyResolver.getTableStyleIdOf` reads it so (a style of
+  `w:type="table"` the styles part holds, else the default table style; logged once per id), and
+  `TableContext.namesStyle()` is false for it, so the paragraphs' table-style formatting follows the same rule. The
+  missing id changes with it: the built-in Normal Table whatever the default until now, the default now (the same
+  wherever the default is Normal Table, as in nearly every document). Tests: `PropertyResolverTableStyleTest`
+  (`aTblStyleNamingNoTableStyleTakesTheDefault`, six ids under a default named otherwise;
+  `aCharacterStyleNamedWithTheTemplatesDefault`, the corpus shape; both failing on HEAD, the second with the
+  documents' own exception) and `PdfNotLostTest.agATableStyleThatIsNotATableStyle` (a character and a paragraph
+  style: the table converted, complete under strict, and a PDF).
 - **AH.** `getRelationshipsPartName` returns a root part's relationships name in the form it was given (no leading
   slash for `document.xml`), so `Load3` finds it; a test with a package whose main part is at its root. The `io3`
   load path is widely shared (CLAUDE.md: Fable). How many catalogue documents keep their main part at the root is for
-  the portfolio's catalogue to say.
+  the portfolio's catalogue to say. **Fixed in phase 6** (a Fable pass in its own worktree): the method answers in the
+  form it was given, `document.xml` giving `_rels/document.xml.rels` and `/document.xml` still
+  `/_rels/document.xml.rels`; foldered names are unchanged. Of its seven callers, `Load3` (the defect) and the legacy
+  `LoadFromZipNG` pass the name without its slash and are repaired with it; the legacy `SaveToZipFile` no longer
+  writes a root part's relationships to a zip entry named with a leading slash; the others pass a part name, slash
+  and all, and are unchanged. `io3`'s `Save` needed nothing (it names the relationships part from the part): load,
+  save and reload keeps `document.xml`, `_rels/document.xml.rels`, the content types' `/document.xml` and `/_rels/.rels`'s
+  target. `UnzippedPartStore` had worked by accident, a doubled slash the file system takes. A pptx or xlsx with its
+  main part at the root takes the same call, unmeasured (the catalogue has none). The document: 160 parts where it
+  loaded as 1 (221 relationships, 103 pictures, 26 headers and 26 footers, footnotes, numbering; it has no styles
+  part), saved and reloaded to the same 160. **The catalogue** (the portfolio's reading of `catalogue.db`): 316
+  documents keep their main part at the root, all docx, all `document.xml`, every one recorded "ok" by 17.3.5's load
+  (the loss silent there too); the 287 on disk load as 5,661 parts where they loaded as 288, every one gaining parts
+  (8 at least, median 10, at most 262), none throwing, none reporting a load finding. Only 9 of the 287 have a styles
+  part. Tests: `RootMainPartTest` (the name in both forms; a package built in the test with its main part, styles and
+  a header at the root, loaded, saved and reloaded; the unzipped store; the legacy loader), 4 of its 6 failing before.
+  **Their producer** (read for Jason, 2026-11-29): XMLmind's XSL-FO Converter (XFC). None of the 287 has a properties
+  part, but 26 carry XFC's evaluation notice in their footers, with an external relationship to
+  `http://www.xmlmind.com/foconverter/`, and all 287 share its package: parts at the root with `fonts.xml` and
+  `images/N.png`, relationship ids `r1`.., the same six namespace prefixes, no rsids, run formatting given directly
+  (no styles part in 278), the PDF base fonts (Times, Helvetica, Courier) in the font table, a double-sided book's
+  settings, and Java's zip entries. 284 hold DocBook XSL's generated ids (`d0eN`, `idmN`, `toc_`, `sect_`): DocBook
+  sources, rendered to XSL-FO and converted by XFC, zipped mostly in 2017 to 2019.

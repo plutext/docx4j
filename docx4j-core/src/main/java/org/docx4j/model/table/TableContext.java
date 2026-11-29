@@ -83,7 +83,9 @@ public final class TableContext {
 	public TableContext(Tbl tbl, PropertyResolver resolver) {
 
 		this.tableStyleId = resolver.getTableStyleIdOf(tbl.getTblPr());
-		this.namesStyle = tbl.getTblPr() != null && tbl.getTblPr().getTblStyle() != null;
+		// a w:tblStyle naming no table style is read as naming none (CR-089 round cr089-ag1)
+		this.namesStyle = tbl.getTblPr() != null && tbl.getTblPr().getTblStyle() != null
+				&& resolver.namesTableStyle(tbl.getTblPr().getTblStyle().getVal());
 		this.tableStyle = resolver.getTableStyleChain(tableStyleId);
 
 		// the table's own tblPr decides the look and band sizes; the style's is the fallback
@@ -210,7 +212,8 @@ public final class TableContext {
 		return tableStyleId;
 	}
 
-	/** Whether the table states its own w:tblStyle (rather than taking the default table style). */
+	/** Whether the table names its own table style (rather than taking the default table style): a w:tblStyle
+	 *  naming no table style is read as naming none (since 17.3.8). */
 	public boolean namesStyle() {
 		return namesStyle;
 	}

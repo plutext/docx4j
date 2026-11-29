@@ -30,6 +30,7 @@ Changes in Version 17.3.8
 - A cell's own margins given as `w:start` or `w:end` (`w:tcMar`) are kept; they were dropped at load and lost on save. CR-089.
 - An ink part (InkML) holding a value its schema doesn't allow (`value="INF"` where it has a decimal) is a part whose content can't be read, saved unchanged; every read of it threw. CR-089.
 - `RelationshipsPart.getPart` answers null for an internal relationship with no target, or an absolute one (a hyperlink missing `TargetMode="External"`), where it threw. CR-089.
+- A package whose main part is at its root (`document.xml`, its relationships in `_rels/document.xml.rels`) loads with what its main part relates (styles, numbering, headers, footers, footnotes, pictures); it loaded as the main part alone, silently. CR-089.
 
 ### PDF and HTML output
 - A paragraph, table, content control or drawing whose conversion fails is now left out and the rest of the document converted, where until now the whole PDF or HTML was lost. New property `docx4j.convert.out.errorHandling` (`best-effort`, the default, or `strict`), and per conversion `FOSettings`/`HTMLSettings.setErrorHandling`: under strict a conversion that leaves anything out throws and writes nothing. If you relied on the exception, set strict. On the XSLT route (`FLAG_EXPORT_PREFER_XSL`) no element is left out (one that fails still loses the output); only a preprocess step that fails is skipped there too (below). `getReport()` on the settings lists what each conversion left out or drew other than as Word does. The unused `docx4j.Convert.Out.Lossy` is retired (`false` reads as strict). CR-089.
@@ -46,12 +47,15 @@ Changes in Version 17.3.8
 - A hyperlink to a target that is no URI (`mailto:` alone) keeps its text without a link; it lost the whole PDF. CR-089.
 - A line break after an empty run, and a VML text box whose style has an empty entry (`;;`), are converted; the one lost its paragraph, the other its drawing. CR-089.
 - A preprocess step that fails (moving bookmarks, grouping borders, splitting at page breaks ..) is skipped and reported (`render.preprocess.failed`, naming the step), the document converted without it; under strict the conversion stops there. A story part the conversion's copy can't read is left out and reported. Until now the whole PDF or HTML was lost; this applies to the XSLT route too. CR-089.
+- A table whose `w:tblStyle` names no table style (a character, paragraph or numbering style, or one the styles part doesn't hold) takes the document's default table style, as Word reads it; one naming a character or paragraph style was left out, silently, and a missing one took Word's built-in Normal Table whatever the default. CR-089.
+- A package whose relationships form a cycle (a header's relationships naming the header itself) no longer loses the whole PDF or HTML, nor overflows the stack in `Docx4J.clone`: the copy copies each part's relationships once. CR-089.
 - A bookmark whose `w:id` isn't a number, a footnotes, endnotes or header part named but missing or unreadable, and a hyperlink relationship with an absolute target and no `TargetMode`, no longer lose the whole PDF or HTML. CR-089.
 
 ### PDF output
 - A section whose `w:pgMar` lacks a margin (`<w:pgMar w:header="720" w:footer="720"/>`) is laid out with 1440 twips there, as Word reads it; the whole PDF was lost. CR-089.
 - A vertical merge whose last continuation is narrower than the merge (the row's last column given to `w:gridAfter`) ends where it narrows, the narrower cell its own, as Word lays it out; FOP refused the table and the whole PDF was lost. CR-089.
 - A negative font size (`w:sz w:val="-24"`, or `"-12pt"`) is drawn at the run's inherited size; FOP refused it and the whole PDF was lost. (Word draws such a run at its largest size, 1638 pt: Word defect WD-006.) CR-089.
+- A paragraph of thousands of line breaks is converted in time in proportion to its breaks: each break read the whole paragraph again (a document of 16,383 breaks took 293 s, now 27 s). CR-089.
 - A line break in a table inside a footnote, and a PNG whose text chunk names a compression method PNG doesn't define (dropped from the copy FOP reads; nothing drawn changes), no longer lose the whole PDF. CR-089.
 - **Behaviour change:** a linked picture (`a:blip r:link`, no copy in the package) is no longer fetched by FOP as it renders, whatever its URL, with no timeout. By default it isn't fetched: its frame is left empty and it is reported (`render.picture.linked`; strict refuses the document). `docx4j.convert.out.images.fetchLinked=true` has docx4j fetch it, http and https only, with a timeout. HTML output is unchanged. CR-089.
 - A run stating no underline is no longer underlined by its paragraph style's underline.

@@ -23,8 +23,10 @@ the fork (T, W, in 2.12-docx4j.3); round 3 has no document lost on r106. On the 
 negative font size drawn at the inherited size, a half-point universal measure's sign, table widths in a unit or a
 percentage (rounds cr043-d1, cr089-w1), and a cell margin's `w:start` and `w:end` (round cr089-w2). **Round 4 done
 2026-11-29** (`CR-089-notes/round4-findings.md`): 50,000 documents, 19 lost (0.04 %), one a regression (Z, in CR-092's
-`HiddenMarkJoin`, fixed the same day: one table context per table, CR-092 §5.1); **phase 6 opened** for docx4j's AA,
-AB, AG and AH, not started; the fork's classes to its session.
+`HiddenMarkJoin`, fixed the same day: one table context per table, CR-092 §5.1); the fork's classes to its session.
+**Phase 6 done 2026-11-29** (Jason: "start phase 6"): docx4j's AA, AB, AG and AH fixed, AG as Word reads it
+(round cr089-ag1, §8 U11); of round 4's 19 lost and 57 refused documents, those 5 and Z's now complete, the other 70
+as they were (AC, the fork's and V2's).
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -216,8 +218,8 @@ what was fixed. Then, by D1, the output's own guard.
   gated: round 3 has no document lost on r106. A negative font size, found on the way, drawn at the inherited size.
   Table widths in a unit or a percentage read as Word reads them (rounds cr043-d1 and cr089-w1; Jason: "follow
   Word"), and a cell margin's `w:start` and `w:end` over `w:left` and `w:right` (round cr089-w2).
-- **Phase 6, round 4's docx4j classes** (opened 2026-11-29, not started; Jason: "yes" to "open a phase 6 for AA, AB,
-  AG and AH"; `CR-089-notes/round4-findings.md` §4 to §6). **AA**, `isTrailingBreak` (and the leading readers beside
+- **Phase 6, round 4's docx4j classes** (opened 2026-11-29, Jason: "yes" to "open a phase 6 for AA, AB, AG and AH";
+  started the same day, Jason: "start phase 6"; `CR-089-notes/round4-findings.md` §4 to §6). **AA**, `isTrailingBreak` (and the leading readers beside
   it) collecting a paragraph's leaves once per break, quadratic in a paragraph's breaks: once per paragraph. **AB**,
   `PartialDeepCopy.deepCopyRelationships` following a relationship cycle to a `StackOverflowError`, which D4's guard
   doesn't catch: each part copied once. **AG**, a `w:tblStyle` naming a style that isn't a table style (a character
@@ -229,6 +231,19 @@ what was fixed. Then, by D1, the output's own guard.
   `TableContext` per table, not per cell; CR-092 §5.1); **AC** (content controls nested past the parser's limit) waits
   on a Word probe; the fork's **AD, AE, AF, T2** and **V2** went to its session with their FO. **Gate:** core-tests,
   export-fo-tests, the fidelity corpora unmoved, and round 4's 19 lost and 57 refused documents run again.
+  **AA, AB and AH done** (findings §6): AA's document converts under strict in 27 s (293 s before, at the limit), by
+  a paragraph's leaves read once (`XsltCommonFunctions.ParagraphLeafIndex`, kept by the visitor for the paragraph
+  it is in); AB's in 2.9 s, each part's relationships copied once; AH's loads as 160 parts where it loaded as 1, and
+  the catalogue's 287 such documents on disk as 5,661 parts where they loaded as 288 (`PartName.
+  getRelationshipsPartName` answering in the form it was given; a Fable pass in its own worktree, as CLAUDE.md asks
+  for the `io3` path). **AG** measured on Word round cr089-ag1 (§8 U11) and followed: a `w:tblStyle` naming no
+  table style is read as naming none, the table taking the default table style
+  (`PropertyResolver.getTableStyleIdOf`, and `TableContext.namesStyle()` false for it). docx4j had three readings
+  where Word has one: it left out a table naming a character or paragraph style that held properties, drew one naming
+  an empty one with no table style at all, and gave a missing id the built-in Normal Table whatever the default.
+  **Gate passed:** b590 against b589 (both on r106): 0 movers, every event count equal, the four corpora and the 325
+  probes identical; core-tests 2,849 and export-fo-tests 1,170, none failing. Round 4's 76 documents run again on it:
+  AA's (30 s), AB's, AG's two, AH's and Z's complete under strict, the other 70 as in round 4.
 
 ## 5. Decisions (owner: Jason; recommendations)
 
@@ -522,6 +537,18 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   continuation a cell of its own, so the height falls where Word puts it (FOP gives a spanning cell's excess to its last
   row). **Not followed:** the border between the merged cell and that cell, which Word doesn't draw and docx4j does
   (FO has no stepped cell). Unmeasured: a continuation wider than its merge; one starting in another column.
+
+- **U11. A `w:tblStyle` naming no table style** (round 4's AG: a character style, "Heading 5 Char", named by 8
+  tables of one document; the paragraph style Normal by another's). **Measured on round cr089-ag1** (docx4j's, 9
+  cases each run twice and the control, all silent, a and b agreeing, read 2026-11-29 by docx4j and the portfolio): a
+  character style, the character half of a linked pair, the default character style, Normal, another paragraph style,
+  a numbering style and a missing id are each drawn exactly as the table naming no style, every path and text line
+  of the PDF the same as it, with the default table style (its borders, fill, italic and 1 cm margins); none of the
+  named style's formatting reaches the table (no colour, size, bold or alignment of its own), and Word's save writes
+  the default table style's id in its place. A table style named draws as itself (the control). **Followed** in
+  phase 6. On the way, the missing id: docx4j gave it Word's built-in Normal Table whatever the default, a rule seen
+  only where the default *is* Normal Table (CR-015's probe), where the two can't be told apart; it now takes the
+  default. Unmeasured: a table style whose `w:basedOn` names a style of another type (none in round 4).
 
 ## 9. Phase 3, as built (29 November 2026)
 

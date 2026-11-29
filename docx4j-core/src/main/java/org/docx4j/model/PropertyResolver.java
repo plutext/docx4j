@@ -324,8 +324,11 @@ public class PropertyResolver {
 	 * a chain which reaches no style so named starts from nothing, so a table style with no
 	 * w:basedOn has no cell margin at all (CR-015 probe styles-table-default), and the
 	 * document's default table style, where it is named otherwise, applies as written to a
-	 * table naming no style (T7: its margins of 300, or none).  The built-in also stands in
-	 * for a style which is missing, and where the document has no default table style.
+	 * table naming no style (T7: its margins of 300, or none).  A table whose w:tblStyle names
+	 * no table style (one missing, or of another type) names none, and takes the default table
+	 * style ({@link #getTableStyleIdOf(TblPr)}; until 17.3.8 a missing one took the built-in
+	 * whatever the default).  The built-in stands in where the document has no default table
+	 * style.
 	 * (Until 17.3.1 the built-in was decided by the default table style's <em>id</em>; until
 	 * 17.2.0 a style-less table got an empty w:tblPr and the table writers put 108 on every
 	 * table.)</p>
@@ -921,19 +924,48 @@ public class PropertyResolver {
 	}
 
 	/**
-	 * The id of the table style a table resolves to: its own {@code w:tblStyle}, else the
-	 * document's {@code w:default} table style, whatever its name.  (Whether that style
-	 * contributes anything is {@link #getTableStyleChain(String)}'s question.)
+	 * The id of the table style a table resolves to: its own {@code w:tblStyle}, where that
+	 * names a table style, else the document's {@code w:default} table style, whatever its
+	 * name.  (Whether that style contributes anything is {@link #getTableStyleChain(String)}'s
+	 * question.)
+	 *
+	 * <p>A {@code w:tblStyle} naming no table style - a style the styles part doesn't hold, or
+	 * a character, paragraph or numbering style - is read as naming none, as Word reads it: the
+	 * table takes the default table style, and Word's save names that style in its place
+	 * (measured, CR-089 round cr089-ag1: a character style, the character half of a linked
+	 * pair, the default character style, Normal, another paragraph style, a numbering style and
+	 * a missing id, each drawn as the table naming none).  Until 17.3.8 a style of another type
+	 * threw from {@link StyleUtil#apply(Style, Style)} where it held properties, which lost the
+	 * table (17.3.7: silently), and a missing one took the built-in Normal Table.</p>
+	 *
 	 * @param tblPr the table's own w:tblPr; may be null
-	 * @return the id, or null where the table names none and the document has no default
+	 * @return the id, or null where the table names no table style and the document has no
+	 *         default
 	 * @since 17.3.1
 	 */
 	public String getTableStyleIdOf(TblPr tblPr) {
 		if (tblPr != null && tblPr.getTblStyle() != null) {
-			return tblPr.getTblStyle().getVal();
+			String id = tblPr.getTblStyle().getVal();
+			if (namesTableStyle(id)) return id;
+			if (notTableStyleLogged.add(id)) {
+				log.warn("w:tblStyle " + id + " names no table style; read as the default table style, as Word reads it (logged once)");
+			}
 		}
 		return defaultTableStyleId;
 	}
+
+	/**
+	 * Whether a table's {@code w:tblStyle} of this id names a table style: one the styles part
+	 * holds, of {@code w:type="table"} (a style with no {@code w:type} is a paragraph style).
+	 * @since 17.3.8
+	 */
+	public boolean namesTableStyle(String styleId) {
+		Style s = getLiveStyle(styleId);
+		return s != null && "table".equals(s.getType());
+	}
+
+	/** The ids {@link #getTableStyleIdOf(TblPr)} has read as naming no table style, so as to log each once. */
+	private final java.util.Set<String> notTableStyleLogged = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
 
 	/**
 	 * A table style's {@code w:basedOn} chain merged root-first, conditional formats merged

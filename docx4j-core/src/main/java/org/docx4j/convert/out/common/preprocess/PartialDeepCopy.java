@@ -225,11 +225,16 @@ public class PartialDeepCopy {
 								+ " names " + sourceRelationship.getTarget() + ", which isn't in the package; not copied");
 						continue;
 					}
+					// a part already copied has its relationships copied (or being copied, further up this walk): once is
+					// enough, and a cycle (a header whose relationships name itself) ends.  Until 17.3.8 each was walked
+					// again, a cycle to a StackOverflowError that lost the whole document (CR-089 round 4, class AB), and a
+					// part reached twice had its relationships copied twice
+					boolean copiedAlready = opcPackage.getParts().get(sourceChild.getPartName()) != null;
 					targetChild = deepCopyPart(opcPackage, targetPart, sourceChild, relationshipTypes, onPartFailure);
 					if (targetChild == null) {
 						continue; // left out, reported by the hook (CR-089 D4)
 					}
-					if (sourceChild != targetChild) {
+					if (!copiedAlready && sourceChild != targetChild) {
 						deepCopyRelationships(opcPackage, sourceChild, targetChild, relationshipTypes, onPartFailure);
 					}
 				}
