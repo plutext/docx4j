@@ -706,7 +706,10 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   `CT_TblWidth/@w:w` on every holder (`w:tblW`, `w:tcW`, `w:tblInd`, `w:tblCellMar`, `w:tcMar`, `w:tblCellSpacing`,
   `w:wBefore`) as twips, with its sign, of type `dxa` whatever `w:type` said; and `50%` under `pct` as 2500. docx4j
   dropped them all. Now `wml.xsd` types the attribute `ST_MeasurementOrPercent`, as ECMA-376 does from its second
-  edition (`ST_DecimalNumber` until now), bound by `bindings.xjb` to `LenientInteger.parseWidth`: a universal measure
+  edition (`ST_DecimalNumber` until now), restricting `xsd:integer` as docx4j's twips and half-point measures do (first
+  `xsd:string`, changed before the push at docx4j-generated-objects-ts's word: its generator, without docx4j's
+  binding, would have turned the width into a string in every port; the generated Java is the same), bound by
+  `bindings.xjb` to `LenientInteger.parseWidth`: a universal measure
   at the twips rates with its sign kept (`universal(.., keepSign)`), a percentage as whole percents times 50 (after
   round cr089-w1, below; N x 50 with the fraction, as docx4j-python's, until then), anything else `parse`'s. Which type the reading gives depends on `w:type`,
   read after `w:w` or before it, so `parseWidth` marks its reading (`WidthReading`, a `BigInteger`) and

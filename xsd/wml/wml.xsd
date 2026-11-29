@@ -529,11 +529,14 @@ PRINCIPLES:
 		<xsd:annotation>
 			<xsd:documentation>Measurement or Percentage Value: CT_TblWidth/@w:w, as ECMA-376 types it from
 				its second edition (an integer, a universal measure such as 5cm, or a percentage such as 50%);
-				ST_DecimalNumber in docx4j's schema until 17.3.8. Bound to java.math.BigInteger and read as
-				Word reads it (org.docx4j.wml.LenientInteger.parseWidth; CR-089 section 8 U8, round
-				cr043-d1).</xsd:documentation>
+				ST_DecimalNumber in docx4j's schema until 17.3.8. An integer here, as the twips and half-point
+				measures are (ST_SignedTwipsMeasure, ST_SignedHpsMeasure), so that a generator without docx4j's
+				binding (the ports' generated objects) types it as a number: bound to java.math.BigInteger, a
+				universal measure and a percentage are read as Word reads them by the binding's parse method
+				(org.docx4j.wml.LenientInteger.parseWidth; CR-089 section 8 U8, rounds cr043-d1 and
+				cr089-w1).</xsd:documentation>
 		</xsd:annotation>
-		<xsd:restriction base="xsd:string"/>
+		<xsd:restriction base="xsd:integer"/>
 	</xsd:simpleType>
 	<xsd:simpleType name="ST_UnsignedDecimalNumber">
 		<xsd:annotation>
