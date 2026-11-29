@@ -27,7 +27,10 @@ percentage (rounds cr043-d1, cr089-w1), and a cell margin's `w:start` and `w:end
 **Phase 6 done 2026-11-29** (Jason: "start phase 6"): docx4j's AA, AB, AG and AH fixed, AG as Word reads it
 (round cr089-ag1, §8 U11); of round 4's 19 lost and 57 refused documents, those 5 and Z's now complete, the other 70
 as they were (AC, the fork's and V2's). **AC added the same evening** (Jason: "let's fix AC"): the XML depth limit 512,
-where it was 256; its document complete.
+where it was 256; its document complete. **Round 5 done 2026-11-29** (`CR-089-notes/round5-findings.md`): 50,000
+more on df192eb5b with r107, 12 lost (0.02 %), none a regression; docx4j's 8 in seven classes (J3, M2, S2 and X2 new
+shapes of phase 5's classes; AI, AJ, AK new), Apache FOP's AD and V3, V2's two. **Phase 7 opened** for docx4j's
+seven, not started (Jason: "open a phase 7 for docx4j's seven classes"); AD and V3 to the fork's session.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -133,6 +136,19 @@ what was fixed. Then, by D1, the output's own guard.
   `w:tblStyle` naming a non-table style (the table dropped silently on 17.3.7), and AH, a main part at the package's
   root whose relationships are never read (`PartName.getRelationshipsPartName`), so its styles, headers and pictures
   are missing.
+  **Round 5, 2026-11-29** (Jason: "let's do another 50,000 document sample, in strict mode, against
+  2.12-docx4j.3-SNAPSHOT"; `CR-089-notes/round5-findings.md`): a fresh draw of 50,000 (seed 2026112905, disjoint from
+  the earlier 81,000), on df192eb5b (phases 1 to 6, Z, AC) with r107. 49,931 complete; 57 refused, all converted by
+  best-effort (38 a linked picture); 12 lost (0.02 %, Wilson 95 % 0.01 to 0.04 %), none a regression (each lost the
+  same way on 17.3.7 and on Apache FOP 2.12). None of round 4's docx4j classes recurs. Four are new shapes of phase 5's
+  classes, each fix having closed the shape it was shown: J3, a `w:pgSz` with no size; X2, a page break in a footnote
+  (2); S2, a hyperlink relationship to a fragment with no `TargetMode`; M2, a `w:sym` of U+001E, which XML can't hold.
+  Three are new: AI, footer parts whose root is `w:hdr`; AJ, the last section's `w:sectPr` in the last paragraph and
+  none in the body, which `getSectPrs` drops from its list (since 8.x); AK, a timeout in POI's WMF poly-polygon (an
+  `Area` XOR of 2,672 polygons, the wrong fill under WINDING besides). The rest are FOP's: AD (1, Apache FOP's shape),
+  V3 (an RGB PNG carrying a CMYK profile, which FOP's raw PNG path reads as four components) and V2's two. The guards
+  caught two more, both lost on 17.3.7: AL, a VML size with a decimal comma (PHPWord), and U2, LibreOffice's
+  `o:spt="ole_rId1"`, which makes each header holding it unreadable (U's general case, unbuilt).
 - **Phase 1, docx4j's own:** the table span, the footnote in an inline (it sits in the `fo:float` docx4j writes for
   a floating table, where XSL allows no footnote), the two null parts, and phase 0's F and G. **Gate:** core-tests,
   export-fo-tests, the run of §1, the fidelity gate's corpora unmoved.
@@ -255,6 +271,26 @@ what was fixed. Then, by D1, the output's own guard.
   "merge"; gate b591, findings §4), so of round 4's 19 lost, 15 now convert on unreleased branches (docx4j's Z, AA,
   AB and AC; the fork's 11); V2's three (two truncated PNGs, a TIFF ImageIO can't read) and `cb56cc892d…` (FOP's own
   glyph positioning) remain.
+- **Phase 7, round 5's docx4j classes** (opened 2026-11-29, not started; Jason: "open a phase 7 for docx4j's seven
+  classes"; `CR-089-notes/round5-findings.md` §4, §6). Four are second shapes of phase 5's classes, so each fix here
+  closes the class where it can, not just the shape shown. **J3**, a `w:pgSz` with no `w:w` or `w:h`
+  (`PageDimensions`' NPE): filled as Word reads it, on the section's own copy, as J2 fills an absent margin; a Word
+  probe first (no width, no height, neither). **X2**, a page break in a footnote, written as the block-in-inline idiom
+  FOP refuses under `fo:footnote`: `handleBr` writes in a note what Word draws there for a page or column break, as it
+  writes U+2028 for a line break; a Word probe first. **S2**, an internal relationship whose target is a fragment
+  (`#'SECCIÓN C'!A1`), which `RelationshipsPart.getPart` resolves as a part name and `PartName` refuses:
+  answered null as no target and an absolute one are (S). **AI**, footer parts whose root is `w:hdr`, cast to `Ftr`
+  in `walkStories`: read as the part's own kind (`CT_HdrFtr` is one content model), after a Word probe of this
+  package and of a header holding `w:ftr`. **M2**, a `w:sym` of U+001E written as `&#30;`: a character XML 1.0 can't
+  hold, left out and reported, or drawn as Word draws it (a probe), with a guard where docx4j's FO is serialized, so
+  that M's class is closed at every source. **AJ**, `ConversionSectionWrapperFactory.getSectPrs` moving the last
+  paragraph's `w:sectPr` to the body, where the body has none, and dropping it from its list (the list one short, an
+  IOOBE for two sections or more; since 8.x): kept. **AK**, a WMF poly-polygon XORed into an `Area` polygon by
+  polygon (2,672 polygons, a timeout): one path of all the polygons with the fill mode's winding rule, as GDI fills
+  them, which under WINDING also corrects the fill; docx4j's copy of POI's `hwmf`, so the change is told to POI, and
+  checked on the corpora's metafiles. Not in this phase: AL (a VML size with a decimal comma) and U2 (U's general
+  case in `JaxbXmlPart`), both caught by the guards, and the FOP side (AD, V3 to the fork; V2 set aside). **Gate:**
+  core-tests, export-fo-tests, the fidelity corpora unmoved, and round 5's 12 lost and 57 refused documents run again.
 
 ## 5. Decisions (owner: Jason; recommendations)
 
@@ -380,6 +416,9 @@ what was fixed. Then, by D1, the output's own guard.
   equal; the five probes at Word's rows and notes on every page (f01 to f03 three pages, page 2 to R92, f03's to R90,
   note 1 on page 1 alone; u06 and u07 four pages, not 41), row tops within 0.6 pt of Word's. Merged into
   2.12-docx4j.3 at 711b21baa on Jason's word (its release jars equal r104's); unreleased.
+- The FOP fork's session: round 5's AD (`de9e9b36cc…`, Apache FOP's) and V3 (`dfa5245504…`, an RGB PNG with a CMYK
+  profile), 2026-11-29 (Jason: "send AD and V3 to the fork"), with their FO, stacks and V3's picture
+  (`~/fop-session-tools/2026-11-29-cr089-r5/`).
 
 ## 8. Unmeasured: rules followed that Word has not been seen to follow
 
