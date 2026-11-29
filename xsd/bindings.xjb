@@ -42,6 +42,13 @@
     <jaxb:bindings scd="~w:ST_PixelsMeasure">
         <jaxb:javaType name="java.math.BigInteger" parseMethod="org.docx4j.wml.LenientInteger.parse" printMethod="org.docx4j.wml.LenientInteger.print"/>
     </jaxb:bindings>
+    <!-- CR-089 (section 8 U8, round cr043-d1): CT_TblWidth/@w:w (w:tblW, w:tcW, w:tblInd, w:tblCellSpacing,
+         w:wBefore, w:wAfter, the cell margins) takes a universal measure, as twips with its sign, and a
+         percentage, as Word reads them; TblWidth.afterUnmarshal then gives the width Word's type
+         (LenientInteger.typeWidth, patched in by ModifyGeneratedSources). -->
+    <jaxb:bindings scd="~w:ST_MeasurementOrPercent">
+        <jaxb:javaType name="java.math.BigInteger" parseMethod="org.docx4j.wml.LenientInteger.parseWidth" printMethod="org.docx4j.wml.LenientInteger.printWidth"/>
+    </jaxb:bindings>
     <!-- w:sz: CT_HpsMeasure/@w:val is typed xsd:unsignedLong directly in docx4j's wml.xsd -->
     <jaxb:bindings scd="~w:CT_HpsMeasure/@w:val">
         <jaxb:property>

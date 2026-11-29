@@ -322,6 +322,335 @@ public class PdfNotLostTest {
 		assertPdf(p); // the FO toFO writes is the walk's, before WordLayoutFixups gives the container its block
 	}
 
+	/** Q (CR-089 round 3, 4 documents): a bookmark between paragraphs whose w:id is a converter's slug, not a number
+	 *  (w:id="the-heading-text", its name the same), read as no id: BookmarkMover, moving it into the next paragraph,
+	 *  put a null key in a TreeSet, and the document was lost before the walk.  Now moved, with no end to pair, and
+	 *  written as the paragraph's anchor; complete under strict. */
+	@Test
+	public void qABookmarkWhoseIdIsNotANumber() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		para(mdp, "BEFORE the heading.");
+		mdp.getContent().add(el("<w:bookmarkStart w:id=\"901\" w:name=\"the-heading-text\"/>"));
+		para(mdp, "THE HEADING");
+		mdp.getContent().add(el("<w:bookmarkEnd w:id=\"901\"/>"));
+		para(mdp, "AFTER the heading.");
+		byte[] docx = replaceInEntry(save(p), "word/document.xml", "w:id=\"901\"", "w:id=\"the-heading-text\"");
+		WordprocessingMLPackage loaded = WordprocessingMLPackage.load(new ByteArrayInputStream(docx));
+
+		FOSettings settings = Docx4J.createFOSettings();
+		settings.setOpcPackage(loaded);
+		settings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
+		settings.setErrorHandling(org.docx4j.convert.out.ErrorHandling.STRICT);
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		Docx4J.toFO(settings, out, Docx4J.FLAG_NONE);
+		assertTrue(settings.getReport().toString(), settings.getReport().isComplete());
+		DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+		dbf.setNamespaceAware(true);
+		Document fo = dbf.newDocumentBuilder().parse(new ByteArrayInputStream(out.toByteArray()));
+		Element anchor = null;
+		NodeList inlines = fo.getElementsByTagNameNS(FO, "inline");
+		for (int i = 0; i < inlines.getLength(); i++) {
+			if ("the-heading-text".equals(((Element) inlines.item(i)).getAttribute("id"))) anchor = (Element) inlines.item(i);
+		}
+		assertNotNull("the bookmark, written", anchor);
+		assertTrue("in the heading's paragraph", anchor.getParentNode().getTextContent().contains("THE HEADING"));
+		assertPdf(loaded);
+	}
+
+	/** R (CR-089 round 3, 2 of 3 documents): a footnotes part the relationships name and the zip doesn't hold, which
+	 *  loads as a part with no content: the conversion's copy deep-copied null, which threw, and the document was lost
+	 *  before the walk.  Now copied as null; complete under strict. */
+	@Test
+	public void rAFootnotesPartTheZipDoesNotHold() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		FootnotesPart fp = new FootnotesPart();
+		fp.setJaxbElement((org.docx4j.wml.CTFootnotes) XmlUtils.unwrap(XmlUtils.unmarshalString("<w:footnotes " + NS + ">"
+				+ "<w:footnote w:type=\"separator\" w:id=\"-1\"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>"
+				+ "<w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>"
+				+ "</w:footnotes>")));
+		mdp.addTargetPart(fp);
+		para(mdp, "TEXT of a document whose notes part is missing.");
+		WordprocessingMLPackage loaded = WordprocessingMLPackage.load(new ByteArrayInputStream(withoutEntries(save(p), "word/footnotes.xml")));
+		assertTrue(text(strictFo(loaded)).contains("TEXT of a document whose notes part is missing."));
+		assertPdf(loaded);
+	}
+
+	/** R (the third document): a header whose content can't be read (CR-065 D1), which the copy deep-copied as null and
+	 *  lost the document.  Now the conversion goes on without it, and reports it: under best-effort the PDF is made,
+	 *  under strict it isn't, since the header's content is missing from it. */
+	@Test
+	public void rAHeaderThatCannotBeRead() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart hp = new org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart();
+		hp.setJaxbElement((org.docx4j.wml.Hdr) XmlUtils.unwrap(XmlUtils.unmarshalString("<w:hdr " + NS + "><w:p><w:r><w:t>THE HEADER</w:t></w:r></w:p></w:hdr>")));
+		Relationship rel = mdp.addTargetPart(hp);
+		para(mdp, "TEXT of a document whose header can't be read.");
+		org.docx4j.wml.SectPr sectPr = (org.docx4j.wml.SectPr) XmlUtils.unmarshalString("<w:sectPr " + NS + ">"
+				+ "<w:headerReference w:type=\"default\" r:id=\"" + rel.getId() + "\"/><w:pgSz w:w=\"11906\" w:h=\"16838\"/>"
+				+ "<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr>",
+				org.docx4j.jaxb.Context.jc, org.docx4j.wml.SectPr.class);
+		mdp.getJaxbElement().getBody().setSectPr(sectPr);
+		String header = hp.getPartName().getName();
+		byte[] docx = replaceInEntry(save(p), header.substring(1), "<w:p>", "<w:p><w:unclosed>");
+
+		WordprocessingMLPackage loaded = WordprocessingMLPackage.load(new ByteArrayInputStream(docx));
+		FOSettings settings = Docx4J.createFOSettings();
+		settings.setOpcPackage(loaded);
+		settings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		Docx4J.toFO(settings, out, Docx4J.FLAG_NONE);
+		String fo = new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+		assertTrue(fo.contains("TEXT of a document whose header can't be read."));
+		assertFalse(fo.contains("THE HEADER"));
+		java.util.List<org.docx4j.convert.out.ConversionReport.Entry> left = settings.getReport().getLeftOut();
+		assertEquals(left.toString(), 1, left.size());
+		assertEquals(org.docx4j.convert.out.ConversionReport.PREPROCESS_FAILED, left.get(0).getCode());
+		assertTrue(left.get(0).getDetail(), left.get(0).getDetail().startsWith("PartialDeepCopy (PP_COMMON_DEEP_COPY), the part " + header + ": "));
+		assertPdf(loaded);
+
+		try {
+			strictFo(WordprocessingMLPackage.load(new ByteArrayInputStream(docx)));
+			org.junit.Assert.fail("strict, and the header can't be read");
+		} catch (org.docx4j.openpackaging.exceptions.Docx4JException e) {
+			assertTrue(e.getMessage(), e.getMessage().startsWith("render.preprocess.failed: PartialDeepCopy (PP_COMMON_DEEP_COPY), the part " + header));
+		}
+	}
+
+	/** U (CR-089 round 3): an ink part (InkML) whose channelProperty value is "INF", where the schema has a decimal:
+	 *  JAXB threw a NumberFormatException from every read, and the conversion's copy lost the document.  Now a part
+	 *  that can't be read (CR-065 D1), saved unchanged, which the conversion passes over (docx4j draws no ink); complete
+	 *  under strict, the ink not being in the document's content. */
+	@Test
+	public void uAnInkPartWithAnInfiniteResolution() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		org.docx4j.openpackaging.parts.InkmlPart ink = new org.docx4j.openpackaging.parts.InkmlPart(
+				new org.docx4j.openpackaging.parts.PartName("/word/ink/ink1.xml"));
+		ink.setJaxbElement((org.docx4j.org.w3.x2003.inkML.InkType) XmlUtils.unwrap(XmlUtils.unmarshalString(
+				"<inkml:ink xmlns:inkml=\"http://www.w3.org/2003/InkML\"><inkml:definitions><inkml:context xml:id=\"ctx0\">"
+				+ "<inkml:inkSource xml:id=\"inkSrc0\"><inkml:traceFormat><inkml:channel name=\"X\" type=\"integer\"/></inkml:traceFormat>"
+				+ "<inkml:channelProperties><inkml:channelProperty channel=\"X\" name=\"resolution\" value=\"1000\" units=\"1/cm\"/>"
+				+ "</inkml:channelProperties></inkml:inkSource></inkml:context></inkml:definitions></inkml:ink>")));
+		mdp.addTargetPart(ink);
+		para(mdp, "TEXT of a document with ink.");
+		byte[] docx = replaceInEntry(save(p), "word/ink/ink1.xml", "value=\"1000\"", "value=\"INF\"");
+
+		WordprocessingMLPackage loaded = WordprocessingMLPackage.load(new ByteArrayInputStream(docx));
+		assertTrue(text(strictFo(loaded)).contains("TEXT of a document with ink."));
+		org.docx4j.openpackaging.parts.InkmlPart loadedInk = (org.docx4j.openpackaging.parts.InkmlPart)
+				loaded.getParts().get(new org.docx4j.openpackaging.parts.PartName("/word/ink/ink1.xml"));
+		assertTrue(loadedInk.isContentUnreadable());
+		assertTrue("saved unchanged", new String(entry(save(loaded), "word/ink/ink1.xml"), java.nio.charset.StandardCharsets.UTF_8)
+				.contains("value=\"INF\""));
+		assertPdf(loaded);
+	}
+
+	private static byte[] entry(byte[] docx, String name) throws Exception {
+		try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(docx))) {
+			for (ZipEntry e; (e = in.getNextEntry()) != null;) {
+				if (e.getName().equals(name)) return in.readAllBytes();
+			}
+		}
+		throw new AssertionError("no " + name);
+	}
+
+	/** S (CR-089 round 3): hyperlinks whose relationships have an absolute target (http://..) and no
+	 *  TargetMode="External": RelationshipsPart.getPart threw (resolvePartUri, "targetUri"), from fontsInUse in
+	 *  FOSettings.setOpcPackage, and the PDF was lost before the conversion began.  Now such a relationship names no
+	 *  part; the link's text is converted, complete under strict. */
+	@Test
+	public void sALinkWithAnAbsoluteTargetAndNoTargetMode() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		Relationship rel = new org.docx4j.relationships.ObjectFactory().createRelationship();
+		rel.setType(Namespaces.HYPERLINK);
+		rel.setTarget("http://example.org/a/page");
+		mdp.getRelationshipsPart().addRelationship(rel);
+		mdp.getContent().add(el("<w:p><w:r><w:t xml:space=\"preserve\">SEE </w:t></w:r><w:hyperlink r:id=\"" + rel.getId()
+				+ "\"><w:r><w:t>THE PAGE</w:t></w:r></w:hyperlink></w:p>"));
+		WordprocessingMLPackage loaded = WordprocessingMLPackage.load(new ByteArrayInputStream(save(p)));
+		assertEquals(null, loaded.getMainDocumentPart().getRelationshipsPart().getPart(
+				loaded.getMainDocumentPart().getRelationshipsPart().getRelationshipByID(rel.getId())));
+		assertTrue(text(strictFo(loaded)).contains("THE PAGE"));
+		assertPdf(loaded);
+	}
+
+	/** X (CR-089 round 3, 3 documents): a footnote holding a table, a w:br in one of its cells.  The cell's paragraphs
+	 *  were converted as if not in a note, and the break was the block-in-inline idiom, which FOP refuses in an
+	 *  fo:inline anywhere inside fo:footnote ("An fo:inline that is a descendant of an fo:leader or fo:footnote may not
+	 *  have block-level children"): the whole PDF was lost after the walk.  Now the break is U+2028, as in a
+	 *  footnote's own paragraphs. */
+	@Test
+	public void xABreakInATableInAFootnote() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		FootnotesPart fp = new FootnotesPart();
+		fp.setJaxbElement((org.docx4j.wml.CTFootnotes) XmlUtils.unwrap(XmlUtils.unmarshalString("<w:footnotes " + NS + ">"
+				+ "<w:footnote w:type=\"separator\" w:id=\"-1\"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>"
+				+ "<w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>"
+				+ "<w:footnote w:id=\"1\"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t xml:space=\"preserve\"> THE NOTE</w:t></w:r></w:p>"
+				+ "<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid>"
+				+ "<w:tr><w:tc><w:tcPr><w:tcW w:w=\"3000\" w:type=\"dxa\"/></w:tcPr>"
+				+ "<w:p><w:r><w:t>LINE ONE</w:t><w:br/><w:t>LINE TWO</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
+				+ "<w:p/></w:footnote></w:footnotes>")));
+		mdp.addTargetPart(fp);
+		mdp.getContent().add(el("<w:p><w:r><w:t xml:space=\"preserve\">THE TEXT</w:t></w:r>"
+				+ "<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:footnoteReference w:id=\"1\"/></w:r></w:p>"));
+		String text = text(strictFo(p));
+		assertTrue(text, text.contains("LINE ONE LINE TWO"));
+		assertPdf(p);
+	}
+
+	/** J2 (CR-089 round 3): a w:pgMar with its header and footer distances and none of its four margins. Word reads
+	 *  each absent margin as 1440 twips (round cr089-p5, m01 to m03; its save writes them); docx4j's PageDimensions
+	 *  read null, and the whole PDF was lost to an NPE.  Now the page is laid out as with 1440 margins. */
+	@Test
+	public void j2PageMarginsAbsent() throws Exception {
+		for (String pgMar : new String[] {"<w:pgMar w:header=\"720\" w:footer=\"720\"/>",
+				"<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/>"}) {
+			Document absent = strictFo(withPgMar(pgMar));
+			Document control = strictFo(withPgMar("<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" "
+					+ "w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/>"));
+			assertTrue(text(absent).contains("TEXT of a page whose margins are absent."));
+			Element a = (Element) absent.getElementsByTagNameNS(FO, "simple-page-master").item(0);
+			Element c = (Element) control.getElementsByTagNameNS(FO, "simple-page-master").item(0);
+			for (String attr : new String[] {"margin-left", "margin-right", "margin-top", "margin-bottom"}) {
+				assertEquals(pgMar + " " + attr, c.getAttribute(attr), a.getAttribute(attr));
+			}
+			Element ab = (Element) a.getElementsByTagNameNS(FO, "region-body").item(0);
+			Element cb = (Element) c.getElementsByTagNameNS(FO, "region-body").item(0);
+			for (String attr : new String[] {"margin-left", "margin-right", "margin-top", "margin-bottom"}) {
+				assertEquals(pgMar + " region-body " + attr, cb.getAttribute(attr), ab.getAttribute(attr));
+			}
+		}
+		WordprocessingMLPackage p = withPgMar("<w:pgMar w:header=\"720\" w:footer=\"720\"/>");
+		strictFo(p);
+		assertEquals("the document as it was", null, p.getMainDocumentPart().getJaxbElement().getBody().getSectPr().getPgMar().getLeft());
+		assertPdf(p);
+	}
+
+	private static WordprocessingMLPackage withPgMar(String pgMar) throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		para(mdp, "TEXT of a page whose margins are absent.");
+		org.docx4j.wml.SectPr sectPr = (org.docx4j.wml.SectPr) XmlUtils.unmarshalString("<w:sectPr " + NS + ">"
+				+ "<w:pgSz w:w=\"11906\" w:h=\"16838\"/>" + pgMar + "</w:sectPr>", org.docx4j.jaxb.Context.jc, org.docx4j.wml.SectPr.class);
+		mdp.getJaxbElement().getBody().setSectPr(sectPr);
+		return p;
+	}
+
+	/** Y (CR-089 round 3): a vertical merge begun over grid columns 4-5 whose last continuation covers column 4 alone,
+	 *  w:gridAfter taking column 5.  docx4j spanned the merged cell four rows at two columns and wrote the gridAfter
+	 *  cell in the column the merge held: FOP refused the row (more cells than columns), and the whole PDF was lost.
+	 *  Word (round cr089-p5, y00, y01) draws the merge down through the narrow row at its width and gives the merged
+	 *  content's height to the last row it spans in full; docx4j now ends the merge there, the narrow continuation a
+	 *  cell of its own. */
+	@Test
+	public void yAMergeThatNarrowsIntoGridAfter() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		StringBuilder rows = new StringBuilder();
+		rows.append("<w:tr>" + tc("", "r0 c1") + tc("", "r0 c2") + tc("", "r0 c3") + tc("<w:gridSpan w:val=\"2\"/>", "r0 c4-5") + "</w:tr>");
+		rows.append("<w:tr>" + tc("", "r1 c1") + tc("<w:vMerge w:val=\"restart\"/>", "MERGED A") + tc("", "r1 c3")
+				+ tc("<w:gridSpan w:val=\"2\"/><w:vMerge w:val=\"restart\"/>", "MERGED B") + "</w:tr>");
+		for (int r = 2; r <= 3; r++) {
+			rows.append("<w:tr>" + tc("", "r" + r + " c1") + tc("<w:vMerge/>", "") + tc("", "r" + r + " c3")
+					+ tc("<w:gridSpan w:val=\"2\"/><w:vMerge/>", "") + "</w:tr>");
+		}
+		rows.append("<w:tr><w:trPr><w:gridAfter w:val=\"1\"/></w:trPr>" + tc("", "r4 c1") + tc("<w:vMerge/>", "") + tc("", "r4 c3")
+				+ tc("<w:vMerge/>", "") + "</w:tr>");
+		rows.append("<w:tr><w:trPr><w:gridAfter w:val=\"1\"/></w:trPr>" + tc("", "r5 c1") + tc("", "r5 c2") + tc("", "r5 c3")
+				+ tc("", "r5 c4") + "</w:tr>");
+		mdp.getContent().add(el("<w:tbl><w:tblPr><w:tblW w:w=\"8800\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/></w:tblPr>"
+				+ "<w:tblGrid><w:gridCol w:w=\"4000\"/><w:gridCol w:w=\"1500\"/><w:gridCol w:w=\"1500\"/><w:gridCol w:w=\"1500\"/>"
+				+ "<w:gridCol w:w=\"300\"/></w:tblGrid>" + rows + "</w:tbl>"));
+		para(mdp, "AFTER the table.");
+
+		Document fo = strictFo(p);
+		Element mergedB = cellHolding(fo, "MERGED B");
+		assertNotNull(mergedB);
+		assertEquals("the merge ends at the last row it spans in full", "3", mergedB.getAttribute("number-rows-spanned"));
+		assertEquals("2", mergedB.getAttribute("number-columns-spanned"));
+		assertEquals("MERGED A, unchanged", "4", cellHolding(fo, "MERGED A").getAttribute("number-rows-spanned"));
+		assertPdf(p);
+	}
+
+	/** A negative font size (found reading round cr043-c): `font-size="-12.0pt"` in the FO, which FOP refuses, and the
+	 *  whole PDF was lost.  Word draws it at its largest size, 1638 pt (65512 half-points, -24 in 16 unsigned bits), a
+	 *  Word defect; docx4j draws the run at its inherited size (Jason, 2026-11-29): the paragraph's, or its character
+	 *  style's.  In both forms, the integer and the universal measure. */
+	@Test
+	public void aNegativeFontSizeIsTheInheritedSize() throws Exception {
+		for (String sz : new String[] {"-24", "-12pt"}) {
+			WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+			MainDocumentPart mdp = p.getMainDocumentPart();
+			org.docx4j.wml.Style big = (org.docx4j.wml.Style) XmlUtils.unmarshalString("<w:style " + NS + " w:type=\"character\" "
+					+ "w:styleId=\"Big\"><w:name w:val=\"Big\"/><w:rPr><w:sz w:val=\"32\"/></w:rPr></w:style>");
+			mdp.getStyleDefinitionsPart().getJaxbElement().getStyle().add(big);
+			mdp.getContent().add(el("<w:p><w:r><w:t xml:space=\"preserve\">PLAIN </w:t></w:r>"
+					+ "<w:r><w:rPr><w:sz w:val=\"901\"/></w:rPr><w:t xml:space=\"preserve\">NEGATIVE </w:t></w:r>"
+					+ "<w:r><w:rPr><w:rStyle w:val=\"Big\"/><w:sz w:val=\"902\"/></w:rPr><w:t>STYLED</w:t></w:r></w:p>"));
+			byte[] docx = replaceInEntry(replaceInEntry(save(p), "word/document.xml", "w:val=\"901\"", "w:val=\"" + sz + "\""),
+					"word/document.xml", "w:val=\"902\"", "w:val=\"" + sz + "\"");
+			WordprocessingMLPackage loaded = WordprocessingMLPackage.load(new ByteArrayInputStream(docx));
+
+			Document fo = strictFo(loaded);
+			assertEquals(sz, inlineSize(fo, "PLAIN"), inlineSize(fo, "NEGATIVE"));
+			assertEquals(sz + ": the character style's 16pt", "16.0pt", inlineSize(fo, "STYLED"));
+			assertPdf(loaded);
+		}
+	}
+
+	/** The font-size of the nearest element holding a text, from the text's parent up */
+	private static String inlineSize(Document fo, String text) {
+		NodeList inlines = fo.getElementsByTagNameNS(FO, "inline");
+		for (int i = 0; i < inlines.getLength(); i++) {
+			Element e = (Element) inlines.item(i);
+			if (e.getTextContent().trim().equals(text)) {
+				for (Node n = e; n instanceof Element; n = n.getParentNode()) {
+					String fs = ((Element) n).getAttribute("font-size");
+					if (!fs.isEmpty()) return fs;
+				}
+			}
+		}
+		return null;
+	}
+
+	/** The visitor route's FO under strict, its report complete */
+	private static Document strictFo(WordprocessingMLPackage p) throws Exception {
+		FOSettings settings = Docx4J.createFOSettings();
+		settings.setOpcPackage(p);
+		settings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
+		settings.setErrorHandling(org.docx4j.convert.out.ErrorHandling.STRICT);
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		Docx4J.toFO(settings, out, Docx4J.FLAG_NONE);
+		assertTrue(settings.getReport().toString(), settings.getReport().isComplete());
+		DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+		dbf.setNamespaceAware(true);
+		return dbf.newDocumentBuilder().parse(new ByteArrayInputStream(out.toByteArray()));
+	}
+
+	private static byte[] replaceInEntry(byte[] docx, String entry, String from, String to) throws Exception {
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(docx)); ZipOutputStream zip = new ZipOutputStream(out)) {
+			for (ZipEntry e; (e = in.getNextEntry()) != null;) {
+				zip.putNextEntry(new ZipEntry(e.getName()));
+				if (e.getName().equals(entry)) {
+					String xml = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+					assertTrue(from, xml.contains(from));
+					zip.write(xml.replace(from, to).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+				} else {
+					in.transferTo(zip);
+				}
+				zip.closeEntry();
+			}
+		}
+		return out.toByteArray();
+	}
+
 	private static final String TXBX_CONTENT = "<w:txbxContent><w:sdt><w:sdtPr><w:id w:val=\"7\"/></w:sdtPr><w:sdtContent>"
 			+ "<w:bookmarkStart w:id=\"3\" w:name=\"InTheBox\"/><w:p><w:r><w:t>IN THE BOX</w:t></w:r></w:p><w:bookmarkEnd w:id=\"3\"/>"
 			+ "</w:sdtContent></w:sdt></w:txbxContent>";

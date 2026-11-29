@@ -114,6 +114,18 @@ public class PageDimensions {
 			log.info("No pgMar in this section; defaulting.");
 			this.pgMar = Context.getWmlObjectFactory().createSectPrPgMar();
 			setMargins();
+		} else if (pgMar.getTop() == null || pgMar.getBottom() == null || pgMar.getLeft() == null || pgMar.getRight() == null) {
+			// a margin absent: Word reads it as 1440 twips, side by side, and its save writes 1440 (CR-089 round 3's
+			// class J2, <w:pgMar w:header="720" w:footer="720"/>; round cr089-p5, m01 to m03).  Until 17.3.8 an NPE
+			// wherever the margin was read, which lost the whole PDF.  Filled in on this one's own copy, so that the
+			// document is as it was.  @since 17.3.8
+			this.pgMar = XmlUtils.deepCopy(pgMar);
+			BigInteger absent = BigInteger.valueOf(ABSENT_MARGIN_TWIPS);
+			if (this.pgMar.getTop() == null) this.pgMar.setTop(absent);
+			if (this.pgMar.getBottom() == null) this.pgMar.setBottom(absent);
+			if (this.pgMar.getLeft() == null) this.pgMar.setLeft(absent);
+			if (this.pgMar.getRight() == null) this.pgMar.setRight(absent);
+			log.info("A page margin absent from w:pgMar; read as " + ABSENT_MARGIN_TWIPS + " twips, as Word reads it");
 		} else {
 			this.pgMar = pgMar;
 		}
@@ -129,6 +141,14 @@ public class PageDimensions {
 	}
 
 	private CTColumns cols;
+
+	/**
+	 * A page margin (w:top, w:bottom, w:left or w:right) absent from a w:pgMar, as Word reads it: 1440 twips, whichever
+	 * are absent, and with no w:pgMar at all (round cr089-p5).  An absent w:header or w:footer distance is 720
+	 * ({@link #getHeaderMargin()}).
+	 * @since 17.3.8
+	 */
+	public static final int ABSENT_MARGIN_TWIPS = 1440;
 
 	private PgSz pgSz;
 	/**

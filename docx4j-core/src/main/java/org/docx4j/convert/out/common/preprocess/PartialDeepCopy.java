@@ -62,6 +62,27 @@ public class PartialDeepCopy {
 	
 	
 	public static OpcPackage process(OpcPackage opcPackage, Set<String> relationshipTypes) throws Docx4JException {
+		return process(opcPackage, relationshipTypes, null);
+	}
+
+	/**
+	 * What a copy does with a part it can't copy (CR-089 D4): its content can't be read (a part loaded lazily, whose
+	 * unmarshal throws) or copied.  The part is then left out of the copy, its relationship kept, as a part the
+	 * package doesn't hold; the hook reports it, or throws to stop the copy.
+	 * @since 17.3.8
+	 */
+	public interface PartFailure {
+		void failed(Part part, RuntimeException e);
+	}
+
+	/**
+	 * As {@link #process(OpcPackage, Set)}; a part whose copy throws a {@code RuntimeException} is passed to
+	 * {@code onPartFailure} and left out of the copy (with its own relationships' parts, unless reached otherwise).
+	 * With a null hook the exception is thrown, as before 17.3.8 ({@code Docx4J.clone}).
+	 * @since 17.3.8
+	 */
+	public static OpcPackage process(OpcPackage opcPackage, Set<String> relationshipTypes, PartFailure onPartFailure)
+			throws Docx4JException {
 		
 		OpcPackage ret = null;
 		RelationshipsPart relPart = null;
@@ -77,7 +98,7 @@ public class PartialDeepCopy {
 				}
 				
 				
-				deepCopyRelationships(ret, opcPackage, ret, relationshipTypes);
+				deepCopyRelationships(ret, opcPackage, ret, relationshipTypes, onPartFailure);
 				
 				// Copy the font mappings
 				if (opcPackage instanceof WordprocessingMLPackage) {
@@ -152,6 +173,15 @@ public class PartialDeepCopy {
 			Base sourcePart,
 			Base targetPart,
 			Set<String> relationshipTypes) throws Docx4JException {
+		deepCopyRelationships(opcPackage, sourcePart, targetPart, relationshipTypes, null);
+	}
+
+	/** As {@link #deepCopyRelationships(OpcPackage, Base, Base, Set)}, a part that can't be copied passed to the
+	 *  hook, where there is one, and left out (CR-089 D4).  @since 17.3.8 */
+	protected static void deepCopyRelationships(OpcPackage opcPackage,
+			Base sourcePart,
+			Base targetPart,
+			Set<String> relationshipTypes, PartFailure onPartFailure) throws Docx4JException {
 		
 		RelationshipsPart sourceRelationshipsPart = sourcePart.getRelationshipsPart(false);
 		Relationships sourceRelationships = (sourceRelationshipsPart != null ? 
@@ -195,9 +225,12 @@ public class PartialDeepCopy {
 								+ " names " + sourceRelationship.getTarget() + ", which isn't in the package; not copied");
 						continue;
 					}
-					targetChild = deepCopyPart(opcPackage, targetPart, sourceChild, relationshipTypes);
+					targetChild = deepCopyPart(opcPackage, targetPart, sourceChild, relationshipTypes, onPartFailure);
+					if (targetChild == null) {
+						continue; // left out, reported by the hook (CR-089 D4)
+					}
 					if (sourceChild != targetChild) {
-						deepCopyRelationships(opcPackage, sourceChild, targetChild, relationshipTypes);
+						deepCopyRelationships(opcPackage, sourceChild, targetChild, relationshipTypes, onPartFailure);
 					}
 				}
 			}
@@ -205,15 +238,41 @@ public class PartialDeepCopy {
 	}
 
 	protected static Part deepCopyPart(OpcPackage opcPackage, Base targetParent, Part sourcePart, Set<String> relationshipTypes) throws Docx4JException {
+		return deepCopyPart(opcPackage, targetParent, sourcePart, relationshipTypes, null);
+	}
+
+	/** As {@link #deepCopyPart(OpcPackage, Base, Part, Set)}: null where the part can't be copied and the hook
+	 *  took it (CR-089 D4).  @since 17.3.8 */
+	protected static Part deepCopyPart(OpcPackage opcPackage, Base targetParent, Part sourcePart, Set<String> relationshipTypes,
+			PartFailure onPartFailure) throws Docx4JException {
 
 		//check if already handled
 		Part ret = opcPackage.getParts().get(sourcePart.getPartName());
 		if (ret == null) {
-			//
-			ret = copyPart(sourcePart, 
-						   opcPackage, ((relationshipTypes == null) || 
-								        relationshipTypes.contains(sourcePart.getRelationshipType()))
-						   );
+			boolean deepCopy = (relationshipTypes == null) || relationshipTypes.contains(sourcePart.getRelationshipType());
+			try {
+				if (onPartFailure != null && deepCopy && sourcePart instanceof JaxbXmlPart) {
+					// the conversion's copy of a part the steps change and the exporter converts (a story; CR-089, class R):
+					// one with no content is, for the conversion, a part the package doesn't hold (class E), which the steps
+					// and the exporters already pass over; one whose content couldn't be read (CR-065 D1) is that too, and
+					// reported, its content missing from the output.  A part shared with the caller's package is shared as
+					// it is, readable or not, as before 17.3.8
+					Object content = ((JaxbXmlPart<?>) sourcePart).getReadableContents("copied for the conversion");
+					if (content == null) {
+						log.warn(sourcePart.getPartName() + " holds no content (not in the zip, or never given any); left out of the working copy");
+						return null;
+					}
+				}
+				ret = copyPart(sourcePart, opcPackage, deepCopy);
+			} catch (Docx4JException e) {
+				if (onPartFailure == null) throw e;
+				onPartFailure.failed(sourcePart, new org.docx4j.openpackaging.exceptions.Docx4JRuntimeException(e.getMessage(), e));
+				return null;
+			} catch (RuntimeException e) {
+				if (onPartFailure == null) throw e;
+				onPartFailure.failed(sourcePart, e);
+				return null;
+			}
 			opcPackage.getParts().put(ret);
 			targetParent.setPartShortcut(ret, ret.getRelationshipType());
 		}
@@ -250,7 +309,10 @@ public class PartialDeepCopy {
 			((BinaryPart)destination).setBinaryData(ByteBuffer.wrap(byteData));
 		}
 		else if (source instanceof JaxbXmlPart) {
-			((JaxbXmlPart)destination).setJaxbElement(XmlUtils.deepCopy(((JaxbXmlPart)source).getJaxbElement(), 
+			// a part whose content is null (named but not in the zip, or not unmarshallable): copied as null, as the
+			// source holds it; until 17.3.8 XmlUtils.deepCopy(null) threw and lost the document (CR-089, class R)
+			Object content = ((JaxbXmlPart)source).getJaxbElement();
+			((JaxbXmlPart)destination).setJaxbElement(content == null ? null : XmlUtils.deepCopy(content,
 							((JaxbXmlPart)source).getJAXBContext()));
 			((JaxbXmlPart)destination).setJAXBContext(((JaxbXmlPart)source).getJAXBContext());
 			

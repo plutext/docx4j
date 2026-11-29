@@ -143,10 +143,17 @@ public class FontSize extends AbstractRunProperty {
 	
 	
 
+	/** A size to write: not a negative one, which stands for the run's inherited size (CR-089; see
+	 *  {@code StyleUtil.apply(HpsMeasure, HpsMeasure)}), so that nothing is written and the enclosing size holds */
+	private boolean writable() {
+		HpsMeasure sz = (HpsMeasure)this.getObject();
+		return sz != null && sz.getVal() != null && sz.getVal().signum() >= 0;
+	}
+
 	@Override
 	public String getCssProperty() {
 		
-		if (((HpsMeasure)this.getObject())!=null ) {
+		if (writable()) {
 			float pts = ((HpsMeasure)this.getObject()).getVal().floatValue()/2 ;
 			return composeCss(CSS_NAME, pts + "pt" );
 		} else {
@@ -158,7 +165,7 @@ public class FontSize extends AbstractRunProperty {
 	@Override
 	public void setXslFO(Element foElement) {
 		
-		if (((HpsMeasure)this.getObject())!=null ) {
+		if (writable()) {
 			float pts = ((HpsMeasure)this.getObject()).getVal().floatValue()/2 ;
 			foElement.setAttribute(FO_NAME, pts + "pt" );
 		} else {

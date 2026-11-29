@@ -275,10 +275,11 @@ public class PropertyFactory {
 				properties.add(new CellMarginTop(tcMar.getTop()));
 			if (tcMar.getBottom() != null)
 				properties.add(new CellMarginBottom(tcMar.getBottom()));
-			if (tcMar.getLeft() != null)
-				properties.add(new CellMarginLeft(tcMar.getLeft()));
-			if (tcMar.getRight() != null)
-				properties.add(new CellMarginRight(tcMar.getRight()));
+			// w:start over w:left, w:end over w:right, as Word reads them (round cr089-w2; @since 17.3.8)
+			if (org.docx4j.model.table.CellMargins.left(tcMar) != null)
+				properties.add(new CellMarginLeft(org.docx4j.model.table.CellMargins.left(tcMar)));
+			if (org.docx4j.model.table.CellMargins.right(tcMar) != null)
+				properties.add(new CellMarginRight(org.docx4j.model.table.CellMargins.right(tcMar)));
 		}
 		
 	}

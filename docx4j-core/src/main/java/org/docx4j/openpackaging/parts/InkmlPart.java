@@ -69,6 +69,23 @@ public class InkmlPart extends JaxbXmlPart<InkType> {
 		setJAXBContext(Context.jc);						
 		
 	}
+
+	/**
+	 * As JaxbXmlPart's, except that a value JAXB can't parse makes the part one whose content couldn't be read
+	 * ({@link #isContentUnreadable()}, CR-065 D1: saved as its source, unchanged), not an exception from every read.
+	 * The schema types InkML's {@code channelProperty/@value} as xsd:decimal, and Office writes
+	 * {@code value="INF"} (a resolution), which JAXB's reference implementation doesn't report but throws, as a
+	 * NumberFormatException; until 17.3.8 that lost the document's PDF (CR-089 round 3, class U).
+	 * @since 17.3.8
+	 */
+	@Override
+	public InkType unmarshal(java.io.InputStream is) throws jakarta.xml.bind.JAXBException {
+		try {
+			return super.unmarshal(is);
+		} catch (IllegalArgumentException e) { // NumberFormatException among them
+			throw new jakarta.xml.bind.UnmarshalException("A value in " + getPartName() + " can't be read: " + e.getMessage(), e);
+		}
+	}
 }
 
 	

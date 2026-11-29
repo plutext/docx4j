@@ -48,6 +48,14 @@ public final class ConversionReport {
 	public static final String ELEMENT_FAILED = "render.element.failed";
 
 	/**
+	 * A preprocess step that threw, skipped (its name and feature in the detail: {@code BookmarkMover
+	 * (PP_COMMON_MOVE_BOOKMARKS): ..}), or a part the working copy couldn't take, left out of it ({@code PartialDeepCopy
+	 * (PP_COMMON_DEEP_COPY), the part /word/..: ..}) (CR-089 D4).  Counted as content left out: what the step does
+	 * (a bookmark placed, a page break split, borders grouped) is missing from the output, or the part is.
+	 */
+	public static final String PREPROCESS_FAILED = "render.preprocess.failed";
+
+	/**
 	 * The codes that mean content left out wherever they are reported: an element, a drawing or a part of one, a
 	 * diagram, a picture.  The rest mean content drawn other than as Word draws it (a fill, a line, an effect, a font,
 	 * a shape drawn as its box), unless the reporting point says otherwise ({@link #leftOut}).
@@ -61,8 +69,10 @@ public final class ConversionReport {
 			"render.smartart.broken",         // its data part or cache missing or unreadable (CR-082)
 			"render.wordart.content",         // WordArt left as text (CR-083 D9)
 			"render.picture.missing",         // a picture whose part holds no data (CR-089 class D)
-			"render.picture.linked"           // a linked picture not fetched, or whose fetch failed (CR-089 D3)
+			"render.picture.linked",          // a linked picture not fetched, or whose fetch failed (CR-089 D3)
+			PREPROCESS_FAILED                 // a preprocess step skipped, or a part the working copy lacks (CR-089 D4)
 	));
+
 
 	/** One code, and its detail, reported in this conversion */
 	public static final class Entry {

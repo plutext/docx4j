@@ -464,6 +464,70 @@ public class ErrorHandlingTest {
 		assertTrue(s.getReport().toString(), s.getReport().isComplete());
 	}
 
+	// ------------------------------------------------------------------ a preprocess step that fails (D4)
+
+	/** Best-effort: a preprocess step that throws is skipped, reported with its name and feature; the document is
+	 *  converted (round 3: Q, R, U were lost whole, before the walk) */
+	@Test
+	public void bestEffortSkipsAPreprocessStepThatFailed() throws Exception {
+		FOSettings s = settings(failingPreprocessStep(), null);
+		String text = text(fo(s));
+		assertTrue(text, text.contains("BEFORE the step.") && text.contains("AFTER the step."));
+		List<ConversionReport.Entry> out = s.getReport().getLeftOut();
+		assertEquals(out.toString(), 1, out.size());
+		ConversionReport.Entry e = out.get(0);
+		assertEquals(ConversionReport.PREPROCESS_FAILED, e.getCode());
+		assertTrue(e.getDetail(), e.getDetail().startsWith(
+				"FieldHyperlinkStyle (PP_COMMON_FIELD_HYPERLINK_STYLE): java.lang.IllegalStateException: a style that fails"));
+		assertFalse(e.isFatal());
+	}
+
+	/** Strict: no output, the exception naming the step */
+	@Test
+	public void strictStopsAtAPreprocessStepThatFailed() throws Exception {
+		FOSettings s = settings(failingPreprocessStep(), ErrorHandling.STRICT);
+		s.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		try {
+			Docx4J.toFO(s, out, Docx4J.FLAG_NONE);
+			fail("strict, and a preprocess step failed");
+		} catch (Docx4JException e) {
+			assertTrue(e.getMessage(), e.getMessage().startsWith("render.preprocess.failed: FieldHyperlinkStyle (PP_COMMON_FIELD_HYPERLINK_STYLE)"));
+			assertTrue(e.getCause() instanceof OutputIncompleteException);
+			assertTrue(e.getCause().getCause() instanceof IllegalStateException);
+		}
+		assertEquals("none of it written", 0, out.size());
+	}
+
+	/** A character style whose name can't be read by the preprocess step FieldHyperlinkStyle alone: the step fails,
+	 *  nothing else does (the walk reads the same style) */
+	public static final class StyleFailingInFieldHyperlinkStyle extends org.docx4j.wml.Style {
+		@Override
+		public org.docx4j.wml.Style.Name getName() {
+			for (StackTraceElement f : new Throwable().getStackTrace()) {
+				if (f.getClassName().endsWith(".preprocess.FieldHyperlinkStyle")) {
+					throw new IllegalStateException("a style that fails");
+				}
+			}
+			return super.getName();
+		}
+	}
+
+	private static WordprocessingMLPackage failingPreprocessStep() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		para(mdp, "BEFORE the step.");
+		para(mdp, "AFTER the step.");
+		StyleFailingInFieldHyperlinkStyle style = new StyleFailingInFieldHyperlinkStyle();
+		style.setType("character");
+		style.setStyleId("Trap");
+		org.docx4j.wml.Style.Name name = new org.docx4j.wml.Style.Name();
+		name.setVal("Trap");
+		style.setName(name);
+		mdp.getStyleDefinitionsPart().getJaxbElement().getStyle().add(style);
+		return p;
+	}
+
 	/** A document with nothing left out: a complete report */
 	@Test
 	public void nothingLeftOut() throws Exception {

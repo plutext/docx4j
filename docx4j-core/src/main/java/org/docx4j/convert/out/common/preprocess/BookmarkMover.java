@@ -128,6 +128,12 @@ public class BookmarkMover {
 			JAXBElement<CTMarkupRange> jaxbBmEnd = null;
 			CTMarkupRange bmEnd = null;
 			bookmarksStartToMove.add(child);
+			if (bm.getId() == null) {
+				// an id that isn't a number (a converter's slug, w:id="the-heading-text"), read as none: moved without an
+				// end, since there is no id to pair (its own end, read as none too, is removed as malformed); the writers
+				// use its name.  Until 17.3.8 a null key in bookmarksEndToRemove, and the document lost (CR-089, class Q)
+				return;
+			}
 		
 			//The bookmarkEnd is put directly after a moved bookmarkStart in the paragraph.
 			//the corresponding bookmarkEnd is later deleted 

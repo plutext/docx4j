@@ -331,11 +331,20 @@ public final class RelationshipsPart extends JaxbXmlPart<Relationships> {
 			
 			// Usual case
 			URI uri = null;
-	
+
 			try {
+				URI target = r.getTarget() == null ? null : new URI(r.getTarget());
+				if (target == null || target.isAbsolute()) {
+					// no target, or an absolute one with no TargetMode="External" (a producer's hyperlinks to http://..):
+					// it names no part in the package.  Until 17.3.8 resolvePartUri's IllegalArgumentException, which lost
+					// a document's PDF before its conversion began (fontsInUse; CR-089 round 3, class S)
+					log.debug("Relationship " + r.getId() + " of " + sourceP.getPartName() + " has "
+							+ (target == null ? "no target" : "the absolute target " + r.getTarget() + " but no TargetMode=\"External\"")
+							+ "; no part");
+					return null;
+				}
 				uri = org.docx4j.openpackaging.URIHelper
-						.resolvePartUri(sourceP.getPartName().getURI(), new URI(
-								r.getTarget()));
+						.resolvePartUri(sourceP.getPartName().getURI(), target);
 			} catch (URISyntaxException e) {
 				log.error("Cannot convert " + r.getTarget()
 						+ " in a valid relationship URI-> ignored", e);

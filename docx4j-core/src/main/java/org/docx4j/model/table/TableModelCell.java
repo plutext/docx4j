@@ -152,6 +152,16 @@ public class TableModelCell {
 			// were it a dummy, nothing would be written for it. @since 17.0.5
 			if ((vm == null || vm.equals("continue")) && cellAbove()!=null) {
 				dummy = true;
+				// A continuation narrower than the merge above it (round 3's class Y: a merge over columns 4-5 whose
+				// last continuation covers 4, w:gridAfter taking 5) ends the merge and is a cell in its own right.
+				// Word draws the merge down through it at its own width, a step in the merged cell's right edge, and
+				// gives the merged content's extra height to the last row the merge spans in full (CR-089 round
+				// cr089-p5, y00 and y01).  FO has no stepped cell: continued at the merge's width, as until 17.3.8,
+				// it overlapped the row's next cell and FOP refused the table, losing the whole PDF.  Its own border
+				// above is drawn where Word draws none (§8 U10).  @since 17.3.8
+				if (ownGridSpan(tc) < cellAbove().colspan) {
+					dummy = false;
+				}
 			}
 			// dummy cells propagate this call upwards until a real cell is found
 			incrementRowSpan();
@@ -202,6 +212,12 @@ public class TableModelCell {
 
 	public int getColumn() {
 		return col;
+	}
+
+	/** The grid columns a w:tc says it spans: its w:gridSpan, else 1 */
+	private static int ownGridSpan(Tc tc) {
+		if (tc.getTcPr() == null || tc.getTcPr().getGridSpan() == null || tc.getTcPr().getGridSpan().getVal() == null) return 1;
+		return Math.max(1, tc.getTcPr().getGridSpan().getVal().intValue());
 	}
 
 	/**

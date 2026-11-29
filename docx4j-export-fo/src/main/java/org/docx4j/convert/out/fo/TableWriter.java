@@ -762,7 +762,8 @@ public class TableWriter extends AbstractTableWriter {
 		return leftCellMarginTwips(tblPr);
 	}
 
-	/** w:tcMar/w:left on the table's very first cell, or null where it declares none. */
+	/** w:tcMar/w:left (or w:start, which Word reads over it: CellMargins) on the table's very first cell, or null
+	 *  where it declares none. */
 	private static Integer firstCellLeftMarginTwips(AbstractTableWriterModel table) {
 		try {
 			if (table == null || table.getRows() == null || table.getRows().isEmpty()) return null;
@@ -770,7 +771,7 @@ public class TableWriter extends AbstractTableWriter {
 			if (row == null || row.size() == 0) return null;
 			org.docx4j.model.table.TableModelCell cell = row.get(0);
 			if (cell == null || cell.getTcPr() == null || cell.getTcPr().getTcMar() == null) return null;
-			org.docx4j.wml.TblWidth left = cell.getTcPr().getTcMar().getLeft();
+			org.docx4j.wml.TblWidth left = org.docx4j.model.table.CellMargins.left(cell.getTcPr().getTcMar());
 			if (left == null || left.getW() == null) return null;
 			if (left.getType() != null && !"dxa".equals(left.getType())) return null;
 			return Integer.valueOf(left.getW().intValue());
@@ -781,8 +782,8 @@ public class TableWriter extends AbstractTableWriter {
 	}
 
 	private static int leftCellMarginTwips(org.docx4j.wml.CTTblPrBase tblPr) {
-		if (tblPr != null && tblPr.getTblCellMar() != null && tblPr.getTblCellMar().getLeft() != null) {
-			org.docx4j.wml.TblWidth left = tblPr.getTblCellMar().getLeft();
+		if (tblPr != null && org.docx4j.model.table.CellMargins.left(tblPr.getTblCellMar()) != null) {
+			org.docx4j.wml.TblWidth left = org.docx4j.model.table.CellMargins.left(tblPr.getTblCellMar());
 			if (left.getW() != null && (left.getType() == null || "dxa".equals(left.getType()))) {
 				return left.getW().intValue();
 			}
@@ -813,7 +814,7 @@ public class TableWriter extends AbstractTableWriter {
 					org.docx4j.model.table.TableModelCell cell = row.get(c);
 					if (cell == null || cell.isDummy()) continue;
 					if (cell.getTcPr() != null && cell.getTcPr().getTcMar() != null) {
-						org.docx4j.wml.TblWidth right = cell.getTcPr().getTcMar().getRight();
+						org.docx4j.wml.TblWidth right = org.docx4j.model.table.CellMargins.right(cell.getTcPr().getTcMar());
 						if (right != null && right.getW() != null
 								&& (right.getType() == null || "dxa".equals(right.getType()))) {
 							return right.getW().intValue();
@@ -825,8 +826,8 @@ public class TableWriter extends AbstractTableWriter {
 		} catch (Exception e) {
 			logger.debug("No last-cell margin: " + e.getMessage());
 		}
-		if (tblPr != null && tblPr.getTblCellMar() != null && tblPr.getTblCellMar().getRight() != null) {
-			org.docx4j.wml.TblWidth right = tblPr.getTblCellMar().getRight();
+		if (tblPr != null && org.docx4j.model.table.CellMargins.right(tblPr.getTblCellMar()) != null) {
+			org.docx4j.wml.TblWidth right = org.docx4j.model.table.CellMargins.right(tblPr.getTblCellMar());
 			if (right.getW() != null && (right.getType() == null || "dxa".equals(right.getType()))) {
 				return right.getW().intValue();
 			}

@@ -17,7 +17,11 @@ docx4j (A by Word's header rule, measured on three Word probe rounds, §8 U1 and
 H and I are with the fork, for 2.12-docx4j.2. **Phase 3 done 2026-11-29** (Jason: "yes, send U5 and U6, then start
 phase 3", "commit phase 3"; §9): `docx4j.convert.out.errorHandling`, best-effort (the default) or strict, set per
 conversion on its settings; a paragraph, table, content control or drawing that fails left out under best-effort; a
-report per conversion of what was left out; strict refuses it.
+report per conversion of what was left out; strict refuses it. **Phase 5 done 2026-11-29** (Jason: "do CR-089 phase 5",
+"commit"; §10): the preprocess steps guarded (D4), round 3's classes fixed in docx4j (Q, R, U, S, X, V, J2, Y) and in
+the fork (T, W, in 2.12-docx4j.3); round 3 has no document lost on r106. On the way, measured in Word and followed: a
+negative font size drawn at the inherited size, a half-point universal measure's sign, table widths in a unit or a
+percentage (rounds cr043-d1, cr089-w1), and a cell margin's `w:start` and `w:end` (round cr089-w2).
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -188,6 +192,14 @@ what was fixed. Then, by D1, the output's own guard.
   `w:pgMar` with no margins: a Word probe first). The fork's: **T** (its line layout's sublist), **W** (FOP's
   `FilledArea`), and **V** (a PNG ImageIO can't read; docx4j may also test the picture first). **Gate:** core-tests,
   export-fo-tests, the fidelity corpora unmoved, and round 3's 18 lost and 20 refused documents run again.
+  **Started 2026-11-29** (Jason: "do phase 5"). **D4 built**, then **Q, R, U, S, X** and **V** (V turned out to have a
+  docx4j-side remedy that changes nothing drawn, so docx4j carries it and the fork has it for the record); **J2 and
+  Y wait on Word round cr089-p5** (staged, VM go 535); **T and W** went to the fork's session with their FO. §10.
+  **J2 and Y built the same day**, after round cr089-p5 (VM go 486, 10 of 10 silent): an absent margin is 1440 twips;
+  a merge that narrows ends where it narrows (§8 U10). **T and W fixed in the fork** (r106, fop/CR-058 and CR-059),
+  gated: round 3 has no document lost on r106. A negative font size, found on the way, drawn at the inherited size.
+  Table widths in a unit or a percentage read as Word reads them (rounds cr043-d1 and cr089-w1; Jason: "follow
+  Word"), and a cell margin's `w:start` and `w:end` over `w:left` and `w:right` (round cr089-w2).
 
 ## 5. Decisions (owner: Jason; recommendations)
 
@@ -415,7 +427,71 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   `LenientInteger.universal`, from `parseTwips`, `parseSignedTwips`, `parseHps` and `parseSignedHps` (the types whose
   schema allows a universal measure), each read reported with CR-065's per-part counts. Not measured: a negative
   hanging, first-line or right indent; a negative half-point measure; table widths (`ST_MeasurementOrPercent`);
-  `.5in`, exponents, upper-case units (`10MM` is dropped, as before).
+  `.5in`, exponents, upper-case units (`10MM` is dropped, as before). **Measured since, round cr043-c** (docx4j-python's
+  CR-043 Q6, shared; 44 of its jobs read 2026-11-29 by the portfolio, a and b alike, the round not closed): the sign
+  is dropped on `w:firstLine`, `w:hanging` and `w:right` too (each `-0.5cm` saved 283), but **kept in a signed
+  half-point measure**: `w:position w:val="-3pt"` saved -6, the word lowered 3.12 pt on the PDF's grid. So
+  `parseSignedHps` keeps it (`universal(.., keepSign)`), the twips measures drop it as before. `.5in` is 720, `10.mm`
+  567, `+1cm` 567, `w:spacing w:line="12pt"` 240 under auto and exact, as docx4j read them already. **The round's
+  rest (cr043-c2, closed 2026-11-29):** `w:sz w:val="11.3pt"` is 22 (truncated); `w:sz w:val="-12pt"` keeps its sign
+  too, -24, which Word holds in 16 unsigned bits and saves as 65512, drawing the run at its largest size, 1638.48 pt.
+  docx4j keeps the sign too (`parseHps`), and draws a negative size at the run's inherited size, not Word's
+  (Jason, 2026-11-29: "Use the run's inherited size instead, record Word's behaviour as a defect"; §10). Word refuses `10MM` and `1e1mm` ("Word experienced an error trying to open the file"); docx4j drops them, as
+  before. **Measured, then followed:** `w:tblW w:w="5cm" w:type="dxa"` is 2835 twips in Word (56.7 a millimetre), but
+  docx4j typed `CT_TblWidth/@w` as `ST_DecimalNumber`, read by `LenientInteger.parse`, so a universal width was dropped
+  (the table laid out as with no width); following Word meant a schema change and an XJC regeneration, left for
+  Jason's word, and given after round cr043-d1 (below). The type (`ST_MeasurementOrPercent`) is also `w:tcW`'s, `w:tblInd`'s, `w:tblCellSpacing`'s,
+  `w:wBefore`'s and `w:wAfter`'s. docx4j-python has the same gap, and is putting it to Jason. **Measured since,
+  round cr043-d1** (docx4j-python's, 30 jobs, all silent, read by the portfolio 2026-11-29): Word reads a universal
+  measure on every holder tried (`w:tblW`, `w:tcW`, `w:tblInd`, `w:tblCellMar`, `w:tcMar`, `w:tblCellSpacing`,
+  `w:wBefore`), at 56.7 twips a millimetre, truncated (5cm 2835, 3cm 1701, 5mm 283, 2mm 113); a unit value under
+  `w:type` pct, auto or none is read as dxa, and saved so; `50%` under pct is 2500. **The sign is kept here**, unlike
+  WD-005's paragraph twips: `w:tblInd` `-1cm` is -567, the table 1 cm into the margin; `w:tblW` `-5cm` is saved -2835
+  and laid out as auto. docx4j dropped all of these. **Followed since** (Jason, 2026-11-29: "follow Word"; §10):
+  `CT_TblWidth/@w` is `ST_MeasurementOrPercent`, read by `LenientInteger.parseWidth`, and a width read from a unit
+  is `dxa`. **Measured since, round cr089-w1** (docx4j's, 16 probes each run twice and 2 controls, all silent, a and b
+  agreeing, read 2026-11-29; Jason: "let's do those measurements"): a percentage is read **under any type**, and its
+  type becomes `pct` (`50%` under `dxa`, `auto`, `nil` or none: 2500 `pct`, the table 242.02 pt wide, as d09's);
+  its number is read **as Word reads an integer attribute**, then times 50: whole percents, the fraction dropped
+  (`33.3%` and `33.339%` 1650, `100.0%` 5000), a plus sign and an empty digit group allowed (`+50%` 2500, `.5%` 0,
+  `5.%` 250); `-50%` is -2500 and laid out, as `.5%`'s 0 is, fitted to its content. A unit under `nil` is `dxa` (2835,
+  w12). A percentage under `pct` on `w:tblInd` is ignored: Word's save writes its own default indent and the table
+  isn't indented (w13), as docx4j's layout ignores a `pct` indent; on `w:wBefore` it is read (500 `pct`, the row
+  indented 10 % of the table, w14). On `w:tblCellMar/w:start` a unit is read too, and saved as `w:left` (w15 5.40pt
+  108, w16 14pt 280). docx4j-python's reading (its CR-043 Q8 (a): `N x 50` with the fraction, unread under other
+  types) differs from Word's on w01 to w06 and w09 to w11; docx4j follows Word. **Not followed at first, since
+  followed (round cr089-w2, below): `w:tblCellMar/w:start` and `w:end`.** docx4j's layout read a table's cell margins
+  from `w:left` and `w:right` only, so a `w:start` (w16:
+  the text 14.40 pt inside the border in Word, 5.4 pt in docx4j) is not drawn, integer or unit alike; reading them is
+  a layout change of its own (start is left in a left-to-right table; a right-to-left one is unmeasured), for Jason's
+  word. Its reach is small: of round 3's 20,000 documents, 5 give a table's cell margins as `w:start` and `w:end`
+  only, 4 at 108 (the default docx4j draws anyway) and one at `5.75pt` (115), 0.35 pt from it. **Measured since,
+  round cr089-w2** (docx4j's, 11 probes each run twice and 2 controls, all silent, a and b agreeing, read 2026-11-29;
+  Jason: "what does word read if both w:left and w:start are present?"): **`w:start` wins over `w:left`, and `w:end`
+  over `w:right`, in either order**, in `w:tblCellMar` (c01 to c04: left 280 and start 560 give 560, the text 28.32
+  pt inside the border; right 420 and end 840 give 840, 42.59 pt) and in `w:tcMar` (c07 to c10: start alone, or with
+  left, is the left margin, 560; end alone the right, 840). Word saves the winner as `w:left` or `w:right`. In a
+  right-to-left table (`w:bidiVisual`, left-to-right paragraphs) `w:start` is still the visual left and `w:end` the
+  visual right (c05, c06; c06's left 280 and right 420 ignored). Word's save adds `w:top` and `w:bottom` 0 to
+  `w:tblCellMar`, and a `w:tblInd` equal to the first cell's left margin. **docx4j:** its layout reads `w:left` and
+  `w:right` only (280 and 420 where Word has 560 and 840; nothing in c05), and its schema's `w:tcMar` has no
+  `w:start` or `w:end`, so a cell's are dropped at load ("unexpected element", WARN) and lost on save (c07, c10 lose
+  their margin; c08, c09 keep 280). Unmeasured: a right-to-left paragraph's cell; `w:left` alone in a right-to-left
+  table; precedence across a table style and the table's own margins. Round 3's 20,000: no document gives both forms
+  together; 6 give `w:start` or `w:end`, one of them in `w:tcMar` (`w:start` 283, which docx4j loses, drawing 108).
+  **Followed since** (Jason, 2026-11-29: "Add w:start and w:end to the single-cell margin type in wml.xsd and
+  regenerate the bindings; Have the layout's margin code take w:start over w:left and w:end over w:right"; §10).
+- **U9. A bookmark whose `w:id` is not a number** (round 3's Q, four documents: a converter's slug, its `w:name` the
+  same). docx4j reads no id (JAXB), moves the start into the next paragraph without an end, and writes the bookmark
+  by its name, so a link to it works. Unmeasured: whether Word opens such a document at all. CR-065 measured that Word
+  365 refuses a document whose integer attribute holds letters, which would make these four documents ones Word won't
+  open; docx4j converts them. A probe (a slug id between paragraphs, and inside one) would settle it.
+- **U10. A merge that narrows into `w:gridAfter`** (round 3's Y). Measured on round cr089-p5 (y00, y01): Word draws
+  the merge down through the narrower row at its width, with no border between them, and gives the merged content's
+  extra height to the last row the merge spans in full. docx4j ends the merge at that row and makes the narrower
+  continuation a cell of its own, so the height falls where Word puts it (FOP gives a spanning cell's excess to its last
+  row). **Not followed:** the border between the merged cell and that cell, which Word doesn't draw and docx4j does
+  (FO has no stepped cell). Unmeasured: a continuation wider than its merge; one starting in another column.
 
 ## 9. Phase 3, as built (29 November 2026)
 
@@ -498,3 +574,195 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   but for three real3 documents (144, 311 and 1,000 pages) that timed out at 120 s while the fork's corpus run and two
   Maven builds loaded the machine (load average 58 to 65); the three alone, on phase 3's classes and on b572's, give
   identical rows in 27 to 46 s each. 0 movers.
+
+## 10. Phase 5, as built (29 November 2026)
+
+- **D4, the preprocess guarded.** `Preprocess.process` now runs its steps as a list (`Preprocess.Step`: a name, the
+  class's; the feature that asks for it; what it does), in the order they always ran. Where a conversion's report is
+  bound to the thread (an exporter's conversion, phase 3), a step that throws a `RuntimeException` is reported,
+  `render.preprocess.failed` with `<step> (<feature>): <exception>` (`BookmarkMover (PP_COMMON_MOVE_BOOKMARKS): ..`),
+  and under strict the conversion stops there, naming it. Under best-effort the step is skipped, **the working copy as
+  the step found it**: no step can undo itself, so the working copy is made again from the caller's package and the
+  steps before it run on it again. That is sound because no step changes the caller's package: the parts a step
+  changes are the parts copied (`createRelationshipTypes`), the shared ones only read (styles, numbering; checked step
+  by step). It costs a second copy only where a step fails. Where nothing is copied (`PP_COMMON_DEEP_COPY` off, the
+  steps changing the caller's own package), the step is skipped as it left the package. Outside a conversion (no
+  report) a step's exception stops the preprocess, as before. `render.preprocess.failed` counts as content left out,
+  since what the step does (a bookmark placed, a page break split, borders grouped) is missing from the output.
+- **What stands in for the copy (`PartialDeepCopy`).** The copy is guarded part by part, not whole: no later step can
+  do without a working copy, but a copy can do without one part. `PartialDeepCopy.process(.., PartFailure)` passes a
+  part whose copy throws to the hook and leaves it out of the copy, its relationship kept, as a part the package
+  doesn't hold (phase 1's E). The conversion's hook reports it (`PartialDeepCopy (PP_COMMON_DEEP_COPY), the part
+  /word/..: ..`; strict stops) and reports each part once. With no hook (`Docx4J.clone`, `LayoutMasterSetBuilder`'s
+  copy of the working copy) the exception is thrown, as before.
+- **The route.** The preprocess is every route's, so the guard applies to the XSLT route (`FLAG_EXPORT_PREFER_XSL`)
+  too, unlike phase 3's walk guard: under best-effort an XSLT conversion whose step fails now goes on, reported.
+- **Q (4 documents): a bookmark whose id is not a number.** Each document's `w:bookmarkStart` and `w:bookmarkEnd`,
+  between paragraphs, carry a converter's slug for `w:id` (its `w:name` the same), which JAXB reads as no id;
+  `BookmarkMover`, moving the start into the next paragraph, put that null in a `TreeSet`. Such a start now moves
+  without an end, there being no id to pair; its end, with no id either, is removed as malformed, as before. The
+  writers use the name. FO's `BookmarkStartWriter` also passes over a bookmark with no name (an NPE, reported as an
+  element left out, until now). Word's reading of such an id is unmeasured (§8 U9).
+- **R (3 documents): a story part with no content.** Two documents name a footnotes and an endnotes part the zip
+  doesn't hold, which load as parts with no content. The third has a header whose XML JAXB couldn't read (CR-065 D1).
+  The copy deep-copied null, and `XmlUtils.deepCopy` threw. Now, in the conversion's copy, a story part (one the
+  copy deep-copies) with no content is left out, as a part the package doesn't hold; one whose content couldn't be
+  read is left out and reported, its content being missing from the output (strict refuses the third document).
+  A part the copy shares with the caller's package is shared as it is, readable or not, as before, so that an
+  unreadable `webSettings.xml`, say, doesn't make strict refuse a document it converted until now. Without a hook
+  (`Docx4J.clone`) null is copied as null. The steps then met the missing stories: `TraversalUtil.visit`'s story loop,
+  `Containerization` and `ParagraphStylesInTableFix` dereferenced each story's content; they now pass over a story
+  that isn't there (`TraversalUtil.holdsStory`). `StyleRefMarkers` and `FOPAreaTreeHelper` already did.
+- **U (1 document): an ink part holding "INF".** InkML's schema types `channelProperty/@value` as `xsd:decimal`, and
+  Office wrote `value="INF"` for a resolution; JAXB's reference implementation throws a NumberFormatException for it
+  rather than reporting it, so every read of the part threw. `InkmlPart.unmarshal` now turns that into CR-065's
+  unreadable state: the part is saved as its source, unchanged, and the conversion's copy shares it as before (docx4j
+  draws no ink). The general case, any part's value JAXB can't parse, is in `JaxbXmlPart`, shared by every part, and
+  is left for Jason's word (not built).
+- **S (1 document): hyperlinks with an absolute target and no `TargetMode="External"`.** `RelationshipsPart.getPart`
+  resolved `http://..` against the part's name, and `URIHelper.resolvePartUri` threw ("targetUri"), from `fontsInUse`
+  in `FOSettings.setOpcPackage`, before the conversion began. It now answers null (no part) for an internal
+  relationship with no target or an absolute one, as it does for a target the package doesn't hold.
+- **X (3 documents): a break in a table in a footnote.** Each document's footnote holds a table with a `w:br` in a
+  cell. The cell's paragraphs were converted by a generator that didn't know it was in a note, so the break was the
+  block-in-inline idiom, which FOP refuses in any `fo:inline` inside `fo:footnote`. `handleBr` already writes U+2028
+  there, in a footnote's own paragraphs. A generator for nested content (`AbstractVisitorExporterGenerator.inheritInto`,
+  a table's cells, a text box's paragraphs) now takes the note numbers from the one converting its container. FOP's
+  rule (`Inline`, lines 82 to 93) is stricter than XSL 1.1 §6.6.7, which restricts only a descendant "of the
+  fo:inline child of an fo:footnote": told to the fork's session for its §6.6 tally, no fix needed here.
+- **V (1 document): a PNG FOP's image loading can't get past.** A 1-bit palette PNG whose zTXt chunk names
+  compression method 9 (PNG defines only 0). The JDK reads its pixels, but `PNGMetadata.getNativeTree` indexes its
+  one-entry table of method names with 9 (ArrayIndexOutOfBoundsException). xmlgraphics-commons asks for that tree
+  before it chooses a loader (`ImageLoaderFactoryRaw.isSupported`), without a catch, so the page failed.
+  `FOConversionImageHandler.withoutUndefinedTextCompression` drops such zTXt and iTXt chunks from the copy docx4j
+  writes for FOP. A text chunk is ancillary, so nothing drawn changes. The upstream fix is xmlgraphics-commons' (or
+  the JDK's): sent to the fork's session, with a synthetic repro, to record.
+- **T and W** went to the fork's session on 2026-11-29 with the FO FOP sees and round 3's stacks: T, the fork's
+  `WordLineLayoutManager` (a sublist past the end); W, FOP's `FilledArea.applyVariationFactor` (a leader's area with
+  no adjusting info, 2 documents).
+- **Round cr089-p5** (staged 2026-11-29, VM go 486, run 12:18 to 12:23 after cr043-c2; 8 cases and 2 controls, all
+  silent, no repair; read by the portfolio and here). Both shapes reproduced on the probes first (m01 to m03 an NPE in
+  `PageDimensions`; y00 and y01 refused by FOP); m04 (no `w:pgMar`) and the controls converted.
+- **J2 (1 document): a `w:pgMar` with no margins** (`<w:pgMar w:header="720" w:footer="720"/>`). Word reads every
+  absent margin as 1440 twips, side by side, whether one is absent (m02 `w:left`, m03 `w:top`), all four (m01), or the
+  whole `w:pgMar` (m04, its header and footer distances 720); its save writes them in, and each PDF equals the
+  control's (text at x 72.02, first baseline 83.30, 28 lines on page 1, 3 pages). `PageDimensions` now fills an absent
+  margin with 1440 (`ABSENT_MARGIN_TWIPS`) on its own copy of the `w:pgMar`, so the document is as it was; an absent
+  header or footer distance was already 720. `Balance`'s estimate of a column's height took an absent top or bottom
+  margin as 0; 1440 now.
+- **Y (1 document): a merge that narrows into `w:gridAfter`.** docx4j spanned the merged cell four rows at two columns
+  and wrote the gridAfter cell in the column the merge held: FOP refused the row (six columns for five). Word (y00, y01)
+  draws the merge down through the narrower row at its width, a step in its right edge, with no border between, and
+  gives the merged content's extra height to the last row the merge spans in full (r3 in y01). `TableModelCell`: a
+  continuation narrower than the merge above it ends the merge and is a cell of its own, as a continuation with
+  nothing above it already was; the merge spans the rows where it is full width, and FOP gives the extra height to
+  the last of them, as Word does. The border Word doesn't draw is drawn (§8 U10). The control's save (y02) normalised
+  its grid, joining columns 4 and 5, which every row spanned.
+- **Tests.** core-tests `PreprocessGuardTest` (10: a step that changes the copy part-way and throws, skipped, its
+  change gone, the steps before it run again; two such; strict; no copy; no report; the steps named; a part the copy
+  can't read, left out and reported, and under strict; `Docx4J.clone` as before; a part with no content copied as
+  null). export-fo-tests `ErrorHandlingTest` (+2: a step made to fail through public API, a style whose name only
+  `FieldHyperlinkStyle` can't read; best-effort's report, strict's exception), `PdfNotLostTest` (+6: Q, R twice, U,
+  S, X; X's checked to fail with the fix taken out; then +2, J2 against explicit 1440 margins, the document left as it
+  was, and Y's merge spanning three rows; then +1, a negative font size, integer and universal, alone at the
+  paragraph's size and under a 16 pt character style at 16 pt), `LenientIntegerTest` (round cr043-c's readings),
+  `PngTextChunkForFopTest` (4: the fixture breaks the JDK's tree; the chunk
+  dropped and the pixels equal; anything else untouched; the document complete under strict).
+- **Gate (D4 to V).** core-tests 2,827, export-fo-tests 1,160, none failed. Fidelity b581 (23027fd57 with the above)
+  against b580 (HEAD), both on 2.12-docx4j.2: 0 movers, every event count equal, all four corpora and the 326 probes
+  identical. Round 3's 18 lost and 20 refused documents again under strict: of the 18, 12 now complete (Q's 4, R's
+  two absent parts, U, S, X's 3, V), 1 refused (R's unreadable header: `render.preprocess.failed`, converted by
+  best-effort) and 5 lost (J2 and Y, waiting on cr089-p5; T and W's two, the fork's); the 20 refused as before, their
+  codes equal. Round 3 now stands at 19,974 complete, 21 refused, 5 lost (0.03 %).
+- **A negative font size, found while reading round cr043-c: drawn at the run's inherited size** (Jason, 2026-11-29:
+  "Use the run's inherited size instead, record Word's behaviour as a defect"). `w:sz w:val="-24"` (an integer;
+  CR-066 D7 holds it as read) gave `font-size="-12.0pt"` (`FontSize.setXslFO`), which FOP refuses
+  (`IllegalArgumentException: min (4000) > opt (0)`): the whole PDF lost, on 17.3.7 too. `w:sz="0"` and
+  `w:sz="65512"` converted. Word reads -24 in 16 unsigned bits, 65512, and draws the run at its largest size, 1638 pt
+  (cr043-c p14, the universal `-12pt`): recorded as Word defect WD-006 (the portfolio's `docs/word_defects.md`; WD-005
+  narrowed to the twips measures). Now
+  `StyleUtil.apply(HpsMeasure, HpsMeasure)`, through which every level of a run's properties is merged (document
+  defaults, the paragraph style's chain, the character style, the run's own), passes over a negative `w:sz`, `w:szCs`
+  or `w:kern`, so the size beneath it stands, a character style's included; `FontSize` writes no negative size
+  whatever the path, the enclosing size holding. `parseHps` keeps a universal measure's sign, as Word does. Not seen
+  in round 3's 20,000 documents. The recommendation was (a), Word's reading, wrapped and at most 1638 pt; (b) was
+  chosen.
+- **Gate (J2, Y, the negative font size, the half-point sign).** core-tests 2,827, export-fo-tests 1,163, none
+  failed. Fidelity b582 (the working tree, phase 5 in full) against b580, both on 2.12-docx4j.2: 0 movers, every event
+  count equal, all four corpora and the 326 probes identical.
+- **T and W, from the fork, 2026-11-29.** W was the fork's (fop/CR-058, Enterprise §6.6 item 87): a tab's leader
+  replaced by a run of underscores (`WordLeaders.setLeaderPattern`) in a new `FilledArea` that never took FOP's
+  adjusting info, reached by a justified line's `LineArea.finish`. T was the fork's (fop/CR-059, item 88): Word mode's
+  emergency break splits an over-long word in a narrow column, and the column-balancing trial (CR-026) primed its copy
+  at the wide column, so its replayed cut overran. Drop r106 (2.12-docx4j.3-SNAPSHOT, code 5fff5f8c8): gated b584 on
+  r106 against b583 on r105, the working tree on both: 0 movers, events and the 326 probes equal (and b583 against
+  b580, 0 movers). Round 3's 38 documents under strict on r106 with phase 5: of the 18 lost, 17 complete and 1 refused
+  (R's unreadable header, by design); the 20 refused as before. **Round 3 now stands at 19,979 complete, 21 refused,
+  0 lost** (with 2.12-docx4j.2: 3 lost, T and W's). Merged into 2.12-docx4j.3 by fast-forward at aaedb99a4 on
+  Jason's word (fork session; its release jars equal r106's); 2.12-docx4j.3 unreleased.
+- **Table widths in a unit or a percentage, after round cr043-d1: followed** (Jason, 2026-11-29: "follow Word"; §8
+  U8). The round (docx4j-python's, 14 probes and 2 controls, all silent) found Word reading a universal measure in
+  `CT_TblWidth/@w:w` on every holder (`w:tblW`, `w:tcW`, `w:tblInd`, `w:tblCellMar`, `w:tcMar`, `w:tblCellSpacing`,
+  `w:wBefore`) as twips, with its sign, of type `dxa` whatever `w:type` said; and `50%` under `pct` as 2500. docx4j
+  dropped them all. Now `wml.xsd` types the attribute `ST_MeasurementOrPercent`, as ECMA-376 does from its second
+  edition (`ST_DecimalNumber` until now), bound by `bindings.xjb` to `LenientInteger.parseWidth`: a universal measure
+  at the twips rates with its sign kept (`universal(.., keepSign)`), a percentage as whole percents times 50 (after
+  round cr089-w1, below; N x 50 with the fraction, as docx4j-python's, until then), anything else `parse`'s. Which type the reading gives depends on `w:type`,
+  read after `w:w` or before it, so `parseWidth` marks its reading (`WidthReading`, a `BigInteger`) and
+  `TblWidth.afterUnmarshal` settles it (`LenientInteger.typeWidth`, patched in by `ModifyGeneratedSources`, the
+  parent-pointer plugin owning that method): a unit's width becomes `dxa`, a percentage's `pct` (kept under `pct`
+  only, and dropped under another type, until round cr089-w1), and a plain `BigInteger` takes the mark's place. The save writes
+  Word's form (`w:w="2835" w:type="dxa"`). A percentage is counted in the part's lenient-read line
+  (`Report.getPercentage`). The layout needed nothing: it reads the twips as it reads an integer, and already passes
+  over a negative table width (d14, which Word too lays out as automatic). `w:wBefore` is read but, as before, not
+  drawn (a `w:gridBefore` is its grid column's width). Tests: core-tests `LenientIntegerTest` (+4: every holder,
+  the sign, the types, the percentage's forms and types, the save, the report, a copy); export-fo-tests
+  `TableWidthUnitTest` (2: each of the 14 probes, saved and loaded, gives the FO its Word-saved form gives, and every
+  probe's but d08's differs from the FO with the width dropped; d04 and d14 give a PDF). **Gate:** core-tests 2,831,
+  export-fo-tests 1,165, none failed. Fidelity b585 (the working tree) against b584, both on r106: 0 movers, every
+  event count equal, all four corpora and the 324 probes identical, as expected: none of the corpora's 557 documents,
+  Word's re-saves, gives a width in a unit or a percentage. **Round 3's 20,000 documents:** 4 do (0.02 %): `w:tcW`
+  `100.0%` with `w:wBefore` and `w:wAfter` `0.08%` under pct (one), cell margins and an indent of `0pt` and a
+  `w:start` of `5.40pt` (two), and three tables at `w:tblW` `100%` under pct (one). All 4 complete under strict before
+  the change and after it. The first three draw the same (no word moved); in the fourth the three tables, bordered
+  boxes, now span the text column, as 100 % does, where they stopped short of it, and their text rewraps.
+- **Table widths: round cr089-w1** (2026-11-29; Jason: "let's do those measurements", of the choices above Word
+  hadn't been measured on; §8 U8 has the readings). Word reads a percentage under any `w:type`, making it `pct`, and
+  reads its number as an integer attribute, whole percents. `LenientInteger.percentage` now reads `[+-]?digits[.digits]%`
+  (either digit group empty, as `parse`'s), the whole percents times 50; `typeWidth` gives a percentage `pct` whatever
+  `w:type` said, as it gives a unit `dxa`, and drops nothing. The layout needed nothing: a negative or zero percentage
+  is fitted to its content (w07, w10; 93.2 pt against Word's 91.23, the same as an automatic width), and a `pct`
+  indent is ignored (w13), as in Word. Of round 3's 4 documents, one changes reading: `0.08%` under `pct` (a
+  `w:wBefore` and a `w:wAfter`) is 0, not 4. Not followed, for Jason's word: `w:tblCellMar/w:start` and `w:end` (§8
+  U8). Tests: `LenientIntegerTest` (the percentage test rewritten from the round: every type, every form, the
+  forms still dropped); `TableWidthUnitTest` +16 (each probe gives the FO its Word-saved form gives; with the width
+  dropped, the FO is the same only for `w:wBefore`, the ignored `pct` indent, and `w:start`, which docx4j's layout
+  didn't read; it does since round cr089-w2, below). **Gate:** core-tests 2,831, export-fo-tests 1,165, none failed. Fidelity b586 against b585, both on
+  r106: 0 movers, every event count equal, all four corpora and the 324 probes identical. Round 3's 4 documents:
+  complete under strict, no word moved from b585.
+- **Cell margins: `w:start` over `w:left`, `w:end` over `w:right`, after round cr089-w2** (Jason, 2026-11-29: "Add
+  w:start and w:end to the single-cell margin type in wml.xsd and regenerate the bindings; Have the layout's margin
+  code take w:start over w:left and w:end over w:right"; §8 U8 has the round). `wml.xsd`'s `CT_TcMar` gains
+  `w:start` and `w:end` (as `CT_TblCellMar` has them), so a cell's are kept through a load and a save; they were
+  dropped at load ("unexpected element"). `org.docx4j.model.table.CellMargins` (new) gives a holder's left and right as
+  Word reads them: `w:start` where it has a value, else `w:left`; `w:end`, else `w:right`. Every reader of a cell
+  margin goes through it: `AbstractTableWriter` (the margins in the column widths, the cell properties from the
+  table, its conditional formats and a row's `w:tblPrEx`), `PropertyFactory` (a cell's), and export-fo's
+  `TableWriter` (the table's shift by its first cell's left margin, a right-aligned table's overhang). `StyleUtil`
+  reads each level so before merging (its `w:start` is its left, over its own `w:left`), and holds the result as
+  `w:left` and `w:right`, as Word saves it; `isEmpty` and `areEqual` see `w:start` and `w:end` (a margin given only
+  as `w:start` had been empty, so it never reached the effective table properties). Across levels, the higher level's
+  side wins whichever element gives it (unmeasured). On the round's own inputs docx4j now puts the given margin where
+  Word does (text 28.25 pt inside the border against Word's 28.32, 42.27 against 42.59; the right-to-left table's too,
+  28.01 and 42.51); until now it drew 14.25 and 21.26 (left and right) or its default. Not changed, seen on the way:
+  the round's inputs have no styles part, and for a side they give no margin Word sets the text about 0.7 pt inside the
+  border (its `w:right` 10 in the save) where docx4j draws its built-in Normal Table's 108 (5.65 pt). Tests:
+  core-tests `CellMarginsTest` (3: either order, both holders, a start with no value; a cell's start and end through
+  a marshal and a save; the levels merged, empty and equal); export-fo-tests `CellMarginStartEndTest` (2: each of the
+  round's 10 probes gives the FO its Word-saved form gives and not the FO of docx4j's old reading; a cell's start
+  survives a save); `TableWidthUnitTest`'s w16 now read. **Gate:** core-tests 2,834, export-fo-tests 1,167, none
+  failed. Fidelity b587 against b586, both on r106: 0 movers, every event count equal, all four corpora and the 324
+  probes identical (Word's re-saves write `w:left` and `w:right`). Round 3's 6 documents with `w:start` or `w:end`:
+  all complete under strict before and after; 5 draw the same (the one cell `w:start` of 283 is an empty header
+  cell's); in the sixth, whose table margins are `5.75pt` (115) where docx4j drew its default 108, one justified line
+  in a cell is 0.7 pt narrower, so its last word wraps, and the cell's next line moves with it.

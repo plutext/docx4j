@@ -950,6 +950,11 @@ public class TraversalUtil {
 				relList = relPart.getRelationships().getRelationship();
 				for (Relationship rs : relList) {
 					elementList = null;
+					if (!holdsStory(relPart.getPart(rs), rs.getType())) {
+						// a story the package doesn't hold (its part missing, or left out of a conversion's copy), or whose
+						// content is null or couldn't be read: nothing to walk; until 17.3.8 an NPE (CR-089, class R)
+						continue;
+					}
 					if (Namespaces.HEADER.equals(rs.getType())) {
 						elementList = ((HeaderPart) relPart.getPart(rs))
 								.getJaxbElement().getContent();
@@ -981,6 +986,23 @@ public class TraversalUtil {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Whether a relationship of one of the story types {@link #visit(WordprocessingMLPackage, boolean, Callback)}
+	 * walks (header, footer, endnotes, footnotes, comments) reaches a part of the story's class holding content: not
+	 * where the part is missing, of another class, or its content null or unreadable.  True for every other type.
+	 * @since 17.3.8 (CR-089, class R)
+	 */
+	public static boolean holdsStory(org.docx4j.openpackaging.parts.Part part, String type) {
+		Class<?> story;
+		if (Namespaces.HEADER.equals(type)) story = HeaderPart.class;
+		else if (Namespaces.FOOTER.equals(type)) story = FooterPart.class;
+		else if (Namespaces.ENDNOTES.equals(type)) story = EndnotesPart.class;
+		else if (Namespaces.FOOTNOTES.equals(type)) story = FootnotesPart.class;
+		else if (Namespaces.COMMENTS.equals(type)) story = CommentsPart.class;
+		else return true;
+		return story.isInstance(part) && ((org.docx4j.openpackaging.parts.JaxbXmlPart<?>) part).getJaxbElement() != null;
 	}
 	
 	// private void describeDrawing( org.docx4j.wml.Drawing d) {

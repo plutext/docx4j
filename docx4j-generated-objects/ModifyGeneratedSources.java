@@ -516,6 +516,24 @@ public class ModifyGeneratedSources {
 			+ "            // docx4j:patched:Styles-custom-methods",
 			"org/docx4j/wml/Styles.java");
 
+		/////////////
+		// TblWidth
+		/////////////
+
+		// CR-089 (section 8 U8, rounds cr043-d1 and cr089-w1): a width read from a universal measure is dxa, and one read
+		// from a percentage pct, whatever its w:type says, as Word reads them.  Only once both attributes are read can
+		// that be settled, so after the unmarshal (LenientInteger.parseWidth marks such a reading).
+		System.out.println("Updating TblWidth: a width read as a universal measure or a percentage given Word's type");
+		patchOnce("TblWidth-typeWidth",
+			"    public void afterUnmarshal(Unmarshaller unmarshaller, Object parent) {\n"
+			+ "        setParent(parent);\n"
+			+ "    }",
+			"    public void afterUnmarshal(Unmarshaller unmarshaller, Object parent) {\n"
+			+ "        setParent(parent);\n"
+			+ "        LenientInteger.typeWidth(this); // docx4j:patched:TblWidth-typeWidth\n"
+			+ "    }",
+			"org/docx4j/wml/TblWidth.java");
+
 		System.out.println("Done!");
 	}
 

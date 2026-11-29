@@ -44,7 +44,8 @@ import org.slf4j.LoggerFactory;
  * {@link #parseSignedTwips} for {@code ST_SignedTwipsMeasure}; {@link #parseSignedHps} for
  * {@code ST_SignedHpsMeasure}; {@link #parseHps} for {@code CT_HpsMeasure/@w:val} ({@code w:sz}, {@code w:szCs},
  * {@code w:kern}); {@link #parseEighthPoint} and {@link #parsePoint} for a border's {@code w:sz} and {@code w:space};
- * {@link #parseTextScale} for {@code ST_TextScale} (an {@link Integer}); and their print methods. So the first
+ * {@link #parseTextScale} for {@code ST_TextScale} (an {@link Integer}); {@link #parseWidth} for
+ * {@code ST_MeasurementOrPercent} ({@code CT_TblWidth/@w:w}, from 17.3.8); and their print methods. So the first
  * unmarshal of a part succeeds for every integer attribute and the retry through the preprocessor stylesheet is
  * never needed for a decimal. The Java type stays {@link BigInteger}. Before this, JAXB's own parse threw a raw
  * {@link NumberFormatException} out of the unmarshaller for any decimal, and a part whose attribute was not on the
@@ -134,8 +135,14 @@ public final class LenientInteger {
 	 * @since 17.3.8
 	 */
 	static BigInteger parseMeasure(String v, boolean halfPoints) {
+		return parseMeasure(v, halfPoints, false);
+	}
+
+	/** As {@link #parseMeasure(String, boolean)}; {@code keepSign} for the half-point measures, whose minus sign Word
+	 *  keeps in a universal measure ({@link #universal}). */
+	static BigInteger parseMeasure(String v, boolean halfPoints, boolean keepSign) {
 		if (v != null && !v.isEmpty() && Character.isLetter(v.charAt(v.length() - 1))) {
-			BigInteger u = universal(v, halfPoints);
+			BigInteger u = universal(v, halfPoints, keepSign);
 			if (u != null) return u;
 		}
 		return parse(v);
@@ -161,8 +168,13 @@ public final class LenientInteger {
 	 * {@code ST_UniversalMeasure}), a decimal and a unit: {@code mm}, {@code cm}, {@code in}, {@code pt}, {@code pc}
 	 * or {@code pi} (a pica, as {@code pc}).  Word converts a millimetre at 56.7 twips, not 1440/25.4 (210mm is 11907,
 	 * 148mm 8391, 12.7mm 720, 10mm 567), an inch at 1,440, a point at 20, a pica at 240, and truncates; a half-point
-	 * measure is a tenth of that (24pt is 48).  It drops a minus sign: {@code -0.5cm} on {@code w:ind/@w:left} is 283,
-	 * laid out to the right (measured on that attribute alone).  Word's save writes the value so read, as an integer.
+	 * measure is a tenth of that (24pt is 48).  It drops a minus sign in a twips measure: {@code -0.5cm} on
+	 * {@code w:ind/@w:left}, {@code w:firstLine}, {@code w:hanging} and {@code w:right} is 283, laid out as positive
+	 * (rounds cr089-j1 and cr043-c).  It keeps one in a half-point measure: {@code w:position w:val="-3pt"} is -6, the
+	 * text lowered 3 pt (round cr043-c, p04); {@code w:sz w:val="-12pt"} is -24 (p14), which Word holds in 16
+	 * unsigned bits, 65512, and draws at its largest size, a Word defect: docx4j reads -24 and draws the run at its
+	 * inherited size, as it does an integer {@code w:sz="-24"} ({@code StyleUtil.apply(HpsMeasure, HpsMeasure)}).
+	 * Word's save writes the value so read, as an integer.
 	 * Until 17.3.8 docx4j dropped the attribute, as for any form with letters (CR-065 D3), and a page margin so lost
 	 * failed the conversion (CR-089 round 2, class J: ten documents of 10,000 give their margins as {@code 10mm}).
 	 *
@@ -170,6 +182,12 @@ public final class LenientInteger {
 	 * @since 17.3.8
 	 */
 	static BigInteger universal(String v, boolean halfPoints) {
+		return universal(v, halfPoints, false);
+	}
+
+	/** As {@link #universal(String, boolean)}; {@code keepSign} applies a minus sign, as Word does in a half-point
+	 *  measure ({@code w:position}, {@code w:sz}; round cr043-c, p04 and p14). */
+	static BigInteger universal(String v, boolean halfPoints, boolean keepSign) {
 		java.util.regex.Matcher m = UNIVERSAL.matcher(v);
 		if (!m.matches()) return null;
 		// The sign, m.group(1), is matched and deliberately not applied.  Word drops the minus sign of a universal
@@ -177,12 +195,112 @@ public final class LenientInteger {
 		// j10; Word defect WD-005 in the portfolio's word_defects.md).  ECMA-376's ST_UniversalMeasure allows a
 		// negative measure, and ST_SignedTwipsMeasure a negative value, so the standard reads it as -283; docx4j reads
 		// it as Word does (Jason 2026-11-29: "follow Word's dropped sign"), so that its output is the document Word
-		// shows.  A negative integer ("-283") keeps its sign, as before: only the universal form loses it.
+		// shows.  A negative integer ("-283") keeps its sign, as before: only the universal form loses it.  Word keeps
+		// the sign of a half-point measure, though: w:position w:val="-3pt" is -6, the text lowered, and w:sz
+		// w:val="-12pt" -24, wrapped by Word to 65512 (round cr043-c, p04 and p14, both runs), so both types keep it
+		// here (keepSign: parseSignedHps, parseHps; Jason 2026-11-29, in docx4j-python's session: "keep the minus
+		// sign on half-point measurements as Word does"); a negative font size is then drawn at the run's inherited
+		// size (Jason, the same day: "Use the run's inherited size instead, record Word's behaviour as a defect").
+		// A fraction's magnitude is truncated, as for a positive one (unmeasured for a negative; docx4j-python reads
+		// -1mm as -5 too).
 		BigDecimal twips = new BigDecimal(m.group(2).startsWith(".") ? "0" + m.group(2) : m.group(2))
 				.multiply(TWIPS_PER.get(m.group(3)));
 		BigInteger n = (halfPoints ? twips.divide(BigDecimal.TEN) : twips).setScale(0, RoundingMode.DOWN).toBigInteger();
+		if (keepSign && "-".equals(m.group(1))) n = n.negate();
 		report(Kind.UNIVERSAL, v, n);
 		return n;
+	}
+
+	// ---- a table width (CT_TblWidth/@w:w), rounds cr043-d1 and cr089-w1
+
+	/**
+	 * A width read from a universal measure or a percentage: its value, marked for {@link #typeWidth}, which gives it
+	 * Word's type once the element's {@code w:type} has been read too, and puts a plain {@link BigInteger} in its place.
+	 */
+	static final class WidthReading extends BigInteger {
+		private static final long serialVersionUID = 1L;
+		final boolean percentage;
+		WidthReading(BigInteger v, boolean percentage) {
+			super(v.toByteArray());
+			this.percentage = percentage;
+		}
+		BigInteger plain() {
+			return new BigInteger(toByteArray());
+		}
+	}
+
+	/** A percentage as Word reads one (round cr089-w1): {@link #parse}'s form (a sign, digits, a dot and digits, either
+	 *  group empty) and a percent sign, matched whole */
+	private static final java.util.regex.Pattern PERCENTAGE
+			= java.util.regex.Pattern.compile("([+-]?)([0-9]*)(?:\\.[0-9]*)?%");
+
+	/**
+	 * {@code CT_TblWidth/@w:w} ({@code ST_MeasurementOrPercent}: {@code w:tblW}, {@code w:tcW}, {@code w:tblInd},
+	 * {@code w:tblCellSpacing}, {@code w:wBefore}, {@code w:wAfter}, and the cell margins of {@code w:tblCellMar} and
+	 * {@code w:tcMar}), as Word 365 reads it (CR-089 section 8 U8: round cr043-d1, 14 probes, and round cr089-w1, 16,
+	 * each run twice, the runs agreeing).
+	 * <ul>
+	 * <li>A universal measure is twips, at the twips rates ({@link #universal}: a millimetre 56.7, truncated; 5cm is
+	 * 2835, 2mm 113) and, unlike {@code ST_TwipsMeasure}'s, <b>with its sign</b>: {@code w:tblInd} {@code -1cm} is
+	 * -567, the table 1 cm into the margin (d04); {@code w:tblW} {@code -5cm} is -2835 (d14), which Word saves and lays
+	 * out as an automatic width. Its type becomes {@code dxa} whatever {@code w:type} says, {@code pct}, {@code auto},
+	 * {@code nil} or none (d10 to d12, w12): {@link #typeWidth}. On {@code w:tblCellMar/w:start} too (w15, w16).</li>
+	 * <li>A percentage, {@code N%}, is fiftieths of a percent in <b>whole percents</b>: the number before the percent
+	 * sign read as Word reads an integer ({@link #parse}: truncated toward zero, a sign and an empty digit group
+	 * allowed), times 50. {@code 50%} is 2500 (d09, d13), {@code 33.3%} and {@code 33.339%} 1650 (w05, w06),
+	 * {@code 100.0%} 5000 (w08), {@code +50%} 2500 (w09), {@code .5%} 0 (w10), {@code 5.%} 250 (w11), {@code -50%}
+	 * -2500 (w07, which Word lays out as an automatic width). Its type becomes {@code pct} whatever {@code w:type}
+	 * says, {@code dxa}, {@code auto}, {@code nil} or none (w01 to w04): {@link #typeWidth}. On {@code w:tblInd} it is
+	 * read, and Word then ignores a {@code pct} indent (w13), as docx4j's layout does.</li>
+	 * <li>Anything else is {@link #parse}'s.</li>
+	 * </ul>
+	 * Until 17.3.8 the attribute was {@code ST_DecimalNumber}, and either form was dropped (CR-065 D3), the table laid
+	 * out as if it had no width.
+	 * @since 17.3.8
+	 */
+	public static BigInteger parseWidth(String v) {
+		if (v != null && !v.isEmpty()) {
+			char last = v.charAt(v.length() - 1);
+			if (Character.isLetter(last)) {
+				BigInteger u = universal(v, false, true);
+				if (u != null) return new WidthReading(u, false);
+			} else if (last == '%') {
+				BigInteger p = percentage(v);
+				if (p != null) return new WidthReading(p, true);
+			}
+		}
+		return parse(v);
+	}
+
+	/** The written form of a {@code CT_TblWidth/@w:w}: the value as held, an integer. */
+	public static String printWidth(BigInteger v) {
+		return print(v);
+	}
+
+	/** A percentage in fiftieths of a percent, whole percents times 50, or null where the text is not one
+	 *  ({@link #PERCENTAGE}).  A sign or a dot with no digit ({@code %}, {@code -%}, {@code .%}) is 0, as {@link #parse}
+	 *  reads such an integer; unmeasured for a percentage. */
+	static BigInteger percentage(String v) {
+		java.util.regex.Matcher m = PERCENTAGE.matcher(v);
+		if (!m.matches()) return null;
+		BigInteger n = m.group(2).isEmpty() ? BigInteger.ZERO : new BigInteger(m.group(2)).multiply(BigInteger.valueOf(50));
+		if ("-".equals(m.group(1))) n = n.negate();
+		report(Kind.PERCENTAGE, v, n);
+		return n;
+	}
+
+	/**
+	 * Called by {@code TblWidth.afterUnmarshal}, once both attributes are read (patched in by ModifyGeneratedSources):
+	 * a width read from a universal measure is in twips, so its type becomes {@code dxa}, and one read from a percentage
+	 * is in fiftieths of a percent, so its type becomes {@code pct}, whatever {@code w:type} said, as Word reads them and
+	 * saves them (rounds cr043-d1, d10 to d12, and cr089-w1, w01 to w04, w12). Any other width is left as read.
+	 */
+	static void typeWidth(TblWidth width) {
+		if (!(width.getW() instanceof WidthReading)) return;
+		WidthReading read = (WidthReading) width.getW();
+		width.setW(read.plain());
+		String type = read.percentage ? "pct" : TblWidth.TYPE_DXA;
+		if (!type.equals(width.getType())) width.setType(type);
 	}
 
 	/** The written form (the XJC {@code printMethod}): the value as held; null for null. */
@@ -269,12 +387,12 @@ public final class LenientInteger {
 	public static String printSignedTwips(BigInteger v) { return print(checked(v, Range.INT16)); }
 
 	/** {@code ST_SignedHpsMeasure} (w:position): signed 16-bit. */
-	public static BigInteger parseSignedHps(String v) { return checked(parseMeasure(v, true), Range.INT16); }
+	public static BigInteger parseSignedHps(String v) { return checked(parseMeasure(v, true, true), Range.INT16); }
 	/** The written form of an {@code ST_SignedHpsMeasure}: as held, an out-of-range value reported. */
 	public static String printSignedHps(BigInteger v) { return print(checked(v, Range.INT16)); }
 
 	/** {@code CT_HpsMeasure/@w:val} (w:sz, w:szCs, w:kern; half-points): unsigned 16-bit. */
-	public static BigInteger parseHps(String v) { return checked(parseMeasure(v, true), Range.UINT16); }
+	public static BigInteger parseHps(String v) { return checked(parseMeasure(v, true, true), Range.UINT16); }
 	/** The written form of a {@code CT_HpsMeasure/@w:val}: as held, an out-of-range value reported. */
 	public static String printHps(BigInteger v) { return print(checked(v, Range.UINT16)); }
 
@@ -311,11 +429,11 @@ public final class LenientInteger {
 
 	// ---- reporting (D6)
 
-	private enum Kind { TRUNCATED, EMPTY, DROPPED, UNIVERSAL }
+	private enum Kind { TRUNCATED, EMPTY, DROPPED, UNIVERSAL, PERCENTAGE }
 
 	/** What one scope (one part's unmarshal or marshal) read leniently (CR-065) or found outside Word's range (CR-066). */
 	public static final class Report {
-		private int truncated, empty, dropped, outOfRange, universal;
+		private int truncated, empty, dropped, outOfRange, universal, percentage;
 		private final List<String> samples = new ArrayList<>(4);
 		private final List<String> rangeSamples = new ArrayList<>(4);
 		int depth = 1;
@@ -325,9 +443,11 @@ public final class LenientInteger {
 		public int getDropped() { return dropped; }
 		/** Universal measures ({@code 10mm}, {@code 0.5in} ..) read as Word reads them (CR-089 U8). @since 17.3.8 */
 		public int getUniversal() { return universal; }
+		/** Table widths given as a percentage ({@code 50%}) read as fiftieths of a percent, of type pct (CR-089 U8). @since 17.3.8 */
+		public int getPercentage() { return percentage; }
 		/** Values outside Word's range for their type (CR-066): held as written, reported at WARN. @since 17.3.5 */
 		public int getOutOfRange() { return outOfRange; }
-		public boolean isEmpty() { return truncated == 0 && empty == 0 && dropped == 0 && outOfRange == 0 && universal == 0; }
+		public boolean isEmpty() { return truncated == 0 && empty == 0 && dropped == 0 && outOfRange == 0 && universal == 0 && percentage == 0; }
 
 		/** One line for a log: the counts and up to four of the values, text and reading. */
 		public String summary() {
@@ -337,6 +457,8 @@ public final class LenientInteger {
 			if (dropped > 0) sb.append(sb.length() > 0 ? "; " : "").append(dropped).append(" of a form Word refuses dropped");
 			if (universal > 0) sb.append(sb.length() > 0 ? "; " : "").append(universal).append(" universal measure").append(universal == 1 ? "" : "s")
 					.append(" (mm, cm, in, pt, pc, pi) read as Word reads them");
+			if (percentage > 0) sb.append(sb.length() > 0 ? "; " : "").append(percentage).append(" table width").append(percentage == 1 ? "" : "s")
+					.append(" given as a percentage read as fiftieths of a percent");
 			if (!samples.isEmpty()) sb.append(" (e.g. ").append(String.join(", ", samples)).append(")");
 			if (outOfRange > 0) {
 				sb.append(sb.length() > 0 ? "; " : "").append(CODE).append(": ").append(outOfRange).append(" integer attribute value").append(outOfRange == 1 ? "" : "s")
@@ -380,6 +502,7 @@ public final class LenientInteger {
 			case TRUNCATED: r.truncated++; break;
 			case EMPTY: r.empty++; break;
 			case UNIVERSAL: r.universal++; break;
+			case PERCENTAGE: r.percentage++; break;
 			default: r.dropped++;
 		}
 		if (r.samples.size() < 4) r.samples.add(sample);

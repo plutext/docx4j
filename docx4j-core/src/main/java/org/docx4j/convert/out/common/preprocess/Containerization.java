@@ -108,6 +108,9 @@ public class Containerization {
 		relList = relPart.getRelationships().getRelationship();
 		for (Relationship rs : relList) {
 			elementList = null;
+			if (!org.docx4j.TraversalUtil.holdsStory(relPart.getPart(rs), rs.getType())) {
+				continue; // a story the package doesn't hold, or with no content (CR-089, class R)
+			}
 			if (Namespaces.HEADER.equals(rs.getType())) {
 				elementList = ((HeaderPart) relPart.getPart(rs))
 						.getJaxbElement().getContent();

@@ -266,12 +266,12 @@ final class Balance {
 			return false;
 		}
 		double height = sectPr.getPgSz().getH().doubleValue();
-		if (sectPr.getPgMar() != null) {
-			if (sectPr.getPgMar().getTop() != null) height -= sectPr.getPgMar().getTop().doubleValue();
-			if (sectPr.getPgMar().getBottom() != null) {
-				height -= sectPr.getPgMar().getBottom().doubleValue();
-			}
-		}
+		// an absent margin is Word's 1440 (PageDimensions.ABSENT_MARGIN_TWIPS; CR-089 round cr089-p5), not 0
+		org.docx4j.wml.SectPr.PgMar mar = sectPr.getPgMar();
+		height -= (mar != null && mar.getTop() != null) ? mar.getTop().doubleValue()
+				: org.docx4j.model.structure.PageDimensions.ABSENT_MARGIN_TWIPS;
+		height -= (mar != null && mar.getBottom() != null) ? mar.getBottom().doubleValue()
+				: org.docx4j.model.structure.PageDimensions.ABSENT_MARGIN_TWIPS;
 		double size = DEFAULT_SIZE_PT;
 		for (P p : paras) {
 			for (Object child : p.getContent()) {

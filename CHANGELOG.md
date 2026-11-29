@@ -25,7 +25,11 @@ Changes in Version 17.3.8
 --------------------------
 
 ### Loading
-- A twips or half-point measure written as a universal measure (`10mm`, `0.5in`, `12pt`, `3pc`), which ECMA-376 allows from its 2nd edition, is read as Word reads it (a millimetre at 56.7 twips, truncated; a minus sign dropped); it was dropped, and page margins so written lost the whole PDF. CR-089.
+- A twips or half-point measure written as a universal measure (`10mm`, `0.5in`, `12pt`, `3pc`), which ECMA-376 allows from its 2nd edition, is read as Word reads it (a millimetre at 56.7 twips, truncated; a minus sign dropped in a twips measure and kept in a half-point one); it was dropped, and page margins so written lost the whole PDF. CR-089.
+- A table's width, indent, cell margin or cell spacing (`CT_TblWidth/@w:w`) given in a unit (`5cm`) is read as Word reads it: twips, its sign kept, of type dxa whatever `w:type` says; one given as a percentage (`50%`) is read as Word reads it too: whole percents, of type pct whatever `w:type` says. Both were dropped. CR-089.
+- A cell's own margins given as `w:start` or `w:end` (`w:tcMar`) are kept; they were dropped at load and lost on save. CR-089.
+- An ink part (InkML) holding a value its schema doesn't allow (`value="INF"` where it has a decimal) is a part whose content can't be read, saved unchanged; every read of it threw. CR-089.
+- `RelationshipsPart.getPart` answers null for an internal relationship with no target, or an absolute one (a hyperlink missing `TargetMode="External"`), where it threw. CR-089.
 
 ### PDF and HTML output
 - A paragraph, table, content control or drawing whose conversion fails is now left out and the rest of the document converted, where until now the whole PDF or HTML was lost. New property `docx4j.convert.out.errorHandling` (`best-effort`, the default, or `strict`), and per conversion `FOSettings`/`HTMLSettings.setErrorHandling`: under strict a conversion that leaves anything out throws and writes nothing. If you relied on the exception, set strict. The XSLT route (`FLAG_EXPORT_PREFER_XSL`) is unchanged. `getReport()` on the settings lists what each conversion left out or drew other than as Word does. The unused `docx4j.Convert.Out.Lossy` is retired (`false` reads as strict). CR-089.
@@ -33,6 +37,7 @@ Changes in Version 17.3.8
 - A paragraph or table border of several lines (double, triple, thin-thick, 3-D) is as wide as all its lines and gaps, as Word lays it out; it was given the width of one line. Each style is drawn as the nearest PDF and CSS style (double, dashed, ridge, groove) rather than solid.
 - A paragraph border's `w:between` is drawn between the paragraphs of its box, with its space on both sides, as Word draws it; it was not drawn.
 - A paragraph or table border of one line is as wide as Word lays it out (`w:sz`/8) rather than as Word draws it on its 1/300 inch grid (0.48pt for a 0.5pt border), so a long bordered table no longer runs short.
+- A table's or cell's margin given as `w:start` or `w:end` is laid out, over `w:left` or `w:right` where both are given, as Word lays it out; it was ignored. CR-089.
 - A table stating a cell spacing of 0 (`w:tblCellSpacing w:w="0" w:type="dxa"`, as HTML-made tables do) has its table border and each cell's border drawn separately, as Word draws them; they were collapsed into one at each edge. A cell spacing of type auto, nil or pct is no spacing, as in Word.
 
 - A SmartArt diagram whose drawing cache can't be read (missing, or not well-formed) is laid out from its data, as Word does; it was left out. CR-089.
@@ -40,8 +45,14 @@ Changes in Version 17.3.8
 - An equation holding a mathematical letter or digit outside the Basic Multilingual Plane (𝑥, 𝐀, 𝟏) no longer loses the whole PDF or HTML. CR-089.
 - A hyperlink to a target that is no URI (`mailto:` alone) keeps its text without a link; it lost the whole PDF. CR-089.
 - A line break after an empty run, and a VML text box whose style has an empty entry (`;;`), are converted; the one lost its paragraph, the other its drawing. CR-089.
+- A preprocess step that fails (moving bookmarks, grouping borders, splitting at page breaks ..) is skipped and reported (`render.preprocess.failed`, naming the step), the document converted without it; under strict the conversion stops there. A story part the conversion's copy can't read is left out and reported. Until now the whole PDF or HTML was lost; this applies to the XSLT route too. CR-089.
+- A bookmark whose `w:id` isn't a number, a footnotes, endnotes or header part named but missing or unreadable, and a hyperlink relationship with an absolute target and no `TargetMode`, no longer lose the whole PDF or HTML. CR-089.
 
 ### PDF output
+- A section whose `w:pgMar` lacks a margin (`<w:pgMar w:header="720" w:footer="720"/>`) is laid out with 1440 twips there, as Word reads it; the whole PDF was lost. CR-089.
+- A vertical merge whose last continuation is narrower than the merge (the row's last column given to `w:gridAfter`) ends where it narrows, the narrower cell its own, as Word lays it out; FOP refused the table and the whole PDF was lost. CR-089.
+- A negative font size (`w:sz w:val="-24"`, or `"-12pt"`) is drawn at the run's inherited size; FOP refused it and the whole PDF was lost. (Word draws such a run at its largest size, 1638 pt: Word defect WD-006.) CR-089.
+- A line break in a table inside a footnote, and a PNG whose text chunk names a compression method PNG doesn't define (dropped from the copy FOP reads; nothing drawn changes), no longer lose the whole PDF. CR-089.
 - **Behaviour change:** a linked picture (`a:blip r:link`, no copy in the package) is no longer fetched by FOP as it renders, whatever its URL, with no timeout. By default it isn't fetched: its frame is left empty and it is reported (`render.picture.linked`; strict refuses the document). `docx4j.convert.out.images.fetchLinked=true` has docx4j fetch it, http and https only, with a timeout. HTML output is unchanged. CR-089.
 - A run stating no underline is no longer underlined by its paragraph style's underline.
 - A paragraph with a top or bottom border and shading has its space before and after once, outside the border, as Word sets it (they were also drawn inside the box, shaded).

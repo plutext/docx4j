@@ -559,6 +559,17 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 	 *
 	 * @since 17.0.4
 	 */
+	/** A table's cells and a text box's paragraphs, in a note, are converted as in the note: the note numbers carried,
+	 *  as {@link #childGenerator} carries them.  A w:br in a table in a footnote was the block-in-inline idiom, which
+	 *  FOP refuses anywhere inside fo:footnote, and the document was lost (CR-089 round 3, class X).  @since 17.3.8 */
+	@Override
+	protected void inheritInto(AbstractVisitorExporterGenerator<FOConversionContext> child) {
+		if (child instanceof FOExporterVisitorGenerator) {
+			((FOExporterVisitorGenerator) child).footnoteNumber = footnoteNumber;
+			((FOExporterVisitorGenerator) child).endnoteNumber = endnoteNumber;
+		}
+	}
+
 	/** A generator for nested content, carrying the note numbers w:footnoteRef and
 	 *  w:endnoteRef render (a note's paragraphs are converted by child generators). */
 	private FOExporterVisitorGenerator childGenerator(Node parent) {

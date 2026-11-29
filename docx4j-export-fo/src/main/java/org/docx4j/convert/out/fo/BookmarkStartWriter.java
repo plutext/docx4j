@@ -47,7 +47,8 @@ public class BookmarkStartWriter extends AbstractBookmarkStartWriter {
 			throws TransformerException {
 	CTBookmark modelData = (CTBookmark)unmarshalledNode;
 	
-	if (modelData.getName().equals("_GoBack")) {
+	if (modelData.getName() == null // no name, nothing to link to (CR-089 class Q: until 17.3.8 an NPE, reported as an element left out)
+			|| modelData.getName().equals("_GoBack")) {
 		return null;
 	}
 

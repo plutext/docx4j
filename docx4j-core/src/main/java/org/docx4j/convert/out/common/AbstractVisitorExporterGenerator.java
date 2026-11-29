@@ -267,6 +267,15 @@ public abstract class AbstractVisitorExporterGenerator<CC extends AbstractWmlCon
 	}
 
 	
+	/**
+	 * What a generator for nested content (a table's cells, a text box's paragraphs) takes from this one, which
+	 * converts the element holding it: nothing here.  The FO generator's note numbers, so that a table in a footnote is
+	 * converted as in a footnote (CR-089 round 3, class X).
+	 * @since 17.3.8
+	 */
+	protected void inheritInto(AbstractVisitorExporterGenerator<CC> child) {
+	}
+
 	protected void convertToNode(CC conversionContext, 
 							   Object unmarshalledNode, String modelId, 
 							   Document document, Node parentNode) throws DOMException {
@@ -279,6 +288,7 @@ public abstract class AbstractVisitorExporterGenerator<CC extends AbstractWmlCon
 		if (unmarshalledNode instanceof ContentAccessor) {
 			childResults = document.createDocumentFragment();
 			AbstractVisitorExporterGenerator<CC> generator = getFactory().createInstance(conversionContext, document, childResults);
+			inheritInto(generator);
 			// the content (a hyperlink's runs, say) is still in this paragraph: a w:tab
 			// inside a TOC hyperlink needs the paragraph's tab stops for its dot leader
 			generator.pPr = pPr;
@@ -304,6 +314,7 @@ public abstract class AbstractVisitorExporterGenerator<CC extends AbstractWmlCon
 				
 				childResults = document.createDocumentFragment();
 				AbstractVisitorExporterGenerator<CC> generator = getFactory().createInstance(conversionContext, document, childResults);
+				inheritInto(generator);
 				generator.blockLevelContent = true;
 				conversionContext.enterTextBox();
 				try {

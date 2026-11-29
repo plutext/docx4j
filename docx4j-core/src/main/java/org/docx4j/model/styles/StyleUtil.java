@@ -39,6 +39,7 @@ import org.docx4j.wml.CTShortHexNumber;
 import org.docx4j.wml.CTSignedHpsMeasure;
 import org.docx4j.wml.CTSignedTwipsMeasure;
 import org.docx4j.wml.CTTabStop;
+import org.docx4j.model.table.CellMargins;
 import org.docx4j.wml.CTTblCellMar;
 import org.docx4j.wml.CTTblLayoutType;
 import org.docx4j.wml.CTTblLook;
@@ -779,11 +780,12 @@ public class StyleUtil {
 	}
 
 	public static boolean areEqual(CTTblCellMar margin1, CTTblCellMar margin2) {
+		// the sides as Word reads them: w:start over w:left, w:end over w:right (CellMargins; @since 17.3.8)
 		return (margin1 == margin2) ||
 	       ((margin1 != null) && (margin2 != null) &&
 		    areEqual(margin1.getBottom(), margin2.getBottom()) &&
-		    areEqual(margin1.getLeft(), margin2.getLeft()) &&
-		    areEqual(margin1.getRight(), margin2.getRight()) &&
+		    areEqual(CellMargins.left(margin1), CellMargins.left(margin2)) &&
+		    areEqual(CellMargins.right(margin1), CellMargins.right(margin2)) &&
 		    areEqual(margin1.getTop(), margin2.getTop())
 		    );
 	}
@@ -852,11 +854,12 @@ public class StyleUtil {
 	}
 
 	public static boolean areEqual(TcMar margin1, TcMar margin2) {
+		// the sides as Word reads them: w:start over w:left, w:end over w:right (CellMargins; @since 17.3.8)
 		return (margin1 == margin2) ||
 	       ((margin1 != null) && (margin2 != null) &&
 		    areEqual(margin1.getBottom(), margin2.getBottom()) &&
-		    areEqual(margin1.getLeft(), margin2.getLeft()) &&
-		    areEqual(margin1.getRight(), margin2.getRight()) &&
+		    areEqual(CellMargins.left(margin1), CellMargins.left(margin2)) &&
+		    areEqual(CellMargins.right(margin1), CellMargins.right(margin2)) &&
 		    areEqual(margin1.getTop(), margin2.getTop())
 		    );
 	}
@@ -1532,7 +1535,9 @@ public class StyleUtil {
 		return (margin == null) ||
 	       (isEmpty(margin.getBottom()) &&
 		    isEmpty(margin.getLeft()) &&
+		    isEmpty(margin.getStart()) &&
 		    isEmpty(margin.getRight()) &&
+		    isEmpty(margin.getEnd()) &&
 		    isEmpty(margin.getTop())
 		    );
 	}
@@ -1590,7 +1595,9 @@ public class StyleUtil {
 		return (margin == null) ||
 	       (isEmpty(margin.getBottom()) &&
 		    isEmpty(margin.getLeft()) &&
+		    isEmpty(margin.getStart()) &&
 		    isEmpty(margin.getRight()) &&
+		    isEmpty(margin.getEnd()) &&
 		    isEmpty(margin.getTop())
 		    );
 	}
@@ -2828,6 +2835,14 @@ public class StyleUtil {
 	}
 
 	public static HpsMeasure apply(HpsMeasure source, HpsMeasure destination) {
+		if (!isEmpty(source) && source.getVal().signum() < 0) {
+			// a negative size (w:sz w:val="-24", or a universal "-12pt"): the size beneath it stands, the run's
+			// inherited size (Jason 2026-11-29: "Use the run's inherited size instead, record Word's behaviour as a
+			// defect").  Word reads it in 16 unsigned bits, 65512, and draws the run at its largest size, 1638 pt
+			// (round cr043-c, p14; a Word defect in the portfolio's word_defects.md); FOP refused the negative
+			// font-size and the whole PDF was lost (CR-089).  @since 17.3.8
+			return destination;
+		}
 		if (!isEmpty(source)) {
 			if (destination == null)
 				destination = Context.getWmlObjectFactory().createHpsMeasure();
@@ -2916,8 +2931,12 @@ public class StyleUtil {
 				destination = Context.getWmlObjectFactory().createCTTblCellMar();
 			
 			destination.setBottom(apply(source.getBottom(), destination.getBottom()));
-			destination.setLeft(apply(source.getLeft(), destination.getLeft()));
-			destination.setRight(apply(source.getRight(), destination.getRight()));
+			// each level's w:start over its w:left, w:end over its w:right, as Word reads them; the result held as
+			// w:left and w:right, as Word saves it (CellMargins, round cr089-w2; @since 17.3.8)
+			destination.setLeft(apply(CellMargins.left(source), CellMargins.left(destination)));
+			destination.setStart(null);
+			destination.setRight(apply(CellMargins.right(source), CellMargins.right(destination)));
+			destination.setEnd(null);
 			destination.setTop(apply(source.getTop(), destination.getTop()));
 		}
 		return destination;
@@ -3016,8 +3035,12 @@ public class StyleUtil {
 				destination = Context.getWmlObjectFactory().createTcMar();
 			
 			destination.setBottom(apply(source.getBottom(), destination.getBottom()));
-			destination.setLeft(apply(source.getLeft(), destination.getLeft()));
-			destination.setRight(apply(source.getRight(), destination.getRight()));
+			// each level's w:start over its w:left, w:end over its w:right, as Word reads them; the result held as
+			// w:left and w:right, as Word saves it (CellMargins, round cr089-w2; @since 17.3.8)
+			destination.setLeft(apply(CellMargins.left(source), CellMargins.left(destination)));
+			destination.setStart(null);
+			destination.setRight(apply(CellMargins.right(source), CellMargins.right(destination)));
+			destination.setEnd(null);
 			destination.setTop(apply(source.getTop(), destination.getTop()));
 		}
 		return destination;

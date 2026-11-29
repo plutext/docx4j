@@ -31,7 +31,10 @@ import org.docx4j.wml.LenientInteger;
 import org.docx4j.wml.PPr;
 import org.docx4j.wml.RPr;
 import org.docx4j.wml.SectPr;
+import org.docx4j.wml.TblPr;
+import org.docx4j.wml.TblWidth;
 import org.docx4j.wml.TcPr;
+import org.docx4j.wml.TrPr;
 import org.junit.Test;
 
 /**
@@ -95,7 +98,8 @@ public class LenientIntegerTest {
 	/**
 	 * A universal measure in a twips or half-point measure, as Word 365 reads it (CR-089 §8 U8, round cr089-j1; Word's
 	 * save of each, and its PDF): a millimetre at 56.7 twips, truncated; an inch, a point, a pica (pc or pi) exactly; a
-	 * half-point measure a tenth of the twips; a minus sign dropped.  Until 17.3.8 the attribute was dropped.
+	 * half-point measure a tenth of the twips; a minus sign dropped in a twips measure, kept in a signed half-point
+	 * one (round cr043-c).  Until 17.3.8 the attribute was dropped.
 	 */
 	@Test
 	public void aUniversalMeasureIsReadAsWordReadsIt() {
@@ -112,6 +116,21 @@ public class LenientIntegerTest {
 		assertEquals(BigInteger.valueOf(283), LenientInteger.parseSignedTwips("-0.5cm")); // j10: the sign dropped, 283.5 truncated
 		assertEquals(BigInteger.valueOf(48), LenientInteger.parseHps("24pt"));        // j12
 		assertEquals(BigInteger.valueOf(567), LenientInteger.parseSignedTwips("10mm")); // w:pgMar's top and bottom are signed
+		// round cr043-c (2026-11-29, a and b alike): the twips sign drop holds on w:firstLine, w:hanging (ST_TwipsMeasure)
+		// and w:right; a signed half-point measure keeps its sign (p04: w:position -3pt saved -6, the word lowered 3 pt)
+		assertEquals(BigInteger.valueOf(283), LenientInteger.parseTwips("-0.5cm"));       // p01 firstLine, p02 hanging
+		assertEquals(BigInteger.valueOf(283), LenientInteger.parseSignedTwips("-0.5cm")); // p03 right
+		assertEquals(BigInteger.valueOf(-6), LenientInteger.parseSignedHps("-3pt"));      // p04
+		assertEquals(BigInteger.valueOf(6), LenientInteger.parseSignedHps("3pt"));
+		assertEquals(BigInteger.valueOf(-5), LenientInteger.parseSignedHps("-1mm"));     // 5.67 truncated toward zero, as docx4j-python (unmeasured)
+		assertEquals(BigInteger.valueOf(720), LenientInteger.parseTwips(".5in"));         // p05
+		assertEquals(BigInteger.valueOf(567), LenientInteger.parseTwips("10.mm"));        // p06
+		assertEquals(BigInteger.valueOf(567), LenientInteger.parseTwips("+1cm"));         // p07
+		assertEquals(BigInteger.valueOf(240), LenientInteger.parseSignedTwips("12pt"));   // p08, p09: w:spacing w:line
+		assertEquals(BigInteger.valueOf(22), LenientInteger.parseHps("11.3pt"));          // p13: 22.6 truncated
+		assertEquals("p14: the sign kept, as Word keeps it (it saves 65512); drawn at the run's inherited size",
+				BigInteger.valueOf(-24), LenientInteger.parseHps("-12pt"));
+		assertNull(LenientInteger.parseHps("1e1mm")); // p12: Word refuses the document; dropped
 		// not a universal measure: dropped as before (CR-065 D3); the integer measures that allow none read none
 		assertNull(LenientInteger.parseTwips("10px"));
 		assertNull(LenientInteger.parseTwips("10 mm"));
@@ -394,6 +413,101 @@ public class LenientIntegerTest {
 		LenientInteger.beginReport();
 		XmlUtils.marshaltoString(rPr, true, false, Context.jc, W, "rPr", RPr.class);
 		assertEquals("sz, w, position, bdr sz and space", 5, LenientInteger.endReport().getOutOfRange());
+	}
+
+	// ---- a table width, CT_TblWidth/@w:w (CR-089 section 8 U8, round cr043-d1: its 14 probes, Word's saves)
+
+	@Test
+	public void aWidthInAUnitIsTwipsWithItsSignOnEveryHolder() throws Exception {
+		TblPr tblPr = tblPr("<w:tblW w:w=\"5cm\" w:type=\"dxa\"/><w:tblCellSpacing w:w=\"2mm\" w:type=\"dxa\"/>"
+				+ "<w:tblInd w:w=\"1cm\" w:type=\"dxa\"/><w:tblCellMar><w:left w:w=\"5mm\" w:type=\"dxa\"/></w:tblCellMar>");
+		assertWidth("d01", 2835, "dxa", tblPr.getTblW());
+		assertWidth("d07, 113.4 truncated", 113, "dxa", tblPr.getTblCellSpacing());
+		assertWidth("d03", 567, "dxa", tblPr.getTblInd());
+		assertWidth("d05", 283, "dxa", tblPr.getTblCellMar().getLeft());
+		assertWidth("d04: the sign kept, unlike a twips measure's (WD-005)", -567, "dxa", tblPr("<w:tblInd w:w=\"-1cm\" w:type=\"dxa\"/>").getTblInd());
+		assertWidth("d14: kept, and Word lays the table out as auto", -2835, "dxa", tblPr("<w:tblW w:w=\"-5cm\" w:type=\"dxa\"/>").getTblW());
+
+		TcPr tcPr = (TcPr) XmlUtils.unmarshalString("<w:tcPr xmlns:w=\"" + W + "\"><w:tcW w:w=\"3cm\" w:type=\"dxa\"/>"
+				+ "<w:tcMar><w:left w:w=\"5mm\" w:type=\"dxa\"/></w:tcMar></w:tcPr>", Context.jc, TcPr.class);
+		assertWidth("d02", 1701, "dxa", tcPr.getTcW());
+		assertWidth("d06", 283, "dxa", tcPr.getTcMar().getLeft());
+
+		TrPr trPr = (TrPr) XmlUtils.unmarshalString("<w:trPr xmlns:w=\"" + W + "\"><w:gridBefore w:val=\"1\"/>"
+				+ "<w:wBefore w:w=\"2cm\" w:type=\"dxa\"/></w:trPr>", Context.jc, TrPr.class);
+		TblWidth wBefore = null;
+		for (jakarta.xml.bind.JAXBElement<?> e : trPr.getCnfStyleOrDivIdOrGridBefore()) {
+			if ("wBefore".equals(e.getName().getLocalPart())) wBefore = (TblWidth) e.getValue();
+		}
+		assertWidth("d08", 1134, "dxa", wBefore);
+	}
+
+	@Test
+	public void aWidthInAUnitIsDxaWhateverItsTypeSays() throws Exception {
+		assertWidth("d10", 2835, "dxa", tblPr("<w:tblW w:w=\"5cm\" w:type=\"pct\"/>").getTblW());
+		assertWidth("d11", 2835, "dxa", tblPr("<w:tblW w:w=\"5cm\" w:type=\"auto\"/>").getTblW());
+		assertWidth("d12", 2835, "dxa", tblPr("<w:tblW w:w=\"5cm\"/>").getTblW());
+		assertWidth("nil, unmeasured: as pct and auto", 2835, "dxa", tblPr("<w:tblW w:w=\"5cm\" w:type=\"nil\"/>").getTblW());
+		assertWidth("an integer keeps its type, as before", 2835, "pct", tblPr("<w:tblW w:w=\"2835\" w:type=\"pct\"/>").getTblW());
+	}
+
+	@Test
+	public void aPercentageIsWholePercentsOfTypePct() throws Exception {
+		assertWidth("d09", 2500, "pct", tblPr("<w:tblW w:w=\"50%\" w:type=\"pct\"/>").getTblW());
+		TcPr tcPr = (TcPr) XmlUtils.unmarshalString("<w:tcPr xmlns:w=\"" + W + "\"><w:tcW w:w=\"50%\" w:type=\"pct\"/></w:tcPr>",
+				Context.jc, TcPr.class);
+		assertWidth("d13", 2500, "pct", tcPr.getTcW());
+		// round cr089-w1: whatever the type, pct (w01 to w04)
+		String[][] types = { {"w01", " w:type=\"dxa\""}, {"w02", " w:type=\"auto\""}, {"w03", ""}, {"w04", " w:type=\"nil\""} };
+		for (String[] t : types) {
+			assertWidth(t[0], 2500, "pct", tblPr("<w:tblW w:w=\"50%\"" + t[1] + "/>").getTblW());
+		}
+		// the number read as an integer is, whole percents times 50 (w05 to w11)
+		String[][] forms = { {"w05", "33.3%", "1650"}, {"w06", "33.339%", "1650"}, {"w07, laid out by Word as auto", "-50%", "-2500"},
+				{"w08", "100.0%", "5000"}, {"w09", "+50%", "2500"}, {"w10", ".5%", "0"}, {"w11", "5.%", "250"},
+				{"truncated toward zero (unmeasured)", "-0.9%", "0"} };
+		for (String[] f : forms) {
+			assertWidth(f[0], Integer.parseInt(f[2]), "pct", tblPr("<w:tblW w:w=\"" + f[1] + "\" w:type=\"pct\"/>").getTblW());
+		}
+		// w13: read on w:tblInd too (Word then ignores a pct indent, as docx4j's layout does)
+		assertWidth("w13", 500, "pct", tblPr("<w:tblInd w:w=\"10%\" w:type=\"pct\"/>").getTblInd());
+		// not a form Word reads as an integer: dropped, the type kept (unmeasured: Word refuses such an integer)
+		for (String v : new String[] {"50 %", "50%%", "5e1%", "x%", "5,5%"}) {
+			TblWidth w = tblPr("<w:tblW w:w=\"" + v + "\" w:type=\"dxa\"/>").getTblW();
+			assertNull(v, w.getW());
+			assertEquals(v, "dxa", w.getType());
+		}
+	}
+
+	@Test
+	public void aWidthSoReadIsWrittenAsWordSavesIt() throws Exception {
+		LenientInteger.beginReport();
+		TblPr tblPr = tblPr("<w:tblW w:w=\"5cm\" w:type=\"pct\"/><w:tblInd w:w=\"-1cm\" w:type=\"dxa\"/>"
+				+ "<w:tblCellMar><w:left w:w=\"50%\" w:type=\"pct\"/></w:tblCellMar>");
+		LenientInteger.Report read = LenientInteger.endReport();
+		assertEquals(2, read.getUniversal());
+		assertEquals(1, read.getPercentage());
+		assertTrue(read.summary(), read.summary().contains("1 table width given as a percentage read as fiftieths of a percent"));
+		assertEquals("a plain BigInteger once the element is read", BigInteger.class, tblPr.getTblW().getW().getClass());
+		assertEquals(BigInteger.class, tblPr.getTblCellMar().getLeft().getW().getClass());
+		String xml = XmlUtils.marshaltoString(tblPr, true, false, Context.jc, W, "tblPr", TblPr.class);
+		assertTrue(xml, xml.contains("<w:tblW w:w=\"2835\" w:type=\"dxa\"/>"));
+		assertTrue(xml, xml.contains("<w:tblInd w:w=\"-567\" w:type=\"dxa\"/>"));
+		assertTrue(xml, xml.contains("<w:left w:w=\"2500\" w:type=\"pct\"/>"));
+		// and a copy is the same
+		TblPr copy = XmlUtils.deepCopy(tblPr);
+		assertWidth("copied", 2835, "dxa", copy.getTblW());
+	}
+
+	private static TblPr tblPr(String children) throws Exception {
+		return (TblPr) XmlUtils.unmarshalString("<w:tblPr xmlns:w=\"" + W + "\">" + children + "</w:tblPr>", Context.jc, TblPr.class);
+	}
+
+	private static void assertWidth(String message, int w, String type, TblWidth width) {
+		assertNotNull(message, width);
+		assertNotNull(message + ": a value", width.getW());
+		assertEquals(message, w, width.getW().intValue());
+		assertEquals(message + ": its type", type, width.getType());
 	}
 
 	private static int parse(String s) {

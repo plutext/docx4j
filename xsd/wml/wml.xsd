@@ -525,6 +525,16 @@ PRINCIPLES:
 		</xsd:annotation>
 		<xsd:restriction base="xsd:integer"/>
 	</xsd:simpleType>
+	<xsd:simpleType name="ST_MeasurementOrPercent">
+		<xsd:annotation>
+			<xsd:documentation>Measurement or Percentage Value: CT_TblWidth/@w:w, as ECMA-376 types it from
+				its second edition (an integer, a universal measure such as 5cm, or a percentage such as 50%);
+				ST_DecimalNumber in docx4j's schema until 17.3.8. Bound to java.math.BigInteger and read as
+				Word reads it (org.docx4j.wml.LenientInteger.parseWidth; CR-089 section 8 U8, round
+				cr043-d1).</xsd:documentation>
+		</xsd:annotation>
+		<xsd:restriction base="xsd:string"/>
+	</xsd:simpleType>
 	<xsd:simpleType name="ST_UnsignedDecimalNumber">
 		<xsd:annotation>
 			<xsd:documentation>Unsigned Decimal Number Value</xsd:documentation>
@@ -9621,7 +9631,7 @@ PRINCIPLES:
 				</ci:code>
 			</xsd:appinfo>
 		</xsd:annotation>	
-		<xsd:attribute name="w" type="ST_DecimalNumber">
+		<xsd:attribute name="w" type="ST_MeasurementOrPercent">
 			<xsd:annotation>
 				<xsd:documentation>Table Width Value</xsd:documentation>
 			</xsd:annotation>
@@ -9731,6 +9741,15 @@ PRINCIPLES:
 						Exception</xsd:documentation>
 				</xsd:annotation>
 			</xsd:element>
+			<!-- w:start and w:end, as w:tblCellMar has them (ECMA-376 2nd edition on); until 17.3.8 a cell's were
+			     dropped at load. Word reads w:start over w:left and w:end over w:right (CR-089 section 8 U8,
+			     round cr089-w2); org.docx4j.model.table.CellMargins -->
+			<xsd:element name="start" type="CT_TblWidth" minOccurs="0" maxOccurs="1">
+				<xsd:annotation>
+					<xsd:documentation>Table Cell Start Margin
+						Exception</xsd:documentation>
+				</xsd:annotation>
+			</xsd:element>
 			<xsd:element name="bottom" type="CT_TblWidth" minOccurs="0"
 				maxOccurs="1">
 				<xsd:annotation>
@@ -9742,6 +9761,13 @@ PRINCIPLES:
 				maxOccurs="1">
 				<xsd:annotation>
 					<xsd:documentation>Table Cell Right Margin
+						Exception</xsd:documentation>
+				</xsd:annotation>
+			</xsd:element>
+			<xsd:element name="end" type="CT_TblWidth" minOccurs="0"
+				maxOccurs="1">
+				<xsd:annotation>
+					<xsd:documentation>Table Cell End Margin
 						Exception</xsd:documentation>
 				</xsd:annotation>
 			</xsd:element>

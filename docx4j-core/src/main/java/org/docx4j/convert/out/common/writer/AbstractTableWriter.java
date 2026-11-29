@@ -1470,11 +1470,12 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 		 * margin. */
 		if (m == null || fromTable != 0) return fromTable;
 		int left = -1, right = -1;
-		if (m.getLeft() != null && m.getLeft().getW() != null && "dxa".equals(m.getLeft().getType())) {
-			left = m.getLeft().getW().intValue();
+		org.docx4j.wml.TblWidth l = org.docx4j.model.table.CellMargins.left(m), r = org.docx4j.model.table.CellMargins.right(m);
+		if (l != null && l.getW() != null && "dxa".equals(l.getType())) {
+			left = l.getW().intValue();
 		}
-		if (m.getRight() != null && m.getRight().getW() != null && "dxa".equals(m.getRight().getType())) {
-			right = m.getRight().getW().intValue();
+		if (r != null && r.getW() != null && "dxa".equals(r.getType())) {
+			right = r.getW().intValue();
 		}
 		if (left < 0 && right < 0) return fromTable;
 		if (left < 0 || right < 0) {
@@ -1492,8 +1493,9 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 		int left = 0, right = 0;
 		if (tblPr != null && tblPr.getTblCellMar() != null) {
 			CTTblCellMar m = tblPr.getTblCellMar();
-			if (m.getLeft() != null && m.getLeft().getW() != null && "dxa".equals(m.getLeft().getType())) left = m.getLeft().getW().intValue();
-			if (m.getRight() != null && m.getRight().getW() != null && "dxa".equals(m.getRight().getType())) right = m.getRight().getW().intValue();
+			org.docx4j.wml.TblWidth l = org.docx4j.model.table.CellMargins.left(m), r = org.docx4j.model.table.CellMargins.right(m);
+			if (l != null && l.getW() != null && "dxa".equals(l.getType())) left = l.getW().intValue();
+			if (r != null && r.getW() != null && "dxa".equals(r.getType())) right = r.getW().intValue();
 		}
 		return left + right;
 	}
@@ -1970,10 +1972,10 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 				properties.add(new CellMarginTop(tblCellMargin.getTop()));
 			if (tblCellMargin.getBottom() != null)
 				properties.add(new CellMarginBottom(tblCellMargin.getBottom()));
-			if (tblCellMargin.getLeft() != null)
-				properties.add(new CellMarginLeft(tblCellMargin.getLeft()));
-			if (tblCellMargin.getRight() != null)
-				properties.add(new CellMarginRight(tblCellMargin.getRight()));
+			if (org.docx4j.model.table.CellMargins.left(tblCellMargin) != null)
+				properties.add(new CellMarginLeft(org.docx4j.model.table.CellMargins.left(tblCellMargin)));
+			if (org.docx4j.model.table.CellMargins.right(tblCellMargin) != null)
+				properties.add(new CellMarginRight(org.docx4j.model.table.CellMargins.right(tblCellMargin)));
 		}
 		// Word's built-in Normal Table margins (108 twips left and right, 0 top and
 		// bottom) now arrive in the effective table style itself, for a table naming no
@@ -1984,10 +1986,10 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 		// is added here any more; until 17.2.0 108 was put on every table lacking one.
 		// Measured earlier (CR-001 harness, table-fixed): cell text starts at the border
 		// centre + half the border width + 5.4pt, which the built-in still gives.
-		if (tblCellMargin == null || tblCellMargin.getLeft() == null) {
+		if (org.docx4j.model.table.CellMargins.left(tblCellMargin) == null) {
 			properties.add(new CellMarginLeft(noCellMargin()));
 		}
-		if (tblCellMargin == null || tblCellMargin.getRight() == null) {
+		if (org.docx4j.model.table.CellMargins.right(tblCellMargin) == null) {
 			properties.add(new CellMarginRight(noCellMargin()));
 		}
 	}
@@ -2078,8 +2080,8 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 					CTTblCellMar m = tblPr.getTblCellMar();
 					if (m.getTop() != null) properties.add(new CellMarginTop(m.getTop()));
 					if (m.getBottom() != null) properties.add(new CellMarginBottom(m.getBottom()));
-					if (m.getLeft() != null) properties.add(new CellMarginLeft(m.getLeft()));
-					if (m.getRight() != null) properties.add(new CellMarginRight(m.getRight()));
+					if (org.docx4j.model.table.CellMargins.left(m) != null) properties.add(new CellMarginLeft(org.docx4j.model.table.CellMargins.left(m)));
+					if (org.docx4j.model.table.CellMargins.right(m) != null) properties.add(new CellMarginRight(org.docx4j.model.table.CellMargins.right(m)));
 				}
 			}
 			TcPr tcPr = pr.getTcPr();
@@ -2102,8 +2104,8 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 					org.docx4j.wml.TcMar m = tcPr.getTcMar();
 					if (m.getTop() != null) properties.add(new CellMarginTop(m.getTop()));
 					if (m.getBottom() != null) properties.add(new CellMarginBottom(m.getBottom()));
-					if (m.getLeft() != null) properties.add(new CellMarginLeft(m.getLeft()));
-					if (m.getRight() != null) properties.add(new CellMarginRight(m.getRight()));
+					if (org.docx4j.model.table.CellMargins.left(m) != null) properties.add(new CellMarginLeft(org.docx4j.model.table.CellMargins.left(m)));
+					if (org.docx4j.model.table.CellMargins.right(m) != null) properties.add(new CellMarginRight(org.docx4j.model.table.CellMargins.right(m)));
 				}
 			}
 		}
@@ -2178,8 +2180,8 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 		if (m == null) return;
 		if (m.getTop() != null)    properties.add(new CellMarginTop(m.getTop()));
 		if (m.getBottom() != null) properties.add(new CellMarginBottom(m.getBottom()));
-		if (m.getLeft() != null)   properties.add(new CellMarginLeft(m.getLeft()));
-		if (m.getRight() != null)  properties.add(new CellMarginRight(m.getRight()));
+		if (org.docx4j.model.table.CellMargins.left(m) != null)  properties.add(new CellMarginLeft(org.docx4j.model.table.CellMargins.left(m)));
+		if (org.docx4j.model.table.CellMargins.right(m) != null) properties.add(new CellMarginRight(org.docx4j.model.table.CellMargins.right(m)));
 	}
 
 	/**

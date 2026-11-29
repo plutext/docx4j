@@ -126,6 +126,9 @@ public class ParagraphStylesInTableFix {
 			if (relPart!=null) {
 				for (Relationship rs : relPart.getRelationships().getRelationship()) {
 					List<Object> content = null;
+					if (!TraversalUtil.holdsStory(relPart.getPart(rs), rs.getType())) {
+						continue; // a story the package doesn't hold, or with no content (CR-089, class R)
+					}
 					if (Namespaces.HEADER.equals(rs.getType())) {
 						content = ((HeaderPart)relPart.getPart(rs)).getJaxbElement().getContent();
 					} else if (Namespaces.FOOTER.equals(rs.getType())) {
