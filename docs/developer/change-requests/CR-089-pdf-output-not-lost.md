@@ -555,7 +555,8 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   throws a `Docx4JException` with the entry's message (`render.element.failed: a paragraph (w:p) in
   /word/document.xml: ...`), its cause the `OutputIncompleteException`.
 - **The XSLT route** (`FLAG_EXPORT_PREFER_XSL`) is as before: no guard, no refusal. Its conversion has a report too,
-  which the shared reporting points fill.
+  which the shared reporting points fill. (Phase 5's preprocess guard, D4, is every route's, the XSLT route's
+  included: §10.)
 - **Not in the report**, having no stable code: a chart not drawn (`ChartExNotice`), the visitor's catch-all for an
   element no exporter converts ("Need to handle"), a `w:pict` with neither text box nor picture. The info lines
   (`render.smartart.laid_out`, `no_node`) aren't reported; nor is `AllowedLayouts`' notice that its list is missing
@@ -598,6 +599,8 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   copy of the working copy) the exception is thrown, as before.
 - **The route.** The preprocess is every route's, so the guard applies to the XSLT route (`FLAG_EXPORT_PREFER_XSL`)
   too, unlike phase 3's walk guard: under best-effort an XSLT conversion whose step fails now goes on, reported.
+  Kept so (Jason, 2026-11-29: "keep the guard and fix the line"); the CHANGELOG's phase 3 line, which said the XSLT
+  route was unchanged, now says that route leaves out no element but skips a failing preprocess step.
 - **Q (4 documents): a bookmark whose id is not a number.** Each document's `w:bookmarkStart` and `w:bookmarkEnd`,
   between paragraphs, carry a converter's slug for `w:id` (its `w:name` the same), which JAXB reads as no id;
   `BookmarkMover`, moving the start into the next paragraph, put that null in a `TreeSet`. Such a start now moves
