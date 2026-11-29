@@ -459,7 +459,8 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   isn't indented (w13), as docx4j's layout ignores a `pct` indent; on `w:wBefore` it is read (500 `pct`, the row
   indented 10 % of the table, w14). On `w:tblCellMar/w:start` a unit is read too, and saved as `w:left` (w15 5.40pt
   108, w16 14pt 280). docx4j-python's reading (its CR-043 Q8 (a): `N x 50` with the fraction, unread under other
-  types) differs from Word's on w01 to w06 and w09 to w11; docx4j follows Word. **Not followed at first, since
+  types) differed from Word's on w01 to w06 and w09 to w11; docx4j follows Word, and so, since the same day, does
+  docx4j-python (its CR-043 Q8 amended to Word's rule, 3d6b4b9, confirmed by its rounds cr043-d3 and cr043-d4). **Not followed at first, since
   followed (round cr089-w2, below): `w:tblCellMar/w:start` and `w:end`.** docx4j's layout read a table's cell margins
   from `w:left` and `w:right` only, so a `w:start` (w16:
   the text 14.40 pt inside the border in Word, 5.4 pt in docx4j) is not drawn, integer or unit alike; reading them is
