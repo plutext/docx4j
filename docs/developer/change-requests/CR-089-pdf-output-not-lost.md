@@ -23,8 +23,8 @@ the fork (T, W, in 2.12-docx4j.3); round 3 has no document lost on r106. On the 
 negative font size drawn at the inherited size, a half-point universal measure's sign, table widths in a unit or a
 percentage (rounds cr043-d1, cr089-w1), and a cell margin's `w:start` and `w:end` (round cr089-w2). **Round 4 done
 2026-11-29** (`CR-089-notes/round4-findings.md`): 50,000 documents, 19 lost (0.04 %), one a regression (Z, in CR-092's
-`HiddenMarkJoin`, to be fixed before 17.3.8); **phase 6 opened** for docx4j's AA, AB, AG and AH, not started; the
-fork's classes to its session.
+`HiddenMarkJoin`, fixed the same day: one table context per table, CR-092 §5.1); **phase 6 opened** for docx4j's AA,
+AB, AG and AH, not started; the fork's classes to its session.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -225,10 +225,10 @@ what was fixed. Then, by D1, the output's own guard.
   style, after a Word probe of what Word reads. **AH**, a main part at the package's root, whose relationships part
   `PartName.getRelationshipsPartName` names with a leading slash the part store doesn't use, so the package loads as
   its main part alone: the name in the form it was given (the `io3` load path: Fable, CLAUDE.md). Round 4's **Z** (a
-  regression in CR-092's `HiddenMarkJoin`, unreleased) is fixed ahead of this phase, before 17.3.8; **AC** (content
-  controls nested past the parser's limit) waits on a Word probe; the fork's **AD, AE, AF, T2** and **V2** went to its
-  session with their FO. **Gate:** core-tests, export-fo-tests, the fidelity corpora unmoved, and round 4's 19 lost
-  and 57 refused documents run again.
+  regression in CR-092's `HiddenMarkJoin`, unreleased) was fixed ahead of this phase, before 17.3.8 (Jason: "yes"; one
+  `TableContext` per table, not per cell; CR-092 §5.1); **AC** (content controls nested past the parser's limit) waits
+  on a Word probe; the fork's **AD, AE, AF, T2** and **V2** went to its session with their FO. **Gate:** core-tests,
+  export-fo-tests, the fidelity corpora unmoved, and round 4's 19 lost and 57 refused documents run again.
 
 ## 5. Decisions (owner: Jason; recommendations)
 

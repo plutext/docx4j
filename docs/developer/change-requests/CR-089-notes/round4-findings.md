@@ -73,6 +73,16 @@ another of FOP's footnote paths (`PageBreakingAlgorithm`, `elementLists` null); 
 the same. AD's documents share no one shape: footnotes in table cells (three, one with 66 frames), plain footnotes (two),
 a two-column section with anchored pictures, and a single footnote reached from FOP's float handling.
 
+**The fork's reading** (its session, the same day, on the FO above through its `RenderFo`): 12 of the 15 reproduce on
+r106. V2's three need their pictures (`v2-media/`), and AF's `cb56cc892d…` converts with the fork harness's fonts
+(no Noto Sans Khmer). Apache FOP's strict validation refuses docx4j's `docx4j:` hint attributes, so it ran the FO
+without them on both: AE's `5c18f780e3…`, AD's `b1356d9c76…` and AF's `18c599f08e…` still fail on r106 and convert on
+Apache FOP, the fork's own; AE's `4a9d695a5e…`, AD's `16055aa6ed…` and `8c7677155f…` and T2 convert on r106 once the
+hints are gone, the fork's paths on docx4j's hints. AD's `a9dd354eb1…` and `dc32574a6f…` fail on Apache FOP the same
+way, and `252e09d9f1…` and `aa16e131b0…` on the NPE the fork fixed as fop/CR-054 (Enterprise §6.6 item 82), past
+which they meet the same IOOBE: those four are Apache FOP's. Its table: `~/fop-session-tools/2026-11-29-cr089-r4/fork/`.
+The fork builds nothing until Jason's word.
+
 **Against 17.3.7 and the renderers:**
 
 | Document | r106 (HEAD) | .2 (HEAD) | 17.3.7 (.2) |
@@ -96,7 +106,10 @@ unchanged) converts the document under strict in 17.5 s.
 
 - **Z (before 17.3.8 is released).** `HiddenMarkJoin`: one `TableContext` per table, shared by its cells (`rows()`
   makes it, or a map from `Tbl` held for the step), not one per `Cell`; the trial above. A test: a large table with
-  hidden marks under a time bound, or the count of contexts built.
+  hidden marks under a time bound, or the count of contexts built. **Fixed the same day** (Jason: "yes"): a
+  `HiddenMarkJoin.Table` made in `flatten` and passed through `rows()` and `cells()`; `HiddenMarkJoinTest`'s
+  `aLargeTableIsWalkedOnce` (4,000 cells, 0.25 s; 17.3 s before); the document complete under strict in 15.6 s;
+  gate b589 against b588, 0 movers, events and probes equal; CR-092 §5.1.
 - **AA.** `isTrailingBreak` (and the leading-tab and leading-break readers beside it): the paragraph's leaves
   collected once per paragraph (or the trailing break found in one pass and remembered), not once per break.
 - **AB.** `PartialDeepCopy.deepCopyRelationships`: each part copied once (a set of parts visited), so that a cycle

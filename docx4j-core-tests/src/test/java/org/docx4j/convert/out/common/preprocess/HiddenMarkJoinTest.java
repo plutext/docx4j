@@ -353,6 +353,39 @@ public class HiddenMarkJoinTest {
 	}
 
 	/**
+	 * CR-089 round 4, class Z: a table's context is made once for the table, not once per cell. A mark hidden by a
+	 * character style is resolved in its cell's context; one context per cell, each a walk of the whole table, made the
+	 * step quadratic in a table's cells (a corpus document's 33,048 cells took the conversion past 300 s). Here 4,000
+	 * cells took 19 s that way, in the test JVM's settings, and take under 0.1 s.
+	 */
+	@Test
+	public void aLargeTableIsWalkedOnce() throws Exception {
+		int rows = 100, cols = 40;
+		StringBuilder sb = new StringBuilder("<w:tbl><w:tblPr/><w:tblGrid>");
+		for (int c = 0; c < cols; c++) sb.append("<w:gridCol w:w=\"500\"/>");
+		sb.append("</w:tblGrid>");
+		for (int r = 0; r < rows; r++) {
+			sb.append("<w:tr>");
+			for (int c = 0; c < cols; c++) {
+				sb.append("<w:tc>").append(para("", "<w:rStyle w:val=\"ProbeHiddenChar\"/>", run("A"))).append(p("B")).append("</w:tc>");
+			}
+			sb.append("</w:tr>");
+		}
+		sb.append("</w:tbl>");
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		style(pkg, "<w:style w:type=\"character\" w:customStyle=\"1\" w:styleId=\"ProbeHiddenChar\"><w:name w:val=\"ProbeHiddenChar\"/>"
+				+ "<w:rPr>" + HIDE + "</w:rPr></w:style>");
+		pkg.getMainDocumentPart().setJaxbElement((Document) XmlUtils.unmarshalString(
+				"<w:document " + W + "><w:body>" + sb + p("after") + "</w:body></w:document>"));
+		long t0 = System.nanoTime();
+		assertEquals(rows * cols, HiddenMarkJoin.process(pkg));
+		long ms = (System.nanoTime() - t0) / 1000000;
+		assertTrue("the join took " + ms + " ms over " + rows * cols + " cells", ms < 4000);
+		Tr last = (Tr) ((Tbl) XmlUtils.unwrap(pkg.getMainDocumentPart().getContent().get(0))).getContent().get(rows - 1);
+		assertEquals("[AB]", paragraphs(((Tc) XmlUtils.unwrap(last.getContent().get(cols - 1))).getContent()).toString());
+	}
+
+	/**
 	 * hidepara4 U4: a numbered second paragraph which ends its cell still uses up its number ("4." after the table):
 	 * it stays, hidden, with an empty content control after it, so that it isn't the cell's last.
 	 */

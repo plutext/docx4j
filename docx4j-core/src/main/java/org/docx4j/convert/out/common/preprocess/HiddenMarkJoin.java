@@ -230,22 +230,41 @@ public class HiddenMarkJoin {
 		}
 	}
 
-	/** Where a paragraph of a table cell is, for the resolver; the table's context made when first wanted. */
-	private final class Cell {
+	/**
+	 * A table whose cells are joined in: its context made when first wanted, and shared by its cells.  A context is a
+	 * walk of the whole table, and one made for each cell made the step quadratic in a table's cells: a table of
+	 * 33,048 cells took the conversion past 300 s, where 17.3.7 took 16 s (CR-089 round 4, class Z).  The context
+	 * reads the table's rows and cells, which no join changes (a join is within a cell's story), so one serves them
+	 * all.
+	 */
+	private final class Table {
 		final Tbl tbl;
+		private TableContext context;
+
+		Table(Tbl tbl) {
+			this.tbl = tbl;
+		}
+
+		TableContext context() {
+			if (context == null) context = resolver.tableContext(tbl);
+			return context;
+		}
+	}
+
+	/** Where a paragraph of a table cell is, for the resolver: its table's context, the cell's row and the cell. */
+	private final class Cell {
+		final Table table;
 		final Tr tr;
 		final Tc tc;
-		private TableContext table;
 
-		Cell(Tbl tbl, Tr tr, Tc tc) {
-			this.tbl = tbl;
+		Cell(Table table, Tr tr, Tc tc) {
+			this.table = table;
 			this.tr = tr;
 			this.tc = tc;
 		}
 
 		CellContext of(P p) {
-			if (table == null) table = resolver.tableContext(tbl);
-			return table.forParagraph(tr, tc, p.getPPr());
+			return table.context().forParagraph(tr, tc, p.getPPr());
 		}
 	}
 
@@ -294,7 +313,7 @@ public class HiddenMarkJoin {
 				textBoxes((P) u);
 			} else if (u instanceof Tbl) {
 				items.add(BARRIER); // none into a table, or out of one (hidepara2 E1)
-				rows((Tbl) u, ((Tbl) u).getContent());
+				rows(new Table((Tbl) u), ((Tbl) u).getContent());
 			} else if (u instanceof SdtBlock || u instanceof CTCustomXmlBlock) {
 				// into a content control, out of one and from one to the next (hidepara2 E6, hidepara4 U1)
 				flatten(contentOf(u), cell, items, endsCell && i == last);
@@ -305,24 +324,24 @@ public class HiddenMarkJoin {
 		}
 	}
 
-	private void rows(Tbl tbl, List<Object> content) {
+	private void rows(Table table, List<Object> content) {
 		for (Object o : content) {
 			Object u = XmlUtils.unwrap(o);
 			if (u instanceof Tr) {
-				cells(tbl, (Tr) u, ((Tr) u).getContent());
+				cells(table, (Tr) u, ((Tr) u).getContent());
 			} else if (u instanceof CTSdtRow || u instanceof CTCustomXmlRow) {
-				rows(tbl, contentOf(u));
+				rows(table, contentOf(u));
 			}
 		}
 	}
 
-	private void cells(Tbl tbl, Tr tr, List<Object> content) {
+	private void cells(Table table, Tr tr, List<Object> content) {
 		for (Object o : content) {
 			Object u = XmlUtils.unwrap(o);
 			if (u instanceof Tc) {
-				story(((Tc) u).getContent(), new Cell(tbl, tr, (Tc) u));
+				story(((Tc) u).getContent(), new Cell(table, tr, (Tc) u));
 			} else if (u instanceof CTSdtCell || u instanceof CTCustomXmlCell) {
-				cells(tbl, tr, contentOf(u));
+				cells(table, tr, contentOf(u));
 			}
 		}
 	}

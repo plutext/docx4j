@@ -11,7 +11,9 @@ mover, 3310 +2, to Word's. Then the round hidepara4 (Jason: "Rules that Word has
 it"; §2.2) settled §10's U1 to U8, and the step follows it (into content controls, frames alike, a hidden mark's
 section break dropped, a numbered cell-ender counted, Times New Roman for unnamed fonts; PDF's `no-underline`): gate b563
 against b562, no movers. Committed 126c67392. Then (Jason: "start with the space-after fix") a paragraph whose hidden
-mark meets a table or a frame has no space after (E1, U3b): gate b564, no movers. Proposed the same day.
+mark meets a table or a frame has no space after (E1, U3b): gate b564, no movers. Proposed the same day. **29 November**
+(CR-089 round 4's Z): a table's context made once per table, not once per cell, which made the step quadratic in a
+table's cells (§5.1, the last follow-up).
 
 Owner: Jason Harrop. Drafted with Claude Fable 5.2.
 
@@ -343,6 +345,17 @@ shown-mark controls already in hidepara4. Built in `HiddenMarkJoin`; j03 and j07
 against Word's 149.1, U3b's next line at 571.2 against 571.4), the other probes unchanged. Gate b564 against b563: the
 four corpora's scoreboards and events identical; the probes equal b562's in all 326 (b563's five table-probe movers
 were noise, as their re-run had shown).
+
+**Follow-up, a large table's context** (CR-089 round 4, class Z; Jason: "yes" to "fix Z now, with a test"; 29 November
+2026). Round 4's 50,000 catalogue documents found the step quadratic in a table's cells: each `Cell` made its own
+`TableContext`, a walk of the whole table, the first time one of its paragraphs' marks was resolved (where a style
+carries `w:vanish` and the mark states none). A document with one table of 33,048 cells timed out at 300 s, where
+17.3.7 converts it in 16 s. A table's context is now made once and shared by its cells (`HiddenMarkJoin.Table`): it
+reads the table's rows and cells, keyed by identity, and a join, which is within a cell's story, changes neither. The
+document converts under strict in 15.6 s. Test: `HiddenMarkJoinTest.aLargeTableIsWalkedOnce`, 4,000 cells whose marks
+a character style hides, joined in under 4 s (0.25 s; 17.3 s on the code before). Gate: core-tests 2,835 (0 failed),
+export-fo-tests 1,167 (0 failed); b589 against b588 (the control, HEAD before the fix), both on r106: 0 movers, every
+event count equal, the four corpora's scoreboards and the probes' identical (and b588 against b587 the same).
 
 ## 6. Tests
 
