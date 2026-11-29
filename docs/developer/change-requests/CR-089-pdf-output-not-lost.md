@@ -21,7 +21,10 @@ report per conversion of what was left out; strict refuses it. **Phase 5 done 20
 "commit"; §10): the preprocess steps guarded (D4), round 3's classes fixed in docx4j (Q, R, U, S, X, V, J2, Y) and in
 the fork (T, W, in 2.12-docx4j.3); round 3 has no document lost on r106. On the way, measured in Word and followed: a
 negative font size drawn at the inherited size, a half-point universal measure's sign, table widths in a unit or a
-percentage (rounds cr043-d1, cr089-w1), and a cell margin's `w:start` and `w:end` (round cr089-w2).
+percentage (rounds cr043-d1, cr089-w1), and a cell margin's `w:start` and `w:end` (round cr089-w2). **Round 4 done
+2026-11-29** (`CR-089-notes/round4-findings.md`): 50,000 documents, 19 lost (0.04 %), one a regression (Z, in CR-092's
+`HiddenMarkJoin`, to be fixed before 17.3.8); **phase 6 opened** for docx4j's AA, AB, AG and AH, not started; the
+fork's classes to its session.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -114,6 +117,19 @@ what was fixed. Then, by D1, the output's own guard.
   footnote's or a leader's inline (3); W, FOP's `FilledArea` (2); S, a relationship with no target (1); J2, a
   `w:pgMar` with no margins (1); U, an ink part's "INF" (1); T, the fork's line layout (1); V, a PNG ImageIO can't read
   (1); Y, a row with more cells than its grid (1). Five fail before the walk, where phase 3's guard isn't.
+  **Round 4, 2026-11-29** (Jason: "let's do a 50,000 document sample, in strict mode, against 2.12-docx4j.3-SNAPSHOT";
+  `CR-089-notes/round4-findings.md`): a fresh draw of 50,000 (seed 2026112904, disjoint from the earlier 31,000), on
+  f2de48f1e (phases 1 to 5) with r106. 49,924 complete; 57 refused, all converted by best-effort (43 a linked
+  picture); 19 lost (0.04 %, Wilson 95 % 0.02 to 0.06 %). **One is a regression: Z**, a 33,048-cell table that
+  CR-092's `HiddenMarkJoin` (unreleased) walks once per cell, a timeout where 17.3.7 takes 16 s (one context per table
+  converts it in 17.5 s). The rest are lost on 17.3.7 too: AD, FOP's footnote page breaking (7); V2, a truncated PNG
+  or a TIFF xmlgraphics can't read (3); AE, FOP's float layout (2); AF, complex-script glyph positioning (2); T2, the
+  fork's line layout (1); AA, a paragraph's 16,383 breaks (a timeout, `isTrailingBreak`); AB, a relationship cycle
+  (`PartialDeepCopy`'s stack); AC, content controls nested past the parser's limit. Of the 15 that fail in FOP, 7
+  convert on Apache FOP 2.12. The walk's guard caught two more classes, each a loss 17.3.7 hid or suffered: AG, a
+  `w:tblStyle` naming a non-table style (the table dropped silently on 17.3.7), and AH, a main part at the package's
+  root whose relationships are never read (`PartName.getRelationshipsPartName`), so its styles, headers and pictures
+  are missing.
 - **Phase 1, docx4j's own:** the table span, the footnote in an inline (it sits in the `fo:float` docx4j writes for
   a floating table, where XSL allows no footnote), the two null parts, and phase 0's F and G. **Gate:** core-tests,
   export-fo-tests, the run of §1, the fidelity gate's corpora unmoved.
@@ -200,6 +216,19 @@ what was fixed. Then, by D1, the output's own guard.
   gated: round 3 has no document lost on r106. A negative font size, found on the way, drawn at the inherited size.
   Table widths in a unit or a percentage read as Word reads them (rounds cr043-d1 and cr089-w1; Jason: "follow
   Word"), and a cell margin's `w:start` and `w:end` over `w:left` and `w:right` (round cr089-w2).
+- **Phase 6, round 4's docx4j classes** (opened 2026-11-29, not started; Jason: "yes" to "open a phase 6 for AA, AB,
+  AG and AH"; `CR-089-notes/round4-findings.md` §4 to §6). **AA**, `isTrailingBreak` (and the leading readers beside
+  it) collecting a paragraph's leaves once per break, quadratic in a paragraph's breaks: once per paragraph. **AB**,
+  `PartialDeepCopy.deepCopyRelationships` following a relationship cycle to a `StackOverflowError`, which D4's guard
+  doesn't catch: each part copied once. **AG**, a `w:tblStyle` naming a style that isn't a table style (a character
+  style, the paragraph style Normal), which `StyleUtil.apply` refuses and the walk's guard leaves out: read as no
+  style, after a Word probe of what Word reads. **AH**, a main part at the package's root, whose relationships part
+  `PartName.getRelationshipsPartName` names with a leading slash the part store doesn't use, so the package loads as
+  its main part alone: the name in the form it was given (the `io3` load path: Fable, CLAUDE.md). Round 4's **Z** (a
+  regression in CR-092's `HiddenMarkJoin`, unreleased) is fixed ahead of this phase, before 17.3.8; **AC** (content
+  controls nested past the parser's limit) waits on a Word probe; the fork's **AD, AE, AF, T2** and **V2** went to its
+  session with their FO. **Gate:** core-tests, export-fo-tests, the fidelity corpora unmoved, and round 4's 19 lost
+  and 57 refused documents run again.
 
 ## 5. Decisions (owner: Jason; recommendations)
 
