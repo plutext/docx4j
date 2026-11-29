@@ -59,6 +59,15 @@ register's cause entry. In summary:
 - **Earlier measurements agree.** Where an `rPrDefault` states fonts but no size, Word sets 10 pt (CR-015 probe P6
   `styles-no-size-anywhere`). Where it names no font, Word sets Times New Roman (CR-016 probe P6 `fonts-missing-slots`
   (a)). Both were probes with a `w:rPrDefault` present.
+- **A table's cell margins with no styles part** (seen on the way, 2026-11-29, in CR-089's Word rounds cr043-d1,
+  cr089-w1 and cr089-w2, whose inputs are the bridge's three-part package: no styles part, no theme, no settings).
+  Where neither the table nor the cell gives a left or right margin, Word's save writes `w:tblCellMar` `w:left` 10
+  and `w:right` 10 (and `w:top` and `w:bottom` 0) and a `w:tblInd` of 10, and its PDF puts the text 0.72 pt inside
+  the 0.5 pt border: 10 twips and half the border. This holds on cr089-w2's c03 (the left side; c01's right side
+  1.04) and on every probe of cr043-d1 and cr089-w1 (one-cell tables, the cell's text at 57.14 against the border's
+  56.42). It is neither the built-in Normal Table's 108 nor the 0 of a table whose style chain doesn't reach Normal
+  Table in a package that has a styles part (CR-015 probe `styles-table-default`, the text at the border). Not
+  measured: a styles part with no table style at all; why 10.
 - **Not yet measured:**
   - whether `w:rPrDefault` and `w:pPrDefault` decide separately, one present and the other absent (wdd13 had both);
   - `<w:rPrDefault/>` with no `w:rPr` child, and likewise `<w:pPrDefault/>`;
@@ -91,6 +100,12 @@ The disagreement has three sources in the code:
 - **`StyleTree.createVirtualStylesForDocDefaults`.** An absent element takes `StyleDefinitionsPart.docDefaultsString`,
   `rPrDefaultsString` and `pPrDefaultsString`. These state 10 pt and en-US, with after 200 and line 276. That is Word
   2010's paragraph spacing under the standard's size and font, which no Word draws.
+
+**Table cell margins.** `PropertyResolver.getEffectiveTableStyle` puts Word's built-in Normal Table (108 twips left
+and right, 0 top and bottom) under a table wherever the document has no default table style, a package with no styles
+part included (`builtInTableNormalUnderlies`). On cr089-w2's inputs docx4j draws the text 5.65 pt inside the border
+on a side the probe gives no margin, where Word draws it 0.72 pt inside (§1). `DocumentPart.getStyleDefinitionsPart(true)`'s
+added part, whose Normal Table states 108, gives the same.
 
 Other code reads `w:rPrDefault` directly:
 
@@ -144,7 +159,10 @@ Other code reads `w:rPrDefault` directly:
     - an `rPrDefault` stating only `w:lang`;
     - a Normal style stating a size or spacing over absent defaults;
     - theme references in the defaults with no theme part;
-    - a header, a footer and a table cell under each absent form.
+    - a header, a footer and a table cell under each absent form;
+    - a bordered table giving no cell margin, under no styles part (§1's 10 twips, seen on CR-089's rounds) and
+      under a styles part with no table style, and with no Normal Table: the `w:tblCellMar` and `w:tblInd` Word's
+      save writes, and the text's inset in its PDF.
   - Count the absent forms in the load survey.
   - Gate: every form in §1 has a measured rule, and the count is recorded.
 - **Phase 1: the rule built** (§3, as D1 to D4 decide).
