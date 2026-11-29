@@ -101,7 +101,15 @@ what was fixed. Then, by D1, the output's own guard.
   (8) and **L**, an empty `fo:list-item-body` (1), docx4j's FO; **M**, a surrogate pair split in the FO (1); **N**, a
   `mailto:` link with no address (1); **O**, a stack overflow in FOP's list layout (1); **P**, two timeouts in FOP's
   rendering. The guard saved one document 17.3.7 lost (`handleBr`'s index -1), and the report surfaced a writer's
-  failure 17.3.7 swallowed (`FOPictWriterAbstract.getProperties`).
+  failure 17.3.7 swallowed (`FOPictWriterAbstract.getProperties`). **Round 3, 2026-11-29** (Jason: "let's do a 20,000
+  document sample, in strict mode, against 2.12-docx4j.3-SNAPSHOT"; `CR-089-notes/round3-findings.md`): a fresh draw of
+  20,000 (seed 2026112903, disjoint from phase 0's and round 2's), on ad89220b7 with 2.12-docx4j.3-SNAPSHOT (r105).
+  19,962 complete; 20 refused, all converted by best-effort (17 of them a linked picture, D3's default); 18 lost
+  (0.09 %, Wilson 95 % 0.06 to 0.14 %), none a regression (each lost on .2 and on 17.3.7 too), no timeout. New
+  classes: Q, a bookmark the preprocess can't place (4); R, a part with no content deep-copied (3); X, a block inside a
+  footnote's or a leader's inline (3); W, FOP's `FilledArea` (2); S, a relationship with no target (1); J2, a
+  `w:pgMar` with no margins (1); U, an ink part's "INF" (1); T, the fork's line layout (1); V, a PNG ImageIO can't read
+  (1); Y, a row with more cells than its grid (1). Five fail before the walk, where phase 3's guard isn't.
 - **Phase 1, docx4j's own:** the table span, the footnote in an inline (it sits in the `fo:float` docx4j writes for
   a floating table, where XSL allows no footnote), the two null parts, and phase 0's F and G. **Gate:** core-tests,
   export-fo-tests, the run of §1, the fidelity gate's corpora unmoved.
@@ -172,6 +180,14 @@ what was fixed. Then, by D1, the output's own guard.
   external target (`loadExternalTargets`, false by default), but its PDF output has FOP fetch a linked picture at render
   time: on a server converting uploaded documents, any URL a document links, an internal host or a local image (a
   `file:` link) embedded in the PDF it returns, as CR-028 closed for SVG's external resources. **D3**, below.
+- **Phase 5, round 3's classes** (opened 2026-11-29, not started; Jason: "commit the findings. open a phase 5 (but
+  do not start yet), Guard the preprocess steps"; `CR-089-notes/round3-findings.md` §4, §5). First **D4**, the
+  preprocess guard. Then docx4j's: **Q** (a bookmark the preprocess can't place), **R** (a part with no content
+  deep-copied), **X** (a block inside a footnote's or a leader's inline), **S** (a relationship with no target, in
+  `FOSettings.setOpcPackage`), **Y** (a row with more cells than its grid), **U** (an ink part's "INF"), **J2** (a
+  `w:pgMar` with no margins: a Word probe first). The fork's: **T** (its line layout's sublist), **W** (FOP's
+  `FilledArea`), and **V** (a PNG ImageIO can't read; docx4j may also test the picture first). **Gate:** core-tests,
+  export-fo-tests, the fidelity corpora unmoved, and round 3's 18 lost and 20 refused documents run again.
 
 ## 5. Decisions (owner: Jason; recommendations)
 
@@ -258,6 +274,15 @@ what was fixed. Then, by D1, the output's own guard.
   refused under strict, converted under best-effort with its 16 linked pictures reported. Gate: core-tests 2,817,
   export-fo-tests 1,148, none failed; fidelity b580 against b577, 0 movers, events and the 326 probes equal (no corpus
   document's picture changed, so none, it seems, is linked).
+- **D4. A preprocess step that fails** (phase 5; raised by round 3, 2026-11-29). Five of round 3's 18 lost documents
+  fail before the walk, in a preprocess step (`BookmarkMover`, `PartialDeepCopy`) or in reading a part it reaches, where
+  phase 3's guard isn't. **Decided 2026-11-29: guard them** (Jason: "Guard the preprocess steps"): under best-effort a
+  step that throws a `RuntimeException` is skipped, the working copy as the step found it, and reported
+  (`render.preprocess.failed`, with the step's name), and the conversion goes on; under strict the conversion stops,
+  naming the step. To be designed in phase 5: which steps can be skipped whole (a step that changes the working copy
+  part-way leaves it as it was, from a copy or by undoing), and what stands in for the one that makes the working copy
+  (`PartialDeepCopy`), which no later step can do without. `FOSettings.setOpcPackage` (S) and the section wrappers (J2)
+  are not preprocess steps: they are fixed as classes.
 - **D2. Phase 0's sample** drawn by the portfolio at random from the catalogue (not for a feature), its size Jason's.
   Recommendation: 2,000 documents. **Decided 2026-11-27: 1,000 documents**, and after the 17.3.7 release the CR is
   revisited with progressively larger samples (Jason: "D2 sample size 1000 documents. after 17.3.7 release we will
