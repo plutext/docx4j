@@ -29,7 +29,8 @@ Changes in Version 17.3.8
 - A table's width, indent, cell margin or cell spacing (`CT_TblWidth/@w:w`) given in a unit (`5cm`) is read as Word reads it: twips, its sign kept, of type dxa whatever `w:type` says; one given as a percentage (`50%`) is read as Word reads it too: whole percents, of type pct whatever `w:type` says. Both were dropped. CR-089.
 - A cell's own margins given as `w:start` or `w:end` (`w:tcMar`) are kept; they were dropped at load and lost on save. CR-089.
 - An ink part (InkML) holding a value its schema doesn't allow (`value="INF"` where it has a decimal) is a part whose content can't be read, saved unchanged; every read of it threw. CR-089.
-- `RelationshipsPart.getPart` answers null for an internal relationship with no target, or an absolute one (a hyperlink missing `TargetMode="External"`), where it threw. CR-089.
+- `RelationshipsPart.getPart` answers null for an internal relationship with no target, an absolute one (a hyperlink missing `TargetMode="External"`), or one within its own part or no URI at all (`#'Sheet 1'!A1`, a spreadsheet's anchor), where it threw. CR-089.
+- A footer part whose root is `w:hdr` (Word for Mac 2011 wrote footers so), or a header part whose root is `w:ftr`, is read as its relationship says, as Word reads it, and saved with its own root; the first use of its content threw. CR-089.
 - docx4j's XML element-depth limit (`docx4j.xml.maxElementDepth`) is 512, where it was 256: a document Word saved with 140 nested content controls (depth 285) was unreadable, and its PDF lost. CR-089.
 - A package whose main part is at its root (`document.xml`, its relationships in `_rels/document.xml.rels`) loads with what its main part relates (styles, numbering, headers, footers, footnotes, pictures); it loaded as the main part alone, silently. CR-089.
 
@@ -51,9 +52,15 @@ Changes in Version 17.3.8
 - A table whose `w:tblStyle` names no table style (a character, paragraph or numbering style, or one the styles part doesn't hold) takes the document's default table style, as Word reads it; one naming a character or paragraph style was left out, silently, and a missing one took Word's built-in Normal Table whatever the default. CR-089.
 - A package whose relationships form a cycle (a header's relationships naming the header itself) no longer loses the whole PDF or HTML, nor overflows the stack in `Docx4J.clone`: the copy copies each part's relationships once. CR-089.
 - A bookmark whose `w:id` isn't a number, a footnotes, endnotes or header part named but missing or unreadable, and a hyperlink relationship with an absolute target and no `TargetMode`, no longer lose the whole PDF or HTML. CR-089.
+- A document of two sections or more whose last section's properties are in its last paragraph, the body holding none, no longer loses the whole PDF or HTML (since 8.x). CR-089.
+- A WMF poly-polygon is filled as GDI fills it, its polygons together by the fill mode: under WINDING their overlaps were left empty, and a metafile of 2,672 polygons took the conversion past 5 minutes (now 0.05 s). CR-089.
+- A section with no `w:pgSz` is a Letter page, and one with no `w:pgMar` has margins of 1440 twips, as Word reads them, whatever the `docx4j.PageSize`, `docx4j.PageOrientationLandscape` and `docx4j.PageMargins` properties say (A4 by default). The properties now set a new document's page, and that of a body with no `w:sectPr` at all, which Word takes from the machine's defaults. CR-089.
 
 ### PDF output
 - A section whose `w:pgMar` lacks a margin (`<w:pgMar w:header="720" w:footer="720"/>`) is laid out with 1440 twips there, as Word reads it; the whole PDF was lost. CR-089.
+- A section whose `w:pgSz` lacks its width or height (`<w:pgSz w:code="0"/>`) is laid out at 12240 by 15840 twips where absent (Letter's), as Word reads it, whatever its `w:code`; the whole PDF was lost. CR-089.
+- A page or column break in a footnote or endnote is drawn as a line break, as Word draws it; in a footnote it lost the whole PDF, in an endnote it broke the page. CR-089.
+- A `w:sym` of a control character is drawn as Word draws it (`001E` a non-breaking hyphen, `001F` an optional hyphen, another a blank, reported `render.symbol.control`); written as a character reference XML can't hold, it lost the whole PDF. Any such character that reaches the FO is now taken out and reported (`render.text.unwritable`). CR-089.
 - A vertical merge whose last continuation is narrower than the merge (the row's last column given to `w:gridAfter`) ends where it narrows, the narrower cell its own, as Word lays it out; FOP refused the table and the whole PDF was lost. CR-089.
 - A negative font size (`w:sz w:val="-24"`, or `"-12pt"`) is drawn at the run's inherited size; FOP refused it and the whole PDF was lost. (Word draws such a run at its largest size, 1638 pt: Word defect WD-006.) CR-089.
 - A paragraph of thousands of line breaks is converted in time in proportion to its breaks: each break read the whole paragraph again (a document of 16,383 breaks took 293 s, now 27 s). CR-089.

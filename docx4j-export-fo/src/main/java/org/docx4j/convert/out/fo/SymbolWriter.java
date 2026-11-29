@@ -94,13 +94,54 @@ public class SymbolWriter extends AbstractSymbolWriter {
 		*/
 	
 
+	/** Reported where a w:sym names a control character Word draws as a blank (CR-089 round 5's class M2) */
+	public static final String CONTROL = "render.symbol.control";
+
+	/**
+	 * A w:sym naming a control character (below U+0020, but tab, line feed and carriage return), which XML 1.0 can't
+	 * hold: until 17.3.8 written into the FO as a character reference ({@code &#30;}), and the FO, not well-formed, lost
+	 * the whole PDF (CR-089 round 5's class M2: {@code <w:sym w:font="Arial Unicode MS" w:char="001E"/>}).  Word reads
+	 * them by its own old codes, whatever the font (round cr089-p7, m01 to m04): U+001E is a non-breaking hyphen, drawn
+	 * as a hyphen, written here as w:noBreakHyphen is; U+001F an optional hyphen, drawn as nothing, written as
+	 * w:softHyphen is; any other a blank about the font's missing-glyph width (9.2pt for U+0001 in Arial at the probe's
+	 * size), written as a no-break space, narrower, and reported.
+	 *
+	 * @return the character's FO, or null where it isn't a control character
+	 * @since 17.3.8
+	 */
+	static DocumentFragment controlCharacter(String code, String fontName, Document doc) {
+		int c;
+		try {
+			c = Integer.parseInt(code, 16);
+		} catch (NumberFormatException | NullPointerException e) {
+			return null;
+		}
+		if (c < 0 || c >= 0x20 || c == 0x09 || c == 0x0A || c == 0x0D) return null;
+		String text;
+		if (c == 0x1E) {
+			text = "-";
+		} else if (c == 0x1F) {
+			text = "­";
+		} else {
+			text = " ";
+			org.docx4j.convert.out.ConversionReport.warn(log, CONTROL, String.format(
+					"a w:sym of U+%04X (font %s), a control character: a no-break space, where Word draws a wider blank", c, fontName));
+		}
+		DocumentFragment fragment = doc.createDocumentFragment();
+		fragment.appendChild(doc.createTextNode(text));
+		return fragment;
+	}
+
 	@Override
-	public Node toNode(AbstractWmlConversionContext context, Object unmarshalledNode, 
+	public Node toNode(AbstractWmlConversionContext context, Object unmarshalledNode,
 			Node modelContent, TransformState state, Document doc)
 			throws TransformerException {
 		R.Sym modelData = (R.Sym)unmarshalledNode;
 		String fontName = modelData.getFont();
 		String textValue =  modelData.getChar();
+
+		DocumentFragment control = controlCharacter(textValue, fontName, doc);
+		if (control != null) return control;
 
 		boolean haveUnicodeReplacement = false;
 

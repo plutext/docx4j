@@ -343,12 +343,23 @@ public final class RelationshipsPart extends JaxbXmlPart<Relationships> {
 							+ "; no part");
 					return null;
 				}
+				if (target.getRawPath() == null || target.getRawPath().isEmpty()) {
+					// a reference within the source part (#RANGE!A1, a producer's hyperlink to a spreadsheet's anchor,
+					// with no TargetMode="External"): it names no other part.  Until 17.3.8 PartName's
+					// IllegalArgumentException, as for S above (CR-089 round 5, class S2)
+					log.debug("Relationship " + r.getId() + " of " + sourceP.getPartName() + " has the target "
+							+ r.getTarget() + ", within its own part; no part");
+					return null;
+				}
 				uri = org.docx4j.openpackaging.URIHelper
 						.resolvePartUri(sourceP.getPartName().getURI(), target);
 			} catch (URISyntaxException e) {
-				log.error("Cannot convert " + r.getTarget()
-						+ " in a valid relationship URI-> ignored", e);
-			}		
+				// a target that isn't a URI (#'SECCIÓN C'!A1: a space) names no part.  Until 17.3.8 this logged and went
+				// on with no URI, and PartName threw IllegalArgumentException("partUri") (CR-089 round 5, class S2)
+				log.warn("Relationship " + r.getId() + " of " + sourceP.getPartName() + " has the target " + r.getTarget()
+						+ ", which is not a URI; no part");
+				return null;
+			}
 	    		    	
 	    	try {
 				return getPackage().getParts().get( new PartName(uri, true ));

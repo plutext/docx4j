@@ -153,6 +153,7 @@ public abstract class AbstractFOExporter extends AbstractWmlExporter<FOSettings,
 			log.error("No UTF-8!? " + e.getMessage());
 			foDocument = ((ByteArrayOutputStream)intermediateOutputStream).toString();
 		}
+		foDocument = xmlCharactersOnly(foDocument);
 				// Word's page-level spacing rules (hard page breaks, section starts, cell edges);
 		// see WordLayoutFixups.  @since 17.0.5
 				if (WordLayoutFixups.isEnabled()) {
@@ -240,4 +241,75 @@ public abstract class AbstractFOExporter extends AbstractWmlExporter<FOSettings,
 		return ret;
 	}
 	
+	/** Reported where a character XML 1.0 can't hold reached the FO, and was taken out (CR-089 round 5's class M2) */
+	public static final String UNWRITABLE = "render.text.unwritable";
+
+	/**
+	 * The FO with every character XML 1.0 can't hold taken out, whether written raw or as a character reference: a control
+	 * character (but tab, line feed and carriage return), a lone surrogate, U+FFFE or U+FFFF.  The FO's parse
+	 * ({@link WordLayoutFixups}) and FOP's would refuse it, and the whole PDF was lost: round 2's M (a lone surrogate from
+	 * an equation's tokens) and round 5's M2 (a w:sym of U+001E), each fixed at its source; this is for the next source.
+	 * What is taken out is reported, left out, so strict refuses it.
+	 *
+	 * @since 17.3.8
+	 */
+	static String xmlCharactersOnly(String fo) {
+		StringBuilder out = null;
+		int removed = 0, first = -1, n = fo.length();
+		for (int i = 0; i < n;) {
+			char ch = fo.charAt(i);
+			int skip = 0, bad = -1;
+			if (ch == '&' && i + 2 < n && fo.charAt(i + 1) == '#') {
+				int semi = fo.indexOf(';', i + 2);
+				if (semi > 0 && semi - i <= 12) {
+					String num = fo.substring(i + 2, semi);
+					try {
+						int cp = num.startsWith("x") || num.startsWith("X") ? Integer.parseInt(num.substring(1), 16) : Integer.parseInt(num);
+						if (!isXmlChar(cp)) {
+							bad = cp;
+							skip = semi + 1 - i;
+						}
+					} catch (NumberFormatException e) {
+						// not a character reference: as it is
+					}
+				}
+			} else {
+				int cp = fo.codePointAt(i); // a pair as its code point; a lone surrogate as itself
+				int len = Character.charCount(cp);
+				if (!isXmlChar(cp)) {
+					bad = cp;
+					skip = len;
+				} else if (len == 2) {
+					if (out != null) out.appendCodePoint(cp);
+					i += 2;
+					continue;
+				}
+			}
+			if (bad >= 0) {
+				if (out == null) out = new StringBuilder(n).append(fo, 0, i);
+				if (first < 0) first = bad;
+				removed++;
+				i += skip;
+			} else {
+				if (out != null) out.append(ch);
+				i++;
+			}
+		}
+		if (out == null) return fo;
+		String detail = String.format("%d character%s XML 1.0 can't hold, the first U+%04X, taken out of the FO", removed,
+				removed == 1 ? "" : "s", first);
+		log.warn(UNWRITABLE + ": " + detail);
+		org.docx4j.convert.out.ConversionReport report = org.docx4j.convert.out.ConversionReport.current();
+		if (report != null) {
+			org.docx4j.convert.out.ConversionReport.Entry entry = report.add(UNWRITABLE, detail, true);
+			if (entry.isFatal()) throw new org.docx4j.convert.out.OutputIncompleteException(entry, null);
+		}
+		return out.toString();
+	}
+
+	private static boolean isXmlChar(int cp) {
+		return cp == 0x9 || cp == 0xA || cp == 0xD || (cp >= 0x20 && cp <= 0xD7FF) || (cp >= 0xE000 && cp <= 0xFFFD)
+				|| (cp >= 0x10000 && cp <= 0x10FFFF);
+	}
+
 }

@@ -845,6 +845,14 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 */
 		
 		boolean firstBr = true; // until proven otherwise
+
+		/* Whether the break is drawn as a line break: a text-wrapping one, and in a note a page or column break too, as
+		 * Word draws them there (round cr089-p7b, x01 to x04: the note's next text on its next line, where a w:br puts it;
+		 * the body and the page unmoved; its save keeps the type).  In a footnote a page break had been the block
+		 * BrWriter writes, which FOP refuses in an fo:inline under fo:footnote, and the whole PDF was lost (CR-089 round
+		 * 5's class X2); in an endnote, a page break.  @since 17.3.8 */
+		boolean lineBreak = br.getType()==null || br.getType().equals(STBrType.TEXT_WRAPPING)
+				|| footnoteNumber >= 0 || endnoteNumber >= 0;
 		
 		R r = (R)br.getParent();
 		int pos = getPos(r.getContent(), br);
@@ -892,7 +900,7 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 			}
 		}
 		
-		if ((br.getType()==null || br.getType().equals(STBrType.TEXT_WRAPPING))
+		if (lineBreak
 				&& leafIndex(br) != null && leafIndex(br).isLeadingBreak(br)) {
 			// Word gives a break which opens a paragraph an empty line of its own, as it
 			// does one which ends it (measured, CR-001 §4.3); a no-break space makes one
@@ -901,15 +909,14 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 		}
 
 		if (footnoteNumber >= 0
-				&& (br.getType()==null || br.getType().equals(STBrType.TEXT_WRAPPING))) {
+				&& lineBreak) {
 			// in a footnote the block-in-inline idiom BrWriter writes is forbidden (XSL 1.1 6.6.7: an fo:inline
 			// descending from fo:footnote may not have block-level children; FOP throws a ValidationException and
 			// the whole export is lost, measured on a manual whose footnote held two URLs on a w:br); U+2028 LINE
 			// SEPARATOR is an explicit break for FOP's line breaker (CharUtilities.isExplicitBreak), no glyph drawn
 			getCurrentParent().appendChild(document.createTextNode("\u2028"));
 		} else if ((!firstBr) &&
-				(br.getType()==null
-				  || br.getType().equals(STBrType.TEXT_WRAPPING))) {
+				lineBreak) {
 
 			// ie  a soft-return following another
 			// 
@@ -925,12 +932,12 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 		} else {
 			// Usual case
 			convertToNode(conversionContext, 
-					  br, AbstractBrWriter.WRITER_ID,
+					  lineBreak && br.getType()!=null ? new Br() : br, AbstractBrWriter.WRITER_ID,
 					  document, getCurrentParent() );
 			
 		}
 
-		if ((br.getType()==null || br.getType().equals(STBrType.TEXT_WRAPPING))
+		if (lineBreak
 				&& leafIndex(br) != null && leafIndex(br).isTrailingBreak(br)) {
 			// Word gives a break at the end of a paragraph an empty line of its own
 			// (measured, CR-001 §6.10); a no-break space in the run's font makes one
@@ -938,7 +945,7 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 			if (line != null) getCurrentParent().appendChild(document.importNode(line, true));
 		}
 		
-		if ((br.getType()!=null
+		if (!lineBreak && (br.getType()!=null
 				  && (br.getType().equals(STBrType.PAGE)
 				      || br.getType().equals(STBrType.COLUMN)))) {
 			// the break is a block, so the inline it would otherwise continue is finished

@@ -74,6 +74,29 @@ Every one converts under best-effort and says what it lacks.
 **Against 17.3.7 and the renderers:** all 12 are lost on 17.3.7 with .2 the same way (the timeout too), and on HEAD
 with Apache FOP 2.12 (AD's there at the NPE first). AK's timeout is in docx4j's FO, before FOP.
 
+**The fork's reading** (its session, the same evening; Enterprise CR-001 §6.6 items 96 and 97, Enterprise 11de49c;
+its tools in `~/fop-session-tools/2026-11-29-cr089-r5/fork/`). Nothing built; Jason decides whether either is.
+- **AD, item 96.** Apache FOP's own, and Apache FOP 2.12 reaches it by more than item 82's NPE. A synthetic FO of 11
+  lines with no docx4j attributes fails on Apache FOP 2.12, on FOP's main and on r107's stock layout: a line holding a
+  footnote's citation and a 500 pt picture on a 360 pt body, then a block. `BreakingAlgorithm.recoverFromTooLong`
+  inserts a zero penalty at the list's head, which moves every element on one place. The too-long node it keeps as
+  `lastRecovered` keeps its old position. After the empty pages `getMaxRecoveryAttempts` allows, `recoverFromOverflow`
+  rolls back to that node, whose position now names the box citing the note. `restartFrom` removes that box's note
+  list but takes back the node's state with the note placed, so the lists are empty where the nodes say a note is
+  placed. Only the fork's Word mode reaches it in this document: `boundKeepChains` makes the row's keep a 900
+  penalty, a legal break straight after a 757.8 pt box. It is not round 4's cause (`b1356d9c76…` shows no such
+  roll-back).
+- **V3, item 97.** As read here: xmlgraphics-commons 2.12's `PNGFile.getImageRawPNG` builds the colour model on the
+  `iCCP` profile (4 components, CMYK, no alpha), and `ImageRawPNGAdapter` interleaves by `getNumComponents()`. The same
+  `EOFException` occurs on the picture alone on Apache FOP 2.12, on FOP's main and on r107. A fix could go in commons
+  (ignore a profile that doesn't match) or in FOP (interleave by the PNG's colour type); neither is measured.
+  docx4j's workaround (drop the `iCCP` chunk, or pass decoded pixels) is docx4j's to decide.
+- **Built:** on Jason's order to the fork ("build a fork fix for item 96 and item 97"), fop/CR-063 (AD) and
+  fop/CR-064 (V3: the samples read as RGB, the profile ignored; so no docx4j workaround), drop r108. Gate b595
+  (docx4j with phase 7 on r108, against b594 on r107): 0 movers, events and probes equal; both documents complete
+  under strict, so of round 5's 12 lost only V2's two remain on phase 7 with r108. Merged into 2.12-docx4j.3 at
+  cc2465b9a on Jason's word (2026-11-30), unreleased; its jars equal r108's.
+
 ## 5. Caught by the guards (2, among the refused)
 
 | Class | Documents | What | Against 17.3.7 |
@@ -90,28 +113,38 @@ Jason, 2026-11-29: "commit, open a phase 7 for docx4j's seven classes, and send 
 evening (`~/fop-session-tools/2026-11-29-cr089-r5/`); V2 set aside.
 
 - **J3.** What Word reads for a `w:pgSz` with no `w:w`, no `w:h`, or neither (a probe; this document's has
-  `w:code="0"` too), then `PageDimensions` fills it as J2 fills an absent margin, on its own copy.
+  `w:code="0"` too), then `PageDimensions` fills it as J2 fills an absent margin, on its own copy. **Fixed in phase
+  7** (round cr089-p7, CR §8 U12): an absent `w:w` is 12240 twips and an absent `w:h` 15840, each on its own, whatever
+  the code or orient; the document complete in 1.3 s. Then, on Jason's rulings of 2026-11-30, a `w:sectPr` with no
+  `w:pgSz` a Letter page and with no `w:pgMar` margins of 1440, whatever docx4j's properties; a body with no
+  `w:sectPr` at all still on the properties, Word taking that page from the machine (round cr089-p7c, j09: A4).
+  Round 5's sample holds 215 documents with a `w:sectPr` lacking `w:pgSz` and 135 with no `w:sectPr`.
 - **X2.** What Word does with a page break (and a column break) in a footnote or an endnote (a probe), then
   `handleBr` writes that there in place of the block-in-inline idiom, as it writes U+2028 for a line break. The idiom
   is invalid in any `fo:inline` under `fo:footnote` (FOP's rule, phase 5's X), so this closes the breaks of every
-  type in a note.
+  type in a note. **Fixed in phase 7** (round cr089-p7b, U13): Word draws a page or column break in a footnote or an
+  endnote as a line break, and so does docx4j now; both documents complete.
 - **S2.** `RelationshipsPart.getPart` answering null for an internal target that isn't a part name (a fragment, `#…`),
   as it does since phase 5 for no target or an absolute one. `walkStories` might ask only header and footer
-  relationships for their parts.
+  relationships for their parts. **Fixed in phase 7** in `getPart` alone (a target that is no URI, or names a place
+  in its own part, answers null); the document complete.
 - **AI.** What Word reads for a footer part whose root is `w:hdr` (a probe: this package as it is, and a header part
   holding `w:ftr`). The two share one content model (`CT_HdrFtr`), so a `FooterPart` could take a `Hdr` read from its
   part as a `Ftr` (its content moved, the source unchanged until saved), and a `HeaderPart` the reverse. How many
-  catalogue documents have such a part is for the portfolio's catalogue to say.
+  catalogue documents have such a part is for the portfolio's catalogue to say. **Fixed in phase 7** (round
+  cr089-p7, U14: the relationship decides, as in Word); the document complete in 40 ms.
 - **M2.** The `w:sym` writer: a character XML 1.0 can't hold (below U+0020 but tab, LF and CR; U+FFFE and U+FFFF; a
   lone surrogate) left out, reported, or drawn as Word draws it (a probe). M and M2 are one class at two sources: a
   guard where docx4j's FO is serialized (any such character replaced, and reported) would close it wherever the next
-  one comes from.
+  one comes from. **Fixed in phase 7** (round cr089-p7, U15: U+001E a hyphen, U+001F nothing, another a blank), with
+  that guard, the character taken out (`render.text.unwritable`); the document complete.
 - **AJ.** `getSectPrs`: the moved `w:sectPr` kept in the list (it is already the last; the `remove` is the defect).
-  A test: two sections, the last one's `w:sectPr` in the last paragraph and none in the body.
+  A test: two sections, the last one's `w:sectPr` in the last paragraph and none in the body. **Fixed in phase 7**;
+  the document (100 sections) complete in 6.3 s.
 - **AK.** `WmfPolyPolygon.getShape`: one `Path2D` holding every polygon, with the context's winding rule (GDI's
   semantics), not an XOR of `Area`s. Under ALTERNATE (even-odd) the two fill the same; under WINDING the path is
   right where the XOR isn't. POI's own code is the same, so the defect is POI's too. A fidelity check of the change on
-  the corpora's metafiles.
+  the corpora's metafiles. **Fixed in phase 7**: the document complete in 0.2 s; the corpora unmoved (gate b594).
 - **AD.** To the fork's session with its FO: Apache FOP's, beside round 4's four.
 - **V2, V3.** Jason: V2 set aside for now. V3 is FOP's reading of a PNG other readers take (the profile's colour space
   against the image's colour type): docx4j could pass a PNG whose profile doesn't match its colour type without the

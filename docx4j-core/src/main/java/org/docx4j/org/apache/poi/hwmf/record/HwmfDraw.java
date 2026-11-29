@@ -435,27 +435,20 @@ public final class HwmfDraw {
         protected Shape getShape(HwmfGraphics ctx) {
             int windingRule = ctx.getProperties().getWindingRule();
 
-            if (isClosed()) {
-                Area area = null;
-                for (Path2D poly : polyList) {
-                    Path2D p = (Path2D)poly.clone();
-                    p.setWindingRule(windingRule);
-                    Area newArea = new Area(p);
-                    if (area == null) {
-                        area = newArea;
-                    } else {
-                        area.exclusiveOr(newArea);
-                    }
-                }
-                return area;
-            } else {
-                Path2D path = new Path2D.Double();
-                path.setWindingRule(windingRule);
-                for (Path2D poly : polyList) {
-                    path.append(poly, false);
-                }
-                return path;
+            // docx4j: the polygons, closed or not, in one path filled by the fill mode's rule, as GDI fills a
+            // poly-polygon (the polygons together: even-odd under ALTERNATE, non-zero under WINDING), and outlined
+            // polygon by polygon.  POI XORed an Area per closed polygon, which fills the same under ALTERNATE but not
+            // under WINDING, and is about quadratic in the polygons: 2,672 of them ran past 300 s (CR-089 round 5,
+            // class AK).  @since 17.3.8
+            if (polyList.isEmpty()) {
+                return null;
             }
+            Path2D path = new Path2D.Double();
+            path.setWindingRule(windingRule);
+            for (Path2D poly : polyList) {
+                path.append(poly, false);
+            }
+            return path;
         }
 
         @Override

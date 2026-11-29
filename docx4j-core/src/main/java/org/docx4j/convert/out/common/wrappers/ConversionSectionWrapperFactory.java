@@ -34,6 +34,7 @@ import org.docx4j.convert.out.common.preprocess.PageNumberInformation;
 import org.docx4j.convert.out.common.preprocess.PageNumberInformationCollector;
 import org.docx4j.jaxb.Context;
 import org.docx4j.model.structure.HeaderFooterPolicy;
+import org.docx4j.model.structure.PageDimensions;
 import org.docx4j.openpackaging.exceptions.Docx4JException;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.relationships.RelationshipsPart;
@@ -1330,11 +1331,21 @@ public class ConversionSectionWrapperFactory {
 				SectPr thisSectPr = ((P) last).getPPr().getSectPr();
 				document.getBody().setSectPr(thisSectPr);
 				((P) last).getPPr().setSectPr(null);
-				sectPrs.remove(thisSectPr);
+				// it stays in the list, already its last, as the body's own sectPr is in the usual case: the walk reads
+				// the sectPr after each paragraph's (processComplete).  Until 17.3.8 it was removed, the list one short,
+				// and a document of this shape with two sections or more lost its PDF to an IndexOutOfBoundsException
+				// (CR-089 round 5, class AJ)
 	    	
 	    	} else {			
-				document.getBody().setSectPr(Context.getWmlObjectFactory().createSectPr());
-				sectPrs.add(document.getBody().getSectPr()); 
+				// no w:sectPr at all: Word lays the body out on its own new document's page, from the machine's defaults
+				// (CR-089 round cr089-p7c, j09: A4 on the VM), not as an empty w:sectPr's Letter and 1440 (j10).  So this
+				// one is docx4j's new page, from its properties, as an empty one read before 17.3.8
+				SectPr sectPr = Context.getWmlObjectFactory().createSectPr();
+				PageDimensions page = new PageDimensions();
+				sectPr.setPgSz(page.getPgSz());
+				sectPr.setPgMar(page.getPgMar());
+				document.getBody().setSectPr(sectPr);
+				sectPrs.add(sectPr); 
 	    	}
 		}
 		

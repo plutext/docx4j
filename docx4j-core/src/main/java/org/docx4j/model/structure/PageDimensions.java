@@ -51,6 +51,12 @@ public class PageDimensions {
 	protected static Logger log = LoggerFactory.getLogger(PageDimensions.class);
 
 
+	/**
+	 * A new page: its size from the docx4j.PageSize and docx4j.PageOrientationLandscape properties, its margins from
+	 * docx4j.PageMargins; also the page of a body with no w:sectPr at all.  A w:sectPr read with no w:pgSz is a Letter
+	 * page, and with no w:pgMar has margins of 1440 twips, as Word reads them, whatever the properties
+	 * ({@link #PageDimensions(SectPr)}, since 17.3.8).
+	 */
 	public PageDimensions() {
 
 		pgSz = Context.getWmlObjectFactory().createSectPrPgSz();
@@ -68,11 +74,23 @@ public class PageDimensions {
 	}
 
 	/**
+	 * The page a w:sectPr describes.  Where it has no w:pgSz, a Letter page, and no w:pgMar, margins of 1440 twips, as
+	 * Word reads them (since 17.3.8).  With no w:sectPr at all (null), a new page from docx4j.properties, as
+	 * {@link #PageDimensions()}: Word, given a body with no w:sectPr, lays it out on its own new document's page, from
+	 * the machine's defaults (round cr089-p7c, j09: A4 there), whose like in docx4j is its properties.
 	 * @since 2.7
 	 */
 	public PageDimensions(SectPr sectPr) {
 		if (sectPr==null) {
-			init(null, null, null);
+			// no w:sectPr at all: the machine's new page, not the Letter and 1440 of a w:sectPr lacking them (round
+			// cr089-p7c: j09 A4, margins 1440, header and footer 708 on the VM; j10, an empty <w:sectPr/>, Letter, 1440
+			// and 720).  docx4j's like of the machine's defaults is its properties, as before 17.3.8.
+			log.info("No sectPr; a new page, from docx4j.properties.");
+			pgSz = Context.getWmlObjectFactory().createSectPrPgSz();
+			setPgSize();
+			pgMar = Context.getWmlObjectFactory().createSectPrPgMar();
+			setMargins();
+			init(pgSz, pgMar, null);
 		} else {
 			init(sectPr.getPgSz(), sectPr.getPgMar(), sectPr.getCols());
 			if (sectPr.getVAlign()!=null && sectPr.getVAlign().getVal()!=null) {
@@ -103,17 +121,42 @@ public class PageDimensions {
 	private void init(PgSz pgSz, PgMar pgMar, CTColumns cols) {
 
 		if (pgSz == null) {
-			log.info("No pgSz in this section; defaulting.");
+			// no w:pgSz: Word draws a portrait Letter page, and its save writes <w:pgSz w:w="12240" w:h="15840"/> (round
+			// cr089-p7, j07; cr089-p7c, j10, an empty w:sectPr; Jason, 2026-11-30: "draw a Letter page, like Word").
+			// Until 17.3.8 the docx4j.PageSize and docx4j.PageOrientationLandscape properties (A4 by default), which now
+			// size a new page only (PageDimensions(), and a body with no w:sectPr at all).  The w:sectPr is left as it
+			// was.  @since 17.3.8
+			log.info("No pgSz in this section; a Letter page, as Word reads it.");
 			this.pgSz = Context.getWmlObjectFactory().createSectPrPgSz();
-			setPgSize();
+			this.pgSz.setW(BigInteger.valueOf(ABSENT_PAGE_WIDTH_TWIPS));
+			this.pgSz.setH(BigInteger.valueOf(ABSENT_PAGE_HEIGHT_TWIPS));
+		} else if (pgSz.getW() == null || pgSz.getH() == null) {
+			// a page dimension absent: Word reads w:w as 12240 twips and w:h as 15840, each on its own, whatever w:code
+			// or w:orient say, and its save writes them (CR-089 round 5's class J3, <w:pgSz w:code="0"/>; round
+			// cr089-p7, j01 to j06 and j08).  Until 17.3.8 an NPE wherever the dimension was read, which lost the whole
+			// PDF.  Filled in on this one's own copy, so that the document is as it was.  @since 17.3.8
+			this.pgSz = XmlUtils.deepCopy(pgSz);
+			if (this.pgSz.getW() == null) this.pgSz.setW(BigInteger.valueOf(ABSENT_PAGE_WIDTH_TWIPS));
+			if (this.pgSz.getH() == null) this.pgSz.setH(BigInteger.valueOf(ABSENT_PAGE_HEIGHT_TWIPS));
+			log.info("A page dimension absent from w:pgSz; read as " + ABSENT_PAGE_WIDTH_TWIPS + " by "
+					+ ABSENT_PAGE_HEIGHT_TWIPS + " twips where absent, as Word reads it");
 		} else {
 			this.pgSz = pgSz;
 		}
 
 		if (pgMar ==null) {
-			log.info("No pgMar in this section; defaulting.");
+			// no w:pgMar: Word reads each margin as 1440 twips, the header and footer distances as 720, and its save
+			// writes them (round cr089-p5, m04; cr089-p7c, j10; Jason, 2026-11-30: "No w:pgMar: 1440 twips, like
+			// Word").  Until 17.3.8 the docx4j.PageMargins property (NORMAL, 1440, by default), which now sets a new
+			// page's only (PageDimensions(), and a body with no w:sectPr at all).  The header and footer distances are getHeaderMargin()'s and getFooterMargin()'s 720,
+			// as before; the w:sectPr is left as it was.  @since 17.3.8
+			log.info("No pgMar in this section; margins of " + ABSENT_MARGIN_TWIPS + " twips, as Word reads it.");
 			this.pgMar = Context.getWmlObjectFactory().createSectPrPgMar();
-			setMargins();
+			BigInteger absent = BigInteger.valueOf(ABSENT_MARGIN_TWIPS);
+			this.pgMar.setTop(absent);
+			this.pgMar.setBottom(absent);
+			this.pgMar.setLeft(absent);
+			this.pgMar.setRight(absent);
 		} else if (pgMar.getTop() == null || pgMar.getBottom() == null || pgMar.getLeft() == null || pgMar.getRight() == null) {
 			// a margin absent: Word reads it as 1440 twips, side by side, and its save writes 1440 (CR-089 round 3's
 			// class J2, <w:pgMar w:header="720" w:footer="720"/>; round cr089-p5, m01 to m03).  Until 17.3.8 an NPE
@@ -144,11 +187,28 @@ public class PageDimensions {
 
 	/**
 	 * A page margin (w:top, w:bottom, w:left or w:right) absent from a w:pgMar, as Word reads it: 1440 twips, whichever
-	 * are absent, and with no w:pgMar at all (round cr089-p5).  An absent w:header or w:footer distance is 720
-	 * ({@link #getHeaderMargin()}).
+	 * are absent, and with no w:pgMar at all (round cr089-p5), where until 17.3.8 docx4j took the docx4j.PageMargins
+	 * property.  That property now sets a new page's margins only ({@link #PageDimensions()}).  An absent w:header or
+	 * w:footer distance is 720 ({@link #getHeaderMargin()}).
 	 * @since 17.3.8
 	 */
 	public static final int ABSENT_MARGIN_TWIPS = 1440;
+
+	/**
+	 * A page width (w:w) absent from a w:pgSz, as Word reads it: 12240 twips (Letter's), whatever the w:code or w:orient
+	 * (round cr089-p7), and with no w:pgSz at all (j07; an empty w:sectPr, cr089-p7c j10), where until 17.3.8 docx4j
+	 * took the docx4j.PageSize property.  That property now sizes a new page only ({@link #PageDimensions()}), and the
+	 * page of a body with no w:sectPr at all, which Word takes from the machine's defaults (j09).
+	 * @since 17.3.8
+	 */
+	public static final int ABSENT_PAGE_WIDTH_TWIPS = 12240;
+
+	/**
+	 * A page height (w:h) absent from a w:pgSz, as Word reads it: 15840 twips (Letter's); see
+	 * {@link #ABSENT_PAGE_WIDTH_TWIPS}.
+	 * @since 17.3.8
+	 */
+	public static final int ABSENT_PAGE_HEIGHT_TWIPS = 15840;
 
 	private PgSz pgSz;
 	/**

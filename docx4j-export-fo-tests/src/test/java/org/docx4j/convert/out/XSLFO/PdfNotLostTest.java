@@ -556,6 +556,111 @@ public class PdfNotLostTest {
 		assertPdf(loaded);
 	}
 
+	/** S2 (CR-089 round 5): hyperlink relationships to a workbook's anchors ({@code #RANGE!A1},
+	 *  {@code #'SECCIÓN C'!A1}) with no TargetMode="External", a producer's copy from a spreadsheet.
+	 *  RelationshipsPart.getPart took each for a part name: the second isn't a URI (its space), and PartName threw
+	 *  IllegalArgumentException("partUri") from fontsInUse in FOSettings.setOpcPackage, so the PDF was lost before the
+	 *  conversion began.  Now each names no part, as S's absolute target does; the links' text is converted, complete
+	 *  under strict. */
+	@Test
+	public void s2LinksToAWorkbooksAnchorsWithNoTargetMode() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		String[] targets = {"#RANGE!A1", "#'SECCIÓN C'!A1"};
+		String[] ids = new String[targets.length];
+		StringBuilder xml = new StringBuilder("<w:p>");
+		for (int i = 0; i < targets.length; i++) {
+			Relationship rel = new org.docx4j.relationships.ObjectFactory().createRelationship();
+			rel.setType(Namespaces.HYPERLINK);
+			rel.setTarget(targets[i]);
+			mdp.getRelationshipsPart().addRelationship(rel);
+			ids[i] = rel.getId();
+			xml.append("<w:hyperlink r:id=\"" + rel.getId() + "\"><w:r><w:t xml:space=\"preserve\">LINK" + i
+					+ " </w:t></w:r></w:hyperlink>");
+		}
+		mdp.getContent().add(el(xml.append("</w:p>").toString()));
+		WordprocessingMLPackage loaded = WordprocessingMLPackage.load(new ByteArrayInputStream(save(p)));
+		org.docx4j.openpackaging.parts.relationships.RelationshipsPart rp = loaded.getMainDocumentPart().getRelationshipsPart();
+		for (int i = 0; i < ids.length; i++) {
+			assertEquals(targets[i], null, rp.getPart(rp.getRelationshipByID(ids[i])));
+		}
+		String text = text(strictFo(loaded));
+		assertTrue(text, text.contains("LINK0") && text.contains("LINK1"));
+		assertPdf(loaded);
+	}
+
+	/** M2 (CR-089 round 5): a w:sym naming a control character ({@code <w:sym w:font="Arial Unicode MS" w:char="001E"/>}),
+	 *  which the symbol writer put into the FO as {@code &#30;}: not XML 1.0, the FO's parse failed and the whole PDF was
+	 *  lost.  Word reads them by its old codes, whatever the font (round cr089-p7, m01 to m04): U+001E a hyphen (a
+	 *  non-breaking one), U+001F nothing (an optional hyphen), another a blank.  Now so, complete under strict; the
+	 *  blank reported as drawn approximately. */
+	@Test
+	public void m2ASymbolOfAControlCharacter() throws Exception {
+		String[][] cases = {{"Arial Unicode MS", "001E", "BEFORE-AFTER"}, {"Arial", "001F", "BEFORE­AFTER"},
+				{"Arial", "0001", "BEFORE AFTER"}};
+		for (String[] c : cases) {
+			WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+			p.getMainDocumentPart().getContent().add(el("<w:p><w:r><w:t>BEFORE</w:t></w:r><w:r><w:sym w:font=\"" + c[0]
+					+ "\" w:char=\"" + c[1] + "\"/></w:r><w:r><w:t>AFTER</w:t></w:r></w:p>"));
+			String text = text(strictFo(p));
+			assertTrue(c[1] + ": " + text, text.contains(c[2]));
+			assertPdf(p);
+		}
+	}
+
+	/** AI (CR-089 round 5): a footer part whose root is w:hdr (Word for Mac 2011 wrote a document's footers so).  Word
+	 *  reads the part by its relationship, as a footer (round cr089-p7, i01, i02); docx4j bound a Hdr, and the first use
+	 *  threw a ClassCastException in MainDocumentPart.walkStories (fontsInUse, from FOSettings.setOpcPackage), so the PDF
+	 *  was lost before the conversion began.  Now the footer is converted, complete under strict. */
+	@Test
+	public void aiAFooterHoldingAHeader() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		para(p.getMainDocumentPart(), "BODY TEXT");
+		org.docx4j.openpackaging.parts.WordprocessingML.FooterPart fp = new org.docx4j.openpackaging.parts.WordprocessingML.FooterPart(
+				new org.docx4j.openpackaging.parts.PartName("/word/footer1.xml"));
+		org.docx4j.wml.Ftr ftr = org.docx4j.jaxb.Context.getWmlObjectFactory().createFtr();
+		ftr.getContent().add(p.getMainDocumentPart().createParagraphOfText("FOOTER TEXT"));
+		fp.setJaxbElement(ftr);
+		Relationship rel = p.getMainDocumentPart().addTargetPart(fp);
+		org.docx4j.wml.FooterReference ref = org.docx4j.jaxb.Context.getWmlObjectFactory().createFooterReference();
+		ref.setId(rel.getId());
+		ref.setType(org.docx4j.wml.HdrFtrRef.DEFAULT);
+		p.getMainDocumentPart().getJaxbElement().getBody().getSectPr().getEGHdrFtrReferences().add(ref);
+		byte[] docx = replaceInEntry(replaceInEntry(save(p), "word/footer1.xml", "<w:ftr ", "<w:hdr "), "word/footer1.xml",
+				"</w:ftr>", "</w:hdr>");
+		WordprocessingMLPackage loaded = WordprocessingMLPackage.load(new ByteArrayInputStream(docx));
+		String text = text(strictFo(loaded));
+		assertTrue(text, text.contains("FOOTER TEXT") && text.contains("BODY TEXT"));
+		assertPdf(loaded);
+	}
+
+	/** AJ (CR-089 round 5): two sections, the last one's w:sectPr in the body's last paragraph and none in the body
+	 *  itself (a producer's document has 100 sections so).  ConversionSectionWrapperFactory.getSectPrs moved it to the
+	 *  body and dropped it from its list, one short, and the walk read past the list's end (IndexOutOfBoundsException)
+	 *  before the conversion began; since 8.x.  Now a page sequence for each section, each at its own page size. */
+	@Test
+	public void ajTheLastSectionsPropertiesInTheLastParagraph() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		String mar = "<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/>";
+		mdp.getContent().add(el("<w:p><w:pPr><w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/>" + mar
+				+ "</w:sectPr></w:pPr><w:r><w:t>SECTION ONE</w:t></w:r></w:p>"));
+		mdp.getContent().add(el("<w:p><w:pPr><w:sectPr><w:pgSz w:w=\"16838\" w:h=\"11906\" w:orient=\"landscape\"/>" + mar
+				+ "</w:sectPr></w:pPr><w:r><w:t>SECTION TWO</w:t></w:r></w:p>"));
+		mdp.getJaxbElement().getBody().setSectPr(null);
+		Document fo = strictFo(p);
+		assertEquals(2, fo.getElementsByTagNameNS(FO, "page-sequence").getLength());
+		String text = text(fo);
+		assertTrue(text, text.contains("SECTION ONE") && text.contains("SECTION TWO"));
+		java.util.Set<String> widths = new java.util.TreeSet<>();
+		NodeList masters = fo.getElementsByTagNameNS(FO, "simple-page-master");
+		for (int i = 0; i < masters.getLength(); i++) {
+			widths.add(((Element) masters.item(i)).getAttribute("page-width"));
+		}
+		assertEquals("portrait and landscape: " + widths, 2, widths.size());
+		assertPdf(p);
+	}
+
 	/** X (CR-089 round 3, 3 documents): a footnote holding a table, a w:br in one of its cells.  The cell's paragraphs
 	 *  were converted as if not in a note, and the break was the block-in-inline idiom, which FOP refuses in an
 	 *  fo:inline anywhere inside fo:footnote ("An fo:inline that is a descendant of an fo:leader or fo:footnote may not
@@ -582,12 +687,60 @@ public class PdfNotLostTest {
 		assertPdf(p);
 	}
 
+	/** X2 (CR-089 round 5, 2 documents): a page break in a footnote ({@code <w:br w:type="page"/>}, in its own run after
+	 *  the mark, or between two runs of text), which handleBr gave BrWriter's block (break-before="page") inside the
+	 *  note's fo:inline: FOP refuses it, and the whole PDF was lost.  Word draws a page or column break in a footnote or
+	 *  an endnote as a line break (round cr089-p7b, x01 to x04), and so does docx4j now: U+2028 in a footnote; in an
+	 *  endnote, which is in the flow, a line break where it had broken the page. */
+	@Test
+	public void x2APageBreakInANote() throws Exception {
+		for (String type : new String[] {"page", "column"}) {
+			WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+			MainDocumentPart mdp = p.getMainDocumentPart();
+			FootnotesPart fp = new FootnotesPart();
+			fp.setJaxbElement((org.docx4j.wml.CTFootnotes) XmlUtils.unwrap(XmlUtils.unmarshalString("<w:footnotes " + NS + ">"
+					+ "<w:footnote w:type=\"separator\" w:id=\"-1\"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>"
+					+ "<w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>"
+					+ "<w:footnote w:id=\"1\"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t xml:space=\"preserve\"> NOTE-A</w:t></w:r>"
+					+ "<w:r><w:br w:type=\"" + type + "\"/></w:r><w:r><w:t>NOTE-B</w:t></w:r></w:p></w:footnote>"
+					+ "<w:footnote w:id=\"2\"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:br w:type=\"" + type + "\"/></w:r>"
+					+ "<w:r><w:t>NOTE-C</w:t></w:r></w:p></w:footnote></w:footnotes>")));
+			mdp.addTargetPart(fp);
+			mdp.getContent().add(el("<w:p><w:r><w:t xml:space=\"preserve\">THE TEXT</w:t></w:r>"
+					+ "<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:footnoteReference w:id=\"1\"/></w:r>"
+					+ "<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:footnoteReference w:id=\"2\"/></w:r></w:p>"));
+			String text = text(strictFo(p));
+			assertTrue(type + ": " + text, text.contains("NOTE-A NOTE-B"));
+			assertTrue(type + ": " + text, text.contains(" NOTE-C"));
+			assertPdf(p);
+		}
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		org.docx4j.openpackaging.parts.WordprocessingML.EndnotesPart ep = new org.docx4j.openpackaging.parts.WordprocessingML.EndnotesPart();
+		ep.setJaxbElement((org.docx4j.wml.CTEndnotes) XmlUtils.unwrap(XmlUtils.unmarshalString("<w:endnotes " + NS + ">"
+				+ "<w:endnote w:type=\"separator\" w:id=\"-1\"><w:p><w:r><w:separator/></w:r></w:p></w:endnote>"
+				+ "<w:endnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:endnote>"
+				+ "<w:endnote w:id=\"1\"><w:p><w:r><w:endnoteRef/></w:r><w:r><w:t xml:space=\"preserve\"> NOTE-A</w:t></w:r>"
+				+ "<w:r><w:br w:type=\"page\"/></w:r><w:r><w:t>NOTE-B</w:t></w:r></w:p></w:endnote></w:endnotes>")));
+		mdp.addTargetPart(ep);
+		mdp.getContent().add(el("<w:p><w:r><w:t xml:space=\"preserve\">THE TEXT</w:t></w:r>"
+				+ "<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:endnoteReference w:id=\"1\"/></w:r></w:p>"));
+		Document fo = strictFo(p);
+		assertTrue(text(fo), text(fo).contains("NOTE-A") && text(fo).contains("NOTE-B"));
+		NodeList blocks = fo.getElementsByTagNameNS(FO, "block");
+		for (int i = 0; i < blocks.getLength(); i++) {
+			assertFalse("the endnote's page break breaks no page", "page".equals(((Element) blocks.item(i)).getAttribute("break-before")));
+		}
+		assertPdf(p);
+	}
+
 	/** J2 (CR-089 round 3): a w:pgMar with its header and footer distances and none of its four margins. Word reads
 	 *  each absent margin as 1440 twips (round cr089-p5, m01 to m03; its save writes them); docx4j's PageDimensions
-	 *  read null, and the whole PDF was lost to an NPE.  Now the page is laid out as with 1440 margins. */
+	 *  read null, and the whole PDF was lost to an NPE.  Now the page is laid out as with 1440 margins.  With no
+	 *  w:pgMar at all, 1440 too (m04; Jason, 2026-11-30), where docx4j took the docx4j.PageMargins property. */
 	@Test
 	public void j2PageMarginsAbsent() throws Exception {
-		for (String pgMar : new String[] {"<w:pgMar w:header=\"720\" w:footer=\"720\"/>",
+		for (String pgMar : new String[] {"<w:pgMar w:header=\"720\" w:footer=\"720\"/>", "",
 				"<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/>"}) {
 			Document absent = strictFo(withPgMar(pgMar));
 			Document control = strictFo(withPgMar("<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" "
@@ -611,13 +764,78 @@ public class PdfNotLostTest {
 	}
 
 	private static WordprocessingMLPackage withPgMar(String pgMar) throws Exception {
+		return withSectPr("<w:pgSz w:w=\"11906\" w:h=\"16838\"/>", pgMar);
+	}
+
+	private static WordprocessingMLPackage withSectPr(String pgSz, String pgMar) throws Exception {
 		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
 		MainDocumentPart mdp = p.getMainDocumentPart();
 		para(mdp, "TEXT of a page whose margins are absent.");
 		org.docx4j.wml.SectPr sectPr = (org.docx4j.wml.SectPr) XmlUtils.unmarshalString("<w:sectPr " + NS + ">"
-				+ "<w:pgSz w:w=\"11906\" w:h=\"16838\"/>" + pgMar + "</w:sectPr>", org.docx4j.jaxb.Context.jc, org.docx4j.wml.SectPr.class);
+				+ pgSz + pgMar + "</w:sectPr>", org.docx4j.jaxb.Context.jc, org.docx4j.wml.SectPr.class);
 		mdp.getJaxbElement().getBody().setSectPr(sectPr);
 		return p;
+	}
+
+	/** J3 (CR-089 round 5): a w:pgSz with no w:w, no w:h, or neither (the document's: {@code <w:pgSz w:code="0"/>}).
+	 *  Word reads an absent w:w as 12240 twips and an absent w:h as 15840, each on its own, whatever w:code or w:orient
+	 *  say (round cr089-p7, j01 to j06 and j08; its save writes them); docx4j's PageDimensions read null, and the whole
+	 *  PDF was lost to an NPE in the section wrappers.  Now each page is laid out as with those values written.  With
+	 *  no w:pgSz at all, a Letter page too (j07; Jason, 2026-11-30), where docx4j took the docx4j.PageSize property. */
+	@Test
+	public void j3PageSizeAbsent() throws Exception {
+		String mar = "<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/>";
+		String[][] cases = {
+				{"<w:pgSz w:code=\"0\"/>", "<w:pgSz w:w=\"12240\" w:h=\"15840\"/>"},
+				{"<w:pgSz/>", "<w:pgSz w:w=\"12240\" w:h=\"15840\"/>"},
+				{"<w:pgSz w:code=\"9\"/>", "<w:pgSz w:w=\"12240\" w:h=\"15840\"/>"},
+				{"<w:pgSz w:h=\"16838\"/>", "<w:pgSz w:w=\"12240\" w:h=\"16838\"/>"},
+				{"<w:pgSz w:w=\"11906\"/>", "<w:pgSz w:w=\"11906\" w:h=\"15840\"/>"},
+				{"<w:pgSz w:orient=\"landscape\"/>", "<w:pgSz w:w=\"12240\" w:h=\"15840\" w:orient=\"landscape\"/>"},
+				{"", "<w:pgSz w:w=\"12240\" w:h=\"15840\"/>"}};
+		for (String[] c : cases) {
+			Element a = (Element) strictFo(withSectPr(c[0], mar)).getElementsByTagNameNS(FO, "simple-page-master").item(0);
+			Element w = (Element) strictFo(withSectPr(c[1], mar)).getElementsByTagNameNS(FO, "simple-page-master").item(0);
+			for (String attr : new String[] {"page-width", "page-height"}) {
+				assertEquals(c[0] + " " + attr, w.getAttribute(attr), a.getAttribute(attr));
+			}
+		}
+		WordprocessingMLPackage p = withSectPr("<w:pgSz w:code=\"0\"/>", mar);
+		strictFo(p);
+		assertEquals("the document as it was", null, p.getMainDocumentPart().getJaxbElement().getBody().getSectPr().getPgSz().getW());
+		assertPdf(p);
+	}
+
+	/** J3's neighbour (round cr089-p7c, j09): a body with no w:sectPr at all.  Word lays it out on its own new document's
+	 *  page, from the machine's defaults (A4 on the VM), not as an empty w:sectPr's Letter (j10); docx4j's like of those
+	 *  defaults is its docx4j.PageSize and docx4j.PageMargins properties, as before 17.3.8.  Run with A4 and NARROW. */
+	@Test
+	public void j3NoSectPrAtAllTakesTheProperties() throws Exception {
+		java.util.Properties props = org.docx4j.Docx4jProperties.getProperties();
+		String[] keys = {"docx4j.PageSize", "docx4j.PageOrientationLandscape", "docx4j.PageMargins"};
+		String[] was = new String[keys.length];
+		for (int i = 0; i < keys.length; i++) was[i] = props.getProperty(keys[i]);
+		try {
+			org.docx4j.Docx4jProperties.setProperty("docx4j.PageSize", "A4");
+			org.docx4j.Docx4jProperties.setProperty("docx4j.PageOrientationLandscape", "false");
+			org.docx4j.Docx4jProperties.setProperty("docx4j.PageMargins", "NARROW");
+			WordprocessingMLPackage none = withSectPr("", "");
+			none.getMainDocumentPart().getJaxbElement().getBody().setSectPr(null);
+			Element a = (Element) strictFo(none).getElementsByTagNameNS(FO, "simple-page-master").item(0);
+			Element w = (Element) strictFo(withSectPr("<w:pgSz w:w=\"11907\" w:h=\"16839\"/>",
+					"<w:pgMar w:top=\"720\" w:right=\"720\" w:bottom=\"720\" w:left=\"720\"/>"))
+					.getElementsByTagNameNS(FO, "simple-page-master").item(0);
+			for (String attr : new String[] {"page-width", "page-height", "margin-left", "margin-top"}) {
+				assertEquals(attr, w.getAttribute(attr), a.getAttribute(attr));
+			}
+			WordprocessingMLPackage again = withSectPr("", "");
+			again.getMainDocumentPart().getJaxbElement().getBody().setSectPr(null);
+			assertPdf(again);
+		} finally {
+			for (int i = 0; i < keys.length; i++) {
+				if (was[i] == null) props.remove(keys[i]); else props.setProperty(keys[i], was[i]);
+			}
+		}
 	}
 
 	/** Y (CR-089 round 3): a vertical merge begun over grid columns 4-5 whose last continuation covers column 4 alone,

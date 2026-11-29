@@ -31,6 +31,10 @@ where it was 256; its document complete. **Round 5 done 2026-11-29** (`CR-089-no
 more on df192eb5b with r107, 12 lost (0.02 %), none a regression; docx4j's 8 in seven classes (J3, M2, S2 and X2 new
 shapes of phase 5's classes; AI, AJ, AK new), Apache FOP's AD and V3, V2's two. **Phase 7 opened** for docx4j's
 seven, not started (Jason: "open a phase 7 for docx4j's seven classes"); AD and V3 to the fork's session.
+**Phase 7 built 2026-11-29** (Jason: "start phase 7"): J3, X2, S2, AI, M2, AJ and AK, the first four's rules from
+Word rounds cr089-p7 and cr089-p7b (§8 U12 to U15); gate b594 0 movers; round 5's 8 docx4j lost complete. Then
+(2026-11-30, Jason's rulings, round cr089-p7c): a `w:sectPr` with no `w:pgSz` or `w:pgMar` is Letter and 1440, as Word
+reads it, whatever docx4j's properties; with no `w:sectPr` at all, the properties, as before (Word: the machine's).
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -291,6 +295,32 @@ what was fixed. Then, by D1, the output's own guard.
   checked on the corpora's metafiles. Not in this phase: AL (a VML size with a decimal comma) and U2 (U's general
   case in `JaxbXmlPart`), both caught by the guards, and the FOP side (AD, V3 to the fork; V2 set aside). **Gate:**
   core-tests, export-fo-tests, the fidelity corpora unmoved, and round 5's 12 lost and 57 refused documents run again.
+  **Started 2026-11-29** (Jason: "start phase 7"), with Word rounds cr089-p7 and cr089-p7b (§8 U12 to U15; p7's five
+  note cases were repaired for a fault in the package, its settings naming separators of the kind of note it lacked,
+  and ran again clean as p7b). **All seven built the same evening:** **J3** an absent `w:w` read as 12240 twips and an
+  absent `w:h` as 15840, each on its own, on `PageDimensions`' own copy (U12); **X2** a page or column break in a
+  footnote or endnote drawn as a line break (`handleBr`: U+2028 in a footnote, the line-break block in an endnote,
+  where it had broken the page; U13); **S2** `RelationshipsPart.getPart` null for a target that is no URI or names a
+  place in its own part (`#…`); **AI** `FooterPart` and `HeaderPart` taking the other kind's root as their own
+  (`resolveOtherRoot`, the content moved, a save writing the part's own root; U14); **M2** a `w:sym` of U+001E as
+  `w:noBreakHyphen` is written, U+001F as `w:softHyphen`, another control character a no-break space, reported
+  `render.symbol.control` (U15), and a last guard where the FO is read (`AbstractFOExporter.xmlCharactersOnly`): any
+  character XML 1.0 can't hold taken out, reported left out (`render.text.unwritable`); **AJ** `getSectPrs` keeping
+  the moved `w:sectPr` (one line); **AK** `WmfPolyPolygon.getShape` one path of the polygons with the fill mode's
+  winding rule (the real WMF 0.05 s, where it ran past 120 s; 1,200 overlapping squares under 1 s, where they took
+  50 s; under WINDING an overlap now filled, as GDI fills it). Tests: `PdfNotLostTest` (J3, X2, S2, AI, M2, AJ),
+  `HeaderFooterRootTest` (3), `WmfPolyPolygonTest` (3), `XmlCharactersOnlyTest` (3); the ten that test a fix fail on
+  df192eb5b. **Gate passed:** b594 against b593 (df192eb5b on r107, a fresh control; b593 against b592 also 0): 0
+  movers, every event count equal, the four corpora's scoreboards and the 325 probes identical; core-tests 2,856 and
+  export-fo-tests 1,179, none failing. Round 5's 69 problem documents again under strict: the 8 docx4j lost complete
+  (AK's in 0.2 s), the 57 refused as they were, the 4 FOP's (AD, V3, V2's two) lost as before. **Then, 2026-11-30**,
+  on Jason's rulings ("No w:pgSz at all: draw a Letter page, like Word"; "No w:pgMar: 1440 twips, like Word") and
+  round cr089-p7c (U12): a `w:sectPr` with no `w:pgSz` a Letter page and with no `w:pgMar` margins of 1440, whatever
+  docx4j's properties, which now set a new page; a body with no `w:sectPr` at all on the properties, as before, Word
+  taking that page from the machine (j09, A4), the conversion's stand-in `w:sectPr` carrying them. Tests:
+  `AbsentPageSetupTest` (6), `PdfNotLostTest` (a case each in J2 and J3, and a body with no `w:sectPr`); core-tests
+  2,862 and export-fo-tests 1,180, none failing. Not gated: none of the gate's 881 documents (Word's re-saves) lacks
+  a `w:sectPr`, `w:pgSz` or `w:pgMar`.
 
 ## 5. Decisions (owner: Jason; recommendations)
 
@@ -418,7 +448,12 @@ what was fixed. Then, by D1, the output's own guard.
   2.12-docx4j.3 at 711b21baa on Jason's word (its release jars equal r104's); unreleased.
 - The FOP fork's session: round 5's AD (`de9e9b36cc…`, Apache FOP's) and V3 (`dfa5245504…`, an RGB PNG with a CMYK
   profile), 2026-11-29 (Jason: "send AD and V3 to the fork"), with their FO, stacks and V3's picture
-  (`~/fop-session-tools/2026-11-29-cr089-r5/`).
+  (`~/fop-session-tools/2026-11-29-cr089-r5/`). The fork reproduced both (Enterprise §6.6 items 96 and 97) and, on
+  Jason's order there, built fop/CR-063 (AD: the nodes before the penalty `recoverFromTooLong` inserts move with
+  their elements) and fop/CR-064 (V3: such a PNG's samples read as RGB, the profile ignored), drop r108. Gated by
+  docx4j the same evening: b595 (phase 7's docx4j on r108) against b594 (on r107), 0 movers, events and probes
+  equal; both documents complete under strict; round 4's 19 lost as on r107. Merged into 2.12-docx4j.3 at cc2465b9a on
+  Jason's word (2026-11-30), unreleased; the merged head's jars equal r108's, so b595 stands as the next drop's baseline.
 
 ## 8. Unmeasured: rules followed that Word has not been seen to follow
 
@@ -599,6 +634,105 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   phase 6. On the way, the missing id: docx4j gave it Word's built-in Normal Table whatever the default, a rule seen
   only where the default *is* Normal Table (CR-015's probe), where the two can't be told apart; it now takes the
   default. Unmeasured: a table style whose `w:basedOn` names a style of another type (none in round 4).
+- **U12. A `w:pgSz` with no size** (round 5's J3: `<w:pgSz w:code="0"/>`). **Measured on round cr089-p7** (j00 to j08,
+  each twice, all silent, a and b agreeing, read 2026-11-29 by docx4j and the portfolio): an absent `w:w` is 12240
+  twips and an absent `w:h` 15840, each on its own (h alone 16838 gives a page 12240 by 16838; w alone 11906, 11906 by
+  15840); `w:code` (0, A4's 9, Letter's 1) and `w:orient="landscape"` alone change nothing (a portrait Letter page);
+  the save writes the values, keeps a code other than 0 and the orient. With no `w:pgSz` at all, Letter too (j07).
+  **Followed** in phase 7 for the absent attributes. With no `w:pgSz` docx4j had kept its `docx4j.PageSize` property
+  (A4 by default), as it kept `docx4j.PageMargins` with no `w:pgMar`; Jason, 2026-11-30: "No w:pgSz at all: draw a
+  Letter page, like Word", "No w:pgMar: 1440 twips, like Word". **Round cr089-p7c** (VM go 510, 2026-11-30; j00, j07,
+  j09, j10 and the control, each twice, all silent, a and b agreeing; read by the portfolio and here) tried the shapes
+  that ruling reaches: j07 (`w:pgMar`, no `w:pgSz`) Letter again; j10 (`<w:sectPr/>`) Letter, margins 1440, header
+  and footer 720, as its save writes them; but **j09, a body with no `w:sectPr` at all** (135 of round 5's 50,000;
+  215 have a `w:sectPr` lacking `w:pgSz`), **A4**, margins 1440, header and footer 708, `w:cols w:space="708"`, a
+  `w:docGrid` of 360: a new document's section from the machine's defaults, not the schema's. The VM's region is
+  en-AU (paper A4, metric) and its default printer's page A4; its Normal.dotm, unread, could be the source too (VM
+  512): which one Word used is unmeasured. **Followed** 2026-11-30: a `w:sectPr` with no `w:pgSz` a Letter page, with
+  no `w:pgMar` margins of 1440, whatever the properties; a body with no `w:sectPr` at all on the properties, as
+  before (the conversion's stand-in `w:sectPr` now carries the properties' page and margins, where an empty one would
+  read as j10), docx4j's like of the machine's defaults; Jason, 2026-11-30: "No w:sectPr at all: if Word drew A4
+  there, why would we make it Letter??". Not the template's: the VM's Normal.dotm (its `w:sectPr` read with Jason's
+  leave, VM 513, without Word) has a page of 10906 by 15838 twips and left and right margins of 720, neither of which
+  j09 took; only its header, footer and column space (708) and `w:docGrid` (360) are j09's. So the page and margins
+  come from the region (en-AU: A4, metric), the default printer (A4) or Word's own metric default, most likely
+  locale-sensitive (a US machine's presumably Letter). Unmeasured: which of those, which needs a machine change
+  (Jason's); and a header or footer distance of 708 there (docx4j 720, as before). **Documented** (2026-11-30):
+  ECMA-376 is silent (`w:pgSz`, its `w:w` and `w:h` optional, no default but portrait for `w:orient`), as are
+  MS-OI29500's notes on `w:sectPr` (§17.6.17, §17.6.18: rsids only). MS-DOC 2.6.4, Section Properties (Word's own
+  section defaults): the page 12240 by 15840 twips and portrait, fixed, as j07 and j10 read; the left and right
+  margins "vary depending on the implementation and the system settings" (1440 on this Word: p5 m04, j10), the top
+  and bottom given no default ("Each section MUST specify a top margin"); the header and footer distance and the
+  column spacing each by installation language, in two tables that differ for a few LCIDs (1033 720 in both, many
+  European 708; 1063 567 and 1296; the VM's
+  Word is installed en-AU, 3081, not in the table, its display language en-US: VM 512, 514), where j10's 720 seems
+  a fixed default and j09's 708 is also Normal.dotm's, an inference from values, not a measurement. Nothing
+  documents the body with no `w:sectPr`, nor where a new document's page comes from (community sources say the
+  region at install, or Normal.dotm). **Round cr089-p7d** (Jason, 2026-11-30: "worth doing", going ahead "starting with
+  the region step"; VM go 516): the user's paper size `iPaperSize` 9 (A4) set to 1 (Letter) at 07:41:36, `iMeasure`,
+  printer and install language unchanged; j00, j07, j09, j10 and the control, each twice, all silent, a and b agreeing:
+  **nothing moved**, j09 A4 with every value as in p7c, j07 and j10 Letter. Restored at 07:44:50 (the VM's reading
+  byte for byte as before); cr089-p7d-restored (VM go 518: j09 and the control, each twice) as p7c. So not the
+  region's paper size, assuming a fresh Word reads it (no control shows that it does). **Round cr089-p7e** (Jason: try
+  "Install language"; VM go 521): Word's `InstallLanguage` 3081 (en-AU) set to 1033 (en-US) at 07:52:54, the UI and
+  editing languages, region and printer unchanged; the same ten jobs, all silent, no dialog: **nothing moved**, j09
+  A4 with 708 (not en-US's 720 of MS-DOC's table), j07 and j10 Letter. Restored at 07:56:12 (the VM's snapshots of the
+  language keys, Normal.dotm and its reading identical; the Word and Common keys differing only in per-run
+  bookkeeping); cr089-p7e-restored (VM go 522) as p7c. So not the install language either. **Round cr089-p7f**
+  (Jason in the VM's session: "User locale to en-US"; staged by the portfolio; VM go 525): `Set-Culture en-US`, the
+  user format locale only (its own paper Letter, `iMeasure` 1), the system locale, Office's languages and the printer
+  unchanged; the same ten jobs, all silent: j09's page **still A4**, margins 1440, `w:docGrid` 360, but its header,
+  footer and column space **720** where 708; j07, j10, j00 and the control unchanged. Restored at 08:28:03 (the VM's
+  International export, reading and Normal.dotm identical); cr089-p7f-restored (VM go 526): j09 back to 708, as p7c.
+  So the page is none of the locale's paper, `iMeasure`, the region's override or the install language; the 708s
+  follow the user format locale both ways (most likely its measurement system: 1.25 cm against 0.5 in), not the
+  install language MS-DOC names; and a fresh Word does read the user locale, which answers p7d's caveat in part. For
+  docx4j nothing changes: a body with no `w:sectPr` takes its page and margins from the properties, its header and
+  footer distance 720 (Word's 708 under a metric locale, 0.6 pt less). **Round cr089-p7g** (Jason in the VM's
+  session; staged by the portfolio; VM go 528): `PreferredEditingLanguage` en-AU set to en-US at 08:31:27, the rest
+  unchanged; the same ten jobs, all silent: every `w:sectPr` as p7c's (j09 A4, 708); only each save's default
+  language (`w:docDefaults` `w:lang`, `w:themeFontLang`) en-US. Restored at 08:34:30; Word had also rewritten its own
+  language cache in `LanguageResources` (authoring languages, translation target, the account's copy), which Jason
+  chose to have re-imported from the VM's 08:30 snapshot (VM 530, byte for byte); cr089-p7g-restored (VM go 530) as
+  p7c, its language en-AU again. So not the editing language either. **Round cr089-p7h** (Jason: "let's try the
+  Default printer's page", in the VM's session "Per-user preference first"; VM go 532): the golden printer's per-user
+  `DevModePerUser` rebuilt by its driver with Letter (paper 9 to 1, its size and form name; the printer-wide default,
+  `DevModes2` and the default printer unchanged) at 08:50:33; the same ten jobs, all silent: **nothing moved**.
+  Restored at 08:53:46 (the original bytes; the VM's printer export, `Get-PrintConfiguration` and reading identical);
+  cr089-p7h-restored (VM go 533) as p7c, no sign of a cached printer setting. So not the per-user printer preference.
+  **Round cr089-p7i** (Jason in the VM's session: "Printer-wide + hide per-user"; staged by the portfolio; VM go 536):
+  the printer-wide default set to Letter, elevated (Jason answering UAC; its DEVMODE's form name still "A4"), the
+  per-user `DevModePerUser` and `DevModes2` removed, applications reading Letter; the same ten jobs, all silent:
+  **nothing moved**. Restored at 09:04:04 (print ticket, both per-user values, the printer-wide DEVMODE and the
+  reading byte for byte; the spooler's own new records on the printer key, a ChangeID, `DsKeyUpdateForeground` 2 and
+  a `DsDriver` subkey, left on Jason's ruling, "Leave them"); cr089-p7i-restored (VM go 538) as p7c. So **neither
+  printer default**. Across p7d to p7i, j09's A4 is none of the region's paper size, the install language, the user
+  locale (paper or measure), the editing language or either printer default; left, the system locale (elevation
+  and a restart) or a value Word keeps itself; not pursued. Jason, 2026-11-30: "It seems unlikely Word would have A4
+  hard-coded; if it hard-coded anything it is likely to be Letter. So that suggests a body with no w:sectPr uses
+  system locale": Word's own fixed page is Letter (j10, and MS-DOC's), so the likelier source is the system locale
+  (en-AU); the one alternative left is a value Word took from the locale once (at install or first run) and keeps,
+  which only a system-locale round would tell apart. An inference, unmeasured. docx4j takes the properties for that
+  shape whichever. The whole investigation, written up for every repository: `docx4j-portfolio`,
+  `docs/word_page_defaults.md`.
+- **U13. A page or column break in a note** (round 5's X2: a page break in a footnote). **Measured on round
+  cr089-p7b** (x00 to x04, each twice, all silent; round cr089-p7 had repaired all ten, its settings naming
+  separators of the kind of note the package lacked, "Endnotes 1"): a page break between two runs of a footnote,
+  straight after its mark, a column break, and a page break in an endnote are each laid out exactly as a line break
+  (x00): the next text on the note's next line, the body and the one page unmoved; the save keeps the break's type.
+  **Followed** in phase 7.
+- **U14. A header or footer part holding the other's root** (round 5's AI: two footer parts whose root is `w:hdr`,
+  Word for Mac 2011). **Measured on round cr089-p7** (i00 to i03, each twice, all silent): the relationship decides,
+  not the root: a footer part holding `w:hdr` (one, or a default and a first) is drawn as the control's footer, at its
+  place, and a header part holding `w:ftr` as a header; the save writes each part's own root. **Followed** in phase 7.
+- **U15. A `w:sym` of a control character** (round 5's M2: `<w:sym w:font="Arial Unicode MS" w:char="001E"/>`).
+  **Measured on round cr089-p7** (m00 to m05, each twice, all silent, with UTF-8 text): Word reads such a code by its
+  own old meaning, whatever the font: U+001E a non-breaking hyphen, drawn as a hyphen (the text output a space);
+  U+001F an optional hyphen, drawn as nothing; U+0001 a blank of 9.2 pt (in Arial at the probe's size), no ink, no
+  text; the save keeps each `w:sym` as written. The controls: Wingdings F04A the smiley, Arial 0041 an A.
+  **Followed** in phase 7: U+001E and U+001F as `w:noBreakHyphen` and `w:softHyphen` are written; another control
+  character a no-break space, narrower than Word's blank, reported `render.symbol.control`. Unmeasured: tab, line
+  feed and carriage return in a `w:sym` (characters XML holds, written as before).
 
 ## 9. Phase 3, as built (29 November 2026)
 

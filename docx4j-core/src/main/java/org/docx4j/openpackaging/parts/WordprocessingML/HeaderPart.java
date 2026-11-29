@@ -21,6 +21,7 @@
 package org.docx4j.openpackaging.parts.WordprocessingML;
 
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.docx4j.jaxb.Context;
@@ -30,9 +31,12 @@ import org.docx4j.openpackaging.parts.JaxbXmlPartAltChunkHost;
 import org.docx4j.openpackaging.parts.PartName;
 import org.docx4j.openpackaging.parts.relationships.Namespaces;
 import org.docx4j.wml.ContentAccessor;
+import org.docx4j.wml.Ftr;
 import org.docx4j.wml.Hdr;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import jakarta.xml.bind.JAXBException;
 
 
 
@@ -79,6 +83,29 @@ public final class HeaderPart extends JaxbXmlPartAltChunkHost<Hdr> implements Co
 		
 		namespacePrefixMapper.setMcIgnorable(
 				this.getJaxbElement().getIgnorable() );
+	}
+
+	/**
+	 * A w:ftr at the root of a header part (CR-089 round 5's class AI: Word for Mac 2011 wrote its footers so).  Word
+	 * reads the part by its relationship, as a header, its content standing as a w:hdr's would (round cr089-p7, i03:
+	 * drawn as the control header, and saved with a w:hdr root): so does docx4j, and a save writes a w:hdr.  Until
+	 * 17.3.8 a ClassCastException at the first use, which lost the document's PDF before the conversion began
+	 * (MainDocumentPart.fontsInUse).
+	 *
+	 * @since 17.3.8
+	 */
+	@Override
+	protected void resolveOtherRoot() throws JAXBException {
+		Object root = jaxbElement;
+		if (!(root instanceof Ftr)) return;
+		Ftr held = (Ftr) root;
+		Hdr own = Context.getWmlObjectFactory().createHdr();
+		own.setIgnorable(held.getIgnorable());
+		List<Object> content = new ArrayList<Object>(held.getContent());
+		held.getContent().clear();
+		own.getContent().addAll(content); // each block's parent the w:hdr
+		log.warn(getPartName() + ": a w:ftr at the root of a header part, read as Word reads it, as a header; a save writes a w:hdr");
+		jaxbElement = own;
 	}
 
 	@Override
