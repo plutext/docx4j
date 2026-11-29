@@ -31,10 +31,11 @@ where it was 256; its document complete. **Round 5 done 2026-11-29** (`CR-089-no
 more on df192eb5b with r107, 12 lost (0.02 %), none a regression; docx4j's 8 in seven classes (J3, M2, S2 and X2 new
 shapes of phase 5's classes; AI, AJ, AK new), Apache FOP's AD and V3, V2's two. **Phase 7 opened** for docx4j's
 seven, not started (Jason: "open a phase 7 for docx4j's seven classes"); AD and V3 to the fork's session.
-**Phase 7 built 2026-11-29** (Jason: "start phase 7"): J3, X2, S2, AI, M2, AJ and AK, the first four's rules from
-Word rounds cr089-p7 and cr089-p7b (§8 U12 to U15); gate b594 0 movers; round 5's 8 docx4j lost complete. Then
-(2026-11-30, Jason's rulings, round cr089-p7c): a `w:sectPr` with no `w:pgSz` or `w:pgMar` is Letter and 1440, as Word
-reads it, whatever docx4j's properties; with no `w:sectPr` at all, the properties, as before (Word: the machine's).
+**Phase 7 done 2026-11-30** (852b18ee6; Jason: "start phase 7", "commit phase 7"): J3, X2, S2, AI, M2, AJ and AK,
+the first four's rules from Word rounds cr089-p7 and cr089-p7b (§8 U12 to U15); gate b594 0 movers; round 5's 8
+docx4j lost complete. Then (2026-11-30, Jason's rulings, round cr089-p7c): a `w:sectPr` with no `w:pgSz` or `w:pgMar`
+is Letter and 1440, as Word reads it, whatever docx4j's properties; with no `w:sectPr` at all, the properties, as
+before (Word: the machine's).
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -320,7 +321,7 @@ what was fixed. Then, by D1, the output's own guard.
   taking that page from the machine (j09, A4), the conversion's stand-in `w:sectPr` carrying them. Tests:
   `AbsentPageSetupTest` (6), `PdfNotLostTest` (a case each in J2 and J3, and a body with no `w:sectPr`); core-tests
   2,862 and export-fo-tests 1,180, none failing. Not gated: none of the gate's 881 documents (Word's re-saves) lacks
-  a `w:sectPr`, `w:pgSz` or `w:pgMar`.
+  a `w:sectPr`, `w:pgSz` or `w:pgMar`. **Committed 2026-11-30** as 852b18ee6 (Jason: "commit phase 7").
 
 ## 5. Decisions (owner: Jason; recommendations)
 
