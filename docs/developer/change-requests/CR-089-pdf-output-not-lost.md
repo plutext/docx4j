@@ -26,7 +26,8 @@ percentage (rounds cr043-d1, cr089-w1), and a cell margin's `w:start` and `w:end
 `HiddenMarkJoin`, fixed the same day: one table context per table, CR-092 §5.1); the fork's classes to its session.
 **Phase 6 done 2026-11-29** (Jason: "start phase 6"): docx4j's AA, AB, AG and AH fixed, AG as Word reads it
 (round cr089-ag1, §8 U11); of round 4's 19 lost and 57 refused documents, those 5 and Z's now complete, the other 70
-as they were (AC, the fork's and V2's).
+as they were (AC, the fork's and V2's). **AC added the same evening** (Jason: "let's fix AC"): the XML depth limit 512,
+where it was 256; its document complete.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -244,6 +245,16 @@ what was fixed. Then, by D1, the output's own guard.
   **Gate passed:** b590 against b589 (both on r106): 0 movers, every event count equal, the four corpora and the 325
   probes identical; core-tests 2,849 and export-fo-tests 1,170, none failing. Round 4's 76 documents run again on it:
   AA's (30 s), AB's, AG's two, AH's and Z's complete under strict, the other 70 as in round 4.
+  **AC, added the same evening** (Jason: "let's fix AC"; findings §6): Word wrote the document itself (its
+  `app.xml`; a weekly menu edited from its template), 140 inline content controls nested in one paragraph, element
+  depth 285, so no probe was needed. `XmlParserLimits`' default is 512, where it was 256, chosen from docx4j's own
+  depths on a 1 MB stack, every stage and route: such content controls pass to depth 606 (the save overflows at
+  806); nested tables, the deepest recursion, overflow at 605 and pass at 515. The document converts under strict in 3.3 s. Gate b592 against
+  b590 (r106): 0 movers, every event count equal, the corpora and the probes identical; core-tests 2,850 and
+  export-fo-tests 1,170, none failing. The fork's r107 was merged into 2.12-docx4j.3 the same evening (Jason:
+  "merge"; gate b591, findings §4), so of round 4's 19 lost, 15 now convert on unreleased branches (docx4j's Z, AA,
+  AB and AC; the fork's 11); V2's three (two truncated PNGs, a TIFF ImageIO can't read) and `cb56cc892d…` (FOP's own
+  glyph positioning) remain.
 
 ## 5. Decisions (owner: Jason; recommendations)
 

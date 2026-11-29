@@ -133,7 +133,26 @@ unchanged) converts the document under strict in 17.5 s.
   strict, both headers' text, and a PDF). The document: complete under strict in 2.9 s, nothing reported.
   `Docx4J.clone` makes the same copy, and had the same overflow.
 - **AC.** Whether Word opens 140 nested content controls (a probe), and whether a main part past the limit should be
-  reported for what it is (CR-075's repairs, the load) rather than lost at the export.
+  reported for what it is (CR-075's repairs, the load) rather than lost at the export. **Fixed** (2026-11-29, Jason:
+  "let's fix AC"): no probe needed, since Word wrote the document (`app.xml`: Microsoft Office Word 16; a
+  restaurant's weekly lunch menu from its template, created 2022-08-21, 19 revisions to 2022-09-16): 984 inline
+  content controls in 15 paragraphs, Word's own (distinct ids, placeholders, building-block references; tagged by the
+  template's fields, `Måndag` 747 times), each weekday's paragraph nested 42 to 60 deep and the week's salads 140 deep
+  (216 controls, each holding a run and the next), element depth 285: by the look of it, the template's fields
+  filled week by week, each week's content control nested in the last (how Word came to nest them is not
+  reproduced). `XmlParserLimits`' default is 512, where it
+  was 256. Measured on HEAD, each depth in a fresh JVM on a 1 MB stack, the limit off (scratch `DepthSweep*`), on
+  every stage and route (load, copy, walk, save, the visitor's FO and PDF, the XSLT route, HTML): inline content
+  controls so nested pass to 300 deep (depth 606), the save overflowing at 400 (806); block ones pass to 500 (depth
+  1,005); tables nested in tables, docx4j's deepest recursion, overflow at 200 (depth 605, the visitor's first FO;
+  JAXB's marshal at 240, depth 725) and pass at 170 (depth 515). So 512 lets the Word document through and stays
+  under every overflow measured. That is on the JVM's default 1 MB stack (64-bit x86); on 512 KB the depths halve
+  (nested tables overflow from 305, inline content controls from 406), so the javadoc, `docx4j.properties` and Getting
+  Started (a new section, "Documents you don't trust", tracked for Jason's review) say to set the limit to about half
+  the stack size in KB under a smaller `-Xss` (Jason: "1, add the scaling note"). The limit also bounds docx4j's own FO and FOP's area tree, which deepen about four
+  elements a nested table: PDF of nested tables stops near 127, where the docx loads to about 169 (at 256: near 62
+  against 83), as before a gap, not a loss of what loaded. Tests: `XmlParserLimitsTest.contentControlsNested140DeepLoad`
+  (140 nested, load, save and reload; unreadable on HEAD) and the default's assertions.
 - **AD, AE, AF's `18c5…`, T2.** For the fork's session, with their FO, the stacks above and Apache FOP's results.
   AD's four that fail on Apache FOP too are upstream defects; AF's `cb56…` likewise.
 - **V2.** A truncated PNG and an unreadable TIFF: docx4j could read the picture with the loader FOP will use before

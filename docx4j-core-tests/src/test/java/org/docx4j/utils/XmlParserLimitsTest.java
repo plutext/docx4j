@@ -45,7 +45,8 @@ import org.junit.Test;
 
 /**
  * docx4j's element-depth limit on its XML parsers (17.3.6): Java 25's jaxp.properties sets
- * jdk.xml.maxElementDepth=100, which a document 32 tables deep exceeds; docx4j's limit is 256.
+ * jdk.xml.maxElementDepth=100, which a document 32 tables deep exceeds; docx4j's limit is 512 (256 until
+ * 17.3.8).
  */
 public class XmlParserLimitsTest {
 
@@ -55,7 +56,7 @@ public class XmlParserLimitsTest {
         System.clearProperty("jdk.xml.maxElementDepth");
     }
 
-    /** 40 tables in tables, element depth 126: past Java 25's 100, within docx4j's 256 */
+    /** 40 tables in tables, element depth 126: past Java 25's 100, within docx4j's 512 */
     @Test
     public void tablesFortyDeepLoadAndSave() throws Exception {
         WordprocessingMLPackage pkg = WordprocessingMLPackage.load(new ByteArrayInputStream(nested(40)));
@@ -66,6 +67,27 @@ public class XmlParserLimitsTest {
         assertTrue(XmlUtils.marshaltoString(again.getMainDocumentPart().getContents()).contains("DEEP_40"));
     }
 
+    /**
+     * CR-089 round 4, class AC: a document Word saved (a weekly menu, edited from its template week by week) whose
+     * paragraph held 140 inline content controls nested one in another, each holding a run and the next, element
+     * depth 285, which 256 refused: its main part unreadable, its PDF lost. It loads, saves and reloads.
+     */
+    @Test
+    public void contentControlsNested140DeepLoad() throws Exception {
+        StringBuilder b = new StringBuilder("<w:p>");
+        for (int i = 0; i < 140; i++) b.append("<w:sdt><w:sdtPr><w:id w:val=\"").append(i + 1)
+                .append("\"/></w:sdtPr><w:sdtContent><w:r><w:t xml:space=\"preserve\">L").append(i).append(" </w:t></w:r>");
+        b.append("<w:r><w:t>DEEP_SDT</w:t></w:r>");
+        for (int i = 0; i < 140; i++) b.append("</w:sdtContent></w:sdt>");
+        b.append("</w:p>");
+        WordprocessingMLPackage pkg = WordprocessingMLPackage.load(new ByteArrayInputStream(docx(b.toString())));
+        assertTrue(XmlUtils.marshaltoString(pkg.getMainDocumentPart().getContents()).contains("DEEP_SDT"));
+        ByteArrayOutputStream saved = new ByteArrayOutputStream();
+        pkg.save(saved);
+        WordprocessingMLPackage again = WordprocessingMLPackage.load(new ByteArrayInputStream(saved.toByteArray()));
+        assertTrue(XmlUtils.marshaltoString(again.getMainDocumentPart().getContents()).contains("DEEP_SDT"));
+    }
+
     /** A part deeper than the limit is unreadable, as CR-065 D1 has it: its content is refused, not emptied. */
     @Test
     public void aPartDeeperThanTheLimitIsUnreadable() throws Exception {
@@ -73,7 +95,7 @@ public class XmlParserLimitsTest {
         assertUnreadable(nested(20));   // depth 66
     }
 
-    /** A hostile depth is refused as unreadable, where docx4j's recursion ran out of stack (about 700) */
+    /** A hostile depth is refused as unreadable, where docx4j's recursion ran out of stack (nested tables: about 605) */
     @Test
     public void aHostileDepthIsUnreadableNotAStackOverflow() throws Exception {
         assertUnreadable(nested(3000)); // depth 9006
@@ -92,11 +114,11 @@ public class XmlParserLimitsTest {
 
     @Test
     public void theLimitAndItsSettings() {
-        assertEquals(Integer.valueOf(256), XmlParserLimits.maxElementDepth());
+        assertEquals(Integer.valueOf(512), XmlParserLimits.maxElementDepth());
         Docx4jProperties.setProperty(XmlParserLimits.MAX_ELEMENT_DEPTH_PROPERTY, "0");
         assertEquals(Integer.valueOf(0), XmlParserLimits.maxElementDepth());   // no limit
         Docx4jProperties.setProperty(XmlParserLimits.MAX_ELEMENT_DEPTH_PROPERTY, "deep");
-        assertEquals(Integer.valueOf(256), XmlParserLimits.maxElementDepth());
+        assertEquals(Integer.valueOf(512), XmlParserLimits.maxElementDepth());
         Docx4jProperties.getProperties().remove(XmlParserLimits.MAX_ELEMENT_DEPTH_PROPERTY);
         System.setProperty("jdk.xml.maxElementDepth", "64");
         assertNull("the JVM's own setting stands", XmlParserLimits.maxElementDepth());
@@ -122,6 +144,12 @@ public class XmlParserLimitsTest {
         for (int i = 0; i < n; i++) b.append("<w:tbl><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:tc>");
         b.append("<w:p><w:r><w:t>DEEP_").append(n).append("</w:t></w:r></w:p>");
         for (int i = 0; i < n; i++) b.append("</w:tc></w:tr></w:tbl><w:p/>");
+        return docx(b.toString());
+    }
+
+    /** A docx whose body is the given content */
+    private static byte[] docx(String body) throws Exception {
+        String b = body;
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         try (ZipOutputStream z = new ZipOutputStream(bos)) {
             put(z, "[Content_Types].xml", "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"

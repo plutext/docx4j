@@ -30,6 +30,7 @@ Changes in Version 17.3.8
 - A cell's own margins given as `w:start` or `w:end` (`w:tcMar`) are kept; they were dropped at load and lost on save. CR-089.
 - An ink part (InkML) holding a value its schema doesn't allow (`value="INF"` where it has a decimal) is a part whose content can't be read, saved unchanged; every read of it threw. CR-089.
 - `RelationshipsPart.getPart` answers null for an internal relationship with no target, or an absolute one (a hyperlink missing `TargetMode="External"`), where it threw. CR-089.
+- docx4j's XML element-depth limit (`docx4j.xml.maxElementDepth`) is 512, where it was 256: a document Word saved with 140 nested content controls (depth 285) was unreadable, and its PDF lost. CR-089.
 - A package whose main part is at its root (`document.xml`, its relationships in `_rels/document.xml.rels`) loads with what its main part relates (styles, numbering, headers, footers, footnotes, pictures); it loaded as the main part alone, silently. CR-089.
 
 ### PDF and HTML output

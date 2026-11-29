@@ -43,10 +43,22 @@ import org.xml.sax.helpers.XMLFilterImpl;
  * <p>Java 25 ships {@code jdk.xml.maxElementDepth=100} in {@code conf/jaxp.properties} (Java 24 and
  * before: no limit). A part nested deeper (32 tables in tables, say, or an FO 25 tables deep) failed to
  * parse: its content was unreadable, and PDF output failed. docx4j's own limit,
- * {@value #DEFAULT_MAX_ELEMENT_DEPTH}, is well above any real document (the deepest of 1,118 in the
- * layout-fidelity corpora is 39) and below the depth at which docx4j's recursive code runs out of stack
- * (about 700 on a 1 MB stack, in JAXB's marshal), so a hostile part is refused as unreadable rather
- * than killing the thread with a StackOverflowError.</p>
+ * {@value #DEFAULT_MAX_ELEMENT_DEPTH}, is above the real documents seen (the deepest of 1,118 in the
+ * layout-fidelity corpora is 39; of CR-089 round 4's 50,000 catalogue documents, one Word saved with 140
+ * inline content controls nested in a paragraph, depth 285) and below the depth at which docx4j's
+ * recursive code runs out of stack, so a hostile part is refused as unreadable rather than killing the
+ * thread with a StackOverflowError. Measured at 17.3.8 on a 1 MB stack, each depth in a fresh JVM, on
+ * every route (the visitor's FO and PDF, the XSLT route, HTML): tables nested in tables overflow at
+ * depth 605 (the visitor's FO; JAXB's marshal at 725) and pass at 515; inline content controls nested
+ * pass at 606 (the marshal overflows at 806); block ones pass at 1,005.
+ * (256 until 17.3.8, which refused the Word document above.)</p>
+ *
+ * <p><b>The stack the limit assumes.</b> 1 MB is the JVM's default thread stack on 64-bit x86
+ * ({@code java -XX:+PrintFlagsFinal -version | grep ThreadStackSize} shows a JVM's). On a smaller
+ * stack the depths docx4j survives fall in proportion: on 512 KB, nested tables overflow from depth
+ * 305 (and pass at 245), nested inline content controls from 406. With {@code -Xss} below 1 MB, set
+ * {@code docx4j.xml.maxElementDepth} to about half the stack size in KB (256 for {@code -Xss512k}),
+ * and lower still where docx4j runs on a thread already deep in its caller's frames.</p>
  *
  * <p>{@code docx4j.xml.maxElementDepth} in docx4j.properties changes it, 0 meaning no limit. Where that
  * is not set and the JVM's own {@code jdk.xml.maxElementDepth} system property is, docx4j leaves the
@@ -62,7 +74,7 @@ public final class XmlParserLimits {
 	/** The docx4j.properties key */
 	public static final String MAX_ELEMENT_DEPTH_PROPERTY = "docx4j.xml.maxElementDepth";
 
-	public static final int DEFAULT_MAX_ELEMENT_DEPTH = 256;
+	public static final int DEFAULT_MAX_ELEMENT_DEPTH = 512;
 
 	/** The JDK parsers' name for the limit, the one Java 8 to 26 all accept, through SAX, StAX and DOM */
 	static final String JDK_MAX_ELEMENT_DEPTH = "http://www.oracle.com/xml/jaxp/properties/maxElementDepth";

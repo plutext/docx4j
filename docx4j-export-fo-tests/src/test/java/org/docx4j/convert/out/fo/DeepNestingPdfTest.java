@@ -34,7 +34,7 @@ import org.junit.Test;
 /**
  * PDF output of tables nested 30 deep (17.3.6). Each table nests its FO about four elements
  * deeper, so this FO is deeper than Java 25's default jdk.xml.maxElementDepth of 100, which
- * failed the layout fixups' parse and then FOP's; docx4j's own limit (XmlParserLimits, 256) holds
+ * failed the layout fixups' parse and then FOP's; docx4j's own limit (XmlParserLimits, 512) holds
  * for both, and for the area tree.
  */
 public class DeepNestingPdfTest {
