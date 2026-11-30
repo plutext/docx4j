@@ -1,5 +1,6 @@
 package org.docx4j.model.fields;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Locale;
@@ -12,6 +13,11 @@ import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+/**
+ * The numeric picture ({@code \#}).  Since 17.3.8 (CR-089 phase 9, AQ2) each {@code #} before the decimal point with no
+ * digit is a space, as Word writes it (round cr089-p9: {@code $#,##0.00} gives {@code $   0.00}; CR-067's merge probe,
+ * M08: {@code $ 150.00}), where these expectations had none; a picture's sections are read ({@link #sections}).
+ */
 public class FormattingSwitchHelperNumericTests {
 	
 	private static Locale defaultLocale = null;
@@ -52,43 +58,43 @@ public class FormattingSwitchHelperNumericTests {
 	@Test
 	public void testNumber33() throws TransformerException, Docx4JException {
 	   SwitchTestData data = new SwitchTestData("\\# $###", "15");
-	   doit("MERGEFIELD", data, "$15");
-	   doit("DOCPROPERTY", data, "$15");
+	   doit("MERGEFIELD", data, "$ 15");
+	   doit("DOCPROPERTY", data, "$ 15");
 	} 
 	 
 	@Test
 	public void testNumber34() throws TransformerException, Docx4JException {
 	   SwitchTestData data = new SwitchTestData("\\# ##.##", "9");
-	   doit("MERGEFIELD", data, "9");
-	   doit("DOCPROPERTY", data, "9");
+	   doit("MERGEFIELD", data, " 9");
+	   doit("DOCPROPERTY", data, " 9");
 	} 
 	 
 	@Test
 	public void testNumber35() throws TransformerException, Docx4JException {
 	   SwitchTestData data = new SwitchTestData("\\# ##.##", "9.006");
-	   doit("MERGEFIELD", data, "9.01");
-	   doit("DOCPROPERTY", data, "9.01");
+	   doit("MERGEFIELD", data, " 9.01");
+	   doit("DOCPROPERTY", data, " 9.01");
 	} 
 	 
 	@Test
 	public void testNumber36() throws TransformerException, Docx4JException {
 	   SwitchTestData data = new SwitchTestData("\\# ##.##0000", "9.006");
-	   doit("MERGEFIELD", data, "9.006");
-	   doit("DOCPROPERTY", data, "9.006");
+	   doit("MERGEFIELD", data, " 9.006");
+	   doit("DOCPROPERTY", data, " 9.006");
 	} 
 	 
 	@Test
 	public void testNumber37() throws TransformerException, Docx4JException {
 	   SwitchTestData data = new SwitchTestData("\\# ##.##00#0", "9.006");
-	   doit("MERGEFIELD", data, "9.006");
-	   doit("DOCPROPERTY", data, "9.006");
+	   doit("MERGEFIELD", data, " 9.006");
+	   doit("DOCPROPERTY", data, " 9.006");
 	} 
 	 
 	@Test
 	public void testNumber38() throws TransformerException, Docx4JException {
 	   SwitchTestData data = new SwitchTestData("\\# ####.0000", "123.456");
-	   doit("MERGEFIELD", data, "123.4560");
-	   doit("DOCPROPERTY", data, "123.4560");
+	   doit("MERGEFIELD", data, " 123.4560");
+	   doit("DOCPROPERTY", data, " 123.4560");
 	} 
 	 
 	@Test
@@ -166,8 +172,8 @@ public class FormattingSwitchHelperNumericTests {
 	@Test
 	public void testNumber57() throws TransformerException, Docx4JException {
 	   SwitchTestData data = new SwitchTestData("\\# $###.00", "95.4");
-	   doit("MERGEFIELD", data, "$95.40");
-	   doit("DOCPROPERTY", data, "$95.40");
+	   doit("MERGEFIELD", data, "$ 95.40");
+	   doit("DOCPROPERTY", data, "$ 95.40");
 	} 
 	 
 	 
@@ -217,22 +223,22 @@ public class FormattingSwitchHelperNumericTests {
 	@Test
 	public void testNumber68() throws TransformerException, Docx4JException {
 	   SwitchTestData data = new SwitchTestData("\\# \"$##0.00 'is the sales tax'\"", "3.89");
-	   doit("MERGEFIELD", data, "$3.89 is the sales tax");
-	   doit("DOCPROPERTY", data, "$3.89 is the sales tax");
+	   doit("MERGEFIELD", data, "$  3.89 is the sales tax");
+	   doit("DOCPROPERTY", data, "$  3.89 is the sales tax");
 	} 
 	 
 	@Test
 	public void testNumber69() throws TransformerException, Docx4JException {
 	   SwitchTestData data = new SwitchTestData("\\# \"$##0.00 'is the ##.00 goodness'\"", "3.89");
-	   doit("MERGEFIELD", data, "$3.89 is the ##.00 goodness");
-	   doit("DOCPROPERTY", data, "$3.89 is the ##.00 goodness");
+	   doit("MERGEFIELD", data, "$  3.89 is the ##.00 goodness");
+	   doit("DOCPROPERTY", data, "$  3.89 is the ##.00 goodness");
 	} 
 	 
 	@Test
 	public void testNumber70() throws TransformerException, Docx4JException {
 	   SwitchTestData data = new SwitchTestData("\\# \"$##0.00 is the '##.00' goodness\"", "3.89");
-	   doit("MERGEFIELD", data, "$3.89 is the ##.00 goodness");
-	   doit("DOCPROPERTY", data, "$3.89 is the ##.00 goodness");
+	   doit("MERGEFIELD", data, "$  3.89 is the ##.00 goodness");
+	   doit("DOCPROPERTY", data, "$  3.89 is the ##.00 goodness");
 	} 
 	 
 	 
@@ -714,13 +720,61 @@ public class FormattingSwitchHelperNumericTests {
 	 
 	
 	
+	/** AQ (CR-089 round 6; Word round cr089-p9, q00 to q03, the fields updated on open; CR-089's U18): a picture's
+	 *  sections, positive;negative[;zero].  The negative section formats the magnitude, its own literals showing the
+	 *  sign; zero takes the positive section where there is no third; an empty third section, or '', is empty text.
+	 *  docx4j read no sections before 17.3.8 and refused each at the negative's '('. */
+	@Test
+	public void sections() throws Docx4JException, TransformerException {
+		String[][] cases = {
+				// q00
+				{"$#,##0.00;($#,##0.00)", "1234.5", "$1,234.50"},
+				{"$#,##0.00;($#,##0.00)", "-1234.5", "($1,234.50)"},
+				{"$#,##0.00;($#,##0.00)", "0", "$   0.00"},
+				// q01
+				{"$#,##0.00;($#,##0.00);''", "1234.5", "$1,234.50"},
+				{"$#,##0.00;($#,##0.00);''", "-1234.5", "($1,234.50)"},
+				{"$#,##0.00;($#,##0.00);''", "0", ""},
+				// q02: five sections, the third empty
+				{"$#,##0.00;($#,##0.00);;;''", "1234.5", "$1,234.50"},
+				{"$#,##0.00;($#,##0.00);;;''", "-1234.5", "($1,234.50)"},
+				{"$#,##0.00;($#,##0.00);;;''", "0", ""},
+				// a ; in a literal is no section
+				{"0.0' a;b'", "2", "2.0 a;b"},
+		};
+		for (String[] c : cases) {
+			doit("MERGEFIELD", new SwitchTestData("\\# \"" + c[0] + "\"", c[1]), c[2]);
+		}
+	}
+
+	/** AQ2 (Word round cr089-p9, q03): with no sections, the sign before the first digit, each 0 before the point a
+	 *  digit, each # with no digit a space, the comma dropped with the spaces.  docx4j gave -$1,234.50 and $.00 (it made
+	 *  every place before the point the first one's kind). */
+	@Test
+	public void signAndZeroWithNoSections() throws Docx4JException, TransformerException {
+		String[][] cases = {
+				{"$#,##0.00", "1234.5", "$1,234.50"},
+				{"$#,##0.00", "-1234.5", "$-1,234.50"},
+				{"$#,##0.00", "0", "$   0.00"},
+				// CR-067's merge probe, M08
+				{"$#,##0.00", "150", "$ 150.00"},
+				{"#,##0", "1234567", "1,234,567"},
+				{"0,000", "5", "0,005"},
+				// a comma before the places: grouping, which DecimalFormat read as groups of one (1,2,3,4.50)
+				{",0.00", "1234.5", "1,234.50"},
+		};
+		for (String[] c : cases) {
+			doit("MERGEFIELD", new SwitchTestData("\\# \"" + c[0] + "\"", c[1]), c[2]);
+		}
+	}
+
 	// ---------------------------------------------------------------------------------------
 	
 	private void doit(String fieldname, SwitchTestData triple, String expectedResult)  throws TransformerException, Docx4JException {
 		
 		String instr = fieldname + " foo " + triple.format;
 		String result = getFormat(instr, triple.val);
-		assertTrue(result.equals(expectedResult));
+		assertEquals(triple.toString(), expectedResult, result);
 	}
 	
 	private String getFormat(String instr, String val) throws TransformerException, Docx4JException {

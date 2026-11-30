@@ -117,3 +117,7 @@ now. include the number formatter's second defect (the sign and zero) in phase 9
 - **AR.** A `w:t` of `xsi:nil` read as an empty text (at load, or skipped in the walk as other nulls are). **Measured
   on round cr089-p9** (CR §8 U19): Word reads it as `<w:t/>`, silently, the save and PDF the control's. Apache POI is
   the suspected producer: on Jason's principle (phase 8) the report names it, and a fix waits for his word.
+
+**Phase 9 built** (2026-11-30, the CR's §11; not committed): under strict, each alone, AM's 57d2828d4d, AN's 817b0ed8cc,
+AO's 9090fb3884, AP's a326fce96a, AR's 07f54a70ea and AQ's 4dfc67f60d complete, nothing left out; V2's 230b0b4332
+lost, as set aside. AO's document: FO 160 MB to 13.9 MB, its longest path 120 MB to 7.1 MB.

@@ -57,7 +57,8 @@ public class MergeFieldEvaluatorsTest {
 		assertEquals("nothing around an empty value", "", FieldEvaluators.evaluate(" MERGEFIELD Middle \\b \"(\" \\f \")\" ", ctx));
 		assertEquals("", FieldEvaluators.evaluate(" MERGEFIELD Nope ", ctx));
 		assertEquals("case does not matter", "Ann", FieldEvaluators.evaluate(" MERGEFIELD name ", ctx));
-		assertEquals("$150.00", FieldEvaluators.evaluate(" MERGEFIELD Amount \\# \"$#,##0.00\" ", ctx));
+		// a space for the # with no digit, as Word writes it (CR-067's merge probe, M08; CR-089 AQ2)
+		assertEquals("$ 150.00", FieldEvaluators.evaluate(" MERGEFIELD Amount \\# \"$#,##0.00\" ", ctx));
 		assertEquals("3", FieldEvaluators.evaluate(" MERGEREC ", ctx));
 		assertEquals("2", FieldEvaluators.evaluate(" MERGESEQ ", ctx));
 		assertEquals("big", FieldEvaluators.evaluate(" IF 150 >= 100 big small ", ctx));

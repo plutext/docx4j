@@ -262,10 +262,29 @@ public abstract class FOPictWriterAbstract extends AbstractPictWriter {
 		Element text = FOTextBoxes.turnedText(doc, container, FOTextBoxes.pts(props.get("width"), 0),
 				FOTextBoxes.pts(props.get("height"), 0), insets);
 		FOShapes.addVmlTextBoxShape(context, doc, container, resolved, props);
-		if (modelContent!=null) {
+		if (modelContent!=null && !holdsNoLine(props, insets, textBox.getStyle())) {
 			XmlUtils.treeCopy(modelContent.getChildNodes(), text);
 		}
 		return container;
+	}
+
+	/**
+	 * Whether the VML box is too low for a line, its stored height holding (no mso-fit-shape-to-text) and its lines
+	 * running across it (no layout-flow): drawn, its text not, as Word draws it (CR-089 phase 9, AP;
+	 * {@link FOTextBoxes#holdsNoLine}).  @since 17.3.8
+	 */
+	static boolean holdsNoLine(Map<String, String> props, double[] insets, String textboxStyle) {
+		if (props.get("height")==null || props.get("layout-flow")!=null) return false;
+		if (textboxStyle!=null) {
+			Map<String, String> tb = FOTextBoxes.parseStyle(textboxStyle);
+			if ("t".equals(tb.get("mso-fit-shape-to-text")) || "true".equals(tb.get("mso-fit-shape-to-text"))
+					|| tb.get("layout-flow")!=null || tb.get("mso-layout-flow-alt")!=null) {
+				return false;
+			}
+		}
+		if (!FOTextBoxes.holdsNoLine(FOTextBoxes.pts(props.get("height"), 0), insets)) return false;
+		if (log.isDebugEnabled()) log.debug("A VML text box too low for a line: drawn without its text, as Word draws it");
+		return true;
 	}
 
 	abstract public Node handleVTextBoxNoWrap(AbstractWmlConversionContext context,

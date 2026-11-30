@@ -2093,6 +2093,12 @@ public final class ShapeRenderer {
 		 * under 2pt, and an {@code open} head ({@code arrow}) as Word draws VML's
 		 */
 		boolean vml;
+		/**
+		 * The flatness its compound and inside bands are worked out at, in points; 0: on the path's curves.  A text
+		 * outline's (CR-089 phase 9, AO): Area arithmetic on the round-join strokes of a run's glyph curves split them
+		 * into fragments of 0.0005 pt, a 120 MB path out of heap; on line segments it can't.
+		 */
+		double flatness;
 
 		/** This line with another join */
 		Line withJoin(int j) {
@@ -2109,6 +2115,7 @@ public final class ShapeRenderer {
 			l.head = head;
 			l.tail = tail;
 			l.vml = vml;
+			l.flatness = flatness;
 			return l;
 		}
 
@@ -2195,8 +2202,14 @@ public final class ShapeRenderer {
 				// a VML line's bands: at its join (vs14-35 to -46: a rectangle's square), and two under 2pt, whatever the
 				// style (vs14-38, -41, -44 at 1pt: three equal parts; at 3 and 6pt DrawingML's own)
 				if (vml && compound && w < 2) c = "dbl";
-				Area band = outside ? band(shape, w, false, cmpd, false, true, join)
+				Shape band = flatness > 0 ? (outside ? textBands(shape, w, false, cmpd, false, true, join, flatness)
+						: textBands(shape, w, open, c, inside, false, vml ? join : BasicStroke.JOIN_ROUND, flatness))
+						: outside ? band(shape, w, false, cmpd, false, true, join)
 						: vml ? band(shape, w, open, c, inside, false, join) : band(shape, w, open, c, inside);
+				if (band == null) {
+					// over the limit: left out, the caller reports the outline not drawn (CR-089 phase 9, AO)
+					return null;
+				}
 				Drawing.Area a = new Drawing.Area(band, colour, null, 0, "shape.line");
 				if (gradient != null) a.setGradient(gradient);
 				else if (pattern != null) a.setPattern(pattern);
@@ -2336,8 +2349,114 @@ public final class ShapeRenderer {
 		holder.setLn(ln);
 		Line line = line(holder, null, theme, null);
 		if (line == null) return null;
+		// a compound or inside line's bands on line segments (CR-089 phase 9, AO)
+		line.flatness = TEXT_OUTLINE_FLATNESS;
 		Path2D.Double p = outline instanceof Path2D.Double ? (Path2D.Double) outline : new Path2D.Double(outline);
 		return line.paint(d, p, new AffineTransform(), false, false);
+	}
+
+	/**
+	 * The flatness a text outline's compound and inside bands are worked out at, in points: a fiftieth of a point,
+	 * under a pixel at 1200 dpi (CR-089 phase 9, AO).  @since 17.3.8
+	 */
+	static final double TEXT_OUTLINE_FLATNESS = 0.02;
+
+	/**
+	 * The most segments a text outline's bands are written with: over it, the outline is left out and reported
+	 * ({@code render.wordart.outline}), rather than written as a path FOP's PDF writer runs out of heap on (CR-089
+	 * phase 9, AO: round 6's 9090fb3884 had one path of 120 MB).  About 16 MB of SVG path data.  @since 17.3.8
+	 */
+	static final int MAX_TEXT_OUTLINE_SEGMENTS = 1000000;
+
+	/**
+	 * A text outline's compound or inside bands, as {@link #band} gives them, worked out a group of glyphs at a time and
+	 * on line segments (CR-089 phase 9, AO): the outline's contours whose boxes, grown by the line's width, meet are a
+	 * group, and no band of one group can reach another's, so the bands are the whole outline's.  Until 17.3.8 they were
+	 * worked out on the whole run at once, its curves split into fragments of 0.0005 pt (round 6's 9090fb3884: a path
+	 * of 120 MB, out of heap).  Null where they would pass {@link #MAX_TEXT_OUTLINE_SEGMENTS}.
+	 */
+	static Shape textBands(Shape outline, double w, boolean open, String cmpd, boolean inside, boolean outside, int join, double flatness) {
+		Path2D.Double all = new Path2D.Double(Path2D.WIND_NON_ZERO);
+		int segments = 0;
+		for (Shape group : contourGroups(outline, w)) {
+			Area band = band(group, w, open, cmpd, inside, outside, join, flatness);
+			segments += segments(band, MAX_TEXT_OUTLINE_SEGMENTS - segments);
+			if (segments > MAX_TEXT_OUTLINE_SEGMENTS) return null;
+			all.append(band, false);
+		}
+		return all;
+	}
+
+	/**
+	 * The shape's contours in groups, those whose bounds grown by {@code reach} on every side meet (directly or through
+	 * others) together, each group a path of the shape's winding rule, its contours in the shape's order
+	 */
+	static List<Shape> contourGroups(Shape s, double reach) {
+		List<Path2D.Double> contours = new ArrayList<Path2D.Double>();
+		int rule = s.getPathIterator(null).getWindingRule();
+		Path2D.Double cur = null;
+		double[] c = new double[6];
+		for (PathIterator it = s.getPathIterator(null); !it.isDone(); it.next()) {
+			int type = it.currentSegment(c);
+			if (type == PathIterator.SEG_MOVETO || cur == null) {
+				cur = new Path2D.Double(rule);
+				contours.add(cur);
+				if (type != PathIterator.SEG_MOVETO) cur.moveTo(0, 0);
+			}
+			switch (type) {
+				case PathIterator.SEG_MOVETO: cur.moveTo(c[0], c[1]); break;
+				case PathIterator.SEG_LINETO: cur.lineTo(c[0], c[1]); break;
+				case PathIterator.SEG_QUADTO: cur.quadTo(c[0], c[1], c[2], c[3]); break;
+				case PathIterator.SEG_CUBICTO: cur.curveTo(c[0], c[1], c[2], c[3], c[4], c[5]); break;
+				default: cur.closePath(); break;
+			}
+		}
+		int n = contours.size();
+		final Rectangle2D[] box = new Rectangle2D[n];
+		for (int i = 0; i < n; i++) {
+			Rectangle2D b = contours.get(i).getBounds2D();
+			box[i] = new Rectangle2D.Double(b.getX() - reach, b.getY() - reach, b.getWidth() + 2 * reach, b.getHeight() + 2 * reach);
+		}
+		// union-find over the boxes, swept by their left edges
+		final int[] parent = new int[n];
+		for (int i = 0; i < n; i++) parent[i] = i;
+		Integer[] order = new Integer[n];
+		for (int i = 0; i < n; i++) order[i] = i;
+		java.util.Arrays.sort(order, (a, b) -> Double.compare(box[a].getMinX(), box[b].getMinX()));
+		List<Integer> active = new ArrayList<Integer>();
+		for (int k = 0; k < n; k++) {
+			int i = order[k];
+			for (java.util.Iterator<Integer> it = active.iterator(); it.hasNext();) {
+				int j = it.next();
+				if (box[j].getMaxX() < box[i].getMinX()) { it.remove(); continue; }
+				if (box[j].getMaxY() >= box[i].getMinY() && box[i].getMaxY() >= box[j].getMinY()) {
+					int ri = root(parent, i), rj = root(parent, j);
+					if (ri != rj) parent[Math.max(ri, rj)] = Math.min(ri, rj);
+				}
+			}
+			active.add(i);
+		}
+		java.util.Map<Integer, Path2D.Double> groups = new java.util.LinkedHashMap<Integer, Path2D.Double>();
+		for (int i = 0; i < n; i++) {
+			Path2D.Double g = groups.computeIfAbsent(root(parent, i), r -> new Path2D.Double(rule));
+			g.append(contours.get(i), false);
+		}
+		return new ArrayList<Shape>(groups.values());
+	}
+
+	private static int root(int[] parent, int i) {
+		while (parent[i] != i) {
+			parent[i] = parent[parent[i]];
+			i = parent[i];
+		}
+		return i;
+	}
+
+	/** The shape's path segments, counted up to just past {@code limit} */
+	static int segments(Shape s, int limit) {
+		int n = 0;
+		for (PathIterator it = s.getPathIterator(null); !it.isDone() && n <= limit; it.next()) n++;
+		return n;
 	}
 
 	// ------------------------------------------------------------------ compound and inside lines
@@ -2357,6 +2476,15 @@ public final class ShapeRenderer {
 	 * corners at the join given (a shape's are round, CR-080 phase 0; a picture's mitred line has square ones)
 	 */
 	static Area band(Shape shape, double w, boolean open, String cmpd, boolean inside, boolean outside, int join) {
+		return band(shape, w, open, cmpd, inside, outside, join, 0);
+	}
+
+	/**
+	 * As {@link #band(Shape, double, boolean, String, boolean, boolean, int)}, worked out on the path and its strokes
+	 * flattened to line segments where {@code flatness} (pt) is more than 0: a text outline's (CR-089 phase 9, AO).
+	 */
+	static Area band(Shape shape, double w, boolean open, String cmpd, boolean inside, boolean outside, int join, double flatness) {
+		if (flatness > 0) shape = flat(shape, flatness);
 		double[][] bands;
 		switch (cmpd) {
 			case "dbl": bands = new double[][] { { 0.5, 1.0 / 6 }, { -1.0 / 6, -0.5 } }; break;
@@ -2377,43 +2505,61 @@ public final class ShapeRenderer {
 		Area out = new Area();
 		for (double[] b : bands) {
 			double outer = b[0] * w, inner = b[1] * w;
-			out.add(open ? openBand(shape, Math.max(Math.abs(outer), Math.abs(inner)), Math.min(Math.abs(outer), Math.abs(inner)), outer * inner < 0, join)
-					: closedBand(shape, interior, outer, inner, join));
+			out.add(open ? openBand(shape, Math.max(Math.abs(outer), Math.abs(inner)), Math.min(Math.abs(outer), Math.abs(inner)), outer * inner < 0, join, flatness)
+					: closedBand(shape, interior, outer, inner, join, flatness));
 		}
 		return out;
 	}
 
 	/** The points at signed distance between inner and outer (outward positive) from a closed path */
-	private static Area closedBand(Shape shape, Area interior, double outer, double inner, int join) {
+	private static Area closedBand(Shape shape, Area interior, double outer, double inner, int join, double flatness) {
 		Area band = new Area();
 		if (outer > 0) {
-			Area ring = within(shape, outer, join);
-			if (inner > 0) ring.subtract(within(shape, inner, join));
+			Area ring = within(shape, outer, join, flatness);
+			if (inner > 0) ring.subtract(within(shape, inner, join, flatness));
 			ring.subtract(interior);
 			band.add(ring);
 		}
 		if (inner < 0) {
-			Area ring = within(shape, -inner, join);
-			if (outer < 0) ring.subtract(within(shape, -outer, join));
+			Area ring = within(shape, -inner, join, flatness);
+			if (outer < 0) ring.subtract(within(shape, -outer, join, flatness));
 			ring.intersect(interior);
 			band.add(ring);
 		}
 		return band;
 	}
 
-	private static Area openBand(Shape shape, double far, double near, boolean across, int join) {
-		Area ring = within(shape, far, join);
-		if (!across && near > 0) ring.subtract(within(shape, near, join));
+	private static Area openBand(Shape shape, double far, double near, boolean across, int join, double flatness) {
+		Area ring = within(shape, far, join, flatness);
+		if (!across && near > 0) ring.subtract(within(shape, near, join, flatness));
 		return ring;
 	}
 
 	/**
 	 * The points within d of the path: a stroke of width 2d at the join (round for a shape's, as Word's bands' outer
-	 * corners are round; mitred, at Word's limit of 10, for a picture's mitred line)
+	 * corners are round; mitred, at Word's limit of 10, for a picture's mitred line); flattened to line segments where
+	 * {@code flatness} is more than 0
 	 */
-	private static Area within(Shape shape, double d, int join) {
+	private static Area within(Shape shape, double d, int join, double flatness) {
 		if (d <= 0) return new Area();
-		return new Area(new BasicStroke((float) (2 * d), BasicStroke.CAP_BUTT, join, 10f).createStrokedShape(shape));
+		Shape stroked = new BasicStroke((float) (2 * d), BasicStroke.CAP_BUTT, join, 10f).createStrokedShape(shape);
+		return new Area(flatness > 0 ? flat(stroked, flatness) : stroked);
+	}
+
+	/** The shape as line segments, within {@code flatness} (pt) of its curves, its winding rule kept */
+	static Path2D.Double flat(Shape s, double flatness) {
+		PathIterator it = new FlatteningPathIterator(s.getPathIterator(null), flatness, 16);
+		Path2D.Double p = new Path2D.Double(it.getWindingRule());
+		double[] c = new double[6];
+		for (; !it.isDone(); it.next()) {
+			switch (it.currentSegment(c)) {
+				case PathIterator.SEG_MOVETO: p.moveTo(c[0], c[1]); break;
+				case PathIterator.SEG_LINETO: p.lineTo(c[0], c[1]); break;
+				case PathIterator.SEG_CLOSE: p.closePath(); break;
+				default: break;
+			}
+		}
+		return p;
 	}
 
 	// ------------------------------------------------------------------ arrowheads

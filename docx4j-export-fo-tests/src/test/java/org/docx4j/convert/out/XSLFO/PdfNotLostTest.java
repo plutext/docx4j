@@ -838,6 +838,132 @@ public class PdfNotLostTest {
 		}
 	}
 
+	/** AM (CR-089 round 6): a body holding a w:sectPr and no block.  docx4j refused it ("MainDocumentPart empty", since
+	 *  2013), before the conversion.  Word draws one page of the section's size and margins, its header drawn, as with
+	 *  one empty paragraph, which its save adds (round cr089-p9, m00 to m03); so does docx4j now, the paragraph in the
+	 *  working copy only.  An empty w:body, no w:sectPr either, is a page of the properties' size. */
+	@Test
+	public void amABodyWithNoParagraph() throws Exception {
+		WordprocessingMLPackage p = withSectPr("<w:pgSz w:w=\"10080\" w:h=\"7200\"/>",
+				"<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/>");
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		mdp.getContent().clear();
+		org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart hp = new org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart(
+				new org.docx4j.openpackaging.parts.PartName("/word/header1.xml"));
+		org.docx4j.wml.Hdr hdr = org.docx4j.jaxb.Context.getWmlObjectFactory().createHdr();
+		hdr.getContent().add(mdp.createParagraphOfText("HEADERLINE"));
+		hp.setJaxbElement(hdr);
+		Relationship rel = mdp.addTargetPart(hp);
+		org.docx4j.wml.HeaderReference ref = org.docx4j.jaxb.Context.getWmlObjectFactory().createHeaderReference();
+		ref.setId(rel.getId());
+		ref.setType(org.docx4j.wml.HdrFtrRef.DEFAULT);
+		mdp.getJaxbElement().getBody().getSectPr().getEGHdrFtrReferences().add(ref);
+		WordprocessingMLPackage loaded = WordprocessingMLPackage.load(new ByteArrayInputStream(save(p)));
+		assertEquals(0, loaded.getMainDocumentPart().getContent().size());
+
+		Document fo = strictFo(loaded);
+		assertEquals(1, fo.getElementsByTagNameNS(FO, "page-sequence").getLength());
+		Element master = (Element) fo.getElementsByTagNameNS(FO, "simple-page-master").item(0);
+		Element control = (Element) strictFo(withSectPr("<w:pgSz w:w=\"10080\" w:h=\"7200\"/>", "<w:pgMar w:top=\"1440\" "
+				+ "w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/>"))
+				.getElementsByTagNameNS(FO, "simple-page-master").item(0);
+		for (String attr : new String[] {"page-width", "page-height", "margin-left", "margin-top"}) {
+			assertEquals(attr, control.getAttribute(attr), master.getAttribute(attr));
+		}
+		Element flow = (Element) fo.getElementsByTagNameNS(FO, "flow").item(0);
+		assertTrue("a block in the flow", flow.getElementsByTagNameNS(FO, "block").getLength() > 0);
+		assertTrue(text(fo), text(fo).contains("HEADERLINE"));
+		assertEquals("the document as it was", 0, loaded.getMainDocumentPart().getContent().size());
+		assertPdf(loaded);
+		assertEquals("the document as it was", 0, loaded.getMainDocumentPart().getContent().size());
+
+		WordprocessingMLPackage empty = WordprocessingMLPackage.createPackage();
+		empty.getMainDocumentPart().getContent().clear();
+		empty.getMainDocumentPart().getJaxbElement().getBody().setSectPr(null);
+		assertEquals(1, strictFo(empty).getElementsByTagNameNS(FO, "page-sequence").getLength());
+		assertPdf(empty);
+		assertEquals("the document as it was", 0, empty.getMainDocumentPart().getContent().size());
+	}
+
+	/** AP (CR-089 round 6): a text box too low for a line (the document's: wps 62492 by 96947 EMU, 4.9 by 7.65 pt, Word's
+	 *  insets, a:noAutofit, vertOverflow="overflow", 530,000 characters; FOP timed out setting them a character or two a
+	 *  line).  Word draws the box and none of its text (round cr089-p9, p01 to p03); so does docx4j now, on both FO
+	 *  routes, for a DrawingML and a VML box.  A box narrower than its insets but high enough keeps its text (corpus
+	 *  document 4083's check marks: 3.55 by 29.6 pt), as do a bigger box and one that grows with its text. */
+	@Test
+	public void apATextBoxTooLowForALine() throws Exception {
+		String tiny = wpsBox(62492, 96947, "<a:noAutofit/>", "TINYBOX text");
+		String grows = wpsBox(62492, 96947, "<a:spAutoFit/>", "GROWING text");
+		String control = wpsBox(1270000, 508000, "<a:noAutofit/>", "CONTROLBOX text");
+		String vmlTiny = vmlBox("width:4.9pt;height:7.65pt", "VMLTINY text");
+		String vmlMark = vmlBox("width:3.55pt;height:29.6pt", "X");
+		WordprocessingMLPackage p = textBox("<w:p><w:r>" + tiny + "</w:r><w:r>" + grows + "</w:r><w:r>" + control
+				+ "</w:r><w:r>" + vmlTiny + "</w:r><w:r>" + vmlMark + "</w:r></w:p>");
+		for (int flags : new int[] {Docx4J.FLAG_EXPORT_PREFER_NONXSL, Docx4J.FLAG_EXPORT_PREFER_XSL}) {
+			FOSettings settings = Docx4J.createFOSettings();
+			settings.setOpcPackage(p);
+			settings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			Docx4J.toFO(settings, out, flags);
+			String fo = new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+			String route = flags == Docx4J.FLAG_EXPORT_PREFER_XSL ? "XSLT " : "visitor ";
+			assertFalse(route + "the tiny box's text", fo.contains("TINYBOX"));
+			assertFalse(route + "the tiny VML box's text", fo.contains("VMLTINY"));
+			assertTrue(route + "a box that grows", fo.contains("GROWING"));
+			assertTrue(route + "the control", fo.contains("CONTROLBOX"));
+			assertTrue(route + "the narrow, high box", fo.contains(">X<"));
+			assertTrue(route + "the paragraph after", fo.contains("AFTER the box."));
+		}
+		assertPdf(p);
+	}
+
+	/** AR (CR-089 round 6) and its neighbours (round cr089-nil1, the CR's U19 and U20): xsi:nil, which Word ignores on every
+	 *  element.  Apache POI's {@code <w:t xsi:nil="true"/>} was a text of null the walk's guard left out with its
+	 *  paragraph; a nil w:tbl or style lost the whole PDF.  Now each is read as without the mark (XsiNil), the
+	 *  conversion complete under strict. */
+	@Test
+	public void arXsiNilAsWordReadsIt() throws Exception {
+		String xsi = " xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:nil=\"true\"";
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		mdp.getContent().add(el("<w:p><w:r><w:t xml:space=\"preserve\">BEFORE </w:t></w:r><w:r><w:t>EMPTYNIL</w:t></w:r>"
+				+ "<w:r><w:t xml:space=\"preserve\"> AFTER</w:t></w:r></w:p>"));
+		mdp.getContent().add(el("<w:tbl><w:tblPr><w:tblW w:w=\"3000\" w:type=\"dxa\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid>"
+				+ "<w:tr><w:tc><w:tcPr><w:tcW w:w=\"3000\" w:type=\"dxa\"/></w:tcPr><w:p><w:r><w:t>TABLETEXT</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"));
+		mdp.getContent().add(el("<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t>STYLEDTEXT</w:t></w:r></w:p>"));
+		mdp.getStyleDefinitionsPart().getStyleById("Heading1"); // the style in the part
+		byte[] docx = save(p);
+		docx = replaceInEntry(docx, "word/document.xml", "<w:t>EMPTYNIL</w:t>", "<w:t" + xsi + "/>");
+		docx = replaceInEntry(docx, "word/document.xml", "<w:tbl>", "<w:tbl" + xsi + ">");
+		docx = replaceInEntry(docx, "word/styles.xml", "w:styleId=\"Heading1\"", "w:styleId=\"Heading1\"" + xsi);
+		WordprocessingMLPackage loaded = WordprocessingMLPackage.load(new ByteArrayInputStream(docx));
+		String text = text(strictFo(loaded));
+		for (String t : new String[] {"BEFORE", "AFTER", "TABLETEXT", "STYLEDTEXT"}) assertTrue(t + " in " + text, text.contains(t));
+		assertPdf(loaded);
+	}
+
+	private static String wpsBox(long cx, long cy, String autofit, String text) {
+		return "<w:drawing><wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" relativeHeight=\"1\" "
+				+ "behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/>"
+				+ "<wp:positionH relativeFrom=\"column\"><wp:posOffset>0</wp:posOffset></wp:positionH>"
+				+ "<wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>0</wp:posOffset></wp:positionV>"
+				+ "<wp:extent cx=\"" + cx + "\" cy=\"" + cy + "\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>"
+				+ "<wp:wrapSquare wrapText=\"bothSides\"/><wp:docPr id=\"" + (cx + cy) + "\" name=\"Text Box\"/><wp:cNvGraphicFramePr/>"
+				+ "<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\">"
+				+ "<wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"" + cx + "\" cy=\"" + cy + "\"/>"
+				+ "</a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></wps:spPr>"
+				+ "<wps:txbx><w:txbxContent><w:p><w:r><w:t>" + text + "</w:t></w:r></w:p></w:txbxContent></wps:txbx>"
+				+ "<wps:bodyPr rot=\"0\" vertOverflow=\"overflow\" horzOverflow=\"overflow\" vert=\"horz\" wrap=\"square\" lIns=\"91440\" "
+				+ "tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" anchor=\"t\">" + autofit + "</wps:bodyPr></wps:wsp>"
+				+ "</a:graphicData></a:graphic></wp:anchor></w:drawing>";
+	}
+
+	private static String vmlBox(String size, String text) {
+		return "<w:pict><v:shape id=\"_x0000_s" + Math.abs(size.hashCode()) + "\" type=\"#_x0000_t202\" "
+				+ "style=\"position:absolute;margin-left:0;margin-top:0;" + size + ";z-index:1\">"
+				+ "<v:textbox><w:txbxContent><w:p><w:r><w:t>" + text + "</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict>";
+	}
+
 	/** CR-089 phase 8 (Jason, 2026-11-30: "Better for an error to finger the producer (eg "suspected cause
 	 *  PHPWord")"): strict's refusal ends naming the document's producer from its docProps/app.xml, a suspected cause
 	 *  where it isn't Microsoft Office, and the report holds it.  The element is round 5's AL shape, PHPWord's: a VML

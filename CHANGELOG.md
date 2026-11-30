@@ -33,6 +33,11 @@ Changes in Version 17.3.8
 - A footer part whose root is `w:hdr` (Word for Mac 2011 wrote footers so), or a header part whose root is `w:ftr`, is read as its relationship says, as Word reads it, and saved with its own root; the first use of its content threw. CR-089.
 - docx4j's XML element-depth limit (`docx4j.xml.maxElementDepth`) is 512, where it was 256: a document Word saved with 140 nested content controls (depth 285) was unreadable, and its PDF lost. CR-089.
 - A package whose main part is at its root (`document.xml`, its relationships in `_rels/document.xml.rels`) loads with what its main part relates (styles, numbering, headers, footers, footnotes, pictures); it loaded as the main part alone, silently. CR-089.
+- `xsi:nil` is ignored on every element, as Word ignores it: a `w:t`, table, cell, comment or style marked nil keeps its content, and Apache POI's `<w:t xsi:nil="true"/>` is an empty text. docx4j honoured the mark, so that content was lost at load (and a nil table or style lost the whole PDF), and a save wrote `<w:t xsi:nil="true"/>`. CR-089.
+
+### Fields
+- A numeric picture's sections are read (`\# "$#,##0.00;($#,##0.00);''"`: positive, negative on the magnitude, zero), as Word reads them; such a field was refused. CR-089.
+- **Behaviour change:** in a numeric picture each `#` before the decimal point with no digit is a space, the grouping comma dropped with it, and a negative number's sign comes before its first digit, as Word writes them: `$#,##0.00` gives `$ 150.00`, `$   0.00` and `$-1,234.50`, where docx4j gave `$150.00`, `$.00` and `-$1,234.50`. Mail merge output changes with it. A grouping comma before the digits (`,0.00`) groups by three. CR-089.
 
 ### PDF and HTML output
 - A paragraph, table, content control or drawing whose conversion fails is now left out and the rest of the document converted, where until now the whole PDF or HTML was lost. New property `docx4j.convert.out.errorHandling` (`best-effort`, the default, or `strict`), and per conversion `FOSettings`/`HTMLSettings.setErrorHandling`: under strict a conversion that leaves anything out throws and writes nothing. If you relied on the exception, set strict. On the XSLT route (`FLAG_EXPORT_PREFER_XSL`) no element is left out (one that fails still loses the output); only a preprocess step that fails is skipped there too (below). `getReport()` on the settings lists what each conversion left out or drew other than as Word does. The unused `docx4j.Convert.Out.Lossy` is retired (`false` reads as strict). CR-089.
@@ -44,6 +49,7 @@ Changes in Version 17.3.8
 - A table stating a cell spacing of 0 (`w:tblCellSpacing w:w="0" w:type="dxa"`, as HTML-made tables do) has its table border and each cell's border drawn separately, as Word draws them; they were collapsed into one at each edge. A cell spacing of type auto, nil or pct is no spacing, as in Word.
 
 - A SmartArt diagram whose drawing cache can't be read (missing, or not well-formed) is laid out from its data, as Word does; it was left out. CR-089.
+- A body with no paragraph (a `w:sectPr` alone, or nothing at all) is one empty page of its section, its headers and footers drawn, as Word draws it; it was refused ("MainDocumentPart empty"). CR-089.
 - A text box, a cell turned on its side or a list item left with nothing to show (a `w:hideMark` cell holding only a space, say) no longer loses the whole PDF. CR-089.
 - An equation holding a mathematical letter or digit outside the Basic Multilingual Plane (𝑥, 𝐀, 𝟏) no longer loses the whole PDF or HTML. CR-089.
 - A hyperlink to a target that is no URI (`mailto:` alone) keeps its text without a link; it lost the whole PDF. CR-089.
@@ -69,6 +75,9 @@ Changes in Version 17.3.8
 - **Behaviour change:** a linked picture (`a:blip r:link`, no copy in the package) is no longer fetched by FOP as it renders, whatever its URL, with no timeout. By default it isn't fetched: its frame is left empty and it is reported (`render.picture.linked`; strict refuses the document). `docx4j.convert.out.images.fetchLinked=true` has docx4j fetch it, http and https only, with a timeout. HTML output is unchanged. CR-089.
 - A run stating no underline is no longer underlined by its paragraph style's underline.
 - A paragraph with a top or bottom border and shading has its space before and after once, outside the border, as Word sets it (they were also drawn inside the box, shaded).
+- A text box too low for a line (its height, less its insets, under a point) is drawn without its text, as Word draws it; FOP set its text a character or two a line, and a document's 530,000 characters timed out. CR-089.
+- An EMF+ pen's dash pattern is read in multiples of the pen's width, as GDI+ reads it; read as lengths, a dashed metafile's shapes had some 200,000 dashes each, and the PDF ran out of heap. CR-089.
+- WordArt text with a compound or inside outline (`w14:textOutline w14:cmpd="dbl"`, ..) is drawn in time and memory in proportion to its glyphs; a document's made a path of 120 MB, out of heap. An outline whose path would pass a million segments is left out and reported (`render.wordart.outline`). CR-089.
 
 
 Version 17.3.7

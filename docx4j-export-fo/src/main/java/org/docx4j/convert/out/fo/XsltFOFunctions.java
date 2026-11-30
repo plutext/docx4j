@@ -641,8 +641,12 @@ public class XsltFOFunctions {
 		// the text is set in by half the line as well as by the insets (17.3.1), in the geometry's text rectangle
 		// (CR-080 phase 2)
 		double[] insets = FOShapes.textInsets(shapeInsets(anchorOrInline), drawn, wsp, w, h);
-		Element container = FOTextBoxes.createContainer(document, "inline", w, h, 0, "p:0", 0, 0,
-				FOTextBoxes.withStroke(insets, shapeLinePt(anchorOrInline)));
+		double[] textInsets = FOTextBoxes.withStroke(insets, shapeLinePt(anchorOrInline));
+		Element container = FOTextBoxes.createContainer(document, "inline", w, h, 0, "p:0", 0, 0, textInsets);
+		// a box too low for a line: drawn, its text not, as Word draws it (CR-089 phase 9, AP)
+		if (extent!=null && FOTextBoxes.holdsNoLine(h, textInsets) && !growsWithText(wsp) && linesAcross(wsp)) {
+			container.setAttribute(HINT_NO_TEXT, "");
+		}
 		if (anchorOrInline instanceof org.docx4j.dml.wordprocessingDrawing.Anchor
 				&& FOTextBoxes.isEnabled()) {
 			org.docx4j.model.images.WordXmlPictureE20.stampAnchorHints(container,
@@ -695,6 +699,31 @@ public class XsltFOFunctions {
 		if (container==null || !container.hasAttribute(HINT_WORDART)) return false;
 		container.removeAttribute(HINT_WORDART);
 		return true;
+    }
+
+    /**
+     * The container's mark that its box is too low for a line ({@link FOTextBoxes#holdsNoLine}): the caller doesn't
+     * convert the text box's paragraphs into it.  The caller removes it ({@link #takeNoText}).  @since 17.3.8
+     */
+    static final String HINT_NO_TEXT = "docx4j-no-text";
+
+    /** Whether the container's box shows none of its text (CR-089 phase 9, AP); the mark is removed.  @since 17.3.8 */
+    static boolean takeNoText(Element container) {
+		if (container==null || !container.hasAttribute(HINT_NO_TEXT)) return false;
+		container.removeAttribute(HINT_NO_TEXT);
+		if (log.isDebugEnabled()) log.debug("A text box too low for a line: drawn without its text, as Word draws it");
+		return true;
+    }
+
+    /** Whether the shape's box grows to hold its text ({@code a:spAutoFit}), its stored height then no limit */
+    private static boolean growsWithText(org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingShape.CTWordprocessingShape wsp) {
+		return wsp.getBodyPr()!=null && wsp.getBodyPr().getSpAutoFit()!=null;
+    }
+
+    /** Whether the shape's lines run across its box (its text not turned), so that its height holds its lines */
+    private static boolean linesAcross(org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingShape.CTWordprocessingShape wsp) {
+		return wsp.getBodyPr()==null || wsp.getBodyPr().getVert()==null
+				|| wsp.getBodyPr().getVert()==org.docx4j.dml.STTextVerticalType.HORZ;
     }
 
     /** The least extent a shape drawn as a picture is given, in pt: a line has no height (or no width), and an SVG
@@ -898,7 +927,9 @@ public class XsltFOFunctions {
 			document.appendChild(placeInline(document, container, anchorOrInline));
 			// WordArt's text is in its drawing (CR-083)
 			boolean art = takeWordArt(container);
-			Node childResults = (art || childResultsIt==null || !FOShapes.hasText(shape(anchorOrInline))) ? null : childResultsIt.nextNode();
+			// a box too low for a line shows none of its text (CR-089 phase 9, AP)
+			boolean none = takeNoText(container);
+			Node childResults = (art || none || childResultsIt==null || !FOShapes.hasText(shape(anchorOrInline))) ? null : childResultsIt.nextNode();
 			if (childResults!=null) {
 				XmlUtils.treeCopy(childResults, container);
 			}

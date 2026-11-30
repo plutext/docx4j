@@ -133,6 +133,29 @@ public class FOTextBoxes {
 		return container;
 	}
 
+	/** The least height a line of text takes, in pt: a line of a 1 pt font, the smallest Word sets. */
+	static final double LEAST_LINE_PT = 1.0;
+
+	/**
+	 * Whether a box's text area, its height less its top and bottom insets, is too low for a line of any size.  Word
+	 * draws such a box and none of its text, not even in its PDF's text layer (CR-089 phase 9, AP; Word round
+	 * cr089-p9's p01 to p03, 0.45 pt inside, with and without the side insets and with 3,000 characters: the CR's
+	 * U17).  The width does not decide: a box narrower than its insets has its text drawn (17.3.6, corpus document
+	 * 4083's check marks, 3.55 pt wide and 22.4 pt high inside).  Where between a 1 pt line and a line of the box's own
+	 * text Word stops drawing is unmeasured; a box with room for a 1 pt line keeps its text.  Until 17.3.8 docx4j wrote
+	 * the text, which FOP set a character or two a line, the box grown to hold it (round 6's a326fce96a: 530,000
+	 * characters, a timeout).  The caller leaves out a box's text only where its stored height holds (no autofit) and
+	 * its lines run across it.
+	 *
+	 * @param h the box's height, pt
+	 * @param inset l t r b, with the stroke's half, or null for Word's defaults
+	 * @since 17.3.8
+	 */
+	public static boolean holdsNoLine(double h, double[] inset) {
+		double[] in = (inset==null) ? DEFAULT_INSET : inset;
+		return h - in[1] - in[3] < LEAST_LINE_PT;
+	}
+
 	/** No inset: a VML picture's box is the picture. */
 	private static final double[] NO_INSET = { 0, 0, 0, 0 };
 

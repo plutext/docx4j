@@ -318,6 +318,7 @@ implements XPathEnabled<E> {
 	
 	private void unwrapUsually(Binder<Node> binder, Node doc) throws JAXBException {
 		McBranchSdt.rename(doc); // a w:sdt directly in an mc branch, bound by its container afterwards (CR-051 section 11.3)
+		org.docx4j.jaxb.XsiNil.strip(doc); // xsi:nil, which Word ignores (17.3.8, CR-089 phase 9); the binder's DOM keeps none
 		
 		jaxbElement =  (E) XmlUtils.unwrap(binder.unmarshal( doc ));
 		// Unwrap, so we have eg CTEndnotes, not JAXBElement
@@ -676,6 +677,7 @@ implements XPathEnabled<E> {
 						}
 						
 						McBranchSdt.rename(doc); // CR-051 section 11.3
+						org.docx4j.jaxb.XsiNil.strip(doc); // CR-089 phase 9
 						jaxbElement =  (E) XmlUtils.unwrap(binder.unmarshal( doc ));
 						afterBinderUnmarshal(docx4jUnmarshallerListener); // CR-051 section 3.2
 					} catch (ClassCastException cce) {
@@ -836,6 +838,7 @@ implements XPathEnabled<E> {
 						log.error("Couldn't set Docx4jUnmarshallerListener on binder", e1);
 					}
 					McBranchSdt.rename(doc); // CR-051 section 11.3
+					org.docx4j.jaxb.XsiNil.strip(doc); // CR-089 phase 9
 					jaxbElement = (E) XmlUtils.unwrap(binder.unmarshal(doc));
 					afterBinderUnmarshal(retryListener); // CR-051 section 3.2
 				} catch (ClassCastException cce) {

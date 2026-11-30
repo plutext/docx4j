@@ -297,6 +297,34 @@ public class HemfPlusPen {
     }
 
 
+    /**
+     * docx4j: an EMF+ pen's dash pattern as lengths, for the stroke.  GDI+ reads a pen's DashedLineData (dashes and
+     * spaces) in multiples of the pen's width ({@code Pen::SetDashPattern}); POI handed the numbers to the stroke as
+     * lengths, so that a pattern of 8 and 4 on a pen 9,534.5 world units wide (0.75 pt) made dashes of 8 units, some
+     * 200,000 to a shape's edge, out of heap in Batik's stroker (CR-089 round 6's AN, 817b0ed8cc).  A pen of no width is
+     * taken as one unit wide, as {@code HwmfGraphics.getStroke} draws it; a pattern that adds up to less than the pen
+     * is wide (or to nothing) is drawn solid, its dashes too short to be seen, so that no stroke has dashes of next to
+     * no length.  POI's own code is the same (to be told).  The dash offset is not a length here (it is read only
+     * as "alternate" where it is 0).
+     *
+     * @param pattern the pen's DashedLineData, or null where it is solid
+     * @param penWidth the pen's width, in its own units
+     * @return the dash lengths, or null for a solid line
+     * @since 17.3.8
+     */
+    static float[] dashesInPenWidths(float[] pattern, double penWidth) {
+        if (pattern == null || pattern.length == 0) return null;
+        double w = (penWidth > 0) ? penWidth : 1;
+        float[] dashes = new float[pattern.length];
+        double total = 0;
+        for (int i = 0; i < pattern.length; i++) {
+            double d = (pattern[i] > 0) ? pattern[i] * w : 0; // negative or NaN: no length
+            dashes[i] = (float) d;
+            total += d;
+        }
+        return (total >= w && !Double.isInfinite(total)) ? dashes : null;
+    }
+
     public static class EmfPlusPen implements EmfPlusObjectData {
         /**
          * If set, a 2x3 transform matrix MUST be specified in the OptionalData field of an EmfPlusPenData object.
@@ -598,12 +626,14 @@ public class HemfPlusPen {
                     break;
             }
 
-            HwmfLineDash lineDash = (dashedLineData == null) ? HwmfLineDash.SOLID : HwmfLineDash.USERSTYLE;
+            // docx4j: the pattern in pen widths, as GDI+ reads it (CR-089 phase 9, AN)
+            float[] dashes = dashesInPenWidths(dashedLineData, penWidth);
+            HwmfLineDash lineDash = (dashes == null) ? HwmfLineDash.SOLID : HwmfLineDash.USERSTYLE;
 
             boolean isAlternate = (lineDash != HwmfLineDash.SOLID && dashOffset != null && dashOffset == 0);
             boolean isGeometric = (unitType == EmfPlusUnitType.World || unitType == EmfPlusUnitType.Display);
             HemfPenStyle penStyle = HemfPenStyle.valueOf(cap, lineJoin, lineDash, isAlternate, isGeometric);
-            penStyle.setLineDashes(dashedLineData);
+            penStyle.setLineDashes(dashes);
 
             prop.setPenStyle(penStyle);
         }

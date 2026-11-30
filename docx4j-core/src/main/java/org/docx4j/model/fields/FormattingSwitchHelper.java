@@ -448,260 +448,268 @@ public class FormattingSwitchHelper {
 		return gFormat == null ? value : formatGeneral(model, gFormat, value);
 	}
 
-	static String formatNumber( FieldInstruction model, String wordNumberPattern, double dub, String lang) 
+	/**
+	 * A numeric picture ({@code \#}) applied to a number, as Word applies it.
+	 *
+	 * <p>A picture of sections, {@code positive;negative[;zero]} (outside a quoted literal), is read by the number's
+	 * sign: a negative number takes the second section, formatted on its magnitude (its own literals showing the sign),
+	 * zero the third where there is one and otherwise the first, any other number the first; an empty section, or
+	 * {@code ''}, is empty text; sections after the third are not read (Word round cr089-p9, CR-089's U18).  Before
+	 * 17.3.8 docx4j read no sections: the picture was one pattern, refused at the negative's first literal.</p>
+	 *
+	 * <p>In a section, before the decimal point each {@code 0} is a digit and each {@code #} with no digit a space, the
+	 * grouping comma dropped with the spaces it stands among, and a negative number's sign, where the picture has no
+	 * {@code -} or {@code +} of its own, is written before its first digit: {@code $#,##0.00} gives {@code $-1,234.50},
+	 * {@code $   0.00} and {@code $ 150.00} (rounds cr089-p9 and CR-067's merge probe, M08).  Before 17.3.8 docx4j made
+	 * every place before the point the first one's kind and wrote the sign first ({@code -$1,234.50}, {@code $.00},
+	 * {@code $150.00}).  After the point, and for {@code -} and {@code +}, it is as before (unmeasured).</p>
+	 */
+	static String formatNumber( FieldInstruction model, String wordNumberPattern, double dub, String lang)
 		throws FieldFormattingException {
 
-
-		// OK, now we have a number, let's apply the formatting string 
-		
-		/* Per the spec, if no numeric-formatting-switch is present, a numeric result is formatted 
-		 * without leading spaces or trailing fractional zeros. 
-		 * If the result is negative, a leading minus sign is present. 
+		/* Per the spec, if no numeric-formatting-switch is present, a numeric result is formatted
+		 * without leading spaces or trailing fractional zeros.
+		 * If the result is negative, a leading minus sign is present.
 		 * If the result is a whole number, no radix point is present. */
-		
-		
-//		boolean encounteredPlus = false;
-//		boolean encounteredMinus = false;
-		boolean encounteredDecimalPoint = false;
-		boolean encounteredX = false;
-		
-		// in Java's NumberFormatter, you can't mix # and 0,
-		// but you can swap to the other after the decimal point
-		char fillerBeforeDecimalPoint= '\0';
-		char fillerAfterDecimalPoint= '\0';
-
-		
-		// in Java's NumberFormatter, you have # or 0, then a literal or %,$ etc then # or 0 again
-		boolean encounteredNonFiller =false; 
-		
-		int round = 0;
-		int fillerBeforeDecimalPointCount = 0; // to check for an anomolous result
-		
-		StringBuilder buffer = new StringBuilder(32);
-		int valueStart = -1;
-		int idx = 0;
-		int idx2 = 0;
-		char ch = '\0';
-		char lastCh = '\0';
-		boolean inLiteral = false;
-
 		if ((wordNumberPattern == null) || (wordNumberPattern.length() == 0)) {
-			wordNumberPattern = "#.##########";
+			wordNumberPattern = "0.##########"; // no leading space (the spec above)
 		}
-		
-		if ((wordNumberPattern != null) && (wordNumberPattern.length() > 0)) {
-			
-			while (idx < wordNumberPattern.length()) {
-				ch = wordNumberPattern.charAt(idx);
-				if (ch == '\'') {
-					if (inLiteral) {
-						// End literal
-						buffer.append(wordNumberPattern.substring(valueStart, idx)); //ignore closing '
-						idx2 = idx + 1; //skip '
-						/*
-						 * Word treats the whitespace outside the right single quote as significant, 
-						 * and inserts zero, one or many spaces as if the whitespace was inside the 
-						 * literal.
-						 * 
-						 * WARNING: downstream XML processing needs to treat
-						 * this whitespace as significant. 
-						 */
-						while ((idx2 < wordNumberPattern.length()) && 
-							   (wordNumberPattern.charAt(idx2) == ' ')) {
-							buffer.append(' ');
-							idx2++;
-						}
-						buffer.append('\'');
-						idx = idx2 - 1;
-						inLiteral = false;
-						valueStart = -1;
-					}
-					else {
-						// Start literal
-						if (valueStart > -1) {
-							appendNumberItem(buffer, wordNumberPattern.substring(valueStart, idx));
-						}
-						inLiteral = true;
-						valueStart = idx;
-						
-						if (fillerBeforeDecimalPoint != '\0' || fillerAfterDecimalPoint != '\0') 
-							encounteredNonFiller = true;
-					}
-				} else if (!inLiteral) {
-					
-//					if (lastCh != ch) {
-//						if (valueStart > -1) {
-//							appendNumberItem(buffer, wordNumberPattern.substring(valueStart, idx));
-//						}
-//						valueStart = idx;
-//						lastCh = ch;
-//					}
-					
-					if (ch=='x') {
-						//wordNumberPattern.replaceFirst("x", "#");
-						if (encounteredDecimalPoint) {
-							encounteredX = true;
-							round++; // we honour the last
-							
-							if (fillerAfterDecimalPoint == '\0') {
-								buffer.append('#'); // replacing x
-								fillerAfterDecimalPoint ='#'; // and now we're committed to that
-							} else {
-								buffer.append(fillerAfterDecimalPoint);
-							}
-							
-						} else {
-							throw new FieldFormattingException("TODO implement 'x' digit dropper before decimal point ");
-						}
-					} else {
-						if ((ch=='0')||(ch=='#')) {
-													
-							if (encounteredNonFiller) {
-								throw new FieldFormattingException("Can't format arbitrary character between [0|#]* ");
-							}
-							
-							if (encounteredDecimalPoint) {
-								round++;
 
-								// Use uniform filler char
-								if (fillerAfterDecimalPoint == '\0') {
-									fillerAfterDecimalPoint=ch;
-								}
-								buffer.append(fillerAfterDecimalPoint);
-							} else {
-								
-								if (fillerBeforeDecimalPoint == '\0') {
-									fillerBeforeDecimalPoint=ch;
-								}
-								buffer.append(fillerBeforeDecimalPoint);
-								fillerBeforeDecimalPointCount++;
-							}
-							
-						} else if (ch == '%') { // Java special characters
+		List<String> sections = numberSections(wordNumberPattern);
+		if (sections.size() > 1) {
+			if (dub < 0) {
+				return formatNumberSection(sections.get(1), -dub, lang);
+			} else if (dub == 0 && sections.size() > 2) {
+				return formatNumberSection(sections.get(2), dub, lang);
+			}
+			return formatNumberSection(sections.get(0), dub, lang);
+		}
+		return formatNumberSection(wordNumberPattern, dub, lang);
+	}
 
-							boolean specialHandlingOfPercentEnabled = Docx4jProperties.getProperty("docx4j.Fields.Numbers.JavaStylePercentHandling", false);
-
-							if (specialHandlingOfPercentEnabled) {
-								// do not escape them by quoting
-								buffer.append(ch);
-							} else {
-								// escape them by quoting
-								buffer.append('\'');
-								buffer.append(ch);
-								buffer.append('\'');
-							}
-
-							if (fillerBeforeDecimalPoint != '\0' || fillerAfterDecimalPoint != '\0') {
-								encounteredNonFiller = true;
-							}
-
-						} else if ((ch == '\u2030') // ‰ per mille
-								|| (ch == 'E') || (ch == '\u00A4') // ¤ currency sign
-						) {
-
-							// escape them by quoting
-							buffer.append('\'');
-							buffer.append(ch);
-							buffer.append('\'');
-
-							if (fillerBeforeDecimalPoint != '\0' || fillerAfterDecimalPoint != '\0') {
-								encounteredNonFiller = true;
-							}
-							
-						} else  
-							if (ch=='+') {
-								// Drop it
-//								encounteredPlus = true;
-							}
-							else if (ch=='-') {
-								// Drop it
-//								encounteredMinus = true;
-						} else {
-							buffer.append(ch); 
-							if (ch=='.') {
-								encounteredDecimalPoint = true;
-							} else if (ch==',' || ch==' ') {
-								// ok
-							} else {
-								if (fillerBeforeDecimalPoint != '\0' || fillerAfterDecimalPoint != '\0') 
-									encounteredNonFiller = true;								
-							}
-						}
-					}
-				}
-				idx++;
+	/** A numeric picture's sections, split at each {@code ;} outside a quoted literal (one where it holds none) */
+	static List<String> numberSections(String picture) {
+		List<String> sections = new ArrayList<String>();
+		boolean inLiteral = false;
+		int start = 0;
+		for (int i = 0; i < picture.length(); i++) {
+			char ch = picture.charAt(i);
+			if (ch == '\'') {
+				inLiteral = !inLiteral;
+			} else if (ch == ';' && !inLiteral) {
+				sections.add(picture.substring(start, i));
+				start = i + 1;
 			}
 		}
-		if (valueStart > -1) {
-			appendDateItem(buffer, wordNumberPattern.substring(valueStart));
+		sections.add(picture.substring(start));
+		return sections;
+	}
+
+	/** Marks a picture's {@code -} or {@code +} in its text before or after the number: where the sign goes */
+	private static final char SIGN_ITEM = '';
+
+	/** One section of a numeric picture (no {@code ;}) applied to a number */
+	private static String formatNumberSection(String picture, double dub, String lang) throws FieldFormattingException {
+
+		// the number's places, outside quoted literals: the first and last digit placeholder (0, # or x)
+		int firstPlace = -1;
+		int lastPlace = -1;
+		boolean inLiteral = false;
+		for (int i = 0; i < picture.length(); i++) {
+			char ch = picture.charAt(i);
+			if (ch == '\'') {
+				inLiteral = !inLiteral;
+			} else if (!inLiteral && (ch == '0' || ch == '#' || ch == 'x')) {
+				if (firstPlace < 0) firstPlace = i;
+				lastPlace = i;
+			}
 		}
-		
-		
-		if (fillerBeforeDecimalPointCount<1
-				&& (wordNumberPattern != null) && (wordNumberPattern.length() > 0))		
-		{
+
+		boolean javaStylePercent = Docx4jProperties.getProperty("docx4j.Fields.Numbers.JavaStylePercentHandling", false);
+		if (firstPlace < 0) {
+			// no number: the section's text alone (an empty section, or '', is empty text)
+			StringBuilder text = new StringBuilder();
+			literalText(picture, text);
+			return signed(text.toString(), dub < 0);
+		}
+
+		// the number runs from its first place to its last, with a decimal point or grouping comma next to it
+		int start = firstPlace;
+		while (start > 0 && (picture.charAt(start - 1) == '.' || picture.charAt(start - 1) == ',')) start--;
+		int end = lastPlace;
+		while (end + 1 < picture.length() && (picture.charAt(end + 1) == '.' || picture.charAt(end + 1) == ',')) end++;
+
+		StringBuilder before = new StringBuilder();
+		boolean percent = literalText(picture.substring(0, start), before);
+		StringBuilder after = new StringBuilder();
+		percent |= literalText(picture.substring(end + 1), after);
+
+		StringBuilder intPlaces = new StringBuilder(); // 0 and # before the point, in order
+		StringBuilder fraction = new StringBuilder(); // the places after the point, as a DecimalFormat pattern
+		boolean point = false;
+		boolean grouping = false;
+		boolean encounteredX = false;
+		char fillerAfterDecimalPoint = '\0';
+		int round = 0;
+		for (int i = start; i <= end; i++) {
+			char ch = picture.charAt(i);
+			if (ch == '.') {
+				if (point) throw new FieldFormattingException("Two decimal points in " + picture);
+				point = true;
+			} else if (ch == ',') {
+				if (point) throw new FieldFormattingException("A grouping comma after the decimal point in " + picture);
+				grouping = true;
+			} else if (ch == 'x') {
+				if (!point) throw new FieldFormattingException("TODO implement 'x' digit dropper before decimal point ");
+				encounteredX = true;
+				round++; // we honour the last
+				if (fillerAfterDecimalPoint == '\0') {
+					fillerAfterDecimalPoint = '#'; // replacing x, and now we're committed to that
+				}
+				fraction.append(fillerAfterDecimalPoint);
+			} else if (ch == '0' || ch == '#') {
+				if (point) {
+					round++;
+					// after the point, a uniform filler: the first one's kind (as before 17.3.8; unmeasured)
+					if (fillerAfterDecimalPoint == '\0') fillerAfterDecimalPoint = ch;
+					fraction.append(fillerAfterDecimalPoint);
+				} else {
+					intPlaces.append(ch);
+				}
+			} else {
+				// a literal, a space, a sign or a symbol between the number's places
+				throw new FieldFormattingException("Can't format arbitrary character between [0|#]* ");
+			}
+		}
+
+		if (intPlaces.length() < 1) {
 			/*
 			 * Word loses the negative sign!
-			 * 
+			 *
 				=-0.75 \# .###x
 				WORD: .75
-				
+
 				=-.75 \# .###x
 				WORD: .75
-				
+
 				=-0.75 \# .###
 				WORD: .75
-				
+
 				=-.75 \# .###
 				WORD: .75
-				
+
 				=-0.75 \# .000
 				WORD: .750
-				
+
 				=-.75 \# .000
 				WORD: .750
-				
+
 			 * Word returns the fractional part only!
-				
+
 				=95.4 \# .00
 				WORD: .40
-				
+
 				=95.4 \# .##
 				WORD: .4
 
 				=95.4 \# $###.00
 				 OK
 			 */
-
-			
 			if ( (dub<0) // Word loses the negative sign!
 					|| (dub>=1) ) // Word returns the fractional part only!
-				throw new FieldFormattingException("Refusing to replicate Word anomolous result. ");		
+				throw new FieldFormattingException("Refusing to replicate Word anomolous result. ");
 		}
-		
-		String javaFormatter = buffer.toString();
-		
-		DecimalFormat formatter = null;
-		try {
-			if(lang != null){
-				
-				formatter = new DecimalFormat(javaFormatter, 
-						new DecimalFormatSymbols(localeforLanguageTag(lang)));
+
+		DecimalFormatSymbols symbols = (lang == null) ? DecimalFormatSymbols.getInstance()
 				// lang is eg "fr-CA"  IETF BCP 47 tag
-				
+				: new DecimalFormatSymbols(localeforLanguageTag(lang));
+		double magnitude = Math.abs(dub);
+		if (percent && javaStylePercent) magnitude = magnitude * 100;
+
+		// the digits, rounded to the places after the point (DecimalFormat, as before 17.3.8)
+		DecimalFormat formatter = new DecimalFormat(fraction.length() > 0 ? "0." + fraction : "0", symbols);
+		formatter.setGroupingUsed(false);
+		if (encounteredX) formatter.setMaximumFractionDigits(round);
+		String digits = formatter.format(magnitude);
+		int sep = digits.indexOf(symbols.getDecimalSeparator());
+		String intDigits = sep < 0 ? digits : digits.substring(0, sep);
+		String fracDigits = sep < 0 ? null : digits.substring(sep + 1);
+		if (intDigits.length() == 1 && intDigits.charAt(0) == symbols.getZeroDigit()) intDigits = ""; // no digit before the point
+
+		// before the point: the digits from the right, then each 0 left a zero and each # a space
+		int places = intPlaces.length();
+		int n = Math.max(places, intDigits.length());
+		StringBuilder number = new StringBuilder();
+		int digitsWritten = 0;
+		for (int i = 0; i < n; i++) {
+			char c;
+			if (i < intDigits.length()) {
+				c = intDigits.charAt(intDigits.length() - 1 - i);
+			} else if (intPlaces.charAt(places - 1 - i) == '0') {
+				c = symbols.getZeroDigit();
 			} else {
-				formatter = new DecimalFormat(javaFormatter);
+				c = ' ';
 			}
-		} catch (java.lang.IllegalArgumentException iae) {
-			// Malformed pattern
-			throw new FieldFormattingException(iae.getMessage() + " from " + wordNumberPattern);
+			if (c != ' ' && grouping && digitsWritten > 0 && digitsWritten % 3 == 0) {
+				number.append(symbols.getGroupingSeparator());
+			}
+			number.append(c);
+			if (c != ' ') digitsWritten++;
 		}
-		if (encounteredX) {
-			formatter.setMaximumFractionDigits(round);
+		number.reverse();
+		if (fracDigits != null) {
+			number.append(symbols.getDecimalSeparator()).append(fracDigits);
+		} else if (point && fraction.length() == 0) {
+			number.append(symbols.getDecimalSeparator());
 		}
-		
-		return formatter.format(dub);
-		
+
+		boolean negative = dub < 0;
+		String text = before.toString() + number + after;
+		if (negative && text.indexOf(SIGN_ITEM) < 0) {
+			// the sign before the first digit (Word: $-1,234.50)
+			int first = 0;
+			while (first < number.length() && number.charAt(first) == ' ') first++;
+			number.insert(first, '-');
+			text = before.toString() + number + after;
+		}
+		return signed(text, negative);
+	}
+
+	/** The picture's - or + (marked {@link #SIGN_ITEM}): the first one a negative number's sign, the others nothing */
+	private static String signed(String text, boolean negative) {
+		int at = text.indexOf(SIGN_ITEM);
+		if (at < 0) return text;
+		StringBuilder sb = new StringBuilder(text.length());
+		for (int i = 0; i < text.length(); i++) {
+			char c = text.charAt(i);
+			if (c != SIGN_ITEM) sb.append(c);
+			else if (i == at && negative) sb.append('-');
+		}
+		return sb.toString();
+	}
+
+	/**
+	 * A numeric picture's text before or after its number: quoted literals without their quotes, - and + marked as the
+	 * sign's place, any other character itself.  True where it holds a % outside quotes (a Java-style percentage,
+	 * under docx4j.Fields.Numbers.JavaStylePercentHandling).
+	 */
+	private static boolean literalText(String picture, StringBuilder out) {
+		boolean inLiteral = false;
+		boolean percent = false;
+		for (int i = 0; i < picture.length(); i++) {
+			char ch = picture.charAt(i);
+			if (ch == '\'') {
+				inLiteral = !inLiteral;
+			} else if (inLiteral) {
+				out.append(ch);
+			} else if (ch == '-' || ch == '+') {
+				out.append(SIGN_ITEM);
+			} else {
+				if (ch == '%') percent = true;
+				out.append(ch);
+			}
+		}
+		return percent;
 	}
 	
 	/**

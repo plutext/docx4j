@@ -38,10 +38,10 @@ import org.junit.Test;
  * merged by {@link MailMerger} over the five records of {@code merge-data-r1.docx} gives, letter by letter and case by
  * case, what Word 365 (version 2608, build 20326.20232, 2026-10-28) wrote into {@code merge-probe-r1-merged.docx}
  * (Finish and Merge, Edit Individual Documents, the ASK and FILLIN defaults accepted). Three letters: record 1;
- * record 3 whose second half pulls record 4 (NEXTIF); record 5; record 2 skipped (SKIPIF). Read with a tolerance: M08
- * (Word printed {@code $ 150.00}, a space after the sign, under {@code \# "$#,##0.00"}; docx4j prints none) and M15
+ * record 3 whose second half pulls record 4 (NEXTIF); record 5; record 2 skipped (SKIPIF). Read with a tolerance: M15
  * (a MERGEFIELD naming no column: Word stopped with its Invalid Merge Field dialog and Jason replaced it with Name;
- * docx4j's REMOVED fate drops the field).
+ * docx4j's REMOVED fate drops the field).  M08 ({@code $ 150.00} under {@code \# "$#,##0.00"}, a space for the
+ * {@code #} with no digit) was read without its spaces until 17.3.8, when docx4j's picture wrote none (CR-089 AQ2).
  */
 public class MergeProbeWordTest {
 
@@ -122,8 +122,7 @@ public class MergeProbeWordTest {
 			for (Map.Entry<String, String> e : word.get(i).entrySet()) {
 				String token = e.getKey(), expected = e.getValue(), actual = ours.get(i).get(token);
 				String where = "letter " + (i + 1) + " " + token;
-				if (token.startsWith("M08_")) assertEquals(where + " (Word: a space after $)", expected.replace(" ", ""), actual.replace(" ", ""));
-				else if (token.startsWith("M15_")) assertEquals(where + " (no column: dropped)", "", actual);
+				if (token.startsWith("M15_")) assertEquals(where + " (no column: dropped)", "", actual);
 				else assertEquals(where, expected, actual);
 				compared++;
 			}

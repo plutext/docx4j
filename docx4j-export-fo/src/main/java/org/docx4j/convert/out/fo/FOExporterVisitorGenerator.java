@@ -478,6 +478,8 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 		getCurrentParent().appendChild(XsltFOFunctions.placeInline(document, container, anchorOrInline));
 		// WordArt's text is in its drawing (17.3.7, CR-083)
 		if (XsltFOFunctions.takeWordArt(container)) return;
+		// a box too low for a line shows none of its text (17.3.8, CR-089 phase 9, AP)
+		if (XsltFOFunctions.takeNoText(container)) return;
 		org.docx4j.wml.CTTxbxContent txbx = XsltFOFunctions.shapeTextBox(anchorOrInline);
 		if (txbx!=null) {
 			conversionContext.enterTextBox();

@@ -24,12 +24,16 @@ import java.io.OutputStream;
 import org.docx4j.convert.out.AbstractConversionSettings;
 import org.docx4j.openpackaging.exceptions.Docx4JException;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Superclass for the export of WordprocessingMLPackage(s)
  * 
  * @param <CS>
  */
 public abstract class AbstractWmlExporter<CS extends AbstractConversionSettings, CC extends AbstractWmlConversionContext> extends AbstractExporter<CS, CC, WordprocessingMLPackage> {
+	private static Logger log = LoggerFactory.getLogger(AbstractWmlExporter.class);
+
 	protected AbstractExporterDelegate<CS, CC> exporterDelegate = null;
 
 	protected AbstractWmlExporter(AbstractExporterDelegate<CS, CC> exporterDelegate) {
@@ -52,22 +56,39 @@ public abstract class AbstractWmlExporter<CS extends AbstractConversionSettings,
 			throw new Docx4JException("MainDocumentPart missing");
 		}
 		else if (wmlPackage.getMainDocumentPart().getContents() == null
-				|| wmlPackage.getMainDocumentPart().getContents().getBody() == null
-				|| wmlPackage.getMainDocumentPart().getContents().getBody().getContent().size() == 0
-				) {
-			
-			/* Would result in:
-			 * 
-				Caused by: org.apache.fop.fo.ValidationException: null:1:1602: "fo:flow" is missing child elements. Required content model: marker* (%block;)+ (See position 1:1602)
-					at org.apache.fop.events.ValidationExceptionFactory.createException(ValidationExceptionFactory.java:38)
-					at org.apache.fop.events.EventExceptionManager.throwException(EventExceptionManager.java:58)
-					at org.apache.fop.events.DefaultEventBroadcaster$1.invoke(DefaultEventBroadcaster.java:173)
-					at com.sun.proxy.$Proxy36.missingChildElement(Unknown Source)
-					at org.apache.fop.fo.FONode.missingChildElementError(FONode.java:608)
-				 */
+				|| wmlPackage.getMainDocumentPart().getContents().getBody() == null) {
 			throw new Docx4JException("MainDocumentPart empty");
 		}
-		return Preprocess.process(wmlPackage, preprocessFeatures(conversionSettings));
+		WordprocessingMLPackage ret = Preprocess.process(wmlPackage, preprocessFeatures(conversionSettings));
+		addParagraphToEmptyBody(ret, ret != wmlPackage);
+		return ret;
+	}
+
+	/**
+	 * A body holding no block (a w:sectPr alone, or nothing) is drawn as Word draws it: one page of the section's size
+	 * and margins, its headers and footers drawn, as with one empty paragraph, which Word's save adds (CR-089 phase 9,
+	 * AM; Word round cr089-p9, the CR's U16).  docx4j refused such a body before 17.3.8 ("MainDocumentPart empty",
+	 * since FOP refuses an fo:flow with no block).  The paragraph goes into the working copy; with the deep copy off
+	 * (PP_COMMON_DEEP_COPY), into the caller's package, as the other steps' changes do, logged at INFO.
+	 *
+	 * @param copy true where the package is the exporter's working copy, not the caller's own
+	 */
+	static void addParagraphToEmptyBody(WordprocessingMLPackage wmlPackage, boolean copy) throws Docx4JException {
+		if (wmlPackage == null || wmlPackage.getMainDocumentPart() == null
+				|| wmlPackage.getMainDocumentPart().getContents() == null
+				|| wmlPackage.getMainDocumentPart().getContents().getBody() == null) {
+			return;
+		}
+		org.docx4j.wml.Body body = wmlPackage.getMainDocumentPart().getContents().getBody();
+		if (!body.getContent().isEmpty()) return;
+		org.docx4j.wml.P p = new org.docx4j.wml.P();
+		p.setParent(body);
+		body.getContent().add(p);
+		if (copy) {
+			if (log.isDebugEnabled()) log.debug("The body holds no block: one empty paragraph added to the working copy, as Word adds it");
+		} else {
+			log.info("The body holds no block: one empty paragraph added, in the caller's own package (PP_COMMON_DEEP_COPY is off), as Word adds it");
+		}
 	}
 
 	/**

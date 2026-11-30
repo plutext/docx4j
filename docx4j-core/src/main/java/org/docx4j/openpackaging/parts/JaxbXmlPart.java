@@ -1640,8 +1640,9 @@ public abstract class JaxbXmlPart<E> /* used directly only by DocProps parts, Re
 
 		// Guard against XXE
 	    XMLInputFactory xif = StaXInputFactoryUtils.getXMLInputFactory();  
-		// a w:sdt directly in an mc branch arrives as a DOM element, to bind by its container (CR-051 section 11.3)
-		return McBranchSdt.wrap(xif.createXMLStreamReader(is));
+		// a w:sdt directly in an mc branch arrives as a DOM element, to bind by its container (CR-051 section 11.3);
+		// xsi:nil hidden, as Word ignores it (17.3.8, CR-089 phase 9: XsiNil).  McBranchSdt's reader stays outermost.
+		return McBranchSdt.wrap(org.docx4j.jaxb.XsiNil.hide(xif.createXMLStreamReader(is)));
 		
 	}
 	
@@ -1650,8 +1651,10 @@ public abstract class JaxbXmlPart<E> /* used directly only by DocProps parts, Re
 
 		try {
 			// a caller's DOM: each w:sdt directly in a branch is renamed for the unmarshal (CR-051
-			// section 11.3) and put back after it (JAXB copies the subtree it keeps)
+			// section 11.3) and put back after it (JAXB copies the subtree it keeps); xsi:nil likewise
+			// taken off and put back (17.3.8, CR-089 phase 9: Word ignores it)
 			List<org.w3c.dom.Element> renamed = McBranchSdt.rename(el);
+			List<org.docx4j.jaxb.XsiNil.Removed> nils = org.docx4j.jaxb.XsiNil.strip(el);
 			try {
 				Unmarshaller u = getConfiguredUnmarshaller(false);
 				jaxbElement = (E) XmlUtils.unwrap(u.unmarshal( el ) );
@@ -1693,6 +1696,7 @@ public abstract class JaxbXmlPart<E> /* used directly only by DocProps parts, Re
 					throw new JAXBException("Preprocessing exception", e);
 				}
 			} finally {
+				org.docx4j.jaxb.XsiNil.restore(nils);
 				McBranchSdt.restore(renamed);
 			}
 			return jaxbElement;

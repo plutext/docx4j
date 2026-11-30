@@ -43,7 +43,10 @@ Office; the rounds' producers tallied (`CR-089-notes/producers.md`). **Round 6 d
 AP), two of them out of heap; the guards caught AQ and AR. **Phase 9 opened** for AM, AN, AO, AP, AQ and AR
 (Jason: "yes to all 3 decisions"); Word round cr089-p9 measured AM, AP, AQ and AR (§8 U16 to U19). **Phase 9 started
 2026-11-30** (Jason: "commit and start phase 9; hold off on fixing AR for now. include the number formatter's second
-defect (the sign and zero) in phase 9"): AR held, AQ2 added.
+defect (the sign and zero) in phase 9"): AR held, AQ2 added. Then Word was seen to ignore `xsi:nil` on every element
+tried (§8 U20), and AR's hold lifted: an `xsi:nil` filter at load, in phase 9 (Jason: "xsi:nil : build the filter in
+phase 9"). **Phase 9 built 2026-11-30** (Jason: "do phase 9"; §11), not committed: gate b597 0 movers; round 6's six
+docx4j documents complete under strict; Word's probes matched.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -387,11 +390,22 @@ what was fixed. Then, by D1, the output's own guard.
   empty text (U18). **AQ2**, the formatter's sign and zero without sections (U18: `$#,##0.00` gives `$-1,234.50` and
   `$   0.00` in Word, `-$1,234.50` and `$.00` in docx4j, whose "uniform filler" makes the `0` before the point a `#`):
   the sign before the first digit, each `0` a digit and each `#` with no digit a space (the comma with them), as Word
-  writes them. **AR**, `<w:t xsi:nil="true"/>` (Apache POI), measured (U19: Word reads it as `<w:t/>`), **held**
-  (Jason: "hold off on fixing AR for now"): the guard leaves its paragraphs out, reported, and the refusal names POI
-  (phase 8); the portfolio surveys how other readers take it (Jason: "something for portfolio to consider for text
-  extraction handling"). **Gate:** core-tests, export-fo-tests, the fidelity corpora unmoved, and round 6's 5 lost
-  and 2 caught documents run again (AR's still caught).
+  writes them. **AR**, `<w:t xsi:nil="true"/>` (Apache POI), measured (U19: Word reads it as `<w:t/>`), first held
+  (Jason: "hold off on fixing AR for now"), then **in, by an `xsi:nil` filter** (Jason: "xsi:nil : build the filter
+  in phase 9"), after Word was seen to ignore `xsi:nil` on every element tried (U20, rounds xsinil-w1 and cr089-nil1):
+  the attribute hidden from JAXB as a part is read (a `StreamReaderDelegate` in `JaxbXmlPart.inputStreamToXSR`,
+  beside `McBranchSdt.wrap`, which serves the direct and the mc-preprocess routes; the binder route, which parses to
+  a DOM, the attribute removed there), so that every element reads as Word reads it. Besides AR's paragraphs, this
+  keeps the content docx4j loses at load under a nil `w:t`, `w:tbl`, `w:tc`, comment or style, and the PDF a nil
+  `w:tbl` or style loses whole (cr089-nil1's n04, n07); a docx4j save then writes no `xsi:nil`, as Word's doesn't.
+  The portfolio's survey of other readers (Jason: "something for portfolio to consider for text extraction
+  handling") found the schema-binding ones (docx4j, docx4j-tika, POI's extractor, the python port) dropping a nil's
+  content, the other 25 keeping it. **Gate:** core-tests, export-fo-tests, the fidelity corpora unmoved, round 6's 5
+  lost and 2 caught documents run again (AR's now complete), and the xsi:nil probes (xn0 to xn4, n00 to n09) read as
+  Word's PDFs. **Built 2026-11-30** (Jason: "do phase 9"; §11), not committed: AP's rule is the height's alone, under
+  a 1 pt line (the width doesn't decide: corpus document 4083's check marks), and AQ2 changes ten of
+  `FormattingSwitchHelperNumericTests`' expectations to Word's spaces; gate b597 0 movers; round 6's six docx4j
+  documents complete under strict, V2's lost as set aside; q00 to q03 and the nil probes as Word's.
 
 ## 5. Decisions (owner: Jason; recommendations)
 
@@ -525,6 +539,11 @@ what was fixed. Then, by D1, the output's own guard.
   docx4j the same evening: b595 (phase 7's docx4j on r108) against b594 (on r107), 0 movers, events and probes
   equal; both documents complete under strict; round 4's 19 lost as on r107. Merged into 2.12-docx4j.3 at cc2465b9a on
   Jason's word (2026-11-30), unreleased; the merged head's jars equal r108's, so b595 stands as the next drop's baseline.
+- Apache POI, on Jason's word (with round 5's AK): phase 9's AN, `HemfPlusPen.EmfPlusPen.applyObject` handing an EMF+
+  pen's dash pattern to the stroke as lengths where GDI+ reads it in pen widths; POI's own code is the same.
+- The ports, through the portfolio once phase 9 is committed (they take docx4j as their oracle): the numeric picture
+  (AQ's sections; AQ2's `#` spaces and sign, which change docx4j's own output) and `xsi:nil` read as Word reads it
+  (the portfolio's survey found the python port dropping a nil `w:t`'s text).
 
 ## 8. Unmeasured: rules followed that Word has not been seen to follow
 
@@ -809,7 +828,7 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   and draws one page of the section's own size and margins, its header drawn (m01: 504 by 360 pt, "HEADERLINE m01",
   as the control m00 with its empty paragraph); its save writes `<w:p/>` before the `w:sectPr`. An empty `w:body` (no
   `w:sectPr` either) is one page on the machine's default (A4 and 1440 on the VM, as U12's j09), the save adding the
-  paragraph and that `w:sectPr`. To be followed in phase 9.
+  paragraph and that `w:sectPr`. **Followed** in phase 9 (§11).
 - **U17. A text box too small for a line** (round 6's AP: `wps` 62492 by 96947 EMU, 4.9 by 7.65 pt, insets 7.2 pt
   left and right and 3.6 pt top and bottom, `a:noAutofit`, `vertOverflow="overflow"`). **Measured on round
   cr089-p9** (p00 to p03 and the corpus document, each twice, all silent; the compatibility checker shown on the
@@ -821,8 +840,9 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   saved the box as VML); the corpus document, in mode 14, gives the same answer (the portfolio's reading). And in the
   control (p00, 100 by 40 pt), Word clips the text at the box's bottom though `vertOverflow` is `overflow`: the second
   line cut through, the third not drawn (both in the text layer), measured in mode 12 only. docx4j grows such a box with its text
-  (`overflow="visible"`, no height): a fidelity difference beyond AP. To be followed in phase 9 (the narrow box);
-  the clipping is unmeasured beyond the control.
+  (`overflow="visible"`, no height): a fidelity difference beyond AP. **Followed** in phase 9 for the narrow box, by
+  its height alone, under a 1 pt line (§11: the width doesn't decide, by 4083's check marks); the clipping is
+  unmeasured beyond the control.
 - **U18. A number format's sections** (round 6's AQ). **Measured on round cr089-p9** (q00 to q03, each twice, all
   silent, the fields updated on open): `$#,##0.00;($#,##0.00)` gives `$1,234.50`, `($1,234.50)` (the negative section
   formats the magnitude, its own literals showing the sign) and for zero the positive section's `$   0.00`;
@@ -830,12 +850,24 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   `$-1,234.50` for the negative (the sign before the first digit) and `$   0.00` for zero (each `#` before the
   decimal point with no digit a space, the comma dropped). docx4j's `FormattingSwitchHelper` reads no sections, and
   without them gives `-$1,234.50` and `$.00` (its "uniform filler" makes the `0` a `#`): wrong text, a second defect
-  beside AQ. To be followed in phase 9.
+  beside AQ. **Followed** in phase 9 (§11).
 - **U19. A `w:t` of `xsi:nil`** (round 6's AR: `<w:t xsi:nil="true"/>`, Apache POI). **Measured on round cr089-p9**
   (r00, r01 and the corpus document, each twice, all silent): Word reads it as `<w:t/>`, an empty text, in mid-paragraph
   and at a paragraph's end; its save and PDF are the control's (the empty runs dropped). The corpus document opens
-  silently, 54 Letter pages (its `w:sectPr` has no `w:pgSz`: U12's rule). To be followed in phase 9 if Jason says so
-  (phase 8's principle: the producer is named).
+  silently, 54 Letter pages (its `w:sectPr` has no `w:pgSz`: U12's rule). **Followed** in phase 9, by U20's
+  filter (§11).
+- **U20. `xsi:nil` anywhere** (after AR; Jason, 2026-11-30: "what does Word do with it encountered on other elements eg
+  w:p, w:sdt, w:tbl, w:tr, w:tc, a style, a comment, a header?"). **Measured on the portfolio's round xsinil-w1** (a
+  `w:t` holding text with `xsi:nil` "true", "1" and "false": the text drawn and saved, as marked) **and on round
+  cr089-nil1** (VM go 551; n00 to n09, each twice, all silent; `xsi:nil="true"` on one element still holding its
+  content: `w:p`, `w:r`, a block `w:sdt`, `w:tbl`, a `w:tr`, a `w:tc`, a paragraph style, a `w:comment`, the `w:hdr`
+  root): Word ignores the attribute. Every case's PDF is the control's word for word (52 words, each at the control's
+  place and size, the style's paragraph at its 20 pt), every marker is in the PDF and the save, and no save keeps an
+  `xsi:nil`. docx4j 17.3.8, by contrast, honours it where its model is a `JAXBElement` (`w:t`, `w:tbl`, `w:tc`, a
+  comment, a style), so that element's content is lost at load, and a nil `w:tbl` or style loses the whole PDF (n04,
+  n07); on `w:p`, `w:r`, `w:sdt`, `w:tr` and the `w:hdr` root it is ignored already. A reader that hides `xsi:nil`
+  from JAXB as the part is read (prototyped: a `StreamReaderDelegate` in `JaxbXmlPart.inputStreamToXSR`) reads every
+  case as Word does. **Built** in phase 9 (§11; Jason: "xsi:nil : build the filter in phase 9").
 
 ## 9. Phase 3, as built (29 November 2026)
 
@@ -1116,3 +1148,75 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   all complete under strict before and after; 5 draw the same (the one cell `w:start` of 283 is an empty header
   cell's); in the sixth, whose table margins are `5.75pt` (115) where docx4j drew its default 108, one justified line
   in a cell is 0.7 pt narrower, so its last word wraps, and the cell's next line moves with it.
+
+## 11. Phase 9, as built (30 November 2026)
+
+- **AM, a body with no paragraph.** `AbstractWmlExporter.preprocess` no longer refuses a body holding no block (a
+  `w:sectPr` alone, or nothing): after the preprocess, a body still holding none gets one empty `w:p`, as Word's save
+  adds it (U16), so the section's one page is drawn, its headers and footers with it. The paragraph goes into the
+  working copy; with `PP_COMMON_DEEP_COPY` off, into the caller's package, as the steps' changes do, logged at INFO.
+  Added after the steps, it also covers a body a step empties. A `w:document` with no `w:body`, or no main part, is
+  refused as before (unmeasured). HTML output takes the same paragraph (the exporters share the preprocess).
+  Test: `PdfNotLostTest.amABodyWithNoParagraph` (U16's m01 shape, a 504 by 360 pt page with its header, against a
+  control with its empty paragraph; an empty `w:body`).
+- **AQ and AQ2, the numeric picture.** `FormattingSwitchHelper.formatNumber` reads a picture's sections, split at
+  each `;` outside a quoted literal: a negative number takes the second, formatted on its magnitude; zero the third
+  where there is one, else the first; any other the first; sections after the third unread; an empty section, or
+  `''`, empty text (U18's q00 to q02 exactly, from Word's saves). In a section, the places before the decimal point
+  are each the picture's own now: each `0` a digit, each `#` with no digit a space, a grouping comma between two
+  digits only (so dropped among the spaces), a negative number's sign before its first digit where the picture has
+  no `-` or `+` (q03: `$-1,234.50`, `$   0.00`). The rounding and the places after the point are as before
+  (DecimalFormat, its "uniform filler", unmeasured), as are `-`, `+` (the sign's place; nothing for a number not
+  negative), `x` and the anomalies the formatter refuses. A comma before the digits (`,0.00`) now groups by three,
+  where DecimalFormat grouped by one (`1,2,3,4.50`). **Ten expectations in `FormattingSwitchHelperNumericTests`
+  changed** (`$###` of 15 is `$ 15`, `##.##` of 9 is ` 9`, `$##0.00 'is the sales tax'` of 3.89 is
+  `$  3.89 is the sales tax`, ..), and `MergeFieldEvaluatorsTest`'s `$#,##0.00` of 150 is `$ 150.00`: they held
+  docx4j's own output, and Word writes the spaces (q03; CR-067's merge probe M08 printed `$ 150.00`, which
+  `MergeProbeWordTest` read without its spaces until now: the tolerance is gone). Microsoft's description of `#`
+  (`{ = 9 + 6 \# $### }` displays `$ 15`) says the same. A user-visible change to mail merge output: the CHANGELOG
+  says so. Tests: `FormattingSwitchHelperNumericTests.sections`, `.signAndZeroWithNoSections`.
+- **AP, a text box too low for a line.** `FOTextBoxes.holdsNoLine`: a box whose height less its top and bottom
+  insets (with the stroke's half) is under 1 pt, the line of Word's smallest font, is drawn without its text: a
+  DrawingML shape's (`XsltFOFunctions.createShapeTextBox` marks the container, `docx4j-no-text`, and both routes
+  leave out its paragraphs) and a VML box's (`FOPictWriterAbstract`). Not where the box grows with its text
+  (`a:spAutoFit`, `mso-fit-shape-to-text`) or turns it (`vert`, `layout-flow`). **The rule departs from §4's
+  ("one line's height or one character's width")**: the width does not decide, by a measurement already made, corpus
+  document 4083's check marks (VML boxes 3.55 pt wide, 22.4 pt high inside), whose text Word draws and docx4j has
+  matched within 1.2 pt since 17.3.6; and the line is the least one, 1 pt, not the box's own text's, since where
+  between the two Word stops drawing is unmeasured (U17 open). A box with room for a 1 pt line keeps its text, as
+  before. Test: `PdfNotLostTest.apATextBoxTooLowForALine` (both routes; the corpus box, a VML one, the 4083 shape, a
+  control and an autofit box).
+- **AN, an EMF+ pen's dashes.** `HemfPlusPen.dashesInPenWidths`: the pen's DashedLineData times its width, as GDI+
+  reads it (`Pen::SetDashPattern`); a pen of no width as one unit wide (as `HwmfGraphics.getStroke` draws it); a
+  pattern adding up to less than the pen's width, or to nothing, drawn solid. The dash offset is not a length in
+  POI's drawing (it is read only as "alternate" where 0): unchanged. POI's own `HemfPlusPen` is the same: to be told
+  (§7). Test: `HemfPlusPenDashTest`.
+- **AO, a compound text outline.** `ShapeRenderer.strokeText` works a compound or inside line's bands out a group of
+  glyphs at a time (`contourGroups`: the outline's contours whose boxes, grown by the line's width, meet), on line
+  segments (flattened at 0.02 pt), where `band` worked them out on the whole run's curves; no band of one group can
+  reach another, so the bands are the whole run's. Flattening alone was not enough (the whole run's flattened strokes
+  ran out of heap inside `Area`, 51 s). And a size guard: bands that would pass 1,000,000 segments are left out, the
+  run's outline reported `render.wordart.outline` (WordArt's existing code). A shape's own compound line is
+  unchanged. On 9090fb3884: FO 160 MB to 13.9 MB, its longest path 120 MB to 7.1 MB, 33 s to 5.5 s. Against the old
+  bands, drawn at 8 pixels a point: under a pixel in a thousand more than a pixel off, hairline seams where a glyph's
+  contours overlap, which each way fills differently (`TextOutlineBandsTest`). No document in the fidelity corpora
+  or the bridge's probes has a compound text outline; Word's drawing of one is unmeasured (CR-083 drew it by its
+  shapes' bands).
+- **AR and U20, `xsi:nil`.** `org.docx4j.jaxb.XsiNil`: a `StreamReaderDelegate` hiding every `xsi:nil` attribute,
+  in `JaxbXmlPart.inputStreamToXSR` under `McBranchSdt.wrap` (whose reader must stay outermost: `rootNamespaces`
+  checks its type), which serves the direct unmarshal and the mc preprocessor's; on the binder route
+  (`JaxbXmlPartXPathAware`), the attribute removed from the DOM beside each `McBranchSdt.rename`, the binder's DOM
+  then as its tree (a caller's DOM given to an XPath-aware part's `unmarshal(Element)` too, as McBranchSdt's
+  renaming already is); `JaxbXmlPart.unmarshal(Element)` (a plain part) removes it and puts it back after. Tests:
+  `XsiNilTest` (cr089-nil1's n00 to n09 and a nil `w:t` holding text, on the StAX, binder and mc preprocessor routes,
+  each read with its markers and saved with no `xsi:nil`; AR's empty nil `w:t` an empty text, not null),
+  `PdfNotLostTest.arXsiNilAsWordReadsIt` (a nil `w:tbl` and style, which lost the PDF, and AR's `w:t`, complete
+  under strict).
+- **The gate and the runs.** b597 (phase 9 on r108's three jars) against b596 (669785356's code, round 6's jars, a
+  fresh control; b596 against b595 0 movers too): 0 movers, every event count equal, the four corpora's scoreboards
+  and the probes identical; 97 s, run alone. core-tests 2,878, export-fo-tests 1,184, chart-render 371, 0 failed.
+  Round 6's 7 documents under strict, each alone: AM's 57d2828d4d, AN's 817b0ed8cc, AO's 9090fb3884, AP's
+  a326fce96a, AR's 07f54a70ea and AQ's 4dfc67f60d complete, nothing left out; V2's 230b0b4332 lost, as set aside.
+  Word's probes: q00 to q03 with their caches emptied give Word's twelve results through the PDF route, spaces and
+  all; cr089-nil1's n00 to n09 and xn0, xn2 to xn4 give Word's PDFs marker for marker (n04 and n07, which lost the
+  whole PDF, among them).
