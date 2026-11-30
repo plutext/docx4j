@@ -78,7 +78,7 @@ docx4j's FO, before FOP's breaking.
 
 | Class | Documents | What | Against 17.3.7 |
 |---|---|---|---|
-| AQ. A number format with an empty literal | 1: `4dfc67f60d…` | 22 complex fields whose instruction has `\# "$#,##0.00;($#,##0.00);''"` (the zero's section an empty quoted literal, and `;;;''` in one), which docx4j makes simple fields: CR-067's evaluator throws `FieldFormattingException` ("Can't format arbitrary character between [0\|#]*") where the cached result is empty, and the walk's guard leaves each field out, reported. Word 12 | converted, the 22 fields left out silently (the writer registry's catch, before phase 3) |
+| AQ. A number format with sections | 1: `4dfc67f60d…` | 22 complex fields whose instruction has `\# "$#,##0.00;($#,##0.00);''"` (and `;;;''` in one), which docx4j makes simple fields: where the cached result is empty, CR-067's evaluator (since 17.3.5) formats the result, and `FormattingSwitchHelper`, which has no `positive;negative;zero` sections (its javadoc lists them), reads the format as one pattern and throws `FieldFormattingException` at the negative section's `(` ("Can't format arbitrary character between [0\|#]*"); the walk's guard leaves each field out, reported. Any format with sections whose later section puts a character before a digit fails so; the empty literal is incidental (probes q00 to q02 with an empty cache, 2026-11-30, all refused alike). Word 12 | converted, the 22 fields left out silently (the writer registry's catch, before phase 3) |
 | AR. A text that is `xsi:nil` | 1: `07f54a70ea…` | 125 `<w:t xsi:nil="true"/>` (and 1,002 `<w:t/>`), each read as a `w:t` JAXBElement of null; the FO walk takes the null for content (`AbstractVisitorExporterGenerator.apply`, an NPE), and the guard leaves each of the 125 paragraphs out of 1,240, reported. The package says Apache POI | lost (the NPE, no guard) |
 
 Both convert under best-effort, AR where 17.3.7 lost it; what each lacks is in the report. AQ's fields are left out
@@ -87,10 +87,13 @@ as 17.3.7 left them, now said.
 ## 6. What each needs, as read so far
 
 Jason, 2026-11-30: "yes to all 3 decisions" (commit round 6; a phase for AM, AN, AO and AP, and AQ and AR; Word
-probes first for AM, AP, AQ and AR). Phase 9 (the CR's §4) takes them; V2 stays set aside. Nothing built yet.
+probes first for AM, AP, AQ and AR). Phase 9 (the CR's §4) takes them; V2 stays set aside. Word round cr089-p9 measured
+the four (the CR's §8 U16 to U19). Then (Jason, the same day): "commit and start phase 9; hold off on fixing AR for
+now. include the number formatter's second defect (the sign and zero) in phase 9", AQ2 in the CR.
 
-- **AM.** What Word draws for a body with no paragraph (a probe, but likely one empty page with the section's page),
-  then the conversion writes that, an empty block in the section, where it now refuses. The check dates from 2013;
+- **AM.** What Word draws for a body with no paragraph, **measured on round cr089-p9** (CR §8 U16): one page of the
+  section's size, its header drawn, as with one empty paragraph, which Word's save adds. The conversion writes that, an
+  empty block in the section, where it now refuses. The check dates from 2013;
   "MainDocumentPart missing" beside it is a different case (no main part at all).
 - **AN.** `HemfPlusPen.applyObject`: the dash pattern (and the dash offset) multiplied by the pen's width, as GDI+
   reads it, and a check on the corpora's metafiles with EMF+ dashed pens. POI's own code is the same, so the defect
@@ -101,14 +104,16 @@ probes first for AM, AP, AQ and AR). Phase 9 (the CR's §4) takes them; V2 stays
   `Area` arithmetic. Either is a fidelity change to CR-083's drawing, so it wants the gate's WordArt documents. A
   size guard on the path docx4j writes (left out and reported over a limit) would close the class's heap cases
   wherever the next one comes from.
-- **AP.** What Word draws for this box (a probe: the text overflowing below the box, white, a character or so a
-  line, or clipped). Then either docx4j writes the box's text as Word lays it, which FOP still has to break, or the
-  overflow of a box that can't hold one character a line is left out and reported. The document hides its text in
-  white in a box of 5 pt, so the second may be all that is wanted; Jason's to say.
+- **AP.** What Word draws for this box, **measured on round cr089-p9** (CR §8 U17): the box and none of its text, the
+  corpus document 2 pages; and, in a box big enough for some, the text clipped at the box's bottom though
+  `vertOverflow` is `overflow`. So docx4j writes no text for a box too small for a line, as Word, and FOP has nothing
+  to break; whether the width or the height decides is unmeasured (a probe of a wide, low box and a narrow, tall
+  one). The clipping, which docx4j doesn't do (it grows the box), is a fidelity question beyond AP.
 - **V2.** Set aside (Jason, round 5).
-- **AQ.** The evaluator: an empty quoted literal (`''`) as a section of a number format is legal in Word's `\#`
-  switch (the zero's section, shown as nothing); what Word shows for these fields (a probe) and the evaluator reading
-  `''` as empty text. CR-067's (`model/fields`).
-- **AR.** A `w:t` of `xsi:nil` read as an empty text (at load, or skipped in the walk as other nulls are). What Word
-  does with `xsi:nil` on `w:t` is unmeasured (the schema doesn't make `w:t` nillable). Apache POI is the suspected
-  producer: on Jason's principle (phase 8) the report names it, and a fix waits for the data (`producers.md`).
+- **AQ.** `FormattingSwitchHelper`: a number format's sections, `positive;negative[;zero]`, each chosen by the
+  result's sign and formatted alone, as Word reads them (round cr089-p9's q00 to q03: two sections, an empty literal
+  zero section, `;;;''`, and none), with `''` as empty text. In `model/fields`, reached since CR-067 evaluates a field
+  whose cached result is empty.
+- **AR.** A `w:t` of `xsi:nil` read as an empty text (at load, or skipped in the walk as other nulls are). **Measured
+  on round cr089-p9** (CR §8 U19): Word reads it as `<w:t/>`, silently, the save and PDF the control's. Apache POI is
+  the suspected producer: on Jason's principle (phase 8) the report names it, and a fix waits for his word.

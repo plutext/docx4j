@@ -40,8 +40,10 @@ before (Word: the machine's). **Phase 8 done 2026-11-30** (Jason: "do 1 and 2, d
 Office; the rounds' producers tallied (`CR-089-notes/producers.md`). **Round 6 done 2026-11-30**
 (`CR-089-notes/round6-findings.md`): 50,000 more on 339fb2e93 with 2.12-docx4j.3 at cc2465b9a (r108), 5 lost
 (0.01 %), none a regression; none of round 5's classes recurs but V2 (1); docx4j's 4 in four new classes (AM, AN, AO,
-AP), two of them out of heap; the guards caught AQ and AR. **Phase 9 opened** for AM, AN, AO, AP, AQ and AR, not started, Word probes first for
-AM, AP, AQ and AR (Jason: "yes to all 3 decisions").
+AP), two of them out of heap; the guards caught AQ and AR. **Phase 9 opened** for AM, AN, AO, AP, AQ and AR
+(Jason: "yes to all 3 decisions"); Word round cr089-p9 measured AM, AP, AQ and AR (§8 U16 to U19). **Phase 9 started
+2026-11-30** (Jason: "commit and start phase 9; hold off on fixing AR for now. include the number formatter's second
+defect (the sign and zero) in phase 9"): AR held, AQ2 added.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -169,8 +171,8 @@ what was fixed. Then, by D1, the output's own guard.
   EMF+ dashed pen whose dash pattern POI's `HemfPlusPen` takes as lengths, not pen widths (some 200,000 dashes a
   shape, out of heap in Batik's stroker); AO, a compound text outline (CR-083's `Area` bands on a run's glyphs, one
   SVG path of 120 MB, out of heap); AP, a text box 4.9 pt wide holding 530,000 characters of white text (a timeout in
-  FOP's breaking of docx4j's container). The guards caught two more: AQ, a number format with an empty literal
-  section (22 fields, left out silently on 17.3.7), and AR, Apache POI's `<w:t xsi:nil="true"/>` (125 paragraphs left
+  FOP's breaking of docx4j's container). The guards caught two more: AQ, a number format with sections
+  (`positive;negative;zero`, which docx4j's formatter has never read; 22 fields, left out silently on 17.3.7), and AR, Apache POI's `<w:t xsi:nil="true"/>` (125 paragraphs left
   out, the document lost on 17.3.7).
 - **Phase 1, docx4j's own:** the table span, the footnote in an inline (it sits in the `fo:float` docx4j writes for
   a floating table, where XSL allows no footnote), the two null parts, and phase 0's F and G. **Gate:** core-tests,
@@ -361,24 +363,35 @@ what was fixed. Then, by D1, the output's own guard.
   a scanner for U2's shape written and timed, not run). AL and U2 themselves are not fixed: Word's reading of AL is
   measured (round cr089-al1), reported only. Tests: `ConversionReportProducerTest` (6), `PdfNotLostTest`
   (`theRefusalNamesTheProducer`).
-- **Phase 9, round 6's classes** (opened 2026-11-30, not started; Jason: "yes to all 3 decisions": commit round 6,
-  open a phase for AM, AN, AO and AP, and AQ and AR, Word probes first for AM, AP, AQ and AR;
-  `CR-089-notes/round6-findings.md` §4 to §6). **AM**, a body with no paragraph, which `AbstractWmlExporter.preprocess`
-  refuses ("MainDocumentPart empty", since 2013): converted as Word draws it (a probe; likely one empty page of the
-  section's size). **AN**, an EMF+ pen's dash pattern, which docx4j's copy of POI's `HemfPlusPen.applyObject` hands to
-  the stroke as lengths (dashes of 8 units on a pen 9,534 wide, some 200,000 a shape, out of heap in Batik's
-  stroker): the pattern and its offset in pen widths, as GDI+ reads them, with a floor on a dash's length; POI's own
-  code is the same, so the change is told to POI, and checked on the corpora's metafiles. **AO**, a compound text
-  outline, whose bands `ShapeRenderer.band` builds by `Area` arithmetic on strokes of a run's glyphs (a 120 MB path,
-  out of heap): drawn more cheaply (each band a stroke clipped inside or outside the glyphs, or the outline flattened
-  first), checked on the gate's WordArt documents, and a size guard on the path docx4j writes (left out and reported
-  over a limit). **AP**, a text box 4.9 pt wide holding 530,000 characters (a timeout in FOP's breaking of docx4j's
-  container): what Word draws for a box that can't hold a character a line (a probe), then that, or the overflow left
-  out and reported. **AQ**, a number format with an empty literal section (`''`), which CR-067's evaluator refuses:
-  read as Word reads it (a probe). **AR**, `<w:t xsi:nil="true"/>` (Apache POI), a `w:t` JAXBElement of null that the
-  FO walk takes for content: Word's reading probed; the fix, if any, in the light of phase 8's principle (the producer
-  named, its markup not accommodated first). **Gate:** core-tests, export-fo-tests, the fidelity corpora unmoved, and
-  round 6's 5 lost and 2 caught documents run again.
+- **Phase 9, round 6's classes** (opened 2026-11-30; Jason: "yes to all 3 decisions": commit round 6, open a phase
+  for AM, AN, AO and AP, and AQ and AR, Word probes first for AM, AP, AQ and AR; `CR-089-notes/round6-findings.md` §4
+  to §6). Word round cr089-p9 measured the four (§8 U16 to U19). **Started 2026-11-30** (Jason: "commit and start
+  phase 9; hold off on fixing AR for now. include the number formatter's second defect (the sign and zero) in phase
+  9"). **AM**, a body with no paragraph, which `AbstractWmlExporter.preprocess` refuses ("MainDocumentPart empty",
+  since 2013): one page of the section's size, its headers and footers drawn, as Word draws it (U16); an empty
+  `w:body` on the default page, as a body with no `w:sectPr` is now. **AN**, an EMF+ pen's dash pattern, which docx4j's
+  copy of POI's `HemfPlusPen.applyObject` hands to the stroke as lengths (dashes of 8 units on a pen 9,534 wide, some
+  200,000 a shape, out of heap in Batik's stroker): the pattern and its offset in pen widths, as GDI+ reads them,
+  with a floor on a dash's length; POI's own code is the same, so the change is told to POI, and checked on the
+  corpora's metafiles. **AO**, a compound text outline, whose bands `ShapeRenderer.band` builds by `Area` arithmetic
+  on strokes of a run's glyphs (a 120 MB path, out of heap): drawn more cheaply (each band a stroke clipped inside or
+  outside the glyphs, or the outline flattened first), checked on the gate's WordArt documents, and a size guard on
+  the path docx4j writes (left out and reported over a limit). **AP**, a text box too small for a line (4.9 by
+  7.65 pt with its insets; 530,000 characters, a timeout in FOP's breaking of docx4j's container): its text not
+  written, the box drawn, as Word draws it (U17); which dimension decides is unmeasured, so the rule is the line's: no
+  text where the box's inside can't hold one line's height or one character's width. Word's clipping of a bigger
+  box's overflow (U17's control) is not in this phase. **AQ**, a number format with sections
+  (`positive;negative[;zero]`), which `FormattingSwitchHelper` has never read (it takes the format as one pattern and throws at the
+  negative's `(`), reached since CR-067 evaluates a field with an empty cached result: each section chosen by the
+  result's sign and formatted alone, the negative's on the magnitude, a missing zero section the positive's, `''`
+  empty text (U18). **AQ2**, the formatter's sign and zero without sections (U18: `$#,##0.00` gives `$-1,234.50` and
+  `$   0.00` in Word, `-$1,234.50` and `$.00` in docx4j, whose "uniform filler" makes the `0` before the point a `#`):
+  the sign before the first digit, each `0` a digit and each `#` with no digit a space (the comma with them), as Word
+  writes them. **AR**, `<w:t xsi:nil="true"/>` (Apache POI), measured (U19: Word reads it as `<w:t/>`), **held**
+  (Jason: "hold off on fixing AR for now"): the guard leaves its paragraphs out, reported, and the refusal names POI
+  (phase 8); the portfolio surveys how other readers take it (Jason: "something for portfolio to consider for text
+  extraction handling"). **Gate:** core-tests, export-fo-tests, the fidelity corpora unmoved, and round 6's 5 lost
+  and 2 caught documents run again (AR's still caught).
 
 ## 5. Decisions (owner: Jason; recommendations)
 
@@ -791,6 +804,38 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   **Followed** in phase 7: U+001E and U+001F as `w:noBreakHyphen` and `w:softHyphen` are written; another control
   character a no-break space, narrower than Word's blank, reported `render.symbol.control`. Unmeasured: tab, line
   feed and carriage return in a `w:sym` (characters XML holds, written as before).
+- **U16. A body with no paragraph** (round 6's AM: a body holding a `w:sectPr` alone). **Measured on round cr089-p9**
+  (2026-11-30, VM go 544; m00 to m03 and the corpus document, each twice, all silent): Word adds one empty paragraph
+  and draws one page of the section's own size and margins, its header drawn (m01: 504 by 360 pt, "HEADERLINE m01",
+  as the control m00 with its empty paragraph); its save writes `<w:p/>` before the `w:sectPr`. An empty `w:body` (no
+  `w:sectPr` either) is one page on the machine's default (A4 and 1440 on the VM, as U12's j09), the save adding the
+  paragraph and that `w:sectPr`. To be followed in phase 9.
+- **U17. A text box too small for a line** (round 6's AP: `wps` 62492 by 96947 EMU, 4.9 by 7.65 pt, insets 7.2 pt
+  left and right and 3.6 pt top and bottom, `a:noAutofit`, `vertOverflow="overflow"`). **Measured on round
+  cr089-p9** (p00 to p03 and the corpus document, each twice, all silent; the compatibility checker shown on the
+  probes' saves, which have no compatibility settings): Word draws the box (its outline) and none of its text, not
+  even in the PDF's text layer, with the insets (p01), without the left and right ones (p02: 4.9 pt wide, but still
+  0.45 pt high inside) and with 3,000 characters (p03); the corpus document is 2 pages, with none of its box's
+  530,366 characters. Whether the width or the height (under half a point inside) decides is unmeasured: every probe
+  box was too small both ways. The probes have no `settings.xml`, so Word opened them in compatibility mode 12 (and
+  saved the box as VML); the corpus document, in mode 14, gives the same answer (the portfolio's reading). And in the
+  control (p00, 100 by 40 pt), Word clips the text at the box's bottom though `vertOverflow` is `overflow`: the second
+  line cut through, the third not drawn (both in the text layer), measured in mode 12 only. docx4j grows such a box with its text
+  (`overflow="visible"`, no height): a fidelity difference beyond AP. To be followed in phase 9 (the narrow box);
+  the clipping is unmeasured beyond the control.
+- **U18. A number format's sections** (round 6's AQ). **Measured on round cr089-p9** (q00 to q03, each twice, all
+  silent, the fields updated on open): `$#,##0.00;($#,##0.00)` gives `$1,234.50`, `($1,234.50)` (the negative section
+  formats the magnitude, its own literals showing the sign) and for zero the positive section's `$   0.00`;
+  `$#,##0.00;($#,##0.00);''` and `;;;''` give the same and, for zero, nothing; `$#,##0.00` alone gives
+  `$-1,234.50` for the negative (the sign before the first digit) and `$   0.00` for zero (each `#` before the
+  decimal point with no digit a space, the comma dropped). docx4j's `FormattingSwitchHelper` reads no sections, and
+  without them gives `-$1,234.50` and `$.00` (its "uniform filler" makes the `0` a `#`): wrong text, a second defect
+  beside AQ. To be followed in phase 9.
+- **U19. A `w:t` of `xsi:nil`** (round 6's AR: `<w:t xsi:nil="true"/>`, Apache POI). **Measured on round cr089-p9**
+  (r00, r01 and the corpus document, each twice, all silent): Word reads it as `<w:t/>`, an empty text, in mid-paragraph
+  and at a paragraph's end; its save and PDF are the control's (the empty runs dropped). The corpus document opens
+  silently, 54 Letter pages (its `w:sectPr` has no `w:pgSz`: U12's rule). To be followed in phase 9 if Jason says so
+  (phase 8's principle: the producer is named).
 
 ## 9. Phase 3, as built (29 November 2026)
 
