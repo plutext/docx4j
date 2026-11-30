@@ -52,7 +52,10 @@ none a regression (none phase 9's); none of round 6's classes recurs; V2 (2); do
 0's G in a text box's table; AV, a WMF's inverted bitmaps, a timeout); the guards caught AT (a comma-decimal numeric
 picture) and round 5's U2 again (LibreOffice). **Phase 10 opened 2026-12-01** for AS and AV, not started; AT's Word
 probe first; U2 not pursued (Jason: "commit; open phase 10; AT: run a Word probe; U2: ignore for now, that is an ancient
-version of LibreOffice").
+version of LibreOffice"). AT's Word rounds cr089-at1 and cr089-at2 (§8 U21): Word reads a formula's numbers and its
+`\#` picture by the machine's separators, never the document's. **AT's rule decided and AT in phase 10** (Jason, on
+Fable's reading: "yes to all 3; also address its 3 smaller points"): the document's recorded symbols with Word's
+algorithm, the host's locale never the default.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -440,6 +443,49 @@ what was fixed. Then, by D1, the output's own guard.
   `w:decimalSymbol` each way, under the VM's own regional settings and under a comma-decimal one; AT's rule, and
   whether it is in this phase, on Jason's word after it. Until then the field is left out and reported. **U2** not
   pursued (round 7's from LibreOffice 7.6, round 5's from 24.2).
+  **AT decided 2026-12-01**, after rounds cr089-at1 and cr089-at2 (§8 U21) and Fable's reading of them (Jason: "ask
+  fable what it thinks. this has implications for portfolio's text extraction stuff"; then "yes to all 3; also
+  address its 3 smaller points": the rule, AT in this phase, U21 committed with it). **The rule**, D18 kept and
+  carried through:
+  - *The symbols.* One triple, decimal, group and list, read once per document and used by the formula's parser, by
+    the `\#` picture of every field (`=`, MERGEFIELD, DOCPROPERTY, REF, SEQ, PAGE and the rest, all through
+    `FormattingSwitchHelper`), and by `NumberExtractor`: the decimal and the list separator the document's
+    `w:decimalSymbol` and `w:listSeparator` (Word writes the saving machine's on every save, U21), else `.` and `,`;
+    the group separator the other of `.` and `,`, with U+00A0 and U+202F also taken as grouping, in an operand and in
+    a picture (written as typed). The run's language no longer chooses the output's symbols, and the JVM's default
+    locale is never a fallback (the conversion's host is not the document's machine; the ports must agree). A
+    setting overrides the triple (a property and the conversion's settings), `host` an explicit choice of the JVM's
+    locale; `docx4j.Fields.Numbers.DecimalSymbol` becomes its decimal part. A language table (the group separator
+    of the document's language, Windows' values) was weighed and not taken: the language is Office's editing
+    language, not the regional format; for AT it gives lt-LT's `15060.240,96`, where the document's own picture and
+    operands group with `.`; and the space-grouping authors it would serve type the no-break space, now read.
+  - *Word's algorithm* (U21), with the triple for the machine's separators: an operand's group separator dropped
+    where 3 or more digits follow it, a syntax error where 1 or 2 do, any other separator character a syntax error;
+    with no picture, the most decimals among the operands (2 where none has any), trailing zeros dropped, grouped
+    where an operand was; in a picture, the decimal symbol the point, the group separator grouping, any other
+    character a literal at its place from the point, a `#` after the point on a trailing zero a space. Tests: Word's
+    results of cr089-at2 (at12, `.`, against the en-AU results; at11, `,`, against de-DE's), with the probe documents
+    (purpose-built) in core-tests; CR-067's and phase 9's tests kept.
+  **The three smaller points** (Fable's, Jason: "also address"):
+  - *When a field is evaluated.* The PDF and HTML writers show a field's cached result and evaluate it where the
+    result is empty (AT's one field) or the field is `w:dirty` (Word asks to update such a field on open; the
+    writers ignore `w:dirty` today, `CachedElseEvaluatedHandler`). An evaluation that fails falls back to a cached
+    result where there is one, reported, not left out; with none, as now (left out under best-effort, refused under
+    strict). `FieldUpdater`, which writes results into the document, takes the same triple, so a saved result
+    agrees with the PDF's.
+  - *Every consumer of the symbols* takes the one triple (above), so `\#` on a MERGEFIELD or DOCPROPERTY formats as a
+    formula's does, and the cell text `SUM(ABOVE)` reads is parsed with it.
+  - *What Word has not been seen to do* goes to §8 U21's unmeasured list, each followed by the rule above until
+    measured: a grouping other than threes (en-IN's 3;2: grouped in threes), de-CH's apostrophe (read as a literal),
+    a culture's negative-number pattern (the sign before the first digit, as U18), multi-character symbols (ignored,
+    the defaults taken), Word 14 and Mac Word (Mac Word reads macOS's settings), the date picture `\@` under other
+    cultures (its own probe, beyond this phase), and what producers other than Word write into `w:decimalSymbol`.
+    **Counted** over round 7's 50,000 (2026-12-01, by `docProps/app.xml`'s producer): Word's 47,383 record `,` and
+    `;` (23,017), `.` and `,` (21,968), `.` and `;` (947), `,` and `,` (502), `/` with the Arabic semicolon (14:
+    Persian Windows' decimal symbol) and 14 others, and 906 record neither. LibreOffice (235 of 235), WPS Office,
+    JasperReports and docx4j write neither, so the fallback `.` and `,` is theirs; PHPWord writes `.` and `;` (588 of
+    590), a constant, not its machine's. So the rule also needs a group separator for a decimal symbol that is
+    neither `.` nor `,`: `,` (unmeasured; Persian Windows' digit grouping is not read).
 
 ## 5. Decisions (owner: Jason; recommendations)
 
@@ -902,6 +948,36 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   n07); on `w:p`, `w:r`, `w:sdt`, `w:tr` and the `w:hdr` root it is ignored already. A reader that hides `xsi:nil`
   from JAXB as the part is read (prototyped: a `StreamReaderDelegate` in `JaxbXmlPart.inputStreamToXSR`) reads every
   case as Word does. **Built** in phase 9 (§11; Jason: "xsi:nil : build the filter in phase 9").
+- **U21. A formula's numbers and its numeric picture, by the machine's separators** (round 7's AT: `#.##0,00` in a
+  Lithuanian document whose `w:decimalSymbol` is `,`; Jason, 2026-12-01: "AT: run a Word probe"). **Measured on
+  rounds cr089-at1 and cr089-at2** (2026-12-01, VM go 553 and 555 to 558, every job silent, each twice): 15 formula
+  fields, then 25, in documents differing only in `w:decimalSymbol` and `w:listSeparator` (`,` `;`, `.` `,`, none, and
+  `,` `;` with the language lt-LT), with AT's document; under the VM's en-AU, then under lt-LT and de-DE (Set-Culture,
+  each window restored and its settings read back, on Jason's word in the VM session), then en-AU again. **Word reads
+  none of the document's `w:decimalSymbol`, `w:listSeparator` or language:** in each culture every document gives the
+  same results, and its save rewrites both settings to the machine's. One reading, the machine's decimal, group and
+  list separators its parameters (de-DE's results are en-AU's with `.` and `,` exchanged, 15 mirrored pairs of 15):
+  an operand's decimal symbol is the point; its group separator is dropped where 3 or more digits follow it
+  (`3,4528` is 34528 under en-AU) and a syntax error where 1 or 2 do (`0,85`); any other separator character is a
+  syntax error (`.` under lt-LT); the list separator parts a function's arguments. With no picture, the result has
+  the most decimals among the operands, trailing zeros dropped, 2 where none has any (`=2^0.5` is `1.4`, CR-067
+  §13's unexplained case; `=1234567.891` keeps three; CR-067's own Word save agrees: `=1/3` is `0.33`,
+  `=ROUND(2.345,2)` `2.35`, `=INT(3.7)` `3`), and is grouped where an operand was. In a picture, the
+  machine's decimal symbol marks the point and its group separator turns grouping on; any other character is a
+  literal at its place, counted from the point; a `#` after the point whose digit is a trailing zero is a space.
+  So `52000000/3,4528 \# "#.##0,00"` is `15.060.240,96` under de-DE, `15060.240,96` under lt-LT (its group
+  separator is U+00A0, so the `.` is a literal) and `1,506.02410` under en-AU. AT's document's formulas give its
+  author's evident numbers only under de-DE; its cached results (plain spaces, no decimals) match none of the three.
+  docx4j (CR-067's D18: the document's `w:decimalSymbol` and `w:listSeparator` stand for the machine's, the group
+  separator the other of `.` and `,`) matches Word's en-AU results on the `.` document in 15 of 25 fields, and de-DE's
+  on the `,` document in 7 of 25: its picture takes `.` as the point whatever the symbols (AT's
+  `FieldFormattingException`), with the run's language (else the JVM's locale) choosing the output's symbols; its default is 2 decimals; a
+  separator followed by more than 3 digits is a syntax error; a picture's other characters fail. **To be followed**
+  in phase 10 (§4; Jason, 2026-12-01, on Fable's reading: "yes to all 3"): the document's recorded symbols stand
+  for the machine's (D18 kept), Word's algorithm with them. **Unmeasured, followed by that rule until measured:** a
+  grouping other than threes (en-IN's 3;2), de-CH's apostrophe, a culture's negative-number pattern, multi-character
+  symbols, Word 14 and Mac Word, the date picture `\@` under other cultures, and the values other producers write
+  into `w:decimalSymbol` and `w:listSeparator`.
 
 ## 9. Phase 3, as built (29 November 2026)
 

@@ -88,7 +88,9 @@ for U2's shape is written and timed, not run).
 
 Decided 2026-12-01 (Jason: "commit; open phase 10; AT: run a Word probe; U2: ignore for now, that is an ancient
 version of LibreOffice"): CR-089's phase 10 for AS and AV, not started; AT's Word probe first; U2 not pursued; V2 set
-aside as before. As read at the round:
+aside as before. AT's Word rounds (cr089-at1, cr089-at2) then found that Word reads a formula's numbers and picture
+by the machine's separators, never the document's (CR-089 §8 U21), and AT went into phase 10 with its rule the same
+day (Jason: "yes to all 3"; CR-089 §4). As read at the round:
 
 - **AS.** Either or both: at the root, `BookmarkMover`'s walk treating `w:txbxContent` as a new block container (the
   anchor's paragraph kept aside while in it and restored after, not set to null), so the cell's bookmark moves into
