@@ -266,6 +266,9 @@ public class HemfPicture implements Iterable<HemfRecord>, GenericRecord {
 
             HemfGraphics g = new HemfGraphics(ctx, b);
 
+            // docx4j: a bitmap drawn twice with SRCINVERT is drawn once, masked (CR-089 phase 10, AV)
+            g.pairInvertedBitmaps(getRecords());
+
             int idx = 0;
             for (HemfRecord r : getRecords()) {
                 try {
@@ -274,6 +277,7 @@ public class HemfPicture implements Iterable<HemfRecord>, GenericRecord {
                 }
                 idx++;
             }
+            g.flushInvertedBitmaps();
         } finally {
             ctx.setTransform(at);
             ctx.setClip(clip);

@@ -26,6 +26,8 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -229,13 +231,16 @@ public class PdfNotLostTest {
 	}
 
 	/** G: a block-level content control holding block-level bookmarks, in a VML text box: the bookmark's anchor is an
-	 *  fo:block (an fo:inline is invalid among the box's blocks). */
+	 *  fo:block (an fo:inline is invalid among the box's blocks).  Since 17.3.8 BookmarkMover reaches a text box's
+	 *  content (class AS), and the bookmark is in the box's paragraph before the FO is written: the fo:block is what
+	 *  is written where that preprocess is switched off, and both are checked. */
 	@Test
 	public void gABookmarkAmongTheBlocksOfAVmlTextBox() throws Exception {
 		WordprocessingMLPackage p = textBox("<w:p><w:r><w:pict><v:shape id=\"_x0000_s1026\" type=\"#_x0000_t202\" "
 				+ "style=\"position:absolute;margin-left:0;margin-top:0;width:150pt;height:50pt;z-index:1\">"
 				+ "<v:textbox>" + TXBX_CONTENT + "</v:textbox></v:shape></w:pict></w:r></w:p>");
-		assertAnchorIsABlock(fo(p));
+		assertAnchorIsABlock(foWithoutBookmarkMover(p));
+		assertAnchorIsInItsParagraph(fo(p));
 		assertPdf(p);
 	}
 
@@ -252,7 +257,8 @@ public class PdfNotLostTest {
 				+ "<wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1905000\" cy=\"635000\"/></a:xfrm>"
 				+ "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></wps:spPr>"
 				+ "<wps:txbx>" + TXBX_CONTENT + "</wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>");
-		assertAnchorIsABlock(fo(p));
+		assertAnchorIsABlock(foWithoutBookmarkMover(p));
+		assertAnchorIsInItsParagraph(fo(p));
 		assertPdf(p);
 	}
 
@@ -942,6 +948,102 @@ public class PdfNotLostTest {
 		assertPdf(loaded);
 	}
 
+	/** AS (CR-089 round 7): a bookmark before a table cell's paragraph, in a text box (the document's: a wps:txbx
+	 *  holding a one-cell table, its row of an exact height, the cell beginning w:bookmarkStart, a TOC's target).
+	 *  BookmarkMover took the box's content for part of the paragraph the box is anchored in and left the bookmark
+	 *  among the cell's blocks, where its fo:inline is FO that XSL forbids (in the fo:table-cell, or in the
+	 *  fo:block-container of an exact-height row), and FOP refused the document.  Now the mover treats the box's
+	 *  content as the body's, and the bookmark is in the cell's paragraph; and with that preprocess switched off,
+	 *  the anchor is an fo:block (G's, which didn't know a cell's content during the walk).  Each case under strict,
+	 *  complete, a link to the bookmark finding it. */
+	@Test
+	public void asABookmarkBeforeACellParagraphInATextBox() throws Exception {
+		String start = "<w:bookmarkStart w:id=\"1\" w:name=\"AsTarget\"/>", end = "<w:bookmarkEnd w:id=\"1\"/>";
+		String direct = start + "<w:p><w:r><w:t>THE TARGET</w:t></w:r></w:p>" + end;
+		String exact = "<w:trPr><w:trHeight w:val=\"400\" w:hRule=\"exact\"/></w:trPr>";
+		String[][] cases = {
+				{"a cell in the body", asCell("", start, end)},
+				{"a VML box", asAnchored(vmlBoxHolding(direct))},
+				{"a cell in a VML box", asAnchored(vmlBoxHolding(asCell("", start, end) + "<w:p/>"))},
+				{"an exact-height cell in a VML box", asAnchored(vmlBoxHolding(asCell(exact, start, end) + "<w:p/>"))},
+				{"a DrawingML box", asAnchored(wpsBoxHolding(direct))},
+				{"a cell in a DrawingML box", asAnchored(wpsBoxHolding(asCell("", start, end) + "<w:p/>"))},
+				{"an exact-height cell in a DrawingML box", asAnchored(wpsBoxHolding(asCell(exact, start, end) + "<w:p/>"))},
+		};
+		DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+		dbf.setNamespaceAware(true);
+		for (String[] c : cases) {
+			for (boolean mover : new boolean[] {true, false}) {
+				String what = c[0] + (mover ? "" : ", BookmarkMover off");
+				WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+				MainDocumentPart mdp = p.getMainDocumentPart();
+				para(mdp, "BEFORE.");
+				mdp.getContent().add(el(c[1]));
+				mdp.getContent().add(el("<w:p><w:hyperlink w:anchor=\"AsTarget\"><w:r><w:t>THE LINK</w:t></w:r></w:hyperlink></w:p>"));
+
+				Document fo = dbf.newDocumentBuilder().parse(
+						new ByteArrayInputStream(asStrict(p, FOSettings.INTERNAL_FO_MIME, mover, what)));
+				Element anchor = anchor(fo, "AsTarget");
+				Element parent = (Element) anchor.getParentNode();
+				if (mover) {
+					assertEquals(what, "inline", anchor.getLocalName());
+					assertEquals(what, "block", parent.getLocalName());
+					assertTrue(what + ": in its paragraph, " + parent.getTextContent(), parent.getTextContent().contains("THE TARGET"));
+				} else {
+					assertEquals(what, "block", anchor.getLocalName());
+					assertTrue(what + ": among blocks, in fo:" + parent.getLocalName(),
+							"table-cell".equals(parent.getLocalName()) || "block-container".equals(parent.getLocalName()));
+				}
+				assertTrue(what, text(fo).contains("THE TARGET"));
+				NodeList links = fo.getElementsByTagNameNS(FO, "basic-link");
+				assertEquals(what, 1, links.getLength());
+				assertEquals(what, "AsTarget", ((Element) links.item(0)).getAttribute("internal-destination"));
+
+				byte[] pdf = asStrict(p, "application/pdf", mover, what);
+				assertTrue(what + ": a PDF, " + pdf.length + " bytes",
+						pdf.length > 4 && pdf[0] == '%' && pdf[1] == 'P' && pdf[2] == 'D' && pdf[3] == 'F');
+			}
+		}
+	}
+
+	/** Under strict, with BookmarkMover or without; the report complete */
+	private static byte[] asStrict(WordprocessingMLPackage p, String mime, boolean mover, String what) throws Exception {
+		FOSettings settings = Docx4J.createFOSettings();
+		settings.setOpcPackage(p);
+		settings.setApacheFopMime(mime);
+		settings.setErrorHandling(org.docx4j.convert.out.ErrorHandling.STRICT);
+		if (!mover) settings.getFeatures().remove(org.docx4j.convert.out.ConversionFeatures.PP_COMMON_MOVE_BOOKMARKS);
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		Docx4J.toFO(settings, out, Docx4J.FLAG_NONE);
+		assertTrue(what + ": " + settings.getReport(), settings.getReport().isComplete());
+		return out.toByteArray();
+	}
+
+	/** A one-cell table whose cell begins with the bookmark, before its paragraph */
+	private static String asCell(String trPr, String start, String end) {
+		return "<w:tbl><w:tblPr><w:tblW w:w=\"3000\" w:type=\"dxa\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid>"
+				+ "<w:tr>" + trPr + "<w:tc><w:tcPr><w:tcW w:w=\"3000\" w:type=\"dxa\"/></w:tcPr>" + start
+				+ "<w:p><w:r><w:t>THE TARGET</w:t></w:r></w:p>" + end + "</w:tc></w:tr></w:tbl>";
+	}
+
+	private static String asAnchored(String box) {
+		return "<w:p><w:r><w:t>ANCHOR</w:t></w:r><w:r>" + box + "</w:r></w:p>";
+	}
+
+	private static String wpsBoxHolding(String content) {
+		String marker = "<w:p><w:r><w:t>CONTENT</w:t></w:r></w:p>";
+		String box = wpsBox(2540000, 1270000, "<a:noAutofit/>", "CONTENT");
+		assertTrue(box.contains(marker));
+		return box.replace(marker, content);
+	}
+
+	private static String vmlBoxHolding(String content) {
+		String marker = "<w:p><w:r><w:t>CONTENT</w:t></w:r></w:p>";
+		String box = vmlBox("width:200pt;height:100pt", "CONTENT");
+		assertTrue(box.contains(marker));
+		return box.replace(marker, content);
+	}
+
 	private static String wpsBox(long cx, long cy, String autofit, String text) {
 		return "<w:drawing><wp:anchor distT=\"0\" distB=\"0\" distL=\"114300\" distR=\"114300\" simplePos=\"0\" relativeHeight=\"1\" "
 				+ "behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/>"
@@ -1071,6 +1173,212 @@ public class PdfNotLostTest {
 		}
 	}
 
+	/** AT (round 7): a numeric picture and a formula's numbers in a comma-decimal document's own symbols
+	 *  ({@code w:decimalSymbol} ",", {@code w:listSeparator} ";"), as Word reads them on its author's machine (de-DE's,
+	 *  round cr089-at2, CR-089 U21); the picture was refused ({@code FieldFormattingException}: a grouping comma after
+	 *  the point) and the field left out.  And a {@code w:dirty} field, which Word updates on open, evaluated over its
+	 *  stale cached result; one whose evaluation fails, its cached result, reported, not left out (CR-089 phase 10). */
+	@Test
+	public void atANumericPictureInTheDocumentsSymbols() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		org.docx4j.wml.CTSettings settings = mdp.getDocumentSettingsPart(true).getJaxbElement();
+		org.docx4j.wml.CTSettings.DecimalSymbol d = new org.docx4j.wml.CTSettings.DecimalSymbol();
+		d.setVal(",");
+		settings.setDecimalSymbol(d);
+		org.docx4j.wml.CTSettings.ListSeparator l = new org.docx4j.wml.CTSettings.ListSeparator();
+		l.setVal(";");
+		settings.setListSeparator(l);
+		mdp.getContent().add(el("<w:p><w:r><w:t xml:space=\"preserve\">AT [</w:t></w:r>"
+				+ "<w:fldSimple w:instr=\" =52000000/3,4528 \\# &quot;#.##0,00&quot; \"/><w:r><w:t>]</w:t></w:r></w:p>"));
+		mdp.getContent().add(el("<w:p><w:r><w:t xml:space=\"preserve\">SUM [</w:t></w:r>"
+				+ "<w:fldSimple w:instr=\" =SUM(1,5;2,25) \"/><w:r><w:t>]</w:t></w:r></w:p>"));
+		mdp.getContent().add(el("<w:p><w:r><w:t xml:space=\"preserve\">DIRTY [</w:t></w:r>"
+				+ "<w:fldSimple w:instr=\" =1+1 \" w:dirty=\"true\"><w:r><w:t>stale</w:t></w:r></w:fldSimple>"
+				+ "<w:r><w:t>]</w:t></w:r></w:p>"));
+		mdp.getContent().add(el("<w:p><w:r><w:t xml:space=\"preserve\">CLEAN [</w:t></w:r>"
+				+ "<w:fldSimple w:instr=\" =1+1 \"><w:r><w:t>kept</w:t></w:r></w:fldSimple><w:r><w:t>]</w:t></w:r></w:p>"));
+		// a complex field's dirty flag (its begin w:fldChar), carried by FieldsCombiner
+		mdp.getContent().add(el("<w:p><w:r><w:t xml:space=\"preserve\">COMPLEX [</w:t></w:r>"
+				+ "<w:r><w:fldChar w:fldCharType=\"begin\" w:dirty=\"true\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> =2*3 </w:instrText></w:r>"
+				+ "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>stale</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>"
+				+ "<w:r><w:t>]</w:t></w:r></w:p>"));
+		// a date picture's names in the language of the field's own run (Word round cr089-at3), not the document's
+		mdp.getContent().add(el("<w:p><w:r><w:t xml:space=\"preserve\">MONTH [</w:t></w:r>"
+				+ "<w:fldSimple w:instr=\" DATE \\@ &quot;MMMM&quot; \"><w:r><w:rPr><w:lang w:val=\"de-DE\"/></w:rPr><w:t>x</w:t></w:r></w:fldSimple>"
+				+ "<w:r><w:t>]</w:t></w:r></w:p>"));
+		// a picture docx4j refuses ('x' before the point): the cached result, reported
+		mdp.getContent().add(el("<w:p><w:r><w:t xml:space=\"preserve\">FAILS [</w:t></w:r>"
+				+ "<w:fldSimple w:instr=\" =123456 \\# x#,#x \" w:dirty=\"true\"><w:r><w:t>cached</w:t></w:r></w:fldSimple>"
+				+ "<w:r><w:t>]</w:t></w:r></w:p>"));
+
+		FOSettings foSettings = Docx4J.createFOSettings();
+		foSettings.setOpcPackage(p);
+		foSettings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
+		foSettings.setErrorHandling(org.docx4j.convert.out.ErrorHandling.STRICT);
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		Docx4J.toFO(foSettings, out, Docx4J.FLAG_NONE);
+		assertTrue(foSettings.getReport().toString(), foSettings.getReport().isComplete());
+		String text = new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8).replaceAll("<[^>]*>", "");
+		assertTrue(text, text.contains("AT [15.060.240,96]"));
+		assertTrue(text, text.contains("SUM [3,75]"));
+		assertTrue(text, text.contains("DIRTY [2]"));
+		assertTrue(text, text.contains("CLEAN [kept]"));
+		assertTrue(text, text.contains("COMPLEX [6]"));
+		assertTrue(text, text.contains("FAILS [cached]"));
+		String month = new java.text.SimpleDateFormat("MMMM", java.util.Locale.GERMANY).format(new java.util.Date());
+		assertTrue(text, text.contains("MONTH [" + month + "]"));
+		boolean reported = false;
+		for (org.docx4j.convert.out.ConversionReport.Entry e : foSettings.getReport().getEntries()) {
+			if (org.docx4j.convert.out.common.writer.AbstractFldSimpleWriter.FIELD_CACHED.equals(e.getCode())) {
+				reported = true;
+				assertTrue(e.toString(), !e.isLeftOut());
+			}
+		}
+		assertTrue(foSettings.getReport().toString(), reported);
+
+		// the conversion's own symbols, whatever the document records
+		foSettings = Docx4J.createFOSettings();
+		foSettings.setOpcPackage(p);
+		foSettings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
+		foSettings.setNumberSymbols(".,,");
+		out = new ByteArrayOutputStream();
+		Docx4J.toFO(foSettings, out, Docx4J.FLAG_NONE);
+		text = new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8).replaceAll("<[^>]*>", "");
+		assertTrue(text, text.contains("AT [1,506.02410]")); // as en-AU's Word reads the formula
+		assertPdf(p);
+	}
+
+	/** AV (CR-089 round 7's a41ba2895a, Microsoft Office Outlook 12): a WMF from a PostScript driver, which shows each
+	 *  piece of a picture by drawing its bitmap twice with SRCINVERT and a black polygon in between (the bitmap where
+	 *  the polygon is; 74 such pairs in the document's larger WMF, and as many of a strip below it).  docx4j's copy of
+	 *  POI drew each SRCINVERT with AlphaComposite.SRC_IN, which Batik writes as a filter on BackgroundImage; FOP draws
+	 *  such a filter by rasterising everything beneath it, bitmap upon bitmap, and there was no PDF in 300 s.  Now a
+	 *  pair is drawn once, the bitmap clipped to the polygon, and the SVG has no filter.  Here: 40 pairs over a
+	 *  picture, each with the strip's pair interleaved as the document has them, and an icon the other way (SRCAND
+	 *  its mask, then one SRCINVERT). */
+	@Test(timeout = 120000)
+	public void avAMetafilesInvertedBitmaps() throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		para(mdp, "BEFORE the picture.");
+		org.docx4j.openpackaging.parts.WordprocessingML.MetafileWmfPart part =
+				new org.docx4j.openpackaging.parts.WordprocessingML.MetafileWmfPart(
+						new org.docx4j.openpackaging.parts.PartName("/word/media/image1.wmf"));
+		part.setBinaryData(invertedBitmapsWmf(40));
+		String relId = mdp.addTargetPart(part).getId();
+		mdp.getContent().add(el("<w:p><w:r><w:drawing><wp:inline><wp:extent cx=\"2540000\" cy=\"2540000\"/><wp:docPr id=\"1\" name=\"p1\"/>"
+				+ "<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">"
+				+ "<pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">"
+				+ "<pic:nvPicPr><pic:cNvPr id=\"9\" name=\"p1\"/><pic:cNvPicPr/></pic:nvPicPr>"
+				+ "<pic:blipFill><a:blip r:embed=\"" + relId + "\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>"
+				+ "<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"2540000\" cy=\"2540000\"/></a:xfrm>"
+				+ "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>"
+				+ "</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"));
+		para(mdp, "AFTER the picture.");
+
+		Document fo = strictFo(p);
+		String svgNs = "http://www.w3.org/2000/svg";
+		assertEquals("the metafile, as SVG", 1, fo.getElementsByTagNameNS(svgNs, "svg").getLength());
+		assertEquals("no filter", 0, fo.getElementsByTagNameNS(svgNs, "filter").getLength());
+		NodeList images = fo.getElementsByTagNameNS(svgNs, "image");
+		// the picture itself, each pair's bitmap once (not twice, and the strip's not at all), the icon's mask and the icon
+		assertEquals("bitmaps drawn", 1 + 40 + 2, images.getLength());
+		int clipped = 0;
+		for (int i = 0; i < images.getLength(); i++) {
+			Element image = (Element) images.item(i);
+			assertFalse("a bitmap with a filter", image.hasAttribute("filter") && !"none".equals(image.getAttribute("filter")));
+			if (image.hasAttribute("clip-path")) clipped++;
+		}
+		assertTrue("the pairs' bitmaps are clipped to their polygons: " + clipped, clipped >= 40);
+		assertFalse("BackgroundImage", XmlUtils.w3CDomNodeToString(fo).contains("BackgroundImage"));
+		assertTrue(text(fo).contains("AFTER the picture."));
+		assertPdf(p);
+	}
+
+	/** A placeable WMF, 1,000 by 1,000 units: a bitmap over all of it (SRCCOPY); then, a number of times, that
+	 *  bitmap and a strip below it with SRCINVERT, a black polygon somewhere on the picture, and the two with
+	 *  SRCINVERT again; then an icon, its mask with SRCAND and its bitmap with SRCINVERT. */
+	private static byte[] invertedBitmapsWmf(int pairs) {
+		final int SRCCOPY = 0x00CC0020, SRCINVERT = 0x00660046, SRCAND = 0x008800C6;
+		ByteArrayOutputStream records = new ByteArrayOutputStream();
+		int[] largest = {8};
+		wmfRecord(records, largest, 0x020B, shorts(0, 0)); // META_SETWINDOWORG
+		wmfRecord(records, largest, 0x020C, shorts(1000, 1000)); // META_SETWINDOWEXT
+		wmfRecord(records, largest, 0x0201, shorts(0xFFFF, 0x00FF)); // META_SETBKCOLOR white
+		wmfRecord(records, largest, 0x0102, shorts(1)); // META_SETBKMODE TRANSPARENT
+		wmfRecord(records, largest, 0x02FC, shorts(0, 0, 0, 0)); // META_CREATEBRUSHINDIRECT: BS_SOLID, black
+		wmfRecord(records, largest, 0x02FA, shorts(5, 0, 0, 0, 0)); // META_CREATEPENINDIRECT: PS_NULL
+		wmfRecord(records, largest, 0x012D, shorts(0)); // META_SELECTOBJECT the brush
+		wmfRecord(records, largest, 0x012D, shorts(1)); // META_SELECTOBJECT the pen
+		byte[] picture = dib24(0xFF0000, 0x00FF00), strip = dib24(0x0000FF, 0x0000FF);
+		wmfRecord(records, largest, 0x0F43, stretchDib(SRCCOPY, picture, 0, 0, 1000, 900));
+		for (int i = 0; i < pairs; i++) {
+			int x = 20 + (i % 8) * 120, y = 20 + (i / 8) * 150;
+			wmfRecord(records, largest, 0x0F43, stretchDib(SRCINVERT, picture, 0, 0, 1000, 900));
+			wmfRecord(records, largest, 0x0F43, stretchDib(SRCINVERT, strip, 0, 900, 1000, 10));
+			wmfRecord(records, largest, 0x0324, shorts(3, x, y, x + 100, y + 20, x + 40, y + 120)); // META_POLYGON, a triangle
+			wmfRecord(records, largest, 0x0F43, stretchDib(SRCINVERT, picture, 0, 0, 1000, 900));
+			wmfRecord(records, largest, 0x0F43, stretchDib(SRCINVERT, strip, 0, 900, 1000, 10));
+		}
+		// the icon: 8 by 8, its mask's left half black, its bitmap's right half black
+		ByteBuffer mask = ByteBuffer.allocate(40 + 8 + 8 * 4).order(ByteOrder.LITTLE_ENDIAN);
+		mask.putInt(40).putInt(8).putInt(8).putShort((short) 1).putShort((short) 1).putInt(0).putInt(8 * 4).putInt(0).putInt(0).putInt(2)
+				.putInt(0).putInt(0x00000000).putInt(0x00FFFFFF);
+		for (int y = 0; y < 8; y++) mask.putInt(0x0000000F);
+		wmfRecord(records, largest, 0x0F43, stretchDib(SRCAND, mask.array(), 900, 920, 80, 80));
+		wmfRecord(records, largest, 0x0F43, stretchDib(SRCINVERT, dib24(0xFF00FF, 0x000000), 900, 920, 80, 80));
+
+		byte[] r = records.toByteArray();
+		ByteBuffer b = ByteBuffer.allocate(22 + 18 + r.length + 6).order(ByteOrder.LITTLE_ENDIAN);
+		b.putInt(0x9AC6CDD7).putShort((short) 0).putShort((short) 0).putShort((short) 0).putShort((short) 1000).putShort((short) 1000)
+				.putShort((short) 1000).putInt(0).putShort((short) 0); // placeable header
+		b.putShort((short) 1).putShort((short) 9).putShort((short) 0x300).putInt((18 + r.length + 6) / 2).putShort((short) 2)
+				.putInt(largest[0]).putShort((short) 0); // header
+		b.put(r);
+		b.putInt(3).putShort((short) 0); // META_EOF
+		return b.array();
+	}
+
+	private static byte[] shorts(int... words) {
+		ByteBuffer b = ByteBuffer.allocate(2 * words.length).order(ByteOrder.LITTLE_ENDIAN);
+		for (int v : words) b.putShort((short) v);
+		return b.array();
+	}
+
+	private static void wmfRecord(ByteArrayOutputStream records, int[] largest, int function, byte[] parameters) {
+		int words = 3 + parameters.length / 2;
+		largest[0] = Math.max(largest[0], words);
+		ByteBuffer b = ByteBuffer.allocate(6).order(ByteOrder.LITTLE_ENDIAN);
+		b.putInt(words).putShort((short) function);
+		records.write(b.array(), 0, 6);
+		records.write(parameters, 0, parameters.length);
+	}
+
+	/** META_STRETCHDIB's parameters: the whole of an 8 by 8 bitmap to the rectangle */
+	private static byte[] stretchDib(int rop, byte[] dib, int x, int y, int w, int h) {
+		ByteBuffer b = ByteBuffer.allocate(22 + dib.length).order(ByteOrder.LITTLE_ENDIAN);
+		b.putInt(rop).putShort((short) 0);
+		b.putShort((short) 8).putShort((short) 8).putShort((short) 0).putShort((short) 0);
+		b.putShort((short) h).putShort((short) w).putShort((short) y).putShort((short) x);
+		b.put(dib);
+		return b.array();
+	}
+
+	/** A bitmap of 8 by 8 at 24 bits a pixel, its left half one colour and its right half the other */
+	private static byte[] dib24(int left, int right) {
+		ByteBuffer b = ByteBuffer.allocate(40 + 8 * 8 * 3).order(ByteOrder.LITTLE_ENDIAN);
+		b.putInt(40).putInt(8).putInt(8).putShort((short) 1).putShort((short) 24).putInt(0).putInt(8 * 8 * 3).putInt(0).putInt(0).putInt(0)
+				.putInt(0);
+		for (int y = 0; y < 8; y++) {
+			for (int x = 0; x < 8; x++) {
+				int c = x < 4 ? left : right;
+				b.put((byte) c).put((byte) (c >> 8)).put((byte) (c >> 16));
+			}
+		}
+		return b.array();
+	}
+
 	/** The font-size of the nearest element holding a text, from the text's parent up */
 	private static String inlineSize(Document fo, String text) {
 		NodeList inlines = fo.getElementsByTagNameNS(FO, "inline");
@@ -1123,14 +1431,31 @@ public class PdfNotLostTest {
 			+ "</w:sdtContent></w:sdt></w:txbxContent>";
 
 	private static void assertAnchorIsABlock(Document fo) {
+		Element anchor = anchor(fo, "InTheBox");
+		assertEquals("block", anchor.getLocalName());
+		assertTrue(text(fo).contains("IN THE BOX"));
+	}
+
+	/** The bookmark moved into the box's paragraph by BookmarkMover: an fo:inline in that paragraph's fo:block */
+	private static void assertAnchorIsInItsParagraph(Document fo) {
+		Element anchor = anchor(fo, "InTheBox");
+		assertEquals("inline", anchor.getLocalName());
+		assertEquals("block", anchor.getParentNode().getLocalName());
+		assertTrue(anchor.getParentNode().getTextContent().contains("IN THE BOX"));
+	}
+
+	/** The one FO element with this id */
+	private static Element anchor(Document fo, String id) {
 		Element anchor = null;
 		NodeList all = fo.getElementsByTagNameNS(FO, "*");
 		for (int i = 0; i < all.getLength(); i++) {
-			if ("InTheBox".equals(((Element) all.item(i)).getAttribute("id"))) anchor = (Element) all.item(i);
+			if (id.equals(((Element) all.item(i)).getAttribute("id"))) {
+				assertEquals("the id " + id + " twice", null, anchor);
+				anchor = (Element) all.item(i);
+			}
 		}
-		assertNotNull("the bookmark's anchor", anchor);
-		assertEquals("block", anchor.getLocalName());
-		assertTrue(text(fo).contains("IN THE BOX"));
+		assertNotNull("the bookmark's anchor " + id, anchor);
+		return anchor;
 	}
 
 	// ------------------------------------------------------------------ fixtures
@@ -1207,6 +1532,20 @@ public class PdfNotLostTest {
 		FOSettings settings = Docx4J.createFOSettings();
 		settings.setOpcPackage(p);
 		settings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		Docx4J.toFO(settings, out, Docx4J.FLAG_NONE);
+		DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+		dbf.setNamespaceAware(true);
+		return dbf.newDocumentBuilder().parse(new ByteArrayInputStream(out.toByteArray()));
+	}
+
+	/** The visitor route's FO with the BookmarkMover preprocess switched off (PP_COMMON_MOVE_BOOKMARKS): a bookmark
+	 *  among blocks reaches the FO writer where it was */
+	private static Document foWithoutBookmarkMover(WordprocessingMLPackage p) throws Exception {
+		FOSettings settings = Docx4J.createFOSettings();
+		settings.setOpcPackage(p);
+		settings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
+		settings.getFeatures().remove(org.docx4j.convert.out.ConversionFeatures.PP_COMMON_MOVE_BOOKMARKS);
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		Docx4J.toFO(settings, out, Docx4J.FLAG_NONE);
 		DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();

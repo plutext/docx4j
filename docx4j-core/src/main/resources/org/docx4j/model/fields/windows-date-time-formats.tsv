@@ -1,0 +1,579 @@
+# Windows' short date and long time patterns, with the AM and PM designators, by culture name: what Word
+# writes for a date field with no \@ picture, in the document's default language (CR-089 phase 10, round
+# cr089-at4). Read on the Word VM (Windows, 2026-12-01) for each of .NET's specific cultures with Win32's
+# GetLocaleInfoEx and LOCALE_NOUSEROVERRIDE: LOCALE_SSHORTDATE, LOCALE_STIMEFORMAT, LOCALE_S1159, LOCALE_S2359.
+# Neutral cultures are not listed. Columns: name, short date, long time, AM, PM (tab-separated).
+aa-DJ	dd/MM/yyyy	h:mm:ss tt	saaku	carra
+aa-ER	dd/MM/yyyy	h:mm:ss tt	saaku	carra
+aa-ET	dd/MM/yyyy	h:mm:ss tt	saaku	carra
+af-NA	yyyy-MM-dd	h:mm:ss tt	vm.	nm.
+af-ZA	yyyy-MM-dd	HH:mm:ss	vm.	nm.
+agq-CM	d/M/yyyy	HH:mm:ss	a.g	a.k
+ak-GH	yyyy/MM/dd	h:mm:ss tt	AN	EW
+am-ET	dd/MM/yyyy	h:mm:ss tt	ጥዋት	ከሰዓት
+ar-001	d/M/yyyy	h:mm:ss tt	ص	م
+ar-AE	dd/MM/yyyy	hh:mm:ss tt	ص	م
+ar-BH	dd/MM/yyyy	hh:mm:ss tt	ص	م
+ar-DJ	d/M/yyyy	h:mm:ss tt	ص	م
+ar-DZ	dd-MM-yyyy	H:mm:ss	ص	م
+ar-EG	dd/MM/yyyy	hh:mm:ss tt	ص	م
+ar-ER	d/M/yyyy	h:mm:ss tt	ص	م
+ar-IL	d/M/yyyy	H:mm:ss	ص	م
+ar-IQ	dd/MM/yyyy	hh:mm:ss tt	ص	م
+ar-JO	dd/MM/yyyy	hh:mm:ss tt	ص	م
+ar-KM	d/M/yyyy	HH:mm:ss	ص	م
+ar-KW	dd/MM/yyyy	hh:mm:ss tt	ص	م
+ar-LB	dd/MM/yyyy	hh:mm:ss tt	ص	م
+ar-LY	dd/MM/yyyy	hh:mm:ss tt	ص	م
+ar-MA	dd-MM-yyyy	H:mm:ss	ص	م
+ar-MR	d/M/yyyy	h:mm:ss tt	ص	م
+ar-OM	dd/MM/yyyy	hh:mm:ss tt	ص	م
+ar-PS	d/M/yyyy	h:mm:ss tt	ص	م
+ar-QA	dd/MM/yyyy	hh:mm:ss tt	ص	م
+ar-SA	dd/MM/yyyy	hh:mm:ss tt	ص	م
+ar-SD	d/M/yyyy	h:mm:ss tt	ص	م
+ar-SO	d/M/yyyy	h:mm:ss tt	ص	م
+ar-SS	d/M/yyyy	h:mm:ss tt	ص	م
+ar-SY	dd/MM/yyyy	hh:mm:ss tt	ص	م
+ar-TD	d/M/yyyy	h:mm:ss tt	ص	م
+ar-TN	dd-MM-yyyy	H:mm:ss	ص	م
+ar-YE	dd/MM/yyyy	hh:mm:ss tt	ص	م
+arn-CL	dd-MM-yyyy	H:mm:ss		
+as-IN	dd-MM-yyyy	tt h:mm:ss	ৰাতিপু	আবেলি
+asa-TZ	dd/MM/yyyy	HH:mm:ss	icheheavo	ichamthi
+ast-ES	d/M/yyyy	HH:mm:ss	AM	PM
+az-Cyrl-AZ	dd.MM.yyyy	HH:mm:ss		
+az-Latn-AZ	dd.MM.yyyy	HH:mm:ss	AM	PM
+ba-RU	dd.MM.yy	H:mm:ss		
+bas-CM	d/M/yyyy	HH:mm:ss	I bikɛ̂glà	I ɓugajɔp
+be-BY	dd.MM.yy	HH:mm:ss		
+bem-ZM	dd/MM/yyyy	h:mm:ss tt	uluchelo	akasuba
+bez-TZ	dd/MM/yyyy	HH:mm:ss	pamilau	pamunyi
+bg-BG	d.M.yyyy 'г.'	H:mm:ss		
+bin-NG	d/M/yyyy	h:mm:ss tt	AM	PM
+bm-Latn-ML	d/M/yyyy	HH:mm:ss	AM	PM
+bn-BD	d/M/yyyy	h:mm:ss tt	AM	PM
+bn-IN	dd-MM-yy	HH.mm.ss	AM	PM
+bo-CN	yyyy/M/d	HH:mm:ss	སྔ་དྲོ	ཕྱི་དྲོ
+bo-IN	yyyy-MM-dd	h:mm:ss tt	སྔ་དྲོ་	ཕྱི་དྲོ་
+br-FR	dd/MM/yyyy	HH:mm:ss	A.M.	G.M.
+brx-IN	M/d/yyyy	h:mm:ss tt	फुं	बेलासे
+bs-Cyrl-BA	d.M.yyyy	H:mm:ss		
+bs-Latn-BA	d. M. yyyy.	HH:mm:ss	AM	PM
+byn-ER	dd/MM/yyyy	h:mm:ss tt	ፋዱስ ጃብ	ፋዱስ ደምቢ
+ca-AD	d/M/yyyy	H:mm:ss	a. m.	p. m.
+ca-ES	d/M/yyyy	H:mm:ss	a. m.	p. m.
+ca-ES-valencia	d/M/yyyy	H:mm:ss	a. m.	p. m.
+ca-FR	d/M/yyyy	H:mm:ss	a. m.	p. m.
+ca-IT	d/M/yyyy	H:mm:ss	a. m.	p. m.
+ccp-Cakm-BD	d/M/yyyy	h:mm:ss tt	AM	PM
+ccp-Cakm-IN	d/M/yyyy	h:mm:ss tt	AM	PM
+ce-RU	yyyy-MM-dd	HH:mm:ss	AM	PM
+ceb-Latn-PH	M/d/yyyy	h:mm:ss tt	AM	PM
+cgg-UG	dd/MM/yyyy	HH:mm:ss	AM	PM
+chr-Cher-US	M/d/yyyy	h:mm:ss tt	AM	PM
+co-FR	dd/MM/yyyy	H:mm:ss		
+cs-CZ	dd.MM.yyyy	H:mm:ss	dop.	odp.
+cu-RU	yyyy.MM.dd	HH:mm:ss	ДП	ПП
+cy-GB	dd/MM/yyyy	HH:mm:ss	yb	yh
+da-DK	dd-MM-yyyy	HH:mm:ss		
+da-GL	dd.MM.yyyy	HH.mm.ss	AM	PM
+dav-KE	dd/MM/yyyy	HH:mm:ss	Luma lwa K	luma lwa p
+de-AT	dd.MM.yyyy	HH:mm:ss	AM	PM
+de-BE	dd.MM.yyyy	HH:mm:ss	AM	PM
+de-CH	dd.MM.yyyy	HH:mm:ss	AM	PM
+de-DE	dd.MM.yyyy	HH:mm:ss		
+de-IT	dd.MM.yyyy	HH:mm:ss	AM	PM
+de-LI	dd.MM.yyyy	HH:mm:ss	AM	PM
+de-LU	dd.MM.yyyy	HH:mm:ss	AM	PM
+dje-NE	d/M/yyyy	HH:mm:ss	Subbaahi	Zaarikay b
+dsb-DE	d. M. yyyy	HH:mm:ss		
+dua-CM	d/M/yyyy	HH:mm:ss	idiɓa	ebyámu
+dv-MV	dd/MM/yy	HH:mm:ss	މކ	މފ
+dyo-SN	d/M/yyyy	HH:mm:ss	AM	PM
+dz-BT	yyyy-MM-dd	ཆུ་ཚོད་h:mm:ss tt	སྔ་ཆ་	ཕྱི་ཆ་
+ebu-KE	dd/MM/yyyy	HH:mm:ss	KI	UT
+ee-GH	M/d/yyyy	tt 'ga' h:mm:ss	ŋdi	ɣetrɔ
+ee-TG	M/d/yyyy	HH:mm:ss	ŋdi	ɣetrɔ
+el-CY	d/M/yyyy	h:mm:ss tt	π.μ.	μ.μ.
+el-GR	d/M/yyyy	h:mm:ss tt	πμ	μμ
+en-001	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-029	dd/MM/yyyy	HH:mm:ss	AM	PM
+en-150	dd/MM/yyyy	HH:mm:ss	am	pm
+en-AE	dd/MM/yyyy	h:mm:ss tt	AM	PM
+en-AG	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-AI	dd/MM/yyyy	HH:mm:ss	am	pm
+en-AS	M/d/yyyy	h:mm:ss tt	AM	PM
+en-AT	dd/MM/yyyy	HH:mm:ss	am	pm
+en-AU	d/MM/yyyy	h:mm:ss tt	AM	PM
+en-BB	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-BE	dd/MM/yyyy	HH:mm:ss	am	pm
+en-BI	M/d/yyyy	HH:mm:ss	AM	PM
+en-BM	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-BS	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-BW	dd/MM/yyyy	HH:mm:ss	am	pm
+en-BZ	dd/MM/yyyy	HH:mm:ss	am	pm
+en-CA	yyyy-MM-dd	h:mm:ss tt	AM	PM
+en-CC	dd/MM/yyyy	HH:mm:ss	am	pm
+en-CH	dd/MM/yyyy	HH:mm:ss	am	pm
+en-CK	dd/MM/yyyy	HH:mm:ss	am	pm
+en-CM	dd/MM/yyyy	HH:mm:ss	am	pm
+en-CX	dd/MM/yyyy	HH:mm:ss	am	pm
+en-CY	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-DE	dd/MM/yyyy	HH:mm:ss	am	pm
+en-DK	dd/MM/yyyy	HH.mm.ss	am	pm
+en-DM	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-ER	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-FI	dd/MM/yyyy	H.mm.ss	am	pm
+en-FJ	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-FK	dd/MM/yyyy	HH:mm:ss	am	pm
+en-FM	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-GB	dd/MM/yyyy	HH:mm:ss	AM	PM
+en-GD	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-GG	dd/MM/yyyy	HH:mm:ss	am	pm
+en-GH	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-GI	dd/MM/yyyy	HH:mm:ss	am	pm
+en-GM	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-GU	M/d/yyyy	h:mm:ss tt	AM	PM
+en-GY	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-HK	d/M/yyyy	h:mm:ss tt	am	pm
+en-ID	dd/MM/yyyy	HH:mm:ss	AM	PM
+en-IE	dd/MM/yyyy	HH:mm:ss	am	pm
+en-IL	dd/MM/yyyy	H:mm:ss	am	pm
+en-IM	dd/MM/yyyy	HH:mm:ss	am	pm
+en-IN	dd-MM-yyyy	HH:mm:ss	AM	PM
+en-IO	dd/MM/yyyy	HH:mm:ss	am	pm
+en-JE	dd/MM/yyyy	HH:mm:ss	am	pm
+en-JM	d/M/yyyy	h:mm:ss tt	am	pm
+en-KE	dd/MM/yyyy	HH:mm:ss	am	pm
+en-KI	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-KN	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-KY	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-LC	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-LR	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-LS	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-MG	dd/MM/yyyy	HH:mm:ss	am	pm
+en-MH	M/d/yyyy	h:mm:ss tt	AM	PM
+en-MO	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-MP	M/d/yyyy	h:mm:ss tt	AM	PM
+en-MS	dd/MM/yyyy	HH:mm:ss	am	pm
+en-MT	dd/MM/yyyy	HH:mm:ss	am	pm
+en-MU	dd/MM/yyyy	HH:mm:ss	am	pm
+en-MW	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-MY	d/M/yyyy	h:mm:ss tt	AM	PM
+en-NA	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-NF	dd/MM/yyyy	HH:mm:ss	am	pm
+en-NG	dd/MM/yyyy	HH:mm:ss	am	pm
+en-NL	dd/MM/yyyy	HH:mm:ss	am	pm
+en-NR	dd/MM/yyyy	HH:mm:ss	am	pm
+en-NU	dd/MM/yyyy	HH:mm:ss	am	pm
+en-NZ	d/MM/yyyy	h:mm:ss tt	am	pm
+en-PG	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-PH	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-PK	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-PN	dd/MM/yyyy	HH:mm:ss	am	pm
+en-PR	M/d/yyyy	h:mm:ss tt	AM	PM
+en-PW	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-RW	dd/MM/yyyy	HH:mm:ss	am	pm
+en-SB	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-SC	dd/MM/yyyy	HH:mm:ss	am	pm
+en-SD	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-SE	yyyy-MM-dd	HH:mm:ss	am	pm
+en-SG	d/M/yyyy	h:mm:ss tt	am	pm
+en-SH	dd/MM/yyyy	HH:mm:ss	am	pm
+en-SI	dd/MM/yyyy	HH:mm:ss	am	pm
+en-SL	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-SS	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-SX	dd/MM/yyyy	HH:mm:ss	am	pm
+en-SZ	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-TC	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-TK	dd/MM/yyyy	HH:mm:ss	am	pm
+en-TO	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-TT	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-TV	dd/MM/yyyy	HH:mm:ss	am	pm
+en-TZ	dd/MM/yyyy	HH:mm:ss	am	pm
+en-UG	dd/MM/yyyy	HH:mm:ss	am	pm
+en-UM	M/d/yyyy	h:mm:ss tt	AM	PM
+en-US	M/d/yyyy	h:mm:ss tt	AM	PM
+en-VC	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-VG	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-VI	M/d/yyyy	h:mm:ss tt	AM	PM
+en-VU	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-WS	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-ZA	yyyy/MM/dd	HH:mm:ss	am	pm
+en-ZM	dd/MM/yyyy	h:mm:ss tt	am	pm
+en-ZW	d/M/yyyy	HH:mm:ss	am	pm
+eo-001	yyyy-MM-dd	HH:mm:ss	atm	ptm
+es-419	d/M/yyyy	HH:mm:ss	a.m.	p.m.
+es-AR	d/M/yyyy	HH:mm:ss	a. m.	p. m.
+es-BO	d/M/yyyy	HH:mm:ss	a. m.	p. m.
+es-BR	d/M/yyyy	HH:mm:ss	a.m.	p.m.
+es-BZ	d/M/yyyy	HH:mm:ss	a.m.	p.m.
+es-CL	dd-MM-yyyy	H:mm:ss	a. m.	p. m.
+es-CO	d/MM/yyyy	h:mm:ss tt	a. m.	p. m.
+es-CR	d/M/yyyy	HH:mm:ss	a. m.	p. m.
+es-CU	d/M/yyyy	HH:mm:ss	a.m.	p.m.
+es-DO	d/M/yyyy	h:mm:ss tt	a. m.	p. m.
+es-EC	d/M/yyyy	H:mm:ss	a. m.	p. m.
+es-ES	dd/MM/yyyy	H:mm:ss		
+es-GQ	d/M/yyyy	H:mm:ss	a. m.	p. m.
+es-GT	d/MM/yyyy	HH:mm:ss	a. m.	p. m.
+es-HN	d/M/yyyy	HH:mm:ss	a. m.	p. m.
+es-MX	dd/MM/yyyy	hh:mm:ss tt	a. m.	p. m.
+es-NI	d/M/yyyy	HH:mm:ss	a. m.	p. m.
+es-PA	MM/dd/yyyy	h:mm:ss tt	a. m.	p. m.
+es-PE	d/MM/yyyy	HH:mm:ss	a. m.	p. m.
+es-PH	d/M/yyyy	h:mm:ss tt	a. m.	p. m.
+es-PR	MM/dd/yyyy	h:mm:ss tt	a. m.	p. m.
+es-PY	d/M/yyyy	HH:mm:ss	a. m.	p. m.
+es-SV	d/M/yyyy	HH:mm:ss	a. m.	p. m.
+es-US	M/d/yyyy	h:mm:ss tt	AM	PM
+es-UY	d/M/yyyy	H:mm:ss	a. m.	p. m.
+es-VE	d/M/yyyy	h:mm:ss tt	a. m.	p. m.
+et-EE	dd.MM.yyyy	HH:mm:ss	AM	PM
+eu-ES	yyyy/M/d	HH:mm:ss	AM	PM
+ewo-CM	d/M/yyyy	HH:mm:ss	kíkíríg	ngəgógəle
+fa-IR	dd/MM/yyyy	hh:mm:ss tt	ق.ظ	ب.ظ
+ff-Latn-BF	d/M/yyyy	HH:mm:ss	subaka	kikiiɗe
+ff-Latn-CM	d/M/yyyy	HH:mm:ss	subaka	kikiiɗe
+ff-Latn-GH	d/M/yyyy	h:mm:ss tt	subaka	kikiiɗe
+ff-Latn-GM	d/M/yyyy	h:mm:ss tt	subaka	kikiiɗe
+ff-Latn-GN	d/M/yyyy	HH:mm:ss	subaka	kikiiɗe
+ff-Latn-GW	d/M/yyyy	HH:mm:ss	subaka	kikiiɗe
+ff-Latn-LR	d/M/yyyy	h:mm:ss tt	subaka	kikiiɗe
+ff-Latn-MR	d/M/yyyy	h:mm:ss tt	subaka	kikiiɗe
+ff-Latn-NE	d/M/yyyy	HH:mm:ss	subaka	kikiiɗe
+ff-Latn-NG	d/M/yyyy	HH:mm:ss	subaka	kikiiɗe
+ff-Latn-SL	d/M/yyyy	h:mm:ss tt	subaka	kikiiɗe
+ff-Latn-SN	dd/MM/yyyy	HH:mm:ss		
+fi-FI	d.M.yyyy	H.mm.ss	ap.	ip.
+fil-PH	M/d/yyyy	h:mm:ss tt	AM	PM
+fo-DK	dd.MM.yyyy	HH:mm:ss	AM	PM
+fo-FO	dd.MM.yyyy	HH:mm:ss	um fyr.	um sein.
+fr-029	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-BE	dd-MM-yy	HH:mm:ss		
+fr-BF	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-BI	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-BJ	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-BL	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-CA	yyyy-MM-dd	HH:mm:ss		
+fr-CD	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-CF	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-CG	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-CH	dd.MM.yyyy	HH:mm:ss	AM	PM
+fr-CI	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-CM	dd/MM/yyyy	HH:mm:ss	mat.	soir
+fr-DJ	dd/MM/yyyy	h:mm:ss tt	AM	PM
+fr-DZ	dd/MM/yyyy	h:mm:ss tt	AM	PM
+fr-FR	dd/MM/yyyy	HH:mm:ss		
+fr-GA	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-GF	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-GN	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-GP	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-GQ	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-HT	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-KM	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-LU	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-MA	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-MC	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-MF	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-MG	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-ML	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-MQ	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-MR	dd/MM/yyyy	h:mm:ss tt	AM	PM
+fr-MU	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-NC	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-NE	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-PF	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-PM	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-RE	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-RW	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-SC	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-SN	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-SY	dd/MM/yyyy	h:mm:ss tt	AM	PM
+fr-TD	dd/MM/yyyy	h:mm:ss tt	AM	PM
+fr-TG	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-TN	dd/MM/yyyy	h:mm:ss tt	AM	PM
+fr-VU	dd/MM/yyyy	h:mm:ss tt	AM	PM
+fr-WF	dd/MM/yyyy	HH:mm:ss	AM	PM
+fr-YT	dd/MM/yyyy	HH:mm:ss	AM	PM
+fur-IT	dd/MM/yyyy	HH:mm:ss	a.	p.
+fy-NL	dd-MM-yyyy	HH:mm:ss	AM	PM
+ga-IE	dd/MM/yyyy	HH:mm:ss	r.n.	i.n.
+gd-GB	dd/MM/yyyy	HH:mm:ss	m	f
+gl-ES	dd/MM/yyyy	HH:mm:ss	a.m.	p.m.
+gn-PY	dd/MM/yyyy	HH:mm:ss	a.m.	p.m.
+gsw-CH	dd.MM.yyyy	HH:mm:ss	vorm.	nam.
+gsw-FR	dd/MM/yyyy	HH:mm:ss		
+gsw-LI	dd.MM.yyyy	HH:mm:ss	vorm.	nam.
+gu-IN	dd-MM-yy	HH:mm:ss	પૂર્વ મધ્યાહ્ન	ઉત્તર મધ્યાહ્ન
+guz-KE	dd/MM/yyyy	HH:mm:ss	Ma	Mo
+gv-IM	dd/MM/yyyy	HH:mm:ss	a.m.	p.m.
+ha-Latn-GH	d/M/yyyy	h:mm:ss tt	AM	PM
+ha-Latn-NE	d/M/yyyy	HH:mm:ss	AM	PM
+ha-Latn-NG	d/M/yyyy	HH:mm:ss	AM	PM
+haw-US	d/M/yyyy	h:mm:ss tt	AM	PM
+he-IL	dd/MM/yyyy	HH:mm:ss	AM	PM
+hi-IN	dd-MM-yyyy	HH:mm:ss	पूर्वाह्न	अपराह्न
+hr-BA	d. M. yyyy.	HH:mm:ss	AM	PM
+hr-HR	d.M.yyyy.	H:mm:ss		
+hsb-DE	d.M.yyyy	H:mm:ss	dopołdnja	popołdnju
+hu-HU	yyyy. MM. dd.	H:mm:ss	de.	du.
+hy-AM	dd.MM.yyyy	HH:mm:ss		
+ia-001	dd-MM-yyyy	HH:mm:ss	AM	PM
+ibb-NG	d/M/yyyy	h:mm:ss tt	AM	PM
+id-ID	dd/MM/yyyy	HH.mm.ss	AM	PM
+ig-NG	d/M/yyyy	HH:mm:ss	A.M.	P.M.
+ii-CN	yyyy/M/d	tt h:mm:ss	ꂵꆪꈌꈐ	ꂵꆪꈌꉈ
+is-IS	d.M.yyyy	HH:mm:ss	f.h.	e.h.
+it-CH	dd.MM.yyyy	HH:mm:ss	AM	PM
+it-IT	dd/MM/yyyy	HH:mm:ss		
+it-SM	dd/MM/yyyy	HH:mm:ss	AM	PM
+it-VA	dd/MM/yyyy	HH:mm:ss	AM	PM
+iu-Cans-CA	d/M/yyyy	h:mm:ss tt	AM	PM
+iu-Latn-CA	d/MM/yyyy	h:mm:ss tt	AM	PM
+ja-JP	yyyy/MM/dd	H:mm:ss	午前	午後
+jgo-CM	yyyy-MM-dd	HH:mm:ss	mbaꞌmbaꞌ	ŋka mbɔ́t nji
+jmc-TZ	dd/MM/yyyy	HH:mm:ss	utuko	kyiukonyi
+jv-Java-ID	dd/MM/yyyy	HH.mm.ss		
+jv-Latn-ID	dd/MM/yyyy	HH.mm.ss		
+ka-GE	dd.MM.yyyy	HH:mm:ss	AM	PM
+kab-DZ	d/M/yyyy	h:mm:ss tt	n tufat	n tmeddit
+kam-KE	dd/MM/yyyy	HH:mm:ss	Ĩyakwakya	Ĩyawĩoo
+kde-TZ	dd/MM/yyyy	HH:mm:ss	Muhi	Chilo
+kea-CV	d/M/yyyy	HH:mm:ss	am	pm
+khq-ML	d/M/yyyy	HH:mm:ss	Adduha	Aluula
+ki-KE	dd/MM/yyyy	HH:mm:ss	Kiroko	Hwaĩ-inĩ
+kk-KZ	dd.MM.yyyy	HH:mm:ss	AM	PM
+kkj-CM	dd/MM yyyy	HH:mm:ss	AM	PM
+kl-GL	dd-MM-yyyy	HH:mm:ss		
+kln-KE	dd/MM/yyyy	HH:mm:ss	krn	koosk
+km-KH	dd/MM/yy	HH:mm:ss	ព្រឹក	ល្ងាច
+kn-IN	dd-MM-yy	HH:mm:ss	ಪೂರ್ವಾಹ್ನ	ಅಪರಾಹ್ನ
+ko-KP	yyyy. M. d.	tt h:mm:ss	오전	오후
+ko-KR	yyyy-MM-dd	tt h:mm:ss	오전	오후
+kok-IN	dd-MM-yyyy	HH:mm:ss	म.पू.	म.नं.
+kr-Latn-NG	d/M/yyyy	h:mm:ss tt	AM	PM
+ks-Arab-IN	M/d/yyyy	h:mm:ss tt	AM	PM
+ks-Deva-IN	dd-MM-yyyy	HH:mm:ss	AM	PM
+ksb-TZ	dd/MM/yyyy	HH:mm:ss	makeo	nyiaghuo
+ksf-CM	d/M/yyyy	HH:mm:ss	sárúwá	cɛɛ́nko
+ksh-DE	d. M. yyyy	HH:mm:ss	v.M.	n.M.
+ku-Arab-IQ	yyyy/MM/dd	hh:mm:ss tt	پ.ن	د.ن
+ku-Arab-IR	yyyy-MM-dd	HH:mm:ss	ب.ن	د.ن
+kw-GB	dd/MM/yyyy	HH:mm:ss	a.m.	p.m.
+ky-KG	d/M/yyyy	HH:mm:ss	тң	тк
+la-001	dd/MM/yyyy	HH:mm:ss		
+lag-TZ	dd/MM/yyyy	HH:mm:ss	TOO	MUU
+lb-LU	dd.MM.yy	HH:mm:ss		
+lg-UG	dd/MM/yyyy	HH:mm:ss	AM	PM
+lkt-US	M/d/yyyy	h:mm:ss tt	AM	PM
+ln-AO	d/M/yyyy	HH:mm:ss	ntɔ́ngɔ́	mpókwa
+ln-CD	d/M/yyyy	HH:mm:ss	ntɔ́ngɔ́	mpókwa
+ln-CF	d/M/yyyy	HH:mm:ss	ntɔ́ngɔ́	mpókwa
+ln-CG	d/M/yyyy	HH:mm:ss	ntɔ́ngɔ́	mpókwa
+lo-LA	d/M/yyyy	H:mm:ss	ກ່ອນທ່ຽງ	ຫຼັງທ່ຽງ
+lrc-IQ	yyyy-MM-dd	h:mm:ss tt	AM	PM
+lrc-IR	yyyy-MM-dd	HH:mm:ss	AM	PM
+lt-LT	yyyy-MM-dd	HH:mm:ss	priešpiet	popiet
+lu-CD	d/M/yyyy	HH:mm:ss	Dinda	Dilolo
+luo-KE	dd/MM/yyyy	HH:mm:ss	OD	OT
+luy-KE	dd/MM/yyyy	HH:mm:ss	a.m.	p.m.
+lv-LV	dd.MM.yyyy	HH:mm:ss	priekšp.	pēcp.
+mas-KE	dd/MM/yyyy	HH:mm:ss	Ɛnkakɛnyá	Ɛndámâ
+mas-TZ	dd/MM/yyyy	HH:mm:ss	Ɛnkakɛnyá	Ɛndámâ
+mer-KE	dd/MM/yyyy	HH:mm:ss	RŨ	ŨG
+mfe-MU	d/M/yyyy	HH:mm:ss	AM	PM
+mg-MG	yyyy-MM-dd	HH:mm:ss	AM	PM
+mgh-MZ	dd/MM/yyyy	HH:mm:ss	wichishu	mchochil’l
+mgo-CM	yyyy-MM-dd	HH:mm:ss	AM	PM
+mi-NZ	dd/MM/yyyy	h:mm:ss tt	a.m.	p.m.
+mk-MK	dd.M.yyyy	HH:mm:ss	претпл.	попл.
+ml-IN	d/M/yyyy	h:mm:ss tt	AM	PM
+mn-MN	yyyy.MM.dd	HH:mm:ss	ү.ө.	ү.х.
+mn-Mong-CN	yyyy/M/d	H:mm:ss		
+mn-Mong-MN	yyyy/M/d	H:mm:ss		
+mni-IN	dd/MM/yyyy	HH:mm:ss		
+moh-CA	M/d/yyyy	h:mm:ss tt	AM	PM
+mr-IN	dd-MM-yyyy	HH:mm:ss	म.पू.	म.नं.
+ms-BN	d/MM/yyyy	h:mm:ss tt	PG	PTG
+ms-MY	d/MM/yyyy	h:mm:ss tt	PG	PTG
+ms-SG	d/MM/yyyy	h:mm:ss tt	PG	PTG
+mt-MT	dd/MM/yyyy	HH:mm:ss	AM	PM
+mua-CM	d/M/yyyy	HH:mm:ss	comme	lilli
+my-MM	dd-MM-yyyy	HH:mm:ss	နံနက်	ညနေ
+mzn-IR	yyyy-MM-dd	HH:mm:ss	AM	PM
+naq-NA	dd/MM/yyyy	h:mm:ss tt	ǁgoagas	ǃuias
+nb-NO	dd.MM.yyyy	HH:mm:ss	a.m.	p.m.
+nb-SJ	dd.MM.yyyy	HH:mm:ss	a.m.	p.m.
+nd-ZW	dd/MM/yyyy	HH:mm:ss	AM	PM
+nds-DE	d.MM.yyyy	'Klock' H.mm:ss	vm	nm
+nds-NL	d.MM.yyyy	'Klock' H.mm:ss	vm	nm
+ne-IN	yyyy/M/d	h:mm:ss tt	पूर्वाह्न	अपराह्न
+ne-NP	M/d/yyyy	h:mm:ss tt	पूर्वाह्न	अपराह्न
+nl-AW	dd-MM-yyyy	HH:mm:ss	a.m.	p.m.
+nl-BE	d/MM/yyyy	H:mm:ss		
+nl-BQ	dd-MM-yyyy	HH:mm:ss	a.m.	p.m.
+nl-CW	dd-MM-yyyy	HH:mm:ss	a.m.	p.m.
+nl-NL	d-M-yyyy	HH:mm:ss		
+nl-SR	dd-MM-yyyy	HH:mm:ss	a.m.	p.m.
+nl-SX	dd-MM-yyyy	HH:mm:ss	a.m.	p.m.
+nmg-CM	d/M/yyyy	HH:mm:ss	maná	kugú
+nn-NO	dd.MM.yyyy	HH:mm:ss	f.m.	e.m.
+nnh-CM	dd/MM/yyyy	HH:mm:ss	mbaʼámbaʼ	ncwònzém
+nqo-GN	dd/MM/yyyy	tt hh:mm:ss	ߛ	ߥ
+nr-ZA	yyyy-MM-dd	HH:mm:ss	AM	PM
+nso-ZA	yyyy-MM-dd	HH:mm:ss	AM	PM
+nus-SS	d/MM/yyyy	h:mm:ss tt	RW	TŊ
+nyn-UG	dd/MM/yyyy	HH:mm:ss	AM	PM
+oc-FR	dd/MM/yyyy	HH.mm.ss	AM	PM
+om-ET	dd/MM/yyyy	h:mm:ss tt	WD	WB
+om-KE	dd/MM/yyyy	HH:mm:ss	WD	WB
+or-IN	dd-MM-yy	HH:mm:ss	AM	PM
+os-GE	dd.MM.yyyy	HH:mm:ss	AM	PM
+os-RU	dd.MM.yyyy	HH:mm:ss	AM	PM
+pa-Arab-PK	dd-MM-yy	h.mm.ss tt	AM	PM
+pa-IN	dd-MM-yy	tt hh:mm:ss	ਸਵੇਰ	ਸ਼ਾਮ
+pap-029	d-M-yyyy	H:mm:ss		
+pl-PL	dd.MM.yyyy	HH:mm:ss	AM	PM
+prg-001	dd.MM.yyyy	HH:mm:ss	AM	PM
+prs-AF	yyyy/M/d	h:mm:ss tt	غ.م	غ.و
+ps-AF	yyyy/M/d	H:mm:ss	غ.م.	غ.و.
+ps-PK	yyyy/M/d	h:mm:ss tt	غ.م.	غ.و.
+pt-AO	dd/MM/yyyy	HH:mm:ss	a.m.	p.m.
+pt-BR	dd/MM/yyyy	HH:mm:ss		
+pt-CH	dd/MM/yyyy	HH:mm:ss	a.m.	p.m.
+pt-CV	dd/MM/yyyy	HH:mm:ss	a.m.	p.m.
+pt-GQ	dd/MM/yyyy	HH:mm:ss	a.m.	p.m.
+pt-GW	dd/MM/yyyy	HH:mm:ss	a.m.	p.m.
+pt-LU	dd/MM/yyyy	HH:mm:ss	a.m.	p.m.
+pt-MO	dd/MM/yyyy	h:mm:ss tt	a.m.	p.m.
+pt-MZ	dd/MM/yyyy	HH:mm:ss	a.m.	p.m.
+pt-PT	dd/MM/yyyy	HH:mm:ss		
+pt-ST	dd/MM/yyyy	HH:mm:ss	a.m.	p.m.
+pt-TL	dd/MM/yyyy	HH:mm:ss	a.m.	p.m.
+quc-Latn-GT	dd/MM/yyyy	h:mm:ss tt	a.m.	p.m.
+quz-BO	dd/MM/yyyy	hh:mm:ss tt	a.m.	p.m.
+quz-EC	dd/MM/yyyy	H:mm:ss		
+quz-PE	dd/MM/yyyy	hh:mm:ss tt	a.m.	p.m.
+rm-CH	dd-MM-yyyy	HH:mm:ss	AM	PM
+rn-BI	d/M/yyyy	HH:mm:ss	Z.MU.	Z.MW.
+ro-MD	dd.MM.yyyy	HH:mm:ss	a.m.	p.m.
+ro-RO	dd.MM.yyyy	HH:mm:ss	a.m.	p.m.
+rof-TZ	dd/MM/yyyy	HH:mm:ss	kang’ama	kingoto
+ru-BY	dd.MM.yyyy	HH:mm:ss	AM	PM
+ru-KG	dd.MM.yyyy	HH:mm:ss	AM	PM
+ru-KZ	dd.MM.yyyy	HH:mm:ss	AM	PM
+ru-MD	dd.MM.yyyy	HH:mm:ss	AM	PM
+ru-RU	dd.MM.yyyy	H:mm:ss		
+ru-UA	dd.MM.yyyy	HH:mm:ss	AM	PM
+rw-RW	yyyy-MM-dd	HH:mm:ss	AM	PM
+rwk-TZ	dd/MM/yyyy	HH:mm:ss	utuko	kyiukonyi
+sa-IN	dd-MM-yyyy	HH:mm:ss	मध्यानपूर्व	मध्यानपच्यात
+sah-RU	dd.MM.yyyy	H:mm:ss	КИ	КК
+saq-KE	dd/MM/yyyy	HH:mm:ss	Tesiran	Teipa
+sbp-TZ	dd/MM/yyyy	HH:mm:ss	Lwamilawu	Pashamihe
+sd-Arab-PK	dd/MM/yyyy	h:mm:ss tt	AM	PM
+sd-Deva-IN	dd/MM/yyyy	HH:mm:ss		
+se-FI	d.M.yyyy	H:mm:ss		
+se-NO	yyyy-MM-dd	HH:mm:ss	i.b.	e.b.
+se-SE	yyyy-MM-dd	HH:mm:ss		
+seh-MZ	d/M/yyyy	HH:mm:ss	AM	PM
+ses-ML	d/M/yyyy	HH:mm:ss	Adduha	Aluula
+sg-CF	d/M/yyyy	HH:mm:ss	ND	LK
+shi-Latn-MA	d/M/yyyy	HH:mm:ss	tifawt	tadggʷat
+shi-Tfng-MA	d/M/yyyy	HH:mm:ss	ⵜⵉⴼⴰⵡⵜ	ⵜⴰⴷⴳⴳⵯⴰⵜ
+si-LK	yyyy-MM-dd	HH.mm.ss	පෙ.ව.	ප.ව.
+sk-SK	d. M. yyyy	H:mm:ss	AM	PM
+sl-SI	d. MM. yyyy	HH:mm:ss	dop.	pop.
+sma-NO	dd.MM.yyyy	HH:mm:ss		
+sma-SE	yyyy-MM-dd	HH:mm:ss		
+smj-NO	dd.MM.yyyy	HH:mm:ss		
+smj-SE	yyyy-MM-dd	HH:mm:ss		
+smn-FI	d.M.yyyy	H:mm:ss		
+sms-FI	d.M.yyyy	H:mm:ss		
+sn-Latn-ZW	yyyy-MM-dd	HH:mm:ss	AM	PM
+so-DJ	dd/MM/yyyy	h:mm:ss tt	GH	GD
+so-ET	dd/MM/yyyy	h:mm:ss tt	GH	GD
+so-KE	dd/MM/yyyy	HH:mm:ss	GH	GD
+so-SO	dd/MM/yyyy	h:mm:ss tt	GH	GD
+sq-AL	d.M.yyyy	h:mm:ss tt	p.d.	m.d.
+sq-MK	d.M.yyyy	HH:mm:ss	p.d.	m.d.
+sq-XK	d.M.yyyy	HH:mm:ss	p.d.	m.d.
+sr-Cyrl-BA	d.M.yyyy.	H:mm:ss		
+sr-Cyrl-ME	d.M.yyyy.	H:mm:ss		
+sr-Cyrl-RS	dd.MM.yyyy.	H:mm:ss		
+sr-Cyrl-XK	d.M.yyyy.	HH:mm:ss	пре подне	по подне
+sr-Latn-BA	d.M.yyyy.	HH:mm:ss	prije podne	po podne
+sr-Latn-ME	d.M.yyyy.	HH:mm:ss	prije podne	po podne
+sr-Latn-RS	d.M.yyyy.	HH:mm:ss	pre podne	po podne
+sr-Latn-XK	d.M.yyyy.	HH:mm:ss	pre podne	po podne
+ss-SZ	yyyy-MM-dd	HH:mm:ss	AM	PM
+ss-ZA	yyyy-MM-dd	HH:mm:ss	AM	PM
+ssy-ER	dd/MM/yyyy	h:mm:ss tt	saaku	carra
+st-LS	yyyy-MM-dd	HH:mm:ss	AM	PM
+st-ZA	yyyy-MM-dd	HH:mm:ss	AM	PM
+sv-AX	yyyy-MM-dd	HH:mm:ss	fm	em
+sv-FI	dd-MM-yyyy	HH:mm:ss	fm	em
+sv-SE	yyyy-MM-dd	HH:mm:ss		
+sw-CD	dd/MM/yyyy	HH:mm:ss	AM	PM
+sw-KE	dd/MM/yyyy	HH:mm:ss	AM	PM
+sw-TZ	dd/MM/yyyy	HH:mm:ss	AM	PM
+sw-UG	dd/MM/yyyy	HH:mm:ss	AM	PM
+syr-SY	dd/MM/yyyy	hh:mm:ss tt	ܩ.ܛ	ܒ.ܛ
+ta-IN	dd-MM-yyyy	HH:mm:ss	காலை	மாலை
+ta-LK	d/M/yyyy	HH:mm:ss	முற்பகல்	பிற்பகல்
+ta-MY	d/M/yyyy	tt h:mm:ss	முற்பகல்	பிற்பகல்
+ta-SG	d/M/yyyy	tt h:mm:ss	முற்பகல்	பிற்பகல்
+te-IN	dd-MM-yyyy	h:mm:ss tt	AM	PM
+teo-KE	dd/MM/yyyy	HH:mm:ss	Taparachu	Ebongi
+teo-UG	dd/MM/yyyy	HH:mm:ss	Taparachu	Ebongi
+tg-Cyrl-TJ	dd.MM.yyyy	HH:mm:ss		
+th-TH	d/M/yyyy	H:mm:ss	AM	PM
+ti-ER	dd/MM/yyyy	h:mm:ss tt	ንጉሆ ሰዓተ	ድሕር ሰዓት
+ti-ET	dd/MM/yyyy	h:mm:ss tt	ንጉሆ ሰዓተ	ድሕር ሰዓት
+tig-ER	dd/MM/yyyy	h:mm:ss tt	ቀደም ሰርምዕል	ሓቆ ስርምዕል
+tk-TM	dd.MM.yy 'ý.'	HH:mm:ss		
+tn-BW	yyyy-MM-dd	HH:mm:ss	AM	PM
+tn-ZA	yyyy-MM-dd	HH:mm:ss	AM	PM
+to-TO	d/M/yyyy	h:mm:ss tt	AM	PM
+tr-CY	d.MM.yyyy	h:mm:ss tt	ÖÖ	ÖS
+tr-TR	d.MM.yyyy	HH:mm:ss	ÖÖ	ÖS
+ts-ZA	yyyy-MM-dd	HH:mm:ss	AM	PM
+tt-RU	dd.MM.yyyy	HH:mm:ss		
+twq-NE	d/M/yyyy	HH:mm:ss	Subbaahi	Zaarikay b
+tzm-Arab-MA	d/M/yyyy	HH:mm:ss	ص	م
+tzm-Latn-DZ	dd-MM-yyyy	H:mm:ss		
+tzm-Latn-MA	dd/MM/yyyy	HH:mm:ss	Zdat azal	Ḍeffir aza
+tzm-Tfng-MA	dd-MM-yyyy	H:mm:ss		
+ug-CN	yyyy-M-d	H:mm:ss	چۈشتىن بۇرۇن	چۈشتىن كېيىن
+uk-UA	dd.MM.yyyy	H:mm:ss		
+ur-IN	d/M/yy	h:mm:ss tt	دن	رات
+ur-PK	dd/MM/yyyy	h:mm:ss tt	AM	PM
+uz-Arab-AF	yyyy/M/d	H:mm:ss	AM	PM
+uz-Cyrl-UZ	dd/MM/yyyy	HH:mm:ss	ТО	ТК
+uz-Latn-UZ	dd/MM/yyyy	HH:mm:ss	TO	TK
+vai-Latn-LR	dd/MM/yyyy	h:mm:ss tt	AM	PM
+vai-Vaii-LR	dd/MM/yyyy	h:mm:ss tt	AM	PM
+ve-ZA	yyyy-MM-dd	HH:mm:ss	AM	PM
+vi-VN	dd/MM/yyyy	h:mm:ss tt	SA	CH
+vo-001	yyyy-MM-dd	HH:mm:ss	AM	PM
+vun-TZ	dd/MM/yyyy	HH:mm:ss	utuko	kyiukonyi
+wae-CH	yyyy-MM-dd	HH:mm:ss	AM	PM
+wal-ET	dd/MM/yyyy	h:mm:ss tt	ማለዶ	ቃማ
+wo-SN	dd/MM/yyyy	HH:mm:ss		
+xh-ZA	yyyy-MM-dd	HH:mm:ss	AM	PM
+xog-UG	dd/MM/yyyy	HH:mm:ss	Munkyo	Eigulo
+yav-CM	d/M/yyyy	HH:mm:ss	kiɛmɛ́ɛm	kisɛ́ndɛ
+yi-001	dd/MM/yyyy	HH:mm:ss	פֿאַרמיטאָג	נאָכמיטאָג
+yo-BJ	d/M/yyyy	H:m:s	Àárɔ̀	Ɔ̀sán
+yo-NG	d/M/yyyy	H:m:s	Àárọ̀	Ọ̀sán
+zgh-Tfng-MA	d/M/yyyy	HH:mm:ss	ⵜⵉⴼⴰⵡⵜ	ⵜⴰⴷⴳⴳⵯⴰⵜ
+zh-CN	yyyy/M/d	H:mm:ss	上午	下午
+zh-Hans-HK	d/M/yyyy	tth:mm:ss	上午	下午
+zh-Hans-MO	d/M/yyyy	tth:mm:ss	上午	下午
+zh-HK	d/M/yyyy	H:mm:ss	上午	下午
+zh-MO	d/M/yyyy	H:mm:ss	上午	下午
+zh-SG	d/M/yyyy	tt h:mm:ss	上午	下午
+zh-TW	yyyy/M/d	tt hh:mm:ss	上午	下午
+zu-ZA	M/d/yyyy	HH:mm:ss	AM	PM

@@ -106,6 +106,7 @@ public class HemfGraphics extends HwmfGraphics {
     }
 
     public void draw(HemfRecord r) {
+        setCurrentRecord(r); // docx4j: see HwmfGraphics.pairInvertedBitmaps
         switch (getRenderState()) {
             default:
             case EMF_DCONTEXT:
@@ -397,6 +398,11 @@ public class HemfGraphics extends HwmfGraphics {
     public void fill(Shape shape) {
         HemfDrawProperties prop = getProperties();
         if (prop.getBrushStyle() == HwmfBrushStyle.BS_NULL) {
+            return;
+        }
+
+        // docx4j: black drawn between a bitmap's two SRCINVERTs is where the bitmap shows (CR-089 phase 10, AV)
+        if (maskInvertedBitmaps(shape)) {
             return;
         }
 

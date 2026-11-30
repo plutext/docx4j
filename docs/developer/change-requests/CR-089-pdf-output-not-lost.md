@@ -59,6 +59,10 @@ algorithm, the host's locale never the default. Then U21's unmeasured list measu
 Jason: "we should measure the things listed in the CR as unmeasured", "do the follow up probes"), and four rulings
 into phase 10 (Jason: "yes to all 4 decisions"): a recorded decimal `/` fails every formula as Word does; U+2019
 groups; a date picture's names in the run's language; a date with no picture in the document's default language.
+**Phase 10 started 2026-12-01** (Jason: "start phase 10"): AS, AV, AT, the date rulings and `w:dirty` built and
+committed (§12; gate b598 0 movers; round 7's AS, AV and AT documents complete under strict; Jason: "commit"); AV's two
+follow-ups added to it the same day, in progress (Jason: "let's handle Top-down bitmaps", "SRCPAINT let's do (b) as
+part of phase 10").
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -430,7 +434,7 @@ what was fixed. Then, by D1, the output's own guard.
   a 1 pt line (the width doesn't decide: corpus document 4083's check marks), and AQ2 changes ten of
   `FormattingSwitchHelperNumericTests`' expectations to Word's spaces; gate b597 0 movers; round 6's six docx4j
   documents complete under strict, V2's lost as set aside; q00 to q03 and the nil probes as Word's.
-- **Phase 10, round 7's classes** (opened 2026-12-01, not started; Jason: "commit; open phase 10; AT: run a Word
+- **Phase 10, round 7's classes** (opened 2026-12-01, started the same day, Jason: "start phase 10"; Jason: "commit; open phase 10; AT: run a Word
   probe; U2: ignore for now, that is an ancient version of LibreOffice"; `CR-089-notes/round7-findings.md` §4 to §6).
   **AS**, a bookmark before a table cell's paragraph in a text box (phase 0's G one level down): `BookmarkMover`
   treating `w:txbxContent` as a block container of its own (the anchor's paragraph set aside while in it and restored
@@ -445,7 +449,11 @@ what was fixed. Then, by D1, the output's own guard.
   (`#.##0,00`, the document's `w:decimalSymbol` `,`): a Word probe first, the picture and a formula's numbers with
   `w:decimalSymbol` each way, under the VM's own regional settings and under a comma-decimal one; AT's rule, and
   whether it is in this phase, on Jason's word after it. Until then the field is left out and reported. **U2** not
-  pursued (round 7's from LibreOffice 7.6, round 5's from 24.2).
+  pursued (round 7's from LibreOffice 7.6, round 5's from 24.2). **AV's follow-ups** (Jason, 2026-12-01, after AV was
+  built: "let's handle Top-down bitmaps", "SRCPAINT let's do (b) as part of phase 10"): a top-down DIB drawn (POI's
+  `getBMPData` refused a negative height), and SRCPAINT with SRCAND by option (b), a SRCAND mask and a SRCPAINT picture
+  over the same place recognised as a pair and drawn once with the mask as the picture's alpha, a lone SRCAND with its
+  white transparent and a lone SRCPAINT with its black transparent (§12, AV).
   **AT decided 2026-12-01**, after rounds cr089-at1 and cr089-at2 (§8 U21) and Fable's reading of them (Jason: "ask
   fable what it thinks. this has implications for portfolio's text extraction stuff"; then "yes to all 3; also
   address its 3 smaller points": the rule, AT in this phase, U21 committed with it). **The rule**, D18 kept and
@@ -640,9 +648,20 @@ what was fixed. Then, by D1, the output's own guard.
   Jason's word (2026-11-30), unreleased; the merged head's jars equal r108's, so b595 stands as the next drop's baseline.
 - Apache POI, on Jason's word (with round 5's AK): phase 9's AN, `HemfPlusPen.EmfPlusPen.applyObject` handing an EMF+
   pen's dash pattern to the stroke as lengths where GDI+ reads it in pen widths; POI's own code is the same.
+- Apache POI, on Jason's word (with AN and AK): phase 10's AV, `HwmfGraphics.drawImage` drawing SRCINVERT with
+  `AlphaComposite.SRC_IN` and SRCAND with `SRC` (on an SVG target, Batik's `BackgroundImage` filters: a renderer must
+  rasterise beneath each bitmap, and an icon comes out on a black box; on an opaque canvas a SRCINVERT pair's clip is
+  lost); a 1-bit mask recoloured with the pen and background colours; `HwmfDrawProperties`' black background; a
+  top-down DIB not drawn. Fable's draft note is in the session record (scratch `av/`), to send on Jason's word.
 - The ports, through the portfolio once phase 9 is committed (they take docx4j as their oracle): the numeric picture
   (AQ's sections; AQ2's `#` spaces and sign, which change docx4j's own output) and `xsi:nil` read as Word reads it
   (the portfolio's survey found the python port dropping a nil `w:t`'s text).
+- The ports, through the portfolio once phase 10 is committed: AT's numbers (the triple, the operand's grouping, the
+  default decimals, the picture's point, grouping and literals, `/`), the date rulings (a picture's names by the run's
+  language with Windows' designators; no picture: the document's default language's Windows patterns, the table
+  `windows-date-time-formats.tsv`), and `w:dirty` evaluated by the writers. The text model's `fields: update` output
+  changes with them (`=2^0.5` is `1.4`); `NumberSymbolsWordTest`'s probes and Word's results are the oracle. The
+  portfolio's WD 0.108 (REQ-523, REQ-524) states the same rules.
 
 ## 8. Unmeasured: rules followed that Word has not been seen to follow
 
@@ -1394,3 +1413,105 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   Word's probes: q00 to q03 with their caches emptied give Word's twelve results through the PDF route, spaces and
   all; cr089-nil1's n00 to n09 and xn0, xn2 to xn4 give Word's PDFs marker for marker (n04 and n07, which lost the
   whole PDF, among them). **Committed 2026-11-30** as 5636c75d7 (Jason: "commit").
+
+## 12. Phase 10, as built (1 December 2026)
+
+- **AS, a bookmark before a table cell's paragraph in a text box.** `BookmarkMover` takes a text box's content
+  (`w:txbxContent`, reached through `v:textbox`, `wps:wsp`, or a `wp:anchor` or `wp:inline`) as a block container of
+  its own: the paragraph the box is anchored in, and any bookmarks waiting outside, are set aside on the way in and
+  restored on the way out, so a bookmark among the box's blocks moves into the next paragraph there (the cell's), as
+  one does in the body. On leaving a paragraph the mover restores the paragraph it was in (it set null, so a bookmark
+  in the anchor's paragraph after the box moved to the next paragraph, and one waiting before the anchor's paragraph
+  went into the box). It walks the content's own list (the walk's children of a `wp:anchor` are a copy, from which a
+  moved bookmark was never removed: it was there twice). A bookmark after the box's last paragraph goes to the
+  anchor's paragraph. Behind it, G's fallback (`FOExporterVisitorGenerator.takesOnlyBlocks`) knows the placeholder
+  `w:tc` a cell's content is collected under, so with the mover switched off (`PP_COMMON_MOVE_BOOKMARKS`) the anchor is
+  an `fo:block` in the cell. No Word probe: a bookmark is invisible. G's two tests check both now (the `fo:block` with
+  the mover off, the paragraph's `fo:inline` with it on). Tests: `PdfNotLostTest.asABookmarkBeforeACellParagraphInATextBox`
+  (seven shapes, VML and DrawingML, an exact-height row, the mover on and off, strict, a link finding its target),
+  `BookmarkMoverTextBoxTest` (12). Built by Fable in its own worktree; the corpus document converts complete under
+  strict in 3 s.
+- **AV, a metafile's inverted bitmaps.** The document's WMFs (a PostScript driver's) show each piece of a picture by
+  SRCINVERT of its bitmap, a black polygon (black brush, null pen), and SRCINVERT again: 74 pairs in the larger, each
+  interleaved with a strip's pair that no polygon reaches (so nothing). Worse than §4 read it: Batik 1.20 writes
+  `AlphaComposite.SRC_IN` (SRCINVERT) and `SRC` (SRCAND) as an `feComposite` on `BackgroundImage` over a white
+  `feFlood`, so on the SVG route an icon drawn SRCAND mask then SRCINVERT bitmap (every OLE package icon) came out on
+  a black box, where Word draws it on white. `HwmfGraphics.pairInvertedBitmaps` (docx4j's copy of POI) finds the
+  pairs before the records are played (one record class, the same bitmap bytes, source and destination);
+  `drawImage` draws a pair once, at its second record, clipped to the black drawn between (a solid black fill,
+  BLACKNESS, DPa with a black or patterned brush), or with a SRCAND mask between it, the mask's white made
+  transparent (the mask read in its own colours: POI recolours a 1-bit bitmap in the pen and background colours, and
+  its device context begins black on black, which inverted two sample masks); the black is not painted, but for any
+  outside the bitmaps it was drawn for. A SRCINVERT on its own (538 of the catalogue's 908 metafiles with one: an icon
+  after its SRCAND mask) is drawn with its black transparent; SRCAND as the bitmap over white (what the filter drew).
+  No bitmap is drawn with a composite but SRC_OVER, so the SVG has no `BackgroundImage` filter (one was in 4.3% of the
+  catalogue's metafiles, for SRCAND), and no guard was added: it would have nothing to catch. A top-down bitmap (POI's
+  `getBMPData` gives none) is not paired, and draws as before. Checked: of the gate corpora's 143 drawable metafiles 2
+  change (`14_en-US_sdt_fields3_num_tbl_2907`'s icons, their black box gone, as in Word's PDF), 0 on the raster route;
+  250 catalogue metafiles with SRCINVERT (filters in 231 before, 0 after; the boxes round icons gone, clipped
+  pictures appearing) and 400 with SRCAND alone (320 pixel-identical, 80 by resampling). On a41ba2895a: 5 s under
+  strict, nothing left out (it timed out at 300 s). Tests: `WmfInvertedBitmapTest` (7, WMFs built in code, checked by
+  pixel), `PdfNotLostTest.avAMetafilesInvertedBitmaps`. Built by Fable in its own worktree. **Then in phase 10,
+  in progress** (Jason: "let's handle Top-down bitmaps", "SRCPAINT let's do (b) as part of phase 10"): a top-down DIB (`HwmfBitmapDib.getBMPData` refuses a negative height: 64 of the catalogue's 253 WMFs with SRCINVERT,
+  and 36 plain SRCCOPY pictures in a 16-folder sample, simply missing today; `== 0` in place of `<= 0` draws them, and
+  moves other documents' output); SRCPAINT drawn opaque, its black included (33,236 catalogue metafiles; an option
+  button's black corners in the gate's `15_de-AT_sdt_tbl_3765`), which has to change with SRCAND. Still open: POI's
+  device context's black background (GDI's is white) and its ignoring ROP2.
+- **AT, the numbers, as decided (§4).** `Formula.Symbols.of(package, setting)`: the setting (a conversion's
+  `setNumberSymbols`, else the property `docx4j.Fields.Numbers.Symbols`: `host`, or three characters, decimal, group,
+  list), else the document's `w:decimalSymbol` and `w:listSeparator` where each is one character, else the decimal of
+  `docx4j.Fields.Numbers.DecimalSymbol` (`.` unless set: "its decimal part") with the list separator `,` (`;` where the
+  decimal is `,`); the group separator the other of `.` and `,`, `,` where the decimal is neither; U+00A0, U+202F and
+  U+2019 grouping too (`Symbols.groups`). `FieldContext.numberSymbols` is it, and every consumer takes it: the formula
+  parser, `Conditional`, a table cell's text (`FieldSources.cellsOf`), `FormattingSwitchHelper.applyFormattingSwitch`
+  (a new overload takes the context's symbols; the old reads the document's), `NumberExtractor(Symbols)` (the
+  constructor taking a decimal symbol deprecated) and `FieldUpdater`. *The parser* (`Formula.scanNumber`): a group
+  separator before 3 or more digits is dropped (it took exactly three), fewer ends the number, so the parser meets the
+  separator as Word does (`0,85`: "!Syntax Error, ,"; in a function's arguments the list separator); a recorded `/`
+  gives "!Invalid Character Setting" for every formula. *The default format*: the operands' most decimals (2 where none
+  has any), trailing zeros dropped, grouped with the separator an operand used. *The picture*
+  (`FormattingSwitchHelper.formatNumberSection`): the decimal symbol the point, any grouping character turning grouping
+  on (the first typed is written), any other character among the places a literal at its place counted from the point,
+  written among spaces too (de-CH's `" , 13/86"`); after the point each `0` a digit and each `#` a digit or, on a
+  trailing zero, a space; an `x` after the point the kind of the place before it (as the old uniform filler made
+  `.000x` and `.###x`); an odd number of `'` Word's "Error! Picture string contains unmatched quotes."; the result's
+  symbols the triple's, the run's language no longer read. **Departures from §4's text, unmeasured and as before:**
+  spaces at the end of the number are not written, nor the point where nothing follows it (`##.##` of 9 stays ` 9`;
+  Word's own trailing spaces unmeasured, invisible but under an underline); the rounding stays DecimalFormat's.
+  `FormattingSwitchHelperNumericTests`' 36, 37 (each `0` after the point a digit: ` 9.006000`, ` 9.0060 0`), 66, 67
+  and 71 (`#%#`, `#$#`, `#'y'#`: literals at their place, `3%3`, where docx4j refused them) changed, and `FormulaTest`'s
+  `=0.001` (`0.001`, was `0`); `ExpressionProbeWordTest`'s F07 (`=2^0.5`) is Word's 1.4 now, its tolerance gone.
+- **The dirty flag and a failed evaluation.** `FieldsCombiner` carries a complex field's begin `w:fldChar` `w:dirty`
+  to its `w:fldSimple`; `AbstractFldSimpleWriter.CachedElseEvaluatedHandler` evaluates a dirty field over its cached
+  result, and where that evaluation throws, writes the cached result and reports `render.field.cached` (nothing left
+  out); a field with no cached result as before. The writer holds the field being written (`toNode`, a thread-local)
+  for its handlers. DOCPROPERTY keeps its own property (`docPropertyCachedResult`), dirty or not.
+- **The dates.** A `\@` picture's names in the language of the field's first run (`FieldContext.runLanguage`: its
+  direct `w:lang`, else the effective, by `PropertyResolver`), in the writer and in `FieldUpdater`; `FieldContext`'s
+  language, where none is set, is the document's default (`documentLanguage`), where it was null (the platform's;
+  the formatter now reads a null language as the platform's too). The picture's formatter
+  writes Windows' AM/PM designators (`windows-date-time-formats.tsv`; de-DE's are empty: `h:mm AM/PM` is `3:05 `), the
+  Gregorian calendar and ASCII digits always. A CREATEDATE, SAVEDATE or PRINTDATE with no picture:
+  `WindowsDateFormats.shortDateLongTime`, the short date and long time of the document's default language from the same
+  table (574 cultures, read on the VM with `GetLocaleInfoEx` and `LOCALE_NOUSEROVERRIDE`, round cr089-at5's read-back),
+  a language alone or an unlisted region its own country's culture, en-US where the document names none. DATE and TIME
+  with no picture are unchanged (unmeasured).
+- **Tests, against Word.** `NumberSymbolsWordTest` (core-tests; the purpose-built probes and Word's results in
+  `fields/cr089-at/`): each probe given a window's symbols, its fields updated, every field Word's but the named
+  departures: at12 as en-AU (23 of 25; F25's no-break space groups by the ruling, F06's last places a double's: Word
+  holds 14 significant digits there, one case), at11 as de-DE (24 of 25, F25), at21's numbers as en-AU (20 of 22; N10 and
+  N11's U+2019 group, by the ruling, as de-CH's), with `/` as fa-IR (22 of 22, every formula "!Invalid Character
+  Setting"), at33's negatives as en-AU (11 of 12; G08's `(1234.5)`, unmeasured) and with U+066B (12 of 12), at34's
+  Persian forms as en-AU, fa-IR with `.` and fa-IR with U+066B (36 of 36), and the dates: at22, at31 and at32 (14 each)
+  but D01 and D02 where the document names no default language (en-US's, by the ruling), D07's fa-IR names (Word's
+  Windows names use the Arabic yeh and U+060C, Java's CLDR names differ) and D12's lt-LT `vas.` (docx4j trims an
+  abbreviation's period, from Word's German, 17.1.0; Windows' abbreviations unmeasured beyond these two languages).
+  `PdfNotLostTest.atANumericPictureInTheDocumentsSymbols`: AT's own formula through the PDF route under strict
+  (`15.060.240,96`), a list in the document's `;`, dirty simple and complex fields evaluated, a clean one kept, a
+  failing one's cached result reported, a date picture's month in its run's German, and the conversion's own symbols.
+- **The gate and the runs.** b598 (phase 10 on r108's three jars) against b597 (phase 9's jars; no code changed
+  since 5636c75d7): 0 movers, every event count equal, the four corpora's scoreboards and the probes identical; 100 s,
+  run alone. core-tests 2,905, export-fo-tests 1,187, chart-render 371, markdown 180, 0 failed. Round 7's documents
+  under strict, each alone: AS's c3d9b2fe7f, AV's a41ba2895a (5 s) and AT's 56b124efe3 complete, nothing left out
+  (AT's evaluated field `627.773,96`, as de-DE's Word gives that formula); U2's 25f4e176e0 refused as before (not
+  pursued), V2's two lost as set aside. Enterprise `attempts.md` has the entry (uncommitted).

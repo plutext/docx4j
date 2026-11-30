@@ -79,15 +79,17 @@ public class FormattingSwitchHelperNumericTests {
 	@Test
 	public void testNumber36() throws TransformerException, Docx4JException {
 	   SwitchTestData data = new SwitchTestData("\\# ##.##0000", "9.006");
-	   doit("MERGEFIELD", data, " 9.006");
-	   doit("DOCPROPERTY", data, " 9.006");
+	   // each 0 after the point a digit (17.3.8, CR-089 phase 10; before, every place the first one's kind: " 9.006")
+	   doit("MERGEFIELD", data, " 9.006000");
+	   doit("DOCPROPERTY", data, " 9.006000");
 	} 
 	 
 	@Test
 	public void testNumber37() throws TransformerException, Docx4JException {
 	   SwitchTestData data = new SwitchTestData("\\# ##.##00#0", "9.006");
-	   doit("MERGEFIELD", data, " 9.006");
-	   doit("DOCPROPERTY", data, " 9.006");
+	   // each 0 a digit, a # on a trailing zero a space (Word, round cr089-at2: #,##0 with ',' the point is ",  0")
+	   doit("MERGEFIELD", data, " 9.0060 0");
+	   doit("DOCPROPERTY", data, " 9.0060 0");
 	} 
 	 
 	@Test
@@ -420,53 +422,26 @@ public class FormattingSwitchHelperNumericTests {
 	
 	@Test
 	public void testNumber66() throws TransformerException, Docx4JException {
+	   // a literal among the places, written at its place (Word, rounds cr089-at2 and cr089-at3; before 17.3.8 refused)
 	   SwitchTestData data = new SwitchTestData("\\# #%#", "33");
-		try {
-			doit("MERGEFIELD", data, "class org.docx4j.model.fields.FieldFormattingException");
-		} catch (Exception e) {
-			System.out.println("[" + data.toString() + "] " + e.getMessage());
-			assertTrue(FieldFormattingException.class.isAssignableFrom(e.getClass()));
-		}
-		try {
-			doit("DOCPROPERTY", data, "class org.docx4j.model.fields.FieldFormattingException");
-		} catch (Exception e) {
-			System.out.println("[" + data.toString() + "] " + e.getMessage());
-			assertTrue(FieldFormattingException.class.isAssignableFrom(e.getClass()));
-		}
+	   doit("MERGEFIELD", data, "3%3");
+	   doit("DOCPROPERTY", data, "3%3");
 	} 
 	 
 	@Test
 	public void testNumber67() throws TransformerException, Docx4JException {
+	   // a literal among the places, written at its place (Word, rounds cr089-at2 and cr089-at3; before 17.3.8 refused)
 	   SwitchTestData data = new SwitchTestData("\\# #$#", "33");
-		try {
-			doit("MERGEFIELD", data, "class org.docx4j.model.fields.FieldFormattingException");
-		} catch (Exception e) {
-			System.out.println("[" + data.toString() + "] " + e.getMessage());
-			assertTrue(FieldFormattingException.class.isAssignableFrom(e.getClass()));
-		}
-		try {
-			doit("DOCPROPERTY", data, "class org.docx4j.model.fields.FieldFormattingException");
-		} catch (Exception e) {
-			System.out.println("[" + data.toString() + "] " + e.getMessage());
-			assertTrue(FieldFormattingException.class.isAssignableFrom(e.getClass()));
-		}
+	   doit("MERGEFIELD", data, "3$3");
+	   doit("DOCPROPERTY", data, "3$3");
 	} 
 	
 	@Test
 	public void testNumber71() throws TransformerException, Docx4JException {
+	   // a literal among the places, written at its place (Word, rounds cr089-at2 and cr089-at3; before 17.3.8 refused)
 	   SwitchTestData data = new SwitchTestData("\\# #'y'#", "34");
-		try {
-			doit("MERGEFIELD", data, "class org.docx4j.model.fields.FieldFormattingException");
-		} catch (Exception e) {
-			System.out.println("[" + data.toString() + "] " + e.getMessage());
-			assertTrue(FieldFormattingException.class.isAssignableFrom(e.getClass()));
-		}
-		try {
-			doit("DOCPROPERTY", data, "class org.docx4j.model.fields.FieldFormattingException");
-		} catch (Exception e) {
-			System.out.println("[" + data.toString() + "] " + e.getMessage());
-			assertTrue(FieldFormattingException.class.isAssignableFrom(e.getClass()));
-		}
+	   doit("MERGEFIELD", data, "3y4");
+	   doit("DOCPROPERTY", data, "3y4");
 	} 
 	
 	@Test

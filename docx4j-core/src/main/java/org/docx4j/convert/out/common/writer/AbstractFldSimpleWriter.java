@@ -113,14 +113,24 @@ public abstract class AbstractFldSimpleWriter extends AbstractSimpleWriter {
 		return model != null && paintStoredResult(model.toInstruction(), model.getContent());
 	}
 
+	/** The field being written on this thread ({@link #toNode}), for its handlers: its dirty flag and its runs' language */
+	private static final ThreadLocal<CTSimpleField> CURRENT_FIELD = new ThreadLocal<CTSimpleField>();
+
+	/** The language of the field being written: its runs' ({@link #runLanguage}), else null */
+	private static final ThreadLocal<String> CURRENT_LANGUAGE = new ThreadLocal<String>();
+
 	/**
-	 * The context an evaluated field reads: the package, the part being written, and the
-	 * document's language for the month and day names a date prints.
+	 * The context an evaluated field reads: the package, the part being written, the language of the field's own
+	 * runs for the day and month names a date picture writes (else the document's), and the conversion's number
+	 * symbols setting.
 	 *
 	 * @since 17.3.5 (CR-067)
 	 */
 	protected static FieldContext fieldContext(AbstractWmlConversionContext context) {
-		FieldContext ctx = FieldContext.of(context.getWmlPackage()).part(context.getCurrentPart()).language(documentLanguage(context));
+		String language = CURRENT_LANGUAGE.get();
+		FieldContext ctx = FieldContext.of(context.getWmlPackage()).part(context.getCurrentPart())
+				.language(language != null ? language : documentLanguage(context));
+		if (context.getConversionSettings() != null) ctx.numberSymbols(context.getConversionSettings().getNumberSymbols());
 		try {
 			if (context.getSections() != null && context.getSections().getCurrentSection() != null) {
 				int i = context.getSections().getList().indexOf(context.getSections().getCurrentSection());
@@ -156,10 +166,61 @@ public abstract class AbstractFldSimpleWriter extends AbstractSimpleWriter {
 		@Override
 		public String toString(AbstractWmlConversionContext context, FieldInstruction instruction, Node cachedResult) throws TransformerException {
 			String cached = cachedResultText(cachedResult);
-			if (cached.trim().length() > 0) return cached;
-			String value = evaluate(context, instruction);
+			boolean stored = cached.trim().length() > 0;
+			if (stored && !isDirty()) return cached;
+			String value;
+			try {
+				value = evaluate(context, instruction);
+			} catch (TransformerException | RuntimeException e) {
+				if (!stored) throw e;
+				// a dirty field docx4j can't evaluate: its cached result, reported (CR-089 phase 10)
+				org.docx4j.convert.out.ConversionReport.report(FIELD_CACHED,
+						"the field " + instruction.getText().trim() + ": its cached result, where evaluating it failed: " + e.getMessage());
+				log.warn("The field " + instruction.getText().trim() + " couldn't be evaluated; its cached result is written: " + e.getMessage());
+				return cached;
+			}
 			return value == null ? cached : value;
 		}
+	}
+
+	/**
+	 * The report's code for a field whose cached result is written where its evaluation failed (a {@code w:dirty}
+	 * field, which Word updates on open): nothing is left out.
+	 *
+	 * @since 17.3.8 (CR-089 phase 10)
+	 */
+	public static final String FIELD_CACHED = "render.field.cached";
+
+	/**
+	 * Whether the field being written is marked {@code w:dirty}: Word updates such a field when it opens the document
+	 * (a complex field's begin {@code w:fldChar}, carried by {@code FieldsCombiner}), so the writers evaluate it, where
+	 * before 17.3.8 they painted its cached result (CR-089 phase 10).
+	 *
+	 * @since 17.3.8
+	 */
+	protected static boolean isDirty() {
+		CTSimpleField field = CURRENT_FIELD.get();
+		return field != null && field.isDirty();
+	}
+
+	/**
+	 * The language in effect on the field's first run (its direct {@code w:lang}, its character style's, the
+	 * paragraph's style's, the document's defaults'), in which Word writes a date picture's day and month names and
+	 * AM/PM designator (CR-089 round cr089-at3); null where none states one.  A field with no run, the paragraph's.
+	 *
+	 * @since 17.3.8 (CR-089 phase 10)
+	 */
+	protected static String runLanguage(AbstractWmlConversionContext context, CTSimpleField field) {
+		R r = null;
+		if (field != null) {
+			for (Object o : field.getContent()) {
+				if (o instanceof R) {
+					r = (R) o;
+					break;
+				}
+			}
+		}
+		return FieldContext.runLanguage(context.getWmlPackage(), r, context.getCurrentPPr());
 	}
 
 	/**
@@ -426,6 +487,19 @@ public abstract class AbstractFldSimpleWriter extends AbstractSimpleWriter {
 	@Override
 	public Node toNode(AbstractWmlConversionContext context, Object unmarshalledNode, Node content, TransformState state, Document doc) throws TransformerException {
 	CTSimpleField field = (CTSimpleField)unmarshalledNode;
+		CTSimpleField previousField = CURRENT_FIELD.get();
+		String previousLanguage = CURRENT_LANGUAGE.get();
+		CURRENT_FIELD.set(field);
+		CURRENT_LANGUAGE.set(runLanguage(context, field));
+		try {
+			return writeField(context, field, content, doc);
+		} finally {
+			CURRENT_FIELD.set(previousField);
+			CURRENT_LANGUAGE.set(previousLanguage);
+		}
+	}
+
+	private Node writeField(AbstractWmlConversionContext context, CTSimpleField field, Node content, Document doc) throws TransformerException {
 		FieldInstruction instruction = FieldInstruction.parse(field.getInstr());
 		
 		log.debug("looking for handler for " + instruction.getName());

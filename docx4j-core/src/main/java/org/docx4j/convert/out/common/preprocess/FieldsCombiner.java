@@ -468,6 +468,8 @@ public class FieldsCombiner {
 			final StringBuilder instr = new StringBuilder(128);
 			final List<Object> result = new ArrayList<Object>(2);
 			boolean separated;
+			/** The begin {@code w:fldChar}'s {@code w:dirty}: carried to the {@code w:fldSimple} (CR-089 phase 10) */
+			boolean dirty;
 		}
 
 	    private final static QName _RInstrText_QNAME = 
@@ -592,6 +594,7 @@ public class FieldsCombiner {
 								outer.push(frame);
 							}
 							frame = new Frame();
+							frame.dirty = isDirty((R) item);
 						} else if (STFldCharType.SEPARATE.equals(fldCharType)) {
 							if (frame != null) frame.separated = true;
 						} else if (STFldCharType.END.equals(fldCharType)) {
@@ -606,7 +609,9 @@ public class FieldsCombiner {
 								if (frame.instr.length() > 0
 										&& (!frame.result.isEmpty() || computedWithoutResult(frame.instr)
 												|| (!frame.separated && evaluable(frame.instr)))) {
-									pResult.add(createFldSimple(frame.instr.toString(), frame.result));
+									Object simple = createFldSimple(frame.instr.toString(), frame.result);
+									if (frame.dirty) ((CTSimpleField) simple).setDirty(Boolean.TRUE);
+									pResult.add(simple);
 									haveChanges = true;
 									markIdx = i + 1;
 								}
@@ -702,6 +707,15 @@ public class FieldsCombiner {
 			return (text != null ? text.getValue() : null);
 		}
 
+
+		/** Whether the run's {@code w:fldChar} is marked {@code w:dirty} (Word updates such a field on open) */
+		private boolean isDirty(R r) {
+			for (Object o : r.getContent()) {
+				Object item = XmlUtils.unwrap(o);
+				if (item instanceof FldChar) return ((FldChar) item).isDirty();
+			}
+			return false;
+		}
 
 		private Object createFldSimple(String instrText, List<Object> resultList) {
 		CTSimpleField fldSimple = Context.getWmlObjectFactory().createCTSimpleField();

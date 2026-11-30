@@ -16,7 +16,6 @@ import org.docx4j.Docx4jProperties;
 import org.docx4j.model.listnumbering.NumberFormatter;
 import org.docx4j.openpackaging.exceptions.Docx4JException;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
-import org.docx4j.openpackaging.parts.WordprocessingML.DocumentSettingsPart;
 import org.docx4j.wml.NumberFormat;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -250,7 +249,24 @@ public class FormattingSwitchHelper {
 	}
 
 
+	/**
+	 * The field's switches applied to its value: {@code \@} (the names in {@code lang}), {@code \#} (in the
+	 * document's number symbols, {@link Formula.Symbols#of}), then {@code \*}.
+	 */
 	public static String applyFormattingSwitch(WordprocessingMLPackage wmlPackage, FieldInstruction model, String value, String lang) throws Docx4JException {
+		return applyFormattingSwitch(wmlPackage, model, value, lang, null);
+	}
+
+	/**
+	 * The field's switches applied to its value, its numbers in the given symbols (null: the document's,
+	 * {@link Formula.Symbols#of}): a numeric result read with them, and a {@code \#} picture's point and grouping
+	 * theirs, whatever {@code lang} (CR-089 phase 10).
+	 *
+	 * @param lang the language of a date's names ({@code \@}), or null
+	 * @since 17.3.8
+	 */
+	public static String applyFormattingSwitch(WordprocessingMLPackage wmlPackage, FieldInstruction model, String value, String lang,
+			Formula.Symbols symbols) throws Docx4JException {
 		// date-and-time-formatting-switch: \@ 
 		Date date = null;
 		try {
@@ -310,7 +326,8 @@ public class FormattingSwitchHelper {
 				} else {				
 									
 					try {				
-						number = getNumber(wmlPackage, model, value);
+						if (symbols == null) symbols = Formula.Symbols.of(wmlPackage);
+						number = getNumber(model, value, symbols);
 					} catch (FieldResultIsNotANumberException e) {
 						// Is value a bookmark?
 						// If so TODO set value to bookmark contents
@@ -320,7 +337,7 @@ public class FormattingSwitchHelper {
 						return "!Syntax Error";
 					}
 					
-					value = formatNumber(model, nFormat, number, lang);
+					value = formatNumber(model, nFormat, number, symbols);
 
 	
 						// SPECIFICATION: If no numeric-formatting-switch is present, 
@@ -403,18 +420,12 @@ public class FormattingSwitchHelper {
 		}
 	}
 
-	private static double getNumber(WordprocessingMLPackage wmlPackage, FieldInstruction model, String value) throws FieldResultIsNotANumberException {
-		
-		WordprocessingMLPackage pkg = wmlPackage;
-		String decimalSymbol=null;
-		if (pkg!=null
-				&& pkg.getMainDocumentPart().getDocumentSettingsPart()!=null) {
-			
-			DocumentSettingsPart docSettingsPart = pkg.getMainDocumentPart().getDocumentSettingsPart();
-			if (docSettingsPart.getJaxbElement().getDecimalSymbol()!=null) {
-				decimalSymbol = docSettingsPart.getJaxbElement().getDecimalSymbol().getVal();
-			}
-		}
+	/**
+	 * A field's result as a number, in the document's symbols: a DOCPROPERTY's or MERGEFIELD's the first number in
+	 * its text ({@link NumberExtractor}: Word reads "€180,000.00 EUR" as one); any other's the whole text as an
+	 * operand is read ({@link Formula#number}), else as a Java double (as before 17.3.8).
+	 */
+	private static double getNumber(FieldInstruction model, String value, Formula.Symbols symbols) throws FieldResultIsNotANumberException {
 
 		// For DOCPROPERTY field, and possibly some others, but not "=",
 		// Word will parse "€180,000.00 EUR" as a number
@@ -422,7 +433,7 @@ public class FormattingSwitchHelper {
 				|| "MERGEFIELD".equals(model.getName())) {
 		
 			// First, parse the value
-			NumberExtractor nex = new NumberExtractor(decimalSymbol);
+			NumberExtractor nex = new NumberExtractor(symbols);
 			try {
 				value = nex.extractNumber(value);
 			} catch (java.lang.IllegalStateException noMatch) {
@@ -431,6 +442,9 @@ public class FormattingSwitchHelper {
 				// without attempting to format the number
 				throw new FieldResultIsNotANumberException("No number in " + value);
 			}
+		} else {
+			Double n = Formula.number(value, symbols);
+			if (n != null) return n;
 		}
 		
 		try {
@@ -449,7 +463,7 @@ public class FormattingSwitchHelper {
 	}
 
 	/**
-	 * A numeric picture ({@code \#}) applied to a number, as Word applies it.
+	 * A numeric picture ({@code \#}) applied to a number, as Word applies it, in the document's symbols.
 	 *
 	 * <p>A picture of sections, {@code positive;negative[;zero]} (outside a quoted literal), is read by the number's
 	 * sign: a negative number takes the second section, formatted on its magnitude (its own literals showing the sign),
@@ -457,34 +471,48 @@ public class FormattingSwitchHelper {
 	 * {@code ''}, is empty text; sections after the third are not read (Word round cr089-p9, CR-089's U18).  Before
 	 * 17.3.8 docx4j read no sections: the picture was one pattern, refused at the negative's first literal.</p>
 	 *
-	 * <p>In a section, before the decimal point each {@code 0} is a digit and each {@code #} with no digit a space, the
-	 * grouping comma dropped with the spaces it stands among, and a negative number's sign, where the picture has no
-	 * {@code -} or {@code +} of its own, is written before its first digit: {@code $#,##0.00} gives {@code $-1,234.50},
-	 * {@code $   0.00} and {@code $ 150.00} (rounds cr089-p9 and CR-067's merge probe, M08).  Before 17.3.8 docx4j made
-	 * every place before the point the first one's kind and wrote the sign first ({@code -$1,234.50}, {@code $.00},
-	 * {@code $150.00}).  After the point, and for {@code -} and {@code +}, it is as before (unmeasured).</p>
+	 * <p>In a section (CR-089 phase 10, Word rounds cr089-at2 to cr089-at4, U21): the document's decimal symbol marks
+	 * the point; its group separator, and U+00A0, U+202F and U+2019 wherever typed, turn grouping on (by threes, with
+	 * the first one typed), before or after the point; any other character among the places is a literal at its place,
+	 * counted in places from the point, written whether digits or spaces surround it.  Before the point each {@code 0}
+	 * is a digit and each {@code #} with no digit a space, a group separator between two digits only (so dropped among
+	 * the spaces), and a negative number's sign, where the picture has no {@code -} or {@code +} of its own, written
+	 * before its first digit: {@code $#,##0.00} gives {@code $-1,234.50}, {@code $   0.00} and {@code $ 150.00}.  After
+	 * the point each {@code 0} is a digit and each {@code #} a digit or, where it is a trailing zero, a space
+	 * ({@code #,##0} with {@code ,} the decimal symbol gives {@code 1234567891,  0}); an {@code x} after the point is the
+	 * kind of the place before it.  An odd number of {@code '} gives Word's "Error! Picture string contains unmatched
+	 * quotes."  Unmeasured, and as before 17.3.8: spaces at the end of the number are not written (nor the point where
+	 * nothing follows it), and the rounding is DecimalFormat's.  Before 17.3.8 the point was always {@code .}, the
+	 * grouping {@code ,}, the output's symbols the run's language's, any other character among the places refused, and
+	 * every place after the point the first one's kind.</p>
+	 *
+	 * @since 17.3.8 (the symbols)
 	 */
-	static String formatNumber( FieldInstruction model, String wordNumberPattern, double dub, String lang)
+	static String formatNumber(FieldInstruction model, String wordNumberPattern, double dub, Formula.Symbols symbols)
 		throws FieldFormattingException {
 
+		if (symbols == null) symbols = Formula.Symbols.DEFAULT;
 		/* Per the spec, if no numeric-formatting-switch is present, a numeric result is formatted
 		 * without leading spaces or trailing fractional zeros.
 		 * If the result is negative, a leading minus sign is present.
 		 * If the result is a whole number, no radix point is present. */
 		if ((wordNumberPattern == null) || (wordNumberPattern.length() == 0)) {
-			wordNumberPattern = "0.##########"; // no leading space (the spec above)
+			return Formula.format(dub, 10, (char) 0, symbols);
 		}
+		int quotes = 0;
+		for (int i = 0; i < wordNumberPattern.length(); i++) if (wordNumberPattern.charAt(i) == '\'') quotes++;
+		if (quotes % 2 != 0) return "Error! Picture string contains unmatched quotes."; // Word (round cr089-at3)
 
 		List<String> sections = numberSections(wordNumberPattern);
 		if (sections.size() > 1) {
 			if (dub < 0) {
-				return formatNumberSection(sections.get(1), -dub, lang);
+				return formatNumberSection(sections.get(1), -dub, symbols);
 			} else if (dub == 0 && sections.size() > 2) {
-				return formatNumberSection(sections.get(2), dub, lang);
+				return formatNumberSection(sections.get(2), dub, symbols);
 			}
-			return formatNumberSection(sections.get(0), dub, lang);
+			return formatNumberSection(sections.get(0), dub, symbols);
 		}
-		return formatNumberSection(wordNumberPattern, dub, lang);
+		return formatNumberSection(wordNumberPattern, dub, symbols);
 	}
 
 	/** A numeric picture's sections, split at each {@code ;} outside a quoted literal (one where it holds none) */
@@ -506,10 +534,10 @@ public class FormattingSwitchHelper {
 	}
 
 	/** Marks a picture's {@code -} or {@code +} in its text before or after the number: where the sign goes */
-	private static final char SIGN_ITEM = '';
+	private static final char SIGN_ITEM = '\uE000';
 
 	/** One section of a numeric picture (no {@code ;}) applied to a number */
-	private static String formatNumberSection(String picture, double dub, String lang) throws FieldFormattingException {
+	private static String formatNumberSection(String picture, double dub, Formula.Symbols symbols) throws FieldFormattingException {
 
 		// the number's places, outside quoted literals: the first and last digit placeholder (0, # or x)
 		int firstPlace = -1;
@@ -533,56 +561,60 @@ public class FormattingSwitchHelper {
 			return signed(text.toString(), dub < 0);
 		}
 
-		// the number runs from its first place to its last, with a decimal point or grouping comma next to it
+		// the number runs from its first place to its last, with a decimal symbol or group separator next to it
 		int start = firstPlace;
-		while (start > 0 && (picture.charAt(start - 1) == '.' || picture.charAt(start - 1) == ',')) start--;
+		while (start > 0 && numberMark(picture.charAt(start - 1), symbols)) start--;
 		int end = lastPlace;
-		while (end + 1 < picture.length() && (picture.charAt(end + 1) == '.' || picture.charAt(end + 1) == ',')) end++;
+		while (end + 1 < picture.length() && numberMark(picture.charAt(end + 1), symbols)) end++;
 
 		StringBuilder before = new StringBuilder();
 		boolean percent = literalText(picture.substring(0, start), before);
 		StringBuilder after = new StringBuilder();
 		percent |= literalText(picture.substring(end + 1), after);
 
-		StringBuilder intPlaces = new StringBuilder(); // 0 and # before the point, in order
-		StringBuilder fraction = new StringBuilder(); // the places after the point, as a DecimalFormat pattern
+		// the places and the literals among them, before the point and after it, in order
+		List<Object> intItems = new ArrayList<Object>(); // Character: a place, '0' or '#'; String: a literal
+		List<Object> fracItems = new ArrayList<Object>(); // Character: a place, '0' or '#'; String: a literal
+		int intPlaces = 0;
+		int fracPlaces = 0;
 		boolean point = false;
-		boolean grouping = false;
-		boolean encounteredX = false;
-		char fillerAfterDecimalPoint = '\0';
-		int round = 0;
+		char grouping = 0;
+		inLiteral = false;
 		for (int i = start; i <= end; i++) {
 			char ch = picture.charAt(i);
-			if (ch == '.') {
+			List<Object> items = point ? fracItems : intItems;
+			if (ch == '\'') {
+				inLiteral = !inLiteral;
+			} else if (inLiteral) {
+				items.add(String.valueOf(ch));
+			} else if (ch == symbols.decimal) {
 				if (point) throw new FieldFormattingException("Two decimal points in " + picture);
 				point = true;
-			} else if (ch == ',') {
-				if (point) throw new FieldFormattingException("A grouping comma after the decimal point in " + picture);
-				grouping = true;
+			} else if (symbols.groups(ch)) {
+				if (grouping == 0) grouping = ch;
 			} else if (ch == 'x') {
 				if (!point) throw new FieldFormattingException("TODO implement 'x' digit dropper before decimal point ");
-				encounteredX = true;
-				round++; // we honour the last
-				if (fillerAfterDecimalPoint == '\0') {
-					fillerAfterDecimalPoint = '#'; // replacing x, and now we're committed to that
+				// the kind of the place before it (as before 17.3.8, where every place after the point took the first's)
+				char kind = '#';
+				for (int j = fracItems.size() - 1; j >= 0; j--) {
+					if (fracItems.get(j) instanceof Character) {
+						kind = (Character) fracItems.get(j);
+						break;
+					}
 				}
-				fraction.append(fillerAfterDecimalPoint);
+				fracItems.add(kind);
+				fracPlaces++;
 			} else if (ch == '0' || ch == '#') {
-				if (point) {
-					round++;
-					// after the point, a uniform filler: the first one's kind (as before 17.3.8; unmeasured)
-					if (fillerAfterDecimalPoint == '\0') fillerAfterDecimalPoint = ch;
-					fraction.append(fillerAfterDecimalPoint);
-				} else {
-					intPlaces.append(ch);
-				}
+				items.add(ch);
+				if (point) fracPlaces++;
+				else intPlaces++;
 			} else {
-				// a literal, a space, a sign or a symbol between the number's places
-				throw new FieldFormattingException("Can't format arbitrary character between [0|#]* ");
+				if (ch == '%') percent = true;
+				items.add(String.valueOf(ch)); // a literal at its place (U21)
 			}
 		}
 
-		if (intPlaces.length() < 1) {
+		if (intPlaces < 1) {
 			/*
 			 * Word loses the negative sign!
 			 *
@@ -620,47 +652,61 @@ public class FormattingSwitchHelper {
 				throw new FieldFormattingException("Refusing to replicate Word anomolous result. ");
 		}
 
-		DecimalFormatSymbols symbols = (lang == null) ? DecimalFormatSymbols.getInstance()
-				// lang is eg "fr-CA"  IETF BCP 47 tag
-				: new DecimalFormatSymbols(localeforLanguageTag(lang));
 		double magnitude = Math.abs(dub);
 		if (percent && javaStylePercent) magnitude = magnitude * 100;
 
 		// the digits, rounded to the places after the point (DecimalFormat, as before 17.3.8)
-		DecimalFormat formatter = new DecimalFormat(fraction.length() > 0 ? "0." + fraction : "0", symbols);
+		StringBuilder pattern = new StringBuilder("0");
+		if (fracPlaces > 0) {
+			pattern.append('.');
+			for (int i = 0; i < fracPlaces; i++) pattern.append('0');
+		}
+		DecimalFormat formatter = new DecimalFormat(pattern.toString(), DecimalFormatSymbols.getInstance(Locale.ROOT));
 		formatter.setGroupingUsed(false);
-		if (encounteredX) formatter.setMaximumFractionDigits(round);
 		String digits = formatter.format(magnitude);
-		int sep = digits.indexOf(symbols.getDecimalSeparator());
+		int sep = digits.indexOf('.');
 		String intDigits = sep < 0 ? digits : digits.substring(0, sep);
-		String fracDigits = sep < 0 ? null : digits.substring(sep + 1);
-		if (intDigits.length() == 1 && intDigits.charAt(0) == symbols.getZeroDigit()) intDigits = ""; // no digit before the point
+		String fracDigits = sep < 0 ? "" : digits.substring(sep + 1);
+		if (intDigits.equals("0")) intDigits = ""; // no digit before the point
 
-		// before the point: the digits from the right, then each 0 left a zero and each # a space
-		int places = intPlaces.length();
-		int n = Math.max(places, intDigits.length());
+		// before the point, built from the right: a place takes the next digit, else a 0 a zero and a # a space; a
+		// literal is written at its place; the digits beyond the places go before the first place (the first item)
 		StringBuilder number = new StringBuilder();
-		int digitsWritten = 0;
-		for (int i = 0; i < n; i++) {
-			char c;
-			if (i < intDigits.length()) {
-				c = intDigits.charAt(intDigits.length() - 1 - i);
-			} else if (intPlaces.charAt(places - 1 - i) == '0') {
-				c = symbols.getZeroDigit();
+		int k = 0; // digits used
+		int written = 0; // digits (and zeros) written, for the grouping
+		for (int i = intItems.size() - 1; i >= 0; i--) {
+			Object item = intItems.get(i);
+			if (item instanceof String) {
+				number.append(new StringBuilder((String) item).reverse());
 			} else {
-				c = ' ';
+				written = appendPlace(number, (Character) item, intDigits, k++, grouping, written);
 			}
-			if (c != ' ' && grouping && digitsWritten > 0 && digitsWritten % 3 == 0) {
-				number.append(symbols.getGroupingSeparator());
-			}
-			number.append(c);
-			if (c != ' ') digitsWritten++;
+		}
+		while (k < intDigits.length()) {
+			written = appendPlace(number, '0', intDigits, k++, grouping, written);
 		}
 		number.reverse();
-		if (fracDigits != null) {
-			number.append(symbols.getDecimalSeparator()).append(fracDigits);
-		} else if (point && fraction.length() == 0) {
-			number.append(symbols.getDecimalSeparator());
+
+		// after the point: each 0 a digit, each # a digit or, on a trailing zero, a space; spaces at the end left out
+		StringBuilder fraction = new StringBuilder();
+		int lastNonZero = -1;
+		for (int i = 0; i < fracDigits.length(); i++) if (fracDigits.charAt(i) != '0') lastNonZero = i;
+		int f = 0;
+		for (Object item : fracItems) {
+			if (item instanceof String) {
+				fraction.append((String) item);
+			} else {
+				char kind = (Character) item;
+				char digit = f < fracDigits.length() ? fracDigits.charAt(f) : '0';
+				fraction.append(kind == '#' && f > lastNonZero ? ' ' : digit);
+				f++;
+			}
+		}
+		int keep = fraction.length();
+		while (keep > 0 && fraction.charAt(keep - 1) == ' ') keep--;
+		fraction.setLength(keep);
+		if (point && (fraction.length() > 0 || fracPlaces == 0)) {
+			number.append(symbols.decimal).append(fraction);
 		}
 
 		boolean negative = dub < 0;
@@ -668,11 +714,36 @@ public class FormattingSwitchHelper {
 		if (negative && text.indexOf(SIGN_ITEM) < 0) {
 			// the sign before the first digit (Word: $-1,234.50)
 			int first = 0;
-			while (first < number.length() && number.charAt(first) == ' ') first++;
+			while (first < number.length() && !Character.isDigit(number.charAt(first)) && number.charAt(first) != symbols.decimal) first++;
+			if (first == number.length()) first = 0;
 			number.insert(first, '-');
 			text = before.toString() + number + after;
 		}
 		return signed(text, negative);
+	}
+
+	/** Whether the character is the decimal symbol or a group separator: part of a picture's number where it is next to a place */
+	private static boolean numberMark(char ch, Formula.Symbols symbols) {
+		return ch == symbols.decimal || symbols.groups(ch);
+	}
+
+	/**
+	 * Appends (to a number built from the right) the place's character: its digit (the k-th from the right), else
+	 * a zero for a 0 and a space for a #; the group separator before a digit after each three written.  Returns the
+	 * count of digits written.
+	 */
+	private static int appendPlace(StringBuilder number, char kind, String digits, int k, char grouping, int written) {
+		char c;
+		if (k < digits.length()) {
+			c = digits.charAt(digits.length() - 1 - k);
+		} else if (kind == '0') {
+			c = '0';
+		} else {
+			c = ' ';
+		}
+		if (c != ' ' && grouping != 0 && written > 0 && written % 3 == 0) number.append(grouping);
+		number.append(c);
+		return c != ' ' ? written + 1 : written;
 	}
 
 	/** The picture's - or + (marked {@link #SIGN_ITEM}): the first one a negative number's sign, the others nothing */
@@ -722,6 +793,7 @@ public class FormattingSwitchHelper {
 		
 		// Adapted from http://stackoverflow.com/a/15238594/1031689
 		log.debug(locale + " to Locale");
+		if (locale == null || locale.trim().isEmpty()) return Locale.getDefault(); // the platform's (before 17.3.8, a NullPointerException)
 		
 		String parts[] = locale.split("-", -1);
 		if (parts.length == 1) {
@@ -1108,9 +1180,17 @@ public class FormattingSwitchHelper {
 		if (dateFormat == null) {
 			// dateFormat = (SimpleDateFormat)SimpleDateFormat.getDateTimeInstance(DateFormat.DEFAULT, 0, Locale.forLanguageTag(lang));
 			// Be Java 6 compatible
+			Locale locale = localeforLanguageTag(lang);
 			dateFormat = (SimpleDateFormat)SimpleDateFormat.getDateTimeInstance(DateFormat.DEFAULT, 0, 					
-					localeforLanguageTag(lang));
+					locale);
 			dateFormat.setDateFormatSymbols(wordAmPm(wordMonthAbbreviations(dateFormat.getDateFormatSymbols()), lang));
+			// Word writes the Gregorian calendar and ASCII digits in every language (CR-089 round cr089-at3: a fa-IR
+			// run's 2024-02-03); Java's th-TH is Buddhist, its fa digits Persian.  @since 17.3.8
+			dateFormat.setCalendar(new java.util.GregorianCalendar(locale));
+			java.text.NumberFormat digits = java.text.NumberFormat.getIntegerInstance(Locale.ROOT);
+			digits.setGroupingUsed(false);
+			digits.setParseIntegerOnly(true);
+			dateFormat.setNumberFormat(digits);
 			dateFormatsMap.put(lang, dateFormat);
 		}
 		return dateFormat;
@@ -1135,6 +1215,12 @@ public class FormattingSwitchHelper {
 	 * @since 17.3.5
 	 */
 	private static java.text.DateFormatSymbols wordAmPm(java.text.DateFormatSymbols symbols, String lang) {
+		WindowsDateFormats.Culture windows = WindowsDateFormats.find(lang);
+		if (windows != null) {
+			// Windows' designators, as Word writes them (CR-089 round cr089-at3: de-DE's are empty, "3:05 "). @since 17.3.8
+			symbols.setAmPmStrings(new String[] { windows.am, windows.pm });
+			return symbols;
+		}
 		String[] ampm = symbols.getAmPmStrings();
 		String[] upper = new String[ampm.length];
 		Locale locale = localeforLanguageTag(lang);

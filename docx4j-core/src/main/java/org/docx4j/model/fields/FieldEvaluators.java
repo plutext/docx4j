@@ -265,7 +265,7 @@ public final class FieldEvaluators {
 				FieldInstruction instruction = FieldInstruction.parse(instr);
 				if (instruction.getName() == null || !has(instruction.getName())) return null;
 				if (part != null) context.section(FieldContext.sectionOf(part, fr.getParent()));
-				context.cells(FieldSources.cellsOf(fr.getParent()));
+				context.cells(FieldSources.cellsOf(fr.getParent(), context.numberSymbols()));
 				String value = evaluate(instruction, context);
 				if (value == null) return null;
 				sb.append(FieldContext.asOperand(value));
@@ -301,16 +301,14 @@ public final class FieldEvaluators {
 			if (date == null) return null;
 			// to the minute, as Word reads a file's time (04:05:06Z shows as :05:00; measured 2026-10-28, CR-067 section 11.3)
 			date = new java.util.Date(date.getTime() - Math.floorMod(date.getTime(), 60000L));
+			// a picture's day and month names in the language of the field's own runs (CR-089 round cr089-at3)
 			if (instruction.hasSwitch("\\@")) return FormattingSwitchHelper.formatDate(instruction, date, context.getLanguage(), context.getTimeZone());
-			// Word's default for the field: the short date and the long time, 2/3/2024 3:05:00 PM for en-US (measured, the
-			// same day, Word 365 build 20326.20232); another language gets the locale's short date and medium time, unmeasured
-			String lang = context.getLanguage();
-			java.util.Locale locale = lang == null ? java.util.Locale.US : java.util.Locale.forLanguageTag(lang);
-			java.text.DateFormat f = "en".equals(locale.getLanguage()) || locale.getLanguage().isEmpty()
-					? new java.text.SimpleDateFormat("M/d/yyyy h:mm:ss a", java.util.Locale.US)
-					: java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.MEDIUM, locale);
-			f.setTimeZone(context.getTimeZone()); // the package's client zone, else the machine's (D12)
-			return f.format(date);
+			// Word's default for the field: the short date and the long time of the document's default language, in
+			// Windows' patterns (CR-089 round cr089-at4: de-DE 03.02.2024 15:05:00, whatever the field's runs say; en-AU
+			// 3/02/2024 3:05:00 PM), en-US's where the document names none (Word's own language there). Before 17.3.8:
+			// en-US's for every English, Java's short date and medium time for any other language, the runs' language.
+			String lang = FieldContext.documentLanguage(context.getPackage());
+			return WindowsDateFormats.shortDateLongTime(date, lang, context.getTimeZone()); // the package's client zone, else the machine's (D12)
 		}
 		@Override
 		public boolean formatsItself() {
@@ -378,7 +376,8 @@ public final class FieldEvaluators {
 			return null;
 		}
 		if (value == null || evaluator.formatsItself()) return value;
-		return FormattingSwitchHelper.applyFormattingSwitch(context.getPackage(), instruction, value, context.getLanguage());
+		return FormattingSwitchHelper.applyFormattingSwitch(context.getPackage(), instruction, value, context.getLanguage(),
+				context.numberSymbols());
 	}
 
 	/** {@link #evaluate(FieldInstruction, FieldContext)} of the instruction text. */

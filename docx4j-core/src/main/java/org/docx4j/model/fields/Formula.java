@@ -22,29 +22,37 @@ import java.util.Locale;
 
 /**
  * The {@code =} field: Word's formula language, as Word 365 evaluates it (CR-067 phase 2, measured 2026-10-28,
- * section 13.2). Numbers (the document's decimal symbol and list separator, {@code w:settings}, else {@code .} and
- * {@code ,}; a thousands separator accepted, and echoed in the result), the operators {@code + - * / ^ %} and the
+ * section 13.2). Numbers in the document's {@link Symbols} (its {@code w:decimalSymbol} and {@code w:listSeparator},
+ * else {@code .} and {@code ,}; a group separator before 3 or more digits dropped, and echoed in the result:
+ * CR-089 phase 10), the operators {@code + - * / ^ %} and the
  * comparisons {@code = <> < <= > >=} (1 or 0), parentheses, the functions ABS, AND, AVERAGE, COUNT, DEFINED, FALSE,
  * IF, INT, MAX, MIN, MOD, NOT, OR, PRODUCT, ROUND, SIGN, SUM and TRUE, a bookmark's text as a number, and in a table
  * the cell references {@code A1}, {@code A1:B2}, ABOVE, LEFT, BELOW and RIGHT (the context's {@link FieldContext.Cells};
- * without them a formula naming a cell keeps its cached result). The result in Word's default format (a whole number
- * plain; else two decimals, trailing zeros dropped), or through the field's {@code \#} switch from the unrounded
- * value, then its {@code \*} switch. Word's error texts as measured: {@code !Zero Divide},
- * {@code !Unexpected End of Formula}, {@code !Missing Operator}, {@code !Syntax Error, x},
- * {@code !Undefined Bookmark, NAME}.
+ * without them a formula naming a cell keeps its cached result). The result in Word's default format (to the most
+ * decimals among the operands, 2 where none has any, trailing zeros dropped; grouped where an operand was: CR-089's
+ * U21), or through the field's {@code \#} switch from the unrounded value, then its {@code \*} switch. Word's error
+ * texts as measured: {@code !Zero Divide}, {@code !Unexpected End of Formula}, {@code !Missing Operator},
+ * {@code !Syntax Error, x}, {@code !Undefined Bookmark, NAME}, and {@code !Invalid Character Setting} for every formula
+ * where the decimal symbol is {@code /}.
  *
  * <p>Measured as Word does it: INT truncates toward zero (INT(-3.7) is -3); ROUND rounds half away from zero;
  * MOD takes the dividend's sign (MOD(-7,3) is -1); COUNT counts the numbers only; a text or empty cell in a range is
  * skipped; {@code =1,000+1} is 1,001 and {@code =1,5+1} a syntax error at the comma (en-AU: the comma is the list
- * separator). Unmeasured (section 9): a non-integer exponent (Word showed 1.4 for {@code =2^0.5}, this gives 1.41),
- * unary minus against {@code ^}, a function given the wrong number of arguments, a bookmark whose text is not a
+ * separator; {@code =2^0.5} is 1.4, one decimal as its operand has). Unmeasured (section 9): unary minus against
+ * {@code ^}, a function given the wrong number of arguments, a bookmark whose text is not a
  * number (read as 0 here), whether an empty cell ends ABOVE or LEFT (skipped here).</p>
  *
  * @since 17.3.5
  */
 public final class Formula {
 
-	/** The symbols a formula's numbers use. */
+	/**
+	 * The symbols a document's numbers use, in a formula's operands, in a {@code \#} picture and in a field result
+	 * read as a number: the decimal symbol, the group separator and the list separator (CR-089 phase 10, U21).  Word
+	 * reads them all by its machine's regional settings, and writes the machine's decimal symbol and list separator into
+	 * every document it saves ({@code w:decimalSymbol}, {@code w:listSeparator}); docx4j takes those recorded symbols
+	 * for the machine's ({@link #of(WordprocessingMLPackage, String)}), never the host's locale unless asked.
+	 */
 	public static final class Symbols {
 		public final char decimal, grouping, list;
 		public Symbols(char decimal, char grouping, char list) {
@@ -53,6 +61,99 @@ public final class Formula {
 			this.list = list;
 		}
 		public static final Symbols DEFAULT = new Symbols('.', ',', ',');
+
+		/**
+		 * The property naming the symbols every document's fields use, whatever it records: {@code host} (the JVM's
+		 * default locale's decimal and group separators, the list separator {@code ;} where the decimal is {@code ,},
+		 * else {@code ,}), or three characters, the decimal symbol, group separator and list separator ({@code ,.;}).
+		 * Unset (or {@code document}): each document's own.  A conversion's own setting
+		 * ({@code AbstractConversionSettings.setNumberSymbols}) takes precedence.
+		 *
+		 * @since 17.3.8 (CR-089 phase 10)
+		 */
+		public static final String PROPERTY = "docx4j.Fields.Numbers.Symbols";
+
+		/**
+		 * Whether the character groups digits: the group separator, and U+00A0, U+202F (no-break spaces, the group
+		 * separator of 165 of Windows' cultures) and U+2019 (de-CH's) wherever typed, in an operand and in a picture.
+		 */
+		public boolean groups(char c) {
+			return c == grouping || c == '\u00a0' || c == '\u202f' || c == '\u2019';
+		}
+
+		/**
+		 * Whether the decimal symbol is one with which Word evaluates no formula: {@code /}, Persian Windows' default
+		 * and the division operator, gives "!Invalid Character Setting" for every formula (round cr089-at3).
+		 */
+		public boolean invalid() {
+			return decimal == '/';
+		}
+
+		/**
+		 * The symbols for a decimal symbol and list separator: the group separator the other of {@code .} and
+		 * {@code ,}, or {@code ,} where the decimal symbol is neither (U+066B, as Persian Windows' users set it:
+		 * round cr089-at4).
+		 */
+		public static Symbols forDecimal(char decimal, char list) {
+			return new Symbols(decimal, decimal == ',' ? '.' : ',', list);
+		}
+
+		/**
+		 * A document's symbols: a setting where one is given (the conversion's, else {@link #PROPERTY}), else the
+		 * document's {@code w:decimalSymbol} and {@code w:listSeparator} where each is one character, else the
+		 * decimal symbol of {@code docx4j.Fields.Numbers.DecimalSymbol} ({@code .} unless set) and the list separator
+		 * {@code ,} ({@code ;} where the decimal is {@code ,}); the group separator by {@link #forDecimal}.  A
+		 * symbol of two or more characters is not one Word saves (round cr089-at3: it takes {@code .}), so it is
+		 * read as none.
+		 *
+		 * @param setting the conversion's setting, or null for the property's
+		 * @since 17.3.8 (CR-089 phase 10)
+		 */
+		public static Symbols of(org.docx4j.openpackaging.packages.WordprocessingMLPackage pkg, String setting) {
+			Symbols set = ofSetting(setting != null ? setting : org.docx4j.Docx4jProperties.getProperty(PROPERTY));
+			if (set != null) return set;
+			String fallback = org.docx4j.Docx4jProperties.getProperty("docx4j.Fields.Numbers.DecimalSymbol", ".");
+			char decimal = fallback != null && fallback.length() == 1 ? fallback.charAt(0) : '.';
+			Character list = null;
+			try {
+				org.docx4j.wml.CTSettings settings = pkg.getMainDocumentPart().getDocumentSettingsPart().getJaxbElement();
+				if (settings.getDecimalSymbol() != null && settings.getDecimalSymbol().getVal() != null
+						&& settings.getDecimalSymbol().getVal().length() == 1) {
+					decimal = settings.getDecimalSymbol().getVal().charAt(0);
+				}
+				if (settings.getListSeparator() != null && settings.getListSeparator().getVal() != null
+						&& settings.getListSeparator().getVal().length() == 1) {
+					list = settings.getListSeparator().getVal().charAt(0);
+				}
+			} catch (Exception e) {
+				// no package or no settings part: the fallback
+			}
+			return forDecimal(decimal, list != null ? list : (decimal == ',' ? ';' : ','));
+		}
+
+		/** {@link #of(WordprocessingMLPackage, String)} with the property's setting. */
+		public static Symbols of(org.docx4j.openpackaging.packages.WordprocessingMLPackage pkg) {
+			return of(pkg, null);
+		}
+
+		/** The symbols a setting names ({@code host} or three characters), or null where it names none. */
+		static Symbols ofSetting(String setting) {
+			if (setting == null) return null;
+			String s = setting.trim();
+			if (s.isEmpty() || "document".equalsIgnoreCase(s)) return null;
+			if ("host".equalsIgnoreCase(s)) {
+				java.text.DecimalFormatSymbols host = java.text.DecimalFormatSymbols.getInstance();
+				char d = host.getDecimalSeparator();
+				return new Symbols(d, host.getGroupingSeparator(), d == ',' ? ';' : ',');
+			}
+			if (setting.length() == 3) return new Symbols(setting.charAt(0), setting.charAt(1), setting.charAt(2));
+			throw new IllegalArgumentException("Number symbols: 'host', 'document' or three characters (decimal, group, list), not '" + setting + "'");
+		}
+
+		@Override
+		public String toString() {
+			return "decimal '" + decimal + "' group '" + grouping + "' list '" + list + "'";
+		}
 	}
 
 	/** An error Word prints as the field's result. */
@@ -80,6 +181,7 @@ public final class Formula {
 	 */
 	public static String evaluate(FieldInstruction instruction, FieldContext context) throws FieldFormattingException {
 		Symbols symbols = context.numberSymbols();
+		if (symbols.invalid()) return "!Invalid Character Setting"; // every formula, as Word on that machine (U21)
 		String expression = expressionOf(instruction);
 		Result r;
 		try {
@@ -92,9 +194,9 @@ public final class Formula {
 		String value;
 		String pattern = instruction.getSwitchValue("\\#");
 		if (pattern != null && !pattern.isEmpty()) {
-			value = FormattingSwitchHelper.formatNumber(instruction, pattern, r.value, context.getLanguage());
+			value = FormattingSwitchHelper.formatNumber(instruction, pattern, r.value, symbols);
 		} else {
-			value = format(r.value, r.grouping, symbols);
+			value = format(r.value, r.decimals, r.grouping, symbols);
 		}
 		return FormattingSwitchHelper.applyGeneralSwitch(instruction, value);
 	}
@@ -112,9 +214,16 @@ public final class Formula {
 		return text.trim();
 	}
 
-	/** Word's default format: a whole number plain; else to two decimals, trailing zeros dropped. */
-	static String format(double value, boolean grouping, Symbols symbols) {
-		BigDecimal bd = BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros();
+	/**
+	 * Word's default format (round cr089-at2, U21): to the most decimals among the formula's operands, 2 where none
+	 * has any, trailing zeros dropped (so a whole number plain); grouped, by threes with the group separator the
+	 * operands used, where an operand was grouped.
+	 *
+	 * @param decimals the operands' most decimals, or a negative number where none has any
+	 * @param grouping the group separator an operand used, or 0 where none was grouped
+	 */
+	static String format(double value, int decimals, char grouping, Symbols symbols) {
+		BigDecimal bd = BigDecimal.valueOf(value).setScale(decimals < 0 ? 2 : decimals, RoundingMode.HALF_UP).stripTrailingZeros();
 		if (bd.scale() < 0) bd = bd.setScale(0);
 		if (bd.signum() == 0) bd = BigDecimal.ZERO;
 		String plain = bd.toPlainString();
@@ -124,10 +233,10 @@ public final class Formula {
 		String integer = dot < 0 ? plain : plain.substring(0, dot);
 		String fraction = dot < 0 ? "" : plain.substring(dot + 1);
 		StringBuilder sb = new StringBuilder(sign);
-		if (grouping) {
+		if (grouping != 0) {
 			int first = integer.length() % 3;
 			for (int i = 0; i < integer.length(); i++) {
-				if (i > 0 && (i - first) % 3 == 0) sb.append(symbols.grouping);
+				if (i > 0 && (i - first) % 3 == 0) sb.append(grouping);
 				sb.append(integer.charAt(i));
 			}
 		} else {
@@ -138,8 +247,8 @@ public final class Formula {
 	}
 
 	/**
-	 * The number a text holds ({@code 5}, {@code -1.5}, {@code 007}, {@code 1,000} with the grouping separator in
-	 * groups of three), or null where it is not one. Leading and trailing spaces ignored.
+	 * The number a text holds ({@code 5}, {@code -1.5}, {@code 007}, {@code 1,000} with a group separator before 3 or
+	 * more digits), or null where it is not one. Leading and trailing spaces ignored.
 	 */
 	public static Double number(String text, Symbols symbols) {
 		if (text == null) return null;
@@ -152,49 +261,61 @@ public final class Formula {
 			i = 1;
 		}
 		int[] end = new int[1];
-		boolean[] grouped = new boolean[1];
-		Double v = scanNumber(t, i, symbols, end, grouped);
+		char[] grouped = new char[1];
+		Double v = scanNumber(t, i, symbols, end, grouped, null);
 		if (v == null || end[0] != t.length()) return null;
 		return negative ? -v : v;
 	}
 
 	/**
-	 * Scans a number at {@code from}: digits with optional groups of three after the grouping separator, an optional
-	 * fraction after the decimal symbol. {@code end[0]} receives the index after it; {@code grouped[0]} whether a
-	 * grouping separator was used. Null where no digit starts there.
+	 * Scans a number at {@code from}, as Word reads an operand (round cr089-at2, U21): digits, a group separator
+	 * ({@link Symbols#groups}) dropped where 3 or more digits follow it (so {@code 3,4528} is 34528 where {@code ,}
+	 * groups), and an optional fraction after the decimal symbol.  A separator followed by fewer digits ends the
+	 * number, so that the parser meets it as Word does ({@code 0,85}: "!Syntax Error, ,"; in a function's arguments,
+	 * the list separator).  {@code end[0]} receives the index after it; {@code grouped[0]} the group separator used, 0
+	 * where none was; {@code decimals[0]}, where given, the digits after the decimal symbol.  Null where no digit
+	 * starts there.
 	 */
-	static Double scanNumber(String s, int from, Symbols symbols, int[] end, boolean[] grouped) {
+	static Double scanNumber(String s, int from, Symbols symbols, int[] end, char[] grouped, int[] decimals) {
 		int i = from, n = s.length();
 		StringBuilder digits = new StringBuilder();
 		boolean any = false;
 		if (i < n && Character.isDigit(s.charAt(i))) {
 			while (i < n && Character.isDigit(s.charAt(i))) digits.append(s.charAt(i++));
 			any = true;
-			// groups of exactly three digits after the grouping separator
-			while (i + 3 < n && s.charAt(i) == symbols.grouping
+			// a group separator before 3 or more digits, dropped
+			while (i + 3 < n && symbols.groups(s.charAt(i)) && s.charAt(i) != symbols.decimal
 					&& Character.isDigit(s.charAt(i + 1)) && Character.isDigit(s.charAt(i + 2))
-					&& Character.isDigit(s.charAt(i + 3)) && (i + 4 >= n || !Character.isDigit(s.charAt(i + 4)))) {
-				digits.append(s, i + 1, i + 4);
-				i += 4;
-				grouped[0] = true;
+					&& Character.isDigit(s.charAt(i + 3))) {
+				if (grouped[0] == 0) grouped[0] = s.charAt(i);
+				i++;
+				while (i < n && Character.isDigit(s.charAt(i))) digits.append(s.charAt(i++));
 			}
 		}
+		int places = -1;
 		if (i < n && s.charAt(i) == symbols.decimal && i + 1 < n && Character.isDigit(s.charAt(i + 1))) {
 			digits.append('.');
 			i++;
-			while (i < n && Character.isDigit(s.charAt(i))) digits.append(s.charAt(i++));
+			places = 0;
+			while (i < n && Character.isDigit(s.charAt(i))) {
+				digits.append(s.charAt(i++));
+				places++;
+			}
 			any = true;
 		}
 		if (!any) return null;
 		end[0] = i;
+		if (decimals != null) decimals[0] = places;
 		return Double.parseDouble(digits.toString());
 	}
 
 	static final class Result {
 		final double value;
-		final boolean grouping;
-		Result(double value, boolean grouping) {
+		final int decimals;
+		final char grouping;
+		Result(double value, int decimals, char grouping) {
 			this.value = value;
+			this.decimals = decimals;
 			this.grouping = grouping;
 		}
 	}
@@ -205,7 +326,8 @@ public final class Formula {
 		private final Symbols symbols;
 		private final FieldContext context;
 		private int pos;
-		private boolean grouping;
+		private char grouping;
+		private int decimals = -1;
 
 		Parser(String expression, Symbols symbols, FieldContext context) {
 			this.s = expression;
@@ -222,7 +344,7 @@ public final class Formula {
 				if (startsOperand()) throw new FormulaError("!Missing Operator");
 				throw new FormulaError("!Syntax Error, " + token());
 			}
-			return new Result(v, grouping);
+			return new Result(v, decimals, grouping);
 		}
 
 		private void skipSpaces() {
@@ -364,11 +486,13 @@ public final class Formula {
 			}
 			if (Character.isDigit(c) || c == symbols.decimal) {
 				int[] end = new int[1];
-				boolean[] grouped = new boolean[1];
-				Double v = scanNumber(s, pos, symbols, end, grouped);
+				char[] grouped = new char[1];
+				int[] places = new int[1];
+				Double v = scanNumber(s, pos, symbols, end, grouped, places);
 				if (v == null) throw new FormulaError("!Syntax Error, " + token());
 				pos = end[0];
-				if (grouped[0]) grouping = true;
+				if (grouped[0] != 0 && grouping == 0) grouping = grouped[0];
+				decimals = Math.max(decimals, places[0]);
 				return v;
 			}
 			if (Character.isLetter(c) || c == '_') {

@@ -37,9 +37,10 @@ import org.junit.Test;
  * CR-067 phase 2 against Word: the expression probe {@code fields/cr067-phase2/expr-probe-r1.docx} (115 formula,
  * COMPARE, IF, SET/REF cases and a table of cell formulas) updated by FieldUpdater gives, case for case, what Word 365
  * (version 2608, build 20326.20232, 2026-10-28, regional format en-AU) wrote into {@code expr-probe-r1-word365.docx}
- * on F9, that file being the oracle (D6). Two cases are read with a tolerance: F07 ({@code =2^0.5}: Word shows 1.4,
- * unexplained, section 9; this gives 1.41) and F20 (Word's text carries two stray characters after
- * {@code !Undefined Bookmark, NOPE}). The text model's {@code fields: update} gives the same for every paragraph case.
+ * on F9, that file being the oracle (D6). One case is read with a tolerance: F20 (Word's text carries two stray
+ * characters after {@code !Undefined Bookmark, NOPE}). F07 ({@code =2^0.5}: Word shows 1.4, unexplained in CR-067
+ * section 9, where docx4j gave 1.41) is Word's since 17.3.8: the default format takes the operands' most decimals
+ * (CR-089 phase 10, U21). The text model's {@code fields: update} gives the same for every paragraph case.
  */
 public class ExpressionProbeWordTest {
 
@@ -115,9 +116,7 @@ public class ExpressionProbeWordTest {
 		int compared = 0;
 		for (Map.Entry<String, String> e : word.entrySet()) {
 			String token = e.getKey(), expected = e.getValue(), actual = ours.get(token);
-			if (token.startsWith("F07_")) {
-				assertEquals(token + " (Word: 1.4, unexplained; section 9)", "1.41", actual);
-			} else if (token.startsWith("F20_")) {
+			if (token.startsWith("F20_")) {
 				assertTrue(token + ": " + expected, expected.startsWith("!Undefined Bookmark, NOPE"));
 				assertEquals(token, "!Undefined Bookmark, NOPE", actual);
 			} else {
@@ -144,8 +143,7 @@ public class ExpressionProbeWordTest {
 		assertEquals(115, wordLines.size());
 		for (Map.Entry<String, String> e : wordLines.entrySet()) {
 			String token = e.getKey();
-			if (token.startsWith("F07_")) assertEquals(token, "1.41", ourLines.get(token));
-			else if (token.startsWith("F20_")) assertEquals(token, "!Undefined Bookmark, NOPE", ourLines.get(token));
+			if (token.startsWith("F20_")) assertEquals(token, "!Undefined Bookmark, NOPE", ourLines.get(token));
 			else assertEquals(token, e.getValue(), ourLines.get(token));
 		}
 		// a SET's stored value is never shown, as Word shows nothing for it: Word's file reads blank there too

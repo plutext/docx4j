@@ -212,9 +212,10 @@ final class FieldSources {
 	/**
 	 * The cells of the table the node is in (its first table up the parents), for a formula's cell references;
 	 * null where it is in none. Values are read at each lookup, so a cell updated earlier in the pass reads fresh.
-	 * Columns are the {@code w:tc} in each row ({@code w:gridSpan} not applied: unmeasured).
+	 * Columns are the {@code w:tc} in each row ({@code w:gridSpan} not applied: unmeasured). A cell's text is read as
+	 * a number in the document's symbols.
 	 */
-	static FieldContext.Cells cellsOf(Object node) {
+	static FieldContext.Cells cellsOf(Object node, Formula.Symbols symbols) {
 		Object tc = null, tr = null, tbl = null;
 		for (Object o = node; o != null; o = parentOf(o)) {
 			if (o instanceof org.docx4j.wml.Tc && tc == null) tc = o;
@@ -260,7 +261,7 @@ final class FieldSources {
 					public void noteReference(String kind, CTFtnEdnRef ref) {
 					}
 				});
-				return Formula.number(sb.toString(), Formula.Symbols.DEFAULT);
+				return Formula.number(sb.toString(), symbols);
 			}
 			public int rowCount() {
 				return rows.size();

@@ -61,7 +61,10 @@ public class FormulaTest {
 		assertEquals("8", eval(" =007+1 ", ctx));
 		assertEquals("2.5", eval(" =1.5+1 ", ctx));
 		assertEquals("the result echoes the thousands separator", "1,001", eval(" =1,000+1 ", ctx));
-		assertEquals("0", eval(" =0.001 ", ctx));
+		// the operands' most decimals, 2 where none has any (CR-089 U21: =1234567.891 keeps three; before 17.3.8 docx4j gave 0)
+		assertEquals("0.001", eval(" =0.001 ", ctx));
+		assertEquals("1.4", eval(" =2^0.5 ", ctx));
+		assertEquals("2.25", eval(" =1.250+1 ", ctx));
 		assertEquals("-0.5", eval(" =-1/2 ", ctx));
 	}
 

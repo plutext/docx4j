@@ -315,9 +315,9 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 		} else if (o instanceof org.docx4j.wml.CTBookmark && (takesOnlyBlocks(getCurrentParent())
 				|| (blockLevelContent && getCurrentParent() == parentNode))) {
 
-			// a bookmark among blocks that no preprocess moved into a paragraph (BookmarkMover doesn't reach a text
-			// box's content): its anchor as an fo:block of its own, which takes no space, as an fo:inline there is FO
-			// that XSL forbids.  Until 17.3.7 the whole PDF was lost (CR-089, class G: a content control's bookmarks
+			// a bookmark among blocks that no preprocess moved into a paragraph (BookmarkMover didn't reach a text
+			// box's content until 17.3.8, and may be switched off): its anchor as an fo:block of its own, which takes
+			// no space, as an fo:inline there is FO that XSL forbids.  Until 17.3.7 the whole PDF was lost (CR-089, class G: a content control's bookmarks
 			// in a header's text box).
 			org.w3c.dom.DocumentFragment frag = document.createDocumentFragment();
 			convertToNode(conversionContext, o,
@@ -345,8 +345,12 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 			"footnote-body", "float"));
 
 	static boolean takesOnlyBlocks(Node parent) {
-		return parent instanceof Element && XSL_FO.equals(parent.getNamespaceURI())
-				&& BLOCKS_ONLY.contains(parent.getLocalName());
+		if (!(parent instanceof Element)) return false;
+		if (XSL_FO.equals(parent.getNamespaceURI())) return BLOCKS_ONLY.contains(parent.getLocalName());
+		// the w:tc a cell's content is collected under during the walk, for the table model: its children become
+		// those of the fo:table-cell, or of the fo:block-container of an exact-height row (CR-089, class AS)
+		return org.docx4j.openpackaging.parts.relationships.Namespaces.NS_WORD12.equals(parent.getNamespaceURI())
+				&& "tc".equals(parent.getLocalName());
 	}
 
 	/** the number of the endnote whose content is being rendered (for w:endnoteRef);

@@ -449,8 +449,25 @@ public class HwmfBitmapDib implements GenericRecord {
         return true;
     }
 
+    /**
+     * docx4j: whether this is the other's bitmap, byte for byte (header, colours and pixels)
+     * @since 17.3.8
+     */
+    public boolean sameAs(HwmfBitmapDib other) {
+        return other != null && imageData != null && java.util.Arrays.equals(imageData, other.imageData);
+    }
+
     public InputStream getBMPStream() {
         return new ByteArrayInputStream(getBMPData());
+    }
+
+    /**
+     * docx4j: whether {@link #getBMPData()} gives the bitmap.  It gives none for a top-down bitmap (of negative
+     * height), which is then drawn as a placeholder of one transparent pixel.
+     * @since 17.3.8
+     */
+    public boolean hasBMPData() {
+        return headerWidth > 0 && headerHeight > 0 && imageData != null;
     }
 
     public byte[] getBMPData() {

@@ -32,7 +32,16 @@ public class NumberExtractor {
 	}
 	
 	private String decimalSymbol;
+
+	/** The document's symbols, or null for the properties' pair (the constructor taking a decimal symbol) */
+	private Formula.Symbols symbols;
 	
+	/**
+	 * @deprecated since 17.3.8: {@link #NumberExtractor(Formula.Symbols)}, the document's symbols
+	 *             ({@link Formula.Symbols#of}), as a field's \# picture reads them.  This one reads the decimal
+	 *             symbol given (else docx4j.Fields.Numbers.DecimalSymbol) and docx4j.Fields.Numbers.GroupingSeparator.
+	 */
+	@Deprecated
 	public NumberExtractor(String decimalSymbol) {
 		
 		if (decimalSymbol==null) {
@@ -42,6 +51,17 @@ public class NumberExtractor {
 		}
 		
 	}
+
+	/**
+	 * Reads numbers in the document's symbols: the decimal symbol a point, every group separator
+	 * ({@link Formula.Symbols#groups}) dropped (CR-089 phase 10).
+	 *
+	 * @since 17.3.8
+	 */
+	public NumberExtractor(Formula.Symbols symbols) {
+		this.symbols = symbols == null ? Formula.Symbols.DEFAULT : symbols;
+		this.decimalSymbol = String.valueOf(this.symbols.decimal);
+	}
 	
 	/**
 	 * Convert radix point to ".",
@@ -49,6 +69,18 @@ public class NumberExtractor {
 	 * in preparation for our regex.
 	 */
 	private String prepare(String string) {
+
+		if (symbols != null) {
+			StringBuilder sb = new StringBuilder(string.length());
+			for (int i = 0; i < string.length(); i++) {
+				char c = string.charAt(i);
+				if (c == symbols.decimal) sb.append('.');
+				else if (symbols.groups(c)) continue; // a group separator, dropped (as before 17.3.8)
+				else if (c == '.') sb.append(' '); // neither: no point (the number ends there)
+				else sb.append(c);
+			}
+			return sb.toString();
+		}
 		
 		if (".".equals(groupingSeparator)) {
 			// for example, as may be used in Germany.

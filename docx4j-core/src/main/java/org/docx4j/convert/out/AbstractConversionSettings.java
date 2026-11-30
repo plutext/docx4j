@@ -98,6 +98,27 @@ public abstract class AbstractConversionSettings { //implements ConversionFeatur
 	/** This conversion's own handling; null: the JVM's (CR-089 D1a).  A field, not a setting: settings are XSLT parameters. */
 	private ErrorHandling errorHandling = null;
 
+	/** This conversion's number symbols; null: the property's, else each document's (CR-089 phase 10) */
+	private String numberSymbols = null;
+
+	/**
+	 * The symbols this conversion's fields read and write numbers in, whatever the document records: {@code host}
+	 * (the JVM's locale), or three characters, the decimal symbol, group separator and list separator ({@code ,.;}).
+	 * Null (the default): the property {@value org.docx4j.model.fields.Formula.Symbols#PROPERTY}'s, else each
+	 * document's own {@code w:decimalSymbol} and {@code w:listSeparator} (Word records its machine's there), else
+	 * {@code .} and {@code ,}.
+	 *
+	 * @since 17.3.8 (CR-089 phase 10)
+	 */
+	public void setNumberSymbols(String numberSymbols) {
+		this.numberSymbols = numberSymbols;
+	}
+
+	/** This conversion's own number symbols setting ({@link #setNumberSymbols}), or null.  @since 17.3.8 */
+	public String getNumberSymbols() {
+		return numberSymbols;
+	}
+
 	/** The report of the last conversion run with these settings (CR-089 D1d) */
 	private ConversionReport report = null;
 

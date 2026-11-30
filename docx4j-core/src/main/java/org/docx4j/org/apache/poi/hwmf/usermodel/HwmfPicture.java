@@ -183,8 +183,12 @@ public class HwmfPicture implements Iterable<HwmfRecord>, GenericRecord {
             prop.setViewportOrg(innerBounds.getX(), innerBounds.getY());
             prop.setViewportExt(innerBounds.getWidth(), innerBounds.getHeight());
 
+            // docx4j: a bitmap drawn twice with SRCINVERT is drawn once, masked (CR-089 phase 10, AV)
+            g.pairInvertedBitmaps(records);
+
             int idx = 0;
             for (HwmfRecord r : records) {
+                g.setCurrentRecord(r);
                 prop = g.getProperties();
                 Shape propClip = prop.getClip();
                 Shape ctxClip = ctx.getClip();
@@ -194,6 +198,7 @@ public class HwmfPicture implements Iterable<HwmfRecord>, GenericRecord {
                 r.draw(g);
                 idx++;
             }
+            g.flushInvertedBitmaps();
         } finally {
             state.restore(ctx);
         }

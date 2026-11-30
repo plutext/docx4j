@@ -244,7 +244,8 @@ public class FieldUpdater {
 			}
 
 			context.section(FieldContext.sectionOf(part, simpleField));
-			context.cells(FieldSources.cellsOf(simpleField));
+			context.language(FieldContext.runLanguage(wordMLPackage, firstRun(simpleField.getContent()), paragraphProperties(simpleField)));
+			context.cells(FieldSources.cellsOf(simpleField, context.numberSymbols()));
 			context.node(simpleField);
 			String val = FieldEvaluators.evaluate(instruction, context);
 			if (val == null) {
@@ -350,7 +351,8 @@ public class FieldUpdater {
 			}
 
 			context.section(FieldContext.sectionOf(part, fr.getParent()));
-			context.cells(FieldSources.cellsOf(fr.getParent()));
+			context.language(FieldContext.runLanguage(wordMLPackage, fr.getBeginRun(), paragraphProperties(fr.getBeginRun())));
+			context.cells(FieldSources.cellsOf(fr.getParent(), context.numberSymbols()));
 			context.node(fr.getBeginRun());
 			String val = FieldEvaluators.evaluate(instruction, context);
 			if (val == null) {
@@ -380,5 +382,22 @@ public class FieldUpdater {
 	}
 
 	private java.math.BigInteger nextBookmarkId;
+
+	/** The first run among the content, or null */
+	private static R firstRun(List<Object> content) {
+		for (Object o : content) {
+			Object u = org.docx4j.XmlUtils.unwrap(o);
+			if (u instanceof R) return (R) u;
+		}
+		return null;
+	}
+
+	/** The properties of the paragraph the node is in (its first {@code w:p} up the parents), or null */
+	private static org.docx4j.wml.PPr paragraphProperties(Object node) {
+		for (Object o = node; o != null; o = o instanceof org.jvnet.jaxb.lang.Child ? ((org.jvnet.jaxb.lang.Child) o).getParent() : null) {
+			if (o instanceof P) return ((P) o).getPPr();
+		}
+		return null;
+	}
 
 }

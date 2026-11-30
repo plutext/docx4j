@@ -50,6 +50,8 @@ public final class FieldContext {
 	private Part part;
 	private Supplier<Date> clock = Date::new;
 	private String language;
+	private String documentLanguage;
+	private boolean documentLanguageRead;
 	private String userName;
 	private String userInitials;
 	private String userAddress;
@@ -71,6 +73,7 @@ public final class FieldContext {
 	private Integer mergeSequence;
 	private final Map<String, String> answers = new HashMap<String, String>();
 	private Formula.Symbols numberSymbols;
+	private String numberSymbolsSetting;
 	private Object node;
 	private ListNumbers listNumbers;
 	private int listNumberOrdinal;
@@ -154,9 +157,43 @@ public final class FieldContext {
 		return java.util.TimeZone.getTimeZone(getZone());
 	}
 
-	/** The language a result is formatted in ({@code fr-CA}), or null for the platform's default, as before. */
+	/**
+	 * The language a date's {@code \@} picture writes its day and month names and AM/PM designator in: the field's
+	 * own runs' ({@code fr-CA}), as Word writes them (CR-089 round cr089-at3), as set ({@link #language(String)});
+	 * where none is set, the document's default language ({@link #documentLanguage}; before 17.3.8 the JVM's), and
+	 * null where the document states none.  A date with no picture takes the document's default language whatever
+	 * is set.
+	 */
 	public String getLanguage() {
-		return language;
+		if (language != null) return language;
+		if (!documentLanguageRead) {
+			documentLanguage = documentLanguage(pkg);
+			documentLanguageRead = true;
+		}
+		return documentLanguage; // the document's default language where none is given (17.3.8; before, the JVM's)
+	}
+
+	/**
+	 * The language in effect on a run (its direct {@code w:lang}, its character style's, its paragraph's style's,
+	 * the document's defaults'), in which Word writes a date picture's names (CR-089 round cr089-at3); null where
+	 * none is stated.
+	 *
+	 * @param ppr the run's paragraph's properties, or null
+	 * @since 17.3.8 (CR-089 phase 10)
+	 */
+	public static String runLanguage(WordprocessingMLPackage pkg, org.docx4j.wml.R run, org.docx4j.wml.PPr ppr) {
+		org.docx4j.wml.RPr direct = run == null ? null : run.getRPr();
+		if (direct != null && direct.getLang() != null && direct.getLang().getVal() != null
+				&& direct.getLang().getVal().trim().length() > 0) {
+			return direct.getLang().getVal().trim();
+		}
+		try {
+			org.docx4j.wml.RPr effective = pkg.getMainDocumentPart().getPropertyResolver().getEffectiveRPr(direct, ppr);
+			String val = effective == null || effective.getLang() == null ? null : effective.getLang().getVal();
+			return val == null || val.trim().length() == 0 ? null : val.trim();
+		} catch (Exception e) {
+			return null;
+		}
 	}
 
 	public FieldContext language(String language) {
@@ -360,29 +397,28 @@ public final class FieldContext {
 	}
 
 	/**
-	 * The symbols a formula's and a comparison's numbers use: the document's {@code w:decimalSymbol} and
-	 * {@code w:listSeparator} (Word writes its regional settings there), else {@code .} and {@code ,}; the grouping
-	 * separator is the one of the two the decimal symbol is not. Read once.
+	 * The symbols the document's numbers use, in a formula, a comparison, a {@code \#} picture and a cell's text
+	 * ({@link Formula.Symbols#of}: the setting given here, else the property's, else the document's
+	 * {@code w:decimalSymbol} and {@code w:listSeparator}, else {@code .} and {@code ,}). Read once.
 	 *
 	 * @since 17.3.5
 	 */
 	public Formula.Symbols numberSymbols() {
-		if (numberSymbols == null) {
-			char decimal = '.', list = ',';
-			try {
-				org.docx4j.wml.CTSettings settings = pkg.getMainDocumentPart().getDocumentSettingsPart().getJaxbElement();
-				if (settings.getDecimalSymbol() != null && settings.getDecimalSymbol().getVal() != null && settings.getDecimalSymbol().getVal().length() == 1) {
-					decimal = settings.getDecimalSymbol().getVal().charAt(0);
-				}
-				if (settings.getListSeparator() != null && settings.getListSeparator().getVal() != null && settings.getListSeparator().getVal().length() == 1) {
-					list = settings.getListSeparator().getVal().charAt(0);
-				}
-			} catch (Exception e) {
-				// no settings part: the defaults
-			}
-			numberSymbols = new Formula.Symbols(decimal, decimal == '.' ? ',' : '.', list);
-		}
+		if (numberSymbols == null) numberSymbols = Formula.Symbols.of(pkg, numberSymbolsSetting);
 		return numberSymbols;
+	}
+
+	/**
+	 * The symbols every number this context reads uses, whatever the document records: {@code host}, three
+	 * characters (decimal, group, list), or null (the default) for the property's ({@value Formula.Symbols#PROPERTY}),
+	 * else the document's.
+	 *
+	 * @since 17.3.8 (CR-089 phase 10)
+	 */
+	public FieldContext numberSymbols(String setting) {
+		this.numberSymbolsSetting = setting;
+		this.numberSymbols = null;
+		return this;
 	}
 
 	/**
