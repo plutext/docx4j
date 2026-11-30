@@ -55,7 +55,10 @@ probe first; U2 not pursued (Jason: "commit; open phase 10; AT: run a Word probe
 version of LibreOffice"). AT's Word rounds cr089-at1 and cr089-at2 (§8 U21): Word reads a formula's numbers and its
 `\#` picture by the machine's separators, never the document's. **AT's rule decided and AT in phase 10** (Jason, on
 Fable's reading: "yes to all 3; also address its 3 smaller points"): the document's recorded symbols with Word's
-algorithm, the host's locale never the default.
+algorithm, the host's locale never the default. Then U21's unmeasured list measured (rounds cr089-at3 and cr089-at4;
+Jason: "we should measure the things listed in the CR as unmeasured", "do the follow up probes"), and four rulings
+into phase 10 (Jason: "yes to all 4 decisions"): a recorded decimal `/` fails every formula as Word does; U+2019
+groups; a date picture's names in the run's language; a date with no picture in the document's default language.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -486,6 +489,22 @@ what was fixed. Then, by D1, the output's own guard.
     JasperReports and docx4j write neither, so the fallback `.` and `,` is theirs; PHPWord writes `.` and `;` (588 of
     590), a constant, not its machine's. So the rule also needs a group separator for a decimal symbol that is
     neither `.` nor `,`: `,` (unmeasured; Persian Windows' digit grouping is not read).
+  **Rulings after rounds cr089-at3 and cr089-at4** (§8 U21; Jason, 2026-12-01: "yes to all 4 decisions"):
+  - *A recorded decimal `/`* (Persian Windows' default, the division operator): every formula gives "!Invalid
+    Character Setting", as Word gives on that machine (cr089-at3); no Word evaluates one there, and none of rounds 2
+    to 7's 82 documents recording `/` holds a formula. A recorded U+066B or `.` with U+061B (the Persian choices Word
+    evaluates, cr089-at4) needs nothing beyond the rule: U+066B the decimal, `,` the group separator.
+  - *U+2019* joins U+00A0 and U+202F as grouping, in an operand and in a picture (de-CH's group separator; on any
+    other machine Word reads it in a picture as a quote, so an author who typed it was on a machine where it groups).
+  - *A date picture's names* (`\@`: the day and month names and the AM/PM designator) in the language of the field's
+    own runs, as Word (cr089-at3, every machine), not the document's default language, which `FieldEvaluators` and
+    `FormattingSwitchHelper.formatDate` take today (`FieldContext.getLanguage`).
+  - *A date field with no picture*: the short date and long time of the document's default language (its styles'
+    `w:docDefaults` `w:lang`), as Word (cr089-at4), in Windows' patterns for that language (a table read from the VM,
+    as the culture table was), not Java's (de-DE `03.02.2024 15:05:00`, where Java's short and medium give
+    `03.02.24, 15:05:00`), nor en-US's for every English (en-AU `3/02/2024 3:05:00 PM`). Where the document names no
+    default language Word takes its own, which docx4j cannot know; en-US stays docx4j's choice there, as now.
+  - *U21 committed* with these.
 
 ## 5. Decisions (owner: Jason; recommendations)
 
@@ -978,6 +997,51 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   grouping other than threes (en-IN's 3;2), de-CH's apostrophe, a culture's negative-number pattern, multi-character
   symbols, Word 14 and Mac Word, the date picture `\@` under other cultures, and the values other producers write
   into `w:decimalSymbol` and `w:listSeparator`.
+  **Measured on round cr089-at3** (2026-12-01; Jason: "we should measure the things listed in the CR as unmeasured";
+  VM go 561 to 566, every job silent, each twice, a and b equal): 22 formulas (`at21-numbers`) and 14 `CREATEDATE`
+  fields with their runs' language set (`at22-dates`, created 2024-02-03T04:05:06Z), under the VM's en-AU, then under
+  en-IN, de-CH and fa-IR (Set-Culture) and under en-AU with `sDecimal` customised to `~~`, each window restored and
+  read back (on Jason's word in the VM session), then en-AU again (equal to the first). The cultures' symbols are
+  Windows' own (the VM's table of 574 cultures: 165 group with U+00A0, 9 with U+2019, 21 in 3;2; only fa-IR's
+  decimal is neither `.` nor `,`). Each window's culture was taken up (de-CH's save writes `w:listSeparator` `;` and
+  `SUM(1;2)` is 3). *Grouping:* in threes whatever the culture's group sizes (en-IN, 3;2: `#,##0.00` is
+  `1,234,567.89`, an operand `12,34,567.891` a syntax error). *de-CH:* its U+2019 is the group separator, grouping
+  in a picture (`1’234’567.89`) and dropped in an operand, `,` then a literal (`#,##0.00` is `1234,567.89`); on a
+  machine whose group separator it is not, U+2019, like U+0027, is a quote in a picture, and an odd number of them
+  gives "Error! Picture string contains unmatched quotes." *fa-IR* (decimal `/`, the division operator; negative
+  pattern 3, list U+061B): every formula gives "!Invalid Character Setting", the plainest and those written in
+  fa-IR's own symbols alike, so its negative pattern is not seen; its save writes `w:decimalSymbol` `/` and
+  `w:listSeparator` U+061B. *A two-character decimal* (`~~`): not taken up; `.` read and written (the save's
+  `w:decimalSymbol` is `.`), so a Word-saved document never records one (whether the fallback is `.` or the
+  culture's own decimal is not separated: en-AU's is `.`). *Dates:* with a `\@` picture, the day and month names
+  and the AM/PM designator are the run's language's, on every machine (de-DE `Samstag, 3 Februar 2024`, lt-LT
+  `šeštadienis, 3 vasario 2024` and `vas.`, de-DE no designator), the Gregorian calendar and ASCII digits always (a
+  fa-IR run too), and on a fa-IR machine a fa-IR run's parts are each preceded by U+200F; with no picture, the
+  machine's culture plays no part and nor does the run's language (`3/02/2024 3:05:00 PM` under en-AU, en-IN, de-CH,
+  fa-IR and `~~` alike, en-AU's form): Word's own language (en-AU, its install and editing language) or the
+  document's `w:themeFontLang` (en-AU, written by Word's save), not yet separated. **Still unmeasured:** a culture's
+  negative-number pattern (fa-IR's hidden by its error), the no-picture date's source, Word 14 and Mac Word.
+  **Measured on round cr089-at4** (2026-12-01; Jason: "do the follow up probes", and on fa-IR: "surely there is a way
+  for persian users to construct valid formulas?"; VM go 568 to 572 and the restored set, every job silent, each
+  twice, a and b equal): the dates again in documents whose `w:themeFontLang` (at31) or whose styles' default
+  language (at32) is de-DE, 12 negatives (at33) and 12 formulas in Persian forms (at34); under en-AU, under en-AU with
+  `iNegNumber` 0 (`(1.1)`) and 3 (`1.1-`), and under fa-IR with `sDecimal` customised to `.` and to U+066B, each
+  restored. *The no-picture date* is the short date and long time of the document's default language (its styles'
+  `w:docDefaults` `w:lang`): de-DE's `03.02.2024 15:05:00` in at32, even in a field whose runs say en-AU; not
+  `w:themeFontLang` (at31 as en-AU); where the document names none, Word's own (en-AU on the VM, cr089-at3).
+  *Negatives:* `iNegNumber` never changes a field's result (both windows equal en-AU): a leading `-` (`-1234.5`,
+  `-1,234.50`, `$-1,234.50`), parentheses only from a picture's negative section; `=1234.5-` is "!Unexpected End of
+  Formula"; `=(1234.5)+0` gives `(1234.5)` (whether read as a negative or as brackets echoed is not separated).
+  *Persian:* with `.` as the decimal, fa-IR evaluates every formula as en-AU does, its list separator U+061B
+  (`SUM(1؛2)` is 3, a `,` between arguments a syntax error); with U+066B, that is the decimal, read in operands and
+  pictures and written in results (`=10/4` is `2٫5`, `#,##0٫00` gives `1,234,567٫89`), `.` a syntax error, `,`
+  grouping. So cr089-at3's "!Invalid Character Setting" is `/` as the decimal, not fa-IR: Persian Windows' default
+  makes every formula fail, and its users' working choices are `.` and U+066B; the saves record what was used
+  (`/`, `.`, U+066B, with U+061B). In rounds 2 to 7's documents whose `w:themeFontLang` `w:bidi` is fa-IR, 275 of 315
+  record `.`, 37 `/`, none U+066B; none of the 82 recording `/` (fa-IR's and ar-SA's) holds a formula. **Still
+  unmeasured:** Word 14 and Mac Word. **To be followed** in phase 10 (§4; Jason: "yes to all 4 decisions"): `/`
+  fails every formula, U+2019 groups, a picture's date names in the run's language, a date with no picture in the
+  document's default language with Windows' patterns.
 
 ## 9. Phase 3, as built (29 November 2026)
 
