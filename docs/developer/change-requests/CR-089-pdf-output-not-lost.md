@@ -37,7 +37,11 @@ docx4j lost complete. Then (2026-11-30, Jason's rulings, round cr089-p7c): a `w:
 is Letter and 1440, as Word reads it, whatever docx4j's properties; with no `w:sectPr` at all, the properties, as
 before (Word: the machine's). **Phase 8 done 2026-11-30** (Jason: "do 1 and 2, defer 3 for later", "commit phase
 8"): the report and strict's refusal name the document's producer, a suspected cause where it isn't Microsoft
-Office; the rounds' producers tallied (`CR-089-notes/producers.md`).
+Office; the rounds' producers tallied (`CR-089-notes/producers.md`). **Round 6 done 2026-11-30**
+(`CR-089-notes/round6-findings.md`): 50,000 more on 339fb2e93 with 2.12-docx4j.3 at cc2465b9a (r108), 5 lost
+(0.01 %), none a regression; none of round 5's classes recurs but V2 (1); docx4j's 4 in four new classes (AM, AN, AO,
+AP), two of them out of heap; the guards caught AQ and AR. **Phase 9 opened** for AM, AN, AO, AP, AQ and AR, not started, Word probes first for
+AM, AP, AQ and AR (Jason: "yes to all 3 decisions").
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -156,6 +160,18 @@ what was fixed. Then, by D1, the output's own guard.
   V3 (an RGB PNG carrying a CMYK profile, which FOP's raw PNG path reads as four components) and V2's two. The guards
   caught two more, both lost on 17.3.7: AL, a VML size with a decimal comma (PHPWord), and U2, LibreOffice's
   `o:spt="ole_rId1"`, which makes each header holding it unreadable (U's general case, unbuilt).
+  **Round 6, 2026-11-30** (Jason: "do round 6"; `CR-089-notes/round6-findings.md`): a fresh draw of 50,000 (seed
+  2026113006, disjoint from the earlier 131,000), on 339fb2e93 (phases 1 to 8) with 2.12-docx4j.3 at cc2465b9a (=
+  r108). 49,933 complete (three of them out of heap in the run, in the JVM a timed-out conversion kept running in,
+  and complete alone); 62 refused, all converted by best-effort (40 a linked picture); 5 lost (0.01 %, Wilson 95 %
+  0.004 to 0.02 %), none a regression (each lost the same way on 17.3.7 and on Apache FOP 2.12). None of round 5's
+  classes recurs but V2 (a TIFF). docx4j's four are new: AM, a body with no paragraph (refused since 2013); AN, an
+  EMF+ dashed pen whose dash pattern POI's `HemfPlusPen` takes as lengths, not pen widths (some 200,000 dashes a
+  shape, out of heap in Batik's stroker); AO, a compound text outline (CR-083's `Area` bands on a run's glyphs, one
+  SVG path of 120 MB, out of heap); AP, a text box 4.9 pt wide holding 530,000 characters of white text (a timeout in
+  FOP's breaking of docx4j's container). The guards caught two more: AQ, a number format with an empty literal
+  section (22 fields, left out silently on 17.3.7), and AR, Apache POI's `<w:t xsi:nil="true"/>` (125 paragraphs left
+  out, the document lost on 17.3.7).
 - **Phase 1, docx4j's own:** the table span, the footnote in an inline (it sits in the `fo:float` docx4j writes for
   a floating table, where XSL allows no footnote), the two null parts, and phase 0's F and G. **Gate:** core-tests,
   export-fo-tests, the run of §1, the fidelity gate's corpora unmoved.
@@ -345,6 +361,24 @@ what was fixed. Then, by D1, the output's own guard.
   a scanner for U2's shape written and timed, not run). AL and U2 themselves are not fixed: Word's reading of AL is
   measured (round cr089-al1), reported only. Tests: `ConversionReportProducerTest` (6), `PdfNotLostTest`
   (`theRefusalNamesTheProducer`).
+- **Phase 9, round 6's classes** (opened 2026-11-30, not started; Jason: "yes to all 3 decisions": commit round 6,
+  open a phase for AM, AN, AO and AP, and AQ and AR, Word probes first for AM, AP, AQ and AR;
+  `CR-089-notes/round6-findings.md` §4 to §6). **AM**, a body with no paragraph, which `AbstractWmlExporter.preprocess`
+  refuses ("MainDocumentPart empty", since 2013): converted as Word draws it (a probe; likely one empty page of the
+  section's size). **AN**, an EMF+ pen's dash pattern, which docx4j's copy of POI's `HemfPlusPen.applyObject` hands to
+  the stroke as lengths (dashes of 8 units on a pen 9,534 wide, some 200,000 a shape, out of heap in Batik's
+  stroker): the pattern and its offset in pen widths, as GDI+ reads them, with a floor on a dash's length; POI's own
+  code is the same, so the change is told to POI, and checked on the corpora's metafiles. **AO**, a compound text
+  outline, whose bands `ShapeRenderer.band` builds by `Area` arithmetic on strokes of a run's glyphs (a 120 MB path,
+  out of heap): drawn more cheaply (each band a stroke clipped inside or outside the glyphs, or the outline flattened
+  first), checked on the gate's WordArt documents, and a size guard on the path docx4j writes (left out and reported
+  over a limit). **AP**, a text box 4.9 pt wide holding 530,000 characters (a timeout in FOP's breaking of docx4j's
+  container): what Word draws for a box that can't hold a character a line (a probe), then that, or the overflow left
+  out and reported. **AQ**, a number format with an empty literal section (`''`), which CR-067's evaluator refuses:
+  read as Word reads it (a probe). **AR**, `<w:t xsi:nil="true"/>` (Apache POI), a `w:t` JAXBElement of null that the
+  FO walk takes for content: Word's reading probed; the fix, if any, in the light of phase 8's principle (the producer
+  named, its markup not accommodated first). **Gate:** core-tests, export-fo-tests, the fidelity corpora unmoved, and
+  round 6's 5 lost and 2 caught documents run again.
 
 ## 5. Decisions (owner: Jason; recommendations)
 
