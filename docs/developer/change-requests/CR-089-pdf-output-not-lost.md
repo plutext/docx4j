@@ -45,7 +45,7 @@ AP), two of them out of heap; the guards caught AQ and AR. **Phase 9 opened** fo
 2026-11-30** (Jason: "commit and start phase 9; hold off on fixing AR for now. include the number formatter's second
 defect (the sign and zero) in phase 9"): AR held, AQ2 added. Then Word was seen to ignore `xsi:nil` on every element
 tried (§8 U20), and AR's hold lifted: an `xsi:nil` filter at load, in phase 9 (Jason: "xsi:nil : build the filter in
-phase 9"). **Phase 9 built 2026-11-30** (Jason: "do phase 9"; §11), not committed: gate b597 0 movers; round 6's six
+phase 9"). **Phase 9 done 2026-11-30** (5636c75d7; Jason: "do phase 9", "commit"; §11): gate b597 0 movers; round 6's six
 docx4j documents complete under strict; Word's probes matched.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
@@ -402,7 +402,7 @@ what was fixed. Then, by D1, the output's own guard.
   handling") found the schema-binding ones (docx4j, docx4j-tika, POI's extractor, the python port) dropping a nil's
   content, the other 25 keeping it. **Gate:** core-tests, export-fo-tests, the fidelity corpora unmoved, round 6's 5
   lost and 2 caught documents run again (AR's now complete), and the xsi:nil probes (xn0 to xn4, n00 to n09) read as
-  Word's PDFs. **Built 2026-11-30** (Jason: "do phase 9"; §11), not committed: AP's rule is the height's alone, under
+  Word's PDFs. **Done 2026-11-30** (5636c75d7; Jason: "do phase 9", "commit"; §11): AP's rule is the height's alone, under
   a 1 pt line (the width doesn't decide: corpus document 4083's check marks), and AQ2 changes ten of
   `FormattingSwitchHelperNumericTests`' expectations to Word's spaces; gate b597 0 movers; round 6's six docx4j
   documents complete under strict, V2's lost as set aside; q00 to q03 and the nil probes as Word's.
@@ -1219,4 +1219,4 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   a326fce96a, AR's 07f54a70ea and AQ's 4dfc67f60d complete, nothing left out; V2's 230b0b4332 lost, as set aside.
   Word's probes: q00 to q03 with their caches emptied give Word's twelve results through the PDF route, spaces and
   all; cr089-nil1's n00 to n09 and xn0, xn2 to xn4 give Word's PDFs marker for marker (n04 and n07, which lost the
-  whole PDF, among them).
+  whole PDF, among them). **Committed 2026-11-30** as 5636c75d7 (Jason: "commit").
