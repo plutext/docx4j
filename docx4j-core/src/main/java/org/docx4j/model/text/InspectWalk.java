@@ -70,11 +70,34 @@ import java.util.regex.Pattern;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 
+import jakarta.xml.bind.JAXBElement;
+import jakarta.xml.bind.Marshaller;
+
+import org.docx4j.jaxb.Context;
 import org.docx4j.jaxb.McPurpose;
 import org.docx4j.jaxb.McSelection;
 import org.docx4j.mce.AlternateContent;
+import org.docx4j.model.PropertyResolver;
+import org.docx4j.model.color.ResolvedColor;
+import org.docx4j.model.color.ThemeColors;
+import org.docx4j.model.color.WordColors;
+import org.docx4j.model.styles.StyleUtil;
+import org.docx4j.model.table.CellContext;
+import org.docx4j.model.table.TableContext;
 import org.docx4j.openpackaging.packages.OpcPackage;
+import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.Part;
+import org.docx4j.openpackaging.parts.ThemePart;
+import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart;
+import org.docx4j.wml.CTShd;
+import org.docx4j.wml.CTTblStylePr;
+import org.docx4j.wml.PPr;
+import org.docx4j.wml.RPr;
+import org.docx4j.wml.STTheme;
+import org.docx4j.wml.Tbl;
+import org.docx4j.wml.Tc;
+import org.docx4j.wml.Tr;
 import org.w3c.dom.Attr;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -188,7 +211,21 @@ final class InspectWalk {
 	private final int depth;
 	private final Set<String> baseNeeds;
 	private final String main;
+	/** The styles part as stored: the fallback's reading, where the resolver can't be used. */
 	private final Styles styles;
+	/** The package's property resolver, as the text model takes it; null without a readable styles part. */
+	private final PropertyResolver resolver;
+	/** The effective properties of each run, mark (by paragraph) and paragraph, read once; null where the resolver can't give them. */
+	private final Map<Element, Element> runProps = new IdentityHashMap<Element, Element>();
+	private final Map<Element, Element> markProps = new IdentityHashMap<Element, Element>();
+	private final Map<Element, Element> paragraphProps = new IdentityHashMap<Element, Element>();
+	private final Map<Object, TableContext> tableContexts = new IdentityHashMap<Object, TableContext>();
+	private Marshaller marshaller;
+	private Document scratch;
+	private ThemeColors themeColors;
+	private boolean themeColorsRead;
+	/** Theme fonts by their {@code w:asciiTheme} (and so on) value, as the theme gives them for the settings' {@code w:themeFontLang}. */
+	private final Map<String, String> themeFonts = new HashMap<String, String>();
 
 	/** The story being walked. */
 	private String part;
@@ -221,6 +258,7 @@ final class InspectWalk {
 		this.main = pkg.main();
 		List<String> st = main == null ? Collections.<String>emptyList() : pkg.byType(main, "/styles");
 		this.styles = new Styles(st.isEmpty() ? null : pkg.xml(st.get(0)));
+		this.resolver = resolverOf(pkg.pkg);
 	}
 
 	private Found add(Found f) {
@@ -283,7 +321,8 @@ final class InspectWalk {
 		Element settings = st.isEmpty() ? null : pkg.xml(st.get(0));
 		if (settings != null && child(settings, W, "displayBackgroundShape") != null) pageShown = isOn(child(settings, W, "displayBackgroundShape"));
 		Element bg = child(doc, W, "background");
-		if (bg != null && w(bg, "color") != null && !w(bg, "color").equalsIgnoreCase("auto")) pageColour = w(bg, "color").toUpperCase(Locale.ROOT);
+		// the colour Word draws: its theme reference where it has one (CR-034)
+		if (bg != null) pageColour = colour(w(bg, "color"), w(bg, "themeColor"), w(bg, "themeTint"), w(bg, "themeShade"));
 		loadFaces();
 		loadBindings();
 		// the sections, and the header and footer parts they use
@@ -1043,8 +1082,166 @@ final class InspectWalk {
 		return ps != null ? w(ps, "val") : styles.defaultPara;
 	}
 
-	/** The rPr elements that apply to a run, weakest first: defaults, table style, paragraph style, character style, the run's own. */
+	/*
+	 * A run's, a paragraph mark's and a paragraph's properties are the package's PropertyResolver's, as the text
+	 * model reads them (Extractor): ECMA-376-1 17.7.2's order, the toggle properties of 17.7.3 combined across the
+	 * style levels, rFonts and shd merged attribute by attribute, and in a table cell the table style's own
+	 * properties and the conditional formats the paragraph is under (CR-030). Each effective w:rPr or w:pPr is
+	 * marshalled once, and is then the one layer the walk's reads ({@link #prop}) take. The styles part is read
+	 * layer by layer, the last that sets a property winning, only where the resolver can't be used: a package with
+	 * no styles part (asking for a resolver would add one, WD REQ-204) or one that can't be read, a style chain the
+	 * resolver refuses, and a paragraph, run, row, cell or table the DOM has no object for.
+	 */
+
+	/** An element the resolver needs an object for that the DOM has none for: its reading falls back to the styles part's. */
+	private static final class Unlinked extends Exception {
+		private static final long serialVersionUID = 1L;
+
+		Unlinked() {
+			super(null, null, false, false);
+		}
+	}
+
+	/**
+	 * The package's resolver, taken as the text model takes it: null where the package has no styles part, since
+	 * asking for a resolver would add one (WD REQ-204), or one that can't be read.
+	 */
+	private static PropertyResolver resolverOf(OpcPackage p) {
+		if (!(p instanceof WordprocessingMLPackage)) return null;
+		MainDocumentPart mdp = ((WordprocessingMLPackage) p).getMainDocumentPart();
+		StyleDefinitionsPart sdp = mdp == null ? null : mdp.getStyleDefinitionsPart(false);
+		if (sdp == null) return null;
+		try {
+			sdp.getContents();
+			return mdp.getPropertyResolver();
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
+	/** A run's effective w:rPr, marshalled: in a cell, with its table's context; null where the resolver can't give it. */
+	private Element resolvedRun(Element p, Element r) {
+		if (resolver == null || p == null || r == null) return null;
+		if (runProps.containsKey(r)) return runProps.get(r);
+		Element out = null;
+		Object po = pkg.jaxb(p), ro = pkg.jaxb(r);
+		if (po instanceof org.docx4j.wml.P && (ro instanceof org.docx4j.wml.R || ro instanceof org.docx4j.math.CTR)) {
+			PPr pPr = ((org.docx4j.wml.P) po).getPPr();
+			RPr own = ro instanceof org.docx4j.wml.R ? ((org.docx4j.wml.R) ro).getRPr() : mathRPr((org.docx4j.math.CTR) ro);
+			try {
+				out = marshal(resolver.getEffectiveRPr(own, pPr, cellContext(p, pPr)));
+			} catch (Exception e) {
+				out = null;
+			}
+		}
+		runProps.put(r, out);
+		return out;
+	}
+
+	/** A paragraph mark's effective w:rPr, marshalled; null where the resolver can't give it. */
+	private Element resolvedMark(Element p) {
+		if (resolver == null || p == null) return null;
+		if (markProps.containsKey(p)) return markProps.get(p);
+		Element out = null;
+		Object po = pkg.jaxb(p);
+		if (po instanceof org.docx4j.wml.P) {
+			PPr pPr = ((org.docx4j.wml.P) po).getPPr();
+			try {
+				out = marshal(resolver.getEffectiveParagraphMarkRPr(pPr, cellContext(p, pPr)));
+			} catch (Exception e) {
+				out = null;
+			}
+		}
+		markProps.put(p, out);
+		return out;
+	}
+
+	/** A paragraph's effective w:pPr, marshalled; null where the resolver can't give it. */
+	private Element resolvedParagraph(Element p) {
+		if (resolver == null || p == null) return null;
+		if (paragraphProps.containsKey(p)) return paragraphProps.get(p);
+		Element out = null;
+		Object po = pkg.jaxb(p);
+		if (po instanceof org.docx4j.wml.P) {
+			PPr pPr = ((org.docx4j.wml.P) po).getPPr();
+			try {
+				out = marshal(resolver.getEffectivePPr(pPr, cellContext(p, pPr)));
+			} catch (Exception e) {
+				out = null;
+			}
+		}
+		paragraphProps.put(p, out);
+		return out;
+	}
+
+	/** A math run's own {@code w:rPr}, or null. */
+	private static RPr mathRPr(org.docx4j.math.CTR r) {
+		for (Object o : r.getContent()) {
+			Object v = o instanceof JAXBElement ? ((JAXBElement<?>) o).getValue() : o;
+			if (v instanceof RPr) return (RPr) v;
+		}
+		return null;
+	}
+
+	/** Effective properties marshalled into the walk's scratch document; one marshaller for the walk. */
+	private Element marshal(Object props) throws Exception {
+		if (props == null) return null;
+		if (marshaller == null) {
+			marshaller = Context.jc.createMarshaller();
+			scratch = org.docx4j.XmlUtils.getNewDocumentBuilder().newDocument();
+		}
+		org.w3c.dom.DocumentFragment f = scratch.createDocumentFragment();
+		// CR-066 D14: a value out of Word's range is the parts' value.out_of_range finding, not a warning here
+		org.docx4j.wml.LenientInteger.beginReport();
+		try {
+			marshaller.marshal(props, f);
+		} finally {
+			org.docx4j.wml.LenientInteger.endReport();
+		}
+		for (Node c = f.getFirstChild(); c != null; c = c.getNextSibling()) if (c instanceof Element) return (Element) c;
+		return null;
+	}
+
+	/**
+	 * Where a paragraph sits in a table, for the resolver (CR-030): its nearest cell, that cell's row and table;
+	 * null outside a table, and in a text box, which takes none of its cell's table formatting (as
+	 * {@link PropertyResolver#cellContextOf} reads it).
+	 */
+	private CellContext cellContext(Element p, PPr pPr) throws Unlinked {
+		Object[] cell = cell(p);
+		return cell == null ? null : tableContext((Tbl) cell[0]).forParagraph((Tr) cell[1], (Tc) cell[2], pPr);
+	}
+
+	/** The nearest cell's table, row and cell, not beyond a text box; null in no cell. */
+	private Object[] cell(Element p) throws Unlinked {
+		Element tc = null, tr = null;
+		for (Element a = parent(p); a != null; a = parent(a)) {
+			if (is(a, W, "txbxContent")) return null;
+			if (tc == null) {
+				if (is(a, W, "tc")) tc = a;
+			} else if (tr == null) {
+				if (is(a, W, "tr")) tr = a;
+			} else if (is(a, W, "tbl")) {
+				Object tbl = pkg.jaxb(a), row = pkg.jaxb(tr), c = pkg.jaxb(tc);
+				if (!(tbl instanceof Tbl) || !(row instanceof Tr) || !(c instanceof Tc)) throw new Unlinked();
+				return new Object[] { tbl, row, c };
+			}
+		}
+		return null;
+	}
+
+	/** A table's context, built once for the walk (a reading of its rows, which the resolver keeps none of). */
+	private TableContext tableContext(Tbl tbl) {
+		return tableContexts.computeIfAbsent(tbl, t -> resolver.tableContext((Tbl) t));
+	}
+
+	/**
+	 * The rPr elements that apply to a run, weakest first: the run's effective {@code w:rPr} alone, where the
+	 * resolver gives it; else defaults, table style, paragraph style, character style, the run's own.
+	 */
 	private List<Element> layers(Element p, Element r) {
+		Element resolved = resolvedRun(p, r);
+		if (resolved != null) return Collections.singletonList(resolved);
 		List<Element> layers = new ArrayList<Element>();
 		if (styles.defaultRPr != null) layers.add(styles.defaultRPr);
 		String ts = tableStyle(p);
@@ -1059,7 +1256,10 @@ final class InspectWalk {
 		return layers;
 	}
 
+	/** The rPr elements that apply to a paragraph's mark: its effective one alone, where the resolver gives it. */
 	private List<Element> markLayers(Element p) {
+		Element resolved = resolvedMark(p);
+		if (resolved != null) return Collections.singletonList(resolved);
 		List<Element> layers = new ArrayList<Element>();
 		if (styles.defaultRPr != null) layers.add(styles.defaultRPr);
 		for (Element s : styles.chain(paragraphStyle(p))) if (child(s, W, "rPr") != null) layers.add(child(s, W, "rPr"));
@@ -1068,7 +1268,10 @@ final class InspectWalk {
 		return layers;
 	}
 
-	/** The last layer's element of this name: the effective property, no toggle arithmetic (phase 0). */
+	/**
+	 * The last layer's element of this name: the effective property, where the resolver gave the one layer; on the
+	 * fallback, the last that sets it, with no toggle arithmetic.
+	 */
 	private static Element prop(List<Element> layers, String local) {
 		Element found = null;
 		for (Element l : layers) {
@@ -1078,7 +1281,10 @@ final class InspectWalk {
 		return found;
 	}
 
+	/** A paragraph property in effect: the resolver's, else the last that sets it of docDefaults, the style's chain, the paragraph's own. */
 	private Element pPrProp(Element p, String local) {
+		Element resolved = resolvedParagraph(p);
+		if (resolved != null) return child(resolved, W, local);
 		Element found = null;
 		if (styles.defaultPPr != null && child(styles.defaultPPr, W, local) != null) found = child(styles.defaultPPr, W, local);
 		for (Element s : styles.chain(paragraphStyle(p))) {
@@ -1090,6 +1296,7 @@ final class InspectWalk {
 		return found;
 	}
 
+	/** The fallback's table style: the nearest cell's table's {@code w:tblStyle}, as stored. */
 	private String tableStyle(Element p) {
 		Element tc = InspectXml.ancestor(p, W, "tc");
 		if (tc == null) return null;
@@ -1098,28 +1305,101 @@ final class InspectWalk {
 		return ts == null ? null : w(ts, "val");
 	}
 
-	/** A shading's fill and whether it is decided: null fill for none. */
-	private static Object[] shading(Element shd) {
-		if (shd == null) return new Object[] { null, true };
-		String val = w(shd, "val") == null ? "clear" : w(shd, "val");
-		String fill = w(shd, "fill");
-		if (val.equals("nil")) return new Object[] { null, true };
-		if (val.equals("clear")) return fill == null || fill.equalsIgnoreCase("auto") ? new Object[] { null, true } : new Object[] { fill.toUpperCase(Locale.ROOT), true };
-		if (val.equals("solid")) {
-			String colour = w(shd, "color");
-			if (colour == null || colour.equalsIgnoreCase("auto")) return new Object[] { null, false };
-			return new Object[] { colour.toUpperCase(Locale.ROOT), true };
+	// --- colours ------------------------------------------------------------------------------------
+
+	/** The document's theme colours (its theme part, or docx4j's default theme; the settings' mapping), read once. */
+	private ThemeColors themeColors() {
+		if (!themeColorsRead) {
+			themeColorsRead = true;
+			try {
+				if (resolver != null) themeColors = resolver.getThemeColors();
+				else if (pkg.pkg instanceof WordprocessingMLPackage && ((WordprocessingMLPackage) pkg.pkg).getMainDocumentPart() != null) {
+					themeColors = ThemeColors.of((WordprocessingMLPackage) pkg.pkg);
+				}
+			} catch (RuntimeException e) {
+				themeColors = null; // the values as stored
+			}
 		}
+		return themeColors;
+	}
+
+	/**
+	 * The colour Word draws for a WordprocessingML colour's attributes, RRGGBB: its theme reference where it has one
+	 * (the value beside it a cache), tinted or shaded, else its value read as Word reads it (CR-034, CR-060); null
+	 * for automatic, and for a value Word rejects.
+	 */
+	private String colour(String val, String theme, String tint, String shade) {
+		ResolvedColor c = WordColors.resolve(WordColors.normalise(val), theme, tint, shade, themeColors());
+		return c == null ? null : c.toHex();
+	}
+
+	/** A shading's colour and whether it is decided: null for none. */
+	private Object[] shading(Element shd) {
+		if (shd == null) return new Object[] { null, true };
+		return shading(w(shd, "val"), colour(w(shd, "fill"), w(shd, "themeFill"), w(shd, "themeFillTint"), w(shd, "themeFillShade")),
+				colour(w(shd, "color"), w(shd, "themeColor"), w(shd, "themeTint"), w(shd, "themeShade")));
+	}
+
+	private Object[] shading(CTShd shd) {
+		if (shd == null) return new Object[] { null, true };
+		return shading(shd.getVal() == null ? null : shd.getVal().value(),
+				colour(shd.getFill(), shd.getThemeFill() == null ? null : shd.getThemeFill().value(), shd.getThemeFillTint(), shd.getThemeFillShade()),
+				colour(shd.getColor(), shd.getThemeColor() == null ? null : shd.getThemeColor().value(), shd.getThemeTint(), shd.getThemeShade()));
+	}
+
+	/** {colour, decided} of a pattern ({@code w:val}, clear where absent), its fill and its pattern colour as drawn. */
+	private static Object[] shading(String val, String fill, String pattern) {
+		if (val == null) val = "clear";
+		if (val.equals("nil")) return new Object[] { null, true };
+		if (val.equals("clear")) return new Object[] { fill, true };
+		if (val.equals("solid")) return new Object[] { pattern, pattern != null };
 		return new Object[] { null, false }; // a pattern: a mix docx4j cannot determine
+	}
+
+	/**
+	 * A cell's shading, for a paragraph in one ({colour, decided}), or null in none: the table style's own
+	 * {@code w:tcPr}, its conditional formats which apply to the cell in ECMA-376-1 17.7.6's order (the table
+	 * writers' reading, CR-030), then the cell's own {@code w:tcPr}, each over the one before.
+	 */
+	private Object[] cellShading(Element p) {
+		if (resolver != null) {
+			try {
+				Object[] cell = cell(p);
+				if (cell == null) return null;
+				TableContext t = tableContext((Tbl) cell[0]);
+				Tc tc = (Tc) cell[2];
+				CTShd shd = null;
+				if (t.getTableStyle().getTcPr() != null) shd = StyleUtil.apply(t.getTableStyle().getTcPr().getShd(), shd);
+				for (CTTblStylePr pr : t.applicable(t.forCell((Tr) cell[1], tc).getConditions())) {
+					if (pr.getTcPr() != null) shd = StyleUtil.apply(pr.getTcPr().getShd(), shd);
+				}
+				if (tc.getTcPr() != null) shd = StyleUtil.apply(tc.getTcPr().getShd(), shd);
+				return shd == null ? null : shading(shd);
+			} catch (Unlinked e) {
+				// the fallback below
+			}
+		}
+		// the fallback: the cell's own shading, else the table style's whole-table one
+		Element tc = InspectXml.ancestor(p, W, "tc");
+		if (tc == null) return null;
+		Object[] s = null;
+		Element tcPr = child(tc, W, "tcPr");
+		if (tcPr != null && child(tcPr, W, "shd") != null) s = shading(child(tcPr, W, "shd"));
+		if ((s == null || s[0] == null && (Boolean) s[1]) && tableStyle(p) != null) {
+			for (Element st : styles.chain(tableStyle(p))) {
+				Element x = child(st, W, "tcPr");
+				if (x != null && child(x, W, "shd") != null) s = shading(child(x, W, "shd"));
+			}
+		}
+		return s;
 	}
 
 	/** {decided, near, colour, background, on the page colour}, or null for no colour to compare. */
 	private Object[] nearBackground(Element p, Element r, List<Element> layers) {
 		Element colourEl = prop(layers, "color");
 		if (colourEl == null) return null;
-		String val = w(colourEl, "val");
-		if (val == null || val.equalsIgnoreCase("auto")) return null;
-		String colour = val.toUpperCase(Locale.ROOT);
+		String colour = colour(w(colourEl, "val"), w(colourEl, "themeColor"), w(colourEl, "themeTint"), w(colourEl, "themeShade"));
+		if (colour == null) return null;
 		String background = null;
 		boolean decided = true, page = false;
 		Element hl = prop(layers, "highlight");
@@ -1135,24 +1415,10 @@ final class InspectWalk {
 			decided = (Boolean) s[1];
 		}
 		if (background == null && decided) {
-			Element tc = InspectXml.ancestor(p, W, "tc");
-			if (tc != null) {
-				Element tcPr = child(tc, W, "tcPr");
-				if (tcPr != null && child(tcPr, W, "shd") != null) {
-					Object[] s = shading(child(tcPr, W, "shd"));
-					background = (String) s[0];
-					decided = (Boolean) s[1];
-				}
-				if (background == null && decided && tableStyle(p) != null) {
-					for (Element st : styles.chain(tableStyle(p))) {
-						Element x = child(st, W, "tcPr");
-						if (x != null && child(x, W, "shd") != null) {
-							Object[] s = shading(child(x, W, "shd"));
-							background = (String) s[0];
-							decided = (Boolean) s[1];
-						}
-					}
-				}
+			Object[] s = cellShading(p);
+			if (s != null) {
+				background = (String) s[0];
+				decided = (Boolean) s[1];
 			}
 		}
 		if (background == null && decided) {
@@ -1251,9 +1517,43 @@ final class InspectWalk {
 		}
 		Element f = prop(layers, "rFonts");
 		if (f == null) return null;
-		if (complexScript(c) || Boolean.TRUE.equals(on(prop(layers, "cs"))) || Boolean.TRUE.equals(on(prop(layers, "rtl")))) return w(f, "cs");
-		if (c < 0x80) return w(f, "ascii");
-		return w(f, "hAnsi");
+		if (complexScript(c) || Boolean.TRUE.equals(on(prop(layers, "cs"))) || Boolean.TRUE.equals(on(prop(layers, "rtl")))) return font(f, "cs", "cstheme");
+		if (c < 0x80) return font(f, "ascii", "asciiTheme");
+		return font(f, "hAnsi", "hAnsiTheme");
+	}
+
+	/**
+	 * A slot of a {@code w:rFonts}: its theme font where it names one the theme gives (a theme reference wins over the
+	 * name beside it, ECMA-376-1 17.3.2.26), else its name.
+	 */
+	private String font(Element rFonts, String slot, String themeSlot) {
+		String theme = w(rFonts, themeSlot);
+		String font = theme == null ? null : themeFont(theme);
+		return font != null ? font : w(rFonts, slot);
+	}
+
+	/**
+	 * A theme font ({@code minorHAnsi}, ...) as docx4j's {@link ThemePart#getFont} reads it: the theme's major or minor
+	 * font for the script of the settings' {@code w:themeFontLang} where the theme lists one, else its latin, ea or cs
+	 * typeface; null without a theme part, or for a value that is none.
+	 */
+	private String themeFont(String value) {
+		if (themeFonts.containsKey(value)) return themeFonts.get(value);
+		String font = null;
+		try {
+			MainDocumentPart mdp = pkg.pkg instanceof WordprocessingMLPackage ? ((WordprocessingMLPackage) pkg.pkg).getMainDocumentPart() : null;
+			ThemePart theme = mdp == null ? null : mdp.getThemePart();
+			if (theme != null) {
+				org.docx4j.wml.CTLanguage lang = mdp.getDocumentSettingsPart() == null || mdp.getDocumentSettingsPart().getContents() == null ? null
+						: mdp.getDocumentSettingsPart().getContents().getThemeFontLang();
+				font = theme.getFont(STTheme.fromValue(value), lang);
+				if (font != null && font.trim().isEmpty()) font = null;
+			}
+		} catch (Exception e) {
+			font = null;
+		}
+		themeFonts.put(value, font);
+		return font;
 	}
 
 	// --- embedded faces (D17, D18) --------------------------------------------------------------------
@@ -2185,7 +2485,10 @@ final class InspectWalk {
 		}
 	}
 
+	/** Whether the paragraph's style collapses it ({@code w15:collapsed}): the resolver's reading, else the style's chain. */
 	private boolean styleCollapsed(Element p) {
+		Element resolved = resolvedParagraph(p);
+		if (resolved != null) return isOn(child(resolved, W15, "collapsed"));
 		boolean found = false;
 		for (Element s : styles.chain(paragraphStyle(p))) {
 			Element x = child(s, W, "pPr");

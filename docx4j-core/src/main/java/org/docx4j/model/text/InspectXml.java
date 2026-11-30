@@ -405,13 +405,17 @@ final class InspectXml {
 	/**
 	 * The elements linked to their objects, by namespace and local name, and the class of each: the text
 	 * model's selection reads a branch's object, and its addresses are recorded by paragraph, table,
-	 * control, WordArt shape, workbook cell and slide shape.
+	 * control, WordArt shape, workbook cell and slide shape; the property resolver reads a paragraph's,
+	 * a run's (a math run's too), and a cell's row and table.
 	 */
 	private static final Map<String, Class<?>> LINKED = new HashMap<String, Class<?>>();
 	static {
 		LINKED.put(W + " p", org.docx4j.wml.P.class);
 		LINKED.put(W + " r", org.docx4j.wml.R.class);
+		LINKED.put(M + " r", org.docx4j.math.CTR.class);
 		LINKED.put(W + " tbl", org.docx4j.wml.Tbl.class);
+		LINKED.put(W + " tr", org.docx4j.wml.Tr.class);
+		LINKED.put(W + " tc", org.docx4j.wml.Tc.class);
 		LINKED.put(W + " sdt", org.docx4j.wml.SdtElement.class);
 		LINKED.put(MC + " AlternateContent", org.docx4j.mce.AlternateContent.class);
 		LINKED.put(MC + " Choice", org.docx4j.mce.AlternateContent.Choice.class);

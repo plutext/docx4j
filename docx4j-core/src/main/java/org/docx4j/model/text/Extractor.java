@@ -442,6 +442,49 @@ final class Extractor {
 	// --- stories -------------------------------------------------------------------------------------
 
 	/** What the walk of one story carries. */
+	/**
+	 * Where a story's walk is in a table: the table, its context (built once, when a paragraph first asks), the row and
+	 * the cell, so that a paragraph's run properties take the table style's, its conditional formats among them, as Word
+	 * reads them (17.3.8; Jason, 2026-12-01: "pass the cell context").  A text box, note or comment in a cell is a story of
+	 * its own, outside the table.
+	 */
+	final class CellFrame {
+		final Tbl tbl;
+		private org.docx4j.model.table.TableContext context;
+		private boolean contextRead;
+		Tr tr;
+		Tc tc;
+
+		CellFrame(Tbl tbl) {
+			this.tbl = tbl;
+		}
+
+		/** The paragraph's cell context, or null (no styles, or no row or cell yet) */
+		org.docx4j.model.table.CellContext of(P p) {
+			if (tr == null || tc == null) return null;
+			if (!contextRead) {
+				contextRead = true;
+				PropertyResolver resolver = resolver();
+				try {
+					context = resolver == null ? null : resolver.tableContext(tbl);
+				} catch (RuntimeException e) {
+					log.debug("No table context: " + e.getMessage());
+				}
+			}
+			try {
+				return context == null ? null : context.forParagraph(tr, tc, p.getPPr());
+			} catch (RuntimeException e) {
+				log.debug("No cell context: " + e.getMessage());
+				return null;
+			}
+		}
+	}
+
+	/** The paragraph's cell context in its story, or null outside a table */
+	private org.docx4j.model.table.CellContext cellContext(Story story, P p) {
+		return story == null || story.cell == null ? null : story.cell.of(p);
+	}
+
 	final class Story {
 		final TextBlock.Story kind;
 		final String prefix;
@@ -451,6 +494,8 @@ final class Extractor {
 		/** What was anchored since the last flush (text boxes, charts, SmartArt, embedded packages), to follow its anchor (or its table). */
 		final List<Anchored> pending = new ArrayList<Anchored>();
 		int tableDepth;
+		/** The table cell the walk is in, for the resolver's table context; null outside a table of this story. */
+		CellFrame cell;
 		/** The sections ended so far (the main story only). */
 		List<SectPr> sections;
 		String noteType;
@@ -791,7 +836,7 @@ final class Extractor {
 		for (Bookmark b : openBookmarks.values()) b.paragraphEnded = true;
 		block.monospace = Boolean.TRUE.equals(monospace);
 		properties(block, last);
-		boolean markHidden = isHiddenMark(last.getPPr());
+		boolean markHidden = isHiddenMark(last.getPPr(), cellContext(story, last));
 		boolean anyVisible = false;
 		for (TextRun r : block.runs) if (!r.hidden) anyVisible = true;
 		boolean hiddenParagraph = markHidden && !anyVisible;
@@ -1149,10 +1194,13 @@ final class Extractor {
 		TextBlock block = new TextBlock(TextBlock.Kind.TABLE, story.kind, address);
 		block.section = story.sections == null ? 0 : story.sections.size();
 		story.tableDepth++;
+		CellFrame outer = story.cell;
+		story.cell = new CellFrame(tbl);
 		try {
 			rows(tbl.getContent(), address, story, block, state);
 		} finally {
 			story.tableDepth--;
+			story.cell = outer;
 		}
 		if (!block.rows.isEmpty()) {
 			record(tbl, address);
@@ -1175,6 +1223,7 @@ final class Extractor {
 				rows(McSelection.select(McPurpose.TEXT, ac), address, story, table, state);
 			} else if (v instanceof Tr) {
 				Tr tr = (Tr) v;
+				if (story.cell != null) story.cell.tr = tr;
 				TextRow row = new TextRow(address);
 				TrPr trPr = tr.getTrPr();
 				RunState rowState = state;
@@ -1216,6 +1265,7 @@ final class Extractor {
 				cells(McSelection.select(McPurpose.TEXT, ac), address, story, row, state);
 			} else if (v instanceof Tc) {
 				Tc tc = (Tc) v;
+				if (story.cell != null) story.cell.tc = tc;
 				TextCell cell = new TextCell(address);
 				TcPr tcPr = tc.getTcPr();
 				RunState cellState = state;
@@ -1269,7 +1319,11 @@ final class Extractor {
 			this.p = p;
 			this.address = address;
 			this.story = story;
+			this.cell = cellContext(story, p);
 		}
+
+		/** The paragraph's table cell context, for the resolver; null outside a table */
+		final org.docx4j.model.table.CellContext cell;
 	}
 
 	private void runs(List<Object> items, Paragraph para, RunState state) {
@@ -1341,17 +1395,17 @@ final class Extractor {
 	}
 
 	private void run(R r, Paragraph para, RunState state) {
-		boolean hidden = isHiddenRun(r, para.p);
+		boolean hidden = isHiddenRun(r, para.p, para.cell);
 		int before = textLength(para.block);
 		TextRun saved = para.format;
-		para.format = formatOf(r, para.p);
+		para.format = formatOf(r, para.p, para.cell);
 		try {
 			for (Object item : r.getContent()) runItem(item, r, hidden, para, state);
 		} finally {
 			para.format = saved;
 		}
 		if (textLength(para.block) > before) {
-			boolean mono = isMonospace(runFont(r, para.p));
+			boolean mono = isMonospace(runFont(r, para.p, para.cell));
 			para.monospace = para.monospace == null ? mono : para.monospace && mono;
 		}
 	}
@@ -2799,10 +2853,10 @@ final class Extractor {
 
 	// --- hidden text (REQ-507) ---------------------------------------------------------------------------
 
-	private boolean isHiddenRun(R r, P p) {
+	private boolean isHiddenRun(R r, P p, org.docx4j.model.table.CellContext cell) {
 		RPr rPr = r.getRPr();
 		if (rPr != null && rPr.getVanish() != null) return rPr.getVanish().isVal();
-		RPr style = styleRPr(r, p);
+		RPr style = styleRPr(r, p, cell);
 		return style != null && style.getVanish() != null && style.getVanish().isVal();
 	}
 
@@ -2813,10 +2867,10 @@ final class Extractor {
 	 * case, folded the same way, a run under both caps and small caps being caps (WD REQ-607); its
 	 * vertical alignment (REQ-710); and a cased run's language. A run carrying only that.
 	 */
-	private TextRun formatOf(R r, P p) {
+	private TextRun formatOf(R r, P p, org.docx4j.model.table.CellContext cell) {
 		RPr own = r.getRPr();
-		RPr styles = styleRPr(r, p);
-		RPr paragraph = paragraphStyleRPr(p);
+		RPr styles = styleRPr(r, p, cell);
+		RPr paragraph = paragraphStyleRPr(p, cell);
 		TextRun f = new TextRun(TextRun.Kind.TEXT, "", null);
 		f.bold = on(own == null ? null : own.getB(), styles == null ? null : styles.getB())
 				&& !on(null, paragraph == null ? null : paragraph.getB());
@@ -2826,7 +2880,7 @@ final class Extractor {
 		f.strike = (on(own == null ? null : own.getStrike(), styles == null ? null : styles.getStrike())
 				|| on(own == null ? null : own.getDstrike(), styles == null ? null : styles.getDstrike()))
 				&& !(on(null, paragraph == null ? null : paragraph.getStrike()) || on(null, paragraph == null ? null : paragraph.getDstrike()));
-		f.monospace = isMonospace(runFont(r, p)) && !isMonospace(asciiFont(paragraph));
+		f.monospace = isMonospace(runFont(r, p, cell)) && !isMonospace(asciiFont(paragraph));
 		f.caps = on(own == null ? null : own.getCaps(), styles == null ? null : styles.getCaps());
 		f.smallCaps = !f.caps && on(own == null ? null : own.getSmallCaps(), styles == null ? null : styles.getSmallCaps());
 		org.docx4j.wml.CTVerticalAlignRun vertAlign = own != null && own.getVertAlign() != null ? own.getVertAlign()
@@ -2860,29 +2914,33 @@ final class Extractor {
 	}
 
 	/** The run's font for {@code monospace}: its own {@code w:rFonts/@w:ascii}, else its styles'. */
-	private String runFont(R r, P p) {
+	private String runFont(R r, P p, org.docx4j.model.table.CellContext cell) {
 		String font = asciiFont(r.getRPr());
 		if (font != null) return font;
-		return asciiFont(styleRPr(r, p));
+		return asciiFont(styleRPr(r, p, cell));
 	}
 
-	/** The effective run properties of the run's paragraph style and character style, cached by their ids; null without styles. */
-	private RPr styleRPr(R r, P p) {
-		return styleRPr(r.getRPr() == null ? null : r.getRPr().getRStyle(), p);
+	/**
+	 * The effective run properties of the run's paragraph style and character style, in its table cell's context (the
+	 * table style and its conditional formats, 17.3.8) where it has one; cached by the styles' ids outside a table;
+	 * null without styles.
+	 */
+	private RPr styleRPr(R r, P p, org.docx4j.model.table.CellContext cell) {
+		return styleRPr(r.getRPr() == null ? null : r.getRPr().getRStyle(), p, cell);
 	}
 
 	/** The effective run properties of the paragraph's style alone (with the document defaults); null without styles. */
-	private RPr paragraphStyleRPr(P p) {
-		return styleRPr((org.docx4j.wml.RStyle) null, p);
+	private RPr paragraphStyleRPr(P p, org.docx4j.model.table.CellContext cell) {
+		return styleRPr((org.docx4j.wml.RStyle) null, p, cell);
 	}
 
-	private RPr styleRPr(org.docx4j.wml.RStyle rStyleElement, P p) {
+	private RPr styleRPr(org.docx4j.wml.RStyle rStyleElement, P p, org.docx4j.model.table.CellContext cell) {
 		PropertyResolver resolver = resolver();
 		if (resolver == null) return null;
 		String pStyle = p.getPPr() != null && p.getPPr().getPStyle() != null ? p.getPPr().getPStyle().getVal() : null;
 		String rStyle = rStyleElement == null ? null : rStyleElement.getVal();
 		String key = pStyle + "|" + rStyle;
-		if (styleRPr.containsKey(key)) return styleRPr.get(key);
+		if (cell == null && styleRPr.containsKey(key)) return styleRPr.get(key);
 		RPr effective = null;
 		try {
 			RPr styleOnly = null;
@@ -2895,20 +2953,20 @@ final class Extractor {
 				pPrStyle = new PPr();
 				pPrStyle.setPStyle(p.getPPr().getPStyle());
 			}
-			effective = resolver.getEffectiveRPr(styleOnly, pPrStyle);
+			effective = cell == null ? resolver.getEffectiveRPr(styleOnly, pPrStyle) : resolver.getEffectiveRPr(styleOnly, pPrStyle, cell);
 		} catch (Exception e) {
 			log.debug("Couldn't resolve a run's style properties: " + e.getMessage());
 		}
-		styleRPr.put(key, effective);
+		if (cell == null) styleRPr.put(key, effective); // in a cell, the cell's context decides too
 		return effective;
 	}
 
-	private boolean isHiddenMark(PPr pPr) {
+	private boolean isHiddenMark(PPr pPr, org.docx4j.model.table.CellContext cell) {
 		if (pPr != null && pPr.getRPr() != null && pPr.getRPr().getVanish() != null) return pPr.getRPr().getVanish().isVal();
 		PropertyResolver resolver = resolver();
 		if (resolver == null) return false;
 		try {
-			RPr effective = resolver.getEffectiveParagraphMarkRPr(pPr);
+			RPr effective = cell == null ? resolver.getEffectiveParagraphMarkRPr(pPr) : resolver.getEffectiveParagraphMarkRPr(pPr, cell);
 			return effective != null && effective.getVanish() != null && effective.getVanish().isVal();
 		} catch (Exception e) {
 			return false;

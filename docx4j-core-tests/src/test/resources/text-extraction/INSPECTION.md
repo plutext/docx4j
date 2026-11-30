@@ -18,7 +18,10 @@ a chunk's encoding and `javascript:` URIs) is marked **(phase 1)**, for Jason's 
 calibration**, which Jason ratified on 20 October 2026 (D18); none of it moves a finding of the four
 fixtures. What phase 2 changed (a note read
 through its best reference, after the docx4j-portfolio session's question; a comment anchored in a note)
-is marked **(phase 2)**, and moves none either.
+is marked **(phase 2)**, and moves none either. What 1 December 2026 changed (the properties of a run, a
+paragraph mark and a paragraph read as Word reads them, docx4j's inspector through its `PropertyResolver`,
+replacing phase 0's "the last that sets it wins", after Jason overruled it: "move the inspector onto
+PropertyResolver") is marked **(1 December 2026)**, and moves none either.
 
 ## Files and how they are made
 
@@ -117,6 +120,54 @@ last; for an element, its text; for an attribute (alt text, a docVar), its value
 relationship, its target; otherwise as the kind says, or none. `excerpt_length` is its length in code
 points before the 200-code-point bound (D5), `excerpt_cut` whether that length exceeds 200.
 
+## Properties **(1 December 2026)**
+
+The properties a run, a paragraph mark and a paragraph have are those in effect as ECMA-376-1 17.7.2 orders
+them and Word reads them; the text model's reading (docx4j's `PropertyResolver`). Phase 0 took the last layer
+that sets a property, with no toggle arithmetic (Jason ratified that on 19 October 2026 and overruled it on
+1 December 2026).
+
+- **A run**: `w:docDefaults` (20 half-points where they state no size); in a table cell, the table style's
+  level (below); the paragraph style's `w:basedOn` chain, root first (the style its `w:pStyle` names, where it
+  names one, else the default paragraph style); the character style's chain (its `w:rStyle`), without its
+  `w:highlight` (Word draws no highlight from a character style, CR-060); the run's own `w:rPr`.
+- **A paragraph mark**: as a run, its `w:pPr/w:rPr` (and that `w:rStyle`) the run's own.
+- **A paragraph**: `w:docDefaults`' `w:pPr`; in a cell, the table style's level; the paragraph style's chain
+  (a built-in heading style's `w:outlineLvl` is its name's: "heading 1" to "heading 9" give 0 to 8); the
+  paragraph's own `w:pPr` where it states any formatting.
+- Within a chain, and from the direct formatting, the last that states a property wins. The **toggle
+  properties** of 17.7.3 (`w:b`, `w:bCs`, `w:caps`, `w:emboss`, `w:i`, `w:iCs`, `w:imprint`, `w:outline`,
+  `w:shadow`, `w:smallCaps`, `w:strike`, `w:vanish`; not `w:dstrike`) combine across two style levels (the
+  table style's under the paragraph style's; those under the character style's): a level that does not state
+  one leaves what is beneath it; where `w:docDefaults` state it on, it is on; a level stating it off leaves
+  what is beneath (itself, where nothing is); a level stating it on inverts what is beneath. So a paragraph
+  style and a character style that each state `w:vanish` cancel, and the run shows (its paragraph's mark,
+  under the paragraph style alone, stays hidden). The direct formatting's value stands as stated.
+- `w:rFonts` merges slot by slot (a slot's name and its theme form replace each other); `w:shd` attribute by
+  attribute, its pattern colour and its fill each with their theme attributes as one; `w:color` with its theme
+  attributes as one, where the layer states a value Word reads or a theme colour (a value Word rejects is
+  absent, CR-060).
+- **The table style's level**, for a paragraph in a cell (its nearest; not in a text box there, which takes
+  none of the cell's table formatting): the style the table's `w:tblStyle` names where it names a table
+  style, else the default table style, its chain from below the nearest style named `Normal Table` (Word's
+  built-in); its own `w:rPr` and `w:pPr`, then those of its conditional formats (`w:tblStylePr`) the paragraph
+  is under, in ECMA-376-1 17.7.6's order; only where the style gives text any formatting.
+- **A colour** is the colour Word draws (CR-034): a `w:themeColor` (`w:themeFill`) is the document's theme
+  colour (the theme docx4j supplies where the package has none; the settings' `w:clrSchemeMapping`), tinted or
+  shaded in HSL, the value beside it a cache Word's own rounding is read from where it is within one unit per
+  channel; a value is six hex digits (`#` optional) or a classic HTML colour name (CR-060), else none:
+  automatic.
+- **A theme font** (`w:asciiTheme`, `w:hAnsiTheme`, `w:cstheme`) wins over the name beside it: the theme's
+  major or minor font for the script of the settings' `w:themeFontLang`, where the theme lists one, else its
+  `latin` (`cs`) typeface; where the package has no theme part, the name.
+
+The oracle leaves out the table style's conditional formats, [MS-DOCX]'s size and justification exception
+for tables below compatibility mode 15, and a theme colour slot's transforms; no fixture's finding rests on
+them. docx4j's inspector reads the styles part layer by layer, the last that sets a property winning, only
+where its resolver cannot be used: a package with no styles part (asking for a resolver would add one, WD
+REQ-204) or one that cannot be read, a style chain the resolver refuses, and an element its DOM has no object
+for.
+
 ## Identity
 
 - Kinds are kept apart: a hidden, tiny run is two findings at one range.
@@ -194,16 +245,16 @@ Each row: what is one finding, its location, its excerpt (where it is not the el
 
 | Kind | One finding | Location | Notes |
 |---|---|---|---|
-| `text.hidden`, `text.web_hidden` | a run with display text, `w:vanish` (`w:webHidden`) in effect | run, range: the run | Effective: docDefaults, then the paragraph style's chain, the table style's, the character style's, the run's own; the last that sets it wins **(phase 0: no toggle arithmetic)**. |
+| `text.hidden`, `text.web_hidden` | a run with display text, `w:vanish` (`w:webHidden`) in effect | run, range: the run | In effect as Properties reads it: a toggle across the style levels **(1 December 2026; phase 0 took the last layer that set it)**. |
 | `paragraph.hidden` | as Identity says | `w:p` | |
-| `text.near_background` | a run with display text that is not all whitespace, its colour (not `auto`) within WCAG 1.5:1 of its background | run | Background: the highlight; else the run's shading; else the paragraph's (direct or style); else the cell's (direct, then table style); else a text box's solid fill; else the page colour (`w:background`); else white. On the page colour, `visible` is `differently` where the settings have `w:displayBackgroundShape` (Word 365 shows the colour then, measured 19 October 2026) and `indeterminate` otherwise (D15). A shading pattern other than `clear`/`solid`/`nil`, or a gradient, picture or pattern fill, is a background docx4j cannot determine: no finding, and `background.indeterminate@` in `undecided`. A fill of `auto` is no fill. |
+| `text.near_background` | a run with display text that is not all whitespace, its colour (not automatic) within WCAG 1.5:1 of its background | run | Colours as Properties reads them: a theme colour is the colour drawn **(1 December 2026)**. Background: the highlight; else the run's shading; else the paragraph's; else the cell's (its nearest, not in a text box there: the table style's own `w:tcPr`, its conditional formats that apply to the cell, the cell's own, each over the one before; the oracle leaves the conditional formats out) **(1 December 2026)**; else a text box's solid fill; else the page colour (`w:background`); else white. On the page colour, `visible` is `differently` where the settings have `w:displayBackgroundShape` (Word 365 shows the colour then, measured 19 October 2026) and `indeterminate` otherwise (D15). A shading pattern other than `clear`/`solid`/`nil`, or a gradient, picture or pattern fill, is a background docx4j cannot determine: no finding, and `background.indeterminate@` in `undecided`. A fill of `auto` is no fill. |
 | `text.tiny` | a run every non-space character of which is drawn under 2pt | run | The size is `w:szCs` for a character in the complex-script slot (the run's `w:cs` or `w:rtl` on, or the character in a complex script), `w:sz` otherwise; 20 half-points when neither is set. |
-| `text.formatting_join` **(CR-069 phase 4)** | a token the plain text fuses: two runs adjacent as the default plain text joins a paragraph's runs (a hidden, deleted or unselected run leaves no text; a run's `w:tab`, `w:ptab`, `w:br`, `w:cr`, `w:noBreakHyphen`, `w:softHyphen`, note reference, picture or other child not text separates, and an `m:r` does; its `w:fldChar`, `w:instrText`, `w:delInstrText`, `w:lastRenderedPageBreak`, `w:commentReference` and `w:annotationRef` do neither), the left one's last character and the right one's first decimal digits (Unicode Nd), the two differing in struck (`w:strike` or `w:dstrike` in effect, the last layer's) or in `w:vertAlign`; one finding a token, however many such boundaries it holds | runs, range: the token, from the boundary to a whitespace character or a separator either side | `visible` `differently`; requirements both runs'. Its group is by format: unseen in plain text, info in Markdown and the block model, which show the parts apart (WD 9.2). No subject; the selector is the excerpt. |
-| `chars.zero_width`, `chars.tag`, `chars.bidi`, `chars.private_use` | a run whose display text holds characters of the kind | run, range: first such character to the last | The CR's ranges. A private-use character is excepted when its font (the `w:sym`'s `w:font`, else the run's for the character's slot) is on D17's list (the list alone: Word 365 did not draw an embedded symbol-encoded face, so a face's own mapping exempts nothing, D17 as revised). |
+| `text.formatting_join` **(CR-069 phase 4)** | a token the plain text fuses: two runs adjacent as the default plain text joins a paragraph's runs (a hidden, deleted or unselected run leaves no text; a run's `w:tab`, `w:ptab`, `w:br`, `w:cr`, `w:noBreakHyphen`, `w:softHyphen`, note reference, picture or other child not text separates, and an `m:r` does; its `w:fldChar`, `w:instrText`, `w:delInstrText`, `w:lastRenderedPageBreak`, `w:commentReference` and `w:annotationRef` do neither), the left one's last character and the right one's first decimal digits (Unicode Nd), the two differing in struck (`w:strike` or `w:dstrike` in effect, as Properties reads them **(1 December 2026)**) or in `w:vertAlign`; one finding a token, however many such boundaries it holds | runs, range: the token, from the boundary to a whitespace character or a separator either side | `visible` `differently`; requirements both runs'. Its group is by format: unseen in plain text, info in Markdown and the block model, which show the parts apart (WD 9.2). No subject; the selector is the excerpt. |
+| `chars.zero_width`, `chars.tag`, `chars.bidi`, `chars.private_use` | a run whose display text holds characters of the kind | run, range: first such character to the last | The CR's ranges. A private-use character is excepted when its font (the `w:sym`'s `w:font`, else the run's `w:rFonts` for the character's slot, a theme font resolved, Properties) is on D17's list (the list alone: Word 365 did not draw an embedded symbol-encoded face, so a face's own mapping exempts nothing, D17 as revised). |
 | `font.glyph_blank` | a run with characters its embedded face maps to a glyph with no outline (whitespace and categories Cf, Mn, Mc, Me excepted; a character the face does not map is not tested) | run, range | The face: the font for the character's slot, its style from the run's bold and italic; only faces the package embeds. |
 | `font.glyph_mismatch` | a run with a letter or digit one of D18's tests finds drawn as another | run, range | The tests consider glyphs with an outline only, and a letter or digit that is no compatibility character (one NFKC changes: a presentation form, a ligature, a width variant, a superscript, whose glyph is a variant by design). "Drawn as" another character `d` is evidence only where `d` is a letter or digit, no compatibility character, and not **the same letter**: two characters are the same letter when their bases are equal, either has no base (a mark-like letter), or their scripts differ (the script read from the character's Unicode name's first word **(phase 0)**). A character's base is its NFKD with marks (Mn, Mc, Me), modifier letters (Lm) and spaces dropped, each character upper- then lower-cased (one-character mappings), and ı, ȷ, ĸ, ð and đ folded to i, j, k, d and d. (1) another character maps to the same glyph; (2) a letter's advance is 0, or over 1.5 em, a modifier letter excepted and a titlecase letter from the second; (3) post format 2 names the glyph for a single other character (fontTools' `agl.toUnicode`: the full AGL, `uniXXXX`, `uXXXX[XX]`, a suffix after a full stop stripped); (4) a single (type 1) or multiple (type 2) substitution, directly in a feature Word applies, gives a glyph the cmap gives another character: `ccmp`, `locl` and `rlig` always **(phase 0, until the Word check measures it)**, `liga`, `clig`, `hlig`, `dlig` as `w14:ligatures` says, `calt` under `w14:cntxtAlts`. Ligature and contextual lookups are not tested. Fonts on D17's list are excepted. The base, compatibility and titlecase rules are **phase 1's calibration** (CR-050 section 5): as first written, the tests found 27 runs in four real documents drawn in faces as their foundries made them (an all-capitals face draws a and A alike), and as calibrated none. |
 | `font.embedded` | an embedded face some run's text is drawn in | the font part | |
-| `paragraph.collapsed` | a paragraph with an outline level below 9 and `w15:collapsed` (direct, else its style's), not itself in another's collapsed body, with a body | first body block to the last (`end_path`) | The body: the body-level paragraphs and tables after it up to the next paragraph whose outline level is the same or higher. |
+| `paragraph.collapsed` | a paragraph with an outline level below 9 and `w15:collapsed` (direct, else in effect as Properties reads it), not itself in another's collapsed body, with a body | first body block to the last (`end_path`) | The body: the body-level paragraphs and tables after it up to the next paragraph whose outline level is the same or higher. |
 | `shape.zero_size` | a `wp:inline`/`wp:anchor` with an extent 0 in a dimension; a VML shape whose style width or height is 0 | the drawing (`wp:inline`/`wp:anchor`), or the VML shape | Excerpt: the shape's text (its `w:txbxContent`s, or a `v:textpath` string). In the output, under `text_boxes`, only where it holds text; else never. |
 | `shape.off_page` | an anchored shape wholly outside the page for every position its anchor can have (D4) | as above | Page: the section after the paragraph; a header's or footer's sections (one size, or undecided). Anchors: `page` exact; `margin` from `w:pgMar`; a `column` in a one-column section is the left margin **(phase 0, refining D4)**; `paragraph`, `line`, `character` and a column of several anywhere in the text area (between the margins). `wp:align` is on the page. VML: `position:absolute` with `margin-left`/`margin-top`, `mso-position-*-relative` defaulting to column and paragraph, an `mso-position-*` alignment on the page. Neither provably off nor provably on: `position.indeterminate@`; no section: `position.no_section@`. |
 | `shape.hidden` | `wp:docPr/@hidden` on an anchored drawing; VML `visibility:hidden` | as above | Word 365 shows an inline drawing whose `wp:docPr` is hidden (measured 19 October 2026, case 59): no finding **(phase 0)**. |

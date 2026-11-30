@@ -85,6 +85,10 @@ Changes in Version 17.3.8
 - An EMF+ pen's dash pattern is read in multiples of the pen's width, as GDI+ reads it; read as lengths, a dashed metafile's shapes had some 200,000 dashes each, and the PDF ran out of heap. CR-089.
 - WordArt text with a compound or inside outline (`w14:textOutline w14:cmpd="dbl"`, ..) is drawn in time and memory in proportion to its glyphs; a document's made a path of 120 MB, out of heap. An outline whose path would pass a million segments is left out and reported (`render.wordart.outline`). CR-089.
 
+### Text model and inspector
+- **Behaviour change:** the inspector reads a run's, a paragraph mark's and a paragraph's properties through `PropertyResolver`, as the text model does, with a table cell's context: the toggles (`w:vanish`, `w:b`, `w:strike` ..) combine across style levels, `w:rFonts` and `w:shd` merge attribute by attribute, a table style's conditional formats reach a cell's text and shading, and colours and theme fonts are the ones Word draws. It took the last style layer that set a property, so it called a run whose paragraph and character styles each hide it hidden, where Word (and the text model) shows it. INSPECTION.md and the oracle state the new rule; the contract's expected findings are unchanged. CR-050.
+- **Behaviour change:** the text model reads a table cell's text in the cell's table context, so a table style's run properties, its conditional formats among them, decide hidden text, capitals and vertical alignment, as in Word and docx4j's PDF and HTML output; they played no part. CR-050.
+
 
 Version 17.3.7
 ===============

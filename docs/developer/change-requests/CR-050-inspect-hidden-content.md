@@ -25,7 +25,9 @@ Four phases (§5); decisions in §6: D1 to D8 and D11 to D20 taken by Jason on 1
 1,000 findings, revised to 10,000 on 20 October; D17 revised to the list alone after phase 0's Word check; D16 closed, overtaken by WD
 0.17); D9 (a) taken before phase 2, with the faces' bound and the unanchored comment (§5); D10 open; D21 (an SVG's text, proposed 20 October 2026 from Jason's
 `now you see it.docx`) decided (c) on 21 October 2026, the text a picture draws as characters, an SVG's and a
-metafile's, built the same day as phase 3's first item (§5).
+metafile's, built the same day as phase 3's first item (§5). **Phase 6 started 2026-12-01** (§5, "Phase 6", Jason:
+"move the inspector onto PropertyResolver"): the walk's properties through `PropertyResolver`, overturning phase
+0's ratified "last that sets it wins".
 
 The specification is the portfolio's *WordprocessingML Text Extraction*, WD 0.16
 (`docx4j-portfolio/docs/text_extraction_specification_wd.md`, dae90bf), cited as **WD**: its §9,
@@ -1054,6 +1056,63 @@ identifiers, groups, reveals and counts §9's, the report no serialisation under
 quoted document text never forming the report's markup, is WD 0.43 §9.4 NOTE, drafted 31 October 2026);
 docx4j-mcp (an `inspect` call can return the report); the Python and TypeScript ports (a port of the
 report is optional: the model is the contract, the report is presentation).
+
+### Phase 6: the inspector's properties through PropertyResolver
+
+**The problem** (core-ts's finding, 2026-12-01, relayed by the portfolio, then its answers to docx4j's
+questions). §2.1 planned the walk on the text model's property resolution; as built, `InspectWalk` is a port of
+`support/inspect_oracle.py` and resolves a property itself: the rPr layers (the document defaults, the table
+style's chain, the paragraph style's, the character style's, the run's), the last layer that sets it winning,
+whole. INSPECTION.md's text.hidden row calls it a phase 0 choice ("no toggle arithmetic"), ratified with the
+others on 19 October 2026, with no reason recorded. It is not Word's reading where a property is a toggle
+(ECMA-376-1 §17.7.3: `b`, `bCs`, `caps`, `emboss`, `i`, `iCs`, `imprint`, `outline`, `shadow`, `smallCaps`,
+`strike`, `vanish`): a run whose paragraph style and character style each set `w:vanish` is shown (the two cancel),
+as the text model (CR-046, through `PropertyResolver`) prints it, while the inspector reported it hidden and not in
+the output, against REQ-905's membership. Nor does it read a table style's conditional formats (the cell context),
+merge `w:rFonts` or `w:shd` attribute by attribute, or read a theme colour as the colour drawn. core-ts measured the
+six phase 0 fixtures against the resolver: no row depends on the rule.
+
+**Decided** (Jason, 2026-12-01: "move the inspector onto PropertyResolver"): the walk's run, paragraph-mark and
+paragraph properties from `PropertyResolver`, with the cell's table context (CR-030) where the paragraph is in a
+table; INSPECTION.md's rule, and `inspect_oracle.py` (docx4j's, copied unedited by the ports) as a second
+reading of it; the expected table unchanged. Started the same day (registry docx4j/CR-050.6).
+
+**Built** (1 December 2026, in an Opus agent's worktree). The inspector reads a run's, a paragraph mark's and a
+paragraph's properties through the package's `PropertyResolver`, taken as the text model takes it (none without a
+readable styles part, REQ-204): `getEffectiveRPr`, `getEffectiveParagraphMarkRPr` and `getEffectivePPr`, each with the
+`CellContext` of `PropertyResolver.tableContext` for a paragraph in a cell (none in a text box), one table context per
+table. `InspectWalk` marshals each result once (inside `LenientInteger`'s report scope) and its reads take it as the
+only layer, so every `prop` call site stands; `InspectXml` also links `w:tr`, `w:tc` and `m:r` to their objects. So the
+17.7.3 toggles combine across style levels (`w:dstrike` is not one), `w:rFonts`, `w:shd` and `w:color` merge as the
+resolver merges them, `w14:ligatures`, `w14:cntxtAlts` and `w15:collapsed` come with them (the property catalogue
+carries them), and a table style's conditional formats reach a cell's text and its shading (the style's own `tcPr`,
+then the conditional formats that apply, then the cell's own). Colours are the ones Word draws (`WordColors` and
+`ThemeColors`, CR-034: run colour, run, paragraph and cell shading, the page colour), and theme fonts resolve through
+`ThemePart.getFont`. The old layered reading remains only as a fallback: no styles part or an unreadable one, a chain
+the resolver refuses, or an element with no linked object (never in the suite, under the reference implementation;
+MOXy not run). INSPECTION.md's new "Properties" section states the rule (the table style beneath the paragraph style,
+where its prose had them the other way), replacing phase 0's "last that sets it wins"; the `text.hidden`,
+`near_background`, `formatting_join`, `private_use` and `paragraph.collapsed` rows point to it. `inspect_oracle.py` reads
+the same rule independently (toggles, attribute-wise merging, theme colours and fonts), except a table style's
+conditional formats and the [MS-DOCX] table exception; regenerated, it writes 245 findings and the expected tables
+unchanged (checked again in this session on a copy). Tests: `InspectResolverTest` (core-ts's vanish probe, the
+membership kept; a strike toggle and `w:dstrike`; a first-row conditional format's shading and colour; theme
+colours), each failing on the old reading. core-tests 2,882 in the worktree; no contract row or expectation changed.
+The ports re-copy INSPECTION.md and the oracle and follow the Properties section with their own resolvers.
+
+**And the text model's** (Jason, the same day: "pass the cell context"). The text model (CR-046's `Extractor`) read its
+runs through `PropertyResolver` but passed no table context, so a table style's run properties, its conditional formats
+among them, played no part in its hidden text, casing, vertical alignment or formatting (core-ts's text model the same;
+its content API passes the context). **Built:** the walk keeps, per story, the table cell it is in (`CellFrame`: the
+table's `TableContext`, built once when a paragraph first asks, the row and the cell); each paragraph's `CellContext`
+(`TableContext.forParagraph`) goes to `getEffectiveRPr(rPr, pPr, CellContext)` and
+`getEffectiveParagraphMarkRPr(pPr, CellContext)`, as the PDF and HTML writers and `HiddenMarkJoin` resolve them; the
+style cache is used outside tables only. A text box, note or comment in a cell is a story of its own, outside the table
+(as `PropertyResolver.cellContextOf` reads it). A table style's bold is still not marked as a run's formatting, since
+it is the paragraph's too (formatting beyond the paragraph's, CR-046 phase 3). Tests: `TableContextTextTest` (a
+header row hidden by the table style's first-row format, capitals from a table style, the table style's and paragraph
+style's `w:vanish` cancelling, a text box in a cell outside the table). The text-model and contract suites (229) pass
+unchanged: no contract fixture's table style sets run properties.
 
 ## 6. Decisions
 

@@ -19,7 +19,9 @@ from docx4j's text model.
         docx4j-core-tests/src/test/resources/text-extraction/phase0
 """
 import codecs
+import copy
 import io
+import math
 import posixpath
 import re
 import sys
@@ -570,23 +572,340 @@ class Finding:
 
 
 # ---------------------------------------------------------------- property resolution (WordprocessingML)
+#
+# A run's, a paragraph mark's and a paragraph's properties as ECMA-376-1 17.7.2 orders them and 17.7.3 combines the
+# toggles (INSPECTION.md, "Properties"): docDefaults; in a table cell, the table style's own properties (a level of
+# their own); the paragraph style's w:basedOn chain (one level); for a run or a mark, the character style's chain
+# (one level, its highlight not drawn); then the direct formatting. Within a level the last that states a property
+# wins; across two style levels the twelve toggles combine (docx4j's StyleUtil.toggle, settled by Word's toggle-levels
+# golden); rFonts, shd and color merge attribute by attribute as Word reads them. Read independently of docx4j's
+# PropertyResolver, which the inspector uses. Not here: the table style's conditional formats (w:tblStylePr), and
+# [MS-DOCX]'s size and justification exception in tables below compatibility mode 15.
+
+# ECMA-376-1 17.7.3's toggle properties: twelve, w:dstrike not among them
+TOGGLES = ('b', 'bCs', 'caps', 'emboss', 'i', 'iCs', 'imprint', 'outline', 'shadow', 'smallCaps', 'strike', 'vanish')
+# the on/off properties: stated by their presence alone
+ON_OFF = {wq(x) for x in TOGGLES + ('dstrike', 'noProof', 'snapToGrid', 'webHidden', 'rtl', 'cs', 'specVanish', 'oMath',
+                                    'keepNext', 'keepLines', 'pageBreakBefore', 'widowControl', 'suppressLineNumbers',
+                                    'suppressAutoHyphens', 'kinsoku', 'wordWrap', 'overflowPunct', 'topLinePunct',
+                                    'autoSpaceDE', 'autoSpaceDN', 'bidi', 'adjustRightInd', 'contextualSpacing',
+                                    'mirrorIndents', 'suppressOverlap')} | {'{%s}cntxtAlts' % W14, '{%s}collapsed' % W15}
+# what a w:rPr holds that is not inherited: the style reference and the revisions
+RUN_NOT_INHERITED = {wq(x) for x in ('rStyle', 'rPrChange', 'ins', 'del', 'moveFrom', 'moveTo')}
+PARA_NOT_INHERITED = {wq(x) for x in ('pStyle', 'rPr', 'sectPr', 'pPrChange')}
+# a w:pPr's members that are not formatting: a paragraph stating only these has no direct formatting
+PARA_NOT_FORMATTING = PARA_NOT_INHERITED | {wq('divId'), wq('cnfStyle'), '{%s}collapsed' % W15}
+HEADING_NAME = re.compile(r'heading ([1-9])', re.IGNORECASE)
+
+# the classic HTML colour names Word 365 reads in a colour (CR-060 D5; docx4j's WordColorValues)
+HTML_COLOURS = dict(zip(*[iter((
+    'aliceblue F0F8FF antiquewhite FAEBD7 aqua 00FFFF aquamarine 7FFFD4 azure F0FFFF beige F5F5DC bisque FFE4C4 '
+    'black 000000 blanchedalmond FFEBCD blue 0000FF blueviolet 8A2BE2 brown A52A2A burlywood DEB887 cadetblue 5F9EA0 '
+    'chartreuse 7FFF00 chocolate D2691E coral FF7F50 cornflowerblue 6495ED cornsilk FFF8DC crimson DC143C cyan 00FFFF '
+    'darkblue 00008B darkcyan 008B8B darkgoldenrod B8860B darkgray A9A9A9 darkgreen 006400 darkkhaki BDB76B '
+    'darkmagenta 8B008B darkolivegreen 556B2F darkorange FF8C00 darkorchid 9932CC darkred 8B0000 darksalmon E9967A '
+    'darkseagreen 8FBC8F darkslateblue 483D8B darkslategray 2F4F4F darkturquoise 00CED1 darkviolet 9400D3 '
+    'deeppink FF1493 deepskyblue 00BFFF dimgray 696969 dodgerblue 1E90FF firebrick B22222 floralwhite FFFAF0 '
+    'forestgreen 228B22 fuchsia FF00FF gainsboro DCDCDC ghostwhite F8F8FF gold FFD700 goldenrod DAA520 gray 808080 '
+    'green 008000 greenyellow ADFF2F honeydew F0FFF0 hotpink FF69B4 indianred CD5C5C indigo 4B0082 ivory FFFFF0 '
+    'khaki F0E68C lavender E6E6FA lavenderblush FFF0F5 lawngreen 7CFC00 lemonchiffon FFFACD lightblue ADD8E6 '
+    'lightcoral F08080 lightcyan E0FFFF lightgoldenrodyellow FAFAD2 lightgreen 90EE90 lightgrey D3D3D3 '
+    'lightpink FFB6C1 lightsalmon FFA07A lightseagreen 20B2AA lightskyblue 87CEFA lightslategray 778899 '
+    'lightsteelblue B0C4DE lightyellow FFFFE0 lime 00FF00 limegreen 32CD32 linen FAF0E6 magenta FF00FF maroon 800000 '
+    'mediumaquamarine 66CDAA mediumblue 0000CD mediumorchid BA55D3 mediumpurple 9370DB mediumseagreen 3CB371 '
+    'mediumslateblue 7B68EE mediumspringgreen 00FA9A mediumturquoise 48D1CC mediumvioletred C71585 '
+    'midnightblue 191970 mintcream F5FFFA mistyrose FFE4E1 moccasin FFE4B5 navajowhite FFDEAD navy 000080 '
+    'oldlace FDF5E6 olive 808000 olivedrab 6B8E23 orange FFA500 orangered FF4500 orchid DA70D6 palegoldenrod EEE8AA '
+    'palegreen 98FB98 paleturquoise AFEEEE palevioletred DB7093 papayawhip FFEFD5 peachpuff FFDAB9 peru CD853F '
+    'pink FFC0CB plum DDA0DD powderblue B0E0E6 purple 800080 red FF0000 rosybrown BC8F8F royalblue 4169E1 '
+    'saddlebrown 8B4513 salmon FA8072 sandybrown F4A460 seagreen 2E8B57 seashell FFF5EE sienna A0522D silver C0C0C0 '
+    'skyblue 87CEEB slateblue 6A5ACD slategray 708090 snow FFFAFA springgreen 00FF7F steelblue 4682B4 tan D2B48C '
+    'teal 008080 thistle D8BFD8 tomato FF6347 turquoise 40E0D0 violet EE82EE wheat F5DEB3 white FFFFFF '
+    'whitesmoke F5F5F5 yellow FFFF00 yellowgreen 9ACD32').split())] * 2))
+
+# the theme docx4j supplies where a package has none (docx4j.fonts.defaultTheme: 2023)
+DEFAULT_THEME = posixpath.join(posixpath.dirname(posixpath.abspath(__file__)), '..', '..', '..', '..', '..', '..',
+                               'docx4j-core/src/main/resources/org/docx4j/openpackaging/parts/WordprocessingML/theme-2023.xml')
+SLOTS = ('dk1', 'lt1', 'dk2', 'lt2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6', 'hlink', 'folHlink')
+# WordprocessingML's names for the scheme's slots (w:themeColor, w:clrSchemeMapping's values)
+WORD_SLOTS = {'dark1': 'dk1', 'light1': 'lt1', 'dark2': 'dk2', 'light2': 'lt2', 'hyperlink': 'hlink',
+              'followedHyperlink': 'folHlink', **{'accent%d' % i: 'accent%d' % i for i in range(1, 7)}}
+SYSTEM_COLOURS = {'windowText': '000000', 'window': 'FFFFFF'}
+# a theme font's script by the language's primary subtag (docx4j's LanguageTagToScriptMapping)
+SCRIPT_BY_LANGUAGE = {'ja': 'Jpan', 'ko': 'Hang', 'ar': 'Arab', 'he': 'Hebr', 'yi': 'Hebr', 'iw': 'Hebr', 'th': 'Thai',
+                      'ti': 'Ethi', 'bwo': 'Ethi', 'eth': 'Ethi', 'kxh': 'Ethi', 'mdy': 'Ethi', 'bn': 'Beng', 'as': 'Beng',
+                      'mni': 'Beng', 'gu': 'Gujr', 'km': 'Khmr', 'kn': 'Knda', 'pa': 'Guru', 'iu': 'Cans', 'chr': 'Cher',
+                      'bo': 'Tibt', 'dv': 'Thaa', 'hi': 'Deva', 'ks': 'Deva', 'kok': 'Deva', 'mr': 'Deva', 'ne': 'Deva',
+                      'sa': 'Deva', 'sd': 'Deva', 'te': 'Telu', 'ta': 'Taml', 'syr': 'Syrc', 'or': 'Orya', 'ml': 'Mlym',
+                      'lo': 'Laoo', 'si': 'Sinh', 'vi': 'Viet', 'lha': 'Viet', 'nut': 'Viet', 'ka': 'Geor'}
+
+
+_DEFAULT_THEME = []
+
+
+def default_theme():
+    if not _DEFAULT_THEME:
+        _DEFAULT_THEME.append(etree.parse(DEFAULT_THEME).getroot())
+    return _DEFAULT_THEME[0]
+
+
+def script_of(lang):
+    """A language tag's script in a theme's font list (docx4j's LanguageTagToScriptMapping); None"""
+    if not lang:
+        return None
+    primary = re.split('[-_]', lang.strip(), 1)[0].lower()
+    if primary == 'zh':
+        return 'Hans' if lang.strip().lower() in ('zh-cn', 'zh-sg') else 'Hant'
+    return SCRIPT_BY_LANGUAGE.get(primary)
+
+
+def normalise_colour(val):
+    """A colour value as Word 365 reads it (CR-060): six hex digits, '#' optional, or a classic HTML name; else None"""
+    if val is None:
+        return None
+    v = val.strip()
+    h = v[1:] if v.startswith('#') else v
+    if re.fullmatch(r'[0-9A-Fa-f]{6}', h):
+        return h.upper()
+    return HTML_COLOURS.get(v.lower())
+
+
+def stated(e):
+    """Whether a property element says anything: an on/off one by its presence, any other by an attribute or a child"""
+    return e.tag in ON_OFF or len(e.attrib) > 0 or len(e) > 0
+
+
+def _with(e, attrs):
+    out = etree.Element(e.tag)
+    for k, v in attrs.items():
+        if v is not None:
+            out.set(k, v)
+    return out
+
+
+def _group(src, dst, names, states):
+    """A colour's attributes inherit as one where the source states its value or theme reference; a tint or shade alone
+    inherits on its own (docx4j's StyleUtil.apply(Color, Color), CR-034)"""
+    if states:
+        for n in names:
+            dst[wq(n)] = src.get(wq(n))
+    else:
+        for n in names[2:]:
+            if src.get(wq(n)) is not None:
+                dst[wq(n)] = src.get(wq(n))
+
+
+def merge_rfonts(src, dst):
+    a = dict(dst.attrib) if dst is not None else {}
+    for name, theme in (('ascii', 'asciiTheme'), ('hAnsi', 'hAnsiTheme'), ('eastAsia', 'eastAsiaTheme'), ('cs', 'cstheme')):
+        if src.get(wq(name)) is not None:
+            a[wq(name)], a[wq(theme)] = src.get(wq(name)), None
+        if src.get(wq(theme)) is not None:
+            a[wq(theme)], a[wq(name)] = src.get(wq(theme)), None
+    if src.get(wq('hint')) is not None:
+        a[wq('hint')] = src.get(wq('hint'))
+    return _with(src, a)
+
+
+def merge_shd(src, dst):
+    a = dict(dst.attrib) if dst is not None else {}
+    if src.get(wq('val')) is not None:
+        a[wq('val')] = src.get(wq('val'))
+    _group(src, a, ('color', 'themeColor', 'themeTint', 'themeShade'), bool(src.get(wq('color')) or src.get(wq('themeColor'))))
+    _group(src, a, ('fill', 'themeFill', 'themeFillTint', 'themeFillShade'), bool(src.get(wq('fill')) or src.get(wq('themeFill'))))
+    return _with(src, a)
+
+
+def merge_color(src, dst):
+    a = dict(dst.attrib) if dst is not None else {}
+    val = src.get(wq('val'))
+    # a value Word rejects is absent: a colour beneath still shows (CR-060)
+    _group(src, a, ('val', 'themeColor', 'themeTint', 'themeShade'),
+           normalise_colour(val) is not None or val == 'auto' or bool(src.get(wq('themeColor'))))
+    return _with(src, a)
+
+
+def merge_attributes(src, dst):
+    a = dict(dst.attrib) if dst is not None else {}
+    a.update(src.attrib)
+    return _with(src, a)
+
+
+MERGERS = {wq('rFonts'): merge_rfonts, wq('shd'): merge_shd, wq('color'): merge_color, wq('lang'): merge_attributes}
+
+
+def props(el, skip=()):
+    """A property element's stated members, by tag"""
+    out = {}
+    if el is not None:
+        for e in el:
+            if isinstance(e.tag, str) and e.tag not in skip and stated(e):
+                out[e.tag] = e
+    return out
+
+
+def merge(dst, src, skip=()):
+    """src's members over dst's, in place: the last stating a property wins, rFonts, shd and color attribute by attribute"""
+    for tag, e in src.items():
+        if tag in skip:
+            continue
+        m = MERGERS.get(tag)
+        dst[tag] = m(e, dst.get(tag)) if m else e
+    return dst
+
+
+def toggle(upper, lower, default):
+    """One toggle at a boundary between two style levels (ECMA-376-1 17.7.3, as docx4j and Word's toggle-levels golden
+    read it): a level that says nothing leaves what is beneath; docDefaults' true stands; a level's false leaves what is
+    beneath (its own false where nothing is); a level's true inverts what is beneath"""
+    if upper is None:
+        return lower
+    if default is not None and on(default):
+        return default
+    if not on(upper):
+        return lower if lower is not None else upper
+    return _with(upper, {wq('val'): 'false' if lower is not None and on(lower) else 'true'})
+
+
+def combine_toggles(upper, lower, defaults, dst):
+    for t in TOGGLES:
+        v = toggle(upper.get(wq(t)), lower.get(wq(t)), defaults.get(wq(t)))
+        if v is None:
+            dst.pop(wq(t), None)
+        else:
+            dst[wq(t)] = v
+
+
+def as_element(tag, members):
+    el = etree.Element(tag)
+    for e in members.values():
+        el.append(copy.deepcopy(e))
+    return el
+
+
+def shading(shd, colours):
+    """(colour, decided) of a w:shd as drawn: its fill (clear, where it states no pattern), its pattern colour (solid),
+    a theme reference over the value beside it; None for no fill"""
+    if shd is None:
+        return None, True
+    val = shd.get(wq('val')) or 'clear'
+    if val == 'nil':
+        return None, True
+    if val == 'clear':
+        return colours.resolve(shd.get(wq('fill')), shd.get(wq('themeFill')), shd.get(wq('themeFillTint')),
+                               shd.get(wq('themeFillShade'))), True
+    if val == 'solid':
+        colour = colours.resolve(shd.get(wq('color')), shd.get(wq('themeColor')), shd.get(wq('themeTint')),
+                                 shd.get(wq('themeShade')))
+        return colour, colour is not None
+    return None, False   # a pattern: a mix docx4j cannot determine
+
+
+def _hsl(rgb):
+    r, g, b = (c / 255.0 for c in rgb)
+    mx, mn = max(r, g, b), min(r, g, b)
+    lum = (mx + mn) / 2
+    if mx == mn:
+        return 0.0, 0.0, lum
+    d = mx - mn
+    s = d / (mx + mn) if lum <= 0.5 else d / (2 - mx - mn)
+    if mx == r:
+        h = ((g - b) / d) % 6
+    elif mx == g:
+        h = (b - r) / d + 2
+    else:
+        h = (r - g) / d + 4
+    return h / 6, s, lum
+
+
+def _rgb(h, s, lum):
+    def channel(n):
+        k = (n + h * 12) % 12
+        a = s * min(lum, 1 - lum)
+        return min(1.0, max(0.0, lum - a * max(-1, min(k - 3, 9 - k, 1))))
+    return tuple(int(math.floor(min(1.0, max(0.0, channel(n))) * 255 + 1e-9)) for n in (0, 8, 4))
+
+
+class Colours:
+    """WordprocessingML colours as Word draws them (CR-034): the document's theme (or docx4j's default theme) and the
+    settings' w:clrSchemeMapping; a w:themeColor over the value beside it, tinted or shaded in HSL; a written value
+    within one unit of that its cache"""
+
+    def __init__(self, theme, settings):
+        self.slots = {}
+        cs = theme.find('{%s}themeElements/{%s}clrScheme' % (A, A)) if theme is not None else None
+        for slot in SLOTS:
+            e = cs.find('{%s}%s' % (A, slot)) if cs is not None else None
+            c = e[0] if e is not None and len(e) else None
+            if c is None:
+                continue
+            if c.tag == '{%s}srgbClr' % A:
+                self.slots[slot] = normalise_colour(c.get('val'))
+            elif c.tag == '{%s}sysClr' % A:
+                self.slots[slot] = SYSTEM_COLOURS.get(c.get('val')) or normalise_colour(c.get('lastClr'))
+        self.map = {'bg1': 'lt1', 'tx1': 'dk1', 'bg2': 'lt2', 'tx2': 'dk2'}
+        m = settings.find(wq('clrSchemeMapping')) if settings is not None else None
+        if m is not None:
+            for key, attr in (('bg1', 'bg1'), ('tx1', 't1'), ('bg2', 'bg2'), ('tx2', 't2')):
+                if WORD_SLOTS.get(m.get(wq(attr))):
+                    self.map[key] = WORD_SLOTS[m.get(wq(attr))]
+
+    def theme_colour(self, name):
+        mapped = {'text1': 'tx1', 'background1': 'bg1', 'text2': 'tx2', 'background2': 'bg2'}
+        if name in mapped:
+            return self.slots.get(self.map[mapped[name]])
+        return self.slots.get(WORD_SLOTS.get(name))
+
+    def resolve(self, val, theme=None, tint=None, shade=None):
+        """RRGGBB, or None for automatic (and a value Word rejects)"""
+        written = normalise_colour(val)
+        if not theme or theme == 'none':
+            return written
+        base = self.theme_colour(theme)
+        if base is None:
+            return written
+        computed = base
+        t, s = _byte(tint), _byte(shade)
+        if t is not None or s is not None:
+            h, sat, lum = _hsl(tuple(int(base[i:i + 2], 16) for i in (0, 2, 4)))
+            lum = lum * (t / 255.0) + (1 - t / 255.0) if t is not None else lum * (s / 255.0)
+            computed = '%02X%02X%02X' % _rgb(h, sat, min(1.0, max(0.0, lum)))
+        if written is not None and all(abs(int(written[i:i + 2], 16) - int(computed[i:i + 2], 16)) <= 1 for i in (0, 2, 4)):
+            return written
+        return computed
+
+
+def _byte(v):
+    try:
+        b = int(v, 16)
+        return b if 0 <= b <= 255 else None
+    except (TypeError, ValueError):
+        return None
+
 
 class Styles:
     def __init__(self, root):
         self.styles = {}
-        self.default_rpr = None
-        self.default_ppr = None
+        self.default_rpr = {}
+        self.default_ppr = {}
         self.default_para = None
+        self.default_table = None
+        self.chains = {}
         if root is None:
             return
         dd = root.find(wq('docDefaults'))
         if dd is not None:
-            self.default_rpr = dd.find('%s/%s' % (wq('rPrDefault'), wq('rPr')))
-            self.default_ppr = dd.find('%s/%s' % (wq('pPrDefault'), wq('pPr')))
+            self.default_rpr = props(dd.find('%s/%s' % (wq('rPrDefault'), wq('rPr'))))
+            self.default_ppr = props(dd.find('%s/%s' % (wq('pPrDefault'), wq('pPr'))))
         for s in root.findall(wq('style')):
+            if s.get(wq('styleId')) is None:
+                continue
             self.styles[s.get(wq('styleId'))] = s
-            if s.get(wq('type')) == 'paragraph' and on(s, wq('default')) and s.get(wq('default')) is not None:
-                self.default_para = s.get(wq('styleId'))
+            if s.get(wq('default')) is not None and on(s, wq('default')):
+                if s.get(wq('type')) == 'paragraph' and self.default_para is None:
+                    self.default_para = s.get(wq('styleId'))
+                if s.get(wq('type')) == 'table' and self.default_table is None:
+                    self.default_table = s.get(wq('styleId'))
 
     def chain(self, sid):
         out, seen = [], set()
@@ -597,95 +916,93 @@ class Styles:
             sid = b.get(wq('val')) if b is not None else None
         return list(reversed(out))  # base first
 
-
-def rpr_layers(styles, p, r, table_style=None):
-    """The rPr elements that apply to a run, weakest first"""
-    layers = []
-    if styles.default_rpr is not None:
-        layers.append(styles.default_rpr)
-    if table_style:
-        for s in styles.chain(table_style):
-            x = s.find(wq('rPr'))
-            if x is not None:
-                layers.append(x)
-    pstyle = None
-    if p is not None:
-        ppr = p.find(wq('pPr'))
+    def paragraph_style(self, p):
+        """The paragraph's style: its w:pStyle where that names a style, else the default paragraph style"""
+        ppr = p.find(wq('pPr')) if p is not None else None
         ps = ppr.find(wq('pStyle')) if ppr is not None else None
-        pstyle = ps.get(wq('val')) if ps is not None else styles.default_para
-    for s in styles.chain(pstyle):
-        x = s.find(wq('rPr'))
-        if x is not None:
-            layers.append(x)
-    rpr = r.find(wq('rPr')) if r is not None else None
-    if rpr is not None:
-        rs = rpr.find(wq('rStyle'))
-        if rs is not None:
-            for s in styles.chain(rs.get(wq('val'))):
-                x = s.find(wq('rPr'))
-                if x is not None:
-                    layers.append(x)
-        layers.append(rpr)
-    return layers
+        sid = ps.get(wq('val')) if ps is not None else None
+        return sid if sid in self.styles else self.default_para
+
+    def chain_rpr(self, sid):
+        """A style's chain merged root first, without docDefaults: one level"""
+        key = ('r', sid)
+        if key not in self.chains:
+            out = {}
+            for s in self.chain(sid):
+                merge(out, props(s.find(wq('rPr'))))
+            self.chains[key] = out
+        return self.chains[key]
+
+    def chain_ppr(self, sid):
+        key = ('p', sid)
+        if key not in self.chains:
+            out = {}
+            for s in self.chain(sid):
+                layer = props(s.find(wq('pPr')))
+                # a built-in heading style's outline level is its name's ("heading 1" ... "heading 9"), whatever it declares
+                name = s.find(wq('name'))
+                m = HEADING_NAME.fullmatch((name.get(wq('val')) or '').strip()) if name is not None else None
+                lvl = layer.get(wq('outlineLvl'))
+                if m and lvl is not None and lvl.get(wq('val')) is not None and lvl.get(wq('val')) != str(int(m.group(1)) - 1):
+                    layer = dict(layer)
+                    layer[wq('outlineLvl')] = _with(lvl, {wq('val'): str(int(m.group(1)) - 1)})
+                merge(out, layer)
+            self.chains[key] = out
+        return self.chains[key]
+
+    def table_style(self, tbl):
+        """The merged chain of the table style a table takes: its w:tblStyle where that names a table style, else the
+        default table style; from below the nearest style named "Normal Table" (Word's built-in, which gives text
+        nothing): ({rPr}, {pPr}, {tcPr}), or None"""
+        ts = tbl.find('%s/%s' % (wq('tblPr'), wq('tblStyle')))
+        sid = ts.get(wq('val')) if ts is not None else None
+        if not (sid in self.styles and self.styles[sid].get(wq('type')) == 'table'):
+            sid = self.default_table
+        if sid is None:
+            return None
+        key = ('t', sid)
+        if key not in self.chains:
+            chain = self.chain(sid)
+            for k in range(len(chain) - 1, -1, -1):
+                name = chain[k].find(wq('name'))
+                if name is not None and name.get(wq('val')) == 'Normal Table':
+                    chain = chain[k + 1:]
+                    break
+            rpr, ppr, tcpr = {}, {}, {}
+            for s in chain:
+                merge(rpr, props(s.find(wq('rPr'))))
+                merge(ppr, props(s.find(wq('pPr'))))
+                merge(tcpr, props(s.find(wq('tcPr'))))
+            self.chains[key] = (rpr, ppr, tcpr)
+        return self.chains[key]
 
 
-def mark_layers(styles, p):
-    layers = []
-    if styles.default_rpr is not None:
-        layers.append(styles.default_rpr)
-    ppr = p.find(wq('pPr'))
-    ps = ppr.find(wq('pStyle')) if ppr is not None else None
-    for s in styles.chain(ps.get(wq('val')) if ps is not None else styles.default_para):
-        x = s.find(wq('rPr'))
-        if x is not None:
-            layers.append(x)
-    if ppr is not None and ppr.find(wq('rPr')) is not None:
-        layers.append(ppr.find(wq('rPr')))
-    return layers
+def cell_of(p):
+    """The nearest cell's (table, cell) of a paragraph, not beyond a text box (which takes none of its cell's table
+    formatting); None in no cell"""
+    tc = tr = None
+    for a in p.iterancestors():
+        if a.tag == wq('txbxContent'):
+            return None
+        if tc is None:
+            if a.tag == wq('tc'):
+                tc = a
+        elif tr is None:
+            if a.tag == wq('tr'):
+                tr = a
+        elif a.tag == wq('tbl'):
+            return a, tc
+    return None
 
 
 def prop(layers, local):
+    """The effective property: the last layer's (the resolution gives one)"""
     found = None
     for layer in layers:
         e = layer.find(wq(local))
         if e is not None:
             found = e
     return found
-
-
-def ppr_prop(styles, p, local):
-    found = None
-    if styles.default_ppr is not None and styles.default_ppr.find(wq(local)) is not None:
-        found = styles.default_ppr.find(wq(local))
-    ppr = p.find(wq('pPr'))
-    ps = ppr.find(wq('pStyle')) if ppr is not None else None
-    for s in styles.chain(ps.get(wq('val')) if ps is not None else styles.default_para):
-        x = s.find(wq('pPr'))
-        if x is not None and x.find(wq(local)) is not None:
-            found = x.find(wq(local))
-    if ppr is not None and ppr.find(wq(local)) is not None:
-        found = ppr.find(wq(local))
-    return found
-
-
-def shading(shd):
-    """(colour, decided) of a w:shd: None for no fill"""
-    if shd is None:
-        return None, True
-    val = (shd.get(wq('val')) or 'clear')
-    fill = shd.get(wq('fill'))
-    if val == 'nil':
-        return None, True
-    if val == 'clear':
-        if fill is None or fill.lower() == 'auto':
-            return None, True
-        return fill.upper(), True
-    if val == 'solid':
-        colour = shd.get(wq('color'))
-        if colour is None or colour.lower() == 'auto':
-            return None, False
-        return colour.upper(), True
-    return None, False   # a pattern: a mix docx4j cannot determine
 
 
 # ---------------------------------------------------------------- the walk of one package
@@ -700,14 +1017,22 @@ class Inspector:
         self.base_needs = set(needs)
         self.main = pkg.main()
         self.styles = Styles(self._styles_root())
+        self.theme = self._related('/theme')
+        self.settings = self._related('/settings')
+        self.colours = Colours(self.theme if self.theme is not None else default_theme(), self.settings)
+        self._run_props, self._mark_props, self._para_props, self._theme_fonts = {}, {}, {}, {}
         self.faces = {}
         self.used_faces = {}
         self.authors = {}
 
     def _styles_root(self):
+        return self._related('/styles')
+
+    def _related(self, suffix):
+        """The main part's first part of a relationship type, parsed; None"""
         if self.main is None:
             return None
-        st = self.pkg.by_type(self.main, '/styles')
+        st = self.pkg.by_type(self.main, suffix)
         return self.pkg.xml(st[0]) if st else None
 
     def add(self, f):
@@ -739,8 +1064,9 @@ class Inspector:
         if st and self.pkg.xml(st[0]).find(wq('displayBackgroundShape')) is not None:
             self.page_shown = on(self.pkg.xml(st[0]).find(wq('displayBackgroundShape')))
         bg = doc.find(wq('background'))
-        if bg is not None and bg.get(wq('color')) and bg.get(wq('color')).lower() != 'auto':
-            self.page_colour = bg.get(wq('color')).upper()
+        if bg is not None:   # the colour drawn: its theme reference where it has one
+            self.page_colour = self.colours.resolve(bg.get(wq('color')), bg.get(wq('themeColor')), bg.get(wq('themeTint')),
+                                                    bg.get(wq('themeShade')))
         self.load_faces()
         self.load_bindings()
         # sections: the header and footer parts they use, and each paragraph's page
@@ -1073,7 +1399,7 @@ class Inspector:
                 if t and t != self.run_text(r):
                     raise ValueError('a run with both display and instruction text: ' + path_of(r))
             texts = [(r, t) for r, t in disp if t]
-            mark_hidden = on(prop(mark_layers(self.styles, p), 'vanish'))
+            mark_hidden = on(prop(self.mark_layers(p), 'vanish'))
             hidden_runs = {id(r): bool(on(prop(self.layers(p, r), 'vanish'))) for r, t in texts}
             whole = mark_hidden and texts and all(hidden_runs[id(r)] for r, t in texts)
             if whole:
@@ -1183,16 +1509,115 @@ class Inspector:
                 out.append(r)
         return out
 
-    def layers(self, p, r):
-        return rpr_layers(self.styles, p, r, self.table_style(p))
+    # ------------------------------------------------------------ properties (INSPECTION.md, "Properties")
 
-    def table_style(self, p):
-        tc = next((a for a in p.iterancestors() if a.tag == wq('tc')), None)
-        if tc is None:
+    def layers(self, p, r):
+        """A run's effective w:rPr, the one layer prop() reads"""
+        if r not in self._run_props:
+            out, defaults = self.base_rpr(p)
+            rpr = r.find(wq('rPr'))
+            if rpr is not None:
+                self.character_level(rpr, out, defaults)
+                merge(out, props(rpr, RUN_NOT_INHERITED))
+            self._run_props[r] = [as_element(wq('rPr'), out)]
+        return self._run_props[r]
+
+    def mark_layers(self, p):
+        """A paragraph mark's effective w:rPr: as a run's, its w:pPr/w:rPr the run's own"""
+        if p not in self._mark_props:
+            out, defaults = self.base_rpr(p)
+            ppr = p.find(wq('pPr'))
+            mark = ppr.find(wq('rPr')) if ppr is not None else None
+            if mark is not None:
+                self.character_level(mark, out, defaults)
+                merge(out, props(mark, RUN_NOT_INHERITED))
+            self._mark_props[p] = [as_element(wq('rPr'), out)]
+        return self._mark_props[p]
+
+    def ppr_prop(self, p, local, ns=W):
+        """A paragraph property in effect: docDefaults, the table level, the paragraph style's chain, the paragraph's own
+        (where it states any formatting)"""
+        if p not in self._para_props:
+            st = self.styles
+            out = dict(st.default_ppr)
+            table = self.table_level(p)
+            if table is not None:
+                merge(out, table[1])
+            merge(out, st.chain_ppr(st.paragraph_style(p)))
+            direct = props(p.find(wq('pPr')))
+            if any(tag not in PARA_NOT_FORMATTING for tag in direct):
+                merge(out, direct, PARA_NOT_INHERITED)
+            self._para_props[p] = as_element(wq('pPr'), out)
+        return self._para_props[p].find('{%s}%s' % (ns, local))
+
+    def table_level(self, p):
+        """For a paragraph in a cell (not in a text box there) whose table style formats text: the style's own
+        ({rPr}, {pPr}, {tcPr}); else None"""
+        cell = cell_of(p) if p is not None else None
+        if cell is None:
             return None
-        tbl = next((a for a in tc.iterancestors() if a.tag == wq('tbl')), None)
-        ts = tbl.find('%s/%s' % (wq('tblPr'), wq('tblStyle'))) if tbl is not None else None
-        return ts.get(wq('val')) if ts is not None else None
+        ts = self.styles.table_style(cell[0])
+        return ts if ts is not None and (ts[0] or ts[1]) else None
+
+    def base_rpr(self, p):
+        """docDefaults (10pt where they state no size), the table level, the paragraph style's chain, the table level and
+        the paragraph style two levels whose toggles combine: what a character style and the run's own go over"""
+        st = self.styles
+        defaults = dict(st.default_rpr)
+        if wq('sz') not in defaults:
+            defaults[wq('sz')] = _with(etree.Element(wq('sz')), {wq('val'): '20'})
+        para = st.chain_rpr(st.paragraph_style(p))
+        table = self.table_level(p)
+        if table is None:
+            return merge(dict(defaults), para), defaults
+        level = merge(dict(defaults), table[0])
+        out = merge(dict(level), para)
+        combine_toggles(para, level, defaults, out)
+        return out, defaults
+
+    def character_level(self, rpr, out, defaults):
+        """The character style a w:rPr names, a level over what is beneath (its toggles combined), its highlight not
+        drawn (CR-060)"""
+        rs = rpr.find(wq('rStyle'))
+        sid = rs.get(wq('val')) if rs is not None else None
+        if sid not in self.styles.styles:
+            return
+        level = {k: v for k, v in self.styles.chain_rpr(sid).items() if k != wq('highlight')}
+        merge(out, level, {wq(t) for t in TOGGLES})
+        combine_toggles(level, out, defaults, out)
+
+    def theme_font(self, value):
+        """A theme font (minorHAnsi, ...) as docx4j's ThemePart.getFont reads it: the theme's major or minor font for the
+        script of the settings' w:themeFontLang where the theme lists one, else its latin, ea or cs typeface; None
+        without a theme part"""
+        if value in self._theme_fonts:
+            return self._theme_fonts[value]
+        font = None
+        kind = ('latin' if value.endswith(('Ascii', 'HAnsi')) else 'ea' if value.endswith('EastAsia')
+                else 'cs' if value.endswith('Bidi') else None)
+        fonts = None
+        if self.theme is not None and kind and value.startswith(('major', 'minor')):
+            fonts = self.theme.find('{%s}themeElements/{%s}fontScheme/{%s}%s' % (A, A, A, value[:5] + 'Font'))
+        if fonts is not None:
+            tfl = self.settings.find(wq('themeFontLang')) if self.settings is not None else None
+            lang = None if tfl is None else tfl.get(wq({'latin': 'val', 'ea': 'eastAsia', 'cs': 'bidi'}[kind]))
+            script = script_of(lang)
+            for f in fonts.findall('{%s}font' % A):
+                if script and f.get('script') == script:
+                    font = f.get('typeface')
+            if font is None:
+                e = fonts.find('{%s}%s' % (A, kind))
+                font = e.get('typeface') if e is not None else None
+            if font is not None and not font.strip():
+                font = None
+        self._theme_fonts[value] = font
+        return font
+
+    def font(self, rfonts, slot, theme_slot):
+        """A slot of a w:rFonts: its theme font where it names one the theme gives, else its name"""
+        theme = rfonts.get(wq(theme_slot))
+        font = self.theme_font(theme) if theme else None
+        return font if font is not None else rfonts.get(wq(slot))
 
     def emit_run(self, groups, kind, r, t, start, end, needs, attrs, visible=None):
         """A run finding, merged with the previous one of its kind when the runs are adjacent in one paragraph
@@ -1230,29 +1655,27 @@ class Inspector:
         colour = prop(layers, 'color')
         if colour is None:
             return None
-        val = colour.get(wq('val'))
-        if not val or val.lower() == 'auto':
+        colour = self.colours.resolve(colour.get(wq('val')), colour.get(wq('themeColor')), colour.get(wq('themeTint')),
+                                      colour.get(wq('themeShade')))
+        if colour is None:
             return None
-        colour = val.upper()
         background, decided, page = None, True, False
         hl = prop(layers, 'highlight')
         if hl is not None and hl.get(wq('val')) not in (None, 'none'):
             background = HIGHLIGHT.get(hl.get(wq('val')))
         if background is None:
-            background, decided = shading(prop(layers, 'shd'))
+            background, decided = shading(prop(layers, 'shd'), self.colours)
         if background is None and decided:
-            background, decided = shading(ppr_prop(self.styles, p, 'shd'))
+            background, decided = shading(self.ppr_prop(p, 'shd'), self.colours)
         if background is None and decided:
-            tc = next((a for a in p.iterancestors() if a.tag == wq('tc')), None)
-            if tc is not None:
-                tcpr = tc.find(wq('tcPr'))
-                if tcpr is not None and tcpr.find(wq('shd')) is not None:
-                    background, decided = shading(tcpr.find(wq('shd')))
-                if background is None and decided and self.table_style(p):
-                    for s in self.styles.chain(self.table_style(p)):
-                        x = s.find(wq('tcPr'))
-                        if x is not None and x.find(wq('shd')) is not None:
-                            background, decided = shading(x.find(wq('shd')))
+            # the cell's: the table style's own w:tcPr, then the cell's (its conditional formats not read here)
+            cell = cell_of(p)
+            if cell is not None:
+                ts = self.styles.table_style(cell[0])
+                shd = merge(dict((k, v) for k, v in (ts[2] if ts else {}).items() if k == wq('shd')),
+                            dict((k, v) for k, v in props(cell[1].find(wq('tcPr'))).items() if k == wq('shd')))
+                if shd:
+                    background, decided = shading(shd[wq('shd')], self.colours)
         if background is None and decided:
             box = self.box_fill(r)
             if box is not None:
@@ -1309,10 +1732,10 @@ class Inspector:
         if f is None:
             return None
         if complex_script(c) or on(prop(layers, 'cs')) or on(prop(layers, 'rtl')):
-            return f.get(wq('cs'))
+            return self.font(f, 'cs', 'cstheme')
         if ord(c) < 0x80:
-            return f.get(wq('ascii'))
-        return f.get(wq('hAnsi'))
+            return self.font(f, 'ascii', 'asciiTheme')
+        return self.font(f, 'hAnsi', 'hAnsiTheme')
 
     def symbol_char(self, p, r, c):
         """D17 (c), Jason 19 October 2026: the documented list alone (Word 365 did not draw an embedded symbol face)"""
@@ -1810,7 +2233,7 @@ class Inspector:
     # ------------------------------------------------------------ collapsed headings
 
     def outline_level(self, p):
-        lvl = ppr_prop(self.styles, p, 'outlineLvl')
+        lvl = self.ppr_prop(p, 'outlineLvl')
         if lvl is None:
             return None
         v = int(lvl.get(wq('val')))
@@ -1847,14 +2270,7 @@ class Inspector:
             i = j
 
     def style_collapsed(self, p):
-        ppr = p.find(wq('pPr'))
-        ps = ppr.find(wq('pStyle')) if ppr is not None else None
-        found = False
-        for s in self.styles.chain(ps.get(wq('val')) if ps is not None else self.styles.default_para):
-            x = s.find(wq('pPr'))
-            if x is not None and x.find('{%s}collapsed' % W15) is not None:
-                found = on(x.find('{%s}collapsed' % W15))
-        return found
+        return bool(on(self.ppr_prop(p, 'collapsed', W15)))
 
     # ------------------------------------------------------------ the inventory
 
