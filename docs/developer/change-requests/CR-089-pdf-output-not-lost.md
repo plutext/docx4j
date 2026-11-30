@@ -46,7 +46,13 @@ AP), two of them out of heap; the guards caught AQ and AR. **Phase 9 opened** fo
 defect (the sign and zero) in phase 9"): AR held, AQ2 added. Then Word was seen to ignore `xsi:nil` on every element
 tried (§8 U20), and AR's hold lifted: an `xsi:nil` filter at load, in phase 9 (Jason: "xsi:nil : build the filter in
 phase 9"). **Phase 9 done 2026-11-30** (5636c75d7; Jason: "do phase 9", "commit"; §11): gate b597 0 movers; round 6's six
-docx4j documents complete under strict; Word's probes matched.
+docx4j documents complete under strict; Word's probes matched. **Round 7 done 2026-11-30**
+(`CR-089-notes/round7-findings.md`): 50,000 more on e10905fda with 2.12-docx4j.3 at cc2465b9a (r108), 4 lost (0.01 %),
+none a regression (none phase 9's); none of round 6's classes recurs; V2 (2); docx4j's 2 in two new classes (AS, phase
+0's G in a text box's table; AV, a WMF's inverted bitmaps, a timeout); the guards caught AT (a comma-decimal numeric
+picture) and round 5's U2 again (LibreOffice). **Phase 10 opened 2026-12-01** for AS and AV, not started; AT's Word
+probe first; U2 not pursued (Jason: "commit; open phase 10; AT: run a Word probe; U2: ignore for now, that is an ancient
+version of LibreOffice").
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -177,6 +183,18 @@ what was fixed. Then, by D1, the output's own guard.
   FOP's breaking of docx4j's container). The guards caught two more: AQ, a number format with sections
   (`positive;negative;zero`, which docx4j's formatter has never read; 22 fields, left out silently on 17.3.7), and AR, Apache POI's `<w:t xsi:nil="true"/>` (125 paragraphs left
   out, the document lost on 17.3.7).
+  **Round 7, 2026-11-30** (Jason: "do round 7"; `CR-089-notes/round7-findings.md`): a fresh draw of 50,000 (seed
+  2026113007, disjoint from the earlier 181,000), on e10905fda (phases 1 to 9) with 2.12-docx4j.3 at cc2465b9a (=
+  r108), the harness now ending a JVM after a timeout and starting its slice again (round 6's artefact). 49,956
+  complete; 40 refused, all converted by best-effort (29 a linked picture); 4 lost (0.01 %, Wilson 95 % 0.003 to
+  0.02 %), none a regression (each lost the same way on 339fb2e93, on 17.3.7 and on Apache FOP 2.12). None of round
+  6's classes recurs; V2 twice (TIFFs). docx4j's two are new: AS, a bookmark before a table cell's paragraph in a
+  text box (`BookmarkMover` leaves it, being inside the anchor's paragraph, and phase 1's fix for G sees the cell's
+  placeholder `w:tc`, not an `fo:table-cell`: an `fo:inline` FOP refuses); AV, a WMF whose `SRCINVERT` bitmaps
+  docx4j's copy of POI's `HwmfGraphics` draws with `AlphaComposite.SRC_IN`, which Batik writes as a `BackgroundImage`
+  filter that FOP rasterises (a timeout). The guards caught two: AT, a numeric picture in a comma-decimal locale's
+  form (`#.##0,00`, a Lithuanian document; one field, left out silently on 17.3.7, the old formatter failing too), and
+  U2 again (LibreOffice 7.6's `o:spt="ole_rId1"`; lost on 17.3.7).
 - **Phase 1, docx4j's own:** the table span, the footnote in an inline (it sits in the `fo:float` docx4j writes for
   a floating table, where XSL allows no footnote), the two null parts, and phase 0's F and G. **Gate:** core-tests,
   export-fo-tests, the run of §1, the fidelity gate's corpora unmoved.
@@ -406,6 +424,22 @@ what was fixed. Then, by D1, the output's own guard.
   a 1 pt line (the width doesn't decide: corpus document 4083's check marks), and AQ2 changes ten of
   `FormattingSwitchHelperNumericTests`' expectations to Word's spaces; gate b597 0 movers; round 6's six docx4j
   documents complete under strict, V2's lost as set aside; q00 to q03 and the nil probes as Word's.
+- **Phase 10, round 7's classes** (opened 2026-12-01, not started; Jason: "commit; open phase 10; AT: run a Word
+  probe; U2: ignore for now, that is an ancient version of LibreOffice"; `CR-089-notes/round7-findings.md` §4 to §6).
+  **AS**, a bookmark before a table cell's paragraph in a text box (phase 0's G one level down): `BookmarkMover`
+  treating `w:txbxContent` as a block container of its own (the anchor's paragraph set aside while in it and restored
+  after, not set to null), so that the bookmark moves into the cell's first paragraph as in the body; or phase 1's
+  fallback for G taking the cell's placeholder `w:tc` as a parent that takes only blocks; or both. A bookmark is
+  invisible, so no Word probe; the test is round 7's probe (a body cell, a text box, a cell in a text box). **AV**, a
+  WMF's `SRCINVERT` bitmaps, which docx4j's copy of POI's `HwmfGraphics` draws with `AlphaComposite.SRC_IN`, written
+  by Batik as a `BackgroundImage` filter that FOP can draw only by rasterising (a timeout): either drawn without a
+  composite that needs the background (a fidelity change, checked on the corpora's WMFs with raster operations), or a
+  guard on the SVG docx4j writes (left out or drawn plain, and reported), as AO's path guard; POI's code is the same,
+  so a note to POI if the drawing changes, on Jason's word. **AT**, a numeric picture in a comma-decimal locale's form
+  (`#.##0,00`, the document's `w:decimalSymbol` `,`): a Word probe first, the picture and a formula's numbers with
+  `w:decimalSymbol` each way, under the VM's own regional settings and under a comma-decimal one; AT's rule, and
+  whether it is in this phase, on Jason's word after it. Until then the field is left out and reported. **U2** not
+  pursued (round 7's from LibreOffice 7.6, round 5's from 24.2).
 
 ## 5. Decisions (owner: Jason; recommendations)
 
