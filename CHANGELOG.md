@@ -38,6 +38,7 @@ Changes in Version 17.3.8
 - docx4j's XML element-depth limit (`docx4j.xml.maxElementDepth`) is 512, where it was 256: a document Word saved with 140 nested content controls (depth 285) was unreadable, and its PDF lost. CR-089.
 - A package whose main part is at its root (`document.xml`, its relationships in `_rels/document.xml.rels`) loads with what its main part relates (styles, numbering, headers, footers, footnotes, pictures); it loaded as the main part alone, silently. CR-089.
 - `xsi:nil` is ignored on every element, as Word ignores it: a `w:t`, table, cell, comment or style marked nil keeps its content, and Apache POI's `<w:t xsi:nil="true"/>` is an empty text. docx4j honoured the mark, so that content was lost at load (and a nil table or style lost the whole PDF), and a save wrote `<w:t xsi:nil="true"/>`. CR-089.
+- A strict document's tab alignments `start` and `end` load as `left` and `right`, as Word saves them in transitional; they were lost, and the saved `w:tab` had no `w:val`. An anchored drawing's position, or an embedded object, in a strict document's `mc:AlternateContent` is kept; it was lost (the `mc:Fallback` taken was not converted from strict). Strict's own shapes (`wp:wsp`, `wp:wgp`, `wp:wpc`) go in an `mc:AlternateContent` whose `mc:Choice` requires `wps`, `wpg` or `wpc`, as Word writes them in transitional; they stood bare in the run.
 
 ### Fields
 - A numeric picture's sections are read (`\# "$#,##0.00;($#,##0.00);''"`: positive, negative on the magnitude, zero), as Word reads them; such a field was refused. CR-089.

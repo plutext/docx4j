@@ -82,8 +82,8 @@
 				<xsl:choose>
 							
 					<xsl:when test="starts-with(namespace-uri(), $usual-prefix)">
-						<!-- leave it alone-->
-						<xsl:element namespace="{namespace-uri()}" name="{local-name(.)}">
+						<!-- leave it alone (its prefix too: see below) -->
+						<xsl:element namespace="{namespace-uri()}" name="{name(.)}">
 						      <xsl:apply-templates select="@*|node()"/>
 						</xsl:element>
 					</xsl:when>
@@ -95,7 +95,10 @@
 				            </xsl:call-template>
 				        </xsl:variable>
 				
-				        <xsl:element name="{local-name()}" namespace="{$new-namespace}">
+				        <!-- with its own prefix: unprefixed, an element JAXB keeps as DOM (w:objectEmbed, in a
+				             w:object's any) declared its namespace the default, and a writer of it (diffx's)
+				             could then write no unqualified attribute; since 17.3.8 -->
+				        <xsl:element name="{name()}" namespace="{$new-namespace}">
 				            <xsl:apply-templates select="@*|node()"/>
 				        </xsl:element>
         			</xsl:when>
@@ -179,6 +182,41 @@
 		<w15:people xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml">
 			<xsl:apply-templates select="@*|node()" />
 		</w15:people>
+	</xsl:template>
+
+	<!-- Strict's tab alignments start and end are transitional's left and right, as Word writes them when it saves
+	     a strict document as transitional.  docx4j's ST_TabJc has neither, so until 17.3.8 the value was dropped
+	     and the saved w:tab had no w:val, which the schema requires. -->
+	<xsl:template match="purlw:tab/@purlw:val[.='start' or .='end']" priority="3">
+		<xsl:attribute name="w:val">
+			<xsl:choose>
+				<xsl:when test=".='start'">left</xsl:when>
+				<xsl:otherwise>right</xsl:otherwise>
+			</xsl:choose>
+		</xsl:attribute>
+	</xsl:template>
+
+	<!-- A drawing of strict's own shapes, groups or canvases (wp:wsp, wp:wgp, wp:wpc: Office 2010's wps:, wpg:
+	     and wpc: in transitional, which ECMA-376 doesn't define) goes in an mc:AlternateContent whose mc:Choice
+	     requires them, as Word writes them in transitional; with no Fallback (Word's is a VML picture), a
+	     consumer that doesn't know them leaves the drawing out rather than refusing the document.  Until 17.3.8
+	     the drawing stood bare in the run. -->
+	<xsl:template match="purlw:drawing[descendant::purlwp:*[local-name()='wsp' or local-name()='wgp' or local-name()='wpc']]
+	                                   [not(ancestor::mc:Choice)]" priority="3">
+		<xsl:variable name="requires">
+			<xsl:if test="descendant::purlwp:*[local-name()='wpc']">wpc </xsl:if>
+			<xsl:if test="descendant::purlwp:*[local-name()='wgp']">wpg </xsl:if>
+			<xsl:if test="descendant::purlwp:*[local-name()='wsp']">wps</xsl:if>
+		</xsl:variable>
+		<mc:AlternateContent xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"
+		                     xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup"
+		                     xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas">
+			<mc:Choice Requires="{normalize-space($requires)}">
+				<w:drawing>
+					<xsl:apply-templates select="@*|node()"/>
+				</w:drawing>
+			</mc:Choice>
+		</mc:AlternateContent>
 	</xsl:template>
 
 	<xsl:template match="@*">
@@ -456,7 +494,19 @@
 			<xsl:variable name="logging" 
 				select="java:org.docx4j.utils.XSLTUtils.logWarn($message)" />
 				
-  			<xsl:copy-of select="mc:Fallback/*"/>
+  			<xsl:choose>
+  				<!-- In a strict part the Fallback's markup is in strict's namespaces, like the rest: through
+  				     the templates, as a Choice's is.  Until 17.3.8 it was copied as it stood, so an anchored
+  				     drawing's wp:positionH and wp:positionV (Word writes each in an mc:AlternateContent, a
+  				     wp14 percentage in the Choice) stayed in the strict namespace, and were lost. -->
+  				<xsl:when test="mc:Fallback//*[starts-with(namespace-uri(), $strict-prefix)]
+  				                or mc:Fallback//@*[starts-with(namespace-uri(), $strict-prefix)]">
+  					<xsl:apply-templates select="mc:Fallback/*"/>
+  				</xsl:when>
+  				<xsl:otherwise>
+  					<xsl:copy-of select="mc:Fallback/*"/>
+  				</xsl:otherwise>
+  			</xsl:choose>
   			
   		</xsl:when>
   		<xsl:when test="mc:Choice[java:org.docx4j.utils.XSLTUtils.mcUnderstandsRequires(string(@Requires), namespace::*)]">

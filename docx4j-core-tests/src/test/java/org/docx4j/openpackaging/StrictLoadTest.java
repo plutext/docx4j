@@ -126,4 +126,112 @@ public class StrictLoadTest {
 		}
 	}
 
+	/**
+	 * strict-sample-docx.docx with its document part replaced: a strict body (purl namespaces, as Word writes one)
+	 * holding the three shapes below.  Found by neurotic_docx_bench (2 December 2026): a load and save of a strict
+	 * document Word wrote gave schema errors in each.
+	 */
+	static WordprocessingMLPackage strictBody(String body) throws Exception {
+		String document = "<w:document xmlns:w=\"http://purl.oclc.org/ooxml/wordprocessingml/main\""
+				+ " xmlns:wp=\"http://purl.oclc.org/ooxml/drawingml/wordprocessingDrawing\""
+				+ " xmlns:a=\"http://purl.oclc.org/ooxml/drawingml/main\""
+				+ " xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\""
+				+ " xmlns:wp14=\"http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing\""
+				+ " mc:Ignorable=\"wp14\" w:conformance=\"strict\"><w:body>" + body + "<w:sectPr/></w:body></w:document>";
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		try (java.util.zip.ZipInputStream in = new java.util.zip.ZipInputStream(
+				StrictLoadTest.class.getClassLoader().getResourceAsStream("strict/strict-sample-docx.docx"));
+				java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(out)) {
+			for (java.util.zip.ZipEntry e = in.getNextEntry(); e != null; e = in.getNextEntry()) {
+				zip.putNextEntry(new java.util.zip.ZipEntry(e.getName()));
+				zip.write(e.getName().equals("word/document.xml") ? document.getBytes(java.nio.charset.StandardCharsets.UTF_8) : in.readAllBytes());
+				zip.closeEntry();
+			}
+		}
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.load(new ByteArrayInputStream(out.toByteArray()));
+		assertTrue(pkg.isWasStrict());
+		return pkg;
+	}
+
+	/**
+	 * Strict's tab alignments start and end are transitional's left and right (as Word saves a strict document as
+	 * transitional); docx4j's ST_TabJc has neither, so the value was lost and the w:tab saved without its required w:val.
+	 */
+	@Test
+	public void tabAlignmentsStartAndEndAreLeftAndRight() throws Exception {
+		WordprocessingMLPackage pkg = strictBody("<w:p><w:pPr><w:tabs><w:tab w:val=\"start\" w:pos=\"72pt\"/>"
+				+ "<w:tab w:val=\"center\" w:pos=\"234pt\"/><w:tab w:val=\"end\" w:leader=\"dot\" w:pos=\"468pt\"/></w:tabs></w:pPr>"
+				+ "<w:r><w:t>tabs</w:t></w:r></w:p>");
+		org.docx4j.wml.P p = (org.docx4j.wml.P) pkg.getMainDocumentPart().getContent().get(0);
+		java.util.List<org.docx4j.wml.CTTabStop> tabs = p.getPPr().getTabs().getTab();
+		assertEquals(org.docx4j.wml.STTabJc.LEFT, tabs.get(0).getVal());
+		assertEquals(org.docx4j.wml.STTabJc.CENTER, tabs.get(1).getVal());
+		assertEquals(org.docx4j.wml.STTabJc.RIGHT, tabs.get(2).getVal());
+		assertEquals(BigInteger.valueOf(9360), tabs.get(2).getPos());
+	}
+
+	/**
+	 * An anchored drawing's position in an mc:AlternateContent (Word writes a wp14 percentage in the Choice and the
+	 * offset in the Fallback): the Fallback chosen is converted like the rest of the part.  It was copied as it stood,
+	 * in strict's namespace, so wp:positionH was lost (and the anchor saved without it, which the schema forbids).
+	 */
+	@Test
+	public void aPositionInAlternateContentIsConverted() throws Exception {
+		WordprocessingMLPackage pkg = strictBody("<w:p><w:r><w:drawing><wp:anchor distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\""
+				+ " simplePos=\"0\" relativeHeight=\"1\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/>"
+				+ "<mc:AlternateContent><mc:Choice Requires=\"wp14\"><wp:positionH relativeFrom=\"page\"><wp14:pctPosHOffset>45.5%</wp14:pctPosHOffset></wp:positionH></mc:Choice>"
+				+ "<mc:Fallback><wp:positionH relativeFrom=\"page\"><wp:posOffset>4576445</wp:posOffset></wp:positionH></mc:Fallback></mc:AlternateContent>"
+				+ "<wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>211539</wp:posOffset></wp:positionV>"
+				+ "<wp:extent cx=\"914400\" cy=\"914400\"/><wp:wrapNone/><wp:docPr id=\"1\" name=\"Picture 1\"/>"
+				+ "<a:graphic><a:graphicData uri=\"http://purl.oclc.org/ooxml/drawingml/picture\"/></a:graphic></wp:anchor></w:drawing></w:r></w:p>");
+		org.docx4j.finders.ClassFinder finder = new org.docx4j.finders.ClassFinder(org.docx4j.dml.wordprocessingDrawing.Anchor.class);
+		new org.docx4j.TraversalUtil(pkg.getMainDocumentPart().getContent(), finder);
+		assertEquals(1, finder.results.size());
+		org.docx4j.dml.wordprocessingDrawing.Anchor anchor = (org.docx4j.dml.wordprocessingDrawing.Anchor) finder.results.get(0);
+		assertNotNull("positionH", anchor.getPositionH());
+		assertEquals(Integer.valueOf(4576445), anchor.getPositionH().getPosOffset());
+		assertEquals(Integer.valueOf(211539), anchor.getPositionV().getPosOffset());
+	}
+
+	/**
+	 * A drawing of strict's own shapes (wp:wsp, Office 2010's wps:wsp in transitional, which ECMA-376 doesn't define)
+	 * goes in an mc:AlternateContent whose mc:Choice requires wps, as Word writes it in transitional (less Word's VML
+	 * Fallback), and stays so through a save.  It stood bare in the run.
+	 */
+	@Test
+	public void strictShapesGoInAChoiceRequiringThem() throws Exception {
+		WordprocessingMLPackage pkg = strictBody("<w:p><w:r><w:drawing><wp:anchor distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\""
+				+ " simplePos=\"0\" relativeHeight=\"1\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/>"
+				+ "<wp:positionH relativeFrom=\"column\"><wp:posOffset>0</wp:posOffset></wp:positionH>"
+				+ "<wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>0</wp:posOffset></wp:positionV>"
+				+ "<wp:extent cx=\"914400\" cy=\"914400\"/><wp:wrapNone/><wp:docPr id=\"2\" name=\"Shape 2\"/>"
+				+ "<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\">"
+				+ "<wp:wsp><wp:cNvSpPr/><wp:spPr/><wp:bodyPr/></wp:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>");
+		ByteArrayOutputStream baos = new ByteArrayOutputStream();
+		pkg.save(baos);
+		String document = WordprocessingMLPackage.load(new ByteArrayInputStream(baos.toByteArray())).getMainDocumentPart().getXML();
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("<mc:Choice Requires=\"wps\"[^>]*>\\s*<w:drawing>.*?<wps:wsp", java.util.regex.Pattern.DOTALL).matcher(document);
+		assertTrue(document, m.find());
+		assertTrue(document, document.contains("xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\""));
+	}
+
+	/**
+	 * An embedded object as Word writes one in strict: an mc:AlternateContent whose Choice is VML and whose Fallback
+	 * (the one taken) is a w:object holding a w:drawing and a w:objectEmbed.  The Fallback is converted, so the object
+	 * is kept (it was lost), and its w:objectEmbed (kept as DOM, w:object's content being open) keeps its prefix: built
+	 * unprefixed, it declared its namespace the default, which diffx's writer couldn't then write past.
+	 */
+	@Test
+	public void anObjectInAlternateContentIsKept() throws Exception {
+		WordprocessingMLPackage pkg = strictBody("<w:p><w:r><mc:AlternateContent xmlns:v=\"urn:schemas-microsoft-com:vml\""
+				+ " xmlns:r=\"http://purl.oclc.org/ooxml/officeDocument/relationships\"><mc:Choice Requires=\"v\"><w:object><v:shape id=\"_x0000_i1025\"/></w:object></mc:Choice>"
+				+ "<mc:Fallback><w:object><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"4596130\" cy=\"1852930\"/>"
+				+ "<wp:docPr id=\"16\" name=\"Object 1\"/><a:graphic><a:graphicData uri=\"http://purl.oclc.org/ooxml/drawingml/picture\"/></a:graphic></wp:inline></w:drawing>"
+				+ "<w:objectEmbed w:drawAspect=\"content\" r:id=\"rId19\" w:progId=\"Excel.Sheet.12\" w:shapeId=\"16\" w:fieldCodes=\"\"/></w:object></mc:Fallback>"
+				+ "</mc:AlternateContent></w:r></w:p>");
+		String document = pkg.getMainDocumentPart().getXML();
+		assertTrue(document, document.matches("(?s).*<w:object[ >].*<w:drawing>.*<w:objectEmbed [^>]*w:progId=\"Excel.Sheet.12\".*"));
+		assertTrue(document, !document.matches("(?s).*<objectEmbed .*"));
+	}
+
 }
