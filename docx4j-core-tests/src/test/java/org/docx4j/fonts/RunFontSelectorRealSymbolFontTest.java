@@ -68,8 +68,20 @@ public class RunFontSelectorRealSymbolFontTest {
 	/** Wingdings 0xFC, the check mark; the fixture has not. */
 	private static final String PUA_FC = "\uF0FC";
 
+	/** this machine's own Wingdings, which the fixture stands in place of for this class */
+	private static PhysicalFont displaced;
+
 	@BeforeClass
 	public static void installTheFixtureAsWingdings() throws Exception {
+		// Discovery first, and here rather than wherever the first getFontMapper() call
+		// happens to be: it is what puts this machine's own Wingdings under the name, and
+		// macOS and Windows both ship one (/System/Library/Fonts/Supplemental/Wingdings.ttf).
+		// Left to the first package built, discovery would run inside
+		// withoutTheRealFontTheReplacementIsDrawn - after that test had removed the entry -
+		// and put the real font straight back under it, so that the test's "without the
+		// real font" held for the line that removed it and no line after.
+		new IdentityPlusMapper();
+		displaced = PhysicalFonts.getPhysicalFonts().get("wingdings");
 		PhysicalFonts.addPhysicalFont(
 				RunFontSelectorRealSymbolFontTest.class.getResource("/fonts/Docx4jSymbolTest.ttf").toURI());
 		PhysicalFont fixture = PhysicalFonts.get(FIXTURE);
@@ -82,6 +94,7 @@ public class RunFontSelectorRealSymbolFontTest {
 	public static void uninstall() {
 		PhysicalFonts.getPhysicalFonts().remove("wingdings");
 		PhysicalFonts.getPhysicalFonts().remove(FIXTURE.toLowerCase());
+		if (displaced != null) PhysicalFonts.put("Wingdings", displaced);
 	}
 
 	private static WordprocessingMLPackage pkg(String text, String wingdingsMapping) throws Exception {
