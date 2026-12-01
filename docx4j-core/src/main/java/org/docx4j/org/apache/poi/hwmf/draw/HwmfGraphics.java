@@ -174,6 +174,7 @@ public class HwmfGraphics implements HwmfCharsetAware {
     }
 
     public void draw(Shape shape) {
+        flushHeldMask(); // docx4j
         HwmfPenStyle ps = getProperties().getPenStyle();
         if (ps == null) {
             return;
@@ -198,11 +199,13 @@ public class HwmfGraphics implements HwmfCharsetAware {
         graphicsCtx.setStroke(stroke);
         graphicsCtx.setColor(getProperties().getPenColor().getColor());
         graphicsCtx.draw(shape);
+        painted(shape); // docx4j
     }
 
     public void fill(Shape shape) {
         HwmfDrawProperties prop = getProperties();
 
+        flushHeldMask(); // docx4j
         // docx4j: black drawn between a bitmap's two SRCINVERTs is where the bitmap shows (CR-089 phase 10, AV)
         if (maskInvertedBitmaps(shape)) {
             draw(shape);
@@ -220,6 +223,7 @@ public class HwmfGraphics implements HwmfCharsetAware {
             graphicsCtx.setPaint(getFill());
             graphicsCtx.fill(shape);
             graphicsCtx.setComposite(old);
+            painted(shape); // docx4j
         }
 
         draw(shape);
@@ -463,6 +467,7 @@ public class HwmfGraphics implements HwmfCharsetAware {
     }
 
     public void drawString(byte[] text, int length, Point2D reference, Dimension2D scale, Rectangle2D clip, WmfExtTextOutOptions opts, List<Integer> dx, boolean isUnicode) {
+        flushHeldMask(); // docx4j
         final HwmfDrawProperties prop = getProperties();
 
         final AffineTransform at = graphicsCtx.getTransform();
@@ -521,6 +526,7 @@ public class HwmfGraphics implements HwmfCharsetAware {
             graphicsCtx.translate(dst.getX(), dst.getY());
             graphicsCtx.setColor(prop.getTextColor().getColor());
             graphicsCtx.drawString(as.getIterator(), 0, 0);
+            painted(textLayout.getBounds()); // docx4j
 
             // move current location to the end of string
             AffineTransform atRev = new AffineTransform();
@@ -790,17 +796,38 @@ public class HwmfGraphics implements HwmfCharsetAware {
     }
 
     public void drawImage(ImageRenderer img, Rectangle2D srcBounds, Rectangle2D dstBounds) {
+        HwmfDrawProperties prop = getProperties();
+        final HwmfTernaryRasterOp rop = prop.getRasterOp3();
+
+        // docx4j: a mask kept for its picture (see pairInvertedBitmaps): this is the picture, or the mask is drawn
+        if (heldMask != null) {
+            HeldMask m = heldMask;
+            heldMask = null;
+            if (rop == HwmfTernaryRasterOp.SRCPAINT && img != null && !srcBounds.isEmpty() && maskPairs.get(m.record) == currentRecord) {
+                BufferedImage picture = img.getImage();
+                if (picture != null && !isPlaceholder(picture)) {
+                    // the picture where its mask is black; the mask's white leaves what is there (d OR 0, the
+                    // picture being black there)
+                    drawBitmap(new BufferedImageRenderer(maskedBy(picture, srcBounds, m.image, m.src)), srcBounds, dstBounds, null, null);
+                    // (a picture black all over paints only black, under which a later SRCAND finds nothing lighter)
+                    if (!allBlack(picture)) painted(normalizeRect(dstBounds));
+                    return;
+                }
+            }
+            drawHeldMask(m);
+        }
+
         if (srcBounds.isEmpty()) {
             return;
         }
-        HwmfDrawProperties prop = getProperties();
 
         // docx4j (CR-089 phase 10, AV): a bitmap is drawn with no composite that needs what lies beneath it.  POI drew
         // SRCINVERT with AlphaComposite.SRC_IN and SRCAND with AlphaComposite.SRC, which Batik's SVGGraphics2D writes
         // as filters on BackgroundImage (over a white flood), and FOP draws those by rasterising everything beneath
-        // each bitmap, bitmap upon bitmap.  SRCINVERT: see pairInvertedBitmaps.  SRCAND: the bitmap over white,
-        // which is what that filter drew (and, on white, what AlphaComposite.SRC draws).
-        final HwmfTernaryRasterOp rop = prop.getRasterOp3();
+        // each bitmap, bitmap upon bitmap.  Instead, what each operation leaves alone is not drawn: black for
+        // SRCINVERT (d XOR 0) and SRCPAINT (d OR 0), white for SRCAND (d AND 1); the rest of the bitmap is drawn as
+        // it is, which is exact over black for the first two and over white for SRCAND.  And the two idioms that
+        // show a bitmap through a mask are drawn as the bitmap, masked: see pairInvertedBitmaps.
         PendingInvert closing = null;
         boolean invertedAlone = false;
         if (rop == HwmfTernaryRasterOp.SRCINVERT && img != null) {
@@ -814,6 +841,14 @@ public class HwmfGraphics implements HwmfCharsetAware {
             invertedAlone = (closing == null);
         } else if (!pendingInverts.isEmpty() && maskInvertedBitmaps(rop, img, srcBounds, dstBounds)) {
             return;
+        } else if (rop == HwmfTernaryRasterOp.SRCAND && img != null && maskPairs != null && maskPairs.containsKey(currentRecord)) {
+            // a mask whose picture (SRCPAINT, to the same place) comes next: kept for it, where it is black and white
+            BufferedImage mask = ownImage(img);
+            BufferedImage drawn = img.getImage();
+            if (mask != null && drawn != null && isBlackAndWhite(mask)) {
+                heldMask = new HeldMask(currentRecord, mask, drawn, srcBounds, dstBounds, graphicsCtx.getTransform(), graphicsCtx.getClip());
+                return;
+            }
         }
 
         // handle raster op
@@ -828,33 +863,62 @@ public class HwmfGraphics implements HwmfCharsetAware {
             case PATCOPY:
                 graphicsCtx.setPaint(getFill());
                 graphicsCtx.fill(dstBounds);
+                painted(normalizeRect(dstBounds)); // docx4j
                 break;
             case BLACKNESS:
                 graphicsCtx.setPaint(Color.BLACK);
                 graphicsCtx.fill(dstBounds);
+                painted(normalizeRect(dstBounds)); // docx4j
                 break;
             case WHITENESS:
                 graphicsCtx.setPaint(Color.WHITE);
                 graphicsCtx.fill(dstBounds);
+                painted(normalizeRect(dstBounds)); // docx4j
                 break;
             default:
             case SRCAND:
             case SRCCOPY:
             case SRCINVERT:
+            case SRCPAINT:
                 if (img == null) {
                     return;
                 }
                 if (closing != null) {
                     drawInvertedPair(closing, img, srcBounds, dstBounds);
+                    painted(normalizeRect(dstBounds));
                 } else if (invertedAlone) {
                     // on its own: black leaves what it is drawn on as it was (d XOR 0 = d), and over black the
                     // bitmap is itself, which is how an icon is drawn after its mask (SRCAND, then SRCINVERT)
                     BufferedImage bi = img.getImage();
                     drawBitmap(bi == null ? img : new BufferedImageRenderer(withoutBlack(bi)), srcBounds, dstBounds, null, null);
+                    painted(normalizeRect(dstBounds));
+                } else if (rop == HwmfTernaryRasterOp.SRCAND) {
+                    // white leaves what it is drawn on as it was (d AND 1 = d); the rest is itself over what has
+                    // been painted, and nearly black over nothing (see drawAnd).  It paints nothing lighter than
+                    // what was there, so it does not count as painting.
+                    BufferedImage bi = img.getImage();
+                    if (bi == null) {
+                        drawBitmap(img, srcBounds, dstBounds, null, null);
+                    } else {
+                        drawAnd(bi, srcBounds, dstBounds);
+                    }
+                } else if (rop == HwmfTernaryRasterOp.SRCPAINT) {
+                    // black leaves what it is drawn on as it was (d OR 0 = d); over black the rest is itself (over
+                    // white, GDI leaves white).  A bitmap that could not be read is not drawn: its placeholder
+                    // lay hidden under the white of the SRCAND that follows a SRCPAINT.
+                    BufferedImage bi = img.getImage();
+                    if (!isPlaceholder(bi)) {
+                        drawBitmap(bi == null ? img : new BufferedImageRenderer(withoutBlack(bi)), srcBounds, dstBounds, null, null);
+                    }
+                    // what it may have painted (white, for the picture a SRCAND brings next): its whole place,
+                    // unless it is black all over and paints nothing (one that could not be read is taken to paint)
+                    if (bi == null || isPlaceholder(bi) || !allBlack(bi)) {
+                        painted(normalizeRect(dstBounds));
+                    }
                 } else {
-                    Color ground = (rop == HwmfTernaryRasterOp.SRCAND) ? Color.WHITE
-                        : (prop.getBkMode() == HwmfBkMode.OPAQUE) ? prop.getBackgroundColor().getColor() : null;
+                    Color ground = (prop.getBkMode() == HwmfBkMode.OPAQUE) ? prop.getBackgroundColor().getColor() : null;
                     drawBitmap(img, srcBounds, dstBounds, null, ground);
+                    painted(normalizeRect(dstBounds));
                 }
                 break;
         }
@@ -916,6 +980,245 @@ public class HwmfGraphics implements HwmfCharsetAware {
      * is not drawn, but for any of it outside the bitmap.  Anything else drawn in between is drawn as it comes.
      */
 
+    /*
+     * docx4j: the other masked-bitmap idiom.  SRCAND a mask (black where the picture is to show: d AND 0 = black
+     * there, d elsewhere), then SRCPAINT the picture to the same place (black where it is not to show: 0 OR p = the
+     * picture, d OR 0 = d).  The pair is drawn once, at the SRCPAINT, as the picture with its mask's white made
+     * transparent; the black the mask would leave is not drawn.  The mask is kept until then; anything drawn first
+     * (which the idiom does not do) draws the mask as a SRCAND on its own, and then the picture is one on its own.
+     */
+
+    /** The SRCAND records that are a mask, and each one's SRCPAINT; or null where there are none */
+    private Map<Object,Object> maskPairs;
+    /** A mask played, whose picture is to come */
+    private HeldMask heldMask;
+
+    private static final class HeldMask {
+        final Object record;
+        /** the mask in its own black and white */
+        final BufferedImage image;
+        /** the mask as it is drawn on its own */
+        final BufferedImage drawn;
+        final Rectangle2D src, dst;
+        final AffineTransform transform;
+        final Shape clip;
+
+        HeldMask(Object record, BufferedImage image, BufferedImage drawn, Rectangle2D src, Rectangle2D dst, AffineTransform transform, Shape clip) {
+            this.record = record;
+            this.image = image;
+            this.drawn = drawn;
+            this.src = (Rectangle2D)src.clone();
+            this.dst = (Rectangle2D)dst.clone();
+            this.transform = transform;
+            this.clip = clip;
+        }
+    }
+
+    /** docx4j: a mask kept for its picture is drawn after all (as a SRCAND on its own), where something else is drawn first */
+    protected void flushHeldMask() {
+        if (heldMask != null) {
+            HeldMask m = heldMask;
+            heldMask = null;
+            drawHeldMask(m);
+        }
+    }
+
+    private void drawHeldMask(HeldMask m) {
+        AffineTransform at = graphicsCtx.getTransform();
+        Shape clip = graphicsCtx.getClip();
+        graphicsCtx.setTransform(m.transform);
+        graphicsCtx.setClip(m.clip);
+        drawAnd(m.drawn, m.src, m.dst);
+        graphicsCtx.setTransform(at);
+        graphicsCtx.setClip(clip);
+    }
+
+    private boolean isPlaceholder(BufferedImage image) {
+        HwmfBitmapDib dib = currentBitmap();
+        return dib != null && dib.isPlaceholder(image);
+    }
+
+    /** The bitmap record's own bitmap, where the record being played is one */
+    private HwmfBitmapDib currentBitmap() {
+        if (currentRecord instanceof HwmfFill.WmfStretchDib) {
+            return ((HwmfFill.WmfStretchDib)currentRecord).getBitmap();
+        } else if (currentRecord instanceof HwmfFill.WmfDibStretchBlt) {
+            return ((HwmfFill.WmfDibStretchBlt)currentRecord).getTarget();
+        }
+        return null;
+    }
+
+    /**
+     * docx4j: a mask's own black and white.  A 1-bit bitmap comes to drawImage in the pen's colour and the
+     * background's (black and black, until the metafile sets them): as a mask it is read in the DIB's own two
+     * colours.  (Drawn on its own it is still drawn as it comes.)
+     */
+    private BufferedImage ownImage(ImageRenderer img) {
+        HwmfBitmapDib dib = currentBitmap();
+        if (dib != null && dib.isMonochrome() && dib.hasBMPData()) {
+            BufferedImage bi = dib.getImage();
+            if (bi != null) return bi;
+        }
+        return img.getImage();
+    }
+
+    /**
+     * docx4j: the image of a META_DIBBITBLT or META_DIBSTRETCHBLT record's bitmap.  A 1-bit bitmap whose colour table
+     * is black then white is drawn in the device context's colours, its 0 bits the text colour and its 1 bits the
+     * background colour (white until it is set, as a device context's is; POI's properties begin black), both opaque;
+     * any other in its own colours.  So Word draws them (round cr089-av1, D1 to E5).
+     * @since 17.3.8
+     */
+    public BufferedImage monochromeImage(HwmfBitmapDib dib) {
+        if (!dib.isBlackThenWhite()) {
+            return dib.getImage();
+        }
+        HwmfDrawProperties prop = getProperties();
+        Color background = prop.isBackgroundColorSet() ? prop.getBackgroundColor().getColor() : Color.WHITE;
+        return dib.getImage(prop.getTextColor().getColor(), background);
+    }
+
+    private static boolean isBlackAndWhite(BufferedImage img) {
+        final int w = img.getWidth(), h = img.getHeight();
+        int[] row = new int[w];
+        for (int y = 0; y < h; y++) {
+            img.getRGB(0, y, w, 1, row, 0, w);
+            for (int x = 0; x < w; x++) {
+                if (!isWhite(row[x]) && (row[x] & 0xFFFFFF) != 0) return false;
+            }
+        }
+        return true;
+    }
+
+    /*
+     * docx4j: SRCAND onto nothing.  Word plays a metafile's raster operations onto a surface of its own that begins
+     * nearly black, (13,11,12), and leaves see-through whatever is still that colour at the end (rounds cr089-av1, L1
+     * to L9).  OR and XOR against it give the bitmap itself, its black see-through, which is how SRCPAINT and
+     * SRCINVERT are drawn here anyway.  AND against it gives (13 AND r, 11 AND g, 12 AND b): a coloured bitmap ANDed
+     * onto nothing comes out nearly black wherever it is not white, and so it is drawn here, where nothing has been
+     * painted beneath it.  What has been painted is kept as the bounding rectangles (in device space) of everything
+     * drawn opaque: fills, strokes, text, bitmaps, pattern blts; a SRCPAINT's whole place too, since it may have
+     * painted white for the picture a SRCAND brings next.  Over those a SRCAND's bitmap is drawn in its own colours
+     * (exact over white).  Only a picture that has a SRCAND bitmap keeps them.
+     */
+
+    /** Word's surface before anything is drawn on it */
+    private static final int KEY_R = 13, KEY_G = 11, KEY_B = 12;
+    /** More painted rectangles than this are merged into the one that bounds them all */
+    private static final int PAINTED_RECTANGLES = 64;
+
+    /** Whether the picture has a SRCAND bitmap, so that what is painted matters; false where its records were not looked at */
+    private boolean trackPainted;
+    private final List<Rectangle2D> paintedRectangles = new ArrayList<>();
+
+    /** docx4j: something opaque has been drawn in the shape (in the graphics context's user space) */
+    protected void painted(Shape shape) {
+        if (!trackPainted || shape == null) return;
+        Rectangle2D r = graphicsCtx.getTransform().createTransformedShape(shape).getBounds2D();
+        if (r.isEmpty()) return;
+        for (int i = paintedRectangles.size() - 1; i >= 0; i--) {
+            Rectangle2D p = paintedRectangles.get(i);
+            if (p.contains(r)) return;
+            if (r.contains(p)) paintedRectangles.remove(i);
+        }
+        paintedRectangles.add(r);
+        if (paintedRectangles.size() > PAINTED_RECTANGLES) {
+            Rectangle2D all = paintedRectangles.get(0);
+            for (Rectangle2D p : paintedRectangles) all = all.createUnion(p);
+            paintedRectangles.clear();
+            paintedRectangles.add(all);
+        }
+    }
+
+    /** docx4j: a SRCAND bitmap: its white left alone, the rest in its colours over what has been painted and nearly black over nothing */
+    private void drawAnd(BufferedImage bi, Rectangle2D srcBounds, Rectangle2D dstBounds) {
+        Shape over = null;
+        boolean nothingBeneath = false;
+        if (trackPainted) {
+            Rectangle2D dst = deviceBounds(dstBounds);
+            double inset = Math.min(0.01, Math.min(dst.getWidth(), dst.getHeight()) / 4);
+            Rectangle2D inner = new Rectangle2D.Double(dst.getX() + inset, dst.getY() + inset, dst.getWidth() - 2*inset, dst.getHeight() - 2*inset);
+            boolean covered = false;
+            List<Rectangle2D> under = null;
+            for (Rectangle2D p : paintedRectangles) {
+                if (p.contains(inner)) {
+                    covered = true;
+                    break;
+                }
+                if (p.intersects(inner)) {
+                    if (under == null) under = new ArrayList<>();
+                    under.add(p);
+                }
+            }
+            if (!covered) {
+                nothingBeneath = true;
+                if (under != null) {
+                    Area painted = new Area();
+                    for (Rectangle2D p : under) painted.add(new Area(p));
+                    Area bare = new Area(inner);
+                    bare.subtract(painted);
+                    if (bare.isEmpty()) {
+                        nothingBeneath = false;
+                    } else {
+                        try {
+                            over = graphicsCtx.getTransform().createInverse().createTransformedShape(painted);
+                        } catch (NoninvertibleTransformException e) {
+                            over = null;
+                        }
+                    }
+                }
+            }
+        }
+        if (nothingBeneath) {
+            drawBitmap(new BufferedImageRenderer(andedOntoNothing(bi)), srcBounds, dstBounds, null, null);
+            if (over == null) return;
+        }
+        drawBitmap(new BufferedImageRenderer(withoutWhite(bi)), srcBounds, dstBounds, over, null);
+    }
+
+    /** docx4j: the image as SRCAND leaves it on Word's bare surface: each colour ANDed with the surface's, what is left the surface's colour (white, say) see-through */
+    static BufferedImage andedOntoNothing(BufferedImage img) {
+        final int w = img.getWidth(), h = img.getHeight();
+        final int key = (KEY_R << 16) | (KEY_G << 8) | KEY_B;
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        int[] row = new int[w];
+        for (int y = 0; y < h; y++) {
+            img.getRGB(0, y, w, 1, row, 0, w);
+            for (int x = 0; x < w; x++) {
+                int anded = row[x] & key;
+                row[x] = ((row[x] >>> 24) == 0 || anded == key) ? 0 : (0xFF000000 | anded);
+            }
+            out.setRGB(0, y, w, 1, row, 0, w);
+        }
+        return out;
+    }
+
+    /** docx4j: the image with its white pixels transparent (the image itself where it has none) */
+    static BufferedImage withoutWhite(BufferedImage img) {
+        final int w = img.getWidth(), h = img.getHeight();
+        BufferedImage out = null;
+        int[] row = new int[w];
+        for (int y = 0; y < h; y++) {
+            img.getRGB(0, y, w, 1, row, 0, w);
+            boolean changed = false;
+            for (int x = 0; x < w; x++) {
+                if ((row[x] >>> 24) != 0 && (row[x] & 0xFFFFFF) == 0xFFFFFF) {
+                    row[x] = 0;
+                    changed = true;
+                }
+            }
+            if (changed && out == null) {
+                out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+                for (int yy = 0; yy < y; yy++) {
+                    int[] above = img.getRGB(0, yy, w, 1, null, 0, w);
+                    out.setRGB(0, yy, w, 1, above, 0, w);
+                }
+            }
+            if (out != null) out.setRGB(0, y, w, 1, row, 0, w);
+        }
+        return out == null ? img : out;
+    }
+
     /** In invertPairs: the record is the first SRCINVERT of a pair (the second's value is the first record) */
     private static final Object PAIR_FIRST = new Object();
 
@@ -972,26 +1275,45 @@ public class HwmfGraphics implements HwmfCharsetAware {
     public void pairInvertedBitmaps(Iterable<?> records) {
         Map<Object,Object> pairs = null;
         List<Object[]> open = null;
+        Map<Object,Object> masks = null;
+        Object lastAnd = null;
+        Rectangle2D lastAndDst = null;
         for (Object r : records) {
             HwmfBitmapDib bitmap;
             Rectangle2D src, dst;
+            HwmfTernaryRasterOp op;
             if (r instanceof HwmfFill.WmfStretchDib) {
                 HwmfFill.WmfStretchDib sd = (HwmfFill.WmfStretchDib)r;
-                if (sd.getRasterOperation() != HwmfTernaryRasterOp.SRCINVERT) continue;
+                op = sd.getRasterOperation();
                 bitmap = sd.getBitmap();
-                if (bitmap == null || !bitmap.isValid() || !bitmap.hasBMPData()) continue;
+                if (bitmap != null && !bitmap.isValid()) bitmap = null;
                 src = sd.getSrcBounds();
                 dst = sd.getDstBounds();
             } else if (r instanceof HwmfFill.WmfDibStretchBlt) {
                 HwmfFill.WmfDibStretchBlt sb = (HwmfFill.WmfDibStretchBlt)r;
-                if (sb.getRasterOperation() != HwmfTernaryRasterOp.SRCINVERT) continue;
+                op = sb.getRasterOperation();
                 bitmap = sb.getTarget();
-                if (bitmap == null || !bitmap.hasBMPData()) continue;
                 src = sb.getSrcBounds();
                 dst = sb.getDstBounds();
             } else {
                 continue;
             }
+            if (bitmap != null && !bitmap.hasBMPData()) bitmap = null;
+
+            // a SRCAND and the SRCPAINT that is the next bitmap record, to the same place: a mask and its picture
+            if (op == HwmfTernaryRasterOp.SRCPAINT && bitmap != null && lastAnd != null && samePlace(lastAndDst, dst)) {
+                if (masks == null) masks = new IdentityHashMap<>();
+                masks.put(lastAnd, r);
+            }
+            if (op == HwmfTernaryRasterOp.SRCAND && bitmap != null) {
+                trackPainted = true;
+                lastAnd = r;
+                lastAndDst = dst;
+            } else {
+                lastAnd = null;
+            }
+
+            if (op != HwmfTernaryRasterOp.SRCINVERT || bitmap == null) continue;
             if (open == null) open = new ArrayList<>();
             Object first = null;
             for (int i = 0; i < open.size(); i++) {
@@ -1011,6 +1333,15 @@ public class HwmfGraphics implements HwmfCharsetAware {
             }
         }
         invertPairs = pairs;
+        maskPairs = masks;
+    }
+
+    /** The same rectangle, to within a unit or a hundredth of its size (a driver's rounding), and the same way round */
+    private static boolean samePlace(Rectangle2D a, Rectangle2D b) {
+        if (a == null || b == null || a.getWidth() * b.getWidth() <= 0 || a.getHeight() * b.getHeight() <= 0) return false;
+        double tol = Math.max(1, 0.01 * Math.max(Math.abs(a.getWidth()), Math.abs(a.getHeight())));
+        return Math.abs(a.getX() - b.getX()) <= tol && Math.abs(a.getY() - b.getY()) <= tol
+            && Math.abs(a.getWidth() - b.getWidth()) <= tol && Math.abs(a.getHeight() - b.getHeight()) <= tol;
     }
 
     /**
@@ -1027,6 +1358,7 @@ public class HwmfGraphics implements HwmfCharsetAware {
      * @since 17.3.8
      */
     public void flushInvertedBitmaps() {
+        flushHeldMask();
         if (pendingInverts.isEmpty()) return;
         AffineTransform at = graphicsCtx.getTransform();
         graphicsCtx.setTransform(new AffineTransform());
@@ -1149,13 +1481,7 @@ public class HwmfGraphics implements HwmfCharsetAware {
                     if (p.mask == null && sameBounds(p.dst, dev)) {
                         // the mask's own black and white: the image handed over has a 1-bit bitmap in the pen's
                         // and the background's colours (black and black, until the metafile sets them)
-                        HwmfBitmapDib dib = null;
-                        if (currentRecord instanceof HwmfFill.WmfStretchDib) {
-                            dib = ((HwmfFill.WmfStretchDib)currentRecord).getBitmap();
-                        } else if (currentRecord instanceof HwmfFill.WmfDibStretchBlt) {
-                            dib = ((HwmfFill.WmfDibStretchBlt)currentRecord).getTarget();
-                        }
-                        BufferedImage bi = (dib != null && dib.hasBMPData()) ? dib.getImage() : img.getImage();
+                        BufferedImage bi = ownImage(img);
                         if (bi == null) return false;
                         p.mask = bi;
                         p.maskSrc = (Rectangle2D)srcBounds.clone();
@@ -1248,6 +1574,18 @@ public class HwmfGraphics implements HwmfCharsetAware {
             out.setRGB(0, y, w, 1, row, 0, w);
         }
         return out;
+    }
+
+    private static boolean allBlack(BufferedImage img) {
+        final int w = img.getWidth(), h = img.getHeight();
+        int[] row = new int[w];
+        for (int y = 0; y < h; y++) {
+            img.getRGB(0, y, w, 1, row, 0, w);
+            for (int x = 0; x < w; x++) {
+                if ((row[x] >>> 24) != 0 && (row[x] & 0xFFFFFF) != 0) return false;
+            }
+        }
+        return true;
     }
 
     private static boolean allWhite(BufferedImage img) {

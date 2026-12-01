@@ -19,6 +19,7 @@
  */
 package org.docx4j.metafiles;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Color;
@@ -40,8 +41,9 @@ import org.junit.Test;
  * with AlphaComposite.SRC, composites that need what lies beneath: written to SVG as filters on the background, which
  * FOP rasterises bitmap upon bitmap (148 of them in that document, no PDF in 300 s).  Now the pair is drawn once,
  * clipped or masked, and nothing is drawn with a composite other than SRC_OVER (the SVG is checked in
- * docx4j-export-fo-tests, PdfNotLostTest.avAMetafilesInvertedBitmaps).  A SRCAND bitmap is drawn over white, which
- * is what its filter drew.
+ * docx4j-export-fo-tests, PdfNotLostTest.avAMetafilesInvertedBitmaps).  And SRCAND and SRCPAINT: a SRCAND mask and
+ * its SRCPAINT picture are drawn as the picture, masked; on its own a SRCAND is drawn without its white and a SRCPAINT
+ * without its black; and a SRCAND onto nothing nearly black, as Word draws it.
  *
  * <p>Each WMF here is built in the test, 1,000 by 1,000 units, drawn at 100 by 100 pixels over a pale blue ground,
  * so that what a raster operation leaves alone can be told from what it paints.  The bitmap is 8 by 8, its left
@@ -49,8 +51,9 @@ import org.junit.Test;
  */
 public class WmfInvertedBitmapTest {
 
-	private static final int SRCINVERT = 0x00660046, SRCAND = 0x008800C6, SRCCOPY = 0x00CC0020;
-	private static final int GROUND = 0xC0E0FF, RED = 0xFF0000, GREEN = 0x00FF00, BLACK = 0x000000;
+	private static final int SRCINVERT = 0x00660046, SRCAND = 0x008800C6, SRCCOPY = 0x00CC0020, SRCPAINT = 0x00EE0086;
+	private static final int GROUND = 0xC0E0FF, RED = 0xFF0000, GREEN = 0x00FF00, BLACK = 0x000000, BLUE = 0x0000FF,
+			YELLOW = 0xFFFF00;
 
 	/** XOR the bitmap, a black rectangle (reaching left of the bitmap), XOR again: the bitmap in the rectangle, the
 	 *  rectangle black outside the bitmap, the rest as it was */
@@ -108,7 +111,7 @@ public class WmfInvertedBitmapTest {
 	}
 
 	/** An icon: AND its mask (black where the icon is), then XOR the icon (black where it is not).  The icon's black is
-	 *  not drawn (it was, in the SVG: a black box round every icon). */
+	 *  not drawn (it was, in the SVG: a black box round every icon), nor the mask's white. */
 	@Test
 	public void anInvertOnItsOwnLeavesItsBlackAlone() throws Exception {
 		Wmf w = new Wmf();
@@ -116,9 +119,7 @@ public class WmfInvertedBitmapTest {
 		w.stretchDib(SRCINVERT, bitmap(RED, BLACK), 200, 200, 600, 600);
 		Drawn d = render(w);
 		assertColour("the icon", RED, d, 35, 50);
-		assertColour("beside the icon, where its bitmap is black: the mask's white (a SRCAND bitmap is drawn over white)", 0xFFFFFF,
-				d, 65, 50);
-
+		assertColour("beside the icon, where its bitmap is black and its mask white: as it was", GROUND, d, 65, 50);
 
 		// and with no mask at all
 		w = new Wmf();
@@ -145,7 +146,207 @@ public class WmfInvertedBitmapTest {
 		assertColour("the strip: as it was", GROUND, d, 50, 65);
 	}
 
-	/** A bitmap drawn as SRCCOPY and one as SRCAND are drawn as they were */
+	/** A top-down bitmap (its height negative, its first row the top one) is drawn, and the right way up: POI's copy
+	 *  gave no BMP data for one, so that it was a placeholder of one transparent pixel (36 plain pictures missing in
+	 *  a sample of the catalogue).  6 by 4 pixels, so that a row of 24 bits a pixel is padded (18 bytes to 20); its
+	 *  quarters red and green above, blue and yellow below.  The bottom-up twin gives the same pixels. */
+	@Test
+	public void aTopDownBitmapIsDrawnTheRightWayUp() throws Exception {
+		for (int bits : new int[] {24, 8}) {
+			Wmf w = new Wmf();
+			w.stretchDib(SRCCOPY, quarters(bits, true), 6, 4, 200, 200, 600, 600);
+			Drawn topDown = render(w);
+			assertColour(bits + " bits, top left", RED, topDown, 30, 30);
+			assertColour(bits + " bits, top right", GREEN, topDown, 70, 30);
+			assertColour(bits + " bits, bottom left", BLUE, topDown, 30, 70);
+			assertColour(bits + " bits, bottom right", YELLOW, topDown, 70, 70);
+			assertColour(bits + " bits, outside", GROUND, topDown, 10, 10);
+
+			w = new Wmf();
+			w.stretchDib(SRCCOPY, quarters(bits, false), 6, 4, 200, 200, 600, 600);
+			assertSamePixels(bits + " bits", render(w), topDown);
+		}
+	}
+
+	/** A top-down bitmap between its two inverts, as the PostScript driver's metafiles have it (64 of the catalogue's
+	 *  253 WMFs with SRCINVERT): the bitmap in the black rectangle, the right way up */
+	@Test
+	public void aTopDownBitmapShowsWhereBlackWasDrawnBetweenItsTwoInverts() throws Exception {
+		Drawn[] drawn = new Drawn[2];
+		for (int i = 0; i < 2; i++) {
+			Wmf w = new Wmf();
+			w.stretchDib(SRCINVERT, quarters(24, i == 0), 6, 4, 200, 200, 600, 600);
+			w.blackRectangle(200, 200, 450, 800);
+			w.stretchDib(SRCINVERT, quarters(24, i == 0), 6, 4, 200, 200, 600, 600);
+			drawn[i] = render(w);
+		}
+		assertColour("in the rectangle, above", RED, drawn[0], 30, 30);
+		assertColour("in the rectangle, below", BLUE, drawn[0], 30, 70);
+		assertColour("in the bitmap, right of the rectangle: as it was", GROUND, drawn[0], 70, 30);
+		assertColour("in the bitmap, right of the rectangle: as it was", GROUND, drawn[0], 70, 70);
+		assertSamePixels("the pair", drawn[1], drawn[0]);
+	}
+
+	/** The other masked-bitmap idiom: AND a mask (black where the picture is to show), then OR the picture (black where
+	 *  it is not).  One picture, where its mask is black; the rest as it was.  POI's copy drew the picture whole, its
+	 *  black too: black corners round every control drawn so. */
+	@Test
+	public void aPictureShowsThroughItsMask() throws Exception {
+		Wmf w = new Wmf();
+		w.stretchDib(SRCAND, mask(), 200, 200, 600, 600);
+		w.stretchDib(SRCPAINT, bitmap(RED, BLACK), 200, 200, 600, 600);
+		Drawn d = render(w);
+		assertColour("the mask's black half: the picture", RED, d, 35, 50);
+		assertColour("the mask's white half, the picture black: as it was", GROUND, d, 65, 50);
+		assertColour("outside", GROUND, d, 10, 50);
+
+		// the picture's own black shows where the mask is black (0 OR 0)
+		w = new Wmf();
+		w.stretchDib(SRCAND, mask(), 200, 200, 600, 600);
+		w.stretchDib(SRCPAINT, bitmap(BLACK, BLACK), 200, 200, 600, 600);
+		d = render(w);
+		assertColour("the mask's black half, the picture black: black", BLACK, d, 35, 50);
+		assertColour("the mask's white half: as it was", GROUND, d, 65, 50);
+
+		// in a metafile that never sets its background colour, the mask still read in its own black and white
+		w = new Wmf(false);
+		w.stretchDib(SRCAND, mask(), 200, 200, 600, 600);
+		w.stretchDib(SRCPAINT, bitmap(RED, BLACK), 200, 200, 600, 600);
+		d = render(w);
+		assertColour("the mask's black half: the picture", RED, d, 35, 50);
+		assertColour("the mask's white half: as it was", GROUND, d, 65, 50);
+	}
+
+	/** The pair with a top-down mask (its upper half black) and a top-down picture, and their bottom-up twins: the
+	 *  picture's upper half, red and green */
+	@Test
+	public void aPictureShowsThroughATopDownMask() throws Exception {
+		Drawn[] drawn = new Drawn[2];
+		for (int i = 0; i < 2; i++) {
+			Wmf w = new Wmf();
+			w.stretchDib(SRCAND, maskOfUpperHalf(i == 0), 200, 200, 600, 600);
+			w.stretchDib(SRCPAINT, quarters(24, i == 0), 6, 4, 200, 200, 600, 600);
+			drawn[i] = render(w);
+		}
+		assertColour("above, left", RED, drawn[0], 30, 30);
+		assertColour("above, right", GREEN, drawn[0], 70, 30);
+		assertColour("below, where the mask is white: as it was", GROUND, drawn[0], 30, 70);
+		assertColour("below, where the mask is white: as it was", GROUND, drawn[0], 70, 70);
+		assertSamePixels("the pair", drawn[1], drawn[0]);
+	}
+
+	/** Something drawn between a mask and its picture: the mask is drawn then (its black), and the picture after as a
+	 *  SRCPAINT on its own; to the eye the same */
+	@Test
+	public void aMaskAndItsPictureWithDrawingBetween() throws Exception {
+		Wmf w = new Wmf();
+		w.stretchDib(SRCAND, mask(), 200, 200, 600, 600);
+		w.blackRectangle(50, 50, 150, 150);
+		w.stretchDib(SRCPAINT, bitmap(RED, BLACK), 200, 200, 600, 600);
+		Drawn d = render(w);
+		assertColour("the rectangle", BLACK, d, 10, 10);
+		assertColour("the mask's black half: the picture", RED, d, 35, 50);
+		assertColour("the mask's white half: as it was", GROUND, d, 65, 50);
+	}
+
+	/** A SRCAND onto nothing, as Word draws it (round cr089-av1, L7): its white leaves what is there, and the rest is
+	 *  ANDed with the near-black, (13,11,12), that Word's surface begins as: red is (13,0,0), blue (0,0,12).  A 1-bit
+	 *  bitmap's black is black either way. */
+	@Test
+	public void anAndOntoNothingIsNearlyBlack() throws Exception {
+		Wmf w = new Wmf();
+		w.stretchDib(SRCAND, bitmap(0xFFFFFF, RED), 200, 200, 600, 600);
+		Drawn d = render(w);
+		assertColour("the bitmap's white: as it was", GROUND, d, 35, 50);
+		assertColour("the bitmap's red, ANDed with the surface", 0x0D0000, d, 65, 50);
+
+		w = new Wmf();
+		w.stretchDib(SRCAND, quarters(24, false), 6, 4, 200, 200, 600, 600);
+		d = render(w);
+		assertColour("red", 0x0D0000, d, 30, 30);
+		assertColour("green (0,255,0)", 0x000B00, d, 70, 30);
+		assertColour("blue", 0x00000C, d, 30, 70);
+		assertColour("yellow", 0x0D0B00, d, 70, 70);
+
+		// a 1-bit DIB in its own two colours, whatever the pen's and the background's are (here POI's first: black, black)
+		w = new Wmf(false);
+		w.stretchDib(SRCAND, mask(), 200, 200, 600, 600);
+		d = render(w);
+		assertColour("a 1-bit bitmap's black", BLACK, d, 35, 50);
+		assertColour("a 1-bit bitmap's white: as it was", GROUND, d, 65, 50);
+	}
+
+	/** A SRCAND over what has been painted keeps its colours (exact over white): here over a white rectangle, and
+	 *  over one that reaches only its left half (the right half then as onto nothing) */
+	@Test
+	public void anAndOverSomethingPaintedKeepsItsColours() throws Exception {
+		Wmf w = new Wmf();
+		w.whiteRectangle(150, 150, 850, 850);
+		w.stretchDib(SRCAND, bitmap(RED, GREEN), 200, 200, 600, 600);
+		Drawn d = render(w);
+		assertColour("the bitmap", RED, d, 35, 50);
+		assertColour("the bitmap", GREEN, d, 65, 50);
+		assertColour("the rectangle beside it", 0xFFFFFF, d, 17, 50);
+
+		w = new Wmf();
+		w.whiteRectangle(150, 150, 500, 850);
+		w.stretchDib(SRCAND, bitmap(RED, GREEN), 200, 200, 600, 600);
+		d = render(w);
+		assertColour("over the rectangle: the bitmap", RED, d, 35, 50);
+		assertColour("beyond it: green ANDed with the surface", 0x000B00, d, 65, 50);
+	}
+
+	/** The sequence Word was asked about (round cr089-av1, L1; a catalogue logo's): SRCAND a mask, SRCPAINT the same
+	 *  bits with an all-black table (which paints nothing), SRCAND the picture.  Word: black where the mask is, and
+	 *  the picture nearly black where it is not white, nothing having been painted for it. */
+	@Test
+	public void aMaskAnAllBlackPaintAndThePicture() throws Exception {
+		Wmf w = new Wmf();
+		w.stretchDib(SRCAND, mask(), 200, 200, 600, 600);
+		w.stretchDib(SRCPAINT, maskInColours(BLACK, BLACK), 200, 200, 600, 600);
+		w.stretchDib(SRCAND, bitmap(0xFFFFFF, RED), 200, 200, 600, 600);
+		Drawn d = render(w);
+		assertColour("the mask's black, the picture white: black", BLACK, d, 35, 50);
+		assertColour("the mask's white, the picture red: red ANDed with the surface", 0x0D0000, d, 65, 50);
+		assertColour("outside", GROUND, d, 10, 50);
+	}
+
+	/** A SRCPAINT on its own: its black leaves what is there (d OR 0), the rest is drawn (exact over black; over
+	 *  white GDI leaves white) */
+	@Test
+	public void aPaintOnItsOwnLeavesItsBlackAlone() throws Exception {
+		Wmf w = new Wmf();
+		w.stretchDib(SRCPAINT, bitmap(RED, BLACK), 200, 200, 600, 600);
+		Drawn d = render(w);
+		assertColour("the bitmap", RED, d, 35, 50);
+		assertColour("the bitmap's black: as it was", GROUND, d, 65, 50);
+	}
+
+	/** The commonest use of the two (four in five of the catalogue's SRCPAINTs): SRCPAINT a 1-bit bitmap, white where
+	 *  the picture is to go, then SRCAND the picture, white elsewhere.  The picture, on the white made for it;
+	 *  nothing black.  (When SRCAND was first drawn with no white under it, the SRCPAINT's black, which POI's copy
+	 *  drew, showed: pages of black.) */
+	@Test
+	public void whiteMadeForAPictureThenThePicture() throws Exception {
+		Wmf w = new Wmf();
+		w.stretchDib(SRCPAINT, mask(), 200, 200, 600, 600); // its left half black, its right half white
+		w.stretchDib(SRCAND, bitmap(0xFFFFFF, RED), 200, 200, 600, 600);
+		Drawn d = render(w);
+		assertColour("where the first is black and the picture white: as it was", GROUND, d, 35, 50);
+		assertColour("the picture", RED, d, 65, 50);
+
+		// the white the first makes is painted: a 1-bit DIB's own white (POI hands it over transparent), and a 24-bit one's
+		for (int i = 0; i < 2; i++) {
+			w = new Wmf(false);
+			w.stretchDib(SRCPAINT, i == 0 ? mask() : bitmap(BLACK, 0xFFFFFF), 200, 200, 600, 600);
+			w.stretchDib(SRCAND, bitmap(0xFFFFFF, 0xFFFFFF), 200, 200, 600, 600);
+			d = render(w);
+			assertColour("where the first is black: as it was", GROUND, d, 35, 50);
+			assertColour("where the first is white, the picture white too: white", 0xFFFFFF, d, 65, 50);
+		}
+	}
+
+	/** A bitmap drawn as SRCCOPY is drawn as it was; one drawn as SRCAND onto nothing as Word draws it */
 	@Test
 	public void copyAndAndAreDrawnOver() throws Exception {
 		Wmf w = new Wmf();
@@ -153,7 +354,7 @@ public class WmfInvertedBitmapTest {
 		w.stretchDib(SRCAND, bitmap(GREEN, RED), 200, 500, 600, 300);
 		Drawn d = render(w);
 		assertColour("SRCCOPY", RED, d, 35, 35);
-		assertColour("SRCAND", GREEN, d, 35, 65);
+		assertColour("SRCAND, onto nothing: green ANDed with Word's near-black surface", 0x000B00, d, 35, 65);
 	}
 
 	// ------------------------------------------------------------------ drawing
@@ -164,6 +365,15 @@ public class WmfInvertedBitmapTest {
 				db = Math.abs((rgb & 255) - (expected & 255));
 		assertTrue(what + " at " + x + "," + y + ": expected " + Integer.toHexString(expected) + ", was " + Integer.toHexString(rgb),
 				dr <= 24 && dg <= 24 && db <= 24);
+	}
+
+	private static void assertSamePixels(String what, Drawn bottomUp, Drawn topDown) {
+		for (int y = 0; y < 100; y++) {
+			for (int x = 0; x < 100; x++) {
+				assertEquals(what + ": the top-down bitmap's pixel and its bottom-up twin's at " + x + "," + y,
+						Integer.toHexString(bottomUp.image.getRGB(x, y)), Integer.toHexString(topDown.image.getRGB(x, y)));
+			}
+		}
 	}
 
 	private static final class Drawn {
@@ -201,12 +411,52 @@ public class WmfInvertedBitmapTest {
 		return b.array();
 	}
 
+	/** 6 by 4, at 24 bits a pixel or 8 (a palette of four): red and green above, blue and yellow below; top-down
+	 *  (height -4, the top row first) or bottom-up (height 4, the bottom row first).  A row is padded to 4 bytes. */
+	static byte[] quarters(int bits, boolean topDown) {
+		int[] colours = {RED, GREEN, BLUE, YELLOW};
+		int palette = bits == 8 ? 4 : 0, stride = bits == 8 ? 8 : 20;
+		ByteBuffer b = ByteBuffer.allocate(40 + 4 * palette + 4 * stride).order(ByteOrder.LITTLE_ENDIAN);
+		b.putInt(40).putInt(6).putInt(topDown ? -4 : 4).putShort((short) 1).putShort((short) bits).putInt(0).putInt(4 * stride).putInt(0)
+				.putInt(0).putInt(palette).putInt(0);
+		for (int i = 0; i < palette; i++) b.putInt(colours[i]);
+		for (int row = 0; row < 4; row++) {
+			int y = topDown ? row : 3 - row;
+			int start = b.position();
+			for (int x = 0; x < 6; x++) {
+				int c = (y < 2 ? 0 : 2) + (x < 3 ? 0 : 1);
+				if (bits == 8) b.put((byte) c);
+				else b.put((byte) colours[c]).put((byte) (colours[c] >> 8)).put((byte) (colours[c] >> 16));
+			}
+			b.position(start + stride);
+		}
+		return b.array();
+	}
+
+	/** 8 by 8, 1 bit a pixel, black and white: the upper half black; top-down or bottom-up */
+	static byte[] maskOfUpperHalf(boolean topDown) {
+		ByteBuffer b = ByteBuffer.allocate(40 + 8 + 8 * 4).order(ByteOrder.LITTLE_ENDIAN);
+		b.putInt(40).putInt(8).putInt(topDown ? -8 : 8).putShort((short) 1).putShort((short) 1).putInt(0).putInt(8 * 4).putInt(0).putInt(0)
+				.putInt(2).putInt(0);
+		b.putInt(0x00000000).putInt(0x00FFFFFF);
+		for (int row = 0; row < 8; row++) {
+			int y = topDown ? row : 7 - row;
+			b.putInt(y < 4 ? 0x00000000 : 0x000000FF);
+		}
+		return b.array();
+	}
+
 	/** 8 by 8, 1 bit a pixel, black and white: the left half black */
 	static byte[] mask() {
+		return maskInColours(BLACK, 0xFFFFFF);
+	}
+
+	/** 8 by 8, 1 bit a pixel: the left half its 0 bits, in the first colour, the right half its 1 bits, in the second */
+	static byte[] maskInColours(int zeroBits, int oneBits) {
 		ByteBuffer b = ByteBuffer.allocate(40 + 8 + 8 * 4).order(ByteOrder.LITTLE_ENDIAN);
 		b.putInt(40).putInt(8).putInt(8).putShort((short) 1).putShort((short) 1).putInt(0).putInt(8 * 4).putInt(0).putInt(0)
 				.putInt(2).putInt(0);
-		b.putInt(0x00000000).putInt(0x00FFFFFF);
+		b.putInt(zeroBits).putInt(oneBits);
 		for (int y = 0; y < 8; y++) b.putInt(0x0000000F); // the first byte 0000 1111: four black, four white
 		return b.array();
 	}
@@ -236,11 +486,26 @@ public class WmfInvertedBitmapTest {
 			record(0x0324, 4, x0, y0, x1, y0, x1, y1, x0, y1); // META_POLYGON
 		}
 
+		private int objects = 2;
+
+		/** a rectangle filled white: a white brush made and selected, the polygon, the black brush selected again */
+		void whiteRectangle(int x0, int y0, int x1, int y1) {
+			record(0x02FC, 0, 0xFFFF, 0x00FF, 0); // META_CREATEBRUSHINDIRECT: BS_SOLID, white
+			record(0x012D, objects++); // META_SELECTOBJECT it
+			record(0x0324, 4, x0, y0, x1, y0, x1, y1, x0, y1); // META_POLYGON
+			record(0x012D, 0); // META_SELECTOBJECT the black brush
+		}
+
 		/** META_STRETCHDIB: the whole bitmap (8 by 8) to the rectangle */
 		void stretchDib(int rop, byte[] dib, int x, int y, int w, int h) {
+			stretchDib(rop, dib, 8, 8, x, y, w, h);
+		}
+
+		/** META_STRETCHDIB: the whole bitmap (of the width and height given) to the rectangle */
+		void stretchDib(int rop, byte[] dib, int bitmapWidth, int bitmapHeight, int x, int y, int w, int h) {
 			ByteBuffer b = ByteBuffer.allocate(22 + dib.length).order(ByteOrder.LITTLE_ENDIAN);
 			b.putInt(rop).putShort((short) 0); // DIB_RGB_COLORS
-			b.putShort((short) 8).putShort((short) 8).putShort((short) 0).putShort((short) 0); // source height, width, y, x
+			b.putShort((short) bitmapHeight).putShort((short) bitmapWidth).putShort((short) 0).putShort((short) 0); // source height, width, y, x
 			b.putShort((short) h).putShort((short) w).putShort((short) y).putShort((short) x);
 			b.put(dib);
 			record(0x0F43, b.array());

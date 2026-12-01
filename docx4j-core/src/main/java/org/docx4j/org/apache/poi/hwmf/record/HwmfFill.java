@@ -621,8 +621,10 @@ public class HwmfFill {
             HwmfDrawProperties prop = ctx.getProperties();
             prop.setRasterOp3(rasterOperation);
             if (bitmap.isValid()) {
-                BufferedImage bi = bitmap.getImage(prop.getPenColor().getColor(), prop.getBackgroundColor().getColor(),
-                                                   prop.getBkMode() == HwmfBkMode.TRANSPARENT);
+                // docx4j: a 1-bit bitmap in its own two colours, as Word draws one from META_STRETCHDIB and from EMF's
+                // EMR_STRETCHDIBITS, EMR_BITBLT and EMR_STRETCHBLT, whatever the text and background colours (rounds
+                // cr089-av1); POI drew it in the pen's colour with the background colour's bits transparent
+                BufferedImage bi = bitmap.getImage();
                 ctx.drawImage(bi, srcBounds, dstBounds);
             } else if (!dstBounds.isEmpty()) {
                 ctx.drawImage((ImageRenderer)null, new Rectangle2D.Double(0,0,1,1), dstBounds);
@@ -637,6 +639,7 @@ public class HwmfFill {
         public HwmfBitmapDib getBitmap() {
             return bitmap;
         }
+
 
         @Override
         public byte[] getBMPData() {
@@ -925,9 +928,10 @@ public class HwmfFill {
             if (target != null) {
                 HwmfBkMode oldMode = prop.getBkMode();
                 prop.setBkMode(HwmfBkMode.TRANSPARENT);
-                Color fgColor = prop.getPenColor().getColor();
-                Color bgColor = prop.getBackgroundColor().getColor();
-                BufferedImage bi = target.getImage(fgColor, bgColor, true);
+                // docx4j: a 1-bit bitmap whose table is black then white in the text and background colours, any other
+                // in its own, as Word draws META_DIBBITBLT and META_DIBSTRETCHBLT (round cr089-av1); POI drew every one
+                // in the pen's colour with the background colour's bits transparent
+                BufferedImage bi = ctx.monochromeImage(target);
                 ctx.drawImage(bi, srcBounds, dstBounds);
                 prop.setBkMode(oldMode);
             }

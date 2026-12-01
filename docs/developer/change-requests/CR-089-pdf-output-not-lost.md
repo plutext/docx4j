@@ -61,8 +61,11 @@ into phase 10 (Jason: "yes to all 4 decisions"): a recorded decimal `/` fails ev
 groups; a date picture's names in the run's language; a date with no picture in the document's default language.
 **Phase 10 started 2026-12-01** (Jason: "start phase 10"): AS, AV, AT, the date rulings and `w:dirty` built and
 committed (§12; gate b598 0 movers; round 7's AS, AV and AT documents complete under strict; Jason: "commit"); AV's two
-follow-ups added to it the same day, in progress (Jason: "let's handle Top-down bitmaps", "SRCPAINT let's do (b) as
-part of phase 10").
+follow-ups added to it the same day (Jason: "let's handle Top-down bitmaps", "SRCPAINT let's do (b) as part of phase
+10"), then 1-bit bitmaps and a SRCAND onto nothing as Word draws them (Word rounds cr089-av1, av1x and av2x, §8 U22;
+Jason: "read 1-bit SRCCOPY bitmaps in their own colours", "Replace ruling 2 with Word's rule as recommended",
+"Coloured SRCAND bitmaps drawn onto blank space: match Word"). **Phase 10 done 2026-12-01** (Jason: "commit"; §12;
+gates b599 and b600 0 movers).
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -434,7 +437,8 @@ what was fixed. Then, by D1, the output's own guard.
   a 1 pt line (the width doesn't decide: corpus document 4083's check marks), and AQ2 changes ten of
   `FormattingSwitchHelperNumericTests`' expectations to Word's spaces; gate b597 0 movers; round 6's six docx4j
   documents complete under strict, V2's lost as set aside; q00 to q03 and the nil probes as Word's.
-- **Phase 10, round 7's classes** (opened 2026-12-01, started the same day, Jason: "start phase 10"; Jason: "commit; open phase 10; AT: run a Word
+- **Phase 10, round 7's classes** (opened 2026-12-01, started the same day, Jason: "start phase 10"; **done** the same
+  day, §12, Jason: "commit"; Jason: "commit; open phase 10; AT: run a Word
   probe; U2: ignore for now, that is an ancient version of LibreOffice"; `CR-089-notes/round7-findings.md` §4 to §6).
   **AS**, a bookmark before a table cell's paragraph in a text box (phase 0's G one level down): `BookmarkMover`
   treating `w:txbxContent` as a block container of its own (the anchor's paragraph set aside while in it and restored
@@ -453,7 +457,19 @@ what was fixed. Then, by D1, the output's own guard.
   built: "let's handle Top-down bitmaps", "SRCPAINT let's do (b) as part of phase 10"): a top-down DIB drawn (POI's
   `getBMPData` refused a negative height), and SRCPAINT with SRCAND by option (b), a SRCAND mask and a SRCPAINT picture
   over the same place recognised as a pair and drawn once with the mask as the picture's alpha, a lone SRCAND with its
-  white transparent and a lone SRCPAINT with its black transparent (§12, AV).
+  white transparent and a lone SRCPAINT with its black transparent (§12, AV). **And, after them** (Jason, 2026-12-01: "read
+  1-bit SRCCOPY bitmaps in their own colours; do the word probe to settle the logo of 150 mask-and-picture pairs. use
+  the text colour like word when colouring a 1-bit bitmap copy"): a 1-bit DIB drawn by StretchDIBits in its own colour
+  table under SRCCOPY too; a 1-bit bitmap copied by BitBlt or StretchBlt in the text colour (0 bits) and the background
+  colour (1 bits), not the pen's; and a Word probe (round cr089-av1) for the logo a mask, an all-black SRCPAINT and the
+  picture as SRCAND turned black. Round cr089-av1 (and av1x, the logo's own document) then confirmed the first, narrowed the second and
+  settled the logo: a 1-bit DIB is drawn in its own colour table by every record but WMF's `DIBBITBLT` and
+  `DIBSTRETCHBLT` with a black-then-white table, which take the text and background colours; Word plays a metafile's
+  raster operations onto a near-black key surface, see-through where it stays that colour, so a coloured SRCAND onto
+  nothing draws nearly black; the logo's sequence is black in Word too (in its document, an unused first-page header).
+  **Ruled** (Jason, the same day: "Replace ruling 2 with Word's rule as recommended; Coloured SRCAND bitmaps drawn onto
+  blank space: match Word"): Word's 1-bit rule in place of the text colour for every copy, and a coloured SRCAND drawn
+  as Word draws it where the metafile has painted nothing beneath.
   **AT decided 2026-12-01**, after rounds cr089-at1 and cr089-at2 (§8 U21) and Fable's reading of them (Jason: "ask
   fable what it thinks. this has implications for portfolio's text extraction stuff"; then "yes to all 3; also
   address its 3 smaller points": the rule, AT in this phase, U21 committed with it). **The rule**, D18 kept and
@@ -1062,6 +1078,22 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   fails every formula, U+2019 groups, a picture's date names in the run's language, a date with no picture in the
   document's default language with Windows' patterns.
 
+- **U22. A metafile's 1-bit bitmaps and its raster operations onto nothing** (AV's follow-ups; Jason, 2026-12-01: "do
+  the word probe to settle the logo of 150 mask-and-picture pairs"). **Measured on rounds cr089-av1, cr089-av1x and
+  cr089-av2x** (2026-12-01, every job silent, each twice, a and b equal; purpose-built probes of 9 and 31 metafiles over
+  a shaded cell, and five catalogue documents on Jason's word in the VM's session): a 1-bit DIB is drawn in its own
+  colour table by `META_STRETCHDIB`, `EMR_STRETCHDIBITS`, `EMR_BITBLT` and `EMR_STRETCHBLT`, whatever the text and
+  background colours (C1 to C8, B1 to B6, S1 to S6); by `META_DIBBITBLT` and `META_DIBSTRETCHBLT` too, unless its table is
+  black then white, when its 0 bits take the text colour and its 1 bits the background colour (D1 to D5, E1 to E5). The
+  background mode and an EMF record's `crBkColorSrc` change nothing. Word plays a metafile's raster operations onto a
+  surface of its own that begins near black, (13,11,12), and leaves see-through what is still that colour: SRCPAINT and
+  SRCINVERT onto nothing give the bitmap without its black (C9: its white (242,244,243)); SRCAND onto nothing gives each
+  colour ANDed with the surface's, nearly black wherever the bitmap is not white (L1 to L9), on real documents too (two
+  catalogue seals, av2x). The catalogue logo's sequence (a mask SRCAND, an all-black SRCPAINT, the picture SRCAND) is
+  black in Word (L1); in its own document the logo sits in a first-page header the section does not use (av1x).
+  **Followed** in phase 10 (§12). **Unmeasured:** a SRCPAINT that whitens only part of its rectangle under a later
+  SRCAND (L8's shape) in a real document.
+
 ## 9. Phase 3, as built (29 November 2026)
 
 - **The property and the setting (D1a).** `ErrorHandling` (`org.docx4j.convert.out`): `BEST_EFFORT` and `STRICT`,
@@ -1451,12 +1483,57 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   250 catalogue metafiles with SRCINVERT (filters in 231 before, 0 after; the boxes round icons gone, clipped
   pictures appearing) and 400 with SRCAND alone (320 pixel-identical, 80 by resampling). On a41ba2895a: 5 s under
   strict, nothing left out (it timed out at 300 s). Tests: `WmfInvertedBitmapTest` (7, WMFs built in code, checked by
-  pixel), `PdfNotLostTest.avAMetafilesInvertedBitmaps`. Built by Fable in its own worktree. **Then in phase 10,
-  in progress** (Jason: "let's handle Top-down bitmaps", "SRCPAINT let's do (b) as part of phase 10"): a top-down DIB (`HwmfBitmapDib.getBMPData` refuses a negative height: 64 of the catalogue's 253 WMFs with SRCINVERT,
-  and 36 plain SRCCOPY pictures in a 16-folder sample, simply missing today; `== 0` in place of `<= 0` draws them, and
-  moves other documents' output); SRCPAINT drawn opaque, its black included (33,236 catalogue metafiles; an option
-  button's black corners in the gate's `15_de-AT_sdt_tbl_3765`), which has to change with SRCAND. Still open: POI's
-  device context's black background (GDI's is white) and its ignoring ROP2.
+  pixel), `PdfNotLostTest.avAMetafilesInvertedBitmaps`. Built by Fable in its own worktree; committed beadb8b13.
+- **AV's follow-ups** (Jason, 2026-12-01: "let's handle Top-down bitmaps", "SRCPAINT let's do (b) as part of phase
+  10"; Fable, the same worktree). *Top-down DIBs:* `HwmfBitmapDib.getBMPData` and `hasBMPData` refuse a height of 0
+  only, so a top-down bitmap (negative height), which POI gave nothing for, is drawn (the BMP built is ImageIO's: the
+  DIB as stored after a 14-byte file header) and pairs like any other. Of the catalogue's 253 WMFs with SRCINVERT, 64
+  have one (35 distinct: 34 go from a black silhouette to the picture, clipped); in a 16-folder sample, 41 of 23,084
+  metafiles with bitmaps (21 distinct: 17 plain pictures not drawn at all now are). None upside down, mirrored or
+  sheared (all 56 looked at); the gate's 143 unchanged. *SRCPAINT and SRCAND, option (b):* of the catalogue's 86,698
+  SRCPAINTs, 80.3% are a 1-bit bitmap with the picture's SRCAND straight after it, 18.3% a picture straight after its
+  SRCAND mask, 0.8% on their own. A SRCAND and the SRCPAINT that is the next bitmap record, to the same place (within a
+  unit or 1%; the mask black and white; either record class), are drawn once, the picture with its mask's white
+  transparent, as Word's PDF holds it (a picture with a 1-bit soft mask); the mask is held, and drawn as a SRCAND on its
+  own where anything else is drawn first. On its own a SRCAND is drawn without its white (d AND 1) and a SRCPAINT
+  without its black (d OR 0; over a white page GDI leaves white, so nothing shows): exact over white and over black
+  respectively, and exact for the 80%. A 1-bit DIB from StretchDIBits is read in its own two colours for these, not
+  POI's pen and background colours (EMF BitBlt and StretchBlt keep POI's: GDI colours a monochrome bitmap there); a
+  SRCPAINT bitmap that can't be read is not drawn (POI's grey placeholder lay under the next SRCAND's white). POI drew
+  SRCPAINT opaque, black and all, and (since AV) SRCAND over white, which hid it. Gate corpora: 2 of 143 change, the
+  option button of `15_de-AT_sdt_tbl_3765` (black corners gone, round, as Word's PDF at 600 dpi) and
+  `15_it-IT_num_tbl_11741`'s image4.wmf by resampling only. Catalogue samples (1,238 metafiles): black corners and boxes
+  gone, pictures over colour no longer on white boxes, no black page, inverted mask, filter or timeout. Tests:
+  `WmfInvertedBitmapTest` (15: a picture through its mask, also top-down and with drawing between; a lone SRCAND and a
+  lone SRCPAINT; white made for a picture then the picture; the top-down pictures), `PdfNotLostTest.avAMetafiles...`
+  (a mask-and-picture control). **Open, for Jason:** (1) a 1-bit DIB under SRCCOPY (or a lone SRCINVERT) keeps POI's
+  recolouring with the pen and background colours: 2 of the 17 newly drawn top-down pictures (one picture in two EMF+
+  images) come out white on black where the DIB is black on white; GDI's StretchDIBits uses the DIB's own colour table;
+  (2) 1 logo of 150 mask-and-picture pairs goes black (a mask, an all-black SRCPAINT, then the picture as SRCAND: read
+  literally, GDI blackens it too; Word's drawing unmeasured, a probe candidate); (3) EMF StretchBlt and BitBlt colour a
+  1-bit bitmap with the pen colour where GDI uses the text colour; a mask one unit off a flipped destination not paired;
+  POI's device context's black background (GDI's is white) and its ignoring ROP2. (1) and (2) ruled the same day (§4),
+  (3)'s pen colour with them; the rest still open.
+- **1-bit bitmaps and a SRCAND onto nothing, as Word draws them** (Jason: "read 1-bit SRCCOPY bitmaps in their own
+  colours", "Replace ruling 2 with Word's rule as recommended", "Coloured SRCAND bitmaps drawn onto blank space: match
+  Word"; Word rounds cr089-av1, av1x and av2x, §8 U22; Fable). *1-bit:* the DIB's own colour table in every record
+  (POI drew each in the pen's colour with the background colour's bits transparent, in a device context that begins
+  black on black); a WMF `DIBBITBLT` or `DIBSTRETCHBLT` whose table is black then white in the text and background
+  colours (`HwmfGraphics.monochromeImage`, `HwmfBitmapDib.isBlackThenWhite`; white until the background is set).
+  `EMR_BITBLT`'s bitmap is drawn (POI read it with `EMR_STRETCHBLT`'s source size, and drew nothing), and
+  `EMR_STRETCHBLT`'s `crBkColorSrc` no longer stays in the device context. Gate corpora: 6 of 143 change, five BitBlt
+  pictures of `15_it-IT_num_tbl_11741` that were blank and one 1-bit drawing that was inverted. Catalogue samples: 79 of
+  117 WMF 1-bit pictures, 29 of 30 EMF BitBlts, 43 of 229 EMF 1-bit pictures change, all to the right picture; docx4j
+  matches Word on all 31 cases of the 1-bit probe. Tests: `MonochromeBitmapColoursTest` (Word's result case for case,
+  29 probe metafiles in `metafiles-1bit/`). *SRCAND onto nothing:* `HwmfGraphics` keeps the bounding rectangles of what a
+  metafile has painted opaque (up to 64, then their bounds; only where the pre-scan finds a SRCAND bitmap); a SRCAND
+  bitmap is drawn in its colours over them and ANDed with Word's key (13,11,12) over nothing, its white see-through
+  either way. Gate corpora: 0 of 143. Catalogue: of the lone coloured SRCANDs (511 metafiles, 250 distinct) 130 turn
+  nearly black, among them official seals; the masking idioms and 1-bit bitmaps don't change. Word's own drawing of
+  two catalogue seals confirms it (round cr089-av2x: a red seal drawn black, a seal on a near-white ground a solid
+  black square, as docx4j now draws them; the round's other two documents' pictures lie off the page). Differs from
+  Word where a SRCPAINT whitens only part of its rectangle (probe L8, a shape no real file showed). Tests:
+  `WmfInvertedBitmapTest` (17).
 - **AT, the numbers, as decided (§4).** `Formula.Symbols.of(package, setting)`: the setting (a conversion's
   `setNumberSymbols`, else the property `docx4j.Fields.Numbers.Symbols`: `host`, or three characters, decimal, group,
   list), else the document's `w:decimalSymbol` and `w:listSeparator` where each is one character, else the decimal of
@@ -1514,4 +1591,13 @@ rule with no Word file behind it, the case, the rule, where it comes from, and t
   run alone. core-tests 2,905, export-fo-tests 1,187, chart-render 371, markdown 180, 0 failed. Round 7's documents
   under strict, each alone: AS's c3d9b2fe7f, AV's a41ba2895a (5 s) and AT's 56b124efe3 complete, nothing left out
   (AT's evaluated field `627.773,96`, as de-DE's Word gives that formula); U2's 25f4e176e0 refused as before (not
-  pursued), V2's two lost as set aside. Enterprise `attempts.md` has the entry (uncommitted).
+  pursued), V2's two lost as set aside. Enterprise `attempts.md` has the entry (9b752d0).
+- **The follow-ups' gate.** b599 (top-down DIBs and SRCPAINT, with CR-050 phase 6's text-model changes beside them, on
+  r108's three jars) against b598: 0 movers, every event count equal, the four corpora's scoreboards and the probes
+  identical; 98 s, run alone (the option button's corners are pixels, moving no line). core-tests 2,924 (with
+  `ToggleWordTest`), export-fo-tests 1,187, chart-render 371, markdown 180, 0 failed. Round 7's six documents under
+  strict on the new jars, each alone: as at b598 (AS's, AV's in 5 s and AT's complete; U2's refused; V2's two lost).
+- **The 1-bit and SRCAND gate.** b600 (Word's 1-bit rule and the SRCAND onto nothing, on r108's three jars) against
+  b599: 0 movers, every event count equal, the four corpora's scoreboards and the probes identical; 98 s, run alone (6
+  of the gate's 143 metafiles change, pictures within their frames). core-tests 2,930, export-fo-tests 1,187,
+  chart-render 371, markdown 180, 0 failed. Round 7's six documents as at b598.

@@ -457,21 +457,72 @@ public class HwmfBitmapDib implements GenericRecord {
         return other != null && imageData != null && java.util.Arrays.equals(imageData, other.imageData);
     }
 
+    /** docx4j: the placeholder last given for this bitmap, where its data could not be read */
+    private BufferedImage placeholder;
+
+    /**
+     * docx4j: whether the image is the placeholder {@link #getImage()} gave because this bitmap's data could not be
+     * read (grey, hatched, half transparent)
+     * @since 17.3.8
+     */
+    public boolean isPlaceholder(BufferedImage image) {
+        return image != null && image == placeholder;
+    }
+
+    /**
+     * docx4j: whether this is a 1-bit bitmap whose colour table is black then white: a monochrome bitmap, which a
+     * metafile's META_DIBBITBLT and META_DIBSTRETCHBLT draw in the text and background colours
+     * @since 17.3.8
+     */
+    public boolean isBlackThenWhite() {
+        return headerBitCount == BitCount.BI_BITCOUNT_1 && colorTable != null && colorTable.length == 2
+            && colorTable[0] != null && (colorTable[0].getRGB() & 0xFFFFFF) == 0
+            && colorTable[1] != null && (colorTable[1].getRGB() & 0xFFFFFF) == 0xFFFFFF;
+    }
+
+    /**
+     * docx4j: a 1-bit bitmap in two given colours, both opaque: its 0 bits in the first and its 1 bits in the second,
+     * whatever its own colour table says (0 bits the text colour, 1 bits the background colour, for a monochrome
+     * bitmap).  Any other bitmap, and one that can't be read, as {@link #getImage()} gives it.
+     * @since 17.3.8
+     */
+    public BufferedImage getImage(Color zeroBits, Color oneBits) {
+        BufferedImage bi = getImage();
+        if (headerBitCount != BitCount.BI_BITCOUNT_1 || isPlaceholder(bi) || !(bi.getColorModel() instanceof IndexColorModel)
+                || zeroBits == null || oneBits == null) {
+            return bi;
+        }
+        int[] cmap = { zeroBits.getRGB() | 0xFF000000, oneBits.getRGB() | 0xFF000000 };
+        IndexColorModel cm = new IndexColorModel(1, 2, cmap, 0, false, -1, bi.getRaster().getTransferType());
+        return new BufferedImage(cm, bi.getRaster(), false, null);
+    }
+
+    /**
+     * docx4j: whether this is a bitmap of one bit a pixel
+     * @since 17.3.8
+     */
+    public boolean isMonochrome() {
+        return headerBitCount == BitCount.BI_BITCOUNT_1;
+    }
+
     public InputStream getBMPStream() {
         return new ByteArrayInputStream(getBMPData());
     }
 
     /**
-     * docx4j: whether {@link #getBMPData()} gives the bitmap.  It gives none for a top-down bitmap (of negative
-     * height), which is then drawn as a placeholder of one transparent pixel.
+     * docx4j: whether {@link #getBMPData()} gives the bitmap: it has a width, a height (negative for a top-down
+     * bitmap) and data.
      * @since 17.3.8
      */
     public boolean hasBMPData() {
-        return headerWidth > 0 && headerHeight > 0 && imageData != null;
+        return headerWidth > 0 && headerHeight != 0 && imageData != null;
     }
 
     public byte[] getBMPData() {
-        if (headerWidth <= 0 || headerHeight <= 0) {
+        // docx4j: a negative height is a top-down bitmap (its first row the top one), which a BMP file holds the
+        // same way and ImageIO reads; POI gave none for it, and it was drawn as a placeholder of one transparent
+        // pixel (CR-089 phase 10, AV)
+        if (headerWidth <= 0 || headerHeight == 0) {
             return null;
         }
 
@@ -512,7 +563,8 @@ public class HwmfBitmapDib implements GenericRecord {
             bi = ImageIO.read(getBMPStream());
         } catch (IOException|RuntimeException e) {
             LOG.atError().log("invalid bitmap data - returning placeholder image");
-            return getPlaceholder();
+            placeholder = getPlaceholder(); // docx4j: remembered, see isPlaceholder
+            return placeholder;
         }
 
         if (foreground != null && background != null && headerBitCount == BitCount.BI_BITCOUNT_1) {

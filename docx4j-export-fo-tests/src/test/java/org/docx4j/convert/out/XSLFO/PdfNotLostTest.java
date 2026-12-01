@@ -1255,8 +1255,9 @@ public class PdfNotLostTest {
 	 *  POI drew each SRCINVERT with AlphaComposite.SRC_IN, which Batik writes as a filter on BackgroundImage; FOP draws
 	 *  such a filter by rasterising everything beneath it, bitmap upon bitmap, and there was no PDF in 300 s.  Now a
 	 *  pair is drawn once, the bitmap clipped to the polygon, and the SVG has no filter.  Here: 40 pairs over a
-	 *  picture, each with the strip's pair interleaved as the document has them, and an icon the other way (SRCAND
-	 *  its mask, then one SRCINVERT). */
+	 *  picture, each with the strip's pair interleaved as the document has them, an icon the other way (SRCAND
+	 *  its mask, then one SRCINVERT), and a control's picture the third way (SRCAND its mask, then SRCPAINT: one
+	 *  picture, masked). */
 	@Test(timeout = 120000)
 	public void avAMetafilesInvertedBitmaps() throws Exception {
 		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
@@ -1282,8 +1283,9 @@ public class PdfNotLostTest {
 		assertEquals("the metafile, as SVG", 1, fo.getElementsByTagNameNS(svgNs, "svg").getLength());
 		assertEquals("no filter", 0, fo.getElementsByTagNameNS(svgNs, "filter").getLength());
 		NodeList images = fo.getElementsByTagNameNS(svgNs, "image");
-		// the picture itself, each pair's bitmap once (not twice, and the strip's not at all), the icon's mask and the icon
-		assertEquals("bitmaps drawn", 1 + 40 + 2, images.getLength());
+		// the picture itself, each pair's bitmap once (not twice, and the strip's not at all), the icon's mask and the
+		// icon, the control's picture (its mask is its alpha)
+		assertEquals("bitmaps drawn", 1 + 40 + 2 + 1, images.getLength());
 		int clipped = 0;
 		for (int i = 0; i < images.getLength(); i++) {
 			Element image = (Element) images.item(i);
@@ -1298,7 +1300,8 @@ public class PdfNotLostTest {
 
 	/** A placeable WMF, 1,000 by 1,000 units: a bitmap over all of it (SRCCOPY); then, a number of times, that
 	 *  bitmap and a strip below it with SRCINVERT, a black polygon somewhere on the picture, and the two with
-	 *  SRCINVERT again; then an icon, its mask with SRCAND and its bitmap with SRCINVERT. */
+	 *  SRCINVERT again; then an icon, its mask with SRCAND and its bitmap with SRCINVERT; then a control, its mask with
+	 *  SRCAND and its picture with SRCPAINT. */
 	private static byte[] invertedBitmapsWmf(int pairs) {
 		final int SRCCOPY = 0x00CC0020, SRCINVERT = 0x00660046, SRCAND = 0x008800C6;
 		ByteArrayOutputStream records = new ByteArrayOutputStream();
@@ -1328,6 +1331,9 @@ public class PdfNotLostTest {
 		for (int y = 0; y < 8; y++) mask.putInt(0x0000000F);
 		wmfRecord(records, largest, 0x0F43, stretchDib(SRCAND, mask.array(), 900, 920, 80, 80));
 		wmfRecord(records, largest, 0x0F43, stretchDib(SRCINVERT, dib24(0xFF00FF, 0x000000), 900, 920, 80, 80));
+		// the control: the same mask, and a picture black where the mask is white, with SRCPAINT
+		wmfRecord(records, largest, 0x0F43, stretchDib(SRCAND, mask.array(), 800, 920, 80, 80));
+		wmfRecord(records, largest, 0x0F43, stretchDib(0x00EE0086, dib24(0x00FFFF, 0x000000), 800, 920, 80, 80));
 
 		byte[] r = records.toByteArray();
 		ByteBuffer b = ByteBuffer.allocate(22 + 18 + r.length + 6).order(ByteOrder.LITTLE_ENDIAN);

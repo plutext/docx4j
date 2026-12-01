@@ -401,6 +401,7 @@ public class HemfGraphics extends HwmfGraphics {
             return;
         }
 
+        flushHeldMask(); // docx4j
         // docx4j: black drawn between a bitmap's two SRCINVERTs is where the bitmap shows (CR-089 phase 10, AV)
         if (maskInvertedBitmaps(shape)) {
             return;
@@ -416,6 +417,7 @@ public class HemfGraphics extends HwmfGraphics {
         graphicsCtx.setPaint(getFill());
         graphicsCtx.fill(shape);
         graphicsCtx.setComposite(old);
+        painted(shape); // docx4j
     }
 
 

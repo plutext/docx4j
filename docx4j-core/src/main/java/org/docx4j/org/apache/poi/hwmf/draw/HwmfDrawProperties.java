@@ -55,6 +55,8 @@ public class HwmfDrawProperties {
     private final Point2D location;
     private HwmfMapMode mapMode;
     private HwmfColorRef backgroundColor;
+    /** docx4j: whether the background colour has been set (POI's starts black, a device context's white) */
+    private boolean backgroundColorSet;
     private HwmfBrushStyle brushStyle;
     private HwmfColorRef brushColor;
     private HwmfHatchStyle brushHatch;
@@ -113,6 +115,7 @@ public class HwmfDrawProperties {
         this.location = (Point2D)other.location.clone();
         this.mapMode = other.mapMode;
         this.backgroundColor = (other.backgroundColor == null) ? null : other.backgroundColor.copy();
+        this.backgroundColorSet = other.backgroundColorSet;
         this.brushStyle = other.brushStyle;
         this.brushColor = other.brushColor.copy();
         this.brushHatch = other.brushHatch;
@@ -275,6 +278,24 @@ public class HwmfDrawProperties {
 
     public void setBackgroundColor(HwmfColorRef backgroundColor) {
         this.backgroundColor = backgroundColor;
+        this.backgroundColorSet = true;
+    }
+
+    /**
+     * docx4j: whether the background colour has been set.  Until it is, {@link #getBackgroundColor()} gives black,
+     * POI's start; a device context's is white.
+     * @since 17.3.8
+     */
+    public boolean isBackgroundColorSet() {
+        return backgroundColorSet;
+    }
+
+    /**
+     * docx4j: see {@link #isBackgroundColorSet()}
+     * @since 17.3.8
+     */
+    public void setBackgroundColorSet(boolean backgroundColorSet) {
+        this.backgroundColorSet = backgroundColorSet;
     }
 
     public HwmfPolyfillMode getPolyfillMode() {

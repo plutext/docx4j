@@ -202,8 +202,17 @@ public final class HemfFill {
         @Override
         public void draw(HemfGraphics ctx) {
             HemfDrawProperties prop = ctx.getProperties();
-            prop.setBackgroundColor(this.bkColorSrc);
-            super.draw(ctx);
+            // docx4j: the record's BkColorSrc is the source's background colour, not the device context's: the
+            // context's is put back after (POI left the source's in it for everything drawn later)
+            final HwmfColorRef background = prop.getBackgroundColor();
+            final boolean backgroundSet = prop.isBackgroundColorSet();
+            try {
+                prop.setBackgroundColor(this.bkColorSrc);
+                super.draw(ctx);
+            } finally {
+                prop.setBackgroundColor(background);
+                prop.setBackgroundColorSet(backgroundSet);
+            }
         }
 
         public Rectangle2D getBounds() {
@@ -327,6 +336,15 @@ public final class HemfFill {
         @Override
         public HemfRecordType getEmfRecordType() {
             return HemfRecordType.bitBlt;
+        }
+
+        /**
+         * docx4j: EMR_BITBLT has no source width and height (the source is the destination's size); read as
+         * EMR_STRETCHBLT's, the first eight bytes of its bitmap header were taken for them and the bitmap not drawn
+         */
+        @Override
+        protected boolean srcEqualsDstDimension() {
+            return true;
         }
     }
 
