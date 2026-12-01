@@ -34,6 +34,7 @@ import org.docx4j.model.chart.ChartModel;
 import org.docx4j.model.chart.ChartRef;
 import org.docx4j.model.chart.Charts;
 import org.docx4j.openpackaging.packages.OpcPackage;
+import org.junit.Assume;
 import org.junit.Test;
 
 /**
@@ -43,6 +44,17 @@ import org.junit.Test;
  * Word's and PowerPoint's own charts (office/) against their PDFs.  Prints the
  * scoreboard; every probe drawn must be within tolerance in every element, but those
  * {@link #OPEN}, each with what is not yet Office's.
+ *
+ * <p><b>The gate needs the faces Office drew the oracle in</b> - Calibri, Aptos and Aptos
+ * Narrow ({@link #ORACLE_FACES}) - which docx4j does not ship, being Microsoft's.  Supply them
+ * with {@code -Dcharts.fonts=<folder of .ttf>}; without them the gate skips rather than fails,
+ * and says why.  It is in part a text-metric gate: the geometry is laid out the same either
+ * way, but every string is measured in whatever face stands in, so its box comes out a
+ * fraction of a point out and the miss is reported against the renderer.  Measured on macOS
+ * 2026-12-01 with the metric-compatible substitutes alone (Carlito for Calibri, nothing for
+ * Aptos): nine probes outside tolerance, titles 0.69 to 1.93pt wider than Office's and data
+ * labels 0.36 to 0.71pt, every box still on Office's own centre - a font difference and
+ * nothing else.</p>
  */
 public class ChartRenderGateTest {
 
@@ -127,6 +139,42 @@ public class ChartRenderGateTest {
 	static {
 		// Office shows number format 14 (m/d/yyyy) in the machine's short date: the VM's is d/mm/yyyy
 		Docx4jProperties.setProperty("docx4j.chart.render.shortDate", "d/mm/yyyy");
+	}
+
+	/**
+	 * The faces Office drew the oracle in, as the dumps name them (Calibri in 8,003 of their font
+	 * entries, Aptos Narrow in 280, Aptos in 198).  docx4j ships none of them: they are Microsoft's,
+	 * registered for this JVM from -Dcharts.fonts by the static initialiser above.
+	 */
+	static final String[] ORACLE_FACES = { "Calibri", "Aptos", "Aptos Narrow" };
+
+	/**
+	 * The faces this machine has whose names look like the oracle's, so that a face supplied under a
+	 * name {@link #ORACLE_FACES} doesn't match says so itself rather than skipping the gate in silence
+	 */
+	static List<String> facesLikeTheOracles() {
+		List<String> like = new ArrayList<>();
+		for (org.docx4j.fonts.PhysicalFont pf : org.docx4j.fonts.PhysicalFonts.getPhysicalFonts().values()) {
+			if (pf.getName() == null) continue;
+			String n = pf.getName().toLowerCase(java.util.Locale.ROOT);
+			if (n.contains("aptos") || n.contains("calibri")) like.add(pf.getName());
+		}
+		java.util.Collections.sort(like);
+		return like;
+	}
+
+	/** Those of {@link #ORACLE_FACES} this machine hasn't, in the oracle's own names */
+	static List<String> missingOracleFaces() {
+		// Discovery first, and here rather than wherever the first Mapper happens to be built: the
+		// faces -Dcharts.fonts registered are in the map already, but the machine's own are not until
+		// discoverPhysicalFonts has run, and it is a Mapper's static initialiser that calls it.  Asked
+		// before that, every face reads as missing and the gate would skip on a machine that has them.
+		new org.docx4j.fonts.IdentityPlusMapper();
+		List<String> missing = new ArrayList<>();
+		for (String face : ORACLE_FACES) {
+			if (org.docx4j.fonts.PhysicalFonts.get(face) == null) missing.add(face);
+		}
+		return missing;
 	}
 
 	static String text(String path) throws IOException {
@@ -234,6 +282,24 @@ public class ChartRenderGateTest {
 
 	@Test
 	public void gate() throws Exception {
+		List<String> missing = missingOracleFaces();
+		if (!missing.isEmpty()) {
+			// said out loud: a gate that did not run must not read, in a build log, as one that passed
+			System.out.println("CR-037 gate NOT RUN: this machine hasn't " + String.join(", ", missing)
+					+ " - the faces Office drew the oracle in.  Supply them with -Dcharts.fonts=<folder of .ttf>"
+					+ " (Microsoft's fonts, which docx4j doesn't ship).  Without them each string is measured in"
+					+ " a substitute's metrics, and the gate reports the difference against the renderer: on"
+					+ " macOS 2026-12-01, nine probes with titles up to 1.93pt wider than Office's.");
+			// a face supplied but registered under another name is the one way this skips wrongly
+			String dir = System.getProperty("charts.fonts");
+			if (dir != null) {
+				System.out.println("  -Dcharts.fonts=" + dir + " was given; faces registered from it, or found on"
+						+ " this machine, whose names look like the oracle's: " + facesLikeTheOracles()
+						+ ".  A face there under a name ORACLE_FACES doesn't hold is this skip's only wrong cause.");
+			}
+		}
+		Assume.assumeTrue("the oracle's faces are not on this machine: " + String.join(", ", missing)
+				+ " (see -Dcharts.fonts)", missing.isEmpty());
 		List<RenderGate.Result> results = run();
 		int checked = 0, within = 0, passing = 0;
 		List<String> failed = new ArrayList<>();
