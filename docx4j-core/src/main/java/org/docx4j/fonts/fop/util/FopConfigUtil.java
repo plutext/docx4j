@@ -612,7 +612,7 @@ public class FopConfigUtil {
     				log.debug(fontName + " - no italic form");
     			}
     		} else {    			
-    			org.docx4j.convert.out.fopconf.Fonts.Font variant = createVariant(pf, pfVariation, "italic", "italic", "normal");    			
+    			org.docx4j.convert.out.fopconf.Fonts.Font variant = createVariant(pf, pfVariation, "italic", "normal");
     			if (boldItalicOnItalic) {
     				variant.setSimulateStyle(true);
     				variant.getFontTriplet().add(createFontTriplet(pf.getName(), "italic", "bold"));
@@ -632,7 +632,7 @@ public class FopConfigUtil {
     				log.debug(fontName + " - no bold form");
     			}
     		} else {    			
-    			org.docx4j.convert.out.fopconf.Fonts.Font variant = createVariant(pf, pfVariation, "bold", "normal", "bold");
+    			org.docx4j.convert.out.fopconf.Fonts.Font variant = createVariant(pf, pfVariation, "normal", "bold");
         		fontEntries.add(variant);    			
     			if (log.isDebugEnabled()) {
     				log.debug(fontName + " - added bold form");
@@ -672,7 +672,7 @@ public class FopConfigUtil {
     		addFamilyTriplet(rendererFont, pf, fontTriplet.getStyle(),
     				weightToCSS2FontWeight(fontTriplet.getWeight()));
 
-		    addVariations(fontMapper, fontEntries, fontName, pf, rendererFont.getSubFont());
+		    addVariations(fontMapper, fontEntries, fontName, pf);
     	}
 		
 	}	
@@ -712,8 +712,7 @@ public class FopConfigUtil {
 		addFamilyTriplet(rendererFont, pf, fontTriplet.getStyle(),
 				weightToCSS2FontWeight(fontTriplet.getWeight()));
 
-	    addVariations(fontMapper, fontEntries, fontName, pf, 
-	    		pf.getEmbedFontInfo().getSubFontName());
+	    addVariations(fontMapper, fontEntries, fontName, pf);
 		
 	}
 	
@@ -815,43 +814,62 @@ public class FopConfigUtil {
 	private static final String[] STYLE_WORDS = { "regular", "bold", "italic", "oblique",
 			"bolditalic", "boldoblique", "book", "roman" };
 
-	private static void addVariations(Mapper fontMapper, List<org.docx4j.convert.out.fopconf.Fonts.Font> fontEntries, 
-			String fontName, PhysicalFont pf,
-			String subFontAtt) {
-				
+	private static void addVariations(Mapper fontMapper, List<org.docx4j.convert.out.fopconf.Fonts.Font> fontEntries,
+			String fontName, PhysicalFont pf) {
+
 		// bold, italic etc
 		PhysicalFont pfVariation = fontMapper.getBoldForm(fontName, pf);
 		if (pfVariation==null) {
 			log.debug(fontName + " no bold form");
 		} else {
-			org.docx4j.convert.out.fopconf.Fonts.Font variant = createVariant(pf, pfVariation, subFontAtt, "normal", "bold");
+			org.docx4j.convert.out.fopconf.Fonts.Font variant = createVariant(pf, pfVariation, "normal", "bold");
     		fontEntries.add(variant);
 		}
 		pfVariation = fontMapper.getBoldItalicForm(fontName, pf);
 		if (pfVariation==null) {
 			log.debug(fontName + " no bold italic form");
 		} else {
-			org.docx4j.convert.out.fopconf.Fonts.Font variant = createVariant(pf, pfVariation, subFontAtt, "italic", "bold");
+			org.docx4j.convert.out.fopconf.Fonts.Font variant = createVariant(pf, pfVariation, "italic", "bold");
     		fontEntries.add(variant);
 		}
 		pfVariation = fontMapper.getItalicForm(fontName, pf);
 		if (pfVariation==null) {
 			log.debug(fontName + " no italic form");
 		} else {
-			org.docx4j.convert.out.fopconf.Fonts.Font variant = createVariant(pf, pfVariation, subFontAtt, "italic", "normal");
+			org.docx4j.convert.out.fopconf.Fonts.Font variant = createVariant(pf, pfVariation, "italic", "normal");
     		fontEntries.add(variant);
 		}
 	}
 		
+	/**
+	 * The family's bold or italic face, declared under the base face's name at the given
+	 * style and weight.
+	 *
+	 * <p>The sub-font is the variation face's own name within its file
+	 * ({@code pfVariation.getEmbedFontInfo().getSubFontName()}), as every other declaration
+	 * here pairs a file with that file's own face (createFontEntry*, aliasEntry).  FOP
+	 * resolves sub-font as a face name inside a TrueType collection (OpenFont.checkTTC
+	 * matches it against each face's full name, and readFont throws where it matches none,
+	 * or where the file is a collection and no sub-font was given; a non-collection file
+	 * ignores it).  Until 17.3.8 the caller passed the sub-font in, and what it passed was
+	 * wrong both ways for a collection: the simulate-style branch passed the literal style
+	 * word, so a .ttc family missing a bold or italic face was declared with
+	 * sub-font="italic"/"bold" and FOP threw "Name does not exist in the TrueType
+	 * collection"; the other branch passed the <em>base</em> face's sub-font, under which a
+	 * variation in the same collection merged into the base declaration (mergeByEmbedUrl
+	 * keys on embed-url and sub-font) and its bold or italic triplets drew the regular face.</p>
+	 */
 	private static org.docx4j.convert.out.fopconf.Fonts.Font createVariant(PhysicalFont pf, PhysicalFont pfVariation ,
-			String subFontAtt, String style, String weight) {
+			String style, String weight) {
 
 		org.docx4j.convert.out.fopconf.Fonts.Font rendererFont = factory.createFontsFont();
     	rendererFont.setSimulateStyle(false);
     	rendererFont.setKerning(kerning());
     	// name?
     	rendererFont.setEmbedUrl(pfVariation.getEmbeddedURI().toString());
-    	rendererFont.setSubFont(subFontAtt);
+    	if (pfVariation.getEmbedFontInfo()!=null && pfVariation.getEmbedFontInfo().getSubFontName()!=null) {
+    		rendererFont.setSubFont(pfVariation.getEmbedFontInfo().getSubFontName());
+    	}
 		rendererFont.getFontTriplet().add(createFontTriplet(pf.getName(), style, weight));
 		addFamilyTriplet(rendererFont, pfVariation, style, weight);
 
