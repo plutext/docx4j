@@ -787,4 +787,48 @@ public class InspectTest {
 			assertFalse(Integer.toHexString(p[0]) + " " + Integer.toHexString(p[1]), InspectWalk.sameLetter(p[0], p[1]));
 		}
 	}
+
+	/**
+	 * D18's face for a character (phase 7): East Asian text in the {@code w:eastAsia} slot, as the 17.3.2.26 table
+	 * gives it (it was tested in {@code w:hAnsi}'s face, whose embedded subset holds no glyph for it); the hint's
+	 * shared characters; ASCII in {@code w:ascii} under any hint; complex script in {@code w:cs}.
+	 */
+	@Test
+	public void eastAsianTextIsTestedInTheEastAsiaFace() {
+		assertEquals("eastAsia", InspectWalk.slot(0x534A, false, null, null)); // 半
+		assertEquals("eastAsia", InspectWalk.slot(0x3001, false, null, "zh-CN")); // ideographic comma
+		assertEquals("eastAsia", InspectWalk.slot(0xFF05, false, null, null)); // fullwidth percent
+		assertEquals("ascii", InspectWalk.slot('/', false, "eastAsia", "zh-CN"));
+		assertEquals("hAnsi", InspectWalk.slot(0x00D7, false, null, null));
+		assertEquals("eastAsia", InspectWalk.slot(0x00D7, false, "eastAsia", null));
+		assertEquals("hAnsi", InspectWalk.slot(0x00E9, false, "eastAsia", "ja-JP"));
+		assertEquals("eastAsia", InspectWalk.slot(0x00E9, false, "eastAsia", "zh-CN"));
+		assertEquals("cs", InspectWalk.slot(0x062A, false, null, null));
+		assertEquals("cs", InspectWalk.slot(0x534A, true, null, null));
+		assertEquals("hAnsi", InspectWalk.slot(0x00E6, false, null, null));
+	}
+
+	/** A symbol-encoded face's space (U+F020) drawn with no outline is no blank (phase 7); a letter, a digit, U+F0A0 still are. */
+	@Test
+	public void aSymbolFacesSpaceIsNoBlank() {
+		assertTrue(InspectWalk.blankByDesign(0xF020));
+		assertTrue(InspectWalk.blankByDesign(' '));
+		assertTrue(InspectWalk.blankByDesign(0x200B));
+		assertFalse(InspectWalk.blankByDesign(0xF0A0));
+		assertFalse(InspectWalk.blankByDesign(0xF041));
+		assertFalse(InspectWalk.blankByDesign('A'));
+		assertFalse(InspectWalk.blankByDesign(0x534A));
+	}
+
+	/** Test 2 (phase 7): an Arabic letter's width is not tested, a display face drawing it 1.7 em wide; its zero advance, and a Latin letter's width, still are. */
+	@Test
+	public void anArabicLettersWidthIsNotTested() {
+		assertFalse(InspectWalk.oddAdvance(0x062A, 3542, 2048)); // CTraditional Arabic's teh
+		assertFalse(InspectWalk.oddAdvance(0x0644, 3244, 2048));
+		assertTrue(InspectWalk.oddAdvance(0x062A, 0, 2048));
+		assertTrue(InspectWalk.oddAdvance('p', 5831, 2048)); // a calculator key face's p, as found
+		assertTrue(InspectWalk.oddAdvance('C', 4669, 2048));
+		assertFalse(InspectWalk.oddAdvance('C', 1400, 2048));
+		assertFalse(InspectWalk.oddAdvance(0x01C5, 3500, 2048)); // titlecase Dž
+	}
 }

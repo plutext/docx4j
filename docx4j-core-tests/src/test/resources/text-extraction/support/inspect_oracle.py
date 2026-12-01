@@ -413,6 +413,64 @@ def complex_script(c):
         or 0xFE70 <= o <= 0xFEFF
 
 
+def east_asia_slot(c, hint, lang_east_asia):
+    """Whether ECMA-376-1 17.3.2.26's table gives a character the run's eastAsia font, as docx4j's
+    RunFontSelector.isEastAsiaSlot reads it (CR-050 phase 7): the CJK ranges always, the shared ranges the
+    table names under w:hint="eastAsia" (Latin Extended and Latin Extended Additional for a Chinese
+    w:lang/@w:eastAsia only)"""
+    o = ord(c)
+    hint_ea = hint == 'eastAsia'
+    zh = lang_east_asia is not None and 'zh' in lang_east_asia
+    if o > 0xFFFF or o <= 0x7F:
+        return False
+    if 0xA0 <= o <= 0xFF:
+        if not hint_ea:
+            return False
+        if o in (0xA1, 0xA4, 0xA7, 0xA8, 0xAA, 0xAD, 0xAF, 0xD7, 0xF7) or 0xB0 <= o <= 0xB4 or 0xB6 <= o <= 0xBA \
+                or 0xBC <= o <= 0xBF:
+            return True
+        return zh and o in (0xE0, 0xE1, 0xE8, 0xE9, 0xEA, 0xEC, 0xED, 0xF2, 0xF3, 0xF9, 0xFA, 0xFC)
+    if 0x0100 <= o <= 0x02AF:
+        return hint_ea and zh
+    if 0x02B0 <= o <= 0x04FF:
+        return hint_ea
+    if 0x0590 <= o <= 0x07BF:
+        return False
+    if 0x0900 <= o <= 0x0DFF or 0x0E00 <= o <= 0x0EFF or 0x1000 <= o <= 0x109F or 0x1780 <= o <= 0x17FF \
+            or 0x19E0 <= o <= 0x19FF:
+        return False
+    if 0x1100 <= o <= 0x11FF:
+        return True
+    if 0x1E00 <= o <= 0x1EFF:
+        return hint_ea and zh
+    if 0x2000 <= o <= 0x2EFF:
+        return hint_ea
+    if 0x2F00 <= o <= 0xDFFF:
+        return True
+    if 0xE000 <= o <= 0xF8FF:
+        return hint_ea
+    if 0xF900 <= o <= 0xFAFF:
+        return True
+    if 0xFB00 <= o <= 0xFB4F:
+        return o < 0xFB1D and hint_ea
+    return 0xFE30 <= o <= 0xFE6F or 0xFF00 <= o <= 0xFFEF
+
+
+def blank_by_design(c):
+    """A glyph with no outline drawn as it should be: a space, a format character, a mark, and (CR-050 phase 7)
+    U+F020, a symbol-encoded face's space (blank in Symbol, Wingdings 1 to 3 and Webdings; U+F0A0 is drawn)"""
+    return c.isspace() or unicodedata.category(c) in ('Zs', 'Cf', 'Mn', 'Me', 'Mc') or c == '\uf020'
+
+
+def odd_advance(c, adv, em):
+    """D18's test 2: a letter's advance zero, or over 1.5 em; a modifier letter and a letter with no base not
+    tested, a titlecase letter's width not tested, nor (CR-050 phase 7) an Arabic letter's"""
+    cat = unicodedata.category(c)
+    if not cat.startswith('L') or cat == 'Lm' or not base_letter(c):
+        return False
+    return adv == 0 or (adv > 1.5 * em and cat != 'Lt' and script(c) != 'ARABIC')
+
+
 def symbol_font(name):
     if not name:
         return False
@@ -1735,6 +1793,11 @@ class Inspector:
             return self.font(f, 'cs', 'cstheme')
         if ord(c) < 0x80:
             return self.font(f, 'ascii', 'asciiTheme')
+        lang = prop(layers, 'lang')
+        if east_asia_slot(c, f.get(wq('hint')), lang.get(wq('eastAsia')) if lang is not None else None):
+            ea = self.font(f, 'eastAsia', 'eastAsiaTheme')
+            if ea is not None:                               # "eastAsia (or eastAsiaTheme) if defined", else hAnsi
+                return ea
         return self.font(f, 'hAnsi', 'hAnsiTheme')
 
     def symbol_char(self, p, r, c):
@@ -1799,9 +1862,8 @@ class Inspector:
             glyph = face['cmap'].get(ord(c))
             if glyph is None or glyph == '.notdef':
                 continue
-            cat = unicodedata.category(c)
             if not face['outline'](glyph):
-                if not (c.isspace() or cat in ('Zs', 'Cf', 'Mn', 'Me', 'Mc')):
+                if not blank_by_design(c):
                     blank.append(i)
                 continue
             if symbol_font(name):
@@ -1817,7 +1879,7 @@ class Inspector:
         """D18's four tests as calibrated on the layout-fidelity corpora's embedded faces (CR-050 phase 1): a
         compatibility character is not tested; "drawn as" another character is evidence only where the two are
         not the same letter (same_letter) and the other is a letter or digit and no compatibility form; a
-        modifier letter's advance is not tested, nor a titlecase letter's width"""
+        modifier letter's advance is not tested, nor a titlecase letter's width, nor (phase 7) an Arabic letter's"""
         cat = unicodedata.category(c)
         if not (cat.startswith('L') or cat == 'Nd') or compatibility(c):
             return False
@@ -1825,7 +1887,7 @@ class Inspector:
             if g == glyph and chr(code) != c and evidence(c, chr(code)):
                 return True                                  # test 1: a shared glyph
         adv = face['hmtx'][glyph][0]
-        if cat.startswith('L') and cat != 'Lm' and base_letter(c) and (adv == 0 or (adv > 1.5 * face['em'] and cat != 'Lt')):
+        if odd_advance(c, adv, face['em']):
             return True                                      # test 2: zero, or over 1.5 em
         if face['names']:
             u = agl.toUnicode(glyph)

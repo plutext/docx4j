@@ -73,6 +73,7 @@ import javax.xml.xpath.XPathConstants;
 import jakarta.xml.bind.JAXBElement;
 import jakarta.xml.bind.Marshaller;
 
+import org.docx4j.fonts.RunFontSelector;
 import org.docx4j.jaxb.Context;
 import org.docx4j.jaxb.McPurpose;
 import org.docx4j.jaxb.McSelection;
@@ -94,6 +95,7 @@ import org.docx4j.wml.CTShd;
 import org.docx4j.wml.CTTblStylePr;
 import org.docx4j.wml.PPr;
 import org.docx4j.wml.RPr;
+import org.docx4j.wml.STHint;
 import org.docx4j.wml.STTheme;
 import org.docx4j.wml.Tbl;
 import org.docx4j.wml.Tc;
@@ -1517,9 +1519,30 @@ final class InspectWalk {
 		}
 		Element f = prop(layers, "rFonts");
 		if (f == null) return null;
-		if (complexScript(c) || Boolean.TRUE.equals(on(prop(layers, "cs"))) || Boolean.TRUE.equals(on(prop(layers, "rtl")))) return font(f, "cs", "cstheme");
-		if (c < 0x80) return font(f, "ascii", "asciiTheme");
+		boolean cs = Boolean.TRUE.equals(on(prop(layers, "cs"))) || Boolean.TRUE.equals(on(prop(layers, "rtl")));
+		Element lang = prop(layers, "lang");
+		String slot = slot(c, cs, w(f, "hint"), lang == null ? null : w(lang, "eastAsia"));
+		if (slot.equals("cs")) return font(f, "cs", "cstheme");
+		if (slot.equals("ascii")) return font(f, "ascii", "asciiTheme");
+		if (slot.equals("eastAsia")) {
+			String ea = font(f, "eastAsia", "eastAsiaTheme");
+			if (ea != null) return ea; // "eastAsia (or eastAsiaTheme) if defined", else hAnsi, as RunFontSelector reads it
+		}
 		return font(f, "hAnsi", "hAnsiTheme");
+	}
+
+	/**
+	 * The {@code w:rFonts} slot whose face draws a character (D18): {@code cs} for a complex-script character or
+	 * a run marked {@code w:cs} or {@code w:rtl}; {@code ascii} below U+0080; {@code eastAsia} where ECMA-376-1
+	 * 17.3.2.26's table gives it, with {@code w:hint} and {@code w:lang/@w:eastAsia}, as
+	 * {@link RunFontSelector#isEastAsiaSlot} reads it (phase 7: it was {@code hAnsi}, so East Asian text was tested
+	 * in the Latin face, whose embedded subset holds no glyph for it); {@code hAnsi} otherwise.
+	 */
+	static String slot(int c, boolean cs, String hint, String langEastAsia) {
+		if (complexScript(c) || cs) return "cs";
+		if (c < 0x80) return "ascii";
+		if (RunFontSelector.isEastAsiaSlot(c, "eastAsia".equals(hint) ? STHint.EAST_ASIA : null, langEastAsia)) return "eastAsia";
+		return "hAnsi";
 	}
 
 	/**
@@ -1632,9 +1655,8 @@ final class InspectWalk {
 			used[1] = (Integer) used[1] + 1;
 			Integer glyph = face.glyph(c);
 			if (glyph == null || glyph == 0) continue;
-			String cat = category(c);
 			if (!face.outline(glyph)) {
-				if (!(isSpace(c) || cat.equals("Zs") || cat.equals("Cf") || cat.equals("Mn") || cat.equals("Me") || cat.equals("Mc"))) {
+				if (!blankByDesign(c)) {
 					if (blankFirst < 0) blankFirst = i;
 					blankLast = i;
 				}
@@ -1663,18 +1685,17 @@ final class InspectWalk {
 	 * character (a presentation form, a ligature, a width variant) is not tested, its glyph being a
 	 * variant by design; "drawn as" another character is evidence only where the two are not
 	 * {@link #sameLetter the same letter} and the other is no compatibility form; a modifier letter's
-	 * advance is not tested, nor a titlecase letter's width; a glyph name names every character the AGL
-	 * gives it.
+	 * advance is not tested, nor a titlecase letter's width, nor (phase 7) an Arabic letter's
+	 * ({@link #oddAdvance}); a glyph name names every character the AGL gives it.
 	 */
 	static String mismatch(InspectFace face, int c, int glyph, Set<String> features) {
-		String cat = category(c);
 		if (!letterOrDigit(c) || compatibility(c)) return null;
 		for (int d : face.codes(glyph)) {
 			if (d == c || !evidence(c, d)) continue;
 			return "its glyph is " + new String(Character.toChars(d)) + "'s"; // test 1: a shared glyph
 		}
 		int adv = face.advance(glyph);
-		if (cat.startsWith("L") && !cat.equals("Lm") && !base(c).isEmpty() && (adv == 0 || adv > 1.5 * face.unitsPerEm && !cat.equals("Lt"))) {
+		if (oddAdvance(c, adv, face.unitsPerEm)) {
 			return "its advance is " + adv; // test 2: zero, or over 1.5 em
 		}
 		if (face.hasNames()) {
@@ -1689,6 +1710,28 @@ final class InspectWalk {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * D18's test 2: a letter's advance zero, or over 1.5 em; a modifier letter and a letter with no base not tested, a
+	 * titlecase letter's width not tested, nor (phase 7) an Arabic letter's, which a display face draws as wide as
+	 * 1.7 em by design (CTraditional Arabic's teh, 3,542 units of 2,048).
+	 */
+	static boolean oddAdvance(int c, int adv, int unitsPerEm) {
+		String cat = category(c);
+		if (!cat.startsWith("L") || cat.equals("Lm") || base(c).isEmpty()) return false;
+		if (adv == 0) return true;
+		return adv > 1.5 * unitsPerEm && !cat.equals("Lt") && !script(c).equals("ARABIC");
+	}
+
+	/**
+	 * Whether a character drawn with a glyph that has no outline is drawn as it should be: a space, a format
+	 * character, a mark, and (phase 7) U+F020, a symbol-encoded face's space (0x20 in its (3,0) subtable; blank in
+	 * Symbol, Wingdings 1 to 3 and Webdings alike, where U+F0A0 is a drawn glyph).
+	 */
+	static boolean blankByDesign(int c) {
+		String cat = category(c);
+		return isSpace(c) || cat.equals("Zs") || cat.equals("Cf") || cat.equals("Mn") || cat.equals("Me") || cat.equals("Mc") || c == 0xF020;
 	}
 
 	private static boolean letterOrDigit(int c) {

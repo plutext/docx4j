@@ -2533,6 +2533,52 @@ public class RunFontSelector {
     	return hAnsi;
     }
 
+    /**
+     * Whether the [MS-OI29500] 17.3.2.26 table, as {@link #fontFor} reads it, gives a
+     * character the run's eastAsia font (eastAsia or eastAsiaTheme): the Hangul Jamo, the CJK
+     * ranges, the CJK compatibility ideographs and forms and the halfwidth and fullwidth forms
+     * always; under hint=eastAsia, the shared ranges the table names (Latin-1's listed
+     * characters, those of Latin Extended and Latin Extended Additional only for a Chinese
+     * w:lang/@eastAsia, the modifier letters to Cyrillic, punctuation to the symbols, the
+     * private use area). Where the run names no eastAsia font the table's hAnsi applies, as
+     * fontFor reads it. Characters outside the Basic Multilingual Plane: false, as fontFor.
+     * The inspector's font tests (CR-050 D18) choose a face by it;
+     * RunFontSelectorDispatchTest checks it against fontFor for every BMP character.
+     *
+     * @since 17.3.8
+     */
+    public static boolean isEastAsiaSlot(int cp, STHint hint, String langEastAsia) {
+    	boolean hintEA = hint == STHint.EAST_ASIA;
+    	boolean zh = langEastAsia!=null && langEastAsia.contains("zh");
+    	if (cp > 0xFFFF || cp <= 0x7F) return false;
+    	char c = (char)cp;
+    	if (c>=' ' && c<='ÿ') {
+    		if (!hintEA) return false;
+    		if (c=='¡' || c=='¤' || (c>='§' && c<='¨') || c=='ª'
+    				|| c=='­' || c=='¯' || (c>='°' && c<='´')
+    				|| (c>='¶' && c<='º') || (c>='¼' && c<='¿')
+    				|| c=='×' || c=='÷') return true;
+    		return zh && ((c>='à' && c<='á') || (c>='è' && c<='ê')
+    				|| (c>='ì' && c<='í') || (c>='ò' && c<='ó')
+    				|| (c>='ù' && c<='ú') || c=='ü');
+    	}
+    	if (c>='Ā' && c<='ʯ') return hintEA && zh;
+    	if (c>='ʰ' && c<='ӿ') return hintEA;
+    	if (c>='֐' && c<='޿') return false;
+    	if ((c>='ऀ' && c<='෿') || (c>='฀' && c<='໿') || (c>='က' && c<='႟')
+    			|| (c>='ក' && c<='៿') || (c>='᧠' && c<='᧿')) return false;
+    	if (c>='ᄀ' && c<='ᇿ') return true;
+    	if (c>='Ḁ' && c<='ỿ') return hintEA && zh;
+    	if (c>=' ' && c<='⻿') return hintEA;
+    	if (c>='⼀' && c<='\uDFFF') return true;
+    	if (c>='' && c<='') return hintEA;
+    	if (c>='豈' && c<='﫿') return true;
+    	if (c>='ﬀ' && c<='ﭏ') return c<'יִ' && hintEA;
+    	if (c>='︰' && c<='﹯') return true;
+    	if (c>='＀' && c<='￯') return true;
+    	return false;
+    }
+
     /** the Word-2016 face for a symbol the hAnsi font lacks; Segoe UI Symbol is a Windows
      *  face, so elsewhere the run's own font is named and the coverage pass finds one
      *  (FontFallback.isSymbol, measured order: Segoe UI Symbol, Noto Sans Symbols 2, ...) */

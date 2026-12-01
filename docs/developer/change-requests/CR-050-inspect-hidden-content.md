@@ -28,8 +28,9 @@ Four phases (§5); decisions in §6: D1 to D8 and D11 to D20 taken by Jason on 1
 metafile's, built the same day as phase 3's first item (§5). **Phase 6 started 2026-12-01** (§5, "Phase 6", Jason:
 "move the inspector onto PropertyResolver"): the walk's properties through `PropertyResolver`, overturning phase
 0's ratified "last that sets it wins". **Phase 7 started 2026-12-01** (§5, "Phase 7"; core-ts's finding; Jason: "the
-fold now, plus a reading of the 19"): Persian faces' shared Arabic letters folded in D18's base; the 19 documents
-still flagged read, three further changes proposed.
+fold now, plus a reading of the 19"): Persian faces' shared Arabic letters folded in D18's base (d0566e30b); the 19
+documents still flagged read, and the three changes the reading proposed built (Jason: "commit phase 7 there do all 3
+follow-up fixes"): East Asian text in its own face, a symbol face's space, Arabic letters' width; 11 of the 835 flagged.
 
 The specification is the portfolio's *WordprocessingML Text Extraction*, WD 0.16
 (`docx4j-portfolio/docs/text_extraction_specification_wd.md`, dae90bf), cited as **WD**: its §9,
@@ -1161,11 +1162,36 @@ fontTools):
 | Chinese faces (仿宋, 方正仿宋_GBK, CESI宋体-GB2312) | 2 (Word 14; WPS 10.8) | CJK characters tested in the `w:hAnsi` face, whose embedded subset has an empty glyph for them; the run's `w:eastAsia` face (方正小标宋简体, 黑体) draws or doesn't map them | `fontOf` never takes the `w:eastAsia` slot: every character from U+0080 not complex script is tested in `w:hAnsi`'s face. **A docx4j defect** |
 | Chinese faces (仿宋, 仿宋_GB2312, 黑体) | 2 (WPS 11.1, 12.1) | `:`, `/`, `%` (the `w:ascii` slot) blank in WPS's embedded subsets, every WPS face in the document alike; one also has CJK blanks, to read again once the slot is right | the faces as embedded draw nothing for text the document uses: **true**, WPS's subsetting (named, not accommodated) |
 
-Proposed, for Jason (none built): (a) `fontOf` reads ECMA-376-1 §17.3.2.26's ranges as docx4j's `RunFontSelector`
-does, East Asian characters (and `w:hint="eastAsia"`'s shared ones) in `w:eastAsia`'s face, in Java and the oracle;
-(b) the blank test reads U+F020 and U+F0A0, a symbol face's spaces, as spaces; (c) test 2's 1.5 em bound not applied
-to an Arabic-script letter, zero still tested. With (a) to (c), 7 of the 835 would remain: the key faces, Zawgyi,
-Nudi and WPS's two, each a true finding.
+Proposed then (a) `fontOf` reading ECMA-376-1 §17.3.2.26's ranges as docx4j's `RunFontSelector` does, East Asian
+characters (and `w:hint="eastAsia"`'s shared ones) in `w:eastAsia`'s face; (b) a symbol face's space read as a space by
+the blank test; (c) test 2's 1.5 em bound not applied to an Arabic letter, zero still tested.
+
+**The three built** (Jason, the same day: "commit phase 7 there do all 3 follow-up fixes"; the fold committed first,
+d0566e30b):
+
+- (a) `RunFontSelector.isEastAsiaSlot(cp, hint, langEastAsia)`, public and static: the table's eastAsia outcomes as
+  `fontFor` reads them, `fontFor` itself unchanged (so no PDF or HTML output moves);
+  `RunFontSelectorDispatchTest.theEastAsiaSlotIsFontFors` checks the two agree on every BMP character under four
+  hints and four languages. `InspectWalk.slot` takes `w:cs` and `w:ascii` as before, then `w:eastAsia` (its theme
+  form resolved) where the table gives it, `w:hAnsi` where the run names no East Asian font, as `fontFor` does. The
+  oracle's `east_asia_slot` is the same table, character for character (311,656 outcomes compared, Java and Python).
+- (b) U+F020 only. U+F0A0, proposed with it, is a drawn glyph in Wingdings, Wingdings 2 and 3 and Webdings (and
+  unmapped in Symbol); U+F020 is blank in all five. `InspectWalk.blankByDesign`, the oracle's `blank_by_design`.
+- (c) `InspectWalk.oddAdvance`, the oracle's `odd_advance`: the script read from the character's name, as
+  `sameLetter` reads it.
+
+INSPECTION.md: `font.glyph_blank`'s exception and the slot (written out for the first time), test 2's exception, and
+`w:eastAsiaTheme` among the theme fonts. Tests: `InspectTest` (`eastAsianTextIsTestedInTheEastAsiaFace`,
+`aSymbolFacesSpaceIsNoBlank`, `anArabicLettersWidthIsNotTested`), the dispatch test above. The oracle, regenerated on a
+copy, writes the same 245 findings (the address column aside, which `ExtractionInspection` fills).
+
+**Measured** on the 835 with the three: 11 documents flagged (88 mismatch, 491 blank), not the 7 the reading foresaw.
+The 7 are there (the key faces 3, Zawgyi, Nudi, WPS's two); the 4 more are East Asian text now tested in its own
+face, each a WPS document (11.1, 12.1 three times) whose embedded East Asian subset (黑体, 仿宋, 仿宋_GB2312) has no
+outline and no bitmap for some characters the document uses while it draws others (黑体 there keeps 223 of 28,562
+glyphs): WPS's subsetting, as the two already read. So 6 of the 321 WPS documents among the 835 are flagged, and 5 of
+the 350 Word documents (the key faces, Zawgyi, Nudi), each a true finding as read. Whether WPS itself drew those
+characters in the embedded face (or another) is unmeasured; the inspector reads only the package's faces (§2.1).
 
 ## 6. Decisions
 

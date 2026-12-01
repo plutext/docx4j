@@ -163,4 +163,26 @@ public class RunFontSelectorDispatchTest {
 		// FontA maps to Liberation Sans, which has Hebrew; nothing to substitute
 		assertEquals(Arrays.asList(SANS), f);
 	}
+
+	/** isEastAsiaSlot (the inspector's, CR-050 phase 7) is fontFor's eastAsia outcome, for every BMP character, hint and language. */
+	@Test
+	public void theEastAsiaSlotIsFontFors() throws Exception {
+		RunFontSelector rfs = selector();
+		int ea = 0;
+		for (STHint hint : new STHint[] { null, STHint.DEFAULT, STHint.EAST_ASIA, STHint.CS }) {
+			for (String lang : new String[] { null, "zh-CN", "zh-TW", "ja-JP" }) {
+				for (int cp = 0; cp <= 0xFFFF; cp++) {
+					boolean table = "ea".equals(rfs.fontFor(cp, hint, lang, "ea", "ascii", "hAnsi", "cs"));
+					assertEquals(Integer.toHexString(cp) + " " + hint + " " + lang, table, RunFontSelector.isEastAsiaSlot(cp, hint, lang));
+					if (table) ea++;
+				}
+			}
+		}
+		assertTrue(ea > 0);
+		assertTrue(RunFontSelector.isEastAsiaSlot(0x534A, null, null));
+		assertFalse(RunFontSelector.isEastAsiaSlot('/', STHint.EAST_ASIA, "zh-CN"));
+		assertTrue(RunFontSelector.isEastAsiaSlot(0x00D7, STHint.EAST_ASIA, null));
+		assertFalse(RunFontSelector.isEastAsiaSlot(0x00D7, null, null));
+		assertFalse(RunFontSelector.isEastAsiaSlot(0x20000, null, null));
+	}
 }
