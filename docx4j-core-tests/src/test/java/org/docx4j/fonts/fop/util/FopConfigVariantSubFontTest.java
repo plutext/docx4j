@@ -63,8 +63,11 @@ public class FopConfigVariantSubFontTest {
 	 * the Mapper, which prefers PhysicalFonts' answer and falls back to the registration -
 	 * the same face either way, so the test does not turn on how this OS finds variation
 	 * faces (on macOS the Microsoft registry names no mac file for Liberation, and
-	 * PhysicalFonts.getItalicForm answers null).  Liberation ships as single-face .ttf, so
-	 * the variation's own sub-font is null - any non-null value here is the bug.
+	 * PhysicalFonts.getItalicForm answers null).  The same face, but not always the same
+	 * file: where the machine has Liberation installed too (Linux's
+	 * /usr/share/fonts/liberation), PhysicalFonts may answer with its copy rather than the
+	 * jar's, so the file is compared by name (2026-12-01).  Liberation ships as single-face
+	 * .ttf, so the variation's own sub-font is null - any non-null value here is the bug.
 	 */
 	@Test
 	public void aSimulatedFamilysVariantCarriesTheVariationFacesOwnSubFont() throws Exception {
@@ -83,7 +86,7 @@ public class FopConfigVariantSubFontTest {
 			mapper.registerItalicForm(noBold.getName(), italic);
 			Fonts.Font variant = entryWithTriplet(config(mapper, "Test Light"), noBold.getName(), "italic", "normal");
 			assertNotNull("(" + noBold.getName() + ", italic, normal) not declared", variant);
-			assertEquals("the italic face's file", italic.getEmbeddedURI().toString(), variant.getEmbedUrl());
+			assertEquals("the italic face's file", fileName(italic.getEmbeddedURI().toString()), fileName(variant.getEmbedUrl()));
 			assertEquals("the italic face's own sub-font", subFontOf(italic), variant.getSubFont());
 
 			// a bold face and no italic one (as Aptos Light): the bold variant entry
@@ -92,7 +95,7 @@ public class FopConfigVariantSubFontTest {
 			mapper.registerBoldForm(noItalic.getName(), bold);
 			variant = entryWithTriplet(config(mapper, "Test Upright"), noItalic.getName(), "normal", "bold");
 			assertNotNull("(" + noItalic.getName() + ", normal, bold) not declared", variant);
-			assertEquals("the bold face's file", bold.getEmbeddedURI().toString(), variant.getEmbedUrl());
+			assertEquals("the bold face's file", fileName(bold.getEmbeddedURI().toString()), fileName(variant.getEmbedUrl()));
 			assertEquals("the bold face's own sub-font", subFontOf(bold), variant.getSubFont());
 		} finally {
 			FopConfigUtil.rendererCapabilitiesForTest(null);
@@ -199,6 +202,11 @@ public class FopConfigVariantSubFontTest {
 			}
 		}
 		return null;
+	}
+
+	/** A font file's name, its folder dropped: the jar's copy of a face and the machine's are one */
+	private static String fileName(String url) {
+		return url == null ? null : url.replaceAll(".*/", "");
 	}
 
 	private static String subFontOf(PhysicalFont pf) {
