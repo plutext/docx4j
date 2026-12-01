@@ -182,9 +182,15 @@ public class Save {
 				p.getTargetPartStore().setOutputStream(realOS);
 			 
 
-			// 3. Save [Content_Types].xml
+			// 3. Save [Content_Types].xml: its Overrides for the parts this save writes, and no others (see
+			// overridesForPartsNotSaved)
 			ContentTypeManager ctm = p.getContentTypeManager();
-			p.getTargetPartStore().saveContentTypes(ctm);
+			java.util.Map<URI, org.docx4j.openpackaging.contenttype.CTOverride> notSaved = overridesForPartsNotSaved(ctm);
+			try {
+				p.getTargetPartStore().saveContentTypes(ctm);
+			} finally {
+				if (!notSaved.isEmpty()) ctm.getOverrideContentType().putAll(notSaved); // the package as it was
+			}
 			
 			// 4. Start with _rels/.rels
 
@@ -338,6 +344,48 @@ public class Save {
 		(ii) add the Part to the zip file
 		(iii) traverse its relationship
 	*/
+	/**
+	 * Takes out of the content type manager, for the time of the save, each Override naming a part this save
+	 * doesn't write: one no relationship reaches (a part the input held but nothing pointed to, a part whose last
+	 * relationship was removed), which {@link #addPartsFromRelationships} therefore never saves.  Until 17.3.8 its
+	 * Override was written all the same, naming a part not in the package (neurotic_docx_bench: a styles.xml no
+	 * relationship pointed to; a redline's pictures, their relationships replaced).  The caller puts them back.
+	 *
+	 * @return the Overrides taken out, by part name
+	 */
+	private java.util.Map<URI, org.docx4j.openpackaging.contenttype.CTOverride> overridesForPartsNotSaved(ContentTypeManager ctm) {
+		java.util.Map<URI, org.docx4j.openpackaging.contenttype.CTOverride> out = new java.util.TreeMap<URI, org.docx4j.openpackaging.contenttype.CTOverride>();
+		if (ctm == null || ctm.getOverrideContentType() == null || p.getRelationshipsPart() == null) return out;
+		java.util.Set<String> saved = new java.util.HashSet<String>(); // part names, as OPC compares them (case-insensitively)
+		reachable(p.getRelationshipsPart(), saved);
+		for (java.util.Iterator<java.util.Map.Entry<URI, org.docx4j.openpackaging.contenttype.CTOverride>> it
+				= ctm.getOverrideContentType().entrySet().iterator(); it.hasNext(); ) {
+			java.util.Map.Entry<URI, org.docx4j.openpackaging.contenttype.CTOverride> e = it.next();
+			if (!saved.contains(e.getKey().toString().toLowerCase(java.util.Locale.ROOT))) {
+				log.info("[Content_Types].xml: no Override for " + e.getKey() + ", a part this save doesn't write");
+				out.put(e.getKey(), e.getValue());
+				it.remove();
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * The names of the parts the relationships reach, as addPartsFromRelationships walks them (internal targets,
+	 * not hyperlinks), with each relationships part's own, lower-cased.
+	 */
+	private static void reachable(RelationshipsPart rp, java.util.Set<String> names) {
+		if (rp == null || rp.getRelationships() == null) return;
+		if (rp.getPartName() != null) names.add(rp.getPartName().getURI().toString().toLowerCase(java.util.Locale.ROOT));
+		for (Relationship r : rp.getRelationships().getRelationship()) {
+			if (Namespaces.HYPERLINK.equals(r.getType())) continue;
+			if (r.getTargetMode() != null && r.getTargetMode().equals("External")) continue;
+			Part part = rp.getPart(r);
+			if (part == null) continue;
+			if (names.add(part.getPartName().getURI().toString().toLowerCase(java.util.Locale.ROOT))) reachable(part.getRelationshipsPart(), names);
+		}
+	}
+
 	public void addPartsFromRelationships(RelationshipsPart rp )
 	 throws Docx4JException {
 		

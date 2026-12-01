@@ -40,6 +40,9 @@ Changes in Version 17.3.8
 - `xsi:nil` is ignored on every element, as Word ignores it: a `w:t`, table, cell, comment or style marked nil keeps its content, and Apache POI's `<w:t xsi:nil="true"/>` is an empty text. docx4j honoured the mark, so that content was lost at load (and a nil table or style lost the whole PDF), and a save wrote `<w:t xsi:nil="true"/>`. CR-089.
 - A strict document's tab alignments `start` and `end` load as `left` and `right`, as Word saves them in transitional; they were lost, and the saved `w:tab` had no `w:val`. An anchored drawing's position, or an embedded object, in a strict document's `mc:AlternateContent` is kept; it was lost (the `mc:Fallback` taken was not converted from strict). Strict's own shapes (`wp:wsp`, `wp:wgp`, `wp:wpc`) go in an `mc:AlternateContent` whose `mc:Choice` requires `wps`, `wpg` or `wpc`, as Word writes them in transitional; they stood bare in the run.
 
+### Saving
+- `[Content_Types].xml` has an Override only for the parts a save writes: one for a part no relationship reaches (the input held it but nothing pointed to it, or its relationship was removed) named a part the package didn't hold.
+
 ### Fields
 - A numeric picture's sections are read (`\# "$#,##0.00;($#,##0.00);''"`: positive, negative on the magnitude, zero), as Word reads them; such a field was refused. CR-089.
 - **Behaviour change:** in a numeric picture each `#` before the decimal point with no digit is a space, the grouping comma dropped with it, and a negative number's sign comes before its first digit, as Word writes them: `$#,##0.00` gives `$ 150.00`, `$   0.00` and `$-1,234.50`, where docx4j gave `$150.00`, `$.00` and `-$1,234.50`. Mail merge output changes with it. A grouping comma before the digits (`,0.00`) groups by three. CR-089.
