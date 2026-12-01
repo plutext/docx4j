@@ -24,6 +24,10 @@ Claude Fable 5.2
 Changes in Version 17.3.8
 --------------------------
 
+### Bump deps
+
+    com.google.guava:guava (docx4j-documents4j-local, -remote) ...   32.0.1-jre -> 33.8.0-jre (GHSA-xxph-c9ww-hj94)
+
 ### Loading
 - A twips or half-point measure written as a universal measure (`10mm`, `0.5in`, `12pt`, `3pc`), which ECMA-376 allows from its 2nd edition, is read as Word reads it (a millimetre at 56.7 twips, truncated; a minus sign dropped in a twips measure and kept in a half-point one); it was dropped, and page margins so written lost the whole PDF. CR-089.
 - A table's width, indent, cell margin or cell spacing (`CT_TblWidth/@w:w`) given in a unit (`5cm`) is read as Word reads it: twips, its sign kept, of type dxa whatever `w:type` says; one given as a percentage (`50%`) is read as Word reads it too: whole percents, of type pct whatever `w:type` says. Both were dropped. CR-089.
