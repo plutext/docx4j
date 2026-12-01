@@ -149,6 +149,11 @@ principle (phase 8) named and not accommodated.
   after the carried rows, the columns come out less even (unmeasured). docx4j side: writing near-equal widths as
   equal avoids this document but not the class (175/175.05pt fails as often as 140/210pt, 104 of 396 each), so no
   docx4j change. Recorded as Enterprise CR-001 §6.6 item 101 (Enterprise 86d3148); building on Jason's word.
+  **Built and merged (2026-12-02):** fop/CR-068 on Jason's word ("build fop/CR-068"), drop r110 (7a14f252f; only
+  `UnequalColumnBalancer` differs from r109); gated here as b604 against b603: 0 movers, every event count equal,
+  scoreboards and probes identical (Enterprise attempts.md 6ce97f3); under strict on r110 `a621727bdf…` complete,
+  round 9's 46 refused as before, round 8's AW, AX and AY complete. Merged into 2.12-docx4j.3 at 86466083e (Jason:
+  "merge"), its release jars equal to r110's: b604 is the baseline, and round 10 runs on r110.
 - **V4.** xmlgraphics-commons', like V2 (set aside, Jason, round 5), but unlike V2's pictures this one is whole: a
   single forbidden chunk. docx4j could drop a `tRNS` chunk from a colour type 4 or 6 PNG before FOP reads the
   picture, or test the picture with FOP's loader first and leave it out, reported; upstream, xmlgraphics-commons
