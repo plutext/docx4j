@@ -359,15 +359,83 @@ java.lang.IllegalArgumentException:
 
 
 
-  <!-- Handle  <w:sym w:font="Wingdings" w:char="F04A" /> -->
-  <xsl:template match="w:sym">
-    <w:r>
-      <xsl:apply-templates select="../../w:rPr" mode="omitDeletions"/>
-      <xsl:copy>
-        <xsl:apply-templates select="@*|node()"/>
-      </xsl:copy>
-    </w:r>
+  <!-- A run's content other than text (a break, a tab, a symbol, a field's characters ..): each in a run of its own,
+       with the run's properties, in a w:del where diffx marks it deleted and a w:ins where it marks it inserted, as Word
+       marks them; a deleted one's attributes (diffx's del:type, del:fldCharType ..) back in its own namespace.  Until
+       17.3.8 a deleted one was dropped (rejecting the changes ran a deleted paragraph's lines together, and left a
+       deleted field without its characters) and an inserted one was written unmarked, so that rejecting kept it; a
+       tab or a symbol was unmarked either way. -->
+  <xsl:template match="w:r/w:br | w:r/w:cr | w:r/w:tab | w:r/w:sym | w:r/w:fldChar | w:r/w:noBreakHyphen | w:r/w:softHyphen | w:r/w:ptab" priority="4">
+    <xsl:choose>
+      <xsl:when test="@dfx:delete or parent::w:r[@dfx:delete]">
+        <w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+          <w:r>
+            <xsl:apply-templates select="../w:rPr" mode="omitDeletions"/>
+            <xsl:copy><xsl:apply-templates select="@*" mode="deleted-attributes"/></xsl:copy>
+          </w:r>
+        </w:del>
+      </xsl:when>
+      <xsl:when test="@dfx:insert or parent::w:r[@dfx:insert]">
+        <w:ins w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+          <w:r>
+            <xsl:apply-templates select="../w:rPr" mode="omitDeletions"/>
+            <xsl:copy><xsl:apply-templates select="@*"/></xsl:copy>
+          </w:r>
+        </w:ins>
+      </xsl:when>
+      <xsl:otherwise>
+        <w:r>
+          <xsl:apply-templates select="../w:rPr" mode="omitDeletions"/>
+          <xsl:copy><xsl:apply-templates select="@*"/></xsl:copy>
+        </w:r>
+      </xsl:otherwise>
+    </xsl:choose>
   </xsl:template>
+
+  <!-- A field's code, each piece in a run: a piece diffx marks deleted (or of a code deleted whole) w:delInstrText in a
+       w:del, one it marks inserted (or of a code inserted whole) w:instrText in a w:ins, the rest w:instrText.  Until
+       17.3.8 a deleted code was written as w:delText, text to Word: rejecting the changes showed it. -->
+  <xsl:template match="w:r/w:instrText" priority="4">
+    <xsl:variable name="deleted" select="boolean(@dfx:delete or parent::w:r[@dfx:delete])"/>
+    <xsl:variable name="inserted" select="boolean(@dfx:insert or parent::w:r[@dfx:insert])"/>
+    <xsl:for-each select="node()">
+      <xsl:choose>
+        <xsl:when test="self::dfx:del or self::del or (self::text() and $deleted)">
+          <w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+            <w:r>
+              <xsl:apply-templates select="ancestor::w:r[1]/w:rPr" mode="omitDeletions"/>
+              <w:delInstrText xml:space="preserve"><xsl:value-of select="."/></w:delInstrText>
+            </w:r>
+          </w:del>
+        </xsl:when>
+        <xsl:when test="self::dfx:ins or self::ins or (self::text() and $inserted)">
+          <w:ins w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+            <w:r>
+              <xsl:apply-templates select="ancestor::w:r[1]/w:rPr" mode="omitDeletions"/>
+              <w:instrText xml:space="preserve"><xsl:value-of select="."/></w:instrText>
+            </w:r>
+          </w:ins>
+        </xsl:when>
+        <xsl:otherwise>
+          <w:r>
+            <xsl:apply-templates select="ancestor::w:r[1]/w:rPr" mode="omitDeletions"/>
+            <w:instrText xml:space="preserve"><xsl:value-of select="."/></w:instrText>
+          </w:r>
+        </xsl:otherwise>
+      </xsl:choose>
+    </xsl:for-each>
+  </xsl:template>
+
+  <!-- a deleted element's attributes are in diffx's del: namespace: back in its own (w:val, m:val, w:ascii ..);
+       diffx's own markers go -->
+  <xsl:template match="@del:*" mode="deleted-attributes">
+    <xsl:choose>
+      <xsl:when test="local-name()='space'"><xsl:attribute name="xml:space"><xsl:value-of select="."/></xsl:attribute></xsl:when>
+      <xsl:otherwise><xsl:attribute name="{local-name()}" namespace="{namespace-uri(..)}"><xsl:value-of select="."/></xsl:attribute></xsl:otherwise>
+    </xsl:choose>
+  </xsl:template>
+  <xsl:template match="@*[namespace-uri()='http://www.topologi.com/2005/Diff-X' or namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert']" mode="deleted-attributes"/>
+  <xsl:template match="@*" mode="deleted-attributes"><xsl:copy/></xsl:template>
   
   <xsl:template match="w:sectPr">
       <xsl:copy>
@@ -616,7 +684,8 @@ java.lang.IllegalArgumentException:
 
 	<xsl:template match="*" mode="deleted-math">
 		<xsl:copy>
-			<xsl:apply-templates select="@*|node()" mode="deleted-math"/>
+			<xsl:apply-templates select="@*" mode="deleted-attributes"/>
+			<xsl:apply-templates select="node()" mode="deleted-math"/>
 		</xsl:copy>
 	</xsl:template>
 	<xsl:template match="*" mode="inserted-math">
@@ -624,16 +693,7 @@ java.lang.IllegalArgumentException:
 			<xsl:apply-templates select="@*|node()" mode="inserted-math"/>
 		</xsl:copy>
 	</xsl:template>
-	<!-- a deleted element's attributes are in diffx's del: namespace: back in its own (m:val, w:ascii ..) -->
-	<xsl:template match="@del:*" mode="deleted-math">
-		<xsl:choose>
-			<xsl:when test="local-name()='space'"><xsl:attribute name="xml:space"><xsl:value-of select="."/></xsl:attribute></xsl:when>
-			<xsl:otherwise><xsl:attribute name="{local-name()}" namespace="{namespace-uri(..)}"><xsl:value-of select="."/></xsl:attribute></xsl:otherwise>
-		</xsl:choose>
-	</xsl:template>
-	<!-- (an element in it diffx matched keeps its own attributes; diffx's own markers go) -->
-	<xsl:template match="@*[namespace-uri()='http://www.topologi.com/2005/Diff-X' or namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert']" mode="deleted-math"/>
-	<xsl:template match="@*" mode="deleted-math"><xsl:copy/></xsl:template>
+	<!-- (a deleted element's attributes: the deleted-attributes mode; an element in it diffx matched keeps its own) -->
 	<xsl:template match="@*[namespace-uri()='http://www.topologi.com/2005/Diff-X' or namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert']" mode="inserted-math"/>
 	<xsl:template match="@*" mode="inserted-math"><xsl:copy/></xsl:template>
 	<xsl:template match="m:t" mode="deleted-math"><xsl:call-template name="math-text"/></xsl:template>
@@ -801,14 +861,6 @@ java.lang.IllegalArgumentException:
 
 
 
-  <xsl:template match="w:tab[parent::w:r]"> <!-- so we don't match tab in properties -->
-
-    <w:r>
-      <xsl:apply-templates select="../w:rPr" mode="omitDeletions"/>
-      <w:tab/> 
-    </w:r>
-
-  </xsl:template>
 
 
   <xsl:template match="dfx:ins|ins" > <!--  2018 Feb: both these occur! -->

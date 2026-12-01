@@ -516,4 +516,45 @@ public class RedlineWordValidityTest {
 		assertFalse(embed, embed.matches(".* ins:\\w+=.*"));
 		assertTrue(embed, embed.contains("w:shapeId=\"145\""));
 	}
+
+	/** The redline read as accepted (w:del dropped) or rejected (w:ins dropped); a paragraph mark's own w:del or w:ins too */
+	private static String view(String xml, boolean accept) {
+		String gone = accept ? "del" : "ins";
+		return xml.replaceAll("<w:" + gone + " [^>]*/>", "").replaceAll("(?s)<w:" + gone + " [^>]*>.*?</w:" + gone + ">", "");
+	}
+
+	private static int count(String xml, String regex) {
+		return all(xml, regex).size();
+	}
+
+	private static final String FIELD = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> PAGE </w:instrText></w:r>"
+			+ "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+
+	/**
+	 * A run's content other than text is marked as Word marks it, each in a run in a w:del or w:ins: a break, a tab, a
+	 * field's characters, its code (w:delInstrText when deleted).  A deleted one was dropped (neurotic_docx_bench: a
+	 * deleted paragraph's lines ran together on reject, in 26 of its 100 pairs; a deleted field kept its code as text and
+	 * lost its characters) and an inserted one written unmarked; a tab was unmarked either way.
+	 */
+	@Test public void aRunsOtherContentIsMarkedAsWordMarksIt() throws Exception {
+		String older = "<w:p><w:r><w:t>Alpha</w:t><w:br/><w:t>beta</w:t><w:tab/><w:t>gamma</w:t></w:r></w:p>"
+				+ "<w:p><w:r><w:t>Same</w:t></w:r></w:p><w:p><w:r><w:t>Page </w:t></w:r>" + FIELD + "</w:p>";
+		String newer = "<w:p><w:r><w:t>Same</w:t></w:r></w:p>"
+				+ "<w:p><w:r><w:t>Delta</w:t></w:r><w:r><w:br w:type=\"page\"/></w:r><w:r><w:t>epsilon</w:t><w:tab/><w:tab/><w:t>zeta</w:t></w:r></w:p>";
+		String out = diff(body(newer), body(older));
+		String accepted = view(out, true), rejected = view(out, false);
+		assertEquals(out, 1, count(rejected, "<w:br[ />]"));
+		assertEquals(out, 1, count(accepted, "<w:br [^>]*w:type=\"page\""));
+		assertEquals(out, 0, count(accepted, "<w:br/|<w:br />"));
+		assertEquals(out, 1, count(rejected, "<w:tab[ />]"));
+		assertEquals(out, 2, count(accepted, "<w:tab[ />]"));
+		assertEquals(out, 3, count(rejected, "<w:fldChar [^>]*w:fldCharType=\"(?:begin|separate|end)\""));
+		assertEquals(out, 0, count(accepted, "<w:fldChar"));
+		assertEquals(out, " PAGE ", String.join("", all(rejected, "<w:delInstrText[^>]*>([^<]*)</w:delInstrText>")));
+		assertFalse(out, out.matches("(?s).*<w:delText[^>]*>\\s*PAGE.*"));
+		for (String revision : all(out, "(<w:(?:del|ins) [^>]*[^/]>.*?</w:(?:del|ins)>)")) {
+			assertTrue(out, revision.matches("(?s)<w:(?:del|ins) [^>]*>\\s*<w:r[ >].*")); // a run inside every revision
+		}
+	}
+
 }
