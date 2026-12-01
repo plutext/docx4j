@@ -87,5 +87,27 @@ numeric picture, phase 10) has no counterpart here to show it evaluated; phase 1
   paths; corpus documents local only).
 - **V2.** Set aside (Jason, round 5).
 
+**The fork's reading** (its session, the same day; tools and synthetic cut-downs, base-14 fonts and no corpus text, in
+`~/fop-session-tools/2026-12-01-cr089-r8/fork/`, a README for each). Each is the fork's own, each is in the released
+.2, none is upstream-bound (Apache FOP has none of these paths), and two have **silent variants** that lose content
+with no exception. Nothing built.
+
+| Class | Cause (fork commit, since) | Cut-down | Silent variant | docx4j-side avoidance | Fix sketch (overlay) |
+|---|---|---|---|---|---|
+| AW | fop/CR-024 phase B (520a4ccd7, 2026-11-11): `WordLineLayoutManager`'s soft-return maps (`continuesFrom`, `sequenceEndSegment`) are cleared only when sequence 0 is broken (:3970); a band's edge restart (`handleFloatLayout`) cuts the paragraph's first sequences, and where the cut list begins with a soft return's block no sequence 0 is broken, so `afterLineBreaks` reads the previous pass's map (`{22=20}`) against 16 sequences. Word mode only | `aw/cut/min.fo`: a 2 pt both-sides obstacle at a paragraph's top, then text and soft returns | where the stale indexes fall within the shorter list, two full-width lines below the band are joined and the soft return lost (`aw/cut/silent.fo`); no words lost. Prevalence unmeasured | none that keeps the layout (U+2028 for each soft return loses a pair's empty line; no `fox:wrap` on the drawings loses the wrap) | clear both maps at the end of `afterLineBreaks`: the cut-downs and the silent case lay out right; the document in 2 pages (Word 1, unread) |
+| AX | fop/CR-024 phase A §11.12 (c79fefc86, 2026-10-15; bisected r37 good, r38 bad): a float's edge falls before a nested float's anchor box, whose null position ends its chain at the inner block; `handleFloatLayout`'s "self" case (:1665-1686) makes the inner block its own restart child, and `BlockStackingLayoutManager:282` runs past its children. Not CR-052's or CR-060's mechanism. Both modes; plain XSL reaches it | `ax/ax-min.fo`: a 63 pt left float, four one-line blocks, then a nested block holding an empty `fo:block-container` and an empty `fo:float` (fails for float heights 61 to 66 pt) | none found | writing the `fo:float` before its holder `fo:block-container`: the document converts on r108 in 8 pages (the fix sketch's 6; neither compared with Word) | where "self" lands on a block, read on to the first following element whose chain names a child below it: the cut-downs lay out; the stripped document as Apache's page count, no character of Apache's missing; the document in 6 pages |
+| AY | fop/CR-026 phase B (1d6dd8be6, 2026-10-08; in .6 onward): `UnequalColumnBalancer`'s trials make new table managers, which store their cell manager and elements on the FO tree's `PrimaryGridUnit` (`RowGroupLayoutManager:106`, `:124`); the real table then paints with the last trial's (`RowPainter.addAreasForCell:425`), its areas going to the trial's tree. A table in column 1 of unequal columns before a `span="all"` block (column 2 is laid out again after the trials). In the document: the 339.9 pt inline text box in a section of `fox:column-widths="346.3pt 376.15pt"`. Both modes | `ay/tbl-inline.fo`: columns of 140 pt and 210 pt, the table in an `fo:inline-container`'s absolutely placed `fo:block-container` | **the table not drawn at all**: the same table in the flow (`ay/tbl-flow-first.fo`) exits 0 on r108 and on .2's r103, its cells' text and borders missing (checked here too: Apache FOP 2.12 draws it). Prevalence unmeasured | no `fox:column-widths`/`fox:column-gaps` (the document converts, 6 pages), losing Word's unequal widths; nothing narrower found | the balancer keeps each grid unit's cell manager, elements and length before its trials and restores them after: the cut-downs draw both cells; the document converts, 6 pages |
+
+The fork recorded them as the Enterprise CR-001 §6.6 items 98 (AW), 99 (AX) and 100 (AY).
+
+**Built and gated the same day.** On Jason's word to the fork ("build the fixes; you pick the order"): fop/CR-065 (AY),
+CR-066 (AW) and CR-067 (AX), drop r109 (branch `CR-067-nested-anchor-restart` at 51ccbf2be, on r108's code; core
+44c5ce0c.., util and events r108's files). The fork's CI 4,337 tests, 0 failures; its 556 corpus documents as on r108.
+docx4j's gate b601 (b600's classpath, phase 10's jars, with r109's core) against b600 (r108): 0 movers, every event
+count equal, the four corpora's scoreboards and the probes identical. Under strict on r109 with 25c60411f: AW, AX and AY
+complete; round 8's 41 refused as before, V2 lost; round 7's AS, AV and AT complete. **Merged** into 2.12-docx4j.3 at
+fd9e74812 the same day (Jason: "merge", to the fork; its record 24cf4a345), unreleased: the merged head's jars equal
+r109's entry for entry, so b601 is the next drop's baseline. Enterprise `attempts.md` has the b601 entry.
+
 Nothing in this round is docx4j's to fix. The producers (`producers.md`, now over rounds 2 to 8): all four are
 Microsoft Office Word's (Word 16 for AW and AY, Word 14 for AX and V2).
