@@ -747,6 +747,15 @@ public abstract class JaxbXmlPart<E> /* used directly only by DocProps parts, Re
         xmlif.setProperty(XMLInputFactory.IS_NAMESPACE_AWARE, Boolean.TRUE);
         xmlif.setProperty(XMLInputFactory.IS_REPLACING_ENTITY_REFERENCES, Boolean.TRUE);
         xmlif.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, Boolean.FALSE);
+        // No DTD: a DOCTYPE in a part read here as stored (one not yet unmarshalled) is ignored, its external DTD never
+        // fetched, as on docx4j's other readers (GHSA-q8jw-hpfh-3mr9: SUPPORT_DTD defaults to true, and the parser then
+        // fetched a DOCTYPE's SYSTEM URL, a server-side request to any address the document named). @since 17.3.8
+        xmlif.setProperty(XMLInputFactory.SUPPORT_DTD, Boolean.FALSE);
+        try {
+            xmlif.setProperty(javax.xml.XMLConstants.ACCESS_EXTERNAL_DTD, "");
+        } catch (IllegalArgumentException e) {
+            // a StAX implementation without JAXP 1.5's property (Woodstox): SUPPORT_DTD above is the guard
+        }
         
         // Nonfatal errors and warnings
         xmlif.setXMLReporter(
