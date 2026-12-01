@@ -30,6 +30,7 @@ import org.docx4j.dml.Theme;
 import org.docx4j.fonts.IdentityPlusMapper;
 import org.docx4j.fonts.KernTable;
 import org.docx4j.fonts.Mapper;
+import org.docx4j.fonts.VerticalMetrics;
 import org.docx4j.openpackaging.packages.OpcPackage;
 import org.docx4j.openpackaging.packages.SpreadsheetMLPackage;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
@@ -71,6 +72,8 @@ public final class ChartFonts {
 	private final boolean fontKernTables;
 	/** each face's kern table, or none, as {@link #kernTable} found it */
 	private final Map<String, java.util.Optional<KernTable>> kernTables;
+	/** each face's vertical metrics, or none, as {@link #verticalMetrics} found them */
+	private final Map<String, java.util.Optional<VerticalMetrics>> verticalMetrics;
 
 	private ChartFonts(String majorLatin, String minorLatin, Mapper mapper) {
 		Docx4jProperties.DefaultTheme t = Docx4jProperties.getDefaultTheme();
@@ -82,6 +85,7 @@ public final class ChartFonts {
 		this.fonts = new ConcurrentHashMap<String, Font>();
 		this.facesByFamily = new ConcurrentHashMap<String, Set<String>>();
 		this.kernTables = new ConcurrentHashMap<String, java.util.Optional<KernTable>>();
+		this.verticalMetrics = new ConcurrentHashMap<String, java.util.Optional<VerticalMetrics>>();
 		this.fontKernTables = false;
 	}
 
@@ -95,6 +99,7 @@ public final class ChartFonts {
 		this.fonts = base.fonts;
 		this.facesByFamily = base.facesByFamily;
 		this.kernTables = base.kernTables;
+		this.verticalMetrics = base.verticalMetrics;
 		this.fontKernTables = fontKernTables;
 	}
 
@@ -134,6 +139,27 @@ public final class ChartFonts {
 			}
 		});
 		return t.orElse(null);
+	}
+
+	/**
+	 * The ascent and line height Office lays a typeface's text out by ({@link VerticalMetrics}), read from the file
+	 * the typeface (as {@link #face} resolves it) is drawn in; null where it isn't drawn from a TrueType or CFF file
+	 * that has them, and Java's own line metrics serve
+	 *
+	 * @since 17.3.8
+	 */
+	public VerticalMetrics verticalMetrics(String typeface, boolean bold, boolean italic) {
+		String face = face(typeface);
+		map(face);
+		java.util.Optional<VerticalMetrics> m = verticalMetrics.computeIfAbsent(face + "|" + bold + "|" + italic, k -> {
+			try {
+				return java.util.Optional.ofNullable(VerticalMetrics.of(manager.fontFile(face, bold, italic)));
+			} catch (RuntimeException e) {
+				log.debug("No vertical metrics for " + face + ": " + e);
+				return java.util.Optional.empty();
+			}
+		});
+		return m.orElse(null);
 	}
 
 	/**

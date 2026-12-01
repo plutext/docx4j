@@ -96,9 +96,17 @@ public final class TextStyle {
 		}
 		this.font = f;
 		this.kernTable = table;
-		LineMetrics lm = font.getLineMetrics("Xg", FRC);
-		this.ascent = lm.getAscent();
-		this.line = lm.getAscent() + lm.getDescent() + lm.getLeading();
+		// Office's ascent and line (OS/2's Windows or typographic metrics), where Java's read hhea alone: real
+		// Calibri's baselines sat 0.2 em above Office's (VerticalMetrics); Java's where the face has no such file
+		org.docx4j.fonts.VerticalMetrics vm = fonts.verticalMetrics(typeface, bold, italic);
+		if (vm != null) {
+			this.ascent = vm.getAscent() * size;
+			this.line = vm.getLineHeight() * size;
+		} else {
+			LineMetrics lm = font.getLineMetrics("Xg", FRC);
+			this.ascent = lm.getAscent();
+			this.line = lm.getAscent() + lm.getDescent() + lm.getLeading();
+		}
 	}
 
 	/** The fonts the style was made with */

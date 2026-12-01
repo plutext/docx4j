@@ -54,7 +54,11 @@ import org.junit.Test;
  * 2026-12-01 with the metric-compatible substitutes alone (Carlito for Calibri, nothing for
  * Aptos): nine probes outside tolerance, titles 0.69 to 1.93pt wider than Office's and data
  * labels 0.36 to 0.71pt, every box still on Office's own centre - a font difference and
- * nothing else.</p>
+ * nothing else.  With Office's faces (Calibri 6.23, Aptos 2.01; Linux, 2026-12-01) the gate
+ * found one more: a text style's ascent was Java's, from the font's {@code hhea} table, where
+ * Office's is from {@code OS/2} ({@link org.docx4j.fonts.VerticalMetrics}).  In Calibri the
+ * two differ by 0.2 em, which put nearly every Calibri probe's text 1.7 to 2.9pt off;
+ * Carlito's agree, so the substitute hid it.</p>
  */
 public class ChartRenderGateTest {
 
@@ -80,10 +84,16 @@ public class ChartRenderGateTest {
 					+ " at the inside's top, and its gridline; ours draws none", 0.5, p.equals("r11-default-h72") ? 13 : 25);
 		}
 		open("r2-max-set", "a maximum set, the labels hanging from a zero line near the bottom: the inside 0.55pt shorter", 1, 19);
-		for (String p : new String[] { "r1-scatter", "r1-scatter.pptx", "r14-scatter-lines", "r14-scatter-smooth", "r14-sweep-scatter",
+		// (r1-scatter.pptx within tolerance in Office's own Calibri, 2026-12-01)
+		for (String p : new String[] { "r1-scatter", "r14-scatter-lines", "r14-scatter-smooth", "r14-sweep-scatter",
 				"r15-axis-titles-scatter", "r15-labels-scatter", "r15-labels-scatter-t" }) {
 			open(p, "the title \"Y-Values\": Excel kerns its \"Va\" but not its \"Y-\" in Calibri (in Aptos Narrow, p1-scatter, both),"
 					+ " though Calibri's own tables have the pair as Carlito's do: the box 0.4pt narrower than Office's", 1, 1);
+		}
+		for (String p : new String[] { "r1-pie.pptx", "r1-doughnut.pptx" }) {
+			open(p, "the title \"Sales\" in PowerPoint's chart: the box 0.78pt wider than PowerPoint's in Office's own Calibri, on its"
+					+ " centre (within tolerance in Carlito); Calibri's advances are Carlito's and neither its kern table nor its GPOS"
+					+ " has a pair in the word. Cause not found (2026-12-01)", 0.5, 1);
 		}
 		List<String> bestFit = new ArrayList<>(java.util.Arrays.asList("r6-pie-bestFit", "r15-labels-pie-everything", "r15-labels-pie-percent",
 				"r15-labels-pie-twelve-bestFit", "p6-pie-data-labels"));

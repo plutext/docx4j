@@ -32,7 +32,13 @@ the renderer's. Measured on macOS 2026-12-01 with the metric-compatible substitu
 for Calibri, nothing for Aptos): nine probes outside tolerance — `r1-column-clustered-no-txpr`,
 five of R10's, `r10-pie-style-258`, `r15-labels-boxed`, `r15-title-runs` — titles 0.69 to 1.93pt
 wider than Office's and data labels 0.36 to 0.71pt, each box still on Office's own centre.
-`ChartSweepTest` is unaffected on such a machine (its sweeps' tolerance absorbs the difference).  (Phase 0 put it in docx4j-core-tests; phase 1 moved it here,
+`ChartSweepTest` is unaffected on such a machine (its sweeps' tolerance absorbs the difference).
+Run with Office's faces (Calibri 6.23 and Aptos 2.01 from the Word VM; Linux, 2026-12-01), the gate
+found a renderer defect the substitute had hidden. A text style's ascent was Java's, read from the
+font's `hhea` table, where Office reads `OS/2` (`org.docx4j.fonts.VerticalMetrics`). In Calibri
+the two differ by 0.2 em, which put the text of nearly every Calibri probe 1.7 to 2.9pt from
+Office's; Carlito's agree. Fixed, the gate passes with the faces, `r1-pie.pptx` and
+`r1-doughnut.pptx` open (their title 0.78pt wider than PowerPoint's, cause not found).  (Phase 0 put it in docx4j-core-tests; phase 1 moved it here,
 beside the renderer it is the oracle of.)
 
 | Path | What it is |
