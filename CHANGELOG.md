@@ -122,6 +122,7 @@ Changes in Version 17.3.8
 - An embedded object's drawing (`w:object` holding `w:drawing`, as a strict document writes one) stays the object's: it was given a run, or a `w:ins` and a run, which `w:object` doesn't admit; an object inserted whole is one insertion.
 - Equations are compared: a changed one's text is marked as Word marks it (inside the math run, an `m:t` in a `w:del` or `w:ins`), and one deleted or inserted whole keeps its structure; every equation of a redline came out empty, and a deleted one went altogether.
 - diffx's markers of an inserted attribute no longer reach the redline: an element kept as DOM (a `w:object`'s `w:objectEmbed`) kept them, attributes the schema doesn't allow.
+- A row of a new table holding text of the older document (a paragraph diffx aligned into one of its cells) is not marked inserted, its own insertions and deletions marked; rejecting the changes took the older text with the row.
 
 ### Document protection
 - Restricting formatting (`ProtectDocument.restrictFormatting`) keeps and locks a style the document uses that isn't allowed, as Word does, where the style's id isn't its name (`Heading1`, "heading 1"): such a style was removed, the document's references to it left naming nothing, and its latent style left locked. `MainDocumentPart.getStylesInUse` gives ids, and they were looked up as names.

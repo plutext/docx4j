@@ -265,6 +265,30 @@ public class RedlineWordValidityTest {
 		assertTrue(out, rows.get(1).contains(">arrived</w:t>") && rows.get(1).contains(">left</w:delText>"));
 	}
 
+	/**
+	 * The mirror: a row diffx marks inserted (in a table only the newer document has) may hold content it aligned from
+	 * the older document, a paragraph of it put in a cell, its text deleted.  Such a row is not marked inserted, so that
+	 * rejecting the changes keeps the older text; its own insertions and deletions are marked.  A row inserted outright
+	 * still is.  (neurotic_docx_bench: 11 of its 100 pairs lost the older document's text so.)
+	 */
+	@Test public void anInsertedRowHoldingADeletionIsNotMarkedInserted() throws Exception {
+		String W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:dfx=\"http://www.topologi.com/2005/Diff-X\""
+				+ " xmlns:del=\"http://www.topologi.com/2005/Diff-X/Delete\" xmlns:ins=\"http://www.topologi.com/2005/Diff-X/Insert\"";
+		String in = "<w:body " + W + "><w:tbl dfx:insert=\"true\"><w:tblGrid dfx:insert=\"true\"><w:gridCol dfx:insert=\"true\" w:w=\"2000\" ins:w=\"true\"/></w:tblGrid>"
+				+ "<w:tr dfx:insert=\"true\"><w:tc dfx:insert=\"true\"><w:p dfx:insert=\"true\"><w:r dfx:insert=\"true\"><w:t dfx:insert=\"true\"><ins>new</ins></w:t></w:r></w:p></w:tc></w:tr>"
+				+ "<w:tr dfx:insert=\"true\"><w:trPr dfx:insert=\"true\"><w:cantSplit dfx:insert=\"true\"/></w:trPr><w:tc dfx:insert=\"true\"><w:p><w:r><w:t><ins>cell</ins><del>older</del></w:t></w:r></w:p></w:tc></w:tr>"
+				+ "</w:tbl></w:body>";
+		StringWriter sw = new StringWriter();
+		new Differencer().toWML(in, new StreamResult(sw), "A", Calendar.getInstance(), null, null);
+		String out = sw.toString();
+		List<String> rows = all(out, "<w:tr>.*?</w:tr>");
+		assertEquals(out, 2, rows.size());
+		assertTrue(out, rows.get(0).matches("(?s).*<w:trPr>\\s*<w:ins .*") && rows.get(0).contains(">new</w:t>"));
+		assertFalse(out, rows.get(1).matches("(?s).*<w:trPr>.*<w:ins .*</w:trPr>.*"));
+		assertTrue(out, rows.get(1).contains("<w:cantSplit"));
+		assertTrue(out, rows.get(1).contains(">cell</w:t>") && rows.get(1).contains(">older</w:delText>"));
+	}
+
 	private static String textOfLink(String out, String rid) {
 		Matcher m = Pattern.compile("<w:hyperlink [^>]*r:id=\"" + Pattern.quote(rid) + "\"[^>]*>(.*?)</w:hyperlink>", Pattern.DOTALL).matcher(out);
 		return m.find() ? m.group(1) : null;

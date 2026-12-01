@@ -1252,6 +1252,22 @@ java.lang.IllegalArgumentException:
 
 	<xsl:template match="@ins:*" priority="5" mode="inserted-table" />
 		    
+	<!-- A row diffx marks inserted may hold content it aligned from the older document (a deletion; a paragraph of
+	     the older document it put in the newer's new table): such a row is not marked inserted, its insertions and
+	     deletions marked run by run.  Until 17.3.8 it was, and rejecting the changes took the older document's text
+	     with the row.  (The mirror of the deleted row holding an insertion.) -->
+	<xsl:template match="w:tr[@dfx:insert][descendant::dfx:del or descendant::del or descendant::*[@dfx:delete]]" mode="inserted-table" priority="2">
+	<w:tr>
+		<xsl:apply-templates mode="inserted-table"/>
+	</w:tr>
+	</xsl:template>
+
+	<xsl:template match="w:trPr[@dfx:insert][ancestor::w:tr[1][descendant::dfx:del or descendant::del or descendant::*[@dfx:delete]]]" mode="inserted-table" priority="2">
+		<w:trPr>
+			<xsl:apply-templates mode="inserted-table"/>
+		</w:trPr>
+	</xsl:template>
+
 	<!--  handle case of no w:trPr  -->	    
 	<xsl:template match="w:tr[@dfx:insert]" mode="inserted-table">
 	<w:tr>
