@@ -2469,9 +2469,12 @@ def script(c):
     return name.split(' ')[0] if name else ''
 
 
-# Latin letters a face draws as another by design: dotless i and j (ccmp puts them under an accent), kra, eth
-# and d with stroke (a capitals face draws them as K and D)
-FOLD = {'\u0131': 'i', '\u0237': 'j', '\u0138': 'k', '\u00f0': 'd', '\u0111': 'd'}
+# Letters a face draws as another by design: dotless i and j (ccmp puts them under an accent), kra, eth and d
+# with stroke (a capitals face draws them as K and D); Arabic yeh, kaf and teh marbuta, which a Persian face draws
+# with the glyph of Farsi yeh, keheh and heh with yeh above (whose base, its hamza a mark, is ae), so that text typed
+# in either form looks alike (CR-050 phase 7, core-ts's finding)
+FOLD = {'\u0131': 'i', '\u0237': 'j', '\u0138': 'k', '\u00f0': 'd', '\u0111': 'd',
+        '\u064a': '\u06cc', '\u0643': '\u06a9', '\u0629': '\u06d5'}
 
 
 def simple(x, f):

@@ -1719,9 +1719,11 @@ final class InspectWalk {
 
 	/**
 	 * A character's base letter: its compatibility decomposition, marks, modifier letters and spaces
-	 * dropped, case folded, and the Latin letters a face draws as another by design folded to it (dotless
-	 * i and j, which {@code ccmp} puts under an accent; kra, eth and d with stroke, which a capitals face
-	 * draws as K and D).
+	 * dropped, case folded, and the letters a face draws as another by design folded to it: dotless i and
+	 * j, which {@code ccmp} puts under an accent; kra, eth and d with stroke, which a capitals face draws as
+	 * K and D; and Arabic yeh, kaf and teh marbuta, which a Persian face draws with the glyph of Farsi yeh,
+	 * keheh and heh with yeh above (whose base, its hamza a mark, is ae), so that text typed in either form
+	 * looks alike (CR-050 phase 7, core-ts's finding).
 	 */
 	static String base(int c) {
 		String nfkd = Normalizer.normalize(new String(Character.toChars(c)), Normalizer.Form.NFKD);
@@ -1736,8 +1738,12 @@ final class InspectWalk {
 		return sb.toString();
 	}
 
-	/** Pairs: a Latin letter, and the letter it is drawn as by design. */
-	private static final String FOLD = "\u0131i\u0237j\u0138k\u00f0d\u0111d";
+	/**
+	 * Pairs: a letter, and the letter it is drawn as by design. Latin: dotless i and j, kra, eth, d with
+	 * stroke. Arabic: yeh (U+064A) as Farsi yeh (U+06CC), kaf (U+0643) as keheh (U+06A9), teh marbuta
+	 * (U+0629) as ae (U+06D5, the base of heh with yeh above, U+06C0).
+	 */
+	private static final String FOLD = "\u0131i\u0237j\u0138k\u00f0d\u0111d\u064a\u06cc\u0643\u06a9\u0629\u06d5";
 
 	/** The GSUB features Word applies to a run: ccmp, locl and rlig always; ligatures and contextual alternates as the run says. */
 	private static Set<String> features(List<Element> layers) {

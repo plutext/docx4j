@@ -769,4 +769,22 @@ public class InspectTest {
 		assertFalse(InspectPayloads.scanTags(pages[6]).script);
 		assertTrue(InspectPayloads.scanTags(pages[7]).refs.isEmpty());
 	}
+
+	/**
+	 * D18's same letter (phase 7, core-ts's finding): a Persian face draws Arabic yeh, kaf and teh marbuta
+	 * with the glyph of Farsi yeh, keheh and heh with yeh above, by design, so those pairs are one letter,
+	 * either way round; other Arabic letters stay distinct, as the Latin folds stay as they were.
+	 */
+	@Test
+	public void persianFacesShareArabicLettersByDesign() {
+		int[][] same = { { 0x064A, 0x06CC }, { 0x0643, 0x06A9 }, { 0x0629, 0x06C0 }, { 0x0131, 'i' }, { 0x0111, 'd' } };
+		for (int[] p : same) {
+			assertTrue(Integer.toHexString(p[0]) + " " + Integer.toHexString(p[1]), InspectWalk.sameLetter(p[0], p[1]));
+			assertTrue(Integer.toHexString(p[1]) + " " + Integer.toHexString(p[0]), InspectWalk.sameLetter(p[1], p[0]));
+		}
+		int[][] distinct = { { 0x0628, 0x062A }, { 0x06CC, 0x0628 }, { 0x06A9, 0x06AF }, { 0x0629, 0x0647 }, { 'i', 'l' } };
+		for (int[] p : distinct) {
+			assertFalse(Integer.toHexString(p[0]) + " " + Integer.toHexString(p[1]), InspectWalk.sameLetter(p[0], p[1]));
+		}
+	}
 }

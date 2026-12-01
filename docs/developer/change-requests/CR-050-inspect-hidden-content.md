@@ -27,7 +27,9 @@ Four phases (§5); decisions in §6: D1 to D8 and D11 to D20 taken by Jason on 1
 `now you see it.docx`) decided (c) on 21 October 2026, the text a picture draws as characters, an SVG's and a
 metafile's, built the same day as phase 3's first item (§5). **Phase 6 started 2026-12-01** (§5, "Phase 6", Jason:
 "move the inspector onto PropertyResolver"): the walk's properties through `PropertyResolver`, overturning phase
-0's ratified "last that sets it wins".
+0's ratified "last that sets it wins". **Phase 7 started 2026-12-01** (§5, "Phase 7"; core-ts's finding; Jason: "the
+fold now, plus a reading of the 19"): Persian faces' shared Arabic letters folded in D18's base; the 19 documents
+still flagged read, three further changes proposed.
 
 The specification is the portfolio's *WordprocessingML Text Extraction*, WD 0.16
 (`docx4j-portfolio/docs/text_extraction_specification_wd.md`, dae90bf), cited as **WD**: its §9,
@@ -1125,6 +1127,45 @@ every case: `PropertyResolver` (whose `StyleUtil.toggle` already took the defaul
 CR-001's `toggle-levels` golden), the text model (on 17.3.7's, without the cell context, T09 to T12 came out inverted)
 and the inspector (its `text.hidden` findings exactly Word's hidden tokens). The probes and Word's readings are
 core-tests fixtures (`styles/toggle-w1/`), tested by `ToggleWordTest`.
+
+### Phase 7: D18 on a wider corpus (core-ts's finding)
+
+**The finding** (core-ts's CR-036 phase 3, 1 December 2026, sent to docx4j on Jason's ruling there, "send it to docx4j
+and the portfolio as a finding, with the fix docx4j's"). `Inspect.of` on 835 documents, the first holding each
+distinct embedded face whose SHA-1 begins with 0, of the 17,848 documents with embedded faces under `~/fidelity-*`:
+`font.glyph_mismatch` in 30, `font.glyph_blank` in 8, 36 in all (phase 1's calibration, on 861 documents, found
+none). Most were Persian faces: 3,327 "ی: its glyph is ي's", 3,101 "ک: its glyph is ك's", and their reverses and
+ۀ with ة. A Persian face maps Arabic yeh and Farsi yeh (U+064A, U+06CC), kaf and keheh (U+0643, U+06A9), teh marbuta
+and heh with yeh above (U+0629, U+06C0) to one glyph each, on purpose, so that text typed in either form looks alike;
+`sameLetter` read them as two letters (their bases differ, both scripts ARABIC), as it would have read ı and i
+before phase 1's fold. Evidence: `~/fidelity-cr030/cr050-d18-persian-2026-12-01/` (the 36 paths, core-ts's
+findings).
+
+**The fold** (Jason, 2026-12-01: "the fold now, plus a reading of the 19"). `InspectWalk.base` folds ي to ی, ك to ک
+and ة to ە (U+06D5, ۀ's base, its hamza a mark), as it folds ı, ȷ, ĸ, ð and đ; the oracle's `FOLD` likewise;
+INSPECTION.md's `font.glyph_mismatch` row says so. Test: `InspectTest.persianFacesShareArabicLettersByDesign` (the
+three pairs either way round; beh and teh, Farsi yeh and beh, keheh and gaf, teh marbuta and heh, i and l still
+distinct). Measured on the 835 (docx4j's jars before and after, 2 refused by the zip-bomb limit as in core-ts's
+run): before, 36 documents (5,331 mismatch, 298 blank), core-ts's numbers; after, 19 (168 mismatch, 298 blank).
+
+**The reading of the 19** (each flagged character read in the face docx4j tested, through `InspectFace`, and with
+fontTools):
+
+| Face | Documents | What it is | Reading |
+|---|---|---|---|
+| CTraditional Arabic | 7 | a wide display copy of Traditional Arabic (Compugraphic/Monotype, "Glyph Systems 1996"): ت 3,542 units of 2,048, its outline 221 to 3,387 | each letter drawn as itself, wide: test 2's 1.5 em bound fires by design. **False** |
+| TI84PlusCEKeys, TI84EmuKeys | 3 | calculator key faces: p, q, r, s, y, Í, S, e drawn as key caps 1.6 to 2.9 em wide | a person sees keys, the text says letters: **true**, as phase 1's Code 39 barcode face, ratified as found |
+| Zawgyi-One | 1 | the legacy Myanmar encoding, its code points other letters' (U+1061, 1065, 1075, 1078 drawn as subjoined kha, ca, da, pa, zero width) | **true**; the rest of such text is mis-encoded too, which D18 can't see |
+| Nudi 01 e | 1 | a legacy 8-bit Kannada face (Latin code points drawn as Kannada): æ a zero-width vowel sign, ÷ a blank glyph | **true**, likewise |
+| IPT.Nazanin, Investor In People Logo, Legacy 2014 Scotland | 3 | U+F020, a symbol-encoded face's space (0xF000 + 0x20), blank | the blank test reads a space as text. **False** |
+| Chinese faces (仿宋, 方正仿宋_GBK, CESI宋体-GB2312) | 2 (Word 14; WPS 10.8) | CJK characters tested in the `w:hAnsi` face, whose embedded subset has an empty glyph for them; the run's `w:eastAsia` face (方正小标宋简体, 黑体) draws or doesn't map them | `fontOf` never takes the `w:eastAsia` slot: every character from U+0080 not complex script is tested in `w:hAnsi`'s face. **A docx4j defect** |
+| Chinese faces (仿宋, 仿宋_GB2312, 黑体) | 2 (WPS 11.1, 12.1) | `:`, `/`, `%` (the `w:ascii` slot) blank in WPS's embedded subsets, every WPS face in the document alike; one also has CJK blanks, to read again once the slot is right | the faces as embedded draw nothing for text the document uses: **true**, WPS's subsetting (named, not accommodated) |
+
+Proposed, for Jason (none built): (a) `fontOf` reads ECMA-376-1 §17.3.2.26's ranges as docx4j's `RunFontSelector`
+does, East Asian characters (and `w:hint="eastAsia"`'s shared ones) in `w:eastAsia`'s face, in Java and the oracle;
+(b) the blank test reads U+F020 and U+F0A0, a symbol face's spaces, as spaces; (c) test 2's 1.5 em bound not applied
+to an Arabic-script letter, zero still tested. With (a) to (c), 7 of the 835 would remain: the key faces, Zawgyi,
+Nudi and WPS's two, each a true finding.
 
 ## 6. Decisions
 
