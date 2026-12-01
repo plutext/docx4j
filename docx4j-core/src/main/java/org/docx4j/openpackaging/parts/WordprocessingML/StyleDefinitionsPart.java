@@ -310,7 +310,7 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
 					log.warn("style id missing");
 				} else if( s.getType().equals("paragraph")
     					&& s.getStyleId().equals("style0") ) {
-    				log.debug("Style with name " + s.getName().getVal() + ", id '" + s.getStyleId() + "' is default " + s.getType() + " style");
+    				log.debug(describe(s) + " is default " + s.getType() + " style");
     				defaultParagraphStyle=s;
     				break;
     			}
@@ -337,14 +337,31 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
     }
     
     private Style getDefaultStyle(String type) {
-    	
-		for ( org.docx4j.wml.Style s : this.getJaxbElement().getStyle() ) {	
-			if( s.isDefault() && s.getType().equals(type)) {
-				log.debug("Style with name " + s.getName().getVal() + ", id '" + s.getStyleId() + "' is default " + s.getType() + " style");
+
+		for ( org.docx4j.wml.Style s : this.getJaxbElement().getStyle() ) {
+			if( s.isDefault() && type.equals(s.getType())) {
+				if (log.isDebugEnabled()) {
+					log.debug(describe(s) + " is default " + type + " style");
+				}
 				return s;
 			}
 		}
 		return null;
+    }
+
+    /**
+     * A style's name and id for a log message.  CT_Style's w:name is optional (and w:type, w:styleId),
+     * so a schema-valid style may have neither: CR-089 round 9's AZ, a default table style with no name,
+     * threw here while the message was built.
+     */
+    private static String describe(Style s) {
+    	String name = nameOf(s);
+    	return "Style with name " + (name == null ? "(none)" : name) + ", id '" + s.getStyleId() + "'";
+    }
+
+    /** The style's w:name, or null where it has none. */
+    private static String nameOf(Style s) {
+    	return s.getName() == null ? null : s.getName().getVal();
     }
     
     
@@ -454,8 +471,8 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
 		// Normal is always allowed
 		getDefaultParagraphStyle();
 		String defaultParagraphStyleName = "Normal";
-		if (defaultParagraphStyle!=null) {
-			defaultParagraphStyleName=defaultParagraphStyle.getName().getVal();
+		if (defaultParagraphStyle!=null && nameOf(defaultParagraphStyle)!=null) {
+			defaultParagraphStyleName=nameOf(defaultParagraphStyle);
 		}
 		LsdException defaultLsd = lsdExceptions.get(defaultParagraphStyleName);
 		if (defaultLsd==null) {
@@ -516,10 +533,21 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
 		allowedStyleNames.add(defaultParagraphStyleName);
 		List<Style> deletions = new ArrayList<Style>(); 
 		for (Style s : this.getJaxbElement().getStyle()) {
-			
-			if (!allowedStyleNames.contains(s.getName().getVal())) {
 
-				if (stylesInUse.contains(s.getName().getVal())) {
+			String name = nameOf(s);
+			if (s == defaultParagraphStyle) {
+				// always allowed, whether or not it has a name
+			} else if (name == null) {
+				// w:name is optional, and a style without one can't be among allowedStyleNames: kept and locked
+				// where the document uses it (stylesInUse holds style ids), otherwise removed
+				if (s.getStyleId()!=null && stylesInUse.contains(s.getStyleId())) {
+					s.setLocked(new BooleanDefaultTrue());
+				} else {
+					deletions.add(s);
+				}
+			} else if (!allowedStyleNames.contains(name)) {
+
+				if (stylesInUse.contains(name)) {
 					
 					s.setLocked(new BooleanDefaultTrue());
 					

@@ -119,14 +119,16 @@ public class TocStyles {
 		 */
 		
 		String defaultPStyleName = null;
-		if (sdp.getDefaultParagraphStyle()!=null) {
-			defaultPStyleName=sdp.getDefaultParagraphStyle().getName().getVal();
-			defaultPStyleId = sdp.getDefaultParagraphStyle().getStyleId();
+		Style defaultPStyle = sdp.getDefaultParagraphStyle();
+		if (defaultPStyle!=null) {
+			// w:name is optional (CT_Style)
+			defaultPStyleName = defaultPStyle.getName()==null ? null : defaultPStyle.getName().getVal();
+			defaultPStyleId = defaultPStyle.getStyleId();
 		}
-		
+
 		for (Style s : stylesPartStyles.getStyle()) {
-			
-			if (s.getName()==null) {
+
+			if (s.getName()==null || s.getName().getVal()==null) {
 				if (log.isInfoEnabled()) {
 					log.info(s.getStyleId() +  " has no name.");
 				}

@@ -235,10 +235,12 @@ what was fixed. Then, by D1, the output's own guard.
   25c60411f with r108 and on 17.3.7 with .2). AZ, docx4j's: a default table style with no `w:name` (schema-valid; a
   generator's package), whose debug message `StyleDefinitionsPart.getDefaultStyle` builds whether or not debug is on:
   an NPE from `FOSettings.setOpcPackage`, before any guard; given a name, the document converts, and 643 of the 645
-  documents holding a nameless style convert (only a default one reaches the line). BA, the fork's:
+  documents holding a nameless style convert (only a default one reaches the line); fixed 2026-12-02, with
+  `NamelessDefaultStyleTest` (round9-findings §6). BA, the fork's:
   `RestartAtLM.getRestartAtLM` with no position under `UnequalColumnBalancer.readAgain` (fop/CR-026 phase B, AY's
   balancer), in WPS Office's two columns one twip apart (written as unequal widths since the renderer balances;
-  marked equal, the document converts). V4, an RGBA PNG carrying the `tRNS` chunk the PNG specification forbids for
+  marked equal, the document converts; read by the fork 2026-12-02: fop/CR-068's shape, Enterprise CR-001 §6.6
+  item 101, building on Jason's word). V4, an RGBA PNG carrying the `tRNS` chunk the PNG specification forbids for
   it, which xmlgraphics-commons' raw PNG loader refuses (ImageIO fails on it too; the picture reads without the
   chunk). V2 twice, the very TIFF of round 5's and round 8's. None of round 8's classes recurs; the guards caught AL
   (from a second producer, unnamed) and U2 (LibreOffice 7.6.1.2 again).

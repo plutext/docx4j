@@ -109,12 +109,41 @@ principle (phase 8) named and not accommodated.
   one, all 4 converting). docx4j-core reads `getName().getVal()` in 41 places; which of them a nameless style
   reaches in a conversion is unread, but 643 documents holding nameless styles convert. A fix with a test (a default
   table style with no name), on Jason's word.
+  **Fixed 2026-12-02** (Jason: "Fix AZ now", yes): `getDefaultStyle` compares `type.equals(s.getType())` and builds
+  its message only with debug on, through `describe(Style)`, which reads a name only where there is one; the `style0`
+  fallback's message uses it too. `NamelessDefaultStyleTest` (docx4j-core-tests): a nameless default table style
+  (AZ's shape), a nameless default paragraph style and a typeless default style, through `getDefault*Style`,
+  `fontsInUse` and `PropertyResolver`; all three fail on 82600725b at :342 and :343 and pass with the fix, and
+  core-tests pass. `a3d851b6c9…` converts under strict on 82600725b + the fix with r109. The two other places a
+  nameless style threw, outside the conversion, fixed with it (Jason: "fix the two other places which throw on a
+  style with no name"): `protectRestrictFormatting` read every style's name (now: the default paragraph style is
+  kept, named or not; a nameless style the document uses is kept and locked, by its id, the key `getStylesInUse`
+  gives; an unused one is removed), and `TocStyles` the default paragraph style's. Two more tests in
+  `NamelessDefaultStyleTest` (`ProtectDocument.restrictFormatting`, `TocStyles.getTocStyles`).
 - **BA.** For the fork's session, with its FO, the stack and Apache FOP's result, as round 8's AW, AX and AY went: a
   reading first (reproduced on fd9e74812, cut down, and placed against fop/CR-026 phase B and fop/CR-065), then a fix
   on Jason's word. Not r109's: lost on r108 and on .2 alike. A docx4j-side avoidance exists but is not proposed: the
   columns are one twip apart (an equal split, rounded), and read as equal the document converts; docx4j writes such
   widths exactly on purpose once the renderer balances (`markColumnWidths`: the fidelity gate's 11126 went from 0.956
   to 1.000 on r27 with them), so where the balancer fails is the fork's to say.
+  **The fork's reading (2026-12-02; sent that day, Jason: "yes"; notes in the fork's
+  `~/fop-session-tools/2026-12-02-cr089-r9/fork/README.txt`):** reproduced on r109 through `Docx4J.toPDF` (not
+  from the FO alone: without Source Han Sans CN the text is set in a substitute and the break falls elsewhere). The
+  fork's own, from fop/CR-026 phase B (1d6dd8be6, in every release since 2.11-docx4j.6); a new fork CR's shape
+  (fop/CR-068), not AY's; not upstream. Cause: page 1's columns end inside a table, so the page breaker carries the
+  rest of its last row to page 2's list; page 2 ends at the `span="all"` block and is balanced by trial; the trial
+  reads the list again on a throwaway tree with the carried elements at its head, whose positions name the page's
+  own managers; a capped trial (62.93pt) ended column 1 just after the carried row, and `RestartAtLM` looked for the
+  page's flow manager in the trial's tree and ran off its end. Cut down to plain XSL (`cut/b32.fo`): fails on r109
+  in both modes, laid out by Apache FOP 2.12; bisected to r26 (1d6dd8be6; r25 lays it out). No silent variants: the
+  walk matches only identical managers, so such a break throws or is declined; a sweep of 594 generated FOs in both
+  modes (1,188 renders) threw on 312 with r109, always at that line. Fix sketch (an overlay, not built): `readAgain`
+  declines a break whose position isn't on the trial's tree, as it does one inside a table; all 1,188 lay out, every
+  word drawn once, and the 876 r109 laid out are byte-identical; the document converts (2 pages, the same characters
+  as Apache FOP's and as the `equalWidth="1"` copy's). Its limit: where the best balance would end column 1 just
+  after the carried rows, the columns come out less even (unmeasured). docx4j side: writing near-equal widths as
+  equal avoids this document but not the class (175/175.05pt fails as often as 140/210pt, 104 of 396 each), so no
+  docx4j change. Recorded as Enterprise CR-001 §6.6 item 101 (Enterprise 86d3148); building on Jason's word.
 - **V4.** xmlgraphics-commons', like V2 (set aside, Jason, round 5), but unlike V2's pictures this one is whole: a
   single forbidden chunk. docx4j could drop a `tRNS` chunk from a colour type 4 or 6 PNG before FOP reads the
   picture, or test the picture with FOP's loader first and leave it out, reported; upstream, xmlgraphics-commons
