@@ -63,7 +63,8 @@ public class RedlineWordValidityTest {
 			+ " xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\""
 			+ " xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\""
 			+ " xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\""
-			+ " xmlns:w10=\"urn:schemas-microsoft-com:office:word\"";
+			+ " xmlns:w10=\"urn:schemas-microsoft-com:office:word\""
+			+ " xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"";
 
 	private static Body body(String content) throws Exception {
 		return ((Document) XmlUtils.unmarshalString("<w:document " + NS + "><w:body>" + content + "</w:body></w:document>")).getBody();
@@ -440,5 +441,55 @@ public class RedlineWordValidityTest {
 			assertEquals(out, 1, all(out, "<w:object(?: [^>]*)?>").size());
 		}
 		assertTrue(inserted, inserted.matches("(?s).*<w:ins [^>]*>\\s*<w:r[^>]*>\\s*<w:object.*"));
+	}
+
+	private static String equation(String text) {
+		return "<w:p><m:oMathPara><m:oMath><m:r><m:t>" + text + "</m:t></m:r></m:oMath></m:oMathPara></w:p>";
+	}
+
+	/** The text of every m:t, joined */
+	private static String mathText(String xml) {
+		StringBuilder sb = new StringBuilder();
+		for (String t : all(xml, "<m:t(?: [^>]*)?>(.*?)</m:t>")) sb.append(t).append('|');
+		return sb.toString();
+	}
+
+	/** The m:t texts of the redline read as accepted (w:del dropped) or rejected (w:ins dropped) */
+	private static String mathView(String xml, boolean accept) {
+		String gone = accept ? "del" : "ins";
+		return mathText(xml.replaceAll("(?s)<w:" + gone + " [^>]*>.*?</w:" + gone + ">", ""));
+	}
+
+	/**
+	 * Equations are marked as Word marks a change in one: inside the math run, a deleted piece of its text an m:t in a
+	 * w:del, an inserted one an m:t in a w:ins; an equation deleted or inserted whole keeps its structure, each run's
+	 * text so marked.  The text template wrote equation text as w:r/w:t inside the m:t, which JAXB can't read: every
+	 * equation of a redline came out empty, and a deleted one went altogether.
+	 */
+	@Test public void equationsAreMarkedAsWordMarksThem() throws Exception {
+		String out = diff(body(equation("x2") + equation("y=mx+c") + "<w:p><w:r><w:t>new tail</w:t></w:r></w:p>" + equation("a+b")),
+				body(equation("y=mx+c") + "<w:p><w:r><w:t>old tail</w:t></w:r></w:p>" + equation("a-b") + equation("E=mc2")));
+		assertFalse(out, out.matches("(?s).*<m:t[^>]*>\\s*<.*"));
+		assertEquals(out, "x2|y=mx+c|a+b|", mathView(out, true));
+		assertEquals(out, "y=mx+c|a-b|E=mc2|", mathView(out, false));
+		assertTrue(out, out.matches("(?s).*<w:del [^>]*>\\s*<m:t[^>]*>E=mc2</m:t>.*"));
+		String again = XmlUtils.marshaltoString((Body) XmlUtils.unwrap(XmlUtils.unmarshalString(out)), true, false);
+		assertEquals("x2|y=mx+c|a+b|", mathView(again, true));
+		assertEquals("y=mx+c|a-b|E=mc2|", mathView(again, false));
+	}
+
+
+	/**
+	 * diffx's markers of an inserted attribute (in its Insert namespace) don't reach the redline: JAXB ignores them on
+	 * what it binds, but an element it keeps as DOM (a w:object's w:objectEmbed) kept them, attributes the schema
+	 * doesn't allow.
+	 */
+	@Test public void insertedAttributeMarkersGo() throws Exception {
+		String older = "<w:p><w:r><w:object><w:objectEmbed r:id=\"rId19\" w:progId=\"Excel.Sheet.12\"/></w:object></w:r></w:p>";
+		String newer = "<w:p><w:r><w:object><w:objectEmbed w:drawAspect=\"content\" r:id=\"rId19\" w:progId=\"Excel.Sheet.12\" w:shapeId=\"145\"/></w:object></w:r></w:p>";
+		String out = diff(body(newer + "<w:p><w:r><w:t>new</w:t></w:r></w:p>"), body(older + "<w:p><w:r><w:t>old</w:t></w:r></w:p>"));
+		String embed = all(out, "(<w:objectEmbed [^>]*>)").get(0);
+		assertFalse(embed, embed.matches(".* ins:\\w+=.*"));
+		assertTrue(embed, embed.contains("w:shapeId=\"145\""));
 	}
 }

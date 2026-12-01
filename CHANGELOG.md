@@ -120,6 +120,8 @@ Changes in Version 17.3.8
 - A drawing deleted or inserted whole keeps its own values (`wp:align`, `wp:posOffset` ..): each became a revision inside the element, and the value was lost, leaving an empty `wp:positionH` the schema forbids.
 - A text box in a DrawingML shape keeps its runs: its text was written straight into its paragraph, or, deleted, as a `w:del` inside its `w:t`. A deleted shape's VML `mc:Fallback` is left out (diffx can't give its VML back): its wrappers were dropped, and its text box's paragraph stood in the paragraph.
 - An embedded object's drawing (`w:object` holding `w:drawing`, as a strict document writes one) stays the object's: it was given a run, or a `w:ins` and a run, which `w:object` doesn't admit; an object inserted whole is one insertion.
+- Equations are compared: a changed one's text is marked as Word marks it (inside the math run, an `m:t` in a `w:del` or `w:ins`), and one deleted or inserted whole keeps its structure; every equation of a redline came out empty, and a deleted one went altogether.
+- diffx's markers of an inserted attribute no longer reach the redline: an element kept as DOM (a `w:object`'s `w:objectEmbed`) kept them, attributes the schema doesn't allow.
 
 ### Document protection
 - Restricting formatting (`ProtectDocument.restrictFormatting`) keeps and locks a style the document uses that isn't allowed, as Word does, where the style's id isn't its name (`Heading1`, "heading 1"): such a style was removed, the document's references to it left naming nothing, and its latent style left locked. `MainDocumentPart.getStylesInUse` gives ids, and they were looked up as names.

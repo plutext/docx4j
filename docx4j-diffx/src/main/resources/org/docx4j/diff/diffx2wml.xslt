@@ -11,12 +11,13 @@
     xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"
 	xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"    
 	xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"
+	xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"
 	xmlns:java="http://xml.apache.org/xalan/java"    
   xmlns:xml="http://www.w3.org/XML/1998/namespace"
   xmlns:xalan="http://xml.apache.org/xalan"
                 
   version="1.0" 
-        exclude-result-prefixes="java w14">	
+        exclude-result-prefixes="java w14 m">	
   
 
   <!-- 
@@ -87,6 +88,13 @@ java.lang.IllegalArgumentException:
   </xsl:template>
 
   <xsl:template match="@del:*"/>
+
+  <!-- diffx's markers of an inserted attribute (its Insert namespace, ins:val="true" ..) go, in every mode that copies
+       attributes: JAXB ignores them on what it binds, but an element it keeps as DOM (a w:object's w:objectEmbed) kept
+       them, attributes the schema doesn't allow.  Since 17.3.8. -->
+  <xsl:template match="@*[namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert']"/>
+  <xsl:template match="@*[namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert']" mode="inserted-table"/>
+  <xsl:template match="@*[namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert']" mode="deleted-table"/>
 
 <!-- 
   <xsl:template match="*[@dfx:insert='true']" >
@@ -322,7 +330,7 @@ java.lang.IllegalArgumentException:
 	<!-- Text in the document's stories, a text box's among them; not a drawing's own values (wp:align's ..), which
 	     stay text.  Until 17.3.8 this was text()[not(ancestor::wp:*)], which also left out a DrawingML text box's
 	     paragraphs (they are inside wp:anchor): their text was written straight into the w:p, without its run. -->
-	<xsl:template match="text()[not(ancestor::*[self::w:drawing or self::w:txbxContent][1][self::w:drawing])]">
+	<xsl:template match="text()[not(ancestor::*[self::w:drawing or self::w:txbxContent][1][self::w:drawing])][not(ancestor::m:t)]">
 
 		<xsl:choose>
 			<xsl:when test="parent::w:instrText"><xsl:value-of select="." /></xsl:when>
@@ -566,6 +574,72 @@ java.lang.IllegalArgumentException:
         <xsl:apply-templates select="@*|node()"/>
       </xsl:copy>
 	</xsl:template>
+
+	<!-- Equations, marked as Word marks a change in one: inside the math run (m:r), a deleted piece of its text an
+	     m:t in a w:del, an inserted one an m:t in a w:ins.  Until 17.3.8 the text template wrote an equation's text as
+	     w:r/w:t inside its m:t, which JAXB can't read: every equation of a redline came out empty (and the
+	     unreadable part was read again through docx4j's preprocessor), and a deleted one went with its structure. -->
+
+	<!-- a run's text: each piece its own m:t, one diffx marks deleted in a w:del, one it marks inserted in a w:ins,
+	     and text it leaves unmarked (shared by both documents, even in a run deleted or inserted whole) as it is -->
+	<xsl:template name="math-text">
+		<xsl:for-each select="node()">
+			<xsl:choose>
+				<xsl:when test="self::dfx:del or self::del">
+					<w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+						<m:t xml:space="preserve"><xsl:value-of select="."/></m:t>
+					</w:del>
+				</xsl:when>
+				<xsl:when test="self::dfx:ins or self::ins">
+					<w:ins w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+						<m:t xml:space="preserve"><xsl:value-of select="."/></m:t>
+					</w:ins>
+				</xsl:when>
+				<xsl:otherwise>
+					<m:t xml:space="preserve"><xsl:value-of select="."/></m:t>
+				</xsl:otherwise>
+			</xsl:choose>
+		</xsl:for-each>
+	</xsl:template>
+
+	<xsl:template match="m:t[dfx:del or del or dfx:ins or ins]" priority="3">
+		<xsl:call-template name="math-text"/>
+	</xsl:template>
+
+	<!-- an equation, or a run of one, deleted or inserted whole: its structure kept, each run's text in a w:del or w:ins -->
+	<xsl:template match="m:oMathPara[@dfx:delete] | m:oMath[@dfx:delete][not(parent::m:oMathPara[@dfx:delete])] | m:r[@dfx:delete][not(ancestor::m:oMath[@dfx:delete])]" priority="3">
+		<xsl:apply-templates select="." mode="deleted-math"/>
+	</xsl:template>
+	<xsl:template match="m:oMathPara[@dfx:insert] | m:oMath[@dfx:insert][not(parent::m:oMathPara[@dfx:insert])] | m:r[@dfx:insert][not(ancestor::m:oMath[@dfx:insert])]" priority="3">
+		<xsl:apply-templates select="." mode="inserted-math"/>
+	</xsl:template>
+
+	<xsl:template match="*" mode="deleted-math">
+		<xsl:copy>
+			<xsl:apply-templates select="@*|node()" mode="deleted-math"/>
+		</xsl:copy>
+	</xsl:template>
+	<xsl:template match="*" mode="inserted-math">
+		<xsl:copy>
+			<xsl:apply-templates select="@*|node()" mode="inserted-math"/>
+		</xsl:copy>
+	</xsl:template>
+	<!-- a deleted element's attributes are in diffx's del: namespace: back in its own (m:val, w:ascii ..) -->
+	<xsl:template match="@del:*" mode="deleted-math">
+		<xsl:choose>
+			<xsl:when test="local-name()='space'"><xsl:attribute name="xml:space"><xsl:value-of select="."/></xsl:attribute></xsl:when>
+			<xsl:otherwise><xsl:attribute name="{local-name()}" namespace="{namespace-uri(..)}"><xsl:value-of select="."/></xsl:attribute></xsl:otherwise>
+		</xsl:choose>
+	</xsl:template>
+	<!-- (an element in it diffx matched keeps its own attributes; diffx's own markers go) -->
+	<xsl:template match="@*[namespace-uri()='http://www.topologi.com/2005/Diff-X' or namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert']" mode="deleted-math"/>
+	<xsl:template match="@*" mode="deleted-math"><xsl:copy/></xsl:template>
+	<xsl:template match="@*[namespace-uri()='http://www.topologi.com/2005/Diff-X' or namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert']" mode="inserted-math"/>
+	<xsl:template match="@*" mode="inserted-math"><xsl:copy/></xsl:template>
+	<xsl:template match="m:t" mode="deleted-math"><xsl:call-template name="math-text"/></xsl:template>
+	<xsl:template match="m:t" mode="inserted-math"><xsl:call-template name="math-text"/></xsl:template>
+	<xsl:template match="text()" mode="deleted-math"/>
+	<xsl:template match="text()" mode="inserted-math"/>
 
 	<!-- A drawing's own values (wp:align's left, wp:posOffset's offset ..) that diffx marks deleted or inserted
 	     (<del>left</del>): the text itself.  A text box's paragraphs are the document's text, marked as ever.
