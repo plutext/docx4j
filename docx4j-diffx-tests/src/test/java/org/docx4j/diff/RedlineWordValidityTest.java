@@ -589,4 +589,35 @@ public class RedlineWordValidityTest {
 		assertTrue(out, ps.get(3).contains(">held</w:t>") && ps.get(3).contains(">mixed</w:delText>"));
 	}
 
+	/**
+	 * A row diffx deletes or inserts in a table it matched is marked deleted or inserted, and a cell it deletes in a row
+	 * it matched stays a cell, its content deleted.  Each lost its element: its paragraphs were written straight into
+	 * the table or the row, which JAXB drops, so the older document's text was gone from the redline
+	 * (neurotic_docx_bench: a 2x2 table against a one-row table); and an inserted row was unmarked.  (diffx's output is
+	 * given as written.)
+	 */
+	@Test public void rowsAndCellsChangedInAMatchedTableAreMarked() throws Exception {
+		String W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:dfx=\"http://www.topologi.com/2005/Diff-X\""
+				+ " xmlns:del=\"http://www.topologi.com/2005/Diff-X/Delete\" xmlns:ins=\"http://www.topologi.com/2005/Diff-X/Insert\"";
+		String deleted = "<w:p dfx:delete=\"true\"><w:r dfx:delete=\"true\"><w:t dfx:delete=\"true\"><del>%s</del></w:t></w:r></w:p>";
+		String in = "<w:body " + W + "><w:tbl><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid>"
+				+ "<w:tr><w:tc dfx:delete=\"true\"><w:tcPr dfx:delete=\"true\"><w:tcW dfx:delete=\"true\" del:w=\"2000\" del:type=\"dxa\"/></w:tcPr>"
+				+ String.format(deleted, "gone cell") + "</w:tc><w:tc><w:p><w:r><w:t>kept</w:t></w:r></w:p></w:tc></w:tr>"
+				+ "<w:tr dfx:delete=\"true\"><w:tc dfx:delete=\"true\">" + String.format(deleted, "gone row") + "</w:tc></w:tr>"
+				+ "<w:tr dfx:insert=\"true\"><w:tc dfx:insert=\"true\"><w:p dfx:insert=\"true\"><w:r dfx:insert=\"true\"><w:t dfx:insert=\"true\"><ins>new row</ins></w:t></w:r></w:p></w:tc></w:tr>"
+				+ "</w:tbl><w:p/></w:body>";
+		StringWriter sw = new StringWriter();
+		new Differencer().toWML(in, new StreamResult(sw), "A", Calendar.getInstance(), null, null);
+		String out = sw.toString();
+		assertFalse(out, out.matches("(?s).*(?:</w:tblGrid>|<w:tr(?: [^>]*)?>|</w:tr>)\\s*<w:p[ >].*"));
+		List<String> rows = all(out, "(<w:tr[ >].*?</w:tr>)");
+		assertEquals(out, 3, rows.size());
+		assertEquals(out, 2, count(rows.get(0), "<w:tc[ >]"));
+		assertTrue(out, rows.get(0).contains(">gone cell</w:delText>") && rows.get(0).contains(">kept</w:t>"));
+		assertTrue(out, rows.get(0).matches("(?s).*<w:tcW [^>]*w:w=\"2000\".*"));
+		assertTrue(out, rows.get(1).matches("(?s)<w:tr[^>]*>\\s*<w:trPr>\\s*<w:del .*") && rows.get(1).contains(">gone row</w:delText>"));
+		assertTrue(out, rows.get(2).matches("(?s)<w:tr[^>]*>\\s*<w:trPr>\\s*<w:ins .*") && rows.get(2).contains(">new row</w:t>"));
+		String again = XmlUtils.marshaltoString(XmlUtils.unwrap(XmlUtils.unmarshalString(out)), true, false);
+		assertTrue(again, again.contains(">gone cell</w:delText>") && again.contains(">gone row</w:delText>"));
+	}
 }

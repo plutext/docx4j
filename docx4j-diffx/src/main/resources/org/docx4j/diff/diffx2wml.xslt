@@ -1258,6 +1258,22 @@ java.lang.IllegalArgumentException:
 	<!-- +++++++ - deleted  ++++++++++++++++++++++++++++++++++++++++++++++++++ -->
 	<!-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++ -->
 
+	<!-- A row diffx deletes or inserts in a table it matched (the table in both documents) is marked as in a table
+	     deleted or inserted whole (the rules below, a row holding content of the other document among them); a
+	     cell it deletes in a row it matched stays a cell, its content marked deleted.  Until 17.3.8 such a row or cell
+	     lost its element (the generic templates): its paragraphs were written straight into the table or the row,
+	     which JAXB drops, so the older document's text was lost from the redline; and an inserted row was unmarked,
+	     so that rejecting the changes kept it. -->
+	<xsl:template match="w:tbl[not(@dfx:delete or @dfx:insert)]/w:tr[@dfx:delete]" priority="3">
+		<xsl:apply-templates select="." mode="deleted-table"/>
+	</xsl:template>
+	<xsl:template match="w:tbl[not(@dfx:delete or @dfx:insert)]/w:tr[@dfx:insert]" priority="3">
+		<xsl:apply-templates select="." mode="inserted-table"/>
+	</xsl:template>
+	<xsl:template match="w:tr[not(@dfx:delete or @dfx:insert)]/w:tc[@dfx:delete]" priority="3">
+		<xsl:apply-templates select="." mode="deleted-table"/>
+	</xsl:template>
+
 	<xsl:template match="w:tbl[@dfx:delete]">
 		<!-- Handled at tr level -->
 		<w:tbl>
