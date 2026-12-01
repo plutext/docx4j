@@ -58,7 +58,9 @@ public class RedlineWordValidityTest {
 	private static final String NS = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
 			+ " xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\""
 			+ " xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\""
-			+ " xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"";
+			+ " xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\""
+			+ " xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\""
+			+ " xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"";
 
 	private static Body body(String content) throws Exception {
 		return ((Document) XmlUtils.unmarshalString("<w:document " + NS + "><w:body>" + content + "</w:body></w:document>")).getBody();
@@ -346,5 +348,31 @@ public class RedlineWordValidityTest {
 		Part kept = saved.getMainDocumentPart().getRelationshipsPart().getPart(composed.getId());
 		assertNotNull(kept);
 		assertTrue(java.util.Arrays.equals(red, ((BinaryPart) kept).getBytes()));
+	}
+
+	/**
+	 * A drawing deleted whole keeps its own values: wp:align's text, wp:posOffset's.  diffx marks them deleted too,
+	 * and until 17.3.8 each became a w:del revision inside the element, which holds text only, so the value was lost
+	 * (bench pairs accec0538a and 3539cf2404: an empty wp:positionH, which the schema forbids).
+	 */
+	@Test public void aDeletedDrawingKeepsItsValues() throws Exception {
+		String drawing = "<w:r><w:drawing><wp:anchor distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" simplePos=\"0\" relativeHeight=\"1\""
+				+ " behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/>"
+				+ "<wp:positionH relativeFrom=\"margin\"><wp:align>left</wp:align></wp:positionH>"
+				+ "<wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>12700</wp:posOffset></wp:positionV>"
+				+ "<wp:extent cx=\"914400\" cy=\"914400\"/><wp:wrapNone/><wp:docPr id=\"7\" name=\"Shape\"/>"
+				+ "<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"/></a:graphic>"
+				+ "</wp:anchor></w:drawing></w:r>";
+		String out = diff(body("<w:p><w:r><w:t>Text stays</w:t></w:r></w:p>"),
+				body("<w:p><w:r><w:t>Text stays</w:t></w:r></w:p><w:p>" + drawing + "<w:r><w:t>gone</w:t></w:r></w:p>"));
+		assertTrue(out, out.matches("(?s).*<wp:align[^>]*>left</wp:align>.*"));
+		assertTrue(out, out.matches("(?s).*<wp:posOffset[^>]*>12700</wp:posOffset>.*"));
+		Body b = (Body) XmlUtils.unwrap(XmlUtils.unmarshalString(out));
+		org.docx4j.finders.ClassFinder finder = new org.docx4j.finders.ClassFinder(org.docx4j.dml.wordprocessingDrawing.Anchor.class);
+		new org.docx4j.TraversalUtil(b.getContent(), finder);
+		assertEquals(out, 1, finder.results.size());
+		org.docx4j.dml.wordprocessingDrawing.Anchor anchor = (org.docx4j.dml.wordprocessingDrawing.Anchor) finder.results.get(0);
+		assertEquals(org.docx4j.dml.wordprocessingDrawing.STAlignH.LEFT, anchor.getPositionH().getAlign());
+		assertEquals(Integer.valueOf(12700), anchor.getPositionV().getPosOffset());
 	}
 }

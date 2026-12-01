@@ -534,6 +534,22 @@ java.lang.IllegalArgumentException:
       </xsl:copy>
 	</xsl:template>
 
+	<!-- A drawing's own values (wp:align's left, wp:posOffset's offset ..) that diffx marks deleted or inserted
+	     (<del>left</del>): the text itself.  A text box's paragraphs are the document's text, marked as ever.
+	     Until 17.3.8 such a value became a w:del or w:ins revision inside the element, which held text only, so
+	     the value was lost (an empty wp:positionH, which the schema forbids). -->
+	<xsl:template match="dfx:del[ancestor::*[self::w:drawing or self::w:txbxContent][1][self::w:drawing]]
+	                   | del[ancestor::*[self::w:drawing or self::w:txbxContent][1][self::w:drawing]]
+	                   | dfx:ins[ancestor::*[self::w:drawing or self::w:txbxContent][1][self::w:drawing]]
+	                   | ins[ancestor::*[self::w:drawing or self::w:txbxContent][1][self::w:drawing]]" priority="6">
+		<xsl:value-of select="."/>
+	</xsl:template>
+	<!-- the same in a changed drawing's two copies, each with its own side's values only -->
+	<xsl:template match="dfx:del|del" mode="deletedimage" priority="6"><xsl:value-of select="."/></xsl:template>
+	<xsl:template match="dfx:ins|ins" mode="deletedimage" priority="6"/>
+	<xsl:template match="dfx:ins|ins" mode="insertedimage" priority="6"><xsl:value-of select="."/></xsl:template>
+	<xsl:template match="dfx:del|del" mode="insertedimage" priority="6"/>
+
 	<!--  Fix inserted drawing?  No, nothing to do here, since @dfx:insert="true"
 	      is removed above.   
 	
