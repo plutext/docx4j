@@ -24,13 +24,27 @@ import org.junit.Test;
  * that, by file name, since a whole URW family reports one name and is told apart only by
  * its file (P052-Roman.otf -> P052-Bold.otf).</p>
  *
+ * <p>A family MicrosoftFonts.xml <em>does</em> know is resolved by that entry's filenames
+ * instead - and until 17.3.8 a Mac gave up wherever the entry had no {@code mac} filename,
+ * never trying the ordinary one, which is the filename a font from docx4j's own jars (or a
+ * Linux package) keeps on every OS.  Carlito's entry names carlito-bold.ttf and no mac
+ * file, so on a Mac the whole crosextra family lost its real bold and italic, and a
+ * chart's bold Calibri labels were drawn in Carlito's regular face (ChartBoxFoTest).
+ * The jar fonts are this module's dependencies, so {@link #installed} discovers them where
+ * the machine's own fonts don't answer: skipped, these tests missed exactly that bug.</p>
+ *
  * @since 17.1.0
  */
 public class SubstituteFamilyFacesTest {
 
 	private static PhysicalFont installed(String name) throws Exception {
 		PhysicalFonts.discoverPhysicalFonts();
-		return PhysicalFonts.get(name);
+		PhysicalFont pf = PhysicalFonts.get(name);
+		if (pf == null) {
+			PhysicalFonts.discoverJarFonts(); // docx4j's font jars (liberation, croscore, crosextra)
+			pf = PhysicalFonts.get(name);
+		}
+		return pf;
 	}
 
 	/** Liberation Sans is the one family a machine with only the Liberation jar has, so
@@ -45,12 +59,20 @@ public class SubstituteFamilyFacesTest {
 				"bolditalic");
 	}
 
-	/** Carlito is the Calibri substitute, and stands in for the crosextra families. */
+	/**
+	 * Carlito is the Calibri substitute, and stands in for the crosextra families.  It is
+	 * also the family whose MicrosoftFonts.xml entry has filenames but no {@code mac} ones,
+	 * so this is the case a Mac used to answer "no such face" for; the crosextra jar is this
+	 * module's dependency, so no skipping - absence is the failure, on every OS.
+	 */
 	@Test
 	public void carlitoHasItsBoldFace() throws Exception {
 		PhysicalFont regular = installed("Carlito Regular");
-		assumeNotNull("Carlito is not installed", regular);
+		assertNotNull("Carlito (docx4j-export-fo-fonts-crosextra) was not discovered", regular);
 		assertFace("Carlito bold", PhysicalFonts.getBoldForm(regular), regular, "bold");
+		assertFace("Carlito italic", PhysicalFonts.getItalicForm(regular), regular, "italic");
+		assertFace("Carlito bold italic", PhysicalFonts.getBoldItalicForm(regular), regular,
+				"bolditalic");
 	}
 
 	/** DejaVu Sans stands in for Verdana, and calls its italic "Oblique". */
