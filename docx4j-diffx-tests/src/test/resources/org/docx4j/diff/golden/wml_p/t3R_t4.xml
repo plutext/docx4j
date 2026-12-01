@@ -31,7 +31,7 @@
     </w:r>
     <w:del w:date="" w:author="golden-author" w:id="3">
         <w:r>
-            <w:t xml:space="preserve"> grey</w:t>
+            <w:delText xml:space="preserve"> grey</w:delText>
         </w:r>
     </w:del>
     <w:r>

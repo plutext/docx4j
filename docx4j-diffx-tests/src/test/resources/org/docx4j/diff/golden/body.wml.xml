@@ -28,27 +28,27 @@
     <w:p>
         <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="1">
             <w:r>
-                <w:t xml:space="preserve">The green </w:t>
+                <w:delText xml:space="preserve">The green </w:delText>
             </w:r>
         </w:del>
         <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="2">
             <w:r>
-                <w:t xml:space="preserve">parrot</w:t>
+                <w:delText xml:space="preserve">parrot</w:delText>
             </w:r>
         </w:del>
         <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="3">
             <w:r>
-                <w:t xml:space="preserve"> jumped over the </w:t>
+                <w:delText xml:space="preserve"> jumped over the </w:delText>
             </w:r>
         </w:del>
         <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="4">
             <w:r>
-                <w:t xml:space="preserve">lazy</w:t>
+                <w:delText xml:space="preserve">lazy</w:delText>
             </w:r>
         </w:del>
         <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="5">
             <w:r>
-                <w:t xml:space="preserve"> dog.</w:t>
+                <w:delText xml:space="preserve"> dog.</w:delText>
             </w:r>
         </w:del>
     </w:p>
@@ -56,12 +56,12 @@
     <w:p>
         <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="6">
             <w:r>
-                <w:t xml:space="preserve">The quick brown fox jumped high </w:t>
+                <w:delText xml:space="preserve">The quick brown fox jumped high </w:delText>
             </w:r>
         </w:del>
         <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="7">
             <w:r>
-                <w:t xml:space="preserve">high over the lazy dog.</w:t>
+                <w:delText xml:space="preserve">high over the lazy dog.</w:delText>
             </w:r>
         </w:del>
     </w:p>

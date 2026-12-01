@@ -103,6 +103,14 @@ Changes in Version 17.3.8
 - The inspector's glyph tests no longer flag a Persian face that draws Arabic yeh, kaf and teh marbuta with the glyphs of Farsi yeh, keheh and heh with yeh above, as Persian faces do by design (`font.glyph_mismatch`). CR-050.
 - The inspector's glyph tests read East Asian text in the run's `w:eastAsia` face, by ECMA-376's table as the PDF output does (`RunFontSelector.isEastAsiaSlot`, new); it was tested in the `w:hAnsi` face, whose embedded subset is empty for it. A symbol face's space (U+F020) is no blank glyph, and an Arabic letter's width is not tested. CR-050.
 
+### Document comparison (docx4j-diffx)
+- Text deleted whole (a run or a paragraph) is written as `w:delText` in the redline; it was `w:t`, and Word reported every such file as unreadable (87 of 92 redlines of neurotic_docx_bench's pairs).
+- Paragraphs are compared by their content at the top level: since 17.0.2 (pso-diffx) two paragraphs with as many tokens were taken as the same, whatever their text, so a changed paragraph could be written as unchanged and others aligned with the wrong paragraph.
+- A changed range too large to diff (5,000 tokens or more) has the newer document's content inserted and the older's deleted; the two were the wrong way round, and the newer's hyperlinks were looked up in the older's relationships.
+- The documents' own tracked changes are accepted before they are compared, as Word compares; diffx's revisions were written inside the inputs' own, their ids repeating.
+- A hyperlink to a bookmark gets no `r:id` (it was given one naming nothing); a relationship used twice (one picture shown twice) is composed once, where the compare failed ("Refusing to add another rel"); a composed part is read from its own package before it moves, where the save failed ("part '/word/theme/theme12.xml' not found").
+- A deleted `mc:Choice` keeps its `Requires`; a row holding inserted content is not marked deleted; a `w14:paraId` or `w14:textId` of 0x80000000 or more is not carried into the redline. Word refused each.
+
 ### Document protection
 - Restricting formatting (`ProtectDocument.restrictFormatting`) keeps and locks a style the document uses that isn't allowed, as Word does, where the style's id isn't its name (`Heading1`, "heading 1"): such a style was removed, the document's references to it left naming nothing, and its latent style left locked. `MainDocumentPart.getStylesInUse` gives ids, and they were looked up as names.
 

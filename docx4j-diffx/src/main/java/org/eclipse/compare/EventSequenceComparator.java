@@ -23,14 +23,24 @@ package org.eclipse.compare;
 import java.util.List;
 
 import org.eclipse.compare.rangedifferencer.IRangeComparator;
+import org.pageseeder.diffx.token.XMLToken;
 import org.pageseeder.diffx.xml.Sequence;
 
 public class EventSequenceComparator implements IRangeComparator {
 
 	List<Sequence> esList;
 
+	/** Each sequence's hash of its tokens' content, computed once */
+	private final int[] contentHashes;
+
 	public EventSequenceComparator(List<Sequence> esList) {
 		this.esList = esList;
+		this.contentHashes = new int[esList.size()];
+		for (int i = 0; i < contentHashes.length; i++) {
+			int h = 1;
+			for (XMLToken token : esList.get(i)) h = 31 * h + token.hashCode();
+			contentHashes[i] = h;
+		}
 	}
 
 	/* (non-Javadoc)
@@ -44,10 +54,13 @@ public class EventSequenceComparator implements IRangeComparator {
 	 * @see org.eclipse.compare.rangedifferencer.IRangeComparator#rangesEqual(int, org.eclipse.compare.rangedifferencer.IRangeComparator, int)
 	 */
 	public boolean rangesEqual(int idx, IRangeComparator rc2, int idx2) {
-		//boolean result = this.esList.get(idx).equals(((EventSequenceComparator)rc2).getItem(idx2) );
-		boolean result = (this.esList.get(idx).hashCode() ==
-				((EventSequenceComparator)rc2).getItem(idx2).hashCode() );
-		return result;
+		// Two sequences are equal where their tokens are: pso-diffx's Sequence.hashCode() is its number of tokens,
+		// so comparing that alone (as from the move to pso-diffx, 17.0.2, until 17.3.8) took any two paragraphs with
+		// as many tokens for the same, whatever their text: a changed paragraph was written as unchanged, and others
+		// were aligned with the wrong paragraph.  The content hash first, as the old diffx's canonical hashCode was.
+		EventSequenceComparator other = (EventSequenceComparator) rc2;
+		return this.contentHashes[idx] == other.contentHashes[idx2]
+				&& this.esList.get(idx).equals(other.getItem(idx2));
 	}
 
 	/* (non-Javadoc)

@@ -10,12 +10,13 @@
     xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
     xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"
 	xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"    
+	xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"
 	xmlns:java="http://xml.apache.org/xalan/java"    
   xmlns:xml="http://www.w3.org/XML/1998/namespace"
   xmlns:xalan="http://xml.apache.org/xalan"
                 
   version="1.0" 
-        exclude-result-prefixes="java">	
+        exclude-result-prefixes="java w14">	
   
 
   <!-- 
@@ -164,6 +165,21 @@ java.lang.IllegalArgumentException:
     </xsl:copy>
   </xsl:template>
 
+  <!-- ... with its own attributes, which diffx gives a deleted element in its del: namespace: an mc:Choice's
+       Requires is mandatory, and Word refuses a Choice without it.  Until 17.3.8 the @del:* template dropped them. -->
+  <xsl:template match="mc:AlternateContent[@dfx:delete]/@del:* | mc:Choice[@dfx:delete]/@del:* | mc:Fallback[@dfx:delete]/@del:*" priority="3">
+    <xsl:attribute name="{local-name()}"><xsl:value-of select="."/></xsl:attribute>
+  </xsl:template>
+
+  <!-- A w14:paraId or w14:textId at or over 0x80000000, which the specification forbids and Word reports as
+       unreadable content, is not carried from an input into the redline (Word gives the paragraph its own). -->
+  <xsl:template match="@w14:paraId[string-length(.)=8 and contains('89ABCDEFabcdef', substring(., 1, 1))]
+                     | @w14:textId[string-length(.)=8 and contains('89ABCDEFabcdef', substring(., 1, 1))]" priority="6"/>
+  <xsl:template match="@w14:paraId[string-length(.)=8 and contains('89ABCDEFabcdef', substring(., 1, 1))]
+                     | @w14:textId[string-length(.)=8 and contains('89ABCDEFabcdef', substring(., 1, 1))]" priority="6" mode="deleted-table"/>
+  <xsl:template match="@w14:paraId[string-length(.)=8 and contains('89ABCDEFabcdef', substring(., 1, 1))]
+                     | @w14:textId[string-length(.)=8 and contains('89ABCDEFabcdef', substring(., 1, 1))]" priority="6" mode="inserted-table"/>
+
   <xsl:template match="*[@dfx:delete and not(self::w:p)]">
     <!-- Drop this element, but retain its children
          unless they to have the dfx:delete attribute.
@@ -286,12 +302,12 @@ java.lang.IllegalArgumentException:
 
   </xsl:template>
   
-  <xsl:template match="w:t[ancestor::dfx:del]">
+  <!-- A w:t in a deletion: its text, each piece a run of w:delText (the text() template below).
+       Until 17.3.8 this wrote one w:delText of the w:t's child elements, of which a w:t has none:
+       an empty w:delText, outside any run. -->
+  <xsl:template match="w:t[ancestor::dfx:del or ancestor::del]">
 
-     <w:delText>
-        <xsl:copy-of select="@*" />
-        <xsl:value-of select="*"/>     
-     </w:delText>
+     <xsl:apply-templates select="node()"/>
 
   </xsl:template>
 
@@ -303,7 +319,17 @@ java.lang.IllegalArgumentException:
 				<w:r>
 					<xsl:apply-templates select="../../w:rPr"
 						mode="omitDeletions" />
-					<w:t xml:space="preserve"><xsl:value-of select="." /></w:t>
+					<xsl:choose>
+						<!-- deleted text is w:delText (a w:t in a w:del is an error to Word, which repairs or
+						     refuses the file); until 17.3.8 a run deleted whole had its text written as w:t,
+						     only a run deleted in part (the splitText mode) as w:delText -->
+						<xsl:when test="ancestor::dfx:del or ancestor::del">
+							<w:delText xml:space="preserve"><xsl:value-of select="." /></w:delText>
+						</xsl:when>
+						<xsl:otherwise>
+							<w:t xml:space="preserve"><xsl:value-of select="." /></w:t>
+						</xsl:otherwise>
+					</xsl:choose>
 				</w:r>
 
 			</xsl:otherwise>
@@ -595,8 +621,9 @@ java.lang.IllegalArgumentException:
 				<xsl:variable name="dummy" 
 				     select="java:org.docx4j.diff.Differencer.registerRelationship(
 				     	$Differencer, $docPartRelsRight, $oldid, $newid)" />
-				<w:hyperlink r:id="{$newid}">
-			    	<xsl:apply-templates select="@*|node()"/>
+				<w:hyperlink>
+					<xsl:if test="$oldid!=''"><xsl:attribute name="r:id"><xsl:value-of select="$newid"/></xsl:attribute></xsl:if>
+			    	<xsl:apply-templates select="@*[not(local-name()='id' and namespace-uri()='http://schemas.openxmlformats.org/officeDocument/2006/relationships')]|node()"/>
 				</w:hyperlink>
   		</xsl:when>
   		<xsl:when test="@dfx:insert='true'">
@@ -607,8 +634,11 @@ java.lang.IllegalArgumentException:
 				<xsl:variable name="dummy" 
 				     select="java:org.docx4j.diff.Differencer.registerRelationship(
 				     	$Differencer, $docPartRelsLeft, $oldid, $newid)" />
-				<w:hyperlink r:id="{$newid}">
-			    	<xsl:apply-templates select="@*|node()"/>
+				<w:hyperlink>
+					<!-- a hyperlink to a bookmark (w:anchor) names no relationship: until 17.3.8 it was given
+					     r:id="L..." all the same, which resolved to nothing -->
+					<xsl:if test="$oldid!=''"><xsl:attribute name="r:id"><xsl:value-of select="$newid"/></xsl:attribute></xsl:if>
+			    	<xsl:apply-templates select="@*[not(local-name()='id' and namespace-uri()='http://schemas.openxmlformats.org/officeDocument/2006/relationships')]|node()"/>
 				</w:hyperlink>
   		</xsl:when>
   		<xsl:otherwise>
@@ -617,8 +647,11 @@ java.lang.IllegalArgumentException:
 				<xsl:variable name="dummy" 
 				     select="java:org.docx4j.diff.Differencer.registerRelationship(
 				     	$Differencer, $docPartRelsLeft, $oldid, $newid)" />
-				<w:hyperlink r:id="{$newid}">
-			    	<xsl:apply-templates select="@*|node()"/>
+				<w:hyperlink>
+					<!-- a hyperlink to a bookmark (w:anchor) names no relationship: until 17.3.8 it was given
+					     r:id="L..." all the same, which resolved to nothing -->
+					<xsl:if test="$oldid!=''"><xsl:attribute name="r:id"><xsl:value-of select="$newid"/></xsl:attribute></xsl:if>
+			    	<xsl:apply-templates select="@*[not(local-name()='id' and namespace-uri()='http://schemas.openxmlformats.org/officeDocument/2006/relationships')]|node()"/>
 				</w:hyperlink>
   		</xsl:otherwise>
 	</xsl:choose>  		
@@ -1014,6 +1047,21 @@ java.lang.IllegalArgumentException:
 	</xsl:template>
 		    
 	<!--  handle case of no w:trPr  -->	    
+	<!-- A row diffx marks deleted may hold content it aligned from the newer document (an insertion): such a
+	     row is not marked deleted, its deletions and insertions marked run by run.  Word refused a deleted row
+	     holding w:ins (until 17.3.8 it was written so), and its insertions would have gone with the row. -->
+	<xsl:template match="w:tr[@dfx:delete][descendant::dfx:ins or descendant::ins or descendant::*[@dfx:insert]]" mode="deleted-table" priority="2">
+	<w:tr>
+		<xsl:apply-templates mode="deleted-table"/>
+	</w:tr>
+	</xsl:template>
+
+	<xsl:template match="w:trPr[@dfx:delete][ancestor::w:tr[1][descendant::dfx:ins or descendant::ins or descendant::*[@dfx:insert]]]" mode="deleted-table" priority="2">
+		<w:trPr>
+			<xsl:apply-templates mode="deleted-table"/>
+		</w:trPr>
+	</xsl:template>
+
 	<xsl:template match="w:tr[@dfx:delete]" mode="deleted-table">
 	<w:tr>
 		<xsl:choose>

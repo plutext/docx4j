@@ -22,7 +22,7 @@
     </w:ins>
     <w:del w:date="" w:author="golden-author" w:id="4">
         <w:r>
-            <w:t xml:space="preserve">fox</w:t>
+            <w:delText xml:space="preserve">fox</w:delText>
         </w:r>
     </w:del>
     <w:ins w:date="" w:author="golden-author" w:id="5">
@@ -45,12 +45,12 @@
     </w:ins>
     <w:del w:date="" w:author="golden-author" w:id="8">
         <w:r>
-            <w:t xml:space="preserve">lazy old</w:t>
+            <w:delText xml:space="preserve">lazy old</w:delText>
         </w:r>
     </w:del>
     <w:del w:date="" w:author="golden-author" w:id="9">
         <w:r>
-            <w:t xml:space="preserve"> dog.</w:t>
+            <w:delText xml:space="preserve"> dog.</w:delText>
         </w:r>
     </w:del>
 </w:p>

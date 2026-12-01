@@ -55,8 +55,12 @@ import org.docx4j.jaxb.Context;
 import org.docx4j.openpackaging.parts.Part;
 import org.docx4j.openpackaging.parts.relationships.RelationshipsPart;
 import org.docx4j.relationships.Relationship;
+import org.docx4j.model.revisions.TrackedChanges;
+import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.wml.Body;
 import org.docx4j.wml.P;
 import org.docx4j.wml.R;
+import org.docx4j.wml.SdtContentBlock;
 import org.eclipse.compare.StringComparator;
 import org.eclipse.compare.rangedifferencer.RangeDifference;
 import org.eclipse.compare.rangedifferencer.RangeDifferencer;
@@ -247,6 +251,17 @@ public class Differencer {
 		}
 		
 		
+		if (relId == null || relId.isEmpty()) {
+			return; // nothing to compose: the element names no relationship (a hyperlink to a bookmark has w:anchor)
+		}
+		for (Relationship composed : pd.composedRels.keySet()) {
+			if (newRelId.equals(composed.getId())) {
+				// One relationship named twice (two hyperlinks to one target, one picture shown twice): composed once.
+				// Until 17.3.8 each use composed another relationship of the same id, so the relationships part held
+				// the id twice, or adding the second target part refused the whole compare.
+				return;
+			}
+		}
 		log.info("Looking for rel " + relId);
 		Relationship r = docPartRels.getRelationshipByID(relId);
 		if (r==null) {
@@ -256,6 +271,12 @@ public class Differencer {
 //		log.info(".. targets " + r.getTarget());
 		
 		Part p = docPartRels.getPart(r);
+
+		// The part goes into the other package (the caller adds it, renamed where its name is taken there): read its
+		// content now, while its own package can find it.  Its content loads lazily, from its package's source, so
+		// left unread it was looked for in the wrong package under its new name, and the save failed ("part
+		// '/word/theme/theme12.xml' not found"); the samples loaded a BinaryPart first, but not an XML part.
+		loadContent(p);
 		
 		Relationship r2 = (Relationship)XmlUtils.deepCopy(r, Context.jcRelationships);
 		
@@ -266,6 +287,21 @@ public class Differencer {
 		
 		
 		pd.composedRels.put(r2, p);
+	}
+
+	/** A part's content read from its own package's source, where it is loaded lazily (null: an external target). */
+	private static void loadContent(Part p) {
+		try {
+			if (p instanceof org.docx4j.openpackaging.parts.JaxbXmlPart) {
+				((org.docx4j.openpackaging.parts.JaxbXmlPart<?>) p).getContents();
+			} else if (p instanceof org.docx4j.openpackaging.parts.WordprocessingML.BinaryPart) {
+				((org.docx4j.openpackaging.parts.WordprocessingML.BinaryPart) p).getBuffer();
+			} else if (p instanceof org.docx4j.openpackaging.parts.XmlPart) {
+				((org.docx4j.openpackaging.parts.XmlPart) p).getDocument();
+			}
+		} catch (Exception e) {
+			log.warn("Couldn't read " + p.getPartName() + " before composing it: " + e.getMessage());
+		}
 	}
 
 	/**
@@ -292,8 +328,7 @@ public class Differencer {
 			String author, java.util.Calendar date,
 			RelationshipsPart docPartRelsNewer, RelationshipsPart docPartRelsOlder) {
 		
-		this.diffWorker(org.docx4j.XmlUtils.marshaltoW3CDomDocument(cbNewer).getDocumentElement(), 
-				org.docx4j.XmlUtils.marshaltoW3CDomDocument(cbOlder).getDocumentElement(), 
+		this.diffWorker(asCompared(cbNewer), asCompared(cbOlder),
 				result, author, date, docPartRelsNewer, docPartRelsOlder);
 	}
 
@@ -303,12 +338,71 @@ public class Differencer {
 			String author, java.util.Calendar date,
 			RelationshipsPart docPartRelsNewer, RelationshipsPart docPartRelsOlder) {
 		
-		this.diffWorker(
-				org.docx4j.XmlUtils.marshaltoW3CDomDocument(newer).getDocumentElement(),
-				org.docx4j.XmlUtils.marshaltoW3CDomDocument(older).getDocumentElement(), 				
+		this.diffWorker(asCompared(newer), asCompared(older),
 				result, author, date, docPartRelsNewer, docPartRelsOlder);
 	}
 	
+	/** The local names of WordprocessingML's tracked-change elements. */
+	private static final java.util.Set<String> TRACKED_CHANGES = new java.util.HashSet<String>(java.util.Arrays.asList(
+			"ins", "del", "moveFrom", "moveTo", "moveFromRangeStart", "moveToRangeStart", "rPrChange", "pPrChange",
+			"sectPrChange", "tblPrChange", "tblPrExChange", "trPrChange", "tcPrChange", "tblGridChange", "numberingChange",
+			"cellIns", "cellDel", "cellMerge"));
+
+	/**
+	 * The content marshalled as Word's compare reads it: with its own tracked changes accepted.  Word compares two
+	 * documents as if their changes were accepted (and says so); diffx compared them as they stood, so its w:ins and
+	 * w:del were written inside the input's own (an insertion in an insertion, a deletion in a deletion) and their
+	 * ids could repeat the input's, which Word refuses.  Content with no tracked change is compared as it is; other
+	 * content, as a copy with every change accepted ({@link TrackedChanges#acceptAllForConversion}).
+	 *
+	 * @param content a Body, an SdtContentBlock or a P
+	 * @since 17.3.8
+	 */
+	static org.w3c.dom.Element asCompared(Object content) {
+		org.w3c.dom.Element el = org.docx4j.XmlUtils.marshaltoW3CDomDocument(content).getDocumentElement();
+		if (!hasTrackedChanges(el)) return el;
+		return org.docx4j.XmlUtils.marshaltoW3CDomDocument(changesAccepted(content)).getDocumentElement();
+	}
+
+	private static boolean hasTrackedChanges(org.w3c.dom.Element el) {
+		org.w3c.dom.NodeList all = el.getElementsByTagNameNS(org.docx4j.openpackaging.parts.relationships.Namespaces.NS_WORD12, "*");
+		for (int i = 0; i < all.getLength(); i++) {
+			if (TRACKED_CHANGES.contains(all.item(i).getLocalName())) return true;
+		}
+		return false;
+	}
+
+	/** A copy of the content, its tracked changes accepted, in a scratch package's body (Body, SdtContentBlock or P). */
+	static Object changesAccepted(Object content) {
+		try {
+			WordprocessingMLPackage scratch = WordprocessingMLPackage.createPackage();
+			Body body = Context.getWmlObjectFactory().createBody();
+			if (content instanceof Body) {
+				body = (Body) XmlUtils.deepCopy(content);
+			} else if (content instanceof SdtContentBlock) {
+				for (Object o : ((SdtContentBlock) content).getContent()) body.getContent().add(XmlUtils.deepCopy(o));
+			} else {
+				body.getContent().add(XmlUtils.deepCopy(content));
+			}
+			scratch.getMainDocumentPart().getJaxbElement().setBody(body);
+			int n = TrackedChanges.acceptAllForConversion(scratch);
+			log.info("Compared with its " + n + " tracked change(s) accepted, as Word compares");
+			Body accepted = scratch.getMainDocumentPart().getJaxbElement().getBody();
+			if (content instanceof Body) return accepted;
+			if (content instanceof SdtContentBlock) {
+				SdtContentBlock cb = Context.getWmlObjectFactory().createSdtContentBlock();
+				cb.getContent().addAll(accepted.getContent());
+				return cb;
+			}
+			for (Object o : accepted.getContent()) {
+				if (XmlUtils.unwrap(o) instanceof P) return XmlUtils.unwrap(o);
+			}
+			return Context.getWmlObjectFactory().createP(); // the paragraph accepted away
+		} catch (org.docx4j.openpackaging.exceptions.InvalidFormatException e) {
+			throw new RuntimeException("Couldn't accept the tracked changes before comparing", e);
+		}
+	}
+
 	/**
 	 * This is private, in order to control what objects the user
 	 * can invoke diff on.  At present there are public methods for
@@ -610,6 +704,10 @@ public class Differencer {
 					    
 		 * 
 		 */
+
+        // compared as Word compares: each paragraph with its own tracked changes accepted (see asCompared)
+        if (hasTrackedChanges(org.docx4j.XmlUtils.marshaltoW3CDomDocument(pl).getDocumentElement())) pl = (P) changesAccepted(pl);
+        if (hasTrackedChanges(org.docx4j.XmlUtils.marshaltoW3CDomDocument(pr).getDocumentElement())) pr = (P) changesAccepted(pr);
 
         String leftXmlOld = null;
         String rightXmlOld = null;

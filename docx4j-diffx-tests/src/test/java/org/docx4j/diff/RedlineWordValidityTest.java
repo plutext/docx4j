@@ -1,0 +1,350 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+ */
+package org.docx4j.diff;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.StringWriter;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import javax.xml.transform.stream.StreamResult;
+
+import org.docx4j.XmlUtils;
+import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.openpackaging.parts.Part;
+import org.docx4j.openpackaging.parts.relationships.Namespaces;
+import org.docx4j.openpackaging.parts.WordprocessingML.BinaryPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.BinaryPartAbstractImage;
+import org.docx4j.openpackaging.parts.relationships.RelationshipsPart;
+import org.docx4j.openpackaging.parts.relationships.RelationshipsPart.AddPartBehaviour;
+import org.docx4j.relationships.Relationship;
+import org.docx4j.wml.Body;
+import org.docx4j.wml.Document;
+import org.junit.Test;
+
+/**
+ * What Word needs of docx4j-diffx's redline, from neurotic_docx_bench's 100 compared pairs (2 December 2026: Word
+ * for Mac refused 87 of docx4j's 92 outputs, and 8 compares failed).  Each case is one of the causes found there.
+ */
+public class RedlineWordValidityTest {
+
+	private static final String NS = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
+			+ " xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\""
+			+ " xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\""
+			+ " xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"";
+
+	private static Body body(String content) throws Exception {
+		return ((Document) XmlUtils.unmarshalString("<w:document " + NS + "><w:body>" + content + "</w:body></w:document>")).getBody();
+	}
+
+	private static String diff(Body newer, Body older) {
+		return diff(new Differencer(), newer, older, null, null);
+	}
+
+	private static String diff(Differencer d, Body newer, Body older, RelationshipsPart relsNewer, RelationshipsPart relsOlder) {
+		d.setRelsDiffIdentifier("X");
+		StringWriter sw = new StringWriter();
+		d.diff(newer, older, new StreamResult(sw), "A", Calendar.getInstance(), relsNewer, relsOlder);
+		return sw.toString();
+	}
+
+	private static List<String> all(String s, String regex) {
+		List<String> out = new ArrayList<>();
+		Matcher m = Pattern.compile(regex, Pattern.DOTALL).matcher(s);
+		while (m.find()) out.add(m.groupCount() > 0 ? m.group(1) : m.group());
+		return out;
+	}
+
+	/** Every w:del's content, as written */
+	private static List<String> deletions(String out) {
+		return all(out, "<w:del [^>]*>(.*?)</w:del>");
+	}
+
+	/**
+	 * A run deleted whole: its text is w:delText.  Until 17.3.8 it was w:t (a run deleted in part was right), and
+	 * every one of Word's 87 refusals had a w:t in a w:del.
+	 */
+	@Test public void aRunDeletedWholeIsDelText() throws Exception {
+		String out = diff(body("<w:p><w:r><w:t xml:space=\"preserve\">Kept </w:t></w:r></w:p>"),
+				body("<w:p><w:r><w:t xml:space=\"preserve\">Kept </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>gone</w:t></w:r></w:p>"));
+		List<String> dels = deletions(out);
+		assertFalse(out, dels.isEmpty());
+		for (String d : dels) assertFalse(out, d.contains("<w:t"));
+		assertTrue(out, out.contains(">gone</w:delText>"));
+		assertTrue(out, out.contains(">Kept </w:t>"));
+	}
+
+	/** A paragraph deleted whole: the same */
+	@Test public void aParagraphDeletedWholeIsDelText() throws Exception {
+		String out = diff(body("<w:p><w:r><w:t>One</w:t></w:r></w:p>"),
+				body("<w:p><w:r><w:t>One</w:t></w:r></w:p><w:p><w:r><w:t>Two words</w:t></w:r></w:p>"));
+		for (String d : deletions(out)) assertFalse(out, d.contains("<w:t"));
+		assertTrue(out, out.contains("</w:delText>"));
+		assertFalse(out, out.contains("<w:delText/>") || out.contains("<w:delText></w:delText>"));
+	}
+
+	/**
+	 * The documents' own tracked changes are accepted before they are compared, as Word compares: no revision of
+	 * diffx's is written inside one of the input's, and no revision id repeats.
+	 */
+	@Test public void theInputsTrackedChangesAreAccepted() throws Exception {
+		String ins = "<w:ins w:id=\"1\" w:author=\"B\"><w:r><w:t>added</w:t></w:r></w:ins>";
+		String del = "<w:del w:id=\"2\" w:author=\"B\"><w:r><w:delText>removed</w:delText></w:r></w:del>";
+		Body newer = body("<w:p><w:r><w:t xml:space=\"preserve\">Base </w:t></w:r>" + ins + del + "<w:r><w:t xml:space=\"preserve\"> new tail</w:t></w:r></w:p>");
+		Body older = body("<w:p><w:r><w:t xml:space=\"preserve\">Base </w:t></w:r>" + del.replace("\"2\"", "\"1\"") + "</w:p>");
+		String out = diff(newer, older);
+		assertFalse(out, out.contains("w:author=\"B\""));
+		assertFalse(out, out.contains(">removed<"));
+		assertTrue(out, out.contains(">added<"));
+		for (String d : deletions(out)) assertFalse(out, d.contains("<w:ins ") || d.contains("<w:del "));
+		for (String i : all(out, "<w:ins [^>]*>(.*?)</w:ins>")) assertFalse(out, i.contains("<w:ins ") || i.contains("<w:del "));
+		List<String> ids = all(out, "<w:(?:ins|del) w:id=\"(\\d+)\"");
+		assertEquals(out, ids.size(), new HashSet<>(ids).size());
+	}
+
+	/** A deleted mc:AlternateContent keeps its mc:Choice's Requires (mandatory: Word refuses a Choice without it) */
+	@Test public void aDeletedChoiceKeepsRequires() throws Exception {
+		String ac = "<mc:AlternateContent><mc:Choice Requires=\"w14\"><w:p><w:r><w:t>CHOICE</w:t></w:r></w:p></mc:Choice>"
+				+ "<mc:Fallback><w:p><w:r><w:t>FALLBACK</w:t></w:r></w:p></mc:Fallback></mc:AlternateContent>";
+		String out = diff(body("<w:p><w:r><w:t>same</w:t></w:r></w:p>"), body("<w:p><w:r><w:t>same</w:t></w:r></w:p>" + ac));
+		assertTrue(out, out.contains("<mc:Choice Requires=\"w14\""));
+	}
+
+	/** A deleted table row's cells hold no inserted run (Word refused such tables) */
+	@Test public void aDeletedRowHoldsNoInsertion() throws Exception {
+		String row1 = "<w:tr><w:tc><w:p><w:r><w:t>r1</w:t></w:r></w:p></w:tc></w:tr>";
+		String older = "<w:tbl><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid>" + row1
+				+ "<w:tr><w:tc><w:p><w:r><w:t>alpha beta</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
+		String newer = "<w:tbl><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid>" + row1 + "</w:tbl>"
+				+ "<w:p><w:r><w:t>alpha gamma</w:t></w:r></w:p>";
+		String out = diff(body(newer), body(older));
+		for (String tr : all(out, "<w:tr[ >].*?</w:tr>")) {
+			if (tr.contains("<w:trPr><w:del") || tr.matches("(?s).*<w:trPr>\\s*<w:del .*")) {
+				assertFalse(out, tr.contains("<w:ins"));
+			}
+		}
+	}
+
+	/** paraIds and textIds at or over 0x80000000, which Word reports as unreadable, are not carried into the redline */
+	@Test public void anOutOfRangeParaIdIsDropped() throws Exception {
+		String p = "<w:p w14:paraId=\"80000001\" w14:textId=\"FFFFFFFE\"><w:r><w:t>words</w:t></w:r></w:p>";
+		String out = diff(body(p.replace("words", "words more")), body(p));
+		for (String id : all(out, "w14:(?:paraId|textId)=\"([0-9A-Fa-f]+)\"")) {
+			assertTrue(out, Long.parseLong(id, 16) < 0x80000000L);
+		}
+	}
+
+	private static Relationship link(WordprocessingMLPackage pkg, String id, String url) {
+		Relationship r = new org.docx4j.relationships.ObjectFactory().createRelationship();
+		r.setId(id);
+		r.setType(Namespaces.HYPERLINK);
+		r.setTarget(url);
+		r.setTargetMode("External");
+		pkg.getMainDocumentPart().getRelationshipsPart().getRelationships().getRelationship().add(r);
+		return r;
+	}
+
+	private static String hyperlink(String rid, String text) {
+		return "<w:hyperlink r:id=\"" + rid + "\"><w:r><w:t>" + text + "</w:t></w:r></w:hyperlink>";
+	}
+
+	private static String diffLinks(Differencer d, String newer, String older) throws Exception {
+		WordprocessingMLPackage n = WordprocessingMLPackage.createPackage(), o = WordprocessingMLPackage.createPackage();
+		link(n, "rIdN", "http://newer.example/");
+		link(o, "rIdO", "http://older.example/");
+		return diff(d, body(newer), body(older), n.getMainDocumentPart().getRelationshipsPart(), o.getMainDocumentPart().getRelationshipsPart());
+	}
+
+	/** The one composed relationship, and the r:id the output's one hyperlink names */
+	private static Relationship onlyComposed(Differencer d, String out) {
+		assertEquals(out, 1, d.getComposedRels().size());
+		Relationship r = d.getComposedRels().keySet().iterator().next();
+		assertEquals(out, r.getId(), all(out, "<w:hyperlink [^>]*r:id=\"([^\"]*)\"").get(0));
+		return r;
+	}
+
+	/** A hyperlink only in the newer document: its relationship from the newer's */
+	@Test public void aNewerLinksRelationshipIsTheNewers() throws Exception {
+		Differencer d = new Differencer();
+		String out = diffLinks(d, "<w:p><w:r><w:t>one</w:t></w:r></w:p><w:p>" + hyperlink("rIdN", "only new") + "</w:p>", "<w:p><w:r><w:t>one</w:t></w:r></w:p>");
+		assertEquals("http://newer.example/", onlyComposed(d, out).getTarget());
+	}
+
+	/** A hyperlink only in the older document: its relationship from the older's */
+	@Test public void anOlderLinksRelationshipIsTheOlders() throws Exception {
+		Differencer d = new Differencer();
+		String out = diffLinks(d, "<w:p><w:r><w:t>one</w:t></w:r></w:p>", "<w:p><w:r><w:t>one</w:t></w:r></w:p><w:p>" + hyperlink("rIdO", "only old") + "</w:p>");
+		assertEquals("http://older.example/", onlyComposed(d, out).getTarget());
+	}
+
+	private static String words(String prefix, int n) {
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < n; i++) sb.append(prefix).append(i).append(' ');
+		return sb.toString();
+	}
+
+	/**
+	 * A changed range too large to diff (5,000 tokens or more, here 3,000 words a side) is written whole: the newer's
+	 * content inserted, the older's deleted, a link in each from its own document.  Until 17.3.8 the two were swapped:
+	 * the newer document's text showed as deleted, and its hyperlinks were looked up in the older's relationships (in
+	 * the bench's 68526de79b, the older's theme was copied in, and the save failed).
+	 */
+	@Test public void aLargeChangedRangeIsTheRightWayRound() throws Exception {
+		String same = "<w:p><w:r><w:t>same one</w:t></w:r></w:p><w:p><w:r><w:t>same two</w:t></w:r></w:p>";
+		String end = "<w:p><w:r><w:t>the end</w:t></w:r></w:p>";
+		Differencer d = new Differencer();
+		String out = diffLinks(d,
+				same + "<w:p><w:r><w:t>" + words("new", 3000) + "</w:t></w:r>" + hyperlink("rIdN", "newlink") + "</w:p>" + end,
+				same + "<w:p><w:r><w:t>" + words("old", 3000) + "</w:t></w:r>" + hyperlink("rIdO", "oldlink") + "</w:p>" + end);
+		for (String del : deletions(out)) assertFalse(del.substring(0, Math.min(200, del.length())), del.contains("new7 "));
+		boolean newInserted = false, oldDeleted = false;
+		for (String ins : all(out, "<w:ins [^>]*>(.*?)</w:ins>")) newInserted |= ins.contains("new7 ");
+		for (String del : deletions(out)) oldDeleted |= del.contains("old7 ");
+		assertTrue("the newer's words inserted", newInserted);
+		assertTrue("the older's words deleted", oldDeleted);
+		for (Relationship r : d.getComposedRels().keySet()) {
+			String text = textOfLink(out, r.getId());
+			assertNotNull(r.getId(), text);
+			assertEquals(text, text.contains("newlink") ? "http://newer.example/" : "http://older.example/", r.getTarget());
+		}
+		assertEquals(2, d.getComposedRels().size());
+	}
+
+	/**
+	 * diffx may align content of the newer document into a row it marks deleted (CR-089's bench: 3 of Word's
+	 * refusals).  Such a row is not marked deleted; its own deletions and insertions are.  A row deleted outright still
+	 * is.  (The diffx output is given here as written, so that the case doesn't hang on diffx's alignment.)
+	 */
+	@Test public void aDeletedRowHoldingAnInsertionIsNotMarkedDeleted() throws Exception {
+		String W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:dfx=\"http://www.topologi.com/2005/Diff-X\""
+				+ " xmlns:del=\"http://www.topologi.com/2005/Diff-X/Delete\" xmlns:ins=\"http://www.topologi.com/2005/Diff-X/Insert\"";
+		String in = "<w:body " + W + "><w:tbl dfx:delete=\"true\"><w:tblGrid dfx:delete=\"true\"><w:gridCol dfx:delete=\"true\" del:w=\"2000\"/></w:tblGrid>"
+				+ "<w:tr dfx:delete=\"true\"><w:tc dfx:delete=\"true\"><w:p dfx:delete=\"true\"><w:r dfx:delete=\"true\"><w:t dfx:delete=\"true\"><dfx:del>gone</dfx:del></w:t></w:r></w:p></w:tc></w:tr>"
+				+ "<w:tr dfx:delete=\"true\"><w:tc dfx:delete=\"true\"><w:p dfx:delete=\"true\"><w:r><w:t><dfx:ins>arrived</dfx:ins><dfx:del>left</dfx:del></w:t></w:r></w:p></w:tc></w:tr>"
+				+ "</w:tbl></w:body>";
+		StringWriter sw = new StringWriter();
+		new Differencer().toWML(in, new StreamResult(sw), "A", Calendar.getInstance(), null, null);
+		String out = sw.toString();
+		List<String> rows = all(out, "<w:tr>.*?</w:tr>");
+		assertEquals(out, 2, rows.size());
+		assertTrue(out, rows.get(0).matches("(?s).*<w:trPr>\\s*<w:del .*") && rows.get(0).contains(">gone</w:delText>"));
+		assertFalse(out, rows.get(1).contains("<w:trPr>") && rows.get(1).matches("(?s).*<w:trPr>\\s*<w:del .*"));
+		assertTrue(out, rows.get(1).contains(">arrived</w:t>") && rows.get(1).contains(">left</w:delText>"));
+	}
+
+	private static String textOfLink(String out, String rid) {
+		Matcher m = Pattern.compile("<w:hyperlink [^>]*r:id=\"" + Pattern.quote(rid) + "\"[^>]*>(.*?)</w:hyperlink>", Pattern.DOTALL).matcher(out);
+		return m.find() ? m.group(1) : null;
+	}
+
+	/** A hyperlink to a bookmark names no relationship, and gets no r:id (it was given r:id="L..."); its anchor is kept */
+	@Test public void aHyperlinkToABookmarkHasNoRid() throws Exception {
+		String link = "<w:hyperlink w:anchor=\"_Toc1\"><w:r><w:t>See below</w:t></w:r></w:hyperlink>";
+		WordprocessingMLPackage newer = WordprocessingMLPackage.createPackage(), older = WordprocessingMLPackage.createPackage();
+		Differencer d = new Differencer();
+		String out = diff(d, body("<w:p>" + link + "<w:r><w:t xml:space=\"preserve\"> more</w:t></w:r></w:p>"), body("<w:p>" + link + "</w:p>"),
+				newer.getMainDocumentPart().getRelationshipsPart(), older.getMainDocumentPart().getRelationshipsPart());
+		assertFalse(out, out.contains("r:id="));
+		assertTrue(out, out.contains("w:anchor=\"_Toc1\""));
+		assertTrue(d.getComposedRels().isEmpty());
+	}
+
+	/** One relationship named twice (two links to one target) is composed once, under one id */
+	@Test public void oneRelationshipNamedTwiceIsComposedOnce() throws Exception {
+		WordprocessingMLPackage newer = WordprocessingMLPackage.createPackage(), older = WordprocessingMLPackage.createPackage();
+		link(newer, "rIdL", "http://twice.example/");
+		link(older, "rIdL", "http://twice.example/");
+		String two = "<w:p>" + hyperlink("rIdL", "first") + "<w:r><w:t xml:space=\"preserve\"> and </w:t></w:r>" + hyperlink("rIdL", "second") + "</w:p>";
+		Differencer d = new Differencer();
+		diff(d, body(two + "<w:p><w:r><w:t>new</w:t></w:r></w:p>"), body(two),
+				newer.getMainDocumentPart().getRelationshipsPart(), older.getMainDocumentPart().getRelationshipsPart());
+		List<String> ids = new ArrayList<>();
+		for (Relationship r : d.getComposedRels().keySet()) ids.add(r.getId());
+		assertEquals(ids.toString(), new HashSet<>(ids).size(), ids.size());
+		assertEquals(ids.toString(), 1, ids.size());
+	}
+
+	private static byte[] png(int rgb) throws Exception {
+		java.awt.image.BufferedImage im = new java.awt.image.BufferedImage(4, 4, java.awt.image.BufferedImage.TYPE_INT_RGB);
+		for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) im.setRGB(x, y, rgb);
+		java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+		javax.imageio.ImageIO.write(im, "png", out);
+		return out.toByteArray();
+	}
+
+	/** A package with one paragraph of text, then one holding the picture */
+	private static WordprocessingMLPackage withPicture(String text, byte[] picture) throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		pkg.getMainDocumentPart().addParagraphOfText(text);
+		BinaryPartAbstractImage image = BinaryPartAbstractImage.createImagePart(pkg, picture);
+		org.docx4j.wml.Drawing drawing = new org.docx4j.wml.Drawing();
+		drawing.getAnchorOrInline().add(image.createImageInline("f", "a", 1, 2, false));
+		org.docx4j.wml.R r = new org.docx4j.wml.R();
+		r.getContent().add(drawing);
+		org.docx4j.wml.P p = new org.docx4j.wml.P();
+		p.getContent().add(r);
+		pkg.getMainDocumentPart().getContent().add(p);
+		return pkg;
+	}
+
+	private static WordprocessingMLPackage reloaded(WordprocessingMLPackage pkg) throws Exception {
+		java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+		pkg.save(out);
+		return WordprocessingMLPackage.load(new java.io.ByteArrayInputStream(out.toByteArray()));
+	}
+
+	/**
+	 * A part composed from the older document (its picture, deleted) is added to the newer under another name, its
+	 * own being taken there, and the redline saves with the older's picture in it.  Its content is read from the older
+	 * package when it is composed: left unread (it loads lazily), it was looked for under its new name in the newer
+	 * package's source, and the save failed ("part '/word/theme/theme12.xml' not found", 3 of the bench's compares).
+	 * The caller here adds the part as the CompareDocuments sample does, but without reading it first.
+	 */
+	@Test public void aComposedPartLoadedLazilySavesUnderItsNewName() throws Exception {
+		byte[] red = png(0xFF0000), blue = png(0x0000FF);
+		WordprocessingMLPackage older = reloaded(withPicture("Kept", red));
+		WordprocessingMLPackage newer = reloaded(withPicture("Kept", blue));
+		newer.getMainDocumentPart().getContent().remove(1); // the newer has the text alone, its picture part still there
+		Body nb = newer.getMainDocumentPart().getJaxbElement().getBody(), ob = older.getMainDocumentPart().getJaxbElement().getBody();
+		Differencer d = new Differencer();
+		String out = diff(d, nb, ob, newer.getMainDocumentPart().getRelationshipsPart(), older.getMainDocumentPart().getRelationshipsPart());
+		assertEquals(out, 1, d.getComposedRels().size());
+		Relationship composed = d.getComposedRels().keySet().iterator().next();
+		Part part = d.getComposedRels().get(composed);
+		String oldName = part.getPartName().getName();
+		newer.getMainDocumentPart().getJaxbElement().setBody((Body) XmlUtils.unwrap(XmlUtils.unmarshalString(out)));
+		newer.getMainDocumentPart().addTargetPart(part, AddPartBehaviour.RENAME_IF_NAME_EXISTS, composed.getId());
+		assertFalse("renamed: " + oldName, oldName.equals(part.getPartName().getName()));
+		WordprocessingMLPackage saved = reloaded(newer);
+		Part kept = saved.getMainDocumentPart().getRelationshipsPart().getPart(composed.getId());
+		assertNotNull(kept);
+		assertTrue(java.util.Arrays.equals(red, ((BinaryPart) kept).getBytes()));
+	}
+}

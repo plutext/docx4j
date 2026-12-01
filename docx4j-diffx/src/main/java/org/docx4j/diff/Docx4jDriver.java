@@ -314,13 +314,18 @@ public class Docx4jDriver {
 				if (seq1.size() + seq2.size() < 5000) {
 				  mainDiff(seq1, seq2, formatter);
 				} else {
+					// Too large to diff: the newer range (seq1) is all inserted, the older (seq2) all deleted,
+					// as mainDiff's flipped operators have them.  Until 17.3.8 these two were the wrong way
+					// round, so a large changed range showed the newer document's content as deleted and the
+					// older's as inserted, and the newer's hyperlinks and pictures were looked up in the older
+					// document's relationships.
 					formatter.addNamespaces(seq1.getNamespaces());
 					for (int i1=0; i1 < seq1.size(); i1++) {
-						formatter.handle(Operator.DEL, seq1.getToken(i1));
+						formatter.handle(Operator.INS, seq1.getToken(i1));
 					}
 					formatter.addNamespaces(seq2.getNamespaces()); // probably need this as well?
 					for (int i2=0; i2 < seq2.size(); i2++) {
-						formatter.handle(Operator.INS, seq2.getToken(i2));
+						formatter.handle(Operator.DEL, seq2.getToken(i2));
 					}
 				}
 
