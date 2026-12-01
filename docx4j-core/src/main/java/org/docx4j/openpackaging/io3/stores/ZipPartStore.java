@@ -612,6 +612,30 @@ public class ZipPartStore implements PartStore {
 
 	}
 
+	/**
+	 * Whether the package this store loaded held no entry of this name, in any spelling of its case (an entry spelt
+	 * otherwise is there, and is still an error to find under this name).
+	 */
+	private boolean absentFromSource(String name) {
+		if (partByteArrays == null || partByteArrays.containsKey(name)) return false;
+		for (String k : partByteArrays.keySet()) {
+			if (k.equalsIgnoreCase(name)) return false;
+		}
+		return true;
+	}
+
+	/**
+	 * A binary part a relationship names that the package it was loaded from didn't hold (neurotic_docx_bench's
+	 * d72fd74138: _rels/.rels names docProps/thumbnail.jpeg, which the zip doesn't have; Word opens it).  Its content
+	 * is nowhere, so it isn't written, and its relationship is kept, as the input had it.  (An XML part missing so is
+	 * refused at load.)  Until 17.3.8 the whole save failed
+	 * ("part '/docProps/thumbnail.jpeg' contents not found"), even a load and save of the package alone.
+	 */
+	private void notWritten(Part part) {
+		log.warn(part.getPartName() + " is named by a relationship but wasn't in the package it was loaded from: not written,"
+				+ " its relationship kept as the package had it");
+	}
+
 	public void saveJaxbXmlPart(JaxbXmlPart part) throws Docx4JException {
 
 		String targetName;
@@ -782,12 +806,20 @@ public class ZipPartStore implements PartStore {
 		        	log.debug(part.getPartName() + " is clean" );
 		            ByteArray byteArray = partByteArrays.get(
 		            		part.getPartName().getName().substring(1) );
+		            if (byteArray == null && absentFromSource(part.getPartName().getName().substring(1))) {
+		            	notWritten(part);
+		            	return;
+		            }
 		            if (byteArray == null) throw new IOException("part '" + part.getPartName() + "' contents not found");
 		            bytes = byteArray.getBytes();
 
 	        	} else {
 
 	        		InputStream is = sourcePartStore.loadPart(part.getPartName().getName().substring(1));
+	        		if (is == null) {
+	        			notWritten(part);
+	        			return;
+	        		}
 	        		bytes = IOUtils.toByteArray(is);
 	        	}
 	        }
