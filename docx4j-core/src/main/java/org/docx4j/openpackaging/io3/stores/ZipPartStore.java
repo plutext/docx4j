@@ -249,7 +249,7 @@ public class ZipPartStore implements PartStore {
                         
 			InputStream in = null;
 			try {
-				byte[] bytes =  getBytesFromInputStream( zf.getInputStream(entry), entry.getSize() );
+				byte[] bytes =  readEntry( zf.getInputStream(entry), entry.getSize(), entryLimit(totalUncompressedSize) );
 				policePartSize(f, bytes.length, entry.getName()); // in case earlier check ineffective
 				
 	            // Add the current entry's size to the total uncompressed size
@@ -405,7 +405,7 @@ public class ZipPartStore implements PartStore {
             	// https://bugs.java.com/bugdatabase/view_bug.do?bug_id=4079029
     			policePartSize(null, entry.getSize(), entry.getName());
 
-				byte[] bytes =  getBytesFromInputStream( zis, entry.getSize() );
+				byte[] bytes =  readEntry( zis, entry.getSize(), entryLimit(totalUncompressedSize) );
 				//log.debug("Extracting " + entry.getName());
 				policePartSize(null, bytes.length, entry.getName()); // in case earlier check ineffective
 				
@@ -423,6 +423,8 @@ public class ZipPartStore implements PartStore {
             zis.close();
 		} catch (PartTooLargeException e) {
 			throw e;
+		} catch (FileTooLargeException e) {
+			throw e; // as the File path has since 17.1.0: the guard's own exception, not "is it a zip file?"
         } catch (Exception e) {
             throw new Docx4JException("Error processing zip file (is it a zip file?)", e);
         }
@@ -489,14 +491,42 @@ public class ZipPartStore implements PartStore {
 		return (partByteArrays.get(partName) !=null );
 	}
 
-    private byte[] getBytesFromInputStream(InputStream is, long size) throws Exception {
-		if (size == -1) {
-            log.debug("entry.getSize() -1");
-            return is.readAllBytes();
-        } else {
+    /**
+     * An entry's bytes: at most its declared size, which {@link #policePartSize} has checked; where it declares none,
+     * at most one byte more than {@code limit}, so that the checks after the read refuse the entry once it has passed
+     * the limit, without inflating the rest.
+     *
+     * <p>Until 17.3.8 an entry with no declared size was read to its end before any check: a stream's entry whose
+     * sizes are in a data descriptor (general purpose flag bit 3, as a zip written to a stream has them) reports -1
+     * from its local header, so a package of a few hundred kilobytes loaded from an InputStream could inflate an entry
+     * of any size, and MAX_BYTES.unzip.error and MAX_UNCOMPRESSED_SIZE.unzip.error were tested only afterwards.</p>
+     *
+     * @param limit the most the entry may hold ({@link #entryLimit}); -1 for no limit
+     */
+    static byte[] readEntry(InputStream is, long size, long limit) throws IOException {
+		if (size != -1) {
             log.debug("entry.getSize()={}", +size);
             return is.readNBytes(toIntExact(size));
-        }
+		}
+		log.debug("entry.getSize() -1");
+		if (limit < 0) {
+			return is.readAllBytes();
+		}
+		return is.readNBytes((int) Math.min(limit + 1, Integer.MAX_VALUE - 8));
+    }
+
+    /**
+     * The most the next entry may hold: the smaller of MAX_BYTES.unzip.error and what
+     * MAX_UNCOMPRESSED_SIZE.unzip.error leaves after the entries read so far; -1 where neither is set.
+     */
+    static long entryLimit(long totalSoFar) {
+		long limit = -1;
+		if (MAX_BYTES_Unzip_Error > -1) limit = MAX_BYTES_Unzip_Error;
+		if (MAX_UNCOMPRESSED_SIZE > -1) {
+			long left = Math.max(0, MAX_UNCOMPRESSED_SIZE - totalSoFar);
+			limit = limit < 0 ? left : Math.min(limit, left);
+		}
+		return limit;
     }
 
 	public InputStream loadPart(String partName) throws Docx4JException {
