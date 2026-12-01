@@ -93,20 +93,25 @@ public class FopConfigFamilyTripletTest {
 		}
 		Fop fop = FopConfigUtil.createConfigurationObject(mapper, inUse);
 		// each entry's own name is that of the face in its file (a bold variant entry is
-		// declared under its base face's name, so the first triplet does not say)
-		Map<String, String> ownNameByUrl = new HashMap<String, String>();
+		// declared under its base face's name, so the first triplet does not say).  A file
+		// may hold more than one face - macOS ships 68 .ttc collections, ADTNumeric.ttc
+		// alone holding 12 - so a face is keyed by its file AND its sub-font name within it,
+		// as FOP's own entry is (FopConfigUtil writes sub-font from the EmbedFontInfo).
+		// Keyed by file alone, a collection's faces collapse to whichever was put last, and
+		// every other face's own name then reads as another face's family.
+		Map<String, String> ownNameByFace = new HashMap<String, String>();
 		Set<String> ownNames = new HashSet<String>();
 		for (PhysicalFont pf : PhysicalFonts.getPhysicalFonts().values()) {
 			if (pf.getEmbeddedURI() == null) continue;
 			String own = FopConfigUtil.styleStripped(PhysicalFonts.stripSuffixes(pf.getName()));
-			ownNameByUrl.put(pf.getEmbeddedURI().toString(), own);
+			ownNameByFace.put(faceKey(pf.getEmbeddedURI().toString(), subFontOf(pf)), own);
 			ownNames.add(own.toLowerCase());
 		}
 		List<Fonts.Font> fonts = fop.getRenderers().getRenderer().get(0).getFonts().getFont();
 		int families = 0;
 		for (Fonts.Font f : fonts) {
 			if (f.getFontTriplet().isEmpty()) continue;
-			String own = ownNameByUrl.get(f.getEmbedUrl());
+			String own = ownNameByFace.get(faceKey(f.getEmbedUrl(), f.getSubFont()));
 			if (own == null) continue;
 			for (Fonts.Font.FontTriplet t : f.getFontTriplet()) {
 				// the theft is of the family's REGULAR triplet; a bold or italic variant
@@ -120,6 +125,15 @@ public class FopConfigFamilyTripletTest {
 			}
 		}
 		System.out.println("family triplets checked: " + families + " over " + fonts.size() + " entries");
+	}
+
+	/** A face is its file and, in a collection, the sub-font it is within it. */
+	private static String faceKey(String url, String subFont) {
+		return url + "#" + (subFont == null ? "" : subFont);
+	}
+
+	private static String subFontOf(PhysicalFont pf) {
+		return pf.getEmbedFontInfo() == null ? null : pf.getEmbedFontInfo().getSubFontName();
 	}
 
 	private static PhysicalFont firstOf(String family) {

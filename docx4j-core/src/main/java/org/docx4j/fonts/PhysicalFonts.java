@@ -674,6 +674,39 @@ public class PhysicalFonts {
 		return new String[] { "Italic", "Oblique", "Ita" };
 	}
 
+	/**
+	 * The face a MicrosoftFonts.xml variant entry (bold, italic, bolditalic) names, by its
+	 * file: the entry's macOS filename where this is a Mac and it gives one (an installed
+	 * Microsoft font's file is named differently there, "Arial Bold.ttf" for arialbd.ttf),
+	 * then the entry's ordinary filename - a font from one of docx4j's font jars or a Linux
+	 * package keeps its distribution filename whatever the OS - and failing both, the
+	 * family's {@link #siblingFace}.
+	 *
+	 * <p>Until 17.3.8 a Mac returned null wherever the entry had no {@code mac} filename,
+	 * and the ordinary filename was never tried: Carlito, whose entry names
+	 * carlito-bold.ttf and no mac file, has exactly that file on the classpath
+	 * (docx4j-export-fo-fonts-crosextra), yet a Mac answered "no bold face", so every
+	 * family substituted by such a face was declared to FOP without its real bold and
+	 * italic, and a chart's bold Calibri labels were drawn in Carlito's regular face
+	 * (ChartBoxFoTest).</p>
+	 */
+	private static PhysicalFont registeredFace(String macFilename, String filename,
+			PhysicalFont pf, boolean bold, boolean italic) {
+		PhysicalFont face = null;
+		if (osName.startsWith("Mac") && macFilename!=null) {
+			face = physicalFontMapByFilenameLowercase.get(macFilename.toLowerCase());
+		}
+		if (face==null && filename!=null) {
+			face = physicalFontMapByFilenameLowercase.get(filename.toLowerCase());
+		}
+		if (face==null) {
+			log.debug("Registered face file not discovered for: " + pf.getName()
+					+ " (" + filename + ")");
+			return siblingFace(pf, bold, italic);
+		}
+		return face;
+	}
+
 	public static PhysicalFont getBoldForm( PhysicalFont pf) {
 		if (pf.isNoBoldFace()) return null; // FOP synthesises it at the regular advances (17.2.0)
 		if (pf.isNoItalicFace()) { // the regular face's bold, as getItalicForm does for +nobold (17.3.1)
@@ -683,33 +716,20 @@ public class PhysicalFonts {
 
 		// look up the font in MicrosoftFontsRegistry
 		MicrosoftFonts.Font msFont = MicrosoftFontsRegistry.getMsFonts().get(pf.getName() );
-		
+
 		if (msFont==null) {
 			log.debug("No entry in MicrosoftFontsRegistry for: " + pf.getName());
 			return siblingFace(pf, true, false);
 		}
-		
+
 		if (msFont.getBold()==null) {
 			log.debug("No bold form for: " + pf.getName());
 			return siblingFace(pf, true, false);
-		} else {
-			
-			// We have to go via the file name, grrr..
-			// since MicrosoftFonts.xml doesn't give the associate font name
-
-			String filename;
-		    if (osName.startsWith("Mac")) {
-		    	if (msFont.getBold().getMac()==null) {
-					log.debug("No bold form for mac for: " + pf.getName());
-		    		return null;		    	
-		    	}
-		    	filename = msFont.getBold().getMac().toLowerCase();
-		    } else {
-		    	filename = msFont.getBold().getFilename().toLowerCase();
-		    }
-			log.debug("Fetching: " + filename);
-			return physicalFontMapByFilenameLowercase.get(filename);
-		}		
+		}
+		// We have to go via the file name, grrr..
+		// since MicrosoftFonts.xml doesn't give the associate font name
+		return registeredFace(msFont.getBold().getMac(), msFont.getBold().getFilename(),
+				pf, true, false);
 	}
 	
 	public static PhysicalFont getBoldItalicForm( PhysicalFont pf) {
@@ -727,23 +747,11 @@ public class PhysicalFonts {
 		if (msFont.getBolditalic()==null) {
 			log.debug("No Bolditalic form for: " + pf.getName());
 			return siblingFace(pf, true, true);
-		} else {
-			
-			// We have to go via the file name, grrr..
-			// since MicrosoftFonts.xml doesn't give the associate font name
-			String filename;
-		    if (osName.startsWith("Mac")) {
-		    	if (msFont.getBolditalic().getMac()==null) {
-					log.debug("No Bolditalic form for mac for: " + pf.getName());
-		    		return null;		    	
-		    	}
-		    	filename = msFont.getBolditalic().getMac().toLowerCase();
-		    } else {
-		    	filename = msFont.getBolditalic().getFilename().toLowerCase();
-		    }	
-			log.debug("Fetching: " + filename);
-			return physicalFontMapByFilenameLowercase.get(filename);
-		}		
+		}
+		// We have to go via the file name, grrr..
+		// since MicrosoftFonts.xml doesn't give the associate font name
+		return registeredFace(msFont.getBolditalic().getMac(), msFont.getBolditalic().getFilename(),
+				pf, true, true);
 	}
 	
 	public static PhysicalFont getItalicForm( PhysicalFont pf) {
@@ -770,24 +778,11 @@ public class PhysicalFonts {
 		if (msFont.getItalic()==null) {
 			log.debug("No italic form for: " + pf.getName());
 			return siblingFace(pf, false, true);
-		} else {
-			
-			// We have to go via the file name, grrr..
-			// since MicrosoftFonts.xml doesn't give the associate font name
-			String filename;
-		    if (osName.startsWith("Mac")) {
-		    	if (msFont.getItalic().getMac()==null) {
-					log.info("No italic form for mac for: " + pf.getName());
-		    		return null;		    	
-		    	}
-		    	filename = msFont.getItalic().getMac().toLowerCase();
-		    } else {
-		    	filename = msFont.getItalic().getFilename().toLowerCase();
-		    }	
-			log.debug("Fetching: " + filename);
-			return physicalFontMapByFilenameLowercase.get(filename);
 		}
-		
+		// We have to go via the file name, grrr..
+		// since MicrosoftFonts.xml doesn't give the associate font name
+		return registeredFace(msFont.getItalic().getMac(), msFont.getItalic().getFilename(),
+				pf, false, true);
 	}
 	
 	/** @deprecated since 17.2.0: no caller; the package's {@link Mapper#get} answers it. */

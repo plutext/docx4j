@@ -18,7 +18,21 @@ slice turned round the pie, label sizes, slice widths, the pie's shrink at other
 thing changed at a time: the slice's width, the label's width and size, the angle, one swept across
 heights with the labels read at each).
 `ChartRenderFixturesTest` checks the set; `ChartRenderGateTest` is the renderer's gate against it,
-`ChartSweepTest` its gate against the sweeps.  (Phase 0 put it in docx4j-core-tests; phase 1 moved it here,
+`ChartSweepTest` its gate against the sweeps.
+
+**The gate needs Office's own faces.** Office drew the oracle in Calibri (8,003 of the dumps' font
+entries), Aptos Narrow (280) and Aptos (198), and docx4j ships none of them — they are Microsoft's,
+so they are never committed. Supply them to `ChartRenderGateTest` with
+`-Dcharts.fonts=<folder of .ttf>`; its static initialiser registers every `.ttf` in the folder for
+the JVM, which is why it wants running as `-Dtest=ChartRenderGateTest`, so that no other test class
+sees the faces. Without them the gate **skips, and prints why** (`ChartRenderGateTest.ORACLE_FACES`,
+`missingOracleFaces()`): the renderer lays the chart out the same either way, but each string is
+measured in whatever face stands in, so its box is a fraction of a point out and the miss reads as
+the renderer's. Measured on macOS 2026-12-01 with the metric-compatible substitutes alone (Carlito
+for Calibri, nothing for Aptos): nine probes outside tolerance — `r1-column-clustered-no-txpr`,
+five of R10's, `r10-pie-style-258`, `r15-labels-boxed`, `r15-title-runs` — titles 0.69 to 1.93pt
+wider than Office's and data labels 0.36 to 0.71pt, each box still on Office's own centre.
+`ChartSweepTest` is unaffected on such a machine (its sweeps' tolerance absorbs the difference).  (Phase 0 put it in docx4j-core-tests; phase 1 moved it here,
 beside the renderer it is the oracle of.)
 
 | Path | What it is |

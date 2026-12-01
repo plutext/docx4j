@@ -134,8 +134,16 @@ public class NumberingLabelTest extends AbstractXSLFOTest {
 		assertEquals("the label is not in the paragraph's font",
 				body(doc, 0).getAttribute("font-family"), label(doc, 0).getAttribute("font-family"));
 
-		// Wingdings 0xFC
-		assertEquals("\u2713", label(fo(item("2", "0", "checked"), flags), 0).getTextContent());
+		/* Wingdings 0xFC: the Unicode replacement where this machine has no Wingdings, and the
+		 * document's own private-use code point where it has one, which RunFontSelector draws in
+		 * the real face rather than mapping (17.3.1).  macOS and Windows both ship Wingdings
+		 * (/System/Library/Fonts/Supplemental/Wingdings.ttf), so neither reading is the odd one
+		 * out; discovery has run by here, the labels above having built packages. */
+		boolean realWingdings = org.docx4j.fonts.PhysicalFonts.getSymbolEncodedFace("Wingdings", null) != null;
+		assertEquals(realWingdings ? "the real Wingdings draws the document's own code point"
+						: "no real Wingdings, so the mapped replacement is drawn",
+				realWingdings ? "\uf0fc" : "\u2713",
+				label(fo(item("2", "0", "checked"), flags), 0).getTextContent());
 	}
 
 	@Test

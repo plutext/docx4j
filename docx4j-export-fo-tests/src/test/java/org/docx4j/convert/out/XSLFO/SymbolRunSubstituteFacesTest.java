@@ -52,9 +52,16 @@ public class SymbolRunSubstituteFacesTest {
 
 	@Test
 	public void aRunNeedingBothSubstituteFaces() throws Exception {
+		new org.docx4j.fonts.IdentityPlusMapper(); // discovery, which is what finds this machine's own faces
 		Assume.assumeTrue("the two Wingdings substitutes are not on the classpath",
 				PhysicalFonts.getWDingsFont()!=null && PhysicalFonts.getWDingsFont2()!=null
 				&& PhysicalFonts.getWDingsFont()!=PhysicalFonts.getWDingsFont2());
+		// The substitute path is only taken where this machine has no real Wingdings: with one,
+		// RunFontSelector draws the document's own code points in it (17.3.1), in that one face,
+		// and there are no substitutes to count.  macOS and Windows both ship Wingdings
+		// (/System/Library/Fonts/Supplemental/Wingdings.ttf), so this is not a Linux-only guard.
+		Assume.assumeTrue("this machine has a real Wingdings, so the substitutes are not used",
+				PhysicalFonts.getSymbolEncodedFace("Wingdings", null)==null);
 		// Wingdings 'a'..'z' (0x61-0x7A): the comment on getWDingsFont2 has 85-105 in the
 		// second face and the rest in the first
 		StringBuilder text = new StringBuilder();
