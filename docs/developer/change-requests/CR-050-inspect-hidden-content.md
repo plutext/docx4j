@@ -1114,6 +1114,18 @@ header row hidden by the table style's first-row format, capitals from a table s
 style's `w:vanish` cancelling, a text box in a cell outside the table). The text-model and contract suites (229) pass
 unchanged: no contract fixture's table style sets run properties.
 
+**Measured after the commit** (the portfolio's Word round toggle-w1, 1 December 2026, on Jason's word in its session:
+Word 16, en-AU, 6 jobs silent, a and b identical; two purpose-built probes, 24 cases). Word toggles `w:vanish`,
+`w:strike` and `w:b` across the table, paragraph and character style levels, each switching a toggle it sets on (the
+paragraph and character styles cancel: core-ts's case, T01; table and paragraph, T09; table and character, T11; all three
+hide again, T12); a basedOn chain counts once (T04, T05); a level setting it false changes nothing (T08); direct
+formatting sets it outright (T06, T07); `w:dstrike` is no toggle (S03); and an "on" in `w:docDefaults` is never switched
+off by the styles, only by direct formatting (D02 to D05), which §17.7.3 doesn't state. docx4j gives Word's reading for
+every case: `PropertyResolver` (whose `StyleUtil.toggle` already took the defaults and the basedOn chain so, from
+CR-001's `toggle-levels` golden), the text model (on 17.3.7's, without the cell context, T09 to T12 came out inverted)
+and the inspector (its `text.hidden` findings exactly Word's hidden tokens). The probes and Word's readings are
+core-tests fixtures (`styles/toggle-w1/`), tested by `ToggleWordTest`.
+
 ## 6. Decisions
 
 Each with a recommendation; Jason decides.
