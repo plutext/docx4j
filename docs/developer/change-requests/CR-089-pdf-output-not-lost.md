@@ -242,7 +242,8 @@ what was fixed. Then, by D1, the output's own guard.
   marked equal, the document converts; read by the fork 2026-12-02: fop/CR-068's shape, Enterprise CR-001 §6.6
   item 101, building on Jason's word). V4, an RGBA PNG carrying the `tRNS` chunk the PNG specification forbids for
   it, which xmlgraphics-commons' raw PNG loader refuses (ImageIO fails on it too; the picture reads without the
-  chunk). V2 twice, the very TIFF of round 5's and round 8's. None of round 8's classes recurs; the guards caught AL
+  chunk; fixed 2026-12-02, the chunk dropped from the copy FOP reads, beside class V's text chunks). V2 twice, the
+  very TIFF of round 5's and round 8's. None of round 8's classes recurs; the guards caught AL
   (from a second producer, unnamed) and U2 (LibreOffice 7.6.1.2 again).
 - **Phase 1, docx4j's own:** the table span, the footnote in an inline (it sits in the `fo:float` docx4j writes for
   a floating table, where XSL allows no footnote), the two null parts, and phase 0's F and G. **Gate:** core-tests,

@@ -148,6 +148,16 @@ principle (phase 8) named and not accommodated.
   single forbidden chunk. docx4j could drop a `tRNS` chunk from a colour type 4 or 6 PNG before FOP reads the
   picture, or test the picture with FOP's loader first and leave it out, reported; upstream, xmlgraphics-commons
   could ignore the chunk, as ImageIO means to. On Jason's word.
+  **Fixed 2026-12-02** (Jason: "do the V4 fix"): `FOConversionImageHandler.pngForFop` (the walk that dropped V's text
+  chunks, renamed from `withoutUndefinedTextCompression`) also drops a `tRNS` chunk where IHDR's colour type is 4 or
+  6, logged; the picture is then drawn as libpng draws it (libpng warns "tRNS: invalid with alpha channel" and
+  ignores the chunk; Pillow reads V4's picture too). Cost, timed over the 1,722 PNGs (82.6 MB) of round 9's first
+  3,000 documents: the walk took 212 ns a picture and takes 243 ns, against 4.7 ms a picture to decode them with
+  ImageIO; none of the 1,722 is changed, and V4's picture is copied once (5.5 µs). `PngTransparencyChunkForFopTest`
+  (docx4j-export-fo-tests): xmlgraphics-commons' `PNGFile` refuses an RGBA fixture with the chunk (the test says
+  when it stops, and the workaround can go), the drop gives back the picture as it was without the chunk, alpha
+  kept, an RGB picture's `tRNS` (allowed) is kept, and the document converts, complete under strict (it fails on
+  82600725b's export-fo with V4's cause). export-fo-tests pass (1,191). `2552987e4e…` converts under strict.
 - **V2.** Set aside (Jason, round 5). For the record: one picture (`ea2a6053d00565ec`) is in four of the eight documents
   lost to a TIFF since round 2, so its documents may be a family worth a catalogue count if V2 is taken up.
 - **AL, U2.** Named, not accommodated (phase 8); U2 not pursued (Jason, round 7).

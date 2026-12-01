@@ -108,7 +108,7 @@ public class PngTextChunkForFopTest {
 	@Test
 	public void theChunkIsDropped() throws Exception {
 		byte[] bad = png(9);
-		byte[] forFop = FOConversionImageHandler.withoutUndefinedTextCompression(bad);
+		byte[] forFop = FOConversionImageHandler.pngForFop(bad);
 		assertEquals("one zTXt chunk the shorter", bad.length - 12 - 21, forFop.length);
 		nativeTree(forFop);
 		BufferedImage a = ImageIO.read(new ByteArrayInputStream(bad)), b = ImageIO.read(new ByteArrayInputStream(forFop));
@@ -119,11 +119,11 @@ public class PngTextChunkForFopTest {
 	@Test
 	public void anythingElseIsUntouched() throws Exception {
 		byte[] good = png(0);
-		assertSame(good, FOConversionImageHandler.withoutUndefinedTextCompression(good));
+		assertSame(good, FOConversionImageHandler.pngForFop(good));
 		byte[] jpegish = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17};
-		assertSame(jpegish, FOConversionImageHandler.withoutUndefinedTextCompression(jpegish));
+		assertSame(jpegish, FOConversionImageHandler.pngForFop(jpegish));
 		byte[] truncated = java.util.Arrays.copyOf(png(9), 40);
-		assertArrayEquals(truncated, FOConversionImageHandler.withoutUndefinedTextCompression(truncated));
+		assertArrayEquals(truncated, FOConversionImageHandler.pngForFop(truncated));
 	}
 
 	/** The document converts, complete under strict (until 17.3.8 FOP threw, and there was no PDF) */
