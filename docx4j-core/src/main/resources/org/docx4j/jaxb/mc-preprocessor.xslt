@@ -196,6 +196,18 @@
 		</xsl:attribute>
 	</xsl:template>
 
+	<!-- Strict's table borders start and end are transitional's left and right, as Word writes them when it saves a
+	     strict document as transitional (the order is the same: top, left, bottom, right, insideH, insideV).  docx4j's
+	     CT_TblBorders has neither start nor end, so until 17.3.8 a strict table's left and right borders were lost
+	     (every strict styles part's Table Grid among them).  Cell borders and margins and table cell margins keep
+	     start and end, which docx4j binds. -->
+	<xsl:template match="purlw:tblBorders/purlw:start" priority="3">
+		<w:left><xsl:apply-templates select="@*|node()"/></w:left>
+	</xsl:template>
+	<xsl:template match="purlw:tblBorders/purlw:end" priority="3">
+		<w:right><xsl:apply-templates select="@*|node()"/></w:right>
+	</xsl:template>
+
 	<!-- A drawing of strict's own shapes, groups or canvases (wp:wsp, wp:wgp, wp:wpc: Office 2010's wps:, wpg:
 	     and wpc: in transitional, which ECMA-376 doesn't define) goes in an mc:AlternateContent whose mc:Choice
 	     requires them, as Word writes them in transitional; with no Fallback (Word's is a VML picture), a
@@ -1144,13 +1156,17 @@
 				</xsl:for-each>
 			</xsl:when>
 			<xsl:otherwise>
-				<xsl:element namespace="{namespace-uri()}" name="{local-name(.)}">
+				<xsl:element namespace="{namespace-uri()}" name="{name(.)}">
 					<xsl:apply-templates select="@*|node()" />
 				</xsl:element>
 			</xsl:otherwise>
 		</xsl:choose>
 	</xsl:template>
 
+	<!-- The transitional elements these templates rebuild keep their prefix (name(), not local-name()): rebuilt
+	     unprefixed, an element JAXB keeps as DOM (a w:object's w:objectEmbed) took its namespace as the default and,
+	     through the SAX route into JAXB, its prefixed attributes came out unqualified (w:progId as progId).  Since
+	     17.3.8. -->
 	<!-- A w:r directly in an unknown element directly in a paragraph's w:pPr, in the w:pPr under
 	     its w:pPrChange or in its w:sectPr, goes to the head of the paragraph, in order (76t27,
 	     76t37, 76t39, 76t40, 76t50).  Anything else in the element stays with it and goes
@@ -1158,7 +1174,7 @@
 	     repeat them. -->
 	<xsl:template match="w:pPr">
 		<xsl:param name="head" select="true()" />
-		<xsl:element namespace="{namespace-uri()}" name="{local-name(.)}">
+		<xsl:element namespace="{namespace-uri()}" name="{name(.)}">
 			<xsl:apply-templates select="@*|node()" />
 		</xsl:element>
 		<xsl:if test="$head">
@@ -1193,7 +1209,7 @@
 					<xsl:when test="$level[self::w:p] and not($level[not(self::w:p)])">
 						<xsl:variable name="logging" select="java:org.docx4j.utils.XSLTUtils.noteReadThrough()" />
 						<xsl:variable name="first" select="$level[1]" />
-						<xsl:element namespace="{namespace-uri()}" name="{local-name(.)}">
+						<xsl:element namespace="{namespace-uri()}" name="{name(.)}">
 							<xsl:apply-templates select="@*" />
 							<xsl:choose>
 								<xsl:when test="$first/w:pPr"><xsl:apply-templates select="$first/w:pPr" /></xsl:when>
@@ -1220,7 +1236,7 @@
 	     catch-all, and the host's mark follows.  Word's save has a complex field there, its end in
 	     that next paragraph. -->
 	<xsl:template name="paragraph">
-		<xsl:element namespace="{namespace-uri()}" name="{local-name(.)}">
+		<xsl:element namespace="{namespace-uri()}" name="{name(.)}">
 			<xsl:apply-templates select="@*|node()" />
 		</xsl:element>
 		<xsl:if test="*[last()][self::w:hyperlink]/*[last()][w:p][not(contains($wml-names, concat(' ', local-name(), ' ')))]">
@@ -1240,7 +1256,7 @@
 	     an unknown element.  The body's own is not measured. -->
 	<xsl:template match="w:sectPr">
 		<xsl:if test="not(parent::w:pPr and */w:r and *[w:r][not(contains($wml-names, concat(' ', local-name(), ' ')))])">
-			<xsl:element namespace="{namespace-uri()}" name="{local-name(.)}">
+			<xsl:element namespace="{namespace-uri()}" name="{name(.)}">
 				<xsl:apply-templates select="@*|node()" />
 			</xsl:element>
 		</xsl:if>

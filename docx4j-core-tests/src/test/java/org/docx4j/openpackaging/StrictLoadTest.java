@@ -234,4 +234,24 @@ public class StrictLoadTest {
 		assertTrue(document, !document.matches("(?s).*<objectEmbed .*"));
 	}
 
+	/**
+	 * Strict's table borders start and end are transitional's left and right: the strict sample's Table Grid has all
+	 * four sides.  docx4j's CT_TblBorders has neither start nor end, so they were lost and a strict table had no left or
+	 * right border.  (Its table cell margins, given as start and end too, docx4j binds as they are.)
+	 */
+	@Test
+	public void tableBordersStartAndEndAreLeftAndRight() throws Exception {
+		WordprocessingMLPackage pkg = load("strict/strict-sample-docx.docx");
+		org.docx4j.wml.Style grid = null;
+		for (org.docx4j.wml.Style s : pkg.getMainDocumentPart().getStyleDefinitionsPart().getContents().getStyle()) {
+			if (s.getTblPr() != null && s.getTblPr().getTblBorders() != null && s.getTblPr().getTblBorders().getTop() != null) grid = s;
+		}
+		assertNotNull("a table style with borders", grid);
+		org.docx4j.wml.TblBorders borders = grid.getTblPr().getTblBorders();
+		assertNotNull("left", borders.getLeft());
+		assertNotNull("right", borders.getRight());
+		assertEquals(borders.getTop().getVal(), borders.getLeft().getVal());
+		assertEquals(borders.getTop().getSz(), borders.getRight().getSz());
+	}
+
 }
