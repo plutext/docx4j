@@ -165,6 +165,14 @@ java.lang.IllegalArgumentException:
     </xsl:copy>
   </xsl:template>
 
+  <!-- ... less a Fallback holding a VML picture (w:pict, w:object), where there is a Choice.  diffx gives a deleted
+       element's attributes in its del: namespace, their own (o:allowincell, w10:wrap's type ..) lost, and a deleted
+       element not otherwise handled is dropped and its children kept, so the picture's wrappers went and its text
+       box's paragraphs stood in the Fallback, inside the paragraph: Word refused it (neurotic_docx_bench,
+       a21c45464c).  Word draws the Choice, which keeps the deleted shape, and markup compatibility lets a Fallback
+       be absent.  (A deleted AlternateContent whose branches hold paragraphs, CR-051's, keeps both.) -->
+  <xsl:template match="mc:Fallback[@dfx:delete][../mc:Choice][descendant::w:pict or descendant::w:object]" priority="3"/>
+
   <!-- ... with its own attributes, which diffx gives a deleted element in its del: namespace: an mc:Choice's
        Requires is mandatory, and Word refuses a Choice without it.  Until 17.3.8 the @del:* template dropped them. -->
   <xsl:template match="mc:AlternateContent[@dfx:delete]/@del:* | mc:Choice[@dfx:delete]/@del:* | mc:Fallback[@dfx:delete]/@del:*" priority="3">
@@ -311,7 +319,10 @@ java.lang.IllegalArgumentException:
 
   </xsl:template>
 
-	<xsl:template match="text()[not(ancestor::wp:*)]">
+	<!-- Text in the document's stories, a text box's among them; not a drawing's own values (wp:align's ..), which
+	     stay text.  Until 17.3.8 this was text()[not(ancestor::wp:*)], which also left out a DrawingML text box's
+	     paragraphs (they are inside wp:anchor): their text was written straight into the w:p, without its run. -->
+	<xsl:template match="text()[not(ancestor::*[self::w:drawing or self::w:txbxContent][1][self::w:drawing])]">
 
 		<xsl:choose>
 			<xsl:when test="parent::w:instrText"><xsl:value-of select="." /></xsl:when>
@@ -372,6 +383,27 @@ java.lang.IllegalArgumentException:
   
     -->
         
+  <!-- A drawing in an object (a strict document's embedded object, w:object holding w:drawing and w:objectEmbed) is
+       the object's, not run content: copied as it stands, its run and any revision belonging to the object.  Until
+       17.3.8 it was given a w:r (and a w:ins), which w:object doesn't admit. -->
+  <xsl:template match="w:object[not(@dfx:delete)]/w:drawing" priority="4">
+      <xsl:copy>
+        <xsl:apply-templates select="node()"/>
+      </xsl:copy>
+  </xsl:template>
+
+  <!-- an object inserted whole: the insertion is the run's -->
+  <xsl:template match="w:object[@dfx:insert]" priority="4">
+	<xsl:variable name="id" select="java:org.docx4j.diff.Differencer.getId()" />
+    <w:ins w:id="{$id}" w:author="{$author}" w:date="{$date}">
+      <w:r>
+        <xsl:copy>
+          <xsl:apply-templates select="@*|node()"/>
+        </xsl:copy>
+      </w:r>
+    </w:ins>
+  </xsl:template>
+
   <xsl:template match="w:drawing" priority="3">
   
 	<xsl:variable name="logdummy" 
@@ -528,7 +560,8 @@ java.lang.IllegalArgumentException:
 		</xsl:attribute>	
 	</xsl:template>
     
-	<xsl:template match="*[@dfx:delete and ancestor::w:drawing]" priority="4">
+	<!-- (a deleted drawing's own elements: a text box's paragraphs are a story, handled as the body's are) -->
+	<xsl:template match="*[@dfx:delete][ancestor::*[self::w:drawing or self::w:txbxContent][1][self::w:drawing]]" priority="4">
       <xsl:copy>
         <xsl:apply-templates select="@*|node()"/>
       </xsl:copy>

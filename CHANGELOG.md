@@ -115,6 +115,8 @@ Changes in Version 17.3.8
 - A hyperlink to a bookmark gets no `r:id` (it was given one naming nothing); a relationship used twice (one picture shown twice) is composed once, where the compare failed ("Refusing to add another rel"); a composed part is read from its own package before it moves, where the save failed ("part '/word/theme/theme12.xml' not found").
 - A deleted `mc:Choice` keeps its `Requires`; a row holding inserted content is not marked deleted; a `w14:paraId` or `w14:textId` of 0x80000000 or more is not carried into the redline. Word refused each.
 - A drawing deleted or inserted whole keeps its own values (`wp:align`, `wp:posOffset` ..): each became a revision inside the element, and the value was lost, leaving an empty `wp:positionH` the schema forbids.
+- A text box in a DrawingML shape keeps its runs: its text was written straight into its paragraph, or, deleted, as a `w:del` inside its `w:t`. A deleted shape's VML `mc:Fallback` is left out (diffx can't give its VML back): its wrappers were dropped, and its text box's paragraph stood in the paragraph.
+- An embedded object's drawing (`w:object` holding `w:drawing`, as a strict document writes one) stays the object's: it was given a run, or a `w:ins` and a run, which `w:object` doesn't admit; an object inserted whole is one insertion.
 
 ### Document protection
 - Restricting formatting (`ProtectDocument.restrictFormatting`) keeps and locks a style the document uses that isn't allowed, as Word does, where the style's id isn't its name (`Heading1`, "heading 1"): such a style was removed, the document's references to it left naming nothing, and its latent style left locked. `MainDocumentPart.getStylesInUse` gives ids, and they were looked up as names.

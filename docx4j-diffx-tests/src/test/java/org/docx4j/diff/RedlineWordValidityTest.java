@@ -60,7 +60,10 @@ public class RedlineWordValidityTest {
 			+ " xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\""
 			+ " xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\""
 			+ " xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\""
-			+ " xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"";
+			+ " xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\""
+			+ " xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\""
+			+ " xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\""
+			+ " xmlns:w10=\"urn:schemas-microsoft-com:office:word\"";
 
 	private static Body body(String content) throws Exception {
 		return ((Document) XmlUtils.unmarshalString("<w:document " + NS + "><w:body>" + content + "</w:body></w:document>")).getBody();
@@ -374,5 +377,68 @@ public class RedlineWordValidityTest {
 		org.docx4j.dml.wordprocessingDrawing.Anchor anchor = (org.docx4j.dml.wordprocessingDrawing.Anchor) finder.results.get(0);
 		assertEquals(org.docx4j.dml.wordprocessingDrawing.STAlignH.LEFT, anchor.getPositionH().getAlign());
 		assertEquals(Integer.valueOf(12700), anchor.getPositionV().getPosOffset());
+	}
+
+	/**
+	 * A deleted shape written as Word writes one, a DrawingML Choice and a VML Fallback: the Choice keeps the
+	 * deleted shape; the Fallback, whose VML diffx can't give back (its attributes' namespaces lost), is left out.  It
+	 * was written with its wrappers dropped, so its text box's paragraph stood in the Fallback, in a paragraph
+	 * (neurotic_docx_bench a21c45464c: "w:p not expected").
+	 */
+	@Test public void aDeletedShapesVmlFallbackIsLeftOut() throws Exception {
+		String shape = "<w:r><mc:AlternateContent><mc:Choice Requires=\"wps\"><w:drawing><wp:anchor distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" simplePos=\"0\""
+				+ " relativeHeight=\"1\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/>"
+				+ "<wp:positionH relativeFrom=\"column\"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>0</wp:posOffset></wp:positionV>"
+				+ "<wp:extent cx=\"914400\" cy=\"914400\"/><wp:wrapNone/><wp:docPr id=\"1\" name=\"Oval 1\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\">"
+				+ "<wps:wsp><wps:spPr/><wps:txbx><w:txbxContent><w:p><w:r><w:t>In the box</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice>"
+				+ "<mc:Fallback><w:pict><v:oval o:allowincell=\"f\" style=\"position:absolute;width:72pt;height:72pt\"><v:textbox><w:txbxContent><w:p><w:r><w:t>In the box</w:t></w:r></w:p></w:txbxContent></v:textbox>"
+				+ "<w10:wrap type=\"square\"/></v:oval></w:pict></mc:Fallback></mc:AlternateContent></w:r>";
+		String out = diff(body("<w:p><w:r><w:t>Kept text</w:t></w:r></w:p>"), body("<w:p><w:r><w:t>Kept text</w:t></w:r>" + shape + "</w:p>"));
+		assertFalse(out, out.contains("<mc:Fallback"));
+		assertTrue(out, out.matches("(?s).*<mc:Choice Requires=\"wps\">.*<w:del .*<w:drawing[^>]*>.*</mc:Choice>.*"));
+		// the text box's text, a story of its own: a deleted run, not a w:del inside its w:t
+		assertTrue(out, out.matches("(?s).*<w:txbxContent[^>]*>\\s*(<!--[^>]*-->\\s*)?<w:p[^>]*>\\s*<w:del [^>]*>\\s*<w:r[^>]*>\\s*<w:delText[^>]*>In the box</w:delText>.*"));
+		assertFalse(out, out.matches("(?s).*<w:t[ >][^<]*<w:del .*"));
+	}
+
+	/**
+	 * A text box in a DrawingML drawing that doesn't change keeps its runs.  Until 17.3.8 its text was written
+	 * straight into its w:p (text in a wp: element was left as text, a text box's paragraphs included).
+	 */
+	@Test public void anUnchangedTextBoxKeepsItsRuns() throws Exception {
+		String shape = "<w:r><w:drawing><wp:anchor distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\" simplePos=\"0\" relativeHeight=\"1\" behindDoc=\"0\""
+				+ " locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"column\"><wp:align>left</wp:align></wp:positionH>"
+				+ "<wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx=\"914400\" cy=\"914400\"/><wp:wrapNone/><wp:docPr id=\"1\" name=\"Box 1\"/>"
+				+ "<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:spPr/><wps:txbx><w:txbxContent>"
+				+ "<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>In the box</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>";
+		String out = diff(body("<w:p>" + shape + "</w:p><w:p><w:r><w:t>new tail</w:t></w:r></w:p>"),
+				body("<w:p>" + shape + "</w:p><w:p><w:r><w:t>old tail</w:t></w:r></w:p>"));
+		assertTrue(out, out.matches("(?s).*<w:txbxContent[^>]*>\\s*<w:p[^>]*>\\s*<w:r[^>]*>\\s*<w:rPr[^>]*>\\s*<w:b/>\\s*</w:rPr>\\s*<w:t[^>]*>In the box</w:t>\\s*</w:r>.*"));
+		assertTrue(out, out.matches("(?s).*<wp:align[^>]*>left</wp:align>.*"));
+	}
+
+	/** An embedded object holding a drawing (as a strict document writes one) */
+	private static String object(String name) {
+		return "<w:r><w:object><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"914400\" cy=\"457200\"/>"
+				+ "<wp:docPr id=\"16\" name=\"" + name + "\"/><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"/></a:graphic>"
+				+ "</wp:inline></w:drawing><w:objectEmbed w:drawAspect=\"content\" r:id=\"rId19\" w:progId=\"Excel.Sheet.12\" w:shapeId=\"16\"/></w:object></w:r>";
+	}
+
+	/**
+	 * An embedded object's drawing is the object's: no run or revision inside w:object, which admits neither (the
+	 * object unchanged, or inserted whole, the insertion then the run's).  It was given a w:r, or a w:ins and a w:r.
+	 */
+	@Test public void anObjectsDrawingStaysInTheObject() throws Exception {
+		String same = diff(body("<w:p>" + object("Object 1") + "</w:p><w:p><w:r><w:t>new tail</w:t></w:r></w:p>"),
+				body("<w:p>" + object("Object 1") + "</w:p><w:p><w:r><w:t>old tail</w:t></w:r></w:p>"));
+		String inserted = diff(body("<w:p><w:r><w:t>Text</w:t></w:r>" + object("Object 2") + "</w:p>"), body("<w:p><w:r><w:t>Text</w:t></w:r></w:p>"));
+		for (String out : new String[] { same, inserted }) {
+			for (String o : all(out, "<w:object(?: [^>]*)?>(.*?)</w:object>")) {
+				assertFalse(out, o.matches("(?s)\\s*<w:(r|ins|del)[ >].*"));
+				assertTrue(out, o.matches("(?s)\\s*<w:drawing[^>]*>.*<w:objectEmbed .*"));
+			}
+			assertEquals(out, 1, all(out, "<w:object(?: [^>]*)?>").size());
+		}
+		assertTrue(inserted, inserted.matches("(?s).*<w:ins [^>]*>\\s*<w:r[^>]*>\\s*<w:object.*"));
 	}
 }
