@@ -93,8 +93,10 @@ public final class Inspection {
 					+ " metafile's text records hold (image.svg_text, image.metafile_text). Not detected: a raster image's"
 					+ " pixels; an SVG's text drawn as outlines, or whether its text is painted where the picture shows it"
 					+ " (viewBox, paint, opacity, display, a <text> in <defs> no <use> draws); a metafile's EMR_POLYTEXTOUT,"
-					+ " EMR_SMALLTEXTOUT and EMF+ DrawString records, an ExtTextOut record of glyph indices (ETO_GLYPH_INDEX) or drawn with"
-					+ " a SYMBOL-charset font, and a metafile inside an OLE object's binary (payload.opaque).",
+					+ " EMR_SMALLTEXTOUT and EMF+ DrawString records, an ExtTextOut record of glyph indices (ETO_GLYPH_INDEX), a"
+					+ " META_TEXTOUT, META_EXTTEXTOUT or EMR_EXTTEXTOUTA record drawn with a SYMBOL-charset font (an"
+					+ " EMR_EXTTEXTOUTW record is read whatever its font), and a metafile inside an OLE object's binary"
+					+ " (payload.opaque).",
 			"value.unmeasured: an integer attribute is checked against Word's storage width only where CR-066's probe"
 					+ " measured the attribute (word-integer-storage.tsv); an ST_TwipsMeasure attribute no round measured"
 					+ " (w:gridCol/@w:w, the drawing grid, w:object's extent, a frameset's splitbar) is reported outside"
