@@ -422,7 +422,7 @@ public class RedlineWordValidityTest {
 		assertFalse(out, out.contains("<mc:Fallback"));
 		assertTrue(out, out.matches("(?s).*<mc:Choice Requires=\"wps\">.*<w:del .*<w:drawing[^>]*>.*</mc:Choice>.*"));
 		// the text box's text, a story of its own: a deleted run, not a w:del inside its w:t
-		assertTrue(out, out.matches("(?s).*<w:txbxContent[^>]*>\\s*(<!--[^>]*-->\\s*)?<w:p[^>]*>\\s*<w:del [^>]*>\\s*<w:r[^>]*>\\s*<w:delText[^>]*>In the box</w:delText>.*"));
+		assertTrue(out, out.matches("(?s).*<w:txbxContent[^>]*>\\s*(<!--[^>]*-->\\s*)?<w:p[^>]*>\\s*(<w:pPr>.*?</w:pPr>\\s*)?<w:del [^>]*[^/]>\\s*<w:r[^>]*>\\s*<w:delText[^>]*>In the box</w:delText>.*"));
 		assertFalse(out, out.matches("(?s).*<w:t[ >][^<]*<w:del .*"));
 	}
 
@@ -555,6 +555,38 @@ public class RedlineWordValidityTest {
 		for (String revision : all(out, "(<w:(?:del|ins) [^>]*[^/]>.*?</w:(?:del|ins)>)")) {
 			assertTrue(out, revision.matches("(?s)<w:(?:del|ins) [^>]*>\\s*<w:r[ >].*")); // a run inside every revision
 		}
+	}
+
+	/**
+	 * A paragraph deleted whole has its mark deleted, keeping its own properties, and one inserted whole its mark
+	 * inserted (w:del or w:ins first in its w:pPr/w:rPr, as Word writes them); a paragraph holding content of the other
+	 * document keeps its mark.  Neither mark was marked: accepting the changes left each deleted paragraph in place,
+	 * empty, and rejecting them each inserted one (neurotic_docx_bench: 730 paragraphs too many rejected, 1,673
+	 * accepted, over its 97 transitional pairs), and a deleted paragraph lost its style and numbering.  (diffx's output
+	 * is given as written.)
+	 */
+	@Test public void aParagraphDeletedOrInsertedWholeHasItsMarkMarked() throws Exception {
+		String W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:dfx=\"http://www.topologi.com/2005/Diff-X\""
+				+ " xmlns:del=\"http://www.topologi.com/2005/Diff-X/Delete\" xmlns:ins=\"http://www.topologi.com/2005/Diff-X/Insert\"";
+		String in = "<w:body " + W + "><w:p><w:r><w:t>Same</w:t></w:r></w:p>"
+				+ "<w:p dfx:delete=\"true\"><w:pPr dfx:delete=\"true\"><w:pStyle dfx:delete=\"true\" del:val=\"ListParagraph\"/><w:numPr dfx:delete=\"true\">"
+				+ "<w:ilvl dfx:delete=\"true\" del:val=\"0\"/><w:numId dfx:delete=\"true\" del:val=\"1\"/></w:numPr></w:pPr>"
+				+ "<w:r dfx:delete=\"true\"><w:t dfx:delete=\"true\"><del>Two</del></w:t></w:r></w:p>"
+				+ "<w:p dfx:insert=\"true\"><w:pPr dfx:insert=\"true\"><w:pStyle dfx:insert=\"true\" w:val=\"Heading1\" ins:val=\"true\"/></w:pPr>"
+				+ "<w:r dfx:insert=\"true\"><w:t dfx:insert=\"true\"><ins>New</ins></w:t></w:r></w:p>"
+				+ "<w:p dfx:delete=\"true\"><w:r><w:t><ins>held</ins><del>mixed</del></w:t></w:r></w:p>"
+				+ "</w:body>";
+		StringWriter sw = new StringWriter();
+		new Differencer().toWML(in, new StreamResult(sw), "A", Calendar.getInstance(), null, null);
+		String out = sw.toString();
+		List<String> ps = all(out, "(<w:p[ >].*?</w:p>)");
+		assertEquals(out, 4, ps.size());
+		assertFalse(out, ps.get(0).contains("<w:rPr"));
+		assertTrue(out, ps.get(1).matches("(?s).*<w:pPr[^>]*>\\s*<w:pStyle [^>]*w:val=\"ListParagraph\".*<w:numId [^>]*w:val=\"1\".*<w:rPr[^>]*>\\s*<w:del [^>]*/>\\s*</w:rPr>\\s*</w:pPr>.*"));
+		assertTrue(out, ps.get(1).contains(">Two</w:delText>"));
+		assertTrue(out, ps.get(2).matches("(?s).*<w:pPr[^>]*>\\s*<w:pStyle [^>]*w:val=\"Heading1\".*<w:rPr[^>]*>\\s*<w:ins [^>]*/>\\s*</w:rPr>\\s*</w:pPr>.*"));
+		assertFalse(out, ps.get(3).matches("(?s).*<w:rPr[^>]*>\\s*<w:(?:ins|del) [^>]*/>.*"));
+		assertTrue(out, ps.get(3).contains(">held</w:t>") && ps.get(3).contains(">mixed</w:delText>"));
 	}
 
 }

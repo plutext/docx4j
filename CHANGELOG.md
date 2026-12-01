@@ -123,6 +123,7 @@ Changes in Version 17.3.8
 - Equations are compared: a changed one's text is marked as Word marks it (inside the math run, an `m:t` in a `w:del` or `w:ins`), and one deleted or inserted whole keeps its structure; every equation of a redline came out empty, and a deleted one went altogether.
 - diffx's markers of an inserted attribute no longer reach the redline: an element kept as DOM (a `w:object`'s `w:objectEmbed`) kept them, attributes the schema doesn't allow.
 - A row of a new table holding text of the older document (a paragraph diffx aligned into one of its cells) is not marked inserted, its own insertions and deletions marked; rejecting the changes took the older text with the row.
+- A paragraph deleted or inserted whole has its paragraph mark marked deleted or inserted, as Word marks it, and a deleted one keeps its style and numbering; accepting the changes left each deleted paragraph in place, empty, and rejecting them each inserted one.
 - A break, tab, symbol or field character deleted or inserted is marked so, each in its run, and a deleted field code is `w:delInstrText`; a deleted one was dropped (rejecting the changes ran a deleted paragraph's lines together, or left a deleted field's code as text) and an inserted one was unmarked.
 
 ### Document protection

@@ -140,6 +140,65 @@ java.lang.IllegalArgumentException:
     	<xsl:apply-templates/>
     </w:p>
   </xsl:template>
+
+  <!-- A paragraph deleted whole has its mark deleted, and one inserted whole its mark inserted, as Word marks them
+       (w:del or w:ins first in its w:pPr/w:rPr); a deleted one keeps its own properties (its style, its numbering ..),
+       which diffx gives in its del: namespace.  Until 17.3.8 neither mark was marked: accepting the changes left each
+       deleted paragraph in place, empty, and rejecting them each inserted one; and a deleted paragraph's properties
+       were dropped.  A paragraph holding content of the other document (one diffx aligned into it) keeps its mark
+       unmarked, as a row does. -->
+  <xsl:template match="w:p[@dfx:delete and not(parent::w:p)][not(descendant::*[@dfx:insert] or descendant::dfx:ins or descendant::ins)]" priority="2">
+  	<w:p>
+  	  <xsl:call-template name="paragraph-properties">
+  	    <xsl:with-param name="revision" select="'del'"/>
+  	  </xsl:call-template>
+  	  <xsl:apply-templates select="node()[not(self::w:pPr)]"/>
+  	</w:p>
+  </xsl:template>
+
+  <xsl:template match="w:p[@dfx:insert and not(parent::w:p)][not(descendant::*[@dfx:delete] or descendant::dfx:del or descendant::del)]" priority="2">
+  	<w:p>
+  	  <xsl:apply-templates select="@*"/>
+  	  <xsl:call-template name="paragraph-properties">
+  	    <xsl:with-param name="revision" select="'ins'"/>
+  	  </xsl:call-template>
+  	  <xsl:apply-templates select="node()[not(self::w:pPr)]"/>
+  	</w:p>
+  </xsl:template>
+
+  <!-- the paragraph's w:pPr, its mark's revision first in its w:rPr (the elements before w:rPr, w:rPr, then its
+       w:sectPr; a deleted paragraph's w:sectPr is left out, as it was) -->
+  <xsl:template name="paragraph-properties">
+  	<xsl:param name="revision"/>
+  	<w:pPr>
+  	  <xsl:choose>
+  	    <xsl:when test="$revision='del'">
+  	      <xsl:apply-templates select="w:pPr/*[not(self::w:rPr or self::w:sectPr or self::w:pPrChange)]" mode="deleted-copy"/>
+  	      <w:rPr>
+  	        <w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}"/>
+  	        <xsl:apply-templates select="w:pPr/w:rPr/*[not(self::w:ins or self::w:del or self::w:moveFrom or self::w:moveTo)]" mode="deleted-copy"/>
+  	      </w:rPr>
+  	    </xsl:when>
+  	    <xsl:otherwise>
+  	      <xsl:apply-templates select="w:pPr/*[not(self::w:rPr or self::w:sectPr or self::w:pPrChange)]"/>
+  	      <w:rPr>
+  	        <w:ins w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}"/>
+  	        <xsl:apply-templates select="w:pPr/w:rPr/*[not(self::w:ins or self::w:del or self::w:moveFrom or self::w:moveTo)]"/>
+  	      </w:rPr>
+  	      <xsl:apply-templates select="w:pPr/w:sectPr"/>
+  	    </xsl:otherwise>
+  	  </xsl:choose>
+  	</w:pPr>
+  </xsl:template>
+
+  <!-- a deleted element copied whole, its attributes back in its own namespace -->
+  <xsl:template match="*" mode="deleted-copy">
+  	<xsl:copy>
+  	  <xsl:apply-templates select="@*" mode="deleted-attributes"/>
+  	  <xsl:apply-templates select="node()" mode="deleted-copy"/>
+  	</xsl:copy>
+  </xsl:template>
+  <xsl:template match="text()" mode="deleted-copy"><xsl:copy/></xsl:template>
   
   <xsl:template match="w:p[@dfx:delete and parent::w:p]">
     <!-- Drop this element, since there is a suitable
