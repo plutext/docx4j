@@ -126,6 +126,7 @@ Changes in Version 17.3.8
 - A paragraph deleted or inserted whole has its paragraph mark marked deleted or inserted, as Word marks it, and a deleted one keeps its style and numbering; accepting the changes left each deleted paragraph in place, empty, and rejecting them each inserted one.
 - A break, tab, symbol or field character deleted or inserted is marked so, each in its run, and a deleted field code is `w:delInstrText`; a deleted one was dropped (rejecting the changes ran a deleted paragraph's lines together, or left a deleted field's code as text) and an inserted one was unmarked.
 - A row deleted or inserted in a table both documents have is marked so, and a deleted cell keeps its content, marked deleted; their text was lost from the redline.
+- Text keeps its formatting: deleted text the older document's, inserted text the newer's, and a formatting change to text or a paragraph in both is recorded (`w:rPrChange`, `w:pPrChange`), as Word records it, so that rejecting the changes restores it; deleted text, and a changed piece of a run, had none, and an attribute's older value could be written on the newer's element.
 
 ### Document protection
 - Restricting formatting (`ProtectDocument.restrictFormatting`) keeps and locks a style the document uses that isn't allowed, as Word does, where the style's id isn't its name (`Heading1`, "heading 1"): such a style was removed, the document's references to it left naming nothing, and its latent style left locked. `MainDocumentPart.getStylesInUse` gives ids, and they were looked up as names.

@@ -620,4 +620,41 @@ public class RedlineWordValidityTest {
 		String again = XmlUtils.marshaltoString(XmlUtils.unwrap(XmlUtils.unmarshalString(out)), true, false);
 		assertTrue(again, again.contains(">gone cell</w:delText>") && again.contains(">gone row</w:delText>"));
 	}
+
+	/**
+	 * Text keeps its run's formatting, as Word records it: deleted text the older document's, inserted text the newer's,
+	 * and text in both the newer's with a w:rPrChange holding the older's where they differ (so that rejecting the
+	 * changes restores it).  Deleted text had none (a deleted w:rPr was left out), nor did a piece of a run's text diffx
+	 * marked deleted or inserted; a formatting change was not recorded; and an attribute's older value (del:val) was put
+	 * on the newer's element (neurotic_docx_bench: 6,075 tokens' formatting lost on reject, where Word's redlines lose 580).
+	 */
+	@Test public void textKeepsItsFormattingAsWordRecordsIt() throws Exception {
+		String same = "<w:p><w:r><w:rPr>%s</w:rPr><w:t>Words in both documents</w:t></w:r></w:p>";
+		String older = String.format(same, "<w:b/><w:sz w:val=\"24\"/>")
+				+ "<w:p><w:r><w:rPr><w:u w:val=\"single\"/></w:rPr><w:t>Underlined and then gone</w:t></w:r></w:p>";
+		String newer = String.format(same, "<w:i/><w:sz w:val=\"28\"/>");
+		String out = diff(body(newer), body(older));
+		String both = all(out, "(<w:r[ >](?:(?!</w:r>).)*Words in both documents</w:t>\\s*</w:r>)").get(0);
+		assertTrue(out, both.matches("(?s).*<w:rPr>\\s*<w:i/>\\s*<w:sz w:val=\"28\"/>\\s*<w:rPrChange [^>]*>\\s*<w:rPr>\\s*<w:b/>\\s*<w:sz w:val=\"24\"/>\\s*</w:rPr>\\s*</w:rPrChange>\\s*</w:rPr>.*"));
+		for (String gone : all(out, "(<w:r[ >](?:(?!</w:r>).)*<w:delText[^>]*>[^<]*</w:delText>\\s*</w:r>)")) {
+			assertTrue(out, gone.matches("(?s).*<w:rPr>\\s*<w:u w:val=\"single\"/>\\s*</w:rPr>.*"));
+		}
+		String again = XmlUtils.marshaltoString(XmlUtils.unwrap(XmlUtils.unmarshalString(out)), true, false);
+		assertTrue(again, again.matches("(?s).*<w:rPrChange [^>]*>\\s*<w:rPr>\\s*<w:b/>.*"));
+	}
+
+	/**
+	 * A paragraph in both documents whose properties changed has the newer's, and a w:pPrChange holding the older's, as
+	 * Word records a paragraph formatting change; the change was not recorded, and an attribute's older value
+	 * (del:val) was put on the newer's element.
+	 */
+	@Test public void aParagraphsFormattingChangeIsRecorded() throws Exception {
+		String p = "<w:p><w:pPr>%s</w:pPr><w:r><w:t>A paragraph in both documents</w:t></w:r></w:p>";
+		String out = diff(body(String.format(p, "<w:pStyle w:val=\"Heading2\"/><w:jc w:val=\"center\"/>")),
+				body(String.format(p, "<w:pStyle w:val=\"Heading1\"/><w:ind w:left=\"720\"/>")));
+		assertTrue(out, out.matches("(?s).*<w:pPr[^>]*>\\s*<w:pStyle [^>]*w:val=\"Heading2\"/>\\s*<w:jc [^>]*w:val=\"center\"/>\\s*<w:pPrChange [^>]*>\\s*<w:pPr>"
+				+ "\\s*<w:pStyle w:val=\"Heading1\"/>\\s*<w:ind w:left=\"720\"/>\\s*</w:pPr>\\s*</w:pPrChange>\\s*</w:pPr>.*"));
+		String again = XmlUtils.marshaltoString(XmlUtils.unwrap(XmlUtils.unmarshalString(out)), true, false);
+		assertTrue(again, again.matches("(?s).*<w:pPrChange [^>]*>\\s*<w:pPr>\\s*<w:pStyle w:val=\"Heading1\"/>.*"));
+	}
 }

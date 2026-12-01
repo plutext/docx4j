@@ -46,6 +46,9 @@
     </w:r>
     <w:ins w:date="" w:author="golden-author" w:id="5">
         <w:r>
+            <w:rPr>
+                <w:u w:val="single"/>
+            </w:rPr>
             <w:t xml:space="preserve"> old</w:t>
         </w:r>
     </w:ins>

@@ -82,11 +82,9 @@ java.lang.IllegalArgumentException:
   </xsl:template>
 
 
-  <!-- do we really want to do this???? -->
-  <xsl:template match="@del:val">
-  	<xsl:attribute name="w:val"><xsl:value-of select="."/></xsl:attribute>
-  </xsl:template>
-
+  <!-- An attribute diffx gives in its del: namespace is the older document's (an element deleted, or an attribute of
+       one it matched whose value changed): left out here, where what is written is the newer document's.  Until 17.3.8
+       del:val became w:val, the older value on the newer's element.  (A deleted element's own: deleted-attributes.) -->
   <xsl:template match="@del:*"/>
 
   <!-- diffx's markers of an inserted attribute (its Insert namespace, ins:val="true" ..) go, in every mode that copies
@@ -276,20 +274,87 @@ java.lang.IllegalArgumentException:
 
     
 
-  <xsl:template match="w:rPr[@dfx:delete='true'] " mode="omitDeletions">
-  	<xsl:comment>rPr had @dfx:delete='true', so left out.</xsl:comment>
+  <!-- A run's properties, as the text written needs them: 'older' (deleted text: the older document's properties,
+       a deleted one's attributes back in its own namespace), 'newer' (inserted text: the newer's), or 'tracked' (text
+       in both: the newer's, and where they differ from the older's, a w:rPrChange holding the older's, as Word records
+       a formatting change, so that rejecting the changes restores them).  Context: the w:r.  Until 17.3.8 deleted
+       text had no properties (a deleted w:rPr was left out), a piece of a run's text diffx marked deleted or inserted
+       had none (they were looked for on its w:t), and a formatting change was not recorded. -->
+  <xsl:template name="run-properties">
+    <xsl:param name="which"/>
+    <xsl:variable name="rPr" select="w:rPr"/>
+    <xsl:choose>
+      <xsl:when test="$which='older'">
+        <xsl:if test="$rPr[not(@dfx:insert)]">
+          <w:rPr><xsl:apply-templates select="$rPr/*[not(@dfx:insert)][not(self::w:rPrChange)]" mode="older-props"/></w:rPr>
+        </xsl:if>
+      </xsl:when>
+      <xsl:otherwise>
+        <xsl:variable name="changed" select="$which='tracked' and $rPr[@dfx:insert or @dfx:delete or descendant::*[@dfx:insert or @dfx:delete]
+            or descendant-or-self::*/@*[namespace-uri()='http://www.topologi.com/2005/Diff-X/Delete' or namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert']]"/>
+        <xsl:if test="$rPr[not(@dfx:delete)] or $changed">
+          <w:rPr>
+            <xsl:apply-templates select="$rPr[not(@dfx:delete)]/*[not(@dfx:delete)][not(self::w:rPrChange)]" mode="newer-props"/>
+            <xsl:if test="$changed">
+              <w:rPrChange w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+                <w:rPr><xsl:apply-templates select="$rPr[not(@dfx:insert)]/*[not(@dfx:insert)][not(self::w:rPrChange)]" mode="older-props"/></w:rPr>
+              </w:rPrChange>
+            </xsl:if>
+          </w:rPr>
+        </xsl:if>
+      </xsl:otherwise>
+    </xsl:choose>
   </xsl:template>
 
-  <xsl:template match="w:rPr[not(@dfx:delete='true')] " mode="omitDeletions">
-    <!--  Handle eg
-       
-       <w:rPr dfx:insert="true"><w:b dfx:insert="true" /></w:rPr><
-    
-    -->
-    <xsl:copy>
-      <xsl:apply-templates select="@*|node()"/>
-    </xsl:copy>
+  <!-- A paragraph in both documents whose properties changed: its properties the newer's, and a w:pPrChange (last in
+       its w:pPr) holding the older's, as Word records a paragraph formatting change, so that rejecting the changes
+       restores them (its mark's own w:rPr and its w:sectPr aside).  Until 17.3.8 the change was not recorded, and an
+       attribute's older value (del:val) was put on the newer's element. -->
+  <xsl:template match="w:p[not(@dfx:delete or @dfx:insert)]/w:pPr[@dfx:insert or @dfx:delete
+      or descendant::*[not(ancestor-or-self::w:rPr or ancestor-or-self::w:sectPr)][@dfx:insert or @dfx:delete]
+      or descendant-or-self::*[not(ancestor-or-self::w:rPr or ancestor-or-self::w:sectPr)]/@*[namespace-uri()='http://www.topologi.com/2005/Diff-X/Delete' or namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert']]" priority="3">
+    <w:pPr>
+      <xsl:if test="not(@dfx:delete)">
+        <xsl:apply-templates select="*[not(@dfx:delete)][not(self::w:pPrChange)]"/>
+      </xsl:if>
+      <w:pPrChange w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+        <w:pPr>
+          <xsl:if test="not(@dfx:insert)">
+            <xsl:apply-templates select="*[not(@dfx:insert)][not(self::w:rPr or self::w:sectPr or self::w:pPrChange)]" mode="older-props"/>
+          </xsl:if>
+        </w:pPr>
+      </w:pPrChange>
+    </w:pPr>
   </xsl:template>
+
+  <!-- the older document's form of a property: its attributes the older's (del:* back in the element's namespace; an
+       attribute diffx marks inserted, ins:x, the newer's, left out), its children the older's -->
+  <xsl:template match="*" mode="older-props">
+    <xsl:element name="{name()}" namespace="{namespace-uri()}"> <!-- (not xsl:copy: the source's namespace nodes stay behind) -->
+      <xsl:for-each select="@*">
+        <xsl:variable name="n" select="local-name()"/>
+        <xsl:choose>
+          <xsl:when test="namespace-uri()='http://www.topologi.com/2005/Diff-X/Delete'">
+            <xsl:attribute name="{local-name()}" namespace="{namespace-uri(..)}"><xsl:value-of select="."/></xsl:attribute>
+          </xsl:when>
+          <xsl:when test="namespace-uri()='http://www.topologi.com/2005/Diff-X' or namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert'"/>
+          <xsl:when test="../@*[namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert'][local-name()=$n]"/>
+          <xsl:otherwise><xsl:copy/></xsl:otherwise>
+        </xsl:choose>
+      </xsl:for-each>
+      <xsl:apply-templates select="*[not(@dfx:insert)]" mode="older-props"/>
+    </xsl:element>
+  </xsl:template>
+
+  <!-- the newer document's form: diffx's markers and the older's attributes left out, and its deleted children -->
+  <xsl:template match="*" mode="newer-props">
+    <xsl:element name="{name()}" namespace="{namespace-uri()}">
+      <xsl:copy-of select="@*[not(namespace-uri()='http://www.topologi.com/2005/Diff-X' or namespace-uri()='http://www.topologi.com/2005/Diff-X/Delete'
+          or namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert')]"/>
+      <xsl:apply-templates select="*[not(@dfx:delete)]" mode="newer-props"/>
+    </xsl:element>
+  </xsl:template>
+
 
 
   <xsl:template match="w:r">
@@ -333,7 +398,7 @@ java.lang.IllegalArgumentException:
                             select="java:org.docx4j.diff.Differencer.getId()" />
                 <w:del w:id="{$id}" w:author="{$author}" w:date="{$date}">  <!--  w:date is optional -->
                     <w:r>
-                        <xsl:copy-of select="../../w:rPr" />
+                        <xsl:for-each select="ancestor::w:r[1]"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'older'"/></xsl:call-template></xsl:for-each>
                         <w:delText>
                             <xsl:copy-of select="../@xml:space"></xsl:copy-of>
                             <xsl:value-of select="."/>
@@ -347,7 +412,7 @@ java.lang.IllegalArgumentException:
                             select="java:org.docx4j.diff.Differencer.getId()" />
                 <w:ins w:id="{$id}" w:author="{$author}" w:date="{$date}">  <!--  w:date is optional -->
                     <w:r>
-                        <xsl:apply-templates select="../../w:rPr" mode="omitDeletions"/>
+                        <xsl:for-each select="ancestor::w:r[1]"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'newer'"/></xsl:call-template></xsl:for-each>
                         <w:t>
                             <xsl:copy-of select="../@xml:space"></xsl:copy-of>
                             <xsl:value-of select="."/>
@@ -358,7 +423,7 @@ java.lang.IllegalArgumentException:
             </xsl:when>
             <xsl:otherwise>
                     <w:r>
-                        <xsl:copy-of select="../../w:rPr" />
+                        <xsl:for-each select="ancestor::w:r[1]"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'tracked'"/></xsl:call-template></xsl:for-each>
                         <w:t>
                             <xsl:copy-of select="../@xml:space"></xsl:copy-of>
                             <xsl:value-of select="."/>
@@ -395,8 +460,14 @@ java.lang.IllegalArgumentException:
 			<xsl:when test="parent::w:instrText"><xsl:value-of select="." /></xsl:when>
 			<xsl:otherwise>
 				<w:r>
-					<xsl:apply-templates select="../../w:rPr"
-						mode="omitDeletions" />
+					<xsl:variable name="which">
+						<xsl:choose>
+							<xsl:when test="ancestor::dfx:del or ancestor::del">older</xsl:when>
+							<xsl:when test="ancestor::dfx:ins or ancestor::ins or ancestor::w:r[1][@dfx:insert]">newer</xsl:when>
+							<xsl:otherwise>tracked</xsl:otherwise>
+						</xsl:choose>
+					</xsl:variable>
+					<xsl:for-each select="ancestor::w:r[1]"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="string($which)"/></xsl:call-template></xsl:for-each>
 					<xsl:choose>
 						<!-- deleted text is w:delText (a w:t in a w:del is an error to Word, which repairs or
 						     refuses the file); until 17.3.8 a run deleted whole had its text written as w:t,
@@ -429,7 +500,7 @@ java.lang.IllegalArgumentException:
       <xsl:when test="@dfx:delete or parent::w:r[@dfx:delete]">
         <w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
           <w:r>
-            <xsl:apply-templates select="../w:rPr" mode="omitDeletions"/>
+            <xsl:for-each select="parent::w:r"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'older'"/></xsl:call-template></xsl:for-each>
             <xsl:copy><xsl:apply-templates select="@*" mode="deleted-attributes"/></xsl:copy>
           </w:r>
         </w:del>
@@ -437,14 +508,14 @@ java.lang.IllegalArgumentException:
       <xsl:when test="@dfx:insert or parent::w:r[@dfx:insert]">
         <w:ins w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
           <w:r>
-            <xsl:apply-templates select="../w:rPr" mode="omitDeletions"/>
+            <xsl:for-each select="parent::w:r"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'newer'"/></xsl:call-template></xsl:for-each>
             <xsl:copy><xsl:apply-templates select="@*"/></xsl:copy>
           </w:r>
         </w:ins>
       </xsl:when>
       <xsl:otherwise>
         <w:r>
-          <xsl:apply-templates select="../w:rPr" mode="omitDeletions"/>
+          <xsl:for-each select="parent::w:r"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'tracked'"/></xsl:call-template></xsl:for-each>
           <xsl:copy><xsl:apply-templates select="@*"/></xsl:copy>
         </w:r>
       </xsl:otherwise>
@@ -462,7 +533,7 @@ java.lang.IllegalArgumentException:
         <xsl:when test="self::dfx:del or self::del or (self::text() and $deleted)">
           <w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
             <w:r>
-              <xsl:apply-templates select="ancestor::w:r[1]/w:rPr" mode="omitDeletions"/>
+              <xsl:for-each select="ancestor::w:r[1]"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'older'"/></xsl:call-template></xsl:for-each>
               <w:delInstrText xml:space="preserve"><xsl:value-of select="."/></w:delInstrText>
             </w:r>
           </w:del>
@@ -470,14 +541,14 @@ java.lang.IllegalArgumentException:
         <xsl:when test="self::dfx:ins or self::ins or (self::text() and $inserted)">
           <w:ins w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
             <w:r>
-              <xsl:apply-templates select="ancestor::w:r[1]/w:rPr" mode="omitDeletions"/>
+              <xsl:for-each select="ancestor::w:r[1]"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'newer'"/></xsl:call-template></xsl:for-each>
               <w:instrText xml:space="preserve"><xsl:value-of select="."/></w:instrText>
             </w:r>
           </w:ins>
         </xsl:when>
         <xsl:otherwise>
           <w:r>
-            <xsl:apply-templates select="ancestor::w:r[1]/w:rPr" mode="omitDeletions"/>
+            <xsl:for-each select="ancestor::w:r[1]"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'tracked'"/></xsl:call-template></xsl:for-each>
             <w:instrText xml:space="preserve"><xsl:value-of select="."/></w:instrText>
           </w:r>
         </xsl:otherwise>

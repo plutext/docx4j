@@ -37,6 +37,11 @@
         </w:del>
         <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="3">
             <w:r>
+                <w:rPr>
+                    <w:b/>
+                    <w:sz w:val="28"/>
+                    <w:szCs w:val="28"/>
+                </w:rPr>
                 <w:delText xml:space="preserve">parrot</w:delText>
             </w:r>
         </w:del>
@@ -47,6 +52,9 @@
         </w:del>
         <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="5">
             <w:r>
+                <w:rPr>
+                    <w:u w:val="single"/>
+                </w:rPr>
                 <w:delText xml:space="preserve">lazy</w:delText>
             </w:r>
         </w:del>

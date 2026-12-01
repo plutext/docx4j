@@ -22,6 +22,11 @@
     </w:del>
     <w:ins w:date="" w:author="golden-author" w:id="4">
         <w:r>
+            <w:rPr>
+                <w:b/>
+                <w:sz w:val="28"/>
+                <w:szCs w:val="28"/>
+            </w:rPr>
             <w:t xml:space="preserve">fox</w:t>
         </w:r>
     </w:ins>
@@ -45,6 +50,9 @@
     </w:del>
     <w:ins w:date="" w:author="golden-author" w:id="8">
         <w:r>
+            <w:rPr>
+                <w:u w:val="single"/>
+            </w:rPr>
             <w:t xml:space="preserve">lazy old</w:t>
         </w:r>
     </w:ins>
