@@ -81,6 +81,19 @@
 			<version>${project.version}</version>
 		</dependency>
 
+		<!-- The Liberation faces, which docx4j-export-fo does not bring (it brings croscore,
+		     crosextra and symbol): a test naming Liberation Serif measures that face's own kern
+		     table and asserts its name, so without the jar the name is served by whatever the
+		     machine substitutes - Times New Roman on macOS, which kerns none of those pairs -
+		     and KernedRunsTest failed on the face rather than on the renderer.  Test scope, so
+		     nothing is added to what consumers of docx4j-export-fo resolve. -->
+		<dependency>
+			<groupId>org.docx4j</groupId>
+			<artifactId>docx4j-export-fo-fonts-liberation</artifactId>
+			<version>${project.version}</version>
+			<scope>test</scope>
+		</dependency>
+
 		<!-- Word-style line breaking and line placement is part of docx4j-export-fo
 		     and on by default, so the PDF-rendering tests exercise it -->
 		<dependency>
