@@ -65,7 +65,11 @@ follow-ups added to it the same day (Jason: "let's handle Top-down bitmaps", "SR
 10"), then 1-bit bitmaps and a SRCAND onto nothing as Word draws them (Word rounds cr089-av1, av1x and av2x, §8 U22;
 Jason: "read 1-bit SRCCOPY bitmaps in their own colours", "Replace ruling 2 with Word's rule as recommended",
 "Coloured SRCAND bitmaps drawn onto blank space: match Word"). **Phase 10 done 2026-12-01** (Jason: "commit"; §12;
-gates b599 and b600 0 movers).
+gates b599 and b600 0 movers). **Round 8 done 2026-12-01** (`CR-089-notes/round8-findings.md`; Jason: "do round 8"):
+50,000 more on 25c60411f with 2.12-docx4j.3 at cc2465b9a (r108), 4 lost (0.01 %), none a regression and none
+docx4j's: three the fork's layout in three new classes (AW, its soft-return line merge; AX, a float restart past a
+block's children; AY, an inline text box holding a table), each lost on .2 alike and converted by Apache FOP 2.12; V2
+(1). None of round 7's classes recurs; the guards caught nothing.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -208,6 +212,17 @@ what was fixed. Then, by D1, the output's own guard.
   filter that FOP rasterises (a timeout). The guards caught two: AT, a numeric picture in a comma-decimal locale's
   form (`#.##0,00`, a Lithuanian document; one field, left out silently on 17.3.7, the old formatter failing too), and
   U2 again (LibreOffice 7.6's `o:spt="ole_rId1"`; lost on 17.3.7).
+  **Round 8, 2026-12-01** (Jason: "do round 8"; `CR-089-notes/round8-findings.md`): a fresh draw of 50,000 (seed
+  2026120108, disjoint from the earlier 230,000 and phase 6's AH list), on 25c60411f (phases 1 to 10) with
+  2.12-docx4j.3 at cc2465b9a (= r108). 49,955 complete; 41 refused, all converted by best-effort (35 a linked
+  picture); 4 lost (0.01 %, Wilson 95 % 0.003 to 0.02 %), none a regression (each lost the same way on e10905fda and
+  on 17.3.7 with .2). None is docx4j's: AW, AX and AY are the fork's (each converts with Apache FOP 2.12): AW, an index
+  past the end in its `WordLineLayoutManager.afterLineBreaks` (fop/CR-024 phase B's soft-return merge; a paragraph of
+  paired `w:br`); AX, `LMiter.next` past a block's children in a restart under `handleFloatLayout` (phase 0's B and
+  round 4's AE in another shape); AY, a null parent area for an inline text box's table (`InlineLayoutManager.
+  addChildArea`). V2 once (an LZW TIFF). None of round 7's classes recurs (AS, AV, AT); the guards caught nothing.
+  The three to the fork's session with their FO for a reading (Jason: "commit and Send AW, AX and AY to
+  the fork for a reading").
 - **Phase 1, docx4j's own:** the table span, the footnote in an inline (it sits in the `fo:float` docx4j writes for
   a floating table, where XSL allows no footnote), the two null parts, and phase 0's F and G. **Gate:** core-tests,
   export-fo-tests, the run of §1, the fidelity gate's corpora unmoved.
