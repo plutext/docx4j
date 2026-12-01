@@ -119,7 +119,12 @@ principle (phase 8) named and not accommodated.
   style with no name"): `protectRestrictFormatting` read every style's name (now: the default paragraph style is
   kept, named or not; a nameless style the document uses is kept and locked, by its id, the key `getStylesInUse`
   gives; an unused one is removed), and `TocStyles` the default paragraph style's. Two more tests in
-  `NamelessDefaultStyleTest` (`ProtectDocument.restrictFormatting`, `TocStyles.getTocStyles`).
+  `NamelessDefaultStyleTest` (`ProtectDocument.restrictFormatting`, `TocStyles.getTocStyles`). Reading
+  `protectRestrictFormatting` found an older defect, fixed too (Jason: "then fix the older protectRestrictFormatting
+  bug"): `getStylesInUse` gives style ids, which it looked up as names, so a style in use and not allowed whose id
+  isn't its name (`Heading1`, "heading 1") was removed while the document still named it, and its latent exception
+  stayed locked; now matched by id (and by name, as a caller may give). `ProtectRestrictFormattingTest` (3 tests; 2
+  fail without it). core-tests pass (2,952).
 - **BA.** For the fork's session, with its FO, the stack and Apache FOP's result, as round 8's AW, AX and AY went: a
   reading first (reproduced on fd9e74812, cut down, and placed against fop/CR-026 phase B and fop/CR-065), then a fix
   on Jason's word. Not r109's: lost on r108 and on .2 alike. A docx4j-side avoidance exists but is not proposed: the

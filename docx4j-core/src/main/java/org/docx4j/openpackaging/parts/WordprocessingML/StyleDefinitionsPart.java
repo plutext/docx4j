@@ -442,7 +442,10 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
 	 * 
 	 * Formatting or styles that aren't allowed are not removed.
 	 * 
-	 * @param allowedStyleNames
+	 * @param allowedStyleNames the names of the styles allowed (w:name, as Word's list of them gives them)
+	 * @param stylesInUse the ids of the styles the document uses, as {@code MainDocumentPart.getStylesInUse()} gives
+	 *   them; a style that isn't allowed but is in use is kept, locked, and the rest are removed.  (An entry that is a
+	 *   style's name is matched too, as it was before 17.3.8, when only names were.)
 	 * @since 3.3.0
 	 */
 	public void protectRestrictFormatting(List<String> allowedStyleNames, boolean removedNotAllowedFormatting,
@@ -517,7 +520,16 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
     	 * 
     	 * So in either case, do the same thing here. Where we differ is whether we remove the style from the content or not.
     	 */ 		
-		for (String styleName : stylesInUse) {
+		// stylesInUse holds style ids, while latent style exceptions, like allowedStyleNames, go by name.  Until 17.3.8
+		// the ids were looked up as names, so a style in use whose id isn't its name (Heading1, "heading 1") was
+		// deleted below, the document's references to it left dangling, and its latent exception left locked.
+		Set<String> namesInUse = new java.util.HashSet<String>(stylesInUse);
+		for (Style s : this.getJaxbElement().getStyle()) {
+			if (nameOf(s)!=null && isInUse(s, stylesInUse)) {
+				namesInUse.add(nameOf(s));
+			}
+		}
+		for (String styleName : namesInUse) {
 
 			LsdException lsdEx = lsdExceptions.get(styleName);
 			if (lsdEx==null) {
@@ -537,17 +549,10 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
 			String name = nameOf(s);
 			if (s == defaultParagraphStyle) {
 				// always allowed, whether or not it has a name
-			} else if (name == null) {
-				// w:name is optional, and a style without one can't be among allowedStyleNames: kept and locked
-				// where the document uses it (stylesInUse holds style ids), otherwise removed
-				if (s.getStyleId()!=null && stylesInUse.contains(s.getStyleId())) {
-					s.setLocked(new BooleanDefaultTrue());
-				} else {
-					deletions.add(s);
-				}
-			} else if (!allowedStyleNames.contains(name)) {
+			} else if (name == null || !allowedStyleNames.contains(name)) {
+				// not allowed (w:name is optional, and a style without one can't be among allowedStyleNames)
 
-				if (stylesInUse.contains(name)) {
+				if (isInUse(s, stylesInUse)) {
 					
 					s.setLocked(new BooleanDefaultTrue());
 					
@@ -558,6 +563,12 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
 		}
 		this.getJaxbElement().getStyle().removeAll(deletions);
 		
+	}
+
+	/** Whether the style's id is among stylesInUse (style ids), or its name (as callers before 17.3.8 may give) */
+	private static boolean isInUse(Style s, Set<String> stylesInUse) {
+		return (s.getStyleId()!=null && stylesInUse.contains(s.getStyleId()))
+				|| (nameOf(s)!=null && stylesInUse.contains(nameOf(s)));
 	}
 	
 	private BiMap<String,String> styleIdToName; // = HashBiMap.create();

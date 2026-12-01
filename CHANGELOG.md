@@ -103,6 +103,9 @@ Changes in Version 17.3.8
 - The inspector's glyph tests no longer flag a Persian face that draws Arabic yeh, kaf and teh marbuta with the glyphs of Farsi yeh, keheh and heh with yeh above, as Persian faces do by design (`font.glyph_mismatch`). CR-050.
 - The inspector's glyph tests read East Asian text in the run's `w:eastAsia` face, by ECMA-376's table as the PDF output does (`RunFontSelector.isEastAsiaSlot`, new); it was tested in the `w:hAnsi` face, whose embedded subset is empty for it. A symbol face's space (U+F020) is no blank glyph, and an Arabic letter's width is not tested. CR-050.
 
+### Document protection
+- Restricting formatting (`ProtectDocument.restrictFormatting`) keeps and locks a style the document uses that isn't allowed, as Word does, where the style's id isn't its name (`Heading1`, "heading 1"): such a style was removed, the document's references to it left naming nothing, and its latent style left locked. `MainDocumentPart.getStylesInUse` gives ids, and they were looked up as names.
+
 
 Version 17.3.7
 ===============
