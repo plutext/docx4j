@@ -120,20 +120,28 @@
   
    -->
   <xsl:template match="w:sdt[count(ancestor::w:tr)=count(ancestor::w:tbl) and count(ancestor::w:tc)=(count(ancestor::w:tbl)-1) ]">
-  
-  <!--  apply fix if necessary to deepest first -->
-  	<xsl:variable name="results">
-		<xsl:apply-templates select="@*|node()"/>  	
-  	</xsl:variable>
-  
+
+    <!-- Whether the control as converted will hold a cell is told from the control as it stands: a w:tc is
+         always written as a w:tc, and a control of this kind inside this one (one this template matches: at the
+         same depth of tables, and not one of the two which are taken away) is written with a cell whatever it
+         holds.  So the control is asked, and then written once as it is converted (it was converted into a
+         variable, counted, and copied out, as was each cell and control inside it: content nested deeply was
+         copied once for each level around it). -->
+    <xsl:variable name="tables" select="count(ancestor::w:tbl)"/>
   	<xsl:choose>
-  	
-  		<xsl:when test="count(xalan:nodeset($results)//w:tc)=0"> <!--  still need to do something, in spite of fixing the deepest already -->
+
+  		<xsl:when test="not(descendant::w:tc) and not(descendant::w:sdt[count(ancestor::w:tbl) = $tables]
+  				[not(w:sdtPr/w15:repeatingSection and not(contains(string(w:sdtPr/w:tag/@w:val), 'w15:resultRepeatZero')))]
+  				[not(w:sdtPr/w15:repeatingSectionItem and not(ancestor::w:sdt[contains(string(w:sdtPr/w:tag/@w:val), 'w15:resultRepeatZero')]))])"> <!--  still need to do something, in spite of fixing the deepest already -->
+  			<!-- converted all the same, for what converting it records (the comments and notes met), and not kept -->
+  			<xsl:variable name="notKept">
+				<xsl:apply-templates select="@*|node()"/>
+  			</xsl:variable>
   			<w:sdt>
   				<xsl:copy-of select="w:sdtPr"/>
   				<w:sdtContent>
-  					<w:tc> 
-						<xsl:copy-of select="./descendant::w:tcPr[1]" />					  					
+  					<w:tc>
+						<xsl:copy-of select="./descendant::w:tcPr[1]" />
   						<w:p/>
   					</w:tc>
   				</w:sdtContent>
@@ -141,12 +149,12 @@
   		</xsl:when>
   		<xsl:otherwise>
 		    <xsl:copy>
-		      <xsl:copy-of select="$results"/>
-		    </xsl:copy>  		
+				<xsl:apply-templates select="@*|node()"/>
+		    </xsl:copy>
   		</xsl:otherwise>
   	</xsl:choose>
-  
-  </xsl:template>  
+
+  </xsl:template>
 
   <!-- Integrity: a w:tc holds at least one block, and its last block, as Word reads it, is a w:p
        (docs/developer/word-table-rules.md, rules 1 and 2; measured 2026-10-22: Word looks through
@@ -154,17 +162,154 @@
        empty w:p is appended to the cell, after any wrapper, which is Word's own repair. A cell ending
        in a wrapped paragraph gets nothing. -->
   <xsl:template match="w:tc">
-  	<xsl:variable name="results">
-		<xsl:apply-templates select="@*|node()"/>  	
+
+    <!-- What the cell will end with is worked out from the cell as it stands (ends-with-p, below), which knows
+         what this stylesheet makes of each thing a cell holds; the cell's content is then written once, as it
+         is converted.  Until 17.3.8 the converted content was held in a variable, looked at, and copied out, at
+         every cell: content in a table nested in a table in a table was copied once for each cell around it,
+         and the time went up with the cube of the nesting (tables 100 deep: 4 s).  Where the cell as it stands
+         doesn't settle it ('unsure': it turns on whether a comment's range mark is one met before), the content
+         is converted into a variable and looked at, as before. -->
+  	<xsl:variable name="ends">
+  		<xsl:call-template name="ends-with-p"><xsl:with-param name="nodes" select="node()"/></xsl:call-template>
   	</xsl:variable>
-  	<xsl:variable name="endsWithP">
-  		<xsl:call-template name="last-block-is-p"><xsl:with-param name="parent" select="xalan:nodeset($results)"/></xsl:call-template>
-  	</xsl:variable>
-    <xsl:copy>
-      <xsl:copy-of select="$results"/>
-      <xsl:if test="$endsWithP != 'yes'"><w:p/></xsl:if>
-    </xsl:copy>  		
-  </xsl:template>  
+
+    <xsl:choose>
+      <xsl:when test="$ends = 'unsure'">
+        <xsl:variable name="results">
+          <xsl:apply-templates select="@*|node()"/>
+        </xsl:variable>
+        <xsl:variable name="endsWithP">
+          <xsl:call-template name="last-block-is-p"><xsl:with-param name="parent" select="xalan:nodeset($results)"/></xsl:call-template>
+        </xsl:variable>
+        <xsl:copy>
+          <xsl:copy-of select="$results"/>
+          <xsl:if test="$endsWithP != 'yes'"><w:p/></xsl:if>
+        </xsl:copy>
+      </xsl:when>
+      <xsl:otherwise>
+        <xsl:copy>
+          <xsl:apply-templates select="@*|node()"/>
+          <xsl:if test="$ends != 'yes'"><w:p/></xsl:if>
+        </xsl:copy>
+      </xsl:otherwise>
+    </xsl:choose>
+  </xsl:template>
+
+  <!-- Whether a block-level content control (the context node) is one of the two this stylesheet takes away,
+       leaving its content: 'yes' or 'no'.  The conditions are those of the two templates above which do it. -->
+  <xsl:template name="sdt-is-unwrapped">
+    <xsl:choose>
+      <xsl:when test="w:sdtPr/w15:repeatingSection and not(contains(string(w:sdtPr/w:tag/@w:val), 'w15:resultRepeatZero'))">yes</xsl:when>
+      <xsl:when test="w:sdtPr/w15:repeatingSectionItem and not(ancestor::w:sdt[contains(string(w:sdtPr/w:tag/@w:val), 'w15:resultRepeatZero')])">yes</xsl:when>
+      <xsl:otherwise>no</xsl:otherwise>
+    </xsl:choose>
+  </xsl:template>
+
+  <!-- Whether the content of a block-level content control which stays (the context node) will hold any element
+       once it is converted: 'some', 'nothing', or 'unsure'.  Every element becomes an element, but for two
+       kinds: a control which is taken away leaving its content (it becomes what its content becomes), and the
+       mark of a comment's range, which is dropped where one of its id was met before, which only the conversion
+       knows.  So: 'some' where the content holds an element of any other kind; 'nothing' where it holds no
+       element; else 'unsure'. -->
+  <xsl:template name="sdt-content-yields">
+    <xsl:variable name="unwrapped">
+      <xsl:for-each select="w:sdtContent/w:sdt"><xsl:call-template name="sdt-is-unwrapped"/></xsl:for-each>
+    </xsl:variable>
+    <xsl:choose>
+      <xsl:when test="w:sdtContent/*[not(self::w:sdt) and not(self::w:commentRangeStart) and not(self::w:commentRangeEnd)]">some</xsl:when>
+      <xsl:when test="contains($unwrapped, 'no')">some</xsl:when> <!-- a control which stays -->
+      <xsl:when test="not(w:sdtContent/*)">nothing</xsl:when>
+      <xsl:otherwise>unsure</xsl:otherwise>
+    </xsl:choose>
+  </xsl:template>
+
+  <!-- Word's cell rule (docs/developer/word-table-rules.md, rule 2): a cell's last block, as Word
+       reads it, is a w:p.
+
+       What these sibling nodes (of a cell, or of something in it) will end with once this stylesheet has
+       converted them: 'yes' when the last block among what they become is a w:p, looked through w:sdt and
+       w:customXml; an mc:AlternateContent counts only when every branch does (Word checks the branch it reads;
+       a spare paragraph after one it does not read is harmless); 'no' when the last block is anything else;
+       'none' when they become no block at all; 'unsure' where that can't be told from the nodes as they stand
+       (see sdt-content-yields). -->
+  <xsl:template name="ends-with-p">
+    <xsl:param name="nodes"/>
+    <!-- one letter for each block: y, it ends with a w:p; n, it doesn't; a hyphen, it becomes no block; a
+         question mark, it can't be told -->
+    <xsl:variable name="each">
+      <xsl:for-each select="$nodes[self::w:p or self::w:tbl or self::w:sdt or self::w:customXml or self::mc:AlternateContent]">
+        <xsl:call-template name="block-ends-with-p"/>
+      </xsl:for-each>
+    </xsl:variable>
+    <xsl:variable name="blocks" select="translate($each, '-', '')"/>
+    <xsl:variable name="last" select="substring($blocks, string-length($blocks))"/>
+    <xsl:choose>
+      <xsl:when test="contains($each, '?')">unsure</xsl:when>
+      <xsl:when test="$last = 'y'">yes</xsl:when>
+      <xsl:when test="$last = 'n'">no</xsl:when>
+      <xsl:otherwise>none</xsl:otherwise>
+    </xsl:choose>
+  </xsl:template>
+
+  <!-- The letter for one block (the context node): see ends-with-p -->
+  <xsl:template name="block-ends-with-p">
+    <xsl:choose>
+      <xsl:when test="self::w:p">y</xsl:when>
+      <xsl:when test="self::w:tbl">n</xsl:when>
+      <xsl:when test="self::w:customXml">
+        <!-- it stays; what it holds decides -->
+        <xsl:variable name="inside">
+          <xsl:call-template name="ends-with-p"><xsl:with-param name="nodes" select="node()"/></xsl:call-template>
+        </xsl:variable>
+        <xsl:choose><xsl:when test="$inside = 'yes'">y</xsl:when><xsl:when test="$inside = 'unsure'">?</xsl:when><xsl:otherwise>n</xsl:otherwise></xsl:choose>
+      </xsl:when>
+      <xsl:when test="self::mc:AlternateContent">
+        <!-- it stays; every branch must end with a w:p -->
+        <xsl:variable name="branches">
+          <xsl:for-each select="mc:Choice|mc:Fallback">
+            <xsl:variable name="branch">
+              <xsl:call-template name="ends-with-p"><xsl:with-param name="nodes" select="node()"/></xsl:call-template>
+            </xsl:variable>
+            <xsl:choose><xsl:when test="$branch = 'yes'"/><xsl:when test="$branch = 'unsure'">?</xsl:when><xsl:otherwise>x</xsl:otherwise></xsl:choose>
+          </xsl:for-each>
+        </xsl:variable>
+        <xsl:choose>
+          <xsl:when test="contains($branches, '?')">?</xsl:when>
+          <xsl:when test="string-length($branches) = 0">y</xsl:when>
+          <xsl:otherwise>n</xsl:otherwise>
+        </xsl:choose>
+      </xsl:when>
+      <xsl:when test="self::w:sdt">
+        <xsl:variable name="unwrapped"><xsl:call-template name="sdt-is-unwrapped"/></xsl:variable>
+        <xsl:choose>
+          <xsl:when test="$unwrapped = 'yes'">
+            <!-- the control goes and its content's elements stand in its place: their blocks are the cell's -->
+            <xsl:variable name="inside">
+              <xsl:call-template name="ends-with-p"><xsl:with-param name="nodes" select="w:sdtContent/*"/></xsl:call-template>
+            </xsl:variable>
+            <xsl:choose><xsl:when test="$inside = 'yes'">y</xsl:when><xsl:when test="$inside = 'no'">n</xsl:when><xsl:when test="$inside = 'unsure'">?</xsl:when><xsl:otherwise>-</xsl:otherwise></xsl:choose>
+          </xsl:when>
+          <xsl:otherwise>
+            <!-- the control stays: what its content ends with decides; and with no element left in it, it is
+                 given a w:p -->
+            <xsl:variable name="inside">
+              <xsl:call-template name="ends-with-p"><xsl:with-param name="nodes" select="w:sdtContent/node()"/></xsl:call-template>
+            </xsl:variable>
+            <xsl:choose>
+              <xsl:when test="$inside = 'yes'">y</xsl:when>
+              <xsl:when test="$inside = 'no'">n</xsl:when>
+              <xsl:when test="$inside = 'unsure'">?</xsl:when>
+              <xsl:otherwise>
+                <xsl:variable name="yields"><xsl:call-template name="sdt-content-yields"/></xsl:variable>
+                <xsl:choose><xsl:when test="$yields = 'nothing'">y</xsl:when><xsl:when test="$yields = 'some'">n</xsl:when><xsl:otherwise>?</xsl:otherwise></xsl:choose>
+              </xsl:otherwise>
+            </xsl:choose>
+          </xsl:otherwise>
+        </xsl:choose>
+      </xsl:when>
+    </xsl:choose>
+  </xsl:template>
 
   <!-- Word's cell rule (docs/developer/word-table-rules.md, rule 2): a cell's last block, as Word
        reads it, is a w:p. 'yes' when the last block child of $parent is a w:p, looked through w:sdt
@@ -212,14 +357,20 @@
    -->
   <xsl:template match="w:sdt[count(ancestor::w:tc)=count(ancestor::w:tbl) and count(ancestor::w:p)=0 ]">
 
-  <!--  apply fix if necessary to deepest first -->
-  	<xsl:variable name="results">
-		<xsl:apply-templates select="@*|node()"/>  	
-  	</xsl:variable>
+    <!-- Whether the control will be left with no content is told from the control as it stands
+         (sdt-content-yields); it is then written once, as it is converted.  Where that can't be told ('unsure'),
+         it is converted into a variable and looked at, as it always was until 17.3.8. -->
+    <xsl:variable name="yields"><xsl:call-template name="sdt-content-yields"/></xsl:variable>
 
     <xsl:choose>
-  	
-  		<xsl:when test="count(xalan:nodeset($results)/w:sdtContent/*)=0"> <!--  still need to do something, in spite of fixing the deepest already -->
+
+  		<xsl:when test="$yields = 'some'">
+		    <xsl:copy>
+				<xsl:apply-templates select="@*|node()"/>
+		    </xsl:copy>
+  		</xsl:when>
+
+  		<xsl:when test="$yields = 'nothing'"> <!--  still need to do something, in spite of fixing the deepest already -->
   			<w:sdt>
   				<xsl:copy-of select="w:sdtPr"/>
   				<w:sdtContent>
@@ -227,13 +378,30 @@
   				</w:sdtContent>
   			</w:sdt>
   		</xsl:when>
+
   		<xsl:otherwise>
-		    <xsl:copy>
-		      <xsl:copy-of select="$results"/>
-		    </xsl:copy>  		
+  		  <!--  apply fix if necessary to deepest first -->
+  			<xsl:variable name="results">
+				<xsl:apply-templates select="@*|node()"/>
+  			</xsl:variable>
+  			<xsl:choose>
+  				<xsl:when test="count(xalan:nodeset($results)/w:sdtContent/*)=0">
+  					<w:sdt>
+  						<xsl:copy-of select="w:sdtPr"/>
+  						<w:sdtContent>
+  								<w:p/>
+  						</w:sdtContent>
+  					</w:sdt>
+  				</xsl:when>
+  				<xsl:otherwise>
+				    <xsl:copy>
+				      <xsl:copy-of select="$results"/>
+				    </xsl:copy>
+  				</xsl:otherwise>
+  			</xsl:choose>
   		</xsl:otherwise>
   	</xsl:choose>
-  
-  </xsl:template>  
-   
+
+  </xsl:template>
+
 </xsl:stylesheet>
