@@ -192,6 +192,7 @@ public class ContentTypeManager  {
 	 * @since 2.8.1
 	 */
 	public TreeMap<URI, CTOverride> getOverrideContentType() {
+		foldedOverrides = null; // the caller has the map itself, and may change it
 		return overrideContentType;
 	}
 
@@ -204,6 +205,7 @@ public class ContentTypeManager  {
 	private void init() {
 		defaultContentType = new TreeMap<String, CTDefault>();
 		overrideContentType = new TreeMap<URI, CTOverride>();
+		foldedOverrides = null;
 	}
 
 //	/**
@@ -237,6 +239,7 @@ public class ContentTypeManager  {
 	public void addOverrideContentType(URI partUri, CTOverride contentType) {
 		log.debug("Registered " + partUri.toString() + " of type " + contentType.getContentType() );
 		overrideContentType.put(partUri, contentType);
+		foldedOverrides = null;
 	}
 	
 	public void addOverrideContentType(URI partUri, String contentType) {
@@ -246,6 +249,7 @@ public class ContentTypeManager  {
 		overrideCT.setContentType(contentType );
 		
 		overrideContentType.put(partUri, overrideCT);
+		foldedOverrides = null;
 	}
 
 //	public String getOverrideContentType(URI partUri) {
@@ -283,18 +287,42 @@ public class ContentTypeManager  {
 	 * case, which is the same part name (OPC compares part names without regard to case).  So a part a
 	 * relationship spells "Styles.xml" has the content type of the Override for "styles.xml"; until 17.3.8 it took
 	 * its extension's Default, and was made a part of another kind.
+	 *
+	 * <p>A name with an Override of exactly that name has it with no more work.  One without (and most parts have
+	 * none: they are typed by their extension's Default) is looked up in an index of the Overrides' names
+	 * lower-cased, made the first time one is needed, so that a miss costs a lookup, not a pass over every
+	 * Override.  The index is dropped whenever the Overrides change through this class, and when
+	 * {@link #getOverrideContentType()} hands the map itself to a caller, who may change it.</p>
 	 * @since 17.3.8
 	 */
 	private CTOverride overrideFor(URI partName) {
 		if (overrideContentType == null || partName == null) return null;
 		CTOverride exact = overrideContentType.get(partName);
 		if (exact != null) return exact;
-		String name = partName.toString();
-		for (Entry<URI, CTOverride> e : overrideContentType.entrySet()) {
-			if (e.getKey().toString().equalsIgnoreCase(name)) return e.getValue();
+		FoldedOverrides folded = foldedOverrides;
+		if (folded == null || folded.overrides != overrideContentType.size()) {
+			folded = new FoldedOverrides(overrideContentType.keySet());
+			foldedOverrides = folded;
 		}
-		return null;
+		URI stored = folded.names.get(partName.toString().toLowerCase(java.util.Locale.ROOT));
+		return stored == null ? null : overrideContentType.get(stored); // null too where it has gone since
 	}
+
+	/** The Overrides' part names by their lower-cased form (the first, of two which differ only in case), as at one moment */
+	private static final class FoldedOverrides {
+		final java.util.Map<String, URI> names;
+		final int overrides;
+
+		FoldedOverrides(java.util.Collection<URI> partNames) {
+			java.util.Map<String, URI> m = new java.util.HashMap<String, URI>(partNames.size() * 2);
+			for (URI name : partNames) m.putIfAbsent(name.toString().toLowerCase(java.util.Locale.ROOT), name);
+			this.names = m;
+			this.overrides = partNames.size();
+		}
+	}
+
+	/** The index {@link #overrideFor} keeps: null until first needed, and again whenever the Overrides change */
+	private volatile FoldedOverrides foldedOverrides;
 
 	/* Return a part of the appropriate sub class */
 	public  Part getPart(String partName, Relationship rel) throws URISyntaxException, PartUnrecognisedException,
@@ -747,6 +775,7 @@ public class ContentTypeManager  {
 		defaultCT.setContentType(contentType);
 		
 		overrideContentType.put(partName.getURI(), defaultCT);
+		foldedOverrides = null;
 	}
 
 	/**
@@ -769,6 +798,7 @@ public class ContentTypeManager  {
 		if (this.overrideContentType != null
 				&& (this.overrideContentType.get(partName.getURI()) != null)) {
 			this.overrideContentType.remove(partName.getURI());
+			foldedOverrides = null;
 			return;
 		}
 		// Default content type
@@ -791,6 +821,7 @@ public class ContentTypeManager  {
 		if (this.overrideContentType != null
 				&& (this.overrideContentType.get(partName.getURI()) != null)) {
 			this.overrideContentType.remove(partName.getURI());
+			foldedOverrides = null;
 			return;
 		}
 	}
@@ -864,9 +895,9 @@ public class ContentTypeManager  {
 		if (partName == null)
 			throw new IllegalArgumentException("partName");
 
-		if ((this.overrideContentType != null)
-				&& overrideFor(partName.getURI()) != null)
-			return overrideFor(partName.getURI()).getContentType();
+		CTOverride override = overrideFor(partName.getURI());
+		if (override != null)
+			return override.getContentType();
 
 		String extension = partName.getExtension().toLowerCase();
 		if (this.defaultContentType.containsKey(extension))
@@ -882,6 +913,7 @@ public class ContentTypeManager  {
 		this.defaultContentType.clear();
 		if (this.overrideContentType != null)
 			this.overrideContentType.clear();
+		foldedOverrides = null;
 	}
 
 	/**
@@ -891,6 +923,7 @@ public class ContentTypeManager  {
 	public void clearOverrideContentTypes() {
 		if (this.overrideContentType != null)
 			this.overrideContentType.clear();
+		foldedOverrides = null;
 	}
 
 	

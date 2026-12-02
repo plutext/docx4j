@@ -218,6 +218,7 @@ public class ZipPartStore implements PartStore {
 		for (List<String> spellings : duplicated.values()) {
 			ByteArray kept = partByteArrays.get(spellings.get(0));
 			for (String spelling : spellings) partByteArrays.put(spelling, kept);
+			foldedNames = null;
 		}
 	}
 
@@ -433,6 +434,7 @@ public class ZipPartStore implements PartStore {
        if (central != null) {
     	   // local headers the central directory doesn't list: it is the authority, as for a file
     	   partByteArrays.clear();
+    	   foldedNames = null;
     	   readThroughCentralDirectory(zip);
        } else {
     	   refuseOrRecord(duplicated, repair);
@@ -536,13 +538,44 @@ public class ZipPartStore implements PartStore {
 	 * 17.3.8 such a part was neither absent nor read: its load failed, or it had no content.
 	 */
 	private ByteArray entry(String partName) {
-		ByteArray bytes = partByteArrays.get(partName);
-		if (bytes != null || partName == null) return bytes;
-		for (Map.Entry<String, ByteArray> e : partByteArrays.entrySet()) {
-			if (e.getKey().equalsIgnoreCase(partName)) return e.getValue();
-		}
-		return null;
+		String stored = storedName(partName);
+		return stored == null ? null : partByteArrays.get(stored);
 	}
+
+	/**
+	 * The name an entry is stored under, for a name which is its own or differs from it only in case; null where
+	 * there is no such entry.  A name which is there exactly is itself, with no more work.  One which isn't (and
+	 * most which are asked for aren't: the relationships part of each part which has none) is looked up in an
+	 * index of the names lower-cased, made the first time one is needed, so that a miss costs a lookup, not a pass
+	 * over every entry.
+	 */
+	private String storedName(String name) {
+		if (partByteArrays == null || name == null) return null;
+		if (partByteArrays.containsKey(name)) return name;
+		FoldedNames folded = foldedNames;
+		if (folded == null || folded.entries != partByteArrays.size()) {
+			folded = new FoldedNames(partByteArrays.keySet());
+			foldedNames = folded;
+		}
+		String stored = folded.names.get(name.toLowerCase(Locale.ROOT));
+		return stored != null && partByteArrays.containsKey(stored) ? stored : null;
+	}
+
+	/** The entries' names by their lower-cased form (the first met, of two which differ only in case), as at one moment */
+	private static final class FoldedNames {
+		final Map<String, String> names;
+		final int entries;
+
+		FoldedNames(java.util.Collection<String> stored) {
+			Map<String, String> m = new HashMap<String, String>(stored.size() * 2);
+			for (String name : stored) m.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
+			this.names = m;
+			this.entries = stored.size();
+		}
+	}
+
+	/** The index {@link #storedName} keeps: null until first needed, and again whenever the entries change */
+	private volatile FoldedNames foldedNames;
 
 	public InputStream loadPart(String partName) throws Docx4JException {
 
@@ -598,6 +631,7 @@ public class ZipPartStore implements PartStore {
 		ByteArray partByteArray = partByteArrays.remove(oldName.getName().substring(1)); 
 		if (partByteArray==null) throw new Docx4JRuntimeException(oldName.getName().substring(1) + " not present in store");
 		partByteArrays.put( newName.getName().substring(1), partByteArray);
+		foldedNames = null;
 		
 	}
 		
@@ -637,11 +671,8 @@ public class ZipPartStore implements PartStore {
 	}
 
 	private boolean absentFromSource(String name) {
-		if (partByteArrays == null || partByteArrays.containsKey(name)) return false;
-		for (String k : partByteArrays.keySet()) {
-			if (k.equalsIgnoreCase(name)) return false;
-		}
-		return true;
+		if (partByteArrays == null) return false;
+		return storedName(name) == null;
 	}
 
 	/**

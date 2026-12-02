@@ -265,6 +265,139 @@ public class RelationshipWalkTest {
 		assertEquals("Marked", reloaded.getMainDocumentPart().getStyleDefinitionsPart().getContents().getStyle().get(0).getStyleId());
 	}
 
+	/** A map which counts the times its keys or entries are gone through */
+	@SuppressWarnings("serial")
+	static final class CountingHashMap<K, V> extends java.util.HashMap<K, V> {
+		int passes = 0;
+
+		CountingHashMap(Map<K, V> content) {
+			super(content);
+		}
+
+		@Override
+		public Set<K> keySet() {
+			passes++;
+			return super.keySet();
+		}
+
+		@Override
+		public Set<Map.Entry<K, V>> entrySet() {
+			passes++;
+			return super.entrySet();
+		}
+
+		@Override
+		public java.util.Collection<V> values() {
+			passes++;
+			return super.values();
+		}
+	}
+
+	/** As {@link CountingHashMap}, a TreeMap */
+	@SuppressWarnings("serial")
+	static final class CountingTreeMap<K, V> extends java.util.TreeMap<K, V> {
+		int passes = 0;
+
+		CountingTreeMap(Map<K, V> content) {
+			super(content);
+		}
+
+		@Override
+		public Set<K> keySet() {
+			passes++;
+			return super.keySet();
+		}
+
+		@Override
+		public Set<Map.Entry<K, V>> entrySet() {
+			passes++;
+			return super.entrySet();
+		}
+
+		@Override
+		public java.util.Collection<V> values() {
+			passes++;
+			return super.values();
+		}
+	}
+
+	private static Object swap(Object owner, String field, java.util.function.Function<Object, Object> replacement) throws Exception {
+		java.lang.reflect.Field f = owner.getClass().getDeclaredField(field);
+		f.setAccessible(true);
+		Object made = replacement.apply(f.get(owner));
+		f.set(owner, made);
+		return made;
+	}
+
+	/**
+	 * A package of 20,000 entries, 5,000 of them parts the main part's relationships reach and the rest reached by
+	 * nothing, each with an Override.  A part with no relationships of its own, and a part typed by its extension's
+	 * Default, are each looked up by a name which nothing has; that lookup, which also finds a name of another case,
+	 * doesn't go through every entry, or every Override, each time: the load goes through the store's entries a
+	 * handful of times, not once per part, and the content types likewise.
+	 */
+	@Test
+	@SuppressWarnings("unchecked")
+	public void aNameWhichNothingHasIsNotLookedForInEveryEntry() throws Exception {
+		final int reached = 5000, others = 15000;
+		StringBuilder types = new StringBuilder(CONTENT_TYPES.substring(0, CONTENT_TYPES.length() - "</Types>".length()));
+		for (int i = 1; i <= others; i++) {
+			types.append("<Override PartName=\"/other/o").append(i).append(".xml\" ContentType=\"application/xml\"/>");
+		}
+		String[] relationships = new String[3 * reached];
+		for (int i = 1; i <= reached; i++) {
+			relationships[3 * (i - 1)] = "rId" + i;
+			relationships[3 * (i - 1) + 1] = CHAIN_TYPE;
+			relationships[3 * (i - 1) + 2] = "../chain/p" + i + ".xml";
+		}
+		Map<String, String> entries = base(rels(relationships));
+		entries.put("[Content_Types].xml", types.append("</Types>").toString());
+		for (int i = 1; i <= reached; i++) entries.put("chain/p" + i + ".xml", "<p/>");
+		for (int i = 1; i <= others; i++) entries.put("other/o" + i + ".xml", "<o/>");
+		final byte[] docx = zip(entries);
+		assertEquals(reached + others + 4, entryNames(docx).size());
+
+		// the store's entries, counted
+		final org.docx4j.openpackaging.io3.stores.ZipPartStore store
+				= new org.docx4j.openpackaging.io3.stores.ZipPartStore(new ByteArrayInputStream(docx));
+		CountingHashMap<String, Object> stored = (CountingHashMap<String, Object>) swap(store, "partByteArrays",
+				was -> new CountingHashMap<String, Object>((Map<String, Object>) was));
+		assertEquals(reached + others + 4, stored.size());
+
+		long start = System.nanoTime();
+		final OpcPackage pkg = BoundedRun.completes("load", () -> new Load3(store).get(), BoundedRun.DEFAULT_TIMEOUT_MS);
+		long loadMillis = (System.nanoTime() - start) / 1_000_000;
+		assertEquals(reached + 1, pkg.getParts().getParts().size());
+		assertTrue("the load went through the store's " + stored.size() + " entries " + stored.passes + " times, for "
+				+ reached + " parts", stored.passes <= 4);
+
+		// the Overrides, counted: the content type of each part, which its extension's Default gives
+		CountingTreeMap<java.net.URI, Object> overrides = (CountingTreeMap<java.net.URI, Object>) swap(
+				pkg.getContentTypeManager(), "overrideContentType",
+				was -> new CountingTreeMap<java.net.URI, Object>((Map<java.net.URI, Object>) was));
+		assertEquals(others + 2, overrides.size());
+		for (int i = 1; i <= reached; i++) {
+			assertEquals("application/xml", pkg.getContentTypeManager().getContentType(new PartName("/chain/p" + i + ".xml")));
+		}
+		assertEquals("an Override in another case is found", "application/xml",
+				pkg.getContentTypeManager().getContentType(new PartName("/OTHER/O7.XML")));
+		assertTrue("the content types went through the " + overrides.size() + " Overrides " + overrides.passes
+				+ " times, for " + reached + " parts", overrides.passes <= 2);
+
+		// an Override added, or taken away, is found, or not, at once
+		pkg.getContentTypeManager().addOverrideContentType(new java.net.URI("/chain/Added.xml"), "text/x-added");
+		assertEquals("text/x-added", pkg.getContentTypeManager().getContentType(new PartName("/chain/ADDED.xml")));
+		pkg.getContentTypeManager().removeContentType(new PartName("/chain/Added.xml"));
+		assertEquals("application/xml", pkg.getContentTypeManager().getContentType(new PartName("/chain/ADDED.xml")));
+
+		start = System.nanoTime();
+		List<String> names = entryNames(BoundedRun.completes("save", () -> saved(pkg, Docx4J.FLAG_SAVE_ZIP_FILE),
+				BoundedRun.DEFAULT_TIMEOUT_MS));
+		long saveMillis = (System.nanoTime() - start) / 1_000_000;
+		assertEquals("the parts reached, the main part's relationships, and the three every package has", reached + 4, names.size());
+		System.out.println("aNameWhichNothingHasIsNotLookedForInEveryEntry: load " + loadMillis + " ms, save " + saveMillis + " ms");
+	}
+
 	private static int count(List<String> names, String name) {
 		int n = 0;
 		for (String s : names) if (s.equalsIgnoreCase(name)) n++;
