@@ -231,9 +231,11 @@ public class FOExporterVisitorDelegate extends AbstractVisitorExporterDelegate<F
 					conversionContext.getWmlPackage().getMainDocumentPart().getEndNotesPart()));
 			// the endnotes part current while it is converted: its relationships are its pictures' and links' (17.3.7)
 			conversionContext.enterPart(conversionContext.getWmlPackage().getMainDocumentPart().getEndNotesPart());
+			conversionContext.enterNote(); // a reference to a note in this one's body is written as nothing
 			try {
 				new TraversalUtil(endnote.getContent(), generator);
 			} finally {
+				conversionContext.exitNote();
 				conversionContext.exitPart();
 				conversionContext.exitStory();
 			}

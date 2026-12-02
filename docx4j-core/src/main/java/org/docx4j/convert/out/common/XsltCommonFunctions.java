@@ -698,6 +698,30 @@ public class XsltCommonFunctions {
 		return "";
 	}
 
+	/**
+	 * For a stylesheet: a note's body is about to be converted ({@link AbstractWmlConversionContext#enterNote()});
+	 * an empty string.  Called in the variable the body is built in, before it, with {@link #exitNote} after.
+	 * @since 17.3.8
+	 */
+	public static String enterNote(AbstractWmlConversionContext context) {
+		context.enterNote();
+		return "";
+	}
+
+	/** The note's body is done; an empty string.  @since 17.3.8 */
+	public static String exitNote(AbstractWmlConversionContext context) {
+		context.exitNote();
+		return "";
+	}
+
+	/**
+	 * Whether the content being converted is in a note's body, where a reference to a note is written as nothing
+	 * ({@link AbstractWmlConversionContext#isInNote()}).  @since 17.3.8
+	 */
+	public static boolean isInNote(AbstractWmlConversionContext context) {
+		return context.isInNote();
+	}
+
 	/** The part current before the last enter...Part made current again; an empty string.  @since 17.3.7 */
 	public static String exitPart(AbstractWmlConversionContext context) {
 		context.exitPart();

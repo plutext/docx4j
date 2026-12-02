@@ -247,6 +247,32 @@ public abstract class AbstractWmlConversionContext extends AbstractConversionCon
     	return ++footnoteNumberCounter;
     }
 
+	/** How many note bodies (footnote or endnote) the content being converted is inside */
+	private int noteDepth = 0;
+
+	/**
+	 * A note's body (a footnote's at its reference, the endnotes at the end) is about to be converted: until
+	 * {@link #exitNote()}, {@link #isInNote()}.  @since 17.3.8
+	 */
+	public void enterNote() {
+		noteDepth++;
+	}
+
+	/** The note's body is done.  @since 17.3.8 */
+	public void exitNote() {
+		if (noteDepth > 0) noteDepth--;
+	}
+
+	/**
+	 * Whether the content being converted is in a note's body.  A w:footnoteReference or w:endnoteReference there
+	 * is written as nothing, as Word draws it (Word 16.0.20326, measured: no mark, no note, and no number used:
+	 * the body's references are numbered as if it weren't there, and a note referenced only from a note is never
+	 * drawn).  So a note's body is never converted inside another's, whatever the notes refer to.  @since 17.3.8
+	 */
+	public boolean isInNote() {
+		return noteDepth > 0;
+	}
+
     /** The number most recently issued by getNextFootnoteNumber: the number of the
      *  footnote whose content is being rendered (for w:footnoteRef).  @since 17.0.5 */
     public int getCurrentFootnoteNumber() {

@@ -192,8 +192,10 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 		} else if (o instanceof CTFtnEdnRef) {
 
 			// w:footnoteReference and w:endnoteReference share this class; look at
-			// the JAXBElement wrapper in the containing run to tell them apart
-			if (!conversionContext.isInComplexFieldDefinition()) {
+			// the JAXBElement wrapper in the containing run to tell them apart.
+			// In a note's body, nothing: no mark, no note, no number used, as Word draws it
+			// (AbstractWmlConversionContext.isInNote)
+			if (!conversionContext.isInComplexFieldDefinition() && !conversionContext.isInNote()) {
 				if ("endnoteReference".equals(refKind((CTFtnEdnRef)o))) {
 					handleEndnoteReference();
 				} else {
@@ -405,9 +407,11 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 					conversionContext.getWmlPackage().getMainDocumentPart().getFootnotesPart()));
 			// the footnotes part current while it is converted: its relationships are its pictures' and links' (17.3.7)
 			conversionContext.enterPart(conversionContext.getWmlPackage().getMainDocumentPart().getFootnotesPart());
+			conversionContext.enterNote(); // a reference to a note in this one's body is written as nothing
 			try {
 				new TraversalUtil(ftn.getContent(), generator);
 			} finally {
+				conversionContext.exitNote();
 				conversionContext.exitPart();
 				conversionContext.exitStory();
 			}

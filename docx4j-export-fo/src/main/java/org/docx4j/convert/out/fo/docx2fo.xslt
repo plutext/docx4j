@@ -338,8 +338,10 @@
 						
 						<!-- the endnotes part current while they are converted (17.3.7) -->
 						<xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.enterEndnotesPart($conversionContext)"/>
+						<xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.enterNote($conversionContext)"/>
 						<xsl:apply-templates
 								select="java:org.docx4j.convert.out.common.XsltCommonFunctions.getEndnotes($conversionContext)" />
+						<xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.exitNote($conversionContext)"/>
 						<xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.exitPart($conversionContext)"/>
 					</xsl:if>
 
@@ -1081,7 +1083,10 @@
 <xsl:template match="w:bookmarkEnd" />
 
 
+  <!-- In a note's body, a reference to a note is written as nothing: no mark, no note, and no number used, as
+       Word draws it (AbstractWmlConversionContext.isInNote).  So no note's body is converted inside another's. -->
   <xsl:template match="w:footnoteReference">
+   <xsl:if test="not(java:org.docx4j.convert.out.common.XsltCommonFunctions.isInNote($conversionContext))">
 
 	<xsl:variable name="fn"><xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.getNextFootnoteNumber($conversionContext)"/></xsl:variable>
 	<xsl:variable name="id"><xsl:value-of select="string(@w:id)"/></xsl:variable>
@@ -1101,14 +1106,17 @@
 	<!-- the footnotes part current while the note is converted, its relationships its pictures' and links' (17.3.7) -->
 	<xsl:variable name="noteContent">
 	    <xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.enterFootnotesPart($conversionContext)"/>
+	    <xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.enterNote($conversionContext)"/>
 	    <xsl:apply-templates
 				select="java:org.docx4j.convert.out.common.XsltCommonFunctions.getFootnote($conversionContext, $id)" />
+	    <xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.exitNote($conversionContext)"/>
 	    <xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.exitPart($conversionContext)"/>
 	</xsl:variable>
 	<fo:footnote>
 	    <fo:inline><xsl:copy-of select="$fnStyled"/></fo:inline>
 	    <xsl:copy-of select="java:org.docx4j.convert.out.fo.XsltFOFunctions.footnoteBody($noteContent)"/>
 	  </fo:footnote>
+   </xsl:if>
 	    
   </xsl:template>
   
@@ -1128,6 +1136,7 @@
 
 
   <xsl:template match="w:endnoteReference ">  
+   <xsl:if test="not(java:org.docx4j.convert.out.common.XsltCommonFunctions.isInNote($conversionContext))">
     <xsl:variable name="fn"><xsl:value-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.getNextEndnoteNumber($conversionContext)"/></xsl:variable>
 	<xsl:variable name="pPrNode" select="../../w:pPr" />
 	<xsl:variable name="rPrNode" select="../w:rPr" />
@@ -1135,6 +1144,7 @@
          EndnoteReference style) is a superscript -->
     <xsl:copy-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.fontSelectorForGeneratedText(
 			$conversionContext, $pPrNode, $rPrNode, string($fn))"/>
+   </xsl:if>
   </xsl:template>
 
   <!--  The number in the note itself -->
