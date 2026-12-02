@@ -102,6 +102,19 @@ public class VmlAttributesRoundTripTest {
 		return out;
 	}
 
+	/**
+	 * A strict namespace as a strict document's load makes it (the mc-preprocessor's calculate-new-namespace):
+	 * http://purl.oclc.org/ooxml/X/Y is http://schemas.openxmlformats.org/X/2006/Y, so that a strict document's VML
+	 * (whose r:id is strict's, strict/strict-ole-object.docx) compares as kept.
+	 */
+	static String transitional(String ns) {
+		String strict = "http://purl.oclc.org/ooxml/";
+		if (ns == null || !ns.startsWith(strict)) return ns;
+		String rest = ns.substring(strict.length());
+		int slash = rest.indexOf('/');
+		return slash < 0 ? ns : "http://schemas.openxmlformats.org/" + rest.substring(0, slash) + "/2006" + rest.substring(slash);
+	}
+
 	private static void collect(Node n, List<Map<String, String>> out, List<String> names) {
 		for (Node c = n.getFirstChild(); c != null; c = c.getNextSibling()) {
 			if (c.getNodeType() != Node.ELEMENT_NODE) continue;
@@ -111,7 +124,8 @@ public class VmlAttributesRoundTripTest {
 				for (int i = 0; i < map.getLength(); i++) {
 					Node a = map.item(i);
 					if ("http://www.w3.org/2000/xmlns/".equals(a.getNamespaceURI())) continue;
-					attrs.put((a.getNamespaceURI() == null ? "" : "{" + a.getNamespaceURI() + "}") + a.getLocalName(), a.getNodeValue());
+					String ns = transitional(a.getNamespaceURI());
+					attrs.put((ns == null ? "" : "{" + ns + "}") + a.getLocalName(), a.getNodeValue());
 				}
 				out.add(attrs);
 				names.add(c.getLocalName());

@@ -19,6 +19,7 @@
 package org.docx4j.openpackaging;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -50,7 +51,8 @@ public class StrictLoadTest {
 			"strict/strict-sample-docx.docx",
 			"strict/strict-chart.docx",
 			"strict/strict-smartart.docx",
-			"strict/strict-math.docx" };
+			"strict/strict-math.docx",
+			"strict/strict-ole-object.docx" };
 
 	static WordprocessingMLPackage load(String name) throws Exception {
 		InputStream is = StrictLoadTest.class.getClassLoader().getResourceAsStream(name);
@@ -254,4 +256,21 @@ public class StrictLoadTest {
 		assertEquals(borders.getTop().getSz(), borders.getRight().getSz());
 	}
 
+
+	/**
+	 * An mc:AlternateContent in a strict part is kept whole, as one in a transitional part is (the preprocessor's
+	 * admitted parents, in strict's namespace too).  strict-ole-object.docx (the strict sample with an embedded
+	 * workbook added, as Word writes one in a strict document): a Choice Requires="v", the VML object with its
+	 * o:OLEObject, and a Fallback of strict's own form, a w:drawing and a w:objectEmbed.  Until 17.3.8 a strict part's
+	 * every mc:AlternateContent was resolved at load by docx4j.jaxb.mc.preferChoice, which doesn't name v, so the
+	 * Fallback was taken: written out as transitional, its w:objectEmbed made Word refuse the whole document (bridge
+	 * rounds ndb-17-w2, ndb-17-w3: neurotic_docx_bench's strict01); kept whole, Word opens it, the VML read (ndb-17-w4).
+	 */
+	@Test
+	public void anAlternateContentIsKeptWhole() throws Exception {
+		WordprocessingMLPackage pkg = load("strict/strict-ole-object.docx");
+		String doc = org.docx4j.XmlUtils.marshaltoString(pkg.getMainDocumentPart().getJaxbElement(), true, true);
+		assertTrue(doc, doc.matches("(?s).*<mc:AlternateContent[^>]*>\\s*<mc:Choice [^>]*Requires=\"v\"[^>]*>\\s*<w:object[ >].*?<o:OLEObject [^>]*ProgID=\"Excel.Sheet.12\".*?</mc:Choice>\\s*<mc:Fallback[^>]*>.*?objectEmbed.*?</mc:Fallback>.*"));
+		assertFalse(doc, doc.replaceAll("(?s)<mc:Fallback[^>]*>.*?</mc:Fallback>", "").contains("objectEmbed"));
+	}
 }

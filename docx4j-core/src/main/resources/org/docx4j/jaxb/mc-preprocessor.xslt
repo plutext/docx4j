@@ -429,12 +429,25 @@
 	    		or parent::w:body or parent::w:hdr or parent::w:ftr or parent::w:tc or parent::w:footnote or parent::w:endnote or parent::w:comment
 	    		or parent::w:txbxContent or parent::w:docPartBody or parent::w:tbl or parent::w:tr
 	    		or parent::w:sdtContent or parent::w:customXml
+	    		or parent::purlw:r or parent::purlw:p or parent::purlw:hyperlink or parent::purlw:fldSimple or parent::purlw:smartTag or parent::purlw:dir or parent::purlw:bdo
+	    		or parent::purlw:numPicBullet
+	    		or parent::purlw:rPr
+	    		or parent::purlw:body or parent::purlw:hdr or parent::purlw:ftr or parent::purlw:tc or parent::purlw:footnote or parent::purlw:endnote or parent::purlw:comment
+	    		or parent::purlw:txbxContent or parent::purlw:docPartBody or parent::purlw:tbl or parent::purlw:tr
+	    		or parent::purlw:sdtContent or parent::purlw:customXml
 	    		or parent::mc:Choice or parent::mc:Fallback
 	    		or parent::x:workbook or parent::x:worksheet or parent::x:controls
 	    		or parent::p:spTree or parent::p:grpSp or parent::p:controls
 	    		or parent::xdr:wsDr or parent::xdr:twoCellAnchor or parent::xdr:oneCellAnchor or parent::xdr:absoluteAnchor or parent::xdr:grpSp
 	    		or parent::c:chartSpace">
-				<!-- The schema admits mc:AlternateContent here (w:r since 3.3.8; w:p and
+				<!-- A strict part's admitted parents are the same elements in strict's namespace (purlw:): until
+				     17.3.8 they weren't listed, so every mc:AlternateContent of a strict part was resolved by the
+				     branch below, which takes a Choice only where docx4j.jaxb.mc.preferChoice names its Requires:
+				     an embedded object, which Word writes in a strict part as a Choice Requires="v" (VML, the
+				     o:OLEObject) with strict's DrawingML form (w:drawing and w:objectEmbed) as the Fallback, lost
+				     its VML and kept a w:objectEmbed, which Word refuses in a transitional package: the whole
+				     document (neurotic_docx_bench's strict01; bridge rounds ndb-17-w2, ndb-17-w3).
+				     The schema admits mc:AlternateContent here (w:r since 3.3.8; w:p and
 				     w:numPicBullet since 17.2.0, CR-021 phase 2; x:workbook, Excel's x15
 				     absPath, in sml.xsd all along), so JAXB keeps both branches and the
 				     consumers choose one through org.docx4j.jaxb.McSelection.
