@@ -278,6 +278,24 @@ public class ContentTypeManager  {
 		
 	}
 	
+	/**
+	 * The Override for a part name; where none names it exactly, the one whose part name differs from it only in
+	 * case, which is the same part name (OPC compares part names without regard to case).  So a part a
+	 * relationship spells "Styles.xml" has the content type of the Override for "styles.xml"; until 17.3.8 it took
+	 * its extension's Default, and was made a part of another kind.
+	 * @since 17.3.8
+	 */
+	private CTOverride overrideFor(URI partName) {
+		if (overrideContentType == null || partName == null) return null;
+		CTOverride exact = overrideContentType.get(partName);
+		if (exact != null) return exact;
+		String name = partName.toString();
+		for (Entry<URI, CTOverride> e : overrideContentType.entrySet()) {
+			if (e.getKey().toString().equalsIgnoreCase(name)) return e.getValue();
+		}
+		return null;
+	}
+
 	/* Return a part of the appropriate sub class */
 	public  Part getPart(String partName, Relationship rel) throws URISyntaxException, PartUnrecognisedException,
 	 InvalidFormatException {
@@ -285,7 +303,7 @@ public class ContentTypeManager  {
 		Part p = null;
 
 		// look for an override
-		CTOverride overrideCT = (CTOverride) overrideContentType.get(new URI(partName));
+		CTOverride overrideCT = overrideFor(new URI(partName));
 		if (overrideCT!=null ) {
 			String contentType = new String(overrideCT.getContentType()); 
 			if (log.isDebugEnabled()) {
@@ -847,8 +865,8 @@ public class ContentTypeManager  {
 			throw new IllegalArgumentException("partName");
 
 		if ((this.overrideContentType != null)
-				&& this.overrideContentType.containsKey(partName.getURI()))
-			return this.overrideContentType.get(partName.getURI()).getContentType();
+				&& overrideFor(partName.getURI()) != null)
+			return overrideFor(partName.getURI()).getContentType();
 
 		String extension = partName.getExtension().toLowerCase();
 		if (this.defaultContentType.containsKey(extension))

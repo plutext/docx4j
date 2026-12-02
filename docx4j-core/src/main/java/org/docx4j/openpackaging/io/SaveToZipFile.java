@@ -139,7 +139,7 @@ public class SaveToZipFile {
 	/* Save a Package as a Zip file in the outputstream provided */
 	public boolean save(OutputStream realOS) throws Docx4JException  {		
 		p.refuseSaveThatLoses(); // CR-075 D8
-		handled = new HashMap<String, String>();
+		handled = new org.docx4j.openpackaging.io3.RelationshipWalk.NamesHandled(); // without regard to case
 		 try {
 
 			ZipOutputStream out = new ZipOutputStream(realOS);
@@ -333,83 +333,98 @@ public class SaveToZipFile {
 	*/
 	public void addPartsFromRelationships(ZipOutputStream out,  RelationshipsPart rp )
 	 throws Docx4JException {
-		
-//		for (Iterator it = rp.iterator(); it.hasNext(); ) {
-//			Relationship r = (Relationship)it.next();
-//			log.info("For Relationship Id=" + r.getId() + " Source is " + r.getSource().getPartName() + ", Target is " + r.getTargetURI() );
-		for ( Relationship r : rp.getRelationships().getRelationship() ) {
-			
-			log.debug("For Relationship Id=" + r.getId() 
-					+ " Source is " + rp.getSourceP().getPartName() 
-					+ ", Target is " + r.getTarget() );
-			
-			if (r.getType().equals(Namespaces.HYPERLINK)) {				
-				continue;  // whether internal or external								
-			}
-			
-			if (r.getTargetMode() != null
-					&& r.getTargetMode().equals("External") ) {
-				
-				// ie its EXTERNAL
-				// As at 1 May 2008, we don't have a Part for these;
-				// there is just the relationship.
 
-				log.warn("Encountered external resource " + r.getTarget() 
-						   + " of type " + r.getType() );
-				
-				// So
-				continue;				
-			}
-			
-			try {
-				//String resolvedPartUri = URIHelper.resolvePartUri(r.getSourceURI(), r.getTargetURI() ).toString();
-
-				String resolvedPartUri = URIHelper.resolvePartUri(rp.getSourceURI(), new URI(r.getTarget() ) ).toString();		
-				
-				// Now drop leading "/'
-				resolvedPartUri = resolvedPartUri.substring(1);				
-				
-				// Now normalise it .. ie abc/def/../ghi
-				// becomes abc/ghi
-				// Maybe this isn't necessary with a zip file,
-				// - ZipFile class may be smart enough to do it.
-				// But it is certainly necessary in the JCR case.
-//				target = (new java.net.URI(target)).normalize().toString();
-//				log.info("Normalised, it is " + target );				
-				
-//				Document contents = getDocumentFromZippedPart( zf,  target);
-				
-				if (!false) {
-					log.debug("Getting part /" + resolvedPartUri );
-					
-					//Part part = p.getParts().get(new PartName("/" + resolvedPartUri));
-					Part part = rp.getPart(r);
-						// 2012 09 26: If the part is actually attached to
-						// a different package, using this you can still get it.
-						// Use this 'feature' at your own risk!
-					
-					if (part==null) {
-						log.error("Part " + resolvedPartUri + " not found!");
-					} else {
-						log.debug(part.getClass().getName() );
-					}
-
-					if (part.getPackage()==null) {
-						log.warn("Packae is not set on Part " + resolvedPartUri);
-					} else if (!part.getPackage().equals(p)) {
-						log.warn("Part " + resolvedPartUri + " is attached to some other package");
-					}
-					
-					savePart(out, part);
-					
-				}
-					
-			} catch (Exception e) {
-				throw new Docx4JException("Failed to add parts from relationships of " + rp.getSourceP().getPartName(), e);				
-			}
+		// One loop for the whole walk, whatever the depth (until 17.3.8 this and savePart called each other once per
+		// part down a chain of relationships, and a long chain ran out of thread stack).  savePart still calls this
+		// for the part's own relationships: called while a walk is under way, it hands them to that walk, which goes
+		// into them next, before the rest of the relationships it was in; so the parts are written in the order they
+		// always were.
+		if (walk != null) {
+			walk.push(rp);
+			return;
 		}
-		
-		
+		walk = new org.docx4j.openpackaging.io3.RelationshipWalk();
+		try {
+			walk.push(rp);
+			while (!walk.isEmpty()) {
+				org.docx4j.openpackaging.io3.RelationshipWalk.Frame frame = walk.peek();
+				if (!frame.hasNext()) {
+					walk.pop();
+					continue;
+				}
+				saveTarget(out, frame, frame.next());
+			}
+		} finally {
+			walk = null;
+		}
+	}
+
+	/** The walk under way: null when none is.  @since 17.3.8 */
+	private org.docx4j.openpackaging.io3.RelationshipWalk walk;
+
+	/** One relationship of the walk: its target part written (which hands the walk the part's own relationships) */
+	private void saveTarget(ZipOutputStream out, org.docx4j.openpackaging.io3.RelationshipWalk.Frame frame, Relationship r)
+			throws Docx4JException {
+
+		RelationshipsPart rp = frame.getRelationshipsPart();
+
+		log.debug("For Relationship Id=" + r.getId()
+				+ " Source is " + rp.getSourceP().getPartName()
+				+ ", Target is " + r.getTarget() );
+
+		if (r.getType().equals(Namespaces.HYPERLINK)) {
+			return;  // whether internal or external
+		}
+
+		if (r.getTargetMode() != null
+				&& r.getTargetMode().equals("External") ) {
+
+			// ie its EXTERNAL
+			// As at 1 May 2008, we don't have a Part for these;
+			// there is just the relationship.
+
+			log.warn("Encountered external resource " + r.getTarget()
+					   + " of type " + r.getType() );
+
+			// So
+			return;
+		}
+
+		try {
+			String resolvedPartUri = URIHelper.resolvePartUri(rp.getSourceURI(), new URI(r.getTarget() ) ).toString();
+
+			// Now drop leading "/'
+			resolvedPartUri = resolvedPartUri.substring(1);
+
+			log.debug("Getting part /" + resolvedPartUri );
+
+			Part part = rp.getPart(r);
+				// 2012 09 26: If the part is actually attached to
+				// a different package, using this you can still get it.
+				// Use this 'feature' at your own risk!
+
+			if (part==null) {
+				log.error("Part " + resolvedPartUri + " not found!");
+			} else {
+				log.debug(part.getClass().getName() );
+			}
+
+			if (part.getPackage()==null) {
+				log.warn("Packae is not set on Part " + resolvedPartUri);
+			} else if (!part.getPackage().equals(p)) {
+				log.warn("Part " + resolvedPartUri + " is attached to some other package");
+			}
+
+			savePart(out, part);
+
+		} catch (Exception e) {
+			// named at each level, the package's own relationships outermost, as when each level wrapped the one inside it
+			throw walk.failedAt(frame, e, new org.docx4j.openpackaging.io3.RelationshipWalk.Message() {
+				public String of(RelationshipsPart in) {
+					return "Failed to add parts from relationships of " + in.getSourceP().getPartName();
+				}
+			});
+		}
 	}
 
 

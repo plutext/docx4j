@@ -488,7 +488,7 @@ public class ZipPartStore implements PartStore {
 	/////// Load methods
 
 	public boolean partExists(String partName) {
-		return (partByteArrays.get(partName) !=null );
+		return (entry(partName) !=null );
 	}
 
     /**
@@ -529,9 +529,24 @@ public class ZipPartStore implements PartStore {
 		return limit;
     }
 
+	/**
+	 * The entry of this name; where there is none of exactly this name, the one whose name differs from it only in
+	 * case, which is the same part name (OPC compares part names without regard to case), as {@link #isAbsent}
+	 * already has it: a relationship which spells its target "Styles.xml" names the entry "styles.xml".  Until
+	 * 17.3.8 such a part was neither absent nor read: its load failed, or it had no content.
+	 */
+	private ByteArray entry(String partName) {
+		ByteArray bytes = partByteArrays.get(partName);
+		if (bytes != null || partName == null) return bytes;
+		for (Map.Entry<String, ByteArray> e : partByteArrays.entrySet()) {
+			if (e.getKey().equalsIgnoreCase(partName)) return e.getValue();
+		}
+		return null;
+	}
+
 	public InputStream loadPart(String partName) throws Docx4JException {
 
-        ByteArray bytes = partByteArrays.get(partName);
+        ByteArray bytes = entry(partName);
         if (bytes == null) {
         	if (partName.endsWith(".rels")) {
         		log.debug("part '" + partName + "' not present in part store");
@@ -548,7 +563,7 @@ public class ZipPartStore implements PartStore {
 	@Override
 	public long getPartSize(String partName) throws Docx4JException {
 		
-        ByteArray bytes = partByteArrays.get(partName);
+        ByteArray bytes = entry(partName);
         if (bytes == null) {
         	return -1;
         }
@@ -567,7 +582,7 @@ public class ZipPartStore implements PartStore {
 	 */
 	public ByteArray getByteArray(String partName) throws Docx4JException {
 
-		return partByteArrays.get(partName);
+		return entry(partName);
 	}
 
 	
@@ -700,7 +715,7 @@ public class ZipPartStore implements PartStore {
 
 		        	// Just use the ByteArray
 		        	log.debug(part.getPartName() + " is clean" );
-		            ByteArray bytes = partByteArrays.get(
+		            ByteArray bytes = entry(
 		            		part.getPartName().getName().substring(1) );
 		            if (bytes == null) throw new IOException("part '" + part.getPartName() + "' not found");
 			        zos.write( bytes.getBytes() );
@@ -809,7 +824,7 @@ public class ZipPartStore implements PartStore {
 
 		        	// Just use the ByteArray
 		        	log.debug(part.getPartName() + " is clean" );
-		            ByteArray byteArray = partByteArrays.get(
+		            ByteArray byteArray = entry(
 		            		part.getPartName().getName().substring(1) );
 		            if (byteArray == null && absentFromSource(part.getPartName().getName().substring(1))) {
 		            	notWritten(part);

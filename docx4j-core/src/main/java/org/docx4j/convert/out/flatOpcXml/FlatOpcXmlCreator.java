@@ -100,7 +100,7 @@ public class FlatOpcXmlCreator implements Output {
 	/**
 	 * This HashMap is intended to prevent loops.
 	 */
-	private HashMap<String, String> handled = new HashMap<String, String>();
+	private HashMap<String, String> handled = new org.docx4j.openpackaging.io3.RelationshipWalk.NamesHandled(); // without regard to case
 
 	private HashMap<org.docx4j.xmlPackage.Part, byte[]> associatedContent 
 		= new HashMap<org.docx4j.xmlPackage.Part, byte[]>();
@@ -537,71 +537,90 @@ public class FlatOpcXmlCreator implements Output {
 	*/
 	public void addPartsFromRelationships(RelationshipsPart rp )
 	 throws Docx4JException {
-		
-//		for (Iterator it = rp.iterator(); it.hasNext(); ) {
-//			Relationship r = (Relationship)it.next();
-//			log.info("For Relationship Id=" + r.getId() + " Source is " + r.getSource().getPartName() + ", Target is " + r.getTargetURI() );
 
-		for ( Relationship r : rp.getRelationships().getRelationship() ) {
-			
-			log.debug("For Relationship Id=" + r.getId() 
-					+ " Source is " + rp.getSourceP().getPartName() 
-					+ ", Target is " + r.getTarget() );
-		
-//			if (!r.getTargetMode().equals(TargetMode.INTERNAL) ) {
-			if (r.getTargetMode() != null
-					&& r.getTargetMode().equals("External") ) {
-				
-				//log.debug("Encountered external resource " + r.getTarget() + " of type " + r.getType() );
-				// So
-				continue;
-			}
-			
-			if (r.getTarget().startsWith("#")) {
-				continue;
-			}
-			
-			try {
-				//String resolvedPartUri = URIHelper.resolvePartUri(r.getSourceURI(), r.getTargetURI() ).toString();
-
-				String resolvedPartUri = URIHelper.resolvePartUri(rp.getSourceURI(), new URI(r.getTarget() ) ).toString();		
-				
-				// Now drop leading "/'
-				resolvedPartUri = resolvedPartUri.substring(1);				
-				
-				// Now normalise it .. ie abc/def/../ghi
-				// becomes abc/ghi
-				// Maybe this isn't necessary with a zip file,
-				// - ZipFile class may be smart enough to do it.
-				// But it is certainly necessary in the JCR case.
-//				target = (new java.net.URI(target)).normalize().toString();
-//				log.info("Normalised, it is " + target );				
-				
-//				Document contents = getDocumentFromZippedPart( zf,  target);
-				
-				// TODO - if this is already in our hashmap, skip
-				// to the next				
-				if (!false) {
-					log.debug("Getting part /" + resolvedPartUri );
-					
-					Part part = packageIn.getParts().get(new PartName("/" + resolvedPartUri));
-					
-					if (part==null) {
-						log.error("Part " + resolvedPartUri + " not found!");
-					} else {
-						log.debug(part.getClass().getName() );
-					}
-					
-					savePart(part);
-					
-				}
-					
-			} catch (Exception e) {
-				throw new Docx4JException("Failed to add parts from relationships", e);				
-			}
+		// One loop for the whole walk, whatever the depth (until 17.3.8 this and savePart called each other once per
+		// part down a chain of relationships, and a long chain ran out of thread stack).  savePart still calls this
+		// for the part's own relationships: called while a walk is under way, it hands them to that walk, which goes
+		// into them next, before the rest of the relationships it was in; so the parts are written in the order they
+		// always were.
+		if (walk != null) {
+			walk.push(rp);
+			return;
 		}
-		
-		
+		walk = new org.docx4j.openpackaging.io3.RelationshipWalk();
+		try {
+			walk.push(rp);
+			while (!walk.isEmpty()) {
+				org.docx4j.openpackaging.io3.RelationshipWalk.Frame frame = walk.peek();
+				if (!frame.hasNext()) {
+					walk.pop();
+					continue;
+				}
+				saveTarget(frame, frame.next());
+			}
+		} finally {
+			walk = null;
+		}
+	}
+
+	/** The walk under way: null when none is.  @since 17.3.8 */
+	private org.docx4j.openpackaging.io3.RelationshipWalk walk;
+
+	/** One relationship of the walk: its target part written (which hands the walk the part's own relationships) */
+	private void saveTarget(org.docx4j.openpackaging.io3.RelationshipWalk.Frame frame, Relationship r) throws Docx4JException {
+
+		RelationshipsPart rp = frame.getRelationshipsPart();
+
+		log.debug("For Relationship Id=" + r.getId()
+				+ " Source is " + rp.getSourceP().getPartName()
+				+ ", Target is " + r.getTarget() );
+
+		if (r.getTargetMode() != null
+				&& r.getTargetMode().equals("External") ) {
+
+			// ie its EXTERNAL
+			// As at 1 May 2008, we don't have a Part for these;
+			// there is just the relationship.
+
+			log.debug("Encountered external resource " + r.getTarget()
+					   + " of type " + r.getType() );
+
+			// So
+			return;
+		}
+
+		if (r.getTarget().startsWith("#")) {
+			// handle case where target is an anchor in the document
+			// (as seen in an Internal hyperlink in a pptx)
+			return;
+		}
+
+		try {
+			String resolvedPartUri = URIHelper.resolvePartUri(rp.getSourceURI(), new URI(r.getTarget() ) ).toString();
+
+			// Now drop leading "/'
+			resolvedPartUri = resolvedPartUri.substring(1);
+
+			log.debug("Getting part /" + resolvedPartUri );
+
+			Part part = packageIn.getParts().get(new PartName("/" + resolvedPartUri));
+
+			if (part==null) {
+				log.error("Part " + resolvedPartUri + " not found!");
+			} else {
+				log.debug(part.getClass().getName() );
+			}
+
+			savePart(part);
+
+		} catch (Exception e) {
+			// wrapped at each level, as when each level wrapped the failure of the one inside it
+			throw walk.failedAt(frame, e, new org.docx4j.openpackaging.io3.RelationshipWalk.Message() {
+				public String of(RelationshipsPart in) {
+					return "Failed to add parts from relationships";
+				}
+			});
+		}
 	}
 
 

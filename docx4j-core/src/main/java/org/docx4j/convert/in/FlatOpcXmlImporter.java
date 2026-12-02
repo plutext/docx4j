@@ -169,7 +169,7 @@ public class FlatOpcXmlImporter  {
 	/**
 	 * This HashMap is intended to prevent loops.
 	 */
-	protected HashMap<String, String> handled = new HashMap<String, String>();
+	protected HashMap<String, String> handled = new org.docx4j.openpackaging.io3.RelationshipWalk.NamesHandled(); // without regard to case
 	
 	private OpcPackage packageResult; 
 
@@ -310,38 +310,49 @@ public class FlatOpcXmlImporter  {
 	*/
 	private void addPartsFromRelationships( Base source, RelationshipsPart rp)
 		throws Docx4JException {
-		
-		OpcPackage pkg = source.getPackage();				
-		
-//		for (Iterator it = rp.iterator(); it.hasNext(); ) {
-//			Relationship r = (Relationship)it.next();
-//			log.info("For Relationship Id=" + r.getId() + " Source is " 
-//					+ r.getSource().getPartName() 
-//					+ ", Target is " + r.getTargetURI() );
-//			try {
-//				
-//				getPart(pkg, rp, r);
-//				
-//			} catch (Exception e) {
-//				throw new Docx4JException("Failed to add parts from relationships", e);
-//			}
-//		}
-		
-		for ( Relationship r : rp.getRelationships().getRelationship() ) {
-			
-			log.debug("For Relationship Id=" + r.getId() 
-					+ " Source is " + rp.getSourceP().getPartName() 
-					+ ", Target is " + r.getTarget() );
-			try {				
-				getPart(rp, r);
-			} catch (Exception e) {
-				throw new Docx4JException("Failed to add parts from relationships", e);
-			}
+
+		// One loop for the whole walk, whatever the depth (until 17.3.8 this and getPart called each other once per
+		// part down a chain of relationships, and a long chain ran out of thread stack).  getPart still calls this
+		// for the part's own relationships: called while a walk is under way, it hands them to that walk, which goes
+		// into them next, before the rest of the relationships it was in; so the parts are made in the order they
+		// always were.
+		if (walk != null) {
+			walk.push(rp);
+			return;
 		}
-		
-		
-		
+		walk = new org.docx4j.openpackaging.io3.RelationshipWalk();
+		try {
+			walk.push(rp);
+			while (!walk.isEmpty()) {
+				org.docx4j.openpackaging.io3.RelationshipWalk.Frame frame = walk.peek();
+				if (!frame.hasNext()) {
+					walk.pop();
+					continue;
+				}
+				Relationship r = frame.next();
+				RelationshipsPart from = frame.getRelationshipsPart();
+
+				log.debug("For Relationship Id=" + r.getId()
+						+ " Source is " + from.getSourceP().getPartName()
+						+ ", Target is " + r.getTarget() );
+				try {
+					getPart(from, r);
+				} catch (Exception e) {
+					// wrapped at each level, as when each level wrapped the failure of the one inside it
+					throw walk.failedAt(frame, e, new org.docx4j.openpackaging.io3.RelationshipWalk.Message() {
+						public String of(RelationshipsPart in) {
+							return "Failed to add parts from relationships";
+						}
+					});
+				}
+			}
+		} finally {
+			walk = null;
+		}
 	}
+
+	/** The walk under way: null when none is.  @since 17.3.8 */
+	private org.docx4j.openpackaging.io3.RelationshipWalk walk;
 
 	/**
 	 * Get a Part (except a relationships part), and all its related parts.  

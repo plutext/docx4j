@@ -337,7 +337,7 @@ public abstract class OpcPackage extends Base implements PackageIdentifier {
 	 * At least replace it with a method, so this implementation
 	 * detail is hidden!
 	 */
-	public HashMap<String, String> handled = new HashMap<String, String>();
+	public HashMap<String, String> handled = new org.docx4j.openpackaging.io3.RelationshipWalk.NamesHandled(); // without regard to case
 	
 	/**
 	 * Package parts collection.  This is a collection of _all_
@@ -1368,7 +1368,7 @@ public abstract class OpcPackage extends Base implements PackageIdentifier {
 	@Override
 	public void reset() {
 		super.reset();
-		handled = new HashMap<String, String>();
+		handled = new org.docx4j.openpackaging.io3.RelationshipWalk.NamesHandled();
 		parts = new Parts();
 		externalResources = new HashMap<ExternalTarget, Part>();
 		customXmlDataStorageParts= new HashMap<String, CustomXmlPart>();

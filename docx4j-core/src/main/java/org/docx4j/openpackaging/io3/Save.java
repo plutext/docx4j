@@ -176,7 +176,7 @@ public class Save {
 	 */
 	public boolean save(OutputStream realOS) throws Docx4JException  {		
 		if (!copy) p.refuseSaveThatLoses();
-		handled = new HashMap<String, String>();
+		handled = new RelationshipWalk.NamesHandled(); // part names: without regard to case
 		 try {
 			 
 				p.getTargetPartStore().setOutputStream(realOS);
@@ -376,98 +376,126 @@ public class Save {
 	 * The names of the parts the relationships reach, as addPartsFromRelationships walks them (internal targets,
 	 * not hyperlinks), with each relationships part's own, lower-cased.
 	 */
-	private static void reachable(RelationshipsPart rp, java.util.Set<String> names) {
-		if (rp == null || rp.getRelationships() == null) return;
-		if (rp.getPartName() != null) names.add(rp.getPartName().getURI().toString().toLowerCase(java.util.Locale.ROOT));
-		for (Relationship r : rp.getRelationships().getRelationship()) {
-			if (Namespaces.HYPERLINK.equals(r.getType())) continue;
-			if (r.getTargetMode() != null && r.getTargetMode().equals("External")) continue;
-			Part part = rp.getPart(r);
-			if (part == null) continue;
-			if (names.add(part.getPartName().getURI().toString().toLowerCase(java.util.Locale.ROOT))) reachable(part.getRelationshipsPart(), names);
+	private static void reachable(RelationshipsPart root, java.util.Set<String> names) {
+		// a list of relationships parts still to read, in place of a call per part: the set is the same in any order
+		java.util.ArrayDeque<RelationshipsPart> todo = new java.util.ArrayDeque<RelationshipsPart>();
+		if (root != null) todo.push(root);
+		while (!todo.isEmpty()) {
+			RelationshipsPart rp = todo.pop();
+			if (rp.getRelationships() == null) continue;
+			if (rp.getPartName() != null) names.add(rp.getPartName().getURI().toString().toLowerCase(java.util.Locale.ROOT));
+			for (Relationship r : rp.getRelationships().getRelationship()) {
+				if (Namespaces.HYPERLINK.equals(r.getType())) continue;
+				if (r.getTargetMode() != null && r.getTargetMode().equals("External")) continue;
+				Part part = rp.getPart(r);
+				if (part == null) continue;
+				if (names.add(part.getPartName().getURI().toString().toLowerCase(java.util.Locale.ROOT))
+						&& part.getRelationshipsPart() != null) {
+					todo.push(part.getRelationshipsPart());
+				}
+			}
 		}
 	}
 
+	/** The walk under way: null when none is.  @since 17.3.8 */
+	private RelationshipWalk walk;
+
+	/**
+	 * Saves each part these relationships reach, and all that its own relationships reach, depth first.
+	 *
+	 * <p>One loop for the whole walk, whatever the depth (until 17.3.8 this and {@link #savePart} called each other
+	 * once per part down a chain of relationships, and a long chain ran out of thread stack).  {@link #savePart}
+	 * still calls this for the part's own relationships: called while a walk is under way, it hands them to that
+	 * walk, which goes into them next, before the rest of the relationships it was in, and returns; so the parts
+	 * are saved in the order they always were.</p>
+	 */
 	public void addPartsFromRelationships(RelationshipsPart rp )
 	 throws Docx4JException {
-		
-//		for (Iterator it = rp.iterator(); it.hasNext(); ) {
-//			Relationship r = (Relationship)it.next();
-//			log.info("For Relationship Id=" + r.getId() + " Source is " + r.getSource().getPartName() + ", Target is " + r.getTargetURI() );
-		for ( Relationship r : rp.getRelationships().getRelationship() ) {
-			
-			log.debug("For Relationship Id=" + r.getId() 
-					+ " Source is " + rp.getSourceP().getPartName() 
-					+ ", Target is " + r.getTarget() );
-			
-			if (r.getType().equals(Namespaces.HYPERLINK)) {				
-				continue;  // whether internal or external								
-			}
-			
-			if (r.getTargetMode() != null
-					&& r.getTargetMode().equals("External") ) {
-				
-				// ie its EXTERNAL
-				// As at 1 May 2008, we don't have a Part for these;
-				// there is just the relationship.
 
-				log.debug("Encountered external resource " + r.getTarget() 
-						   + " of type " + r.getType() );
-				
-				// So
-				continue;				
-			}
-			
-			try {
-				//String resolvedPartUri = URIHelper.resolvePartUri(r.getSourceURI(), r.getTargetURI() ).toString();
-
-				String resolvedPartUri = URIHelper.resolvePartUri(rp.getSourceURI(), new URI(r.getTarget() ) ).toString();		
-				
-				// Now drop leading "/'
-				resolvedPartUri = resolvedPartUri.substring(1);				
-				
-				// Now normalise it .. ie abc/def/../ghi
-				// becomes abc/ghi
-				// Maybe this isn't necessary with a zip file,
-				// - ZipFile class may be smart enough to do it.
-				// But it is certainly necessary in the JCR case.
-//				target = (new java.net.URI(target)).normalize().toString();
-//				log.info("Normalised, it is " + target );				
-				
-//				Document contents = getDocumentFromZippedPart( zf,  target);
-				
-				if (!false) {
-					log.debug("Getting part /" + resolvedPartUri );
-					
-					//Part part = p.getParts().get(new PartName("/" + resolvedPartUri));
-					Part part = rp.getPart(r);
-						// 2012 09 26: If the part is actually attached to
-						// a different package, using this you can still get it.
-						// Use this 'feature' at your own risk!
-					
-					if (part==null) {
-						log.error("Part " + resolvedPartUri + " not found!");
-						throw new RuntimeException("Part " + resolvedPartUri + " not found!");
-					} else {
-						log.debug(part.getClass().getName() );
-					}
-
-					if (part.getPackage()==null) {
-						log.warn("Part " + resolvedPartUri + " is not attached to any package");						
-					} else if (!part.getPackage().equals(p)) {
-						log.warn("Part " + resolvedPartUri + " is attached to some other package");
-					}
-					
-					savePart(part);
-					
-				}
-					
-			} catch (Exception e) {
-				throw new Docx4JException("Failed to add parts from relationships of " + rp.getSourceP().getPartName(), e);				
-			}
+		if (walk != null) {
+			walk.push(rp); // the walk under way takes it from here
+			return;
 		}
-		
-		
+		walk = new RelationshipWalk();
+		try {
+			walk.push(rp);
+			while (!walk.isEmpty()) {
+				RelationshipWalk.Frame frame = walk.peek();
+				if (!frame.hasNext()) {
+					walk.pop();
+					continue;
+				}
+				saveTarget(frame, frame.next());
+			}
+		} finally {
+			walk = null;
+		}
+	}
+
+	/** One relationship of the walk: its target part saved (which hands the walk the part's own relationships) */
+	private void saveTarget(RelationshipWalk.Frame frame, Relationship r) throws Docx4JException {
+
+		RelationshipsPart rp = frame.getRelationshipsPart();
+
+		log.debug("For Relationship Id=" + r.getId()
+				+ " Source is " + rp.getSourceP().getPartName()
+				+ ", Target is " + r.getTarget() );
+
+		if (r.getType().equals(Namespaces.HYPERLINK)) {
+			return;  // whether internal or external
+		}
+
+		if (r.getTargetMode() != null
+				&& r.getTargetMode().equals("External") ) {
+
+			// ie its EXTERNAL
+			// As at 1 May 2008, we don't have a Part for these;
+			// there is just the relationship.
+
+			log.debug("Encountered external resource " + r.getTarget()
+					   + " of type " + r.getType() );
+
+			// So
+			return;
+		}
+
+		try {
+			String resolvedPartUri = URIHelper.resolvePartUri(rp.getSourceURI(), new URI(r.getTarget() ) ).toString();
+
+			// Now drop leading "/'
+			resolvedPartUri = resolvedPartUri.substring(1);
+
+			log.debug("Getting part /" + resolvedPartUri );
+
+			//Part part = p.getParts().get(new PartName("/" + resolvedPartUri));
+			Part part = rp.getPart(r);
+				// 2012 09 26: If the part is actually attached to
+				// a different package, using this you can still get it.
+				// Use this 'feature' at your own risk!
+
+			if (part==null) {
+				log.error("Part " + resolvedPartUri + " not found!");
+				throw new RuntimeException("Part " + resolvedPartUri + " not found!");
+			} else {
+				log.debug(part.getClass().getName() );
+			}
+
+			if (part.getPackage()==null) {
+				log.warn("Part " + resolvedPartUri + " is not attached to any package");
+			} else if (!part.getPackage().equals(p)) {
+				log.warn("Part " + resolvedPartUri + " is attached to some other package");
+			}
+
+			savePart(part);
+
+		} catch (Exception e) {
+			// named at each level, the package's own relationships outermost, as when each level wrapped the one inside it
+			throw walk.failedAt(frame, e, new RelationshipWalk.Message() {
+				public String of(RelationshipsPart in) {
+					return "Failed to add parts from relationships of " + in.getSourceP().getPartName();
+				}
+			});
+		}
 	}
 
 

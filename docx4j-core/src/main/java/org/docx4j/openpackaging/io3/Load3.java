@@ -502,32 +502,53 @@ public class Load3 extends Load {
 	(ii) add the new Part to the package
 	(iii) cross the PartName off unusedZipEntries
 	*/
-	private void addPartsFromRelationships( 
+	private void addPartsFromRelationships(
 			Base source, RelationshipsPart rp, ContentTypeManager ctm)
 		throws Docx4JException {
-		
-		OpcPackage pkg = source.getPackage();				
-		
-		for ( Relationship r : rp.getRelationships().getRelationship() ) {
-			
-			log.debug("\n For Relationship Id=" + r.getId() 
-					+ " Source is " + rp.getSourceP().getPartName() 
-					+ ", Target is " + r.getTarget()
-					+ ", type: " + r.getType() );
-					
-				// This is usually the first logged comment for
-				// a part, so start with a line break.
-			try {				
-				getPart(pkg, rp, r, ctm);
-			} catch (Docx4JException e) {
-				throw e;
-			} catch (Exception e) {
-				throw new Docx4JException("Failed to add parts from relationships", e);
-			}
+
+		// One loop for the whole walk, whatever the depth (until 17.3.8 this and getPart called each other once per
+		// part down a chain of relationships, and a long chain ran out of thread stack).  getPart still calls this
+		// for the part's own relationships: called while a walk is under way, it hands them to that walk, which goes
+		// into them next, before the rest of the relationships it was in; so the parts are loaded in the order they
+		// always were, the first relationship to reach a part the one which creates it.
+		if (walk != null) {
+			walk.push(rp);
+			return;
 		}
-		
-		
+		OpcPackage pkg = source.getPackage();
+		walk = new RelationshipWalk();
+		try {
+			walk.push(rp);
+			while (!walk.isEmpty()) {
+				RelationshipWalk.Frame frame = walk.peek();
+				if (!frame.hasNext()) {
+					walk.pop();
+					continue;
+				}
+				Relationship r = frame.next();
+				RelationshipsPart from = frame.getRelationshipsPart();
+
+				log.debug("\n For Relationship Id=" + r.getId()
+						+ " Source is " + from.getSourceP().getPartName()
+						+ ", Target is " + r.getTarget()
+						+ ", type: " + r.getType() );
+					// This is usually the first logged comment for
+					// a part, so start with a line break.
+				try {
+					getPart(pkg, from, r, ctm);
+				} catch (Docx4JException e) {
+					throw e;
+				} catch (Exception e) {
+					throw new Docx4JException("Failed to add parts from relationships", e);
+				}
+			}
+		} finally {
+			walk = null;
+		}
 	}
+
+	/** The walk under way: null when none is.  @since 17.3.8 */
+	private RelationshipWalk walk;
 
 	/**
 	 * Get a Part (except a relationships part), and all its related parts.  

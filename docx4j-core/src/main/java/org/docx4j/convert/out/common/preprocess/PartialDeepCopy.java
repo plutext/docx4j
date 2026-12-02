@@ -182,63 +182,82 @@ public class PartialDeepCopy {
 			Base sourcePart,
 			Base targetPart,
 			Set<String> relationshipTypes, PartFailure onPartFailure) throws Docx4JException {
-		
-		RelationshipsPart sourceRelationshipsPart = sourcePart.getRelationshipsPart(false);
-		Relationships sourceRelationships = (sourceRelationshipsPart != null ? 
-									   		 sourceRelationshipsPart.getRelationships() : 
-									   null);
-		List<Relationship> sourceRelationshipList = (sourceRelationships != null ? 
-									   				 sourceRelationships.getRelationship() : 
-													 null);
-		
-		RelationshipsPart targetRelationshipsPart = null;
-		Relationships targetRelationships = null;
-		
-		Relationship sourceRelationship = null;
-		Relationship targetRelationship = null;
-		
-		Part sourceChild = null;
-		Part targetChild = null;
-		
-		if ((sourceRelationshipList != null) && 
-			(!sourceRelationshipList.isEmpty())) {
-			
-			targetRelationshipsPart = targetPart.getRelationshipsPart(); //create if needed
-			targetRelationships = targetRelationshipsPart.getRelationships();
-			
-			for (int i=0; i<sourceRelationshipList.size(); i++) {
-				
-				sourceRelationship = sourceRelationshipList.get(i);
-				//the Relationship doesn't have any references to parts, therefore it can be reused
-				targetRelationships.getRelationship().add(sourceRelationship);
-				
-				if (sourceRelationship.getTargetMode()==null
-						// per ECMA 376 4ed Part 2, capitalisation should be thus: "External"
-						// but we can relax this..
-						|| !"external".equals(sourceRelationship.getTargetMode().toLowerCase())) {
-					sourceChild = sourceRelationshipsPart.getPart(sourceRelationship);
-					if (sourceChild == null) {
-						// an internal target that isn't in the package (its part missing, or not loaded): there is nothing to
-						// copy, and the relationship is kept as it is in the source; until 17.3.7 an NPE that lost the whole
-						// document (CR-089, class E)
-						log.warn("Relationship " + sourceRelationship.getId() + " of " + sourcePart.getPartName()
-								+ " names " + sourceRelationship.getTarget() + ", which isn't in the package; not copied");
-						continue;
-					}
-					// a part already copied has its relationships copied (or being copied, further up this walk): once is
-					// enough, and a cycle (a header whose relationships name itself) ends.  Until 17.3.8 each was walked
-					// again, a cycle to a StackOverflowError that lost the whole document (CR-089 round 4, class AB), and a
-					// part reached twice had its relationships copied twice
-					boolean copiedAlready = opcPackage.getParts().get(sourceChild.getPartName()) != null;
-					targetChild = deepCopyPart(opcPackage, targetPart, sourceChild, relationshipTypes, onPartFailure);
-					if (targetChild == null) {
-						continue; // left out, reported by the hook (CR-089 D4)
-					}
-					if (!copiedAlready && sourceChild != targetChild) {
-						deepCopyRelationships(opcPackage, sourceChild, targetChild, relationshipTypes, onPartFailure);
-					}
+
+		// The parts whose relationships are being copied, outermost first, each with the place reached in its
+		// relationships: one loop for the whole walk, whatever the depth, in the order it always took (each
+		// relationship in turn, and all that its target's own relationships reach before the next).  Until 17.3.8
+		// this called itself once per part down a chain of relationships, and a long chain ran out of thread stack.
+		java.util.ArrayDeque<Copying> path = new java.util.ArrayDeque<Copying>();
+		Copying root = Copying.of(sourcePart, targetPart);
+		if (root != null) path.push(root);
+
+		while (!path.isEmpty()) {
+
+			Copying at = path.peek();
+			if (at.next >= at.sourceRelationshipList.size()) {
+				path.pop();
+				continue;
+			}
+			Relationship sourceRelationship = at.sourceRelationshipList.get(at.next++);
+			//the Relationship doesn't have any references to parts, therefore it can be reused
+			at.targetRelationships.getRelationship().add(sourceRelationship);
+
+			if (sourceRelationship.getTargetMode()==null
+					// per ECMA 376 4ed Part 2, capitalisation should be thus: "External"
+					// but we can relax this..
+					|| !"external".equals(sourceRelationship.getTargetMode().toLowerCase())) {
+
+				Part sourceChild = at.sourceRelationshipsPart.getPart(sourceRelationship);
+				if (sourceChild == null) {
+					// an internal target that isn't in the package (its part missing, or not loaded): there is nothing to
+					// copy, and the relationship is kept as it is in the source; until 17.3.7 an NPE that lost the whole
+					// document (CR-089, class E)
+					log.warn("Relationship " + sourceRelationship.getId() + " of " + at.sourcePart.getPartName()
+							+ " names " + sourceRelationship.getTarget() + ", which isn't in the package; not copied");
+					continue;
+				}
+				// a part already copied has its relationships copied (or being copied, further up this walk): once is
+				// enough, and a cycle (a header whose relationships name itself) ends.  Until 17.3.8 each was walked
+				// again, a cycle to a StackOverflowError that lost the whole document (CR-089 round 4, class AB), and a
+				// part reached twice had its relationships copied twice
+				boolean copiedAlready = opcPackage.getParts().get(sourceChild.getPartName()) != null;
+				Part targetChild = deepCopyPart(opcPackage, at.targetPart, sourceChild, relationshipTypes, onPartFailure);
+				if (targetChild == null) {
+					continue; // left out, reported by the hook (CR-089 D4)
+				}
+				if (!copiedAlready && sourceChild != targetChild) {
+					Copying child = Copying.of(sourceChild, targetChild);
+					if (child != null) path.push(child); // its relationships next, before the rest of these
 				}
 			}
+		}
+	}
+
+	/** A part whose relationships are being copied to its copy, and the place reached in them.  @since 17.3.8 */
+	private static final class Copying {
+
+		Base sourcePart;
+		Base targetPart;
+		RelationshipsPart sourceRelationshipsPart;
+		List<Relationship> sourceRelationshipList;
+		Relationships targetRelationships;
+		int next = 0;
+
+		/** Null where the source part has no relationships: nothing to copy, and none made on its copy */
+		static Copying of(Base sourcePart, Base targetPart) {
+			RelationshipsPart sourceRelationshipsPart = sourcePart.getRelationshipsPart(false);
+			Relationships sourceRelationships = (sourceRelationshipsPart != null ?
+					sourceRelationshipsPart.getRelationships() : null);
+			List<Relationship> sourceRelationshipList = (sourceRelationships != null ?
+					sourceRelationships.getRelationship() : null);
+			if (sourceRelationshipList == null || sourceRelationshipList.isEmpty()) return null;
+			Copying c = new Copying();
+			c.sourcePart = sourcePart;
+			c.targetPart = targetPart;
+			c.sourceRelationshipsPart = sourceRelationshipsPart;
+			c.sourceRelationshipList = sourceRelationshipList;
+			c.targetRelationships = targetPart.getRelationshipsPart().getRelationships(); //create if needed
+			return c;
 		}
 	}
 
