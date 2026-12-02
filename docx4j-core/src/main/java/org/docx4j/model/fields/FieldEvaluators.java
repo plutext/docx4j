@@ -247,12 +247,30 @@ public final class FieldEvaluators {
 	 * A complex field's instruction with each nested field replaced by its result (D4: inside-out), or null where a
 	 * nested field has no evaluator or no result (the outer then keeps its cached result). A nested field's own
 	 * stored result is not rewritten (the canonical form gives it no result slot); Word rewrites it on its own update.
-	 * The context's section and cells are set from the field's position where a part is given.
+	 * The context's section and cells are set from the field's position where a part is given. Fields nested more
+	 * than {@link #MAX_NESTED_FIELDS} deep are not evaluated: the outer fields keep their cached results.
 	 *
 	 * @since 17.3.5 (CR-067 phase 2)
 	 */
 	public static String instructionOf(FieldRef fr, FieldContext context, org.docx4j.openpackaging.parts.Part part) throws Docx4JException {
+		return instructionOf(fr, context, part, 0);
+	}
+
+	/**
+	 * The deepest nesting of fields an instruction is evaluated through (the outermost field at 0): a field nested
+	 * deeper is not evaluated, and the fields around it keep their cached results.
+	 *
+	 * @since 17.3.8
+	 */
+	public static final int MAX_NESTED_FIELDS = 64;
+
+	private static String instructionOf(FieldRef fr, FieldContext context, org.docx4j.openpackaging.parts.Part part,
+			int depth) throws Docx4JException {
 		if (fr.getInstructions().isEmpty()) return null;
+		if (depth > MAX_NESTED_FIELDS) {
+			log.warn("Fields nested more than " + MAX_NESTED_FIELDS + " deep: not evaluated; the fields around them keep their results");
+			return null;
+		}
 		StringBuilder sb = new StringBuilder();
 		for (Object o : fr.getInstructions()) {
 			Object u = org.docx4j.XmlUtils.unwrap(o);
@@ -260,7 +278,7 @@ public final class FieldEvaluators {
 				sb.append(((org.docx4j.wml.Text) u).getValue());
 			} else if (u instanceof FieldRef) {
 				FieldRef nested = (FieldRef) u;
-				String instr = instructionOf(nested, context, part);
+				String instr = instructionOf(nested, context, part, depth + 1);
 				if (instr == null) return null;
 				FieldInstruction instruction = FieldInstruction.parse(instr);
 				if (instruction.getName() == null || !has(instruction.getName())) return null;
