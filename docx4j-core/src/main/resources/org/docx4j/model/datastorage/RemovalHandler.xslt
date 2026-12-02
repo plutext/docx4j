@@ -298,7 +298,11 @@
 
        The row as converted holds a cell exactly when the row as it stands does: a w:tc is always written as a
        w:tc, and a control which goes with its content leaves a w:tc where it held one.  So the row is asked, and
-       then written once as it is converted (it was converted into a variable, counted, and copied out). -->
+       then written once as it is converted (it was converted into a variable, counted, and copied out).
+
+       The row's attributes are written with it (its rsids, w14:paraId and w14:textId), as a paragraph's are.
+       Until 17.3.8 they were lost: an attribute put into the variable belonged to no element there.  A w:tc
+       is written the same way. -->
 	<xsl:template match="w:tr">
 
 		<xsl:choose>
