@@ -174,7 +174,16 @@ public class Save {
 	 * @return
 	 * @throws Docx4JException
 	 */
-	public boolean save(OutputStream realOS) throws Docx4JException  {		
+	public boolean save(OutputStream realOS) throws Docx4JException  {
+		try {
+			return saveGuarded(realOS);
+		} catch (StackOverflowError e) {
+			// content nested deeper than the thread's stack: named, not an Error.  @since 17.3.8
+			throw org.docx4j.openpackaging.exceptions.LimitExceededException.stackOverflow("saving the package", e);
+		}
+	}
+
+	private boolean saveGuarded(OutputStream realOS) throws Docx4JException  {
 		if (!copy) p.refuseSaveThatLoses();
 		handled = new RelationshipWalk.NamesHandled(); // part names: without regard to case
 		 try {

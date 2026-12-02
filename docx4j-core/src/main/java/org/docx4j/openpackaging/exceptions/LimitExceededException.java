@@ -28,7 +28,7 @@ package org.docx4j.openpackaging.exceptions;
  * if (depth &gt; MAX_DEPTH) throw new LimitExceededException("the chain of conditions from " + id, MAX_DEPTH);
  * </pre>
  *
- * <p>Where a walk has no bound of its own and ran out of thread stack instead, the entry points (a load, a
+ * <p>Where a walk has no bound of its own and ran out of thread stack instead, the entry points (a load, a save, a
  * conversion and its preprocessing, a field update, a bind) throw it in place of the {@code StackOverflowError}
  * ({@link #stackOverflow(String, StackOverflowError)}), which is its cause: {@link #isStackOverflow()}.  A part whose
  * unmarshal ran out of stack is unreadable from then on: its {@code getContents()} throws a

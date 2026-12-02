@@ -337,9 +337,13 @@ public class OutOfStackTest {
 
 	// ------------------------------------------------------------------ a load, and a part's lazy unmarshal
 
-	/** A zip part store which, for the entry it is armed for, can't be read for want of stack */
+	/**
+	 * A zip part store which, for the entry it is armed for, can't be read for want of stack; and, as the target of
+	 * a save (a loaded package's save writes through its source store), can't write the part it is armed to save.
+	 */
 	static final class ArmedStore extends ZipPartStore {
 		volatile String armedFor;
+		volatile String armedForSave;
 
 		ArmedStore(InputStream is) throws Docx4JException {
 			super(is);
@@ -349,6 +353,12 @@ public class OutOfStackTest {
 		public InputStream loadPart(String partName) throws Docx4JException {
 			if (partName.equals(armedFor)) sink(0);
 			return super.loadPart(partName);
+		}
+
+		@Override
+		public void saveJaxbXmlPart(org.docx4j.openpackaging.parts.JaxbXmlPart part) throws Docx4JException {
+			if (part.getPartName().getName().equals(armedForSave)) sink(0);
+			super.saveJaxbXmlPart(part);
 		}
 	}
 
@@ -405,5 +415,79 @@ public class OutOfStackTest {
 		ByteArrayOutputStream saved = new ByteArrayOutputStream();
 		pkg.save(saved);
 		assertArrayEquals(entry(docx, "word/document.xml"), entry(saved.toByteArray(), "word/document.xml"));
+	}
+
+	// ------------------------------------------------------------------ a save
+
+	/**
+	 * The stack runs out while a part is written: the save throws the LimitExceededException naming it, from the
+	 * package's save and from io3.Save's alike; and the next save, armed no longer, writes the package.
+	 */
+	@Test
+	public void aSaveOutOfStackIsNamed() throws Exception {
+		final ArmedStore store = new ArmedStore(new ByteArrayInputStream(docx()));
+		final WordprocessingMLPackage pkg = (WordprocessingMLPackage) new Load3(store).get();
+		pkg.getMainDocumentPart().getContents();
+		store.armedForSave = "/word/document.xml";
+
+		Outcome<?> outcome = BoundedRun.run("OpcPackage.save", () -> {
+			pkg.save(new ByteArrayOutputStream());
+			return null;
+		}, BoundedRun.DEFAULT_TIMEOUT_MS);
+		assertSame(outcome.describe(), LimitExceededException.class, outcome.thrown().getClass());
+		assertNamed(outcome, "saving the package");
+
+		Outcome<?> direct = BoundedRun.run("io3.Save.save", () -> {
+			new org.docx4j.openpackaging.io3.Save(pkg).save(new ByteArrayOutputStream());
+			return null;
+		}, BoundedRun.DEFAULT_TIMEOUT_MS);
+		assertSame(direct.describe(), LimitExceededException.class, direct.thrown().getClass());
+		assertNamed(direct, "saving the package");
+
+		store.armedForSave = null;
+		ByteArrayOutputStream saved = new ByteArrayOutputStream();
+		pkg.save(saved);
+		assertNotNull(entry(saved.toByteArray(), "word/document.xml"));
+	}
+
+	/**
+	 * Content built in code, nested deeper than the marshaller's recursion fits in the thread's stack (content
+	 * controls 20,000 deep; a load refuses past 512, so only a program builds this): a zip save and a Flat OPC save
+	 * each complete or throw the LimitExceededException naming the save, never the StackOverflowError itself.
+	 */
+	@Test
+	public void aSaveOfContentNestedTooDeeplyIsNamed() throws Exception {
+		WordprocessingMLPackage warm = WordprocessingMLPackage.createPackage(); // the marshaller's classes initialised
+		warm.getMainDocumentPart().addParagraphOfText("x");                    // on this stack, not at the overflow
+		warm.save(new ByteArrayOutputStream());
+		Docx4J.save(warm, new ByteArrayOutputStream(), Docx4J.FLAG_SAVE_FLAT_XML);
+
+		final WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		org.docx4j.wml.SdtBlock outer = new org.docx4j.wml.SdtBlock(), cur = outer;
+		for (int i = 1; i < 20_000; i++) {
+			org.docx4j.wml.SdtContentBlock content = new org.docx4j.wml.SdtContentBlock();
+			org.docx4j.wml.SdtBlock next = new org.docx4j.wml.SdtBlock();
+			content.getContent().add(next);
+			cur.setSdtContent(content);
+			cur = next;
+		}
+		org.docx4j.wml.SdtContentBlock last = new org.docx4j.wml.SdtContentBlock();
+		last.getContent().add(pkg.getMainDocumentPart().createParagraphOfText("DEEP"));
+		cur.setSdtContent(last);
+		pkg.getMainDocumentPart().getContent().add(outer);
+
+		for (final int flags : new int[] { Docx4J.FLAG_SAVE_ZIP_FILE, Docx4J.FLAG_SAVE_FLAT_XML }) {
+			Outcome<?> outcome = BoundedRun.run("Docx4J.save, flags " + flags, () -> {
+				Docx4J.save(pkg, new ByteArrayOutputStream(), flags);
+				return null;
+			}, BoundedRun.DEFAULT_TIMEOUT_MS);
+			assertFalse(outcome.describe(), outcome.timedOut());
+			if (outcome.thrown() == null) continue; // a marshaller which doesn't recurse per level: nothing to name
+			assertSame(outcome.describe(), LimitExceededException.class, outcome.thrown().getClass());
+			LimitExceededException named = (LimitExceededException) outcome.thrown();
+			assertTrue(named.getMessage(), named.isStackOverflow());
+			assertEquals("saving the package", named.getWalk());
+			assertTrue(named.getMessage(), named.getCause() instanceof StackOverflowError);
+		}
 	}
 }

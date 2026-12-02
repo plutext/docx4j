@@ -1075,7 +1075,16 @@ public abstract class OpcPackage extends Base implements PackageIdentifier {
 	 *  @since 3.3.0
 	 */	
 	public void save(OutputStream outStream, int flags, String password) throws Docx4JException {
-		
+		try {
+			saveGuarded(outStream, flags, password);
+		} catch (StackOverflowError e) {
+			// content nested deeper than the thread's stack: named, not an Error.  @since 17.3.8
+			throw org.docx4j.openpackaging.exceptions.LimitExceededException.stackOverflow("saving the package", e);
+		}
+	}
+
+	private void saveGuarded(OutputStream outStream, int flags, String password) throws Docx4JException {
+
 		StartEvent startEvent = new StartEvent( this,  WellKnownProcessSteps.PKG_SAVE );
 		startEvent.publish();
 		
