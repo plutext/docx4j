@@ -506,6 +506,21 @@ public final class IndexGenerator {
 	}
 
 	/**
+	 * True if the main document part's body has an INDEX field that {@link #update()} would regenerate (a paragraph
+	 * of the body itself holding the field's begin), so that a caller can skip laying the document out for page
+	 * numbers where there is none.
+	 *
+	 * @since 17.3.8
+	 */
+	public static boolean hasIndexField(WordprocessingMLPackage pkg) {
+		for (Object o : pkg.getMainDocumentPart().getContent()) {
+			Object u = XmlUtils.unwrap(o);
+			if (u instanceof P && indexField((P) u) != null) return true;
+		}
+		return false;
+	}
+
+	/**
 	 * Regenerates every INDEX field in the main document part's body (a field in a table or a content control is
 	 * left as it is).
 	 *

@@ -162,10 +162,12 @@ public class FieldUpdater {
 	/**
 	 * INDEX (CR-067 phase 3): a block-level field, regenerated from the XE marks by {@link IndexGenerator} with the
 	 * page numbers of docx4j-export-fo's layout, or of the pager set with {@link #indexPager(IndexGenerator.Pager)};
-	 * with neither, kept as it is (D5).
+	 * with neither, kept as it is (D5). A document with no INDEX field for {@link IndexGenerator#update()} to
+	 * regenerate is not laid out at all.
 	 */
 	void updateIndexes() throws Docx4JException {
 		if (!updates("INDEX")) return;
+		if (!IndexGenerator.hasIndexField(wordMLPackage)) return;
 		IndexGenerator.Pager pager = indexPager;
 		if (pager == null) {
 			try {
