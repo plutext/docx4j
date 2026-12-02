@@ -849,85 +849,140 @@ public final class RelationshipsPart extends JaxbXmlPart<Relationships> {
 	}
 	
 	
-	 /** Remove all parts from this relationships
-	 *   part */ 
+	/**
+	 * Removes every relationship here to a part of the package, and those parts with them, as
+	 * {@link #removePart(PartName)} removes one.
+	 *
+	 * @return the names of the parts removed from the package
+	 */
 	public List<PartName> removeParts() {
 
-		List<PartName> removedParts = new ArrayList<PartName>();
-		
-		// Make a list in order to avoid concurrent modification exception
-		java.util.ArrayList<Relationship> relationshipsToGo = new java.util.ArrayList<Relationship>();
-		for (Relationship r : jaxbElement.getRelationship() ) {
-			relationshipsToGo.add(r);
+		List<Part> targets = new ArrayList<Part>();
+		// a copy, in order to avoid concurrent modification exception
+		for (Relationship r : new ArrayList<Relationship>(jaxbElement.getRelationship())) {
+			if (r.getTargetMode() != null && r.getTargetMode().equals("External")) continue;
+			Part target = getPart(r);
+			if (target == null || getPackage().getParts().get(target.getPartName()) != target) continue;
+			log.info("Removing part: " + target.getPartName().getName());
+			removeRelationship(r);
+			targets.add(target);
 		}
-
-		for (Relationship r : relationshipsToGo ) {
-			
-			try {
-				String resolvedPartUri = URIHelper.resolvePartUri(
-						getSourceURI(), new URI(r.getTarget())).toString();
-
-				log.info("Removing part: " + resolvedPartUri);
-
-				removedParts.addAll(
-						removePart(new PartName(resolvedPartUri)) );
-				
-			} catch (URISyntaxException e) {
-				log.error("Cannot convert " + r.getTarget()
-						+ " in a valid relationship URI-> ignored", e);
-			} catch (InvalidFormatException e) {
-				// TODO Auto-generated catch block
-				e.printStackTrace();
-			}
-		}
-	
-		return removedParts;
+		return sweep(targets);
 	}
-	
+
 	/**
-	 * Remove a part from this package, including its relationships
-	 * part and all target parts. Do so recursively. 
-	 * 
-	 * If this part is relationship part, then
-	 * delete all relationships in the source part.
-	 * 
+	 * Removes the relationship here to the part, and the part from the package, with the parts it relates to,
+	 * and so on; but a part the package still reaches from its root through another relationship stays, and so does
+	 * what it relates to (until 17.3.8, every target was removed, a part another one still used included, so that
+	 * the next save failed).  The walks are loops, not recursions: a chain of any length, or a cycle, is handled.
+	 *
 	 * @param partName
 	 *            The part name of the part to remove.
+	 * @return the names of the parts removed from the package, each after those it relates to; empty if the
+	 *            package has no such part
+	 * @throws IllegalArgumentException if the part is not a target here
 	 */
 	public List<PartName> removePart(PartName partName) {
-		
-		log.info("trying to removePart " + partName.getName() );
-		
-		List<PartName> removedParts = new ArrayList<PartName>();
-		
+
 		if (partName == null)
 			throw new IllegalArgumentException("partName was null");
-		
+
+		log.info("trying to removePart " + partName.getName() );
+
 		Part part = getPackage().getParts().get(partName);
-		
-		if (part!=null) {
+		if (part == null) {
+			return new ArrayList<PartName>();
+		}
+		removeRelationship(partName);
+		List<Part> targets = new ArrayList<Part>();
+		targets.add(part);
+		return sweep(targets);
+	}
 
-			removeRelationship(partName);
-			
-			// Remove parts it references
-			if (part.getRelationshipsPart()!=null) {
-				removedParts.addAll(
-						part.getRelationshipsPart().removeParts() ); // the recursive bit
-				
-				// part.setRelationships(null);  // Unnecessary
-			}			
+	/**
+	 * Removes from the package each of the parts, and each part reached from them through relationships, that the
+	 * package no longer reaches from its root; a removed part's relationships to parts of the package are removed
+	 * too, as they always were.
+	 *
+	 * @return the names removed, each part after those it relates to
+	 */
+	private List<PartName> sweep(List<Part> starts) {
 
-			// Remove from Content Type Manager
-				// TODO			
-			
-			// Delete the specified part from the package.
-			getPackage().getParts().remove(partName);
-			removedParts.add(partName);
+		List<PartName> removedParts = new ArrayList<PartName>();
+		if (starts.isEmpty()) return removedParts;
+
+		java.util.Set<Part> reachable = reachedFrom(getPackage().getRelationshipsPart());
+
+		// the parts reached from the starts, in post-order (a part after those it relates to)
+		java.util.Set<Part> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Part, Boolean>());
+		List<Part> postOrder = new ArrayList<Part>();
+		java.util.Deque<Part> parts = new java.util.ArrayDeque<Part>();
+		java.util.Deque<java.util.Iterator<Relationship>> rels = new java.util.ArrayDeque<java.util.Iterator<Relationship>>();
+		for (Part start : starts) {
+			if (reachable.contains(start) || !seen.add(start)) continue;
+			parts.push(start);
+			rels.push(relationshipsOf(start));
+			while (!parts.isEmpty()) {
+				java.util.Iterator<Relationship> it = rels.peek();
+				if (it.hasNext()) {
+					Part next = parts.peek().getRelationshipsPart().getPart(it.next());
+					if (next != null && getPackage().getParts().get(next.getPartName()) == next
+							&& !reachable.contains(next) && seen.add(next)) {
+						parts.push(next);
+						rels.push(relationshipsOf(next));
+					}
+				} else {
+					rels.pop();
+					postOrder.add(parts.pop());
+				}
+			}
 		}
 
+		for (Part p : postOrder) {
+			RelationshipsPart rp = p.getRelationshipsPart();
+			if (rp != null && rp.getJaxbElement() != null) {
+				for (Relationship r : new ArrayList<Relationship>(rp.getJaxbElement().getRelationship())) {
+					if (r.getTargetMode() != null && r.getTargetMode().equals("External")) continue;
+					Part target = rp.getPart(r);
+					if (target != null && getPackage().getParts().get(target.getPartName()) == target) {
+						rp.removeRelationship(r);
+					}
+				}
+			}
+			// Remove from Content Type Manager
+				// TODO
+			getPackage().getParts().remove(p.getPartName());
+			removedParts.add(p.getPartName());
+		}
 		return removedParts;
-		
-//		this.isDirty = true;
+	}
+
+	/** The part's relationships (none if it has no relationships part), a copy to iterate */
+	private static java.util.Iterator<Relationship> relationshipsOf(Part p) {
+		RelationshipsPart rp = p.getRelationshipsPart();
+		if (rp == null || rp.getJaxbElement() == null) return java.util.Collections.<Relationship>emptyIterator();
+		return new ArrayList<Relationship>(rp.getJaxbElement().getRelationship()).iterator();
+	}
+
+	/** The parts of the package reached from rp through relationships (internal, to parts it holds) */
+	private java.util.Set<Part> reachedFrom(RelationshipsPart root) {
+		java.util.Set<Part> reached = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Part, Boolean>());
+		if (root == null) return reached;
+		java.util.Deque<RelationshipsPart> todo = new java.util.ArrayDeque<RelationshipsPart>();
+		todo.push(root);
+		while (!todo.isEmpty()) {
+			RelationshipsPart rp = todo.pop();
+			if (rp.getJaxbElement() == null) continue;
+			for (Relationship r : rp.getJaxbElement().getRelationship()) {
+				if (r.getTargetMode() != null && r.getTargetMode().equals("External")) continue;
+				Part target = rp.getPart(r);
+				if (target == null || getPackage().getParts().get(target.getPartName()) != target) continue;
+				if (reached.add(target) && target.getRelationshipsPart() != null) {
+					todo.push(target.getRelationshipsPart());
+				}
+			}
+		}
+		return reached;
 	}
 
 	/**
