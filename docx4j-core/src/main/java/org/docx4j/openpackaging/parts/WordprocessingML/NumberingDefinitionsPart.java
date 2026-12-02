@@ -240,17 +240,10 @@ public final class NumberingDefinitionsPart extends JaxbXmlPartXPathAware<Number
 //        AbstractListNumberingDefinition absNumDef 
 //        	= abstractListDefinitions.get(abstractNum.getAbstractNumId().toString());
         
+        // the definition takes the linked levels; its numbers still count under its own id, as Word counts
+        // them (a separate list).  The w:abstractNum itself is left as it is: until 17.3.8 the linked w:lvl
+        // were copied into it, so that reading the numbering changed what a save wrote
         absNumDef.updateDefinitionFromLinkedStyle(linkedNum);
-        
-        // Also update the underlying abstract list
-        if (abstractNum.getLvl().size()>0) {
-        	log.warn("Cowardly refusing to overwrite existing List<Lvl>" );
-        } else {
-        	abstractNum.getLvl().clear();
-        	abstractNum.getLvl().addAll(linkedNum.getLvl());
-        		// This list is treated as a separate list by Word (ie its numbers are incremented
-        		// independently), and this code honours that.
-        }
         
         
         log.info("Updated abstract list def " + abstractNum.getAbstractNumId().toString() + " based on w:numStyleLink " + numStyleId );

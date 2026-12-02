@@ -88,6 +88,35 @@ public class NumberingReferenceTest {
 		assertTrue(html, html.contains("DANGLING") && html.contains("AFTER"));
 	}
 
+	/**
+	 * A list whose w:abstractNum is a w:numStyleLink to a numbering style: numbered from the linked levels, and the
+	 * w:abstractNum left as it is, by the reading and by a save after it.
+	 */
+	@Test
+	public void readingALinkedListLeavesItsAbstractNumAsItIs() throws Exception {
+		String style = "<w:style w:type=\"numbering\" w:styleId=\"LS\"><w:name w:val=\"LS\"/>"
+				+ "<w:pPr><w:numPr><w:numId w:val=\"2\"/></w:numPr></w:pPr></w:style>";
+		String numbering = "<w:abstractNum w:abstractNumId=\"1\"><w:multiLevelType w:val=\"multilevel\"/>"
+				+ "<w:numStyleLink w:val=\"LS\"/></w:abstractNum>"
+				+ "<w:abstractNum w:abstractNumId=\"2\"><w:multiLevelType w:val=\"multilevel\"/>"
+				+ "<w:styleLink w:val=\"LS\"/>" + lvl0() + "</w:abstractNum>"
+				+ "<w:num w:numId=\"1\"><w:abstractNumId w:val=\"1\"/></w:num>"
+				+ "<w:num w:numId=\"2\"><w:abstractNumId w:val=\"2\"/></w:num>";
+		WordprocessingMLPackage pkg = pkg(style, numbering, para("LINKED", 1));
+		String html = html(pkg);
+		assertTrue(html, html.contains("LINKED") && html.contains("1."));
+
+		NumberingDefinitionsPart ndp = pkg.getMainDocumentPart().getNumberingDefinitionsPart();
+		ndp.getInstanceListDefinitions();
+		org.junit.Assert.assertEquals(0, ndp.getJaxbElement().getAbstractNum().get(0).getLvl().size());
+
+		ByteArrayOutputStream saved = new ByteArrayOutputStream();
+		pkg.save(saved);
+		WordprocessingMLPackage again = WordprocessingMLPackage.load(new java.io.ByteArrayInputStream(saved.toByteArray()));
+		org.junit.Assert.assertEquals(0, again.getMainDocumentPart().getNumberingDefinitionsPart().getJaxbElement()
+				.getAbstractNum().get(0).getLvl().size());
+	}
+
 	/** w:startOverride for a level the w:abstractNum doesn't define: ignored; the other lists as they are. */
 	@Test
 	public void aStartOverrideForALevelTheListLacks() throws Exception {
