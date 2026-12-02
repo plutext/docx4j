@@ -16,6 +16,8 @@ Contributors to this release
 
 Jason Harrop
 
+Nicolas Velin (NSV) (#705)
+
 Claude Opus 5.5
 
 Claude Fable 5.2
@@ -106,6 +108,10 @@ Changes in Version 17.3.8
 - WordArt text with a compound or inside outline (`w14:textOutline w14:cmpd="dbl"`, ..) is drawn in time and memory in proportion to its glyphs; a document's made a path of 120 MB, out of heap. An outline whose path would pass a million segments is left out and reported (`render.wordart.outline`). CR-089.
 - A font family's bold or italic face is declared to FOP under that face's own sub-font name. A family in a TrueType collection (.ttc) missing one of the two faces was declared with the literal `sub-font="italic"` or `sub-font="bold"`, which FOP refuses ("Name does not exist in the TrueType collection") - on macOS, 252 of one machine's 1,974 entries; a family with both faces had them declared under the regular face's sub-font, so a collection's bold and italic text was drawn with the regular face. Single-face .ttf families were unaffected (FOP ignores sub-font there). CR-093.
 - On macOS, a family MicrosoftFonts.xml knows whose bold, italic or bold-italic entry names no `mac` filename now resolves that face by the entry's ordinary filename - the filename a font from docx4j's own font jars (or a Linux package) keeps on every OS - and failing that by the family's sibling face; a Mac answered "no such face" outright. Carlito's entry names carlito-bold.ttf and no mac file, so every family substituted by the crosextra, croscore or Liberation jars lost its real bold and italic faces there: FOP re-stroked the regular glyphs instead (narrower than the real face, and the PDF named only the regular font), and a chart's bold data labels in substituted Calibri were drawn in Carlito's regular face. CR-094.
+- A floating picture with no wrap in a table cell aligned to its middle or foot (`w:vAlign`), the cell's paragraphs otherwise empty, counts in the content Word aligns, down to the picture's foot; docx4j aligned the empty line, so the picture stood low, out of its row. #705.
+- A DrawingML text box too low for its text clips it at the shape's bounds (`a:noAutofit`) or grows to hold it (`a:spAutoFit`; docx4j counts the lines), as Word draws it; the text was painted below the box, over what followed. #705.
+- **Behaviour change:** a picture, shape or text box positioned from its paragraph (`wp:positionV relativeFrom="paragraph"`) is measured from the paragraph's top, above its space before (the part the previous paragraph's space after doesn't cover), as Word measures it; it was measured from the first line, so it stood lower by that space. #705.
+- A section after the first that starts a new page keeps its first paragraph's HTML auto spacing before (`w:beforeAutospacing`, 14pt), less the previous section's last space after, as Word sets it; it was dropped, as it rightly is for the document's first paragraph, so such a page stood 14pt high.
 
 ### Text model and inspector
 - **Behaviour change:** the inspector reads a run's, a paragraph mark's and a paragraph's properties through `PropertyResolver`, as the text model does, with a table cell's context: the toggles (`w:vanish`, `w:b`, `w:strike` ..) combine across style levels, `w:rFonts` and `w:shd` merge attribute by attribute, a table style's conditional formats reach a cell's text and shading, and colours and theme fonts are the ones Word draws. It took the last style layer that set a property, so it called a run whose paragraph and character styles each hide it hidden, where Word (and the text model) shows it. INSPECTION.md and the oracle state the new rule; the contract's expected findings are unchanged. CR-050.

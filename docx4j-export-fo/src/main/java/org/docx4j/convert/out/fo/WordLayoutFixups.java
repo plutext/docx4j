@@ -179,6 +179,7 @@ public final class WordLayoutFixups {
 		wrapLineBreakBlocks(doc); // before any float is made: the floats' FOP-crash checks look for this shape
 		positionFrames(doc);
 		anchorImages(doc, compatibilityMode);
+		growTextBoxes(doc); // before anchorTextBoxes, which places and wraps a box by its height
 		anchorTextBoxes(doc, compatibilityMode);
 		textBoxStartIndents(doc);
 		anchorFloatingTables(doc);
@@ -224,6 +225,8 @@ public final class WordLayoutFixups {
 		clipExactRows(doc);
 		continuationFromTop(doc);
 		cellPaddingAtRowBreaks(doc); // after every pass that reads or writes a cell's padding-top
+		alignCellsOnAnchoredExtent(doc); // after every pass that reads a cell's blocks or writes their spacing
+		clipTextBoxes(doc); // after every pass that reads a text box's paragraphs as its container's children
 		fieldErrorWeights(doc);
 		hangingIndentAfterLeadingBlock(doc); // after every pass that reads a paragraph's own inline children; before StyleRefMarkers, whose markers lead the block
 		anchoredContentTakesNoTextIndent(doc); // after the two first-line passes, which take a positive indent off the block
@@ -1077,7 +1080,8 @@ public final class WordLayoutFixups {
 	/** @since 17.0.5 */
 	public static final String HINT_ANCHOR_X = "docx4j-anchor-x";
 	/** "page:" from the page top, "p:" from the anchor paragraph's top, or (a VML text box
-	 *  relative to the text, 17.3.1) "t:" from its top before its space-before; in pt.
+	 *  relative to the text, 17.3.1; a DrawingML anchor relative to its paragraph, 17.3.8)
+	 *  "t:" from its top before its space-before; in pt.
 	 *  @since 17.0.5 */
 	public static final String HINT_ANCHOR_Y = "docx4j-anchor-y";
 	/** @since 17.0.5 */
@@ -2291,8 +2295,14 @@ public final class WordLayoutFixups {
 				log.warn("Anchored picture left in the flow: " + e.getMessage(), e);
 			}
 			for (String hint : ANCHOR_HINTS) g.removeAttribute(hint);
+			if (g.getParentNode() instanceof Element) ((Element) g.getParentNode()).removeAttribute(HINT_HOLDER_TOP_SPACE);
 		}
 	}
+
+	/** On an anchored picture's holder block while it is placed: the part of its top that is its paragraph's
+	 *  space-before, for {@link #positioned(Document, Element, double, double, double, double, boolean, double)}.
+	 *  @since 17.3.8 */
+	private static final String HINT_HOLDER_TOP_SPACE = "docx4j-anchor-top-space";
 
 	private static void anchorImage(Document doc, Element g, String kind, int compatibilityMode) {
 		double w = Double.parseDouble(g.getAttribute("docx4j-anchor-w"));
@@ -2335,6 +2345,20 @@ public final class WordLayoutFixups {
 				inCell = null; // the vertical reading is the paragraph's, as before
 			}
 		}
+		/* A picture or drawn shape positioned from its paragraph (relativeFrom="paragraph", "t:") is measured from the
+		 * paragraph's top, which lies above its space-before by the part the previous paragraph's space-after does not
+		 * cover, as a text-relative VML box is (textRelativeTop).  Issue 705's item 3, Word round dx17-i705-w1: at
+		 * posOffset 0 in a paragraph with 36pt before, the picture's top is the previous paragraph's foot plus that
+		 * paragraph's space-after: 26pt above the anchor's line after 10pt, 12pt after 24pt, level with it after 48pt.
+		 * Until 17.3.8 docx4j measured from the wrapper, which sits below the block's space-before: 26, 12 and 0pt low.
+		 * A top border's part is the VML box's measurement, not this round's.  HTML auto spacing before is stepped
+		 * back over as a stated space is (round dx17-i705-w2).  @since 17.3.8 */
+		Element anchorPara = enclosingParagraph(g);
+		double topSpace = 0;
+		if (y.startsWith("t:") && inCell == null && anchorPara != null) {
+			off -= textRelativeTop(anchorPara);
+			topSpace = textRelativeSpace(anchorPara);
+		}
 		// Word grows the row to contain it (@since 17.3.3)
 		if (cell != null) {
 			double top = inCell != null ? off : pageY ? Double.NaN : paragraphTopInCell(cell, g) + off;
@@ -2347,7 +2371,7 @@ public final class WordLayoutFixups {
 			return;
 		}
 
-		Element para = enclosingParagraph(g);
+		Element para = anchorPara;
 		if (para == null) return; // leave it inline
 
 		// in a multi-column section the anchor hints' "column" is the section's whole
@@ -2361,6 +2385,8 @@ public final class WordLayoutFixups {
 		Element holder = doc.createElementNS(FO_NS, "fo:block");
 		holder.setAttribute("font-size", "0.1pt");
 		holder.setAttribute("line-height", "0pt");
+		// for positioned(): the space-before its top steps back over, which the renderer gives back at a page's top
+		if (topSpace > 0) holder.setAttribute(HINT_HOLDER_TOP_SPACE, pt(topSpace));
 		holder.appendChild(g); // moves it out of its run
 
 		final String wrapKind = kind;  // Word's wrap, before the cases below override it
@@ -2602,6 +2628,10 @@ public final class WordLayoutFixups {
 			wrapper.appendChild(holder);
 		} else {
 			wrapper = positioned(doc, holder, x, off, w, h, pageY, ml);
+			// in a cell aligned to its middle or foot, the cell's content reaches the picture's foot (alignCellsOnAnchoredExtent)
+			if (cell != null && inCell == null && !pageY && "none".equals(wrapKind)) {
+				wrapper.setAttribute(HINT_CELL_EXTENT, pt(off + h));
+			}
 			if (pageY && inCell == null) marginY(doc, firstElementChild(wrapper), g.getAttribute(HINT_ANCHOR_MARGIN_Y));
 			// on the fork's obstacles the page's lines wrap round it (CR-032 phase 5), behind the
 			// text as well (above)
@@ -2676,6 +2706,12 @@ public final class WordLayoutFixups {
 		abs.setAttribute("width", pt(w));
 		abs.setAttribute("height", pt(h));
 		abs.setAttribute("overflow", "visible");
+		/* What FO discards of the anchor's space-before where the paragraph opens a page, the renderer gives back, as
+		 * for a text-relative box (anchorTextBox; hook box-top-space).  @since 17.3.8 */
+		if (!pageY && holder.hasAttribute(HINT_HOLDER_TOP_SPACE) && hook(FopCapabilities.Capability.BOX_TOP_SPACE)) {
+			abs.setAttributeNS(org.docx4j.fonts.RunFontSelector.FOX_NS, "fox:top-space",
+					holder.getAttribute(HINT_HOLDER_TOP_SPACE));
+		}
 		/* The picture at the container's top: on a 0pt line of a 0.1pt font FOP sets it
 		 * 0.045pt above it (a 36pt logo at 18.475 for a top of 18.52), into the border of a
 		 * cell whose top it is placed at - which at screen resolutions then lost that border
@@ -2947,6 +2983,107 @@ public final class WordLayoutFixups {
 		String property = row.hasAttribute("block-progression-dimension.minimum")
 				? "block-progression-dimension.minimum" : "height";
 		if (need > lengthPt(row.getAttribute(property))) row.setAttribute(property, pt(need));
+	}
+
+	/** On the zero-height wrapper of a picture with no wrap, anchored in a table cell and positioned from its paragraph:
+	 *  the picture's foot below the paragraph's top, in pt ({@link #alignCellsOnAnchoredExtent}).  @since 17.3.8 */
+	static final String HINT_CELL_EXTENT = "docx4j-anchor-cell-extent";
+
+	/**
+	 * A cell aligned to its middle or its foot ({@code w:vAlign center} or {@code bottom}) whose paragraphs hold
+	 * nothing but floating pictures with no wrap: Word aligns the cell's content counting each picture's extent, to its
+	 * foot below its paragraph's top, as the content's height; docx4j aligned the empty lines alone, so the pictures
+	 * stood too low, out of the foot of their rows.
+	 *
+	 * <p>Measured on issue 705's item 1 (Word round dx17-i705-w1, Word 16.0.20326): rows of at least 42.55pt, each
+	 * first cell an empty paragraph with a 36.5pt picture 1.9pt below its top (wrapNone, in front of the text,
+	 * layoutInCell): the picture's top below the row's top rule is 2.4pt in a cell aligned top, 4.5 centred and 6.5
+	 * bottom, the room left by a content of 1.9 + 36.5 = 38.4pt, halved and whole; docx4j until 17.3.8: 2.15, 15.65
+	 * and 29.15, the room left by the empty line.</p>
+	 *
+	 * <p>The row's height is FOP's to settle, so the alignment has to stay the cell's display-align; what is added
+	 * is the height the content lacks, as an empty block after it: the pictures' lowest foot less the paragraphs'
+	 * lines.  Only where that is known: every paragraph of the cell blank but for such pictures, so each is one line of
+	 * its pitch.  And no more than the row's stated least height leaves: Word does not grow a row for a picture with
+	 * no wrap (probe anchor-in-cell-row-height), which a taller content would have FOP do.  Not in a row of exact
+	 * height, nor a cell spanning rows; a cell holding text beside its pictures, and wrapped pictures (which grow
+	 * their row, {@link #growRowToContain}) are not measured, and are left as they were; a picture behind the text
+	 * is taken as one in front of it (not measured).</p>
+	 *
+	 * <p>Late among the passes: the paragraphs' spacing is final, and no other pass meets the block added.
+	 * @since 17.3.8</p>
+	 */
+	static void alignCellsOnAnchoredExtent(Document doc) {
+		java.util.Map<Element, Double> feet = new java.util.LinkedHashMap<Element, Double>();
+		for (Element wrapper : elements(doc, "block-container")) {
+			String hint = wrapper.getAttribute(HINT_CELL_EXTENT);
+			if (hint.isEmpty()) continue;
+			wrapper.removeAttribute(HINT_CELL_EXTENT);
+			Element cell = ancestorCell(wrapper);
+			if (cell == null) continue;
+			String align = cell.getAttribute("display-align");
+			if (!"center".equals(align) && !"after".equals(align)) continue;
+			// the wrapper's paragraph, a child of the cell
+			Node own = wrapper;
+			while (own != null && own.getParentNode() != cell) own = own.getParentNode();
+			if (!(own instanceof Element)) continue;
+			double top = 0;
+			boolean known = true;
+			for (Node n = cell.getFirstChild(); n != null && n != own; n = n.getNextSibling()) {
+				if (!(n instanceof Element) || takesNoSpace((Element) n)) continue;
+				if (!blankParagraph((Element) n)) { known = false; break; }
+				top += blockHeightPt((Element) n);
+			}
+			if (!known) { feet.put(cell, Double.NaN); continue; }
+			double foot = top + spaceBeforePt((Element) own) + lengthPt(hint);
+			Double sofar = feet.get(cell);
+			if (sofar == null || (!Double.isNaN(sofar) && foot > sofar)) feet.put(cell, foot);
+		}
+		for (java.util.Map.Entry<Element, Double> e : feet.entrySet()) {
+			Element cell = e.getKey();
+			if (Double.isNaN(e.getValue()) || !(cell.getParentNode() instanceof Element)) continue;
+			Element row = (Element) cell.getParentNode();
+			if (!isFo(row, "table-row") || exactRow(row)) continue;
+			String spanned = cell.getAttribute("number-rows-spanned");
+			if (spanned.length() > 0 && !"1".equals(spanned)) continue;
+			double least = lengthPt(row.getAttribute(row.hasAttribute("block-progression-dimension.minimum")
+					? "block-progression-dimension.minimum" : "height"));
+			double lines = 0;
+			boolean known = true;
+			for (Node n = cell.getFirstChild(); n != null; n = n.getNextSibling()) {
+				if (!(n instanceof Element) || takesNoSpace((Element) n)) continue;
+				if (!blankParagraph((Element) n)) { known = false; break; }
+				lines += blockHeightPt((Element) n);
+			}
+			if (!known) continue;
+			double lacking = Math.min(e.getValue(), least) - lines;
+			if (lacking > 0.01) cell.appendChild(emptyBox(doc, -1, lacking));
+		}
+	}
+
+	/** Whether a cell's child is a paragraph of one line with nothing on it: no text but white space, nothing inline,
+	 *  no block in it but the zero-height wrappers of what is anchored there.  @since 17.3.8 */
+	private static boolean blankParagraph(Element block) {
+		if (!isFo(block, "block") || linePitchPt(block) <= 0) return false;
+		return blankButAnchors(block);
+	}
+
+	private static boolean blankButAnchors(Element el) {
+		for (Node n = el.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (n instanceof Element) {
+				Element child = (Element) n;
+				if (takesNoSpace(child)) continue;
+				if (!isFo(child, "inline") && !isFo(child, "wrapper")) return false;
+				if (!blankButAnchors(child)) return false;
+			} else if (n.getNodeType() == Node.TEXT_NODE || n.getNodeType() == Node.CDATA_SECTION_NODE) {
+				String text = n.getNodeValue();
+				for (int i = 0; i < text.length(); i++) {
+					char c = text.charAt(i);
+					if (!Character.isWhitespace(c) && c != 0xA0) return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	/** Where the paragraph holding an anchor starts below its cell's text top, at least: a
@@ -4337,7 +4474,6 @@ public final class WordLayoutFixups {
 		}
 		double oneColumn = columnWidthPt(para); // the column, not the section (@since 17.1.0)
 		if (oneColumn > 0) col = oneColumn;
-
 		// a box narrow enough for Word to flow text beside it is placed where Word
 		// puts it and takes no space: reserving its height would push the text below
 		// it, and where several such boxes sit side by side (a planner laid out in
@@ -4466,7 +4602,9 @@ public final class WordLayoutFixups {
 			 * with space-before 0, 6 and 18pt, in the body and as a table cell's only
 			 * paragraph): Word's box-to-anchor baseline offset falls by the space-before in
 			 * all eighteen cases, where ours stayed put, 6 and 18pt low.  DrawingML anchors,
-			 * relativeFrom paragraph, are not measured yet and keep the old reading ("p:").
+			 * relativeFrom paragraph, kept the old reading ("p:") until 17.3.8: they are "t:"
+			 * too, measured on a picture (issue 705's item 3, round dx17-i705-w1; anchorImage)
+			 * and on a wps box (round dx17-i705-w2).
 			 * @since 17.3.1
 			 * Above its top border too, and only the space-before the previous paragraph's
 			 * space-after does not cover (textRelativeTop).  @since 17.3.6 */
@@ -4882,6 +5020,260 @@ public final class WordLayoutFixups {
 		}
 	}
 
+	/**
+	 * On an anchored DrawingML shape's text container (XsltFOFunctions.createShapeTextBox), what Word does with
+	 * text its box is too low for: "grow" ({@code a:spAutoFit}: the shape grows to hold it, {@link #growTextBoxes})
+	 * or "clip w h" ({@code a:noAutofit}: it is clipped at the shape's bounds, its width and height in pt,
+	 * {@link #clipTextBoxes}).  @since 17.3.8
+	 */
+	public static final String HINT_TEXTBOX_FIT = "docx4j-textbox-fit";
+
+	/** How far past its box an {@code a:spAutoFit} shape's text has to reach before the shape is grown, in pt: less is
+	 *  the difference between Word's line and the font's docx4j sets it in.  */
+	private static final double GROW_TOLERANCE_PT = 0.5;
+
+	/**
+	 * A DrawingML shape which resizes to fit its text ({@code a:spAutoFit}) is as tall as its text needs: Word grows
+	 * a shape stored too low.  Measured on issue 705's item 2 (Word round dx17-i705-w1, Word 16.0.20326): a box stored
+	 * one line high (18.22pt) whose text takes two is drawn 35.3pt high, its insets and two lines of 14.05pt; its top
+	 * stays.  Until 17.3.8 docx4j drew the stored box, the second line below it.
+	 *
+	 * <p>FOP cannot size a drawing by the text set over it, so the lines are counted here: each paragraph's words in
+	 * the fonts FOP will set them in, filled a line at a time across the box's text area, at the paragraph's pitch.
+	 * Where the count can't be made (a table, a list, a line break or a picture in the box, a font not known) the
+	 * stored box stands, as before.  The box only grows: one stored taller than its text, as Word left it for its own
+	 * fonts, is Word's.  Its drawing is stretched to the new height: a rectangle's fill exactly; an outline's top and
+	 * bottom edges, and any other geometry, scaled with it.  Before {@link #anchorTextBoxes}, so that the box is
+	 * placed and wrapped at the height it is drawn.  @since 17.3.8</p>
+	 */
+	static void growTextBoxes(Document doc) {
+		for (Element box : elements(doc, "block-container")) {
+			if (box.getAttribute(HINT_TEXTBOX_FIT).startsWith("clip")) keepSpaceAtClippedTop(box);
+			if (!"grow".equals(box.getAttribute(HINT_TEXTBOX_FIT))) continue;
+			box.removeAttribute(HINT_TEXTBOX_FIT);
+			try {
+				double content = lengthPt(box.getAttribute("height"));
+				double measure = lengthPt(box.getAttribute("width"));
+				if (content <= 0 || measure <= 0) continue;
+				double text = textHeightPt(box, measure);
+				if (Double.isNaN(text) || text <= content + GROW_TOLERANCE_PT) continue;
+				double more = text - content;
+				box.setAttribute("height", pt(text));
+				if (box.hasAttribute(HINT_ANCHOR_H)) {
+					box.setAttribute(HINT_ANCHOR_H, pt(lengthPt(box.getAttribute(HINT_ANCHOR_H)) + more));
+				}
+				for (Node n = box.getFirstChild(); n != null; n = n.getNextSibling()) {
+					if (!isDrawingOf(n)) continue;
+					Element drawing = (Element) n;
+					double h = lengthPt(drawing.getAttribute("height"));
+					if (h <= 0) continue;
+					drawing.setAttribute("height", pt(h + more));
+					for (Element ifo : descendants(drawing, "instream-foreign-object")) {
+						ifo.setAttribute("content-height", pt(h + more));
+					}
+				}
+			} catch (RuntimeException e) {
+				log.debug("A text box's lines could not be counted; it keeps its stored height: " + e);
+			}
+		}
+	}
+
+	/**
+	 * The first paragraph of a box {@link #clipTextBoxes} will move into a container of its own keeps its space-before
+	 * where it had it: FOP drops a space-before at a reference area's top, and a drawn shape's first paragraph was not
+	 * there, its drawing's container coming first; alone in its new container it is.  So the space is retained, but
+	 * for HTML auto spacing, which Word has none of at a box's top: measured on round dx17-i705-w3 (a filled wps box
+	 * with no insets: its first baseline 24.42pt below the box's top with 14pt stated before, 10.26 with
+	 * w:beforeAutospacing, as with none), and corpus document 13743's cover box, whose first paragraph has 14pt of
+	 * it, has its five lines 13.96pt below Word's with the space and 0.08pt without (gate b606).
+	 * Read here, while the paragraph still says its spacing is auto.  A box with no drawing is as it was (the space
+	 * dropped), and so is one not clipped.  @since 17.3.8
+	 */
+	private static void keepSpaceAtClippedTop(Element box) {
+		boolean drawn = false;
+		for (Node n = box.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (!(n instanceof Element)) continue;
+			if (isDrawingOf(n)) { drawn = true; continue; }
+			Element first = (Element) n;
+			if (drawn && isFo(first, "block") && spaceBeforePt(first) > 0 && !isAutoSpaceBefore(first)
+					&& !first.hasAttribute("space-before.conditionality")) {
+				first.setAttribute("space-before.conditionality", "retain");
+			}
+			return;
+		}
+	}
+
+	/** Whether this child of a text container is its drawing (FOShapes.addDrawing): an absolutely positioned
+	 *  container.  @since 17.3.8 */
+	private static boolean isDrawingOf(Node n) {
+		return n instanceof Element && isFo((Element) n, "block-container")
+				&& ((Element) n).hasAttribute("absolute-position");
+	}
+
+	/**
+	 * The height a text container's paragraphs take, set across {@code measure} (the container's content width,
+	 * its start inset not yet taken off): each a line for as many times as its words fill its width, at its pitch,
+	 * with the larger of the spaces between two; the first paragraph's space-before and the last one's space-after
+	 * only where they are retained (the first one's also after the box's drawing, where FOP keeps it).  NaN where the
+	 * container holds anything but plain paragraphs.  @since 17.3.8
+	 */
+	private static double textHeightPt(Element box, double measure) {
+		double inset = lengthPt(box.getAttribute("start-indent"));
+		List<Element> paras = new ArrayList<Element>();
+		boolean drawn = false;
+		for (Node n = box.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (n instanceof Element && isDrawingOf(n) && paras.isEmpty()) drawn = true; // FOP keeps the space-before of a block after it
+			if (!(n instanceof Element) || isDrawingOf(n)) continue;
+			if (!isFo((Element) n, "block") || !((Element) n).hasAttribute(HINT_PSTYLE)) return Double.NaN;
+			paras.add((Element) n);
+		}
+		if (paras.isEmpty()) return Double.NaN;
+		double height = 0, after = 0;
+		for (int i = 0; i < paras.size(); i++) {
+			Element para = paras.get(i);
+			double pitch = linePitchPt(para);
+			if (pitch <= 0) return Double.NaN;
+			String start = para.getAttribute("start-indent").trim();
+			double avail = measure - inset - (start.isEmpty() ? 0 : lengthPt(start))
+					- lengthPt(para.getAttribute("end-indent"));
+			int lines = filledLines(para, avail, lengthPt(para.getAttribute("text-indent")));
+			if (lines < 0) return Double.NaN;
+			double before = spaceBeforePt(para);
+			if (i == 0) {
+				if (drawn || "retain".equals(para.getAttribute("space-before.conditionality"))) height += before;
+			} else {
+				height += Math.max(before, after);
+			}
+			height += lines * pitch;
+			after = spacePt(para, "space-after");
+		}
+		if ("retain".equals(paras.get(paras.size() - 1).getAttribute("space-after.conditionality"))) height += after;
+		return height;
+	}
+
+	/**
+	 * How many lines a paragraph's text fills at this width, its first line shorter by {@code firstIndent}: its words
+	 * (what lies between spaces) in the font and size each is set in, a line taking words while they fit; at least
+	 * one.  -1 where the paragraph holds anything but text in inlines, or a font isn't known.  @since 17.3.8
+	 */
+	private static int filledLines(Element para, double avail, double firstIndent) {
+		if (avail <= 0) return -1;
+		List<double[]> glyphs = new ArrayList<double[]>(); // width, 1 where a space
+		if (!collectGlyphs(para, para, glyphs)) return -1;
+		int lines = 1;
+		double line = 0, word = 0, spaces = 0, room = avail - firstIndent;
+		for (int i = 0; i <= glyphs.size(); i++) {
+			boolean end = i == glyphs.size();
+			if (!end && glyphs.get(i)[1] == 0) {
+				word += glyphs.get(i)[0];
+				continue;
+			}
+			// a word's end: on this line if it fits after the spaces before it, else the next line's first
+			if (word > 0) {
+				if (line > 0 && line + spaces + word > room + 0.01) {
+					lines++;
+					room = avail;
+					line = word;
+				} else {
+					line += spaces + word;
+				}
+				spaces = 0;
+				word = 0;
+			}
+			if (!end) spaces += glyphs.get(i)[0];
+		}
+		return lines;
+	}
+
+	private static boolean collectGlyphs(Element para, Node at, List<double[]> out) {
+		for (Node n = at.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (n instanceof Element) {
+				Element child = (Element) n;
+				if (takesNoSpace(child)) continue;
+				if (!isFo(child, "inline") && !isFo(child, "wrapper")) return false;
+				if (!collectGlyphs(para, child, out)) return false;
+			} else if (n.getNodeType() == Node.TEXT_NODE || n.getNodeType() == Node.CDATA_SECTION_NODE) {
+				String text = n.getNodeValue();
+				if (text.isEmpty()) continue;
+				String family = null, size = null, weight = null;
+				for (Node p = n.getParentNode(); p instanceof Element; p = p.getParentNode()) {
+					Element e = (Element) p;
+					if (family == null && e.getAttribute("font-family").length() > 0) family = e.getAttribute("font-family");
+					if (size == null && e.getAttribute("font-size").length() > 0) size = e.getAttribute("font-size");
+					if (weight == null && e.getAttribute("font-weight").length() > 0) weight = e.getAttribute("font-weight");
+					if (e == para) break;
+				}
+				double sizePt = size == null ? 0 : lengthPt(size);
+				org.docx4j.fonts.PhysicalFont pf = family == null ? null : org.docx4j.fonts.PhysicalFonts.get(family);
+				if (pf == null || sizePt <= 0) return false;
+				if ("bold".equals(weight) || "700".equals(weight)) {
+					org.docx4j.fonts.PhysicalFont bold = org.docx4j.fonts.PhysicalFonts.getBoldForm(pf);
+					if (bold != null) pf = bold;
+				}
+				org.docx4j.fonts.fop.fonts.Typeface tf = org.docx4j.fonts.TextMeasurer.typeface(pf);
+				for (int i = 0; i < text.length(); ) {
+					int cp = text.codePointAt(i);
+					i += Character.charCount(cp);
+					if (cp == '\n' || cp == '\r') continue;
+					boolean space = cp == ' ' || cp == '\t';
+					out.add(new double[] { org.docx4j.fonts.TextMeasurer.glyphWidthPt(tf, cp, sizePt), space ? 1 : 0 });
+				}
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * A DrawingML shape which does not fit its text ({@code a:noAutofit}) shows what of its text lies inside its
+	 * bounds: Word clips the rest.  Measured on issue 705's item 2 (Word round dx17-i705-w1, Word 16.0.20326): a box one
+	 * line high whose text takes two has the second line's glyphs in its PDF, under a clip at the shape's bounds;
+	 * until 17.3.8 docx4j painted that line below the box, over what followed.
+	 *
+	 * <p>The clip is the shape's bounds, not its text area: FOP clips a container with {@code overflow="hidden"} at
+	 * its content rectangle, and the text container's is the shape less its insets, where a line's descenders stand
+	 * in the bottom inset as a matter of course.  So the paragraphs move into a container of their own, at the text
+	 * area as before, inside one at the shape's bounds which clips; the shape's drawing, which may reach past its
+	 * bounds (a line's outer half, an effect), stays outside both.  Last of the text box passes, the others reading
+	 * the paragraphs as the text container's children.  @since 17.3.8</p>
+	 */
+	static void clipTextBoxes(Document doc) {
+		for (Element box : elements(doc, "block-container")) {
+			String fit = box.getAttribute(HINT_TEXTBOX_FIT);
+			if (fit.isEmpty()) continue;
+			box.removeAttribute(HINT_TEXTBOX_FIT);
+			String[] parts = fit.trim().split("\\s+");
+			if (parts.length != 3 || !"clip".equals(parts[0])) continue;
+			double w = lengthPt(parts[1]), h = lengthPt(parts[2]);
+			if (w <= 0 || h <= 0 || !box.hasAttribute("height") || !box.hasAttribute("width")) continue;
+			List<Node> text = new ArrayList<Node>();
+			for (Node n = box.getFirstChild(); n != null; n = n.getNextSibling()) {
+				if (!isDrawingOf(n)) text.add(n);
+			}
+			boolean any = false;
+			for (Node n : text) any |= n instanceof Element;
+			if (!any) continue;
+			double paddingTop = lengthPt(box.getAttribute("padding-top"));
+			Element clip = doc.createElementNS(FO_NS, "fo:block-container");
+			clip.setAttribute("absolute-position", "absolute");
+			clip.setAttribute("top", pt(-paddingTop));
+			clip.setAttribute("left", "0pt");
+			clip.setAttribute("width", pt(w));
+			clip.setAttribute("height", pt(h));
+			clip.setAttribute("overflow", "hidden");
+			Element area = doc.createElementNS(FO_NS, "fo:block-container");
+			area.setAttribute("absolute-position", "absolute");
+			area.setAttribute("top", pt(paddingTop));
+			area.setAttribute("left", "0pt");
+			area.setAttribute("width", box.getAttribute("width"));
+			area.setAttribute("height", box.getAttribute("height"));
+			area.setAttribute("overflow", "visible");
+			if (box.hasAttribute("display-align")) area.setAttribute("display-align", box.getAttribute("display-align"));
+			for (Node n : text) area.appendChild(n);
+			clip.appendChild(area);
+			box.appendChild(clip);
+		}
+	}
+
 	/** Pagination properties FOP must not see inside a positioned container. */
 	private static final String[] PAGINATION = { "break-before", "break-after",
 			"keep-together", "keep-together.within-page", "keep-with-next",
@@ -4951,6 +5343,13 @@ public final class WordLayoutFixups {
 	/** The space-before part of {@link #textRelativeTop}.  @since 17.3.6 */
 	private static double textRelativeSpace(Element para) {
 		Element outer = borderOwner(para);
+		/* The document's first paragraph has none of its HTML auto spacing before (retainSpaceBeforeAtFlowStart,
+		 * which runs after the anchoring passes, takes it off): there is nothing to step back over.  @since 17.3.8 */
+		if (opensFlow(outer) && isAutoSpaceBefore(outer)) {
+			Node flow = outer.getParentNode();
+			while (flow instanceof Element && !isFo((Element) flow, "flow")) flow = flow.getParentNode();
+			if (flow != null && flow == outer.getOwnerDocument().getElementsByTagNameNS(FO_NS, "flow").item(0)) return 0;
+		}
 		double before = Math.max(spaceBeforePt(para), outer == para ? 0 : spaceBeforePt(outer));
 		return Math.max(0, before - previousSpaceAfter(outer));
 	}
@@ -7738,6 +8137,7 @@ public final class WordLayoutFixups {
 	 */
 	static void retainSpaceBeforeAtFlowStart(Document doc) {
 		double prevAfter = 0;
+		boolean documentStart = true;
 		for (Element flow : elements(doc, "flow")) {
 			/* A numbered first paragraph is an fo:list-block, and its spacing is still on the block
 			 * in its fo:list-item-body here - fixLists, later, moves it (conditionality and all) to
@@ -7748,7 +8148,7 @@ public final class WordLayoutFixups {
 			 * (ledger8 item 20).  @since 17.3.1 */
 			Element first = listBodyBlock(firstListBlock(flow));
 			if (first == null) first = firstBlock(flow);
-			if (first != null && isAutoSpaceBefore(first)) {
+			if (first != null && isAutoSpaceBefore(first) && documentStart) {
 				// HTML auto spacing (w:beforeAutospacing) is a margin, and a margin
 				// collapses out at the top of the body: measured on a document whose
 				// first paragraph carries it, every line of page 1 was exactly +14.0pt -
@@ -7756,6 +8156,13 @@ public final class WordLayoutFixups {
 				// An explicit w:spacing w:before is honoured there (the spacing-page-top
 				// probe: 36pt before on the first paragraph of a document), so only the
 				// automatic value goes.  @since 17.1.0
+				/* At the document's start only.  A later section's first paragraph has its auto spacing as a
+				 * stated space of its 14pt, less the previous section's last space-after (the branch below):
+				 * round dx17-i705-w3 (Word 16.0.20326), a second section on a new page whose first paragraph has
+				 * w:beforeAutospacing: its first baseline at 96.50 after a last paragraph with no space after,
+				 * as with 14pt stated; 86.42 after 10pt; 82.34 after auto spacing after, which uses the 14pt up.
+				 * Until 17.3.8 docx4j dropped it at every section's start (82.33 in all three), so corpus
+				 * document 9775's second page stood 14pt high.  @since 17.3.8 */
 				first.setAttribute("space-before", "0pt");
 			} else if (first != null && hasSpace(first, "space-before")) {
 				double before = Math.max(0, lengthPt(first.getAttribute("space-before")) - prevAfter);
@@ -7773,6 +8180,7 @@ public final class WordLayoutFixups {
 			 * (after 0) after BodyText (after 6) - Word sets the next section's numbered heading
 			 * (before 12) 12pt down, docx4j, reading the BodyText, 6; a section ending in an empty
 			 * BodyText paragraph (after 6) after a table - Word 6, docx4j 12.  @since 17.3.1 */
+			documentStart = false;
 			String mark = flow.getAttribute(HINT_MARK_AFTER);
 			flow.removeAttribute(HINT_MARK_AFTER);
 			if (mark.length() > 0) {

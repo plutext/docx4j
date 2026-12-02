@@ -268,8 +268,11 @@ public class TextBoxLayoutTest extends AbstractXSLFOTest {
 	/** A VML box of the document's own, relative to the text, is measured from its
 	 *  paragraph's top before the paragraph's space-before (vml-box-anchor-space-before:
 	 *  Word's box sits that much higher than one measured after it); one relative to the
-	 *  line, a DrawingML box, and VML that is a DrawingML shape's mc:Fallback (Word lays
-	 *  out the Choice; corpus document 9775) keep the old reading.  @since 17.3.1 */
+	 *  line, and VML that is a DrawingML shape's mc:Fallback (Word lays out the Choice;
+	 *  corpus document 9775) keep the old reading.  A DrawingML box positioned from its
+	 *  paragraph kept it too until 17.3.8: it is measured as the VML box is (issue 705's
+	 *  item 3, Word round dx17-i705-w1, measured on a picture), one positioned from the line
+	 *  as before.  @since 17.3.1 */
 	@Test
 	public void aTextRelativeBoxIsMeasuredFromAboveTheSpaceBefore() throws Exception {
 		String spaced = VML_TEXT_BOX.replaceFirst("<w:p>", "<w:p><w:pPr><w:spacing w:before=\"360\"/></w:pPr>");
@@ -296,8 +299,21 @@ public class TextBoxLayoutTest extends AbstractXSLFOTest {
 		assertEquals("a box relative to the line is not moved", "90pt",
 				positionedBox(fo(line, Docx4J.FLAG_NONE)).getAttribute("top"));
 		String dml = DML_TEXT_BOX.replaceFirst("<w:p>", "<w:p><w:pPr><w:spacing w:before=\"360\"/></w:pPr>");
-		assertEquals("DrawingML, not measured yet, is not moved", "93.6pt",
-				positionedBox(fo(dml, Docx4J.FLAG_NONE)).getAttribute("top"));
+		for (int flags : new int[] { Docx4J.FLAG_NONE, Docx4J.FLAG_EXPORT_PREFER_XSL }) {
+			assertEquals("DrawingML from its paragraph: the box's 90pt and its 3.6pt inset less the 18pt before", "75.6pt",
+					positionedBox(fo(dml, flags)).getAttribute("top"));
+			assertEquals("DrawingML from the line is not moved", "93.6pt",
+					positionedBox(fo(dml.replace("relativeFrom=\"paragraph\"", "relativeFrom=\"line\""), flags)).getAttribute("top"));
+			/* HTML auto spacing before is stepped back over as a stated space is (Word round dx17-i705-w2: a wps box
+			 * 14.37pt above the first baseline with 14pt stated and with w:beforeAutospacing alike); but the
+			 * document's first paragraph has none of it (round dx17-i705-w3), so nothing to step back over there */
+			String auto = dml.replace("w:before=\"360\"", "w:before=\"100\" w:beforeAutospacing=\"1\"");
+			assertEquals("auto spacing before, the document's first paragraph: none of it", "93.6pt",
+					positionedBox(fo(auto, flags)).getAttribute("top"));
+			assertEquals("auto spacing before, after a paragraph with no space after: its 14pt stepped back over", "79.6pt",
+					positionedBox(fo("<w:p><w:pPr><w:spacing w:after=\"0\"/></w:pPr><w:r><w:t>before</w:t></w:r></w:p>" + auto, flags))
+							.getAttribute("top"));
+		}
 	}
 
 	/** The paragraph's top a text-relative VML box is measured from lies below the previous

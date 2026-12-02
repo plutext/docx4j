@@ -653,6 +653,19 @@ public class XsltFOFunctions {
 					(org.docx4j.dml.wordprocessingDrawing.Anchor)anchorOrInline, context);
 			// topAndBottom stays: the fixups clear the lines that meet the box (CR-086 phase 4a)
 			stampTextBeside(container, (org.docx4j.dml.wordprocessingDrawing.Anchor)anchorOrInline);
+			/* Text its box is too low for: a:spAutoFit grows the shape to hold it, a:noAutofit clips it at the shape's
+			 * bounds (issue 705's item 2, Word round dx17-i705-w1; WordLayoutFixups.growTextBoxes and clipTextBoxes).
+			 * Until 17.3.8 docx4j painted it below the box in both.  An anchored shape with its lines across it and not
+			 * turned, as measured; a shape with neither element (the schema's default is no autofit), a:normAutofit,
+			 * an inline shape and a group's are not measured, and stay as they were.  */
+			if (extent!=null && linesAcross(wsp) && !turned(wsp) && container.hasAttribute("height")
+					&& !container.hasAttribute(HINT_NO_TEXT)) {
+				if (growsWithText(wsp)) {
+					container.setAttribute(WordLayoutFixups.HINT_TEXTBOX_FIT, "grow");
+				} else if (wsp.getBodyPr()!=null && wsp.getBodyPr().getNoAutofit()!=null) {
+					container.setAttribute(WordLayoutFixups.HINT_TEXTBOX_FIT, "clip " + FOTextBoxes.fmt(w) + " " + FOTextBoxes.fmt(h));
+				}
+			}
 		}
 		// the text where the shape anchors it in its text rectangle: top, middle or foot (CR-080 phase 2)
 		FOShapes.anchorText(container, wsp);
@@ -718,6 +731,11 @@ public class XsltFOFunctions {
     /** Whether the shape's box grows to hold its text ({@code a:spAutoFit}), its stored height then no limit */
     private static boolean growsWithText(org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingShape.CTWordprocessingShape wsp) {
 		return wsp.getBodyPr()!=null && wsp.getBodyPr().getSpAutoFit()!=null;
+    }
+
+    /** Whether the shape is turned (a:xfrm/@rot): its extent is then not its text's box.  @since 17.3.8 */
+    private static boolean turned(org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingShape.CTWordprocessingShape wsp) {
+		return wsp.getSpPr()!=null && wsp.getSpPr().getXfrm()!=null && wsp.getSpPr().getXfrm().getRot()!=0;
     }
 
     /** Whether the shape's lines run across its box (its text not turned), so that its height holds its lines */

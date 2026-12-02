@@ -660,7 +660,9 @@ public class WordXmlPictureE20 extends AbstractWordXmlPicture {
     /** Hint attributes describing a wp:anchor, for export-fo's WordLayoutFixups
      *  (which turns them into fo:float / block-containers and removes them).
      *  Lengths are in points; x is measured from the column's left edge, y is
-     *  "p:<pt>" from the anchor paragraph's top or "page:<pt>" from the page top.
+     *  "p:<pt>" from the anchor paragraph's first line (relativeFrom line), "t:<pt>" from the
+     *  paragraph's top, above its space-before (relativeFrom paragraph, 17.3.8), or "page:<pt>"
+     *  from the page top.
      *  @since 17.0.5 */
     public static final String HINT_ANCHOR = "docx4j-anchor";
     public static final String HINT_ANCHOR_W = "docx4j-anchor-w";
@@ -795,8 +797,19 @@ public class WordXmlPictureE20 extends AbstractWordXmlPicture {
 	    	org.docx4j.dml.wordprocessingDrawing.STRelFromV relV = pv==null ? null : pv.getRelativeFrom();
 	    	double off = (pv!=null && pv.getPosOffset()!=null) ? pv.getPosOffset() / EMU_PER_PT : 0;
 	    	String y;
-	    	if (relV==null || relV==org.docx4j.dml.wordprocessingDrawing.STRelFromV.PARAGRAPH
-	    			|| relV==org.docx4j.dml.wordprocessingDrawing.STRelFromV.LINE) {
+	    	if (relV==org.docx4j.dml.wordprocessingDrawing.STRelFromV.PARAGRAPH) {
+	    		/* From the paragraph's top, which lies above its space-before by the part the previous
+	    		 * paragraph's space-after does not cover: measured on issue 705's item 3 (Word round
+	    		 * dx17-i705-w1, Word 16.0.20326): a picture at posOffset 0 in a paragraph with 36pt
+	    		 * before has its top 26pt above the paragraph's first line after a paragraph with 10pt
+	    		 * after, 12pt above it after 24pt, and level with it after 48pt.  Until 17.3.8 docx4j
+	    		 * measured from the first line ("p:"), so the picture was that much low.  The rule a
+	    		 * VML box relative to the text follows (WordLayoutFixups.textRelativeTop), HTML auto
+	    		 * spacing before as a stated space (round dx17-i705-w2: a picture, a wps box and a VML
+	    		 * box 14.37, 14.37 and 14.35pt above the first baseline with 14pt stated and with
+	    		 * w:beforeAutospacing alike).  @since 17.3.8 */
+	    		y = "t:" + fmt(off);
+	    	} else if (relV==null || relV==org.docx4j.dml.wordprocessingDrawing.STRelFromV.LINE) {
 	    		y = "p:" + fmt(off); // line: from the paragraph's top, an approximation
 	    	} else {
 	    		double refTop = 0, refBottom = pageH;

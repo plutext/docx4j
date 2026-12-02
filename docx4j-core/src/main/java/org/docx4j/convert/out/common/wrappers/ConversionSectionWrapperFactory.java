@@ -343,6 +343,14 @@ public class ConversionSectionWrapperFactory {
 								sectionContent.add(o);
 							} else {
 								droppedMarkAfter = spaceAfter((org.docx4j.wml.P)o, propertyResolver);
+								/* HTML auto spacing after is 14pt against the next section's first space-before, as
+								 * a rendered last paragraph's is (round dx17-i705-w3: a section's first paragraph
+								 * with auto spacing before at the page's top after one; not measured for a mark that
+								 * is not rendered).  Without it the fixups read the paragraph before the mark.
+								 * @since 17.3.8 */
+								if (droppedMarkAfter == null && autoSpaceAfter((org.docx4j.wml.P)o, propertyResolver)) {
+									droppedMarkAfter = java.math.BigInteger.valueOf(280);
+								}
 							}
 							int[] weights = partWeights(sectionContent, columnParts);
 							Merged merged = spanColumnParts(sectionContent, columnParts, ppr.getSectPr(),
@@ -564,6 +572,18 @@ public class ConversionSectionWrapperFactory {
 			return null;
 		}
 	}
+	/** Whether the paragraph's space-after is HTML auto spacing (w:afterAutospacing).  @since 17.3.8 */
+	private static boolean autoSpaceAfter(org.docx4j.wml.P p, org.docx4j.model.PropertyResolver resolver) {
+		if (resolver == null) return false;
+		try {
+			org.docx4j.wml.PPr effective = resolver.getEffectivePPr(p.getPPr());
+			return effective != null && effective.getSpacing() != null
+					&& Boolean.TRUE.equals(effective.getSpacing().isAfterAutospacing());
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
 	private static java.math.BigInteger spaceAfter(org.docx4j.wml.P p, org.docx4j.model.PropertyResolver resolver) {
 		if (resolver == null) return null;
 		try {
