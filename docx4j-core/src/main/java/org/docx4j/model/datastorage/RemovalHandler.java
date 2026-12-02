@@ -214,6 +214,31 @@ public class RemovalHandler {
                 if (quantifier == NAMED)
                         parameters.put("types", ArrayUtils.toString(keys));
 
+                // The marshal, the stylesheet and the unmarshal of its result each recurse with the part's nesting.
+                // On this thread while the part, counted as it is marshalled (or read), is nested no deeper than a
+                // threshold; a part which proves deeper is done again from the start on a thread with stack for it.
+                try {
+                        org.docx4j.utils.DeepStack.attempt("removal", new org.docx4j.utils.DeepStack.Attempt<Void>() {
+                                @Override
+                                public Void run(org.docx4j.utils.DeepStack.Depth depth) throws Exception {
+                                        removeSDTs(part, parameters, depth);
+                                        return null;
+                                }
+                        });
+                } catch (Docx4JException | RuntimeException e) {
+                        throw e;
+                } catch (Exception e) {
+                        throw new Docx4JException(e.getMessage(), e);
+                }
+        }
+
+        /**
+         * The removal itself, on whichever thread: nothing of the part is changed until the stylesheet's result is
+         * set on it, so a run which stops at the depth threshold leaves it as it was.
+         */
+        private void removeSDTs(final JaxbXmlPart<? extends Object> part, final Map<String, Object> parameters,
+                        org.docx4j.utils.DeepStack.Depth depth) throws Docx4JException {
+
     			javax.xml.transform.Source source = null;		
     			javax.xml.transform.Result result = null;
     			
@@ -228,14 +253,15 @@ public class RemovalHandler {
     				
     				log.debug( ((JaxbXmlPart)part).getPartName().getName() + " not using StAX.");		
     				doc = XmlUtils.marshaltoW3CDomDocument(
-    					part.getJaxbElement() );
+    					part.getJaxbElement(), Context.jc, null, depth.marshalListener() );
+    				depth.check(doc);
     				source = new javax.xml.transform.dom.DOMSource(doc);				
     				result = prepareJAXBResult(Context.jc);
     				
     			} else {
     				log.debug( ((JaxbXmlPart)part).getPartName().getName() + " not yet unmarshalled; using StAX.");
     				try {
-    					xmlReader = part.getXMLStreamReader(null);
+    					xmlReader = depth.counted(part.getXMLStreamReader(null));
     					source = new StAXSource(xmlReader);
 //    			        XMLOutputFactory outputFactory = XMLOutputFactory.newInstance();            
     			        baos = new ByteArrayOutputStream(); 

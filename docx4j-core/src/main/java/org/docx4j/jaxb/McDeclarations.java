@@ -518,7 +518,20 @@ public final class McDeclarations {
 			boolean versionComment, boolean isNewPkg) throws JAXBException, XMLStreamException {
 		XMLStreamWriterWrapper xsww = indent ? new XMLStreamWriterWrapperIndenting(null, underlying)
 				: new XMLStreamWriterWrapper(null, underlying);
-		m.setListener(new Docx4jMarshallerListener(xsww, isNewPkg, versionComment, plan));
+		final Marshaller.Listener callers = m.getListener(); // one the caller set (a count of the nesting) is told too
+		final Marshaller.Listener own = new Docx4jMarshallerListener(xsww, isNewPkg, versionComment, plan);
+		m.setListener(callers == null ? own : new Marshaller.Listener() {
+			@Override
+			public void beforeMarshal(Object source) {
+				callers.beforeMarshal(source);
+				own.beforeMarshal(source);
+			}
+			@Override
+			public void afterMarshal(Object source) {
+				own.afterMarshal(source);
+				callers.afterMarshal(source);
+			}
+		});
 		m.marshal(o, xsww);
 		xsww.flushQueue();
 		underlying.flush();

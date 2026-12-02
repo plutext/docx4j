@@ -546,26 +546,36 @@ public class XmlUtils {
 				eventHandler.setContinue(true);
 									
 				try {
-					Templates mcPreprocessorXslt = JaxbValidationEventHandler.getMcPreprocessor();
+					final Templates mcPreprocessorXslt = JaxbValidationEventHandler.getMcPreprocessor();
 					is.reset();
-					// straight into JAXB (a DOM unmarshal in continue mode trips the RI on a repaired nesting),
-					// each w:sdt directly in a branch renamed on the way (CR-051 section 11.3)
-					Unmarshaller retry = McBranchSdt.unmarshaller(jc);
-					retry.setEventHandler(eventHandler);
-					JAXBResult result = new JAXBResult(retry);
-					javax.xml.transform.sax.SAXResult sink = new javax.xml.transform.sax.SAXResult(McBranchSdt.wrap(result.getHandler()));
-					
-					// StreamSource(is) is vulnerable to XXE, so use StAXSource
-					// (mcPreprocessorXslt could be suitable for an XSLT 3.0 streaming transformation?)
-					xsr = xif.createXMLStreamReader(is);
-					// or alternatively:
-					// DocumentBuilder db = XmlUtils.getNewDocumentBuilder();
-					// Document document = db.parse(is);
-					
-					XmlUtils.transform(new StAXSource(xsr), mcPreprocessorXslt, null, sink);
-					o = result.getResult();
-					McBranchSdt.rebindAll((McBranchSdt.Collector) retry.getListener(), retry);
-					return o;
+					final JAXBContext context = jc;
+					final JaxbValidationEventHandler handler = eventHandler;
+					final XMLInputFactory readers = xif;
+					// on this thread while the content, counted as it is read, is nested no deeper than a threshold;
+					// content which proves deeper is read again, and transformed on a thread with stack for it
+					return org.docx4j.utils.DeepStack.fromStream("mc-preprocessor", is,
+							new org.docx4j.utils.DeepStack.Readers() {
+								@Override
+								public XMLStreamReader open(InputStream stream) throws Exception {
+									// StreamSource(is) is vulnerable to XXE, so use StAXSource
+									return readers.createXMLStreamReader(stream);
+								}
+							},
+							new org.docx4j.utils.DeepStack.StreamWork<Object>() {
+								@Override
+								public Object from(XMLStreamReader reader) throws Exception {
+									// straight into JAXB (a DOM unmarshal in continue mode trips the RI on a repaired nesting),
+									// each w:sdt directly in a branch renamed on the way (CR-051 section 11.3)
+									Unmarshaller retry = McBranchSdt.unmarshaller(context);
+									retry.setEventHandler(handler);
+									JAXBResult result = new JAXBResult(retry);
+									javax.xml.transform.sax.SAXResult sink = new javax.xml.transform.sax.SAXResult(McBranchSdt.wrap(result.getHandler()));
+									XmlUtils.transform(new StAXSource(reader), mcPreprocessorXslt, null, sink);
+									Object made = result.getResult();
+									McBranchSdt.rebindAll((McBranchSdt.Collector) retry.getListener(), retry);
+									return made;
+								}
+							});
 				} catch (Exception e) {
 					throw new JAXBException("Preprocessing exception", e);
 				}
@@ -725,7 +735,7 @@ public class XmlUtils {
 			retry.setEventHandler(eventHandler);
 			JAXBResult result = new JAXBResult(retry);
 			// straight into JAXB, each w:sdt directly in a branch renamed on the way (CR-051 section 11.3)
-			XmlUtils.transform(
+			org.docx4j.utils.DeepStack.transform(
 					document,
 					mcPreprocessorXslt, null, new javax.xml.transform.sax.SAXResult(McBranchSdt.wrap(result.getHandler())));
 			Object o = result.getResult();
@@ -1236,12 +1246,26 @@ public class XmlUtils {
 	 *  @since 8.3.2
 	 */
 	public static org.w3c.dom.Document marshaltoW3CDomDocument(Object o, JAXBContext jc, String mcChoiceNamespace) {
+		return marshaltoW3CDomDocument(o, jc, mcChoiceNamespace, (Marshaller.Listener) null);
+	}
+
+	/**
+	 * Marshal to a W3C document, the marshaller told of each object by this listener as well (which may stop the
+	 * marshal by throwing: a count of the nesting, {@link org.docx4j.utils.DeepStack.Depth#marshalListener()}).
+	 * What the listener throws is the cause of the RuntimeException this throws.
+	 *
+	 * @param listener null for none
+	 * @since 17.3.8
+	 */
+	public static org.w3c.dom.Document marshaltoW3CDomDocument(Object o, JAXBContext jc, String mcChoiceNamespace,
+			Marshaller.Listener listener) {
 		// TODO - refactor this.
 		McIgnorableNamespaceDeclarator declarator = null;
 		String previous = null;
 		try {
 
 			Marshaller marshaller = jc.createMarshaller();
+			if (listener != null) marshaller.setListener(listener);
 
 			NamespacePrefixMapperUtils.setProperty(marshaller, 
 					NamespacePrefixMapperUtils.getPrefixMapper());	

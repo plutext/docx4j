@@ -455,7 +455,7 @@ implements XPathEnabled<E> {
 
 			        if (transformFirst) {
 			        	log.info("Preprocessing (transforming) this part");
-						doc = transformToDom(inputStreamToXSR(is));
+						doc = transformToDom(is);
 					
 			        } else /* no need for this if we've transformed already */ 
 			        	if (Context.jaxbImplementation==JAXBImplementation.ECLIPSELINK_MOXy) {
@@ -484,7 +484,7 @@ implements XPathEnabled<E> {
 								// Get object with mc content resolved
 								// could do super.unmarshal(is);
 								// but better
-								doc = transformToDom(inputStreamToXSR(is2));
+								doc = transformToDom(is2);
 								
 							} else {
 								// continue with a new is
@@ -654,7 +654,7 @@ implements XPathEnabled<E> {
 					DOMResult result = new DOMResult();
 					
 					Templates mcPreprocessorXslt = JaxbValidationEventHandler.getMcPreprocessor();
-					XmlUtils.transform(doc, mcPreprocessorXslt, preprocessorParameters(), result);
+					org.docx4j.utils.DeepStack.transform(doc, mcPreprocessorXslt, preprocessorParameters(), result);
 					keepRootDeclarations(doc, result.getNode()); // WD REQ-323
 					
 					doc = (org.w3c.dom.Document)result.getNode();
@@ -778,7 +778,7 @@ implements XPathEnabled<E> {
 				try {
 					Templates mcPreprocessorXslt = JaxbValidationEventHandler.getMcPreprocessor();
 					DOMResult result = new DOMResult();
-					XmlUtils.transform(new DOMSource(el), 
+					org.docx4j.utils.DeepStack.transform(new DOMSource(el), 
 							mcPreprocessorXslt, preprocessorParameters(), result);
 					org.w3c.dom.Document doc = (org.w3c.dom.Document) result.getNode();
 					el = doc.getDocumentElement();
@@ -832,7 +832,7 @@ implements XPathEnabled<E> {
 					DOMResult result = new DOMResult();
 					Templates mcPreprocessorXslt = JaxbValidationEventHandler
 							.getMcPreprocessor();
-					XmlUtils.transform(doc, mcPreprocessorXslt, preprocessorParameters(), result);
+					org.docx4j.utils.DeepStack.transform(doc, mcPreprocessorXslt, preprocessorParameters(), result);
 					keepRootDeclarations(doc, result.getNode()); // WD REQ-323
 					doc = (org.w3c.dom.Document) result.getNode();
 					// a fresh listener: the failed attempt's holds records from a tree now discarded (CR-051 section 3.2)

@@ -1626,8 +1626,7 @@ public abstract class JaxbXmlPart<E> /* used directly only by DocProps parts, Re
 			Unmarshaller u = getConfiguredUnmarshaller(eventHandlerContinue);
 			jaxbElement = (E) XmlUtils.unwrap(
 					u.unmarshal( 
-							transformToDom(
-									inputStreamToXSR(is)) ));
+							transformToDom(is) ));
 			// unmarshalled, so no need to flag for later.
 			this.getPackage().getDrawingPropsIdTracker().deregisterPart(this);
 			resolveAlternateContent(u.getListener()); // CR-051 section 3.2
@@ -1646,16 +1645,18 @@ public abstract class JaxbXmlPart<E> /* used directly only by DocProps parts, Re
 	 * @throws FactoryConfigurationError
 	 * @throws JAXBException
 	 */
-	protected org.w3c.dom.Document transformToDom(XMLStreamReader xsr)
+	protected org.w3c.dom.Document transformToDom(final XMLStreamReader xsr)
 			throws FactoryConfigurationError, JAXBException {
-		
+
 		org.w3c.dom.Document doc = null;
 		try {
-			
+
 			Templates preprocessorXslt = JaxbValidationEventHandler.getPreprocessor(this.getPackage());
 			DOMResult result = new DOMResult();
-			
-			XmlUtils.transform(new StAXSource(xsr), 
+
+			// a reader can't be read twice, so how deep the part is can't be found on this thread first:
+			// on a stack sized for the depth limit (transformToDom(InputStream) is the one to use)
+			org.docx4j.utils.DeepStack.transform(new StAXSource(xsr),
 					preprocessorXslt, preprocessorParameters(), result);
 			doc = (org.w3c.dom.Document) result.getNode();
 			McBranchSdt.rename(doc); // CR-051 section 11.3
@@ -1668,7 +1669,55 @@ public abstract class JaxbXmlPart<E> /* used directly only by DocProps parts, Re
 		}
 		return doc;
 	}
-	
+
+	/**
+	 * Prepare input by transforming via mcPreprocessorXslt, outputting a DOM node, which we can use
+	 * docx4jUnmarshallerListener on.
+	 *
+	 * <p>The stylesheet recurses once per level of the part's nesting, in more stack a level than a 1 MB thread has
+	 * for the deepest part the parsers accept.  So the transform runs on this thread while the part, counted as it
+	 * is read, is nested no deeper than a threshold; a part which proves deeper is read again from where the
+	 * stream was, and transformed on a thread with stack for it ({@link org.docx4j.utils.DeepStack#fromStream}).</p>
+	 *
+	 * @param is the part's XML; where it supports mark and reset (the zip store's streams do), it is read on this
+	 *           thread first
+	 * @since 17.3.8
+	 */
+	protected org.w3c.dom.Document transformToDom(InputStream is)
+			throws FactoryConfigurationError, JAXBException {
+
+		org.w3c.dom.Document doc = null;
+		try {
+
+			final Templates preprocessorXslt = JaxbValidationEventHandler.getPreprocessor(this.getPackage());
+			final Map<String, Object> parameters = preprocessorParameters();
+
+			doc = org.docx4j.utils.DeepStack.fromStream("mc-preprocessor", is,
+					new org.docx4j.utils.DeepStack.Readers() {
+						@Override
+						public XMLStreamReader open(InputStream stream) throws Exception {
+							return inputStreamToXSR(stream);
+						}
+					},
+					new org.docx4j.utils.DeepStack.StreamWork<org.w3c.dom.Document>() {
+						@Override
+						public org.w3c.dom.Document from(XMLStreamReader xsr) throws Exception {
+							DOMResult result = new DOMResult();
+							XmlUtils.transform(new StAXSource(xsr), preprocessorXslt, parameters, result);
+							return (org.w3c.dom.Document) result.getNode();
+						}
+					});
+			McBranchSdt.rename(doc); // CR-051 section 11.3
+			if (log.isDebugEnabled()) {
+				log.debug("Transformation result:");
+				log.debug(XmlUtils.w3CDomNodeToString(doc));
+			}
+		} catch (Exception e) {
+			throw new JAXBException("Preprocessing exception", e);
+		}
+		return doc;
+	}
+
 	protected XMLStreamReader inputStreamToXSR(InputStream is) throws XMLStreamException {
 
 		/* To avoid possible XML External Entity Injection attack,
@@ -1729,7 +1778,7 @@ public abstract class JaxbXmlPart<E> /* used directly only by DocProps parts, Re
 					DOMResult result = new DOMResult();
 					Templates mcPreprocessorXslt = JaxbValidationEventHandler
 							.getMcPreprocessor();
-					XmlUtils.transform(doc, mcPreprocessorXslt, null, result);
+					org.docx4j.utils.DeepStack.transform(doc, mcPreprocessorXslt, null, result);
 					McBranchSdt.rename(result.getNode()); // CR-051 section 11.3
 					
 					Unmarshaller u = getConfiguredUnmarshaller(true);

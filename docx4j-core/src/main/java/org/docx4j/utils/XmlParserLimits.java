@@ -48,10 +48,31 @@ import org.xml.sax.helpers.XMLFilterImpl;
  * inline content controls nested in a paragraph, depth 285) and below the depth at which docx4j's
  * recursive code runs out of stack, so a hostile part is refused as unreadable rather than killing the
  * thread with a StackOverflowError. Measured at 17.3.8 on a 1 MB stack, each depth in a fresh JVM, on
- * every route (the visitor's FO and PDF, the XSLT route, HTML): tables nested in tables overflow at
- * depth 605 (the visitor's FO; JAXB's marshal at 725) and pass at 515; inline content controls nested
- * pass at 606 (the marshal overflows at 806); block ones pass at 1,005.
+ * every route (the visitor's FO and PDF, the XSLT route, HTML), for a transitional document: tables
+ * nested in tables overflow at depth 605 (the visitor's FO; JAXB's marshal at 725) and pass at 515;
+ * inline content controls nested pass at 606 (the marshal overflows at 806); block ones pass at 1,005.
  * (256 until 17.3.8, which refused the Word document above.)</p>
+ *
+ * <p><b>The preprocessing transform is the exception.</b> A part of a Strict package, a part named in
+ * {@code docx4j.jaxb.preprocess.always}, and a part whose first unmarshal met content it didn't
+ * expect, go through mc-preprocessor.xslt before they are unmarshalled, and an XSLT processor's
+ * recursion takes more stack a level than docx4j's own: on that 1 MB stack the transform ran out from
+ * depth 303 (C1 compiler alone; 384 with both, in a fresh JVM), which is below the limit. So a part
+ * nested deeper than a threshold (100 elements; {@code docx4j.jaxb.preprocess.callerDepth}) is
+ * transformed on a thread of its own whose stack is sized for the limit ({@link DeepStack}: 4 MB at
+ * 512), and a Strict part 512 deep is read like a transitional one; a part of ordinary depth is
+ * transformed on the caller's thread, as it always was. Until 17.3.8 every part was, and a deep one
+ * ended the load's thread with a StackOverflowError. Where the transform runs on the caller's thread
+ * whatever the depth ({@code docx4j.jaxb.preprocess.stackKB=0}, or no thread can be started) and runs
+ * out of stack, the part is unreadable (a {@code LimitExceededException} the cause), its bytes kept.
+ * The stylesheet which removes content controls after an OpenDoPE bind is run the same way, with the
+ * marshal before it.</p>
+ *
+ * <p><b>With the C1 compiler alone</b> ({@code -XX:TieredStopAtLevel=1}) frames are larger, and the
+ * limit is not below every route's overflow on a 1 MB stack: measured at 17.3.8, JAXB's marshal of
+ * tables nested in tables (a save, and each step of a bind which marshals the part) runs out from
+ * depth 465 to 468. Such a JVM wants {@code docx4j.xml.maxElementDepth} at about 400, or a larger
+ * {@code -Xss}.</p>
  *
  * <p><b>The stack the limit assumes.</b> 1 MB is the JVM's default thread stack on 64-bit x86
  * ({@code java -XX:+PrintFlagsFinal -version | grep ThreadStackSize} shows a JVM's). On a smaller

@@ -144,7 +144,7 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
 		source.appendChild(org.docx4j.jaxb.McBranchSdt.restore((org.w3c.dom.Element) source.importNode(element, true)));
 		javax.xml.transform.dom.DOMResult result = new javax.xml.transform.dom.DOMResult();
 		try {
-			XmlUtils.transform(source, org.docx4j.jaxb.JaxbValidationEventHandler.getMcPreprocessor(), preprocessorParameters(), result);
+			org.docx4j.utils.DeepStack.transform(source, org.docx4j.jaxb.JaxbValidationEventHandler.getMcPreprocessor(), preprocessorParameters(), result);
 			Object read = XmlUtils.unwrap(XmlUtils.unmarshal(result.getNode()));
 			return read instanceof org.docx4j.wml.Document ? (org.docx4j.wml.Document) read : null;
 		} catch (Docx4JException | JAXBException | java.io.IOException | javax.xml.transform.TransformerConfigurationException e) {
