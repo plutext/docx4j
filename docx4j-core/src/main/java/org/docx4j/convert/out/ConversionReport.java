@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.docx4j.openpackaging.exceptions.LimitExceededException;
 import org.docx4j.openpackaging.packages.OpcPackage;
 import org.docx4j.openpackaging.parts.DocPropsExtendedPart;
 import org.slf4j.Logger;
@@ -61,6 +62,33 @@ public final class ConversionReport {
 	public static final String PREPROCESS_FAILED = "render.preprocess.failed";
 
 	/**
+	 * An element, a preprocess step or a part left out because a walk went past its bound there (a
+	 * {@link LimitExceededException} with a bound of its own, as the exception thrown or among its causes): the
+	 * code reported in place of {@link #ELEMENT_FAILED} or {@link #PREPROCESS_FAILED}, with the same detail.  A walk
+	 * which stops at its bound and writes what it has, without throwing, reports under this code too.
+	 */
+	public static final String LIMIT_EXCEEDED = "render.limit.exceeded";
+
+	/**
+	 * The conversion ran out of thread stack ({@link LimitExceededException#isStackOverflow()}): content nested or
+	 * chained deeper than any bound docx4j applies.  It stops the conversion under either handling
+	 * ({@link #isFatal(String)}): how much of the output it would leave out is not known.
+	 */
+	public static final String STACK_OVERFLOW = "render.limit.stack_overflow";
+
+	/**
+	 * The code for what an exception left out: {@link #STACK_OVERFLOW} where it, or one of its causes, is a
+	 * {@code StackOverflowError} or stands for one; {@link #LIMIT_EXCEEDED} where one is a
+	 * {@link LimitExceededException} with a bound of its own; otherwise the reporting point's own code.
+	 *
+	 * @param fallback the reporting point's code: {@link #ELEMENT_FAILED}, {@link #PREPROCESS_FAILED}
+	 */
+	public static String codeFor(Throwable e, String fallback) {
+		if (LimitExceededException.stackOverflowIn(e) != null) return STACK_OVERFLOW;
+		return LimitExceededException.in(e) != null ? LIMIT_EXCEEDED : fallback;
+	}
+
+	/**
 	 * The codes that mean content left out wherever they are reported: an element, a drawing or a part of one, a
 	 * diagram, a picture.  The rest mean content drawn other than as Word draws it (a fill, a line, an effect, a font,
 	 * a shape drawn as its box), unless the reporting point says otherwise ({@link #leftOut}).
@@ -75,7 +103,9 @@ public final class ConversionReport {
 			"render.wordart.content",         // WordArt left as text (CR-083 D9)
 			"render.picture.missing",         // a picture whose part holds no data (CR-089 class D)
 			"render.picture.linked",          // a linked picture not fetched, or whose fetch failed (CR-089 D3)
-			PREPROCESS_FAILED                 // a preprocess step skipped, or a part the working copy lacks (CR-089 D4)
+			PREPROCESS_FAILED,                // a preprocess step skipped, or a part the working copy lacks (CR-089 D4)
+			LIMIT_EXCEEDED,                   // an element, step or part left out where a walk passed its bound
+			STACK_OVERFLOW                    // the thread's stack ran out: no output, under either handling
 	));
 
 
@@ -219,10 +249,10 @@ public final class ConversionReport {
 	 * Whether content left out that is reported with this code stops the conversion (D1e): in 17.3.8, under
 	 * {@link ErrorHandling#STRICT}, every code does.  An override by code (best-effort for SmartArt, strict for the
 	 * rest, say) would be answered here, without a change to any reporting point.  Content drawn approximately never
-	 * stops it (D1c).
+	 * stops it (D1c).  {@link #STACK_OVERFLOW} stops it under {@link ErrorHandling#BEST_EFFORT} as well.
 	 */
 	public boolean isFatal(String code) {
-		return handling == ErrorHandling.STRICT;
+		return handling == ErrorHandling.STRICT || STACK_OVERFLOW.equals(code);
 	}
 
 	/** Everything reported, in the order first reported */

@@ -134,6 +134,9 @@ implements XPathEnabled<E> {
 					log.debug("Lazily unmarshalling " + name);
 					unmarshal( is, true ); // we need the DOM doc
 				}
+			} catch (StackOverflowError e) {
+				binder = null;
+				log.error(outOfStack(e).getMessage(), e); // unreadable from here on, as from getContents()
 			} catch (JAXBException e) {
 				log.error(e.getMessage(), e);
 			} catch (Docx4JException e) {

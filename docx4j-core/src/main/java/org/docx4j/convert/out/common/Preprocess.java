@@ -45,6 +45,7 @@ import org.docx4j.events.EventFinished;
 import org.docx4j.events.StartEvent;
 import org.docx4j.events.WellKnownProcessSteps;
 import org.docx4j.openpackaging.exceptions.Docx4JException;
+import org.docx4j.openpackaging.exceptions.LimitExceededException;
 import org.docx4j.openpackaging.packages.OpcPackage;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.Part;
@@ -78,8 +79,15 @@ public class Preprocess extends ConversionFeatures {
 	 * @throws Docx4JException
 	 */
 	public static OpcPackage process(OpcPackage opcPackage, Set<String> features) throws Docx4JException {
-		return copy(opcPackage, features, ConversionReport.current(), true);
+		try {
+			return copy(opcPackage, features, ConversionReport.current(), true);
+		} catch (StackOverflowError e) {
+			throw LimitExceededException.stackOverflow(STACK_WALK, e);
+		}
 	}
+
+	/** What ran out of stack here, as the {@link LimitExceededException} thrown in place of the error names it */
+	private static final String STACK_WALK = "preprocessing the package for conversion";
 
 	/** The code a preprocess step that threw is reported with, or a part the working copy couldn't take (CR-089 D4) */
 	public static final String PREPROCESS_FAILED = ConversionReport.PREPROCESS_FAILED;
@@ -109,9 +117,10 @@ public class Preprocess extends ConversionFeatures {
 						String name = part.getPartName() == null ? "?" : part.getPartName().getName();
 						if (!failed.add(name) || !reportFailures) return; // a part reached twice; or a copy made again
 						String detail = "PartialDeepCopy (PP_COMMON_DEEP_COPY), the part " + name + ": " + e;
-						ConversionReport.Entry entry = report.add(PREPROCESS_FAILED, detail, true, e);
+						String code = ConversionReport.codeFor(e, PREPROCESS_FAILED);
+						ConversionReport.Entry entry = report.add(code, detail, true, e);
 						if (entry.isFatal()) throw new OutputIncompleteException(entry, e);
-						log.warn(PREPROCESS_FAILED + ": " + detail + "; left out of the working copy", e);
+						log.warn(code + ": " + detail + "; left out of the working copy", e);
 					}
 				};
 			}
@@ -201,6 +210,16 @@ public class Preprocess extends ConversionFeatures {
 	 * @throws Docx4JException
 	 */
 	public static WordprocessingMLPackage process(WordprocessingMLPackage wmlPackage, Set<String> features) throws Docx4JException {
+		// content nested or chained deeper than the thread's stack: a LimitExceededException, not the Error, which
+		// would pass every caller's catch (Exception).  @since 17.3.8
+		try {
+			return processGuarded(wmlPackage, features);
+		} catch (StackOverflowError e) {
+			throw LimitExceededException.stackOverflow(STACK_WALK, e);
+		}
+	}
+
+	private static WordprocessingMLPackage processGuarded(WordprocessingMLPackage wmlPackage, Set<String> features) throws Docx4JException {
 
 //		log.debug(wmlPackage.getMainDocumentPart().getXML());		
 		
@@ -280,6 +299,10 @@ public class Preprocess extends ConversionFeatures {
 					try {
 						new org.docx4j.model.fields.FieldUpdater(p).only(org.docx4j.model.fields.FieldUpdater.LIVE).update(true);
 					} catch (Exception e) {
+						// out of stack: not a field left as it was, but the conversion's failure
+						if (e instanceof LimitExceededException && ((LimitExceededException) e).isStackOverflow()) {
+							throw (LimitExceededException) e;
+						}
 						log.warn("Live fields (LISTNUM, AUTONUM, SYMBOL) not updated: " + e.getMessage(), e);
 					}
 				}
@@ -356,16 +379,17 @@ public class Preprocess extends ConversionFeatures {
 				} catch (RuntimeException e) {
 					if (report == null) throw e; // not in an exporter's conversion: as before
 					String detail = step + ": " + e;
-					ConversionReport.Entry entry = report.add(PREPROCESS_FAILED, detail, true, e);
+					String code = ConversionReport.codeFor(e, PREPROCESS_FAILED);
+					ConversionReport.Entry entry = report.add(code, detail, true, e);
 					if (entry.isFatal()) throw new OutputIncompleteException(entry, e);
 					skipped.add(step);
 					if (ret != original) {
-						log.warn(PREPROCESS_FAILED + ": " + detail + "; skipped (the working copy made again, the steps "
+						log.warn(code + ": " + detail + "; skipped (the working copy made again, the steps "
 								+ "before it run again)", e);
 						ret = (WordprocessingMLPackage) copy(original, features, report, false);
 						continue restart;
 					}
-					log.warn(PREPROCESS_FAILED + ": " + detail + "; skipped (no working copy: the package as the step "
+					log.warn(code + ": " + detail + "; skipped (no working copy: the package as the step "
 							+ "left it)", e);
 				}
 			}

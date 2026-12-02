@@ -258,10 +258,12 @@ public abstract class AbstractVisitorExporterGenerator<CC extends AbstractWmlCon
 			Part part = conversionContext.getCurrentPart();
 			String detail = kind + (part == null || part.getPartName() == null ? "" : " in " + part.getPartName().getName())
 					+ ": " + e;
-			org.docx4j.convert.out.ConversionReport.Entry entry
-					= report.add(org.docx4j.convert.out.ConversionReport.ELEMENT_FAILED, detail, true, e);
+			// a walk past its bound in the element has its own code (render.limit.exceeded)
+			String code = org.docx4j.convert.out.ConversionReport.codeFor(e,
+					org.docx4j.convert.out.ConversionReport.ELEMENT_FAILED);
+			org.docx4j.convert.out.ConversionReport.Entry entry = report.add(code, detail, true, e);
 			if (entry.isFatal()) throw new org.docx4j.convert.out.OutputIncompleteException(entry, e);
-			getLog().warn(org.docx4j.convert.out.ConversionReport.ELEMENT_FAILED + ": " + detail + "; left out", e);
+			getLog().warn(code + ": " + detail + "; left out", e);
 			guard.restore();
 		}
 	}

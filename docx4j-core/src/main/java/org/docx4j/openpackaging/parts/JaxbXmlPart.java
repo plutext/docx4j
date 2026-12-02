@@ -74,6 +74,7 @@ import org.docx4j.jaxb.NamespacePrefixMapperUtils;
 import org.docx4j.openpackaging.exceptions.Docx4JException;
 import org.docx4j.openpackaging.exceptions.Docx4JRuntimeException;
 import org.docx4j.openpackaging.exceptions.InvalidFormatException;
+import org.docx4j.openpackaging.exceptions.LimitExceededException;
 import org.docx4j.openpackaging.exceptions.LocationAwareXMLStreamException;
 import org.docx4j.openpackaging.exceptions.PartTooLargeException;
 import org.docx4j.openpackaging.io3.stores.PartStore;
@@ -168,6 +169,23 @@ public abstract class JaxbXmlPart<E> /* used directly only by DocProps parts, Re
 	 * content it could not read with an empty tree. Cleared by {@link #setJaxbElement(Object)}.
 	 */
 	private Docx4JException unreadable = null;
+
+	/**
+	 * The lazy unmarshal of this part's source ran out of thread stack (content nested deeper than the stack holds,
+	 * on a route the parse depth limit doesn't keep within it): the part is unreadable from here on, as one whose
+	 * unmarshal threw (CR-065 D1), and saves its source bytes unchanged.  The StackOverflowError is an Error, which
+	 * would pass a caller's {@code catch (Exception)}; what a read throws instead has a
+	 * {@link LimitExceededException} for its cause.
+	 *
+	 * @return what this and each later read of the content throws
+	 * @since 17.3.8
+	 */
+	protected Docx4JException outOfStack(StackOverflowError e) {
+		jaxbElement = null; // it may have been set before a later stage of the unmarshal overflowed
+		unreadable = new Docx4JException("Problem with part " + this.getPartName(),
+				LimitExceededException.stackOverflow("unmarshalling " + this.getPartName(), e));
+		return unreadable;
+	}
 
 	/**
 	 * Whether this part has source content that could not be read (its unmarshal failed), as
@@ -351,6 +369,8 @@ public abstract class JaxbXmlPart<E> /* used directly only by DocProps parts, Re
 				unreadable = new Docx4JException("Problem with part " + this.getPartName(), e);
 				unexpectedRoot = unexpectedRootOf(e);
 				throw unreadable;
+			} catch (StackOverflowError e) {
+				throw outOfStack(e);
 //			} catch (Docx4JException e) {
 //				log.error(e.getMessage(), e);
 			} finally {

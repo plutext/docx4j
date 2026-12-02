@@ -137,6 +137,15 @@ public class FieldUpdater {
 	}
 
 	public void update(boolean processHeadersAndFooters) throws Docx4JException {
+		try {
+			updateGuarded(processHeadersAndFooters);
+		} catch (StackOverflowError e) {
+			// content nested deeper than the thread's stack: named, not an Error.  @since 17.3.8
+			throw org.docx4j.openpackaging.exceptions.LimitExceededException.stackOverflow("updating the fields", e);
+		}
+	}
+
+	private void updateGuarded(boolean processHeadersAndFooters) throws Docx4JException {
 
 		report = new StringBuilder();
 

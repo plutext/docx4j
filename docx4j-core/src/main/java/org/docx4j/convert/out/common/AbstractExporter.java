@@ -27,6 +27,7 @@ import org.docx4j.convert.out.OutputIncompleteException;
 import org.docx4j.model.images.ConversionImageHandler;
 import org.docx4j.openpackaging.exceptions.CyclicStylesException;
 import org.docx4j.openpackaging.exceptions.Docx4JException;
+import org.docx4j.openpackaging.exceptions.LimitExceededException;
 import org.docx4j.openpackaging.packages.OpcPackage;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.WordprocessingML.FontTablePart;
@@ -117,6 +118,8 @@ public abstract class AbstractExporter<CS extends AbstractConversionSettings, CC
 //			throw e;
 		} catch (OutputIncompleteException e) {
 			// strict, and something was left out (CR-089 D1): no output, the omission named
+			StackOverflowError overflow = LimitExceededException.stackOverflowIn(e);
+			if (overflow != null) throw outOfStack(conversionSettings, e, overflow); // under either handling
 			throw new Docx4JException(e.getMessage(), e);
 		} catch (IllegalArgumentException e) {
 			if (e.getMessage().contains("Only non-null Positions with an index can be checked")) {
@@ -124,12 +127,46 @@ public abstract class AbstractExporter<CS extends AbstractConversionSettings, CC
 			} else {
 				throw new Docx4JException("Exception exporting package", e);
 			}
+		} catch (StackOverflowError e) {
+			throw outOfStack(conversionSettings, e, e);
 		} catch (Exception e) {
+			StackOverflowError overflow = LimitExceededException.stackOverflowIn(e);
+			if (overflow != null) throw outOfStack(conversionSettings, e, overflow); // caught and wrapped on the way
 			throw new Docx4JException("Exception exporting package", e);
 		} finally {
 			reportBinding.close();
 			cleanupTemporaryImages(conversionSettings, conversionContext);
 		}
+	}
+
+	/**
+	 * The conversion ran out of thread stack: content nested or chained deeper than any bound docx4j applies.  No
+	 * output under either error handling; the exception to throw, in place of the {@code StackOverflowError} (an
+	 * Error, which would pass a caller's {@code catch (Exception)}): a {@code Docx4JException} whose cause is an
+	 * {@link OutputIncompleteException} for the report's {@link ConversionReport#STACK_OVERFLOW} entry, among whose
+	 * causes is the {@link LimitExceededException} standing for the error.
+	 *
+	 * @param thrown what reached the exporter: the error itself, or an exception with it among its causes
+	 * @since 17.3.8
+	 */
+	private Docx4JException outOfStack(CS conversionSettings, Throwable thrown, StackOverflowError overflow) {
+		LimitExceededException named = LimitExceededException.in(thrown);
+		Throwable cause = thrown;
+		if (named == null || !named.isStackOverflow()) {
+			named = LimitExceededException.stackOverflow("converting the package", overflow);
+			cause = named;
+		}
+		ConversionReport report = conversionSettings.getReport();
+		// reported already, where an element's or a step's guard met it wrapped in an exception
+		ConversionReport.Entry entry = thrown instanceof OutputIncompleteException
+				? ((OutputIncompleteException) thrown).getEntry() : null;
+		if (entry == null || !ConversionReport.STACK_OVERFLOW.equals(entry.getCode())) {
+			entry = report.add(ConversionReport.STACK_OVERFLOW, named.getMessage(), true, cause);
+		}
+		LocalLog.error(ConversionReport.STACK_OVERFLOW + ": " + named.getMessage() + "; no output");
+		if (cause instanceof OutputIncompleteException) return new Docx4JException(cause.getMessage(), cause);
+		OutputIncompleteException incomplete = new OutputIncompleteException(entry, cause, report.producerNote());
+		return new Docx4JException(incomplete.getMessage(), incomplete);
 	}
 
 	/**

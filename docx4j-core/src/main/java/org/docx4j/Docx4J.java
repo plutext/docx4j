@@ -489,6 +489,16 @@ public class Docx4J {
 	 */	
 	public static void bind(WordprocessingMLPackage wmlPackage, Document xmlDocument, int flags, DocxFetcher docxFetcher,
 			XsltProvider xsltProvider, String xsltFinisherfilename, Map<String, Map<String, Object>> finisherParams) throws Docx4JException {
+		try {
+			bindGuarded(wmlPackage, xmlDocument, flags, docxFetcher, xsltProvider, xsltFinisherfilename, finisherParams);
+		} catch (StackOverflowError e) {
+			// content or conditions nested deeper than the thread's stack: named, not an Error.  @since 17.3.8
+			throw org.docx4j.openpackaging.exceptions.LimitExceededException.stackOverflow("binding the content controls", e);
+		}
+	}
+
+	private static void bindGuarded(WordprocessingMLPackage wmlPackage, Document xmlDocument, int flags, DocxFetcher docxFetcher,
+			XsltProvider xsltProvider, String xsltFinisherfilename, Map<String, Map<String, Object>> finisherParams) throws Docx4JException {
 
 		StartEvent bindJobStartEvent = new StartEvent( WellKnownJobTypes.BIND, wmlPackage );
 		bindJobStartEvent.publish();

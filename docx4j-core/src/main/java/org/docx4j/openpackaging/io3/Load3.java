@@ -167,6 +167,15 @@ public class Load3 extends Load {
 	private OpcPackage existingPkg = null;
 	
 	public OpcPackage get() throws Docx4JException {
+		try {
+			return getGuarded();
+		} catch (StackOverflowError e) {
+			// parts chained or nested deeper than the thread's stack: named, not an Error.  @since 17.3.8
+			throw org.docx4j.openpackaging.exceptions.LimitExceededException.stackOverflow("loading the package", e);
+		}
+	}
+
+	private OpcPackage getGuarded() throws Docx4JException {
 		
 		long startTime = System.currentTimeMillis();				
 
