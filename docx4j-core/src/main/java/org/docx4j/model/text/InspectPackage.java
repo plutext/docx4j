@@ -164,13 +164,22 @@ final class InspectPackage {
 		return i < b.length && b[i] == '<';
 	}
 
+	/** The relationship parts by name, found through their source parts: made on the first lookup. */
+	private Map<String, RelationshipsPart> relationshipsParts;
+
 	/** A relationship part by its name, found through its source part. */
 	private RelationshipsPart relationshipsPart(String name) {
-		for (Part p : parts.values()) {
-			RelationshipsPart rp = p.getRelationshipsPart(false);
-			if (rp != null && rp.getPartName().getName().equals(name)) return rp;
+		if (relationshipsParts == null) {
+			// one pass, not one per lookup: a package of many parts was quadratic here (17.3.8)
+			relationshipsParts = new HashMap<String, RelationshipsPart>();
+			for (Part p : parts.values()) {
+				RelationshipsPart rp = p.getRelationshipsPart(false);
+				if (rp != null && !relationshipsParts.containsKey(rp.getPartName().getName())) {
+					relationshipsParts.put(rp.getPartName().getName(), rp);
+				}
+			}
 		}
-		return null;
+		return relationshipsParts.get(name);
 	}
 
 	/** A part's root element, or null. */
