@@ -77,19 +77,32 @@ public class Not implements Evaluable {
         return particle;
     }
 
+	/**
+	 * What it negates, or the named error where it holds nothing (until 17.3.8, a NullPointerException).
+	 * @since 17.3.8
+	 */
+	private Evaluable content() {
+		if (particle == null) throw new org.docx4j.model.datastorage.InputIntegrityException(NO_CONTENT);
+		return particle;
+	}
+
+	/** What an empty not says of itself.  @since 17.3.8 */
+	public static final String NO_CONTENT = "An OpenDoPE condition has a 'not' with no content: it must hold "
+			+ "one xpathref, conditionref, and, or or not";
+
 	public boolean evaluate(WordprocessingMLPackage pkg, 
 			Map<String, CustomXmlPart> customXmlDataStorageParts,
 			Map<String, Condition> conditionsMap,
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap) {
 
-		return !particle.evaluate(pkg, customXmlDataStorageParts, conditionsMap, xpathsMap);
+		return !content().evaluate(pkg, customXmlDataStorageParts, conditionsMap, xpathsMap);
     }
 	
 	public void listXPaths( List<org.opendope.xpaths.Xpaths.Xpath> theList, 
 			Map<String, Condition> conditionsMap,
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap) {
 		
-    	particle.listXPaths(theList, conditionsMap, xpathsMap);
+    	content().listXPaths(theList, conditionsMap, xpathsMap);
 		
 	}
 	
@@ -101,14 +114,14 @@ public class Not implements Evaluable {
 	 * @since 3.0.0
 	 */
 	public void mapIds(Map<String, String> xpathIdMap, Map<String, String> conditionIdMap) {
-		particle.mapIds(xpathIdMap, conditionIdMap);
+		if (particle != null) particle.mapIds(xpathIdMap, conditionIdMap);
 	}
 	
 
 	public String toString(Map<String, Condition> conditionsMap,
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap) {
 		
-		return "not(" + particle.toString(conditionsMap, xpathsMap) + ")";
+		return "not(" + content().toString(conditionsMap, xpathsMap) + ")";
 	}
     
     /**
@@ -132,7 +145,7 @@ public class Not implements Evaluable {
 			Map<String, Condition> conditionsMap,
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap)	{
 
-    	particle.repeat(xpathBase, index, conditionsMap, xpathsMap);
+    	content().repeat(xpathBase, index, conditionsMap, xpathsMap);
 		return null;
 	}	
     

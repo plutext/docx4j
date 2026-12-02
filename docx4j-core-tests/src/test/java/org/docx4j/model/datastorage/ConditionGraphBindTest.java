@@ -55,7 +55,8 @@ import org.xml.sax.InputSource;
  * each level);</li>
  * <li>refs are followed one from another at most {@link Conditionref#MAX_CHAIN} deep: a longer chain is a
  * LimitExceededException naming that limit, before anything is bound;</li>
- * <li>a condition with no content (one written as a conditionref alone) is refused by name;</li>
+ * <li>a condition with no content (one written as a conditionref alone), and an empty and, or or not, are refused
+ * by name;</li>
  * <li>a cycle is refused as it was.</li>
  * </ul>
  *
@@ -299,6 +300,42 @@ public class ConditionGraphBindTest {
 			throw new AssertionError("no exception");
 		} catch (InputIntegrityException expected) {
 			assertTrue(expected.getMessage(), expected.getMessage().contains("OpenDoPE condition 'c9' has no content"));
+		}
+	}
+
+	/** An and, an or or a not with nothing in it is refused by name too, where each was a NullPointerException */
+	@Test
+	public void anEmptyAndOrOrNotIsRefusedByName() throws Exception {
+		for (String operator : new String[] { "and", "or", "not" }) {
+			final WordprocessingMLPackage pkg = template(conditional("c1", "TEXT"),
+					"<condition id=\"c1\"><" + operator + "/></condition>");
+			Docx4JException e = BoundedRun.fails("an empty " + operator, Docx4JException.class, () -> {
+				Docx4J.bind(pkg, (org.w3c.dom.Document) null, Docx4J.FLAG_BIND_BIND_XML);
+				return null;
+			}, BoundedRun.DEFAULT_TIMEOUT_MS);
+			assertTrue(e.getMessage(), e.getMessage().contains("OpenDoPE condition 'c1' has a")
+					&& e.getMessage().contains(operator + " with no content"));
+		}
+
+		// asked of the and, or or not itself (a caller which hasn't had the graph checked)
+		Map<String, Condition> conditions = new HashMap<String, Condition>();
+		Map<String, org.opendope.xpaths.Xpaths.Xpath> xpaths = new HashMap<String, org.opendope.xpaths.Xpaths.Xpath>();
+		org.opendope.conditions.Evaluable[] empties = { new org.opendope.conditions.And(), new org.opendope.conditions.Or(), new Not() };
+		String[] words = { org.opendope.conditions.And.NO_CONTENT, org.opendope.conditions.Or.NO_CONTENT, Not.NO_CONTENT };
+		for (int i = 0; i < empties.length; i++) {
+			try {
+				empties[i].evaluate(null, null, conditions, xpaths);
+				throw new AssertionError("no exception");
+			} catch (InputIntegrityException expected) {
+				assertEquals(words[i], expected.getMessage());
+			}
+			try {
+				empties[i].toString(conditions, xpaths);
+				throw new AssertionError("no exception");
+			} catch (InputIntegrityException expected) {
+				assertEquals(words[i], expected.getMessage());
+			}
+			empties[i].mapIds(new HashMap<String, String>(), new HashMap<String, String>()); // nothing to map: no error
 		}
 	}
 

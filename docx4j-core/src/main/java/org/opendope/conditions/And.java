@@ -92,12 +92,27 @@ public class And implements Evaluable {
         return this.xpathrefOrAndOrOr;
     }
     
+	/**
+	 * What it holds, or the named error where it holds nothing (an empty and has no answer; until 17.3.8, a
+	 * NullPointerException).  @since 17.3.8
+	 */
+	private List<Evaluable> content() {
+		if (xpathrefOrAndOrOr == null || xpathrefOrAndOrOr.isEmpty()) {
+			throw new org.docx4j.model.datastorage.InputIntegrityException(NO_CONTENT);
+		}
+		return xpathrefOrAndOrOr;
+	}
+
+	/** What an empty and says of itself.  @since 17.3.8 */
+	public static final String NO_CONTENT = "An OpenDoPE condition has an 'and' with no content: it must hold "
+			+ "at least one xpathref, conditionref, and, or or not";
+
 	public boolean evaluate(WordprocessingMLPackage pkg, 
 			Map<String, CustomXmlPart> customXmlDataStorageParts,
 			Map<String, Condition> conditionsMap,
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap) {
 	
-    	for (Evaluable particle : xpathrefOrAndOrOr) {
+    	for (Evaluable particle : content()) {
     		
         	boolean result = particle.evaluate(pkg, customXmlDataStorageParts, conditionsMap, xpathsMap);
         	if (result==false) {
@@ -111,7 +126,7 @@ public class And implements Evaluable {
 			Map<String, Condition> conditionsMap,
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap) {
 		
-    	for (Evaluable particle : xpathrefOrAndOrOr) {
+    	for (Evaluable particle : content()) {
     		particle.listXPaths(theList, conditionsMap, xpathsMap);
     	}
 		
@@ -125,7 +140,7 @@ public class And implements Evaluable {
 	 * @since 3.0.0
 	 */
 	public void mapIds(Map<String, String> xpathIdMap, Map<String, String> conditionIdMap) {
-    	for (Evaluable particle : xpathrefOrAndOrOr) {
+    	for (Evaluable particle : getXpathrefOrAndOrOr()) {
     		particle.mapIds(xpathIdMap, conditionIdMap);
     	}
 	}
@@ -137,8 +152,8 @@ public class And implements Evaluable {
 		StringBuilder sb = new StringBuilder();
 		
 		int i = 0;
-		int total = xpathrefOrAndOrOr.size();
-    	for (Evaluable particle : xpathrefOrAndOrOr) {
+		int total = content().size();
+    	for (Evaluable particle : content()) {
     		sb.append(particle.toString(conditionsMap, xpathsMap));
     		i++;
     		if (i<total) {
@@ -154,7 +169,7 @@ public class And implements Evaluable {
 			Map<String, Condition> conditionsMap,
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap)	{
 
-    	for (Evaluable particle : xpathrefOrAndOrOr) {
+    	for (Evaluable particle : content()) {
     		particle.repeat(xpathBase, index, conditionsMap, xpathsMap);
     	}
 		return null;

@@ -208,14 +208,14 @@ public class OpenDoPEHandler {
 	/**
 	 * Verify the condition graph before anything walks it: that following <conditionref> edges never revisits a
 	 * condition (a cycle), never dangles (a ref to an absent id), and never goes more than
-	 * {@link Conditionref#MAX_CHAIN} refs deep; and that every condition and every not has content.  Each would
+	 * {@link Conditionref#MAX_CHAIN} refs deep; and that every condition, and, or and not has content.  Each would
 	 * otherwise fail in the recursive evaluate/toString/listXPaths/repeat methods at bind time (a cycle: see
 	 * GHSA-qw8x-rxfh-9qqq).
 	 *
 	 * <p>A depth-first walk with a stack of its own (it does not recurse, however long a chain is), in three
 	 * colours: on the path (open), done (its longest chain known), not yet seen.</p>
 	 *
-	 * @throws Docx4JException for a cycle, a dangling ref, or a condition or not without content
+	 * @throws Docx4JException for a cycle, a dangling ref, or a condition, and, or or not without content
 	 * @throws org.docx4j.openpackaging.exceptions.LimitExceededException for a chain of refs longer than the limit
 	 * @since 17.0.4 (iterative, and the chain limit, since 17.3.8)
 	 */
@@ -306,6 +306,10 @@ public class OpenDoPEHandler {
 			} else if (particle instanceof And || particle instanceof Or) {
 				List<Evaluable> children = particle instanceof And ? ((And) particle).getXpathrefOrAndOrOr()
 						: ((Or) particle).getXpathrefOrAndOrOr();
+				if (children.isEmpty()) {
+					throw new Docx4JException("OpenDoPE condition '" + c.getId() + "' has an "
+							+ (particle instanceof And ? "and" : "or") + " with no content; refusing to bind.");
+				}
 				for (int i = children.size() - 1; i >= 0; i--) { // pushed last first: popped in document order
 					if (children.get(i) != null) todo.push(children.get(i));
 				}
