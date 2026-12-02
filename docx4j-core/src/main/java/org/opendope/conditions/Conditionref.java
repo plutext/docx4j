@@ -69,27 +69,72 @@ public class Conditionref implements Evaluable {
         this.id = value;
     }
 
-	public boolean evaluate(WordprocessingMLPackage pkg, 
+	/**
+	 * The most conditionrefs followed one from another: a condition's ref to a condition whose content refers to
+	 * a third, and so on.  A longer chain is refused with a
+	 * {@link org.docx4j.openpackaging.exceptions.LimitExceededException}, by OpenDoPEHandler before it binds, and
+	 * by {@link #evaluate}, {@link #listXPaths}, {@link #toString(Map, Map)} and {@link #repeat} themselves, each
+	 * of which calls itself once per ref along the chain (so a cycle is refused by them too, as a chain without
+	 * end).
+	 *
+	 * @since 17.3.8
+	 */
+	public static final int MAX_CHAIN = 64;
+
+	/** How many conditionrefs deep this thread's walk is */
+	private static final ThreadLocal<int[]> CHAIN = new ThreadLocal<int[]>() {
+		@Override
+		protected int[] initialValue() {
+			return new int[1];
+		}
+	};
+
+	/** Steps into this ref: the condition it names.  The caller steps out with {@link #left()} in a finally. */
+	private Condition entered(Map<String, Condition> conditionsMap) {
+		//Condition particle = ConditionsPart.getConditionById(conditions, id);
+		Condition particle = conditionsMap.get(id);
+		if (particle == null) {
+			throw new org.docx4j.model.datastorage.InputIntegrityException(
+					"OpenDoPE conditionref points to missing condition '" + id + "'.");
+		}
+		int[] depth = CHAIN.get();
+		if (depth[0] >= MAX_CHAIN) {
+			throw new org.docx4j.openpackaging.exceptions.LimitExceededException(
+					"the chain of OpenDoPE conditionrefs at the ref to condition '" + id + "'", MAX_CHAIN);
+		}
+		depth[0]++;
+		return particle;
+	}
+
+	private static void left() {
+		CHAIN.get()[0]--;
+	}
+
+	public boolean evaluate(WordprocessingMLPackage pkg,
 			Map<String, CustomXmlPart> customXmlDataStorageParts,
 			Map<String, Condition> conditionsMap,
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap) {
-		
-		//Condition particle = ConditionsPart.getConditionById(conditions, id);
-		Condition particle = conditionsMap.get(id);
-    	return particle.evaluate(pkg, customXmlDataStorageParts, conditionsMap, xpathsMap);
+
+		Condition particle = entered(conditionsMap);
+		try {
+			return particle.evaluate(pkg, customXmlDataStorageParts, conditionsMap, xpathsMap);
+		} finally {
+			left();
+		}
     }
-	
-	public void listXPaths( List<org.opendope.xpaths.Xpaths.Xpath> theList, 
+
+	public void listXPaths( List<org.opendope.xpaths.Xpaths.Xpath> theList,
 			Map<String, Condition> conditionsMap,
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap) {
-		
-		//Condition particle = ConditionsPart.getConditionById(conditions, id);
-		Condition particle = conditionsMap.get(id);
 
-    	particle.listXPaths(theList, conditionsMap, xpathsMap);
-		
+		Condition particle = entered(conditionsMap);
+		try {
+			particle.listXPaths(theList, conditionsMap, xpathsMap);
+		} finally {
+			left();
+		}
 	}
-	
+
 	/**
 	 * Map the IDs used in this condition to new values; useful for merging ConditionParts.
 	 * 
@@ -111,24 +156,27 @@ public class Conditionref implements Evaluable {
 	public String toString(Map<String, Condition> conditionsMap,
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap) {
 
-		//Condition particle = ConditionsPart.getConditionById(conditions, id);
-		Condition particle = conditionsMap.get(id);
-		return particle.toString(conditionsMap, xpathsMap);
+		Condition particle = entered(conditionsMap);
+		try {
+			return particle.toString(conditionsMap, xpathsMap);
+		} finally {
+			left();
+		}
 	}
-    
+
 	public Condition repeat(String xpathBase,
 			int index,
 			Map<String, Condition> conditionsMap,
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap)	{
 
-		// Condition particle = ConditionsPart.getConditionById(conditions, id);
-		Condition particle = conditionsMap.get(id);
-
-		Condition newCondition = particle.repeat(xpathBase, index, conditionsMap, xpathsMap);
-		
-		this.id = newCondition.getId();
-
+		Condition particle = entered(conditionsMap);
+		try {
+			Condition newCondition = particle.repeat(xpathBase, index, conditionsMap, xpathsMap);
+			this.id = newCondition.getId();
+		} finally {
+			left();
+		}
     	return null;
-	}	
-	
+	}
+
 }

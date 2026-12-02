@@ -206,67 +206,113 @@ public class OpenDoPEHandler {
 	}
 
 	/**
-	 * Verify that following <conditionref> edges through the condition graph never
-	 * revisits a condition (a cycle) and never dangles (a ref to an absent id).
-	 * Either case would otherwise cause the recursive evaluate/toString/listXPaths/
-	 * repeat methods to blow the stack or NPE at bind time; see GHSA-qw8x-rxfh-9qqq.
-	 * Uses standard three-colour DFS: onStack = being visited, checked = proven acyclic.
+	 * Verify the condition graph before anything walks it: that following <conditionref> edges never revisits a
+	 * condition (a cycle), never dangles (a ref to an absent id), and never goes more than
+	 * {@link Conditionref#MAX_CHAIN} refs deep; and that every condition and every not has content.  Each would
+	 * otherwise fail in the recursive evaluate/toString/listXPaths/repeat methods at bind time (a cycle: see
+	 * GHSA-qw8x-rxfh-9qqq).
 	 *
-	 * @since 17.0.4
+	 * <p>A depth-first walk with a stack of its own (it does not recurse, however long a chain is), in three
+	 * colours: on the path (open), done (its longest chain known), not yet seen.</p>
+	 *
+	 * @throws Docx4JException for a cycle, a dangling ref, or a condition or not without content
+	 * @throws org.docx4j.openpackaging.exceptions.LimitExceededException for a chain of refs longer than the limit
+	 * @since 17.0.4 (iterative, and the chain limit, since 17.3.8)
 	 */
-	private static void checkConditionGraphAcyclic(Map<String, Condition> conditionsMap)
+	static void checkConditionGraphAcyclic(Map<String, Condition> conditionsMap)
 			throws Docx4JException {
-		Set<String> checked = new HashSet<String>();
-		for (Condition c : conditionsMap.values()) {
-			checkConditionAcyclic(c, conditionsMap, new HashSet<String>(), checked);
+		// done: the number of refs on the longest chain from the condition
+		Map<Condition, Integer> longest = new java.util.IdentityHashMap<Condition, Integer>();
+		Set<Condition> open = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Condition, Boolean>());
+		java.util.ArrayDeque<ConditionVisit> path = new java.util.ArrayDeque<ConditionVisit>();
+
+		for (Condition root : conditionsMap.values()) {
+			if (longest.containsKey(root)) continue;
+			path.push(new ConditionVisit(root, referencedConditions(root, conditionsMap)));
+			open.add(root);
+			while (!path.isEmpty()) {
+				ConditionVisit visit = path.peek();
+				if (visit.next < visit.targets.size()) {
+					Condition target = visit.targets.get(visit.next++);
+					if (open.contains(target)) {
+						throw new Docx4JException("Cyclic OpenDoPE condition detected: '" + target.getId()
+								+ "' references itself directly or transitively; refusing to bind.");
+					}
+					Integer known = longest.get(target);
+					if (known != null) {
+						visit.longest = Math.max(visit.longest, known + 1); // proven earlier, by another path
+					} else {
+						path.push(new ConditionVisit(target, referencedConditions(target, conditionsMap)));
+						open.add(target);
+					}
+				} else {
+					path.pop();
+					open.remove(visit.condition);
+					longest.put(visit.condition, visit.longest);
+					if (visit.longest > Conditionref.MAX_CHAIN) {
+						throw new org.docx4j.openpackaging.exceptions.LimitExceededException(
+								"the chain of OpenDoPE conditionrefs from condition '" + visit.condition.getId() + "'",
+								Conditionref.MAX_CHAIN, "refusing to bind");
+					}
+					if (!path.isEmpty()) {
+						path.peek().longest = Math.max(path.peek().longest, visit.longest + 1);
+					}
+				}
+			}
 		}
 	}
 
-	private static void checkConditionAcyclic(Condition c, Map<String, Condition> conditionsMap,
-			Set<String> onStack, Set<String> checked) throws Docx4JException {
-		String id = c.getId();
-		if (id != null) {
-			if (onStack.contains(id)) {
-				throw new Docx4JException("Cyclic OpenDoPE condition detected: '" + id
-						+ "' references itself directly or transitively; refusing to bind.");
-			}
-			if (checked.contains(id)) {
-				return; // already proven acyclic via an earlier path
-			}
-			onStack.add(id);
-		}
-		checkParticleAcyclic(c.getParticle(), conditionsMap, onStack, checked);
-		if (id != null) {
-			onStack.remove(id);
-			checked.add(id);
+	/** A condition on the walk's path: the conditions it refers to, and how far through them the walk is */
+	private static final class ConditionVisit {
+		final Condition condition;
+		final List<Condition> targets;
+		int next = 0;
+		int longest = 0;
+
+		ConditionVisit(Condition condition, List<Condition> targets) {
+			this.condition = condition;
+			this.targets = targets;
 		}
 	}
 
-	private static void checkParticleAcyclic(Evaluable particle, Map<String, Condition> conditionsMap,
-			Set<String> onStack, Set<String> checked) throws Docx4JException {
-		if (particle == null) {
-			return;
+	/**
+	 * The conditions this one's content refers to (each conditionref in its and, or and not, in document order),
+	 * found without recursing.
+	 */
+	private static List<Condition> referencedConditions(Condition c, Map<String, Condition> conditionsMap)
+			throws Docx4JException {
+		if (c.getParticle() == null) {
+			throw new Docx4JException(Condition.noContent(c.getId()) + "; refusing to bind.");
 		}
-		if (particle instanceof Conditionref) {
-			String refId = ((Conditionref) particle).getId();
-			Condition target = conditionsMap.get(refId);
-			if (target == null) {
-				throw new Docx4JException("OpenDoPE conditionref points to missing condition '"
-						+ refId + "'.");
+		List<Condition> targets = new ArrayList<Condition>();
+		java.util.ArrayDeque<Evaluable> todo = new java.util.ArrayDeque<Evaluable>();
+		todo.push(c.getParticle());
+		while (!todo.isEmpty()) {
+			Evaluable particle = todo.pop();
+			if (particle instanceof Conditionref) {
+				String refId = ((Conditionref) particle).getId();
+				Condition target = conditionsMap.get(refId);
+				if (target == null) {
+					throw new Docx4JException("OpenDoPE conditionref points to missing condition '"
+							+ refId + "'.");
+				}
+				targets.add(target);
+			} else if (particle instanceof Not) {
+				if (((Not) particle).getParticle() == null) {
+					throw new Docx4JException("OpenDoPE condition '" + c.getId() + "' has a not with no content"
+							+ "; refusing to bind.");
+				}
+				todo.push(((Not) particle).getParticle());
+			} else if (particle instanceof And || particle instanceof Or) {
+				List<Evaluable> children = particle instanceof And ? ((And) particle).getXpathrefOrAndOrOr()
+						: ((Or) particle).getXpathrefOrAndOrOr();
+				for (int i = children.size() - 1; i >= 0; i--) { // pushed last first: popped in document order
+					if (children.get(i) != null) todo.push(children.get(i));
+				}
 			}
-			checkConditionAcyclic(target, conditionsMap, onStack, checked);
-		} else if (particle instanceof Not) {
-			checkParticleAcyclic(((Not) particle).getParticle(), conditionsMap, onStack, checked);
-		} else if (particle instanceof And) {
-			for (Evaluable e : ((And) particle).getXpathrefOrAndOrOr()) {
-				checkParticleAcyclic(e, conditionsMap, onStack, checked);
-			}
-		} else if (particle instanceof Or) {
-			for (Evaluable e : ((Or) particle).getXpathrefOrAndOrOr()) {
-				checkParticleAcyclic(e, conditionsMap, onStack, checked);
-			}
+			// Xpathref is a leaf: nothing to follow
 		}
-		// Xpathref is a leaf: nothing to recurse into
+		return targets;
 	}
 
 	private DomToXPathMap domToXPathMap = null;

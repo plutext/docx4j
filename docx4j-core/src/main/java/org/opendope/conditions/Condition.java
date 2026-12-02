@@ -120,7 +120,62 @@ public class Condition implements Evaluable {
         this.particle = value;
     }
     
-	public boolean evaluate(WordprocessingMLPackage pkg, 
+	/**
+	 * What a condition with no content says of itself, where it is asked for it: a condition holds one xpathref,
+	 * and, or or not, and a conditionref is not among them, so a condition written as a conditionref alone reads
+	 * as one with nothing in it.  @since 17.3.8
+	 */
+	public static String noContent(String id) {
+		return "OpenDoPE condition '" + id + "' has no content: it must hold an xpathref, and, or or not "
+				+ "(a conditionref alone is not a condition; put it in an and)";
+	}
+
+	/** The content, or the named error where there is none (until 17.3.8, a NullPointerException) */
+	private Evaluable content() {
+		if (particle == null) throw new org.docx4j.model.datastorage.InputIntegrityException(noContent(id));
+		return particle;
+	}
+
+	/** One outermost call's work on this thread, and what it has worked out so far, by condition (identity) */
+	private static final class Walk<V> {
+		int depth = 0;
+		final java.util.IdentityHashMap<Condition, V> done = new java.util.IdentityHashMap<Condition, V>();
+	}
+
+	private static final ThreadLocal<Walk<Boolean>> EVALUATION = new ThreadLocal<Walk<Boolean>>();
+	private static final ThreadLocal<Walk<Condition>> REPETITION = new ThreadLocal<Walk<Condition>>();
+
+	/**
+	 * Whether the condition holds.
+	 *
+	 * <p>Within one outermost call (the condition a content control names, and every condition its refs lead
+	 * to), each condition is evaluated once, and its answer used wherever else it is referred to: a condition
+	 * is a function of the data alone, which doesn't change while it is evaluated.  Until 17.3.8 a condition
+	 * referred to twice was evaluated twice, and so on down, twice as often at each level.</p>
+	 */
+	public boolean evaluate(WordprocessingMLPackage pkg,
+			Map<String, CustomXmlPart> customXmlDataStorageParts,
+			Map<String, Condition> conditionsMap,
+			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap) {
+
+		Walk<Boolean> walk = EVALUATION.get();
+		if (walk == null) {
+			walk = new Walk<Boolean>();
+			EVALUATION.set(walk);
+		}
+		Boolean known = walk.done.get(this);
+		if (known != null) return known.booleanValue();
+		walk.depth++;
+		try {
+			boolean result = evaluateOnce(pkg, customXmlDataStorageParts, conditionsMap, xpathsMap);
+			walk.done.put(this, Boolean.valueOf(result));
+			return result;
+		} finally {
+			if (--walk.depth == 0) EVALUATION.remove();
+		}
+	}
+
+	private boolean evaluateOnce(WordprocessingMLPackage pkg,
 			Map<String, CustomXmlPart> customXmlDataStorageParts,
 			Map<String, Condition> conditionsMap,
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap) {
@@ -275,7 +330,7 @@ public class Condition implements Evaluable {
 			
 		}
 
-		return particle.evaluate(pkg, customXmlDataStorageParts, conditionsMap, xpathsMap);
+		return content().evaluate(pkg, customXmlDataStorageParts, conditionsMap, xpathsMap);
     }
 	
 	private  String extractPath(String xpath) {
@@ -303,7 +358,7 @@ public class Condition implements Evaluable {
 			Map<String, Condition> conditionsMap,
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap) {
 		
-    	particle.listXPaths(theList, conditionsMap, xpathsMap);
+    	content().listXPaths(theList, conditionsMap, xpathsMap);
 		
 	}
 	
@@ -322,14 +377,46 @@ public class Condition implements Evaluable {
 	public String toString(Map<String, Condition> conditionsMap,
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap) {
 
-		return particle.toString(conditionsMap, xpathsMap);
+		return content().toString(conditionsMap, xpathsMap);
 	}
 	
+	/**
+	 * The copy of this condition for one instance of a repeat, its xpaths those of the instance, and the
+	 * conditions it refers to copied likewise.
+	 *
+	 * <p>Within one outermost call (one xpath base and index), each condition is copied once, and the copy
+	 * used wherever else the condition is referred to.  Until 17.3.8 a condition referred to twice was copied
+	 * twice (the second replacing the first under the same id), and so on down.</p>
+	 */
 	public Condition repeat(String xpathBase,
 			int index,
 			Map<String, Condition> conditionsMap,
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap)	{
-		
+
+		Walk<Condition> walk = REPETITION.get();
+		if (walk == null) {
+			walk = new Walk<Condition>();
+			REPETITION.set(walk);
+		}
+		Condition known = walk.done.get(this);
+		if (known != null) return known;
+		walk.depth++;
+		try {
+			Condition copy = repeatOnce(xpathBase, index, conditionsMap, xpathsMap);
+			walk.done.put(this, copy);
+			return copy;
+		} finally {
+			if (--walk.depth == 0) REPETITION.remove();
+		}
+	}
+
+	private Condition repeatOnce(String xpathBase,
+			int index,
+			Map<String, Condition> conditionsMap,
+			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap)	{
+
+		content(); // or the named error
+
 		Condition newCondition;
 		
 		/* Avoid deepCopy for common simple cases:
