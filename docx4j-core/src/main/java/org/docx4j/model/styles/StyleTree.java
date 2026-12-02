@@ -21,6 +21,7 @@ import org.slf4j.LoggerFactory;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -207,102 +208,86 @@ public class StyleTree {
         }        
 	}
 	
+	/**
+	 * Adds the style to the tree, with the styles it is based on that are not there yet.
+	 *
+	 * <p>The basedOn chain is climbed in a loop, not by recursion, to a style already in the tree (under which the
+	 * chain then hangs) or to the chain's end: a style based on nothing, on a style that doesn't exist, or on a style
+	 * already met in this climb (a cycle); the chain's top style then hangs from the root, as if based on the
+	 * document defaults. A chain has no length limit here: a style's HTML class attribute lists only the nearest
+	 * styles Word applies ({@link #getHtmlClassAttributeValue}), wherever the style sits in the tree.</p>
+	 *
+	 * @return the style's node, or null if it is not added (it doesn't exist, or its w:basedOn has no w:val)
+	 */
 	private Node<AugmentedStyle> addNode(String styleId, Map<String, Style> allStyles,
 			Tree<AugmentedStyle> tree) throws CyclicStylesException {
-		
-		// wrapper that starts a fresh seen set for cycle detection
-		List<String> seen = new ArrayList<String>();		
-		return this.addNodeInternal(styleId, allStyles, tree, seen);
-	}
 
-	
-	private Node<AugmentedStyle> addNodeInternal(String styleId, Map<String, Style> allStyles,
-			Tree<AugmentedStyle> tree, List<String> seen ) throws CyclicStylesException {
-
-		// Detect cycles
-		if (StyleUtil.isCyclic(styleId, seen, log)) {
-			log.warn(styleId + " not re-added to tree");
+		List<Style> chain = new ArrayList<Style>(); // styleId's style first, then the style it is based on, ...
+		Set<String> inChain = new HashSet<String>();
+		List<String> seen = new ArrayList<String>(); // in order, for the cycle report
+		Node<AugmentedStyle> anchor = null; // a node already in the tree that the chain hangs from; null: the root
+		String id = styleId;
+		while (true) {
+			if (inChain.contains(id)) {
+				StyleUtil.isCyclic(id, seen, log); // reports the cycle (throws if docx4j.properties says so)
+				log.warn(id + " not re-added to tree");
+				break;
+			}
+			Style style = allStyles.get(id);
+			if (style == null) {
+				log.error("Couldn't find style: " + id);
+				break;
+			}
+			if (style.getBasedOn() != null && style.getBasedOn().getVal() == null) {
+				log.error("No basedOn set for: " + style.getStyleId());
+				break;
+			}
+			chain.add(style);
+			inChain.add(id);
+			seen.add(id);
+			if (style.getBasedOn() == null) {
+				break;
+			}
+			String basedOn = style.getBasedOn().getVal();
+			log.debug(id + " ..based on " + basedOn);
+			anchor = tree.get(basedOn);
+			if (anchor != null) {
+				break;
+			}
+			id = basedOn;
+		}
+		if (chain.isEmpty()) {
 			return null;
 		}
-		seen.add(styleId);		
-		
-		log.debug(styleId);
-    	Style style = allStyles.get(styleId);
-        if (style == null ) {
-        	log.error("Couldn't find style: " + styleId);
-    		seen.remove(styleId);
-        	return null;
-        } 	        		
-		
-    	
-    	// Find its parent
-    	if (style.getBasedOn()==null) {
 
-			// Make it basedOn DocDefaults.
-    		// But we have to clone it first, so we don't alter the document proper
-    		Style clonedStyle = XmlUtils.deepCopy(style);
-    		
-    		BasedOn based = Context.getWmlObjectFactory().createStyleBasedOn();
-    		based.setVal(ROOT_NAME);		
-    		clonedStyle.setBasedOn(based);
-    		    		
-        	AugmentedStyle as = new AugmentedStyle(clonedStyle);        	
-        	Node<AugmentedStyle> n = 
-        		 new Node<AugmentedStyle>(tree, styleId, as); 
-    		    		
-    		// You can have more than 1 node which isn't based on anything
-			log.debug("Style " + styleId + " is not based on anything; attaching to root.");
-			tree.getRootElement().addChild(n);
-			
-			seen.remove(styleId);
-        	return n;
-						
-    	} else if (style.getBasedOn().getVal()!=null) {
-    		
-        	AugmentedStyle as = new AugmentedStyle(style);        	
-        	Node<AugmentedStyle> n = 
-        		 new Node<AugmentedStyle>(tree, styleId, as); 
-    		
-        	String basedOnStyleName = style.getBasedOn().getVal();   
-        	log.debug("..based on " + basedOnStyleName);        	
-        	if (tree.get(basedOnStyleName)==null) {
-        		Node<AugmentedStyle> parent = addNodeInternal(basedOnStyleName, allStyles, tree, seen);
-        		if (parent==null) {
-        			log.warn("Couldn't find parent style " + basedOnStyleName + " for " + styleId  + ", so attaching to root.");
-        			
-        			// Make it basedOn DocDefaults.
-            		// But we have to clone it first, so we don't alter the document proper       			
-            		Style clonedStyle = XmlUtils.deepCopy(style);
-            		
-            		BasedOn based = Context.getWmlObjectFactory().createStyleBasedOn();
-            		based.setVal(ROOT_NAME);		
-            		clonedStyle.setBasedOn(based);
-            		    		
-                	AugmentedStyle as2 = new AugmentedStyle(clonedStyle);        	
-                	Node<AugmentedStyle> n2 = 
-                		 new Node<AugmentedStyle>(tree, styleId, as2); 
-                	
-        			tree.getRootElement().addChild(n2);
-        			
-        		} else {
-        			log.debug("Adding " + n.styleId+ " as child of " + parent.styleId);
-        			
-        			parent.addChild(n);
-        		}
-        	} else {
-    			log.debug("Adding " + n.styleId+ " as child of " + basedOnStyleName);
-        		tree.get(basedOnStyleName).addChild(n);
-        	}
-
-    		seen.remove(styleId);
-        	return n;
-        	
-    	} else {
-    		log.error("No basedOn set for: " + style.getStyleId() );
-    		seen.remove(styleId);
-        	return null;
-    	}
-    	
+		// Attach from the top of the chain down
+		Node<AugmentedStyle> parent = anchor;
+		Node<AugmentedStyle> n = null;
+		for (int i = chain.size() - 1; i >= 0; i--) {
+			Style style = chain.get(i);
+			if (parent == null) {
+				// Based on nothing (or on nothing usable): make it basedOn DocDefaults, on a clone, so as not to
+				// alter the document proper. You can have more than 1 node which isn't based on anything.
+				if (style.getBasedOn() != null) {
+					log.warn("Couldn't find parent style " + style.getBasedOn().getVal() + " for "
+							+ style.getStyleId() + ", so attaching to root.");
+				} else {
+					log.debug("Style " + style.getStyleId() + " is not based on anything; attaching to root.");
+				}
+				Style clonedStyle = XmlUtils.deepCopy(style);
+				BasedOn based = Context.getWmlObjectFactory().createStyleBasedOn();
+				based.setVal(ROOT_NAME);
+				clonedStyle.setBasedOn(based);
+				n = new Node<AugmentedStyle>(tree, style.getStyleId(), new AugmentedStyle(clonedStyle));
+				tree.getRootElement().addChild(n);
+			} else {
+				n = new Node<AugmentedStyle>(tree, style.getStyleId(), new AugmentedStyle(style));
+				log.debug("Adding " + n.styleId + " as child of " + parent.styleId);
+				parent.addChild(n);
+			}
+			parent = n;
+		}
+		return n;
 	}
 	
 /*	
@@ -367,20 +352,32 @@ public class StyleTree {
 	}
 */
 	
+	/**
+	 * The HTML class attribute for a style's node: the style and the styles it is based on, nearest first, at most
+	 * {@link StyleUtil#BASED_ON_CHAIN_LIMIT} of them (the styles that apply), then the root's (the document
+	 * defaults), each followed by a space. The CSS rules come in tree order, a style's after those it is based on.
+	 */
 	public static String getHtmlClassAttributeValue(Tree<AugmentedStyle> tree,
 			Node<AugmentedStyle> n) {
     	if (n==null) {
     		log.error("Null node passed");
     		return null;
     	}
-        List<Node<AugmentedStyle>> classVals =  tree.climb(n);
-    	StringBuffer sb = new StringBuffer();
-        for (Node<AugmentedStyle> valNode : classVals) { 
-        	// Avoid including root node (eg dummy character root node)
+    	Node<AugmentedStyle> root = tree.getRootElement();
+    	StringBuilder sb = new StringBuilder();
+    	int styles = 0;
+    	// up from the node: no further than the styles that apply (a chain may be far longer)
+    	for (Node<AugmentedStyle> valNode = n; valNode != null && !valNode.equals(root)
+    			&& styles < StyleUtil.BASED_ON_CHAIN_LIMIT; valNode = valNode.getParent()) {
         	if (valNode.getData()!=null) {
         		sb.append(valNode.styleId + " ");
+        		styles++;
         	}
-        }
+    	}
+    	// the root (the document defaults); not a dummy root of no data (eg the character root node)
+    	if (root != null && root.getData() != null) {
+    		sb.append(root.styleId + " ");
+    	}
         return sb.toString();
 	}
 	

@@ -1,9 +1,14 @@
 package org.docx4j.model.styles;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -89,37 +94,39 @@ public class Tree<T> {
     }
      
     /**
-     * Walks the Tree in pre-order style. This is a recursive method, and is
-     * called from the toList() method with the root element as the first
-     * argument. It appends to the second argument, which is passed by reference     
-     * as it recurses down the tree.
+     * Walks the Tree in pre-order style, appending each node to list. Iterative (an explicit stack, children pushed
+     * in reverse so they come off in order), so a tree of any depth is walked without a deep Java stack; a node met
+     * a second time is not walked again.
      * @param element the starting element.
      * @param list the output of the walk.
      */
     private void walk(Node<T> element, List<Node<T>> list) {
     	if (element==null) {return;}
-        list.add(element);
-        for (Node<T> data : element.getChildren()) {
-            walk(data, list);
-        }
+    	Set<Node<T>> seen = Collections.newSetFromMap(new IdentityHashMap<Node<T>, Boolean>());
+    	Deque<Node<T>> stack = new ArrayDeque<Node<T>>();
+    	stack.push(element);
+    	while (!stack.isEmpty()) {
+    		Node<T> n = stack.pop();
+    		if (!seen.add(n)) continue;
+    		list.add(n);
+    		List<Node<T>> children = n.getChildren();
+    		for (int i = children.size() - 1; i >= 0; i--) {
+    			if (children.get(i) != null) stack.push(children.get(i));
+    		}
+    	}
     }
 
+    /**
+     * The node, then its parent, and so on up to the root (or to a node with no parent).
+     * Iterative, so a chain of any length is climbed without a deep Java stack.
+     */
     public List<Node<T>> climb(Node<T> n) {
         List<Node<T>> list = new ArrayList<Node<T>>();
-        climb(n, list);
-        return list;
-    }	    
-    private List<Node<T>> climb(Node<T> n, List<Node<T>> list) {
-        list.add(n);
-    	if (n.equals(this.rootElement)) {
-    		return list;
-    	} else {
-    		Node<T> parent = n.getParent();
-    		if (parent==null) { // no basedOn    			
-    			return list; 
-    		}
-	        climb(parent, list);
-    	}
+    	Set<Node<T>> seen = Collections.newSetFromMap(new IdentityHashMap<Node<T>, Boolean>());
+        for (Node<T> x = n; x != null && seen.add(x); x = x.getParent()) {
+        	list.add(x);
+        	if (x.equals(this.rootElement)) break;
+        }
         return list;
     }
     

@@ -3253,10 +3253,34 @@ public class StyleUtil {
 		PropertyCatalogue.unset(PropertyCatalogue.PARAGRAPH, source, destination);
 	}
 
+	/**
+	 * The most styles of a w:basedOn chain that apply, counting the style itself: a style's properties come from it
+	 * and the nearest styles it is based on, up to this many in all (PropertyResolver.ancestry; the HTML export's
+	 * classes); the styles further up the chain are not applied. The document defaults apply whatever the chain's
+	 * length. Word, too, applies only part of a very long chain (a style 40 deep takes nothing from the 20 styles
+	 * at its chain's base), by a rule not yet pinned.
+	 *
+	 * @since 17.3.8 (the limit was 33 before, reported as a cycle)
+	 */
+	public static final int BASED_ON_CHAIN_LIMIT = 33;
+
+	/**
+	 * Whether a walk up a w:basedOn chain stops at styleId: if it is already in seen (a cycle: reported, and thrown
+	 * as a CyclicStylesException where docx4j.openpackaging.exceptions.CyclicStylesException.throw is true), or if
+	 * seen holds {@link #BASED_ON_CHAIN_LIMIT} styles already (the chain is longer than the styles that apply: not
+	 * an error, nothing thrown).
+	 *
+	 * @param seen the styles of the walk so far, from the one it started at
+	 */
 	public static boolean isCyclic(String styleId, List<String> seen, Logger logger) throws CyclicStylesException  {
 		
-		if (seen.contains(styleId)
-				|| seen.size()>32) { // hardcoded limit on deep basedOn hierarchies 
+		if (!seen.contains(styleId)
+				&& seen.size() >= BASED_ON_CHAIN_LIMIT) {
+			logger.info("w:basedOn chain longer than " + BASED_ON_CHAIN_LIMIT + " styles: " + styleId
+					+ " and the styles it is based on are not applied to " + (seen.isEmpty() ? styleId : seen.get(0)));
+			return true;
+		}
+		if (seen.contains(styleId)) {
 			
 			logger.warn("Cycle detected in style basedOn hierarchy for: " + styleId + " - stopping");
 			
