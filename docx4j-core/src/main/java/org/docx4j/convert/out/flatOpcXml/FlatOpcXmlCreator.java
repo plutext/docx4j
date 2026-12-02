@@ -623,7 +623,13 @@ public class FlatOpcXmlCreator implements Output {
 			return;
 		}
 		
-		if (part instanceof BinaryPart ) {
+		if (part.isContentMissing()) {
+			// as io3.Save: a part the package it was loaded from didn't hold isn't written, its relationship kept.
+			// Until 17.3.8 it failed the Flat OPC save.
+			log.warn(part.getPartName() + " is named by a relationship but wasn't in the package it was loaded from: not written,"
+					+ " its relationship kept as the package had it");
+
+		} else if (part instanceof BinaryPart ) {
 			log.debug(".. saving binary stuff" );
 			saveRawBinaryPart( part );
 			

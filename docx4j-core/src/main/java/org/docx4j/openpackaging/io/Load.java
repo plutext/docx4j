@@ -320,6 +320,12 @@ public class Load {
 					}
 					CustomXmlDataStoragePropertiesPart customXmlProps = 
 						(CustomXmlDataStoragePropertiesPart)entry.getRelationshipsPart().getPart(r);
+					if (customXmlProps!=null && customXmlProps.isContentMissing()) {
+						// its relationship names it, the package doesn't hold it (17.3.8): no item id to register the store by
+						log.warn(entry.getPartName() + ": its properties part " + customXmlProps.getPartName()
+								+ " isn't in the package, so it has no item id and isn't registered");
+						continue;
+					}
 					if (customXmlProps==null) {
 						log.error(".. but the target seems to be missing?");
 						

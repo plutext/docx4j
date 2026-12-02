@@ -34,6 +34,7 @@ public final class DefaultXmlPart extends XmlPart {
 	@Override
 	public org.w3c.dom.Document getDocument() throws Docx4JException {
 		// Used when saving to JCR
+		if (isContentMissing()) throw contentMissing();
 		return doc;
 	}
 	

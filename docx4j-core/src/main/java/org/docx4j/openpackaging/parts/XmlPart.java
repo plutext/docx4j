@@ -99,6 +99,17 @@ public abstract class XmlPart extends Part {
 		discardCacheXPathObject(); // its DTM is of the old document (issue 703)
 	}
 	
+	/** @since 17.3.8 */
+	@Override
+	public boolean isContentMissing() {
+		return super.isContentMissing() && doc == null;
+	}
+
+	/**
+	 * @throws org.docx4j.openpackaging.exceptions.PartContentMissingException (unchecked) where the package this part was
+	 * loaded from names the part in a relationship but doesn't hold it ({@link #isContentMissing()}); until 17.3.8
+	 * such a package didn't load ("Problems parsing InputStream for part").
+	 */
 	public abstract Document getDocument() throws Docx4JException;
 	
 	/**

@@ -126,10 +126,20 @@ public final class CustomXmlDataStoragePart extends Part implements CustomXmlPar
 	}
 
 	private CustomXmlDataStorage data;  // probably org.docx4j.model.datastorage.CustomXmlDataStorageImpl
+	/** @since 17.3.8 */
+	@Override
+	public boolean isContentMissing() {
+		return super.isContentMissing() && data == null;
+	}
+
 	/**
 	 * @return the data
+	 * @throws org.docx4j.openpackaging.exceptions.PartContentMissingException (unchecked) where the package this part was
+	 * loaded from names the part in a relationship but doesn't hold it ({@link #isContentMissing()}); until 17.3.8
+	 * such a package didn't load ("Failed to getPart", a NullPointerException its cause).
 	 */
 	public CustomXmlDataStorage getData() {
+		if (isContentMissing()) throw contentMissing();
 //		if (log.isDebugEnabled()) {
 //			log.debug(data.getClass().getName());
 //		}

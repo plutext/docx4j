@@ -397,7 +397,7 @@ public class Load3 extends Load {
 			RelationshipsPart own = s.part.getRelationshipsPart();
 			Relationship props = own == null ? null : own.getRelationshipByType(Namespaces.CUSTOM_XML_DATA_STORAGE_PROPERTIES);
 			Part target = props == null ? null : own.getPart(props);
-			if (target instanceof CustomXmlDataStoragePropertiesPart) itemId = ((CustomXmlDataStoragePropertiesPart) target).getItemId();
+			if (target instanceof CustomXmlDataStoragePropertiesPart && !target.isContentMissing()) itemId = ((CustomXmlDataStoragePropertiesPart) target).getItemId();
 			if (itemId != null) p.addUnreadableStore(itemId, s.part.getPartName().getName());
 			if (effectiveRepairMode().followsWord()) {
 				for (Relationship r : new ArrayList<Relationship>(s.part.getSourceRelationships())) {
@@ -718,7 +718,20 @@ public class Load3 extends Load {
 					log.debug("ctm returned " + part.getClass().getName() );
 				}
 				
-				if (part instanceof org.docx4j.openpackaging.parts.ThemePart
+				if (part != null && partStore.isAbsent(resolvedPartUri)) {
+
+					// A relationship names a part the package doesn't hold (Word opens such a package: silently where
+					// nothing uses the part, through a repair where a footnote reference or a headerReference does; round
+					// dx17-mp-w1).  It is the part its content type makes it, with no content: reading that throws a
+					// PartContentMissingException, and a save leaves the part out, its relationship (and Override) kept.
+					// Until 17.3.8 a binary part or a JAXB one loaded so too, but the JAXB part's content was null and the
+					// package's save failed; and a part read here (an XmlPart, or one with only the xml Default, so a
+					// CustomXmlDataStoragePart) stopped the load: "Failed to getPart", a NullPointerException its cause.
+					part.setAbsentFromSource(true);
+					log.warn("/" + resolvedPartUri + " is named by a relationship (" + rel.getId() + " of "
+							+ rp.getSourceP().getPartName() + ") but the package doesn't hold it: loaded with no content");
+
+				} else if (part instanceof org.docx4j.openpackaging.parts.ThemePart
 						|| part instanceof org.docx4j.openpackaging.parts.DocPropsCorePart
 						|| part instanceof org.docx4j.openpackaging.parts.DocPropsCustomPart
 						|| part instanceof org.docx4j.openpackaging.parts.DocPropsExtendedPart

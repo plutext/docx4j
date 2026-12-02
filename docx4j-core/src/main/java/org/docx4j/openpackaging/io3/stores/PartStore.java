@@ -97,6 +97,22 @@ public interface PartStore {
 	 */
 	public long getPartSize(String partName) throws Docx4JException, java.lang.UnsupportedOperationException;
 
+	/**
+	 * Whether this store holds no part of this name: the load marks a part a relationship names which the store
+	 * doesn't hold ({@link Part#isContentMissing()}), so that its content, when asked for, is a
+	 * PartContentMissingException, and a save leaves it out.  Here, a part with no size; false where the store can't say.
+	 *
+	 * @param partName without the leading '/'
+	 * @since 17.3.8
+	 */
+	default boolean isAbsent(String partName) {
+		try {
+			return getPartSize(partName) == -1;
+		} catch (Docx4JException | UnsupportedOperationException e) {
+			return false;
+		}
+	}
+
 	/*
 	 * If the implementation closes resources here,
 	 * loadPart, if subsequently called, will need a way to re-open

@@ -29,6 +29,7 @@ import org.docx4j.openpackaging.Base;
 import org.docx4j.openpackaging.contenttype.ContentType;
 import org.docx4j.openpackaging.exceptions.Docx4JException;
 import org.docx4j.openpackaging.exceptions.InvalidFormatException;
+import org.docx4j.openpackaging.exceptions.PartContentMissingException;
 import org.docx4j.openpackaging.packages.OpcPackage;
 import org.docx4j.openpackaging.parts.relationships.RelationshipsPart;
 import org.docx4j.relationships.Relationship;
@@ -142,6 +143,38 @@ public abstract class Part extends Base {
 		this.owningRelationshipPart = owningRelationshipPart;
 	}
 	
+	private boolean absentFromSource;
+
+	/**
+	 * Whether this part has no content because the package it was loaded from didn't hold it: a relationship names it,
+	 * and the package's source has no such entry (a footnotes part or a header a zip names but lacks; Word opens such
+	 * a package, silently where nothing uses the part).  The part is in the package, as the object its content type
+	 * makes it; reading its content throws a PartContentMissingException, and a save doesn't write it, keeping its
+	 * relationship as the package had it.  False again once the part is given content.
+	 *
+	 * @since 17.3.8
+	 */
+	public boolean isContentMissing() {
+		return absentFromSource;
+	}
+
+	/**
+	 * For the load (Load3), which sets this on a part a relationship names that the package's source doesn't hold.
+	 * Not intended for direct use by user code.
+	 *
+	 * @since 17.3.8
+	 */
+	public void setAbsentFromSource(boolean absentFromSource) {
+		this.absentFromSource = absentFromSource;
+	}
+
+	/** What a read of the content of a part which {@link #isContentMissing()} throws. @since 17.3.8 */
+	protected PartContentMissingException contentMissing() {
+		String name = this.getPartName() == null ? "(unnamed part)" : this.getPartName().getName();
+		return new PartContentMissingException(name + " has no content: the package doesn't hold it (a relationship names it, "
+				+ "but the package's source has no entry " + (name.startsWith("/") ? name.substring(1) : name) + ")");
+	}
+
 	private long contentLengthAsLoaded = -1;
 	
 	/**

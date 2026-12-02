@@ -347,7 +347,9 @@ public class Save {
 	/**
 	 * Takes out of the content type manager, for the time of the save, each Override naming a part this save
 	 * doesn't write: one no relationship reaches (a part the input held but nothing pointed to, a part whose last
-	 * relationship was removed), which {@link #addPartsFromRelationships} therefore never saves.  Until 17.3.8 its
+	 * relationship was removed), which {@link #addPartsFromRelationships} therefore never saves.  (A part a relationship
+	 * reaches which the package it was loaded from didn't hold isn't written either, but its Override stays with its
+	 * relationship: see savePart.)  Until 17.3.8 its
 	 * Override was written all the same, naming a part not in the package (neurotic_docx_bench: a styles.xml no
 	 * relationship pointed to; a redline's pictures, their relationships replaced).  The caller puts them back.
 	 *
@@ -489,6 +491,17 @@ public class Save {
 
 		if (part instanceof ImageBrokenPart ) {
 			log.debug(".. ignoring broken image" );
+
+		} else if (part.isContentMissing()) {
+			// A part a relationship names which the package it was loaded from didn't hold (and which hasn't been given
+			// content since): its content is nowhere, so it isn't written, whatever the part store; its relationship is
+			// kept, as the input had it, and so is its Override where it has one: that is what makes it the part it is
+			// (the relationship without it is a part of no content type, which the load refuses; or of the xml
+			// Default's, which isn't the FootnotesPart, say, that a main document part takes its footnotes
+			// relationship's target to be), so what is saved loads again as what was loaded.
+			// Until 17.3.8 a JAXB part missing so failed the whole save ("Failed to add parts from relationships of /").
+			log.warn(part.getPartName() + " is named by a relationship but wasn't in the package it was loaded from: not written,"
+					+ " its relationship kept as the package had it");
 		
 		} else if (part instanceof BinaryPart ) {
 			log.debug(".. saving binary stuff" );

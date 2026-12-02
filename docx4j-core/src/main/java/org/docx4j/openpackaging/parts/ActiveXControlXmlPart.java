@@ -70,6 +70,7 @@ public class ActiveXControlXmlPart extends XmlPart {
 
 	@Override
 	public Document getDocument() throws Docx4JException {
+		if (isContentMissing()) throw contentMissing();
 		return doc;
 	}
 		

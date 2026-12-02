@@ -103,6 +103,12 @@ public class BinaryPart extends Part {
 	}
 	
 		
+	/** @since 17.3.8 */
+	@Override
+	public boolean isContentMissing() {
+		return super.isContentMissing() && this.bb == null;
+	}
+
 	/**
 	 * @since 3.0
 	 */

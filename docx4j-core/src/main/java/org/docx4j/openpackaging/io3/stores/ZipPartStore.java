@@ -616,6 +616,11 @@ public class ZipPartStore implements PartStore {
 	 * Whether the package this store loaded held no entry of this name, in any spelling of its case (an entry spelt
 	 * otherwise is there, and is still an error to find under this name).
 	 */
+	@Override
+	public boolean isAbsent(String name) {
+		return absentFromSource(name);
+	}
+
 	private boolean absentFromSource(String name) {
 		if (partByteArrays == null || partByteArrays.containsKey(name)) return false;
 		for (String k : partByteArrays.keySet()) {
@@ -628,7 +633,7 @@ public class ZipPartStore implements PartStore {
 	 * A binary part a relationship names that the package it was loaded from didn't hold (neurotic_docx_bench's
 	 * d72fd74138: _rels/.rels names docProps/thumbnail.jpeg, which the zip doesn't have; Word opens it).  Its content
 	 * is nowhere, so it isn't written, and its relationship is kept, as the input had it.  (An XML part missing so is
-	 * refused at load.)  Until 17.3.8 the whole save failed
+	 * the same, left out by Save, which asks Part.isContentMissing().)  Until 17.3.8 the whole save failed
 	 * ("part '/docProps/thumbnail.jpeg' contents not found"), even a load and save of the package alone.
 	 */
 	private void notWritten(Part part) {

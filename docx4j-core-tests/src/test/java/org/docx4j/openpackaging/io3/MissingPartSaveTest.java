@@ -18,6 +18,8 @@
  */
 package org.docx4j.openpackaging.io3;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -25,23 +27,45 @@ import static org.junit.Assert.fail;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.UnaryOperator;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
+import org.docx4j.convert.out.flatOpcXml.FlatOpcXmlCreator;
 import org.docx4j.openpackaging.exceptions.PartContentMissingException;
+import org.docx4j.openpackaging.io3.stores.UnzippedPartStore;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.openpackaging.parts.CustomXmlDataStoragePart;
+import org.docx4j.openpackaging.parts.JaxbXmlPart;
+import org.docx4j.openpackaging.parts.Part;
 import org.docx4j.openpackaging.parts.PartName;
+import org.docx4j.openpackaging.parts.XmlPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.BinaryPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.FootnotesPart;
+import org.docx4j.wml.CTFootnotes;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 /**
- * A package whose relationships name a binary part its zip doesn't hold (neurotic_docx_bench's d72fd74138:
- * _rels/.rels names docProps/thumbnail.jpeg, which isn't there; Word opens it).  It saves, without the part and with
+ * A package whose relationships name a part its zip doesn't hold.  A binary one (neurotic_docx_bench's d72fd74138:
+ * _rels/.rels names docProps/thumbnail.jpeg, which isn't there; Word opens it): it saves, without the part and with
  * the relationship as it had it.  Until 17.3.8 the save failed ("part '/docProps/thumbnail.jpeg' contents not found").
+ * An XML one the same (a footnotes part, a header; Word opens these too, round dx17-mp-w1): it loads, the part's
+ * content is a PartContentMissingException, and it saves as the binary one does.  Until 17.3.8 a footnotes part
+ * missing so had null for its content and failed the save, and a header with only the xml Default failed the load.
  */
 public class MissingPartSaveTest {
+
+	@Rule
+	public TemporaryFolder tmp = new TemporaryFolder();
+
+	private static final String RELS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
 
 	private static byte[] save(WordprocessingMLPackage pkg) throws Exception {
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -58,27 +82,129 @@ public class MissingPartSaveTest {
 		return null;
 	}
 
-	/** A new package with a thumbnail relationship whose part isn't in the zip */
-	private static byte[] withMissingParts() throws Exception {
-		byte[] plain = save(WordprocessingMLPackage.createPackage());
+	/** A new package of one paragraph, each named entry rewritten, and the entries given added */
+	private static byte[] edited(Map<String, UnaryOperator<String>> edits, Map<String, String> added) throws Exception {
+		WordprocessingMLPackage created = WordprocessingMLPackage.createPackage();
+		created.getMainDocumentPart().addParagraphOfText("One paragraph.");
+		byte[] plain = save(created);
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		int edited = 0;
 		try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(plain)); ZipOutputStream zip = new ZipOutputStream(out)) {
 			for (ZipEntry e = in.getNextEntry(); e != null; e = in.getNextEntry()) {
 				byte[] b = in.readAllBytes();
-				if (e.getName().equals("_rels/.rels")) {
-					b = new String(b, StandardCharsets.UTF_8).replace("</Relationships>",
-							"<Relationship Id=\"rIdThumb\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail\""
-							+ " Target=\"docProps/thumbnail.jpeg\"/></Relationships>").getBytes(StandardCharsets.UTF_8);
-				} else if (e.getName().equals("[Content_Types].xml") && !new String(b, StandardCharsets.UTF_8).contains("Extension=\"jpeg\"")) {
-					b = new String(b, StandardCharsets.UTF_8).replace("</Types>", "<Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/></Types>")
-							.getBytes(StandardCharsets.UTF_8); // as a package with a thumbnail declares it
+				UnaryOperator<String> edit = edits.get(e.getName());
+				if (edit != null) {
+					String before = new String(b, StandardCharsets.UTF_8);
+					String after = edit.apply(before);
+					assertFalse(e.getName() + " not edited", before.equals(after));
+					b = after.getBytes(StandardCharsets.UTF_8);
+					edited++;
 				}
 				zip.putNextEntry(new ZipEntry(e.getName()));
 				zip.write(b);
 				zip.closeEntry();
 			}
+			if (added != null) {
+				for (Map.Entry<String, String> a : added.entrySet()) {
+					zip.putNextEntry(new ZipEntry(a.getKey()));
+					zip.write(a.getValue().getBytes(StandardCharsets.UTF_8));
+					zip.closeEntry();
+				}
+			}
 		}
+		assertEquals("entries edited", edits.size(), edited);
 		return out.toByteArray();
+	}
+
+	private static UnaryOperator<String> relationship(String id, String type, String target) {
+		return s -> s.replace("</Relationships>", "<Relationship Id=\"" + id + "\" Type=\"" + type + "\" Target=\"" + target + "\"/></Relationships>");
+	}
+
+	/** The Default the package needs for this extension, where it hasn't it */
+	private static String withDefault(String contentTypes, String extension, String contentType) {
+		if (contentTypes.contains("Extension=\"" + extension + "\"")) return contentTypes;
+		return contentTypes.replace("</Types>", "<Default Extension=\"" + extension + "\" ContentType=\"" + contentType + "\"/></Types>");
+	}
+
+	/** A new package with a thumbnail relationship whose part isn't in the zip */
+	private static byte[] withMissingParts() throws Exception {
+		Map<String, UnaryOperator<String>> edits = new LinkedHashMap<String, UnaryOperator<String>>();
+		edits.put("_rels/.rels", relationship("rIdThumb", "http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail", "docProps/thumbnail.jpeg"));
+		edits.put("[Content_Types].xml", s -> withDefault(s, "jpeg", "image/jpeg") + "\n"); // as a package with a thumbnail declares it
+		return edited(edits, null);
+	}
+
+	/**
+	 * A footnotes relationship and an Override for /word/footnotes.xml, which the zip doesn't hold (the probe mp-01);
+	 * referenced, the paragraph has a w:footnoteReference as well (mp-02)
+	 */
+	private static byte[] withMissingFootnotes(boolean referenced) throws Exception {
+		Map<String, UnaryOperator<String>> edits = new LinkedHashMap<String, UnaryOperator<String>>();
+		edits.put("word/_rels/document.xml.rels", relationship("rIdFn", RELS + "footnotes", "footnotes.xml"));
+		edits.put("[Content_Types].xml", s -> s.replace("</Types>", "<Override PartName=\"/word/footnotes.xml\""
+				+ " ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml\"/></Types>"));
+		if (referenced) {
+			edits.put("word/document.xml", s -> s.replaceFirst("</w:p>", "<w:r><w:footnoteReference w:id=\"1\"/></w:r></w:p>"));
+		}
+		return edited(edits, null);
+	}
+
+	/**
+	 * A header relationship to word/header9.xml, which the zip doesn't hold, its content type the xml Default's alone
+	 * (the probe mp-03); referenced, the sectPr has a w:headerReference to it (mp-04)
+	 */
+	private static byte[] withMissingHeader(boolean referenced) throws Exception {
+		Map<String, UnaryOperator<String>> edits = new LinkedHashMap<String, UnaryOperator<String>>();
+		edits.put("word/_rels/document.xml.rels", relationship("rIdHdr", RELS + "header", "header9.xml"));
+		edits.put("[Content_Types].xml", s -> withDefault(s, "xml", "application/xml") + "\n");
+		if (referenced) {
+			edits.put("word/document.xml", s -> s.replaceFirst("(<w:sectPr[^>]*>)",
+					"$1<w:headerReference xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" w:type=\"default\" r:id=\"rIdHdr\"/>"));
+		}
+		return edited(edits, null);
+	}
+
+	/** Reads the part's content, whichever kind of part it is */
+	private static Object content(Part part) throws Exception {
+		if (part instanceof JaxbXmlPart) return ((JaxbXmlPart<?>) part).getContents();
+		if (part instanceof CustomXmlDataStoragePart) return ((CustomXmlDataStoragePart) part).getData();
+		if (part instanceof XmlPart) return ((XmlPart) part).getDocument();
+		return ((BinaryPart) part).getBytes();
+	}
+
+	private static void assertContentMissing(Part part, String name) throws Exception {
+		assertNotNull(name + " is a part of the package", part);
+		assertTrue(part.isContentMissing());
+		try {
+			Object content = content(part);
+			fail("no exception: " + content);
+		} catch (PartContentMissingException e) {
+			assertTrue(e.getMessage(), e.getMessage().startsWith(name + " has no content")
+					&& e.getMessage().contains("no entry " + name.substring(1)));
+		}
+	}
+
+	/**
+	 * The package loads; the part is in it, its content a PartContentMissingException naming it; the save has no entry
+	 * for it, and the relationship as it was; and what was saved loads again, the same: so an Override the package had
+	 * for the part is kept with the relationship, as without it the part the relationship names has no content type
+	 * (refused at load), or the xml Default's (not the FootnotesPart a footnotes relationship's target has to be).
+	 */
+	private static void loadsAndSavesWithout(byte[] docx, String name, String relationshipTarget) throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.load(new ByteArrayInputStream(docx));
+		assertContentMissing(pkg.getParts().get(new PartName(name)), name);
+
+		byte[] saved = save(pkg);
+		assertNull(entry(saved, name.substring(1)));
+		assertTrue(entry(saved, "word/_rels/document.xml.rels").contains("Target=\"" + relationshipTarget + "\""));
+		assertEquals(entry(docx, "[Content_Types].xml").contains("PartName=\"" + name + "\""),
+				entry(saved, "[Content_Types].xml").contains("PartName=\"" + name + "\""));
+
+		WordprocessingMLPackage again = WordprocessingMLPackage.load(new ByteArrayInputStream(saved));
+		assertNotNull(again.getMainDocumentPart().getContents());
+		Part part = again.getParts().get(new PartName(name));
+		assertContentMissing(part, name);
+		assertEquals(pkg.getParts().get(new PartName(name)).getClass(), part.getClass());
 	}
 
 	@Test public void partsTheZipLacksAreNotWrittenTheirRelationshipsKept() throws Exception {
@@ -99,6 +225,117 @@ public class MissingPartSaveTest {
 		} catch (PartContentMissingException e) {
 			assertTrue(e.getMessage(), e.getMessage().startsWith("/docProps/thumbnail.jpeg has no content")
 					&& e.getMessage().contains("no entry docProps/thumbnail.jpeg"));
+		}
+	}
+
+	/** Until 17.3.8: getContents() null, and the save failed, "Failed to add parts from relationships of /" */
+	@Test public void aMissingFootnotesPartNothingRefersTo() throws Exception {
+		loadsAndSavesWithout(withMissingFootnotes(false), "/word/footnotes.xml", "footnotes.xml");
+	}
+
+	@Test public void aMissingFootnotesPartAFootnoteReferenceRefersTo() throws Exception {
+		byte[] docx = withMissingFootnotes(true);
+		loadsAndSavesWithout(docx, "/word/footnotes.xml", "footnotes.xml");
+		assertTrue(entry(save(WordprocessingMLPackage.load(new ByteArrayInputStream(docx))), "word/document.xml").contains("footnoteReference"));
+	}
+
+	/** Until 17.3.8 the load failed: "Failed to getPart", a NullPointerException its cause */
+	@Test public void aMissingHeaderNothingRefersTo() throws Exception {
+		loadsAndSavesWithout(withMissingHeader(false), "/word/header9.xml", "header9.xml");
+	}
+
+	@Test public void aMissingHeaderTheSectPrRefersTo() throws Exception {
+		byte[] docx = withMissingHeader(true);
+		loadsAndSavesWithout(docx, "/word/header9.xml", "header9.xml");
+		assertTrue(entry(save(WordprocessingMLPackage.load(new ByteArrayInputStream(docx))), "word/document.xml").contains("headerReference"));
+	}
+
+	/**
+	 * The old accessor, getJaxbElement(), is null for such a part, as it was (and as it is for one that can't be read):
+	 * the callers that take that as "no such content" go on as they did, the fonts and styles in use and the PDF and
+	 * HTML exports' notes among them (a getJaxbElement() that threw failed the whole PDF).  getContents() is the read
+	 * that throws.  The part is what its content type makes it.
+	 */
+	@Test public void getJaxbElementOfAMissingPartIsNullAsItWas() throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.load(new ByteArrayInputStream(withMissingFootnotes(true)));
+		FootnotesPart footnotes = pkg.getMainDocumentPart().getFootnotesPart();
+		assertNotNull(footnotes);
+		assertNull(footnotes.getJaxbElement());
+		try {
+			fail("no exception: " + footnotes.getContents());
+		} catch (PartContentMissingException e) {
+			assertTrue(e.getMessage(), e.getMessage().startsWith("/word/footnotes.xml has no content"));
+		}
+		assertNotNull(pkg.getMainDocumentPart().fontsInUse());
+		assertNotNull(pkg.getMainDocumentPart().getStylesInUse());
+	}
+
+	/** Given content, such a part is a part like any other: written, with its Override */
+	@Test public void aMissingPartGivenContentIsSaved() throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.load(new ByteArrayInputStream(withMissingFootnotes(false)));
+		FootnotesPart footnotes = pkg.getMainDocumentPart().getFootnotesPart();
+		assertTrue(footnotes.isContentMissing());
+		footnotes.setJaxbElement(new CTFootnotes());
+		assertFalse(footnotes.isContentMissing());
+		assertNotNull(footnotes.getContents());
+
+		byte[] saved = save(pkg);
+		assertTrue(entry(saved, "word/footnotes.xml"), entry(saved, "word/footnotes.xml").contains("footnotes"));
+		assertTrue(entry(saved, "[Content_Types].xml").contains("PartName=\"/word/footnotes.xml\""));
+		FootnotesPart again = WordprocessingMLPackage.load(new ByteArrayInputStream(saved)).getMainDocumentPart().getFootnotesPart();
+		assertFalse(again.isContentMissing());
+		assertNotNull(again.getContents());
+	}
+
+	/**
+	 * A custom XML store whose properties part (the one holding its item id) the zip doesn't hold: the load reads the
+	 * item id of each store, and here has none to read.  Until 17.3.8 the load failed, a NullPointerException.
+	 */
+	@Test public void aStoreWhosePropertiesPartIsMissingLoads() throws Exception {
+		Map<String, UnaryOperator<String>> edits = new LinkedHashMap<String, UnaryOperator<String>>();
+		edits.put("word/_rels/document.xml.rels", relationship("rIdStore", RELS + "customXml", "../customXml/item1.xml"));
+		edits.put("[Content_Types].xml", s -> withDefault(s, "xml", "application/xml").replace("</Types>",
+				"<Override PartName=\"/customXml/itemProps1.xml\""
+				+ " ContentType=\"application/vnd.openxmlformats-officedocument.customXmlProperties+xml\"/></Types>"));
+		Map<String, String> added = new LinkedHashMap<String, String>();
+		added.put("customXml/item1.xml", "<data xmlns=\"urn:example\">x</data>");
+		added.put("customXml/_rels/item1.xml.rels", "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+				+ "<Relationship Id=\"rId1\" Type=\"" + RELS + "customXmlProps\" Target=\"itemProps1.xml\"/></Relationships>");
+
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.load(new ByteArrayInputStream(edited(edits, added)));
+		assertContentMissing(pkg.getParts().get(new PartName("/customXml/itemProps1.xml")), "/customXml/itemProps1.xml");
+
+		byte[] saved = save(pkg);
+		assertNull(entry(saved, "customXml/itemProps1.xml"));
+		assertTrue(entry(saved, "customXml/item1.xml").contains("urn:example"));
+		assertTrue(entry(saved, "customXml/_rels/item1.xml.rels").contains("itemProps1.xml"));
+		assertNotNull(WordprocessingMLPackage.load(new ByteArrayInputStream(saved)).getParts().get(new PartName("/customXml/item1.xml")));
+	}
+
+	/** Whatever the part store: a save to a directory leaves the parts out as a save to a zip does.  Until 17.3.8 it failed. */
+	@Test public void toADirectoryMissingPartsAreNotWrittenEither() throws Exception {
+		for (byte[] docx : new byte[][] { withMissingParts(), withMissingFootnotes(true), withMissingHeader(true) }) {
+			WordprocessingMLPackage pkg = WordprocessingMLPackage.load(new ByteArrayInputStream(docx));
+			File dir = tmp.newFolder();
+			new Save(pkg, new UnzippedPartStore(dir)).save(null);
+			assertTrue(new File(dir, "word/document.xml").isFile());
+			assertFalse(new File(dir, "docProps/thumbnail.jpeg").exists());
+			assertFalse(new File(dir, "word/footnotes.xml").exists());
+			assertFalse(new File(dir, "word/header9.xml").exists());
+		}
+	}
+
+	/** And as Flat OPC: no pkg:part for the missing part.  Until 17.3.8 it failed. */
+	@Test public void asFlatOpcMissingPartsAreNotWrittenEither() throws Exception {
+		for (byte[] docx : new byte[][] { withMissingParts(), withMissingFootnotes(true), withMissingHeader(true) }) {
+			WordprocessingMLPackage pkg = WordprocessingMLPackage.load(new ByteArrayInputStream(docx));
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			new FlatOpcXmlCreator(pkg).marshal(out);
+			String flat = new String(out.toByteArray(), StandardCharsets.UTF_8);
+			assertTrue(flat.contains("pkg:name=\"/word/document.xml\""));
+			assertFalse(flat.contains("pkg:name=\"/docProps/thumbnail.jpeg\""));
+			assertFalse(flat.contains("pkg:name=\"/word/footnotes.xml\""));
+			assertFalse(flat.contains("pkg:name=\"/word/header9.xml\""));
 		}
 	}
 }

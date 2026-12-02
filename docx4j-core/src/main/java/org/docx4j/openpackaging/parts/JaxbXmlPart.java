@@ -179,6 +179,12 @@ public abstract class JaxbXmlPart<E> /* used directly only by DocProps parts, Re
 		return jaxbElement == null && unreadable != null;
 	}
 
+	/** @since 17.3.8 */
+	@Override
+	public boolean isContentMissing() {
+		return super.isContentMissing() && jaxbElement == null;
+	}
+
 	private String unexpectedRoot = null;
 
 	/**
@@ -285,6 +291,10 @@ public abstract class JaxbXmlPart<E> /* used directly only by DocProps parts, Re
 	 * Get the live contents of this part (the JAXB object model).
 	 * (An alias/synonym for older getJaxbElement(), but now throws exception)
 	 * @throws Docx4JException
+	 * @throws org.docx4j.openpackaging.exceptions.PartContentMissingException (unchecked) where the package this part was
+	 * loaded from names the part in a relationship but doesn't hold it ({@link #isContentMissing()}).  Until 17.3.8 this
+	 * returned null for such a part (and the package's save failed, "Failed to add parts from relationships"); a part
+	 * which is there but can't be read is the Docx4JException still (CR-065 D1).
 	 * @return
 	 * @since 3.0
 	 */
@@ -295,6 +305,9 @@ public abstract class JaxbXmlPart<E> /* used directly only by DocProps parts, Re
 		if (jaxbElement==null) {
 			if (unreadable!=null) {
 				throw unreadable; // the source failed once; it is not read again (CR-065 D1)
+			}
+			if (isContentMissing()) {
+				throw contentMissing(); // the package's source has no such entry: nothing to read, now or later
 			}
 			if (this.getPackage()==null) {
 				log.warn("This part not added to a package, so its contents can't be retrieved. " );
@@ -378,7 +391,17 @@ public abstract class JaxbXmlPart<E> /* used directly only by DocProps parts, Re
 		return m == null || m.trim().isEmpty() ? root.getClass().getName() : m.replaceAll("\\s+", " ").trim();
 	}
 
+	/**
+	 * As getContents(), but null where the content can't be read (CR-065 D1), the failure logged; and null where the
+	 * package doesn't hold the part ({@link #isContentMissing()}), as it was before 17.3.8, so that the many callers which
+	 * take a null here as "no such content" (the fonts and styles in use, the PDF and HTML exports' notes) go on as they
+	 * did.  getContents() is the read that throws, a PartContentMissingException, for a part missing so.
+	 */
 	public E getJaxbElement() {
+		if (isContentMissing()) {
+			log.debug(getPartName() + ": the package doesn't hold it; null");
+			return null;
+		}
 		try {
 			return getContents();
 		} catch (Docx4JException e) {

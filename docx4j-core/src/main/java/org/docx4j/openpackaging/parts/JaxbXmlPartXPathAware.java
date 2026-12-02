@@ -107,6 +107,9 @@ implements XPathEnabled<E> {
 			// below if jaxbElement has already been set
 			// using setJaxbElement (which doesn't create 
 			// binder)
+			if (isContentMissing()) {
+				throw contentMissing(); // as getContents(); until 17.3.8 a null binder
+			}
 			PartStore partStore = this.getPackage().getSourcePartStore();
 			
 			InputStream is = null;
