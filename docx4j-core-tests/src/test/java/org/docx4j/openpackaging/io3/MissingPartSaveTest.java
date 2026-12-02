@@ -57,8 +57,9 @@ import org.junit.rules.TemporaryFolder;
  * _rels/.rels names docProps/thumbnail.jpeg, which isn't there; Word opens it): it saves, without the part and with
  * the relationship as it had it.  Until 17.3.8 the save failed ("part '/docProps/thumbnail.jpeg' contents not found").
  * An XML one the same (a footnotes part, a header; Word opens these too, round dx17-mp-w1): it loads, the part's
- * content is a PartContentMissingException, and it saves as the binary one does.  Until 17.3.8 a footnotes part
- * missing so had null for its content and failed the save, and a header with only the xml Default failed the load.
+ * content null (a JAXB part, as it always was) or a PartContentMissingException (one read as DOM), and it saves as
+ * the binary one does.  Until 17.3.8 a footnotes part missing so failed the save, and a header with only the xml
+ * Default failed the load.
  */
 public class MissingPartSaveTest {
 
@@ -175,6 +176,11 @@ public class MissingPartSaveTest {
 	private static void assertContentMissing(Part part, String name) throws Exception {
 		assertNotNull(name + " is a part of the package", part);
 		assertTrue(part.isContentMissing());
+		if (part instanceof JaxbXmlPart) {
+			// a JAXB part's content is null, as it always was: its callers take null as "no such content"
+			assertNull(((JaxbXmlPart<?>) part).getContents());
+			return;
+		}
 		try {
 			Object content = content(part);
 			fail("no exception: " + content);
@@ -185,7 +191,8 @@ public class MissingPartSaveTest {
 	}
 
 	/**
-	 * The package loads; the part is in it, its content a PartContentMissingException naming it; the save has no entry
+	 * The package loads; the part is in it, its content null (a JAXB part) or a PartContentMissingException naming it
+	 * (one read as DOM); the save has no entry
 	 * for it, and the relationship as it was; and what was saved loads again, the same: so an Override the package had
 	 * for the part is kept with the relationship, as without it the part the relationship names has no content type
 	 * (refused at load), or the xml Default's (not the FootnotesPart a footnotes relationship's target has to be).
@@ -251,21 +258,20 @@ public class MissingPartSaveTest {
 	}
 
 	/**
-	 * The old accessor, getJaxbElement(), is null for such a part, as it was (and as it is for one that can't be read):
-	 * the callers that take that as "no such content" go on as they did, the fonts and styles in use and the PDF and
-	 * HTML exports' notes among them (a getJaxbElement() that threw failed the whole PDF).  getContents() is the read
-	 * that throws.  The part is what its content type makes it.
+	 * A JAXB part's content (getContents(), getJaxbElement(), getReadableContents()) is null for such a part, as it
+	 * always was (a missing XML part read as DOM, which failed the load, throws PartContentMissingException): the
+	 * callers that take a null as "no such content" go on as they did, the conversion's copy (CR-089 R), the text
+	 * model, the fonts and styles in use and the PDF and HTML exports' notes among them.  A content read that threw
+	 * failed the whole PDF under strict error handling.  The part is what its content type makes it.
 	 */
 	@Test public void getJaxbElementOfAMissingPartIsNullAsItWas() throws Exception {
 		WordprocessingMLPackage pkg = WordprocessingMLPackage.load(new ByteArrayInputStream(withMissingFootnotes(true)));
 		FootnotesPart footnotes = pkg.getMainDocumentPart().getFootnotesPart();
 		assertNotNull(footnotes);
+		assertTrue(footnotes.isContentMissing());
 		assertNull(footnotes.getJaxbElement());
-		try {
-			fail("no exception: " + footnotes.getContents());
-		} catch (PartContentMissingException e) {
-			assertTrue(e.getMessage(), e.getMessage().startsWith("/word/footnotes.xml has no content"));
-		}
+		assertNull(footnotes.getContents());
+		assertNull(footnotes.getReadableContents("read"));
 		assertNotNull(pkg.getMainDocumentPart().fontsInUse());
 		assertNotNull(pkg.getMainDocumentPart().getStylesInUse());
 	}
