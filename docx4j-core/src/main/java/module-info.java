@@ -23,12 +23,10 @@ module org.docx4j.core {
     requires transitive stringtemplate;
     requires transitive docx4j_xalan_interpretive;
     requires transitive org.apache.xmlgraphics.commons; // v2.11
-	requires error.prone.annotations;
-	requires org.checkerframework.checker.qual;
 //	requires org.eclipse.persistence.moxy;
 //	requires org.eclipse.persistence.core;
 	
-	requires jdk.unsupported; // for org/docx4j/com/google/common/cache/  package sun.misc is not visible
+	requires jdk.unsupported; // sun.misc, for org.docx4j.org.apache.poi.poifs.nio.CleanerUtil
 	requires java.logging;
 	requires org.apache.fontbox;
 	requires qdox;

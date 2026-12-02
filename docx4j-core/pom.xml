@@ -385,25 +385,6 @@
 
 		-->
 
-		<!--  deps for our re-packaged guava -->
-	    <dependency>
-	      <groupId>org.checkerframework</groupId>
-	      <artifactId>checker-qual</artifactId>
-	      <version>3.54.0</version>
-	    </dependency>
-	    <dependency>
-	      <groupId>com.google.errorprone</groupId>
-	      <artifactId>error_prone_annotations</artifactId>
-	      <version>2.3.3</version> <!-- do not bump --> 
-	    </dependency>
-		<!-- 
-	    <dependency>
-	      <groupId>com.google.guava</groupId>
-	      <artifactId>failureaccess</artifactId>
-	      <version>1.0.1</version>
-	    </dependency>
-		 -->
-
 		<dependency>
 			<groupId>org.apache.pdfbox</groupId>
 			<artifactId>fontbox</artifactId>

@@ -1,13 +1,14 @@
 package org.docx4j.fonts;
 
+import java.lang.ref.SoftReference;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 
-import org.docx4j.com.google.common.cache.CacheBuilder;
-import org.docx4j.com.google.common.cache.CacheLoader;
-import org.docx4j.com.google.common.cache.LoadingCache;
 import org.docx4j.fonts.fop.fonts.MultiByteFont;
 import org.docx4j.fonts.fop.fonts.Typeface;
 import org.slf4j.Logger;
@@ -35,27 +36,53 @@ public class GlyphCheck {
 	 * for a system font, more for a CJK TTC) if it needs the memory.  Before 17.0.3,
 	 * maximumSize alone didn't bound anything, since PhysicalFont held the Typeface
 	 * as well, and eviction therefore freed nothing.
+	 *
+	 * A WeakHashMap whose values are SoftReferences: PhysicalFont doesn't override
+	 * equals, so a key is the font object itself.  A font whose Typeface can't be
+	 * loaded is kept as an empty Optional, so it isn't tried again while that entry
+	 * lasts.  Until 17.3.8 this was a Guava LoadingCache (from docx4j's repackaged
+	 * copy of Guava) of the same keys and values, capped too at 1,000 entries; here
+	 * the soft values alone bound the memory it holds.
 	 */
-	private static LoadingCache<PhysicalFont, Optional<Typeface>> cache = CacheBuilder.newBuilder()
-		       .maximumSize(1000)
-		       .weakKeys()
-		       .softValues()
-		       .build(new CacheLoader<PhysicalFont, Optional<Typeface>>() {
-		             public Optional<Typeface> load(PhysicalFont key)  {
+	private static final Map<PhysicalFont, SoftReference<Optional<Typeface>>> cache =
+			new WeakHashMap<PhysicalFont, SoftReference<Optional<Typeface>>>();
 
-		            	 return Optional.ofNullable(key.loadTypeface());
-		               }
-		             });
+	/** The cached result for the font, or null if there is none (never cached, or reclaimed) */
+	private static Optional<Typeface> cached(PhysicalFont physicalFont) {
+		SoftReference<Optional<Typeface>> ref = cache.get(physicalFont);
+		return ref == null ? null : ref.get();
+	}
 
 	/**
 	 * The Typeface for this PhysicalFont, loading it if necessary, or null if it
 	 * can't be loaded.
 	 *
+	 * <p>A font is loaded outside the cache's lock, so loading one doesn't hold up
+	 * lookups of the others; two threads asking for the same new font at once may
+	 * each load it, and the first result stored is the one kept.  (ExecutionException
+	 * is declared for compatibility: since 17.3.8 it isn't thrown, and an exception
+	 * the load throws reaches the caller as it is.)</p>
+	 *
 	 * @since 17.0.3
 	 */
 	public static Typeface getTypeface(PhysicalFont physicalFont) throws ExecutionException {
 
-		return cache.get(physicalFont).orElse(null);
+		Objects.requireNonNull(physicalFont, "physicalFont");
+		Optional<Typeface> typeface;
+		synchronized (cache) {
+			typeface = cached(physicalFont);
+		}
+		if (typeface == null) {
+			Optional<Typeface> loaded = Optional.ofNullable(physicalFont.loadTypeface());
+			synchronized (cache) {
+				typeface = cached(physicalFont);
+				if (typeface == null) {
+					cache.put(physicalFont, new SoftReference<Optional<Typeface>>(loaded));
+					typeface = loaded;
+				}
+			}
+		}
+		return typeface.orElse(null);
 	}
 
 	/**

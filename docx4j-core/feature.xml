@@ -51,8 +51,6 @@
         -->
         
         
-        <bundle>wrap:mvn:com.google.errorprone/error_prone_annotations/2.3.3</bundle>
-        <bundle>wrap:mvn:org.checkerframework/checker-qual/2.8.1</bundle>
             
 	</feature>
 

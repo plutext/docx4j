@@ -33,8 +33,6 @@ import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.Unmarshaller;
 
 import org.docx4j.XmlUtils;
-import org.docx4j.com.google.common.collect.BiMap;
-import org.docx4j.com.google.common.collect.HashBiMap;
 import org.docx4j.jaxb.Context;
 import org.docx4j.jaxb.McIgnorableNamespaceDeclarator;
 import org.docx4j.model.styles.BrokenStyleRemediator;
@@ -571,8 +569,8 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
 				|| (nameOf(s)!=null && stylesInUse.contains(nameOf(s)));
 	}
 	
-	private BiMap<String,String> styleIdToName; // = HashBiMap.create();
-	private BiMap<String,String> styleNameToId;
+	private java.util.Map<String,String> styleIdToName;
+	private java.util.Map<String,String> styleNameToId;
 	
 	/**
 	 * Given the ID of a style known in this part, return the corresponding style name.
@@ -607,12 +605,19 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
 	}
 
 	/**
-	 * Refresh the style name - ID bimaps, based on styles currently defined in this part.
+	 * Refresh the style name - ID maps, based on styles currently defined in this part.
+	 *
+	 * <p>Where two styles have the same id, or the same name, the first in the part is the one
+	 * found (as {@link #getStyleById(String)} finds the first of an id).  Until 17.3.8 these
+	 * were a Guava BiMap, which refused a second style of the same name: with one, the
+	 * lookups threw IllegalArgumentException ("value already present").</p>
+	 *
 	 * @since 3.3.0
 	 */
 	public void refreshNameIdBiMaps() {
 		
-		styleIdToName= HashBiMap.create();
+		java.util.Map<String,String> idToName = new java.util.HashMap<String,String>();
+		java.util.Map<String,String> nameToId = new java.util.HashMap<String,String>();
 		for (Style s : this.getJaxbElement().getStyle()) {
 			if (s.getName()==null
 					|| s.getName().getVal()==null) {
@@ -621,10 +626,12 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
 					|| s.getStyleId().trim().length()==0) {
 				log.info("style has no id!");				
 			} else {
-				styleIdToName.put(s.getStyleId(), s.getName().getVal());
+				idToName.putIfAbsent(s.getStyleId(), s.getName().getVal());
+				nameToId.putIfAbsent(s.getName().getVal(), s.getStyleId());
 			}
 		}
-		styleNameToId = styleIdToName.inverse();
+		styleNameToId = nameToId;
+		styleIdToName = idToName; // last: the getters test it for null
 	}
 	
     
