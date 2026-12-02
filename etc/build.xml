@@ -71,8 +71,8 @@
 		
         <pathelement location="${m2Repository}/org/apache/xmlgraphics/xmlgraphics-commons/2.11/xmlgraphics-commons-2.11.jar"/>
 
-		<pathelement location="${m2Repository}/org/docx4j/org/apache/xalan-interpretive/11.0.1/xalan-interpretive-11.0.1.jar"/>
-		<pathelement location="${m2Repository}/org/docx4j/org/apache/xalan-serializer/11.0.1/xalan-serializer-11.0.1.jar"/>
+		<pathelement location="${m2Repository}/org/docx4j/org/apache/xalan-interpretive/11.0.2/xalan-interpretive-11.0.2.jar"/>
+		<pathelement location="${m2Repository}/org/docx4j/org/apache/xalan-serializer/11.0.2/xalan-serializer-11.0.2.jar"/>
 
 
 		<pathelement location="${m2Repository}/org/antlr/antlr-runtime/3.5.3/antlr-runtime-3.5.3.jar"/>

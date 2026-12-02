@@ -323,7 +323,7 @@
 	<dependency>
 		<groupId>org.docx4j.org.apache</groupId>
 		<artifactId>xalan-interpretive</artifactId>
-		<version>11.0.1</version>
+		<version>11.0.2</version>
 		<exclusions>
 			<exclusion>
 				<groupId>org.slf4j</groupId>
@@ -335,7 +335,7 @@
 	<dependency>
 		<groupId>org.docx4j.org.apache</groupId>
 		<artifactId>xalan-serializer</artifactId>
-		<version>11.0.1</version>
+		<version>11.0.2</version>
 		<exclusions>
 			<exclusion>
 				<groupId>org.slf4j</groupId>
