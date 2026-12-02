@@ -420,7 +420,8 @@ public class RedlineWordValidityTest {
 				+ "<w10:wrap type=\"square\"/></v:oval></w:pict></mc:Fallback></mc:AlternateContent></w:r>";
 		String out = diff(body("<w:p><w:r><w:t>Kept text</w:t></w:r></w:p>"), body("<w:p><w:r><w:t>Kept text</w:t></w:r>" + shape + "</w:p>"));
 		assertFalse(out, out.contains("<mc:Fallback"));
-		assertTrue(out, out.matches("(?s).*<mc:Choice Requires=\"wps\">.*<w:del .*<w:drawing[^>]*>.*</mc:Choice>.*"));
+		// deleted as Word marks it: the run holding the alternative in a w:del, nothing in the Choice but the drawing
+		assertTrue(out, out.matches("(?s).*<w:del [^>]*>\\s*<w:r[^>]*>\\s*<mc:AlternateContent[^>]*>\\s*<mc:Choice Requires=\"wps\">\\s*<w:drawing[^>]*>.*</mc:Choice>.*"));
 		// the text box's text, a story of its own: a deleted run, not a w:del inside its w:t
 		assertTrue(out, out.matches("(?s).*<w:txbxContent[^>]*>\\s*(<!--[^>]*-->\\s*)?<w:p[^>]*>\\s*(<w:pPr>.*?</w:pPr>\\s*)?<w:del [^>]*[^/]>\\s*<w:r[^>]*>\\s*<w:delText[^>]*>In the box</w:delText>.*"));
 		assertFalse(out, out.matches("(?s).*<w:t[ >][^<]*<w:del .*"));
@@ -656,5 +657,68 @@ public class RedlineWordValidityTest {
 				+ "\\s*<w:pStyle w:val=\"Heading1\"/>\\s*<w:ind w:left=\"720\"/>\\s*</w:pPr>\\s*</w:pPrChange>\\s*</w:pPr>.*"));
 		String again = XmlUtils.marshaltoString(XmlUtils.unwrap(XmlUtils.unmarshalString(out)), true, false);
 		assertTrue(again, again.matches("(?s).*<w:pPrChange [^>]*>\\s*<w:pPr>\\s*<w:pStyle w:val=\"Heading1\"/>.*"));
+	}
+
+	private static final String SHAPE_RUN = "<w:r><mc:AlternateContent><mc:Choice Requires=\"wps\"><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">"
+			+ "<wp:extent cx=\"914400\" cy=\"914400\"/><wp:docPr id=\"7\" name=\"Box 7\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\">"
+			+ "<wps:wsp><wps:spPr/><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice>"
+			+ "<mc:Fallback><w:pict><v:rect style=\"width:72pt;height:72pt\"/></w:pict></mc:Fallback></mc:AlternateContent></w:r>";
+
+	/** No run inside an mc:Choice or mc:Fallback of a run's mc:AlternateContent */
+	private static void noRunInsideAnAlternative(String out) {
+		for (String branch : all(out, "(<mc:(?:Choice|Fallback)[ >].*?</mc:(?:Choice|Fallback)>)")) {
+			if (!branch.contains("txbxContent")) assertFalse(out, branch.matches("(?s).*<w:(?:r|ins|del)[ >].*"));
+		}
+	}
+
+	/**
+	 * A run's mc:AlternateContent is in a run of its own (with the run's properties), the revision around that run,
+	 * and its branches hold their drawing (or object) bare: unchanged, a plain run; inserted, the run in a w:ins.  The
+	 * drawing was given a run of its own, and a w:ins, inside the Choice: a run inside a run, which Word repaired
+	 * (neurotic_docx_bench, ndb-17-w4).  (diffx's output given as written for the inserted case.)
+	 */
+	@Test public void aRunsAlternativeIsTheRunsAndItsDrawingIsBare() throws Exception {
+		String same = diff(body("<w:p>" + SHAPE_RUN + "</w:p><w:p><w:r><w:t>new tail</w:t></w:r></w:p>"),
+				body("<w:p>" + SHAPE_RUN + "</w:p><w:p><w:r><w:t>old tail</w:t></w:r></w:p>"));
+		noRunInsideAnAlternative(same);
+		assertTrue(same, same.matches("(?s).*<w:r[^>]*>\\s*<mc:AlternateContent[^>]*>\\s*<mc:Choice Requires=\"wps\">\\s*<w:drawing[^>]*>.*"));
+
+		String W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:dfx=\"http://www.topologi.com/2005/Diff-X\""
+				+ " xmlns:ins=\"http://www.topologi.com/2005/Diff-X/Insert\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\""
+				+ " xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"";
+		String in = "<w:body " + W + "><w:p><w:r><w:t>Kept</w:t></w:r><w:r dfx:insert=\"true\"><w:rPr dfx:insert=\"true\"><w:b dfx:insert=\"true\"/></w:rPr>"
+				+ "<mc:AlternateContent dfx:insert=\"true\"><mc:Choice dfx:insert=\"true\" Requires=\"wps\" ins:Requires=\"true\"><w:drawing dfx:insert=\"true\">"
+				+ "<wp:inline dfx:insert=\"true\"><wp:extent dfx:insert=\"true\" cx=\"914400\" ins:cx=\"true\" cy=\"914400\" ins:cy=\"true\"/></wp:inline></w:drawing></mc:Choice>"
+				+ "</mc:AlternateContent></w:r></w:p></w:body>";
+		StringWriter sw = new StringWriter();
+		new Differencer().toWML(in, new StreamResult(sw), "A", Calendar.getInstance(), null, null);
+		String inserted = sw.toString();
+		noRunInsideAnAlternative(inserted);
+		assertTrue(inserted, inserted.matches("(?s).*<w:ins [^>]*>\\s*<w:r[^>]*>\\s*<w:rPr[^>]*>\\s*<w:b/>\\s*</w:rPr>\\s*<mc:AlternateContent[^>]*>\\s*<mc:Choice Requires=\"wps\">\\s*<w:drawing[^>]*>.*"));
+	}
+
+	/**
+	 * A VML picture's relationship (v:imagedata's r:id) is composed from the newer document's relationships, as a
+	 * DrawingML picture's is: the caller replaces the newer's image relationships with those composed, so it named
+	 * nothing (neurotic_docx_bench, ndb-17-w4: an embedded object's preview, in Word's VML form).
+	 */
+	@Test public void aVmlPicturesRelationshipIsComposed() throws Exception {
+		WordprocessingMLPackage older = reloaded(withPicture("Kept", png(0xFF0000)));
+		WordprocessingMLPackage newer = reloaded(withPicture("Kept", png(0xFF0000)));
+		for (WordprocessingMLPackage pkg : new WordprocessingMLPackage[] { older, newer }) {
+			String rid = pkg.getMainDocumentPart().getRelationshipsPart().getRelationshipsByType(org.docx4j.openpackaging.parts.relationships.Namespaces.IMAGE).get(0).getId();
+			pkg.getMainDocumentPart().getContent().add(XmlUtils.unmarshalString("<w:p " + NS + "><w:r><w:pict><v:shape style=\"width:72pt;height:72pt\">"
+					+ "<v:imagedata r:id=\"" + rid + "\" o:title=\"\"/></v:shape></w:pict></w:r></w:p>"));
+		}
+		newer.getMainDocumentPart().addParagraphOfText("new tail");
+		older.getMainDocumentPart().addParagraphOfText("old tail");
+		Differencer d = new Differencer();
+		String out = diff(d, newer.getMainDocumentPart().getJaxbElement().getBody(), older.getMainDocumentPart().getJaxbElement().getBody(),
+				newer.getMainDocumentPart().getRelationshipsPart(), older.getMainDocumentPart().getRelationshipsPart());
+		String id = all(out, "<v:imagedata [^>]*r:id=\"([^\"]+)\"").get(0);
+		assertTrue(out, id.endsWith("LX"));
+		boolean composed = false;
+		for (org.docx4j.relationships.Relationship r : d.getComposedRels().keySet()) composed |= r.getId().equals(id);
+		assertTrue(id + " composed", composed);
 	}
 }

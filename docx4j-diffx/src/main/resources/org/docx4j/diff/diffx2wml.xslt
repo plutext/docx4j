@@ -12,12 +12,14 @@
 	xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"    
 	xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"
 	xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"
+	xmlns:v="urn:schemas-microsoft-com:vml"
+	xmlns:o="urn:schemas-microsoft-com:office:office"
 	xmlns:java="http://xml.apache.org/xalan/java"    
   xmlns:xml="http://www.w3.org/XML/1998/namespace"
   xmlns:xalan="http://xml.apache.org/xalan"
                 
   version="1.0" 
-        exclude-result-prefixes="java w14 m">	
+        exclude-result-prefixes="java w14 m v o">	
   
 
   <!-- 
@@ -599,6 +601,57 @@ java.lang.IllegalArgumentException:
   </xsl:template>
 
   <!-- an object inserted whole: the insertion is the run's -->
+  <!-- A run's mc:AlternateContent (w:r/mc:AlternateContent: an embedded object, Word's VML in the Choice and strict's
+       DrawingML form in the Fallback; a shape, wps in the Choice and VML in the Fallback) is in a run of its own, with
+       the run's properties, in a w:ins where diffx inserts it and a w:del where it deletes it; what its branches hold
+       (a w:drawing, a w:object) is written bare, the run and its revision being the alternative's.  Until 17.3.8 the
+       alternative's run had no properties and its content was given runs of its own (a w:ins and a run, a run inside
+       a run), which Word repaired, or with strict01's object refused (bridge rounds ndb-17-w1, ndb-17-w4).  (An
+       alternative diffx matched, whose branches' content changed, is written as the newer has it, unmarked.) -->
+  <xsl:template match="w:r/mc:AlternateContent" priority="4">
+    <xsl:choose>
+      <xsl:when test="@dfx:insert">
+        <w:ins w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+          <w:r>
+            <xsl:for-each select=".."><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'newer'"/></xsl:call-template></xsl:for-each>
+            <xsl:copy><xsl:apply-templates select="@*|node()"/></xsl:copy>
+          </w:r>
+        </w:ins>
+      </xsl:when>
+      <xsl:when test="@dfx:delete">
+        <w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+          <w:r>
+            <xsl:for-each select=".."><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'older'"/></xsl:call-template></xsl:for-each>
+            <xsl:copy><xsl:apply-templates select="@*[not(namespace-uri()='http://www.topologi.com/2005/Diff-X')]|node()"/></xsl:copy>
+          </w:r>
+        </w:del>
+      </xsl:when>
+      <xsl:otherwise>
+        <w:r>
+          <xsl:for-each select=".."><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'tracked'"/></xsl:call-template></xsl:for-each>
+          <xsl:copy><xsl:apply-templates select="@*|node()"/></xsl:copy>
+        </w:r>
+      </xsl:otherwise>
+    </xsl:choose>
+  </xsl:template>
+
+  <xsl:template match="w:object[not(@dfx:delete)][parent::mc:Choice or parent::mc:Fallback][ancestor::mc:AlternateContent[1][parent::w:r]]" priority="5">
+    <xsl:copy>
+      <xsl:apply-templates select="@*|node()"/>
+    </xsl:copy>
+  </xsl:template>
+
+  <!-- A VML picture's relationship (v:imagedata's r:id or o:relid, v:fill's r:id) is composed from the newer
+       document's relationships, as a:blip's is: the caller replaces the newer's image relationships with those
+       composed (the CompareDocuments sample's handleRels).  Until 17.3.8 a VML picture kept the newer's id, which
+       then named nothing (an embedded object's preview in Word's VML form, a VML shape's fill: neurotic_docx_bench,
+       ndb-17-w4). -->
+  <xsl:template match="v:imagedata/@r:id | v:imagedata/@o:relid | v:fill/@r:id">
+    <xsl:variable name="newid" select="concat(string(.), 'L', $relsDiffIdentifier)"/>
+    <xsl:variable name="dummy" select="java:org.docx4j.diff.Differencer.registerRelationship($Differencer, $docPartRelsLeft, string(.), $newid)"/>
+    <xsl:attribute name="{name()}" namespace="{namespace-uri()}"><xsl:value-of select="$newid"/></xsl:attribute>
+  </xsl:template>
+
   <xsl:template match="w:object[@dfx:insert]" priority="4">
 	<xsl:variable name="id" select="java:org.docx4j.diff.Differencer.getId()" />
     <w:ins w:id="{$id}" w:author="{$author}" w:date="{$date}">
@@ -616,6 +669,14 @@ java.lang.IllegalArgumentException:
 		select="java:org.docx4j.diff.Differencer.log('in diffx2wml w:drawing template')" /> 
 
   	<xsl:choose>
+  		<!-- in a run's mc:AlternateContent (w:r/mc:AlternateContent/mc:Choice/w:drawing): the run is the
+  		     alternative's, and so is any revision (the w:r/mc:AlternateContent template); until 17.3.8 the drawing was
+  		     given a run of its own here, a run inside a run, which Word repaired or refused -->
+  		<xsl:when test="(parent::mc:Choice or parent::mc:Fallback) and ancestor::mc:AlternateContent[1][parent::w:r]">
+		      <xsl:copy>
+		        <xsl:apply-templates select="node()"/> <!--  drop @ -->
+		      </xsl:copy>
+  		</xsl:when>
   		<xsl:when test="@dfx:delete='true'">
 			<xsl:variable name="id" 
 						select="java:org.docx4j.diff.Differencer.getId()" />
