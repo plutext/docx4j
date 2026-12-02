@@ -22,8 +22,14 @@ package org.docx4j.openpackaging.parts.relationships;
 
 
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 
 import jakarta.xml.bind.JAXBException;
 
@@ -79,75 +85,112 @@ public class AlteredParts {
 		return alterations;
 	}	
 
+	/**
+	 * Compares the parts reached from thisRP with those reached from otherRP, adding what differs to alterations.
+	 *
+	 * <p>The walk goes depth first, a part's relationships in their order, as it always has; it is a loop over an
+	 * explicit stack, not a recursion, so a package of any depth is walked, and each relationships part is walked
+	 * once, so a cycle of relationships (a part related, through others, to itself) ends.</p>
+	 */
 	public static void recurse(Alterations alterations,
 			RelationshipsPart thisRP, RelationshipsPart otherRP)
 			throws Docx4JException {
-		
-		log.info("######### @" + thisRP.getPartName().getName() + "#########");
 
-		log.info("uniques -------");
-		List<Relationship> uniques = thisRP.uniqueToThis(otherRP);
-		addPartsForRels(alterations.getPartsAdded(), uniques, thisRP  );		
+		Set<RelationshipsPart> walked = Collections.newSetFromMap(new IdentityHashMap<RelationshipsPart, Boolean>());
+		Deque<Pair> stack = new ArrayDeque<Pair>();
+		walked.add(thisRP);
+		stack.push(new Pair(alterations, thisRP, otherRP));
 
-		List<Relationship> missings = thisRP.uniqueToOther(otherRP);
-		addPartsForRels(alterations.getPartsDeleted(), missings, otherRP  );		
-		
-		// is this rels part itself altered?
-		if (!thisRP.isContentEqual(otherRP)) {
-			alterations.getPartsModified().add( 
-					new Alteration(thisRP, toStorageFormat(thisRP)));			
-		}
-		
-		log.info("content -------");
-		List<Relationship> altered = thisRP.differingContent(otherRP);
-		addPartsForRels(alterations.getPartsModified(), altered, thisRP  );	
-		
-		// Now recurse all rels
-		log.info("recurse ------- ");
-		for ( Relationship r : thisRP.getJaxbElement().getRelationship()  ) {
+		while (!stack.isEmpty()) {
+			Pair pair = stack.peek();
+			if (!pair.rels.hasNext()) {
+				stack.pop();
+				continue;
+			}
+			Relationship r = pair.rels.next();
 
 			if (r.getTargetMode() !=null && r.getTargetMode().equals("External")) {
-				// do nothing				
+				// do nothing
 			} else {
-				if (uniques.contains(r)) {
-					// add tree, including any external parts	
+				if (pair.uniques.contains(r)) {
+					// add tree, including any external parts
 					// (we already have the part itself)
-					addTree(alterations.getPartsAdded(), thisRP.getPart(r).getRelationshipsPart() );
-										
-				} else if (missings.contains(r)) {
-					addTree(alterations.getPartsDeleted(), thisRP.getPart(r).getRelationshipsPart() );
+					addTree(alterations.getPartsAdded(), pair.thisRP.getPart(r).getRelationshipsPart() );
+
+				} else if (pair.missings.contains(r)) {
+					addTree(alterations.getPartsDeleted(), pair.thisRP.getPart(r).getRelationshipsPart() );
 				} else {
 					// its present in both trees.
 					// irrespective of whether content of part is the same, content of a rel could still have changed
-					Part thisPart = thisRP.getPart(r);
-					Part otherPart = otherRP.getPart( 
-							RelationshipsPart.getRelationshipByTarget(otherRP, r.getTarget()) );
-					
+					Part thisPart = pair.thisRP.getPart(r);
+					Part otherPart = pair.otherRP.getPart(
+							RelationshipsPart.getRelationshipByTarget(pair.otherRP, r.getTarget()) );
+
 					if (thisPart.getRelationshipsPart()==null) {
-						
+
 						if (otherPart.getRelationshipsPart()!=null) {
-							// add tree, including any external parts	
-							alterations.getPartsDeleted().add( 
-									new Alteration( thisPart.getPartName(), toStorageFormat(thisPart.getRelationshipsPart())));												
+							// add tree, including any external parts
+							alterations.getPartsDeleted().add(
+									new Alteration( thisPart.getPartName(), toStorageFormat(thisPart.getRelationshipsPart())));
 							addTree(alterations.getPartsDeleted(), thisPart.getRelationshipsPart() );
 						}
-						
+
 					} else {
-						
+
 						if (otherPart.getRelationshipsPart()==null) {
-							// add tree, including any external parts	
-							alterations.getPartsAdded().add( 
-									new Alteration( thisPart.getPartName(), toStorageFormat(thisPart.getRelationshipsPart())));												
+							// add tree, including any external parts
+							alterations.getPartsAdded().add(
+									new Alteration( thisPart.getPartName(), toStorageFormat(thisPart.getRelationshipsPart())));
 							addTree(alterations.getPartsAdded(), thisPart.getRelationshipsPart() );
-							
-						} else {
-							recurse(alterations, thisPart.getRelationshipsPart(), otherPart.getRelationshipsPart());
+
+						} else if (walked.add(thisPart.getRelationshipsPart())) {
+							stack.push(new Pair(alterations, thisPart.getRelationshipsPart(), otherPart.getRelationshipsPart()));
 						}
-						
+
 					}
-					
+
 				}
 			}
+		}
+	}
+
+	/**
+	 * A relationships part of each package, compared: what the walk does on reaching them (the uniques, the missings,
+	 * the modified), and the relationships still to follow.
+	 */
+	private static final class Pair {
+
+		final RelationshipsPart thisRP;
+		final RelationshipsPart otherRP;
+		final List<Relationship> uniques;
+		final List<Relationship> missings;
+		final Iterator<Relationship> rels;
+
+		Pair(Alterations alterations, RelationshipsPart thisRP, RelationshipsPart otherRP) throws Docx4JException {
+			this.thisRP = thisRP;
+			this.otherRP = otherRP;
+
+			log.info("######### @" + thisRP.getPartName().getName() + "#########");
+
+			log.info("uniques -------");
+			uniques = thisRP.uniqueToThis(otherRP);
+			addPartsForRels(alterations.getPartsAdded(), uniques, thisRP  );
+
+			missings = thisRP.uniqueToOther(otherRP);
+			addPartsForRels(alterations.getPartsDeleted(), missings, otherRP  );
+
+			// is this rels part itself altered?
+			if (!thisRP.isContentEqual(otherRP)) {
+				alterations.getPartsModified().add(
+						new Alteration(thisRP, toStorageFormat(thisRP)));
+			}
+
+			log.info("content -------");
+			List<Relationship> altered = thisRP.differingContent(otherRP);
+			addPartsForRels(alterations.getPartsModified(), altered, thisRP  );
+
+			log.info("recurse ------- ");
+			rels = thisRP.getJaxbElement().getRelationship().iterator();
 		}
 	}
 
@@ -166,39 +209,54 @@ public class AlteredParts {
 	}
 		
 	/**
-	 * 
-	 * @param alteredParts
-	 * @param theseRels
-	 * @throws Docx4JException
+	 * Adds the parts reached from rp, and their relationships parts, to the list: depth first, a part's
+	 * relationships in their order, as it always has; a loop over an explicit stack, each relationships part
+	 * walked once, so a package of any depth, or with a cycle of relationships, is walked to its end.
 	 */
 	private static void addTree(List<Alteration> list,
 			RelationshipsPart rp)
 			throws Docx4JException {
-		
+
 		if (rp==null) return;
-		
-		for( Relationship r : rp.getJaxbElement().getRelationship() ) {
+
+		Set<RelationshipsPart> walked = Collections.newSetFromMap(new IdentityHashMap<RelationshipsPart, Boolean>());
+		Deque<RelationshipsPart> parts = new ArrayDeque<RelationshipsPart>();
+		Deque<Iterator<Relationship>> rels = new ArrayDeque<Iterator<Relationship>>();
+		walked.add(rp);
+		parts.push(rp);
+		rels.push(rp.getJaxbElement().getRelationship().iterator());
+
+		while (!parts.isEmpty()) {
+			Iterator<Relationship> it = rels.peek();
+			if (!it.hasNext()) {
+				parts.pop();
+				rels.pop();
+				continue;
+			}
+			RelationshipsPart here = parts.peek();
+			Relationship r = it.next();
 			if (r.getTargetMode() !=null && r.getTargetMode().equals("External") ) {
 				log.debug( r.getTarget() + " is external");
 				// Have everything we need info wise in transmitting the rels part
 			} else {
-				list.add( 
-						new Alteration( rp, toStorageFormat(rp.getPart(r)) ));
-				log.debug("add tree: " + r.getTarget() );				
-				
-				// recurse
-				Part nextSourcePart = rp.getPart(r);
+				list.add(
+						new Alteration( here, toStorageFormat(here.getPart(r)) ));
+				log.debug("add tree: " + r.getTarget() );
+
+				// and what it is related to
+				Part nextSourcePart = here.getPart(r);
 				RelationshipsPart nextRP = nextSourcePart.getRelationshipsPart();
-				if (nextRP!=null) {
-					list.add( 
-							new Alteration( nextSourcePart.getPartName(), toStorageFormat(nextRP)));												
-					addTree(list, nextRP );
+				if (nextRP!=null && walked.add(nextRP)) {
+					list.add(
+							new Alteration( nextSourcePart.getPartName(), toStorageFormat(nextRP)));
+					parts.push(nextRP);
+					rels.push(nextRP.getJaxbElement().getRelationship().iterator());
 				}
 			}
-		}		
-		
+		}
+
 	}
-	
+
 	private static org.docx4j.xmlPackage.Part toStorageFormat(Part part)  throws Docx4JException { 
 		
 		if (part instanceof BinaryPart ) {
