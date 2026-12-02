@@ -246,13 +246,18 @@ public abstract class JaxbXmlPartAltChunkHost<E> extends JaxbXmlPartXPathAware<E
 			boolean deleteThisAltChunk = false;
 			
 			altChunk = locatedChunk.getAltChunk();
-			AlternativeFormatInputPart afip 
-				=  (AlternativeFormatInputPart)this.getRelationshipsPart().getPart(
-						altChunk.getId() );
-			if (afip == null) {
+			org.docx4j.openpackaging.parts.Part target = this.getRelationshipsPart().getPart(altChunk.getId());
+			if (target == null) {
 				log.warn("altChunk " + altChunk.getId() + " names no part; left as it is");
 				continue;
 			}
+			if (!(target instanceof AlternativeFormatInputPart)) {
+				// eg the main document part itself: nothing to import
+				log.warn("altChunk " + altChunk.getId() + " names " + target.getPartName().getName()
+						+ ", which is not an alternative format part; left as it is");
+				continue;
+			}
+			AlternativeFormatInputPart afip = (AlternativeFormatInputPart) target;
 			
 			// Can we process it?
 			AltChunkType type = afip.getAltChunkType();

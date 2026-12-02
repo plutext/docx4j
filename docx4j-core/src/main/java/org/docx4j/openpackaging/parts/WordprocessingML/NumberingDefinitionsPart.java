@@ -226,7 +226,13 @@ public final class NumberingDefinitionsPart extends JaxbXmlPartXPathAware<Number
     	// Get the target abstract num
     	ListNumberingDefinition lnd = getInstanceListDefinitions().get(concreteListId.toString());
     	if (lnd==null) {
-    		log.warn("No ListNumberingDefinition entry with ID " + concreteListId.toString());
+    		log.warn("For w:numStyleLink, style " + numStyleId + " names numId " + concreteListId + ", which has no w:num");
+    		return;
+    	}
+    	if (lnd.getAbstractListDefinition()==null
+    			|| lnd.getAbstractListDefinition().getAbstractNumNode()==null) {
+    		log.warn("For w:numStyleLink, numId " + concreteListId + " (style " + numStyleId + ") has no w:abstractNum");
+    		return;
     	}
     	Numbering.AbstractNum linkedNum = lnd.getAbstractListDefinition().getAbstractNumNode();
 

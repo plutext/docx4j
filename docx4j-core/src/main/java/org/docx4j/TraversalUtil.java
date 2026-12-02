@@ -944,8 +944,18 @@ public class TraversalUtil {
 		
 		if ((wmlPackage != null) && (callback != null)) {
 			mainDocument = wmlPackage.getMainDocumentPart();
-			callback.walkJAXBElements(mainDocument.getJaxbElement().getBody());
-			if (!bodyOnly) {
+			if (mainDocument == null) {
+				log.warn("No main document part: nothing to walk");
+				return;
+			}
+			org.docx4j.wml.Document document = mainDocument.getJaxbElement();
+			if (document == null || document.getBody() == null) {
+				// content missing or unreadable (its getContents() says why): no body to walk; its stories still are
+				log.warn("Main document part " + mainDocument.getPartName().getName() + " has no readable body: not walked");
+			} else {
+				callback.walkJAXBElements(document.getBody());
+			}
+			if (!bodyOnly && mainDocument.getRelationshipsPart() != null) {
 				relPart = mainDocument.getRelationshipsPart();
 				relList = relPart.getRelationships().getRelationship();
 				for (Relationship rs : relList) {

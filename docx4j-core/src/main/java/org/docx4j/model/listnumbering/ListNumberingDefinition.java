@@ -232,13 +232,16 @@ public class ListNumberingDefinition {
 										 */
 									}
 									
-									throw new RuntimeException(overrideLevelId + " level missing for abstractListDefinition " 
-												+ XmlUtils.marshaltoString(abstractListDefinition.getAbstractNumNode() ));
+									// a start for a level the list doesn't have: nothing to start (the other
+									// overrides and levels as they are)
+									log.warn("w:num " + listNumberId + ": w:startOverride for level " + overrideLevelId
+											+ ", which its w:abstractNum doesn't define; ignored");
 
+								} else {
+									this.levels.get(overrideLevelId).setStartValue(
+											startOverride.getVal().subtract(BigInteger.ONE));
+									log.debug("level " + overrideLevelId + "starts at " + startOverride.getVal());
 								}
-								this.levels.get(overrideLevelId).setStartValue(
-										startOverride.getVal().subtract(BigInteger.ONE));
-								log.debug("level " + overrideLevelId + "starts at " + startOverride.getVal());
 							}
 						}
 

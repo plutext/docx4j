@@ -439,6 +439,11 @@ public class HeaderFooterPolicy {
 			log.debug("for h|f relId: " + relId);
 			
 			Part part = rels.getPart(relId);
+			if (part != null && !(part instanceof HeaderPart)) {
+				// eg the main document part, related as a header: not a header
+				log.warn("Header ref " + relId + " names " + part.getPartName().getName() + ", which is not a header; skipping");
+				continue;
+			}
 			if (rel instanceof HeaderReference  ) {
 				
 				HeaderReference headerReference = (HeaderReference)rel;
@@ -474,6 +479,10 @@ public class HeaderFooterPolicy {
 			log.debug("for h|f relId: " + relId);
 			
 			Part part = rels.getPart(relId);
+			if (part != null && !(part instanceof FooterPart)) {
+				log.warn("Footer ref " + relId + " names " + part.getPartName().getName() + ", which is not a footer; skipping");
+				continue;
+			}
 			if (rel instanceof FooterReference  ) {
 				
 				FooterReference footerReference = (FooterReference)rel;
