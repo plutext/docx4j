@@ -30,6 +30,7 @@ import java.nio.channels.WritableByteChannel;
 
 import org.apache.commons.io.IOUtils;
 import org.docx4j.openpackaging.exceptions.Docx4JException;
+import org.docx4j.openpackaging.exceptions.PartContentMissingException;
 import org.docx4j.openpackaging.exceptions.InvalidFormatException;
 import org.docx4j.openpackaging.io3.stores.PartStore;
 import org.docx4j.openpackaging.parts.ExternalTarget;
@@ -117,7 +118,8 @@ public class BinaryPart extends Part {
 	 * you'll probably want to invoke this first, since otherwise
 	 * the content may not be located (lazy loading).
 	 * 
-	 * @return
+	 * @return its content; or null when it has none (the package's source holds no such entry, the part belongs to no
+	 * package, or it is an external target), for which getBytes() and the like throw a PartContentMissingException
 	 */
 	public ByteBuffer getBuffer() {
 		
@@ -184,9 +186,31 @@ public class BinaryPart extends Part {
 	 * @param out
 	 * @throws IOException
 	 */
+	/**
+	 * This part's content, or a PartContentMissingException naming the part and why it has none (since 17.3.8: the
+	 * callers of getBuffer() here threw a NullPointerException).
+	 */
+	private ByteBuffer contentBuffer() {
+		ByteBuffer buf = this.getBuffer();
+		if (buf != null) return buf;
+		String name = this.getPartName() == null ? "(unnamed part)" : this.getPartName().getName();
+		String why;
+		if (this.getExternalTarget() != null) {
+			why = "it is an external target (" + this.getExternalTarget().getValue() + "), not in the package";
+		} else if (this.getPackage() == null) {
+			why = "it belongs to no package, and its content was never set";
+		} else if (this.getPackage().getSourcePartStore() == null) {
+			why = "its content was never set, and the package has no source to load it from";
+		} else {
+			why = "the package doesn't hold it (a relationship names it, but the package's source has no entry "
+					+ (name.startsWith("/") ? name.substring(1) : name) + ")";
+		}
+		throw new PartContentMissingException(name + " has no content: " + why);
+	}
+
 	public void writeDataToOutputStream(OutputStream out) throws IOException {
 		
-		ByteBuffer buf = this.getBuffer();
+		ByteBuffer buf = this.contentBuffer();
 		buf.rewind();
 
 		// Fix for https://github.com/plutext/docx4j/issues/80
@@ -197,9 +221,13 @@ public class BinaryPart extends Part {
         
 	}
 	
+	/**
+	 * @return this part's content
+	 * @throws PartContentMissingException if it has none (see getBuffer()); until 17.3.8 a NullPointerException
+	 */
 	public byte[] getBytes() {
 		
-		ByteBuffer bb = this.getBuffer();
+		ByteBuffer bb = this.contentBuffer();
 		bb.rewind();
 
 		byte[] bytes = new byte[bb.limit()];
@@ -214,8 +242,8 @@ public class BinaryPart extends Part {
     	if (!(other instanceof BinaryPart))
     		return false;
     	
-    	ByteBuffer thisBB = getBuffer();
-    	ByteBuffer thatBB = ((BinaryPart)other).getBuffer();
+    	ByteBuffer thisBB = contentBuffer();
+    	ByteBuffer thatBB = ((BinaryPart)other).contentBuffer();
     	
     	return thisBB.equals(thatBB);
     	

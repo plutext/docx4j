@@ -45,6 +45,7 @@ Changes in Version 17.3.8
 ### Saving
 - `[Content_Types].xml` has an Override only for the parts a save writes: one for a part no relationship reaches (the input held it but nothing pointed to it, or its relationship was removed) named a part the package didn't hold.
 - A package whose relationship names a picture or other binary part its zip doesn't hold (a thumbnail, say) saves, without the part and with the relationship as it had it; the save failed ("contents not found").
+- `BinaryPart.getBytes()`, `writeDataToOutputStream` and `isContentEqual` on such a part (or one with no content at all) throw `PartContentMissingException`, naming the part and why; it was a `NullPointerException`.
 
 ### Fields
 - A numeric picture's sections are read (`\# "$#,##0.00;($#,##0.00);''"`: positive, negative on the magnitude, zero), as Word reads them; such a field was refused. CR-089.

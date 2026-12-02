@@ -21,6 +21,7 @@ package org.docx4j.openpackaging.io3;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -29,7 +30,10 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
+import org.docx4j.openpackaging.exceptions.PartContentMissingException;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.openpackaging.parts.PartName;
+import org.docx4j.openpackaging.parts.WordprocessingML.BinaryPart;
 import org.junit.Test;
 
 /**
@@ -82,5 +86,19 @@ public class MissingPartSaveTest {
 		assertNull(entry(saved, "docProps/thumbnail.jpeg"));
 		assertTrue(entry(saved, "_rels/.rels").contains("docProps/thumbnail.jpeg"));
 		assertNotNull(WordprocessingMLPackage.load(new ByteArrayInputStream(saved)).getMainDocumentPart().getContents());
+	}
+
+	/** Such a part's content, asked for, is a PartContentMissingException naming it; it was a NullPointerException */
+	@Test public void aMissingPartsBytesAreANamedException() throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.load(new ByteArrayInputStream(withMissingParts()));
+		BinaryPart thumbnail = (BinaryPart) pkg.getParts().get(new PartName("/docProps/thumbnail.jpeg"));
+		assertNotNull(thumbnail);
+		try {
+			thumbnail.getBytes();
+			fail("no exception");
+		} catch (PartContentMissingException e) {
+			assertTrue(e.getMessage(), e.getMessage().startsWith("/docProps/thumbnail.jpeg has no content")
+					&& e.getMessage().contains("no entry docProps/thumbnail.jpeg"));
+		}
 	}
 }
