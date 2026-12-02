@@ -546,16 +546,24 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
 			}
 			names.add(docDefaultsRFonts);
 
-			// the styles in use, each with the chain it is based on
+			// the styles by id: the first of an id, as getStyleById finds it
+			Map<String, Style> byId = new HashMap<String, Style>();
+			for (Style s : styles.getStyle()) {
+				if (s.getStyleId()==null) org.docx4j.model.styles.BrokenStyleRemediator.remediate(s);
+				if (s.getStyleId()!=null && !byId.containsKey(s.getStyleId())) byId.put(s.getStyleId(), s);
+			}
+			// the styles in use, each with the chain it is based on; a style read once, however many
+			// chains it is in (a cycle ends there too).  Until 17.3.8 each chain was read anew, up to 64
+			// styles, each found by a scan of the styles part: quadratic in a long chain's length
+			Set<String> read = new HashSet<String>();
 			for (String styleId : stylesInUse) {
-				Style style = sdp.getStyleById(styleId);
-				int guard = 0;
-				while (style!=null && guard++ < 64) {
+				Style style = byId.get(styleId);
+				while (style!=null && read.add(style.getStyleId())) {
 					if (style.getRPr()!=null) names.add(style.getRPr().getRFonts());
 					for (org.docx4j.wml.CTTblStylePr tblStylePr : style.getTblStylePr()) {
 						if (tblStylePr.getRPr()!=null) names.add(tblStylePr.getRPr().getRFonts());
 					}
-					style = style.getBasedOn()==null ? null : sdp.getStyleById(style.getBasedOn().getVal());
+					style = style.getBasedOn()==null ? null : byId.get(style.getBasedOn().getVal());
 				}
 			}
 		}
