@@ -121,18 +121,14 @@
    -->
   <xsl:template match="w:sdt[count(ancestor::w:tr)=count(ancestor::w:tbl) and count(ancestor::w:tc)=(count(ancestor::w:tbl)-1) ]">
 
-    <!-- Whether the control as converted will hold a cell is told from the control as it stands: a w:tc is
-         always written as a w:tc, and a control of this kind inside this one (one this template matches: at the
-         same depth of tables, and not one of the two which are taken away) is written with a cell whatever it
-         holds.  So the control is asked, and then written once as it is converted (it was converted into a
-         variable, counted, and copied out, as was each cell and control inside it: content nested deeply was
-         copied once for each level around it). -->
-    <xsl:variable name="tables" select="count(ancestor::w:tbl)"/>
+    <!-- Whether the control as converted will hold a cell is told from the control as it stands
+         (row-control-holds-no-cell, below).  So the control is asked, and then written once as it is converted
+         (it was converted into a variable, counted, and copied out, as was each cell and control inside it:
+         content nested deeply was copied once for each level around it). -->
+    <xsl:variable name="noCell"><xsl:call-template name="row-control-holds-no-cell"/></xsl:variable>
   	<xsl:choose>
 
-  		<xsl:when test="not(descendant::w:tc) and not(descendant::w:sdt[count(ancestor::w:tbl) = $tables]
-  				[not(w:sdtPr/w15:repeatingSection and not(contains(string(w:sdtPr/w:tag/@w:val), 'w15:resultRepeatZero')))]
-  				[not(w:sdtPr/w15:repeatingSectionItem and not(ancestor::w:sdt[contains(string(w:sdtPr/w:tag/@w:val), 'w15:resultRepeatZero')]))])"> <!--  still need to do something, in spite of fixing the deepest already -->
+  		<xsl:when test="$noCell = 'yes'"> <!--  still need to do something, in spite of fixing the deepest already -->
   			<!-- converted all the same, for what converting it records (the comments and notes met), and not kept -->
   			<xsl:variable name="notKept">
 				<xsl:apply-templates select="@*|node()"/>
@@ -154,6 +150,22 @@
   		</xsl:otherwise>
   	</xsl:choose>
 
+  </xsl:template>
+
+  <!-- Whether a control which the template above matches (the context node) will hold no cell once it is
+       converted, and so is written with one: 'yes' or 'no'.  A w:tc is always written as a w:tc, and a control
+       inside this one which that template matches too (it stands at the same depth of tables and of rows, with
+       no cell between, and is not one of the two which are taken away) is written with a cell whatever it
+       holds. -->
+  <xsl:template name="row-control-holds-no-cell">
+    <xsl:variable name="tables" select="count(ancestor::w:tbl)"/>
+    <xsl:variable name="rows" select="count(ancestor::w:tr)"/>
+    <xsl:choose>
+      <xsl:when test="not(descendant::w:tc) and not(descendant::w:sdt[count(ancestor::w:tbl) = $tables][count(ancestor::w:tr) = $rows]
+  				[not(w:sdtPr/w15:repeatingSection and not(contains(string(w:sdtPr/w:tag/@w:val), 'w15:resultRepeatZero')))]
+  				[not(w:sdtPr/w15:repeatingSectionItem and not(ancestor::w:sdt[contains(string(w:sdtPr/w:tag/@w:val), 'w15:resultRepeatZero')]))])">yes</xsl:when>
+      <xsl:otherwise>no</xsl:otherwise>
+    </xsl:choose>
   </xsl:template>
 
   <!-- Integrity: a w:tc holds at least one block, and its last block, as Word reads it, is a w:p
@@ -209,15 +221,16 @@
   <!-- Whether the content of a block-level content control which stays (the context node) will hold any element
        once it is converted: 'some', 'nothing', or 'unsure'.  Every element becomes an element, but for two
        kinds: a control which is taken away leaving its content (it becomes what its content becomes), and the
-       mark of a comment's range, which is dropped where one of its id was met before, which only the conversion
-       knows.  So: 'some' where the content holds an element of any other kind; 'nothing' where it holds no
-       element; else 'unsure'. -->
+       mark of a comment's range or the reference of a comment or a note, which is dropped where one of its id
+       was met before, which only the conversion knows.  So: 'some' where the content holds an element of any
+       other kind; 'nothing' where it holds no element; else 'unsure'. -->
   <xsl:template name="sdt-content-yields">
     <xsl:variable name="unwrapped">
       <xsl:for-each select="w:sdtContent/w:sdt"><xsl:call-template name="sdt-is-unwrapped"/></xsl:for-each>
     </xsl:variable>
     <xsl:choose>
-      <xsl:when test="w:sdtContent/*[not(self::w:sdt) and not(self::w:commentRangeStart) and not(self::w:commentRangeEnd)]">some</xsl:when>
+      <xsl:when test="w:sdtContent/*[not(self::w:sdt) and not(self::w:commentRangeStart) and not(self::w:commentRangeEnd)
+      		and not(self::w:commentReference) and not(self::w:footnoteReference) and not(self::w:endnoteReference)]">some</xsl:when>
       <xsl:when test="contains($unwrapped, 'no')">some</xsl:when> <!-- a control which stays -->
       <xsl:when test="not(w:sdtContent/*)">nothing</xsl:when>
       <xsl:otherwise>unsure</xsl:otherwise>
@@ -291,19 +304,36 @@
             <xsl:choose><xsl:when test="$inside = 'yes'">y</xsl:when><xsl:when test="$inside = 'no'">n</xsl:when><xsl:when test="$inside = 'unsure'">?</xsl:when><xsl:otherwise>-</xsl:otherwise></xsl:choose>
           </xsl:when>
           <xsl:otherwise>
-            <!-- the control stays: what its content ends with decides; and with no element left in it, it is
-                 given a w:p -->
+            <!-- the control stays: what its content ends with decides.  Where its content has no block, it turns
+                 on which template writes the control, which goes by where the control stands.  The one for a
+                 control in a cell (the last of this stylesheet) gives a control left with no element a w:p; it
+                 takes no control under a w:p, so in a table in a text box (w:txbxContent, in a run) a control
+                 with nothing in it is left so, and the cell doesn't end with a w:p.  The one for a control in a
+                 row takes a control here only in a table with rows or tables out of place; it writes a control
+                 which holds no cell with a cell alone, which is no block. -->
             <xsl:variable name="inside">
               <xsl:call-template name="ends-with-p"><xsl:with-param name="nodes" select="w:sdtContent/node()"/></xsl:call-template>
             </xsl:variable>
+            <xsl:variable name="writtenBy">
+              <xsl:choose>
+                <xsl:when test="count(ancestor::w:tc)=count(ancestor::w:tbl) and count(ancestor::w:p)=0">in-cell</xsl:when>
+                <xsl:when test="count(ancestor::w:tr)=count(ancestor::w:tbl) and count(ancestor::w:tc)=(count(ancestor::w:tbl)-1)">in-row</xsl:when>
+                <xsl:otherwise>copied</xsl:otherwise>
+              </xsl:choose>
+            </xsl:variable>
+            <xsl:variable name="noCell">
+              <xsl:if test="$writtenBy = 'in-row'"><xsl:call-template name="row-control-holds-no-cell"/></xsl:if>
+            </xsl:variable>
             <xsl:choose>
+              <xsl:when test="$noCell = 'yes'">n</xsl:when>
               <xsl:when test="$inside = 'yes'">y</xsl:when>
               <xsl:when test="$inside = 'no'">n</xsl:when>
               <xsl:when test="$inside = 'unsure'">?</xsl:when>
-              <xsl:otherwise>
+              <xsl:when test="$writtenBy = 'in-cell'">
                 <xsl:variable name="yields"><xsl:call-template name="sdt-content-yields"/></xsl:variable>
                 <xsl:choose><xsl:when test="$yields = 'nothing'">y</xsl:when><xsl:when test="$yields = 'some'">n</xsl:when><xsl:otherwise>?</xsl:otherwise></xsl:choose>
-              </xsl:otherwise>
+              </xsl:when>
+              <xsl:otherwise>n</xsl:otherwise> <!-- copied, with no block in it -->
             </xsl:choose>
           </xsl:otherwise>
         </xsl:choose>
