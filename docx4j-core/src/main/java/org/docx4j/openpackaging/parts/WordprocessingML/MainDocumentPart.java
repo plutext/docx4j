@@ -466,7 +466,7 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
 //			Style defaultCharacterStyle = getStyleDefinitionsPart().getDefaultCharacterStyle();
 			
 			// Styles defined in StyleDefinitionsPart
-			Map<String, Style> allStyles = new HashMap<String, Style>();
+			Map<String, Style> allStyles = new java.util.LinkedHashMap<String, Style>(); // in the part's order
 			Styles styles = getStyleDefinitionsPart().getJaxbElement();		
 			for ( org.docx4j.wml.Style s : styles.getStyle() ) {				
 				allStyles.put(s.getStyleId(), s);	
@@ -552,9 +552,15 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
 				if (s.getStyleId()==null) org.docx4j.model.styles.BrokenStyleRemediator.remediate(s);
 				if (s.getStyleId()!=null && !byId.containsKey(s.getStyleId())) byId.put(s.getStyleId(), s);
 			}
-			// the styles in use, each with the chain it is based on; a style read once, however many
-			// chains it is in (a cycle ends there too).  Until 17.3.8 each chain was read anew, up to 64
-			// styles, each found by a scan of the styles part: quadratic in a long chain's length
+			// the styles in use, each with the styles it is in effect based on (as Word has them once loaded:
+			// a chain is followed 23 levels from its root, BasedOnChains); a style read once, however many
+			// chains it is in.  Until 17.3.8 each chain was read anew, up to 64 styles, each found by a
+			// scan of the styles part: quadratic in a long chain's length
+			// (the default character style as the styles declare it: sdp.getDefaultCharacterStyle() would add one
+			// to a part which has none, and this only reads)
+			org.docx4j.model.styles.BasedOnChains effective = org.docx4j.model.styles.BasedOnChains.of(byId,
+					sdp.getDefaultParagraphStyle(), null, sdp.getDefaultTableStyle(),
+					styles.getStyle());
 			Set<String> read = new HashSet<String>();
 			for (String styleId : stylesInUse) {
 				Style style = byId.get(styleId);
@@ -563,7 +569,8 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
 					for (org.docx4j.wml.CTTblStylePr tblStylePr : style.getTblStylePr()) {
 						if (tblStylePr.getRPr()!=null) names.add(tblStylePr.getRPr().getRFonts());
 					}
-					style = style.getBasedOn()==null ? null : byId.get(style.getBasedOn().getVal());
+					String basedOn = effective.effectiveBase(style.getStyleId());
+					style = basedOn==null ? null : byId.get(basedOn);
 				}
 			}
 		}

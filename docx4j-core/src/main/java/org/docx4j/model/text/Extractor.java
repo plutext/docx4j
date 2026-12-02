@@ -1145,8 +1145,7 @@ final class Extractor {
 		java.util.Set<String> seen = new java.util.HashSet<String>();
 		for (String id = pStyle; id != null && seen.add(id); ) {
 			if (linked.equals(id)) return false;
-			org.docx4j.wml.Style s = propertyResolver == null ? null : propertyResolver.getStyle(id);
-			id = s == null || s.getBasedOn() == null ? null : s.getBasedOn().getVal();
+			id = propertyResolver == null ? null : propertyResolver.getEffectiveBasedOn(id); // as Word has the styles once loaded
 		}
 		return true;
 	}

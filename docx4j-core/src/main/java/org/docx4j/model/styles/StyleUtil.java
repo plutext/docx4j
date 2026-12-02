@@ -3254,21 +3254,21 @@ public class StyleUtil {
 	}
 
 	/**
-	 * The most styles of a w:basedOn chain that apply, counting the style itself: a style's properties come from it
-	 * and the nearest styles it is based on, up to this many in all (PropertyResolver.ancestry; the HTML export's
-	 * classes); the styles further up the chain are not applied. The document defaults apply whatever the chain's
-	 * length. Word, too, applies only part of a very long chain (a style 40 deep takes nothing from the 20 styles
-	 * at its chain's base), by a rule not yet pinned.
+	 * The most levels of a w:basedOn chain, its root the first: Word follows a chain no deeper, and bases a style
+	 * which would be a level deeper on the default style of its type instead ({@link BasedOnChains}, which has the
+	 * rule as measured, and gives each style's effective base).  So a style's properties come from at most this
+	 * many styles, itself among them (PropertyResolver.ancestry; the HTML export's classes).  The document
+	 * defaults apply whatever the chain's length.
 	 *
-	 * @since 17.3.8 (the limit was 33 before, reported as a cycle)
+	 * @since 17.3.8 (33 before, counted from the style and not from the root, and reported as a cycle)
 	 */
-	public static final int BASED_ON_CHAIN_LIMIT = 33;
+	public static final int BASED_ON_CHAIN_LIMIT = BasedOnChains.MAX_LEVEL;
 
 	/**
 	 * Whether a walk up a w:basedOn chain stops at styleId: if it is already in seen (a cycle: reported, and thrown
 	 * as a CyclicStylesException where docx4j.openpackaging.exceptions.CyclicStylesException.throw is true), or if
-	 * seen holds {@link #BASED_ON_CHAIN_LIMIT} styles already (the chain is longer than the styles that apply: not
-	 * an error, nothing thrown).
+	 * seen holds {@link #BASED_ON_CHAIN_LIMIT} styles already (not an error, nothing thrown: a walk of effective
+	 * bases, {@link BasedOnChains}, is never that long; a walk of the raw w:basedOn values can be).
 	 *
 	 * @param seen the styles of the walk so far, from the one it started at
 	 */

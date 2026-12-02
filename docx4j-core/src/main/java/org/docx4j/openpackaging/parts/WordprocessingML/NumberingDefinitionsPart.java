@@ -499,6 +499,16 @@ public final class NumberingDefinitionsPart extends JaxbXmlPartXPathAware<Number
 			StyleDefinitionsPart stylesPart = propertyResolver == null
 					? ((WordprocessingMLPackage)this.getPackage()).getMainDocumentPart().getStyleDefinitionsPart() : null;
 
+			// the styles as Word has them once loaded (a w:basedOn chain is followed 23 levels from its root:
+			// org.docx4j.model.styles.BasedOnChains); with no resolver yet, worked out here from the styles part
+			// (the default character style as the styles declare it: getDefaultCharacterStyle() would add one to
+			// a part which has none, and this only reads)
+			org.docx4j.model.styles.BasedOnChains effective = propertyResolver != null || stylesPart == null
+					|| stylesPart.getJaxbElement() == null ? null
+					: org.docx4j.model.styles.BasedOnChains.of(stylesPart.getJaxbElement(),
+							stylesPart.getDefaultParagraphStyle(), null,
+							stylesPart.getDefaultTableStyle());
+
 			java.util.Set<String> seen = new java.util.HashSet<String>();
 			String id = lvl.getPStyle().getVal();
 			while (id != null && seen.add(id)) {
@@ -508,12 +518,13 @@ public final class NumberingDefinitionsPart extends JaxbXmlPartXPathAware<Number
 					log.warn("Couldn't find style " + id);
 					return null;
 				}
-				// If the style has a w:ind, return it.  Otherwise, the style it is based on.
+				// If the style has a w:ind, return it.  Otherwise, the style it is in effect based on.
 				if (style.getPPr() != null
 						&& style.getPPr().getInd()!=null ) {
 					return style.getPPr().getInd();
 				}
-				id = style.getBasedOn() == null ? null : style.getBasedOn().getVal();
+				id = propertyResolver != null ? propertyResolver.getEffectiveBasedOn(id)
+						: effective == null ? null : effective.effectiveBase(id);
 			}
 		}
 

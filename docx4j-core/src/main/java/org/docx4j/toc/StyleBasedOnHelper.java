@@ -122,15 +122,17 @@ public class StyleBasedOnHelper {
 			return true;
 		}
 		
-        if (thisStyle.getBasedOn()==null) {
+        // the style it is in effect based on, as Word has the styles once loaded (a chain is followed 23 levels
+        // from its root: PropertyResolver.getEffectiveBasedOn)
+        String basedOn = propertyResolver.getEffectiveBasedOn(styleId);
+        if (basedOn==null) {
+        	if (thisStyle.getBasedOn()!=null && thisStyle.getBasedOn().getVal()!=null
+        			&& propertyResolver.getStyle(thisStyle.getBasedOn().getVal())==null) {
+        		log.error(thisStyle.getStyleId() + " is based on missing " + thisStyle.getBasedOn().getVal());
+        	}
         	return false;
         } else {
-        	Style baseStyle =propertyResolver.getStyle(thisStyle.getBasedOn().getVal());
-        	if (baseStyle==null) {
-        		log.error(thisStyle.getStyleId() + " is based on missing " + thisStyle.getBasedOn().getVal());
-        		return false;
-        	}
-        	return isBasedOnInternal(baseStyle, baseStyleName, seen);
+        	return isBasedOnInternal(propertyResolver.getStyle(basedOn), baseStyleName, seen);
         }
 		
 	}
@@ -183,10 +185,13 @@ public class StyleBasedOnHelper {
         if(level == -1){
             //Probably not built-in style starting with Heading
             // Maybe based on Heading
-            if(s.getBasedOn()==null){
+            // the style it is in effect based on, as Word has the styles once loaded
+            String basedOn = propertyResolver.getEffectiveBasedOn(styleId);
+            Style base = basedOn==null ? null : propertyResolver.getStyle(basedOn);
+            if(base==null){
             	return -1;
             } else {
-                return getBasedOnHeadingInternal(propertyResolver.getStyle(s.getBasedOn().getVal()), seen);
+                return getBasedOnHeadingInternal(base, seen);
             }
         } else {
         	return level;

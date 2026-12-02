@@ -12,6 +12,7 @@ import org.docx4j.model.color.ResolvedColor;
 import org.docx4j.model.color.ThemeColors;
 import org.docx4j.model.color.WordColors;
 import org.docx4j.model.styles.StyleTree;
+import org.docx4j.model.styles.BasedOnChains;
 import org.docx4j.model.styles.StyleUtil;
 import org.docx4j.model.table.CellContext;
 import org.docx4j.model.table.TableContext;
@@ -153,6 +154,80 @@ public class PropertyResolver {
 
 	/** How many styles the part held when liveStyles was last scanned; a miss rescans only when that has changed. */
 	private volatile int scannedStyleCount = -1;
+
+	/**
+	 * The style each style is in effect based on, as Word has it once loaded: worked out once a style and kept,
+	 * until the styles are scanned again.
+	 */
+	private final BasedOnChains basedOnChains = new BasedOnChains(new BasedOnChains.Source() {
+
+		@Override
+		public Style style(String styleId) {
+			return styleId == null ? null : liveStyles.get(styleId);
+		}
+
+		@Override
+		public String defaultStyleId(String type) {
+			if ("paragraph".equals(type)) return defaultParagraphStyleId;
+			if ("character".equals(type)) return defaultCharacterStyleId;
+			if ("table".equals(type)) return defaultTableStyleId;
+			if ("numbering".equals(type)) {
+				for (Style s : styles.getStyle()) {
+					if ("numbering".equals(s.getType()) && s.isDefault() && s.getStyleId() != null) return s.getStyleId();
+				}
+			}
+			return null;
+		}
+
+		@Override
+		public int position(String styleId) {
+			java.util.Map<String, Integer> positions = stylePositions;
+			if (positions == null) {
+				positions = new java.util.HashMap<String, Integer>();
+				int i = 0;
+				for (Style s : styles.getStyle()) {
+					if (s.getStyleId() != null) positions.putIfAbsent(s.getStyleId(), i);
+					i++;
+				}
+				stylePositions = positions;
+			}
+			Integer at = positions.get(styleId);
+			return at == null ? Integer.MAX_VALUE : at;
+		}
+	});
+
+	/** Each style's place in the styles part, made when a cycle is to be broken; null until then, and after a scan */
+	private volatile java.util.Map<String, Integer> stylePositions;
+
+	/** The effective bases, of the styles as the part now has them (styles added since the last scan are read first) */
+	private BasedOnChains basedOnChains() {
+		if (styles.getStyle().size() != scannedStyleCount) scanStyles();
+		return basedOnChains;
+	}
+
+	/**
+	 * The id of the style this one is in effect based on, as Word has it once it has loaded the styles: the style
+	 * its w:basedOn names, or, where that would put it more than 23 levels from its chain's root, the default
+	 * style of its type ({@link BasedOnChains}, which has the rule and what is not followed of Word).  Null for a
+	 * style based on nothing, or on a style which doesn't exist, and for an id which names no style.
+	 *
+	 * <p>The answer for anything which walks up from a style: {@link #ancestry} is this, repeated.</p>
+	 *
+	 * @since 17.3.8
+	 */
+	public String getEffectiveBasedOn(String styleId) {
+		return basedOnChains().effectiveBase(styleId);
+	}
+
+	/**
+	 * The style's level in its w:basedOn chain as Word counts it, the chain's root being 1 and 23 the deepest;
+	 * 0 for an id which names no style.
+	 *
+	 * @since 17.3.8
+	 */
+	public int getBasedOnLevel(String styleId) {
+		return basedOnChains().level(styleId);
+	}
 	
 	private NumberingDefinitionsPart numberingDefinitionsPart;
 
@@ -418,29 +493,45 @@ public class PropertyResolver {
 	}
 
 	/**
-	 * The style and the styles it is based on, root first (the base of the chain at index
-	 * 0, the style itself last); empty for a null or missing styleId.  A cycle, or a chain
-	 * deeper than StyleUtil.isCyclic's limit, ends the walk where it is detected (and
-	 * throws if docx4j.openpackaging.exceptions.CyclicStylesException.throw says so).
+	 * The style and the styles it is in effect based on, root first (the base of the chain at index
+	 * 0, the style itself last); empty for a null or missing styleId.
+	 *
+	 * <p>"In effect": as Word has the styles once it has loaded them ({@link BasedOnChains}).  A
+	 * w:basedOn chain is followed for 23 levels from its root, and a style which would be a level
+	 * deeper is based on the default style of its type instead, so the list is never longer than 23.
+	 * Until 17.3.8 it was the style and the nearest 32 styles of its raw chain.  A chain of 23 levels
+	 * or fewer is as it was.</p>
+	 *
+	 * <p>A cycle of w:basedOn is reported (and thrown, if
+	 * docx4j.openpackaging.exceptions.CyclicStylesException.throw says so), and broken at the one of
+	 * its styles which comes first in the styles part, so the list for a style is the same whichever
+	 * style was asked for first (until 17.3.8 it was broken where the walk from the style asked for
+	 * met it).</p>
+	 *
 	 * One walk serves paragraph, run and table resolution (until 17.2.0 each had its own).
 	 * Public since 17.2.0 for the parity harnesses; the styles are the live ones, read them.
 	 */
 	public List<Style> ancestry(String styleId) throws CyclicStylesException {
 		List<Style> leafFirst = new ArrayList<Style>();
-		List<String> seen = new ArrayList<String>();
-		String id = styleId;
-		while (id != null) {
-			if (StyleUtil.isCyclic(id, seen, log)) break;
-			seen.add(id);
-			Style style = getLiveStyle(id);
-			if (style == null) {
+		if (styleId != null) {
+			if (getLiveStyle(styleId) == null) {
 				// "DocDefaults" is StyleTree's virtual style for the document defaults, which
 				// this resolver applies itself; anything else is a reference to nothing
-				if (!"DocDefaults".equals(id)) logMissing(id);
-				break;
+				if (!"DocDefaults".equals(styleId)) logMissing(styleId);
+			} else {
+				BasedOnChains chains = basedOnChains();
+				leafFirst = chains.chain(styleId);
+				Style root = leafFirst.get(leafFirst.size() - 1);
+				if (chains.inCycle(styleId)) {
+					// reported as it always was: a warning, and the exception where the properties ask for it
+					StyleUtil.isCyclic(root.getStyleId(), Collections.singletonList(root.getStyleId()), log);
+				} else if (root.getBasedOn() != null && root.getBasedOn().getVal() != null
+						&& chains.effectiveBase(root.getStyleId()) == null
+						&& getLiveStyle(root.getBasedOn().getVal()) == null
+						&& !"DocDefaults".equals(root.getBasedOn().getVal())) {
+					logMissing(root.getBasedOn().getVal()); // the root is based on a style which doesn't exist
+				}
 			}
-			leafFirst.add(style);
-			id = style.getBasedOn() == null ? null : style.getBasedOn().getVal();
 		}
 		Collections.reverse(leafFirst);
 		return leafFirst;
@@ -1470,6 +1561,9 @@ public class PropertyResolver {
 			}
 		}
 		scannedStyleCount = list.size();
+		// an added style can give a style a base it lacked, or a default: the effective bases are worked out again
+		basedOnChains.clear();
+		stylePositions = null;
 
     }
 
@@ -1583,6 +1677,8 @@ public class PropertyResolver {
     	styles.getStyle().add(s);
     	// .. here
     	liveStyles.put(s.getStyleId(), s);
+    	basedOnChains.clear();
+    	stylePositions = null;
     	
     	// Now, recursively check that what it is based on is present
     	boolean result1;

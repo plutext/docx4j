@@ -398,13 +398,13 @@ public class Emulator {
     	// a paragraph naming no style is in the default paragraph style, which can own a level
     	if (pStyleVal == null && propertyResolver != null) pStyleVal = propertyResolver.getDefaultParagraphStyleId();
     	if (pStyleVal == null) return true;
-    	// the style itself, or any style it is based on, is the level's own
+    	// the style itself, or any style it is in effect based on (as Word has the styles once loaded:
+    	// PropertyResolver.getEffectiveBasedOn), is the level's own
     	java.util.Set<String> seen = new java.util.HashSet<String>();
     	String id = pStyleVal;
     	while (id != null && seen.add(id)) {
     		if (linked.equals(id)) return false;
-    		org.docx4j.wml.Style s = propertyResolver == null ? null : propertyResolver.getStyle(id);
-    		id = (s == null || s.getBasedOn() == null) ? null : s.getBasedOn().getVal();
+    		id = propertyResolver == null ? null : propertyResolver.getEffectiveBasedOn(id);
     	}
     	return true;
     }

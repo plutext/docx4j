@@ -49,8 +49,8 @@ import org.junit.Test;
 /**
  * The style tree (the HTML export's CSS classes) with a long w:basedOn chain: built and walked without a deep Java
  * stack, every style in it, and each style's class attribute listing only the styles that apply, as PropertyResolver
- * applies them: the nearest {@link StyleUtil#BASED_ON_CHAIN_LIMIT} of its chain (counting the style itself), and the
- * document defaults.
+ * applies them: its piece of the chain as Word cuts it ({@link BasedOnChains}: at most
+ * {@link StyleUtil#BASED_ON_CHAIN_LIMIT} levels from a root), the default style, and the document defaults.
  */
 public class StyleTreeChainTest {
 
@@ -111,12 +111,15 @@ public class StyleTreeChainTest {
 		return Arrays.asList(StyleTree.getHtmlClassAttributeValue(t, n).trim().split(" "));
 	}
 
-	/** The styles that apply to style i's paragraphs, nearest first (counting the style itself), then the defaults. */
+	/**
+	 * The styles that apply to style i's paragraphs, nearest first, then the defaults.  Normal is level 1 and style 0
+	 * level 2, so style 22 would be level 24 and is based on Normal instead, and so is every 22nd style after it: a
+	 * style's piece of the chain runs down to the last such style at or before it.
+	 */
 	private static List<String> applied(int i) {
 		List<String> expected = new ArrayList<String>();
-		int k = 0;
-		for (int j = i; j >= 0 && k < StyleUtil.BASED_ON_CHAIN_LIMIT; j--, k++) expected.add(id(j));
-		if (k < StyleUtil.BASED_ON_CHAIN_LIMIT) expected.add("Normal");
+		for (int j = i; j >= i - i % 22; j--) expected.add(id(j));
+		expected.add("Normal");
 		expected.add("DocDefaults");
 		return expected;
 	}
@@ -206,7 +209,7 @@ public class StyleTreeChainTest {
 		assertTrue(walked.contains("Normal"));
 	}
 
-	/** Whatever order the styles are added in, each style's classes are the nearest styles of its chain. */
+	/** Whatever order the styles are added in, each style's classes are its piece of the chain. */
 	@Test
 	public void eachClassAttributeListsTheStylesThatApply() throws Exception {
 		final int n = 40;
@@ -226,19 +229,27 @@ public class StyleTreeChainTest {
 		}
 	}
 
-	/** A cycle (A basedOn B basedOn A) still hangs from the root: B, met last, at the top. */
+	/**
+	 * A cycle (A basedOn B basedOn A) still hangs from the root: broken at its first style in the styles part (the
+	 * map's order), which is at the top whichever style is asked for.
+	 */
 	@Test
 	public void aCycleHangsFromTheRoot() throws Exception {
 		Styles styles = (Styles) XmlUtils.unmarshalString("<w:styles " + W + ">"
-				+ "<w:style w:type=\"paragraph\" w:styleId=\"A\"><w:name w:val=\"A\"/><w:basedOn w:val=\"B\"/></w:style>"
 				+ "<w:style w:type=\"paragraph\" w:styleId=\"B\"><w:name w:val=\"B\"/><w:basedOn w:val=\"A\"/></w:style>"
+				+ "<w:style w:type=\"paragraph\" w:styleId=\"A\"><w:name w:val=\"A\"/><w:basedOn w:val=\"B\"/></w:style>"
 				+ "</w:styles>");
-		Map<String, Style> all = new HashMap<String, Style>();
+		Map<String, Style> all = new java.util.LinkedHashMap<String, Style>();
 		for (Style s : styles.getStyle()) all.put(s.getStyleId(), s);
-		StyleTree st = new StyleTree(new LinkedHashSet<String>(Arrays.asList("A")), all, null, null);
-		Tree<AugmentedStyle> t = st.getParagraphStylesTree();
-		assertEquals(Arrays.asList("A", "B", "DocDefaults"), Arrays.asList(StyleTree.getHtmlClassAttributeValue(t, t.get("A")).trim().split(" ")));
-		assertEquals(t.getRootElement(), t.get("B").getParent());
+		for (String asked : new String[] { "A", "B" }) {
+			StyleTree st = new StyleTree(new LinkedHashSet<String>(Arrays.asList(asked)), all, null, null);
+			Tree<AugmentedStyle> t = st.getParagraphStylesTree();
+			if (asked.equals("A")) {
+				assertEquals(Arrays.asList("A", "B", "DocDefaults"), Arrays.asList(StyleTree.getHtmlClassAttributeValue(t, t.get("A")).trim().split(" ")));
+			}
+			assertEquals(Arrays.asList("B", "DocDefaults"), Arrays.asList(StyleTree.getHtmlClassAttributeValue(t, t.get("B")).trim().split(" ")));
+			assertEquals(t.getRootElement(), t.get("B").getParent());
+		}
 		// the document's own style is untouched: the tree's top holds a copy based on the defaults
 		assertEquals("A", all.get("B").getBasedOn().getVal());
 	}

@@ -113,6 +113,14 @@ public class StyleTree {
 	public void init(Set<String> stylesInUse, Map<String, Style> allStyles, DocDefaults docDefaults, Style normal,
 			Style defaultCharStyle, Style defaultTableStyle) throws CyclicStylesException {
 
+		// each style's effective base; the map's order is taken for the styles part's (a cycle is broken at its
+		// first style), and a default style the caller didn't give is looked for among the styles
+		effective = BasedOnChains.of(allStyles,
+				normal != null ? normal : defaultOf(allStyles, "paragraph", "Normal"),
+				defaultCharStyle != null ? defaultCharStyle : defaultOf(allStyles, "character", "DefaultParagraphFont"),
+				defaultTableStyle != null ? defaultTableStyle : defaultOf(allStyles, "table", null),
+				new ArrayList<Style>(allStyles.values()));
+
 //		new Throwable().printStackTrace();
 		
 		// Set up Table style tree
@@ -208,31 +216,42 @@ public class StyleTree {
         }        
 	}
 	
+	/** The style each style is in effect based on, as Word has it once loaded: the tree's parents */
+	private BasedOnChains effective;
+
+	/** The default style of a type among the styles, where the caller gave none */
+	private static Style defaultOf(Map<String, Style> allStyles, String type, String usualId) {
+		for (Style s : allStyles.values()) {
+			if (s != null && type.equals(s.getType()) && s.isDefault()) return s;
+		}
+		Style usual = usualId == null ? null : allStyles.get(usualId);
+		return usual != null && type.equals(usual.getType()) ? usual : null;
+	}
+
 	/**
 	 * Adds the style to the tree, with the styles it is based on that are not there yet.
 	 *
-	 * <p>The basedOn chain is climbed in a loop, not by recursion, to a style already in the tree (under which the
-	 * chain then hangs) or to the chain's end: a style based on nothing, on a style that doesn't exist, or on a style
-	 * already met in this climb (a cycle); the chain's top style then hangs from the root, as if based on the
-	 * document defaults. A chain has no length limit here: a style's HTML class attribute lists only the nearest
-	 * styles Word applies ({@link #getHtmlClassAttributeValue}), wherever the style sits in the tree.</p>
+	 * <p>A style's parent is the style it is in effect based on, as Word has it once it has loaded the styles
+	 * ({@link BasedOnChains}): the style its w:basedOn names, or, where that would put it more than
+	 * {@value BasedOnChains#MAX_LEVEL} levels from its chain's root, the default style of its type.  So no style is
+	 * deeper in the tree than that, and its HTML class attribute lists the styles which apply to it.  A style
+	 * based on nothing, on a style that doesn't exist, or at which a cycle is broken, hangs from the root, as if
+	 * based on the document defaults.  The chain is climbed in a loop, not by recursion.</p>
 	 *
 	 * @return the style's node, or null if it is not added (it doesn't exist, or its w:basedOn has no w:val)
 	 */
 	private Node<AugmentedStyle> addNode(String styleId, Map<String, Style> allStyles,
 			Tree<AugmentedStyle> tree) throws CyclicStylesException {
 
+		if (effective.inCycle(styleId)) {
+			// reports the cycle (throws if docx4j.properties says so)
+			StyleUtil.isCyclic(styleId, java.util.Collections.singletonList(styleId), log);
+		}
+
 		List<Style> chain = new ArrayList<Style>(); // styleId's style first, then the style it is based on, ...
-		Set<String> inChain = new HashSet<String>();
-		List<String> seen = new ArrayList<String>(); // in order, for the cycle report
 		Node<AugmentedStyle> anchor = null; // a node already in the tree that the chain hangs from; null: the root
 		String id = styleId;
-		while (true) {
-			if (inChain.contains(id)) {
-				StyleUtil.isCyclic(id, seen, log); // reports the cycle (throws if docx4j.properties says so)
-				log.warn(id + " not re-added to tree");
-				break;
-			}
+		while (id != null) {
 			Style style = allStyles.get(id);
 			if (style == null) {
 				log.error("Couldn't find style: " + id);
@@ -243,12 +262,10 @@ public class StyleTree {
 				break;
 			}
 			chain.add(style);
-			inChain.add(id);
-			seen.add(id);
-			if (style.getBasedOn() == null) {
+			String basedOn = effective.effectiveBase(id);
+			if (basedOn == null) {
 				break;
 			}
-			String basedOn = style.getBasedOn().getVal();
 			log.debug(id + " ..based on " + basedOn);
 			anchor = tree.get(basedOn);
 			if (anchor != null) {
@@ -256,6 +273,7 @@ public class StyleTree {
 			}
 			id = basedOn;
 		}
+
 		if (chain.isEmpty()) {
 			return null;
 		}
@@ -353,9 +371,9 @@ public class StyleTree {
 */
 	
 	/**
-	 * The HTML class attribute for a style's node: the style and the styles it is based on, nearest first, at most
-	 * {@link StyleUtil#BASED_ON_CHAIN_LIMIT} of them (the styles that apply), then the root's (the document
-	 * defaults), each followed by a space. The CSS rules come in tree order, a style's after those it is based on.
+	 * The HTML class attribute for a style's node: the style and the styles it is in effect based on, nearest
+	 * first (the tree's parents: never more than {@link StyleUtil#BASED_ON_CHAIN_LIMIT}), then the root's (the
+	 * document defaults), each followed by a space. The CSS rules come in tree order, a style's after those it is based on.
 	 */
 	public static String getHtmlClassAttributeValue(Tree<AugmentedStyle> tree,
 			Node<AugmentedStyle> n) {
