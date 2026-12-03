@@ -1,0 +1,257 @@
+# CR-096: docx4j-diffx compares as Word compares: no swallowed failures, tables diffed inside, paragraphs paired before words
+
+Status: ACCEPTED 2026-12-03, Jason's decisions D1 to D6 (§5). Phases 1 and 2 next. Phases 3 to 5 follow phase 0's
+Word probes; strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
+(2532f5de2); this CR is the rest.
+
+Owner: Jason Harrop. Drafted by Claude Opus 5.5 from a benchmark session's findings.
+
+## 0. Summary
+
+docx4j-diffx's `Differencer` marshals both documents, splits the bodies into their top-level children (paragraphs,
+tables, content controls), aligns those by an LCS on their token content (`Docx4jDriver.diff`), and then diffs each
+changed range as one token sequence with pso-diffx's `MatrixXMLAlgorithm` (`mainDiff`). A range of 5,000 tokens or
+more isn't diffed: it is written as the newer side inserted and the older deleted. `diffx2wml.xslt` turns the
+result into `w:ins`/`w:del`.
+
+Since 2532f5de2 (Word's save bookkeeping no longer compared), its redlines of real document pairs come within
+about 7 points of a dedicated comparer on a benchmark scored against Word's own compare (§1). The remaining gap,
+and one failure, come from five causes:
+
+1. **A failure is swallowed** (§2.1). When diffx's output for a range isn't well-formed, `toWML` prints the
+   exception, carries on, prints a NullPointerException and returns nothing. The caller fails later, far from the
+   cause ("Premature end of file"), or gets an empty redline and can't tell it from an empty difference.
+2. **diffx can write a deleted element inside an inserted one** (§2.2). In the failing pair, a whole deleted table
+   was written inside an inserted paragraph's `w:pPr`, and that paragraph was never closed. This is the
+   interleaving pageseeder/diffx PR #13 (strict nesting, opened from docx4j's work, unreleased) rules out.
+3. **Tables are compared whole** (§2.3). A table is one top-level child, and the split never looks inside it. One
+   changed cell makes the whole table a changed range, and a big table then hits the 5,000-token fallback and is
+   written as deleted and reinserted.
+4. **Paragraphs aren't paired before their words are diffed** (§2.4). A changed range holding several paragraphs
+   (an edited one beside inserted or deleted ones) is diffed as one token sequence. The new paragraphs' words pull
+   the alignment off, so identical runs are deleted and reinserted. A long run of changed paragraphs hits the
+   fallback.
+5. **Words are coarse** (§2.5). A token is a space-delimited word with its punctuation, so "($506,250)," against
+   "($675,000)," re-marks the whole token. A space at a run boundary is often deleted and reinserted. And next to an
+   insertion, existing words are sometimes deleted and reinserted where Word only inserts.
+
+Phases (§4), in order of cost: the failure surfaced; a guard against malformed output (and strict nesting once
+released); tables diffed inside; paragraphs paired; finer words.
+
+## 1. The evidence
+
+**Benchmark.** A set of contract pairs, each with the redline Word's own compare made. Development split: 48
+pairs. Test split: 685. Each redline is scored as the mean of insertion F1, deletion F1 and a structural fidelity
+measure, times 100. The scoring session ran docx4j's `Differencer` through a wrapper shaped like the
+CompareDocuments sample, unchanged. It also ran a dedicated comparer (third-party) for scale. The results are held
+privately, and this CR quotes only aggregates. Neither the benchmark nor the comparer is named (D6).
+
+| docx4j | dev (48) | test (685) |
+|---|---|---|
+| 0057c2a8c (as released in 17.3.8's branch before this work) | 34.63 | not run |
+| 2532f5de2 (bookkeeping not compared) | 90.44 | 90.42 on 684 (one failure, §2.1) |
+| the dedicated comparer, for scale | 97.08 | 7.11 points ahead on test |
+
+At 2532f5de2, on test: insertion F1 0.925, deletion F1 0.800, fidelity 0.988, 0 integrity failures, median 2.5 s a
+pair. 636 pairs are more than 1 point behind the dedicated comparer, and 5 more than 1 point ahead.
+
+**Where the 7.11 points go** (pairs classed by their worst top-level range):
+
+| class | pairs | docx4j | comparer | share of the gap |
+|---|---|---|---|---|
+| a range hitting the 5,000-token fallback | 70 | 82.94 | 98.01 | 1.54 points |
+| a multi-paragraph changed range, no fallback | 564 | 91.46 | 97.55 | 5.02 points |
+| only 1:1 or pure insert/delete ranges | 50 | 89.19 | 96.61 | 0.54 points |
+
+- The fallback fired on 87 ranges (median 6,301 tokens, at most 34,597): 47 contain a table, and 40 are paragraphs
+  only. So diffing inside tables cures about half, and pairing paragraphs the other half.
+- The 50 pairs with no range-level problem still lose 7.4 points a pair: that is the word-level diff alone (§2.5).
+  Pairing paragraphs won't close the multi-paragraph class's 5.02 by itself, because those pairs pay the same
+  word-level cost.
+- Not defects, and out of scope: 4 pairs where the dedicated comparer is just as low (Word's own choices), and a
+  pair where Word deletes a stray "****" and inserts "**text**", where docx4j inserts the text between the asterisks
+  (arguably better, but scored lower).
+
+**Validity.** A second set of 100 pairs, checked for what Word needs rather than scored, came out clean at
+0057c2a8c with the released pso-diffx 1.3.4:
+- all 100 compare;
+- accepting and rejecting give back each document's text exactly;
+- no deletion inside an insertion, or the reverse, at any depth;
+- no new schema errors.
+
+Every phase must keep that.
+
+## 2. The causes
+
+### 2.1 A failure is swallowed
+
+`Differencer.toWML` catches the `XMLStreamException` from `combineAdjacent` (about line 1381), prints it, and goes
+on with a null string: a NullPointerException at a `StringReader` (about line 563), also only printed. `diff()`
+returns with nothing written to the `Result`. A caller can't tell a failed compare from an empty one, and its own
+next step fails ("Premature end of file").
+
+### 2.2 Malformed output from diffx
+
+In the failing pair, the split gives two ranges. In the older document child 9 is a 27 x 3 table between runs of
+empty centred paragraphs. The newer has the same table, slightly changed, also as child 9. So the table falls in
+the first range on the newer side and in the second range on the older side.
+
+`mainDiff` on the second range (the newer's three paragraphs against the older's empty paragraphs, table and
+empty paragraphs) writes:
+
+```
+<w:p dfx:insert="true"><w:pPr dfx:insert="true"><w:tbl dfx:delete="true"> … the whole older table … </w:tbl>
+<w:p dfx:delete="true"/> … <w:r dfx:insert="true"> … </w:r></w:pPr>
+```
+
+The older table is deleted inside the newer paragraph's `w:pPr`, and that `w:p` is never closed. The likely
+anchor: the newer paragraph's `<w:jc w:val="center"/>` matched against the centred elements in the table.
+`MatrixXMLAlgorithm`'s walk is constrained only by `ElementStackFilter` (end tags balance), which allows exactly
+this. pageseeder/diffx PR #13 adds `setStrictNesting`, under which a deleted element can't open inside an inserted
+one (docx4j's `Docx4jDriver` would set it on both its algorithms). It is open and unreleased, and docx4j builds
+against released pso-diffx 1.3.4.
+
+### 2.3 Tables compared whole
+
+`Docx4jDriver.diff` aligns the body's top-level children by their whole token content (`EventSequenceComparator`,
+since c198d82a2 by content). Two versions of a table that differ in one cell are unequal, so the table, and often
+its neighbours, become one changed range. Under 5,000 tokens, `mainDiff` diffs it as one sequence, rows and cells
+included. Over 5,000, the fallback writes it as deleted and reinserted.
+
+Worst case seen: a table of contents where Word adds one row. That is one range of 21,371 tokens: docx4j writes 781
+changed paragraphs where Word writes 153, and the redline holds the table twice.
+
+### 2.4 Paragraphs not paired
+
+A changed range holding an edited paragraph and some inserted or deleted ones is diffed as one sequence. Diffed
+alone, the edited paragraph comes out right: it keeps its unchanged runs and deletes one clause. Diffed in its range
+beside two inserted paragraphs, a 23-word run identical in both versions is deleted and reinserted, and only " the"
+is kept. Word pairs the paragraphs first, and diffs words only within a pair.
+
+### 2.5 Words
+
+- **Tokens.** docx4j uses `DiffConfig.legacyDefault()`, word granularity: a token is a word with its attached
+  punctuation. pso-diffx also offers `PUNCTUATION` (text between punctuation marks), `SPACE_WORD` and `CHARACTER`.
+- **The space at a run boundary** is often deleted and reinserted (`[+ +][- -]`). It costs nothing in the score
+  but shows in Word.
+- **Existing words deleted and reinserted next to an insertion.** "creating a[+ trust policy +][- trust policy
+  -][+for the …+]", where Word only inserts. In 5 test pairs Word deletes nothing, so one stray deletion makes
+  deletion F1 zero and costs 33 points.
+
+## 3. What Word does (the target)
+
+**Word's compare has settings,** and its result depends on them. They are the dialog's Comparison settings and Show
+changes (Review > Compare > Compare > More), and `Application.CompareDocuments`' parameters:
+
+| Setting | Parameter | Values |
+|---|---|---|
+| Moves, comments, formatting, case changes, white space, tables, headers and footers, footnotes and endnotes, text boxes, fields | `CompareMoves`, `CompareComments`, `CompareFormatting`, `CompareCaseChanges`, `CompareWhitespace`, `CompareTables`, `CompareHeaders`, `CompareFootnotes`, `CompareTextboxes`, `CompareFields` | each on or off |
+| Show changes at character level or word level | `Granularity` | `wdGranularityCharLevel` or `wdGranularityWordLevel` |
+| Show changes in the original, the revised or a new document | `Destination` | `wdCompareDestinationOriginal`, `…Revised` or `…New` |
+| Label changes with | `RevisedAuthor` | |
+
+- **Defaults.** The VBA documentation gives every Compare* flag true, word level and a new document as defaults; the
+  .NET Interop signature gives the flags false. Word also remembers the dialog's last choices. So a probe gives
+  every parameter explicitly (Jason's note, 2026-12-03).
+- **docx4j's target** is Word's documented defaults (every flag on, word level), unless the probes show a reason
+  otherwise. Character level is a possible option.
+- **What isn't documented:** Microsoft's documentation doesn't say how Word matches paragraphs, rows and cells,
+  where its word boundaries fall (punctuation, numbers, Unicode segmentation), or how moves are found. Hence phase 0.
+- **ISO/IEC 29500** (Part 1, §17.13.5, with [MS-OI29500]) specifies how revisions are written, not how Word finds
+  them.
+
+Word's compare (Review > Compare) works on paragraphs:
+- it pairs the paragraphs of the two documents, and a table's rows and cells;
+- within a pair, it marks changed words, with punctuation and numbers as tokens of their own;
+- a paragraph it can't pair is inserted or deleted whole, mark included;
+- formatting changes are recorded as `w:rPrChange`/`w:pPrChange`;
+- it ignores its own save bookkeeping (done, 2532f5de2).
+
+## 4. Phases
+
+0. **Word's compare probed through the bridge** (D3, D4). This goes with phases 3 to 5 and doesn't hold up 1 and 2.
+   - **The tool.** A bridge script that runs `Application.CompareDocuments` on a staged pair, with every parameter
+     given (§3), and saves the result as docx and PDF. The word-bridge's VM session builds it, at Jason's word.
+   - **Pairing rounds (for phase 4).** Purpose-built pairs where one paragraph is edited by a known amount (from one
+     word to most of it) beside inserted, deleted and moved paragraphs, to see when Word pairs two paragraphs and
+     when it inserts and deletes them whole. Likewise rows and cells (for phase 3).
+   - **Token rounds (for phase 5).** Words with punctuation, numbers ("$506,250"), hyphens, apostrophes, spaces at
+     run boundaries, an insertion next to existing words, and some non-Latin scripts. Each at word level and at
+     character level.
+   - The results go in a note beside the CR, as for Word's chain rules.
+1. **Failures surfaced.**
+   - `toWML` throws (a `Docx4JException`, or the `RuntimeException` `diff` already throws, naming the range) where
+     it prints today. `diff()` never returns an empty result for a failed compare.
+   - Test: a range whose diffx output is malformed (a probe, or the shape in §2.2) throws.
+   - Small.
+2. **A guard against malformed or misnested output.**
+   - Per changed range, check diffx's output: well-formed, and strictly nested (no deleted element opened inside
+     an inserted one, or the reverse).
+   - Where it fails, write that range as the fallback does (newer inserted, older deleted). That is coarse but
+     correct, and logged.
+   - When pso-diffx releases strict nesting (PR #13), set it in `Docx4jDriver` (two lines) and keep the guard as a
+     backstop. Jason (D2): wait about a week for pageseeder's release; meanwhile only the guard.
+   - Gate: the failing pair compares; the 100-pair validity set as before.
+   - Small.
+3. **Tables diffed inside.**
+   - In a changed range, a table of the newer document and one of the older (paired by position, or by similarity
+     where the counts differ) are compared row by row, rows aligned by an LCS on their content as the body's
+     children are. Paired rows are compared cell by cell, a cell's content as a body is (recursively, for a table
+     in a cell).
+   - An unpaired row is inserted or deleted whole (`w:trPr/w:ins` or `w:del`, as Word marks a row; c198d82a2's row
+     marking is the model).
+   - This removes the fallback for tables (47 of the 87 ranges).
+   - Medium.
+4. **Paragraphs paired.**
+   - Within a changed range, pair the newer side's paragraphs with the older side's by similarity, then diff each
+     pair alone.
+   - The similarity (D3): for example, the share of words in common over an LCS of paragraphs, with a threshold
+     below which two paragraphs aren't paired.
+   - An unpaired paragraph is inserted or deleted whole.
+   - A range then never reaches the 5,000-token fallback, which stays only for a single paragraph that long.
+   - This addresses the multi-paragraph class (564 pairs) and the paragraphs-only fallback ranges (40).
+   - Larger: the pairing has to keep the paragraph order, and has to keep the accept/reject round trip exact.
+5. **Finer words.**
+   - Punctuation and numbers as tokens: `PUNCTUATION` granularity, or docx4j's own tokenizer feeding diffx, D4.
+   - No delete-and-reinsert of a space at a run boundary.
+   - Prefer a pure insertion where the LCS ties (the "trust policy" case). That may need a diffx change, or a
+     docx4j-side pass merging a deletion and an insertion of the same text back into unchanged text.
+   - Medium, and it moves every golden in docx4j-diffx-tests.
+
+**For every phase:**
+- the benchmark rerun (dev, then test) through the scoring session;
+- the 100-pair validity set (compares; accept/reject exact; no misnesting; no new schema errors);
+- docx4j-diffx-tests;
+- a Word check through the bridge for any change to what the redline's markup looks like (rows, paragraph marks).
+
+## 5. Decisions
+
+Decided by Jason, 2026-12-03 (his decision note, CR-096-decision.docx):
+
+- **D1. Scope and order:** "All five phases in this order."
+- **D2. Strict nesting:** "We'll wait a week or so for pageseeder to release PR #13, and meanwhile only guard
+  (phase 2)."
+- **D3. Paragraph similarity and threshold** (phase 4): "Word's behaviour probed through the bridge first."
+- **D4. Tokens** (phase 5): "We may need our own, probe Word. Note that Word's behaviour will depend on its
+  comparison settings, specifically show changes at 'character level' or 'word level'." With it, a note on Word's
+  Compare settings and `Application.CompareDocuments`' parameters and defaults (§3).
+- **D5. Model:** "Fable, or Fable review of design and implementation as you see fit." So:
+  - phases 1 and 2: docx4j-76 (Opus);
+  - phase 3: Opus, with Fable reviewing the design and the diff;
+  - phase 4: Fable implementing, Opus reviewing;
+  - phase 5: decided once phase 0's token rounds are read.
+- **D6. The benchmark:** not named, nor the dedicated comparer.
+
+## 6. Risks
+
+- **Pairing changes alignments** that are right today. The benchmark's test split, the validity set and the
+  goldens guard that; the accept/reject round trip must stay exact.
+- **Finer tokens change every redline's markup** (more, smaller revisions). Word opens them, but users comparing
+  outputs across versions will see differences.
+- **Performance.** Pairing adds a similarity pass per changed range: quadratic in the range's paragraph count
+  unless bounded (e.g. a band around the diagonal).
+
+## 7. Size (rough)
+
+Phase 1: hours. Phase 2: a day. Phase 3: a few days. Phase 4: a week. Phase 5: a few days, plus golden updates.
