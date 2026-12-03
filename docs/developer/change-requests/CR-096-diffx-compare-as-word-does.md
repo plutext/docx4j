@@ -1,7 +1,8 @@
 # CR-096: docx4j-diffx compares as Word compares: no swallowed failures, tables diffed inside, paragraphs paired before words
 
-Status: ACCEPTED 2026-12-03, Jason's decisions D1 to D6 (§5). Phases 1 and 2 next. Phases 3 to 5 follow phase 0's
-Word probes; strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phase 1 DONE 7f86ae299; phase 2 DONE
+(the guard, this commit). Phases 3 to 5 follow phase 0's Word probes (the bridge's compare script is requested);
+strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -194,6 +195,12 @@ Word's compare (Review > Compare) works on paragraphs:
      backstop. Jason (D2): wait about a week for pageseeder's release; meanwhile only the guard.
    - Gate: the failing pair compares; the 100-pair validity set as before.
    - Small.
+   - DONE (2026-12-03): `Docx4jDriver.guarded` records each diff's edit script, checks it (`problemWith`: end tags
+     close the element last opened, none left open, no deleted element or text inside an inserted one or the
+     reverse), and replays it, or writes the range whole (`writeWhole`, as the 5,000-token fallback), logging why.
+     Both diff routes are guarded: the per-range `mainDiff` and the whole-sequence diff (small bodies, the
+     paragraph route). Matched content inside an inserted or deleted element isn't checked; strict nesting
+     will rule that out at the source.
 3. **Tables diffed inside.**
    - In a changed range, a table of the newer document and one of the older (paired by position, or by similarity
      where the counts differ) are compared row by row, rows aligned by an LCS on their content as the body's

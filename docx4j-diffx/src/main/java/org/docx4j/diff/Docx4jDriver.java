@@ -36,6 +36,7 @@ import org.pageseeder.diffx.config.DiffConfig;
 import org.pageseeder.diffx.core.DefaultXMLProcessor;
 import org.pageseeder.diffx.load.DOMLoader;
 import org.pageseeder.diffx.token.XMLToken;
+import org.pageseeder.diffx.token.XMLTokenType;
 import org.pageseeder.diffx.token.impl.XMLComment;
 import org.pageseeder.diffx.xml.Sequence;
 import org.slf4j.Logger;
@@ -103,8 +104,13 @@ public class Docx4jDriver {
 		output.addNamespaces(seq1.getNamespaces());
 		output.addNamespaces(seq2.getNamespaces());
 
-		DefaultXMLProcessor processor = new DefaultXMLProcessor();
-		processor.diff(seq1.tokens(), seq2.tokens(), flipped(output));
+		final Sequence newer = seq1, older = seq2;
+		guarded(seq1, seq2, output, new Algorithm() {
+			@Override
+			public void run(DiffHandler<XMLToken> handler) {
+				new DefaultXMLProcessor().diff(newer.tokens(), older.tokens(), handler);
+			}
+		});
 	}
 
 	/**
@@ -123,8 +129,108 @@ public class Docx4jDriver {
 
 		// slices common start/end internally (as the legacy
 		// SequenceSlicer + DiffXFitopsy combination did)
-		MatrixXMLAlgorithm algorithm = new MatrixXMLAlgorithm();
-		algorithm.diff(seq1.tokens(), seq2.tokens(), flipped(formatter));
+		final Sequence newer = seq1, older = seq2;
+		guarded(seq1, seq2, formatter, new Algorithm() {
+			@Override
+			public void run(DiffHandler<XMLToken> handler) {
+				new MatrixXMLAlgorithm().diff(newer.tokens(), older.tokens(), handler);
+			}
+		});
+	}
+
+	/** A diff to run: it sends its edit script, in the legacy order, to the handler it is given */
+	interface Algorithm {
+		void run(DiffHandler<XMLToken> handler);
+	}
+
+	/**
+	 * Runs the diff, and writes its edit script to the formatter only if the script makes well-formed, strictly
+	 * nested output (CR-096 phase 2); otherwise writes the two sequences as the newer inserted and the older deleted,
+	 * as a range too large to diff is written, and logs why.  diffx's walk is constrained only by end tags
+	 * balancing, so it can match a token inside an inserted or deleted element: a deleted table was seen written
+	 * inside an inserted paragraph's w:pPr, the paragraph never closed, which no redline can be made of (and, before
+	 * CR-096 phase 1, made an empty one).  pageseeder/diffx's strict nesting option (PR #13, unreleased) rules this
+	 * out at the source; this check stays as the backstop.
+	 */
+	static void guarded(Sequence seq1, Sequence seq2, LegacyDiffOutput formatter, Algorithm algorithm) {
+		final List<Operator> operators = new ArrayList<Operator>();
+		final List<XMLToken> tokens = new ArrayList<XMLToken>();
+		algorithm.run(flipped(new DiffHandler<XMLToken>() {
+			@Override
+			public void handle(Operator operator, XMLToken token) {
+				operators.add(operator);
+				tokens.add(token);
+			}
+		}));
+		String problem = problemWith(operators, tokens);
+		if (problem == null) {
+			for (int i = 0; i < tokens.size(); i++) {
+				formatter.handle(operators.get(i), tokens.get(i));
+			}
+		} else {
+			log.warn("The difference diffx computed for a changed range (" + seq1.size() + " + " + seq2.size()
+					+ " tokens) is " + problem + "; the range is written as the newer inserted and the older deleted");
+			writeWhole(seq1, seq2, formatter);
+		}
+	}
+
+	/**
+	 * Why this edit script can't be written as a redline, or null if it can: an end tag which doesn't close the
+	 * element last opened, or an element left open (not well-formed); or a deleted element or deleted text inside
+	 * an inserted element, or the reverse (not strictly nested).  Matched content inside an inserted or deleted
+	 * element is not checked here.
+	 */
+	static String problemWith(List<Operator> operators, List<XMLToken> tokens) {
+		java.util.Deque<XMLToken> open = new java.util.ArrayDeque<XMLToken>();
+		java.util.Deque<Operator> openOperators = new java.util.ArrayDeque<Operator>();
+		int inserted = 0, deleted = 0; // open elements inserted, and deleted
+		for (int i = 0; i < tokens.size(); i++) {
+			XMLToken token = tokens.get(i);
+			Operator operator = operators.get(i);
+			XMLTokenType type = token.getType();
+			if (type == XMLTokenType.START_ELEMENT || type == XMLTokenType.ELEMENT
+					|| (type == XMLTokenType.TEXT && !token.isWhitespace())) {
+				if ((operator == Operator.DEL && inserted > 0) || (operator == Operator.INS && deleted > 0)) {
+					return "not strictly nested: " + (operator == Operator.DEL ? "deleted " : "inserted ")
+							+ (type == XMLTokenType.TEXT ? "text" : "<" + token.getName() + ">")
+							+ " inside " + (operator == Operator.DEL ? "an inserted" : "a deleted") + " element";
+				}
+			}
+			if (type == XMLTokenType.START_ELEMENT) {
+				open.push(token);
+				openOperators.push(operator);
+				if (operator == Operator.INS) inserted++;
+				else if (operator == Operator.DEL) deleted++;
+			} else if (type == XMLTokenType.END_ELEMENT) {
+				if (open.isEmpty()) {
+					return "not well-formed: </" + token.getName() + "> with no element open";
+				}
+				XMLToken start = open.pop();
+				Operator startOperator = openOperators.pop();
+				if (startOperator == Operator.INS) inserted--;
+				else if (startOperator == Operator.DEL) deleted--;
+				if (!start.getName().equals(token.getName())
+						|| !String.valueOf(start.getNamespaceURI()).equals(String.valueOf(token.getNamespaceURI()))) {
+					return "not well-formed: </" + token.getName() + "> closing <" + start.getName() + ">";
+				}
+			}
+		}
+		if (!open.isEmpty()) {
+			return "not well-formed: <" + open.peek().getName() + "> left open";
+		}
+		return null;
+	}
+
+	/** The newer sequence all inserted, then the older all deleted: a range too large to diff, or one diffx got wrong */
+	static void writeWhole(Sequence seq1, Sequence seq2, LegacyDiffOutput formatter) {
+		formatter.addNamespaces(seq1.getNamespaces());
+		for (int i1=0; i1 < seq1.size(); i1++) {
+			formatter.handle(Operator.INS, seq1.getToken(i1));
+		}
+		formatter.addNamespaces(seq2.getNamespaces());
+		for (int i2=0; i2 < seq2.size(); i2++) {
+			formatter.handle(Operator.DEL, seq2.getToken(i2));
+		}
 	}
 
 	/**
@@ -319,14 +425,7 @@ public class Docx4jDriver {
 					// round, so a large changed range showed the newer document's content as deleted and the
 					// older's as inserted, and the newer's hyperlinks and pictures were looked up in the older
 					// document's relationships.
-					formatter.addNamespaces(seq1.getNamespaces());
-					for (int i1=0; i1 < seq1.size(); i1++) {
-						formatter.handle(Operator.INS, seq1.getToken(i1));
-					}
-					formatter.addNamespaces(seq2.getNamespaces()); // probably need this as well?
-					for (int i2=0; i2 < seq2.size(); i2++) {
-						formatter.handle(Operator.DEL, seq2.getToken(i2));
-					}
+					writeWhole(seq1, seq2, formatter);
 				}
 
 				addComment(".. Differencing done", formatter);
