@@ -1,8 +1,8 @@
 # CR-096: docx4j-diffx compares as Word compares: no swallowed failures, tables diffed inside, paragraphs paired before words
 
-Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phase 1 DONE 7f86ae299; phase 2 DONE
-(the guard, this commit). Phases 3 to 5 follow phase 0's Word probes (the bridge's compare script is requested);
-strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phase 0 rounds 1 and 2 DONE (§3.1,
+§3.2). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE (this commit); its benchmark
+and validity-set gates are pending. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -345,6 +345,45 @@ only the words meant to be shared, plus the closing full stop.
      marking is the model).
    - This removes the fallback for tables (47 of the 87 ranges).
    - Medium.
+   - DONE (2026-12-03), built by Opus, the design and the diff reviewed by Fable (D5). In `Docx4jDriver`:
+     - **A changed range** (`diffRange`): its tables, or in a table its rows, are paired with the older side's. Each
+       pair is diffed inside (`diffElement`). What lies before, between and after the pairs is diffed as every range
+       was before (`diffStretch`: one sequence a side, guarded, written whole at 5,000 tokens), never across a pair.
+       Two kinds of stretch are written whole: one of only tables, none paired, and one holding a row on either side.
+       A row in one document only is inserted or deleted as a row, never diffed as tokens with what stands beside it.
+     - **Pairing** (`pairs`): an ordered alignment of the two sides' tables and rows maximising the sum of their
+       similarities (a weighted LCS). Similarity is Dice over their words (twice the words in common over both sides'
+       words). Two rows with no words are compared by their other tokens. An empty row against a row with words
+       scores exactly the threshold, so it pairs with the row it was filled in as only where no row sharing words
+       competes. A pair needs 0.15, Word's paragraph threshold (§3.2), not yet measured for tables or rows.
+       Two rows pair only if they hold as many cells. Beyond 16 million candidate pairs (about 4,000 changed rows a
+       side), an LCS on the rows' words gives anchors first.
+     - **A paired element**: its start tag and attributes; its properties (`w:tblPr`, `w:tblGrid`, `w:tblPrEx`,
+       `w:trPr`, `w:tcPr`, wherever they stand) as the newer's, which is how the redline already wrote a matched
+       table's; a row's cells
+       paired by position (a cell is a column of the grid, so a cell emptied or filled stays one cell); a table's
+       rows and a cell's content aligned by an LCS on content, as the body's children are, recursively for a table
+       in a cell.
+     - A body or control that holds a table on both sides takes this route even with three children or fewer.
+   - Not in phase 3:
+     - a content control is not descended, so a row inside a row-level control is diffed as before (and is not
+       marked as a row);
+     - a row whose number of cells changes is replaced whole, not marked with `w:cellIns`/`w:cellDel` (Word's
+       behaviour for a column inserted is unmeasured);
+     - formatting changes to a table, row or cell are written as the newer's, with no `*PrChange`, as before.
+   - Tests: TableDiffTest (19). They cover:
+     - rows inserted, deleted and swapped; a cell edit; a row inserted beside an edited one;
+     - a nested table; a table beside an edited paragraph; tables sharing a word (not paired);
+     - an empty cell filled, an empty row filled, and an empty row deleted beside an edited one;
+     - a row given a cell, alone and between bookmarks; a grid changed with a row inserted;
+     - 1,500 rows all changed with one inserted (0.7 s), and the anchored route for a large range;
+     - a row in a control; a body that is one table;
+     - a paired row's attribute and a namespace only in the older, through the driver directly.
+     Each case round-trips: accept-all gives the newer and reject-all the older, paragraph by paragraph with table
+     depth, rows and cells, every cell ending with a paragraph. All fail on the driver before this phase; the
+     review's two cases fail on the build it reviewed. The body and paragraph goldens are unchanged.
+   - Open: a Word round on rows (how much of a row must change before Word deletes and reinserts it; a row inserted
+     beside an edited one; a column inserted). The 0.15 constant moves with it.
 4. **Paragraphs paired.**
    - Within a changed range, pair the newer side's paragraphs with the older side's by similarity, then diff each
      pair alone.
