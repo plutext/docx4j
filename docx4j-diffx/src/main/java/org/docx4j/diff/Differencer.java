@@ -553,7 +553,10 @@ public class Differencer {
 				try {
 					simplified = combineAdjacent(inputFactory.createXMLStreamReader(reader) );
 				} catch (XMLStreamException e) {
-					e.printStackTrace();
+					// diffx's output isn't well-formed: there is no redline to write.  Until 17.3.8 this was printed and
+					// the compare went on with nothing, a NullPointerException printed too, and the result left empty
+					throw new RuntimeException("The difference diffx computed isn't well-formed XML, so no redline can be "
+							+ "written from it: " + e.getMessage(), e);
 //					log.debug("left: " + XmlUtils.marshaltoString(objectLeft, true, false));
 //					log.debug("right: " + XmlUtils.marshaltoString(objectRight, true, false));					
 				}
@@ -564,8 +567,10 @@ public class Differencer {
 			transformDiffxOutputToWml(result, author, date, docPartRelsNewer,
 					docPartRelsOlder, src);
 			
+		} catch (RuntimeException exc) {
+			throw exc;
 		} catch (Exception exc) {
-			exc.printStackTrace();
+			throw new RuntimeException("Couldn't write the redline: " + exc.getMessage(), exc); // printed before 17.3.8
 		}			
 		
 	}
@@ -639,7 +644,7 @@ public class Differencer {
 			XmlUtils.transform(doc, xsltMarkupInsert, transformParameters, result);
 			
 		} catch (Exception exc) {
-			exc.printStackTrace();
+			throw new RuntimeException("Couldn't mark the content inserted: " + exc.getMessage(), exc); // printed before 17.3.8
 		}					
 
 	}
@@ -677,7 +682,7 @@ public class Differencer {
 			XmlUtils.transform(doc, xsltMarkupDelete, transformParameters, result);
 			
 		} catch (Exception exc) {
-			exc.printStackTrace();
+			throw new RuntimeException("Couldn't mark the content deleted: " + exc.getMessage(), exc); // printed before 17.3.8
 		}					
 
 	}
@@ -821,7 +826,7 @@ public class Differencer {
 				XmlUtils.transform(src, xsltDiffx2Wml, transformParameters, result);
 				
 			} catch (Exception exc) {
-				exc.printStackTrace();
+				throw new RuntimeException("Couldn't compare the paragraphs: " + exc.getMessage(), exc); // printed before 17.3.8
 			}			
 			
 			return;
@@ -1050,8 +1055,10 @@ public class Differencer {
 			StreamSource src = new StreamSource(new StringReader(diffx));
 			transformDiffxOutputToWml(result, author, date, docPartRelsLeft,
 					docPartRelsRight, src);			
+		} catch (RuntimeException exc) {
+			throw exc;
 		} catch (Exception exc) {
-			exc.printStackTrace();
+			throw new RuntimeException("Couldn't compare the paragraphs: " + exc.getMessage(), exc); // printed before 17.3.8
 		}
 
 		
@@ -1310,8 +1317,7 @@ public class Differencer {
 				// The signature which takes Reader objects appears to be broken
 			out.close();
 		} catch (Exception exc) {
-			exc.printStackTrace();
-			out = null;
+			throw new RuntimeException("diffx failed: " + exc.getMessage(), exc); // printed before 17.3.8, and null returned
 		}
 		
 		return (out == null) ? null : out.toString();
@@ -1333,9 +1339,8 @@ public class Differencer {
 			Document document = XmlUtils.getNewDocumentBuilder().parse(new InputSource(xml));
 			return document;
 		} catch (Exception ex) {
-			ex.printStackTrace();
+			throw new RuntimeException("Couldn't parse the content to compare: " + ex.getMessage(), ex); // printed before 17.3.8, and null returned
 		}
-		return null;
 	}
 	
     /* diffx treats each word as a token, and its output may
