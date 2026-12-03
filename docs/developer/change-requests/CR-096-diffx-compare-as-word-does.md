@@ -284,6 +284,16 @@ sentence, which has no spaces, is one token. And a text merely split into two ru
      (2532f5de2), the range round-tripped by text but not by structure: rejecting all changes left the older
      document's three body paragraphs scattered across the cells of a new 3x4 table. Written whole, it
      round-trips in both.
+   - Measured on the benchmark's test split at 91448edac (3 December 2026):
+     - all 685 pairs compare, the one that failed included (written whole, structure correct);
+     - the score is unchanged on the 684 pairs written before (90.42);
+     - the structural round-trip fails 125 redlines, where it failed 128, with none newly failing.
+     The guard wrote 6 ranges whole, all not strictly nested, none malformed:
+     - 5 are one shape: content aligned into a row diffx marks wholly inserted, with deleted text in it (or the
+       reverse);
+     - the sixth is the deleted table in inserted paragraph properties.
+     In each, the range's redline before the guard failed the structural check, or failed elsewhere for §2.6's
+     cause, and the rewrite fixed or kept it. Each cost at most 0.1 of a pair's score.
 3. **Tables diffed inside.**
    - In a changed range, a table of the newer document and one of the older (paired by position, or by similarity
      where the counts differ) are compared row by row, rows aligned by an LCS on their content as the body's
