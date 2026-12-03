@@ -195,6 +195,53 @@ Word's compare (Review > Compare) works on paragraphs:
 - formatting changes are recorded as `w:rPrChange`/`w:pPrChange`;
 - it ignores its own save bookkeeping (done, 2532f5de2).
 
+### 3.1 Measured: phase 0 round 1 (`dx17-cr096-w1`, 3 December 2026)
+
+Word 16.0.20326.20318, the bridge's compare script (`Application.CompareDocuments`, every parameter given): all ten
+Compare* flags on, Destination new, at word level (and at character level for pairing and tokens). Six
+purpose-built pairs, test paragraphs separated by unchanged anchors. Each result is set beside docx4j's redline
+of the same pair (5bc2cc175's classes).
+
+**Pairing (for phase 4).** Twelve paragraphs of 20 words, k of them replaced.
+- Word marks words inside a paragraph paired with its older version up to k = 18. Only the 2-word label and 2
+  words were shared then, 4 tokens of 22, 18%.
+- At k = 20, only the label shared (2 of 22, 9%), Word deletes the older paragraph and inserts the newer whole,
+  both marks marked.
+- A complete rewrite sharing one word of six (17%) was also paired. So the threshold lies between 9% and 17% of
+  tokens in common, to be pinned by a finer round.
+- docx4j pairs even at 9%.
+- **Grouping:** Word writes a run of adjacent changed words as one deletion then one insertion:
+  `[-alpha bravo charlie-][+amber birch cedar+]`. docx4j alternates word by word, the insertion first:
+  `[+amber+][-alpha-] [+birch+][-bravo-]`.
+
+**Structure.**
+- **Insertion before an edited paragraph:** Word gives the new paragraph an inserted mark and marks only the
+  edit in the older one. docx4j wrote the new text and the older paragraph's (deleted) text in one paragraph,
+  then the edited one as inserted: §2.6.
+- **Deletion beside an edit:** Word deletes the paragraph, mark included, and marks the edit. docx4j paired the
+  deleted paragraph with the edited one and deleted the edited one's older version: §2.6 again.
+- **Split:** Word inserts the first part's mark and deletes the joining space. docx4j deleted the second sentence
+  from the first paragraph and inserted it as a new one.
+- **Merge:** Word deletes the first paragraph's mark and inserts a space. docx4j inserted the second part into the
+  first and deleted the second paragraph.
+- **Move** (Moves on): `w:moveFrom`/`w:moveTo`. docx4j deletes and inserts; moves are outside this CR's phases
+  and wait for a decision.
+
+**Tables.** A row inserted or deleted (as a row, `w:trPr/w:ins` or `w:del`, its cells' text and marks marked), a cell
+edited (word level inside the cell), and a contents table with one row added (that row alone). docx4j matches Word
+on all four, but writes the cell edit's insertion before its deletion.
+
+**Tokens (for phase 5).** At word level, Word splits at punctuation: `$1,250` → `$1,` `250`; `3.5%` → `3.` `5`;
+`well-known` → `well-` `known`; `4.2(b)` splits at the brackets; `legal@example.com` splits at the `@`; `e.g.` against
+`i.e.` keeps `e.` and marks `i.` and `g.`. An apostrophe doesn't split (`don't`). Whitespace counts (a double space's
+second space is deleted). A text split into two runs, no formatting changed, is no change. An insertion beside
+existing words is a pure insertion with its following space: `period [+for either party +]applies`. Japanese is
+segmented into words (`日本法` → `英国法`, one unit). At character level Latin words are marked inside
+(`do[+es+]n't`, `R[-é-][+e+]sum[-é-][+e+]`), but the Japanese change stays one unit.
+
+docx4j's tokens are space-delimited, punctuation attached (`[+($1,750),+][-($1,250),-]`). The whole Japanese
+sentence, which has no spaces, is one token. And a text merely split into two runs is deleted and reinserted.
+
 ## 4. Phases
 
 0. **Word's compare probed through the bridge** (D3, D4). This goes with phases 3 to 5 and doesn't hold up 1 and 2.
