@@ -1,7 +1,7 @@
 # CR-096: docx4j-diffx compares as Word compares: no swallowed failures, tables diffed inside, paragraphs paired before words
 
 Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phase 0 rounds 1 and 2 DONE (§3.1,
-§3.2). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20; its validity set
+§3.2), and phase 3's round on rows (§3.3; D8 open). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20; its validity set
 passed, its benchmark is pending. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
@@ -284,6 +284,70 @@ only the words meant to be shared, plus the closing full stop.
 - At character level, a changed Han character or Hangul syllable is marked alone (`法[-律-][+规+]`, `법[-률-][+령+]`),
   and `ii` → `iii` is one inserted `i`. Words with nothing in common (`Jones` → `Brown`) are still replaced whole.
 
+### 3.3 Measured: phase 3's round on rows (`dx17-cr096-w3`, 4 December 2026)
+
+Same set-up as rounds 1 and 2, at word level. Four pairs of tables of made-up words, each table between anchors
+naming its case. Each result is set beside docx4j's redline of the same pair (854ccbc20). Jason: "do the word round
+on rows", and he approved it in the VM session.
+
+**Rows: no threshold.** Word pairs as many rows as the shorter side has.
+- Same number of rows, the middle row keeping 0 to 19 of its 20 words: Word pairs the row every time, down to
+  nothing in common. It marks each cell's words inside the cell's paragraph (`[-five words-][+five words+]`), and the
+  paragraph mark is not marked.
+  - docx4j (0.15) deleted the row and reinserted it at 0, 1 and 2 of 20, and at 1 of 16.
+- Every row of a table rewritten (nothing in common, or 2 of 15 words kept): Word pairs the table, and each row by
+  position. docx4j wrote the older table deleted and the newer inserted.
+- A row inserted or deleted beside an edited row: Word inserts or deletes that row and pairs the edited one, down
+  to 2 of its 20 words kept (10%).
+  - docx4j agrees at 3 of 20 and above. At 2 of 20 it inserted both newer rows and deleted the older.
+- Nothing in common (a new row inserted before a row keeping none of its words): Word pairs the older row with the
+  first newer row, the new one, and inserts the second.
+  - 3 rows to 5, all rewritten: the first three are paired and the last two inserted.
+- So between rows that match, Word pairs rows by similarity where any words are shared, then by position, first
+  with first. It inserts or deletes only the rows left over, at the end of the stretch.
+- Two rows swapped: one is kept and the other deleted and reinserted, as docx4j does. Word keeps the row that comes
+  first in the older document; docx4j keeps the other.
+- A row moved from the top to the end is deleted and inserted, not a move.
+- Empty rows inserted, filled, deleted and emptied: docx4j matches Word.
+
+**A row's cell count changes: Word marks the cells.**
+- A column appended, inserted or deleted: every row is paired.
+  - The new cell is `w:cellIns`, its text inserted; a deleted one is `w:cellDel`, its text deleted; neither
+    paragraph mark is marked.
+  - Each cell is inserted or deleted where its column is: cells that match by content keep their places.
+  - The table records `w:tblGridChange` and `w:tblPrChange`. Each cell records `w:tcPrChange`: its older width,
+    and its span in a grid of both tables' column edges. A row loses a cell with `w:trPrChange`.
+  - While a column's deletion is tracked, the redline's grid keeps that column.
+- One row given a fifth cell: `w:cellIns` in that row only.
+- A cell split in two: the first half is a cell inserted, its words moved into it from the second (moves on).
+- Two cells merged (`w:gridSpan` 2): the second's words are inserted into the first, and the second is `w:cellDel`.
+- A 2-column table replaced by a 4-column one with no word in common: paired. Each row's two cells are paired by
+  position, the other two `w:cellIns`.
+- docx4j pairs only rows of as many cells, so it replaces every row whose cell count changed: a column inserted
+  wrote the table twice.
+- docx4j's accept and reject already handle `w:cellIns`, `w:cellDel` and the property changes (CR-043, check 27).
+
+**Tables.**
+- Between the same unchanged neighbours, Word pairs a table with the older one, even with nothing in common and
+  another shape.
+- Of two older tables and one newer, the newer pairs with the one it shares words with, and the other is deleted.
+  docx4j agrees.
+- A table deleted or inserted whole: every row is marked, as docx4j marks it.
+
+**Other.**
+- Two cells' contents swapped: with moves on, Word marks a move between the two cells (phase 6).
+- Within a cell, Word writes a run of changed words as one deletion and then one insertion, as in a paragraph
+  (§3.1). docx4j alternates.
+
+**For phase 3.** Its 0.15 was Word's paragraph threshold, and Word has none for rows or tables. Two changes would
+follow Word, both for Jason (D8 below):
+- (a) **Rows and tables paired as Word pairs them.** Between matching rows, by similarity where any word is shared,
+  then by position, first with first; the leftover rows inserted or deleted at the end of the stretch. The same for
+  tables in a changed range.
+- (b) **A row whose cell count changes is paired.** Its cells are aligned by content, then by position, and the
+  extra cells are written `w:cellIns` or `w:cellDel`. The grid must hold both documents' columns while a deletion is
+  tracked, with `w:tblGridChange` recording the older grid so that rejecting restores it.
+
 ## 4. Phases
 
 0. **Word's compare probed through the bridge** (D3, D4). This goes with phases 3 to 5 and doesn't hold up 1 and 2.
@@ -382,8 +446,9 @@ only the words meant to be shared, plus the closing full stop.
      Each case round-trips: accept-all gives the newer and reject-all the older, paragraph by paragraph with table
      depth, rows and cells, every cell ending with a paragraph. All fail on the driver before this phase; the
      review's two cases fail on the build it reviewed. The body and paragraph goldens are unchanged.
-   - Open: a Word round on rows (how much of a row must change before Word deletes and reinserts it; a row inserted
-     beside an edited one; a column inserted). The 0.15 constant moves with it.
+   - The Word round on rows is read (§3.3, `dx17-cr096-w3`). Word has no threshold for rows or tables, and it pairs
+     a row whose cell count changes, marking cells `w:cellIns` and `w:cellDel`. Changes (a) and (b) there await
+     Jason (D8).
    - **The validity set** (100 pairs, 854ccbc20 against 6bff2924f, 3 December 2026):
      - all compare; accept-all and reject-all give each document's text exactly;
      - no revision inside an opposite one, at run, row or cell level, in any story part;
@@ -456,6 +521,8 @@ Decided by Jason, 2026-12-03 (his decision note, CR-096-decision.docx):
   - phase 5: decided once phase 0's token rounds are read.
 - **D6. The benchmark:** not named, nor the dedicated comparer.
 - **D7. Moves** (later, 2026-12-03): "add moves as a later phase": phase 6.
+- **D8. Rows and tables after the Word round on rows** (open, 2026-12-04): changes (a) and (b) of §3.3, and whether
+  before the benchmark.
 
 ## 6. Risks
 
