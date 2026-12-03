@@ -30,7 +30,7 @@ import java.io.StringWriter;
 import java.io.Writer;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -106,8 +106,10 @@ public class Differencer {
 
 	static org.docx4j.wml.ObjectFactory wmlFactory = new org.docx4j.wml.ObjectFactory();
 	
-	// The rels used in the resulting diff
-	private Map<Relationship, Part> composedRels = new HashMap<Relationship,Part>();
+	// The rels used in the resulting diff, in the order it first names them, so that a caller adds them (and names their
+	// parts) the same way on every run.  Until 17.3.8 a HashMap, whose order changed from run to run (Relationship has
+	// no hashCode of its own).
+	private Map<Relationship, Part> composedRels = new LinkedHashMap<Relationship,Part>();
 	public Map<Relationship, Part> getComposedRels() {
 		return composedRels;
 	}

@@ -321,6 +321,31 @@ public class RedlineWordValidityTest {
 		assertEquals(ids.toString(), 1, ids.size());
 	}
 
+	/**
+	 * The relationships a redline needs are composed in the order the redline first names them, the same on every run.
+	 * Until 17.3.8 they were kept in a HashMap whose key has no hashCode of its own, so their order changed from run to
+	 * run, and with it the relationships part's order and the names RENAME_IF_NAME_EXISTS gave their parts.
+	 */
+	@Test public void relationshipsAreComposedInTheOrderTheRedlineNamesThem() throws Exception {
+		WordprocessingMLPackage newer = WordprocessingMLPackage.createPackage(), older = WordprocessingMLPackage.createPackage();
+		StringBuilder n = new StringBuilder("<w:p>"), o = new StringBuilder("<w:p>");
+		for (int i = 0; i < 8; i++) {
+			link(newer, "rIdN" + i, "http://newer.example/" + i);
+			link(older, "rIdO" + i, "http://older.example/" + i);
+			n.append(hyperlink("rIdN" + i, "arrived" + i));
+			o.append(hyperlink("rIdO" + i, "departed" + i));
+		}
+		Differencer d = new Differencer();
+		String out = diff(d, body(n + "</w:p>"), body(o + "</w:p>"),
+				newer.getMainDocumentPart().getRelationshipsPart(), older.getMainDocumentPart().getRelationshipsPart());
+		List<String> named = new ArrayList<>();
+		for (String id : all(out, "<w:hyperlink [^>]*r:id=\"([^\"]*)\"")) if (!named.contains(id)) named.add(id);
+		List<String> composed = new ArrayList<>();
+		for (Relationship r : d.getComposedRels().keySet()) composed.add(r.getId());
+		assertTrue(composed.toString(), composed.size() >= 8);
+		assertEquals(out, named, composed);
+	}
+
 	private static byte[] png(int rgb) throws Exception {
 		java.awt.image.BufferedImage im = new java.awt.image.BufferedImage(4, 4, java.awt.image.BufferedImage.TYPE_INT_RGB);
 		for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) im.setRGB(x, y, rgb);
