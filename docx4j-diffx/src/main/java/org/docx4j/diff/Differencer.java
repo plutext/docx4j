@@ -360,8 +360,68 @@ public class Differencer {
 	 */
 	static org.w3c.dom.Element asCompared(Object content) {
 		org.w3c.dom.Element el = org.docx4j.XmlUtils.marshaltoW3CDomDocument(content).getDocumentElement();
-		if (!hasTrackedChanges(el)) return el;
-		return org.docx4j.XmlUtils.marshaltoW3CDomDocument(changesAccepted(content)).getDocumentElement();
+		if (hasTrackedChanges(el)) {
+			el = org.docx4j.XmlUtils.marshaltoW3CDomDocument(changesAccepted(content)).getDocumentElement();
+		}
+		withoutBookkeeping(el);
+		return el;
+	}
+
+	private static final String NS_W14 = "http://schemas.microsoft.com/office/word/2010/wordml";
+
+	/**
+	 * Removes from this marshalled copy what Word writes afresh at each save, and its compare ignores: every
+	 * {@code w:rsid*} attribute (w:rsidR, w:rsidRPr, w:rsidRDefault, w:rsidP, w:rsidDel, w:rsidTr, w:rsidSect...),
+	 * {@code w14:paraId} and {@code w14:textId}, and the elements {@code w:proofErr} and
+	 * {@code w:lastRenderedPageBreak}.  Two documents Word saved separately carry different values in every
+	 * paragraph, so no paragraph of one equalled any of the other: the top-level comparison matched nothing, the
+	 * whole body was one changed range, and the redline was the newer document inserted and the older deleted.
+	 * The redline is made from these copies, so it carries none of them either; Word writes them again when it
+	 * saves, and docx4j gives the w14:paraId at save (ParaIds).  The caller's content is not changed.
+	 *
+	 * @since 17.3.8
+	 */
+	static void withoutBookkeeping(org.w3c.dom.Element root) {
+		final String w = org.docx4j.openpackaging.parts.relationships.Namespaces.NS_WORD12;
+		java.util.Deque<org.w3c.dom.Element> todo = new java.util.ArrayDeque<org.w3c.dom.Element>();
+		todo.push(root);
+		while (!todo.isEmpty()) {
+			org.w3c.dom.Element e = todo.pop();
+			org.w3c.dom.NamedNodeMap attrs = e.getAttributes();
+			for (int i = attrs.getLength() - 1; i >= 0; i--) {
+				org.w3c.dom.Node a = attrs.item(i);
+				String ns = a.getNamespaceURI();
+				String local = a.getLocalName();
+				if (local == null) continue;
+				if ((w.equals(ns) && local.startsWith("rsid"))
+						|| (NS_W14.equals(ns) && ("paraId".equals(local) || "textId".equals(local)))) {
+					e.removeAttributeNode((org.w3c.dom.Attr) a);
+				}
+			}
+			for (org.w3c.dom.Node c = e.getFirstChild(); c != null; ) {
+				org.w3c.dom.Node next = c.getNextSibling();
+				if (c.getNodeType() == org.w3c.dom.Node.ELEMENT_NODE) {
+					if (w.equals(c.getNamespaceURI())
+							&& ("proofErr".equals(c.getLocalName()) || "lastRenderedPageBreak".equals(c.getLocalName()))) {
+						e.removeChild(c);
+					} else {
+						todo.push((org.w3c.dom.Element) c);
+					}
+				}
+				c = next;
+			}
+		}
+	}
+
+	/** A copy of the paragraph without Word's save bookkeeping ({@link #withoutBookkeeping}). */
+	private static P withoutBookkeeping(P p) {
+		try {
+			org.w3c.dom.Element el = org.docx4j.XmlUtils.marshaltoW3CDomDocument(p).getDocumentElement();
+			withoutBookkeeping(el);
+			return (P) XmlUtils.unwrap(XmlUtils.unmarshal(el));
+		} catch (jakarta.xml.bind.JAXBException e) {
+			throw new RuntimeException("Couldn't copy the paragraph to compare it", e);
+		}
 	}
 
 	private static boolean hasTrackedChanges(org.w3c.dom.Element el) {
@@ -708,6 +768,8 @@ public class Differencer {
         // compared as Word compares: each paragraph with its own tracked changes accepted (see asCompared)
         if (hasTrackedChanges(org.docx4j.XmlUtils.marshaltoW3CDomDocument(pl).getDocumentElement())) pl = (P) changesAccepted(pl);
         if (hasTrackedChanges(org.docx4j.XmlUtils.marshaltoW3CDomDocument(pr).getDocumentElement())) pr = (P) changesAccepted(pr);
+        pl = withoutBookkeeping(pl); // Word's save bookkeeping is not compared (17.3.8)
+        pr = withoutBookkeeping(pr);
 
         String leftXmlOld = null;
         String rightXmlOld = null;
