@@ -308,6 +308,16 @@ sentence, which has no spaces, is one token. And a text merely split into two ru
    - Prefer a pure insertion where the LCS ties (the case in §2.5). That may need a diffx change, or a
      docx4j-side pass merging a deletion and an insertion of the same text back into unchanged text.
    - Medium, and it moves every golden in docx4j-diffx-tests.
+6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
+   - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
+     is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
+     two linked by name (§3.1, round 1). docx4j writes a deletion and an insertion.
+   - The phase: after pairing (phase 4), a deleted paragraph and an inserted one that pair across the document
+     (the same or nearly the same text, outside each other's changed range) are written as a move. That includes
+     the range markers and names Word writes, and the paragraph marks as Word marks them.
+   - Edits inside a moved paragraph, the minimum length of a move, and a move of several paragraphs together are
+     for a phase 0 round of their own.
+   - Medium. It comes after phase 5, and only once phase 4's pairing is in.
 
 **For every phase:**
 - the structural round-trip (§2.6): reject-all and accept-all give each document's paragraphs, text and table depth
@@ -335,6 +345,7 @@ Decided by Jason, 2026-12-03 (his decision note, CR-096-decision.docx):
   - phase 4: Fable implementing, Opus reviewing;
   - phase 5: decided once phase 0's token rounds are read.
 - **D6. The benchmark:** not named, nor the dedicated comparer.
+- **D7. Moves** (later, 2026-12-03): "add moves as a later phase": phase 6.
 
 ## 6. Risks
 
@@ -348,3 +359,4 @@ Decided by Jason, 2026-12-03 (his decision note, CR-096-decision.docx):
 ## 7. Size (rough)
 
 Phase 1: hours. Phase 2: a day. Phase 3: a few days. Phase 4: a week. Phase 5: a few days, plus golden updates.
+Phase 6: a few days, plus a Word round.
