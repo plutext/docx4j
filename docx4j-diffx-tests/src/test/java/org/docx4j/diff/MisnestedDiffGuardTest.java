@@ -162,6 +162,32 @@ public class MisnestedDiffGuardTest {
 		assertTrue(unclosed, unclosed.equals("not well-formed: <a> left open"));
 	}
 
+	/**
+	 * A deleted or inserted element inside properties is a formatting difference (a w:rPrChange in the redline),
+	 * wherever the properties stand: it passes, even inside an inserted cell (the w:b below). Content inside
+	 * properties is still caught: a deleted table inside an inserted w:pPr (as diffx wrote one benchmark pair,
+	 * not well-formed either), and text.
+	 */
+	@Test
+	public void formattingInsidePropertiesPassesContentDoesNot() throws Exception {
+		// <w:tc> <w:p> <w:r> <w:rPr> <w:b> </w:b> </w:rPr> </w:r> </w:p> </w:tc>
+		List<XMLToken> cell = tokens("<w:tc " + NS + "><w:p><w:r><w:rPr><w:b/></w:rPr></w:r></w:p></w:tc>");
+		assertEquals(10, cell.size());
+		Operator M = Operator.MATCH, I = Operator.INS, D = Operator.DEL;
+		assertNull(Docx4jDriver.problemWith(ops(I, M, M, M, D, D, M, M, M, I), cell));
+		// the same deleted w:b, but outside any properties (straight in the run): caught
+		List<XMLToken> bare = tokens("<w:tc " + NS + "><w:p><w:r><w:b/></w:r></w:p></w:tc>");
+		assertNotNull(Docx4jDriver.problemWith(ops(I, M, M, D, D, M, M, I), bare));
+		// <w:p> <w:pPr> <w:tbl> </w:tbl> </w:pPr> </w:p>: a deleted table inside inserted properties
+		List<XMLToken> table = tokens("<w:p " + NS + "><w:pPr><w:tbl/></w:pPr></w:p>");
+		String problem = Docx4jDriver.problemWith(ops(I, I, D, D, I, I), table);
+		assertNotNull(problem);
+		assertTrue(problem, problem.startsWith("not strictly nested: deleted <tbl>"));
+		// deleted text inside inserted properties: caught
+		List<XMLToken> text = tokens("<w:rPr " + NS + "><w:b>x</w:b></w:rPr>");
+		assertNotNull(Docx4jDriver.problemWith(ops(I, I, D, I, I), text));
+	}
+
 	private static List<XMLToken> tokens(String xml) throws Exception {
 		DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
 		f.setNamespaceAware(true);

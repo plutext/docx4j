@@ -18,7 +18,7 @@ result into `w:ins`/`w:del`.
 
 Since 2532f5de2 (Word's save bookkeeping no longer compared), its redlines of real document pairs come within
 about 7 points of a dedicated comparer on a benchmark scored against Word's own compare (§1). The remaining gap,
-and one failure, come from five causes:
+and one failure, come from six causes:
 
 1. **A failure is swallowed** (§2.1). When diffx's output for a range isn't well-formed, `toWML` prints the
    exception, carries on, prints a NullPointerException and returns nothing. The caller fails later, far from the
@@ -33,9 +33,12 @@ and one failure, come from five causes:
    (an edited one beside inserted or deleted ones) is diffed as one token sequence. The new paragraphs' words pull
    the alignment off, so identical runs are deleted and reinserted. A long run of changed paragraphs hits the
    fallback.
-5. **Words are coarse** (§2.5). A token is a space-delimited word with its punctuation, so "($506,250)," against
-   "($675,000)," re-marks the whole token. A space at a run boundary is often deleted and reinserted. And next to an
+5. **Words are coarse** (§2.5). A token is a space-delimited word with its punctuation, so "($1,250)," against
+   "($1,750)," re-marks the whole token. A space at a run boundary is often deleted and reinserted. And next to an
    insertion, existing words are sometimes deleted and reinserted where Word only inserts.
+6. **Paragraph marks on the wrong paragraph** (§2.6). Where a new paragraph is inserted before an edited one, the
+   inserted mark can land on the paragraph holding the older text, so rejecting the changes splits and joins
+   paragraphs wrongly. Text round-trips; structure doesn't: 128 of the 684 test redlines.
 
 Phases (§4), in order of cost: the failure surfaced; a guard against malformed output (and strict nesting once
 released); tables diffed inside; paragraphs paired; finer words.
@@ -136,9 +139,32 @@ is kept. Word pairs the paragraphs first, and diffs words only within a pair.
   punctuation. pso-diffx also offers `PUNCTUATION` (text between punctuation marks), `SPACE_WORD` and `CHARACTER`.
 - **The space at a run boundary** is often deleted and reinserted (`[+ +][- -]`). It costs nothing in the score
   but shows in Word.
-- **Existing words deleted and reinserted next to an insertion.** "creating a[+ trust policy +][- trust policy
-  -][+for the …+]", where Word only inserts. In 5 test pairs Word deletes nothing, so one stray deletion makes
-  deletion F1 zero and costs 33 points.
+- **Existing words deleted and reinserted next to an insertion.** "the [+notice period +][-notice period -][+for
+  either party, ...+]", where Word only inserts. In 5 test pairs Word deletes nothing, so one stray deletion makes
+  deletion F1 zero and costs 33 points. (The examples here are made up, of the benchmark's shapes.)
+
+### 2.6 Paragraph marks on the wrong paragraph
+
+Found by a structural round-trip check: reject-all and accept-all compared, paragraph by paragraph (text and
+table depth), with the older and the newer document, row and cell revisions applied. At 2532f5de2, 128 of the 684
+test redlines fail it (87 on reject-all only, 34 on accept-all only, 7 on both), and 8 of the 48 dev redlines.
+Their text round-trips, so the benchmark's own integrity check, which compares the whole document's tokens in
+order, passes them. Nearly all are paragraph boundaries in the wrong place; 4 are table depth (the pair the guard first
+fired on, §4 phase 2, is one).
+
+An example, made up but of a benchmark pair's shape: the older document has one paragraph, "(c) Late delivery of the
+goods by the Supplier." The newer inserts a clause before it, and renumbers it. The redline writes:
+
+```
+p1 [mark kept]:     [+ (b)+][-(c)-][+ any claim arising from the Buyer's specifications; and+][- -]
+p2 [mark inserted]: [+ (c)+] Late delivery of the goods by the Supplier.
+p3:                 Section 4 — Remedies
+```
+
+Rejecting all changes gives "(c) " as a paragraph of its own, then the older paragraph's text run into the next
+heading. The inserted paragraph mark belongs on p1, whose text is new, not on p2, which holds the older text.
+diffx aligned the older paragraph's mark with the first new paragraph's. Pairing paragraphs first (phase 4) puts
+the older paragraph with p2, whose text it shares, and p1 is then a new paragraph, its mark inserted with it.
 
 ## 3. What Word does (the target)
 
@@ -177,7 +203,7 @@ Word's compare (Review > Compare) works on paragraphs:
    - **Pairing rounds (for phase 4).** Purpose-built pairs where one paragraph is edited by a known amount (from one
      word to most of it) beside inserted, deleted and moved paragraphs, to see when Word pairs two paragraphs and
      when it inserts and deletes them whole. Likewise rows and cells (for phase 3).
-   - **Token rounds (for phase 5).** Words with punctuation, numbers ("$506,250"), hyphens, apostrophes, spaces at
+   - **Token rounds (for phase 5).** Words with punctuation, numbers ("$1,250"), hyphens, apostrophes, spaces at
      run boundaries, an insertion next to existing words, and some non-Latin scripts. Each at word level and at
      character level.
    - The results go in a note beside the CR, as for Word's chain rules.
@@ -201,6 +227,16 @@ Word's compare (Review > Compare) works on paragraphs:
      Both diff routes are guarded: the per-range `mainDiff` and the whole-sequence diff (small bodies, the
      paragraph route). Matched content inside an inserted or deleted element isn't checked; strict nesting
      will rule that out at the source.
+   - Refined (2026-12-03): a deleted or inserted element inside an open properties element (w:rPr, w:pPr ...),
+     unless it is content (w:p, w:r, w:tbl, w:t ...), passes. diffx2wml writes such a formatting difference as a
+     w:rPrChange or w:pPrChange, never as a w:del or w:ins, so it can't nest one revision in another. That is the
+     argument for it; no benchmark pair has been found against it.
+   - The first pair the guard fired on (on dev) is not of that kind, though it was first read so: a w:b deleted
+     from a run's rPr, the run's paragraph matched into a cell of an inserted table. The guard still rejects that
+     range, now over a deleted w:t inside the inserted cell, and it is right to. Written before the guard
+     (2532f5de2), the range round-tripped by text but not by structure: rejecting all changes left the older
+     document's three body paragraphs scattered across the cells of a new 3x4 table. Written whole, it
+     round-trips in both.
 3. **Tables diffed inside.**
    - In a changed range, a table of the newer document and one of the older (paired by position, or by similarity
      where the counts differ) are compared row by row, rows aligned by an LCS on their content as the body's
@@ -222,11 +258,14 @@ Word's compare (Review > Compare) works on paragraphs:
 5. **Finer words.**
    - Punctuation and numbers as tokens: `PUNCTUATION` granularity, or docx4j's own tokenizer feeding diffx, D4.
    - No delete-and-reinsert of a space at a run boundary.
-   - Prefer a pure insertion where the LCS ties (the "trust policy" case). That may need a diffx change, or a
+   - Prefer a pure insertion where the LCS ties (the case in §2.5). That may need a diffx change, or a
      docx4j-side pass merging a deletion and an insertion of the same text back into unchanged text.
    - Medium, and it moves every golden in docx4j-diffx-tests.
 
 **For every phase:**
+- the structural round-trip (§2.6): reject-all and accept-all give each document's paragraphs, text and table depth
+  (row and cell revisions applied, empty paragraphs aside). It is the check the benchmark's own integrity check
+  isn't, so it gates every phase, not only phase 4;
 - the benchmark rerun (dev, then test) through the scoring session;
 - the 100-pair validity set (compares; accept/reject exact; no misnesting; no new schema errors);
 - docx4j-diffx-tests;

@@ -174,23 +174,51 @@ public class Docx4jDriver {
 		}
 	}
 
+	private static final String W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+	/** The WordprocessingML elements which are content, not properties: misnested, these become a w:del in a w:ins */
+	private static final java.util.Set<String> CONTENT = new java.util.HashSet<String>(java.util.Arrays.asList(
+			"p", "r", "t", "tbl", "tr", "tc", "sdt", "sdtContent", "hyperlink", "drawing", "pict", "object", "delText",
+			"instrText", "fldSimple", "smartTag", "customXml", "ins", "del", "moveFrom", "moveTo", "br", "tab", "sym",
+			"footnoteReference", "endnoteReference", "commentReference", "fldChar", "txbxContent"));
+
+	/** A properties element (w:rPr, w:pPr, w:tblPr, w:trPr, w:tcPr, w:sectPr, w:sdtPr, w:tblPrEx, w:rPrChange ...) */
+	private static boolean isProperties(XMLToken token) {
+		String name = localName(token);
+		return W_NS.equals(token.getNamespaceURI())
+				&& (name.endsWith("Pr") || name.endsWith("PrEx") || name.endsWith("PrChange"));
+	}
+
+	private static String localName(XMLToken token) {
+		String name = token.getName();
+		int colon = name == null ? -1 : name.indexOf(':');
+		return colon < 0 ? String.valueOf(name) : name.substring(colon + 1);
+	}
+
 	/**
 	 * Why this edit script can't be written as a redline, or null if it can: an end tag which doesn't close the
-	 * element last opened, or an element left open (not well-formed); or a deleted element or deleted text inside
-	 * an inserted element, or the reverse (not strictly nested).  Matched content inside an inserted or deleted
-	 * element is not checked here.
+	 * element last opened, or an element left open (not well-formed); or deleted content or text inside an
+	 * inserted element, or the reverse (not strictly nested).  A deleted or inserted element inside an open
+	 * properties element (w:rPr, w:pPr ...), unless it is content (a w:p, w:r, w:tbl ...), is a formatting
+	 * difference, which diffx2wml writes as a w:rPrChange or w:pPrChange, never as a w:del or w:ins, wherever the
+	 * properties stand, so it passes.
+	 * Matched content inside an inserted or deleted element is not checked here.
 	 */
 	static String problemWith(List<Operator> operators, List<XMLToken> tokens) {
 		java.util.Deque<XMLToken> open = new java.util.ArrayDeque<XMLToken>();
 		java.util.Deque<Operator> openOperators = new java.util.ArrayDeque<Operator>();
 		int inserted = 0, deleted = 0; // open elements inserted, and deleted
+		int properties = 0; // open properties elements
 		for (int i = 0; i < tokens.size(); i++) {
 			XMLToken token = tokens.get(i);
 			Operator operator = operators.get(i);
 			XMLTokenType type = token.getType();
-			if (type == XMLTokenType.START_ELEMENT || type == XMLTokenType.ELEMENT
-					|| (type == XMLTokenType.TEXT && !token.isWhitespace())) {
-				if ((operator == Operator.DEL && inserted > 0) || (operator == Operator.INS && deleted > 0)) {
+			boolean element = type == XMLTokenType.START_ELEMENT || type == XMLTokenType.ELEMENT;
+			if (element || (type == XMLTokenType.TEXT && !token.isWhitespace())) {
+				boolean formatting = element && properties > 0
+						&& !(W_NS.equals(token.getNamespaceURI()) && CONTENT.contains(localName(token)));
+				if (!formatting
+						&& ((operator == Operator.DEL && inserted > 0) || (operator == Operator.INS && deleted > 0))) {
 					return "not strictly nested: " + (operator == Operator.DEL ? "deleted " : "inserted ")
 							+ (type == XMLTokenType.TEXT ? "text" : "<" + token.getName() + ">")
 							+ " inside " + (operator == Operator.DEL ? "an inserted" : "a deleted") + " element";
@@ -201,6 +229,7 @@ public class Docx4jDriver {
 				openOperators.push(operator);
 				if (operator == Operator.INS) inserted++;
 				else if (operator == Operator.DEL) deleted++;
+				if (isProperties(token)) properties++;
 			} else if (type == XMLTokenType.END_ELEMENT) {
 				if (open.isEmpty()) {
 					return "not well-formed: </" + token.getName() + "> with no element open";
@@ -209,6 +238,7 @@ public class Docx4jDriver {
 				Operator startOperator = openOperators.pop();
 				if (startOperator == Operator.INS) inserted--;
 				else if (startOperator == Operator.DEL) deleted--;
+				if (isProperties(start)) properties--;
 				if (!start.getName().equals(token.getName())
 						|| !String.valueOf(start.getNamespaceURI()).equals(String.valueOf(token.getNamespaceURI()))) {
 					return "not well-formed: </" + token.getName() + "> closing <" + start.getName() + ">";
