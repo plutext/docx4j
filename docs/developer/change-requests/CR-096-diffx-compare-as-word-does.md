@@ -1,8 +1,8 @@
 # CR-096: docx4j-diffx compares as Word compares: no swallowed failures, tables diffed inside, paragraphs paired before words
 
 Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phase 0 rounds 1 and 2 DONE (§3.1,
-§3.2). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE (this commit); its benchmark
-and validity-set gates are pending. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+§3.2). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20; its validity set
+passed, its benchmark is pending. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -384,6 +384,16 @@ only the words meant to be shared, plus the closing full stop.
      review's two cases fail on the build it reviewed. The body and paragraph goldens are unchanged.
    - Open: a Word round on rows (how much of a row must change before Word deletes and reinserts it; a row inserted
      beside an edited one; a column inserted). The 0.15 constant moves with it.
+   - **The validity set** (100 pairs, 854ccbc20 against 6bff2924f, 3 December 2026):
+     - all compare; accept-all and reject-all give each document's text exactly;
+     - no revision inside an opposite one, at run, row or cell level, in any story part;
+     - schema errors fell from 214 to 188 (in 3 pairs), none rose;
+     - tables (count, depth, rows, cells per row) round-trip in 100 of 100 accepted and 100 of 100 rejected,
+       where 6bff2924f had 100 and 99;
+     - only 2 of the 38 pairs holding a table changed. Both are better: one's accepted paragraph sequence and the
+       other's rejected tables are now exact;
+     - the paragraph sequence is as before (46 and 87 of 100 exact; see phase 4).
+   - The benchmark (dev, then test) is still to run.
 4. **Paragraphs paired.**
    - Within a changed range, pair the newer side's paragraphs with the older side's by similarity, then diff each
      pair alone.
@@ -393,6 +403,15 @@ only the words meant to be shared, plus the closing full stop.
    - A range then never reaches the 5,000-token fallback, which stays only for a single paragraph that long.
    - This addresses the multi-paragraph class (564 pairs) and the paragraphs-only fallback ranges (40).
    - Larger: the pairing has to keep the paragraph order, and has to keep the accept/reject round trip exact.
+   - **A container's last paragraph** (the body's, a cell's) must keep its mark unmarked: Word can't delete or
+     insert it. diffx2wml marks the mark of a paragraph deleted or inserted whole, wherever it stands. When such a
+     paragraph ends the body or a cell, accepting (a deleted one) or rejecting (an inserted one) leaves an extra
+     empty paragraph there.
+     - On the validity set this is every failure of the paragraph sequence, before phase 3 and after: 54 accepted
+       and 13 rejected redlines, 67 pairs. Since phase 3 one of them is inside a cell.
+     - It surfaced once 2532f5de2 aligned bodies instead of writing them whole.
+     - Phase 4 is to write the last paragraph as Word does: a pair's mark kept, or the deleted and the inserted
+       paragraph ordered so that the last mark is in both documents.
 5. **Finer words.**
    - Punctuation and numbers as tokens: `PUNCTUATION` granularity, or docx4j's own tokenizer feeding diffx, D4.
    - No delete-and-reinsert of a space at a run boundary.
