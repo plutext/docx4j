@@ -242,6 +242,48 @@ segmented into words (`日本法` → `英国法`, one unit). At character level
 docx4j's tokens are space-delimited, punctuation attached (`[+($1,750),+][-($1,250),-]`). The whole Japanese
 sentence, which has no spaces, is one token. And a text merely split into two runs is deleted and reinserted.
 
+### 3.2 Measured: phase 0 round 2 (`dx17-cr096-w2`, 3 December 2026)
+
+Same set-up as round 1. Test paragraphs carry no label (each anchor names its case), so a pair of paragraphs shares
+only the words meant to be shared, plus the closing full stop.
+
+**The pairing threshold (for phase 4).** Paragraphs of n words with s shared:
+
+| n | not paired | paired |
+|---|---|---|
+| 6 | s = 0 | s = 1 (17%) |
+| 10 | s = 1 (10%) | s = 2 (20%) |
+| 20 | s = 2 (10%) | s = 3 (15%) |
+| 40 | s = 5 (12.5%) | s = 6 (15%) |
+
+- Word pairs two paragraphs when the share of their words in common is above 12.5% and at most 15%. It is a
+  fraction, not a count: 5 shared of 40 isn't paired, 2 of 10 is.
+- Round 1 fits: 2 of about 23 tokens shared wasn't paired, 1 word of 6 was.
+- Unpaired, the older paragraph is deleted whole and the newer inserted whole.
+
+**Which paragraph pairs with which.**
+- A paragraph deleted before or after a slightly edited one is deleted whole, mark included, and the edited one is
+  paired and marked word by word.
+- A new paragraph inserted before a heavily edited one (about 40% of its words kept) is inserted whole, and the
+  edited one is paired.
+- One paragraph split into two, both halves edited: Word pairs the older paragraph with the first new one, and
+  inserts the second whole, though it shares much of the older paragraph's deleted text.
+- So pairing follows similarity in order, and one older paragraph pairs with one newer paragraph at most.
+
+**Tokens (for phase 5).**
+- At word level, these split a token:
+  - a slash (`and/` is a token, `or` another);
+  - quotes, straight or curly;
+  - the full stop in `1.50` and the comma in `1,000`;
+  - the colon in `10:30`;
+  - the slashes of a URL;
+  - an ampersand, an unspaced em dash, an ellipsis, brackets (`12(a)(ii)`).
+- Letters and digits together stay one token (`3rd`).
+- A Chinese sentence with no kana or Latin in it is one token. With round 1's Japanese (`日本法` between kana, one
+  token), that suggests a run of one script (Han, hiragana, katakana) is a token. Korean splits at its spaces.
+- At character level, a changed Han character or Hangul syllable is marked alone (`法[-律-][+规+]`, `법[-률-][+령+]`),
+  and `ii` → `iii` is one inserted `i`. Words with nothing in common (`Jones` → `Brown`) are still replaced whole.
+
 ## 4. Phases
 
 0. **Word's compare probed through the bridge** (D3, D4). This goes with phases 3 to 5 and doesn't hold up 1 and 2.
