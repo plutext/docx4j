@@ -70,6 +70,28 @@ public class RedlineWordValidityTest {
 		return ((Document) XmlUtils.unmarshalString("<w:document " + NS + "><w:body>" + content + "</w:body></w:document>")).getBody();
 	}
 
+	/**
+	 * A deleted paragraph's border keeps its w:space (the gap between border and text): diffx gives a deleted
+	 * element's attributes in its own namespace, a text element's xml:space as "space" too, and until 17.3.8 every
+	 * deleted attribute of that name was written xml:space, so a deleted border's w:space="1" became xml:space="1"
+	 * and rejecting the changes lost it.  A deleted w:t's xml:space is still that, and its leading space is kept.
+	 */
+	@Test public void aDeletedBordersSpaceIsNotXmlSpace() throws Exception {
+		String border = "<w:pPr><w:pBdr><w:top w:val=\"single\" w:sz=\"4\" w:space=\"1\" w:color=\"auto\"/></w:pBdr></w:pPr>";
+		String same = "<w:p><w:r><w:t>The same in both documents.</w:t></w:r></w:p>";
+		Body older = body(same + "<w:p>" + border + "<w:r><w:t xml:space=\"preserve\"> A bordered paragraph, to be deleted.</w:t></w:r></w:p>" + same.replace("The same", "Also the same"));
+		Body newer = body(same + same.replace("The same", "Also the same"));
+		String out = diff(newer, older);
+		assertTrue(out, out.contains("<w:rPr>") && out.matches("(?s).*<w:top [^>]*w:space=\"1\".*"));
+		assertFalse(out, out.contains("xml:space=\"1\""));
+		assertTrue(out, out.matches("(?s).*<w:delText xml:space=\"preserve\"> A bordered paragraph, to be deleted\\.</w:delText>.*"));
+		// and where the paragraph stays and only its border goes: the older's border is recorded whole
+		Body kept = body(same + "<w:p><w:r><w:t xml:space=\"preserve\"> A bordered paragraph, to be deleted.</w:t></w:r></w:p>" + same.replace("The same", "Also the same"));
+		String changed = diff(kept, older);
+		assertTrue(changed, changed.matches("(?s).*<w:pPrChange .*<w:top [^>]*w:space=\"1\".*</w:pPrChange>.*"));
+		assertFalse(changed, changed.contains("xml:space=\"1\""));
+	}
+
 	private static String diff(Body newer, Body older) {
 		return diff(new Differencer(), newer, older, null, null);
 	}

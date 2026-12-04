@@ -656,10 +656,12 @@ java.lang.IllegalArgumentException:
   </xsl:template>
 
   <!-- a deleted element's attributes are in diffx's del: namespace: back in its own (w:val, m:val, w:ascii ..);
-       diffx's own markers go -->
+       diffx's own markers go.  diffx gives a text element's xml:space as del:space too: back as xml:space there, and
+       only there.  (Until 17.3.8 every deleted attribute named space became xml:space: a deleted paragraph's border
+       lost its w:space, as a cell's, a table's or a page's border would, and w:cols its w:space.) -->
   <xsl:template match="@del:*" mode="deleted-attributes">
     <xsl:choose>
-      <xsl:when test="local-name()='space'"><xsl:attribute name="xml:space"><xsl:value-of select="."/></xsl:attribute></xsl:when>
+      <xsl:when test="local-name()='space' and (parent::w:t or parent::w:delText or parent::w:instrText or parent::w:delInstrText or parent::m:t)"><xsl:attribute name="xml:space"><xsl:value-of select="."/></xsl:attribute></xsl:when>
       <xsl:otherwise><xsl:attribute name="{local-name()}" namespace="{namespace-uri(..)}"><xsl:value-of select="."/></xsl:attribute></xsl:otherwise>
     </xsl:choose>
   </xsl:template>
