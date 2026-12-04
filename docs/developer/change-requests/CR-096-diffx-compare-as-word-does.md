@@ -783,6 +783,69 @@ code), the same on every pair as c79b42982's. Each case lies between anchors tha
 8. **Opens.** Word opened all five docx4j redlines without a repair, and its saves keep their marks. It joins two
    adjacent insertions with different formatting into one `w:ins`; the text is identical.
 
+### 3.11 Round w12: the rest of phase 5's provisional rules (5 December 2026)
+
+Five compare pairs on Word 16.0.20326.20318 (`dx17-cr096-w12`, Jason: "go ahead with the phase 5 revision as you
+proposed", and for the cuts pair "round w12 should also run the cuts pair"). Every job ran clean, and the controls
+were silent. docx4j's redlines are 452434873's (5b). Paragraphs differing from Word's: m5w12 14 of 53, han12 10 of
+44, thai12 6 of 13, kata12 3 of 21, cut12 6 of 15.
+
+1. **M5 is Word's 2/15, inside a paragraph.** A stretch of kept words between two changes is kept only if its words
+   are more than 2/15 of the longer side of the region it would join: the kept words with the changes on both sides.
+   Otherwise the region is one deletion and one insertion. Every case fits (26 here, w11's 10, round 2's M5):
+
+   | Kept | Around it | Longer side | Ratio | Word |
+   |---|---|---|---|---|
+   | 1 | 1 replaced, 4 or 5 deleted | 6, 7 | 1/6, 1/7 | kept |
+   | 1 | 1 replaced, 6 to 12 deleted | 8 to 14 | 1/8 and less | absorbed |
+   | 2 | 1 replaced, 5 or 8 deleted | 8, 11 | 2/8, 2/11 | kept |
+   | 2 | 1 replaced, 12 deleted | 15 | 2/15 | absorbed |
+   | 3 | 1 replaced, 8 to 16 deleted | 12 to 20 | 3/20 and more | kept |
+   | 1 | 2 replaced, 3 deleted / 5, 8 deleted | 6 / 8, 11 | 1/6 / less | kept / absorbed |
+   | 1 | 4 replaced, 3 to 8 deleted | 8 to 13 | 1/8 and less | absorbed |
+   | 1 | 1 replaced, 3 or 5 inserted / 8, 12 | 5, 7 / 10, 14 | | kept / absorbed |
+   | 1 | 3 or 5 deleted before, 1 replaced after / 8, 12 | 5, 7 / 10, 14 | | kept / absorbed |
+   | 1 | 1 replaced before, 3 replaced after / 8 | 5 / 10 | | kept / absorbed |
+
+   - Exactly 2/15 is absorbed, where a paragraph pair at exactly 2/15 is paired (§3.4).
+   - Whether Word counts words or characters can't be told here: every made-up word has six letters.
+   - docx4j keeps every stretch.
+2. **Han and kana: one token a run, for pairing too.** Phase 5's per-character counting is wrong.
+   - A 16-character run with one character changed and no full stop is written whole, though 15 of its 16
+     characters are shared.
+   - With the full stop shared, Word pairs runs of 12, 14, 16, 17 and 19 characters, real sentences of 12 and 15,
+     hiragana of 12 and 16, and two 10-character sentences with one changed. It writes whole runs of 18, 20 and 24,
+     real sentences of 20 and 22, hiragana of 20, and unrelated real sentences of about 20.
+   - `w:lang w:eastAsia="zh-CN"` changes nothing; nor does real text against random.
+   - In every pair Word replaces a Han run whole.
+
+   Counted as one token, the full stop's one character against the longer paragraph's characters gives a cut between
+   1/19 (whole) and 1/18 (paired). That fits every Han and kana case of rounds 2, w11 and w12 but one, the
+   19-character run, which Word pairs at 1/20. It is not the 2/15 of Latin text (§3.4), and the cause is unknown.
+   docx4j pairs all ten that Word writes whole.
+3. **Thai: Word breaks words by a dictionary.**
+   - It replaces `ผู้ซื้อ` whole inside its compound, `สามสิบ` as one unit, and `จันทร์`, `กรุงเทพ` and
+     `โดยเร็ว`; it inserts `ไม่` alone. docx4j replaces whole runs.
+   - Java's own breaker (`BreakIterator`, Thai) gives Word's units in 5 of 7 cases (w11's included). It splits the
+     two compounds finer (`ผู้|ซื้อ`, `สาม|สิบ`), marking less than Word.
+4. **Katakana: the prolonged sound mark ー ends a unit** in the full-width form.
+   - `コー|ヒー` → `コー|ラ`, `サー|バー` → `サー|ビス` and `デー|タ` → `デー|ト` each keep their first unit.
+   - Words with no ー (`テスト` → `テキスト`, `プログラム` → `プログラミング`) are replaced whole, as docx4j does.
+   - The half-width mark ｰ doesn't end a unit (`ﾃｽﾄ`, and w11's `ｺｰﾋｰ`). A middle dot splits, as built.
+5. **Cuts: whole sentences, not a word count** (R15 as built is wrong at its edges). Word pairs a body paragraph with
+   one whose text is exactly its first or last whole sentence(s):
+   - cut to its first sentence of two words: paired;
+   - cut to its last sentence: paired;
+   - extended from its first sentence: paired (5b writes it whole);
+   - cut to its first sentence at 15%: paired.
+
+   It writes whole:
+   - a cut in mid-sentence, 9 words, no full stop (5b pairs it);
+   - a cut to a middle sentence;
+   - a cut to one long word.
+
+   w11's agree: a cut to `Ab` (no full stop) and an extension from it are whole. A cell's cut is whole (w11).
+
 ## 4. Phases
 
 0. **Word's compare probed through the bridge** (D3, D4). This goes with phases 3 to 5 and doesn't hold up 1 and 2.
