@@ -1402,8 +1402,161 @@ java.lang.IllegalArgumentException:
 	<xsl:template match="w:tbl[not(@dfx:delete or @dfx:insert)]/w:tr[@dfx:insert]" priority="3">
 		<xsl:apply-templates select="." mode="inserted-table"/>
 	</xsl:template>
+	<!-- A cell deleted or inserted in a row in both documents (a column deleted or inserted, a cell merged or split;
+	     CR-096 section 3.3) is marked so, w:cellDel or w:cellIns last in its properties, as Word marks it, and its
+	     content is marked deleted or inserted.  Until 17.3.8 a deleted one was only its content marked deleted, so
+	     that accepting the changes left an empty cell, and an inserted one wasn't marked as a cell. -->
 	<xsl:template match="w:tr[not(@dfx:delete or @dfx:insert)]/w:tc[@dfx:delete]" priority="3">
-		<xsl:apply-templates select="." mode="deleted-table"/>
+		<w:tc>
+			<w:tcPr>
+				<xsl:apply-templates select="w:tcPr/*[not(self::w:cellIns or self::w:cellDel or self::w:cellMerge or self::w:tcPrChange)]" mode="deleted-table"/>
+				<w:cellDel w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}"/>
+			</w:tcPr>
+			<xsl:apply-templates select="node()[not(self::w:tcPr)]"/>
+		</w:tc>
+	</xsl:template>
+	<xsl:template match="w:tr[not(@dfx:delete or @dfx:insert)]/w:tc[@dfx:insert]" priority="3">
+		<w:tc>
+			<w:tcPr>
+				<xsl:apply-templates select="w:tcPr/*[not(self::w:cellIns or self::w:cellDel or self::w:cellMerge or self::w:tcPrChange)]" mode="inserted-table"/>
+				<w:cellIns w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}"/>
+			</w:tcPr>
+			<xsl:apply-templates select="node()[not(self::w:tcPr)]"/>
+		</w:tc>
+	</xsl:template>
+
+	<!-- A paired table's, row's or cell's properties, or a paired table's grid, holding the older's (Docx4jDriver's
+	     writeProperties writes them deleted, last): written as w:tblPrChange, w:trPrChange, w:tcPrChange or
+	     w:tblGridChange, as Word records them, so that rejecting the changes restores the older ones. -->
+	<xsl:template match="w:tcPr[not(@dfx:delete or @dfx:insert)]/w:tcPr[@dfx:delete]" priority="4">
+		<w:tcPrChange w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+			<w:tcPr>
+				<xsl:apply-templates select="*[not(self::w:cellIns or self::w:cellDel or self::w:cellMerge or self::w:tcPrChange)]" mode="deleted-table"/>
+			</w:tcPr>
+		</w:tcPrChange>
+	</xsl:template>
+	<xsl:template match="w:tblPr[not(@dfx:delete or @dfx:insert)]/w:tblPr[@dfx:delete]" priority="4">
+		<w:tblPrChange w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+			<w:tblPr>
+				<xsl:apply-templates select="*[not(self::w:tblPrChange)]" mode="deleted-table"/>
+			</w:tblPr>
+		</w:tblPrChange>
+	</xsl:template>
+	<xsl:template match="w:trPr[not(@dfx:delete or @dfx:insert)]/w:trPr[@dfx:delete]" priority="4">
+		<w:trPrChange w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+			<w:trPr>
+				<xsl:apply-templates select="*[not(self::w:ins or self::w:del or self::w:trPrChange)]" mode="deleted-table"/>
+			</w:trPr>
+		</w:trPrChange>
+	</xsl:template>
+	<xsl:template match="w:tblGrid[not(@dfx:delete or @dfx:insert)]/w:tblGrid[@dfx:delete]" priority="4">
+		<w:tblGridChange w:id="{java:org.docx4j.diff.Differencer.getId()}">
+			<w:tblGrid>
+				<xsl:apply-templates select="w:gridCol" mode="deleted-table"/>
+			</w:tblGrid>
+		</w:tblGridChange>
+	</xsl:template>
+
+	<!-- The grid of a table in both documents one of whose rows has a cell deleted, where a row of the redline is wider
+	     than the grid (a column deleted: the cell beside it can't span fewer columns): laid out along the widest row in
+	     both documents (a row deleted or inserted whole fits its own document's grid),
+	     each of its cells taking the grid's next columns, a deleted cell columns of its own, as wide as it was; and, if
+	     the grid is otherwise the same as the older's, the older's recorded, so that rejecting the changes restores it.
+	     Word's grid likewise keeps a deleted column while its deletion is tracked (CR-096 section 3.3). -->
+	<xsl:template match="w:tbl[not(@dfx:delete or @dfx:insert)][w:tr[not(@dfx:delete or @dfx:insert)]/w:tc[@dfx:delete]]/w:tblGrid[not(@dfx:delete or @dfx:insert)]" priority="3">
+		<xsl:variable name="widestId">
+			<xsl:for-each select="../w:tr[not(@dfx:delete or @dfx:insert)]">
+				<xsl:sort select="count(w:tc) - count(w:tc/w:tcPr/w:gridSpan) + sum(w:tc/w:tcPr/w:gridSpan/@w:val) + sum(w:tc/w:tcPr/w:gridSpan/@del:val) + sum(w:trPr/w:gridBefore/@w:val) + sum(w:trPr/w:gridAfter/@w:val)" data-type="number" order="descending"/>
+				<xsl:if test="position() = 1"><xsl:value-of select="generate-id()"/></xsl:if>
+			</xsl:for-each>
+		</xsl:variable>
+		<xsl:variable name="row" select="../w:tr[not(@dfx:delete or @dfx:insert)][generate-id() = $widestId]"/>
+		<xsl:variable name="widest" select="count($row/w:tc) - count($row/w:tc/w:tcPr/w:gridSpan) + sum($row/w:tc/w:tcPr/w:gridSpan/@w:val) + sum($row/w:tc/w:tcPr/w:gridSpan/@del:val) + sum($row/w:trPr/w:gridBefore/@w:val) + sum($row/w:trPr/w:gridAfter/@w:val)"/>
+		<xsl:copy>
+			<xsl:apply-templates select="@*"/>
+			<xsl:choose>
+				<xsl:when test="$widest &gt; count(w:gridCol)">
+					<xsl:variable name="before" select="sum($row/w:trPr/w:gridBefore/@w:val)"/>
+					<xsl:apply-templates select="w:gridCol[position() &lt;= $before]"/>
+					<xsl:call-template name="unionCols">
+						<xsl:with-param name="cells" select="$row/w:tc"/>
+						<xsl:with-param name="i" select="1"/>
+						<xsl:with-param name="k" select="$before"/>
+						<xsl:with-param name="cols" select="w:gridCol"/>
+					</xsl:call-template>
+					<xsl:if test="not(w:tblGrid[@dfx:delete])">
+						<w:tblGridChange w:id="{java:org.docx4j.diff.Differencer.getId()}">
+							<w:tblGrid><xsl:apply-templates select="w:gridCol"/></w:tblGrid>
+						</w:tblGridChange>
+					</xsl:if>
+				</xsl:when>
+				<xsl:otherwise>
+					<xsl:apply-templates select="w:gridCol"/>
+				</xsl:otherwise>
+			</xsl:choose>
+			<xsl:apply-templates select="node()[not(self::w:gridCol)]"/>
+		</xsl:copy>
+	</xsl:template>
+	<!-- The grid's columns along a row from its i-th cell, k of the grid's columns taken so far -->
+	<xsl:template name="unionCols">
+		<xsl:param name="cells"/>
+		<xsl:param name="i"/>
+		<xsl:param name="k"/>
+		<xsl:param name="cols"/>
+		<xsl:choose>
+			<xsl:when test="$i &lt;= count($cells)">
+				<xsl:variable name="tc" select="$cells[$i]"/>
+				<xsl:variable name="spanAttr" select="$tc/w:tcPr/w:gridSpan/@w:val | $tc/w:tcPr/w:gridSpan/@del:val"/>
+				<xsl:variable name="span">
+					<xsl:choose>
+						<xsl:when test="$spanAttr"><xsl:value-of select="$spanAttr"/></xsl:when>
+						<xsl:otherwise>1</xsl:otherwise>
+					</xsl:choose>
+				</xsl:variable>
+				<xsl:choose>
+					<xsl:when test="$tc/@dfx:delete">
+						<xsl:call-template name="gridCols">
+							<xsl:with-param name="n" select="number($span)"/>
+							<xsl:with-param name="width">
+								<xsl:choose>
+									<xsl:when test="$tc/w:tcPr/w:tcW/@del:w and $tc/w:tcPr/w:tcW/@del:type = 'dxa'"><xsl:value-of select="floor($tc/w:tcPr/w:tcW/@del:w div number($span))"/></xsl:when>
+									<xsl:otherwise><xsl:value-of select="$cols[last()]/@w:w"/></xsl:otherwise>
+								</xsl:choose>
+							</xsl:with-param>
+						</xsl:call-template>
+						<xsl:call-template name="unionCols">
+							<xsl:with-param name="cells" select="$cells"/>
+							<xsl:with-param name="i" select="$i + 1"/>
+							<xsl:with-param name="k" select="$k"/>
+							<xsl:with-param name="cols" select="$cols"/>
+						</xsl:call-template>
+					</xsl:when>
+					<xsl:otherwise>
+						<xsl:apply-templates select="$cols[position() &gt; $k and position() &lt;= $k + number($span)]"/>
+						<xsl:call-template name="unionCols">
+							<xsl:with-param name="cells" select="$cells"/>
+							<xsl:with-param name="i" select="$i + 1"/>
+							<xsl:with-param name="k" select="$k + number($span)"/>
+							<xsl:with-param name="cols" select="$cols"/>
+						</xsl:call-template>
+					</xsl:otherwise>
+				</xsl:choose>
+			</xsl:when>
+			<xsl:otherwise>
+				<xsl:apply-templates select="$cols[position() &gt; $k]"/>
+			</xsl:otherwise>
+		</xsl:choose>
+	</xsl:template>
+	<xsl:template name="gridCols">
+		<xsl:param name="n"/>
+		<xsl:param name="width"/>
+		<xsl:if test="$n &gt; 0">
+			<w:gridCol w:w="{$width}"/>
+			<xsl:call-template name="gridCols">
+				<xsl:with-param name="n" select="$n - 1"/>
+				<xsl:with-param name="width" select="$width"/>
+			</xsl:call-template>
+		</xsl:if>
 	</xsl:template>
 
 	<xsl:template match="w:tbl[@dfx:delete]">

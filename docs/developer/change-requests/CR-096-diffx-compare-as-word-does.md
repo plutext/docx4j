@@ -1,7 +1,7 @@
 # CR-096: docx4j-diffx compares as Word compares: no swallowed failures, tables diffed inside, paragraphs paired before words
 
 Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phase 0 rounds 1 and 2 DONE (§3.1,
-§3.2), and phase 3's round on rows (§3.3; D8 open). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20; its validity set
+§3.2), and phase 3's round on rows (§3.3; D8 decided, being built). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20; its validity set
 passed, its benchmark is pending. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
@@ -447,8 +447,8 @@ follow Word, both for Jason (D8 below):
      depth, rows and cells, every cell ending with a paragraph. All fail on the driver before this phase; the
      review's two cases fail on the build it reviewed. The body and paragraph goldens are unchanged.
    - The Word round on rows is read (§3.3, `dx17-cr096-w3`). Word has no threshold for rows or tables, and it pairs
-     a row whose cell count changes, marking cells `w:cellIns` and `w:cellDel`. Changes (a) and (b) there await
-     Jason (D8).
+     a row whose cell count changes, marking cells `w:cellIns` and `w:cellDel`. Changes (a) and (b) there are
+     built (D8, below).
    - **The validity set** (100 pairs, 854ccbc20 against 6bff2924f, 3 December 2026):
      - all compare; accept-all and reject-all give each document's text exactly;
      - no revision inside an opposite one, at run, row or cell level, in any story part;
@@ -458,6 +458,43 @@ follow Word, both for Jason (D8 below):
      - only 2 of the 38 pairs holding a table changed. Both are better: one's accepted paragraph sequence and the
        other's rejected tables are now exact;
      - the paragraph sequence is as before (46 and 87 of 100 exact; see phase 4).
+   - **D8, built (4 December 2026): rows, tables and cells paired as Word pairs them** (§3.3). Built by Opus;
+     Fable reviewed the design and the diff.
+     - **Pairing.** Anchors come first: pairs at least 0.15 alike (the paragraph threshold), maximising the sum of
+       their similarities. Between anchors, rows and cells are paired as many as there can be: the likelier first,
+       then by position, first with first. Only what one side has more of is inserted or deleted, at the end of its
+       stretch.
+       - Tables between anchors are paired only where they stand in the same place in the stretch (as many items from
+         its start, or from its end). Every table Word paired with nothing in common stood between the same
+         neighbours; two tables far apart in one stretch, paired, would split it.
+       - A row with a cell inside a content control pairs only with a row of as many cells.
+     - **A row whose number of cells changes** is paired. Its cells are aligned the same way, and a cell left over is
+       `w:cellIns` or `w:cellDel`.
+       - What records the older properties, even where unchanged: a row whose cells' number or spans change, and its
+         paired cells (`w:trPrChange`, `w:tcPrChange`); a table whose grid gains or loses columns, its grid
+         (`w:tblGridChange`, with `w:tblPrChange`: docx4j-core, like Word, drops a grid's record alone) and all its
+         paired rows and cells. A cell with properties in one document only, or in neither, records an empty set.
+       - Why all of them: rejecting the changes restores every recorded cell and row, and clears what has no record
+         (docx4j-core, Word's rule). A cell that took an inserted cell's columns, or a row left with the newer's spans,
+         would otherwise stay so in the older grid.
+       - A paired cell that takes deleted cells' columns on accepting (the one before them) is written spanning that
+         many fewer. So accepting two cells merged gives the merged cell.
+       - Where it can't span fewer (a column deleted), the grid keeps the deleted column while its deletion is
+         tracked, as Word's does. Accepting then leaves the cell before it spanning that column, as accepting Word's
+         own redline does.
+     - Other property changes stay the newer's alone, as in phase 3: a width, a row's height, a grid's widths alone.
+     - **Round 3's four pairs, through docx4j:** rows paired, cells marked in their columns and the grid as Word has
+       them. What still differs: token grouping (phases 4 and 5), moves (phase 6), and the paragraph mark of a cell
+       inserted or deleted, which docx4j marks and Word leaves.
+     - **Accepted and rejected through docx4j-core:** the column cases' redlines give the older table exactly on
+       rejecting (grid, spans, widths), and the newer on accepting but for a column deleted (the cell before it then
+       spans the column). Word's own redlines of them, through the same code, reject to grids of other widths and, for
+       cells merged, a row of six columns.
+     - **Tests:** TableDiffTest, 35. Three were rewritten to Word's behaviour: two tables in one place are paired; a
+       row given a cell has it inserted (twice). Sixteen are new, from §3.3 and the two reviews. docx4j-diffx-tests:
+       81 pass, 1 skipped as before; goldens unchanged.
+     - **Not done:** Word on rows of empty or repeated cells with a column inserted is unmeasured (docx4j may mark
+       another column in such a row). Word hasn't opened the new markup yet.
    - The benchmark (dev, then test) is still to run.
 4. **Paragraphs paired.**
    - Within a changed range, pair the newer side's paragraphs with the older side's by similarity, then diff each
@@ -521,8 +558,9 @@ Decided by Jason, 2026-12-03 (his decision note, CR-096-decision.docx):
   - phase 5: decided once phase 0's token rounds are read.
 - **D6. The benchmark:** not named, nor the dedicated comparer.
 - **D7. Moves** (later, 2026-12-03): "add moves as a later phase": phase 6.
-- **D8. Rows and tables after the Word round on rows** (open, 2026-12-04): changes (a) and (b) of §3.3, and whether
-  before the benchmark.
+- **D8. Rows and tables after the Word round on rows** (2026-12-04): "D8 as recommended": changes (a) and (b) of
+  §3.3, now, built by Opus with Fable reviewing (as D5 has phase 3). The benchmark waits: "don't bother running the
+  benchmark yet".
 
 ## 6. Risks
 
