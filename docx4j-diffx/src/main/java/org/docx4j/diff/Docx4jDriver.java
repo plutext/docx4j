@@ -454,12 +454,7 @@ public class Docx4jDriver {
 		if (held && !newer.isEmpty() && !older.isEmpty()) {
 			logWhole(false, tables ? "tables only, unpaired" : "an unpaired table or control", newer, older);
 		}
-		for (Sequence item : older) {
-			if (!isMarker(item) || !newer.contains(item)) ops.add(new Op(Step.DELETED, null, item));
-		}
-		for (Sequence item : newer) {
-			ops.add(isMarker(item) ? new Op(Step.SAME, item, item) : new Op(Step.INSERTED, item, null));
-		}
+		whole(newer, older, ops);
 	}
 
 	private static Op stretch(List<Sequence> newer, List<Sequence> older, String whole) {
@@ -491,74 +486,136 @@ public class Docx4jDriver {
 	/**
 	 * A container's last paragraph mark (CR-096 phase 4).  The mark which ends a body (before its w:sectPr) or a cell
 	 * can be neither deleted nor inserted: with no paragraph after it to join, accepting a deleted one, or rejecting an
-	 * inserted one, leaves an empty paragraph the document never had.  So where the plan ends with paragraphs deleted
-	 * or inserted whole, the last paragraph written stands for the last of both documents, its mark kept, its
-	 * properties the newer's and recording the older's:
+	 * inserted one, leaves an empty paragraph the document never had.  So where the plan ends with blocks deleted or
+	 * inserted whole (its tail), the last paragraph written stands for the last paragraph of both documents, its mark
+	 * kept, its properties the newer's and recording the older's:
 	 * <ul>
-	 * <li>both deleted and inserted: the two last ones are paired, whatever they share, as Word pairs a cell's only
-	 * paragraph with its replacement;</li>
-	 * <li>only inserted, after a paragraph X in both documents (the same, or paired): X's mark is the inserted one
-	 * (its content as it was, or as diffed), and the last new paragraph, its text inserted, keeps the mark X had, as
-	 * Word marks paragraphs typed at the end of a document;</li>
-	 * <li>only deleted, after X: X's mark is the deleted one, and the last deleted paragraph, its text deleted, keeps
-	 * its mark, with the properties the newer's X has.</li>
+	 * <li>paragraphs both deleted and inserted: the last of each are paired, whatever they share, as Word pairs a
+	 * cell's only paragraph with its replacement;</li>
+	 * <li>paragraphs only inserted, after a paragraph X in both documents (the same, or paired): X's mark is the
+	 * inserted one (its content as it was, or as diffed), and the last new paragraph, its text inserted, keeps the mark
+	 * X had, as Word marks paragraphs typed at the end of a document;</li>
+	 * <li>paragraphs only deleted, after X: X's mark is the deleted one, and the last deleted paragraph, its text
+	 * deleted, keeps its mark, with the properties the newer's X has.</li>
 	 * </ul>
 	 * Accepting or rejecting a mark joins its paragraph to the next, which keeps its own properties (docx4j-core, as
-	 * Word): so each gives its document's paragraphs, their number, text and properties.  Left as they were: a container
-	 * not ending in a paragraph on a side, and a table or control among what is deleted or inserted at its end.
+	 * Word): so each gives its document's paragraphs, their number, text and properties.
+	 * <p>
+	 * Tables and controls among the tail are deleted or inserted whole where they stand, between the paragraphs: a
+	 * table's rows, and a control, go before a mark is resolved, so a paragraph whose mark goes joins the next
+	 * paragraph across them.  The tail is ordered for that: the older's blocks up to its last paragraph, the newer's
+	 * up to its last paragraph, the paragraph standing for both, then what followed the older's last paragraph (a table
+	 * ending a body, which Word doesn't write but other producers do) and what followed the newer's.  With paragraphs
+	 * on one side only, that side's blocks up to its last paragraph come first, then the other side's tables: a table
+	 * which stays must not stand between X and the paragraph its content joins.
+	 * <p>
+	 * A stretch too large to diff, or otherwise written whole, which ends the container is planned as such a tail,
+	 * rather than written as the newer inserted and then the older deleted, its last mark a deleted one.
+	 * <p>
+	 * Left as they were: a tail of paragraphs on one side only with no paragraph in both documents before it (the
+	 * other document's container holds no paragraph there: it ends in a table, or is empty); and a container ending in
+	 * a stretch diffed as one sequence (one holding custom XML or the like).
 	 */
 	private static void lastMark(List<Op> ops) {
 		int e = ops.size() - 1;
 		while (e >= 0 && aside(ops.get(e))) e--;
 		if (e < 0) return;
+		Op ending = ops.get(e);
+		if (ending.step == Step.STRETCH && !holdsRow(ending.ns) && !holdsRow(ending.os)
+				&& (ending.whole != null || tokens(ending.ns) + tokens(ending.os) >= LARGEST_DIFFED)) {
+			// written whole: as a tail of blocks deleted and inserted
+			if (!ending.ns.isEmpty() && !ending.os.isEmpty()) {
+				logWhole(ending.whole == null, ending.whole == null ? "too large" : ending.whole, ending.ns, ending.os);
+			}
+			List<Op> whole = new ArrayList<Op>();
+			whole(ending.ns, ending.os, whole);
+			for (Op op : whole) op.range = ending.range;
+			ops.remove(e);
+			ops.addAll(e, whole);
+			e += whole.size() - 1;
+			while (e >= 0 && aside(ops.get(e))) e--;
+			if (e < 0) return;
+		}
 		Step lastStep = ops.get(e).step;
 		if (lastStep == Step.SAME || lastStep == Step.PARAGRAPHS) return; // its last paragraph is in both documents
 		if (lastStep != Step.INSERTED && lastStep != Step.DELETED) {
-			log.debug("Last paragraph mark: the container ends in a table, a control or a stretch; left as it is");
-			return;
+			if (lastStep == Step.STRETCH) log.debug("Last paragraph mark: the container ends in a stretch diffed as one sequence; left as it is");
+			return; // a table or control in both documents
 		}
 		int t = e;
 		while (t >= 0 && (ops.get(t).step == Step.INSERTED || ops.get(t).step == Step.DELETED || aside(ops.get(t)))) t--;
-		t++; // the first of the steps at its end which delete or insert
-		int lastInserted = -1, lastDeleted = -1;
+		t++; // the first step of the tail
+		List<Op> deleted = new ArrayList<Op>(), inserted = new ArrayList<Op>(); // (a marker with the side it is of)
+		int lastDeleted = -1, lastInserted = -1; // each side's last paragraph, in its list
 		for (int k = t; k <= e; k++) {
 			Op op = ops.get(k);
-			if (aside(op)) continue;
-			if (!isW(op.step == Step.INSERTED ? op.n : op.o, "p")) {
-				log.debug("Last paragraph mark: a table or control is deleted or inserted at the container's end; left as it is");
+			if (op.step == Step.DELETED) {
+				if (isW(op.o, "p")) lastDeleted = deleted.size();
+				deleted.add(op);
+			} else {
+				if (op.step == Step.INSERTED && isW(op.n, "p")) lastInserted = inserted.size();
+				inserted.add(op);
+			}
+		}
+		if (lastDeleted < 0 && lastInserted < 0) return; // tables or controls alone: no paragraph's mark is changed
+		int range = ops.get(e).range;
+		List<Op> tail = new ArrayList<Op>();
+		if (lastDeleted >= 0 && lastInserted >= 0) {
+			Op pair = new Op(Step.PARAGRAPHS, inserted.get(lastInserted).n, deleted.get(lastDeleted).o);
+			pair.range = range;
+			tail.addAll(deleted.subList(0, lastDeleted));
+			tail.addAll(inserted.subList(0, lastInserted));
+			tail.add(pair);
+			tail.addAll(deleted.subList(lastDeleted + 1, deleted.size()));
+			tail.addAll(inserted.subList(lastInserted + 1, inserted.size()));
+		} else {
+			Op x = t == 0 ? null : ops.get(t - 1);
+			if (x == null || !((x.step == Step.SAME && isW(x.n, "p")) || (x.step == Step.PARAGRAPHS && x.mark == MARK_KEPT))) {
+				log.debug("Last paragraph mark: no paragraph in both documents before the paragraphs deleted or inserted at the container's end; left as it is");
 				return;
 			}
-			if (op.step == Step.INSERTED) lastInserted = k;
-			else lastDeleted = k;
+			Op marked = new Op(Step.PARAGRAPHS, x.n, x.o);
+			marked.range = x.range;
+			Op last;
+			if (lastInserted >= 0) {
+				marked.mark = MARK_INSERTED;
+				last = new Op(Step.PARAGRAPHS, inserted.get(lastInserted).n, propertiesOnly(x.o));
+				tail.addAll(inserted.subList(0, lastInserted));
+				tail.add(last);
+				tail.addAll(deleted);
+				tail.addAll(inserted.subList(lastInserted + 1, inserted.size()));
+			} else {
+				marked.mark = MARK_DELETED;
+				last = new Op(Step.PARAGRAPHS, propertiesOnly(x.n), deleted.get(lastDeleted).o);
+				tail.addAll(deleted.subList(0, lastDeleted));
+				tail.add(last);
+				tail.addAll(inserted);
+				tail.addAll(deleted.subList(lastDeleted + 1, deleted.size()));
+			}
+			last.range = range;
+			ops.set(t - 1, marked);
 		}
-		int range = ops.get(e).range;
-		if (lastInserted >= 0 && lastDeleted >= 0) {
-			Op pair = new Op(Step.PARAGRAPHS, ops.get(lastInserted).n, ops.get(lastDeleted).o);
-			pair.range = range;
-			ops.remove(Math.max(lastInserted, lastDeleted));
-			ops.remove(Math.min(lastInserted, lastDeleted));
-			ops.add(e - 1, pair);
-			return;
+		for (int k = e; k >= t; k--) ops.remove(k);
+		ops.addAll(t, tail);
+	}
+
+	private static int tokens(List<Sequence> items) {
+		int n = 0;
+		for (Sequence item : items) n += item.size();
+		return n;
+	}
+
+	/**
+	 * Blocks written whole: the older's deleted, then the newer's inserted; a range marker the newer's, written once,
+	 * as it is, and the older's own deleted (the redline drops a deleted marker).
+	 */
+	private static void whole(List<Sequence> newer, List<Sequence> older, List<Op> ops) {
+		for (Sequence item : older) {
+			if (!isMarker(item) || !newer.contains(item)) ops.add(new Op(Step.DELETED, null, item));
 		}
-		Op x = t == 0 ? null : ops.get(t - 1);
-		if (x == null || !((x.step == Step.SAME && isW(x.n, "p")) || (x.step == Step.PARAGRAPHS && x.mark == MARK_KEPT))) {
-			log.debug("Last paragraph mark: no paragraph in both documents before what is deleted or inserted at the container's end; left as it is");
-			return;
+		for (Sequence item : newer) {
+			ops.add(isMarker(item) ? new Op(Step.SAME, item, item) : new Op(Step.INSERTED, item, null));
 		}
-		Op marked = new Op(Step.PARAGRAPHS, x.n, x.o);
-		marked.range = x.range;
-		Op last;
-		if (lastInserted >= 0) {
-			marked.mark = MARK_INSERTED;
-			last = new Op(Step.PARAGRAPHS, ops.get(lastInserted).n, propertiesOnly(x.o));
-			ops.set(lastInserted, last);
-		} else {
-			marked.mark = MARK_DELETED;
-			last = new Op(Step.PARAGRAPHS, propertiesOnly(x.n), ops.get(lastDeleted).o);
-			ops.set(lastDeleted, last);
-		}
-		last.range = range;
-		ops.set(t - 1, marked);
 	}
 
 	/** A paragraph's start tag, attributes, properties and end tag: its mark, without its content */

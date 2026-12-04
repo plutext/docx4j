@@ -432,18 +432,118 @@ public class ParagraphPairingTest {
 		assertEquals(deleted, 2, count(deleted, "<w:del [^>]*[^/]>"));
 	}
 
-	/** A table among what is added at the body's end: left as it was (the text round-trips; an empty paragraph may be left) */
+	/** Blocks of the older document alone, and of the newer alone, which share no word */
+	private static String oldP(int i, String jc) {
+		return p(jc, "Stale wording number" + i + " withdrawn" + i + ".");
+	}
+
+	private static String newP(int i, String jc) {
+		return p(jc, "Fresh text item" + i + " added" + i + "!");
+	}
+
+	private static String oldT(int i) {
+		return tbl(p("Stale cell" + i + " contents" + i + "."));
+	}
+
+	private static String newT(int i) {
+		return tbl(p("Fresh box" + i + " filling" + i + "!"));
+	}
+
+	private static String oldC(int i) {
+		return sdt("2" + i, p("Stale control" + i + " notice" + i + "."));
+	}
+
+	private static String newC(int i) {
+		return sdt("3" + i, p("Fresh field" + i + " prompt" + i + "!"));
+	}
+
+	private static String[] with(String[] head, String... tail) {
+		String[] out = java.util.Arrays.copyOf(head, head.length + tail.length);
+		System.arraycopy(tail, 0, out, head.length, tail.length);
+		return out;
+	}
+
+	/**
+	 * A table or a control among what is deleted or inserted at the body's end, as {the older's tail, the newer's}:
+	 * the last paragraph written is still in both documents, its mark kept, and every case is exact.  Each is tried
+	 * after a paragraph in both documents; those with paragraphs in both tails also with nothing before them.
+	 */
 	@Test
-	public void aTableAmongWhatIsAppended() throws Exception {
-		Body o = body(anchor(1), p("The last stays."));
-		Body n = body(anchor(1), p("The last stays."), tbl(p("A new cell.")), p("And a new last paragraph."));
-		String redline = redline(n, o);
-		WordprocessingMLPackage accepted = asPackage(redline);
-		TrackedChanges.acceptAll(accepted);
-		assertEquals(redline, texts(n), texts(accepted.getMainDocumentPart().getJaxbElement().getBody()));
-		WordprocessingMLPackage rejected = asPackage(redline);
-		TrackedChanges.rejectAll(rejected);
-		assertEquals(redline, texts(o), texts(rejected.getMainDocumentPart().getJaxbElement().getBody()));
+	public void aTableOrControlAmongTheTail() throws Exception {
+		String[][][] tails = {
+				// paragraphs in both tails
+				{ { oldP(1, "right"), oldT(1), oldP(2, "center") }, { newP(1, "start") } },
+				{ { oldP(1, "right"), oldP(2, "center") }, { newP(1, "start"), newT(1), newP(2, "end") } },
+				{ { oldP(1, "right"), oldT(1), oldP(2, "center") }, { newT(1), newP(1, "start"), newT(2), newP(2, "end") } },
+				{ { oldP(1, "right"), oldC(1), oldP(2, "center") }, { newP(1, "start"), newC(1), newP(2, "end") } },
+				// ... a side whose body ends in a table (Word doesn't write that; other producers do)
+				{ { oldP(1, "right"), oldP(2, "center"), oldT(1) }, { newP(1, "start"), newP(2, "end") } },
+				{ { oldT(1), oldP(1, "right") }, { newP(1, "start"), newT(1) } },
+				// paragraphs inserted only
+				{ { }, { newP(1, "start"), newT(1), newP(2, "end") } },
+				{ { }, { newT(1), newP(2, "end") } },
+				{ { }, { newT(1), newP(1, "start"), newT(2), newP(2, "end"), newP(3, "center") } },
+				{ { }, { newP(1, "start"), newP(2, "end"), newT(1) } },
+				{ { }, { newC(1), newP(2, "end") } },
+				{ { }, { newP(1, "start"), newC(1), newT(1), newP(2, "end") } },
+				{ { oldT(1) }, { newP(1, "start"), newP(2, "end") } },
+				// paragraphs deleted only
+				{ { oldP(1, "right"), oldT(1), oldP(2, "center") }, { } },
+				{ { oldT(1), oldP(2, "center") }, { } },
+				{ { oldP(1, "right"), oldP(2, "center"), oldT(1) }, { } },
+				{ { oldC(1), oldP(2, "center") }, { } },
+				{ { oldP(1, "right"), oldP(2, "center") }, { newT(1) } },
+				// tables alone: no paragraph's mark changes
+				{ { }, { newT(1) } },
+				{ { oldT(1) }, { } },
+		};
+		String[] head = { anchor(1), p("both", "The last paragraph of both stays.") };
+		for (int k = 0; k < tails.length; k++) {
+			String[][] c = tails[k];
+			String redline = roundTrips(body(with(head, c[1])), body(with(head, c[0])));
+			// no paragraph of the body itself after the last one in both documents has its mark inserted or deleted
+			String bodyLevel = redline.replaceAll("(?s)<w:tbl[ >].*?</w:tbl>", "").replaceAll("(?s)<w:sdt[ >].*?</w:sdt>", "");
+			List<String> view = view(bodyLevel);
+			assertTrue("case " + k + ": " + view, view.get(view.size() - 1).startsWith("kept"));
+			if (c[0].length > 0 && c[1].length > 0 && k < 6) roundTrips(body(c[1]), body(c[0]));
+		}
+		// both bodies ending in a table: the two are paired, and a paragraph deleted or inserted whole before a table
+		// in both documents leaves nothing behind
+		roundTrips(body(with(head, newP(1, "start"), newT(1))), body(with(head, oldP(1, "right"), oldT(1))));
+	}
+
+	/**
+	 * A stretch too large to diff which ends the body (it holds a custom XML block, so it is not paired): written
+	 * whole, but as a tail: the older's first, the two last paragraphs paired, their mark kept
+	 */
+	@Test
+	public void aStretchTooLargeAtTheBodysEnd() throws Exception {
+		List<String> older = new ArrayList<String>(), newer = new ArrayList<String>();
+		older.add(anchor(1));
+		newer.add(anchor(1));
+		for (int i = 0; i < 44; i++) {
+			StringBuilder words = new StringBuilder();
+			for (int w = 0; w < 60; w++) words.append("stale").append(i).append("x").append(w).append(' ');
+			older.add(p("left", words.toString().trim() + "."));
+		}
+		newer.add(newP(1, "start"));
+		newer.add(newP(2, "end"));
+		newer.add(newT(1));
+		newer.add("<w:customXml w:uri=\"urn:example\" w:element=\"note\">" + p("Fresh custom block!") + "</w:customXml>");
+		final Body o = body(older.toArray(new String[0])), n = body(newer.toArray(new String[0]));
+		final String[] redline = new String[1];
+		List<String> events = logged(new Runnable() {
+			public void run() {
+				try {
+					redline[0] = roundTrips(n, o);
+				} catch (Exception e) {
+					throw new RuntimeException(e);
+				}
+			}
+		});
+		assertEquals(events.toString(), 1, events.size());
+		assertTrue(events.get(0), events.get(0).startsWith("WARN Changed stretch written whole (too large): "));
+		assertEquals(redline[0], 43, count(redline[0], "<w:rPr>\\s*<w:del "));
 	}
 
 	// --- content controls, markers -----------------------------------------------------------------------------
@@ -474,35 +574,21 @@ public class ParagraphPairingTest {
 	}
 
 	/**
-	 * A control with no pair is deleted or inserted whole: its text round-trips.  (Its element does not: the redline
-	 * has no mark for a control inserted or deleted, so one inserted stays, emptied, when the changes are rejected, and
-	 * one deleted loses its element.  As before this phase.)
+	 * A control with no pair is inserted or deleted whole, in Word's form for a control inserted or deleted under
+	 * tracking (w:customXmlInsRange or w:customXmlDelRange markers around it and inside it): rejecting the changes takes
+	 * an inserted one away, and accepting them a deleted one, control and all
 	 */
 	@Test
 	public void aControlWithNoPair() throws Exception {
 		Body o = body(anchor(1), p("Some words before the control."), anchor(2));
-		Body n = body(anchor(1), p("Some words before the control."), sdt("12", p("A notice in a control.")), anchor(2));
-		for (Body[] pair : new Body[][] { { n, o }, { o, n } }) {
-			String redline = redline(pair[0], pair[1]);
-			WordprocessingMLPackage accepted = asPackage(redline);
-			TrackedChanges.acceptAll(accepted);
-			assertEquals(redline, texts(pair[0]), texts(accepted.getMainDocumentPart().getJaxbElement().getBody()));
-			WordprocessingMLPackage rejected = asPackage(redline);
-			TrackedChanges.rejectAll(rejected);
-			assertEquals(redline, texts(pair[1]), texts(rejected.getMainDocumentPart().getJaxbElement().getBody()));
-		}
-	}
-
-	/** The text of each paragraph which has some */
-	private static List<String> texts(Body body) {
-		List<String> out = new ArrayList<String>();
-		for (String line : describe(body)) {
-			int colon = line.indexOf(':', line.indexOf(':') + 1);
-			if (colon < 0) continue; // a cell's end, a control's start or end
-			String text = line.substring(colon + 1);
-			if (!text.isEmpty()) out.add(text);
-		}
-		return out;
+		Body n = body(anchor(1), p("Some words before the control."), sdt("12", p("left", "A notice in a control.") + p("right", "Its second line.")), anchor(2));
+		String inserted = roundTrips(n, o);
+		assertEquals(inserted, 2, count(inserted, "<w:customXmlInsRangeStart "));
+		assertEquals(inserted, 2, count(inserted, "<w:customXmlInsRangeEnd "));
+		String deleted = roundTrips(o, n);
+		assertEquals(deleted, 2, count(deleted, "<w:customXmlDelRangeStart "));
+		assertEquals(deleted, 2, count(deleted, "<w:customXmlDelRangeEnd "));
+		assertEquals(deleted, 1, count(deleted, "<w:sdt[ >]"));
 	}
 
 	/** A bookmark around paragraphs deleted and inserted whole stands once in the redline, and survives both ways */

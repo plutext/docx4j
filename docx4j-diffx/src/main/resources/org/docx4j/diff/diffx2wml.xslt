@@ -194,6 +194,43 @@ java.lang.IllegalArgumentException:
   	</w:p>
   </xsl:template>
 
+  <!-- A block-level content control inserted or deleted whole, in Word's form for one inserted or deleted under
+       tracking: w:customXmlInsRangeStart (or Del), the control, whose content starts with that marker's end and ends
+       with a second start, and that second start's end.  So rejecting the changes takes an inserted control away, and
+       accepting them a deleted one (docx4j-core, as Word); with only its paragraphs marked, an inserted control stayed,
+       emptied, and a deleted one lost its element (its paragraphs were written without it).  A control holding content
+       of the other document (one diffx aligned into it) is left as it was. -->
+  <xsl:template match="w:sdt[@dfx:insert][w:sdtContent][parent::w:body or parent::w:tc or parent::w:sdtContent]
+      [not(descendant::*[@dfx:delete] or descendant::dfx:del or descendant::del)]" priority="3">
+    <xsl:variable name="a" select="java:org.docx4j.diff.Differencer.getId()"/>
+    <xsl:variable name="b" select="java:org.docx4j.diff.Differencer.getId()"/>
+    <w:customXmlInsRangeStart w:id="{$a}" w:author="{$author}" w:date="{$date}"/>
+    <w:sdt>
+      <xsl:apply-templates select="*[not(self::w:sdtContent)]"/>
+      <w:sdtContent>
+        <w:customXmlInsRangeEnd w:id="{$a}"/>
+        <xsl:apply-templates select="w:sdtContent/node()"/>
+        <w:customXmlInsRangeStart w:id="{$b}" w:author="{$author}" w:date="{$date}"/>
+      </w:sdtContent>
+    </w:sdt>
+    <w:customXmlInsRangeEnd w:id="{$b}"/>
+  </xsl:template>
+  <xsl:template match="w:sdt[@dfx:delete][w:sdtContent][parent::w:body or parent::w:tc or parent::w:sdtContent]
+      [not(descendant::*[@dfx:insert] or descendant::dfx:ins or descendant::ins)]" priority="3">
+    <xsl:variable name="a" select="java:org.docx4j.diff.Differencer.getId()"/>
+    <xsl:variable name="b" select="java:org.docx4j.diff.Differencer.getId()"/>
+    <w:customXmlDelRangeStart w:id="{$a}" w:author="{$author}" w:date="{$date}"/>
+    <w:sdt>
+      <xsl:apply-templates select="*[not(self::w:sdtContent)]" mode="deleted-copy"/>
+      <w:sdtContent>
+        <w:customXmlDelRangeEnd w:id="{$a}"/>
+        <xsl:apply-templates select="w:sdtContent/node()"/>
+        <w:customXmlDelRangeStart w:id="{$b}" w:author="{$author}" w:date="{$date}"/>
+      </w:sdtContent>
+    </w:sdt>
+    <w:customXmlDelRangeEnd w:id="{$b}"/>
+  </xsl:template>
+
   <!-- the driver's marker never reaches the redline -->
   <xsl:template match="@dfx:mark"/>
   <xsl:template match="@dfx:mark" mode="inserted-table"/>

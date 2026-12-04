@@ -579,12 +579,24 @@ follow Word, both for Jason (D8 below):
        - Only inserted, after a paragraph X in both documents: X's mark is inserted, and the last new paragraph keeps
          the mark (as Word marks a split).
        - Only deleted: X's mark is deleted, and the last deleted paragraph keeps its mark.
-       - Left as before: a container ending in a table or control, or with one among what is inserted or deleted at
-         its end.
+       - Tables and controls among the tail are deleted or inserted whole where they stand. docx4j-core takes a
+         table's rows, and a control, away before it resolves paragraph marks, so a paragraph whose mark goes joins
+         the next paragraph across them. The tail is ordered for that: the older's blocks up to its last paragraph,
+         the newer's up to its last, the paragraph standing for both, then a table that ended either body. With
+         paragraphs on one side only, that side's blocks come first, then the other side's tables: a table that stays
+         must not stand between X and the paragraph X joins (docx4j-core would move X's content into its first cell).
+       - A stretch written whole at a container's end (too large to diff) is planned as such a tail, the older's
+         blocks deleted first, rather than written newer then older, ending in a deleted mark.
+       - Left as before: paragraphs on one side only with no paragraph in both documents before them; and a container
+         ending in a stretch diffed as one sequence (custom XML and the like).
        - Each form was first written by hand and checked through docx4j-core's accept and reject. Whether Word writes
          the same is for the round below.
      - **A cell inserted or deleted as a cell** (`w:cellIns`, `w:cellDel`): its last paragraph's mark isn't marked, as
        Word's compare leaves it.
+     - **A block control inserted or deleted whole** is written in the form docx4j-core already resolves:
+       `w:customXmlInsRangeStart`/`End` (or `Del`) around it and inside its content. With only its paragraphs marked,
+       an inserted control stayed, emptied, on rejecting, and a deleted one lost its element. Word hasn't yet opened
+       this from docx4j.
      - **The log line.** A stretch with content on both sides written whole is logged on
        `org.docx4j.diff.Docx4jDriver.whole`: why (WARN for "too large"; INFO for "tables only, unpaired", "an unpaired
        table or control", "holds a row or cell"), both sides' token counts, and their w:tbl and w:tr counts.
@@ -592,24 +604,37 @@ follow Word, both for Jason (D8 below):
        - in the pairing pairs, every paragraph's mark state is Word's;
        - in the structure pairs, the inserted, deleted and paired paragraphs are Word's;
        - still different: grouping and tokens inside a pair (phase 5), the move (phase 6), split and merge (4b).
-     - **Tests:** ParagraphPairingTest, 22 cases:
+     - **Tests:** ParagraphPairingTest, 23 cases:
        - the threshold table; punctuation;
        - a paragraph inserted before an edited one, deleted beside one, inserted before a heavily edited one;
        - a split with both halves edited; split and merge round-tripping;
        - a pair's w:jc changed alongside a word;
        - the last mark in a body and in a cell; paragraphs appended; a two-paragraph body; paragraphs beside a table;
-         a cell inserted or deleted; a table among what is appended;
+         a cell inserted or deleted; tables and controls among the tail (20 tails, six with no paragraph in both
+         documents before them, and bodies ending in a table); a stretch too large at the body's end;
        - controls: beside an inserted paragraph, a paragraph added at a control's end, a control with no pair;
        - a bookmark beside whole paragraphs;
        - 3,000 changed paragraphs (about 2 s, nothing written whole); a pair too large to diff; the log line.
        Each round-trips exactly through docx4j-core, empty paragraphs counted, each paragraph's alignment compared,
-       no change left unresolved. docx4j-diffx-tests: 103 pass, 1 skipped as before; goldens unchanged. Three
+       no change left unresolved. docx4j-diffx-tests: 104 pass, 1 skipped as before; goldens unchanged. Three
        assertions were restated: two test helpers read a paragraph mark's own `<w:del/>` as a deletion, and a test
        of tables far apart now has its two paragraphs paired.
+     - **The validity set** (100 pairs; ca2092981 against 11ca45098, 4 December 2026):
+       - all compare; text exact both ways; no revision inside an opposite one; no new schema errors (the same 188);
+         tables round-trip 100 of 100 both ways; no dfx:, ins: or del: markup reaches any redline;
+       - the paragraph sequence: exact in 96 of 100 accepted (was 49) and 74 rejected (was 87). Each of the 30 failures
+         was the body's final mark, marked, with a table among what was inserted or deleted at its end, the case 4a
+         first left alone: 4a writes the older's blocks first, so that final mark was now an inserted one. Word's
+         redlines of the set never mark it. That case is now closed (above; committed with this record); run on the set's inputs, a scratch check of paragraph text and table depth gives 100 accepted
+         and 98 rejected exact. The validity set itself is to be rerun.
+       - The two left: a paragraph inserted holding only an equation (m:oMathPara) survives rejecting, emptied. It was
+         there before, hidden behind the tail failure; not phase 4's.
+       - The guard's "not strictly nested" warnings fell from 28 (in 27 pairs) to 14 (in 8).
+       - Word's own redlines of these pairs are the answer key of a scoring set, so they weren't read for the fix
+         (Jason: "(a) Bridge round"): Word's form for a table among the tail at a body's end is for a round of
+         purpose-built pairs, `dx17-cr096-w6`.
      - **Not in 4a:**
-       - split and merge as Word marks them (4b, once 4a has passed its gates);
-       - an unpaired control still doesn't round-trip as a structure (as before: the redline has no mark for a
-         control).
+       - split and merge as Word marks them (4b, once 4a has passed its gates).
      - **Gates to run:**
        - the validity set;
        - the Word round, `dx17-cr096-w5` (Jason: "yes, bridge round once 4a is built"): Word at a body's and a cell's
