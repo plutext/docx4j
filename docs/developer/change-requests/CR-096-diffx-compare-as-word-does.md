@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids, leaving the platform (§3.5). Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Phase 7 added (D10): a Word for Mac target chosen by an option, Windows the default, after phase 5. Phase 5 is built (Jason: "start phase 5"; Fable built it, Opus reviewed, D5): words marked as Word marks them; its validity set, a Word round and the benchmark are to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids (§3.5), and Windows Word on the benchmark's own dev files decides as the Mac references do (§3.9): the documents decide it, not the platform. Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Phase 7 added (D10): a Word for Mac target chosen by an option, Windows the default, after phase 5. Phase 5 is built (Jason: "start phase 5"; Fable built it, Opus reviewed, D5): words marked as Word marks them; its validity set, a Word round and the benchmark are to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -557,7 +557,8 @@ something these pairs don't reproduce: its markup, or text that this measure cou
   - So on Windows neither the compatibility mode nor the rsids, the benchmark's pattern included, changes Compare's
     decisions. What is left is the platform: Word for Mac 16.115.1's Compare, with whatever options its AppleScript
     compare takes by default, decides differently from Word 365 for Windows on extended paragraphs, on paragraphs
-    just above 2/15, and on empty paragraphs filled.
+    just above 2/15, and on empty paragraphs filled. (Ruled out since: Word for Mac decides the probe pairs as
+    Windows does, §3.7, and Windows decides the benchmark's own files as the Mac references do, §3.9.)
 - For phase 5: of the stretches of one paragraph against one that Word writes whole, 293 measure 2/15 or more,
   most of them cells of one to three words, mostly numbers and dates. This measure splits them at their punctuation
   and finds 20% to 70% shared, where Word counts each as one word and finds nothing shared.
@@ -663,6 +664,31 @@ No new round: Fable read Word's redlines of rounds 1, 2, 3, 5, 6, 7 and 8 (43 pa
   in every respect.` against `of satisfactory quality.`, with a new paragraph after it. Word replaces the whole
   stretch and doesn't keep `quality`, where round 5 keeps a word in the same shape. The deleted tail is longer here
   (10 words against 3), and the new paragraph after it shares the tail's words. Which of these matters is for a round.
+
+### 3.9 Measured: Windows Word on the benchmark's own dev files (5 December 2026)
+
+The benchmark's scoring session had the VM's Word compare the 48 dev pairs, the files byte for byte. It used Word
+16.0.20326.20318 with the rounds' call (`CompareDocuments`, every parameter given: word level, all ten Compare
+flags on, destination new). Jason chose that script for the run. Five pairs were run twice before the 48, and all three
+runs agree in every paragraph's mark and words. Aggregates only here (D6).
+- **Windows Word against the Mac references:** 99.66 on dev (insertion F1 0.997, deletion F1 0.995, fidelity
+  0.998), the lowest pair 97.63. The two Words decide these documents alike.
+- **Below 2/15:** Windows pairs all 7 of the Mac references' pairings, in the same paragraphs. They include a
+  paragraph extended from a 2-character prefix (0.9%), and a paragraph cut to its first 71 characters of 856
+  (8.3%). Windows pairs one more, at 12.9%. It writes whole what the Mac references write whole: 9 body prefixes of
+  one character, and 6 cells.
+- **13.3% to 15%:** of the 21 paragraphs docx4j pairs there, Windows pairs the same 8 as the Mac references and
+  writes the same 13 whole. At 15% to 20%, Windows pairs 41 of 52 and the Mac references 43.
+- Every pairing in the Mac references is also one of Windows'.
+- docx4j at bbcc0f209 scores 93.97 against the Mac references and 93.99 against Windows'.
+
+**So the platform isn't the cause** (§3.5, §3.7); nor are the build or the compare settings. Windows Word decides
+the benchmark's documents as the Mac references do. It decides the purpose-built pairs of rounds w7, w9 and w10
+otherwise: an extension from a prefix written whole at 2% to 12%, and every pair at 13.3% to 15% paired (§3.4). So
+whatever decides it is in the documents: the paragraphs' context, the document's size, their neighbours, or how the
+files were made (Word rejecting and accepting one markup). The way to find it is to vary dev pairs through Word,
+cutting a document down until Word stops pairing. Dev is the tuning split, so that doesn't fit the test
+references. Until then the pairing measure stays as fitted (§3.4).
 
 ## 4. Phases
 
