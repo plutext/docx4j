@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids, leaving the platform (§3.5). Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids, leaving the platform (§3.5). Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Phase 7 added (D10): a Word for Mac target chosen by an option, Windows the default, after phase 5. Phase 5 is next (Jason: "start phase 5"). Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -1329,6 +1329,31 @@ Mac decides differently.
    - Edits inside a moved paragraph, the minimum length of a move, and a move of several paragraphs together are
      for a phase 0 round of their own.
    - Medium. It comes after phase 5, and only once phase 4's pairing is in.
+7. **A Word for Mac target, chosen by an option** (D10).
+   - Windows Word stays the default (D9). An option chooses Word for Mac's forms where Mac's Compare decides
+     differently (§3.7): a property in `docx4j.properties`, and a setting on `Differencer` for a caller. The plan code
+     in `Docx4jDriver` is static, so the choice is passed down through it.
+   - The rules, from §3.7:
+     - **Order:** whole paragraphs written inserted first and deleted after, and inside a paired paragraph an
+       insertion before the deletion it replaces. That's small once phase 5 owns the order inside a pair.
+     - **Marks around an empty paragraph** between a paragraph and its edited version: Mac's mirror of R6. Small.
+     - **An empty paragraph filled:** paired with the paragraph that fills it, its mark kept, rather than deleted and
+       a new one inserted. Which new paragraph fills it depends on its neighbours; Mac's choices in round w7's 14
+       contexts are read first, and a further Mac round may be needed. Medium.
+     - **Container ends, splits and merges** under Mac's order: most matched Windows (§3.7), and the forms that flip
+       with the order are to be read. Small to medium.
+     - **Tables:** the benchmark's Mac references hold no `w:cellIns`, `w:cellDel` or table, row or cell property
+       change, where D8 writes them for a column changed. Mac's form is unmeasured: the table rounds (w3, w4, w6)
+       weren't in §3.7's run. A Mac run of them comes first. Medium.
+     - **Tokens:** with phase 5, if Mac splits words as Windows does; rounds 1 and 2's token pairs gave the same
+       marks on both, and their token boundaries are to be read.
+   - **Tests:** Mac expectations beside the Windows ones where they differ, each round-tripping exactly both ways.
+   - **Gates:** the default unchanged (the validity set, the benchmark under Windows rules); the Mac option scored by
+     the benchmark, whose references are Word for Mac's. The gain there may be modest: its score counts words, not
+     where marks land or the order of an insertion and a deletion.
+   - About 3 to 5 days, Fable building and Opus reviewing as in phase 4, after phase 5, with one or two Mac rounds,
+     automated (`docs/word_for_mac_automation.md` in the portfolio). The lasting cost is two sets of rules; every
+     later Word round runs on both.
 
 **For every phase:**
 - the structural round-trip (§2.6): reject-all and accept-all give each document's paragraphs, text and table depth
@@ -1365,9 +1390,13 @@ Decided by Jason, 2026-12-03 (his decision note, CR-096-decision.docx):
   though if useful, provided we can come up with a fully automated way of doing that."
   - So docx4j's rules keep following Word for Windows, as the bridge measures it. Where Word for Mac decides
     differently, the benchmark scores docx4j against Mac's differences, and that gap is accepted.
-  - A Mac measurement is prepared, unattended: the 50 probe pairs of rounds w1 to w10, stripped of the base's
+  - A Mac measurement, unattended: the 50 probe pairs of rounds w1 to w10, stripped of the base's
     media, and a batch runner over the benchmark's own Word for Mac driver (AppleScript). It ran on 4 December, over ssh
     from this machine (§3.7).
+- **D10. A Word for Mac target, by an option** (2026-12-04). Jason: "Windows Word is the target, but how much work would
+  there be in making it the default target, with a property or command parameter which selects mac target?", and,
+  on the estimate (a few days, after phase 5), "yes, add it as a new phase". So phase 7: Windows Word the default,
+  Word for Mac's forms by an option.
 
 ## 6. Risks
 
