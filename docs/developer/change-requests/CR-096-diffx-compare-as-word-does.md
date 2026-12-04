@@ -783,6 +783,25 @@ code), the same on every pair as c79b42982's. Each case lies between anchors tha
 8. **Opens.** Word opened all five docx4j redlines without a repair, and its saves keep their marks. It joins two
    adjacent insertions with different formatting into one `w:ins`; the text is identical.
 
+### 3.10a A typed list number is a label (the benchmark session's Word rounds, 5 December 2026)
+
+The benchmark session cut one of its dev pairs down through Windows Word, in two rounds at Jason's word in its own
+session, to find why Word pairs an extension at 0.9%.
+- **The paragraph:** the older paragraph is a typed list number alone (`2.  `), and the newer adds a sentence.
+- **Paired, the number kept:** Word pairs them, with the number kept and the rest inserted. It does so whatever the
+  spaces, run boundaries, formatting, identifiers, paragraph properties or the rest of the document. It does when the
+  document is cut to the paragraph before, the paragraph itself and the next.
+- **Written whole:**
+  - the number replaced by a two-letter word;
+  - no number at all;
+  - the paragraph with no paragraph before it.
+- **Only the number kept:** where the older also has the sentence's first two words, Word keeps the number and
+  deletes and reinserts those two words with the rest.
+
+So a leading typed number acts as a label of its own. When the labels match, the paragraph is paired and the rest
+compared alone. Whether the paragraph before must be a list item in sequence is for a further round, which the
+benchmark session has asked Jason for.
+
 ### 3.11 Round w12: the rest of phase 5's provisional rules (5 December 2026)
 
 Five compare pairs on Word 16.0.20326.20318 (`dx17-cr096-w12`, Jason: "go ahead with the phase 5 revision as you
@@ -1819,7 +1838,25 @@ were silent. docx4j's redlines are 452434873's (5b). Paragraphs differing from W
          older. The cut is 8.3% of the older; the new paragraph is 13.4% of it, just over 2/15. The measure's pairing
          wins, where Word keeps the cut and inserts the new paragraph whole. For w12's cuts pair, and the 13.3% to 15%
          band, to settle.
-     - **Still to run:** the benchmark's test split (Jason's word, in its session); round w12.
+     - **The benchmark, test** (235443962, 5 December 2026; Jason's word in the benchmark session):
+       - **96.81** on 685 of 685 (phase 5: 96.00; 4c: 94.01). No failure, and no guard line. One stretch written
+         whole, as before. The median pair took 2.5 s.
+       - Deletion F1 went from 0.909 to 0.929, insertion F1 from 0.974 to 0.978; fidelity 0.997.
+       - By position, mean text F1 rose from 92.46 to 94.31.
+       - The structural round trip fails none.
+       - §2.5's shape: changes keeping 4 or more edge tokens fell from 336 to 30 (Word: 415). Single-token edges rose,
+         mostly the punctuation Word's word unit carries.
+       - 261 pairs moved by half a point or more, 235 up and 26 down.
+         - 7 of the falls hold level or rise by position.
+         - 13 are where Word marks more than the changed words.
+         - 5 are paragraphs Word writes whole and docx4j pairs.
+         - One is kept text docx4j marks.
+         - The two largest are Word's own rewrites: in one, Word deletes and writes again a closing bracket's
+           punctuation; in the other, runs of words with a comment appended. 5b keeps that text, as a minimal diff
+           would.
+       - R15 (5b's form) brings 13 pairings below 13.3%, 12 of which Word makes too.
+       - At 13.3% to 15% docx4j pairs 224 and Word 78 of them.
+     - **Still to run:** round w12 (now read, §3.11, and built as 5c).
 
      **Round w12 measures the rest first.** Until it is read, these stay as built:
      - **M5's general rule:**
