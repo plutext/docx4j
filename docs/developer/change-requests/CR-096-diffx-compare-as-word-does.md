@@ -1842,6 +1842,24 @@ were silent. docx4j's redlines are 452434873's (5b). Paragraphs differing from W
        - a cut to two words;
        - a cut in mid-sentence, with no full stop;
        - the last part kept instead of the first.
+   - **5c, the revision after round w12** (Jason, 5 December 2026, asked whether Fable should build §3.11's five
+     findings: "Build all five (Recommended)"). Fable builds it after the benchmark's 5b test run, and Opus reviews
+     (D5). Its gates are 5b's, with w12's pairs added to the probe pairs.
+     - **R16. A kept stretch is Word's 2/15, inside a paragraph.** Between two changes, a stretch of kept words is
+       kept only if its words are more than 2/15 of the longer side of the region: the stretch with the changes
+       either side. Otherwise the region is one deletion and one insertion. At a paragraph's start or end a kept
+       stretch stays, as w11's cuts keep their first sentence. Exactly 2/15 is absorbed.
+     - **R17. A Han or kana run is one token for pairing too,** as in the diff. Two paragraphs whose text is all Han,
+       kana and punctuation are paired at a share of 1/18.5 or more, not 2/15. PROVISIONAL: measured, with one case
+       against it, its cause unknown (§3.11, 2).
+     - **R18. Katakana's ー ends a unit** in the full-width form (U+30FC); the half-width mark (U+FF70) doesn't.
+     - **R19. Thai is broken into words by Java's dictionary breaker** (`BreakIterator`, Thai). PROVISIONAL: it splits
+       compounds finer than Word's (§3.11, 3).
+     - **R15, revised: whole sentences.** A body paragraph is paired with another whose text is exactly its first
+       whole sentence(s) or its last, whether cut or extended. That covers the part kept and the rest deleted, or
+       inserted. Not a middle sentence; not a cut in mid-sentence; not in a cell. `CUT_WORDS` goes. A sentence ends
+       at `.`, `!`, `?`, `。`, `！` or `？` before white space or the paragraph's end. One-word sentences are
+       unmeasured.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
