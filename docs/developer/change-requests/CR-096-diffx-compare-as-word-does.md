@@ -526,8 +526,9 @@ something these pairs don't reproduce: its markup, or text that this measure cou
   - A pair's two documents share their `w:rsidRoot` and most of their `w:rsids` table, as two saves of one markup.
     No paragraph keeps its rsid across them.
   - The paired prefixes and the one-symbol ones written whole don't differ in any of this.
-  - The options in effect, read from the references: word-level granularity (no boundary falls inside a word), moves
-    detected, and formatting tracked (`w:rPrChange`, `w:pPrChange`). So they are the rounds' own options.
+  - The options visible in the references: word-level granularity (no boundary falls inside a word), moves detected,
+    and formatting tracked (`w:rPrChange`, `w:pPrChange`), as in the rounds. The rest (case changes, white space,
+    fields and so on) leave no trace and are unrecorded.
   - The references hold no `w:cellIns` or `w:cellDel` and no table, row or cell property change. A row inserted or
     deleted is a `w:ins` or `w:del` in its `w:trPr`. Word on the VM writes cell insertions and deletions (§3.3, D8).
   - So two differences from the rounds remain: the platform and build, and these settings. Compatibility mode 14 and
@@ -554,8 +555,9 @@ something these pairs don't reproduce: its markup, or text that this measure cou
     were deleted and inserted, and C1 was written whole in its cell's form. Only how it split one inserted
     paragraph's runs differed.
   - So on Windows neither the compatibility mode nor the rsids, the benchmark's pattern included, changes Compare's
-    decisions. What is left is the platform: Word for Mac 16.115.1's Compare decides differently from Word 365 for
-    Windows on extended paragraphs, on paragraphs just above 2/15, and on empty paragraphs filled.
+    decisions. What is left is the platform: Word for Mac 16.115.1's Compare, with whatever options its AppleScript
+    compare takes by default, decides differently from Word 365 for Windows on extended paragraphs, on paragraphs
+    just above 2/15, and on empty paragraphs filled.
 - For phase 5: of the stretches of one paragraph against one that Word writes whole, 293 measure 2/15 or more,
   most of them cells of one to three words, mostly numbers and dates. This measure splits them at their punctuation
   and finds 20% to 70% shared, where Word counts each as one word and finds nothing shared.
