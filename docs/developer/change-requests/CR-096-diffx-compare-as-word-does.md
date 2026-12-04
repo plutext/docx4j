@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids, leaving the platform (§3.5). Windows Word stays the target (D9); a Mac measurement is prepared, unattended. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids, leaving the platform (§3.5). Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -1366,7 +1366,8 @@ Decided by Jason, 2026-12-03 (his decision note, CR-096-decision.docx):
   - So docx4j's rules keep following Word for Windows, as the bridge measures it. Where Word for Mac decides
     differently, the benchmark scores docx4j against Mac's differences, and that gap is accepted.
   - A Mac measurement is prepared, unattended: the 50 probe pairs of rounds w1 to w10, stripped of the base's
-    media, and a batch runner over the benchmark's own Word for Mac driver (AppleScript). It waits on a Mac with Word to run it.
+    media, and a batch runner over the benchmark's own Word for Mac driver (AppleScript). It ran on 4 December, over ssh
+    from this machine (§3.7).
 
 ## 6. Risks
 
