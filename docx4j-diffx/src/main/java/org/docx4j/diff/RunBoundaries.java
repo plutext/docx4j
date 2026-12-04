@@ -235,11 +235,36 @@ final class RunBoundaries {
 	}
 
 	/** A changed stretch: each side's entries, {newer's first, after its last, older's first, after its last} */
-	private static List<int[]> align(Side a, Side b) {
+	private static List<int[]> align(Side a, Side b, boolean label) {
 		List<Integer> wa = new ArrayList<Integer>(), wb = new ArrayList<Integer>(); // the anchors: unit indexes
 		for (int u = 0; u < a.units.size(); u++) if (a.anchor.get(u)) wa.add(u);
 		for (int u = 0; u < b.units.size(); u++) if (b.anchor.get(u)) wb.add(u);
 		int n = wa.size(), m = wb.size(), start = 0, end = 0;
+		// A typed label kept alone (CR-096 5d, R20): the two sides' first word, which is the same, and the full stop
+		// after it; nothing after them is matched but the white space which follows, as far as the two have the same.
+		boolean labelled = label && n > 0 && m > 0 && wa.get(0) == 0 && wb.get(0) == 0 && a.key.get(0) != null
+				&& same(a, 0, b, 0) && a.units.size() > 1 && b.units.size() > 1 && ".".equals(a.key.get(1)) && ".".equals(b.key.get(1));
+		if (labelled) {
+			a.unitMatch = new int[a.units.size()];
+			b.unitMatch = new int[b.units.size()];
+			java.util.Arrays.fill(a.unitMatch, -1);
+			java.util.Arrays.fill(b.unitMatch, -1);
+			int u = 0;
+			while (u < a.units.size() && u < b.units.size() && a.key.get(u) != null && a.key.get(u).equals(b.key.get(u))
+					&& (u < 2 || afterALabel(a.key.get(u)))) {
+				a.unitMatch[u] = u;
+				b.unitMatch[u] = u;
+				u++;
+			}
+			List<int[]> rest = new ArrayList<int[]>();
+			if (u < a.units.size() || u < b.units.size()) {
+				rest.add(new int[] { u < a.units.size() ? a.units.get(u)[0] : a.value.size(), a.value.size(),
+						u < b.units.size() ? b.units.get(u)[0] : b.value.size(), b.value.size() });
+			}
+			entries(a, b);
+			entries(b, a);
+			return rest;
+		}
 		// the common start and end, taken without the table: equal words with equal delimiters between them (a word
 		// equal to the next but with other delimiters before it may not be the one to match: beside)
 		while (start < n && start < m && same(a, wa.get(start), b, wb.get(start)) && sameBetween(a, wa.get(start), b, wb.get(start), -1)) start++;
@@ -325,6 +350,17 @@ final class RunBoundaries {
 		entries(a, b);
 		entries(b, a);
 		return stretches;
+	}
+
+	/** Whether a unit is white space: a space of any kind, or a tab (the element's entry, or the character) */
+	private static boolean afterALabel(String key) {
+		for (int i = 0; i < key.length(); ) {
+			int cp = key.codePointAt(i);
+			if (i == 0 && cp == '\t') return true; // (a w:tab's entry: the character, then its attributes)
+			if (!Character.isWhitespace(cp) && !Character.isSpaceChar(cp)) return false;
+			i += Character.charCount(cp);
+		}
+		return key.length() > 0;
 	}
 
 	/** {@link #keptStretches}: every kept word stays kept */
@@ -596,6 +632,8 @@ final class RunBoundaries {
 		 * where the text was not aligned.
 		 */
 		int[] newerMatch, olderMatch;
+		/** whether only the typed label the two start with is kept ({@link #aligned(Sequence, Sequence, boolean)}) */
+		boolean label;
 	}
 
 	/** Each side's runs and, for each, the run of the other side its text is aligned with */
@@ -611,12 +649,22 @@ final class RunBoundaries {
 	 * they share, and at the ends of a changed stretch of several runs; which run is which; which word is which.
 	 */
 	static Aligned aligned(Sequence newer, Sequence older) {
+		return aligned(newer, older, false);
+	}
+
+	/**
+	 * @param label whether the two are paragraphs paired by the typed label they start with (CR-096 5d, R20), the
+	 *        rest of the two not alike: only the label is kept, with the white space after it which the two share,
+	 *        and all the rest is one changed stretch, whatever words the two have in common there
+	 */
+	static Aligned aligned(Sequence newer, Sequence older, boolean label) {
 		Aligned out = new Aligned();
+		out.label = label;
 		out.newer = newer;
 		out.older = older;
 		Side a = new Side(newer.tokens()), b = new Side(older.tokens());
 		if (a.runs.isEmpty() || b.runs.isEmpty()) return out;
-		List<int[]> stretches = align(a, b);
+		List<int[]> stretches = align(a, b, label);
 		if (stretches == null) return out;
 		Map<Integer, int[]> cutsB = cuts(a, b), cutsA = cuts(b, a);
 		for (int[] stretch : stretches) {
@@ -631,7 +679,7 @@ final class RunBoundaries {
 			if (!cutsB.isEmpty()) out.older = split(older, b, cutsB);
 			a = new Side(out.newer.tokens());
 			b = new Side(out.older.tokens());
-			stretches = align(a, b);
+			stretches = align(a, b, label);
 			if (stretches == null) return out; // (never: the text is as it was)
 		}
 		out.newerMatch = tokens(a, b);

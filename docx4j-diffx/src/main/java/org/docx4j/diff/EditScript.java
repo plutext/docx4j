@@ -493,7 +493,7 @@ final class EditScript {
 		});
 		List<Operator> written = new ArrayList<Operator>();
 		List<XMLToken> writtenTokens = new ArrayList<XMLToken>();
-		write(a, b, aligned, written, writtenTokens);
+		write(a, b, aligned, text.label, written, writtenTokens);
 		runsInOrder(written, writtenTokens, operators, tokens);
 	}
 
@@ -583,7 +583,7 @@ final class EditScript {
 		}
 	};
 
-	private static void write(View a, View b, List<Operator> aligned, final List<Operator> operators, final List<XMLToken> tokens) {
+	private static void write(View a, View b, List<Operator> aligned, boolean label, final List<Operator> operators, final List<XMLToken> tokens) {
 		DiffHandler<XMLToken> out = new DiffHandler<XMLToken>() {
 			@Override
 			public void handle(Operator operator, XMLToken token) {
@@ -599,7 +599,7 @@ final class EditScript {
 			int n = operator != Operator.DEL ? ia++ : -1, o = operator != Operator.INS ? ib++ : -1;
 			String word = n >= 0 ? a.word.get(n) : b.word.get(o);
 			if (word == null) {
-				region(deleted, inserted, out);
+				region(deleted, inserted, label, out);
 				XMLToken token = o >= 0 ? b.atoms.get(o) : a.atoms.get(n); // a match: the older's, as diffx gives it
 				if (token.getType() == XMLTokenType.START_ELEMENT) {
 					open.push(operator);
@@ -629,7 +629,7 @@ final class EditScript {
 						inserted.addAll(nf);
 					}
 				} else {
-					region(deleted, inserted, out);
+					region(deleted, inserted, label, out);
 					out.handle(Operator.MATCH, nf.get(0));
 					List<XMLToken> od = of.subList(1, of.size()), nd = nf.subList(1, nf.size());
 					if (od.equals(nd)) {
@@ -641,20 +641,27 @@ final class EditScript {
 				}
 			}
 		}
-		region(deleted, inserted, out);
+		region(deleted, inserted, label, out);
 	}
 
 	/** Writes the open region, if any, and closes it: its common start, what is replaced, its common end */
-	private static void region(List<XMLToken> deleted, List<XMLToken> inserted, DiffHandler<XMLToken> out) {
+	private static void region(List<XMLToken> deleted, List<XMLToken> inserted, boolean label, DiffHandler<XMLToken> out) {
 		if (deleted.isEmpty() && inserted.isEmpty()) return;
 		boolean space = true;
 		for (XMLToken token : deleted) space &= WordTokens.isSpace(token);
 		for (XMLToken token : inserted) space &= WordTokens.isSpace(token);
 		int d = deleted.size(), i = inserted.size(), start = 0, end = 0;
-		if (!space) {
-			while (start < d && start < i && deleted.get(start).equals(inserted.get(start))) start++;
+		if (label) {
+			// Two paragraphs of which only the typed label is kept (CR-096 5d, R20): after the label, its full stop
+			// and the white space the two share; nothing else the two have in common, at the start or the end
+			while (start < d && start < i && deleted.get(start).equals(inserted.get(start))
+					&& (WordTokens.isSpace(deleted.get(start)) || ".".equals(deleted.get(start).getValue()))) start++;
+		} else {
+			if (!space) {
+				while (start < d && start < i && deleted.get(start).equals(inserted.get(start))) start++;
+			}
+			while (end < d - start && end < i - start && deleted.get(d - 1 - end).equals(inserted.get(i - 1 - end))) end++;
 		}
-		while (end < d - start && end < i - start && deleted.get(d - 1 - end).equals(inserted.get(i - 1 - end))) end++;
 		for (XMLToken token : inserted.subList(0, start)) out.handle(Operator.MATCH, token);
 		replaced(deleted.subList(start, d - end), inserted.subList(start, i - end), out);
 		for (XMLToken token : inserted.subList(i - end, i)) out.handle(Operator.MATCH, token);

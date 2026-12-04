@@ -141,13 +141,22 @@ public class Docx4jDriver {
 	 * words can't be written, the one aligned by all of each atom's text is tried, and given if it can.
 	 */
 	private static String script(Sequence newer, Sequence older, List<Operator> operators, List<XMLToken> tokens) {
+		return script(newer, older, operators, tokens, false);
+	}
+
+	/**
+	 * @param label whether the two are paragraphs paired by their typed label, of which only the label is kept
+	 *        ({@link RunBoundaries#aligned(Sequence, Sequence, boolean)}); where that script can't be written, no
+	 *        other is tried: another would keep what the two have in common after the label
+	 */
+	private static String script(Sequence newer, Sequence older, List<Operator> operators, List<XMLToken> tokens, boolean label) {
 		if (noScript) return "not made: a test asked for none";
 		final Sequence givenNewer = newer, givenOlder = older;
 		// the two sides' text aligned by its words: the same run boundaries on both sides, which run is which, which word
-		RunBoundaries.Aligned aligned = RunBoundaries.aligned(newer, older);
+		RunBoundaries.Aligned aligned = RunBoundaries.aligned(newer, older, label);
 		EditScript.of(aligned, true, operators, tokens);
 		String problem = problemWith(operators, tokens);
-		if (problem == null) return null;
+		if (problem == null || label) return problem;
 		List<Operator> operators2 = new ArrayList<Operator>();
 		List<XMLToken> tokens2 = new ArrayList<XMLToken>();
 		EditScript.of(aligned, false, operators2, tokens2);
@@ -364,6 +373,7 @@ public class Docx4jDriver {
 		int range = -1; // the changed range it is of; -1 for an item outside them
 		boolean apart; // SAME: an empty paragraph in both documents, found in a changed range, which it is no part of
 		boolean cuts; // whether its container pairs a paragraph cut to its first part (plan): for a control's content
+		boolean label; // PARAGRAPHS: only the typed label the two start with is kept (labelPair)
 
 		Op(Step step, Sequence n, Sequence o) {
 			this.step = step;
@@ -572,6 +582,62 @@ public class Docx4jDriver {
 		planStretch(newer.subList(i0, newer.size()), older.subList(j0, older.size()), blocks, cuts, ops);
 	}
 
+	/**
+	 * The pairs which need an unchanged paragraph directly before them, checked against the pairing as it came out
+	 * (CR-096 5d; section 3.12), and those of which only the label is kept.
+	 * <p>
+	 * Two body paragraphs are a pair by the measure ({@link Bag#anchored}, 2/15 of the longer), or where one is the
+	 * other's last whole sentences, whatever stands before them.  Where one is the other's first whole sentences
+	 * (R15), or the two start with the same typed label (R20, {@link #label}), they are a pair only directly after an
+	 * unchanged paragraph: one in both documents with no change, an empty one too.  A paragraph edited by one word
+	 * is not one, nor a rewritten, an inserted or a deleted one, nor none (the body's first paragraph): there Word
+	 * writes the two whole.  {@link Bag#anchored} offers such a pair only where the paragraphs before the two are the
+	 * same; here the pairing is known, and a pair whose paragraph before is not paired with the other's is taken
+	 * out (the two are then written whole).
+	 * <p>
+	 * A pair starting with the same typed label, directly after an unchanged paragraph, keeps its label; the rest of
+	 * the two is compared alone.  Where the rests are no pair of their own (by the measure, or by whole sentences),
+	 * the pair is one of which only the label is kept ({@link Op#label}): the older's rest deleted and the newer's
+	 * inserted, inside the one paragraph.
+	 * <p>
+	 * Unmeasured: an unchanged table, or anything else which is no paragraph, directly before (the plan's step for
+	 * it is the same as a paragraph's, so it counts); a paragraph before which differs in its formatting only (it is
+	 * not unchanged here); rests of which one is the other's first or last whole sentences (a pair of their own
+	 * here, as two paragraphs are); two which are a pair by the measure as well as by their label, their rests no
+	 * pair (only the label is kept here, as for a pair by the label alone).
+	 */
+	private static void byWhatIsBefore(List<Sequence> newer, List<Sequence> older, List<int[]> paired, boolean after, java.util.Set<int[]> labelled) {
+		java.util.Map<String, Integer> dictionary = new java.util.HashMap<String, Integer>();
+		for (int k = 0; k < paired.size(); k++) {
+			int[] pair = paired.get(k);
+			Sequence n = newer.get(pair[0]), o = older.get(pair[1]);
+			if (!isW(n, "p") || !isW(o, "p") || n.equals(o)) continue;
+			boolean unchangedBefore;
+			if (pair[0] == 0 && pair[1] == 0) {
+				unchangedBefore = after;
+			} else {
+				int[] before = k == 0 ? null : paired.get(k - 1);
+				unchangedBefore = before != null && before[0] == pair[0] - 1 && before[1] == pair[1] - 1
+						&& newer.get(before[0]).equals(older.get(before[1]));
+			}
+			// (only two with the same label, or one whose text starts with the other's, are weighed again: a long
+			// stretch of edited paragraphs is not)
+			String ln = label(n), tn = ln != null ? null : plain(n), to = ln != null ? null : plain(o);
+			if (ln != null ? !ln.equals(label(o)) : !(tn.startsWith(to) || to.startsWith(tn))) continue;
+			Bag a = new Bag("p", n, dictionary), b = new Bag("p", o, dictionary);
+			boolean byMeasure = a.anchored(b) >= 0;
+			a.side = 1;
+			b.side = -1;
+			boolean sameLabel = unchangedBefore && a.label() != null && a.label().equals(b.label());
+			if (sameLabel && !a.restAlike(b)) labelled.add(pair);
+			if (byMeasure || a.sentences(b, true) != 0) continue; // (the last sentences: whatever stands before)
+			if (!unchangedBefore) {
+				labelled.remove(pair);
+				paired.remove(k--);
+			}
+		}
+	}
+
 	/** The block-level items a stretch pairs by their words: paragraphs, and content controls */
 	private static final java.util.Set<String> PARAGRAPH_OR_CONTROL = new java.util.HashSet<String>(java.util.Arrays.asList("p", "sdt"));
 
@@ -625,7 +691,12 @@ public class Docx4jDriver {
 			older = older.subList(0, older.size() - 1);
 		}
 		int i0 = 0, j0 = 0;
-		List<int[]> paired = pairs(newer, older, PARAGRAPH_OR_CONTROL, true, cuts);
+		// whether what stands directly before the stretch is unchanged: an item in both documents, written as it is
+		// (the plan's last step; none at a container's start)
+		boolean after = cuts && !ops.isEmpty() && ops.get(ops.size() - 1).step == Step.SAME;
+		List<int[]> paired = pairs(newer, older, PARAGRAPH_OR_CONTROL, true, cuts, after);
+		java.util.Set<int[]> labelled = new java.util.HashSet<int[]>(); // (arrays: by identity)
+		if (cuts) byWhatIsBefore(newer, older, paired, after, labelled);
 		java.util.Map<String, Integer> dictionary = new java.util.HashMap<String, Integer>();
 		for (int k = 0; k < paired.size(); k++) {
 			int[] pair = paired.get(k);
@@ -634,8 +705,9 @@ public class Docx4jDriver {
 			Division split = null, merge = null;
 			boolean paragraphs = isW(n, "p") && isW(o, "p");
 			// (Not for a pair which is one only by whole sentences, Bag.sentences: Word keeps the sentences, deletes the
-			// rest, and inserts the paragraphs after them whole (as moves), where they are the rest's sentences.)
-			if (paragraphs && !n.equals(o) && alike(n, o)) {
+			// rest, and inserts the paragraphs after them whole (as moves), where they are the rest's sentences.  Nor
+			// for one of which only the typed label is kept.)
+			if (paragraphs && !n.equals(o) && !labelled.contains(pair) && alike(n, o)) {
 				// the paragraphs with no pair beside this pair, up to the next pair, and the next pair's: are any
 				// further parts of it?  (A pair whose paragraph is taken as a part is removed from the list.)
 				split = division(newer, older, i0, k, paired, true, dictionary);
@@ -680,7 +752,9 @@ public class Docx4jDriver {
 				same.apart = true;
 				ops.add(same);
 			} else {
-				ops.add(new Op(isW(n, "p") ? Step.PARAGRAPHS : Step.ALONE, n, o));
+				Op op = new Op(isW(n, "p") ? Step.PARAGRAPHS : Step.ALONE, n, o);
+				op.label = labelled.contains(pair);
+				ops.add(op);
 			}
 			i0 = n1 + 1;
 			j0 = o1 + 1;
@@ -1564,6 +1638,64 @@ public class Docx4jDriver {
 		return false;
 	}
 
+	/** A paragraph's text: that of its text tokens, in order, without the white space at its two ends ({@link Bag#plain}) */
+	private static String plain(Sequence paragraph) {
+		StringBuilder b = new StringBuilder();
+		for (XMLToken token : paragraph.tokens()) {
+			if (token.getType() == XMLTokenType.TEXT) b.append(token.getValue());
+		}
+		return b.toString().trim();
+	}
+
+	/** The most digits of a typed label's number ({@link #label}) */
+	static final int LABEL_DIGITS = 3;
+
+	/**
+	 * The typed label a paragraph starts with, or null (CR-096 5d, R20; sections 3.10a and 3.12): a number of up to
+	 * {@link #LABEL_DIGITS} digits, or one letter, then a full stop, then white space or the paragraph's end ("2.",
+	 * "b.").  Typed: text of the paragraph's own, not a list's number.  Two body paragraphs starting with the same
+	 * one are a pair directly after an unchanged paragraph, whatever else they hold ({@link #byWhatIsBefore}); the
+	 * label's value doesn't matter, nor whether it follows the one before.
+	 * <p>
+	 * No label: a bracketed one ("(b) "), or a word, which Word was seen to write whole.  Unmeasured, and no label
+	 * here: a section number ("9.9."), a number of more digits, a number or letter before another mark (")", ":").
+	 * A tab after the full stop (the character, or a w:tab) is taken as white space, which is unmeasured too: the
+	 * measured labels had spaces.
+	 */
+	static String label(Sequence paragraph) {
+		if (!isW(paragraph, "p")) return null;
+		List<XMLToken> tokens = paragraph.tokens();
+		StringBuilder s = new StringBuilder();
+		boolean inText = false, ended = true;
+		for (int i = 1; i < tokens.size() - 1 && s.length() < LABEL_DIGITS + 2; i++) {
+			XMLToken token = tokens.get(i);
+			XMLTokenType type = token.getType();
+			if (type == XMLTokenType.TEXT) {
+				if (inText) s.append(token.getValue());
+			} else if (type == XMLTokenType.END_ELEMENT) {
+				inText = false;
+			} else if (type == XMLTokenType.START_ELEMENT) {
+				String name = W_NS.equals(token.getNamespaceURI()) ? localName(token) : "";
+				if ("pPr".equals(name) || "rPr".equals(name)) i = endOf(tokens, i);
+				else if ("t".equals(name)) inText = true;
+				else if ("tab".equals(name)) s.append('\t');
+				else if (!IN_A_BLANK.contains(name)) { ended = false; break; } // (a run, or a range marker: gone on from)
+			}
+		}
+		int n = s.length(), i = 0;
+		if (n == 0) return null;
+		if (Character.isDigit(s.charAt(0))) {
+			while (i < n && i < LABEL_DIGITS && Character.isDigit(s.charAt(i))) i++;
+		} else if (Character.isLetter(s.charAt(0))) {
+			i = 1;
+		}
+		if (i == 0 || i >= n || s.charAt(i) != '.') return null;
+		i++;
+		if (i == n) return ended && n < LABEL_DIGITS + 2 ? s.toString() : null;
+		char c = s.charAt(i);
+		return Character.isWhitespace(c) || Character.isSpaceChar(c) ? s.substring(0, i) : null;
+	}
+
 	/** Whether two paragraphs are alike enough to be a pair ({@link Bag#anchored}) */
 	private static boolean alike(Sequence newer, Sequence older) {
 		java.util.Map<String, Integer> dictionary = new java.util.HashMap<String, Integer>();
@@ -1715,7 +1847,7 @@ public class Docx4jDriver {
 			break;
 		case PARAGRAPHS:
 			if (alternatives(op.n) || alternatives(op.o)) writeAlternatives(op.n, op.o, formatter);
-			else diffParagraph(op.n, op.o, op.mark, op.parts, formatter);
+			else diffParagraph(op.n, op.o, op.mark, op.parts, op.label, formatter);
 			break;
 		case ALONE:
 			if (isW(op.n, "sdt")) diffControl(op.n, op.o, formatter, op.cuts);
@@ -1783,9 +1915,14 @@ public class Docx4jDriver {
 	 * their end tags.  Otherwise writes nothing, logs why, and returns false: the caller writes them another way.
 	 */
 	private static boolean tryDiff(final Sequence newer, final Sequence older, LegacyDiffOutput formatter, boolean rooted) {
+		return tryDiff(newer, older, formatter, rooted, false);
+	}
+
+	/** @param label whether only the typed label the two paragraphs (or their content) start with is kept ({@link #script}) */
+	private static boolean tryDiff(final Sequence newer, final Sequence older, LegacyDiffOutput formatter, boolean rooted, boolean label) {
 		final List<Operator> operators = new ArrayList<Operator>();
 		final List<XMLToken> tokens = new ArrayList<XMLToken>();
-		String problem = script(newer, older, operators, tokens);
+		String problem = script(newer, older, operators, tokens, label);
 		if (problem == null && rooted && (operators.isEmpty() || operators.get(0) != Operator.MATCH
 				|| operators.get(operators.size() - 1) != Operator.MATCH)) {
 			problem = "two elements where there is one: the pair's start or end tags are not matched";
@@ -1823,6 +1960,15 @@ public class Docx4jDriver {
 	 * the spaces they share: the older's content is deleted, then the newer's inserted, as Word writes them.
 	 */
 	static void diffParagraph(Sequence newer, Sequence older, int mark, boolean parts, LegacyDiffOutput formatter) {
+		diffParagraph(newer, older, mark, parts, false, formatter);
+	}
+
+	/**
+	 * @param label whether the two are a pair of which only the typed label they start with is kept (CR-096 5d, R20;
+	 *        {@link #byWhatIsBefore}): the label, the white space after it as each side has it, then the older's rest
+	 *        deleted and the newer's inserted
+	 */
+	static void diffParagraph(Sequence newer, Sequence older, int mark, boolean parts, boolean label, LegacyDiffOutput formatter) {
 		formatter.addNamespaces(newer.getNamespaces());
 		formatter.addNamespaces(older.getNamespaces());
 		boolean small = size(newer) + size(older) < LARGEST_DIFFED;
@@ -1831,7 +1977,7 @@ public class Docx4jDriver {
 				formatTokens(newer.tokens(), formatter);
 				return;
 			}
-			if (!parts && small && tryDiff(newer, older, formatter, true)) return;
+			if (!parts && small && tryDiff(newer, older, formatter, true, label)) return;
 			if (!parts && !small) logWhole(true, "too large", java.util.Collections.singletonList(newer), java.util.Collections.singletonList(older));
 		}
 		int na = attributesEnd(newer), oa = attributesEnd(older);
@@ -1865,7 +2011,7 @@ public class Docx4jDriver {
 		if (nr.equals(or)) {
 			formatTokens(nr.tokens(), formatter);
 		} else if (parts || nr.size() == 0 || or.size() == 0 || size(nr) + size(or) >= LARGEST_DIFFED
-				|| !tryDiff(nr, or, formatter, false)) {
+				|| !tryDiff(nr, or, formatter, false, label)) {
 			// the older's content deleted, then the newer's inserted, as Word orders them
 			EditScript.replaced(or.tokens(), nr.tokens(), formatter);
 		}
@@ -2476,16 +2622,34 @@ public class Docx4jDriver {
 
 	/** @param cuts whether a paragraph is paired with one which is its first or last whole sentences ({@link Bag#sentences}) */
 	static List<int[]> pairs(List<Sequence> newer, List<Sequence> older, java.util.Set<String> kinds, boolean anchorsOnly, boolean cuts) {
+		return pairs(newer, older, kinds, anchorsOnly, cuts, false);
+	}
+
+	/**
+	 * @param after whether what stands directly before the two lists is unchanged: where it is, their first items can
+	 *        be a pair which needs an unchanged paragraph before it ({@link Bag#before})
+	 */
+	static List<int[]> pairs(List<Sequence> newer, List<Sequence> older, java.util.Set<String> kinds, boolean anchorsOnly, boolean cuts, boolean after) {
 		java.util.Map<String, Integer> words = new java.util.HashMap<String, Integer>();
 		List<Integer> ni = new ArrayList<Integer>(), oi = new ArrayList<Integer>();
 		List<Bag> nb = new ArrayList<Bag>(), ob = new ArrayList<Bag>();
 		for (int i = 0; i < newer.size(); i++) {
 			String kind = kindOf(newer.get(i), kinds);
-			if (kind != null) { ni.add(i); nb.add(new Bag(kind, newer.get(i), words)); nb.get(nb.size() - 1).side = cuts ? 1 : 0; }
+			if (kind == null) continue;
+			Bag bag = new Bag(kind, newer.get(i), words);
+			bag.side = cuts ? 1 : 0;
+			bag.before = i > 0 ? newer.get(i - 1) : after ? Bag.UNCHANGED : null;
+			ni.add(i);
+			nb.add(bag);
 		}
 		for (int j = 0; j < older.size(); j++) {
 			String kind = kindOf(older.get(j), kinds);
-			if (kind != null) { oi.add(j); ob.add(new Bag(kind, older.get(j), words)); ob.get(ob.size() - 1).side = cuts ? -1 : 0; }
+			if (kind == null) continue;
+			Bag bag = new Bag(kind, older.get(j), words);
+			bag.side = cuts ? -1 : 0;
+			bag.before = j > 0 ? older.get(j - 1) : after ? Bag.UNCHANGED : null;
+			oi.add(j);
+			ob.add(bag);
 		}
 		List<int[]> out = new ArrayList<int[]>();
 		if (ni.isEmpty() || oi.isEmpty()) return out;
@@ -2636,6 +2800,14 @@ public class Docx4jDriver {
 		private final int hash;
 		/** which document's it is, where a cut paragraph is paired (not in a cell): 1 the newer's, -1 the older's; else 0 */
 		int side = 0;
+		/** what stands before the first item of a stretch which follows an unchanged item */
+		static final Object UNCHANGED = new Object();
+		/**
+		 * the item directly before it among its siblings, or {@link #UNCHANGED} (a stretch's first item, where what
+		 * stands before the stretch is unchanged); null for none, or where no pair depends on it
+		 */
+		Object before;
+		private String label; // the typed label it starts with ("" for none), made when first wanted
 		private int wordTokens; // its tokens which are words (letters and digits)
 		private boolean otherScript; // whether any of them is not Han or kana
 		private String plain; // a paragraph's text, made when first wanted
@@ -2784,8 +2956,11 @@ public class Docx4jDriver {
 		 */
 		double anchored(Bag other) {
 			if (!text || !other.text) return alike(other) ? similarity(other) : -1;
-			if (side != 0 && other.side == -side) {
-				int part = sentences(other);
+			boolean sided = side != 0 && other.side == -side;
+			if (sided) {
+				// (the first sentences only directly after an unchanged paragraph: CR-096 5d)
+				int part = sentences(other, false);
+				if (part == 1 && !afterTheSame(other)) part = sentences(other, true);
 				if (part != 0) {
 					// (At least SENTENCE_PAIR, so that it is taken before a pair just over the measure's threshold; and
 					// the first sentences a little before the last, where a paragraph could be either.)
@@ -2798,19 +2973,57 @@ public class Docx4jDriver {
 			if (!mine) return atLeast(structure(), other.structure()) ? dice(structure(), other.structure()) * EMPTY_PAIR : -1;
 			long longer = Math.max(characters, other.characters);
 			int denominator = wordTokens > 0 && other.wordTokens > 0 && !otherScript && !other.otherScript ? HAN_KANA_DENOMINATOR : 15;
-			if (denominator * bagInCommon(other) < 2 * longer) return -1;
-			long common = inOrder(other);
-			return denominator * common >= 2 * longer ? (double) common / longer : -1;
+			long common = denominator * bagInCommon(other) < 2 * longer ? 0 : inOrder(other);
+			if (denominator * common >= 2 * longer) return (double) common / longer;
+			// The same typed label, directly after an unchanged paragraph (CR-096 5d, R20): a pair, whatever follows
+			// the label.  It weighs what a pair by whole sentences weighs at least.
+			if (sided && label() != null && label().equals(other.label()) && afterTheSame(other)) return SENTENCE_PAIR;
+			return -1;
+		}
+
+		/**
+		 * Whether what stands directly before each of the two is the same: the two are the first of a stretch which
+		 * follows an unchanged item, or the items before them are equal.  (Whether those are a pair is known only
+		 * once the pairing is made: {@link Docx4jDriver#byWhatIsBefore}.)
+		 */
+		private boolean afterTheSame(Bag other) {
+			if (before == null || other.before == null) return false;
+			if (before == UNCHANGED || other.before == UNCHANGED) return before == other.before;
+			return before.equals(other.before);
+		}
+
+		/** The typed label this paragraph starts with ({@link Docx4jDriver#label}), or null */
+		String label() {
+			if (label == null) {
+				String found = "p".equals(kind) ? Docx4jDriver.label(item) : null;
+				label = found == null ? "" : found;
+			}
+			return label.length() == 0 ? null : label;
+		}
+
+		/**
+		 * Whether the rests of two paragraphs starting with the same typed label are a pair of their own: by the
+		 * measure, 2/15 of the longer rest in common, in order; or one the other's first or last whole sentences.
+		 * (The label is the bag's first two tokens: its number or letter, and its full stop.)
+		 */
+		boolean restAlike(Bag other) {
+			int n = sequence.length, m = other.sequence.length;
+			if (n < 2 || m < 2) return true; // (never: both start with the label)
+			long mine = characters - lengths[0] - lengths[1], theirs = other.characters - other.lengths[0] - other.lengths[1];
+			if (mine == 0 && theirs == 0) return true;
+			if (mine == 0 || theirs == 0) return false;
+			long common = inOrder(2, n, other, 2, m, false)[n - 2];
+			if (15 * common >= 2 * Math.max(mine, theirs)) return true;
+			if (!plain().startsWith(label()) || !other.plain().startsWith(label())) return false;
+			String rest = plain().substring(label().length()).trim(), otherRest = other.plain().substring(label().length()).trim();
+			boolean less = rest.length() <= otherRest.length();
+			return part(less ? rest : otherRest, less ? otherRest : rest, (less ? wordTokens : other.wordTokens) - 1, false) != 0;
 		}
 
 		/** A paragraph's text: that of its text tokens, in order, without the white space at its two ends */
 		private String plain() {
 			if (plain == null) {
-				StringBuilder b = new StringBuilder();
-				for (XMLToken token : item.tokens()) {
-					if (token.getType() == XMLTokenType.TEXT) b.append(token.getValue());
-				}
-				plain = b.toString().trim();
+				plain = Docx4jDriver.plain(item);
 			}
 			return plain;
 		}
@@ -2830,17 +3043,33 @@ public class Docx4jDriver {
 		 * {@link #SENTENCE_WORDS} words.  Not in a cell (the two bags' sides are then unknown), where Word writes the
 		 * cut whole.
 		 * <p>
-		 * Not covered, and for a later round: a typed list number alone ("2.  ") extended by a sentence.  Word was
-		 * seen to pair the two, the number kept as a label, where a list item stands before the paragraph, and not
-		 * where nothing does.  The two-word minimum keeps such a paragraph out of this rule.
+		 * The first sentences are a pair only directly after an unchanged paragraph (CR-096 5d, section 3.12;
+		 * {@link #afterTheSame}, {@link Docx4jDriver#byWhatIsBefore}); the last, whatever stands before.
+		 * <p>
+		 * A typed list number alone ("2.  ") extended by a sentence is no pair by this rule (the two-word minimum
+		 * keeps it out): it is one by its label ({@link Docx4jDriver#label}).  Unmeasured: a section number alone
+		 * ("9.9."), which is two words and a full stop, so a first sentence here.
 		 */
 		int sentences(Bag other) {
+			return sentences(other, false);
+		}
+
+		/**
+		 * @param lastOnly whether the first sentences are no pair here (CR-096 5d, section 3.12): Word pairs a paragraph
+		 *        with its first whole sentences only directly after an unchanged paragraph, and with its last whatever
+		 *        stands before
+		 */
+		int sentences(Bag other, boolean lastOnly) {
 			if (!"p".equals(kind) || !"p".equals(other.kind)) return 0;
 			Bag less = plain().length() <= other.plain().length() ? this : other;
-			String part = less.plain(), all = (less == this ? other : this).plain();
+			return part(less.plain(), (less == this ? other : this).plain(), less.wordTokens, lastOnly);
+		}
+
+		/** Whether a text of so many words is the first whole sentences of another (1), or its last (2); else 0 */
+		private static int part(String part, String all, int words, boolean lastOnly) {
 			int n = part.length();
-			if (n == 0 || n >= all.length() || less.wordTokens < SENTENCE_WORDS || !endsSentence(part.charAt(n - 1))) return 0;
-			if (all.startsWith(part) && Character.isWhitespace(all.charAt(n))) return 1;
+			if (n == 0 || n >= all.length() || words < SENTENCE_WORDS || !endsSentence(part.charAt(n - 1))) return 0;
+			if (!lastOnly && all.startsWith(part) && Character.isWhitespace(all.charAt(n))) return 1;
 			if (all.endsWith(part)) {
 				int before = all.length() - n - 1;
 				if (!Character.isWhitespace(all.charAt(before))) return 0;

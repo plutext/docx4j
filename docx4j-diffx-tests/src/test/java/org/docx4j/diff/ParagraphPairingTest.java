@@ -790,6 +790,111 @@ public class ParagraphPairingTest {
 	}
 
 	/**
+	 * A paragraph cut to its first whole sentences, or extended from them, is a pair only directly after an unchanged
+	 * paragraph (CR-096 5d, section 3.12): one in both documents with no change, an empty one too.  After a paragraph
+	 * edited by one word, a rewritten, an inserted or a deleted one, or at the body's start, the two are written
+	 * whole.  One cut to its last sentences is a pair whatever stands before it.
+	 */
+	@Test
+	public void aFirstPartNeedsAnUnchangedParagraphBefore() throws Exception {
+		String first = "Torvan lisk orden.", rest = " " + words("rest", 60) + ".";
+		String b = words("fore", 30) + ".", edited = b.replace("foreca", "furica"), other = words("unlike", 25) + ".";
+		String[] a = { "kept " + text(anchor(1)), "kept " + text(anchor(2)) };
+		// an empty paragraph before, the same in both: a pair
+		assertEquals(java.util.Arrays.asList(a[0], "kept ", "kept " + first + "[-" + rest + "-]", a[1]),
+				view(roundTrips(body(anchor(1), "<w:p/>", p(first), anchor(2)), body(anchor(1), "<w:p/>", p(first + rest), anchor(2)))));
+		assertEquals(java.util.Arrays.asList(a[0], "kept ", "kept " + first + "[+" + rest + "+]", a[1]),
+				view(roundTrips(body(anchor(1), "<w:p/>", p(first + rest), anchor(2)), body(anchor(1), "<w:p/>", p(first), anchor(2)))));
+		// the paragraph before: edited by a word, rewritten, inserted, deleted, none.  Each time the cut and the
+		// extension are written whole
+		String[][][] before = { { { p(edited) }, { p(b) } }, { { p(other) }, { p(b) } }, { { p(b) }, {} }, { {}, { p(b) } } };
+		for (int c = 0; c <= before.length; c++) {
+			for (int extended = 0; extended < 2; extended++) {
+				List<String> n = new ArrayList<String>(), o = new ArrayList<String>();
+				if (c < before.length) {
+					n.add(anchor(1));
+					o.add(anchor(1));
+					n.addAll(java.util.Arrays.asList(before[c][0]));
+					o.addAll(java.util.Arrays.asList(before[c][1]));
+				}
+				n.add(p(extended == 1 ? first + rest : first));
+				o.add(p(extended == 1 ? first : first + rest));
+				n.add(anchor(2));
+				o.add(anchor(2));
+				List<String> view = view(roundTrips(body(n.toArray(new String[0])), body(o.toArray(new String[0]))));
+				String label = "case " + c + (extended == 1 ? " extended: " : " cut: ") + view;
+				assertTrue(label, view.contains("DEL [-" + (extended == 1 ? first : first + rest) + "-]"));
+				assertTrue(label, view.contains("INS [+" + (extended == 1 ? first + rest : first) + "+]"));
+			}
+		}
+		// the last sentences, after a paragraph edited by a word, and at the body's start: a pair
+		String lead = words("lead", 60) + ". ", last = "Torvan lisk orden marbun.";
+		assertEquals(java.util.Arrays.asList(a[0], "kept " + b.replace("foreca", "[-foreca-][+furica+]"), "kept [-" + lead + "-]" + last, a[1]),
+				view(roundTrips(body(anchor(1), p(edited), p(last), anchor(2)), body(anchor(1), p(b), p(lead + last), anchor(2)))));
+		assertEquals(java.util.Arrays.asList("kept [-" + lead + "-]" + last, a[1]),
+				view(roundTrips(body(p(last), anchor(2)), body(p(lead + last), anchor(2)))));
+	}
+
+	/**
+	 * Two body paragraphs starting with the same typed label are a pair directly after an unchanged paragraph (CR-096
+	 * 5d, R20; sections 3.10a and 3.12).  The label is a number of up to three digits, or one letter, then a full
+	 * stop, then white space or the paragraph's end.  The label is kept, with the white space after it as each side
+	 * has it, and the rest is compared alone: where the rests are no pair of their own, the older's is deleted and the
+	 * newer's inserted, inside the one paragraph, whatever words the two share.  No label: a bracketed one, a word, a
+	 * section number ("7.7."), a number of four digits.  Nor is it a pair after a changed paragraph, at the body's
+	 * start, or in a cell.
+	 */
+	@Test
+	public void aTypedLabelIsKept() throws Exception {
+		String sentence = "Marbun delko " + words("claim", 40) + ".";
+		String[] a = { "kept " + text(anchor(1)), "kept " + text(anchor(2)) };
+		for (String label : new String[] { "4.  ", "b.  ", "137. " }) {
+			// the label alone, extended: kept, the rest inserted
+			assertEquals(java.util.Arrays.asList(a[0], "kept " + label + "[+" + sentence + "+]", a[1]),
+					view(roundTrips(body(anchor(1), p(label + sentence), anchor(2)), body(anchor(1), p(label), anchor(2)))));
+			// and cut to it
+			assertEquals(java.util.Arrays.asList(a[0], "kept " + label + "[-" + sentence + "-]", a[1]),
+					view(roundTrips(body(anchor(1), p(label), anchor(2)), body(anchor(1), p(label + sentence), anchor(2)))));
+			// the label and two words, extended: the label kept; the two words deleted, and inserted with the rest
+			assertEquals(java.util.Arrays.asList(a[0], "kept " + label + "[-Marbun delko-][+" + sentence + "+]", a[1]),
+					view(roundTrips(body(anchor(1), p(label + sentence), anchor(2)), body(anchor(1), p(label + "Marbun delko"), anchor(2)))));
+			// after an empty paragraph, the same in both
+			assertEquals(java.util.Arrays.asList(a[0], "kept ", "kept " + label + "[+" + sentence + "+]", a[1]),
+					view(roundTrips(body(anchor(1), "<w:p/>", p(label + sentence), anchor(2)), body(anchor(1), "<w:p/>", p(label), anchor(2)))));
+		}
+		// the white space after the label, as each side has it
+		assertEquals(java.util.Arrays.asList(a[0], "kept 4. [+ " + sentence + "+]", a[1]),
+				view(roundTrips(body(anchor(1), p("4.  " + sentence), anchor(2)), body(anchor(1), p("4. "), anchor(2)))));
+		// the label with no white space after it, and its text in a run of its own
+		assertEquals(java.util.Arrays.asList(a[0], "kept 4.[+ " + sentence + "+]", a[1]),
+				view(roundTrips(body(anchor(1), pr(null, r(null, "4.") + r("<w:b/>", " " + sentence)), anchor(2)), body(anchor(1), p("4."), anchor(2)))));
+		// another label on each side: no pair
+		List<String> view = view(roundTrips(body(anchor(1), p("5.  " + sentence), anchor(2)), body(anchor(1), p("4.  "), anchor(2))));
+		assertEquals(view.toString(), java.util.Arrays.asList(a[0], "DEL [-4.  -]", "INS [+5.  " + sentence + "+]", a[1]), view);
+		// no label.  (With a word after it: "7.7." alone is two words and a full stop, a first sentence.)
+		for (String label : new String[] { "(b) ", "Ab ", "Ab. ", "7.7. ", "1234. ", "4) ", "4.x " }) {
+			view = view(roundTrips(body(anchor(1), p(label + sentence), anchor(2)), body(anchor(1), p(label + "Marbun"), anchor(2))));
+			assertEquals(view.toString(), java.util.Arrays.asList(a[0], "DEL [-" + label + "Marbun-]", "INS [+" + label + sentence + "+]", a[1]), view);
+		}
+		// a label, but: after a paragraph edited by a word; at the body's start; in a cell
+		String b = words("fore", 30) + ".";
+		view = view(roundTrips(body(anchor(1), p(b.replace("foreca", "furica")), p("4.  " + sentence), anchor(2)), body(anchor(1), p(b), p("4.  "), anchor(2))));
+		assertTrue(view.toString(), view.contains("DEL [-4.  -]") && view.contains("INS [+4.  " + sentence + "+]"));
+		view = view(roundTrips(body(p("4.  " + sentence), anchor(2)), body(p("4.  "), anchor(2))));
+		assertEquals(view.toString(), java.util.Arrays.asList("DEL [-4.  -]", "INS [+4.  " + sentence + "+]", a[1]), view);
+		view = view(roundTrips(body(anchor(1), tbl(anchor(3) + p("4.  " + sentence)), anchor(2)), body(anchor(1), tbl(anchor(3) + p("4.  ")), anchor(2))));
+		assertTrue(view.toString(), view.contains("kept [-4.  -][+4.  " + sentence + "+]"));
+		// the rests a pair of their own: diffed as any pair is
+		String long1 = "4.  " + sentence, long2 = "4.  " + sentence.replace("claimca", "klimca");
+		assertEquals(java.util.Arrays.asList(a[0], "kept " + long1.replace("claimca", "[-claimca-][+klimca+]"), a[1]),
+				view(roundTrips(body(anchor(1), p(long2), anchor(2)), body(anchor(1), p(long1), anchor(2)))));
+		// the rest's first whole sentences: kept, as a paragraph's are
+		String opening = "Torvan lisk orden.";
+		assertEquals(java.util.Arrays.asList(a[0], "kept 4.  " + opening + "[+ " + sentence + "+]", a[1]),
+				view(roundTrips(body(anchor(1), p("4.  " + opening + " " + sentence), anchor(2)), body(anchor(1), p("4.  " + opening), anchor(2)))));
+	}
+
+	/**
 	 * A label paragraph beside a paragraph which starts with a label of the same form (CR-096 5b).  Older: "(a) "
 	 * alone, then "(b) Text ..".  Newer: "(a) " with a sentence after it, then the "(b)" paragraph edited.  The older
 	 * label paragraph is deleted whole and the newer inserted whole, and the "(b)" paragraphs are a pair, as Word
