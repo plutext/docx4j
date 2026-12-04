@@ -1939,7 +1939,17 @@ were silent. docx4j's redlines are 452434873's (5b). Paragraphs differing from W
        - **Tests:** docx4j-diffx-tests gives 164 pass and 1 skipped. The tail-fix test's case with a word changed
          near the tail now writes the three kept words before it with the change, as R16 has it. The validity
          variants are unchanged, and the timings are as before (2.2 s and 1.7 s).
-     - **Still to run:** 5c's validity set and the benchmark.
+     - **The validity set on b06e8b914** (5 December 2026) passes every check. Text, paragraphs, the round trip and
+       tables are 100 of 100 each, and nothing is nested. A source build gives byte-identical redlines.
+       - Everything else is the same pair by pair as at 235443962: schema, package, content, shape, structure, the
+         properties check (the core's Strict `w:cnfStyle` only), the mark count, and the guard and written-whole lines.
+       - Nine redlines changed (10 body paragraphs), all R16's. A lone kept word between two changes now goes with them
+         as one deletion and one insertion, and the formatting change it carried goes with it. Paragraph marks are
+         unchanged.
+       - In one paragraph a second lone word, past a barrier (a segment of its own), stays.
+       - The synthetic sets and the seven variants are byte-identical to 235443962's. The set's inputs hold no Thai and
+         no ー, and only one has Han or kana: R15, R17, R18 and R19 changed nothing in it.
+     - **Still to run:** the benchmark (dev, then test).
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
