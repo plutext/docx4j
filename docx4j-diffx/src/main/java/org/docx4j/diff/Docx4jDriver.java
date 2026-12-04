@@ -318,6 +318,7 @@ public class Docx4jDriver {
 		String whole; // a STRETCH written whole: why (else diffed)
 		boolean record; // ELEMENTS: a row which records its older properties
 		int mark = MARK_KEPT; // PARAGRAPHS
+		boolean parts; // PARAGRAPHS: not diffed; the older's content deleted, then the newer's inserted
 		int range = -1; // the changed range it is of; -1 for an item outside them
 
 		Op(Step step, Sequence n, Sequence o) {
@@ -380,8 +381,8 @@ public class Docx4jDriver {
 	/**
 	 * Items with no paired table or row between them.
 	 * <p>
-	 * Block-level content (CR-096 phase 4): its paragraphs are paired with the older side's as Word pairs them (section
-	 * 3.2): in order, one with one, two paragraphs sharing at least {@link #ANCHOR_SIMILARITY} of their words, the
+	 * Block-level content (CR-096 phase 4): its paragraphs are paired with the older side's as Word pairs them (sections
+	 * 3.2 and 3.4): in order, one with one, two paragraphs alike enough by Word's measure ({@link Bag#anchored}), the
 	 * pairing with the greatest sum of similarities; each pair is diffed alone ({@link #diffParagraph}).  Unlike rows,
 	 * paragraphs less alike are not paired: one in one document only is deleted or inserted whole, its mark with it,
 	 * the older's first, then the newer's, as Word writes them.  So a paragraph inserted before an edited one is
@@ -454,6 +455,20 @@ public class Docx4jDriver {
 		if (held && !newer.isEmpty() && !older.isEmpty()) {
 			logWhole(false, tables ? "tables only, unpaired" : "an unpaired table or control", newer, older);
 		}
+		// A paragraph emptied: Word keeps its mark and deletes its text (CR-096 section 3.4).  (One filled is deleted,
+		// and the new one inserted, as any two unalike.)
+		int last = older.size() - 1, first = 0;
+		while (last >= 0 && isMarker(older.get(last))) last--;
+		while (first < newer.size() && isMarker(newer.get(first))) first++;
+		if (last >= 0 && first < newer.size() && isW(older.get(last), "p") && isW(newer.get(first), "p")
+				&& isEmpty(newer.get(first)) && !isEmpty(older.get(last))) {
+			whole(newer.subList(0, first), older.subList(0, last), ops);
+			Op emptied = new Op(Step.PARAGRAPHS, newer.get(first), older.get(last));
+			emptied.parts = true;
+			ops.add(emptied);
+			whole(newer.subList(first + 1, newer.size()), older.subList(last + 1, older.size()), ops);
+			return;
+		}
 		whole(newer, older, ops);
 	}
 
@@ -490,8 +505,14 @@ public class Docx4jDriver {
 	 * inserted whole (its tail), the last paragraph written stands for the last paragraph of both documents, its mark
 	 * kept, its properties the newer's and recording the older's:
 	 * <ul>
-	 * <li>paragraphs both deleted and inserted: the last of each are paired, whatever they share, as Word pairs a
-	 * cell's only paragraph with its replacement;</li>
+	 * <li>paragraphs both deleted and inserted, the newer's tail one block (or not starting with a paragraph): the
+	 * last of each are one paragraph, whatever they share, as Word writes a cell's only paragraph and its replacement:
+	 * the older's content deleted, then the newer's inserted (diffed, if they are alike enough to be a pair);</li>
+	 * <li>paragraphs both deleted and inserted, the newer's tail several blocks, its first a paragraph: the older's
+	 * last paragraph's content is deleted at the head of the newer's first paragraph, whose mark is inserted, and the
+	 * newer's last paragraph, its content inserted, keeps the last mark and records the older last's properties.  As
+	 * Word writes them (CR-096 section 3.4): it deletes the older's content up to its last mark, then inserts the
+	 * newer's, and the last mark stays;</li>
 	 * <li>paragraphs only inserted, after a paragraph X in both documents (the same, or paired): X's mark is the
 	 * inserted one (its content as it was, or as diffed), and the last new paragraph, its text inserted, keeps the mark
 	 * X had, as Word marks paragraphs typed at the end of a document;</li>
@@ -561,11 +582,29 @@ public class Docx4jDriver {
 		int range = ops.get(e).range;
 		List<Op> tail = new ArrayList<Op>();
 		if (lastDeleted >= 0 && lastInserted >= 0) {
-			Op pair = new Op(Step.PARAGRAPHS, inserted.get(lastInserted).n, deleted.get(lastDeleted).o);
-			pair.range = range;
+			Sequence olderLast = deleted.get(lastDeleted).o;
+			int first = 0; // the newer's first block
+			while (inserted.get(first).step != Step.INSERTED || aside(inserted.get(first))) first++;
 			tail.addAll(deleted.subList(0, lastDeleted));
-			tail.addAll(inserted.subList(0, lastInserted));
-			tail.add(pair);
+			if (first < lastInserted && isW(inserted.get(first).n, "p")) {
+				// the newer's tail of several blocks, the first a paragraph: the older's last content deleted at its head
+				Op head = new Op(Step.PARAGRAPHS, inserted.get(first).n, olderLast);
+				head.mark = MARK_INSERTED;
+				head.parts = true;
+				head.range = range;
+				Op last = new Op(Step.PARAGRAPHS, inserted.get(lastInserted).n, propertiesOnly(olderLast));
+				last.range = range;
+				tail.addAll(inserted.subList(0, first));
+				tail.add(head);
+				tail.addAll(inserted.subList(first + 1, lastInserted));
+				tail.add(last);
+			} else {
+				Op pair = new Op(Step.PARAGRAPHS, inserted.get(lastInserted).n, olderLast);
+				pair.parts = !alike(pair.n, pair.o);
+				pair.range = range;
+				tail.addAll(inserted.subList(0, lastInserted));
+				tail.add(pair);
+			}
 			tail.addAll(deleted.subList(lastDeleted + 1, deleted.size()));
 			tail.addAll(inserted.subList(lastInserted + 1, inserted.size()));
 		} else {
@@ -597,6 +636,17 @@ public class Docx4jDriver {
 		}
 		for (int k = e; k >= t; k--) ops.remove(k);
 		ops.addAll(t, tail);
+	}
+
+	/** Whether two paragraphs are alike enough to be a pair ({@link Bag#anchored}) */
+	private static boolean alike(Sequence newer, Sequence older) {
+		java.util.Map<String, Integer> dictionary = new java.util.HashMap<String, Integer>();
+		return new Bag("p", newer, dictionary).anchored(new Bag("p", older, dictionary)) >= 0;
+	}
+
+	/** Whether a paragraph holds nothing but its properties */
+	private static boolean isEmpty(Sequence paragraph) {
+		return content(children(paragraph, attributesEnd(paragraph)), paragraph).size() == 0;
 	}
 
 	private static int tokens(List<Sequence> items) {
@@ -647,7 +697,7 @@ public class Docx4jDriver {
 			diffElement(op.n, op.o, formatter, op.record, 0, 0);
 			break;
 		case PARAGRAPHS:
-			diffParagraph(op.n, op.o, op.mark, formatter);
+			diffParagraph(op.n, op.o, op.mark, op.parts, formatter);
 			break;
 		case ALONE:
 			if (isW(op.n, "sdt")) diffControl(op.n, op.o, formatter);
@@ -756,8 +806,12 @@ public class Docx4jDriver {
 	 * unmarked: when the mark goes, the paragraph joins the next and its properties go too, so there is no change of
 	 * properties to record.  Its content is diffed alone.  The start tag carries dfx:mark, from which the redline
 	 * writes the mark's w:ins or w:del.
+	 * <p>
+	 * In parts: two paragraphs which are one only because of where they stand (the two which end a container, an
+	 * emptied paragraph), sharing less than a pair does.  They are not diffed, which would alternate word by word on
+	 * the spaces they share: the older's content is deleted, then the newer's inserted, as Word writes them.
 	 */
-	static void diffParagraph(Sequence newer, Sequence older, int mark, LegacyDiffOutput formatter) {
+	static void diffParagraph(Sequence newer, Sequence older, int mark, boolean parts, LegacyDiffOutput formatter) {
 		formatter.addNamespaces(newer.getNamespaces());
 		formatter.addNamespaces(older.getNamespaces());
 		boolean small = newer.size() + older.size() < LARGEST_DIFFED;
@@ -766,8 +820,8 @@ public class Docx4jDriver {
 				formatTokens(newer.tokens(), formatter);
 				return;
 			}
-			if (small && tryDiff(newer, older, formatter, true)) return;
-			if (!small) logWhole(true, "too large", java.util.Collections.singletonList(newer), java.util.Collections.singletonList(older));
+			if (!parts && small && tryDiff(newer, older, formatter, true)) return;
+			if (!parts && !small) logWhole(true, "too large", java.util.Collections.singletonList(newer), java.util.Collections.singletonList(older));
 		}
 		int na = attributesEnd(newer), oa = attributesEnd(older);
 		List<Sequence> nc = children(newer, na), oc = children(older, oa);
@@ -799,7 +853,7 @@ public class Docx4jDriver {
 		Sequence nr = content(nc, newer), or = content(oc, older);
 		if (nr.equals(or)) {
 			formatTokens(nr.tokens(), formatter);
-		} else if (nr.size() == 0 || or.size() == 0 || nr.size() + or.size() >= LARGEST_DIFFED
+		} else if (parts || nr.size() == 0 || or.size() == 0 || nr.size() + or.size() >= LARGEST_DIFFED
 				|| !tryDiff(nr, or, formatter, false)) {
 			// the older's content deleted, then the newer's inserted, as Word orders them
 			for (XMLToken token : or.tokens()) formatter.handle(Operator.DEL, token);
@@ -1346,8 +1400,9 @@ public class Docx4jDriver {
 
 	/**
 	 * Two tables, rows or cells at least this alike ({@link Bag#similarity}) are paired first, as anchors: Word's
-	 * measured threshold for paragraphs (CR-096 section 3.2).  Between anchors, items are paired as Word pairs rows,
-	 * with no threshold ({@link #pairs}).
+	 * threshold for paragraphs as first measured (CR-096 section 3.2).  Between anchors, items are paired as Word pairs
+	 * rows, with no threshold ({@link #pairs}).  Paragraphs and block controls are measured as Word measures them
+	 * ({@link Bag#anchored}, section 3.4).
 	 */
 	static final double ANCHOR_SIMILARITY = 0.15;
 
@@ -1361,12 +1416,12 @@ public class Docx4jDriver {
 	}
 
 	/**
-	 * Whether these two are alike enough to be an anchor: at least {@link #ANCHOR_SIMILARITY} of their words in common,
-	 * tested in whole numbers ({@link Bag#alike}), so that a pair exactly at Word's threshold (3 words of 20 shared, 6
-	 * of 40) is one whatever a division rounds to.
+	 * Whether these two are alike enough to be an anchor ({@link Bag#anchored}): two paragraphs or block controls by
+	 * Word's measure; tables, rows and cells at least {@link #ANCHOR_SIMILARITY} of their words in common.  Both are
+	 * tested in whole numbers, so that a pair exactly at a threshold is one whatever a division rounds to.
 	 */
 	private static boolean anchor(Bag a, Bag b) {
-		return compatible(a, b) && a.alike(b);
+		return compatible(a, b) && a.anchored(b) >= 0;
 	}
 
 	/**
@@ -1388,8 +1443,8 @@ public class Docx4jDriver {
 	}
 
 	/**
-	 * @param anchorsOnly whether only the anchors are pairs, as Word pairs paragraphs (CR-096 section 3.2): two less
-	 *        alike than {@link #ANCHOR_SIMILARITY} are not paired, however many are left over
+	 * @param anchorsOnly whether only the anchors are pairs, as Word pairs paragraphs (CR-096 sections 3.2 and 3.4):
+	 *        two not alike enough to be an anchor ({@link #anchor}) are not paired, however many are left over
 	 */
 	static List<int[]> pairs(List<Sequence> newer, List<Sequence> older, java.util.Set<String> kinds, boolean anchorsOnly) {
 		java.util.Map<String, Integer> words = new java.util.HashMap<String, Integer>();
@@ -1517,8 +1572,9 @@ public class Docx4jDriver {
 				byte c = 0;
 				if (here[j + 1] > best) { best = here[j + 1]; c = 1; }
 				Bag a = nb.get(i), b = ob.get(j);
-				if (asManyAsCanBe ? compatible(a, b) : anchor(a, b)) {
-					double s = below[j + 1] + each + a.similarity(b);
+				double alike = !compatible(a, b) ? -1 : asManyAsCanBe ? a.similarity(b) : a.anchored(b);
+				if (alike >= 0) {
+					double s = below[j + 1] + each + alike;
 					if (s >= best) { best = s; c = 2; }
 				}
 				here[j] = best;
@@ -1549,25 +1605,29 @@ public class Docx4jDriver {
 		private final Sequence item;
 		private final java.util.Map<String, Integer> dictionary;
 		private final int hash;
-		private final boolean paragraph;
+		/** a paragraph or a block control, measured as Word measures two paragraphs ({@link #anchored}) */
+		private final boolean text;
+		private int[] sequence, lengths; // its text's tokens in order, and each one's characters
+		private long[] weighed; // the tokens sorted, each with its characters
+		private int characters; // all its tokens' characters
 
 		/**
-		 * A paragraph's words: each run of letters and digits in a token.  Word's threshold was measured in words
-		 * (CR-096 section 3.2: its table fits only if the full stop both paragraphs ended with is not counted), and
-		 * Word's words stop at punctuation, where a token here is a word with its punctuation attached: so "quality."
-		 * and "quality" are one word, and punctuation never counts, whatever the tokens are.
+		 * A paragraph's tokens, as Word's measure has them (CR-096 section 3.4): each run of letters and digits, and
+		 * each other character which isn't a space, a token of its own (a comma, a full stop, a bracket).
 		 */
-		private static void addWords(String text, List<String> keys) {
+		private static void addTokens(String text, List<String> keys) {
 			int start = -1;
 			for (int i = 0; i < text.length(); ) {
 				int cp = text.codePointAt(i);
+				int next = i + Character.charCount(cp);
 				if (Character.isLetterOrDigit(cp)) {
 					if (start < 0) start = i;
-				} else if (start >= 0) {
-					keys.add(text.substring(start, i));
+				} else {
+					if (start >= 0) keys.add(text.substring(start, i));
 					start = -1;
+					if (!Character.isWhitespace(cp) && !Character.isSpaceChar(cp)) keys.add(text.substring(i, next));
 				}
-				i += Character.charCount(cp);
+				i = next;
 			}
 			if (start >= 0) keys.add(text.substring(start));
 		}
@@ -1579,11 +1639,11 @@ public class Docx4jDriver {
 			List<String> keys = new ArrayList<String>();
 			int depth = 0, c = 0;
 			boolean inCell = false, w = false;
-			paragraph = "p".equals(kind);
+			text = "p".equals(kind) || "sdt".equals(kind);
 			for (XMLToken token : item.tokens()) {
 				XMLTokenType type = token.getType();
 				if (type == XMLTokenType.TEXT && !token.isWhitespace()) {
-					if (paragraph) addWords(token.getValue(), keys);
+					if (text) addTokens(token.getValue(), keys);
 					else keys.add(token.getValue());
 				} else if (type == XMLTokenType.START_ELEMENT) {
 					boolean tc = W_NS.equals(token.getNamespaceURI()) && "tc".equals(localName(token));
@@ -1600,8 +1660,95 @@ public class Docx4jDriver {
 			}
 			cells = "tr".equals(kind) ? c : 0;
 			wrapped = "tr".equals(kind) && w;
-			words = ids(keys, "t");
+			if (text) {
+				int n = keys.size();
+				sequence = new int[n];
+				lengths = new int[n];
+				weighed = new long[n];
+				for (int k = 0; k < n; k++) {
+					String key = keys.get(k);
+					Integer id = dictionary.get("t" + key);
+					if (id == null) {
+						id = dictionary.size();
+						dictionary.put("t" + key, id);
+					}
+					sequence[k] = id;
+					lengths[k] = key.codePointCount(0, key.length());
+					weighed[k] = ((long) id << 24) | Math.min(lengths[k], 0xFFFFFF);
+					characters += lengths[k];
+				}
+				java.util.Arrays.sort(weighed);
+				words = sequence.clone();
+				java.util.Arrays.sort(words);
+			} else {
+				words = ids(keys, "t");
+			}
 			hash = java.util.Arrays.hashCode(words);
+		}
+
+		/**
+		 * How alike the two are, if they are alike enough to be paired first (an anchor); else -1.
+		 * <p>
+		 * Two paragraphs, or two block controls, as Word pairs paragraphs (CR-096 section 3.4): the tokens they have
+		 * in common, in order (a longest common subsequence, each token weighed by its characters), over the longer
+		 * one's characters; a pair needs 2/15 of them (13.3%: Word didn't pair at 31 characters of 241, and paired at
+		 * 25 of 181), tested in whole numbers.  So a share of the longer, not of both (40 words against 10 pair from 6
+		 * shared); words in another order don't count; a repeated word counts each time; and punctuation counts, a
+		 * full stop one character against a word's six.  The bag of tokens in common is never less than those in
+		 * order, so two below the threshold by the bag are not measured in order.  Two with no text (empty paragraphs)
+		 * are compared by their markup, and weigh less than any pair sharing text, so an empty paragraph never takes
+		 * the place of a pair of edited ones it crosses; one with text and one without are not paired.
+		 * <p>
+		 * Tables, rows and cells: {@link #alike} and {@link #similarity}, as they were (CR-096 section 3.3).
+		 */
+		double anchored(Bag other) {
+			if (!text || !other.text) return alike(other) ? similarity(other) : -1;
+			boolean mine = characters > 0, theirs = other.characters > 0;
+			if (mine != theirs) return -1;
+			if (!mine) return atLeast(structure(), other.structure()) ? dice(structure(), other.structure()) / 10 : -1;
+			long longer = Math.max(characters, other.characters);
+			long bag = 0;
+			for (int i = 0, j = 0; i < weighed.length && j < other.weighed.length; ) {
+				if (weighed[i] == other.weighed[j]) { bag += weighed[i] & 0xFFFFFF; i++; j++; }
+				else if (weighed[i] < other.weighed[j]) i++;
+				else j++;
+			}
+			if (15 * bag < 2 * longer) return -1;
+			long common = inOrder(other);
+			return 15 * common >= 2 * longer ? (double) common / longer : -1;
+		}
+
+		/** The characters of the tokens the two have in common, in order: the heaviest common subsequence */
+		private long inOrder(Bag other) {
+			// only tokens the other has too can be in common; those, where they stand in the same order in both, are it
+			long inBoth = 0;
+			for (int i = 0, j = 0; ; i++, j++) {
+				while (i < sequence.length && java.util.Arrays.binarySearch(other.words, sequence[i]) < 0) i++;
+				while (j < other.sequence.length && java.util.Arrays.binarySearch(words, other.sequence[j]) < 0) j++;
+				boolean end = i == sequence.length, otherEnd = j == other.sequence.length;
+				if (end && otherEnd) return inBoth;
+				if (end || otherEnd || sequence[i] != other.sequence[j]) break;
+				inBoth += lengths[i];
+			}
+			int[] a = new int[sequence.length], aw = new int[sequence.length];
+			int m = 0;
+			for (int k = 0; k < sequence.length; k++) {
+				if (java.util.Arrays.binarySearch(other.words, sequence[k]) >= 0) { a[m] = sequence[k]; aw[m++] = lengths[k]; }
+			}
+			int[] b = new int[other.sequence.length];
+			int n = 0;
+			for (int k = 0; k < other.sequence.length; k++) {
+				if (java.util.Arrays.binarySearch(words, other.sequence[k]) >= 0) b[n++] = other.sequence[k];
+			}
+			long[] above = new long[n + 1], here = new long[n + 1];
+			for (int i = 1; i <= m; i++) {
+				int token = a[i - 1];
+				for (int j = 1; j <= n; j++) {
+					here[j] = token == b[j - 1] ? above[j - 1] + aw[i - 1] : Math.max(above[j], here[j - 1]);
+				}
+				long[] t = above; above = here; here = t;
+			}
+			return above[n];
 		}
 
 		private int[] ids(List<String> keys, String space) {
@@ -1643,10 +1790,7 @@ public class Docx4jDriver {
 			boolean mine = words.length > 0, theirs = other.words.length > 0;
 			if (mine && theirs) return dice(words, other.words);
 			if (mine != theirs) return 0;
-			double alike = dice(structure(), other.structure());
-			// two paragraphs or controls with no words (empty ones) weigh less than any pair sharing words, so an
-			// empty paragraph never takes the place of a pair of edited ones it crosses
-			return "p".equals(kind) || "sdt".equals(kind) ? alike * ANCHOR_SIMILARITY : alike;
+			return dice(structure(), other.structure());
 		}
 
 		/**

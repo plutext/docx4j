@@ -46,7 +46,7 @@ import org.junit.Test;
 
 /**
  * In a changed range, the newer document's paragraphs are paired with the older's before their words are diffed, as
- * Word pairs them (CR-096 phase 4, sections 3.1 and 3.2): two paragraphs sharing at least 15% of their words, in
+ * Word pairs them (CR-096 phase 4, sections 3.1, 3.2 and 3.4): two paragraphs alike enough by Word's measure, in
  * order, one with one; a paragraph with no pair is inserted or deleted whole, its mark with it.  And the paragraph
  * mark which ends a body or a cell is never inserted or deleted.  Each case round-trips exactly: accepting all changes
  * gives the newer document and rejecting them the older, paragraph by paragraph, empty paragraphs counted, each with
@@ -225,18 +225,167 @@ public class ParagraphPairingTest {
 		}
 	}
 
-	/** Punctuation doesn't count as a word in common: 1 word of 10 and three commas shared is still 1 of 10 */
+	/** A made-up word of six letters: the tag, then the number in letters */
+	private static String six(char tag, int i) {
+		char[] c = new char[6];
+		c[0] = tag;
+		for (int k = 5; k >= 1; k--) {
+			c[k] = (char) ('a' + i % 26);
+			i /= 26;
+		}
+		return new String(c);
+	}
+
+	/**
+	 * Two paragraphs of six-letter words, ending with a full stop: the older of n words, the newer of m, sharing those
+	 * at these positions of the older (the newer has them at the same positions, or, reversed, in the opposite order)
+	 */
+	private static String[] measured(int n, int m, int[] shared, boolean reversed, int k) {
+		String[] older = new String[n], newer = new String[m];
+		for (int i = 0; i < n; i++) older[i] = six('k', k * 100 + i);
+		for (int i = 0; i < m; i++) newer[i] = six('q', k * 100 + i);
+		for (int s = 0; s < shared.length; s++) {
+			int at = shared[s] * m / n; // the same place in the newer, by proportion
+			newer[reversed ? shared[shared.length - 1 - s] * m / n : at] = older[shared[s]];
+		}
+		return new String[] { String.join(" ", older) + ".", String.join(" ", newer) + "." };
+	}
+
+	private static int[] spread(int n, int s) {
+		int[] out = new int[s];
+		for (int i = 0; i < s; i++) out[i] = (int) Math.floor((i + 0.5) * n / s);
+		return out;
+	}
+
+	/** Whether Word's measure pairs the two: one paragraph between the anchors, its mark kept; else one deleted, one inserted */
+	private static void assertPaired(String what, boolean paired, String older, String newer) throws Exception {
+		for (int way = 0; way < 2; way++) { // the measure is the same either way round
+			Body o = body(anchor(1), p(way == 0 ? older : newer), anchor(2)), n = body(anchor(1), p(way == 0 ? newer : older), anchor(2));
+			List<String> view = view(roundTrips(n, o));
+			if (paired) {
+				assertEquals(what + ": " + view, 3, view.size());
+				assertTrue(what + ": " + view, view.get(1).startsWith("kept "));
+			} else {
+				assertEquals(what + ": " + view, 4, view.size());
+				assertTrue(what + ": " + view, view.get(1).startsWith("DEL [-") && view.get(2).startsWith("INS [+"));
+			}
+		}
+	}
+
+	/**
+	 * Word's measure (section 3.4): the tokens two paragraphs have in common, in order, weighed by their characters,
+	 * over the longer paragraph's characters; a pair needs 2/15.  Each case is as Word paired it, or didn't.
+	 */
 	@Test
-	public void punctuationIsNotAWord() throws Exception {
-		Body o = body(anchor(1), p("ash1 , ash2 , ash3 , ash4 ash5 ash6 ash7 ash8 ash9 ash10."), anchor(2));
-		Body n = body(anchor(1), p("ash1 , fir2 , fir3 , fir4 fir5 fir6 fir7 fir8 fir9 fir10."), anchor(2));
+	public void wordsMeasure() throws Exception {
+		int k = 0;
+		// equal lengths, between 12.5% and 15% of the words: all pair (25 characters of 181, the least Word paired)
+		for (int[] c : new int[][] { { 30, 4 }, { 36, 5 }, { 44, 6 }, { 50, 7 } }) {
+			String[] t = measured(c[0], c[0], spread(c[0], c[1]), false, k++);
+			assertPaired(c[1] + " of " + c[0], true, t[0], t[1]);
+		}
+		// ... and 5 of 40 doesn't (31 characters of 241, the most Word didn't pair), nor 2 of 20
+		String[] t = measured(40, 40, spread(40, 5), false, k++);
+		assertPaired("5 of 40", false, t[0], t[1]);
+		t = measured(20, 20, spread(20, 2), false, k++);
+		assertPaired("2 of 20", false, t[0], t[1]);
+		// unequal lengths, 40 words against 10: the share is of the longer, so 5 shared (31 of 241) don't pair, 6 do
+		t = measured(40, 10, spread(40, 5), false, k++);
+		assertPaired("5 shared, 40 against 10", false, t[0], t[1]);
+		t = measured(40, 10, spread(40, 6), false, k++);
+		assertPaired("6 shared, 40 against 10", true, t[0], t[1]);
+		// order: four words of 20 shared pair in order, and don't in the opposite order
+		t = measured(20, 20, spread(20, 4), false, k++);
+		assertPaired("4 of 20 in order", true, t[0], t[1]);
+		t = measured(20, 20, spread(20, 4), true, k++);
+		assertPaired("4 of 20 reversed", false, t[0], t[1]);
+		// a repeated word counts each time: one word, three times on each side, of 20
+		String[] older = new String[20], newer = new String[20];
+		for (int i = 0; i < 20; i++) {
+			boolean repeat = i == 3 || i == 10 || i == 16;
+			older[i] = repeat ? "kmoose" : six('k', 9000 + i);
+			newer[i] = repeat ? "kmoose" : six('q', 9000 + i);
+		}
+		assertPaired("a word three times of 20", true, String.join(" ", older) + ".", String.join(" ", newer) + ".");
+		// punctuation counts: one word of 10 shared doesn't pair; one word and three commas does
+		assertPaired("1 of 10", false, "kaaaaa kaaaab kaaaac kaaaad kaaaae kaaaaf kaaaag kaaaah kaaaai kaaaaj.",
+				"kaaaaa qaaaab qaaaac qaaaad qaaaae qaaaaf qaaaag qaaaah qaaaai qaaaaj.");
+		assertPaired("1 of 10 and three commas", true, "kaaaaa, kaaaab, kaaaac, kaaaad kaaaae kaaaaf kaaaag kaaaah kaaaai kaaaaj.",
+				"kaaaaa, qaaaab, qaaaac, qaaaad qaaaae qaaaaf qaaaag qaaaah qaaaai qaaaaj.");
+		// numbers count as words do: one word and three numbers shared, of 10 words and 3 numbers
+		assertPaired("1 of 10 and three numbers", true, "kaaaaa 1250 kaaaab 3750 kaaaac 4125 kaaaad kaaaae kaaaaf kaaaag kaaaah kaaaai kaaaaj.",
+				"kaaaaa 1250 qaaaab 3750 qaaaac 4125 qaaaad qaaaae qaaaaf qaaaag qaaaah qaaaai qaaaaj.");
+	}
+
+	/**
+	 * A paragraph emptied keeps its mark, its text deleted, its older properties recorded, as Word writes it; an empty
+	 * one filled is deleted, and the new one inserted
+	 */
+	@Test
+	public void aParagraphEmptiedAndOneFilled() throws Exception {
+		Body full = body(anchor(1), p("left", "Kaaaaa kaaaab kaaaac kaaaad kaaaae."), anchor(2));
+		Body empty = body(anchor(1), p("right", ""), anchor(2));
+		String emptied = roundTrips(empty, full);
+		assertEquals(java.util.Arrays.asList("kept Anchor 1: this paragraph is the same in both documents, and unlike any other.",
+				"kept [-Kaaaaa kaaaab kaaaac kaaaad kaaaae.-]", "kept Anchor 2: this paragraph is the same in both documents, and unlike any other."), view(emptied));
+		assertEquals(emptied, 1, count(emptied, "<w:pPrChange "));
+		List<String> filled = view(roundTrips(full, empty));
+		assertEquals(filled.toString(), 4, filled.size());
+		assertEquals("DEL ", filled.get(1));
+		assertEquals("INS [+Kaaaaa kaaaab kaaaac kaaaad kaaaae.+]", filled.get(2));
+		// emptied among others: the older's last unpaired paragraph and the newer's first, empty
+		Body o = body(anchor(1), p("left", "Kaaaaa kaaaab kaaaac."), p("center", "Kaaaad kaaaae kaaaaf."), anchor(2));
+		Body n = body(anchor(1), p("right", ""), p("both", "Qaaaaa qaaaab qaaaac!"), anchor(2));
+		assertEquals(java.util.Arrays.asList("DEL [-Kaaaaa kaaaab kaaaac.-]", "kept [-Kaaaad kaaaae kaaaaf.-]", "INS [+Qaaaaa qaaaab qaaaac!+]"),
+				view(roundTrips(n, o)).subList(1, 4));
+	}
+
+	/**
+	 * The last paragraph replaced by one it shares nothing with: one paragraph, the older's text deleted and then the
+	 * newer's inserted, as Word writes it, not the two diffed word by word on the spaces they share
+	 */
+	@Test
+	public void theLastParagraphReplacedIsDeletedThenInserted() throws Exception {
+		Body o = body(anchor(1), p("right", "Kaaaaa kaaaab kaaaac kaaaad kaaaae kaaaaf."));
+		Body n = body(anchor(1), p("center", "Qaaaaa qaaaab qaaaac qaaaad qaaaae qaaaaf!"));
 		List<String> view = view(roundTrips(n, o));
-		assertEquals(view.toString(), 4, view.size());
-		// and a word is a word whatever is attached to it: 2 of 10, one with a comma in the newer
-		o = body(anchor(1), p("ash1 ash2 ash3 ash4 ash5 ash6 ash7 ash8 ash9 ash10."), anchor(2));
-		n = body(anchor(1), p("ash1, fir2 fir3 fir4 fir5 fir6 fir7 fir8 fir9 ash10!"), anchor(2));
-		view = view(roundTrips(n, o));
-		assertEquals(view.toString(), 3, view.size());
+		assertEquals("kept [-Kaaaaa kaaaab kaaaac kaaaad kaaaae kaaaaf.-][+Qaaaaa qaaaab qaaaac qaaaad qaaaae qaaaaf!+]", view.get(1));
+		// in a cell too
+		String redline = roundTrips(body(anchor(1), tbl(p("center", "Qaaaaa qaaaab qaaaac!")), anchor(2)), body(anchor(1), tbl(p("right", "Kaaaaa kaaaab kaaaac.")), anchor(2)));
+		assertTrue(redline, view(redline).contains("kept [-Kaaaaa kaaaab kaaaac.-][+Qaaaaa qaaaab qaaaac!+]"));
+		// two alike enough to be a pair are still diffed
+		view = view(roundTrips(body(anchor(1), p("left", "Qzzzzz qzzzzy!"), p("center", "Kaaaaa kaaaab kaaaac kaaaad qaaaae!")),
+				body(anchor(1), p("left", "Kzzzzz kzzzzy."), p("right", "Kaaaaa kaaaab kaaaac kaaaad kaaaae."))));
+		assertTrue(view.toString(), view.get(view.size() - 1).startsWith("kept Kaaaaa kaaaab kaaaac kaaaad "));
+	}
+
+	/**
+	 * Both tails changed, the newer's of several blocks: the older's last paragraph's text is deleted at the head of
+	 * the newer's first paragraph, whose mark is inserted, and the newer's last keeps the mark with only its own text,
+	 * as Word writes them (older P Q, newer R S: P deleted; Q's text then R's, mark inserted; S)
+	 */
+	@Test
+	public void bothTailsChangedTheNewerOfSeveralBlocks() throws Exception {
+		String P = p("left", "Kaaaaa kaaaab kaaaac."), Q = p("right", "Kaaaad kaaaae kaaaaf.");
+		String R = p("center", "Qaaaaa qaaaab qaaaac!"), S = p("both", "Qaaaad qaaaae qaaaaf!");
+		List<String> expected = java.util.Arrays.asList("DEL [-Kaaaaa kaaaab kaaaac.-]", "INS [-Kaaaad kaaaae kaaaaf.-][+Qaaaaa qaaaab qaaaac!+]",
+				"kept [+Qaaaad qaaaae qaaaaf!+]");
+		String redline = roundTrips(body(anchor(1), R, S), body(anchor(1), P, Q));
+		assertEquals(expected, view(redline).subList(1, 4));
+		// the first of the new keeps its own alignment; the last records the older last's
+		assertTrue(redline, Pattern.compile("(?s)<w:jc [^>]*w:val=\"both\"/>\\s*<w:pPrChange [^>]*>\\s*<w:pPr>\\s*<w:jc [^>]*w:val=\"right\"/>").matcher(redline).find());
+		assertEquals(redline, 1, count(redline, "<w:pPrChange "));
+		// with no paragraph in both documents
+		assertEquals(expected, view(roundTrips(body(R, S), body(P, Q))));
+		// with a table between the new paragraphs, and three new blocks
+		redline = roundTrips(body(anchor(1), R, tbl(p("Qcelll qcellm!")), S), body(anchor(1), P, Q));
+		assertEquals(expected, view(redline.replaceAll("(?s)<w:tbl[ >].*?</w:tbl>", "")).subList(1, 4));
+		// in a cell
+		redline = roundTrips(body(anchor(1), tbl(R + S), anchor(2)), body(anchor(1), tbl(P + Q), anchor(2)));
+		assertEquals(expected, view(redline).subList(1, 4));
+		// the newer's tail one block: the two last are one paragraph, the older's text deleted, then the newer's inserted
+		assertEquals(java.util.Arrays.asList("DEL [-Kaaaaa kaaaab kaaaac.-]", "kept [-Kaaaad kaaaae kaaaaf.-][+Qaaaaa qaaaab qaaaac!+]"),
+				view(roundTrips(body(anchor(1), R), body(anchor(1), P, Q))).subList(1, 3));
 	}
 
 	/** A new paragraph before an edited one (section 2.6): inserted whole, its own mark inserted; the edited one paired */

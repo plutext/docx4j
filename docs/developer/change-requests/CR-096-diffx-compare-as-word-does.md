@@ -3,8 +3,8 @@
 Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phase 0 rounds 1 and 2 DONE (§3.1,
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
-(paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and a revision to Word's
-pairing measure and end forms is to build, then its gates. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+(paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
+pairing measure and end forms (R1 to R4) is built, its gates to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -730,7 +730,7 @@ The rest of the fit:
          keeps its own forms there.
        - Word opened all 22 of docx4j's redlines silently.
        - Word differs from 4a in its pairing measure and in three forms. Those make up the revision below.
-   - **4a, revised after the rounds (to build).** Fable builds it; Opus reviews the design and the diff (D5).
+   - **4a, revised after the rounds (built, its gates to run).** Fable builds it; Opus reviews the design and the diff (D5).
      - **R1. The pairing measure is Word's** (§3.4), in place of Dice over letter and digit runs:
        - a paragraph's tokens are its runs of letters and digits, and each other character that isn't a space (so
          punctuation and symbols are tokens of their own);
@@ -770,6 +770,34 @@ The rest of the fit:
        measure cases: unequal lengths, the bounds, order, punctuation, repeats; the emptied paragraph; the tails of
        R2 and R3). Rounds 1, 2 and 5's pairing pairs through the driver give Word's mark state for every paragraph,
        split and merge (4b) and the alignment tie aside.
+     - **Built (4 December 2026),** by Fable in its worktree; Opus reviewed the diff and reran the tests and probes.
+       - R1: `Bag.anchored`, for paragraphs and block controls. Spaces aren't tokens, a token weighs its code points,
+         and a paragraph with no text but spaces is empty. The bag bound comes first. Where the tokens in common
+         already stand in the same order in both, no dynamic programme is run. Tables, rows and cells keep
+         `alike`/`similarity`. Two empty paragraphs weigh a tenth of their markup's likeness, below any pair sharing
+         text (at least 2/15).
+       - R2: a pair marked to be written in parts. Two last paragraphs alike enough by R1 are still diffed, though
+         they would have been paired already.
+       - R3: in the tail's both-sides branch. Where the newer's tail starts with a paragraph that is its only one (a
+         table after it), the form stays as before: that paragraph and the older's last in parts, then the table.
+       - R4: in a gap's plan, whatever else the gap holds; Word was measured one against one. At a container's end
+         it gives the same as R3 would.
+       - The javadoc of the anchor threshold now names both measures.
+     - **Tests:** ParagraphPairingTest has 26 cases.
+       - The case asserting punctuation never counts is gone.
+       - New: Word's measure (§3.4's cases both ways round, each round-tripping); a paragraph emptied and one filled;
+         the last paragraph replaced (body and cell); both tails changed with the newer's of several blocks (no
+         anchor, a table between, in a cell, a one-block newer tail).
+       - docx4j-diffx-tests: 107 pass, 1 skipped as before; no golden moved.
+       - The 3,000-paragraph case takes 2.3 s where it took 1.3 s. Its paragraphs share boilerplate, so the bag
+         bound passes almost every candidate.
+     - **Word's probe pairs through it** (the 22 of rounds 5 and 6, and rounds 1 and 2's pairing pairs):
+       - every paragraph's mark state is Word's, except split and merge (S1 to S4, 4b) and the emptied paragraph
+         beside the alignment tie (Z1, Z2). R4 can't reach that case until the tie is settled.
+       - 12 are identical to Word's, line for line (the runs included): every body-end pair but the two with an
+         edited word, and t1 to t6 and t9. So R2 and R3 give Word's runs.
+       - Inside paired paragraphs, what remains is grouping and order (phase 5). So are a deleted cell's properties
+         and the control forms, which stay docx4j's by design.
      - **Gates to run** (on the revision):
        - the validity set (the rerun of 9be0a173f is in hand with the scoring session);
        - the benchmark.
