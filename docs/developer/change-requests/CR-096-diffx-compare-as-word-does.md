@@ -610,6 +610,40 @@ replaced:
 - A split and a merge of the body's last paragraph, and in a cell's last paragraph and before a kept one, give Word's
   mark states.
 
+### 3.7 Measured: Word for Mac on the probe pairs (4 December 2026, for reference; D9)
+
+The 50 purpose-built pairs of rounds w1, w2, w5, w7, w8, w9 and w10 (all but the table rounds), the base stripped of
+its media, went through Word for Mac 16.115.3's Compare Documents. The benchmark's references are 16.115.1's. It ran
+unattended, over ssh from this machine, through the benchmark's own AppleScript driver; the set-up is in the
+portfolio's `docs/word_for_mac_automation.md`. All 50 compared. Windows Word stays the target (D9); this shows where
+Mac decides differently.
+
+**The same as Windows:**
+- the pairing measure: §3.4's cases, and one against one at 14% to 19%;
+- splits and merges, and their edit limit (§3.6);
+- properties, the body's and a cell's end, cells and columns;
+- round 1's tables and structure;
+- a paragraph extended from a prefix, written whole at 2% to 12% in every form w7, w9 and w10 tried.
+
+**Different:**
+- **An empty paragraph filled.** Mac fills it: the empty paragraph keeps its mark and the new text is inserted
+  into it, in all 14 contexts of w7 and in w9's and w10's. Windows, and docx4j, delete it and insert a new one. This is
+  the benchmark's shape B (§4, 4c's benchmark): Mac's behaviour, not Windows'.
+- **Order.** Mac writes a run of whole paragraphs inserted first and deleted after, and inside a paired paragraph an
+  insertion before the deletion it replaces. Windows writes both the other way round. docx4j writes whole
+  paragraphs as Windows does, and inside a pair as Mac does (phase 5).
+- **An empty paragraph between a paragraph and its edited version** (§3.5, A). Both pair the two, but the marks
+  mirror. Older [P, empty], newer [empty, P′]: Mac deletes P′'s mark and the trailing empty paragraph keeps it;
+  Windows keeps P′'s and deletes the empty one's. Accept and reject give the same either way.
+
+**Not explained by the platform:**
+- The benchmark's pairing of a body paragraph extended from a prefix (74 of 74) is reproduced on neither Word with
+  purpose-built pairs.
+- Compatibility mode and the rsids, the benchmark's exact pattern included, change no decision on Mac either; they
+  only change where Word splits an inserted paragraph's runs.
+- What is left is the benchmark's documents themselves, which Word for Mac made by rejecting and accepting a markup,
+  or the build (16.115.1 against 16.115.3).
+
 ## 4. Phases
 
 0. **Word's compare probed through the bridge** (D3, D4). This goes with phases 3 to 5 and doesn't hold up 1 and 2.
