@@ -1366,8 +1366,7 @@ Decided by Jason, 2026-12-03 (his decision note, CR-096-decision.docx):
   - So docx4j's rules keep following Word for Windows, as the bridge measures it. Where Word for Mac decides
     differently, the benchmark scores docx4j against Mac's differences, and that gap is accepted.
   - A Mac measurement is prepared, unattended: the 50 probe pairs of rounds w1 to w10, stripped of the base's
-    media, and a batch runner over the benchmark's own Word for Mac driver (kyralaw-redline's `bench/word.py`,
-    AppleScript). It waits on a Mac with Word to run it.
+    media, and a batch runner over the benchmark's own Word for Mac driver (AppleScript). It waits on a Mac with Word to run it.
 
 ## 6. Risks
 
