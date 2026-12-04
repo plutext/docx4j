@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), its Word round and benchmark to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is to build; then the benchmark. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -485,6 +485,54 @@ in all 13 cases:
 
 So Word's measure (§3.4) holds for containment too. The benchmark's pair that Word paired at 8.7% must differ in
 something these pairs don't reproduce: its markup, or text that this measure counts differently.
+
+### 3.6 Measured: phase 4b's round on splits and merges (`dx17-cr096-w8`, 4 December 2026)
+
+Jason: "yes to all 3", the first being round w8. Seven pairs on the same base, each case between anchors (one pair
+each for the body's end), word level, every compare option as before. There were 7 open jobs of 0aa32a5ff's
+redlines. Word ran all 14 silently, and in its re-saves of docx4j's redlines kept every insertion, deletion and
+`w:pPrChange`.
+
+**The later part decides.** S1 to S4 (§3.4) had one word of ten edited in one half. Here k words of ten are
+replaced:
+
+| Case | Word | The later part against its slice |
+|---|---|---|
+| Split, the second half edited, k = 1 (S2) | split | 0.90 |
+| Split, the second half edited, k = 2 to 8 | the first half paired, the second inserted whole | 0.80 and below |
+| Split, the first half edited, k = 3 and 5 | split | 1 |
+| Split mid-sentence (one full stop, the first part given one) | split | 1 |
+| Split, a word of each half replaced (one sentence, or two) | split | 0.90 |
+| Merge, the second paragraph edited, k = 2, 4, 6 | the first paired, the second deleted whole | 0.80 and below |
+| Merge, the first paragraph edited, k = 3 | merge | 1 |
+
+- Every part after the first must be found in its slice at more than 0.80 and at most 0.90, by §3.4's measure over
+  the longer of the two. The first part need only pair: with five words of ten replaced (0.5), it is still a split.
+- Round 2's case with both halves edited fits: its later part measures 0.48.
+- The adjacency reading is out: a split mid-sentence, where the older's one full stop would be kept after the deleted
+  text, is a split.
+- 4b's 2/3 split k = 2 and 3 and merged k = 2, where Word doesn't. With the first half edited at k = 5 it doesn't
+  split, where Word does.
+
+**Shapes.**
+- Halves of very unequal length (3 words and 30, either way round): a split, as 4b writes it.
+- Three parts: a split in three, as 4b writes it.
+- Three sentences into two paragraphs, the third deleted: not a split. Word keeps the first sentence, moves the second
+  to a new paragraph (`w:moveFrom`/`w:moveTo`) and deletes the third. Without moves that is a pair and a paragraph
+  inserted whole. 4b wrote a split, because it measured the second part's slice only as far as the tokens it shares
+  (§4, 4b); measured to the paragraph's end, the second part is 0.5 and isn't one.
+- A paragraph inserted between the parts: still a split. The first part's mark is inserted, the new paragraph is
+  inserted whole, and the second part keeps the mark. 4b wrote a pair and two paragraphs inserted whole.
+- The older's next paragraph changed, sharing two words of ten with the second part: Word splits and deletes that
+  paragraph whole. 4a's pairing paired the second part with it first, so 4b couldn't.
+- The boundary between two paragraphs moved back a sentence, and a paragraph of eight short sentences split into
+  eight: Word writes both as moves (phase 6).
+
+**Properties, ends and cells: as 4b writes them.**
+- A split's earlier part keeps its own `w:jc`, and the last part keeps the older's mark with a `w:pPrChange`. A
+  merge is the mirror.
+- A split and a merge of the body's last paragraph, and in a cell's last paragraph and before a kept one, give Word's
+  mark states.
 
 ## 4. Phases
 
@@ -988,6 +1036,45 @@ something these pairs don't reproduce: its markup, or text that this measure cou
      - **Found in review, not 4b's:** `Differencer.diff` called without the relationships parts fails on any
        `w:hyperlink`, because the XSLT's relationship call can't be resolved. Callers that pass the parts aren't
        affected.
+   - **4c: 4a and 4b revised after Word's rounds w7 and w8** (§3.5, §3.6). Fable builds it; Opus reviews (D5).
+     - **R5. An empty paragraph is never an anchor** (§3.5, A).
+       - A container's children are aligned without matching empty paragraphs. Empty means no text and nothing else
+         in its content: no drawing, object, field, symbol, tab, break or note reference; only properties, range
+         markers and runs holding none of these.
+       - Empty paragraphs fall into the gaps. There two empty paragraphs still pair by their markup, below any pair
+         sharing text, in order with the other pairs. So a paragraph pairs with its edited version across an empty
+         paragraph, which is inserted on one side and deleted on the other.
+     - **R6. An empty paragraph inserted after a pair** (§3.5, A, older [empty, P], newer [P′, empty]).
+       - Where a newer empty paragraph directly follows a pair's newer paragraph, and no older paragraph is left in
+         the gap after the pair, it is the later part of a split at the pair's end. The pair's mark is inserted and
+         the empty paragraph keeps the mark.
+       - There's no mirror: an older paragraph after a pair, empty or not, is deleted whole, mark and all (§3.2,
+         §3.5).
+     - **R7. The later parts decide** (§3.6).
+       - Every part of a split or merge after the first must be found in its slice at at least 17/20 (0.85, in
+         whole numbers: 20 x common >= 17 x the longer). That is provisional: Word's value lies above 0.80 and at or
+         below 0.90.
+       - The first part need only reach 2/15 of its own slice.
+       - The last part's slice runs to the paragraph's end, so 4b's trimming to the tokens shared goes. A middle
+         part's slice ends at the next cut.
+       - Whichever paragraph the pairing paired, the parts are tested in document order.
+     - **R8. Parts needn't be adjacent** (§3.6, a paragraph inserted between). Unpaired paragraphs on the parts' side
+       standing between two parts, in the same gap, are written whole between them.
+     - **R9. A split before a weak pair** (§3.6, the changed neighbour). A paragraph paired with a changed neighbour
+       that continues the pair before it at R7's measure is taken as a part, and the neighbour is written whole.
+     - **Kept:** 4b's form, properties, fallbacks, and the container's end.
+     - **Tests:**
+       - w7's empty-paragraph cases (A1 to A7);
+       - w8's edit limit both ways (k = 1 and 2 for the later part, a split and not; k = 5 for the first, a split),
+         merges likewise;
+       - three sentences into two, not a split;
+       - a paragraph inserted between the parts;
+       - the changed neighbour;
+       - 4b's cases restated where R7 changes them.
+     - **Gates:**
+       - Word's probe pairs, rounds 1, 2, 5, 7 and 8: every paragraph's mark state Word's, moves aside;
+       - the validity set;
+       - the benchmark, with the count of an empty paragraph deleted beside one inserted (§3.5, B).
 5. **Finer words.**
    - Punctuation and numbers as tokens: `PUNCTUATION` granularity, or docx4j's own tokenizer feeding diffx, D4.
    - No delete-and-reinsert of a space at a run boundary.
