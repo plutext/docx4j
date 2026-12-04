@@ -677,6 +677,115 @@ public class ParagraphPairingTest {
 	}
 
 	/**
+	 * A new paragraph between the parts which shares a few words with the first part's text (three of its twelve) is
+	 * not the first part: standing right before the second part it would pass as one, which need only pair with its
+	 * slice, but the paragraph before it, which is that text, is the first part (section 3.6: the first part's mark
+	 * inserted, the new paragraph inserted whole, the second part keeping the mark).  A merge is the mirror.  Whichever
+	 * part the pairing paired: with the first part edited, it is the second.
+	 */
+	@Test
+	public void aParagraphBetweenThePartsSharingWordsWithTheFirst() throws Exception {
+		String weak = "alban berol cadiz hakim ingot jalop kapok lemur mango nadir okapi quern.", x = p("both", weak);
+		for (String first : new String[] { S1, S1.replace("fosca", "fusco") }) {
+			Body o = body(anchor(1), p("left", S1 + " " + S2), anchor(2));
+			Body n = body(anchor(1), p("center", first), x, p("right", S2), anchor(2));
+			List<String> view = view(roundTrips(n, o));
+			assertEquals(view.toString(), 5, view.size());
+			assertTrue(view.toString(), view.get(1).startsWith("INS alban berol cadiz dorne elmar ") && view.get(1).endsWith(" girta holme ivrea jurat.[- -]"));
+			assertEquals("INS [+" + weak + "+]", view.get(2));
+			assertEquals("kept " + S2, view.get(3));
+			view = view(roundTrips(o, n));
+			assertEquals(view.toString(), 5, view.size());
+			assertTrue(view.toString(), view.get(1).startsWith("DEL alban berol cadiz dorne elmar ") && view.get(1).endsWith(" girta holme ivrea jurat."));
+			assertEquals("DEL [-" + weak + "-]", view.get(2));
+			assertEquals("kept [+ +]" + S2, view.get(3));
+		}
+		// with no paragraph before it which is the first part, the one right before the second part still is
+		Body o = body(anchor(1), p("left", S1 + " " + S2), anchor(2));
+		Body n = body(anchor(1), p("both", "Quite another paragraph, of its own words!"), x, p("right", S2), anchor(2));
+		List<String> view = view(roundTrips(n, o));
+		assertEquals(view.toString(), 5, view.size());
+		assertEquals("INS [+Quite another paragraph, of its own words!+]", view.get(1));
+		assertTrue(view.toString(), view.get(2).startsWith("INS alban berol cadiz[") && view.get(3).equals("kept " + S2));
+	}
+
+	/** A made-up word of this many letters (none if 0) and a space after or before it, found nowhere else */
+	private static String word(String stem, int letters, boolean spaceAfter) {
+		if (letters == 0) return "";
+		StringBuilder b = new StringBuilder(stem);
+		while (b.length() < letters) b.append('y');
+		return spaceAfter ? b + " " : " " + b;
+	}
+
+	/**
+	 * A split and its mirror, a merge, measure alike: older "A B" and newer A, B', against older A, B and newer
+	 * "A B'", where B' is B with its first and last words replaced (or one of them inserted, or deleted).  B and B'
+	 * swap roles, part and slice, so the two decisions are one; they were not, the part's first word being counted and
+	 * the slice's not.  The measure of a later part: the characters it keeps (here 13 words of five letters and a full
+	 * stop, 66), over the longer of the part and its slice, each from the first token kept, and the shorter of the two
+	 * texts before those tokens (a replacement where the parts meet; the rest of the longer is text deleted or
+	 * inserted there, which counts against neither), at 17/20.
+	 */
+	@Test
+	public void aSplitAndItsMirrorMergeMeasureAlike() throws Exception {
+		String kept = "kelso lumen mirza norba oswin pradu quila rhone salva tigre ulmer varna welby";
+		int[] lengths = { 0, 2, 5, 8 };
+		int engaged = 0, not = 0;
+		for (int headB : lengths) for (int headB2 : lengths) for (int tailB : lengths) for (int tailB2 : lengths) {
+			String b = word("ho", headB, true) + kept + word("to", tailB, false) + ".";
+			String b2 = word("hn", headB2, true) + kept + word("tn", tailB2, false) + ".";
+			boolean expected = 20 * 66 >= 17 * (Math.min(headB, headB2) + 66 + Math.max(tailB, tailB2));
+			String what = "heads " + headB + ", " + headB2 + ", tails " + tailB + ", " + tailB2 + ": ";
+			// split: B the slice, B' the part
+			List<String> view = view(redline(body(anchor(1), p(S1), p(b2), anchor(2)), body(anchor(1), p(S1 + " " + b), anchor(2))));
+			assertEquals(what + "split " + view, expected, view.size() == 4 && view.get(1).startsWith("INS " + S1) && !anyWhole(view));
+			// merge: B the part, B' the slice
+			view = view(redline(body(anchor(1), p(S1 + " " + b2), anchor(2)), body(anchor(1), p(S1), p(b), anchor(2))));
+			assertEquals(what + "merge " + view, expected, view.size() == 4 && view.get(1).startsWith("DEL " + S1) && !anyWhole(view));
+			if (expected) engaged++;
+			else not++;
+		}
+		assertTrue(engaged + " engaged, " + not + " not", engaged > 30 && not > 30);
+		// the case which differed: the first and last words replaced, the newer's first the longer
+		String b = "to " + kept + " tower.", b2 = "whenever " + kept + " crane.";
+		Body o = body(anchor(1), p("left", S1 + " " + b), anchor(2)), n = body(anchor(1), p("center", S1), p("right", b2), anchor(2));
+		List<String> view = view(roundTrips(n, o));
+		assertEquals(view.toString(), 4, view.size());
+		assertEquals(view.toString(), "INS " + S1 + "[- to -]", view.get(1));
+		assertTrue(view.toString(), view.get(2).startsWith("kept [+whenever +]" + kept) && view.get(2).contains("[-tower"));
+		o = body(anchor(1), p("center", S1), p("right", b), anchor(2));
+		n = body(anchor(1), p("left", S1 + " " + b2), anchor(2));
+		view = view(roundTrips(n, o));
+		assertEquals(view.toString(), 4, view.size());
+		assertEquals(view.toString(), "DEL " + S1, view.get(1));
+		assertTrue(view.toString(), view.get(2).startsWith("kept [") && view.get(2).contains(kept));
+	}
+
+	/**
+	 * Among paragraphs which pass as later parts the nearest is taken, not the most alike: of a split in three, the
+	 * second part with a word replaced (0.90) and the third exact, the third is not taken for the second part, the
+	 * second written whole between.  Whichever part the pairing paired: the edit is tried in each part in turn.
+	 */
+	@Test
+	public void aSplitInThreeWithOnePartEdited() throws Exception {
+		String[] s = { S1, S2, S3 }, word = { "fosca", "pradu", "zobel" };
+		for (int e = 0; e < 3; e++) {
+			String[] parts = s.clone();
+			parts[e] = parts[e].replace(word[e], "qqqqq");
+			Body o = body(anchor(1), p("left", S1 + " " + S2 + " " + S3), anchor(2));
+			Body n = body(anchor(1), p("center", parts[0]), p("right", parts[1]), p("both", parts[2]), anchor(2));
+			List<String> view = view(roundTrips(n, o));
+			assertEquals(view.toString(), 5, view.size());
+			assertFalse(view.toString(), anyWhole(view));
+			assertTrue(view.toString(), view.get(1).startsWith("INS alban ") && view.get(2).startsWith("INS kelso ") && view.get(3).startsWith("kept ulmer "));
+			view = view(roundTrips(o, n));
+			assertEquals(view.toString(), 5, view.size());
+			assertFalse(view.toString(), anyWhole(view));
+			assertTrue(view.toString(), view.get(1).startsWith("DEL alban ") && view.get(2).startsWith("DEL [+ +]kelso ") && view.get(3).startsWith("kept [+ +]ulmer "));
+		}
+	}
+
+	/**
 	 * A split before a weak pair (section 3.6): the older's next paragraph is replaced, and what it was shares two
 	 * words of ten with the second part, so the pairing, one with one, pairs those two.  Word still splits, deletes
 	 * the older's neighbour whole and inserts the newer's.  Not so where the second paragraph is more like the

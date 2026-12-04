@@ -649,10 +649,14 @@ public class Docx4jDriver {
 	 * paragraphs merged, the second edited, likewise.  The first part is not held to this: with five of its ten words
 	 * replaced, the second intact, Word marks a split; it need only be a pair with its own slice (2/15).  So the later
 	 * parts decide, whichever part the pairing paired.
+	 * <p>
+	 * What is counted of the part and of its slice is {@link Division}'s to say (the measure): the two are counted
+	 * alike, so that a split and the merge which mirrors it, where the part's text and the slice's change places, are
+	 * decided as one.
 	 *
 	 * @param common the characters of the tokens the part and its slice have in common, in order
-	 * @param part the part's characters
-	 * @param slice its slice's characters
+	 * @param part the part's characters, as counted
+	 * @param slice its slice's characters, as counted
 	 */
 	static boolean continues(long common, long part, long slice) {
 		return part > 0 && PART_SIMILARITY_DENOMINATOR * common >= PART_SIMILARITY_NUMERATOR * Math.max(part, slice);
@@ -683,18 +687,42 @@ public class Docx4jDriver {
 	 * Word marks both: a sentence deleted between a split's halves, and two words inserted where two paragraphs are
 	 * merged (which, counted, would put the second at 0.84).</li>
 	 * </ul>
+	 * <b>The measure</b> of a later part P, stated whole.  The cut before P is placed where P and the part before it
+	 * have most in common, in order, with their two slices; where several cuts are as good, the tokens of the paragraph
+	 * cut between the first and the last of them are kept by neither part: the text where the parts met, J.  P's slice
+	 * S is the paragraph cut from the last of those cuts (the first token P keeps) to the next part's first token kept,
+	 * or to the paragraph's end; the part before P has J in its slice, whether split or merged.  With c the characters
+	 * P and S have in common, in order; L the characters of P's own tokens before the first it keeps (the longest head
+	 * P has as much in common without); and r the lesser of L and J's characters, P is a later part if
+	 * <pre>
+	 * 20 c &gt;= 17 (max(|P| - L, |S|) + r)    and    15 c &gt;= 2 max(|P|, |S| + |J|)
+	 * </pre>
+	 * So the part and its slice are each measured from the first token kept.  Of the text before those tokens, on the
+	 * two sides, the shorter is a replacement where the parts met, and counts against both; the rest of the longer is
+	 * text only deleted or only inserted there, and counts against neither (but the two must still be a pair with all
+	 * of it counted, the second test: a paragraph which is nearly all new is no part for ending as the paragraph cut
+	 * does).  Text after the last token kept counts on both sides.  The part and the slice are treated alike, so a split
+	 * (older "A B", newer A, B') and the merge which mirrors it (older A, B, newer "A B'"), where B and B' change
+	 * places as part and slice, get one number: with only the slice measured from the first token kept, as phase 4c
+	 * first had it, a split whose second part had its first and last words replaced measured differently from its
+	 * mirror.  Unmeasured in Word: text inserted at the head of a split's later part, and text deleted from the head of
+	 * a merged paragraph, which this rule doesn't count, as the mirrors of the two cases Word was seen to mark.
+	 * <p>
 	 * The parts are found one at a time, from the seed: the paragraphs with no pair after the last part, in order, then
-	 * those before the first, are tried, and the first which passes is a part.  The cut paragraph's slice (at first,
-	 * all of it) is cut where the tokens the two parts have in common with their two slices, in order, weigh most.
-	 * While a part is the last, only its own characters are counted (its slice may yet hold a later part's text); once
-	 * no more are found, the last part is tested against its slice to the paragraph's end, and one which fails is no
-	 * part, nor is the one before it if it then fails.  A pair is split or merged, not both.
+	 * those before the first, are tried, and the nearest which passes at 17/20 is a part; only if none before the first
+	 * does is the paragraph right before it tried with the first part's allowance ({@link #extend}).  The cut
+	 * paragraph's slice (at first, all of it) is cut where the tokens the two parts have in common with their two
+	 * slices, in order, weigh most.  While a part is the last, only its own characters are counted (its slice may yet
+	 * hold a later part's text); once no more are found, the last part is tested against its slice to the paragraph's
+	 * end, and one which fails is no part, nor is the one before it if it then fails.  A pair is split or merged, not
+	 * both.
 	 * <p>
 	 * Parts needn't be adjacent: paragraphs with no pair standing between two parts are written whole between them
 	 * (older "A B", newer "A", X, "B": Word inserts A's mark, inserts X whole, and B keeps the mark).  That is all
 	 * Word was seen to do, with both parts exact; so a first part reached across other paragraphs gets no allowance,
 	 * or a new paragraph some way before a pair, sharing a little with the start of the paragraph cut, would be taken
-	 * as its first part.
+	 * as its first part.  And X itself, right before B, is tried with the allowance only once A has failed: X sharing
+	 * three short words with A's text would pass, and A be inserted whole.
 	 * <p>
 	 * The cut, in a split, is right before the first older token kept in the second part: so text deleted where the
 	 * parts met, and the space which joined them, end the first paragraph, before its inserted mark, where Word puts
@@ -736,6 +764,9 @@ public class Docx4jDriver {
 		private final List<Integer> bounds = new ArrayList<Integer>(); // each part's slice: w's tokens bounds[k] to bounds[k + 1]
 		private final List<Integer> heads = new ArrayList<Integer>(); // where each part's slice is measured from
 		private final List<Long> shares = new ArrayList<Long>(); // what each part has in common with its slice
+		private final List<Long> joins = new ArrayList<Long>(); // the characters of whole's tokens before each part's head which no part keeps
+		private final List<Long> own = new ArrayList<Long>(); // each part's characters from the first token it keeps
+		private final List<Long> swapped = new ArrayList<Long>(); // of the text before that token, what replaces text where the parts met
 		private final List<Integer> cuts = new ArrayList<Integer>(); // where each bound between two parts is, in whole's tokens
 		private final List<Sequence> slices = new ArrayList<Sequence>(); // paragraphs with whole's start tag, attributes and properties
 		private int[] xml; // for each token of w, the index in whole of the text token it is of
@@ -760,6 +791,9 @@ public class Docx4jDriver {
 			bounds.add(w.sequence.length);
 			heads.add(0);
 			shares.add(0L);
+			joins.add(0L);
+			own.add((long) parts.get(0).characters);
+			swapped.add(0L);
 			first = last = seed;
 		}
 
@@ -784,17 +818,20 @@ public class Docx4jDriver {
 			}
 			// the last part, against its slice to the paragraph's end
 			while (d.parts.size() > 1) {
-				int k = d.parts.size() - 1;
-				if (continues(d.shares.get(k), d.parts.get(k).characters, d.characters(d.heads.get(k), d.w.sequence.length))) break;
+				int k = d.parts.size() - 1, n = d.w.sequence.length;
+				if (d.later(d.parts.get(k), d.shares.get(k), d.heads.get(k), n, n, d.joins.get(k), null)) break;
 				if (d.at.get(k) == seed) return null;
 				d.parts.remove(k);
 				d.at.remove(k);
 				d.heads.remove(k);
 				d.shares.remove(k);
+				d.joins.remove(k);
+				d.own.remove(k);
+				d.swapped.remove(k);
 				d.bounds.remove(k);
 				d.cuts.remove(k - 1);
 				d.last = d.at.get(k - 1);
-				int a = d.bounds.get(k - 1), n = d.w.sequence.length;
+				int a = d.heads.get(k - 1); // the part before is now the last: its slice runs to the paragraph's end
 				d.shares.set(k - 1, d.w.inOrder(a, n, d.parts.get(k - 1), false)[n - a]);
 			}
 			if (d.parts.size() < 2) return null;
@@ -819,27 +856,72 @@ public class Docx4jDriver {
 		}
 
 		/**
-		 * Finds a further part: the first paragraph after the last part, or before the first, which is one.  Those
-		 * passed over stand between two parts, and are written whole.
+		 * Whether a paragraph is a later part (any but the first), by the measure (see the class).
+		 *
+		 * @param common what the part has in common, in order, with whole's tokens from head to end
+		 * @param head the first of whole's tokens the part keeps
+		 * @param end where the tokens it was matched with end
+		 * @param sliceEnd where its slice ends: the next part's head, or the paragraph's end; or -1 while the part is
+		 *        the last found and a later one may yet take text from its slice: then only its own characters are
+		 *        counted
+		 * @param join the characters of whole's tokens before head which no part keeps
+		 * @param is if not null, set to the part's characters from the first token it keeps, and those of the text
+		 *        before it which replaces text where the parts met
+		 */
+		private boolean later(Bag part, long common, int head, int end, int sliceEnd, long join, long[] is) {
+			long slice = sliceEnd < 0 ? 0 : characters(head, sliceEnd);
+			// alike at all, counting everything: the part whole, and the text where the parts met
+			if (15 * common < 2 * Math.max(part.characters, sliceEnd < 0 ? 0 : slice + join)) return false;
+			// the part's own text before the first token it keeps: the longest head it has all in common without
+			int n = part.sequence.length, k = 0;
+			long[] tails = part.inOrder(0, n, w, head, end, true);
+			while (k < n && tails[k] < common) k++;
+			long lead = 0;
+			for (int i = 0; i < n - k; i++) lead += part.lengths[i];
+			long replaces = Math.min(lead, join);
+			if (is != null) {
+				is[0] = part.characters - lead;
+				is[1] = replaces;
+			}
+			return continues(common, part.characters - lead + replaces, sliceEnd < 0 ? 0 : slice + replaces);
+		}
+
+		/**
+		 * Finds a further part: the nearest paragraph after the last part, or before the first, which is one at 17/20;
+		 * failing that, the paragraph right before the first part, if it is a pair with its slice (2/15, the first
+		 * part's allowance).  So a new paragraph standing between the parts, sharing a few words with the first part's
+		 * text, is not taken for the first part ahead of the paragraph before it which is that text.  (After the last
+		 * part there is no allowance: every candidate is held to 17/20, and the nearest is taken, as the parts of a
+		 * split in three, the second edited, must be.)  Those passed over stand between two parts, and are written
+		 * whole.
 		 */
 		private boolean extend(boolean after) {
 			if (after && endsSection(side.get(last))) return false; // its mark would be the one marked
 			for (int i = after ? last + 1 : first - 1; after ? i < to || (i == to && partner != null) : i >= from; i += after ? 1 : -1) {
 				Sequence item = side.get(i);
-				if (!isW(item, "p")) return false; // only paragraphs stand between two parts
+				if (!isW(item, "p")) break; // only paragraphs stand between two parts
 				if (!after && endsSection(item)) continue;
 				Bag u = new Bag("p", item, dictionary);
-				if (u.characters > 0 && add(u, i, after)) return true;
+				if (u.characters > 0 && add(u, i, after, false)) return true;
 			}
-			return false;
+			if (after || first - 1 < from) return false;
+			Sequence item = side.get(first - 1);
+			if (!isW(item, "p") || endsSection(item)) return false;
+			Bag u = new Bag("p", item, dictionary);
+			return u.characters > 0 && add(u, first - 1, false, true);
 		}
 
-		/** Tries this paragraph, at this index, as the part after the last, or before the first */
-		private boolean add(Bag u, int index, boolean after) {
-			// (the bag of tokens in common is never less than those in order)
+		/**
+		 * Tries this paragraph, at this index, as the part after the last, or before the first.
+		 *
+		 * @param allowance before the first, and right before it: whether it need only be a pair with its slice
+		 */
+		private boolean add(Bag u, int index, boolean after, boolean allowance) {
+			// (the bag of tokens in common is never less than those in order; a later part's own characters may not
+			// all be counted, so it is only tested as a pair)
 			long bag = w.bagInCommon(u);
 			boolean adjacent = index == (after ? last + 1 : first - 1);
-			if (after || !adjacent ? !continues(bag, u.characters, 0) : 15 * bag < 2L * u.characters) return false;
+			if (after || allowance ? 15 * bag < 2L * u.characters : !continues(bag, u.characters, 0)) return false;
 			int size = parts.size(), endAt = after ? size - 1 : 0;
 			Bag end = parts.get(endAt);
 			int a = bounds.get(endAt), b = bounds.get(endAt + 1), length = b - a;
@@ -859,24 +941,26 @@ public class Docx4jDriver {
 			}
 			// of equals: a split's last (what is deleted where the parts met ends the first), a merge's first
 			int cut = split ? kLast : kFirst;
-			// the second of the two, from the first token it keeps; while it is the last part, its own characters only
-			long twoShares = t[length - kLast];
+			// the second of the two, from the first token it keeps (the last cut as good, split or merge); while it is
+			// the last part, its own characters only
+			long twoShares = t[length - kLast], join = characters(a + kFirst, a + kLast);
 			boolean twoIsLast = after || size == 1;
-			if (!continues(twoShares, two.characters, twoIsLast ? 0 : characters(a + kLast, b))) return false;
+			long[] twoIs = new long[2];
+			if (!later(two, twoShares, a + kLast, b, twoIsLast ? -1 : heads.get(1), join, twoIs)) return false;
 			if (index == to) {
 				// paired with a neighbour: a part only if more of it is in its slice than in what it is paired with
 				double paired = u.anchored(new Bag("p", partner, dictionary));
 				if (paired * u.characters >= twoShares) return false;
 			}
-			// the first of the two, at each cut as good: the first part of all need only be a pair with its slice,
-			// if the two are adjacent
-			boolean oneIsFirst = (!after || endAt == 0) && adjacent;
-			int oneHead = after ? heads.get(endAt) : a;
+			// the first of the two, at each cut as good, against its slice up to the second's first token kept (split
+			// or merge): the first part of all need only be a pair with its slice, if the two are adjacent
+			boolean oneIsFirst = !after || endAt == 0, lenient = oneIsFirst && (after ? adjacent : allowance);
+			long oneSlice = characters(after ? heads.get(endAt) : a, a + kLast);
+			long oneSwapped = oneIsFirst ? 0 : swapped.get(endAt), oneOwn = oneIsFirst ? one.characters : own.get(endAt) + oneSwapped;
 			boolean[] passes = new boolean[length];
 			for (int k = kFirst; k <= kLast; k++) {
 				if (f[k] + t[length - k] != best) continue;
-				long oneSlice = characters(oneHead, a + k);
-				passes[k] = oneIsFirst ? 15 * f[k] >= 2 * Math.max(one.characters, oneSlice) : continues(f[k], one.characters, oneSlice);
+				passes[k] = lenient ? 15 * f[k] >= 2 * Math.max(oneOwn, oneSlice) : continues(f[k], oneOwn, oneSlice + oneSwapped);
 			}
 			if (!passes[cut]) return false;
 			if (xml == null && !map()) return false;
@@ -910,6 +994,9 @@ public class Docx4jDriver {
 				heads.add(a + kLast);
 				shares.set(endAt, f[chosenAt]);
 				shares.add(twoShares);
+				joins.add(join);
+				own.add(twoIs[0]);
+				swapped.add(twoIs[1]);
 				cuts.add(chosen[0]);
 				last = index;
 			} else {
@@ -919,6 +1006,12 @@ public class Docx4jDriver {
 				heads.add(1, a + kLast);
 				shares.set(0, twoShares);
 				shares.add(0, f[chosenAt]);
+				joins.set(0, join);
+				joins.add(0, 0L);
+				own.set(0, twoIs[0]);
+				own.add(0, (long) u.characters);
+				swapped.set(0, twoIs[1]);
+				swapped.add(0, 0L);
 				cuts.add(0, chosen[0]);
 				first = index;
 			}
@@ -2382,12 +2475,17 @@ public class Docx4jDriver {
 		 * the last k.
 		 */
 		private long[] inOrder(int a, int b, Bag other, boolean fromEnd) {
-			int length = b - a, n = other.sequence.length;
+			return inOrder(a, b, other, 0, other.sequence.length, fromEnd);
+		}
+
+		/** As {@link #inOrder(int, int, Bag, boolean)}, against the other's tokens from oa to ob only */
+		private long[] inOrder(int a, int b, Bag other, int oa, int ob, boolean fromEnd) {
+			int length = b - a, n = ob - oa;
 			long[] out = new long[length + 1], above = new long[n + 1], here = new long[n + 1];
 			for (int k = 1; k <= length; k++) {
 				int at = fromEnd ? b - k : a + k - 1, token = sequence[at], weight = lengths[at];
 				for (int j = 1; j <= n; j++) {
-					here[j] = token == other.sequence[fromEnd ? n - j : j - 1] ? above[j - 1] + weight : Math.max(above[j], here[j - 1]);
+					here[j] = token == other.sequence[fromEnd ? ob - j : oa + j - 1] ? above[j - 1] + weight : Math.max(above[j], here[j - 1]);
 				}
 				out[k] = here[n];
 				long[] t = above; above = here; here = t;

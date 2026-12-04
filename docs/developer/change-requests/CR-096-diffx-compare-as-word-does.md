@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built and its validity set passed; two split cases to fix, then the benchmark. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built and its validity set passed, and two split cases found there are fixed; the benchmark (run on bbcc0f209) to record. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -1168,7 +1168,27 @@ replaced:
          - an inserted `w:pict` not marked inserted, so rejecting keeps it (1 pair);
          - Strict inputs lose their note references (3 pairs, one of them a document compared with itself). That
            points to the Strict load or conversion, not the diff.
-       - **Gate to run:** the benchmark.
+       - **The two split cases, fixed (4 December 2026),** by Fable. Opus reviewed the diff and reran the tests.
+         - **The first part.** The nearest paragraph that passes at 17/20 is taken, before the first part as after the
+           last. Only if none before the first part does is the paragraph right before it tried with the 2/15
+           allowance. So a new paragraph next to the pair, sharing a few words, no longer goes ahead of the real
+           first part a place further on.
+         - The nearest, not the most alike, so that a split in three with its middle part edited takes the middle as
+           the second part.
+         - **The measure, made symmetric.** Before, only the slice was measured from the first token kept, and the
+           part's own unmatched head was counted in full. A split and its mirror merge (B and B′ trading places as
+           part and slice) then measured differently when their head words differed in length.
+         - The measure is now stated whole in `Division`'s javadoc. Part and slice are each measured from the first
+           token kept. Of the text before those tokens on the two sides, the shorter is a replacement where the parts
+           met and counts against both. The rest is text only inserted or only deleted there, and counts against
+           neither: the mirror of the two cases Word was seen to mark (§3.6), itself unmeasured.
+         - A second test counts everything at 2/15, so that a paragraph nearly all new is no part merely for ending as
+           the paragraph cut does.
+         - On the scoring session's 61 purpose-built cases, every split and its mirror merge now decide alike. The
+           wrong first part takes Word's form.
+         - ParagraphPairingTest has 46 cases (was 43). docx4j-diffx-tests: 127 pass, 1 skipped as before; no golden
+           moved. Word's 28 probe pairs give exactly the redlines they gave at bbcc0f209, and the timings are 4c's.
+       - **Gate to run:** the benchmark (run on bbcc0f209 before these two fixes).
 5. **Finer words.**
    - Punctuation and numbers as tokens: `PUNCTUATION` granularity, or docx4j's own tokenizer feeding diffx, D4.
    - No delete-and-reinsert of a space at a run boundary.
