@@ -690,6 +690,99 @@ files were made (Word rejecting and accepting one markup). The way to find it is
 cutting a document down until Word stops pairing. Dev is the tuning split, so that doesn't fit the test
 references. Until then the pairing measure stays as fitted (§3.4).
 
+### 3.10 Round w11: what phase 5 left provisional (5 December 2026)
+
+Seven compare pairs and five phase 5 redlines opened, on Word 16.0.20326.20318 (`dx17-cr096-w11`, Jason: "Yes, stage
+w11 (Recommended)"). Every job ran clean, and the controls were silent. docx4j's redlines are a0c3cead0's (6c0c6b7a6's
+code), the same on every pair as c79b42982's. Each case lies between anchors that name it.
+
+| Pair | Paragraphs | Differ from Word |
+|---|---|---|
+| m5w11 | 23 | 6 (M5) |
+| ties11 | 15 | 2 (ties) |
+| delims11 | 49 | 4 (tab, break, both soft hyphens) |
+| scripts11 | 19 | 3 (Thai, katakana; Devanagari in runs only) |
+| han11 | 61 | 20 (pairing) |
+| fmt11 | 19 | 1 |
+| cut11 | 18 | 9 (cuts; one alignment defect) |
+
+1. **M5 is a threshold.** The shape: one kept word between a one-word replacement and a deleted tail.
+   - Word keeps the word with a tail of 1, 2, 3 or 5 words. With 8, 10 or 12, and with M5's own 10, it absorbs the word
+     into one deletion and one insertion.
+   - A new paragraph after the case, related or not, changes nothing. So the tail's length decides, not its shared
+     words.
+   - 6 and 7 are unmeasured. So are the general rule's terms (the kept length, the changes' sizes on each side, an
+     insertion instead of a deletion), which are for a round.
+   - docx4j keeps the word in every case.
+2. **Ties go late.** Word keeps the earlier of two equal words and puts the change as late as it can:
+   - `siduvo siduvo` loses its second;
+   - `kilo kilo kilo` → `kilo lima kilo` replaces the middle one.
+
+   docx4j puts both changes first. The other five tie shapes are exact: a list item added, a word deleted before the
+   full stop, a comma between two insertions and between two deletions, and a word inserted at the start.
+3. **Delimiters: 20 of 24 exact.** These provisional rules are now measured:
+   - the no-break space is a delimiter;
+   - U+2019 inside a word or at its edge belongs to the word;
+   - quotes, an en dash with or without spaces, a spaced hyphen, the underscore, `%`, `°` and an emoji are each a
+     token;
+   - full-width digits are one digit run;
+   - a case-only change is a change;
+   - a doubled space, and a space added at the end, are inserted spaces;
+   - `3rd`, `U.S.A.` and `1,234.50` split as phase 5 splits them.
+
+   They differ in four cases:
+   - **A `w:tab` or a `w:br` in a changed stretch** belongs to it: Word writes one deletion and one insertion, each
+     holding it. docx4j keeps it as matched, between two changes.
+   - **A `w:softHyphen` element** doesn't split a word. Word replaces `data­base` whole; docx4j splits at the element.
+   - **The U+00AD character** does split one. Word keeps `data­` and replaces `base`; docx4j keeps U+00AD in the
+     word (`WordTokens.continues`).
+4. **Scripts.**
+   - Exact: Arabic, with and without diacritics; Hebrew; a Latin word inside Japanese; a Han word after katakana.
+   - Devanagari has the same marks, but Word's kept text is in more runs.
+   - They differ in two places:
+     - **Thai:** Word breaks words. It keeps `กฎหมาย` and replaces `ไทย`; docx4j replaces the whole run.
+     - **Katakana with the prolonged sound mark:** `コーヒー` → `コーラ` keeps `コー` in Word. The half-width form,
+       `ｺｰﾋｰ` → `ｺｰﾗ`, is replaced whole. docx4j replaces both whole. The rule isn't clear from two cases.
+5. **Han and kana pairing: the provisional ruling is contradicted.**
+   - Word writes every 20-character sentence whole, Han and hiragana alike, from 1 to 20 characters replaced and 17
+     replaced together.
+   - It pairs three unrelated real sentences of 6 to 16 characters. One shares only the full stop; another shares the
+     full stop, `是` and `的`.
+   - Round 2's 15-character sentence with one character changed is paired too.
+   - In every pair Word replaces a Han run whole, never a character.
+
+   So counting Han and kana per character (phase 5's ruling) pairs what Word writes whole. Counting a run as one token
+   writes round 2's sentence whole, which Word pairs. Neither fits.
+
+   As one token, the full stop's one character against the longer paragraph is paired at 1/16 (6.3%) and not at 1/21
+   (4.8%). That is far below the 2/15 fitted on Latin text (§3.4). The documents' language settings are the same in
+   round 2 and here (`en-US` throughout).
+
+   For a round:
+   - a Han run of 12 to 24 characters with one replaced;
+   - real text against random characters;
+   - `w:lang w:eastAsia="zh-CN"`.
+
+   docx4j now pairs every H and K case, pairs two of the three unrelated sentences, and writes the third whole.
+6. **Formatting: 8 of 9 exact.**
+   - Exact: a word made bold or not, with the older in one run, split elsewhere, or already split around it; a
+     changed word half bold; a word changed and made bold; italic beside a change; a field inside a changed stretch.
+   - **A changed stretch crossing a bold word** is one deletion and one insertion in Word. docx4j keeps a space at the
+     formatting boundary and alternates.
+7. **Cuts.**
+   - Word pairs a body paragraph cut to its first sentence (8%), or to its first three words (2%), whether its
+     neighbours are short or long. It keeps the prefix and deletes the rest. docx4j writes each whole.
+   - Word writes whole a cut to two characters, an extension from a two-character prefix, and a cut in a cell, as
+     docx4j does.
+
+   So purpose-built cuts now show what §3.9 saw the benchmark's references do, for cuts; extensions still don't.
+
+   **A docx4j defect, not a rule:** two cases met in a 2-character paragraph, `Ab`, on both sides of an anchor.
+   docx4j matched them across the anchor, deleting and reinserting the 127-character anchor to keep 2 characters.
+   Count-based paragraph alignment breaks the tie; Word keeps the anchor.
+8. **Opens.** Word opened all five docx4j redlines without a repair, and its saves keep their marks. It joins two
+   adjacent insertions with different formatting into one `w:ins`; the text is identical.
+
 ## 4. Phases
 
 0. **Word's compare probed through the bridge** (D3, D4). This goes with phases 3 to 5 and doesn't hold up 1 and 2.
@@ -1526,9 +1619,20 @@ references. Until then the pairing measure stays as fitted (§3.4).
        - **A defect, new at phase 5.** In one dev pair, one paragraph's unchanged 22-token tail is deleted and written
          again just before itself, beside a deletion of 64 tokens. bbcc0f209 kept the tail, and Word keeps it too. The
          benchmark session is to send its shape with invented text.
-     - **Still to run:** Word round w11 (staged: §3.8's M5, ties, the provisional delimiters
-       and scripts, Han and kana at several shares, formatting, a paragraph cut to its first part, and five phase 5
-       redlines opened); the benchmark's test split (Jason's word, in the benchmark session); the tail defect above.
+     - **Word round w11 read** (§3.10). Of the provisional rules, the no-break space, U+2019, the other delimiters,
+       Arabic, Hebrew and Devanagari are measured as built. These differ:
+       - ties (Word changes late);
+       - a tab or break in a changed stretch;
+       - both soft hyphens;
+       - Thai;
+       - full-width katakana;
+       - M5, now a threshold;
+       - a changed stretch across a formatting boundary;
+       - the Han and kana pairing ruling, contradicted.
+
+       Two are phase 4's and appear here: body cuts, which Word pairs, and a cross-anchor match.
+     - **Still to run:** the benchmark's test split (Jason's word, in the benchmark session); the tail defect above
+       (with Fable).
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
