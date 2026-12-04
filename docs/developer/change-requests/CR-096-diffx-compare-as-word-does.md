@@ -868,6 +868,31 @@ were silent. docx4j's redlines are 452434873's (5b). Paragraphs differing from W
 
    w11's agree: a cut to `Ab` (no full stop) and an extension from it are whole. A cell's cut is whole (w11).
 
+### 3.12 Round w13: the paragraph before (5 December 2026)
+
+Two compare pairs on Word 16.0.20326.20318 (`dx17-cr096-w13`; Jason: "Word round, then 5d (Recommended)"), all
+clean. Each case is an anchor, B (the paragraph before), X (the paragraph measured) and an unchanged paragraph after.
+
+| X | B unchanged | B empty, unchanged | B one word edited | B rewritten | B inserted | B deleted | none (body start) |
+|---|---|---|---|---|---|---|---|
+| cut to its first sentence (2 or 9 words) | paired | paired | whole | whole | whole | whole | whole |
+| extended from its first sentence | paired | paired | whole | whole | whole | whole | |
+| cut to its last sentence | paired | paired | paired | paired | paired | paired | |
+| typed label (`N.  `, `b.  `) extended | paired | paired | whole | whole | whole | whole | |
+
+docx4j (5c) pairs every first-sentence and extension case, and writes every label whole.
+
+- **A first part needs an unchanged paragraph directly before it.** Empty counts, if it is itself unchanged; a
+  paragraph edited by one word doesn't, and nor does an inserted or deleted one, or none. This confirms the benchmark
+  test split's separator (§4 phase 5, after 5c) on purpose-built pairs.
+- **A last part doesn't.** A paragraph cut to its last sentence is paired whatever comes before. It ends where the
+  older ends, against the unchanged paragraph after, which every case here had. That this is its anchor is
+  unmeasured.
+- **A typed label** follows the first part's condition, as §3.10a found on the benchmark's own document.
+- **Where a last part follows an inserted paragraph,** or a rewritten one, Word writes the older's deleted head in
+  the inserted paragraph, before its mark. docx4j writes it at the head of the paired paragraph. The text is the
+  same either way.
+
 ## 4. Phases
 
 0. **Word's compare probed through the bridge** (D3, D4). This goes with phases 3 to 5 and doesn't hold up 1 and 2.
@@ -2001,6 +2026,18 @@ were silent. docx4j's redlines are 452434873's (5b). Paragraphs differing from W
        - Round w13 first, on purpose-built pairs. Cut, extension and label paragraphs, each after a paragraph
          unchanged, edited, rewritten, empty, inserted or deleted, and at the body's start.
        - If Word confirms the condition, Fable builds it for R15 and for the typed label (§3.10a).
+       - **Word confirms it** (§3.12), so 5d is built:
+         - **R15, first parts:** a paragraph whose text is the other's first whole sentence(s), cut or extended, is
+           paired only where the paragraph directly before is unchanged (matched; empty counts). Last parts are paired
+           as before.
+         - **R20, a typed label:** two body paragraphs starting with the same typed label are paired where the
+           paragraph directly before is unchanged. The label is a number of up to three digits, or a single letter,
+           then a full stop, then white space or the end. Its value and sequence don't matter, and a bracketed label
+           or a word doesn't count.
+           - The label is kept. The rest is compared on its own: by the measure (2/15 of the longer rest), diffed,
+             or else written as one deletion and one insertion inside the paired paragraph.
+           - That covers both of the benchmark session's cases: a label alone, extended (kept, the rest inserted); a
+             label with two words, extended (kept, the two words deleted and inserted with the rest).
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
