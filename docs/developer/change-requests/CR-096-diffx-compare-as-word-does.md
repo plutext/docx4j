@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; its benchmark shows three paragraph-level shapes for a next round (A to C, Word round w7). 4b (split and merge as Word marks them) is built, its gates to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; its benchmark shows three paragraph-level shapes for a next round (A to C, Word round w7). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), its Word round and benchmark to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -920,11 +920,23 @@ The rest of the fit:
          halves edited (still a pair and a paragraph inserted whole);
        - inside the parts, only the order of an insertion and a deletion differs (phase 5);
        - nothing else in the three pairs changed, and accept and reject give each pair's paragraphs exactly.
+     - **The validity set** (100 pairs; 0aa32a5ff against 707439405, 4 December 2026):
+       - Every redline is byte for byte 707439405's, so every count is unchanged. The set holds no split or merge:
+         even under a looser test, the best candidate measures 0.4.
+       - The scoring session also built 18 pairs of its own, of invented text. All are exact both ways in text and
+         paragraph sequence, with no nesting and no schema errors.
+       - 4b marked a split or merge in 15 of the 18: edited parts, three parts, in a cell, at a cell's last paragraph
+         and at the body's end. 707439405 wrote all 15 whole. A run cut in a bold run rejects to three bold runs where
+         there was one.
+       - It doesn't mark the other three, as designed:
+         - one second part, mostly new, is below 2/3;
+         - a paragraph inserted between the parts leaves the part not next to the pair;
+         - where the older's neighbour is changed too, the second part is paired with that neighbour, sharing only
+           three short words, before 4b sees it unpaired. Whether Word pairs those is unmeasured.
      - **Gates to run:**
        - a Word round: the threshold or the adjacency reading, an edit at the cut, each part with its own
-         properties, a split at a container's end, parts of very unequal length, and docx4j's redlines opened in
-         Word;
-       - the validity set;
+         properties, a split at a container's end, parts of very unequal length, a paragraph inserted between the
+         parts, a part whose changed neighbour shares little with it, and docx4j's redlines opened in Word;
        - the benchmark.
      - **Found in review, not 4b's:** `Differencer.diff` called without the relationships parts fails on any
        `w:hyperlink`, because the XSLT's relationship call can't be resolved. Callers that pass the parts aren't
