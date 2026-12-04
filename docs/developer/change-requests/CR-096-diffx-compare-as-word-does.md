@@ -504,9 +504,14 @@ follow Word, both for Jason (D8 below):
        - one cell now loses its end mark on rejecting: its last paragraph is inserted, mark and all, the case phase 4
          is to fix (a container's last paragraph mark), here in a row that records;
        - 16 other pairs differ only in their relationships' order, now fixed (3e86b5a50).
+     - **Word opens them** (`dx17-cr096-w4`, 4 December 2026; Jason: "sure, stage the round"). Word opened and saved
+       docx4j's redlines of round 3's four pairs silently, two of them holding `w:cellIns` (26), `w:cellDel` (5) and the
+       four property records. Its saves keep every cell revision and all the text. They add Word's own bookkeeping: a
+       `w:tcPrChange` on each cell inserted or deleted (repeating the mark inside it), `w:trPrChange` on rows that
+       lost a cell or whose spans changed, and two more grid records. They also drop the inserted paragraph mark of
+       a cell inserted, which Word's own compare leaves unmarked (phase 4's mark rules); a deleted cell's stays.
      - **Not done:** Word on rows of empty or repeated cells with a column inserted is unmeasured (docx4j may mark
-       another column in such a row). Word hasn't opened a file holding `w:cellIns` or `w:cellDel`: none of Word's own
-       redlines of the 100 pairs has either.
+       another column in such a row).
    - The benchmark (dev, then test) is still to run.
 4. **Paragraphs paired.**
    - Within a changed range, pair the newer side's paragraphs with the older side's by similarity, then diff each
