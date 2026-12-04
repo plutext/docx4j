@@ -1845,10 +1845,31 @@ were silent. docx4j's redlines are 452434873's (5b). Paragraphs differing from W
    - **5c, the revision after round w12** (Jason, 5 December 2026, asked whether Fable should build §3.11's five
      findings: "Build all five (Recommended)"). Fable builds it after the benchmark's 5b test run, and Opus reviews
      (D5). Its gates are 5b's, with w12's pairs added to the probe pairs.
-     - **R16. A kept stretch is Word's 2/15, inside a paragraph.** Between two changes, a stretch of kept words is
-       kept only if its words are more than 2/15 of the longer side of the region: the stretch with the changes
-       either side. Otherwise the region is one deletion and one insertion. At a paragraph's start or end a kept
-       stretch stays, as w11's cuts keep their first sentence. Exactly 2/15 is absorbed.
+     - **R16. Word's 2/15, inside a paragraph: the changed middle.** Take what lies between a paragraph's first change
+       and its last, less the delimiters the two sides share at its ends. Its kept words are kept only if they share
+       more than 2/15 of the longer side's middle. Otherwise the whole middle is one deletion and one insertion. What
+       lies before the first change and after the last always stays.
+       - The middle is measured as the pairing measure measures: characters of tokens, punctuation counted, spaces
+         not. A word's letter run and digit run count as two tokens, so `alpha10` and `amber10` share `10`. This is
+         in the measure only: the diff still replaces `alpha10` whole.
+       - It fits 67 of the 69 paired paragraphs of rounds 1, 2, 5, 8, w11 and w12 with kept words in their middle.
+         Each other unit fits fewer:
+
+         | Unit | Fits |
+         |---|---|
+         | words | 66 |
+         | characters | 65 |
+         | punctuation counted | 66 |
+         | spaces counted | 64 |
+
+       - The two misses:
+         - a 30-word middle at exactly 2/15, which Word keeps, while w12's exactly 2/15 is absorbed;
+         - round 1's every-word-changed pair, which Word keeps `of` in at 2/31, and which the pairing measure already
+           fails to pair.
+       - PROVISIONAL in its unit. The switch is `RunBoundaries.keptStretches`.
+       - The first formulation, each kept stretch against the changes either side of it alone, fitted every M5 case.
+         But it would have absorbed 81 stretches Word keeps in rounds 1, 2 and 5: round 1 keeps `echo10` alone between
+         4- and 8-word replacements. Fable found that against Word's redlines before building it.
      - **R17. A Han or kana run is one token for pairing too,** as in the diff. Two paragraphs whose text is all Han,
        kana and punctuation are paired at a share of 1/18.5 or more, not 2/15. PROVISIONAL: measured, with one case
        against it, its cause unknown (§3.11, 2).
