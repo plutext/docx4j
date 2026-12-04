@@ -802,8 +802,10 @@ So a leading typed number acts as a label of its own. When the labels match, the
 compared alone. A third round (5 December 2026, at Jason's word in the benchmark session) settled its two conditions:
 - **The label** is a number or a letter followed by a full stop (`2.`, `b.`). Its value and its sequence don't
   matter, and it may repeat the one before. A bracketed label (`(b) `) doesn't count, nor does a word.
-- **The paragraph before must have text,** any text; it needn't be a list item. An empty paragraph before it, or
-  none, and the extended paragraph is written whole: an empty paragraph doesn't anchor (§3.5, A).
+- **The paragraph before must be unchanged,** any text; it needn't be a list item. In this round the empty paragraph
+  before was the document's first. Nothing anchored it, so Word didn't match it, and the label paragraph was written
+  whole. That is the case of no paragraph before. An unchanged empty paragraph that is itself matched does count:
+  round w13 (§3.12) pairs a label after one.
 
 ### 3.11 Round w12: the rest of phase 5's provisional rules (5 December 2026)
 
