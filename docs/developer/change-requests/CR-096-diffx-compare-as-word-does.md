@@ -3,7 +3,8 @@
 Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phase 0 rounds 1 and 2 DONE (§3.1,
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
-(paragraphs paired, a container's last mark kept), its gates to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+(paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and a revision to Word's
+pairing measure and end forms is to build, then its gates. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -350,6 +351,94 @@ follow Word, both for Jason (D8 below):
   extra cells are written `w:cellIns` or `w:cellDel`. The grid must hold both documents' columns while a deletion is
   tracked, with `w:tblGridChange` recording the older grid so that rejecting restores it.
 
+### 3.4 Measured: phase 4a's rounds (`dx17-cr096-w5`, `dx17-cr096-w6`, 4 December 2026)
+
+The set-up is the same, with made-up words, and every test paragraph carries its own `w:jc`, so a reader sees which
+paragraph keeps which properties.
+- `w5`: a body's end (7 pairs), a cell's end (one pair, 7 cases) and the pairing measure (one pair, 33 cases).
+- `w6`: a table or control among what is inserted or deleted at a body's end (10 pairs), and controls and tables
+  between anchors (one pair, 5 cases).
+- Word also opened docx4j's redlines of them: ca2092981's for `w5`, 9be0a173f's for `w6`.
+- Each result is set beside docx4j's redline at 9be0a173f.
+- Jason approved both in the VM session ("Run both"), after "yes, bridge round once 4a is built" and "(a) Bridge
+  round" here.
+
+**The last mark: 4a's forms are Word's.** There are 22 cases: 17 at a body's end, 5 at a cell's end. They cover
+paragraphs appended or truncated, the last paragraph replaced, both tails changed, the only paragraph changed, and a
+table or control among the tail (either way, with no paragraph in both documents, or a table and the empty last
+paragraph appended or removed). In all of them, every paragraph's mark state and `w:jc` are Word's, along with the
+`w:pPrChange` that records the older's properties. Three differences are in the text:
+- **A last paragraph replaced** (the two last share nothing). Word deletes the older's text, then inserts the
+  newer's (`-12 +12`). docx4j diffs the two and alternates word by word on the spaces they share.
+- **Both tails changed, the newer's of several blocks.** Word deletes the older's blocks except its last
+  paragraph's text. It puts that text, deleted, at the head of the newer's first paragraph, whose mark is inserted.
+  The newer's last paragraph keeps the final mark and has only its own text inserted. docx4j pairs the two last
+  paragraphs instead. The text and marks are the same either way, and so are accept and reject.
+  - With an older tail P Q and a newer tail R S, Word writes `[-P]¶del`, `[-Q][+R]¶ins`, `[+S]¶`. docx4j writes
+    `[-P]¶del`, `[+R]¶ins`, `[-Q and +S alternating]¶`. With a table between R and S, Word's form is the same.
+  - Read as one rule: at a container's end, Word deletes the older's content up to its final mark, then inserts the
+    newer's, and the final mark stays.
+- **A word replaced** inside a paragraph. Word deletes, then inserts. docx4j inserts first (§3.1, phase 5).
+
+**Controls: Word's compare loses a mark, and docx4j doesn't follow it.**
+- Word writes no customXml range markup. An inserted control keeps its `w:sdt`, with its paragraphs inserted. A
+  deleted control's `w:sdt` is dropped, and its paragraphs stand deleted in the body.
+- Between anchors, Word leaves the control's last mark unmarked in three cases: a control inserted, a control
+  deleted, and a paragraph appended at a control's end. In the last case no mark is marked at all.
+- Accepting or rejecting Word's redline then leaves an empty paragraph: in a control emptied by rejecting, or in the
+  body by accepting.
+- At a body's end, the marks are the body's usual forms, and they match docx4j's.
+- docx4j's forms round-trip exactly through docx4j-core, so they stay.
+- Word opened docx4j's control markup (`w:customXmlInsRangeStart`/`End`, and `Del`) silently in all three pairs. Its
+  re-save keeps every range where docx4j put it, renumbered.
+
+**A cell deleted as a cell.** Word writes the cell's last paragraph without its properties, so rejecting would lose
+the older's `w:jc`. docx4j keeps them. Both leave the last mark unmarked.
+
+**The pairing measure.** Under it, each case is one older paragraph against one newer, between anchors.
+- **Unequal lengths** (40 words against 10, s shared): Word pairs from s = 6, either way round. docx4j's Dice pairs
+  from s = 4. The share is of the longer paragraph, not of both.
+- **Equal lengths between 12.5% and 15%:** 4 of 30 (13.3%), 5 of 36, 6 of 44 and 7 of 50 all pair. docx4j pairs
+  none of them.
+- **A repeated word:** one word three times on each side (3 of 20) pairs, so repeats count.
+- **Order:** four shared words (4 of 20) in reverse order don't pair. In order, they do. Word counts the words in
+  common in order (a longest common subsequence), not a bag of them. docx4j pairs both.
+- **Punctuation:** one word and three commas shared, of 10 words, pairs. One word of 10 alone doesn't (§3.2), so
+  punctuation counts. docx4j doesn't pair it.
+- **Numbers:** one word and three numbers shared (10 words and 3 numbers) pairs, in both.
+- **Empty paragraphs:** a paragraph emptied keeps its mark, with its text deleted. An empty paragraph filled is
+  deleted, and the new one inserted. docx4j deletes the emptied paragraph whole.
+  - The two cases stand next to each other. docx4j's top-level alignment matched the newer's empty paragraph from
+    the first case with the older's from the second, across the anchor between them. So that anchor is deleted and
+    reinserted.
+  - This is a tie in an alignment that counts an empty paragraph as much as a full one. It happens before any
+    pairing, and it is open.
+- **Split and merge with one half edited:** Word marks the split or the merge (one mark inserted or deleted) and the
+  edited half's words. docx4j pairs the unedited half and writes the other whole (4b).
+
+**One measure fits.** The fit used rounds 1, 2 and 5: 49 cases, 29 of them paired. These measures were tried:
+- tokens: letter and digit runs; the same plus each punctuation mark; or space-delimited;
+- what counts as in common: in order, or a bag;
+- weight: by token, or by character;
+- over: the longer, both (Dice), the shorter, or the union (Jaccard).
+
+Only one family separates the paired cases from the unpaired:
+- tokens are runs of letters and digits, and each punctuation mark;
+- the tokens in common are taken in order, weighed by their characters, over the longer paragraph's characters;
+- Word didn't pair at 12.9% (31 of 241 characters) and paired at 13.8% (25 of 181).
+
+The rest of the fit:
+- Counting spaces moves those bounds by less than half a point.
+- Weighing by characters is what keeps §3.2's table in line with punctuation counting. A full stop weighs one
+  character against a six-letter word's six.
+- Every case near the bounds used six-letter words. A finer bound would need varied lengths there.
+
+**Word opening docx4j's redlines.**
+- `w5`: Word opened ca2092981's 11 redlines silently (the end pairs, the cell pair, the measure pair, and rounds 1
+  and 2's structure pairs). Every revision was kept. The cell pair also gets Word's own `w:tcPrChange` and
+  `w:trPrChange` bookkeeping, as in `w4`.
+- `w6`: Word opened 9be0a173f's 11 redlines silently, and every count was kept.
+
 ## 4. Phases
 
 0. **Word's compare probed through the bridge** (D3, D4). This goes with phases 3 to 5 and doesn't hold up 1 and 2.
@@ -635,11 +724,54 @@ follow Word, both for Jason (D8 below):
          purpose-built pairs, `dx17-cr096-w6`.
      - **Not in 4a:**
        - split and merge as Word marks them (4b, once 4a has passed its gates).
-     - **Gates to run:**
-       - the validity set;
-       - the Word round, `dx17-cr096-w5` (Jason: "yes, bridge round once 4a is built"): Word at a body's and a cell's
-         end, unequal lengths, punctuation, numbers, repeats, word order, empty paragraphs, a split or merge with one
-         half edited, and Word opening these redlines;
+     - **The Word rounds** `dx17-cr096-w5` and `w6` are read (§3.4).
+       - 4a's last-mark forms are Word's in all 22 cases at a body's or cell's end.
+       - Word's compare loses a control's last mark between anchors, and a deleted cell's last properties. docx4j
+         keeps its own forms there.
+       - Word opened all 22 of docx4j's redlines silently.
+       - Word differs from 4a in its pairing measure and in three forms. Those make up the revision below.
+   - **4a, revised after the rounds (to build).** Fable builds it; Opus reviews the design and the diff (D5).
+     - **R1. The pairing measure is Word's** (§3.4), in place of Dice over letter and digit runs:
+       - a paragraph's tokens are its runs of letters and digits, and each other character that isn't a space (so
+         punctuation and symbols are tokens of their own);
+       - the tokens in common are taken in order (an LCS), weighed by their characters;
+       - the weight is taken over the longer paragraph's characters;
+       - two paragraphs pair at 2/15 or more (13.3%, inside the measured bounds of 12.9% and 13.8%), tested in whole
+         numbers: 15 x common >= 2 x longer;
+       - the most similar pairing in order is kept, as now;
+       - controls are measured the same way, over their text;
+       - two empty paragraphs pair by their markup, weighed below any pair sharing text, as now;
+       - D8's tables and rows are unchanged;
+       - an LCS for every candidate pair would be slow on a long range. A bound comes first: the bag of tokens in
+         common, weighed by characters, is never below the LCS, so a pair below the threshold on the bag needs no
+         LCS. The 3,000-paragraph test must stay about as fast as it is (2 s).
+     - **R2. A pair made only to end a container** (the two last paragraphs, both tails changed, below the threshold)
+       is written in parts: properties diffed alone, the older's content deleted, then the newer's inserted. Word
+       writes it `-12 +12`. A diff alternates word by word on the spaces the two share.
+     - **R3. Both tails changed, the newer's of more than one block, its first a paragraph:**
+       - the older's blocks before its last paragraph are deleted whole;
+       - the older's last paragraph's content is deleted at the head of the newer's first paragraph, whose mark is
+         inserted and whose properties are its own;
+       - the newer's blocks between are inserted whole;
+       - the newer's last paragraph keeps the final mark, has its own content inserted, and records the older last's
+         properties.
+       Where the newer's tail starts with a table or control, the form stays as now (unmeasured).
+     - **R4. A paragraph emptied.** In a gap, where the older's last unpaired block is a paragraph and the newer's
+       first is an empty paragraph, the two are one paragraph: the older's content deleted, the mark kept, the newer's
+       properties recording the older's. Word keeps an emptied paragraph's mark. It deletes an empty paragraph
+       that is filled, and the newer paragraph is inserted, as now.
+     - **Kept as docx4j writes them,** where Word's compare doesn't round-trip (§3.4): a control's last mark, the
+       customXml markup of a control inserted or deleted whole, and a deleted cell's last properties.
+     - **Not in the revision:**
+       - grouping and order inside a pair (phase 5);
+       - split and merge (4b);
+       - the top-level alignment's tie that takes an empty paragraph over an anchor (§3.4, open).
+     - **Tests:** ParagraphPairingTest gains the measured cases as round-trips with Word's mark states (§3.4's
+       measure cases: unequal lengths, the bounds, order, punctuation, repeats; the emptied paragraph; the tails of
+       R2 and R3). Rounds 1, 2 and 5's pairing pairs through the driver give Word's mark state for every paragraph,
+       split and merge (4b) and the alignment tie aside.
+     - **Gates to run** (on the revision):
+       - the validity set (the rerun of 9be0a173f is in hand with the scoring session);
        - the benchmark.
 5. **Finer words.**
    - Punctuation and numbers as tokens: `PUNCTUATION` granularity, or docx4j's own tokenizer feeding diffx, D4.
