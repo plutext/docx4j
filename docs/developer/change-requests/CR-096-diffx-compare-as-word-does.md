@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. Open: the benchmark's references pair differently from the VM's Word near and below 2/15 (§3.5, §4). Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. Open: the benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids, leaving the platform (§3.5). Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -532,6 +532,30 @@ something these pairs don't reproduce: its markup, or text that this measure cou
     deleted is a `w:ins` or `w:del` in its `w:trPr`. Word on the VM writes cell insertions and deletions (§3.3, D8).
   - So two differences from the rounds remain: the platform and build, and these settings. Compatibility mode 14 and
     a shared `w:rsids` table can be tried on the VM's Word; the platform needs Word for Mac.
+- **The benchmark's rsids**, from all 685 test pairs:
+  - Each document is one save that restamped everything. Every paragraph's `w:rsidR` is one session of its own.
+    `w:rsidRDefault` is a second session where the paragraph has runs, else the first.
+  - Runs carry no rsids, and there is no `w:rsidP`. Rows and the section carry the first session; the section's
+    `w:rsidSect` is a shared entry.
+  - The `w:rsids` table holds 10 shared entries and 3 of the document's own, sorted, one of the own entries unused.
+  - So the rsids never mark which paragraphs correspond. Only the shared root and table relate the two documents.
+  - Microsoft documents rsids as there "to facilitate comparing and merging documents" (`Options.StoreRSIDOnSave`).
+    Their documented use is in Combine, and whether Compare uses them is not documented.
+- **Round w10** (`dx17-cr096-w10`; Jason: "stage w10. i expect rsid values are important!"). One body of cases, the
+  same text in nine pairs:
+  - the cases: E1 to E3 a paragraph extended from a prefix at 8.6% and 2%, plain and in the benchmark's form; M1 to
+    M4 one against one at 14% to 19%; F1 and F2 an empty paragraph filled; C1 E2 in a cell;
+  - the variants:
+    - compatibility mode 14, with no rsids, the benchmark's exact pattern, one shared session on all content, a
+      realistic edit history (the shared session on what the two share, the newer's added runs in a session of its
+      own), an unrelated root, and the tables alone;
+    - mode 15, with none, the benchmark's pattern, and the edit history.
+  - Word on the VM decided every case alike in all nine. E1 to E3 were written whole and M1 to M4 paired. F1 and F2
+    were deleted and inserted, and C1 was written whole in its cell's form. Only how it split one inserted
+    paragraph's runs differed.
+  - So on Windows neither the compatibility mode nor the rsids, the benchmark's pattern included, changes Compare's
+    decisions. What is left is the platform: Word for Mac 16.115.1's Compare decides differently from Word 365 for
+    Windows on extended paragraphs, on paragraphs just above 2/15, and on empty paragraphs filled.
 - For phase 5: of the stretches of one paragraph against one that Word writes whole, 293 measure 2/15 or more,
   most of them cells of one to three words, mostly numbers and dates. This measure splits them at their punctuation
   and finds 20% to 70% shared, where Word counts each as one word and finds nothing shared.
