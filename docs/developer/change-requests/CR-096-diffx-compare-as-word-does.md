@@ -517,6 +517,17 @@ something these pairs don't reproduce: its markup, or text that this measure cou
   The cell case was written whole too. So none of these is the cause. The probes' base is in compatibility mode 15
   with no `w:rsids`. What is left: the documents' settings, or the Word, its version, platform or options, that made
   the benchmark's references.
+- **How the benchmark was made** (its own records):
+  - Every file is Word for Mac 16.115.1's, driven by AppleScript: the older by rejecting every change of a markup,
+    the newer by accepting them, and the reference by Compare Documents. Only the author and target are given, so
+    every other compare option (granularity, formatting, moves) is Word for Mac's own default or saved setting, and
+    unrecorded.
+  - Every file is in compatibility mode 14 (these rounds' probes: 15).
+  - A pair's two documents share their `w:rsidRoot` and most of their `w:rsids` table, as two saves of one markup.
+    No paragraph keeps its rsid across them.
+  - The paired prefixes and the one-symbol ones written whole don't differ in any of this.
+  - So three differences from the rounds remain: the platform and build, the compare options, and these settings.
+    Compatibility mode 14 and a shared `w:rsids` table can be tried on the VM's Word; the platform needs Word for Mac.
 - For phase 5: of the stretches of one paragraph against one that Word writes whole, 293 measure 2/15 or more,
   most of them cells of one to three words, mostly numbers and dates. This measure splits them at their punctuation
   and finds 20% to 70% shared, where Word counts each as one word and finds nothing shared.
