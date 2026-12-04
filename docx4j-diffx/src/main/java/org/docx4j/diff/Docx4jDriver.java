@@ -230,7 +230,15 @@ public class Docx4jDriver {
 	 * properties element (w:rPr, w:pPr ...), unless it is content (a w:p, w:r, w:tbl ...), is a formatting
 	 * difference, which diffx2wml writes as a w:rPrChange or w:pPrChange, never as a w:del or w:ins, wherever the
 	 * properties stand, so it passes.
-	 * Matched content inside an inserted or deleted element is not checked here.
+	 * <p>
+	 * Nor may anything be matched inside an inserted or deleted element (an element, properties included, or text
+	 * which isn't white space): what an inserted element holds is in the newer document alone, so a match there has
+	 * taken something of the older's out of its own place.  diffx's walk does that where tags repeat: an older
+	 * paragraph's w:pPr was matched with the w:pPr of a text box's paragraph, inside a run the newer inserted (its
+	 * properties "deleted" there, where no w:pPrChange is written), so the paragraph's own older properties were
+	 * recorded as none, and rejecting the changes lost its numbering and indents; an older empty paragraph was
+	 * matched with one inside an inserted mc:AlternateContent's Fallback.  Until CR-096 phase 5 this was not
+	 * checked.
 	 */
 	static String problemWith(List<Operator> operators, List<XMLToken> tokens) {
 		java.util.Deque<XMLToken> open = new java.util.ArrayDeque<XMLToken>();
@@ -243,6 +251,10 @@ public class Docx4jDriver {
 			XMLTokenType type = token.getType();
 			boolean element = type == XMLTokenType.START_ELEMENT || type == XMLTokenType.ELEMENT;
 			if (element || (type == XMLTokenType.TEXT && !token.isWhitespace())) {
+				if (operator == Operator.MATCH && (inserted > 0 || deleted > 0)) {
+					return "not strictly nested: matched " + (type == XMLTokenType.TEXT ? "text" : "<" + token.getName() + ">")
+							+ " inside " + (inserted > 0 ? "an inserted" : "a deleted") + " element";
+				}
 				boolean formatting = element && properties > 0
 						&& !(W_NS.equals(token.getNamespaceURI()) && CONTENT.contains(localName(token)));
 				if (!formatting
@@ -1210,7 +1222,7 @@ public class Docx4jDriver {
 	 */
 	private static void planGap(List<Sequence> newer, List<Sequence> older, List<Op> ops) {
 		if (newer.isEmpty() && older.isEmpty()) return;
-		boolean other = false, tables = true, held = false; // held: a table or control
+		boolean other = false, tables = true, held = false, alternate = false; // held: a table or control; alternate: a block-level mc:AlternateContent
 		for (int side = 0; side < 2; side++) {
 			for (Sequence item : side == 0 ? newer : older) {
 				if (isMarker(item)) continue;
@@ -1218,15 +1230,17 @@ public class Docx4jDriver {
 				// diffed as a stretch, the older's paragraphs were matched with paragraphs inside its branches)
 				if (!isW(item, WRITTEN_WHOLE) && !isMc(item, "AlternateContent")) other = true;
 				if (!isW(item, "tbl")) tables = false;
-				if (isW(item, "tbl") || isW(item, "sdt") || isMc(item, "AlternateContent")) held = true;
+				if (isW(item, "tbl") || isW(item, "sdt")) held = true;
+				if (isMc(item, "AlternateContent")) alternate = true;
 			}
 		}
 		if (other) {
 			ops.add(stretch(newer, older, null));
 			return;
 		}
-		if (held && !newer.isEmpty() && !older.isEmpty()) {
-			logWhole(false, tables ? "tables only, unpaired" : "an unpaired table or control", newer, older);
+		if ((held || alternate) && !newer.isEmpty() && !older.isEmpty()) {
+			logWhole(false, tables ? "tables only, unpaired" : !alternate ? "an unpaired table or control"
+					: held ? "an unpaired table or control, and block-level mc:AlternateContent" : "block-level mc:AlternateContent, unpaired", newer, older);
 		}
 		// A paragraph emptied: Word keeps its mark and deletes its text (CR-096 section 3.4).  (One filled is deleted,
 		// and the new one inserted, as any two unalike.)

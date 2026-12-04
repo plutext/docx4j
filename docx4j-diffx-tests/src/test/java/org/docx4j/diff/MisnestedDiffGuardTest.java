@@ -19,6 +19,7 @@
 package org.docx4j.diff;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -100,6 +101,49 @@ public class MisnestedDiffGuardTest {
 		assertTrue(out, out.contains("New heading") && out.contains("Old bold text"));
 	}
 
+	/**
+	 * A numbered, indented, justified paragraph, to which the newer adds a run holding a shape whose two forms (the
+	 * DrawingML Choice, the VML Fallback) each hold a text box with a paragraph of its own.  diffx matched the older
+	 * paragraph's w:pPr with the w:pPr of the Fallback's text-box paragraph, inside the inserted run: the paragraph's
+	 * own properties were then recorded as none (an empty w:pPr in its w:pPrChange), and rejecting the changes lost
+	 * its numbering, spacing, indents and justification.  Nothing may be matched inside an inserted element: the
+	 * guard refuses that script, and the properties are diffed alone.
+	 */
+	@Test
+	public void propertiesAreNotMatchedIntoAnInsertedTextBox() throws Exception {
+		String ns = NS + " xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:v=\"urn:schemas-microsoft-com:vml\""
+				+ " xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\""
+				+ " xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"";
+		String pPr = "<w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr><w:spacing w:after=\"240\"/>"
+				+ "<w:ind w:left=\"540\" w:hanging=\"270\"/><w:jc w:val=\"both\"/></w:pPr>";
+		String box = "<w:txbxContent><w:p><w:pPr><w:jc w:val=\"both\"/></w:pPr><w:r><w:t>Seal</w:t></w:r></w:p></w:txbxContent>";
+		String shape = "<w:r><mc:AlternateContent><mc:Choice Requires=\"wps\"><w:drawing><wp:anchor distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\""
+				+ " simplePos=\"0\" relativeHeight=\"1\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/>"
+				+ "<wp:positionH relativeFrom=\"column\"><wp:posOffset>0</wp:posOffset></wp:positionH>"
+				+ "<wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx=\"900000\" cy=\"400000\"/>"
+				+ "<wp:wrapNone/><wp:docPr id=\"1\" name=\"Oval 1\"/><wp:cNvGraphicFramePr/><a:graphic>"
+				+ "<a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr/><wps:spPr>"
+				+ "<a:prstGeom prst=\"ellipse\"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx>" + box + "</wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData>"
+				+ "</a:graphic></wp:anchor></w:drawing></mc:Choice><mc:Fallback><w:pict><v:oval style=\"width:70pt;height:30pt\"><v:textbox>" + box
+				+ "</v:textbox></v:oval></w:pict></mc:Fallback></mc:AlternateContent></w:r>";
+		String same = "<w:p><w:r><w:t>This paragraph is the same in both documents, and unlike any other.</w:t></w:r></w:p>";
+		String sect = "<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/></w:sectPr>";
+		Body older = ((Document) XmlUtils.unmarshalString("<w:document " + ns + "><w:body>" + same + "<w:p>" + pPr
+				+ "<w:r><w:t>Signed</w:t></w:r></w:p>" + sect + "</w:body></w:document>")).getBody();
+		Body newer = ((Document) XmlUtils.unmarshalString("<w:document " + ns + "><w:body>" + same + "<w:p>" + shape
+				+ "<w:r><w:t>Signed and sealed by the parties</w:t></w:r></w:p>" + sect + "</w:body></w:document>")).getBody();
+		String out = redline(newer, older);
+		assertEquals(out, 0, misnested(out));
+		java.util.regex.Matcher change = java.util.regex.Pattern.compile("(?s)<w:pPrChange [^>]*>(.*?)</w:pPrChange>").matcher(out);
+		assertTrue("the older's paragraph properties are recorded: " + out, change.find());
+		String recorded = change.group(1);
+		assertTrue(recorded, recorded.contains("<w:numId w:val=\"1\"/>") && recorded.contains("w:after=\"240\"") && recorded.contains("w:hanging=\"270\"")
+				&& recorded.contains("<w:jc w:val=\"both\"/>"));
+		assertFalse("one paragraph's properties changed, no more: " + out, change.find());
+		// each text box's paragraph is the newer's, unchanged in its properties
+		assertEquals(out, 2, out.split("<w:txbxContent", -1).length - 1);
+	}
+
 	/** What diffx itself makes of that pair's changed paragraphs: the raw edit script, before the guard */
 	static String rawProblem(String newerP, String olderP) throws Exception {
 		DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
@@ -142,11 +186,15 @@ public class MisnestedDiffGuardTest {
 		assertNull(Docx4jDriver.problemWith(ops(M, M, M, M, M), tokens));
 		assertNull(Docx4jDriver.problemWith(ops(I, I, I, I, I), tokens));
 		assertNull(Docx4jDriver.problemWith(ops(M, D, D, D, M), tokens));
-		assertNull("matched content in an inserted element isn't checked", Docx4jDriver.problemWith(ops(I, M, M, M, I), tokens));
+		// (not checked until CR-096 phase 5)
+		String matched = Docx4jDriver.problemWith(ops(I, M, M, M, I), tokens);
+		assertNotNull("matched content in an inserted element", matched);
+		assertTrue(matched, matched.startsWith("not strictly nested: matched <b> inside an inserted element"));
+		assertNotNull("matched text in a deleted element", Docx4jDriver.problemWith(ops(M, D, M, D, M), tokens));
 		String nested = Docx4jDriver.problemWith(ops(I, D, D, D, I), tokens);
 		assertNotNull(nested);
 		assertTrue(nested, nested.startsWith("not strictly nested: deleted <b>"));
-		String text = Docx4jDriver.problemWith(ops(D, M, I, M, D), tokens);
+		String text = Docx4jDriver.problemWith(ops(D, D, I, D, D), tokens);
 		assertNotNull(text);
 		assertTrue(text, text.startsWith("not strictly nested: inserted text"));
 		// <a> <b> text </a> </b>: an end tag closing the wrong element
@@ -174,7 +222,11 @@ public class MisnestedDiffGuardTest {
 		List<XMLToken> cell = tokens("<w:tc " + NS + "><w:p><w:r><w:rPr><w:b/></w:rPr></w:r></w:p></w:tc>");
 		assertEquals(10, cell.size());
 		Operator M = Operator.MATCH, I = Operator.INS, D = Operator.DEL;
-		assertNull(Docx4jDriver.problemWith(ops(I, M, M, M, D, D, M, M, M, I), cell));
+		assertNull(Docx4jDriver.problemWith(ops(I, I, I, I, D, D, I, I, I, I), cell));
+		assertNull(Docx4jDriver.problemWith(ops(M, M, M, I, D, D, I, M, M, M), cell));
+		// but nothing is matched inside an inserted element, properties or not (CR-096 phase 5)
+		assertNotNull(Docx4jDriver.problemWith(ops(I, M, M, M, D, D, M, M, M, I), cell));
+		assertNotNull(Docx4jDriver.problemWith(ops(I, I, I, M, D, D, M, I, I, I), cell));
 		// the same deleted w:b, but outside any properties (straight in the run): caught
 		List<XMLToken> bare = tokens("<w:tc " + NS + "><w:p><w:r><w:b/></w:r></w:p></w:tc>");
 		assertNotNull(Docx4jDriver.problemWith(ops(I, M, M, D, D, M, M, I), bare));
