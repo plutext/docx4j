@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built, its validity set passed (100 accepted, 99 rejected exact), its benchmark to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; its benchmark shows three paragraph-level shapes for a next round (A to C). Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -731,7 +731,7 @@ The rest of the fit:
          keeps its own forms there.
        - Word opened all 22 of docx4j's redlines silently.
        - Word differs from 4a in its pairing measure and in three forms. Those make up the revision below.
-   - **4a, revised after the rounds (built; its validity set passed, its benchmark to run).** Fable builds it; Opus reviews the design and the diff (D5).
+   - **4a, revised after the rounds (DONE: its validity set and benchmark passed).** Fable builds it; Opus reviews the design and the diff (D5).
      - **R1. The pairing measure is Word's** (§3.4), in place of Dice over letter and digit runs:
        - a paragraph's tokens are its runs of letters and digits, and each other character that isn't a space (so
          punctuation and symbols are tokens of their own);
@@ -823,7 +823,43 @@ The rest of the fit:
        - Stretches written whole: 29 for an unpaired table or control and 1 too large, in 28 pairs (was 30 and 1,
          in 29).
        - Word's redlines of the set weren't read.
-     - **Gate to run:** the benchmark (dev, then test) through the scoring session.
+     - **The benchmark** (707439405 against a5bb62017, 4 December 2026):
+       - Test 92.55 (was 91.05), dev 92.80 (was 91.73). All 685 and all 48 compare; none fails or times out; text
+         integrity holds in every one.
+       - On test, insertion F1 went from 0.930 to 0.943, deletion F1 from 0.810 to 0.839, and fidelity from 0.991
+         to 0.995 (its styles measure from 0.971 to 0.986).
+       - The structural round-trip (§2.6) fails none of the 685 (was 125) and none of the 48 dev pairs (was 7).
+         That check sets empty paragraphs aside.
+       - Ranges written whole:
+         - the guard: none (was 6). The six ranges are now planned as unpaired tables or controls;
+         - the 5,000-token fallback: none (was 40);
+         - the driver: 9 stretches in 7 pairs, each an unpaired table or control.
+       - 632 pairs moved, 507 up. By half a point or more, 305 went up and 19 down.
+       - The 70 pairs that had a range of 5,000 tokens or more went from 89.40 to 93.27; the other 615 from 91.23 to
+         92.46. Phase 3's one fall, a cell of short paragraphs each extended, went from 73.44 to 98.48.
+       - The run took 14 minutes at two JVMs, as before; the slowest pair took 3.7 s.
+     - **What the benchmark shows next.** These are shapes from the scoring session's reading of Word's references:
+       - **A. An empty paragraph as an anchor.** The older has [P, empty] and the newer [empty, P′]. The top-level
+         alignment matches the two empty paragraphs, so P and P′ fall on opposite sides of them and are written
+         whole. Word pairs P with P′ and writes the empty paragraph as inserted on one side and deleted on the other.
+         This is the tie of §3.4 (Z1, Z2). On test it occurs 594 times in 216 pairs, the largest gap left at
+         paragraph level.
+       - **B. An empty paragraph filled.** Where the older has an empty paragraph and the newer has text, 4a deletes
+         the empty paragraph and inserts a new one, because an empty paragraph shares nothing under R1. That is
+         Word's form one against one between anchors (§3.4). Word's references, though, write that form much less
+         often:
+         - Word's references: 1,039 times in 360 test pairs;
+         - 4a: 6,513 times in 588 pairs;
+         - a5bb62017: 10 times in 9 pairs (its word diff put the text into the empty paragraph).
+         So Word fills an empty paragraph in contexts the rounds haven't measured. No score sees this, since
+         paragraph marks aren't scored tokens, but a reader sees a deleted mark beside each new paragraph.
+       - **C. A short paragraph extended.** A heading of 52 characters extended to 597 measures 8.7%, below 2/15. In
+         a body, Word pairs it. In a cell, Word writes the same shape whole (7.2% to 9.1%). So Word's pairing differs
+         by context: body against cell, the gap's shape, or the paragraph's style. The largest fall, 9.45 points, is
+         this shape.
+       - **D. Word alignment inside a pair.** A paragraph diffed alone can align worse than it did within a long
+         sequence. One case is a sentence inserted before a kept one, where the words alternate inserted and deleted
+         because the spaces between them match. That is phase 5's: spaces as tokens.
 5. **Finer words.**
    - Punctuation and numbers as tokens: `PUNCTUATION` granularity, or docx4j's own tokenizer feeding diffx, D4.
    - No delete-and-reinsert of a space at a run boundary.
