@@ -1617,8 +1617,17 @@ code), the same on every pair as c79b42982's. Each case lies between anchors tha
          `w:rPrChange` count fell from 1,616 to 399.
        - Pairings at 13.3 to 15%: docx4j pairs 22 and Word 9 of them (bbcc0f209: 21 and 8).
        - **A defect, new at phase 5.** In one dev pair, one paragraph's unchanged 22-token tail is deleted and written
-         again just before itself, beside a deletion of 64 tokens. bbcc0f209 kept the tail, and Word keeps it too. The
-         benchmark session is to send its shape with invented text.
+         again just before itself, beside a deletion of 64 tokens. bbcc0f209 kept the tail, and Word keeps it too.
+       - **Fixed (bfe6c9d8b, 5 December 2026),** by Fable; Opus reviewed and reran the tests. The benchmark session's
+         invented-text copy of the paragraph reproduced it alone.
+         - The cause is in diffx's table. Every `w:r` start tag equals every other, and so do the tags inside two runs.
+           So the table counted a path taking the newer run's tags from one older run and its text from another, as
+           long as the right path. The walk took it.
+         - Now each run of text is partnered with the run of the other side holding most of the words its own are
+           matched with, where that is mutual (`RunBoundaries.runs`). In the alignment a run's tokens equal only its
+           partner's (`EditScript`). A run with no partner is as before.
+         - The tail is kept. Word's round w11 pairs give the same redlines as before, and no golden moves. The probe
+           pairs give 40, as before. docx4j-diffx-tests gives 152 pass and 1 skipped.
      - **Word round w11 read** (§3.10). Of the provisional rules, the no-break space, U+2019, the other delimiters,
        Arabic, Hebrew and Devanagari are measured as built. These differ:
        - ties (Word changes late);
@@ -1631,8 +1640,7 @@ code), the same on every pair as c79b42982's. Each case lies between anchors tha
        - the Han and kana pairing ruling, contradicted.
 
        Two are phase 4's and appear here: body cuts, which Word pairs, and a cross-anchor match.
-     - **Still to run:** the benchmark's test split (Jason's word, in the benchmark session); the tail defect above
-       (with Fable).
+     - **Still to run:** the benchmark's test split (Jason's word, in the benchmark session).
    - **5b, the revision after round w11** (Jason, 5 December 2026: "go ahead with the phase 5 revision as you
      proposed"). Fable builds it after the tail fix, and Opus reviews (D5). Its gates are phase 5's: the tests, Word's
      probe pairs (w11's added), the validity set, the benchmark.
