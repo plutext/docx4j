@@ -440,14 +440,278 @@ public class ParagraphPairingTest {
 		assertEquals("INS [+It also warrants that they conform to the agreed specification in all material respects.+]", view.get(2));
 	}
 
-	/** A split and a merge, nothing else edited, round-trip (as Word marks them: a later step) */
+	// --- a paragraph split, or paragraphs merged (phase 4b) ----------------------------------------------------
+
+	/** Three sentences of ten made-up words, each word five letters */
+	private static final String S1 = "alban berol cadiz dorne elmar fosca girta holme ivrea jurat.",
+			S2 = "kelso lumen mirza norba oswin pradu quila rhone salva tigre.",
+			S3 = "ulmer varna welby xenia yarra zobel adige bursa corfu dalat.";
+
+	/** A paragraph of this alignment (none if null) holding this content (runs) */
+	private static String pr(String jc, String content) {
+		return "<w:p>" + (jc == null ? "" : "<w:pPr><w:jc w:val=\"" + jc + "\"/></w:pPr>") + content + "</w:p>";
+	}
+
+	private static String r(String rPr, String text) {
+		return "<w:r>" + (rPr == null ? "" : "<w:rPr>" + rPr + "</w:rPr>") + "<w:t xml:space=\"preserve\">" + text + "</w:t></w:r>";
+	}
+
+	/** Whether any paragraph of the redline is inserted or deleted whole: its mark, and all of its text */
+	private static boolean anyWhole(List<String> view) {
+		for (String line : view) {
+			if (line.matches("INS \\[\\+[^\\[\\]]+\\+\\]") || line.matches("DEL \\[-[^\\[\\]]+-\\]")) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * A split and a merge, nothing else edited, as Word marks them (section 3.1): the first part's mark inserted and
+	 * the space which joined the two deleted, at its end; the first paragraph's mark deleted and a space inserted, at
+	 * the head of the second.  The last part keeps the mark and records the older's alignment.
+	 */
 	@Test
-	public void aSplitAndAMergeRoundTrip() throws Exception {
+	public void aSplitAndAMergeAsWordMarksThem() throws Exception {
 		Body o = body(anchor(1), p("left", "This paragraph is one sentence here. In the newer document this second sentence is its own paragraph."),
 				anchor(2), p("center", "These two short paragraphs"), p("right", "become one in the newer document."), anchor(3));
-		Body n = body(anchor(1), p("left", "This paragraph is one sentence here."), p("left", "In the newer document this second sentence is its own paragraph."),
+		Body n = body(anchor(1), p("left", "This paragraph is one sentence here."), p("both", "In the newer document this second sentence is its own paragraph."),
 				anchor(2), p("right", "These two short paragraphs become one in the newer document."), anchor(3));
-		roundTrips(n, o);
+		String redline = roundTrips(n, o);
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)),
+				"INS This paragraph is one sentence here.[- -]", "kept In the newer document this second sentence is its own paragraph.",
+				"kept " + text(anchor(2)),
+				"DEL These two short paragraphs", "kept [+ +]become one in the newer document.",
+				"kept " + text(anchor(3))), view(redline));
+		assertEquals(redline, 1, count(redline, "<w:pPrChange ")); // the split's last part: both, was left
+	}
+
+	private static String text(String paragraph) {
+		return paragraph.replaceAll("<[^>]+>", "");
+	}
+
+	/**
+	 * A split and a merge with a word of one half changed (section 3.4, S1 to S4): Word marks the split or the merge,
+	 * and the word; the unedited half's text is all kept.
+	 */
+	@Test
+	public void aSplitOrMergeWithOneHalfEdited() throws Exception {
+		String e1 = S1.replace("fosca", "fusco"), e2 = S2.replace("pradu", "prida");
+		// S1, S2: split, the first half edited; the second
+		for (int c = 0; c < 2; c++) {
+			Body o = body(anchor(1), p("left", S1 + " " + S2), anchor(2));
+			Body n = body(anchor(1), p("center", c == 0 ? e1 : S1), p("right", c == 0 ? S2 : e2), anchor(2));
+			List<String> view = view(roundTrips(n, o));
+			assertEquals(view.toString(), 4, view.size());
+			if (c == 0) {
+				assertTrue(view.toString(), view.get(1).startsWith("INS alban berol cadiz dorne elmar [") && view.get(1).endsWith("] girta holme ivrea jurat.[- -]"));
+				assertTrue(view.toString(), view.get(1).contains("[-fosca-]") && view.get(1).contains("[+fusco+]"));
+				assertEquals("kept " + S2, view.get(2));
+			} else {
+				assertEquals("INS " + S1 + "[- -]", view.get(1));
+				assertTrue(view.toString(), view.get(2).startsWith("kept kelso lumen mirza norba oswin [") && view.get(2).endsWith("] quila rhone salva tigre."));
+				assertTrue(view.toString(), view.get(2).contains("[-pradu-]") && view.get(2).contains("[+prida+]"));
+			}
+		}
+		// S3, S4: merged, the first half edited; the second
+		for (int c = 0; c < 2; c++) {
+			Body o = body(anchor(1), p("center", S1), p("right", S2), anchor(2));
+			Body n = body(anchor(1), p("left", (c == 0 ? e1 : S1) + " " + (c == 0 ? S2 : e2)), anchor(2));
+			List<String> view = view(roundTrips(n, o));
+			assertEquals(view.toString(), 4, view.size());
+			if (c == 0) {
+				assertTrue(view.toString(), view.get(1).startsWith("DEL alban berol cadiz dorne elmar [") && view.get(1).endsWith("] girta holme ivrea jurat."));
+				assertTrue(view.toString(), view.get(1).contains("[-fosca-]") && view.get(1).contains("[+fusco+]"));
+				assertEquals("kept [+ +]" + S2, view.get(2));
+			} else {
+				assertEquals("DEL " + S1, view.get(1));
+				assertTrue(view.toString(), view.get(2).startsWith("kept [+ +]kelso lumen mirza norba oswin [") && view.get(2).endsWith("] quila rhone salva tigre."));
+				assertTrue(view.toString(), view.get(2).contains("[-pradu-]") && view.get(2).contains("[+prida+]"));
+			}
+		}
+	}
+
+	/** A sentence with k of its ten words replaced, from its second */
+	private static String edited(String sentence, int k) {
+		String[] words = sentence.substring(0, sentence.length() - 1).split(" ");
+		StringBuilder b = new StringBuilder();
+		for (int i = 0; i < words.length; i++) b.append(i == 0 ? "" : " ").append(i >= 1 && i <= k ? "zz" + i + "qq" : words[i]);
+		return b + ".";
+	}
+
+	/**
+	 * The (provisional) constant: an unpaired paragraph is a part when 2/3 of the longer of it and its slice is in
+	 * common.  With 3 of its 10 five-letter words replaced, 36 characters of 51 are (0.71): a split, or a merge.  With
+	 * 4 replaced, 31 of 51 (0.61), or 7, it stays a paragraph inserted or deleted whole beside the pair, though it
+	 * shares words with what the pair leaves over.
+	 */
+	@Test
+	public void howMuchOfAHalfMayBeEdited() throws Exception {
+		assertTrue(Docx4jDriver.continues(36, 51, 51));
+		assertFalse(Docx4jDriver.continues(31, 51, 51));
+		assertTrue(Docx4jDriver.continues(2, 3, 3));
+		assertFalse(Docx4jDriver.continues(2, 3, 4)); // over the longer of the two
+		for (int k : new int[] { 3, 4, 7 }) {
+			Body o = body(anchor(1), p("left", S1 + " " + S2), anchor(2));
+			Body n = body(anchor(1), p("center", S1), p("right", edited(S2, k)), anchor(2));
+			List<String> view = view(roundTrips(n, o));
+			assertEquals(view.toString(), 4, view.size());
+			if (k == 3) {
+				assertEquals("INS " + S1 + "[- -]", view.get(1));
+				assertTrue(view.toString(), view.get(2).startsWith("kept kelso ") && view.get(2).endsWith(" oswin pradu quila rhone salva tigre."));
+			} else {
+				assertTrue(view.toString(), view.get(1).startsWith("kept " + S1.substring(0, S1.length() - 1)));
+				assertEquals("INS [+" + edited(S2, k) + "+]", view.get(2));
+			}
+			// merged
+			view = view(roundTrips(o, n));
+			assertEquals(view.toString(), 4, view.size());
+			if (k == 3) {
+				assertEquals("DEL " + S1, view.get(1));
+				assertTrue(view.toString(), view.get(2).startsWith("kept [+ +]kelso ") && view.get(2).endsWith(" oswin pradu quila rhone salva tigre."));
+			} else {
+				assertTrue(view.toString(), view.get(1).startsWith("kept " + S1.substring(0, S1.length() - 1)));
+				assertEquals("DEL [-" + edited(S2, k) + "-]", view.get(2));
+			}
+		}
+	}
+
+	/**
+	 * The word beside the cut replaced: what is deleted where the parts met ends the first paragraph, before its
+	 * inserted mark (as Word orders a replacement: the deleted, then the inserted, marks included; unmeasured for a
+	 * split); merged, what is inserted there starts the second paragraph, after the deleted mark.
+	 */
+	@Test
+	public void theWordBesideTheCutReplaced() throws Exception {
+		Body o = body(anchor(1), p("left", S1 + " " + S2), anchor(2));
+		Body n = body(anchor(1), p("center", S1), p("right", S2.replace("kelso", "kirby")), anchor(2));
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "INS " + S1 + "[- kelso -]", "kept [+kirby +]" + S2.substring(6), "kept " + text(anchor(2))),
+				view(roundTrips(n, o)));
+		List<String> view = view(roundTrips(o, n));
+		assertEquals(view.toString(), "DEL " + S1, view.get(1));
+		assertTrue(view.toString(), view.get(2).startsWith("kept [") && view.get(2).contains("[-kirby") && view.get(2).endsWith(S2.substring(6)));
+	}
+
+	/** The halves in the other order are not a split: the older is paired with one, and the other is inserted whole */
+	@Test
+	public void aSplitWithItsHalvesSwappedIsNotOne() throws Exception {
+		Body o = body(anchor(1), p("left", S1 + " " + S2), anchor(2));
+		Body n = body(anchor(1), p("center", S2), p("right", S1), anchor(2));
+		List<String> view = view(roundTrips(n, o));
+		assertEquals(view.toString(), 4, view.size());
+		assertTrue(view.toString(), anyWhole(view));
+		view = view(roundTrips(o, n));
+		assertEquals(view.toString(), 4, view.size());
+		assertTrue(view.toString(), anyWhole(view));
+	}
+
+	/** Three parts: every part but the last has its mark inserted (split) or deleted (merge), and all the text is kept */
+	@Test
+	public void aSplitInThreeAndThreeMerged() throws Exception {
+		Body o = body(anchor(1), p("left", S1 + " " + S2 + " " + S3), anchor(2));
+		Body n = body(anchor(1), p("center", S1), p("right", S2), p("both", S3), anchor(2));
+		String redline = roundTrips(n, o);
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "INS " + S1 + "[- -]", "INS " + S2 + "[- -]", "kept " + S3,
+				"kept " + text(anchor(2))), view(redline));
+		assertEquals(redline, 1, count(redline, "<w:pPrChange "));
+		redline = roundTrips(o, n);
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "DEL " + S1, "DEL [+ +]" + S2, "kept [+ +]" + S3,
+				"kept " + text(anchor(2))), view(redline));
+		assertEquals(redline, 1, count(redline, "<w:pPrChange "));
+	}
+
+	/** A split and a merge at a body's end, at a cell's and in a control: the last part keeps the container's last mark */
+	@Test
+	public void aSplitOrMergeAtAContainersEnd() throws Exception {
+		String one = p("left", S1 + " " + S2), two = p("center", S1) + p("right", S2.replace("pradu", "prida"));
+		for (int c = 0; c < 6; c++) {
+			String older = c % 2 == 0 ? one : two, newer = c % 2 == 0 ? two : one;
+			Body o, n;
+			if (c < 2) {
+				o = body(anchor(1), older);
+				n = body(anchor(1), newer);
+			} else if (c < 4) {
+				o = body(anchor(1), tbl(older), anchor(2));
+				n = body(anchor(1), tbl(newer), anchor(2));
+			} else {
+				o = body(anchor(1), sdt("7", older), anchor(2));
+				n = body(anchor(1), sdt("7", newer), anchor(2));
+			}
+			List<String> view = view(roundTrips(n, o));
+			assertEquals(view.toString(), c < 2 ? 3 : 4, view.size());
+			assertEquals(view.toString(), c % 2 == 0 ? "INS " + S1 + "[- -]" : "DEL " + S1, view.get(1));
+			assertTrue(view.toString(), view.get(2).startsWith(c % 2 == 0 ? "kept kelso " : "kept [+ +]kelso "));
+			assertFalse(view.toString(), anyWhole(view));
+		}
+	}
+
+	/**
+	 * A split followed by paragraphs appended at the body's end, and a merge by paragraphs removed there: the split's
+	 * or merge's last part is the paragraph in both documents whose mark the tail takes ({@link #theBodysLastMark}).
+	 */
+	@Test
+	public void aSplitOrMergeBeforeAChangedTail() throws Exception {
+		Body o = body(anchor(1), p("left", S1 + " " + S2));
+		Body n = body(anchor(1), p("center", S1), p("right", S2), p("both", "First appended!"), p("start", "Second appended!"));
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "INS " + S1 + "[- -]", "INS " + S2, "INS [+First appended!+]",
+				"kept [+Second appended!+]"), view(roundTrips(n, o)));
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "DEL " + S1, "DEL [+ +]" + S2, "DEL [-First appended!-]",
+				"kept [-Second appended!-]"), view(roundTrips(o, n)));
+	}
+
+	/**
+	 * Where the cut falls in a run, the run is closed and opened again with its properties; where it falls between
+	 * two runs, nothing is: rejecting gives the two runs there were.
+	 */
+	@Test
+	public void theCutInARunAndBetweenRuns() throws Exception {
+		// one bold run, cut inside it
+		Body o = body(anchor(1), pr("left", r("<w:b/>", S1 + " " + S2)), anchor(2));
+		Body n = body(anchor(1), pr("center", r("<w:b/>", S1)), pr("right", r("<w:b/>", S2)), anchor(2));
+		String redline = roundTrips(n, o);
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "INS " + S1 + "[- -]", "kept " + S2, "kept " + text(anchor(2))), view(redline));
+		assertEquals(redline, 0, count(redline, "<w:rPrChange "));
+		redline = roundTrips(o, n);
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "DEL " + S1, "kept [+ +]" + S2, "kept " + text(anchor(2))), view(redline));
+		assertEquals(redline, 0, count(redline, "<w:rPrChange "));
+		// two runs, the second italic, cut between them
+		o = body(anchor(1), pr("left", r("<w:b/>", S1 + " ") + r("<w:i/>", S2)), anchor(2));
+		n = body(anchor(1), pr("center", r("<w:b/>", S1)), pr("right", r("<w:i/>", S2)), anchor(2));
+		redline = roundTrips(n, o);
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "INS " + S1 + "[- -]", "kept " + S2, "kept " + text(anchor(2))), view(redline));
+		assertEquals(redline, 0, count(redline, "<w:rPrChange "));
+		WordprocessingMLPackage rejected = asPackage(redline);
+		TrackedChanges.rejectAll(rejected);
+		assertEquals(1, count(XmlUtils.marshaltoString(rejected.getMainDocumentPart().getJaxbElement().getBody().getContent().get(1)), "<w:i/>"));
+	}
+
+	/**
+	 * Left as a pair and a paragraph inserted whole: a cut inside something other than a run (a smart tag, a hyperlink); inside a text token; a first part
+	 * which ends a section; a bookmark between the parts; an empty paragraph beside the pair.
+	 */
+	@Test
+	public void whatIsNotWrittenAsASplit() throws Exception {
+		String link = "<w:smartTag w:uri=\"urn:x\" w:element=\"place\">", sect = "<w:pPr><w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/></w:sectPr></w:pPr>";
+		String[][][] cases = {
+				// a smart tag (as a hyperlink would be) open at the cut
+				{ { pr(null, link + r(null, S1 + " " + S2) + "</w:smartTag>") }, { pr(null, link + r(null, S1) + "</w:smartTag>"), pr(null, link + r(null, S2) + "</w:smartTag>") } },
+				// the cut inside a text token
+				{ { p(S1.replace("jurat.", "jurat;") + S2) }, { p(S1.replace("jurat.", "jurat;")), p(S2) } },
+				// the first part ends a section
+				{ { p(S1 + " " + S2) }, { "<w:p>" + sect + r(null, S1) + "</w:p>", p(S2) } },
+				// a bookmark between the parts
+				{ { p(S1 + " " + S2) }, { p(S1), "<w:bookmarkStart w:id=\"5\" w:name=\"here\"/><w:bookmarkEnd w:id=\"5\"/>", p(S2) } },
+		};
+		for (String[][] c : cases) {
+			Body o = body(anchor(1), join(c[0]), anchor(2)), n = body(anchor(1), join(c[1]), anchor(2));
+			List<String> view = view(roundTrips(n, o));
+			assertEquals(view.toString(), 4, view.size());
+			assertTrue(view.toString(), anyWhole(view));
+		}
+		// an empty paragraph is never a part
+		Body o = body(anchor(1), p("left", S1 + " " + S2), anchor(2));
+		Body n = body(anchor(1), p("center", ""), p("right", S1 + " " + S2.replace("pradu", "prida")), anchor(2));
+		List<String> view = view(roundTrips(n, o));
+		assertEquals(view.toString(), "INS ", view.get(1));
+		assertTrue(view.toString(), view.get(2).startsWith("kept " + S1 + " kelso"));
 	}
 
 	/** A paired paragraph whose alignment changes, with a word edited: the older alignment is recorded */

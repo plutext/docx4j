@@ -419,15 +419,415 @@ public class Docx4jDriver {
 			older = older.subList(0, older.size() - 1);
 		}
 		int i0 = 0, j0 = 0;
-		for (int[] pair : pairs(newer, older, PARAGRAPH_OR_CONTROL, true)) {
-			planGap(newer.subList(i0, pair[0]), older.subList(j0, pair[1]), ops);
-			Sequence n = newer.get(pair[0]);
-			ops.add(new Op(isW(n, "p") ? Step.PARAGRAPHS : Step.ALONE, n, older.get(pair[1])));
-			i0 = pair[0] + 1;
-			j0 = pair[1] + 1;
+		List<int[]> paired = pairs(newer, older, PARAGRAPH_OR_CONTROL, true);
+		java.util.Map<String, Integer> dictionary = new java.util.HashMap<String, Integer>();
+		for (int k = 0; k < paired.size(); k++) {
+			int[] pair = paired.get(k);
+			Sequence n = newer.get(pair[0]), o = older.get(pair[1]);
+			int n0 = pair[0], n1 = n0, o0 = pair[1], o1 = o0;
+			Division split = null, merge = null;
+			if (isW(n, "p") && isW(o, "p") && !n.equals(o)) {
+				// the paragraphs with no pair beside this pair, up to the next pair: is one a further part of it?
+				int nTo = k + 1 < paired.size() ? paired.get(k + 1)[0] : newer.size();
+				int oTo = k + 1 < paired.size() ? paired.get(k + 1)[1] : older.size();
+				if (i0 < n0 || n0 + 1 < nTo) split = Division.of(newer, i0, nTo, n0, o, true, dictionary);
+				if (split == null && (j0 < o0 || o0 + 1 < oTo)) merge = Division.of(older, j0, oTo, o0, n, false, dictionary);
+			}
+			if (split != null) {
+				n0 = split.first;
+				n1 = split.last;
+			} else if (merge != null) {
+				o0 = merge.first;
+				o1 = merge.last;
+			}
+			planGap(newer.subList(i0, n0), older.subList(j0, o0), ops);
+			if (split != null) {
+				// each newer part against its slice of the older: all but the last with its mark inserted
+				for (int i = n0; i <= n1; i++) {
+					Op op = new Op(Step.PARAGRAPHS, newer.get(i), split.slices.get(i - n0));
+					if (i < n1) op.mark = MARK_INSERTED;
+					ops.add(op);
+				}
+			} else if (merge != null) {
+				// each older part against its slice of the newer: all but the last with its mark deleted
+				for (int j = o0; j <= o1; j++) {
+					Op op = new Op(Step.PARAGRAPHS, merge.slices.get(j - o0), older.get(j));
+					if (j < o1) op.mark = MARK_DELETED;
+					ops.add(op);
+				}
+			} else {
+				ops.add(new Op(isW(n, "p") ? Step.PARAGRAPHS : Step.ALONE, n, o));
+			}
+			i0 = n1 + 1;
+			j0 = o1 + 1;
 		}
 		planGap(newer.subList(i0, newer.size()), older.subList(j0, older.size()), ops);
 		if (ns != null) ops.add(new Op(Step.ALONE, ns, os));
+	}
+
+	/**
+	 * A paragraph with no pair, beside a pair, is a further part of the pair's paragraph when at least this share of
+	 * it (2/3) is found in the part of that paragraph the pair leaves over ({@link #continues}).  PROVISIONAL: Word's
+	 * value is only known to lie above 0.48 and at or below 0.90.
+	 */
+	static final int PART_SIMILARITY_NUMERATOR = 2, PART_SIMILARITY_DENOMINATOR = 3;
+
+	/** The most cells (tokens of the paragraph cut, times those of two parts) weighed to place one cut */
+	private static final long MOST_CUT_CELLS = 4000000L;
+
+	/**
+	 * Whether a paragraph is a part of the paragraph a cut is made in, given the slice the cut leaves it: the tokens
+	 * the two have in common, in order, weighed by their characters (Word's measure, {@link Bag#anchored}), are at
+	 * least 2/3 of the longer one's characters, tested in whole numbers.
+	 * <p>
+	 * The constant is provisional.  Word's own redlines of purpose-built pairs say this much (CR-096): a paragraph
+	 * split in two, or two merged, nothing else changed, is marked as a split or a merge (section 3.1: both parts
+	 * measure 1); so is one with a word of ten changed in one half (section 3.4, S1 to S4: that half measures 0.90
+	 * against its slice, 55 characters of 61); a paragraph split with both halves edited is not (section 3.2: Word
+	 * pairs the older with the first new paragraph and inserts the second whole, which measures 0.48 against its
+	 * slice, 36 characters of 75).  Two readings fit those: this one, a similarity somewhere above 0.48 and at or
+	 * below 0.90; or that what the pair deletes must run to the pair's edge beside the unpaired paragraph, with
+	 * nothing kept between (in the section 3.2 case the older's only full stop is kept after the deleted text, and in
+	 * every case marked as a split or merge nothing is).  A Word round is to tell them apart.
+	 *
+	 * @param common the characters of the tokens the part and its slice have in common, in order
+	 * @param part the part's characters
+	 * @param slice its slice's characters
+	 */
+	static boolean continues(long common, long part, long slice) {
+		return part > 0 && PART_SIMILARITY_DENOMINATOR * common >= PART_SIMILARITY_NUMERATOR * Math.max(part, slice);
+	}
+
+	/**
+	 * A paragraph split into two or more, or paragraphs merged into one, as Word marks them (CR-096 phase 4b, sections
+	 * 3.1 and 3.4).  Word marks a split by inserting the first part's mark and deleting the space which joined the
+	 * parts, and a merge by deleting the first paragraph's mark and inserting a space; the words edited in either
+	 * half are marked as in any pair.  The pairing, which is one with one, pairs the paragraph cut with one of its
+	 * parts and leaves the others with no pair, to be inserted or deleted whole; this finds them, after the pairing.
+	 * <p>
+	 * The pair is the seed.  The paragraph with no pair standing right before or after the seed's part, on the side
+	 * which has the parts (the newer's for a split, the older's for a merge), is tried: the cut paragraph's slice (at
+	 * first, all of it) is cut where the tokens the two parts have in common with their two slices, in order, weigh
+	 * most, and the paragraph is a part if it is alike enough to its slice ({@link #continues}), the seed's part still
+	 * being a pair with its own (2/15, {@link Bag#anchored}).  Its slice is measured as far as the outermost token the
+	 * two share: what lies beyond is a later part's, or text deleted (in a merge, inserted) after it.  Then the
+	 * paragraph beside that part is tried against the part's slice, and so on: three parts or more.  A pair is split
+	 * or merged, not both.
+	 * <p>
+	 * The cut, in a split, is right before the first older token kept in the second part: so text deleted where the
+	 * parts met, and the space which joined them, end the first paragraph, before its inserted mark, where Word puts
+	 * the deleted space (and as it orders a replacement: what is deleted, then what is inserted, marks included,
+	 * section 3.4).  In a merge it is right after the last newer token kept from the first paragraph: text inserted
+	 * where they meet, and the space, start the second paragraph, after the deleted mark, where Word puts the inserted
+	 * space.  Where another cut weighs as much and falls between two runs, it is taken; else the run cut is closed and
+	 * opened again with its properties (accepting or rejecting then gives the text in two runs where there was one,
+	 * which Word doesn't count as a change).
+	 * <p>
+	 * Each part is then a paragraph pair ({@link #diffParagraph}) of the part and its slice.  A split: every newer
+	 * part but the last has its mark inserted and its own properties; the last keeps the mark, its properties diffed
+	 * against the older paragraph's, which are recorded.  A merge: every older part but the last has its mark deleted
+	 * and its own properties; the last keeps the mark, with the newer paragraph's properties, recording its own.  So
+	 * accepting gives the newer document's paragraphs and rejecting the older's, each with its properties.  (Which
+	 * paragraph Word gives which properties is unmeasured: its pairs had none.)
+	 * <p>
+	 * Not a split or merge, so left as the pair and a paragraph inserted or deleted whole: a cut which would fall
+	 * inside a text token (a;b), inside a field, or inside anything but a run and its text (a hyperlink, an inline
+	 * control); a paragraph whose mark would be marked which ends a section (w:sectPr in its properties); a part with
+	 * something between it and the next (a range marker, a table); an empty paragraph.  Out of scope: a paragraph
+	 * split into parts none of which is alike enough to pair with it (each under 2/15 of it), which has no seed; and
+	 * a part which found a pair of its own elsewhere.
+	 */
+	private static final class Division {
+		/** The parts' indexes in their side's list, first to last */
+		int first, last;
+		/** The cut paragraph's slices, one for each part: paragraphs with its start tag, attributes and properties */
+		final List<Sequence> slices = new ArrayList<Sequence>();
+
+		private final List<Sequence> side;
+		private final int from, to;
+		private final Sequence whole;
+		private final boolean split;
+		private final java.util.Map<String, Integer> dictionary;
+		private final Bag w;
+		private final List<Bag> parts = new ArrayList<Bag>();
+		private final List<Integer> bounds = new ArrayList<Integer>(); // each part's slice: tokens bounds[k] to bounds[k + 1]
+		private final List<Integer> cuts = new ArrayList<Integer>(); // where each bound between two parts is, in whole's tokens
+		private int seedAt;
+		private int[] xml; // for each token of w, the index in whole of the text token it is of
+		private boolean[] head, tail; // whether it is the first, the last, of that text token
+
+		private Division(List<Sequence> side, int from, int to, int seed, Sequence whole, boolean split,
+				java.util.Map<String, Integer> dictionary) {
+			this.side = side;
+			this.from = from;
+			this.to = to;
+			this.whole = whole;
+			this.split = split;
+			this.dictionary = dictionary;
+			w = new Bag("p", whole, dictionary);
+			parts.add(new Bag("p", side.get(seed), dictionary));
+			bounds.add(0);
+			bounds.add(w.sequence.length);
+			first = last = seed;
+		}
+
+		/**
+		 * The division of this paragraph among the seed (the paragraph it is paired with, at this index in its side's
+		 * list) and the unpaired paragraphs beside it, from one index to another (exclusive); or null if none of them
+		 * is a part of it.
+		 *
+		 * @param split whether the side is the newer's (whole, the older's paragraph, is split); else it is merged
+		 */
+		static Division of(List<Sequence> side, int from, int to, int seed, Sequence whole, boolean split,
+				java.util.Map<String, Integer> dictionary) {
+			Division d = new Division(side, from, to, seed, whole, split, dictionary);
+			if (d.w.characters == 0 || d.parts.get(0).characters == 0 || contentStart(whole) < 0) return null;
+			boolean after = false, before = false;
+			while (d.extend(true)) after = true;
+			while (d.extend(false)) before = true;
+			if (before && !after) {
+				while (d.extend(true)) after = true; // the seed's slice is now a smaller one
+			}
+			if (!after && !before) return null;
+			int start = contentStart(whole), x0 = start;
+			for (int k = 0; k < d.parts.size(); k++) {
+				int x1 = k < d.cuts.size() ? d.cuts.get(k) : whole.size() - 1;
+				d.slices.add(slice(whole, start, x0, x1));
+				x0 = x1;
+			}
+			return d;
+		}
+
+		/** Tries the paragraph after the last part, or before the first, as a further part */
+		private boolean extend(boolean after) {
+			int at = after ? last + 1 : first - 1;
+			if (at < from || at >= to || !isW(side.get(at), "p")) return false;
+			if (endsSection(side.get(after ? last : at))) return false; // its mark would be the one marked
+			Bag u = new Bag("p", side.get(at), dictionary);
+			// (the bag of tokens in common is never less than those in order)
+			if (u.characters == 0 || !continues(w.bagInCommon(u), u.characters, 0)) return false;
+			int size = parts.size(), endAt = after ? size - 1 : 0;
+			Bag end = parts.get(endAt);
+			int a = bounds.get(endAt), b = bounds.get(endAt + 1), length = b - a;
+			Bag one = after ? end : u, two = after ? u : end;
+			if (length < 2 || (long) length * (one.sequence.length + two.sequence.length) > MOST_CUT_CELLS) return false;
+			// cut at a + k: f[k], what the first of the two shares with the slice before it; t[k], the second with the rest
+			long[] f = w.inOrder(a, b, one, false), t = w.inOrder(a, b, two, true), characters = new long[length + 1];
+			for (int k = 0; k < length; k++) characters[k + 1] = characters[k] + w.lengths[a + k];
+			long best = -1;
+			int cut = -1;
+			for (int k = 1; k < length; k++) {
+				long shared = f[k] + t[length - k];
+				// of equals: a split's last (what is deleted where the parts met ends the first), a merge's first
+				if (shared > best || (shared == best && split)) {
+					best = shared;
+					cut = k;
+				}
+			}
+			boolean[] passes = new boolean[length];
+			for (int k = 1; k < length; k++) {
+				if (f[k] + t[length - k] != best) continue;
+				long uShares = after ? t[length - k] : f[k], uSlice = after ? characters[length] - characters[k] : characters[k];
+				long endShares = after ? f[k] : t[length - k], endSlice = characters[length] - uSlice;
+				// measured against its slice as far as the outermost token it shares: what lies beyond is a later
+				// part's, or deleted (inserted) after it
+				long[] within = after ? w.inOrder(a + k, b, u, false) : w.inOrder(a, a + k, u, true);
+				int reach = within.length - 1;
+				while (reach > 0 && within[reach - 1] == uShares) reach--;
+				uSlice = after ? characters[k + reach] - characters[k] : characters[k] - characters[k - reach];
+				passes[k] = continues(uShares, u.characters, uSlice) && (endAt == seedAt
+						? 15 * endShares >= 2 * Math.max(end.characters, endSlice)
+						: continues(endShares, end.characters, endSlice));
+			}
+			if (!passes[cut]) return false;
+			if (xml == null && !map()) return false;
+			// that cut if it falls between two runs; else the nearest as good which does; else that cut, or the
+			// nearest which can be made at all
+			int[] chosen = null;
+			int chosenAt = -1;
+			for (int distance = 0; distance < length; distance++) {
+				for (int sign = -1; sign <= 1; sign += 2) {
+					int k = cut + sign * distance;
+					if (k < 1 || k >= length || !passes[k] || (distance == 0 && sign > 0)) continue;
+					int[] place = place(a + k);
+					if (place == null) continue;
+					if (place[1] == 1) {
+						chosen = place;
+						chosenAt = k;
+						distance = length; // found
+						break;
+					}
+					if (chosen == null) {
+						chosen = place;
+						chosenAt = k;
+					}
+				}
+			}
+			if (chosen == null) return false;
+			if (after) {
+				parts.add(u);
+				bounds.add(size, a + chosenAt);
+				cuts.add(chosen[0]);
+				last++;
+			} else {
+				parts.add(0, u);
+				bounds.add(1, a + chosenAt);
+				cuts.add(0, chosen[0]);
+				first--;
+				seedAt++;
+			}
+			return true;
+		}
+
+		/** Maps w's tokens to whole's text tokens, as {@link Bag} made them; false if they can't be */
+		private boolean map() {
+			int n = w.sequence.length, k = 0;
+			xml = new int[n];
+			head = new boolean[n];
+			tail = new boolean[n];
+			List<XMLToken> tokens = whole.tokens();
+			List<String> keys = new ArrayList<String>();
+			for (int i = 0; i < tokens.size(); i++) {
+				XMLToken token = tokens.get(i);
+				if (token.getType() != XMLTokenType.TEXT || token.isWhitespace()) continue;
+				keys.clear();
+				Bag.addTokens(token.getValue(), keys);
+				if (k + keys.size() > n) return false;
+				for (int j = 0; j < keys.size(); j++, k++) {
+					xml[k] = i;
+					head[k] = j == 0;
+					tail[k] = j == keys.size() - 1;
+				}
+			}
+			return k == n;
+		}
+
+		/**
+		 * Where in whole's tokens a cut before w's token c is made, and whether it falls between two runs (1, else 0);
+		 * or null if it can't be made there.
+		 */
+		private int[] place(int c) {
+			List<XMLToken> tokens = whole.tokens();
+			int x;
+			if (split) {
+				if (!head[c]) return null;
+				x = xml[c]; // white space before it is the first part's: the space which joined the two, deleted
+			} else {
+				if (!tail[c - 1]) return null;
+				x = xml[c - 1] + 1; // white space after it is the second part's: the space which joins them, inserted
+			}
+			List<Integer> open = open(tokens, contentStart(whole), x);
+			if (open == null) return null;
+			if (split) {
+				// nothing of the run before the cut: cut before the run
+				while (!open.isEmpty() && x == inside(tokens, open.get(open.size() - 1))) x = open.remove(open.size() - 1);
+			} else {
+				// nothing of the run after the cut: cut after the run
+				while (!open.isEmpty() && tokens.get(x).getType() == XMLTokenType.END_ELEMENT) {
+					x++;
+					open.remove(open.size() - 1);
+				}
+			}
+			return new int[] { x, open.isEmpty() ? 1 : 0 };
+		}
+	}
+
+	/** The index of a paragraph's first token after its start tag, attributes and properties; -1 if it has none (it is not an element with an end tag) */
+	private static int contentStart(Sequence p) {
+		List<XMLToken> tokens = p.tokens();
+		int a = attributesEnd(p);
+		if (a >= tokens.size() || tokens.get(tokens.size() - 1).getType() != XMLTokenType.END_ELEMENT) return -1;
+		XMLToken token = tokens.get(a);
+		if (token.getType() == XMLTokenType.START_ELEMENT && W_NS.equals(token.getNamespaceURI()) && "pPr".equals(localName(token))) {
+			return endOf(tokens, a) + 1;
+		}
+		return a;
+	}
+
+	/** Whether a paragraph's properties hold a w:sectPr: its mark ends a section */
+	private static boolean endsSection(Sequence p) {
+		List<XMLToken> tokens = p.tokens();
+		for (int i = attributesEnd(p), end = contentStart(p); i < end; i++) {
+			XMLToken token = tokens.get(i);
+			if (token.getType() == XMLTokenType.START_ELEMENT && W_NS.equals(token.getNamespaceURI()) && "sectPr".equals(localName(token))) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * The start tags (their indexes) of the elements of a paragraph's content open at an index, outermost first; or
+	 * null where a paragraph can't be cut: an element other than a run (w:r) or its text (w:t) is open there, or a
+	 * field begun before it has not ended.
+	 */
+	private static List<Integer> open(List<XMLToken> tokens, int start, int at) {
+		List<Integer> open = new ArrayList<Integer>();
+		int fields = 0;
+		for (int i = start; i < at; i++) {
+			XMLToken token = tokens.get(i);
+			if (token.getType() == XMLTokenType.START_ELEMENT) {
+				open.add(i);
+				if (W_NS.equals(token.getNamespaceURI()) && "fldChar".equals(localName(token))) {
+					String type = attributeOf(tokens, i, "fldCharType");
+					if ("begin".equals(type)) fields++;
+					else if ("end".equals(type)) fields--;
+				}
+			} else if (token.getType() == XMLTokenType.END_ELEMENT) {
+				if (open.isEmpty()) return null;
+				open.remove(open.size() - 1);
+			}
+		}
+		if (fields != 0) return null;
+		for (int k = 0; k < open.size(); k++) {
+			XMLToken token = tokens.get(open.get(k));
+			String name = localName(token);
+			if (!W_NS.equals(token.getNamespaceURI()) || !(k == 0 ? "r".equals(name) : k == 1 && "t".equals(name))) return null;
+		}
+		return open;
+	}
+
+	/** The index after an element's start tag, its attributes and, for a run, its properties: what it is opened again with */
+	private static int inside(List<XMLToken> tokens, int start) {
+		int i = start + 1;
+		while (i < tokens.size() && tokens.get(i).getType() == XMLTokenType.ATTRIBUTE) i++;
+		XMLToken token = tokens.get(i);
+		if ("r".equals(localName(tokens.get(start))) && token.getType() == XMLTokenType.START_ELEMENT
+				&& W_NS.equals(token.getNamespaceURI()) && "rPr".equals(localName(token))) {
+			return endOf(tokens, i) + 1;
+		}
+		return i;
+	}
+
+	/**
+	 * A paragraph holding one slice of another's content, from one index to another: its start tag, attributes and
+	 * properties (up to start); a run (and its text) open where the slice starts, opened again, with its properties;
+	 * the content; one open where it ends, closed; its end tag.
+	 */
+	private static Sequence slice(Sequence p, int start, int from, int to) {
+		List<XMLToken> tokens = p.tokens();
+		int end = tokens.size() - 1;
+		List<XMLToken> out = new ArrayList<XMLToken>(tokens.subList(0, start));
+		if (from > start) {
+			for (int s : open(tokens, start, from)) out.addAll(tokens.subList(s, inside(tokens, s)));
+		}
+		out.addAll(tokens.subList(from, to));
+		if (to < end) {
+			int closing = open(tokens, start, to).size(), depth = 0;
+			for (int i = to; closing > 0 && i < end; i++) {
+				XMLTokenType type = tokens.get(i).getType();
+				if (type == XMLTokenType.START_ELEMENT) {
+					depth++;
+				} else if (type == XMLTokenType.END_ELEMENT) {
+					if (depth == 0) {
+						out.add(tokens.get(i));
+						closing--;
+					} else {
+						depth--;
+					}
+				}
+			}
+		}
+		out.add(tokens.get(end));
+		return new Sequence(out, p.getNamespaces());
 	}
 
 	/**
@@ -1707,15 +2107,39 @@ public class Docx4jDriver {
 			if (mine != theirs) return -1;
 			if (!mine) return atLeast(structure(), other.structure()) ? dice(structure(), other.structure()) / 10 : -1;
 			long longer = Math.max(characters, other.characters);
+			if (15 * bagInCommon(other) < 2 * longer) return -1;
+			long common = inOrder(other);
+			return 15 * common >= 2 * longer ? (double) common / longer : -1;
+		}
+
+		/** The characters of the tokens the two have in common, in whatever order: never less than those in order */
+		private long bagInCommon(Bag other) {
 			long bag = 0;
 			for (int i = 0, j = 0; i < weighed.length && j < other.weighed.length; ) {
 				if (weighed[i] == other.weighed[j]) { bag += weighed[i] & 0xFFFFFF; i++; j++; }
 				else if (weighed[i] < other.weighed[j]) i++;
 				else j++;
 			}
-			if (15 * bag < 2 * longer) return -1;
-			long common = inOrder(other);
-			return 15 * common >= 2 * longer ? (double) common / longer : -1;
+			return bag;
+		}
+
+		/**
+		 * What each stretch of this one's tokens, from a to b, has in common with all of the other, in order (the
+		 * characters of the heaviest common subsequence): at k, the first k tokens of the stretch; or, from its end,
+		 * the last k.
+		 */
+		private long[] inOrder(int a, int b, Bag other, boolean fromEnd) {
+			int length = b - a, n = other.sequence.length;
+			long[] out = new long[length + 1], above = new long[n + 1], here = new long[n + 1];
+			for (int k = 1; k <= length; k++) {
+				int at = fromEnd ? b - k : a + k - 1, token = sequence[at], weight = lengths[at];
+				for (int j = 1; j <= n; j++) {
+					here[j] = token == other.sequence[fromEnd ? n - j : j - 1] ? above[j - 1] + weight : Math.max(above[j], here[j - 1]);
+				}
+				out[k] = here[n];
+				long[] t = above; above = here; here = t;
+			}
+			return out;
 		}
 
 		/** The characters of the tokens the two have in common, in order: the heaviest common subsequence */

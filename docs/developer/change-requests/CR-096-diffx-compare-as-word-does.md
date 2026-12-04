@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; its benchmark shows three paragraph-level shapes for a next round (A to C). Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; its benchmark shows three paragraph-level shapes for a next round (A to C, Word round w7). 4b (split and merge as Word marks them) is built, its gates to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -860,6 +860,75 @@ The rest of the fit:
        - **D. Word alignment inside a pair.** A paragraph diffed alone can align worse than it did within a long
          sequence. One case is a sentence inserted before a kept one, where the words alternate inserted and deleted
          because the spaces between them match. That is phase 5's: spaces as tokens.
+   - **4b, built (4 December 2026): a split or merge marked as Word marks it.** Fable designed and built it; Opus
+     reviewed the design and the diff and reran the tests and probes (D5).
+     - **The rule** (Word's rounds 1, 2 and 5). An unpaired paragraph beside a pair is a further part of the pair's
+       paragraph when its text is found, in order, in what the pair leaves over of the other side's paragraph. For a
+       split the unpaired paragraph is a newer one; for a merge it is an older one.
+       - The paragraph is cut where the two parts share the most with their slices.
+       - The unpaired part is measured by R1's measure against its slice, as far as the outermost token they share.
+         It must reach 2/3 of the longer, in whole numbers.
+       - The paired part must still reach 2/15 of its own slice.
+       - Parts are added one at a time, so three or more work.
+     - **Word's data:**
+       - an unedited split or merge measures 1, and Word marks it;
+       - with one word of ten edited in one half it measures 0.90, and Word marks it (S1 to S4);
+       - with both halves edited it measures 0.48, and Word doesn't mark it: it writes a pair and a paragraph
+         inserted whole (§3.2).
+     - **2/3 is provisional.** Word's value lies above 0.48 and at or below 0.90. Another reading fits the same data:
+       the text the pair deletes must run to its edge beside the unpaired paragraph. A Word round is to tell them
+       apart.
+     - **Measuring the slice only as far as the outermost shared token** lets the middle part of three pass, though
+       its slice still holds the third part's text. It also makes "A. B. C." becoming "A." and "B." a split, with C
+       deleted at the end of the second. Word's form for that is unmeasured.
+     - **The form is Word's.**
+       - In a split, every part but the last has its mark inserted and keeps its own properties. The last keeps the
+         mark, with its properties diffed against the older paragraph's and recorded in a `w:pPrChange`. A merge is
+         the mirror, with the marks deleted.
+       - Text deleted where the parts met, with the joining space, ends the first paragraph, before its inserted mark,
+         where Word puts the deleted space. In a merge the inserted space heads the second paragraph.
+       - Each part is an ordinary pair of the part and its slice, so the XSLT and the container-end forms are
+         unchanged.
+       - Where an equally good cut falls between two runs, it is taken. Otherwise the run is cut and reopened with its
+         properties; rejecting then gives the text in two runs where there was one, which Word counts as no change.
+       - Which paragraph Word gives which properties is unmeasured.
+     - **Left as 4a writes it** (a pair and a paragraph written whole):
+       - a cut inside a text token, inside a field, or inside anything but a run and its text (a hyperlink, a smart
+         tag, an inline control);
+       - a part that ends a section (a `w:sectPr`) and whose mark would be marked;
+       - anything between the parts (a range marker, a table);
+       - an empty paragraph.
+     - **Out of scope:** parts each below 2/15 of the whole, which leave no pair to start from; and a part that found
+       a pair elsewhere.
+     - **Tests:** ParagraphPairingTest has 35 cases (was 26). Each round-trips through docx4j-core, with its mark
+       states asserted:
+       - round 1's split and merge, in Word's exact form;
+       - S1 to S4;
+       - how much of a half may be edited: 3 words of 10 replaced is a split, 4 isn't;
+       - the word beside the cut replaced;
+       - the halves swapped, which isn't a split;
+       - three parts, each way;
+       - at a body's, a cell's and a control's end;
+       - before a changed tail;
+       - the cut inside a run and between runs;
+       - each case left as 4a writes it.
+     - **The module and timing:** docx4j-diffx-tests gives 116 pass, 1 skipped as before, and no golden moved. The
+       3,000-paragraph case takes 2.3 s, as before. A 2,000-word paragraph split with 800 words deleted between its
+       halves compares in about 1.6 s (1.2 s at 4a), JVM start included.
+     - **Word's probe pairs through it:**
+       - every paragraph's mark state is Word's in round 1's split and merge, S1 to S4, and round 2's case with both
+         halves edited (still a pair and a paragraph inserted whole);
+       - inside the parts, only the order of an insertion and a deletion differs (phase 5);
+       - nothing else in the three pairs changed, and accept and reject give each pair's paragraphs exactly.
+     - **Gates to run:**
+       - a Word round: the threshold or the adjacency reading, an edit at the cut, each part with its own
+         properties, a split at a container's end, parts of very unequal length, and docx4j's redlines opened in
+         Word;
+       - the validity set;
+       - the benchmark.
+     - **Found in review, not 4b's:** `Differencer.diff` called without the relationships parts fails on any
+       `w:hyperlink`, because the XSLT's relationship call can't be resolved. Callers that pass the parts aren't
+       affected.
 5. **Finer words.**
    - Punctuation and numbers as tokens: `PUNCTUATION` granularity, or docx4j's own tokenizer feeding diffx, D4.
    - No delete-and-reinsert of a space at a run boundary.
