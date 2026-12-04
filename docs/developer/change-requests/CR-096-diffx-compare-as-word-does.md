@@ -1,7 +1,7 @@
 # CR-096: docx4j-diffx compares as Word compares: no swallowed failures, tables diffed inside, paragraphs paired before words
 
 Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phase 0 rounds 1 and 2 DONE (§3.1,
-§3.2), and phase 3's round on rows (§3.3; D8 decided, being built). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20; its validity set
+§3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20; its validity set
 passed, its benchmark is pending. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
@@ -493,8 +493,20 @@ follow Word, both for Jason (D8 below):
      - **Tests:** TableDiffTest, 35. Three were rewritten to Word's behaviour: two tables in one place are paired; a
        row given a cell has it inserted (twice). Sixteen are new, from §3.3 and the two reviews. docx4j-diffx-tests:
        81 pass, 1 skipped as before; goldens unchanged.
+     - **The validity set** (100 pairs, 11ca45098 against 854ccbc20, 4 December 2026):
+       - all compare; accept-all and reject-all give each document's text exactly; no revision inside an opposite
+         one at run, row or cell level, `w:cellIns` and `w:cellDel` counted;
+       - no new schema errors (188 in both). The three pairs holding the new markup (`w:cellIns` in one, `w:cellDel`
+         in two, the four property records in all three) have none in document.xml;
+       - tables round-trip in 100 of 100 accepted and rejected, as before. The paragraph sequence is exact in 49 of
+         100 accepted (was 46) and 87 rejected: the three pairs whose redline changed all improved, and every
+         remaining failure is the end-of-body mark (phase 4);
+       - one cell now loses its end mark on rejecting: its last paragraph is inserted, mark and all, the case phase 4
+         is to fix (a container's last paragraph mark), here in a row that records;
+       - 16 other pairs differ only in their relationships' order, now fixed (3e86b5a50).
      - **Not done:** Word on rows of empty or repeated cells with a column inserted is unmeasured (docx4j may mark
-       another column in such a row). Word hasn't opened the new markup yet.
+       another column in such a row). Word hasn't opened a file holding `w:cellIns` or `w:cellDel`: none of Word's own
+       redlines of the 100 pairs has either.
    - The benchmark (dev, then test) is still to run.
 4. **Paragraphs paired.**
    - Within a changed range, pair the newer side's paragraphs with the older side's by similarity, then diff each
