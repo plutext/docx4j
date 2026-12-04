@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids (§3.5), and Windows Word on the benchmark's own dev files decides as the Mac references do (§3.9): the documents decide it, not the platform. Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Phase 7 added (D10): a Word for Mac target chosen by an option, Windows the default, after phase 5. Phase 5 is built (Jason: "start phase 5"; Fable built it, Opus reviewed, D5): words marked as Word marks them. Its validity set passed (6c0c6b7a6) and its benchmark's dev split gives 95.66 (was 93.97); Word's round w11 is read (§3.10). Its revision 5b (R10 to R15; Jason: "go ahead with the phase 5 revision as you proposed") builds what w11 measured, and round w12 measures the rest. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids (§3.5), and Windows Word on the benchmark's own dev files decides as the Mac references do (§3.9): the documents decide it, not the platform. Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Phase 7 added (D10): a Word for Mac target chosen by an option, Windows the default, after phase 5. Phase 5 is built (Jason: "start phase 5"; Fable built it, Opus reviewed, D5): words marked as Word marks them. Its validity set passed (6c0c6b7a6) and its benchmark's dev split gives 95.66 (was 93.97); Word's round w11 is read (§3.10). Its revision 5b (R10 to R15; Jason: "go ahead with the phase 5 revision as you proposed") builds what w11 measured: built (452434873), its validity set passed, and its benchmark's dev split gives 96.32 (phase 5: 95.66); round w12 measures the rest. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -1739,7 +1739,24 @@ code), the same on every pair as c79b42982's. Each case lies between anchors tha
        - The synthetic sets (90 pairs) and the seven variants are byte-identical to 6c0c6b7a6's.
        - The set holds no soft hyphen, and R13 to R15 changed nothing in it.
      - **The benchmark's six shapes** are confirmed on its own build of 235443962, as above.
-     - **Still to run:** the benchmark's dev split, then test; round w12.
+     - **The benchmark, dev** (235443962, 5 December 2026):
+       - **96.32 against the Mac references** (phase 5: 95.66), **96.36 against the Windows references** (95.71).
+       - All 48 written; no guard line, and nothing written whole. The median pair took 2.6 s.
+       - Deletion F1 went from 0.909 to 0.923, insertion F1 from 0.963 to 0.968; fidelity 0.998.
+       - By position, mean text F1 rose from 91.59 to 93.50.
+       - §2.5's shape: no change keeps 4 or more edge tokens (phase 5: 15). Changes with 1 to 3 rose from 512 to
+         781 (Word: 1,090); they are mostly the punctuation Word's word unit carries.
+       - 12 pairs moved by half a point or more, 10 up and 2 down. One fall is the scorer's bag effect: it improves
+         by position. The other is a paragraph where Word marks more than the changed words.
+       - The structural round trip fails none. One split (Word has none there) and one merge (where Word merges).
+       - Pairing: R14's new pairings at 15% and above are all ones Word makes too. At 13.3% to 15% the count is
+         unchanged (docx4j 22, Word 9 of them).
+       - **R15 against the measure.** Dev has one body cut, which Word pairs and 5b doesn't. The older paragraph is
+         a bold title and 163 tokens; the newer is the title alone, then a new paragraph sharing words with the
+         older. The cut is 8.3% of the older; the new paragraph is 13.4% of it, just over 2/15. The measure's pairing
+         wins, where Word keeps the cut and inserts the new paragraph whole. For w12's cuts pair, and the 13.3% to 15%
+         band, to settle.
+     - **Still to run:** the benchmark's test split (Jason's word, in its session); round w12.
 
      **Round w12 measures the rest first.** Until it is read, these stay as built:
      - **M5's general rule:**
