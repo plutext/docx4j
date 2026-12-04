@@ -82,10 +82,8 @@ import org.pageseeder.diffx.xml.Sequence;
  * <p>
  * <b>Provisional</b> (Word not yet seen to decide): a tie the alignment itself breaks (a repeated word; an item
  * added in the middle of a list); a change across a formatting boundary, which is two regions here, one in each
- * run; a field, a tab or a break inside a changed stretch, which ends a region.  And one case Word was seen to
- * write otherwise: older ".. of merchantable quality and that they conform to the specification in every
- * respect.", newer ".. of satisfactory quality." followed by a new paragraph, where Word keeps nothing between
- * "of " and the full stop, though "quality" is in both; this keeps "quality", as Word keeps "gebofa" above.
+ * run; a field, a tab or a break inside a changed stretch, which ends a region.  (Which kept words stay kept
+ * between two changes is the text alignment's to say: RunBoundaries.keptStretches.)
  *
  * @since 17.3.8
  */

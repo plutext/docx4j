@@ -482,9 +482,14 @@ public class WordsAsWordComparesTest {
 		String two = p(r(color, head) + r(color, tail));
 		assertEquals(head + "[-" + name + "-][-" + middle + "-]" + tail, marked(roundTrips(body(anchor(1), two, anchor(2)), body(anchor(1), four, anchor(2)))).get(1));
 		assertEquals(head + "[+" + name + "+][+" + middle + "+]" + tail, marked(roundTrips(body(anchor(1), four, anchor(2)), body(anchor(1), two, anchor(2)))).get(1));
-		// and with a word changed in the tail: that word alone, beside the two runs
-		String edited = p(r(color, head) + r(color, tail.replace("ordens", "governs")));
-		assertEquals(head + "[-" + name + "-][-" + middle + "-]" + tail.replace("ordens", "[-ordens-][+governs+]"),
+		// and with a word changed late in the tail: that word alone, beside the two runs
+		String edited = p(r(color, head) + r(color, tail.replace("kesh", "dosk")));
+		assertEquals(head + "[-" + name + "-][-" + middle + "-]" + tail.replace("kesh", "[-kesh-][+dosk+]"),
+				marked(roundTrips(body(anchor(1), edited, anchor(2)), body(anchor(1), four, anchor(2)))).get(1));
+		// with the word changed near the tail's start, the few words kept between the two changes are too little of
+		// what is changed around them to stay (CR-096 5c, R16): one change, to the changed word
+		edited = p(r(color, head) + r(color, tail.replace("ordens", "governs")));
+		assertEquals(head + "[-" + name + "-][-" + middle + "-][-. The Torvan Lisk ordens-][+. The Torvan Lisk governs+]" + tail.substring(tail.indexOf(" the marbun")),
 				marked(roundTrips(body(anchor(1), edited, anchor(2)), body(anchor(1), four, anchor(2)))).get(1));
 	}
 
@@ -578,40 +583,93 @@ public class WordsAsWordComparesTest {
 				{ "10\u201320", "10|\u2013|20" }, // an unspaced en dash
 				{ "snake_case", "snake|_|case" },
 				{ "e\u0301t\u00e9", "e\u0301t\u00e9" }, // a combining mark stays with its letter
-				{ "\u0e2a\u0e27\u0e31\u0e2a\u0e14\u0e35\u0e04\u0e23\u0e31\u0e1a", "\u0e2a\u0e27\u0e31\u0e2a\u0e14\u0e35\u0e04\u0e23\u0e31\u0e1a" }, // Thai: a run of letters
 				{ "\u0939\u093f\u0928\u094d\u0926\u0940 \u092d\u093e\u0937\u093e", "\u0939\u093f\u0928\u094d\u0926\u0940| |\u092d\u093e\u0937\u093e" }, // Devanagari
 				{ "\u0627\u0644\u0639\u0642\u062f \u0627\u0644\u062c\u062f\u064a\u062f", "\u0627\u0644\u0639\u0642\u062f| |\u0627\u0644\u062c\u062f\u064a\u062f" }, // Arabic
 				{ "ok \ud83d\ude00", "ok| |\ud83d\ude00" }, // an emoji: a token alone
-				// the prolonged sound mark stays in its kana run: "coffee" one token, then a particle, a Han verb stem, its ending
-				{ "\u30b3\u30fc\u30d2\u30fc\u3092\u98f2\u3080", "\u30b3\u30fc\u30d2\u30fc|\u3092|\u98f2|\u3080" },
+				// (measured, round 12) the full-width prolonged sound mark ends a katakana token: "coffee" is two; then a
+				// particle, a Han verb stem, its ending.  The half-width mark doesn't end one.
+				{ "\u30b3\u30fc\u30d2\u30fc\u3092\u98f2\u3080", "\u30b3\u30fc|\u30d2\u30fc|\u3092|\u98f2|\u3080" },
 				{ "\uff7a\uff70\uff8b\uff70", "\uff7a\uff70\uff8b\uff70" } }; // and half-width
 		for (String[] c : cases) assertEquals(c[0], c[1], String.join("|", WordTokens.split(c[0])));
 		// a tie the alignment breaks: an item added to a list (repeated words are measured: ties)
 		assertMarked("Items a, b, [+x, +]c apply.", false);
-		// One case Word was seen to write otherwise (round 2, M5, where a new paragraph follows): it keeps nothing
-		// between "of " and the full stop.  docx4j keeps "quality", as Word keeps "gebofa" in the same shape (grouping).
-		assertMarked("The Supplier warrants that the goods are new and of [-merchantable-][+satisfactory+] quality"
-				+ "[- and that they conform to the specification in every respect-].", false);
 	}
 
 	/**
-	 * The pairing measure counts Han and kana by the character (PROVISIONAL): Word pairs a Chinese sentence with the
-	 * same sentence one character changed (tokensRoundTwo).  Two unrelated sentences sharing only common characters
-	 * pair too where those are 2/15 of the longer, which Word may not do: here 3 characters of 11 pair, 1 of 17 doesn't
-	 * (1 of 7, two short sentences sharing only their full stop, would).
+	 * Han and kana in the pairing measure (CR-096 5c, R17; PROVISIONAL in its threshold).  A run is one token, as in
+	 * the diff, so two sentences of other characters share only their full stop: they are a pair where that one
+	 * character is 2/37 or more of the longer paragraph (16 characters and a stop: 1/17), and written whole below
+	 * it (20 and a stop: 1/21).  With no full stop and one character changed they share nothing: whole.
 	 */
 	@Test
-	public void hanPairedByTheCharacter() throws Exception {
-		// "this is our new contract." against "that is his old house's key.": they share "is", "'s" and the full stop
-		String a = "\u8fd9\u662f\u6211\u4eec\u7684\u65b0\u5408\u540c\u3002", b = "\u90a3\u662f\u4ed6\u7684\u65e7\u623f\u5b50\u7684\u94a5\u5319\u3002";
-		String paired = roundTrips(body(anchor(1), p(r(null, b)), anchor(2)), body(anchor(1), p(r(null, a)), anchor(2)));
-		assertEquals("one paragraph, changed inside: " + marked(paired), 3, marked(paired).size());
-		// two sentences of 16 characters sharing only the full stop
-		String c = "\u4eca\u5929\u5929\u6c14\u5f88\u597d\u6211\u4eec\u4e00\u8d77\u53bb\u516c\u56ed\u6563\u6b65\u5427\u3002",
-				d = "\u8bf7\u5c3d\u5feb\u7b7e\u7f72\u5e76\u5bc4\u56de\u8fd9\u4efd\u79df\u8d41\u5408\u540c\u6587\u4ef6\u3002";
-		String whole = roundTrips(body(anchor(1), p(r(null, d)), anchor(2)), body(anchor(1), p(r(null, c)), anchor(2)));
-		assertEquals("deleted whole and inserted whole: " + marked(whole),
-				Arrays.asList("[-" + c + "-]", "[+" + d + "+]"), marked(whole).subList(1, 3));
+	public void hanAndKanaPairing() throws Exception {
+		String a = "\u4e25\u4e30\u4e3b\u4e46\u4e51\u4e5c\u4e67\u4e72\u4e7d\u4e88\u4e93\u4e9e\u4ea9\u4eb4\u4ebf\u4eca\u3002", b = "\u4e4a\u4e55\u4e60\u4e6b\u4e76\u4e81\u4e8c\u4e97\u4ea2\u4ead\u4eb8\u4ec3\u4ece\u4ed9\u4ee4\u4eef\u3002";
+		List<String> paired = marked(roundTrips(body(anchor(1), p(r(null, b)), anchor(2)), body(anchor(1), p(r(null, a)), anchor(2))));
+		assertEquals(paired.toString(), Arrays.asList("[-" + a.substring(0, 16) + "-][+" + b.substring(0, 16) + "+]\u3002"), paired.subList(1, paired.size() - 1));
+		String c = "\u4e6f\u4e7a\u4e85\u4e90\u4e9b\u4ea6\u4eb1\u4ebc\u4ec7\u4ed2\u4edd\u4ee8\u4ef3\u4efe\u4f09\u4f14\u4f1f\u4f2a\u4f35\u4f40\u3002", d = "\u4e94\u4e9f\u4eaa\u4eb5\u4ec0\u4ecb\u4ed6\u4ee1\u4eec\u4ef7\u4f02\u4f0d\u4f18\u4f23\u4f2e\u4f39\u4f44\u4f4f\u4f5a\u4f65\u3002";
+		List<String> whole = marked(roundTrips(body(anchor(1), p(r(null, d)), anchor(2)), body(anchor(1), p(r(null, c)), anchor(2))));
+		assertEquals(whole.toString(), Arrays.asList("[-" + c + "-]", "[+" + d + "+]"), whole.subList(1, 3));
+		String e = "\u4eb9\u4ec4\u4ecf\u4eda\u4ee5\u4ef0\u4efb\u4f06\u4f11\u4f1c\u4f27\u4f32\u4f3d\u4f48\u4f53\u4f5e", f = "\u4eb9\u4ec4\u4ecf\u4eda\u4ee5\u4ef0\u4efb\u5b57\u4f11\u4f1c\u4f27\u4f32\u4f3d\u4f48\u4f53\u4f5e";
+		whole = marked(roundTrips(body(anchor(1), p(r(null, f)), anchor(2)), body(anchor(1), p(r(null, e)), anchor(2))));
+		assertEquals(whole.toString(), Arrays.asList("[-" + e + "-]", "[+" + f + "+]"), whole.subList(1, 3));
+	}
+
+	/**
+	 * Katakana (CR-096 5c, R18): the full-width prolonged sound mark ends a token, so a word of two long syllables
+	 * keeps its first where the second changes; a word without one is replaced whole.
+	 */
+	@Test
+	public void katakana() throws Exception {
+		assertMarked("\u3053\u308c\u306f\u30b3\u30fc[-\u30d2\u30fc-][+\u30e9+]\u3067\u3059\u3002", false);
+		assertMarked("\u3053\u308c\u306f[-\u30c6\u30b9\u30c8-][+\u30c6\u30ad\u30b9\u30c8+]\u3067\u3059\u3002", false);
+	}
+
+	/**
+	 * Thai (CR-096 5c, R19; PROVISIONAL): a run is broken into words by Java's dictionary breaker, so one word of a
+	 * sentence is replaced and the rest kept.  (Word's own breaks differ in places.)
+	 */
+	@Test
+	public void thai() throws Exception {
+		String sentence = "\u0e2a\u0e31\u0e0d\u0e0d\u0e32\u0e09\u0e1a\u0e31\u0e1a\u0e19\u0e35\u0e49\u0e2d\u0e22\u0e39\u0e48\u0e20\u0e32\u0e22\u0e43\u0e15\u0e49\u0e01\u0e0e\u0e2b\u0e21\u0e32\u0e22\u0e44\u0e17\u0e22";
+		List<String> tokens = WordTokens.split(sentence);
+		assertTrue("the Thai sentence is broken into words: " + tokens, tokens.size() > 3);
+		assertEquals(tokens.toString(), "\u0e44\u0e17\u0e22", tokens.get(tokens.size() - 1));
+		String redline = roundTrips(body(anchor(1), p(r(null, sentence.substring(0, sentence.length() - 3) + "\u0e25\u0e32\u0e27")), anchor(2)),
+				body(anchor(1), p(r(null, sentence)), anchor(2)));
+		assertEquals(sentence.substring(0, sentence.length() - 3) + "[-\u0e44\u0e17\u0e22-][+\u0e25\u0e32\u0e27+]", marked(redline).get(1));
+	}
+
+	/**
+	 * Kept words between two changes (CR-096 5c, R16): the paragraph's changed middle keeps its kept words only if
+	 * the two middles have more than 2/15 in common (the rule, RunBoundaries.CHANGED_MIDDLE).  The measured shape,
+	 * one kept word after a long unchanged start (round 2's M5; rounds 11 and 12): it goes where the changes around
+	 * it are long, and stays where they are short.  A paragraph of replacements throughout keeps its single kept
+	 * words, as Word keeps them: weighed stretch by stretch (the first reading, kept as a switch) they would go.
+	 */
+	@Test
+	public void keptWordsBetweenTwoChanges() throws Exception {
+		String start = "The Supplier warrants that the goods are new and of ";
+		String absorbed = start + "[-merchantable quality and that they conform to the specification in every respect-][+satisfactory quality+].";
+		String kept = start + "[-merchantable-][+satisfactory+] quality[- and that they conform-].";
+		String olderLong = start + "merchantable quality and that they conform to the specification in every respect.", newer = start + "satisfactory quality.";
+		String olderShort = start + "merchantable quality and that they conform.";
+		String throughout = "[-alpha bravo-][+amber birch+] charlie [-delta echo foxtrot golf hotel-][+dune ember fjord grove heath+] india "
+				+ "[-juliet kilo lima mike november oscar papa-][+jade kelp loam marsh nectar opal pine+] quebec [-romeo-][+reed+] sierra [-tango-][+thyme+].";
+		int was = RunBoundaries.keptStretches;
+		try {
+			for (int rule : new int[] { RunBoundaries.EACH_STRETCH, RunBoundaries.CHANGED_MIDDLE }) {
+				RunBoundaries.keptStretches = rule;
+				assertEquals(absorbed, marked(roundTrips(body(anchor(1), p(r(null, newer)), anchor(2)), body(anchor(1), p(r(null, olderLong)), anchor(2)))).get(1));
+				assertEquals(kept, marked(roundTrips(body(anchor(1), p(r(null, newer)), anchor(2)), body(anchor(1), p(r(null, olderShort)), anchor(2)))).get(1));
+			}
+			RunBoundaries.keptStretches = RunBoundaries.CHANGED_MIDDLE;
+			assertMarked(throughout, false);
+			RunBoundaries.keptStretches = RunBoundaries.EACH_STRETCH;
+			String each = marked(roundTrips(body(anchor(1), p(r(null, newer(throughout))), anchor(2)), body(anchor(1), p(r(null, older(throughout))), anchor(2)))).get(1);
+			assertFalse(each, each.contains("] india ["));
+		} finally {
+			RunBoundaries.keptStretches = was;
+		}
 	}
 
 	/** The size a diff is limited by counts what the alignment sees: a word with what follows it is one */

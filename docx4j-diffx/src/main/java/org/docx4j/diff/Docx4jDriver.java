@@ -392,7 +392,7 @@ public class Docx4jDriver {
 	 *
 	 * @param recordRows whether paired rows record their older properties (a table whose grid's columns change)
 	 * @param blocks whether the items are block-level content (a body's, a cell's), whose paragraphs are paired
-	 * @param cuts whether a paragraph cut to its first part is paired with it ({@link Bag#cutFrom}): in a body, or a
+	 * @param cuts whether a paragraph cut to its first part is paired with it ({@link Bag#sentences}): in a body, or a
 	 *        block control's content there, not in a cell.  Handed down from the comparison's root, and on to a
 	 *        control's content by its step: nothing of one comparison is kept where another could see it.
 	 */
@@ -633,8 +633,8 @@ public class Docx4jDriver {
 			int n0 = pair[0], n1 = n0, o0 = pair[1], o1 = o0;
 			Division split = null, merge = null;
 			boolean paragraphs = isW(n, "p") && isW(o, "p");
-			// (Not for a pair which is one only as a paragraph cut to its first part, Bag.cutFrom: Word keeps that part,
-			// deletes the rest, and inserts the paragraphs after it whole (as moves), where they are the rest's sentences.)
+			// (Not for a pair which is one only by whole sentences, Bag.sentences: Word keeps the sentences, deletes the
+			// rest, and inserts the paragraphs after them whole (as moves), where they are the rest's sentences.)
 			if (paragraphs && !n.equals(o) && alike(n, o)) {
 				// the paragraphs with no pair beside this pair, up to the next pair, and the next pair's: are any
 				// further parts of it?  (A pair whose paragraph is taken as a part is removed from the list.)
@@ -2453,12 +2453,18 @@ public class Docx4jDriver {
 	}
 
 	/**
-	 * The fewest words a newer body paragraph must have to be paired with an older one it is the first part of
-	 * ({@link Bag#cutFrom}).  Word pairs a paragraph cut to its first sentence and one cut to its first three words,
-	 * and writes whole one cut to a single two-letter word (CR-096 section 3.10).  PROVISIONAL at its edge: two words
-	 * are unmeasured.
+	 * The fewest words of a paragraph which is paired with another as its first or last whole sentences
+	 * ({@link Bag#sentences}).  Word pairs a first sentence of two words (CR-096 section 3.11).  PROVISIONAL: a
+	 * sentence of one word is unmeasured.
 	 */
-	static final int CUT_WORDS = 3;
+	static final int SENTENCE_WORDS = 2;
+
+	/**
+	 * What a pair by whole sentences weighs at least, among a range's candidate pairs: the upper end of the band
+	 * (2/15 to 15%) in which Word was seen to take the pair by sentences over a pair by the measure.  PROVISIONAL:
+	 * one case.
+	 */
+	static final double SENTENCE_PAIR = 0.15;
 
 	/**
 	 * @param anchorsOnly whether only the anchors are pairs, as Word pairs paragraphs (CR-096 sections 3.2 and 3.4):
@@ -2468,7 +2474,7 @@ public class Docx4jDriver {
 		return pairs(newer, older, kinds, anchorsOnly, false);
 	}
 
-	/** @param cuts whether a newer paragraph cut to an older one's first part is paired with it ({@link Bag#cutFrom}) */
+	/** @param cuts whether a paragraph is paired with one which is its first or last whole sentences ({@link Bag#sentences}) */
 	static List<int[]> pairs(List<Sequence> newer, List<Sequence> older, java.util.Set<String> kinds, boolean anchorsOnly, boolean cuts) {
 		java.util.Map<String, Integer> words = new java.util.HashMap<String, Integer>();
 		List<Integer> ni = new ArrayList<Integer>(), oi = new ArrayList<Integer>();
@@ -2631,6 +2637,8 @@ public class Docx4jDriver {
 		/** which document's it is, where a cut paragraph is paired (not in a cell): 1 the newer's, -1 the older's; else 0 */
 		int side = 0;
 		private int wordTokens; // its tokens which are words (letters and digits)
+		private boolean otherScript; // whether any of them is not Han or kana
+		private String plain; // a paragraph's text, made when first wanted
 		/** a paragraph or a block control, measured as Word measures two paragraphs ({@link #anchored}) */
 		private final boolean text;
 		private int[] sequence, lengths; // its text's tokens in order, and each one's characters
@@ -2641,14 +2649,20 @@ public class Docx4jDriver {
 		private static final java.util.regex.Pattern WHITE_SPACE = java.util.regex.Pattern.compile("\\s+");
 
 		/**
-		 * Whether a letter is a token by itself in the measure: Han, hiragana and katakana.  PROVISIONAL (CR-096 phase
-		 * 5): Word pairs a Chinese sentence of 15 characters with the same sentence one character changed, which as
-		 * one token a side share only their full stop, 1 character of 16; counted by the character they share 15.
-		 * Word's own unit there is not measured, and sentences sharing only common characters may pair which Word
-		 * leaves whole.  The diff's tokens are another matter: there a run of one script is one token ({@link WordTokens}).
+		 * The share two paragraphs written in Han and kana alone must have in common to be a pair: 2/37 of the longer
+		 * (1/18.5), where other text needs 2/15 ({@link #anchored}).  PROVISIONAL (CR-096 5c, R17).  A run of Han, of
+		 * hiragana or of katakana is one token in this measure as in the diff ({@link WordTokens}), so two sentences
+		 * with one character changed share only their full stop: Word pairs them where that one character is 1/18 or
+		 * more of the longer paragraph, and writes them whole at 1/19 or less (rounds 2, 11 and 12: runs of 10 to 24
+		 * characters, Han and hiragana, real text and random).  One case is against it, a 19-character run paired at
+		 * 1/20, and the cause of the difference from 2/15 is not known.  (Phase 5 counted Han and kana by the
+		 * character, which paired every sentence Word writes whole.)
 		 */
-		private static boolean byCharacter(int cp) {
-			if (WordTokens.prolongs(cp)) return true; // the prolonged sound mark, which Unicode gives no script: as kana
+		static final int HAN_KANA_DENOMINATOR = 37;
+
+		/** Whether a letter is Han or kana (the prolonged sound mark, which Unicode gives no script, among them) */
+		private static boolean hanOrKana(int cp) {
+			if (WordTokens.prolongs(cp)) return true;
 			Character.UnicodeScript script = Character.UnicodeScript.of(cp);
 			return script == Character.UnicodeScript.HAN || script == Character.UnicodeScript.HIRAGANA
 					|| script == Character.UnicodeScript.KATAKANA;
@@ -2656,19 +2670,15 @@ public class Docx4jDriver {
 
 		/**
 		 * A paragraph's tokens, as Word's measure has them (CR-096 section 3.4): each run of letters and digits, and
-		 * each other character which isn't a space, a token of its own (a comma, a full stop, a bracket); a Han
-		 * character or a kana likewise ({@link #byCharacter}).
+		 * each other character which isn't a space, a token of its own (a comma, a full stop, a bracket).  (The text
+		 * comes token by token, so a run of Han or of kana, and a Thai word, is a token here as it is in the diff.)
 		 */
 		private static void addTokens(String text, List<String> keys) {
 			int start = -1;
 			for (int i = 0; i < text.length(); ) {
 				int cp = text.codePointAt(i);
 				int next = i + Character.charCount(cp);
-				if (Character.isLetterOrDigit(cp) && byCharacter(cp)) {
-					if (start >= 0) keys.add(text.substring(start, i));
-					start = -1;
-					keys.add(text.substring(i, next));
-				} else if (Character.isLetterOrDigit(cp)) {
+				if (Character.isLetterOrDigit(cp)) {
 					if (start < 0) start = i;
 				} else {
 					if (start >= 0) keys.add(text.substring(start, i));
@@ -2733,7 +2743,10 @@ public class Docx4jDriver {
 						dictionary.put("t" + key, id);
 					}
 					sequence[k] = id;
-					if (Character.isLetterOrDigit(key.codePointAt(0))) wordTokens++;
+					if (Character.isLetterOrDigit(key.codePointAt(0))) {
+						wordTokens++;
+						if (!hanOrKana(key.codePointAt(0))) otherScript = true;
+					}
 					lengths[k] = key.codePointCount(0, key.length());
 					weighed[k] = ((long) id << 24) | Math.min(lengths[k], 0xFFFFFF);
 					characters += lengths[k];
@@ -2772,33 +2785,69 @@ public class Docx4jDriver {
 		double anchored(Bag other) {
 			if (!text || !other.text) return alike(other) ? similarity(other) : -1;
 			if (side != 0 && other.side == -side) {
-				Bag n = side > 0 ? this : other, o = side > 0 ? other : this;
-				if (n.cutFrom(o)) return (double) n.characters / o.characters;
+				int part = sentences(other);
+				if (part != 0) {
+					// (At least SENTENCE_PAIR, so that it is taken before a pair just over the measure's threshold; and
+					// the first sentences a little before the last, where a paragraph could be either.)
+					double share = (double) Math.min(characters, other.characters) / Math.max(characters, other.characters);
+					return Math.max(share, SENTENCE_PAIR) + (part == 1 ? 1e-9 : 0);
+				}
 			}
 			boolean mine = characters > 0, theirs = other.characters > 0;
 			if (mine != theirs) return -1;
 			if (!mine) return atLeast(structure(), other.structure()) ? dice(structure(), other.structure()) * EMPTY_PAIR : -1;
 			long longer = Math.max(characters, other.characters);
-			if (15 * bagInCommon(other) < 2 * longer) return -1;
+			int denominator = wordTokens > 0 && other.wordTokens > 0 && !otherScript && !other.otherScript ? HAN_KANA_DENOMINATOR : 15;
+			if (denominator * bagInCommon(other) < 2 * longer) return -1;
 			long common = inOrder(other);
-			return 15 * common >= 2 * longer ? (double) common / longer : -1;
+			return denominator * common >= 2 * longer ? (double) common / longer : -1;
+		}
+
+		/** A paragraph's text: that of its text tokens, in order, without the white space at its two ends */
+		private String plain() {
+			if (plain == null) {
+				StringBuilder b = new StringBuilder();
+				for (XMLToken token : item.tokens()) {
+					if (token.getType() == XMLTokenType.TEXT) b.append(token.getValue());
+				}
+				plain = b.toString().trim();
+			}
+			return plain;
+		}
+
+		private static boolean endsSentence(char c) {
+			return c == '.' || c == '!' || c == '?' || c == 0x3002 || c == 0xFF01 || c == 0xFF1F;
 		}
 
 		/**
-		 * Whether this (a newer body paragraph) is the older one cut to its first part: its tokens are the older's
-		 * first tokens, at least {@link #CUT_WORDS} of them words, and the older has more.  Word pairs the two however
-		 * little of the older is left (2% measured), keeps the part and deletes the rest (CR-096 5b, R15); by the
-		 * measure alone they are not a pair below 2/15.  Not the other way round: a paragraph extended from a short
-		 * one is written whole (sections 3.4 and 3.10).  Not in a cell, where Word writes the cut whole too.
+		 * Whether one of these two body paragraphs is the other's first whole sentence or sentences (1), or its last
+		 * (2); else 0.  Word pairs such two however little of the longer the shorter is, keeps the sentences and
+		 * deletes the rest (a paragraph cut to them) or inserts it (one extended from them); by the measure alone they
+		 * are no pair below 2/15 (CR-096 5c, R15 as revised; sections 3.10 and 3.11).  A sentence ends at a full stop,
+		 * an exclamation mark or a question mark (or their ideographic and full-width forms) before white space or
+		 * the paragraph's end.  So not a paragraph cut in the middle of a sentence, nor one cut to a sentence from its
+		 * middle, nor to a word or words with no stop: Word writes those whole.  The shorter has at least
+		 * {@link #SENTENCE_WORDS} words.  Not in a cell (the two bags' sides are then unknown), where Word writes the
+		 * cut whole.
+		 * <p>
+		 * Not covered, and for a later round: a typed list number alone ("2.  ") extended by a sentence.  Word was
+		 * seen to pair the two, the number kept as a label, where a list item stands before the paragraph, and not
+		 * where nothing does.  The two-word minimum keeps such a paragraph out of this rule.
 		 */
-		boolean cutFrom(Bag older) {
-			if (!"p".equals(kind) || !"p".equals(older.kind)) return false;
-			int n = sequence.length;
-			if (n == 0 || n >= older.sequence.length || wordTokens < CUT_WORDS) return false;
-			for (int k = 0; k < n; k++) {
-				if (sequence[k] != older.sequence[k]) return false;
+		int sentences(Bag other) {
+			if (!"p".equals(kind) || !"p".equals(other.kind)) return 0;
+			Bag less = plain().length() <= other.plain().length() ? this : other;
+			String part = less.plain(), all = (less == this ? other : this).plain();
+			int n = part.length();
+			if (n == 0 || n >= all.length() || less.wordTokens < SENTENCE_WORDS || !endsSentence(part.charAt(n - 1))) return 0;
+			if (all.startsWith(part) && Character.isWhitespace(all.charAt(n))) return 1;
+			if (all.endsWith(part)) {
+				int before = all.length() - n - 1;
+				if (!Character.isWhitespace(all.charAt(before))) return 0;
+				while (before >= 0 && Character.isWhitespace(all.charAt(before))) before--;
+				if (before >= 0 && endsSentence(all.charAt(before))) return 2;
 			}
-			return true;
+			return 0;
 		}
 
 		/** The characters of the tokens the two have in common, in whatever order: never less than those in order */

@@ -49,14 +49,19 @@ import org.pageseeder.diffx.xml.Sequence;
  * (well-known), a slash (and/or, a URL's), brackets (4.2(b)(iii)), an at sign, an ampersand, a dollar or per
  * cent sign, quotes straight and curly, an unspaced em dash, an ellipsis, an ideographic full stop.</li>
  * </ul>
+ * Also measured (round 12): in katakana the full-width prolonged sound mark (U+30FC) ends a token, which breaks
+ * after it (a word of two long syllables is two tokens, and Word keeps the first where the second changes); a
+ * katakana word without one is one token, and the half-width mark doesn't end one.
+ * <p>
  * <b>Provisional</b>, Word not yet seen to decide them:
  * <ul>
  * <li>the right single quotation mark (U+2019) between two letters stays in the word, as the apostrophe;
  * an apostrophe at a word's edge is a token alone;</li>
  * <li>combining marks, a soft hyphen (U+00AD), and the zero width joiner and non-joiner stay in the token
  * they follow (Devanagari, Arabic and Hebrew with their marks are words, as Latin);</li>
- * <li>the prolonged sound mark (U+30FC, and half-width U+FF70) stays in the run of katakana or hiragana it
- * follows, so that a katakana word with a long vowel is one token;</li>
+ * <li>the prolonged sound mark (U+30FC) in hiragana, and its half-width form (U+FF70), stay in the run they
+ * follow;</li>
+ * <li>Thai is broken into words by Java's dictionary breaker, whose words are not always Word's;</li>
  * <li>a script written without spaces, other than Han and kana (Thai, Khmer ..), is one token per run of
  * letters;</li>
  * <li>a no-break space, and any other space separator, is white space; so is a tab character in the
@@ -102,7 +107,8 @@ final class WordTokens {
 
 	/**
 	 * The prolonged sound mark (U+30FC) and its half-width form (U+FF70): Unicode gives them no script of their
-	 * own, so they are counted with the kana they follow.
+	 * own, so they are counted with the kana they follow.  In katakana the full-width mark also ends the token
+	 * ({@link #split}).
 	 */
 	static boolean prolongs(int cp) {
 		return cp == 0x30FC || cp == 0xFF70;
@@ -124,6 +130,11 @@ final class WordTokens {
 				while (j < n) {
 					int next = text.codePointAt(j);
 					int after = j + Character.charCount(next);
+					if (kind == KATAKANA && next == 0x30FC) {
+						// the (full-width) prolonged sound mark ends a katakana token: the token breaks after it
+						j = after;
+						break;
+					}
 					if (continues(next) || kind(next) == kind || ((kind == KATAKANA || kind == HIRAGANA) && prolongs(next))) {
 						j = after;
 					} else if (kind == WORD && apostrophe(next) && after < n && kind(text.codePointAt(after)) == WORD) {
@@ -133,10 +144,30 @@ final class WordTokens {
 					}
 				}
 			}
-			out.add(text.substring(i, j));
+			if (kind == WORD && Character.UnicodeScript.of(cp) == Character.UnicodeScript.THAI) thai(text.substring(i, j), out);
+			else out.add(text.substring(i, j));
 			i = j;
 		}
 		return out;
+	}
+
+	/**
+	 * A run of letters starting in Thai, broken into words by Java's own dictionary breaker for Thai, where Thai is
+	 * written without spaces between words (CR-096 5c, R19).  Word breaks Thai by a dictionary too: it replaces one
+	 * word of a sentence and keeps the rest (section 3.11).  PROVISIONAL: the two dictionaries differ; Java's splits
+	 * two compounds Word keeps whole (one meaning "buyer", one "thirty"), so it marks less there.  Where the
+	 * runtime has no Thai breaker (jdk.localedata left out of a custom image), the run stays one token.  A breaker is
+	 * made for each run: it is not safe to share between threads.
+	 */
+	private static void thai(String run, List<String> out) {
+		java.text.BreakIterator breaker = java.text.BreakIterator.getWordInstance(new java.util.Locale("th"));
+		breaker.setText(run);
+		int start = breaker.first();
+		for (int end = breaker.next(); end != java.text.BreakIterator.DONE; start = end, end = breaker.next()) {
+			// (never a piece starting with a mark, which would be a token alone: it stays with the piece before)
+			if (!out.isEmpty() && start > 0 && continues(run.codePointAt(start))) out.set(out.size() - 1, out.get(out.size() - 1) + run.substring(start, end));
+			else out.add(run.substring(start, end));
+		}
 	}
 
 	/** Whether a token of {@link #split} is a word (letters, digits, a run of one script), not white space or a delimiter */

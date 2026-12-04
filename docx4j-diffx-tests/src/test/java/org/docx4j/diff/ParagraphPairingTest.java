@@ -733,33 +733,43 @@ public class ParagraphPairingTest {
 	}
 
 	/**
-	 * A body paragraph cut to its first part is paired with it (CR-096 5b, R15): the part kept and the rest deleted,
-	 * however little of the older is left; from three words.  Not a cut to one word, not a paragraph extended from
-	 * its first part, and not in a cell: those are written whole, as before.
+	 * Two body paragraphs are a pair where one is exactly the other's first whole sentence or sentences, or its last
+	 * (CR-096 5c, R15 as revised): the sentences kept and the rest deleted (a cut) or inserted (an extension),
+	 * however little of the longer the shorter is; from two words.  Not a cut in the middle of a sentence, nor to a
+	 * middle sentence, nor to words with no full stop, nor in a cell: those are written whole.
 	 */
 	@Test
-	public void aParagraphCutToItsFirstPart() throws Exception {
+	public void aParagraphAndItsFirstOrLastSentences() throws Exception {
 		String rest = " " + words("rest", 60) + ".";
-		for (String first : new String[] { "Marbun delko vantis the orrin pelda sumet kesh.", "Torvan lisk orden." }) {
-			Body o = body(anchor(1), p(first + rest), anchor(2)), n = body(anchor(1), p(first), anchor(2));
-			assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "kept " + first + "[-" + rest + "-]", "kept " + text(anchor(2))), view(roundTrips(n, o)));
+		for (String first : new String[] { "Marbun delko vantis the orrin pelda sumet kesh.", "Torvan lisk orden!", "Torvan lisk." }) {
+			Body cut = body(anchor(1), p(first), anchor(2)), all = body(anchor(1), p(first + rest), anchor(2));
+			assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "kept " + first + "[-" + rest + "-]", "kept " + text(anchor(2))), view(roundTrips(cut, all)));
+			// extended from them
+			assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "kept " + first + "[+" + rest + "+]", "kept " + text(anchor(2))), view(roundTrips(all, cut)));
 			// with long neighbours
 			String before = p(words("fore", 70) + "."), after = p(words("aft", 70) + ".");
-			o = body(anchor(1), before, p(first + rest), after, anchor(2));
-			n = body(anchor(1), before, p(first), after, anchor(2));
-			assertEquals("kept " + first + "[-" + rest + "-]", view(roundTrips(n, o)).get(2));
-			// extended from it: whole
-			List<String> extended = view(roundTrips(body(anchor(1), p(first + rest), anchor(2)), body(anchor(1), p(first), anchor(2))));
-			assertEquals(extended.toString(), java.util.Arrays.asList("kept " + text(anchor(1)), "DEL [-" + first + "-]", "INS [+" + first + rest + "+]", "kept " + text(anchor(2))), extended);
+			assertEquals("kept " + first + "[-" + rest + "-]",
+					view(roundTrips(body(anchor(1), before, p(first), after, anchor(2)), body(anchor(1), before, p(first + rest), after, anchor(2)))).get(2));
 			// in a cell: whole
 			List<String> cell = view(roundTrips(body(anchor(1), tbl(p(first)), anchor(2)), body(anchor(1), tbl(p(first + rest)), anchor(2))));
 			assertEquals(cell.toString(), 3, cell.size());
 			assertEquals("kept [-" + first + rest + "-][+" + first + "+]", cell.get(1));
 		}
-		// two words (unmeasured), and one: whole
-		for (String first : new String[] { "Torvan lisk.", "Ab" }) {
-			List<String> view = view(roundTrips(body(anchor(1), p(first), anchor(2)), body(anchor(1), p(first + rest), anchor(2))));
-			assertEquals(view.toString(), java.util.Arrays.asList("kept " + text(anchor(1)), "DEL [-" + first + rest + "-]", "INS [+" + first + "+]", "kept " + text(anchor(2))), view);
+		// the last sentences
+		String lead = words("lead", 60) + ". ", last = "Torvan lisk orden marbun.";
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "kept [-" + lead + "-]" + last, "kept " + text(anchor(2))),
+				view(roundTrips(body(anchor(1), p(last), anchor(2)), body(anchor(1), p(lead + last), anchor(2)))));
+		// whole: cut in the middle of a sentence (no full stop); a middle sentence; one long word; one word and its stop
+		// (unmeasured); two letters
+		String[][] whole = {
+				{ "Marbun delko vantis the orrin pelda sumet kesh dosk", "Marbun delko vantis the orrin pelda sumet kesh dosk and" + rest },
+				{ "Torvan lisk orden marbun.", words("lead", 30) + ". Torvan lisk orden marbun. " + words("trail", 30) + "." },
+				{ "Marbundelkovantisorrinpeldasumetkeshdosk", "Marbundelkovantisorrinpeldasumetkeshdosk" + rest },
+				{ "Stop.", "Stop." + rest },
+				{ "Ab", "Ab" + rest } };
+		for (String[] c : whole) {
+			List<String> view = view(roundTrips(body(anchor(1), p(c[0]), anchor(2)), body(anchor(1), p(c[1]), anchor(2))));
+			assertEquals(view.toString(), java.util.Arrays.asList("kept " + text(anchor(1)), "DEL [-" + c[1] + "-]", "INS [+" + c[0] + "+]", "kept " + text(anchor(2))), view);
 		}
 		// eight sentences, the first kept as a paragraph and the others made paragraphs of their own: the first is
 		// paired (its rest deleted), the others inserted whole.  (Word writes them as moves.)  It is not a split.

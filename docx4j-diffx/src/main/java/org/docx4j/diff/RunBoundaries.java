@@ -295,6 +295,7 @@ final class RunBoundaries {
 			while (pair[0] + 1 == after[0] && pair[1] + 1 < after[1] && same(b, wb.get(pair[1] + 1), b, wb.get(pair[1]))
 					&& beside(a, wa.get(pair[0]), b, wb.get(pair[1] + 1)) >= beside(a, wa.get(pair[0]), b, wb.get(pair[1]))) pair[1]++;
 		}
+		if (keptStretches != KEEP_ALL) absorb(a, wa, b, wb, pairs);
 		a.unitMatch = new int[a.units.size()];
 		b.unitMatch = new int[b.units.size()];
 		java.util.Arrays.fill(a.unitMatch, -1);
@@ -324,6 +325,193 @@ final class RunBoundaries {
 		entries(a, b);
 		entries(b, a);
 		return stretches;
+	}
+
+	/** {@link #keptStretches}: every kept word stays kept */
+	static final int KEEP_ALL = 0;
+	/** {@link #keptStretches}: each kept stretch is weighed against the changes right beside it, by its words */
+	static final int EACH_STRETCH = 1;
+	/** {@link #keptStretches}: the kept text between a paragraph's first change and its last is weighed as one */
+	static final int CHANGED_MIDDLE = 2;
+
+	/**
+	 * What becomes of words both sides have which lie between two changes (CR-096 5c, R16).  Word doesn't keep every
+	 * such word: older ".. of merchantable quality and that they conform to the specification in every respect.",
+	 * newer ".. of satisfactory quality.", is one deletion and one insertion between "of " and the full stop, though
+	 * "quality" is in both.  Its test is the 2/15 by which it pairs paragraphs (section 3.4), inside the paragraph.
+	 * <p>
+	 * {@link #CHANGED_MIDDLE}, the rule: the paragraph's changed middle (from its first change to its last, the
+	 * delimiters the two sides share at its two ends left out) keeps its kept words only if what the two middles
+	 * have in common, in order, is more than 2/15 of the longer; else the middle is one deletion and one insertion.
+	 * Exactly 2/15 is not kept.  So a single word kept between a replaced word and a long deleted tail goes, and the
+	 * single words kept through a paragraph rewritten around them stay, each a twelfth of what surrounds it, because
+	 * together they are enough.  What is before the first change and after the last is never touched.
+	 * <p>
+	 * The unit is PROVISIONAL.  It is the pairing measure's: characters, each run of letters or digits and each
+	 * punctuation mark a token, white space not counted; but with a word's letters and its digits two tokens
+	 * ("alpha10" against "amber10" share "10").  Of the 69 paragraphs of Word's redlines which have kept words
+	 * between two changes (rounds 1, 2, 5, 8, 11 and 12), this fits 67.  Counting words fits 66, characters of words
+	 * 65, the pairing measure's tokens as they are 66, and with spaces counted 64.  The two it doesn't fit: a
+	 * paragraph at exactly 2/15 which Word keeps (another at exactly 2/15 it doesn't), and a six-word paragraph
+	 * rewritten but for "of", which Word pairs and this measure doesn't.
+	 * <p>
+	 * {@link #EACH_STRETCH}, each stretch of kept words against the changes on its two sides, by words, was the first
+	 * reading: it fits the rounds made for it and contradicts 81 kept stretches of earlier rounds.  It is kept for
+	 * comparison, with {@link #KEEP_ALL} (every kept word stays, as until 5c).
+	 */
+	static int keptStretches = CHANGED_MIDDLE;
+
+	/** Takes out of the pairs the kept words which {@link #keptStretches} doesn't keep */
+	private static void absorb(Side a, List<Integer> wa, Side b, List<Integer> wb, List<int[]> pairs) {
+		boolean again = true;
+		while (again) {
+			again = false;
+			// The stretches of kept words: {first pair, pair after the last, the newer's unmatched words before it, the
+			// older's}.  A barrier ends a segment (a paragraph, where the sequence holds several): each segment has
+			// its stretches, the unmatched words after its last one {newer's, older's}, and the anchors it ends at.
+			int n = pairs.size();
+			List<List<int[]>> segments = new ArrayList<List<int[]>>();
+			List<int[]> tails = new ArrayList<int[]>(), ends = new ArrayList<int[]>();
+			List<int[]> stretches = new ArrayList<int[]>();
+			int[] open = null;
+			for (int p = 0; p <= n; p++) {
+				int[] before = p == 0 ? new int[] { -1, -1 } : pairs.get(p - 1);
+				int[] pair = p == n ? new int[] { wa.size(), wb.size() } : pairs.get(p);
+				int ga = pair[0] - before[0] - 1, gb = pair[1] - before[1] - 1;
+				boolean barrierPair = p < n && a.key.get(wa.get(pair[0])) == null, barrierInGap = false;
+				for (int k = before[0] + 1; k < pair[0]; k++) barrierInGap |= a.key.get(wa.get(k)) == null;
+				for (int k = before[1] + 1; k < pair[1]; k++) barrierInGap |= b.key.get(wb.get(k)) == null;
+				if (p == n || barrierPair || barrierInGap) {
+					if (open != null) stretches.add(open);
+					if (!stretches.isEmpty()) {
+						segments.add(stretches);
+						// (an unmatched barrier in the gap: what is around it is not weighed)
+						tails.add(barrierInGap ? new int[] { 0, 0 } : new int[] { ga, gb });
+						ends.add(pair);
+					}
+					stretches = new ArrayList<int[]>();
+					open = p < n && !barrierPair ? new int[] { p, p + 1, 0, 0 } : null;
+					continue;
+				}
+				if (open != null && ga == 0 && gb == 0) {
+					open[1] = p + 1;
+				} else {
+					if (open != null) stretches.add(open);
+					open = new int[] { p, p + 1, ga, gb };
+				}
+			}
+			List<int[]> gone = new ArrayList<int[]>(); // the pairs to take out: {first, after the last}
+			for (int g = 0; g < segments.size(); g++) {
+				List<int[]> seg = segments.get(g);
+				int[] tail = tails.get(g);
+				if (keptStretches == EACH_STRETCH) {
+					// the stretch with the smallest share first; then everything is measured again
+					int worst = -1;
+					long worstK = 0, worstL = 1;
+					for (int i = 0; i < seg.size(); i++) {
+						int[] st = seg.get(i);
+						int[] after = i + 1 < seg.size() ? new int[] { seg.get(i + 1)[2], seg.get(i + 1)[3] } : tail;
+						if (st[2] + st[3] == 0 || after[0] + after[1] == 0) continue; // a change on one side only
+						long k = st[1] - st[0], l = Math.max(st[2] + k + after[0], st[3] + k + after[1]);
+						if (15 * k > 2 * l) continue;
+						if (worst < 0 || k * worstL < worstK * l) {
+							worst = i;
+							worstK = k;
+							worstL = l;
+						}
+					}
+					if (worst >= 0) {
+						gone.add(new int[] { seg.get(worst)[0], seg.get(worst)[1] });
+						again = true;
+					}
+					continue;
+				}
+				// from the first change to the last: the first stretch with a change before it, the last with one after
+				int first = -1, last = -1;
+				for (int i = 0; i < seg.size(); i++) {
+					int[] after = i + 1 < seg.size() ? new int[] { seg.get(i + 1)[2], seg.get(i + 1)[3] } : tail;
+					if (first < 0 && seg.get(i)[2] + seg.get(i)[3] > 0) first = i;
+					if (after[0] + after[1] > 0) last = i;
+				}
+				if (first < 0 || last < first) continue;
+				// the middle's units on each side: after the pair before it, up to the pair after it (or the segment's end)
+				int pb = seg.get(first)[0] - 1, pa = seg.get(last)[1];
+				int[] end = last + 1 < seg.size() ? pairs.get(pa) : ends.get(g);
+				int a0 = (pb >= 0 ? wa.get(pairs.get(pb)[0]) : -1) + 1, b0 = (pb >= 0 ? wb.get(pairs.get(pb)[1]) : -1) + 1;
+				int a1 = end[0] < wa.size() ? wa.get(end[0]) : a.units.size(), b1 = end[1] < wb.size() ? wb.get(end[1]) : b.units.size();
+				// less the delimiters the two share at its start and its end
+				while (a0 < a1 && b0 < b1 && !a.anchor.get(a0) && !b.anchor.get(b0) && a.key.get(a0).equals(b.key.get(b0))) {
+					a0++;
+					b0++;
+				}
+				while (a0 < a1 && b0 < b1 && !a.anchor.get(a1 - 1) && !b.anchor.get(b1 - 1) && a.key.get(a1 - 1).equals(b.key.get(b1 - 1))) {
+					a1--;
+					b1--;
+				}
+				List<String> ta = measured(a, a0, a1), tb = measured(b, b0, b1);
+				if ((long) ta.size() * tb.size() > MOST_CELLS) continue;
+				long la = 0, lb = 0;
+				for (String t : ta) la += t.codePointCount(0, t.length());
+				for (String t : tb) lb += t.codePointCount(0, t.length());
+				if (15 * inCommon(ta, tb) <= 2 * Math.max(la, lb)) gone.add(new int[] { seg.get(first)[0], seg.get(last)[1] });
+			}
+			for (int g = gone.size() - 1; g >= 0; g--) {
+				for (int p = gone.get(g)[1] - 1; p >= gone.get(g)[0]; p--) pairs.remove(p);
+			}
+		}
+	}
+
+	/**
+	 * The measure's tokens of a side's units: of a word, each run of letters and each run of digits; each punctuation
+	 * mark; no white space (nor a tab, a break or a soft hyphen).
+	 */
+	private static List<String> measured(Side side, int from, int to) {
+		List<String> out = new ArrayList<String>();
+		for (int u = from; u < to; u++) {
+			for (int e = side.units.get(u)[0]; e < side.units.get(u)[1]; e++) {
+				String v = side.value.get(e);
+				if (v == null || side.kind(e) != TEXT) continue;
+				int start = -1;
+				boolean digits = false;
+				for (int i = 0; i < v.length(); ) {
+					int cp = v.codePointAt(i), next = i + Character.charCount(cp);
+					if (Character.isLetterOrDigit(cp)) {
+						boolean digit = Character.isDigit(cp);
+						if (start >= 0 && digit != digits) {
+							out.add(v.substring(start, i));
+							start = -1;
+						}
+						if (start < 0) {
+							start = i;
+							digits = digit;
+						}
+					} else {
+						if (start >= 0) out.add(v.substring(start, i));
+						start = -1;
+						if (!Character.isWhitespace(cp) && !Character.isSpaceChar(cp)) out.add(v.substring(i, next));
+					}
+					i = next;
+				}
+				if (start >= 0) out.add(v.substring(start));
+			}
+		}
+		return out;
+	}
+
+	/** The characters of the tokens two lists have in common, in order (the heaviest common subsequence) */
+	private static long inCommon(List<String> x, List<String> y) {
+		long[] row = new long[y.size() + 1];
+		for (int i = x.size() - 1; i >= 0; i--) {
+			long diagonal = 0; // row[j + 1] of the row below
+			for (int j = y.size() - 1; j >= 0; j--) {
+				long below = row[j];
+				long best = Math.max(row[j], row[j + 1]);
+				if (x.get(i).equals(y.get(j))) best = Math.max(best, diagonal + x.get(i).codePointCount(0, x.get(i).length()));
+				diagonal = below;
+				row[j] = best;
+			}
+		}
+		return row[0];
 	}
 
 	/** Whether the delimiters between a unit and the anchor before it (step -1) or after it (1) are the same on the two sides */
