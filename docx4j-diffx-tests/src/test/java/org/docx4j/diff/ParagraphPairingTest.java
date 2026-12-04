@@ -1,0 +1,649 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+ */
+package org.docx4j.diff;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.io.StringWriter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import javax.xml.transform.stream.StreamResult;
+
+import org.docx4j.XmlUtils;
+import org.docx4j.model.revisions.TrackedChanges;
+import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.wml.Body;
+import org.docx4j.wml.Document;
+import org.docx4j.wml.P;
+import org.docx4j.wml.R;
+import org.docx4j.wml.SdtBlock;
+import org.docx4j.wml.Tbl;
+import org.docx4j.wml.Tc;
+import org.docx4j.wml.Text;
+import org.docx4j.wml.Tr;
+import org.junit.Test;
+
+/**
+ * In a changed range, the newer document's paragraphs are paired with the older's before their words are diffed, as
+ * Word pairs them (CR-096 phase 4, sections 3.1 and 3.2): two paragraphs sharing at least 15% of their words, in
+ * order, one with one; a paragraph with no pair is inserted or deleted whole, its mark with it.  And the paragraph
+ * mark which ends a body or a cell is never inserted or deleted.  Each case round-trips exactly: accepting all changes
+ * gives the newer document and rejecting them the older, paragraph by paragraph, empty paragraphs counted, each with
+ * its alignment (a paragraph property) and its table depth.
+ */
+public class ParagraphPairingTest {
+
+	private static final String NS = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+	private static final String SECT = "<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/></w:sectPr>";
+
+	private static String p(String text) {
+		return p(null, text);
+	}
+
+	/** A paragraph of this alignment (none if null) and text (none if empty) */
+	private static String p(String jc, String text) {
+		return "<w:p>" + (jc == null ? "" : "<w:pPr><w:jc w:val=\"" + jc + "\"/></w:pPr>")
+				+ (text.isEmpty() ? "" : "<w:r><w:t xml:space=\"preserve\">" + text + "</w:t></w:r>") + "</w:p>";
+	}
+
+	private static String anchor(int i) {
+		return p("Anchor " + i + ": this paragraph is the same in both documents, and unlike any other.");
+	}
+
+	private static String tbl(String cellContent) {
+		return "<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid>"
+				+ "<w:tr><w:tc><w:tcPr><w:tcW w:w=\"3000\" w:type=\"dxa\"/></w:tcPr>" + cellContent + "</w:tc></w:tr></w:tbl>";
+	}
+
+	private static String sdt(String id, String content) {
+		return "<w:sdt><w:sdtPr><w:id w:val=\"" + id + "\"/></w:sdtPr><w:sdtContent>" + content + "</w:sdtContent></w:sdt>";
+	}
+
+	/** A body of these blocks, ending with its section properties */
+	private static Body body(String... blocks) throws Exception {
+		StringBuilder b = new StringBuilder();
+		for (String block : blocks) b.append(block);
+		return ((Document) XmlUtils.unmarshalString("<w:document " + NS + "><w:body>" + b + SECT + "</w:body></w:document>")).getBody();
+	}
+
+	/** The redline, which must hold none of the diff's own markup */
+	private static String redline(Body newer, Body older) {
+		StringWriter sw = new StringWriter();
+		new Differencer().diff(newer, older, new StreamResult(sw), "test", GoldenOutputTest.fixedDate(), null, null);
+		String out = sw.toString();
+		assertFalse("diffx markup in the redline: " + out, Pattern.compile("\\sdfx:[A-Za-z]+=|<(dfx:)?(ins|del)[ >]|\\s(ins|del):[A-Za-z]+=").matcher(out).find());
+		return out;
+	}
+
+	private static WordprocessingMLPackage asPackage(String redline) throws Exception {
+		String xml = redline.substring(redline.indexOf("<w:body"));
+		xml = xml.replaceFirst("<w:body[^>]*>", "<w:body>");
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		pkg.getMainDocumentPart().setJaxbElement((Document) XmlUtils.unmarshalString("<w:document " + NS + ">" + xml + "</w:document>"));
+		return pkg;
+	}
+
+	/**
+	 * Every paragraph, empty ones too: its table depth, its alignment, its text; a mark still inserted or deleted, or a
+	 * property change still recorded, shown as such; a cell's end, and a control's start and end.
+	 */
+	private static List<String> describe(List<Object> content, int depth, List<String> out) {
+		for (Object o : content) {
+			Object v = XmlUtils.unwrap(o);
+			if (v instanceof P) {
+				P p = (P) v;
+				StringBuilder s = new StringBuilder();
+				for (Object item : p.getContent()) {
+					Object iv = XmlUtils.unwrap(item);
+					if (!(iv instanceof R)) continue;
+					for (Object c : ((R) iv).getContent()) {
+						Object cv = XmlUtils.unwrap(c);
+						if (cv instanceof Text) s.append(((Text) cv).getValue());
+					}
+				}
+				String jc = p.getPPr() == null || p.getPPr().getJc() == null ? "-" : p.getPPr().getJc().getVal().value();
+				boolean unresolved = p.getPPr() != null && (p.getPPr().getPPrChange() != null || (p.getPPr().getRPr() != null
+						&& (p.getPPr().getRPr().getIns() != null || p.getPPr().getRPr().getDel() != null)));
+				out.add(depth + ":" + jc + ":" + s + (unresolved ? " UNRESOLVED" : ""));
+			} else if (v instanceof Tbl) {
+				for (Object r : ((Tbl) v).getContent()) {
+					Object rv = XmlUtils.unwrap(r);
+					if (!(rv instanceof Tr)) continue;
+					for (Object c : ((Tr) rv).getContent()) {
+						Object cv = XmlUtils.unwrap(c);
+						if (!(cv instanceof Tc)) continue;
+						describe(((Tc) cv).getContent(), depth + 1, out);
+						out.add((depth + 1) + ":</tc>");
+					}
+				}
+			} else if (v instanceof SdtBlock) {
+				out.add(depth + ":<sdt>");
+				describe(((SdtBlock) v).getSdtContent().getContent(), depth, out);
+				out.add(depth + ":</sdt>");
+			}
+		}
+		return out;
+	}
+
+	private static List<String> describe(Body body) {
+		return describe(body.getContent(), 0, new ArrayList<String>());
+	}
+
+	/** Accepting all the redline's changes gives the newer, rejecting them the older: exactly */
+	private static String roundTrips(Body newer, Body older) throws Exception {
+		String redline = redline(newer, older);
+		WordprocessingMLPackage accepted = asPackage(redline);
+		TrackedChanges.acceptAll(accepted);
+		assertEquals("accept all\n" + redline, describe(newer), describe(accepted.getMainDocumentPart().getJaxbElement().getBody()));
+		WordprocessingMLPackage rejected = asPackage(redline);
+		TrackedChanges.rejectAll(rejected);
+		assertEquals("reject all\n" + redline, describe(older), describe(rejected.getMainDocumentPart().getJaxbElement().getBody()));
+		return redline;
+	}
+
+	/** The redline's paragraphs: each its mark (INS, DEL or kept) and its text, [+inserted+] and [-deleted-] */
+	private static List<String> view(String redline) throws Exception {
+		List<String> out = new ArrayList<String>();
+		Matcher m = Pattern.compile("(?s)<w:p[ >].*?</w:p>|<w:p/>").matcher(redline.substring(redline.indexOf("<w:body")));
+		while (m.find()) {
+			String p = m.group();
+			Matcher mark = Pattern.compile("(?s)<w:pPr>(?:(?!</w:pPr>).)*?<w:rPr>\\s*<w:(ins|del) ").matcher(p);
+			String state = mark.find() && !p.substring(0, mark.start(1)).contains("<w:pPrChange") ? ("ins".equals(mark.group(1)) ? "INS" : "DEL") : "kept";
+			StringBuilder s = new StringBuilder();
+			Matcher t = Pattern.compile("(?s)<w:(ins|del) [^>]*>|</w:(ins|del)>|<w:(t|delText)[^>]*>([^<]*)</w:(?:t|delText)>").matcher(p.replaceFirst("(?s)<w:pPr>.*?</w:pPr>", ""));
+			String in = "";
+			while (t.find()) {
+				if (t.group(1) != null) in = "ins".equals(t.group(1)) ? "+" : "-";
+				else if (t.group(2) != null) in = "";
+				else s.append(in.isEmpty() ? t.group(4) : "[" + in + t.group(4) + in + "]");
+			}
+			out.add(state + " " + s.toString().replace("+][+", "").replace("-][-", ""));
+		}
+		return out;
+	}
+
+	private static int count(String s, String regex) {
+		Matcher m = Pattern.compile(regex).matcher(s);
+		int n = 0;
+		while (m.find()) n++;
+		return n;
+	}
+
+	/** n made-up words, s of them (spread evenly) the same in both paragraphs, with a closing full stop */
+	private static String[] sharing(int n, int s, int k) {
+		StringBuilder older = new StringBuilder(), newer = new StringBuilder();
+		java.util.Set<Integer> keep = new java.util.HashSet<Integer>();
+		for (int i = 0; i < s; i++) keep.add((int) Math.floor((i + 0.5) * n / s));
+		for (int i = 0; i < n; i++) {
+			String sep = i == 0 ? "" : " ";
+			older.append(sep).append("oak").append(k).append("x").append(i);
+			newer.append(sep).append(keep.contains(i) ? "oak" + k + "x" + i : "elm" + k + "x" + i);
+		}
+		return new String[] { older + ".", newer + "." };
+	}
+
+	/**
+	 * Word's threshold (section 3.2): two paragraphs of n words pair when they share 1 of 6, 2 of 10, 3 of 20 or 6 of
+	 * 40, and not when they share 0 of 6, 1 of 10, 2 of 20 or 5 of 40.  3 of 20 and 6 of 40 are exactly 15%.
+	 */
+	@Test
+	public void theThreshold() throws Exception {
+		int[][] cases = { { 6, 0, 0 }, { 6, 1, 1 }, { 10, 1, 0 }, { 10, 2, 1 }, { 20, 2, 0 }, { 20, 3, 1 }, { 40, 5, 0 }, { 40, 6, 1 } };
+		for (int k = 0; k < cases.length; k++) {
+			String[] texts = sharing(cases[k][0], cases[k][1], k);
+			Body o = body(anchor(1), p(texts[0]), anchor(2)), n = body(anchor(1), p(texts[1]), anchor(2));
+			List<String> view = view(roundTrips(n, o));
+			String what = cases[k][1] + " of " + cases[k][0] + ": " + view;
+			if (cases[k][2] == 1) {
+				assertEquals(what, 3, view.size());
+				assertTrue(what, view.get(1).startsWith("kept "));
+			} else {
+				assertEquals(what, 4, view.size());
+				assertTrue(what, view.get(1).startsWith("DEL [-oak") && view.get(2).startsWith("INS [+elm"));
+			}
+		}
+	}
+
+	/** Punctuation doesn't count as a word in common: 1 word of 10 and three commas shared is still 1 of 10 */
+	@Test
+	public void punctuationIsNotAWord() throws Exception {
+		Body o = body(anchor(1), p("ash1 , ash2 , ash3 , ash4 ash5 ash6 ash7 ash8 ash9 ash10."), anchor(2));
+		Body n = body(anchor(1), p("ash1 , fir2 , fir3 , fir4 fir5 fir6 fir7 fir8 fir9 fir10."), anchor(2));
+		List<String> view = view(roundTrips(n, o));
+		assertEquals(view.toString(), 4, view.size());
+		// and a word is a word whatever is attached to it: 2 of 10, one with a comma in the newer
+		o = body(anchor(1), p("ash1 ash2 ash3 ash4 ash5 ash6 ash7 ash8 ash9 ash10."), anchor(2));
+		n = body(anchor(1), p("ash1, fir2 fir3 fir4 fir5 fir6 fir7 fir8 fir9 ash10!"), anchor(2));
+		view = view(roundTrips(n, o));
+		assertEquals(view.toString(), 3, view.size());
+	}
+
+	/** A new paragraph before an edited one (section 2.6): inserted whole, its own mark inserted; the edited one paired */
+	@Test
+	public void aParagraphInsertedBeforeAnEditedOne() throws Exception {
+		Body o = body(anchor(1), p("(c) Late delivery of the goods by the Supplier."), p("Section 4: Remedies"), anchor(2));
+		Body n = body(anchor(1), p("(b) Any claim arising from the Buyer's specifications; and"),
+				p("(c) Late delivery of the goods by the Supplier, as notified."), p("Section 4: Remedies"), anchor(2));
+		List<String> view = view(roundTrips(n, o));
+		assertEquals(view.toString(), 5, view.size());
+		assertEquals("INS [+(b) Any claim arising from the Buyer's specifications; and+]", view.get(1));
+		assertTrue(view.toString(), view.get(2).startsWith("kept (c) Late delivery of the goods by the"));
+	}
+
+	/** A paragraph deleted before, or after, an edited one: deleted whole, and the edited one paired */
+	@Test
+	public void aParagraphDeletedBesideAnEditedOne() throws Exception {
+		Body o = body(anchor(1), p("Clause one: the Supplier delivers the goods to the site."),
+				p("Clause two: the Buyer pays within thirty days of delivery."), anchor(2),
+				p("Clause three: risk passes on delivery to the Buyer."), p("Clause four: title passes on payment in full."), anchor(3));
+		Body n = body(anchor(1), p("Clause two: the Buyer pays within forty days of delivery."), anchor(2),
+				p("Clause three: risk passes on acceptance by the Buyer."), anchor(3));
+		List<String> view = view(roundTrips(n, o));
+		assertEquals(view.toString(), 7, view.size());
+		assertEquals("DEL [-Clause one: the Supplier delivers the goods to the site.-]", view.get(1));
+		assertTrue(view.toString(), view.get(2).startsWith("kept Clause two: the Buyer pays within "));
+		assertTrue(view.toString(), view.get(4).startsWith("kept Clause three: risk passes on "));
+		assertEquals("DEL [-Clause four: title passes on payment in full.-]", view.get(5));
+	}
+
+	/** A new paragraph before a heavily edited one which it also resembles: the likelier pair is made */
+	@Test
+	public void aParagraphInsertedBeforeAHeavilyEditedOne() throws Exception {
+		Body o = body(anchor(1), p("Clause five: either party may terminate on ninety days written notice to the other."), anchor(2));
+		Body n = body(anchor(1), p("Clause 5A: the parties shall first attempt to resolve any dispute by negotiation."),
+				p("Clause five: the Buyer may cancel on sixty days notice given in writing."), anchor(2));
+		List<String> view = view(roundTrips(n, o));
+		assertEquals(view.toString(), 4, view.size());
+		assertEquals("INS [+Clause 5A: the parties shall first attempt to resolve any dispute by negotiation.+]", view.get(1));
+		assertTrue(view.toString(), view.get(2).startsWith("kept Clause five: "));
+	}
+
+	/** One paragraph split in two, both halves edited: the older pairs with the first, and the second is inserted whole */
+	@Test
+	public void aSplitWithBothHalvesEdited() throws Exception {
+		Body o = body(anchor(1), p("The Supplier warrants that the goods are new and of merchantable quality and that they conform to the specification in every respect."), anchor(2));
+		Body n = body(anchor(1), p("The Supplier warrants that the goods are new and of satisfactory quality."),
+				p("It also warrants that they conform to the agreed specification in all material respects."), anchor(2));
+		List<String> view = view(roundTrips(n, o));
+		assertEquals(view.toString(), 4, view.size());
+		assertTrue(view.toString(), view.get(1).startsWith("kept The Supplier warrants that the goods are new and of"));
+		assertEquals("INS [+It also warrants that they conform to the agreed specification in all material respects.+]", view.get(2));
+	}
+
+	/** A split and a merge, nothing else edited, round-trip (as Word marks them: a later step) */
+	@Test
+	public void aSplitAndAMergeRoundTrip() throws Exception {
+		Body o = body(anchor(1), p("left", "This paragraph is one sentence here. In the newer document this second sentence is its own paragraph."),
+				anchor(2), p("center", "These two short paragraphs"), p("right", "become one in the newer document."), anchor(3));
+		Body n = body(anchor(1), p("left", "This paragraph is one sentence here."), p("left", "In the newer document this second sentence is its own paragraph."),
+				anchor(2), p("right", "These two short paragraphs become one in the newer document."), anchor(3));
+		roundTrips(n, o);
+	}
+
+	/** A paired paragraph whose alignment changes, with a word edited: the older alignment is recorded */
+	@Test
+	public void aPairedParagraphsPropertiesAreRecorded() throws Exception {
+		Body o = body(anchor(1), p("left", "The Buyer pays within thirty days of delivery."), anchor(2));
+		Body n = body(anchor(1), p("An inserted paragraph, unlike the others."), p("right", "The Buyer pays within forty days of delivery."), anchor(2));
+		String redline = roundTrips(n, o);
+		assertEquals(redline, 1, count(redline, "<w:pPrChange "));
+		assertTrue(redline, Pattern.compile("(?s)<w:jc [^>]*w:val=\"right\"/>\\s*<w:pPrChange [^>]*>\\s*<w:pPr>\\s*<w:jc [^>]*w:val=\"left\"/>").matcher(redline).find());
+	}
+
+	// --- a container's last paragraph mark ---------------------------------------------------------------------
+
+	/** The six shapes at a container's end, as {older blocks, newer blocks}, each after a paragraph in both */
+	private static String[][][] lastMarkCases() {
+		return new String[][][] {
+				// the last paragraph replaced, nothing in common
+				{ { p("left", "Anchor."), p("right", "Old last paragraph.") }, { p("left", "Anchor."), p("center", "New final words!") } },
+				// paragraphs inserted after the last, which is unchanged
+				{ { p("left", "Anchor."), p("both", "The last stays.") },
+						{ p("left", "Anchor."), p("both", "The last stays."), p("center", "First appended."), p("right", "Second appended.") } },
+				// paragraphs inserted after the last, which is edited and realigned
+				{ { p("left", "Anchor."), p("both", "The last one stays here.") },
+						{ p("left", "Anchor."), p("distribute", "The last one remains here."), p("center", "First appended."), p("right", "Second appended.") } },
+				// paragraphs deleted after the paragraph which is now the last (edited, realigned)
+				{ { p("left", "Anchor."), p("both", "The last one stays here."), p("center", "First removed."), p("right", "Second removed.") },
+						{ p("left", "Anchor."), p("distribute", "The last one remains here.") } },
+				// paragraphs deleted after the paragraph which is now the last, unchanged
+				{ { p("left", "Anchor."), p("both", "The last stays."), p("center", "First removed."), p("right", "Second removed.") },
+						{ p("left", "Anchor."), p("both", "The last stays.") } },
+				// both: two replaced by two, nothing in common
+				{ { p("left", "Anchor."), p("start", "Old one."), p("right", "Old two.") },
+						{ p("left", "Anchor."), p("center", "Fresh first!"), p("end", "Fresh second!") } },
+				// both, uneven: three replaced by one
+				{ { p("left", "Anchor."), p("start", "Old one."), p("right", "Old two."), p("both", "Old three.") },
+						{ p("left", "Anchor."), p("center", "Fresh only!") } },
+				// the container's only paragraph changes
+				{ { p("right", "Old only paragraph.") }, { p("center", "New single words!") } },
+				// an empty last paragraph added, and removed
+				{ { p("left", "Anchor."), p("both", "The last stays.") }, { p("left", "Anchor."), p("both", "The last stays."), p("center", "") } },
+				{ { p("left", "Anchor."), p("both", "The last stays."), p("center", "") }, { p("left", "Anchor."), p("both", "The last stays.") } },
+		};
+	}
+
+	private static String join(String[] blocks) {
+		StringBuilder b = new StringBuilder();
+		for (String block : blocks) b.append(block);
+		return b.toString();
+	}
+
+	/** The body's last paragraph mark (before its w:sectPr) is never inserted or deleted, and every case is exact */
+	@Test
+	public void theBodysLastMark() throws Exception {
+		for (String[][] c : lastMarkCases()) {
+			String redline = roundTrips(body(c[1]), body(c[0]));
+			List<String> view = view(redline);
+			assertTrue(view.toString(), view.get(view.size() - 1).startsWith("kept"));
+		}
+	}
+
+	/** A cell's last paragraph mark likewise */
+	@Test
+	public void aCellsLastMark() throws Exception {
+		for (String[][] c : lastMarkCases()) {
+			Body o = body(anchor(1), tbl(join(c[0])), anchor(2)), n = body(anchor(1), tbl(join(c[1])), anchor(2));
+			String redline = roundTrips(n, o);
+			String cell = redline.substring(redline.indexOf("<w:tc>"), redline.indexOf("</w:tc>"));
+			List<String> view = view("<w:body>" + cell);
+			assertTrue(view.toString(), view.get(view.size() - 1).startsWith("kept"));
+		}
+	}
+
+	/** Paragraphs added at the end as Word marks them: the mark inserted is that of the paragraph they follow */
+	@Test
+	public void paragraphsAppendedAreMarkedAsWordMarksThem() throws Exception {
+		Body o = body(anchor(1), p("The last stays."));
+		Body n = body(anchor(1), p("The last stays."), p("First appended."), p("Second appended."));
+		List<String> view = view(roundTrips(n, o));
+		assertEquals(java.util.Arrays.asList("kept " + "Anchor 1: this paragraph is the same in both documents, and unlike any other.",
+				"INS The last stays.", "INS [+First appended.+]", "kept [+Second appended.+]"), view);
+	}
+
+	/** A body of two paragraphs is paired too (it used to be one diffx run) */
+	@Test
+	public void aBodyOfTwoParagraphs() throws Exception {
+		Body o = body(p("(c) Late delivery of the goods by the Supplier."));
+		Body n = body(p("(b) Any claim arising from the Buyer's specifications; and"), p("(c) Late delivery of the goods by the Supplier, as notified."));
+		List<String> view = view(roundTrips(n, o));
+		assertEquals(view.toString(), 2, view.size());
+		assertEquals("INS [+(b) Any claim arising from the Buyer's specifications; and+]", view.get(0));
+		assertTrue(view.toString(), view.get(1).startsWith("kept (c) Late delivery"));
+	}
+
+	/** Paragraphs deleted and inserted whole before a table, and at the body's end after one */
+	@Test
+	public void wholeParagraphsBesideATable() throws Exception {
+		Body o = body(anchor(1), p("right", "Old words before the table."), tbl(p("In the cell.")), p("left", "Old words after it."));
+		Body n = body(anchor(1), p("center", "Fresh text ahead!"), tbl(p("In the cell.")), p("both", "Fresh text behind!"));
+		roundTrips(n, o);
+	}
+
+	private static String grid(int columns, String[]... rows) {
+		StringBuilder b = new StringBuilder("<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/></w:tblPr><w:tblGrid>");
+		for (int k = 0; k < columns; k++) b.append("<w:gridCol w:w=\"2000\"/>");
+		b.append("</w:tblGrid>");
+		for (String[] row : rows) {
+			b.append("<w:tr>");
+			for (String cell : row) b.append("<w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr>" + p(cell) + "</w:tc>");
+			b.append("</w:tr>");
+		}
+		return b.append("</w:tbl>").toString();
+	}
+
+	/**
+	 * A cell inserted or deleted as a cell (a column added or removed): its text is marked, its paragraph mark is not,
+	 * as Word's compare leaves it (section 3.3)
+	 */
+	@Test
+	public void theMarkOfACellInsertedOrDeleted() throws Exception {
+		Body two = body(anchor(1), grid(2, new String[] { "alpha one", "bravo one" }, new String[] { "alpha two", "bravo two" }), anchor(2));
+		Body three = body(anchor(1), grid(3, new String[] { "alpha one", "bravo one", "charlie one" },
+				new String[] { "alpha two", "bravo two", "charlie two" }), anchor(2));
+		String inserted = roundTrips(three, two);
+		assertEquals(inserted, 2, count(inserted, "<w:cellIns "));
+		assertEquals(inserted, 0, count(inserted, "<w:rPr>\\s*<w:ins "));
+		assertEquals(inserted, 2, count(inserted, "<w:ins [^>]*[^/]>"));
+		String deleted = roundTrips(two, three);
+		assertEquals(deleted, 2, count(deleted, "<w:cellDel "));
+		assertEquals(deleted, 0, count(deleted, "<w:rPr>\\s*<w:del "));
+		assertEquals(deleted, 2, count(deleted, "<w:del [^>]*[^/]>"));
+	}
+
+	/** A table among what is added at the body's end: left as it was (the text round-trips; an empty paragraph may be left) */
+	@Test
+	public void aTableAmongWhatIsAppended() throws Exception {
+		Body o = body(anchor(1), p("The last stays."));
+		Body n = body(anchor(1), p("The last stays."), tbl(p("A new cell.")), p("And a new last paragraph."));
+		String redline = redline(n, o);
+		WordprocessingMLPackage accepted = asPackage(redline);
+		TrackedChanges.acceptAll(accepted);
+		assertEquals(redline, texts(n), texts(accepted.getMainDocumentPart().getJaxbElement().getBody()));
+		WordprocessingMLPackage rejected = asPackage(redline);
+		TrackedChanges.rejectAll(rejected);
+		assertEquals(redline, texts(o), texts(rejected.getMainDocumentPart().getJaxbElement().getBody()));
+	}
+
+	// --- content controls, markers -----------------------------------------------------------------------------
+
+	/** A control in both documents is paired, so the paragraphs beside it are paired as anywhere else */
+	@Test
+	public void aControlBesideAnInsertedAndAnEditedParagraph() throws Exception {
+		String contents = p("Contents") + p("1. Definitions") + p("2. Supply of the goods") + p("3. Price and payment");
+		String contents2 = p("Contents") + p("1. Definitions") + p("2. Supply of the goods") + p("3. Price and payment") + p("4. Remedies");
+		Body o = body(anchor(1), sdt("11", contents), p("(c) Late delivery of the goods by the Supplier."), anchor(2));
+		Body n = body(anchor(1), sdt("11", contents2), p("(b) Any claim arising from the Buyer's specifications; and"),
+				p("(c) Late delivery of the goods by the Supplier, as notified."), anchor(2));
+		String redline = roundTrips(n, o);
+		List<String> view = view(redline);
+		assertTrue(view.toString(), view.contains("INS [+(b) Any claim arising from the Buyer's specifications; and+]"));
+		// the entry added at the control's end: the mark inserted is the one before it, the control's last mark kept
+		assertTrue(view.toString(), view.contains("INS 3. Price and payment") && view.contains("kept [+4. Remedies+]"));
+		assertEquals(redline, 1, count(redline, "<w:sdt[ >]"));
+	}
+
+	/** A paragraph added at the end of a control in both documents: the control's last mark is kept, as a body's is */
+	@Test
+	public void aParagraphAddedAtAControlsEnd() throws Exception {
+		Body o = body(anchor(1), sdt("11", p("left", "Contents") + p("both", "1. Definitions")), anchor(2));
+		Body n = body(anchor(1), sdt("11", p("left", "Contents") + p("both", "1. Definitions") + p("right", "2. Remedies")), anchor(2));
+		roundTrips(n, o);
+		roundTrips(o, n);
+	}
+
+	/**
+	 * A control with no pair is deleted or inserted whole: its text round-trips.  (Its element does not: the redline
+	 * has no mark for a control inserted or deleted, so one inserted stays, emptied, when the changes are rejected, and
+	 * one deleted loses its element.  As before this phase.)
+	 */
+	@Test
+	public void aControlWithNoPair() throws Exception {
+		Body o = body(anchor(1), p("Some words before the control."), anchor(2));
+		Body n = body(anchor(1), p("Some words before the control."), sdt("12", p("A notice in a control.")), anchor(2));
+		for (Body[] pair : new Body[][] { { n, o }, { o, n } }) {
+			String redline = redline(pair[0], pair[1]);
+			WordprocessingMLPackage accepted = asPackage(redline);
+			TrackedChanges.acceptAll(accepted);
+			assertEquals(redline, texts(pair[0]), texts(accepted.getMainDocumentPart().getJaxbElement().getBody()));
+			WordprocessingMLPackage rejected = asPackage(redline);
+			TrackedChanges.rejectAll(rejected);
+			assertEquals(redline, texts(pair[1]), texts(rejected.getMainDocumentPart().getJaxbElement().getBody()));
+		}
+	}
+
+	/** The text of each paragraph which has some */
+	private static List<String> texts(Body body) {
+		List<String> out = new ArrayList<String>();
+		for (String line : describe(body)) {
+			int colon = line.indexOf(':', line.indexOf(':') + 1);
+			if (colon < 0) continue; // a cell's end, a control's start or end
+			String text = line.substring(colon + 1);
+			if (!text.isEmpty()) out.add(text);
+		}
+		return out;
+	}
+
+	/** A bookmark around paragraphs deleted and inserted whole stands once in the redline, and survives both ways */
+	@Test
+	public void aBookmarkBesideWholeParagraphs() throws Exception {
+		String start = "<w:bookmarkStart w:id=\"7\" w:name=\"clause\"/>", end = "<w:bookmarkEnd w:id=\"7\"/>";
+		Body o = body(anchor(1), start, p("Old wording of the clause entirely."), end, p("And a second old paragraph."), anchor(2));
+		Body n = body(anchor(1), start, p("Fresh text replaces it!"), end, anchor(2));
+		String redline = roundTrips(n, o);
+		assertEquals(redline, 1, count(redline, "<w:bookmarkStart "));
+		assertEquals(redline, 1, count(redline, "<w:bookmarkEnd "));
+		bookmarkSurvives(redline);
+		// the same, the bookmark's id differing between the documents: the redline has the newer's alone
+		Body o2 = body(anchor(1), "<w:bookmarkStart w:id=\"3\" w:name=\"clause\"/>", p("Old wording of the clause entirely."), "<w:bookmarkEnd w:id=\"3\"/>", anchor(2));
+		redline = redline(n, o2);
+		assertEquals(redline, 1, count(redline, "<w:bookmarkStart "));
+		assertEquals(redline, 1, count(redline, "<w:bookmarkEnd "));
+		assertEquals(redline, 1, count(redline, "<w:bookmarkStart [^>]*w:id=\"7\""));
+		assertEquals(redline, 1, count(redline, "<w:bookmarkEnd [^>]*w:id=\"7\""));
+		bookmarkSurvives(redline);
+	}
+
+	/** Bookmark 7 stands once, start and end, when the redline's changes are accepted, and when they are rejected */
+	private static void bookmarkSurvives(String redline) throws Exception {
+		for (boolean accept : new boolean[] { true, false }) {
+			WordprocessingMLPackage pkg = asPackage(redline);
+			if (accept) TrackedChanges.acceptAll(pkg);
+			else TrackedChanges.rejectAll(pkg);
+			String xml = XmlUtils.marshaltoString(pkg.getMainDocumentPart().getJaxbElement(), true, false);
+			assertEquals(xml, 1, count(xml, "<w:bookmarkStart [^>]*w:id=\"7\""));
+			assertEquals(xml, 1, count(xml, "<w:bookmarkEnd [^>]*w:id=\"7\""));
+		}
+	}
+
+	// --- size, the log -----------------------------------------------------------------------------------------
+
+	/** What the driver logs of stretches written whole while this runs: each line's level and text */
+	private static List<String> logged(Runnable r) {
+		final List<String> lines = new ArrayList<String>();
+		org.slf4j.Logger was = Docx4jDriver.wholeLog;
+		Docx4jDriver.wholeLog = (org.slf4j.Logger) java.lang.reflect.Proxy.newProxyInstance(ParagraphPairingTest.class.getClassLoader(),
+				new Class<?>[] { org.slf4j.Logger.class }, new java.lang.reflect.InvocationHandler() {
+					public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args) {
+						String name = method.getName();
+						if (name.startsWith("is")) return Boolean.TRUE;
+						if (name.equals("warn") || name.equals("info")) lines.add(name.toUpperCase() + " " + args[0]);
+						return null;
+					}
+				});
+		try {
+			r.run();
+		} finally {
+			Docx4jDriver.wholeLog = was;
+		}
+		return lines;
+	}
+
+	/** 3,000 paragraphs, every one edited, with some inserted and deleted: each paired and diffed, nothing written whole */
+	@Test(timeout = 120000)
+	public void manyChangedParagraphs() throws Exception {
+		List<String> older = new ArrayList<String>(), newer = new ArrayList<String>();
+		older.add(anchor(1));
+		newer.add(anchor(1));
+		for (int i = 0; i < 3000; i++) {
+			if (i % 100 == 50) newer.add(p("Inserted paragraph " + i + " with fresh" + i + " wording" + i + " of its own."));
+			if (i % 100 == 75) {
+				older.add(p("Removed paragraph " + i + " with stale" + i + " wording" + i + " of its own."));
+			}
+			older.add(p("Clause " + i + ": the party" + i + " shall deliver item" + i + " within thirty days of notice" + i + "."));
+			newer.add(p("Clause " + i + ": the party" + i + " shall deliver item" + i + " within forty days of notice" + i + "."));
+		}
+		older.add(anchor(2));
+		newer.add(anchor(2));
+		final Body o = body(older.toArray(new String[0])), n = body(newer.toArray(new String[0]));
+		final String[] redline = new String[1];
+		long start = System.currentTimeMillis();
+		List<String> events = logged(new Runnable() {
+			public void run() {
+				redline[0] = redline(n, o);
+			}
+		});
+		System.out.println("ParagraphPairingTest.manyChangedParagraphs: " + (System.currentTimeMillis() - start) + " ms");
+		assertTrue(events.toString(), events.isEmpty());
+		assertEquals(30, count(redline[0], "<w:rPr>\\s*<w:ins "));
+		assertEquals(30, count(redline[0], "<w:rPr>\\s*<w:del "));
+		assertEquals(3000, count(redline[0], "<w:delText[^>]*>thirty</w:delText>"));
+		WordprocessingMLPackage accepted = asPackage(redline[0]);
+		TrackedChanges.acceptAll(accepted);
+		assertEquals(describe(n), describe(accepted.getMainDocumentPart().getJaxbElement().getBody()));
+		WordprocessingMLPackage rejected = asPackage(redline[0]);
+		TrackedChanges.rejectAll(rejected);
+		assertEquals(describe(o), describe(rejected.getMainDocumentPart().getJaxbElement().getBody()));
+	}
+
+	/**
+	 * One paragraph pair too large to diff (5,000 tokens), at the body's end: still one paragraph, its mark kept, the
+	 * older text deleted and then the newer inserted, its older alignment recorded; and the log says so.
+	 */
+	@Test
+	public void aPairTooLargeToDiff() throws Exception {
+		StringBuilder older = new StringBuilder(), newer = new StringBuilder();
+		for (int i = 0; i < 1400; i++) {
+			older.append("word").append(i).append(' ');
+			newer.append(i % 2 == 0 ? "word" : "term").append(i).append(' ');
+		}
+		final Body o = body(anchor(1), p("left", older.toString())), n = body(anchor(1), p("right", newer.toString()));
+		final String[] redline = new String[1];
+		List<String> events = logged(new Runnable() {
+			public void run() {
+				try {
+					redline[0] = roundTrips(n, o);
+				} catch (Exception e) {
+					throw new RuntimeException(e);
+				}
+			}
+		});
+		List<String> view = view(redline[0]);
+		assertEquals(2, view.size());
+		assertTrue(view.get(1).substring(0, 40), view.get(1).startsWith("kept [-word0 word1 "));
+		assertEquals(1, count(redline[0], "<w:pPrChange "));
+		assertFalse(events.isEmpty());
+		String line = events.get(0);
+		assertTrue(line, line.matches("WARN Changed stretch written whole \\(too large\\): newer \\d+ tokens, older \\d+ tokens; w:tbl 0/0; w:tr 0/0"));
+	}
+
+	/** The line for a stretch written whole for another reason: an unpaired table against paragraphs */
+	@Test
+	public void theLogLine() throws Exception {
+		final Body o = body(anchor(1), p("Some words which the newer document drops entirely."), anchor(2));
+		final Body n = body(anchor(1), tbl(p("A table's cell stands here instead!")), anchor(2));
+		List<String> events = logged(new Runnable() {
+			public void run() {
+				try {
+					roundTrips(n, o);
+				} catch (Exception e) {
+					throw new RuntimeException(e);
+				}
+			}
+		});
+		assertFalse(events.isEmpty());
+		assertEquals("INFO Changed stretch written whole (an unpaired table or control): newer N tokens, older N tokens; w:tbl 1/0; w:tr 1/0",
+				events.get(0).replaceAll("\\d+ tokens", "N tokens"));
+	}
+}

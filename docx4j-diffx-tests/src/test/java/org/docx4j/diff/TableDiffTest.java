@@ -906,8 +906,9 @@ public class TableDiffTest {
 	/**
 	 * Two unrelated tables far apart in one changed stretch (a new table after rewritten paragraphs, an old one before
 	 * others): not paired, as they don't stand in the same place (Word pairs tables with nothing in common between the
-	 * same neighbours, as far as measured), so the stretch isn't split around them; it is diffed whole, as before, and
-	 * round-trips.
+	 * same neighbours, as far as measured), so the stretch isn't split around them.  Each table is deleted or inserted
+	 * whole, and the paragraphs between are paired and diffed (CR-096 phase 4; until then the stretch was one diffx
+	 * run); it round-trips.
 	 */
 	@Test public void tablesFarApartInOneStretchRoundTrip() throws Exception {
 		String older = grid(3000, cellsOf("old", 0, 3), cellsOf("old", 1, 3)) + p("First older paragraph here.")
@@ -916,7 +917,9 @@ public class TableDiffTest {
 				+ grid(3000, cellsOf("new", 0, 3), cellsOf("new", 1, 3));
 		Body n = body(newer), o = body(older);
 		String out = redline(n, o);
-		assertTrue(out, out.contains("First newer paragraph now.</w:t>") && out.contains("Second older paragraph here.</w:delText>"));
+		assertTrue(out, out.contains(">newer</w:t>") && out.contains(">older</w:delText>") && out.contains(">Second </w:t>"));
+		assertEquals(out, 2, count(out, "<w:trPr[^>]*>\\s*<w:ins "));
+		assertEquals(out, 2, count(out, "<w:trPr[^>]*>\\s*<w:del "));
 		roundTrips(out, n, o);
 	}
 

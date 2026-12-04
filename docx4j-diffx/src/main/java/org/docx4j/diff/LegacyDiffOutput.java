@@ -175,6 +175,19 @@ public class LegacyDiffOutput implements XMLDiffOutput {
 		}
 	}
 
+	/**
+	 * Marks the element just opened (a paragraph in both documents) as one whose paragraph mark alone is inserted
+	 * ("ins") or deleted ("del"): a dfx:mark attribute, from which diffx2wml writes the mark's w:ins or w:del
+	 * (CR-096 phase 4).  To be called after the element's start tag and attributes, before any child.
+	 */
+	void mark(String revision) throws UncheckedIOException {
+		try {
+			this.xml.attribute("dfx:mark", revision);
+		} catch (IOException ex) {
+			throw new UncheckedIOException(ex);
+		}
+	}
+
 	private void openInsDel(String name) throws IOException {
 		if (this.prefixInsDelElements) {
 			this.xml.openElement(BASE_NS_URI, name, false);

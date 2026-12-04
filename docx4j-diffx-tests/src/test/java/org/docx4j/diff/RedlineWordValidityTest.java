@@ -90,7 +90,7 @@ public class RedlineWordValidityTest {
 
 	/** Every w:del's content, as written */
 	private static List<String> deletions(String out) {
-		return all(out, "<w:del [^>]*>(.*?)</w:del>");
+		return all(out, "<w:del [^>]*[^/>]>(.*?)</w:del>"); // (not a paragraph mark's own <w:del/>)
 	}
 
 	/**
@@ -507,7 +507,8 @@ public class RedlineWordValidityTest {
 	/** The m:t texts of the redline read as accepted (w:del dropped) or rejected (w:ins dropped) */
 	private static String mathView(String xml, boolean accept) {
 		String gone = accept ? "del" : "ins";
-		return mathText(xml.replaceAll("(?s)<w:" + gone + " [^>]*>.*?</w:" + gone + ">", ""));
+		return mathText(xml.replaceAll("<w:" + gone + " [^>]*/>", "") // (a paragraph mark's own)
+				.replaceAll("(?s)<w:" + gone + " [^>]*>.*?</w:" + gone + ">", ""));
 	}
 
 	/**

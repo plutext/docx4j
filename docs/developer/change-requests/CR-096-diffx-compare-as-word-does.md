@@ -2,7 +2,8 @@
 
 Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phase 0 rounds 1 and 2 DONE (§3.1,
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
-and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
+(paragraphs paired, a container's last mark kept), its gates to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -548,6 +549,73 @@ follow Word, both for Jason (D8 below):
      - It surfaced once 2532f5de2 aligned bodies instead of writing them whole.
      - Phase 4 is to write the last paragraph as Word does: a pair's mark kept, or the deleted and the inserted
        paragraph ordered so that the last mark is in both documents.
+   - **4a, built (4 December 2026).** Fable implemented it; Opus reviewed the design and the diff (D5). In
+     `Docx4jDriver`:
+     - **A plan per container.** A body's, a block control's or a cell's children are aligned as before (an LCS on
+       content), and each changed range is planned: D8's tables and rows paired first, then paragraphs and block
+       controls between them, then the last mark (below). A body, control or cell takes this route however few its
+       children.
+     - **Pairing.** Paragraphs, and controls as a kind of their own, pair as anchors only: in order, one with one, the
+       pairing of greatest total similarity among those at least 15% alike. The measure is Dice (twice the words in
+       common over both sides' words), tested in whole numbers (40 x common >= 3 x both), so 3 of 20 and 6 of 40 pair
+       and 5 of 40 doesn't. Unlike rows, a paragraph less alike isn't paired.
+       - A paragraph's words are its runs of letters and digits, punctuation never counted. §3.2's table fits only if
+         the full stop both paragraphs ended with isn't counted: counted, 2 of 11 tokens (18%) would have paired where
+         Word didn't, while 7 of 41 (17%) did.
+       - Two empty paragraphs pair by their markup, weighed below any pair sharing words.
+     - **A pair** is diffed alone: properties and content in one guarded diff, so a changed property is recorded as
+       before. Where that can't be written, or is 5,000 tokens or more, the paragraph is written in parts (properties
+       diffed alone, the older's content deleted, then the newer's inserted), always as one paragraph. A paired
+       control is compared as a body is (its paragraphs paired, its last mark kept). A w:sectPr ending both sides is
+       diffed alone.
+     - **What has no pair** between pairs (paragraphs, controls, tables) is written whole: the older's deleted first,
+       then the newer's inserted, as Word writes them. A range marker there (a bookmark's, a comment's, a permission's)
+       is the newer's, written once. Only a gap holding something else (custom XML, an altChunk) is diffed as one
+       sequence, as every range was before.
+     - **A container's last mark** (a body's, a cell's, a control's content's). Where the plan ends with paragraphs
+       deleted or inserted whole, the last paragraph written stands for both documents' last: its mark kept, its
+       properties the newer's, recording the older's.
+       - Both deleted and inserted: the two last are paired, whatever they share.
+       - Only inserted, after a paragraph X in both documents: X's mark is inserted, and the last new paragraph keeps
+         the mark (as Word marks a split).
+       - Only deleted: X's mark is deleted, and the last deleted paragraph keeps its mark.
+       - Left as before: a container ending in a table or control, or with one among what is inserted or deleted at
+         its end.
+       - Each form was first written by hand and checked through docx4j-core's accept and reject. Whether Word writes
+         the same is for the round below.
+     - **A cell inserted or deleted as a cell** (`w:cellIns`, `w:cellDel`): its last paragraph's mark isn't marked, as
+       Word's compare leaves it.
+     - **The log line.** A stretch with content on both sides written whole is logged on
+       `org.docx4j.diff.Docx4jDriver.whole`: why (WARN for "too large"; INFO for "tables only, unpaired", "an unpaired
+       table or control", "holds a row or cell"), both sides' token counts, and their w:tbl and w:tr counts.
+     - **Word's own probe pairs** (rounds 1 and 2) through the driver:
+       - in the pairing pairs, every paragraph's mark state is Word's;
+       - in the structure pairs, the inserted, deleted and paired paragraphs are Word's;
+       - still different: grouping and tokens inside a pair (phase 5), the move (phase 6), split and merge (4b).
+     - **Tests:** ParagraphPairingTest, 22 cases:
+       - the threshold table; punctuation;
+       - a paragraph inserted before an edited one, deleted beside one, inserted before a heavily edited one;
+       - a split with both halves edited; split and merge round-tripping;
+       - a pair's w:jc changed alongside a word;
+       - the last mark in a body and in a cell; paragraphs appended; a two-paragraph body; paragraphs beside a table;
+         a cell inserted or deleted; a table among what is appended;
+       - controls: beside an inserted paragraph, a paragraph added at a control's end, a control with no pair;
+       - a bookmark beside whole paragraphs;
+       - 3,000 changed paragraphs (about 2 s, nothing written whole); a pair too large to diff; the log line.
+       Each round-trips exactly through docx4j-core, empty paragraphs counted, each paragraph's alignment compared,
+       no change left unresolved. docx4j-diffx-tests: 103 pass, 1 skipped as before; goldens unchanged. Three
+       assertions were restated: two test helpers read a paragraph mark's own `<w:del/>` as a deletion, and a test
+       of tables far apart now has its two paragraphs paired.
+     - **Not in 4a:**
+       - split and merge as Word marks them (4b, once 4a has passed its gates);
+       - an unpaired control still doesn't round-trip as a structure (as before: the redline has no mark for a
+         control).
+     - **Gates to run:**
+       - the validity set;
+       - the Word round, `dx17-cr096-w5` (Jason: "yes, bridge round once 4a is built"): Word at a body's and a cell's
+         end, unequal lengths, punctuation, numbers, repeats, word order, empty paragraphs, a split or merge with one
+         half edited, and Word opening these redlines;
+       - the benchmark.
 5. **Finer words.**
    - Punctuation and numbers as tokens: `PUNCTUATION` granularity, or docx4j's own tokenizer feeding diffx, D4.
    - No delete-and-reinsert of a space at a run boundary.

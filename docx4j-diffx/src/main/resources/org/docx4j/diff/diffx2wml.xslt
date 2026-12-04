@@ -166,23 +166,83 @@ java.lang.IllegalArgumentException:
   	</w:p>
   </xsl:template>
 
+  <!-- A paragraph in both documents by its content, whose mark is in one only (CR-096 phase 4; Docx4jDriver's
+       lastMark gives it dfx:mark): its mark inserted or deleted, its content as it is diffed.  Paragraphs added
+       after a container's last one, or deleted there, are written so: the mark which ends a body or a cell can be
+       neither inserted nor deleted, so the mark inserted is that of the paragraph the new ones follow, and the last
+       new paragraph has the mark that one had (as Word marks paragraphs typed at a document's end).  Its properties
+       are those of the document its mark is in, which the driver writes unmarked. -->
+  <xsl:template match="w:p[@dfx:mark]" priority="4">
+  	<w:p>
+  	  <xsl:apply-templates select="@*[not(namespace-uri()='http://www.topologi.com/2005/Diff-X')]"/>
+  	  <w:pPr>
+  	    <xsl:apply-templates select="w:pPr/*[not(self::w:rPr or self::w:sectPr or self::w:pPrChange)]"/>
+  	    <w:rPr>
+  	      <xsl:choose>
+  	        <xsl:when test="@dfx:mark='del'">
+  	          <w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}"/>
+  	        </xsl:when>
+  	        <xsl:otherwise>
+  	          <w:ins w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}"/>
+  	        </xsl:otherwise>
+  	      </xsl:choose>
+  	      <xsl:apply-templates select="w:pPr/w:rPr/*[not(self::w:ins or self::w:del or self::w:moveFrom or self::w:moveTo)]"/>
+  	    </w:rPr>
+  	    <xsl:apply-templates select="w:pPr/w:sectPr"/>
+  	  </w:pPr>
+  	  <xsl:apply-templates select="node()[not(self::w:pPr)]"/>
+  	</w:p>
+  </xsl:template>
+
+  <!-- the driver's marker never reaches the redline -->
+  <xsl:template match="@dfx:mark"/>
+  <xsl:template match="@dfx:mark" mode="inserted-table"/>
+  <xsl:template match="@dfx:mark" mode="deleted-table"/>
+
+  <!-- The last paragraph of a cell deleted or inserted as a cell (w:cellDel, w:cellIns) keeps its mark unmarked, as
+       Word's compare leaves it (CR-096 section 3.3): its text is marked, and the cell's own mark says the rest. -->
+  <xsl:template match="w:tr[not(@dfx:delete or @dfx:insert)]/w:tc[@dfx:delete]/w:p[@dfx:delete][not(following-sibling::*)][not(descendant::*[@dfx:insert] or descendant::dfx:ins or descendant::ins)]" priority="3">
+  	<w:p>
+  	  <xsl:call-template name="paragraph-properties">
+  	    <xsl:with-param name="revision" select="'del'"/>
+  	    <xsl:with-param name="marked" select="false()"/>
+  	  </xsl:call-template>
+  	  <xsl:apply-templates select="node()[not(self::w:pPr)]"/>
+  	</w:p>
+  </xsl:template>
+  <xsl:template match="w:tr[not(@dfx:delete or @dfx:insert)]/w:tc[@dfx:insert]/w:p[@dfx:insert][not(following-sibling::*)][not(descendant::*[@dfx:delete] or descendant::dfx:del or descendant::del)]" priority="3">
+  	<w:p>
+  	  <xsl:apply-templates select="@*"/>
+  	  <xsl:call-template name="paragraph-properties">
+  	    <xsl:with-param name="revision" select="'ins'"/>
+  	    <xsl:with-param name="marked" select="false()"/>
+  	  </xsl:call-template>
+  	  <xsl:apply-templates select="node()[not(self::w:pPr)]"/>
+  	</w:p>
+  </xsl:template>
+
   <!-- the paragraph's w:pPr, its mark's revision first in its w:rPr (the elements before w:rPr, w:rPr, then its
        w:sectPr; a deleted paragraph's w:sectPr is left out, as it was) -->
   <xsl:template name="paragraph-properties">
   	<xsl:param name="revision"/>
+  	<xsl:param name="marked" select="true()"/> <!-- false: the properties alone, the mark not marked -->
   	<w:pPr>
   	  <xsl:choose>
   	    <xsl:when test="$revision='del'">
   	      <xsl:apply-templates select="w:pPr/*[not(self::w:rPr or self::w:sectPr or self::w:pPrChange)]" mode="deleted-copy"/>
   	      <w:rPr>
-  	        <w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}"/>
+  	        <xsl:if test="$marked">
+  	          <w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}"/>
+  	        </xsl:if>
   	        <xsl:apply-templates select="w:pPr/w:rPr/*[not(self::w:ins or self::w:del or self::w:moveFrom or self::w:moveTo)]" mode="deleted-copy"/>
   	      </w:rPr>
   	    </xsl:when>
   	    <xsl:otherwise>
   	      <xsl:apply-templates select="w:pPr/*[not(self::w:rPr or self::w:sectPr or self::w:pPrChange)]"/>
   	      <w:rPr>
-  	        <w:ins w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}"/>
+  	        <xsl:if test="$marked">
+  	          <w:ins w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}"/>
+  	        </xsl:if>
   	        <xsl:apply-templates select="w:pPr/w:rPr/*[not(self::w:ins or self::w:del or self::w:moveFrom or self::w:moveTo)]"/>
   	      </w:rPr>
   	      <xsl:apply-templates select="w:pPr/w:sectPr"/>

@@ -272,8 +272,8 @@ public class Docx4jDriver {
 	/**
 	 * A changed range (CR-096 phase 3).  Its tables, or in a table its rows, are paired with the older side's
 	 * ({@link #pairs}), and each pair is diffed inside ({@link #diffElement}): a table row by row, a row cell by cell, a
-	 * cell's content as a body's.  What lies before, between and after the pairs is diffed as every changed range was
-	 * before ({@link #diffStretch}), so never across a paired table or row.  Until then a table was one item of the
+	 * cell's content as a body's.  What lies before, between and after the pairs is a stretch ({@link #planStretch}),
+	 * so nothing is diffed across a paired table or row.  Until then a table was one item of the
 	 * range: one changed cell made the whole table changed, diffed as one sequence with whatever else the range held,
 	 * or, at 5,000 tokens, written deleted and reinserted.
 	 *
@@ -281,38 +281,336 @@ public class Docx4jDriver {
 	 * @param older the range's items in the older document
 	 */
 	static void diffRange(List<Sequence> newer, List<Sequence> older, LegacyDiffOutput formatter) {
-		diffRange(newer, older, formatter, false);
+		List<Op> ops = new ArrayList<Op>();
+		planRange(newer, older, false, false, ops);
+		for (Op op : ops) write(op, formatter);
 	}
 
-	private static void diffRange(List<Sequence> newer, List<Sequence> older, LegacyDiffOutput formatter, boolean recordRows) {
-		int i0 = 0, j0 = 0;
-		for (int[] pair : pairs(newer, older)) {
-			diffStretch(newer.subList(i0, pair[0]), older.subList(j0, pair[1]), formatter);
-			Sequence n = newer.get(pair[0]);
-			diffElement(n, older.get(pair[1]), formatter, recordRows && isW(n, "tr"), 0, 0);
-			i0 = pair[0] + 1;
-			j0 = pair[1] + 1;
+	/** Logs each stretch with content on both sides which is written whole, not diffed, and why (CR-096 phase 4) */
+	static Logger wholeLog = LoggerFactory.getLogger(Docx4jDriver.class.getName() + ".whole"); // not final: tests replace it, to read its lines
+
+	/** What a step of a container's plan is */
+	private enum Step {
+		/** an item in both documents, written as it is */
+		SAME,
+		/** two paragraphs, paired: {@link #diffParagraph} */
+		PARAGRAPHS,
+		/** two tables or rows, paired: {@link #diffElement} */
+		ELEMENTS,
+		/** two content controls, or two w:sectPr, paired: diffed alone, as one sequence each */
+		ALONE,
+		/** an item of the newer document only, inserted whole */
+		INSERTED,
+		/** an item of the older document only, deleted whole */
+		DELETED,
+		/** items diffed as one sequence a side, or written whole, as every changed range was before CR-096 */
+		STRETCH
+	}
+
+	/** A paired paragraph's mark: in both documents; or the newer's alone (inserted), or the older's alone (deleted) */
+	private static final int MARK_KEPT = 0, MARK_INSERTED = 1, MARK_DELETED = 2;
+
+	/** A step of a container's plan: what is written for one item, or one pair, of its children */
+	private static final class Op {
+		final Step step;
+		final Sequence n, o; // the newer's item, the older's
+		List<Sequence> ns, os; // a STRETCH's items
+		String whole; // a STRETCH written whole: why (else diffed)
+		boolean record; // ELEMENTS: a row which records its older properties
+		int mark = MARK_KEPT; // PARAGRAPHS
+		int range = -1; // the changed range it is of; -1 for an item outside them
+
+		Op(Step step, Sequence n, Sequence o) {
+			this.step = step;
+			this.n = n;
+			this.o = o;
 		}
-		diffStretch(newer.subList(i0, newer.size()), older.subList(j0, older.size()), formatter);
 	}
 
 	/**
-	 * Items with no pair between them, diffed as one sequence a side (guarded), as each changed range was before
-	 * CR-096 phase 3; or written whole, the newer inserted and the older deleted, where the two are too large to diff,
-	 * where every item on both sides is a table, none paired, or where either side holds a row or a cell: a row or
-	 * cell in one document only is inserted or deleted whole, as Word marks it, never diffed as tokens with what is
-	 * beside it (diffx could match its start tag with another row's and insert a cell in it, a row wider than either
-	 * document).
+	 * The plan for two lists of sibling items (a body's children, a cell's, a table's): aligned by an LCS on their
+	 * content, an item in both written as it is, and each changed range planned ({@link #planRange}).
+	 *
+	 * @param recordRows whether paired rows record their older properties (a table whose grid's columns change)
+	 * @param blocks whether the items are block-level content (a body's, a cell's), whose paragraphs are paired
 	 */
-	static void diffStretch(List<Sequence> newer, List<Sequence> older, LegacyDiffOutput formatter) {
+	private static List<Op> plan(List<Sequence> newer, List<Sequence> older, boolean recordRows, boolean blocks) {
+		List<Op> ops = new ArrayList<Op>();
+		if (newer.isEmpty() && older.isEmpty()) return ops;
+		if (newer.isEmpty() || older.isEmpty()) {
+			planRange(newer, older, recordRows, blocks, ops);
+			for (Op op : ops) op.range = 0;
+			return ops;
+		}
+		RangeDifference[] rd = RangeDifferencer.findDifferences(new EventSequenceComparator(newer),
+				new EventSequenceComparator(older));
+		int next = 0, r = 0;
+		for (RangeDifference d : rd) {
+			for (int k = next; k < d.leftStart(); k++) ops.add(new Op(Step.SAME, newer.get(k), newer.get(k)));
+			int from = ops.size();
+			planRange(newer.subList(d.leftStart(), d.leftEnd()), older.subList(d.rightStart(), d.rightEnd()), recordRows,
+					blocks, ops);
+			for (int k = from; k < ops.size(); k++) ops.get(k).range = r;
+			r++;
+			next = d.leftEnd();
+		}
+		for (int k = next; k < newer.size(); k++) ops.add(new Op(Step.SAME, newer.get(k), newer.get(k)));
+		return ops;
+	}
+
+	private static void planRange(List<Sequence> newer, List<Sequence> older, boolean recordRows, boolean blocks, List<Op> ops) {
+		int i0 = 0, j0 = 0;
+		for (int[] pair : pairs(newer, older)) {
+			planStretch(newer.subList(i0, pair[0]), older.subList(j0, pair[1]), blocks, ops);
+			Op op = new Op(Step.ELEMENTS, newer.get(pair[0]), older.get(pair[1]));
+			op.record = recordRows && isW(op.n, "tr");
+			ops.add(op);
+			i0 = pair[0] + 1;
+			j0 = pair[1] + 1;
+		}
+		planStretch(newer.subList(i0, newer.size()), older.subList(j0, older.size()), blocks, ops);
+	}
+
+	/** The block-level items a stretch pairs by their words: paragraphs, and content controls */
+	private static final java.util.Set<String> PARAGRAPH_OR_CONTROL = new java.util.HashSet<String>(java.util.Arrays.asList("p", "sdt"));
+
+	/** The items a stretch of blocks writes whole where they have no pair; anything else is diffed as a stretch was */
+	private static final java.util.Set<String> WRITTEN_WHOLE = new java.util.HashSet<String>(java.util.Arrays.asList("p", "sdt", "tbl", "sectPr"));
+
+	/**
+	 * Items with no paired table or row between them.
+	 * <p>
+	 * Block-level content (CR-096 phase 4): its paragraphs are paired with the older side's as Word pairs them (section
+	 * 3.2): in order, one with one, two paragraphs sharing at least {@link #ANCHOR_SIMILARITY} of their words, the
+	 * pairing with the greatest sum of similarities; each pair is diffed alone ({@link #diffParagraph}).  Unlike rows,
+	 * paragraphs less alike are not paired: one in one document only is deleted or inserted whole, its mark with it,
+	 * the older's first, then the newer's, as Word writes them.  So a paragraph inserted before an edited one is
+	 * inserted whole and the edited one keeps its mark, where, diffed as one sequence, the new paragraph's words pulled
+	 * the alignment off and the inserted mark could land on the paragraph holding the older text; and a stretch of many
+	 * paragraphs is never too large to diff.  Content controls are paired the same way, each pair diffed alone; a
+	 * w:sectPr ending both sides likewise.  A table or control with no pair is written whole.  Only a gap holding
+	 * something else (custom XML, an altChunk) is diffed as a stretch was before.
+	 * <p>
+	 * Other content (a table's rows, a row's cells, a paragraph's runs): diffed as one sequence a side (guarded), as
+	 * each changed range was before CR-096 phase 3; or written whole, the newer inserted and the older deleted, where
+	 * the two are too large to diff, where every item on both sides is a table, none paired, or where either side
+	 * holds a row or a cell: a row or cell in one document only is inserted or deleted whole, as Word marks it, never
+	 * diffed as tokens with what is beside it (diffx could match its start tag with another row's and insert a cell in
+	 * it, a row wider than either document).
+	 */
+	private static void planStretch(List<Sequence> newer, List<Sequence> older, boolean blocks, List<Op> ops) {
 		if (newer.isEmpty() && older.isEmpty()) return;
+		if (holdsRow(newer) || holdsRow(older)) {
+			ops.add(stretch(newer, older, "holds a row or cell"));
+			return;
+		}
+		if (!blocks) {
+			boolean unpaired = !newer.isEmpty() && !older.isEmpty() && allPairable(newer) && allPairable(older);
+			ops.add(stretch(newer, older, unpaired ? "tables only, unpaired" : null));
+			return;
+		}
+		Sequence ns = null, os = null;
+		if (!newer.isEmpty() && !older.isEmpty() && isW(newer.get(newer.size() - 1), "sectPr")
+				&& isW(older.get(older.size() - 1), "sectPr")) {
+			ns = newer.get(newer.size() - 1);
+			os = older.get(older.size() - 1);
+			newer = newer.subList(0, newer.size() - 1);
+			older = older.subList(0, older.size() - 1);
+		}
+		int i0 = 0, j0 = 0;
+		for (int[] pair : pairs(newer, older, PARAGRAPH_OR_CONTROL, true)) {
+			planGap(newer.subList(i0, pair[0]), older.subList(j0, pair[1]), ops);
+			Sequence n = newer.get(pair[0]);
+			ops.add(new Op(isW(n, "p") ? Step.PARAGRAPHS : Step.ALONE, n, older.get(pair[1])));
+			i0 = pair[0] + 1;
+			j0 = pair[1] + 1;
+		}
+		planGap(newer.subList(i0, newer.size()), older.subList(j0, older.size()), ops);
+		if (ns != null) ops.add(new Op(Step.ALONE, ns, os));
+	}
+
+	/**
+	 * Blocks with no pair between them: the older's deleted whole, then the newer's inserted whole.  A range marker (a
+	 * bookmark's start or end, a comment's, a permission's) is the newer's, written once, as it is: the redline is the
+	 * newer document's markup, and a marker in both documents, deleted and inserted, must not stand twice.  The
+	 * older's own are deleted (the redline drops a deleted marker).  A gap holding anything but paragraphs, tables,
+	 * controls, a w:sectPr and markers is diffed as a stretch was before.
+	 */
+	private static void planGap(List<Sequence> newer, List<Sequence> older, List<Op> ops) {
+		if (newer.isEmpty() && older.isEmpty()) return;
+		boolean other = false, tables = true, held = false; // held: a table or control
+		for (int side = 0; side < 2; side++) {
+			for (Sequence item : side == 0 ? newer : older) {
+				if (isMarker(item)) continue;
+				if (!isW(item, WRITTEN_WHOLE)) other = true;
+				if (!isW(item, "tbl")) tables = false;
+				if (isW(item, "tbl") || isW(item, "sdt")) held = true;
+			}
+		}
+		if (other) {
+			ops.add(stretch(newer, older, null));
+			return;
+		}
+		if (held && !newer.isEmpty() && !older.isEmpty()) {
+			logWhole(false, tables ? "tables only, unpaired" : "an unpaired table or control", newer, older);
+		}
+		for (Sequence item : older) {
+			if (!isMarker(item) || !newer.contains(item)) ops.add(new Op(Step.DELETED, null, item));
+		}
+		for (Sequence item : newer) {
+			ops.add(isMarker(item) ? new Op(Step.SAME, item, item) : new Op(Step.INSERTED, item, null));
+		}
+	}
+
+	private static Op stretch(List<Sequence> newer, List<Sequence> older, String whole) {
+		Op op = new Op(Step.STRETCH, null, null);
+		op.ns = newer;
+		op.os = older;
+		op.whole = whole;
+		return op;
+	}
+
+	/** Range markup standing among blocks: a bookmark's, a comment's, a permission's, a move's start or end, w:proofErr */
+	private static boolean isMarker(Sequence item) {
+		if (item.size() == 0) return false;
+		XMLToken first = item.getToken(0);
+		if (first.getType() != XMLTokenType.START_ELEMENT || !W_NS.equals(first.getNamespaceURI())) return false;
+		String name = localName(first);
+		return name.endsWith("RangeStart") || name.endsWith("RangeEnd") || "bookmarkStart".equals(name)
+				|| "bookmarkEnd".equals(name) || "permStart".equals(name) || "permEnd".equals(name)
+				|| "proofErr".equals(name);
+	}
+
+	/** Whether a step is beside the point of which paragraph ends a container: a marker, or the body's w:sectPr */
+	private static boolean aside(Op op) {
+		if (op.step == Step.STRETCH || op.step == Step.ELEMENTS || op.step == Step.PARAGRAPHS) return false;
+		Sequence item = op.n != null ? op.n : op.o;
+		return isMarker(item) || isW(item, "sectPr");
+	}
+
+	/**
+	 * A container's last paragraph mark (CR-096 phase 4).  The mark which ends a body (before its w:sectPr) or a cell
+	 * can be neither deleted nor inserted: with no paragraph after it to join, accepting a deleted one, or rejecting an
+	 * inserted one, leaves an empty paragraph the document never had.  So where the plan ends with paragraphs deleted
+	 * or inserted whole, the last paragraph written stands for the last of both documents, its mark kept, its
+	 * properties the newer's and recording the older's:
+	 * <ul>
+	 * <li>both deleted and inserted: the two last ones are paired, whatever they share, as Word pairs a cell's only
+	 * paragraph with its replacement;</li>
+	 * <li>only inserted, after a paragraph X in both documents (the same, or paired): X's mark is the inserted one
+	 * (its content as it was, or as diffed), and the last new paragraph, its text inserted, keeps the mark X had, as
+	 * Word marks paragraphs typed at the end of a document;</li>
+	 * <li>only deleted, after X: X's mark is the deleted one, and the last deleted paragraph, its text deleted, keeps
+	 * its mark, with the properties the newer's X has.</li>
+	 * </ul>
+	 * Accepting or rejecting a mark joins its paragraph to the next, which keeps its own properties (docx4j-core, as
+	 * Word): so each gives its document's paragraphs, their number, text and properties.  Left as they were: a container
+	 * not ending in a paragraph on a side, and a table or control among what is deleted or inserted at its end.
+	 */
+	private static void lastMark(List<Op> ops) {
+		int e = ops.size() - 1;
+		while (e >= 0 && aside(ops.get(e))) e--;
+		if (e < 0) return;
+		Step lastStep = ops.get(e).step;
+		if (lastStep == Step.SAME || lastStep == Step.PARAGRAPHS) return; // its last paragraph is in both documents
+		if (lastStep != Step.INSERTED && lastStep != Step.DELETED) {
+			log.debug("Last paragraph mark: the container ends in a table, a control or a stretch; left as it is");
+			return;
+		}
+		int t = e;
+		while (t >= 0 && (ops.get(t).step == Step.INSERTED || ops.get(t).step == Step.DELETED || aside(ops.get(t)))) t--;
+		t++; // the first of the steps at its end which delete or insert
+		int lastInserted = -1, lastDeleted = -1;
+		for (int k = t; k <= e; k++) {
+			Op op = ops.get(k);
+			if (aside(op)) continue;
+			if (!isW(op.step == Step.INSERTED ? op.n : op.o, "p")) {
+				log.debug("Last paragraph mark: a table or control is deleted or inserted at the container's end; left as it is");
+				return;
+			}
+			if (op.step == Step.INSERTED) lastInserted = k;
+			else lastDeleted = k;
+		}
+		int range = ops.get(e).range;
+		if (lastInserted >= 0 && lastDeleted >= 0) {
+			Op pair = new Op(Step.PARAGRAPHS, ops.get(lastInserted).n, ops.get(lastDeleted).o);
+			pair.range = range;
+			ops.remove(Math.max(lastInserted, lastDeleted));
+			ops.remove(Math.min(lastInserted, lastDeleted));
+			ops.add(e - 1, pair);
+			return;
+		}
+		Op x = t == 0 ? null : ops.get(t - 1);
+		if (x == null || !((x.step == Step.SAME && isW(x.n, "p")) || (x.step == Step.PARAGRAPHS && x.mark == MARK_KEPT))) {
+			log.debug("Last paragraph mark: no paragraph in both documents before what is deleted or inserted at the container's end; left as it is");
+			return;
+		}
+		Op marked = new Op(Step.PARAGRAPHS, x.n, x.o);
+		marked.range = x.range;
+		Op last;
+		if (lastInserted >= 0) {
+			marked.mark = MARK_INSERTED;
+			last = new Op(Step.PARAGRAPHS, ops.get(lastInserted).n, propertiesOnly(x.o));
+			ops.set(lastInserted, last);
+		} else {
+			marked.mark = MARK_DELETED;
+			last = new Op(Step.PARAGRAPHS, propertiesOnly(x.n), ops.get(lastDeleted).o);
+			ops.set(lastDeleted, last);
+		}
+		last.range = range;
+		ops.set(t - 1, marked);
+	}
+
+	/** A paragraph's start tag, attributes, properties and end tag: its mark, without its content */
+	private static Sequence propertiesOnly(Sequence p) {
+		int a = attributesEnd(p);
+		List<XMLToken> out = new ArrayList<XMLToken>(p.tokens().subList(0, a));
+		Sequence pPr = named(children(p, a), "pPr");
+		if (pPr != null) out.addAll(pPr.tokens());
+		out.add(p.getToken(p.size() - 1));
+		return new Sequence(out, p.getNamespaces());
+	}
+
+	/** Writes a step of a plan */
+	private static void write(Op op, LegacyDiffOutput formatter) {
+		switch (op.step) {
+		case SAME:
+			formatter.addNamespaces(op.n.getNamespaces());
+			formatTokens(op.n.tokens(), formatter);
+			break;
+		case INSERTED:
+			formatter.addNamespaces(op.n.getNamespaces());
+			for (XMLToken token : op.n.tokens()) formatter.handle(Operator.INS, token);
+			break;
+		case DELETED:
+			formatter.addNamespaces(op.o.getNamespaces());
+			for (XMLToken token : op.o.tokens()) formatter.handle(Operator.DEL, token);
+			break;
+		case ELEMENTS:
+			diffElement(op.n, op.o, formatter, op.record, 0, 0);
+			break;
+		case PARAGRAPHS:
+			diffParagraph(op.n, op.o, op.mark, formatter);
+			break;
+		case ALONE:
+			if (isW(op.n, "sdt")) diffControl(op.n, op.o, formatter);
+			else diffAlone(op.n, op.o, formatter);
+			break;
+		default:
+			writeStretch(op.ns, op.os, op.whole, formatter);
+		}
+	}
+
+	/**
+	 * A stretch diffed as one sequence a side (guarded), or written whole, the newer inserted and the older deleted:
+	 * for the reason given, or because the two are too large to diff.
+	 */
+	private static void writeStretch(List<Sequence> newer, List<Sequence> older, String whole, LegacyDiffOutput formatter) {
 		Sequence seq1 = new Sequence();
 		for (Sequence item : newer) seq1.addSequence(item); // (addSequence also merges the namespaces)
 		Sequence seq2 = new Sequence();
 		for (Sequence item : older) seq2.addSequence(item);
-		boolean unpaired = (!newer.isEmpty() && !older.isEmpty() && allPairable(newer) && allPairable(older))
-				|| holdsRow(newer) || holdsRow(older);
-		if (!unpaired && seq1.size() + seq2.size() < LARGEST_DIFFED) {
+		if (whole == null && seq1.size() + seq2.size() < LARGEST_DIFFED) {
 			mainDiff(seq1, seq2, formatter);
 		} else {
 			// Too large to diff, or unpaired: the newer range (seq1) is all inserted, the older (seq2) all deleted,
@@ -320,8 +618,210 @@ public class Docx4jDriver {
 			// round, so a large changed range showed the newer document's content as deleted and the
 			// older's as inserted, and the newer's hyperlinks and pictures were looked up in the older
 			// document's relationships.
+			if (!newer.isEmpty() && !older.isEmpty()) logWhole(whole == null, whole == null ? "too large" : whole, newer, older);
 			writeWhole(seq1, seq2, formatter);
 		}
+	}
+
+	/**
+	 * The line saying that a stretch with content on both sides was written whole, the newer inserted and the older
+	 * deleted, not diffed, and why: at warn where it was too large to diff, else at info.
+	 */
+	private static void logWhole(boolean tooLarge, String why, List<Sequence> newer, List<Sequence> older) {
+		if (tooLarge ? !wholeLog.isWarnEnabled() : !wholeLog.isInfoEnabled()) return;
+		int[] n = counts(newer), o = counts(older);
+		String line = "Changed stretch written whole (" + why + "): newer " + n[0] + " tokens, older " + o[0]
+				+ " tokens; w:tbl " + n[1] + "/" + o[1] + "; w:tr " + n[2] + "/" + o[2];
+		if (tooLarge) wholeLog.warn(line);
+		else wholeLog.info(line);
+	}
+
+	/** These items' tokens, and the w:tbl and w:tr among them, at any depth */
+	private static int[] counts(List<Sequence> items) {
+		int[] out = new int[3];
+		for (Sequence item : items) {
+			out[0] += item.size();
+			for (XMLToken token : item.tokens()) {
+				if (token.getType() == XMLTokenType.START_ELEMENT && W_NS.equals(token.getNamespaceURI())) {
+					String name = localName(token);
+					if ("tbl".equals(name)) out[1]++;
+					else if ("tr".equals(name)) out[2]++;
+				}
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Runs the diff of two sequences and writes it, if its edit script can be written as a redline
+	 * ({@link #problemWith}) and, for two elements (rooted), keeps them one element: their start tags matched, and
+	 * their end tags.  Otherwise writes nothing, logs why, and returns false: the caller writes them another way.
+	 */
+	private static boolean tryDiff(final Sequence newer, final Sequence older, LegacyDiffOutput formatter, boolean rooted) {
+		final List<Operator> operators = new ArrayList<Operator>();
+		final List<XMLToken> tokens = new ArrayList<XMLToken>();
+		new MatrixXMLAlgorithm().diff(newer.tokens(), older.tokens(), flipped(new DiffHandler<XMLToken>() {
+			@Override
+			public void handle(Operator operator, XMLToken token) {
+				operators.add(operator);
+				tokens.add(token);
+			}
+		}));
+		String problem = problemWith(operators, tokens);
+		if (problem == null && rooted && (operators.isEmpty() || operators.get(0) != Operator.MATCH
+				|| operators.get(operators.size() - 1) != Operator.MATCH)) {
+			problem = "two elements where there is one: the pair's start or end tags are not matched";
+		}
+		if (problem != null) {
+			log.warn("The difference diffx computed for a pair (" + newer.size() + " + " + older.size() + " tokens) is "
+					+ problem + "; the pair is written as the older's content deleted and the newer's inserted");
+			return false;
+		}
+		formatter.addNamespaces(newer.getNamespaces());
+		formatter.addNamespaces(older.getNamespaces());
+		for (int i = 0; i < tokens.size(); i++) formatter.handle(operators.get(i), tokens.get(i));
+		return true;
+	}
+
+	/**
+	 * Two paragraphs, paired (CR-096 phase 4): one paragraph in the redline, whatever the diff makes of them.
+	 * <p>
+	 * A mark in both documents: the two are diffed whole, properties and content together, as a changed range of one
+	 * paragraph a side always was, so a changed property is recorded (w:pPrChange) as it was.  Where that diff can't be
+	 * written (the guard), gives two paragraphs, or the two are too large to diff (5,000 tokens), the paragraph is
+	 * written in parts instead: its start tag; its properties diffed alone, so the older's are still recorded; its
+	 * content diffed alone or, failing that, the older's deleted and then the newer's inserted, inside the one
+	 * paragraph.  Written as two paragraphs, as a stretch written whole is, a pair at a container's end would have its
+	 * last mark deleted or inserted.
+	 * <p>
+	 * A mark inserted or deleted ({@link #lastMark}): the paragraph is in one document only, though its content is in
+	 * both.  Its properties are that document's (the newer's where its mark is inserted, the older's where deleted),
+	 * unmarked: when the mark goes, the paragraph joins the next and its properties go too, so there is no change of
+	 * properties to record.  Its content is diffed alone.  The start tag carries dfx:mark, from which the redline
+	 * writes the mark's w:ins or w:del.
+	 */
+	static void diffParagraph(Sequence newer, Sequence older, int mark, LegacyDiffOutput formatter) {
+		formatter.addNamespaces(newer.getNamespaces());
+		formatter.addNamespaces(older.getNamespaces());
+		boolean small = newer.size() + older.size() < LARGEST_DIFFED;
+		if (mark == MARK_KEPT) {
+			if (newer.equals(older)) {
+				formatTokens(newer.tokens(), formatter);
+				return;
+			}
+			if (small && tryDiff(newer, older, formatter, true)) return;
+			if (!small) logWhole(true, "too large", java.util.Collections.singletonList(newer), java.util.Collections.singletonList(older));
+		}
+		int na = attributesEnd(newer), oa = attributesEnd(older);
+		List<Sequence> nc = children(newer, na), oc = children(older, oa);
+		Sequence np = named(nc, "pPr"), op = named(oc, "pPr");
+		Sequence base = mark == MARK_DELETED ? older : newer;
+		formatter.handle(Operator.MATCH, base.getToken(0));
+		if (mark == MARK_KEPT) {
+			for (int i = 1; i < na; i++) {
+				XMLToken attribute = newer.getToken(i);
+				formatter.handle(holds(older, 1, oa, attribute) ? Operator.MATCH : Operator.INS, attribute);
+			}
+			for (int j = 1; j < oa; j++) {
+				XMLToken attribute = older.getToken(j);
+				if (!holds(newer, 1, na, attribute)) formatter.handle(Operator.DEL, attribute);
+			}
+			if (np != null && op != null) {
+				if (np.equals(op) || !tryDiff(np, op, formatter, true)) formatTokens(np.tokens(), formatter);
+			} else if (np != null) {
+				for (XMLToken token : np.tokens()) formatter.handle(Operator.INS, token);
+			} else if (op != null) {
+				for (XMLToken token : op.tokens()) formatter.handle(Operator.DEL, token);
+			}
+		} else {
+			for (int i = 1; i < (mark == MARK_DELETED ? oa : na); i++) formatter.handle(Operator.MATCH, base.getToken(i));
+			formatter.mark(mark == MARK_DELETED ? "del" : "ins");
+			Sequence properties = mark == MARK_DELETED ? op : np;
+			if (properties != null) formatTokens(properties.tokens(), formatter);
+		}
+		Sequence nr = content(nc, newer), or = content(oc, older);
+		if (nr.equals(or)) {
+			formatTokens(nr.tokens(), formatter);
+		} else if (nr.size() == 0 || or.size() == 0 || nr.size() + or.size() >= LARGEST_DIFFED
+				|| !tryDiff(nr, or, formatter, false)) {
+			// the older's content deleted, then the newer's inserted, as Word orders them
+			for (XMLToken token : or.tokens()) formatter.handle(Operator.DEL, token);
+			for (XMLToken token : nr.tokens()) formatter.handle(Operator.INS, token);
+		}
+		formatter.handle(Operator.MATCH, base.getToken(base.size() - 1));
+	}
+
+	/** A paragraph's children but its properties, as one sequence */
+	private static Sequence content(List<Sequence> children, Sequence paragraph) {
+		List<XMLToken> out = new ArrayList<XMLToken>();
+		for (Sequence child : children) {
+			if (!isW(child, "pPr")) out.addAll(child.tokens());
+		}
+		return new Sequence(out, paragraph.getNamespaces());
+	}
+
+	/**
+	 * Two block-level content controls, paired: the newer's start tag; what stands before its content (its
+	 * properties) diffed alone, or the newer's where that can't be written; and its content's blocks compared as a
+	 * body's are ({@link #plan}), its last paragraph mark kept ({@link #lastMark}): diffed as one sequence, a paragraph
+	 * added at the control's end (a contents control given an entry) had its mark inserted, and rejecting the changes
+	 * left it there, empty.  A control without one w:sdtContent on each side is diffed alone ({@link #diffAlone}).
+	 */
+	private static void diffControl(Sequence newer, Sequence older, LegacyDiffOutput formatter) {
+		int na = attributesEnd(newer), oa = attributesEnd(older);
+		List<Sequence> nc = children(newer, na), oc = children(older, oa);
+		int ni = only(nc, "sdtContent"), oi = only(oc, "sdtContent");
+		if (newer.equals(older) || ni < 0 || oi < 0 || ni != nc.size() - 1 || oi != oc.size() - 1) {
+			diffAlone(newer, older, formatter);
+			return;
+		}
+		formatter.addNamespaces(newer.getNamespaces());
+		formatter.addNamespaces(older.getNamespaces());
+		for (int i = 0; i < na; i++) formatter.handle(Operator.MATCH, newer.getToken(i));
+		Sequence np = new Sequence(), op = new Sequence();
+		for (Sequence child : nc.subList(0, ni)) np.addSequence(child);
+		for (Sequence child : oc.subList(0, oi)) op.addSequence(child);
+		if (np.equals(op) || np.size() == 0 || op.size() == 0 || np.size() + op.size() >= LARGEST_DIFFED
+				|| !tryDiff(np, op, formatter, false)) {
+			formatTokens(np.tokens(), formatter);
+		}
+		Sequence content = nc.get(ni), olderContent = oc.get(oi);
+		int ca = attributesEnd(content);
+		for (int i = 0; i < ca; i++) formatter.handle(Operator.MATCH, content.getToken(i));
+		diffChildren(children(content, ca), children(olderContent, attributesEnd(olderContent)), formatter, false, true);
+		formatter.handle(Operator.MATCH, content.getToken(content.size() - 1));
+		formatter.handle(Operator.MATCH, newer.getToken(newer.size() - 1));
+	}
+
+	/** The index of the one child of this WordprocessingML name, or -1 if there is none, or more than one */
+	private static int only(List<Sequence> children, String name) {
+		int at = -1;
+		for (int i = 0; i < children.size(); i++) {
+			if (isW(children.get(i), name)) {
+				if (at >= 0) return -1;
+				at = i;
+			}
+		}
+		return at;
+	}
+
+	/**
+	 * Two w:sectPr, paired, or two content controls not of the usual shape: diffed alone, as one sequence each
+	 * (guarded); or, where that can't be written or they are too large to diff, the older deleted whole and the newer
+	 * inserted whole.
+	 */
+	private static void diffAlone(Sequence newer, Sequence older, LegacyDiffOutput formatter) {
+		formatter.addNamespaces(newer.getNamespaces());
+		formatter.addNamespaces(older.getNamespaces());
+		if (newer.equals(older)) {
+			formatTokens(newer.tokens(), formatter);
+			return;
+		}
+		boolean small = newer.size() + older.size() < LARGEST_DIFFED;
+		if (small && tryDiff(newer, older, formatter, true)) return;
+		if (!small) logWhole(true, "too large", java.util.Collections.singletonList(newer), java.util.Collections.singletonList(older));
+		for (XMLToken token : older.tokens()) formatter.handle(Operator.DEL, token);
+		for (XMLToken token : newer.tokens()) formatter.handle(Operator.INS, token);
 	}
 
 	/**
@@ -365,14 +865,14 @@ public class Docx4jDriver {
 			boolean columns = named(np, "tblGrid") != null && named(op, "tblGrid") != null
 					&& gridColumns(named(np, "tblGrid")) != gridColumns(named(op, "tblGrid"));
 			writeProperties(kind, newer.getToken(0), np, op, columns, 0, 0, formatter);
-			diffChildren(nr, or, formatter, columns);
+			diffChildren(nr, or, formatter, columns, false);
 		} else if ("tr".equals(kind)) {
 			boolean recorded = record || !spans(nr).equals(spans(or));
 			writeProperties(kind, newer.getToken(0), np, op, recorded, 0, 0, formatter);
 			diffCells(nr, or, formatter, recorded);
 		} else {
 			writeProperties(kind, newer.getToken(0), np, op, record, absorbs, absorbsWidth, formatter);
-			diffChildren(nr, or, formatter);
+			diffChildren(nr, or, formatter, false, "tc".equals(kind)); // a cell's content: blocks, as a body's
 		}
 		formatter.handle(Operator.MATCH, newer.getToken(newer.size() - 1));
 	}
@@ -673,28 +1173,23 @@ public class Docx4jDriver {
 
 	/**
 	 * Two lists of sibling items (a paired table's or cell's children): aligned by an LCS on their content as the
-	 * body's children are, items in both written as they are, and each changed range to {@link #diffRange}.
+	 * body's children are, items in both written as they are, and each changed range planned and written
+	 * ({@link #plan}).
 	 */
 	static void diffChildren(List<Sequence> newer, List<Sequence> older, LegacyDiffOutput formatter) {
-		diffChildren(newer, older, formatter, false);
+		diffChildren(newer, older, formatter, false, false);
 	}
 
-	/** @param recordRows whether paired rows record their older properties (a table whose grid's columns change) */
-	private static void diffChildren(List<Sequence> newer, List<Sequence> older, LegacyDiffOutput formatter, boolean recordRows) {
-		if (newer.isEmpty() || older.isEmpty()) {
-			diffStretch(newer, older, formatter);
-			return;
-		}
-		RangeDifference[] rd = RangeDifferencer.findDifferences(new EventSequenceComparator(newer),
-				new EventSequenceComparator(older));
-		int next = 0;
-		for (RangeDifference d : rd) {
-			for (int k = next; k < d.leftStart(); k++) formatTokens(newer.get(k).tokens(), formatter);
-			diffRange(newer.subList(d.leftStart(), d.leftEnd()), older.subList(d.rightStart(), d.rightEnd()), formatter,
-					recordRows);
-			next = d.leftEnd();
-		}
-		for (int k = next; k < newer.size(); k++) formatTokens(newer.get(k).tokens(), formatter);
+	/**
+	 * @param recordRows whether paired rows record their older properties (a table whose grid's columns change)
+	 * @param blocks whether these are a cell's content: its paragraphs are paired, and its last paragraph mark kept
+	 *        ({@link #lastMark})
+	 */
+	private static void diffChildren(List<Sequence> newer, List<Sequence> older, LegacyDiffOutput formatter,
+			boolean recordRows, boolean blocks) {
+		List<Op> ops = plan(newer, older, recordRows, blocks);
+		if (blocks) lastMark(ops);
+		for (Op op : ops) write(op, formatter);
 	}
 
 	/** The index after an element's start tag and its attributes (DOMLoader gives them first, then the children) */
@@ -773,6 +1268,9 @@ public class Docx4jDriver {
 		return true;
 	}
 
+	/** The elements whose children are block-level content: their paragraphs are paired, and their last mark kept */
+	private static final java.util.Set<String> BLOCK_CONTAINERS = new java.util.HashSet<String>(java.util.Arrays.asList("body", "sdtContent", "tc"));
+
 	/** Whether the body (or control) has a table among its children */
 	private static boolean hasTable(Node node) {
 		for (Node c = node.getFirstChild(); c != null; c = c.getNextSibling()) {
@@ -805,9 +1303,13 @@ public class Docx4jDriver {
 		return !"tr".equals(a.kind) || (!a.wrapped && !b.wrapped) || a.cells == b.cells;
 	}
 
-	/** Whether these two are alike enough to be an anchor */
+	/**
+	 * Whether these two are alike enough to be an anchor: at least {@link #ANCHOR_SIMILARITY} of their words in common,
+	 * tested in whole numbers ({@link Bag#alike}), so that a pair exactly at Word's threshold (3 words of 20 shared, 6
+	 * of 40) is one whatever a division rounds to.
+	 */
 	private static boolean anchor(Bag a, Bag b) {
-		return compatible(a, b) && a.similarity(b) >= ANCHOR_SIMILARITY;
+		return compatible(a, b) && a.alike(b);
 	}
 
 	/**
@@ -825,6 +1327,14 @@ public class Docx4jDriver {
 	 * @param kinds the local names of the elements paired (w:tbl and w:tr, or w:tc); other items are left aside
 	 */
 	static List<int[]> pairs(List<Sequence> newer, List<Sequence> older, java.util.Set<String> kinds) {
+		return pairs(newer, older, kinds, false);
+	}
+
+	/**
+	 * @param anchorsOnly whether only the anchors are pairs, as Word pairs paragraphs (CR-096 section 3.2): two less
+	 *        alike than {@link #ANCHOR_SIMILARITY} are not paired, however many are left over
+	 */
+	static List<int[]> pairs(List<Sequence> newer, List<Sequence> older, java.util.Set<String> kinds, boolean anchorsOnly) {
 		java.util.Map<String, Integer> words = new java.util.HashMap<String, Integer>();
 		List<Integer> ni = new ArrayList<Integer>(), oi = new ArrayList<Integer>();
 		List<Bag> nb = new ArrayList<Bag>(), ob = new ArrayList<Bag>();
@@ -844,9 +1354,11 @@ public class Docx4jDriver {
 			boolean last = k == anchors.size();
 			int b1 = last ? nb.size() : anchors.get(k)[0], c1 = last ? ob.size() : anchors.get(k)[1];
 			int item1 = last ? newer.size() : ni.get(b1), olderItem1 = last ? older.size() : oi.get(c1);
-			for (int[] pair : between(nb.subList(b0, b1), ob.subList(c0, c1), ni.subList(b0, b1), oi.subList(c0, c1),
-					item0, item1, olderItem0, olderItem1)) {
-				out.add(new int[] { ni.get(b0 + pair[0]), oi.get(c0 + pair[1]) });
+			if (!anchorsOnly) {
+				for (int[] pair : between(nb.subList(b0, b1), ob.subList(c0, c1), ni.subList(b0, b1), oi.subList(c0, c1),
+						item0, item1, olderItem0, olderItem1)) {
+					out.add(new int[] { ni.get(b0 + pair[0]), oi.get(c0 + pair[1]) });
+				}
 			}
 			if (!last) {
 				out.add(new int[] { item1, olderItem1 });
@@ -980,6 +1492,28 @@ public class Docx4jDriver {
 		private final Sequence item;
 		private final java.util.Map<String, Integer> dictionary;
 		private final int hash;
+		private final boolean paragraph;
+
+		/**
+		 * A paragraph's words: each run of letters and digits in a token.  Word's threshold was measured in words
+		 * (CR-096 section 3.2: its table fits only if the full stop both paragraphs ended with is not counted), and
+		 * Word's words stop at punctuation, where a token here is a word with its punctuation attached: so "quality."
+		 * and "quality" are one word, and punctuation never counts, whatever the tokens are.
+		 */
+		private static void addWords(String text, List<String> keys) {
+			int start = -1;
+			for (int i = 0; i < text.length(); ) {
+				int cp = text.codePointAt(i);
+				if (Character.isLetterOrDigit(cp)) {
+					if (start < 0) start = i;
+				} else if (start >= 0) {
+					keys.add(text.substring(start, i));
+					start = -1;
+				}
+				i += Character.charCount(cp);
+			}
+			if (start >= 0) keys.add(text.substring(start));
+		}
 
 		Bag(String kind, Sequence item, java.util.Map<String, Integer> dictionary) {
 			this.kind = kind;
@@ -988,10 +1522,12 @@ public class Docx4jDriver {
 			List<String> keys = new ArrayList<String>();
 			int depth = 0, c = 0;
 			boolean inCell = false, w = false;
+			paragraph = "p".equals(kind);
 			for (XMLToken token : item.tokens()) {
 				XMLTokenType type = token.getType();
 				if (type == XMLTokenType.TEXT && !token.isWhitespace()) {
-					keys.add(token.getValue());
+					if (paragraph) addWords(token.getValue(), keys);
+					else keys.add(token.getValue());
 				} else if (type == XMLTokenType.START_ELEMENT) {
 					boolean tc = W_NS.equals(token.getNamespaceURI()) && "tc".equals(localName(token));
 					if (depth == 1) {
@@ -1050,18 +1586,40 @@ public class Docx4jDriver {
 			boolean mine = words.length > 0, theirs = other.words.length > 0;
 			if (mine && theirs) return dice(words, other.words);
 			if (mine != theirs) return 0;
-			return dice(structure(), other.structure());
+			double alike = dice(structure(), other.structure());
+			// two paragraphs or controls with no words (empty ones) weigh less than any pair sharing words, so an
+			// empty paragraph never takes the place of a pair of edited ones it crosses
+			return "p".equals(kind) || "sdt".equals(kind) ? alike * ANCHOR_SIMILARITY : alike;
 		}
 
-		private static double dice(int[] a, int[] b) {
-			if (a.length + b.length == 0) return 1;
+		/**
+		 * Whether the two share at least {@link #ANCHOR_SIMILARITY} (0.15 = 3/20) of what {@link #similarity} compares:
+		 * 2 x common / (both sides) >= 3/20, in whole numbers.
+		 */
+		boolean alike(Bag other) {
+			boolean mine = words.length > 0, theirs = other.words.length > 0;
+			if (mine && theirs) return atLeast(words, other.words);
+			if (mine != theirs) return false;
+			return atLeast(structure(), other.structure());
+		}
+
+		private static boolean atLeast(int[] a, int[] b) {
+			return a.length + b.length == 0 || 40L * common(a, b) >= 3L * (a.length + b.length);
+		}
+
+		private static int common(int[] a, int[] b) {
 			int common = 0;
 			for (int i = 0, j = 0; i < a.length && j < b.length; ) {
 				if (a[i] == b[j]) { common++; i++; j++; }
 				else if (a[i] < b[j]) i++;
 				else j++;
 			}
-			return 2.0 * common / (a.length + b.length);
+			return common;
+		}
+
+		private static double dice(int[] a, int[] b) {
+			if (a.length + b.length == 0) return 1;
+			return 2.0 * common(a, b) / (a.length + b.length);
 		}
 
 		boolean sameWords(Bag other) {
@@ -1136,9 +1694,13 @@ public class Docx4jDriver {
 			// would detect that anyway).
 			// A body (or control) holding a table on both sides takes the divide and conquer route, however few
 			// its children, so that the tables are diffed inside (CR-096 phase 3).
+			// Block-level content (a body's, a block control's, a cell's) always takes it, so that its paragraphs
+			// are paired and its last paragraph mark kept, however few they are (CR-096 phase 4).
+			final boolean blocks = xml1.getNodeName().equals(xml2.getNodeName())
+					&& W_NS.equals(xml1.getNamespaceURI()) && BLOCK_CONTAINERS.contains(xml1.getLocalName());
 			if (!xml1.getNodeName().equals(xml2.getNodeName())
-				|| (
-					(xml1.getChildNodes().getLength() <= 3)
+				|| (!blocks
+					&& (xml1.getChildNodes().getLength() <= 3)
 					&& (xml2.getChildNodes().getLength() <= 3)
 					&& !(hasTable(xml1) && hasTable(xml2)))) {
 				// Don't bother with anything tricky
@@ -1168,7 +1730,6 @@ public class Docx4jDriver {
 					leftES.add(loader.load( xml1.getChildNodes().item(i) ));
 				}
 			}
-			EventSequenceComparator leftESC = new EventSequenceComparator(leftES);
 
 			List<Sequence> rightES = new ArrayList<Sequence>();
 			for (int i = 0 ; i < xml2.getChildNodes().getLength(); i++ ) {
@@ -1177,17 +1738,17 @@ public class Docx4jDriver {
 					rightES.add(loader.load( xml2.getChildNodes().item(i) ));
 				}
 			}
-			EventSequenceComparator rightESC = new EventSequenceComparator(rightES);
-
 			log.debug("top level LCS - determining top level LCS...");
-			RangeDifference[] rd = RangeDifferencer.findDifferences(leftESC, rightESC);
+			List<Op> ops = plan(leftES, rightES, false, blocks);
 
 			LegacyDiffOutput formatter = new LegacyDiffOutput(out, false);
 
 			String rootNodeName = xml1.getNodeName();
 			openResult(rootNodeName, out);
 
-			if (rd.length==0) {
+			int lastRange = -1;
+			for (Op op : ops) lastRange = Math.max(lastRange, op.range);
+			if (lastRange < 0) {
 				log.debug("top level LCS done; there are no differences!");
 				addComment("No differences", formatter);
 				// Note that our hashcode acts like a canonicaliser
@@ -1202,53 +1763,43 @@ public class Docx4jDriver {
 				return;
 			}
 
-			// Debug: Raw output
-			if (log.isDebugEnabled()) {
-				for (int i=0; i<rd.length; i++ ) {
-					RangeDifference rdi = rd[i];
-					log.debug( rdi.kindString() + " left " + rdi.leftStart() + "," + rdi.leftLength()
-							+ " right " + rdi.rightStart() + "," + rdi.rightLength() );
-				}
-			}
-
 			log.debug("top level LCS done; now performing child actions ...");
+			if (blocks) lastMark(ops);
 
-
-			int leftIdx = 0;
-			for (int i=0; i<rd.length; i++ ) {
-
-				RangeDifference rdi = rd[i];
-
-				// No change (findDifferences gives only changed ranges)
-				for (int k = leftIdx ; k< rdi.leftStart() ; k++) {
-					// This just goes straight into the output,
+			int tailFrom = 0; // the first step after the last changed range
+			for (int k = 0; k < ops.size(); k++) {
+				if (ops.get(k).range == lastRange) tailFrom = k + 1;
+			}
+			int open = -1; // the changed range being written
+			boolean tail = false;
+			for (int k = 0; k < ops.size(); k++) {
+				Op op = ops.get(k);
+				if (op.range != open) {
+					if (open >= 0) addComment(".. Differencing done", formatter);
+					if (op.range >= 0) addComment("Differencing", formatter);
+					open = op.range;
+				}
+				if (op.range >= 0) {
+					write(op, formatter);
+				} else if (k >= tailFrom) {
+					// Tail, if any, goes straight into output
+					if (!tail) {
+						addComment("Adding tail", formatter);
+						tail = true;
+					}
+					write(op, formatter);
+				} else if (op.step == Step.SAME) {
+					// No change: this just goes straight into the output,
 					// since it is the same on the left and the right.
-					// Since it is the same on both side, we handle
-					// it here (on the left side), and
-					// ignore it on the right
 					addComment("Adding same", formatter);
-					formatter.addNamespaces(leftESC.getItem(k).getNamespaces());
-					formatTokens(leftESC.getItem(k).tokens(), formatter);
+					write(op, formatter);
 					addComment(".. Adding same done ", formatter);
-				}
-
-				leftIdx = rdi.leftEnd();
-
-				// ok, now perform this diff
-				addComment("Differencing", formatter);
-				diffRange(leftES.subList(rdi.leftStart(), rdi.leftEnd()),
-						rightES.subList(rdi.rightStart(), rdi.rightEnd()), formatter);
-				addComment(".. Differencing done", formatter);
-
-			}
-			// Tail, if any, goes straight into output
-
-			addComment("Adding tail", formatter);
-			if (rd.length>0) {
-				for (int k = rd[rd.length-1].leftEnd(); k < leftESC.getRangeCount(); k++ ) {
-					formatTokens(leftESC.getItem(k).tokens(), formatter);
+				} else {
+					write(op, formatter); // a paragraph in both documents whose mark the container's end changes
 				}
 			}
+			if (open >= 0) addComment(".. Differencing done", formatter);
+			if (!tail) addComment("Adding tail", formatter);
 			// write out parent close element
 			// .. hope all our formatter output is there $
 			closeResult(rootNodeName, out);
