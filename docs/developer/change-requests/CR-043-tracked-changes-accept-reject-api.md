@@ -502,6 +502,8 @@ settles one moves it into §3.2 with its source. Kept current; dated where added
 | U19 | a filter on a group (added 2026-10-16, phase 2) | applies to its single changes: a group partly matched has only its matching pieces resolved (a kind filter on a deleted paragraph resolves its text and leaves its mark, or the other way round) | docx4j's choice; Word's Review tab has no such filter (its "show changes by" reviewer filter is display only) | none needed: an API choice |
 | U20 | a table's records that change nothing, a grid's record alone (added 2026-10-16) | not listed (checks 24 and 26's rule for runs and paragraphs, core-ts's for tables); dropped by the sweep either way | core-ts | a probe changing a table property and back with tracking on |
 | U24 | a comment whose range spans paragraphs, its text all removed but a paragraph mark left between start and end (added 2026-10-21, §15) | stays: the range holds the mark | docx4j's reading | a probe rejecting the inserted text, not the marks, of two paragraphs commented whole |
+| U25 | the last paragraph of a block-level `mc:AlternateContent` branch, its mark taken away (added 2026-12-05, §18) | U1: the mark only dropped, an emptied paragraph kept; no join past the element. Word's reading (the branch in the element's place, CR-051) differs: the emptied paragraph goes, and text left joins the block after the element | U1, by the branch being a content list | §18's Word round |
+| U26 | the last paragraph of a block-level `w:customXml`, its mark taken away (added 2026-12-05, §18) | U1, as U25 | U1, by the element being a content list | §18's Word round |
 
 ## 12. Phase 1 (2026-10-16)
 
@@ -848,3 +850,93 @@ cases keep U1. Tests `textLeftProbeAcceptAll`, `textLeftProbeRejectAll`, `check5
 walks the new fixtures. `AcceptTrackedChangesTest` (the conversion preprocess, which resolves through the same
 code) is revised likewise: `aDeletedMarkBeforeATableJoinsItsFirstCell`. Runs: the whole docx4j-core-tests module,
 2031 tests, 0 failures, 30 skipped (after that revision).
+
+## 18. A block-level `mc:AlternateContent` branch and a block `w:customXml` are not containers (5 December 2026)
+
+Status: PROPOSED 2026-12-05 (Jason: "Write up the two docx4j-core issues"). Not built: no code before Jason's word on
+D8 to D10.
+
+**Where it came from.** CR-096 phase 5 (4 December 2026). Its tests found that `acceptAll` and `rejectAll` "do not
+resolve marks inside `mc:AlternateContent`", and that `rejectAll` leaves an inserted block `w:customXml`'s paragraph
+behind as an empty paragraph. Measured here: the first wording is wrong. Both calls resolve every mark in every branch.
+What differs from Word's reading is a branch's last paragraph, and a custom XML element's.
+
+**Measured** (5 December 2026, docx4j-core as at 3f62a7fec, unchanged since 71b2f1d7c). Each shape is a body of
+`Before.`, the element, `After.`. The element is a block-level `mc:AlternateContent` (`Choice Requires="w14"` and a
+`Fallback`, the same shape in each) or a block `w:customXml`. Three ways in:
+- loaded in `preserve` mode;
+- a tree set by `setJaxbElement`;
+- loaded in `word` mode, where the load puts the Choice's content in the element's place (CR-051 §3.2). That is
+  Word's reading of the element, and the control.
+
+The first two agree in every shape:
+
+| # | In each branch | Change | docx4j, element kept | Word's reading (`word` mode) |
+|---|---|---|---|---|
+| A | an inserted paragraph, then a kept one | reject | the inserted paragraph goes | the same |
+| B | a kept paragraph, then an inserted one | reject | **an empty paragraph stays**, last in each branch | it goes |
+| C | one inserted paragraph | reject | **an empty paragraph stays** in each branch | it goes |
+| D | one deleted paragraph | accept | **an empty paragraph stays** in each branch | it goes |
+| E | inserted and deleted runs in a kept paragraph | either | as Word's reading | - |
+| H | a kept paragraph, then one whose mark is deleted and text kept (`Tail C `) | accept | **the mark is dropped and nothing joins**: `Tail C ` and `After.` stay two paragraphs | `Tail C After.`, one paragraph |
+| F | a block `w:customXml` holding one inserted paragraph | reject | **an empty paragraph stays** in the element | the same in `word` mode (the load resolves no custom XML); Word not measured |
+
+The plain body (two control shapes, G and I) is right in every mode. The probe is scratch, archived with its
+outputs (`AcReject.java`).
+
+**Why.** `Resolver.joinWithNext` joins a paragraph only with the next paragraph in its own content list, and never
+across a container's boundary (U1). A branch, or a custom XML element, is a content list that ends where the element
+ends. So at its last paragraph the mark is only dropped:
+- an emptied paragraph stays (B, C, D, F);
+- text left joins nothing (H).
+
+U1 names stories, cells, notes, text boxes and block controls. Word has a paragraph mark of its own at the end of each
+of those. A block-level `mc:AlternateContent` is not one: Word reads the branch's content as though it stood in the
+element's place (CR-051 §10.3, item 3). `ResolvedView` decides the same way (`Resolver.listOf(Trees.parentOf(p))`), so
+the text model's views agree with the resolver, and both differ from Word's reading.
+
+**Who meets it:**
+- every package loaded in `preserve` mode: the anonymiser, diffx's callers, an editor that saves after a small edit.
+  It becomes the default at 17.4.0 (CR-051 D5, revised);
+- a tree built in code that holds block-level `mc:AlternateContent` (`word` mode resolves only what is unmarshalled
+  from a part);
+- a block `w:customXml`, in both modes.
+
+CR-096 doesn't wait on it:
+- since 47e5a5cc3 diffx keeps a container's last mark in each branch;
+- its tests and the validity set's checker read accept and reject one branch at a time, as Word does, not through
+  `acceptAll`.
+
+How often a branch ends in a tracked mark is not counted. The portfolio could count documents whose block-level
+`mc:AlternateContent` branch, or block `w:customXml`, holds `w:ins` or `w:del`.
+
+**Proposed rule** (`Resolver.joinWithNext` and `ResolvedView`, together):
+1. An emptied last paragraph of a branch goes when a block follows the element in Word's reading (a paragraph, a
+   table or a control: §17's rule 1 makes an emptied paragraph go before each). It stays when the element ends its
+   container, as that container's last paragraph would (U1). A branch left empty stays empty, and Word then reads
+   nothing there. The element goes when every branch is empty.
+2. Text left in a branch's last paragraph (H): Word's reading joins it into the block after the element. With the
+   element kept, that can be written only by moving the next paragraph into every branch, a copy in each (D9).
+3. A block `w:customXml`: as 1 and 2 if Word reads the element as it reads a branch (D10's round). Otherwise U1 stands
+   for it, as for a block control.
+
+**Decisions (Jason; recommendations):**
+- **D8. Rule 1 for a branch.** Recommendation: yes. It is what `word` mode gives today for the same document, and so
+  what Word gives.
+- **D9. Text left at a branch's end (H):**
+  - (a) as today: the mark dropped, no join; U25 stays on §11's list;
+  - (b) the next paragraph copied into each branch, and the join made in each.
+
+  Recommendation: (a). (b) duplicates content outside the element to reach Word's paragraph count. It needs a deleted
+  mark at a branch's end with its text kept, a form Word does not write: its save resolves every block-level
+  `mc:AlternateContent` but a text box's (CR-051's extraction probe). And diffx no longer writes it.
+- **D10. A Word round first**, through the bridge: B, C, D, F and H as built here, each with Word's Accept All and
+  Reject All saves. It settles U25 and U26, and whether rule 3 applies. Recommendation: yes. It is one small round.
+  It needs Jason's words for the bridge order.
+
+**Plan** (after D8 to D10; half a day):
+- `joinWithNext`'s no-next-paragraph branch, and `ResolvedView`'s plan, look past a block-level
+  `mc:AlternateContent`'s end (and a custom XML element's, under D10) to the next block in the parent list.
+- Tests: the shapes as `TrackedChangesTest` cases, read in each mode; `ViewAgreementTest` walks them; Word's saves as
+  fixtures if D10 runs.
+- Hand-offs: core-ts and docx4j-python are told the rule (core-ts walks no unchosen branch, §2). CHANGELOG.

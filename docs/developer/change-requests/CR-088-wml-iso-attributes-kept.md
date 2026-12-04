@@ -73,6 +73,55 @@ It was loaded with docx4j 17.3.7-SNAPSHOT and saved:
   - `w:cnfStyle`: `TableStyleConditions.fromCnf`, which reads `w:val`, and `StyleUtil`'s comparisons;
   - none in Plutext-Enterprise-Java-11 reads either.
 
+### 1.1 A Strict document's `w:cnfStyle`, and one with no `w:val` (measured 5 December 2026)
+
+Found by CR-096's validity set (phase 5): its paragraph-properties check showed `w:cnfStyle` lost in its Strict
+inputs. It was written up here (Jason: "Write up the two docx4j-core issues").
+
+**The schemas.**
+- Strict's `CT_Cnf` has the twelve attributes and no `w:val`. So in a Strict document the twelve are the only form.
+- ISO's transitional `CT_Cnf` has `w:val`, optional, beside the twelve.
+- docx4j's has `w:val` alone, and requires it.
+
+**Measured** (docx4j-core as at 3f62a7fec, unchanged since 71b2f1d7c). Three probes, each loaded, the main part read
+and saved:
+- a Strict document (core-tests' `strict-sample-docx.docx` with the twelve added to a paragraph and a cell);
+- a transitional one with the twelve and no `w:val`;
+- a transitional one with both, as Word writes them.
+
+| Probe | Read | Saved |
+|---|---|---|
+| Strict, the twelve | `<w:cnfStyle/>` | `<w:cnfStyle/>`: valid in ISO's transitional schema, not in docx4j's own |
+| transitional, the twelve and no `w:val` | `<w:cnfStyle/>` | `<w:cnfStyle/>` |
+| transitional, both (§1's case) | `w:val` | `w:val` |
+
+The Strict load converts the part through `mc-preprocessor.xslt`. The attributes are renamed into the transitional
+namespace, and JAXB, not binding them, drops them.
+
+**What the emptied element does to output.** `TableStyleConditions.resolve` takes a row's or a cell's `w:cnfStyle`
+as the cache of its axis wherever the element is present. A paragraph's counts only where it names a bit. An emptied
+row or cell cache says "no conditions" on its axis. It does not fall back to the position, as an absent one does. Measured with `resolve` directly, on the first cell of a
+4 x 3 table under the default look:
+- no `w:cnfStyle`: first row, first column, top-left corner;
+- `w:val="101000001000"`: the same;
+- the emptied element: none.
+
+So where Word wrote the caches, a Strict document's table loses its style's first-row and first-column formats in
+docx4j's PDF and HTML output. By the same path in `resolve` it loses its bands too. A transitional document with the
+twelve and no `w:val` loses the same. This was measured through the conditions, not yet through a PDF.
+
+**What would fix it**, apart from part 2's binding (D10):
+- (a) `mc-preprocessor.xslt`, on a Strict load, writes `w:val` from the twelve (in `fromCnf`'s order). The element
+  then keeps its cache through a read and a save, and the conditions read it. This follows the 17.3.8 Strict fixes
+  b176bea61 (tab alignments) and e81f70005 (table borders), which make the load write what Word writes when it saves
+  Strict as transitional. Word's save is assumed to write `w:val` here, which phase 0's p09 checks.
+- (b) `TableStyleConditions` treats a `w:cnfStyle` with no `w:val` as absent, so it falls back to the position. This
+  covers both the transitional case and the Strict one. A save still writes the emptied element.
+
+Part 2 makes both unnecessary later: it binds the twelve, makes `w:val` optional, and lets D5 read the attributes.
+Neither (a) nor (b) conflicts with it. Under D3, an element (a) gave a `w:val` keeps it beside the twelve, as Word's
+transitional saves do.
+
 ## 2. How often (the portfolio, 12 November 2026)
 
 3,242,806 kept documents of 3,722,083:
@@ -166,7 +215,9 @@ schema to bring in, and no package, context, prefix or Part step. What applies:
     - p06: the same `w:numFmt w:val="custom" w:format="001, 002, 003, ..."` bare, with no `mc:AlternateContent`. Does
       Word open it silently, and number it? What docx4j may write depends on it;
     - p07: custom formats beyond zero-padding, to see what Word does with them: `a, b, c, ...`, and a CJK one;
-    - p08: `w:numFmt w:val="bahtText"` and `"dollarText"` in a list.
+    - p08: `w:numFmt w:val="bahtText"` and `"dollarText"` in a list;
+    - p09 (added 2026-12-05, §1.1): a Strict document with p03's table, the twelve on its rows, cells and paragraphs.
+      What does Word's save as transitional write: `w:val` beside the twelve, or the twelve alone?
   - The portfolio, from the gather host's catalogue:
     - the `w:format` values and their counts;
     - `w:cnfStyle` with the attributes and no `w:val`, and with the two disagreeing;
@@ -231,6 +282,17 @@ schema to bring in, and no package, context, prefix or Part step. What applies:
 - **D8. `bahtText` and `dollarText`** in `NumberFormat`: bound (they are ISO's), numbered as decimal and reported, until
   phase 0 says what Word draws. Recommendation: yes.
 - **D9. `w:tc`'s `w:id`:** out. No document uses it. Recommendation: yes.
+- **D10. A stop-gap for 17.3.8, ahead of this CR's review (added 2026-12-05, §1.1):**
+  - (a) the Strict load writes `w:val` from the twelve;
+  - (b) `TableStyleConditions` reads a `w:cnfStyle` with no `w:val` as absent;
+  - both, or neither (wait for phase 2).
+
+  Recommendation: both, as one commit, as the earlier Strict fixes were:
+  - tests: `StrictLoadTest` and a `TableStyleConditions` case for each;
+  - the core suites;
+  - a fidelity gate, where no mover is expected, since Word's transitional saves carry `w:val`.
+
+  Phase 2 then replaces (b) with D5's reading.
 
 ## 7. Risks and API notes
 
