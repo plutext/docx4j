@@ -486,6 +486,25 @@ in all 13 cases:
 So Word's measure (§3.4) holds for containment too. The benchmark's pair that Word paired at 8.7% must differ in
 something these pairs don't reproduce: its markup, or text that this measure counts differently.
 
+**The benchmark disagrees** (the scoring session's reading of Word's test references, by structure only).
+- Word pairs 117 paragraphs one with one below 2/15, about 0.5% of its pairings. 112 of them are in a body.
+- In the body, where the shorter side's whole text is a prefix of the longer's (more than one character), Word pairs
+  them in every case, 74 of 74, at ratios down to 0.5% and with as little as 2 characters shared. In cells, the
+  same shape is written whole.
+- The paired paragraph that set this round off has:
+  - no style and direct spacing only;
+  - its older text in one bold run, two trailing spaces included;
+  - the added text in plain runs;
+  - a tail that repeats some of the older's tokens out of order;
+  - an unchanged paragraph on each side.
+- No document in the benchmark has a paragraph style or numbering.
+- The cause isn't known. These rounds' documents change every case, and the benchmark's change little. Other
+  candidates are the run-in formatting, the style, and Word's paragraph identifiers. A rule fitted to the test
+  references would be fitted to the scoring set, so the cause is for purpose-built pairs to find.
+- For phase 5: of the stretches of one paragraph against one that Word writes whole, 293 measure 2/15 or more,
+  most of them cells of one to three words, mostly numbers and dates. This measure splits them at their punctuation
+  and finds 20% to 70% shared, where Word counts each as one word and finds nothing shared.
+
 ### 3.6 Measured: phase 4b's round on splits and merges (`dx17-cr096-w8`, 4 December 2026)
 
 Jason: "yes to all 3", the first being round w8. Seven pairs on the same base, each case between anchors (one pair
