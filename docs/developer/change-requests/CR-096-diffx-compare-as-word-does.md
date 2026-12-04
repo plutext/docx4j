@@ -644,6 +644,26 @@ Mac decides differently.
 - What is left is the benchmark's documents themselves, which Word for Mac made by rejecting and accepting a markup,
   or the build (16.115.1 against 16.115.3).
 
+### 3.8 Read for phase 5: Word's words in rounds 1 to 8 (4 December 2026)
+
+No new round: Fable read Word's redlines of rounds 1, 2, 3, 5, 6, 7 and 8 (43 pairs) for where each `w:del` and
+`w:ins` starts and ends. Three things in them go beyond §3.1 and §3.2:
+- **Punctuation is a token of its own,** not attached to the word before it. `1,000` → `10,000` is
+  `[-1-][+10+],000`, `10:30` → `11:30` is `[-10-][+11+]:30`, and `legal@example.com` → `notices@example.com` is
+  `[-legal-][+notices+]@example.com`.
+- **Word aligns on words, not on spaces or punctuation.** In a cell, `romavo fitute busoti tebubu mapika` against
+  `busoti datufo nunizo zelavu tulutu` (round 3), Word keeps `busoti `. An alignment counting every token keeps the
+  four spaces instead: four matches beat two. That is what docx4j does, and why it alternates word by word.
+- **Between two matched words, everything is one change:** one deletion, then one insertion. Punctuation or spaces
+  that both sides have inside that stretch aren't kept: `gotota, lagufe` → `bebeni, mitemo` is
+  `[-gotota, lagufe-][+bebeni, mitemo+]` (round 5), and `21.00` → `22.50` is `[-21.00-][+22.50+]` (round 1). Only
+  what the two sides share at the stretch's start and end stays out of it: `[-January-][+February+] 2025`,
+  `Supplier[+, as notified+].`, `e.[-g.-]`. A matched word still matches when what follows it differs.
+- One case contradicts the rest (M5, round 2): `of merchantable quality and that they conform to the specification
+  in every respect.` against `of satisfactory quality.`, with a new paragraph after it. Word replaces the whole
+  stretch and doesn't keep `quality`, where round 5 keeps a word in the same shape. The deleted tail is longer here
+  (10 words against 3), and the new paragraph after it shares the tail's words. Which of these matters is for a round.
+
 ## 4. Phases
 
 0. **Word's compare probed through the bridge** (D3, D4). This goes with phases 3 to 5 and doesn't hold up 1 and 2.
@@ -1319,6 +1339,38 @@ Mac decides differently.
    - Prefer a pure insertion where the LCS ties (the case in §2.5). That may need a diffx change, or a
      docx4j-side pass merging a deletion and an insertion of the same text back into unchanged text.
    - Medium, and it moves every golden in docx4j-diffx-tests.
+   - **The design (Fable, reviewed and approved by Opus, 4 December 2026).** A prototype of it, run on Word's
+     redlines of 43 probe pairs (rounds 1, 2, 3, 5, 6, 7 and 8), took the paragraphs that differ from Word's (text,
+     marks, and where each `w:del` and `w:ins` starts and ends) from 238 to 42. What is left is phase 4's and phase
+     6's (mark states, moves), phase 3's (which of two swapped rows is kept), the pairing measure (two cases) and M5
+     (§3.8). Of the 29 token cases of rounds 1 and 2, 26 come out as Word's; the other three are the Chinese
+     sentence (pairing) and two where Word's unchanged text is in more runs.
+     - **Tokens** (`WordTokens`), in a `w:t` only: each whitespace character; each run of Han, of hiragana, of
+       katakana; each run of other letters and digits, an apostrophe between two of them included (`don't`, `3rd`);
+       every other character alone (`$`, `,`, `.`, `:`, `(`, `/`, `@`, `&`, `-`, quotes, dashes, `…`). Provisional,
+       for a round: other scripts without spaces (Thai), Arabic, Hebrew, Devanagari, the non-breaking space, a tab
+       character, the soft hyphen, U+2019 as an apostrophe, an unspaced en dash, underscore, full-width digits.
+     - **Runs:** diffx's diff can't match text across an element boundary only one side has, so a run split (no
+       formatting changed) was deleted and reinserted. Adjacent runs holding only text, with equal properties, are
+       merged in the documents compared, after the bookkeeping is stripped. Runs holding anything else (fields,
+       tabs, breaks, drawings, note references) are left as they are. The same text under different formatting on
+       the two sides is left to diffx, to be measured on the benchmark.
+     - **Alignment** (`EditScript`): diffx aligns atoms, a word with the delimiters after it, by their words alone.
+       Each stretch between two matched words is then written by one method: the two sides' common start kept, the
+       older's rest deleted, the newer's rest inserted, the common end kept. So a run of changed words is one
+       deletion and one insertion, deletion first (Windows, D9). The insertion beside existing words of §2.5 has no
+       tie under this model: `for `, `either `, `party ` are the inserted atoms, each with its following space.
+     - **The order** is one setting read in that method only, so phase 7 can write insertions first for Mac.
+     - **The pairing measure is unchanged,** except that a run of Han, hiragana or katakana counts per character
+       (provisional, Opus's ruling): Word pairs round 2's Chinese sentence with its one-character edit, which the
+       measure, counting the run as one key, can't. The measure still reads a text node whole, so finer diff tokens
+       don't change a row's, a cell's or a paragraph's keys.
+     - **The fallback** (`LARGEST_DIFFED`, 5,000) counts atoms, what the matrix sees, so the largest matrix stays as
+       it is. A range of the same text falls back later than before.
+     - **For a Word round:** M5 alone and with tails of 1 to 12 words; ties (a repeated word, a list item added);
+       a comma between two insertions or two deletions; the provisional delimiters and scripts; a case-only change; a
+       space doubled; a changed word half bold; a field in a changed stretch; Han and kana at several shares,
+       unrelated sentences included. Three phase 5 redlines can be opened in Word in the same round.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
