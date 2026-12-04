@@ -2040,6 +2040,28 @@ docx4j (5c) pairs every first-sentence and extension case, and writes every labe
              or else written as one deletion and one insertion inside the paired paragraph.
            - That covers both of the benchmark session's cases: a label alone, extended (kept, the rest inserted); a
              label with two words, extended (kept, the two words deleted and inserted with the rest).
+       - **Built (5 December 2026, d5b3cdc32),** by Fable; Opus reviewed it.
+         - **"Before" is decided in two places:**
+           - when the candidate pairs are weighed, each knows the item directly before it;
+           - once the pairing is made, `byWhatIsBefore` drops a pair made only by a first part or a label unless the
+             items before are paired and equal.
+         - `Docx4jDriver.label()`. Where the rests are no pair of their own, only the label is kept.
+         - The timings found the before-comparison weighed for every candidate pair (3.0 s, against 5c's 2.2 s). It is
+           now made only where a pair can depend on it, and the timings are level with 5c's, though under another
+           session's load.
+         - Unmeasured readings, named in the javadoc:
+           - a tab after the label's full stop;
+           - a section number;
+           - an unchanged table before;
+           - a paragraph before changed in formatting only;
+           - label-only writing for a pair also made by the measure;
+           - `9.9.` alone taken as a first sentence.
+         - **Word's probe pairs (57, round 13 added):** only w13's pairs moved, 96 lines differing to 88. Every
+           first-part, body-start and label case is Word's. The two named last-part cases remain (§3.12), and the
+           rest are run splits. Accept and reject are exact on all 57, checked by paragraph.
+         - The benchmark's six shapes and the validity variants are as at 5c. No golden moves. docx4j-diffx-tests
+           gives 166 pass and 1 skipped.
+       - **Still to run:** 5d's validity set and the benchmark.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
