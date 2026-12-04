@@ -1483,9 +1483,10 @@ references. Until then the pairing measure stays as fitted (§3.4).
        - The properties check finds the same loss at bbcc0f209: it predates phase 5. c79b42982 avoided it only
          because its script failed another check. The check also found older defects in every build:
          - a deleted paragraph border's `w:space` written as `xml:space`, and so lost on reject (5 paragraphs in 4 pairs);
-         - `w:spacing` of 0, 0 and auto appearing on 5 paragraphs, in 2 pairs, that have none. That doesn't
-           reproduce in ten synthetic shapes; every case is beside a joined paragraph, so it may be the checker's
-           join rule; open;
+         - `w:spacing` of 0, 0 and auto appearing on 5 paragraphs, in 2 pairs, that have none. It turned out to be the
+           check's own error. Those inputs give a paragraph two `w:pPr` elements (invalid markup Word tolerates):
+           the first holds the numbering, the second the spacing. docx4j reads both, as one, and the check read only
+           the first;
          - `w:cnfStyle` emptied in Strict inputs, which docx4j-core's Strict load does, not compare.
      - **Fixed (5 December 2026),** by Fable; Opus reviewed and reran the tests:
        - The guard refuses anything matched (an element, properties included, or text) inside an inserted or deleted
@@ -1496,7 +1497,13 @@ references. Until then the pairing measure stays as fitted (§3.4).
          `w:delText`, `w:instrText`, `w:delInstrText`, `m:t`). Elsewhere (borders, `w:cols`) it is the element's
          own `w:space`.
        - docx4j-diffx-tests gives 151 pass and 1 skipped. No golden moved; the probe pairs give 40, exact.
-     - **Still to run:** the validity set again; Word round w11 (staged: §3.8's M5, ties, the provisional delimiters
+     - **The validity set on 6c0c6b7a6** (5 December 2026) passes every check: text, paragraphs, the round trip,
+       tables and nesting all 100 of 100, and the properties check clean apart from docx4j-core's Strict
+       `w:cnfStyle`. Five redlines changed from 47e5a5cc3, all in their words only. Four restore a deleted border's
+       `w:space`. The fifth is the text-box pair: it is written as the older's content deleted and the newer's
+       inserted, as at c79b42982, and reject restores its properties. The guard fires in 2 pairs (3 lines), and no
+       pair is newly refused. The synthetic sets and the seven variants are exact.
+     - **Still to run:** Word round w11 (staged: §3.8's M5, ties, the provisional delimiters
        and scripts, Han and kana at several shares, formatting, a paragraph cut to its first part, and five phase 5
        redlines opened); the benchmark, against both the Mac and the Windows references (§3.9).
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
