@@ -1726,7 +1726,20 @@ code), the same on every pair as c79b42982's. Each case lies between anchors tha
        - Word's probe pairs (50 now, round 11 added): paragraphs differing from Word's fell from 87 to 76, and accept
          and reject text is exact on all 50.
        - The validity variants are unchanged, and the timings are as before.
-     - **Still to run:** the validity set, the benchmark (dev, and the six shapes), round w12.
+     - **The validity set on 235443962** (5 December 2026) passes every check. Text, paragraphs, the round trip and
+       tables are 100 of 100 each, and nothing is nested. A source build gives byte-identical redlines.
+       - These are the same pair by pair as at 6c0c6b7a6: schema, package, content, shape, structure, the properties
+         check (the core's Strict `w:cnfStyle` only) and the mark count. The guard and written-whole lines are as
+         before too.
+       - Four redlines changed, all within paragraphs, and their paragraphs' marks and counts are unchanged:
+         - two write a deleted break with its deletion, before the insertion (R11, R13);
+         - one keeps 370 words matched with their earlier occurrence, so a 74-word insertion moves from the
+           paragraph's start to join a later one (R10);
+         - one keeps a token whole where it was split, which is one insertion fewer (R10).
+       - The synthetic sets (90 pairs) and the seven variants are byte-identical to 6c0c6b7a6's.
+       - The set holds no soft hyphen, and R13 to R15 changed nothing in it.
+     - **The benchmark's six shapes** are confirmed on its own build of 235443962, as above.
+     - **Still to run:** the benchmark's dev split, then test; round w12.
 
      **Round w12 measures the rest first.** Until it is read, these stay as built:
      - **M5's general rule:**
