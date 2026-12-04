@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built, its gates to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built, its validity set passed (100 accepted, 99 rejected exact), its benchmark to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -716,8 +716,9 @@ The rest of the fit:
          first left alone: 4a writes the older's blocks first, so that final mark was now an inserted one. Word's
          redlines of the set never mark it. That case is now closed (above; committed with this record); run on the set's inputs, a scratch check of paragraph text and table depth gives 100 accepted
          and 98 rejected exact. The validity set itself is to be rerun.
-       - The two left: a paragraph inserted holding only an equation (m:oMathPara) survives rejecting, emptied. It was
-         there before, hidden behind the tail failure; not phase 4's.
+       - The two left share a newer document, which the check read as an equation inserted alone surviving
+         rejecting. That reading was wrong: neither pair holds an equation. The body ends in block-level
+         mc:AlternateContent (the revision's validity set, below).
        - The guard's "not strictly nested" warnings fell from 28 (in 27 pairs) to 14 (in 8).
        - Word's own redlines of these pairs are the answer key of a scoring set, so they weren't read for the fix
          (Jason: "(a) Bridge round"): Word's form for a table among the tail at a body's end is for a round of
@@ -730,7 +731,7 @@ The rest of the fit:
          keeps its own forms there.
        - Word opened all 22 of docx4j's redlines silently.
        - Word differs from 4a in its pairing measure and in three forms. Those make up the revision below.
-   - **4a, revised after the rounds (built, its gates to run).** Fable builds it; Opus reviews the design and the diff (D5).
+   - **4a, revised after the rounds (built; its validity set passed, its benchmark to run).** Fable builds it; Opus reviews the design and the diff (D5).
      - **R1. The pairing measure is Word's** (§3.4), in place of Dice over letter and digit runs:
        - a paragraph's tokens are its runs of letters and digits, and each other character that isn't a space (so
          punctuation and symbols are tokens of their own);
@@ -798,9 +799,31 @@ The rest of the fit:
          edited word, and t1 to t6 and t9. So R2 and R3 give Word's runs.
        - Inside paired paragraphs, what remains is grouping and order (phase 5). So are a deleted cell's properties
          and the control forms, which stay docx4j's by design.
-     - **Gates to run** (on the revision):
-       - the validity set (the rerun of 9be0a173f is in hand with the scoring session);
-       - the benchmark.
+     - **The validity set** (100 pairs; 707439405 against ca2092981, 4 December 2026; it replaced the rerun of
+       9be0a173f, which wasn't run):
+       - all compare; text exact both ways; no revision inside an opposite one, nor a deletion inside an open
+         w:customXmlInsRange; no new schema errors (the same 188, in the same 24 pairs); tables round-trip 100 of 100
+         both ways, every cell ending in a paragraph; no dfx:, ins: or del: markup reaches any redline.
+       - The paragraph sequence is exact in 100 of 100 accepted (was 96) and 99 rejected (was 74). All four
+         structure checks pass in 99 (was 70). Thirty pairs changed status, 29 of them fixed; 75 redlines changed.
+       - The one failure is a newer document whose body ends in two block-level mc:AlternateContent blocks, each
+         branch holding one paragraph. They follow a stretch too large to diff (5,628 tokens older, 244 newer) and
+         are inserted whole. So the body's final mark, read through the first Choice, is an inserted one, and
+         rejecting leaves one empty paragraph too many. ca2092981 failed this pair accepted instead.
+       - The other pair with that newer document passes, but only because its older body also ends in an empty
+         paragraph. There the stretch is diffed as one sequence, and the last block's branches disagree: the w14
+         Choice's mark is inserted, the Fallback's kept.
+       - Open, not 4a's form: a container's last mark inside block-level mc:AlternateContent, and one
+         mc:AlternateContent's branches marked differently.
+       - New markup: a block control inserted whole (w:customXmlInsRange) in 2 pairs, balanced, adding no schema
+         error. A paragraph whose mark alone is inserted or deleted appears in 42 pairs, one paragraph each (38
+         inserted, 4 deleted; was 5 pairs).
+       - The guard's "not strictly nested" warnings: 9 (in 4 pairs), was 14 (in 8). Two are a deleted equation
+         inside an inserted element.
+       - Stretches written whole: 29 for an unpaired table or control and 1 too large, in 28 pairs (was 30 and 1,
+         in 29).
+       - Word's redlines of the set weren't read.
+     - **Gate to run:** the benchmark (dev, then test) through the scoring session.
 5. **Finer words.**
    - Punctuation and numbers as tokens: `PUNCTUATION` granularity, or docx4j's own tokenizer feeding diffx, D4.
    - No delete-and-reinsert of a space at a run boundary.
