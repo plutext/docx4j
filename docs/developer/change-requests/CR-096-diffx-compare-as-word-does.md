@@ -1918,6 +1918,28 @@ were silent. docx4j's redlines are 452434873's (5b). Paragraphs differing from W
        inserted. Not a middle sentence; not a cut in mid-sentence; not in a cell. `CUT_WORDS` goes. A sentence ends
        at `.`, `!`, `?`, `。`, `！` or `？` before white space or the paragraph's end. One-word sentences are
        unmeasured.
+     - **Built (5 December 2026, 57e30eaac),** by Fable; Opus reviewed it.
+       - R16 as corrected: `RunBoundaries.absorb`, per paragraph, the switch `keptStretches` = `CHANGED_MIDDLE`.
+       - R17: `Bag` counts a Han or kana run as one token. The two-paragraphs-all-East-Asian threshold is
+         `HAN_KANA_DENOMINATOR` = 37 (2/37).
+       - R18 and R19 are in `WordTokens`. One Thai breaker is made per run, as breakers aren't thread-safe. Without a
+         Thai breaker in the runtime, a run stays one token.
+       - R15: `Bag.sentences`, with `SENTENCE_WORDS` = 2. A sentence pair weighs at least `SENTENCE_PAIR` = 0.15
+         among a range's candidates, so it wins over a pair at 13.3% to 15% (the benchmark's dev case) and loses to
+         a stronger one.
+       - **Word's probe pairs (55, round 12 added):** paragraphs differing from Word's fell from 117 to 58.
+         - Every M5 case of rounds 2, w11 and w12 is Word's, and so is every katakana and cut case.
+         - Left:
+           - the 19-character Han run Word pairs at 1/20;
+           - Thai's two compounds;
+           - one round 5 paragraph at exactly 2/15, R16's named miss and the one regression;
+           - the rest are run splits only.
+         - Accept and reject text is exact on all 55.
+       - **The benchmark's six shapes** are as at 5b, with no guard. No golden moves.
+       - **Tests:** docx4j-diffx-tests gives 164 pass and 1 skipped. The tail-fix test's case with a word changed
+         near the tail now writes the three kept words before it with the change, as R16 has it. The validity
+         variants are unchanged, and the timings are as before (2.2 s and 1.7 s).
+     - **Still to run:** 5c's validity set and the benchmark.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
