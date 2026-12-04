@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built and its validity set passed, and two split cases found there are fixed; the benchmark (run on bbcc0f209) to record. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. Open: the benchmark's references pair differently from the VM's Word near and below 2/15 (§3.5, §4). Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -1204,7 +1204,40 @@ replaced:
            wrong first part takes Word's form.
          - ParagraphPairingTest has 46 cases (was 43). docx4j-diffx-tests: 127 pass, 1 skipped as before; no golden
            moved. Word's 28 probe pairs give exactly the redlines they gave at bbcc0f209, and the timings are 4c's.
-       - **Gate to run:** the benchmark (run on bbcc0f209 before these two fixes).
+       - **The benchmark** (bbcc0f209, before the two split fixes, against 707439405; 4 December 2026):
+         - Test 94.01 (was 92.55), dev 93.97 (was 92.80). All 685 and all 48 compare, none fails, text integrity holds.
+         - On test, insertion F1 went from 0.943 to 0.958, deletion F1 from 0.839 to 0.866, and fidelity from 0.995
+           to 0.996 (its tables measure from 0.994 to 1.000).
+         - The structural round-trip fails none. The guard writes no range whole; the driver writes one stretch whole
+           (an unpaired table), where 4a wrote 9.
+         - 340 pairs moved, 304 up. By half a point or more, 241 went up and 12 down; on dev, 20 up and 3 down.
+         - The run took 16 minutes at two JVMs (14 before), with other work running on the machine. The median pair
+           took 2.8 s (2.4 s before).
+         - **A** (an empty paragraph as an anchor) fell from 594 to 101 on test.
+         - **B** (an empty paragraph deleted beside one inserted whole) didn't fall: 6,607 times in 594 pairs, against
+           Word's 1,039 in 360. So it isn't A's by-product. Purpose-built pairs show Word's VM writing it as docx4j
+           does (§3.5).
+         - **Splits and merges.** 4b writes 27 splits and 16 merges, 12 and 7 of them where Word's reference has one.
+           Most of Word's (610 and 460) are marks moving inside rewritten text, which 4b doesn't attempt. Of the
+           clean ones, with both parts 17/20 or more, docx4j writes 4 splits (3 at Word's places, against Word's 7)
+           and 3 merges (all at Word's places, against Word's 12). No pair with a docx4j split or merge fell.
+         - **The falls.** The largest are pairings Word doesn't make, which R5 opened up. In one pair three short
+           paragraphs, each across an empty one from its longer version, measure 13.6% to 15.4%; Word writes them
+           whole. In another, a list rewritten item by item pairs with the words alternating over short common
+           words.
+         - **How the benchmark's Word pairs against this measure.** For each paragraph docx4j pairs, does Word's
+           reference keep text at that place?
+
+           | Measure | Paragraphs paired | Word pairs them |
+           |---|---|---|
+           | 13.3% to 15% | 217 | 35% |
+           | 15% to 20% | 535 | 79% |
+           | 20% to 30% | 1,105 | 96% |
+           | 30% and over | 21,377 | 100% |
+
+           With the body prefixes Word pairs below 2/15 (§3.5), no single threshold on this measure fits the
+           benchmark's references either way. Word on the VM fitted 2/15 sharply (§3.4). The benchmark's references
+           and the VM's Word may not decide alike (§3.5, round w9).
 5. **Finer words.**
    - Punctuation and numbers as tokens: `PUNCTUATION` granularity, or docx4j's own tokenizer feeding diffx, D4.
    - No delete-and-reinsert of a space at a run boundary.
