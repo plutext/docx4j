@@ -799,8 +799,11 @@ session, to find why Word pairs an extension at 0.9%.
   deletes and reinserts those two words with the rest.
 
 So a leading typed number acts as a label of its own. When the labels match, the paragraph is paired and the rest
-compared alone. Whether the paragraph before must be a list item in sequence is for a further round, which the
-benchmark session has asked Jason for.
+compared alone. A third round (5 December 2026, at Jason's word in the benchmark session) settled its two conditions:
+- **The label** is a number or a letter followed by a full stop (`2.`, `b.`). Its value and its sequence don't
+  matter, and it may repeat the one before. A bracketed label (`(b) `) doesn't count, nor does a word.
+- **The paragraph before must have text,** any text; it needn't be a list item. An empty paragraph before it, or
+  none, and the extended paragraph is written whole: an empty paragraph doesn't anchor (§3.5, A).
 
 ### 3.11 Round w12: the rest of phase 5's provisional rules (5 December 2026)
 
@@ -1962,7 +1965,25 @@ were silent. docx4j's redlines are 452434873's (5b). Paragraphs differing from W
        - **R15:** the benchmark's one body cut on dev is now paired as Word pairs it, at 8.3%: the title kept and the
          rest deleted. It is the only pairing below 13.3% on dev. The other bands are unchanged.
        - Dev has no Han, kana or Thai; test has Han in two pairs.
-     - **Still to run:** the benchmark's test split (Jason's word, in its session).
+     - **The benchmark, test** (b06e8b914, 5 December 2026; Jason's word in the benchmark session):
+       - **96.97** on 685 of 685 (5b: 96.81). No failure, and no guard line. Structural failures 0; splits and merges
+         as at 5b. The median pair took 2.4 s.
+       - Deletion F1 went from 0.929 to 0.933, insertion F1 from 0.978 to 0.980. By position, mean text F1 rose from
+         94.31 to 94.54.
+       - 127 pairs moved by half a point or more, 109 up and 18 down, all 18 real by position.
+       - **R16, by position:** about 3 in 4 of the marks it adds are Word's (4 in 5 on dev).
+         - Deletions matching Word's rose by 4,945 tokens, extra ones by 1,623; insertions likewise.
+         - 10 of the falls are lone kept words Word keeps.
+         - The largest is a 6-word kept stretch at the start of a long insertion. It is deleted and written again,
+           in a pair where Word deletes nothing. The M5 rounds had no middle without a deletion and an insertion both;
+           R16 is unmeasured there.
+       - **R15, the sentence rule:** 56 new pairings below 13.3%, of which Word makes 36 and writes 20 whole. 6 of the
+         falls are those. What separates the two is still to find.
+       - **Han:** test's two Han pairs are kept, inserted and marked as Word does them, and R17 decides nothing there.
+     - **Open after 5c:**
+       - R16 in a middle with no deletion, or no insertion;
+       - what separates R15's sentence pairings that Word makes from those it doesn't;
+       - the typed label (§3.10a).
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
