@@ -1470,6 +1470,32 @@ references. Until then the pairing measure stays as fitted (§3.4).
            here, and is a separate issue.
        - **Tests:** `LastMarkInAlternateContentTest` (6), read branch by branch. docx4j-diffx-tests gives 149 pass
          and 1 skipped. Word's probe pairs give 40, exact; no golden moved; timings as before.
+     - **The validity set again** (47e5a5cc3 against c79b42982, 5 December 2026), with two new checks: each
+       paragraph's properties after accept and reject against the newer's and the older's, and paragraph marks counted
+       in text boxes and mc:AlternateContent branches too.
+       - Both block-level mc:AlternateContent pairs are now exact: reject and the round trip are 100 of 100 (were 98).
+         The seven variants are exact, one of them for the first time.
+       - One pair changed that nobody predicted. A paragraph whose newer version adds a run holding a drawing in
+         mc:AlternateContent, its VML Fallback a text box, now loses the older's numbering, indent, spacing and
+         justification on reject: its `w:pPrChange` is empty. The aligner matched the older's `w:pPr` into the
+         text box's paragraph, inside the inserted run. The guard didn't see it, since it checked only for deleted
+         content inside an inserted element and the reverse.
+       - The properties check finds the same loss at bbcc0f209: it predates phase 5. c79b42982 avoided it only
+         because its script failed another check. The check also found older defects in every build:
+         - a deleted paragraph border's `w:space` written as `xml:space`, and so lost on reject (5 paragraphs in 4 pairs);
+         - `w:spacing` of 0, 0 and auto appearing on 5 paragraphs, in 2 pairs, that have none. That doesn't
+           reproduce in ten synthetic shapes; every case is beside a joined paragraph, so it may be the checker's
+           join rule; open;
+         - `w:cnfStyle` emptied in Strict inputs, which docx4j-core's Strict load does, not compare.
+     - **Fixed (5 December 2026),** by Fable; Opus reviewed and reran the tests:
+       - The guard refuses anything matched (an element, properties included, or text) inside an inserted or deleted
+         element. Content inside either is all inserted or all deleted. The forms the driver writes itself (marks,
+         splits, merges, container ends, rows, cells) never pass through it. On an invented-text reproduction, the
+         `w:pPrChange` now records the older's properties, and the text box is untouched.
+       - `diffx2wml.xslt` writes a deleted attribute named `space` as `xml:space` only on text elements (`w:t`,
+         `w:delText`, `w:instrText`, `w:delInstrText`, `m:t`). Elsewhere (borders, `w:cols`) it is the element's
+         own `w:space`.
+       - docx4j-diffx-tests gives 151 pass and 1 skipped. No golden moved; the probe pairs give 40, exact.
      - **Still to run:** the validity set again; Word round w11 (staged: §3.8's M5, ties, the provisional delimiters
        and scripts, Han and kana at several shares, formatting, a paragraph cut to its first part, and five phase 5
        redlines opened); the benchmark, against both the Mac and the Windows references (§3.9).
