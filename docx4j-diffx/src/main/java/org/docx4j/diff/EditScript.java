@@ -131,13 +131,22 @@ final class EditScript {
 		final List<Integer> from = new ArrayList<Integer>();
 		final List<String> word = new ArrayList<String>();
 
-		View(List<XMLToken> tokens, Map<XMLToken, String> words) {
+		/**
+		 * @param runs this side's runs of text, each {its start tag's index, its end tag's}, and partner, for each, the
+		 * index of the other side's run it is aligned with or -1; or both null
+		 * @param inRun filled in: each text atom inside a run of text, with its run
+		 */
+		View(List<XMLToken> tokens, Map<XMLToken, String> words, List<int[]> runs, int[] partner, boolean newer, Map<XMLToken, Run> inRun) {
 			this.tokens = tokens;
 			boolean inText = false;
+			int next = 0; // the next run of text
+			Run run = null; // the run of text which is open
+			java.util.Deque<InStart> open = new java.util.ArrayDeque<InStart>(); // its open elements, itself included
 			for (int i = 0; i < tokens.size(); ) {
 				XMLToken token = tokens.get(i);
 				XMLTokenType type = token.getType();
 				from.add(i);
+				if (run == null && runs != null && next < runs.size() && i == runs.get(next)[0]) run = new Run(newer, next, partner[next]);
 				if (inText && type == XMLTokenType.TEXT) {
 					int j = i + 1;
 					while (j < tokens.size() && tokens.get(j).getType() == XMLTokenType.TEXT && !WordTokens.isWord(tokens.get(j))) j++;
@@ -147,16 +156,33 @@ final class EditScript {
 					XMLToken atom = new CharactersToken(all.toString());
 					String w = WordTokens.isWord(token) ? token.getValue() : "";
 					if (w.length() > 0) words.put(atom, w);
+					if (run != null) inRun.put(atom, run);
 					atoms.add(atom);
 					word.add(w);
 					i = j;
-				} else {
-					if (type == XMLTokenType.START_ELEMENT) inText = WordTokens.startsText(token);
-					else if (type == XMLTokenType.END_ELEMENT) inText = false;
-					atoms.add(token);
-					word.add(null);
-					i++;
+					continue;
 				}
+				if (type == XMLTokenType.START_ELEMENT) inText = WordTokens.startsText(token);
+				else if (type == XMLTokenType.END_ELEMENT) inText = false;
+				XMLToken atom = token;
+				if (run != null) {
+					// the run's own tokens stand in the view as tokens which know their run
+					if (type == XMLTokenType.START_ELEMENT) {
+						open.push(new InStart(token, run));
+						atom = open.peek();
+					} else if (type == XMLTokenType.END_ELEMENT && !open.isEmpty()) {
+						atom = new InEnd(token, run, open.pop());
+					} else if (token instanceof org.pageseeder.diffx.token.AttributeToken) {
+						atom = new InAttribute((org.pageseeder.diffx.token.AttributeToken) token, run);
+					}
+					if (i == runs.get(next)[1]) {
+						run = null;
+						next++;
+					}
+				}
+				atoms.add(atom);
+				word.add(null);
+				i++;
 			}
 			from.add(tokens.size());
 		}
@@ -164,6 +190,170 @@ final class EditScript {
 		List<XMLToken> fine(int atom) {
 			return tokens.subList(from.get(atom), from.get(atom + 1));
 		}
+	}
+
+	/**
+	 * A run of text, as the alignment knows it: which side's, which run, and which run of the other side its text
+	 * is aligned with ({@link RunBoundaries#runs}); -1 if none.
+	 */
+	private static final class Run {
+		final boolean newer;
+		final int index, partner;
+
+		Run(boolean newer, int index, int partner) {
+			this.newer = newer;
+			this.index = index;
+			this.partner = partner;
+		}
+
+		/** Whether the two runs' tokens may be matched: partners, or two runs with no partner; one run is itself alone */
+		boolean matches(Run other) {
+			if (newer == other.newer) return index == other.index;
+			return partner < 0 ? other.partner < 0 : (partner == other.index && other.partner == index);
+		}
+	}
+
+	/**
+	 * A start tag inside a run of text (the run's own, its properties', its w:t's), standing in a view for the
+	 * sequence's own token.  Every w:r start tag equals every other, and so do the tags inside two runs; the
+	 * algorithm's table counted a path which took a run's tags from one run and its text from another, which its
+	 * walk can't then write.  These tokens know their run.
+	 */
+	private static final class InStart implements org.pageseeder.diffx.token.StartElementToken {
+		final XMLToken token;
+		final Run run;
+
+		InStart(XMLToken token, Run run) {
+			this.token = token;
+			this.run = run;
+		}
+
+		@Override
+		public String getName() {
+			return token.getName();
+		}
+
+		@Override
+		public String getNamespaceURI() {
+			return token.getNamespaceURI();
+		}
+
+		@Override
+		public int hashCode() {
+			return token.hashCode();
+		}
+
+		@Override
+		public boolean equals(Object o) {
+			return o instanceof XMLToken && equals((XMLToken) o);
+		}
+	}
+
+	/** An end tag inside a run of text */
+	private static final class InEnd implements org.pageseeder.diffx.token.EndElementToken {
+		final XMLToken token;
+		final Run run;
+		final InStart start;
+
+		InEnd(XMLToken token, Run run, InStart start) {
+			this.token = token;
+			this.run = run;
+			this.start = start;
+		}
+
+		@Override
+		public String getName() {
+			return token.getName();
+		}
+
+		@Override
+		public String getNamespaceURI() {
+			return token.getNamespaceURI();
+		}
+
+		@Override
+		public org.pageseeder.diffx.token.StartElementToken getStartElement() {
+			return start;
+		}
+
+		@Override
+		public boolean match(org.pageseeder.diffx.token.StartElementToken other) {
+			return other == start || start.equals(other);
+		}
+
+		@Override
+		public int hashCode() {
+			return token.hashCode();
+		}
+
+		@Override
+		public boolean equals(Object o) {
+			return o instanceof XMLToken && equals((XMLToken) o);
+		}
+	}
+
+	/** An attribute inside a run of text */
+	private static final class InAttribute implements org.pageseeder.diffx.token.AttributeToken {
+		final org.pageseeder.diffx.token.AttributeToken token;
+		final Run run;
+
+		InAttribute(org.pageseeder.diffx.token.AttributeToken token, Run run) {
+			this.token = token;
+			this.run = run;
+		}
+
+		@Override
+		public String getName() {
+			return token.getName();
+		}
+
+		@Override
+		public String getValue() {
+			return token.getValue();
+		}
+
+		@Override
+		public String getNamespaceURI() {
+			return token.getNamespaceURI();
+		}
+
+		@Override
+		public int hashCode() {
+			return token.hashCode();
+		}
+
+		@Override
+		public boolean equals(Object o) {
+			return o instanceof XMLToken && equals((XMLToken) o);
+		}
+	}
+
+	/** The sequence's own token a view's token stands for */
+	private static XMLToken own(XMLToken token) {
+		return token instanceof InStart ? ((InStart) token).token : token instanceof InEnd ? ((InEnd) token).token
+				: token instanceof InAttribute ? ((InAttribute) token).token : token;
+	}
+
+	/**
+	 * An equality with runs of text told apart: a token inside a run of text equals only a token of the run's partner
+	 * (or, the run having no partner, one of another run which has none, or one outside any run of text), and then
+	 * as the given equality has it; any two outside runs of text as given.
+	 */
+	private static Equality<XMLToken> withRuns(final Equality<XMLToken> eq, final Map<XMLToken, Run> inRun) {
+		return new Equality<XMLToken>() {
+			private Run run(XMLToken token) {
+				return token instanceof InStart ? ((InStart) token).run : token instanceof InEnd ? ((InEnd) token).run
+						: token instanceof InAttribute ? ((InAttribute) token).run : inRun.get(token);
+			}
+
+			@Override
+			public boolean equals(XMLToken x, XMLToken y) {
+				Run rx = run(x), ry = run(y);
+				if (rx != null && ry != null ? !rx.matches(ry) : (rx != null ? rx : ry) != null && (rx != null ? rx : ry).partner >= 0) return false;
+				XMLToken ox = own(x), oy = own(y);
+				return ox == x && oy == y ? eq.equals(x, y) : ox.equals(oy);
+			}
+		};
 	}
 
 	/**
@@ -194,14 +384,18 @@ final class EditScript {
 	 * The edit script turning the older sequence into the newer, added to the two lists: an operator and its token,
 	 * the tokens being the sequences' own.  Not yet checked ({@link Docx4jDriver#problemWith}).
 	 *
+	 * @param runs the two sequences' runs of text and their partners ({@link RunBoundaries#runs}), or null
 	 * @param byWord false to align every atom by all its text, a word and its delimiters together: the script to
 	 * fall back on where the one aligned by words can't be written
 	 */
-	static void of(Sequence newer, Sequence older, boolean byWord, List<Operator> operators, List<XMLToken> tokens) {
+	static void of(Sequence newer, Sequence older, boolean byWord, RunBoundaries.Runs runs, List<Operator> operators, List<XMLToken> tokens) {
 		final Map<XMLToken, String> words = new IdentityHashMap<XMLToken, String>();
-		View a = new View(newer.tokens(), words), b = new View(older.tokens(), words);
+		final Map<XMLToken, Run> inRun = new IdentityHashMap<XMLToken, Run>();
+		View a = new View(newer.tokens(), words, runs == null ? null : runs.newer, runs == null ? null : runs.newerPartner, true, inRun);
+		View b = new View(older.tokens(), words, runs == null ? null : runs.older, runs == null ? null : runs.olderPartner, false, inRun);
 		final List<Operator> aligned = new ArrayList<Operator>();
-		MatrixXMLAlgorithm algorithm = new MatrixXMLAlgorithm(byWord ? byWord(words) : BY_TEXT);
+		Equality<XMLToken> eq = byWord ? byWord(words) : BY_TEXT;
+		MatrixXMLAlgorithm algorithm = new MatrixXMLAlgorithm(runs == null ? eq : withRuns(eq, inRun));
 		// The slicer takes the two sequences' common start and end out of the table.  It compares tokens by their
 		// own equals, so it takes only atoms equal in all their text, which ours matches too; where two atoms are
 		// equal by their words alone it stops, and the table decides.  It is on (it was off in this class's first
@@ -324,7 +518,7 @@ final class EditScript {
 					open.pop();
 					text.pop();
 				}
-				out.handle(operator, token);
+				out.handle(operator, own(token));
 			} else if (text.isEmpty() || !text.peek()) {
 				// text of an element inserted or deleted, or not a w:t's: as the algorithm gives it
 				List<XMLToken> fine = operator == Operator.DEL || (operator == Operator.MATCH && !open.isEmpty() && open.peek() == Operator.DEL)

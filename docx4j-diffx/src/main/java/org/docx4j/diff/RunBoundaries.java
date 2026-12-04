@@ -161,6 +161,84 @@ final class RunBoundaries {
 		return new Sequence[] { cutsA.isEmpty() ? newer : split(newer, a, cutsA), cutsB.isEmpty() ? older : split(older, b, cutsB) };
 	}
 
+	/**
+	 * Which run of text is which: for two sequences (as {@link #aligned} leaves them), each side's runs of text and,
+	 * for each, the run of the other side its text is aligned with.
+	 */
+	static final class Runs {
+		/** each run of the newer's, and of the older's: {its w:r start tag's index, its end tag's} */
+		final List<int[]> newer = new ArrayList<int[]>(), older = new ArrayList<int[]>();
+		/** for each run, the index (in the other list) of the run it is aligned with, or -1 */
+		int[] newerPartner, olderPartner;
+	}
+
+	/**
+	 * The two sequences' runs of text and their partners; or null where there is nothing to tell apart (a side has no
+	 * run of text, or each has one), or the alignment is too large to make.  A run's partner is the run of the other
+	 * side which holds most of the words its own are matched with, where that run's is this one in turn; a run with
+	 * no word matched has none.
+	 * <p>
+	 * The diff itself can't tell runs apart: every w:r start tag equals every other, and where the older has runs the
+	 * newer doesn't (R1, R2, R3, R4 against R1, R4) its walk took the first it could, matching the newer's second run
+	 * with the older's R3 and replacing its text, and then deleting R4, the same text.  With partners, a run of text
+	 * is matched with its partner or not at all ({@link EditScript}).
+	 */
+	static Runs runs(Sequence newer, Sequence older) {
+		if (atMostOneRun(newer) && atMostOneRun(older)) return null; // (found without reading the text: most pairs)
+		Side a = new Side(newer.tokens()), b = new Side(older.tokens());
+		if (a.runs.isEmpty() || b.runs.isEmpty() || (a.runs.size() == 1 && b.runs.size() == 1)) return null;
+		int[] matchA = new int[a.value.size()], matchB = new int[b.value.size()];
+		java.util.Arrays.fill(matchA, -1);
+		java.util.Arrays.fill(matchB, -1);
+		if (!match(a, b, matchA, matchB)) return null;
+		Runs runs = new Runs();
+		for (int[] r : a.runs) runs.newer.add(new int[] { r[0], r[2] + 1 });
+		for (int[] r : b.runs) runs.older.add(new int[] { r[0], r[2] + 1 });
+		int[] bestA = best(a, b, matchA), bestB = best(b, a, matchB);
+		runs.newerPartner = new int[bestA.length];
+		runs.olderPartner = new int[bestB.length];
+		java.util.Arrays.fill(runs.olderPartner, -1);
+		for (int i = 0; i < bestA.length; i++) {
+			runs.newerPartner[i] = bestA[i] >= 0 && bestB[bestA[i]] == i ? bestA[i] : -1;
+			if (runs.newerPartner[i] >= 0) runs.olderPartner[runs.newerPartner[i]] = i;
+		}
+		return runs;
+	}
+
+	private static boolean atMostOneRun(Sequence sequence) {
+		int n = 0;
+		for (XMLToken token : sequence.tokens()) {
+			if (isW(token, XMLTokenType.START_ELEMENT, "r") && ++n > 1) return false;
+		}
+		return true;
+	}
+
+	/** For each of a side's runs, the other side's run holding most of the entries its own are matched with, or -1 */
+	private static int[] best(Side side, Side other, int[] match) {
+		int[] best = new int[side.runs.size()];
+		java.util.Arrays.fill(best, -1);
+		Map<Integer, Integer> counts = new TreeMap<Integer, Integer>();
+		for (int k = 0; k <= side.value.size(); k++) {
+			int r = k < side.value.size() ? side.run.get(k) : -1;
+			if (k > 0 && side.run.get(k - 1) >= 0 && side.run.get(k - 1) != r) { // the run before has ended
+				int most = 0;
+				for (Map.Entry<Integer, Integer> e : counts.entrySet()) {
+					if (e.getValue() > most) {
+						most = e.getValue();
+						best[side.run.get(k - 1)] = e.getKey();
+					}
+				}
+				counts.clear();
+			}
+			// (words alone: a space or a full stop both sides have may be either of two, and says nothing of the runs)
+			if (r >= 0 && match[k] >= 0 && other.run.get(match[k]) >= 0 && WordTokens.isWord(side.value.get(k))) {
+				Integer n = counts.get(other.run.get(match[k]));
+				counts.put(other.run.get(match[k]), n == null ? 1 : n + 1);
+			}
+		}
+		return best;
+	}
+
 	/** Matches the two sides' entries: their words (and barriers) in order, then the equal delimiters beside them */
 	private static boolean match(Side a, Side b, int[] matchA, int[] matchB) {
 		List<Integer> wa = new ArrayList<Integer>(), wb = new ArrayList<Integer>();

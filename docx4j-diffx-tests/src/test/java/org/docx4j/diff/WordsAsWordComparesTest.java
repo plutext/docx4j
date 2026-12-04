@@ -370,6 +370,31 @@ public class WordsAsWordComparesTest {
 		}
 	}
 
+	/**
+	 * Two runs deleted from the middle of a paragraph of four, the runs either side of them unchanged: those two are
+	 * deleted and nothing else is marked; the other way round, they are inserted.  The diff can't tell one run from
+	 * another by its tags, and where nothing else decided it took the newer's second run for the older's third (their
+	 * tags and properties as alike as the right run's), replaced its text, and then deleted the older's fourth run,
+	 * the same text again: the paragraph's unchanged tail was deleted and written again.  A run of text is now matched
+	 * only with the run its text is aligned with ({@link RunBoundaries#runs}).
+	 */
+	@Test
+	public void runsDeletedFromTheMiddleLeaveTheTail() throws Exception {
+		String color = "<w:color w:val=\"000000\"/>", font = "<w:rFonts w:cs=\"Times New Roman\"/>";
+		String head = "3.1 Marbun delko vantis the orrin pelda sumet ";
+		String name = "\"Torvan Lisk\"";
+		String middle = " means, in each case, the pelda of orrin kesh vantor miral dosk the fenn ubrik sollan and the taven quill of marbun the yeld";
+		String tail = ". The Torvan Lisk ordens the marbun of delko kesh in the Marbun.";
+		String four = p(r(color, head) + r(font + "<w:b/>" + color, name) + r(font + color, middle) + r(color, tail));
+		String two = p(r(color, head) + r(color, tail));
+		assertEquals(head + "[-" + name + "-][-" + middle + "-]" + tail, marked(roundTrips(body(anchor(1), two, anchor(2)), body(anchor(1), four, anchor(2)))).get(1));
+		assertEquals(head + "[+" + name + "+][+" + middle + "+]" + tail, marked(roundTrips(body(anchor(1), four, anchor(2)), body(anchor(1), two, anchor(2)))).get(1));
+		// and with a word changed in the tail: that word alone, beside the two runs
+		String edited = p(r(color, head) + r(color, tail.replace("ordens", "governs")));
+		assertEquals(head + "[-" + name + "-][-" + middle + "-]" + tail.replace("ordens", "[-ordens-][+governs+]"),
+				marked(roundTrips(body(anchor(1), edited, anchor(2)), body(anchor(1), four, anchor(2)))).get(1));
+	}
+
 	private static org.w3c.dom.Element merged(String paragraph) throws Exception {
 		org.w3c.dom.Element el = XmlUtils.marshaltoW3CDomDocument(body(paragraph)).getDocumentElement();
 		Differencer.withoutBookkeeping(el);

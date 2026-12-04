@@ -147,12 +147,13 @@ public class Docx4jDriver {
 		Sequence[] aligned = RunBoundaries.aligned(newer, older);
 		newer = aligned[0];
 		older = aligned[1];
-		EditScript.of(newer, older, true, operators, tokens);
+		RunBoundaries.Runs runs = RunBoundaries.runs(newer, older); // which run of text is which
+		EditScript.of(newer, older, true, runs, operators, tokens);
 		String problem = problemWith(operators, tokens);
 		if (problem == null) return null;
 		List<Operator> operators2 = new ArrayList<Operator>();
 		List<XMLToken> tokens2 = new ArrayList<XMLToken>();
-		EditScript.of(newer, older, false, operators2, tokens2);
+		EditScript.of(newer, older, false, runs, operators2, tokens2);
 		if (problemWith(operators2, tokens2) != null) {
 			// the last try: diffx's own script of the two sequences as they were given, every token by its own
 			// equality, as all scripts were until CR-096 phase 5 (words alternating, the insertion first)
