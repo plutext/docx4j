@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; its benchmark shows three paragraph-level shapes for a next round (A to C, Word round w7). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), its Word round and benchmark to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), its Word round and benchmark to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -438,6 +438,53 @@ The rest of the fit:
   and 2's structure pairs). Every revision was kept. The cell pair also gets Word's own `w:tcPrChange` and
   `w:trPrChange` bookkeeping, as in `w4`.
 - `w6`: Word opened 9be0a173f's 11 redlines silently, and every count was kept.
+
+### 3.5 Measured: the round on 4a's benchmark shapes (`dx17-cr096-w7`, 4 December 2026)
+
+Jason: "yes" to a round on the three paragraph-level shapes 4a's benchmark showed (§4, phase 4, A to C). Five
+pairs on the same base, each case between anchors (one pair for the body's end), word level, every compare option
+as in rounds 5 and 6. Word ran all five silently.
+
+**A. An empty paragraph between a paragraph and its edited version.** Word aligns paragraphs with text ahead of empty
+ones.
+- Older [P, empty], newer [empty, P′]: Word pairs P with P′ (one word marked). The newer's empty paragraph is
+  inserted before it and the older's deleted after it. docx4j matched the two empty paragraphs and wrote P deleted
+  and P′ inserted, whole.
+- The same holds with P unchanged (P kept, the empty paragraph moved as an insertion and a deletion), with two empty
+  paragraphs, with centred ones, with a second pair after (P empty Q against empty P′ Q′), and with a new paragraph
+  inserted before.
+- One form differs from a pair and whole paragraphs. Older [empty, P], newer [P′, empty]: Word deletes the older's
+  empty paragraph, writes P′ with its mark inserted and its words diffed, and the newer's empty paragraph keeps the
+  mark. A pair and whole paragraphs would keep P′'s mark and insert the empty paragraph. Accepting and rejecting
+  give the same either way. Whether Word does this for any paragraph inserted after a pair at a gap's end, or only
+  an empty one, is unmeasured; a paragraph deleted after an edited one is deleted mark and all (§3.2).
+
+**B. An empty paragraph filled.** Between anchors, Word deletes the empty paragraph and inserts the new one, as 4a
+does, in all 13 contexts:
+- one against one;
+- beside edited paragraphs, before, after and between;
+- three words of text;
+- another paragraph inserted before or after it;
+- two empty paragraphs, both or one filled;
+- a bold paragraph mark;
+- centred;
+- Heading 1;
+- between unchanged paragraphs.
+
+At the body's end, Word fills the last paragraph, its mark kept, as 4a does. So the gap the benchmark counted (an
+empty paragraph deleted beside one inserted, written by 4a six times as often as Word) isn't Word filling in these
+contexts. It is to be recounted after A's fix: A writes exactly that beside each paragraph written whole.
+
+**C. A short paragraph extended.** Word deletes the short paragraph and inserts the extended one, whole, as 4a does,
+in all 13 cases:
+- the older's text a prefix, a suffix or spread in order, at 4%, 8.7% and 12%;
+- in a body and in a cell;
+- as Heading 1;
+- followed by an empty paragraph that is filled;
+- five in a row, in a body and in a cell, with and without a kept paragraph after them.
+
+So Word's measure (§3.4) holds for containment too. The benchmark's pair that Word paired at 8.7% must differ in
+something these pairs don't reproduce: its markup, or text that this measure counts differently.
 
 ## 4. Phases
 
