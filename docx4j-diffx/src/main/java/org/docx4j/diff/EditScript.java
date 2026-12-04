@@ -66,9 +66,9 @@ import org.pageseeder.diffx.xml.Sequence;
  * words (its delimiters: spaces, punctuation) are one atom; delimiters with no word before them in that w:t are
  * an atom with no word.  Every other token is itself.</li>
  * <li>The alignment: diffx's {@link MatrixXMLAlgorithm} on the two views, by word: two atoms which have a word
- * are equal when their words are.  It decides everything the algorithm does with tokens; its slicing
- * of a common start and end, which uses the tokens' own equality, is off (below the algorithm's own size limit).
- * No token is hashed.</li>
+ * are equal when their words are.  That decides the algorithm's table and walk.  Its slicing of a common start
+ * and end compares tokens by their own equality, so it takes only what both equalities match.  No token is
+ * hashed.</li>
  * <li>The script, in the sequences' own tokens ({@link #of}).  In a w:t in both documents: a matched word is
  * unchanged; the delimiters after it, where they differ, and the atoms deleted and inserted up to the next
  * matched word are one region, written by {@link #replaced} at the next matched word or the w:t's end.  A matched
@@ -202,9 +202,13 @@ final class EditScript {
 		View a = new View(newer.tokens(), words), b = new View(older.tokens(), words);
 		final List<Operator> aligned = new ArrayList<Operator>();
 		MatrixXMLAlgorithm algorithm = new MatrixXMLAlgorithm(byWord ? byWord(words) : BY_TEXT);
-		// the slicer compares tokens by their own equals, not by ours: off, unless the table would be over the
-		// algorithm's limit without it
-		algorithm.setSlice((long) a.atoms.size() * b.atoms.size() > MatrixXMLAlgorithm.DEFAULT_THRESHOLD);
+		// The slicer takes the two sequences' common start and end out of the table.  It compares tokens by their
+		// own equals, so it takes only atoms equal in all their text, which ours matches too; where two atoms are
+		// equal by their words alone it stops, and the table decides.  It is on (it was off in this class's first
+		// version): it holds the alignment to the two sequences' ends.  Without it, where nothing else decides, the
+		// walk matched an older paragraph's tags with those of a paragraph inside an inserted block rather than the
+		// range's first paragraph, and the words then deleted from it were deleted inside an inserted element.
+		algorithm.setSlice(true);
 		algorithm.diff(a.atoms, b.atoms, new DiffHandler<XMLToken>() {
 			@Override
 			public void handle(Operator operator, XMLToken token) {

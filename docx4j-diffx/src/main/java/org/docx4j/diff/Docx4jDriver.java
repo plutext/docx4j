@@ -132,12 +132,17 @@ public class Docx4jDriver {
 		guarded(seq1, seq2, formatter);
 	}
 
+	/** Whether every difference is to be found unwritable (not final: a test sets it, to take the paths of one which is) */
+	static boolean noScript = false;
+
 	/**
 	 * The edit script of two sequences ({@link EditScript}: words aligned, grouped and ordered as Word writes them),
 	 * added to the two lists, and what is wrong with it ({@link #problemWith}), or null.  Where the script aligned by
 	 * words can't be written, the one aligned by all of each atom's text is tried, and given if it can.
 	 */
 	private static String script(Sequence newer, Sequence older, List<Operator> operators, List<XMLToken> tokens) {
+		if (noScript) return "not made: a test asked for none";
+		final Sequence givenNewer = newer, givenOlder = older;
 		// the same run boundaries on both sides in the text they share, so that the runs can be matched
 		Sequence[] aligned = RunBoundaries.aligned(newer, older);
 		newer = aligned[0];
@@ -148,7 +153,24 @@ public class Docx4jDriver {
 		List<Operator> operators2 = new ArrayList<Operator>();
 		List<XMLToken> tokens2 = new ArrayList<XMLToken>();
 		EditScript.of(newer, older, false, operators2, tokens2);
-		if (problemWith(operators2, tokens2) != null) return problem;
+		if (problemWith(operators2, tokens2) != null) {
+			// the last try: diffx's own script of the two sequences as they were given, every token by its own
+			// equality, as all scripts were until CR-096 phase 5 (words alternating, the insertion first)
+			operators2.clear();
+			tokens2.clear();
+			final List<Operator> plainOperators = operators2;
+			final List<XMLToken> plainTokens = tokens2;
+			new org.pageseeder.diffx.algorithm.MatrixXMLAlgorithm().diff(givenNewer.tokens(), givenOlder.tokens(),
+					new org.pageseeder.diffx.api.DiffHandler<XMLToken>() {
+						@Override
+						public void handle(Operator operator, XMLToken token) {
+							plainOperators.add(operator.flip()); // (the newer is diffx's "from": its deletions are the newer's insertions)
+							plainTokens.add(token);
+						}
+					});
+			if (problemWith(operators2, tokens2) != null) return problem;
+			log.info("The difference aligned by words can't be written (" + problem + "); diffx's own is written");
+		}
 		operators.clear();
 		operators.addAll(operators2);
 		tokens.clear();
@@ -1184,7 +1206,7 @@ public class Docx4jDriver {
 	 * bookmark's start or end, a comment's, a permission's) is the newer's, written once, as it is: the redline is the
 	 * newer document's markup, and a marker in both documents, deleted and inserted, must not stand twice.  The
 	 * older's own are deleted (the redline drops a deleted marker).  A gap holding anything but paragraphs, tables,
-	 * controls, a w:sectPr and markers is diffed as a stretch was before.
+	 * controls, block-level mc:AlternateContent, a w:sectPr and markers is diffed as a stretch was before.
 	 */
 	private static void planGap(List<Sequence> newer, List<Sequence> older, List<Op> ops) {
 		if (newer.isEmpty() && older.isEmpty()) return;
@@ -1192,9 +1214,11 @@ public class Docx4jDriver {
 		for (int side = 0; side < 2; side++) {
 			for (Sequence item : side == 0 ? newer : older) {
 				if (isMarker(item)) continue;
-				if (!isW(item, WRITTEN_WHOLE)) other = true;
+				// (a block-level mc:AlternateContent is written whole as a table or control is, since CR-096 phase 5:
+				// diffed as a stretch, the older's paragraphs were matched with paragraphs inside its branches)
+				if (!isW(item, WRITTEN_WHOLE) && !isMc(item, "AlternateContent")) other = true;
 				if (!isW(item, "tbl")) tables = false;
-				if (isW(item, "tbl") || isW(item, "sdt")) held = true;
+				if (isW(item, "tbl") || isW(item, "sdt") || isMc(item, "AlternateContent")) held = true;
 			}
 		}
 		if (other) {
@@ -1291,6 +1315,33 @@ public class Docx4jDriver {
 		while (e >= 0 && aside(ops.get(e))) e--;
 		if (e < 0) return;
 		Op ending = ops.get(e);
+		if (ending.step == Step.STRETCH && ending.whole == null && !holdsRow(ending.ns) && !holdsRow(ending.os)
+				&& !ending.ns.isEmpty() && !ending.os.isEmpty() && tokens(ending.ns) + tokens(ending.os) < LARGEST_DIFFED) {
+			// A stretch to be diffed as one sequence: if its difference can't be written (the guard), it would be
+			// written whole where it stands, the container's last mark a deleted and an inserted one.  Found out
+			// now, it is planned as a tail like any other stretch written whole.
+			Sequence seq1 = new Sequence(), seq2 = new Sequence();
+			for (Sequence item : ending.ns) seq1.addSequence(item);
+			for (Sequence item : ending.os) seq2.addSequence(item);
+			String problem = script(seq1, seq2, new ArrayList<Operator>(), new ArrayList<XMLToken>());
+			if (problem != null) {
+				log.warn("The difference diffx computed for the changed range ending its container (" + seq1.size() + " + "
+						+ seq2.size() + " tokens) is " + problem + "; the range is written as blocks deleted and inserted");
+				ending.whole = "its difference can't be written";
+			}
+		}
+		if (ending.step == Step.STRETCH && ending.whole == null && !holdsRow(ending.ns) && !holdsRow(ending.os)
+				&& (ending.ns.isEmpty() || ending.os.isEmpty())) {
+			// a stretch of one side alone is all inserted or all deleted however it is written: its blocks are a tail
+			ending.whole = "one side has nothing there";
+		}
+		if (ending.step == Step.STRETCH && ending.whole == null && !holdsRow(ending.ns) && !holdsRow(ending.os)
+				&& (endsInAlternatives(ending.ns) || endsInAlternatives(ending.os))) {
+			// Diffed as one sequence, the other side's last paragraph is matched with one branch's last paragraph, and
+			// the other branches' are inserted or deleted, marks included: a reader of another branch has the
+			// container's last mark go.  As a tail, every branch's last paragraph keeps its mark.
+			ending.whole = "it ends in block-level mc:AlternateContent";
+		}
 		if (ending.step == Step.STRETCH && !holdsRow(ending.ns) && !holdsRow(ending.os)
 				&& (ending.whole != null || tokens(ending.ns) + tokens(ending.os) >= LARGEST_DIFFED)) {
 			// written whole: as a tail of blocks deleted and inserted
@@ -1320,10 +1371,10 @@ public class Docx4jDriver {
 		for (int k = t; k <= e; k++) {
 			Op op = ops.get(k);
 			if (op.step == Step.DELETED) {
-				if (isW(op.o, "p")) lastDeleted = deleted.size();
+				if (isW(op.o, "p") || alternatives(op.o)) lastDeleted = deleted.size();
 				deleted.add(op);
 			} else {
-				if (op.step == Step.INSERTED && isW(op.n, "p")) lastInserted = inserted.size();
+				if (op.step == Step.INSERTED && (isW(op.n, "p") || alternatives(op.n))) lastInserted = inserted.size();
 				inserted.add(op);
 			}
 		}
@@ -1335,7 +1386,7 @@ public class Docx4jDriver {
 			int first = 0; // the newer's first block
 			while (inserted.get(first).step != Step.INSERTED || aside(inserted.get(first))) first++;
 			tail.addAll(deleted.subList(0, lastDeleted));
-			if (first < lastInserted && isW(inserted.get(first).n, "p")) {
+			if (first < lastInserted && isW(inserted.get(first).n, "p") && !alternatives(inserted.get(lastInserted).n) && !alternatives(olderLast)) {
 				// the newer's tail of several blocks, the first a paragraph: the older's last content deleted at its head
 				Op head = new Op(Step.PARAGRAPHS, inserted.get(first).n, olderLast);
 				head.mark = MARK_INSERTED;
@@ -1349,7 +1400,7 @@ public class Docx4jDriver {
 				tail.add(last);
 			} else {
 				Op pair = new Op(Step.PARAGRAPHS, inserted.get(lastInserted).n, olderLast);
-				pair.parts = !alike(pair.n, pair.o);
+				pair.parts = alternatives(pair.n) || alternatives(pair.o) || !alike(pair.n, pair.o);
 				pair.range = range;
 				tail.addAll(inserted.subList(0, lastInserted));
 				tail.add(pair);
@@ -1387,6 +1438,14 @@ public class Docx4jDriver {
 		ops.addAll(t, tail);
 	}
 
+	/** Whether the last of these items, markers aside, is a block-level mc:AlternateContent whose branches end in paragraphs */
+	private static boolean endsInAlternatives(List<Sequence> items) {
+		for (int i = items.size() - 1; i >= 0; i--) {
+			if (!isMarker(items.get(i))) return alternatives(items.get(i));
+		}
+		return false;
+	}
+
 	/** Whether two paragraphs are alike enough to be a pair ({@link Bag#anchored}) */
 	private static boolean alike(Sequence newer, Sequence older) {
 		java.util.Map<String, Integer> dictionary = new java.util.HashMap<String, Integer>();
@@ -1415,6 +1474,97 @@ public class Docx4jDriver {
 		for (Sequence item : newer) {
 			ops.add(isMarker(item) ? new Op(Step.SAME, item, item) : new Op(Step.INSERTED, item, null));
 		}
+	}
+
+	private static final String MC_NS = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+
+	private static boolean isMc(Sequence item, String name) {
+		if (item.size() == 0) return false;
+		XMLToken first = item.getToken(0);
+		return first.getType() == XMLTokenType.START_ELEMENT && MC_NS.equals(first.getNamespaceURI()) && name.equals(localName(first));
+	}
+
+	/**
+	 * Whether a block is a block-level mc:AlternateContent each of whose branches (mc:Choice, mc:Fallback) ends in a
+	 * paragraph.  Ending a container, each of those paragraphs is the container's last paragraph, in its alternative:
+	 * a reader takes one branch (Word the first Choice it understands), and the mark which ends the body or cell is
+	 * that branch's last.  So the container-end rule ({@link #lastMark}) holds for each of them: none of those marks
+	 * can be an inserted or a deleted one ({@link #writeAlternatives}).  Until CR-096 phase 5 such a block inserted at
+	 * a body's end was inserted whole, every mark in it inserted, and rejecting the changes left an empty paragraph
+	 * the older document never had.
+	 */
+	private static boolean alternatives(Sequence block) {
+		if (block == null || !isMc(block, "AlternateContent")) return false;
+		List<Sequence> branches = children(block, attributesEnd(block));
+		if (branches.isEmpty()) return false;
+		for (Sequence branch : branches) {
+			if (!isMc(branch, "Choice") && !isMc(branch, "Fallback")) return false;
+			List<Sequence> blocks = children(branch, attributesEnd(branch));
+			if (blocks.isEmpty() || !isW(blocks.get(blocks.size() - 1), "p")) return false;
+		}
+		return true;
+	}
+
+	/** A branch's blocks, or the paragraph itself as the one block of the only "branch" it has */
+	private static List<Sequence> branchBlocks(Sequence branch) {
+		return children(branch, attributesEnd(branch));
+	}
+
+	/**
+	 * A container's last paragraphs, one side's or both sides' a block-level mc:AlternateContent
+	 * ({@link #alternatives}); the other, if it isn't, a paragraph (or a paragraph's properties alone).  The block
+	 * and its branches are written as they are (the newer's, if both are blocks: a tracked change can't take the
+	 * wrappers away or bring them back).  In each branch the blocks before its last paragraph are inserted whole (the
+	 * newer's) or deleted whole (the older's), and its last paragraph is a pair: the older's last paragraph (that
+	 * branch's, or the one paragraph) with the newer's, the older's content deleted and the newer's inserted, the mark
+	 * kept ({@link #diffParagraph}, in parts).  So whichever branch a reader takes, accepting leaves the newer's last
+	 * paragraph there and rejecting the older's, and one mark ends the container; a plain paragraph on the other
+	 * side is written once in each branch, as each alternative's last.
+	 * <p>
+	 * Two blocks whose branches differ in number are not matched branch for branch: the older's is deleted whole
+	 * before the newer's, whose last paragraphs keep their marks against the properties of the older Fallback's (the
+	 * last branch's) last paragraph.  Accepting is then exact; rejecting leaves the older's block and one empty
+	 * paragraph after it (logged).  PROVISIONAL throughout: Word's own form for a compared body ending in
+	 * mc:AlternateContent is not measured.
+	 */
+	private static void writeAlternatives(Sequence newer, Sequence older, LegacyDiffOutput formatter) {
+		boolean na = alternatives(newer), oa = alternatives(older);
+		formatter.addNamespaces(newer.getNamespaces());
+		formatter.addNamespaces(older.getNamespaces());
+		List<Sequence> nb = na ? children(newer, attributesEnd(newer)) : null, ob = oa ? children(older, attributesEnd(older)) : null;
+		if (na && oa && nb.size() != ob.size()) {
+			log.warn("A container ends in block-level mc:AlternateContent in both documents, of " + ob.size() + " and "
+					+ nb.size() + " branches: the older's is deleted whole, and rejecting the changes leaves an empty paragraph after it");
+			for (XMLToken token : older.tokens()) formatter.handle(Operator.DEL, token);
+			List<Sequence> lastBranch = branchBlocks(ob.get(ob.size() - 1));
+			older = propertiesOnly(lastBranch.get(lastBranch.size() - 1));
+			oa = false;
+		}
+		Sequence block = na ? newer : older;
+		List<Sequence> branches = na ? nb : ob;
+		int a = attributesEnd(block);
+		for (int i = 0; i < a; i++) formatter.handle(Operator.MATCH, block.getToken(i));
+		for (int b = 0; b < branches.size(); b++) {
+			Sequence branch = branches.get(b);
+			int ba = attributesEnd(branch);
+			for (int i = 0; i < ba; i++) formatter.handle(Operator.MATCH, branch.getToken(i));
+			Sequence newerLast = newer, olderLast = older;
+			List<XMLToken> deleted = new ArrayList<XMLToken>(), inserted = new ArrayList<XMLToken>();
+			if (oa) {
+				List<Sequence> blocks = branchBlocks(ob.get(b));
+				for (Sequence before : blocks.subList(0, blocks.size() - 1)) deleted.addAll(before.tokens());
+				olderLast = blocks.get(blocks.size() - 1);
+			}
+			if (na) {
+				List<Sequence> blocks = branchBlocks(nb.get(b));
+				for (Sequence before : blocks.subList(0, blocks.size() - 1)) inserted.addAll(before.tokens());
+				newerLast = blocks.get(blocks.size() - 1);
+			}
+			EditScript.replaced(deleted, inserted, formatter);
+			diffParagraph(newerLast, olderLast, MARK_KEPT, true, formatter);
+			formatter.handle(Operator.MATCH, branch.getToken(branch.size() - 1));
+		}
+		formatter.handle(Operator.MATCH, block.getToken(block.size() - 1));
 	}
 
 	/** A paragraph's start tag, attributes, properties and end tag: its mark, without its content */
@@ -1446,7 +1596,8 @@ public class Docx4jDriver {
 			diffElement(op.n, op.o, formatter, op.record, 0, 0);
 			break;
 		case PARAGRAPHS:
-			diffParagraph(op.n, op.o, op.mark, op.parts, formatter);
+			if (alternatives(op.n) || alternatives(op.o)) writeAlternatives(op.n, op.o, formatter);
+			else diffParagraph(op.n, op.o, op.mark, op.parts, formatter);
 			break;
 		case ALONE:
 			if (isW(op.n, "sdt")) diffControl(op.n, op.o, formatter);
