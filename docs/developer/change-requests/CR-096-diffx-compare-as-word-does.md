@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids (§3.5), and Windows Word on the benchmark's own dev files decides as the Mac references do (§3.9): the documents decide it, not the platform. Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Phase 7 added (D10): a Word for Mac target chosen by an option, Windows the default, after phase 5. Phase 5 is built (Jason: "start phase 5"; Fable built it, Opus reviewed, D5): words marked as Word marks them; its validity set, a Word round and the benchmark are to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids (§3.5), and Windows Word on the benchmark's own dev files decides as the Mac references do (§3.9): the documents decide it, not the platform. Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Phase 7 added (D10): a Word for Mac target chosen by an option, Windows the default, after phase 5. Phase 5 is built (Jason: "start phase 5"; Fable built it, Opus reviewed, D5): words marked as Word marks them. Its validity set passed (6c0c6b7a6) and its benchmark's dev split gives 95.66 (was 93.97); Word's round w11 is read (§3.10). Its revision 5b (R10 to R15; Jason: "go ahead with the phase 5 revision as you proposed") builds what w11 measured, and round w12 measures the rest. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -1633,6 +1633,48 @@ code), the same on every pair as c79b42982's. Each case lies between anchors tha
        Two are phase 4's and appear here: body cuts, which Word pairs, and a cross-anchor match.
      - **Still to run:** the benchmark's test split (Jason's word, in the benchmark session); the tail defect above
        (with Fable).
+   - **5b, the revision after round w11** (Jason, 5 December 2026: "go ahead with the phase 5 revision as you
+     proposed"). Fable builds it after the tail fix, and Opus reviews (D5). Its gates are phase 5's: the tests, Word's
+     probe pairs (w11's added), the validity set, the benchmark.
+
+     The rules round w11 measured (§3.10):
+     - **R10. Ties go late.** Among alignments of equal length, the earlier of two equal words is kept, and the change
+       goes as late as it can (§3.10, 2).
+     - **R11. A tab or a break is a delimiter.** A `w:tab` or a `w:br` between words stays only in a changed stretch's
+       common start or end, as a space does. Inside the stretch it is deleted and inserted with the words around it
+       (§3.10, 3).
+     - **R12. Soft hyphens.** A `w:softHyphen` element doesn't end a word: the word runs on across it. The U+00AD
+       character is a token of its own (§3.10, 3).
+     - **R13. A changed stretch across a formatting boundary is one change:** one deletion, then one insertion. No
+       space at the boundary is kept inside it (§3.10, 6).
+     - **R14. Paragraphs align by their content.** Where two alignments tie by count, the one keeping more text wins,
+       so a short paragraph never takes an unchanged one's place (§3.10, 7, the cross-anchor match).
+     - **R15. A body paragraph cut to its first part is paired.** Where the newer paragraph's text is the older's
+       first three words or more, the two are paired: the part kept, the rest deleted. This was measured at 2% and 8%,
+       with short and with long neighbours. A cut in a cell, and a cut to one word, stay whole (§3.10, 7). An
+       extension from a prefix is unchanged: Word writes it whole on the VM (§3.4, §3.10, 7).
+
+     **Round w12 measures the rest first.** Until it is read, these stay as built:
+     - **M5's general rule:**
+       - one to three kept words between a replacement of one, two or four words and a deleted tail of 4 to 10
+         words (6 and 7 included);
+       - the tail inserted instead of deleted;
+       - the mirror, a deleted head before the kept word.
+     - **Han and kana pairing:**
+       - a Han run of 12 to 24 characters with one replaced;
+       - real text against random characters;
+       - `w:lang w:eastAsia="zh-CN"`;
+       - hiragana alike;
+       - a paragraph of two sentences.
+     - **Thai:** more word breaks, to check a dictionary break iterator against Word's.
+     - **Katakana:**
+       - full-width words with and without the prolonged sound mark;
+       - a word extended in the middle;
+       - half-width against full-width.
+     - **Cuts (for R15's edges):**
+       - a cut to two words;
+       - a cut in mid-sentence, with no full stop;
+       - the last part kept instead of the first.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
