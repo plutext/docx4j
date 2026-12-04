@@ -1503,9 +1503,32 @@ references. Until then the pairing measure stays as fitted (§3.4).
        `w:space`. The fifth is the text-box pair: it is written as the older's content deleted and the newer's
        inserted, as at c79b42982, and reject restores its properties. The guard fires in 2 pairs (3 lines), and no
        pair is newly refused. The synthetic sets and the seven variants are exact.
+     - **The benchmark, dev** (3f62a7fec, 5 December 2026):
+       - 95.66 against the Mac references (bbcc0f209: 93.97), 95.71 against the Windows references (93.99).
+       - All 48 written; no failure, timeout or integrity failure. No stretch written whole and no guard line.
+       - The median pair took 2.5 s (bbcc0f209: 2.6 s on the same machine).
+       - Deletion F1 went from 0.876 to 0.909 (Windows: 0.910), insertion F1 from 0.946 to 0.963. Fidelity is 0.998
+         at both builds.
+       - §2.5's shape: changes whose two sides share edge tokens fell from 1,735 to 527 (Word: 1,112). Their edge
+         tokens fell from 4,187 to 696 (Word: 1,483). Word's are mostly a single punctuation token, which its word
+         unit carries and the scorer splits off.
+       - 35 pairs moved by half a point or more, 32 up and 3 down. The three falls:
+         - Two are where Word marks more than the changed words: it writes a paragraph whole that docx4j pairs, or it
+           marks kept words through a rewritten stretch. At bbcc0f209, kept words deleted and written again had
+           matched part of that by accident.
+         - One of the two is, by position, closer to Word than before; the scorer compares bags of tokens.
+         - In the third, the fall is real by position as well: the same two causes, more of them.
+       - The structural round trip fails none. docx4j writes no splits (as before) and 2 merges (none before). One
+         merge is at Word's place; Word has no merge at the other.
+       - Formatting: the 13 pairs where Word records formatting changes rose as the rest did. docx4j's own
+         `w:rPrChange` count fell from 1,616 to 399.
+       - Pairings at 13.3 to 15%: docx4j pairs 22 and Word 9 of them (bbcc0f209: 21 and 8).
+       - **A defect, new at phase 5.** In one dev pair, one paragraph's unchanged 22-token tail is deleted and written
+         again just before itself, beside a deletion of 64 tokens. bbcc0f209 kept the tail, and Word keeps it too. The
+         benchmark session is to send its shape with invented text.
      - **Still to run:** Word round w11 (staged: §3.8's M5, ties, the provisional delimiters
        and scripts, Han and kana at several shares, formatting, a paragraph cut to its first part, and five phase 5
-       redlines opened); the benchmark, against both the Mac and the Windows references (§3.9).
+       redlines opened); the benchmark's test split (Jason's word, in the benchmark session); the tail defect above.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
