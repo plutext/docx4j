@@ -1984,6 +1984,23 @@ were silent. docx4j's redlines are 452434873's (5b). Paragraphs differing from W
        - R16 in a middle with no deletion, or no insertion;
        - what separates R15's sentence pairings that Word makes from those it doesn't;
        - the typed label (§3.10a).
+     - **After 5c, from the benchmark session's analysis** (5 December 2026, no new Word round):
+       - **R16:** Word absorbs middles with a change on one side only as often as those with a deletion and an
+         insertion both (about 7 in 10 either way, test and dev). Requiring both would lose more than it gains, so
+         R16 stays as built. The forward cliff is a pair where Word deletes nothing at all.
+       - **R15:** one feature separates Word's sentence pairings from the others: whether the paragraph directly
+         before is unchanged.
+         - After an unchanged paragraph, Word pairs 32 of 32 (two of them empty).
+         - After a changed one, it pairs 5 and writes 20 whole.
+         - No other feature separates them: the paragraph after, cut or extension, labels, word count. All 57 are first
+           sentences, in the body.
+
+         It is §3.10a's condition for a typed label.
+     - **5d** (Jason, 5 December 2026, asked how phase 5 should finish, the R15 evidence being the test split's:
+       "Word round, then 5d (Recommended)").
+       - Round w13 first, on purpose-built pairs. Cut, extension and label paragraphs, each after a paragraph
+         unchanged, edited, rewritten, empty, inserted or deleted, and at the body's start.
+       - If Word confirms the condition, Fable builds it for R15 and for the typed label (§3.10a).
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
