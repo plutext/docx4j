@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built; its validity set and benchmark to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built and its validity set passed; two split cases to fix, then the benchmark. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -1139,7 +1139,36 @@ replaced:
          - round 2's Chinese sentence.
 
          The last two are as before 4c. The empty-paragraph tie of §3.4 is now Word's.
-       - **Gates to run:** the validity set and the benchmark.
+       - **The validity set** (100 pairs; bbcc0f209 against 0aa32a5ff, 4 December 2026):
+         - Every check holds as at 4b. All compare; text is exact both ways; the paragraph sequence is exact in 100
+           accepted and 99 rejected (the same block-level mc:AlternateContent pair); tables 100 of 100; no nesting; the
+           same 188 schema errors.
+         - Six redlines changed:
+           - a 77-token paragraph that was deleted whole is now paired with its edited version (R5);
+           - four empty paragraphs deleted and reinserted are now kept;
+           - an inserted empty paragraph after an edited one now keeps the mark (R6);
+           - the rest regroup paragraphs written whole around empty ones.
+         - This set has few empty paragraphs next to edits. An empty paragraph deleted beside one inserted whole
+           occurs 5 times, at both builds, none a paragraph deleted and reinserted.
+       - **On the scoring session's purpose-built pairs** (invented text), all exact both ways:
+         - The edit limit follows 17/20: 8 of 10 and 16 of 20 kept are written whole; 9 of 10 and 17 of 20 split or
+           merge.
+         - A split with a changed neighbour now splits.
+         - **Open:**
+           - "A B" into "A", a new paragraph, "B" splits on the wrong paragraph. The new paragraph, next to the
+             pair, is taken as the first part (it needs only 2/15, sharing three short words), and A, one place
+             further, is written whole. The candidates are to be compared, not the first that passes taken.
+           - Near the threshold, splits and merges differ. With 15-word parts keeping 13 (0.867 of the words), a
+             split engages in one position of the two words replaced, and its merge mirror doesn't. The measure is by
+             characters, not words, so the share isn't 0.867, but a split and its mirror should measure alike.
+       - **Found by a new content check, not phase 4's** (pictures, fields, note references, equations and symbols,
+         compared in the accepted and rejected views; the same at 4b and 4c):
+         - deleted content dropped where it should be marked deleted, so rejecting loses it: a `w:pict` (2 pairs), a
+           `w:fldSimple` (1) and an endnote reference (1);
+         - an inserted `w:pict` not marked inserted, so rejecting keeps it (1 pair);
+         - Strict inputs lose their note references (3 pairs, one of them a document compared with itself). That
+           points to the Strict load or conversion, not the diff.
+       - **Gate to run:** the benchmark.
 5. **Finer words.**
    - Punctuation and numbers as tokens: `PUNCTUATION` granularity, or docx4j's own tokenizer feeding diffx, D4.
    - No delete-and-reinsert of a space at a run boundary.
