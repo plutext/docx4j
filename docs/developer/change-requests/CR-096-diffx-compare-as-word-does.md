@@ -1433,9 +1433,46 @@ references. Until then the pairing measure stays as fitted (§3.4).
        give each pair's text exactly.
      - **Timings:** the 3,000-paragraph case 1.95 s (was 1.99 s), and 4,000 paragraphs each followed by an empty
        one 1.63 s (was 1.57 s), best of five.
-     - **Still to run:** the validity set; a Word round (§3.8's M5, ties, the provisional delimiters and scripts,
-       Han and kana at several shares, a word made bold, a paragraph cut to its first part, and three phase 5
-       redlines opened); the benchmark.
+     - **The validity set** (100 pairs; c79b42982 against bbcc0f209, 5 December 2026):
+       - 74 redlines changed, 73 of them in their words only: every paragraph's state is as before. No pair marks
+         more words. Words deleted went from 36,572 to 36,252, and words inserted from 19,243 to 18,920.
+       - A deletion right before its insertion went from 58 to 148, and an insertion before its deletion from 220
+         to 5. `w:rPrChange` went from 164 elements to 132, covering 688 characters to 932 (runs merged).
+       - Every other check is as at bbcc0f209: text exact both ways; the same 188 schema errors; no nesting; the
+         content check's findings. The guard fires 3 times in 2 pairs, where it fired 9 times in 4: the equation
+         pairs no longer trigger it.
+       - **One regression:** the other pair with 4a's failing newer document (above: a body ending in two
+         block-level mc:AlternateContent blocks). The range holding the blocks was diffed as one sequence, because
+         such a block wasn't written whole as a table or a control is. The aligner matched the older's paragraphs
+         into an inserted block's branch, so text was deleted inside an inserted element. The guard wrote the range
+         whole, and that fallback lost the body's single final mark: rejecting gave three paragraphs where the older
+         has two. bbcc0f209 had matched into the block too, but its script happened to nest: diffx's slicing,
+         which phase 5 had switched off, pinned the older's paragraph to the range's first.
+       - The synthetic sets (90 pairs) are exact in every check. Two pairs changed paragraph by paragraph, both from
+         the two split fixes of 703f444fe.
+     - **Fixed (5 December 2026),** by Fable, from the validity session's invented-text reproduction: seven
+       variants, the block alone being enough. Opus reviewed the diff and reran the tests.
+       - A block-level mc:AlternateContent is written whole, as a table or control is. So the paragraphs around it
+         are paired or written whole by phase 4's rules, and nothing is matched into a branch.
+       - At a container's end, a block-level mc:AlternateContent whose branches each end in a paragraph is the
+         container's last paragraph. In each branch the last paragraph is paired with the other document's last,
+         its mark kept, so whichever branch a reader takes, one mark ends the container. That is provisional:
+         Word's form is unmeasured. It also covers 4a's one standing failure, the same newer document after a
+         stretch too large to diff.
+       - An ending stretch with one side only, or whose difference can't be written, follows the container-end
+         rule.
+       - diffx's slicing is back on; it is sound under word equality. Where both phase 5 scripts fail the guard,
+         diffx's own alignment is tried before a range is written whole.
+       - **Open:**
+         - Two blocks ending the body, with different numbers of branches: the older's is deleted whole, and
+           rejecting leaves an empty paragraph after it (logged).
+         - docx4j-core's `acceptAll` and `rejectAll` don't resolve marks inside mc:AlternateContent. That was found
+           here, and is a separate issue.
+       - **Tests:** `LastMarkInAlternateContentTest` (6), read branch by branch. docx4j-diffx-tests gives 149 pass
+         and 1 skipped. Word's probe pairs give 40, exact; no golden moved; timings as before.
+     - **Still to run:** the validity set again; Word round w11 (staged: §3.8's M5, ties, the provisional delimiters
+       and scripts, Han and kana at several shares, formatting, a paragraph cut to its first part, and five phase 5
+       redlines opened); the benchmark, against both the Mac and the Windows references (§3.9).
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
