@@ -501,6 +501,22 @@ something these pairs don't reproduce: its markup, or text that this measure cou
 - The cause isn't known. These rounds' documents change every case, and the benchmark's change little. Other
   candidates are the run-in formatting, the style, and Word's paragraph identifiers. A rule fitted to the test
   references would be fitted to the scoring set, so the cause is for purpose-built pairs to find.
+- Paragraph identifiers are ruled out. No `w14:paraId` is ever shared between a pair's two documents, and having or
+  lacking one doesn't separate the paragraphs paired from those written whole.
+- **Round w9** (`dx17-cr096-w9`; Jason: "yes, stage w9"). Thirteen pairs, one case each, at 8.7% unless stated.
+  Word wrote every one deleted and inserted whole:
+  - plain, in a long otherwise unchanged document (40 paragraphs each side), and in a short one;
+  - the benchmark pair's form (a numbered run-in heading in one bold run, two trailing spaces, the added text in
+    plain runs repeating the number and two of the heading's words, direct spacing), in a long document, in a short
+    one, and among eight other paragraphs replaced;
+  - each of those features alone;
+  - followed by an empty paragraph that is filled;
+  - English words;
+  - 2%.
+
+  The cell case was written whole too. So none of these is the cause. The probes' base is in compatibility mode 15
+  with no `w:rsids`. What is left: the documents' settings, or the Word, its version, platform or options, that made
+  the benchmark's references.
 - For phase 5: of the stretches of one paragraph against one that Word writes whole, 293 measure 2/15 or more,
   most of them cells of one to three words, mostly numbers and dates. This measure splits them at their punctuation
   and finds 20% to 70% shared, where Word counts each as one word and finds nothing shared.
