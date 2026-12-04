@@ -1688,6 +1688,46 @@ code), the same on every pair as c79b42982's. Each case lies between anchors tha
        with short and with long neighbours. A cut in a cell, and a cut to one word, stay whole (§3.10, 7). An
        extension from a prefix is unchanged: Word writes it whole on the VM (§3.4, §3.10, 7).
 
+     R10 as built, refined on the benchmark's evidence: words first; then the most delimiters kept beside the matched
+     words (a list item's `; l next` keeps its `l` with the newer's after the semicolon, not one inside new text);
+     then the earlier of two equal words. Spaces count as punctuation does. The direction of the last step is one
+     switch (`RunBoundaries.tiesLate`).
+
+     **Built (5 December 2026, 452434873),** by Fable; Opus reviewed it and sent it back once:
+     - **The design.** The two sides' text is aligned once, by its words, before the diff (`RunBoundaries`), and diffx
+       is held to it: a word equals only the word it is matched with. The view's tokens answer `equals()` as the
+       alignment does, so diffx's slicing of a common start and end agrees with its table.
+     - **The rules:**
+       - R11: a run holding only a tab or a break is a delimiter entry.
+       - R12: a soft hyphen run joins the words either side; U+00AD is a token.
+       - R13: a changed stretch in more than one run is split at its ends, and its runs are matched with nothing.
+       - R14: an anchor of a container's alignment gives way to an item crossing it that holds more text.
+       - R15: `Bag.cutFrom`, with `CUT_WORDS` = 3. It is passed down as a parameter, false in a cell.
+       - A split's or merge's cut is made only at white space.
+     - **The review's two fixes:**
+       - R15's cell test was a static counter, so two comparisons on two threads would have shared it;
+       - a word's weight in the alignment (`WORD`) didn't outweigh every delimiter the largest table can count.
+     - **Word's round w11:** ties, formatting, delimiters and cuts carry Word's marks. What remains in those pairs
+       (7 paragraphs) differs in runs only: Word writes a tab, break or soft hyphen in the same run as the word after
+       it, and divides a long deletion into runs differently. M5, scripts and Han wait for w12.
+     - **The benchmark's six shapes** (invented text) give their intended forms with no guard:
+       - the unchanged tail;
+       - the repeated phrase;
+       - both list-item shapes, now insertions only;
+       - the label joined to its text, the text kept (4c's mark states, not Word's);
+       - the label paragraph, deleted whole.
+     - **Goldens:** 24 move.
+       - Six are R13's: a changed stretch across a bold word is now one deletion and one insertion.
+       - The body golden is R14's. Two paragraph orders tied by count; the longer paragraph now keeps its place,
+         and less is marked.
+       - The raw files follow these.
+     - **Gates:**
+       - docx4j-diffx-tests: 161 pass, 1 skipped.
+       - Word's probe pairs (50 now, round 11 added): paragraphs differing from Word's fell from 87 to 76, and accept
+         and reject text is exact on all 50.
+       - The validity variants are unchanged, and the timings are as before.
+     - **Still to run:** the validity set, the benchmark (dev, and the six shapes), round w12.
+
      **Round w12 measures the rest first.** Until it is read, these stay as built:
      - **M5's general rule:**
        - one to three kept words between a replacement of one, two or four words and a deleted tail of 4 to 10
