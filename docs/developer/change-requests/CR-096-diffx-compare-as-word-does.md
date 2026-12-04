@@ -1640,7 +1640,33 @@ code), the same on every pair as c79b42982's. Each case lies between anchors tha
        - the Han and kana pairing ruling, contradicted.
 
        Two are phase 4's and appear here: body cuts, which Word pairs, and a cross-anchor match.
-     - **Still to run:** the benchmark's test split (Jason's word, in the benchmark session).
+     - **The benchmark, test** (3f62a7fec, 5 December 2026; Jason's word in the benchmark session):
+       - **96.00** on 685 of 685 (4c: 94.01). No failure, timeout or integrity failure.
+       - 15 minutes at two JVMs; the median pair took 2.6 s (4c: 2.8 s).
+       - Insertion F1 went from 0.958 to 0.974, deletion F1 from 0.866 to 0.909. Fidelity is 0.996 at both builds.
+       - By position, mean text F1 rose from 89.70 to 92.63, about as much as by bag (91.19 to 94.18).
+       - The structural round trip fails none.
+       - Splits went from 27 to 37 (17 where Word splits), merges from 16 to 37 (14 where Word merges).
+       - One stretch written whole, as before.
+       - §2.5's shape: changes whose two sides share edge tokens fell from 22,211 to 6,689 (Word: 14,019).
+       - docx4j's `w:rPrChange` count fell from 26,605 to 6,401 (Word: 1,672). The pairs where Word records
+         formatting changes rose as the rest did.
+       - 551 pairs moved by half a point or more, 465 up and 86 down.
+         - 17 of the falls hold level or rise by position.
+         - 33 are where Word marks more than the changed words.
+         - 14 are paragraphs Word writes whole and docx4j pairs.
+         - 20 are kept words docx4j deletes and writes again. The largest is a short paragraph whose opening
+           phrase recurs.
+         - 2 are paragraphs Word leaves unchanged, where docx4j deletes one `;`: a list paragraph whose items end
+           `; x …`, with new text inserted before each `; `.
+       - **New with phase 5:**
+         - **The guard fires in 3 pairs**: a run's properties matched inside an inserted or deleted element. Each
+           is written as the older's content deleted and the newer's inserted.
+         - **A merge assembles a label from two paragraphs.** A label-only paragraph `(x) ` before one starting
+           `(x) …` loses `x) ` and its mark, and its `(` joins the next paragraph. Word writes the label paragraph
+           deleted and the newer's inserted whole, as 4c did.
+
+       These four shapes go to 5b. The benchmark session is sending them with invented text.
    - **5b, the revision after round w11** (Jason, 5 December 2026: "go ahead with the phase 5 revision as you
      proposed"). Fable builds it after the tail fix, and Opus reviews (D5). Its gates are phase 5's: the tests, Word's
      probe pairs (w11's added), the validity set, the benchmark.
