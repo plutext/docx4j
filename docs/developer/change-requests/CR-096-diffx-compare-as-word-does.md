@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is to build; then the benchmark. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built; its validity set and benchmark to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -1055,7 +1055,7 @@ replaced:
      - **Found in review, not 4b's:** `Differencer.diff` called without the relationships parts fails on any
        `w:hyperlink`, because the XSLT's relationship call can't be resolved. Callers that pass the parts aren't
        affected.
-   - **4c: 4a and 4b revised after Word's rounds w7 and w8** (§3.5, §3.6). Fable builds it; Opus reviews (D5).
+   - **4c: 4a and 4b revised after Word's rounds w7 and w8** (§3.5, §3.6; built, its gates to run). Fable builds it; Opus reviews (D5).
      - **R5. An empty paragraph is never an anchor** (§3.5, A).
        - A container's children are aligned without matching empty paragraphs. Empty means no text and nothing else
          in its content: no drawing, object, field, symbol, tab, break or note reference; only properties, range
@@ -1094,6 +1094,52 @@ replaced:
        - Word's probe pairs, rounds 1, 2, 5, 7 and 8: every paragraph's mark state Word's, moves aside;
        - the validity set;
        - the benchmark, with the count of an empty paragraph deleted beside one inserted (§3.5, B).
+     - **Built (4 December 2026),** by Fable in its worktree. Opus reviewed the diff, sent it back once, and reran the
+       tests, timings and probes.
+       - **R5.** Among a container's blocks, only paragraphs that aren't empty are aligned. Each stretch between two
+         anchors takes its empty paragraphs with it. A stretch of only empty paragraphs, the same on both sides, is
+         unchanged; any other is a changed range. Two identical empty paragraphs that pair there are written as they
+         are, outside the range.
+         - Above `mostCandidates`, a range is first aligned on its words, as before.
+         - Two empty paragraphs weigh a millionth of their markup's likeness, so however many a pair sharing text
+           crosses, they never take its place.
+         - The first build made each empty paragraph a difference in the alignment itself, and ran out of memory on
+           12,000 paragraphs each followed by an empty one. The build as committed takes 4.3 s there, as 4b did
+           (4.2 s), with the same redline.
+       - **R6** applies only where the pair's newer paragraph has text and ends no section, and not where it is
+         unchanged (then it is an anchor, and Word's form is unmeasured).
+       - **R7.** A later part is measured from the first token it keeps: where several cuts are as good, the last.
+         - In a split that is the cut made. In a merge, text inserted where the paragraphs join heads the second
+           paragraph, and isn't counted against it, as text deleted where a split's parts met isn't. Word marks both.
+         - Counted, the two words inserted at a merge's join would put the second paragraph at 0.84.
+         - The part's own words that aren't found still count, so the edit limit holds.
+       - **R8.** A part with paragraphs between it and the next must reach 17/20, the first part too. Only a first
+         part next to the second keeps the 2/15 allowance, as measured. Otherwise a new paragraph a few places away
+         that shares a little with the start of the paragraph cut could be taken as a part.
+       - **R9.** A paragraph is taken from its pair with a neighbour only if more of it is found in its slice than in
+         that neighbour. Otherwise a paragraph almost the same as the older's next one would be taken, and that one
+         deleted whole.
+       - **A risk left:** an adjacent first part needs only 2/15. So a new paragraph made of text deleted from the
+         start of the next, edited, paragraph is written as a split. Accept and reject stay exact.
+       - **Tests:** ParagraphPairingTest has 43 cases (was 35):
+         - w7's empty-paragraph cases;
+         - the edit limit both ways;
+         - the first part's allowance, and that allowance not reaching across another paragraph;
+         - three sentences into two;
+         - text deleted or inserted where the parts meet;
+         - a paragraph between the parts;
+         - a changed neighbour, and its counter-case;
+         - a body of empty paragraphs (also above `mostCandidates`).
+       - **The module:** docx4j-diffx-tests gives 124 pass and 1 skipped, as before, and no golden moved. The
+         3,000-paragraph case takes 2.3 s; 4,000 paragraphs each followed by an empty one take 2.5 s, as 4b did.
+       - **Word's probe pairs** (all 28 of rounds 1, 2, 5, 7 and 8) round-trip exactly. Every paragraph's mark state
+         is Word's except:
+         - the eight-way split, a move for Word, where no part reaches 2/15;
+         - round 1's two paragraphs paired below the measure;
+         - round 2's Chinese sentence.
+
+         The last two are as before 4c. The empty-paragraph tie of §3.4 is now Word's.
+       - **Gates to run:** the validity set and the benchmark.
 5. **Finer words.**
    - Punctuation and numbers as tokens: `PUNCTUATION` granularity, or docx4j's own tokenizer feeding diffx, D4.
    - No delete-and-reinsert of a space at a run boundary.

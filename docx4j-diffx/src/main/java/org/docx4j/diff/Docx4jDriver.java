@@ -320,6 +320,7 @@ public class Docx4jDriver {
 		int mark = MARK_KEPT; // PARAGRAPHS
 		boolean parts; // PARAGRAPHS: not diffed; the older's content deleted, then the newer's inserted
 		int range = -1; // the changed range it is of; -1 for an item outside them
+		boolean apart; // SAME: an empty paragraph in both documents, found in a changed range, which it is no part of
 
 		Op(Step step, Sequence n, Sequence o) {
 			this.step = step;
@@ -331,6 +332,20 @@ public class Docx4jDriver {
 	/**
 	 * The plan for two lists of sibling items (a body's children, a cell's, a table's): aligned by an LCS on their
 	 * content, an item in both written as it is, and each changed range planned ({@link #planRange}).
+	 * <p>
+	 * Among block-level content, an empty paragraph ({@link #isBlank}) is never an anchor of that alignment (CR-096
+	 * phase 4c, section 3.5): Word aligns paragraphs with text ahead of empty ones.  Older P and an empty paragraph,
+	 * newer an empty paragraph and P edited: aligned on the two empty paragraphs, which are identical, P was deleted
+	 * and its edited version inserted, whole; Word pairs the two, inserts the newer's empty paragraph before the pair
+	 * and deletes the older's after it.  So only the other items are aligned (which also keeps the alignment's work
+	 * to the items which differ, however many empty paragraphs a long document has), and each run of empty paragraphs
+	 * belongs to the stretch between the two anchors around it.  Such a stretch holding empty paragraphs alone, the
+	 * same in both documents, is written as it is.  Any other is a changed range, where two empty paragraphs still
+	 * pair by their markup, below any pair sharing text ({@link Bag#anchored}); a pair of identical ones is written
+	 * as it is, and is no part of the changed range it was found in (the range is two ranges, or, holding nothing
+	 * else, none).
+	 * (A range over {@link #mostCandidates} is first aligned on its items' words, {@link #align}, which no empty
+	 * paragraph has: there they are anchors still.)
 	 *
 	 * @param recordRows whether paired rows record their older properties (a table whose grid's columns change)
 	 * @param blocks whether the items are block-level content (a body's, a cell's), whose paragraphs are paired
@@ -343,20 +358,99 @@ public class Docx4jDriver {
 			for (Op op : ops) op.range = 0;
 			return ops;
 		}
-		RangeDifference[] rd = RangeDifferencer.findDifferences(new EventSequenceComparator(newer),
-				new EventSequenceComparator(older));
-		int next = 0, r = 0;
-		for (RangeDifference d : rd) {
-			for (int k = next; k < d.leftStart(); k++) ops.add(new Op(Step.SAME, newer.get(k), newer.get(k)));
-			int from = ops.size();
-			planRange(newer.subList(d.leftStart(), d.leftEnd()), older.subList(d.rightStart(), d.rightEnd()), recordRows,
-					blocks, ops);
-			for (int k = from; k < ops.size(); k++) ops.get(k).range = r;
-			r++;
-			next = d.leftEnd();
+		// the items aligned: all of them or, among blocks, those which aren't empty paragraphs
+		List<Integer> ni = new ArrayList<Integer>(), oi = new ArrayList<Integer>();
+		List<Sequence> nf = newer, of = older;
+		if (blocks) {
+			nf = new ArrayList<Sequence>();
+			of = new ArrayList<Sequence>();
+			for (int i = 0; i < newer.size(); i++) {
+				if (!isBlank(newer.get(i))) { ni.add(i); nf.add(newer.get(i)); }
+			}
+			for (int j = 0; j < older.size(); j++) {
+				if (!isBlank(older.get(j))) { oi.add(j); of.add(older.get(j)); }
+			}
 		}
-		for (int k = next; k < newer.size(); k++) ops.add(new Op(Step.SAME, newer.get(k), newer.get(k)));
+		// the anchors, each {newer index, older index}, and after them the two ends
+		List<int[]> anchors = new ArrayList<int[]>();
+		if (!nf.isEmpty() && !of.isEmpty()) {
+			RangeDifference[] rd = RangeDifferencer.findDifferences(new EventSequenceComparator(nf), new EventSequenceComparator(of));
+			int a = 0, b = 0;
+			for (int d = 0; d <= rd.length; d++) {
+				int to = d < rd.length ? rd[d].leftStart() : nf.size();
+				for (; a < to; a++, b++) anchors.add(blocks ? new int[] { ni.get(a), oi.get(b) } : new int[] { a, b });
+				if (d < rd.length) {
+					a = rd[d].leftEnd();
+					b = rd[d].rightEnd();
+				}
+			}
+		}
+		anchors.add(new int[] { newer.size(), older.size() });
+		int i0 = 0, j0 = 0, r = 0;
+		for (int[] anchor : anchors) {
+			List<Sequence> sn = newer.subList(i0, anchor[0]), so = older.subList(j0, anchor[1]);
+			if (blocks && !sn.isEmpty() && sn.equals(so) && allBlank(sn)) {
+				// empty paragraphs alone, the same in both documents
+				for (Sequence item : sn) ops.add(new Op(Step.SAME, item, item));
+			} else if (!sn.isEmpty() || !so.isEmpty()) {
+				int from = ops.size();
+				planRange(sn, so, recordRows, blocks, ops);
+				boolean open = false;
+				for (int k = from; k < ops.size(); k++) {
+					Op op = ops.get(k);
+					if (op.apart) {
+						if (open) r++; // what follows it is another range
+						open = false;
+					} else {
+						op.range = r;
+						open = true;
+					}
+				}
+				if (open) r++;
+			}
+			if (anchor[0] < newer.size()) ops.add(new Op(Step.SAME, newer.get(anchor[0]), newer.get(anchor[0])));
+			i0 = anchor[0] + 1;
+			j0 = anchor[1] + 1;
+		}
 		return ops;
+	}
+
+	private static boolean allBlank(List<Sequence> items) {
+		for (Sequence item : items) {
+			if (!isBlank(item)) return false;
+		}
+		return true;
+	}
+
+	/** What an empty paragraph may hold besides its properties: runs, their properties, and range markers */
+	private static final java.util.Set<String> IN_A_BLANK = new java.util.HashSet<String>(java.util.Arrays.asList("r", "rPr",
+			"bookmarkStart", "bookmarkEnd", "permStart", "permEnd", "proofErr"));
+
+	/**
+	 * Whether this is an empty paragraph: one with no text and nothing else in its content, no drawing, object, field,
+	 * symbol, tab, break or note reference; only its properties, range markers, and runs holding nothing but their
+	 * properties.
+	 */
+	static boolean isBlank(Sequence item) {
+		if (!isW(item, "p")) return false;
+		int start = contentStart(item);
+		if (start < 0) return false;
+		List<XMLToken> tokens = item.tokens();
+		for (int i = start; i < tokens.size() - 1; i++) {
+			XMLToken token = tokens.get(i);
+			if (token.getType() == XMLTokenType.TEXT) {
+				if (!token.isWhitespace()) return false;
+			} else if (token.getType() == XMLTokenType.START_ELEMENT) {
+				String name = localName(token);
+				if (!W_NS.equals(token.getNamespaceURI())) return false;
+				if ("rPr".equals(name)) {
+					i = endOf(tokens, i); // whatever a run's properties are
+				} else if (!IN_A_BLANK.contains(name) && !name.endsWith("RangeStart") && !name.endsWith("RangeEnd")) {
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	private static void planRange(List<Sequence> newer, List<Sequence> older, boolean recordRows, boolean blocks, List<Op> ops) {
@@ -392,6 +486,12 @@ public class Docx4jDriver {
 	 * w:sectPr ending both sides likewise.  A table or control with no pair is written whole.  Only a gap holding
 	 * something else (custom XML, an altChunk) is diffed as a stretch was before.
 	 * <p>
+	 * After the pairing (phases 4b and 4c): a paragraph split or paragraphs merged are written as Word marks them
+	 * ({@link #division}, {@link Division}); two identical empty paragraphs, which pair here because no empty paragraph
+	 * anchors the container's alignment ({@link #plan}), are written as they are; and an empty paragraph inserted
+	 * right after a pair, with nothing of the older's left before the next pair, keeps the mark, the pair's being the
+	 * inserted one (section 3.5).
+	 * <p>
 	 * Other content (a table's rows, a row's cells, a paragraph's runs): diffed as one sequence a side (guarded), as
 	 * each changed range was before CR-096 phase 3; or written whole, the newer inserted and the older deleted, where
 	 * the two are too large to diff, where every item on both sides is a table, none paired, or where either side
@@ -426,12 +526,12 @@ public class Docx4jDriver {
 			Sequence n = newer.get(pair[0]), o = older.get(pair[1]);
 			int n0 = pair[0], n1 = n0, o0 = pair[1], o1 = o0;
 			Division split = null, merge = null;
-			if (isW(n, "p") && isW(o, "p") && !n.equals(o)) {
-				// the paragraphs with no pair beside this pair, up to the next pair: is one a further part of it?
-				int nTo = k + 1 < paired.size() ? paired.get(k + 1)[0] : newer.size();
-				int oTo = k + 1 < paired.size() ? paired.get(k + 1)[1] : older.size();
-				if (i0 < n0 || n0 + 1 < nTo) split = Division.of(newer, i0, nTo, n0, o, true, dictionary);
-				if (split == null && (j0 < o0 || o0 + 1 < oTo)) merge = Division.of(older, j0, oTo, o0, n, false, dictionary);
+			boolean paragraphs = isW(n, "p") && isW(o, "p");
+			if (paragraphs && !n.equals(o)) {
+				// the paragraphs with no pair beside this pair, up to the next pair, and the next pair's: are any
+				// further parts of it?  (A pair whose paragraph is taken as a part is removed from the list.)
+				split = division(newer, older, i0, k, paired, true, dictionary);
+				if (split == null) merge = division(older, newer, j0, k, paired, false, dictionary);
 			}
 			if (split != null) {
 				n0 = split.first;
@@ -442,53 +542,113 @@ public class Docx4jDriver {
 			}
 			planGap(newer.subList(i0, n0), older.subList(j0, o0), ops);
 			if (split != null) {
-				// each newer part against its slice of the older: all but the last with its mark inserted
+				// each newer part against its slice of the older: all but the last with its mark inserted; a paragraph
+				// between two parts inserted whole
 				for (int i = n0; i <= n1; i++) {
-					Op op = new Op(Step.PARAGRAPHS, newer.get(i), split.slices.get(i - n0));
+					Sequence slice = split.sliceOf(i);
+					if (slice == null) {
+						ops.add(new Op(Step.INSERTED, newer.get(i), null));
+						continue;
+					}
+					Op op = new Op(Step.PARAGRAPHS, newer.get(i), slice);
 					if (i < n1) op.mark = MARK_INSERTED;
 					ops.add(op);
 				}
 			} else if (merge != null) {
-				// each older part against its slice of the newer: all but the last with its mark deleted
+				// each older part against its slice of the newer: all but the last with its mark deleted; a paragraph
+				// between two parts deleted whole
 				for (int j = o0; j <= o1; j++) {
-					Op op = new Op(Step.PARAGRAPHS, merge.slices.get(j - o0), older.get(j));
+					Sequence slice = merge.sliceOf(j);
+					if (slice == null) {
+						ops.add(new Op(Step.DELETED, null, older.get(j)));
+						continue;
+					}
+					Op op = new Op(Step.PARAGRAPHS, slice, older.get(j));
 					if (j < o1) op.mark = MARK_DELETED;
 					ops.add(op);
 				}
+			} else if (paragraphs && n.equals(o) && isBlank(n)) {
+				Op same = new Op(Step.SAME, n, n); // an empty paragraph in both documents, which was no anchor
+				same.apart = true;
+				ops.add(same);
 			} else {
 				ops.add(new Op(isW(n, "p") ? Step.PARAGRAPHS : Step.ALONE, n, o));
 			}
 			i0 = n1 + 1;
 			j0 = o1 + 1;
+			// An empty paragraph inserted right after a pair, no older block left before the next pair: the later part
+			// of a split at the pair's end, as Word writes it (CR-096 section 3.5, older [empty, P], newer [P edited,
+			// empty]): the pair's mark inserted, and the empty paragraph keeping the mark, with the properties the
+			// older's had recorded.  (No mirror: a paragraph deleted after a pair is deleted mark and all.)
+			Op ended = ops.get(ops.size() - 1);
+			int nTo = k + 1 < paired.size() ? paired.get(k + 1)[0] : newer.size();
+			int oTo = k + 1 < paired.size() ? paired.get(k + 1)[1] : older.size();
+			if (ended.step == Step.PARAGRAPHS && ended.mark == MARK_KEPT && i0 < nTo && isBlank(newer.get(i0))
+					&& !isBlank(ended.n) && !endsSection(ended.n) && onlyMarkers(older.subList(j0, oTo))) {
+				ended.mark = MARK_INSERTED;
+				ops.add(new Op(Step.PARAGRAPHS, newer.get(i0), propertiesOnly(ended.o)));
+				i0++;
+			}
 		}
 		planGap(newer.subList(i0, newer.size()), older.subList(j0, older.size()), ops);
 		if (ns != null) ops.add(new Op(Step.ALONE, ns, os));
 	}
 
+	private static boolean onlyMarkers(List<Sequence> items) {
+		for (Sequence item : items) {
+			if (!isMarker(item)) return false;
+		}
+		return true;
+	}
+
 	/**
-	 * A paragraph with no pair, beside a pair, is a further part of the pair's paragraph when at least this share of
-	 * it (2/3) is found in the part of that paragraph the pair leaves over ({@link #continues}).  PROVISIONAL: Word's
-	 * value is only known to lie above 0.48 and at or below 0.90.
+	 * The division of a pair's paragraph on the other side among the pair's paragraph on this side and others of this
+	 * side beside it ({@link Division}); or null.  The others are those with no pair, from an index up to the next
+	 * pair; and the next pair's own paragraph (CR-096 phase 4c, section 3.6): where the pairing, which is one with
+	 * one, paired a part with a changed neighbour (older X, "A B", Y; newer "A", "B", Z, where Y shares two words of
+	 * ten with B: A pairs with "A B", and B with Y), Word still splits, and deletes the neighbour whole.  A pair whose
+	 * paragraph is taken as a part is removed from the list, so what it was paired with is written whole.
+	 *
+	 * @param side the side which has the parts: the newer's for a split, the older's for a merge
+	 * @param from the first of the side's items after the pair before
+	 * @param k the pair's index in the list of pairs
 	 */
-	static final int PART_SIMILARITY_NUMERATOR = 2, PART_SIMILARITY_DENOMINATOR = 3;
+	private static Division division(List<Sequence> side, List<Sequence> other, int from, int k, List<int[]> paired,
+			boolean split, java.util.Map<String, Integer> dictionary) {
+		int s = split ? 0 : 1, seed = paired.get(k)[s];
+		Sequence whole = other.get(paired.get(k)[1 - s]);
+		while (true) {
+			int[] next = k + 1 < paired.size() ? paired.get(k + 1) : null;
+			int to = next == null ? side.size() : next[s];
+			Sequence partner = next != null && isW(side.get(to), "p") && isW(other.get(next[1 - s]), "p") ? other.get(next[1 - s]) : null;
+			if (from == seed && seed + 1 == to && partner == null) return null; // nothing beside the pair
+			Division d = Division.of(side, from, to, seed, whole, split, dictionary, partner);
+			if (d == null || d.last < to) return d;
+			paired.remove(k + 1);
+		}
+	}
+
+	/**
+	 * A part of a split or merge after its first must be found in its slice of the paragraph cut at this share or more
+	 * (17/20, {@link #continues}).  PROVISIONAL: Word's value is only known to lie above 0.80 and at or below 0.90.
+	 */
+	static final int PART_SIMILARITY_NUMERATOR = 17, PART_SIMILARITY_DENOMINATOR = 20;
 
 	/** The most cells (tokens of the paragraph cut, times those of two parts) weighed to place one cut */
 	private static final long MOST_CUT_CELLS = 4000000L;
 
 	/**
-	 * Whether a paragraph is a part of the paragraph a cut is made in, given the slice the cut leaves it: the tokens
-	 * the two have in common, in order, weighed by their characters (Word's measure, {@link Bag#anchored}), are at
-	 * least 2/3 of the longer one's characters, tested in whole numbers.
+	 * Whether a paragraph is a later part (any but the first) of the paragraph a cut is made in, given the slice the
+	 * cuts leave it: the tokens the two have in common, in order, weighed by their characters (Word's measure,
+	 * {@link Bag#anchored}), are at least 17/20 of the longer one's characters, tested in whole numbers.
 	 * <p>
-	 * The constant is provisional.  Word's own redlines of purpose-built pairs say this much (CR-096): a paragraph
-	 * split in two, or two merged, nothing else changed, is marked as a split or a merge (section 3.1: both parts
-	 * measure 1); so is one with a word of ten changed in one half (section 3.4, S1 to S4: that half measures 0.90
-	 * against its slice, 55 characters of 61); a paragraph split with both halves edited is not (section 3.2: Word
-	 * pairs the older with the first new paragraph and inserts the second whole, which measures 0.48 against its
-	 * slice, 36 characters of 75).  Two readings fit those: this one, a similarity somewhere above 0.48 and at or
-	 * below 0.90; or that what the pair deletes must run to the pair's edge beside the unpaired paragraph, with
-	 * nothing kept between (in the section 3.2 case the older's only full stop is kept after the deleted text, and in
-	 * every case marked as a split or merge nothing is).  A Word round is to tell them apart.
+	 * The constant is provisional.  Word's own redlines of purpose-built pairs say this much (CR-096 sections 3.4 and
+	 * 3.6).  A paragraph of two sentences of ten words split in two, k words of the second half replaced: with k = 1
+	 * Word marks a split (the second part measures 0.90 against its slice, 55 characters of 61); with k = 2 to 8 it
+	 * doesn't (0.80 and below, 49 of 61): it pairs the older with the first part and inserts the second whole.  Two
+	 * paragraphs merged, the second edited, likewise.  The first part is not held to this: with five of its ten words
+	 * replaced, the second intact, Word marks a split; it need only be a pair with its own slice (2/15).  So the later
+	 * parts decide, whichever part the pairing paired.
 	 *
 	 * @param common the characters of the tokens the part and its slice have in common, in order
 	 * @param part the part's characters
@@ -499,20 +659,42 @@ public class Docx4jDriver {
 	}
 
 	/**
-	 * A paragraph split into two or more, or paragraphs merged into one, as Word marks them (CR-096 phase 4b, sections
-	 * 3.1 and 3.4).  Word marks a split by inserting the first part's mark and deleting the space which joined the
-	 * parts, and a merge by deleting the first paragraph's mark and inserting a space; the words edited in either
-	 * half are marked as in any pair.  The pairing, which is one with one, pairs the paragraph cut with one of its
-	 * parts and leaves the others with no pair, to be inserted or deleted whole; this finds them, after the pairing.
+	 * A paragraph split into two or more, or paragraphs merged into one, as Word marks them (CR-096 phases 4b and 4c,
+	 * sections 3.1, 3.4 and 3.6).  Word marks a split by inserting the first part's mark and deleting the space which
+	 * joined the parts, and a merge by deleting the first paragraph's mark and inserting a space; the words edited in
+	 * either half are marked as in any pair.  The pairing, which is one with one, pairs the paragraph cut with one of
+	 * its parts and leaves the others with no pair, to be inserted or deleted whole (or pairs one with a changed
+	 * neighbour, {@link #division}); this finds them, after the pairing.
 	 * <p>
-	 * The pair is the seed.  The paragraph with no pair standing right before or after the seed's part, on the side
-	 * which has the parts (the newer's for a split, the older's for a merge), is tried: the cut paragraph's slice (at
-	 * first, all of it) is cut where the tokens the two parts have in common with their two slices, in order, weigh
-	 * most, and the paragraph is a part if it is alike enough to its slice ({@link #continues}), the seed's part still
-	 * being a pair with its own (2/15, {@link Bag#anchored}).  Its slice is measured as far as the outermost token the
-	 * two share: what lies beyond is a later part's, or text deleted (in a merge, inserted) after it.  Then the
-	 * paragraph beside that part is tried against the part's slice, and so on: three parts or more.  A pair is split
-	 * or merged, not both.
+	 * The parts are tested in document order, whichever of them the pairing paired (the seed):
+	 * <ul>
+	 * <li>every part after the first must be found in its slice of the paragraph cut at 17/20 of the longer of the two
+	 * ({@link #continues});</li>
+	 * <li>the first part need only be a pair with its slice (2/15, {@link Bag#anchored}), where the second part is
+	 * the next paragraph; with paragraphs between the two, it is held to 17/20 as well;</li>
+	 * <li>the last part's slice runs to the paragraph's end, and a middle part's to the next cut.  So three sentences
+	 * become two paragraphs, the third deleted, are not a split (the second part measures 0.5 against the two
+	 * sentences left): Word writes the first paired, and the second paragraph as a move, which here is a paragraph
+	 * inserted whole;</li>
+	 * <li>a later part's slice starts at the first token it keeps: where several cuts are as good, the last of them.
+	 * In a split that is the cut made.  In a merge the cut made is the first as good, so that text inserted where the
+	 * paragraphs join heads the second paragraph; that text is not counted against the second paragraph, as text
+	 * deleted where a split's parts met is not counted against the second part (it is in the first part's slice).
+	 * Word marks both: a sentence deleted between a split's halves, and two words inserted where two paragraphs are
+	 * merged (which, counted, would put the second at 0.84).</li>
+	 * </ul>
+	 * The parts are found one at a time, from the seed: the paragraphs with no pair after the last part, in order, then
+	 * those before the first, are tried, and the first which passes is a part.  The cut paragraph's slice (at first,
+	 * all of it) is cut where the tokens the two parts have in common with their two slices, in order, weigh most.
+	 * While a part is the last, only its own characters are counted (its slice may yet hold a later part's text); once
+	 * no more are found, the last part is tested against its slice to the paragraph's end, and one which fails is no
+	 * part, nor is the one before it if it then fails.  A pair is split or merged, not both.
+	 * <p>
+	 * Parts needn't be adjacent: paragraphs with no pair standing between two parts are written whole between them
+	 * (older "A B", newer "A", X, "B": Word inserts A's mark, inserts X whole, and B keeps the mark).  That is all
+	 * Word was seen to do, with both parts exact; so a first part reached across other paragraphs gets no allowance,
+	 * or a new paragraph some way before a pair, sharing a little with the start of the paragraph cut, would be taken
+	 * as its first part.
 	 * <p>
 	 * The cut, in a split, is right before the first older token kept in the second part: so text deleted where the
 	 * parts met, and the space which joined them, end the first paragraph, before its inserted mark, where Word puts
@@ -527,60 +709,72 @@ public class Docx4jDriver {
 	 * part but the last has its mark inserted and its own properties; the last keeps the mark, its properties diffed
 	 * against the older paragraph's, which are recorded.  A merge: every older part but the last has its mark deleted
 	 * and its own properties; the last keeps the mark, with the newer paragraph's properties, recording its own.  So
-	 * accepting gives the newer document's paragraphs and rejecting the older's, each with its properties.  (Which
-	 * paragraph Word gives which properties is unmeasured: its pairs had none.)
+	 * accepting gives the newer document's paragraphs and rejecting the older's, each with its properties, as Word's
+	 * redlines do (section 3.6).
 	 * <p>
 	 * Not a split or merge, so left as the pair and a paragraph inserted or deleted whole: a cut which would fall
 	 * inside a text token (a;b), inside a field, or inside anything but a run and its text (a hyperlink, an inline
 	 * control); a paragraph whose mark would be marked which ends a section (w:sectPr in its properties); a part with
-	 * something between it and the next (a range marker, a table); an empty paragraph.  Out of scope: a paragraph
-	 * split into parts none of which is alike enough to pair with it (each under 2/15 of it), which has no seed; and
-	 * a part which found a pair of its own elsewhere.
+	 * something other than paragraphs between it and the next (a range marker, a table); an empty paragraph.  Out of
+	 * scope: a paragraph split into parts none of which is alike enough to pair with it (each under 2/15 of it), which
+	 * has no seed.
 	 */
 	private static final class Division {
-		/** The parts' indexes in their side's list, first to last */
+		/** The first and last parts' indexes in their side's list */
 		int first, last;
-		/** The cut paragraph's slices, one for each part: paragraphs with its start tag, attributes and properties */
-		final List<Sequence> slices = new ArrayList<Sequence>();
 
 		private final List<Sequence> side;
-		private final int from, to;
+		private final int from, to, seed;
 		private final Sequence whole;
 		private final boolean split;
 		private final java.util.Map<String, Integer> dictionary;
+		private final Sequence partner; // what the side's paragraph at 'to' is paired with, if it may be taken as a part
 		private final Bag w;
+		private final long[] before; // the characters of w's tokens before each
 		private final List<Bag> parts = new ArrayList<Bag>();
-		private final List<Integer> bounds = new ArrayList<Integer>(); // each part's slice: tokens bounds[k] to bounds[k + 1]
+		private final List<Integer> at = new ArrayList<Integer>(); // each part's index in its side's list
+		private final List<Integer> bounds = new ArrayList<Integer>(); // each part's slice: w's tokens bounds[k] to bounds[k + 1]
+		private final List<Integer> heads = new ArrayList<Integer>(); // where each part's slice is measured from
+		private final List<Long> shares = new ArrayList<Long>(); // what each part has in common with its slice
 		private final List<Integer> cuts = new ArrayList<Integer>(); // where each bound between two parts is, in whole's tokens
-		private int seedAt;
+		private final List<Sequence> slices = new ArrayList<Sequence>(); // paragraphs with whole's start tag, attributes and properties
 		private int[] xml; // for each token of w, the index in whole of the text token it is of
 		private boolean[] head, tail; // whether it is the first, the last, of that text token
 
 		private Division(List<Sequence> side, int from, int to, int seed, Sequence whole, boolean split,
-				java.util.Map<String, Integer> dictionary) {
+				java.util.Map<String, Integer> dictionary, Sequence partner) {
 			this.side = side;
 			this.from = from;
 			this.to = to;
+			this.seed = seed;
 			this.whole = whole;
 			this.split = split;
 			this.dictionary = dictionary;
+			this.partner = partner;
 			w = new Bag("p", whole, dictionary);
+			before = new long[w.sequence.length + 1];
+			for (int k = 0; k < w.sequence.length; k++) before[k + 1] = before[k] + w.lengths[k];
 			parts.add(new Bag("p", side.get(seed), dictionary));
+			at.add(seed);
 			bounds.add(0);
 			bounds.add(w.sequence.length);
+			heads.add(0);
+			shares.add(0L);
 			first = last = seed;
 		}
 
 		/**
 		 * The division of this paragraph among the seed (the paragraph it is paired with, at this index in its side's
-		 * list) and the unpaired paragraphs beside it, from one index to another (exclusive); or null if none of them
-		 * is a part of it.
+		 * list) and the paragraphs beside it, from one index to another (exclusive), which have no pair, and the one
+		 * at that index if it has a partner; or null if none of them is a part of it.
 		 *
 		 * @param split whether the side is the newer's (whole, the older's paragraph, is split); else it is merged
+		 * @param partner what the side's paragraph at 'to' is paired with, where it is a paragraph which may be taken
+		 *        from its pair as a part; else null
 		 */
 		static Division of(List<Sequence> side, int from, int to, int seed, Sequence whole, boolean split,
-				java.util.Map<String, Integer> dictionary) {
-			Division d = new Division(side, from, to, seed, whole, split, dictionary);
+				java.util.Map<String, Integer> dictionary, Sequence partner) {
+			Division d = new Division(side, from, to, seed, whole, split, dictionary, partner);
 			if (d.w.characters == 0 || d.parts.get(0).characters == 0 || contentStart(whole) < 0) return null;
 			boolean after = false, before = false;
 			while (d.extend(true)) after = true;
@@ -588,7 +782,22 @@ public class Docx4jDriver {
 			if (before && !after) {
 				while (d.extend(true)) after = true; // the seed's slice is now a smaller one
 			}
-			if (!after && !before) return null;
+			// the last part, against its slice to the paragraph's end
+			while (d.parts.size() > 1) {
+				int k = d.parts.size() - 1;
+				if (continues(d.shares.get(k), d.parts.get(k).characters, d.characters(d.heads.get(k), d.w.sequence.length))) break;
+				if (d.at.get(k) == seed) return null;
+				d.parts.remove(k);
+				d.at.remove(k);
+				d.heads.remove(k);
+				d.shares.remove(k);
+				d.bounds.remove(k);
+				d.cuts.remove(k - 1);
+				d.last = d.at.get(k - 1);
+				int a = d.bounds.get(k - 1), n = d.w.sequence.length;
+				d.shares.set(k - 1, d.w.inOrder(a, n, d.parts.get(k - 1), false)[n - a]);
+			}
+			if (d.parts.size() < 2) return null;
 			int start = contentStart(whole), x0 = start;
 			for (int k = 0; k < d.parts.size(); k++) {
 				int x1 = k < d.cuts.size() ? d.cuts.get(k) : whole.size() - 1;
@@ -598,46 +807,76 @@ public class Docx4jDriver {
 			return d;
 		}
 
-		/** Tries the paragraph after the last part, or before the first, as a further part */
+		/** The slice of the paragraph cut which the paragraph at this index of the side is a part of; null if it is no part */
+		Sequence sliceOf(int index) {
+			int k = at.indexOf(index);
+			return k < 0 ? null : slices.get(k);
+		}
+
+		/** The characters of w's tokens from one to another (exclusive) */
+		private long characters(int a, int b) {
+			return b > a ? before[b] - before[a] : 0;
+		}
+
+		/**
+		 * Finds a further part: the first paragraph after the last part, or before the first, which is one.  Those
+		 * passed over stand between two parts, and are written whole.
+		 */
 		private boolean extend(boolean after) {
-			int at = after ? last + 1 : first - 1;
-			if (at < from || at >= to || !isW(side.get(at), "p")) return false;
-			if (endsSection(side.get(after ? last : at))) return false; // its mark would be the one marked
-			Bag u = new Bag("p", side.get(at), dictionary);
+			if (after && endsSection(side.get(last))) return false; // its mark would be the one marked
+			for (int i = after ? last + 1 : first - 1; after ? i < to || (i == to && partner != null) : i >= from; i += after ? 1 : -1) {
+				Sequence item = side.get(i);
+				if (!isW(item, "p")) return false; // only paragraphs stand between two parts
+				if (!after && endsSection(item)) continue;
+				Bag u = new Bag("p", item, dictionary);
+				if (u.characters > 0 && add(u, i, after)) return true;
+			}
+			return false;
+		}
+
+		/** Tries this paragraph, at this index, as the part after the last, or before the first */
+		private boolean add(Bag u, int index, boolean after) {
 			// (the bag of tokens in common is never less than those in order)
-			if (u.characters == 0 || !continues(w.bagInCommon(u), u.characters, 0)) return false;
+			long bag = w.bagInCommon(u);
+			boolean adjacent = index == (after ? last + 1 : first - 1);
+			if (after || !adjacent ? !continues(bag, u.characters, 0) : 15 * bag < 2L * u.characters) return false;
 			int size = parts.size(), endAt = after ? size - 1 : 0;
 			Bag end = parts.get(endAt);
 			int a = bounds.get(endAt), b = bounds.get(endAt + 1), length = b - a;
 			Bag one = after ? end : u, two = after ? u : end;
 			if (length < 2 || (long) length * (one.sequence.length + two.sequence.length) > MOST_CUT_CELLS) return false;
 			// cut at a + k: f[k], what the first of the two shares with the slice before it; t[k], the second with the rest
-			long[] f = w.inOrder(a, b, one, false), t = w.inOrder(a, b, two, true), characters = new long[length + 1];
-			for (int k = 0; k < length; k++) characters[k + 1] = characters[k] + w.lengths[a + k];
+			long[] f = w.inOrder(a, b, one, false), t = w.inOrder(a, b, two, true);
 			long best = -1;
-			int cut = -1;
+			int kFirst = -1, kLast = -1;
 			for (int k = 1; k < length; k++) {
 				long shared = f[k] + t[length - k];
-				// of equals: a split's last (what is deleted where the parts met ends the first), a merge's first
-				if (shared > best || (shared == best && split)) {
+				if (shared > best) {
 					best = shared;
-					cut = k;
+					kFirst = k;
 				}
+				if (shared == best) kLast = k;
 			}
+			// of equals: a split's last (what is deleted where the parts met ends the first), a merge's first
+			int cut = split ? kLast : kFirst;
+			// the second of the two, from the first token it keeps; while it is the last part, its own characters only
+			long twoShares = t[length - kLast];
+			boolean twoIsLast = after || size == 1;
+			if (!continues(twoShares, two.characters, twoIsLast ? 0 : characters(a + kLast, b))) return false;
+			if (index == to) {
+				// paired with a neighbour: a part only if more of it is in its slice than in what it is paired with
+				double paired = u.anchored(new Bag("p", partner, dictionary));
+				if (paired * u.characters >= twoShares) return false;
+			}
+			// the first of the two, at each cut as good: the first part of all need only be a pair with its slice,
+			// if the two are adjacent
+			boolean oneIsFirst = (!after || endAt == 0) && adjacent;
+			int oneHead = after ? heads.get(endAt) : a;
 			boolean[] passes = new boolean[length];
-			for (int k = 1; k < length; k++) {
+			for (int k = kFirst; k <= kLast; k++) {
 				if (f[k] + t[length - k] != best) continue;
-				long uShares = after ? t[length - k] : f[k], uSlice = after ? characters[length] - characters[k] : characters[k];
-				long endShares = after ? f[k] : t[length - k], endSlice = characters[length] - uSlice;
-				// measured against its slice as far as the outermost token it shares: what lies beyond is a later
-				// part's, or deleted (inserted) after it
-				long[] within = after ? w.inOrder(a + k, b, u, false) : w.inOrder(a, a + k, u, true);
-				int reach = within.length - 1;
-				while (reach > 0 && within[reach - 1] == uShares) reach--;
-				uSlice = after ? characters[k + reach] - characters[k] : characters[k] - characters[k - reach];
-				passes[k] = continues(uShares, u.characters, uSlice) && (endAt == seedAt
-						? 15 * endShares >= 2 * Math.max(end.characters, endSlice)
-						: continues(endShares, end.characters, endSlice));
+				long oneSlice = characters(oneHead, a + k);
+				passes[k] = oneIsFirst ? 15 * f[k] >= 2 * Math.max(one.characters, oneSlice) : continues(f[k], one.characters, oneSlice);
 			}
 			if (!passes[cut]) return false;
 			if (xml == null && !map()) return false;
@@ -666,15 +905,22 @@ public class Docx4jDriver {
 			if (chosen == null) return false;
 			if (after) {
 				parts.add(u);
+				at.add(index);
 				bounds.add(size, a + chosenAt);
+				heads.add(a + kLast);
+				shares.set(endAt, f[chosenAt]);
+				shares.add(twoShares);
 				cuts.add(chosen[0]);
-				last++;
+				last = index;
 			} else {
 				parts.add(0, u);
+				at.add(0, index);
 				bounds.add(1, a + chosenAt);
+				heads.add(1, a + kLast);
+				shares.set(0, twoShares);
+				shares.add(0, f[chosenAt]);
 				cuts.add(0, chosen[0]);
-				first--;
-				seedAt++;
+				first = index;
 			}
 			return true;
 		}
@@ -2087,6 +2333,12 @@ public class Docx4jDriver {
 		}
 
 		/**
+		 * What a pair of two paragraphs with no text weighs, at most: all the pairs of a range weighed whole (as many
+		 * as {@link #mostCandidates}' square root, 4,000) weigh less than one pair sharing text (2/15 at least).
+		 */
+		private static final double EMPTY_PAIR = 1e-6;
+
+		/**
 		 * How alike the two are, if they are alike enough to be paired first (an anchor); else -1.
 		 * <p>
 		 * Two paragraphs, or two block controls, as Word pairs paragraphs (CR-096 section 3.4): the tokens they have
@@ -2096,8 +2348,9 @@ public class Docx4jDriver {
 		 * shared); words in another order don't count; a repeated word counts each time; and punctuation counts, a
 		 * full stop one character against a word's six.  The bag of tokens in common is never less than those in
 		 * order, so two below the threshold by the bag are not measured in order.  Two with no text (empty paragraphs)
-		 * are compared by their markup, and weigh less than any pair sharing text, so an empty paragraph never takes
-		 * the place of a pair of edited ones it crosses; one with text and one without are not paired.
+		 * are compared by their markup, and weigh next to nothing ({@link #EMPTY_PAIR}): however many of them a pair
+		 * sharing text crosses, they never take its place (older P and two empty paragraphs, newer two empty
+		 * paragraphs and P edited: Word pairs P, section 3.5).  One with text and one without are not paired.
 		 * <p>
 		 * Tables, rows and cells: {@link #alike} and {@link #similarity}, as they were (CR-096 section 3.3).
 		 */
@@ -2105,7 +2358,7 @@ public class Docx4jDriver {
 			if (!text || !other.text) return alike(other) ? similarity(other) : -1;
 			boolean mine = characters > 0, theirs = other.characters > 0;
 			if (mine != theirs) return -1;
-			if (!mine) return atLeast(structure(), other.structure()) ? dice(structure(), other.structure()) / 10 : -1;
+			if (!mine) return atLeast(structure(), other.structure()) ? dice(structure(), other.structure()) * EMPTY_PAIR : -1;
 			long longer = Math.max(characters, other.characters);
 			if (15 * bagInCommon(other) < 2 * longer) return -1;
 			long common = inOrder(other);

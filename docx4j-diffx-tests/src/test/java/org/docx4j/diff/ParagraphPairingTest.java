@@ -46,7 +46,7 @@ import org.junit.Test;
 
 /**
  * In a changed range, the newer document's paragraphs are paired with the older's before their words are diffed, as
- * Word pairs them (CR-096 phase 4, sections 3.1, 3.2 and 3.4): two paragraphs alike enough by Word's measure, in
+ * Word pairs them (CR-096 phase 4, sections 3.1, 3.2 and 3.4 to 3.6): two paragraphs alike enough by Word's measure, in
  * order, one with one; a paragraph with no pair is inserted or deleted whole, its mark with it.  And the paragraph
  * mark which ends a body or a cell is never inserted or deleted.  Each case round-trips exactly: accepting all changes
  * gives the newer document and rejecting them the older, paragraph by paragraph, empty paragraphs counted, each with
@@ -165,7 +165,7 @@ public class ParagraphPairingTest {
 	/** The redline's paragraphs: each its mark (INS, DEL or kept) and its text, [+inserted+] and [-deleted-] */
 	private static List<String> view(String redline) throws Exception {
 		List<String> out = new ArrayList<String>();
-		Matcher m = Pattern.compile("(?s)<w:p[ >].*?</w:p>|<w:p/>").matcher(redline.substring(redline.indexOf("<w:body")));
+		Matcher m = Pattern.compile("(?s)<w:p(?: [^>]*)?/>|<w:p[ >].*?</w:p>").matcher(redline.substring(redline.indexOf("<w:body")));
 		while (m.find()) {
 			String p = m.group();
 			Matcher mark = Pattern.compile("(?s)<w:pPr>(?:(?!</w:pPr>).)*?<w:rPr>\\s*<w:(ins|del) ").matcher(p);
@@ -538,25 +538,25 @@ public class ParagraphPairingTest {
 	}
 
 	/**
-	 * The (provisional) constant: an unpaired paragraph is a part when 2/3 of the longer of it and its slice is in
-	 * common.  With 3 of its 10 five-letter words replaced, 36 characters of 51 are (0.71): a split, or a merge.  With
-	 * 4 replaced, 31 of 51 (0.61), or 7, it stays a paragraph inserted or deleted whole beside the pair, though it
-	 * shares words with what the pair leaves over.
+	 * The (provisional) constant, as Word's round on splits and merges bounds it (section 3.6): a part after the first
+	 * must be found in its slice at 17/20 of the longer of the two.  With 1 of its 10 five-letter words replaced, 46
+	 * characters of 51 are (0.90): a split, or a merge, as Word marks it.  With 2 replaced, 41 of 51 (0.80), or 3 or
+	 * 7, it stays a paragraph inserted or deleted whole beside the pair, as Word writes it.
 	 */
 	@Test
-	public void howMuchOfAHalfMayBeEdited() throws Exception {
-		assertTrue(Docx4jDriver.continues(36, 51, 51));
-		assertFalse(Docx4jDriver.continues(31, 51, 51));
-		assertTrue(Docx4jDriver.continues(2, 3, 3));
-		assertFalse(Docx4jDriver.continues(2, 3, 4)); // over the longer of the two
-		for (int k : new int[] { 3, 4, 7 }) {
+	public void howMuchOfALaterPartMayBeEdited() throws Exception {
+		assertTrue(Docx4jDriver.continues(46, 51, 51));
+		assertFalse(Docx4jDriver.continues(41, 51, 51));
+		assertTrue(Docx4jDriver.continues(17, 20, 20));
+		assertFalse(Docx4jDriver.continues(17, 20, 21)); // over the longer of the two
+		for (int k : new int[] { 1, 2, 3, 7 }) {
 			Body o = body(anchor(1), p("left", S1 + " " + S2), anchor(2));
 			Body n = body(anchor(1), p("center", S1), p("right", edited(S2, k)), anchor(2));
 			List<String> view = view(roundTrips(n, o));
 			assertEquals(view.toString(), 4, view.size());
-			if (k == 3) {
+			if (k == 1) {
 				assertEquals("INS " + S1 + "[- -]", view.get(1));
-				assertTrue(view.toString(), view.get(2).startsWith("kept kelso ") && view.get(2).endsWith(" oswin pradu quila rhone salva tigre."));
+				assertTrue(view.toString(), view.get(2).startsWith("kept kelso ") && view.get(2).endsWith(" mirza norba oswin pradu quila rhone salva tigre."));
 			} else {
 				assertTrue(view.toString(), view.get(1).startsWith("kept " + S1.substring(0, S1.length() - 1)));
 				assertEquals("INS [+" + edited(S2, k) + "+]", view.get(2));
@@ -564,13 +564,219 @@ public class ParagraphPairingTest {
 			// merged
 			view = view(roundTrips(o, n));
 			assertEquals(view.toString(), 4, view.size());
-			if (k == 3) {
+			if (k == 1) {
 				assertEquals("DEL " + S1, view.get(1));
-				assertTrue(view.toString(), view.get(2).startsWith("kept [+ +]kelso ") && view.get(2).endsWith(" oswin pradu quila rhone salva tigre."));
+				assertTrue(view.toString(), view.get(2).startsWith("kept [+ +]kelso ") && view.get(2).endsWith(" mirza norba oswin pradu quila rhone salva tigre."));
 			} else {
 				assertTrue(view.toString(), view.get(1).startsWith("kept " + S1.substring(0, S1.length() - 1)));
 				assertEquals("DEL [-" + edited(S2, k) + "-]", view.get(2));
 			}
+		}
+	}
+
+	/**
+	 * The first part is not held to that (section 3.6): with 5 of its 10 words replaced and the second part intact,
+	 * Word marks a split, and a merge likewise.  (The pairing pairs the paragraph cut with the intact part, which is
+	 * the more alike: the parts are tested in document order whichever was paired.)
+	 */
+	@Test
+	public void theFirstPartNeedOnlyPair() throws Exception {
+		for (int k : new int[] { 3, 5 }) {
+			Body o = body(anchor(1), p("left", S1 + " " + S2), anchor(2));
+			Body n = body(anchor(1), p("center", edited(S1, k)), p("right", S2), anchor(2));
+			List<String> view = view(roundTrips(n, o));
+			assertEquals(view.toString(), 4, view.size());
+			assertTrue(view.toString(), view.get(1).startsWith("INS alban [") && view.get(1).endsWith(" jurat.[- -]"));
+			assertEquals("kept " + S2, view.get(2));
+			view = view(roundTrips(o, n));
+			assertEquals(view.toString(), 4, view.size());
+			assertTrue(view.toString(), view.get(1).startsWith("DEL alban [") && view.get(1).endsWith(" jurat."));
+			assertEquals("kept [+ +]" + S2, view.get(2));
+		}
+	}
+
+	/**
+	 * Three sentences become two paragraphs, the third deleted: not a split (section 3.6).  The last part's slice runs
+	 * to the paragraph's end, so the second paragraph measures 0.5 against the two sentences left.  Word keeps the
+	 * first sentence, writes the second paragraph as a move and deletes the third; without moves, a pair and a
+	 * paragraph inserted whole.  Two paragraphs become one with a third sentence added at its end likewise.
+	 */
+	@Test
+	public void threeSentencesIntoTwoParagraphsIsNotASplit() throws Exception {
+		Body o = body(anchor(1), p("left", S1 + " " + S2 + " " + S3), anchor(2));
+		Body n = body(anchor(1), p("center", S1), p("right", S2), anchor(2));
+		List<String> view = view(roundTrips(n, o));
+		assertEquals(view.toString(), 4, view.size());
+		assertTrue(view.toString(), view.get(1).startsWith("kept " + S1.substring(0, S1.length() - 1)));
+		assertEquals("INS [+" + S2 + "+]", view.get(2));
+		view = view(roundTrips(o, n));
+		assertEquals(view.toString(), 4, view.size());
+		assertTrue(view.toString(), view.get(1).startsWith("kept " + S1.substring(0, S1.length() - 1)));
+		assertEquals("DEL [-" + S2 + "-]", view.get(2));
+	}
+
+	/**
+	 * Text deleted where a split's parts met is the first part's, and doesn't count against the second: a sentence
+	 * deleted between the halves is still a split, as Word marks it (section 3.6).  Merged, text inserted where the
+	 * paragraphs join heads the second paragraph, and doesn't count against it either: Word marks a merge with two
+	 * words inserted there.
+	 */
+	@Test
+	public void textDeletedOrInsertedWhereThePartsMeet() throws Exception {
+		Body o = body(anchor(1), p("left", S1 + " " + S3 + " " + S2), anchor(2));
+		Body n = body(anchor(1), p("center", S1), p("right", S2), anchor(2));
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "INS " + S1 + "[- " + S3 + " -]", "kept " + S2, "kept " + text(anchor(2))),
+				view(roundTrips(n, o)));
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "DEL " + S1, "kept [+ " + S3 + " +]" + S2, "kept " + text(anchor(2))),
+				view(roundTrips(o, n)));
+		o = body(anchor(1), p("center", S1), p("right", S2), anchor(2));
+		n = body(anchor(1), p("left", S1 + " wyvern zephyr " + S2), anchor(2));
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "DEL " + S1, "kept [+ wyvern zephyr +]" + S2, "kept " + text(anchor(2))),
+				view(roundTrips(n, o)));
+	}
+
+	/**
+	 * A new paragraph inserted between the parts: still a split (section 3.6).  The first part's mark is inserted, the
+	 * new paragraph is inserted whole, and the second part keeps the mark.  A merge with a paragraph deleted between
+	 * the two is the mirror.
+	 */
+	@Test
+	public void aParagraphBetweenTheParts() throws Exception {
+		String x = p("both", "Quite another paragraph, of its own words!");
+		Body o = body(anchor(1), p("left", S1 + " " + S2), anchor(2));
+		Body n = body(anchor(1), p("center", S1), x, p("right", S2), anchor(2));
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "INS " + S1 + "[- -]", "INS [+" + text(x) + "+]", "kept " + S2,
+				"kept " + text(anchor(2))), view(roundTrips(n, o)));
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "DEL " + S1, "DEL [-" + text(x) + "-]", "kept [+ +]" + S2,
+				"kept " + text(anchor(2))), view(roundTrips(o, n)));
+		// three parts, a paragraph between the second and the third, and an empty one between the first two
+		o = body(anchor(1), p("left", S1 + " " + S2 + " " + S3), anchor(2));
+		n = body(anchor(1), p("center", S1), p(""), p("right", S2), x, p("start", S3), anchor(2));
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "INS " + S1 + "[- -]", "INS ", "INS " + S2 + "[- -]",
+				"INS [+" + text(x) + "+]", "kept " + S3, "kept " + text(anchor(2))), view(roundTrips(n, o)));
+	}
+
+	/**
+	 * A first part reached across another paragraph gets no allowance: a new paragraph two places before the pair,
+	 * sharing two words of ten with the start of the paragraph cut, is not its first part (it is inserted whole, and
+	 * the older's first sentence is deleted in the pair).  Right before the pair, it is: the first part need only pair
+	 * with its slice.
+	 */
+	@Test
+	public void aFirstPartAcrossAnotherParagraph() throws Exception {
+		String u = "alban berol hakim ingot jalop kapok lemur mango nadir okapi.", x = p("both", "Quite another paragraph, of its own words!");
+		Body o = body(anchor(1), p("left", S1 + " " + S2), anchor(2));
+		Body n = body(anchor(1), p("center", u), x, p("right", S2), anchor(2));
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "INS [+" + u + "+]", "INS [+" + text(x) + "+]", "kept [-" + S1 + " -]" + S2,
+				"kept " + text(anchor(2))), view(roundTrips(n, o)));
+		n = body(anchor(1), p("center", u), p("right", S2), anchor(2));
+		List<String> view = view(roundTrips(n, o));
+		assertEquals(view.toString(), 4, view.size());
+		assertTrue(view.toString(), view.get(1).startsWith("INS alban berol[") && view.get(1).endsWith("[+okapi.+]"));
+		assertEquals("kept " + S2, view.get(2));
+	}
+
+	/**
+	 * A split before a weak pair (section 3.6): the older's next paragraph is replaced, and what it was shares two
+	 * words of ten with the second part, so the pairing, one with one, pairs those two.  Word still splits, deletes
+	 * the older's neighbour whole and inserts the newer's.  Not so where the second paragraph is more like the
+	 * neighbour than like the rest of the paragraph cut: then the two pairs stand.
+	 */
+	@Test
+	public void aSplitBeforeAChangedNeighbour() throws Exception {
+		String x = "Xavier yonder zealot abacus bodkin cipher dynamo eczema fathom gazebo.",
+				y = "kelso lumen hakim ingot jalop kapok lemur mango nadir okapi.", z = "Zenith yttria xyloid wombat vellum umlaut tarsus sextan rumbas quokka.";
+		Body o = body(anchor(1), p(x), p("left", S1 + " " + S2), p(y), anchor(2));
+		Body n = body(anchor(1), p("center", S1), p("right", S2), p(z), anchor(2));
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "DEL [-" + x + "-]", "INS " + S1 + "[- -]", "kept " + S2, "DEL [-" + y + "-]",
+				"INS [+" + z + "+]", "kept " + text(anchor(2))), view(roundTrips(n, o)));
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "INS [+" + x + "+]", "DEL " + S1, "kept [+ +]" + S2, "DEL [-" + z + "-]",
+				"INS [+" + y + "+]", "kept " + text(anchor(2))), view(roundTrips(o, n)));
+		// the second paragraph nearer the neighbour (50 characters of 51) than the slice (46 of 51): two pairs
+		String e = edited(S2, 1);
+		o = body(anchor(1), p("left", S1 + " " + S2), p(e.replace("tigre.", "tigre!")), anchor(2));
+		n = body(anchor(1), p("center", S1), p("right", e), anchor(2));
+		List<String> view = view(roundTrips(n, o));
+		assertEquals(view.toString(), 4, view.size());
+		for (String line : view) assertTrue(view.toString(), line.startsWith("kept "));
+	}
+
+	// --- an empty paragraph is never an anchor (phase 4c) ------------------------------------------------------
+
+	/**
+	 * An empty paragraph between a paragraph and its edited version (section 3.5, A1 to A7).  Word aligns paragraphs
+	 * with text ahead of empty ones: older P then an empty paragraph, newer an empty paragraph then P edited, is P
+	 * paired, the newer's empty paragraph inserted before it and the older's deleted after it; where the alignment
+	 * took the two empty paragraphs for an anchor, P was deleted and its edited version inserted, whole.
+	 */
+	@Test
+	public void anEmptyParagraphIsNoAnchor() throws Exception {
+		String e = p(""), c = p("center", ""), P = p("left", S1), P2 = p("left", S1.replace("fosca", "fusco")), Q = p("right", S2),
+				Q2 = p("right", S2.replace("pradu", "prida")), x = p("both", "Quite another paragraph, of its own words!");
+		String pEdited = "alban berol cadiz dorne elmar [+fusco+][-fosca-] girta holme ivrea jurat.";
+		// A1: older P, empty; newer empty, P edited
+		List<String> view = view(roundTrips(body(anchor(1), e, P2, anchor(2)), body(anchor(1), P, e, anchor(2))));
+		assertEquals(view.toString(), java.util.Arrays.asList("INS ", "kept " + pEdited, "DEL "), unordered(view.subList(1, view.size() - 1)));
+		// A2: older empty, P; newer P edited, empty: the pair's mark inserted, and the empty paragraph keeps the mark
+		view = view(roundTrips(body(anchor(1), P2, e, anchor(2)), body(anchor(1), e, P, anchor(2))));
+		assertEquals(view.toString(), java.util.Arrays.asList("DEL ", "INS " + pEdited, "kept "), unordered(view.subList(1, view.size() - 1)));
+		// A3: as A1, P unchanged
+		view = view(roundTrips(body(anchor(1), e, P, anchor(2)), body(anchor(1), P, e, anchor(2))));
+		assertEquals(view.toString(), java.util.Arrays.asList("INS ", "kept " + S1, "DEL "), view.subList(1, view.size() - 1));
+		// A4: older P, empty, Q; newer empty, P edited, Q edited
+		view = view(roundTrips(body(anchor(1), e, P2, Q2, anchor(2)), body(anchor(1), P, e, Q, anchor(2))));
+		assertEquals(view.toString(), 6, view.size());
+		assertEquals(view.toString(), java.util.Arrays.asList("INS ", "kept " + pEdited, "DEL "), unordered(view.subList(1, 4)));
+		assertTrue(view.toString(), view.get(4).startsWith("kept kelso ") && view.get(4).contains("[-pradu-]"));
+		// A5: older P and two empty; newer two empty, then P edited
+		view = view(roundTrips(body(anchor(1), e, e, P2, anchor(2)), body(anchor(1), P, e, e, anchor(2))));
+		assertEquals(view.toString(), java.util.Arrays.asList("INS ", "INS ", "kept " + pEdited, "DEL ", "DEL "), unordered(view.subList(1, view.size() - 1)));
+		// A6: as A1, the empty paragraphs centred
+		view = view(roundTrips(body(anchor(1), c, P2, anchor(2)), body(anchor(1), P, c, anchor(2))));
+		assertEquals(view.toString(), java.util.Arrays.asList("INS ", "kept " + pEdited, "DEL "), unordered(view.subList(1, view.size() - 1)));
+		// A7: older P, empty; newer X, empty, P edited
+		view = view(roundTrips(body(anchor(1), x, e, P2, anchor(2)), body(anchor(1), P, e, anchor(2))));
+		assertEquals(view.toString(), java.util.Arrays.asList("INS [+" + text(x) + "+]", "INS ", "kept " + pEdited, "DEL "), unordered(view.subList(1, view.size() - 1)));
+		// an older paragraph left after the pair: the empty paragraph is not a later part of the pair (it is that
+		// paragraph, emptied)
+		view = view(roundTrips(body(anchor(1), P2, e, anchor(2)), body(anchor(1), e, P, x, anchor(2))));
+		assertEquals(view.toString(), java.util.Arrays.asList("DEL ", "kept " + pEdited, "kept [-" + text(x) + "-]"), unordered(view.subList(1, view.size() - 1)));
+	}
+
+	/** The redline's paragraphs with each replaced word's insertion and deletion in one order (their order is phase 5's) */
+	private static List<String> unordered(List<String> view) {
+		List<String> out = new ArrayList<String>();
+		for (String line : view) out.add(line.replaceAll("\\[-([^\\[\\]]*)-\\]\\[\\+([^\\[\\]]*)\\+\\]", "[+$2+][-$1-]"));
+		return out;
+	}
+
+	/**
+	 * Empty paragraphs in both documents are still written as they are, though none anchors the alignment: a body of
+	 * nothing else has no changes; one more of them is one paragraph inserted; and beside edited paragraphs each stays
+	 * unmarked, with no property change recorded.  The same above the cap on candidate pairs, where a range is first
+	 * aligned on its items' words.
+	 */
+	@Test
+	public void emptyParagraphsInBothDocuments() throws Exception {
+		String e = p(""), c = p("center", "");
+		long was = Docx4jDriver.mostCandidates;
+		try {
+			for (int round = 0; round < 2; round++) {
+				String redline = roundTrips(body(e, c, e, e), body(e, c, e, e));
+				assertEquals(redline, 0, count(redline, "<w:(ins|del|pPrChange) "));
+				redline = roundTrips(body(e, c, e, e, e), body(e, c, e, e));
+				assertEquals(redline, 1, count(redline, "<w:(ins|del|pPrChange) "));
+				redline = roundTrips(body(e, c, e), body(e, c, e, e));
+				assertEquals(redline, 1, count(redline, "<w:(ins|del|pPrChange) "));
+				redline = roundTrips(body(e, p(S1.replace("fosca", "fusco")), c, e, p(S2.replace("pradu", "prida")), e),
+						body(e, p(S1), c, e, p(S2), e));
+				assertEquals(java.util.Arrays.asList("kept ", "kept alban berol cadiz dorne elmar [+fusco+][-fosca-] girta holme ivrea jurat.", "kept ", "kept ",
+						"kept kelso lumen mirza norba oswin [+prida+][-pradu-] quila rhone salva tigre.", "kept "), unordered(view(redline)));
+				assertEquals(redline, 0, count(redline, "<w:pPrChange "));
+				Docx4jDriver.mostCandidates = 2;
+			}
+		} finally {
+			Docx4jDriver.mostCandidates = was;
 		}
 	}
 
