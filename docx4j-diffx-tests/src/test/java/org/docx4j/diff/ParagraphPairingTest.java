@@ -711,6 +711,114 @@ public class ParagraphPairingTest {
 		assertTrue(view.toString(), view.get(2).startsWith("INS alban berol cadiz [-dorne ") && view.get(3).equals("kept " + S2));
 	}
 
+	private static String words(String stem, int n) {
+		StringBuilder b = new StringBuilder();
+		for (int i = 0; i < n; i++) b.append(i == 0 ? "" : " ").append(stem).append((char) ('a' + i % 26)).append((char) ('a' + i / 26));
+		return b.toString();
+	}
+
+	/**
+	 * Paragraphs align by their content (CR-096 5b, R14): a two-letter paragraph on both sides of a long paragraph
+	 * which both documents have doesn't take its place.  The long one stays; until then it was deleted and inserted
+	 * again, to keep two letters.
+	 */
+	@Test
+	public void aShortParagraphDoesNotTakeAnUnchangedOnesPlace() throws Exception {
+		String kept = p("This long paragraph is in both documents and stands between two short ones, " + words("mid", 12) + ".");
+		Body o = body(anchor(1), p("A paragraph of the older document, which the newer cuts down: " + words("gone", 20) + "."), kept, p("Ab"), anchor(2));
+		Body n = body(anchor(1), p("Ab"), kept, p("Ab and a good deal added to it by the newer document, " + words("come", 12) + "."), anchor(2));
+		List<String> view = view(roundTrips(n, o));
+		assertEquals(view.toString(), 1, java.util.Collections.frequency(view, "kept " + text(kept)));
+		for (String line : view) assertFalse(view.toString(), !line.startsWith("kept ") && line.contains("stands between two short ones"));
+	}
+
+	/**
+	 * A body paragraph cut to its first part is paired with it (CR-096 5b, R15): the part kept and the rest deleted,
+	 * however little of the older is left; from three words.  Not a cut to one word, not a paragraph extended from
+	 * its first part, and not in a cell: those are written whole, as before.
+	 */
+	@Test
+	public void aParagraphCutToItsFirstPart() throws Exception {
+		String rest = " " + words("rest", 60) + ".";
+		for (String first : new String[] { "Marbun delko vantis the orrin pelda sumet kesh.", "Torvan lisk orden." }) {
+			Body o = body(anchor(1), p(first + rest), anchor(2)), n = body(anchor(1), p(first), anchor(2));
+			assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "kept " + first + "[-" + rest + "-]", "kept " + text(anchor(2))), view(roundTrips(n, o)));
+			// with long neighbours
+			String before = p(words("fore", 70) + "."), after = p(words("aft", 70) + ".");
+			o = body(anchor(1), before, p(first + rest), after, anchor(2));
+			n = body(anchor(1), before, p(first), after, anchor(2));
+			assertEquals("kept " + first + "[-" + rest + "-]", view(roundTrips(n, o)).get(2));
+			// extended from it: whole
+			List<String> extended = view(roundTrips(body(anchor(1), p(first + rest), anchor(2)), body(anchor(1), p(first), anchor(2))));
+			assertEquals(extended.toString(), java.util.Arrays.asList("kept " + text(anchor(1)), "DEL [-" + first + "-]", "INS [+" + first + rest + "+]", "kept " + text(anchor(2))), extended);
+			// in a cell: whole
+			List<String> cell = view(roundTrips(body(anchor(1), tbl(p(first)), anchor(2)), body(anchor(1), tbl(p(first + rest)), anchor(2))));
+			assertEquals(cell.toString(), 3, cell.size());
+			assertEquals("kept [-" + first + rest + "-][+" + first + "+]", cell.get(1));
+		}
+		// two words (unmeasured), and one: whole
+		for (String first : new String[] { "Torvan lisk.", "Ab" }) {
+			List<String> view = view(roundTrips(body(anchor(1), p(first), anchor(2)), body(anchor(1), p(first + rest), anchor(2))));
+			assertEquals(view.toString(), java.util.Arrays.asList("kept " + text(anchor(1)), "DEL [-" + first + rest + "-]", "INS [+" + first + "+]", "kept " + text(anchor(2))), view);
+		}
+		// eight sentences, the first kept as a paragraph and the others made paragraphs of their own: the first is
+		// paired (its rest deleted), the others inserted whole.  (Word writes them as moves.)  It is not a split.
+		StringBuilder all = new StringBuilder();
+		List<String> sentences = new ArrayList<String>();
+		for (int k = 0; k < 8; k++) {
+			sentences.add(words("sen" + (char) ('a' + k), 6) + ".");
+			all.append(k == 0 ? "" : " ").append(sentences.get(k));
+		}
+		List<String> blocks = new ArrayList<String>();
+		blocks.add(anchor(1));
+		for (String sentence : sentences) blocks.add(p(sentence));
+		blocks.add(anchor(2));
+		List<String> view = view(roundTrips(body(blocks.toArray(new String[0])), body(anchor(1), p(all.toString()), anchor(2))));
+		assertEquals(view.toString(), 10, view.size());
+		assertTrue(view.toString(), view.get(1).startsWith("kept " + sentences.get(0) + "[- "));
+		for (int k = 1; k < 8; k++) assertEquals("INS [+" + sentences.get(k) + "+]", view.get(k + 1));
+	}
+
+	/**
+	 * A label paragraph beside a paragraph which starts with a label of the same form (CR-096 5b).  Older: "(a) "
+	 * alone, then "(b) Text ..".  Newer: "(a) " with a sentence after it, then the "(b)" paragraph edited.  The older
+	 * label paragraph is deleted whole and the newer inserted whole, and the "(b)" paragraphs are a pair, as Word
+	 * writes them.  With punctuation a token of its own, the label paragraph was read as merged into the next, its "("
+	 * kept as the next paragraph's.
+	 */
+	@Test
+	public void aLabelParagraphIsNotMergedIntoTheNext() throws Exception {
+		String color = "<w:color w:val=\"000000\"/>", font = "<w:rFonts w:cs=\"Times New Roman\"/>";
+		String label = pr(null, r(color, "(a) "));
+		String sentence = "Tenant shall keep the " + words("prem", 40) + " in good repair.";
+		String next = "(b) Landlord may enter the " + words("hall", 30) + " on notice of five days.";
+		Body o = body(anchor(1), label, pr(null, r(color, next)), anchor(2));
+		Body n = body(anchor(1), pr(null, r(color, "(a) ") + r(font, sentence)), pr(null, r(color, next.replace("five", "seven"))), anchor(2));
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "DEL [-(a) -]", "INS [+(a) " + sentence + "+]",
+				"kept " + next.replace("five", "[-five-][+seven+]"), "kept " + text(anchor(2))), view(roundTrips(n, o)));
+	}
+
+	/**
+	 * A label paragraph and the paragraph after it joined, the text in a run of its own formatting (CR-096 5b).
+	 * Older: "(a) " (indented), then the text.  Newer: one paragraph, "(a) " and the text, then an empty paragraph.
+	 * The label's mark is deleted and nothing else of its text is touched: the label keeps its own space (no joining
+	 * space is inserted where it already ends in one) and the text is kept.  Until then the space was deleted from
+	 * the label and inserted before the text; one build deleted and inserted the text.
+	 */
+	@Test
+	public void aLabelJoinedToItsTextKeepsItsSpace() throws Exception {
+		String color = "<w:color w:val=\"000000\"/>", font = "<w:rFonts w:cs=\"Times New Roman\"/><w:color w:val=\"000000\"/>";
+		String ind = "<w:pPr><w:ind w:left=\"432\"/></w:pPr>";
+		String text = "Marbun delko vantis the orrin pelda of " + words("clause", 12) + ",";
+		String after = p(words("after", 35) + ".");
+		Body o = body(anchor(1), "<w:p>" + ind + r(color, "(a) ") + "</w:p>", pr(null, r(font, text)), after, anchor(2));
+		Body n = body(anchor(1), "<w:p>" + ind + r(color, "(a) ") + r(font, text) + "</w:p>", "<w:p/>", after, anchor(2));
+		List<String> view = view(roundTrips(n, o));
+		for (String line : view) assertFalse(view.toString(), line.contains("[-") || line.contains("[+"));
+		assertEquals(view.toString(), "DEL (a) ", view.get(1));
+		assertTrue(view.toString(), view.get(2).endsWith(text));
+	}
+
 	/** A made-up word of this many letters (none if 0) and a space after or before it, found nowhere else */
 	private static String word(String stem, int letters, boolean spaceAfter) {
 		if (letters == 0) return "";
@@ -1010,9 +1118,9 @@ public class ParagraphPairingTest {
 		String[][][] cases = {
 				// a smart tag (as a hyperlink would be) open at the cut
 				{ { pr(null, link + r(null, S1 + " " + S2) + "</w:smartTag>") }, { pr(null, link + r(null, S1) + "</w:smartTag>"), pr(null, link + r(null, S2) + "</w:smartTag>") } },
-				// the cut inside a text token ("jurat'kelso": an apostrophe between letters stays in the word.  Until
-				// CR-096 phase 5 this was "jurat;kelso", then one token; punctuation is now a token of its own: below)
-				{ { p(S1.replace("jurat.", "jurat'") + S2) }, { p(S1.replace("jurat.", "jurat'")), p(S2) } },
+				// the cut inside a stretch of text with no white space ("jurat;kelso": a cut is made only at white space,
+				// though punctuation is a token of its own since CR-096 phase 5)
+				{ { p(S1.replace("jurat.", "jurat;") + S2) }, { p(S1.replace("jurat.", "jurat;")), p(S2) } },
 				// the first part ends a section
 				{ { p(S1 + " " + S2) }, { "<w:p>" + sect + r(null, S1) + "</w:p>", p(S2) } },
 				// a bookmark between the parts
@@ -1024,9 +1132,6 @@ public class ParagraphPairingTest {
 			assertEquals(view.toString(), 4, view.size());
 			assertTrue(view.toString(), anyWhole(view));
 		}
-		// a cut after punctuation with no space after it is a split (PROVISIONAL: Word not seen to decide it)
-		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "INS " + S1.replace("jurat.", "jurat;"), "kept " + S2, "kept " + text(anchor(2))),
-				view(roundTrips(body(anchor(1), p(S1.replace("jurat.", "jurat;")), p(S2), anchor(2)), body(anchor(1), p(S1.replace("jurat.", "jurat;") + S2), anchor(2)))));
 		// an empty paragraph is never a part
 		Body o = body(anchor(1), p("left", S1 + " " + S2), anchor(2));
 		Body n = body(anchor(1), p("center", ""), p("right", S1 + " " + S2.replace("pradu", "prida")), anchor(2));

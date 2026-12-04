@@ -32,7 +32,6 @@ import org.pageseeder.diffx.api.Equality;
 import org.pageseeder.diffx.api.Operator;
 import org.pageseeder.diffx.token.XMLToken;
 import org.pageseeder.diffx.token.XMLTokenType;
-import org.pageseeder.diffx.token.impl.CharactersToken;
 import org.pageseeder.diffx.xml.Sequence;
 
 /**
@@ -135,8 +134,13 @@ final class EditScript {
 		 * @param runs this side's runs of text, each {its start tag's index, its end tag's}, and partner, for each, the
 		 * index of the other side's run it is aligned with or -1; or both null
 		 * @param inRun filled in: each text atom inside a run of text, with its run
+		 * @param match for each of this side's tokens, the other side's token it is matched with
+		 * ({@link RunBoundaries.Aligned}), or null
+		 * @param which filled in: each word of the aligned text, with {its side, its token, its match's token}
+		 * @param equality where the alignment's equality will be: the view's own tokens are equal as it has them
 		 */
-		View(List<XMLToken> tokens, Map<XMLToken, String> words, List<int[]> runs, int[] partner, boolean newer, Map<XMLToken, Run> inRun) {
+		View(List<XMLToken> tokens, Map<XMLToken, String> words, List<int[]> runs, int[] partner, boolean newer, Map<XMLToken, Run> inRun,
+				int[] match, Map<XMLToken, int[]> which, Equality<XMLToken>[] equality) {
 			this.tokens = tokens;
 			boolean inText = false;
 			int next = 0; // the next run of text
@@ -153,10 +157,12 @@ final class EditScript {
 					StringBuilder all = new StringBuilder();
 					for (int k = i; k < j; k++) all.append(tokens.get(k).getValue());
 					// a token of its own, with all the atom's text: equal, by itself, to an atom with the same text
-					XMLToken atom = new CharactersToken(all.toString());
+					XMLToken atom = new Atom(all.toString(), equality);
 					String w = WordTokens.isWord(token) ? token.getValue() : "";
 					if (w.length() > 0) words.put(atom, w);
 					if (run != null) inRun.put(atom, run);
+					// a word of the aligned text: which side's, which token, and the other side's token it is matched with
+					if (w.length() > 0 && match != null && match[i] != RunBoundaries.NONE) which.put(atom, new int[] { newer ? 0 : 1, i, match[i] });
 					atoms.add(atom);
 					word.add(w);
 					i = j;
@@ -168,12 +174,12 @@ final class EditScript {
 				if (run != null) {
 					// the run's own tokens stand in the view as tokens which know their run
 					if (type == XMLTokenType.START_ELEMENT) {
-						open.push(new InStart(token, run));
+						open.push(new InStart(token, run, equality));
 						atom = open.peek();
 					} else if (type == XMLTokenType.END_ELEMENT && !open.isEmpty()) {
-						atom = new InEnd(token, run, open.pop());
+						atom = new InEnd(token, run, open.pop(), equality);
 					} else if (token instanceof org.pageseeder.diffx.token.AttributeToken) {
-						atom = new InAttribute((org.pageseeder.diffx.token.AttributeToken) token, run);
+						atom = new InAttribute((org.pageseeder.diffx.token.AttributeToken) token, run, equality);
 					}
 					if (i == runs.get(next)[1]) {
 						run = null;
@@ -209,6 +215,7 @@ final class EditScript {
 		/** Whether the two runs' tokens may be matched: partners, or two runs with no partner; one run is itself alone */
 		boolean matches(Run other) {
 			if (newer == other.newer) return index == other.index;
+			if (partner == RunBoundaries.NONE || other.partner == RunBoundaries.NONE) return false;
 			return partner < 0 ? other.partner < 0 : (partner == other.index && other.partner == index);
 		}
 	}
@@ -222,10 +229,17 @@ final class EditScript {
 	private static final class InStart implements org.pageseeder.diffx.token.StartElementToken {
 		final XMLToken token;
 		final Run run;
+		private final Equality<XMLToken>[] equality;
 
-		InStart(XMLToken token, Run run) {
+		InStart(XMLToken token, Run run, Equality<XMLToken>[] equality) {
 			this.token = token;
 			this.run = run;
+			this.equality = equality;
+		}
+
+		@Override
+		public boolean equals(XMLToken other) {
+			return equality[0].equals(this, other);
 		}
 
 		@Override
@@ -254,11 +268,18 @@ final class EditScript {
 		final XMLToken token;
 		final Run run;
 		final InStart start;
+		private final Equality<XMLToken>[] equality;
 
-		InEnd(XMLToken token, Run run, InStart start) {
+		InEnd(XMLToken token, Run run, InStart start, Equality<XMLToken>[] equality) {
 			this.token = token;
 			this.run = run;
 			this.start = start;
+			this.equality = equality;
+		}
+
+		@Override
+		public boolean equals(XMLToken other) {
+			return equality[0].equals(this, other);
 		}
 
 		@Override
@@ -278,7 +299,7 @@ final class EditScript {
 
 		@Override
 		public boolean match(org.pageseeder.diffx.token.StartElementToken other) {
-			return other == start || start.equals(other);
+			return other == start || start.equals((XMLToken) other);
 		}
 
 		@Override
@@ -296,10 +317,17 @@ final class EditScript {
 	private static final class InAttribute implements org.pageseeder.diffx.token.AttributeToken {
 		final org.pageseeder.diffx.token.AttributeToken token;
 		final Run run;
+		private final Equality<XMLToken>[] equality;
 
-		InAttribute(org.pageseeder.diffx.token.AttributeToken token, Run run) {
+		InAttribute(org.pageseeder.diffx.token.AttributeToken token, Run run, Equality<XMLToken>[] equality) {
 			this.token = token;
 			this.run = run;
+			this.equality = equality;
+		}
+
+		@Override
+		public boolean equals(XMLToken other) {
+			return equality[0].equals(this, other);
 		}
 
 		@Override
@@ -328,6 +356,54 @@ final class EditScript {
 		}
 	}
 
+	/**
+	 * A text atom in a view: a word and the delimiters after it, or delimiters alone.  It is equal to another, by
+	 * itself, as the alignment's equality has the two (so that the algorithm's slicing of a common start and end,
+	 * which asks the tokens, agrees with its table, which asks the equality).
+	 */
+	private static final class Atom implements org.pageseeder.diffx.token.TextToken {
+		private final String text;
+		private final Equality<XMLToken>[] equality;
+
+		Atom(String text, Equality<XMLToken>[] equality) {
+			this.text = text;
+			this.equality = equality;
+		}
+
+		@Override
+		public String getCharacters() {
+			return text;
+		}
+
+		@Override
+		public boolean equals(XMLToken other) {
+			return equality[0].equals(this, other);
+		}
+
+		/**
+		 * Of its text.  NOT consistent with equals, which is the alignment's (two atoms equal by their word may hold
+		 * other delimiters, and hash apart): nothing hashes atoms, and nothing may; the maps here which they key are
+		 * identity maps.
+		 */
+		@Override
+		public int hashCode() {
+			return text.hashCode();
+		}
+
+		@Override
+		public boolean equals(Object o) {
+			return o instanceof XMLToken && equals((XMLToken) o);
+		}
+	}
+
+	/** Two tokens by what they are: two atoms by their text, any others by their own equality (the sequence's own tokens') */
+	private static boolean plain(XMLToken x, XMLToken y) {
+		if (x instanceof Atom || y instanceof Atom) {
+			return x.getType() == XMLTokenType.TEXT && y.getType() == XMLTokenType.TEXT && x.getValue().equals(y.getValue());
+		}
+		return own(x).equals(own(y));
+	}
+
 	/** The sequence's own token a view's token stands for */
 	private static XMLToken own(XMLToken token) {
 		return token instanceof InStart ? ((InStart) token).token : token instanceof InEnd ? ((InEnd) token).token
@@ -349,7 +425,7 @@ final class EditScript {
 			@Override
 			public boolean equals(XMLToken x, XMLToken y) {
 				Run rx = run(x), ry = run(y);
-				if (rx != null && ry != null ? !rx.matches(ry) : (rx != null ? rx : ry) != null && (rx != null ? rx : ry).partner >= 0) return false;
+				if (rx != null && ry != null ? !rx.matches(ry) : (rx != null ? rx : ry) != null && (rx != null ? rx : ry).partner != -1) return false;
 				XMLToken ox = own(x), oy = own(y);
 				return ox == x && oy == y ? eq.equals(x, y) : ox.equals(oy);
 			}
@@ -384,18 +460,26 @@ final class EditScript {
 	 * The edit script turning the older sequence into the newer, added to the two lists: an operator and its token,
 	 * the tokens being the sequences' own.  Not yet checked ({@link Docx4jDriver#problemWith}).
 	 *
-	 * @param runs the two sequences' runs of text and their partners ({@link RunBoundaries#runs}), or null
+	 * @param text the two sequences, with their text aligned ({@link RunBoundaries#aligned})
 	 * @param byWord false to align every atom by all its text, a word and its delimiters together: the script to
 	 * fall back on where the one aligned by words can't be written
 	 */
-	static void of(Sequence newer, Sequence older, boolean byWord, RunBoundaries.Runs runs, List<Operator> operators, List<XMLToken> tokens) {
+	static void of(RunBoundaries.Aligned text, boolean byWord, List<Operator> operators, List<XMLToken> tokens) {
+		Sequence newer = text.newer, older = text.older;
+		RunBoundaries.Runs runs = text.runs;
 		final Map<XMLToken, String> words = new IdentityHashMap<XMLToken, String>();
 		final Map<XMLToken, Run> inRun = new IdentityHashMap<XMLToken, Run>();
-		View a = new View(newer.tokens(), words, runs == null ? null : runs.newer, runs == null ? null : runs.newerPartner, true, inRun);
-		View b = new View(older.tokens(), words, runs == null ? null : runs.older, runs == null ? null : runs.olderPartner, false, inRun);
+		final Map<XMLToken, int[]> which = new IdentityHashMap<XMLToken, int[]>();
+		@SuppressWarnings("unchecked")
+		final Equality<XMLToken>[] equality = new Equality[1];
+		View a = new View(newer.tokens(), words, runs == null ? null : runs.newer, runs == null ? null : runs.newerPartner, true, inRun,
+				byWord ? text.newerMatch : null, which, equality);
+		View b = new View(older.tokens(), words, runs == null ? null : runs.older, runs == null ? null : runs.olderPartner, false, inRun,
+				byWord ? text.olderMatch : null, which, equality);
 		final List<Operator> aligned = new ArrayList<Operator>();
-		Equality<XMLToken> eq = byWord ? byWord(words) : BY_TEXT;
-		MatrixXMLAlgorithm algorithm = new MatrixXMLAlgorithm(runs == null ? eq : withRuns(eq, inRun));
+		Equality<XMLToken> eq = byWord ? byWord(words, which) : BY_TEXT;
+		equality[0] = runs == null ? eq : withRuns(eq, inRun);
+		MatrixXMLAlgorithm algorithm = new MatrixXMLAlgorithm(equality[0]);
 		// The slicer takes the two sequences' common start and end out of the table.  It compares tokens by their
 		// own equals, so it takes only atoms equal in all their text, which ours matches too; where two atoms are
 		// equal by their words alone it stops, and the table decides.  It is on (it was off in this class's first
@@ -461,7 +545,8 @@ final class EditScript {
 			if (token.getType() == XMLTokenType.START_ELEMENT) {
 				if (depth == 1) {
 					properties = WordTokens.starts(token, "rPr");
-					if (!properties && !WordTokens.starts(token, "t")) return -1;
+					if (!properties && !WordTokens.starts(token, "t") && !WordTokens.starts(token, "tab") && !WordTokens.starts(token, "br")
+							&& !WordTokens.starts(token, "softHyphen")) return -1;
 				}
 				depth++;
 			} else if (token.getType() == XMLTokenType.END_ELEMENT) {
@@ -474,13 +559,20 @@ final class EditScript {
 	}
 
 	/** Two atoms with a word are equal when their words are; any other two tokens when they are equal */
-	private static Equality<XMLToken> byWord(final Map<XMLToken, String> words) {
+	private static Equality<XMLToken> byWord(final Map<XMLToken, String> words, final Map<XMLToken, int[]> which) {
 		return new Equality<XMLToken>() {
 			@Override
 			public boolean equals(XMLToken x, XMLToken y) {
+				// a word of the aligned text equals the word it is matched with there, and no other: the alignment of
+				// the text is made once (RunBoundaries), and where two are as long this algorithm's walk doesn't choose
+				int[] ax = which.get(x), ay = which.get(y);
+				if (ax != null || ay != null) {
+					if (ax == null || ay == null) return false;
+					return ax[0] == ay[0] ? ax[1] == ay[1] : ax[2] == ay[1];
+				}
 				String wx = words.get(x), wy = words.get(y);
 				if (wx != null || wy != null) return wx != null && wx.equals(wy);
-				return x.equals(y);
+				return plain(x, y);
 			}
 		};
 	}
@@ -489,7 +581,7 @@ final class EditScript {
 	private static final Equality<XMLToken> BY_TEXT = new Equality<XMLToken>() {
 		@Override
 		public boolean equals(XMLToken x, XMLToken y) {
-			return x.equals(y);
+			return plain(x, y);
 		}
 	};
 

@@ -143,17 +143,14 @@ public class Docx4jDriver {
 	private static String script(Sequence newer, Sequence older, List<Operator> operators, List<XMLToken> tokens) {
 		if (noScript) return "not made: a test asked for none";
 		final Sequence givenNewer = newer, givenOlder = older;
-		// the same run boundaries on both sides in the text they share, so that the runs can be matched
-		Sequence[] aligned = RunBoundaries.aligned(newer, older);
-		newer = aligned[0];
-		older = aligned[1];
-		RunBoundaries.Runs runs = RunBoundaries.runs(newer, older); // which run of text is which
-		EditScript.of(newer, older, true, runs, operators, tokens);
+		// the two sides' text aligned by its words: the same run boundaries on both sides, which run is which, which word
+		RunBoundaries.Aligned aligned = RunBoundaries.aligned(newer, older);
+		EditScript.of(aligned, true, operators, tokens);
 		String problem = problemWith(operators, tokens);
 		if (problem == null) return null;
 		List<Operator> operators2 = new ArrayList<Operator>();
 		List<XMLToken> tokens2 = new ArrayList<XMLToken>();
-		EditScript.of(newer, older, false, runs, operators2, tokens2);
+		EditScript.of(aligned, false, operators2, tokens2);
 		if (problemWith(operators2, tokens2) != null) {
 			// the last try: diffx's own script of the two sequences as they were given, every token by its own
 			// equality, as all scripts were until CR-096 phase 5 (words alternating, the insertion first)
@@ -327,7 +324,7 @@ public class Docx4jDriver {
 	 */
 	static void diffRange(List<Sequence> newer, List<Sequence> older, LegacyDiffOutput formatter) {
 		List<Op> ops = new ArrayList<Op>();
-		planRange(newer, older, false, false, ops);
+		planRange(newer, older, false, false, false, ops);
 		for (Op op : ops) write(op, formatter);
 	}
 
@@ -366,6 +363,7 @@ public class Docx4jDriver {
 		boolean parts; // PARAGRAPHS: not diffed; the older's content deleted, then the newer's inserted
 		int range = -1; // the changed range it is of; -1 for an item outside them
 		boolean apart; // SAME: an empty paragraph in both documents, found in a changed range, which it is no part of
+		boolean cuts; // whether its container pairs a paragraph cut to its first part (plan): for a control's content
 
 		Op(Step step, Sequence n, Sequence o) {
 			this.step = step;
@@ -394,13 +392,19 @@ public class Docx4jDriver {
 	 *
 	 * @param recordRows whether paired rows record their older properties (a table whose grid's columns change)
 	 * @param blocks whether the items are block-level content (a body's, a cell's), whose paragraphs are paired
+	 * @param cuts whether a paragraph cut to its first part is paired with it ({@link Bag#cutFrom}): in a body, or a
+	 *        block control's content there, not in a cell.  Handed down from the comparison's root, and on to a
+	 *        control's content by its step: nothing of one comparison is kept where another could see it.
 	 */
-	private static List<Op> plan(List<Sequence> newer, List<Sequence> older, boolean recordRows, boolean blocks) {
+	private static List<Op> plan(List<Sequence> newer, List<Sequence> older, boolean recordRows, boolean blocks, boolean cuts) {
 		List<Op> ops = new ArrayList<Op>();
 		if (newer.isEmpty() && older.isEmpty()) return ops;
 		if (newer.isEmpty() || older.isEmpty()) {
-			planRange(newer, older, recordRows, blocks, ops);
-			for (Op op : ops) op.range = 0;
+			planRange(newer, older, recordRows, blocks, cuts, ops);
+			for (Op op : ops) {
+				op.range = 0;
+				op.cuts = cuts;
+			}
 			return ops;
 		}
 		// the items aligned: all of them or, among blocks, those which aren't empty paragraphs
@@ -430,6 +434,7 @@ public class Docx4jDriver {
 				}
 			}
 		}
+		if (blocks) byContent(anchors, newer, older);
 		anchors.add(new int[] { newer.size(), older.size() });
 		int i0 = 0, j0 = 0, r = 0;
 		for (int[] anchor : anchors) {
@@ -439,7 +444,7 @@ public class Docx4jDriver {
 				for (Sequence item : sn) ops.add(new Op(Step.SAME, item, item));
 			} else if (!sn.isEmpty() || !so.isEmpty()) {
 				int from = ops.size();
-				planRange(sn, so, recordRows, blocks, ops);
+				planRange(sn, so, recordRows, blocks, cuts, ops);
 				boolean open = false;
 				for (int k = from; k < ops.size(); k++) {
 					Op op = ops.get(k);
@@ -457,7 +462,63 @@ public class Docx4jDriver {
 			i0 = anchor[0] + 1;
 			j0 = anchor[1] + 1;
 		}
+		for (Op op : ops) op.cuts = cuts;
 		return ops;
+	}
+
+	/**
+	 * Paragraphs align by their content (CR-096 5b, R14).  The alignment of a container's items counts them, and
+	 * where two alignments keep as many it took either: older [.., a long paragraph X, "Ab"], newer ["Ab", X, ..]
+	 * kept "Ab", two characters, and deleted and inserted X, where Word keeps X.  So each anchor is weighed against
+	 * the items it stands between: where an item of the older's before it is also the newer's after it (or the
+	 * other way round), and holds more text than the anchor, that item is the anchor instead.
+	 */
+	private static void byContent(List<int[]> anchors, List<Sequence> newer, List<Sequence> older) {
+		for (int k = 0; k < anchors.size(); k++) {
+			int[] anchor = anchors.get(k);
+			int n0 = k == 0 ? -1 : anchors.get(k - 1)[0], o0 = k == 0 ? -1 : anchors.get(k - 1)[1];
+			int n1 = k + 1 < anchors.size() ? anchors.get(k + 1)[0] : newer.size(), o1 = k + 1 < anchors.size() ? anchors.get(k + 1)[1] : older.size();
+			long most = characters(newer.get(anchor[0]));
+			int[] better = null;
+			for (int way = 0; way < 2; way++) {
+				// way 0: the newer's items before the anchor against the older's after it; way 1: the other way round
+				// (by a fingerprint of their tokens: a sequence's own hash code is too weak to key a map on)
+				java.util.Map<Long, Integer> before = new java.util.HashMap<Long, Integer>();
+				if (way == 0) for (int i = n0 + 1; i < anchor[0]; i++) before.put(fingerprint(newer.get(i)), i);
+				else for (int j = o0 + 1; j < anchor[1]; j++) before.put(fingerprint(older.get(j)), j);
+				if (before.isEmpty()) continue;
+				for (int x = (way == 0 ? anchor[1] : anchor[0]) + 1; x < (way == 0 ? o1 : n1); x++) {
+					Sequence item = way == 0 ? older.get(x) : newer.get(x);
+					Integer y = before.get(fingerprint(item));
+					if (y == null || isBlank(item) || !item.equals(way == 0 ? newer.get(y) : older.get(y))) continue;
+					long weight = characters(item);
+					if (weight > most) {
+						most = weight;
+						better = way == 0 ? new int[] { y, x } : new int[] { x, y };
+					}
+				}
+			}
+			if (better != null) anchors.set(k, better);
+		}
+	}
+
+	private static long fingerprint(Sequence item) {
+		long h = 1125899906842597L;
+		for (XMLToken token : item.tokens()) {
+			h = 31 * h + token.getType().ordinal();
+			h = 31 * h + String.valueOf(token.getName()).hashCode();
+			h = 31 * h + String.valueOf(token.getValue()).hashCode();
+		}
+		return h;
+	}
+
+	/** The characters of an item's text, white space aside */
+	private static long characters(Sequence item) {
+		long n = 0;
+		for (XMLToken token : item.tokens()) {
+			if (token.getType() == XMLTokenType.TEXT && !token.isWhitespace()) n += token.getValue().length();
+		}
+		return n;
 	}
 
 	private static boolean allBlank(List<Sequence> items) {
@@ -498,17 +559,17 @@ public class Docx4jDriver {
 		return true;
 	}
 
-	private static void planRange(List<Sequence> newer, List<Sequence> older, boolean recordRows, boolean blocks, List<Op> ops) {
+	private static void planRange(List<Sequence> newer, List<Sequence> older, boolean recordRows, boolean blocks, boolean cuts, List<Op> ops) {
 		int i0 = 0, j0 = 0;
 		for (int[] pair : pairs(newer, older)) {
-			planStretch(newer.subList(i0, pair[0]), older.subList(j0, pair[1]), blocks, ops);
+			planStretch(newer.subList(i0, pair[0]), older.subList(j0, pair[1]), blocks, cuts, ops);
 			Op op = new Op(Step.ELEMENTS, newer.get(pair[0]), older.get(pair[1]));
 			op.record = recordRows && isW(op.n, "tr");
 			ops.add(op);
 			i0 = pair[0] + 1;
 			j0 = pair[1] + 1;
 		}
-		planStretch(newer.subList(i0, newer.size()), older.subList(j0, older.size()), blocks, ops);
+		planStretch(newer.subList(i0, newer.size()), older.subList(j0, older.size()), blocks, cuts, ops);
 	}
 
 	/** The block-level items a stretch pairs by their words: paragraphs, and content controls */
@@ -544,7 +605,7 @@ public class Docx4jDriver {
 	 * diffed as tokens with what is beside it (diffx could match its start tag with another row's and insert a cell in
 	 * it, a row wider than either document).
 	 */
-	private static void planStretch(List<Sequence> newer, List<Sequence> older, boolean blocks, List<Op> ops) {
+	private static void planStretch(List<Sequence> newer, List<Sequence> older, boolean blocks, boolean cuts, List<Op> ops) {
 		if (newer.isEmpty() && older.isEmpty()) return;
 		if (holdsRow(newer) || holdsRow(older)) {
 			ops.add(stretch(newer, older, "holds a row or cell"));
@@ -564,7 +625,7 @@ public class Docx4jDriver {
 			older = older.subList(0, older.size() - 1);
 		}
 		int i0 = 0, j0 = 0;
-		List<int[]> paired = pairs(newer, older, PARAGRAPH_OR_CONTROL, true);
+		List<int[]> paired = pairs(newer, older, PARAGRAPH_OR_CONTROL, true, cuts);
 		java.util.Map<String, Integer> dictionary = new java.util.HashMap<String, Integer>();
 		for (int k = 0; k < paired.size(); k++) {
 			int[] pair = paired.get(k);
@@ -572,7 +633,9 @@ public class Docx4jDriver {
 			int n0 = pair[0], n1 = n0, o0 = pair[1], o1 = o0;
 			Division split = null, merge = null;
 			boolean paragraphs = isW(n, "p") && isW(o, "p");
-			if (paragraphs && !n.equals(o)) {
+			// (Not for a pair which is one only as a paragraph cut to its first part, Bag.cutFrom: Word keeps that part,
+			// deletes the rest, and inserts the paragraphs after it whole (as moves), where they are the rest's sentences.)
+			if (paragraphs && !n.equals(o) && alike(n, o)) {
 				// the paragraphs with no pair beside this pair, up to the next pair, and the next pair's: are any
 				// further parts of it?  (A pair whose paragraph is taken as a part is removed from the list.)
 				split = division(newer, older, i0, k, paired, true, dictionary);
@@ -883,6 +946,7 @@ public class Docx4jDriver {
 			int start = contentStart(whole), x0 = start;
 			for (int k = 0; k < d.parts.size(); k++) {
 				int x1 = k < d.cuts.size() ? d.cuts.get(k) : whole.size() - 1;
+				if (!split && k < d.cuts.size()) x1 = pastOwnSpace(whole, x1, side.get(d.at.get(k)));
 				d.slices.add(slice(whole, start, x0, x1));
 				x0 = x1;
 			}
@@ -1086,6 +1150,38 @@ public class Docx4jDriver {
 			return k == n;
 		}
 
+		/** Whether a token is text which isn't white space */
+		private static boolean text(XMLToken token) {
+			return token.getType() == XMLTokenType.TEXT && !token.isWhitespace();
+		}
+
+		/**
+		 * In a merge, the cut after an older part, moved past the white space which that part itself ends with: the
+		 * older "(x) " (a label and its space) merged with the paragraph after it keeps its space, which is no
+		 * joining space inserted.  Until CR-096 5b the cut was always before the space, so that space was deleted
+		 * from the label and inserted again at the head of the text which followed.
+		 */
+		private static int pastOwnSpace(Sequence whole, int x, Sequence part) {
+			List<XMLToken> tokens = whole.tokens(), own = part.tokens();
+			int e = own.size() - 1;
+			while (e >= 0 && own.get(e).getType() == XMLTokenType.END_ELEMENT) e--;
+			int spaces = 0;
+			while (e - spaces >= 0 && own.get(e - spaces).getType() == XMLTokenType.TEXT && own.get(e - spaces).isWhitespace()) spaces++;
+			if (spaces == 0) return x;
+			for (int k = 0; k < spaces; k++) {
+				if (x + k >= tokens.size() || tokens.get(x + k).getType() != XMLTokenType.TEXT || !tokens.get(x + k).equals(own.get(e - spaces + 1 + k))) return x;
+			}
+			int y = x + spaces;
+			if (y < tokens.size() && tokens.get(y).getType() == XMLTokenType.TEXT) return y; // more text in the run: cut there
+			// the run ends with that space: the cut is after the run
+			int closed = 0;
+			while (y < tokens.size() && tokens.get(y).getType() == XMLTokenType.END_ELEMENT && closed < 2) {
+				y++;
+				closed++;
+			}
+			return closed == 2 ? y : x;
+		}
+
 		/**
 		 * Where in whole's tokens a cut before w's token c is made, and whether it falls between two runs (1, else 0);
 		 * or null if it can't be made there.
@@ -1096,10 +1192,17 @@ public class Docx4jDriver {
 			if (split) {
 				if (!head[c]) return null;
 				x = xml[c]; // white space before it is the first part's: the space which joined the two, deleted
+				if (text(tokens.get(x - 1))) return null;
 			} else {
 				if (!tail[c - 1]) return null;
 				x = xml[c - 1] + 1; // white space after it is the second part's: the space which joins them, inserted
+				if (text(tokens.get(x))) return null;
 			}
+			// (A cut is made only at white space or between two elements, never between two tokens of one stretch of
+			// text with no space between them: "(e) Text .." is not the end of a paragraph "(" and a paragraph
+			// "e) Text ..".  Since CR-096 phase 5 punctuation is a token of its own, and without this a label paragraph
+			// "(x) " beside a paragraph starting "(e) " was read as merged into it, the label made of the one's "(" and
+			// the other's "e)".  Word deletes the label paragraph whole.)
 			List<Integer> open = open(tokens, contentStart(whole), x);
 			if (open == null) return null;
 			if (split) {
@@ -1615,7 +1718,7 @@ public class Docx4jDriver {
 			else diffParagraph(op.n, op.o, op.mark, op.parts, formatter);
 			break;
 		case ALONE:
-			if (isW(op.n, "sdt")) diffControl(op.n, op.o, formatter);
+			if (isW(op.n, "sdt")) diffControl(op.n, op.o, formatter, op.cuts);
 			else diffAlone(op.n, op.o, formatter);
 			break;
 		default:
@@ -1785,7 +1888,7 @@ public class Docx4jDriver {
 	 * added at the control's end (a contents control given an entry) had its mark inserted, and rejecting the changes
 	 * left it there, empty.  A control without one w:sdtContent on each side is diffed alone ({@link #diffAlone}).
 	 */
-	private static void diffControl(Sequence newer, Sequence older, LegacyDiffOutput formatter) {
+	private static void diffControl(Sequence newer, Sequence older, LegacyDiffOutput formatter, boolean cuts) {
 		int na = attributesEnd(newer), oa = attributesEnd(older);
 		List<Sequence> nc = children(newer, na), oc = children(older, oa);
 		int ni = only(nc, "sdtContent"), oi = only(oc, "sdtContent");
@@ -1806,7 +1909,7 @@ public class Docx4jDriver {
 		Sequence content = nc.get(ni), olderContent = oc.get(oi);
 		int ca = attributesEnd(content);
 		for (int i = 0; i < ca; i++) formatter.handle(Operator.MATCH, content.getToken(i));
-		diffChildren(children(content, ca), children(olderContent, attributesEnd(olderContent)), formatter, false, true);
+		diffChildren(children(content, ca), children(olderContent, attributesEnd(olderContent)), formatter, false, true, cuts);
 		formatter.handle(Operator.MATCH, content.getToken(content.size() - 1));
 		formatter.handle(Operator.MATCH, newer.getToken(newer.size() - 1));
 	}
@@ -1882,14 +1985,15 @@ public class Docx4jDriver {
 			boolean columns = named(np, "tblGrid") != null && named(op, "tblGrid") != null
 					&& gridColumns(named(np, "tblGrid")) != gridColumns(named(op, "tblGrid"));
 			writeProperties(kind, newer.getToken(0), np, op, columns, 0, 0, formatter);
-			diffChildren(nr, or, formatter, columns, false);
+			diffChildren(nr, or, formatter, columns, false, false);
 		} else if ("tr".equals(kind)) {
 			boolean recorded = record || !spans(nr).equals(spans(or));
 			writeProperties(kind, newer.getToken(0), np, op, recorded, 0, 0, formatter);
 			diffCells(nr, or, formatter, recorded);
 		} else {
 			writeProperties(kind, newer.getToken(0), np, op, record, absorbs, absorbsWidth, formatter);
-			diffChildren(nr, or, formatter, false, "tc".equals(kind)); // a cell's content: blocks, as a body's
+			// a cell's content: blocks, as a body's; but no paragraph cut to its first part is paired there
+			diffChildren(nr, or, formatter, false, "tc".equals(kind), false);
 		}
 		formatter.handle(Operator.MATCH, newer.getToken(newer.size() - 1));
 	}
@@ -2194,7 +2298,7 @@ public class Docx4jDriver {
 	 * ({@link #plan}).
 	 */
 	static void diffChildren(List<Sequence> newer, List<Sequence> older, LegacyDiffOutput formatter) {
-		diffChildren(newer, older, formatter, false, false);
+		diffChildren(newer, older, formatter, false, false, false);
 	}
 
 	/**
@@ -2203,8 +2307,8 @@ public class Docx4jDriver {
 	 *        ({@link #lastMark})
 	 */
 	private static void diffChildren(List<Sequence> newer, List<Sequence> older, LegacyDiffOutput formatter,
-			boolean recordRows, boolean blocks) {
-		List<Op> ops = plan(newer, older, recordRows, blocks);
+			boolean recordRows, boolean blocks, boolean cuts) {
+		List<Op> ops = plan(newer, older, recordRows, blocks, cuts);
 		if (blocks) lastMark(ops);
 		for (Op op : ops) write(op, formatter);
 	}
@@ -2349,20 +2453,33 @@ public class Docx4jDriver {
 	}
 
 	/**
+	 * The fewest words a newer body paragraph must have to be paired with an older one it is the first part of
+	 * ({@link Bag#cutFrom}).  Word pairs a paragraph cut to its first sentence and one cut to its first three words,
+	 * and writes whole one cut to a single two-letter word (CR-096 section 3.10).  PROVISIONAL at its edge: two words
+	 * are unmeasured.
+	 */
+	static final int CUT_WORDS = 3;
+
+	/**
 	 * @param anchorsOnly whether only the anchors are pairs, as Word pairs paragraphs (CR-096 sections 3.2 and 3.4):
 	 *        two not alike enough to be an anchor ({@link #anchor}) are not paired, however many are left over
 	 */
 	static List<int[]> pairs(List<Sequence> newer, List<Sequence> older, java.util.Set<String> kinds, boolean anchorsOnly) {
+		return pairs(newer, older, kinds, anchorsOnly, false);
+	}
+
+	/** @param cuts whether a newer paragraph cut to an older one's first part is paired with it ({@link Bag#cutFrom}) */
+	static List<int[]> pairs(List<Sequence> newer, List<Sequence> older, java.util.Set<String> kinds, boolean anchorsOnly, boolean cuts) {
 		java.util.Map<String, Integer> words = new java.util.HashMap<String, Integer>();
 		List<Integer> ni = new ArrayList<Integer>(), oi = new ArrayList<Integer>();
 		List<Bag> nb = new ArrayList<Bag>(), ob = new ArrayList<Bag>();
 		for (int i = 0; i < newer.size(); i++) {
 			String kind = kindOf(newer.get(i), kinds);
-			if (kind != null) { ni.add(i); nb.add(new Bag(kind, newer.get(i), words)); }
+			if (kind != null) { ni.add(i); nb.add(new Bag(kind, newer.get(i), words)); nb.get(nb.size() - 1).side = cuts ? 1 : 0; }
 		}
 		for (int j = 0; j < older.size(); j++) {
 			String kind = kindOf(older.get(j), kinds);
-			if (kind != null) { oi.add(j); ob.add(new Bag(kind, older.get(j), words)); }
+			if (kind != null) { oi.add(j); ob.add(new Bag(kind, older.get(j), words)); ob.get(ob.size() - 1).side = cuts ? -1 : 0; }
 		}
 		List<int[]> out = new ArrayList<int[]>();
 		if (ni.isEmpty() || oi.isEmpty()) return out;
@@ -2511,6 +2628,9 @@ public class Docx4jDriver {
 		private final Sequence item;
 		private final java.util.Map<String, Integer> dictionary;
 		private final int hash;
+		/** which document's it is, where a cut paragraph is paired (not in a cell): 1 the newer's, -1 the older's; else 0 */
+		int side = 0;
+		private int wordTokens; // its tokens which are words (letters and digits)
 		/** a paragraph or a block control, measured as Word measures two paragraphs ({@link #anchored}) */
 		private final boolean text;
 		private int[] sequence, lengths; // its text's tokens in order, and each one's characters
@@ -2613,6 +2733,7 @@ public class Docx4jDriver {
 						dictionary.put("t" + key, id);
 					}
 					sequence[k] = id;
+					if (Character.isLetterOrDigit(key.codePointAt(0))) wordTokens++;
 					lengths[k] = key.codePointCount(0, key.length());
 					weighed[k] = ((long) id << 24) | Math.min(lengths[k], 0xFFFFFF);
 					characters += lengths[k];
@@ -2650,6 +2771,10 @@ public class Docx4jDriver {
 		 */
 		double anchored(Bag other) {
 			if (!text || !other.text) return alike(other) ? similarity(other) : -1;
+			if (side != 0 && other.side == -side) {
+				Bag n = side > 0 ? this : other, o = side > 0 ? other : this;
+				if (n.cutFrom(o)) return (double) n.characters / o.characters;
+			}
 			boolean mine = characters > 0, theirs = other.characters > 0;
 			if (mine != theirs) return -1;
 			if (!mine) return atLeast(structure(), other.structure()) ? dice(structure(), other.structure()) * EMPTY_PAIR : -1;
@@ -2657,6 +2782,23 @@ public class Docx4jDriver {
 			if (15 * bagInCommon(other) < 2 * longer) return -1;
 			long common = inOrder(other);
 			return 15 * common >= 2 * longer ? (double) common / longer : -1;
+		}
+
+		/**
+		 * Whether this (a newer body paragraph) is the older one cut to its first part: its tokens are the older's
+		 * first tokens, at least {@link #CUT_WORDS} of them words, and the older has more.  Word pairs the two however
+		 * little of the older is left (2% measured), keeps the part and deletes the rest (CR-096 5b, R15); by the
+		 * measure alone they are not a pair below 2/15.  Not the other way round: a paragraph extended from a short
+		 * one is written whole (sections 3.4 and 3.10).  Not in a cell, where Word writes the cut whole too.
+		 */
+		boolean cutFrom(Bag older) {
+			if (!"p".equals(kind) || !"p".equals(older.kind)) return false;
+			int n = sequence.length;
+			if (n == 0 || n >= older.sequence.length || wordTokens < CUT_WORDS) return false;
+			for (int k = 0; k < n; k++) {
+				if (sequence[k] != older.sequence[k]) return false;
+			}
+			return true;
 		}
 
 		/** The characters of the tokens the two have in common, in whatever order: never less than those in order */
@@ -2891,7 +3033,7 @@ public class Docx4jDriver {
 				}
 			}
 			log.debug("top level LCS - determining top level LCS...");
-			List<Op> ops = plan(leftES, rightES, false, blocks);
+			List<Op> ops = plan(leftES, rightES, false, blocks, blocks && !"tc".equals(xml1.getLocalName()));
 
 			LegacyDiffOutput formatter = new LegacyDiffOutput(out, false);
 

@@ -25,17 +25,15 @@
         </w:r>
     </w:p>
     <w:p>
-        <w:pPr>
-            <w:rPr>
-                <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="1"/>
-            </w:rPr>
-        </w:pPr>
-        <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="2">
+        <w:r>
+            <w:t xml:space="preserve">The </w:t>
+        </w:r>
+        <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="1">
             <w:r>
-                <w:delText xml:space="preserve">The green </w:delText>
+                <w:delText xml:space="preserve">green </w:delText>
             </w:r>
         </w:del>
-        <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="3">
+        <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="2">
             <w:r>
                 <w:rPr>
                     <w:b/>
@@ -45,49 +43,21 @@
                 <w:delText xml:space="preserve">parrot</w:delText>
             </w:r>
         </w:del>
-        <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="4">
+        <w:ins w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="3">
             <w:r>
-                <w:delText xml:space="preserve"> jumped over the </w:delText>
+                <w:t xml:space="preserve"> brown </w:t>
             </w:r>
-        </w:del>
-        <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="5">
+        </w:ins>
+        <w:ins w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="4">
             <w:r>
                 <w:rPr>
-                    <w:u w:val="single"/>
+                    <w:b/>
+                    <w:sz w:val="28"/>
+                    <w:szCs w:val="28"/>
                 </w:rPr>
-                <w:delText xml:space="preserve">lazy</w:delText>
+                <w:t xml:space="preserve">fox</w:t>
             </w:r>
-        </w:del>
-        <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="6">
-            <w:r>
-                <w:delText xml:space="preserve"> dog.</w:delText>
-            </w:r>
-        </w:del>
-    </w:p>
-    <w:p>
-        <w:pPr>
-            <w:rPr>
-                <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="7"/>
-            </w:rPr>
-        </w:pPr>
-        <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="8">
-            <w:r>
-                <w:delText xml:space="preserve">The quick brown fox jumped high high over the lazy dog.</w:delText>
-            </w:r>
-        </w:del>
-    </w:p>
-    <w:p>
-        <w:r>
-            <w:t xml:space="preserve">The  brown </w:t>
-        </w:r>
-        <w:r>
-            <w:rPr>
-                <w:b/>
-                <w:sz w:val="28"/>
-                <w:szCs w:val="28"/>
-            </w:rPr>
-            <w:t xml:space="preserve">fox</w:t>
-        </w:r>
+        </w:ins>
         <w:r>
             <w:t xml:space="preserve"> jumped over the </w:t>
         </w:r>
@@ -95,23 +65,78 @@
             <w:rPr>
                 <w:u w:val="single"/>
             </w:rPr>
-            <w:t xml:space="preserve">lazy old</w:t>
+            <w:t xml:space="preserve">lazy</w:t>
         </w:r>
         <w:r>
-            <w:t xml:space="preserve"> dog.</w:t>
+            <w:rPr>
+                <w:u w:val="single"/>
+                <w:rPrChange w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="5">
+                    <w:rPr/>
+                </w:rPrChange>
+            </w:rPr>
+            <w:t xml:space="preserve"> </w:t>
+        </w:r>
+        <w:ins w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="6">
+            <w:r>
+                <w:rPr>
+                    <w:u w:val="single"/>
+                </w:rPr>
+                <w:t xml:space="preserve">old</w:t>
+            </w:r>
+        </w:ins>
+        <w:ins w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="7">
+            <w:r>
+                <w:t xml:space="preserve"> </w:t>
+            </w:r>
+        </w:ins>
+        <w:r>
+            <w:t xml:space="preserve">dog.</w:t>
+        </w:r>
+    </w:p>
+    <w:p>
+        <w:r>
+            <w:t xml:space="preserve">The quick brown fox jumped high high over the lazy dog.</w:t>
         </w:r>
     </w:p>
     <w:p>
         <w:pPr>
             <w:rPr>
-                <w:ins w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="9"/>
+                <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="8"/>
             </w:rPr>
         </w:pPr>
-        <w:ins w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="10">
+        <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="9">
             <w:r>
-                <w:t xml:space="preserve">The quick brown fox jumped high high over the lazy dog.</w:t>
+                <w:delText xml:space="preserve">The  brown </w:delText>
             </w:r>
-        </w:ins>
+        </w:del>
+        <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="10">
+            <w:r>
+                <w:rPr>
+                    <w:b/>
+                    <w:sz w:val="28"/>
+                    <w:szCs w:val="28"/>
+                </w:rPr>
+                <w:delText xml:space="preserve">fox</w:delText>
+            </w:r>
+        </w:del>
+        <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="11">
+            <w:r>
+                <w:delText xml:space="preserve"> jumped over the </w:delText>
+            </w:r>
+        </w:del>
+        <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="12">
+            <w:r>
+                <w:rPr>
+                    <w:u w:val="single"/>
+                </w:rPr>
+                <w:delText xml:space="preserve">lazy old</w:delText>
+            </w:r>
+        </w:del>
+        <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="13">
+            <w:r>
+                <w:delText xml:space="preserve"> dog.</w:delText>
+            </w:r>
+        </w:del>
     </w:p>
     <w:p>
         <w:r>

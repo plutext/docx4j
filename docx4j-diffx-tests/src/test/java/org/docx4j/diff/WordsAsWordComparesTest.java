@@ -277,6 +277,99 @@ public class WordsAsWordComparesTest {
 		assertEquals("K50: one run [-holds-][+keeps+] this whole sentence.", marked(roundTrips(edited, older)).get(1));
 	}
 
+	/**
+	 * Ties (CR-096 5b, R10; round 11).  Among alignments keeping as many words: the one keeping most delimiters
+	 * beside them; then the earlier of two equal words, so that the change goes as late as it can.
+	 */
+	@Test
+	public void ties() throws Exception {
+		for (String expected : new String[] {
+				// a doubled word loses its second
+				"Marbun delko vantis [-vantis -]orrin pelda sumet.",
+				"the [-the -]cat sat on the mat",
+				// the middle of three is the one replaced
+				"Sumet orrin kesh [-kesh-][+dosk+] kesh fenn ubrik sollan.",
+				// (as before: words inserted beside the words they follow take the space after them)
+				"The notice period [+for either party +]applies.",
+				"Items a, b, [+x, +]c apply." }) {
+			assertMarked(expected, false);
+		}
+		// New text which holds a word of the old ("a"), put in before "; a further ..": the older's "a" stays with
+		// the "; a" after the new text, which keeps the semicolon beside it, not with the "a" inside the new text
+		String font = "<w:rFonts w:cs=\"Times New Roman\"/>";
+		String head = "The seller delivers the goods on time, ", tail = "; a further item follows here, and no more.";
+		String added = "and the buyer pays a fair price for them";
+		Body older = body(anchor(1), p(r(null, head) + r(null, tail)), anchor(2));
+		Body newer = body(anchor(1), p(r(null, head) + r(font, added) + r(null, tail)), anchor(2));
+		assertEquals(head + "[+" + added + "+]" + tail, marked(roundTrips(newer, older)).get(1));
+		assertEquals(head + "[-" + added + "-]" + tail, marked(roundTrips(older, newer)).get(1));
+		// the same where the new text starts with the word after the semicolon
+		String tail2 = "; orrin pelda follows here, and no more.", added2 = "orrin kesh and the buyer pays for them";
+		older = body(anchor(1), p(r(null, head) + r(null, tail2)), anchor(2));
+		newer = body(anchor(1), p(r(null, head) + r(font, added2) + r(null, tail2)), anchor(2));
+		assertEquals(head + "[+" + added2 + "+]" + tail2, marked(roundTrips(newer, older)).get(1));
+	}
+
+	/**
+	 * A tab or a break in a run of its own is a delimiter, as a space is (CR-096 5b, R11): between two changed words
+	 * it is deleted and inserted with them, each side's in one stretch; beside one changed word it is kept.  (A run
+	 * holding only a tab or break has no text: its w:del or w:ins shows here as empty brackets.)
+	 */
+	@Test
+	public void aTabOrBreakIsADelimiter() throws Exception {
+		for (String element : new String[] { "<w:tab/>", "<w:br/>" }) {
+			String between = "<w:r>" + element + "</w:r>";
+			Body older = body(anchor(1), p(r(null, "Alpha bravo") + between + r(null, "charlie delta.")), anchor(2));
+			Body newer = body(anchor(1), p(r(null, "Alpha echo") + between + r(null, "foxtrot delta.")), anchor(2));
+			String redline = roundTrips(newer, older);
+			assertEquals(redline, "Alpha [-bravo-][--][-charlie-][+echo+][++][+foxtrot+] delta.", marked(redline).get(1));
+			assertEquals(redline, 2, count(redline, element.replace("/>", "")) - 0);
+			newer = body(anchor(1), p(r(null, "Alpha echo") + between + r(null, "charlie delta.")), anchor(2));
+			redline = roundTrips(newer, older);
+			assertEquals(redline, "Alpha [-bravo-][+echo+]charlie delta.", marked(redline).get(1));
+			assertEquals(redline, 1, count(redline, element.replace("/>", "")));
+		}
+	}
+
+	/**
+	 * Soft hyphens (CR-096 5b, R12).  A w:softHyphen element doesn't end a word: "data", the element, "base" is one
+	 * word, replaced whole when "base" becomes "bank".  The soft hyphen character (U+00AD) is a token of its own:
+	 * "data" and the character are kept and "base" replaced.
+	 */
+	@Test
+	public void softHyphens() throws Exception {
+		String hyphen = "<w:r><w:softHyphen/></w:r>";
+		Body older = body(anchor(1), p(r(null, "The data") + hyphen + r(null, "base is kept.")), anchor(2));
+		Body newer = body(anchor(1), p(r(null, "The data") + hyphen + r(null, "bank is kept.")), anchor(2));
+		assertEquals("The [-data-][--][-base-][+data+][++][+bank+] is kept.", marked(roundTrips(newer, older)).get(1));
+		assertMarked("The data\u00ad[-base-][+bank+] is kept.", false);
+	}
+
+	/**
+	 * A changed stretch across a formatting boundary is one change (CR-096 5b, R13): each side's text of it deleted
+	 * or inserted run by run, the deleted first, and no space at the boundary kept inside it.
+	 */
+	@Test
+	public void aChangedStretchAcrossAFormattingBoundary() throws Exception {
+		Body older = body(anchor(1), p(r(null, "Fenn ubrik alpha ") + r("<w:b/>", "bravo") + r(null, " charlie delta sollan taven.")), anchor(2));
+		Body newer = body(anchor(1), p(r(null, "Fenn ubrik alpha echo foxtrot delta sollan taven.")), anchor(2));
+		assertEquals("Fenn ubrik alpha [-bravo-][- charlie-][+echo foxtrot+] delta sollan taven.", marked(roundTrips(newer, older)).get(1));
+		assertEquals("Fenn ubrik alpha [-echo foxtrot-][+bravo+][+ charlie+] delta sollan taven.", marked(roundTrips(older, newer)).get(1));
+	}
+
+	/**
+	 * A phrase which a short paragraph repeats, with a run inserted after its first occurrence and one deleted after
+	 * its second: each occurrence is kept where it stands.  (One build deleted the second and wrote it again.)
+	 */
+	@Test
+	public void aRepeatedPhraseIsKeptWhereItStands() throws Exception {
+		String color = "<w:color w:val=\"000000\"/>", font = "<w:rFonts w:cs=\"Times New Roman\"/><w:color w:val=\"000000\"/>";
+		String phrase = "Torvan lisk orden marbun ";
+		Body older = body(anchor(1), p(r(color, phrase) + r(color, ". " + phrase) + r(font, "yeld sollan") + r(color, ".")), anchor(2));
+		Body newer = body(anchor(1), p(r(color, phrase) + r(font, "quill taven") + r(color, ". " + phrase) + r(color, ".")), anchor(2));
+		assertEquals(phrase + "[+quill taven+]. " + phrase + "[-yeld sollan-].", marked(roundTrips(newer, older)).get(1));
+	}
+
 	private static int count(String s, String what) {
 		return s.split(what, -1).length - 1;
 	}
@@ -466,7 +559,8 @@ public class WordsAsWordComparesTest {
 				{ "on\u2026 until", "on|\u2026| |until" },
 				{ "\"approved\" \u201capproved\u201d", "\"|approved|\"| |\u201c|approved|\u201d" },
 				{ "\u672c\u5951\u7d04\u306f\u65e5\u672c\u6cd5\u306b\u6e96\u62e0\u3059\u308b\u3002", "\u672c\u5951\u7d04|\u306f|\u65e5\u672c\u6cd5|\u306b|\u6e96\u62e0|\u3059\u308b|\u3002" },
-				{ "\ud55c\uad6d \ubc95\ub960\uc774", "\ud55c\uad6d| |\ubc95\ub960\uc774" } };
+				{ "\ud55c\uad6d \ubc95\ub960\uc774", "\ud55c\uad6d| |\ubc95\ub960\uc774" },
+				{ "co\u00adoperate", "co|\u00ad|operate" } }; // the soft hyphen character is a token of its own (round 11)
 		for (String[] c : cases) assertEquals(c[0], c[1], String.join("|", WordTokens.split(c[0])));
 	}
 
@@ -481,7 +575,6 @@ public class WordsAsWordComparesTest {
 				{ "'tis the dogs'", "'|tis| |the| |dogs|'" }, // an apostrophe at a word's edge
 				{ "a\u00a0b", "a|\u00a0|b" }, // a no-break space: white space
 				{ "a\tb", "a|\t|b" },
-				{ "co\u00adoperate", "co\u00adoperate" }, // a soft hyphen stays in the word
 				{ "10\u201320", "10|\u2013|20" }, // an unspaced en dash
 				{ "snake_case", "snake|_|case" },
 				{ "e\u0301t\u00e9", "e\u0301t\u00e9" }, // a combining mark stays with its letter
@@ -493,8 +586,7 @@ public class WordsAsWordComparesTest {
 				{ "\u30b3\u30fc\u30d2\u30fc\u3092\u98f2\u3080", "\u30b3\u30fc\u30d2\u30fc|\u3092|\u98f2|\u3080" },
 				{ "\uff7a\uff70\uff8b\uff70", "\uff7a\uff70\uff8b\uff70" } }; // and half-width
 		for (String[] c : cases) assertEquals(c[0], c[1], String.join("|", WordTokens.split(c[0])));
-		// a tie the alignment breaks: a repeated word; an item added to a list
-		assertMarked("[-the -]the cat sat on the mat", false);
+		// a tie the alignment breaks: an item added to a list (repeated words are measured: ties)
 		assertMarked("Items a, b, [+x, +]c apply.", false);
 		// One case Word was seen to write otherwise (round 2, M5, where a new paragraph follows): it keeps nothing
 		// between "of " and the full stop.  docx4j keeps "quality", as Word keeps "gebofa" in the same shape (grouping).

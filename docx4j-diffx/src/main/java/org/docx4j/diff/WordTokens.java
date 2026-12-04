@@ -89,11 +89,15 @@ final class WordTokens {
 		return OTHER;
 	}
 
-	/** Whether this code point stays in the token it follows: a combining mark, a soft hyphen, a joiner */
+	/**
+	 * Whether this code point stays in the token it follows: a combining mark, a joiner.  Not the soft hyphen
+	 * character (U+00AD), which is a token of its own: Word keeps "data" and the soft hyphen and replaces "base"
+	 * (CR-096 section 3.10; a w:softHyphen element is another matter, RunBoundaries).
+	 */
 	private static boolean continues(int cp) {
 		int type = Character.getType(cp);
 		return type == Character.NON_SPACING_MARK || type == Character.COMBINING_SPACING_MARK
-				|| type == Character.ENCLOSING_MARK || cp == 0x00AD || cp == 0x200C || cp == 0x200D;
+				|| type == Character.ENCLOSING_MARK || cp == 0x200C || cp == 0x200D;
 	}
 
 	/**

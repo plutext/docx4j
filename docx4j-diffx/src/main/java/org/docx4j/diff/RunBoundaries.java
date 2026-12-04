@@ -29,36 +29,60 @@ import org.pageseeder.diffx.token.XMLTokenType;
 import org.pageseeder.diffx.xml.Sequence;
 
 /**
- * Gives two sequences the same run boundaries inside the text they share, before they are diffed (CR-096 phase 5).
+ * Aligns the text of two sequences by its words, whatever runs it is in, before they are diffed, and from that
+ * alignment gives the two the same run boundaries, says which run is which, and which word is which (CR-096
+ * phase 5 and its revision 5b).
  * <p>
- * <b>Why.</b>  The diff is of XML tokens, and text is matched only inside elements which are themselves matched:
- * text can't be matched across a run boundary which one side alone has.  An older sentence in one run, the newer
- * with one word of it made bold (three runs): the older run is matched with the newer's first, and everything
- * after the bold word was deleted from it and inserted again in the newer's runs.  Where both documents happened
- * to have boundaries at the same places the runs lined up, and the change was written as a change of formatting
- * (w:rPrChange); {@link Differencer#mergeRuns} takes away the boundaries which are only an editing session's, so
- * that is no longer left to chance.
+ * <b>Why.</b>  The diff is of XML tokens, and its algorithm knows nothing of runs or words:
+ * <ul>
+ * <li>text is matched only inside elements which are themselves matched, so not across a run boundary which one
+ * side alone has: an older sentence in one run, the newer with one word of it made bold (three runs), had
+ * everything after the bold word deleted and inserted again;</li>
+ * <li>every w:r start tag equals every other, and so do the tags inside two runs, so a run's tags were taken from
+ * one run and its text from another;</li>
+ * <li>among alignments as long as each other, its walk takes the first it meets, which puts a change before the
+ * equal word it could follow.</li>
+ * </ul>
+ * <b>The text.</b>  Each side is read as a stream of entries: the tokens ({@link WordTokens}) of each run of text
+ * (a w:r holding its properties and one w:t, as {@link Differencer#mergeRuns} leaves text); a run holding only a
+ * w:tab or only a w:br, which is a delimiter as a space is; and a run holding only a w:softHyphen, which doesn't
+ * end a word: the word runs on across it (Word replaces "data", soft hyphen, "base" whole when "base" becomes
+ * "bank"; but the U+00AD character is a token of its own, WordTokens).  Anything else between two runs (a bookmark,
+ * a hyperlink's tags, a paragraph's, a run of any other content) is a barrier: nothing is aligned across it but
+ * other barriers.
  * <p>
- * <b>What.</b>  The two sides' text is aligned by its words, whatever runs they are in (a longest common
- * subsequence of the word tokens of {@link WordTokens}; the delimiters right after and right before a matched word
- * are matched while they are equal).  Then, for each place where one side has a boundary between two runs of text:
- * the other side's run is split once, before the match of the nearest matched token after the boundary; or, where
- * the token right before the boundary is matched and the one right after it isn't, after that one's match.  (In
- * text both have, the two are one place.  In changed text, what the other side has between the two matches stays
- * with the run on the side of the boundary where this side's changed text is.)  A split closes the
- * run's w:t and w:r and opens them again, with the run's own attributes and properties: the same text in two runs
- * formatted alike, which is no change.  Both sides are done, each from the other's boundaries as they were.  The
- * diff then finds a run for a run, and writes a difference in their properties as it always did.
+ * <b>The alignment.</b>  A longest common subsequence of the words (and barriers).  Among alignments as long as
+ * each other, the one keeping most delimiters beside its matched words is taken (older "; l next" keeps its "l"
+ * with the newer's "l" after a semicolon, not with one in the middle of new text); then
+ * the earlier of two equal words is kept, so that a change goes as late as it can, as Word puts it:
+ * "siduvo siduvo tugola" against "siduvo tugola" deletes the second siduvo; "kilo kilo kilo" against "kilo lima
+ * kilo" replaces the middle one (CR-096 section 3.10).  Between two matched words, what the two sides have is one
+ * changed stretch, less the delimiters they share at its start and at its end, which are matched too (a space, a
+ * comma, a tab).
  * <p>
- * <b>Which runs.</b>  Only a run holding its properties and one w:t, as mergeRuns leaves a run of text; a run with
- * anything else (a tab, a break, a field's characters, a drawing ..) is neither split nor a boundary to split
- * the other side at, and anything else between two runs (a bookmark, a hyperlink's tags, a paragraph's) keeps the
- * runs either side of it apart: no boundary is found there.
- * <p>
+ * <b>What is made of it.</b>
+ * <ul>
+ * <li><i>Run boundaries.</i>  For each place where one side has a boundary between two runs: the other side's run
+ * of text is split once, before the match of the nearest matched token after the boundary; or, where the token
+ * right before the boundary is matched and the one right after it isn't, after that one's match.  A split closes
+ * the run's w:t and w:r and opens them again, with the run's own attributes and properties: the same text in two
+ * runs formatted alike, which is no change.  The diff then finds a run for a run, and writes a difference in their
+ * properties as it always did (a w:rPrChange).</li>
+ * <li><i>A changed stretch in more than one run</i> on either side (it crosses a formatting boundary, or holds a
+ * tab, a break or a soft hyphen): both sides are split at its two ends, and its runs are matched with nothing.
+ * They are then deleted whole and inserted whole, the deleted first, each with its own formatting, as Word writes
+ * such a stretch: older "alpha ", bold "bravo", " charlie delta" against "alpha echo foxtrot delta" is "bravo"
+ * deleted, " charlie" deleted, "echo foxtrot" inserted.  Until 5b the space at the boundary was kept inside the
+ * stretch, and a tab or break between two changed words was kept between them.</li>
+ * <li><i>Which run is which</i> ({@link Runs}): a run's partner is the run of the other side holding most of the
+ * words its own are matched with, where that is mutual; a tab's or break's, the one it is matched with.</li>
+ * <li><i>Which word is which</i>: for each word, the word of the other side it is matched with.  The diff is held
+ * to both ({@link EditScript}).</li>
+ * </ul>
  * <b>Provisional</b>, unmeasured in Word: a boundary inside a word ("f" bold, "ox" not, against "fox") is not
- * a place the other side's word is split at (the word is set apart in a run of its own, and is deleted and
- * inserted); and a boundary in or beside changed text splits the other side at the nearest matched tokens, which
- * may not be where Word would put the formatting change.
+ * a place the other side's word is split at; a boundary in or beside changed text splits the other side at the
+ * nearest matched tokens; a tab, break or soft hyphen inside a run of text (not in a run of its own) makes that
+ * run a barrier.
  *
  * @since 17.3.8
  */
@@ -71,27 +95,46 @@ final class RunBoundaries {
 	/** The most cells of the alignment's table: over it, the sequences are left as they are */
 	private static final long MOST_CELLS = 4000000L;
 
+	/** A run's partner where it may be matched with no run: it lies in a changed stretch of several runs */
+	static final int NONE = -2;
+
+	private static final int TEXT = 0, TAB = 1, BREAK = 2, SOFT_HYPHEN = 3;
+
+	/**
+	 * Which of two equal words is kept where either could be: the earlier (true), so that the change goes as late as
+	 * it can.  Word's round on ties measured that in two shapes (a doubled word losing its second; the middle of
+	 * three replaced, CR-096 section 3.10).  PROVISIONAL in its generality: another shape (a list whose items end
+	 * alike) may go the other way; false keeps the later.  Not final: the one place which decides.
+	 */
+	static boolean tiesLate = true;
+
 	private static boolean isW(XMLToken token, XMLTokenType type, String local) {
 		if (token.getType() != type || !W_NS.equals(token.getNamespaceURI())) return false;
 		String name = token.getName();
 		return local.equals(name) || (name != null && name.endsWith(":" + local));
 	}
 
-	/** One side: its tokens, its runs of text, and its text as a stream of entries (a text token, or a barrier) */
+	/** One side: its tokens, its runs, and its text as a stream of entries */
 	private static final class Side {
 		final List<XMLToken> tokens;
-		/** each run of text: {its w:r's index, its first text token's, its w:t end tag's} (the w:r's end tag follows) */
+		/** each run: {its w:r's index, its first text token's, its w:t end tag's, its kind, its w:r end tag's} */
 		final List<int[]> runs = new ArrayList<int[]>();
 		final List<String> value = new ArrayList<String>(); // an entry's text; null for a barrier
-		final List<Integer> token = new ArrayList<Integer>(); // its token's index
-		final List<Integer> run = new ArrayList<Integer>(); // its run's index in runs
-		boolean boundaries; // whether two runs of text stand next to each other
+		final List<Integer> token = new ArrayList<Integer>(); // its token's index (a tab's or break's: its run's)
+		final List<Integer> run = new ArrayList<Integer>(); // its run's index in runs; -1 for a barrier
+		/** the units: {first entry, entry after the last}; a word (with the soft hyphens and words it runs on to), a delimiter, a barrier */
+		final List<int[]> units = new ArrayList<int[]>();
+		final List<String> key = new ArrayList<String>(); // a unit's text; null for a barrier
+		final List<Boolean> anchor = new ArrayList<Boolean>(); // whether it is a word or a barrier
+		int[] unitMatch; // for each unit, the other side's unit it is matched with, or -1
+		int[] match; // for each entry, likewise
 
 		Side(List<XMLToken> tokens) {
 			this.tokens = tokens;
 			boolean barrier = true; // (nothing before the first run)
 			for (int i = 0; i < tokens.size(); ) {
 				int[] r = textRun(i);
+				if (r == null) r = specialRun(i);
 				if (r == null) {
 					if (!barrier) {
 						value.add(null);
@@ -102,23 +145,52 @@ final class RunBoundaries {
 					i++;
 					continue;
 				}
-				if (!barrier && r[2] > r[1]) boundaries = true;
-				for (int k = r[1]; k < r[2]; k++) {
-					value.add(tokens.get(k).getValue());
-					token.add(k);
+				if (r[3] == TEXT) {
+					for (int k = r[1]; k < r[2]; k++) {
+						value.add(tokens.get(k).getValue());
+						token.add(k);
+						run.add(runs.size());
+						barrier = false;
+					}
+				} else {
+					StringBuilder v = new StringBuilder(r[3] == TAB ? "\t" : r[3] == BREAK ? "\n" : "\u00ad");
+					for (int k = r[1] + 1; k < r[2]; k++) v.append(tokens.get(k).getName()).append('=').append(tokens.get(k).getValue()).append(' ');
+					value.add(v.toString());
+					token.add(r[0]);
 					run.add(runs.size());
 					barrier = false;
 				}
 				runs.add(r);
-				i = r[2] + 2;
+				i = r[4] + 1;
+			}
+			for (int e = 0; e < value.size(); ) {
+				int end = e + 1;
+				String v = value.get(e);
+				boolean word = v != null && kind(e) == TEXT && WordTokens.isWord(v);
+				if (word) {
+					StringBuilder k = new StringBuilder(v);
+					// a word runs on across a soft hyphen in a run of its own
+					while (end + 1 < value.size() && kind(end) == SOFT_HYPHEN && kind(end + 1) == TEXT && WordTokens.isWord(value.get(end + 1))) {
+						k.append(value.get(end)).append(value.get(end + 1));
+						end += 2;
+					}
+					v = k.toString();
+				}
+				units.add(new int[] { e, end });
+				key.add(v);
+				anchor.add(v == null || word);
+				e = end;
 			}
 		}
 
-		/** The run of text starting at this token, or null: a w:r start tag, its attributes, a w:rPr or none, one w:t of text */
-		private int[] textRun(int i) {
-			int n = tokens.size();
-			if (!isW(tokens.get(i), XMLTokenType.START_ELEMENT, "r")) return null;
-			int j = i + 1;
+		int kind(int entry) {
+			int r = run.get(entry);
+			return r < 0 ? -1 : runs.get(r)[3];
+		}
+
+		/** Skips a run's start tag, its attributes and its properties: the index of what follows, from the start tag's */
+		private int content(int i) {
+			int n = tokens.size(), j = i + 1;
 			while (j < n && tokens.get(j).getType() == XMLTokenType.ATTRIBUTE) j++;
 			if (j < n && isW(tokens.get(j), XMLTokenType.START_ELEMENT, "rPr")) {
 				int depth = 0;
@@ -129,72 +201,273 @@ final class RunBoundaries {
 				}
 				j++;
 			}
+			return j;
+		}
+
+		/** The run of text starting at this token, or null: a w:r start tag, its attributes, a w:rPr or none, one w:t of text */
+		private int[] textRun(int i) {
+			int n = tokens.size();
+			if (!isW(tokens.get(i), XMLTokenType.START_ELEMENT, "r")) return null;
+			int j = content(i);
 			if (j >= n || !isW(tokens.get(j), XMLTokenType.START_ELEMENT, "t")) return null;
 			j++;
 			while (j < n && tokens.get(j).getType() == XMLTokenType.ATTRIBUTE) j++;
 			int from = j;
 			while (j < n && tokens.get(j).getType() == XMLTokenType.TEXT) j++;
 			if (j + 1 >= n || tokens.get(j).getType() != XMLTokenType.END_ELEMENT || tokens.get(j + 1).getType() != XMLTokenType.END_ELEMENT) return null;
-			return new int[] { i, from, j };
+			return new int[] { i, from, j, TEXT, j + 1 };
 		}
 
-		boolean anchor(int entry) {
-			String v = value.get(entry);
-			return v == null || WordTokens.isWord(v);
+		/** The run starting at this token which holds only a w:tab, a w:br or a w:softHyphen, or null: [1] is that element's index, [2] its end tag's */
+		private int[] specialRun(int i) {
+			int n = tokens.size();
+			if (!isW(tokens.get(i), XMLTokenType.START_ELEMENT, "r")) return null;
+			int j = content(i);
+			if (j >= n) return null;
+			int kind = isW(tokens.get(j), XMLTokenType.START_ELEMENT, "tab") ? TAB : isW(tokens.get(j), XMLTokenType.START_ELEMENT, "br") ? BREAK
+					: isW(tokens.get(j), XMLTokenType.START_ELEMENT, "softHyphen") ? SOFT_HYPHEN : -1;
+			if (kind < 0) return null;
+			int e = j + 1;
+			while (e < n && tokens.get(e).getType() == XMLTokenType.ATTRIBUTE) e++;
+			if (e + 1 >= n || tokens.get(e).getType() != XMLTokenType.END_ELEMENT || tokens.get(e + 1).getType() != XMLTokenType.END_ELEMENT) return null;
+			return new int[] { i, j, e, kind, e + 1 };
+		}
+	}
+
+	/** A changed stretch: each side's entries, {newer's first, after its last, older's first, after its last} */
+	private static List<int[]> align(Side a, Side b) {
+		List<Integer> wa = new ArrayList<Integer>(), wb = new ArrayList<Integer>(); // the anchors: unit indexes
+		for (int u = 0; u < a.units.size(); u++) if (a.anchor.get(u)) wa.add(u);
+		for (int u = 0; u < b.units.size(); u++) if (b.anchor.get(u)) wb.add(u);
+		int n = wa.size(), m = wb.size(), start = 0, end = 0;
+		// the common start and end, taken without the table: equal words with equal delimiters between them (a word
+		// equal to the next but with other delimiters before it may not be the one to match: beside)
+		while (start < n && start < m && same(a, wa.get(start), b, wb.get(start)) && sameBetween(a, wa.get(start), b, wb.get(start), -1)) start++;
+		while (end < n - start && end < m - start && same(a, wa.get(n - 1 - end), b, wb.get(m - 1 - end))
+				&& sameBetween(a, wa.get(n - 1 - end), b, wb.get(m - 1 - end), 1)) end++;
+		int rows = n - start - end, columns = m - start - end;
+		if ((long) rows * columns > MOST_CELLS) return null;
+		List<int[]> pairs = new ArrayList<int[]>();
+		for (int k = 0; k < start; k++) pairs.add(new int[] { k, k });
+		// the table: the most words matched; among those, the most delimiters kept beside them (beside)
+		int[][] longest = new int[rows + 1][columns + 1];
+		for (int i = rows - 1; i >= 0; i--) {
+			for (int j = columns - 1; j >= 0; j--) {
+				int best = Math.max(longest[i + 1][j], longest[i][j + 1]);
+				if (same(a, wa.get(start + i), b, wb.get(start + j))) {
+					best = Math.max(best, longest[i + 1][j + 1] + WORD + beside(a, wa.get(start + i), b, wb.get(start + j)));
+				}
+				longest[i][j] = best;
+			}
+		}
+		// the walk: a match as soon as one is as good as any (the earlier of two equal words)
+		for (int i = 0, j = 0; i < rows && j < columns; ) {
+			if (same(a, wa.get(start + i), b, wb.get(start + j))
+					&& longest[i][j] == longest[i + 1][j + 1] + WORD + beside(a, wa.get(start + i), b, wb.get(start + j))) {
+				pairs.add(new int[] { start + i, start + j });
+				i++;
+				j++;
+			} else if (longest[i + 1][j] >= longest[i][j + 1]) {
+				i++;
+			} else {
+				j++;
+			}
+		}
+		for (int k = end; k > 0; k--) pairs.add(new int[] { n - k, m - k });
+		// Ties go late: where the anchor before a matched one, on either side, is equal to it and has no match,
+		// that one is matched instead (the common end taken above, and the table's walk, may have kept the later).
+		for (int p = 0; tiesLate && p < pairs.size(); p++) {
+			int[] pair = pairs.get(p);
+			int[] before = p == 0 ? new int[] { -1, -1 } : pairs.get(p - 1);
+			// (only where the other side has no word of its own there: "kilo kilo kilo" against "kilo lima kilo"
+			// replaces the middle one, and keeps the last)
+			// and the one before keeps as many delimiters beside it)
+			while (pair[1] - 1 == before[1] && pair[0] - 1 > before[0] && same(a, wa.get(pair[0] - 1), a, wa.get(pair[0]))
+					&& beside(a, wa.get(pair[0] - 1), b, wb.get(pair[1])) >= beside(a, wa.get(pair[0]), b, wb.get(pair[1]))) pair[0]--;
+			while (pair[0] - 1 == before[0] && pair[1] - 1 > before[1] && same(b, wb.get(pair[1] - 1), b, wb.get(pair[1]))
+					&& beside(a, wa.get(pair[0]), b, wb.get(pair[1] - 1)) >= beside(a, wa.get(pair[0]), b, wb.get(pair[1]))) pair[1]--;
+		}
+		for (int p = pairs.size() - 1; !tiesLate && p >= 0; p--) { // (the other way: the later of two equal words kept)
+			int[] pair = pairs.get(p);
+			int[] after = p == pairs.size() - 1 ? new int[] { n, m } : pairs.get(p + 1);
+			while (pair[1] + 1 == after[1] && pair[0] + 1 < after[0] && same(a, wa.get(pair[0] + 1), a, wa.get(pair[0]))
+					&& beside(a, wa.get(pair[0] + 1), b, wb.get(pair[1])) >= beside(a, wa.get(pair[0]), b, wb.get(pair[1]))) pair[0]++;
+			while (pair[0] + 1 == after[0] && pair[1] + 1 < after[1] && same(b, wb.get(pair[1] + 1), b, wb.get(pair[1]))
+					&& beside(a, wa.get(pair[0]), b, wb.get(pair[1] + 1)) >= beside(a, wa.get(pair[0]), b, wb.get(pair[1]))) pair[1]++;
+		}
+		a.unitMatch = new int[a.units.size()];
+		b.unitMatch = new int[b.units.size()];
+		java.util.Arrays.fill(a.unitMatch, -1);
+		java.util.Arrays.fill(b.unitMatch, -1);
+		for (int[] pair : pairs) {
+			a.unitMatch[wa.get(pair[0])] = wb.get(pair[1]);
+			b.unitMatch[wb.get(pair[1])] = wa.get(pair[0]);
+		}
+		// each stretch between two matched anchors: the delimiters the two share at its start and end are matched
+		List<int[]> stretches = new ArrayList<int[]>();
+		for (int p = 0; p <= pairs.size(); p++) {
+			int ua = p == 0 ? 0 : wa.get(pairs.get(p - 1)[0]) + 1, ub = p == 0 ? 0 : wb.get(pairs.get(p - 1)[1]) + 1;
+			int ea = p == pairs.size() ? a.units.size() : wa.get(pairs.get(p)[0]), eb = p == pairs.size() ? b.units.size() : wb.get(pairs.get(p)[1]);
+			while (ua < ea && ub < eb && !a.anchor.get(ua) && !b.anchor.get(ub) && a.key.get(ua).equals(b.key.get(ub))) {
+				a.unitMatch[ua] = ub;
+				b.unitMatch[ub++] = ua++;
+			}
+			while (ua < ea && ub < eb && !a.anchor.get(ea - 1) && !b.anchor.get(eb - 1) && a.key.get(ea - 1).equals(b.key.get(eb - 1))) {
+				a.unitMatch[--ea] = --eb;
+				b.unitMatch[eb] = ea;
+			}
+			if (ua < ea || ub < eb) {
+				stretches.add(new int[] { ua < a.units.size() ? a.units.get(ua)[0] : a.value.size(), ea > ua ? a.units.get(ea - 1)[1] : (ua < a.units.size() ? a.units.get(ua)[0] : a.value.size()),
+						ub < b.units.size() ? b.units.get(ub)[0] : b.value.size(), eb > ub ? b.units.get(eb - 1)[1] : (ub < b.units.size() ? b.units.get(ub)[0] : b.value.size()) });
+			}
+		}
+		entries(a, b);
+		entries(b, a);
+		return stretches;
+	}
+
+	/** Whether the delimiters between a unit and the anchor before it (step -1) or after it (1) are the same on the two sides */
+	private static boolean sameBetween(Side a, int ua, Side b, int ub, int step) {
+		for (int k = step; ; k += step) {
+			boolean endA = ua + k < 0 || ua + k >= a.units.size() || a.anchor.get(ua + k);
+			boolean endB = ub + k < 0 || ub + k >= b.units.size() || b.anchor.get(ub + k);
+			if (endA || endB) return endA && endB;
+			if (!a.key.get(ua + k).equals(b.key.get(ub + k))) return false;
 		}
 	}
 
 	/**
-	 * The two sequences, each with its runs of text split where the other has a run boundary in the text they
-	 * share; or the two as they are, where there is nothing to split.
-	 *
-	 * @return {newer, older}
+	 * What a matched word weighs in the alignment's table: more than all the delimiters beside all the words, so
+	 * that no number of delimiters makes up for a word.  The table has at most {@link #MOST_CELLS} cells, so at most
+	 * 2,000 words are matched in it (2,000 by 2,000), each with at most 2 x {@link #MOST_BESIDE} = 8 delimiters
+	 * counted: 16,000 in all, under 16,384.  The greatest sum, 2,000 x (16,384 + 8), is about 33 million: an int.
 	 */
-	static Sequence[] aligned(Sequence newer, Sequence older) {
-		Side a = new Side(newer.tokens()), b = new Side(older.tokens());
-		if ((!a.boundaries && !b.boundaries) || a.runs.isEmpty() || b.runs.isEmpty()) return new Sequence[] { newer, older };
-		int[] matchA = new int[a.value.size()], matchB = new int[b.value.size()];
-		java.util.Arrays.fill(matchA, -1);
-		java.util.Arrays.fill(matchB, -1);
-		if (!match(a, b, matchA, matchB)) return new Sequence[] { newer, older };
-		Map<Integer, int[]> cutsB = cuts(a, b, matchA), cutsA = cuts(b, a, matchB);
-		return new Sequence[] { cutsA.isEmpty() ? newer : split(newer, a, cutsA), cutsB.isEmpty() ? older : split(older, b, cutsB) };
-	}
+	private static final int WORD = 1 << 14;
+
+	/** The most delimiters counted on one side of a word */
+	private static final int MOST_BESIDE = 4;
 
 	/**
-	 * Which run of text is which: for two sequences (as {@link #aligned} leaves them), each side's runs of text and,
-	 * for each, the run of the other side its text is aligned with.
+	 * How many delimiters two equal words would keep beside them: those right before the two which are equal, counted
+	 * from the words outwards, and those right after.  Two alignments with as many words are told apart by it: older
+	 * "..; l next", newer "..[new text with an l in it]; l next", where the older's "l" is as well matched with either
+	 * of the newer's, and Word matches the one after the semicolon, keeping "; l" (CR-096 5b, R10).  Spaces count as
+	 * punctuation does: both are delimiters of the same standing wherever else they are compared (a changed stretch's
+	 * common start and end), and counting them leaves two words with only spaces around them equal, as it must
+	 * (there the earlier is kept).
 	 */
+	private static int beside(Side a, int ua, Side b, int ub) {
+		if (a.key.get(ua) == null) return 0; // (barriers)
+		int n = 0;
+		for (int k = 1; k <= MOST_BESIDE && ua - k >= 0 && ub - k >= 0 && !a.anchor.get(ua - k) && !b.anchor.get(ub - k)
+				&& a.key.get(ua - k).equals(b.key.get(ub - k)); k++) n++;
+		for (int k = 1; k <= MOST_BESIDE && ua + k < a.units.size() && ub + k < b.units.size() && !a.anchor.get(ua + k) && !b.anchor.get(ub + k)
+				&& a.key.get(ua + k).equals(b.key.get(ub + k)); k++) n++;
+		return n;
+	}
+
+	/** A side's entries' matches, from its units' (a unit and its match have as many entries: their text is equal) */
+	private static void entries(Side side, Side other) {
+		side.match = new int[side.value.size()];
+		java.util.Arrays.fill(side.match, -1);
+		for (int u = 0; u < side.units.size(); u++) {
+			if (side.unitMatch[u] < 0) continue;
+			int[] mine = side.units.get(u), theirs = other.units.get(side.unitMatch[u]);
+			for (int k = 0; k < mine[1] - mine[0] && k < theirs[1] - theirs[0]; k++) side.match[mine[0] + k] = theirs[0] + k;
+		}
+	}
+
+	private static boolean same(Side a, int ua, Side b, int ub) {
+		String x = a.key.get(ua), y = b.key.get(ub);
+		return x == null ? y == null : x.equals(y);
+	}
+
+	/** Whether a changed stretch is in more than one run on a side, or holds a tab, a break or a soft hyphen; and no barrier */
+	private static boolean severalRuns(Side a, Side b, int[] stretch) {
+		boolean several = false;
+		for (int s = 0; s < 2; s++) {
+			Side side = s == 0 ? a : b;
+			int from = stretch[2 * s], to = stretch[2 * s + 1];
+			for (int e = from; e < to; e++) {
+				if (side.run.get(e) < 0) return false;
+				if (side.kind(e) != TEXT || !side.run.get(e).equals(side.run.get(from))) several = true;
+			}
+		}
+		return several;
+	}
+
+	/** What {@link #aligned} gives */
+	static final class Aligned {
+		/** the two sequences, their runs of text split where they are to be */
+		Sequence newer, older;
+		/** which run is which, or null where there is nothing to tell apart */
+		Runs runs;
+		/**
+		 * for each token of the newer, and of the older: the index of the other side's token it is matched with, where
+		 * it is a word of the aligned text; -1 where it is one with no match; {@link #NONE} for any other token.  Null
+		 * where the text was not aligned.
+		 */
+		int[] newerMatch, olderMatch;
+	}
+
+	/** Each side's runs and, for each, the run of the other side its text is aligned with */
 	static final class Runs {
 		/** each run of the newer's, and of the older's: {its w:r start tag's index, its end tag's} */
 		final List<int[]> newer = new ArrayList<int[]>(), older = new ArrayList<int[]>();
-		/** for each run, the index (in the other list) of the run it is aligned with, or -1 */
+		/** for each run, the index (in the other list) of its partner; -1 for none; {@link #NONE} where it may have none */
 		int[] newerPartner, olderPartner;
 	}
 
 	/**
-	 * The two sequences' runs of text and their partners; or null where there is nothing to tell apart (a side has no
-	 * run of text, or each has one), or the alignment is too large to make.  A run's partner is the run of the other
-	 * side which holds most of the words its own are matched with, where that run's is this one in turn; a run with
-	 * no word matched has none.
-	 * <p>
-	 * The diff itself can't tell runs apart: every w:r start tag equals every other, and where the older has runs the
-	 * newer doesn't (R1, R2, R3, R4 against R1, R4) its walk took the first it could, matching the newer's second run
-	 * with the older's R3 and replacing its text, and then deleting R4, the same text.  With partners, a run of text
-	 * is matched with its partner or not at all ({@link EditScript}).
+	 * The two sequences aligned: each with its runs of text split where the other has a run boundary in the text
+	 * they share, and at the ends of a changed stretch of several runs; which run is which; which word is which.
 	 */
-	static Runs runs(Sequence newer, Sequence older) {
-		if (atMostOneRun(newer) && atMostOneRun(older)) return null; // (found without reading the text: most pairs)
+	static Aligned aligned(Sequence newer, Sequence older) {
+		Aligned out = new Aligned();
+		out.newer = newer;
+		out.older = older;
 		Side a = new Side(newer.tokens()), b = new Side(older.tokens());
-		if (a.runs.isEmpty() || b.runs.isEmpty() || (a.runs.size() == 1 && b.runs.size() == 1)) return null;
-		int[] matchA = new int[a.value.size()], matchB = new int[b.value.size()];
-		java.util.Arrays.fill(matchA, -1);
-		java.util.Arrays.fill(matchB, -1);
-		if (!match(a, b, matchA, matchB)) return null;
+		if (a.runs.isEmpty() || b.runs.isEmpty()) return out;
+		List<int[]> stretches = align(a, b);
+		if (stretches == null) return out;
+		Map<Integer, int[]> cutsB = cuts(a, b), cutsA = cuts(b, a);
+		for (int[] stretch : stretches) {
+			if (!severalRuns(a, b, stretch)) continue;
+			cut(a, stretch[0], cutsA);
+			cut(a, stretch[1], cutsA);
+			cut(b, stretch[2], cutsB);
+			cut(b, stretch[3], cutsB);
+		}
+		if (!cutsA.isEmpty() || !cutsB.isEmpty()) {
+			if (!cutsA.isEmpty()) out.newer = split(newer, a, cutsA);
+			if (!cutsB.isEmpty()) out.older = split(older, b, cutsB);
+			a = new Side(out.newer.tokens());
+			b = new Side(out.older.tokens());
+			stretches = align(a, b);
+			if (stretches == null) return out; // (never: the text is as it was)
+		}
+		out.newerMatch = tokens(a, b);
+		out.olderMatch = tokens(b, a);
+		if (a.runs.size() > 1 || b.runs.size() > 1) out.runs = runs(a, b, stretches);
+		return out;
+	}
+
+	/** For each of a side's tokens: its match's token, for a word of the aligned text; -1 for one unmatched; NONE otherwise */
+	private static int[] tokens(Side side, Side other) {
+		int[] out = new int[side.tokens.size()];
+		java.util.Arrays.fill(out, NONE);
+		for (int e = 0; e < side.value.size(); e++) {
+			if (side.kind(e) != TEXT || !WordTokens.isWord(side.value.get(e))) continue;
+			out[side.token.get(e)] = side.match[e] < 0 ? -1 : other.token.get(side.match[e]);
+		}
+		return out;
+	}
+
+	private static Runs runs(Side a, Side b, List<int[]> stretches) {
 		Runs runs = new Runs();
-		for (int[] r : a.runs) runs.newer.add(new int[] { r[0], r[2] + 1 });
-		for (int[] r : b.runs) runs.older.add(new int[] { r[0], r[2] + 1 });
-		int[] bestA = best(a, b, matchA), bestB = best(b, a, matchB);
+		for (int[] r : a.runs) runs.newer.add(new int[] { r[0], r[4] });
+		for (int[] r : b.runs) runs.older.add(new int[] { r[0], r[4] });
+		int[] bestA = best(a, b), bestB = best(b, a);
 		runs.newerPartner = new int[bestA.length];
 		runs.olderPartner = new int[bestB.length];
 		java.util.Arrays.fill(runs.olderPartner, -1);
@@ -202,19 +475,20 @@ final class RunBoundaries {
 			runs.newerPartner[i] = bestA[i] >= 0 && bestB[bestA[i]] == i ? bestA[i] : -1;
 			if (runs.newerPartner[i] >= 0) runs.olderPartner[runs.newerPartner[i]] = i;
 		}
+		for (int[] stretch : stretches) {
+			if (!severalRuns(a, b, stretch)) continue;
+			for (int e = stretch[0]; e < stretch[1]; e++) runs.newerPartner[a.run.get(e)] = NONE;
+			for (int e = stretch[2]; e < stretch[3]; e++) runs.olderPartner[b.run.get(e)] = NONE;
+		}
 		return runs;
 	}
 
-	private static boolean atMostOneRun(Sequence sequence) {
-		int n = 0;
-		for (XMLToken token : sequence.tokens()) {
-			if (isW(token, XMLTokenType.START_ELEMENT, "r") && ++n > 1) return false;
-		}
-		return true;
-	}
-
-	/** For each of a side's runs, the other side's run holding most of the entries its own are matched with, or -1 */
-	private static int[] best(Side side, Side other, int[] match) {
+	/**
+	 * For each of a side's runs, the other side's run holding most of the words its own are matched with (a tab's,
+	 * break's or soft hyphen's: the run of its match), or -1.  Words alone: a space or a full stop both sides have
+	 * may be either of two, and says nothing of the runs.
+	 */
+	private static int[] best(Side side, Side other) {
 		int[] best = new int[side.runs.size()];
 		java.util.Arrays.fill(best, -1);
 		Map<Integer, Integer> counts = new TreeMap<Integer, Integer>();
@@ -230,85 +504,25 @@ final class RunBoundaries {
 				}
 				counts.clear();
 			}
-			// (words alone: a space or a full stop both sides have may be either of two, and says nothing of the runs)
-			if (r >= 0 && match[k] >= 0 && other.run.get(match[k]) >= 0 && WordTokens.isWord(side.value.get(k))) {
-				Integer n = counts.get(other.run.get(match[k]));
-				counts.put(other.run.get(match[k]), n == null ? 1 : n + 1);
+			if (r >= 0 && side.match[k] >= 0 && other.run.get(side.match[k]) >= 0
+					&& (side.kind(k) != TEXT || WordTokens.isWord(side.value.get(k)))) {
+				Integer n = counts.get(other.run.get(side.match[k]));
+				counts.put(other.run.get(side.match[k]), n == null ? 1 : n + 1);
 			}
 		}
 		return best;
-	}
-
-	/** Matches the two sides' entries: their words (and barriers) in order, then the equal delimiters beside them */
-	private static boolean match(Side a, Side b, int[] matchA, int[] matchB) {
-		List<Integer> wa = new ArrayList<Integer>(), wb = new ArrayList<Integer>();
-		for (int i = 0; i < a.value.size(); i++) if (a.anchor(i)) wa.add(i);
-		for (int j = 0; j < b.value.size(); j++) if (b.anchor(j)) wb.add(j);
-		int n = wa.size(), m = wb.size(), start = 0, end = 0;
-		while (start < n && start < m && same(a, wa.get(start), b, wb.get(start))) start++;
-		while (end < n - start && end < m - start && same(a, wa.get(n - 1 - end), b, wb.get(m - 1 - end))) end++;
-		int rows = n - start - end, columns = m - start - end;
-		if ((long) rows * columns > MOST_CELLS) return false;
-		List<int[]> pairs = new ArrayList<int[]>();
-		for (int k = 0; k < start; k++) pairs.add(new int[] { wa.get(k), wb.get(k) });
-		int[][] longest = new int[rows + 1][columns + 1];
-		for (int i = rows - 1; i >= 0; i--) {
-			for (int j = columns - 1; j >= 0; j--) {
-				longest[i][j] = same(a, wa.get(start + i), b, wb.get(start + j)) ? longest[i + 1][j + 1] + 1
-						: Math.max(longest[i + 1][j], longest[i][j + 1]);
-			}
-		}
-		for (int i = 0, j = 0; i < rows && j < columns; ) {
-			if (same(a, wa.get(start + i), b, wb.get(start + j))) {
-				pairs.add(new int[] { wa.get(start + i), wb.get(start + j) });
-				i++;
-				j++;
-			} else if (longest[i + 1][j] >= longest[i][j + 1]) {
-				i++;
-			} else {
-				j++;
-			}
-		}
-		for (int k = end; k > 0; k--) pairs.add(new int[] { wa.get(n - k), wb.get(m - k) });
-		for (int[] pair : pairs) {
-			matchA[pair[0]] = pair[1];
-			matchB[pair[1]] = pair[0];
-		}
-		for (int[] pair : pairs) { // the delimiters after a matched word
-			for (int i = pair[0] + 1, j = pair[1] + 1; delimiters(a, i, b, j, matchA, matchB); i++, j++) {
-				matchA[i] = j;
-				matchB[j] = i;
-			}
-		}
-		for (int[] pair : pairs) { // and before it
-			for (int i = pair[0] - 1, j = pair[1] - 1; delimiters(a, i, b, j, matchA, matchB); i--, j--) {
-				matchA[i] = j;
-				matchB[j] = i;
-			}
-		}
-		return true;
-	}
-
-	private static boolean same(Side a, int i, Side b, int j) {
-		String x = a.value.get(i), y = b.value.get(j);
-		return x == null ? y == null : x.equals(y);
-	}
-
-	/** Whether these two entries are equal delimiters, neither yet matched */
-	private static boolean delimiters(Side a, int i, Side b, int j, int[] matchA, int[] matchB) {
-		return i >= 0 && j >= 0 && i < matchA.length && j < matchB.length && matchA[i] < 0 && matchB[j] < 0
-				&& !a.anchor(i) && !b.anchor(j) && a.value.get(i).equals(b.value.get(j));
 	}
 
 	/**
 	 * Where the other side's runs are to be split, for this side's boundaries: each the index of the text token to
 	 * split before, with its run.
 	 */
-	private static Map<Integer, int[]> cuts(Side side, Side other, int[] match) {
+	private static Map<Integer, int[]> cuts(Side side, Side other) {
 		Map<Integer, int[]> cuts = new TreeMap<Integer, int[]>();
+		int[] match = side.match;
 		for (int k = 0; k + 1 < side.value.size(); k++) {
 			int r = side.run.get(k), next = side.run.get(k + 1);
-			if (r < 0 || next < 0 || r == next) continue; // not a boundary between two runs of text
+			if (r < 0 || next < 0 || r == next) continue; // not a boundary between two runs
 			// the nearest matched text before the boundary, and after it, with no barrier between
 			int before = k, after = k + 1;
 			while (before >= 0 && side.run.get(before) >= 0 && match[before] < 0) before--;
@@ -324,11 +538,11 @@ final class RunBoundaries {
 	}
 
 	/** A split before this entry, if it and the entry before it are text of one run */
-	private static void cut(Side other, int entry, Map<Integer, int[]> cuts) {
-		if (entry <= 0 || entry >= other.value.size()) return;
-		int r = other.run.get(entry);
-		if (r < 0 || other.run.get(entry - 1) != r) return;
-		cuts.put(other.token.get(entry), other.runs.get(r));
+	private static void cut(Side side, int entry, Map<Integer, int[]> cuts) {
+		if (entry <= 0 || entry >= side.value.size()) return;
+		int r = side.run.get(entry);
+		if (r < 0 || side.run.get(entry - 1) != r || side.runs.get(r)[3] != TEXT) return;
+		cuts.put(side.token.get(entry), side.runs.get(r));
 	}
 
 	private static Sequence split(Sequence sequence, Side side, Map<Integer, int[]> cuts) {
