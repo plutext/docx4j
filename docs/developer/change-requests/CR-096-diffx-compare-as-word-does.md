@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids, leaving the platform (§3.5). Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Phase 7 added (D10): a Word for Mac target chosen by an option, Windows the default, after phase 5. Phase 5 started (Jason: "start phase 5"): Fable builds it, Opus reviews (D5). Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids, leaving the platform (§3.5). Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Phase 7 added (D10): a Word for Mac target chosen by an option, Windows the default, after phase 5. Phase 5 is built (Jason: "start phase 5"; Fable built it, Opus reviewed, D5): words marked as Word marks them; its validity set, a Word round and the benchmark are to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -1371,6 +1371,45 @@ No new round: Fable read Word's redlines of rounds 1, 2, 3, 5, 6, 7 and 8 (43 pa
        a comma between two insertions or two deletions; the provisional delimiters and scripts; a case-only change; a
        space doubled; a changed word half bold; a field in a changed stretch; Han and kana at several shares,
        unrelated sentences included. Three phase 5 redlines can be opened in Word in the same round.
+   - **Built (4 December 2026),** by Fable in its worktree. Opus reviewed the diff, sent it back once, reran the
+     tests and committed.
+     - **Sent back: formatting boundaries.** Merging runs alone made seven goldens worse. Where one side changes a
+       word's formatting, the merge erased the other side's run boundaries around it, and the text after the word
+       was deleted and reinserted. The benchmark's documents, made by rejecting and accepting one markup, have
+       their boundaries at exactly those places on both sides, so the merge would have cost there. The everyday
+       case was already broken before this phase: a sentence in one run, the newer with a word made bold.
+     - **The fix** (`RunBoundaries`): before a script is made, the two sides' text is aligned by words, whatever
+       runs it is in. Wherever one side has a boundary between two runs of text, the other side's run is split at
+       the matching place, with its own properties. So a run is matched with a run, and a word made bold is a
+       `w:rPrChange` and nothing else, either way round. Only runs of text alone are split; anything else between
+       two runs (a bookmark, a hyperlink, a tab's run) keeps them apart. A boundary inside a word isn't split at
+       (provisional). Over 4 million cells, the sequences are left as they are.
+     - **Also built:**
+       - runs inserted whole and deleted whole next to each other are written deletion first;
+       - the fallback (`writeWhole`) writes the older deleted, then the newer inserted, through the same setting;
+       - Japanese's prolonged sound mark (U+30FC and its half-width form) continues a kana run (provisional).
+     - **Differs from the design:** only runs holding nothing but text are merged; the measure's mapping
+       (`Division.map`) needed no change; a no-break space is white space to the tokenizer, but isn't made a diffx
+       space token, so the driver's own tests of white space answer as before.
+     - **Tests:** docx4j-diffx-tests gives 143 pass and 1 skipped (127 before). `WordsAsWordComparesTest` is new:
+       Word's own marking of rounds 1 and 2's token cases and of the grouping cases; run splits; a word made bold;
+       the order setting; the provisional cases. Six assertions moved: two split forms (now Word's one deletion and
+       one insertion), a cut at a semicolon (now a split, punctuation being a token), two size-limit tests made
+       larger (the limit counts words), and one run merged.
+     - **Goldens:** 31 of the 42 files changed, each checked by class. In `wml_p`: 7 mark fewer words than before
+       (the run boundaries), 5 group a run of words into one deletion and one insertion, 4 move the space to follow
+       an insertion, 1 has fewer runs, and 3 are unchanged. Every replacement is written deletion first. Accept and reject give
+       each golden's inputs exactly.
+     - **Word's probe pairs** (43, rounds 1, 2, 3, 5, 6, 7 and 8): the paragraphs that differ from Word's fell from
+       238 to 40. Of the 29 token cases, 27 are Word's exactly; the other two differ only in how Word splits
+       unchanged text into runs. What is left is other phases' (mark states and moves, 23; which of two swapped
+       rows is kept, 12), the pairing measure's (the round 1 rewrite, 2), M5 (1) and those two. Accept and reject
+       give each pair's text exactly.
+     - **Timings:** the 3,000-paragraph case 1.95 s (was 1.99 s), and 4,000 paragraphs each followed by an empty
+       one 1.63 s (was 1.57 s), best of five.
+     - **Still to run:** the validity set; a Word round (§3.8's M5, ties, the provisional delimiters and scripts,
+       Han and kana at several shares, a word made bold, a paragraph cut to its first part, and three phase 5
+       redlines opened); the benchmark.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the

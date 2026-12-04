@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?><w:p>
-    <w:ins w:date="" w:author="golden-author" w:id="1">
-        <w:r>
-            <w:t xml:space="preserve">The  brown</w:t>
-        </w:r>
-    </w:ins>
-    <w:del w:date="" w:author="golden-author" w:id="2">
+    <w:del w:date="" w:author="golden-author" w:id="1">
         <w:r>
             <w:delText xml:space="preserve">Brown</w:delText>
         </w:r>
     </w:del>
+    <w:ins w:date="" w:author="golden-author" w:id="2">
+        <w:r>
+            <w:t xml:space="preserve">The  brown</w:t>
+        </w:r>
+    </w:ins>
     <w:r>
         <w:t xml:space="preserve"> </w:t>
     </w:r>
@@ -29,12 +29,15 @@
         </w:rPr>
         <w:t xml:space="preserve">lazy old</w:t>
     </w:r>
+    <w:r>
+        <w:t xml:space="preserve"> </w:t>
+    </w:r>
     <w:del w:date="" w:author="golden-author" w:id="3">
         <w:r>
-            <w:delText xml:space="preserve"> grey</w:delText>
+            <w:delText xml:space="preserve">grey </w:delText>
         </w:r>
     </w:del>
     <w:r>
-        <w:t xml:space="preserve"> dog.</w:t>
+        <w:t xml:space="preserve">dog.</w:t>
     </w:r>
 </w:p>

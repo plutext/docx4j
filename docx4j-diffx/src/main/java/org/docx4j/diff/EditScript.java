@@ -1,0 +1,376 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+ */
+package org.docx4j.diff;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.pageseeder.diffx.algorithm.MatrixXMLAlgorithm;
+import org.pageseeder.diffx.api.DiffHandler;
+import org.pageseeder.diffx.api.Equality;
+import org.pageseeder.diffx.api.Operator;
+import org.pageseeder.diffx.token.XMLToken;
+import org.pageseeder.diffx.token.XMLTokenType;
+import org.pageseeder.diffx.token.impl.CharactersToken;
+import org.pageseeder.diffx.xml.Sequence;
+
+/**
+ * The edit script of two token sequences, with the words of a paragraph aligned, grouped and ordered as Word's
+ * compare writes them (CR-096 phase 5).  The sequences hold {@link WordTokens}' tokens; diffx's algorithm still
+ * finds the alignment, but of a view of them, and its script is then written out in the tokens themselves.
+ * <p>
+ * <b>What Word does</b>, measured in its redlines of purpose-built pairs (CR-096 sections 3.1 to 3.6; Word 365
+ * for Windows, word level):
+ * <ul>
+ * <li>It aligns on words, not on the spaces and punctuation between them.  A cell "romavo fitute busoti tebubu
+ * mapika" against "busoti datufo nunizo zelavu tulutu" keeps "busoti "; an alignment which counted every token
+ * would keep the four spaces instead (four matches against two), as docx4j did until now, alternating a word
+ * inserted and a word deleted over each space.</li>
+ * <li>A word matches the same word whatever follows it: "gebofa mifezi .." against "gebofa." keeps "gebofa", and
+ * "sebila" at a paragraph's end against "sebila duvula .." keeps "sebila".</li>
+ * <li>Everything between two matched words is one change: one deletion, then one insertion.  Spaces and
+ * punctuation the two sides share inside it are not kept: "gotota, lagufe" against "bebeni, mitemo" is all
+ * deleted and all inserted, comma included; 21.00 against 22.50 likewise; "alpha bravo" against "amber birch"
+ * is one deletion of two words and one insertion.</li>
+ * <li>Only what the two sides share at the change's start and at its end stays out of it: "January 2025"
+ * against "February 2025" leaves the space unchanged; "Supplier." against "Supplier, as notified." inserts
+ * ", as notified" before the full stop; "e.g." against "i.e." deletes "g." after "e.".</li>
+ * <li>So words inserted between two words take the space after them ("period [for either party ]applies"), a
+ * word deleted takes the space after it, and there is no tie to break for either.</li>
+ * <li>Two spaces against one: the first is deleted.</li>
+ * </ul>
+ * <b>How.</b>
+ * <ol>
+ * <li>The view ({@link View}): each sequence as atoms.  In a w:t, a word and the tokens after it which aren't
+ * words (its delimiters: spaces, punctuation) are one atom; delimiters with no word before them in that w:t are
+ * an atom with no word.  Every other token is itself.</li>
+ * <li>The alignment: diffx's {@link MatrixXMLAlgorithm} on the two views, by word: two atoms which have a word
+ * are equal when their words are.  It decides everything the algorithm does with tokens; its slicing
+ * of a common start and end, which uses the tokens' own equality, is off (below the algorithm's own size limit).
+ * No token is hashed.</li>
+ * <li>The script, in the sequences' own tokens ({@link #of}).  In a w:t in both documents: a matched word is
+ * unchanged; the delimiters after it, where they differ, and the atoms deleted and inserted up to the next
+ * matched word are one region, written by {@link #replaced} at the next matched word or the w:t's end.  A matched
+ * atom of delimiters alone joins a region open at it, on both sides.  A region doesn't cross a w:t.</li>
+ * <li>{@link #replaced}: the region's common start is unchanged, then its older tokens are deleted and its newer
+ * ones inserted ({@link #order}), then its common end is unchanged.  A region of white space only is trimmed from
+ * its end alone, so that of two spaces made one the first is the one deleted.</li>
+ * </ol>
+ * Text in an element inserted or deleted whole is written as the algorithm gives it; adjacent runs of text
+ * inserted whole and deleted whole are put in the same order as any replacement (runsInOrder).  The two sequences
+ * are given the same run boundaries first ({@link RunBoundaries}), by the caller.
+ * <p>
+ * <b>Provisional</b> (Word not yet seen to decide): a tie the alignment itself breaks (a repeated word; an item
+ * added in the middle of a list); a change across a formatting boundary, which is two regions here, one in each
+ * run; a field, a tab or a break inside a changed stretch, which ends a region.  And one case Word was seen to
+ * write otherwise: older ".. of merchantable quality and that they conform to the specification in every
+ * respect.", newer ".. of satisfactory quality." followed by a new paragraph, where Word keeps nothing between
+ * "of " and the full stop, though "quality" is in both; this keeps "quality", as Word keeps "gebofa" above.
+ *
+ * @since 17.3.8
+ */
+final class EditScript {
+
+	private EditScript() {}
+
+	/** Which is written first where text is replaced: what is deleted, or what is inserted */
+	enum ChangeOrder {
+		/** Word for Windows: the deletion, then the insertion (CR-096 sections 3.1 and 3.4) */
+		DELETION_FIRST,
+		/** Word for Mac: the insertion, then the deletion (section 3.7) */
+		INSERTION_FIRST
+	}
+
+	/** The order {@link #replaced} writes in, and nothing else reads: Windows Word's, the target (CR-096 D9) */
+	static ChangeOrder order = ChangeOrder.DELETION_FIRST;
+
+	/**
+	 * What is replaced: the older tokens deleted and the newer inserted, in the {@link #order}.  The one place
+	 * which decides that order, for a region of words and for content written whole inside a paragraph, a control
+	 * or a fallback alike.
+	 */
+	static void replaced(List<? extends XMLToken> older, List<? extends XMLToken> newer, DiffHandler<XMLToken> out) {
+		if (order == ChangeOrder.INSERTION_FIRST) {
+			for (XMLToken token : newer) out.handle(Operator.INS, token);
+		}
+		for (XMLToken token : older) out.handle(Operator.DEL, token);
+		if (order != ChangeOrder.INSERTION_FIRST) {
+			for (XMLToken token : newer) out.handle(Operator.INS, token);
+		}
+	}
+
+	/**
+	 * A sequence as the alignment sees it.  atoms.get(i) stands for the sequence's tokens from.get(i) (inclusive)
+	 * to from.get(i + 1); word.get(i) is the atom's word, "" for delimiters alone, null for a token which isn't
+	 * the text of a w:t.
+	 */
+	private static final class View {
+		final List<XMLToken> tokens;
+		final List<XMLToken> atoms = new ArrayList<XMLToken>();
+		final List<Integer> from = new ArrayList<Integer>();
+		final List<String> word = new ArrayList<String>();
+
+		View(List<XMLToken> tokens, Map<XMLToken, String> words) {
+			this.tokens = tokens;
+			boolean inText = false;
+			for (int i = 0; i < tokens.size(); ) {
+				XMLToken token = tokens.get(i);
+				XMLTokenType type = token.getType();
+				from.add(i);
+				if (inText && type == XMLTokenType.TEXT) {
+					int j = i + 1;
+					while (j < tokens.size() && tokens.get(j).getType() == XMLTokenType.TEXT && !WordTokens.isWord(tokens.get(j))) j++;
+					StringBuilder all = new StringBuilder();
+					for (int k = i; k < j; k++) all.append(tokens.get(k).getValue());
+					// a token of its own, with all the atom's text: equal, by itself, to an atom with the same text
+					XMLToken atom = new CharactersToken(all.toString());
+					String w = WordTokens.isWord(token) ? token.getValue() : "";
+					if (w.length() > 0) words.put(atom, w);
+					atoms.add(atom);
+					word.add(w);
+					i = j;
+				} else {
+					if (type == XMLTokenType.START_ELEMENT) inText = WordTokens.startsText(token);
+					else if (type == XMLTokenType.END_ELEMENT) inText = false;
+					atoms.add(token);
+					word.add(null);
+					i++;
+				}
+			}
+			from.add(tokens.size());
+		}
+
+		List<XMLToken> fine(int atom) {
+			return tokens.subList(from.get(atom), from.get(atom + 1));
+		}
+	}
+
+	/**
+	 * How many tokens the alignment sees of this sequence: what a size limit on the diff counts, since the
+	 * algorithm's table is this many by the other side's.
+	 */
+	static int size(Sequence sequence) {
+		List<XMLToken> tokens = sequence.tokens();
+		boolean inText = false;
+		int n = 0;
+		for (int i = 0; i < tokens.size(); ) {
+			XMLToken token = tokens.get(i);
+			XMLTokenType type = token.getType();
+			n++;
+			i++;
+			if (inText && type == XMLTokenType.TEXT) {
+				while (i < tokens.size() && tokens.get(i).getType() == XMLTokenType.TEXT && !WordTokens.isWord(tokens.get(i))) i++;
+			} else if (type == XMLTokenType.START_ELEMENT) {
+				inText = WordTokens.startsText(token);
+			} else if (type == XMLTokenType.END_ELEMENT) {
+				inText = false;
+			}
+		}
+		return n;
+	}
+
+	/**
+	 * The edit script turning the older sequence into the newer, added to the two lists: an operator and its token,
+	 * the tokens being the sequences' own.  Not yet checked ({@link Docx4jDriver#problemWith}).
+	 *
+	 * @param byWord false to align every atom by all its text, a word and its delimiters together: the script to
+	 * fall back on where the one aligned by words can't be written
+	 */
+	static void of(Sequence newer, Sequence older, boolean byWord, List<Operator> operators, List<XMLToken> tokens) {
+		final Map<XMLToken, String> words = new IdentityHashMap<XMLToken, String>();
+		View a = new View(newer.tokens(), words), b = new View(older.tokens(), words);
+		final List<Operator> aligned = new ArrayList<Operator>();
+		MatrixXMLAlgorithm algorithm = new MatrixXMLAlgorithm(byWord ? byWord(words) : BY_TEXT);
+		// the slicer compares tokens by their own equals, not by ours: off, unless the table would be over the
+		// algorithm's limit without it
+		algorithm.setSlice((long) a.atoms.size() * b.atoms.size() > MatrixXMLAlgorithm.DEFAULT_THRESHOLD);
+		algorithm.diff(a.atoms, b.atoms, new DiffHandler<XMLToken>() {
+			@Override
+			public void handle(Operator operator, XMLToken token) {
+				aligned.add(operator.flip()); // the newer sequence is diffx's "from": what it deletes is what the newer inserts
+			}
+		});
+		List<Operator> written = new ArrayList<Operator>();
+		List<XMLToken> writtenTokens = new ArrayList<XMLToken>();
+		write(a, b, aligned, written, writtenTokens);
+		runsInOrder(written, writtenTokens, operators, tokens);
+	}
+
+	/**
+	 * Copies a script, with each stretch of adjacent runs of text inserted whole or deleted whole written in the
+	 * order of any replacement ({@link #replaced}): the deleted runs, then the inserted.  The algorithm writes a run
+	 * inserted before one deleted or after it as its walk goes (the two directions of one comparison differed).
+	 * The runs of each kind keep their own order, so accepting and rejecting give what they gave.
+	 */
+	private static void runsInOrder(List<Operator> operators, List<XMLToken> tokens, final List<Operator> outOperators, final List<XMLToken> outTokens) {
+		DiffHandler<XMLToken> out = new DiffHandler<XMLToken>() {
+			@Override
+			public void handle(Operator operator, XMLToken token) {
+				outOperators.add(operator);
+				outTokens.add(token);
+			}
+		};
+		int n = operators.size();
+		for (int i = 0; i < n; ) {
+			int end = wholeRun(operators, tokens, i);
+			if (end < 0) {
+				out.handle(operators.get(i), tokens.get(i));
+				i++;
+				continue;
+			}
+			List<XMLToken> deleted = new ArrayList<XMLToken>(), inserted = new ArrayList<XMLToken>();
+			for (; end >= 0; end = i < n ? wholeRun(operators, tokens, i) : -1) {
+				(operators.get(i) == Operator.DEL ? deleted : inserted).addAll(tokens.subList(i, end));
+				i = end;
+			}
+			replaced(deleted, inserted, out);
+		}
+	}
+
+	/**
+	 * Where the run starting at this token ends (the index after its end tag), if it is a w:r inserted whole or deleted
+	 * whole which holds only its properties and text; else -1.
+	 */
+	private static int wholeRun(List<Operator> operators, List<XMLToken> tokens, int i) {
+		Operator operator = operators.get(i);
+		if (operator == Operator.MATCH || !WordTokens.starts(tokens.get(i), "r")) return -1;
+		int depth = 0;
+		boolean properties = false;
+		for (int k = i; k < tokens.size(); k++) {
+			if (operators.get(k) != operator) return -1;
+			XMLToken token = tokens.get(k);
+			if (token.getType() == XMLTokenType.START_ELEMENT) {
+				if (depth == 1) {
+					properties = WordTokens.starts(token, "rPr");
+					if (!properties && !WordTokens.starts(token, "t")) return -1;
+				}
+				depth++;
+			} else if (token.getType() == XMLTokenType.END_ELEMENT) {
+				if (--depth == 0) return k + 1;
+			} else if (token.getType() != XMLTokenType.ATTRIBUTE && token.getType() != XMLTokenType.TEXT && !(properties && depth > 1)) {
+				return -1;
+			}
+		}
+		return -1;
+	}
+
+	/** Two atoms with a word are equal when their words are; any other two tokens when they are equal */
+	private static Equality<XMLToken> byWord(final Map<XMLToken, String> words) {
+		return new Equality<XMLToken>() {
+			@Override
+			public boolean equals(XMLToken x, XMLToken y) {
+				String wx = words.get(x), wy = words.get(y);
+				if (wx != null || wy != null) return wx != null && wx.equals(wy);
+				return x.equals(y);
+			}
+		};
+	}
+
+	/** Every token by its own equality: an atom holds all its text, so a word and its delimiters together */
+	private static final Equality<XMLToken> BY_TEXT = new Equality<XMLToken>() {
+		@Override
+		public boolean equals(XMLToken x, XMLToken y) {
+			return x.equals(y);
+		}
+	};
+
+	private static void write(View a, View b, List<Operator> aligned, final List<Operator> operators, final List<XMLToken> tokens) {
+		DiffHandler<XMLToken> out = new DiffHandler<XMLToken>() {
+			@Override
+			public void handle(Operator operator, XMLToken token) {
+				operators.add(operator);
+				tokens.add(token);
+			}
+		};
+		int ia = 0, ib = 0;
+		Deque<Operator> open = new ArrayDeque<Operator>(); // each open element's operator
+		Deque<Boolean> text = new ArrayDeque<Boolean>(); // whether it is a w:t in both documents
+		List<XMLToken> deleted = new ArrayList<XMLToken>(), inserted = new ArrayList<XMLToken>(); // the open region
+		for (Operator operator : aligned) {
+			int n = operator != Operator.DEL ? ia++ : -1, o = operator != Operator.INS ? ib++ : -1;
+			String word = n >= 0 ? a.word.get(n) : b.word.get(o);
+			if (word == null) {
+				region(deleted, inserted, out);
+				XMLToken token = o >= 0 ? b.atoms.get(o) : a.atoms.get(n); // a match: the older's, as diffx gives it
+				if (token.getType() == XMLTokenType.START_ELEMENT) {
+					open.push(operator);
+					text.push(operator == Operator.MATCH && WordTokens.startsText(token));
+				} else if (token.getType() == XMLTokenType.END_ELEMENT && !open.isEmpty()) {
+					open.pop();
+					text.pop();
+				}
+				out.handle(operator, token);
+			} else if (text.isEmpty() || !text.peek()) {
+				// text of an element inserted or deleted, or not a w:t's: as the algorithm gives it
+				List<XMLToken> fine = operator == Operator.DEL || (operator == Operator.MATCH && !open.isEmpty() && open.peek() == Operator.DEL)
+						? b.fine(o) : a.fine(n);
+				for (XMLToken token : fine) out.handle(operator, token);
+			} else if (operator == Operator.DEL) {
+				deleted.addAll(b.fine(o));
+			} else if (operator == Operator.INS) {
+				inserted.addAll(a.fine(n));
+			} else {
+				List<XMLToken> nf = a.fine(n), of = b.fine(o);
+				if (word.length() == 0 || !b.word.get(o).equals(word)) {
+					// delimiters alone, or (aligned by all their text) a word and its delimiters: equal throughout
+					if (deleted.isEmpty() && inserted.isEmpty()) {
+						for (XMLToken token : nf) out.handle(Operator.MATCH, token);
+					} else {
+						deleted.addAll(of);
+						inserted.addAll(nf);
+					}
+				} else {
+					region(deleted, inserted, out);
+					out.handle(Operator.MATCH, nf.get(0));
+					List<XMLToken> od = of.subList(1, of.size()), nd = nf.subList(1, nf.size());
+					if (od.equals(nd)) {
+						for (XMLToken token : nd) out.handle(Operator.MATCH, token);
+					} else {
+						deleted.addAll(od);
+						inserted.addAll(nd);
+					}
+				}
+			}
+		}
+		region(deleted, inserted, out);
+	}
+
+	/** Writes the open region, if any, and closes it: its common start, what is replaced, its common end */
+	private static void region(List<XMLToken> deleted, List<XMLToken> inserted, DiffHandler<XMLToken> out) {
+		if (deleted.isEmpty() && inserted.isEmpty()) return;
+		boolean space = true;
+		for (XMLToken token : deleted) space &= WordTokens.isSpace(token);
+		for (XMLToken token : inserted) space &= WordTokens.isSpace(token);
+		int d = deleted.size(), i = inserted.size(), start = 0, end = 0;
+		if (!space) {
+			while (start < d && start < i && deleted.get(start).equals(inserted.get(start))) start++;
+		}
+		while (end < d - start && end < i - start && deleted.get(d - 1 - end).equals(inserted.get(i - 1 - end))) end++;
+		for (XMLToken token : inserted.subList(0, start)) out.handle(Operator.MATCH, token);
+		replaced(deleted.subList(start, d - end), inserted.subList(start, i - end), out);
+		for (XMLToken token : inserted.subList(i - end, i)) out.handle(Operator.MATCH, token);
+		deleted.clear();
+		inserted.clear();
+	}
+}

@@ -672,7 +672,9 @@ public class ParagraphPairingTest {
 		n = body(anchor(1), p("center", u), p("right", S2), anchor(2));
 		List<String> view = view(roundTrips(n, o));
 		assertEquals(view.toString(), 4, view.size());
-		assertTrue(view.toString(), view.get(1).startsWith("INS alban berol[") && view.get(1).endsWith("[+okapi.+]"));
+		// (one deletion, then one insertion, since CR-096 phase 5: the older's words and the space which joined the parts,
+		// then the newer's)
+		assertEquals("INS alban berol [-cadiz dorne elmar fosca girta holme ivrea jurat. -][+hakim ingot jalop kapok lemur mango nadir okapi.+]", view.get(1));
 		assertEquals("kept " + S2, view.get(2));
 	}
 
@@ -706,7 +708,7 @@ public class ParagraphPairingTest {
 		List<String> view = view(roundTrips(n, o));
 		assertEquals(view.toString(), 5, view.size());
 		assertEquals("INS [+Quite another paragraph, of its own words!+]", view.get(1));
-		assertTrue(view.toString(), view.get(2).startsWith("INS alban berol cadiz[") && view.get(3).equals("kept " + S2));
+		assertTrue(view.toString(), view.get(2).startsWith("INS alban berol cadiz [-dorne ") && view.get(3).equals("kept " + S2));
 	}
 
 	/** A made-up word of this many letters (none if 0) and a space after or before it, found nowhere else */
@@ -1008,8 +1010,9 @@ public class ParagraphPairingTest {
 		String[][][] cases = {
 				// a smart tag (as a hyperlink would be) open at the cut
 				{ { pr(null, link + r(null, S1 + " " + S2) + "</w:smartTag>") }, { pr(null, link + r(null, S1) + "</w:smartTag>"), pr(null, link + r(null, S2) + "</w:smartTag>") } },
-				// the cut inside a text token
-				{ { p(S1.replace("jurat.", "jurat;") + S2) }, { p(S1.replace("jurat.", "jurat;")), p(S2) } },
+				// the cut inside a text token ("jurat'kelso": an apostrophe between letters stays in the word.  Until
+				// CR-096 phase 5 this was "jurat;kelso", then one token; punctuation is now a token of its own: below)
+				{ { p(S1.replace("jurat.", "jurat'") + S2) }, { p(S1.replace("jurat.", "jurat'")), p(S2) } },
 				// the first part ends a section
 				{ { p(S1 + " " + S2) }, { "<w:p>" + sect + r(null, S1) + "</w:p>", p(S2) } },
 				// a bookmark between the parts
@@ -1021,6 +1024,9 @@ public class ParagraphPairingTest {
 			assertEquals(view.toString(), 4, view.size());
 			assertTrue(view.toString(), anyWhole(view));
 		}
+		// a cut after punctuation with no space after it is a split (PROVISIONAL: Word not seen to decide it)
+		assertEquals(java.util.Arrays.asList("kept " + text(anchor(1)), "INS " + S1.replace("jurat.", "jurat;"), "kept " + S2, "kept " + text(anchor(2))),
+				view(roundTrips(body(anchor(1), p(S1.replace("jurat.", "jurat;")), p(S2), anchor(2)), body(anchor(1), p(S1.replace("jurat.", "jurat;") + S2), anchor(2)))));
 		// an empty paragraph is never a part
 		Body o = body(anchor(1), p("left", S1 + " " + S2), anchor(2));
 		Body n = body(anchor(1), p("center", ""), p("right", S1 + " " + S2.replace("pradu", "prida")), anchor(2));
@@ -1251,7 +1257,8 @@ public class ParagraphPairingTest {
 		newer.add(anchor(1));
 		for (int i = 0; i < 44; i++) {
 			StringBuilder words = new StringBuilder();
-			for (int w = 0; w < 60; w++) words.append("stale").append(i).append("x").append(w).append(' ');
+			// (120 words: the size limit counts a word and its space as one since CR-096 phase 5; 60 were enough before)
+			for (int w = 0; w < 120; w++) words.append("stale").append(i).append("x").append(w).append(' ');
 			older.add(p("left", words.toString().trim() + "."));
 		}
 		newer.add(newP(1, "start"));
@@ -1418,7 +1425,7 @@ public class ParagraphPairingTest {
 	@Test
 	public void aPairTooLargeToDiff() throws Exception {
 		StringBuilder older = new StringBuilder(), newer = new StringBuilder();
-		for (int i = 0; i < 1400; i++) {
+		for (int i = 0; i < 2600; i++) { // (1,400 until CR-096 phase 5: the size limit now counts a word and its space as one)
 			older.append("word").append(i).append(' ');
 			newer.append(i % 2 == 0 ? "word" : "term").append(i).append(' ');
 		}

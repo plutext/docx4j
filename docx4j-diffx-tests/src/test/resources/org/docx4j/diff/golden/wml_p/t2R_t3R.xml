@@ -1,19 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?><w:p>
     <w:r>
-        <w:t xml:space="preserve">The</w:t>
+        <w:t xml:space="preserve">The </w:t>
     </w:r>
     <w:ins w:date="" w:author="golden-author" w:id="1">
         <w:r>
-            <w:t xml:space="preserve"> quick </w:t>
+            <w:t xml:space="preserve">quick</w:t>
         </w:r>
     </w:ins>
-    <w:del w:date="" w:author="golden-author" w:id="2">
-        <w:r>
-            <w:delText xml:space="preserve">  </w:delText>
-        </w:r>
-    </w:del>
     <w:r>
-        <w:t xml:space="preserve">brown </w:t>
+        <w:t xml:space="preserve"> brown </w:t>
     </w:r>
     <w:r>
         <w:rPr>
@@ -30,17 +25,32 @@
         <w:rPr>
             <w:u w:val="single"/>
         </w:rPr>
-        <w:t>lazy</w:t>
+        <w:t xml:space="preserve">lazy</w:t>
+    </w:r>
+    <w:r>
+        <w:rPr>
+            <w:rPrChange w:date="" w:author="golden-author" w:id="2">
+                <w:rPr>
+                    <w:u w:val="single"/>
+                </w:rPr>
+            </w:rPrChange>
+        </w:rPr>
+        <w:t xml:space="preserve"> </w:t>
     </w:r>
     <w:del w:date="" w:author="golden-author" w:id="3">
         <w:r>
             <w:rPr>
                 <w:u w:val="single"/>
             </w:rPr>
-            <w:delText> old</w:delText>
+            <w:delText xml:space="preserve">old</w:delText>
+        </w:r>
+    </w:del>
+    <w:del w:date="" w:author="golden-author" w:id="4">
+        <w:r>
+            <w:delText xml:space="preserve"> </w:delText>
         </w:r>
     </w:del>
     <w:r>
-        <w:t xml:space="preserve"> dog.</w:t>
+        <w:t xml:space="preserve">dog.</w:t>
     </w:r>
 </w:p>

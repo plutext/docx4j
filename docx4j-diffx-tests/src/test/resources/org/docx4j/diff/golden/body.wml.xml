@@ -72,12 +72,7 @@
         </w:pPr>
         <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="8">
             <w:r>
-                <w:delText xml:space="preserve">The quick brown fox jumped high </w:delText>
-            </w:r>
-        </w:del>
-        <w:del w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="9">
-            <w:r>
-                <w:delText xml:space="preserve">high over the lazy dog.</w:delText>
+                <w:delText xml:space="preserve">The quick brown fox jumped high high over the lazy dog.</w:delText>
             </w:r>
         </w:del>
     </w:p>
@@ -109,17 +104,12 @@
     <w:p>
         <w:pPr>
             <w:rPr>
-                <w:ins w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="10"/>
+                <w:ins w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="9"/>
             </w:rPr>
         </w:pPr>
-        <w:ins w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="11">
+        <w:ins w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="10">
             <w:r>
-                <w:t xml:space="preserve">The quick brown fox jumped high </w:t>
-            </w:r>
-        </w:ins>
-        <w:ins w:date="2009-03-11T17:57:00Z" w:author="golden-author" w:id="12">
-            <w:r>
-                <w:t xml:space="preserve">high over the lazy dog.</w:t>
+                <w:t xml:space="preserve">The quick brown fox jumped high high over the lazy dog.</w:t>
             </w:r>
         </w:ins>
     </w:p>
@@ -145,10 +135,7 @@
             <w:t xml:space="preserve">lazy old</w:t>
         </w:r>
         <w:r>
-            <w:t xml:space="preserve"> grey</w:t>
-        </w:r>
-        <w:r>
-            <w:t xml:space="preserve"> dog.</w:t>
+            <w:t xml:space="preserve"> grey dog.</w:t>
         </w:r>
     </w:p>
     <w:sectPr>

@@ -1,28 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?><w:p>
     <w:r>
-        <w:t xml:space="preserve">The</w:t>
+        <w:t xml:space="preserve">The </w:t>
     </w:r>
-    <w:ins w:date="" w:author="golden-author" w:id="1">
-        <w:r>
-            <w:t xml:space="preserve"> quick</w:t>
-        </w:r>
-    </w:ins>
-    <w:r>
-        <w:t xml:space="preserve"> </w:t>
-    </w:r>
-    <w:ins w:date="" w:author="golden-author" w:id="2">
-        <w:r>
-            <w:t xml:space="preserve">brown</w:t>
-        </w:r>
-    </w:ins>
-    <w:del w:date="" w:author="golden-author" w:id="3">
+    <w:del w:date="" w:author="golden-author" w:id="1">
         <w:r>
             <w:delText xml:space="preserve">green</w:delText>
         </w:r>
     </w:del>
+    <w:ins w:date="" w:author="golden-author" w:id="2">
+        <w:r>
+            <w:t xml:space="preserve">quick brown</w:t>
+        </w:r>
+    </w:ins>
     <w:r>
         <w:t xml:space="preserve"> </w:t>
     </w:r>
+    <w:del w:date="" w:author="golden-author" w:id="3">
+        <w:r>
+            <w:rPr>
+                <w:b/>
+                <w:sz w:val="28"/>
+                <w:szCs w:val="28"/>
+            </w:rPr>
+            <w:delText>parrot</w:delText>
+        </w:r>
+    </w:del>
     <w:ins w:date="" w:author="golden-author" w:id="4">
         <w:r>
             <w:rPr>
@@ -33,16 +35,6 @@
             <w:t>fox</w:t>
         </w:r>
     </w:ins>
-    <w:del w:date="" w:author="golden-author" w:id="5">
-        <w:r>
-            <w:rPr>
-                <w:b/>
-                <w:sz w:val="28"/>
-                <w:szCs w:val="28"/>
-            </w:rPr>
-            <w:delText>parrot</w:delText>
-        </w:r>
-    </w:del>
     <w:r>
         <w:t xml:space="preserve"> jumped over the </w:t>
     </w:r>

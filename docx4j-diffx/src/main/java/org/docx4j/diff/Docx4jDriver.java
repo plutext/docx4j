@@ -29,11 +29,8 @@ import org.eclipse.compare.EventSequenceComparator;
 import org.eclipse.compare.rangedifferencer.RangeDifference;
 import org.eclipse.compare.rangedifferencer.RangeDifferencer;
 import org.pageseeder.diffx.DiffException;
-import org.pageseeder.diffx.algorithm.MatrixXMLAlgorithm;
-import org.pageseeder.diffx.api.DiffHandler;
 import org.pageseeder.diffx.api.Operator;
 import org.pageseeder.diffx.config.DiffConfig;
-import org.pageseeder.diffx.core.DefaultXMLProcessor;
 import org.pageseeder.diffx.load.DOMLoader;
 import org.pageseeder.diffx.token.XMLToken;
 import org.pageseeder.diffx.token.XMLTokenType;
@@ -100,20 +97,22 @@ public class Docx4jDriver {
 		if (config != null) {
 			loader.setConfig(config);
 		}
-		Sequence seq1 = loader.load(xml1);
-		Sequence seq2 = loader.load(xml2);
+		Sequence seq1 = load(loader, xml1);
+		Sequence seq2 = load(loader, xml2);
 
 		LegacyDiffOutput output = new LegacyDiffOutput(out, true);
 		output.addNamespaces(seq1.getNamespaces());
 		output.addNamespaces(seq2.getNamespaces());
 
-		final Sequence newer = seq1, older = seq2;
-		guarded(seq1, seq2, output, new Algorithm() {
-			@Override
-			public void run(DiffHandler<XMLToken> handler) {
-				new DefaultXMLProcessor().diff(newer.tokens(), older.tokens(), handler);
-			}
-		});
+		guarded(seq1, seq2, output);
+	}
+
+	/**
+	 * A node's tokens: as diffx loads them, the text of each w:t then cut as Word's compare cuts it
+	 * ({@link WordTokens}, CR-096 phase 5).
+	 */
+	static Sequence load(DOMLoader loader, Node node) throws DiffException {
+		return WordTokens.refine(loader.load(node));
 	}
 
 	/**
@@ -130,20 +129,31 @@ public class Docx4jDriver {
 		formatter.addNamespaces(seq1.getNamespaces());
 		formatter.addNamespaces(seq2.getNamespaces());
 
-		// slices common start/end internally (as the legacy
-		// SequenceSlicer + DiffXFitopsy combination did)
-		final Sequence newer = seq1, older = seq2;
-		guarded(seq1, seq2, formatter, new Algorithm() {
-			@Override
-			public void run(DiffHandler<XMLToken> handler) {
-				new MatrixXMLAlgorithm().diff(newer.tokens(), older.tokens(), handler);
-			}
-		});
+		guarded(seq1, seq2, formatter);
 	}
 
-	/** A diff to run: it sends its edit script, in the legacy order, to the handler it is given */
-	interface Algorithm {
-		void run(DiffHandler<XMLToken> handler);
+	/**
+	 * The edit script of two sequences ({@link EditScript}: words aligned, grouped and ordered as Word writes them),
+	 * added to the two lists, and what is wrong with it ({@link #problemWith}), or null.  Where the script aligned by
+	 * words can't be written, the one aligned by all of each atom's text is tried, and given if it can.
+	 */
+	private static String script(Sequence newer, Sequence older, List<Operator> operators, List<XMLToken> tokens) {
+		// the same run boundaries on both sides in the text they share, so that the runs can be matched
+		Sequence[] aligned = RunBoundaries.aligned(newer, older);
+		newer = aligned[0];
+		older = aligned[1];
+		EditScript.of(newer, older, true, operators, tokens);
+		String problem = problemWith(operators, tokens);
+		if (problem == null) return null;
+		List<Operator> operators2 = new ArrayList<Operator>();
+		List<XMLToken> tokens2 = new ArrayList<XMLToken>();
+		EditScript.of(newer, older, false, operators2, tokens2);
+		if (problemWith(operators2, tokens2) != null) return problem;
+		operators.clear();
+		operators.addAll(operators2);
+		tokens.clear();
+		tokens.addAll(tokens2);
+		return null;
 	}
 
 	/**
@@ -155,17 +165,10 @@ public class Docx4jDriver {
 	 * CR-096 phase 1, made an empty one).  pageseeder/diffx's strict nesting option (PR #13, unreleased) rules this
 	 * out at the source; this check stays as the backstop.
 	 */
-	static void guarded(Sequence seq1, Sequence seq2, LegacyDiffOutput formatter, Algorithm algorithm) {
+	static void guarded(Sequence seq1, Sequence seq2, LegacyDiffOutput formatter) {
 		final List<Operator> operators = new ArrayList<Operator>();
 		final List<XMLToken> tokens = new ArrayList<XMLToken>();
-		algorithm.run(flipped(new DiffHandler<XMLToken>() {
-			@Override
-			public void handle(Operator operator, XMLToken token) {
-				operators.add(operator);
-				tokens.add(token);
-			}
-		}));
-		String problem = problemWith(operators, tokens);
+		String problem = script(seq1, seq2, operators, tokens);
 		if (problem == null) {
 			for (int i = 0; i < tokens.size(); i++) {
 				formatter.handle(operators.get(i), tokens.get(i));
@@ -254,20 +257,27 @@ public class Docx4jDriver {
 		return null;
 	}
 
-	/** The newer sequence all inserted, then the older all deleted: a range too large to diff, or one diffx got wrong */
+	/**
+	 * The older sequence (seq2) all deleted and the newer (seq1) all inserted, in Word's order
+	 * ({@link EditScript#replaced}: the deletion first; until CR-096 phase 5 the newer was written first): a range too
+	 * large to diff, or one diffx got wrong.
+	 */
 	static void writeWhole(Sequence seq1, Sequence seq2, LegacyDiffOutput formatter) {
 		formatter.addNamespaces(seq1.getNamespaces());
-		for (int i1=0; i1 < seq1.size(); i1++) {
-			formatter.handle(Operator.INS, seq1.getToken(i1));
-		}
 		formatter.addNamespaces(seq2.getNamespaces());
-		for (int i2=0; i2 < seq2.size(); i2++) {
-			formatter.handle(Operator.DEL, seq2.getToken(i2));
-		}
+		EditScript.replaced(seq2.tokens(), seq1.tokens(), formatter);
 	}
 
-	/** A changed range at or over this many tokens (both sides) is written whole, not diffed */
+	/**
+	 * A changed range at or over this many tokens (both sides) is written whole, not diffed.  The tokens counted are
+	 * those the alignment sees ({@link #size}): a word with the spaces and punctuation after it is one.
+	 */
 	static final int LARGEST_DIFFED = 5000;
+
+	/** A sequence's size against {@link #LARGEST_DIFFED}: the tokens the algorithm's table has of it ({@link EditScript#size}) */
+	static int size(Sequence sequence) {
+		return EditScript.size(sequence);
+	}
 
 	/**
 	 * A changed range (CR-096 phase 3).  Its tables, or in a table its rows, are paired with the older side's
@@ -1390,7 +1400,7 @@ public class Docx4jDriver {
 
 	private static int tokens(List<Sequence> items) {
 		int n = 0;
-		for (Sequence item : items) n += item.size();
+		for (Sequence item : items) n += size(item);
 		return n;
 	}
 
@@ -1456,11 +1466,11 @@ public class Docx4jDriver {
 		for (Sequence item : newer) seq1.addSequence(item); // (addSequence also merges the namespaces)
 		Sequence seq2 = new Sequence();
 		for (Sequence item : older) seq2.addSequence(item);
-		if (whole == null && seq1.size() + seq2.size() < LARGEST_DIFFED) {
+		if (whole == null && size(seq1) + size(seq2) < LARGEST_DIFFED) {
 			mainDiff(seq1, seq2, formatter);
 		} else {
-			// Too large to diff, or unpaired: the newer range (seq1) is all inserted, the older (seq2) all deleted,
-			// as mainDiff's flipped operators have them.  Until 17.3.8 these two were the wrong way
+			// Too large to diff, or unpaired: the older range (seq2) is all deleted, the newer (seq1) all inserted
+			// (in that order since CR-096 phase 5, as Word writes them).  Until 17.3.8 these two were the wrong way
 			// round, so a large changed range showed the newer document's content as deleted and the
 			// older's as inserted, and the newer's hyperlinks and pictures were looked up in the older
 			// document's relationships.
@@ -1506,14 +1516,7 @@ public class Docx4jDriver {
 	private static boolean tryDiff(final Sequence newer, final Sequence older, LegacyDiffOutput formatter, boolean rooted) {
 		final List<Operator> operators = new ArrayList<Operator>();
 		final List<XMLToken> tokens = new ArrayList<XMLToken>();
-		new MatrixXMLAlgorithm().diff(newer.tokens(), older.tokens(), flipped(new DiffHandler<XMLToken>() {
-			@Override
-			public void handle(Operator operator, XMLToken token) {
-				operators.add(operator);
-				tokens.add(token);
-			}
-		}));
-		String problem = problemWith(operators, tokens);
+		String problem = script(newer, older, operators, tokens);
 		if (problem == null && rooted && (operators.isEmpty() || operators.get(0) != Operator.MATCH
 				|| operators.get(operators.size() - 1) != Operator.MATCH)) {
 			problem = "two elements where there is one: the pair's start or end tags are not matched";
@@ -1553,7 +1556,7 @@ public class Docx4jDriver {
 	static void diffParagraph(Sequence newer, Sequence older, int mark, boolean parts, LegacyDiffOutput formatter) {
 		formatter.addNamespaces(newer.getNamespaces());
 		formatter.addNamespaces(older.getNamespaces());
-		boolean small = newer.size() + older.size() < LARGEST_DIFFED;
+		boolean small = size(newer) + size(older) < LARGEST_DIFFED;
 		if (mark == MARK_KEPT) {
 			if (newer.equals(older)) {
 				formatTokens(newer.tokens(), formatter);
@@ -1592,11 +1595,10 @@ public class Docx4jDriver {
 		Sequence nr = content(nc, newer), or = content(oc, older);
 		if (nr.equals(or)) {
 			formatTokens(nr.tokens(), formatter);
-		} else if (parts || nr.size() == 0 || or.size() == 0 || nr.size() + or.size() >= LARGEST_DIFFED
+		} else if (parts || nr.size() == 0 || or.size() == 0 || size(nr) + size(or) >= LARGEST_DIFFED
 				|| !tryDiff(nr, or, formatter, false)) {
 			// the older's content deleted, then the newer's inserted, as Word orders them
-			for (XMLToken token : or.tokens()) formatter.handle(Operator.DEL, token);
-			for (XMLToken token : nr.tokens()) formatter.handle(Operator.INS, token);
+			EditScript.replaced(or.tokens(), nr.tokens(), formatter);
 		}
 		formatter.handle(Operator.MATCH, base.getToken(base.size() - 1));
 	}
@@ -1631,7 +1633,7 @@ public class Docx4jDriver {
 		Sequence np = new Sequence(), op = new Sequence();
 		for (Sequence child : nc.subList(0, ni)) np.addSequence(child);
 		for (Sequence child : oc.subList(0, oi)) op.addSequence(child);
-		if (np.equals(op) || np.size() == 0 || op.size() == 0 || np.size() + op.size() >= LARGEST_DIFFED
+		if (np.equals(op) || np.size() == 0 || op.size() == 0 || size(np) + size(op) >= LARGEST_DIFFED
 				|| !tryDiff(np, op, formatter, false)) {
 			formatTokens(np.tokens(), formatter);
 		}
@@ -1667,11 +1669,10 @@ public class Docx4jDriver {
 			formatTokens(newer.tokens(), formatter);
 			return;
 		}
-		boolean small = newer.size() + older.size() < LARGEST_DIFFED;
+		boolean small = size(newer) + size(older) < LARGEST_DIFFED;
 		if (small && tryDiff(newer, older, formatter, true)) return;
 		if (!small) logWhole(true, "too large", java.util.Collections.singletonList(newer), java.util.Collections.singletonList(older));
-		for (XMLToken token : older.tokens()) formatter.handle(Operator.DEL, token);
-		for (XMLToken token : newer.tokens()) formatter.handle(Operator.INS, token);
+		EditScript.replaced(older.tokens(), newer.tokens(), formatter);
 	}
 
 	/**
@@ -2350,16 +2351,38 @@ public class Docx4jDriver {
 		private long[] weighed; // the tokens sorted, each with its characters
 		private int characters; // all its tokens' characters
 
+		/** White space as diffx's word tokenizer has it: a table's, row's or cell's words are the text between it */
+		private static final java.util.regex.Pattern WHITE_SPACE = java.util.regex.Pattern.compile("\\s+");
+
+		/**
+		 * Whether a letter is a token by itself in the measure: Han, hiragana and katakana.  PROVISIONAL (CR-096 phase
+		 * 5): Word pairs a Chinese sentence of 15 characters with the same sentence one character changed, which as
+		 * one token a side share only their full stop, 1 character of 16; counted by the character they share 15.
+		 * Word's own unit there is not measured, and sentences sharing only common characters may pair which Word
+		 * leaves whole.  The diff's tokens are another matter: there a run of one script is one token ({@link WordTokens}).
+		 */
+		private static boolean byCharacter(int cp) {
+			if (WordTokens.prolongs(cp)) return true; // the prolonged sound mark, which Unicode gives no script: as kana
+			Character.UnicodeScript script = Character.UnicodeScript.of(cp);
+			return script == Character.UnicodeScript.HAN || script == Character.UnicodeScript.HIRAGANA
+					|| script == Character.UnicodeScript.KATAKANA;
+		}
+
 		/**
 		 * A paragraph's tokens, as Word's measure has them (CR-096 section 3.4): each run of letters and digits, and
-		 * each other character which isn't a space, a token of its own (a comma, a full stop, a bracket).
+		 * each other character which isn't a space, a token of its own (a comma, a full stop, a bracket); a Han
+		 * character or a kana likewise ({@link #byCharacter}).
 		 */
 		private static void addTokens(String text, List<String> keys) {
 			int start = -1;
 			for (int i = 0; i < text.length(); ) {
 				int cp = text.codePointAt(i);
 				int next = i + Character.charCount(cp);
-				if (Character.isLetterOrDigit(cp)) {
+				if (Character.isLetterOrDigit(cp) && byCharacter(cp)) {
+					if (start >= 0) keys.add(text.substring(start, i));
+					start = -1;
+					keys.add(text.substring(i, next));
+				} else if (Character.isLetterOrDigit(cp)) {
 					if (start < 0) start = i;
 				} else {
 					if (start >= 0) keys.add(text.substring(start, i));
@@ -2379,12 +2402,24 @@ public class Docx4jDriver {
 			int depth = 0, c = 0;
 			boolean inCell = false, w = false;
 			text = "p".equals(kind) || "sdt".equals(kind);
+			StringBuilder run = new StringBuilder();
 			for (XMLToken token : item.tokens()) {
 				XMLTokenType type = token.getType();
-				if (type == XMLTokenType.TEXT && !token.isWhitespace()) {
-					if (text) addTokens(token.getValue(), keys);
-					else keys.add(token.getValue());
-				} else if (type == XMLTokenType.START_ELEMENT) {
+				if (type == XMLTokenType.TEXT) {
+					if (text) {
+						if (!token.isWhitespace()) addTokens(token.getValue(), keys);
+					} else {
+						run.append(token.getValue()); // a text node's tokens: its words are cut below, as diffx cut them
+					}
+					continue;
+				}
+				if (run.length() > 0) {
+					for (String word : WHITE_SPACE.split(run)) {
+						if (word.length() > 0) keys.add(word);
+					}
+					run.setLength(0);
+				}
+				if (type == XMLTokenType.START_ELEMENT) {
 					boolean tc = W_NS.equals(token.getNamespaceURI()) && "tc".equals(localName(token));
 					if (depth == 1) {
 						inCell = tc;
@@ -2627,31 +2662,6 @@ public class Docx4jDriver {
 		}
 	}
 
-	/**
-	 * The legacy algorithms treated their first sequence as the newer one
-	 * (its unique tokens are insertions, and at a replacement point they
-	 * were formatted before the older sequence's deletions).  The new API
-	 * computes the edit script from -&gt; to, so with the newer sequence
-	 * as "from" the operators are the reverse of what we want, but the
-	 * ordering is right: flip each operator on its way to the output.
-	 */
-	private static DiffHandler<XMLToken> flipped(DiffHandler<XMLToken> handler) {
-		return new DiffHandler<XMLToken>() {
-			@Override
-			public void start() {
-				handler.start();
-			}
-			@Override
-			public void handle(Operator operator, XMLToken token) {
-				handler.handle(operator.flip(), token);
-			}
-			@Override
-			public void end() {
-				handler.end();
-			}
-		};
-	}
-
 	public static void diff(Node xml1, Node xml2, Writer out) // swapped,
 			throws DiffException, IOException {
 
@@ -2703,7 +2713,7 @@ public class Docx4jDriver {
 				// A text node at this level is assumed to be pretty printing
 				if (xml1.getChildNodes().item(i).getNodeType()!=3) {
 					declareCommonNamespaces((Element)xml1.getChildNodes().item(i));
-					leftES.add(loader.load( xml1.getChildNodes().item(i) ));
+					leftES.add(load(loader, xml1.getChildNodes().item(i)));
 				}
 			}
 
@@ -2711,7 +2721,7 @@ public class Docx4jDriver {
 			for (int i = 0 ; i < xml2.getChildNodes().getLength(); i++ ) {
 				if (xml2.getChildNodes().item(i).getNodeType()!=3) {
 					declareCommonNamespaces((Element)xml2.getChildNodes().item(i));
-					rightES.add(loader.load( xml2.getChildNodes().item(i) ));
+					rightES.add(load(loader, xml2.getChildNodes().item(i)));
 				}
 			}
 			log.debug("top level LCS - determining top level LCS...");

@@ -128,7 +128,7 @@ public class RedlineWordValidityTest {
 		String out = diff(newer, older);
 		assertFalse(out, out.contains("w:author=\"B\""));
 		assertFalse(out, out.contains(">removed<"));
-		assertTrue(out, out.contains(">added<"));
+		assertTrue(out, out.contains(">added new tail<")); // (one run: adjacent runs of equal formatting are merged, CR-096 phase 5)
 		for (String d : deletions(out)) assertFalse(out, d.contains("<w:ins ") || d.contains("<w:del "));
 		for (String i : all(out, "<w:ins [^>]*>(.*?)</w:ins>")) assertFalse(out, i.contains("<w:ins ") || i.contains("<w:del "));
 		List<String> ids = all(out, "<w:(?:ins|del) w:id=\"(\\d+)\"");

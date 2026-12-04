@@ -65,6 +65,8 @@ public class LegacyDiffOutput implements XMLDiffOutput {
 	public static final String INSERT_NS_URI = BASE_NS_URI + "/Insert";
 	public static final String DELETE_NS_URI = BASE_NS_URI + "/Delete";
 
+	private static final String W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
 	private final XMLWriterNSImpl xml;
 
 	private final boolean prefixInsDelElements;
@@ -83,6 +85,16 @@ public class LegacyDiffOutput implements XMLDiffOutput {
 	 * fragment.
 	 */
 	private int level = 0;
+
+	/** Whether each open element is a w:t */
+	private final java.util.ArrayDeque<Boolean> text = new java.util.ArrayDeque<Boolean>();
+
+	/**
+	 * The ins or del element left open ("ins" or "del"), or null: consecutive text tokens of one operator in one w:t
+	 * are written in one element, so that a deletion of several words is one deletion in the redline, as Word writes
+	 * it, not one a word (CR-096 phase 5).  Any other token closes it.
+	 */
+	private String run = null;
 
 	public LegacyDiffOutput(Writer w, boolean prefixInsDelElements) throws IOException {
 		this.xml = new XMLWriterNSImpl(w, false);
@@ -127,8 +139,33 @@ public class LegacyDiffOutput implements XMLDiffOutput {
 				this.xml.setPrefixMapping(namespace.getUri(), namespace.getPrefix());
 			}
 		}
-		if (token.getType() == XMLTokenType.START_ELEMENT) this.level++;
-		else if (token.getType() == XMLTokenType.END_ELEMENT) this.level--;
+		try {
+			String wanted = operator != Operator.MATCH && token.getType() == XMLTokenType.TEXT && token != SpaceToken.NEW_LINE
+					&& !this.text.isEmpty() && this.text.peek() ? (operator == Operator.INS ? "ins" : "del") : null;
+			if (this.run != null && !this.run.equals(wanted)) {
+				this.xml.closeElement();
+				this.run = null;
+			}
+			if (wanted != null) {
+				if (this.run == null) {
+					openInsDel(wanted);
+					this.run = wanted;
+				}
+				token.toXML(this.xml);
+				this.xml.flush();
+				return;
+			}
+		} catch (IOException ex) {
+			throw new UncheckedIOException(ex);
+		}
+		if (token.getType() == XMLTokenType.START_ELEMENT) {
+			this.level++;
+			String name = token.getName();
+			this.text.push(W_NS.equals(token.getNamespaceURI()) && name != null && (name.equals("t") || name.endsWith(":t")));
+		} else if (token.getType() == XMLTokenType.END_ELEMENT) {
+			this.level--;
+			if (!this.text.isEmpty()) this.text.pop();
+		}
 		try {
 			switch (operator) {
 			case MATCH:
@@ -182,6 +219,10 @@ public class LegacyDiffOutput implements XMLDiffOutput {
 	 */
 	void mark(String revision) throws UncheckedIOException {
 		try {
+			if (this.run != null) { // (never so: a mark follows a start tag)
+				this.xml.closeElement();
+				this.run = null;
+			}
 			this.xml.attribute("dfx:mark", revision);
 		} catch (IOException ex) {
 			throw new UncheckedIOException(ex);

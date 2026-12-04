@@ -1,0 +1,510 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+ */
+package org.docx4j.diff;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.io.StringWriter;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import javax.xml.transform.stream.StreamResult;
+
+import org.docx4j.XmlUtils;
+import org.docx4j.model.revisions.TrackedChanges;
+import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.wml.Body;
+import org.docx4j.wml.Document;
+import org.junit.Test;
+import org.pageseeder.diffx.load.DOMLoader;
+import org.pageseeder.diffx.xml.Sequence;
+
+/**
+ * CR-096 phase 5: the words inside a paired paragraph, as Word's compare marks them.  Each case is one string,
+ * Word's own marking of a purpose-built pair (Word 365 for Windows, every Compare option on, word level; CR-096
+ * sections 3.1 to 3.6), [-deleted-] and [+inserted+], each bracket one w:del or one w:ins in Word's redline.  The
+ * older text is the string with its insertions left out, the newer with its deletions left out; docx4j's redline
+ * of the two must be the string, bracket for bracket, and accepting and rejecting it must give the two back.
+ * <p>
+ * The cases Word hasn't been seen to decide are in {@link #provisional}, and say so.
+ */
+public class WordsAsWordComparesTest {
+
+	private static final String NS = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+	private static final String SECT = "<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/></w:sectPr>";
+
+	private static String p(String content) {
+		return "<w:p>" + content + "</w:p>";
+	}
+
+	private static String r(String rPr, String text) {
+		return "<w:r>" + (rPr == null ? "" : "<w:rPr>" + rPr + "</w:rPr>") + "<w:t xml:space=\"preserve\">" + text + "</w:t></w:r>";
+	}
+
+	private static String anchor(int i) {
+		return p(r(null, "Anchor " + i + ": this paragraph is the same in both documents, and unlike any other."));
+	}
+
+	private static String cell(String text) {
+		return "<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid>"
+				+ "<w:tr><w:tc><w:tcPr><w:tcW w:w=\"3000\" w:type=\"dxa\"/></w:tcPr>" + p(r(null, text)) + "</w:tc></w:tr></w:tbl>";
+	}
+
+	private static Body body(String... blocks) throws Exception {
+		StringBuilder b = new StringBuilder();
+		for (String block : blocks) b.append(block);
+		return ((Document) XmlUtils.unmarshalString("<w:document " + NS + "><w:body>" + b + SECT + "</w:body></w:document>")).getBody();
+	}
+
+	private static String redline(Body newer, Body older) {
+		StringWriter sw = new StringWriter();
+		new Differencer().diff(newer, older, new StreamResult(sw), "test", GoldenOutputTest.fixedDate(), null, null);
+		String out = sw.toString();
+		assertFalse("diffx markup in the redline: " + out, Pattern.compile("\\sdfx:[A-Za-z]+=|<(dfx:)?(ins|del)[ >]|\\s(ins|del):[A-Za-z]+=").matcher(out).find());
+		return out;
+	}
+
+	/** The redline's paragraphs, each its text: every w:del a [-bracket-], every w:ins a [+bracket+], none merged */
+	private static List<String> marked(String redline) {
+		List<String> out = new ArrayList<String>();
+		Matcher m = Pattern.compile("(?s)<w:p(?: [^>]*)?/>|<w:p[ >].*?</w:p>").matcher(redline.substring(redline.indexOf("<w:body")));
+		while (m.find()) {
+			StringBuilder s = new StringBuilder();
+			Matcher t = Pattern.compile("(?s)<w:(ins|del) [^>]*>|</w:(ins|del)>|<w:(t|delText)[^>]*>([^<]*)</w:(?:t|delText)>")
+					.matcher(m.group().replaceFirst("(?s)<w:pPr>.*?</w:pPr>", ""));
+			while (t.find()) {
+				if (t.group(1) != null) s.append("ins".equals(t.group(1)) ? "[+" : "[-");
+				else if (t.group(2) != null) s.append("ins".equals(t.group(2)) ? "+]" : "-]");
+				else s.append(t.group(4));
+			}
+			out.add(s.toString());
+		}
+		return out;
+	}
+
+	private static String older(String marked) {
+		return marked.replaceAll("\\[\\+.*?\\+\\]", "").replaceAll("\\[-(.*?)-\\]", "$1");
+	}
+
+	private static String newer(String marked) {
+		return marked.replaceAll("\\[-.*?-\\]", "").replaceAll("\\[\\+(.*?)\\+\\]", "$1");
+	}
+
+	private static String text(Body body) {
+		StringBuilder s = new StringBuilder();
+		Matcher t = Pattern.compile("(?s)<w:p[ >/]|<w:t[^>]*>([^<]*)</w:t>").matcher(XmlUtils.marshaltoString(body, true, false));
+		while (t.find()) s.append(t.group(1) == null ? "\n" : t.group(1));
+		return s.toString();
+	}
+
+	/** The redline of two bodies; accepting it gives the newer's paragraphs and text, rejecting it the older's */
+	private static String roundTrips(Body newer, Body older) throws Exception {
+		String redline = redline(newer, older);
+		for (boolean accept : new boolean[] { true, false }) {
+			String xml = redline.substring(redline.indexOf("<w:body")).replaceFirst("<w:body[^>]*>", "<w:body>");
+			WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+			pkg.getMainDocumentPart().setJaxbElement((Document) XmlUtils.unmarshalString("<w:document " + NS + ">" + xml + "</w:document>"));
+			if (accept) TrackedChanges.acceptAll(pkg);
+			else TrackedChanges.rejectAll(pkg);
+			assertEquals((accept ? "accept all\n" : "reject all\n") + redline, text(accept ? newer : older),
+					text(pkg.getMainDocumentPart().getJaxbElement().getBody()));
+		}
+		return redline;
+	}
+
+	/** docx4j's marking of the pair this marking is of: one paragraph between two anchors, or one cell */
+	private static void assertMarked(String expected, boolean inCell) throws Exception {
+		String o = older(expected), n = newer(expected);
+		Body ob = inCell ? body(anchor(1), cell(o), anchor(2)) : body(anchor(1), p(r(null, o)), anchor(2));
+		Body nb = inCell ? body(anchor(1), cell(n), anchor(2)) : body(anchor(1), p(r(null, n)), anchor(2));
+		List<String> got = marked(roundTrips(nb, ob));
+		assertTrue("expected " + expected + "\nbut got " + got, got.contains(expected));
+	}
+
+	/** Round 1's token pairs (K00 to K13), as Word marks them */
+	@Test
+	public void tokensRoundOne() throws Exception {
+		for (String expected : new String[] {
+				"The fee is ($1,[-250-][+750+]), payable monthly.",
+				"Interest accrues at 3.[-5-][+75+]% a year.",
+				"The term starts on 1 [-January-][+February+] 2025.",
+				"A well-[-known-][+understood+] method is used.",
+				"The Supplier [-don't-][+doesn't+] warrant fitness.",
+				"Contact [-legal-][+notices+]@example.com for notices.",
+				"See clause 4.2([-b-][+c+])(iii) for details.",
+				"The notice period [+for either party +]applies.",
+				"Payment within [-thirty-][+forty-five+] days.",
+				"[+i.+]e.[-g.-] the goods",
+				"Two[- -] spaces here.",
+				// Japanese: a run of one script is a token
+				"\u672c\u5951\u7d04\u306f[-\u65e5\u672c\u6cd5-][+\u82f1\u56fd\u6cd5+]\u306b\u6e96\u62e0\u3059\u308b\u3002",
+				"[-R\u00e9sum\u00e9-][+Resume+] of the [-na\u00efve-][+naive+] approach.",
+				"Section 10 [-\u2014-][+\u2013+] Remedies" }) {
+			assertMarked(expected, false);
+		}
+	}
+
+	/** Round 2's token pairs (Q00 to Q13), as Word marks them */
+	@Test
+	public void tokensRoundTwo() throws Exception {
+		for (String expected : new String[] {
+				"The Buyer [-and/-]or its agents may inspect.",
+				"He said [-\"-][+\u201c+]approved[-\"-][+\u201d+] yesterday.",
+				"The rate is 1.[-50-][+75+] per unit.",
+				"Items 1, 2, [-3-][+4+] apply.",
+				"A fee of [-1-][+10+],000 is due.",
+				"Meetings start at [-10-][+11+]:30 sharp.",
+				"See https://example.com/terms/[-a-][+b+] for details.",
+				"Smith &amp; [-Jones-][+Brown+] LLP act.",
+				"The goods\u2014[-all-][+most+] of them\u2014are covered.",
+				"And so [-on-][+forth+]\u2026 until the end.",
+				// Chinese: the sentence one token, its full stop another.  That the two are a pair at all is the
+				// pairing measure counting Han by the character (provisional)
+				"[-\u4e2d\u534e\u4eba\u6c11\u5171\u548c\u56fd\u6cd5\u5f8b\u9002\u7528\u4e8e\u672c\u5408\u540c-]"
+						+ "[+\u4e2d\u534e\u4eba\u6c11\u5171\u548c\u56fd\u6cd5\u89c4\u9002\u7528\u4e8e\u672c\u5408\u540c+]\u3002",
+				// Korean splits at its spaces
+				"\ud55c\uad6d [-\ubc95\ub960\uc774-][+\ubc95\ub839\uc774+] \uc801\uc6a9\ub429\ub2c8\ub2e4.",
+				"Section 12(a)([-ii-][+iii+]) applies.",
+				"The [-3rd-][+4th+] party pays." }) {
+			assertMarked(expected, false);
+		}
+	}
+
+	/**
+	 * Grouping, and what is aligned (rounds 1, 2 and 5): adjacent changed words are one deletion then one insertion;
+	 * a word both keep stays between them; a comma or a number's full stop both keep inside a change doesn't; a
+	 * word matches whatever follows it; only a change's common start and end stay out of it.
+	 */
+	@Test
+	public void grouping() throws Exception {
+		for (String expected : new String[] {
+				"R05 k=08: [-alpha5-][+amber5+] bravo5 [-charlie5 delta5-][+cedar5 dune5+] echo5 foxtrot5 golf5 hotel5 india5 juliet5 "
+						+ "[-kilo5 lima5-][+kelp5 loam5+] mike5 november5 [-oscar5-][+opal5+] papa5 [-quebec5 romeo5-][+quartz5 reed5+] sierra5 tango5.",
+				"R10 k=18: [-alpha10 bravo10 charlie10 delta10-][+amber10 birch10 cedar10 dune10+] echo10 "
+						+ "[-foxtrot10 golf10 hotel10 india10 juliet10 kilo10 lima10 mike10-][+fjord10 grove10 heath10 inlet10 jade10 kelp10 loam10 marsh10+]"
+						+ " november10 [-oscar10 papa10 quebec10 romeo10 sierra10 tango10-][+opal10 pine10 quartz10 reed10 shale10 thyme10+].",
+				// shared commas inside a change are not kept; "mipenu, " is
+				"[-gidele gusolu gotota, lagufe fepeso-][+vovule vutabu bebeni, mitemo ligiza+] mipenu, [-pukoni delomi tiliva, ziluka-][+gebagu kafiro rasiki, gosazi+].",
+				// numbers both keep are words
+				"[-pufura fopomo-][+lalona zorede+] 17 [-terosu ponune-][+leparu daguno+] 42 [-segiru-][+ladulo+] rafofu 93 "
+						+ "[-kiduti gebape dubovo poredi-][+matone dudofi zuboso novidi+].",
+				// 40 words against 10: "gebofa" kept though a space follows it on one side and the full stop on the other
+				"[-tiriru geligu vopage -]daviba [-pemuke bedova sivofu bakeni toneni bitubo-][+vidabi+] nosoni "
+						+ "[-lipogu vupozu kovusi zunere rotika-][+kusido+] bodiva [-momasi tibibo rinibu vubufi ruguke loruke -]pokolo "
+						+ "[-sedomu tekisi difasu dulusi takumo mitube-][+ziruno+] dibolu [-lebefi kumane votumu gonina mufule-][+natupe+] gebofa"
+						+ "[- mifezi mivezi begono-].",
+				// and 10 against 40
+				"[+bezafi vitate debava +]barebu [-bevodu-][+lobase rozibu tabibe vabusi futebu fosagu+] demuti "
+						+ "[-rovigu-][+makimi zokofe fuzote napipo tenuvu+] napiba [+sufazo vemifi zurofe tapuso gebodu linuza +]zekotu "
+						+ "[-vipeza-][+puziti sepuli somusu minuni tebuza sabate+] femeti [-suzoda-][+megoze nimozi segota baguro vimodo+] betabe"
+						+ "[+ dapalo vakodu vapebo+].",
+				"(c) Late delivery of the goods by the Supplier[+, as notified+].",
+				"The second paragraph, which the newer document edits [-slightly-][+a little+].",
+				"Clause five: [-either party-][+the Buyer+] may [-terminate-][+cancel+] on [-ninety-][+sixty+] days [-written -]notice "
+						+ "[-to the other-][+given in writing+]." }) {
+			assertMarked(expected, false);
+		}
+	}
+
+	/** In a cell (rounds 1 and 3): a price replaced whole; and the one word two cells share kept, not their spaces */
+	@Test
+	public void inACell() throws Exception {
+		assertMarked("Price [-21.00-][+22.50+]", true);
+		assertMarked("[-romavo fitute -]busoti [-tebubu mapika-][+datufo nunizo zelavu tulutu+]", true);
+	}
+
+	/**
+	 * Two atoms equal by their words but not by all their text, at a range's very start and very end: the words are
+	 * kept, and only the delimiters after them marked.  (diffx's own trimming of a common start and end compares
+	 * tokens by their text; it must not decide here.)
+	 */
+	@Test
+	public void wordsEqualAtARangesEnds() throws Exception {
+		assertMarked("alpha[+,+] one two three omega[+.+]", false);
+		assertMarked("alpha[-;-] one [-two-][+deux+] three omega[-!-][+?+]", false);
+	}
+
+	/** The order is one switch: Word for Mac's, the insertion first, gives the same changes the other way round */
+	@Test
+	public void insertionFirst() throws Exception {
+		EditScript.ChangeOrder was = EditScript.order;
+		EditScript.order = EditScript.ChangeOrder.INSERTION_FIRST;
+		try {
+			Body older = body(anchor(1), p(r(null, "The term starts on 1 January 2025, or on 2 March.")), anchor(2));
+			Body newer = body(anchor(1), p(r(null, "The term starts on 1 February 2025, or on 2 April.")), anchor(2));
+			assertEquals("The term starts on 1 [+February+][-January-] 2025, or on 2 [+April+][-March-].", marked(roundTrips(newer, older)).get(1));
+		} finally {
+			EditScript.order = was;
+		}
+	}
+
+	/** A text merely in two runs, or three, where the other document has one: no change (round 1, K50) */
+	@Test
+	public void runSplitIsNoChange() throws Exception {
+		Body older = body(anchor(1), p(r(null, "K50: one run holds this whole sentence.")), anchor(2));
+		Body two = body(anchor(1), p(r(null, "K50: one run holds ") + r(null, "this whole sentence.")), anchor(2));
+		Body three = body(anchor(1), p(r("<w:b/>", "K50: one ") + r("<w:b/>", "run holds this ") + r("<w:b/>", "whole sentence.")), anchor(2));
+		Body bold = body(anchor(1), p(r("<w:b/>", "K50: one run holds this whole sentence.")), anchor(2));
+		for (Body[] pair : new Body[][] { { two, older }, { older, two }, { three, bold }, { bold, three } }) {
+			String redline = roundTrips(pair[0], pair[1]);
+			assertFalse(redline, redline.contains("<w:ins ") || redline.contains("<w:del "));
+			assertEquals(redline, "K50: one run holds this whole sentence.", marked(redline).get(1));
+		}
+		// a word changed beside the boundary: that word alone, and no space deleted and inserted again
+		Body edited = body(anchor(1), p(r(null, "K50: one run keeps ") + r(null, "this whole sentence.")), anchor(2));
+		assertEquals("K50: one run [-holds-][+keeps+] this whole sentence.", marked(roundTrips(edited, older)).get(1));
+	}
+
+	private static int count(String s, String what) {
+		return s.split(what, -1).length - 1;
+	}
+
+	/** The text of the bold runs, in order */
+	private static List<String> boldText(String xml) {
+		List<String> out = new ArrayList<String>();
+		Matcher m = Pattern.compile("<w:b/></w:rPr><w:t[^>]*>([^<]*)</w:t>").matcher(xml);
+		while (m.find()) out.add(m.group(1));
+		return out;
+	}
+
+	/** The redline of two paragraphs between anchors: its paragraph's marking; accept and reject give the two back, bold included */
+	private static String formatted(String newer, String older, int changes) throws Exception {
+		Body nb = body(anchor(1), newer, anchor(2)), ob = body(anchor(1), older, anchor(2));
+		String redline = roundTrips(nb, ob);
+		assertEquals(redline, changes, count(redline, "<w:rPrChange "));
+		for (boolean accept : new boolean[] { true, false }) {
+			String xml = redline.substring(redline.indexOf("<w:body")).replaceFirst("<w:body[^>]*>", "<w:body>");
+			WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+			pkg.getMainDocumentPart().setJaxbElement((Document) XmlUtils.unmarshalString("<w:document " + NS + ">" + xml + "</w:document>"));
+			if (accept) TrackedChanges.acceptAll(pkg);
+			else TrackedChanges.rejectAll(pkg);
+			String after = XmlUtils.marshaltoString(pkg.getMainDocumentPart().getJaxbElement().getBody(), true, false);
+			assertEquals((accept ? "accepted: " : "rejected: ") + after, boldText(accept ? newer : older), boldText(after));
+		}
+		return marked(redline).get(1);
+	}
+
+	/**
+	 * A word made bold, the text unchanged: one change of formatting on that word, and no text inserted or deleted,
+	 * whichever side has the bold word, and however the text is cut into runs on either side: one run; a run for
+	 * each editing session; the pieces around the word (as Word leaves a document whose formatting change was
+	 * rejected).  The diff can only match text run for run, so the runs are first split where the other side has
+	 * a boundary ({@link RunBoundaries}).
+	 */
+	@Test
+	public void aWordBolded() throws Exception {
+		String text = "The quick brown fox jumps.";
+		String[] plain = {
+				p(r(null, text)),
+				p(r(null, "The qui") + r(null, "ck brown fox ") + r(null, "jumps.")),
+				p(r(null, "The quick ") + r(null, "brown") + r(null, " fox jumps.")) };
+		String[] bold = {
+				p(r(null, "The quick ") + r("<w:b/>", "brown") + r(null, " fox jumps.")),
+				p(r(null, "The ") + r(null, "quick ") + r("<w:b/>", "brown") + r(null, " fox ") + r(null, "jumps.")) };
+		for (String o : plain) {
+			for (String n : bold) {
+				assertEquals(text, formatted(n, o, 1));
+				assertEquals(text, formatted(o, n, 1));
+			}
+		}
+		// two words bold, in two places
+		String two = p(r("<w:b/>", "The") + r(null, " quick brown ") + r("<w:b/>", "fox") + r(null, " jumps."));
+		assertEquals(text, formatted(two, plain[0], 2));
+		assertEquals(text, formatted(plain[1], two, 2));
+	}
+
+	/** Formatting changed and words changed in one sentence: the words alone are marked, beside the bold word or away from it */
+	@Test
+	public void aWordBoldedAndWordsChanged() throws Exception {
+		String older = p(r(null, "The quick brown fox jumps over it."));
+		String bold = p(r(null, "The quick ") + r("<w:b/>", "brown") + r(null, " fox leaps over it."));
+		assertEquals("The quick brown fox [-jumps-][+leaps+] over it.", formatted(bold, older, 1));
+		assertEquals("The quick brown fox [-leaps-][+jumps+] over it.", formatted(older, bold, 1));
+		// the bold word itself new: inserted, with its space (in its own run, so its own insertion)
+		String inserted = p(r(null, "The quick brown ") + r("<w:b/>", "red") + r(null, " fox jumps over it."));
+		assertEquals("The quick brown [+red+][+ +]fox jumps over it.", marked(roundTrips(body(anchor(1), inserted, anchor(2)), body(anchor(1), older, anchor(2)))).get(1));
+		// the bold word replacing another
+		String replaced = p(r(null, "The quick ") + r("<w:b/>", "red") + r(null, " fox jumps over it."));
+		assertEquals("The quick [-brown-][+red+] fox jumps over it.", marked(roundTrips(body(anchor(1), replaced, anchor(2)), body(anchor(1), older, anchor(2)))).get(1));
+		// PROVISIONAL: a boundary inside a word is not split at, and the word is deleted and inserted
+		String inside = p(r(null, "The quick brown ") + r("<w:b/>", "f") + r(null, "ox jumps over it."));
+		String got = marked(roundTrips(body(anchor(1), inside, anchor(2)), body(anchor(1), older, anchor(2)))).get(1);
+		assertTrue(got, got.startsWith("The quick brown [-fox") || got.startsWith("The quick brown [+f+]"));
+	}
+
+	/**
+	 * Runs replaced whole (their formatting and their words both differ) are written the deleted first too, whichever
+	 * way round the two documents are compared: the algorithm's own order differed with the direction.
+	 */
+	@Test
+	public void runsReplacedWholeInOrder() throws Exception {
+		String u = "<w:u w:val=\"single\"/>";
+		String one = p(r(null, "Over the ") + r(u, "lazy old") + r(null, " dog."));
+		String other = p(r(null, "Over the ") + r("<w:b/>", "nimble") + r(null, " dog."));
+		for (String[] pair : new String[][] { { one, other }, { other, one } }) {
+			String got = marked(roundTrips(body(anchor(1), pair[0], anchor(2)), body(anchor(1), pair[1], anchor(2)))).get(1);
+			assertTrue(got, got.contains("[-") && got.contains("[+"));
+			assertFalse("an insertion before the deletion it replaces: " + got, got.contains("+][-"));
+		}
+	}
+
+	private static org.w3c.dom.Element merged(String paragraph) throws Exception {
+		org.w3c.dom.Element el = XmlUtils.marshaltoW3CDomDocument(body(paragraph)).getDocumentElement();
+		Differencer.withoutBookkeeping(el);
+		Differencer.mergeRuns(el);
+		return el;
+	}
+
+	private static int runs(org.w3c.dom.Element el) {
+		return el.getElementsByTagNameNS("http://schemas.openxmlformats.org/wordprocessingml/2006/main", "r").getLength();
+	}
+
+	/** Which runs are merged: adjacent runs of text alone, equal in their properties and attributes; no others */
+	@Test
+	public void runsMerged() throws Exception {
+		org.w3c.dom.Element three = merged(p(r("<w:b/>", "one ") + r("<w:b/>", "two ") + r("<w:b/>", "three")));
+		assertEquals(1, runs(three));
+		assertEquals("one two three", three.getTextContent());
+		assertEquals("differing in w:rsidR alone", 1, runs(merged(p("<w:r w:rsidR=\"00AA0001\"><w:t>one </w:t></w:r><w:r w:rsidR=\"00BB0002\"><w:t>two</w:t></w:r>"))));
+		assertEquals("properties differ", 2, runs(merged(p(r("<w:b/>", "one ") + r("<w:i/>", "two")))));
+		assertEquals("properties on one only", 2, runs(merged(p(r("<w:b/>", "one ") + r(null, "two")))));
+		assertEquals("a bookmark between", 2, runs(merged(p(r(null, "one ") + "<w:bookmarkStart w:id=\"1\" w:name=\"b\"/>" + r(null, "two")))));
+		// a field: its characters' and code's runs stay, and so do the text runs beside them, though all are formatted alike
+		String field = r(null, "See ") + "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> REF a \\h </w:instrText></w:r>"
+				+ "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>" + r(null, "clause ") + r(null, "4") + "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>" + r(null, " below.");
+		assertEquals("the field's result alone is merged", 7, runs(merged(p(field))));
+		assertEquals("a tab's run", 3, runs(merged(p(r(null, "one") + "<w:r><w:tab/></w:r>" + r(null, "two")))));
+		assertEquals("text and a break in one run", 2, runs(merged(p(r(null, "one") + "<w:r><w:t>two</w:t><w:br/></w:r>"))));
+	}
+
+	/** A field in a paragraph whose words change: it is there after accepting, and after rejecting, with its runs */
+	@Test
+	public void fieldRoundTrips() throws Exception {
+		String field = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> REF a \\h </w:instrText></w:r>"
+				+ "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>" + r(null, "clause ") + r(null, "4") + "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+		Body older = body(anchor(1), p(r(null, "As set out in ") + field + r(null, " below, the fee is 1,250.")), anchor(2));
+		Body newer = body(anchor(1), p(r(null, "As set ") + r(null, "out in ") + field + r(null, " below, the fee is 1,750.")), anchor(2));
+		String redline = roundTrips(newer, older);
+		assertEquals("As set out in clause 4 below, the fee is 1,[-250-][+750+].", marked(redline).get(1));
+		for (boolean accept : new boolean[] { true, false }) {
+			String xml = redline.substring(redline.indexOf("<w:body")).replaceFirst("<w:body[^>]*>", "<w:body>");
+			WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+			pkg.getMainDocumentPart().setJaxbElement((Document) XmlUtils.unmarshalString("<w:document " + NS + ">" + xml + "</w:document>"));
+			if (accept) TrackedChanges.acceptAll(pkg);
+			else TrackedChanges.rejectAll(pkg);
+			String after = XmlUtils.marshaltoString(pkg.getMainDocumentPart().getJaxbElement().getBody(), true, false);
+			assertEquals(after, 3, after.split("<w:fldChar ", -1).length - 1);
+			assertTrue(after, after.contains(" REF a \\h "));
+			assertTrue(after, after.indexOf("fldCharType=\"begin\"") < after.indexOf("<w:instrText") && after.indexOf("<w:instrText") < after.indexOf("fldCharType=\"separate\"")
+					&& after.indexOf("fldCharType=\"separate\"") < after.indexOf("fldCharType=\"end\""));
+		}
+	}
+
+	/** The tokens themselves: where a change can start and end */
+	@Test
+	public void tokens() {
+		String[][] cases = {
+				{ "($1,250), payable", "(|$|1|,|250|)|,| |payable" },
+				{ "3.5% a", "3|.|5|%| |a" },
+				{ "well-known", "well|-|known" },
+				{ "don't 3rd", "don't| |3rd" },
+				{ "legal@example.com", "legal|@|example|.|com" },
+				{ "4.2(b)(iii)", "4|.|2|(|b|)|(|iii|)" },
+				{ "and/or", "and|/|or" },
+				{ "Two  spaces", "Two| | |spaces" },
+				{ "10:30", "10|:|30" },
+				{ "https://example.com/terms/a", "https|:|/|/|example|.|com|/|terms|/|a" },
+				{ "Smith & Jones", "Smith| |&| |Jones" },
+				{ "goods\u2014all", "goods|\u2014|all" },
+				{ "on\u2026 until", "on|\u2026| |until" },
+				{ "\"approved\" \u201capproved\u201d", "\"|approved|\"| |\u201c|approved|\u201d" },
+				{ "\u672c\u5951\u7d04\u306f\u65e5\u672c\u6cd5\u306b\u6e96\u62e0\u3059\u308b\u3002", "\u672c\u5951\u7d04|\u306f|\u65e5\u672c\u6cd5|\u306b|\u6e96\u62e0|\u3059\u308b|\u3002" },
+				{ "\ud55c\uad6d \ubc95\ub960\uc774", "\ud55c\uad6d| |\ubc95\ub960\uc774" } };
+		for (String[] c : cases) assertEquals(c[0], c[1], String.join("|", WordTokens.split(c[0])));
+	}
+
+	/**
+	 * PROVISIONAL, every one: Word hasn't been seen to decide these (CR-096 phase 5; candidates for a round of pairs
+	 * through Word).  They say what docx4j does now.
+	 */
+	@Test
+	public void provisional() throws Exception {
+		String[][] cases = {
+				{ "don\u2019t", "don\u2019t" }, // the right single quotation mark as an apostrophe
+				{ "'tis the dogs'", "'|tis| |the| |dogs|'" }, // an apostrophe at a word's edge
+				{ "a\u00a0b", "a|\u00a0|b" }, // a no-break space: white space
+				{ "a\tb", "a|\t|b" },
+				{ "co\u00adoperate", "co\u00adoperate" }, // a soft hyphen stays in the word
+				{ "10\u201320", "10|\u2013|20" }, // an unspaced en dash
+				{ "snake_case", "snake|_|case" },
+				{ "e\u0301t\u00e9", "e\u0301t\u00e9" }, // a combining mark stays with its letter
+				{ "\u0e2a\u0e27\u0e31\u0e2a\u0e14\u0e35\u0e04\u0e23\u0e31\u0e1a", "\u0e2a\u0e27\u0e31\u0e2a\u0e14\u0e35\u0e04\u0e23\u0e31\u0e1a" }, // Thai: a run of letters
+				{ "\u0939\u093f\u0928\u094d\u0926\u0940 \u092d\u093e\u0937\u093e", "\u0939\u093f\u0928\u094d\u0926\u0940| |\u092d\u093e\u0937\u093e" }, // Devanagari
+				{ "\u0627\u0644\u0639\u0642\u062f \u0627\u0644\u062c\u062f\u064a\u062f", "\u0627\u0644\u0639\u0642\u062f| |\u0627\u0644\u062c\u062f\u064a\u062f" }, // Arabic
+				{ "ok \ud83d\ude00", "ok| |\ud83d\ude00" }, // an emoji: a token alone
+				// the prolonged sound mark stays in its kana run: "coffee" one token, then a particle, a Han verb stem, its ending
+				{ "\u30b3\u30fc\u30d2\u30fc\u3092\u98f2\u3080", "\u30b3\u30fc\u30d2\u30fc|\u3092|\u98f2|\u3080" },
+				{ "\uff7a\uff70\uff8b\uff70", "\uff7a\uff70\uff8b\uff70" } }; // and half-width
+		for (String[] c : cases) assertEquals(c[0], c[1], String.join("|", WordTokens.split(c[0])));
+		// a tie the alignment breaks: a repeated word; an item added to a list
+		assertMarked("[-the -]the cat sat on the mat", false);
+		assertMarked("Items a, b, [+x, +]c apply.", false);
+		// One case Word was seen to write otherwise (round 2, M5, where a new paragraph follows): it keeps nothing
+		// between "of " and the full stop.  docx4j keeps "quality", as Word keeps "gebofa" in the same shape (grouping).
+		assertMarked("The Supplier warrants that the goods are new and of [-merchantable-][+satisfactory+] quality"
+				+ "[- and that they conform to the specification in every respect-].", false);
+	}
+
+	/**
+	 * The pairing measure counts Han and kana by the character (PROVISIONAL): Word pairs a Chinese sentence with the
+	 * same sentence one character changed (tokensRoundTwo).  Two unrelated sentences sharing only common characters
+	 * pair too where those are 2/15 of the longer, which Word may not do: here 3 characters of 11 pair, 1 of 17 doesn't
+	 * (1 of 7, two short sentences sharing only their full stop, would).
+	 */
+	@Test
+	public void hanPairedByTheCharacter() throws Exception {
+		// "this is our new contract." against "that is his old house's key.": they share "is", "'s" and the full stop
+		String a = "\u8fd9\u662f\u6211\u4eec\u7684\u65b0\u5408\u540c\u3002", b = "\u90a3\u662f\u4ed6\u7684\u65e7\u623f\u5b50\u7684\u94a5\u5319\u3002";
+		String paired = roundTrips(body(anchor(1), p(r(null, b)), anchor(2)), body(anchor(1), p(r(null, a)), anchor(2)));
+		assertEquals("one paragraph, changed inside: " + marked(paired), 3, marked(paired).size());
+		// two sentences of 16 characters sharing only the full stop
+		String c = "\u4eca\u5929\u5929\u6c14\u5f88\u597d\u6211\u4eec\u4e00\u8d77\u53bb\u516c\u56ed\u6563\u6b65\u5427\u3002",
+				d = "\u8bf7\u5c3d\u5feb\u7b7e\u7f72\u5e76\u5bc4\u56de\u8fd9\u4efd\u79df\u8d41\u5408\u540c\u6587\u4ef6\u3002";
+		String whole = roundTrips(body(anchor(1), p(r(null, d)), anchor(2)), body(anchor(1), p(r(null, c)), anchor(2)));
+		assertEquals("deleted whole and inserted whole: " + marked(whole),
+				Arrays.asList("[-" + c + "-]", "[+" + d + "+]"), marked(whole).subList(1, 3));
+	}
+
+	/** The size a diff is limited by counts what the alignment sees: a word with what follows it is one */
+	@Test
+	public void sizeCountsAtoms() throws Exception {
+		org.w3c.dom.Element el = XmlUtils.marshaltoW3CDomDocument(body(p(r(null, "one two, three.")))).getDocumentElement();
+		DOMLoader loader = new DOMLoader();
+		loader.setConfig(Docx4jDriver.legacyConfig());
+		Sequence sequence = Docx4jDriver.load(loader, el);
+		// one, space, two, comma, space, three, full stop: seven tokens, three atoms
+		assertEquals(sequence.size() - 4, Docx4jDriver.size(sequence));
+	}
+}

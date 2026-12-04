@@ -366,6 +366,7 @@ public class Differencer {
 			el = org.docx4j.XmlUtils.marshaltoW3CDomDocument(changesAccepted(content)).getDocumentElement();
 		}
 		withoutBookkeeping(el);
+		mergeRuns(el);
 		return el;
 	}
 
@@ -415,11 +416,103 @@ public class Differencer {
 		}
 	}
 
+	/**
+	 * Merges, in this marshalled copy, adjacent runs of text which differ in nothing: two w:r next to each other,
+	 * each holding only w:t (and its w:rPr), with equal attributes and equal w:rPr, become one, and its w:t one.
+	 * Word starts a new run wherever an editing session touched the text, the two differing only in the w:rsid*
+	 * which {@link #withoutBookkeeping} has removed; and the comparison can't match text across a run boundary only
+	 * one document has: a sentence in one run against the same sentence in two had its second half deleted and
+	 * inserted again, and a space at such a boundary likewise.  Word's compare shows no change there, and its
+	 * redline has the text in one run (CR-096 section 3.1; phase 5).  A run holding anything else (a field's
+	 * characters or code, a tab, a break, a drawing, an object, a symbol, a note reference ..) is left as it is,
+	 * and so are the runs beside it, so that fields and objects keep their runs.  To be called after
+	 * withoutBookkeeping.  The caller's content is not changed.
+	 *
+	 * @since 17.3.8
+	 */
+	static void mergeRuns(org.w3c.dom.Element root) {
+		final String w = org.docx4j.openpackaging.parts.relationships.Namespaces.NS_WORD12;
+		org.w3c.dom.NodeList all = root.getElementsByTagNameNS(w, "r");
+		java.util.List<org.w3c.dom.Element> runs = new java.util.ArrayList<org.w3c.dom.Element>();
+		for (int i = 0; i < all.getLength(); i++) runs.add((org.w3c.dom.Element) all.item(i));
+		for (org.w3c.dom.Element r : runs) {
+			if (r.getParentNode() == null || !textOnly(r)) continue; // merged into the run before it; or not text alone
+			org.w3c.dom.Element rPr = child(r, "rPr");
+			boolean merged = false;
+			while (true) {
+				org.w3c.dom.Node next = r.getNextSibling();
+				if (!(next instanceof org.w3c.dom.Element) || !w.equals(next.getNamespaceURI()) || !"r".equals(next.getLocalName())) break;
+				org.w3c.dom.Element nr = (org.w3c.dom.Element) next;
+				if (!textOnly(nr) || !sameAttributes(r, nr)) break;
+				org.w3c.dom.Element nrPr = child(nr, "rPr");
+				if ((rPr == null) != (nrPr == null) || (rPr != null && !rPr.isEqualNode(nrPr))) break;
+				if (nrPr != null) nr.removeChild(nrPr);
+				while (nr.getFirstChild() != null) r.appendChild(nr.getFirstChild());
+				nr.getParentNode().removeChild(nr);
+				merged = true;
+			}
+			if (!merged) continue;
+			org.w3c.dom.Element first = null;
+			StringBuilder text = new StringBuilder();
+			for (org.w3c.dom.Node c = r.getFirstChild(); c != null; ) {
+				org.w3c.dom.Node following = c.getNextSibling();
+				if (c instanceof org.w3c.dom.Element && "t".equals(c.getLocalName())) {
+					text.append(c.getTextContent());
+					if (first == null) first = (org.w3c.dom.Element) c;
+					else r.removeChild(c);
+				}
+				c = following;
+			}
+			if (first != null) {
+				first.setTextContent(text.toString());
+				first.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
+			}
+		}
+	}
+
+	/** Whether a run holds nothing but its properties and text (w:rPr, w:t), and some text element */
+	private static boolean textOnly(org.w3c.dom.Element r) {
+		final String w = org.docx4j.openpackaging.parts.relationships.Namespaces.NS_WORD12;
+		boolean text = false;
+		for (org.w3c.dom.Node c = r.getFirstChild(); c != null; c = c.getNextSibling()) {
+			if (c.getNodeType() == org.w3c.dom.Node.TEXT_NODE && c.getNodeValue().trim().length() == 0) continue;
+			if (!(c instanceof org.w3c.dom.Element) || !w.equals(c.getNamespaceURI())) return false;
+			if ("t".equals(c.getLocalName())) text = true;
+			else if (!"rPr".equals(c.getLocalName())) return false;
+		}
+		return text;
+	}
+
+	private static boolean sameAttributes(org.w3c.dom.Element a, org.w3c.dom.Element b) {
+		org.w3c.dom.NamedNodeMap aa = a.getAttributes(), ba = b.getAttributes();
+		int n = 0, m = 0;
+		for (int i = 0; i < aa.getLength(); i++) {
+			org.w3c.dom.Node at = aa.item(i);
+			if ("http://www.w3.org/2000/xmlns/".equals(at.getNamespaceURI())) continue;
+			n++;
+			org.w3c.dom.Node other = at.getLocalName() == null ? ba.getNamedItem(at.getNodeName())
+					: ba.getNamedItemNS(at.getNamespaceURI(), at.getLocalName());
+			if (other == null || !at.getNodeValue().equals(other.getNodeValue())) return false;
+		}
+		for (int i = 0; i < ba.getLength(); i++) {
+			if (!"http://www.w3.org/2000/xmlns/".equals(ba.item(i).getNamespaceURI())) m++;
+		}
+		return n == m;
+	}
+
+	private static org.w3c.dom.Element child(org.w3c.dom.Element r, String name) {
+		for (org.w3c.dom.Node c = r.getFirstChild(); c != null; c = c.getNextSibling()) {
+			if (c instanceof org.w3c.dom.Element && name.equals(c.getLocalName())) return (org.w3c.dom.Element) c;
+		}
+		return null;
+	}
+
 	/** A copy of the paragraph without Word's save bookkeeping ({@link #withoutBookkeeping}). */
 	private static P withoutBookkeeping(P p) {
 		try {
 			org.w3c.dom.Element el = org.docx4j.XmlUtils.marshaltoW3CDomDocument(p).getDocumentElement();
 			withoutBookkeeping(el);
+			mergeRuns(el);
 			return (P) XmlUtils.unwrap(XmlUtils.unmarshal(el));
 		} catch (jakarta.xml.bind.JAXBException e) {
 			throw new RuntimeException("Couldn't copy the paragraph to compare it", e);

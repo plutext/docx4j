@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?><w:p>
     <w:r>
-        <w:t xml:space="preserve">The quick brown fox jumped high </w:t>
-    </w:r>
-    <w:r>
-        <w:t xml:space="preserve">high over the lazy dog.</w:t>
+        <w:t xml:space="preserve">The quick brown fox jumped high high over the lazy dog.</w:t>
     </w:r>
 </w:p>
