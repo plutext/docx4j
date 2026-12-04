@@ -1,8 +1,8 @@
 # CR-096: docx4j-diffx compares as Word compares: no swallowed failures, tables diffed inside, paragraphs paired before words
 
 Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phase 0 rounds 1 and 2 DONE (§3.1,
-§3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20; its validity set
-passed, its benchmark is pending. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+§3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
+and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -55,6 +55,7 @@ privately, and this CR quotes only aggregates. Neither the benchmark nor the com
 |---|---|---|
 | 0057c2a8c (as released in 17.3.8's branch before this work) | 34.63 | not run |
 | 2532f5de2 (bookkeeping not compared) | 90.44 | 90.42 on 684 (one failure, §2.1) |
+| a5bb62017 (phase 3 with D8) | 91.73 | 91.05 |
 | the dedicated comparer, for scale | 97.08 | 7.11 points ahead on test |
 
 At 2532f5de2, on test: insertion F1 0.925, deletion F1 0.800, fidelity 0.988, 0 integrity failures, median 2.5 s a
@@ -512,7 +513,23 @@ follow Word, both for Jason (D8 below):
        a cell inserted, which Word's own compare leaves unmarked (phase 4's mark rules); a deleted cell's stays.
      - **Not done:** Word on rows of empty or repeated cells with a column inserted is unmeasured (docx4j may mark
        another column in such a row).
-   - The benchmark (dev, then test) is still to run.
+   - **The benchmark** (a5bb62017, phase 3 with D8, against 91448edac; 4 December 2026):
+     - dev 91.73 (was 90.44), test 91.05 (was 90.39). All 685 compare; none fails or times out; text integrity
+       holds in every one;
+     - on test: insertion F1 0.925 to 0.930, deletion F1 0.799 to 0.810, fidelity 0.988 to 0.991 (its table measure
+       0.984 to 0.994);
+     - the 70 pairs with a range of 5,000 tokens or more at the old split: 82.94 to 89.40, 41 up and none down. The
+       other 615: 91.24 to 91.23;
+     - 42 pairs moved by half a point or more, 41 up and 1 down. The one down is a cell of five short paragraphs,
+       each extended from two words to 15 or 20. Word deletes and reinserts each whole (below its pairing threshold);
+       docx4j now diffs them inside the cell and keeps the two words. That is phase 4's threshold, not a phase 3
+       defect;
+     - the structural round-trip fails the same 125 redlines as before, none newly;
+     - the guard wrote the same 6 ranges whole as before, each a table in one document only;
+     - the 5,000-token fallback: 40 ranges in 32 pairs, where the old split had 87 in 70. One holds a table (the
+       newer side's two tables, with none on the older side to pair). The other 39 are runs of paragraphs, phase 4's
+       target;
+     - run time as before (median 2.4 s a pair).
 4. **Paragraphs paired.**
    - Within a changed range, pair the newer side's paragraphs with the older side's by similarity, then diff each
      pair alone.
