@@ -2259,8 +2259,9 @@ Word's own form. The math defect is only the structures' `m:ctrlPr`, which leave
            and every check holds.
          - So the content fixes stand: content and text are exact on the validity set and on all 414 completed wider
            pairs, and the only schema errors left are Word's own math run form and the inputs' own.
-       - **Still to run:** the benchmark's dev split with its wrapper calling the helper, a no-change check: the
-         benchmark holds none of these elements.
+       - **The benchmark's dev split on 1e8ea932d**, its wrapper calling the helper: unchanged. Every part of all 48
+         redlines, images and relationships included, is byte-identical to a9541f850's. Scores are 96.748 and 96.781,
+         and the median pair took 2.6 s.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
