@@ -2097,8 +2097,24 @@ docx4j (5c) pairs every first-sentence and extension case, and writes every labe
            which is valid and round-trips.
          - **Gates:** docx4j-diffx-tests gives 168 pass and 1 skipped. Word's 57 probe pairs, the goldens, the
            variants and the six shapes are all unchanged.
-       - **Still to run:** the validity set and the wider 415 pairs on 3462505bf; then the benchmark (dev, then
-         test).
+       - **On a9541f850** (5 December 2026):
+         - **The validity set:** nothing changed. Every redline is byte-identical to 5d's, and every check holds.
+         - **The wider 415 pairs:** 414 complete. The one failure is the pre-release namespace at load, as known; the
+           crash pair now completes.
+           - No script failed. The guard fires in 6 pairs (15 lines), and 106 pairs have a range written whole (an
+             unpaired table or control).
+           - 413 of the 414 redlines are byte-identical to 5c's.
+         - **Older findings, not phase 5's** (the outputs equal 5c's; their age is to date):
+           - **Schema errors of docx4j's own in 13 of the 415:**
+             - `w:ins` or `w:del` written inside `m:r`, around `m:t` (152 errors in 12 pairs), which the schema
+               doesn't allow;
+             - a deleted chart's `c:chart` and a deleted diagram's `dgm:relIds` without their relationship
+               attributes (5 pairs);
+             - a `w:pgMar` without `w:header`, `w:footer` and `w:gutter` (2 pairs).
+           - **Content, unexamined:** note and endnote references short after accept in 11 pairs; objects, pictures
+             and simple fields differing after reject in 21. Some may be the check's own artefacts.
+       - **Still to run:** the benchmark (dev, then test); dating the older findings, and whether Word opens those
+         redlines.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
