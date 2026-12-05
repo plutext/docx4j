@@ -2803,7 +2803,31 @@ rest. So the benchmark's krb-047 isn't this shape alone.
        reinserted: extra deletions 25,113 → 21,902, extra insertions down 3,144.
      - **Moves against the Windows references:** docx4j writes 260 ranges in 66 pairs; Word 330 in 97; 72 match by
        moved text.
-     - Being fixed from invented-text reproductions of both shapes.
+     - **The fix** (befa8a38b; Fable built it, Opus reviewed), from the benchmark session's invented-text reproductions
+       (`test-p6/`):
+       - **The order defect:** `Docx4jDriver.whole` wrote every moved-away paragraph after the range's insertions
+         (Word's order in C1 and C2), so one followed in the older by a deleted paragraph came out behind it. Now only
+         the moved-away paragraphs that end the older's blocks go after the insertions.
+       - **Two more order cases**, found by a check of 20,000 random rearrangements, were in the split-off tails. A
+         container's last paragraph, and a head pairing with the other side's last, are no longer cut. 250 seeded
+         rounds of that check are now a test.
+       - **Which side stays:**
+         - a paragraph the other document has identically is no longer weighed as an edited neighbour;
+         - a paragraph is a move only where that marks no more text than pairing it in place at both ends
+           (provisional; C1 and C2 still move).
+       - **Results:** the 7 pairs' reject-all now in order (7 of 7, was 0), and the fidelity pair now Word's. The
+         probe pairs are as before (46 of 76).
+       - **Gates:**
+         - the order invariant 152 of 152, moves on and off;
+         - moves off with the ties off byte-identical to f93efbc0c;
+         - docx4j-diffx-tests 216 run, 0 failures, 1 skipped.
+       - **To run:** the validity set and 415 pairs, with the reproductions added, and the test split.
+     - **The test split's moves against Windows Word's, by shape** (the benchmark session), for later work on
+       Word-likeness:
+       - of docx4j's 156 ranges, Word moves 72, keeps the text in place at 62 (mostly start → whole and middle →
+         middle) and deletes and inserts 17;
+       - of Word's 225, docx4j deletes and inserts the same text at 81 (start-of-paragraph labels and end-to-end tails
+         at 45 of them), keeps it in place at 55, and moves it at 37.
      - **The moves that differ from the benchmark's Windows references** (its dev split, read by shape): no rule
        change, as no clean cause was found without a Word round. Each is named with what such a round would vary:
        - Word keeps text in place where docx4j moves a span to a whole paragraph (2): a paragraph divided, a part
