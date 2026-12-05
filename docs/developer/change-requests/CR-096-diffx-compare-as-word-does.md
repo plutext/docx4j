@@ -3061,6 +3061,27 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
          own where the document or the carried notes use the ids, and none where nothing does, as a save gives none
          (9c8bf1f67). The 6 pairs, each run twice: every part of every redline byte-identical run to run, the
          separators on their fixed ids, `document.xml` as before, no schema error in the notes parts.
+     - **The benchmark's test split** (a78a18726, the Mac option; Jason: "yes", in the benchmark session; 685 of 685,
+       no failure):
+       - **97.09 against the Mac references** (the default 97.03), 97.04 against the Windows ones (97.16);
+         integrity and structure failures 0; nothing written whole but one pair's two tables or controls, as the
+         default's;
+       - the gain is fidelity: against Mac 0.9965 → 0.9987 (styles 0.9863 → 0.9950), insertion and deletion F1 each
+         −0.0001, the text part of the mean −0.008 (197 pairs up, 184 down); against Windows fidelity 0.9986 → 0.9956;
+       - pairs moved by half a point or more: against Mac 33 up and 8 down, against Windows 11 up and 38 down. Two rise
+         to 100 against Mac on the newer's-first rule;
+       - **the eight falls against Mac,** all on words, by shape: a word moved from one sentence to another that
+         shares four words with it, which both Words and the default mark as one deletion and one insertion and the
+         Mac option keeps, deleting and inserting the five tokens beside it (−4.5); another run of three words paired,
+         five words marked where Word marks one (−7.9); blocks of paragraphs, Word for Mac keeping the longer and
+         writing short ones whole, the Mac option the reverse (−3.9, near a tie; −2.3, not one); and ties decided the
+         other way (−1.5, and likely −1.7). Where the Mac option marks more than either Word, the mirror has met an
+         asymmetry in docx4j's own Windows rules: they don't give the reverse pair's redline reversed;
+       - against the Mac references' moves (419 ranges in 125 pairs): the Mac option 274 ranges in 64 pairs, 74
+         matching (the default 256, 73);
+       - empty paragraphs filled 6,608 → 1,161; splits 42 → 31 (15 where Word splits; default 19), merges 38 → 54 (22
+         where Word merges; default 18); in the 13.3% to 15% band 223 paired → 203, of which Word writes 130 whole
+         (146).
      - **Word's open check, round w20** (`dx17-cr096-w20`, 6 December; Word 16.0.20326.20318): 27 of the Mac option's
        redlines of the probe pairs (e5726aecc, moves on), one for each form the Mac option writes that the default
        doesn't (the fill, marks around empty paragraphs, splits and merges, the paragraph before and after, swaps,
