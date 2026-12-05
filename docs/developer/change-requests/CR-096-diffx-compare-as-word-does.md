@@ -2821,7 +2821,12 @@ rest. So the benchmark's krb-047 isn't this shape alone.
          - the order invariant 152 of 152, moves on and off;
          - moves off with the ties off byte-identical to f93efbc0c;
          - docx4j-diffx-tests 216 run, 0 failures, 1 skipped.
-       - **To run:** the validity set and 415 pairs, with the reproductions added, and the test split.
+       - **The validity set and the 415 pairs** (befa8a38b), with the reproductions added to the synthetic sets:
+         - the order reproduction fails at 233aec4f5 and is exact at the fix; in the krb-230 reproduction the 15-word
+           paragraph now stays;
+         - paragraphs in order on both sides: 100 of 100 and 414 of 414;
+         - no other redline changed against 233aec4f5, and every other check is identical.
+       - **To run:** the test split.
      - **The test split's moves against Windows Word's, by shape** (the benchmark session), for later work on
        Word-likeness:
        - of docx4j's 156 ranges, Word moves 72, keeps the text in place at 62 (mostly start → whole and middle →
