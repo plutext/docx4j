@@ -2252,7 +2252,15 @@ Word's own form. The math defect is only the structures' `m:ctrlPr`, which leave
        - **The notes part's `mc:Ignorable` fixed (80cf11b87),** by Fable; Opus reviewed it. A composed note records its
          own part's `mc:Ignorable`. `addComposedParts` merges those prefixes into the redline's notes part, whether it
          makes the part or finds it. docx4j-diffx-tests gives 182 pass and 1 skipped.
-       - **Still to run:** the validity session's check of the six pairs and its set on 80cf11b87.
+       - **On 1e8ea932d** (the validity session, its wrapper calling the helper; 5 December 2026):
+         - The six pairs' notes parts validate. The created part's root carries the older's `mc:Ignorable`, and content
+           and text are exact.
+         - The validity set is byte-identical to afc420d99's in every part of every redline. The source build agrees,
+           and every check holds.
+         - So the content fixes stand: content and text are exact on the validity set and on all 414 completed wider
+           pairs, and the only schema errors left are Word's own math run form and the inputs' own.
+       - **Still to run:** the benchmark's dev split with its wrapper calling the helper, a no-change check: the
+         benchmark holds none of these elements.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
