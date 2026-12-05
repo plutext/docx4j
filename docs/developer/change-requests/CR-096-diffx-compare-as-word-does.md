@@ -2633,9 +2633,10 @@ These change no word and no score, but they decide whether moved text is a whole
          - docx4j moves where Word doesn't in 3 pairs, and Word moves where docx4j doesn't in 7. From the session's
            earlier reading, the second group includes start-of-paragraph labels and end-to-end tails between
            paragraphs with no kept text. Both groups are being read by shape.
-       - Timing: median 3.4 s a pair at a load of 9.6. Re-timed on a quiet machine (load 2.8): median 2.85 s, max
-         4.4 s, 139 JVM-seconds for the 48 pairs. Phase 5's quiet figures were 2.6 s, 3.6 s and 127 s, so phase 6
-         costs about 10% more.
+       - Timing: median 3.4 s a pair at a load of 9.6. On a quiet machine (load 3.4, the machine's floor; nothing
+         else running): median 2.7 s, max 3.7 s, 128 JVM-seconds for the 48 pairs. Phase 5's quiet figures were 2.6
+         s, 3.6 s and 127 s, so phase 6 costs about 0.1 s a pair. (A first re-time, 2.85 s, overlapped another
+         session's runs.) The redlines were byte-identical across three runs.
    - **Fix round** (Fable, from 235685107): the guard regression, from the validity session's invented-text
      reproduction (`guard-p6/`: a paragraph holding a hyperlink, and a copy of it after it in the newer document,
      each after a page-break paragraph); adjacent move wrappers merged, as Word re-saves them; and the moves that
