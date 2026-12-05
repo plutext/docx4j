@@ -1150,6 +1150,25 @@ words, k the moved sentence's:
 **A first sentence made its own paragraph** (split18): a split, as docx4j writes it, with or without an edit in the
 rest. So the benchmark's krb-047 isn't this shape alone.
 
+### 3.17 Inputs that hold tracked changes (6 December 2026)
+
+Asked by Jason: how Word, and docx4j, compare documents that already hold tracked changes.
+- **Word** compares the two documents as if every tracked change in them had been accepted, and says so in a prompt
+  before it goes on. The redline holds only the differences between the two accepted versions, as the comparison's
+  own revisions. The inputs' revisions, their authors and dates, don't reach it. This is Word's documented
+  behaviour, not measured through the bridge: every probe pair has been screened to hold no revisions, and the prompt
+  would halt the bridge.
+- **docx4j** does the same since c198d82a2 (17.3.8). Before the diff, `Differencer.asCompared` checks the content (a
+  body, a block control's content, or a paragraph) for any revision markup: insertions, deletions, moves, property
+  changes, cell changes, numbering changes. Where it finds any, it compares a copy with every change accepted
+  (`TrackedChanges.acceptAllForConversion`). The caller's documents are not changed. Before that commit, diffx
+  compared the inputs as they stood: its revisions were written inside the inputs' own, their ids repeating, which
+  Word refuses.
+- **Differences:** Word warns. docx4j only logs at INFO ("Compared with its n tracked change(s) accepted, as Word
+  compares"), so a caller can't tell from the result that the inputs' changes were folded in.
+- **Unmeasured:** whether Word accepts an input's formatting changes and moves exactly as docx4j's accept-all does.
+  A small Word round with revision-bearing inputs would settle it, given the VM session's ruling on the prompt.
+
 ## 4. Phases
 
 0. **Word's compare probed through the bridge** (D3, D4). This goes with phases 3 to 5 and doesn't hold up 1 and 2.
