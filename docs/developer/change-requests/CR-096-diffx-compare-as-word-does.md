@@ -2135,8 +2135,21 @@ docx4j (5c) pairs every first-sentence and extension case, and writes every labe
               field (3 pairs).
            6. An inserted `w:fldSimple` has only its result run marked, inside it, so rejecting leaves an empty field.
               The schema doesn't allow `w:fldSimple` inside `w:ins`, so it needs another form (3 pairs).
-       - **Still to run:** the benchmark (dev, then test); dating the six content defects; then the nine defects (three
-         schema, six content) to Jason.
+           - **Dated:** every kind and count is the same at 0057c2a8c (before CR-096), bbcc0f209 and a9541f850. None came
+             with CR-096.
+           - **In pairs (elements):**
+             - note references: 11 (22) on accept, 9 (18) on reject;
+             - the object: 5 (5);
+             - VML text boxes: 5 (7) missing, 3 (4) unmarked;
+             - simple fields: 2 (6) unwrapped, 2 (6) unmarked.
+           - **Invented-text reproductions** of all six (`content-losses`):
+             - a note reference in an inserted, and a deleted, paragraph;
+             - the object's `mc:AlternateContent` deleted, Transitional and Strict;
+             - a VML text box paragraph deleted, or replaced;
+             - the same, inserted;
+             - a simple field deleted, and inserted.
+       - **Still to run:** the benchmark (dev, then test); then the nine older defects (three schema, six content) to
+         Jason.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
