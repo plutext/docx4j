@@ -3026,9 +3026,12 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
          already mixed);
        - integrity and structure failures 0, no guard line, nothing written whole;
        - moves against the Mac references (27 ranges in 10 pairs): the Mac option writes 6 ranges in 6 pairs, 3
-         matching (the default 7, 4). The one lost is a two-word paragraph moved to the start of a paragraph that
-         keeps its text, 231 paragraphs away: Word for Mac and the default move it, the Mac option deletes and inserts
-         it. The score is the same; an invented-text reproduction is asked for.
+         matching (the default 7, 4). The one lost is a two-word lead-in sentence moved out of a paragraph whose other
+         44 words are deleted, to the start of a paired paragraph 231 paragraphs earlier (the same lead-in opens
+         another pair, 120 paragraphs earlier still, whose move every target and both Words write). Word for Mac,
+         Word for Windows and the default move the lead-in; the Mac option deletes the older paragraph whole and
+         inserts the lead-in among the paired paragraph's words. The score is the same; the benchmark session is
+         reducing it to an invented-text reproduction.
    - **Gates:** the default unchanged (the validity set, the benchmark under Windows rules); the Mac option scored by
      the benchmark, whose references are Word for Mac's. The gain there may be modest: its score counts words, not
      where marks land or the order of an insertion and a deletion.
