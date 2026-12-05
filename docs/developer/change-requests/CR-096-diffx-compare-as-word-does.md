@@ -2663,6 +2663,9 @@ These change no word and no score, but they decide whether moved text is a whole
            one-wrapper form, finds no problem.
          - Only 5 redlines changed against 5e9fc764a: the 4 with moves (wrappers merged; the same names, ranges and
            marks) and the regressed pair. The tie rule changed no other alignment.
+       - **The benchmark's dev split again** (acabd3263): 96.7546 and 96.7871, the same as 5e9fc764a's to four
+         decimals; no pair's score changed. 46 of 48 redlines are byte-identical; the other 2 differ only by merged
+         move wrappers. No guard line, structural failures 0.
      - **The moves that differ from the benchmark's Windows references** (its dev split, read by shape): no rule
        change, as no clean cause was found without a Word round. Each is named with what such a round would vary:
        - Word keeps text in place where docx4j moves a span to a whole paragraph (2): a paragraph divided, a part
