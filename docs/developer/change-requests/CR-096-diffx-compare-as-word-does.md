@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids (§3.5), and Windows Word on the benchmark's own dev files decides as the Mac references do (§3.9): the documents decide it, not the platform. Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Phase 7 added (D10): a Word for Mac target chosen by an option, Windows the default, after phase 5. Phase 5, words marked as Word marks them (Jason: "start phase 5"; Fable built it, Opus reviewed, D5), is DONE (5 December 2026, Jason: "Mark it done (Recommended)"): phase 5, then 5b, 5c and 5d after Word's rounds w11 to w13, test 96.99 (phase 4: 94.01), its validity set and the wider 415 pairs passed; eight older defects in inserted and deleted content fixed to Word's forms (round w14; Differencer.addComposedParts). Phase 6, moves (Jason: "start phase 6"; Fable builds, Opus reviews, D11), is started: its Word round w15 is queued (§4, phase 6). Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids (§3.5), and Windows Word on the benchmark's own dev files decides as the Mac references do (§3.9): the documents decide it, not the platform. Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Phase 7 added (D10): a Word for Mac target chosen by an option, Windows the default, after phase 5. Phase 5, words marked as Word marks them (Jason: "start phase 5"; Fable built it, Opus reviewed, D5), is DONE (5 December 2026, Jason: "Mark it done (Recommended)"): phase 5, then 5b, 5c and 5d after Word's rounds w11 to w13, test 96.99 (phase 4: 94.01), its validity set and the wider 415 pairs passed; eight older defects in inserted and deleted content fixed to Word's forms (round w14; Differencer.addComposedParts). Phase 6, moves (Jason: "start phase 6"; Fable builds, Opus reviews, D11), is started: round w15 is read (§3.14): whole-paragraph moves are measured, sentence moves partly. Jason chose to measure sentences before the build (D12): round w16 is queued, then Fable builds paragraph and sentence moves together. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -916,6 +916,95 @@ repair. In each, Word keeps the content whole inside its mark, and carries the p
 
 Strict inputs (the object, the chart, the diagram) give the same as Transitional. So the math "schema error" is
 Word's own form. The math defect is only the structures' `m:ctrlPr`, which leaves seven defects to fix.
+
+### 3.14 Round w15: how Word finds and writes moves (5 December 2026)
+
+Eight compare pairs on Word 16.0.20326.20318 (`dx17-cr096-w15`; Jason: "start phase 6", then "Yes, stage w15
+(Recommended)"). There are about 58 cases, each between anchors, at word level, with every compare option on. All
+ran clean. docx4j's redlines of the same pairs (dbf6ad69f) are set beside Word's. Read with Word's moves taken as
+deletions and insertions, they are the same in four pairs. In the other four, only six cases differ (D4, M3, ME, S3,
+C1, C2), each noted below.
+
+**Whole paragraphs: when Word writes a move.**
+- **The text must be identical.** A paragraph moved with one of its 20 words replaced, a word inserted or deleted,
+  or its first or last word replaced is deleted and inserted whole, not moved (E1 to EL). That is docx4j's redline
+  today.
+- **Formatting may differ.** A moved paragraph with a word made bold, or centred, is a move. The change is recorded
+  on both sides, each in the newer's form: the `w:moveFrom` side's run is bold too, with a `w:rPrChange` (EB). Both
+  paragraphs are centred, each with a `w:pPrChange` (EC).
+- **No shortest length.** Paragraphs of 1, 2, 3, 5, 8 and 40 words, three two-letter words and a single
+  twenty-letter word are all moved (L1 to L8).
+- **Any distance, either way:** down or up past three paragraphs, down past twenty-five, and past a table (D1 to D3,
+  CT).
+- **The side holding more text stays; the rest moves.**
+  - Two paragraphs swapped, 5 and 30 words: the short one moves (D5).
+  - Three paragraphs of 15 words moved past three of 14: Word keeps the 15-word ones in place and writes the three
+    14-word paragraphs as moved, the other way (M3). Five of 15 words past three of 14: the three move (M5). Two of
+    15 past three of 14: the two move (M2).
+  - The same holds with one of the three edited: the edited one stays, paired, and its edit is marked (ME).
+  - Two paragraphs of equal length (140 characters each) swapped: the older's first stays and the second moves up
+    (D4). Two rows swapped keep the older's first too (§3.3).
+  - So Word keeps the most text it can in order and moves what's left. A tie keeps the older's first.
+  - docx4j keeps the other side in D4, M3 and ME.
+- **A move outranks a pairing.**
+  - At the moved paragraph's old place, the newer has a paragraph sharing 3, or 10, of its 20 words. Word inserts
+    that paragraph whole and moves the original (C1, C2). docx4j pairs the two, so the original is inserted again at
+    its new place.
+- **Copies aren't moves.**
+  - A paragraph kept, with a copy added three paragraphs on: kept, and the copy inserted (C3).
+  - A paragraph present twice, the first removed: the first deleted, the second kept (C4).
+- **Only within the body.** A paragraph moved into a table cell, out of one (the cell's last paragraph), or into a
+  cell whose one paragraph is deleted is deleted and inserted, not moved (C7 to C9). Round w3's moves stayed inside
+  one row: two cells' contents swapped, and two words carried into an inserted cell (§3.3).
+
+**Whole paragraphs: how Word writes a move.**
+- **One range per run of paragraphs that sit together, in the same order, on both sides.**
+  - Two, three or five moved together are one range, named once (M2, M3, M5), an empty paragraph among them included
+    (MZ).
+  - A paragraph in between on either side splits the range, as do a reversed order and a new paragraph inserted
+    between them at the new place: two paragraphs gathered from either side of a third (MG), the middle of three
+    deleted (MD), three reversed (MR, three ranges), two sent to different places (MS), and the inserted one (MN).
+- **Markup, for a range whose marks move:**
+  - each paragraph's mark is `w:pPr/w:rPr/w:moveFrom` (or `w:moveTo`);
+  - its runs are inside `w:moveFrom` (or `w:moveTo`);
+  - `w:moveFromRangeStart` (`w:id`, `w:author`, `w:date`, `w:name`) stands in the first paragraph, after `w:pPr` and
+    before the `w:moveFrom`;
+  - `w:moveFromRangeEnd` stands after the last paragraph, at body level;
+  - the `w:moveTo` side is the same;
+  - where the next paragraph starts another range, Word writes the end inside it, after that range's start (MD,
+    MR, MS, MN).
+- **Names:** `move` and a number, the same on both sides of a move. Word numbers its moves in sequence from a base
+  of its own (`move247381752`, `…753`). Every `w:id` is unique, as for any revision.
+- **At the body's end, a mark doesn't move.**
+  - A paragraph moved to be the body's last: its old mark is deleted (`w:del`, not `w:moveFrom`). Its text is still
+    `w:moveFrom`, and the range ends inside the paragraph. The paragraph it follows has its mark inserted, and the
+    moved paragraph, now last, keeps its mark unmarked (X1). That is phase 4's last-mark rule (R2) applied to the
+    moved mark.
+  - The body's last paragraph moved to its start: the moved paragraph's mark is inserted, the new last paragraph's
+    mark deleted, and the old last's mark unmarked (endfirst15).
+  - Elsewhere, docx4j's marks in these cases are already Word's (moves read as deletions and insertions).
+
+**Sentences and phrases: partly measured.** A move inside a paragraph is written inline:
+`w:moveFromRangeStart`, `w:moveFrom` around the runs, `w:moveFromRangeEnd`, all inside the paragraph. A space beside
+it is a separate deletion or insertion.
+
+| Case | Word |
+|---|---|
+| the boundary between two paragraphs moved back a sentence (S1; also w8's R1) | moved |
+| two sentences of a paragraph swapped (S4) | moved; the spaces deleted and inserted beside it |
+| a sentence taken from the middle of a paragraph to a new paragraph three on (SN; also w8's E1) | moved; the new paragraph's mark inserted |
+| a paragraph appended to the paragraph three on (SP) | moved; its mark deleted, a space inserted before it |
+| a sentence moved from the end of a paragraph to the end of the paragraph three on (S2) | not moved: deleted from one, inserted into the other |
+| a sentence moved from the middle of a paragraph to its end (S3) | not moved; and Word deletes the earlier full stop (`misebe[-. Pafema … somafu-].`) where docx4j deletes the later one |
+| a phrase of 1, 2, 3 or 5 words moved within a sentence of 31 to 35 words (SK1 to SK5) | not moved |
+
+- Every case moved has a whole sentence or a whole paragraph on one side.
+- Every case moved either stays within one stretch of changed paragraphs (S1, S4), or has a whole paragraph,
+  inserted or deleted, on one side (SN, SP).
+- S2 is a whole sentence between two paired paragraphs, three apart, and isn't moved. The phrases aren't sentences.
+  S3's deleted and inserted text differ by where the full stop falls.
+- What decides between a sentence and a length, and between one stretch and two, is not yet measured. A further
+  round would pin it.
 
 ## 4. Phases
 
@@ -2319,6 +2408,33 @@ Word's own form. The math defect is only the structures' `m:ctrlPr`, which leave
      - the body's ends: a paragraph moved to be the body's last, and the body's last moved to its start.
      - The generator is `w15-gen.py` beside the earlier rounds' (the probe archive). The round is read into §3.14,
        and phase 6's rules are proposed from it.
+   - **Round w15 read** (§3.14). Whole-paragraph moves are measured: identical text only (formatting may differ), any
+     length, any distance, within the body only. The side holding more text stays, a tie keeping the older's first,
+     and a move outranks a pairing. The markup is measured, as are the marks at the body's ends. Moves read as
+     deletions and insertions, docx4j's redlines already match Word's in all but six cases: which side stays (3), a
+     move outranking a pairing (2), and which of two full stops is kept (1). Sentence moves are only partly measured.
+   - **The benchmark can't see a move.** Its scorer counts moved-from text as deleted and moved-to text as inserted,
+     in the references and the candidate alike. So writing a move where docx4j now writes a deletion and an
+     insertion of the same text doesn't change the score. Only a change in which words are marked does: which side
+     stays, and a move outranking a pairing. The references hold moves in 97 of the 685 test pairs on Windows Word,
+     and in 125 on Word for Mac, which moves more often. Most are whole paragraphs; a substantial minority are inside
+     paragraphs. So phase 6 is for Word-likeness and for users.
+   - **D12** (Jason, asked how phase 6 should proceed): "w16 first, then build all". So round w16 measures sentence,
+     phrase and table moves first, and Fable then builds paragraph and sentence moves together.
+   - **Round w16** (`dx17-cr096-w16`) is queued: 5 pairs, about 40 cases. Generator: `w16-gen.py`. It covers:
+     - within a paragraph: sentences of 2, 3 and 5 words swapped, and of 3 and 15; phrases of 8, 12 and 20 words
+       moved within a sentence; a phrase ending at a comma; two sentences moved together; a moved sentence edited;
+       a question;
+     - three or four sentences of a paragraph reordered every way, S3 included;
+     - a sentence between paragraphs: adjacent, at the boundary or in the middle; one unchanged or empty paragraph
+       between, or one edited; three apart with 10 or 25 words; to the far paragraph's start; both between edited;
+     - one side a whole paragraph: a sentence of 3 words, or a phrase of 10 or 2 words, taken out to a new
+       paragraph; a paragraph of 3 words appended to another, one of 10 inserted between another's sentences, or
+       prepended;
+     - tables: within a cell, between the cells of a row, between rows, two cells swapped, sentences in a cell,
+       between two tables.
+     - The benchmark session is also classifying the Windows references' moves inside paragraphs by the same
+       features.
 7. **A Word for Mac target, chosen by an option** (D10).
    - Windows Word stays the default (D9). An option chooses Word for Mac's forms where Mac's Compare decides
      differently (§3.7): a property in `docx4j.properties`, and a setting on `Differencer` for a caller. The plan code
@@ -2391,6 +2507,9 @@ Decided by Jason, 2026-12-03 (his decision note, CR-096-decision.docx):
 - **D11. Model for phase 6** (2026-12-05): asked who builds phase 6, Jason chose "Fable builds, Opus reviews
   (Recommended)". So, as phases 4 and 5: Fable designs and builds, and Opus designs the Word rounds, reviews the
   design and the diff, and runs the gates.
+- **D12. Phase 6's order** (2026-12-05, after round w15): "w16 first, then build all". Round w16 measures sentence
+  and table moves before any build. Fable then builds paragraph and sentence moves together, rather than
+  whole-paragraph moves first.
 
 ## 6. Risks
 
