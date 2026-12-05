@@ -194,6 +194,14 @@ public class MovesAsWordComparesTest {
 				continue;
 			}
 			for (Node r = kind.isEmpty() ? c : c.getFirstChild(); r != null; r = kind.isEmpty() ? null : r.getNextSibling()) {
+				String inside = kind.isEmpty() ? null : marker(r, names, ids);
+				if (inside != null) {
+					// a range's marker inside a wrapper (two ranges sharing one): the text so far, the marker, and on
+					if (run.length() > 0) s.append("[" + open + run + open + "]");
+					run.setLength(0);
+					s.append(inside);
+					continue;
+				}
 				if (!isW(r, "r")) continue;
 				Element props = child(r, "rPr");
 				if (props != null && child(props, "rPrChange") != null) run.append("{fmt}");
@@ -399,6 +407,9 @@ public class MovesAsWordComparesTest {
 		assertEquals(redline, 2, redline.split("<w:jc [^>]*w:val=\"center\"/>", -1).length - 1);
 		assertEquals(redline, 2, redline.split("<w:rPrChange ", -1).length - 1);
 		assertEquals(redline, 2, redline.split("<w:pPrChange ", -1).length - 1);
+		// each side's three runs in one wrapper (and its mark: two elements a side)
+		assertEquals(redline, 2, redline.split("<w:moveFrom ", -1).length - 1);
+		assertEquals(redline, 2, redline.split("<w:moveTo ", -1).length - 1);
 	}
 
 	/** T1, T2, C7: within a cell a paragraph moves (the cell's last mark staying); between two cells, and between the body and a cell, it is deleted and inserted */
@@ -426,14 +437,16 @@ public class MovesAsWordComparesTest {
 		assertLines(view, "kept " + text(anchor(1)), "kept " + A + " {TS 1}[>" + C + ">]{TE 1}[+ +]" + B + "[- -]{FS 1}[<" + C + "<]{FE 1} " + D, "kept " + text(anchor(2)));
 	}
 
-	/** UT: two sentences moved together are a range each, the space between them in the first; each range in a wrapper of its own */
+	/** UT: two sentences moved together are a range each, the space between them in the first; the two ranges of a side in one wrapper */
 	@Test public void sentencesMovedTogetherAreARangeEach() throws Exception {
 		String rest = C + " " + D + " " + F1;
 		String redline = redline(body(anchor(1), p(rest + " " + A + " " + B), anchor(2)), body(anchor(1), p(A + " " + B + " " + rest), anchor(2)), null);
 		List<String> view = compared(body(anchor(1), p(rest + " " + A + " " + B), anchor(2)), body(anchor(1), p(A + " " + B + " " + rest), anchor(2)));
 		assertLines(view, "kept " + text(anchor(1)), "kept {FS 1}[<" + A + " <]{FS 2}{FE 1}[<" + B + "<]{FE 2}[- -]" + rest + "[+ +]{TS 1}[>" + A + " >]{TS 2}{TE 1}[>" + B + ">]{TE 2}",
 				"kept " + text(anchor(2)));
-		assertEquals(redline, 2, redline.split("<w:moveFrom ", -1).length - 1);
+		// the two ranges of a side share one wrapper, as Word writes them
+		assertEquals(redline, 1, redline.split("<w:moveFrom ", -1).length - 1);
+		assertEquals(redline, 1, redline.split("<w:moveTo ", -1).length - 1);
 	}
 
 	/** SK, U8: a phrase carried within its sentence is no move, whatever its length */
@@ -498,6 +511,58 @@ public class MovesAsWordComparesTest {
 		List<String> view = compared(body(anchor(1), p(F1.replace("stands", "stood")), p("Lefadu tovili."), anchor(2)),
 				body(anchor(1), p(F1), p("Lefadu tovili. " + A + " " + B + " " + C + " " + D), anchor(2)));
 		assertFalse(view.toString(), view.toString().contains("{FS"));
+	}
+
+	/**
+	 * A paragraph and the page-break paragraph before it, both in the newer twice (the second a copy added after
+	 * them): each stays with the first of the two, and the copy is inserted.  The alignment by weight took, of two
+	 * newer occurrences as heavy, the later: the older's paragraph (its link a w:hyperlink) was then paired with the
+	 * copy (its link a field), the first occurrence inserted whole, and the pair's script, which misnested, written
+	 * whole by the guard, where with moves off the paragraph was diffed finely against the first.  (From a pair of
+	 * the wider validity corpus, rewritten with invented text: probe archive, guard-p6.)
+	 */
+	@Test public void ofTwoTheSameInTheNewerTheFirstIsTheOneKept() throws Exception {
+		String page = "<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>";
+		String link = "<w:rPr><w:color w:val=\"2563EB\"/><w:u w:val=\"single\"/></w:rPr>";
+		String older = "<w:p>" + r("Quam ") + "<w:hyperlink w:anchor=\"there\"><w:r>" + link + "<w:t>abcd/Efghijk.lm</w:t></w:r></w:hyperlink>"
+				+ r(" qwerty asdfghj z xcvb nmlkjhg poiu ytrewqa sdf ghjklz Xcv.") + "</w:p>";
+		String newer = "<w:p>" + r("Quam         ") + "<w:hyperlink w:anchor=\"there\"><w:r>" + link + "<w:t xml:space=\"preserve\">abcd/Efghijk.lm           </w:t></w:r></w:hyperlink>"
+				+ r("qwerty asdfghj z xcvb nmlkjhg poiu ytrewqa sdf ghjklz Xcv.         ") + "</w:p>";
+		String copy = "<w:p>" + r("Quam         ") + "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\">HYPERLINK \\l \"there\"</w:instrText></w:r>"
+				+ "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r>" + link + "<w:t xml:space=\"preserve\">abcd/Efghijk.lm           </w:t></w:r>"
+				+ "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>" + r("qwerty asdfghj z xcvb nmlkjhg poiu ytrewqa sdf ghjklz Xcv.         ") + "</w:p>";
+		final List<String> warned = new ArrayList<String>();
+		org.slf4j.Logger was = Docx4jDriver.log;
+		Docx4jDriver.log = (org.slf4j.Logger) java.lang.reflect.Proxy.newProxyInstance(MovesAsWordComparesTest.class.getClassLoader(),
+				new Class<?>[] { org.slf4j.Logger.class }, new java.lang.reflect.InvocationHandler() {
+					public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args) {
+						if (method.getName().startsWith("is")) return Boolean.FALSE;
+						if (method.getName().equals("warn")) warned.add(String.valueOf(args[0]));
+						return null;
+					}
+				});
+		String redline;
+		try {
+			// (a w:hyperlink is written with the two documents' relationships at hand)
+			StringWriter sw = new StringWriter();
+			Differencer d = new Differencer();
+			d.setRelsDiffIdentifier("X");
+			d.diff(body(page, newer, page, copy), body(page, older), new StreamResult(sw), "test", GoldenOutputTest.fixedDate(),
+					WordprocessingMLPackage.createPackage().getMainDocumentPart().getRelationshipsPart(),
+					WordprocessingMLPackage.createPackage().getMainDocumentPart().getRelationshipsPart());
+			redline = sw.toString();
+		} finally {
+			Docx4jDriver.log = was;
+		}
+		assertEquals("the guard's lines", new ArrayList<String>(), warned);
+		// the older's two paragraphs are the newer's first two; the copy is two paragraphs inserted, the last mark aside
+		List<String> view = view(redline);
+		assertEquals(view.toString(), 4, view.size());
+		assertEquals("kept ", view.get(0));
+		assertEquals("INS Quam[+        +] [- -]qwerty asdfghj z xcvb nmlkjhg poiu ytrewqa sdf ghjklz Xcv.[+         +]", view.get(1));
+		assertEquals("INS ", view.get(2));
+		assertTrue(view.toString(), view.get(3).startsWith("kept [+Quam         abcd/Efghijk.lm"));
+		assertFalse(redline, redline.contains("<w:delText xml:space=\"preserve\">Quam"));
 	}
 
 	// ------------------------------------------------------------------ delimiters (T1, T2)

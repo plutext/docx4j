@@ -75,8 +75,6 @@
             <w:r>
                 <w:t xml:space="preserve">The  brown </w:t>
             </w:r>
-        </w:moveTo>
-        <w:moveTo w:author="golden-author" w:date="2009-03-11T17:57:00Z" w:id="9">
             <w:r>
                 <w:rPr>
                     <w:b/>
@@ -85,21 +83,15 @@
                 </w:rPr>
                 <w:t xml:space="preserve">fox</w:t>
             </w:r>
-        </w:moveTo>
-        <w:moveTo w:author="golden-author" w:date="2009-03-11T17:57:00Z" w:id="10">
             <w:r>
                 <w:t xml:space="preserve"> jumped over the </w:t>
             </w:r>
-        </w:moveTo>
-        <w:moveTo w:author="golden-author" w:date="2009-03-11T17:57:00Z" w:id="11">
             <w:r>
                 <w:rPr>
                     <w:u w:val="single"/>
                 </w:rPr>
                 <w:t xml:space="preserve">lazy old</w:t>
             </w:r>
-        </w:moveTo>
-        <w:moveTo w:author="golden-author" w:date="2009-03-11T17:57:00Z" w:id="12">
             <w:r>
                 <w:t xml:space="preserve"> dog.</w:t>
             </w:r>
@@ -122,8 +114,6 @@
             <w:r>
                 <w:t xml:space="preserve">The  brown </w:t>
             </w:r>
-        </w:moveFrom>
-        <w:moveFrom w:author="golden-author" w:date="2009-03-11T17:57:00Z" w:id="15">
             <w:r>
                 <w:rPr>
                     <w:b/>
@@ -132,21 +122,15 @@
                 </w:rPr>
                 <w:t xml:space="preserve">fox</w:t>
             </w:r>
-        </w:moveFrom>
-        <w:moveFrom w:author="golden-author" w:date="2009-03-11T17:57:00Z" w:id="16">
             <w:r>
                 <w:t xml:space="preserve"> jumped over the </w:t>
             </w:r>
-        </w:moveFrom>
-        <w:moveFrom w:author="golden-author" w:date="2009-03-11T17:57:00Z" w:id="17">
             <w:r>
                 <w:rPr>
                     <w:u w:val="single"/>
                 </w:rPr>
                 <w:t xml:space="preserve">lazy old</w:t>
             </w:r>
-        </w:moveFrom>
-        <w:moveFrom w:author="golden-author" w:date="2009-03-11T17:57:00Z" w:id="18">
             <w:r>
                 <w:t xml:space="preserve"> dog.</w:t>
             </w:r>

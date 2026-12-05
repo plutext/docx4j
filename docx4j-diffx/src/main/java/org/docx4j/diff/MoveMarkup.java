@@ -83,8 +83,9 @@ import org.w3c.dom.Node;
  * <li>White space at a chunk's end is part of the move only where the other chunk, in another paragraph, has the
  * same there (I6); else, and always within one paragraph, it stays deleted or inserted.  Beside a move which is its paragraph's last change, with a change before it, the
  * white space marked is the one before the move, not after (T2, {@code EditScript.spaceBeforeLast}).</li>
- * <li>Whole sentences moved together are a range each, a sentence's white space with it (I7).  Word puts two such
- * ranges in one w:moveFrom; here each has its own.</li>
+ * <li>Whole sentences moved together are a range each, a sentence's white space with it (I7), the ranges in one
+ * w:moveFrom (w:moveTo), the second's start and the first's end inside it, as Word writes them.  A range's runs
+ * are otherwise in one wrapper, where they stand together.</li>
  * <li>Text moved in directly after text moved out is written first (I8), and a range's end directly before another's
  * start is written after that start, as Word writes both.</li>
  * <li>Each w:id is a new one ({@link Differencer#getId}), a range's end its start's; a move's name is "move" and
@@ -713,6 +714,44 @@ final class MoveMarkup {
 				}
 			}
 		}
+		shareWrappers();
+	}
+
+	/** One wrapper takes the content of the next, which goes */
+	private static void absorb(Para para, Element first, Element second) {
+		while (second.getFirstChild() != null) first.appendChild(second.getFirstChild());
+		second.getParentNode().removeChild(second);
+		for (Seg seg : para.segs) if (seg.wrapper == second) seg.wrapper = first;
+	}
+
+	/**
+	 * Two ranges of one side standing together in a paragraph (two sentences moved together, I7) share one wrapper,
+	 * the second range's start and the first's end inside it, between their runs: Word's own form (section 3.15,
+	 * UT), which core resolves as one (Resolver.Moves).  After the markers are in their final order: the first
+	 * range's wrapper, then only the second's start and the first's end, then the second's wrapper.
+	 */
+	private void shareWrappers() {
+		Map<Element, Range> startsWith = new IdentityHashMap<Element, Range>();
+		for (Range[] move : moves) {
+			for (Range r : move) if (r.start != null && !r.block && !r.wrappers.isEmpty()) startsWith.put(r.start, r);
+		}
+		for (Range[] move : moves) {
+			for (Range r : move) {
+				if (r.start == null || r.block || r.wrappers.isEmpty()) continue;
+				Element wrapper = r.wrappers.get(r.wrappers.size() - 1);
+				while (true) {
+					Element one = nextElement(wrapper), two = one == null ? null : nextElement(one), next = two == null ? null : nextElement(two);
+					Range following = one == null ? null : startsWith.get(one);
+					if (following == null || following.state != r.state || two != r.end || next != following.wrappers.get(0)) break;
+					wrapper.appendChild(one);
+					wrapper.appendChild(two);
+					absorb(r.para, wrapper, next);
+					following.wrappers.set(0, wrapper);
+					if (following.wrappers.size() > 1) break;
+					r = following;
+				}
+			}
+		}
 	}
 
 	private static String describe(Para para) {
@@ -965,6 +1004,13 @@ final class MoveMarkup {
 			k = to + 1;
 		}
 		if (author == null) author = para.mark;
+		// a range's wrappers which stand together are one, as Word writes them (three runs moved are one w:moveTo)
+		for (int k = r.wrappers.size() - 1; k > 0; k--) {
+			Element first = r.wrappers.get(k - 1), second = r.wrappers.get(k);
+			if (nextElement(first) != second) continue;
+			absorb(para, first, second);
+			r.wrappers.remove(k);
+		}
 		String id = String.valueOf(Differencer.getId());
 		r.start = element(moved + "RangeStart");
 		set(r.start, "id", id);

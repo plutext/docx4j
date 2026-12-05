@@ -717,7 +717,9 @@ public class Docx4jDriver {
 						Sequence a = newer.get(si), b = older.get(sj);
 						if (!isW(a, "p") || !isW(b, "p")) continue;
 						Bag ba = new Bag("p", a, dictionary), bb = new Bag("p", b, dictionary);
-						soft.put(key, anchor(ba, bb) ? new long[] { si, ba.inOrder(bb), 1 } : null);
+						// (never more than the two would weigh were they the same: the measure counts punctuation, the
+						// weight of a pair of identical items its text's characters)
+						soft.put(key, anchor(ba, bb) ? new long[] { si, Math.min(ba.inOrder(bb), Math.min(characters(a), characters(b))), 1 } : null);
 					}
 				}
 				for (java.util.Map.Entry<Long, long[]> e : soft.entrySet()) {
@@ -738,13 +740,21 @@ public class Docx4jDriver {
 				List<long[]> is = pairsAt.get(j);
 				if (is == null) continue;
 				int from = made.size();
+				// (the highest newer index first, so that of pairs as heavy the one with the lowest takes the tree's place:
+				// an older item which the newer has twice stays with the first of them, and the second is the copy)
+				java.util.Collections.sort(is, new java.util.Comparator<long[]>() {
+					@Override
+					public int compare(long[] a, long[] b) {
+						return Long.compare(b[0], a[0]);
+					}
+				});
 				for (long[] candidate : is) {
 					int i = (int) candidate[0];
 					// the heaviest chain among pairs of a newer index above i (and an older index above j: all in the tree)
 					long w = 0;
 					int next = -1;
 					for (int k = n - 1 - i; k > 0; k -= k & -k) {
-						if (best[k] > w || best[k] == w && w > 0 && older(made, bestPair[k]) < older(made, next)) {
+						if (best[k] > w || best[k] == w && w > 0 && order(made, bestPair[k], n) < order(made, next, n)) {
 							w = best[k];
 							next = bestPair[k];
 						}
@@ -773,8 +783,9 @@ public class Docx4jDriver {
 			return out;
 		}
 
-		private static long older(List<long[]> made, int pair) {
-			return pair < 0 ? Long.MAX_VALUE : made.get(pair)[1];
+		/** A pair's place among pairs as heavy: by its older index, then its newer */
+		private static long order(List<long[]> made, int pair, int n) {
+			return pair < 0 ? Long.MAX_VALUE : made.get(pair)[1] * (n + 1L) + made.get(pair)[0];
 		}
 	}
 
