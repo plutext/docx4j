@@ -79,8 +79,15 @@ public class WordsAsWordComparesTest {
 	}
 
 	private static String redline(Body newer, Body older) {
+		return redline(newer, older, null);
+	}
+
+	/** @param target which Word's redline; null for the default */
+	private static String redline(Body newer, Body older, CompareTarget target) {
 		StringWriter sw = new StringWriter();
-		new Differencer().diff(newer, older, new StreamResult(sw), "test", GoldenOutputTest.fixedDate(), null, null);
+		Differencer differencer = new Differencer();
+		if (target != null) differencer.setCompareTarget(target);
+		differencer.diff(newer, older, new StreamResult(sw), "test", GoldenOutputTest.fixedDate(), null, null);
 		String out = sw.toString();
 		assertFalse("diffx markup in the redline: " + out, Pattern.compile("\\sdfx:[A-Za-z]+=|<(dfx:)?(ins|del)[ >]|\\s(ins|del):[A-Za-z]+=").matcher(out).find());
 		return out;
@@ -121,7 +128,11 @@ public class WordsAsWordComparesTest {
 
 	/** The redline of two bodies; accepting it gives the newer's paragraphs and text, rejecting it the older's */
 	private static String roundTrips(Body newer, Body older) throws Exception {
-		String redline = redline(newer, older);
+		return roundTrips(newer, older, null);
+	}
+
+	private static String roundTrips(Body newer, Body older, CompareTarget target) throws Exception {
+		String redline = redline(newer, older, target);
 		for (boolean accept : new boolean[] { true, false }) {
 			String xml = redline.substring(redline.indexOf("<w:body")).replaceFirst("<w:body[^>]*>", "<w:body>");
 			WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
@@ -246,18 +257,19 @@ public class WordsAsWordComparesTest {
 		assertMarked("alpha[-;-] one [-two-][+deux+] three omega[-!-][+?+]", false);
 	}
 
-	/** The order is one switch: Word for Mac's, the insertion first, gives the same changes the other way round */
+	/**
+	 * The order is the target's (CR-096 phase 7; until then one static switch): Word for Mac's, the insertion first,
+	 * gives the same changes the other way round; the default is Word for Windows'.
+	 */
 	@Test
 	public void insertionFirst() throws Exception {
-		EditScript.ChangeOrder was = EditScript.order;
-		EditScript.order = EditScript.ChangeOrder.INSERTION_FIRST;
-		try {
-			Body older = body(anchor(1), p(r(null, "The term starts on 1 January 2025, or on 2 March.")), anchor(2));
-			Body newer = body(anchor(1), p(r(null, "The term starts on 1 February 2025, or on 2 April.")), anchor(2));
-			assertEquals("The term starts on 1 [+February+][-January-] 2025, or on 2 [+April+][-March-].", marked(roundTrips(newer, older)).get(1));
-		} finally {
-			EditScript.order = was;
-		}
+		Body older = body(anchor(1), p(r(null, "The term starts on 1 January 2025, or on 2 March.")), anchor(2));
+		Body newer = body(anchor(1), p(r(null, "The term starts on 1 February 2025, or on 2 April.")), anchor(2));
+		assertEquals("The term starts on 1 [+February+][-January-] 2025, or on 2 [+April+][-March-].",
+				marked(roundTrips(newer, older, CompareTarget.MAC)).get(1));
+		assertEquals("The term starts on 1 [-January-][+February+] 2025, or on 2 [-March-][+April+].",
+				marked(roundTrips(newer, older, CompareTarget.WINDOWS)).get(1));
+		assertEquals(marked(redline(newer, older, CompareTarget.WINDOWS)), marked(redline(newer, older)));
 	}
 
 	/** A text merely in two runs, or three, where the other document has one: no change (round 1, K50) */

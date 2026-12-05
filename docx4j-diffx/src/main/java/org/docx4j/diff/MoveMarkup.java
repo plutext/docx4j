@@ -198,9 +198,98 @@ final class MoveMarkup {
 	private final Map<Element, Para> paraOf = new IdentityHashMap<Element, Para>();
 	private final List<Range[]> moves = new ArrayList<Range[]>(); // each {from, to}
 	private String where = "the redline";
+	/** whether the redline is being read backwards ({@link #apply(Document, boolean)}): a "from" is then a move's to-side */
+	private final boolean mirrored;
 
-	private MoveMarkup(Document doc) {
+	private MoveMarkup(Document doc, boolean mirrored) {
 		this.doc = doc;
+		this.mirrored = mirrored;
+	}
+
+	/**
+	 * Rewrites the redline's moves, for either target.
+	 * <p>
+	 * A mirrored comparison (CR-096 phase 7; Word for Mac, {@link CompareSettings#mirrored}): the redline is read
+	 * backwards, its moves are found and written as they are for Word for Windows, and it is turned back.  Read
+	 * backwards ({@link #invert}), every insertion is a deletion and every deletion an insertion, so each rule above
+	 * is applied with the two documents the other way round, as the comparison itself was made
+	 * ({@code Docx4jDriver.planned}), and a w:moveFrom written there is a w:moveTo here.  What follows from it is
+	 * what Word for Mac writes (section 3.18): where a move's two sides stand side by side the moved-from is written
+	 * first (I8 turned round; round w18's C1 and CL), though Mac writes an insertion before a deletion.  The one
+	 * rule which names the documents rather than the markup, P7, is told ({@link #format}).
+	 *
+	 * @param mirrored whether the comparison was a mirrored one
+	 * @return the number of moves written
+	 */
+	static int apply(Document doc, boolean mirrored) {
+		if (!mirrored) return apply(doc);
+		Element root = doc.getDocumentElement();
+		if (root == null) return 0;
+		Node backup = root.cloneNode(true);
+		try {
+			invert(doc);
+			int moves = apply0(doc, true);
+			invert(doc);
+			return moves;
+		} catch (RuntimeException e) {
+			log.warn("Moves not written, the redline left with deletions and insertions: " + e, e);
+			doc.replaceChild(backup, doc.getDocumentElement());
+			return 0;
+		}
+	}
+
+	private static final Map<String, String> INVERSE = new HashMap<String, String>();
+	static {
+		String[][] pairs = { { "ins", "del" }, { "moveTo", "moveFrom" }, { "moveToRangeStart", "moveFromRangeStart" },
+				{ "moveToRangeEnd", "moveFromRangeEnd" }, { "cellIns", "cellDel" } };
+		for (String[] pair : pairs) {
+			INVERSE.put(pair[0], pair[1]);
+			INVERSE.put(pair[1], pair[0]);
+		}
+	}
+
+	private static final Map<String, String> INVERSE_TEXT = new HashMap<String, String>();
+	static {
+		INVERSE_TEXT.put("t", "delText");
+		INVERSE_TEXT.put("delText", "t");
+		INVERSE_TEXT.put("instrText", "delInstrText");
+		INVERSE_TEXT.put("delInstrText", "instrText");
+	}
+
+	/**
+	 * Turns a redline into the redline of its two documents the other way round, or back: each w:ins a w:del and
+	 * each w:del a w:ins (a run's wrapper, a paragraph's or a row's mark), w:moveTo and w:moveFrom and their ranges
+	 * likewise, w:cellIns and w:cellDel; and, in each run inside a w:ins or w:del, w:t and w:delText (w:instrText and
+	 * w:delInstrText; a move's runs hold w:t on both its sides).  Names only: every element keeps its place, attributes and children, and doing it twice gives
+	 * the redline as it was.  Properties and the changes recorded for them are left, so they are the wrong way round
+	 * while the redline is inverted: nothing here reads which is which but {@link #format}.
+	 */
+	private static void invert(Document doc) {
+		Element root = doc.getDocumentElement();
+		List<Element> named = new ArrayList<Element>(), texts = new ArrayList<Element>();
+		for (Node n = root; n != null; n = next(n, root)) {
+			if (n.getNodeType() != Node.ELEMENT_NODE || !W_NS.equals(n.getNamespaceURI())) continue;
+			String local = n.getLocalName();
+			if (INVERSE.containsKey(local)) {
+				named.add((Element) n);
+			} else if (INVERSE_TEXT.containsKey(local) && isW(n.getParentNode(), "r")) {
+				for (Node up = n.getParentNode().getParentNode(); up != null && up.getNodeType() == Node.ELEMENT_NODE; up = up.getParentNode()) {
+					if (isW(up, "p")) break;
+					if (W_NS.equals(up.getNamespaceURI()) && INVERSE.containsKey(up.getLocalName())) {
+						// (moved text is w:t on both sides of a move: only a w:ins or w:del decides the name)
+						if (isW(up, "ins") || isW(up, "del")) texts.add((Element) n);
+						break;
+					}
+				}
+			}
+		}
+		for (Element e : named) rename(doc, e, INVERSE.get(e.getLocalName()));
+		for (Element e : texts) rename(doc, e, INVERSE_TEXT.get(e.getLocalName()));
+	}
+
+	private static void rename(Document doc, Element e, String local) {
+		String prefix = e.getPrefix();
+		doc.renameNode(e, W_NS, prefix == null ? local : prefix + ":" + local);
 	}
 
 	/**
@@ -210,6 +299,10 @@ final class MoveMarkup {
 	 * @return the number of moves written
 	 */
 	static int apply(Document doc) {
+		return apply0(doc, false);
+	}
+
+	private static int apply0(Document doc, boolean mirrored) {
 		Element root = doc.getDocumentElement();
 		if (root == null) return 0;
 		boolean deletion = false, insertion = false;
@@ -222,7 +315,7 @@ final class MoveMarkup {
 		}
 		if (!deletion || !insertion) return 0;
 		Node backup = root.cloneNode(true);
-		MoveMarkup pass = new MoveMarkup(doc);
+		MoveMarkup pass = new MoveMarkup(doc, mirrored);
 		try {
 			pass.read(root);
 			pass.find();
@@ -557,8 +650,47 @@ final class MoveMarkup {
 		return out;
 	}
 
+	/**
+	 * I2 to I5, as Word for Mac has them (CR-096 phase 7, section 3.18), in a redline read backwards
+	 * ({@link #apply(Document, boolean)}): there "from" is the newer document's text, the move's to-side, and "to" the
+	 * older's, its from-side.  Measured in Mac's redlines of rounds w3, w16 and w18; what differs from Windows:
+	 * <ul>
+	 * <li>I2: the text moved from must be whole sentences of its paragraph, or all of it.  A phrase taken from the
+	 * middle of a sentence to a paragraph of its own is deleted and inserted (w16's W3 and W4), which Windows writes
+	 * as a move; a sentence taken out likewise is a move on both (W1, W2).</li>
+	 * <li>I3: between two cells of a row, only out of a paragraph which stays and into one which stays (two cells'
+	 * texts swapped, w16's cells).  Words carried into a cell inserted before theirs are deleted and inserted (w3's
+	 * columns, D5), which Windows moves; the text of a cell deleted, joined to the cell before, as on Windows (D6).
+	 * </li>
+	 * <li>I5 is Windows' own, the same way round: a paragraph deleted whole whose text arrives at the start of a
+	 * paragraph keeping other text is a move only where it outweighs the text it joins (w18's pre18: P3, P10, P1B, PE,
+	 * PF and PU deleted and inserted, P25 moved; w16's W9).  It is not the rule turned round with the rest.</li>
+	 * </ul>
+	 * I4 and I9 treat the two sides alike.
+	 */
+	private boolean isMoveMirrored(Cand from, Cand to) {
+		Para pd = from.chunk.para, pi = to.chunk.para; // pd: of the newer document (the to-side); pi: of the older
+		// I3
+		if (pd.container != pi.container) {
+			if (pd.row == null || pd.row != pi.row) return false;
+			if (pd.whole == DEL || pi.whole == INS) return false;
+		}
+		if (pd == pi && adjacent(from.chunk, to.chunk)) return false;
+		// I9
+		if (pd.whole == DEL && pi.whole == INS && sameRange(pd, pi)) return false;
+		// I2
+		if (!unit(pi.newer, to.s, to.e)) return false;
+		// I4
+		if (pd != pi && pd.kept && pi.kept && pd.older.substring(from.e).trim().isEmpty() && pi.newer.substring(to.e).trim().isEmpty()) return false;
+		// I5
+		if (wholeToStart && pi.whole == INS && pd.kept && pd.older.substring(0, from.s).trim().isEmpty() && !travels(pi, pd)
+				&& weight(pi.newer) <= weight(pd.older) - weight(from.text())) return false;
+		return true;
+	}
+
 	/** I2 to I5 */
 	private boolean isMove(Cand from, Cand to) {
+		if (mirrored) return isMoveMirrored(from, to);
 		Para pd = from.chunk.para, pi = to.chunk.para;
 		// I3
 		if (pd.container != pi.container) {
@@ -1140,6 +1272,9 @@ final class MoveMarkup {
 	/**
 	 * P7: a paragraph moved whole whose formatting changed.  Both sides get the newer's runs and properties, each
 	 * recording the older's.  Text only; a paragraph ending a section keeps its properties as they are.
+	 * <p>
+	 * (In a redline read backwards, {@link #apply(Document, boolean)}, the "from" paragraph is the newer document's
+	 * and the "to" the older's: here, the one place which is about the documents, the newer's are then the from's.)
 	 */
 	private void format(Range from, Range to) {
 		Para pf = from.para, pt = to.para;
@@ -1155,7 +1290,7 @@ final class MoveMarkup {
 		reoffset(pt);
 		if (pf.segs.size() != pt.segs.size()) throw new IllegalStateException("the two sides of a paragraph moved don't divide alike");
 		for (int k = 0; k < pf.segs.size(); k++) {
-			Element oldProps = child(pf.segs.get(k).run, "rPr"), newProps = child(pt.segs.get(k).run, "rPr");
+			Element oldProps = child((mirrored ? pt : pf).segs.get(k).run, "rPr"), newProps = child((mirrored ? pf : pt).segs.get(k).run, "rPr");
 			if (properties(oldProps, false).equals(properties(newProps, false))) continue;
 			runsDiffer = true;
 			for (int side = 0; side < 2; side++) {
@@ -1187,10 +1322,10 @@ final class MoveMarkup {
 		if (pf.pPr == null || pt.pPr == null || child(pf.pPr, "sectPr") != null || child(pt.pPr, "sectPr") != null) return;
 		if (properties(pf.pPr, true).equals(properties(pt.pPr, true))) return;
 		List<Node> older = new ArrayList<Node>(), newer = new ArrayList<Node>();
-		for (Node c = pf.pPr.getFirstChild(); c != null; c = c.getNextSibling()) {
+		for (Node c = (mirrored ? pt : pf).pPr.getFirstChild(); c != null; c = c.getNextSibling()) {
 			if (c.getNodeType() == Node.ELEMENT_NODE && !isW(c, "rPr") && !isW(c, "pPrChange")) older.add(c);
 		}
-		for (Node c = pt.pPr.getFirstChild(); c != null; c = c.getNextSibling()) {
+		for (Node c = (mirrored ? pf : pt).pPr.getFirstChild(); c != null; c = c.getNextSibling()) {
 			if (c.getNodeType() == Node.ELEMENT_NODE && !isW(c, "rPr") && !isW(c, "pPrChange")) newer.add(c);
 		}
 		for (int side = 0; side < 2; side++) {

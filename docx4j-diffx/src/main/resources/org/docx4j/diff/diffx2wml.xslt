@@ -62,6 +62,9 @@ java.lang.IllegalArgumentException:
 <xsl:param name="docPartRelsLeft"/>
 <xsl:param name="docPartRelsRight"/>
 <xsl:param name="relsDiffIdentifier"/>
+<!-- 'true' (Word for Mac): where this stylesheet itself writes an older and a newer form of one thing, the newer,
+     inserted, comes first.  'false' (the default; Word for Windows): the older, deleted, first. -->
+<xsl:param name="insertionFirst" select="'false'"/>
 		   
 
 <xsl:preserve-space elements="ins del w:t"/> 
@@ -1195,8 +1198,17 @@ java.lang.IllegalArgumentException:
 	<xsl:template match="m:oMath[not(@dfx:delete or @dfx:insert)]/m:*[not(self::m:r)][not(@dfx:delete or @dfx:insert)]
 	                       [descendant::dfx:del or descendant::del or descendant::dfx:ins or descendant::ins or descendant::*[@dfx:insert or @dfx:delete]
 	                        or descendant-or-self::*/@*[namespace-uri()='http://www.topologi.com/2005/Diff-X/Delete' or namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert']]" priority="4">
+		<xsl:choose>
+			<!-- Word for Mac writes the newer structure, inserted, first (CR-096 phase 7, section 3.18: round w14's math-c) -->
+			<xsl:when test="$insertionFirst = 'true'">
+				<xsl:apply-templates select="." mode="newer-math"/>
+				<xsl:apply-templates select="." mode="older-math"/>
+			</xsl:when>
+			<xsl:otherwise>
 		<xsl:apply-templates select="." mode="older-math"/>
 		<xsl:apply-templates select="." mode="newer-math"/>
+			</xsl:otherwise>
+		</xsl:choose>
 	</xsl:template>
 
 	<xsl:template match="*" mode="older-math">

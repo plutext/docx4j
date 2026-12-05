@@ -73,7 +73,7 @@ import org.pageseeder.diffx.xml.Sequence;
  * matched word are one region, written by {@link #replaced} at the next matched word or the w:t's end.  A matched
  * atom of delimiters alone joins a region open at it, on both sides.  A region doesn't cross a w:t.</li>
  * <li>{@link #replaced}: the region's common start is unchanged, then its older tokens are deleted and its newer
- * ones inserted ({@link #order}), then its common end is unchanged.  A region of white space only is trimmed from
+ * ones inserted (in that order: {@link ChangeOrder}), then its common end is unchanged.  A region of white space only is trimmed from
  * its end alone, so that of two spaces made one the first is the one deleted.</li>
  * </ol>
  * Text in an element inserted or deleted whole is written as the algorithm gives it; adjacent runs of text
@@ -91,16 +91,19 @@ final class EditScript {
 
 	private EditScript() {}
 
-	/** Which is written first where text is replaced: what is deleted, or what is inserted */
+	/**
+	 * Which is written first where text is replaced: what is deleted, or what is inserted.  A comparison's own
+	 * ({@link CompareSettings#order()}) is for what is replaced whole, outside any script.  A script ({@link #of}) is
+	 * always written the deletion first: for a target which writes the insertion first it is made of the two
+	 * sequences the other way round and then read backwards ({@code Docx4jDriver.script}), which gives that order,
+	 * and with it that target's choice wherever one of two equal things must be kept (CR-096 phase 7).
+	 */
 	enum ChangeOrder {
 		/** Word for Windows: the deletion, then the insertion (CR-096 sections 3.1 and 3.4) */
 		DELETION_FIRST,
-		/** Word for Mac: the insertion, then the deletion (section 3.7) */
+		/** Word for Mac: the insertion, then the deletion (sections 3.7 and 3.18) */
 		INSERTION_FIRST
 	}
-
-	/** The order {@link #replaced} writes in, and nothing else reads: Windows Word's, the target (CR-096 D9) */
-	static ChangeOrder order = ChangeOrder.DELETION_FIRST;
 
 	/**
 	 * T1 (CR-096 phase 6): whether a script's last changed region, where it runs to the script's end, keeps what the
@@ -196,11 +199,11 @@ final class EditScript {
 	}
 
 	/**
-	 * What is replaced: the older tokens deleted and the newer inserted, in the {@link #order}.  The one place
-	 * which decides that order, for a region of words and for content written whole inside a paragraph, a control
+	 * What is replaced: the older tokens deleted and the newer inserted, in the order given.  The one place
+	 * which writes that order, for a region of words and for content written whole inside a paragraph, a control
 	 * or a fallback alike.
 	 */
-	static void replaced(List<? extends XMLToken> older, List<? extends XMLToken> newer, DiffHandler<XMLToken> out) {
+	static void replaced(List<? extends XMLToken> older, List<? extends XMLToken> newer, DiffHandler<XMLToken> out, ChangeOrder order) {
 		if (order == ChangeOrder.INSERTION_FIRST) {
 			for (XMLToken token : newer) out.handle(Operator.INS, token);
 		}
@@ -625,7 +628,7 @@ final class EditScript {
 				(operators.get(i) == Operator.DEL ? deleted : inserted).addAll(tokens.subList(i, end));
 				i = end;
 			}
-			replaced(deleted, inserted, out);
+			replaced(deleted, inserted, out, ChangeOrder.DELETION_FIRST);
 		}
 	}
 
@@ -771,7 +774,7 @@ final class EditScript {
 		}
 		if (start + end < d || start + end < i) last.changed(deleted, inserted);
 		for (XMLToken token : inserted.subList(0, start)) out.handle(Operator.MATCH, token);
-		replaced(deleted.subList(start, d - end), inserted.subList(start, i - end), out);
+		replaced(deleted.subList(start, d - end), inserted.subList(start, i - end), out, ChangeOrder.DELETION_FIRST);
 		for (XMLToken token : inserted.subList(i - end, i)) out.handle(Operator.MATCH, token);
 		deleted.clear();
 		inserted.clear();

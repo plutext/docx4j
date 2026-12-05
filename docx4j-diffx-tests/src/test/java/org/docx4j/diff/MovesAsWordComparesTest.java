@@ -65,32 +65,32 @@ public class MovesAsWordComparesTest {
 	private static final String NS = "xmlns:w=\"" + W + "\"";
 	private static final String SECT = "<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/></w:sectPr>";
 
-	private static final String A = "Alban berol cadiz dorne elmar fosca girta holme ivrea jurat.";
-	private static final String B = "Kelso lumen mirza norba oswin pradu quila rhone salva tigre.";
-	private static final String C = "Ulmer varna welby xenia yarde zoran abner bixby corin delph.";
-	private static final String D = "Egbert farol gamma hindo istra jowel kappa lenox mirth nonce.";
-	private static final String F1 = "Filler one stands here unchanged in both of the documents compared.";
-	private static final String F2 = "Filler two stands here unchanged as well and says another thing.";
-	private static final String F3 = "Filler three is the last of them and differs from the two before.";
+	static final String A = "Alban berol cadiz dorne elmar fosca girta holme ivrea jurat.";
+	static final String B = "Kelso lumen mirza norba oswin pradu quila rhone salva tigre.";
+	static final String C = "Ulmer varna welby xenia yarde zoran abner bixby corin delph.";
+	static final String D = "Egbert farol gamma hindo istra jowel kappa lenox mirth nonce.";
+	static final String F1 = "Filler one stands here unchanged in both of the documents compared.";
+	static final String F2 = "Filler two stands here unchanged as well and says another thing.";
+	static final String F3 = "Filler three is the last of them and differs from the two before.";
 
 	@After
 	public void switchesBack() {
 		MoveMarkup.wholeToStart = true;
 	}
 
-	private static String r(String text) {
+	static String r(String text) {
 		return "<w:r><w:t xml:space=\"preserve\">" + text + "</w:t></w:r>";
 	}
 
-	private static String p(String text) {
+	static String p(String text) {
 		return "<w:p>" + (text.isEmpty() ? "" : r(text)) + "</w:p>";
 	}
 
-	private static String anchor(int i) {
+	static String anchor(int i) {
 		return p("Anchor " + i + ": this paragraph is the same in both documents, and unlike any other.");
 	}
 
-	private static String tbl(String... cells) {
+	static String tbl(String... cells) {
 		StringBuilder s = new StringBuilder("<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/></w:tblPr><w:tblGrid>");
 		for (int i = 0; i < cells.length; i++) s.append("<w:gridCol w:w=\"3000\"/>");
 		s.append("</w:tblGrid><w:tr>");
@@ -98,16 +98,22 @@ public class MovesAsWordComparesTest {
 		return s.append("</w:tr></w:tbl>").toString();
 	}
 
-	private static Body body(String... blocks) throws Exception {
+	static Body body(String... blocks) throws Exception {
 		StringBuilder b = new StringBuilder();
 		for (String block : blocks) b.append(block);
 		return ((Document) XmlUtils.unmarshalString("<w:document " + NS + "><w:body>" + b + SECT + "</w:body></w:document>")).getBody();
 	}
 
-	private static String redline(Body newer, Body older, Boolean moves) {
+	static String redline(Body newer, Body older, Boolean moves) {
+		return redline(newer, older, moves, null);
+	}
+
+	/** @param target which Word's redline (CR-096 phase 7); null for the default */
+	static String redline(Body newer, Body older, Boolean moves, CompareTarget target) {
 		StringWriter sw = new StringWriter();
 		Differencer d = new Differencer();
 		if (moves != null) d.setCompareMoves(moves);
+		if (target != null) d.setCompareTarget(target);
 		d.diff(newer, older, new StreamResult(sw), "test", GoldenOutputTest.fixedDate(), null, null);
 		String out = sw.toString();
 		assertFalse("diffx markup in the redline: " + out, Pattern.compile("\\sdfx:[A-Za-z]+=|<(dfx:)?(ins|del)[ >]|\\s(ins|del):[A-Za-z]+=").matcher(out).find());
@@ -130,7 +136,7 @@ public class MovesAsWordComparesTest {
 	}
 
 	/** The redline as lines (see the class) */
-	private static List<String> view(String redline) throws Exception {
+	static List<String> view(String redline) throws Exception {
 		List<String> out = new ArrayList<String>();
 		blocks(parse(redline), "", out, new HashMap<String, Integer>(), new HashMap<String, Integer>());
 		return out;
@@ -249,13 +255,13 @@ public class MovesAsWordComparesTest {
 		return out;
 	}
 
-	private static List<String> describe(Body body) throws Exception {
+	static List<String> describe(Body body) throws Exception {
 		Document document = org.docx4j.jaxb.Context.getWmlObjectFactory().createDocument();
 		document.setBody(body);
 		return describe(child(parse(XmlUtils.marshaltoString(document, true, false)), "body"), 0, new ArrayList<String>());
 	}
 
-	private static WordprocessingMLPackage asPackage(String redline) throws Exception {
+	static WordprocessingMLPackage asPackage(String redline) throws Exception {
 		String xml = redline.substring(redline.indexOf("<w:body"));
 		xml = xml.replaceFirst("<w:body[^>]*>", "<w:body>");
 		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
@@ -269,7 +275,11 @@ public class MovesAsWordComparesTest {
 	}
 
 	private static List<String> compared(Body newer, Body older, Boolean moves) throws Exception {
-		String redline = redline(newer, older, moves);
+		return compared(newer, older, moves, null);
+	}
+
+	static List<String> compared(Body newer, Body older, Boolean moves, CompareTarget target) throws Exception {
+		String redline = redline(newer, older, moves, target);
 		wellMade(redline);
 		WordprocessingMLPackage accepted = asPackage(redline);
 		TrackedChanges.acceptAll(accepted);
@@ -281,7 +291,7 @@ public class MovesAsWordComparesTest {
 	}
 
 	/** Every w:id once; each move's name on one range each way; each range's end after its start; no moved text outside a range */
-	private static void wellMade(String redline) {
+	static void wellMade(String redline) {
 		Set<String> ids = new HashSet<String>();
 		Matcher m = Pattern.compile("<w:(ins|del|moveFrom|moveTo|moveFromRangeStart|moveToRangeStart|rPrChange|pPrChange|cellIns|cellDel)\\b[^>]*?w:id=\"(\\d+)\"").matcher(redline);
 		while (m.find()) assertTrue("the w:id " + m.group(2) + " twice in\n" + redline, ids.add(m.group(2)));
@@ -310,7 +320,7 @@ public class MovesAsWordComparesTest {
 		assertEquals("each range has its end\n" + redline, startAt.size(), ends);
 	}
 
-	private static void assertLines(List<String> view, String... expected) {
+	static void assertLines(List<String> view, String... expected) {
 		assertEquals(String.join("\n", expected), String.join("\n", view));
 	}
 
@@ -323,7 +333,7 @@ public class MovesAsWordComparesTest {
 				"MOVETO {TS 1}[>" + A + ">]", "{TE 1}", "kept " + text(anchor(2)));
 	}
 
-	private static String text(String paragraph) {
+	static String text(String paragraph) {
 		return paragraph.replaceAll("<[^>]+>", "");
 	}
 
@@ -703,7 +713,7 @@ public class MovesAsWordComparesTest {
 	}
 
 	/** One to three sentences of made-up words, each paragraph's its own; now and then a short label */
-	private static String randomParagraph(java.util.Random random, int id) {
+	static String randomParagraph(java.util.Random random, int id) {
 		if (random.nextInt(8) == 0) return "Label w" + id + "x:";
 		StringBuilder s = new StringBuilder();
 		for (int sentence = 1 + random.nextInt(3), k = 0; k < sentence; k++) {

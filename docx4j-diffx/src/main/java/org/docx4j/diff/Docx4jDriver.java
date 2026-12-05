@@ -140,16 +140,30 @@ public class Docx4jDriver {
 	 * added to the two lists, and what is wrong with it ({@link #problemWith}), or null.  Where the script aligned by
 	 * words can't be written, the one aligned by all of each atom's text is tried, and given if it can.
 	 */
-	private static String script(Sequence newer, Sequence older, List<Operator> operators, List<XMLToken> tokens) {
-		return script(newer, older, operators, tokens, false);
+	private static String script(Sequence newer, Sequence older, List<Operator> operators, List<XMLToken> tokens, CompareSettings settings) {
+		return script(newer, older, operators, tokens, false, settings);
 	}
 
 	/**
 	 * @param label whether the two are paragraphs paired by their typed label, of which only the label is kept
 	 *        ({@link RunBoundaries#aligned(Sequence, Sequence, boolean)}); where that script can't be written, no
 	 *        other is tried: another would keep what the two have in common after the label
+	 * @param settings the comparison's.  A mirrored one ({@link CompareSettings#mirrored}, CR-096 phase 7) has the
+	 *        script made of the two sequences the other way round and read backwards, each insertion a deletion and
+	 *        each deletion an insertion: the insertion then comes first wherever text is replaced, and of two equal
+	 *        things the newer's first is the one kept, as Word for Mac writes both (sections 3.7 and 3.18).  The
+	 *        script is checked again as it is then written.
 	 */
-	private static String script(Sequence newer, Sequence older, List<Operator> operators, List<XMLToken> tokens, boolean label) {
+	private static String script(Sequence newer, Sequence older, List<Operator> operators, List<XMLToken> tokens, boolean label,
+			CompareSettings settings) {
+		if (!settings.mirrored()) return script0(newer, older, operators, tokens, label, settings);
+		String problem = script0(older, newer, operators, tokens, label, settings);
+		for (int i = 0; i < operators.size(); i++) operators.set(i, operators.get(i).flip());
+		return problem != null ? problem : problemWith(operators, tokens);
+	}
+
+	private static String script0(Sequence newer, Sequence older, List<Operator> operators, List<XMLToken> tokens, boolean label,
+			CompareSettings settings) {
 		if (noScript) return "not made: a test asked for none";
 		final Sequence givenNewer = newer, givenOlder = older;
 		// the two sides' text aligned by its words: the same run boundaries on both sides, which run is which, which word
@@ -157,7 +171,7 @@ public class Docx4jDriver {
 		String problem;
 		try {
 			if (scriptsThrown > 0) throw new java.util.NoSuchElementException("a test asked for it");
-			aligned = RunBoundaries.aligned(newer, older, label);
+			aligned = RunBoundaries.aligned(newer, older, label, settings.tiesLate);
 			EditScript.of(aligned, true, operators, tokens);
 			problem = problemWith(operators, tokens);
 		} catch (RuntimeException e) {
@@ -238,7 +252,7 @@ public class Docx4jDriver {
 	static void guarded(Sequence seq1, Sequence seq2, LegacyDiffOutput formatter) {
 		final List<Operator> operators = new ArrayList<Operator>();
 		final List<XMLToken> tokens = new ArrayList<XMLToken>();
-		String problem = script(seq1, seq2, operators, tokens);
+		String problem = script(seq1, seq2, operators, tokens, formatter.settings);
 		if (problem == null) {
 			for (int i = 0; i < tokens.size(); i++) {
 				formatter.handle(operators.get(i), tokens.get(i));
@@ -341,13 +355,13 @@ public class Docx4jDriver {
 
 	/**
 	 * The older sequence (seq2) all deleted and the newer (seq1) all inserted, in Word's order
-	 * ({@link EditScript#replaced}: the deletion first; until CR-096 phase 5 the newer was written first): a range too
-	 * large to diff, or one diffx got wrong.
+	 * ({@link EditScript#replaced}: the deletion first, or for Word for Mac the insertion, {@link CompareSettings#order};
+	 * until CR-096 phase 5 the newer was always written first): a range too large to diff, or one diffx got wrong.
 	 */
 	static void writeWhole(Sequence seq1, Sequence seq2, LegacyDiffOutput formatter) {
 		formatter.addNamespaces(seq1.getNamespaces());
 		formatter.addNamespaces(seq2.getNamespaces());
-		EditScript.replaced(seq2.tokens(), seq1.tokens(), formatter);
+		EditScript.replaced(seq2.tokens(), seq1.tokens(), formatter, formatter.settings.order());
 	}
 
 	/**
@@ -448,19 +462,19 @@ public class Docx4jDriver {
 	 *        control's content by its step: nothing of one comparison is kept where another could see it.
 	 */
 	private static List<Op> plan(List<Sequence> newer, List<Sequence> older, boolean recordRows, boolean blocks, boolean cuts,
-			CompareSettings settings) {
+			CompareSettings settings, boolean swapped) {
 		if (blocks && settings.moves) {
 			// a paragraph's last sentences, moved, as a paragraph of their own in the alignment (Tails)
 			Tails tails = Tails.of(newer, older);
 			if (tails != null) {
-				List<Op> ops = plan0(tails.newer, tails.older, recordRows, blocks, cuts, settings);
+				List<Op> ops = plan0(tails.newer, tails.older, recordRows, blocks, cuts, settings, swapped);
 				if (tails.settle(ops)) {
 					for (Op op : ops) op.cuts = cuts;
 					return ops;
 				}
 			}
 		}
-		return plan0(newer, older, recordRows, blocks, cuts, settings);
+		return plan0(newer, older, recordRows, blocks, cuts, settings, swapped);
 	}
 
 	/**
@@ -675,6 +689,24 @@ public class Docx4jDriver {
 					Sequence head = e.getKey(), whole = e.getValue()[0], tail = e.getValue()[1];
 					int k = (side == 0 ? olderAt : newerAt).get(head), t = (side == 0 ? olderAt : newerAt).get(tail);
 					Op op = ops.get(k), tailOp = ops.get(t);
+					if (side == 0 && swappedOf(ops) && op.step == Step.SAME && tailOp.step == Step.DELETED && t == k + 1
+							&& !reservedOf(ops).contains(tail)) {
+						// Word for Mac (CR-096 phase 7; its redline of round w18's T25_25 and T40_25).  The plan is made
+						// of the two documents the other way round (planned): this "older" paragraph is the newer
+						// document's, "N. B.", where the older document has "N." and B was the last sentence of a
+						// paragraph further up, no move.  Windows deletes N's mark and inserts B as a paragraph, which
+						// the steps below would give here too.  Mac writes the insertion first, its mark with it: the
+						// newer's paragraph whole, N kept and B inserted, its mark inserted; then the older's mark
+						// deleted, on a paragraph of nothing else.
+						Op now = new Op(Step.PARAGRAPHS, op.n, whole);
+						now.mark = MARK_DELETED;
+						now.range = op.range;
+						ops.set(k, now);
+						Op mark = new Op(Step.INSERTED, propertiesOnly(op.n), null);
+						mark.range = tailOp.range;
+						ops.set(t, mark);
+						continue;
+					}
 					if (op.step == Step.SAME || op.step == Step.PARAGRAPHS) {
 						// kept or paired: the older's head has no mark of its own (the newer's is inserted); the newer's
 						// head has none either (the older's is deleted)
@@ -704,8 +736,10 @@ public class Docx4jDriver {
 	}
 
 	private static List<Op> plan0(List<Sequence> newer, List<Sequence> older, boolean recordRows, boolean blocks, boolean cuts,
-			CompareSettings settings) {
+			CompareSettings settings, boolean swapped) {
 		Plan ops = new Plan();
+		ops.swapped = swapped;
+		ops.settings = settings;
 		if (newer.isEmpty() && older.isEmpty()) return ops;
 		if (newer.isEmpty() || older.isEmpty()) {
 			planRange(newer, older, recordRows, blocks, cuts, ops);
@@ -733,7 +767,10 @@ public class Docx4jDriver {
 		if (settings.moves && !nf.isEmpty() && !of.isEmpty()) {
 			// Moves on (CR-096 phase 6, P2): the items kept in order are those holding most text, a tie keeping the
 			// older's first; what is left over is deleted and inserted, and, a paragraph, may be a move
-			for (int[] pair : Anchors.heaviest(nf, of, blocks)) {
+			// (Word for Mac, whose plan is made the other way round, swapped: only paragraphs which are the same
+			// weigh.  An edited paragraph in a block moved doesn't keep its block in place, and is deleted and
+			// inserted whole where Windows pairs it: phase 7, section 3.18, its redline of round w15's ME.)
+			for (int[] pair : Anchors.heaviest(nf, of, blocks && !swapped)) {
 				anchors.add(blocks ? new int[] { ni.get(pair[0]), oi.get(pair[1]) } : pair);
 			}
 		} else if (!nf.isEmpty() && !of.isEmpty()) {
@@ -786,6 +823,73 @@ public class Docx4jDriver {
 		private static final long serialVersionUID = 1L;
 		/** the paragraphs kept out of pairing, each with a partner elsewhere in the container ({@link #reserve}); by identity */
 		final java.util.Set<Sequence> reserved = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Sequence, Boolean>());
+		/**
+		 * whether the plan is made of the two documents the other way round ({@link #planned}): "newer" is then the
+		 * older document wherever this plan's code says it, and "older" the newer, until the plan is mirrored
+		 */
+		boolean swapped;
+		/** the comparison's settings; null for a plan made without them */
+		CompareSettings settings;
+	}
+
+	/** Whether a plan is being made of the two documents the other way round ({@link Plan#swapped}) */
+	private static boolean swappedOf(List<Op> ops) {
+		return ops instanceof Plan && ((Plan) ops).swapped;
+	}
+
+	/**
+	 * A container's plan as it is written: the plan ({@link #plan}) and, for block-level content, its last paragraph
+	 * mark ({@link #lastMark}).
+	 * <p>
+	 * A mirrored comparison (CR-096 phase 7; {@link CompareSettings#mirrored}): the plan is made of the two lists the
+	 * other way round, the newer document's as the older's, and then mirrored: each step's two sides change places,
+	 * what was deleted is inserted and what was inserted deleted, a mark inserted is a mark deleted.  The steps keep
+	 * their order.  So every choice the plan makes is Word for Windows' choice for the pair the other way round,
+	 * which is what Word for Mac writes (sections 3.7 and 3.18, measured on the 114 probe pairs of both runs):
+	 * <ul>
+	 * <li>whole paragraphs inserted come before those deleted, where Windows deletes first;</li>
+	 * <li>a split's deleted space stands after the new mark, at the second part's start, as Windows writes a
+	 * merge's inserted space; a merge's inserted space before the deleted mark, as Windows writes a split's;</li>
+	 * <li>an empty paragraph given text keeps its mark, as on Windows a paragraph emptied does; an empty paragraph
+	 * between a paragraph and its edited version has the marks Windows gives the reverse (section 3.5);</li>
+	 * <li>where two equal paragraphs, rows or cell texts swap, the newer's first stays in place ({@link Anchors});
+	 * </li>
+	 * <li>a container's last mark: what Windows writes for the reverse, each side's part the other's.</li>
+	 * </ul>
+	 * Each step is then written with its true sides ({@link #write}): properties are the newer's and record the
+	 * older's under either target.
+	 */
+	private static List<Op> planned(List<Sequence> newer, List<Sequence> older, boolean recordRows, boolean blocks, boolean cuts,
+			CompareSettings settings) {
+		if (!settings.mirrored()) {
+			List<Op> ops = plan(newer, older, recordRows, blocks, cuts, settings, false);
+			if (blocks) lastMark(ops, settings, false);
+			return ops;
+		}
+		List<Op> ops = plan(older, newer, recordRows, blocks, cuts, settings, true);
+		if (blocks) lastMark(ops, settings, true);
+		return mirrored(ops);
+	}
+
+	/** A plan made of the two documents the other way round, as the plan of the two as they are ({@link #planned}) */
+	private static List<Op> mirrored(List<Op> ops) {
+		List<Op> out = new ArrayList<Op>(ops.size());
+		for (Op op : ops) {
+			Step step = op.step == Step.INSERTED ? Step.DELETED : op.step == Step.DELETED ? Step.INSERTED : op.step;
+			Op m = new Op(step, op.o, op.n);
+			m.ns = op.os;
+			m.os = op.ns;
+			m.whole = op.whole;
+			m.record = op.record;
+			m.mark = op.mark == MARK_INSERTED ? MARK_DELETED : op.mark == MARK_DELETED ? MARK_INSERTED : MARK_KEPT;
+			m.parts = op.parts;
+			m.range = op.range;
+			m.apart = op.apart;
+			m.cuts = op.cuts;
+			m.label = op.label;
+			out.add(m);
+		}
+		return out;
 	}
 
 	private static java.util.Set<Sequence> reservedOf(List<Op> ops) {
@@ -1200,15 +1304,16 @@ public class Docx4jDriver {
 
 	private static void planRange(List<Sequence> newer, List<Sequence> older, boolean recordRows, boolean blocks, boolean cuts, List<Op> ops) {
 		int i0 = 0, j0 = 0;
-		for (int[] pair : pairs(newer, older)) {
-			planStretch(newer.subList(i0, pair[0]), older.subList(j0, pair[1]), blocks, cuts, ops);
+		List<int[]> pairs = pairs(newer, older);
+		for (int[] pair : pairs) {
+			planStretch(newer.subList(i0, pair[0]), older.subList(j0, pair[1]), blocks, cuts, false, false, ops);
 			Op op = new Op(Step.ELEMENTS, newer.get(pair[0]), older.get(pair[1]));
 			op.record = recordRows && isW(op.n, "tr");
 			ops.add(op);
 			i0 = pair[0] + 1;
 			j0 = pair[1] + 1;
 		}
-		planStretch(newer.subList(i0, newer.size()), older.subList(j0, older.size()), blocks, cuts, ops);
+		planStretch(newer.subList(i0, newer.size()), older.subList(j0, older.size()), blocks, cuts, true, pairs.isEmpty(), ops);
 	}
 
 	/**
@@ -1300,7 +1405,8 @@ public class Docx4jDriver {
 	 * diffed as tokens with what is beside it (diffx could match its start tag with another row's and insert a cell in
 	 * it, a row wider than either document).
 	 */
-	private static void planStretch(List<Sequence> newer, List<Sequence> older, boolean blocks, boolean cuts, List<Op> ops) {
+	private static void planStretch(List<Sequence> newer, List<Sequence> older, boolean blocks, boolean cuts, boolean ends, boolean alone,
+			List<Op> ops) {
 		if (newer.isEmpty() && older.isEmpty()) return;
 		if (holdsRow(newer) || holdsRow(older)) {
 			ops.add(stretch(newer, older, "holds a row or cell"));
@@ -1345,6 +1451,10 @@ public class Docx4jDriver {
 				// further parts of it?  (A pair whose paragraph is taken as a part is removed from the list.)
 				split = division(newer, older, i0, k, paired, true, dictionary);
 				if (split == null) merge = division(older, newer, j0, k, paired, false, dictionary);
+				// (Word for Mac's split, which this plan, made the other way round, has as a merge: planned)
+				if (merge != null && swappedOf(ops) && ops instanceof Plan && ((Plan) ops).settings != null) {
+					merge.cutBeforeLastChange(((Plan) ops).settings.tiesLate);
+				}
 			}
 			if (split != null) {
 				n0 = split.first;
@@ -1353,7 +1463,7 @@ public class Docx4jDriver {
 				o0 = merge.first;
 				o1 = merge.last;
 			}
-			planGap(newer.subList(i0, n0), older.subList(j0, o0), ops);
+			planGap(newer.subList(i0, n0), older.subList(j0, o0), false, ops);
 			if (split != null) {
 				// each newer part against its slice of the older: all but the last with its mark inserted; a paragraph
 				// between two parts inserted whole
@@ -1398,14 +1508,31 @@ public class Docx4jDriver {
 			Op ended = ops.get(ops.size() - 1);
 			int nTo = k + 1 < paired.size() ? paired.get(k + 1)[0] : newer.size();
 			int oTo = k + 1 < paired.size() ? paired.get(k + 1)[1] : older.size();
-			if (ended.step == Step.PARAGRAPHS && ended.mark == MARK_KEPT && i0 < nTo && isBlank(newer.get(i0))
+			if (swappedOf(ops)) {
+				// Word for Mac (CR-096 phase 7; the plan is made of the two documents the other way round, planned, so
+				// "inserted" here is deleted there).  Measured in Mac's redline of round w7's tie7: this form only where
+				// the changed range holds nothing but the one pair and empty paragraphs (A1, A6; with a text paragraph
+				// inserted before, A7, or a second pair after, A4, Mac writes the pair's mark kept and the empty
+				// paragraph deleted, as any other); and of several empty paragraphs the last is the one keeping the mark,
+				// those before it deleted whole (A5).
+				int blanks = 0;
+				while (i0 + blanks < newer.size() && isBlank(newer.get(i0 + blanks))) blanks++;
+				if (ended.step == Step.PARAGRAPHS && ended.mark == MARK_KEPT && alone && paired.size() == 1 && blanks > 0
+						&& i0 + blanks == newer.size() && !isBlank(ended.n) && !endsSection(ended.n) && j0 == older.size()
+						&& allBlank(newer.subList(0, pair[0])) && allBlank(older.subList(0, pair[1]))) {
+					ended.mark = MARK_INSERTED;
+					for (int b = 0; b < blanks - 1; b++) ops.add(new Op(Step.INSERTED, newer.get(i0 + b), null));
+					ops.add(new Op(Step.PARAGRAPHS, newer.get(i0 + blanks - 1), propertiesOnly(ended.o)));
+					i0 += blanks;
+				}
+			} else if (ended.step == Step.PARAGRAPHS && ended.mark == MARK_KEPT && i0 < nTo && isBlank(newer.get(i0))
 					&& !isBlank(ended.n) && !endsSection(ended.n) && onlyMarkers(older.subList(j0, oTo))) {
 				ended.mark = MARK_INSERTED;
 				ops.add(new Op(Step.PARAGRAPHS, newer.get(i0), propertiesOnly(ended.o)));
 				i0++;
 			}
 		}
-		planGap(newer.subList(i0, newer.size()), older.subList(j0, older.size()), ops);
+		planGap(newer.subList(i0, newer.size()), older.subList(j0, older.size()), ends, ops);
 		if (ns != null) ops.add(new Op(Step.ALONE, ns, os));
 	}
 
@@ -1666,6 +1793,99 @@ public class Docx4jDriver {
 				x0 = x1;
 			}
 			return d;
+		}
+
+		/**
+		 * Word for Mac's split whose first part ends in a change (CR-096 phase 7; its redline of round w8's split8:
+		 * F5, X1, X2).  The plan is made of the two documents the other way round ({@link #planned}), so the split is
+		 * a merge here, the paragraph cut the older document's, and each part a paragraph of the newer.
+		 * <p>
+		 * A merge's cut is right after the last token of the paragraph cut which the part before it keeps.  Where that
+		 * part's last word is replaced ("taduni leneda. sagizu" split into "taduni gedebi." and "sagizu"), that token is
+		 * the full stop the two share, and the split was written "taduni [gedebi][leneda].", the new mark, then the
+		 * deleted space.  Mac writes what a change between two kept words always is, one insertion and one deletion,
+		 * the insertion first with the new mark in it, nothing the two share between them kept: "taduni [gedebi.]",
+		 * the new mark, "[leneda. ]sagizu".  So here the cut is moved back to where the part's last change starts:
+		 * right after the last word the part keeps, and the delimiters after that word which the two have alike.  All
+		 * that follows it in the paragraph cut is then the next slice's, deleted at the head of the second part.  Only
+		 * where a word of either follows that last kept word; else the cut stays (F3, J1 to J3, X3: nothing changes
+		 * at the first part's end but the join).
+		 * <p>
+		 * Windows' merge of the same shape (a first paragraph's last word replaced, the two then merged) is unmeasured;
+		 * {@link Division}'s own cut stands for it.
+		 */
+		void cutBeforeLastChange(boolean tiesLate) {
+			if (split) return;
+			int start = contentStart(whole), x0 = start;
+			List<Sequence> out = new ArrayList<Sequence>();
+			for (int k = 0; k < parts.size(); k++) {
+				int x1 = k < cuts.size() ? cuts.get(k) : whole.size() - 1;
+				if (k < cuts.size()) {
+					x1 = pastOwnSpace(whole, x1, side.get(at.get(k)));
+					x1 = lastChange(whole, start, x0, x1, side.get(at.get(k)), tiesLate);
+				}
+				out.add(slice(whole, start, x0, x1));
+				x0 = x1;
+			}
+			slices.clear();
+			slices.addAll(out);
+		}
+
+		/**
+		 * Where a part's last change starts in its slice of the paragraph cut (its tokens from x0 to x1), if a word
+		 * of either follows the last word the two have in common; else x1 ({@link #cutBeforeLastChange}).
+		 */
+		private static int lastChange(Sequence whole, int start, int x0, int x1, Sequence part, boolean tiesLate) {
+			List<XMLToken> tokens = whole.tokens();
+			if (x1 <= x0) return x1;
+			RunBoundaries.Aligned aligned;
+			try {
+				aligned = RunBoundaries.aligned(slice(whole, start, x0, x1), part, false, tiesLate);
+			} catch (RuntimeException e) {
+				return x1;
+			}
+			if (aligned.newerMatch == null) return x1;
+			List<XMLToken> mine = aligned.newer.tokens(), theirs = aligned.older.tokens();
+			int ordinal = -1, matched = -1, partner = -1; // the last matched word: which text token of the slice, and its token
+			boolean after = false;
+			for (int i = 0, texts = 0; i < mine.size(); i++) {
+				if (mine.get(i).getType() != XMLTokenType.TEXT) continue;
+				if (aligned.newerMatch[i] >= 0) {
+					ordinal = texts;
+					matched = i;
+					partner = aligned.newerMatch[i];
+					after = false;
+				} else if (WordTokens.isWord(mine.get(i))) {
+					after = true;
+				}
+				texts++;
+			}
+			if (matched < 0) return x1;
+			for (int j = partner + 1; j < theirs.size() && !after; j++) after = WordTokens.isWord(theirs.get(j));
+			if (!after) return x1;
+			// that word in the paragraph cut
+			int x = -1;
+			for (int i = x0, texts = 0; i < x1; i++) {
+				if (tokens.get(i).getType() != XMLTokenType.TEXT) continue;
+				if (texts++ == ordinal) {
+					x = i;
+					break;
+				}
+			}
+			if (x < 0 || !tokens.get(x).equals(mine.get(matched))) return x1;
+			x++;
+			// and the delimiters after it which the part has too
+			for (int j = partner + 1; x < x1 && j < theirs.size() && tokens.get(x).getType() == XMLTokenType.TEXT
+					&& !WordTokens.isWord(tokens.get(x)) && tokens.get(x).equals(theirs.get(j)); j++) x++;
+			if (x <= x0 || x >= x1) return x1;
+			List<Integer> open = open(tokens, start, x);
+			if (open == null) return x1;
+			// nothing of the run after the cut: cut after the run
+			while (!open.isEmpty() && x < x1 && tokens.get(x).getType() == XMLTokenType.END_ELEMENT) {
+				x++;
+				open.remove(open.size() - 1);
+			}
+			return x >= x1 ? x1 : x;
 		}
 
 		/** The slice of the paragraph cut which the paragraph at this index of the side is a part of; null if it is no part */
@@ -2039,7 +2259,7 @@ public class Docx4jDriver {
 	 * older's own are deleted (the redline drops a deleted marker).  A gap holding anything but paragraphs, tables,
 	 * controls, block-level mc:AlternateContent, a w:sectPr and markers is diffed as a stretch was before.
 	 */
-	private static void planGap(List<Sequence> newer, List<Sequence> older, List<Op> ops) {
+	private static void planGap(List<Sequence> newer, List<Sequence> older, boolean ends, List<Op> ops) {
 		if (newer.isEmpty() && older.isEmpty()) return;
 		boolean other = false, tables = true, held = false, alternate = false; // held: a table or control; alternate: a block-level mc:AlternateContent
 		for (int side = 0; side < 2; side++) {
@@ -2066,6 +2286,17 @@ public class Docx4jDriver {
 		int last = older.size() - 1, first = 0;
 		while (last >= 0 && isMarker(older.get(last))) last--;
 		while (first < newer.size() && isMarker(newer.get(first))) first++;
+		final boolean swapped = swappedOf(ops);
+		if (swapped && !ends) {
+			// Word for Mac (CR-096 phase 7; this plan is of the two documents the other way round, planned, so a
+			// paragraph emptied here is an empty paragraph given text there).  Mac keeps the empty paragraph's mark
+			// only where nothing changed follows in the range: with an edited paragraph after it, it inserts the
+			// text as a new paragraph and deletes the empty one (round w7's fill7 B2 and B4, against B1, B3 and B13;
+			// w10's c14 and c15).
+			whole(newer, older, ops);
+			return;
+		}
+		if (swapped && lastKept(newer, older, ops)) return;
 		if (last >= 0 && first < newer.size() && isW(older.get(last), "p") && isW(newer.get(first), "p")
 				&& isEmpty(newer.get(first)) && !isEmpty(older.get(last)) && !reservedOf(ops).contains(older.get(last))) {
 			whole(newer.subList(0, first), older.subList(0, last), ops);
@@ -2076,6 +2307,41 @@ public class Docx4jDriver {
 			return;
 		}
 		whole(newer, older, ops);
+	}
+
+	/**
+	 * Word for Mac's empty paragraph given text, where other paragraphs are replaced with it (CR-096 phase 7, sections
+	 * 3.7 and 3.18).  The plan is of the two documents the other way round ({@link #planned}), so here it is the
+	 * newer's stretch which ends in an empty paragraph and the older's in one with text.  In Mac's own terms: unpaired
+	 * paragraphs ending a changed range, the older's last an empty one, the newer's last with text.  Mac keeps that
+	 * empty paragraph's mark as the range's last, as both Words keep a container's ({@link #lastMark}), and writes what
+	 * is inserted before what is deleted: the newer's paragraphs up to its last inserted whole; the newer's last
+	 * content inserted at the head of the older's first paragraph, whose content and mark are deleted; the older's
+	 * others deleted whole; and the empty paragraph kept, with the newer's last's properties, recording its own.
+	 * Round w7: fill7 B8 (two empty paragraphs both given text), ext7 C7 and C8 and w9's p10 (a paragraph replaced,
+	 * then the empty one given text).  One empty paragraph against the text is {@link #planGap}'s own step (B1, B6,
+	 * B7).  Only gaps of paragraphs alone, none of them moved, no marker among them: nothing else was measured.
+	 *
+	 * @return whether the steps were added
+	 */
+	private static boolean lastKept(List<Sequence> newer, List<Sequence> older, List<Op> ops) {
+		if (newer.size() < 2 || older.isEmpty()) return false;
+		java.util.Set<Sequence> reserved = reservedOf(ops);
+		for (int side = 0; side < 2; side++) {
+			for (Sequence item : side == 0 ? newer : older) {
+				if (!isW(item, "p") || alternatives(item) || reserved.contains(item)) return false;
+			}
+		}
+		Sequence olderLast = older.get(older.size() - 1);
+		if (!isEmpty(newer.get(newer.size() - 1)) || isEmpty(olderLast)) return false;
+		for (Sequence item : older.subList(0, older.size() - 1)) ops.add(new Op(Step.DELETED, null, item));
+		Op head = new Op(Step.PARAGRAPHS, newer.get(0), olderLast);
+		head.mark = MARK_INSERTED;
+		head.parts = true;
+		ops.add(head);
+		for (Sequence item : newer.subList(1, newer.size() - 1)) ops.add(new Op(Step.INSERTED, item, null));
+		ops.add(new Op(Step.PARAGRAPHS, newer.get(newer.size() - 1), propertiesOnly(olderLast)));
+		return true;
 	}
 
 	private static Op stretch(List<Sequence> newer, List<Sequence> older, String whole) {
@@ -2143,7 +2409,7 @@ public class Docx4jDriver {
 	 * other document's container holds no paragraph there: it ends in a table, or is empty); and a container ending in
 	 * a stretch diffed as one sequence (one holding custom XML or the like).
 	 */
-	private static void lastMark(List<Op> ops) {
+	private static void lastMark(List<Op> ops, CompareSettings settings, boolean swapped) {
 		int e = ops.size() - 1;
 		while (e >= 0 && aside(ops.get(e))) e--;
 		if (e < 0) return;
@@ -2156,7 +2422,9 @@ public class Docx4jDriver {
 			Sequence seq1 = new Sequence(), seq2 = new Sequence();
 			for (Sequence item : ending.ns) seq1.addSequence(item);
 			for (Sequence item : ending.os) seq2.addSequence(item);
-			String problem = script(seq1, seq2, new ArrayList<Operator>(), new ArrayList<XMLToken>());
+			// (the script as it will be written: of the two documents as they are, whichever way round the plan is)
+			String problem = swapped ? script(seq2, seq1, new ArrayList<Operator>(), new ArrayList<XMLToken>(), settings)
+					: script(seq1, seq2, new ArrayList<Operator>(), new ArrayList<XMLToken>(), settings);
 			if (problem != null) {
 				log.warn("The difference diffx computed for the changed range ending its container (" + seq1.size() + " + "
 						+ seq2.size() + " tokens) is " + problem + "; the range is written as blocks deleted and inserted");
@@ -2181,7 +2449,8 @@ public class Docx4jDriver {
 			if (!ending.ns.isEmpty() && !ending.os.isEmpty()) {
 				logWhole(ending.whole == null, ending.whole == null ? "too large" : ending.whole, ending.ns, ending.os);
 			}
-			List<Op> whole = new ArrayList<Op>();
+			Plan whole = new Plan();
+			whole.swapped = swapped;
 			whole(ending.ns, ending.os, whole);
 			for (Op op : whole) op.range = ending.range;
 			ops.remove(e);
@@ -2370,11 +2639,19 @@ public class Docx4jDriver {
 		for (Sequence item : newer) inserts |= !isMarker(item);
 		int last = older.size(); // the older's blocks from here on are moved away, each one
 		while (inserts && last > 0 && reserved.contains(older.get(last - 1))) last--;
+		// (A plan made of the two documents the other way round: the marker written once is still the newer
+		// document's, which is this plan's older.)
+		boolean swapped = swappedOf(ops);
 		for (Sequence item : older.subList(0, last)) {
-			if (!isMarker(item) || !newer.contains(item)) ops.add(new Op(Step.DELETED, null, item));
+			if (swapped && isMarker(item)) ops.add(new Op(Step.SAME, item, item));
+			else if (!isMarker(item) || !newer.contains(item)) ops.add(new Op(Step.DELETED, null, item));
 		}
 		for (Sequence item : newer) {
-			ops.add(isMarker(item) ? new Op(Step.SAME, item, item) : new Op(Step.INSERTED, item, null));
+			if (swapped && isMarker(item)) {
+				if (!older.contains(item)) ops.add(new Op(Step.INSERTED, item, null));
+			} else {
+				ops.add(isMarker(item) ? new Op(Step.SAME, item, item) : new Op(Step.INSERTED, item, null));
+			}
 		}
 		for (Sequence item : older.subList(last, older.size())) ops.add(new Op(Step.DELETED, null, item));
 	}
@@ -2463,7 +2740,7 @@ public class Docx4jDriver {
 				for (Sequence before : blocks.subList(0, blocks.size() - 1)) inserted.addAll(before.tokens());
 				newerLast = blocks.get(blocks.size() - 1);
 			}
-			EditScript.replaced(deleted, inserted, formatter);
+			EditScript.replaced(deleted, inserted, formatter, formatter.settings.order());
 			diffParagraph(newerLast, olderLast, MARK_KEPT, true, formatter);
 			formatter.handle(Operator.MATCH, branch.getToken(branch.size() - 1));
 		}
@@ -2575,7 +2852,7 @@ public class Docx4jDriver {
 	private static boolean tryDiff(final Sequence newer, final Sequence older, LegacyDiffOutput formatter, boolean rooted, boolean label) {
 		final List<Operator> operators = new ArrayList<Operator>();
 		final List<XMLToken> tokens = new ArrayList<XMLToken>();
-		String problem = script(newer, older, operators, tokens, label);
+		String problem = script(newer, older, operators, tokens, label, formatter.settings);
 		if (problem == null && rooted && (operators.isEmpty() || operators.get(0) != Operator.MATCH
 				|| operators.get(operators.size() - 1) != Operator.MATCH)) {
 			problem = "two elements where there is one: the pair's start or end tags are not matched";
@@ -2666,7 +2943,7 @@ public class Docx4jDriver {
 		} else if (parts || nr.size() == 0 || or.size() == 0 || size(nr) + size(or) >= LARGEST_DIFFED
 				|| !tryDiff(nr, or, formatter, false, label)) {
 			// the older's content deleted, then the newer's inserted, as Word orders them
-			EditScript.replaced(or.tokens(), nr.tokens(), formatter);
+			EditScript.replaced(or.tokens(), nr.tokens(), formatter, formatter.settings.order());
 		}
 		formatter.handle(Operator.MATCH, base.getToken(base.size() - 1));
 	}
@@ -2740,7 +3017,7 @@ public class Docx4jDriver {
 		boolean small = size(newer) + size(older) < LARGEST_DIFFED;
 		if (small && tryDiff(newer, older, formatter, true)) return;
 		if (!small) logWhole(true, "too large", java.util.Collections.singletonList(newer), java.util.Collections.singletonList(older));
-		EditScript.replaced(older.tokens(), newer.tokens(), formatter);
+		EditScript.replaced(older.tokens(), newer.tokens(), formatter, formatter.settings.order());
 	}
 
 	/**
@@ -3107,9 +3384,7 @@ public class Docx4jDriver {
 	 */
 	private static void diffChildren(List<Sequence> newer, List<Sequence> older, LegacyDiffOutput formatter,
 			boolean recordRows, boolean blocks, boolean cuts) {
-		List<Op> ops = plan(newer, older, recordRows, blocks, cuts, formatter.settings);
-		if (blocks) lastMark(ops);
-		for (Op op : ops) write(op, formatter);
+		for (Op op : planned(newer, older, recordRows, blocks, cuts, formatter.settings)) write(op, formatter);
 	}
 
 	/** The index after an element's start tag and its attributes (DOMLoader gives them first, then the children) */
@@ -3976,7 +4251,10 @@ public class Docx4jDriver {
 				}
 			}
 			log.debug("top level LCS - determining top level LCS...");
-			List<Op> ops = plan(leftES, rightES, false, blocks, blocks && !"tc".equals(xml1.getLocalName()), settings);
+			// (a mirrored comparison, CR-096 phase 7: the plan made of the two the other way round, then mirrored: planned)
+			final boolean swapped = settings.mirrored();
+			final boolean cuts = blocks && !"tc".equals(xml1.getLocalName());
+			List<Op> ops = swapped ? plan(rightES, leftES, false, blocks, cuts, settings, true) : plan(leftES, rightES, false, blocks, cuts, settings, false);
 
 			LegacyDiffOutput formatter = new LegacyDiffOutput(out, false);
 			formatter.settings = settings;
@@ -4002,7 +4280,8 @@ public class Docx4jDriver {
 			}
 
 			log.debug("top level LCS done; now performing child actions ...");
-			if (blocks) lastMark(ops);
+			if (blocks) lastMark(ops, settings, swapped);
+			if (swapped) ops = mirrored(ops);
 
 			int tailFrom = 0; // the first step after the last changed range
 			for (int k = 0; k < ops.size(); k++) {

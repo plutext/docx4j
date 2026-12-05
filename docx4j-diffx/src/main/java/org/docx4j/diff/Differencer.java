@@ -117,6 +117,25 @@ public class Differencer {
 		return settings.moves;
 	}
 
+	/**
+	 * Which Word's Compare the redline is written as: Word for Windows', the default, or Word for Mac's, which
+	 * writes an insertion before the deletion it replaces and, of two equal things which swap, keeps the newer
+	 * document's first ({@link CompareTarget}).  Either redline gives the older document when its changes are
+	 * rejected and the newer when they are accepted.  The default is docx4j.properties'
+	 * {@code docx4j.diff.target} ({@code windows} or {@code mac}), Word for Windows where it is not given; null
+	 * here is Word for Windows.  (CR-096 phase 7.)
+	 *
+	 * @since 17.3.8
+	 */
+	public void setCompareTarget(CompareTarget target) {
+		this.settings = settings.withTarget(target);
+	}
+
+	/** @since 17.3.8 */
+	public CompareTarget getCompareTarget() {
+		return settings.target;
+	}
+
 
 	// For XSLT
 	public static void log(String message ) {		
@@ -1075,6 +1094,10 @@ public class Differencer {
 		transformParameters.put("docPartRelsRight", docPartRelsRight);
 		transformParameters.put("relsDiffIdentifier", relsDiffIdentifier);  
 		
+		// Word for Mac writes an equation's newer structure first (CR-096 phase 7, section 3.18).  Given always: the
+		// transformer may be one used before.
+		transformParameters.put("insertionFirst", settings.order() == EditScript.ChangeOrder.INSERTION_FIRST ? "true" : "false");
+
 		log.debug("invoking xsltDiffx2Wml");
 		if (!settings.moves || !mayHoldMoves) {
 			XmlUtils.transform(src, xsltDiffx2Wml, transformParameters, result);
@@ -1085,7 +1108,7 @@ public class Differencer {
 		javax.xml.transform.dom.DOMResult redline = new javax.xml.transform.dom.DOMResult();
 		XmlUtils.transform(src, xsltDiffx2Wml, transformParameters, redline);
 		Node node = redline.getNode();
-		if (node instanceof Document) MoveMarkup.apply((Document) node);
+		if (node instanceof Document) MoveMarkup.apply((Document) node, settings.mirrored());
 		javax.xml.transform.Transformer copy = XmlUtils.getTransformerFactory().newTransformer();
 		copy.setOutputProperties(xsltDiffx2Wml.getOutputProperties());
 		copy.transform(new javax.xml.transform.dom.DOMSource(node), result);

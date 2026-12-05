@@ -100,14 +100,6 @@ final class RunBoundaries {
 
 	private static final int TEXT = 0, TAB = 1, BREAK = 2, SOFT_HYPHEN = 3;
 
-	/**
-	 * Which of two equal words is kept where either could be: the earlier (true), so that the change goes as late as
-	 * it can.  Word's round on ties measured that in two shapes (a doubled word losing its second; the middle of
-	 * three replaced, CR-096 section 3.10).  PROVISIONAL in its generality: another shape (a list whose items end
-	 * alike) may go the other way; false keeps the later.  Not final: the one place which decides.
-	 */
-	static boolean tiesLate = true;
-
 	private static boolean isW(XMLToken token, XMLTokenType type, String local) {
 		if (token.getType() != type || !W_NS.equals(token.getNamespaceURI())) return false;
 		String name = token.getName();
@@ -248,7 +240,7 @@ final class RunBoundaries {
 	}
 
 	/** A changed stretch: each side's entries, {newer's first, after its last, older's first, after its last} */
-	private static List<int[]> align(Side a, Side b, boolean label) {
+	private static List<int[]> align(Side a, Side b, boolean label, boolean tiesLate) {
 		List<Integer> wa = new ArrayList<Integer>(), wb = new ArrayList<Integer>(); // the anchors: unit indexes
 		for (int u = 0; u < a.units.size(); u++) if (a.anchor.get(u)) wa.add(u);
 		for (int u = 0; u < b.units.size(); u++) if (b.anchor.get(u)) wb.add(u);
@@ -662,22 +654,24 @@ final class RunBoundaries {
 	 * they share, and at the ends of a changed stretch of several runs; which run is which; which word is which.
 	 */
 	static Aligned aligned(Sequence newer, Sequence older) {
-		return aligned(newer, older, false);
+		return aligned(newer, older, false, true);
 	}
 
 	/**
 	 * @param label whether the two are paragraphs paired by the typed label they start with (CR-096 5d, R20), the
 	 *        rest of the two not alike: only the label is kept, with the white space after it which the two share,
 	 *        and all the rest is one changed stretch, whatever words the two have in common there
+	 * @param tiesLate which of two equal words is kept where either could be: the earlier (true), so that the change
+	 *        goes as late as it can ({@link CompareSettings#tiesLate})
 	 */
-	static Aligned aligned(Sequence newer, Sequence older, boolean label) {
+	static Aligned aligned(Sequence newer, Sequence older, boolean label, boolean tiesLate) {
 		Aligned out = new Aligned();
 		out.label = label;
 		out.newer = newer;
 		out.older = older;
 		Side a = new Side(newer.tokens()), b = new Side(older.tokens());
 		if (a.runs.isEmpty() || b.runs.isEmpty()) return out;
-		List<int[]> stretches = align(a, b, label);
+		List<int[]> stretches = align(a, b, label, tiesLate);
 		if (stretches == null) return out;
 		Map<Integer, int[]> cutsB = cuts(a, b), cutsA = cuts(b, a);
 		for (int[] stretch : stretches) {
@@ -692,7 +686,7 @@ final class RunBoundaries {
 			if (!cutsB.isEmpty()) out.older = split(older, b, cutsB);
 			a = new Side(out.newer.tokens());
 			b = new Side(out.older.tokens());
-			stretches = align(a, b, label);
+			stretches = align(a, b, label, tiesLate);
 			if (stretches == null) return out; // (never: the text is as it was)
 		}
 		out.newerMatch = tokens(a, b);
