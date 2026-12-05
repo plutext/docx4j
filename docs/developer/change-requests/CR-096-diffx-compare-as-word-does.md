@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids (§3.5), and Windows Word on the benchmark's own dev files decides as the Mac references do (§3.9): the documents decide it, not the platform. Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Phase 7 added (D10): a Word for Mac target chosen by an option, Windows the default, after phase 5. Phase 7 started 6 December 2026 (Jason: "do phase 7"): the Mac run of the later rounds is read (§3.18), and its scope decided (D13: Mac's moves included, content controls kept). Phase 5, words marked as Word marks them (Jason: "start phase 5"; Fable built it, Opus reviewed, D5), is DONE (5 December 2026, Jason: "Mark it done (Recommended)"): phase 5, then 5b, 5c and 5d after Word's rounds w11 to w13, test 96.99 (phase 4: 94.01), its validity set and the wider 415 pairs passed; eight older defects in inserted and deleted content fixed to Word's forms (round w14; Differencer.addComposedParts). Phase 6, moves (Jason: "start phase 6"; Fable builds, Opus reviews, D11): rounds w15 to w18 are read (§3.14 to §3.16), and paragraph and sentence moves are built (5e9fc764a, with a core fix 5ffd209ff; fixed in acabd3263; the last round, round w18's rules, 233aec4f5). It is DONE (5 December 2026, Jason: "Build the clean rules, then done (Recommended)"; reopened and fixed 6 December, befa8a38b): Word's probe pairs 208 paragraphs differing to 46 of 76, accept and reject exact and in order, the validity set and 415 pairs, two Word open checks; the benchmark's test split 97.03 (5d 96.99), integrity failures 0, no pair worse; misfits named in §4 phase 6. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids (§3.5), and Windows Word on the benchmark's own dev files decides as the Mac references do (§3.9): the documents decide it, not the platform. Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Phase 7 added (D10): a Word for Mac target chosen by an option, Windows the default, after phase 5. Phase 7 started 6 December 2026 (Jason: "do phase 7"): the Mac run of the later rounds is read (§3.18), and its scope decided (D13: Mac's moves included, content controls kept). Built (e5726aecc): the Mac option, `docx4j.diff.target=mac`, scores 204 rendered lines against Mac's redlines of the 114 probe pairs (the default: 2,066), the default byte-identical; a column's cells keep docx4j's marks (D14). Its validity set, a Word open check and the benchmark against its Mac references are next. Phase 5, words marked as Word marks them (Jason: "start phase 5"; Fable built it, Opus reviewed, D5), is DONE (5 December 2026, Jason: "Mark it done (Recommended)"): phase 5, then 5b, 5c and 5d after Word's rounds w11 to w13, test 96.99 (phase 4: 94.01), its validity set and the wider 415 pairs passed; eight older defects in inserted and deleted content fixed to Word's forms (round w14; Differencer.addComposedParts). Phase 6, moves (Jason: "start phase 6"; Fable builds, Opus reviews, D11): rounds w15 to w18 are read (§3.14 to §3.16), and paragraph and sentence moves are built (5e9fc764a, with a core fix 5ffd209ff; fixed in acabd3263; the last round, round w18's rules, 233aec4f5). It is DONE (5 December 2026, Jason: "Build the clean rules, then done (Recommended)"; reopened and fixed 6 December, befa8a38b): Word's probe pairs 208 paragraphs differing to 46 of 76, accept and reject exact and in order, the validity set and 415 pairs, two Word open checks; the benchmark's test split 97.03 (5d 96.99), integrity failures 0, no pair worse; misfits named in §4 phase 6. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -1190,7 +1190,7 @@ level of marks:
   the pairing is Windows', but a split's deleted space comes after the new mark, at the second part's start
   (Windows: before it, at the first part's end), and a merge's inserted space before the deleted mark, at the first
   part's end (Windows: the second's start);
-- **a last sentence moved to the end of a paragraph further on** (w18 T40_25, T5_25, TN): the receiving paragraph's
+- **a last sentence moved to the end of a paragraph further on** (w18 T25_25, T40_25, TN): the receiving paragraph's
   text and its inserted mark come before the deleted mark, which Mac leaves on an empty paragraph after it;
 - **the paragraph before an inserted one** (w13 before): the inserted paragraph is written before the deleted ones;
 - **the paragraph after a table** (w6 t3, t4, t9): an inserted paragraph's text goes into the changed paragraph before
@@ -2971,6 +2971,49 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
      setting, held in `CompareSettings` and handed down the comparison, never static. `EditScript.order` and
      `RunBoundaries.tiesLate`, static until now, move into it.
    - **Tests:** Mac expectations beside the Windows ones where they differ, each round-tripping exactly both ways.
+   - **Built** (e5726aecc, 6 December 2026; Fable built, Opus reviewed, D11's way):
+     - **The option:** `CompareTarget` (WINDOWS, MAC), `Differencer.setCompareTarget`, `docx4j.diff.target`
+       (`windows` or `mac`, any case; an unknown value logged and taken as Windows). Held in `CompareSettings` with
+       `tiesLate`, the order derived from the target, and handed down the comparison; nothing static.
+     - **The model:** Word for Mac's redline of a pair is, mostly, Windows Word's redline of the pair the other way
+       round, read backwards. The baseline on the 114 pairs swapped and read backwards went from 2,066 rendered
+       lines differing from Mac's redlines (27 pairs exact) to 349 (82): one statement gives insertions first at
+       every level, the newer's first kept on a swap, the fill, the marks around empty paragraphs, a container's last
+       mark, and the moved-from first where a move's two sides stand side by side. So under MAC the container plan is
+       made of the two documents swapped and then mirrored (`Docx4jDriver.planned`), a paragraph's script likewise,
+       and `MoveMarkup` reads the redline backwards. Each step is still written with its true sides: properties are
+       the newer's, recording the older's.
+     - **Mac's own rules beside the mirror,** each from Mac's redlines: an empty paragraph given text keeps its mark
+       only where nothing changed follows in the range (w7 fill7 B2, B4 against B1, B3, B13; w10), and where other
+       paragraphs are replaced with it the range's last mark is kept (B8, ext7 C7, C8, w9 p10); the empty paragraph
+       beside an edited one only where the range holds nothing else (tie7 A1, A5, A6; not A4, A7); a split whose
+       first part ends in a change, the insertion with the mark, then the deletion at the second part's head (w8
+       split8 F5, X1, X2); only identical paragraphs weigh for which block stays (w15 ME); a last sentence joined to
+       a paragraph further on (w18 T25_25, T40_25); moved-from text must be a unit (w16 W3, W4), no move into an
+       inserted cell or out of a deleted one (w3 columns D5, D6), a paragraph joined to another's start moves as on
+       Windows, not mirrored (w18 pre18, w16 W9); an equation's structure replaced, the newer first (w14 math-c).
+     - **Not copied:** content controls (D13) and a column's cells (D14). Fable built Mac's cells first, a
+       `w:tcPrChange` only, which left an emptied cell after a reject (an inserted column) or an accept (a deleted
+       one) on 5 of 228 round trips; Jason chose docx4j's marks.
+     - **Results.** The default is byte-identical to 7e8526131 on 434 redlines (the 217 probe pairs of rounds w1 to
+       w18, moves on and off). Against Mac's redlines (114 pairs, rendered lines differing): the Mac option 204, 100
+       pairs exact (the default: 2,066, 27); the default against Windows' 194, 101 exact, unchanged. Accept and
+       reject exact under Mac on every pair, moves on and off, in order, and no `w:delText` outside a `w:del` (a
+       check added after Fable's tests caught a `w:moveTo` holding `w:delText`, which phase 6's accept/reject gate,
+       reading `w:t` and `w:delText` alike, couldn't see). docx4j-diffx-tests 234 run, 0 failures, 1 skipped.
+     - **Left differing under Mac** (14 pairs): w3 columns (95 lines) and tables (16) and w5 cells5 (12), D14's
+       cells and the property changes Mac records differently (no `w:trPrChange` on a row losing a cell, which docx4j
+       misses on Windows too; D5, D8, where Mac records none; D6, where Mac records the grid); w18 copies18 (36), the
+       copies docx4j misses on Windows too; w6 mid6 and t7 (12, 6), D13; w15 ME's MS case (6: Mac keeps G, T, S
+       where the heaviest chain is G, L, S; a plain greedy diff of the paragraph lists gives Mac's); w18 TN (5: Mac
+       splits and moves the sentence as a paragraph, the deleted space at its head); and six pairs of 2 to 4 lines,
+       the misfits docx4j has against Windows too (w1 structure, w12 han12 and thai12, w5 measure5, w16 order16, w16b
+       ends16).
+     - **Rounds that would settle the rest,** none run: on Mac, MS (unequal weights, ties of three chains), TN at 10,
+       25 and 40 words and a first sentence to a new paragraph, a whole paragraph moved into a sentence, merges with
+       the join changed, a fill beside a table or control; on Windows, the reverses the mirror predicts but nobody
+       has measured (a merge whose first paragraph's last word is replaced, a paragraph emptied before an edited one,
+       two emptied, tie7 A4 and A7 the other way round).
    - **Gates:** the default unchanged (the validity set, the benchmark under Windows rules); the Mac option scored by
      the benchmark, whose references are Word for Mac's. The gain there may be modest: its score counts words, not
      where marks land or the order of an insertion and a deletion.
@@ -3031,6 +3074,10 @@ Decided by Jason, 2026-12-03 (his decision note, CR-096-decision.docx):
   builds Mac's move rules (phase 7 was sized before phase 6), Jason chose "Include moves (Recommended)". Asked what
   the Mac option does with content controls, where each Word loses a control on one side, he chose "Keep docx4j's
   form (Recommended)": the control kept on both sides, Mac's form named, not copied.
+- **D14. A column's cells under the Mac option** (2026-12-06, at review). Word for Mac marks the cells of a column
+  inserted or deleted with no `w:cellIns` or `w:cellDel`, so its redline, rejected or accepted, keeps them emptied.
+  Asked which form the Mac option writes, Jason chose "Keep docx4j's marks (Recommended)": D13's rule, a Word's loss
+  not copied; every redline round-trips exactly.
 
 ## 6. Risks
 
