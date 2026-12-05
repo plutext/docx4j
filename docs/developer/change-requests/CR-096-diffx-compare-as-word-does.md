@@ -2153,7 +2153,14 @@ docx4j (5c) pairs every first-sentence and extension case, and writes every labe
          - First, a Word round (w14) of their reproductions, so that each is written as Word writes it. An inserted
            simple field, for instance, may not stand inside `w:ins`.
          - Then Fable fixes all nine as a CR-096 follow-up, through the usual gates plus the wider 415 pairs.
-       - **Still to run:** the benchmark (dev, then test); round w14; the nine fixes.
+         - **The `w:pgMar` finding is withdrawn.** In both pairs the newer input's own final `w:sectPr` already lacks
+           those attributes, and docx4j carries it over as it is: not docx4j's. That leaves eight defects.
+         - **A deleted chart or diagram loses more than its attributes:** the redline package has none of its parts.
+           Rejecting can't restore it.
+         - Round w14 is staged with 16 pairs: the math paragraph, the note references, the object, the VML text
+           boxes, the simple fields, and a chart and a diagram deleted (Transitional and Strict). All have invented
+           text.
+       - **Still to run:** the benchmark (dev, then test); round w14; the fixes.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
