@@ -2148,8 +2148,12 @@ docx4j (5c) pairs every first-sentence and extension case, and writes every labe
              - a VML text box paragraph deleted, or replaced;
              - the same, inserted;
              - a simple field deleted, and inserted.
-       - **Still to run:** the benchmark (dev, then test); then the nine older defects (three schema, six content) to
-         Jason.
+       - **The nine older defects** (Jason, 5 December 2026, asked how to handle them: "Word round, then fix
+         (Recommended)"):
+         - First, a Word round (w14) of their reproductions, so that each is written as Word writes it. An inserted
+           simple field, for instance, may not stand inside `w:ins`.
+         - Then Fable fixes all nine as a CR-096 follow-up, through the usual gates plus the wider 415 pairs.
+       - **Still to run:** the benchmark (dev, then test); round w14; the nine fixes.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
