@@ -2219,7 +2219,21 @@ Word's own form. The math defect is only the structures' `m:ctrlPr`, which leave
            - **Sub-parts:** "Add the helper (Recommended)". A public `Differencer` method adds every composed part to
              the redline package, with its sub-parts (renamed on collision, content types registered), and the
              recorded notes. The sample uses it in place of its own code.
-       - **Still to run:** the seven fixes with the helper; then the validity set and the 415 pairs.
+       - **Built (962063c43),** by Fable, with both decisions; Opus reviewed it.
+         - `Differencer.addComposedParts(WordprocessingMLPackage)` is public, `@since 17.3.8`. `diff` writes neither
+           document; `composeNote` records on the comparison's own `Differencer`.
+         - **Gates:** docx4j-diffx-tests gives 181 pass and 1 skipped (`InsertedAndDeletedContentTest`, 13), and the
+           sample compiles. Word's 57 probe pairs are unchanged. Round w14's 16 pairs, through the helper, have accept
+           and reject exact by paragraph, no schema error but Word's own math run form, and no dangling
+           relationship.
+         - **Gaps, named in the javadoc:**
+           - a composed note's own relationships (a picture in the note) aren't carried;
+           - a new notes part isn't named in the settings, which Word adds on save;
+           - a composed part is moved from the compared document's package, not copied, as `handleRels` did.
+         - The benchmark holds none of these elements (no notes, objects, VML, simple fields, charts, diagrams or
+           math), so it can't move. The gate is the validity set and its 415 pairs, with the wrappers calling the
+           helper.
+       - **Still to run:** the validity set and the 415 pairs on 962063c43, the wrappers calling the helper.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
