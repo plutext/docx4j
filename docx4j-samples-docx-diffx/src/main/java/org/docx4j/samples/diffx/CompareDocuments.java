@@ -23,10 +23,7 @@ package org.docx4j.samples.diffx;
 
 import java.io.File;
 import java.io.OutputStream;
-import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.List;
-import java.util.Map;
 
 import jakarta.xml.bind.JAXBContext;
 
@@ -35,15 +32,8 @@ import org.docx4j.XmlUtils;
 import org.docx4j.convert.out.FOSettings;
 import org.docx4j.diff.Differencer;
 import org.docx4j.fonts.IdentityPlusMapper;
-import org.docx4j.openpackaging.exceptions.InvalidFormatException;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
-import org.docx4j.openpackaging.parts.Part;
-import org.docx4j.openpackaging.parts.WordprocessingML.BinaryPart;
-import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
-import org.docx4j.openpackaging.parts.relationships.Namespaces;
 import org.docx4j.openpackaging.parts.relationships.RelationshipsPart;
-import org.docx4j.openpackaging.parts.relationships.RelationshipsPart.AddPartBehaviour;
-import org.docx4j.relationships.Relationship;
 import org.docx4j.diff.Docx4jDriver;
 import org.docx4j.wml.Body;
 import org.docx4j.wml.Document;
@@ -137,7 +127,10 @@ public class CompareDocuments {
 		if (DIVIDE_AND_CONQUER) {
 			// No image support at present
 		} else {
-			handleRels(pd, newerPackage.getMainDocumentPart()); // TODO: that needs work, for more complex input
+			// The redline names pictures, objects, charts and notes of both documents: what the comparison
+			// composed for it goes into the redline's package (each part with the parts it names in turn, and
+			// the notes of deleted references).  Until 17.3.8 this sample did so by hand, for pictures alone.
+			pd.addComposedParts(newerPackage);
 		}
 		
 		
@@ -178,66 +171,5 @@ public class CompareDocuments {
 		}
 				
 	}
-
-	/**
-		 In the general case, you need to handle relationships.
-		 Although not necessary in this simple example, 
-		 we do it anyway for the purposes of illustration.
-	 * @throws InvalidFormatException 
-		 
-	 */
-	private static void handleRels(Differencer pd, MainDocumentPart newMDP) throws InvalidFormatException {
-		
-		RelationshipsPart rp = newMDP.getRelationshipsPart(); 
-		System.out.println("before: \n" + rp.getXML());		
-		
-		// Since we are going to add rels appropriate to the docs being 
-		// compared, for neatness and to avoid duplication
-		// (duplication of internal part names is fatal in Word,
-		//  and export xslt makes images internal, though it does avoid duplicating
-		//  a part ), 
-		// remove any existing rels which point to images
-		List<Relationship> relsToRemove = new ArrayList<Relationship>();
-		for (Relationship r : rp.getRelationships().getRelationship() ) {
-			//  Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"
-			if (r.getType().equals(Namespaces.IMAGE)) {
-				relsToRemove.add(r);
-			}
-		}						
-		for (Relationship r : relsToRemove) {				
-			rp.removeRelationship(r);
-		}
-		
-		// Now add the rels we composed
-		Map<Relationship, Part> newRels = pd.getComposedRels();
-		for (Relationship nr : newRels.keySet()) {	
-			
-			if (nr.getTargetMode()!=null 
-					&& nr.getTargetMode().equals("External")) {
-				
-				newMDP.getRelationshipsPart().getRelationships().getRelationship().add(nr);
-				
-			} else {
-				
-				Part part = newRels.get(nr);
-				if (part==null) {
-					System.out.println("ERROR! Couldn't find part for rel " + nr.getId() + "  " + nr.getTargetMode() );
-				} else {
-					
-					if (part instanceof BinaryPart) { // ensure contents are loaded, before moving to new pkg
-						((BinaryPart)part).getBuffer();
-					}
-					
-					newMDP.addTargetPart(part, AddPartBehaviour.RENAME_IF_NAME_EXISTS, nr.getId());
-				}
-			}
-		}
-		
-		System.out.println("after: \n" + rp.getXML());
-		
-	}
-	
-	
-		
 
 }

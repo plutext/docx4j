@@ -96,6 +96,18 @@ public class LegacyDiffOutput implements XMLDiffOutput {
 	 */
 	private String run = null;
 
+	/**
+	 * A deleted element's start tag is open, its attributes being written: its namespace; else null.  Each of its
+	 * attributes is written del:name, its local name only, which says nothing of its namespace (the stylesheet took
+	 * the element's own, right for w:val on a w: element and wrong for a v:shape's style or a c:chart's r:id).  So
+	 * the attributes which are not in their element's namespace are listed in one more attribute, dfx:ns, each
+	 * "name=its namespace" ("style=" for one with none), separated by spaces; and a second attribute of one local
+	 * name (id and r:id) is written del:name__2.  diffx2wml's deleted-attribute template reads the list.
+	 */
+	private String deletedElement = null;
+	private final StringBuilder foreign = new StringBuilder();
+	private final java.util.Set<String> deletedNames = new java.util.HashSet<String>();
+
 	public LegacyDiffOutput(Writer w, boolean prefixInsDelElements) throws IOException {
 		this.xml = new XMLWriterNSImpl(w, false);
 		this.prefixInsDelElements = prefixInsDelElements;
@@ -132,6 +144,7 @@ public class LegacyDiffOutput implements XMLDiffOutput {
 
 	@Override
 	public void handle(Operator operator, XMLToken token) throws UncheckedIOException {
+		if (token.getType() != XMLTokenType.ATTRIBUTE) attributesEnd();
 		if (this.level == 0) {
 			// starting a new top-level fragment: the writer has forgotten
 			// namespaces declared on earlier fragments
@@ -192,6 +205,7 @@ public class LegacyDiffOutput implements XMLDiffOutput {
 				if (token.getType() == XMLTokenType.START_ELEMENT) {
 					token.toXML(this.xml);
 					this.xml.attribute("dfx:delete", "true");
+					this.deletedElement = token.getNamespaceURI() == null ? "" : token.getNamespaceURI();
 				} else if (token == SpaceToken.NEW_LINE) {
 					token.toXML(this.xml);
 				} else if (token.getType() == XMLTokenType.TEXT) {
@@ -200,7 +214,13 @@ public class LegacyDiffOutput implements XMLDiffOutput {
 					this.xml.closeElement();
 				} else if (token.getType() == XMLTokenType.ATTRIBUTE) {
 					AttributeToken attribute = (AttributeToken) token;
-					this.xml.attribute("del:" + attribute.getName(), attribute.getValue());
+					String name = attribute.getName();
+					if (this.deletedElement != null) {
+						for (int n = 2; !this.deletedNames.add(name); n++) name = attribute.getName() + "__" + n;
+						String ns = attribute.getNamespaceURI() == null ? "" : attribute.getNamespaceURI();
+						if (!ns.equals(this.deletedElement)) this.foreign.append(name).append('=').append(ns).append(' ');
+					}
+					this.xml.attribute("del:" + name, attribute.getValue());
 				} else {
 					token.toXML(this.xml);
 				}
@@ -218,6 +238,7 @@ public class LegacyDiffOutput implements XMLDiffOutput {
 	 * (CR-096 phase 4).  To be called after the element's start tag and attributes, before any child.
 	 */
 	void mark(String revision) throws UncheckedIOException {
+		attributesEnd();
 		try {
 			if (this.run != null) { // (never so: a mark follows a start tag)
 				this.xml.closeElement();
@@ -227,6 +248,19 @@ public class LegacyDiffOutput implements XMLDiffOutput {
 		} catch (IOException ex) {
 			throw new UncheckedIOException(ex);
 		}
+	}
+
+	/** A deleted element's attributes are all written: the list of those not in its namespace, if any */
+	private void attributesEnd() throws UncheckedIOException {
+		if (this.deletedElement == null) return;
+		try {
+			if (this.foreign.length() > 0) this.xml.attribute("dfx:ns", this.foreign.toString().trim());
+		} catch (IOException ex) {
+			throw new UncheckedIOException(ex);
+		}
+		this.deletedElement = null;
+		this.foreign.setLength(0);
+		this.deletedNames.clear();
 	}
 
 	private void openInsDel(String name) throws IOException {

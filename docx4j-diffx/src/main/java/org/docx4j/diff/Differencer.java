@@ -289,10 +289,324 @@ public class Differencer {
 		
 		
 		pd.composedRels.put(r2, p);
+
+		if (p instanceof org.docx4j.openpackaging.parts.DrawingML.DiagramDataPart && newRelId.startsWith(relId)) {
+			composeDiagramDrawing(pd, docPartRels, (org.docx4j.openpackaging.parts.DrawingML.DiagramDataPart) p, newRelId.substring(relId.length()));
+		}
+	}
+
+	/**
+	 * A diagram's drawing part (its cached shapes) goes with its data part.  The drawing is a relationship of the
+	 * document part, as the diagram's other four parts are, but no attribute of dgm:relIds names it: the data part
+	 * does, in its dsp:dataModelExt relId.  So that relationship is composed with the data part's, under a new id
+	 * (the old one and the same suffix), and the data part's relId is set to it.  The data part is the compared
+	 * document's own object, which the caller moves into the redline's package: its relId is changed in place.
+	 */
+	private static void composeDiagramDrawing(Differencer pd, RelationshipsPart docPartRels,
+			org.docx4j.openpackaging.parts.DrawingML.DiagramDataPart data, String suffix) {
+		try {
+			org.docx4j.dml.diagram.CTDataModel model = data.getContents();
+			if (model == null || model.getExtLst() == null) return;
+			for (org.docx4j.dml.CTOfficeArtExtension e : model.getExtLst().getExt()) {
+				Object v = XmlUtils.unwrap(e.getAny());
+				String id = null;
+				if (v instanceof org.docx4j.dml.diagram2008.CTDataModelExtBlock) {
+					id = ((org.docx4j.dml.diagram2008.CTDataModelExtBlock) v).getRelId();
+				} else if (v instanceof org.w3c.dom.Element && "dataModelExt".equals(((org.w3c.dom.Element) v).getLocalName())) {
+					id = ((org.w3c.dom.Element) v).getAttribute("relId");
+				}
+				if (id == null || id.isEmpty() || docPartRels.getRelationshipByID(id) == null) continue;
+				String newId = id + suffix;
+				registerRelationship(pd, docPartRels, id, newId);
+				if (v instanceof org.docx4j.dml.diagram2008.CTDataModelExtBlock) {
+					((org.docx4j.dml.diagram2008.CTDataModelExtBlock) v).setRelId(newId);
+				} else {
+					((org.w3c.dom.Element) v).setAttribute("relId", newId);
+				}
+				return;
+			}
+		} catch (Exception e) {
+			log.warn("Couldn't compose the drawing of diagram " + data.getPartName() + ": " + e.getMessage());
+		}
+	}
+
+	/** A note composed for the redline: one of the older document's, under the id its deleted reference was given */
+	private static final class ComposedNote {
+		final boolean footnote;
+		final org.docx4j.wml.CTFtnEdn note;
+
+		ComposedNote(boolean footnote, org.docx4j.wml.CTFtnEdn note) {
+			this.footnote = footnote;
+			this.note = note;
+		}
+	}
+
+	/** The notes composed so far, and each one's id by its reference in the older document ("footnoteReference:3") */
+	private final List<ComposedNote> composedNotes = new ArrayList<ComposedNote>();
+	private final Map<String, String> composedNoteIds = new java.util.HashMap<String, String>();
+	/** The next id a composed note takes, by kind: above every id of the newer document's notes of that kind */
+	private final Map<String, java.math.BigInteger> nextNoteId = new java.util.HashMap<String, java.math.BigInteger>();
+	/** The newer document's notes whose reference is inserted: {whether a footnote, its id, the author, the date} */
+	private final List<Object[]> insertedNotes = new ArrayList<Object[]>();
+
+	/**
+	 * A Xalan extension function, invoked from diffx2wml.xslt for a deleted note reference (CR-096 section 3.13).
+	 * <p>
+	 * A deleted w:footnoteReference or w:endnoteReference names a note of the older document.  The redline goes
+	 * into the newer document's package, whose notes part doesn't hold that note (or holds another under that id),
+	 * and a reference to a note which isn't there is an error to Word.  So the older's note is copied, its content
+	 * marked deleted as Word marks it, and given an id no note of the newer document has; the reference is given
+	 * that id.  The copy is recorded here, as a composed relationship is, and {@link #addComposedParts} puts it
+	 * into the redline's notes part.  Nothing is written to either document.
+	 * <p>
+	 * Relationships of the note's own (a hyperlink or a picture in it) are not carried.  Where the older
+	 * document's relationships weren't given, nothing is composed and the reference is left out of the redline, as
+	 * every note reference was until 17.3.8.
+	 *
+	 * @param relsOlder the older document part's relationships (a RelationshipsPart; anything else: none given)
+	 * @param relsNewer the newer document part's relationships, whose notes the new id must not clash with
+	 * @param kind footnoteReference or endnoteReference
+	 * @param id the note's id in the older document
+	 * @param author the revision's author, and its date (as the redline's other revisions have them)
+	 * @return the note's id in the redline, or "" where it could not be composed
+	 * @since 17.3.8
+	 */
+	public static String composeNote(Differencer pd, Object relsOlder, Object relsNewer, String kind, String id, String author, String date) {
+		if (pd == null || !(relsOlder instanceof RelationshipsPart) || id == null || id.isEmpty()) return "";
+		String key = kind + ":" + id;
+		String done = pd.composedNoteIds.get(key);
+		if (done != null) return done;
+		boolean footnote = "footnoteReference".equals(kind);
+		try {
+			List<org.docx4j.wml.CTFtnEdn> from = notes(((RelationshipsPart) relsOlder).getSourceP(), footnote);
+			if (from == null) return "";
+			java.math.BigInteger wanted = new java.math.BigInteger(id.trim());
+			org.docx4j.wml.CTFtnEdn note = null;
+			for (org.docx4j.wml.CTFtnEdn n : from) {
+				if (wanted.equals(n.getId())) note = n;
+			}
+			if (note == null) return "";
+			java.math.BigInteger next = pd.nextNoteId.get(kind);
+			if (next == null) {
+				next = java.math.BigInteger.ONE;
+				List<org.docx4j.wml.CTFtnEdn> taken = relsNewer instanceof RelationshipsPart ? notes(((RelationshipsPart) relsNewer).getSourceP(), footnote) : null;
+				if (taken != null) {
+					for (org.docx4j.wml.CTFtnEdn n : taken) {
+						if (n.getId() != null && n.getId().compareTo(next) >= 0) next = n.getId().add(java.math.BigInteger.ONE);
+					}
+				}
+			}
+			pd.nextNoteId.put(kind, next.add(java.math.BigInteger.ONE));
+			org.docx4j.wml.CTFtnEdn copy = XmlUtils.deepCopy(note);
+			copy.setId(next);
+			markRuns(copy.getContent(), true, author, date);
+			pd.composedNotes.add(new ComposedNote(footnote, copy));
+			pd.composedNoteIds.put(key, next.toString());
+			log.info("Composed the older document's " + kind + " " + id + " as note " + next);
+			return next.toString();
+		} catch (Exception e) {
+			log.warn("Couldn't compose the older document's " + kind + " " + id + ": " + e.getMessage());
+			return "";
+		}
+	}
+
+	/**
+	 * A Xalan extension function, invoked from diffx2wml.xslt for an inserted note reference: the note is the newer
+	 * document's, and its content is to be marked inserted, as Word marks it.  It is recorded here, and
+	 * {@link #addComposedParts} marks it in the redline's notes part.
+	 *
+	 * @return ""
+	 * @since 17.3.8
+	 */
+	public static String insertedNote(Differencer pd, String kind, String id, String author, String date) {
+		try {
+			if (pd != null && id != null && !id.isEmpty()) {
+				pd.insertedNotes.add(new Object[] { "footnoteReference".equals(kind), new java.math.BigInteger(id.trim()), author, date });
+			}
+		} catch (NumberFormatException e) {
+			log.warn("An inserted " + kind + " with the id " + id);
+		}
+		return "";
+	}
+
+	/** A document part's footnotes, or endnotes; null where it has no such part (or is no document part) */
+	private static List<org.docx4j.wml.CTFtnEdn> notes(Object documentPart, boolean footnote) throws org.docx4j.openpackaging.exceptions.Docx4JException {
+		if (!(documentPart instanceof org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart)) return null;
+		org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart mdp = (org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart) documentPart;
+		if (footnote) return mdp.getFootnotesPart() == null ? null : mdp.getFootnotesPart().getContents().getFootnote();
+		return mdp.getEndNotesPart() == null ? null : mdp.getEndNotesPart().getContents().getEndnote();
+	}
+
+	/**
+	 * Every run of this content, in its paragraphs (and their hyperlinks and the like, and in tables), put in a
+	 * w:del or a w:ins of its own; a deleted run's text becomes w:delText.  A run already in a revision is left.
+	 */
+	private static void markRuns(List<Object> content, boolean deleted, String author, String date) {
+		for (int i = 0; i < content.size(); i++) {
+			Object o = XmlUtils.unwrap(content.get(i));
+			if (o instanceof org.docx4j.wml.R) {
+				org.docx4j.wml.R run = (org.docx4j.wml.R) o;
+				org.docx4j.wml.CTTrackChange revision;
+				if (deleted) {
+					List<Object> runContent = run.getContent();
+					for (int k = 0; k < runContent.size(); k++) {
+						Object c = runContent.get(k);
+						if (c instanceof jakarta.xml.bind.JAXBElement && ((jakarta.xml.bind.JAXBElement<?>) c).getValue() instanceof org.docx4j.wml.Text
+								&& "t".equals(((jakarta.xml.bind.JAXBElement<?>) c).getName().getLocalPart())) {
+							org.docx4j.wml.Text text = (org.docx4j.wml.Text) ((jakarta.xml.bind.JAXBElement<?>) c).getValue();
+							org.docx4j.wml.DelText delText = new org.docx4j.wml.DelText();
+							delText.setValue(text.getValue());
+							delText.setSpace(text.getSpace());
+							runContent.set(k, delText);
+						}
+					}
+					org.docx4j.wml.RunDel del = new org.docx4j.wml.RunDel();
+					del.getCustomXmlOrSmartTagOrSdt().add(run);
+					revision = del;
+				} else {
+					org.docx4j.wml.RunIns ins = new org.docx4j.wml.RunIns();
+					ins.getCustomXmlOrSmartTagOrSdt().add(run);
+					revision = ins;
+				}
+				revision.setId(java.math.BigInteger.valueOf(getId()));
+				revision.setAuthor(author == null ? "" : author);
+				if (date != null && !date.isEmpty()) {
+					try {
+						revision.setDate(javax.xml.datatype.DatatypeFactory.newInstance().newXMLGregorianCalendar(date));
+					} catch (Exception e) {
+						// (no date, then: it is optional)
+					}
+				}
+				content.set(i, revision);
+			} else if (o instanceof org.docx4j.wml.ContentAccessor && !(o instanceof org.docx4j.wml.RunDel) && !(o instanceof org.docx4j.wml.RunIns)) {
+				markRuns(((org.docx4j.wml.ContentAccessor) o).getContent(), deleted, author, date);
+			}
+		}
+	}
+
+	/**
+	 * Adds everything this comparison composed to the package the redline goes into: call it once, after the diff,
+	 * with the redline's package (the newer document's, its body replaced by the redline).
+	 * <ul>
+	 * <li>The document part's image relationships are replaced by those composed: the redline names every picture,
+	 * the newer document's too, by a composed id.</li>
+	 * <li>Each composed relationship ({@link #getComposedRels()}) is added to the document part under its id: an
+	 * external one as it is; a part (a picture, an embedded object, a chart, a diagram's parts, of either document)
+	 * with the parts it names in turn, and theirs (a chart's workbook, its style and colours).  A part whose name
+	 * the package already has is renamed, and its content type is registered.</li>
+	 * <li>Each note composed for a deleted reference ({@link #composeNote}) is added to the document's footnotes or
+	 * endnotes part, which is created, with the two separator notes Word writes, where the package has none.</li>
+	 * <li>Each note whose reference is inserted has its content marked inserted.</li>
+	 * </ul>
+	 * Until 17.3.8 a caller did the first two itself (the CompareDocuments sample's handleRels), for the composed
+	 * part alone: a chart came without its workbook.
+	 * <p>
+	 * A composed part is the compared document's own object: it is moved into the redline's package, not copied.
+	 * A new footnotes or endnotes part is not named in the document's settings (w:footnotePr), which Word adds
+	 * when it saves.
+	 *
+	 * @param redline the package the redline's body has been, or will be, put into
+	 * @since 17.3.8
+	 */
+	public void addComposedParts(org.docx4j.openpackaging.packages.WordprocessingMLPackage redline) throws org.docx4j.openpackaging.exceptions.Docx4JException {
+		org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart mdp = redline.getMainDocumentPart();
+		RelationshipsPart rp = mdp.getRelationshipsPart();
+		List<Relationship> images = new ArrayList<Relationship>();
+		for (Relationship r : rp.getRelationships().getRelationship()) {
+			if (org.docx4j.openpackaging.parts.relationships.Namespaces.IMAGE.equals(r.getType())) images.add(r);
+		}
+		for (Relationship r : images) rp.removeRelationship(r);
+		for (Map.Entry<Relationship, Part> composed : composedRels.entrySet()) {
+			Relationship r = composed.getKey();
+			Part part = composed.getValue();
+			if ("External".equals(r.getTargetMode())) {
+				rp.getRelationships().getRelationship().add(r);
+			} else if (part == null) {
+				log.warn("No part for the composed relationship " + r.getId() + ": not added");
+			} else {
+				adopt(mdp, part, r.getId(), java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Part, Boolean>()));
+			}
+		}
+		for (ComposedNote composed : composedNotes) {
+			notesOf(mdp, composed.footnote).add(composed.note);
+		}
+		for (Object[] inserted : insertedNotes) {
+			List<org.docx4j.wml.CTFtnEdn> notes = notes(mdp, (Boolean) inserted[0]);
+			if (notes == null) continue;
+			for (org.docx4j.wml.CTFtnEdn note : notes) {
+				if (inserted[1].equals(note.getId())) markRuns(note.getContent(), false, (String) inserted[2], (String) inserted[3]);
+			}
+		}
+		insertedNotes.clear(); // (marked once, should this be called again)
+		composedNotes.clear();
+	}
+
+	/**
+	 * A part moved into the package of the part which is to name it, under this relationship id, and the parts it
+	 * names with it: each is read from its own package first, added (renamed where the name is taken, its content
+	 * type registered), and its own relationships then made again the same way.
+	 */
+	private static void adopt(org.docx4j.openpackaging.Base source, Part part, String relId, java.util.Set<Part> seen) throws org.docx4j.openpackaging.exceptions.Docx4JException {
+		loadContent(part);
+		// the parts it names, found while its own package can still find them
+		List<Object[]> children = new ArrayList<Object[]>();
+		RelationshipsPart own = part.getRelationshipsPart(false);
+		if (own != null && own.getRelationships() != null && seen.add(part)) {
+			for (Relationship r : new ArrayList<Relationship>(own.getRelationships().getRelationship())) {
+				if ("External".equals(r.getTargetMode())) continue;
+				Part child = own.getPart(r);
+				if (child == null || child == part) continue;
+				children.add(new Object[] { r, child });
+			}
+		}
+		try {
+			source.addTargetPart(part, org.docx4j.openpackaging.parts.relationships.RelationshipsPart.AddPartBehaviour.RENAME_IF_NAME_EXISTS, relId);
+		} catch (org.docx4j.openpackaging.exceptions.InvalidFormatException e) {
+			throw new org.docx4j.openpackaging.exceptions.Docx4JException("Couldn't add the composed part " + part.getPartName() + " to the redline's package", e);
+		}
+		org.docx4j.openpackaging.packages.OpcPackage into = source instanceof Part ? ((Part) source).getPackage() : source instanceof org.docx4j.openpackaging.packages.OpcPackage ? (org.docx4j.openpackaging.packages.OpcPackage) source : null;
+		if (into != null && part.getPackage() != into) part.setPackage(into);
+		for (Object[] child : children) {
+			Relationship r = (Relationship) child[0];
+			own.getRelationships().getRelationship().remove(r);
+			adopt(part, (Part) child[1], r.getId(), seen);
+		}
+	}
+
+	/** The redline document's footnotes, or endnotes: its part's, or a new part's, holding the two separator notes */
+	private static List<org.docx4j.wml.CTFtnEdn> notesOf(org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart mdp, boolean footnote) throws org.docx4j.openpackaging.exceptions.Docx4JException {
+		List<org.docx4j.wml.CTFtnEdn> notes = notes(mdp, footnote);
+		if (notes != null) return notes;
+		String name = footnote ? "footnote" : "endnote";
+		String xml = "<w:" + name + "s xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">";
+		String[][] separators = { { "separator", "-1" }, { "continuationSeparator", "0" } };
+		for (String[] separator : separators) {
+			xml += "<w:" + name + " w:type=\"" + separator[0] + "\" w:id=\"" + separator[1] + "\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr>"
+					+ "<w:r><w:" + separator[0] + "/></w:r></w:p></w:" + name + ">";
+		}
+		xml += "</w:" + name + "s>";
+		try {
+			if (footnote) {
+				org.docx4j.openpackaging.parts.WordprocessingML.FootnotesPart part = new org.docx4j.openpackaging.parts.WordprocessingML.FootnotesPart();
+				part.setJaxbElement((org.docx4j.wml.CTFootnotes) XmlUtils.unwrap(XmlUtils.unmarshalString(xml)));
+				mdp.addTargetPart(part);
+			} else {
+				org.docx4j.openpackaging.parts.WordprocessingML.EndnotesPart part = new org.docx4j.openpackaging.parts.WordprocessingML.EndnotesPart();
+				part.setJaxbElement((org.docx4j.wml.CTEndnotes) XmlUtils.unwrap(XmlUtils.unmarshalString(xml)));
+				mdp.addTargetPart(part);
+			}
+		} catch (Exception e) {
+			throw new org.docx4j.openpackaging.exceptions.Docx4JException("Couldn't make the redline's " + name + "s part", e);
+		}
+		return notes(mdp, footnote);
 	}
 
 	/** A part's content read from its own package's source, where it is loaded lazily (null: an external target). */
 	private static void loadContent(Part p) {
+		loadContent(p, java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Part, Boolean>()));
+	}
+
+	private static void loadContent(Part p, java.util.Set<Part> loaded) {
 		try {
 			if (p instanceof org.docx4j.openpackaging.parts.JaxbXmlPart) {
 				((org.docx4j.openpackaging.parts.JaxbXmlPart<?>) p).getContents();
@@ -303,6 +617,14 @@ public class Differencer {
 			}
 		} catch (Exception e) {
 			log.warn("Couldn't read " + p.getPartName() + " before composing it: " + e.getMessage());
+		}
+		// ... and the parts it names in turn (a chart's workbook, its style and colours), which go with it
+		RelationshipsPart own = p == null ? null : p.getRelationshipsPart(false);
+		if (own == null || own.getRelationships() == null) return;
+		for (Relationship r : own.getRelationships().getRelationship()) {
+			if ("External".equals(r.getTargetMode())) continue;
+			Part child = own.getPart(r);
+			if (child != null && child != p && loaded.add(child)) loadContent(child, loaded);
 		}
 	}
 

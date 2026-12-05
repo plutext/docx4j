@@ -594,7 +594,10 @@ java.lang.IllegalArgumentException:
        17.3.8 a deleted one was dropped (rejecting the changes ran a deleted paragraph's lines together, and left a
        deleted field without its characters) and an inserted one was written unmarked, so that rejecting kept it; a
        tab or a symbol was unmarked either way. -->
-  <xsl:template match="w:r/w:br | w:r/w:cr | w:r/w:tab | w:r/w:sym | w:r/w:fldChar | w:r/w:noBreakHyphen | w:r/w:softHyphen | w:r/w:ptab" priority="4">
+  <!-- A note's reference too (CR-096 section 3.13): Word keeps the reference run inside the w:ins or w:del.  Until
+       17.3.8 every w:footnoteReference and w:endnoteReference of a changed range was dropped. -->
+  <xsl:template match="w:r/w:br | w:r/w:cr | w:r/w:tab | w:r/w:sym | w:r/w:fldChar | w:r/w:noBreakHyphen | w:r/w:softHyphen | w:r/w:ptab
+                     | w:r/w:footnoteReference | w:r/w:endnoteReference" priority="4">
     <xsl:choose>
       <xsl:when test="@dfx:delete or parent::w:r[@dfx:delete]">
         <w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
@@ -619,6 +622,137 @@ java.lang.IllegalArgumentException:
         </w:r>
       </xsl:otherwise>
     </xsl:choose>
+  </xsl:template>
+
+  <!-- A simple field inserted or deleted whole is written as a complex one, as Word writes it (CR-096 section 3.13):
+       a begin character, the code (w:delInstrText where deleted), a separate character, the field's result (its own
+       runs, marked as any are), an end character, each in a w:ins or w:del.  w:fldSimple can't stand in a w:ins or
+       w:del, and marks inside it leave the field itself where it was.  Until 17.3.8 a deleted simple field was
+       unwrapped (rejecting gave its result's text back, not the field), and an inserted one kept its w:fldSimple
+       unmarked (rejecting left an empty field).  The characters' runs have the properties of the result's first. -->
+  <xsl:template match="w:fldSimple[@dfx:delete or @dfx:insert]" priority="4">
+    <xsl:variable name="deleted" select="boolean(@dfx:delete)"/>
+    <xsl:call-template name="field-character"><xsl:with-param name="type" select="'begin'"/></xsl:call-template>
+    <xsl:choose>
+      <xsl:when test="$deleted">
+        <w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+          <w:r>
+            <xsl:for-each select="descendant::w:r[1]"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'older'"/></xsl:call-template></xsl:for-each>
+            <w:delInstrText xml:space="preserve"><xsl:value-of select="@del:instr"/></w:delInstrText>
+          </w:r>
+        </w:del>
+      </xsl:when>
+      <xsl:otherwise>
+        <w:ins w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+          <w:r>
+            <xsl:for-each select="descendant::w:r[1]"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'newer'"/></xsl:call-template></xsl:for-each>
+            <w:instrText xml:space="preserve"><xsl:value-of select="@w:instr"/></w:instrText>
+          </w:r>
+        </w:ins>
+      </xsl:otherwise>
+    </xsl:choose>
+    <xsl:call-template name="field-character"><xsl:with-param name="type" select="'separate'"/></xsl:call-template>
+    <xsl:apply-templates select="node()"/>
+    <xsl:call-template name="field-character"><xsl:with-param name="type" select="'end'"/></xsl:call-template>
+  </xsl:template>
+
+  <!-- (context: the w:fldSimple) -->
+  <xsl:template name="field-character">
+    <xsl:param name="type"/>
+    <xsl:choose>
+      <xsl:when test="@dfx:delete">
+        <w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+          <w:r>
+            <xsl:for-each select="descendant::w:r[1]"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'older'"/></xsl:call-template></xsl:for-each>
+            <w:fldChar w:fldCharType="{$type}">
+              <xsl:if test="$type='begin' and @del:fldLock"><xsl:attribute name="w:fldLock"><xsl:value-of select="@del:fldLock"/></xsl:attribute></xsl:if>
+              <xsl:if test="$type='begin' and @del:dirty"><xsl:attribute name="w:dirty"><xsl:value-of select="@del:dirty"/></xsl:attribute></xsl:if>
+            </w:fldChar>
+          </w:r>
+        </w:del>
+      </xsl:when>
+      <xsl:otherwise>
+        <w:ins w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+          <w:r>
+            <xsl:for-each select="descendant::w:r[1]"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'newer'"/></xsl:call-template></xsl:for-each>
+            <w:fldChar w:fldCharType="{$type}">
+              <xsl:if test="$type='begin' and @w:fldLock"><xsl:attribute name="w:fldLock"><xsl:value-of select="@w:fldLock"/></xsl:attribute></xsl:if>
+              <xsl:if test="$type='begin' and @w:dirty"><xsl:attribute name="w:dirty"><xsl:value-of select="@w:dirty"/></xsl:attribute></xsl:if>
+            </w:fldChar>
+          </w:r>
+        </w:ins>
+      </xsl:otherwise>
+    </xsl:choose>
+  </xsl:template>
+
+  <!-- A VML picture or an object in a run deleted or inserted (a text box, w:pict holding v:textbox; an embedded
+       object) stays whole, in a run of its own inside the w:del or w:ins, as Word writes it (CR-096 section 3.13);
+       a text box's own paragraphs are marked as the body's are (mark and text).  Until 17.3.8 a deleted one went
+       (its wrappers dropped, with its text where only it was deleted), and an inserted w:pict's run was not marked,
+       so that rejecting left an empty shape. -->
+  <xsl:template match="w:r/w:pict[@dfx:delete or parent::w:r[@dfx:delete]] | w:r/w:object[@dfx:delete or parent::w:r[@dfx:delete]]" priority="6">
+    <w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+      <w:r>
+        <xsl:for-each select="parent::w:r"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'older'"/></xsl:call-template></xsl:for-each>
+        <xsl:apply-templates select="." mode="deleted-vml"/>
+      </w:r>
+    </w:del>
+  </xsl:template>
+  <xsl:template match="w:r/w:pict[@dfx:insert or parent::w:r[@dfx:insert]]" priority="5">
+    <w:ins w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+      <w:r>
+        <xsl:for-each select="parent::w:r"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'newer'"/></xsl:call-template></xsl:for-each>
+        <xsl:copy><xsl:apply-templates select="@*|node()"/></xsl:copy>
+      </w:r>
+    </w:ins>
+  </xsl:template>
+
+  <!-- a deleted VML picture's or object's own elements, each with its attributes as they were; a text box's content
+       is a story: its paragraphs as the body's deleted ones.  (Whatever diffx aligned into it from the newer
+       document is left out: the shape is the older's.) -->
+  <xsl:template match="*" mode="deleted-vml">
+    <xsl:copy>
+      <xsl:apply-templates select="@*" mode="deleted-attributes"/>
+      <xsl:apply-templates select="node()[not(self::*[@dfx:insert])]" mode="deleted-vml"/>
+    </xsl:copy>
+  </xsl:template>
+  <xsl:template match="text()" mode="deleted-vml"><xsl:copy/></xsl:template>
+  <xsl:template match="dfx:del|del" mode="deleted-vml"><xsl:value-of select="."/></xsl:template>
+  <xsl:template match="dfx:ins|ins" mode="deleted-vml"/>
+  <xsl:template match="w:txbxContent" mode="deleted-vml">
+    <w:txbxContent><xsl:apply-templates select="node()"/></w:txbxContent>
+  </xsl:template>
+
+  <!-- A deleted note reference names a note of the older document, which the redline's package doesn't hold: the
+       note is copied, its content marked deleted, and the reference given the id the copy has
+       (Differencer.composeNote records it; Differencer.addComposedParts puts it into the redline's notes part).
+       Where that can't be done (the older document's relationships weren't given), the reference is left out, as
+       every note reference was until 17.3.8: one naming a note which isn't there is an error to Word. -->
+  <xsl:template match="w:r/w:footnoteReference[@dfx:delete or parent::w:r[@dfx:delete]] | w:r/w:endnoteReference[@dfx:delete or parent::w:r[@dfx:delete]]" priority="5">
+    <xsl:variable name="newid" select="string(java:org.docx4j.diff.Differencer.composeNote($Differencer, $docPartRelsRight, $docPartRelsLeft, local-name(), string(@del:id), string($author), string($date)))"/>
+    <xsl:if test="$newid!=''">
+      <w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+        <w:r>
+          <xsl:for-each select="parent::w:r"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'older'"/></xsl:call-template></xsl:for-each>
+          <xsl:copy>
+            <xsl:apply-templates select="@*[local-name()!='id']" mode="deleted-attributes"/>
+            <xsl:attribute name="w:id"><xsl:value-of select="$newid"/></xsl:attribute>
+          </xsl:copy>
+        </w:r>
+      </w:del>
+    </xsl:if>
+  </xsl:template>
+
+  <!-- An inserted note reference: its note's content is marked inserted too, as Word marks it (the note is
+       recorded, Differencer.insertedNote, and marked by Differencer.addComposedParts) -->
+  <xsl:template match="w:r/w:footnoteReference[@dfx:insert or parent::w:r[@dfx:insert]] | w:r/w:endnoteReference[@dfx:insert or parent::w:r[@dfx:insert]]" priority="5">
+    <xsl:variable name="recorded" select="string(java:org.docx4j.diff.Differencer.insertedNote($Differencer, local-name(), string(@w:id), string($author), string($date)))"/>
+    <w:ins w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+      <w:r>
+        <xsl:for-each select="parent::w:r"><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'newer'"/></xsl:call-template></xsl:for-each>
+        <xsl:copy><xsl:apply-templates select="@*"/><xsl:value-of select="$recorded"/></xsl:copy>
+      </w:r>
+    </w:ins>
   </xsl:template>
 
   <!-- A field's code, each piece in a run: a piece diffx marks deleted (or of a code deleted whole) w:delInstrText in a
@@ -660,11 +794,59 @@ java.lang.IllegalArgumentException:
        only there.  (Until 17.3.8 every deleted attribute named space became xml:space: a deleted paragraph's border
        lost its w:space, as a cell's, a table's or a page's border would, and w:cols its w:space.) -->
   <xsl:template match="@del:*" mode="deleted-attributes">
+    <xsl:call-template name="deleted-attribute"/>
+  </xsl:template>
+
+  <!-- A deleted element's attribute (context: the del: attribute), back as it was.  Its namespace: where the
+       element's dfx:ns lists it ("name=namespace", LegacyDiffOutput: an attribute not in its element's namespace),
+       that one, or none ("name="): a v:shape's style, an o:OLEObject's ProgID, a c:chart's r:id.  Until 17.3.8 every
+       deleted attribute was given its element's namespace (v:style), or none where it was in a drawing (a chart's
+       r:id became id), so a deleted VML shape, object, chart or diagram could not be kept.  One in a relationships
+       namespace names a relationship of the older document's: it is composed from those, under a new id, as a
+       deleted picture's is, so that the part it names (a chart, a diagram's parts, an object's workbook and image)
+       comes into the redline's package.  Not listed (text given in diffx's markup, no dfx:ns): the element's
+       namespace, or none ($unlisted='none', a drawing's), as before. -->
+  <xsl:template name="deleted-attribute">
+    <xsl:param name="unlisted" select="'element'"/>
+    <xsl:variable name="key" select="concat(' ', local-name(), '=')"/>
+    <xsl:variable name="list" select="concat(' ', ../@dfx:ns, ' ')"/>
+    <xsl:variable name="local">
+      <xsl:choose>
+        <xsl:when test="contains(local-name(), '__')"><xsl:value-of select="substring-before(local-name(), '__')"/></xsl:when>
+        <xsl:otherwise><xsl:value-of select="local-name()"/></xsl:otherwise>
+      </xsl:choose>
+    </xsl:variable>
     <xsl:choose>
+      <xsl:when test="contains($list, $key)">
+        <xsl:variable name="ns" select="substring-before(substring-after($list, $key), ' ')"/>
+        <xsl:choose>
+          <xsl:when test="$ns=''"><xsl:attribute name="{$local}"><xsl:value-of select="."/></xsl:attribute></xsl:when>
+          <xsl:when test="$ns='http://www.w3.org/XML/1998/namespace'"><xsl:attribute name="xml:{$local}"><xsl:value-of select="."/></xsl:attribute></xsl:when>
+          <xsl:when test="$ns='http://schemas.openxmlformats.org/officeDocument/2006/relationships' or (local-name()='relid' and parent::v:imagedata)">
+            <xsl:choose>
+              <xsl:when test="string(.)=''"><xsl:attribute name="{$local}" namespace="{$ns}"/></xsl:when>
+              <xsl:otherwise>
+                <xsl:variable name="newid" select="concat(string(.), 'R', $relsDiffIdentifier)"/>
+                <xsl:variable name="dummy" select="java:org.docx4j.diff.Differencer.registerRelationship($Differencer, $docPartRelsRight, string(.), $newid)"/>
+                <xsl:attribute name="{$local}" namespace="{$ns}"><xsl:value-of select="$newid"/></xsl:attribute>
+              </xsl:otherwise>
+            </xsl:choose>
+          </xsl:when>
+          <xsl:otherwise><xsl:attribute name="{$local}" namespace="{$ns}"><xsl:value-of select="."/></xsl:attribute></xsl:otherwise>
+        </xsl:choose>
+      </xsl:when>
+      <xsl:when test="$unlisted='none'"><xsl:attribute name="{$local}"><xsl:value-of select="."/></xsl:attribute></xsl:when>
       <xsl:when test="local-name()='space' and (parent::w:t or parent::w:delText or parent::w:instrText or parent::w:delInstrText or parent::m:t)"><xsl:attribute name="xml:space"><xsl:value-of select="."/></xsl:attribute></xsl:when>
-      <xsl:otherwise><xsl:attribute name="{local-name()}" namespace="{namespace-uri(..)}"><xsl:value-of select="."/></xsl:attribute></xsl:otherwise>
+      <xsl:otherwise><xsl:attribute name="{$local}" namespace="{namespace-uri(..)}"><xsl:value-of select="."/></xsl:attribute></xsl:otherwise>
     </xsl:choose>
   </xsl:template>
+
+  <!-- (the list itself is diffx markup: it goes, in every mode which copies attributes) -->
+  <xsl:template match="@dfx:ns" priority="9"/>
+  <xsl:template match="@dfx:ns" priority="9" mode="deletedimage"/>
+  <xsl:template match="@dfx:ns" priority="9" mode="insertedimage"/>
+  <xsl:template match="@dfx:ns" priority="9" mode="deleted-table"/>
+  <xsl:template match="@dfx:ns" priority="9" mode="inserted-table"/>
   <xsl:template match="@*[namespace-uri()='http://www.topologi.com/2005/Diff-X' or namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert']" mode="deleted-attributes"/>
   <xsl:template match="@*" mode="deleted-attributes"><xsl:copy/></xsl:template>
   
@@ -716,6 +898,18 @@ java.lang.IllegalArgumentException:
             <xsl:copy><xsl:apply-templates select="@*|node()"/></xsl:copy>
           </w:r>
         </w:ins>
+      </xsl:when>
+      <!-- an embedded object deleted (the Choice Word's VML form, w:object with its shape and OLE object; the
+           Fallback strict's drawing): the Choice's object in the deleted run, no alternate content, as Word writes
+           it (CR-096 section 3.13), its image and its embedded part composed from the older document's
+           relationships.  Until 17.3.8 an empty mc:Choice was written: the object was gone on reject. -->
+      <xsl:when test="@dfx:delete and mc:Choice/w:object[@dfx:delete]">
+        <w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+          <w:r>
+            <xsl:for-each select=".."><xsl:call-template name="run-properties"><xsl:with-param name="which" select="'older'"/></xsl:call-template></xsl:for-each>
+            <xsl:apply-templates select="mc:Choice[w:object][1]/w:object[1]" mode="deleted-vml"/>
+          </w:r>
+        </w:del>
       </xsl:when>
       <xsl:when test="@dfx:delete">
         <w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
@@ -921,9 +1115,7 @@ java.lang.IllegalArgumentException:
     
     <!--  all the deleted attributes are just in the default namespace -->
 	<xsl:template match="@del:*[ancestor::w:drawing]"  priority="5">
-		<xsl:attribute name="{local-name(.)}">
-			<xsl:value-of select="." />
-		</xsl:attribute>	
+		<xsl:call-template name="deleted-attribute"><xsl:with-param name="unlisted" select="'none'"/></xsl:call-template>
 	</xsl:template>
     
 	<!-- (a deleted drawing's own elements: a text box's paragraphs are a story, handled as the body's are) -->
@@ -965,11 +1157,101 @@ java.lang.IllegalArgumentException:
 	</xsl:template>
 
 	<!-- an equation, or a run of one, deleted or inserted whole: its structure kept, each run's text in a w:del or w:ins -->
-	<xsl:template match="m:oMathPara[@dfx:delete] | m:oMath[@dfx:delete][not(parent::m:oMathPara[@dfx:delete])] | m:r[@dfx:delete][not(ancestor::m:oMath[@dfx:delete])]" priority="3">
+	<!-- (and a structure of an equation which is in both documents, m:sSup, m:d, m:f .., deleted or inserted whole) -->
+	<xsl:template match="m:oMathPara[@dfx:delete] | m:oMath[@dfx:delete][not(parent::m:oMathPara[@dfx:delete])] | m:r[@dfx:delete][not(ancestor::m:oMath[@dfx:delete])]
+	                   | m:oMath[not(@dfx:delete)]/m:*[@dfx:delete]" priority="3">
 		<xsl:apply-templates select="." mode="deleted-math"/>
 	</xsl:template>
-	<xsl:template match="m:oMathPara[@dfx:insert] | m:oMath[@dfx:insert][not(parent::m:oMathPara[@dfx:insert])] | m:r[@dfx:insert][not(ancestor::m:oMath[@dfx:insert])]" priority="3">
+	<xsl:template match="m:oMathPara[@dfx:insert] | m:oMath[@dfx:insert][not(parent::m:oMathPara[@dfx:insert])] | m:r[@dfx:insert][not(ancestor::m:oMath[@dfx:insert])]
+	                   | m:oMath[not(@dfx:insert)]/m:*[@dfx:insert]" priority="3">
 		<xsl:apply-templates select="." mode="inserted-math"/>
+	</xsl:template>
+
+	<!-- A structure deleted or inserted is marked in its control properties: m:ctrlPr holds a w:del or w:ins, the
+	     properties inside it, as Word writes it (CR-096 section 3.13).  Until 17.3.8 only the runs' text was marked,
+	     so that accepting a deletion (or rejecting an insertion) left the structure standing, empty.  (A structure
+	     with no m:ctrlPr has nowhere to carry the mark, and is written as before.) -->
+	<xsl:template match="m:ctrlPr" mode="deleted-math">
+		<m:ctrlPr>
+			<w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+				<xsl:if test="w:rPr[not(@dfx:insert)]"><w:rPr><xsl:apply-templates select="w:rPr[not(@dfx:insert)]/*[not(@dfx:insert)][not(self::w:rPrChange)]" mode="older-props"/></w:rPr></xsl:if>
+			</w:del>
+		</m:ctrlPr>
+	</xsl:template>
+	<xsl:template match="m:ctrlPr" mode="inserted-math">
+		<m:ctrlPr>
+			<w:ins w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+				<xsl:if test="w:rPr[not(@dfx:delete)]"><w:rPr><xsl:apply-templates select="w:rPr[not(@dfx:delete)]/*[not(@dfx:delete)][not(self::w:rPrChange)]" mode="newer-props"/></w:rPr></xsl:if>
+			</w:ins>
+		</m:ctrlPr>
+	</xsl:template>
+
+	<!-- A structure in both documents with a change inside it is replaced, as Word writes it (CR-096 section 3.13,
+	     an edited m:d inside an m:sSup): the older structure whole, deleted, then the newer whole, inserted, each
+	     with its control properties marked and every run's text in a w:del or w:ins.  The two are read out of
+	     diffx's one: the older is what it marks deleted and what it leaves unmarked, the newer what it marks
+	     inserted and what it leaves unmarked.  Until 17.3.8 the one structure stood, a changed run holding both a
+	     w:ins and a w:del.  (A run of the equation's own, m:oMath/m:r, is still written so: Word's form for a run.) -->
+	<xsl:template match="m:oMath[not(@dfx:delete or @dfx:insert)]/m:*[not(self::m:r)][not(@dfx:delete or @dfx:insert)]
+	                       [descendant::dfx:del or descendant::del or descendant::dfx:ins or descendant::ins or descendant::*[@dfx:insert or @dfx:delete]
+	                        or descendant-or-self::*/@*[namespace-uri()='http://www.topologi.com/2005/Diff-X/Delete' or namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert']]" priority="4">
+		<xsl:apply-templates select="." mode="older-math"/>
+		<xsl:apply-templates select="." mode="newer-math"/>
+	</xsl:template>
+
+	<xsl:template match="*" mode="older-math">
+		<xsl:copy>
+			<!-- its attributes as the older had them: not one the newer added; one whose value changed, or which the newer dropped, as it was -->
+			<xsl:for-each select="@*[not(namespace-uri()='http://www.topologi.com/2005/Diff-X' or namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert' or namespace-uri()='http://www.topologi.com/2005/Diff-X/Delete')]">
+				<xsl:variable name="local" select="local-name()"/>
+				<xsl:if test="not(../@*[namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert'][local-name()=$local])"><xsl:copy/></xsl:if>
+			</xsl:for-each>
+			<xsl:apply-templates select="@del:*" mode="deleted-attributes"/>
+			<xsl:apply-templates select="node()" mode="older-math"/>
+		</xsl:copy>
+	</xsl:template>
+	<xsl:template match="*[@dfx:insert]" mode="older-math" priority="2"/>
+	<xsl:template match="text()" mode="older-math"/>
+	<xsl:template match="m:ctrlPr" mode="older-math" priority="1">
+		<m:ctrlPr>
+			<w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+				<xsl:if test="w:rPr[not(@dfx:insert)]"><w:rPr><xsl:apply-templates select="w:rPr[not(@dfx:insert)]/*[not(@dfx:insert)][not(self::w:rPrChange)]" mode="older-props"/></w:rPr></xsl:if>
+			</w:del>
+		</m:ctrlPr>
+	</xsl:template>
+	<xsl:template match="m:r/w:rPr" mode="older-math" priority="1">
+		<w:rPr><xsl:apply-templates select="*[not(@dfx:insert)][not(self::w:rPrChange)]" mode="older-props"/></w:rPr>
+	</xsl:template>
+	<xsl:template match="m:t" mode="older-math" priority="1">
+		<xsl:variable name="text"><xsl:for-each select="text() | dfx:del | del"><xsl:value-of select="."/></xsl:for-each></xsl:variable>
+		<w:del w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+			<m:t xml:space="preserve"><xsl:value-of select="$text"/></m:t>
+		</w:del>
+	</xsl:template>
+
+	<xsl:template match="*" mode="newer-math">
+		<xsl:copy>
+			<xsl:copy-of select="@*[not(namespace-uri()='http://www.topologi.com/2005/Diff-X' or namespace-uri()='http://www.topologi.com/2005/Diff-X/Insert' or namespace-uri()='http://www.topologi.com/2005/Diff-X/Delete')]"/>
+			<xsl:apply-templates select="node()" mode="newer-math"/>
+		</xsl:copy>
+	</xsl:template>
+	<xsl:template match="*[@dfx:delete]" mode="newer-math" priority="2"/>
+	<xsl:template match="text()" mode="newer-math"/>
+	<xsl:template match="m:ctrlPr" mode="newer-math" priority="1">
+		<m:ctrlPr>
+			<w:ins w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+				<xsl:if test="w:rPr[not(@dfx:delete)]"><w:rPr><xsl:apply-templates select="w:rPr[not(@dfx:delete)]/*[not(@dfx:delete)][not(self::w:rPrChange)]" mode="newer-props"/></w:rPr></xsl:if>
+			</w:ins>
+		</m:ctrlPr>
+	</xsl:template>
+	<xsl:template match="m:r/w:rPr" mode="newer-math" priority="1">
+		<w:rPr><xsl:apply-templates select="*[not(@dfx:delete)][not(self::w:rPrChange)]" mode="newer-props"/></w:rPr>
+	</xsl:template>
+	<xsl:template match="m:t" mode="newer-math" priority="1">
+		<xsl:variable name="text"><xsl:for-each select="text() | dfx:ins | ins"><xsl:value-of select="."/></xsl:for-each></xsl:variable>
+		<w:ins w:id="{java:org.docx4j.diff.Differencer.getId()}" w:author="{$author}" w:date="{$date}">
+			<m:t xml:space="preserve"><xsl:value-of select="$text"/></m:t>
+		</w:ins>
 	</xsl:template>
 
 	<xsl:template match="*" mode="deleted-math">
@@ -1281,9 +1563,7 @@ java.lang.IllegalArgumentException:
 	          (as opposed to the inserted bit?) -->  
 		<xsl:template match="@dfx:delete" priority="5" mode="deletedimage"/>    
 		<xsl:template match="@del:*"  priority="5" mode="deletedimage">
-			<xsl:attribute name="{local-name(.)}">
-				<xsl:value-of select="." />
-			</xsl:attribute>	
+			<xsl:call-template name="deleted-attribute"><xsl:with-param name="unlisted" select="'none'"/></xsl:call-template>
 		</xsl:template>
 		<xsl:template match="*[@dfx:insert]" priority="5" mode="deletedimage" />	
 		    
