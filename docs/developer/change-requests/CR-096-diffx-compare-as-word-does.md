@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids (§3.5), and Windows Word on the benchmark's own dev files decides as the Mac references do (§3.9): the documents decide it, not the platform. Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Phase 7 added (D10): a Word for Mac target chosen by an option, Windows the default, after phase 5. Phase 5, words marked as Word marks them (Jason: "start phase 5"; Fable built it, Opus reviewed, D5), is DONE (5 December 2026, Jason: "Mark it done (Recommended)"): phase 5, then 5b, 5c and 5d after Word's rounds w11 to w13, test 96.99 (phase 4: 94.01), its validity set and the wider 415 pairs passed; eight older defects in inserted and deleted content fixed to Word's forms (round w14; Differencer.addComposedParts). Phase 6, moves (Jason: "start phase 6"; Fable builds, Opus reviews, D11): rounds w15, w16 and w16b are read (§3.14, §3.15), and paragraph and sentence moves are built (5e9fc764a, with a core fix 5ffd209ff): Word's probe pairs go from 208 paragraphs differing to 22, accept and reject exact; its validity set, a Word open check and the benchmark are to run. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids (§3.5), and Windows Word on the benchmark's own dev files decides as the Mac references do (§3.9): the documents decide it, not the platform. Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Phase 7 added (D10): a Word for Mac target chosen by an option, Windows the default, after phase 5. Phase 5, words marked as Word marks them (Jason: "start phase 5"; Fable built it, Opus reviewed, D5), is DONE (5 December 2026, Jason: "Mark it done (Recommended)"): phase 5, then 5b, 5c and 5d after Word's rounds w11 to w13, test 96.99 (phase 4: 94.01), its validity set and the wider 415 pairs passed; eight older defects in inserted and deleted content fixed to Word's forms (round w14; Differencer.addComposedParts). Phase 6, moves (Jason: "start phase 6"; Fable builds, Opus reviews, D11): rounds w15 to w18 are read (§3.14 to §3.16), and paragraph and sentence moves are built (5e9fc764a, with a core fix 5ffd209ff; fixed in acabd3263; the last round, round w18's rules, 233aec4f5). Its gates passed on acabd3263 (validity, a Word open check, benchmark dev level with phase 5); those of the last round are running. Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -2729,6 +2729,31 @@ rest. So the benchmark's krb-047 isn't this shape alone.
        - **The benchmark's dev split again** (acabd3263): 96.7546 and 96.7871, the same as 5e9fc764a's to four
          decimals; no pair's score changed. 46 of 48 redlines are byte-identical; the other 2 differ only by merged
          move wrappers. No guard line, structural failures 0.
+   - **Round w18 and the last round.** Round w18 was read (§3.16). Jason chose "Build the clean rules, then done
+     (Recommended)". Fable built it, Opus reviewed (233aec4f5):
+     - **A last sentence split off** (`Docx4jDriver.Tails`). Where a paragraph's last sentences outweigh its first
+       part and end a paragraph of the other side (or stand as a new paragraph), the paragraph is cut in two before
+       the container is planned. The part then moves or stays by the alignment's weights. A first part kept has its
+       mark inserted (older) or deleted (newer): Word's split and merge.
+       - Each side is cut by its own weights. So at 25 after 25 the older stays whole, while the newer (25 after 10)
+         is cut, which gives Word's form there.
+       - A plan that uses a piece otherwise is made again of the paragraphs whole.
+       - Unmeasured: a tail joining a paragraph longer than itself, and a first sentence moved to a far paragraph's
+         start.
+     - **I5, on by default:** a whole paragraph joined to another's start moves only when it outweighs the text it
+       joins.
+     - **Copies:** no clean rule. CB and CL already match Word; C1 and C3 are named misfits.
+     - **The probe pairs** (76): paragraphs differing from Word fell from 86 to 46 with the move markup, and from 48
+       to 31 read as deletions and insertions. No earlier round got worse. R7 and W9 now match Word (checked with a
+       second reader too).
+     - **Misfits left:** KS, O321 (a full stop each), C1, C3 (copies).
+     - **Gates:**
+       - accept and reject exact, 152 of 152 with moves on and with moves off;
+       - moves off, with the ties off, byte-identical to f93efbc0c;
+       - the guard's reproduction clean;
+       - docx4j-diffx-tests 212 run, 0 failures, 1 skipped.
+     - **To run:** the validity set and the 415 pairs, a Word open check of the new forms (round w19), and benchmark
+       dev.
      - **The moves that differ from the benchmark's Windows references** (its dev split, read by shape): no rule
        change, as no clean cause was found without a Word round. Each is named with what such a round would vary:
        - Word keeps text in place where docx4j moves a span to a whole paragraph (2): a paragraph divided, a part
