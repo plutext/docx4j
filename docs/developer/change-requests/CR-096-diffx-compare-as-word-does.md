@@ -2654,7 +2654,15 @@ These change no word and no score, but they decide whether moved text is a whole
        - accept and reject 142 of 142, moves on and off;
        - moves off, with the ties off, byte-identical to f93efbc0c;
        - docx4j-diffx-tests 209 run, 0 failures, 1 skipped.
-       - The validity set is to run again: the tie rule can change alignments wherever a paragraph repeats.
+       - **The validity set again** (acabd3263):
+         - The 100 redlines are byte-identical to 5e9fc764a's, and every check is identical pair by pair.
+         - The 415: 414 complete (the known one). The guard is back to phase 5's (15 lines in 6 pairs, the same
+           files). The regressed pair has no guard line; its redline is byte-identical to phase 5's, and accept and
+           reject are exact.
+         - Text, paragraphs, tables, nesting and content exact on all 414. The move check, now with Word's
+           one-wrapper form, finds no problem.
+         - Only 5 redlines changed against 5e9fc764a: the 4 with moves (wrappers merged; the same names, ranges and
+           marks) and the regressed pair. The tie rule changed no other alignment.
      - **The moves that differ from the benchmark's Windows references** (its dev split, read by shape): no rule
        change, as no clean cause was found without a Word round. Each is named with what such a round would vary:
        - Word keeps text in place where docx4j moves a span to a whole paragraph (2): a paragraph divided, a part
