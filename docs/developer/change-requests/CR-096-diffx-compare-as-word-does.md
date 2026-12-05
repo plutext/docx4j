@@ -2622,6 +2622,19 @@ These change no word and no score, but they decide whether moved text is a whole
        - edit15's per-run `w:moveTo` wrappers became one (EB);
        - unit16's two sentences moved together went into one wrapper per side, Word's own form for UT.
        Merging adjacent wrappers of one range is left as a polish.
+     - **The benchmark's dev split** (5e9fc764a, moves on):
+       - Scores: 96.755 against the Mac references (phase 5: 96.748) and 96.787 against the Windows ones (96.781).
+         One pair changed, by +0.30; no other pair's score moved.
+       - Structural failures 0; splits and merges as before; no guard line or range written whole. By position,
+         slightly more marks are where Word's are.
+       - Moves against the Windows references' moves:
+         - docx4j wrote 7 ranges in 6 pairs (2 whole paragraphs, 5 inside); Word wrote 19 in 10 pairs (4 whole, 15
+           inside); 3 match by text.
+         - docx4j moves where Word doesn't in 3 pairs, and Word moves where docx4j doesn't in 7. From the session's
+           earlier reading, the second group includes start-of-paragraph labels and end-to-end tails between
+           paragraphs with no kept text. Both groups are being read by shape.
+       - Timing: median 3.4 s a pair (phase 5: 2.6 s), at a load of 9.6, so not yet a quiet figure; a quiet re-time
+         is asked.
 7. **A Word for Mac target, chosen by an option** (D10).
    - Windows Word stays the default (D9). An option chooses Word for Mac's forms where Mac's Compare decides
      differently (§3.7): a property in `docx4j.properties`, and a setting on `Differencer` for a caller. The plan code
