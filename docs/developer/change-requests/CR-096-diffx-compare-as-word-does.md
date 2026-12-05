@@ -2752,8 +2752,15 @@ rest. So the benchmark's krb-047 isn't this shape alone.
        - moves off, with the ties off, byte-identical to f93efbc0c;
        - the guard's reproduction clean;
        - docx4j-diffx-tests 212 run, 0 failures, 1 skipped.
-     - **To run:** the validity set and the 415 pairs, a Word open check of the new forms (round w19), and benchmark
-       dev.
+     - **The validity set and the 415 pairs** (233aec4f5):
+       - No corpus redline changed against acabd3263; every check holds, and accept and reject are exact on all 414.
+       - One of the validity session's synthetic pairs changed: a 12-word paragraph joined to the start of a longer
+         one is now a deletion and an insertion, not a move, by I5. It is exact.
+       - The split-move-merge form appears in neither set. The session's invented cases of it (`split-move-merge/`)
+         all keep the 13-word tail in place and move, or delete and insert, the shorter paragraph, as the side
+         holding more text stays. All are exact. Word's form for them is unmeasured: a tail moving with no paragraph
+         between, and a far paragraph shorter than the tail.
+     - **To run:** a Word open check of the new forms (round w19) and benchmark dev.
      - **The moves that differ from the benchmark's Windows references** (its dev split, read by shape): no rule
        change, as no clean cause was found without a Word round. Each is named with what such a round would vary:
        - Word keeps text in place where docx4j moves a span to a whole paragraph (2): a paragraph divided, a part
