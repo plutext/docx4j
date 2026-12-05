@@ -96,6 +96,27 @@ public class Differencer {
 
 	protected static Logger log = LoggerFactory.getLogger(Differencer.class);
 
+	/** What this Differencer's comparisons are set to do: docx4j.properties' settings, until set here */
+	private CompareSettings settings = CompareSettings.fromProperties();
+
+	/**
+	 * Whether text deleted in one place and inserted in another is written as a move (w:moveFrom and w:moveTo, in
+	 * named ranges), as Word's Compare writes it with its Moves setting on ({@code CompareMoves}), which is Word's
+	 * default and docx4j's.  False gives a deletion and an insertion, as Word writes with Moves off and as docx4j
+	 * wrote until 17.3.8.  The default is docx4j.properties' {@code docx4j.diff.compareMoves}, true where it is
+	 * not given.  (CR-096 phase 6.)
+	 *
+	 * @since 17.3.8
+	 */
+	public void setCompareMoves(boolean compareMoves) {
+		this.settings = settings.withMoves(compareMoves);
+	}
+
+	/** @since 17.3.8 */
+	public boolean isCompareMoves() {
+		return settings.moves;
+	}
+
 
 	// For XSLT
 	public static void log(String message ) {		
@@ -927,7 +948,7 @@ public class Differencer {
 		try {
 			Docx4jDriver.diff(newer,
 					   older,
-					   diffxResult);
+					   diffxResult, settings);
 			toWML( diffxResult.toString(),  result, author, date,
 				docPartRelsNewer,  docPartRelsOlder);
 		} catch (Exception exc) {
@@ -1011,7 +1032,7 @@ public class Differencer {
 							
 			StreamSource src = new StreamSource(new StringReader(simplified));
 			transformDiffxOutputToWml(result, author, date, docPartRelsNewer,
-					docPartRelsOlder, src);
+					docPartRelsOlder, src, mayHoldMoves(simplified));
 			
 		} catch (RuntimeException exc) {
 			throw exc;
@@ -1033,7 +1054,7 @@ public class Differencer {
 	private void transformDiffxOutputToWml(javax.xml.transform.Result result,
 			String author, java.util.Calendar date,
 			RelationshipsPart docPartRelsLeft,
-			RelationshipsPart docPartRelsRight, StreamSource src)
+			RelationshipsPart docPartRelsRight, StreamSource src, boolean mayHoldMoves)
 			throws Exception {
 		Map<String, Object> transformParameters = new java.util.HashMap<String, Object>();
 					
@@ -1055,7 +1076,28 @@ public class Differencer {
 		transformParameters.put("relsDiffIdentifier", relsDiffIdentifier);  
 		
 		log.debug("invoking xsltDiffx2Wml");
-		XmlUtils.transform(src, xsltDiffx2Wml, transformParameters, result);
+		if (!settings.moves || !mayHoldMoves) {
+			XmlUtils.transform(src, xsltDiffx2Wml, transformParameters, result);
+			return;
+		}
+		// Moves (CR-096 phase 6): the redline is written to a DOM, MoveMarkup rewrites what was moved, and the DOM is
+		// then written to the caller's result as the stylesheet would have written it
+		javax.xml.transform.dom.DOMResult redline = new javax.xml.transform.dom.DOMResult();
+		XmlUtils.transform(src, xsltDiffx2Wml, transformParameters, redline);
+		Node node = redline.getNode();
+		if (node instanceof Document) MoveMarkup.apply((Document) node);
+		javax.xml.transform.Transformer copy = XmlUtils.getTransformerFactory().newTransformer();
+		copy.setOutputProperties(xsltDiffx2Wml.getOutputProperties());
+		copy.transform(new javax.xml.transform.dom.DOMSource(node), result);
+	}
+
+	/**
+	 * Whether a difference as diffx wrote it holds both something deleted and something inserted: only then can the
+	 * redline hold a move, and only then is it built as a DOM for {@link MoveMarkup}.
+	 */
+	static boolean mayHoldMoves(String diffx) {
+		return (diffx.contains("dfx:delete") || diffx.contains("del>") || diffx.contains("dfx:mark=\"del\""))
+				&& (diffx.contains("dfx:insert") || diffx.contains("ins>") || diffx.contains("dfx:mark=\"ins\""));
 	}
 	
 	public void markupAsInsertion(org.docx4j.wml.SdtContentBlock cbLeft, 
@@ -1500,7 +1542,7 @@ public class Differencer {
 		try {
 			StreamSource src = new StreamSource(new StringReader(diffx));
 			transformDiffxOutputToWml(result, author, date, docPartRelsLeft,
-					docPartRelsRight, src);			
+					docPartRelsRight, src, mayHoldMoves(diffx));			
 		} catch (RuntimeException exc) {
 			throw exc;
 		} catch (Exception exc) {

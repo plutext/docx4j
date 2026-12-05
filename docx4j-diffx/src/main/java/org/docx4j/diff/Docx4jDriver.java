@@ -447,8 +447,9 @@ public class Docx4jDriver {
 	 *        block control's content there, not in a cell.  Handed down from the comparison's root, and on to a
 	 *        control's content by its step: nothing of one comparison is kept where another could see it.
 	 */
-	private static List<Op> plan(List<Sequence> newer, List<Sequence> older, boolean recordRows, boolean blocks, boolean cuts) {
-		List<Op> ops = new ArrayList<Op>();
+	private static List<Op> plan(List<Sequence> newer, List<Sequence> older, boolean recordRows, boolean blocks, boolean cuts,
+			CompareSettings settings) {
+		Plan ops = new Plan();
 		if (newer.isEmpty() && older.isEmpty()) return ops;
 		if (newer.isEmpty() || older.isEmpty()) {
 			planRange(newer, older, recordRows, blocks, cuts, ops);
@@ -473,7 +474,13 @@ public class Docx4jDriver {
 		}
 		// the anchors, each {newer index, older index}, and after them the two ends
 		List<int[]> anchors = new ArrayList<int[]>();
-		if (!nf.isEmpty() && !of.isEmpty()) {
+		if (settings.moves && !nf.isEmpty() && !of.isEmpty()) {
+			// Moves on (CR-096 phase 6, P2): the items kept in order are those holding most text, a tie keeping the
+			// older's first; what is left over is deleted and inserted, and, a paragraph, may be a move
+			for (int[] pair : Anchors.heaviest(nf, of, blocks)) {
+				anchors.add(blocks ? new int[] { ni.get(pair[0]), oi.get(pair[1]) } : pair);
+			}
+		} else if (!nf.isEmpty() && !of.isEmpty()) {
 			RangeDifference[] rd = RangeDifferencer.findDifferences(new EventSequenceComparator(nf), new EventSequenceComparator(of));
 			int a = 0, b = 0;
 			for (int d = 0; d <= rd.length; d++) {
@@ -485,7 +492,8 @@ public class Docx4jDriver {
 				}
 			}
 		}
-		if (blocks) byContent(anchors, newer, older);
+		if (blocks && !settings.moves) byContent(anchors, newer, older);
+		if (blocks && settings.moves) reserve(anchors, newer, older, ops.reserved);
 		anchors.add(new int[] { newer.size(), older.size() });
 		int i0 = 0, j0 = 0, r = 0;
 		for (int[] anchor : anchors) {
@@ -515,6 +523,259 @@ public class Docx4jDriver {
 		}
 		for (Op op : ops) op.cuts = cuts;
 		return ops;
+	}
+
+	/** A container's plan, and what its changed ranges must know of the container */
+	private static final class Plan extends ArrayList<Op> {
+		private static final long serialVersionUID = 1L;
+		/** the paragraphs kept out of pairing, each with a partner elsewhere in the container ({@link #reserve}); by identity */
+		final java.util.Set<Sequence> reserved = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Sequence, Boolean>());
+	}
+
+	private static java.util.Set<Sequence> reservedOf(List<Op> ops) {
+		return ops instanceof Plan ? ((Plan) ops).reserved : java.util.Collections.<Sequence>emptySet();
+	}
+
+	/**
+	 * A move outranks a pairing (CR-096 phase 6, P3 and P4; section 3.14).  A paragraph of the older document which is
+	 * no anchor, and whose text a paragraph of the newer which is no anchor has too, elsewhere in this container, is
+	 * a paragraph moved: Word deletes it where it was and inserts it where it is (as a move), whatever else stands at
+	 * either place.  Left to the pairing, it paired with a paragraph at its old place sharing three of its twenty
+	 * words (C1), and was then inserted again, whole, at its new place.  So the two are reserved: no pair, no part of
+	 * a split or merge; each is written whole where it stands, and {@link MoveMarkup} writes the two as a move.
+	 * <p>
+	 * By text alone ({@link #moveKey}): the formatting may differ (Word records the change on both sides).  One to
+	 * one, the first of several the same with the first (unmeasured).  A copy isn't a move: a paragraph kept, with a
+	 * copy added elsewhere, is an anchor, and has no partner here.  Two in the same changed range are left to the
+	 * pairing (the same text there is a pair whose formatting changed, not a move).
+	 *
+	 * @param anchors each {newer index, older index}, in order
+	 */
+	private static void reserve(List<int[]> anchors, List<Sequence> newer, List<Sequence> older, java.util.Set<Sequence> reserved) {
+		java.util.Map<String, List<int[]>> olderBy = new java.util.HashMap<String, List<int[]>>(); // each {index, its range}
+		int a = 0;
+		for (int j = 0; j < older.size(); j++) {
+			while (a < anchors.size() && anchors.get(a)[1] < j) a++;
+			if (a < anchors.size() && anchors.get(a)[1] == j) continue;
+			String key = moveKey(older.get(j));
+			if (key == null) continue;
+			List<int[]> list = olderBy.get(key);
+			if (list == null) olderBy.put(key, list = new ArrayList<int[]>());
+			list.add(new int[] { j, a, 0 });
+		}
+		if (olderBy.isEmpty()) return;
+		a = 0;
+		for (int i = 0; i < newer.size(); i++) {
+			while (a < anchors.size() && anchors.get(a)[0] < i) a++;
+			if (a < anchors.size() && anchors.get(a)[0] == i) continue;
+			String key = moveKey(newer.get(i));
+			List<int[]> list = key == null ? null : olderBy.get(key);
+			if (list == null) continue;
+			for (int[] candidate : list) {
+				if (candidate[2] != 0) continue;
+				candidate[2] = 1; // taken, by the first newer paragraph of this text, a move or not
+				if (candidate[1] != a) {
+					reserved.add(newer.get(i));
+					reserved.add(older.get(candidate[0]));
+				}
+				break;
+			}
+		}
+	}
+
+	/**
+	 * What two paragraphs must have alike to be one paragraph moved: their text, with a tab or a break as a character
+	 * and anything else in a run by its name and attributes (so a picture is never the same as no picture); not their
+	 * properties, their runs' properties, how the text is divided into runs, nor range markers.  Null for anything but
+	 * a paragraph with {@link #MOVE_CHARACTERS} letters and digits or more in it.
+	 */
+	static String moveKey(Sequence item) {
+		if (!isW(item, "p")) return null;
+		List<XMLToken> tokens = item.tokens();
+		StringBuilder key = new StringBuilder();
+		int characters = 0;
+		java.util.Deque<Boolean> plain = new java.util.ArrayDeque<Boolean>(); // whether each open element is a w:p, w:r or w:t
+		for (int i = 0; i < tokens.size(); i++) {
+			XMLToken token = tokens.get(i);
+			switch (token.getType()) {
+			case START_ELEMENT:
+				String name = localName(token);
+				boolean w = W_NS.equals(token.getNamespaceURI());
+				if (w && ("pPr".equals(name) || "rPr".equals(name) || IN_A_BLANK.contains(name) && !"r".equals(name)
+						|| name.endsWith("RangeStart") || name.endsWith("RangeEnd"))) {
+					i = endOf(tokens, i);
+					break;
+				}
+				boolean p = w && ("p".equals(name) || "r".equals(name) || "t".equals(name));
+				plain.push(p);
+				if (!p) key.append('<').append(token.getName()).append('>');
+				break;
+			case END_ELEMENT:
+				if (!plain.isEmpty()) plain.pop();
+				break;
+			case ATTRIBUTE:
+				if (!plain.isEmpty() && !plain.peek()) key.append(token.getName()).append('=').append(token.getValue()).append(';');
+				break;
+			case TEXT:
+				String text = token.getValue();
+				key.append(text);
+				for (int c = 0; c < text.length(); c++) if (Character.isLetterOrDigit(text.charAt(c))) characters++;
+				break;
+			default:
+				break;
+			}
+		}
+		return characters >= MOVE_CHARACTERS ? key.toString() : null;
+	}
+
+	/**
+	 * The fewest letters and digits of text which is a move.  Word moves a paragraph of one six-letter word and a full
+	 * stop, and one of three two-letter words (CR-096 section 3.14, L1 and L7); a paragraph "Ab" deleted in one place
+	 * and inserted in another it writes deleted and inserted (round w11's cut pair).  PROVISIONAL: where between two
+	 * and six the line falls, and whether it is of characters or of tokens, is unmeasured.
+	 */
+	static final int MOVE_CHARACTERS = 3;
+
+	/**
+	 * The alignment of a container's items by weight (CR-096 phase 6, P2; section 3.14): of the items which are the
+	 * same in both documents, those kept in order are the ones holding most text; the others are deleted where they
+	 * were and inserted where they are.  Word's redlines of purpose-built pairs: two paragraphs swapped, of 5 and 30
+	 * words, move the short one; three of 15 words moved past three of 14 keep the 15-word ones in place; two of the
+	 * same length swapped keep the older's first, as two rows swapped do (section 3.3).  An alignment by count, as
+	 * {@link RangeDifferencer} makes, kept either of two orders as long as each other.
+	 * <p>
+	 * The heaviest common subsequence, found among the pairs of equal items alone: a hash map gives the pairs, and a
+	 * tree of maxima (a Fenwick tree) over the newer's indexes the heaviest chain after each, so n items take about
+	 * n log n steps, where a table of every item against every other would take n squared.  An item weighs its
+	 * text's characters, and one more (so that an item of no text counts).  Among chains as heavy, the one keeping
+	 * the older's earliest item, then its next.  A value standing many times on both sides (over {@link #MOST_PAIRS}
+	 * pairs) is paired in order only, its first with its first.
+	 * <p>
+	 * Unmeasured: whether Word weighs text or counts paragraphs first.  Every case measured fits both (none has
+	 * fewer, longer paragraphs moved past more, shorter ones holding less text).
+	 */
+	static final class Anchors {
+
+		private Anchors() {}
+
+		/** The most pairs one value gives (its occurrences in the newer times those in the older) before it is paired in order only */
+		static final int MOST_PAIRS = 64;
+
+		/**
+		 * @param paragraphs whether the items are block-level content.  Then a paragraph standing directly beside an
+		 *        item kept, on both sides, and alike enough to pair with the one so standing on the other side
+		 *        ({@link Docx4jDriver#anchor}), weighs what the two have in common, in order, while the chain is found:
+		 *        of three paragraphs of 15 words moved past three of 14, the middle one with a word replaced, Word
+		 *        keeps the three of 15 in place and pairs the edited one (CR-096 section 3.14, ME); by the two which
+		 *        are unchanged alone, 30 words against 42, the others would stay.  Such a pair is no anchor: it
+		 *        is left to the pairing of the changed range it then stands in.
+		 * @return each {newer index, older index} kept, in order
+		 */
+		static List<int[]> heaviest(List<Sequence> newer, List<Sequence> older, boolean paragraphs) {
+			int n = newer.size(), m = older.size();
+			java.util.Map<Long, List<Integer>> olderBy = new java.util.HashMap<Long, List<Integer>>();
+			for (int j = 0; j < m; j++) {
+				Long f = fingerprint(older.get(j));
+				List<Integer> list = olderBy.get(f);
+				if (list == null) olderBy.put(f, list = new ArrayList<Integer>());
+				list.add(j);
+			}
+			java.util.Map<Long, List<Integer>> newerBy = new java.util.HashMap<Long, List<Integer>>();
+			for (int i = 0; i < n; i++) {
+				Long f = fingerprint(newer.get(i));
+				if (!olderBy.containsKey(f)) continue;
+				List<Integer> list = newerBy.get(f);
+				if (list == null) newerBy.put(f, list = new ArrayList<Integer>());
+				list.add(i);
+			}
+			// the pairs, by older index: each {newer index, what it weighs, 1 for a pair of two alike only}
+			List<List<long[]>> pairsAt = new ArrayList<List<long[]>>();
+			java.util.Set<Long> hard = new java.util.HashSet<Long>();
+			for (int j = 0; j < m; j++) pairsAt.add(null);
+			for (java.util.Map.Entry<Long, List<Integer>> e : newerBy.entrySet()) {
+				List<Integer> is = e.getValue(), js = olderBy.get(e.getKey());
+				boolean inOrder = (long) is.size() * js.size() > MOST_PAIRS;
+				for (int x = 0; x < is.size(); x++) {
+					for (int y = inOrder ? x : 0; y < (inOrder ? Math.min(x + 1, js.size()) : js.size()); y++) {
+						int i = is.get(x), j = js.get(y);
+						if (!newer.get(i).equals(older.get(j))) continue; // (two values of one fingerprint)
+						if (pairsAt.get(j) == null) pairsAt.set(j, new ArrayList<long[]>());
+						pairsAt.get(j).add(new long[] { i, characters(newer.get(i)) + 1, 0 });
+						hard.add((long) i * m + j);
+					}
+				}
+			}
+			if (paragraphs) {
+				java.util.Map<String, Integer> dictionary = new java.util.HashMap<String, Integer>();
+				java.util.Map<Long, long[]> soft = new java.util.TreeMap<Long, long[]>();
+				for (long h : hard) {
+					int i = (int) (h / m), j = (int) (h % m);
+					for (int step = -1; step <= 1; step += 2) {
+						int si = i + step, sj = j + step;
+						long key = (long) si * m + sj;
+						if (si < 0 || sj < 0 || si >= n || sj >= m || hard.contains(key) || soft.containsKey(key)) continue;
+						Sequence a = newer.get(si), b = older.get(sj);
+						if (!isW(a, "p") || !isW(b, "p")) continue;
+						Bag ba = new Bag("p", a, dictionary), bb = new Bag("p", b, dictionary);
+						soft.put(key, anchor(ba, bb) ? new long[] { si, ba.inOrder(bb), 1 } : null);
+					}
+				}
+				for (java.util.Map.Entry<Long, long[]> e : soft.entrySet()) {
+					if (e.getValue() == null || e.getValue()[1] <= 0) continue;
+					int j = (int) (e.getKey() % m);
+					if (pairsAt.get(j) == null) pairsAt.set(j, new ArrayList<long[]>());
+					pairsAt.get(j).add(e.getValue());
+				}
+			}
+			// from the older's end: the heaviest chain starting at each pair, and the pair it goes on to
+			long[] best = new long[n + 1]; // tree over reversed newer indexes: the heaviest chain starting at a newer index above
+			int[] bestPair = new int[n + 1];
+			java.util.Arrays.fill(bestPair, -1);
+			List<long[]> made = new ArrayList<long[]>(); // each pair: {newer index, older index, its chain's weight, the next pair, 1 if alike only}
+			long top = 0;
+			int topPair = -1;
+			for (int j = m - 1; j >= 0; j--) {
+				List<long[]> is = pairsAt.get(j);
+				if (is == null) continue;
+				int from = made.size();
+				for (long[] candidate : is) {
+					int i = (int) candidate[0];
+					// the heaviest chain among pairs of a newer index above i (and an older index above j: all in the tree)
+					long w = 0;
+					int next = -1;
+					for (int k = n - 1 - i; k > 0; k -= k & -k) {
+						if (best[k] > w || best[k] == w && w > 0 && older(made, bestPair[k]) < older(made, next)) {
+							w = best[k];
+							next = bestPair[k];
+						}
+					}
+					made.add(new long[] { i, j, w + candidate[1], next, candidate[2] });
+				}
+				for (int p = from; p < made.size(); p++) {
+					long[] pair = made.get(p);
+					// (as heavy as one in the tree: this one's older index is the lower, so it takes its place)
+					for (int k = n - (int) pair[0]; k <= n; k += k & -k) {
+						if (pair[2] >= best[k]) {
+							best[k] = pair[2];
+							bestPair[k] = p;
+						}
+					}
+					if (pair[2] >= top) {
+						top = pair[2];
+						topPair = p;
+					}
+				}
+			}
+			List<int[]> out = new ArrayList<int[]>();
+			for (int p = topPair; p >= 0; p = (int) made.get(p)[3]) {
+				if (made.get(p)[4] == 0) out.add(new int[] { (int) made.get(p)[0], (int) made.get(p)[1] });
+			}
+			return out;
+		}
+
+		private static long older(List<long[]> made, int pair) {
+			return pair < 0 ? Long.MAX_VALUE : made.get(pair)[1];
+		}
 	}
 
 	/**
@@ -735,7 +996,8 @@ public class Docx4jDriver {
 		// whether what stands directly before the stretch is unchanged: an item in both documents, written as it is
 		// (the plan's last step; none at a container's start)
 		boolean after = cuts && !ops.isEmpty() && ops.get(ops.size() - 1).step == Step.SAME;
-		List<int[]> paired = pairs(newer, older, PARAGRAPH_OR_CONTROL, true, cuts, after);
+		final java.util.Set<Sequence> reserved = reservedOf(ops);
+		List<int[]> paired = pairs(newer, older, PARAGRAPH_OR_CONTROL, true, cuts, after, reserved);
 		java.util.Set<int[]> labelled = new java.util.HashSet<int[]>(); // (arrays: by identity)
 		if (cuts) byWhatIsBefore(newer, older, paired, after, labelled);
 		java.util.Map<String, Integer> dictionary = new java.util.HashMap<String, Integer>();
@@ -748,7 +1010,10 @@ public class Docx4jDriver {
 			// (Not for a pair which is one only by whole sentences, Bag.sentences: Word keeps the sentences, deletes the
 			// rest, and inserts the paragraphs after them whole (as moves), where they are the rest's sentences.  Nor
 			// for one of which only the typed label is kept.)
-			if (paragraphs && !n.equals(o) && !labelled.contains(pair) && alike(n, o)) {
+			// (Nor beside a paragraph moved, CR-096 phase 6: it is no part of anything here, and stands whole.)
+			int nextN = k + 1 < paired.size() ? paired.get(k + 1)[0] : newer.size(), nextO = k + 1 < paired.size() ? paired.get(k + 1)[1] : older.size();
+			if (paragraphs && !n.equals(o) && !labelled.contains(pair) && alike(n, o)
+					&& !holdsAny(reserved, newer, i0, nextN) && !holdsAny(reserved, older, j0, nextO)) {
 				// the paragraphs with no pair beside this pair, up to the next pair, and the next pair's: are any
 				// further parts of it?  (A pair whose paragraph is taken as a part is removed from the list.)
 				split = division(newer, older, i0, k, paired, true, dictionary);
@@ -815,6 +1080,14 @@ public class Docx4jDriver {
 		}
 		planGap(newer.subList(i0, newer.size()), older.subList(j0, older.size()), ops);
 		if (ns != null) ops.add(new Op(Step.ALONE, ns, os));
+	}
+
+	private static boolean holdsAny(java.util.Set<Sequence> set, List<Sequence> items, int from, int to) {
+		if (set.isEmpty()) return false;
+		for (int i = from; i < to; i++) {
+			if (set.contains(items.get(i))) return true;
+		}
+		return false;
 	}
 
 	private static boolean onlyMarkers(List<Sequence> items) {
@@ -1467,7 +1740,7 @@ public class Docx4jDriver {
 		while (last >= 0 && isMarker(older.get(last))) last--;
 		while (first < newer.size() && isMarker(newer.get(first))) first++;
 		if (last >= 0 && first < newer.size() && isW(older.get(last), "p") && isW(newer.get(first), "p")
-				&& isEmpty(newer.get(first)) && !isEmpty(older.get(last))) {
+				&& isEmpty(newer.get(first)) && !isEmpty(older.get(last)) && !reservedOf(ops).contains(older.get(last))) {
 			whole(newer.subList(0, first), older.subList(0, last), ops);
 			Op emptied = new Op(Step.PARAGRAPHS, newer.get(first), older.get(last));
 			emptied.parts = true;
@@ -1759,11 +2032,21 @@ public class Docx4jDriver {
 	 * as it is, and the older's own deleted (the redline drops a deleted marker).
 	 */
 	private static void whole(List<Sequence> newer, List<Sequence> older, List<Op> ops) {
+		// (A paragraph moved away, CR-096 phase 6, is written after what is inserted at its place: where a paragraph
+		// sharing some of its words stands there, Word writes that one inserted and then the moved-from, section 3.14,
+		// C1 and C2.  With nothing inserted beside it the order is as it was.)
+		java.util.Set<Sequence> reserved = reservedOf(ops);
+		boolean inserts = false;
+		for (Sequence item : newer) inserts |= !isMarker(item);
 		for (Sequence item : older) {
+			if (inserts && reserved.contains(item)) continue;
 			if (!isMarker(item) || !newer.contains(item)) ops.add(new Op(Step.DELETED, null, item));
 		}
 		for (Sequence item : newer) {
 			ops.add(isMarker(item) ? new Op(Step.SAME, item, item) : new Op(Step.INSERTED, item, null));
+		}
+		for (Sequence item : older) {
+			if (inserts && reserved.contains(item)) ops.add(new Op(Step.DELETED, null, item));
 		}
 	}
 
@@ -2495,7 +2778,7 @@ public class Docx4jDriver {
 	 */
 	private static void diffChildren(List<Sequence> newer, List<Sequence> older, LegacyDiffOutput formatter,
 			boolean recordRows, boolean blocks, boolean cuts) {
-		List<Op> ops = plan(newer, older, recordRows, blocks, cuts);
+		List<Op> ops = plan(newer, older, recordRows, blocks, cuts, formatter.settings);
 		if (blocks) lastMark(ops);
 		for (Op op : ops) write(op, formatter);
 	}
@@ -2671,11 +2954,17 @@ public class Docx4jDriver {
 	 *        be a pair which needs an unchanged paragraph before it ({@link Bag#before})
 	 */
 	static List<int[]> pairs(List<Sequence> newer, List<Sequence> older, java.util.Set<String> kinds, boolean anchorsOnly, boolean cuts, boolean after) {
+		return pairs(newer, older, kinds, anchorsOnly, cuts, after, java.util.Collections.<Sequence>emptySet());
+	}
+
+	/** @param reserved items which are no pair with anything here (by identity): paragraphs moved ({@link #reserve}) */
+	static List<int[]> pairs(List<Sequence> newer, List<Sequence> older, java.util.Set<String> kinds, boolean anchorsOnly, boolean cuts, boolean after,
+			java.util.Set<Sequence> reserved) {
 		java.util.Map<String, Integer> words = new java.util.HashMap<String, Integer>();
 		List<Integer> ni = new ArrayList<Integer>(), oi = new ArrayList<Integer>();
 		List<Bag> nb = new ArrayList<Bag>(), ob = new ArrayList<Bag>();
 		for (int i = 0; i < newer.size(); i++) {
-			String kind = kindOf(newer.get(i), kinds);
+			String kind = reserved.contains(newer.get(i)) ? null : kindOf(newer.get(i), kinds);
 			if (kind == null) continue;
 			Bag bag = new Bag(kind, newer.get(i), words);
 			bag.side = cuts ? 1 : 0;
@@ -2684,7 +2973,7 @@ public class Docx4jDriver {
 			nb.add(bag);
 		}
 		for (int j = 0; j < older.size(); j++) {
-			String kind = kindOf(older.get(j), kinds);
+			String kind = reserved.contains(older.get(j)) ? null : kindOf(older.get(j), kinds);
 			if (kind == null) continue;
 			Bag bag = new Bag(kind, older.get(j), words);
 			bag.side = cuts ? -1 : 0;
@@ -3070,7 +3359,7 @@ public class Docx4jDriver {
 		}
 
 		private static boolean endsSentence(char c) {
-			return c == '.' || c == '!' || c == '?' || c == 0x3002 || c == 0xFF01 || c == 0xFF1F;
+			return Sentences.ends(c); // (one reading of a sentence's end for cuts and for moves, CR-096 phase 6)
 		}
 
 		/**
@@ -3291,6 +3580,12 @@ public class Docx4jDriver {
 
 	public static void diff(Node xml1, Node xml2, Writer out) // swapped,
 			throws DiffException, IOException {
+		diff(xml1, xml2, out, CompareSettings.fromProperties());
+	}
+
+	/** @param settings what the comparison is set to do (CR-096 phase 6) */
+	static void diff(Node xml1, Node xml2, Writer out, CompareSettings settings)
+			throws DiffException, IOException {
 
 		try {
 			DiffConfig diffxConfig = legacyConfig();
@@ -3352,9 +3647,10 @@ public class Docx4jDriver {
 				}
 			}
 			log.debug("top level LCS - determining top level LCS...");
-			List<Op> ops = plan(leftES, rightES, false, blocks, blocks && !"tc".equals(xml1.getLocalName()));
+			List<Op> ops = plan(leftES, rightES, false, blocks, blocks && !"tc".equals(xml1.getLocalName()), settings);
 
 			LegacyDiffOutput formatter = new LegacyDiffOutput(out, false);
+			formatter.settings = settings;
 
 			String rootNodeName = xml1.getNodeName();
 			openResult(rootNodeName, out);

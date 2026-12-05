@@ -71,6 +71,9 @@ public class LegacyDiffOutput implements XMLDiffOutput {
 
 	private final boolean prefixInsDelElements;
 
+	/** What the comparison this output is of is set to do; docx4j.properties' until its comparison says otherwise */
+	CompareSettings settings = CompareSettings.fromProperties();
+
 	/**
 	 * All namespaces declared so far.  The writer forgets a namespace
 	 * once the element it was declared on is closed, so when output

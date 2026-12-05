@@ -236,6 +236,33 @@ public class InsertedAndDeletedContentTest {
 	}
 
 	/**
+	 * Every w:id of a revision is one of its own across all a comparison writes: the redline's body, its moves'
+	 * ranges among them (CR-096 phase 6), and the notes composed for it, which go into another part.  Word refuses a
+	 * document in which two revisions share an id.
+	 */
+	@Test
+	public void idsAreUniqueAcrossTheBodyItsMovesAndTheComposedNotes() throws Exception {
+		WordprocessingMLPackage older = withFootnotes("Nota of the older."), newer = withFootnotes("Nota of the newer.");
+		String moved = p(t("Kelso lumen mirza norba oswin.")), one = p(t("Filler one stands here unchanged in both documents compared.")),
+				two = p(t("Filler two stands here unchanged as well and says another thing."));
+		Differencer d = new Differencer();
+		String out = redline(d, body(FIRST, one, two, moved, p(t("Wholly new, with a note") + r("<w:footnoteReference w:id=\"1\"/>") + t("."))),
+				body(FIRST, moved, one, two, noteParagraph(1)), newer.getMainDocumentPart().getRelationshipsPart(), older.getMainDocumentPart().getRelationshipsPart());
+		assertEquals(out, 1, count(out, "<w:moveFromRangeStart ") * count(out, "<w:moveToRangeStart "));
+		d.addComposedParts(newer);
+		String notes = XmlUtils.marshaltoString(newer.getMainDocumentPart().getFootnotesPart().getContents(), true, false);
+		assertTrue(notes, count(notes, "<w:del ") > 0 && count(notes, "<w:ins ") > 0);
+		java.util.Set<String> ids = new java.util.HashSet<String>();
+		Matcher m = Pattern.compile("<w:(ins|del|moveFrom|moveTo|moveFromRangeStart|moveToRangeStart|rPrChange|pPrChange)\\b[^>]*?w:id=\"(\\d+)\"").matcher(out + notes);
+		int revisions = 0;
+		while (m.find()) {
+			revisions++;
+			assertTrue("the w:id " + m.group(2) + " twice, in\n" + out + "\n" + notes, ids.add(m.group(2)));
+		}
+		assertTrue(out, revisions >= 8);
+	}
+
+	/**
 	 * A carried note keeps markup of the namespaces its own notes part declared ignorable (a w14:paraId on its
 	 * paragraph): the redline's notes part declares them ignorable too, one made for the note as one the newer
 	 * document had.  A part made without it had w14:paraId where the schema allows none.

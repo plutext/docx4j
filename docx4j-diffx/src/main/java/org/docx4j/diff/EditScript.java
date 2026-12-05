@@ -103,6 +103,99 @@ final class EditScript {
 	static ChangeOrder order = ChangeOrder.DELETION_FIRST;
 
 	/**
+	 * T1 (CR-096 phase 6): whether a script's last changed region, where it runs to the script's end, keeps what the
+	 * two sides share at its END first, so that the paragraph's last full stop stays and the earlier one goes with the
+	 * sentence deleted or inserted: older "X edited. Y." against "X." is "X[. Y]." in Word, where a region's own rule
+	 * (its common start first) gives "X.[ Y.]".  Word's rounds w15 to w16b: a paragraph with a word replaced and its
+	 * last sentence deleted or inserted (K1 to K4, K9), and a sentence carried from the end to the middle (O132, S3).
+	 * Only where the script has an earlier changed region and a kept word before its first change: a paragraph whose
+	 * only change is its last sentence keeps the earlier stop (K0), and so does one whose first change starts it (UE).
+	 * PROVISIONAL: a description of those paragraphs, not a rule derived; one measured case goes the other way (KS: a
+	 * word replaced, a sentence inserted mid-paragraph, the same sentence deleted at the end: Word keeps the earlier
+	 * stop there).  Not final: the one place which decides.
+	 */
+	static boolean lastStopKept = true;
+
+	/**
+	 * T2 (CR-096 phase 6): whether a script's last changed region, where kept words follow it and it only deletes or
+	 * only inserts, takes the white space before it rather than the white space after: "fibeve[ zogedi vovade] mezefe"
+	 * in Word, where a region's own rule gives "fibeve [zogedi vovade ]mezefe" (K5, KP).  Under {@link #lastStopKept}'s
+	 * two conditions, and not where the script's only two changes delete and insert the same words (a phrase carried
+	 * within its paragraph: Word marks the space after both, SK1 to SK5, U8 to U20, UC).  PROVISIONAL, as T1.
+	 */
+	static boolean spaceBeforeLast = true;
+
+	/**
+	 * A script's changed regions as a first writing of it finds them, and from them what its last one does
+	 * ({@link #lastStopKept}, {@link #spaceBeforeLast}).  One per script: nothing is kept between two.
+	 */
+	private static final class LastRegion {
+		/** each changed region: {the words it deletes, the words it inserts}, and the kept words before it */
+		private final List<String[]> regions = new ArrayList<String[]>();
+		private final List<Integer> wordsBefore = new ArrayList<Integer>();
+		int words; // the kept words so far
+		int index; // the changed regions so far
+		int endFirstAt = -1; // T1: the region which keeps its common end first
+		boolean spaceBefore; // T2
+		private boolean decided;
+
+		void changed(List<XMLToken> deleted, List<XMLToken> inserted) {
+			if (!decided) {
+				StringBuilder dw = new StringBuilder(), iw = new StringBuilder();
+				for (XMLToken token : deleted) if (WordTokens.isWord(token)) dw.append(token.getValue()).append(' ');
+				for (XMLToken token : inserted) if (WordTokens.isWord(token)) iw.append(token.getValue()).append(' ');
+				regions.add(new String[] { dw.toString(), iw.toString() });
+				wordsBefore.add(words);
+			}
+			index++;
+		}
+
+		/** After the first writing: what the second does */
+		void decide() {
+			int total = words, n = regions.size();
+			decided = true;
+			words = 0;
+			index = 0;
+			if (n < 2 || wordsBefore.get(0) == 0) return; // one change; or the first change has no kept word before it
+			String[] first = regions.get(0), last = regions.get(n - 1);
+			if (wordsBefore.get(n - 1) == total) {
+				if (lastStopKept) endFirstAt = n - 1;
+				return;
+			}
+			if (!spaceBeforeLast || !(last[0].isEmpty() || last[1].isEmpty())) return;
+			// the same words carried elsewhere in the paragraph, its only two changes
+			if (n == 2 && (first[0] + first[1]).equals(last[0] + last[1]) && first[0].isEmpty() != last[0].isEmpty()) return;
+			spaceBefore = true;
+		}
+
+		/**
+		 * T2: the script's last run of deleted, or of inserted, text takes the equal white space before it and leaves
+		 * the one it ended with: MATCH(space) OP(t1 .. tk, space) becomes OP(space, t1 .. tk) MATCH(space).  Only
+		 * inside one w:t: the tokens either side are text, and unchanged.
+		 */
+		void rotate(List<Operator> ops, List<XMLToken> tokens) {
+			int e = ops.size() - 1;
+			while (e >= 0 && !(ops.get(e) != Operator.MATCH && tokens.get(e).getType() == XMLTokenType.TEXT)) e--;
+			if (e < 0) return;
+			Operator op = ops.get(e);
+			int b = e;
+			while (b - 1 >= 0 && ops.get(b - 1) == op && tokens.get(b - 1).getType() == XMLTokenType.TEXT) b--;
+			if (b - 1 < 0 || e + 1 >= ops.size()) return;
+			XMLToken before = tokens.get(b - 1), lastOne = tokens.get(e), after = tokens.get(e + 1);
+			if (ops.get(b - 1) != Operator.MATCH || before.getType() != XMLTokenType.TEXT || !WordTokens.isSpace(before)) return;
+			if (!WordTokens.isSpace(lastOne) || !lastOne.getValue().equals(before.getValue())) return;
+			if (ops.get(e + 1) != Operator.MATCH || after.getType() != XMLTokenType.TEXT) return;
+			if (b - 2 >= 0 && ops.get(b - 2) != Operator.MATCH) return; // (a change right before that space: left)
+			List<XMLToken> run = new ArrayList<XMLToken>(tokens.subList(b, e));
+			tokens.set(b - 1, lastOne);
+			ops.set(b - 1, op);
+			for (int k = 0; k < run.size(); k++) tokens.set(b + k, run.get(k));
+			tokens.set(e, before);
+			ops.set(e, Operator.MATCH);
+		}
+	}
+
+	/**
 	 * What is replaced: the older tokens deleted and the newer inserted, in the {@link #order}.  The one place
 	 * which decides that order, for a region of words and for content written whole inside a paragraph, a control
 	 * or a fallback alike.
@@ -493,7 +586,15 @@ final class EditScript {
 		});
 		List<Operator> written = new ArrayList<Operator>();
 		List<XMLToken> writtenTokens = new ArrayList<XMLToken>();
-		write(a, b, aligned, text.label, written, writtenTokens);
+		// The script's last changed region may give up other delimiters than the rest (LastRegion): which region that
+		// is, and whether it does, is known only once all are; so the regions are found first, then the script written
+		LastRegion last = new LastRegion();
+		if (lastStopKept || spaceBeforeLast) {
+			write(a, b, aligned, text.label, new ArrayList<Operator>(), new ArrayList<XMLToken>(), last);
+			last.decide();
+		}
+		write(a, b, aligned, text.label, written, writtenTokens, last);
+		if (last.spaceBefore) last.rotate(written, writtenTokens);
 		runsInOrder(written, writtenTokens, operators, tokens);
 	}
 
@@ -583,7 +684,8 @@ final class EditScript {
 		}
 	};
 
-	private static void write(View a, View b, List<Operator> aligned, boolean label, final List<Operator> operators, final List<XMLToken> tokens) {
+	private static void write(View a, View b, List<Operator> aligned, boolean label, final List<Operator> operators, final List<XMLToken> tokens,
+			LastRegion last) {
 		DiffHandler<XMLToken> out = new DiffHandler<XMLToken>() {
 			@Override
 			public void handle(Operator operator, XMLToken token) {
@@ -599,7 +701,7 @@ final class EditScript {
 			int n = operator != Operator.DEL ? ia++ : -1, o = operator != Operator.INS ? ib++ : -1;
 			String word = n >= 0 ? a.word.get(n) : b.word.get(o);
 			if (word == null) {
-				region(deleted, inserted, label, out);
+				region(deleted, inserted, label, out, last);
 				XMLToken token = o >= 0 ? b.atoms.get(o) : a.atoms.get(n); // a match: the older's, as diffx gives it
 				if (token.getType() == XMLTokenType.START_ELEMENT) {
 					open.push(operator);
@@ -629,7 +731,8 @@ final class EditScript {
 						inserted.addAll(nf);
 					}
 				} else {
-					region(deleted, inserted, label, out);
+					region(deleted, inserted, label, out, last);
+					last.words++;
 					out.handle(Operator.MATCH, nf.get(0));
 					List<XMLToken> od = of.subList(1, of.size()), nd = nf.subList(1, nf.size());
 					if (od.equals(nd)) {
@@ -641,11 +744,11 @@ final class EditScript {
 				}
 			}
 		}
-		region(deleted, inserted, label, out);
+		region(deleted, inserted, label, out, last);
 	}
 
 	/** Writes the open region, if any, and closes it: its common start, what is replaced, its common end */
-	private static void region(List<XMLToken> deleted, List<XMLToken> inserted, boolean label, DiffHandler<XMLToken> out) {
+	private static void region(List<XMLToken> deleted, List<XMLToken> inserted, boolean label, DiffHandler<XMLToken> out, LastRegion last) {
 		if (deleted.isEmpty() && inserted.isEmpty()) return;
 		boolean space = true;
 		for (XMLToken token : deleted) space &= WordTokens.isSpace(token);
@@ -657,11 +760,16 @@ final class EditScript {
 			while (start < d && start < i && deleted.get(start).equals(inserted.get(start))
 					&& (WordTokens.isSpace(deleted.get(start)) || ".".equals(deleted.get(start).getValue()))) start++;
 		} else {
+			if (!space && last.endFirstAt == last.index) {
+				// T1: the paragraph's last full stop is kept, and the earlier one goes with what is deleted or inserted
+				while (end < d && end < i && deleted.get(d - 1 - end).equals(inserted.get(i - 1 - end))) end++;
+			}
 			if (!space) {
-				while (start < d && start < i && deleted.get(start).equals(inserted.get(start))) start++;
+				while (start < d - end && start < i - end && deleted.get(start).equals(inserted.get(start))) start++;
 			}
 			while (end < d - start && end < i - start && deleted.get(d - 1 - end).equals(inserted.get(i - 1 - end))) end++;
 		}
+		if (start + end < d || start + end < i) last.changed(deleted, inserted);
 		for (XMLToken token : inserted.subList(0, start)) out.handle(Operator.MATCH, token);
 		replaced(deleted.subList(start, d - end), inserted.subList(start, i - end), out);
 		for (XMLToken token : inserted.subList(i - end, i)) out.handle(Operator.MATCH, token);

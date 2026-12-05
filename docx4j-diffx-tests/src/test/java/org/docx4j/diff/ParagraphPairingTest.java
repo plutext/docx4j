@@ -165,6 +165,9 @@ public class ParagraphPairingTest {
 	/** The redline's paragraphs: each its mark (INS, DEL or kept) and its text, [+inserted+] and [-deleted-] */
 	private static List<String> view(String redline) throws Exception {
 		List<String> out = new ArrayList<String>();
+		// (a move is read as the deletion and the insertion it is: these tests are of what is paired, split and
+		// marked; MovesAsWordComparesTest is of the moves, CR-096 phase 6)
+		redline = redline.replace("<w:moveFrom ", "<w:del ").replace("</w:moveFrom>", "</w:del>").replace("<w:moveTo ", "<w:ins ").replace("</w:moveTo>", "</w:ins>");
 		Matcher m = Pattern.compile("(?s)<w:p(?: [^>]*)?/>|<w:p[ >].*?</w:p>").matcher(redline.substring(redline.indexOf("<w:body")));
 		while (m.find()) {
 			String p = m.group();
