@@ -47,6 +47,7 @@ import org.docx4j.wml.Body;
 import org.docx4j.wml.CTFootnotes;
 import org.docx4j.wml.CTFtnEdn;
 import org.docx4j.wml.Document;
+import org.docx4j.wml.P;
 import org.junit.Test;
 
 /**
@@ -233,6 +234,56 @@ public class InsertedAndDeletedContentTest {
 		newer.save(saved);
 		WordprocessingMLPackage again = WordprocessingMLPackage.load(new java.io.ByteArrayInputStream(saved.toByteArray()));
 		assertEquals(3, again.getMainDocumentPart().getFootnotesPart().getContents().getFootnote().size());
+	}
+
+	/**
+	 * A notes part made for the redline saves the same each time (CR-096 phase 7).  Where the document uses
+	 * w14:paraId, a save gives one to every paragraph lacking it, at random; the part's two separator paragraphs are
+	 * given ids of the comparison's own, so that the redline is the same from one run to the next, as its notes carried
+	 * from the older document keep theirs.
+	 */
+	@Test
+	public void aNotesPartMadeForTheRedlineSavesTheSameEachTime() throws Exception {
+		String first = null;
+		for (int run = 0; run < 2; run++) {
+			WordprocessingMLPackage older = withFootnotes("Nota of the older."), newer = WordprocessingMLPackage.createPackage();
+			((P) older.getMainDocumentPart().getFootnotesPart().getContents().getFootnote().get(0).getContent().get(0)).setParaId("1C2D3E4F");
+			P withId = new P(); // the document uses the ids
+			withId.setParaId("0A1B2C3D");
+			newer.getMainDocumentPart().getContent().add(withId);
+			Differencer.nextId = 0;
+			Differencer d = new Differencer();
+			redline(d, body(FIRST), body(FIRST, noteParagraph(1)), newer.getMainDocumentPart().getRelationshipsPart(), older.getMainDocumentPart().getRelationshipsPart());
+			d.addComposedParts(newer);
+			String notes = savedPart(newer, "word/footnotes.xml");
+			assertEquals(notes, 1, count(notes, "<w:footnote [^>]*w:type=\"separator\"[^>]*>\\s*<w:p [^>]*w14:paraId=\"5E9A0001\""));
+			assertEquals(notes, 1, count(notes, "<w:footnote [^>]*w:type=\"continuationSeparator\"[^>]*>\\s*<w:p [^>]*w14:paraId=\"5E9A0002\""));
+			assertEquals(notes, 1, count(notes, "w14:paraId=\"1C2D3E4F\""));
+			if (first == null) first = notes;
+			else assertEquals(first, notes);
+		}
+	}
+
+	/** Where nothing uses w14:paraId, the separators of a notes part made for the redline are given none, as a save gives none */
+	@Test
+	public void aNotesPartMadeForTheRedlineHasNoIdsWhereNothingUsesThem() throws Exception {
+		WordprocessingMLPackage older = withFootnotes("Nota of the older."), newer = WordprocessingMLPackage.createPackage();
+		Differencer d = new Differencer();
+		redline(d, body(FIRST), body(FIRST, noteParagraph(1)), newer.getMainDocumentPart().getRelationshipsPart(), older.getMainDocumentPart().getRelationshipsPart());
+		d.addComposedParts(newer);
+		String notes = savedPart(newer, "word/footnotes.xml");
+		assertEquals(notes, 0, count(notes, "paraId"));
+	}
+
+	/** A part of the package as a save writes it */
+	private static String savedPart(WordprocessingMLPackage pkg, String name) throws Exception {
+		java.io.ByteArrayOutputStream saved = new java.io.ByteArrayOutputStream();
+		pkg.save(saved);
+		java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(saved.toByteArray()));
+		for (java.util.zip.ZipEntry e; (e = zip.getNextEntry()) != null;) {
+			if (name.equals(e.getName())) return new String(zip.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+		}
+		throw new AssertionError(name + " not saved");
 	}
 
 	/**

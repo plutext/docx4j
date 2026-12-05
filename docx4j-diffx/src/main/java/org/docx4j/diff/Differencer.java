@@ -571,6 +571,7 @@ public class Differencer {
 				adopt(mdp, part, r.getId(), java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Part, Boolean>()));
 			}
 		}
+		boolean hadFootnotes = mdp.getFootnotesPart() != null, hadEndnotes = mdp.getEndNotesPart() != null;
 		for (ComposedNote composed : composedNotes) {
 			notesOf(mdp, composed.footnote).add(composed.note);
 			// The note may hold markup of the namespaces its own part declared ignorable (w14:paraId, w15, w16se ..):
@@ -584,6 +585,8 @@ public class Differencer {
 				notes.setIgnorable(ignorableWith(notes.getIgnorable(), composed.ignorable));
 			}
 		}
+		if (!hadFootnotes && mdp.getFootnotesPart() != null) separatorIds(mdp, true);
+		if (!hadEndnotes && mdp.getEndNotesPart() != null) separatorIds(mdp, false);
 		for (Object[] inserted : insertedNotes) {
 			List<org.docx4j.wml.CTFtnEdn> notes = notes(mdp, (Boolean) inserted[0]);
 			if (notes == null) continue;
@@ -640,6 +643,50 @@ public class Differencer {
 		StringBuilder out = new StringBuilder();
 		for (String prefix : prefixes) out.append(out.length() == 0 ? "" : " ").append(prefix);
 		return out.toString();
+	}
+
+	/**
+	 * A notes part made here ({@link #notesOf}): its two separator paragraphs given a w14:paraId of this code's own,
+	 * the same each time, where the part's notes or the document use the ids.  There a save gives one to every
+	 * paragraph lacking it, chosen at random (core's ParaIds), and the redline was not the same from one run to the
+	 * next, the notes carried into the part keeping theirs (CR-096 phase 7).  Where nothing uses them, none is given,
+	 * as a save gives none.
+	 */
+	private static void separatorIds(org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart mdp, boolean footnote)
+			throws org.docx4j.openpackaging.exceptions.Docx4JException {
+		List<org.docx4j.wml.CTFtnEdn> notes = notes(mdp, footnote);
+		if (notes == null || !usesParaIds(notes) && !usesParaIds(mdp.getContent())) return;
+		for (org.docx4j.wml.CTFtnEdn note : notes) {
+			if (note.getType() == null) continue;
+			// (any value below 0x80000000: 5E9A0001 and 5E9A0002 a footnotes part's, 5E9A0003 and 5E9A0004 an endnotes part's)
+			int which = note.getType() == org.docx4j.wml.STFtnEdn.SEPARATOR ? 1
+					: note.getType() == org.docx4j.wml.STFtnEdn.CONTINUATION_SEPARATOR ? 2 : 0;
+			if (which == 0) continue;
+			for (Object o : note.getContent()) {
+				if (o instanceof P && (((P) o).getParaId() == null || ((P) o).getParaId().isEmpty())) {
+					((P) o).setParaId(String.format("5E9A%04X", which + (footnote ? 0 : 2)));
+				}
+			}
+		}
+	}
+
+	/** Whether any paragraph or row of this content has a w14:paraId (every branch of an mc:AlternateContent) */
+	private static boolean usesParaIds(Object content) {
+		final boolean[] found = new boolean[1];
+		new org.docx4j.TraversalUtil(content, new org.docx4j.TraversalUtil.CallbackImpl() {
+			@Override
+			public List<Object> apply(Object o) {
+				String id = o instanceof P ? ((P) o).getParaId() : o instanceof org.docx4j.wml.Tr ? ((org.docx4j.wml.Tr) o).getParaId() : null;
+				if (id != null && !id.isEmpty()) found[0] = true;
+				return null;
+			}
+
+			@Override
+			public boolean shouldTraverse(Object o) {
+				return !found[0];
+			}
+		}, org.docx4j.jaxb.McMode.ALL);
+		return found[0];
 	}
 
 	/** The redline document's footnotes, or endnotes: its part's, or a new part's, holding the two separator notes */
