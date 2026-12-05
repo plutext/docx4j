@@ -3037,6 +3037,9 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
          the sentence out. I5 was measured (pre18) only for a paragraph whose text moves whole; under the Mac target it
          now asks for that. The lead-in is a move again; no other redline of the 217 probe pairs changes, under either
          target. A test beside the others (`aLeadInMovedOutOfAParagraphOtherwiseDeleted`), failing without the fix.
+       - **The dev split on a78a18726:** only that pair's Mac redline differs from e5726aecc's, and no pair's score
+         moves (96.79 against the Mac references, 96.73 against the Windows ones); moves against the Mac references
+         7 ranges in 6 pairs, 4 of them Word for Mac's; the default's redlines have the same parts as befa8a38b's.
    - **Gates:** the default unchanged (the validity set, the benchmark under Windows rules); the Mac option scored by
      the benchmark, whose references are Word for Mac's. The gain there may be modest: its score counts words, not
      where marks land or the order of an insertion and a deletion.
