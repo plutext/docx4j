@@ -3057,7 +3057,8 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
        - **found on the way, older than phase 7:** a redline whose newer document has no notes part gets one from
          `addComposedParts` (afc420d99), and the separator paragraphs of that created part are given new `w14:paraId`
          values at each save, so those redlines (6 of the 415) aren't byte-reproducible run to run, `document.xml`
-         aside. Open: a fixed id, or none, on the created separators would make them so.
+         aside. Fixed (Jason: "fix this please"): the created part's separators are given ids of the comparison's
+         own where the document or the carried notes use the ids, and none where nothing does, as a save gives none.
    - **Gates:** the default unchanged (the validity set, the benchmark under Windows rules); the Mac option scored by
      the benchmark, whose references are Word for Mac's. The gain there may be modest: its score counts words, not
      where marks land or the order of an insertion and a deletion.
