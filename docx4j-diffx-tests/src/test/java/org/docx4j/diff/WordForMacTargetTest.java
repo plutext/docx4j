@@ -244,6 +244,26 @@ public class WordForMacTargetTest {
 	}
 
 	/**
+	 * A lead-in sentence moved out of a paragraph otherwise deleted to the start of a paired paragraph (met in a real
+	 * document pair, CR-096 phase 7): the older's paragraph emptied, the newer's empty one in its place.  Mac writes
+	 * the paragraph emptied as an empty one inserted and the older deleted, mark and all (w5's Z1), and the lead-in is
+	 * still a move, as Word for Mac moves it and Windows does: I5 (a paragraph deleted whole joined to another's start
+	 * is a move only where it outweighs the text it joins) is for a paragraph whose text moves whole, not a sentence.
+	 */
+	@Test public void aLeadInMovedOutOfAParagraphOtherwiseDeleted() throws Exception {
+		// (the paragraph which receives the lead-in outweighs the one it leaves, as I5 asks)
+		String lead = "Wexford rules.";
+		Body newer = body(anchor(1), p(lead + " " + A + " " + B_EDITED + " " + C), EMPTY, anchor(2)),
+				older = body(anchor(1), p(A + " " + B + " " + C), p(lead + " Ulmer varna welby."), anchor(2));
+		for (CompareTarget target : new CompareTarget[] { MAC, WINDOWS }) {
+			String redline = redline(newer, older, null, target);
+			assertTrue(target + ": " + redline, redline.contains("<w:moveTo ") && redline.contains("<w:moveFrom "));
+		}
+		mac(newer, older);
+		windows(newer, older);
+	}
+
+	/**
 	 * Round w15's ME: three paragraphs moved past three shorter ones, the middle one of the three edited.  Only the
 	 * paragraphs which are the same weigh: the three shorter stay, the two unedited move, and the edited one is
 	 * deleted and inserted whole.  Windows keeps the edited one's block in place and pairs it.

@@ -682,8 +682,12 @@ final class MoveMarkup {
 		if (!unit(pi.newer, to.s, to.e)) return false;
 		// I4
 		if (pd != pi && pd.kept && pi.kept && pd.older.substring(from.e).trim().isEmpty() && pi.newer.substring(to.e).trim().isEmpty()) return false;
-		// I5
+		// I5, only where the text moved is all of the paragraph's: what pre18 measured.  A sentence moved out of a
+		// paragraph Mac deletes whole, the rest of it deleted (a paragraph emptied, which Mac writes as an empty one
+		// inserted and the older deleted, mark and all: w5's Z1), is a move by I2 to I4 alone, as Word for Mac moves it
+		// (a lead-in sentence moved out to a paired paragraph's start, met in a real document pair: CR-096 phase 7)
 		if (wholeToStart && pi.whole == INS && pd.kept && pd.older.substring(0, from.s).trim().isEmpty() && !travels(pi, pd)
+				&& pi.newer.substring(0, to.s).trim().isEmpty() && pi.newer.substring(to.e).trim().isEmpty()
 				&& weight(pi.newer) <= weight(pd.older) - weight(from.text())) return false;
 		return true;
 	}
