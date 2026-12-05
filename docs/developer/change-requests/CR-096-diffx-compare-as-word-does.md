@@ -2120,8 +2120,23 @@ docx4j (5c) pairs every first-sentence and extension case, and writes every labe
            with both marks in one `m:r`. The mark always wraps `m:t`, inside the run: diffx2wml's run template is
            applied one level down. Word's form, which the schema allows, wraps the run: `w:ins > m:r`
            (CT_RunTrackChange admits math), as CR-043 §3.2 reads it.
-       - **Still to run:** the benchmark (dev, then test); the content findings; then the three schema defects to
-         Jason, with whether Word opens those redlines.
+         - **The content findings are all real** (the validity session, at a9541f850): each element is absent from the
+           raw redline, where the input has it. None of these is in the 100-pair validity set.
+           1. Runs holding `w:footnoteReference` or `w:endnoteReference` are dropped from inserted and deleted
+              content (11 pairs on accept, 8 on reject).
+           2. A deleted run's `mc:AlternateContent` holding an embedded object (Choice `w:object` with an OLE object,
+              Fallback a drawing) is written as an empty `mc:Choice` and no Fallback: the object is gone on reject
+              (5 pairs, one source document).
+           3. A deleted paragraph holding only a VML text box (`w:pict` with `v:textbox`) isn't in the redline at all,
+              its mark and its text with it (7 pairs). It is the one text-reject failure of the 415.
+           4. An inserted VML text box's `w:pict` run isn't marked, though its text box's paragraph is, so rejecting
+              leaves an empty shape (4 pairs).
+           5. A deleted `w:fldSimple` is unwrapped, its result run deleted: rejecting gives back the text but not the
+              field (3 pairs).
+           6. An inserted `w:fldSimple` has only its result run marked, inside it, so rejecting leaves an empty field.
+              The schema doesn't allow `w:fldSimple` inside `w:ins`, so it needs another form (3 pairs).
+       - **Still to run:** the benchmark (dev, then test); dating the six content defects; then the nine defects (three
+         schema, six content) to Jason.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
