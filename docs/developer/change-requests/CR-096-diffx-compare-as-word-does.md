@@ -3002,8 +3002,10 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
        check added after Fable's tests caught a `w:moveTo` holding `w:delText`, which phase 6's accept/reject gate,
        reading `w:t` and `w:delText` alike, couldn't see). docx4j-diffx-tests 234 run, 0 failures, 1 skipped.
      - **Left differing under Mac** (14 pairs): w3 columns (95 lines) and tables (16) and w5 cells5 (12), D14's
-       cells and the property changes Mac records differently (no `w:trPrChange` on a row losing a cell, which docx4j
-       misses on Windows too; D5, D8, where Mac records none; D6, where Mac records the grid); w18 copies18 (36), the
+       cells and the property changes Mac records differently (a row given a cell with the grid unchanged, D8: Mac
+       writes the `w:cellIns` alone, where Windows and docx4j record the grid and the cells' properties too; a cell
+       split, D5: Mac records the row's properties too; a row losing a cell: docx4j writes no `w:trPrChange`, a miss
+       on Windows too); w18 copies18 (36), the
        copies docx4j misses on Windows too; w6 mid6 and t7 (12, 6), D13; w15 ME's MS case (6: Mac keeps G, T, S
        where the heaviest chain is G, L, S; a plain greedy diff of the paragraph lists gives Mac's); w18 TN (5: Mac
        splits and moves the sentence as a paragraph, the deleted space at its head); and six pairs of 2 to 4 lines,
