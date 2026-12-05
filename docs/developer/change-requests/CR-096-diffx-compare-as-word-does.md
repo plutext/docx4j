@@ -895,6 +895,28 @@ docx4j (5c) pairs every first-sentence and extension case, and writes every labe
   the inserted paragraph, before its mark. docx4j writes it at the head of the paired paragraph. The text is the
   same either way.
 
+### 3.13 Round w14: how Word writes inserted and deleted content (5 December 2026)
+
+Sixteen compare pairs on Word 16.0.20326.20318 (`dx17-cr096-w14`; Jason: "Word round, then fix (Recommended)"), the
+invented-text reproductions of §4 phase 5's older defects. All ran clean, and Word opened every package without a
+repair. In each, Word keeps the content whole inside its mark, and carries the parts it needs into the redline:
+
+| Content | Word's redline | docx4j (a9541f850) |
+|---|---|---|
+| a math paragraph inserted or deleted | each `m:r` holds `w:ins`/`w:del` around its `m:t`, as docx4j writes it (Word's own form; the schema has no place for it); and each structure's `m:ctrlPr` holds an empty `w:ins`/`w:del` | the runs as Word; no `m:ctrlPr` marked, so a structure can't go on reject |
+| a math structure replaced | the old structure deleted and the new inserted, each `m:ctrlPr` marked | both marks in one `m:r` |
+| note references in inserted or deleted text | the reference runs inside the `w:ins` or `w:del` | dropped |
+| an embedded object's `mc:AlternateContent` deleted | `w:del > w:r > w:object` (the Choice's VML and OLE object, no `mc:AlternateContent`); the workbook and image carried | an empty `mc:Choice`, no Fallback, no parts |
+| a VML text box deleted (or replaced) | `w:del > w:r > w:pict`, its own paragraphs marked deleted, mark and text | gone |
+| a VML text box inserted | `w:ins > w:r > w:pict`, its paragraphs marked inserted | the `w:pict` run unmarked |
+| a simple field deleted | a complex field inside `w:del`: `fldChar` begin, `w:delInstrText`, separate, the result as `w:delText`, end | unwrapped: the result's text only |
+| a simple field inserted | a complex field inside `w:ins`, with `w:instrText` | the result marked inside `w:fldSimple` |
+| a chart deleted | `w:del > w:r > w:drawing … c:chart r:id`; the chart part, its relationships and its workbook carried | no `r:id`, no parts |
+| a SmartArt diagram deleted | `w:del > w:r > w:drawing … dgm:relIds r:dm r:lo r:qs r:cs`; the data, layout, quickStyle, colors and drawing parts carried | no relationship attributes, no parts |
+
+Strict inputs (the object, the chart, the diagram) give the same as Transitional. So the math "schema error" is
+Word's own form. The math defect is only the structures' `m:ctrlPr`, which leaves seven defects to fix.
+
 ## 4. Phases
 
 0. **Word's compare probed through the bridge** (D3, D4). This goes with phases 3 to 5 and doesn't hold up 1 and 2.
@@ -2170,7 +2192,16 @@ docx4j (5c) pairs every first-sentence and extension case, and writes every labe
          - No guard line, nothing written whole, structural failures 0. The seven synthetic shapes are as at 5c.
          - **The median pair took 2.6 s on a quiet machine,** the same as 5c's. This answers 5d's timings, which were
            taken under load.
-       - **Still to run:** the benchmark's test split (Jason's word, in its session); round w14; the fixes.
+       - **Round w14 read** (§3.13): Word's form for each. The math run form is Word's own, so seven defects remain:
+         - the math structures' `m:ctrlPr`;
+         - note references;
+         - the deleted object;
+         - VML text boxes, deleted and inserted;
+         - simple fields, deleted and inserted;
+         - charts and diagrams deleted, with their parts.
+
+         They go to Fable.
+       - **Still to run:** the benchmark's test split (running); the seven fixes.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
