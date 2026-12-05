@@ -2160,7 +2160,17 @@ docx4j (5c) pairs every first-sentence and extension case, and writes every labe
          - Round w14 is staged with 16 pairs: the math paragraph, the note references, the object, the VML text
            boxes, the simple fields, and a chart and a diagram deleted (Transitional and Strict). All have invented
            text.
-       - **Still to run:** the benchmark (dev, then test); round w14; the fixes.
+       - **The benchmark, dev** (a9541f850, 5d with the crash fix; 5 December 2026):
+         - 96.748 against the Mac references and 96.781 against the Windows ones, as 5c.
+         - Two pairs changed, both by R20, and both now exactly as Word writes them:
+           - a typed `2.` paragraph extended, with its label kept and the rest inserted, after an unchanged list item;
+           - a paragraph cut to its typed label alone, paired at 0.9%.
+         - The three pairings below 13.3% on dev are all Word's. R15's new condition dropped nothing, since dev has none
+           of test's 20.
+         - No guard line, nothing written whole, structural failures 0. The seven synthetic shapes are as at 5c.
+         - **The median pair took 2.6 s on a quiet machine,** the same as 5c's. This answers 5d's timings, which were
+           taken under load.
+       - **Still to run:** the benchmark's test split (Jason's word, in its session); round w14; the fixes.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
