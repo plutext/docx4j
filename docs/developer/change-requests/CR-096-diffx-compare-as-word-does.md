@@ -2061,7 +2061,28 @@ docx4j (5c) pairs every first-sentence and extension case, and writes every labe
            rest are run splits. Accept and reject are exact on all 57, checked by paragraph.
          - The benchmark's six shapes and the validity variants are as at 5c. No golden moves. docx4j-diffx-tests
            gives 166 pass and 1 skipped.
-       - **Still to run:** 5d's validity set and the benchmark.
+       - **The validity set on 7d3c2f75c** (5 December 2026): nothing changed. Every redline of the 100 pairs, the 90
+         synthetic pairs and the seven variants is byte-identical to 5c's, and every check holds as at 5c. A source
+         build gives the same. The set has no case for R15's new condition or for R20.
+       - **Two crashes on a wider set of real pairs** (the validity session's 415 pairs, outside the validity set),
+         where the comparison fails ("diffWorker failed") instead of writing a redline:
+         - **Phase 5's own.** A `NoSuchElementException` comes from diffx's algorithm, called from `EditScript.of`
+           with phase 5's view and equality. It first appears at 5b (235443962) and is still there at 5d. Nothing
+           catches it. The driver should fall back to the next script there, and the cause is to find from an
+           invented-text reproduction, which the validity session is making.
+         - **Older than phase 5, a pre-release producer.** The older document declares `wps` as
+           `http://schemas.microsoft.com/office/word/2008/6/28/wordprocessingShape`, Office 2010's pre-release
+           namespace (its `wpc`, `wpg`, `wpi`, `wp14` and `w14` are pre-release too). It has a run-level
+           `mc:AlternateContent` whose Choice requires it.
+           - In the DOM the comparison builds, every unprefixed attribute inside that element has no local name (DOM
+             level 1). diffx's loader then throws "Attribute must have a name".
+           - It fails the same at every build back to 4c. With `wps` rebound to the 2010 namespace, it loads.
+           - With the namespace rebound, docx4j-core then fails in `TraversalUtil.handleGraphicData` (a null
+             `w:txbxContent`), on a text box whose `wps:txbx` holds no content.
+           - Per Jason's rule for broken producers (name the producer, gather how often it occurs, decide later),
+             neither is fixed yet.
+           - Reproduction: the validity session's `load-nameless` (invented letters).
+       - **Still to run:** the benchmark (dev, then test); the fix for phase 5's crash.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
