@@ -2081,6 +2081,9 @@ docx4j (5c) pairs every first-sentence and extension case, and writes every labe
              `w:txbxContent`), on a text box whose `wps:txbx` holds no content.
            - Per Jason's rule for broken producers (name the producer, gather how often it occurs, decide later),
              neither is fixed yet.
+           - **How often:** 7 of the kept corpus's 3,242,806 documents declare the pre-release `wps`, and each of the
+             other five pre-release namespaces. The 2010 `wps` is declared by 2,878,687. This is the portfolio's xmlns
+             histogram, 5 December 2026.
            - Reproduction: the validity session's `load-nameless` (invented letters).
        - **Still to run:** the benchmark (dev, then test); the fix for phase 5's crash.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
