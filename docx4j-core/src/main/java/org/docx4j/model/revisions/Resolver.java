@@ -851,14 +851,33 @@ final class Resolver {
 			List<Piece> pieces = piecesOf(op.story.root);
 			Piece half = halfOf(pieces, t.item);
 			if (half == null || half.names.isEmpty()) return false;
-			String name = half.names.get(0);
+			// The move's name; and with it any move whose range starts inside one of this move's halves.  Word's
+			// compare writes two sentences moved together as two named ranges in ONE w:moveFrom (and one w:moveTo): the
+			// second range starts, and the first ends, inside the wrapper (CR-096 section 3.15, UT).  The wrapper is the
+			// one half of both moves, so resolving it resolves both; left to the first name alone, the second range's
+			// markers stayed behind once the wrapper, which is all that would have resolved them, was gone.
+			Set<String> moved = new LinkedHashSet<String>();
+			moved.add(half.names.get(0));
 			Set<BigInteger> ids = new LinkedHashSet<BigInteger>();
-			for (Piece piece : pieces) if (piece.kind == Kind.START && name.equals(piece.name)) ids.add(piece.id);
 			List<Piece> mine = new ArrayList<Piece>();
-			for (Piece piece : pieces) {
-				if ((piece.kind == Kind.START && name.equals(piece.name)) || (piece.kind == Kind.END && ids.contains(piece.id))
-						|| ((piece.kind == Kind.HALF || piece.kind == Kind.MARK || piece.kind == Kind.INNER) && piece.names.contains(name))) {
-					mine.add(piece);
+			for (boolean grew = true; grew; ) {
+				grew = false;
+				ids.clear();
+				mine.clear();
+				for (Piece piece : pieces) if (piece.kind == Kind.START && moved.contains(piece.name)) ids.add(piece.id);
+				for (Piece piece : pieces) {
+					if ((piece.kind == Kind.START && moved.contains(piece.name)) || (piece.kind == Kind.END && ids.contains(piece.id))
+							|| ((piece.kind == Kind.HALF || piece.kind == Kind.MARK || piece.kind == Kind.INNER) && !java.util.Collections.disjoint(piece.names, moved))) {
+						mine.add(piece);
+					}
+				}
+				for (Piece piece : mine) {
+					if (piece.kind != Kind.HALF) continue;
+					List<Object> inside = Trees.children(Trees.unwrap(piece.item));
+					if (inside == null) continue;
+					for (Piece start : pieces) {
+						if (start.kind == Kind.START && start.owner == inside && moved.add(start.name)) grew = true;
+					}
 				}
 			}
 			boolean anyFrom = false, anyTo = false;
