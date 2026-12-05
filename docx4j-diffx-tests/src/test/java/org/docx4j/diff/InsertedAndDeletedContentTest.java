@@ -235,6 +235,42 @@ public class InsertedAndDeletedContentTest {
 		assertEquals(3, again.getMainDocumentPart().getFootnotesPart().getContents().getFootnote().size());
 	}
 
+	/**
+	 * A carried note keeps markup of the namespaces its own notes part declared ignorable (a w14:paraId on its
+	 * paragraph): the redline's notes part declares them ignorable too, one made for the note as one the newer
+	 * document had.  A part made without it had w14:paraId where the schema allows none.
+	 */
+	@Test
+	public void aComposedNotesIgnorableNamespaces() throws Exception {
+		for (int made = 0; made < 2; made++) {
+			WordprocessingMLPackage older = withFootnotes("Nota of the older."), newer = made == 1 ? WordprocessingMLPackage.createPackage() : withFootnotes("Nota of the newer.");
+			CTFootnotes notes = older.getMainDocumentPart().getFootnotesPart().getContents();
+			notes.setIgnorable("w14 w15");
+			((org.docx4j.wml.P) notes.getFootnote().get(0).getContent().get(0)).setParaId("1A2B3C4D");
+			Differencer d = new Differencer();
+			redline(d, body(FIRST), body(FIRST, noteParagraph(1)), newer.getMainDocumentPart().getRelationshipsPart(), older.getMainDocumentPart().getRelationshipsPart());
+			d.addComposedParts(newer);
+			java.io.ByteArrayOutputStream saved = new java.io.ByteArrayOutputStream();
+			newer.save(saved);
+			String xml = null;
+			java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(saved.toByteArray()));
+			for (java.util.zip.ZipEntry e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) {
+				if (!e.getName().equals("word/footnotes.xml")) continue;
+				java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+				byte[] buffer = new byte[4096];
+				for (int n = zip.read(buffer); n > 0; n = zip.read(buffer)) b.write(buffer, 0, n);
+				xml = new String(b.toByteArray(), "UTF-8");
+			}
+			String rootTag = xml.substring(xml.indexOf("<w:footnotes"), xml.indexOf('>', xml.indexOf("<w:footnotes")));
+			assertTrue(rootTag, Pattern.compile("mc:Ignorable=\"[^\"]*\\bw14\\b[^\"]*\"").matcher(rootTag).find());
+			assertTrue(rootTag, Pattern.compile("mc:Ignorable=\"[^\"]*\\bw15\\b[^\"]*\"").matcher(rootTag).find());
+			assertTrue(rootTag, rootTag.contains("xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"") && rootTag.contains("xmlns:mc="));
+			assertEquals(xml, 1, count(xml, "w14:paraId=\"1A2B3C4D\""));
+			WordprocessingMLPackage again = WordprocessingMLPackage.load(new java.io.ByteArrayInputStream(saved.toByteArray()));
+			assertEquals(made == 1 ? 3 : 2, again.getMainDocumentPart().getFootnotesPart().getContents().getFootnote().size());
+		}
+	}
+
 	/** Where the documents' relationships aren't given, a deleted note's reference is left out: it would name no note */
 	@Test
 	public void aNoteReferenceDeletedWithoutItsNote() throws Exception {

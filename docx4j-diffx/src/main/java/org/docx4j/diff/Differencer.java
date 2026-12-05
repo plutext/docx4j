@@ -334,10 +334,13 @@ public class Differencer {
 	private static final class ComposedNote {
 		final boolean footnote;
 		final org.docx4j.wml.CTFtnEdn note;
+		/** the mc:Ignorable of the notes part it comes from: the prefixes its markup may use (w14:paraId ..) */
+		final String ignorable;
 
-		ComposedNote(boolean footnote, org.docx4j.wml.CTFtnEdn note) {
+		ComposedNote(boolean footnote, org.docx4j.wml.CTFtnEdn note, String ignorable) {
 			this.footnote = footnote;
 			this.note = note;
+			this.ignorable = ignorable;
 		}
 	}
 
@@ -400,7 +403,8 @@ public class Differencer {
 			org.docx4j.wml.CTFtnEdn copy = XmlUtils.deepCopy(note);
 			copy.setId(next);
 			markRuns(copy.getContent(), true, author, date);
-			pd.composedNotes.add(new ComposedNote(footnote, copy));
+			org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart olderPart = (org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart) ((RelationshipsPart) relsOlder).getSourceP();
+			pd.composedNotes.add(new ComposedNote(footnote, copy, footnote ? olderPart.getFootnotesPart().getContents().getIgnorable() : olderPart.getEndNotesPart().getContents().getIgnorable()));
 			pd.composedNoteIds.put(key, next.toString());
 			log.info("Composed the older document's " + kind + " " + id + " as note " + next);
 			return next.toString();
@@ -529,6 +533,16 @@ public class Differencer {
 		}
 		for (ComposedNote composed : composedNotes) {
 			notesOf(mdp, composed.footnote).add(composed.note);
+			// The note may hold markup of the namespaces its own part declared ignorable (w14:paraId, w15, w16se ..):
+			// the redline's notes part declares them so too, a part made here as one the package had.  Without it
+			// such an attribute is not allowed where it stands.  (The part's marshalling declares each prefix named.)
+			if (composed.footnote) {
+				org.docx4j.wml.CTFootnotes notes = mdp.getFootnotesPart().getContents();
+				notes.setIgnorable(ignorableWith(notes.getIgnorable(), composed.ignorable));
+			} else {
+				org.docx4j.wml.CTEndnotes notes = mdp.getEndNotesPart().getContents();
+				notes.setIgnorable(ignorableWith(notes.getIgnorable(), composed.ignorable));
+			}
 		}
 		for (Object[] inserted : insertedNotes) {
 			List<org.docx4j.wml.CTFtnEdn> notes = notes(mdp, (Boolean) inserted[0]);
@@ -571,6 +585,21 @@ public class Differencer {
 			own.getRelationships().getRelationship().remove(r);
 			adopt(part, (Part) child[1], r.getId(), seen);
 		}
+	}
+
+	/** An mc:Ignorable value with another's prefixes added to it; null where neither names any */
+	private static String ignorableWith(String ignorable, String more) {
+		java.util.Set<String> prefixes = new java.util.LinkedHashSet<String>();
+		for (String value : new String[] { ignorable, more }) {
+			if (value == null) continue;
+			for (String prefix : value.trim().split("\\s+")) {
+				if (!prefix.isEmpty()) prefixes.add(prefix);
+			}
+		}
+		if (prefixes.isEmpty()) return null;
+		StringBuilder out = new StringBuilder();
+		for (String prefix : prefixes) out.append(out.length() == 0 ? "" : " ").append(prefix);
+		return out.toString();
 	}
 
 	/** The redline document's footnotes, or endnotes: its part's, or a new part's, holding the two separator notes */
