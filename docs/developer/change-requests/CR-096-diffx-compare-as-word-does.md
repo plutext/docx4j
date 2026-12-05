@@ -1026,9 +1026,11 @@ order of one swap's two marks (T4).
 - A phrase moved within its sentence is not a move, at 1 to 20 words, ending at a comma or not, with another word of
   the paragraph edited or not (SK1 to SK5, U8, U12, U20, UC, KP).
 - A moved sentence with a word changed is not a move (UE).
-- 1 3 2 (O132, w15's S3, and KS with an edit) and 3 2 1 (O321) aren't moved. In both, Word keeps the paragraph's
-  last full stop, so the deleted and inserted text is no longer a whole sentence: `rapibi[-. Fifulo … zegeni-].`
-  docx4j keeps the other full stop.
+- 1 3 2 (O132, w15's S3) and 3 2 1 (O321) aren't moved. In O132, Word keeps the paragraph's last full stop, so the
+  deleted and inserted text is no longer a whole sentence: `rapibi[-. Fifulo … zegeni-].` docx4j keeps the other
+  full stop. KS, the same with a word of the first sentence edited, isn't moved either; there Word keeps the first
+  full stop (`gagunu.[- Kufema … virure.-]`), as docx4j does. (Corrected after Fable's design review: this first
+  read KS as keeping the last.)
 
 **Between paragraphs: by where the text sits.**
 
@@ -1057,15 +1059,16 @@ order of one swap's two marks (T4).
 **Tables.**
 - A paragraph moved within one cell is a move. It is written as at the body's end: the cell's last mark is never
   marked (T1).
-- Between two cells of a row, between rows, and between two tables, a paragraph is deleted and inserted, not moved
-  (T2, T3, T6; w15's C7 to C9).
+- Between two cells of a row, between rows, and between two tables, a whole paragraph is deleted and inserted, not
+  moved (T2, T3, T6; w15's C7 to C9). For text inside paragraphs that keep other text, between rows or tables is
+  unmeasured: T3 and T6 are end-to-end shapes, which wouldn't move in the body either.
 - Two one-paragraph cells swapped in a row move inline. Each cell's paragraph holds a `w:moveTo` of the other's text
   and then a `w:moveFrom` of its own, its mark kept (T4, as round w3).
 
 **Where a delimiter falls (phase 5's ties).** Several differences from docx4j have nothing to do with moves. In a
 paragraph edited elsewhere too, Word keeps the paragraph's last full stop and marks the earlier one with the
 sentence:
-- `senado[-. Mekepe … tagato-].` against docx4j's `senado.[- Mekepe … tagato.-]` (K1 to K4, K9; also O132, O321);
+- `senado[-. Mekepe … tagato-].` against docx4j's `senado.[- Mekepe … tagato.-]` (K1 to K4, K9; also O132);
 - unedited, it marks the sentence and its own full stop, as docx4j does (K0, S2, R6).
 
 Word also marks the space before a deleted or inserted phrase where docx4j marks the one after:
@@ -2524,6 +2527,46 @@ These change no word and no score, but they decide whether moved text is a whole
      - Next (D12): Fable builds paragraph and sentence moves together. The probe pairs of rounds w1, w3, w8, w15, w16
        and w16b are its expectations: the unexplained cases go to Fable as open, and the delimiter ties as part of
        the build.
+   - **The design** (Fable, 5 December; reviewed by Opus). The benchmark session's count by position came first:
+     between paragraphs, an end-to-end move happens only where one end paragraph keeps no other text (23 of 31 had
+     none at either end, and the one with text at both was within one paragraph). Start-of-paragraph labels move
+     regardless. The design:
+     - **Which side stays:** the container's alignment keeps the most text in order (the heaviest common
+       subsequence of identical items, by characters), a tie keeping the older's first. It replaces the count LCS
+       and R14's one-anchor crossing, and so changes alignments beyond moves. It applies only with moves on.
+     - **A move outranks a pairing:** an unanchored paragraph whose text is an unanchored paragraph's on the other
+       side, in one container, is kept out of phase 4's pairing.
+     - **The markup:** a new pass over the finished redline (`MoveMarkup`) finds deleted and inserted text that is the
+       same, applies the rules, and rewrites `w:del`/`w:ins` as Word's move markup. A container it can't settle is
+       left as written, and logged. `diffx2wml.xslt` is unchanged.
+     - **Rules for whole paragraphs:** P1 to P7, as §3.14.
+     - **Rules for moves inside paragraphs:** I1 to I9.
+       - Candidates: deleted and inserted text with the same core, and each sentence of a run of sentences.
+       - The unit: whole sentences, or all of a paragraph's text, on at least one side.
+       - The container: one, or two cells of a row.
+       - I4: no end-to-end move between paragraphs that both keep other text.
+       - I5: W9's shape.
+       - The spaces, one range per sentence, and `w:moveTo` first where the two meet.
+       - It fits every probe case but R7, KS's full stop and O321's first full stop.
+     - **Delimiter ties:** T1 and T2, on a paragraph's last change only.
+       - Probe paragraphs differing from Word, with moves read as deletions and insertions, go from 70 to 59 on 71
+         pairs. Rounds 1 to 13 are unchanged.
+       - KS is the one loss. Like phase 5's `tiesLate`, both are switches and provisional.
+     - **A switch:** `Differencer.setCompareMoves`, and `docx4j.diff.compareMoves` in `docx4j.properties`, default
+       true. With it off, the output is byte for byte today's.
+     - **Core:** accept and reject are exact on Word's own move redlines but one form. In UT, Word puts a second
+       range's markers inside one `w:moveFrom`, and core leaves them behind. That is a small fix, in this phase.
+     - **Size:** about 1,100 lines of Java, 40 in core and 600 of tests. Hash maps and a Fenwick tree, nothing
+       quadratic.
+   - **Review decisions** (Opus, 5 December):
+     - **W9 (I5):** follow the references, not the probe. I5 stays as a switch, off by default, and W9 is a named
+       misfit. The references hold 4 moves from a whole paragraph to another's start; W9 is one purpose-built case.
+     - **T1 and T2:** built, with KS lost: net 11 paragraphs to Word's form, none in rounds 1 to 13.
+     - **With moves off:** today's alignment, so that the switch reproduces today's output exactly. Which side Word
+       keeps with moves off is unmeasured.
+     - **R7:** left as a deletion and an insertion, a named misfit. The words marked are the same.
+     - **Text inside paragraphs between rows or tables:** off until measured. Between two cells of one row is on (T4,
+       w3).
 7. **A Word for Mac target, chosen by an option** (D10).
    - Windows Word stays the default (D9). An option chooses Word for Mac's forms where Mac's Compare decides
      differently (§3.7): a property in `docx4j.properties`, and a setting on `Differencer` for a caller. The plan code
