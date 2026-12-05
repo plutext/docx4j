@@ -2233,7 +2233,23 @@ Word's own form. The math defect is only the structures' `m:ctrlPr`, which leave
          - The benchmark holds none of these elements (no notes, objects, VML, simple fields, charts, diagrams or
            math), so it can't move. The gate is the validity set and its 415 pairs, with the wrappers calling the
            helper.
-       - **Still to run:** the validity set and the 415 pairs on 962063c43, the wrappers calling the helper.
+       - **On afc420d99, the validity session's wrapper calling the helper** (5 December 2026):
+         - **The validity set:** content exact 100 of 100 on accept and on reject. It was 97 and 94 at 5c, 5d and
+           a9541f850; the set did hold some of these kinds, unchanged between builds. Every other check holds.
+           - 15 redlines changed:
+             - math structures' `m:ctrlPr` marked (4 pairs);
+             - note references kept (4);
+             - VML text boxes inside the mark (3);
+             - a deleted simple field as a complex field (1);
+             - `wp14:anchorId`/`editId` kept on drawings (5).
+         - **The wider 415 pairs:** 414 complete (the pre-release one at load, as known). Content and text are exact
+           on all 414 (they were 403/393 and 413), and no script failed. The chart and diagram relationship schema
+           errors are gone.
+         - **All 13 reproductions are fixed:** schema-valid, content exact, no dangling relationship.
+         - **One new schema finding:** where the newer has no notes part, the one `addComposedParts` creates has no
+           `mc:Ignorable`. So the carried notes' `w14` attributes are not ignorable: "not allowed" in 6 pairs. A fix
+           is with Fable.
+       - **Still to run:** the notes part's `mc:Ignorable`.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
