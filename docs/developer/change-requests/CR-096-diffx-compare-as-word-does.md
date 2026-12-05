@@ -2113,8 +2113,15 @@ docx4j (5c) pairs every first-sentence and extension case, and writes every labe
              - a `w:pgMar` without `w:header`, `w:footer` and `w:gutter` (2 pairs).
            - **Content, unexamined:** note and endnote references short after accept in 11 pairs; objects, pictures
              and simple fields differing after reject in 21. Some may be the check's own artefacts.
-       - **Still to run:** the benchmark (dev, then test); dating the older findings, and whether Word opens those
-         redlines.
+         - **Dated** (the validity session, at 0057c2a8c, before CR-096, and at bbcc0f209): all three schema findings
+           are there, in the same pairs with the same counts. None came with CR-096.
+         - **The math form** (an invented-text reproduction, `math-insdel`): every inserted or deleted math run is
+           written `m:r > w:rPr, w:ins > m:t` (or `w:del`). An edited one is `m:r > w:rPr, w:ins > m:t, w:del > m:t`,
+           with both marks in one `m:r`. The mark always wraps `m:t`, inside the run: diffx2wml's run template is
+           applied one level down. Word's form, which the schema allows, wraps the run: `w:ins > m:r`
+           (CT_RunTrackChange admits math), as CR-043 §3.2 reads it.
+       - **Still to run:** the benchmark (dev, then test); the content findings; then the three schema defects to
+         Jason, with whether Word opens those redlines.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
