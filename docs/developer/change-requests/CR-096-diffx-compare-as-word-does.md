@@ -2615,6 +2615,13 @@ These change no word and no score, but they decide whether moved text is a whole
        - **One regression:** one wider pair, with moves on only, has a stretch of 12 body paragraphs (some in cells)
          that phase 5 diffed finely. The guard now writes it whole ("matched <r> inside a deleted element"). Text and
          paragraphs stay exact. A reproduction is being made, for Fable to fix.
+     - **Word opens the move markup** (round `dx17-cr096-w17`, Jason: "Yes, stage w17 (Recommended)"): docx4j's
+       redlines of the 18 probe pairs holding moves, opened and saved by Word 16.0.20326.20318. All 18 opened
+       silently, with no repair and no dialog, and no move was dropped. 16 kept every count of moves, ranges,
+       insertions and deletions. In the other 2, Word only regrouped wrappers, the moved text unchanged:
+       - edit15's per-run `w:moveTo` wrappers became one (EB);
+       - unit16's two sentences moved together went into one wrapper per side, Word's own form for UT.
+       Merging adjacent wrappers of one range is left as a polish.
 7. **A Word for Mac target, chosen by an option** (D10).
    - Windows Word stays the default (D9). An option chooses Word for Mac's forms where Mac's Compare decides
      differently (§3.7): a property in `docx4j.properties`, and a setting on `Differencer` for a caller. The plan code
