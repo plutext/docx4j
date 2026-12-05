@@ -2760,7 +2760,11 @@ rest. So the benchmark's krb-047 isn't this shape alone.
          all keep the 13-word tail in place and move, or delete and insert, the shorter paragraph, as the side
          holding more text stays. All are exact. Word's form for them is unmeasured: a tail moving with no paragraph
          between, and a far paragraph shorter than the tail.
-     - **To run:** a Word open check of the new forms (round w19) and benchmark dev.
+     - **Word opens the new forms** (round `dx17-cr096-w19`): docx4j's redlines of tail18, pre18, copies18, reach16
+       and whole16, opened and saved by Word 16.0.20326.20318. All 5 opened silently, with no repair and no dialog.
+       Every count of moves, ranges, insertions and deletions, and the moved text in order, is the same after Word's
+       re-save. Word regrouped no wrapper, as it did in w17 before wrappers were merged.
+     - **To run:** benchmark dev.
      - **The moves that differ from the benchmark's Windows references** (its dev split, read by shape): no rule
        change, as no clean cause was found without a Word round. Each is named with what such a round would vary:
        - Word keeps text in place where docx4j moves a span to a whole paragraph (2): a paragraph divided, a part
