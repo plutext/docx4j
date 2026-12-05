@@ -3014,6 +3014,21 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
        the join changed, a fill beside a table or control; on Windows, the reverses the mirror predicts but nobody
        has measured (a merge whose first paragraph's last word is replaced, a paragraph emptied before an edited one,
        two emptied, tie7 A4 and A7 the other way round).
+     - **The benchmark's dev split** (e5726aecc; the benchmark session, 6 December):
+       - the default: all 48 dev redlines have the same parts as befa8a38b's, so its scores stand;
+       - **the Mac option against the Mac references: 96.789** (default 96.755), 28 pairs up and 16 down;
+         insertion F1 0.9719 → 0.9716, deletion F1 0.9328 → 0.9331, fidelity 0.9979 → 0.9989;
+       - against the Windows references: 96.732 (default 96.787), 14 pairs up and 30 down;
+       - where the two part is the styles check (the mix of paragraph styles over every paragraph, marked ones
+         included): 0.9917 → 0.9956 against Mac, 0.9950 → 0.9886 against Windows. That is the fill: empty paragraphs
+         given text fall from 261 to 38;
+       - moved by half a point or more, the same against both: one pair +0.60, one −0.56 (a few tokens in paragraphs
+         already mixed);
+       - integrity and structure failures 0, no guard line, nothing written whole;
+       - moves against the Mac references (27 ranges in 10 pairs): the Mac option writes 6 ranges in 6 pairs, 3
+         matching (the default 7, 4). The one lost is a two-word paragraph moved to the start of a paragraph that
+         keeps its text, 231 paragraphs away: Word for Mac and the default move it, the Mac option deletes and inserts
+         it. The score is the same; an invented-text reproduction is asked for.
    - **Gates:** the default unchanged (the validity set, the benchmark under Windows rules); the Mac option scored by
      the benchmark, whose references are Word for Mac's. The gain there may be modest: its score counts words, not
      where marks land or the order of an insertion and a deletion.
