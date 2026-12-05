@@ -449,6 +449,236 @@ public class Docx4jDriver {
 	 */
 	private static List<Op> plan(List<Sequence> newer, List<Sequence> older, boolean recordRows, boolean blocks, boolean cuts,
 			CompareSettings settings) {
+		if (blocks && settings.moves) {
+			// a paragraph's last sentences, moved, as a paragraph of their own in the alignment (Tails)
+			Tails tails = Tails.of(newer, older);
+			if (tails != null) {
+				List<Op> ops = plan0(tails.newer, tails.older, recordRows, blocks, cuts, settings);
+				if (tails.settle(ops)) {
+					for (Op op : ops) op.cuts = cuts;
+					return ops;
+				}
+			}
+		}
+		return plan0(newer, older, recordRows, blocks, cuts, settings);
+	}
+
+	/**
+	 * A paragraph's last sentences split off as a paragraph of their own (CR-096 phase 6, section 3.16, round w18's
+	 * tail18; w16's R7).  Older "A. B." and, further on, "N."; newer "A." and "N. B.": where B holds more text than A,
+	 * Word splits the older paragraph before B (A's mark is then an inserted one), and B, with the older paragraph's
+	 * mark, is a paragraph of its own among the others; at its new place the paragraph it joins is merged with it
+	 * (N's mark deleted).  B then takes part in the alignment as any paragraph: the side holding more text stays
+	 * ({@link Anchors}), so B of 25 words moves past two paragraphs of 14, and B of 40 stays while they, and N, move
+	 * to stand before it.  Where B holds no more than A (10 words after 10, 25 after 25 or 40) there is no split: the
+	 * sentence is deleted at one end and inserted at the other, as before.  The same where B becomes a new paragraph
+	 * of its own further on (TN): the split, and the space which joined A and B deleted with A.
+	 * <p>
+	 * Here: before a container is planned, such an older paragraph is replaced by two (its head, its tail) and such a
+	 * newer paragraph likewise; the plan is made of those; then each step holding a head is put right
+	 * ({@link #settle}): a head kept or paired has its mark inserted (the older's head, which has no mark of its own)
+	 * or deleted (the newer's); a head which came out deleted or inserted whole is joined to its tail again.  Should
+	 * the plan have used a piece in any other way (in a stretch diffed as one, as a part of a split), the container
+	 * is planned again without any of this.
+	 * <p>
+	 * Only what was measured: the tail is whole sentences ({@link Sentences}) ending a paragraph of each side (or, in
+	 * the newer, a paragraph of its own).  Each side's paragraph is cut by its own weights: where its tail weighs more
+	 * than its head (all but white space, as the alignment weighs) and the head alone is a paragraph of the other
+	 * side.  So with 25 words after 25, or after 40, the older paragraph is whole and the sentence deleted in it, while
+	 * the newer's, 25 words after 10, is cut: its head's mark deleted and the sentence a paragraph inserted, no move
+	 * (round w18's T25_25 and T40_25).  Paragraphs of text only.  ASSUMED: that the newer's cut depends on the newer
+	 * paragraph's own head and tail alone; every far paragraph measured held 10 or 12 words before the tail, so a
+	 * tail joining a longer paragraph (no cut there, by this rule) is unmeasured.  Not done: a first sentence moved to
+	 * the start of a paragraph further on (unmeasured).
+	 */
+	private static final class Tails {
+		final List<Sequence> newer = new ArrayList<Sequence>(), older = new ArrayList<Sequence>();
+		/** a head, by identity: {the whole paragraph it is of, its tail} */
+		private final java.util.Map<Sequence, Sequence[]> olderHeads = new java.util.IdentityHashMap<Sequence, Sequence[]>(),
+				newerHeads = new java.util.IdentityHashMap<Sequence, Sequence[]>();
+
+		/** A paragraph's text, white space and all, where it holds nothing but its properties and runs of text; else null */
+		private static String text(Sequence item, List<Integer> tokenAt) {
+			if (!isW(item, "p")) return null;
+			int start = contentStart(item);
+			if (start < 0) return null;
+			List<XMLToken> tokens = item.tokens();
+			StringBuilder text = new StringBuilder();
+			for (int i = start; i < tokens.size() - 1; i++) {
+				XMLToken token = tokens.get(i);
+				if (token.getType() == XMLTokenType.TEXT) {
+					for (int c = 0; c < token.getValue().length(); c++) tokenAt.add(c == 0 ? i : -1);
+					text.append(token.getValue());
+				} else if (token.getType() == XMLTokenType.START_ELEMENT) {
+					String name = localName(token);
+					if (!W_NS.equals(token.getNamespaceURI())) return null;
+					if ("rPr".equals(name)) i = endOf(tokens, i);
+					else if (!"r".equals(name) && !"t".equals(name)) return null;
+				}
+			}
+			return text.toString();
+		}
+
+		private static long weight(String text) {
+			long n = 0;
+			for (int i = 0; i < text.length(); i++) if (!Character.isWhitespace(text.charAt(i))) n++;
+			return n;
+		}
+
+		/** The two lists with such paragraphs in two; or null where there is none */
+		static Tails of(List<Sequence> newer, List<Sequence> older) {
+			java.util.Set<String> olderTexts = new java.util.HashSet<String>(), newerTexts = new java.util.HashSet<String>();
+			String[] olderText = new String[older.size()], newerText = new String[newer.size()];
+			List<List<Integer>> olderTokens = new ArrayList<List<Integer>>(), newerTokens = new ArrayList<List<Integer>>();
+			for (int j = 0; j < older.size(); j++) {
+				List<Integer> at = new ArrayList<Integer>();
+				olderText[j] = text(older.get(j), at);
+				olderTokens.add(at);
+				if (olderText[j] != null) olderTexts.add(olderText[j].trim());
+			}
+			for (int i = 0; i < newer.size(); i++) {
+				List<Integer> at = new ArrayList<Integer>();
+				newerText[i] = text(newer.get(i), at);
+				newerTokens.add(at);
+				if (newerText[i] != null) newerTexts.add(newerText[i].trim());
+			}
+			// each side's tails, by their text with the white space before them: {index, the cut, 1 where the tail
+			// outweighs its head and the head is a paragraph of the other side}; index -1 for a text two tails have
+			java.util.Map<String, int[]> olderTails = tails(olderText, olderTokens, newerTexts), newerTails = tails(newerText, newerTokens, olderTexts);
+			if (olderTails.isEmpty()) return null;
+			int[] olderCut = new int[older.size()], newerCut = new int[newer.size()];
+			java.util.Arrays.fill(olderCut, -1);
+			java.util.Arrays.fill(newerCut, -1);
+			boolean any = false;
+			// a tail ending a paragraph of each side: each is cut where its own tail outweighs its own head
+			for (java.util.Map.Entry<String, int[]> e : olderTails.entrySet()) {
+				int[] o = e.getValue(), n = newerTails.get(e.getKey());
+				if (n == null || o[0] < 0 || n[0] < 0 || o[2] == 0 && n[2] == 0) continue;
+				if (o[2] == 1 && olderCut[o[0]] < 0) olderCut[o[0]] = o[1];
+				if (n[2] == 1 && newerCut[n[0]] < 0) newerCut[n[0]] = n[1];
+				any = true;
+			}
+			// a tail which is a paragraph of its own in the newer (no white space before it there): the older is cut after the space
+			for (int i = 0; i < newer.size(); i++) {
+				String u = newerText[i];
+				if (u == null || u.isEmpty() || Character.isWhitespace(u.charAt(0)) || olderTexts.contains(u.trim())) continue;
+				// (looked up, not searched for: with the one space which joined it to its head)
+				int[] o = olderTails.get(" " + u);
+				if (o == null || o[0] < 0 || o[2] == 0 || olderCut[o[0]] >= 0) continue;
+				if (olderTokens.get(o[0]).get(o[1] + 1) < 0) continue;
+				olderCut[o[0]] = o[1] + 1;
+				any = true;
+			}
+			if (!any) return null;
+			Tails out = new Tails();
+			for (int j = 0; j < older.size(); j++) out.cut(older.get(j), olderCut[j] < 0 ? -1 : olderTokens.get(j).get(olderCut[j]), out.older, out.olderHeads);
+			for (int i = 0; i < newer.size(); i++) out.cut(newer.get(i), newerCut[i] < 0 ? -1 : newerTokens.get(i).get(newerCut[i]), out.newer, out.newerHeads);
+			return out.olderHeads.isEmpty() && out.newerHeads.isEmpty() ? null : out;
+		}
+
+		/**
+		 * The tails of one side's paragraphs: for each end of a sentence but the last, what follows it, where that is
+		 * whole sentences; flagged where it outweighs what stands before it and that head is a whole paragraph of the
+		 * other side.  Not of a paragraph the other side has whole.
+		 */
+		private static java.util.Map<String, int[]> tails(String[] texts, List<List<Integer>> tokens, java.util.Set<String> otherTexts) {
+			java.util.Map<String, int[]> out = new java.util.HashMap<String, int[]>();
+			for (int j = 0; j < texts.length; j++) {
+				String t = texts[j];
+				if (t == null || t.trim().isEmpty() || otherTexts.contains(t.trim()) || !Sentences.endsAt(t, t.length())) continue;
+				for (int e : Sentences.endsIn(t, 0, t.length() - 1)) {
+					int s2 = e;
+					while (s2 < t.length() && Character.isWhitespace(t.charAt(s2))) s2++;
+					if (s2 == e || s2 >= t.length() || tokens.get(j).get(e) < 0) continue;
+					String head = t.substring(0, e);
+					boolean cut = weight(t.substring(s2)) > weight(head) && otherTexts.contains(head.trim());
+					int[] was = out.put(t.substring(e), new int[] { j, e, cut ? 1 : 0 });
+					if (was != null) out.put(t.substring(e), new int[] { -1, 0, 0 });
+				}
+			}
+			return out;
+		}
+
+		/** A paragraph as its head and its tail, cut before a token of its text; or as it is */
+		private void cut(Sequence p, int token, List<Sequence> list, java.util.Map<Sequence, Sequence[]> heads) {
+			int start = token < 0 ? -1 : contentStart(p);
+			// (a cut inside a run of text and its w:t only: what Division cuts at too)
+			if (token < 0 || start < 0 || open(p.tokens(), start, token).size() != 2) {
+				list.add(p);
+				return;
+			}
+			Sequence head = slice(p, start, start, token), tail = slice(p, start, token, p.tokens().size() - 1);
+			heads.put(head, new Sequence[] { p, tail });
+			list.add(head);
+			list.add(tail);
+		}
+
+		/**
+		 * Puts right each step of the plan which holds a head.
+		 *
+		 * @return false where the plan used a head or a tail in a way this can't put right: the plan is then to be
+		 *         made again of the paragraphs as they are
+		 */
+		boolean settle(List<Op> ops) {
+			java.util.Map<Sequence, Integer> olderAt = new java.util.IdentityHashMap<Sequence, Integer>(), newerAt = new java.util.IdentityHashMap<Sequence, Integer>();
+			java.util.Set<Sequence> mine = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Sequence, Boolean>());
+			mine.addAll(older);
+			mine.addAll(newer);
+			for (int k = 0; k < ops.size(); k++) {
+				Op op = ops.get(k);
+				if (op.step == Step.STRETCH || op.step == Step.ELEMENTS || op.step == Step.ALONE) continue;
+				if (op.o != null) olderAt.put(op.o, k);
+				if (op.n != null) newerAt.put(op.n, k);
+			}
+			// every piece stands in a step of its own kind, with nothing made of it
+			for (int side = 0; side < 2; side++) {
+				for (java.util.Map.Entry<Sequence, Sequence[]> e : (side == 0 ? olderHeads : newerHeads).entrySet()) {
+					for (Sequence piece : new Sequence[] { e.getKey(), e.getValue()[1] }) {
+						Integer k = (side == 0 ? olderAt : newerAt).get(piece);
+						if (k == null) return false;
+						Op op = ops.get(k);
+						if (op.parts || op.label || op.mark != MARK_KEPT) return false;
+						if (op.step == Step.PARAGRAPHS && !(mine.contains(op.n) && mine.contains(op.o))) return false;
+						if (op.step == Step.SAME && !isW(op.n, "p")) return false;
+					}
+				}
+			}
+			java.util.Set<Integer> gone = new java.util.HashSet<Integer>();
+			for (int side = 0; side < 2; side++) {
+				for (java.util.Map.Entry<Sequence, Sequence[]> e : (side == 0 ? olderHeads : newerHeads).entrySet()) {
+					Sequence head = e.getKey(), whole = e.getValue()[0], tail = e.getValue()[1];
+					int k = (side == 0 ? olderAt : newerAt).get(head), t = (side == 0 ? olderAt : newerAt).get(tail);
+					Op op = ops.get(k), tailOp = ops.get(t);
+					if (op.step == Step.SAME || op.step == Step.PARAGRAPHS) {
+						// kept or paired: the older's head has no mark of its own (the newer's is inserted); the newer's
+						// head has none either (the older's is deleted)
+						Op now = new Op(Step.PARAGRAPHS, side == 0 ? op.n : head, side == 0 ? head : op.o);
+						now.mark = side == 0 ? MARK_INSERTED : MARK_DELETED;
+						now.range = op.range;
+						ops.set(k, now);
+					} else {
+						// deleted (inserted) whole: it is its tail's paragraph still
+						Op now;
+						if (tailOp.step == Step.DELETED || tailOp.step == Step.INSERTED) {
+							now = new Op(tailOp.step, side == 0 ? null : whole, side == 0 ? whole : null);
+						} else {
+							now = new Op(Step.PARAGRAPHS, side == 0 ? tailOp.n : whole, side == 0 ? whole : tailOp.o);
+						}
+						now.range = Math.max(op.range, tailOp.range);
+						ops.set(t, now);
+						gone.add(k);
+					}
+				}
+			}
+			for (int k = ops.size() - 1; k >= 0; k--) {
+				if (gone.contains(k)) ops.remove(k);
+			}
+			return true;
+		}
+	}
+
+	private static List<Op> plan0(List<Sequence> newer, List<Sequence> older, boolean recordRows, boolean blocks, boolean cuts,
+			CompareSettings settings) {
 		Plan ops = new Plan();
 		if (newer.isEmpty() && older.isEmpty()) return ops;
 		if (newer.isEmpty() || older.isEmpty()) {
@@ -517,7 +747,7 @@ public class Docx4jDriver {
 				}
 				if (open) r++;
 			}
-			if (anchor[0] < newer.size()) ops.add(new Op(Step.SAME, newer.get(anchor[0]), newer.get(anchor[0])));
+			if (anchor[0] < newer.size()) ops.add(new Op(Step.SAME, newer.get(anchor[0]), older.get(anchor[1]))); // (the older its own: Tails.settle finds a step by it)
 			i0 = anchor[0] + 1;
 			j0 = anchor[1] + 1;
 		}

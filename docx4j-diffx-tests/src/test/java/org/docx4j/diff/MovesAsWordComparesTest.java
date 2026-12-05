@@ -75,7 +75,7 @@ public class MovesAsWordComparesTest {
 
 	@After
 	public void switchesBack() {
-		MoveMarkup.wholeToStart = false;
+		MoveMarkup.wholeToStart = true;
 	}
 
 	private static String r(String text) {
@@ -491,12 +491,54 @@ public class MovesAsWordComparesTest {
 		assertLines(view, "kept " + text(anchor(1)), "kept " + A + "[- -]{FS 1}[<" + B + "<]{FE 1}[- " + C + "-]", "INS {TS 1}[>" + B + ">]{TE 1}", "kept " + text(anchor(2)));
 	}
 
-	/** W9: a paragraph joined to another's start is a move, as Word's redlines of real documents have it; the switch gives the one probe's form */
+	/**
+	 * W9, and round w18's pre18: a paragraph joined to another's start is a move only where it outweighs the text it
+	 * joins (P25: 25 words onto 10); ten words onto ten are deleted and inserted (P10).  The switch off moves both.
+	 */
 	@Test public void aParagraphJoinedToAnothersStart() throws Exception {
-		Body newer = body(anchor(1), p(F1), p(A + " " + B), anchor(2)), older = body(anchor(1), p(A), p(F1), p(B), anchor(2));
-		assertLines(compared(newer, older), "kept " + text(anchor(1)), "DEL {FS 1}[<" + A + "<]{FE 1}", "kept " + F1, "kept {TS 1}[>" + A + ">]{TE 1}[+ +]" + B, "kept " + text(anchor(2)));
-		MoveMarkup.wholeToStart = true;
-		assertLines(compared(newer, older), "kept " + text(anchor(1)), "DEL [-" + A + "-]", "kept " + F1, "kept [+" + A + " +]" + B, "kept " + text(anchor(2)));
+		Body newer = body(anchor(1), p(F1), p(F2), p(A + " " + B), anchor(2)), older = body(anchor(1), p(A), p(F1), p(F2), p(B), anchor(2));
+		assertLines(compared(newer, older), "kept " + text(anchor(1)), "DEL [-" + A + "-]", "kept " + F1, "kept " + F2, "kept [+" + A + " +]" + B, "kept " + text(anchor(2)));
+		String longer = A.replace(".", "") + " " + C.replace(".", "").toLowerCase() + " " + D.replace(".", "").toLowerCase() + "."; // one sentence of 30 words
+		assertLines(compared(body(anchor(1), p(F1), p(F2), p(longer + " " + B), anchor(2)), body(anchor(1), p(longer), p(F1), p(F2), p(B), anchor(2))),
+				"kept " + text(anchor(1)), "DEL {FS 1}[<" + longer + "<]{FE 1}", "kept " + F1, "kept " + F2, "kept {TS 1}[>" + longer + ">]{TE 1}[+ +]" + B, "kept " + text(anchor(2)));
+		MoveMarkup.wholeToStart = false;
+		assertLines(compared(newer, older), "kept " + text(anchor(1)), "DEL {FS 1}[<" + A + "<]{FE 1}", "kept " + F1, "kept " + F2, "kept {TS 1}[>" + A + ">]{TE 1}[+ +]" + B, "kept " + text(anchor(2)));
+	}
+
+	/**
+	 * Round w18's tail18 (and w16's R7): a paragraph's last sentences, holding more than what stays of it, moved to end
+	 * a paragraph further on.  The paragraph is split before them (the first part's mark inserted), they move as a
+	 * paragraph with the mark, and the paragraph they join is merged with them (its mark deleted).
+	 */
+	@Test public void aLastSentenceHeavierThanTheRestIsSplitOffMovedAndMerged() throws Exception {
+		String tail = B + " " + C; // 20 words after A's 10
+		List<String> view = compared(body(anchor(1), p(A), p(F1), p(F2), p(D + " " + tail), anchor(2)), body(anchor(1), p(A + " " + tail), p(F1), p(F2), p(D), anchor(2)));
+		assertLines(view, "kept " + text(anchor(1)), "INS " + A, "MOVEFROM {FS 1}[< " + tail + "<]", "{FE 1}", "kept " + F1, "kept " + F2, "DEL " + D,
+				"MOVETO {TS 1}[> " + tail + ">]", "{TE 1}", "kept " + text(anchor(2)));
+		// TN: to a paragraph of its own: the space which joined it is deleted where it was
+		view = compared(body(anchor(1), p(A), p(F1), p(F2), p(tail), anchor(2)), body(anchor(1), p(A + " " + tail), p(F1), p(F2), anchor(2)));
+		assertLines(view, "kept " + text(anchor(1)), "INS " + A + "[- -]", "MOVEFROM {FS 1}[<" + tail + "<]", "{FE 1}", "kept " + F1, "kept " + F2,
+				"MOVETO {TS 1}[>" + tail + ">]", "{TE 1}", "kept " + text(anchor(2)));
+	}
+
+	/** T10_10: a last sentence no longer than the rest is deleted at one end and inserted at the other, as before */
+	@Test public void aLastSentenceNoHeavierThanTheRestIsNotSplitOff() throws Exception {
+		String head = A + " " + C;
+		List<String> view = compared(body(anchor(1), p(head), p(F1), p(F2), p(D + " " + F3 + " " + B), anchor(2)), body(anchor(1), p(head + " " + B), p(F1), p(F2), p(D + " " + F3), anchor(2)));
+		assertLines(view, "kept " + text(anchor(1)), "kept " + head + "[- " + B + "-]", "kept " + F1, "kept " + F2, "kept " + D + " " + F3 + "[+ " + B + "+]", "kept " + text(anchor(2)));
+	}
+
+	/**
+	 * T10_40: split off, the part takes its place in the alignment as any paragraph: holding more than the paragraphs
+	 * between it and the one it joins, it stays, and they move to stand before it, the range going on into the
+	 * paragraph they end in.
+	 */
+	@Test public void aSplitOffPartHeavierThanWhatItPassesStays() throws Exception {
+		String tail = B + " " + C + " " + D + " " + F3; // 40 words or so, against two short paragraphs and N
+		String s1 = "Shorter one here.", s2 = "Shorter two here.", n = "Nearby text ends.";
+		List<String> view = compared(body(anchor(1), p(A), p(s1), p(s2), p(n + " " + tail), anchor(2)), body(anchor(1), p(A + " " + tail), p(s1), p(s2), p(n), anchor(2)));
+		assertLines(view, "kept " + text(anchor(1)), "INS " + A, "MOVETO {TS 1}[>" + s1 + ">]", "MOVETO [>" + s2 + ">]", "kept [>" + n + ">]{TE 1} " + tail,
+				"MOVEFROM {FS 1}[<" + s1 + "<]", "MOVEFROM [<" + s2 + "<]", "DEL [<" + n + "<]{FE 1}", "kept " + text(anchor(2)));
 	}
 
 	/** T4: two cells' texts swapped: each cell's paragraph holds the other's text moved in, written first, and its own moved out */

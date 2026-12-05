@@ -64,7 +64,7 @@ import org.w3c.dom.Node;
  *   between tables: not yet (unmeasured).</li>
  *   <li>I4: between two paragraphs, a core at the end of both, each keeping other text, is no move (Word's rounds
  *   S2, R3 to R8, K0 to K4, K9; and its references, where every such move has an end keeping nothing).</li>
- *   <li>I5, off ({@link #wholeToStart}): a paragraph deleted whole whose text arrives at the start of a paragraph
+ *   <li>I5 ({@link #wholeToStart}): a paragraph deleted whole whose text arrives at the start of a paragraph
  *   keeping other text is no move.  One probe (W9) has it so; four of Word's own redlines of real documents move
  *   such text, and those are followed.</li>
  *   <li>I9: a part of a paragraph deleted whole is no move into a paragraph inserted whole in the same changed
@@ -111,10 +111,14 @@ final class MoveMarkup {
 
 	/**
 	 * I5: whether a paragraph deleted whole, its text arriving at the start of a paragraph which keeps other text, is
-	 * left a deletion and an insertion.  Word's round w16 has one such case, not moved (W9); Word's redlines of real
-	 * documents hold four which are moved.  False follows those.  PROVISIONAL.  Not final: the one place which decides.
+	 * a move only where it outweighs the text it joins (its characters, white space aside, as the alignment weighs).
+	 * Word's round w18 (section 3.16): 25 words joined to the start of a paragraph of 10 move; 3 or 10 words joined
+	 * to 10 or 12, near or far, up or down, are deleted and inserted (as w16's W9).  To a paragraph's end or middle a
+	 * paragraph moves at any length.  Not for a paragraph which travels with the paragraphs moved before it (the
+	 * range then goes on into the paragraph it joins: round w18's T10_40).  False: every such paragraph moves.
+	 * Not final: the one place which decides.
 	 */
-	static boolean wholeToStart = false;
+	static boolean wholeToStart = true;
 
 	private static final int KEPT = 0, INS = 1, DEL = 2;
 
@@ -448,6 +452,10 @@ final class MoveMarkup {
 		for (Para para : paras) {
 			if (!para.ranges.isEmpty()) continue; // moved whole
 			for (Chunk chunk : para.chunks) {
+				// (A paragraph deleted or inserted whole which starts with white space is a paragraph's last sentences
+				// split off, Docx4jDriver.Tails: it moves as a paragraph or not at all.  Round w18's 25/25 and 40/25: the
+				// sentence deleted at one end, and at the other a paragraph inserted, no move.)
+				if (para.whole != KEPT && !para.side(para.whole).isEmpty() && Character.isWhitespace(para.side(para.whole).charAt(0))) continue;
 				if (chunk.textOnly) (chunk.state == DEL ? deleted : insertedChunks).add(chunk);
 			}
 		}
@@ -569,7 +577,8 @@ final class MoveMarkup {
 		// I4
 		if (pd != pi && pd.kept && pi.kept && pd.older.substring(from.e).trim().isEmpty() && pi.newer.substring(to.e).trim().isEmpty()) return false;
 		// I5
-		if (wholeToStart && pd.whole == DEL && pi.kept && pi.newer.substring(0, to.s).trim().isEmpty()) return false;
+		if (wholeToStart && pd.whole == DEL && pi.kept && pi.newer.substring(0, to.s).trim().isEmpty() && !travels(pd, pi)
+				&& weight(pd.older) <= weight(pi.newer) - weight(to.text())) return false;
 		return true;
 	}
 
@@ -590,6 +599,21 @@ final class MoveMarkup {
 			}
 		}
 		return false;
+	}
+
+	private static int weight(String text) {
+		int n = 0;
+		for (int i = 0; i < text.length(); i++) if (!Character.isWhitespace(text.charAt(i))) n++;
+		return n;
+	}
+
+	/** Whether the paragraph before one deleted whole is moved, with its mark, to stand right before the paragraph this one's text joins */
+	private boolean travels(Para from, Para to) {
+		Element before = previousElement(from.p);
+		Para moved = before == null ? null : paraOf.get(before);
+		if (moved == null || moved.ranges.isEmpty()) return false;
+		Range r = moved.ranges.get(0);
+		return r.chunk == null && r.block && r.partner != null && nextElement(r.partner.para.p) == to.p;
 	}
 
 	/** Whether two chunks of one paragraph stand together, nothing kept between them */
@@ -1048,6 +1072,17 @@ final class MoveMarkup {
 				Element nf = nextElement(f.end);
 				while (nf != null && blank(paraOf.get(nf), DEL)) { blanksF.add(paraOf.get(nf)); nf = nextElement(nf); }
 				Range g = nf == null ? null : fromAt.get(nf);
+				if (g == null && nf != null && blanksF.isEmpty()) {
+					// the paragraph after is deleted whole and its text moved to the start of the paragraph which
+					// follows the moved-to ones (its mark stays a deletion): the range goes on to that text's end
+					Range h = startsWith(paraOf.get(nf), DEL);
+					Element nt = nextElement(f.partner.end);
+					if (h != null && nt != null && h.partner == startsWith(paraOf.get(nt), INS)) {
+						join(f, h);
+						join(f.partner, h.partner);
+					}
+					break;
+				}
 				if (g == null || g == f || g.end == null || g.para.container != f.para.container) break;
 				Element nt = nextElement(f.partner.end);
 				while (nt != null && blank(paraOf.get(nt), INS)) { blanksT.add(paraOf.get(nt)); nt = nextElement(nt); }
@@ -1059,6 +1094,17 @@ final class MoveMarkup {
 				join(f.partner, g.partner);
 			}
 		}
+	}
+
+	/** The range which starts a paragraph's content (not one of a mark moved), or null */
+	private static Range startsWith(Para para, int state) {
+		if (para == null) return null;
+		for (Range r : para.ranges) {
+			if (r.block || r.state != state || r.start == null || r.start.getParentNode() != para.p) continue;
+			Element before = previousElement(r.start);
+			if (before == null || before == para.pPr) return r;
+		}
+		return null;
 	}
 
 	private static boolean blank(Para para, int state) {
