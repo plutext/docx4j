@@ -3030,8 +3030,13 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
          44 words are deleted, to the start of a paired paragraph 231 paragraphs earlier (the same lead-in opens
          another pair, 120 paragraphs earlier still, whose move every target and both Words write). Word for Mac,
          Word for Windows and the default move the lead-in; the Mac option deletes the older paragraph whole and
-         inserts the lead-in among the paired paragraph's words. The score is the same; the benchmark session is
-         reducing it to an invented-text reproduction.
+         inserts the lead-in among the paired paragraph's words. The score is the same.
+       - **That move fixed** (a78a18726): the benchmark session reduced it to three paragraphs a side, invented text.
+         The Mac target writes the paragraph emptied as Mac does, deleted whole, mark and all (w5's Z1), and so I5, a
+         paragraph deleted whole joined to another's start is a move only where it outweighs the text it joins, ruled
+         the sentence out. I5 was measured (pre18) only for a paragraph whose text moves whole; under the Mac target it
+         now asks for that. The lead-in is a move again; no other redline of the 217 probe pairs changes, under either
+         target. A test beside the others (`aLeadInMovedOutOfAParagraphOtherwiseDeleted`), failing without the fix.
    - **Gates:** the default unchanged (the validity set, the benchmark under Windows rules); the Mac option scored by
      the benchmark, whose references are Word for Mac's. The gain there may be modest: its score counts words, not
      where marks land or the order of an insertion and a deletion.
