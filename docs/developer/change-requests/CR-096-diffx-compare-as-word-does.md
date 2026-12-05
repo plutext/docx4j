@@ -2836,6 +2836,19 @@ rest. So the benchmark's krb-047 isn't this shape alone.
    - **Phase 6 is DONE again** (6 December 2026): the defect the test split found is fixed, and the test split itself
      now improves on phase 5 with nothing worse. The misfits and unmeasured shapes named above stand, and so do the
      test split's move mismatches by shape.
+   - **What the move mismatches are worth** (asked by Jason, 6 December; the benchmark session, no compares, on
+     befa8a38b's test run). The bound is the test score if docx4j's marks in each class of mismatched ranges were
+     Windows Word's (97.025 as scored against the Mac references, 97.160 against the Windows ones):
+     - **docx4j moves where Word keeps the text in place** (78 ranges, 33 pairs): +0.003 (Mac) / +0.005 (Windows).
+     - **Word moves where docx4j keeps the text in place** (80 ranges, 37 pairs, mostly repeated content): +0.076 /
+       +0.126, an upper estimate.
+       - One pair is most of it: repeated blocks of about 1,900 words, which Word moves and docx4j aligns in place,
+         marking some 5,500 fewer words.
+       - Without that pair, +0.018 / +0.068 over 36 pairs.
+     - **Word moves where docx4j deletes and inserts the same text** (92 ranges): +0.000, as the words marked are the
+       same.
+     - **So:** no class is worth a round for the score. They stay named. A round on repeated blocks would be for
+       Word-likeness alone: which copy Word moves.
      - **The test split's moves against Windows Word's, by shape** (the benchmark session), for later work on
        Word-likeness:
        - of docx4j's 156 ranges, Word moves 72, keeps the text in place at 62 (mostly start → whole and middle →
