@@ -2249,7 +2249,10 @@ Word's own form. The math defect is only the structures' `m:ctrlPr`, which leave
          - **One new schema finding:** where the newer has no notes part, the one `addComposedParts` creates has no
            `mc:Ignorable`. So the carried notes' `w14` attributes are not ignorable: "not allowed" in 6 pairs. A fix
            is with Fable.
-       - **Still to run:** the notes part's `mc:Ignorable`.
+       - **The notes part's `mc:Ignorable` fixed (80cf11b87),** by Fable; Opus reviewed it. A composed note records its
+         own part's `mc:Ignorable`. `addComposedParts` merges those prefixes into the redline's notes part, whether it
+         makes the part or finds it. docx4j-diffx-tests gives 182 pass and 1 skipped.
+       - **Still to run:** the validity session's check of the six pairs and its set on 80cf11b87.
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
