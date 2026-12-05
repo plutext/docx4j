@@ -2601,6 +2601,20 @@ These change no word and no score, but they decide whether moved text is a whole
      - The design and build notes are archived with the probe pairs (`p6-design/`).
      - **Gates still to run:** the validity set and the wider 415 pairs; Word opening docx4j's move markup through
        the bridge; the benchmark. The benchmark can't see moves; P2 and T1/T2 can move its score.
+     - **The validity set and the wider 415 pairs** (the validity session, 5e9fc764a with its composed wrapper):
+       - Everything compares: 100 of 100, and 414 of the 415 (the known pre-release document). `MoveMarkup` never
+         gave up.
+       - Accept and reject: text, paragraphs, tables, nesting and content exact on all 414. The properties check is
+         identical to phase 5's, pair by pair.
+       - No new schema errors. Every move name is on one range of each kind, every range closed, no id repeated.
+       - Moves: the validity set holds none; its 100 redlines are byte-identical to phase 5's (1e8ea932d). Four of the
+         415 hold moves: 5 moves, all whole paragraphs, one a block of three.
+       - Moves off: the validity set is byte-identical to phase 5's. 410 of the 415 are too; the other 4 differ
+         only by T2, the space before a changed phrase. T1 shows in four of the session's synthetic split and merge
+         pairs, all still exact.
+       - **One regression:** one wider pair, with moves on only, has a stretch of 12 body paragraphs (some in cells)
+         that phase 5 diffed finely. The guard now writes it whole ("matched <r> inside a deleted element"). Text and
+         paragraphs stay exact. A reproduction is being made, for Fable to fix.
 7. **A Word for Mac target, chosen by an option** (D10).
    - Windows Word stays the default (D9). An option chooses Word for Mac's forms where Mac's Compare decides
      differently (§3.7): a property in `docx4j.properties`, and a setting on `Differencer` for a caller. The plan code
@@ -2689,4 +2703,4 @@ Decided by Jason, 2026-12-03 (his decision note, CR-096-decision.docx):
 ## 7. Size (rough)
 
 Phase 1: hours. Phase 2: a day. Phase 3: a few days. Phase 4: a week. Phase 5: a few days, plus golden updates.
-Phase 6: a few days, plus a Word round.
+Phase 6: a few days, plus a Word round. (As it turned out: three Word rounds, and the design and build took Fable about an hour of agent time; the gates and their rounds took the rest.)
