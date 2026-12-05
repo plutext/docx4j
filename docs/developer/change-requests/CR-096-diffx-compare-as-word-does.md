@@ -2085,7 +2085,20 @@ docx4j (5c) pairs every first-sentence and extension case, and writes every labe
              other five pre-release namespaces. The 2010 `wps` is declared by 2,878,687. This is the portfolio's xmlns
              histogram, 5 December 2026.
            - Reproduction: the validity session's `load-nameless` (invented letters).
-       - **Still to run:** the benchmark (dev, then test); the fix for phase 5's crash.
+       - **Phase 5's crash fixed (3462505bf, 5 December 2026),** by Fable; Opus reviewed it.
+         - The cause was as read. `RunBoundaries` walked a paragraph's tokens flat, so the runs of a text box inside a
+           drawing were read as the paragraph's own text. A word shared with the other side's run was matched across
+           the nesting, which diffx's walk cannot write.
+         - **The fix:** a run of anything but text, a tab, a break or a soft hyphen is one barrier, with all its
+           descendants. The script's tries are each caught and logged, and the next is tried: aligned by words, by
+           text, then diffx's own. The written-whole path comes last, so no comparison fails outright from a script.
+         - Every variant of the reproduction runs clean. Where the older has no text run of its own, diffx's own
+           script can still match a word inside the deleted drawing. The guard then writes the paragraph in parts,
+           which is valid and round-trips.
+         - **Gates:** docx4j-diffx-tests gives 168 pass and 1 skipped. Word's 57 probe pairs, the goldens, the
+           variants and the six shapes are all unchanged.
+       - **Still to run:** the validity set and the wider 415 pairs on 3462505bf; then the benchmark (dev, then
+         test).
 6. **Moves** (Jason, 2026-12-03: "add moves as a later phase").
    - With Moves on (the documented default, §3), Word writes a paragraph moved elsewhere as a move. The old place
      is `w:moveFromRangeStart` … `w:moveFrom` … `w:moveFromRangeEnd`, the new place the matching `w:moveTo` range, the
