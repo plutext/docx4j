@@ -3042,6 +3042,22 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
        - **The dev split on a78a18726:** only that pair's Mac redline differs from e5726aecc's, and no pair's score
          moves (96.79 against the Mac references, 96.73 against the Windows ones); moves against the Mac references
          7 ranges in 6 pairs, 4 of them Word for Mac's; the default's redlines have the same parts as befa8a38b's.
+     - **The validity set, the synthetic sets and the 415 pairs** (the benchmark session's partner, 6 December), with
+       a new check of text elements against their wrappers (`w:delText` only inside a `w:del`, no `w:t` in a run
+       whose nearest wrapper is one):
+       - **the default (e5726aecc):** every `document.xml` byte-identical to befa8a38b's, on the validity set, the
+         synthetic sets (now with phase 6's reproductions and the split-move-merge pairs) and 414 of the 415; every
+         check as before; the text-element check 0;
+       - **the Mac option (a78a18726):** the validity set 100 compared, paragraphs in order on both sides, round
+         trip, tables, nesting, text and content 100 of 100; schema counts the same as the default's in every pair;
+         the text-element check and the move check 0; 94 of 100 redlines differ from the default's. The synthetic
+         sets 97 of 97 exact (six with moves). The 415: 414 compared (the one failure is a pre-release WPS file
+         docx4j can't load, as under the default), in order, text, content, tables, round trip and nesting 414 of
+         414, 4 with moves, guard lines in the same 6 pairs as the default;
+       - **found on the way, older than phase 7:** a redline whose newer document has no notes part gets one from
+         `addComposedParts` (afc420d99), and the separator paragraphs of that created part are given new `w14:paraId`
+         values at each save, so those redlines (6 of the 415) aren't byte-reproducible run to run, `document.xml`
+         aside. Open: a fixed id, or none, on the created separators would make them so.
    - **Gates:** the default unchanged (the validity set, the benchmark under Windows rules); the Mac option scored by
      the benchmark, whose references are Word for Mac's. The gain there may be modest: its score counts words, not
      where marks land or the order of an insertion and a deletion.
