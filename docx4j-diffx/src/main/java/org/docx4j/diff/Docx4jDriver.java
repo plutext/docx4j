@@ -544,7 +544,20 @@ public class Docx4jDriver {
 			}
 			// each side's tails, by their text with the white space before them: {index, the cut, 1 where the tail
 			// outweighs its head and the head is a paragraph of the other side}; index -1 for a text two tails have
-			java.util.Map<String, int[]> olderTails = tails(olderText, olderTokens, newerTexts), newerTails = tails(newerText, newerTokens, olderTexts);
+			// (a head is no paragraph of the other side for this where that paragraph is the other side's last: paired
+			// with it, the head's mark would be deleted, or inserted, against the container's last mark)
+			java.util.Set<String> olderHeads = new java.util.HashSet<String>(olderTexts), newerHeads = new java.util.HashSet<String>(newerTexts);
+			for (int j = older.size() - 1; j >= 0; j--) {
+				if (isMarker(older.get(j)) || isW(older.get(j), "sectPr")) continue;
+				if (olderText[j] != null) olderHeads.remove(olderText[j].trim());
+				break;
+			}
+			for (int i = newer.size() - 1; i >= 0; i--) {
+				if (isMarker(newer.get(i)) || isW(newer.get(i), "sectPr")) continue;
+				if (newerText[i] != null) newerHeads.remove(newerText[i].trim());
+				break;
+			}
+			java.util.Map<String, int[]> olderTails = tails(olderText, olderTokens, newerTexts, newerHeads), newerTails = tails(newerText, newerTokens, olderTexts, olderHeads);
 			if (olderTails.isEmpty()) return null;
 			int[] olderCut = new int[older.size()], newerCut = new int[newer.size()];
 			java.util.Arrays.fill(olderCut, -1);
@@ -570,6 +583,19 @@ public class Docx4jDriver {
 				any = true;
 			}
 			if (!any) return null;
+			// (Not a container's last paragraph: its mark is the container's last, never deleted nor inserted, and what
+			// is written at a container's end is lastMark's.  Cut, its tail was deleted mark and all, and accepting left
+			// an empty paragraph at the body's end.)
+			for (int j = older.size() - 1; j >= 0; j--) {
+				if (isMarker(older.get(j)) || isW(older.get(j), "sectPr")) continue;
+				olderCut[j] = -1;
+				break;
+			}
+			for (int i = newer.size() - 1; i >= 0; i--) {
+				if (isMarker(newer.get(i)) || isW(newer.get(i), "sectPr")) continue;
+				newerCut[i] = -1;
+				break;
+			}
 			Tails out = new Tails();
 			for (int j = 0; j < older.size(); j++) out.cut(older.get(j), olderCut[j] < 0 ? -1 : olderTokens.get(j).get(olderCut[j]), out.older, out.olderHeads);
 			for (int i = 0; i < newer.size(); i++) out.cut(newer.get(i), newerCut[i] < 0 ? -1 : newerTokens.get(i).get(newerCut[i]), out.newer, out.newerHeads);
@@ -581,7 +607,7 @@ public class Docx4jDriver {
 		 * whole sentences; flagged where it outweighs what stands before it and that head is a whole paragraph of the
 		 * other side.  Not of a paragraph the other side has whole.
 		 */
-		private static java.util.Map<String, int[]> tails(String[] texts, List<List<Integer>> tokens, java.util.Set<String> otherTexts) {
+		private static java.util.Map<String, int[]> tails(String[] texts, List<List<Integer>> tokens, java.util.Set<String> otherTexts, java.util.Set<String> otherHeads) {
 			java.util.Map<String, int[]> out = new java.util.HashMap<String, int[]>();
 			for (int j = 0; j < texts.length; j++) {
 				String t = texts[j];
@@ -591,7 +617,7 @@ public class Docx4jDriver {
 					while (s2 < t.length() && Character.isWhitespace(t.charAt(s2))) s2++;
 					if (s2 == e || s2 >= t.length() || tokens.get(j).get(e) < 0) continue;
 					String head = t.substring(0, e);
-					boolean cut = weight(t.substring(s2)) > weight(head) && otherTexts.contains(head.trim());
+					boolean cut = weight(t.substring(s2)) > weight(head) && otherHeads.contains(head.trim());
 					int[] was = out.put(t.substring(e), new int[] { j, e, cut ? 1 : 0 });
 					if (was != null) out.put(t.substring(e), new int[] { -1, 0, 0 });
 				}
@@ -804,13 +830,64 @@ public class Docx4jDriver {
 			for (int[] candidate : list) {
 				if (candidate[2] != 0) continue;
 				candidate[2] = 1; // taken, by the first newer paragraph of this text, a move or not
-				if (candidate[1] != a) {
+				if (candidate[1] != a && !cheaperPaired(anchors, newer, older, i, a, candidate[0], candidate[1])) {
 					reserved.add(newer.get(i));
 					reserved.add(older.get(candidate[0]));
 				}
 				break;
 			}
 		}
+	}
+
+	/** The most paragraphs of a changed range looked at for one a paragraph would pair with in place ({@link #cheaperPaired}) */
+	private static final int PARTNERS_TRIED = 16;
+
+	/**
+	 * Whether a paragraph in both documents, at two places, marks less text paired in place at both than moved.
+	 * A move outranks a pairing where the paragraph left at the old place shares some words with it (Word's C1 and C2,
+	 * section 3.14: half its words at most): moved, that paragraph is inserted whole; paired, half of each is
+	 * replaced and the paragraph is inserted again at its new place, which is more.  But older A, three short
+	 * paragraphs, C; newer C', the three, A, where C' is A with a phrase inserted and C is A with another: Word pairs
+	 * A with C' and C with A, marking the two phrases; moved, C' is inserted whole and C deleted whole (found on a
+	 * real pair by a wider run; no purpose-built pair has both ends alike).  So: what moving costs (the characters of
+	 * the newer paragraph which would pair with it at the old place, and of the older one which would at the new
+	 * place, each then written whole) against what pairing costs (at each place the characters the pair does not
+	 * share; or, with no partner there, the paragraph's own).  PROVISIONAL: the shapes between are unmeasured.
+	 *
+	 * @param i the newer's index of it, in the changed range before anchor a; j the older's, before anchor b
+	 */
+	private static boolean cheaperPaired(List<int[]> anchors, List<Sequence> newer, List<Sequence> older, int i, int a, int j, int b) {
+		Sequence moved = older.get(j);
+		java.util.Map<String, Integer> dictionary = new java.util.HashMap<String, Integer>();
+		Bag bag = new Bag("p", moved, dictionary);
+		long own = characters(moved), moving = 0, pairing = 0;
+		boolean any = false;
+		for (int side = 0; side < 2; side++) {
+			// side 0: the old place, among the newer's paragraphs of the older one's range; side 1: the new place
+			int at = side == 0 ? b : a, column = side == 0 ? 0 : 1;
+			List<Sequence> items = side == 0 ? newer : older;
+			int from = at == 0 ? 0 : anchors.get(at - 1)[column] + 1, to = at < anchors.size() ? anchors.get(at)[column] : items.size();
+			long best = -1, partner = 0;
+			for (int k = from; k < to && k < from + PARTNERS_TRIED; k++) {
+				Sequence item = items.get(k);
+				if (!isW(item, "p") || isBlank(item) || item.equals(moved)) continue;
+				Bag other = new Bag("p", item, dictionary);
+				if (!anchor(bag, other)) continue;
+				long common = Math.min(bag.inOrder(other), Math.min(own, characters(item)));
+				if (common > best) {
+					best = common;
+					partner = characters(item);
+				}
+			}
+			if (best < 0) {
+				pairing += own;
+			} else {
+				any = true;
+				moving += partner;
+				pairing += own + partner - 2 * best;
+			}
+		}
+		return any && pairing < moving;
 	}
 
 	/**
@@ -938,12 +1015,21 @@ public class Docx4jDriver {
 			if (paragraphs) {
 				java.util.Map<String, Integer> dictionary = new java.util.HashMap<String, Integer>();
 				java.util.Map<Long, long[]> soft = new java.util.TreeMap<Long, long[]>();
+				java.util.Set<Integer> inNewer = new java.util.HashSet<Integer>(), inOlder = new java.util.HashSet<Integer>(); // the items of an identical pair
+				for (long h : hard) {
+					inNewer.add((int) (h / m));
+					inOlder.add((int) (h % m));
+				}
 				for (long h : hard) {
 					int i = (int) (h / m), j = (int) (h % m);
 					for (int step = -1; step <= 1; step += 2) {
 						int si = i + step, sj = j + step;
 						long key = (long) si * m + sj;
 						if (si < 0 || sj < 0 || si >= n || sj >= m || hard.contains(key) || soft.containsKey(key)) continue;
+						// (Not a paragraph the other side has as it is: that one is kept, or it is moved; it is not what
+						// another was edited into.  Older A, B, C; newer B, A, where C shares words with A: weighed as
+						// B's edited neighbour, A stood with C, and B, of four words, stayed while A, of fifteen, moved.)
+						if (inNewer.contains(si) || inOlder.contains(sj)) continue;
 						Sequence a = newer.get(si), b = older.get(sj);
 						if (!isW(a, "p") || !isW(b, "p")) continue;
 						Bag ba = new Bag("p", a, dictionary), bb = new Bag("p", b, dictionary);
@@ -2275,20 +2361,22 @@ public class Docx4jDriver {
 	private static void whole(List<Sequence> newer, List<Sequence> older, List<Op> ops) {
 		// (A paragraph moved away, CR-096 phase 6, is written after what is inserted at its place: where a paragraph
 		// sharing some of its words stands there, Word writes that one inserted and then the moved-from, section 3.14,
-		// C1 and C2.  With nothing inserted beside it the order is as it was.)
+		// C1 and C2.  Only the moved-away paragraphs which END the older's blocks here: the older's blocks stay in the
+		// older's order, whatever they are, as the newer's stay in the newer's.  Until this was so, a moved-from
+		// paragraph with a deleted one after it was written after that one, and rejecting the changes gave the two the
+		// wrong way round.  With nothing inserted beside it the order is as it was.)
 		java.util.Set<Sequence> reserved = reservedOf(ops);
 		boolean inserts = false;
 		for (Sequence item : newer) inserts |= !isMarker(item);
-		for (Sequence item : older) {
-			if (inserts && reserved.contains(item)) continue;
+		int last = older.size(); // the older's blocks from here on are moved away, each one
+		while (inserts && last > 0 && reserved.contains(older.get(last - 1))) last--;
+		for (Sequence item : older.subList(0, last)) {
 			if (!isMarker(item) || !newer.contains(item)) ops.add(new Op(Step.DELETED, null, item));
 		}
 		for (Sequence item : newer) {
 			ops.add(isMarker(item) ? new Op(Step.SAME, item, item) : new Op(Step.INSERTED, item, null));
 		}
-		for (Sequence item : older) {
-			if (inserts && reserved.contains(item)) ops.add(new Op(Step.DELETED, null, item));
-		}
+		for (Sequence item : older.subList(last, older.size())) ops.add(new Op(Step.DELETED, null, item));
 	}
 
 	private static final String MC_NS = "http://schemas.openxmlformats.org/markup-compatibility/2006";

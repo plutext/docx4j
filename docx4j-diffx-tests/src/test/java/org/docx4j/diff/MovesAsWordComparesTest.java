@@ -607,6 +607,117 @@ public class MovesAsWordComparesTest {
 		assertFalse(redline, redline.contains("<w:delText xml:space=\"preserve\">Quam"));
 	}
 
+	// ------------------------------------------------------------------ the order of each document's paragraphs
+
+	/**
+	 * Each document's paragraphs stand in the redline in that document's order, whatever they are (moved, deleted,
+	 * inserted, kept): rejecting gives the older's paragraphs in the older's order, accepting the newer's in the
+	 * newer's ({@link #compared} checks both).  A moved-from paragraph with a deleted paragraph after it, and
+	 * something inserted at their place, was written after the deleted one (to stand after the insertion, as Word
+	 * writes a moved-from alone), and rejecting gave the two the wrong way round.
+	 */
+	@Test public void aMovedFromParagraphStaysBeforeWhatIsDeletedAfterIt() throws Exception {
+		String label = "With a copy to here:", gone = "Zzzzz yyyyy xxxxx wwwww vvvvv uuuuu ttttt sssss rrrrr qqqqq.", come = "Mmmmm nnnnn ooooo ppppp.";
+		List<String> view = compared(body(anchor(1), p(come), p(F1), p(F2), p(label), anchor(2)), body(anchor(1), p(label), p(gone), p(F1), p(F2), anchor(2)));
+		assertLines(view, "kept " + text(anchor(1)), "MOVEFROM {FS 1}[<" + label + "<]", "{FE 1}", "DEL [-" + gone + "-]", "INS [+" + come + "+]", "kept " + F1, "kept " + F2,
+				"MOVETO {TS 1}[>" + label + ">]", "{TE 1}", "kept " + text(anchor(2)));
+		// and with nothing deleted after it, it is written after the insertion still (C1)
+		view = compared(body(anchor(1), p(come), p(F1), p(F2), p(label), anchor(2)), body(anchor(1), p(gone), p(label), p(F1), p(F2), anchor(2)));
+		assertLines(view, "kept " + text(anchor(1)), "DEL [-" + gone + "-]", "INS [+" + come + "+]", "MOVEFROM {FS 1}[<" + label + "<]", "{FE 1}", "kept " + F1, "kept " + F2,
+				"MOVETO {TS 1}[>" + label + ">]", "{TE 1}", "kept " + text(anchor(2)));
+	}
+
+	/** The same at a body's end, with no paragraph around the three: older M, D, K; newer I, K, M */
+	@Test public void aMovedFromParagraphStaysBeforeWhatIsDeletedAfterItAtABodysEnd() throws Exception {
+		String label = "With a copy to here:", gone = "Zzzzz yyyyy xxxxx wwwww vvvvv uuuuu ttttt sssss rrrrr.", come = "Mmmmm nnnnn ooooo ppppp qqqqq rrrrr sssss.";
+		List<String> view = compared(body(p(come), p(A), p(label)), body(p(label), p(gone), p(A)));
+		assertEquals(view.toString(), 5, view.size());
+		assertTrue(view.toString(), view.get(0).contains("[<" + label + "<]") && view.get(1).equals("DEL [-" + gone + "-]") && view.get(2).equals("INS [+" + come + "+]"));
+	}
+
+	/**
+	 * The side holding more text stays, whatever stands beside it: older A (15 words), B (4), C (26, sharing words with
+	 * A), E; newer B, A, E.  A is kept and B moves before it.  Weighed as an edited neighbour of the kept B, A had
+	 * counted with C, which is alike, and so the four-word B stayed and A moved: a paragraph the other document
+	 * has as it is is no edited form of another.
+	 */
+	@Test public void aParagraphInBothIsNotWeighedAsAnothersEditedForm() throws Exception {
+		String a = "Alban berol cadiz dorne elmar fosca girta holme ivrea jurat kelso lumen mirza norba oswin.";
+		String b = "Short one of four.";
+		String c = "Alban berol cadiz dorne elmar fosca girta holme ivrea jurat kelso lumen mirza norba oswin pradu quila rhone salva tigre ulmer varna welby xenia yarde zoran.";
+		String e = "Egbert farol gamma hindo istra jowel kappa.";
+		List<String> view = compared(body(anchor(1), p(b), p(a), p(e), anchor(2)), body(anchor(1), p(a), p(b), p(c), p(e), anchor(2)));
+		assertLines(view, "kept " + text(anchor(1)), "MOVETO {TS 1}[>" + b + ">]", "{TE 1}", "kept " + a, "MOVEFROM {FS 1}[<" + b + "<]", "{FE 1}", "DEL [-" + c + "-]", "kept " + e,
+				"kept " + text(anchor(2)));
+	}
+
+	/**
+	 * Random rearrangements of a document's paragraphs (blocks moved, paragraphs deleted, inserted, edited, copied,
+	 * emptied, sentences carried from one to another): every redline round-trips, each side's paragraphs in order.
+	 */
+	@Test(timeout = 300000) public void randomRearrangementsRoundTrip() throws Exception {
+		java.util.Random random = new java.util.Random(20261206L);
+		for (int round = 0, rounds = Integer.getInteger("moves.rounds", 250); round < rounds; round++) {
+			List<String> older = new ArrayList<String>();
+			int n = 4 + random.nextInt(10);
+			for (int i = 0; i < n; i++) older.add(randomParagraph(random, round * 100 + i));
+			List<String> newer = new ArrayList<String>(older);
+			for (int edits = 1 + random.nextInt(4); edits > 0; edits--) {
+				int at = random.nextInt(newer.size()), kind = random.nextInt(8);
+				if (kind == 0 && newer.size() > 2) {
+					newer.remove(at);
+				} else if (kind == 1) {
+					newer.add(at, randomParagraph(random, round * 100 + 50 + edits));
+				} else if (kind == 2) {
+					newer.set(at, newer.get(at).replaceFirst(" [a-z]+ ", " changed "));
+				} else if (kind == 3) {
+					newer.add(random.nextInt(newer.size() + 1), newer.get(at)); // a copy
+				} else if (kind == 4) {
+					newer.add(at, "");
+				} else if (kind == 5 && newer.get(at).contains(". ")) {
+					// its last sentence carried to the end of another paragraph
+					String t = newer.get(at);
+					int cut = t.lastIndexOf(". ") + 1, to = random.nextInt(newer.size());
+					if (to != at && !newer.get(to).isEmpty()) {
+						newer.set(to, newer.get(to) + t.substring(cut));
+						newer.set(at, t.substring(0, cut));
+					}
+				} else {
+					// a block of one to three moved
+					int length = Math.min(1 + random.nextInt(3), newer.size() - at);
+					List<String> block = new ArrayList<String>(newer.subList(at, at + length));
+					for (int k = 0; k < length; k++) newer.remove(at);
+					newer.addAll(random.nextInt(newer.size() + 1), block);
+				}
+			}
+			if (newer.isEmpty()) newer.add("");
+			String[] o = new String[older.size()], nw = new String[newer.size()];
+			for (int i = 0; i < o.length; i++) o[i] = p(older.get(i));
+			for (int i = 0; i < nw.length; i++) nw[i] = p(newer.get(i));
+			try {
+				compared(body(nw), body(o));
+			} catch (AssertionError e) {
+				throw new AssertionError("round " + round + ": older " + older + "\nnewer " + newer + "\n" + e.getMessage(), e);
+			}
+		}
+	}
+
+	/** One to three sentences of made-up words, each paragraph's its own; now and then a short label */
+	private static String randomParagraph(java.util.Random random, int id) {
+		if (random.nextInt(8) == 0) return "Label w" + id + "x:";
+		StringBuilder s = new StringBuilder();
+		for (int sentence = 1 + random.nextInt(3), k = 0; k < sentence; k++) {
+			if (k > 0) s.append(' ');
+			int words = 3 + random.nextInt(9);
+			for (int w = 0; w < words; w++) {
+				String word = "w" + id + (char) ('a' + k) + (char) ('a' + w);
+				s.append(w == 0 ? "W" + word.substring(1) : " " + word);
+			}
+			s.append('.');
+		}
+		return s.toString();
+	}
+
 	// ------------------------------------------------------------------ delimiters (T1, T2)
 
 	/** K1, K0: a paragraph's last sentence deleted: after an edit earlier in it, the last full stop is kept; alone, the earlier one */
