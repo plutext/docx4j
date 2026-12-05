@@ -3058,7 +3058,9 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
          `addComposedParts` (afc420d99), and the separator paragraphs of that created part are given new `w14:paraId`
          values at each save, so those redlines (6 of the 415) aren't byte-reproducible run to run, `document.xml`
          aside. Fixed (Jason: "fix this please"): the created part's separators are given ids of the comparison's
-         own where the document or the carried notes use the ids, and none where nothing does, as a save gives none.
+         own where the document or the carried notes use the ids, and none where nothing does, as a save gives none
+         (9c8bf1f67). The 6 pairs, each run twice: every part of every redline byte-identical run to run, the
+         separators on their fixed ids, `document.xml` as before, no schema error in the notes parts.
      - **Word's open check, round w20** (`dx17-cr096-w20`, 6 December; Word 16.0.20326.20318): 27 of the Mac option's
        redlines of the probe pairs (e5726aecc, moves on), one for each form the Mac option writes that the default
        doesn't (the fill, marks around empty paragraphs, splits and merges, the paragraph before and after, swaps,
