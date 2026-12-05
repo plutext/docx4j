@@ -4,7 +4,7 @@ Status: IN PROGRESS. Accepted 2026-12-03, Jason's decisions D1 to D6 (§5). Phas
 §3.2), and phase 3's round on rows (§3.3; D8 built, 11ca45098). Phase 1 DONE 7f86ae299. Phase 2 DONE 5bc2cc175, refined 91448edac. Phase 3 DONE 854ccbc20, with D8 11ca45098; its validity set
 and its benchmark passed (test 91.05, was 90.39). Phase 4 in progress: 4a built
 (paragraphs paired, a container's last mark kept). Word's rounds on it are read (§3.4), and its revision to Word's
-pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids (§3.5), and Windows Word on the benchmark's own dev files decides as the Mac references do (§3.9): the documents decide it, not the platform. Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Phase 7 added (D10): a Word for Mac target chosen by an option, Windows the default, after phase 5. Phase 5, words marked as Word marks them (Jason: "start phase 5"; Fable built it, Opus reviewed, D5), is DONE (5 December 2026, Jason: "Mark it done (Recommended)"): phase 5, then 5b, 5c and 5d after Word's rounds w11 to w13, test 96.99 (phase 4: 94.01), its validity set and the wider 415 pairs passed; eight older defects in inserted and deleted content fixed to Word's forms (round w14; Differencer.addComposedParts). Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
+pairing measure and end forms (R1 to R4) is built (707439405) and has passed its gates: the validity set (100 accepted, 99 rejected exact) and the benchmark (test 92.55, was 91.05; structural round-trip failures 0, was 125). 4a is DONE; of the three paragraph-level shapes its benchmark showed, Word's round w7 (§3.5) leaves one to fix (A, an empty paragraph as an anchor). 4b (split and merge as Word marks them) is built (0aa32a5ff); its validity set passed (no redline changed: the set holds no split or merge), and Word's round on it is read (§3.6). 4c, the revision of 4a and 4b after rounds w7 and w8 (R5 to R9), is built, its validity set passed and two split cases found there are fixed (703f444fe); its benchmark: test 94.01 (was 92.55 at 4a), dev 93.97. The benchmark's references (Word for Mac) pair differently from the VM's Word (Windows) near and below 2/15; round w10 rules out the documents' compatibility mode and rsids (§3.5), and Windows Word on the benchmark's own dev files decides as the Mac references do (§3.9): the documents decide it, not the platform. Windows Word stays the target (D9); Word for Mac, measured unattended on the probe pairs (§3.7), fills empty paragraphs and orders insertions first, and doesn't explain the benchmark's prefix pairing either. Phase 7 added (D10): a Word for Mac target chosen by an option, Windows the default, after phase 5. Phase 5, words marked as Word marks them (Jason: "start phase 5"; Fable built it, Opus reviewed, D5), is DONE (5 December 2026, Jason: "Mark it done (Recommended)"): phase 5, then 5b, 5c and 5d after Word's rounds w11 to w13, test 96.99 (phase 4: 94.01), its validity set and the wider 415 pairs passed; eight older defects in inserted and deleted content fixed to Word's forms (round w14; Differencer.addComposedParts). Phase 6, moves (Jason: "start phase 6"; Fable builds, Opus reviews, D11), is started: its Word round w15 is queued (§4, phase 6). Strict nesting waits about a week for pageseeder (D2). Jason, 2026-12-03: "do the attribute stripping
 now, we'll draft the CR after the 685 test pair run so we have a better view of what to fix". The stripping is done
 (2532f5de2); this CR is the rest.
 
@@ -2288,6 +2288,37 @@ Word's own form. The math defect is only the structures' `m:ctrlPr`, which leave
    - Edits inside a moved paragraph, the minimum length of a move, and a move of several paragraphs together are
      for a phase 0 round of their own.
    - Medium. It comes after phase 5, and only once phase 4's pairing is in.
+   - **Started** (5 December 2026, Jason: "start phase 6"). Fable builds and Opus reviews, as in phases 4 and 5 (D11).
+   - **What earlier rounds show:** Word moves more than whole paragraphs.
+     - A paragraph moved past three others is written as a move. Both of its marks are moved too (round w1, §3.1).
+       `w:moveFromRangeStart` stands inside the paragraph, before its `w:moveFrom`; `w:moveFromRangeEnd` stands after
+       the paragraph, at body level. The `w:moveTo` side is the same. The two ranges share a `w:name` (`move` and a
+       number).
+     - A sentence carried across a paragraph boundary is a move (w8, §3.6). So are the later sentences of a paragraph
+       split into eight. Their new paragraphs' marks are inserted, not moved, and the spaces left between the
+       sentences are deleted.
+     - Two cells' contents swapped are a move (w3, §3.3). Two words carried into an inserted cell are a move. A row
+       moved isn't one: it is deleted and inserted.
+   - **Round w15** (`dx17-cr096-w15`; Jason: "Yes, stage w15 (Recommended)") is queued: 8 pairs, about 58 cases of
+     made-up text, word level, every compare option on. It covers:
+     - direction, distance (past 3 or 25 paragraphs), two neighbours swapped (equal and unequal lengths), three
+       rotated;
+     - the shortest move: whole paragraphs of 1, 2, 3, 5, 8 and 40 words, three two-letter words, one twenty-letter
+       word;
+     - a moved paragraph edited: 1, 2, 4, 7 or 10 of its 20 words replaced; a word inserted or deleted; its first or
+       last word replaced; a word made bold; the paragraph centred;
+     - several paragraphs moved together (2, 3, 5): the middle one edited, or deleted, or empty; two gathered from
+       either side of another; the order reversed; two sent to different places; a new one inserted between them;
+     - sentences and phrases: a boundary moved back a sentence; a sentence carried to a paragraph further on; a
+       sentence moved within its paragraph; two sentences swapped; a phrase of 1, 2, 3 or 5 words moved within a
+       sentence; a sentence taken out into a new paragraph; a paragraph appended to another;
+     - context: a paragraph sharing 3 or 10 of the moved one's 20 words left at its old place; a paragraph copied;
+       a repeated paragraph removed; an edited neighbour at the old place; a new paragraph before the new place;
+       moves into a cell, out of a cell (its last paragraph), into a cell whose one paragraph is deleted, and past
+       a table;
+     - the body's ends: a paragraph moved to be the body's last, and the body's last moved to its start.
+     - The generator is `w15-gen.py` beside the earlier rounds' (the probe archive). The round is read into §3.14,
+       and phase 6's rules are proposed from it.
 7. **A Word for Mac target, chosen by an option** (D10).
    - Windows Word stays the default (D9). An option chooses Word for Mac's forms where Mac's Compare decides
      differently (§3.7): a property in `docx4j.properties`, and a setting on `Differencer` for a caller. The plan code
@@ -2357,6 +2388,9 @@ Decided by Jason, 2026-12-03 (his decision note, CR-096-decision.docx):
   there be in making it the default target, with a property or command parameter which selects mac target?", and,
   on the estimate (a few days, after phase 5), "yes, add it as a new phase". So phase 7: Windows Word the default,
   Word for Mac's forms by an option.
+- **D11. Model for phase 6** (2026-12-05): asked who builds phase 6, Jason chose "Fable builds, Opus reviews
+  (Recommended)". So, as phases 4 and 5: Fable designs and builds, and Opus designs the Word rounds, reviews the
+  design and the diff, and runs the gates.
 
 ## 6. Risks
 
