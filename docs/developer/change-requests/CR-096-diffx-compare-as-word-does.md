@@ -2637,10 +2637,32 @@ These change no word and no score, but they decide whether moved text is a whole
          else running): median 2.7 s, max 3.7 s, 128 JVM-seconds for the 48 pairs. Phase 5's quiet figures were 2.6
          s, 3.6 s and 127 s, so phase 6 costs about 0.1 s a pair. (A first re-time, 2.85 s, overlapped another
          session's runs.) The redlines were byte-identical across three runs.
-   - **Fix round** (Fable, from 235685107): the guard regression, from the validity session's invented-text
-     reproduction (`guard-p6/`: a paragraph holding a hyperlink, and a copy of it after it in the newer document,
-     each after a page-break paragraph); adjacent move wrappers merged, as Word re-saves them; and the moves that
-     differ from the benchmark's Windows references, once read by shape.
+   - **Fix round** (Fable built, Opus reviewed; acabd3263):
+     - **The guard regression.** Its cause was the alignment by weight (P2): a tie was broken on the older's index
+       alone, so of two identical paragraphs in the newer, the later was kept in place. The validity session's
+       reproduction (`guard-p6/`, invented text) is a hyperlink paragraph and its copy after it in the newer, each
+       after a page-break paragraph. There the hyperlink paragraph was paired with its copy, written as a field,
+       and that pair's script misnested.
+       - A tie now keeps the older's first, then the newer's first. An alike pair weighs no more than the two would
+         if identical.
+       - All 7 variants of the reproduction, and the corpus pair, now give no guard line, with accept and reject
+         exact.
+     - **Wrappers:** a move range's adjacent wrappers are one. Two sentences moved together go in one wrapper, Word's
+       form for UT, which is no longer a misfit.
+     - **Gates:**
+       - the probe pairs as before (22 and 18);
+       - accept and reject 142 of 142, moves on and off;
+       - moves off, with the ties off, byte-identical to f93efbc0c;
+       - docx4j-diffx-tests 209 run, 0 failures, 1 skipped.
+       - The validity set is to run again: the tie rule can change alignments wherever a paragraph repeats.
+     - **The moves that differ from the benchmark's Windows references** (its dev split, read by shape): no rule
+       change, as no clean cause was found without a Word round. Each is named with what such a round would vary:
+       - Word keeps text in place where docx4j moves a span to a whole paragraph (2): a paragraph divided, a part
+         made its own paragraph;
+       - a one-word paragraph Word deletes and inserts (1), and one-word texts Word moves (4);
+       - blocks of paragraphs present twice in both documents, which Word moves and docx4j aligns with the other
+         copy (6);
+       - start-of-paragraph labels Word moves and docx4j aligns with another copy (4).
 7. **A Word for Mac target, chosen by an option** (D10).
    - Windows Word stays the default (D9). An option chooses Word for Mac's forms where Mac's Compare decides
      differently (§3.7): a property in `docx4j.properties`, and a setting on `Differencer` for a caller. The plan code
