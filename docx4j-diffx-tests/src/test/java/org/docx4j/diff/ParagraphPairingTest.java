@@ -1601,6 +1601,102 @@ public class ParagraphPairingTest {
 		return lines;
 	}
 
+	/** A run holding a drawing: a text box (a wordprocessingShape) whose content is one paragraph of this text */
+	private static String textBox(String text) {
+		return "<w:r><w:rPr><w:noProof/></w:rPr><w:drawing>"
+				+ "<wp:anchor xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\""
+				+ " simplePos=\"0\" relativeHeight=\"1\" behindDoc=\"0\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\">"
+				+ "<wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"column\"><wp:align>center</wp:align></wp:positionH>"
+				+ "<wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>0</wp:posOffset></wp:positionV>"
+				+ "<wp:extent cx=\"2360930\" cy=\"1404620\"/><wp:wrapSquare wrapText=\"bothSides\"/><wp:docPr id=\"15\" name=\"Box\"/>"
+				+ "<a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">"
+				+ "<a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\">"
+				+ "<wps:wsp xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:cNvSpPr txBox=\"1\"/><wps:spPr/>"
+				+ "<wps:txbx><w:txbxContent><w:p><w:r><w:t>" + text + "</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp>"
+				+ "</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>";
+	}
+
+	/** The redline as a package, its body's namespace declarations kept (a drawing's) */
+	private static WordprocessingMLPackage asPackageWithItsNamespaces(String redline) throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		pkg.getMainDocumentPart().setJaxbElement((Document) XmlUtils.unmarshalString("<w:document " + NS + ">" + redline.substring(redline.indexOf("<w:body")) + "</w:document>"));
+		return pkg;
+	}
+
+	/**
+	 * A run holding a text box is no text of its paragraph (CR-096 phase 5).  Older: a paragraph whose only run holds
+	 * a drawing, a text box of one paragraph.  Newer: two runs of text, the second with properties of its own, one of
+	 * its words also in the text box.  The text alignment read the runs inside the text box as the paragraph's own
+	 * and matched that word; the script's algorithm could not write the match through the nesting, and threw (the
+	 * comparison failed).  The run is one barrier now: the comparison is made, no script fails, and accepting and
+	 * rejecting give the two paragraphs.
+	 */
+	@Test
+	public void aWordSharedWithATextBoxInARun() throws Exception {
+		final String box = "<w:p>" + textBox("Marbun ve k dosken tril.") + "</w:p>";
+		String[] texts = {
+				"<w:p>" + r(null, "  - m:n m:opq=rst: ") + r("<w:b w:val=\"0\"/>", "Vantis dosken") + "</w:p>", // the shape which failed
+				"<w:p>" + r(null, "  - m:n m:opq=rst: ") + r("<w:b w:val=\"0\"/>", "Vantis orrin") + "</w:p>", // no shared word
+				"<w:p>" + r(null, "  - m:n m:opq=rst: Vantis dosken") + "</w:p>", // one run
+				"<w:p>" + r(null, "Marbun ve k ") + r("<w:b/>", "dosken tril.") + "</w:p>" }; // all its words
+		for (final String text : texts) {
+			for (final boolean boxIsOlder : new boolean[] { true, false }) {
+				final Body n = body(anchor(1), boxIsOlder ? text : box, anchor(2)), o = body(anchor(1), boxIsOlder ? box : text, anchor(2));
+				final String[] redline = new String[1];
+				List<String> lines = logged(new Runnable() {
+					public void run() {
+						redline[0] = redline(n, o);
+					}
+				});
+				for (String line : lines) assertFalse(line, line.contains("script failed"));
+				WordprocessingMLPackage accepted = asPackageWithItsNamespaces(redline[0]);
+				TrackedChanges.acceptAll(accepted);
+				assertEquals("accept all\n" + redline[0], describe(n), describe(accepted.getMainDocumentPart().getJaxbElement().getBody()));
+				assertEquals(redline[0], !boxIsOlder, XmlUtils.marshaltoString(accepted.getMainDocumentPart().getJaxbElement(), true, false).contains("txbxContent"));
+				WordprocessingMLPackage rejected = asPackageWithItsNamespaces(redline[0]);
+				TrackedChanges.rejectAll(rejected);
+				assertEquals("reject all\n" + redline[0], describe(o), describe(rejected.getMainDocumentPart().getJaxbElement().getBody()));
+				assertEquals(redline[0], boxIsOlder, XmlUtils.marshaltoString(rejected.getMainDocumentPart().getJaxbElement(), true, false).contains("txbxContent"));
+			}
+		}
+	}
+
+	/**
+	 * A script which throws is no failed comparison (CR-096 phase 5): it is logged, and the next way of writing the
+	 * pair is tried (the script aligned by text, then diffx's own, then the pair's content deleted and inserted).
+	 */
+	@Test
+	public void aScriptWhichThrowsFallsBack() throws Exception {
+		String text = "Marbun delko vantis the orrin pelda sumet kesh.";
+		final Body n = body(anchor(1), p(text.replace("orrin", "torvan")), anchor(2)), o = body(anchor(1), p(text), anchor(2));
+		String[] expected = { "kept Marbun delko vantis the [-orrin-][+torvan+] pelda sumet kesh.", null, null,
+				"kept [-" + text + "-][+" + text.replace("orrin", "torvan") + "+]" };
+		try {
+			for (int thrown = 0; thrown <= 3; thrown++) {
+				Docx4jDriver.scriptsThrown = thrown;
+				final String[] redline = new String[1];
+				List<String> lines = logged(new Runnable() {
+					public void run() {
+						try {
+							redline[0] = roundTrips(n, o);
+						} catch (Exception e) {
+							throw new RuntimeException(e);
+						}
+					}
+				});
+				int failed = 0;
+				for (String line : lines) if (line.startsWith("WARN ") && line.contains("script failed")) failed++;
+				assertTrue(thrown + " thrown: " + lines, thrown == 0 ? failed == 0 : failed >= thrown);
+				List<String> view = view(redline[0]);
+				assertEquals(view.toString(), 3, view.size());
+				if (expected[thrown] != null) assertEquals(expected[thrown], view.get(1));
+				else assertTrue(view.toString(), view.get(1).startsWith("kept ") && view.get(1).contains("[-") && view.get(1).contains("[+"));
+			}
+		} finally {
+			Docx4jDriver.scriptsThrown = 0;
+		}
+	}
+
 	/** 3,000 paragraphs, every one edited, with some inserted and deleted: each paired and diffed, nothing written whole */
 	@Test(timeout = 120000)
 	public void manyChangedParagraphs() throws Exception {

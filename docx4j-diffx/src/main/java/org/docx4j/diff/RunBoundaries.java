@@ -142,6 +142,19 @@ final class RunBoundaries {
 						run.add(-1);
 						barrier = true;
 					}
+					// Any other run (one holding a drawing, an object, a picture, alternate content, or text with
+					// something else) is a barrier whole, all its descendants with it: the runs of a text box's
+					// paragraphs inside it are no text of this level.  (Read flat, a word in a text box was matched
+					// with a word of the other side's own run, a match the script can't write through the nesting:
+					// diffx's walk threw NoSuchElementException.)  A text box's content is diffed on its own.
+					if (isW(tokens.get(i), XMLTokenType.START_ELEMENT, "r")) {
+						int depth = 0;
+						for (; i < tokens.size(); i++) {
+							XMLTokenType type = tokens.get(i).getType();
+							if (type == XMLTokenType.START_ELEMENT) depth++;
+							else if (type == XMLTokenType.END_ELEMENT && --depth == 0) break;
+						}
+					}
 					i++;
 					continue;
 				}

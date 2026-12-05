@@ -153,29 +153,49 @@ public class Docx4jDriver {
 		if (noScript) return "not made: a test asked for none";
 		final Sequence givenNewer = newer, givenOlder = older;
 		// the two sides' text aligned by its words: the same run boundaries on both sides, which run is which, which word
-		RunBoundaries.Aligned aligned = RunBoundaries.aligned(newer, older, label);
-		EditScript.of(aligned, true, operators, tokens);
-		String problem = problemWith(operators, tokens);
+		RunBoundaries.Aligned aligned = null;
+		String problem;
+		try {
+			if (scriptsThrown > 0) throw new java.util.NoSuchElementException("a test asked for it");
+			aligned = RunBoundaries.aligned(newer, older, label);
+			EditScript.of(aligned, true, operators, tokens);
+			problem = problemWith(operators, tokens);
+		} catch (RuntimeException e) {
+			problem = thrown("aligned by words", e, givenNewer, givenOlder);
+		}
 		if (problem == null || label) return problem;
 		List<Operator> operators2 = new ArrayList<Operator>();
 		List<XMLToken> tokens2 = new ArrayList<XMLToken>();
-		EditScript.of(aligned, false, operators2, tokens2);
-		if (problemWith(operators2, tokens2) != null) {
+		String problem2;
+		try {
+			if (scriptsThrown > 1 || aligned == null) throw new java.util.NoSuchElementException(aligned == null ? "the text was not aligned" : "a test asked for it");
+			EditScript.of(aligned, false, operators2, tokens2);
+			problem2 = problemWith(operators2, tokens2);
+		} catch (RuntimeException e) {
+			problem2 = aligned == null && scriptsThrown < 2 ? "not made" : thrown("aligned by all of each word's text", e, givenNewer, givenOlder);
+		}
+		if (problem2 != null) {
 			// the last try: diffx's own script of the two sequences as they were given, every token by its own
 			// equality, as all scripts were until CR-096 phase 5 (words alternating, the insertion first)
 			operators2.clear();
 			tokens2.clear();
 			final List<Operator> plainOperators = operators2;
 			final List<XMLToken> plainTokens = tokens2;
-			new org.pageseeder.diffx.algorithm.MatrixXMLAlgorithm().diff(givenNewer.tokens(), givenOlder.tokens(),
-					new org.pageseeder.diffx.api.DiffHandler<XMLToken>() {
-						@Override
-						public void handle(Operator operator, XMLToken token) {
-							plainOperators.add(operator.flip()); // (the newer is diffx's "from": its deletions are the newer's insertions)
-							plainTokens.add(token);
-						}
-					});
-			if (problemWith(operators2, tokens2) != null) return problem;
+			try {
+				if (scriptsThrown > 2) throw new java.util.NoSuchElementException("a test asked for it");
+				new org.pageseeder.diffx.algorithm.MatrixXMLAlgorithm().diff(givenNewer.tokens(), givenOlder.tokens(),
+						new org.pageseeder.diffx.api.DiffHandler<XMLToken>() {
+							@Override
+							public void handle(Operator operator, XMLToken token) {
+								plainOperators.add(operator.flip()); // (the newer is diffx's "from": its deletions are the newer's insertions)
+								plainTokens.add(token);
+							}
+						});
+				if (problemWith(operators2, tokens2) != null) return problem;
+			} catch (RuntimeException e) {
+				thrown("diffx's own", e, givenNewer, givenOlder);
+				return problem;
+			}
 			log.info("The difference aligned by words can't be written (" + problem + "); diffx's own is written");
 		}
 		operators.clear();
@@ -183,6 +203,27 @@ public class Docx4jDriver {
 		tokens.clear();
 		tokens.addAll(tokens2);
 		return null;
+	}
+
+	/**
+	 * How many of a pair's scripts throw, in the order they are tried (not final: a test sets it, to take the paths
+	 * of a script which fails outright): 1 the one aligned by words, 2 the one aligned by text too, 3 diffx's own too.
+	 */
+	static int scriptsThrown = 0;
+
+	/**
+	 * A script which threw (CR-096 phase 5: diffx's walk threw NoSuchElementException on an alignment it could not
+	 * write through the nesting): logged, with the two sequences' sizes, and the next script is tried; when the last
+	 * has failed, the two are written whole.  No comparison fails outright from a script.
+	 *
+	 * @return the problem, as {@link #problemWith} would name one
+	 */
+	private static String thrown(String which, RuntimeException e, Sequence newer, Sequence older) {
+		String problem = "not made: the script " + which + " threw " + e;
+		StackTraceElement[] trace = e.getStackTrace();
+		wholeLog.warn("A difference's script failed (" + which + "): " + e + (trace.length > 0 ? " at " + trace[0] : "")
+				+ "; newer " + newer.size() + " tokens, older " + older.size() + ".  The next way of writing the two is tried.");
+		return problem;
 	}
 
 	/**
