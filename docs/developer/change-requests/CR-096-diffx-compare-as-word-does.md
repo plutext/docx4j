@@ -3059,6 +3059,13 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
          values at each save, so those redlines (6 of the 415) aren't byte-reproducible run to run, `document.xml`
          aside. Fixed (Jason: "fix this please"): the created part's separators are given ids of the comparison's
          own where the document or the carried notes use the ids, and none where nothing does, as a save gives none.
+     - **Word's open check, round w20** (`dx17-cr096-w20`, 6 December; Word 16.0.20326.20318): 27 of the Mac option's
+       redlines of the probe pairs (e5726aecc, moves on), one for each form the Mac option writes that the default
+       doesn't (the fill, marks around empty paragraphs, splits and merges, the paragraph before and after, swaps,
+       Mac's moves, the tails, an equation, rows). All 27 opened silently, and both controls. Word's re-save keeps
+       every move (wrappers, ranges, moved text) and, read paragraph by paragraph, every mark and every inserted and
+       deleted word; in three it only regroups the revision wrappers (w10 c14, w9 p10, and w14 math-c, whose
+       equation's runs it splits).
    - **Gates:** the default unchanged (the validity set, the benchmark under Windows rules); the Mac option scored by
      the benchmark, whose references are Word for Mac's. The gain there may be modest: its score counts words, not
      where marks land or the order of an insertion and a deletion.
