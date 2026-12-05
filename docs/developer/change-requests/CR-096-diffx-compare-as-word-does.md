@@ -1087,6 +1087,69 @@ These change no word and no score, but they decide whether moved text is a whole
   two words: section numbers, run-in titles); tails 28 and 20; truly mid-sentence 7 and 2.
 - Only 9 identical deletions and insertions of five words or more are not moves, in all 685 pairs.
 
+### 3.16 Round w18: phase 6's misses (5 December 2026)
+
+Five compare pairs, about 40 cases, on Word 16.0.20326.20318 (`dx17-cr096-w18`). Jason, asked how phase 6 should
+finish: "Word round on the misses first". All ran clean. docx4j's redlines (acabd3263) are set beside Word's: label18
+and split18 already match exactly; pre18, tail18 and copies18 differ.
+
+**A whole paragraph moved to another's start** (pre18; w16's W9):
+
+| Case | Word |
+|---|---|
+| P3, P10: 3 or 10 words, to the start of the paragraph three on (10 words) | not moved: deleted, and inserted with its space |
+| P1B, PF: 10 words, to the start of the paragraph two or nine on | not moved |
+| PE: 10 words, to the start of the paragraph three on, which has a word replaced | not moved |
+| PU: 10 words, moved up, to the start of the paragraph three before | not moved |
+| **P25: 25 words, to the start of the paragraph three on (10 words)** | **moved**, the space separate |
+| PA: 10 words, to the start of the next paragraph | a merge (mark deleted, space inserted) |
+| PZ, PM: 10 words, to the end or the middle of the paragraph three on | moved (as w16's W5, W6) |
+
+- So to a paragraph's start, a whole paragraph moves only when it outweighs the text it joins (25 against 10;
+  not 10 against 10 or 12). To an end or the middle, it moves at any length.
+- docx4j moves all of them; the review's decision to follow the references (I5 off) holds only for long ones.
+
+**A paragraph's last sentence moved to the end of another, three on** (tail18; w16's R7). j is the first part's
+words, k the moved sentence's:
+
+| j, k | Word |
+|---|---|
+| 10, 10 | deleted and inserted (as w16's R6, K0 to K4) |
+| 10, 15; 10, 20; 10, 25; 5, 25 | the paragraph split before the sentence (the first part's mark inserted), the part moved with its mark, merged into the far paragraph (that one's mark deleted), as w16's R7 |
+| 10, 40 | split and merged the same way, but the 40-word part **stays** and the paragraphs between (two of 14 words and the far paragraph's 10) are moved instead |
+| 25, 25; 40, 25 | deleted and inserted |
+| 10, 25 to a new paragraph three on (TN) | the paragraph split, the part moved as a paragraph |
+
+- So a last sentence longer than what stays of its paragraph (k > j) is split off as a paragraph of its own and
+  takes part in the paragraph alignment. There, as for any paragraphs, the side holding more text stays. At k ≤ j it
+  is a deletion and an insertion.
+- In every case so far the far paragraph holds 10 or 12 words, so whether its length counts too is not separated.
+- docx4j writes a deletion and an insertion for all (R7 a named misfit).
+
+**Labels and one-word paragraphs** (label18): docx4j already matches all.
+- A label at a paragraph's start moved to another's start, both paragraphs keeping their text, moves only when it is
+  a sentence: `Nevovi.` (as w16's K6 and K7). `12.3`, `9.`, `(b)`, one word, and two words without a full stop are
+  deleted and inserted.
+- A one-word paragraph moved past three moves at three letters or more (`Ropiru`, `Foperi.`, `Abc`); `Ab` and `42` are
+  deleted and inserted.
+- One word moved from mid-sentence to mid-sentence is not moved.
+- The references' start-of-paragraph label moves (§3.15) had a paragraph at one end keeping no other text; the probes
+  keep text at both.
+
+**Content present twice** (copies18):
+- C1, two sections of three swapped, each holding the same middle paragraph: each section moves whole, the shared
+  paragraph with it.
+- C3, the same with a shared block of three: one section moves whole; of the other, the shared block is kept and
+  the paragraphs around it move.
+- CB, a block present twice, its first copy moved below the second: the second copy stays, and the first moves to
+  the end.
+- CL, two sections swapped, each a one-word heading `Notes` and a paragraph: the headings stay; the two paragraphs
+  move, crossing.
+- docx4j aligns the copies differently in C1, C3 and CB.
+
+**A first sentence made its own paragraph** (split18): a split, as docx4j writes it, with or without an edit in the
+rest. So the benchmark's krb-047 isn't this shape alone.
+
 ## 4. Phases
 
 0. **Word's compare probed through the bridge** (D3, D4). This goes with phases 3 to 5 and doesn't hold up 1 and 2.
