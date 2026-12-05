@@ -2633,8 +2633,13 @@ These change no word and no score, but they decide whether moved text is a whole
          - docx4j moves where Word doesn't in 3 pairs, and Word moves where docx4j doesn't in 7. From the session's
            earlier reading, the second group includes start-of-paragraph labels and end-to-end tails between
            paragraphs with no kept text. Both groups are being read by shape.
-       - Timing: median 3.4 s a pair (phase 5: 2.6 s), at a load of 9.6, so not yet a quiet figure; a quiet re-time
-         is asked.
+       - Timing: median 3.4 s a pair at a load of 9.6. Re-timed on a quiet machine (load 2.8): median 2.85 s, max
+         4.4 s, 139 JVM-seconds for the 48 pairs. Phase 5's quiet figures were 2.6 s, 3.6 s and 127 s, so phase 6
+         costs about 10% more.
+   - **Fix round** (Fable, from 235685107): the guard regression, from the validity session's invented-text
+     reproduction (`guard-p6/`: a paragraph holding a hyperlink, and a copy of it after it in the newer document,
+     each after a page-break paragraph); adjacent move wrappers merged, as Word re-saves them; and the moves that
+     differ from the benchmark's Windows references, once read by shape.
 7. **A Word for Mac target, chosen by an option** (D10).
    - Windows Word stays the default (D9). An option chooses Word for Mac's forms where Mac's Compare decides
      differently (§3.7): a property in `docx4j.properties`, and a setting on `Differencer` for a caller. The plan code
