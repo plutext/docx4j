@@ -3093,6 +3093,29 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
      default unchanged throughout. Left for a later round: the eight falls on the test split, the two clearest (a word
      moved between sentences; blocks of paragraphs, not a tie) to be reduced to invented-text reproductions; the
      misfits and unmeasured shapes named above.
+   - **Fix round** (0d0c70f74, 6 December 2026; Jason: "Start it now (Recommended)"; Fable built, Opus reviewed). The
+     benchmark session cut the test split's two clearest falls to invented text (Jason's word in its session). One
+     pattern in both: of two unequal things which change places the Mac option kept the newer's first, where Word for
+     Mac, as Windows, keeps the larger. "The newer's first stays" (§3.18) holds for equal things only, and the mirror
+     already gave that; the two had other causes:
+     - **Blocks of paragraphs:** in the Mac plan a paragraph beside a kept one weighed nothing unless identical (w15
+       ME: an edited paragraph doesn't keep its block in place), which also took the weight from paragraphs whose text
+       is the same and whose properties alone changed. A block of three (135 words, two given an indent) was moved
+       past two of 19 words. Such a paragraph now weighs; an edited one still doesn't (`Anchors.heaviest`,
+       `sameTextOnly`).
+     - **A word in a run of its own:** a word with other run properties moved from one sentence's end to the end of
+       the one before. The word's two runs have no partner, the script's table may take two such runs for each other
+       wherever they stand, and one way round it did, giving up the four matched words between them: ten tokens
+       marked where both Words mark two. Under the Mac target two runs with no partner are now matched only where
+       they stand between the same two matched words (`EditScript.Run.place`, `RunBoundaries.Runs.newerPlace`).
+       **The default has the same fault the other way round** (the same pair with older and newer exchanged); it is
+       left byte-identical, the rule a TODO for it.
+     - **Checked** (Opus, independently): the default byte-identical on the 217 probe pairs, moves on and off; the
+       Mac option's redlines of them unchanged (204 rendered lines against Mac's, 100 exact); the three
+       reproductions in Word's forms under both targets (the lead-in still a move), accept and reject exact on every
+       pair; docx4j-diffx-tests 239 run, 0 failures, 1 skipped. Two tests beside the others, failing without it.
+     - **Not examined:** the test split's other six falls (another run of three words paired, paragraph blocks near a
+       tie, ties); the first may be the same run fault.
    - **Gates:** the default unchanged (the validity set, the benchmark under Windows rules); the Mac option scored by
      the benchmark, whose references are Word for Mac's. The gain there may be modest: its score counts words, not
      where marks land or the order of an insertion and a deletion.
