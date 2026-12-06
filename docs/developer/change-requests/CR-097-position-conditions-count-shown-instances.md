@@ -1,8 +1,12 @@
 # CR-097: a position condition counts the repeat instances that are shown
 
-Status: IN PROGRESS. Phase 1 DONE 2026-12-06 at 156e5d174 (Jason: "commit"), on issue 707's fix 870999ed5. Phase 2
-(the spec and the ports) is next. Accepted 2026-12-06 (Jason: "CR-097 decisions as recommended.  let's implement it.").
-The decisions (§5):
+Status: DONE 2026-12-06.
+- Phase 1 at 156e5d174 (Jason: "commit"), on issue 707's fix 870999ed5.
+- Phase 2: the spec at 10e172bc3 (Jason accepted the tracked changes; "commit them"). The ports' hand-off was sent:
+  neither port binds conditions or repeats yet, and core-ts's CR-005 phase B takes the rules.
+- Known limits L1 and L2 (§6.1).
+
+Accepted 2026-12-06 (Jason: "CR-097 decisions as recommended.  let's implement it."). The decisions (§5):
 
 - D1 (a): §3's rule; the lists of wrappers and marks are settled in phase 1.
 - D2 (a): one Java pass before binding, shared by the three binders.
@@ -204,9 +208,11 @@ Proposed wording, for Jason to apply to the v3 working draft (D4):
   - Existing tests to stay green: `LastItemBindingInRepeatTest`, `RptPosConDuplicateRepeatTest`,
     `NestedConditionRptPosConTest`, `RptPosConTraverserImplsTest`, `TextBindParityTest`.
   - CLAUDE.md's model guidance points OpenDoPE binding work at Fable.
-- **Phase 2, the spec and the ports:**
-  - Jason's edit to the working draft (D4).
-  - The registry entry and the hand-off to the ports (D6).
+- **Phase 2, the spec and the ports (DONE 2026-12-06):**
+  - The edit to the working draft (D4): §4's wording, made as tracked changes on Jason's word ("can you edit the spec
+    for me?"), accepted by him, committed at 10e172bc3 with the md and pdf derived from it.
+  - The registry entry and the hand-off to the ports (D6): sent through the portfolio (registry 4f4f2b9, aec4c64).
+    Neither port binds conditions or repeats yet; core-ts's CR-005 phase B is to take the rules.
 
 ### 6.1 Phase 1, as built (2026-12-06; Fable 5.2 built, Opus 5.5 reviewed)
 
