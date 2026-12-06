@@ -22,8 +22,11 @@ package org.docx4j.model.datastorage;
 import static org.docx4j.model.datastorage.XPathEnhancerParser.enhanceXPath;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -61,6 +64,7 @@ import org.docx4j.wml.CTLock;
 import org.docx4j.wml.ContentAccessor;
 import org.docx4j.wml.Id;
 import org.docx4j.wml.P;
+import org.docx4j.wml.SdtBlock;
 import org.docx4j.wml.SdtContent;
 import org.docx4j.wml.SdtElement;
 import org.docx4j.wml.SdtPr;
@@ -598,10 +602,13 @@ public class OpenDoPEHandler {
 			// nested conditionals (see the preprocess() javadoc).  Here the results
 			// are written straight to the output stream, so recurse now, or eg a
 			// condition inside an expanded repeat would never be evaluated.
+			Set<Object> holdingContent = controlsHoldingContent(results);
 			for (Object result : results) {
 				// CR-021: ALL - conditions and repeats are processed in every branch
 				new TraversalUtil(result, shallowTraversor, McMode.ALL);
 			}
+			// the walk drops what it empties inside each result; a result it emptied goes here (issue 707)
+			dropControlsEmptied(results, holdingContent);
 
 			return results;
 		}
@@ -688,6 +695,7 @@ public class OpenDoPEHandler {
 			if (children == null) {
 				log.debug("no children: " + parentUnwrapped.getClass().getName());
 			} else {
+				Set<Object> holdingContent = controlsHoldingContent(children);
 				for (Object o : children) {
 
 					// *** this.apply(o);
@@ -697,10 +705,97 @@ public class OpenDoPEHandler {
 					}
 
 				}
+				// after the children are walked, so that what is dropped here can leave this parent empty
+				// for its own parent's walk to drop in turn (issue 707)
+				dropControlsEmptied(children, holdingContent);
 			}
 			
 		}
 
+	}
+
+	/**
+	 * The block-level content controls among these siblings which hold content, noted before the walk goes into
+	 * them, for {@link #dropControlsEmptied} to compare with afterwards.  Null with the reverter, and where there
+	 * is none.
+	 */
+	private Set<Object> controlsHoldingContent(List<Object> siblings) {
+		if (reverterSupported) return null;
+		Set<Object> holdingContent = null;
+		for (Object o : siblings) {
+			Object sdt = XmlUtils.unwrap(o);
+			if (sdt instanceof SdtBlock && !hasNoContent((SdtBlock) sdt)) {
+				if (holdingContent == null) holdingContent = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+				holdingContent.add(sdt);
+			}
+		}
+		return holdingContent;
+	}
+
+	private static boolean hasNoContent(SdtBlock sdt) {
+		return sdt.getSdtContent() == null || sdt.getSdtContent().getContent().isEmpty();
+	}
+
+	/**
+	 * Without the reverter (docx4j.model.datastorage.OpenDoPEReverter.Supported=false), a false condition and a
+	 * repeat of no items are deleted, where with it they stay as an od:resultConditionFalse or od:resultRepeatZero
+	 * control, which RemovalHandler takes away with its content.  So a repeat's item which held only false
+	 * conditions was left with nothing in it; OpenDoPEIntegrity gave it an empty paragraph, which was still there
+	 * once the control was removed: an empty line in the document for each such item (issue 707).
+	 *
+	 * <p>Here a block-level repeat item (od:rptd) or condition (od:condition) which held content when the walk
+	 * reached it and holds none now is dropped from its siblings.  The walk does this as it comes back up, so a
+	 * control left empty by what was dropped from it is dropped by its parent's walk in turn.  The result is what
+	 * the reverter's path gives once its controls are removed.  A cell left with nothing is given its paragraph by
+	 * OpenDoPEIntegrity, as before.
+	 *
+	 * <p>What stays:
+	 * <ul>
+	 * <li>a control the template has empty (it is given its paragraph, as before);</li>
+	 * <li>a control which is neither a repeat's item nor a condition, whatever is dropped from it;</li>
+	 * <li>a run-level, row-level or cell-level control: empty, the first two add nothing to the document, and the
+	 * third is given a cell by OpenDoPEIntegrity, which the table needs.</li>
+	 * </ul>
+	 *
+	 * <p>The binding step keeps or drops an od:RptPosCon control by its item's position among the repeat's items,
+	 * which it counts in the document.  So without the reverter, position() and last() count the items which
+	 * remain once the emptied ones are dropped; with it, every item is still there to be counted.
+	 *
+	 * @param siblings the content the controls stand in
+	 * @param heldContent from {@link #controlsHoldingContent}, called on these siblings before they were walked
+	 * @since 17.3.8
+	 */
+	private void dropControlsEmptied(List<Object> siblings, Set<Object> heldContent) {
+
+		if (heldContent == null) return;
+
+		Set<Object> emptied = null;
+		for (Object o : siblings) {
+			Object sdt = XmlUtils.unwrap(o);
+			if (heldContent.contains(sdt) && hasNoContent((SdtBlock) sdt) && isRepeatItemOrCondition((SdtBlock) sdt)) {
+				if (emptied == null) emptied = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+				emptied.add(sdt);
+			}
+		}
+		if (emptied == null) return;
+
+		for (Iterator<Object> it = siblings.iterator(); it.hasNext();) {
+			Object sdt = XmlUtils.unwrap(it.next());
+			if (!emptied.contains(sdt)) continue;
+
+			if (log.isDebugEnabled()) log.debug("dropping emptied " + ((SdtBlock) sdt).getSdtPr().getTag().getVal());
+			it.remove();
+		}
+	}
+
+	private static boolean isRepeatItemOrCondition(SdtBlock sdt) {
+		SdtPr sdtPr = sdt.getSdtPr();
+		if (sdtPr == null || sdtPr.getTag() == null || sdtPr.getTag().getVal() == null
+				|| sdtPr.getDataBinding() != null /* a real binding trumps any tag */) {
+			return false;
+		}
+		HashMap<String, String> map = QueryString.parseQueryString(sdtPr.getTag().getVal(), true);
+		return map.containsKey(BINDING_RESULT_RPTD) || map.containsKey(BINDING_ROLE_CONDITIONAL);
 	}
 	
 	private CTSdtRepeatedSection getW15RepeatingSection(SdtPr sdtPr) {
@@ -797,7 +892,8 @@ public class OpenDoPEHandler {
 				// the conditionFalse sdt doesn't need to be created.
 				// The document is only slightly smaller, since conditionFalse sdt doesn't have a lot of content.
 				// OpenDoPEIntegrity is responsible for handling the case where
-				// this creates an empty table cell
+				// this creates an empty table cell; a block-level repeat item or condition
+				// which this leaves empty is dropped in its turn (dropControlsEmptied)
 			}
 
 		} else if (repeatId != null) {
