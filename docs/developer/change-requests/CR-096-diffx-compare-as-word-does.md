@@ -3112,6 +3112,12 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
        Jason chose "Yes, default too (Recommended)": one rule for both targets since 24fb97953. No redline of the 217
        probe pairs changes under either target, moves on or off; the validity set and the benchmark's default runs
        show what it changes in real documents.
+     - **The benchmark's dev split on 24fb97953:** the three reproductions in Word's forms under the Mac target, the
+       default's twin of the moved word now 2 tokens marked (10 before). The default: one redline changes, a real pair
+       of that twin shape, +0.17, now written as Word for Mac writes it; dev 96.755 → 96.758 against the Mac
+       references, 96.787 → 96.791 against the Windows ones. The Mac target: one pair −0.05 (a one-word run now
+       kept, which Word for Mac writes inside a longer deletion and insertion); dev 96.789 → 96.788 against Mac.
+       Integrity and structure failures 0 under both.
      - **Checked** (Opus, independently): the default byte-identical on the 217 probe pairs, moves on and off; the
        Mac option's redlines of them unchanged (204 rendered lines against Mac's, 100 exact); the three
        reproductions in Word's forms under both targets (the lead-in still a move), accept and reject exact on every
