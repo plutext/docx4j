@@ -166,8 +166,9 @@ public class PropertyResolverConcurrencyTest {
 					Style.Name n = F.createStyleName();
 					n.setVal("Late" + i);
 					s.setName(n);
-					synchronized (mdp) {
-						mdp.getStyleDefinitionsPart().getJaxbElement().getStyle().add(s);
+					List<Style> styles = mdp.getStyleDefinitionsPart().getJaxbElement().getStyle();
+					synchronized (styles) { // the lock the resolver's scan takes (PropertyResolver's Threads)
+						styles.add(s);
 					}
 					assertTrue(mdp.getPropertyResolver().getEffectiveRPr("Late" + i) != null);
 					Thread.sleep(1);

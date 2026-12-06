@@ -114,8 +114,12 @@ import org.slf4j.LoggerFactory;
  * <p><b>Threads.</b>  One resolver is cached on the MainDocumentPart for the life of the
  * package ({@code MainDocumentPart.getPropertyResolver()}) and may be used from several
  * threads at once; a style <em>added</em> to the styles part afterwards is found, a style
- * <em>modified</em> or <em>removed</em> needs {@link #refresh()}.  Adding to the styles
- * part's list while another thread resolves is the caller's synchronisation.</p>
+ * <em>modified</em> or <em>removed</em> needs {@link #refresh()}.  To add a style while
+ * another thread resolves, add it holding the styles list's monitor,
+ * {@code synchronized (stylesPart.getJaxbElement().getStyle()) { ... }}: the resolver holds it
+ * whenever it reads the list again ({@link #activateStyle(org.docx4j.wml.Style)} too).  Until
+ * 17.3.8 there was no lock to share, and a style added while another thread read the list
+ * could stay unseen until the next was added.</p>
  *
  * <p>The design and its measurements are in
  * {@code docs/developer/change-requests/CR-015-property-resolution.md}, and for tables in
@@ -172,8 +176,11 @@ public class PropertyResolver {
 			if ("character".equals(type)) return defaultCharacterStyleId;
 			if ("table".equals(type)) return defaultTableStyleId;
 			if ("numbering".equals(type)) {
-				for (Style s : styles.getStyle()) {
-					if ("numbering".equals(s.getType()) && s.isDefault() && s.getStyleId() != null) return s.getStyleId();
+				java.util.List<Style> list = styles.getStyle();
+				synchronized (list) { // the lock a caller adding a style holds (Threads, above)
+					for (Style s : list) {
+						if ("numbering".equals(s.getType()) && s.isDefault() && s.getStyleId() != null) return s.getStyleId();
+					}
 				}
 			}
 			return null;
@@ -185,9 +192,12 @@ public class PropertyResolver {
 			if (positions == null) {
 				positions = new java.util.HashMap<String, Integer>();
 				int i = 0;
-				for (Style s : styles.getStyle()) {
-					if (s.getStyleId() != null) positions.putIfAbsent(s.getStyleId(), i);
-					i++;
+				java.util.List<Style> list = styles.getStyle();
+				synchronized (list) { // the lock a caller adding a style holds (Threads, above)
+					for (Style s : list) {
+						if (s.getStyleId() != null) positions.putIfAbsent(s.getStyleId(), i);
+						i++;
+					}
 				}
 				stylePositions = positions;
 			}
@@ -201,7 +211,12 @@ public class PropertyResolver {
 
 	/** The effective bases, of the styles as the part now has them (styles added since the last scan are read first) */
 	private BasedOnChains basedOnChains() {
-		if (styles.getStyle().size() != scannedStyleCount) scanStyles();
+		java.util.List<Style> list = styles.getStyle();
+		if (list.size() != scannedStyleCount) {
+			synchronized (list) { // the lock a caller adding a style holds (Threads, above)
+				if (list.size() != scannedStyleCount) scanStyles();
+			}
+		}
 		return basedOnChains;
 	}
 
@@ -1546,12 +1561,14 @@ public class PropertyResolver {
     private void initialiseLiveStyles() {
 
     	log.debug("initialiseLiveStyles()");
-		liveStyles.clear();
-		scanStyles();
+    	synchronized (styles.getStyle()) { // the lock a caller adding a style while others resolve holds
+    		liveStyles.clear();
+    		scanStyles();
+    	}
     }
 
     /** (Re)read the styles part into liveStyles.  A style with no id is skipped (it can be
-     *  neither referenced nor keyed). */
+     *  neither referenced nor keyed).  Called holding the styles list's monitor (Threads, above). */
     private void scanStyles() {
 		java.util.List<org.docx4j.wml.Style> list = styles.getStyle();
 		for ( org.docx4j.wml.Style s : list ) {
@@ -1590,10 +1607,18 @@ public class PropertyResolver {
     	if (styleId==null) return null;
 
     	Style result = liveStyles.get(styleId);
-    	if (result==null && styles.getStyle().size() != scannedStyleCount) {
-    		// styles is the styles part's own JAXB element (not a copy),
-    		// so this picks up styles added since the map was built
-    		scanStyles();
+    	if (result==null) {
+    		// styles is the styles part's own JAXB element (not a copy), so this picks up styles
+    		// added since the map was built.  Under the list's monitor, which a caller adding a style
+    		// while others resolve holds too (see Threads, above): until 17.3.8 the list was read with
+    		// no lock, and a scan racing an add could count the added style without having seen it,
+    		// so that it was never found
+    		java.util.List<org.docx4j.wml.Style> list = styles.getStyle();
+    		synchronized (list) {
+    			if (list.size() != scannedStyleCount) {
+    				scanStyles();
+    			}
+    		}
     		result = liveStyles.get(styleId);
     	}
     	return result;
@@ -1668,15 +1693,19 @@ public class PropertyResolver {
     			return false;
     		}
 
-    		// Remove existing entry
-			styles.getStyle().remove(existing);
     	}
     	
-    	// Add it
-    	// .. to the JAXB object
-    	styles.getStyle().add(s);
-    	// .. here
-    	liveStyles.put(s.getStyleId(), s);
+    	synchronized (styles.getStyle()) { // the lock a scan takes (getLiveStyle)
+    		if (existing!=null) {
+    			// Remove existing entry
+    			styles.getStyle().remove(existing);
+    		}
+    		// Add it
+    		// .. to the JAXB object
+    		styles.getStyle().add(s);
+    		// .. here
+    		liveStyles.put(s.getStyleId(), s);
+    	}
     	basedOnChains.clear();
     	stylePositions = null;
     	
