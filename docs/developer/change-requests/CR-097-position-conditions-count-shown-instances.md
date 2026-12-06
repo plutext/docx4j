@@ -1,6 +1,8 @@
 # CR-097: a position condition counts the repeat instances that are shown
 
-Status: ACCEPTED 2026-12-06 (Jason: "CR-097 decisions as recommended.  let's implement it."). The decisions (§5):
+Status: IN PROGRESS. Phase 1 DONE 2026-12-06 at 156e5d174 (Jason: "commit"), on issue 707's fix 870999ed5. Phase 2
+(the spec and the ports) is next. Accepted 2026-12-06 (Jason: "CR-097 decisions as recommended.  let's implement it.").
+The decisions (§5):
 
 - D1 (a): §3's rule; the lists of wrappers and marks are settled in phase 1.
 - D2 (a): one Java pass before binding, shared by the three binders.
@@ -9,9 +11,9 @@ Status: ACCEPTED 2026-12-06 (Jason: "CR-097 decisions as recommended.  let's imp
 - D5 (a): no switch.
 - D6 (a): the ports get a hand-off when phase 1 lands.
 
-Phase 1 started the same day: Fable builds, Opus reviews. Phase 1 DONE 2026-12-06 (Jason: "commit"), built on the
-issue 707 fix (its commit comes just before). Details are in §6.1, including the two known limits (L1, L2). Phase 2
-(the spec and the ports) is next.
+Phase 1 was built the same day, by Fable with Opus reviewing. §6.1 records it, including the two known limits (L1,
+L2). The ports: neither binds conditions or repeats yet. The rules went to core-ts for its CR-005 phase B, through the
+portfolio, on 2026-12-06.
 
 Proposed 2026-12-06, drafted on Jason's word ("yes, drop the guard and draft the CR"), after issue 707. Discussing
 that issue's fix, Jason said: "od:RptPosCon is arguably buggy as it stands: you'd think the user would want the
