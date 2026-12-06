@@ -5,7 +5,7 @@ Contents
   
 
 
-**This guide is for docx4j 17.3.7 (Java 11 and later); most of it applies to 11.5.x as well.   **
+**This guide is for docx4j 17.3.8 (Java 11 and later); most of it applies to 11.5.x as well.   **
 
 Version numbering jumped from 11.5.14 to 17.0.0 in part because of the following API changes:
 
@@ -152,7 +152,7 @@ To use docx4j 11.4 or later, ensure any code references **jakarta.xml.bind** (no
 
 `			<artifactId>``docx4j-JAXB-ReferenceImpl``</artifactId>`
 
-`			<version>17.3.7</version>`
+`			<version>17.3.8</version>`
 
 `		</dependency>`
 
@@ -166,7 +166,7 @@ To use docx4j 11.4 or later, ensure any code references **jakarta.xml.bind** (no
 
 `			<artifactId>``docx4j-JAXB-MOXy``</artifactId>`
 
-`			<version>17.3.7</version>`
+`			<version>17.3.8</version>`
 
 `		</dependency>`
 
@@ -188,7 +188,7 @@ With Maven, depend on the extras and the base jar comes with it (its pom names d
 
 `		<artifactId>docx4j-bundle-extras</artifactId>`
 
-`		<version>17.3.7</version>`
+`		<version>17.3.8</version>`
 
 `	</dependency>`
 
@@ -368,6 +368,20 @@ or set docx4j.openpackaging.load.repair=word in docx4j.properties (the default i
 Afterwards, OpcPackage.getLoadFindings() lists what the load repaired or read around, each finding with its kind (package.duplicate\_entry, say), the part or entry it concerns, and a detail; the list is empty for an ordinary package.
 
 Also from 17.3.6, a part that can't be read no longer aborts the load.  A relationships part that breaks off keeps the relationships before the break and is reported as a load finding (part.not\_read); saving that package is refused unless it was loaded with a repair mode, since the save would drop whatever the lost relationships named.  A custom XML part that can't be read is treated as absent.
+
+## Documents you don't trust
+
+A document from someone else, an upload or a file from the web, can be built to cost a great deal to open or convert.  By default docx4j bounds what one can cost; these docx4j.properties settings move the bounds.
+
+- **Zip bombs.**  A package is refused if one entry unzips to more than docx4j.openpackaging.parts.MAX\_BYTES.unzip.error (52428800 bytes, 50 MB, by default; a PartTooLargeException), or all of them together to more than docx4j.openpackaging.package.MAX\_UNCOMPRESSED\_SIZE.unzip.error (also 50 MB; a FileTooLargeException); a stream more than about twice that is refused before it is read in.  An entry compressed more than docx4j.openpackaging.parts.MAX\_RATIO.unzip.error to one (500) is refused as well, but an entry's sizes are known only from the zip's central directory, which docx4j reads when it loads from a File: for untrusted input, load from a File rather than a stream.  -1 turns any of these checks off.
+- **Large parts.**  docx4j.openpackaging.parts.MAX\_BYTES.unmarshal.error (off, -1, by default) is the largest XML part docx4j will unmarshal.  The package still loads; getContents() on a larger part throws a PartTooLargeException.
+- **Nesting depth.**  docx4j.xml.maxElementDepth is how deeply elements may nest in any XML docx4j parses: a part, the FO it writes, FOP's area tree.  A part nested deeper can't be read: getContents() throws, isContentUnreadable() is true, and the rest of the package loads.  0 is no limit.  The default, 512 from 17.3.8 (256 before), keeps a hostile document from running docx4j out of stack on the JVM's default 1 MB thread stack (64-bit x86); on a smaller stack (-Xss), set it to about half the stack size in KB, 256 for -Xss512k.  docx4j sets the limit on its own parsers, so Java 25's default of 100 doesn't apply to them; if you set the JVM's jdk.xml.maxElementDepth system property and not docx4j's, the JVM's is used.
+- **Entities and DTDs.**  docx4j's parsers resolve no external entity and refuse or ignore a DTD, so a part can't make docx4j read a file or a URL through its XML (XXE).  There is nothing to set.
+- **Fetching.**  By default docx4j fetches nothing a document points to outside itself.  A linked picture (an image relationship whose target is External) is an empty frame in PDF output, and reported; docx4j.convert.out.images.fetchLinked=true fetches it (from 17.3.8; http and https only, within docx4j.convert.out.images.fetchLinked.timeoutMillis and .maxBytes).  What an HTML altChunk refers to, a stylesheet or an image, is fetched only with docx4j.altchunk.html.fetch=true (from 17.3.5).  An External main document relationship is never fetched (see Damaged packages, above).
+- **Data binding.**  An OpenDoPE conditions part whose conditions refer to one another in a cycle is refused before binding, where it would have recursed until the stack ran out (from 17.0.4).
+- **Signatures.**  docx4j-digsig refuses to validate a signature with more than docx4j.dsig.validation.maxReferences references (10000 by default).
+
+docx4j sets no time limit on loading or converting a document; for untrusted input, do the work where you can stop it, a worker with its own timeout, say.
 
 # OpenXML concepts
 
@@ -1740,6 +1754,56 @@ A document whose author struck the old words through by hand, rather than tracki
 `	ManualRedlineReport report = ManualRedline.toTrackedChanges(wordMLPackage);`
 
 ManualRedline.preview reports what a conversion would do without making it; ManualRedlineOptions adds underlined or coloured text as tracked insertions, strike from a style, the comments, and a range (a content control, a bookmark, some parts).
+
+# Comparing documents
+
+docx4j-diffx (the Maven artifact org.docx4j:docx4j-diffx, and in docx4j-bundle) compares two documents and writes a redline: the newer document, with its differences from the older as tracked changes, for Word's Review tab (or TrackedChanges above or docx4j-editor) to accept or reject.
+
+From 17.3.8 it aims to mark what Word's own Compare marks, as Word for Windows writes it: paragraphs are paired before their words are compared, tables are compared row by row and cell by cell, words and punctuation are marked as Word marks them, and content inserted or deleted whole (a footnote reference, an embedded object, a chart, SmartArt, an equation) is kept whole.  Word for Mac's Compare agrees on what changed but sometimes marks it differently (an insertion before the deletion it replaces, for one); an option writes Word for Mac's form instead.
+
+Moved text is written as a move, as Word writes it with Moves on (its default): whole paragraphs, one or several together, and whole sentences moved within their paragraph or into the next, in Word's own w:moveFrom and w:moveTo markup, which Word shows as a move.  As in Word, the moved text must be the same (its formatting may differ, and is recorded as a formatting change); a paragraph moved and edited too is a deletion and an insertion.
+
+## Using it
+
+The full example is CompareDocuments in docx4j-samples-docx-diffx.  In outline:
+
+`	WordprocessingMLPackage newer = WordprocessingMLPackage.load(new File("new.docx"));`
+
+`	WordprocessingMLPackage older = WordprocessingMLPackage.load(new File("old.docx"));`
+
+`	Body newerBody = newer.getMainDocumentPart().getJaxbElement().getBody();`
+
+`	Body olderBody = older.getMainDocumentPart().getJaxbElement().getBody();`
+
+`	Differencer differencer = new Differencer();`
+
+`	differencer.setCompareTarget(CompareTarget.MAC);  // optional: Word for Windows is the default`
+
+`	differencer.setCompareMoves(true);                 // the default; false writes a deletion and an insertion`
+
+`	StringWriter redline = new StringWriter();`
+
+`	differencer.diff(newerBody, olderBody, new StreamResult(redline), "Reviewer", Calendar.getInstance(),`
+
+`	        newer.getMainDocumentPart().getRelationshipsPart(),`
+
+`	        older.getMainDocumentPart().getRelationshipsPart());`
+
+`	newer.getMainDocumentPart().getJaxbElement()`
+
+`	        .setBody((Body) XmlUtils.unwrap(XmlUtils.unmarshalString(redline.toString())));`
+
+`	differencer.addComposedParts(newer);  // the parts the redline needs from either document (images, notes ..)`
+
+`	newer.save(new File("redline.docx"));`
+
+Both settings can also be set for every comparison in docx4j.properties:
+
+`	docx4j.diff.target=mac`
+
+`	docx4j.diff.compareMoves=true`
+
+Tracked changes either document already holds are accepted before the comparison, as Word compares.  A compare that fails throws, naming the cause.
 
 # Text extraction and inspection
 
