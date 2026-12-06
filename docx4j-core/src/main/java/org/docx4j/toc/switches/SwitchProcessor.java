@@ -21,11 +21,14 @@ package org.docx4j.toc.switches;
 
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.docx4j.TraversalUtil;
+import org.docx4j.XmlUtils;
 import org.docx4j.jaxb.McMode;
 import org.docx4j.finders.RangeFinder;
 import org.docx4j.jaxb.Context;
@@ -119,9 +122,14 @@ public class SwitchProcessor implements SwitchProcessorInterface {
 
         int randomSeed = (int)(Math.random()*MILLION);
         AtomicInteger seedIndex = getBookmarkId(wordMLPackage);
-        
+
         String anchorValue = "";
+        Set<String> anchorsCited = new HashSet<String>(); // by this TOC's entries so far
         for(P p: pList){
+
+            // the paragraph in the document: a \c entry's text is made from a copy of it (CSwitch.postprocess),
+            // but the bookmark the entry cites belongs here
+            P documentP = p;
 
             ppr = p.getPPr();
             if(ppr == null){ // TODO FIXME: Normal could be required in TOC
@@ -217,9 +225,8 @@ public class SwitchProcessor implements SwitchProcessorInterface {
                 	
                     log.debug("Adding p to toc with stylename " + pStyle.getVal() );
 
-                    anchorValue = TOC_PREFIX + randomSeed + seedIndex;
-                    bookmarkStyleText(p, anchorValue, seedIndex, entry);
-                	
+                    anchorValue = bookmarkStyleText(documentP, TOC_PREFIX + randomSeed + seedIndex, seedIndex, anchorsCited);
+
 	                entry.setAnchorValue(anchorValue);
 	                tocEntries.add(entry);
 	                //seedIndex++;                
@@ -233,44 +240,27 @@ public class SwitchProcessor implements SwitchProcessorInterface {
         return tocEntries;
     }
 
-    private void bookmarkStyleText(P p, String anchorValue, AtomicInteger id, TocEntry te){
-        CTBookmark bookmark = null;
-//        R r = null;
-//        Text t;
-        
-        for(Object o : p.getContent()){
-            if(o instanceof CTBookmark){
-                bookmark = (CTBookmark)o;
-                break;
-            } 
-        }
-//            else if(o instanceof R){
-//                r = (R)o;
-//                Object o2= XmlUtils.unwrap(r.getContent().get(0));
-//                if (o2 instanceof Text) {
-//                    t = (Text)o2;
-////                            if(t == null){
-////                                return false;
-////                            }                	
-//                    entryValue = t.getValue();
-//                } else {
-//                	log.warn("Unexpected entry in run " + o2.getClass().getName());
-//                	return false;
-//                }
-//            }
-//        }
-//
-//        if(r == null){
-//            return false;
-//        }
+    /**
+     * The name of the bookmark the entry for p cites.  A _Toc bookmark p already has is used as it is, its name and
+     * id kept, if the TOC being updated cites it (bookmarksToReuse) and no earlier entry of this TOC does (a heading
+     * copied with its bookmark); otherwise p is given a new one, newName, as Word gives a TOC bookmarks of its own.  An
+     * obsolete _Toc bookmark, or one another TOC cites, is left as it is, as is a bookmark of any other name.  Until
+     * 17.3.9 every update gave p a new one, keeping the old (issue 708).
+     */
+    private String bookmarkStyleText(P p, String newName, AtomicInteger id, Set<String> anchorsCited) {
 
-        if(bookmark == null){
-            bookmarkP(p, anchorValue, id.getAndIncrement());
-        } else {
-            bookmark.setId(BigInteger.valueOf(id.getAndIncrement()));
-            bookmark.setName(anchorValue);
+        for (Object o : p.getContent()) {
+            Object u = XmlUtils.unwrap(o);  // a bookmarkStart in a paragraph's content is a JAXBElement
+            if (u instanceof CTBookmark) {
+                String name = ((CTBookmark)u).getName();
+                if (name != null && name.startsWith(TOC_PREFIX) && bookmarksToReuse.contains(name) && anchorsCited.add(name)) {
+                    return name;
+                }
+            }
         }
-        
+        bookmarkP(p, newName, id.getAndIncrement());
+        anchorsCited.add(newName);
+        return newName;
     }
 
     
@@ -283,11 +273,9 @@ public class SwitchProcessor implements SwitchProcessorInterface {
 	 * @param id
 	 */
 	public void bookmarkP(P p, String name, int id) {
-		
-		// Enhancement: If the P was already bookmarked,
-		// it would be nice to be able to just re-use 
-		// the existing bookmark here.
-		
+
+		// (A _Toc bookmark the P already has is reused by bookmarkStyleText, which calls this only when there is none.)
+
 //		// Find the index
 //		int index = p.getContent().indexOf(r);
 //	
@@ -337,7 +325,19 @@ public class SwitchProcessor implements SwitchProcessorInterface {
 
     
 	private AtomicInteger bookmarkId = null;
-	
+
+	private Set<String> bookmarksToReuse = new HashSet<String>();
+
+	/**
+	 * The bookmarks the TOC being updated cites (TocGenerator.updateToc): a heading's _Toc bookmark among them is
+	 * reused, rather than a new one added.  Empty (the default) when a TOC is generated.
+	 *
+	 * @since 17.3.9
+	 */
+	public void setBookmarksToReuse(Set<String> bookmarksToReuse) {
+		this.bookmarksToReuse = bookmarksToReuse == null ? new HashSet<String>() : bookmarksToReuse;
+	}
+
 	/**
 	 * Provide a way to set the starting bookmark ID number.
 	 * 

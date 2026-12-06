@@ -24,9 +24,12 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.StringWriter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.xml.parsers.SAXParser;
@@ -55,15 +58,20 @@ import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
 import org.docx4j.toc.switches.SwitchProcessor;
 import org.docx4j.wml.Body;
+import org.docx4j.wml.CTSimpleField;
 import org.docx4j.wml.CTTabStop;
 import org.docx4j.wml.Document;
+import org.docx4j.wml.FldChar;
 import org.docx4j.wml.P;
 import org.docx4j.wml.STTabTlc;
 import org.docx4j.wml.SdtBlock;
 import org.docx4j.wml.SdtContentBlock;
 import org.docx4j.wml.SectPr;
 import org.docx4j.wml.Tabs;
+import org.docx4j.wml.Text;
 import org.slf4j.Logger;
+
+import jakarta.xml.bind.JAXBElement;
 import org.slf4j.LoggerFactory;
 
 /**
@@ -379,6 +387,7 @@ public class TocGenerator {
         
         SwitchProcessor sp = new SwitchProcessor(pageDimensions, leader);
         sp.setStartingIdForNewBookmarks(bookmarkId);
+        sp.setBookmarksToReuse(bookmarksOfTheTocReplaced);
         try {
 	        tocEntries.addAll(
 	        		sp.processSwitches(wordMLPackage, pList, toc.getSwitches(), pNumbersMap));
@@ -551,24 +560,81 @@ public class TocGenerator {
         	leader = getExistingTabLeader(sdt.getSdtContent().getContent());
         }
 
+        // the bookmarks the old TOC cites, which its headings keep (issue 708)
+        bookmarksOfTheTocReplaced = bookmarksCited(sdt.getSdtContent().getContent());
+
         //remove old TOC
         sdt.getSdtContent().getContent().clear();
 
-        if (finder.tocHeadingP==null 
-        		|| finder.tocHeadingP.size()==0 ) {
-        	log.warn("No ToC header paragraph found; generating..");
-            generateToc( sdt, instruction, leader, skipPageNumbering);
-            
-        } else if ( !reuseExistingToCHeadingP ) {
-            	log.debug("Generating ToC header paragraph ..");
-                generateToc( sdt, instruction, leader, skipPageNumbering);
-                
-        } else {
-        	log.debug("Reusing existing ToC header paragraph");
-            generateToc( sdt, finder.tocHeadingP, instruction, leader, skipPageNumbering);        	
+        try {
+	        if (finder.tocHeadingP==null
+	        		|| finder.tocHeadingP.size()==0 ) {
+	        	log.warn("No ToC header paragraph found; generating..");
+	            generateToc( sdt, instruction, leader, skipPageNumbering);
+
+	        } else if ( !reuseExistingToCHeadingP ) {
+	            	log.debug("Generating ToC header paragraph ..");
+	                generateToc( sdt, instruction, leader, skipPageNumbering);
+
+	        } else {
+	        	log.debug("Reusing existing ToC header paragraph");
+	            generateToc( sdt, finder.tocHeadingP, instruction, leader, skipPageNumbering);
+	        }
+        } finally {
+        	bookmarksOfTheTocReplaced = Collections.emptySet();
         }
 
         return sdt;
+    }
+
+    /** While a TOC is updated, the bookmarks the TOC it replaces cites; empty while one is generated */
+    private Set<String> bookmarksOfTheTocReplaced = Collections.emptySet();
+
+    /**
+     * The bookmarks a TOC's entries cite: its hyperlinks' anchors, and the _Toc bookmarks its fields name (PAGEREF,
+     * HYPERLINK \l), a complex field's instruction read whole where it is split across runs.  An update reuses a
+     * heading's _Toc bookmark only if the TOC it replaces cites it, as Word's "Update entire table" replaces its own
+     * TOC's bookmarks and leaves the rest (measured 2026-12-07): so a bookmark another TOC cites, or an obsolete one,
+     * isn't taken over.  Until 17.3.9 every update gave each heading a new one, keeping the old (issue 708).
+     *
+     * @since 17.3.9
+     */
+    static Set<String> bookmarksCited(List<Object> tocContent) {
+    	final Set<String> cited = new HashSet<String>();
+    	final StringBuilder instructions = new StringBuilder();
+    	TraversalUtil.CallbackImpl finder = new TraversalUtil.CallbackImpl() {
+    		@Override
+    		public List<Object> apply(Object o) {
+    			if (o instanceof JAXBElement && ((JAXBElement<?>) o).getName().getLocalPart().equals("instrText")) {
+    				instructions.append(((Text) ((JAXBElement<?>) o).getValue()).getValue());
+    				return null;
+    			}
+    			Object u = XmlUtils.unwrap(o);
+    			if (u instanceof P.Hyperlink && ((P.Hyperlink) u).getAnchor() != null) {
+    				cited.add(((P.Hyperlink) u).getAnchor());
+    			} else if (u instanceof CTSimpleField && ((CTSimpleField) u).getInstr() != null) {
+    				instructions.append(' ').append(((CTSimpleField) u).getInstr()).append(' ');
+    			} else if (u instanceof FldChar) {
+    				instructions.append(' '); // a complex field's instruction ends at its separate (or end)
+    			}
+    			return null;
+    		}
+    		@Override // an instrText is told by its JAXBElement's name
+    		public void walkJAXBElements(Object parent) {
+    			List<Object> children = getChildren(parent);
+    			if (children != null) {
+    				for (Object o : children) {
+    					apply(o);
+    					if (shouldTraverse(o)) walkJAXBElements(o);
+    				}
+    			}
+    		}
+    	};
+    	new TraversalUtil(tocContent, finder, McMode.ALL);
+    	for (String token : instructions.toString().split("[\\s\"]+")) {
+    		if (token.startsWith("_Toc")) cited.add(token);
+    	}
+    	return cited;
     }
     
     private STTabTlc getExistingTabLeader(List<Object> contents) {

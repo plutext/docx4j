@@ -2,6 +2,31 @@ CHANGELOG
 =========
 
 
+Version 17.3.9
+===============
+
+Release date
+------------
+
+[]
+
+
+Contributors to this release
+----------------------------
+
+Jason Harrop
+
+Claude Opus 5.5
+
+
+Changes in Version 17.3.9
+--------------------------
+
+### Table of contents
+- Updating a TOC no longer gives each heading a new hidden `_Toc` bookmark every time, keeping the old ones: a heading keeps the bookmark the TOC being updated cites, its name and id. As in Word's "Update entire table", obsolete `_Toc` bookmarks, another TOC's, and bookmarks of other names are left alone (issue 708).
+- A table of figures (`\c`) bookmarks its captions in the document; its entries cited a bookmark that was put in a copy of the caption, not the caption itself.
+
+
 Version 17.3.8
 ===============
 
