@@ -24,10 +24,15 @@ import jakarta.xml.bind.JAXBException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.docx4j.XmlUtils;
 import org.docx4j.openpackaging.exceptions.Docx4JException;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.jaxb.Context;
+import org.docx4j.wml.ObjectFactory;
 import org.docx4j.wml.P.Hyperlink;
+import org.docx4j.wml.R;
+import org.docx4j.wml.RPr;
+import org.docx4j.wml.RStyle;
+import org.docx4j.wml.Text;
 
 
 /**
@@ -84,18 +89,42 @@ public class BindingHyperlinkResolver {
 	 * @throws JAXBException
 	 */
 	public Hyperlink generateHyperlink(String relId, String url) throws JAXBException {
-		
-		String hpl = "<w:hyperlink r:id=\"" + relId + "\" xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" " +
-		        "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" >" +
-		        "<w:r>" +
-		        "<w:rPr>" +
-		        "<w:rStyle w:val=\"" + getHyperlinkStyleId() + "\" />" +  
-		        "</w:rPr>" +
-		        "<w:t>" + url + "</w:t>" +
-		        "</w:r>" +
-		        "</w:hyperlink>";
 
-		return (Hyperlink)XmlUtils.unmarshalString(hpl);		
+		// built as objects: until 17.3.8 the url was put into XML text, so a url holding '&' (a query
+		// string's second parameter) or '<' failed to unmarshal, and the bind with it (PR #378)
+		Hyperlink hyperlink = Context.getWmlObjectFactory().createPHyperlink();
+		hyperlink.setId(relId);
+		hyperlink.getContent().add(hyperlinkRun(hyperlink, url));
+		return hyperlink;
+	}
+
+	/**
+	 * The run a generated hyperlink holds: the url as its text, in the hyperlink style where one is set
+	 * (until 17.3.8 a style id of null was written as w:val="null").
+	 *
+	 * @param parent the hyperlink the run goes in
+	 * @param url the text
+	 * @since 17.3.8
+	 */
+	protected R hyperlinkRun(Object parent, String url) {
+
+		ObjectFactory wmlObjectFactory = Context.getWmlObjectFactory();
+		R run = wmlObjectFactory.createR();
+		run.setParent(parent);
+		if (getHyperlinkStyleId() != null) {
+			RPr rPr = wmlObjectFactory.createRPr();
+			rPr.setParent(run);
+			RStyle rStyle = wmlObjectFactory.createRStyle();
+			rStyle.setParent(rPr);
+			rStyle.setVal(getHyperlinkStyleId());
+			rPr.setRStyle(rStyle);
+			run.setRPr(rPr);
+		}
+		Text text = wmlObjectFactory.createText();
+		text.setParent(run);
+		text.setValue(url);
+		run.getContent().add(wmlObjectFactory.createRT(text));
+		return run;
 	}
 	
 	

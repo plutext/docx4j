@@ -20,6 +20,8 @@ Nicolas Velin (NSV) (#705)
 
 lbindels (#706, #707)
 
+ai-github (#378)
+
 Claude Opus 5.5
 
 Claude Fable 5.2
@@ -167,6 +169,7 @@ Changes in Version 17.3.8
 ### Data binding
 - Without the reverter (`docx4j.model.datastorage.OpenDoPEReverter.Supported=false`), a repeat item whose conditions are all false leaves no empty paragraph, in a table cell or out of one: `OpenDoPEHandler` drops a block-level repeat item or condition it has emptied, as the reverter path's removal of the controls does. A position condition (`od:RptPosCon`) in such a repeat then counts only the items which remain. Issue 707.
 - **Behaviour change:** a position condition (`od:RptPosCon`) counts the repeat instances which are shown: `position()` and `last()` leave out an instance with nothing left to show (its content all in false conditions), in each binding implementation, with the reverter or without; every instance was counted. A list whose last item is hidden no longer ends with its separator ("apples, bananas and " is now "apples and bananas"). A bind.xslt of your own (`docx4j.model.datastorage.BindingTraverserXSLT.xslt`) keeps the old count unless it calls `BindingTraverserXSLT.repeatPositionConditionHolds`, as docx4j's now does. CR-097.
+- A bound url holding `&` (a query string's second parameter) or `<` becomes a hyperlink: `BindingHyperlinkResolver` (and its OpenAPI 3 subclass) put the url into XML text, which failed to read, and the bind with it. A resolver given no hyperlink style names none, where it named a style "null". PR 378.
 
 ### Document protection
 - Restricting formatting (`ProtectDocument.restrictFormatting`) keeps and locks a style the document uses that isn't allowed, as Word does, where the style's id isn't its name (`Heading1`, "heading 1"): such a style was removed, the document's references to it left naming nothing, and its latent style left locked. `MainDocumentPart.getStylesInUse` gives ids, and they were looked up as names.

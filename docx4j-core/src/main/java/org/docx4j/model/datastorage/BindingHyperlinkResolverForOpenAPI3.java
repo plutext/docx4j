@@ -2,7 +2,7 @@ package org.docx4j.model.datastorage;
 
 import jakarta.xml.bind.JAXBException;
 
-import org.docx4j.XmlUtils;
+import org.docx4j.jaxb.Context;
 import org.docx4j.wml.P.Hyperlink;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,16 +57,11 @@ public class BindingHyperlinkResolverForOpenAPI3 extends BindingHyperlinkResolve
 		
 		if (url.startsWith(COMPONENT_REF)) {
 
-			String hpl = "<w:hyperlink w:anchor=\"" + bookmarkName + "\" xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" >" +
-			        "<w:r>" +
-			        "<w:rPr>" +
-			        "<w:rStyle w:val=\"" + getHyperlinkStyleId() + "\" />" +  
-			        "</w:rPr>" +
-			        "<w:t>" + url + "</w:t>" +
-			        "</w:r>" +
-			        "</w:hyperlink>";
-
-			return (Hyperlink)XmlUtils.unmarshalString(hpl);		
+			// built as objects, as the superclass's is (PR #378)
+			Hyperlink hyperlink = Context.getWmlObjectFactory().createPHyperlink();
+			hyperlink.setAnchor(bookmarkName);
+			hyperlink.getContent().add(hyperlinkRun(hyperlink, url));
+			return hyperlink;
 			
 		} else {
 			return super.generateHyperlink(bookmarkName /* actually, relId here */, url);
