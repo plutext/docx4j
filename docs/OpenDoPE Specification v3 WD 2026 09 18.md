@@ -317,11 +317,11 @@ The value replaces the control’s content. The processor keeps the control’s 
 
 `REQ-023`	Where the control is not multi-line, a processor **MUST** remove line breaks from the value.
 
-`REQ-024`	Where the value is empty, a processor **MUST** insert placeholder text styled `PlaceholderText` and set `w:showingPlcHdr` on the control.
+`REQ-024`	Where the value is empty, a processor **MUST** set `w:showingPlcHdr` on the control and replace its content with a copy of the content of the glossary entry (`w:docPart`) named by its `w:placeholder`, applying the control’s `w:rPr` to the runs. A block-level control shows every paragraph of the entry; a run-level control shows the runs of its first paragraph.
 
-`REQ-025`	A processor **MUST** remove `w:placeholder` from the properties of a control it has bound.
+`REQ-025`	A processor **MUST** keep `w:placeholder` on a control it has bound. Where a text control names no entry, or names an entry the glossary does not hold, a processor **MUST** name `DefaultPlaceholder_-1854013440` instead and ensure the glossary holds that entry (Word’s default, “Click or tap here to enter text.”), adding the glossary document part and a styles part holding the `PlaceholderText` style where the package has none. A control of another kind (date, list, picture) naming no entry keeps a placeholder run styled `PlaceholderText`.
 
-**NOTE** docx4j reads the placeholder run from the resource named by the property `docx4j.model.datastorage.placeholder`, falling back to “Click here to enter text.”
+**NOTE** docx4j reads the placeholder run from the resource named by the property `docx4j.model.datastorage.placeholder`, falling back to “Click or tap here to enter text.”, Word’s default. A configured run is written to the glossary as an entry of its own, named with 32 upper-case hexadecimal digits, one per distinct run per document, and the control names that entry instead of the default (docx4j CR-063).
 
 ## Hyperlinks
 
@@ -450,7 +450,7 @@ A control tagged `od:repeat=ID` is copied once for each node that XPaths entry I
 
 The processor first normalises the expression into the *repeat base* by removing one trailing `/` or one trailing `[1]`. It then counts the nodes the repeat base selects.
 
-`REQ-039`	A processor **MUST** produce exactly as many repeat instances as there are nodes selected by the repeat base.
+`REQ-039`	A processor **MUST** produce exactly as many repeat instances as there are nodes selected by the repeat base. A processor which keeps no marker for a false condition **MAY** omit an instance, or a condition, left with no content once its conditions and repeats are processed; the instance document then holds fewer instances than nodes.
 
 `REQ-040`	When the count is zero, a processor **MUST** remove the control’s content, applying the rules for a false condition with `od:resultRepeatZero` in place of `od:resultConditionFalse`.
 
@@ -493,6 +493,10 @@ Table 8 – Contextualisation for repeat base \`/doc/items/item\` and instance 3
 
 `REQ-045`	A processor **MUST** contextualise every location path in an expression that begins with the repeat base.
 
+**NOTE** A processor recognises the repeat base by its text: a location path begins with the repeat base when it begins with the repeat entry’s XPath written verbatim, and the position predicate is inserted after that prefix. A path that selects the same nodes but is written differently is not recognised and is left unchanged, so every instance shows the first item: under the repeat base `/invoice[1]/items/item`, the path `/invoice[1]/items/item[1]/name` is contextualised and `/invoice[1]/items[1]/item[1]/name` is not, since its second step, `items[1]`, is not the base’s `items`.
+
+`REQ-078`	A binding inside a repeat **MUST** be written so that its location path begins with the repeat base verbatim: the repeat entry’s XPath as a string, then the position predicate of the first item, then the remaining steps, as `/invoice[1]/items/item[1]/name` under the repeat base `/invoice[1]/items/item`. An authoring tool **MUST** write bindings inside a repeat in that form, rewriting a path it derived otherwise (such as a canonical path with a predicate on every step), and a processor **MAY** leave a path that does not begin with the repeat base verbatim unchanged.
+
 `REQ-046`	A processor **MUST NOT** change any other part of the expression.
 
 `REQ-047`	Where the predicates immediately following the repeat base use `position()` or `last()`, a processor **MUST** leave that path unchanged.
@@ -515,13 +519,17 @@ Some content depends on an instance’s position rather than its data, such as t
 
 The expression is written as an XPath predicate using `position()` and `last()`, for example `position()=last()-1`. It is evaluated during the binding step, after all repeats have been expanded. The entry’s store item ID is required by the schema but not used.
 
-`REQ-050`	A processor **MUST** evaluate a position condition against the nearest enclosing repeat instance, where position is that instance’s one-based rank among its sibling instances with an identical tag, and last is the number of those instances.
+`REQ-050`	A processor **MUST** evaluate a position condition against the nearest enclosing repeat instance, where position is that instance’s one-based rank among its sibling instances with an identical tag which are shown, and last is the number of those instances. An instance is shown unless false conditions and repeats of zero items have left nothing in it to show; a marker a processor keeps for those (`od:resultConditionFalse`, `od:resultRepeatZero`) shows nothing.
 
 `REQ-051`	When a position condition is false, a processor **MUST** omit the control and its content.
 
 **EXAMPLE** Items rendered as “apples, bananas and cherries” use three run-level controls inside a run-level repeat: the item name, a control containing “, ” with `position()<last()-1`, and a control containing “ and ” with `position()=last()-1`.
 
+**EXAMPLE** If each item’s content is inside a condition and cherries are out of stock, the cherries instance is not shown: two instances are shown, so apples is at position 1 of 2, and the items render as “apples and bananas”, not “apples, bananas and ”.
+
 **NOTE** Matching on identical tags, including `od:RptOcc`, keeps two occurrences of the same repeat in one paragraph or table apart.
+
+**NOTE** In deciding whether an instance is shown, content controls, custom XML elements and alternate content are looked through: what they hold decides. Bookmarks, comment ranges, permission ranges and proofing marks show nothing; an empty paragraph shows. To hide whole items, filter in the repeat base instead (for example `/fruit/item[instock='true']`): hidden items are then not instances at all.
 
 ## Word Repeating Sections
 
@@ -823,8 +831,8 @@ Table 13 – Changes since version 2.3
 |Area|Change|
 |---|---|
 |Processing model|Components are fetched before conditions and repeats, may sit anywhere in the main document, take a context, and are not recursive. Integrity repair, finishing, removal and reverting are specified.|
-|Repeats|Instance tags use `od:rptd` and `od:RptOcc`. Cloned XPath IDs include the occurrence. Expressions with `position()` or `last()` at the repeat step address a specific item. Zero repeats leave an `od:resultRepeatZero` marker.|
-|Position conditions|New `od:RptPosCon` parameter.|
+|Repeats|Instance tags use `od:rptd` and `od:RptOcc`. Cloned XPath IDs include the occurrence. Expressions with `position()` or `last()` at the repeat step address a specific item. Zero repeats leave an `od:resultRepeatZero` marker. Without markers, a processor may omit an instance left with no content.|
+|Position conditions|New `od:RptPosCon` parameter. Position and last count only the instances which are shown.|
 |Conditions|`conditionref` operand. Cyclic or dangling references are rejected. Boolean conversion modes are defined and the XPaths part declares which one it uses. A false condition leaves an `od:resultConditionFalse` marker.|
 |Binding|Rules for trimming, multi-line text, placeholders, run properties, hyperlinks, checkbox, date and picture controls, and `w15:dataBinding`.|
 |Rich content|New `od:ContentType=application/xhtml+xml`, `od:progid=Word.Document` and `od:Handler=picture` with `width`.|
