@@ -3118,6 +3118,13 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
        references, 96.787 → 96.791 against the Windows ones. The Mac target: one pair −0.05 (a one-word run now
        kept, which Word for Mac writes inside a longer deletion and insertion); dev 96.789 → 96.788 against Mac.
        Integrity and structure failures 0 under both.
+     - **The validity set, the synthetic sets and the 415 pairs on 24fb97953:** no redline changes under either
+       target. The default every part byte-identical to e5726aecc's (the notes parts aside, by 9c8bf1f67's separator
+       ids), the Mac target to a78a18726's, every check as its baseline.
+       - **Found on the way, older than this round:** one Mac redline of the validity set, run among three JVMs,
+         declared its namespaces on `w:document` in another order (`xmlns:r` second, not ninth), the part otherwise
+         byte-identical; seven reruns gave the usual order. So the order of namespace declarations isn't reproducible
+         run to run in every case. Open.
      - **Checked** (Opus, independently): the default byte-identical on the 217 probe pairs, moves on and off; the
        Mac option's redlines of them unchanged (204 rendered lines against Mac's, 100 exact); the three
        reproductions in Word's forms under both targets (the lead-in still a move), accept and reject exact on every
