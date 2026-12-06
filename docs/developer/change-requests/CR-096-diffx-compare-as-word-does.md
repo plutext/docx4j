@@ -3121,10 +3121,11 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
      - **The validity set, the synthetic sets and the 415 pairs on 24fb97953:** no redline changes under either
        target. The default every part byte-identical to e5726aecc's (the notes parts aside, by 9c8bf1f67's separator
        ids), the Mac target to a78a18726's, every check as its baseline.
-       - **Found on the way, older than this round:** one Mac redline of the validity set, run among three JVMs,
-         declared its namespaces on `w:document` in another order (`xmlns:r` second, not ninth), the part otherwise
-         byte-identical; seven reruns gave the usual order. So the order of namespace declarations isn't reproducible
-         run to run in every case. Open.
+       - **Found on the way:** one Mac redline of the validity set, run among three JVMs, declared its namespaces on
+         `w:document` in another order (`xmlns:r` second, not ninth), the part otherwise byte-identical; seven reruns
+         gave the usual order. So the order of namespace declarations isn't reproducible run to run in every case.
+         Not known yet: whether earlier builds do it too (every earlier pass had all 100 identical), or whether it
+         comes from diffx or from core's marshalling (core unchanged since phase 6). Open.
      - **Checked** (Opus, independently): the default byte-identical on the 217 probe pairs, moves on and off; the
        Mac option's redlines of them unchanged (204 rendered lines against Mac's, 100 exact); the three
        reproductions in Word's forms under both targets (the lead-in still a move), accept and reject exact on every
