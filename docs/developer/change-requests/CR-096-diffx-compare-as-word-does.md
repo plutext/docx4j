@@ -3108,8 +3108,10 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
        wherever they stand, and one way round it did, giving up the four matched words between them: ten tokens
        marked where both Words mark two. Under the Mac target two runs with no partner are now matched only where
        they stand between the same two matched words (`EditScript.Run.place`, `RunBoundaries.Runs.newerPlace`).
-       **The default has the same fault the other way round** (the same pair with older and newer exchanged); it is
-       left byte-identical, the rule a TODO for it.
+       **The default had the same fault the other way round** (the same pair with older and newer exchanged). Asked,
+       Jason chose "Yes, default too (Recommended)": one rule for both targets since 24fb97953. No redline of the 217
+       probe pairs changes under either target, moves on or off; the validity set and the benchmark's default runs
+       show what it changes in real documents.
      - **Checked** (Opus, independently): the default byte-identical on the 217 probe pairs, moves on and off; the
        Mac option's redlines of them unchanged (204 rendered lines against Mac's, 100 exact); the three
        reproductions in Word's forms under both targets (the lead-in still a move), accept and reject exact on every
