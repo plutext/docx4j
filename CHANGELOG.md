@@ -36,6 +36,7 @@ Changes in Version 17.3.8
 
     com.google.guava:guava (docx4j-documents4j-local, -remote) ...   32.0.1-jre -> 33.8.0-jre (GHSA-xxph-c9ww-hj94)
     org.docx4j.org.apache:xalan-interpretive, xalan-serializer ...   11.0.1 -> 11.0.2
+    org.docx4j:docx4j-fo-renderer ................................   2.12-docx4j.2 -> 2.12-docx4j.3
 
 ### Dependencies
 - docx4j-core no longer depends on `org.checkerframework:checker-qual` or `com.google.errorprone:error_prone_annotations`, which were there for its repackaged subset of Guava (`org.docx4j.com.google.common`, from 2019). That subset is removed, about 400 KB of the jar: its two uses, the font `Typeface` cache (`GlyphCheck`) and the style id and name lookups, now use the JDK. It was never exported from the docx4j-core module; code that imported its classes should depend on Guava itself.

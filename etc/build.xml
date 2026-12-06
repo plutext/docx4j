@@ -15,7 +15,7 @@
 	<property name="dist" value="./dist"/>
 
 	<property name="version" value="17.3.7"/>
-	<property name="docx4j-fo-renderer-version" value="2.12-docx4j.2"/>
+	<property name="docx4j-fo-renderer-version" value="2.12-docx4j.3"/>
 
 
 	<property name="importxhtml-version" value="17.3.5"/>
