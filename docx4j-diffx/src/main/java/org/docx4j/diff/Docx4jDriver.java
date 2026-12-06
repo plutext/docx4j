@@ -172,7 +172,7 @@ public class Docx4jDriver {
 		try {
 			if (scriptsThrown > 0) throw new java.util.NoSuchElementException("a test asked for it");
 			aligned = RunBoundaries.aligned(newer, older, label, settings.tiesLate);
-			EditScript.of(aligned, true, settings.mirrored(), operators, tokens);
+			EditScript.of(aligned, true, operators, tokens);
 			problem = problemWith(operators, tokens);
 		} catch (RuntimeException e) {
 			problem = thrown("aligned by words", e, givenNewer, givenOlder);
@@ -183,7 +183,7 @@ public class Docx4jDriver {
 		String problem2;
 		try {
 			if (scriptsThrown > 1 || aligned == null) throw new java.util.NoSuchElementException(aligned == null ? "the text was not aligned" : "a test asked for it");
-			EditScript.of(aligned, false, settings.mirrored(), operators2, tokens2);
+			EditScript.of(aligned, false, operators2, tokens2);
 			problem2 = problemWith(operators2, tokens2);
 		} catch (RuntimeException e) {
 			problem2 = aligned == null && scriptsThrown < 2 ? "not made" : thrown("aligned by all of each word's text", e, givenNewer, givenOlder);

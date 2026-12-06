@@ -304,11 +304,9 @@ public class WordForMacTargetTest {
 	 * word a run of its own with other properties (met in a real document pair; both Words mark the word alone, once
 	 * inserted and once deleted).  The word's two runs have no partner, and a run's tags and properties are about
 	 * as many tokens as the sentence between them: the script took the two runs for each other, kept the word, and
-	 * deleted the sentence before it and inserted it after, ten tokens marked for two.  Under this target two runs
-	 * with no partner are matched only where they stand between the same two matched words.
-	 * <p>
-	 * The default is not asserted: its script has the same fault for this pair one way round or the other, and is
-	 * left as it was (a TODO on {@code EditScript.of}).
+	 * deleted the sentence before it and inserted it after, ten tokens marked for two.  Two runs with no partner are
+	 * now matched only where they stand between the same two matched words, under either target (the default had the
+	 * fault the other way round; Jason: "Yes, default too").
 	 */
 	@Test public void aWordInARunOfItsOwnMovedPastASentence() throws Exception {
 		String plain = "<w:color w:val=\"000000\"/><w:sz w:val=\"18\"/>",
@@ -318,8 +316,8 @@ public class WordForMacTargetTest {
 				older = body(anchor(1), "<w:p>" + run(plain, lead) + run(plain, sentence) + run(other, "mango") + run(plain, tail) + "</w:p>", anchor(2));
 		assertBetween(mac(newer, older), "kept " + lead + "[+mango+]" + sentence + "[-mango-]" + tail);
 		assertBetween(mac(older, newer), "kept " + lead + "[-mango-]" + sentence + "[+mango+]" + tail);
-		windows(newer, older); // (each round-trips)
-		windows(older, newer);
+		assertBetween(windows(newer, older), "kept " + lead + "[+mango+]" + sentence + "[-mango-]" + tail);
+		assertBetween(windows(older, newer), "kept " + lead + "[-mango-]" + sentence + "[+mango+]" + tail);
 	}
 
 	private static String run(String properties, String text) {

@@ -302,7 +302,7 @@ final class EditScript {
 		final int index, partner;
 		/**
 		 * where the run stands among the matched words, for a run which holds none ({@link RunBoundaries.Runs#newerPlace});
-		 * -1 for any place: a run which holds one, or a script whose runs' places aren't looked at
+		 * -1 for any place: a run which holds one
 		 */
 		final int place;
 
@@ -315,8 +315,8 @@ final class EditScript {
 
 		/**
 		 * Whether the two runs' tokens may be matched: partners, or two runs with no partner; one run is itself alone.
-		 * Where the runs' places are given, two with no partner only if they stand between the same two matched
-		 * words: older ".. delta . Echo bravo cargo delta [mango]. Gamma", newer ".. delta [mango]. Echo bravo cargo
+		 * Two with no partner only if they stand between the same two matched words (CR-096 phase 7's fix round, for
+		 * both targets; Jason: "Yes, default too"): older ".. delta . Echo bravo cargo delta [mango]. Gamma", newer ".. delta [mango]. Echo bravo cargo
 		 * delta . Gamma", the word mango a run of its own with other properties.  Neither run has a partner, and
 		 * their tags and properties are about as many tokens as the sentence between them, so the table took the
 		 * two runs for each other one way round, giving up the four matched words they stand on either side of (the
@@ -575,16 +575,6 @@ final class EditScript {
 	 * fall back on where the one aligned by words can't be written
 	 */
 	static void of(RunBoundaries.Aligned text, boolean byWord, List<Operator> operators, List<XMLToken> tokens) {
-		of(text, byWord, false, operators, tokens);
-	}
-
-	/**
-	 * @param placed whether two runs with no partner are matched only where they stand between the same two matched
-	 *        words ({@link Run#matches}).  Word for Mac's scripts only (CR-096 phase 7): the default's are as they were.
-	 *        TODO the default has the same fault the other way round (the pair there with older and newer exchanged
-	 *        deletes and inserts the sentence around the word); to be the rule for both once the default may change.
-	 */
-	static void of(RunBoundaries.Aligned text, boolean byWord, boolean placed, List<Operator> operators, List<XMLToken> tokens) {
 		Sequence newer = text.newer, older = text.older;
 		RunBoundaries.Runs runs = text.runs;
 		final Map<XMLToken, String> words = new IdentityHashMap<XMLToken, String>();
@@ -593,9 +583,9 @@ final class EditScript {
 		@SuppressWarnings("unchecked")
 		final Equality<XMLToken>[] equality = new Equality[1];
 		View a = new View(newer.tokens(), words, runs == null ? null : runs.newer, runs == null ? null : runs.newerPartner,
-				runs == null || !placed ? null : runs.newerPlace, true, inRun, byWord ? text.newerMatch : null, which, equality);
+				runs == null ? null : runs.newerPlace, true, inRun, byWord ? text.newerMatch : null, which, equality);
 		View b = new View(older.tokens(), words, runs == null ? null : runs.older, runs == null ? null : runs.olderPartner,
-				runs == null || !placed ? null : runs.olderPlace, false, inRun, byWord ? text.olderMatch : null, which, equality);
+				runs == null ? null : runs.olderPlace, false, inRun, byWord ? text.olderMatch : null, which, equality);
 		final List<Operator> aligned = new ArrayList<Operator>();
 		Equality<XMLToken> eq = byWord ? byWord(words, which) : BY_TEXT;
 		equality[0] = runs == null ? eq : withRuns(eq, inRun);
