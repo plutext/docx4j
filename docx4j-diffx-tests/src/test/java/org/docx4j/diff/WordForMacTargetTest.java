@@ -280,6 +280,57 @@ public class WordForMacTargetTest {
 	}
 
 	/**
+	 * Of two unequal things which change places the larger stays, as under Windows; the newer's first stays only where
+	 * the two are equal ({@link #ofTwoSwappedTheNewersFirstStays}).  A paragraph moved past three holding more text,
+	 * two of the three given an indent on the way (met in a real document pair, where Word for Mac keeps the larger
+	 * block): a paragraph whose text is the same weighs in the plan whatever its properties, so the three stay and
+	 * the one moves.  (Only an edited paragraph weighs nothing: {@link #anEditedParagraphDoesNotKeepItsBlockInPlace}.
+	 * Until this was built the indented two weighed nothing either, the three were moved and the one, the newer's
+	 * first, kept.)
+	 */
+	@Test public void theLargerBlockStaysWhateverItsParagraphsProperties() throws Exception {
+		Body newer = body(anchor(1), p(D), p(A), indented(B), indented(C), anchor(2)), older = body(anchor(1), p(A), p(B), p(C), p(D), anchor(2));
+		String[] expected = { "MOVETO {TS 1}[>" + D + ">]", "{TE 1}", "kept " + A, "kept {pPrChange}" + B, "kept {pPrChange}" + C,
+				"MOVEFROM {FS 1}[<" + D + "<]", "{FE 1}" };
+		assertBetween(mac(newer, older), expected);
+		assertBetween(windows(newer, older), expected);
+		// the other way round too: the three stay
+		assertBetween(mac(older, newer), "MOVEFROM {FS 1}[<" + D + "<]", "{FE 1}", "kept " + A, "kept {pPrChange}" + B, "kept {pPrChange}" + C,
+				"MOVETO {TS 1}[>" + D + ">]", "{TE 1}");
+	}
+
+	/**
+	 * A word moved from the end of one sentence to the end of the one before, the two sentences ending alike, the
+	 * word a run of its own with other properties (met in a real document pair; both Words mark the word alone, once
+	 * inserted and once deleted).  The word's two runs have no partner, and a run's tags and properties are about
+	 * as many tokens as the sentence between them: the script took the two runs for each other, kept the word, and
+	 * deleted the sentence before it and inserted it after, ten tokens marked for two.  Under this target two runs
+	 * with no partner are matched only where they stand between the same two matched words.
+	 * <p>
+	 * The default is not asserted: its script has the same fault for this pair one way round or the other, and is
+	 * left as it was (a TODO on {@code EditScript.of}).
+	 */
+	@Test public void aWordInARunOfItsOwnMovedPastASentence() throws Exception {
+		String plain = "<w:color w:val=\"000000\"/><w:sz w:val=\"18\"/>",
+				other = "<w:rFonts w:cs=\"Times New Roman\"/><w:color w:val=\"000000\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/>";
+		String lead = "Lead words stand here before. Alpha bravo cargo delta ", sentence = ". Echo bravo cargo delta ", tail = ". Gamma words stand after it all.";
+		Body newer = body(anchor(1), "<w:p>" + run(plain, lead) + run(other, "mango") + run(plain, sentence) + run(plain, tail) + "</w:p>", anchor(2)),
+				older = body(anchor(1), "<w:p>" + run(plain, lead) + run(plain, sentence) + run(other, "mango") + run(plain, tail) + "</w:p>", anchor(2));
+		assertBetween(mac(newer, older), "kept " + lead + "[+mango+]" + sentence + "[-mango-]" + tail);
+		assertBetween(mac(older, newer), "kept " + lead + "[-mango-]" + sentence + "[+mango+]" + tail);
+		windows(newer, older); // (each round-trips)
+		windows(older, newer);
+	}
+
+	private static String run(String properties, String text) {
+		return "<w:r><w:rPr>" + properties + "</w:rPr><w:t xml:space=\"preserve\">" + text + "</w:t></w:r>";
+	}
+
+	private static String indented(String text) {
+		return "<w:p><w:pPr><w:ind w:left=\"432\"/></w:pPr>" + MovesAsWordComparesTest.r(text) + "</w:p>";
+	}
+
+	/**
 	 * Round w16's whole16: text taken out to a paragraph of its own is a move only where it is whole sentences of the
 	 * paragraph it leaves (W1, W2); a phrase from the middle of a sentence is deleted and inserted (W3, W4), which
 	 * Windows writes as a move.

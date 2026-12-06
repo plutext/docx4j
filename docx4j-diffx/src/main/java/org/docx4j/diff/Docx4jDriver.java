@@ -172,7 +172,7 @@ public class Docx4jDriver {
 		try {
 			if (scriptsThrown > 0) throw new java.util.NoSuchElementException("a test asked for it");
 			aligned = RunBoundaries.aligned(newer, older, label, settings.tiesLate);
-			EditScript.of(aligned, true, operators, tokens);
+			EditScript.of(aligned, true, settings.mirrored(), operators, tokens);
 			problem = problemWith(operators, tokens);
 		} catch (RuntimeException e) {
 			problem = thrown("aligned by words", e, givenNewer, givenOlder);
@@ -183,7 +183,7 @@ public class Docx4jDriver {
 		String problem2;
 		try {
 			if (scriptsThrown > 1 || aligned == null) throw new java.util.NoSuchElementException(aligned == null ? "the text was not aligned" : "a test asked for it");
-			EditScript.of(aligned, false, operators2, tokens2);
+			EditScript.of(aligned, false, settings.mirrored(), operators2, tokens2);
 			problem2 = problemWith(operators2, tokens2);
 		} catch (RuntimeException e) {
 			problem2 = aligned == null && scriptsThrown < 2 ? "not made" : thrown("aligned by all of each word's text", e, givenNewer, givenOlder);
@@ -767,10 +767,12 @@ public class Docx4jDriver {
 		if (settings.moves && !nf.isEmpty() && !of.isEmpty()) {
 			// Moves on (CR-096 phase 6, P2): the items kept in order are those holding most text, a tie keeping the
 			// older's first; what is left over is deleted and inserted, and, a paragraph, may be a move
-			// (Word for Mac, whose plan is made the other way round, swapped: only paragraphs which are the same
-			// weigh.  An edited paragraph in a block moved doesn't keep its block in place, and is deleted and
-			// inserted whole where Windows pairs it: phase 7, section 3.18, its redline of round w15's ME.)
-			for (int[] pair : Anchors.heaviest(nf, of, blocks && !swapped)) {
+			// (Word for Mac, whose plan is made the other way round, swapped: only paragraphs whose text is the
+			// same weigh.  An edited paragraph in a block moved doesn't keep its block in place, and is deleted and
+			// inserted whole where Windows pairs it: phase 7, section 3.18, its redline of round w15's ME.  One
+			// with the same text and other properties does weigh: three paragraphs of 135 words, two of them given
+			// an indent, moved past two of 19 are the ones kept, as Windows keeps them.)
+			for (int[] pair : Anchors.heaviest(nf, of, blocks, swapped)) {
 				anchors.add(blocks ? new int[] { ni.get(pair[0]), oi.get(pair[1]) } : pair);
 			}
 		} else if (!nf.isEmpty() && !of.isEmpty()) {
@@ -1083,6 +1085,15 @@ public class Docx4jDriver {
 		 * @return each {newer index, older index} kept, in order
 		 */
 		static List<int[]> heaviest(List<Sequence> newer, List<Sequence> older, boolean paragraphs) {
+			return heaviest(newer, older, paragraphs, false);
+		}
+
+		/**
+		 * @param sameTextOnly whether, of the paragraphs beside an item kept, only one whose text is the same as its
+		 *        counterpart's weighs (its properties, or its runs, differ): Word for Mac's plan (CR-096 phase 7).
+		 *        An edited paragraph then weighs nothing.
+		 */
+		static List<int[]> heaviest(List<Sequence> newer, List<Sequence> older, boolean paragraphs, boolean sameTextOnly) {
 			int n = newer.size(), m = older.size();
 			java.util.Map<Long, List<Integer>> olderBy = new java.util.HashMap<Long, List<Integer>>();
 			for (int j = 0; j < m; j++) {
@@ -1136,6 +1147,7 @@ public class Docx4jDriver {
 						if (inNewer.contains(si) || inOlder.contains(sj)) continue;
 						Sequence a = newer.get(si), b = older.get(sj);
 						if (!isW(a, "p") || !isW(b, "p")) continue;
+						if (sameTextOnly && !sameText(a, b)) continue;
 						Bag ba = new Bag("p", a, dictionary), bb = new Bag("p", b, dictionary);
 						// (never more than the two would weigh were they the same: the measure counts punctuation, the
 						// weight of a pair of identical items its text's characters)
@@ -1201,6 +1213,19 @@ public class Docx4jDriver {
 				if (made.get(p)[4] == 0) out.add(new int[] { (int) made.get(p)[0], (int) made.get(p)[1] });
 			}
 			return out;
+		}
+
+		/** Whether two items hold the same text, whatever its runs and their properties */
+		private static boolean sameText(Sequence a, Sequence b) {
+			return text(a).equals(text(b));
+		}
+
+		private static String text(Sequence item) {
+			StringBuilder s = new StringBuilder();
+			for (XMLToken token : item.tokens()) {
+				if (token.getType() == XMLTokenType.TEXT) s.append(token.getValue());
+			}
+			return s.toString();
 		}
 
 		/** A pair's place among pairs as heavy: by its older index, then its newer */

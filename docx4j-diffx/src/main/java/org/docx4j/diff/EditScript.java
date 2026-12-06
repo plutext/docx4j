@@ -227,14 +227,15 @@ final class EditScript {
 		/**
 		 * @param runs this side's runs of text, each {its start tag's index, its end tag's}, and partner, for each, the
 		 * index of the other side's run it is aligned with or -1; or both null
+		 * @param place each run's place among the matched words ({@link RunBoundaries.Runs#newerPlace}), or null: any
 		 * @param inRun filled in: each text atom inside a run of text, with its run
 		 * @param match for each of this side's tokens, the other side's token it is matched with
 		 * ({@link RunBoundaries.Aligned}), or null
 		 * @param which filled in: each word of the aligned text, with {its side, its token, its match's token}
 		 * @param equality where the alignment's equality will be: the view's own tokens are equal as it has them
 		 */
-		View(List<XMLToken> tokens, Map<XMLToken, String> words, List<int[]> runs, int[] partner, boolean newer, Map<XMLToken, Run> inRun,
-				int[] match, Map<XMLToken, int[]> which, Equality<XMLToken>[] equality) {
+		View(List<XMLToken> tokens, Map<XMLToken, String> words, List<int[]> runs, int[] partner, int[] place, boolean newer,
+				Map<XMLToken, Run> inRun, int[] match, Map<XMLToken, int[]> which, Equality<XMLToken>[] equality) {
 			this.tokens = tokens;
 			boolean inText = false;
 			int next = 0; // the next run of text
@@ -244,7 +245,7 @@ final class EditScript {
 				XMLToken token = tokens.get(i);
 				XMLTokenType type = token.getType();
 				from.add(i);
-				if (run == null && runs != null && next < runs.size() && i == runs.get(next)[0]) run = new Run(newer, next, partner[next]);
+				if (run == null && runs != null && next < runs.size() && i == runs.get(next)[0]) run = new Run(newer, next, partner[next], place == null ? -1 : place[next]);
 				if (inText && type == XMLTokenType.TEXT) {
 					int j = i + 1;
 					while (j < tokens.size() && tokens.get(j).getType() == XMLTokenType.TEXT && !WordTokens.isWord(tokens.get(j))) j++;
@@ -299,18 +300,33 @@ final class EditScript {
 	private static final class Run {
 		final boolean newer;
 		final int index, partner;
+		/**
+		 * where the run stands among the matched words, for a run which holds none ({@link RunBoundaries.Runs#newerPlace});
+		 * -1 for any place: a run which holds one, or a script whose runs' places aren't looked at
+		 */
+		final int place;
 
-		Run(boolean newer, int index, int partner) {
+		Run(boolean newer, int index, int partner, int place) {
 			this.newer = newer;
 			this.index = index;
 			this.partner = partner;
+			this.place = place;
 		}
 
-		/** Whether the two runs' tokens may be matched: partners, or two runs with no partner; one run is itself alone */
+		/**
+		 * Whether the two runs' tokens may be matched: partners, or two runs with no partner; one run is itself alone.
+		 * Where the runs' places are given, two with no partner only if they stand between the same two matched
+		 * words: older ".. delta . Echo bravo cargo delta [mango]. Gamma", newer ".. delta [mango]. Echo bravo cargo
+		 * delta . Gamma", the word mango a run of its own with other properties.  Neither run has a partner, and
+		 * their tags and properties are about as many tokens as the sentence between them, so the table took the
+		 * two runs for each other one way round, giving up the four matched words they stand on either side of (the
+		 * sentence deleted before the word and inserted after it), and kept the words the other way round.
+		 */
 		boolean matches(Run other) {
 			if (newer == other.newer) return index == other.index;
 			if (partner == RunBoundaries.NONE || other.partner == RunBoundaries.NONE) return false;
-			return partner < 0 ? other.partner < 0 : (partner == other.index && other.partner == index);
+			if (partner < 0) return other.partner < 0 && (place < 0 || other.place < 0 || place == other.place);
+			return partner == other.index && other.partner == index;
 		}
 	}
 
@@ -559,6 +575,16 @@ final class EditScript {
 	 * fall back on where the one aligned by words can't be written
 	 */
 	static void of(RunBoundaries.Aligned text, boolean byWord, List<Operator> operators, List<XMLToken> tokens) {
+		of(text, byWord, false, operators, tokens);
+	}
+
+	/**
+	 * @param placed whether two runs with no partner are matched only where they stand between the same two matched
+	 *        words ({@link Run#matches}).  Word for Mac's scripts only (CR-096 phase 7): the default's are as they were.
+	 *        TODO the default has the same fault the other way round (the pair there with older and newer exchanged
+	 *        deletes and inserts the sentence around the word); to be the rule for both once the default may change.
+	 */
+	static void of(RunBoundaries.Aligned text, boolean byWord, boolean placed, List<Operator> operators, List<XMLToken> tokens) {
 		Sequence newer = text.newer, older = text.older;
 		RunBoundaries.Runs runs = text.runs;
 		final Map<XMLToken, String> words = new IdentityHashMap<XMLToken, String>();
@@ -566,10 +592,10 @@ final class EditScript {
 		final Map<XMLToken, int[]> which = new IdentityHashMap<XMLToken, int[]>();
 		@SuppressWarnings("unchecked")
 		final Equality<XMLToken>[] equality = new Equality[1];
-		View a = new View(newer.tokens(), words, runs == null ? null : runs.newer, runs == null ? null : runs.newerPartner, true, inRun,
-				byWord ? text.newerMatch : null, which, equality);
-		View b = new View(older.tokens(), words, runs == null ? null : runs.older, runs == null ? null : runs.olderPartner, false, inRun,
-				byWord ? text.olderMatch : null, which, equality);
+		View a = new View(newer.tokens(), words, runs == null ? null : runs.newer, runs == null ? null : runs.newerPartner,
+				runs == null || !placed ? null : runs.newerPlace, true, inRun, byWord ? text.newerMatch : null, which, equality);
+		View b = new View(older.tokens(), words, runs == null ? null : runs.older, runs == null ? null : runs.olderPartner,
+				runs == null || !placed ? null : runs.olderPlace, false, inRun, byWord ? text.olderMatch : null, which, equality);
 		final List<Operator> aligned = new ArrayList<Operator>();
 		Equality<XMLToken> eq = byWord ? byWord(words, which) : BY_TEXT;
 		equality[0] = runs == null ? eq : withRuns(eq, inRun);

@@ -647,6 +647,12 @@ final class RunBoundaries {
 		final List<int[]> newer = new ArrayList<int[]>(), older = new ArrayList<int[]>();
 		/** for each run, the index (in the other list) of its partner; -1 for none; {@link #NONE} where it may have none */
 		int[] newerPartner, olderPartner;
+		/**
+		 * for each run, how many matched words (tabs and breaks too) its side has before it, where it holds none
+		 * itself; -1 where it holds one.  Two runs holding none stand between the same two matched words where
+		 * their counts are equal ({@link #places}).
+		 */
+		int[] newerPlace, olderPlace;
 	}
 
 	/**
@@ -723,7 +729,37 @@ final class RunBoundaries {
 			for (int e = stretch[0]; e < stretch[1]; e++) runs.newerPartner[a.run.get(e)] = NONE;
 			for (int e = stretch[2]; e < stretch[3]; e++) runs.olderPartner[b.run.get(e)] = NONE;
 		}
+		runs.newerPlace = places(a);
+		runs.olderPlace = places(b);
 		return runs;
+	}
+
+	/**
+	 * For each of a side's runs which holds no matched word (nor a matched tab or break), how many the side has
+	 * before it; -1 for a run which holds one, or has no entry.  The matched words are the same on both sides and in
+	 * the same order, so two such runs, one of each side, with the same count stand between the same two matched
+	 * words; with different counts, a matched word stands between them, and to take one for the other is to give
+	 * that word up ({@link EditScript}'s runs, CR-096 phase 7).
+	 */
+	private static int[] places(Side side) {
+		int[] out = new int[side.runs.size()];
+		java.util.Arrays.fill(out, -1);
+		boolean[] seen = new boolean[out.length], holds = new boolean[out.length];
+		int count = 0;
+		for (int e = 0; e < side.value.size(); e++) {
+			int r = side.run.get(e);
+			boolean matched = side.match[e] >= 0 && (side.kind(e) != TEXT || WordTokens.isWord(side.value.get(e)));
+			if (r >= 0) {
+				if (!seen[r]) {
+					seen[r] = true;
+					out[r] = count;
+				}
+				if (matched) holds[r] = true;
+			}
+			if (matched) count++;
+		}
+		for (int r = 0; r < out.length; r++) if (holds[r]) out[r] = -1;
+		return out;
 	}
 
 	/**
