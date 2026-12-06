@@ -3125,7 +3125,10 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
          `w:document` in another order (`xmlns:r` second, not ninth), the part otherwise byte-identical; seven reruns
          gave the usual order. So the order of namespace declarations isn't reproducible run to run in every case.
          Not known yet: whether earlier builds do it too (every earlier pass had all 100 identical), or whether it
-         comes from diffx or from core's marshalling (core unchanged since phase 6). Open.
+         comes from diffx or from core's marshalling (core unchanged since phase 6). Rerun 168 times since, alone and
+         with two other JVMs busy beside it, on a78a18726, e5726aecc and 24fb97953, both targets: never again. So
+         once in 169 runs under the Mac target, never under the default; too rare to compare builds without hundreds
+         of runs each. Open, with that one output kept.
      - **Checked** (Opus, independently): the default byte-identical on the 217 probe pairs, moves on and off; the
        Mac option's redlines of them unchanged (204 rendered lines against Mac's, 100 exact); the three
        reproductions in Word's forms under both targets (the lead-in still a move), accept and reject exact on every
