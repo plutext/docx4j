@@ -137,9 +137,10 @@ public class BindingTraverserNonXSLT extends BindingTraverserCommonImpl {
 	/**
 	 * Where traverseToBind(part, jaxbObject, xpathsMap) will be invoked with an
 	 * od:rptd sdt (ie a single repeat instance, as BindingTraverserStAX does),
-	 * supply the instance's 1-based position and the total number of instances,
-	 * so od:RptPosCon descendants which relate to that instance can be evaluated.
-	 * If not supplied, such descendants are left as they are.
+	 * supply the instance's 1-based position among the instances of its repeat which
+	 * are shown and the number of those (CR-097; position 0 for an instance which
+	 * isn't shown), so od:RptPosCon descendants which relate to that instance can be
+	 * evaluated.  If not supplied, such descendants are left as they are.
 	 *
 	 * @since 17.0.4
 	 */
@@ -147,17 +148,36 @@ public class BindingTraverserNonXSLT extends BindingTraverserCommonImpl {
 		this.fragmentRootRepeatPosition = new int[]{pos, size};
 	}
 
+	/** The positions an expression holds at in a repeat of some size, each worked out once */
+	private Map<String, java.util.BitSet> positionConditionCache = new HashMap<String, java.util.BitSet>();
+
+	/**
+	 * For BindingTraverserStAX, which makes a traverser for each control it meets: one cache for the part.
+	 */
+	void setPositionConditionCache(Map<String, java.util.BitSet> positionConditionCache) {
+		this.positionConditionCache = positionConditionCache;
+	}
+
 	/**
 	 * Process od:RptPosCon sdts: keep the sdt where its position condition is
 	 * satisfied by the position of the nearest enclosing od:rptd repeat instance
-	 * (among its identically-tagged siblings); otherwise remove it.  This mirrors
-	 * what bind.xslt does.
+	 * among the instances of its repeat which are shown (CR-097; see
+	 * {@link RepeatInstancePositions}); otherwise remove it.  bind.xslt does the same.
 	 */
 	private void processRptPosCons(Object root) {
 
-		Object unwrapped = XmlUtils.unwrap(root);
+		final Object unwrapped = XmlUtils.unwrap(root);
 
-		Deque<int[]> rptdStack = new ArrayDeque<int[]>();
+		// each instance in this tree, by its object; worked out when the first od:RptPosCon in an instance
+		// asks, before any is removed
+		RepeatInstancePositions positions = new RepeatInstancePositions(
+				new java.util.concurrent.Callable<Map<Object, int[]>>() {
+					public Map<Object, int[]> call() {
+						return RepeatInstancePositions.scanJaxb(unwrapped);
+					}
+				});
+
+		Deque<Object> rptdStack = new ArrayDeque<Object>();
 
 		String rootTag = getSdtTagVal(unwrapped);
 		if (rootTag!=null
@@ -167,10 +187,14 @@ public class BindingTraverserNonXSLT extends BindingTraverserCommonImpl {
 			rptdStack.push(fragmentRootRepeatPosition==null ? UNKNOWN_POSITION : fragmentRootRepeatPosition);
 		}
 
-		walkForRptPosCon(unwrapped, rptdStack);
+		walkForRptPosCon(unwrapped, rptdStack, positions);
 	}
 
-	private void walkForRptPosCon(Object node, Deque<int[]> rptdStack) {
+	/**
+	 * @param rptdStack the repeat instances around this node: for each, its od:rptd control, or (for the root of a
+	 *     fragment) its position as it was supplied
+	 */
+	private void walkForRptPosCon(Object node, Deque<Object> rptdStack, RepeatInstancePositions positions) {
 
 		// CR-021: ALL - binding results must land in every branch
 		List<Object> children = TraversalUtil.getChildrenImpl(node, McMode.ALL);
@@ -184,7 +208,7 @@ public class BindingTraverserNonXSLT extends BindingTraverserCommonImpl {
 			String tagVal = getSdtTagVal(u);
 
 			if (tagVal==null) {
-				walkForRptPosCon(u, rptdStack);
+				walkForRptPosCon(u, rptdStack, positions);
 				continue;
 			}
 
@@ -192,22 +216,33 @@ public class BindingTraverserNonXSLT extends BindingTraverserCommonImpl {
 
 			if (map.containsKey(OpenDoPEHandler.BINDING_ROLE_RPT_POS_CON)) {
 
-				Boolean keep = evaluateRptPosConSdt(tagVal, rptdStack.peek());
+				Object instance = rptdStack.peek();
+				int[] posSize;
+				if (instance==null || instance instanceof int[]) {
+					posSize = (int[])instance;
+				} else {
+					posSize = positions.get(instance);
+					if (posSize==null) {
+						log.error("Repeat instance not found; tag " + getSdtTagVal(instance));
+						posSize = UNKNOWN_POSITION;
+					}
+				}
+				Boolean keep = evaluateRptPosConSdt(tagVal, posSize);
 				if (keep!=null && !keep) {
 					if (removals==null) removals = new ArrayList<Object>();
 					removals.add(child);
 				} else {
-					walkForRptPosCon(u, rptdStack);
+					walkForRptPosCon(u, rptdStack, positions);
 				}
 
 			} else if (map.containsKey(OpenDoPEHandler.BINDING_RESULT_RPTD)) {
 
-				rptdStack.push(computeRepeatPosition(u, tagVal, children));
-				walkForRptPosCon(u, rptdStack);
+				rptdStack.push(u);
+				walkForRptPosCon(u, rptdStack, positions);
 				rptdStack.pop();
 
 			} else {
-				walkForRptPosCon(u, rptdStack);
+				walkForRptPosCon(u, rptdStack, positions);
 			}
 		}
 
@@ -222,30 +257,6 @@ public class BindingTraverserNonXSLT extends BindingTraverserCommonImpl {
 	}
 
 	/**
-	 * The 1-based position of this repeat instance among its identically-tagged
-	 * sdt siblings, and the count of those siblings; equivalent to bind.xslt's
-	 * $pos and count($vNodeSet).  Instances of one repeat occurrence share their
-	 * (od:RptOcc stamped) tag, so exact tag match groups per occurrence.
-	 */
-	private int[] computeRepeatPosition(Object rptdSdt, String tagVal, List<Object> siblings) {
-
-		int pos = -1;
-		int size = 0;
-		for (Object sibling : siblings) {
-			Object u = XmlUtils.unwrap(sibling);
-			if (tagVal.equals(getSdtTagVal(u))) {
-				size++;
-				if (u==rptdSdt) pos = size;
-			}
-		}
-		if (pos<0) {
-			log.error("Repeat instance not found among its siblings; tag " + tagVal);
-			return UNKNOWN_POSITION;
-		}
-		return new int[]{pos, size};
-	}
-
-	/**
 	 * @return TRUE keep, FALSE remove, null leave alone
 	 */
 	private Boolean evaluateRptPosConSdt(String tagVal, int[] posSize) {
@@ -256,6 +267,7 @@ public class BindingTraverserNonXSLT extends BindingTraverserCommonImpl {
 			return Boolean.FALSE;
 		}
 		if (posSize==UNKNOWN_POSITION) return null;
+		if (posSize[0]==0) return Boolean.FALSE; // its instance isn't shown: nothing of it is
 
 		String expression = null;
 		try {
@@ -265,7 +277,7 @@ public class BindingTraverserNonXSLT extends BindingTraverserCommonImpl {
 		}
 		if (expression==null) return null;
 
-		return evaluateRptPosCon(expression, posSize[0], posSize[1]);
+		return evaluateRptPosCon(positionConditionCache, expression, posSize[0], posSize[1]);
 	}
 
 	private static String getSdtTagVal(Object o) {

@@ -420,10 +420,13 @@ public class EmptiedRepeatItemWithoutReverterTest {
 		assertEquals("START A, B END", body(p("START") + repeatKeepingI2AndI5WithCommas() + p("END"), false, REMOVING));
 	}
 
-	/** With the reverter nothing changes: every item is counted, so item 3 of six is not the last and has its comma */
+	/**
+	 * With the reverter the emptied items stay, holding their od:resultConditionFalse controls, but they aren't
+	 * shown, so they aren't counted either (CR-097): item 3 is the last shown, and has no comma, as without it.
+	 */
 	@Test
-	public void withTheReverterAPositionConditionCountsEveryItem() throws Exception {
-		assertEquals("START ITEM, END", body(p("START") + repeatKeepingI3WithAComma() + p("END"), true, REMOVING));
+	public void withTheReverterAPositionConditionCountsTheItemsShown() throws Exception {
+		assertEquals("START ITEM END", body(p("START") + repeatKeepingI3WithAComma() + p("END"), true, REMOVING));
 	}
 
 	// ---- the StAX path (the part not unmarshalled, BindingTraverserStAX)

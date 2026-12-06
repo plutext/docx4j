@@ -1486,6 +1486,8 @@ public class OpenDoPEHandler {
 	private int DEBUG_REPEAT_CAP = -1; // should be -1, except when developing!
 	private int totalRepeated = 0;
 	private int repeatOccurrenceNumber = 0;
+	/** The w:id of each repeat instance made so far (see cloneRepeatSdt) */
+	private Set<java.math.BigInteger> instanceIds = new HashSet<java.math.BigInteger>();
 	
 	private List<Object> cloneRepeatSdt(Object sdt, String xpathBase,
 			int numRepeats) {
@@ -1520,10 +1522,20 @@ public class OpenDoPEHandler {
 			// original) to have the same tag (which I've changed
 			// to od:rptd).
 
+			// Each instance has an id no other instance has: an od:RptPosCon's instance is looked up by
+			// its id, in bind.xslt and in BindingTraverserStAX (CR-097)
 			if (i > 0) {
 				// Change ID
-				sdtPr.setId();
-			} // preserve ID on index 0, important for OpenDoPEReverter!
+				while (!instanceIds.add(sdtPr.setId())) { /* a random id an instance has already: another */ }
+			} else {
+				// preserve ID on index 0, important for OpenDoPEReverter!
+				// .. unless it has none, or an earlier instance has it (two of the template's controls
+				// with one id)
+				Id id = sdtPr.getId();
+				if (id == null || id.getVal() == null || !instanceIds.add(id.getVal())) {
+					while (!instanceIds.add(sdtPr.setId())) { /* as above */ }
+				}
+			}
 			
 			// Clone
 			newContent.add(XmlUtils.deepCopy(sdt));

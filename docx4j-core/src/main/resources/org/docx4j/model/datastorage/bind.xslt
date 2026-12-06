@@ -15,7 +15,6 @@
 	xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 	xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
 	xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"
-	xmlns:dyn="http://exslt.org/dynamic"
 	xmlns:xalan="http://xml.apache.org/xalan"
     version="1.0"
         exclude-result-prefixes="java xalan w a o v WX aml w10 pkg wp pic">	
@@ -30,6 +29,7 @@
 <xsl:param name="sequenceCounters"/>
 <xsl:param name="bookmarkIdCounter"/>
 <xsl:param name="bindingTraverserState"/>  <!--  TODO consolidate some/all above into $bindingTraverserState -->
+<xsl:param name="repeatPositions"/> <!-- each repeat instance's position among those shown (CR-097) -->
 
   <xsl:template match="/ | @*|node()">
     <xsl:copy>
@@ -37,46 +37,6 @@
     </xsl:copy>
   </xsl:template>
   
-  <!-- 
-  <xsl:template match="*" mode="myeval">
-  	<xsl:param name="expression">1. </xsl:param>
-  	<xsl:param name="pos">3</xsl:param>
-  	
-		<xsl:variable name="dummy"
-	select="java:org.docx4j.model.datastorage.BindingHandler.log(concat('$pos ', $pos))" />
-	
-		<xsl:variable name="dummy"
-	select="java:org.docx4j.model.datastorage.BindingHandler.log(concat('position() ', position() ))" />
-	
-  	<xsl:choose>
-  		<xsl:when test="position()=$pos">
-			<xsl:variable name="dummy"
-		select="java:org.docx4j.model.datastorage.BindingHandler.log(.)" />
-	  		<xsl:value-of select="dyn:evaluate($expression)" /></xsl:when>
-  		<xsl:otherwise /> 
-  	</xsl:choose>
-  	
-  </xsl:template>
- -->
-
-  <xsl:template match="*" mode="myeval">
-  	<xsl:param name="expression">1. </xsl:param>
-  	<xsl:param name="pos">3</xsl:param>
-  	
-		<xsl:variable name="dummy"
-	select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.log(concat('$pos ', $pos))" />
-	
-		<xsl:variable name="dummy2"
-	select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.log(concat('position() ', position() ))" />
-	
-  	<xsl:choose>
-  		<xsl:when test="position()=$pos">
-	  		<xsl:value-of select="dyn:evaluate($expression)" /></xsl:when>
-  		<xsl:otherwise /> 
-  	</xsl:choose>
-  	
-  </xsl:template>
- 
  
 <!-- docx4j 3.0.  If the w:sdtContent contains an existing w:drawing/wp:inline/a:graphic ..
      reuse it, so any formatting thus configured is used.
@@ -634,46 +594,21 @@
 			<!--  [1] on the reverse axis selects the nearest such ancestor
 				  (relevant where repeats are nested) -->
 			<xsl:variable name="vNode" select="ancestor::w:sdt[contains(string(w:sdtPr/w:tag/@w:val), 'od:rptd')][1]" />
-			<xsl:variable name="repeatTag" select="string($vNode/w:sdtPr/w:tag/@w:val)" />
-				<!--  The tag is cloned, so it is the same across the instances of an expanded repeat.
-					  Match it exactly (not via contains): OpenDoPEHandler stamps od:RptOcc=n into it,
-					  which differs per occurrence, so two occurrences of the same repeat control in
-					  one parent (eg copy-pasted; issue 690) each get their own node set here. -->
 
-			<!-- <xsl:variable name="repeatParent" select="ancestor::*[contains(string(w:sdt/w:sdtPr/w:tag/@w:val), 'od:rptd')][1]" />  -->
-			<xsl:variable name="repeatParent" select="$vNode/.." />
-
-			<xsl:variable name="vNodeSet" select="$repeatParent/w:sdt[string(w:sdtPr/w:tag/@w:val) = $repeatTag]" />
-
- 			<xsl:variable name="dummy"
-				select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.log(concat('vNodeSet', count($vNodeSet)))" />
-
-			<!--  The instances are siblings, so our position in $vNodeSet is just our
-				  rank among the identically-tagged preceding siblings.  (Until 17.0.4
-				  this was computed by intersecting $vNodeSet with
-				  $vNode/preceding::node() - a document-wide axis per RptPosCon sdt,
-				  quadratic-and-worse in document size: ~29s for a repeat of 100,
-				  unusable beyond that.) -->
-			<xsl:variable name="pos" select="count($vNode/preceding-sibling::w:sdt[string(w:sdtPr/w:tag/@w:val) = $repeatTag]) + 1" />
-
-		
-			<xsl:variable name="expression"
-				select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.getRepeatPositionCondition(								
+			<!--  The position is the instance's rank among the instances of its repeat which are shown, and
+				  last() is the number of those (CR-097): an instance in which nothing is left to show, its
+				  conditions false, isn't counted.  They are worked out in Java, once for the part, and looked
+				  up here by the instance's w:id (RepeatInstancePositions), where the expression is evaluated
+				  too.  Until 17.3.8 every identically tagged sibling was counted, here, and the expression
+				  evaluated against that node set by dyn:evaluate. -->
+			<xsl:variable name="result"
+				select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.repeatPositionConditionHolds(
+										$repeatPositions,
 										$xPathsMap,
+										boolean($vNode),
+										string($vNode/w:sdtPr/w:id/@w:val),
 										string(w:sdtPr/w:tag/@w:val))" />
-							
-		
-		    <xsl:variable name="result" >
-				<xsl:apply-templates select="$vNodeSet" mode="myeval">
-					<xsl:with-param name="expression" ><xsl:value-of select="$expression"/></xsl:with-param>
-					<xsl:with-param name="pos" ><xsl:value-of select="$pos"/></xsl:with-param>
-				</xsl:apply-templates>
-			</xsl:variable>		
-			
- 			<xsl:variable name="dummy2"
-        				select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.log(concat('result ', $result))" />
-        
-        
+
             <xsl:choose>
                 <xsl:when test="contains($result, 'true')">
         

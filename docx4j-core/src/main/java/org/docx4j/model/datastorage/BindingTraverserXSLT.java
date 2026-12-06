@@ -132,6 +132,9 @@ public class BindingTraverserXSLT extends BindingTraverserCommonImpl {
 		
 		javax.xml.transform.Source source = null;		
 		javax.xml.transform.Result result = null;
+
+		// what an od:RptPosCon is evaluated against (CR-097); worked out when bind.xslt first asks
+		RepeatInstancePositions repeatPositions = null;
 		
 		// If we're using a StAXSource
 		XMLStreamReader xmlReader = null;
@@ -141,9 +144,15 @@ public class BindingTraverserXSLT extends BindingTraverserCommonImpl {
 		if ( ((JaxbXmlPart)part).isUnmarshalled() ) {
 			
 			log.debug( ((JaxbXmlPart)part).getPartName().getName() + " already unmarshalled.");		
-			org.w3c.dom.Document doc = XmlUtils.marshaltoW3CDomDocument(
+			final org.w3c.dom.Document doc = XmlUtils.marshaltoW3CDomDocument(
 				part.getJaxbElement() );
 			source = new javax.xml.transform.dom.DOMSource(doc);
+			repeatPositions = new RepeatInstancePositions(
+					new java.util.concurrent.Callable<Map<Object, int[]>>() {
+						public Map<Object, int[]> call() {
+							return RepeatInstancePositions.scan(doc);
+						}
+					});
 			
 			// We used to use a JAXBResult, which 
 			// but its better to use DOMResult
@@ -155,6 +164,19 @@ public class BindingTraverserXSLT extends BindingTraverserCommonImpl {
 			try {
 				xmlReader = part.getXMLStreamReader(null);
 				source = new StAXSource(xmlReader);
+				final JaxbXmlPart partToScan = part;
+				repeatPositions = new RepeatInstancePositions(
+						new java.util.concurrent.Callable<Map<Object, int[]>>() {
+							public Map<Object, int[]> call() throws Exception {
+								// its own reader: the transformation is reading the other
+								XMLStreamReader scanReader = partToScan.getXMLStreamReader(null);
+								try {
+									return RepeatInstancePositions.scan(scanReader);
+								} finally {
+									scanReader.close();
+								}
+							}
+						});
 //		        XMLOutputFactory outputFactory = XMLOutputFactory.newInstance();            
 		        baos = new ByteArrayOutputStream(); 
 //				xmlWriter = outputFactory.createXMLStreamWriter(baos, "UTF-8");	
@@ -177,6 +199,7 @@ public class BindingTraverserXSLT extends BindingTraverserCommonImpl {
 			transformParameters.put("bookmarkIdCounter", new BookmarkCounter(bookmarkId)  );
 			BindingTraverserState bindingTraverserState = new BindingTraverserState();
 			transformParameters.put("bindingTraverserState",  bindingTraverserState );  // new for 3.3.0
+			transformParameters.put("repeatPositions",  repeatPositions );  // CR-097
 			
 			// Set up XPath "cache"; substantially quicker than Xalan XPath for many lookups in large XML data files
 			// Our strategy is to try the cache first (if enabled),
@@ -2075,6 +2098,45 @@ public class BindingTraverserXSLT extends BindingTraverserCommonImpl {
 		}
 	}
 	
+	/**
+	 * Whether an od:RptPosCon control is kept: 'true' or 'false'.  Its expression is evaluated against its repeat
+	 * instance's position among the instances of its repeat which are shown, and the number of those (CR-097; see
+	 * {@link RepeatInstancePositions}).  Not kept where it stands in no repeat instance, nor where its instance
+	 * isn't shown; kept where the instance's position isn't known (it has no w:id, or one another instance has).
+	 *
+	 * @param repeatPositions the part's, as traverseToBind passes it to bind.xslt
+	 * @param inInstance whether the control has an od:rptd ancestor
+	 * @param instanceId the w:id of the nearest such ancestor
+	 * @since 17.3.8
+	 */
+	public static String repeatPositionConditionHolds(Object repeatPositions,
+			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap,
+			boolean inInstance, String instanceId, String odTag) {
+
+		try {
+			if (!inInstance) {
+				log.warn("od:RptPosCon outside any repeat instance: omitting. " + odTag);
+				return "false";
+			}
+			if (!(repeatPositions instanceof RepeatInstancePositions)) {
+				log.error("No repeat positions passed; keeping " + odTag);
+				return "true";
+			}
+			RepeatInstancePositions positions = (RepeatInstancePositions)repeatPositions;
+			int[] posSize = positions.get(RepeatInstancePositions.idKey(instanceId));
+			if (posSize==null) {
+				log.warn("Position unknown for the repeat instance with w:id '" + instanceId + "'; keeping " + odTag);
+				return "true";
+			}
+			if (posSize[0]==0) return "false"; // its instance isn't shown: nothing of it is
+			String expression = getRepeatPositionCondition(xpathsMap, odTag);
+			return Boolean.toString(evaluateRptPosCon(positions.conditionCache, expression, posSize[0], posSize[1]));
+		} catch (Exception e) {
+			log.error("Couldn't evaluate " + odTag + "; keeping it", e);
+			return "true";
+		}
+	}
+
 	public static String getRepeatPositionCondition(
 			Map<String, org.opendope.xpaths.Xpaths.Xpath> xpathsMap,
 			String odTag) {

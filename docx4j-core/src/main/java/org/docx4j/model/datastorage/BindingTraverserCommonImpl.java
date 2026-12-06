@@ -777,30 +777,48 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 	 * @since 17.0.4
 	 */
 	protected static boolean evaluateRptPosCon(String expression, int pos, int size) {
+		return evaluateRptPosCon(null, expression, pos, size);
+	}
+
+	/**
+	 * As {@link #evaluateRptPosCon(String, int, int)}, the expression evaluated once for a repeat of this size,
+	 * whatever the number of its instances which ask: the positions it holds at are kept in the cache (CR-097).
+	 *
+	 * @param cache by expression and size; null for none
+	 * @since 17.3.8
+	 */
+	static boolean evaluateRptPosCon(Map<String, java.util.BitSet> cache, String expression, int pos, int size) {
 
 		if (expression==null) return false;
 		if (pos<1 || size<1 || pos>size) {
 			log.warn("Unexpected repeat position " + pos + " of " + size);
 			return false;
 		}
-		try {
-			org.w3c.dom.Document doc = XmlUtils.neww3cDomDocument();
-			org.w3c.dom.Element root = doc.createElement("r");
-			doc.appendChild(root);
-			for (int i=0; i<size; i++) {
-				root.appendChild(doc.createElement("i"));
+		String key = size + " " + expression;
+		java.util.BitSet holdsAt = cache==null ? null : cache.get(key);
+		if (holdsAt==null) {
+			holdsAt = new java.util.BitSet(size+1);
+			try {
+				org.w3c.dom.Document doc = XmlUtils.neww3cDomDocument();
+				org.w3c.dom.Element root = doc.createElement("r");
+				doc.appendChild(root);
+				for (int i=1; i<=size; i++) {
+					org.w3c.dom.Element item = doc.createElement("i");
+					item.setAttribute("n", Integer.toString(i)); // its position, to read back from those matched
+					root.appendChild(item);
+				}
+				NodeList matched = (NodeList)XPathFactoryUtil.newXPath().evaluate(
+						"i[" + expression + "]", root, XPathConstants.NODESET);
+				for (int m=0; m<matched.getLength(); m++) {
+					holdsAt.set(Integer.parseInt(((org.w3c.dom.Element)matched.item(m)).getAttribute("n")));
+				}
+			} catch (XPathExpressionException e) {
+				log.error("Can't evaluate repeat position condition '" + expression + "'", e);
+				return false;
 			}
-			NodeList matched = (NodeList)XPathFactoryUtil.newXPath().evaluate(
-					"i[" + expression + "]", root, XPathConstants.NODESET);
-			org.w3c.dom.Node target = root.getChildNodes().item(pos-1);
-			for (int i=0; i<matched.getLength(); i++) {
-				if (matched.item(i).isSameNode(target)) return true;
-			}
-			return false;
-		} catch (XPathExpressionException e) {
-			log.error("Can't evaluate repeat position condition '" + expression + "'", e);
-			return false;
+			if (cache!=null) cache.put(key, holdsAt);
 		}
+		return holdsAt.get(pos);
 	}
 
 }

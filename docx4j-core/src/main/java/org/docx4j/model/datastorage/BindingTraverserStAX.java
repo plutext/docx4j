@@ -19,15 +19,12 @@
  **/
 package org.docx4j.model.datastorage;
 
-import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.StringTokenizer;
 
-import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamReader;
 
 import org.apache.xmlgraphics.image.loader.ImageSize;
@@ -46,7 +43,6 @@ import org.docx4j.openpackaging.parts.CustomXmlPart;
 import org.docx4j.openpackaging.parts.JaxbXmlPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.BinaryPartAbstractImage;
 import org.docx4j.openpackaging.parts.WordprocessingML.SdtStAXHandler;
-import org.docx4j.openpackaging.parts.relationships.Namespaces;
 import org.docx4j.wml.CTDataBinding;
 import org.docx4j.wml.CTSdtText;
 import org.docx4j.wml.Drawing;
@@ -113,15 +109,21 @@ public class BindingTraverserStAX extends BindingTraverserCommonImpl {
 		// Don't clone, since this unmarshals! TODO clone the byte array??
 		//Object clone = XmlUtils.deepCopy(part.getJaxbElement());
 
-		// od:RptPosCon needs to know a repeat instance's position among its
-		// identically-tagged siblings, but by the time StaXBindingHandler hands a
-		// repeat instance to BindingTraverserNonXSLT, its siblings aren't in reach.
+		// od:RptPosCon needs to know a repeat instance's position among the instances
+		// of its repeat which are shown (CR-097), but by the time StaXBindingHandler
+		// hands a repeat instance to BindingTraverserNonXSLT, its siblings aren't in reach.
 		// So pre-scan the part (cheaply, without JAXB) collecting each instance's
 		// position, keyed by sdt id.
 		try {
 			XMLStreamReader xmlr = part.getXMLStreamReader(null);
-			repeatPositions = scanRepeatPositions(xmlr);
+			final Map<Object, int[]> scanned = RepeatInstancePositions.scan(xmlr);
 			xmlr.close();
+			repeatPositions = new RepeatInstancePositions(
+					new java.util.concurrent.Callable<Map<Object, int[]>>() {
+						public Map<Object, int[]> call() {
+							return scanned;
+						}
+					});
 		} catch (Exception e) {
 			throw new Docx4JException(e.getMessage(), e);
 		}
@@ -135,88 +137,13 @@ public class BindingTraverserStAX extends BindingTraverserCommonImpl {
 	}
 
 	/**
-	 * For each outermost od:rptd sdt, its 1-based position among the identically-tagged
-	 * sdt children of its parent element, and the count of those (per-occurrence, since
-	 * the tag carries od:RptOcc), keyed by the sdt's w:id.
+	 * Each od:rptd sdt's position among the instances of its repeat which are shown, and
+	 * the number of those, keyed by the sdt's w:id (see {@link RepeatInstancePositions}).
+	 * It is asked for the outermost ones, which this class hands over one at a time; the
+	 * instances inside one are in reach of the traverser it is handed to.
 	 */
-	private Map<BigInteger, int[]> repeatPositions = null;
+	private RepeatInstancePositions repeatPositions = null;
 
-	private static Map<BigInteger, int[]> scanRepeatPositions(XMLStreamReader xmlr)
-			throws javax.xml.stream.XMLStreamException {
-
-		final String W = Namespaces.NS_WORD12;
-
-		// group key: parent element instance number + tag value
-		Map<String, List<BigInteger>> groups = new LinkedHashMap<String, List<BigInteger>>();
-
-		java.util.Deque<Integer> openElements = new java.util.ArrayDeque<Integer>();
-		int nextElementNumber = 0;
-
-		int sdtDepth = 0;
-		boolean inOuterSdtPr = false;
-		int currentParent = -1;
-		String currentTag = null;
-		String currentId = null;
-
-		while (xmlr.hasNext()) {
-			int eventType = xmlr.next();
-			if (eventType == XMLStreamConstants.START_ELEMENT) {
-				String localName = xmlr.getLocalName();
-				boolean isW = W.equals(xmlr.getNamespaceURI());
-				if (isW && localName.equals("sdt")) {
-					sdtDepth++;
-					if (sdtDepth==1) {
-						currentParent = (openElements.peek()==null ? -1 : openElements.peek());
-						currentTag = null;
-						currentId = null;
-						inOuterSdtPr = false;
-					}
-				} else if (isW && sdtDepth==1 && localName.equals("sdtPr")) {
-					inOuterSdtPr = true;
-				} else if (isW && sdtDepth==1 && inOuterSdtPr
-						&& localName.equals("tag") && currentTag==null) {
-					currentTag = xmlr.getAttributeValue(W, "val");
-				} else if (isW && sdtDepth==1 && inOuterSdtPr
-						&& localName.equals("id") && currentId==null) {
-					currentId = xmlr.getAttributeValue(W, "val");
-				}
-				openElements.push(nextElementNumber++);
-			} else if (eventType == XMLStreamConstants.END_ELEMENT) {
-				openElements.pop();
-				String localName = xmlr.getLocalName();
-				boolean isW = W.equals(xmlr.getNamespaceURI());
-				if (isW && localName.equals("sdtPr") && sdtDepth==1) {
-					inOuterSdtPr = false;
-				} else if (isW && localName.equals("sdt")) {
-					if (sdtDepth==1 && currentTag!=null && currentId!=null
-							&& QueryString.parseQueryString(currentTag, true)
-									.containsKey(OpenDoPEHandler.BINDING_RESULT_RPTD)) {
-						String key = currentParent + "\u0000" + currentTag;  // NUL separator (an escape, not a raw byte: keeps the file text)
-						List<BigInteger> group = groups.get(key);
-						if (group==null) {
-							group = new ArrayList<BigInteger>();
-							groups.put(key, group);
-						}
-						try {
-							group.add(new BigInteger(currentId));
-						} catch (NumberFormatException nfe) {
-							log.warn("Malformed sdt id " + currentId);
-						}
-					}
-					sdtDepth--;
-				}
-			}
-		}
-
-		Map<BigInteger, int[]> result = new HashMap<BigInteger, int[]>();
-		for (List<BigInteger> group : groups.values()) {
-			for (int i=0; i<group.size(); i++) {
-				result.put(group.get(i), new int[]{i+1, group.size()});
-			}
-		}
-		return result;
-	}
-	
 	
 	private class StaXBindingHandler extends SdtStAXHandler  {
 			
@@ -287,6 +214,7 @@ public class BindingTraverserStAX extends BindingTraverserCommonImpl {
 				// Handle nested
 				BindingTraverserNonXSLT traverser = new BindingTraverserNonXSLT();
 				traverser.setDomToXPathMap(domToXPathMap);
+				if (repeatPositions!=null) traverser.setPositionConditionCache(repeatPositions.conditionCache);
 				traverser.traverseToBind(part, sdt, xpathsMap);
 				
 			} else if (map!=null && map.containsKey(OpenDoPEHandler.BINDING_RESULT_RPTD) ) {
@@ -295,10 +223,14 @@ public class BindingTraverserStAX extends BindingTraverserCommonImpl {
 				BindingTraverserNonXSLT traverser = new BindingTraverserNonXSLT();
 				traverser.setDomToXPathMap(domToXPathMap);
 				// this repeat instance's position (from the pre-scan), so any od:RptPosCon
-				// inside it can be evaluated
+				// inside it can be evaluated; where it isn't known (no w:id, or one another
+				// instance has), such a control is left as it is
 				int[] posSize = null;
-				if (repeatPositions!=null && sdtPr.getId()!=null) {
-					posSize = repeatPositions.get(sdtPr.getId().getVal());
+				if (repeatPositions!=null) {
+					traverser.setPositionConditionCache(repeatPositions.conditionCache);
+					if (sdtPr.getId()!=null && sdtPr.getId().getVal()!=null) {
+						posSize = repeatPositions.get(sdtPr.getId().getVal().toString());
+					}
 				}
 				if (posSize!=null) {
 					traverser.setFragmentRootRepeatPosition(posSize[0], posSize[1]);
@@ -351,6 +283,7 @@ public class BindingTraverserStAX extends BindingTraverserCommonImpl {
 
 				BindingTraverserNonXSLT traverser = new BindingTraverserNonXSLT();
 				traverser.setDomToXPathMap(domToXPathMap);
+				if (repeatPositions!=null) traverser.setPositionConditionCache(repeatPositions.conditionCache);
 				traverser.traverseToBind(part, sdt, xpathsMap);
 				 
 			}
