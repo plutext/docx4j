@@ -3118,6 +3118,14 @@ controls, where each Word loses the control on one side and docx4j keeps it on b
        references, 96.787 → 96.791 against the Windows ones. The Mac target: one pair −0.05 (a one-word run now
        kept, which Word for Mac writes inside a longer deletion and insertion); dev 96.789 → 96.788 against Mac.
        Integrity and structure failures 0 under both.
+     - **The benchmark's test split on 24fb97953** (Jason: "yes", in the benchmark session; 685 of 685 each, integrity
+       and structure failures 0, no guard line):
+       - **the default:** 97.027 against the Mac references (befa8a38b 97.025), 97.161 against the Windows ones
+         (97.160); 27 redlines changed, 21 pairs up and 6 down, none by half a point;
+       - **the Mac target:** 97.101 against the Mac references (a78a18726's Mac run 97.090), 97.048 against Windows
+         (97.038); 13 changed, 11 up and 2 down; the two reproduced falls back to the default's level (+4.61, +2.20);
+       - the other six falls unchanged: another run of three words paired (−7.9 against the default), blocks of
+         paragraphs near a tie (−3.9), ties (−1.65, −1.45), and two of about −1. The first isn't the run rule's shape.
      - **The validity set, the synthetic sets and the 415 pairs on 24fb97953:** no redline changes under either
        target. The default every part byte-identical to e5726aecc's (the notes parts aside, by 9c8bf1f67's separator
        ids), the Mac target to a78a18726's, every check as its baseline.
