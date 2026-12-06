@@ -273,20 +273,32 @@ public abstract class AbstractMerger {
                 log.debug(XmlUtils.marshaltoString(target.getMainDocumentPart().getJaxbElement(), true, true));
             }
 			
-			// add sectPr to final paragraph
-			Object last = lastBlock(content);
-			P lastP = null;
-			if (last instanceof P) {
-				lastP = (P)last;
-			} else {
-				lastP = Context.getWmlObjectFactory().createP();
-				target.getMainDocumentPart().getContent().add(lastP);	
-			}
-			if (lastP.getPPr()==null) {
-				lastP.setPPr(Context.getWmlObjectFactory().createPPr());				
-			}
 			SectPr thisSection = XmlUtils.deepCopy(documentSeparator);
-			lastP.getPPr().setSectPr(thisSection);
+			Object last = lastBlock(content);
+			if (i == mdpResults.size() - 1) {
+				// The last record's section is the document's last: its properties go in the body's sectPr,
+				// as Word's merge writes them.  Until 17.3.8 they went in its last paragraph too, so the body's
+				// own sectPr followed an empty section: N records made N+1 sections, the last of them a
+				// blank page, without the records' headers and footers.  A section break which that
+				// paragraph has from the template goes.
+				if (last instanceof P && ((P)last).getPPr() != null) {
+					((P)last).getPPr().setSectPr(null);
+				}
+				target.getMainDocumentPart().getJaxbElement().getBody().setSectPr(thisSection);
+			} else {
+				// add sectPr to final paragraph
+				P lastP = null;
+				if (last instanceof P) {
+					lastP = (P)last;
+				} else {
+					lastP = Context.getWmlObjectFactory().createP();
+					target.getMainDocumentPart().getContent().add(lastP);
+				}
+				if (lastP.getPPr()==null) {
+					lastP.setPPr(Context.getWmlObjectFactory().createPPr());
+				}
+				lastP.getPPr().setSectPr(thisSection);
+			}
 			
 			if (processHeadersAndFooters) {
 				for( CTRel ctRel : hfTemplates.keySet()) {
