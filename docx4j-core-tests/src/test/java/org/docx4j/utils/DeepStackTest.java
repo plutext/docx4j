@@ -262,9 +262,11 @@ public class DeepStackTest {
 		for (int i = 0; i < 101; i++) xml.append("</e>");
 		final byte[] bytes = xml.toString().getBytes("UTF-8");
 		final java.util.List<Thread> ran = new java.util.ArrayList<Thread>();
+		// The readers have docx4j's depth limit (512), as docx4j's own factories have it: under the JDK's own,
+		// 100 from Java 25 (conf/jaxp.properties), the 101-deep document is refused before it is counted
 		java.io.InputStream is = new java.io.ByteArrayInputStream(bytes);
 		Integer elements = DeepStack.fromStream("test", is,
-				stream -> javax.xml.stream.XMLInputFactory.newInstance().createXMLStreamReader(stream),
+				stream -> XmlParserLimits.apply(javax.xml.stream.XMLInputFactory.newInstance()).createXMLStreamReader(stream),
 				reader -> {
 					ran.add(Thread.currentThread());
 					int n = 0;
@@ -279,7 +281,7 @@ public class DeepStackTest {
 		ran.clear();
 		String shallow = xml.substring(3, xml.length() - 4);
 		elements = DeepStack.fromStream("test", new java.io.ByteArrayInputStream(shallow.getBytes("UTF-8")),
-				stream -> javax.xml.stream.XMLInputFactory.newInstance().createXMLStreamReader(stream),
+				stream -> XmlParserLimits.apply(javax.xml.stream.XMLInputFactory.newInstance()).createXMLStreamReader(stream),
 				reader -> {
 					ran.add(Thread.currentThread());
 					int n = 0;
