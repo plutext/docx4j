@@ -363,9 +363,12 @@ and 211 dpi the top and bottom borders show in both, the right one at 211 dpi, f
   of several lines is as wide as all of them").
 - Floating tables below mode 15 and right-aligned floating tables (§3.2, "Departures"); tables whose border on one
   side differs from row to row (the first row's decides).
-- A cell's measure: docx4j's is 0.024pt short of Word's (the column less the two margins), the margin being written
-  in millimetres.  Making it Word's (gate b279, §8) moved lines on the edge both ways, and a page in 6380; which way
-  FOP's text runs against Word's in those documents is the question.
+- A cell's measure: docx4j's was 0.024pt short of Word's (the column less the two margins), the margin being written
+  in millimetres.  Making it Word's alone (gates b279, §8, and b614) moved lines on the edge both ways, and a page in
+  6380.  Answered 2026-12-08: Word breaks a line on the unrounded design-unit advances, where FOP's were whole 1/1000
+  em, an error over a line as large as the measure's; 12301's loss was the printed page total from a two-pass first
+  pass in other fonts; 4957's two edge cells.  With exact advances (TrueType outlines), the first pass in the
+  rendering fonts and the measure Word's, gate b620 is 74 up and 13 down, net +510 lines (17.3.9).
 
 ## 10. Hand-offs
 

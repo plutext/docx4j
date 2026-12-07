@@ -7511,13 +7511,19 @@ public final class WordLayoutFixups {
 	 * border, 1.5pt for 3pt), and beside a start border unlike the table's left one in mode 15,
 	 * where the grid was also half the left border out ({@link #tableBorderEdges}).</p>
 	 *
-	 * <p><b>The measure stays the allowance's</b>: what the start padding gives up, the end
-	 * padding takes, so only where the text starts moves.  Word's own measure is the column less
-	 * the two margins, which docx4j's is 0.024pt short of (the margin is written in millimetres,
-	 * {@link #cellMarginPt}); making it Word's moved lines on the edge of fitting both ways and
-	 * more than a little (gate b279: 11398 +64 lines, 12301 -194, 6380 -143 and a page short), so
-	 * that is a question of its own.  A right-to-left table ({@code w:bidiVisual}; not measured)
-	 * keeps its start padding as well.</p>
+	 * <p><b>The measure is Word's</b> (17.3.9): the column less the two margins, each read to the
+	 * twip ({@link #cellMarginPt}; the margin is written in millimetres, so 108 twips came out
+	 * 5.414pt), with half of each collapsed border given back as before.  Until 17.3.9 the end
+	 * padding took what the start padding gave up, keeping the 17.1.0 allowance's measure, which
+	 * was 0.024pt short of Word's for the default margin (and from -0.028 to +0.51pt for others).
+	 * Making it Word's alone lost lines both ways (gates b279 and b614: 12301 -194, 6380 -143),
+	 * because FOP's glyph advances were whole 1/1000 em, out by as much over a line; with the
+	 * exact advances ({@code org.docx4j.fop.fonts.WordWidthsLazyFont}) and the two-pass render's
+	 * first pass in the rendering fonts, it is Word's.  Not where the cell's start border is
+	 * the table's edge or a neighbour's and wider than twice the margin (4957: a 1.5pt edge over
+	 * cells with 0.25pt borders of their own), which keeps the allowance's measure, Word's there
+	 * not measured.  A right-to-left table ({@code w:bidiVisual}; not measured) keeps its
+	 * start padding as well.</p>
 	 *
 	 * @since 17.1.0
 	 */
@@ -7534,15 +7540,28 @@ public final class WordLayoutFixups {
 			boolean rtl = "rl-tb".equals(writingMode(cell));
 			String endSide = rtl ? "padding-left" : "padding-right";
 			double end = allowanceEndPt(cell, endSide, spans);
-			if (rtl || collapsedSideBordersPt(cell, tbl, spans)[0] <= 0) {
+			if (rtl) {
 				if (end != lengthPt(cell.getAttribute(endSide))) cell.setAttribute(endSide, pt(end));
 				continue;
 			}
-			double start = textStartPaddingPt(cell, tbl, spans);
-			// to the millipoint, so the measure is the allowance's exactly
-			end += lengthPt(cell.getAttribute("padding-left")) - start;
-			cell.setAttribute("padding-left", org.docx4j.fonts.WordLineMetrics.format(start));
-			cell.setAttribute("padding-right", org.docx4j.fonts.WordLineMetrics.format(Math.max(0, end)));
+			double[] sides = collapsedSideBordersPt(cell, tbl, spans);
+			if (sides[0] > cellBorderPt(cell, "left") && sides[0] / 2 > cellMarginPt(cell, "left")) {
+				// a start border the cell has not got itself (the table's edge, or a neighbour's),
+				// wider than twice its margin: where Word starts the text and measures the line
+				// there is not measured, so the measure stays the allowance's (17.3.3), as 4957's
+				// cells under a 1.5pt table edge with a 0.25pt border of their own need
+				double start = textStartPaddingPt(cell, tbl, spans);
+				end += lengthPt(cell.getAttribute("padding-left")) - start;
+				cell.setAttribute("padding-left", org.docx4j.fonts.WordLineMetrics.format(start));
+				cell.setAttribute("padding-right", org.docx4j.fonts.WordLineMetrics.format(Math.max(0, end)));
+				continue;
+			}
+			// Word's measure: the column less the two margins, each to the twip (17.3.9); a padding
+			// already that value (none at all, in a cell with no margin) is left as it is
+			double start = sides[0] > 0 ? textStartPaddingPt(cell, tbl, spans) : cellMarginPt(cell, "left");
+			end = wordPaddingPt(cellMarginPt(cell, "right"), sides[1]);
+			setPaddingPt(cell, "padding-left", start);
+			setPaddingPt(cell, "padding-right", Math.max(0, end));
 		}
 	}
 
@@ -7597,6 +7616,12 @@ public final class WordLayoutFixups {
 	 */
 	private static double cellMarginPt(Element cell, String side) {
 		return Math.round(lengthPt(cell.getAttribute("padding-" + side)) * 20) / 20.0;
+	}
+
+	/** A cell's padding at a side, to the millipoint, unless it is that already.  @since 17.3.9 */
+	private static void setPaddingPt(Element cell, String attr, double pt) {
+		if (Math.abs(lengthPt(cell.getAttribute(attr)) - pt) < 1e-9) return;
+		cell.setAttribute(attr, org.docx4j.fonts.WordLineMetrics.format(pt));
 	}
 
 	/** Word's text inset at a side of a cell as FO padding: the larger of the cell margin and

@@ -33,6 +33,7 @@ Changes in Version 17.3.9
 
 ### PDF output
 - A font the document embeds, on a machine that hasn't installed it, is now measured where the PDF layout needs a width or a line height: a drop cap set in it floats beside its paragraph, where it was left on a line of its own, and list-label gaps, line boxes and table columns are measured in it rather than falling back (issue 709).
+- Lines are laid out with each glyph's exact advance, as Word measures them (FOP rounded every advance to 1/1000 em, a few hundredths of a point over a line, either way), and a table cell's text measure is Word's, the column less its two margins (it was 0.024pt short). A line Word keeps whole by a hair is kept whole. Fonts with TrueType outlines; `docx4j.convert.out.fo.glyphWidths.exact=false` keeps the rounded advances.
 - A document that prints its page count (NUMPAGES, SECTIONPAGES) counts the pages of the layout it prints: the first of the two rendering passes set the document in other fonts, and could print "Page N of 310" on a 311-page PDF.
 
 
