@@ -2,14 +2,18 @@ package org.docx4j.convert.out.XSLFO;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 
 import org.docx4j.Docx4J;
 import org.docx4j.XmlUtils;
 import org.docx4j.convert.out.FOSettings;
+import org.docx4j.fonts.FontEmbedder;
+import org.docx4j.fonts.PhysicalFonts;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.wml.Document;
 import org.junit.Test;
@@ -309,18 +313,73 @@ public class FramePrTest extends AbstractXSLFOTest {
 				pt(abs.getAttribute("left")) < 0);
 	}
 
+	/**
+	 * A font the document embeds and no machine has installed: Liberation Sans's ASCII
+	 * glyphs under a family of their own ({@code embedded-fonts/Docx4jEmbeddedTest.ttf},
+	 * OFL; outside {@code fonts/}, so docx4j never finds it on the classpath).
+	 */
+	private static final String EMBEDDED = "Docx4j Embedded Test";
+
+	/**
+	 * A drop cap in a font the document embeds and the machine has not installed is set as
+	 * one in an installed font is.  Until 17.3.9 its width was looked up among the
+	 * installed fonts alone, could not be measured, and the cap stayed in the flow on a
+	 * line of its own with the paragraph below it (issue 709: Arial embedded, converted
+	 * where Arial is not installed).  The fixture has Liberation Sans's glyphs, so the
+	 * band is as wide as the same cap's in Liberation Sans.
+	 */
+	@Test
+	public void dropCapInAnEmbeddedFontIsAFloat() throws Exception {
+		Element fl = theFloat(dropCap("drop", EMBEDDED));
+		assertNotNull("the drop cap in the embedded font was left in the flow", fl);
+		Element installed = theFloat(dropCap("drop", "Liberation Sans"));
+		assertNotNull(installed);
+		assertEquals("the band is not the cap's width", bandWidth(installed), bandWidth(fl), 0.01);
+	}
+
+	/** As {@link #dropCapInAnEmbeddedFontIsAFloat}, for a cap hung in the margin. */
+	@Test
+	public void dropCapInAnEmbeddedFontInTheMarginIsPositioned() throws Exception {
+		Element abs = absoluteContainer(dropCap("margin", EMBEDDED));
+		assertNotNull("the margin drop cap in the embedded font was left in the flow", abs);
+		Element installed = absoluteContainer(dropCap("margin", "Liberation Sans"));
+		assertNotNull(installed);
+		assertEquals("the cap is not hung its width into the margin",
+				pt(installed.getAttribute("left")), pt(abs.getAttribute("left")), 0.01);
+	}
+
+	private static double bandWidth(Element fl) {
+		return pt(((Element) fl.getElementsByTagNameNS(FO, "table").item(0)).getAttribute("width"));
+	}
+
 	private static org.w3c.dom.Document dropCap(String kind) throws Exception {
+		return dropCap(kind, null);
+	}
+
+	/** @param capFont the cap's font, or null for the document's default; {@link #EMBEDDED} embeds the fixture */
+	private static org.w3c.dom.Document dropCap(String kind, String capFont) throws Exception {
+		String rFonts = capFont == null ? ""
+				: "<w:rFonts w:ascii=\"" + capFont + "\" w:hAnsi=\"" + capFont + "\"/>";
 		StringBuilder body = new StringBuilder();
 		body.append("<w:p><w:pPr><w:framePr w:dropCap=\"").append(kind)
 			.append("\" w:lines=\"3\" w:hSpace=\"142\" w:wrap=\"around\" w:vAnchor=\"text\""
 					+ " w:hAnchor=\"text\"/></w:pPr>")
-			.append("<w:r><w:rPr><w:sz w:val=\"116\"/></w:rPr><w:t>D</w:t></w:r></w:p>");
+			.append("<w:r><w:rPr>").append(rFonts).append("<w:sz w:val=\"116\"/></w:rPr><w:t>D</w:t></w:r></w:p>");
 		body.append("<w:p><w:r><w:t>rop caps set the paragraph's first letter into the"
 				+ " text beside it, spanning three lines of the paragraph that"
 				+ " follows.</w:t></w:r></w:p>");
 		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
 		pkg.getMainDocumentPart().setJaxbElement((Document) XmlUtils.unmarshalString(
 				"<w:document " + W + "><w:body>" + body + SECT_PR + "</w:body></w:document>"));
+		if (EMBEDDED.equals(capFont)) {
+			assertNull("the fixture is installed, so the test would not exercise the embedded face",
+					PhysicalFonts.get(EMBEDDED));
+			try (InputStream in = FramePrTest.class.getResourceAsStream("/embedded-fonts/Docx4jEmbeddedTest.ttf")) {
+				assertNotNull("no fixture font", in);
+				FontEmbedder.embed(pkg, in.readAllBytes(), EMBEDDED, FontEmbedder.Style.REGULAR,
+						FontEmbedder.EmbedPolicy.WHOLE);
+			}
+		}
 		return fo(pkg, Docx4J.FLAG_NONE);
 	}
 

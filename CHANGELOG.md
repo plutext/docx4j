@@ -16,6 +16,8 @@ Contributors to this release
 
 Jason Harrop
 
+arthrod (#709)
+
 Claude Opus 5.5
 
 
@@ -26,6 +28,9 @@ Changes in Version 17.3.9
 - Updating a TOC no longer gives each heading a new hidden `_Toc` bookmark every time, keeping the old ones: a heading keeps the bookmark the TOC being updated cites, its name and id. As in Word's "Update entire table", obsolete `_Toc` bookmarks, another TOC's, and bookmarks of other names are left alone (issue 708).
 - A table of figures (`\c`) bookmarks its captions in the document; its entries cited a bookmark that was put in a copy of the caption, not the caption itself.
 - New sample `BookmarksTocUnusedDeleter` removes the `_Toc` bookmarks nothing in the document cites, such as those an earlier docx4j left, or Word leaves when a TOC is deleted.
+
+### PDF output
+- A font the document embeds, on a machine that hasn't installed it, is now measured where the PDF layout needs a width or a line height: a drop cap set in it floats beside its paragraph, where it was left on a line of its own, and list-label gaps, line boxes and table columns are measured in it rather than falling back (issue 709).
 
 
 Version 17.3.8

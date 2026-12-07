@@ -53,6 +53,21 @@ public abstract class AbstractFOExporter extends AbstractWmlExporter<FOSettings,
 		super(exporterDelegate);
 	}
 
+	/**
+	 * The export, with the document's font mapper bound to this thread from writing the FO to
+	 * rendering it, so that a step holding only a font-family finds a font the document embeds
+	 * ({@link ConversionFonts}).  A preprocessed copy shares the original's mapper, so the
+	 * original's is the conversion's.  @since 17.3.9
+	 */
+	@Override
+	public void export(FOSettings conversionSettings, OutputStream outputStream) throws Docx4JException {
+		final org.docx4j.openpackaging.packages.OpcPackage pkg = conversionSettings.getOpcPackage();
+		try (ConversionFonts.Binding fonts = ConversionFonts.bind(pkg instanceof WordprocessingMLPackage
+				? ((WordprocessingMLPackage) pkg)::getFontMapper : null)) {
+			super.export(conversionSettings, outputStream);
+		}
+	}
+
 	protected static final int DEFAULT_START_SIZE = 10240;
 	
 	protected static class FoSectionPageInformation implements FORenderer.SectionPageInformation {

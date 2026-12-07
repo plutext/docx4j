@@ -664,10 +664,11 @@ public class WordLayoutCustomizer implements FopFactoryCustomizer {
 	 * baseline, {@code (winAscent + externalLeading) / lineHeightFactor()} of the document font's Word metrics
 	 * (WordLineMetrics), given the run's document font ({@code docx4j:font}, may be null) and the full name of the
 	 * physical font that renders it; null where those metrics are unknown or a fallback, and the renderer takes the
-	 * block font's ratio.  The renderer keeps the rule for the block's own text.
+	 * block font's ratio.  The renderer keeps the rule for the block's own text.  The physical font is the document's
+	 * where it embeds one of that name (ConversionFonts, 17.3.9; before, such a run took the block font's ratio).
 	 */
 	static final BiFunction<String, String, Double> ASCENT_SHARE = (documentFont, physicalFullName) -> {
-		org.docx4j.fonts.PhysicalFont pf = org.docx4j.fonts.PhysicalFonts.get(physicalFullName);
+		org.docx4j.fonts.PhysicalFont pf = org.docx4j.convert.out.fo.ConversionFonts.physicalFontNamed(physicalFullName);
 		if (pf == null && documentFont == null) return null;
 		org.docx4j.fonts.WordLineMetrics.Metrics m = org.docx4j.fonts.WordLineMetrics.get(documentFont, pf);
 		return m != null && !m.fallback && m.lineHeightFactor() > 0

@@ -654,7 +654,10 @@ public final class WordLayoutFixups {
 	}
 
 	/** The width of the text under this element, in the font each part of it is set in,
-	 *  or -1 where any of it cannot be measured.  @since 17.1.0 */
+	 *  or -1 where any of it cannot be measured.  The font is the document's where it embeds
+	 *  one of that name (since 17.3.9: until then a drop cap in a font the document embeds
+	 *  and the machine lacks stayed in the flow, issue 709; see {@link ConversionFonts}).
+	 *  @since 17.1.0 */
 	private static double textWidthPt(Element block, Element el) {
 		String text = el.getTextContent();
 		if (text == null || text.length() == 0) return 0;
@@ -672,7 +675,7 @@ public final class WordLayoutFixups {
 		if (family == null || size == null) return -1;
 		double sizePt = lengthPt(size);
 		if (sizePt <= 0) return -1;
-		org.docx4j.fonts.PhysicalFont pf = org.docx4j.fonts.PhysicalFonts.get(family);
+		org.docx4j.fonts.PhysicalFont pf = ConversionFonts.physicalFontNamed(family);
 		if (pf == null) return -1;
 		try {
 			double w = org.docx4j.fonts.TextMeasurer.widthPt(text, pf, sizePt);
@@ -716,7 +719,7 @@ public final class WordLayoutFixups {
 			if (size <= 0 || (family.length() == 0 && docFont.length() == 0)) continue;
 			org.docx4j.fonts.WordLineMetrics.Metrics m = org.docx4j.fonts.WordLineMetrics.get(
 					docFont.length() == 0 ? null : docFont,
-					family.length() == 0 ? null : org.docx4j.fonts.PhysicalFonts.get(family));
+					family.length() == 0 ? null : ConversionFonts.physicalFontNamed(family));
 			if (m.fallback) continue;
 			/* An auto multiple below 1 cuts the label by as much as the text (applyLineBoxHints'
 			 * cut), so an item's first line is as short as any other: measured on the
@@ -5204,7 +5207,7 @@ public final class WordLayoutFixups {
 					if (e == para) break;
 				}
 				double sizePt = size == null ? 0 : lengthPt(size);
-				org.docx4j.fonts.PhysicalFont pf = family == null ? null : org.docx4j.fonts.PhysicalFonts.get(family);
+				org.docx4j.fonts.PhysicalFont pf = family == null ? null : ConversionFonts.physicalFontNamed(family);
 				if (pf == null || sizePt <= 0) return false;
 				if ("bold".equals(weight) || "700".equals(weight)) {
 					org.docx4j.fonts.PhysicalFont bold = org.docx4j.fonts.PhysicalFonts.getBoldForm(pf);
@@ -7024,7 +7027,7 @@ public final class WordLayoutFixups {
 		if (family == null || size == null) return -1;
 		double sizePt = lengthPt(size);
 		if (sizePt <= 0) return -1;
-		org.docx4j.fonts.PhysicalFont pf = org.docx4j.fonts.PhysicalFonts.get(family);
+		org.docx4j.fonts.PhysicalFont pf = ConversionFonts.physicalFontNamed(family);
 		if (pf == null) return -1;
 		StringBuilder spaces = new StringBuilder(count);
 		for (int i = 0; i < count; i++) spaces.append(' ');

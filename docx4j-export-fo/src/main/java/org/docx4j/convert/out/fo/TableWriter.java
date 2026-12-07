@@ -1057,7 +1057,9 @@ public class TableWriter extends AbstractTableWriter {
 	 * 79.6pt for a heading FOP then drew at 89.1 - and the columns of a table with bold
 	 * headings were split some 11-13% narrow, with the difference handed to a
 	 * neighbour whose text then stayed on one line where Word wraps it.  A family
-	 * without the face is measured, as it is drawn, in the regular one.
+	 * without the face is measured, as it is drawn, in the regular one.  The family is
+	 * the document's where it embeds one of that name ({@link ConversionFonts}, 17.3.9);
+	 * until then a column whose text was set in such a font was sized without it.
 	 */
 	/** Package-private since 17.2.0: XsltFOFunctions measures a numbering label with it. */
 	static org.docx4j.fonts.PhysicalFont fontFor(Element el, org.docx4j.fonts.Mapper mapper) {
@@ -1070,7 +1072,7 @@ public class TableWriter extends AbstractTableWriter {
 				String f = e.getAttribute("font-family");
 				if (f != null && f.length() > 0) {
 					familySeen = true;
-					regular = org.docx4j.fonts.PhysicalFonts.get(f);
+					regular = ConversionFonts.physicalFontNamed(f, mapper);
 				}
 			}
 			if (!weightSeen) {

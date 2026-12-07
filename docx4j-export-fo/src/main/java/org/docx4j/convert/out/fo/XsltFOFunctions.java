@@ -2609,7 +2609,10 @@ public class XsltFOFunctions {
 	 * single-spacing pitch and the extra leading goes below it, where Word drops it
 	 * at a page bottom; the baseline sits at ascent + external leading.  Exact and
 	 * atLeast spacing keep the whole line as the box, with Word's baseline in it.
-	 * Measured against Word 365 (CR-001 §6.3, §6.9).
+	 * Measured against Word 365 (CR-001 §6.3, §6.9).  The physical font is the
+	 * document's where it embeds one of that name ({@link ConversionFonts}, 17.3.9);
+	 * until then a paragraph set in such a font got no hints unless Word's metrics
+	 * table knew the document font.
 	 *
 	 * @since 17.0.5
 	 */
@@ -2624,7 +2627,7 @@ public class XsltFOFunctions {
 		if (!WordLayoutFixups.isEnabled()) return;
 		if (physicalFontFamily==null || physicalFontFamily.length()==0 || fontSize==null || !fontSize.endsWith("pt")
 				|| lineHeight==null || !lineHeight.endsWith("pt")) return;
-		org.docx4j.fonts.PhysicalFont pf = org.docx4j.fonts.PhysicalFonts.get(physicalFontFamily);
+		org.docx4j.fonts.PhysicalFont pf = ConversionFonts.physicalFontNamed(physicalFontFamily);
 		org.docx4j.fonts.WordLineMetrics.Metrics m = org.docx4j.fonts.WordLineMetrics.get(documentFont, pf);
 		if (m==null || m.fallback) return;
 		double sizePt, lhPt;
@@ -3030,7 +3033,7 @@ public class XsltFOFunctions {
 		if (markRPr==null || markRPr.getSz()==null || markRPr.getSz().getVal()==null) return;
 		double sizePt = markRPr.getSz().getVal().doubleValue()/2;
 		org.docx4j.fonts.PhysicalFont pf = (physicalFontFamily==null || physicalFontFamily.length()==0)
-				? null : org.docx4j.fonts.PhysicalFonts.get(physicalFontFamily);
+				? null : ConversionFonts.physicalFontNamed(physicalFontFamily);
 		foBlockElement.setAttribute("font-size", org.docx4j.fonts.WordLineMetrics.format(sizePt));
 		foBlockElement.setAttribute("line-height", org.docx4j.fonts.WordLineMetrics.lineHeightPtString(
 				documentFont, pf, sizePt, pPr==null ? null : pPr.getSpacing()));
