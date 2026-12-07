@@ -20,6 +20,8 @@ arthrod (#709)
 
 Claude Opus 5.5
 
+Claude Fable 5.2
+
 
 Changes in Version 17.3.9
 --------------------------
@@ -31,6 +33,7 @@ Changes in Version 17.3.9
 
 ### PDF output
 - A font the document embeds, on a machine that hasn't installed it, is now measured where the PDF layout needs a width or a line height: a drop cap set in it floats beside its paragraph, where it was left on a line of its own, and list-label gaps, line boxes and table columns are measured in it rather than falling back (issue 709).
+- A document that prints its page count (NUMPAGES, SECTIONPAGES) counts the pages of the layout it prints: the first of the two rendering passes set the document in other fonts, and could print "Page N of 310" on a 311-page PDF.
 
 
 Version 17.3.8

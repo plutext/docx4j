@@ -150,7 +150,7 @@ public class FORendererApacheFOP extends AbstractFORenderer { //implements FORen
 			startEvent.publish();
 			
 			placeholderLookup = new FopPlaceholderLookup(pageNumberInformation);
-			formattingResults = calcResults(fopFactory, apacheFopMime, foDocumentSrc, placeholderLookup);
+			formattingResults = calcResults(settings, fopFactory, apacheFopMime, foDocumentSrc, placeholderLookup);
 			placeholderLookup.setResults(formattingResults);
 			foDocumentSrc = foSource(foDocument);
 			
@@ -329,17 +329,43 @@ public class FORendererApacheFOP extends AbstractFORenderer { //implements FORen
 	
 	
 	/**
-	 * For first pass of two pass process, invoke org.apache.fop.apps.FormattingResults which can tell us the number of pages 
+	 * For first pass of two pass process, invoke org.apache.fop.apps.FormattingResults which can tell us the number of pages
 	 * in each page sequence, and in the document as a whole.
-	 * 
+	 *
 	 * @param fopFactory
 	 * @param outputFormat
 	 * @param foDocumentSrc
 	 * @param placeholderLookup
 	 * @return
 	 * @throws Docx4JException
+	 * @deprecated the first pass without the conversion's fonts; since 17.3.9 {@link #render(String, FOSettings,
+	 *     boolean, List, OutputStream)} calls {@link #calcResults(FOSettings, FopFactory, String, Source,
+	 *     PlaceholderReplacementHandler.PlaceholderLookup)}
 	 */
+	@Deprecated
 	protected FormattingResults calcResults(FopFactory fopFactory, String outputFormat, Source foDocumentSrc, PlaceholderReplacementHandler.PlaceholderLookup placeholderLookup) throws Docx4JException {
+		return calcResults(null, fopFactory, outputFormat, foDocumentSrc, placeholderLookup);
+	}
+
+	/**
+	 * The first pass of the two-pass render (a document that prints its page count, NUMPAGES or
+	 * SECTIONPAGES): lays the FO out to count the pages, which the second pass prints.
+	 *
+	 * <p>Since 17.3.9 it lays out with the fonts the pass that renders uses: for PDF (and the
+	 * area tree), the {@link ConfiguredPDFDocumentHandler} built from the conversion's own FOP
+	 * configuration, as {@link #render(FOSettings, FopFactory, FOUserAgent, String, Source,
+	 * PlaceholderReplacementHandler.PlaceholderLookup, OutputStream)} does.  Until then it took a
+	 * plain user agent, so FOP set the document in fonts of its own finding, with advances
+	 * docx4j had not corrected ({@code WordWidthsLazyFont}), and a layout a line different
+	 * could print a total a page different from the document's: corpus 12301, 311 pages, read
+	 * "Page N of 310" on every page once a cell measure moved a page edge.</p>
+	 *
+	 * @param settings the conversion's settings, for its FOP configuration; null for the plain
+	 *     user agent of the deprecated overload
+	 * @since 17.3.9
+	 */
+	protected FormattingResults calcResults(FOSettings settings, FopFactory fopFactory, String outputFormat,
+			Source foDocumentSrc, PlaceholderReplacementHandler.PlaceholderLookup placeholderLookup) throws Docx4JException {
 		Fop fop = null;
 		Result result = null;
 		try {
@@ -350,8 +376,18 @@ public class FORendererApacheFOP extends AbstractFORenderer { //implements FORen
 			// the pass that renders, so the two passes number pages alike
 			FOUserAgent foUserAgent = fopFactory.newFOUserAgent();
 			allowPageNumberZero(foUserAgent);
-		rowFirstPartRoom(foUserAgent);
-			fop = fopFactory.newFop(outputFormat, foUserAgent, new NullOutputStream());
+			rowFirstPartRoom(foUserAgent);
+			if (settings != null
+					&& Docx4jProperties.getProperty("docx4j.convert.out.fo.renderers.ConfiguredPDFDocumentHandler", true)
+					&& (MimeConstants.MIME_PDF.equals(outputFormat) || MimeConstants.MIME_FOP_AREA_TREE.equals(outputFormat))) {
+				// the fonts of the pass that renders, so the page count is that layout's; a PDF
+				// to nowhere for the area tree too, since only the count is wanted
+				foUserAgent.setDocumentHandlerOverride(
+						new ConfiguredPDFDocumentHandler(new IFContext(foUserAgent), settings.getFopConfig()));
+				fop = foUserAgent.newFop(MimeConstants.MIME_PDF, new NullOutputStream());
+			} else {
+				fop = fopFactory.newFop(outputFormat, foUserAgent, new NullOutputStream());
+			}
 			result = new SAXResult(new PlaceholderReplacementHandler(fop.getDefaultHandler(), placeholderLookup));
 		} catch (FOPException e) {
 			throw new Docx4JException("Exception setting up result for fo transformation: " + e.getMessage(), e);
