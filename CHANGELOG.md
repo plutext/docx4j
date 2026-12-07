@@ -36,6 +36,10 @@ Changes in Version 17.3.9
 - Lines are laid out with each glyph's exact advance, as Word measures them (FOP rounded every advance to 1/1000 em, a few hundredths of a point over a line, either way), and a table cell's text measure is Word's, the column less its two margins (it was 0.024pt short). A line Word keeps whole by a hair is kept whole. Fonts with TrueType outlines; `docx4j.convert.out.fo.glyphWidths.exact=false` keeps the rounded advances.
 - A document that prints its page count (NUMPAGES, SECTIONPAGES) counts the pages of the layout it prints: the first of the two rendering passes set the document in other fonts, and could print "Page N of 310" on a 311-page PDF.
 
+### Fonts
+- Font discovery is deterministic. A family found in more than one place (docx4j's font jars, installed copies, a variable font) takes all its faces from one source: the one with the most of the four faces Word uses, then docx4j's jars before installed copies (`docx4j.fonts.preferInstalled=true` reverses that), then by path; each such family is logged at INFO. Until now which copy was used turned on the order the file system listed its folders in, so one document could render differently on two machines with the same fonts, and a family could mix copies.
+- Of several faces registered under one name, the plainest is chosen by the face's own style and weight, and Adobe's `-It` files (Source Sans 3 Italic) are recognised as italic: Source Sans 3, a stand-in for Segoe UI, was set in its italic.
+
 
 Version 17.3.8
 ===============

@@ -93,6 +93,9 @@ public class IdentityPlusMapper extends Mapper {
 				PhysicalFonts.discoverPhysicalFonts();
 			}
 			
+			// a family found in more than one place: which copy is used (17.3.9)
+			PhysicalFonts.logFamilySources();
+
 			PhysicalFonts.fontCache.save();
 			
 		} catch (Exception exc) {

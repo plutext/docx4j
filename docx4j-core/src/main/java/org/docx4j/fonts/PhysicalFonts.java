@@ -211,6 +211,9 @@ public class PhysicalFonts {
         // Automagically finds a list of font files on local system
         // based on os.name
         List fontFileList = fontFileFinder.find();      
+        // in path order, so the log reads the same on every machine; which copy of a family
+        // is registered no longer turns on the order (FamilySources, 17.3.9)
+        Collections.sort(fontFileList, (a, b) -> String.valueOf(a).compareTo(String.valueOf(b)));
         
         
         if (regex==null) {
@@ -323,11 +326,16 @@ public class PhysicalFonts {
 	 * @since 11.5.8
 	 */
 	public static void putPhysicalFonts(String nameAsInFontTablePart, List<PhysicalFont> physicalFonts) {
-		
+
 		for (PhysicalFont pf : physicalFonts) {
-			
+
+			if (pf!=null && nameAsInFontTablePart==null && pf.getEmbeddedURI()!=null) {
+				// discovering the machine's fonts: one source per family (17.3.9)
+				FamilySources.add(pf);
+				continue;
+			}
 	        if (pf!=null) {
-	        		        	
+
 	        	/* Add it to the map, unless a plainer face is registered under that name
 	        	 * already.  A whole family can report one name: in the URW base 35 (the
 	        	 * ghostscript fonts most Linux boxes have), URW Gothic Book, Demi, Book
@@ -376,9 +384,284 @@ public class PhysicalFonts {
 		}
 	}
 	
+	/** Whether the fonts being registered on this thread come from docx4j's classpath walk
+	 *  ({@link #discoverJarFonts(String)}).  @since 17.3.9 */
+	private static final ThreadLocal<Boolean> FROM_CLASSPATH = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
+	/** The property which prefers an installed copy of a family to the copy in docx4j's font jars.  @since 17.3.9 */
+	public static final String PREFER_INSTALLED = "docx4j.fonts.preferInstalled";
+
+	/**
+	 * Whether a family found both in docx4j's font jars and among the machine's installed
+	 * fonts takes the installed copy: {@value #PREFER_INSTALLED}, a system property or
+	 * docx4j.properties', false by default.
+	 *
+	 * @since 17.3.9
+	 */
+	public static boolean preferInstalled() {
+		String sys = System.getProperty(PREFER_INSTALLED);
+		if (sys != null) return Boolean.parseBoolean(sys.trim());
+		return Docx4jProperties.getProperty(PREFER_INSTALLED, false);
+	}
+
+	/**
+	 * Logs, at INFO, each family whose faces were found in more than one place: the copy in
+	 * use and the copies not read.  Once per family until its sources change; the mappers
+	 * call it after their discovery, and FontEnvironment after a directory.
+	 *
+	 * @since 17.3.9
+	 */
+	public static void logFamilySources() {
+		for (String line : FamilySources.report(true)) log.info(line);
+	}
+
+	/**
+	 * Each family with more than one source, as {@link #logFamilySources} logs it.
+	 *
+	 * @since 17.3.9
+	 */
+	public static List<String> familySources() {
+		return FamilySources.report(false);
+	}
+
+	/**
+	 * Which copy of a font family discovery registers, where the machine and docx4j's jars
+	 * have several: the font folders a gate reads held four of Arimo (the croscore jar, the
+	 * distribution's croscore folder, Google's static and variable sets), and of Tinos and
+	 * Cousine, the stand-ins for Arial, Times New Roman and Courier New.
+	 *
+	 * <p>Until 17.3.9 the first file found under a face's name kept it (unless a plainer face
+	 * came later), while the lookup of its bold and italic faces by file name took the last
+	 * file found.  So which copy a face came from turned on the order the file system listed
+	 * its folders in, a family could be drawn from two copies at once, and the same document
+	 * rendered differently on two machines with the same fonts: corpus 6380, on a copy of the
+	 * gate's folders, found "Arimo,italic,700" where this machine's FOP reported it missing
+	 * and set the plain italic.</p>
+	 *
+	 * <p>Now each family takes all its faces from one source, a folder (of the file system, or
+	 * of a jar), the first by:
+	 * <ol>
+	 * <li>the most of the four faces Word uses: regular, bold, italic, bold italic.  A variable
+	 *     font (FOP reads its default instance) and extra weights (Medium, Light) count for
+	 *     nothing here;</li>
+	 * <li>docx4j's font jars before the machine's installed fonts: the jars are a dependency the
+	 *     project chose, they are the copies docx4j's metrics and tests are made against, and they
+	 *     are the same on every machine.  {@value #PREFER_INSTALLED}=true reverses it;</li>
+	 * <li>the folder's path, in order.</li>
+	 * </ol>
+	 * Of the four faces, one the chosen source lacks is taken from the next source that has it.
+	 * Within a source, faces sharing a name go to the plainest, then the first file by path.
+	 * The result does not depend on the order files are found in.</p>
+	 *
+	 * @since 17.3.9
+	 */
+	static final class FamilySources {
+
+		private static final Map<String, FamilySources> FAMILIES = new HashMap<String, FamilySources>();
+
+		static final int REGULAR = 1, BOLD = 2, ITALIC = 4, BOLD_ITALIC = 8;
+
+		/** A folder holding faces of one family; jar: docx4j's own (a font jar, or its folder on the classpath). */
+		static final class Source {
+			final String key;
+			final boolean jar;
+			final List<PhysicalFont> faces = new ArrayList<PhysicalFont>();
+			Source(String key, boolean jar) {
+				this.key = key;
+				this.jar = jar;
+			}
+			int styles() {
+				int s = 0;
+				for (PhysicalFont pf : faces) s |= styleOf(pf);
+				return s;
+			}
+		}
+
+		final String family;
+		final Map<String, Source> sources = new java.util.TreeMap<String, Source>();
+		/** The faces this family has registered, so they can be taken back. */
+		final List<PhysicalFont> registered = new ArrayList<PhysicalFont>();
+		/** The last report line logged, so a family is logged again only when it changes. */
+		String logged;
+
+		private FamilySources(String family) {
+			this.family = family;
+		}
+
+		static void add(PhysicalFont pf) {
+			synchronized (FAMILIES) {
+				String family = pf.getFamilyName();
+				if (family == null) family = pf.getName();
+				FamilySources fs = FAMILIES.get(family.toLowerCase());
+				if (fs == null) {
+					fs = new FamilySources(family);
+					FAMILIES.put(family.toLowerCase(), fs);
+				}
+				URI uri = pf.getEmbeddedURI();
+				String key = sourceKey(uri);
+				Source s = fs.sources.get(key);
+				if (s == null) {
+					s = new Source(key, FROM_CLASSPATH.get() || "jar".equalsIgnoreCase(uri.getScheme()));
+					fs.sources.put(key, s);
+				}
+				for (PhysicalFont f : s.faces) {
+					if (f.getEmbeddedURI().equals(uri) && f.getName().equals(pf.getName())) return; // found again
+				}
+				s.faces.add(pf);
+				fs.reselect();
+			}
+		}
+
+		/** The folder a font file is in: its URI less the file name. */
+		static String sourceKey(URI uri) {
+			String u = uri.toString();
+			int slash = u.lastIndexOf('/');
+			return slash > 0 ? u.substring(0, slash) : u;
+		}
+
+		/** Which of the four faces Word uses this is, or 0 (a Medium, a Light, a Black). */
+		static int styleOf(PhysicalFont pf) {
+			EmbedFontInfo info = pf.getEmbedFontInfo();
+			if (info == null || info.getFontTriplets() == null || info.getFontTriplets().isEmpty()) return 0;
+			// the family triplet, which is the last (see PhysicalFont.getFamilyName)
+			FontTriplet t = (FontTriplet) info.getFontTriplets().get(info.getFontTriplets().size() - 1);
+			boolean italic = "italic".equalsIgnoreCase(t.getStyle()) || "oblique".equalsIgnoreCase(t.getStyle());
+			int w = t.getWeight();
+			boolean bold = w >= 600 && w < 800;
+			boolean regular = w >= 350 && w < 600;
+			if (!bold && !regular) return 0;
+			return italic ? (bold ? BOLD_ITALIC : ITALIC) : (bold ? BOLD : REGULAR);
+		}
+
+		/** The sources in order of preference. */
+		List<Source> ranked() {
+			final boolean installedFirst = preferInstalled();
+			List<Source> list = new ArrayList<Source>(sources.values()); // in path order already
+			Collections.sort(list, new java.util.Comparator<Source>() {
+				@Override
+				public int compare(Source a, Source b) {
+					int c = Integer.bitCount(b.styles()) - Integer.bitCount(a.styles());
+					if (c != 0) return c;
+					if (a.jar != b.jar) return (a.jar ^ installedFirst) ? -1 : 1;
+					return a.key.compareTo(b.key);
+				}
+			});
+			return list;
+		}
+
+		/** The faces this family should have registered: the first source's, and from the next
+		 *  ones any of the four faces it lacks. */
+		List<PhysicalFont> wanted(List<Source> ranked) {
+			List<PhysicalFont> want = new ArrayList<PhysicalFont>(ranked.get(0).faces);
+			int have = ranked.get(0).styles();
+			for (int i = 1; i < ranked.size(); i++) {
+				int extra = ranked.get(i).styles() & ~have;
+				if (extra == 0) continue;
+				for (PhysicalFont pf : ranked.get(i).faces) {
+					if ((styleOf(pf) & extra) != 0) want.add(pf);
+				}
+				have |= extra;
+			}
+			// path order, so that faces sharing a name are settled the same way whatever the
+			// order they were found in
+			Collections.sort(want, new java.util.Comparator<PhysicalFont>() {
+				@Override
+				public int compare(PhysicalFont a, PhysicalFont b) {
+					int c = a.getEmbeddedURI().toString().compareTo(b.getEmbeddedURI().toString());
+					return c != 0 ? c : a.getName().compareTo(b.getName());
+				}
+			});
+			return want;
+		}
+
+		void reselect() {
+			List<PhysicalFont> want = wanted(ranked());
+			// take back what this family had registered, then register what it wants
+			for (PhysicalFont pf : registered) {
+				String name = pf.getName().toLowerCase();
+				if (physicalFontMap.get(name) == pf) physicalFontMap.remove(name);
+				String file = filenameKey(pf);
+				if (physicalFontMapByFilenameLowercase.get(file) == pf) physicalFontMapByFilenameLowercase.remove(file);
+			}
+			registered.clear();
+			for (PhysicalFont pf : want) {
+				PhysicalFont incumbent = get(pf.getName());
+				// the plainest face of a name (see putPhysicalFonts); among equals the first by path
+				if (incumbent == null || styleRank(pf) < styleRank(incumbent)) {
+					physicalFontMap.put(pf.getName().toLowerCase(), pf);
+				}
+				physicalFontMapByFilenameLowercase.putIfAbsent(filenameKey(pf), pf);
+				registered.add(pf);
+			}
+		}
+
+		/** Each family with more than one source, as a log line; only the changed ones if asked. */
+		static List<String> report(boolean changedOnly) {
+			List<String> lines = new ArrayList<String>();
+			synchronized (FAMILIES) {
+				List<String> keys = new ArrayList<String>(FAMILIES.keySet());
+				Collections.sort(keys);
+				for (String k : keys) {
+					FamilySources fs = FAMILIES.get(k);
+					if (fs.sources.size() < 2) continue;
+					List<Source> ranked = fs.ranked();
+					List<PhysicalFont> want = fs.wanted(ranked);
+					StringBuilder sb = new StringBuilder("Font family " + fs.family + ": using " + describe(ranked.get(0)));
+					List<String> others = new ArrayList<String>();
+					for (int i = 1; i < ranked.size(); i++) {
+						Source s = ranked.get(i);
+						int taken = 0;
+						for (PhysicalFont pf : s.faces) if (want.contains(pf)) taken |= styleOf(pf);
+						others.add((taken == 0 ? "not " : "its " + styleNames(taken) + " from ") + describe(s));
+					}
+					sb.append("; ").append(String.join("; ", others));
+					if (ranked.get(0).jar != ranked.get(ranked.size() - 1).jar) {
+						sb.append(preferInstalled() ? " (" + PREFER_INSTALLED + "=true)"
+								: " (docx4j's jar first; " + PREFER_INSTALLED + "=true prefers the installed copy)");
+					}
+					String line = sb.toString();
+					if (changedOnly && line.equals(fs.logged)) continue;
+					fs.logged = line;
+					lines.add(line);
+				}
+			}
+			return lines;
+		}
+
+		private static String describe(Source s) {
+			int n = Integer.bitCount(s.styles());
+			return s.key + " (" + s.faces.size() + (s.faces.size() == 1 ? " face" : " faces")
+					+ (n == 4 ? "" : ", " + n + " of the four") + ")";
+		}
+
+		private static String styleNames(int styles) {
+			List<String> n = new ArrayList<String>();
+			if ((styles & REGULAR) != 0) n.add("regular");
+			if ((styles & BOLD) != 0) n.add("bold");
+			if ((styles & ITALIC) != 0) n.add("italic");
+			if ((styles & BOLD_ITALIC) != 0) n.add("bold italic");
+			return String.join(", ", n);
+		}
+
+		/** For tests: forget every family, as a fresh JVM would have it. */
+		static void clear() {
+			synchronized (FAMILIES) {
+				FAMILIES.clear();
+			}
+		}
+	}
+
+	/** The key a face has in the file-name map (see putPhysicalFonts). */
+	private static String filenameKey(PhysicalFont pf) {
+		String filename = pf.getEmbeddedURI().toString();
+		filename = filename.substring(filename.lastIndexOf("/")+1).toLowerCase();
+		if (osName.startsWith("Mac")) filename = filename.replace("%20", " ");
+		return filename;
+	}
+
 	/**
 	 * Get a physical font's EmbedFontInfo object.
-	 * 
+	 *
 	 * @param fontUrl eg new java.net.URL("file:" + path)
 	 */
 	public static List<PhysicalFont> getPhysicalFont(String nameAsInFontTablePart, URI fontUrl) {
@@ -581,6 +864,16 @@ public class PhysicalFonts {
 	 */
 	private static int styleRank(PhysicalFont pf) {
 
+		// the face's own style and weight, where it states them: Adobe's -It files (Source
+		// Sans 3 Italic, MediumIt ...) are told apart by no file-name rule below, and with
+		// Italic, Medium and Regular all ranked 0 by it, "Source Sans 3" (every face of the
+		// family registers that name) was whichever came first - SourceSans3-It by path,
+		// SourceSans3-Medium by one machine's directory order (corpus 1660, 2026-12-08).
+		// The URW base 35 state 400 upright for every face, so they fall through to the
+		// file name.  @since 17.3.9
+		int byFace = faceRank(pf);
+		if (byFace > 0) return byFace;
+
 		java.net.URI uri = pf==null ? null : pf.getEmbeddedURI();
 		String name = uri==null ? null : uri.toString();
 		if (name==null) return 0;
@@ -592,11 +885,35 @@ public class PhysicalFonts {
 		int dash = name.lastIndexOf('-');
 		String style = dash>0 ? name.substring(dash+1) : name;
 		if (style.contains("ita") || style.contains("obli")) return 8;
+		// Adobe's: SourceSans3-It, -BoldIt, -SemiboldIt, -LightIt ... (FOP reads those CFF faces
+		// as "Source Sans 3", normal, 400, so the file name is all there is)  @since 17.3.9
+		if (style.equals("it") || style.matches(".*(bold|semi|medium|light|black|heavy|demi|thin|book|regular)it")) return 8;
 		for (String bolder : new String[] { "bold", "bd", "black", "blk", "heavy",
 				"demi", "semi", "ultra" }) {
 			if (style.contains(bolder)) return 4;
 		}
 		if (style.contains("light") || style.contains("thin")) return 2;
+		if (style.contains("medium")) return 1;
+		return 0;
+	}
+
+	/**
+	 * How far from the plain face this face is by its own style and weight (the family
+	 * triplet): italic 8, bold or heavier 4, lighter 2, medium 1, the plain face 0; 0 too
+	 * where the face states nothing to go on.
+	 *
+	 * @since 17.3.9
+	 */
+	private static int faceRank(PhysicalFont pf) {
+		EmbedFontInfo info = pf==null ? null : pf.getEmbedFontInfo();
+		if (info==null || info.getFontTriplets()==null || info.getFontTriplets().isEmpty()) return 0;
+		FontTriplet t = (FontTriplet) info.getFontTriplets().get(info.getFontTriplets().size()-1);
+		String style = t.getStyle();
+		if ("italic".equalsIgnoreCase(style) || "oblique".equalsIgnoreCase(style)) return 8;
+		int w = t.getWeight();
+		if (w >= 600) return 4;
+		if (w > 0 && w < 350) return 2;
+		if (w >= 500) return 1;
 		return 0;
 	}
 
@@ -1000,16 +1317,24 @@ public class PhysicalFonts {
 			log.error(e.getMessage(), e);
 			return 0;
 		}
-		for (URL u : list) {
-			if (log.isDebugEnabled()) {
-				log.debug(u.toString());
+		// what this walk finds is docx4j's own (its font jars, or their folders in an IDE or
+		// a reactor build), which a family takes before an installed copy (FamilySources)
+		boolean was = FROM_CLASSPATH.get();
+		FROM_CLASSPATH.set(Boolean.TRUE);
+		try {
+			for (URL u : list) {
+				if (log.isDebugEnabled()) {
+					log.debug(u.toString());
+				}
+
+				List<PhysicalFont>  pfList = PhysicalFonts.getPhysicalFont(null, u.toURI() );
+				if (pfList==null) {
+					continue; // problems....
+				}
+				PhysicalFonts.putPhysicalFonts(null, pfList);
 			}
-			
-			List<PhysicalFont>  pfList = PhysicalFonts.getPhysicalFont(null, u.toURI() );
-			if (pfList==null) {
-				continue; // problems....
-			}
-			PhysicalFonts.putPhysicalFonts(null, pfList);
+		} finally {
+			FROM_CLASSPATH.set(was);
 		}
 		
 		return list.size();
@@ -1073,6 +1398,7 @@ public class PhysicalFonts {
     private static List<URL> walkPathAndGetUrls(Path path) throws IOException {
         try (Stream<Path> stream = Files.walk(path, 4 /* 1 wouldn't look in subfolders */ )) { 
             return stream
+                .sorted() // path order (17.3.9)
                 .filter(p -> !Files.isDirectory(p)) // Skip the folder itself
                 .filter(p -> {
                     // Check extension (Case Insensitive)

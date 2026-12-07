@@ -114,7 +114,9 @@ public final class FontEnvironment {
 		}
 		Set<String> before = keys(PhysicalFonts.getPhysicalFonts().keySet());
 		try (java.util.stream.Stream<java.nio.file.Path> paths = java.nio.file.Files.walk(dir.toPath())) {
-			for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) paths::iterator) {
+			// in path order (17.3.9): which copy of a family is used no longer turns on it, but the
+			// log does
+			for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) paths.sorted()::iterator) {
 				String n = f.getFileName().toString().toLowerCase(Locale.ROOT);
 				if (n.endsWith(".ttf") || n.endsWith(".otf") || n.endsWith(".ttc")) {
 					try {
@@ -125,6 +127,7 @@ public final class FontEnvironment {
 				}
 			}
 		}
+		PhysicalFonts.logFamilySources();
 		Set<String> added = keys(PhysicalFonts.getPhysicalFonts().keySet());
 		added.removeAll(before);
 		return new FontEnvironment(dir.toString(), added);

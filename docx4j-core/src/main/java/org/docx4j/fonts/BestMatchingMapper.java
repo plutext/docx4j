@@ -114,6 +114,9 @@ public class BestMatchingMapper extends Mapper {
 				PhysicalFonts.discoverPhysicalFonts();
 			}
 			
+			// a family found in more than one place: which copy is used (17.3.9)
+			PhysicalFonts.logFamilySources();
+
 			PhysicalFonts.fontCache.save();			
 
             physicalFontsByKey = new HashMap<String, PhysicalFont>();
