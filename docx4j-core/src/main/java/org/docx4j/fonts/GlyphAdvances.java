@@ -109,6 +109,64 @@ public class GlyphAdvances {
 		return advances;
 	}
 
+	private static final Map<String, double[]> exactCache =
+			Collections.synchronizedMap(new LinkedHashMap<String, double[]>(16, 0.75f, true) {
+				private static final long serialVersionUID = 1L;
+				@Override
+				protected boolean removeEldestEntry(Map.Entry<String, double[]> eldest) {
+					return size() > 64;
+				}
+			});
+
+	/**
+	 * The advance of every glyph of a font file in 1/1000 em, <em>unrounded</em>: the design
+	 * units over units per em, by glyph index as {@link #forFont} has them.  Word lays a line
+	 * out with these, and a tie with the measure fits: a line it keeps whole can be a few
+	 * hundredths of a point wider than one of FOP's rounded widths.
+	 *
+	 * @param embedURI the font file
+	 * @param subFontName the sub-font of a collection, or null
+	 * @return the advances, or null where the font cannot be read as a TrueType or OpenType font
+	 * @since 17.3.9
+	 */
+	public static double[] exactForFont(URI embedURI, String subFontName) {
+
+		if (embedURI == null) return null;
+
+		String key = embedURI.toString() + '#' + subFontName;
+		double[] cached = exactCache.get(key);
+		if (cached != null) return cached.length == 0 ? null : cached;
+
+		MultiByteFont tf = font(embedURI, subFontName);
+		double[] exact = tf == null ? null : tf.getExactWidths();
+		exactCache.put(key, exact == null ? new double[0] : exact);
+		return exact;
+	}
+
+	/**
+	 * The unrounded advance of each of these characters, in 1/1000 em, or NaN where the font
+	 * does not have the character; as {@link #forChars}, for a font FOP loaded as a simple
+	 * TrueType font.
+	 *
+	 * @since 17.3.9
+	 */
+	public static double[] exactForChars(URI embedURI, String subFontName, char[] unicodes) {
+
+		double[] advances = new double[unicodes.length];
+		java.util.Arrays.fill(advances, Double.NaN);
+
+		MultiByteFont tf = font(embedURI, subFontName);
+		double[] exact = tf == null ? null : tf.getExactWidths();
+		if (exact == null) return advances;
+
+		for (int i = 0; i < unicodes.length; i++) {
+			if (unicodes[i] == 0) continue;
+			int gid = tf.findGlyphIndex(unicodes[i]);
+			if (gid > 0 && gid < exact.length) advances[i] = exact[gid];
+		}
+		return advances;
+	}
+
 	/** This font file, read through docx4j's own copy of FOP's font code. */
 	private static MultiByteFont font(URI embedURI, String subFontName) {
 

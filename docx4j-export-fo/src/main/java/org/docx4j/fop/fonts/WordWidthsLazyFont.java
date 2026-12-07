@@ -49,14 +49,19 @@ public class WordWidthsLazyFont extends LazyFont {
 		this.subFontName = fontInfo.getSubFontName();
 	}
 
+	/** Each width-array entry's exact advance in 1/1000 em, NaN where not known; null for none
+	 *  ({@link WordGlyphWidths#exactAdvances}).  Set with corrected.  @since 17.3.9 */
+	private double[] exact;
+
 	@Override
 	public Typeface getRealFont() {
 		Typeface real = super.getRealFont();
 		if (!corrected) {
 			synchronized (this) {
 				if (!corrected) {
-					corrected = true;
 					WordGlyphWidths.correct(real, embedURI, subFontName);
+					if (WordGlyphWidths.isExact()) exact = WordGlyphWidths.exactAdvances(real, embedURI, subFontName);
+					corrected = true;
 				}
 			}
 		}
@@ -67,10 +72,42 @@ public class WordWidthsLazyFont extends LazyFont {
 	// accessors go straight to its private realFont field, so the ones that carry a
 	// width take the real font through getRealFont() first.
 
+	/**
+	 * The advance FOP lays the glyph out with: the glyph's exact advance (in the font's design
+	 * units, unrounded) at this size, to the millipoint, as Word measures a line; FOP's own
+	 * where that is not known.  FOP divides this by 1000 to get millipoints, so it is a whole
+	 * number of millipoints times 1000.
+	 *
+	 * <p>The width array itself, which the PDF's {@code /Widths} is written from, stays in
+	 * whole 1/1000 em, as Word's own PDF has it; so a line's glyphs can be drawn up to a few
+	 * hundredths of a point from where they were laid out.  Off with
+	 * {@code docx4j.convert.out.fo.glyphWidths.exact=false}.  @since 17.3.9</p>
+	 */
 	@Override
 	public int getWidth(int i, int size) {
-		getRealFont();
+		Typeface real = getRealFont();
+		double[] ex = exact;
+		if (ex != null) {
+			int idx = exactIndex(real, i);
+			if (idx >= 0 && idx < ex.length && !Double.isNaN(ex[idx])) {
+				return (int) Math.round(ex[idx] * size / 1000.0) * 1000;
+			}
+		}
 		return super.getWidth(i, size);
+	}
+
+	/** The width-array index FOP's own getWidth(i, size) reads for glyph i, or -1. */
+	private static int exactIndex(Typeface real, int i) {
+		if (real instanceof org.apache.fop.fonts.MultiByteFont) {
+			org.apache.fop.fonts.MultiByteFont mbf = (org.apache.fop.fonts.MultiByteFont) real;
+			return mbf.isEmbeddable() ? mbf.getCIDSet().getOriginalGlyphIndex(i) : i;
+		}
+		if (real instanceof org.apache.fop.fonts.SingleByteFont) {
+			// as SingleByteFont.getWidth: a code below 256 in the font's own encoding; the
+			// additional encodings above it keep FOP's width
+			return i < 256 ? i - ((org.apache.fop.fonts.SingleByteFont) real).getFirstChar() : -1;
+		}
+		return -1;
 	}
 
 	@Override

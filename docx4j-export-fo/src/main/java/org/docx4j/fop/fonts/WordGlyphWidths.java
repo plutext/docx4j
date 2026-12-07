@@ -112,6 +112,112 @@ public class WordGlyphWidths {
 				|| "MacRomanEncoding".equals(name);
 	}
 
+	/** The property which turns exact advances off, leaving the rounded ones (17.1.0 to 17.3.8). */
+	public static final String EXACT_PROPERTY = "docx4j.convert.out.fo.glyphWidths.exact";
+
+	/** Whether the layout takes each glyph's exact advance ({@link #exactAdvances}): on unless
+	 *  the property - a system property, else docx4j.properties' - says false, and only where
+	 *  the rounding itself is on.  @since 17.3.9 */
+	public static boolean isExact() {
+		if (!isEnabled()) return false;
+		String sys = System.getProperty(EXACT_PROPERTY);
+		if (sys != null) return Boolean.parseBoolean(sys.trim());
+		return Docx4jProperties.getProperty(EXACT_PROPERTY, true);
+	}
+
+	/**
+	 * The exact advance, in 1/1000 em and unrounded, of each entry of the width array of a
+	 * font FOP has loaded, indexed as that array is ({@code getWidths()}: by glyph index for a
+	 * multi-byte font, by code less the first char for a simple one); NaN where it is not known
+	 * or is not the glyph FOP holds.  Read after {@link #correct}.
+	 *
+	 * <p>Word breaks a line on the advances in the font's own design units, unrounded, and a
+	 * line exactly the measure fits; FOP's are whole 1/1000 em, which over a line is a few
+	 * hundredths of a point either way - the same size as the 0.024pt docx4j's cell measure is
+	 * out by, so neither can be put right without the other.  Measured on the four corpus
+	 * documents a Word-exact cell measure lost (gate b614, 2026-12-08): on the 19 lines decided
+	 * by it, exact advances against Word's measure give Word's break every time, FOP's rounded
+	 * ones 8 times at the old measure and 11 at Word's; the substitutes' design-unit advances
+	 * (Carlito, Arimo, Cousine) are those of the faces Word embedded.</p>
+	 *
+	 * <p>An entry is given only where FOP's width is that advance rounded (or truncated), so a
+	 * font read differently, or a different glyph, keeps FOP's own width.</p>
+	 *
+	 * @return the exact advances, or null where none are known
+	 * @since 17.3.9
+	 */
+	public static double[] exactAdvances(Typeface realFont, URI embedURI, String subFontName) {
+
+		if (realFont == null || embedURI == null) return null;
+		try {
+			if (!trueTypeOutlines(realFont)) return null;
+			if (realFont instanceof SingleByteFont) {
+				SingleByteFont sbf = (SingleByteFont) realFont;
+				org.apache.fop.fonts.SingleByteEncoding enc = sbf.getEncoding();
+				int[] widths = sbf.getWidths();
+				char[] chars = enc == null ? null : enc.getUnicodeCharMap();
+				if (widths == null || chars == null) return null;
+				int first = sbf.getFirstChar();
+				double[] byCode = GlyphAdvances.exactForChars(embedURI, subFontName, chars);
+				double[] exact = new double[widths.length];
+				java.util.Arrays.fill(exact, Double.NaN);
+				boolean any = false;
+				for (int code = 0; code < byCode.length; code++) {
+					int i = code - first;
+					if (i < 0 || i >= widths.length || Double.isNaN(byCode[code])) continue;
+					if (isRoundingOf(byCode[code], widths[i])) {
+						exact[i] = byCode[code];
+						any = true;
+					}
+				}
+				return any ? exact : null;
+			}
+			if (realFont instanceof MultiByteFont) {
+				int[] widths = ((MultiByteFont) realFont).getWidths();
+				double[] byGlyph = GlyphAdvances.exactForFont(embedURI, subFontName);
+				if (widths == null || byGlyph == null || byGlyph.length != widths.length) return null;
+				double[] exact = new double[widths.length];
+				boolean any = false;
+				for (int gid = 0; gid < widths.length; gid++) {
+					if (isRoundingOf(byGlyph[gid], widths[gid])) {
+						exact[gid] = byGlyph[gid];
+						any = true;
+					} else {
+						exact[gid] = Double.NaN;
+					}
+				}
+				return any ? exact : null;
+			}
+		} catch (Exception e) {
+			log.warn("Can't read exact glyph advances for " + embedURI + ": " + e.getMessage());
+		}
+		return null;
+	}
+
+	/**
+	 * Whether FOP loaded this font from TrueType outlines.  A font with CFF outlines (an
+	 * OpenType {@code OTTO} file: the URW base 35's Nimbus faces, docx4j's substitutes for
+	 * Arial Narrow and the like) is indexed otherwise by FOP: given exact advances by glyph
+	 * index it set the text garbled - gate b616, 2026-12-08: corpus 6541's NimbusSansNarrow
+	 * "Week 1" drawn "Wek", words run together, -1003 lines, 46 of the 61 documents that lost
+	 * using a CFF font - so it keeps FOP's own widths.
+	 */
+	private static boolean trueTypeOutlines(Typeface realFont) {
+		if (realFont instanceof MultiByteFont) {
+			MultiByteFont mbf = (MultiByteFont) realFont;
+			return !mbf.isOTFFile() && mbf.getCIDType() == org.apache.fop.fonts.CIDFontType.CIDTYPE2;
+		}
+		if (realFont instanceof SingleByteFont) {
+			return ((SingleByteFont) realFont).getFontType() == org.apache.fop.fonts.FontType.TRUETYPE;
+		}
+		return false;
+	}
+
+	/** Whether FOP's width is this exact advance rounded or truncated: the same glyph. */
+	private static boolean isRoundingOf(double exact, int held) {
+		return Math.abs(exact - held) < 1.0;
+	}
+
 	/**
 	 * Correct the width table of a font FOP has loaded.  Idempotent in effect: the
 	 * values written are the font file's own, so writing them twice changes nothing.

@@ -200,6 +200,8 @@ public class OFFontLoader extends FontLoader {
                 multiFont.setCIDType(CIDFontType.CIDTYPE2);
             }
             multiFont.setWidthArray(otf.getWidths());
+            // docx4j: the unrounded advances too, for the layout's exact widths (17.3.9)
+            multiFont.setDesignAdvances(otf.getDesignAdvances(), otf.getUnitsPerEmForAdvances());
             // docx4j: upstream does multiFont.setBBoxArray(otf.getBoundingBoxesPacked()) here.
             // We don't, since nothing can read them: only Fop's SVG and Java2D output does,
             // and docx4j uses neither - our PDF output goes via Fop's own font classes, not

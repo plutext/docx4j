@@ -458,6 +458,40 @@ public class MultiByteFont extends CIDFont implements Substitutable, Positionabl
         this.width = wds;
     }
 
+    /** docx4j: each glyph's advance in design units, by glyph index as width is; may be null. */
+    private char[] designAdvances;
+    /** docx4j: units per em for designAdvances. */
+    private int designUnitsPerEm;
+
+    /**
+     * docx4j: the design-unit advances the width array was rounded from, and the font's units
+     * per em (OFFontLoader).
+     *
+     * @param advances by glyph index, as {@link #setWidthArray(int[])}
+     * @param unitsPerEm the font's units per em
+     * @since 17.3.9
+     */
+    public void setDesignAdvances(char[] advances, int unitsPerEm) {
+        this.designAdvances = advances;
+        this.designUnitsPerEm = unitsPerEm;
+    }
+
+    /**
+     * docx4j: each glyph's advance in 1/1000 em, unrounded, by glyph index as {@link #getWidths()};
+     * null where the loader did not record the design units.
+     *
+     * @return the exact advances
+     * @since 17.3.9
+     */
+    public double[] getExactWidths() {
+        if (designAdvances == null || designUnitsPerEm <= 0) return null;
+        double[] arr = new double[designAdvances.length];
+        for (int i = 0; i < arr.length; i++) {
+            arr[i] = designAdvances[i] * 1000.0 / designUnitsPerEm;
+        }
+        return arr;
+    }
+
     /**
      * Sets the bounding boxes array.
      * @param boundingBoxes array of bounding boxes.

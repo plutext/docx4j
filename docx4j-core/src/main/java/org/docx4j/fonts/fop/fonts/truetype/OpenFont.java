@@ -1168,6 +1168,33 @@ public abstract class OpenFont {
     }
 
     /**
+     * docx4j: the advance of each glyph in the font's own design units, by the same index as
+     * {@link #getWidths()}, unrounded; with {@link #getUnitsPerEmForAdvances()} it is the advance
+     * Word lays a line out with (docx4j-export-fo's WordWidthsLazyFont).  An advance is an
+     * unsigned 16-bit value, so a char holds it.
+     *
+     * @return the design-unit advances
+     * @since 17.3.9
+     */
+    public char[] getDesignAdvances() {
+        char[] wx = new char[mtxTab.length];
+        for (int i = 0; i < wx.length; i++) {
+            wx[i] = (char) mtxTab[i].getWx();
+        }
+        return wx;
+    }
+
+    /**
+     * docx4j: the font's units per em, for {@link #getDesignAdvances()}.
+     *
+     * @return unitsPerEm from the "head" table
+     * @since 17.3.9
+     */
+    public int getUnitsPerEmForAdvances() {
+        return upem;
+    }
+
+    /**
      * The bounding boxes of all glyphs, packed as x, y, width, height per glyph
      * (so 4 ints each).  Same values as getBoundingBoxes(), without a Rectangle
      * per glyph; a MultiByteFont holds these for as long as it is loaded.
