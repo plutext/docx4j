@@ -23,8 +23,13 @@
 		<coretests.forkCount>0.5C</coretests.forkCount>
 		<!-- Each test JVM is short-lived, so C1 only and the serial collector: JIT compilation threads were most of
 		     its CPU. With forkCount 0.5C, core-tests takes about 70 s on 24 cores, where it took about 8 minutes
-		     (2 November 2026). -Dcoretests.argLine= (empty) restores the JVM's defaults. -->
-		<coretests.argLine>-XX:TieredStopAtLevel=1 -XX:+UseSerialGC</coretests.argLine>
+		     (2 November 2026). -Dcoretests.argLine= (empty) restores the JVM's defaults.
+		     -Xmx2g: from Java 26 the initial heap is 8 MB (InitialRAMPercentage 0; it was 1 GB on a 62 GB machine), and
+		     the serial collector then grew a test JVM's young generation towards a third of the default maximum heap
+		     (a quarter of RAM): RelationshipWalkTest 5.4 GB on Java 26 and 5.7 GB on Java 27, where it is 1.1 GB on
+		     Java 21 and 25. No class keeps more than about 600 MB live, and with the cap the largest is 1.1 GB, all
+		     passing in the same time (7 December 2026). -->
+		<coretests.argLine>-XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xmx2g</coretests.argLine>
 	</properties>
 
 	<build>
