@@ -81,11 +81,23 @@ public class JarFontDiscoveryTest {
 
 		// the jar's twelve faces and the copy; with getResource, one root or the other
 		assertTrue("discovery walked one root only: " + found + " font file(s) found", found >= 2);
+		/*
+		 * The copy is of a face the jar already holds, so it is not in the font map to be
+		 * looked for there: since 17.3.9 discovery registers one source per family
+		 * (FamilySources), and the copy's folder is a second source for a family the jar's
+		 * folder already supplies, so the copy is recorded and deliberately not read.  What
+		 * proves the second root, then, is what discovery recorded of it - the family's
+		 * sources, which name the folder - and not the map, which holds one copy by design.
+		 * Until 17.3.9 the map held whichever file came last, so this looked for the copy
+		 * there; left that way it failed with "the directory root was not walked" when the
+		 * walk had found it and the choice of source was what dropped it.
+		 */
 		boolean copySeen = false;
-		for (PhysicalFont pf : PhysicalFonts.getPhysicalFonts().values()) {
-			if (pf.getEmbeddedURI() != null && pf.getEmbeddedURI().toString().endsWith("CopyOfAJarFont.ttf")) copySeen = true;
+		for (String line : PhysicalFonts.familySources()) {
+			if (line.contains("second-root")) copySeen = true;
 		}
-		assertTrue("the directory root was not walked", copySeen);
+		assertTrue("the directory root is no family's source, so it was not walked: "
+				+ PhysicalFonts.familySources(), copySeen);
 		boolean jarSeen = false;
 		for (PhysicalFont pf : PhysicalFonts.getPhysicalFonts().values()) {
 			if (pf.getEmbeddedURI() != null && "jar".equals(pf.getEmbeddedURI().getScheme())) jarSeen = true;
