@@ -3439,6 +3439,15 @@ public final class WordLayoutFixups {
 
 		Element wrapper = doc.createElementNS(FO_NS, "fo:float");
 		wrapper.setAttribute("float", tbl.getAttribute(HINT_TBLP_FLOAT));
+		/* keep-together is inherited, and the float goes inside its anchor's block, so an anchor with
+		 * w:keepLines (as any heading has) held every row of the table together: be1fd554f4's table, its
+		 * anchor an empty Heading 1, went whole to the next page on the renderer that splits a floating
+		 * table at the foot (gate x630).  Word splits it there whatever the anchor's w:keepLines and
+		 * w:keepNext: probes float-anchor-keeplines-keeplines and -bare (2026-12-08), rows 1-12 on page 1 and
+		 * 13-15 on page 2 with the anchor after them, as under a plain anchor.  The float resets the keep;
+		 * the anchor's own lines stay together, and a row's w:cantSplit is the row's own keep.  @since 17.3.9 */
+		wrapper.setAttribute("keep-together.within-page", "auto");
+		wrapper.setAttribute("keep-together.within-column", "auto");
 		Element holder = doc.createElementNS(FO_NS, "fo:block");
 		holder.setAttribute("start-indent", "0pt");
 		holder.setAttribute("end-indent", "0pt");

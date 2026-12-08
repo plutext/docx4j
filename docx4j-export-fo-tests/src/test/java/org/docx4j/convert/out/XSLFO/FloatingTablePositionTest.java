@@ -984,6 +984,25 @@ public class FloatingTablePositionTest extends AbstractXSLFOTest {
 	@Test public void centreOfPageVisitor() throws Exception { checkCentreOfPage(Docx4J.FLAG_NONE); }
 	@Test public void centreOfPageXslt() throws Exception { checkCentreOfPage(Docx4J.FLAG_EXPORT_PREFER_XSL); }
 
+	/** keep-together is inherited and the float goes inside its anchor's block, so an anchor with w:keepLines
+	 *  held every row of the table together (be1fd554f4, gate x630); Word splits a floating table at the foot
+	 *  whatever its anchor's w:keepLines and w:keepNext (probes float-anchor-keeplines-*, 2026-12-08).  The
+	 *  float resets the keep; the anchor still keeps its own lines together.  @since 17.3.9 */
+	private void aKeptAnchorDoesNotHoldTheTable(int flags) throws Exception {
+		org.w3c.dom.Document doc = fo(table("<w:tblpPr w:vertAnchor=\"text\" w:horzAnchor=\"margin\""
+				+ " w:leftFromText=\"180\" w:rightFromText=\"180\" w:tblpX=\"4500\" w:tblpY=\"1440\"/>")
+				+ "<w:p><w:pPr><w:keepNext/><w:keepLines/></w:pPr><w:r><w:t>anchor</w:t></w:r></w:p>", flags);
+		Element fl = floatContainer(doc);
+		assertNotNull("a text-anchored table floats", fl);
+		Element anchor = (Element) fl.getParentNode();
+		assertEquals("the anchor keeps its lines together", "always", anchor.getAttribute("keep-together.within-page"));
+		assertEquals("the float does not inherit it", "auto", fl.getAttribute("keep-together.within-page"));
+		assertEquals("auto", fl.getAttribute("keep-together.within-column"));
+	}
+
+	@Test public void keptAnchorVisitor() throws Exception { aKeptAnchorDoesNotHoldTheTable(Docx4J.FLAG_NONE); }
+	@Test public void keptAnchorXslt() throws Exception { aKeptAnchorDoesNotHoldTheTable(Docx4J.FLAG_EXPORT_PREFER_XSL); }
+
 	@Test public void textAnchoredVisitor() throws Exception { checkTextAnchoredFloats(Docx4J.FLAG_NONE); }
 	@Test public void textAnchoredXslt() throws Exception { checkTextAnchoredFloats(Docx4J.FLAG_EXPORT_PREFER_XSL); }
 
