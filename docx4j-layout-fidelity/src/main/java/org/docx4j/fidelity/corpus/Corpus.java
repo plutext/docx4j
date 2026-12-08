@@ -4411,6 +4411,10 @@ public final class Corpus {
 		for (String v : new String[] { "last", "next", "kept", "tall" }) PROBES.add(floatEmptyAnchorProbe(v, true));
 		for (String v : new String[] { "keeplines", "bare" }) PROBES.add(floatAnchorKeepLinesProbe(v));
 		PROBES.add(floatAnchorSpaceBeforeProbe());
+		PROBES.add(compareMergedGridProbe());
+		for (int mode : new int[] { 12, 14, 15 }) PROBES.add(cellSpacingAutofitWidthProbe(mode));
+		PROBES.add(cellSpacingBorderlessProbe());
+		PROBES.add(cantSplitAutoHeaderProbe());
 		PROBES.add(conflictingGridProbe());
 		PROBES.add(emergencyBreakRunsProbe());
 		PROBES.add(cellIndentProbe());
@@ -11911,6 +11915,174 @@ public final class Corpus {
 				for (int i = 1; i <= 3; i++) d.para("after " + c + "." + i + " " + prose(2, i)).after(160).add();
 				if (c == 1) d.pageBreak();
 			}
+			return d.pkg();
+		});
+	}
+
+	/** A fixed table from a compact geometry: grid columns; rows as "gridBefore|gridAfter|tcWxSpan,..." (17.3.9). */
+	private static Tbl geometryTable(int tblW, String tblPrExtra, String grid, String[] rows, String label) throws Exception {
+		String[] g = grid.split(",");
+		int[] cols = new int[g.length];
+		for (int i = 0; i < g.length; i++) cols[i] = Integer.parseInt(g[i]);
+		StringBuilder t = new StringBuilder("<w:tblPr><w:tblW w:w=\"" + tblW + "\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>"
+				+ BORDERS + (tblPrExtra == null ? "" : tblPrExtra) + "</w:tblPr>" + grid(cols));
+		int n = 0;
+		for (String row : rows) {
+			String[] parts = row.split("\\|");
+			int before = Integer.parseInt(parts[0]), after = Integer.parseInt(parts[1]);
+			t.append("<w:tr>");
+			if (before > 0 || after > 0) {
+				t.append("<w:trPr>").append(before > 0 ? "<w:gridBefore w:val=\"" + before + "\"/>" : "")
+						.append(after > 0 ? "<w:gridAfter w:val=\"" + after + "\"/>" : "").append("</w:trPr>");
+			}
+			for (String cell : parts[2].split(",")) {
+				String[] ws = cell.split("x");
+				int span = Integer.parseInt(ws[1]);
+				t.append(tc(Integer.parseInt(ws[0]), span > 1 ? "<w:gridSpan w:val=\"" + span + "\"/>" : null, txt(label + (++n))));
+			}
+			t.append("</w:tr>");
+		}
+		return rawTbl(t.toString());
+	}
+
+	/**
+	 * table-compare-merged-grid (17.3.9; ndb1 B rank 5, aeb0ace263).  Word's compare merges two tables' grids into one
+	 * whose columns no row's cells follow - T1's grid sums to its tblW of 10116 but in the merged columns of both
+	 * tables, T3's sums to 16181 (1.6 times), T5's to 9247 with columns of 5 twips - and Word drew one such table's
+	 * deleted rows at 165.4 / 27.1 /
+	 * 25.0 / 27.1 / 25.0 / 86.0pt, which neither the grid scaled to tblW, nor the rows' tcW, nor the old grid gives.
+	 * Here are the geometries of aeb0ace263's T1, T3 and T5, exactly (grids, every row's tcW, spans, gridBefore and
+	 * gridAfter; no revisions, placeholder text), fixed, borders on, A4.  Read every cell's left edge, row by row.
+	 * @since 17.3.9
+	 */
+	private static Probe compareMergedGridProbe() {
+		return new Probe("table-compare-merged-grid",
+				"three fixed tables with a Word compare's merged grids (aeb0ace263's T1, T3 and T5 geometry, placeholder "
+				+ "text).  Read every cell's left edge, row by row", () -> {
+			Doc d = Doc.create(15);
+			d.documentDefaultRun(SERIF, 16);
+			d.para("T1: grid of 11 merged columns summing to the tblW, 10116").noLabel().font(SANS, 16).add();
+			d.add(geometryTable(10116, null, "2127,758,1052,758,1052,751,752,739,739,739,649", new String[] {
+					"0|0|2977x3,992x1,1418x1,982x1,984x1,964x1,964x1,835x1,835x1",
+					"0|0|2977x1,992x1,1418x1,982x1,984x1,964x4,964x1,835x1" }, "a"));
+			d.para("T3: grid of 20 columns summing to 16181 under tblW 10116").noLabel().font(SANS, 16).before(240).add();
+			d.add(geometryTable(10116, null, "5,247,123,124,247,247,1134,992,850,284,708,284,708,1205,2089,2185,984,1966,964,835",
+					new String[] { "0|0|2977x9,992x2,1418x2,982x1,984x2,964x1,964x2,835x1",
+							"0|0|2977x11,992x2,1418x1,982x2,984x1,964x1,964x1,835x1",
+							"1|5|988x5,1134x1,992x1,1134x2,992x2,4002x3",
+							"1|5|2977x1,992x1,1418x1,982x1,984x1,964x1,964x1,835x2,835x2,835x3" }, "b"));
+			d.para("T5: grid of 19 columns with 5-twip slivers, summing to 9247 under tblW 10116").noLabel().font(SANS, 16).before(240).add();
+			d.add(geometryTable(10116, null, "5,489,5,489,5,1129,5,987,5,1129,5,987,5,2198,5,959,5,830,5",
+					new String[] { "1|0|2977x2,992x2,1418x2,982x2,984x2,964x2,964x4,835x2",
+							"1|0|2977x4,992x2,1418x2,982x2,984x2,964x2,964x2,835x2",
+							"1|0|988x4,1134x2,992x2,1134x2,992x2,4002x6",
+							"0|1|2977x2,992x2,1418x2,982x2,984x2,964x2,964x4,835x2",
+							"0|1|2977x4,992x2,1418x2,982x2,984x2,964x2,964x2,835x2" }, "c"));
+			d.para("after").add();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * table-cellspacing-autofit-width-compat&lt;mode&gt; (17.3.9; ndb1 item 8).  An autofit table with cell spacing
+	 * whose grid is wider than the measure: Word narrowed table-cellspacing-autofit's to 9017 twips of the 9026
+	 * measure in mode 15 and to 9407 in modes 12 and 14, which no rule docx4j has gives.  tblW auto, three equal grid
+	 * columns summing to 104, 120 and 150% of the A4 measure, spacing 0, 50, 100 and 200, cell margins 80, borders
+	 * on.  Read each table's right edge and its columns' text x.
+	 */
+	private static Probe cellSpacingAutofitWidthProbe(int mode) {
+		return new Probe("table-cellspacing-autofit-width-compat" + mode,
+				"autofit tables, grids of 104/120/150% of the measure, cell spacing 0/50/100/200, mode " + mode
+				+ ".  Read each table's right edge and column x", () -> {
+			Doc d = Doc.create(mode);
+			for (int spacing : new int[] { 0, 50, 100, 200 }) {
+				for (int pct : new int[] { 104, 120, 150 }) {
+					int col = 9026 * pct / 300;
+					d.para("spacing " + spacing + ", grid " + pct + "% (3 x " + col + ")").noLabel().font(SANS, 16).before(160).add();
+					String tblPr = "<w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/>"
+							+ (spacing > 0 ? "<w:tblCellSpacing w:w=\"" + spacing + "\" w:type=\"dxa\"/>" : "") + BORDERS
+							+ "<w:tblCellMar><w:left w:w=\"80\" w:type=\"dxa\"/><w:right w:w=\"80\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr>";
+					StringBuilder t = new StringBuilder(tblPr + grid(col, col, col));
+					t.append("<w:tr>");
+					for (int k = 1; k <= 3; k++) t.append(tc(col, null, txt("s" + spacing + " p" + pct + " c" + k)));
+					t.append("</w:tr>");
+					d.add(rawTbl(t.toString()));
+				}
+			}
+			d.para("after").add();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * table-cellspacing-borderless-compat12 (17.3.9; ndb1 D rank 25 cause N, 7546c69e4c).  The cell-spacing probes
+	 * hang their mode-12 tables (text at 72.02), but 7546c69e4c's start further in (81.14); its tables have no
+	 * borders, the probes always had.  Here 7546c69e4c's table geometry (A4, mode 12; autofit, spacing 50, cell
+	 * margins 80 all round; T0 with tblInd 180, cells 3000 / 6000 over a grid of 1846 / 7359; T1 cells 2400, 3300
+	 * spanning 3 and 3300 spanning 3 over 2456 / 1114 / 1168 / 1113 / 1158 / 1168 / 1208; T3 5000 and three of 1000
+	 * over 5039 / 1074 / 1074 / 1074 / 1124), first without borders, then with.  Read each column's text x and the
+	 * tables' edges.
+	 */
+	private static Probe cellSpacingBorderlessProbe() {
+		return new Probe("table-cellspacing-borderless-compat12",
+				"7546c69e4c's cell-spacing table geometry (autofit, spacing 50, margins 80), without borders and then with, "
+				+ "mode 12.  Read each column's text x and the tables' edges", () -> {
+			Doc d = Doc.create(12);
+			for (boolean borders : new boolean[] { false, true }) {
+				d.para(borders ? "with borders" : "without borders").noLabel().font(SANS, 16).before(200).add();
+				String mar = "<w:tblCellMar><w:top w:w=\"80\" w:type=\"dxa\"/><w:left w:w=\"80\" w:type=\"dxa\"/>"
+						+ "<w:bottom w:w=\"80\" w:type=\"dxa\"/><w:right w:w=\"80\" w:type=\"dxa\"/></w:tblCellMar>";
+				String base = "<w:tblW w:w=\"0\" w:type=\"auto\"/><w:tblCellSpacing w:w=\"50\" w:type=\"dxa\"/>";
+				String b = borders ? BORDERS : "";
+				d.add(rawTbl("<w:tblPr>" + base + "<w:tblInd w:w=\"180\" w:type=\"dxa\"/>" + b + mar + "</w:tblPr>" + grid(1846, 7359)
+						+ "<w:tr>" + tc(3000, null, txt("T0 left")) + tc(6000, null, txt("T0 right")) + "</w:tr>"));
+				d.para("between").add();
+				d.add(rawTbl("<w:tblPr>" + base + b + mar + "</w:tblPr>" + grid(2456, 1114, 1168, 1113, 1158, 1168, 1208)
+						+ "<w:tr>" + tc(2400, null, txt("T1 a")) + tc(3300, "<w:gridSpan w:val=\"3\"/>", txt("T1 b"))
+						+ tc(3300, "<w:gridSpan w:val=\"3\"/>", txt("T1 c")) + "</w:tr>"));
+				d.para("between").add();
+				d.add(rawTbl("<w:tblPr>" + base + b + mar + "</w:tblPr>" + grid(5039, 1074, 1074, 1074, 1124)
+						+ "<w:tr>" + tc(5000, null, txt("T3 a")) + tc(1000, null, txt("b")) + tc(1000, null, txt("c"))
+						+ tc(1000, null, txt("d")) + tc(1000, null, txt("e")) + "</w:tr>"));
+			}
+			d.para("after").add();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * table-cantsplit-auto-header (17.3.9; ndb1 A R1, after table-cantsplit-tall-header).  That probe's rows were of
+	 * exact height, so they could not split either way: Word set its 0.6-page header alone on a page, then each half-page
+	 * row alone with no repeated header, while ndb's 5fbd8a7228 repeats its header with a row running over the footer.
+	 * Here the rows are of auto height: a repeated header (w:tblHeader) of 28 lines and four rows of 24 lines each (12pt
+	 * on 14pt), first every row w:cantSplit, then none.  Read where each row starts and ends, whether it is divided,
+	 * whether the header repeats, and the page count.
+	 */
+	private static Probe cantSplitAutoHeaderProbe() {
+		return new Probe("table-cantsplit-auto-header",
+				"a repeated header of 28 lines over four rows of 24 lines (auto height), with w:cantSplit and without.  Read "
+				+ "where each row starts, whether it is divided, whether the header repeats, the page count", () -> {
+			Doc d = Doc.create(15);
+			for (boolean cant : new boolean[] { true, false }) {
+				d.para(cant ? "with w:cantSplit" : "without w:cantSplit").noLabel().font(SANS, 16).add();
+				String tblPr = "<w:tblPr><w:tblW w:w=\"9026\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>" + BORDERS + "</w:tblPr>";
+				StringBuilder t = new StringBuilder(tblPr + grid(4513, 4513));
+				StringBuilder h = new StringBuilder();
+				String sp = "<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"280\" w:lineRule=\"exact\"/></w:pPr>";
+				for (int i = 1; i <= 28; i++) h.append("<w:p>").append(sp).append(txt("header line " + i)).append("</w:p>");
+				t.append("<w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc><w:tcPr><w:tcW w:w=\"4513\" w:type=\"dxa\"/></w:tcPr>")
+						.append(h).append("</w:tc>").append(tc(4513, null, txt("header B"))).append("</w:tr>");
+				for (int r = 1; r <= 4; r++) {
+					StringBuilder c = new StringBuilder();
+					for (int i = 1; i <= 24; i++) c.append("<w:p>").append(sp).append(txt((cant ? "kept" : "split") + " row " + r + " line " + i)).append("</w:p>");
+					t.append("<w:tr>").append(cant ? "<w:trPr><w:cantSplit/></w:trPr>" : "")
+							.append("<w:tc><w:tcPr><w:tcW w:w=\"4513\" w:type=\"dxa\"/></w:tcPr>").append(c).append("</w:tc>")
+							.append(tc(4513, null, txt("r" + r))).append("</w:tr>");
+				}
+				d.add(rawTbl(t.toString()));
+				d.pageBreak();
+			}
+			d.para("after").add();
 			return d.pkg();
 		});
 	}
