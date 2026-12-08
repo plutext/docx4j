@@ -4410,6 +4410,7 @@ public final class Corpus {
 		for (String v : new String[] { "last", "next", "kept", "tall" }) PROBES.add(floatEmptyAnchorProbe(v));
 		for (String v : new String[] { "last", "next", "kept", "tall" }) PROBES.add(floatEmptyAnchorProbe(v, true));
 		for (String v : new String[] { "keeplines", "bare" }) PROBES.add(floatAnchorKeepLinesProbe(v));
+		PROBES.add(floatAnchorSpaceBeforeProbe());
 		PROBES.add(conflictingGridProbe());
 		PROBES.add(emergencyBreakRunsProbe());
 		PROBES.add(cellIndentProbe());
@@ -11874,6 +11875,42 @@ public final class Corpus {
 			d.add(rawP("<w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"280\" "
 					+ "w:lineRule=\"exact\"/></w:pPr>" + run));
 			for (int i = 1; i <= 6; i++) d.para("after " + i + " " + prose(2, i)).after(160).add();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * float-anchor-space-before (17.3.9; fork fop/CR-072 §6).  Where does a text-anchored table at tblpY 0 stand
+	 * against its anchor paragraph's space-before: at the top of the space, or at the anchor's line below it?  The
+	 * fork places it below and tests the fit from above, so a table that "fits" can end past the foot by up to the
+	 * space.  Case 1 (page 1): 10 filler lines, then the table (6 exact 16pt rows, full width) in an anchor with
+	 * w:spacing before 480 (24pt) and the text "anchor 1".  Case 2 (page 2): 35 filler lines, then the same with 15
+	 * rows, crossing the page's foot.  Exact 14pt filler lines.  Read each table's top against the line before the
+	 * anchor and the anchor's own line, and in case 2 which rows fall on which page.
+	 * @since 17.3.9
+	 */
+	private static Probe floatAnchorSpaceBeforeProbe() {
+		return new Probe("float-anchor-space-before",
+				"text-anchored tables at tblpY 0 whose anchor has 24pt space-before: mid-page (6 rows) and crossing the "
+				+ "page's foot (15 rows).  Read each table's top against the previous line and the anchor's line", () -> {
+			Doc d = Doc.create(15);
+			for (int c = 1; c <= 2; c++) {
+				int fill = c == 1 ? 10 : 35, rows = c == 1 ? 6 : 15;
+				d.para("float-anchor-space-before, case " + c).line(280, STLineSpacingRule.EXACT).before(0).after(0).add();
+				for (int i = 1; i < fill; i++) {
+					d.para("filler " + c + "." + i).line(280, STLineSpacingRule.EXACT).before(0).after(0).add();
+				}
+				Doc.Table t = new Doc.Table(4513, 4513).fixedLayout().floating("text", "margin", 0, null, 0, null);
+				for (int r = 1; r <= rows; r++) {
+					t.rowOf(320, org.docx4j.wml.STHeightRule.EXACT, t.cell("case " + c + " row " + r, SERIF, 20, 1, 4513),
+							t.cell("r" + r, SERIF, 20, 1, 4513));
+				}
+				d.add(t.build());
+				d.add(rawP("<w:pPr><w:spacing w:before=\"480\" w:after=\"0\" w:line=\"280\" w:lineRule=\"exact\"/></w:pPr>"
+						+ r(null, "anchor " + c)));
+				for (int i = 1; i <= 3; i++) d.para("after " + c + "." + i + " " + prose(2, i)).after(160).add();
+				if (c == 1) d.pageBreak();
+			}
 			return d.pkg();
 		});
 	}
