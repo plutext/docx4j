@@ -1566,6 +1566,12 @@ public class TableWriter extends AbstractTableWriter {
 		// how far down the page the rotated line may run
 		Element row = (cellNode.getParentNode() instanceof Element) ? (Element)cellNode.getParentNode() : null;
 		double height = row == null ? 0 : WordLayoutFixups.lengthPt(row.getAttribute("height"));
+		double[] content = measureCellContent(context, cell);
+		if (content != null && content[1] > 0) {
+			// the text's widest paragraph on one line, which the fixups' measure for rows the cell spans
+			// never exceeds (WordLayoutFixups.rotatedCellMeasures); a hint, stripped there.  @since 17.3.9
+			ret.setAttribute(WordLayoutFixups.HINT_ROTATED_LENGTH, WordLayoutFixups.pt(content[1]));
+		}
 		if (height <= 0) {
 			// no w:trHeight: the row is as tall as the rotated text needs, and how much
 			// that is depends on how many rotated lines the cell's width takes - which is
@@ -1574,8 +1580,7 @@ public class TableWriter extends AbstractTableWriter {
 			// better across the corpus than its whole content on one line, which inflates
 			// every row whose text Word wraps.  Capped at the page's text height, which no
 			// row can exceed.
-			double[] measured = measureCellContent(context, cell);
-			height = measured == null ? 0 : measured[0];
+			height = content == null ? 0 : content[0];
 			org.docx4j.model.structure.PageDimensions dims = pageDimensions(context);
 			if (dims != null && dims.getWritableHeightTwips() > 0) {
 				height = Math.min(height, dims.getWritableHeightTwips() / 20d);

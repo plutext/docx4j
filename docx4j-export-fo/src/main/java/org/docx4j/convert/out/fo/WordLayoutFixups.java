@@ -225,6 +225,7 @@ public final class WordLayoutFixups {
 		retainSpaceAtSpanBoundaries(doc); // after fixLists and spacingOutsideBorders, which move space onto a list-block or wrapper
 		blockForEmptyCell(doc);
 		outerBordersOutsideTables(doc); // before clipExactRows, which takes the exact-row hint off
+		rotatedCellMeasures(doc); // before clipExactRows (it reads the exact-row hint) and cellPaddingAtRowBreaks (padding-top)
 		clipExactRows(doc);
 		continuationFromTop(doc);
 		cellPaddingAtRowBreaks(doc); // after every pass that reads or writes a cell's padding-top
@@ -3247,6 +3248,165 @@ public final class WordLayoutFixups {
 		double w = 0;
 		for (int i = index; i < index + spanned(cell) && i < columns.size(); i++) w += columns.get(i);
 		return w - lengthPt(cell.getAttribute("padding-left")) - lengthPt(cell.getAttribute("padding-right"));
+	}
+
+	/**
+	 * A rotated cell ({@code w:textDirection}) is as tall as the rows it stands in, and Word sets its text along that
+	 * height: d9b54326f3's "Programme Learning Outcomes (Key Skills)", merged down 17 rows of one line each, is one
+	 * rotated line, as is 2319b00645's label in a row of at-least 13.45pt that its neighbour's paragraphs make 105pt
+	 * tall.  TableWriter measured the rotated line by the cell's own row's stated height (11pt in the first case, 13.45pt
+	 * in the second), so the text broke a few letters a line and the stack ran out of the cell (register cause
+	 * cell-btlr-vmerge-measure; worse since the renderer's emergency break of 2.12-docx4j.4, which sets each word of such
+	 * a measure a glyph a line).
+	 *
+	 * <p>Here each rotated container's measure ({@code inline-progression-dimension}) is raised to the height its rows
+	 * will take, estimated from what else they hold: for each row, an exact height where it has one, else the larger
+	 * of its stated height and its tallest other single-row cell (its paragraphs laid out at the cell's width,
+	 * {@link #textHeightPt}, or a line for each where they are not plain text), with that cell's top and bottom
+	 * padding.  Only raised: the measure TableWriter gave (the stated height, or the text's longest word) stays where
+	 * the rows hold nothing taller, as does the longest word where the rows are shorter than it.  Sizing the
+	 * container to the text's own length regardless of its rows was tried and rejected (b2-batch18: two documents
+	 * five and three pages longer), since Word wraps rotated text to its rows rather than growing them.</p>
+	 *
+	 * <p>And never more than the text's widest paragraph on one line ({@link #HINT_ROTATED_LENGTH}, TableWriter's
+	 * measurement): a line longer than the text gains nothing, and the rotated container is one box the renderer
+	 * cannot break across a page.  Capped at the page body instead, 8362's "Knowledge processes", merged down rows that
+	 * run for pages, became a page-tall box: each such group went to a new page, 11 pages to 16 (Word 10; gate x637).
+	 * Where TableWriter could not measure the text, the measure is not raised.</p>
+	 * @since 17.3.9
+	 */
+	static void rotatedCellMeasures(Document doc) {
+		for (Element table : elements(doc, "table")) {
+			for (Node g = table.getFirstChild(); g != null; g = g.getNextSibling()) {
+				if (!(g instanceof Element)) continue;
+				Element group = (Element) g;
+				if (!isFo(group, "table-body") && !isFo(group, "table-header") && !isFo(group, "table-footer")) continue;
+				rotatedCellMeasures(table, group);
+			}
+		}
+		for (Element c : elements(doc, "block-container")) c.removeAttribute(HINT_ROTATED_LENGTH);
+	}
+
+	/** "docx4j-rotated-length" on a rotated cell's container (TableWriter): the text's widest paragraph on one line,
+	 *  in points, which {@link #rotatedCellMeasures} does not raise the measure past.  @since 17.3.9 */
+	public static final String HINT_ROTATED_LENGTH = "docx4j-rotated-length";
+
+	private static void rotatedCellMeasures(Element table, Element group) {
+		List<Element> rows = new ArrayList<>();
+		for (Node n = group.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (n instanceof Element && isFo((Element) n, "table-row")) rows.add((Element) n);
+		}
+		if (rows.isEmpty()) return;
+		List<Element> rotated = new ArrayList<>();
+		for (Element row : rows) {
+			for (Node c = row.getFirstChild(); c != null; c = c.getNextSibling()) {
+				if (c instanceof Element && isFo((Element) c, "table-cell") && rotatedContainer((Element) c) != null) {
+					rotated.add((Element) c);
+				}
+			}
+		}
+		if (rotated.isEmpty()) return;
+
+		List<Double> columns = new ArrayList<>();
+		for (Node n = table.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (!(n instanceof Element) || !isFo((Element) n, "table-column")) continue;
+			int repeat = intAttribute((Element) n, "number-columns-repeated", 1);
+			for (int i = 0; i < repeat; i++) columns.add(lengthPt(((Element) n).getAttribute("column-width")));
+		}
+		// each cell's first grid column, the columns that cells merged down from rows above still take included
+		Map<Element, Integer> startColumn = new HashMap<>();
+		int[] busyUntil = new int[Math.max(columns.size(), 1) + 64];
+		for (int r = 0; r < rows.size(); r++) {
+			int col = 0;
+			for (Node c = rows.get(r).getFirstChild(); c != null; c = c.getNextSibling()) {
+				if (!(c instanceof Element) || !isFo((Element) c, "table-cell")) continue;
+				while (col < busyUntil.length && busyUntil[col] > r) col++;
+				startColumn.put((Element) c, col);
+				int span = spanned((Element) c), down = intAttribute((Element) c, "number-rows-spanned", 1);
+				for (int k = col; k < col + span && k < busyUntil.length; k++) busyUntil[k] = r + down;
+				col += span;
+			}
+		}
+
+		double[] rowHeight = new double[rows.size()];
+		for (int r = 0; r < rows.size(); r++) {
+			Element row = rows.get(r);
+			String exact = row.getAttribute(HINT_ROW_EXACT);
+			if (exact.length() > 0) {
+				rowHeight[r] = lengthPt(exact);
+				continue;
+			}
+			double h = lengthPt(row.getAttribute("height"));
+			for (Node c = row.getFirstChild(); c != null; c = c.getNextSibling()) {
+				if (!(c instanceof Element) || !isFo((Element) c, "table-cell")) continue;
+				Element cell = (Element) c;
+				if (intAttribute(cell, "number-rows-spanned", 1) > 1 || rotatedContainer(cell) != null) continue;
+				double width = 0;
+				Integer start = startColumn.get(cell);
+				for (int k = start; k < start + spanned(cell) && k < columns.size(); k++) width += columns.get(k);
+				width -= lengthPt(cell.getAttribute("padding-left")) + lengthPt(cell.getAttribute("padding-right"));
+				double text = width > 0 ? textHeightPt(cell, width) : Double.NaN;
+				if (Double.isNaN(text)) {
+					text = 0;
+					for (Element b : childBlocks(cell)) text += Math.max(linePitchPt(b), 0);
+				}
+				h = Math.max(h, text + lengthPt(cell.getAttribute("padding-top")) + lengthPt(cell.getAttribute("padding-bottom")));
+			}
+			rowHeight[r] = h;
+		}
+
+		for (Element cell : rotated) {
+			Element container = rotatedContainer(cell);
+			int r = rows.indexOf((Element) cell.getParentNode());
+			int down = intAttribute(cell, "number-rows-spanned", 1);
+			double height = 0;
+			for (int k = r; k < r + down && k < rows.size(); k++) height += rowHeight[k];
+			height -= lengthPt(cell.getAttribute("padding-top")) + lengthPt(cell.getAttribute("padding-bottom"));
+			double text = lengthPt(container.getAttribute(HINT_ROTATED_LENGTH));
+			if (text <= 0) continue;
+			height = Math.min(height, text + 2); // 2pt over the measured line, so its last word is not wrapped
+			double body = bodyHeightPt(cell);
+			if (body > 0) height = Math.min(height, body);
+			double given = lengthPt(container.getAttribute("inline-progression-dimension"));
+			if (height > given + 0.01) {
+				container.setAttribute("inline-progression-dimension", pt(height));
+				if (given > 0) {
+					/* The longer line is drawn, but the cell keeps the height it had: a box of the old measure with
+					 * the rotated container overflowing it down the rows.  The rotated container is one box the
+					 * renderer will not break across a page, where Word splits the row with the label in its first part
+					 * (2319b00645's redline twin p5, gate x638: the whole row group to the next page, 150pt left empty,
+					 * 21 pages to 22). */
+					Element keep = container.getOwnerDocument().createElementNS(FO_NS, "fo:block-container");
+					keep.setAttribute("block-progression-dimension", pt(given));
+					keep.setAttribute("overflow", "visible");
+					cell.replaceChild(keep, container);
+					keep.appendChild(container);
+				}
+			}
+		}
+	}
+
+	/** The cell's rotated container: its fo:block-container child turned by a reference-orientation, which TableWriter
+	 *  gave a measure; or null.  @since 17.3.9 */
+	private static Element rotatedContainer(Element cell) {
+		for (Node n = cell.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (!(n instanceof Element) || !isFo((Element) n, "block-container")) continue;
+			String o = ((Element) n).getAttribute("reference-orientation").trim();
+			if (o.length() > 0 && !"0".equals(o) && ((Element) n).hasAttribute("inline-progression-dimension")) {
+				return (Element) n;
+			}
+		}
+		return null;
+	}
+
+	private static int intAttribute(Element el, String name, int fallback) {
+		String v = el.getAttribute(name).trim();
+		if (v.isEmpty()) return fallback;
+		try {
+			return Math.max(1, Integer.parseInt(v));
+		} catch (NumberFormatException e) {
+			return fallback;
+		}
 	}
 
 	private static int spanned(Element cell) {
