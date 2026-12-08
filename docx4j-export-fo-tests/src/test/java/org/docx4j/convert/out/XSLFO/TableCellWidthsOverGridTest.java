@@ -158,6 +158,22 @@ public class TableCellWidthsOverGridTest {
 		}
 	}
 
+	/** A cell narrower than its margins (80 twips beside 108 + 108): Word raises such a column to the margins
+	 *  and takes the rest from the others, as its re-saved grid says, so the grid stands (real3's
+	 *  14_de-DE_num_tbl_299, whose re-save has 1061 / 1322 / 7712 / 5 x 215 under cells of 1120 / 1400 / 8250 /
+	 *  5 x 80).  @since 17.3.9 */
+	@Test
+	public void aCellNarrowerThanItsMarginsKeepsTheGrid() throws Exception {
+		int[] grid = { 1061, 1322, 7712, 215, 215, 215, 215, 215 };
+		String body = table(11170, FIXED, grid, row(1120, 1400, 8250, 80, 80, 80, 80, 80),
+				row(1120, 1400, 8250, 80, 80, 80, 80, 80));
+		double[] expected = new double[grid.length];
+		for (int i = 0; i < grid.length; i++) expected[i] = grid[i];
+		for (int flags : FLAGS) {
+			assertColumns(pathway(flags), expected, columns(body, flags, 0));
+		}
+	}
+
 	/** A spanning cell that is the sum of its columns agrees with them. */
 	@Test
 	public void aSpanningCellThatSumsItsColumnsAgrees() throws Exception {

@@ -983,6 +983,14 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 					cells[i] += 2 * spacing + (i == 0 ? spacing : 0) + (i == cols - 1 ? spacing : 0);
 				}
 			}
+			// a column narrower than its cell margins: Word raises it to them and takes the rest from the other
+			// columns, which its re-saved grid already says (real3's 14_de-DE_num_tbl_299: cells of 80 twips beside
+			// margins of 108 + 108, re-saved as 215; x631 drew the 80 and merged two columns' text) - so the grid
+			// stands
+			if (spacing == 0) {
+				int minColumn = cellMarginsLeftRight(tblPr) - CELL_WIDTH_AGREEMENT;
+				for (int c : cells) if (c < minColumn) return null;
+			}
 			long total = sum(cells);
 			if (spacing == 0 && Math.abs(total - stated) * 100 > stated) return null;
 			if (!differs(cells, grid, total)) return null;
@@ -995,6 +1003,22 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 			log.warn("Cell widths skipped: " + e.getMessage(), e);
 			return null;
 		}
+	}
+
+	/** The table's default left and right cell margins, in twips: w:tblCellMar where it states them in twips,
+	 *  Word's 108 each where not.  @since 17.3.9 */
+	private static int cellMarginsLeftRight(org.docx4j.wml.CTTblPrBase tblPr) {
+		int left = 108, right = 108;
+		org.docx4j.wml.CTTblCellMar mar = tblPr == null ? null : tblPr.getTblCellMar();
+		if (mar != null) {
+			if (mar.getLeft() != null && mar.getLeft().getW() != null && "dxa".equals(mar.getLeft().getType())) {
+				left = mar.getLeft().getW().intValue();
+			}
+			if (mar.getRight() != null && mar.getRight().getW() != null && "dxa".equals(mar.getRight().getType())) {
+				right = mar.getRight().getW().intValue();
+			}
+		}
+		return left + right;
 	}
 
 	/** Whether some column of {@code a} is more than 1% of the table's width from its

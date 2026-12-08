@@ -39,6 +39,7 @@ Changes in Version 17.3.9
 - Deleted text is set in its own run's font, size, caps and small caps, struck through, as Word draws it; it took the paragraph's font. The font report counts faces used only in deleted text.
 - A STYLEREF in a header or footer naming a character style shows, page by page, the first text in that style on the page (`\l`: the last), or the last before it, as Word does; it printed its stored result on every page.
 - A picture's wrap distance written as a small negative in unsigned form (4294967294) no longer pushes text 338,186pt away: a wrap distance is read as the signed value it is, and a negative one is none, as Word treats it.
+- A fixed-layout table whose cells agree with one another and with the table's width on widths its grid doesn't have (a generator's stale `w:tblGrid`) is laid out on its cells, as Word does; with cell spacing, the columns are the cells and their spacing. A cell narrower than its margins keeps the grid.
 - Documents with Word's WordPerfect justification option (`w:wpJustification`) below compatibility mode 15 keep a justified line's last word where Word does (a line may run over by 3.9% of its width), squeezing letters as well as spaces; and a justified line may compress its spaces to 75% of their width, Word's floor (it was 75.5%). Both need docx4j-fo-renderer 2.12-docx4j.4.
 
 ### Fonts
