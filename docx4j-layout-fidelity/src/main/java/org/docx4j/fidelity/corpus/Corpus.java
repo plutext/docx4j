@@ -4408,6 +4408,7 @@ public final class Corpus {
 		PROBES.add(wpCapacityProbe(12));
 		PROBES.add(wpMeasureProbe());
 		for (String v : new String[] { "last", "next", "kept", "tall" }) PROBES.add(floatEmptyAnchorProbe(v));
+		for (String v : new String[] { "last", "next", "kept", "tall" }) PROBES.add(floatEmptyAnchorProbe(v, true));
 		PROBES.add(conflictingGridProbe());
 		PROBES.add(emergencyBreakRunsProbe());
 		PROBES.add(cellIndentProbe());
@@ -11615,7 +11616,17 @@ public final class Corpus {
 	 * @since 17.3.9
 	 */
 	private static Probe floatEmptyAnchorProbe(String variant) {
-		return new Probe("float-empty-anchor-" + variant,
+		return floatEmptyAnchorProbe(variant, false);
+	}
+
+	/**
+	 * As above with the anchor truly empty (bare): the paragraph-label the harness gives every paragraph ("P37") made
+	 * float-empty-anchor-*'s anchor hold text, so it is not the fork's shape (§6.6 item 105 needs an anchor holding
+	 * nothing but the float).  Word, labelled (gold-w2): the table split at the foot, the anchor and what follows after
+	 * its last rows on the next page, the kept heading left above it.  @since 17.3.9
+	 */
+	private static Probe floatEmptyAnchorProbe(String variant, boolean bare) {
+		return new Probe((bare ? "float-bare-anchor-" : "float-empty-anchor-") + variant,
 				"a full-width text-anchored floating table (tblpY 0, exact 16pt rows) in an empty anchor paragraph 504pt "
 				+ "down the body, crossing the page's foot, mode 15: " + variant + ".  Read which rows fall on which page, "
 				+ "where the anchor and what follows go, and the page count", () -> {
@@ -11634,7 +11645,8 @@ public final class Corpus {
 						t.cell("r" + r, SERIF, 20, 1, 4513));
 			}
 			d.add(t.build());
-			d.para().line(280, STLineSpacingRule.EXACT).before(0).after(0).add(); // the empty anchor
+			Doc.Para anchor = d.para().line(280, STLineSpacingRule.EXACT).before(0).after(0);
+			(bare ? anchor.noLabel() : anchor).add(); // the empty anchor (labelled "Pnn" unless bare)
 			if (variant.equals("next")) {
 				for (int i = 1; i <= 6; i++) d.para("after " + i + " " + prose(2, i)).after(160).add();
 			}
