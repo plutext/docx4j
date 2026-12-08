@@ -4414,7 +4414,9 @@ public final class Corpus {
 		PROBES.add(compareMergedGridProbe());
 		for (int mode : new int[] { 12, 14, 15 }) PROBES.add(cellSpacingAutofitWidthProbe(mode));
 		PROBES.add(cellSpacingBorderlessProbe());
-		PROBES.add(cantSplitAutoHeaderProbe());
+		PROBES.add(cantSplitAutoHeaderProbe(15));
+		for (int mode : new int[] { 12, 14 }) PROBES.add(cantSplitAutoHeaderProbe(mode));
+		for (int mode : new int[] { 14, 15 }) PROBES.add(cantSplitMixedHeaderProbe(mode));
 		PROBES.add(conflictingGridProbe());
 		PROBES.add(emergencyBreakRunsProbe());
 		PROBES.add(cellIndentProbe());
@@ -12057,12 +12059,17 @@ public final class Corpus {
 	 * Here the rows are of auto height: a repeated header (w:tblHeader) of 28 lines and four rows of 24 lines each (12pt
 	 * on 14pt), first every row w:cantSplit, then none.  Read where each row starts and ends, whether it is divided,
 	 * whether the header repeats, and the page count.
+	 *
+	 * <p>Word (gold-w5, mode 15): the header alone on page 2, then the kept rows whole, two a page, with no repeated
+	 * header (11 pages); without w:cantSplit the header repeats on every page.  5fbd8a7228 is mode 14, hence the
+	 * -compat14 and -compat12 variants (gold-w6): whether the old table layout repeats the header and runs the row
+	 * past the foot instead.</p>
 	 */
-	private static Probe cantSplitAutoHeaderProbe() {
-		return new Probe("table-cantsplit-auto-header",
+	private static Probe cantSplitAutoHeaderProbe(int mode) {
+		return new Probe("table-cantsplit-auto-header" + (mode == 15 ? "" : "-compat" + mode),
 				"a repeated header of 28 lines over four rows of 24 lines (auto height), with w:cantSplit and without.  Read "
 				+ "where each row starts, whether it is divided, whether the header repeats, the page count", () -> {
-			Doc d = Doc.create(15);
+			Doc d = Doc.create(mode);
 			for (boolean cant : new boolean[] { true, false }) {
 				d.para(cant ? "with w:cantSplit" : "without w:cantSplit").noLabel().font(SANS, 16).add();
 				String tblPr = "<w:tblPr><w:tblW w:w=\"9026\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>" + BORDERS + "</w:tblPr>";
@@ -12082,6 +12089,40 @@ public final class Corpus {
 				d.add(rawTbl(t.toString()));
 				d.pageBreak();
 			}
+			d.para("after").add();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * table-cantsplit-header-mixed[-compat14] (17.3.9, after table-cantsplit-auto-header).  Is a repeated header
+	 * dropped page by page, where it does not fit with the next row, or for the whole table once any row does not?
+	 * One table: a header (w:tblHeader) of 28 lines and six w:cantSplit rows of 10, 24, 10, 10, 24 and 10 lines (12pt
+	 * on exact 14pt lines, about 49 a page): the header fits with a 10-line row, not with a 24-line one.  Read on each
+	 * page whether the header repeats, which rows it holds, and whether any is divided.
+	 * @since 17.3.9
+	 */
+	private static Probe cantSplitMixedHeaderProbe(int mode) {
+		return new Probe("table-cantsplit-header-mixed" + (mode == 15 ? "" : "-compat" + mode),
+				"a repeated header of 28 lines over w:cantSplit rows of 10, 24, 10, 10, 24 and 10 lines.  Read on each page "
+				+ "whether the header repeats, which rows it holds, and whether any is divided", () -> {
+			Doc d = Doc.create(mode);
+			d.para("mixed rows, mode " + mode).noLabel().font(SANS, 16).add();
+			String sp = "<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"280\" w:lineRule=\"exact\"/></w:pPr>";
+			StringBuilder t = new StringBuilder("<w:tblPr><w:tblW w:w=\"9026\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>"
+					+ BORDERS + "</w:tblPr>" + grid(4513, 4513));
+			t.append("<w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc><w:tcPr><w:tcW w:w=\"4513\" w:type=\"dxa\"/></w:tcPr>");
+			for (int i = 1; i <= 28; i++) t.append("<w:p>").append(sp).append(txt("header line " + i)).append("</w:p>");
+			t.append("</w:tc>").append(tc(4513, null, txt("header B"))).append("</w:tr>");
+			int[] lines = { 10, 24, 10, 10, 24, 10 };
+			for (int r = 1; r <= lines.length; r++) {
+				t.append("<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w=\"4513\" w:type=\"dxa\"/></w:tcPr>");
+				for (int i = 1; i <= lines[r - 1]; i++) {
+					t.append("<w:p>").append(sp).append(txt("row " + r + " (" + lines[r - 1] + ") line " + i)).append("</w:p>");
+				}
+				t.append("</w:tc>").append(tc(4513, null, txt("r" + r))).append("</w:tr>");
+			}
+			d.add(rawTbl(t.toString()));
 			d.para("after").add();
 			return d.pkg();
 		});
