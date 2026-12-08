@@ -4433,6 +4433,8 @@ public final class Corpus {
 		PROBES.add(markupNumberingProbe(12));
 		PROBES.add(markupNumberingProbe(15));
 		PROBES.add(markupDeletedPropsProbe());
+		PROBES.add(headerAloneReductionProbe(14));
+		PROBES.add(headerAloneReductionProbe(15));
 		PROBES.add(keepChainRoomProbe(14));
 		PROBES.add(keepChainRoomProbe(15));
 		PROBES.add(ccmpTextLayerProbe());
@@ -11342,6 +11344,121 @@ public final class Corpus {
 	 * followed by an "after" paragraph.  Cut with markup inline.  Read the page and y of each "after", and the
 	 * pitch across each line break.
 	 */
+	/**
+	 * markup-header-alone-reduction[-compat14] (17.3.9, after gold-w8; cut with markup inline).  5fbd8a7228 is
+	 * mode 14, yet Word sets its heading alone on a page, its repeated header alone on the next and the rows after it:
+	 * mode 15's rule where the header and the first row fit no page (gold-w6), where the mode-14 probes (gold-w6,
+	 * gold-w8) keep the header after what precedes it.  This reduces its legislation-history table, its text replaced:
+	 * a 40-line header row (560pt) over w:cantSplit rows of 12, 6, 6 and 6 lines, so the header and the first row fit
+	 * no page (49 lines) while the heading and the header fit one.  Six cases, each opening a page: (1) all of its
+	 * table's features: w:tblW 100%, its 11 grid columns, a w:tblPrChange, the header row w:cantSplit, w:tblHeader and a
+	 * w:trPrChange, its cells spanning 2, 5, 2, 1, 1; the rows w:gridBefore 1, w:gridAfter 1, w:wAfter, w:cantSplit and
+	 * deleted (w:del in w:trPr, their text w:delText), cells spanning 1, 2, 2, 3, 1; the heading w:pageBreakBefore, then
+	 * an empty paragraph; (2) as 1, the rows not deleted; (3) as 1, no w:tblPrChange or w:trPrChange; (4) as 1, the rows
+	 * without w:gridBefore, w:gridAfter and w:wAfter; (5) as 1, a page break before the heading instead of
+	 * w:pageBreakBefore; (6) none of these: a two-column table, rows neither deleted nor changed.  Modes 14 and 15.  Its
+	 * compat settings (overrideTableStyleFontSizeAndJustification, enableOpenTypeFeatures, doNotFlipMirrorIndents) are
+	 * not varied: Doc.create writes them at mode 14, and gold-w8's mode-14 probe, which had them, kept the header after
+	 * the heading.  Read where each case's heading, header and first row fall.
+	 * @since 17.3.9
+	 */
+	private static Probe headerAloneReductionProbe(int mode) {
+		String name = "markup-header-alone-reduction" + (mode == 15 ? "" : "-compat" + mode);
+		return new Probe(name, "5fbd8a7228's legislation table reduced: a heading, then a 40-line repeated header over "
+				+ "kept rows the header cannot share a page with, in six variants of its features (cut with markup inline).  "
+				+ "Read where each case's heading, header and first row fall", () -> {
+			Doc d = Doc.create(mode);
+			revisionId = 900; // the same ids whatever was built before
+			String sp = "<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"280\" w:lineRule=\"exact\"/></w:pPr>";
+			String hdrBorders = "<w:tcBorders><w:top w:val=\"single\" w:sz=\"12\" w:space=\"0\" w:color=\"auto\"/>"
+					+ "<w:bottom w:val=\"single\" w:sz=\"12\" w:space=\"0\" w:color=\"auto\"/></w:tcBorders>";
+			String tblBorders = "<w:tblBorders><w:top w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/>"
+					+ "<w:bottom w:val=\"single\" w:sz=\"2\" w:space=\"0\" w:color=\"auto\"/>"
+					+ "<w:insideH w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/></w:tblBorders>";
+			String look = "<w:tblLook w:val=\"0000\" w:firstRow=\"0\" w:lastRow=\"0\" w:firstColumn=\"0\" w:lastColumn=\"0\" "
+					+ "w:noHBand=\"0\" w:noVBand=\"0\"/>";
+			d.para("header alone reduction, mode " + mode).noLabel().font(SANS, 16).add();
+			for (int c = 1; c <= 6; c++) {
+				boolean plain = c == 6, deleted = c != 2 && !plain, changes = c != 3 && !plain, skips = c != 4 && !plain;
+				boolean breakBefore = c != 5;
+				if (!breakBefore) d.pageBreak();
+				d.add(rawP("<w:pPr>" + (breakBefore ? "<w:pageBreakBefore/>" : "")
+						+ "<w:spacing w:before=\"120\" w:after=\"120\"/></w:pPr>"
+						+ "<w:r><w:rPr><w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\"/><w:b/><w:sz w:val=\"32\"/></w:rPr><w:t>case "
+						+ c + " heading</w:t></w:r>"));
+				d.add(rawP(""));
+				StringBuilder t = new StringBuilder();
+				if (plain) {
+					t.append("<w:tblPr><w:tblW w:w=\"9026\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>").append(BORDERS)
+							.append("</w:tblPr>").append(grid(4513, 4513));
+				} else {
+					t.append("<w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/>").append(tblBorders)
+							.append("<w:tblLayout w:type=\"fixed\"/>").append(look);
+					if (changes) {
+						t.append("<w:tblPrChange").append(revAttrs()).append("><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/>")
+								.append("<w:tblInd w:w=\"113\" w:type=\"dxa\"/>").append(tblBorders)
+								.append("<w:tblLayout w:type=\"fixed\"/>").append(look).append("</w:tblPr></w:tblPrChange>");
+					}
+					t.append("</w:tblPr>").append(grid(3033, 2664, 316, 316, 316, 316, 316, 562, 218, 236, 236));
+				}
+				// the header row: 40 lines in its first cell
+				StringBuilder h = new StringBuilder();
+				for (int i = 1; i <= 40; i++) h.append("<w:p>").append(sp).append(txt("case " + c + " header line " + i)).append("</w:p>");
+				t.append("<w:tr><w:trPr><w:cantSplit/><w:tblHeader/>");
+				if (changes) {
+					t.append("<w:trPrChange").append(revAttrs()).append("><w:trPr><w:gridBefore w:val=\"2\"/>")
+							.append("<w:gridAfter w:val=\"0\"/><w:cantSplit/><w:tblHeader/></w:trPr></w:trPrChange>");
+				}
+				t.append("</w:trPr>");
+				if (plain) {
+					t.append("<w:tc><w:tcPr><w:tcW w:w=\"4513\" w:type=\"dxa\"/></w:tcPr>").append(h).append("</w:tc>")
+							.append(tc(4513, null, txt("header B")));
+				} else {
+					int[][] cells = { { 1809, 2 }, { 1080, 5 }, { 1080, 2 }, { 989, 1 }, { 1122, 1 } };
+					String[] words = { null, "B", "C", "D", "E" };
+					for (int k = 0; k < cells.length; k++) {
+						t.append("<w:tc><w:tcPr><w:tcW w:w=\"").append(cells[k][0]).append("\" w:type=\"pct\"/>")
+								.append(cells[k][1] > 1 ? "<w:gridSpan w:val=\"" + cells[k][1] + "\"/>" : "").append(hdrBorders)
+								.append("</w:tcPr>");
+						t.append(k == 0 ? h.toString() : "<w:p>" + sp + txt(words[k]) + "</w:p>").append("</w:tc>");
+					}
+				}
+				t.append("</w:tr>");
+				int[] lines = { 12, 6, 6, 6 };
+				for (int r = 1; r <= lines.length; r++) {
+					StringBuilder first = new StringBuilder();
+					for (int i = 1; i <= lines[r - 1]; i++) {
+						String text = "case " + c + " row " + r + " line " + i;
+						first.append("<w:p>").append(sp).append(deleted ? del(rDel(null, text)) : r(null, text)).append("</w:p>");
+					}
+					t.append("<w:tr><w:trPr>");
+					if (skips) t.append("<w:gridBefore w:val=\"1\"/><w:gridAfter w:val=\"1\"/><w:wAfter w:w=\"1331\" w:type=\"dxa\"/>");
+					t.append("<w:cantSplit/>");
+					if (deleted) t.append("<w:del").append(revAttrs()).append("/>");
+					t.append("</w:trPr>");
+					if (plain) {
+						t.append("<w:tc><w:tcPr><w:tcW w:w=\"4513\" w:type=\"dxa\"/></w:tcPr>").append(first).append("</w:tc>")
+								.append(tc(4513, null, txt("r" + r)));
+					} else {
+						int[][] cells = skips ? new int[][] { { 1838, 1 }, { 992, 2 }, { 993, 2 }, { 1845, 3 }, { 1417, 1 } }
+								: new int[][] { { 2154, 2 }, { 992, 2 }, { 993, 2 }, { 1845, 3 }, { 2748, 2 } };
+						for (int k = 0; k < cells.length; k++) {
+							t.append("<w:tc><w:tcPr><w:tcW w:w=\"").append(cells[k][0]).append("\" w:type=\"dxa\"/>")
+									.append(cells[k][1] > 1 ? "<w:gridSpan w:val=\"" + cells[k][1] + "\"/>" : "").append("</w:tcPr>");
+							if (k == 0) t.append(first);
+							else t.append("<w:p>").append(sp).append(deleted ? del(rDel(null, "x" + k)) : r(null, "x" + k)).append("</w:p>");
+							t.append("</w:tc>");
+						}
+					}
+					t.append("</w:tr>");
+				}
+				d.add(rawTbl(t.toString()));
+			}
+			d.para("after").add();
+			return d.pkg();
+		});
+	}
+
 	private static Probe markupBreakProbe() {
 		return new Probe("markup-break-in-revision",
 				"page breaks in w:ins and w:del (alone in a paragraph, ending one, opening one) and line breaks in "
