@@ -82,6 +82,19 @@ public class ConversionScriptTest {
 		assertTrue(open > 0 && open < hide && hide < update && update < save);
 	}
 
+	/** Nothing it saves goes into Word's recent-files lists: SaveAs's AddToRecentFiles is False, for the PDF and
+	 *  the resave alike (one SaveAs serves both).  17.3.9: the bridge's settings check found the lists filled. */
+	@Test
+	public void nothingGoesIntoWordsRecentFiles() {
+		for (boolean update : new boolean[] { false, true }) {
+			for (ConversionScript.Markup m : ConversionScript.Markup.values()) {
+				String s = ConversionScript.script(update, m);
+				assertTrue(s.contains("wordDocument.SaveAs outputFile, formatEnumeration, False, \"\", False"));
+				assertFalse(s.contains("wordDocument.SaveAs outputFile, formatEnumeration\r\n"));
+			}
+		}
+	}
+
 	/** It is documents4j's own script otherwise: the same exit codes, the same SaveAs. */
 	@Test
 	public void itIsStillDocuments4jsScript() {

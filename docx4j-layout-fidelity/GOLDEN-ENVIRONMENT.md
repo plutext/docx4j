@@ -128,7 +128,8 @@ the manifest names it (`wordConvertScript=`).
   `-Dfidelity.showMarkup=inline` (`markup=inline`): all markup, the revisions inline, no balloons,
   set by the script. That is how docx4j paints w:ins and w:del, and how Word for Mac's PDFs show
   them. Documents with comments stay out of such a set, since docx4j draws no balloons.
-- **`SaveAs <pdf>, 17`** (wdFormatPDF), as documents4j's own script does. It passes no export options,
+- **`SaveAs <pdf>, 17`** (wdFormatPDF), as documents4j's own script does, with AddToRecentFiles False (17.3.9:
+  every PDF and resave went into Word's recent-files lists before). It passes no export options,
   so Word's own apply. `pdfExport=` records what the PDFs show of them: PDF version, producer,
   tagged or not, bookmarks, PDF/A, and any fonts left unembedded. Moving to `ExportAsFixedFormat` or
   to printing through a PDF driver would be a change of basis and needs a full re-cut.

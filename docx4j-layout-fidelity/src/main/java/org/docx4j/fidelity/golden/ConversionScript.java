@@ -198,7 +198,8 @@ final class ConversionScript {
 	static String exportCall() {
 		if ("none".equals(mode)) return "none - no conversion was run";
 		if ("as-scripted".equals(markup)) return "as scripted by " + path + " (documents4j asks it for wdFormatPDF, 17)";
-		return "Document.SaveAs <pdf>, 17 (wdFormatPDF): no export options passed, Word's own in force";
+		return "Document.SaveAs <pdf>, 17 (wdFormatPDF), False, \"\", False: no export options passed, Word's own in force; "
+				+ "not added to Word's recent files";
 	}
 
 	/** The property documents4j reads, and which {@code Documents4jLocalServices} sets from
@@ -426,6 +427,10 @@ final class ConversionScript {
 			"",
 	};
 
+	/* SaveAs's third to fifth arguments are LockComments, Password and AddToRecentFiles (17.3.9).  Left to its
+	 * default, every PDF and every resave went into Word's recent-files lists (File MRU, Place MRU): the bridge's
+	 * golden script found both filled after a run, and its settings check fails on any change Word keeps.  The
+	 * bridge's own saves have passed False since 2026-12-03.  Nothing written changes. */
 	private static final String[] CONVERT = {
 			"    If formatEnumeration = MagicFormatFilteredHTML Then",
 			"      wordDocument.WebOptions.Encoding = msoEncodingUTF8",
@@ -435,7 +440,7 @@ final class ConversionScript {
 			"    If formatEnumeration = MagicFormatPDFA Then",
 			"      wordDocument.ExportAsFixedFormat outputFile, WdExportFormatPDF, False, , , , , , , , , , , True",
 			"    Else",
-			"      wordDocument.SaveAs outputFile, formatEnumeration",
+			"      wordDocument.SaveAs outputFile, formatEnumeration, False, \"\", False",
 			"    End If",
 			"",
 			"    wordDocument.Close WdDoNotSaveChanges",

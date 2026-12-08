@@ -335,7 +335,7 @@ docx4j=17.3.1-SNAPSHOT (docx4j-core-17.3.1-SNAPSHOT.jar, sha256:...)
 fieldUpdate=off
 markup=off
 wordConvertScript=X:\fidelity\real2\goldens-nofields\word_convert-nofields.vbs
-pdfExportCall=Document.SaveAs <pdf>, 17 (wdFormatPDF): no export options passed, Word's own in force
+pdfExportCall=Document.SaveAs <pdf>, 17 (wdFormatPDF), False, "", False: no export options passed, Word's own in force; not added to Word's recent files
 connectedExperiences=on (HKCU\Software\Microsoft\Office\16.0\Common\Privacy\DisconnectedState=0)
 proofingLanguages=lcid 1033,3081 (HKLM\SOFTWARE\Microsoft\Shared Tools\Proofing Tools\1.0\Override)
 printer=FX DocuPrint C2255 PCL 6, 300x300 dpi (Win32_Printer)
