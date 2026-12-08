@@ -4406,6 +4406,7 @@ public final class Corpus {
 		PROBES.add(wpJustificationProbe("alone", 15));
 		PROBES.add(wpCapacityProbe(14));
 		PROBES.add(wpCapacityProbe(12));
+		PROBES.add(wpMeasureProbe());
 		PROBES.add(compressionFloorProbe());
 		PROBES.add(stylerefCharacterProbe());
 		// cut with -Dfidelity.showMarkup=inline into their own set (X:\fidelity\markup), not the probe set
@@ -11566,12 +11567,44 @@ public final class Corpus {
 		});
 	}
 
+	/**
+	 * wp-justification-measure-compat14 (17.3.9).  wp-justification-capacity put Word's allowance under
+	 * w:wpJustification at a constant 18.22 to 19.57pt of overflow on the 468pt measure, whatever the face, size,
+	 * letters or spaces: a fixed amount, or about 4% of the line (18.72pt)?  The same cases in Liberation Serif 12pt
+	 * with 6 and 12 spaces, overflowing by 4 to 24pt by 1, on measures of 234 and 351pt (w:ind right 4680 and 2340)
+	 * and 468pt.  4% would put the threshold near 9.4 and 14.0pt there; a fixed amount, near 19pt on all three.
+	 * Read: did each next word come up?
+	 * @since 17.3.9
+	 */
+	private static Probe wpMeasureProbe() {
+		return new Probe("wp-justification-measure-compat14",
+				"w:wpJustification at mode 14: capacity cases in Liberation Serif 12pt, 6 and 12 spaces, overflowing "
+				+ "4..24pt by 1, on measures of 234, 351 and 468pt.  Read whether each next word came up", () -> {
+			Doc d = Doc.create(14);
+			d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 1440);
+			d.documentDefaultRun(SERIF, 24);
+			d.compat("wpJustification", true);
+			for (int right : new int[] { 4680, 2340, 0 }) {
+				for (int spaces : new int[] { 6, 12 }) {
+					for (int ov = 4; ov <= 24; ov++) capacityCase(d, SERIF, SERIF, 24, spaces, ov, right);
+				}
+			}
+			return d.pkg();
+		});
+	}
+
 	/** One wp-justification-capacity case: a marker, then a justified paragraph whose first line - spaces + 1 words,
 	 *  the last of them the next word - is overflow points wider than the 468pt measure, and 6pt short of it without
 	 *  the next word.  @since 17.3.9 */
 	private static void capacityCase(Doc d, String docxFont, String font, int halfPts, int spaces, double overflow)
 			throws Exception {
-		final double measure = 468.0;
+		capacityCase(d, docxFont, font, halfPts, spaces, overflow, 0);
+	}
+
+	/** As above on a measure narrowed by rightTwips of w:ind right.  @since 17.3.9 */
+	private static void capacityCase(Doc d, String docxFont, String font, int halfPts, int spaces, double overflow,
+			int rightTwips) throws Exception {
+		final double measure = 468.0 - rightTwips / 20.0;
 		double space = advance(" ", font, halfPts);
 		String next = builtWord(overflow + 6.0 - space, font, halfPts);
 		double nextW = advance(next, font, halfPts);
@@ -11601,12 +11634,18 @@ public final class Corpus {
 		double natural = Doc.advancePoints(line, font, halfPts);
 		int letters = line.replace(" ", "").length();
 		String size = halfPts % 2 == 0 ? String.valueOf(halfPts / 2) : String.valueOf(halfPts / 2.0);
-		d.add(d.para(String.format(java.util.Locale.ROOT, "case W %s %spt sp %d ov %d: letters %d, spaces %d, next \"%s\", "
-				+ "overflow %.2fpt, short without next %.2fpt", docxFont, size, spaces, (int) overflow, letters,
+		d.add(d.para(String.format(java.util.Locale.ROOT, "case W %s %spt sp %d ov %d%s: letters %d, spaces %d, next \"%s\", "
+				+ "overflow %.2fpt, short without next %.2fpt", docxFont, size, spaces, (int) overflow,
+				rightTwips == 0 ? "" : String.format(java.util.Locale.ROOT, " measure %.0f", measure), letters,
 				spaces, next, natural - measure, measure - (natural - nextW - space)))
 				.noLabel().font(SANS, 16).before(120).build());
-		d.add(d.para(line + " " + JUST_TAIL).noLabel().font(docxFont, halfPts).jc(JcEnumeration.BOTH)
-				.suppressAutoHyphens().build());
+		P p = d.para(line + " " + JUST_TAIL).noLabel().font(docxFont, halfPts).jc(JcEnumeration.BOTH)
+				.suppressAutoHyphens().build();
+		if (rightTwips != 0) {
+			if (p.getPPr().getInd() == null) p.getPPr().setInd(F.createPPrBaseInd());
+			p.getPPr().getInd().setRight(BigInteger.valueOf(rightTwips));
+		}
+		d.add(p);
 	}
 
 	/**
