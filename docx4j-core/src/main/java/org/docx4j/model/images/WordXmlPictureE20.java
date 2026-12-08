@@ -851,8 +851,8 @@ public class WordXmlPictureE20 extends AbstractWordXmlPicture {
 	    	g.setAttribute(HINT_ANCHOR_H, fmt(h));
 	    	g.setAttribute(HINT_ANCHOR_X, fmt(x));
 	    	g.setAttribute(HINT_ANCHOR_Y, y);
-	    	g.setAttribute(HINT_ANCHOR_DIST, fmt(emu(anchor.getDistL())) + " " + fmt(emu(anchor.getDistR()))
-	    			+ " " + fmt(emu(anchor.getDistT())) + " " + fmt(emu(anchor.getDistB())));
+	    	g.setAttribute(HINT_ANCHOR_DIST, fmt(wrapDistance(anchor.getDistL())) + " " + fmt(wrapDistance(anchor.getDistR()))
+	    			+ " " + fmt(wrapDistance(anchor.getDistT())) + " " + fmt(wrapDistance(anchor.getDistB())));
 	    	if (anchor.isBehindDoc()) g.setAttribute(HINT_ANCHOR_BEHIND, "1");
 	    	if (!anchor.isAllowOverlap()) g.setAttribute(HINT_ANCHOR_OVERLAP, "0");
 	    	if ((anchor.getWrapSquare()!=null || anchor.getWrapTopAndBottom()!=null) && eL + eT + eR + eB > 0) {
@@ -909,7 +909,7 @@ public class WordXmlPictureE20 extends AbstractWordXmlPicture {
 	    		 * where the line ends at 100.6); in mode 15 its distB below that too (10pt: 156.5),
 	    		 * in mode 14 not (146.7); wrapNone in front or behind, none.  topAndBottom puts
 	    		 * the paragraph below the picture, which the flow already does.  @since 17.3.3 */
-	    		if ("square".equals(kind)) g.setAttribute(HINT_ANCHOR_CELL_FOOT, fmt(mode >= 15 ? emu(anchor.getDistB()) : 0));
+	    		if ("square".equals(kind)) g.setAttribute(HINT_ANCHOR_CELL_FOOT, fmt(mode >= 15 ? wrapDistance(anchor.getDistB()) : 0));
 	    	}
     	} catch (Exception e) {
     		log.warn("Anchored picture left in the flow: " + e.getMessage(), e);
@@ -918,6 +918,20 @@ public class WordXmlPictureE20 extends AbstractWordXmlPicture {
 
     private static double emu(Long v) {
     	return v==null ? 0 : v / EMU_PER_PT;
+    }
+
+    /**
+     * An anchor's wrap distance (wp:anchor distT, distB, distL, distR) in points, never negative.  The schema's type
+     * is unsigned 32-bit, and a producer that means a small negative writes it unsigned: 4294967294 is -2 EMU (the
+     * bench cut's 008e54e6e2, whose VML fallback says mso-wrap-distance-top:-6e-5mm), which was read as a 338,186pt
+     * distance, an obstacle reaching three pages; Word ignores it.  So a value above 2^31 is read as the signed
+     * 32-bit value it is, and a negative distance is none.  @since 17.3.9
+     */
+    public static double wrapDistance(Long v) {
+    	if (v == null) return 0;
+    	long emu = v.longValue();
+    	if (emu > Integer.MAX_VALUE && emu <= 0xFFFFFFFFL) emu -= 0x100000000L;
+    	return emu <= 0 ? 0 : emu / EMU_PER_PT;
     }
 
     private static String fmt(double pt) {

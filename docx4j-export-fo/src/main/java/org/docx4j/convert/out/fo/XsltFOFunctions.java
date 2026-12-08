@@ -892,12 +892,9 @@ public class XsltFOFunctions {
 				: side==org.docx4j.dml.wordprocessingDrawing.STWrapText.RIGHT ? "right"
 				: side==org.docx4j.dml.wordprocessingDrawing.STWrapText.LARGEST ? "largest" : "both";
 		container.setAttribute(WordLayoutFixups.HINT_TEXTBOX_BESIDE,
-				FOTextBoxes.pt(emuPt(anchor.getDistL())) + " " + FOTextBoxes.pt(emuPt(anchor.getDistR())) + " "
-				+ FOTextBoxes.pt(emuPt(anchor.getDistB())) + " " + s);
-    }
-
-    private static double emuPt(Long emu) {
-		return emu==null ? 0 : emu / 12700d;
+				FOTextBoxes.pt(org.docx4j.model.images.WordXmlPictureE20.wrapDistance(anchor.getDistL())) + " "
+				+ FOTextBoxes.pt(org.docx4j.model.images.WordXmlPictureE20.wrapDistance(anchor.getDistR())) + " "
+				+ FOTextBoxes.pt(org.docx4j.model.images.WordXmlPictureE20.wrapDistance(anchor.getDistB())) + " " + s);
     }
 
     /** The width in points of the line round the shape (wps:spPr/a:ln): 0 where there is
