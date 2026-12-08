@@ -4409,6 +4409,7 @@ public final class Corpus {
 		PROBES.add(wpMeasureProbe());
 		for (String v : new String[] { "last", "next", "kept", "tall" }) PROBES.add(floatEmptyAnchorProbe(v));
 		for (String v : new String[] { "last", "next", "kept", "tall" }) PROBES.add(floatEmptyAnchorProbe(v, true));
+		for (String v : new String[] { "keeplines", "bare" }) PROBES.add(floatAnchorKeepLinesProbe(v));
 		PROBES.add(conflictingGridProbe());
 		PROBES.add(emergencyBreakRunsProbe());
 		PROBES.add(cellIndentProbe());
@@ -11839,6 +11840,40 @@ public final class Corpus {
 				d.pageBreak();
 			}
 			d.para("after").add();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * float-anchor-keeplines-&lt;variant&gt; (17.3.9; fork fop/CR-072 §6, be1fd554f4).  docx4j writes a floating table
+	 * as an fo:float inside its anchor paragraph's block, so the anchor's w:keepLines (keep-together, inherited) holds
+	 * every row together and the table cannot split; be1fd554f4's anchor is an empty Heading 1 with keepLines.  Does
+	 * Word let a paragraph's keepLines (and keepNext, as a heading has) hold a table floating from it?  As
+	 * float-empty-anchor-next (35 exact 14pt filler lines, a full-width text-anchored table of 15 exact 16pt rows at
+	 * tblpY 0 crossing the foot), the anchor: (keeplines) w:keepLines and w:keepNext, holding the text "anchor"; (bare)
+	 * the same with no runs.  Read which rows fall on which page and where the anchor goes.
+	 * @since 17.3.9
+	 */
+	private static Probe floatAnchorKeepLinesProbe(String variant) {
+		return new Probe("float-anchor-keeplines-" + variant,
+				"a full-width text-anchored floating table crossing the page's foot, its anchor paragraph keepLines and "
+				+ "keepNext (" + variant + "), paragraphs after.  Read which rows fall on which page and where the anchor goes",
+				() -> {
+			Doc d = Doc.create(15);
+			d.para("float-anchor-keeplines, " + variant).line(280, STLineSpacingRule.EXACT).before(0).after(0).add();
+			for (int i = 1; i <= 35; i++) {
+				d.para("filler " + i).line(280, STLineSpacingRule.EXACT).before(0).after(0).add();
+			}
+			Doc.Table t = new Doc.Table(4513, 4513).fixedLayout().floating("text", "margin", 0, null, 0, null);
+			for (int r = 1; r <= 15; r++) {
+				t.rowOf(320, org.docx4j.wml.STHeightRule.EXACT, t.cell("row " + r, SERIF, 20, 1, 4513),
+						t.cell("r" + r, SERIF, 20, 1, 4513));
+			}
+			d.add(t.build());
+			String run = variant.equals("bare") ? "" : r(null, "anchor");
+			d.add(rawP("<w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"280\" "
+					+ "w:lineRule=\"exact\"/></w:pPr>" + run));
+			for (int i = 1; i <= 6; i++) d.para("after " + i + " " + prose(2, i)).after(160).add();
 			return d.pkg();
 		});
 	}
