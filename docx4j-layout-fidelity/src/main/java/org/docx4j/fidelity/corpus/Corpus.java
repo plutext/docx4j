@@ -4417,6 +4417,7 @@ public final class Corpus {
 		PROBES.add(cantSplitAutoHeaderProbe(15));
 		for (int mode : new int[] { 12, 14 }) PROBES.add(cantSplitAutoHeaderProbe(mode));
 		for (int mode : new int[] { 14, 15 }) PROBES.add(cantSplitMixedHeaderProbe(mode));
+		for (int mode : new int[] { 14, 15 }) PROBES.add(cantSplitTallerThanPageProbe(mode));
 		PROBES.add(conflictingGridProbe());
 		PROBES.add(emergencyBreakRunsProbe());
 		PROBES.add(cellIndentProbe());
@@ -12088,6 +12089,44 @@ public final class Corpus {
 				}
 				d.add(rawTbl(t.toString()));
 				d.pageBreak();
+			}
+			d.para("after").add();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * table-cantsplit-taller-than-page[-compat14] (17.3.9, after gold-w6; the fork's item 108 fix (a)).  Word sets a
+	 * w:cantSplit row whole under a repeated header, past the foot where it must; but a kept row taller than the whole
+	 * page body, with no header, cannot be set whole without running off the paper.  Does Word divide it, and where
+	 * does it start: in the room left on the page, or at the top of the next?  Two tables, no w:tblHeader, every row
+	 * w:cantSplit, 12pt on exact 14pt lines (about 49 a page): (A) rows of 10, 60 and 10 lines; after a page break, (B)
+	 * rows of 60 and 10 lines, the tall row opening the table.  Read where each row starts and ends, on which pages,
+	 * and whether any line runs past the foot.
+	 * @since 17.3.9
+	 */
+	private static Probe cantSplitTallerThanPageProbe(int mode) {
+		return new Probe("table-cantsplit-taller-than-page" + (mode == 15 ? "" : "-compat" + mode),
+				"w:cantSplit rows, no header: a 60-line row (taller than the page) after a 10-line row, then opening a "
+				+ "table.  Read where each row starts and ends and whether any line runs past the foot", () -> {
+			Doc d = Doc.create(mode);
+			String sp = "<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"280\" w:lineRule=\"exact\"/></w:pPr>";
+			String[] names = { "A", "B" };
+			int[][] tables = { { 10, 60, 10 }, { 60, 10 } };
+			for (int t = 0; t < tables.length; t++) {
+				d.para("table " + names[t] + ", mode " + mode).noLabel().font(SANS, 16).add();
+				StringBuilder x = new StringBuilder("<w:tblPr><w:tblW w:w=\"9026\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>"
+						+ BORDERS + "</w:tblPr>" + grid(4513, 4513));
+				for (int r = 1; r <= tables[t].length; r++) {
+					int n = tables[t][r - 1];
+					x.append("<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w=\"4513\" w:type=\"dxa\"/></w:tcPr>");
+					for (int i = 1; i <= n; i++) {
+						x.append("<w:p>").append(sp).append(txt(names[t] + " row " + r + " (" + n + ") line " + i)).append("</w:p>");
+					}
+					x.append("</w:tc>").append(tc(4513, null, txt(names[t] + "r" + r))).append("</w:tr>");
+				}
+				d.add(rawTbl(x.toString()));
+				if (t == 0) d.pageBreak();
 			}
 			d.para("after").add();
 			return d.pkg();
