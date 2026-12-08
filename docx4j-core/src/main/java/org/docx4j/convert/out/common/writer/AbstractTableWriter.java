@@ -228,7 +228,8 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
     } else {
     	// a fixed-layout table, or one this format cannot measure, whose own width
     	// contradicts its grid (CR-041); else a percentage width the grid is scaled to
-    	int[] scaled = statedWidthColumns(context, table);
+    	int[] scaled = cellWidthColumns(context, table);
+    	if (scaled == null) scaled = statedWidthColumns(context, table);
     	if (scaled == null) scaled = scaleGridToPercentageWidth(context, table);
     	if (scaled != null) table.setAutofitColumnWidths(scaled);
     }
@@ -902,6 +903,135 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 			log.warn("Stated table width skipped: " + e.getMessage(), e);
 			return null;
 		}
+	}
+
+	/** How far, in twips, two statements of one column's width may differ and still agree
+	 *  ({@link #cellWidthColumns}).  @since 17.3.9 */
+	private static final int CELL_WIDTH_AGREEMENT = 15;
+
+	/**
+	 * The columns of a fixed-layout table whose cells agree with one another, and with the
+	 * table's {@code w:tblW}, on widths its {@code w:tblGrid} does not have: the cells'
+	 * widths, as Word lays such a table out - or null where the grid stands.
+	 *
+	 * <p>Word lays a fixed table out on its cells' {@code w:tcW} and writes the grid from
+	 * them; a grid that says otherwise is a generator's.  Measured on Word's PDF of the
+	 * table-fixed-conflicting-grid probe (17.3.9; {@code w:tblW} 10116, mode 15): cells of
+	 * 2000 / 5000 / 3116 over a grid of 3 x 3372 are drawn 100.1 / 249.9 / 156.1pt wide,
+	 * and cells of 3 x 3372 over a grid of 3 x 5396 (1.6 times the width) 168.8 / 168.6 /
+	 * 168.8pt; Word's re-save of each has the cells' widths as its grid.  docx4j drew the
+	 * grids: the first table's rules 3.4pt and 6.4pt from Word's, the second 303pt too wide
+	 * and its third column off the page.  A row of {@code w:gridBefore} and
+	 * {@code w:gridAfter} whose cells repeat the grid's widths is drawn on the grid, its
+	 * {@code w:wBefore} and {@code w:wAfter} ignored, as before.</p>
+	 *
+	 * <p>Only where the reading is not in doubt: the table is fixed, directly in the body
+	 * and states its width in twips; every cell of every row states a width in twips; every
+	 * column has a cell spanning it alone, all of which agree (to {@value
+	 * #CELL_WIDTH_AGREEMENT} twips), and every spanning cell is the sum of its columns;
+	 * those widths sum to the table's width within 1%; and some column differs from the
+	 * grid's by more than 1% of the table's width.  Rows that disagree with one another - a
+	 * Word compare's merge of two tables' grids, which Word keeps on re-saving and draws at
+	 * neither its grid nor any row's cells (the ndb cut's aeb0ace263; rule not derived) -
+	 * keep the grid, and so does an autofit table, which {@link #statedWidthColumns} and the
+	 * content pass answer for.  {@link #REFIT_STALE_GRID} {@code false} draws the grid as
+	 * written.</p>
+	 *
+	 * @return column widths in twips, or null
+	 * @since 17.3.9
+	 */
+	protected int[] cellWidthColumns(AbstractWmlConversionContext context, AbstractTableWriterModel table) {
+		if (!refitStaleGrid()) return null;
+		try {
+			org.docx4j.wml.CTTblPrBase tblPr = table.getEffectiveTableStyle().getTblPr();
+			if (tblPr == null || tblPr.getTblLayout() == null
+					|| tblPr.getTblLayout().getType() != org.docx4j.wml.STTblLayoutType.FIXED) {
+				return null;
+			}
+			org.docx4j.wml.TblWidth tblW = tblPr.getTblW();
+			int stated = tblW != null && tblW.getW() != null && "dxa".equals(tblW.getType())
+					? tblW.getW().intValue() : 0;
+			if (stated <= 0) return null;
+			if (cellSpacingTwips(tblPr) != 0) return null;
+			if (!Boolean.TRUE.equals(inBody(context, table))) return null;
+			int cols = table.getColCount();
+			int[] grid = gridWidths(table, cols);
+			if (grid == null) return null;
+			int[] cells = agreedCellWidths(table, cols);
+			if (cells == null) return null;
+			long total = sum(cells);
+			if (Math.abs(total - stated) * 100 > stated) return null;
+			if (!differs(cells, grid, total)) return null;
+			if (log.isDebugEnabled()) {
+				log.debug("the cells' w:tcW " + join(cells) + " contradict w:tblGrid " + join(grid)
+						+ "; laying the fixed table out on the cells");
+			}
+			return org.docx4j.model.table.AutofitLayout.scaleToTotal(cells, stated);
+		} catch (Exception e) {
+			log.warn("Cell widths skipped: " + e.getMessage(), e);
+			return null;
+		}
+	}
+
+	/** The table's own cell spacing in twips; -1 where it is stated in another unit. */
+	private static int cellSpacingTwips(org.docx4j.wml.CTTblPrBase tblPr) {
+		org.docx4j.wml.TblWidth sp = tblPr == null ? null : tblPr.getTblCellSpacing();
+		if (sp == null || sp.getW() == null || sp.getW().intValue() <= 0) return 0;
+		if (sp.getType() != null && !"dxa".equals(sp.getType())) return -1;
+		return sp.getW().intValue();
+	}
+
+	/** Whether some column of {@code a} is more than 1% of the table's width from its
+	 *  column of {@code b}, or the two sums are. */
+	private static boolean differs(int[] a, int[] b, long total) {
+		long sa = 0, sb = 0;
+		for (int i = 0; i < a.length; i++) {
+			if ((long) Math.abs(a[i] - b[i]) * 100 > total) return true;
+			sa += a[i];
+			sb += b[i];
+		}
+		return Math.abs(sa - sb) * 100 > total;
+	}
+
+	/**
+	 * The column widths every row's cells agree on, or null: every cell states a
+	 * {@code w:tcW} in twips, every column has a cell spanning it alone, those agree to
+	 * {@value #CELL_WIDTH_AGREEMENT} twips (the first row's standing), and each spanning cell
+	 * is the sum of its columns to that tolerance a column.
+	 */
+	private static int[] agreedCellWidths(AbstractTableWriterModel table, int cols) {
+		if (cols <= 0) return null;
+		int[] w = new int[cols];
+		java.util.Arrays.fill(w, -1);
+		for (int pass = 0; pass < 2; pass++) {
+			for (TableModelRow row : table.getRows()) {
+				for (int c = 0; c < row.size() && c < cols; c++) {
+					TableModelCell cell = row.get(c);
+					if (cell == null || cell.isDummy()) continue;
+					org.docx4j.wml.TblWidth tcW = cell.getTcPr() == null ? null : cell.getTcPr().getTcW();
+					if (tcW == null || tcW.getW() == null || tcW.getW().intValue() <= 0
+							|| (tcW.getType() != null && !"dxa".equals(tcW.getType()))) {
+						return null;
+					}
+					int v = tcW.getW().intValue();
+					int span = Math.max(1, cell.getColspan());
+					if (pass == 0) {
+						if (span != 1) continue;
+						if (w[c] < 0) w[c] = v;
+						else if (Math.abs(w[c] - v) > CELL_WIDTH_AGREEMENT) return null;
+					} else if (span > 1) {
+						if (c + span > cols) return null;
+						long s = 0;
+						for (int k = c; k < c + span; k++) s += w[k];
+						if (Math.abs(s - v) > (long) CELL_WIDTH_AGREEMENT * span) return null;
+					}
+				}
+			}
+			if (pass == 0) {
+				for (int p : w) if (p <= 0) return null;
+			}
+		}
+		return w;
 	}
 
 	private static int sum(int[] a) {
