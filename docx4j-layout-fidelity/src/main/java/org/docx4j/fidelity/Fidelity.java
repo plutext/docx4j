@@ -127,6 +127,8 @@ public final class Fidelity {
 		System.out.println("             change to the extractor or the pairing can be re-baselined on the old renders.");
 		System.out.println("       -Dfidelity.only=id,id       restricts render/compare/run/score to those documents");
 		System.out.println("       -Dfidelity.timeoutSeconds=N per-document conversion timeout in score (default 120)");
+		System.out.println("       -Dfidelity.long=include|skip|only  the corpus's long.txt documents in score (default include)");
+		System.out.println("       -Dfidelity.longTimeoutSeconds=N    their timeout (default 600)");
 		System.out.println("       -Dfidelity.threads=N        documents scored at once (default 12; 1 = sequential); same files");
 		System.out.println("       -Dfidelity.layoutCache=dir|off  where Word's PDFs' layouts are kept (default ~/.cache/docx4j-fidelity/layouts)");
 		System.out.println("       -Ddocx4j.xxx=yyy            sets that docx4j property, to measure a behaviour toggle");
@@ -299,6 +301,8 @@ public final class Fidelity {
 	static final class Job {
 		final File corpusDir, refPdfDir, outDir, baselineCsv, logFile, fopDir;
 		final String basis;
+		/** Its listed long documents ({@link #LONG_LIST}), scored or not as {@code -Dfidelity.long} says. */
+		final java.util.Set<String> longIds;
 		final File[] docs;
 		final Scoreboard.Row[] rows;
 		final String[] classLines;
@@ -308,7 +312,7 @@ public final class Fidelity {
 		/** Where this corpus's lines go: its log file, or null for this process's own output. */
 		java.io.OutputStream log;
 
-		Job(File corpusDir, File refPdfDir, File outDir, File baselineCsv, File logFile) {
+		Job(File corpusDir, File refPdfDir, File outDir, File baselineCsv, File logFile) throws java.io.IOException {
 			this.corpusDir = corpusDir;
 			this.refPdfDir = refPdfDir;
 			this.outDir = outDir;
@@ -316,7 +320,12 @@ public final class Fidelity {
 			this.logFile = logFile;
 			this.fopDir = new File(outDir, "fop");
 			this.basis = basis(corpusDir);
-			this.docs = docxFiles(corpusDir);
+			this.longIds = longDocuments(corpusDir);
+			this.docs = scoredFiles(corpusDir, longIds);
+			if (!longIds.isEmpty()) {
+				System.out.println(corpusDir + ": " + longIds.size() + " long documents listed, -Dfidelity.long="
+						+ longMode() + "; " + docs.length + " to score");
+			}
 			Arrays.sort(docs, Comparator.comparingLong(File::length).thenComparing(File::getName));
 			this.rows = new Scoreboard.Row[docs.length];
 			this.classLines = new String[docs.length];
@@ -455,7 +464,8 @@ public final class Fidelity {
 			List<String> classLine = new ArrayList<>();
 			long[] timing = new long[TIMINGS.length];
 			try {
-				row = scoreOne(docx, ref, job.fopDir, id, timeoutSeconds, job.done, job.docs.length, classLine, timing);
+				int timeout = job.longIds.contains(id) ? Integer.getInteger("fidelity.longTimeoutSeconds", 600) : timeoutSeconds;
+				row = scoreOne(docx, ref, job.fopDir, id, timeout, job.done, job.docs.length, classLine, timing);
 			} catch (Throwable t) { // scoreOne catches its own; this is a pool task's last line
 				row = errorRow(id, docx.length(), t);
 			}
@@ -780,6 +790,53 @@ public final class Fidelity {
 			if (s.trim().equals(id)) return true;
 		}
 		return false;
+	}
+
+	/**
+	 * A corpus's long documents (17.3.9): the ids listed in {@value #LONG_LIST} in its folder, one a line, '#'
+	 * starting a comment.  {@code -Dfidelity.long=include} (the default) scores them with the others; {@code skip}
+	 * leaves them out (the fast gate); {@code only} scores them alone.  A listed document always gets
+	 * {@code -Dfidelity.longTimeoutSeconds} (default 600) instead of the usual timeout, so it never fails by
+	 * timing out on a busy machine.
+	 *
+	 * <p>Listed are documents of 100 Word pages or more.  A few of them find what only length shows (pagination rules,
+	 * small errors adding up over hundreds of rows: 11657, 12301, 5fbd8a7228), but as a group they hold most of a
+	 * gate's render time and much of its noise, and give little else (Jason, 2026-12-09: "yes, build it").  So a
+	 * routine change is gated without them, and a change to pagination or line pitch, a renderer drop or a release
+	 * with them.</p>
+	 */
+	static final String LONG_LIST = "long.txt";
+
+	static java.util.Set<String> longDocuments(File corpusDir) throws java.io.IOException {
+		java.util.Set<String> ids = new java.util.TreeSet<>();
+		File list = new File(corpusDir, LONG_LIST);
+		if (!list.isFile()) return ids;
+		for (String line : java.nio.file.Files.readAllLines(list.toPath(), UTF8)) {
+			int hash = line.indexOf('#');
+			String id = (hash < 0 ? line : line.substring(0, hash)).trim();
+			if (!id.isEmpty()) ids.add(id);
+		}
+		return ids;
+	}
+
+	/** {@code -Dfidelity.long}: include, skip or only.  @since 17.3.9 */
+	static String longMode() {
+		String mode = System.getProperty("fidelity.long", "include").trim();
+		if (!mode.equals("include") && !mode.equals("skip") && !mode.equals("only")) {
+			throw new IllegalArgumentException("-Dfidelity.long=" + mode + ": include, skip or only");
+		}
+		return mode;
+	}
+
+	/** The documents a scoring run takes from this corpus, by {@link #longMode()}.  @since 17.3.9 */
+	static File[] scoredFiles(File corpusDir, java.util.Set<String> longIds) {
+		String mode = longMode();
+		List<File> out = new ArrayList<>();
+		for (File f : docxFiles(corpusDir)) {
+			boolean isLong = longIds.contains(f.getName().replaceAll("\\.docx$", ""));
+			if (mode.equals("include") || (mode.equals("skip") && !isLong) || (mode.equals("only") && isLong)) out.add(f);
+		}
+		return out.toArray(new File[0]);
 	}
 
 	static File[] docxFiles(File dir) {

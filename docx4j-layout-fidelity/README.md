@@ -754,7 +754,16 @@ java -cp "$CP" org.docx4j.fidelity.Fidelity score <corpusDir> <refPdfDir> <outDi
 # -Dfidelity.timeoutSeconds=120  per-document conversion timeout (default 120)
 # -Dfidelity.only=id,id          restricts the run to those documents
 # -Dfidelity.threads=N           documents at once (default 12; 1 = sequential); see "Scoring in parallel" below
+# -Dfidelity.long=include|skip|only  the corpusDir's long.txt documents: all (default), left out, alone
+# -Dfidelity.longTimeoutSeconds=600  their timeout, always
 ```
+
+**Long documents (17.3.9).** A corpus may list its long documents (100 Word pages or more) in `long.txt` beside
+its docx files, one id a line, `#` starting a comment. A few of them find what only length shows (pagination rules;
+small errors adding up over hundreds of rows), but as a group they held most of a gate's render time, its memory
+(a gate's peak 15.5 GB against 5.3 GB without them, x642) and much of its noise. So a routine change is gated with
+`-Dfidelity.long=skip` (r7910's `LONG=skip gate.sh ...`), and a change to pagination or line pitch, a renderer drop
+or a release with them. Listed documents always get the longer timeout, so a busy machine cannot fail them.
 
 Every `<id>.docx` in `corpusDir` that has an `<id>.pdf` in `refPdfDir` (the Word
 PDF of the same basename) is rendered to `<outDir>/fop/<id>.pdf` (and `.fo`) and
