@@ -20,7 +20,7 @@ public class ConversionScriptTest {
 	@Test
 	public void markupIsHiddenInBothFieldModesByDefault() {
 		for (boolean update : new boolean[] { false, true }) {
-			String s = ConversionScript.script(update, false);
+			String s = ConversionScript.script(update, ConversionScript.Markup.OFF);
 			assertTrue(s, s.contains(HIDE));
 			assertTrue(s, s.contains("RevisionsFilter.Markup = WdRevisionsMarkupNone"));
 			assertTrue(s, s.contains("wordDocument.PrintRevisions = False"));
@@ -31,17 +31,50 @@ public class ConversionScriptTest {
 	@Test
 	public void showMarkupLeavesTheDisplayAlone() {
 		for (boolean update : new boolean[] { false, true }) {
-			String s = ConversionScript.script(update, true);
+			String s = ConversionScript.script(update, ConversionScript.Markup.ON);
 			assertFalse(s, s.contains(HIDE));
 			assertFalse(s, s.contains("PrintRevisions"));
 			assertEquals(update, s.contains(UPDATE));
 		}
 	}
 
+	/** {@code inline}: all markup shown, the revisions inline, set before the conversion; the
+	 *  other modes' scripts do not change for it. */
+	@Test
+	public void inlineShowsAllMarkupWithTheRevisionsInline() {
+		for (boolean update : new boolean[] { false, true }) {
+			String s = ConversionScript.script(update, ConversionScript.Markup.INLINE);
+			assertFalse(s, s.contains(HIDE));
+			assertTrue(s, s.contains("ActiveWindow.View.ShowRevisionsAndComments = True"));
+			assertTrue(s, s.contains("RevisionsFilter.Markup = 2"));
+			assertTrue(s, s.contains("View.MarkupMode = 1"));
+			assertTrue(s, s.contains("wordDocument.PrintRevisions = True"));
+			assertTrue(s, s.contains("fidelity.showMarkup=inline"));
+			assertTrue(s.indexOf("MarkupMode = 1") < s.indexOf("wordDocument.SaveAs"));
+			assertEquals(update, s.contains(UPDATE));
+		}
+		assertFalse(ConversionScript.script(false, ConversionScript.Markup.OFF).contains("MarkupMode"));
+		assertFalse(ConversionScript.script(false, ConversionScript.Markup.ON).contains("MarkupMode"));
+	}
+
+	@Test
+	public void theMarkupProperty() {
+		assertEquals(ConversionScript.Markup.OFF, ConversionScript.Markup.of(null));
+		assertEquals(ConversionScript.Markup.OFF, ConversionScript.Markup.of("false"));
+		assertEquals(ConversionScript.Markup.ON, ConversionScript.Markup.of("true"));
+		assertEquals(ConversionScript.Markup.INLINE, ConversionScript.Markup.of("inline"));
+		assertEquals("inline", ConversionScript.Markup.INLINE.manifest);
+	}
+
+	@Test(expected = IllegalArgumentException.class)
+	public void anUnknownMarkupValueStopsTheRun() {
+		ConversionScript.Markup.of("balloons");
+	}
+
 	/** The markup is hidden after the open and before the update and the conversion. */
 	@Test
 	public void markupIsHiddenBeforeTheFieldUpdateAndTheConversion() {
-		String s = ConversionScript.script(true, false);
+		String s = ConversionScript.script(true, ConversionScript.Markup.OFF);
 		int open = s.indexOf("Documents.Open(");
 		int hide = s.indexOf(HIDE);
 		int update = s.indexOf(UPDATE);
@@ -52,7 +85,7 @@ public class ConversionScriptTest {
 	/** It is documents4j's own script otherwise: the same exit codes, the same SaveAs. */
 	@Test
 	public void itIsStillDocuments4jsScript() {
-		String s = ConversionScript.script(false, false);
+		String s = ConversionScript.script(false, ConversionScript.Markup.OFF);
 		for (String line : new String[] {
 				"WScript.Quit -6", "WScript.Quit -2", "WScript.Quit -3", "WScript.Quit -4", "WScript.Quit 2",
 				"wordDocument.SaveAs outputFile, formatEnumeration",

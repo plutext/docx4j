@@ -123,7 +123,10 @@ the manifest names it (`wordConvertScript=`).
 - **Review markup hidden** (`markup=off`). Word paints comment balloons and tracked changes into
   its PDF by the application's display-for-review state, not the document's. A cut once put balloon
   text into eight commented documents and scaled their pages to make room. The script turns the
-  display off before it converts.
+  display off before it converts. A set of tracked documents can instead be cut with
+  `-Dfidelity.showMarkup=inline` (`markup=inline`): all markup, the revisions inline, no balloons,
+  set by the script. That is how docx4j paints w:ins and w:del, and how Word for Mac's PDFs show
+  them. Documents with comments stay out of such a set, since docx4j draws no balloons.
 - **`SaveAs <pdf>, 17`** (wdFormatPDF), as documents4j's own script does. It passes no export options,
   so Word's own apply. `pdfExport=` records what the PDFs show of them: PDF version, producer,
   tagged or not, bookmarks, PDF/A, and any fonts left unembedded. Moving to `ExportAsFixedFormat` or

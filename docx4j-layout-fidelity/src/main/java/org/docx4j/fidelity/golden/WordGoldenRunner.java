@@ -55,8 +55,10 @@ import org.docx4j.wml.CTCompatSetting;
  * turn the display of comment balloons and tracked changes off before converting, since Word's
  * PDF follows the <em>application's</em> display-for-review state and a set otherwise depends
  * on what the machine was last left showing - which is what put balloon text into one corpus's
- * commented documents. {@code -Dfidelity.showMarkup=true} leaves the display alone; the
- * manifest records it as {@code markup=off|on}.</p>
+ * commented documents. {@code -Dfidelity.showMarkup=true} leaves the display alone, and
+ * {@code -Dfidelity.showMarkup=inline} shows all markup with the revisions inline and no
+ * balloons (for a set of tracked documents); the manifest records it as
+ * {@code markup=off|on|inline}.</p>
  *
  * <p><b>And the machine's own state is recorded with them</b>: whether Office's connected
  * experiences were on - which decides whether the cloud fonts counted as installed, and
