@@ -479,10 +479,24 @@ public final class PdfLayoutExtractor {
 		 * changes nothing except where the nominal size is not the drawn one.  Both sides
 		 * of the comparison go through it.
 		 *
+		 * <p><b>Nor is the nominal size ever more than the drawn one</b> (17.3.9).  The
+		 * opposite case is the whole page in Word for Mac's PDFs: Quartz draws in a 300 dpi
+		 * device space under a CTM of 0.24, with {@code 1 Tf} and a text matrix of 46 for
+		 * 11.04pt Calibri, so {@code getFontSizeInPt()} reads <b>46</b>.  The larger of the
+		 * two was then 46, the baseline tolerance 0.3 em = 13.8pt, more than the 13.4pt
+		 * between two lines, and every pair of lines was read as one, its glyphs interleaved
+		 * by x ("TThhee rTaetiancgh"): 196 of 871 documents read at twice their line pitch.
+		 * So the nominal size counts up to the glyph's drawn height ({@code getYScale()},
+		 * which the horizontal scaling {@code Tz} does not touch) and no further.  Measured
+		 * on every glyph of the four corpora and the probes, Word's PDFs and ours (35.6
+		 * million): the same em but for 8,259 glyphs in 39 PDFs, text in scaled drawings
+		 * read up to 931pt where it is drawn at 5 to 16pt, which this reads at their drawn
+		 * size too.
+		 *
 		 * @since 17.2.0
 		 */
 		private static float em(TextPosition tp) {
-			return Math.max(tp.getFontSizeInPt(), tp.getXScale());
+			return Math.max(Math.min(tp.getFontSizeInPt(), Math.abs(tp.getYScale())), tp.getXScale());
 		}
 
 		private void formLines(int pageIndex) {
