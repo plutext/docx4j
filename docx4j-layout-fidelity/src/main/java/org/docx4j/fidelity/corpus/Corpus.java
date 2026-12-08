@@ -4399,6 +4399,10 @@ public final class Corpus {
 		PROBES.add(pctAutofitGridProbe(15));
 		PROBES.add(cellNeighbourBorderProbe());
 		PROBES.add(compressionCapProbe());
+		for (String variant : new String[] { "alone", "preset", "preset-without", "none" }) {
+			PROBES.add(wpJustificationProbe(variant, 14));
+		}
+		PROBES.add(wpJustificationProbe("alone", 15));
 		PROBES.add(keepChainRoomProbe(14));
 		PROBES.add(keepChainRoomProbe(15));
 		PROBES.add(ccmpTextLayerProbe());
@@ -10362,6 +10366,13 @@ public final class Corpus {
 	 *  rather than added to the body.  @since 17.3.1 (CR-001 batch 52) */
 	private static void compressionCase(Doc d, java.util.function.Consumer<P> sink, String series, String font,
 			int cPct, int sPct, Integer kGiven, boolean labelled) throws Exception {
+		compressionCase(d, sink, series, font, font, cPct, sPct, kGiven, labelled);
+	}
+
+	/** As above, measured in font and written in docxFont: a face this host lacks, with font's advances
+	 *  (Courier New, built with Liberation Mono's).  @since 17.3.9 */
+	private static void compressionCase(Doc d, java.util.function.Consumer<P> sink, String series, String font,
+			String docxFont, int cPct, int sPct, Integer kGiven, boolean labelled) throws Exception {
 		final int halfPts = 24;
 		double c = cPct / 100.0, s = sPct / 100.0;
 		double measure = labelled ? 468.0 - 567 / 20.0 : 468.0;
@@ -10370,18 +10381,28 @@ public final class Corpus {
 		int k = -1;
 		String next = null;
 		double bestErr = Double.MAX_VALUE;
-		for (int kk = kGiven != null ? kGiven : Math.max(6, k0 - 4);
-				kk <= (kGiven != null ? kGiven : Math.min(36, k0 + 4)); kk++) {
-			double target = kk * space * (1 + s) - (kk + 1) * space * (1 - c);
-			if (target < 1.6 * space) continue;
-			String word = builtWord(target, font, halfPts);
-			// in c, plus a little for straying from k0, so a tie goes to the nearer k
-			double err = Math.abs(advance(word, font, halfPts) - target) / ((kk + 1) * space)
-					+ 0.0001 * Math.abs(kk - k0);
-			if (err < bestErr) {
-				bestErr = err;
-				k = kk;
-				next = word;
+		// the narrowest word a first line can be made of: a monospaced face's space is as wide as a letter,
+		// so a line of many spaces cannot be built in it (17.3.9: Courier New)
+		double narrowest = Double.MAX_VALUE;
+		for (String w : PLAIN_WORDS) if (w.indexOf('f') < 0) narrowest = Math.min(narrowest, advance(w, font, halfPts));
+		// the window round k0; where nothing in it can be built (a monospaced face), every k from 6 to 36
+		for (int pass = 0; pass < 2 && k < 0; pass++) {
+			boolean window = pass == 0;
+			if (!window && kGiven != null) break;
+			for (int kk = kGiven != null ? kGiven : (window ? Math.max(6, k0 - 4) : 6);
+					kk <= (kGiven != null ? kGiven : (window ? Math.min(36, k0 + 4) : 36)); kk++) {
+				double target = kk * space * (1 + s) - (kk + 1) * space * (1 - c);
+				if (target < 1.6 * space) continue;
+				if (measure - kk * space * (1 + s) - 1.0 < (kk + 1) * narrowest) continue;
+				String word = builtWord(target, font, halfPts);
+				// in c, plus a little for straying from k0, so a tie goes to the nearer k
+				double err = Math.abs(advance(word, font, halfPts) - target) / ((kk + 1) * space)
+						+ 0.0001 * Math.abs(kk - k0);
+				if (err < bestErr) {
+					bestErr = err;
+					k = kk;
+					next = word;
+				}
 			}
 		}
 		if (k < 0) {
@@ -10431,11 +10452,11 @@ public final class Corpus {
 		String id = series + "-c" + String.format("%02d", cPct) + "-s" + String.format("%02d", sPct)
 				+ (kGiven != null ? "-k" + k : "");
 		P marker = d.para(String.format(java.util.Locale.ROOT, "case %s, %s%s: k %d, next \"%s\" %.2fpt, "
-				+ "c %.1f%%, s %.1f%%, w:ind right %d", id, font, labelled ? " numbered" : "", k, next,
+				+ "c %.1f%%, s %.1f%%, w:ind right %d", id, docxFont, labelled ? " numbered" : "", k, next,
 				nextWidth, 100 * cBuilt, 100 * sBuilt, rightTw))
 				.noLabel().font(SANS, 16).before(120).build();
 		sink.accept(marker);
-		Doc.Para p = d.para(line + " " + next + " " + JUST_TAIL).noLabel().font(font, halfPts)
+		Doc.Para p = d.para(line + " " + next + " " + JUST_TAIL).noLabel().font(docxFont, halfPts)
 				.jc(JcEnumeration.BOTH).suppressAutoHyphens();
 		if (labelled) p.numPr(40, 0).indent(567, 0, 567);
 		P built = p.build();
@@ -10995,6 +11016,83 @@ public final class Corpus {
 			t.rowOf(null, null, t.cellOf(9360, null, inCell.toArray(new P[0])));
 			d.add(t.build());
 			d.para("after. " + prose(1)).before(240).add();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * The w:compat flags of Word's WordPerfect 6.x layout options as the bench's Texas statutes carry them
+	 * (041ec70002 and three more, mode 14, Courier New 12pt, justified): w:wpJustification among 36.
+	 * @since 17.3.9
+	 */
+	private static final String[] WP_PRESET = { "useSingleBorderforContiguousCells", "wpJustification",
+			"noTabHangInd", "subFontBySize", "suppressBottomSpacing", "truncateFontHeightsLikeWP6", "usePrinterMetrics",
+			"wrapTrailSpaces", "footnoteLayoutLikeWW8", "shapeLayoutLikeWW8", "alignTablesRowByRow",
+			"forgetLastTabAlignment", "doNotUseHTMLParagraphAutoSpacing", "layoutRawTableWidth",
+			"layoutTableRowsApart", "useWord97LineBreakRules", "doNotSnapToGridInCell", "selectFldWithFirstOrLastChar",
+			"doNotWrapTextWithPunct", "doNotUseEastAsianBreakRules", "useWord2002TableStyleRules",
+			"useNormalStyleForList", "doNotUseIndentAsNumberingTabStop", "useAltKinsokuLineBreakRules",
+			"allowSpaceOfSameStyleInTable", "doNotSuppressIndentation", "doNotAutofitConstrainedTables",
+			"autofitToFirstFixedWidthCell", "underlineTabInNumList", "displayHangulFixedWidth",
+			"splitPgBreakAndParaMark", "doNotVertAlignCellWithSp", "doNotBreakConstrainedForcedTable",
+			"doNotVertAlignInTxbx", "useAnsiKerningPairs", "cachedColBalance" };
+
+	/**
+	 * wp-justification-&lt;variant&gt;-compat&lt;mode&gt; (17.3.9; the bench's convert_1000 cut, n623).  Four Texas
+	 * statutes in Courier New 12pt at mode 14 carry Word's WordPerfect 6.x options ({@link #WP_PRESET}) and lose
+	 * 1,449 lines between them, a fifth of the class 2 deficit: Word sets justified lines whose spaces must close
+	 * to 0.917 of their width (041ec70002) where docx4j, which compresses no space below mode 15, leaves the last
+	 * word down.  Which of the 36 flags does it - w:wpJustification is the suspect, and docx4j reads none of
+	 * them - and how far does Word then go?  WordPerfect's own default limit is 60% of a space.
+	 *
+	 * <p>justified-compression-decision's cases (a two-line w:jc="both" paragraph whose next word needs every
+	 * space compressed by c to come up, and stays down at a stretch of s) at c 3 to 50% against s 8, 16, 32 and
+	 * 80%, in Courier New (built with Liberation Mono's advances, which are Courier New's: every glyph 0.6em) and
+	 * Liberation Serif, US Letter with 1 inch margins (the statutes' Legal paper has the same 468pt measure),
+	 * under:</p>
+	 * <ul>
+	 * <li>alone: w:wpJustification and no other flag;</li>
+	 * <li>preset: the 36 flags, as the statutes carry them;</li>
+	 * <li>preset-without: the 35 others;</li>
+	 * <li>none: no flag, the control (mode 14 is taken never to compress).</li>
+	 * </ul>
+	 * <p>and alone at mode 15, where Word compresses anyway (c &lt; s/2, to 24.5%).  Read: did each next word
+	 * come up, and at what space width?</p>
+	 */
+	private static Probe wpJustificationProbe(String variant, int mode) {
+		String flags;
+		switch (variant) {
+		case "alone": flags = "w:wpJustification alone"; break;
+		case "preset": flags = "the 36 w:compat flags of the WordPerfect statutes, w:wpJustification among them"; break;
+		case "preset-without": flags = "the WordPerfect statutes' w:compat flags but w:wpJustification (35)"; break;
+		case "none": flags = "no w:compat flag (the control)"; break;
+		default: throw new IllegalArgumentException(variant);
+		}
+		return new Probe("wp-justification-" + variant + "-compat" + mode,
+				"mode " + mode + ", " + flags + ": justified-compression-decision's two-line w:jc=\"both\" cases, "
+				+ "c 3..50% against s 8, 16, 32 and 80%, in Courier New and Liberation Serif 12pt on a 468pt "
+				+ "measure.  Read whether each next word came up, and the space width of its first line", () -> {
+			Doc d = Doc.create(mode);
+			d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 1440);
+			d.documentDefaultRun(SERIF, 24);
+			for (String flag : WP_PRESET) {
+				boolean wp = flag.equals("wpJustification");
+				if (variant.equals("preset") || (variant.equals("preset-without") && !wp)
+						|| (variant.equals("alone") && wp)) {
+					d.compat(flag, true);
+				}
+			}
+			d.para("wp-justification, mode " + mode + ": " + flags + ".").noLabel().font(SANS, 16).add();
+			int[] cs = { 3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 35, 40, 45, 50 };
+			int[] ss = { 8, 16, 32, 80 };
+			String[][] faces = { { "M", "Liberation Mono", "Courier New" }, { "T", SERIF, SERIF } };
+			for (String[] face : faces) {
+				for (int c : cs) {
+					for (int s : ss) {
+						compressionCase(d, d::add, face[0], face[1], face[2], c, s, null, false);
+					}
+				}
+			}
 			return d.pkg();
 		});
 	}
