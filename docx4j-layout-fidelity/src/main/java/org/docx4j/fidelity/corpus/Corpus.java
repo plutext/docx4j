@@ -4418,6 +4418,7 @@ public final class Corpus {
 		for (int mode : new int[] { 12, 14 }) PROBES.add(cantSplitAutoHeaderProbe(mode));
 		for (int mode : new int[] { 14, 15 }) PROBES.add(cantSplitMixedHeaderProbe(mode));
 		for (int mode : new int[] { 14, 15 }) PROBES.add(cantSplitTallerThanPageProbe(mode));
+		for (int mode : new int[] { 14, 15 }) PROBES.add(headingBeforeTallTableProbe(mode));
 		PROBES.add(conflictingGridProbe());
 		PROBES.add(emergencyBreakRunsProbe());
 		PROBES.add(cellIndentProbe());
@@ -12089,6 +12090,61 @@ public final class Corpus {
 				}
 				d.add(rawTbl(t.toString()));
 				d.pageBreak();
+			}
+			d.para("after").add();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * table-heading-before-tall-table[-compat14] (17.3.9, ndb2; 5fbd8a7228's p93).  Word sets that document's heading
+	 * "Endnote 3 - Legislation history" (w:pageBreakBefore, no w:keepNext) and an empty paragraph alone on a page and
+	 * starts the table after it on the next: a repeated header row (w:tblHeader, w:cantSplit, about 470pt) over
+	 * w:cantSplit rows.  In gold-w6 (mode 14) Word left a header with the title before it where the header and the
+	 * first row fit no page together.  Here they fit a fresh page but not after the heading.  Five cases, each opening
+	 * a page, 12pt on exact 14pt lines (49 a page): (1) the heading (16pt, 6pt before and after, no keeps), an empty
+	 * paragraph, a table of a 28-line header (w:tblHeader, w:cantSplit) over w:cantSplit rows of 20, 10 and 10 lines;
+	 * (2) as 1, the heading w:keepNext and w:keepLines; (3) as 1, the rows not w:cantSplit; (4) as 1, the header not
+	 * w:cantSplit; (5) 20 filler lines, then as 1 with a 12-line header.  Read on which page each case's header and
+	 * first row fall, whether the heading is alone, and whether any row is divided.
+	 * @since 17.3.9
+	 */
+	private static Probe headingBeforeTallTableProbe(int mode) {
+		return new Probe("table-heading-before-tall-table" + (mode == 15 ? "" : "-compat" + mode),
+				"a heading, an empty paragraph, then a table whose repeated header and first kept row fit a fresh page but "
+				+ "not after the heading (five cases).  Read where each header and first row fall and whether the heading is alone", () -> {
+			Doc d = Doc.create(mode);
+			String sp = "<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"280\" w:lineRule=\"exact\"/></w:pPr>";
+			for (int c = 1; c <= 5; c++) {
+				boolean keeps = c == 2, rowsKept = c != 3, headerKept = c != 4;
+				int headerLines = c == 5 ? 12 : 28;
+				if (c > 1) d.pageBreak();
+				if (c == 5) {
+					for (int i = 1; i <= 20; i++) d.para("filler 5." + i).line(280, STLineSpacingRule.EXACT).before(0).after(0).add();
+				}
+				d.add(rawP("<w:pPr>" + (keeps ? "<w:keepNext/><w:keepLines/>" : "")
+						+ "<w:spacing w:before=\"120\" w:after=\"120\"/></w:pPr>"
+						+ "<w:r><w:rPr><w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\"/><w:b/><w:sz w:val=\"32\"/></w:rPr><w:t>case " + c
+						+ " heading</w:t></w:r>"));
+				d.add(rawP(""));
+				StringBuilder t = new StringBuilder("<w:tblPr><w:tblW w:w=\"9026\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>"
+						+ BORDERS + "</w:tblPr>" + grid(4513, 4513));
+				t.append("<w:tr><w:trPr>").append(headerKept ? "<w:cantSplit/>" : "").append("<w:tblHeader/></w:trPr>")
+						.append("<w:tc><w:tcPr><w:tcW w:w=\"4513\" w:type=\"dxa\"/></w:tcPr>");
+				for (int i = 1; i <= headerLines; i++) {
+					t.append("<w:p>").append(sp).append(txt("case " + c + " header line " + i)).append("</w:p>");
+				}
+				t.append("</w:tc>").append(tc(4513, null, txt("header B"))).append("</w:tr>");
+				int[] lines = { 20, 10, 10 };
+				for (int r = 1; r <= lines.length; r++) {
+					t.append("<w:tr>").append(rowsKept ? "<w:trPr><w:cantSplit/></w:trPr>" : "")
+							.append("<w:tc><w:tcPr><w:tcW w:w=\"4513\" w:type=\"dxa\"/></w:tcPr>");
+					for (int i = 1; i <= lines[r - 1]; i++) {
+						t.append("<w:p>").append(sp).append(txt("case " + c + " row " + r + " line " + i)).append("</w:p>");
+					}
+					t.append("</w:tc>").append(tc(4513, null, txt("r" + r))).append("</w:tr>");
+				}
+				d.add(rawTbl(t.toString()));
 			}
 			d.para("after").add();
 			return d.pkg();
