@@ -850,16 +850,16 @@ public final class WordLayoutFixups {
 	}
 
 	/** {@code docx4j.convert.out.fo.wordLayout.wpJustification}: the overflow a justified line under
-	 *  w:wpJustification may keep, a length ("18.9pt") or a share of the line ("4%").  Measured on a 468pt measure
-	 *  (probe wp-justification-capacity): Word kept 18.22pt and refused 19.57pt, whatever the face, size, letters or
-	 *  spaces; 18.9pt is the middle.  Whether it is fixed or a share of the line, wp-justification-measure-compat14
-	 *  is to say.  @since 17.3.9 */
+	 *  w:wpJustification may keep, a share of the line ("3.9%", the default) or a length.  Measured: Word kept 7.96pt
+	 *  and refused 9.22pt on a 234pt measure, 12.93 and 14.14 on 351pt, 17.87 and 19.11 on 468pt, whatever the face,
+	 *  size, letters or spaces, and a paragraph's last line the same (probes wp-justification-capacity and
+	 *  wp-justification-measure-compat14): a share of the line in (3.82%, 3.94%].  @since 17.3.9 */
 	static final String WP_JUSTIFICATION_ALLOWANCE = "docx4j.convert.out.fo.wordLayout.wpJustification";
 
 	static String wpJustificationAllowance() {
 		String v = System.getProperty(WP_JUSTIFICATION_ALLOWANCE);
 		if (v == null) v = org.docx4j.Docx4jProperties.getProperty(WP_JUSTIFICATION_ALLOWANCE);
-		return v == null || v.trim().isEmpty() ? "18.9pt" : v.trim();
+		return v == null || v.trim().isEmpty() ? "3.9%" : v.trim();
 	}
 
 	/** @since 17.1.0 */

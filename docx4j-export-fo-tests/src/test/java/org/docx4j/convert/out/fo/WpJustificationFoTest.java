@@ -57,7 +57,7 @@ public class WpJustificationFoTest {
 		String a = attribute(pkg(14, true));
 		if (FopCapabilities.has(FopCapabilities.Capability.WP_JUSTIFICATION)) {
 			assertEquals(WordLayoutFixups.wpJustificationAllowance(), a);
-			assertEquals("18.9pt", a);
+			assertEquals("3.9%", a);
 		} else {
 			assertEquals("an older renderer gets no attribute", "", a);
 		}
