@@ -146,6 +146,61 @@ public class StyleRefHeaderTest extends AbstractXSLFOTest {
 		assertTrue(isPresent(fo, "//*[contains(text(),'Introduction')]"));
 	}
 
+	/** A paragraph with "Mark" + "OneA" (two runs of the character style Probe Mark), plain text, then "MarkOneB". */
+	private static final String MARKS = "<w:p><w:r><w:t xml:space=\"preserve\">Early </w:t></w:r>"
+			+ "<w:r><w:rPr><w:rStyle w:val=\"ProbeMark\"/></w:rPr><w:t>Mark</w:t></w:r>"
+			+ "<w:r><w:rPr><w:rStyle w:val=\"ProbeMark\"/></w:rPr><w:t>OneA</w:t></w:r>"
+			+ "<w:r><w:t xml:space=\"preserve\"> then </w:t></w:r>"
+			+ "<w:r><w:rPr><w:rStyle w:val=\"ProbeMark\"/></w:rPr><w:t>MarkOneB</w:t></w:r></w:p>";
+
+	private static WordprocessingMLPackage characterStylePkg(String instr) throws Exception {
+		WordprocessingMLPackage pkg = pkg(instr, "STORED", MARKS);
+		pkg.getMainDocumentPart().getStyleDefinitionsPart().getJaxbElement().getStyle().add(
+				(org.docx4j.wml.Style) XmlUtils.unmarshalString("<w:style " + W + " w:type=\"character\" w:styleId=\"ProbeMark\">"
+						+ "<w:name w:val=\"Probe Mark\"/><w:rPr><w:i/></w:rPr></w:style>"));
+		return pkg;
+	}
+
+	/**
+	 * A character style: each paragraph holding text in it gets a marker with the style's first contiguous text
+	 * there, and for \l a second class with its last; the header retrieves by page as for a paragraph style.
+	 * Word (probe styleref-character-style, 16.0.20326.20318) shows the first run of the style on the page, with
+	 * \l the last, and on a page without one the last before it.  @since 17.3.9
+	 */
+	private void characterStyle(int flags) throws Exception {
+		org.w3c.dom.Document fo = fo(characterStylePkg(" STYLEREF &quot;Probe Mark&quot; "), flags);
+		Element retrieve = (Element) fo.getElementsByTagNameNS(FO, "retrieve-marker").item(0);
+		assertEquals("docx4j-styleref-ProbeMark", retrieve.getAttribute("retrieve-class-name"));
+		assertEquals("first-starting-within-page", retrieve.getAttribute("retrieve-position"));
+		assertTrue("the stored result must not be painted as well", isAbsent(fo, "//*[contains(text(),'STORED')]"));
+		NodeList markers = fo.getElementsByTagNameNS(FO, "marker");
+		assertEquals(1, markers.getLength());
+		Element marker = (Element) markers.item(0);
+		assertEquals("docx4j-styleref-ProbeMark", marker.getAttribute("marker-class-name"));
+		assertEquals("the first text in the style, its two runs joined", "MarkOneA", marker.getTextContent());
+		assertTrue("the marker must be its block's initial child", marker.getParentNode().getFirstChild() == marker);
+		assertTrue("no leftover hint", isAbsent(fo, "//*[@docx4j-rstyle]"));
+
+		fo = fo(characterStylePkg(" STYLEREF &quot;Probe Mark&quot; \\l "), flags);
+		retrieve = (Element) fo.getElementsByTagNameNS(FO, "retrieve-marker").item(0);
+		assertEquals("docx4j-styleref-ProbeMark-l", retrieve.getAttribute("retrieve-class-name"));
+		assertEquals("last-starting-within-page", retrieve.getAttribute("retrieve-position"));
+		markers = fo.getElementsByTagNameNS(FO, "marker");
+		assertEquals(1, markers.getLength());
+		assertEquals("docx4j-styleref-ProbeMark-l", ((Element) markers.item(0)).getAttribute("marker-class-name"));
+		assertEquals("the last text in the style", "MarkOneB", markers.item(0).getTextContent());
+	}
+
+	@Test
+	public void aCharacterStyleVisitor() throws Exception {
+		characterStyle(Docx4J.FLAG_NONE);
+	}
+
+	@Test
+	public void aCharacterStyleXslt() throws Exception {
+		characterStyle(Docx4J.FLAG_EXPORT_PREFER_XSL);
+	}
+
 	/** The outline-level form (STYLEREF 1) is the built-in "heading 1"; \l takes the last on the page. */
 	@Test
 	public void outlineLevelAndLastSwitch() throws Exception {

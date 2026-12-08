@@ -1071,6 +1071,7 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 			// a run's text effects, through the renderer's painter (CR-083 phase 5)
 			TextEffectsFo.mark(conversionContext.getWmlPackage(), conversionContext.getConversionSettings(), rPr,
 					(Element) currentParent);
+			StyleRefMarkers.hintRunStyle(rPrDirect, (Element) currentParent);
 			
 						
 		} catch (Exception e) {

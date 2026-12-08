@@ -65,6 +65,15 @@ import org.w3c.dom.NodeList;
  * no such paragraphs.  Body-level {@code STYLEREF}, which Word resolves once, is still
  * painted from its stored result.</p>
  *
+ * <p><b>A character style</b> (17.3.9) is found the same way, run by run: Word's header shows the first text in
+ * the style on the page ({@code \l}: the last), and on a page without any the last before it - measured, probe
+ * styleref-character-style (Word 16.0.20326.20318): MarkOneA, then MarkTwo, MarkTwo again on a page without the
+ * style, MarkFour; with {@code \l} MarkOneB on page 1.  Before, a STYLEREF naming a character style matched no
+ * paragraph style and painted its stored result on every page (the bench cut: 239 lines in two documents).  Each
+ * run's fo:inline carries its w:rStyle as a hint ({@link #hintRunStyle}); each paragraph block holding text in a
+ * wanted character style gets a marker with the style's first contiguous text in the paragraph, and for
+ * {@code \l} a second class ({@link #lastClassName}) with its last.</p>
+ *
  * @since 17.2.0
  */
 public final class StyleRefMarkers {
@@ -109,7 +118,35 @@ public final class StyleRefMarkers {
 			if (style.getType() != null && !"paragraph".equals(style.getType())) continue;
 			if (matches(style, wanted)) return style.getStyleId();
 		}
+		// no paragraph style of that name: a character style (17.3.9)
+		for (Style style : sdp.getJaxbElement().getStyle()) {
+			if ("character".equals(style.getType()) && matches(style, wanted)) return style.getStyleId();
+		}
 		return null;
+	}
+
+	/** Whether the style is a character style.  @since 17.3.9 */
+	static boolean isCharacterStyle(WordprocessingMLPackage pkg, String styleId) {
+		if (pkg == null || styleId == null) return false;
+		StyleDefinitionsPart sdp = pkg.getMainDocumentPart().getStyleDefinitionsPart(false);
+		if (sdp == null || sdp.getJaxbElement() == null) return false;
+		for (Style style : sdp.getJaxbElement().getStyle()) {
+			if (styleId.equals(style.getStyleId())) return "character".equals(style.getType());
+		}
+		return false;
+	}
+
+	/** The marker class for a character style's last text in a paragraph ({@code \l}).  @since 17.3.9 */
+	static String lastClassName(String styleId) {
+		return className(styleId, false) + "-l";
+	}
+
+	/** Put the run's character style on its fo:inline as a hint, where Word layout's fixups are on (they read it,
+	 *  in {@link #apply}, and strip it).  @since 17.3.9 */
+	static void hintRunStyle(org.docx4j.wml.RPr rPrDirect, Element inline) {
+		if (rPrDirect == null || rPrDirect.getRStyle() == null || inline == null || !WordLayoutFixups.isEnabled()) return;
+		String id = rPrDirect.getRStyle().getVal();
+		if (id != null && id.length() > 0) inline.setAttribute(WordLayoutFixups.HINT_RSTYLE, id);
 	}
 
 	private static boolean matches(Style style, List<String> wanted) {
@@ -192,6 +229,86 @@ public final class StyleRefMarkers {
 			if (wantNumber) insertMarker(doc, block, number, labelText(block));
 			if (wantText) insertMarker(doc, block, text, markerText(block));
 		}
+		characterStyleMarkers(doc, wanted);
+	}
+
+	/**
+	 * The markers for character styles (17.3.9): on each paragraph block in the flow, for each wanted character
+	 * style it holds text in, the style's first contiguous text (and, where {@code \l} wants it, its last).  A
+	 * paragraph inside another's block (a text box, a float) is its own; footnotes are not searched, as for
+	 * paragraph styles.
+	 */
+	private static void characterStyleMarkers(Document doc, Set<String> wanted) {
+		for (Element block : elements(doc, "block")) {
+			if (!block.hasAttribute(WordLayoutFixups.HINT_PSTYLE) || !inFlow(block)) continue;
+			java.util.Map<String, List<String>> runs = new java.util.LinkedHashMap<String, List<String>>();
+			StringBuilder current = null;
+			String currentStyle = null;
+			List<Object[]> segments = new ArrayList<Object[]>();
+			runSegments(block, block, null, segments);
+			for (Object[] seg : segments) {
+				String style = (String) seg[0], text = (String) seg[1];
+				if (style != null && style.equals(currentStyle)) {
+					current.append(text);
+					continue;
+				}
+				if (currentStyle != null) runs.computeIfAbsent(currentStyle, k -> new ArrayList<String>()).add(current.toString());
+				currentStyle = style;
+				current = style == null ? null : new StringBuilder(text);
+			}
+			if (currentStyle != null) runs.computeIfAbsent(currentStyle, k -> new ArrayList<String>()).add(current.toString());
+			// in reverse, as each marker goes in first: the paragraph-style markers stay ahead of these
+			List<String> styles = new ArrayList<String>(runs.keySet());
+			java.util.Collections.reverse(styles);
+			for (String styleId : styles) {
+				List<String> texts = new ArrayList<String>();
+				for (String t : runs.get(styleId)) {
+					String norm = t.replaceAll("\\s+", " ").trim();
+					if (norm.length() > 0) texts.add(norm);
+				}
+				if (texts.isEmpty()) continue;
+				if (wanted.contains(lastClassName(styleId))) {
+					insertMarkerAfterMarkers(doc, block, lastClassName(styleId), texts.get(texts.size() - 1));
+				}
+				if (wanted.contains(className(styleId, false))) {
+					insertMarkerAfterMarkers(doc, block, className(styleId, false), texts.get(0));
+				}
+			}
+		}
+	}
+
+	/** The block's text in document order, each piece with the character style of the run it is in (null for none):
+	 *  a hinted inline's text is one piece; nested paragraph blocks, text boxes, floats, footnotes and markers are
+	 *  left out. */
+	private static void runSegments(Element top, Node n, String style, List<Object[]> out) {
+		for (Node c = n.getFirstChild(); c != null; c = c.getNextSibling()) {
+			if (c.getNodeType() == Node.TEXT_NODE || c.getNodeType() == Node.CDATA_SECTION_NODE) {
+				out.add(new Object[] { style, c.getNodeValue() });
+			} else if (c instanceof Element) {
+				Element e = (Element) c;
+				String name = e.getLocalName();
+				if ("footnote".equals(name) || "float".equals(name) || "block-container".equals(name)
+						|| "marker".equals(name) || "retrieve-marker".equals(name) || "leader".equals(name)
+						|| "page-number".equals(name) || "page-number-citation".equals(name)
+						|| "page-number-citation-last".equals(name)) {
+					continue;
+				}
+				if ("block".equals(name) && e != top && e.hasAttribute(WordLayoutFixups.HINT_PSTYLE)) continue;
+				String s = e.hasAttribute(WordLayoutFixups.HINT_RSTYLE) ? e.getAttribute(WordLayoutFixups.HINT_RSTYLE) : style;
+				runSegments(top, e, s, out);
+			}
+		}
+	}
+
+	/** A marker as the block's first child after any markers already there, so the block's own markers keep
+	 *  their order; XSL-FO wants them all ahead of its content. */
+	private static void insertMarkerAfterMarkers(Document doc, Element block, String className, String text) {
+		Element marker = doc.createElementNS(FO_NS, "fo:marker");
+		marker.setAttribute("marker-class-name", className);
+		marker.appendChild(doc.createTextNode(text));
+		Node at = block.getFirstChild();
+		while (at instanceof Element && "marker".equals(((Element) at).getLocalName())) at = at.getNextSibling();
+		block.insertBefore(marker, at);
 	}
 
 	/**

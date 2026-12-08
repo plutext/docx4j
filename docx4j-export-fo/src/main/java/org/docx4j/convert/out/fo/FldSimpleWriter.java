@@ -88,8 +88,11 @@ public class FldSimpleWriter extends AbstractFldSimpleWriter {
 				instruction.getName(), instruction.getParameters());
 		if (styleId == null) return null;
 		Element retrieve = doc.createElementNS(FO_NS, "fo:retrieve-marker");
+		boolean last = StyleRefMarkers.wantsLast(instruction.getParameters());
 		retrieve.setAttribute("retrieve-class-name",
-				StyleRefMarkers.className(styleId, StyleRefMarkers.wantsNumber(instruction.getParameters())));
+				last && StyleRefMarkers.isCharacterStyle(context.getWmlPackage(), styleId)
+						? StyleRefMarkers.lastClassName(styleId)
+						: StyleRefMarkers.className(styleId, StyleRefMarkers.wantsNumber(instruction.getParameters())));
 		retrieve.setAttribute("retrieve-position",
 				StyleRefMarkers.wantsLast(instruction.getParameters()) ? "last-starting-within-page"
 						: "first-starting-within-page");

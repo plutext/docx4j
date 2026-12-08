@@ -92,6 +92,9 @@ public final class WordLayoutFixups {
 	 *  names, not namespaced: Xalan drops the namespace declaration when it copies the
 	 *  fragment in the XSLT pathway, leaving an unbound prefix. */
 		public static final String HINT_PSTYLE = "docx4j-pstyle";
+	/** On a run's fo:inline: its character style (w:rStyle), for a STYLEREF naming one ({@link StyleRefMarkers}).
+	 *  @since 17.3.9 */
+	public static final String HINT_RSTYLE = "docx4j-rstyle";
 	public static final String HINT_CONTEXTUAL = "docx4j-contextual";
 	/** "b", "a" or "ba": which of the paragraph's spacings are HTML auto spacing. */
 	public static final String HINT_AUTOSPACING = "docx4j-autospacing";
@@ -6038,6 +6041,9 @@ public final class WordLayoutFixups {
 			for (String hint : TAB_HINTS) block.removeAttribute(hint);
 			block.removeAttribute(org.docx4j.fonts.RunFontSelector.HINT_FONT);
 		}
+		// on any element: a fixup may have copied an inline's attributes elsewhere
+		org.w3c.dom.NodeList all = doc.getElementsByTagName("*");
+		for (int i = 0; i < all.getLength(); i++) ((Element) all.item(i)).removeAttribute(HINT_RSTYLE);
 		for (Element leader : elements(doc, "leader")) {
 			leader.removeAttribute(HINT_TAB);
 			leader.removeAttribute(HINT_LABEL_GAP);

@@ -37,6 +37,7 @@ Changes in Version 17.3.9
 - A document that prints its page count (NUMPAGES, SECTIONPAGES) counts the pages of the layout it prints: the first of the two rendering passes set the document in other fonts, and could print "Page N of 310" on a 311-page PDF.
 - Tracked changes: what an insertion, deletion or move holds is read as part of its paragraph. A field inside one (PAGE, NUMPAGES, PAGEREF, STYLEREF) prints its value, not its stored result, as Word does; a page break inside one breaks the page; a line break no longer costs an extra line; a tab is positioned as a tab.
 - Deleted text is set in its own run's font, size, caps and small caps, struck through, as Word draws it; it took the paragraph's font. The font report counts faces used only in deleted text.
+- A STYLEREF in a header or footer naming a character style shows, page by page, the first text in that style on the page (`\l`: the last), or the last before it, as Word does; it printed its stored result on every page.
 
 ### Fonts
 - Font discovery is deterministic. A family found in more than one place (docx4j's font jars, installed copies, a variable font) takes all its faces from one source: the one with the most of the four faces Word uses, then docx4j's jars before installed copies (`docx4j.fonts.preferInstalled=true` reverses that), then by path; each such family is logged at INFO. Until now which copy was used turned on the order the file system listed its folders in, so one document could render differently on two machines with the same fonts, and a family could mix copies.

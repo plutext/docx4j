@@ -5371,6 +5371,7 @@ public class XsltFOFunctions {
 			// a run's text effects, through the renderer's painter (CR-083 phase 5)
 			if (jaxbR instanceof RPr) {
 				TextEffectsFo.mark(context.getWmlPackage(), context.getConversionSettings(), rPr, (Element) foInlineElement);
+				StyleRefMarkers.hintRunStyle((RPr) jaxbR, (Element) foInlineElement);
 			}
 			
 			// Our fo:block wraps whatever result tree fragment
