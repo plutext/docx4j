@@ -182,6 +182,15 @@ public abstract class ConversionFeatures {
 	 *  @since 17.3.4 (CR-046 phase 3) */
 	public static final String PP_COMMON_REJECT_TRACKED_CHANGES = "pp.common.rejecttrackedchanges";
 
+	/** Where the tracked changes are drawn (neither accepted nor rejected for the conversion), read what a
+	 *  revision holds as the paragraph's content: each {@code w:ins}, {@code w:del}, {@code w:moveFrom} and
+	 *  {@code w:moveTo} in a paragraph of the working copy is replaced by its runs, an inserted one blue and
+	 *  underlined and a deleted one red and struck through by its own formatting (RevisionsAsRuns).  The fields,
+	 *  tabs, page breaks and line breaks inside a revision are then read as any other's.  On by default for PDF;
+	 *  HTML output, which writes {@code ins} and {@code del} elements, does not ask for it.
+	 *  @since 17.3.9 */
+	public static final String PP_COMMON_REVISIONS_AS_RUNS = "pp.common.revisionsasruns";
+
 	/** Leave the Hyperlink character style off where Word does: a cross-reference's result
 	 *  (REF, PAGEREF) and a table of contents' hyperlinks (FieldHyperlinkStyle).  On by default
 	 *  for PDF and HTML.
@@ -210,6 +219,7 @@ public abstract class ConversionFeatures {
 	public static final String[] DEFAULT_PDF_FEATURES = {
 		PP_COMMON_DEEP_COPY, 
 		PP_COMMON_RESOLVE_ALTERNATE_CONTENT,
+		PP_COMMON_REVISIONS_AS_RUNS,
 		PP_COMMON_MOVE_BOOKMARKS,
 		PP_COMMON_JOIN_AT_HIDDEN_MARKS,
 		PP_COMMON_MOVE_PAGEBREAK,

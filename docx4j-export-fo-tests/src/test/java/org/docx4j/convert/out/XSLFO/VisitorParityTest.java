@@ -96,7 +96,8 @@ public class VisitorParityTest extends AbstractXSLFOTest {
 			assertTrue(impl + "ptab leader not marked for the line manager", isPresent(doc,
 					"//fo:leader[@leader-pattern='space'][@leader-length='0pt']"));
 			assertTrue(impl + "inserted text not marked", isPresent(doc,
-					"//fo:inline[@color='blue'][@text-decoration='underline'][contains(.,'inserted')]"));
+					// the run's own inline since 17.3.9 (RevisionsAsRuns), blue as #0000FF
+					"//fo:inline[@color='blue' or @color='#0000FF'][@text-decoration='underline'][contains(.,'inserted')]"));
 			assertTrue(impl + "deleted text lost or not marked", isPresent(doc,
 					"//fo:inline[@color='red'][@text-decoration='line-through'][.='deleted']"));
 		}

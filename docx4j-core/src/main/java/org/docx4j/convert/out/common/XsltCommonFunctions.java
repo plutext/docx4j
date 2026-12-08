@@ -263,8 +263,8 @@ public class XsltCommonFunctions {
     }
 
     /** The run-level leaves of a paragraph in document order (text, tabs, breaks,
-     *  drawings...), looking into runs, hyperlinks, fields, smart tags and inline
-     *  content controls.  @since 17.0.5
+     *  drawings...), looking into runs, hyperlinks, fields, smart tags, inline
+     *  content controls and, since 17.3.9, revisions (w:ins, w:del, w:moveFrom, w:moveTo).  @since 17.0.5
      *
      *  <p>Not a field's code ({@code w:instrText}, {@code w:delInstrText}), which is never
      *  drawn: as a {@code Text} it counted as visible, so a tab after a check box's
@@ -291,6 +291,14 @@ public class XsltCommonFunctions {
     			if (sc != null) collectLeaves(sc.getContent(), out, depth + 1);
     		} else if (o instanceof ContentAccessor) {
     			collectLeaves(((ContentAccessor) o).getContent(), out, depth + 1);
+    		} else if (o instanceof org.docx4j.wml.RunIns) {
+    			// a revision's runs are the paragraph's (17.3.9): none of the three is a ContentAccessor, so a tab or
+    			// break in one was no leaf, and a contents line's first tab in a w:ins drew the leader
+    			collectLeaves(((org.docx4j.wml.RunIns) o).getCustomXmlOrSmartTagOrSdt(), out, depth + 1);
+    		} else if (o instanceof org.docx4j.wml.RunDel) {
+    			collectLeaves(((org.docx4j.wml.RunDel) o).getCustomXmlOrSmartTagOrSdt(), out, depth + 1);
+    		} else if (o instanceof org.docx4j.wml.RunTrackChange) {
+    			collectLeaves(((org.docx4j.wml.RunTrackChange) o).getAccOrBarOrBox(), out, depth + 1);
     		}
     	}
     }
@@ -306,6 +314,11 @@ public class XsltCommonFunctions {
     public static boolean isVisibleLeaf(Object leaf) {
     	if (leaf instanceof org.docx4j.wml.Text) {
     		String v = ((org.docx4j.wml.Text) leaf).getValue();
+    		return v != null && v.length() > 0;
+    	}
+    	if (leaf instanceof org.docx4j.wml.DelText) {
+    		// deleted text is drawn, struck through, where the revisions are (17.3.9)
+    		String v = ((org.docx4j.wml.DelText) leaf).getValue();
     		return v != null && v.length() > 0;
     	}
     	return leaf instanceof R.Tab || leaf instanceof Br || leaf instanceof org.docx4j.wml.Drawing

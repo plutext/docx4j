@@ -562,12 +562,33 @@ public abstract class AbstractFldSimpleWriter extends AbstractSimpleWriter {
 		else { // FldSimpleStringWriterHandler
 
 			value = ((FldSimpleStringWriterHandler)handler).toString(context, instruction, content);
+			if (content != null && value != null && value.equals(cachedResultText(content)) && liveAndDeletedResult(field)) {
+				// the stored result, part of it deleted (a compare's footer: the new value inserted, the old
+				// deleted): its runs as they are, each with its own mark, not one text in the first run's
+				// formatting, which would draw the deleted part as live.  @since 17.3.9
+				return content;
+			}
 			ret = wrap(context, value, doc);
 			// applyStyle treats all 3 cases like CHARFORMAT,
 			// so implementing MERGEFORMAT is a TODO
 			applyStyle(context, field, ret, value);
 		}
 		return ret;
+	}
+
+	/** Whether the field's stored result holds deleted text ({@code w:delText}) beside text which is not */
+	private static boolean liveAndDeletedResult(CTSimpleField field) {
+		boolean live = false, deleted = false;
+		for (Object o : field.getContent()) {
+			Object u = org.docx4j.XmlUtils.unwrap(o);
+			if (!(u instanceof R)) continue;
+			for (Object c : ((R) u).getContent()) {
+				Object v = org.docx4j.XmlUtils.unwrap(c);
+				if (v instanceof org.docx4j.wml.DelText) deleted = true;
+				else if (v instanceof Text && ((Text) v).getValue() != null && !((Text) v).getValue().isEmpty()) live = true;
+			}
+		}
+		return live && deleted;
 	}
 
 	protected Node wrap(AbstractWmlConversionContext context, String result, Document doc) {

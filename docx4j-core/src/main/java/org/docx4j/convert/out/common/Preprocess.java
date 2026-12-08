@@ -39,6 +39,7 @@ import org.docx4j.convert.out.common.preprocess.PageBreak;
 import org.docx4j.convert.out.common.preprocess.ParagraphStylesInTableFix;
 import org.docx4j.convert.out.common.preprocess.PartialDeepCopy;
 import org.docx4j.convert.out.common.preprocess.ResolveAlternateContent;
+import org.docx4j.convert.out.common.preprocess.RevisionsAsRuns;
 import org.docx4j.convert.out.common.preprocess.FieldHyperlinkStyle;
 import org.docx4j.convert.out.html.ListsToContentControls;
 import org.docx4j.events.EventFinished;
@@ -160,6 +161,7 @@ public class Preprocess extends ConversionFeatures {
 			features.contains(PP_COMMON_CONTAINERIZATION) ||
 			features.contains(PP_COMMON_COMBINE_FIELDS) ||
 			features.contains(PP_COMMON_JOIN_AT_HIDDEN_MARKS) || // CR-092: every story's paragraphs
+			features.contains(PP_COMMON_REVISIONS_AS_RUNS) || // every story's paragraphs
 			features.contains(PP_PDF_FORM_CHECKBOXES) ||
 			features.contains(PP_COMMON_ACCEPT_TRACKED_CHANGES) ||
 			features.contains(PP_COMMON_REJECT_TRACKED_CHANGES)) {
@@ -282,6 +284,12 @@ public class Preprocess extends ConversionFeatures {
 				int n = org.docx4j.model.revisions.TrackedChanges.rejectAllForConversion(p);
 				if (log.isDebugEnabled()) log.debug("Rejected " + n + " tracked changes for the conversion");
 			}));
+		}
+		if (features.contains(PP_COMMON_REVISIONS_AS_RUNS) && !features.contains(PP_COMMON_ACCEPT_TRACKED_CHANGES)
+				&& !features.contains(PP_COMMON_REJECT_TRACKED_CHANGES)) {
+			// the revisions are drawn: before every step which reads a paragraph's runs (the fields, the bookmarks,
+			// the page breaks), so that each reads what a w:ins, w:del or move holds
+			s.add(new Step("RevisionsAsRuns", "PP_COMMON_REVISIONS_AS_RUNS", RevisionsAsRuns::process));
 		}
 		if (features.contains(PP_COMMON_FIELD_HYPERLINK_STYLE)) {
 			// before the fields are combined: it reads the fields' instructions

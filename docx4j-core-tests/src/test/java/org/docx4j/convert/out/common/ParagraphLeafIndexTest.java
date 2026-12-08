@@ -85,6 +85,34 @@ public class ParagraphLeafIndexTest {
 		assertEquals(1, index.followingTabs((R.Tab) tab));
 	}
 
+	/**
+	 * A tab or break inside a revision is a leaf of its paragraph (17.3.9): w:ins, w:del and the moves are not
+	 * ContentAccessors, so the walk passed them, and a contents line's first tab in a w:ins had no ordinal and
+	 * drew the leader.  Deleted text is drawn where the revisions are, so a tab after it does not open the line.
+	 */
+	@Test
+	public void aRevisionsLeavesAreTheParagraphs() throws Exception {
+		String rev = " w:id=\"1\" w:author=\"a\" w:date=\"2026-12-08T00:00:00Z\"";
+		String runs = "<w:r><w:t>1.2</w:t></w:r><w:r><w:tab/></w:r><w:r><w:t>Title</w:t></w:r><w:r><w:tab/></w:r><w:r><w:br/></w:r>";
+		for (String wrapper : new String[] { "ins", "del", "moveFrom", "moveTo" }) {
+			P p = p("<w:" + wrapper + rev + ">" + runs + "</w:" + wrapper + ">");
+			List<Object> leaves = XsltCommonFunctions.paragraphLeaves(p);
+			assertEquals(wrapper, 5, leaves.size());
+			ParagraphLeafIndex index = ParagraphLeafIndex.of(p);
+			R.Tab first = (R.Tab) leaves.get(1), second = (R.Tab) leaves.get(3);
+			assertEquals(wrapper, 0, index.tabOrdinal(first));
+			assertEquals(wrapper, 1, index.followingTabs(first));
+			assertEquals(wrapper + ": text before it", -1, index.leadingTabOrdinal(first));
+			assertEquals(wrapper, 1, index.tabOrdinal(second));
+			assertEquals(wrapper, 0, index.followingTabs(second));
+			assertTrue(wrapper, index.isTrailingBreak((Br) leaves.get(4)));
+			assertEquals(wrapper, 0, XsltCommonFunctions.tabOrdinal(first));
+		}
+		P p = p("<w:del" + rev + "><w:r><w:delText>1.2</w:delText></w:r></w:del><w:r><w:tab/><w:t>Title</w:t></w:r>");
+		R.Tab tab = (R.Tab) XsltCommonFunctions.paragraphLeaves(p).get(1);
+		assertEquals("deleted text is before it", -1, ParagraphLeafIndex.of(p).leadingTabOrdinal(tab));
+	}
+
 	/** A leaf of another paragraph: what the walk answered for a leaf it didn't meet. */
 	@Test
 	public void aLeafOfAnotherParagraph() throws Exception {

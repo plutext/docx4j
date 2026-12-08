@@ -1,0 +1,280 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+ */
+package org.docx4j.convert.out.common.preprocess;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import jakarta.xml.bind.JAXBElement;
+
+import org.docx4j.XmlUtils;
+import org.docx4j.convert.out.ConversionFeatures;
+import org.docx4j.convert.out.common.Preprocess;
+import org.docx4j.jaxb.Context;
+import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.wml.CTSimpleField;
+import org.docx4j.wml.Document;
+import org.docx4j.wml.P;
+import org.docx4j.wml.R;
+import org.docx4j.wml.SdtRun;
+import org.docx4j.wml.UnderlineEnumeration;
+import org.junit.Test;
+
+/**
+ * A paragraph's revisions written as plain runs for a conversion which draws them (17.3.9): what a {@code w:ins},
+ * {@code w:del}, {@code w:moveFrom} or {@code w:moveTo} held is then the paragraph's own content, which the steps
+ * after it read: a field in a revision or across several is combined, a page break in one is moved to its block.
+ * The inputs are the constructions of the fidelity probes markup-field-in-revision and markup-break-in-revision.
+ */
+public class RevisionsAsRunsTest {
+
+	private static final String W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+	private static final String REV = " w:id=\"1\" w:author=\"Probe\" w:date=\"2026-12-08T00:00:00Z\"";
+
+	private static String ins(String runs) {
+		return "<w:ins" + REV + ">" + runs + "</w:ins>";
+	}
+
+	private static String del(String runs) {
+		return "<w:del" + REV + ">" + runs + "</w:del>";
+	}
+
+	private static String r(String text) {
+		return "<w:r><w:t xml:space=\"preserve\">" + text + "</w:t></w:r>";
+	}
+
+	private static String rDel(String text) {
+		return "<w:r><w:delText xml:space=\"preserve\">" + text + "</w:delText></w:r>";
+	}
+
+	private static String fieldBegin(String instr, boolean deleted) {
+		String it = deleted ? "w:delInstrText" : "w:instrText";
+		return "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><" + it + " xml:space=\"preserve\"> " + instr
+				+ " </" + it + "></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>";
+	}
+
+	private static final String FIELD_END = "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+
+	private static P p(String content) throws Exception {
+		return (P) XmlUtils.unwrap(XmlUtils.unmarshalString("<w:p " + W + ">" + content + "</w:p>", Context.jc, P.class));
+	}
+
+	private static WordprocessingMLPackage pkg(String body) throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		pkg.getMainDocumentPart().setJaxbElement((Document) XmlUtils.unmarshalString(
+				"<w:document " + W + "><w:body>" + body + "</w:body></w:document>"));
+		return pkg;
+	}
+
+	private static R run(Object o) {
+		return (R) XmlUtils.unwrap(o);
+	}
+
+	// ------------------------------------------------------------------ the step
+
+	@Test
+	public void anInsertionsRunsAreTheParagraphsMarkedByTheirFormatting() throws Exception {
+		P p = p(r("a ") + ins(r("b") + "<w:r><w:rPr><w:b/><w:color w:val=\"00FF00\"/></w:rPr><w:tab/></w:r>") + r(" c"));
+		assertEquals(1, RevisionsAsRuns.process(p));
+		assertEquals("the insertion's two runs in its place", 4, p.getContent().size());
+		for (int i = 1; i <= 2; i++) {
+			R r = run(p.getContent().get(i));
+			assertSame("the paragraph is its parent", p, r.getParent());
+			assertEquals(RevisionsAsRuns.INSERTED_COLOR, r.getRPr().getColor().getVal());
+			assertEquals(UnderlineEnumeration.SINGLE, r.getRPr().getU().getVal());
+			assertNull(r.getRPr().getStrike());
+		}
+		assertNotNull("its own formatting stays", run(p.getContent().get(2)).getRPr().getB());
+		assertNull("the runs outside are as they were", run(p.getContent().get(0)).getRPr());
+		assertNull(run(p.getContent().get(3)).getRPr());
+	}
+
+	@Test
+	public void aDeletionsRunsAreStruckAndItsFieldCodeIsACode() throws Exception {
+		P p = p(del(fieldBegin("PAGE", true) + rDel("99") + FIELD_END));
+		assertEquals(1, RevisionsAsRuns.process(p));
+		assertEquals(5, p.getContent().size());
+		for (Object o : p.getContent()) {
+			R r = run(o);
+			assertSame(p, r.getParent());
+			assertEquals(RevisionsAsRuns.DELETED_COLOR, r.getRPr().getColor().getVal());
+			assertTrue(r.getRPr().getStrike().isVal());
+			assertNull(r.getRPr().getU());
+		}
+		JAXBElement<?> code = (JAXBElement<?>) run(p.getContent().get(1)).getContent().get(0);
+		assertEquals("w:delInstrText is read as the field's code", "instrText", code.getName().getLocalPart());
+		String xml = XmlUtils.marshaltoString(p, true);
+		assertTrue("the result is still deleted text: " + xml, xml.contains("<w:delText"));
+		assertFalse(xml, xml.contains("<w:del "));
+
+		// any other deleted field keeps its code deleted, so nothing combines it and its stored result is printed,
+		// as Word prints a deleted PAGEREF's (measured: 99 where the live one prints 3)
+		P ref = p(del(fieldBegin("PAGEREF target3 \\h", true) + rDel("99") + FIELD_END));
+		RevisionsAsRuns.process(ref);
+		code = (JAXBElement<?>) run(ref.getContent().get(1)).getContent().get(0);
+		assertEquals("delInstrText", code.getName().getLocalPart());
+	}
+
+	/** Deleted wins, whichever is outside; a move is drawn as it was; inside a link and a content control too */
+	@Test
+	public void nestedMovedAndInsideOtherContent() throws Exception {
+		P p = p(ins(del(rDel("x")) + r("y")) + del(ins(rDel("z")))
+				+ "<w:moveFrom" + REV + ">" + r("from") + "</w:moveFrom><w:moveTo" + REV + ">" + r("to") + "</w:moveTo>"
+				+ "<w:hyperlink w:anchor=\"a\">" + ins(r("link")) + "</w:hyperlink>"
+				+ "<w:sdt><w:sdtContent>" + del(rDel("control")) + "</w:sdtContent></w:sdt>"
+				+ ins("<w:sdt><w:sdtContent>" + r("within") + "</w:sdtContent></w:sdt><w:bookmarkStart w:id=\"5\" w:name=\"b\"/>"));
+		assertEquals(9, RevisionsAsRuns.process(p));
+		String xml = XmlUtils.marshaltoString(p, true);
+		for (String gone : new String[] { "<w:ins ", "<w:del ", "<w:moveFrom", "<w:moveTo" }) assertFalse(gone + xml, xml.contains(gone));
+		List<Object> c = p.getContent();
+		assertEquals(9, c.size());
+		assertEquals("deleted inside inserted", RevisionsAsRuns.DELETED_COLOR, run(c.get(0)).getRPr().getColor().getVal());
+		assertEquals(RevisionsAsRuns.INSERTED_COLOR, run(c.get(1)).getRPr().getColor().getVal());
+		assertEquals("inserted inside deleted", RevisionsAsRuns.DELETED_COLOR, run(c.get(2)).getRPr().getColor().getVal());
+		assertNull("moved from: no mark", run(c.get(3)).getRPr());
+		assertNull("moved to: no mark", run(c.get(4)).getRPr());
+		P.Hyperlink link = (P.Hyperlink) XmlUtils.unwrap(c.get(5));
+		assertEquals(RevisionsAsRuns.INSERTED_COLOR, run(link.getContent().get(0)).getRPr().getColor().getVal());
+		assertSame(link, run(link.getContent().get(0)).getParent());
+		SdtRun control = (SdtRun) XmlUtils.unwrap(c.get(6));
+		assertTrue(run(control.getSdtContent().getContent().get(0)).getRPr().getStrike().isVal());
+		SdtRun within = (SdtRun) XmlUtils.unwrap(c.get(7));
+		assertEquals("a content control in an insertion: its runs are inserted",
+				RevisionsAsRuns.INSERTED_COLOR, run(within.getSdtContent().getContent().get(0)).getRPr().getColor().getVal());
+		assertTrue("the bookmark stays: " + xml, xml.contains("w:name=\"b\""));
+	}
+
+	@Test
+	public void aParagraphWithoutRevisionsIsUntouched() throws Exception {
+		P p = p(r("a") + "<w:r><w:br/></w:r>");
+		String before = XmlUtils.marshaltoString(p, true);
+		assertEquals(0, RevisionsAsRuns.process(p));
+		assertEquals(before, XmlUtils.marshaltoString(p, true));
+	}
+
+	// ------------------------------------------------------------------ what the steps after it then read
+
+	private static Set<String> features(String... names) {
+		return new HashSet<String>(Arrays.asList(names));
+	}
+
+	private static List<Object> preprocessed(String body, String... features) throws Exception {
+		WordprocessingMLPackage out = Preprocess.process(pkg(body), features(features));
+		return out.getMainDocumentPart().getJaxbElement().getBody().getContent();
+	}
+
+	private static CTSimpleField onlyField(Object p) {
+		CTSimpleField found = null;
+		for (Object o : ((P) XmlUtils.unwrap(p)).getContent()) {
+			Object u = XmlUtils.unwrap(o);
+			if (u instanceof CTSimpleField) {
+				assertNull("one field", found);
+				found = (CTSimpleField) u;
+			} else if (u instanceof R) {
+				for (Object c : ((R) u).getContent()) {
+					assertFalse("no field character left", XmlUtils.unwrap(c) instanceof org.docx4j.wml.FldChar);
+				}
+			}
+		}
+		assertNotNull("the field is combined", found);
+		return found;
+	}
+
+	/** A field wholly in a revision, deleted, and with its parts in several revisions: each is one field */
+	@Test
+	public void aFieldInOrAcrossRevisionsIsCombined() throws Exception {
+		List<Object> body = preprocessed(
+				"<w:p>" + r("b ") + ins(fieldBegin("PAGE", false) + r("99") + FIELD_END) + "</w:p>"
+				+ "<w:p>" + r("c ") + del(fieldBegin("PAGE", true) + rDel("99") + FIELD_END) + "</w:p>"
+				+ "<w:p>" + r("d ") + fieldBegin("PAGE", false) + ins(r("99")) + FIELD_END + "</w:p>"
+				+ "<w:p>" + r("e ") + ins(fieldBegin("PAGE", false)) + r("99") + FIELD_END + "</w:p>"
+				// a compare's contents entry and its footer: the code in one insertion, the result in the next;
+				// the result part inserted and part deleted
+				+ "<w:p>" + r("g ") + ins("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> PAGEREF _Toc1 \\h </w:instrText></w:r>")
+						+ "<w:r/>" + ins("<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>" + r("4") + FIELD_END) + "</w:p>"
+				+ "<w:p>" + r("h ") + fieldBegin("STYLEREF \"ShortT\"", false) + ins(r("New title")) + del(rDel("Old title")) + FIELD_END + "</w:p>",
+				ConversionFeatures.PP_COMMON_DEEP_COPY, ConversionFeatures.PP_COMMON_REVISIONS_AS_RUNS,
+				ConversionFeatures.PP_COMMON_COMBINE_FIELDS);
+		String[] instructions = { "PAGE", "PAGE", "PAGE", "PAGE", "PAGEREF _Toc1 \\h", "STYLEREF \"ShortT\"" };
+		for (int i = 0; i < instructions.length; i++) {
+			assertEquals(instructions[i], onlyField(body.get(i)).getInstr().trim());
+		}
+		R deletedResult = run(onlyField(body.get(1)).getContent().get(0));
+		assertTrue("the deleted field's result is struck", deletedResult.getRPr().getStrike().isVal());
+		assertEquals("both parts of the result", 2, onlyField(body.get(5)).getContent().size());
+	}
+
+	/** Without the step, as before it: the field in a revision is not found */
+	@Test
+	public void withoutTheStepTheFieldIsNotRead() throws Exception {
+		List<Object> body = preprocessed("<w:p>" + ins(fieldBegin("PAGE", false) + r("99") + FIELD_END) + "</w:p>",
+				ConversionFeatures.PP_COMMON_DEEP_COPY, ConversionFeatures.PP_COMMON_COMBINE_FIELDS);
+		assertTrue(XmlUtils.marshaltoString(XmlUtils.unwrap(body.get(0)), true).contains("<w:ins "));
+	}
+
+	/** Where the changes are accepted for the conversion, that is what is laid out: the step has nothing to do */
+	@Test
+	public void acceptedChangesAreNotDrawn() throws Exception {
+		List<Object> body = preprocessed("<w:p>" + r("a") + ins(r("b")) + del(rDel("c")) + "</w:p>",
+				ConversionFeatures.PP_COMMON_DEEP_COPY, ConversionFeatures.PP_COMMON_REVISIONS_AS_RUNS,
+				ConversionFeatures.PP_COMMON_ACCEPT_TRACKED_CHANGES);
+		String xml = XmlUtils.marshaltoString(XmlUtils.unwrap(body.get(0)), true);
+		assertFalse(xml, xml.contains("w:color") || xml.contains("delText") || xml.contains("<w:ins "));
+	}
+
+	private static final String PAGE_BREAK = "<w:r><w:br w:type=\"page\"/></w:r>";
+
+	private static boolean breaksBefore(Object p) {
+		P para = (P) XmlUtils.unwrap(p);
+		return para.getPPr() != null && para.getPPr().getPageBreakBefore() != null && para.getPPr().getPageBreakBefore().isVal();
+	}
+
+	private static boolean holdsBreak(Object p) {
+		return XmlUtils.marshaltoString(XmlUtils.unwrap(p), true).contains("w:type=\"page\"");
+	}
+
+	/** A page break in a revision is moved to its block as a plain one is: Word breaks the page there */
+	@Test
+	public void aPageBreakInARevisionIsMoved() throws Exception {
+		for (String k : new String[] { "plain", "ins", "del" }) {
+			String pb = k.equals("plain") ? PAGE_BREAK : k.equals("ins") ? ins(PAGE_BREAK) : del(PAGE_BREAK);
+			List<Object> body = preprocessed("<w:p>" + r("text, then the break") + pb + "</w:p><w:p>" + r("after") + "</w:p>"
+					+ "<w:p>" + pb + r("text after the break") + "</w:p>",
+					ConversionFeatures.PP_COMMON_DEEP_COPY, ConversionFeatures.PP_COMMON_REVISIONS_AS_RUNS,
+					ConversionFeatures.PP_COMMON_MOVE_PAGEBREAK);
+			int breaks = 0;
+			for (Object o : body) {
+				if (!(XmlUtils.unwrap(o) instanceof P)) continue;
+				assertFalse(k + ": no break left in a run", holdsBreak(o));
+				if (breaksBefore(o)) breaks++;
+			}
+			assertEquals(k + ": each break is a block's", 2, breaks);
+		}
+	}
+}
