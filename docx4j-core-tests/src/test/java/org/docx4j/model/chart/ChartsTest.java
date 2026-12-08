@@ -124,7 +124,7 @@ public class ChartsTest {
 				}
 				try (InputStream is = getClass().getClassLoader().getResourceAsStream("charts/json/" + name)) {
 					assertTrue("no golden " + name, is != null);
-					assertEquals(name, new String(is.readAllBytes(), StandardCharsets.UTF_8), json);
+					assertEquals(name, new String(is.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n"), json);
 				}
 			}
 		}

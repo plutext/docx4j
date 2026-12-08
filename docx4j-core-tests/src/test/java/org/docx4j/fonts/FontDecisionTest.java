@@ -286,6 +286,12 @@ public class FontDecisionTest {
 		FontsTestSupport.families(pkg, 0);
 		FontDecision d = pkg.getFontMapper().getDecision("Wingdings");
 		assertNotNull(d);
+		if (PhysicalFonts.getSymbolEncodedFace("Wingdings", pkg.getFontMapper()) != null) {
+			// the machine has the real font (Windows): the run is drawn in it, and the mapper's own
+			// decision for the name stands (17.3.1, FontsAnalysis.recordSymbolFontFace)
+			assertEquals(FontDecision.Source.INSTALLED, d.getSource());
+			return;
+		}
 		assertEquals(FontDecision.Source.SYMBOL, d.getSource());
 		assertEquals(PhysicalFonts.getWDingsFont(), d.getPhysicalFont());
 	}

@@ -49,7 +49,7 @@ public class CompactProbeTest {
 		CompactProbeBuilder b = new CompactProbeBuilder(resources());
 		assertArrayEquals(Files.readAllBytes(compact().resolve(CompactProbeBuilder.CONTENT)), b.content());
 		assertArrayEquals(Files.readAllBytes(compact().resolve(CompactProbeBuilder.UPDATE)), b.update());
-		assertEquals(Files.readString(compact().resolve("expected-tokens.tsv"), StandardCharsets.UTF_8), b.tokens());
+		assertEquals(Files.readString(compact().resolve("expected-tokens.tsv"), StandardCharsets.UTF_8).replace("\r\n", "\n"), b.tokens());
 		assertTrue(Files.isRegularFile(compact().resolve(CompactProbeBuilder.PRINTDATE)));
 	}
 

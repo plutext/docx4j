@@ -265,7 +265,7 @@ public class ChartDescriptionTest {
 						missing.add(name);
 						continue;
 					}
-					assertEquals(name, new String(is.readAllBytes(), StandardCharsets.UTF_8), d.toJson());
+					assertEquals(name, new String(is.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n"), d.toJson());
 				}
 				n++;
 			}

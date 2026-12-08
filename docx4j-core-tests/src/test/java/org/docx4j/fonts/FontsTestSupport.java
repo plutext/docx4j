@@ -167,11 +167,9 @@ final class FontsTestSupport {
 	}
 
 	static String plain(String fontFamily) {
-		if (fontFamily == null) return null;
-		for (String suffix : new String[] { RunFontSelector.NOLIGA_SUFFIX, RunFontSelector.KERNED_SUFFIX }) {
-			if (fontFamily.endsWith(suffix)) return fontFamily.substring(0, fontFamily.length() - suffix.length());
-		}
-		return fontFamily;
+		// every suffix the FO layer adds, stacked or not, +nobold among them: a bold run in a family the machine
+		// has without a bold face (MS Gothic, SimSun on Windows) is drawn from its +nobold alias
+		return PhysicalFonts.stripSuffixes(fontFamily);
 	}
 
 	/** The style attribute of the first span the XHTML selector produces for paragraph

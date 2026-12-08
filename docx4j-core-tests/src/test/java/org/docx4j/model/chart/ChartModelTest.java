@@ -97,7 +97,7 @@ public class ChartModelTest {
 						missing.add(name);
 						continue;
 					}
-					assertEquals(name, new String(is.readAllBytes(), StandardCharsets.UTF_8), json);
+					assertEquals(name, new String(is.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n"), json);
 				}
 				n++;
 			}

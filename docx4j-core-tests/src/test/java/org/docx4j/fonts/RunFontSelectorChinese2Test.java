@@ -688,13 +688,8 @@ public class RunFontSelectorChinese2Test {
 	 *  FopConfigUtil declares); both test documents set w:kern in docDefaults, so
 	 *  every run here is kerned, and the twin is the same physical font */
 	static String plain(String fontFamily) {
-		if (fontFamily==null) return null;
-		if (fontFamily.endsWith(RunFontSelector.NOLIGA_SUFFIX)) {
-			return fontFamily.substring(0, fontFamily.length() - RunFontSelector.NOLIGA_SUFFIX.length());
-		}
-		if (fontFamily.endsWith(RunFontSelector.KERNED_SUFFIX)) {
-			return fontFamily.substring(0, fontFamily.length() - RunFontSelector.KERNED_SUFFIX.length());
-		}
-		return fontFamily;
+		// every suffix the FO layer adds, stacked or not, +nobold among them: a bold run in a family the machine
+		// has without a bold face (MS Gothic, SimSun on Windows) is drawn from its +nobold alias
+		return PhysicalFonts.stripSuffixes(fontFamily);
 	}
 }

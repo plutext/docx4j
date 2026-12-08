@@ -52,8 +52,8 @@ public class ExtractionConformanceTest {
                 Files.readAllBytes(dir.resolve(ExtractionStructureCases.FIXTURE)),
                 Files.readAllBytes(dir.resolve(ExtractionInspectCases.FIXTURE)),
                 Files.readAllBytes(dir.resolve(ExtractionOpaqueCases.FIXTURE)), catalogue);
-        assertEquals(ExtractionInspection.findingsTable(dir), Files.readString(dir.resolve("expected-findings.tsv")));
-        assertEquals(ExtractionAdditionalCases.orders(), Files.readString(dir.resolve("expected-order.tsv")));
+        assertEquals(ExtractionInspection.findingsTable(dir), Files.readString(dir.resolve("expected-findings.tsv")).replace("\r\n", "\n"));
+        assertEquals(ExtractionAdditionalCases.orders(), Files.readString(dir.resolve("expected-order.tsv")).replace("\r\n", "\n"));
     }
     /** CR-050 phase 0: every row of the inspection oracle is where its fixture has it (text-extraction/INSPECTION.md) */
     @Test public void inspectionOracleMatchesTheFixtures() throws Exception {
@@ -133,7 +133,7 @@ public class ExtractionConformanceTest {
         assertEquals(33, additions.size());
         appendix.addAll(additions);
         assertEquals(85, generated.size());
-        String readme = Files.readString(dir.resolve("README.md"));
+        String readme = Files.readString(dir.resolve("README.md")).replace("\r\n", "\n"); // a Windows checkout is CRLF
         for (int i = 0; i < appendix.size(); i++) {
             assertEquals(appendix.get(i).get("case"), generated.get(i).get("case"));
             assertEquals(appendix.get(i).get("statements"), generated.get(i).get("statements"));

@@ -85,7 +85,7 @@ public class PartNotReadTest {
 			String[] f = row.split("\t", -1);
 			TextResult r = read(f[0], TextView.valueOf(f[1].toUpperCase(Locale.ROOT)));
 			String expected = Files.readString(dir().resolve("expected/" + f[0].replace(".docx", "") + "." + f[1] + ".txt"),
-					StandardCharsets.UTF_8);
+					StandardCharsets.UTF_8).replace("\r\n", "\n"); // a Windows checkout is CRLF
 			assertEquals(row, expected, PlainText.of(r));
 			assertEquals(row, f[2], warnings(r));
 		}

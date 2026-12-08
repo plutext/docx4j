@@ -44,3 +44,7 @@ docx4j-core/src/main/resources/org/docx4j/model/chart/templates/** -text
 # CR-069's oracle: Word's own Save As text, compared as Word wrote it (windows-1252 or UTF-8 with a byte order mark,
 # CRLF lines, CR cells): never converted.
 docx4j-core-tests/src/test/resources/text-extraction/dpp/**/*.txt -text
+
+# The published namespace lists (WD REQ-306): their format is LF lines, which UnderstoodNamespacesTest checks, and a
+# jar built from a Windows checkout (core.autocrlf=true) would otherwise ship them CRLF.
+docx4j-core/src/main/resources/org/docx4j/jaxb/*-namespaces.txt text eol=lf

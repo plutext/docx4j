@@ -550,15 +550,8 @@ public class RunFontSelectorCalibriCheckBoxTest {
 	/** the font-family without the variant suffix (the kerned or no-ligature twin
 	 *  FopConfigUtil declares); it is the same physical font */
 	private static String plain(String fontFamily) {
-		if (fontFamily==null) return null;
-		if (fontFamily.endsWith(org.docx4j.fonts.RunFontSelector.NOLIGA_SUFFIX)) {
-			return fontFamily.substring(0, fontFamily.length()
-					- org.docx4j.fonts.RunFontSelector.NOLIGA_SUFFIX.length());
-		}
-		if (fontFamily.endsWith(org.docx4j.fonts.RunFontSelector.KERNED_SUFFIX)) {
-			return fontFamily.substring(0, fontFamily.length()
-					- org.docx4j.fonts.RunFontSelector.KERNED_SUFFIX.length());
-		}
-		return fontFamily;
+		// every suffix the FO layer adds, stacked or not, +nobold among them: a bold run in a family the machine
+		// has without a bold face (MS Gothic, SimSun on Windows) is drawn from its +nobold alias
+		return PhysicalFonts.stripSuffixes(fontFamily);
 	}
 }
