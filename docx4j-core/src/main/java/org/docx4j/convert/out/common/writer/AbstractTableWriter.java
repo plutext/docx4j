@@ -926,7 +926,7 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 	 * {@code w:wBefore} and {@code w:wAfter} ignored, as before.</p>
 	 *
 	 * <p>Only where the reading is not in doubt: the table is fixed, directly in the body
-	 * and states its width in twips; every cell of every row states a width in twips; every
+	 * and (having no cell spacing) states its width in twips; every cell of every row states a width in twips; every
 	 * column has a cell spanning it alone, all of which agree (to {@value
 	 * #CELL_WIDTH_AGREEMENT} twips), and every spanning cell is the sum of its columns;
 	 * those widths sum to the table's width within 1%; and some column differs from the
@@ -936,6 +936,20 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 	 * keep the grid, and so does an autofit table, which {@link #statedWidthColumns} and the
 	 * content pass answer for.  {@link #REFIT_STALE_GRID} {@code false} draws the grid as
 	 * written.</p>
+	 *
+	 * <p>With cell spacing ({@code w:tblCellSpacing}) a cell's {@code w:tcW} is the cell
+	 * alone and Word's grid column is the cell and the spacing about it: {@code w:tcW} and
+	 * twice the spacing, and the spacing once more in the first and the last column.
+	 * Measured on the table-cellspacing-autofit-compat12, -14 and -15 probes (17.3.9;
+	 * {@code w:tblW} auto, spacing 50, fixed): three cells of 2858, 3008 and 3129 are
+	 * re-saved with grids of 3008 / 2958 / 3008, 3158 / 3108 / 3158 and 3279 / 3229 / 3279
+	 * in every mode, the last 38pt over the measure and not narrowed, and docx4j's drawing
+	 * of those grids is Word's to 0.3pt; a grid repeating the cells' widths was drawn 7.5pt
+	 * a column short.  So, where such a table's width is auto and no cell spans columns,
+	 * the columns are the cells' and their spacing, wherever that is more than 1% of the
+	 * table from the grid.  (An autofit table's are the same while it fits the measure and
+	 * narrowed where it does not - to 9017 twips of a 9026 measure in mode 15, 9407 below
+	 * it; not done here.)</p>
 	 *
 	 * @return column widths in twips, or null
 	 * @since 17.3.9
@@ -951,34 +965,36 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 			org.docx4j.wml.TblWidth tblW = tblPr.getTblW();
 			int stated = tblW != null && tblW.getW() != null && "dxa".equals(tblW.getType())
 					? tblW.getW().intValue() : 0;
-			if (stated <= 0) return null;
-			if (cellSpacingTwips(tblPr) != 0) return null;
+			int spacing = Math.max(0, table.getCellSpacingTwips());
+			if (spacing > 0) {
+				// measured with a w:tblW of auto only
+				if (tblW != null && tblW.getType() != null && !"auto".equals(tblW.getType())) return null;
+			} else if (stated <= 0) {
+				return null;
+			}
 			if (!Boolean.TRUE.equals(inBody(context, table))) return null;
 			int cols = table.getColCount();
 			int[] grid = gridWidths(table, cols);
 			if (grid == null) return null;
-			int[] cells = agreedCellWidths(table, cols);
+			int[] cells = agreedCellWidths(table, cols, spacing > 0);
 			if (cells == null) return null;
+			if (spacing > 0) {
+				for (int i = 0; i < cols; i++) {
+					cells[i] += 2 * spacing + (i == 0 ? spacing : 0) + (i == cols - 1 ? spacing : 0);
+				}
+			}
 			long total = sum(cells);
-			if (Math.abs(total - stated) * 100 > stated) return null;
+			if (spacing == 0 && Math.abs(total - stated) * 100 > stated) return null;
 			if (!differs(cells, grid, total)) return null;
 			if (log.isDebugEnabled()) {
 				log.debug("the cells' w:tcW " + join(cells) + " contradict w:tblGrid " + join(grid)
 						+ "; laying the fixed table out on the cells");
 			}
-			return org.docx4j.model.table.AutofitLayout.scaleToTotal(cells, stated);
+			return spacing > 0 ? cells : org.docx4j.model.table.AutofitLayout.scaleToTotal(cells, stated);
 		} catch (Exception e) {
 			log.warn("Cell widths skipped: " + e.getMessage(), e);
 			return null;
 		}
-	}
-
-	/** The table's own cell spacing in twips; -1 where it is stated in another unit. */
-	private static int cellSpacingTwips(org.docx4j.wml.CTTblPrBase tblPr) {
-		org.docx4j.wml.TblWidth sp = tblPr == null ? null : tblPr.getTblCellSpacing();
-		if (sp == null || sp.getW() == null || sp.getW().intValue() <= 0) return 0;
-		if (sp.getType() != null && !"dxa".equals(sp.getType())) return -1;
-		return sp.getW().intValue();
 	}
 
 	/** Whether some column of {@code a} is more than 1% of the table's width from its
@@ -997,9 +1013,10 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 	 * The column widths every row's cells agree on, or null: every cell states a
 	 * {@code w:tcW} in twips, every column has a cell spanning it alone, those agree to
 	 * {@value #CELL_WIDTH_AGREEMENT} twips (the first row's standing), and each spanning cell
-	 * is the sum of its columns to that tolerance a column.
+	 * is the sum of its columns to that tolerance a column; null too where a cell spans
+	 * several columns and {@code noSpans}.
 	 */
-	private static int[] agreedCellWidths(AbstractTableWriterModel table, int cols) {
+	private static int[] agreedCellWidths(AbstractTableWriterModel table, int cols, boolean noSpans) {
 		if (cols <= 0) return null;
 		int[] w = new int[cols];
 		java.util.Arrays.fill(w, -1);
@@ -1015,6 +1032,7 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 					}
 					int v = tcW.getW().intValue();
 					int span = Math.max(1, cell.getColspan());
+					if (span > 1 && noSpans) return null;
 					if (pass == 0) {
 						if (span != 1) continue;
 						if (w[c] < 0) w[c] = v;

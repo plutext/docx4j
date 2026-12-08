@@ -37,7 +37,9 @@ import org.w3c.dom.NodeList;
  * A fixed-layout table whose cells agree with one another and with the table's
  * {@code w:tblW} on widths its {@code w:tblGrid} does not have is laid out on the cells, as
  * Word lays it out: measured on Word's PDF of the table-fixed-conflicting-grid probe
- * ({@code w:tblW} 10116, mode 15; its cases a, b and c).  The grid stands where the rows
+ * ({@code w:tblW} 10116, mode 15; its cases a, b and c).  With cell spacing the columns
+ * are the cells and their spacing (the table-cellspacing-autofit-compat probes' fixed
+ * tables).  The grid stands where the rows
  * disagree with one another (a Word compare's merged grid), where the cells repeat it, in
  * an autofit table, in a table nested in a cell, and with
  * {@code docx4j.convert.out.fo.tables.refitStaleGrid=false}.  Both FO pathways.
@@ -79,8 +81,14 @@ public class TableCellWidthsOverGridTest {
 	}
 
 	private static String table(int tblW, String layout, int[] grid, String... rows) {
-		StringBuilder sb = new StringBuilder("<w:tbl><w:tblPr><w:tblW w:w=\"" + tblW + "\" w:type=\"dxa\"/>" + layout
-				+ "</w:tblPr><w:tblGrid>");
+		return table("<w:tblW w:w=\"" + tblW + "\" w:type=\"dxa\"/>" + layout, grid, rows);
+	}
+
+	/** w:tblW auto and a cell spacing of 50 twips. */
+	private static final String SPACED = "<w:tblW w:w=\"0\" w:type=\"auto\"/><w:tblCellSpacing w:w=\"50\" w:type=\"dxa\"/>";
+
+	private static String table(String tblPr, int[] grid, String... rows) {
+		StringBuilder sb = new StringBuilder("<w:tbl><w:tblPr>" + tblPr + "</w:tblPr><w:tblGrid>");
 		for (int g : grid) sb.append("<w:gridCol w:w=\"" + g + "\"/>");
 		return sb.append("</w:tblGrid>").append(String.join("", rows)).append("</w:tbl>").toString();
 	}
@@ -212,6 +220,52 @@ public class TableCellWidthsOverGridTest {
 				+ "<w:p/></w:tc></w:tr></w:tbl>";
 		for (int flags : FLAGS) {
 			assertColumns(pathway(flags), new double[] { 3000, 3000 }, columns(body, flags, 1));
+		}
+	}
+
+	/** With cell spacing a cell's w:tcW is the cell alone: Word's column is the cell and
+	 *  twice the spacing, and the spacing again in the first and last columns.  Fixed tables
+	 *  of auto width, spacing 50, three cells of 2858 over a grid of 3 x 2858: Word re-saves
+	 *  3008 / 2958 / 3008 in modes 12, 14 and 15 (the cells' text 147.9pt apart).  In the FO
+	 *  the first and last columns are the grid's less one spacing, the table's edge being
+	 *  the fo:table's own: 3 x 2958, where the grid as written gave 2808 / 2858 / 2808. */
+	@Test
+	public void cellSpacingIsAddedToTheCells() throws Exception {
+		String body = table(SPACED + FIXED, new int[] { 2858, 2858, 2858 }, row(2858, 2858, 2858), row(2858, 2858, 2858));
+		for (int flags : FLAGS) {
+			assertColumns(pathway(flags), new double[] { 2958, 2958, 2958 }, columns(body, flags, 0));
+		}
+	}
+
+	/** The same over the measure (three cells of 3129 on a 9026-twip column): a fixed
+	 *  table is not narrowed, Word's grid 3279 / 3229 / 3279. */
+	@Test
+	public void aFixedSpacedTableOverTheMeasureIsNotNarrowed() throws Exception {
+		String body = table(SPACED + FIXED, new int[] { 3129, 3129, 3129 }, row(3129, 3129, 3129));
+		for (int flags : FLAGS) {
+			assertColumns(pathway(flags), new double[] { 3229, 3229, 3229 }, columns(body, flags, 0));
+		}
+	}
+
+	/** Word's own grid for such a table - the cells and their spacing - stands. */
+	@Test
+	public void aSpacedGridWordWroteStands() throws Exception {
+		String body = table(SPACED + FIXED, new int[] { 3008, 2958, 3008 }, row(2858, 2858, 2858));
+		for (int flags : FLAGS) {
+			assertColumns(pathway(flags), new double[] { 2958, 2958, 2958 }, columns(body, flags, 0));
+		}
+	}
+
+	/** Not measured with a spanning cell or a stated table width: the grid. */
+	@Test
+	public void aSpacedTableWithASpanOrAWidthKeepsItsGrid() throws Exception {
+		String spanned = table(SPACED + FIXED, new int[] { 2858, 2858, 2858 }, row(2858, 2858, 2858),
+				row(null, cell(5816, 2), cell(2858, 1)));
+		String stated = table("<w:tblW w:w=\"8574\" w:type=\"dxa\"/><w:tblCellSpacing w:w=\"50\" w:type=\"dxa\"/>" + FIXED,
+				new int[] { 2858, 2858, 2858 }, row(2858, 2858, 2858));
+		for (int flags : FLAGS) {
+			assertColumns(pathway(flags) + "span", new double[] { 2808, 2858, 2808 }, columns(spanned, flags, 0));
+			assertColumns(pathway(flags) + "width", new double[] { 2808, 2858, 2808 }, columns(stated, flags, 0));
 		}
 	}
 
