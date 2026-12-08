@@ -127,10 +127,17 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 		} else if (o instanceof DelText) {
 
 			if (!conversionContext.isInComplexFieldDefinition()) {
+				// struck through and red, and otherwise as a w:t of its run: the run's font, its caps, no ligatures
+				// (XsltCommonFunctions.fontSelectorForDeletedText, the XSLT's form, says what was measured).
+				// Until 17.3.9 the text as it stood, which took the block's font.
 				Element inline = createNode(document, NODE_INLINE);
 				inline.setAttribute("color", "red");
 				inline.setAttribute("text-decoration", "line-through");
-				inline.setTextContent(((DelText)o).getValue());
+				org.docx4j.wml.Text text = XsltCommonFunctions.asText((DelText)o);
+				DocumentFragment df = (DocumentFragment) (effectiveRPr!=null
+						? conversionContext.getRunFontSelector().fontSelector(pPr, effectiveRPr, text, true)
+						: conversionContext.getRunFontSelector().fontSelector(pPr, rPr, text));
+				if (df != null) XmlUtils.treeCopy(df, inline);
 				getCurrentParent().appendChild(inline);
 			}
 			return null;

@@ -133,6 +133,30 @@ public class FontsAnalysisTest {
 		assertEquals(0x03b1, use.sampleCodePoint("GREEK").intValue());
 	}
 
+	/** Deleted text is used text (17.3.9): it is drawn, in its run's font, wherever the revisions are, so a
+	 *  font only deleted text names is in use.  Until then such a font had no use, and a compare document
+	 *  whose deleted side was in a font this machine lacks was graded as one whose fonts are all at hand. */
+	@Test
+	public void theUseWalkCountsDeletedText() throws Exception {
+
+		String rev = " w:id=\"1\" w:author=\"a\" w:date=\"2026-12-08T00:00:00Z\"";
+		WordprocessingMLPackage pkg = packageWith(SERIF,
+				p(null, "abc")
+				+ "<w:p><w:del" + rev + "><w:r><w:rPr><w:rFonts w:ascii=\"Lucida Sans Unicode\" w:hAnsi=\"Lucida Sans Unicode\"/>"
+				+ "<w:b/></w:rPr><w:delText xml:space=\"preserve\">gone</w:delText></w:r></w:del></w:p>",
+				null);
+		FontUsage usage = FontsAnalysis.usage(pkg);
+
+		assertEquals(7, usage.getCharacters());
+		assertEquals(2, usage.getRuns());
+		FontUsage.Use use = usage.get("Lucida Sans Unicode");
+		assertNotNull("the deleted run's font is in use", use);
+		assertEquals(4, use.getCharacters());
+		assertEquals(1, use.getRuns());
+		assertTrue(use.getFaces().contains(FontUsage.Face.BOLD));
+		assertEquals(3, usage.get(SERIF).getCharacters());
+	}
+
 	/** The headers, footers, notes and comments are walked, as fontsInUse walks them. */
 	@Test
 	public void theUseWalkCoversTheOtherStories() throws Exception {

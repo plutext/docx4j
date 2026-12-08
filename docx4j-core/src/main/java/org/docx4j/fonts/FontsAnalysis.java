@@ -39,6 +39,7 @@ import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
 import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
 import org.docx4j.openpackaging.parts.relationships.RelationshipsPart;
 import org.docx4j.relationships.Relationship;
+import org.docx4j.wml.DelText;
 import org.docx4j.wml.P;
 import org.docx4j.wml.PPr;
 import org.docx4j.wml.R;
@@ -77,6 +78,8 @@ public final class FontsAnalysis {
 	 * and symbol rules), not a reading of {@code w:rFonts}.  One selector per part, the
 	 * run's effective properties resolved once per run rather than once per character,
 	 * and each run's answers memoised by code point.</p>
+	 *
+	 * <p>Deleted text ({@code w:delText}) is counted as text is, since 17.3.9: the conversion draws it.</p>
 	 *
 	 * @since 17.2.0
 	 */
@@ -177,8 +180,11 @@ public final class FontsAnalysis {
 
 			for (Object o : r.getContent()) {
 				Object unwrapped = XmlUtils.unwrap(o);
-				if (unwrapped instanceof Text) {
-					String text = ((Text)unwrapped).getValue();
+				if (unwrapped instanceof Text || unwrapped instanceof DelText) {
+					// deleted text too (17.3.9): it is drawn, in its run's font, wherever the revisions are, and
+					// a face only deleted text used had no use at all, so a document could be classed as
+					// one whose fonts are all at hand when Word's rendering of it used one that is not
+					String text = unwrapped instanceof Text ? ((Text)unwrapped).getValue() : ((DelText)unwrapped).getValue();
 					if (text==null) continue;
 					for (int i=0; i<text.length(); i = text.offsetByCodePoints(i, 1)) {
 						int cp = text.codePointAt(i);

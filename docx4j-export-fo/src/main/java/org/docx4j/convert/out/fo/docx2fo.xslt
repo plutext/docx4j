@@ -471,7 +471,20 @@
   <xsl:template match="w:delText">
   	<fo:inline color="red"
   				text-decoration="line-through">
-  		<xsl:apply-templates/>
+  		<!-- struck through and red, and otherwise as a w:t of its run (its font, caps, no ligatures);
+  		     until 17.3.9 its text as it stood, which took the block's font -->
+  		<xsl:choose>
+  			<xsl:when test="parent::w:r">
+				<xsl:variable name="pPrNode" select="ancestor::w:p[1]/w:pPr" />
+				<xsl:variable name="rPrNode" select="../w:rPr" />
+				<xsl:variable name="textNode" select="." />
+				<xsl:copy-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.fontSelectorForDeletedText(
+				  		$conversionContext, $pPrNode, $rPrNode, $textNode)" />
+  			</xsl:when>
+  			<xsl:otherwise>
+		  		<xsl:apply-templates/>
+  			</xsl:otherwise>
+  		</xsl:choose>
   	</fo:inline>
   </xsl:template>  	
   

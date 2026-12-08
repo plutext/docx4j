@@ -105,6 +105,51 @@ public class XsltCommonFunctions {
 
     }
 
+    /**
+     * The font selection of a {@code w:delText}, as a {@code w:t} of the same run would have it: the run's own
+     * font per script, {@code w:caps} and {@code w:smallCaps}, the no-ligature declaration, kerned spaces.
+     *
+     * <p>Until 17.3.9 deleted text was written as it stood into an inline of its colour and strike-through,
+     * so it was set in whatever font its block had - the paragraph mark's, where the whole paragraph was
+     * deleted - in mixed case where its run said {@code w:caps}, and with the ligatures the other text does
+     * not get.  Word (all markup, inline) sets it in its run's properties, struck through.  Measured on a cut
+     * of Word compare documents: about 310 lines in 9 documents (Arial 8 drawn in Tinos, Times New Roman 9 in
+     * Carlito at a 13.0pt pitch for Word's 12.3pt, a heading in capitals drawn in mixed case).</p>
+     *
+     * @since 17.3.9
+     */
+    public static DocumentFragment fontSelectorForDeletedText(AbstractWmlConversionContext conversionContext,
+    		NodeIterator pPrNodeIt,
+    		NodeIterator rPrNodeIt,
+    		NodeIterator delTextNodeIt) {
+
+		PPr pPr = toPPr(pPrNodeIt);
+		RPr rPr = toRPr(conversionContext, rPrNodeIt, pPr);
+		Text text = null;
+		Node n = delTextNodeIt.nextNode();
+		if (n!=null) {
+			try {
+				Unmarshaller u = Context.jc.createUnmarshaller();
+				u.setEventHandler(new org.docx4j.jaxb.JaxbValidationEventHandler());
+				text = asText((org.docx4j.wml.DelText) XmlUtils.unwrap(u.unmarshal(n)));
+			} catch (ClassCastException e) {
+				log.error("Couldn't cast to DelText!");
+			} catch (JAXBException e) {
+				log.error(e.getMessage(), e);
+			}
+		}
+    	return (DocumentFragment) conversionContext.getRunFontSelector().fontSelector(pPr, rPr, text);
+    }
+
+    /** A {@code w:delText}'s text as a {@code w:t}, its white space preserved or not as it says.  @since 17.3.9 */
+    public static Text asText(org.docx4j.wml.DelText deleted) {
+    	if (deleted==null) return null;
+    	Text text = Context.getWmlObjectFactory().createText();
+    	text.setValue(deleted.getValue());
+    	text.setSpace(deleted.getSpace());
+    	return text;
+    }
+
     /** As above, but for text we generate ourselves (a footnote or endnote number),
      *  as opposed to the contents of a w:t.
      *
