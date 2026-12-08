@@ -4404,6 +4404,8 @@ public final class Corpus {
 			PROBES.add(wpJustificationProbe(variant, 14));
 		}
 		PROBES.add(wpJustificationProbe("alone", 15));
+		PROBES.add(wpCapacityProbe(14));
+		PROBES.add(wpCapacityProbe(12));
 		PROBES.add(compressionFloorProbe());
 		PROBES.add(stylerefCharacterProbe());
 		// cut with -Dfidelity.showMarkup=inline into their own set (X:\fidelity\markup), not the probe set
@@ -11526,6 +11528,85 @@ public final class Corpus {
 			d.add(rawP(r(null, "At the end of page four: ") + r(mark, "MarkFour") + r(null, ".")));
 			return d.pkg();
 		});
+	}
+
+	/**
+	 * wp-justification-capacity-compat&lt;mode&gt; (17.3.9).  wp-justification-alone-compat14 says how Word
+	 * justifies under w:wpJustification below mode 15: no ratio rule, and the letters give way as well as the
+	 * spaces (Courier New 12pt drawn at 6.96pt a glyph where its advance is 7.2: one 1/300-inch dot).  Its 109
+	 * cases are separated, all of them, by a capacity of about 0.24pt a letter plus 0.41 to 0.47pt a space - but
+	 * only Courier New set the space term, Liberation Serif never refused, and every case was 12pt.  Here each
+	 * justified paragraph's first line, the next word included, is built to overflow the 468pt measure by a set
+	 * amount, 6 to 36pt by 2, with 6, 12 or 24 spaces; the line without the next word falls 6pt short, so it can
+	 * always be stretched instead.  Faces and sizes: Liberation Serif 10, 12 and 14pt, Courier New 10 and 12pt
+	 * (built with Liberation Mono's advances) and Arial 12pt (Liberation Sans').  Each marker states the letters,
+	 * spaces and overflow as built.  Read: did each next word come up?
+	 * @since 17.3.9
+	 */
+	private static Probe wpCapacityProbe(int mode) {
+		return new Probe("wp-justification-capacity-compat" + mode,
+				"w:wpJustification at mode " + mode + ": justified lines whose first line with its next word overflows "
+				+ "the measure by 6..36pt (step 2) with 6, 12 or 24 spaces, in Liberation Serif 10/12/14, Courier New "
+				+ "10/12 and Arial 12.  Read whether each next word came up", () -> {
+			Doc d = Doc.create(mode);
+			d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 1440);
+			d.documentDefaultRun(SERIF, 24);
+			d.compat("wpJustification", true);
+			String[][] faces = { { SERIF, SERIF, "20" }, { SERIF, SERIF, "24" }, { SERIF, SERIF, "28" },
+					{ "Courier New", "Liberation Mono", "20" }, { "Courier New", "Liberation Mono", "24" },
+					{ "Arial", SANS, "24" } };
+			for (String[] f : faces) {
+				for (int spaces : new int[] { 6, 12, 24 }) {
+					for (int ov = 6; ov <= 36; ov += 2) {
+						capacityCase(d, f[0], f[1], Integer.parseInt(f[2]), spaces, ov);
+					}
+				}
+			}
+			return d.pkg();
+		});
+	}
+
+	/** One wp-justification-capacity case: a marker, then a justified paragraph whose first line - spaces + 1 words,
+	 *  the last of them the next word - is overflow points wider than the 468pt measure, and 6pt short of it without
+	 *  the next word.  @since 17.3.9 */
+	private static void capacityCase(Doc d, String docxFont, String font, int halfPts, int spaces, double overflow)
+			throws Exception {
+		final double measure = 468.0;
+		double space = advance(" ", font, halfPts);
+		String next = builtWord(overflow + 6.0 - space, font, halfPts);
+		double nextW = advance(next, font, halfPts);
+		double rest = measure + overflow - spaces * space - nextW; // the other words' glyphs
+		java.util.Map<String, Integer> uses = new java.util.HashMap<>();
+		StringBuilder sb = new StringBuilder();
+		double sum = 0;
+		int words = spaces; // the words before the next one
+		for (int i = 0; i < words - 1; i++) {
+			double ideal = (rest - sum) / (words - i);
+			String best = null;
+			double bestScore = Double.MAX_VALUE;
+			for (String w : PLAIN_WORDS) {
+				if (w.indexOf('f') >= 0) continue;
+				double score = Math.abs(advance(w, font, halfPts) - ideal) + 0.05 * ideal * uses.getOrDefault(w, 0);
+				if (score < bestScore) {
+					bestScore = score;
+					best = w;
+				}
+			}
+			uses.merge(best, 1, Integer::sum);
+			sum += advance(best, font, halfPts);
+			sb.append(i == 0 ? "" : " ").append(best);
+		}
+		sb.append(' ').append(builtWord(rest - sum, font, halfPts));
+		String line = sb.toString() + " " + next;
+		double natural = Doc.advancePoints(line, font, halfPts);
+		int letters = line.replace(" ", "").length();
+		String size = halfPts % 2 == 0 ? String.valueOf(halfPts / 2) : String.valueOf(halfPts / 2.0);
+		d.add(d.para(String.format(java.util.Locale.ROOT, "case W %s %spt sp %d ov %d: letters %d, spaces %d, next \"%s\", "
+				+ "overflow %.2fpt, short without next %.2fpt", docxFont, size, spaces, (int) overflow, letters,
+				spaces, next, natural - measure, measure - (natural - nextW - space)))
+				.noLabel().font(SANS, 16).before(120).build());
+		d.add(d.para(line + " " + JUST_TAIL).noLabel().font(docxFont, halfPts).jc(JcEnumeration.BOTH)
+				.suppressAutoHyphens().build());
 	}
 
 	/**
