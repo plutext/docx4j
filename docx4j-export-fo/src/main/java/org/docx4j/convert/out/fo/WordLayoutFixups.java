@@ -856,6 +856,11 @@ public final class WordLayoutFixups {
 	 *  wp-justification-measure-compat14): a share of the line in (3.82%, 3.94%].  @since 17.3.9 */
 	static final String WP_JUSTIFICATION_ALLOWANCE = "docx4j.convert.out.fo.wordLayout.wpJustification";
 
+	/** The fo:root attribute the renderer reads for it (its capability {@code wp-justification}, fork fop/CR-071).
+	 *  Here, not in {@link org.docx4j.fop.wordlayout.WordLayoutElementMapping}, whose names must be the released
+	 *  renderer's (WordLayoutAttributesTest): it moves there when docx4j builds on 2.12-docx4j.4.  @since 17.3.9 */
+	static final String WP_JUSTIFICATION_ATTRIBUTE = "wp-justification";
+
 	static String wpJustificationAllowance() {
 		String v = System.getProperty(WP_JUSTIFICATION_ALLOWANCE);
 		if (v == null) v = org.docx4j.Docx4jProperties.getProperty(WP_JUSTIFICATION_ALLOWANCE);
@@ -878,8 +883,7 @@ public final class WordLayoutFixups {
 				// a word overflowing it by up to the allowance, letters as well as spaces giving way
 				if (compat != null && compat.is(org.docx4j.model.CompatibilityOptions.Flag.WP_JUSTIFICATION)
 						&& FopCapabilities.has(FopCapabilities.Capability.WP_JUSTIFICATION)) {
-					root.setAttributeNS(ns, "docx4j:" + org.docx4j.fop.wordlayout.WordLayoutElementMapping.WP_JUSTIFICATION,
-							wpJustificationAllowance());
+					root.setAttributeNS(ns, "docx4j:" + WP_JUSTIFICATION_ATTRIBUTE, wpJustificationAllowance());
 				}
 			}
 			if (hyphenation != null && anyBlockHyphenates(doc)) {
