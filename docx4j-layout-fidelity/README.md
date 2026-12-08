@@ -440,7 +440,8 @@ reached:
   for Lato and Nyala all along and neither embedding a font, and each reflows completely; 18
   documents changed a face between the cuts (most of them the balloon font, which the markup
   handling above now keeps out). **A golden set therefore records its fonts**: the runner writes
-  `<id>.fonts=` (the distinct faces its PDF embeds, subset prefixes stripped, sorted) beside
+  `<id>.fonts=` (the distinct faces its PDF embeds, subset prefixes stripped, sorted, `; ` between
+  them since 17.3.9: Word names a styled face with a comma, `Poppins,Bold`) beside
   each document's manifest lines, a run-level `fonts=` over the whole set so two manifests diff
   at a glance, and `fontsChangedSincePreviousRun=n/m` against the record already in the
   manifest, printing `FONTS MOVED <id>` as it goes; `ResaveInvariance` compares the faces of the

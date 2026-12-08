@@ -43,8 +43,28 @@ public class PdfFontsTest {
 		}
 		SortedSet<String> faces = PdfFonts.faces(pdf);
 		assertEquals("[Helvetica, Times-Roman]", faces.toString());
-		assertEquals("Helvetica,Times-Roman", PdfFonts.record(pdf));
+		assertEquals("Helvetica; Times-Roman", PdfFonts.record(pdf));
 		pdf.delete();
+	}
+
+	/** Word names a styled face with a comma ({@code Poppins,Bold}): the list keeps it one face. */
+	@Test
+	public void aFaceNamedWithACommaStaysOneFace() {
+		java.util.List<String> faces = java.util.Arrays.asList("Amatic SC", "Poppins", "Poppins,Bold", "Times,BoldItalic");
+		String value = PdfFonts.join(faces);
+		assertEquals("Amatic SC; Poppins; Poppins,Bold; Times,BoldItalic", value);
+		assertEquals(faces, PdfFonts.split(value));
+		assertTrue(PdfFonts.split("").isEmpty());
+	}
+
+	/** A record from before the change of separator reads as the same faces, and a real move still shows. */
+	@Test
+	public void aCommaSeparatedRecordComparesWithTheNewForm() {
+		assertTrue(PdfFonts.sameFaces("ArialMT,Times,Bold", "ArialMT; Times,Bold"));
+		assertTrue(PdfFonts.sameFaces("ArialMT; Times,Bold", "ArialMT; Times,Bold"));
+		assertTrue(PdfFonts.sameFaces("Calibri", "Calibri"));
+		assertTrue(!PdfFonts.sameFaces("ArialMT,Calibri", "ArialMT; Lato"));
+		assertTrue(!PdfFonts.sameFaces("ArialMT; Calibri", "ArialMT; Lato"));
 	}
 
 	@Test

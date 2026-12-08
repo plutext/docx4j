@@ -5,11 +5,14 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.SortedSet;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSName;
@@ -77,14 +80,44 @@ public final class PdfFonts {
 		return baseFont.matches("^[A-Z]{6}\\+.*") ? baseFont.substring(7) : baseFont;
 	}
 
-	/** The manifest value: comma-separated, sorted, no spaces (a face name has none). */
+	/**
+	 * Between two faces in a manifest value (17.3.9).  Not a comma, as it was: Word's PDFs name
+	 * a styled face of a family with one ({@code Poppins,Bold}, {@code Times,BoldItalic}: the
+	 * bold or italic of a family the machine does not have as such, mostly one embedded in the
+	 * document), and a comma-separated list read back as faces called {@code Bold},
+	 * {@code BoldItalic} and {@code Italic}, each with a {@code fontFile.} line saying "not
+	 * found" (46 of the bench's 872 documents).  Nor a space alone: face names have them
+	 * ({@code Amatic SC}).
+	 */
+	static final String SEPARATOR = "; ";
+
+	/** The manifest value: the faces sorted, {@link #SEPARATOR} between them. */
 	static String join(Collection<String> faces) {
 		StringBuilder sb = new StringBuilder();
 		for (String f : faces) {
-			if (sb.length() > 0) sb.append(',');
+			if (sb.length() > 0) sb.append(SEPARATOR);
 			sb.append(f);
 		}
 		return sb.toString();
+	}
+
+	/** A value {@link #join} wrote back to its faces; empty for an empty value. */
+	static List<String> split(String value) {
+		List<String> faces = new ArrayList<String>();
+		for (String f : value.split(Pattern.quote(SEPARATOR))) {
+			if (!f.isEmpty()) faces.add(f);
+		}
+		return faces;
+	}
+
+	/**
+	 * Whether a document's record from an earlier cut names the faces this one does.  A record
+	 * written before 17.3.9 is comma-separated, which cannot be split back exactly, so this
+	 * one is compared in that form: a set re-cut after the change of separator does not read
+	 * as every document's fonts having moved.
+	 */
+	static boolean sameFaces(String before, String now) {
+		return before.equals(now) || (!before.contains(";") && before.equals(now.replace(SEPARATOR, ",")));
 	}
 
 	/** The faces the PDF embeds as a manifest value, or {@code unreadable: ...} where PDFBox cannot open it - a record, never a failure. */

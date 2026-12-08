@@ -198,9 +198,7 @@ public final class WordGoldenRunner {
 						String fonts = PdfFonts.record(pdf);
 						m.println(id + ".fonts=" + fonts);
 						if (!fonts.startsWith("unreadable")) {
-							for (String f : fonts.split(",")) {
-								if (f.length() > 0) runFonts.add(f);
-							}
+							runFonts.addAll(PdfFonts.split(fonts));
 						}
 						m.flush();
 					}
@@ -219,15 +217,13 @@ public final class WordGoldenRunner {
 						String fonts = PdfFonts.record(pdf);
 						m.println(id + ".fonts=" + fonts);
 						if (!fonts.startsWith("unreadable")) {
-							for (String f : fonts.split(",")) {
-								if (f.length() > 0) runFonts.add(f);
-							}
+							runFonts.addAll(PdfFonts.split(fonts));
 						}
 						exportRecords.merge(PdfExport.record(pdf), 1, Integer::sum);
 						String before = previousFonts.get(id);
 						if (before != null) {
 							fontsCompared++;
-							if (!before.equals(fonts)) {
+							if (!PdfFonts.sameFaces(before, fonts)) {
 								fontsChanged++;
 								System.out.println("  FONTS MOVED " + id + ": was " + before + "; now " + fonts);
 							}

@@ -96,7 +96,8 @@ To hold it:
 - Install and remove no fonts on the VM while a set is in use. If one must be, re-cut the sets.
 - Keep connected experiences as they are (on, as the probe runs state).
 - After a cut, read the manifest:
-  - `<id>.fonts=`: the faces each PDF embeds.
+  - `<id>.fonts=`: the faces each PDF embeds, `; ` between them (Word names a styled face with a comma,
+    `Poppins,Bold`; manifests cut before 17.3.9 separate them with commas).
   - `fonts=`: the faces over the whole set.
   - `fontFile.<face>=`: the SHA-256 of each file behind a face. Several lines for one face mean
     several copies, of which Word took one.
