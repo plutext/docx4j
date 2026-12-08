@@ -4408,6 +4408,11 @@ public final class Corpus {
 		PROBES.add(wpCapacityProbe(12));
 		PROBES.add(wpMeasureProbe());
 		for (String v : new String[] { "last", "next", "kept", "tall" }) PROBES.add(floatEmptyAnchorProbe(v));
+		PROBES.add(conflictingGridProbe());
+		PROBES.add(emergencyBreakRunsProbe());
+		PROBES.add(cellIndentProbe());
+		for (int mode : new int[] { 12, 14, 15 }) PROBES.add(cellSpacingAutofitProbe(mode));
+		PROBES.add(cantSplitTallHeaderProbe());
 		PROBES.add(compressionFloorProbe());
 		PROBES.add(stylerefCharacterProbe());
 		// cut with -Dfidelity.showMarkup=inline into their own set (X:\fidelity\markup), not the probe set
@@ -11633,6 +11638,195 @@ public final class Corpus {
 			if (variant.equals("next")) {
 				for (int i = 1; i <= 6; i++) d.para("after " + i + " " + prose(2, i)).after(160).add();
 			}
+			return d.pkg();
+		});
+	}
+
+	// ---------------------------------------------------------------- ndb1 item 8: compare-merged tables (17.3.9)
+
+	private static final String BORDERS = "<w:tblBorders><w:top w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"000000\"/>"
+			+ "<w:left w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"000000\"/><w:bottom w:val=\"single\" w:sz=\"4\" "
+			+ "w:space=\"0\" w:color=\"000000\"/><w:right w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"000000\"/>"
+			+ "<w:insideH w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"000000\"/><w:insideV w:val=\"single\" w:sz=\"4\" "
+			+ "w:space=\"0\" w:color=\"000000\"/></w:tblBorders>";
+
+	/** A table from its inner XML (tblPr, tblGrid, rows).  @since 17.3.9 */
+	private static Tbl rawTbl(String inner) throws Exception {
+		Object o = org.docx4j.XmlUtils.unmarshalString("<w:tbl " + W_NS + ">" + inner + "</w:tbl>");
+		if (o instanceof jakarta.xml.bind.JAXBElement) o = ((jakarta.xml.bind.JAXBElement<?>) o).getValue();
+		return (Tbl) o;
+	}
+
+	private static String grid(int... cols) {
+		StringBuilder sb = new StringBuilder("<w:tblGrid>");
+		for (int c : cols) sb.append("<w:gridCol w:w=\"").append(c).append("\"/>");
+		return sb.append("</w:tblGrid>").toString();
+	}
+
+	/** A cell: its tcW (0: none), any further tcPr, and one paragraph of content (a w:p's inner XML). */
+	private static String tc(int w, String tcPr, String pInner) {
+		return "<w:tc><w:tcPr>" + (w > 0 ? "<w:tcW w:w=\"" + w + "\" w:type=\"dxa\"/>" : "") + (tcPr == null ? "" : tcPr)
+				+ "</w:tcPr><w:p>" + pInner + "</w:p></w:tc>";
+	}
+
+	private static String txt(String t) {
+		return r(null, t);
+	}
+
+	/**
+	 * table-fixed-conflicting-grid (17.3.9; ndb1 §2 #4, B rank 5).  A Word compare merges two tables' grids, and its
+	 * fixed tables then state widths that disagree: on rank 5 Word drew deleted rows at 165.6/26.4/25.6/27.4/25.2/
+	 * 85.7pt where the grid and docx4j said 49.4/56.7/49.6/56.7/49.6/200.1, and no rule tried (grid scaled to tblW,
+	 * the rows' tcW, w:tblGridChange) gave Word's edges.  Fixed tables, tblW 10116, borders on: (a) a grid of three
+	 * equal columns summing to tblW, the rows' tcW 2000/5000/3116; (b) a grid summing to 1.6 x tblW, tcW 3372 each;
+	 * (c) four grid columns of 2529, rows with gridBefore/wBefore, gridAfter/wAfter and a gridSpan.  Read every
+	 * cell's left edge.
+	 */
+	private static Probe conflictingGridProbe() {
+		return new Probe("table-fixed-conflicting-grid",
+				"fixed tables (tblW 10116) whose grid, tcW and tblW disagree: (a) grid = tblW, tcW 2000/5000/3116; (b) grid "
+				+ "1.6 x tblW; (c) gridBefore/gridAfter/gridSpan rows.  Read every cell's left edge", () -> {
+			Doc d = Doc.create(15);
+			String tblPr = "<w:tblPr><w:tblW w:w=\"10116\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>" + BORDERS + "</w:tblPr>";
+			d.para("case a: grid 3372 x 3, tcW 2000, 5000, 3116").noLabel().font(SANS, 16).add();
+			StringBuilder a = new StringBuilder(tblPr + grid(3372, 3372, 3372));
+			for (int r = 1; r <= 2; r++) a.append("<w:tr>").append(tc(2000, null, txt("a" + r + "1"))).append(tc(5000, null, txt("a" + r + "2")))
+					.append(tc(3116, null, txt("a" + r + "3"))).append("</w:tr>");
+			d.add(rawTbl(a.toString()));
+			d.para("case b: grid 5396 x 3 (1.6 x tblW), tcW 3372 each").noLabel().font(SANS, 16).before(240).add();
+			StringBuilder b = new StringBuilder(tblPr + grid(5396, 5396, 5396));
+			for (int r = 1; r <= 2; r++) b.append("<w:tr>").append(tc(3372, null, txt("b" + r + "1"))).append(tc(3372, null, txt("b" + r + "2")))
+					.append(tc(3372, null, txt("b" + r + "3"))).append("</w:tr>");
+			d.add(rawTbl(b.toString()));
+			d.para("case c: grid 2529 x 4; row 2 gridBefore 1 (wBefore 1000) and gridAfter 1 (wAfter 2000); row 3 a gridSpan 3")
+					.noLabel().font(SANS, 16).before(240).add();
+			String c = tblPr + grid(2529, 2529, 2529, 2529)
+					+ "<w:tr>" + tc(2529, null, txt("c11")) + tc(2529, null, txt("c12")) + tc(2529, null, txt("c13")) + tc(2529, null, txt("c14")) + "</w:tr>"
+					+ "<w:tr><w:trPr><w:gridBefore w:val=\"1\"/><w:gridAfter w:val=\"1\"/><w:wBefore w:w=\"1000\" w:type=\"dxa\"/>"
+					+ "<w:wAfter w:w=\"2000\" w:type=\"dxa\"/></w:trPr>" + tc(2529, null, txt("c22")) + tc(2529, null, txt("c23")) + "</w:tr>"
+					+ "<w:tr>" + tc(7587, "<w:gridSpan w:val=\"3\"/>", txt("c31")) + tc(2529, null, txt("c34")) + "</w:tr>";
+			d.add(rawTbl(c));
+			d.para("after").add();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * cell-emergency-break-runs (17.3.9; ndb1 D rank 8 cause B).  In a column too narrow for a word, docx4j broke
+	 * "Limitations" written as two runs ("L" + "imitations") nowhere at the run boundary, and its repeated header row
+	 * came out 11.5pt short of Word's on 11 pages.  One-column fixed tables of 240 twips (the compare's narrow column;
+	 * default cell margins) and of 720: the word as one run, as two runs, and as two runs the second inside w:ins
+	 * (cut with markup off, so the insertion is plain); and "AB" as one and two runs.  Read where each word breaks and
+	 * the row heights.
+	 */
+	private static Probe emergencyBreakRunsProbe() {
+		return new Probe("cell-emergency-break-runs",
+				"one-column fixed tables of 240 and 720 twips holding \"Limitations\" as one run, two runs, and two runs the "
+				+ "second in w:ins, and \"AB\" as one and two runs.  Read where each word breaks and the row heights", () -> {
+			Doc d = Doc.create(15);
+			d.documentDefaultRun(SERIF, 20);
+			for (int w : new int[] { 240, 720 }) {
+				d.para("column " + w + " twips").noLabel().font(SANS, 16).before(240).add();
+				String tblPr = "<w:tblPr><w:tblW w:w=\"" + w + "\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>" + BORDERS + "</w:tblPr>";
+				String[] cases = { txt("Limitations"), txt("L") + txt("imitations"), txt("L") + ins(txt("imitations")),
+						txt("AB"), txt("A") + txt("B") };
+				StringBuilder t = new StringBuilder(tblPr + grid(w));
+				for (String cnt : cases) t.append("<w:tr>").append(tc(w, null, cnt)).append("</w:tr>");
+				d.add(rawTbl(t.toString()));
+			}
+			d.para("after").add();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * cell-indent-exceeds-width (17.3.9; ndb1 §2 #4, C 6fff).  A paragraph whose left indent is wider than its cell:
+	 * Word sets one character a line, clipped by the cell, and the row grows (6fff: 3 pages); docx4j sets one
+	 * overflowing line.  A one-column fixed table of 2800 twips (140pt), each row a paragraph with w:ind left 2000,
+	 * 2700, 2800 and 5040, then left 3000 hanging 2800; then body paragraphs with left 9500 and 9026 (past and at the
+	 * A4 measure).  Read characters per line, their x, each row's height and whether text is clipped.
+	 */
+	private static Probe cellIndentProbe() {
+		return new Probe("cell-indent-exceeds-width",
+				"a 140pt cell with paragraphs indented 100, 135, 140 and 252pt and 150 hanging 140; body paragraphs indented "
+				+ "past and to the measure.  Read characters per line, x, row heights, clipping", () -> {
+			Doc d = Doc.create(15);
+			d.documentDefaultRun(SERIF, 20);
+			String tblPr = "<w:tblPr><w:tblW w:w=\"2800\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>" + BORDERS + "</w:tblPr>";
+			StringBuilder t = new StringBuilder(tblPr + grid(2800));
+			String[][] inds = { { "2000", "0" }, { "2700", "0" }, { "2800", "0" }, { "5040", "0" }, { "3000", "2800" } };
+			for (String[] ind : inds) {
+				String pPr = "<w:pPr><w:ind w:left=\"" + ind[0] + "\"" + ("0".equals(ind[1]) ? "" : " w:hanging=\"" + ind[1] + "\"")
+						+ "/></w:pPr>";
+				t.append("<w:tr>").append(tc(2800, null, pPr + txt("left " + ind[0] + " hanging " + ind[1] + " text"))).append("</w:tr>");
+			}
+			d.add(rawTbl(t.toString()));
+			d.add(rawP("<w:pPr><w:ind w:left=\"9500\"/></w:pPr>" + txt("body left 9500 text")));
+			d.add(rawP("<w:pPr><w:ind w:left=\"9026\"/></w:pPr>" + txt("body left 9026 text")));
+			d.para("after").add();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * table-cellspacing-autofit-compat&lt;mode&gt; (17.3.9; ndb1 D rank 25 cause N).  Tables with cell spacing, an auto
+	 * width and a grid over the measure: Word's edge sits on the margin and its columns are 1.2-1.4pt narrower than
+	 * docx4j's (mode 12).  tblW auto, tblCellSpacing 50, cell margins 80, three equal grid columns summing to 95, 100
+	 * and 104% of the A4 measure (9026 twips), each autofit and then fixed.  Read the first text x, each column's
+	 * text x and the last column's right edge.
+	 */
+	private static Probe cellSpacingAutofitProbe(int mode) {
+		return new Probe("table-cellspacing-autofit-compat" + mode,
+				"tblW auto, cell spacing 50, margins 80, grids of 95/100/104% of the measure, autofit and fixed, mode " + mode
+				+ ".  Read each column's text x and the last column's right edge", () -> {
+			Doc d = Doc.create(mode);
+			for (String layout : new String[] { "autofit", "fixed" }) {
+				for (int pct : new int[] { 95, 100, 104 }) {
+					int col = 9026 * pct / 300;
+					d.para(layout + ", grid " + pct + "% (3 x " + col + ")").noLabel().font(SANS, 16).before(200).add();
+					String tblPr = "<w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/><w:tblCellSpacing w:w=\"50\" w:type=\"dxa\"/>"
+							+ (layout.equals("fixed") ? "<w:tblLayout w:type=\"fixed\"/>" : "") + BORDERS
+							+ "<w:tblCellMar><w:left w:w=\"80\" w:type=\"dxa\"/><w:right w:w=\"80\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr>";
+					StringBuilder t = new StringBuilder(tblPr + grid(col, col, col));
+					for (int r = 1; r <= 2; r++) {
+						t.append("<w:tr>");
+						for (int k = 1; k <= 3; k++) t.append(tc(col, null, txt("r" + r + "c" + k + " " + prose(1, r + k).substring(0, 30))));
+						t.append("</w:tr>");
+					}
+					d.add(rawTbl(t.toString()));
+				}
+			}
+			d.para("after").add();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * table-cantsplit-tall-header (17.3.9; ndb1 §2 #4, A R1).  w:cantSplit rows under a repeated header row more than
+	 * half a page tall: on rank 1 Word ran such rows off the page and docx4j divided them (35 extra pages).  A4, a
+	 * header row (w:tblHeader) of exactly 8375 twips (0.6 of the body) and four rows of exactly 6979 (0.5): first with
+	 * w:cantSplit on every row, then without.  Read where each row starts, whether it is divided, and the page count.
+	 */
+	private static Probe cantSplitTallHeaderProbe() {
+		return new Probe("table-cantsplit-tall-header",
+				"a repeated header row of 0.6 page over four rows of 0.5 page, with w:cantSplit and without.  Read where each "
+				+ "row starts, whether it is divided, and the page count", () -> {
+			Doc d = Doc.create(15);
+			for (boolean cant : new boolean[] { true, false }) {
+				d.para(cant ? "with w:cantSplit" : "without w:cantSplit").noLabel().font(SANS, 16).add();
+				String tblPr = "<w:tblPr><w:tblW w:w=\"9026\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>" + BORDERS + "</w:tblPr>";
+				StringBuilder t = new StringBuilder(tblPr + grid(4513, 4513));
+				t.append("<w:tr><w:trPr><w:tblHeader/><w:trHeight w:val=\"8375\" w:hRule=\"exact\"/></w:trPr>")
+						.append(tc(4513, null, txt("header A"))).append(tc(4513, null, txt("header B"))).append("</w:tr>");
+				for (int r = 1; r <= 4; r++) {
+					t.append("<w:tr><w:trPr>").append(cant ? "<w:cantSplit/>" : "").append("<w:trHeight w:val=\"6979\" w:hRule=\"exact\"/></w:trPr>")
+							.append(tc(4513, null, txt((cant ? "kept" : "split") + " row " + r))).append(tc(4513, null, txt("r" + r)))
+							.append("</w:tr>");
+				}
+				d.add(rawTbl(t.toString()));
+				d.pageBreak();
+			}
+			d.para("after").add();
 			return d.pkg();
 		});
 	}
