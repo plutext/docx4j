@@ -20,7 +20,9 @@ package org.docx4j.model.images;
 
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.color.ColorSpace;
 import java.awt.image.BufferedImage;
+import java.awt.image.ColorConvertOp;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.util.Iterator;
@@ -53,7 +55,10 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Resampling only ever reduces: a bitmap at or below the target is left as it is. A
  * JPEG stays a JPEG, anything else becomes a PNG (which keeps transparency). A picture
- * ImageIO cannot read (a CMYK JPEG, an animated GIF, a metafile) is left alone.</p>
+ * ImageIO cannot read (an animated GIF, a metafile, a TIFF variant it lacks) is left alone.
+ * A picture in another colour space (a CMYK JPEG from a print workflow, which current JDKs
+ * read) becomes RGB when it is cropped, recoloured or resampled, as in Word's PDFs
+ * ({@link #toRgb}).</p>
  *
  * @since 17.3.0
  */
@@ -320,6 +325,7 @@ public final class PictureCompression {
 		}
 		if (image == null) return null;
 
+		if (cropping || recolouring) image = toRgb(image);
 		if (cropping) image = crop(image, crop);
 		// adjusted after the crop and before the resampling, as Word does (CR-084 D8)
 		if (recolouring) image = recolour.apply(image, sized ? image.getWidth() / widthPt : 0, format);
@@ -338,6 +344,7 @@ public final class PictureCompression {
 		boolean worthResampling = resampling && (double) tw * th / ((double) w * h) <= WORTH_RESAMPLING;
 		boolean reencoding = !cropping && !recolouring && !worthResampling && reencode && isJpeg;
 		if (!cropping && !recolouring && !worthResampling && !reencoding) return null;
+		image = toRgb(image);
 		if (worthResampling) image = scale(image, tw, th);
 
 		boolean jpeg = isJpeg && !image.getColorModel().hasAlpha();
@@ -355,6 +362,37 @@ public final class PictureCompression {
 		if (!cropping && !recolouring && out.length >= bytes.length) return null;
 		if (reencoding && out.length > bytes.length * 0.9) return null;
 		return new Result(out, jpeg, image.getWidth(), image.getHeight());
+	}
+
+	/**
+	 * A picture in a colour space other than RGB or grey (a CMYK or YCCK JPEG from a print workflow) as sRGB, converted
+	 * in one pass; any other picture as it is.  Word's PDFs hold such pictures as RGB JPEGs at their resampled size.
+	 * Left to Java2D, the crop, the resampling and the JPEG writer each converted the picture a pixel at a time
+	 * through LittleCMS: real3 11092's 9107 by 2082 px CMYK JPEG (Photoshop, FOGRA27) took 3.2 s each time it was
+	 * resampled, 0.7 s here; its 2118 by 2525 one 1.4 s against 0.24 s; 3236's 4134 by 4134 one 3.0 s against
+	 * 0.9 s, and a conversion renders every picture twice.  The colours are a few levels from the per-pixel path's
+	 * and no further from Word's (mean error against Word's pictures 4.3, 14.3 and 7.6 of 255 here, 5.1, 19.8 and 5.9
+	 * by pixels; Word's own conversion differs from both).  Only a picture whose colour space is an ICC profile, as a
+	 * print workflow's embedded one is: a CMYK JPEG with no profile gets the JDK's SimpleCMYKColorSpace, a formula
+	 * which ColorConvertOp renders a mean 68 levels from the per-pixel path on a gradient, so it, a picture with
+	 * transparency, and one the conversion refuses keep the old path.
+	 * @since 17.3.9
+	 */
+	static BufferedImage toRgb(BufferedImage image) {
+		ColorSpace cs = image.getColorModel().getColorSpace();
+		if (cs.getType() == ColorSpace.TYPE_RGB || cs.getType() == ColorSpace.TYPE_GRAY
+				|| !(cs instanceof java.awt.color.ICC_ColorSpace) || image.getColorModel().hasAlpha()) {
+			return image;
+		}
+		try {
+			BufferedImage rgb = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_RGB);
+			new ColorConvertOp(cs, ColorSpace.getInstance(ColorSpace.CS_sRGB), null)
+					.filter(image.getRaster(), rgb.getRaster());
+			return rgb;
+		} catch (RuntimeException e) {
+			log.info("Picture's colour space converted pixel by pixel (" + e + ")");
+			return image;
+		}
 	}
 
 	/** The cropped bitmap (the crop's edges all move in). */
