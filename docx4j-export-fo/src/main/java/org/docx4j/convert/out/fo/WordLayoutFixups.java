@@ -862,6 +862,11 @@ public final class WordLayoutFixups {
 	 *  renderer's (WordLayoutAttributesTest): it moves there when docx4j builds on 2.12-docx4j.4.  @since 17.3.9 */
 	static final String WP_JUSTIFICATION_ATTRIBUTE = "wp-justification";
 
+	/** The fo:root attribute for Word's rule on a w:cantSplit row taller than the page (its capability
+	 *  {@code kept-row-overflow}, fork fop/CR-075).  Here for the reason {@link #WP_JUSTIFICATION_ATTRIBUTE} is.
+	 *  @since 17.3.9 */
+	static final String KEPT_ROW_OVERFLOW_ATTRIBUTE = "kept-row-overflow";
+
 	static String wpJustificationAllowance() {
 		String v = System.getProperty(WP_JUSTIFICATION_ALLOWANCE);
 		if (v == null) v = org.docx4j.Docx4jProperties.getProperty(WP_JUSTIFICATION_ALLOWANCE);
@@ -885,6 +890,11 @@ public final class WordLayoutFixups {
 				if (compat != null && compat.is(org.docx4j.model.CompatibilityOptions.Flag.WP_JUSTIFICATION)
 						&& FopCapabilities.has(FopCapabilities.Capability.WP_JUSTIFICATION)) {
 					root.setAttributeNS(ns, "docx4j:" + WP_JUSTIFICATION_ATTRIBUTE, wpJustificationAllowance());
+				}
+				// a w:cantSplit row taller than the page: Word's rule below mode 15 (gold-w7), the renderer's
+				// contentLoss setting deciding whether to follow it (fork fop/CR-075)
+				if (FopCapabilities.has(FopCapabilities.Capability.KEPT_ROW_OVERFLOW)) {
+					root.setAttributeNS(ns, "docx4j:" + KEPT_ROW_OVERFLOW_ATTRIBUTE, "true");
 				}
 			}
 			if (hyphenation != null && anyBlockHyphenates(doc)) {

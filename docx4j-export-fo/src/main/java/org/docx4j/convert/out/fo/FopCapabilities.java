@@ -285,7 +285,15 @@ public final class FopCapabilities {
 		 *  test and no space-shrink cap, the excess taken from the word spaces and then the letter spacing (CR-001
 		 *  section 6.6 item 104; docx4j probes wp-justification-*).  Without it docx4j writes no attribute, and such a
 		 *  line is laid out as any mode-14 line.  @since 17.3.9 */
-		WP_JUSTIFICATION("wp-justification");
+		WP_JUSTIFICATION("wp-justification"),
+		/** {@code docx4j:kept-row-overflow="true"} on fo:root (fork fop/CR-075), written below mode 15: Word's rule for
+		 *  a w:cantSplit row taller than the page, which Word sets whole on a fresh page and runs past the paper's
+		 *  edge, losing what falls beyond it (probe table-cantsplit-taller-than-page-compat14, gold-w7; mode 15
+		 *  divides it).  The renderer follows it or divides the row as docx4j.convert.out.fo.wordLayout.contentLoss
+		 *  says ("word", the default, or "keep"), logging either.  Modes 12 and below are not measured for this rule
+		 *  (they matched mode 14 in every reading of gold-w6).  Without it docx4j writes no attribute, and such a row
+		 *  divides.  @since 17.3.9 */
+		KEPT_ROW_OVERFLOW("kept-row-overflow");
 
 		private final String key;
 
