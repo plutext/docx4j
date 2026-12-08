@@ -121,6 +121,17 @@ public final class WordGoldenRunner {
 		if (files == null || files.length == 0) throw new IllegalArgumentException("no docx in " + corpusDir);
 		Arrays.sort(files);
 
+		/* Is this the set's own corpus, resaved folder and modes (GoldenSet)?  Checked before Word is
+		 * started or the conversion script written, so a mistyped folder or a -D option left over from
+		 * another set's command line costs nothing. */
+		boolean setChange = Boolean.getBoolean(GoldenSet.CHANGE_PROPERTY);
+		String refusal = GoldenSet.check(corpusDir, files, goldenDir, resavedDir, ConversionScript.intendedMode(),
+				ConversionScript.intendedMarkup(), setChange);
+		if (refusal != null) {
+			System.out.println(refusal);
+			System.exit(2);
+		}
+
 		/* documents4j starts PowerPoint as well as Word unless it is told not to, and
 		 * PowerPoint has to run in the foreground - so a first-run, activation or
 		 * "presentation was not saved" dialog stops the run before Word has been asked
@@ -165,6 +176,9 @@ public final class WordGoldenRunner {
 			 * ResaveInvariance to find out, and that is not a thing to rediscover. */
 			m.println("fieldUpdate=" + ConversionScript.mode());
 			m.println("markup=" + ConversionScript.markup());
+			m.println("corpus=" + GoldenSet.path(corpusDir));
+			if (resavedDir != null) m.println("resaved=" + GoldenSet.path(resavedDir));
+			if (setChange) m.println("setChange=true (this run re-declared the set: " + GoldenSet.FILE + ")");
 			m.println("wordConvertScript=" + ConversionScript.path());
 			m.println("pdfExportCall=" + ConversionScript.exportCall());
 			/* The machine's own state, which decides a golden as much as the script does:

@@ -168,7 +168,14 @@ with no picture switch.
 4. The runner on the VM's classpath is a build of current source (README, "Build and run"). Its run
    header should print `connectedExperiences=`, `proofingLanguages=`, `printer=`, `printerDriver=`,
    `printerPage=` and `word=`. A header without them is an old build.
-5. Run it with `-Dfidelity.updateFields=false`, leaving `-Dfidelity.showMarkup` unset.
+5. Run it with `-Dfidelity.updateFields=false`, leaving `-Dfidelity.showMarkup` unset (`inline` for a set of
+   tracked documents that was cut that way).
+6. The set's `golden-set.properties` (17.3.9) declares its corpus folder, resaved folder, field-update mode and
+   markup mode. A run that differs in any of them stops before Word starts, saying which. It is a slip until
+   shown otherwise: on 2026-12-08 one run took the probe corpus into the bench set's folders, and the next cut
+   five probes with the bench set's markup switch. `-Dfidelity.setChange=true` re-declares a set that really
+   is changing, and the manifest records that it did. A set without the file is checked against its PDFs (at
+   least one of the corpus's documents must have one there) and its manifest's last run, then declared.
 
 ## After a cut
 

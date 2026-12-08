@@ -164,6 +164,26 @@ final class ConversionScript {
 		return markup;
 	}
 
+	/**
+	 * The {@link #mode()} {@link #configure} will settle on, read from the same properties without writing a
+	 * script: for {@link GoldenSet}'s check, which has to come before anything is written into the set.
+	 * @since 17.3.9
+	 */
+	static String intendedMode() {
+		String want = System.getProperty(MODE_PROPERTY);
+		if (want == null) return "as-configured";
+		return Boolean.parseBoolean(want) ? "on" : "off";
+	}
+
+	/** The {@link #markup()} {@link #configure} will settle on, likewise.  @since 17.3.9 */
+	static String intendedMarkup() {
+		Markup showMarkup = Markup.of(System.getProperty(MARKUP_PROPERTY));
+		String want = System.getProperty(MODE_PROPERTY);
+		if (want == null) return "as-scripted";
+		if (Boolean.parseBoolean(want) && System.getProperty("fidelity.fieldUpdateScript") != null) return "as-scripted";
+		return showMarkup.manifest;
+	}
+
 	static String path() {
 		return path;
 	}
