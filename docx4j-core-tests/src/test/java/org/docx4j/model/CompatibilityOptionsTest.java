@@ -211,4 +211,18 @@ public class CompatibilityOptionsTest {
 		assertFalse(CompatibilityOptions.of(pkg)
 				.setting("differentiateMultirowTableHeaders", true));
 	}
+
+	/** w:wpJustification (17.3.9): off in every mode unless stated, the document's own value where it is. */
+	@Test
+	public void wpJustificationIsReadWhereStated() throws Exception {
+		for (int mode : new int[] { 11, 12, 14, 15 }) {
+			assertFalse("wpJustification at mode " + mode, CompatibilityOptions.of(pkg(mode)).is(Flag.WP_JUSTIFICATION));
+			WordprocessingMLPackage pkg = pkg(mode);
+			compat(pkg).setWpJustification(onOff(true));
+			assertTrue(CompatibilityOptions.of(pkg).is(Flag.WP_JUSTIFICATION));
+			assertTrue(CompatibilityOptions.of(pkg).isStated(Flag.WP_JUSTIFICATION));
+			compat(pkg).setWpJustification(onOff(false));
+			assertFalse(CompatibilityOptions.of(pkg).is(Flag.WP_JUSTIFICATION));
+		}
+	}
 }

@@ -278,7 +278,14 @@ public final class FopCapabilities {
 		 *  paragraphs before the anchor's too; a paragraph's marked drawings are placed in turn, in FO order. Word's rules
 		 *  (CR-001 section 6.6 items 78 and 79; docx4j CR-082-notes/phase1-findings.md section 5, rounds anchor-top and
 		 *  cr050-probes). Without it docx4j writes no marker, and such a drawing is placed as before.  @since 17.3.7 */
-		ANCHORED_DRAWING_BAND("anchored-drawing-band");
+		ANCHORED_DRAWING_BAND("anchored-drawing-band"),
+		/** {@code docx4j:wp-justification} on fo:root (fork fop/CR-071): for a document with
+		 *  {@code w:compat/w:wpJustification} below mode 15, a justified line keeps a word that overflows it by up to
+		 *  the attribute's allowance (a length, or a percentage of the line's width), with no compression-to-stretch
+		 *  test and no space-shrink cap, the excess taken from the word spaces and then the letter spacing (CR-001
+		 *  section 6.6 item 104; docx4j probes wp-justification-*).  Without it docx4j writes no attribute, and such a
+		 *  line is laid out as any mode-14 line.  @since 17.3.9 */
+		WP_JUSTIFICATION("wp-justification");
 
 		private final String key;
 

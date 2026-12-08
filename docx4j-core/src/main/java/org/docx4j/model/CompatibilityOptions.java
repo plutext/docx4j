@@ -107,6 +107,15 @@ public final class CompatibilityOptions {
 		GROW_AUTOFIT(NEVER, ALWAYS),
 
 		/**
+		 * <code>w:wpJustification</code>, "Emulate WordPerfect 6.x Paragraph Justification".  Off in every mode
+		 * unless stated.  Below mode 15 a justified line then keeps a word that overflows it by up to an allowance
+		 * (about 19pt on a 468pt measure), the letters giving way as well as the spaces; at mode 15 it changes
+		 * nothing (probes wp-justification-*, 2026-12-08).  docx4j's PDF output passes it to the FO renderer
+		 * (docx4j:wp-justification).  @since 17.3.9
+		 */
+		WP_JUSTIFICATION(NEVER, ALWAYS),
+
+		/**
 		 * <code>w:useWord2002TableStyleRules</code>, "Emulate Word 2002 Table Style Rules".
 		 * Word 2003 writes it.  Off in every mode, <b>measured</b>, and <b>no rule reads
 		 * it</b>: three mode-11 corpus documents carry a Word-2003 compat block, one
@@ -337,6 +346,7 @@ public final class CompatibilityOptions {
 	private static BooleanDefaultTrue element(CTCompat c, Flag f) {
 		switch (f) {
 		case GROW_AUTOFIT:                        return c.getGrowAutofit();
+		case WP_JUSTIFICATION:                    return c.getWpJustification();
 		case USE_WORD2002_TABLE_STYLE_RULES:      return c.getUseWord2002TableStyleRules();
 		case FORGET_LAST_TAB_ALIGNMENT:           return c.getForgetLastTabAlignment();
 		case LAYOUT_RAW_TABLE_WIDTH:              return c.getLayoutRawTableWidth();

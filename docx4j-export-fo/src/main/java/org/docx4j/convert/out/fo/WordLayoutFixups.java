@@ -849,6 +849,19 @@ public final class WordLayoutFixups {
 				org.docx4j.model.CompatibilityOptions.ofMode(compatibilityMode));
 	}
 
+	/** {@code docx4j.convert.out.fo.wordLayout.wpJustification}: the overflow a justified line under
+	 *  w:wpJustification may keep, a length ("18.9pt") or a share of the line ("4%").  Measured on a 468pt measure
+	 *  (probe wp-justification-capacity): Word kept 18.22pt and refused 19.57pt, whatever the face, size, letters or
+	 *  spaces; 18.9pt is the middle.  Whether it is fixed or a share of the line, wp-justification-measure-compat14
+	 *  is to say.  @since 17.3.9 */
+	static final String WP_JUSTIFICATION_ALLOWANCE = "docx4j.convert.out.fo.wordLayout.wpJustification";
+
+	static String wpJustificationAllowance() {
+		String v = System.getProperty(WP_JUSTIFICATION_ALLOWANCE);
+		if (v == null) v = org.docx4j.Docx4jProperties.getProperty(WP_JUSTIFICATION_ALLOWANCE);
+		return v == null || v.trim().isEmpty() ? "18.9pt" : v.trim();
+	}
+
 	/** @since 17.1.0 */
 	static void lineBoxAttributes(Document doc, int compatibilityMode,
 			org.docx4j.model.HyphenationSettings hyphenation,
@@ -861,6 +874,13 @@ public final class WordLayoutFixups {
 				root.setAttributeNS(XMLNS, "xmlns:docx4j", ns);
 				declared = true;
 				root.setAttributeNS(ns, "docx4j:space-shrink", "0");
+				// WordPerfect 6.x justification (17.3.9): below mode 15, w:wpJustification lets a justified line keep
+				// a word overflowing it by up to the allowance, letters as well as spaces giving way
+				if (compat != null && compat.is(org.docx4j.model.CompatibilityOptions.Flag.WP_JUSTIFICATION)
+						&& FopCapabilities.has(FopCapabilities.Capability.WP_JUSTIFICATION)) {
+					root.setAttributeNS(ns, "docx4j:" + org.docx4j.fop.wordlayout.WordLayoutElementMapping.WP_JUSTIFICATION,
+							wpJustificationAllowance());
+				}
 			}
 			if (hyphenation != null && anyBlockHyphenates(doc)) {
 				if (!declared) {

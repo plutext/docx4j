@@ -68,13 +68,18 @@ public class WordLayoutCustomizer implements FopFactoryCustomizer {
 	 *  of 0.760, which refuses the 0.7586 Word accepts.  The change is 0.005, well inside
 	 *  that measurement's resolution and now pinned to under 1%.
 	 *
+	 *  <p>0.25 since 17.3.9: re-measured (probe justified-compression-floor, Word 16.0.20326.20318), every face took
+	 *  24.5-24.9%, five of six face and size cells took 25.0, and all refused 25.5 and above; Times New Roman, Arial
+	 *  and Calibri decide exactly as their clones, with exact advances.  Gated on the mode-15 documents (x624): +181
+	 *  lines, 33 documents up, 3 down.  The renderer's own default moved with it (fork fop/CR-071).
+	 *
 	 *  <p>This is the limit for a document Word lays out with its 2013 engine
 	 *  (w:compatSetting compatibilityMode 15).  Older documents get 0: docx4j writes
 	 *  docx4j:space-shrink="0" on fo:root for them and the line manager caps this
 	 *  value with it. */
 	public static final String MAX_SPACE_SHRINK = "docx4j.convert.out.fo.wordLayout.maxSpaceShrink";
 
-	public static final double DEFAULT_MAX_SPACE_SHRINK = 0.245;
+	public static final double DEFAULT_MAX_SPACE_SHRINK = 0.25;
 
 	public static double maxSpaceShrink() {
 		Double v = configuredMaxSpaceShrink();
