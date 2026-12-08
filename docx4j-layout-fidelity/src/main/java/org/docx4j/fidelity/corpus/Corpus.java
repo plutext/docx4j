@@ -20,6 +20,7 @@ import org.docx4j.Docx4J;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.wml.BooleanDefaultTrue;
 import org.docx4j.wml.Br;
+import org.docx4j.wml.HdrFtrRef;
 import org.docx4j.wml.JcEnumeration;
 import org.docx4j.wml.P;
 import org.docx4j.wml.Tc;
@@ -4403,6 +4404,15 @@ public final class Corpus {
 			PROBES.add(wpJustificationProbe(variant, 14));
 		}
 		PROBES.add(wpJustificationProbe("alone", 15));
+		PROBES.add(compressionFloorProbe());
+		PROBES.add(stylerefCharacterProbe());
+		// cut with -Dfidelity.showMarkup=inline into their own set (X:\fidelity\markup), not the probe set
+		PROBES.add(markupFieldProbe());
+		PROBES.add(markupBreakProbe());
+		PROBES.add(markupTabProbe());
+		PROBES.add(markupNumberingProbe(12));
+		PROBES.add(markupNumberingProbe(15));
+		PROBES.add(markupDeletedPropsProbe());
 		PROBES.add(keepChainRoomProbe(14));
 		PROBES.add(keepChainRoomProbe(15));
 		PROBES.add(ccmpTextLayerProbe());
@@ -10341,6 +10351,11 @@ public final class Corpus {
 		return n;
 	}
 
+	/** A case's per cent as its id gives it: two digits where it is whole (as before 17.3.9), else one decimal. */
+	private static String pct(double v) {
+		return v == Math.rint(v) ? String.format("%02d", (int) v) : String.format(java.util.Locale.ROOT, "%04.1f", v);
+	}
+
 	/**
 	 * One justified-compression-decision case, added to d: a marker line stating it, and
 	 * a two-line w:jc="both" paragraph in font at 12pt whose first line has k spaces and
@@ -10373,7 +10388,14 @@ public final class Corpus {
 	 *  (Courier New, built with Liberation Mono's).  @since 17.3.9 */
 	private static void compressionCase(Doc d, java.util.function.Consumer<P> sink, String series, String font,
 			String docxFont, int cPct, int sPct, Integer kGiven, boolean labelled) throws Exception {
-		final int halfPts = 24;
+		compressionCase(d, sink, series, font, docxFont, cPct, sPct, 24, kGiven, labelled);
+	}
+
+	/** As above, at halfPts and with c and s in fractions of a per cent: justified-compression-floor's cases
+	 *  (24.25% in 11pt Times New Roman, say).  @since 17.3.9 */
+	private static void compressionCase(Doc d, java.util.function.Consumer<P> sink, String series, String font,
+			String docxFont, double cPct, double sPct, int halfPts, Integer kGiven, boolean labelled)
+			throws Exception {
 		double c = cPct / 100.0, s = sPct / 100.0;
 		double measure = labelled ? 468.0 - 567 / 20.0 : 468.0;
 		double space = advance(" ", font, halfPts);
@@ -10449,8 +10471,8 @@ public final class Corpus {
 		double nextWidth = Doc.advancePoints(next, font, halfPts);
 		double sBuilt = (m - glyphs) / (k * space) - 1;
 		double cBuilt = 1 - (m - glyphs - nextWidth) / ((k + 1) * space);
-		String id = series + "-c" + String.format("%02d", cPct) + "-s" + String.format("%02d", sPct)
-				+ (kGiven != null ? "-k" + k : "");
+		String id = series + "-c" + pct(cPct) + "-s" + pct(sPct) + (kGiven != null ? "-k" + k : "")
+				+ (halfPts != 24 ? "-" + (halfPts / 2.0 == halfPts / 2 ? String.valueOf(halfPts / 2) : String.valueOf(halfPts / 2.0)) + "pt" : "");
 		P marker = d.para(String.format(java.util.Locale.ROOT, "case %s, %s%s: k %d, next \"%s\" %.2fpt, "
 				+ "c %.1f%%, s %.1f%%, w:ind right %d", id, docxFont, labelled ? " numbered" : "", k, next,
 				nextWidth, 100 * cBuilt, 100 * sBuilt, rightTw))
@@ -11093,6 +11115,415 @@ public final class Corpus {
 					}
 				}
 			}
+			return d.pkg();
+		});
+	}
+
+	// ---------------------------------------------------------------- ndb1 probes (17.3.9)
+
+	/** The faces the compression floor and glyph fit run in: the name in the docx, then the face measured here
+	 *  with the same nominal advances (Times New Roman and Arial carry device tables, their clones may not).
+	 *  @since 17.3.9 */
+	private static final String[][] FLOOR_FACES = { { "Times New Roman", SERIF }, { SERIF, SERIF },
+			{ "Arial", SANS }, { SANS, SANS }, { "Calibri", CARLITO }, { CARLITO, CARLITO } };
+
+	/**
+	 * justified-compression-floor (17.3.9; ndb1 §2 #10).  How far Word compresses a justified line's spaces:
+	 * the justification-crossover probes put the floor at (0.7500, 0.7586] of a space in Carlito 11pt
+	 * ({@code WordLayoutCustomizer.MAX_SPACE_SHRINK}, 0.245), yet the bench cut has Word taking 24.6-25.1% in
+	 * Times New Roman 12 (2ca2) and 24.5-25.2% (B r14), measured with exact advances.  Word's PDF there shows its
+	 * own advances in whole 1/300-inch units (s 4.56 for 4.67, a 5.28 for 5.33): if it lays out with the face's
+	 * device widths at the printer's 300 dpi, the line needs less than the exact advances say, and the floor
+	 * itself may be unmoved.
+	 *
+	 * <p>Series F: the decision probe's cases at c 23.5 to 26.5% by 0.5 against s 80% (the ratio rule never
+	 * binds), in Times New Roman, Arial and Calibri and in their clones (Liberation Serif, Liberation Sans,
+	 * Carlito: the same nominal advances), at 11 and 12pt.  Series G: a paragraph of one glyph repeated, left
+	 * aligned, so Word breaks it at the margin, and one of "a " repeated: how many fit on the first line reads
+	 * Word's own advance for each face and size (10, 11, 12pt), against the count exact advances give, which
+	 * each marker states.  Read: did each next word come up; how many glyphs on each G paragraph's first line.</p>
+	 */
+	private static Probe compressionFloorProbe() {
+		return new Probe("justified-compression-floor",
+				"justified-compression-decision's cases at c 23.5..26.5% by 0.5 against s 80%, in Times New Roman, "
+				+ "Arial, Calibri and their clones at 11 and 12pt (did the next word come up?); and glyph-fit "
+				+ "paragraphs (one glyph repeated, and \"a \" repeated) in the same faces at 10, 11 and 12pt: how "
+				+ "many fit on the first line, against the exact-advance count each marker states", () -> {
+			Doc d = Doc.create(15);
+			d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 1440);
+			d.documentDefaultRun(SERIF, 24);
+			double[] cs = { 23.5, 24.0, 24.5, 25.0, 25.5, 26.0, 26.5 };
+			for (int halfPts : new int[] { 22, 24 }) {
+				for (String[] face : FLOOR_FACES) {
+					for (double c : cs) {
+						compressionCase(d, d::add, "F", face[1], face[0], c, 80, halfPts, null, false);
+					}
+				}
+			}
+			d.pageBreak();
+			for (int halfPts : new int[] { 20, 22, 24 }) {
+				for (String[] face : FLOOR_FACES) {
+					for (String g : new String[] { "a", "e", "n", "s", "o", "a " }) {
+						double adv = advance(g.trim(), face[1], halfPts);
+						int fit;
+						StringBuilder text = new StringBuilder();
+						if (g.length() == 1) {
+							fit = (int) Math.floor(468.0 / adv + 1e-9);
+							for (int i = 0; i < 200; i++) text.append(g);
+						} else {
+							double sp = advance(" ", face[1], halfPts);
+							fit = (int) Math.floor((468.0 + sp) / (adv + sp) + 1e-9);
+							for (int i = 0; i < 160; i++) text.append(g);
+						}
+						d.para(String.format(java.util.Locale.ROOT, "case G %s %s %spt \"%s\": exact advance %.4fpt, "
+								+ "exact fit %d", face[0], face[0].equals(face[1]) ? "" : "(as " + face[1] + ")",
+								halfPts / 2.0 == halfPts / 2 ? String.valueOf(halfPts / 2) : String.valueOf(halfPts / 2.0),
+								g, adv, fit)).noLabel().font(SANS, 16).before(120).add();
+						d.para(text.toString()).noLabel().font(face[0], halfPts).add();
+					}
+				}
+			}
+			return d.pkg();
+		});
+	}
+
+	/** A paragraph from its inner XML (w:pPr and runs).  @since 17.3.9 */
+	private static P rawP(String inner) throws Exception {
+		Object o = org.docx4j.XmlUtils.unmarshalString("<w:p " + W_NS + ">" + inner + "</w:p>",
+				org.docx4j.jaxb.Context.jc, P.class);
+		if (o instanceof jakarta.xml.bind.JAXBElement) o = ((jakarta.xml.bind.JAXBElement<?>) o).getValue();
+		return (P) o;
+	}
+
+	private static String esc(String s) {
+		return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+	}
+
+	/** A run of text, with rPr's inner XML (or none). */
+	private static String r(String rPr, String text) {
+		return "<w:r>" + (rPr == null ? "" : "<w:rPr>" + rPr + "</w:rPr>") + "<w:t xml:space=\"preserve\">" + esc(text)
+				+ "</w:t></w:r>";
+	}
+
+	/** A deleted run of text. */
+	private static String rDel(String rPr, String text) {
+		return "<w:r>" + (rPr == null ? "" : "<w:rPr>" + rPr + "</w:rPr>") + "<w:delText xml:space=\"preserve\">"
+				+ esc(text) + "</w:delText></w:r>";
+	}
+
+	private static int revisionId = 900;
+
+	private static String revAttrs() {
+		return " w:id=\"" + (revisionId++) + "\" w:author=\"Probe\" w:date=\"2026-12-08T00:00:00Z\"";
+	}
+
+	private static String ins(String runs) {
+		return "<w:ins" + revAttrs() + ">" + runs + "</w:ins>";
+	}
+
+	private static String del(String runs) {
+		return "<w:del" + revAttrs() + ">" + runs + "</w:del>";
+	}
+
+	/** A complex field's five runs: begin, instruction, separate, the stored result, end; deleted, the
+	 *  instruction is w:delInstrText and the result w:delText. */
+	private static String field(String instr, String stored, boolean deleted) {
+		String it = deleted ? "w:delInstrText" : "w:instrText";
+		return fieldBegin(instr, deleted) + (deleted ? rDel(null, stored) : r(null, stored)) + fieldEnd();
+	}
+
+	private static String fieldBegin(String instr, boolean deleted) {
+		String it = deleted ? "w:delInstrText" : "w:instrText";
+		return "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><" + it + " xml:space=\"preserve\"> " + esc(instr)
+				+ " </" + it + "></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>";
+	}
+
+	private static String fieldEnd() {
+		return "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+	}
+
+	/** A style from its XML.  @since 17.3.9 */
+	private static void rawStyle(Doc d, String xml) throws Exception {
+		Object o = org.docx4j.XmlUtils.unmarshalString(xml.replaceFirst("<w:style ", "<w:style " + W_NS + " "));
+		if (o instanceof jakarta.xml.bind.JAXBElement) o = ((jakarta.xml.bind.JAXBElement<?>) o).getValue();
+		d.pkg().getMainDocumentPart().getStyleDefinitionsPart().getJaxbElement().getStyle()
+				.add((org.docx4j.wml.Style) o);
+	}
+
+	private static final String PROBE_HEAD = "<w:style w:type=\"paragraph\" w:styleId=\"ProbeHead\"><w:name w:val=\"Probe Head\"/>"
+			+ "<w:pPr><w:keepNext/><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:rPr><w:b/><w:sz w:val=\"28\"/></w:rPr></w:style>";
+
+	/** A page of prose after a Probe Head heading, closing with a page break unless last. */
+	private static void probePage(Doc d, String heading, String extra, boolean last) throws Exception {
+		d.add(rawP("<w:pPr><w:pStyle w:val=\"ProbeHead\"/></w:pPr>" + r(null, heading)));
+		if (extra != null) d.add(rawP(extra));
+		for (int i = 0; i < 3; i++) d.para(prose(2, i + 1)).after(120).add();
+		if (!last) d.pageBreak();
+	}
+
+	/**
+	 * markup-field-in-revision (17.3.9; ndb1 §2 #1, A F1 and C 0.3).  docx4j does not find a field inside a
+	 * revision, so it prints the stored result; on the bench cut Word printed the evaluated one (PAGE in w:ins
+	 * on 9fb2, in w:del on ed54; PAGEREF, STYLEREF, DOCPROPERTY on rank 1).  Four pages, each opening with a
+	 * Probe Head heading; every stored result is 99 or STORED, so an evaluated one shows.  Footer: PAGE plain (a),
+	 * wholly in w:ins (b), wholly in w:del with w:delInstrText (c), its result run alone in w:ins (d), its begin
+	 * and instruction in w:ins and the rest plain (e), NUMPAGES in w:ins (f).  Header: STYLEREF "Probe Head" plain
+	 * and in w:ins.  Body page 1: PAGEREF to a bookmark on page 3 plain, in w:ins, in w:del; DOCPROPERTY of a
+	 * custom property (stored STORED, value LIVE) plain, in w:ins, in w:del.  Cut with markup inline.  Read each
+	 * value on each page, and whether a deleted field's stored result is drawn beside its value.
+	 */
+	private static Probe markupFieldProbe() {
+		return new Probe("markup-field-in-revision",
+				"fields inside revisions (cut with markup inline): footer PAGE plain / in w:ins / in w:del / result "
+				+ "run in w:ins / begin in w:ins, NUMPAGES in w:ins; header STYLEREF plain and in w:ins; PAGEREF and "
+				+ "DOCPROPERTY plain, in w:ins, in w:del.  Stored results 99 or STORED.  Read each value per page",
+				() -> {
+			Doc d = Doc.create(15);
+			revisionId = 900; // the same ids whatever was built before
+			d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 1440);
+			d.documentDefaultRun(SERIF, 24);
+			rawStyle(d, PROBE_HEAD);
+			d.pkg().addDocPropsCustomPart();
+			d.pkg().getDocPropsCustomPart().setProperty("ProbeProp", "LIVE");
+			String f = "<w:pPr><w:spacing w:after=\"0\"/></w:pPr>";
+			d.addFooter(HdrFtrRef.DEFAULT, java.util.Arrays.asList(
+					rawP(f + r(null, "a plain: ") + field("PAGE", "99", false)),
+					rawP(f + r(null, "b ins: ") + ins(field("PAGE", "99", false))),
+					rawP(f + r(null, "c del: ") + del(field("PAGE", "99", true))),
+					rawP(f + r(null, "d result ins: ") + fieldBegin("PAGE", false) + ins(r(null, "99")) + fieldEnd()),
+					rawP(f + r(null, "e begin ins: ") + ins(fieldBegin("PAGE", false)) + r(null, "99") + fieldEnd()),
+					rawP(f + r(null, "f numpages ins: ") + ins(field("NUMPAGES", "99", false)))));
+			d.addHeader(HdrFtrRef.DEFAULT, java.util.Arrays.asList(
+					rawP(f + r(null, "h1 plain: ") + field("STYLEREF \"Probe Head\"", "STORED", false)),
+					rawP(f + r(null, "h2 ins: ") + ins(field("STYLEREF \"Probe Head\"", "STORED", false)))));
+			d.add(rawP("<w:pPr><w:pStyle w:val=\"ProbeHead\"/></w:pPr>" + r(null, "Chapter One")));
+			d.add(rawP(r(null, "p1 pageref plain: ") + field("PAGEREF target3 \\h", "99", false)));
+			d.add(rawP(r(null, "p2 pageref ins: ") + ins(field("PAGEREF target3 \\h", "99", false))));
+			d.add(rawP(r(null, "p3 pageref del: ") + del(field("PAGEREF target3 \\h", "99", true))));
+			d.add(rawP(r(null, "q1 docproperty plain: ") + field("DOCPROPERTY ProbeProp", "STORED", false)));
+			d.add(rawP(r(null, "q2 docproperty ins: ") + ins(field("DOCPROPERTY ProbeProp", "STORED", false))));
+			d.add(rawP(r(null, "q3 docproperty del: ") + del(field("DOCPROPERTY ProbeProp", "STORED", true))));
+			for (int i = 0; i < 2; i++) d.para(prose(2, i + 1)).after(120).add();
+			d.pageBreak();
+			probePage(d, "Chapter Two", null, false);
+			probePage(d, "Chapter Three", "<w:bookmarkStart w:id=\"1\" w:name=\"target3\"/>"
+					+ r(null, "The bookmark target3 is here.") + "<w:bookmarkEnd w:id=\"1\"/>", false);
+			probePage(d, "Chapter Four", null, true);
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * markup-break-in-revision (17.3.9; ndb1 §2 #1, C 0.2 and A M2).  A page break inside w:ins or w:del: docx4j
+	 * hoists a trailing w:br to break-before only outside a revision, and inside one FOP does not break (9fb2,
+	 * ed54); a line break inside w:ins costs an extra line (e8e3, ranks 21 and 36).  Cases P (page breaks): the
+	 * break alone in a paragraph, at the end of a text paragraph, at its start; each in w:ins and in w:del.
+	 * Cases L (line breaks): mid-paragraph in w:ins and in w:del, and plain as the control.  Each case is
+	 * followed by an "after" paragraph.  Cut with markup inline.  Read the page and y of each "after", and the
+	 * pitch across each line break.
+	 */
+	private static Probe markupBreakProbe() {
+		return new Probe("markup-break-in-revision",
+				"page breaks in w:ins and w:del (alone in a paragraph, ending one, opening one) and line breaks in "
+				+ "w:ins, w:del and plain (cut with markup inline).  Read where each case's \"after\" paragraph "
+				+ "lands and the pitch across each line break", () -> {
+			Doc d = Doc.create(15);
+			revisionId = 900; // the same ids whatever was built before
+			d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 1440);
+			d.documentDefaultRun(SERIF, 24);
+			String pb = "<w:r><w:br w:type=\"page\"/></w:r>";
+			String lb = "<w:r><w:br/></w:r>";
+			String[] kinds = { "ins", "del" };
+			for (String k : kinds) {
+				boolean dl = k.equals("del");
+				java.util.function.Function<String, String> rev = dl ? Corpus::del : Corpus::ins;
+				d.para("case P-alone-" + k + ": the next paragraph holds only a page break in w:" + k + ".").add();
+				d.add(rawP(rev.apply(pb)));
+				d.para("after P-alone-" + k).add();
+				d.para("case P-end-" + k + ": this paragraph ends in a page break in w:" + k + ".").add();
+				d.add(rawP(r(null, "P-end-" + k + " text, then the break") + rev.apply(pb)));
+				d.para("after P-end-" + k).add();
+				d.para("case P-start-" + k + ": the next paragraph opens with a page break in w:" + k + ".").add();
+				d.add(rawP(rev.apply(pb) + r(null, "P-start-" + k + " text after the break")));
+				d.para("after P-start-" + k).add();
+			}
+			for (String k : new String[] { "plain", "ins", "del" }) {
+				String br = k.equals("plain") ? lb : k.equals("ins") ? ins(lb) : del(lb);
+				d.para("case L-" + k + ": a line break, " + k + ", between two short lines.").before(240).add();
+				d.add(rawP(r(null, "L-" + k + " first line") + br + r(null, "L-" + k + " second line")));
+				d.para("after L-" + k).add();
+			}
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * markup-tab-leaf (17.3.9; ndb1 §2 #1, A T1).  A tab inside a revision is outside
+	 * {@code XsltCommonFunctions.collectLeaves}, which descends runs, inline content controls and
+	 * ContentAccessors and not w:ins/w:del (rank 1's contents: 101 lines).  A contents-shaped paragraph
+	 * ({@code 1.2<tab>Title<tab>12}, a left tab at 720 and a right dot-leader tab at 9350, w:ind left 720
+	 * hanging 720) with: no revision (T0); every run in w:ins (T1); the first tab alone in w:ins (T2); the second
+	 * alone (T3); every run in w:del (T4); the number deleted and the rest plain (T5); every run moved to, from a
+	 * moved-from paragraph above (T6).  Cut with markup inline.  Read the x of the title and of the page number,
+	 * and where the leader runs.
+	 */
+	private static Probe markupTabProbe() {
+		return new Probe("markup-tab-leaf",
+				"a contents-shaped paragraph (left tab 720, right dot-leader tab 9350, hanging 720) plain, all in "
+				+ "w:ins, one tab in w:ins, all in w:del, the number deleted, all moved (cut with markup inline).  "
+				+ "Read the title's and the page number's x and the leader", () -> {
+			Doc d = Doc.create(15);
+			revisionId = 900; // the same ids whatever was built before
+			d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 1440);
+			d.documentDefaultRun(SERIF, 24);
+			String pPr = "<w:pPr><w:tabs><w:tab w:val=\"left\" w:pos=\"720\"/><w:tab w:val=\"right\" w:leader=\"dot\" "
+					+ "w:pos=\"9350\"/></w:tabs><w:ind w:left=\"720\" w:hanging=\"720\"/><w:spacing w:after=\"120\"/></w:pPr>";
+			String tab = "<w:r><w:tab/></w:r>";
+			String dtab = "<w:r><w:tab/></w:r>";
+			d.para("T0: no revision").noLabel().font(SANS, 16).add();
+			d.add(rawP(pPr + r(null, "1.2") + tab + r(null, "Title of the section") + tab + r(null, "12")));
+			d.para("T1: every run in w:ins").noLabel().font(SANS, 16).add();
+			d.add(rawP(pPr + ins(r(null, "1.2") + tab + r(null, "Title of the section") + tab + r(null, "12"))));
+			d.para("T2: the first tab alone in w:ins").noLabel().font(SANS, 16).add();
+			d.add(rawP(pPr + r(null, "1.2") + ins(tab) + r(null, "Title of the section") + tab + r(null, "12")));
+			d.para("T3: the second tab alone in w:ins").noLabel().font(SANS, 16).add();
+			d.add(rawP(pPr + r(null, "1.2") + tab + r(null, "Title of the section") + ins(tab) + r(null, "12")));
+			d.para("T4: every run in w:del").noLabel().font(SANS, 16).add();
+			d.add(rawP(pPr + del(rDel(null, "1.2") + dtab + rDel(null, "Title of the section") + dtab + rDel(null, "12"))));
+			d.para("T5: the number deleted, the rest plain").noLabel().font(SANS, 16).add();
+			d.add(rawP(pPr + del(rDel(null, "1.2")) + tab + r(null, "Title of the section") + tab + r(null, "12")));
+			d.para("T6: moved here from the paragraph above").noLabel().font(SANS, 16).add();
+			int from = revisionId++, to = revisionId++;
+			d.add(rawP(pPr + "<w:moveFromRangeStart" + revAttrs().replaceFirst(" w:id=\"\\d+\"", " w:id=\"" + from + "\"")
+					+ " w:name=\"move1\"/><w:moveFrom" + revAttrs() + ">" + r(null, "2.4") + tab + r(null, "Moved title")
+					+ tab + r(null, "14") + "</w:moveFrom><w:moveFromRangeEnd w:id=\"" + from + "\"/>"));
+			d.add(rawP(pPr + "<w:moveToRangeStart" + revAttrs().replaceFirst(" w:id=\"\\d+\"", " w:id=\"" + to + "\"")
+					+ " w:name=\"move1\"/><w:moveTo" + revAttrs() + ">" + r(null, "2.4") + tab + r(null, "Moved title")
+					+ tab + r(null, "14") + "</w:moveTo><w:moveToRangeEnd w:id=\"" + to + "\"/>"));
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * markup-numbering-revised-compat&lt;mode&gt; (17.3.9; ndb1 §2 #1, A N1 and C 9fb2).  A moved-from numbered
+	 * paragraph is counted in ours and not in Word's (rank 12; 9fb2's moved-from marks).  A seven-item list
+	 * (decimal, left 720 hanging 360): N1 plain; N2 its mark deleted, text plain; N3 its mark and text deleted;
+	 * N4 inserted (mark and text); N5 moved from (mark and text), moved to after N7; N6 numbered now, w:pPrChange
+	 * recording it unnumbered; N7 unnumbered now, w:pPrChange recording it numbered; then the moved-to N5.  Cut
+	 * with markup inline.  Read every label.
+	 */
+	private static Probe markupNumberingProbe(int mode) {
+		return new Probe("markup-numbering-revised-compat" + mode,
+				"a decimal list with items whose marks are deleted, inserted, moved from and to, and numbered or "
+				+ "unnumbered by w:pPrChange (cut with markup inline), mode " + mode + ".  Read every label", () -> {
+			Doc d = Doc.create(mode);
+			revisionId = 900; // the same ids whatever was built before
+			d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 1440);
+			d.documentDefaultRun(SERIF, 24);
+			d.numberingXml("<w:abstractNum w:abstractNumId=\"41\"><w:multiLevelType w:val=\"hybridMultilevel\"/>"
+					+ Doc.decimalLevel(0, null, 720, 360) + "</w:abstractNum>" + num(41, 41));
+			String numPr = "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"41\"/></w:numPr>";
+			d.para("markup-numbering-revised, mode " + mode).noLabel().font(SANS, 16).add();
+			d.add(rawP("<w:pPr>" + numPr + "</w:pPr>" + r(null, "N1 plain item")));
+			d.add(rawP("<w:pPr>" + numPr + "<w:rPr><w:del" + revAttrs() + "/></w:rPr></w:pPr>" + r(null, "N2 mark deleted, text plain")));
+			d.add(rawP("<w:pPr>" + numPr + "<w:rPr><w:del" + revAttrs() + "/></w:rPr></w:pPr>" + del(rDel(null, "N3 mark and text deleted"))));
+			d.add(rawP("<w:pPr>" + numPr + "<w:rPr><w:ins" + revAttrs() + "/></w:rPr></w:pPr>" + ins(r(null, "N4 inserted"))));
+			int from = revisionId++, to = revisionId++;
+			d.add(rawP("<w:pPr>" + numPr + "<w:rPr><w:moveFrom" + revAttrs() + "/></w:rPr></w:pPr><w:moveFromRangeStart w:id=\""
+					+ from + "\" w:author=\"Probe\" w:date=\"2026-12-08T00:00:00Z\" w:name=\"move2\"/><w:moveFrom" + revAttrs() + ">"
+					+ r(null, "N5 moved from here") + "</w:moveFrom><w:moveFromRangeEnd w:id=\"" + from + "\"/>"));
+			d.add(rawP("<w:pPr>" + numPr + "<w:pPrChange" + revAttrs() + "><w:pPr/></w:pPrChange></w:pPr>"
+					+ r(null, "N6 numbered now, unnumbered before")));
+			d.add(rawP("<w:pPr><w:pPrChange" + revAttrs() + "><w:pPr>" + numPr + "</w:pPr></w:pPrChange></w:pPr>"
+					+ r(null, "N7 unnumbered now, numbered before")));
+			d.add(rawP("<w:pPr>" + numPr + "<w:rPr><w:moveTo" + revAttrs() + "/></w:rPr></w:pPr><w:moveToRangeStart w:id=\""
+					+ to + "\" w:author=\"Probe\" w:date=\"2026-12-08T00:00:00Z\" w:name=\"move2\"/><w:moveTo" + revAttrs() + ">"
+					+ r(null, "N5 moved to here") + "</w:moveTo><w:moveToRangeEnd w:id=\"" + to + "\"/>"));
+			d.add(rawP("<w:pPr>" + numPr + "</w:pPr>" + r(null, "N8 plain item")));
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * markup-deleted-run-props (17.3.9; ndb1 §2 #2, A M1 and C 0.1).  docx4j writes w:delText as a bare inline
+	 * (colour and line-through only), so deleted text takes the paragraph's font and size, not its run's, and
+	 * loses w:caps; Word sets it in the run's own properties.  In a Carlito 12pt paragraph, each run once plain
+	 * and once deleted: Liberation Serif bold (D1), 16pt (D2), w:caps (D3), w:smallCaps (D4), "office final"
+	 * for ligatures (D5); then a paragraph wholly deleted, mark and runs, the runs in Liberation Serif and the
+	 * mark in Liberation Sans (D6), and the same with the mark in Liberation Serif (D7).  Cut with markup inline.
+	 * Read the face, size, case and ligatures of each run, and the line pitch of D6 and D7.
+	 */
+	private static Probe markupDeletedPropsProbe() {
+		return new Probe("markup-deleted-run-props",
+				"runs with their own face, size, caps, small caps, plain and deleted, in a Carlito paragraph; "
+				+ "paragraphs wholly deleted with the mark in another face (cut with markup inline).  Read the face, "
+				+ "size and case of each deleted run", () -> {
+			Doc d = Doc.create(15);
+			revisionId = 900; // the same ids whatever was built before
+			d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 1440);
+			d.documentDefaultRun(CARLITO, 24);
+			String serifB = "<w:rFonts w:ascii=\"" + SERIF + "\" w:hAnsi=\"" + SERIF + "\"/><w:b/>";
+			String[][] cases = { { "D1", serifB, "Serif bold run" }, { "D2", "<w:sz w:val=\"32\"/>", "sixteen point run" },
+					{ "D3", "<w:caps/>", "caps run" }, { "D4", "<w:smallCaps/>", "small caps run" },
+					{ "D5", null, "office final fluffy" } };
+			for (String[] c : cases) {
+				d.add(rawP(r(null, c[0] + ": plain ") + r(c[1], c[2]) + r(null, " deleted ") + del(rDel(c[1], c[2]))
+						+ r(null, " end.")));
+			}
+			String serif = "<w:rFonts w:ascii=\"" + SERIF + "\" w:hAnsi=\"" + SERIF + "\"/>";
+			String sans = "<w:rFonts w:ascii=\"" + SANS + "\" w:hAnsi=\"" + SANS + "\"/>";
+			d.para("D6: the next paragraph is wholly deleted, its runs in Liberation Serif, its mark in Liberation Sans 20pt")
+					.noLabel().font(SANS, 16).before(240).add();
+			d.add(rawP("<w:pPr><w:rPr>" + sans + "<w:sz w:val=\"40\"/><w:del" + revAttrs() + "/></w:rPr></w:pPr>"
+					+ del(rDel(serif, "D6 deleted paragraph, runs in Liberation Serif twelve point, which wraps onto a "
+							+ "second line so that its pitch can be read off the page as well as its face."))));
+			d.para("D7: the same with the mark in Liberation Serif 12pt").noLabel().font(SANS, 16).before(240).add();
+			d.add(rawP("<w:pPr><w:rPr>" + serif + "<w:del" + revAttrs() + "/></w:rPr></w:pPr>"
+					+ del(rDel(serif, "D7 deleted paragraph, runs in Liberation Serif twelve point, which wraps onto a "
+							+ "second line so that its pitch can be read off the page as well as its face."))));
+			d.para("after").add();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * styleref-character-style (17.3.9; ndb1 §2 #5, A S1 and D F).  STYLEREF naming a character style is never
+	 * evaluated by docx4j (rank 1: 198 lines; 39d62be386: 41).  A character style Probe Mark; four pages, each
+	 * opening with a Probe Head heading; Probe Mark runs: two on page 1 (MarkOneA early, MarkOneB late), one on
+	 * page 2 (MarkTwo), none on page 3, one at the foot of page 4 (MarkFour).  Header: STYLEREF "Probe Mark"
+	 * (h1), STYLEREF "Probe Mark" \l (h2), STYLEREF "Probe Head" (h3, the paragraph style, the control); stored
+	 * results STORED.  Read the header on each page.
+	 */
+	private static Probe stylerefCharacterProbe() {
+		return new Probe("styleref-character-style",
+				"STYLEREF in the header naming a character style (first and \\l last) and a paragraph style, over four "
+				+ "pages with the character style used twice, once, never and at a page foot.  Read the header per page",
+				() -> {
+			Doc d = Doc.create(15);
+			d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 1440);
+			d.documentDefaultRun(SERIF, 24);
+			rawStyle(d, PROBE_HEAD);
+			rawStyle(d, "<w:style w:type=\"character\" w:styleId=\"ProbeMark\"><w:name w:val=\"Probe Mark\"/>"
+					+ "<w:rPr><w:i/></w:rPr></w:style>");
+			String f = "<w:pPr><w:spacing w:after=\"0\"/></w:pPr>";
+			d.addHeader(HdrFtrRef.DEFAULT, java.util.Arrays.asList(
+					rawP(f + r(null, "h1 mark: ") + field("STYLEREF \"Probe Mark\"", "STORED", false)),
+					rawP(f + r(null, "h2 mark last: ") + field("STYLEREF \"Probe Mark\" \\l", "STORED", false)),
+					rawP(f + r(null, "h3 head: ") + field("STYLEREF \"Probe Head\"", "STORED", false))));
+			String mark = "<w:rStyle w:val=\"ProbeMark\"/>";
+			d.add(rawP("<w:pPr><w:pStyle w:val=\"ProbeHead\"/></w:pPr>" + r(null, "Chapter One")));
+			d.add(rawP(r(null, "Early on page one: ") + r(mark, "MarkOneA") + r(null, " and some plain text after it.")));
+			for (int i = 0; i < 2; i++) d.para(prose(2, i + 1)).after(120).add();
+			d.add(rawP(r(null, "Late on page one: ") + r(mark, "MarkOneB") + r(null, ".")));
+			d.pageBreak();
+			d.add(rawP("<w:pPr><w:pStyle w:val=\"ProbeHead\"/></w:pPr>" + r(null, "Chapter Two")));
+			d.add(rawP(r(null, "On page two: ") + r(mark, "MarkTwo") + r(null, ".")));
+			d.para(prose(2, 3)).after(120).add();
+			d.pageBreak();
+			probePage(d, "Chapter Three", null, false);
+			d.add(rawP("<w:pPr><w:pStyle w:val=\"ProbeHead\"/></w:pPr>" + r(null, "Chapter Four")));
+			d.para(prose(2, 4)).after(120).add();
+			d.add(rawP(r(null, "At the end of page four: ") + r(mark, "MarkFour") + r(null, ".")));
 			return d.pkg();
 		});
 	}
