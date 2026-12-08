@@ -11573,7 +11573,8 @@ public final class Corpus {
 	 * letters or spaces: a fixed amount, or about 4% of the line (18.72pt)?  The same cases in Liberation Serif 12pt
 	 * with 6 and 12 spaces, overflowing by 4 to 24pt by 1, on measures of 234 and 351pt (w:ind right 4680 and 2340)
 	 * and 468pt.  4% would put the threshold near 9.4 and 14.0pt there; a fixed amount, near 19pt on all three.
-	 * Read: did each next word come up?
+	 * Then, marked "last", 12-space cases at 468pt overflowing by 4 to 24pt by 2 whose next word ends the
+	 * paragraph: does a last line keep its word too?  Read: did each next word come up?
 	 * @since 17.3.9
 	 */
 	private static Probe wpMeasureProbe() {
@@ -11589,6 +11590,8 @@ public final class Corpus {
 					for (int ov = 4; ov <= 24; ov++) capacityCase(d, SERIF, SERIF, 24, spaces, ov, right);
 				}
 			}
+			// the paragraph's last line: the overflowing word ends the paragraph (fop/CR-071's question (c))
+			for (int ov = 4; ov <= 24; ov += 2) capacityCase(d, SERIF, SERIF, 24, 12, ov, 0, false);
 			return d.pkg();
 		});
 	}
@@ -11604,6 +11607,13 @@ public final class Corpus {
 	/** As above on a measure narrowed by rightTwips of w:ind right.  @since 17.3.9 */
 	private static void capacityCase(Doc d, String docxFont, String font, int halfPts, int spaces, double overflow,
 			int rightTwips) throws Exception {
+		capacityCase(d, docxFont, font, halfPts, spaces, overflow, rightTwips, true);
+	}
+
+	/** As above; without the tail, the next word is the paragraph's last, so the line in question is its last line.
+	 *  @since 17.3.9 */
+	private static void capacityCase(Doc d, String docxFont, String font, int halfPts, int spaces, double overflow,
+			int rightTwips, boolean tail) throws Exception {
 		final double measure = 468.0 - rightTwips / 20.0;
 		double space = advance(" ", font, halfPts);
 		String next = builtWord(overflow + 6.0 - space, font, halfPts);
@@ -11634,12 +11644,13 @@ public final class Corpus {
 		double natural = Doc.advancePoints(line, font, halfPts);
 		int letters = line.replace(" ", "").length();
 		String size = halfPts % 2 == 0 ? String.valueOf(halfPts / 2) : String.valueOf(halfPts / 2.0);
-		d.add(d.para(String.format(java.util.Locale.ROOT, "case W %s %spt sp %d ov %d%s: letters %d, spaces %d, next \"%s\", "
+		d.add(d.para(String.format(java.util.Locale.ROOT, "case W %s %spt sp %d ov %d%s%s: letters %d, spaces %d, next \"%s\", "
 				+ "overflow %.2fpt, short without next %.2fpt", docxFont, size, spaces, (int) overflow,
-				rightTwips == 0 ? "" : String.format(java.util.Locale.ROOT, " measure %.0f", measure), letters,
+				rightTwips == 0 ? "" : String.format(java.util.Locale.ROOT, " measure %.0f", measure),
+				tail ? "" : " last", letters,
 				spaces, next, natural - measure, measure - (natural - nextW - space)))
 				.noLabel().font(SANS, 16).before(120).build());
-		P p = d.para(line + " " + JUST_TAIL).noLabel().font(docxFont, halfPts).jc(JcEnumeration.BOTH)
+		P p = d.para(tail ? line + " " + JUST_TAIL : line).noLabel().font(docxFont, halfPts).jc(JcEnumeration.BOTH)
 				.suppressAutoHyphens().build();
 		if (rightTwips != 0) {
 			if (p.getPPr().getInd() == null) p.getPPr().setInd(F.createPPrBaseInd());
