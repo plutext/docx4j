@@ -4407,6 +4407,7 @@ public final class Corpus {
 		PROBES.add(wpCapacityProbe(14));
 		PROBES.add(wpCapacityProbe(12));
 		PROBES.add(wpMeasureProbe());
+		for (String v : new String[] { "last", "next", "kept", "tall" }) PROBES.add(floatEmptyAnchorProbe(v));
 		PROBES.add(compressionFloorProbe());
 		PROBES.add(stylerefCharacterProbe());
 		// cut with -Dfidelity.showMarkup=inline into their own set (X:\fidelity\markup), not the probe set
@@ -11592,6 +11593,46 @@ public final class Corpus {
 			}
 			// the paragraph's last line: the overflowing word ends the paragraph (fop/CR-071's question (c))
 			for (int ov = 4; ov <= 24; ov += 2) capacityCase(d, SERIF, SERIF, 24, 12, ov, 0, false);
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * float-empty-anchor-&lt;variant&gt; (17.3.9; the fork's §6.6 item 105, from be1fd554f4).  A text-anchored floating
+	 * table in a paragraph that holds nothing else, crossing the page's foot: the fork's split re-reads the anchor
+	 * from its first content box, which an empty anchor lacks, and drops or misplaces the rest (its shapes A to C).
+	 * What Word does with an empty anchor is not measured: float-foot-crossing's anchors hold text.  As in its case
+	 * 3: 35 exact 14pt filler lines put the anchor 504pt down the body, and a full-width table of exactly-16pt rows,
+	 * tblpY 0, crosses the foot.  Variants: last (15 rows, the anchor is the document's last paragraph), next (15 rows,
+	 * a paragraph and more after the anchor), kept (15 rows, a w:keepNext heading before the table, the anchor last:
+	 * be1fd554f4's shape), tall (60 rows, taller than a page, the anchor last).  Read which rows fall on which page,
+	 * where the empty anchor paragraph and the text after it go, and the page count.
+	 * @since 17.3.9
+	 */
+	private static Probe floatEmptyAnchorProbe(String variant) {
+		return new Probe("float-empty-anchor-" + variant,
+				"a full-width text-anchored floating table (tblpY 0, exact 16pt rows) in an empty anchor paragraph 504pt "
+				+ "down the body, crossing the page's foot, mode 15: " + variant + ".  Read which rows fall on which page, "
+				+ "where the anchor and what follows go, and the page count", () -> {
+			Doc d = Doc.create(15);
+			d.para("float-empty-anchor, " + variant).line(280, STLineSpacingRule.EXACT).before(0).after(0).add();
+			for (int i = 1; i <= 35; i++) {
+				d.para("filler " + i).line(280, STLineSpacingRule.EXACT).before(0).after(0).add();
+			}
+			if (variant.equals("kept")) {
+				d.para("Heading kept with the next").keepNext().line(280, STLineSpacingRule.EXACT).before(0).after(0).add();
+			}
+			int rows = variant.equals("tall") ? 60 : 15;
+			Doc.Table t = new Doc.Table(4513, 4513).fixedLayout().floating("text", "margin", 0, null, 0, null);
+			for (int r = 1; r <= rows; r++) {
+				t.rowOf(320, org.docx4j.wml.STHeightRule.EXACT, t.cell("row " + r, SERIF, 20, 1, 4513),
+						t.cell("r" + r, SERIF, 20, 1, 4513));
+			}
+			d.add(t.build());
+			d.para().line(280, STLineSpacingRule.EXACT).before(0).after(0).add(); // the empty anchor
+			if (variant.equals("next")) {
+				for (int i = 1; i <= 6; i++) d.para("after " + i + " " + prose(2, i)).after(160).add();
+			}
 			return d.pkg();
 		});
 	}
