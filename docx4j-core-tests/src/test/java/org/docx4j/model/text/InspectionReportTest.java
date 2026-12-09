@@ -96,8 +96,12 @@ public class InspectionReportTest {
 		String revealed = InspectionReport.markdown(i, new TextOptions().hidden(true), Inspection.Format.PLAIN, Inspection.capabilitiesOnClassPath(), "built");
 		assertTrue(revealed, section(revealed, "Unseen").contains("`SECRET_TEXT`"));
 		assertFalse(section(revealed, "Omitted").contains("SECRET_TEXT"));
-		assertTrue(revealed, revealed.contains("under the default options with `hidden=true`:"));
-		assertTrue(report, report.contains("under the default options:"));
+		// the class path's capabilities follow the options (core-tests' -Pimportxhtml adds html_reader)
+		String capabilities = "";
+		for (Inspection.Capability c : Inspection.capabilitiesOnClassPath())
+			capabilities += (capabilities.isEmpty() ? " with " : ", ") + "`" + c.name().toLowerCase(java.util.Locale.ROOT) + "`";
+		assertTrue(revealed, revealed.contains("under the default options with `hidden=true`" + capabilities + ":"));
+		assertTrue(report, report.contains("under the default options" + capabilities + ":"));
 	}
 
 	/** An excerpt holding backticks, asterisks or a newline stays one code span. */

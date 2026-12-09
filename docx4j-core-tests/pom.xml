@@ -164,7 +164,36 @@
 			<version>${project.version}</version>
 			<scope>test</scope>
 		</dependency>
-		
+
 	</dependencies>
+
+	<profiles>
+		<!-- -Pimportxhtml: the HTML altChunk tests that need an importer (AltChunkHtmlReadingTest,
+		     AltChunkHtmlInspectTest, AltChunkConvertFetchTest; CR-053) run against a released
+		     docx4j-ImportXHTML, which depends on docx4j-core and so can't be in the reactor. Its docx4j
+		     modules are excluded, so it runs on this build's. The tests that read a chunk without the
+		     importer (AltChunkHtmlTest and a few others) skip instead, so a full check is one build
+		     without the profile and one with it. -Dimportxhtml.version picks another release. -->
+		<profile>
+			<id>importxhtml</id>
+			<properties>
+				<importxhtml.version>17.3.8</importxhtml.version>
+			</properties>
+			<dependencies>
+				<dependency>
+					<groupId>org.docx4j</groupId>
+					<artifactId>docx4j-ImportXHTML-core</artifactId>
+					<version>${importxhtml.version}</version>
+					<scope>test</scope>
+					<exclusions>
+						<exclusion>
+							<groupId>org.docx4j</groupId>
+							<artifactId>*</artifactId>
+						</exclusion>
+					</exclusions>
+				</dependency>
+			</dependencies>
+		</profile>
+	</profiles>
 
 </project>

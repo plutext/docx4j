@@ -276,7 +276,7 @@ public class ExtractionConformanceTest {
         Path report = Path.of("target/text-extraction/dpp.tsv");
         ExtractionConformance.run(dpp(), report, ExtractionConformance.engine());
         String results = Files.readString(report);
-        if (ExtractionConformance.engine() == null) return;
+        org.junit.Assume.assumeTrue("-Dtextextraction.adapter=none: the run is not checked row by row", ExtractionConformance.engine() != null);
         String word = "\taccepted\tprofile: word-text\t";
         assertTrue(results.contains("bisect/control.docx\t0\tword save:bisect/control.txt" + word + "PASS"));
         assertTrue(results.contains("bisect/C03.docx\t3\tword save:bisect/C03.txt" + word + "PASS"));
@@ -304,15 +304,19 @@ public class ExtractionConformanceTest {
         for (String token : List.of("H<sub>2</sub>O", "x<sup>2</sup>", "1<sup>st</sup>", "48,210<sup>3</sup>"))
             assertTrue(token, results.contains("dpp-forks-word365.docx\t" + (token.startsWith("48") ? 7 : 6) + "\t" + token + "\taccepted\tmarkdown\tPASS"));
         assertTrue(results.contains("dpp-forks-word365.docx\t7\t48,2103\taccepted\tdefault\tPASS"));
-        assertTrue(results.contains("dpp-forks-word365.docx\t0\tgolden:dpp-forks-word365.accepted.txt\taccepted\tdefault\tPASS"));
-        assertTrue(results.contains("dpp-forks-word365.docx\t0\tgolden:dpp-forks-word365.md\taccepted\tdefault\tPASS"));
+        // the two goldens are of the run without an HTML reader: with one (-Pimportxhtml), they pend on it
+        boolean reader = org.docx4j.model.text.HtmlChunkImport.readerPresent();
+        String golden = reader ? "PENDING\t" : "PASS";
+        assertTrue(results.contains("dpp-forks-word365.docx\t0\tgolden:dpp-forks-word365.accepted.txt\taccepted\tdefault\t" + golden));
+        assertTrue(results.contains("dpp-forks-word365.docx\t0\tgolden:dpp-forks-word365.md\taccepted\tdefault\t" + golden));
         assertFalse(results.contains("REQ-710"));
         // phase 4: the inspector's text.formatting_join, its selector the joined token (the finding names no subject)
         for (String fixture : List.of("dpp-forks-word365.docx\t4", "bisect/C04.docx\t4"))
             assertTrue(results.contains(fixture + "\tinspect:text.formatting_join:1.3161.335\taccepted\tdefault\tPASS"));
         for (String fixture : List.of("dpp-forks-word365.docx\t7", "bisect/C07.docx\t7"))
             assertTrue(results.contains(fixture + "\tinspect:text.formatting_join:48,2103\taccepted\tdefault\tPASS"));
-        assertFalse(results.contains("\tPENDING\t"));
+        for (String line : results.split("\n"))
+            if (line.contains("\tPENDING\t")) assertTrue(line, reader && line.contains("html reader absent"));
     }
     /**
      * Word's text save is read as WD REQ-1002's NOTE says (by its byte order mark, else the saving system's code page,

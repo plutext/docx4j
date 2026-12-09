@@ -237,13 +237,14 @@ public class TextBindParityTest {
 		assertTrue(implementation + ": width= variant image missing",
 				drawingFinder.drawings.containsKey("(none)"));
 
-		// FlatOPC + XHTML injected as altChunks (phase 5; XHTML falls back to
-		// altChunk here since docx4j-ImportXHTML is not on the test classpath)
+		// FlatOPC injected as an altChunk (phase 5); XHTML converted by docx4j-ImportXHTML where it is on
+		// the class path (core-tests' -Pimportxhtml), else falling back to an altChunk
+		boolean importer = !BindingTraverserXSLT.importXHTMLMissing();
 		assertFalse(implementation, allText.contains("FLATOLD"));
 		assertFalse(implementation, allText.contains("XHTMLOLD"));
 		AltChunkFinder altChunkFinder = new AltChunkFinder();
 		new TraversalUtil(pkg.getMainDocumentPart().getContent(), altChunkFinder);
-		assertEquals(implementation + ": expected 2 altChunks", 2, altChunkFinder.ids.size());
+		assertEquals(implementation + ": altChunks", importer ? 1 : 2, altChunkFinder.ids.size());
 		String allChunks = "";
 		for (String id : altChunkFinder.ids) {
 			org.docx4j.openpackaging.parts.Part chunk = pkg.getMainDocumentPart()
@@ -255,7 +256,8 @@ public class TextBindParityTest {
 					((org.docx4j.openpackaging.parts.WordprocessingML.AlternativeFormatInputPart)chunk).getBytes());
 		}
 		assertTrue(implementation + ": FlatOPC content missing", allChunks.contains("FLATOPCTEXT"));
-		assertTrue(implementation + ": XHTML content missing", allChunks.contains("XHTMLCONTENT"));
+		assertTrue(implementation + ": XHTML content missing",
+				importer ? allText.contains("XHTMLCONTENT") : allChunks.contains("XHTMLCONTENT"));
 
 		// sdtPr hygiene (phase 6)
 		// hyperlink in bound content: w:dataBinding and w:text stripped

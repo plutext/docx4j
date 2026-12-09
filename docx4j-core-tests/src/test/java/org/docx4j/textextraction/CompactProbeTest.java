@@ -53,16 +53,18 @@ public class CompactProbeTest {
 		assertTrue(Files.isRegularFile(compact().resolve(CompactProbeBuilder.PRINTDATE)));
 	}
 
-	/** Every row passes as on its source fixture; case 36's HTML-reader rows pend there too. */
+	/** Every row passes as on its source fixture; case 36's rows for the HTML reader's other case pend there too
+	 *  (those for a reader present, or, under core-tests' -Pimportxhtml, those for one absent). */
 	@Test public void rowsReadAsInTheirSources() throws Exception {
 		Path report = Path.of("target/text-extraction/compact.tsv");
 		ExtractionConformance.run(compact(), report, ExtractionConformance.engine());
-		if (ExtractionConformance.engine() == null) return;
+		org.junit.Assume.assumeTrue("-Dtextextraction.adapter=none: the run is not checked row by row", ExtractionConformance.engine() != null);
 		List<String> rows = Files.readAllLines(report, StandardCharsets.UTF_8);
 		long pass = rows.stream().filter(r -> r.contains("\tPASS")).count();
 		assertTrue("rows passed: " + pass, pass >= 200);
+		String otherCase = org.docx4j.model.text.HtmlChunkImport.readerPresent() ? "html reader absent" : "html reader present";
 		for (String r : rows.subList(1, rows.size()))
-			assertTrue(r, r.contains("\tPASS") || r.startsWith(CompactProbeBuilder.CONTENT + "\t36\tALT36_CHUNK_TEXT\t") && r.contains("html reader present"));
+			assertTrue(r, r.contains("\tPASS") || r.startsWith(CompactProbeBuilder.CONTENT + "\t36\tALT36_CHUNK_TEXT\t") && r.contains(otherCase));
 		assertTrue(rows.stream().anyMatch(r -> r.startsWith(CompactProbeBuilder.UPDATE + "\t6\tH₂O\t")));
 		assertTrue(rows.stream().anyMatch(r -> r.startsWith(CompactProbeBuilder.CONTENT + "\t5\tROBERTS\t")));
 	}
