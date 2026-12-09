@@ -1,6 +1,6 @@
 # CR-032: floating tables laid out as Word lays them - the band at its offset, the wide table's band, the paragraphs behind it
 
-Status: IN PROGRESS - phase 4 DONE 2026-10-15 (openers in the flow, §4.4; probes read; gate b232: 1616 +19 lines, nothing else moved); phase 5's docx4j side DONE 2026-10-15 (page- and margin-anchored pictures, text boxes and tables wrapped on the fork's obstacles, §4.5; gated on the fork's r31 to r35, last pair b244/b245: 13 movers, no line lost; frames added the same day on Word's rule read from probe frame-page-bands, §4.5.2, gate b268 on r43: the probe +32 lines, nothing lost; paragraph-anchored pictures with text on both sides added 2026-11-11 on the fork's line segments, §4.5.4, gates b440/b441 on r78: 3 movers, all toward Word), active only on a renderer with the capability obstacles-in-the-line: fop/CR-024 phase A merged to 2.11-docx4j.7 on 2026-10-15 (f98834c2c), unreleased; phases 1 and 2 SHIPPED in docx4j 17.3.2 (Maven Central, 2026-10-09), on 2.11-docx4j.6 (the export-fo bump
+Status: IN PROGRESS - phase 6 step 1 DONE 2026-12-10 (a page-anchored table too tall for its page, the flow past its position, starts the next page there, §4.6; gate x659: corpora 0 movers, ndb 29379c07bf +0.038); steps 2 and 3 wait for Jason (D6). Phase 4 DONE 2026-10-15 (openers in the flow, §4.4; probes read; gate b232: 1616 +19 lines, nothing else moved); phase 5's docx4j side DONE 2026-10-15 (page- and margin-anchored pictures, text boxes and tables wrapped on the fork's obstacles, §4.5; gated on the fork's r31 to r35, last pair b244/b245: 13 movers, no line lost; frames added the same day on Word's rule read from probe frame-page-bands, §4.5.2, gate b268 on r43: the probe +32 lines, nothing lost; paragraph-anchored pictures with text on both sides added 2026-11-11 on the fork's line segments, §4.5.4, gates b440/b441 on r78: 3 movers, all toward Word), active only on a renderer with the capability obstacles-in-the-line: fop/CR-024 phase A merged to 2.11-docx4j.7 on 2026-10-15 (f98834c2c), unreleased; phases 1 and 2 SHIPPED in docx4j 17.3.2 (Maven Central, 2026-10-09), on 2.11-docx4j.6 (the export-fo bump
 409392c9a); phase 2 DONE 2026-10-08 (docx4j side in three commits gated on the fork's float-offset:
 fox:float-offset on a floating table's float, each float of an anchor at its own offset, a text box's band,
 anchored-picture and framePr floats; fop/CR-023 merged to 2.11-docx4j.6 at 3339fc1cf, unreleased, so the
@@ -684,6 +684,72 @@ of the leading-tab fix", "commit it").
   - b447 and b448 on r81 against b444 and b446: 0 movers, with 2,703 leading tabs marked in the corpora;
   - fb50: all 18 cases within 0.3pt of Word's.
 
+### 4.6 Phase 6, page-anchored tables split and chained (2026-12-10)
+
+**What prompted it.** CR-098's join leaves floating tables whole, because splitting them as Word does at inserted
+rows (rule R3 at row level) cost ec4df76243 69 lines. Its parts, each with the same `w:tblpPr`, were drawn at one
+position on one page. Word puts each part on its own anchor's page and lets the tall one run on. Jason asked for the
+splits after the fixed-grid rule ("then "Floating tables: docx4j never splits them yet"", 2026-12-10). A split only
+pays once page-anchored tables are placed as Word places them, and that placement is this CR's. The register's ndb
+findings put about 250 lines on it (ec4df76243, 29379c07bf, 61e3967518, e1047ee31c).
+
+**Measured: bridge round gold-w21** (10 December 2026; probes float-page-*, docx4j 24333a3f6; controls
+glyph-identical). Page-anchored tables, centred in the margins, with text before and after:
+- **(a) A table that fits below its `tblpY` goes on its anchor's page at its position, even above the point the flow
+  has reached, and that page's text wraps below it.** above-flow (25 paragraphs, then a 5-row table at 72pt): the
+  table at y 76 on page 1, "Before 1" moved from 75 to 205. docx4j (phase 5's obstacle on the fork) painted the
+  table over the text. To be read: why the obstacle doesn't move the earlier lines here, when phase 5 measured that
+  it does.
+- **(b) A table that doesn't fit below its `tblpY` goes to the next page at its position and runs on.** The text
+  before it stays on its page, and the text after follows the table's end. above-flow-tall (60 rows at 72pt): Word
+  page 2 y 76 to page 4, 4 pages; docx4j in the flow from page 1 y 421, 3 pages. chain4-apart: the 60-row third
+  table at 114pt starts page 2 at 117 (docx4j stacked it under the first on page 1), and the fourth lands on page 4
+  at its position, over the third's tail.
+- **Tables at one position overlap:** chain2-apart's second over its first, in Word as in docx4j. chain2-same joins.
+- **The split itself was not elicited.** Word's re-saves of split-text and split-page drop the hand-built
+  `w:tblPrChange` (one autofit table, rows tracked), as in gold-w19b. Only compare output (with `w:tblGridChange` and
+  `w:trPrChange`) splits. The bridge's compare script needs Jason at the VM for this CR.
+
+**The plan** (D6, Jason 2026-12-10: "sounds good"): step 1, rule (b) in docx4j; stop before step 2.
+1. Rule (b): built (below).
+2. Rule (a): the table as a page-top float (`fo:float float="before"`), the offset as space within it, so that the
+   page's earlier text flows below it. First an experiment on the renderer's before-floats; possibly the fork.
+3. Floating splits in TouchingTables, gated on ndb's originals, or measured first by a compare round.
+
+**As built, step 1 (2026-12-10, `WordLayoutFixups.tallToTheNextPage`).** A full-width page- or margin-anchored table
+that doesn't fit below its `tblpY` on any page (`fitsBelowItsTop`: a lower bound on its height runs past the page's
+foot), that doesn't open its page, and that phase 4 doesn't take, is laid in the flow from the next page. A spacer
+of `tblpY` less the body's top carries `break-before="page"`, then the table. The gap stays empty, as Word leaves it:
+the following text isn't laid in it, unlike an opener's. Before this, `reservesItsBand` declined such a table
+anchored in the upper half, so it stayed in the flow where it stood. A narrow table and a `tblpYSpec` frame are not
+this rule's. `docx4j.convert.out.fo.tables.tallToNextPage=false` keeps it where it stands.
+
+**Only where the flow has surely passed the table's position on its page** (`flowSurelyPast`):
+- **Why:** where the flow hasn't reached it, Word draws the table at its position on the anchor's page and splits it
+  from there (probe table-floating-tall: a page break, one paragraph, a 40-row table at 360pt; Word's 7 pages, 8
+  with the table moved).
+- **At or above the body's top:** the flow has always passed it. Any content before the table on its page has, and
+  with none the page break costs nothing.
+- **Below the body's top:** the content back to where its page surely starts (a page break or the flow's start)
+  must take more than the gap at the least (a line a paragraph) and, by a generous estimate (its text at 0.6em a
+  character), under 80% of a page. Otherwise the table stays where it stands. A lower bound alone isn't enough:
+  ndb 61e3967518 (cc4c55c6f1) has a page of text whose last, empty paragraph spills onto the next page. There the
+  flow is above the table's 77pt and Word draws the table, but the bound said the flow was past it: an empty page.
+
+**Gates (r7910, each against x656 = 663acef4a):**
+- **x657** (unconditional): corpora 0 movers. The probes: table-floating-tall 7 pages to 8. ndb 29379c07bf
+  0.7075 to 0.7453, 61e3967518 to Word's page count.
+- **x658** (with a lower bound): table-floating-tall back to 7, 0 movers. ndb originals: another 61e3967518 3
+  pages to 4.
+- **x659** (with the estimate as well, as committed): the four corpora and the probes 0 movers, events equal. ndb:
+  29379c07bf 0.7075 to 0.7453 in both the re-saves and the originals, no regressions. 61e3967518's page gain is
+  given up, since its flow is past a page's worth.
+- **gold-w21's renders:** above-flow-tall and chain4-apart now match Word's pages and positions to 1pt (Word's 4
+  pages, where docx4j had 3).
+
+`FloatingTablePositionTest` +5, both pathways: the move and its spacer, a short table left alone, the flow not yet
+at the table's position (table-floating-tall's shape), a table at the body's top, and the switch.
+
 ## 5. Gates and acceptance
 
 Every phase is a batch item, gated as the fidelity work is: the four corpora and the probes on
@@ -716,6 +782,8 @@ except where phase 1 applies.
 4. **D4**: phase 4 (the probes, and openers in the flow). **DECIDED yes (Jason, 2026-10-15).**
 5. **D5**: phase 5's route: fop/CR-024 phase A (started by Jason 2026-10-15), rather than `fox:page-y` or a
    docx4j pre-pass (§4.5).
+6. **D6**: phase 6 (§4.6): rule (b) in docx4j first, then rule (a) and the floating splits. **DECIDED as planned
+   (Jason, 2026-12-10: "sounds good"); step 1 now, stop before step 2.**
 
 ## 8. Risks
 

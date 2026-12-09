@@ -968,6 +968,79 @@ public class FloatingTablePositionTest extends AbstractXSLFOTest {
 		}
 	}
 
+	private static final String TEN_BEFORE;
+	static {
+		StringBuilder sb = new StringBuilder();
+		for (int i = 1; i <= 10; i++) sb.append("<w:p><w:r><w:t>before ").append(i).append("</w:t></w:r></w:p>");
+		TEN_BEFORE = sb.toString();
+	}
+
+	/** Where the flow has not reached the table's position, Word draws it there and splits it from there (probe
+	 *  table-floating-tall: a page break, one paragraph, a 40-row table at tblpY 360pt; Word's 7 pages): no break. */
+	@Test public void tallTableTheFlowHasNotReached() throws Exception {
+		org.w3c.dom.Document doc = fo("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p><w:p><w:r><w:t>one paragraph</w:t></w:r></w:p>"
+				+ wideTable(PAGE_114.replace("2280", "7200"), 40) + AFTER, Docx4J.FLAG_NONE);
+		NodeList all = doc.getElementsByTagNameNS(FO_NS, "*");
+		int breaks = 0;
+		for (int i = 0; i < all.getLength(); i++) {
+			if ("page".equals(((Element) all.item(i)).getAttribute("break-before"))) breaks++;
+		}
+		assertEquals("only the document's own page break", 1, breaks);
+	}
+
+	/** The page-anchored table of gold-w21's float-page-chain4-apart: tblpY 114pt, centred in the margins. */
+	private static final String PAGE_114 = "<w:tblpPr w:leftFromText=\"180\" w:rightFromText=\"180\" w:vertAnchor=\"page\""
+			+ " w:horzAnchor=\"margin\" w:tblpXSpec=\"center\" w:tblpY=\"2280\"/>";
+
+	/** A page-anchored table taller than the page below its tblpY, with text before it, starts on the next page at its
+	 *  tblpY, in the flow (CR-032 phase 6; gold-w21 float-page-above-flow-tall and chain4-apart: Word puts such a table
+	 *  on the next page at its position and runs it on, where docx4j left it in the flow where it stood): a spacer of
+	 *  tblpY less the body's top (114 - 72 = 42pt) carries the page break, then the table.  A short one is untouched. */
+	private void aTallTableAfterTextStartsTheNextPage(int flags) throws Exception {
+		// ten paragraphs before it, as in chain4-apart: the flow surely past 114pt
+		org.w3c.dom.Document doc = fo(TEN_BEFORE + wideTable(PAGE_114, 60) + AFTER, flags);
+		assertNull("in the flow", positioningContainer(doc));
+		Element table = foTable(doc);
+		assertFalse("the break is on the spacer", "page".equals(table.getAttribute("break-before")));
+		Node n = table.getPreviousSibling();
+		while (n != null && !(n instanceof Element)) n = n.getPreviousSibling();
+		Element spacer = (Element) n;
+		assertEquals("block-container", spacer.getLocalName());
+		assertEquals("page", spacer.getAttribute("break-before"));
+		assertEquals("tblpY less the body's top", 42.0, pt(spacer.getAttribute("height")), 0.05);
+		// a short one fits below its tblpY: as before, no break
+		doc = fo(TEN_BEFORE + wideTable(PAGE_114, 3) + AFTER, flags);
+		NodeList all = doc.getElementsByTagNameNS(FO_NS, "*");
+		for (int i = 0; i < all.getLength(); i++) {
+			assertFalse("no page break for a short one", "page".equals(((Element) all.item(i)).getAttribute("break-before")));
+		}
+	}
+
+	@Test public void tallTableAfterTextVisitor() throws Exception { aTallTableAfterTextStartsTheNextPage(Docx4J.FLAG_NONE); }
+	@Test public void tallTableAfterTextXslt() throws Exception { aTallTableAfterTextStartsTheNextPage(Docx4J.FLAG_EXPORT_PREFER_XSL); }
+
+	/** At the body's top (tblpY 72pt, gold-w21 float-page-above-flow-tall): no spacer, the table opens the next page. */
+	@Test public void tallTableAtTheBodyTop() throws Exception {
+		org.w3c.dom.Document doc = fo("<w:p><w:r><w:t>before</w:t></w:r></w:p>"
+				+ wideTable(PAGE_114.replace("2280", "1440"), 60) + AFTER, Docx4J.FLAG_NONE);
+		assertNull(positioningContainer(doc));
+		assertEquals("page", foTable(doc).getAttribute("break-before"));
+	}
+
+	/** docx4j.convert.out.fo.tables.tallToNextPage=false leaves it where it stands. */
+	@Test public void tallToNextPageCanBeTurnedOff() throws Exception {
+		org.docx4j.Docx4jProperties.setProperty(org.docx4j.convert.out.fo.WordLayoutFixups.TALL_TO_NEXT_PAGE, false);
+		try {
+			org.w3c.dom.Document doc = fo(TEN_BEFORE + wideTable(PAGE_114, 60) + AFTER, Docx4J.FLAG_NONE);
+			NodeList all = doc.getElementsByTagNameNS(FO_NS, "*");
+			for (int i = 0; i < all.getLength(); i++) {
+				assertFalse("no page break", "page".equals(((Element) all.item(i)).getAttribute("break-before")));
+			}
+		} finally {
+			org.docx4j.Docx4jProperties.setProperty(org.docx4j.convert.out.fo.WordLayoutFixups.TALL_TO_NEXT_PAGE, true);
+		}
+	}
+
 	/** A table with no w:tblpPr is untouched. */
 	private void checkPlainTableUnaffected(int flags) throws Exception {
 		org.w3c.dom.Document doc = fo(body(""), flags);

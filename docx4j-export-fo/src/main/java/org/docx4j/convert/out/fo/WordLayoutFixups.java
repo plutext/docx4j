@@ -3478,7 +3478,7 @@ public final class WordLayoutFixups {
 					&& (tbl.hasAttribute(HINT_TBLP_TOP) || tbl.hasAttribute(HINT_TBLP_FRAME));
 			try {
 				if (positioned) {
-					if (!openerInTheFlow(doc, tbl)) anchorFloatingTable(doc, tbl);
+					if (!openerInTheFlow(doc, tbl) && !tallToTheNextPage(doc, tbl)) anchorFloatingTable(doc, tbl);
 				} else {
 					boolean floated = tbl.hasAttribute(HINT_TBLP_FLOAT) && floatFloatingTable(doc, tbl);
 					if (!floated && tbl.hasAttribute(HINT_TBLP_INFLOW_Y)) inFlowOffset(doc, tbl);
@@ -3972,6 +3972,133 @@ public final class WordLayoutFixups {
 			log.debug("Page-anchored table opening its page laid in the flow, " + gap + "pt from where the flow is");
 		}
 		return true;
+	}
+
+	/** The property that keeps a tall page- or margin-anchored table where it stands in the flow ({@value}=false), as
+	 *  before 17.3.9, rather than at its position on the next page ({@link #tallToTheNextPage}). */
+	public static final String TALL_TO_NEXT_PAGE = "docx4j.convert.out.fo.tables.tallToNextPage";
+
+	/**
+	 * A full-width page- or margin-anchored table that does not fit below its position on any page (a lower bound on
+	 * its height runs past the page's foot from its {@code tblpY}) and does not open its page starts <b>on the next
+	 * page, at its position</b>, in the flow, and runs on over the pages after (CR-032 phase 6).  Word measured on
+	 * bridge round gold-w21 (10 December 2026):
+	 * <ul>
+	 * <li><b>float-page-above-flow-tall:</b> 25 paragraphs, then a 60-row table at {@code tblpY} 72pt. Word leaves
+	 *   the paragraphs on page 1, starts the table on page 2 at 76 (its first row) and runs it to page 4, with the text
+	 *   after it right below its end. docx4j left it in the flow at page 1 y 421: 3 pages to Word's 4.</li>
+	 * <li><b>float-page-chain4-apart:</b> the third of four page-anchored tables at {@code tblpY} 114pt is 60 rows.
+	 *   Word starts it on page 2 at 117, where docx4j stacked it under the first on page 1.</li>
+	 * </ul>
+	 * <p>Only where the flow has surely passed the table's position on its page ({@link #flowSurelyPast}): where it has
+	 * not, Word draws the table there and splits it from there (probe table-floating-tall), which the flow does.</p>
+	 * <p>The flow before the table ends its page there, and the page after starts with a spacer of the gap between the
+	 * body's top and {@code tblpY}. Word leaves that gap empty: nothing that follows the table is laid in it, unlike an
+	 * opener's ({@link #openerInTheFlow}). A position above the body's top starts the table at the body's top. A
+	 * positioned container can't break across pages, which is why {@link #fitsBelowItsTop} had left such a table where
+	 * it stood. A narrow table, a {@code tblpYSpec} frame and a table that opens its page are not this rule's.
+	 * {@value #TALL_TO_NEXT_PAGE}=false keeps the table where it stands.</p>
+	 *
+	 * @return whether the table was moved to the next page
+	 * @since 17.3.9
+	 */
+	private static boolean tallToTheNextPage(Document doc, Element tbl) {
+		if (!org.docx4j.Docx4jProperties.getProperty(TALL_TO_NEXT_PAGE, true)) return false;
+		Node parent = tbl.getParentNode();
+		if (!(parent instanceof Element) || !isFo((Element) parent, "flow")) return false;
+		if ("true".equals(tbl.getAttribute(HINT_TBLP_NARROW)) || !tbl.hasAttribute(HINT_TBLP_TOP)) return false;
+		if (fitsBelowItsTop(tbl)) return false;
+		Element rb = regionBody(tbl);
+		if (rb == null || !(rb.getParentNode() instanceof Element)) return false;
+		double bodyTop = lengthPt(((Element) rb.getParentNode()).getAttribute("margin-top"))
+				+ lengthPt(rb.getAttribute("margin-top"));
+		double gap = lengthPt(tbl.getAttribute(HINT_TBLP_TOP)) - bodyTop;
+		Element pm = (Element) rb.getParentNode();
+		double bodyHeight = lengthPt(pm.getAttribute("page-height")) - lengthPt(pm.getAttribute("margin-top"))
+				- lengthPt(pm.getAttribute("margin-bottom")) - lengthPt(rb.getAttribute("margin-top"))
+				- lengthPt(rb.getAttribute("margin-bottom"));
+		double lineWidth = lengthPt(pm.getAttribute("page-width")) - lengthPt(pm.getAttribute("margin-left"))
+				- lengthPt(pm.getAttribute("margin-right")) - lengthPt(rb.getAttribute("margin-left"))
+				- lengthPt(rb.getAttribute("margin-right"));
+		if (!flowSurelyPast(tbl, gap, bodyHeight, lineWidth)) return false;
+		Element first = tbl;
+		if (gap > 0.05) {
+			// the gap above it, exactly: a space-before would be discarded at the page's start
+			Element spacer = doc.createElementNS(FO_NS, "fo:block-container");
+			spacer.setAttribute("height", pt(gap));
+			spacer.setAttribute("space-before", "0pt");
+			spacer.setAttribute("space-after", "0pt");
+			Element blank = doc.createElementNS(FO_NS, "fo:block");
+			blank.setAttribute("font-size", "0.1pt");
+			blank.setAttribute("line-height", "0pt");
+			spacer.appendChild(blank);
+			parent.insertBefore(spacer, tbl);
+			first = spacer;
+		}
+		tbl.removeAttribute("break-before");
+		first.setAttribute("break-before", "page");
+		if (log.isDebugEnabled()) {
+			log.debug("Page-anchored table too tall for its page laid in the flow from the next page, " + gap + "pt down");
+		}
+		return true;
+	}
+
+	/**
+	 * Whether the flow has surely passed a table's {@code tblpY} on its page when it reaches the table: the condition
+	 * on {@link #tallToTheNextPage}.  Where the flow has not reached it, Word draws the table at its position on the
+	 * anchor's page and splits it from there (probe table-floating-tall: a page break, one paragraph, a 40-row table at
+	 * {@code tblpY} 360pt, Word's 7 pages; moved to the next page, 8).
+	 * <ul>
+	 * <li>At or above the body's top any content before the table on its page has passed it, and with none the page
+	 *   break costs nothing.</li>
+	 * <li>Below it, the content back to where its page surely starts (a page break or the flow's start) must take more
+	 *   than the gap at the least (a line a paragraph, an in-flow table's {@link #tableHeightAtLeastPt}, nothing for a
+	 *   positioned container) and, by a generous estimate (its text's lines at 0.6em a character), well under a page.
+	 *   A lower bound alone isn't enough: ndb 61e3967518 (cc4c55c6f1) has a page of text whose last, empty paragraph
+	 *   spills onto the next page, where the flow is above the table's 77pt and Word draws the table there.</li>
+	 * </ul>
+	 */
+	private static boolean flowSurelyPast(Element tbl, double gap, double bodyHeight, double lineWidth) {
+		if (gap <= 1) return true;
+		double least = 0, likely = 0;
+		for (Node n = tbl.getPreviousSibling(); n != null; n = n.getPreviousSibling()) {
+			if (!(n instanceof Element)) continue;
+			Element el = (Element) n;
+			if ("page".equals(el.getAttribute("break-after"))) break; // the page starts after it
+			if (takesNoSpace(el)) continue;
+			if (isFo(el, "table")) {
+				double h = tableHeightAtLeastPt(el);
+				least += h;
+				likely += 2 * h;
+			} else if (isFo(el, "block-container") && lengthPt(el.getAttribute("height")) > 0) {
+				least += lengthPt(el.getAttribute("height"));
+				likely += lengthPt(el.getAttribute("height"));
+			} else if (isFo(el, "block")) {
+				least += blockHeightPt(el);
+				likely += likelyBlockHeightPt(el, lineWidth);
+			} else {
+				return false; // a list or something else not estimated
+			}
+			if (likely >= FLOW_PAST_PAGE_SHARE * bodyHeight) return false;
+			if ("page".equals(el.getAttribute("break-before"))) break; // it starts a page
+		}
+		return least > gap && likely < FLOW_PAST_PAGE_SHARE * bodyHeight;
+	}
+
+	/** The share of the body that the content before a tall page-anchored table may take by the generous estimate and
+	 *  still be surely on the table's page ({@link #flowSurelyPast}). */
+	private static final double FLOW_PAST_PAGE_SHARE = 0.8;
+
+	/** A generous estimate of a paragraph's height: its text's lines at 0.6em a character across the line width, at
+	 *  its pitch, plus its spaces. */
+	private static double likelyBlockHeightPt(Element b, double lineWidth) {
+		double size = lengthPt(b.getAttribute("font-size"));
+		if (size <= 0) size = 11;
+		int chars = b.getTextContent() == null ? 0 : b.getTextContent().trim().length();
+		int lines = lineWidth <= 0 ? 1 : Math.max(1, (int) Math.ceil(chars * 0.6 * size / lineWidth));
+		double pitch = linePitchPt(b);
+		if (pitch <= 0) pitch = 1.2 * size;
+		return lines * pitch + lengthPt(b.getAttribute("space-before")) + lengthPt(b.getAttribute("space-after"));
 	}
 
 	/** Whether a table placed at its tblpY surely ends on its page: a positioned container
