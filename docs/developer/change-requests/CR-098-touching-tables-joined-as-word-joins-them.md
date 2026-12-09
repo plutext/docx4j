@@ -1,12 +1,17 @@
 # CR-098: touching tables joined as Word joins them
 
-Status: ACCEPTED 2026-12-09 (Jason: "CR-098 decisions as recommended"): D1 (a) a conversion pre-pass on a copy, a
+Status: DONE 2026-12-10, all phases (§6). Open beyond it: an indented B's narrowed columns
+(`fixed-table-conflicting-grid`, §4.1), floating tables never split (§4.1), docx4j-markdown's importer writing touching
+tables (§4.3, with Jason).
+
+ACCEPTED 2026-12-09 (Jason: "CR-098 decisions as recommended"): D1 (a) a conversion pre-pass on a copy, a
 public utility later if asked; D2 (a) PDF via FO and HTML; D3 (b) a property, `docx4j.convert.out.joinTouchingTables`,
 default true; D4 (a) phase 0's Word round first. Phase 0 (§6) DONE 2026-12-09: the census (§2.1) and the gold-w19
 round (§2.2) give rule R3, which agrees with all 122 census pairs and all 30 probes. Phase 1 DONE 2026-12-09 (Jason:
 "do phase 1 and gold-w19b"): the pre-pass TouchingTables for PDF (§4.1), R3 at row level (§2.3), gold-w19b (§2.4);
 gated on ndb's 45 originals (+10 lines). Phase 2 DONE 2026-12-10 (Jason: "yes start phase 2"): the same pre-pass
-for HTML, both writers (§4.2). Phase 3 (the ports' hand-off) next. Drafted on Jason's word: asked "Touching tables:
+for HTML, both writers (§4.2). Phase 3 DONE 2026-12-10 (Jason: "do phase 3"): the hand-off to core-ts and the
+Python port, both acknowledged (§4.3). Drafted on Jason's word: asked "Touching tables:
 should I open a docx4j change request to join them as Word does?", he answered "yes to both" (the other was the
 gold-w13 round).
 
@@ -373,6 +378,47 @@ there since 8.1.x; joined tables make such cells more common.
 
 **No gate against Word.** There is no Word basis for HTML. The check is the tests, docx4j-core-tests and
 docx4j-export-fo-tests.
+
+### 4.3 Phase 3: the ports' hand-off (2026-12-10)
+
+**Sent 2026-12-10, by 06:47 AEDT** (Jason: "do phase 3"), directly to docx4j-core-ts and docx4j-python. Each got:
+- rule R3, the row-level split and the joined table as Word draws it (§2, §4.1);
+- where docx4j applies it (PDF and HTML, a pre-pass on a copy) and where it doesn't (the model, text, Markdown);
+- the vectors: `TouchingTablesTest`, `HtmlTouchingTablesTest`, and the gold-w19 and gold-w19b probes with Word's
+  PDFs and re-saves on the bridge share (`bridge/portfolio/gold-w19*`).
+
+**Where the ports meet the rule.** Neither renders a docx, so there is nothing to draw. Two things remain, each the
+port's call:
+- **Their Office-JS-shaped table lists** (core-ts's Office JS surface; the Python port's `Body.tables` and the
+  like) count `w:tbl` elements. Word's model after open has one table where the docx has two, since its re-save
+  writes one. Office JS itself is unmeasured.
+- **Their writers.** core-ts's HTML paste (`blocksToXml`) writes two adjacent pasted tables as touching `w:tbl`
+  elements with the same properties. So does the Python port's Markdown importer for two GFM tables in a row. Word
+  opens either pair as one table.
+
+**Acknowledged:**
+- **core-ts (2026-12-10):** it confirmed both points against its code and is putting a CR to Jason, docs first:
+  - `blocksToXml` writes adjacent tables with nothing between them. It also serves the XHTML binding pass
+    (CR-005 §8.2).
+  - `Body.tables` and the content API count `w:tbl`. Several of its edits can also make touching tables:
+    `insertTable('Start')` before a table, `insertOoxml` or `insertXml` beside one, and deleting the only
+    paragraph between two tables.
+  - Its phase 0 would be an Office JS bridge round on the gold-w19 inputs, plus Word's own `insertHtml` of two
+    adjacent tables. Its writer fix would follow the form Word writes. The text model stays as docx4j's.
+- **docx4j-python (2026-12-10):** it confirmed both points at its 261a646 (read only), and is putting a CR to Jason:
+  - Its readers count `w:tbl`: `Body.tables`, `Range.tables`, a control's tables, `TableCell.tables`, `describe()`
+    and the addresses. Its python-docx facade counts two as python-docx does, and stays so.
+  - Three of its writers make a touching pair, each checked on a new package: `insert_markdown` with two GFM
+    tables (both TableGrid), `Body.insert_table` twice at the end (no style, so both the default), and the facade's
+    `Document.add_table` twice (as python-docx does).
+  - Its CR would cover both points. It waits for Jason's ruling on docx4j-markdown's importer, and for core-ts's
+    Office JS round (the table count, and Word's own `insertTable` at the end beside a table).
+
+**Found on the way: docx4j's own writers.** docx4j-markdown's `MarkdownImporter` writes two GFM tables in a row as
+touching tables. It gives every table the TableGrid style and an auto width, so by R3 Word opens them as one. Measured
+2026-12-10: the body's blocks are `Tbl Tbl`, with nothing between. An empty paragraph between them keeps them two
+(gold-w19 `paragraph`). Not fixed here, since it is outside this CR's outputs. docx4j-ImportXHTML (adjacent
+`<table>`s) and the editor's view are not checked.
 
 ## 5. Decisions
 
