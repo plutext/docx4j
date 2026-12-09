@@ -4432,6 +4432,7 @@ public final class Corpus {
 		for (int mode : new int[] { 15, 14 }) PROBES.add(headerRowAtFootProbe(mode));
 		PROBES.add(conflictingGridProbe());
 		for (String v : touchingVariants()) PROBES.add(touchingTablesProbe(v));
+		for (String g : fixedGridGroups()) PROBES.add(fixedGridProbe(g));
 		PROBES.add(emergencyBreakRunsProbe());
 		PROBES.add(cellIndentProbe());
 		for (int mode : new int[] { 12, 14, 15 }) PROBES.add(cellSpacingAutofitProbe(mode));
@@ -11889,6 +11890,131 @@ public final class Corpus {
 		return "<w:tblPrChange" + touchRevAttrs() + "><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/>"
 				+ "<w:tblInd w:w=\"113\" w:type=\"dxa\"/>" + BORDERS + "<w:tblLayout w:type=\"fixed\"/>" + TOUCH_LOOK
 				+ "</w:tblPr></w:tblPrChange>";
+	}
+
+	// ---------------------------------------------------------------- fixed-table-conflicting-grid: Word's rule (17.3.9)
+
+	/** The groups of fixed-grid-&lt;group&gt; (register cause fixed-table-conflicting-grid; CR-098 left it open).  @since 17.3.9 */
+	private static String[] fixedGridGroups() {
+		return new String[] { "source", "union", "rowlen", "shrink", "pct" };
+	}
+
+	/** Each group's cases: id, tblW ("9026" twips, "5000%" fiftieths of a percent, "auto"), layout, the grid, the rows
+	 *  (see {@link #fixedGridTable}) and what the case asks. */
+	private static String[][] fixedGridCases(String group) {
+		switch (group) {
+		case "source": return new String[][] {
+			{ "s1", "9026", "fixed", "3009,3009,3008", "2000 3000 2000;2000 3000 2000", "tcW sum 7000 < tblW, grid = tblW" },
+			{ "s2", "9026", "fixed", "3009,3009,3008", "4000 4000 4000;4000 4000 4000", "tcW sum 12000 > tblW, grid = tblW" },
+			{ "s3", "9026", "fixed", "2000,3000,2000", "2000 3000 2000;2000 3000 2000", "grid = tcW = 7000 < tblW" },
+			{ "s4", "9026", "fixed", "4000,4000,4000", "4000 4000 4000;4000 4000 4000", "grid = tcW = 12000 > tblW" },
+			{ "s5", "9026", "fixed", "2000,3000,2000", "x x x;x x x", "no tcW, grid 7000 < tblW" },
+			{ "s6", "auto", "fixed", "4000,4000,4000", "4000 4000 4000;4000 4000 4000", "tblW auto, grid = tcW = 12000 > text width" },
+			{ "s7", "9026", "fixed", "3009,3009,3008", "2000 5000 2026;5000 2000 2026", "rows of tblW, edges differ, grid neither" } };
+		case "union": return new String[][] {
+			{ "u1", "9026", "fixed", "3000,1513,4513", "4513*2 4513;3000 6026*2", "two rows' edges, grid their union" },
+			{ "u2", "9026", "fixed", "4513,4513", "4513 4513;3000 6026", "the same rows, grid the first's only, no spans" },
+			{ "u3", "9026", "fixed", "4507,6,4513", "4513*2 4513;4507 4519*2", "a 6-twip sliver, grid the union" },
+			{ "u4", "9026", "fixed", "4493,20,4513", "4513*2 4513;4493 4533*2", "a 20-twip sliver" },
+			{ "u5", "9026", "fixed", "4456,57,4513", "4513*2 4513;4456 4570*2", "a 57-twip sliver" },
+			{ "u6", "9026", "fixed", "4400,113,4513", "4513*2 4513;4400 4626*2", "a 113-twip sliver" },
+			{ "u7", "9026", "fixed", "4313,200,4513", "4513*2 4513;4313 4713*2", "a 200-twip sliver" },
+			{ "u8", "9026", "fixed", "4513,4513", "4513 4513;4400 4626", "113 apart, grid the first's only, no spans" },
+			{ "u9", "9026", "fixed", "4513,4513", "4513 4513;4493 4533", "20 apart, grid the first's only, no spans" } };
+		case "rowlen": return new String[][] {
+			{ "l1", "9026", "fixed", "4513,4513,1000", "4513 4513 a1/-;4513 5513*2", "second row 1000 over tblW, grid the union" },
+			{ "l2", "9026", "fixed", "4513,4513", "4513 4513;4513 5513", "second row 1000 over, grid the first's" },
+			{ "l3", "9026", "fixed", "4513,4513", "4513 4513;4513 3513", "second row 1000 short, no gridAfter" },
+			{ "l4", "9026", "fixed", "720,3793,720,3793,720", "4513*2 4513*2 a1/720;b1/720 4513*2 4513*2", "a row 720 in (an indented second table, as one)" },
+			{ "l5", "9746", "fixed", "720,3793,720,3793,720", "4513*2 4513*2 a1/720;b1/720 4513*2 4513*2", "l4 with tblW the rows' 9746" },
+			{ "l6", "9026", "fixed", "113,4400,113,4400,113", "4513*2 4513*2 a1/113;b1/113 4513*2 4513*2", "l4 at 113" },
+			{ "l7", "9026", "fixed", "2529,2529,2529,2529", "2529 2529 2529 2529;2529 2529 a2/-;2529 2529 a2/1000", "gridAfter 2 without wAfter, and with wAfter 1000" },
+			{ "l8", "9026", "fixed", "2529,2529,2529,2529", "2529 2529 2529 2529;b1/- 2529 2529 2529;b1/500 2529 2529 2529", "gridBefore 1 without wBefore, and with 500" },
+			{ "l9", "9026", "fixed", "6,4178,4178,664", "4513*2 4513 a1/720;b1/- 4513 4513*2", "Word's own re-save of touching-tables-ind" } };
+		case "shrink": return new String[][] {
+			{ "h1", "9026", "fixed", "3500,3500,3500", "3500 3500 3500", "one row 10500, grid = tcW" },
+			{ "h2", "9026", "fixed", "5000,5000,5000", "5000 5000 5000", "one row 15000" },
+			{ "h3", "9026", "fixed", "300,4513,4513,1000", "300 4513 4513 1000", "10326 with a 300 column" },
+			{ "h4", "9026", "fixed", "100,4000,4000,2000", "100 4000 4000 2000", "10100 with a 100 column" },
+			{ "h5", "9026", "fixed", "100,100,100,9026", "100 100 100 9026", "9326 with three 100 columns" },
+			{ "h6", "9026", "fixed", "3000,2000,1000,4000", "3000 3000*2 4000;5000*2 5000*2", "two rows of 10000, edges differ" } };
+		case "pct": return new String[][] {
+			{ "p1", "5000%", "autofit", "2801,1754,1381,1461,1132", "1809% 1080% 1080% 989% 1122%", "percent cells summing 121.6%, autofit (5fbd8a7228's A)" },
+			{ "p2", "5000%", "fixed", "2801,1754,1381,1461,1132", "1809% 1080% 1080% 989% 1122%", "p1 fixed" },
+			{ "p3", "5000%", "fixed", "2801,1754,1381,1461,1132", "1809% 1080% 1080% 989% 1122%;1838 992 993 1845 1417", "a percent row and a twips row (A's and B's)" },
+			{ "p4", "5000%", "fixed", "775,775,775,775,775,775,775,775,775,775,775", "1809%*2 1080%*5 1080%*2 989% 1122%;b1/- 1838 992*2 993*2 1845*3 1417 a1/1331", "Word's re-saved spans, the grid even" },
+			{ "p5", "5000%", "fixed", "3033,2664,316,316,316,316,316,562,218,236,236", "1809%*2 1080%*5 1080%*2 989% 1122%;b1/- 1838 992*2 993*2 1845*3 1417 a1/1331", "Word's re-saved spans and grid" } };
+		default: throw new IllegalArgumentException(group);
+		}
+	}
+
+	/**
+	 * fixed-grid-&lt;group&gt; (17.3.9; register cause fixed-table-conflicting-grid, which CR-098 left open: 5fbd8a7228's
+	 * joined tables, 101 pages against Word's 132, and aeb0ace263's compare-merged grids).  How Word resolves a fixed
+	 * table whose w:tblGrid, w:tcW and w:tblW disagree, one thing at a time: where the widths come from (source); rows
+	 * whose edges differ, slivers from 6 to 200 twips (union); rows short, long or indented by wBefore/wAfter (rowlen);
+	 * a row over tblW (shrink); percentage cells over 100% beside twips rows (pct, 5fbd8a7228's shape).  Each case a
+	 * captioned table, borders on.  Read Word's re-save (its resolved w:tblGrid) and the PDF's cell edges.
+	 */
+	private static Probe fixedGridProbe(String group) {
+		return new Probe("fixed-grid-" + group,
+				"fixed tables whose grid, tcW and tblW disagree (" + group + "): read the re-saved w:tblGrid and the PDF's cell "
+				+ "edges", () -> {
+			Doc d = Doc.create(15);
+			boolean first = true;
+			for (String[] c : fixedGridCases(group)) {
+				d.para("case " + c[0] + ": " + c[5] + " (tblW " + c[1] + ", " + c[2] + ", grid " + c[3] + ")").noLabel()
+						.font(SANS, 16).before(first ? 0 : 240).add();
+				first = false;
+				d.add(rawTbl(fixedGridTable(c[0], c[1], c[2], c[3], c[4])));
+			}
+			d.para("after").add();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * A fixed-grid case's table (inner XML).  Rows are separated by ';', cells by spaces.  A cell is a width in twips
+	 * ("4513"), in fiftieths of a percent ("1809%"), or none ("x"), with a span after '*' ("4513*2").  A row may start
+	 * with "b&lt;n&gt;/&lt;w&gt;" (w:gridBefore n, w:wBefore w twips, '-' for none) and end with "a&lt;n&gt;/&lt;w&gt;" (w:gridAfter).
+	 */
+	private static String fixedGridTable(String id, String tblW, String layout, String gridCols, String rows) {
+		String w = tblW.equals("auto") ? "<w:tblW w:w=\"0\" w:type=\"auto\"/>"
+				: tblW.endsWith("%") ? "<w:tblW w:w=\"" + tblW.substring(0, tblW.length() - 1) + "\" w:type=\"pct\"/>"
+				: "<w:tblW w:w=\"" + tblW + "\" w:type=\"dxa\"/>";
+		StringBuilder sb = new StringBuilder("<w:tblPr>").append(w).append(BORDERS)
+				.append(layout.equals("fixed") ? "<w:tblLayout w:type=\"fixed\"/>" : "").append("</w:tblPr>");
+		String[] g = gridCols.split(",");
+		int[] cols = new int[g.length];
+		for (int i = 0; i < g.length; i++) cols[i] = Integer.parseInt(g[i].trim());
+		sb.append(grid(cols));
+		String[] rs = rows.split(";");
+		for (int r = 0; r < rs.length; r++) {
+			StringBuilder trPr = new StringBuilder(), cells = new StringBuilder();
+			String before = null, after = null;
+			int c = 0;
+			for (String t : rs[r].trim().split("\\s+")) {
+				if (t.matches("b\\d+/.*")) { before = t; continue; }
+				if (t.matches("a\\d+/.*")) { after = t; continue; }
+				int star = t.indexOf('*');
+				String width = star < 0 ? t : t.substring(0, star);
+				int span = star < 0 ? 1 : Integer.parseInt(t.substring(star + 1));
+				String tcW = width.equals("x") ? ""
+						: width.endsWith("%") ? "<w:tcW w:w=\"" + width.substring(0, width.length() - 1) + "\" w:type=\"pct\"/>"
+						: "<w:tcW w:w=\"" + width + "\" w:type=\"dxa\"/>";
+				c++;
+				cells.append("<w:tc><w:tcPr>").append(tcW).append(span > 1 ? "<w:gridSpan w:val=\"" + span + "\"/>" : "")
+						.append("</w:tcPr><w:p>").append(txt(id + " " + (r + 1) + "." + c)).append("</w:p></w:tc>");
+			}
+			if (before != null) trPr.append("<w:gridBefore w:val=\"").append(before.substring(1, before.indexOf('/'))).append("\"/>");
+			if (after != null) trPr.append("<w:gridAfter w:val=\"").append(after.substring(1, after.indexOf('/'))).append("\"/>");
+			if (before != null && !before.endsWith("/-"))
+				trPr.append("<w:wBefore w:w=\"").append(before.substring(before.indexOf('/') + 1)).append("\" w:type=\"dxa\"/>");
+			if (after != null && !after.endsWith("/-"))
+				trPr.append("<w:wAfter w:w=\"").append(after.substring(after.indexOf('/') + 1)).append("\" w:type=\"dxa\"/>");
+			sb.append("<w:tr>").append(trPr.length() > 0 ? "<w:trPr>" + trPr + "</w:trPr>" : "").append(cells).append("</w:tr>");
+		}
+		return sb.toString();
 	}
 
 	/** w:tblPr's children in their schema order (CT_TblPr), so a variant can replace or add one by name. */
