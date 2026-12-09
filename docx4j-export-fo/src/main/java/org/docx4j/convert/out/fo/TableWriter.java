@@ -1289,6 +1289,22 @@ public class TableWriter extends AbstractTableWriter {
 	public static final String ROW_KEEP_WITH_NEXT = "docx4j.convert.out.fo.tables.rowKeepWithNext";
 
 	/**
+	 * {@code docx4j.convert.out.fo.tables.headerRowKeptWhole} (default {@code true}): a repeated header row
+	 * ({@code w:tblHeader}, among the table's first rows) is kept whole, {@code keep-together.within-page="always"},
+	 * as {@code w:cantSplit} keeps a row, because Word never divides one.
+	 * <ul>
+	 * <li>gold-w16, table-header-row-at-foot (Word 16.0.20326.20440, modes 14 and 15): a three-line header row
+	 * without {@code w:cantSplit}, starting where one or two of its lines fit, moved whole to the next page, where
+	 * the same row plain split 1+2 and 2+1.</li>
+	 * <li>gold-w13: 5fbd8a7228's header row, taller than the page and without {@code w:cantSplit}, was set whole on
+	 * a fresh page as a kept row is; the renderer's rules for a kept row taller than the page then apply.</li>
+	 * </ul>
+	 * {@code false} leaves header rows unkept, as before 17.3.9.  See {@link #applyTableRowCustomAttributes}.
+	 * @since 17.3.9
+	 */
+	public static final String HEADER_ROW_KEPT_WHOLE = "docx4j.convert.out.fo.tables.headerRowKeptWhole";
+
+	/**
 	 * <b>A row whose first paragraph keeps with the next keeps with the next row; the
 	 * last such row keeps the table with what follows it.</b>  Word has no row-level keep:
 	 * the paragraph's {@code w:keepNext} does the work.  Measured on the
@@ -1326,8 +1342,9 @@ public class TableWriter extends AbstractTableWriter {
 	 * where the first block of the row's first cell carries it - a paragraph by its block,
 	 * a numbered paragraph by its list body's block, a nested table by its own first row
 	 * (which this rule marked when that table was written, so the keep climbs through the
-	 * cell of the table it sits in).  Header rows are not marked: a repeated header keeps
-	 * with the row after it by construction.  The keep on the row is what FOP propagates
+	 * cell of the table it sits in).  Header rows are not marked with next: a repeated header keeps
+	 * with the row after it by construction.  They are kept whole instead, as Word never divides
+	 * one ({@link #HEADER_ROW_KEPT_WHOLE}, 17.3.9).  The keep on the row is what FOP propagates
 	 * out of the table.</p>
 	 *
 	 * <p><b>Such a row holding a nested table is kept whole</b>, as {@code w:cantSplit}
@@ -1360,7 +1377,14 @@ public class TableWriter extends AbstractTableWriter {
   	protected void applyTableRowCustomAttributes(AbstractWmlConversionContext context, AbstractTableWriterModel table,
   			TransformState transformState, Element row, int rowIndex, boolean isHeader) {
 
-  		if (isHeader) return;
+  		if (isHeader) {
+  			// Word never divides a repeated header row (HEADER_ROW_KEPT_WHOLE)
+  			if (org.docx4j.Docx4jProperties.getProperty(HEADER_ROW_KEPT_WHOLE, true)
+  					&& !row.hasAttribute("keep-together.within-page")) {
+  				row.setAttribute("keep-together.within-page", "always");
+  			}
+  			return;
+  		}
   		if (!org.docx4j.Docx4jProperties.getProperty(ROW_KEEP_WITH_NEXT, true)) return;
   		if (rowIndex < 0 || rowIndex >= table.getRows().size()) return;
   		if (rowKeepsWithNext(table.getRows().get(rowIndex))) {
