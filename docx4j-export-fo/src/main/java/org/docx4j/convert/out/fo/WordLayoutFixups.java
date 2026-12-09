@@ -869,6 +869,11 @@ public final class WordLayoutFixups {
 	 *  @since 17.3.9 */
 	static final String KEPT_ROW_OVERFLOW_ATTRIBUTE = "kept-row-overflow";
 
+	/** The fo:root attribute for Word's rule on a page's last line above a footnote area in mode 15, its whole
+	 *  height counted (its capability {@code footnote-line-leading}, fork fop/CR-078; bridge round gold-w18: modes 11
+	 *  and 14 count its text).  Here for the reason {@link #WP_JUSTIFICATION_ATTRIBUTE} is.  @since 17.3.9 */
+	static final String FOOTNOTE_LINE_LEADING_ATTRIBUTE = "footnote-line-leading";
+
 	static String wpJustificationAllowance() {
 		String v = System.getProperty(WP_JUSTIFICATION_ALLOWANCE);
 		if (v == null) v = org.docx4j.Docx4jProperties.getProperty(WP_JUSTIFICATION_ALLOWANCE);
@@ -898,6 +903,11 @@ public final class WordLayoutFixups {
 				if (FopCapabilities.has(FopCapabilities.Capability.KEPT_ROW_OVERFLOW)) {
 					root.setAttributeNS(ns, "docx4j:" + KEPT_ROW_OVERFLOW_ATTRIBUTE, "true");
 				}
+			} else if (FopCapabilities.has(FopCapabilities.Capability.FOOTNOTE_LINE_LEADING)) {
+				// above a footnote area Word fits the page's last line by its whole height in mode 15 only (gold-w18)
+				root.setAttributeNS(XMLNS, "xmlns:docx4j", ns);
+				declared = true;
+				root.setAttributeNS(ns, "docx4j:" + FOOTNOTE_LINE_LEADING_ATTRIBUTE, "true");
 			}
 			if (hyphenation != null && anyBlockHyphenates(doc)) {
 				if (!declared) {

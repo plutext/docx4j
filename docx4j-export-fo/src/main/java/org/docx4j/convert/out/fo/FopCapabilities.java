@@ -293,7 +293,13 @@ public final class FopCapabilities {
 		 *  says ("word", the default, or "keep"), logging either.  Modes 12 and below are not measured for this rule
 		 *  (they matched mode 14 in every reading of gold-w6).  Without it docx4j writes no attribute, and such a row
 		 *  divides.  @since 17.3.9 */
-		KEPT_ROW_OVERFLOW("kept-row-overflow");
+		KEPT_ROW_OVERFLOW("kept-row-overflow"),
+		/** {@code docx4j:footnote-line-leading="true"} on fo:root (fork fop/CR-078), written from mode 15: above a
+		 *  footnote area the page's last body line is fitted by its whole height, the leading its line spacing adds
+		 *  below the text counted, where below mode 15 Word fits it by its text (bridge rounds gold-f4, gold-w14 and
+		 *  gold-w18, CR-001 section 6.6 item 111).  Without it docx4j writes no attribute, and the line is fitted by
+		 *  its text in every mode.  @since 17.3.9 */
+		FOOTNOTE_LINE_LEADING("footnote-line-leading");
 
 		private final String key;
 
