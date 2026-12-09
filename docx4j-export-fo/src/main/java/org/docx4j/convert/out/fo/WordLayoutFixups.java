@@ -194,6 +194,7 @@ public final class WordLayoutFixups {
 		columnBreaks(doc); // before emptyLineForBlockWithNoContent: what follows the break takes a line
 		emptyLineForBlockWithNoContent(doc);
 		emptyLineAfterLineBreak(doc);
+		clearBreaks(doc); // after emptyLineAfterLineBreak, whose empty line after a trailing break moves with what follows it
 		keepBreakOnlyParagraphsTogether(doc); // after emptyLineAfterLineBreak: it counts the same nested blocks
 		splitInlinesAtLineBreaks(doc); // after the two above, which read a w:br's block inside its run's inline
 		tocLeaderEndIndent(doc);
@@ -7894,6 +7895,99 @@ public final class WordLayoutFixups {
 	 *  it from the break a {@code w:pageBreakBefore} puts on the paragraph's own block.
 	 *  @since 17.1.0 */
 	public static final String HINT_BREAK_RUN = "docx4j-break-run";
+
+	/** BrWriter's mark on the fo:block a line break {@code w:br w:clear="all|left|right"} became: the value, which
+	 *  {@link #clearBreaks} turns into a continuation block carrying {@code clear}.  @since 17.3.9 */
+	public static final String HINT_BREAK_CLEAR = "docx4j-break-clear";
+
+	/**
+	 * A line break that clears floating objects ({@code w:br w:type="textWrapping" w:clear="all|left|right"}):
+	 * Word sets what follows it below the floats on that side (ndb a4a4ad540d: an empty centred paragraph holding two
+	 * square-wrapped logos ends in a clear="all" break, and Word sets the empty line after it, and everything after,
+	 * below both logos).  Bridge round gold-w17 (Word 16.0.20326.20440, two square-wrapped pictures, the right the
+	 * lower): clear="all" sets what follows below both, at a paragraph's end, mid-paragraph ("after the break" starts
+	 * at the band's foot) and in a paragraph of its own; clear="right" below both (the right picture is the lower, so
+	 * not told from all); clear="left" clears nothing, the text after it staying beside both pictures.  The
+	 * paragraph's block is split at an all or right break: what follows the break, its inline wrappers cloned, moves
+	 * into a continuation block after the paragraph, which carries {@code clear} (all both, right end), the
+	 * paragraph's space-after and no first-line indent; the break's own block goes.  A left break stays a plain line
+	 * break.  Where nothing that draws text precedes the break, the paragraph
+	 * keeps a space, so that its first line still takes its place beside the floats.  @since 17.3.9
+	 */
+	static void clearBreaks(Document doc) {
+		List<Element> breaks = new ArrayList<Element>();
+		for (Element block : elements(doc, "block")) {
+			if (block.getAttribute(HINT_BREAK_CLEAR).length() > 0) breaks.add(block);
+		}
+		for (Element br : breaks) {
+			String clear = br.getAttribute(HINT_BREAK_CLEAR);
+			br.removeAttribute(HINT_BREAK_CLEAR);
+			// clear="left" clears nothing in Word (gold-w17 K2: the text after it stays beside both pictures), so that
+			// break stays the plain line break it was
+			if ("left".equals(clear)) continue;
+			Element para = enclosingParagraph(br);
+			if (para == null || para == br) continue;
+			String foClear = "right".equals(clear) ? "end" : "both";
+			// what follows the break, level by level up to the paragraph, each inline wrapper cloned for the part moved
+			List<Node> level = followingSiblings(br);
+			Node parent = br.getParentNode();
+			parent.removeChild(br);
+			while (parent != para && parent instanceof Element) {
+				List<Node> next = new ArrayList<Node>();
+				if (!level.isEmpty()) {
+					Element clone = (Element) parent.cloneNode(false);
+					clone.removeAttribute("id");
+					for (Node n : level) clone.appendChild(n);
+					next.add(clone);
+				}
+				next.addAll(followingSiblings(parent));
+				level = next;
+				parent = parent.getParentNode();
+			}
+			Element rest = (Element) para.cloneNode(false);
+			rest.removeAttribute("id");
+			rest.setAttribute("clear", foClear);
+			rest.setAttribute("space-before", "0pt");
+			if (rest.hasAttribute("text-indent")) rest.setAttribute("text-indent", "0pt");
+			rest.removeAttribute("break-before");
+			if (para.hasAttribute("space-after")) para.setAttribute("space-after", "0pt");
+			for (Node n : level) rest.appendChild(n);
+			if (!drawsText(rest)) {
+				rest.setAttribute("white-space-treatment", "preserve");
+				rest.appendChild(doc.createTextNode(" "));
+			}
+			if (!drawsText(para)) {
+				para.setAttribute("white-space-treatment", "preserve");
+				para.appendChild(doc.createTextNode(" "));
+			}
+			para.getParentNode().insertBefore(rest, para.getNextSibling());
+		}
+	}
+
+	/** The nodes after this one among its parent's children, in order.  @since 17.3.9 */
+	private static List<Node> followingSiblings(Node n) {
+		List<Node> out = new ArrayList<Node>();
+		for (Node s = n.getNextSibling(); s != null; s = s.getNextSibling()) out.add(s);
+		return out;
+	}
+
+	/** Whether the element holds text that sets a line (a no-break space counts), outside any positioned container.
+	 *  @since 17.3.9 */
+	private static boolean drawsText(Element e) {
+		for (Node c = e.getFirstChild(); c != null; c = c.getNextSibling()) {
+			if (c.getNodeType() == Node.TEXT_NODE) {
+				String t = c.getNodeValue();
+				if (t != null && (t.trim().length() > 0 || t.indexOf(' ') >= 0)) return true;
+			} else if (c instanceof Element) {
+				String name = ((Element) c).getLocalName();
+				if ("block-container".equals(name) && ((Element) c).hasAttribute("absolute-position")) continue;
+				if ("float".equals(name)) continue;
+				if ("external-graphic".equals(name) || "instream-foreign-object".equals(name)) return true;
+				if (drawsText((Element) c)) return true;
+			}
+		}
+		return false;
+	}
 
 	/** XsltFOFunctions' mark on the block of a paragraph whose <em>own</em> {@code w:pPr}
 	 *  carries {@code w:pageBreakBefore}, as against one its style gives it.  A

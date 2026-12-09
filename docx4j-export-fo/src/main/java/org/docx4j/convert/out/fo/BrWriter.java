@@ -103,8 +103,24 @@ public class BrWriter extends AbstractBrWriter {
 					&& WordLayoutFixups.isEnabled()) {
 				ret.setAttribute(WordLayoutFixups.HINT_COLUMN_BREAK, "1");
 			}
+			/* A line break that clears floating objects: WordLayoutFixups.clearBreaks sets what follows it below
+			 * them.  @since 17.3.9 */
+			markClear(ret, modelData);
 		}
 		return ret;
+	}
+
+	/** Marks a line break's block with its {@code w:clear} (all, left or right) for
+	 *  {@link WordLayoutFixups#clearBreaks}.  @since 17.3.9 */
+	static void markClear(Element block, Br br) {
+		if (!WordLayoutFixups.isEnabled() || br == null || br.getClear() == null) return;
+		if (br.getType() != null && !br.getType().equals(STBrType.TEXT_WRAPPING)) return;
+		switch (br.getClear()) {
+		case ALL: block.setAttribute(WordLayoutFixups.HINT_BREAK_CLEAR, "all"); break;
+		case LEFT: block.setAttribute(WordLayoutFixups.HINT_BREAK_CLEAR, "left"); break;
+		case RIGHT: block.setAttribute(WordLayoutFixups.HINT_BREAK_CLEAR, "right"); break;
+		default: break;
+		}
 	}
 
 }

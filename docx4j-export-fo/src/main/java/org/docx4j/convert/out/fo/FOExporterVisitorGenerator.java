@@ -943,13 +943,20 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 			ret.setAttribute("linefeed-treatment", "preserve");
 			ret.setAttribute("white-space-treatment", "preserve");
 			ret.setTextContent("\n");
-			
+			BrWriter.markClear(ret, br); // @since 17.3.9
+
 			getCurrentParent().appendChild(ret); // should be spanEl
 			
 		} else {
 			// Usual case
-			convertToNode(conversionContext, 
-					  lineBreak && br.getType()!=null ? new Br() : br, AbstractBrWriter.WRITER_ID,
+			// a typed break drawn as a line break goes as a plain one, keeping its w:clear (@since 17.3.9)
+			Br lineBr = br;
+			if (lineBreak && br.getType()!=null) {
+				lineBr = new Br();
+				if (br.getType().equals(STBrType.TEXT_WRAPPING)) lineBr.setClear(br.getClear());
+			}
+			convertToNode(conversionContext,
+					  lineBr, AbstractBrWriter.WRITER_ID,
 					  document, getCurrentParent() );
 			
 		}
