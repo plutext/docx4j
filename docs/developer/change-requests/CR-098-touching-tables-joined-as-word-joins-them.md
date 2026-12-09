@@ -1,7 +1,7 @@
 # CR-098: touching tables joined as Word joins them
 
-Status: DONE 2026-12-10, all phases (§6). Open beyond it: an indented B's narrowed columns
-(`fixed-table-conflicting-grid`, §4.1), floating tables never split (§4.1). docx4j-markdown's importer no longer writes
+Status: DONE 2026-12-10, all phases (§6). Open beyond it: floating tables never split (§4.1). An indented B's
+narrowed columns are resolved since 663acef4a (FixedTableGrids, §4.1). docx4j-markdown's importer no longer writes
 touching tables (§4.3).
 
 ACCEPTED 2026-12-09 (Jason: "CR-098 decisions as recommended"): D1 (a) a conversion pre-pass on a copy, a
@@ -347,7 +347,11 @@ and text boxes.
 **Where docx4j still differs from Word.**
 - **Indents.** An indented B starts at A's left edge, as Word draws it, on A's columns. Word also narrows the
   columns so that the union, with B's indent counted at the far end, fits the table's width: 16.6pt for an indent of
-  720 (ind, ind-autofit). That rule is `fixed-table-conflicting-grid`'s, still open.
+  720 (ind, ind-autofit). That rule is `fixed-table-conflicting-grid`'s.
+  - **Resolved 2026-12-10 for fixed pairs** (663acef4a). TouchingTables now puts B's columns at B's indentation, as
+    Word's re-save has them: A's rows get w:gridAfter, B's rows w:gridBefore with no width. The pre-pass
+    FixedTableGrids then narrows the grid as Word does. ind gives 4181, 4181, 664 where Word wrote 6, 4178, 4178, 664;
+    the 6-twip lead isn't reproduced. Autofit pairs are as before.
 
 ### 4.2 Phase 2 as built (2026-12-10)
 
