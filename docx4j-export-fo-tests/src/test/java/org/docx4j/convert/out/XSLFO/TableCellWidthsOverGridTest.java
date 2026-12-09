@@ -158,15 +158,17 @@ public class TableCellWidthsOverGridTest {
 		}
 	}
 
-	/** A cell narrower than its margins (80 twips beside 108 + 108): Word raises such a column to the margins
-	 *  and takes the rest from the others, as its re-saved grid says, so the grid stands (real3's
-	 *  14_de-DE_num_tbl_299, whose re-save has 1061 / 1322 / 7712 / 5 x 215 under cells of 1120 / 1400 / 8250 /
-	 *  5 x 80).  @since 17.3.9 */
+	/** A cell narrower than its margins (80 twips beside margins of 75 + 120): Word raises such a column to its
+	 *  margins and about 20 (FixedTableGrids) and takes the rest from the others, as its re-saved grid says, so the grid
+	 *  stands (real3's 14_de-DE_num_tbl_299, whose re-save has 1061 / 1322 / 7712 / 5 x 215 under cells of 1120 / 1400
+	 *  / 8250 / 5 x 80, the 80s with those margins).  @since 17.3.9 */
 	@Test
 	public void aCellNarrowerThanItsMarginsKeepsTheGrid() throws Exception {
 		int[] grid = { 1061, 1322, 7712, 215, 215, 215, 215, 215 };
-		String body = table(11170, FIXED, grid, row(1120, 1400, 8250, 80, 80, 80, 80, 80),
-				row(1120, 1400, 8250, 80, 80, 80, 80, 80));
+		String narrow = "<w:tc><w:tcPr><w:tcW w:type=\"dxa\" w:w=\"80\"/><w:tcMar><w:left w:w=\"75\" w:type=\"dxa\"/>"
+				+ "<w:right w:w=\"120\" w:type=\"dxa\"/></w:tcMar></w:tcPr><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc>";
+		String r = row(null, cell(1120, 1), cell(1400, 1), cell(8250, 1), narrow, narrow, narrow, narrow, narrow);
+		String body = table(11170, FIXED, grid, r, r);
 		double[] expected = new double[grid.length];
 		for (int i = 0; i < grid.length; i++) expected[i] = grid[i];
 		for (int flags : FLAGS) {
@@ -198,22 +200,26 @@ public class TableCellWidthsOverGridTest {
 		}
 	}
 
-	/** Rows that disagree with one another - the grid a Word compare merges from two
-	 *  tables - keep the grid: Word draws such a table at neither, by a rule not derived. */
+	/** Rows that disagree with one another - the grid a Word compare merges from two tables - are laid out on shared
+	 *  edges from their cells, narrowed to the table's width above each cell's minimum (FixedTableGrids; gold-w20's
+	 *  fixed-grid-source s7, rows of 2000/5000/2026 and 5000/2000/2026 on 9026: Word's 3737, 3737, 1552).  Until
+	 *  17.3.9 the grid as written. */
 	@Test
-	public void rowsThatDisagreeKeepTheGrid() throws Exception {
+	public void rowsThatDisagreeAreLaidOutOnTheirCells() throws Exception {
 		String body = table(10116, FIXED, new int[] { 3372, 3372, 3372 }, row(2000, 5000, 3116), row(5000, 2000, 3116));
 		for (int flags : FLAGS) {
-			assertColumns(pathway(flags), new double[] { 3372, 3372, 3372 }, columns(body, flags, 0));
+			assertColumns(pathway(flags), new double[] { 3848, 3848, 2420 }, columns(body, flags, 0));
 		}
 	}
 
-	/** A column no cell spans alone is not described by the cells: the grid. */
+	/** A grid edge no cell ends on is no column (FixedTableGrids: table-compare-merged-grid's second table, 20 columns
+	 *  re-saved as 16), and cells that sum to the table's width are its columns (case a): the spanning cell's 7000 and
+	 *  the 3116.  Until 17.3.9 the grid as written. */
 	@Test
-	public void aColumnNoCellSpansAloneKeepsTheGrid() throws Exception {
+	public void aGridEdgeNoCellEndsOnIsDropped() throws Exception {
 		String body = table(10116, FIXED, new int[] { 3372, 3372, 3372 }, row(null, cell(7000, 2), cell(3116, 1)));
 		for (int flags : FLAGS) {
-			assertColumns(pathway(flags), new double[] { 3372, 3372, 3372 }, columns(body, flags, 0));
+			assertColumns(pathway(flags), new double[] { 7000, 3116 }, columns(body, flags, 0));
 		}
 	}
 
@@ -227,15 +233,17 @@ public class TableCellWidthsOverGridTest {
 		}
 	}
 
-	/** A table nested in a cell keeps its grid, which answers to its container. */
+	/** A table nested in a cell is resolved as a table in the body (FixedTableGrids): cells summing to its width are
+	 *  its columns, as case a.  Not measured nested; until 17.3.9 the grid, which was thought to answer to its
+	 *  container. */
 	@Test
-	public void aNestedTableKeepsItsGrid() throws Exception {
+	public void aNestedTableIsLaidOutOnItsCells() throws Exception {
 		String inner = table(6000, FIXED, new int[] { 3000, 3000 }, row(2000, 4000));
 		String body = "<w:tbl><w:tblPr><w:tblW w:w=\"9026\" w:type=\"dxa\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"9026\"/>"
 				+ "</w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:type=\"dxa\" w:w=\"9026\"/></w:tcPr><w:p/>" + inner
 				+ "<w:p/></w:tc></w:tr></w:tbl>";
 		for (int flags : FLAGS) {
-			assertColumns(pathway(flags), new double[] { 3000, 3000 }, columns(body, flags, 1));
+			assertColumns(pathway(flags), new double[] { 2000, 4000 }, columns(body, flags, 1));
 		}
 	}
 

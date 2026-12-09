@@ -117,7 +117,9 @@ import org.slf4j.LoggerFactory;
  *
  * <p>The joined table is drawn as Word draws it: A's properties for the whole; one grid uniting both tables'
  * column boundaries, each table from the joined table's left edge (Word places B by neither its indentation nor its
- * alignment: gold-w19 ind, gold-w19b ind-autofit and jc-narrow), every row re-spanned onto it with
+ * alignment: gold-w19 ind, gold-w19b ind-autofit and jc-narrow) or, for fixed tables that {@link FixedTableGrids}
+ * then resolves as Word does, B's columns at B's indentation from A's with no width before them, as Word's re-save
+ * has them; every row re-spanned onto it with
  * {@code w:gridBefore} and {@code w:gridAfter} where it starts or ends inside it, so that each table's cells keep
  * their own widths and Word's sliver columns appear where their boundaries differ by a little; B's borders, cell
  * margins, spacing, look and alignment (where they differ from A's) as {@code w:tblPrEx} on B's rows, and B's shading
@@ -172,8 +174,19 @@ public class TouchingTables {
 		return t.joins;
 	}
 
+	/** Every table of the package, in the stories and in the order this step walks them (a table before the tables in
+	 *  its cells), handed to a visitor; nothing is joined.  For {@link FixedTableGrids}. */
+	static void forEachTable(WordprocessingMLPackage wmlPackage, java.util.function.Consumer<Tbl> visitor) {
+		if (wmlPackage == null || visitor == null) return;
+		TouchingTables t = new TouchingTables(wmlPackage);
+		t.visitor = visitor;
+		t.all(wmlPackage.getMainDocumentPart());
+	}
+
 	private final Map<String, Style> styles = new HashMap<String, Style>();
 	private final String defaultTableStyle;
+	/** Where set, the walk hands each table to it and joins nothing ({@link #forEachTable}). */
+	private java.util.function.Consumer<Tbl> visitor;
 	private int joins;
 	private int splits;
 
@@ -223,10 +236,11 @@ public class TouchingTables {
 	/** One list of block-level content: its touching tables joined, then the stories inside it walked. */
 	private void blocks(List<Object> list, int depth) {
 		if (list == null || depth > MAX_DEPTH) return;
-		joinIn(list);
+		if (visitor == null) joinIn(list);
 		for (Object o : new ArrayList<Object>(list)) {
 			Object u = XmlUtils.unwrap(o);
 			if (u instanceof Tbl) {
+				if (visitor != null) visitor.accept((Tbl) u);
 				rows(((Tbl) u).getContent(), depth);
 			} else if (u instanceof SdtBlock || u instanceof CTCustomXmlBlock) {
 				blocks(contentOf(u), depth + 1);
@@ -522,9 +536,13 @@ public class TouchingTables {
 		if (a.getTblPr() == null) a.setTblPr(F.createTblPr());
 		TblPr pa = a.getTblPr(), pb = b.getTblPr() == null ? F.createTblPr() : b.getTblPr();
 
-		// each table from the joined table's left edge: Word places B by neither its indentation nor its alignment
-		// (gold-w19 ind, gold-w19b ind-autofit and jc-narrow: B drawn within 0.3pt of A's left edge)
-		long[] ba = boundaries(0, ga), bb = boundaries(0, gb);
+		// Word places B by neither its indentation nor its alignment (gold-w19 ind, gold-w19b ind-autofit and
+		// jc-narrow: B drawn within 0.3pt of A's left edge), but its re-save has the grid of B's columns at B's
+		// indentation from A's: A's rows w:gridAfter with w:wAfter the overhang, B's rows w:gridBefore with no
+		// width. Fixed tables are put on that grid, for FixedTableGrids to resolve as Word does (ind: 4181, 4181,
+		// 664 where Word wrote 6, 4178, 4178, 664; B's first column from the left edge, both narrowed by the
+		// indentation). Otherwise each table from the joined table's left edge.
+		long[] ba = boundaries(0, ga), bb = boundaries(indentOver(a, b), gb);
 		TreeSet<Long> all = new TreeSet<Long>();
 		for (long x : ba) all.add(x);
 		for (long x : bb) all.add(x);
@@ -572,6 +590,21 @@ public class TouchingTables {
 		return g;
 	}
 
+
+	/** How far right of A's left edge B's is by their indentations, in twips, where the pair is one
+	 *  {@link FixedTableGrids} will resolve (both fixed, readable, the step on) and B's is the further right; else 0. */
+	private static long indentOver(Tbl a, Tbl b) {
+		if (!FixedTableGrids.enabled()) return 0;
+		if (layout(a.getTblPr()) != STTblLayoutType.FIXED || layout(b.getTblPr()) != STTblLayoutType.FIXED) return 0;
+		if (!FixedTableGrids.readableAlone(a) || !FixedTableGrids.readableAlone(b)) return 0;
+		return Math.max(0, indent(b.getTblPr()) - indent(a.getTblPr()));
+	}
+
+	private static long indent(TblPr p) {
+		TblWidth ind = p == null ? null : p.getTblInd();
+		if (ind == null || ind.getW() == null) return 0;
+		return ind.getType() == null || TblWidth.TYPE_DXA.equals(ind.getType()) ? ind.getW().longValue() : 0;
+	}
 
 	private static long[] boundaries(long x, long[] g) {
 		long[] b = new long[g.length + 1];
@@ -649,7 +682,9 @@ public class TouchingTables {
 				col += s;
 			}
 			int end = Collections.binarySearch(union, own[col]);
-			setGrid(r.tr, before, own[r.gridBefore] - union.get(0), last - end, union.get(last) - own[col]);
+			// the width before is the row's own within its table: none for B's rows at B's indentation (written 0,
+			// where Word's re-save writes none, so that FixedTableGrids reads no width from the grid)
+			setGrid(r.tr, before, own[r.gridBefore] - own[0], last - end, union.get(last) - own[col]);
 		}
 	}
 

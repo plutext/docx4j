@@ -221,12 +221,21 @@ public abstract class ConversionFeatures {
 	 *  @since 17.3.9 */
 	public static final String PP_COMMON_JOIN_TOUCHING_TABLES = "pp.common.jointouchingtables";
 
+	/** Resolve a fixed-layout table's columns as Word resolves them where its grid, its cells' widths, its rows' widths
+	 *  before and after and its own width disagree: the column edges from the cells' widths, narrowed to the table's
+	 *  width above a minimum (FixedTableGrids; the fidelity register's fixed-table-conflicting-grid, measured in Word
+	 *  365).  Runs right after the touching tables are joined, so a joined table is resolved too.  On by default for
+	 *  PDF and HTML; {@code docx4j.convert.out.resolveFixedGrids=false} turns it off.
+	 *  @since 17.3.9 */
+	public static final String PP_COMMON_RESOLVE_FIXED_GRIDS = "pp.common.resolvefixedgrids";
+
 	/** Default features, that get applied to a PDF conversion
 	 */
 	public static final String[] DEFAULT_PDF_FEATURES = {
 		PP_COMMON_DEEP_COPY, 
 		PP_COMMON_RESOLVE_ALTERNATE_CONTENT,
 		PP_COMMON_JOIN_TOUCHING_TABLES,
+		PP_COMMON_RESOLVE_FIXED_GRIDS, // 17.3.9
 		PP_COMMON_REVISIONS_AS_RUNS,
 		PP_COMMON_MOVE_BOOKMARKS,
 		PP_COMMON_JOIN_AT_HIDDEN_MARKS,
@@ -249,6 +258,7 @@ public abstract class ConversionFeatures {
 		PP_COMMON_DEEP_COPY, 
 		PP_COMMON_RESOLVE_ALTERNATE_CONTENT,
 		PP_COMMON_JOIN_TOUCHING_TABLES, // 17.3.9 (CR-098 phase 2)
+		PP_COMMON_RESOLVE_FIXED_GRIDS, // 17.3.9
 		PP_COMMON_MOVE_BOOKMARKS,
 		PP_COMMON_JOIN_AT_HIDDEN_MARKS,
 		PP_COMMON_MOVE_PAGEBREAK,

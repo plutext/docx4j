@@ -425,14 +425,28 @@ public class TouchingTablesTest {
 		assertEquals("0|1,2|1", shape(rows(t).get(2)));
 	}
 
-	/** B indented 720: Word draws it from the joined table's left edge, its indent gone (gold-w19 ind: B 0.3pt from A's
-	 *  left; ind-autofit: 0), so it is placed there, on A's grid. */
+	/** B indented 720: the grid of Word's re-save (gold-w19 ind: A's rows w:gridAfter 1 with w:wAfter 720, B's rows
+	 *  w:gridBefore 1 with no width), B's columns at B's indentation from A's, before the columns are resolved: the
+	 *  boundaries 0, 720, 4513, 5233, 9026, 9746. B's w:wBefore is written 0, so that FixedTableGrids, which resolves
+	 *  this grid to Word's (FixedTableGridsTest.touchingIndented), reads no width for it. */
 	@Test
 	public void indent() throws Exception {
 		Tbl t = joined(a() + b(base().replace("<w:tblBorders>", "<w:tblInd w:w=\"720\" w:type=\"dxa\"/><w:tblBorders>")), 1).get(0);
+		assertEquals(Arrays.asList(720L, 3793L, 720L, 3793L, 720L), grid(t));
+		assertEquals("0|2,2|1", shape(rows(t).get(0)));
+		assertEquals("1|2,2|0", shape(rows(t).get(2)));
+		assertNull(t.getTblPr().getTblInd());
+	}
+
+	/** Autofit tables (gold-w19b ind-autofit: B drawn at A's left edge, 0.0pt) are not FixedTableGrids's to resolve:
+	 *  B from the joined table's left edge, on A's grid, as before. */
+	@Test
+	public void indentAutofit() throws Exception {
+		String auto = base().replace("<w:tblLayout w:type=\"fixed\"/>", "");
+		Tbl t = joined(tbl("A", auto, HALVES, 2, null)
+				+ b(auto.replace("<w:tblBorders>", "<w:tblInd w:w=\"720\" w:type=\"dxa\"/><w:tblBorders>")), 1).get(0);
 		assertEquals(Arrays.asList(4513L, 4513L), grid(t));
 		assertEquals("0|1,1|0", shape(rows(t).get(2)));
-		assertNull(t.getTblPr().getTblInd());
 	}
 
 	/** B narrower and centred: at the left of the grid, as the width case, its alignment a row exception (gold-w19b
