@@ -11870,7 +11870,25 @@ public final class Corpus {
 		return new String[] { "same", "style", "style-same", "width", "width-pct", "jc", "ind",
 			"layout", "borders", "cellmar", "look", "look-styled", "spacing", "shd", "bidi", "float", "float-same", "overlap",
 			"caption", "grid-shift", "grid-cols", "header", "header-style", "bookmark", "sdt", "delmark", "cell",
-			"header-part", "tracked-old", "tracked-deleted" };
+			"header-part", "tracked-old", "tracked-deleted",
+			// gold-w19b (CR-098 §2.2's open items)
+			"layout-reversed", "jc-narrow", "bandsize", "description", "header-b", "ind-autofit", "both-changed",
+			"layout-from-old", "changed-inserted", "split-inserted" };
+	}
+
+	/** The touching probes' own revision ids, from 9800 in each, so that they leave {@link #revisionId} (and so the
+	 *  ids of the markup probes built after them) as it was. */
+	private static int touchRevisionId;
+
+	private static String touchRevAttrs() {
+		return " w:id=\"" + (touchRevisionId++) + "\" w:author=\"Probe\" w:date=\"2026-12-08T00:00:00Z\"";
+	}
+
+	/** A w:tblPrChange whose old w:tblPr is the base's with an auto width and an indent of 113 (5fbd8a7228's shape). */
+	private static String touchTblPrChange() {
+		return "<w:tblPrChange" + touchRevAttrs() + "><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/>"
+				+ "<w:tblInd w:w=\"113\" w:type=\"dxa\"/>" + BORDERS + "<w:tblLayout w:type=\"fixed\"/>" + TOUCH_LOOK
+				+ "</w:tblPr></w:tblPrChange>";
 	}
 
 	/** w:tblPr's children in their schema order (CT_TblPr), so a variant can replace or add one by name. */
@@ -11902,16 +11920,20 @@ public final class Corpus {
 
 	/** A table's XML (w:tbl itself): its tblPr, a grid, and rows labelled "&lt;name&gt; r&lt;i&gt; c&lt;j&gt;", each
 	 *  cell as wide as its grid column; header: the first row is a w:tblHeader row; deleted: every row is a
-	 *  tracked deletion. */
+	 *  tracked deletion; insFrom (1-based, 0 for none): that row and those after it are tracked insertions. */
 	private static String touchingTbl(String name, java.util.Map<String, String> tblPr, int[] cols, int rows,
-			boolean header, boolean deleted) {
+			boolean header, boolean deleted, int insFrom) {
 		StringBuilder sb = new StringBuilder("<w:tbl>").append(tblPrOf(tblPr)).append(grid(cols));
 		for (int i = 1; i <= rows; i++) {
-			String trPr = (header && i == 1 ? "<w:tblHeader/>" : "") + (deleted ? "<w:del" + revAttrs() + "/>" : "");
+			boolean inserted = insFrom > 0 && i >= insFrom;
+			String trPr = (header && i == 1 ? "<w:tblHeader/>" : "") + (deleted ? "<w:del" + touchRevAttrs() + "/>" : "")
+					+ (inserted ? "<w:ins" + touchRevAttrs() + "/>" : "");
 			sb.append("<w:tr>").append(trPr.isEmpty() ? "" : "<w:trPr>" + trPr + "</w:trPr>");
 			for (int j = 0; j < cols.length; j++) {
 				String label = (header && i == 1 ? name + " header c" : name + " r" + i + " c") + (j + 1);
-				sb.append(tc(cols[j], null, deleted ? del(rDel(null, label)) : txt(label)));
+				String content = deleted ? "<w:del" + touchRevAttrs() + ">" + rDel(null, label) + "</w:del>"
+						: inserted ? "<w:ins" + touchRevAttrs() + ">" + txt(label) + "</w:ins>" : txt(label);
+				sb.append(tc(cols[j], null, content));
 			}
 			sb.append("</w:tr>");
 		}
@@ -11941,8 +11963,14 @@ public final class Corpus {
 	 * bookmark between); sdt (B in a block content control); delmark (an empty paragraph between whose mark is a
 	 * tracked deletion); cell (the pair in a table cell); header-part (the pair in the page header); tracked-old (A
 	 * with a w:tblPrChange, B none, current properties alike); tracked-deleted (5fbd8a7228's shape: B's rows all
-	 * deleted, B's properties A's old ones).  Read from Word's re-save whether A and B are one w:tbl, and any
-	 * w:tblPrEx; from the PDF the grid, the borders between, and (header) the header row on page 2.
+	 * deleted, B's properties A's old ones).  gold-w19b (§2.2's open items): layout-reversed (A autofit, B fixed);
+	 * jc-narrow (B 7000 wide, centred); bandsize (both TouchGrid, B tblStyleRowBandSize 2); description (B
+	 * tblDescription); header-b (B's first row w:tblHeader, B 70 rows); ind-autofit (both autofit, B indented 720);
+	 * both-changed (each with its own, alike, w:tblPrChange); layout-from-old (A no tblLayout but a w:tblPrChange whose
+	 * old one is fixed); changed-inserted (A with a w:tblPrChange, B's rows all tracked insertions); split-inserted
+	 * (one table, A with a w:tblPrChange, its rows 3 and 4 tracked insertions; no B).  Read from Word's re-save
+	 * whether A and B are one w:tbl, and any w:tblPrEx; from the PDF the grid, the borders between, and (header) the
+	 * header row on page 2.
 	 * @since 17.3.9
 	 */
 	private static Probe touchingTablesProbe(String v) {
@@ -11950,6 +11978,7 @@ public final class Corpus {
 				"two touching tables, B (or the pair) changed by '" + v + "'.  Read from Word's re-save whether they are one "
 				+ "w:tbl, and the PDF's grid and header rows", () -> {
 			Doc d = Doc.create(15);
+			touchRevisionId = 9800;
 			String styleXml = "<w:style w:type=\"table\" w:styleId=\"%s\"><w:name w:val=\"%s\"/><w:basedOn w:val=\"TableNormal\"/>"
 					+ "<w:uiPriority w:val=\"39\"/><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr>"
 					+ "<w:tblPr>" + BORDERS + "</w:tblPr></w:style>";
@@ -11957,11 +11986,9 @@ public final class Corpus {
 			java.util.Map<String, String> a = touchingBase(), b = touchingBase();
 			int[] gridA = { 4513, 4513 }, gridB = { 4513, 4513 };
 			int rowsA = 2, rowsB = 2;
-			boolean header = false, deletedB = false;
+			boolean header = false, headerB = false, deletedB = false, noB = false;
+			int insFromA = 0, insFromB = 0;
 			String between = "", wrapB = null;
-			String rev = "<w:tblPrChange" + revAttrs() + "><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/>"
-					+ "<w:tblInd w:w=\"113\" w:type=\"dxa\"/>" + BORDERS + "<w:tblLayout w:type=\"fixed\"/>" + TOUCH_LOOK
-					+ "</w:tblPr></w:tblPrChange>";
 			switch (v) {
 			case "same": break;
 			case "style": b.put("tblStyle", "<w:tblStyle w:val=\"TouchGrid\"/>"); break;
@@ -11991,17 +12018,30 @@ public final class Corpus {
 			case "header-style": header = true; rowsA = 1; rowsB = 70; b.put("tblStyle", "<w:tblStyle w:val=\"TouchGrid\"/>"); break;
 			case "bookmark": between = "<w:bookmarkStart w:id=\"7\" w:name=\"between\"/><w:bookmarkEnd w:id=\"7\"/>"; break;
 			case "sdt": wrapB = "<w:sdt><w:sdtPr><w:id w:val=\"98001\"/></w:sdtPr><w:sdtContent>%s</w:sdtContent></w:sdt>"; break;
-			case "delmark": between = "<w:p><w:pPr><w:rPr><w:del" + revAttrs() + "/></w:rPr></w:pPr></w:p>"; break;
+			case "delmark": between = "<w:p><w:pPr><w:rPr><w:del" + touchRevAttrs() + "/></w:rPr></w:pPr></w:p>"; break;
 			case "cell": case "header-part": break;
-			case "tracked-old": a.put("tblPrChange", rev); break;
+			case "tracked-old": a.put("tblPrChange", touchTblPrChange()); break;
 			case "tracked-deleted":
-				a.put("tblPrChange", rev);
+				a.put("tblPrChange", touchTblPrChange());
 				b.put("tblW", "<w:tblW w:w=\"0\" w:type=\"auto\"/>"); b.put("tblInd", "<w:tblInd w:w=\"113\" w:type=\"dxa\"/>");
 				deletedB = true; break;
+			case "layout-reversed": a.remove("tblLayout"); break;
+			case "jc-narrow": b.put("tblW", "<w:tblW w:w=\"7000\" w:type=\"dxa\"/>"); gridB = new int[] { 3500, 3500 };
+				b.put("jc", "<w:jc w:val=\"center\"/>"); break;
+			case "bandsize":
+				a.put("tblStyle", "<w:tblStyle w:val=\"TouchGrid\"/>"); b.put("tblStyle", "<w:tblStyle w:val=\"TouchGrid\"/>");
+				b.put("tblStyleRowBandSize", "<w:tblStyleRowBandSize w:val=\"2\"/>"); break;
+			case "description": b.put("tblDescription", "<w:tblDescription w:val=\"Table B described\"/>"); break;
+			case "header-b": headerB = true; rowsB = 70; break;
+			case "ind-autofit": a.remove("tblLayout"); b.remove("tblLayout"); b.put("tblInd", "<w:tblInd w:w=\"720\" w:type=\"dxa\"/>"); break;
+			case "both-changed": a.put("tblPrChange", touchTblPrChange()); b.put("tblPrChange", touchTblPrChange()); break;
+			case "layout-from-old": a.remove("tblLayout"); a.put("tblPrChange", touchTblPrChange()); break;
+			case "changed-inserted": a.put("tblPrChange", touchTblPrChange()); insFromB = 1; break;
+			case "split-inserted": a.put("tblPrChange", touchTblPrChange()); rowsA = 4; insFromA = 3; noB = true; break;
 			default: throw new IllegalArgumentException(v);
 			}
-			String tA = touchingTbl("A", a, gridA, rowsA, header, false);
-			String tB = touchingTbl("B", b, gridB, rowsB, false, deletedB);
+			String tA = touchingTbl("A", a, gridA, rowsA, header, false, insFromA);
+			String tB = noB ? "" : touchingTbl("B", b, gridB, rowsB, headerB, deletedB, insFromB);
 			if (wrapB != null) tB = String.format(wrapB, tB);
 			String pair = tA + between + tB;
 			d.para("touching-tables-" + v).noLabel().font(SANS, 16).add();
