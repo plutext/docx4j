@@ -195,6 +195,7 @@ public final class WordLayoutFixups {
 		emptyLineForBlockWithNoContent(doc);
 		emptyLineAfterLineBreak(doc);
 		clearBreaks(doc); // after emptyLineAfterLineBreak, whose empty line after a trailing break moves with what follows it
+		lineBeforeLeadingBreak(doc); // after clearBreaks, which gives a clearing break's paragraph its own line
 		keepBreakOnlyParagraphsTogether(doc); // after emptyLineAfterLineBreak: it counts the same nested blocks
 		splitInlinesAtLineBreaks(doc); // after the two above, which read a w:br's block inside its run's inline
 		tocLeaderEndIndent(doc);
@@ -7134,6 +7135,114 @@ public final class WordLayoutFixups {
 			state[1] = false;
 		}
 		return found;
+	}
+
+	/**
+	 * Word gives a {@code w:br} the line it ends even where nothing comes before it on that line.
+	 *
+	 * <p>The twin of {@link #emptyLineAfterLineBreak}, the other side of the break.  A paragraph whose first
+	 * in-flow content is a line break begins in Word with an empty line at the break run's height.  FOP gives it one
+	 * where nothing at all comes before the break (the XSLFO LeadingBreakLineTest, CR-001 &#xa7;4.3), but not where
+	 * anchored objects do: their positioned containers come first in the paragraph's block, and the break's block,
+	 * line-height 0pt, is then all the line there is, so the line vanishes.  Measured in bridge round gold-w17,
+	 * br-clear K2: two square-wrapped pictures in an empty paragraph ending in a break that clears nothing, then
+	 * "Call for Applications"; Word's two lines put Call at y=111.3, docx4j's one at 95.7.</p>
+	 *
+	 * <p>Such a break gets a no-break space before it, in the inline that holds it (the break's run, so the line
+	 * takes its font), which gives the line its height.  A no-break space, not a space: white-space handling would drop
+	 * a space against the linefeed the break is.  {@link #paintsAnything} does not count it, so a paragraph of
+	 * nothing but breaks is still one ({@link #keepBreakOnlyParagraphsTogether}).  Property
+	 * {@code docx4j.convert.out.fo.wordLayout.lineBeforeLeadingBreak}.</p>
+	 *
+	 * @since 17.3.9
+	 */
+	static void lineBeforeLeadingBreak(Document doc) {
+		if (!org.docx4j.Docx4jProperties.getProperty(
+				"docx4j.convert.out.fo.wordLayout.lineBeforeLeadingBreak", true)) return;
+		List<Element> breaks = new ArrayList<>();
+		for (Element block : elements(doc, "block")) {
+			if (!block.hasAttribute(HINT_PSTYLE)) continue;
+			boolean[] outOfFlow = new boolean[1];
+			Element br = leadingLineBreak(block, outOfFlow);
+			if (br != null && outOfFlow[0]) breaks.add(br);
+		}
+		for (Element br : breaks) {
+			br.getParentNode().insertBefore(doc.createTextNode(" "), br);
+		}
+	}
+
+	/**
+	 * The paragraph's first line break, where nothing in the flow comes before it: no text but white space, and no
+	 * element but empty inline wrappers and out-of-flow containers.  Null where something comes first.
+	 * @param outOfFlow [0] set where an out-of-flow container (an anchored object) comes before the break
+	 */
+	private static Element leadingLineBreak(Element el, boolean[] outOfFlow) {
+		NodeList children = el.getChildNodes();
+		for (int i = 0; i < children.getLength(); i++) {
+			Node n = children.item(i);
+			if (n.getNodeType() == Node.TEXT_NODE || n.getNodeType() == Node.CDATA_SECTION_NODE) {
+				String t = n.getNodeValue();
+				if (t == null) continue;
+				for (int k = 0; k < t.length(); k++) {
+					if (!isXmlWhitespace(t.charAt(k))) return null;
+				}
+				continue;
+			}
+			if (!(n instanceof Element)) continue;
+			Element child = (Element) n;
+			if (isFo(child, "block-container") || isFo(child, "float")) { // out of the flow
+				outOfFlow[0] = true;
+				continue;
+			}
+			if (isLineBreak(child)) return child;
+			if (isFo(child, "inline") || isFo(child, "basic-link") || isFo(child, "wrapper")
+					|| isFo(child, "bidi-override")) {
+				if (paintsOrBreaks(child)) return leadingLineBreak(child, outOfFlow);
+				outOfFlow[0] |= holdsOutOfFlow(child);
+				continue;
+			}
+			return null; // a nested block, external-graphic, leader, page-number, footnote, ...
+		}
+		return null;
+	}
+
+	/** Whether this inline holds an out-of-flow container (an anchored object the visitor left in its run). */
+	private static boolean holdsOutOfFlow(Element el) {
+		NodeList children = el.getChildNodes();
+		for (int i = 0; i < children.getLength(); i++) {
+			Node n = children.item(i);
+			if (!(n instanceof Element)) continue;
+			Element child = (Element) n;
+			if (isFo(child, "block-container") || isFo(child, "float") || holdsOutOfFlow(child)) return true;
+		}
+		return false;
+	}
+
+	/** Whether this inline holds anything in the flow: text other than white space, a line break, or any element
+	 *  but an empty inline wrapper or an out-of-flow container. */
+	private static boolean paintsOrBreaks(Element el) {
+		NodeList children = el.getChildNodes();
+		for (int i = 0; i < children.getLength(); i++) {
+			Node n = children.item(i);
+			if (n.getNodeType() == Node.TEXT_NODE || n.getNodeType() == Node.CDATA_SECTION_NODE) {
+				String t = n.getNodeValue();
+				if (t == null) continue;
+				for (int k = 0; k < t.length(); k++) {
+					if (!isXmlWhitespace(t.charAt(k))) return true;
+				}
+				continue;
+			}
+			if (!(n instanceof Element)) continue;
+			Element child = (Element) n;
+			if (isFo(child, "block-container") || isFo(child, "float")) continue;
+			if (isFo(child, "inline") || isFo(child, "basic-link") || isFo(child, "wrapper")
+					|| isFo(child, "bidi-override")) {
+				if (paintsOrBreaks(child)) return true;
+				continue;
+			}
+			return true;
+		}
+		return false;
 	}
 
 	/** The nested block BrWriter writes for a {@code w:br} which is not a page break. */
