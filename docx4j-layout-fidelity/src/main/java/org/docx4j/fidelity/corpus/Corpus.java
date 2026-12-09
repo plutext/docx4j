@@ -4431,6 +4431,7 @@ public final class Corpus {
 		PROBES.add(breakClearProbe());
 		for (int mode : new int[] { 15, 14 }) PROBES.add(headerRowAtFootProbe(mode));
 		PROBES.add(conflictingGridProbe());
+		for (String v : touchingVariants()) PROBES.add(touchingTablesProbe(v));
 		PROBES.add(emergencyBreakRunsProbe());
 		PROBES.add(cellIndentProbe());
 		for (int mode : new int[] { 12, 14, 15 }) PROBES.add(cellSpacingAutofitProbe(mode));
@@ -11856,6 +11857,168 @@ public final class Corpus {
 					+ "<w:wAfter w:w=\"2000\" w:type=\"dxa\"/></w:trPr>" + tc(2529, null, txt("c22")) + tc(2529, null, txt("c23")) + "</w:tr>"
 					+ "<w:tr>" + tc(7587, "<w:gridSpan w:val=\"3\"/>", txt("c31")) + tc(2529, null, txt("c34")) + "</w:tr>";
 			d.add(rawTbl(c));
+			d.para("after").add();
+			return d.pkg();
+		});
+	}
+
+	// ---------------------------------------------------------------- CR-098 phase 0: touching tables (17.3.9)
+
+	/** The variants of touching-tables-&lt;variant&gt; (CR-098 §6 phase 0), each one change from two identical
+	 *  tables.  @since 17.3.9 */
+	private static String[] touchingVariants() {
+		return new String[] { "same", "style", "style-same", "width", "width-pct", "jc", "ind",
+			"layout", "borders", "cellmar", "look", "look-styled", "spacing", "shd", "bidi", "float", "float-same", "overlap",
+			"caption", "grid-shift", "grid-cols", "header", "header-style", "bookmark", "sdt", "delmark", "cell",
+			"header-part", "tracked-old", "tracked-deleted" };
+	}
+
+	/** w:tblPr's children in their schema order (CT_TblPr), so a variant can replace or add one by name. */
+	private static final String[] TBLPR_ORDER = { "tblStyle", "tblpPr", "tblOverlap", "bidiVisual", "tblStyleRowBandSize",
+			"tblStyleColBandSize", "tblW", "jc", "tblCellSpacing", "tblInd", "tblBorders", "shd", "tblLayout", "tblCellMar",
+			"tblLook", "tblCaption", "tblDescription", "tblPrChange" };
+
+	private static final String TOUCH_LOOK = "<w:tblLook w:val=\"04A0\" w:firstRow=\"1\" w:lastRow=\"0\" w:firstColumn=\"1\" "
+			+ "w:lastColumn=\"0\" w:noHBand=\"0\" w:noVBand=\"1\"/>";
+
+	private static final String TOUCH_FLOAT = "<w:tblpPr w:leftFromText=\"180\" w:rightFromText=\"180\" w:vertAnchor=\"text\" "
+			+ "w:tblpY=\"1\"/>";
+
+	/** The two touching tables' shared w:tblPr: no style, 9026 twips fixed, single borders, look 04A0. */
+	private static java.util.Map<String, String> touchingBase() {
+		java.util.Map<String, String> m = new java.util.HashMap<>();
+		m.put("tblW", "<w:tblW w:w=\"9026\" w:type=\"dxa\"/>");
+		m.put("tblBorders", BORDERS);
+		m.put("tblLayout", "<w:tblLayout w:type=\"fixed\"/>");
+		m.put("tblLook", TOUCH_LOOK);
+		return m;
+	}
+
+	private static String tblPrOf(java.util.Map<String, String> m) {
+		StringBuilder sb = new StringBuilder("<w:tblPr>");
+		for (String k : TBLPR_ORDER) if (m.get(k) != null) sb.append(m.get(k));
+		return sb.append("</w:tblPr>").toString();
+	}
+
+	/** A table's XML (w:tbl itself): its tblPr, a grid, and rows labelled "&lt;name&gt; r&lt;i&gt; c&lt;j&gt;", each
+	 *  cell as wide as its grid column; header: the first row is a w:tblHeader row; deleted: every row is a
+	 *  tracked deletion. */
+	private static String touchingTbl(String name, java.util.Map<String, String> tblPr, int[] cols, int rows,
+			boolean header, boolean deleted) {
+		StringBuilder sb = new StringBuilder("<w:tbl>").append(tblPrOf(tblPr)).append(grid(cols));
+		for (int i = 1; i <= rows; i++) {
+			String trPr = (header && i == 1 ? "<w:tblHeader/>" : "") + (deleted ? "<w:del" + revAttrs() + "/>" : "");
+			sb.append("<w:tr>").append(trPr.isEmpty() ? "" : "<w:trPr>" + trPr + "</w:trPr>");
+			for (int j = 0; j < cols.length; j++) {
+				String label = (header && i == 1 ? name + " header c" : name + " r" + i + " c") + (j + 1);
+				sb.append(tc(cols[j], null, deleted ? del(rDel(null, label)) : txt(label)));
+			}
+			sb.append("</w:tr>");
+		}
+		return sb.append("</w:tbl>").toString();
+	}
+
+	/** Block-level content from XML (any number of w:p, w:tbl, w:sdt, w:bookmarkStart ...), via a w:body. */
+	private static List<Object> rawBlocks(String xml) throws Exception {
+		Object o = org.docx4j.XmlUtils.unmarshalString("<w:body " + W_NS + ">" + xml + "</w:body>");
+		if (o instanceof jakarta.xml.bind.JAXBElement) o = ((jakarta.xml.bind.JAXBElement<?>) o).getValue();
+		return new ArrayList<>(((org.docx4j.wml.Body) o).getContent());
+	}
+
+	/**
+	 * touching-tables-&lt;variant&gt; (17.3.9; CR-098 phase 0).  A table followed at once by another
+	 * ({@code </w:tbl><w:tbl>}): which pairs does Word join into one table?  The ndb census (CR-098 §2.1): Word's
+	 * re-saves joined 50 of 122 pairs and kept 72 apart; every pair kept apart differs in its tblStyle (46), floats
+	 * (14), floated before a tracked change (5), differs in its tblLook (3) or has tracked rows (4); joined pairs
+	 * differ only in properties a row's w:tblPrEx can carry, and Word's re-save writes them there.  Each variant is
+	 * two tables A and B (2 rows, 2 columns: 9026 twips fixed, single borders, no style, look 04A0) touching, B (or
+	 * the pair) changed in one thing: same (none); style (B TouchGrid); style-same (both TouchGrid); width (B 7000
+	 * twips, grid 3500 x 2); width-pct (B 5000 pct); jc (B centred); ind (B indented 720); layout (B autofit);
+	 * borders (B none); cellmar (B cell margins 0); look (B 0000); look-styled (both TouchGrid, B 06A0); spacing (B
+	 * cell spacing 40); shd (B shaded); bidi (B bidiVisual); float (B floating); float-same (both, alike); overlap (B
+	 * tblOverlap never, not floating); caption (B tblCaption); grid-shift (B grid 4400/4626); grid-cols (B three
+	 * columns); header (A one w:tblHeader row, B 70 rows); header-style (the same, B TouchGrid); bookmark (a
+	 * bookmark between); sdt (B in a block content control); delmark (an empty paragraph between whose mark is a
+	 * tracked deletion); cell (the pair in a table cell); header-part (the pair in the page header); tracked-old (A
+	 * with a w:tblPrChange, B none, current properties alike); tracked-deleted (5fbd8a7228's shape: B's rows all
+	 * deleted, B's properties A's old ones).  Read from Word's re-save whether A and B are one w:tbl, and any
+	 * w:tblPrEx; from the PDF the grid, the borders between, and (header) the header row on page 2.
+	 * @since 17.3.9
+	 */
+	private static Probe touchingTablesProbe(String v) {
+		return new Probe("touching-tables-" + v,
+				"two touching tables, B (or the pair) changed by '" + v + "'.  Read from Word's re-save whether they are one "
+				+ "w:tbl, and the PDF's grid and header rows", () -> {
+			Doc d = Doc.create(15);
+			String styleXml = "<w:style w:type=\"table\" w:styleId=\"%s\"><w:name w:val=\"%s\"/><w:basedOn w:val=\"TableNormal\"/>"
+					+ "<w:uiPriority w:val=\"39\"/><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr>"
+					+ "<w:tblPr>" + BORDERS + "</w:tblPr></w:style>";
+			rawStyle(d, String.format(styleXml, "TouchGrid", "Touch Grid"));
+			java.util.Map<String, String> a = touchingBase(), b = touchingBase();
+			int[] gridA = { 4513, 4513 }, gridB = { 4513, 4513 };
+			int rowsA = 2, rowsB = 2;
+			boolean header = false, deletedB = false;
+			String between = "", wrapB = null;
+			String rev = "<w:tblPrChange" + revAttrs() + "><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/>"
+					+ "<w:tblInd w:w=\"113\" w:type=\"dxa\"/>" + BORDERS + "<w:tblLayout w:type=\"fixed\"/>" + TOUCH_LOOK
+					+ "</w:tblPr></w:tblPrChange>";
+			switch (v) {
+			case "same": break;
+			case "style": b.put("tblStyle", "<w:tblStyle w:val=\"TouchGrid\"/>"); break;
+			case "style-same": a.put("tblStyle", "<w:tblStyle w:val=\"TouchGrid\"/>"); b.put("tblStyle", "<w:tblStyle w:val=\"TouchGrid\"/>"); break;
+			case "width": b.put("tblW", "<w:tblW w:w=\"7000\" w:type=\"dxa\"/>"); gridB = new int[] { 3500, 3500 }; break;
+			case "width-pct": b.put("tblW", "<w:tblW w:w=\"5000\" w:type=\"pct\"/>"); break;
+			case "jc": b.put("jc", "<w:jc w:val=\"center\"/>"); break;
+			case "ind": b.put("tblInd", "<w:tblInd w:w=\"720\" w:type=\"dxa\"/>"); break;
+			case "layout": b.remove("tblLayout"); break;
+			case "borders": b.remove("tblBorders"); break;
+			case "cellmar": b.put("tblCellMar", "<w:tblCellMar><w:left w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"0\" w:type=\"dxa\"/></w:tblCellMar>"); break;
+			case "look": b.put("tblLook", "<w:tblLook w:val=\"0000\" w:firstRow=\"0\" w:lastRow=\"0\" w:firstColumn=\"0\" w:lastColumn=\"0\" w:noHBand=\"0\" w:noVBand=\"0\"/>"); break;
+			case "look-styled":
+				a.put("tblStyle", "<w:tblStyle w:val=\"TouchGrid\"/>"); b.put("tblStyle", "<w:tblStyle w:val=\"TouchGrid\"/>");
+				b.put("tblLook", "<w:tblLook w:val=\"06A0\" w:firstRow=\"1\" w:lastRow=\"0\" w:firstColumn=\"1\" w:lastColumn=\"0\" w:noHBand=\"1\" w:noVBand=\"1\"/>");
+				break;
+			case "spacing": b.put("tblCellSpacing", "<w:tblCellSpacing w:w=\"40\" w:type=\"dxa\"/>"); break;
+			case "shd": b.put("shd", "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"D9D9D9\"/>"); break;
+			case "bidi": b.put("bidiVisual", "<w:bidiVisual/>"); break;
+			case "float": b.put("tblpPr", TOUCH_FLOAT); break;
+			case "float-same": a.put("tblpPr", TOUCH_FLOAT); b.put("tblpPr", TOUCH_FLOAT); break;
+			case "overlap": b.put("tblOverlap", "<w:tblOverlap w:val=\"never\"/>"); break;
+			case "caption": b.put("tblCaption", "<w:tblCaption w:val=\"Table B\"/>"); break;
+			case "grid-shift": gridB = new int[] { 4400, 4626 }; break;
+			case "grid-cols": gridB = new int[] { 3000, 3000, 3026 }; break;
+			case "header": header = true; rowsA = 1; rowsB = 70; break;
+			case "header-style": header = true; rowsA = 1; rowsB = 70; b.put("tblStyle", "<w:tblStyle w:val=\"TouchGrid\"/>"); break;
+			case "bookmark": between = "<w:bookmarkStart w:id=\"7\" w:name=\"between\"/><w:bookmarkEnd w:id=\"7\"/>"; break;
+			case "sdt": wrapB = "<w:sdt><w:sdtPr><w:id w:val=\"98001\"/></w:sdtPr><w:sdtContent>%s</w:sdtContent></w:sdt>"; break;
+			case "delmark": between = "<w:p><w:pPr><w:rPr><w:del" + revAttrs() + "/></w:rPr></w:pPr></w:p>"; break;
+			case "cell": case "header-part": break;
+			case "tracked-old": a.put("tblPrChange", rev); break;
+			case "tracked-deleted":
+				a.put("tblPrChange", rev);
+				b.put("tblW", "<w:tblW w:w=\"0\" w:type=\"auto\"/>"); b.put("tblInd", "<w:tblInd w:w=\"113\" w:type=\"dxa\"/>");
+				deletedB = true; break;
+			default: throw new IllegalArgumentException(v);
+			}
+			String tA = touchingTbl("A", a, gridA, rowsA, header, false);
+			String tB = touchingTbl("B", b, gridB, rowsB, false, deletedB);
+			if (wrapB != null) tB = String.format(wrapB, tB);
+			String pair = tA + between + tB;
+			d.para("touching-tables-" + v).noLabel().font(SANS, 16).add();
+			if ("cell".equals(v)) {
+				// the pair inside a one-cell table 9026 wide (tables 8000: the cell's margins), a paragraph last in the cell
+				String inner = pair.replace("w:w=\"9026\" w:type=\"dxa\"/>", "w:w=\"8000\" w:type=\"dxa\"/>")
+						.replace("w:w=\"4513\"", "w:w=\"4000\"");
+				pair = "<w:tbl>" + tblPrOf(touchingBase()) + grid(9026) + "<w:tr><w:tc><w:tcPr><w:tcW w:w=\"9026\" w:type=\"dxa\"/>"
+						+ "</w:tcPr><w:p>" + txt("outer cell") + "</w:p>" + inner + "<w:p/></w:tc></w:tr></w:tbl>";
+			}
+			if ("header-part".equals(v)) {
+				List<Object> hdr = rawBlocks(pair + "<w:p/>");
+				d.addHeaderContent(HdrFtrRef.DEFAULT, hdr);
+				d.para("the touching tables are in the page header").noLabel().font(SANS, 16).add();
+			} else {
+				for (Object o : rawBlocks(pair)) d.mdp().getContent().add(o);
+			}
 			d.para("after").add();
 			return d.pkg();
 		});

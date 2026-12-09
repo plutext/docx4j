@@ -2,7 +2,8 @@
 
 Status: ACCEPTED 2026-12-09 (Jason: "CR-098 decisions as recommended"): D1 (a) a conversion pre-pass on a copy, a
 public utility later if asked; D2 (a) PDF via FO and HTML; D3 (b) a property, `docx4j.convert.out.joinTouchingTables`,
-default true; D4 (a) phase 0's Word round first. Phase 0 (§6) next. Drafted on Jason's word: asked "Touching tables:
+default true; D4 (a) phase 0's Word round first. Phase 0 (§6) IN PROGRESS: the census is done (§2.1, 2026-12-09);
+the Word round, gold-w19 (30 probes `touching-tables-<variant>`), was ordered 2026-12-09. Drafted on Jason's word: asked "Touching tables:
 should I open a docx4j change request to join them as Word does?", he answered "yes to both" (the other was the
 gold-w13 round).
 
@@ -45,7 +46,8 @@ as they are, which is how docx4j's users convert them.
 Measured 2026-12-09 over ndb's 872 documents:
 - **45 documents (5%) have touching tables, 122 joins.**
 - **Word's re-saves of the same 45 still have 98.** 5fbd8a7228 goes from 41 to 9; 1edf67e1e5 keeps its 8; e1047ee31c
-  goes from 5 to 8, so a re-save can also write touching tables that the original didn't have (cause unread).
+  goes from 5 to 8, so a re-save can also write touching tables that the original didn't have (read in §2.1: Word
+  splits a table where its rows' tracked table properties differ).
 
 So **Word joins some touching tables and not others**, and its rule is not known. Candidates to measure:
 - the tables' properties: style, width and its type, alignment, indentation, `tblLayout`, borders, `tblLook`,
@@ -57,6 +59,66 @@ So **Word joins some touching tables and not others**, and its rule is not known
 
 Whatever the rule, Word's re-save records the outcome. That gives phase 0 a cheap check: a re-save's table count says
 which pairs Word joined, without reading a PDF.
+
+### 2.1 Measured: the census (phase 0, 2026-12-09)
+
+**Method.** Every pair of `w:tbl` siblings with nothing between them, in every story of ndb's 872 originals, read
+against the same document's Word re-save (`resaved-nofields`, Word 16.0.20326.20318, markup inline). A pair is
+**joined** when A's last rows and B's first rows are consecutive rows of one re-save table, and **apart** when A's
+rows end one re-save table and B's start the next.
+
+**What the census found.**
+- **The 122 pairs are in 45 documents.** All 122 are in the main document: 120 at the top level, 2 in table cells.
+  None has a bookmark or other markup between its tables.
+- **Word joined 50 pairs and kept 72 apart.** The 50 joined pairs are in 5 documents: 5fbd8a7228 (41), aeb0ace263
+  (5), ed54f530fd (2) and two redlines of 60dfd517a9 (1 each). The 72 pairs kept apart are in 40 documents.
+- **Every pair Word kept apart differs in one of five ways** (each pair counted under the first that applies):
+
+| What differs | Pairs kept apart | Pairs joined |
+|---|---|---|
+| `tblStyle` | 46 | 0 |
+| one or both tables float (`w:tblpPr`) | 14 | 0 |
+| no float now, but one floated before a tracked change (`w:tblPrChange` holds a `w:tblpPr`) | 5 | 0 |
+| `tblLook` (ee5340ce7b; both tables TableGrid) | 3 | 0 |
+| tracked rows: inserted rows beside deleted ones (`w:trPr/w:ins`, `w:del`) | 4 | 8 |
+| none of these | 0 | 42 |
+
+  The joined pairs differed only in `tblW` (49), `tblLayout` (49), `tblInd` (16), `tblBorders` (9), `jc` (3) and
+  `tblCellMar` (3), and in their tracked changes. Those are properties a row exception, `w:tblPrEx`, can carry.
+  One joined pair has no tracked change at all (60dfd517a9, borders only).
+- **The census cannot explain the tracked-rows line.** Inserted rows beside deleted ones stayed apart 4 times
+  (1d5505e889, 2b479f55f8, 784d7d3ac0 twice) and joined 8 times (5fbd8a7228, aeb0ace263).
+- **Word's re-save writes the second table's differences into row exceptions.** 60dfd517a9's joined table gives
+  each of B's 31 rows a `w:tblPrEx` with B's borders; ed54f530fd's gives B's 32 and 60 rows their `jc`, borders
+  and widths.
+
+**Hypothesis H1.** Word joins touching tables unless they differ in a property that only the table as a whole can
+have: `tblStyle`, `tblpPr`, `tblOverlap`, `bidiVisual`, the style band sizes, `tblCaption` or `tblDescription`.
+Differences in the properties `w:tblPrEx` can carry become row exceptions: `tblW`, `jc`, `tblCellSpacing`,
+`tblInd`, `tblBorders`, `shd`, `tblLayout`, `tblCellMar` and `tblLook`.
+
+`tblLook` is the exception the census contradicts: it is in `w:tblPrEx`, yet ee5340ce7b's pairs that differ in it
+stayed apart. The gold-w19 probes `look` and `look-styled` settle it.
+
+**Tracked changes: Word decides on the revision-aware model.**
+- **Word's re-saves hold 98 touching pairs: the 72 it kept apart, plus 26 it wrote itself.** The 26 are in 8
+  documents, all with tracked changes, and every one has the same shape: a table whose `w:tblPrChange` records old
+  properties meets rows that are all tracked insertions, which have no old version.
+  - Word splits one original table there: 00f467c010, 01d1b3da75, 6683d1be44, 6fffde4ae2, e1047ee31c and
+    ec4df76243.
+  - Or Word re-groups rows it had joined: 5fbd8a7228's 9 and aeb0ace263's 4.
+- **Rows that are all tracked deletions join a table whose old properties they match.** 5fbd8a7228's 41 joins are
+  each a table with a `w:tblPrChange` beside one whose rows are all deleted, and whose own properties are the
+  first's old ones. The re-save writes the deleted rows with no `w:tblPrEx`.
+- **Five pairs whose current properties are identical stayed apart** (61e3967518 and 29379c07bf). Their tables
+  floated before a tracked change, each at its own position.
+
+**What this means for the pre-pass (§4).** Word decides table identity before any view hides or accepts a revision.
+So the pre-pass must run on the markup: before `AcceptTrackedChanges`, `rejectAllForConversion` and
+`RevisionsAsRuns`, and comparing old properties as well as current ones.
+
+**Not covered.** The census has no pair in a header, a footer or a note, none with anything between its tables,
+and no floating pair with the same position. The gold-w19 probes cover these.
 
 ## 3. Impact
 
