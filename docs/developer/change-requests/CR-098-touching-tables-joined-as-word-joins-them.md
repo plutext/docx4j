@@ -3,7 +3,9 @@
 Status: ACCEPTED 2026-12-09 (Jason: "CR-098 decisions as recommended"): D1 (a) a conversion pre-pass on a copy, a
 public utility later if asked; D2 (a) PDF via FO and HTML; D3 (b) a property, `docx4j.convert.out.joinTouchingTables`,
 default true; D4 (a) phase 0's Word round first. Phase 0 (§6) DONE 2026-12-09: the census (§2.1) and the gold-w19
-round (§2.2) give rule R3, which agrees with all 122 census pairs and all 30 probes. Phase 1 next, on Jason's word. Drafted on Jason's word: asked "Touching tables:
+round (§2.2) give rule R3, which agrees with all 122 census pairs and all 30 probes. Phase 1 DONE 2026-12-09 (Jason:
+"do phase 1 and gold-w19b"): the pre-pass TouchingTables for PDF (§4.1), R3 at row level (§2.3), gold-w19b (§2.4);
+gated on ndb's 45 originals (+10 lines). Phase 2 (HTML) next, on Jason's word. Drafted on Jason's word: asked "Touching tables:
 should I open a docx4j change request to join them as Word does?", he answered "yes to both" (the other was the
 gold-w13 round).
 
@@ -193,6 +195,64 @@ changed 5.
 - **delmark with the mark hidden** (markup off), the view an accepting conversion has.
 - **Style band sizes and `tblDescription`.**
 
+### 2.3 Measured: the rule at row level (phase 1, 2026-12-09)
+
+**Word decides table identity row by row.** Word's re-save of 5fbd8a7228 has 12 tables, where joining its 44 by R3
+gives 11. Word also splits tables:
+- **The split rule.** A row inserted by tracked change has no old properties. In a table that states no
+  `w:tblLayout` but whose `w:tblPrChange` says fixed, the other rows read fixed (R3's effective layout), and the
+  inserted rows read autofit.
+- **Where it happens.** Where the two kinds of row meet, the layouts differ, and the re-save writes two tables:
+  - the fixed rows, with `w:tblLayout` fixed written in and the tracked change kept;
+  - the inserted rows, with neither.
+- **The examples:** 00f467c010's one table becomes two, and 5fbd8a7228 re-splits 9 times.
+
+**R3 at row level.** Rows are one table while they agree in style, floating position, direction and effective layout
+(a row's own: an inserted row has no old one), unless each carries a different tracked change. This predicts the
+number of `w:tbl` in Word's re-save for all 872 ndb documents (scratchpad `rowrule.py`). The table-level form gets
+860.
+
+Four documents only seem to miss (07b195a037, 16e531d5a8, 1c41ab317c, 97ec0fecd2). The tables Word's re-save loses
+there are empty `w:tbl` elements with no rows, which Word drops.
+
+**R3 holds for the re-saves too.** Word's re-saves still have 98 touching pairs, and R3 keeps all 98 apart. That
+includes the 26 Word wrote itself (§2.1), which differ in effective layout.
+
+### 2.4 Measured: the gold-w19b probes (phase 1, 2026-12-09)
+
+**The round.** Eleven probes (`Corpus.java`): six untracked, cut with markup off; five tracked, cut in both views.
+- **Word:** 16.0.20326.20440, cut 22:08-22:13.
+- **Controls:** match gold-c1's and gold-w18's glyph for glyph.
+
+**What the untracked probes show:**
+- **layout-reversed** (A autofit, B fixed): **apart**. A layout difference keeps tables apart either way round.
+- **bandsize** (`tblStyleRowBandSize`): **joined**. So is **description** (`tblDescription`), and the description is
+  kept.
+- **header-b** (B's first row `w:tblHeader`): **joined**. B's header row is drawn once, on page 1, and not repeated:
+  only a table's first rows head it.
+- **jc-narrow** (B 7000 wide, centred): **joined**, the same grid as width ([3500, 1013, 2487, 2026]), with B's `jc`
+  written as `w:tblPrEx`. But Word draws B at the left (B's second column at 3500 twips), not centred.
+- **ind-autofit** (both autofit, B indented 720): **joined**, grid [4182, 4182, 662]. Word draws B's first column at
+  A's left edge (0.0pt), its indent gone, and both tables' second columns 16.6pt left, as in gold-w19's fixed `ind`.
+
+**So B is placed at the joined table's left edge,** by neither its indentation nor its alignment. In `ind` it is
+0.3pt from A's edge, in ind-autofit 0.0pt, and in jc-narrow it sits at the left. §4.1 builds the grid that way.
+
+Word's re-saves narrow the columns so that the union, with B's indent counted at the far end, fits `tblW`. That is
+the 16.6pt, and it is still open (`fixed-table-conflicting-grid`).
+
+**The tracked probes don't test what they were built for.** Word's re-saves drop every `w:tblPrChange` in them
+(both-changed, layout-from-old, changed-inserted, split-inserted, and gold-w19's tracked-old and tracked-deleted).
+The inserted and deleted rows are kept.
+- **What that means for R3:** these probes are tables without a tracked change. Their outcomes agree with R3 read
+  that way: layout-from-old apart (A autofit, B fixed); the rest joined; split-inserted one table.
+- **What R3's tracked-change clauses rest on:** the census alone, but on strong ground. §2.3's row rule gives Word's
+  table count for all 872 documents, and in ndb Word keeps the `w:tblPrChange` (36 of 37 documents).
+  - **The both-changed clause:** 61e3967518's pairs have identical current and old properties, and stayed apart.
+- **Open:** why Word drops these probes' tracked changes and keeps ndb's. ndb's come with `w:tblGridChange` and
+  `w:trPrChange` from a compare; the probes' have neither. A probe built as a compare writes them would settle the
+  two clauses.
+
 ## 3. Impact
 
 - **PDF via FO, both paths (XSLT and the visitor):** the table writer receives one `w:tbl` at a time. The joined
@@ -220,6 +280,68 @@ This works on a copy of the conversion's input, as the other pre-passes do. A us
 ndb2's first cause (`fixed-table-conflicting-grid`, aeb0ace263, which also has touching tables) is about how Word
 resolves a grid that disagrees with its cells. A joined grid is one such grid, so the two may share their rules.
 Phase 0 reads both.
+
+### 4.1 Phase 1 as built (2026-12-09)
+
+**Where it runs.** `org.docx4j.convert.out.common.preprocess.TouchingTables`, the step `PP_COMMON_JOIN_TOUCHING_TABLES`:
+- in `ConversionFeatures.DEFAULT_PDF_FEATURES` (HTML is phase 2);
+- run right after `ResolveAlternateContent`, before tracked changes are accepted, rejected or drawn;
+- off with `docx4j.convert.out.joinTouchingTables=false` (D3).
+
+**Where it looks.** Every block list: the body, headers, footers, notes, comments, table cells, content controls
+and text boxes.
+
+**What it does in each list:**
+1. **Writes in the layout Word reads, and splits where Word splits (§2.3).** A table with no `w:tblLayout`, whose
+   `w:tblPrChange` says fixed, gets `w:tblLayout` fixed. It is split where its rows change between inserted and not:
+   the inserted part loses the tracked change and the layout. Rows inside a row-level content control keep the
+   table whole, and so does a floating table (below).
+2. **Joins neighbours by R3.** Each decision is between neighbours as the document has them, so in A, B, C a B of
+   another style keeps all three apart.
+3. **Builds the joined table:**
+   - **Properties:** A's `w:tblPr`, with B's caption or description where A has none.
+   - **Grid:** the union of both tables' boundaries, each table from the joined table's left edge (§2.4: Word places B
+     by neither its indentation nor its alignment). A's `tblInd` and `jc` place the whole.
+   - **Rows:** every row re-spanned onto the grid, with `gridBefore`/`gridAfter` and `wBefore`/`wAfter`.
+   - **B's own properties:** B's borders, cell margins, cell spacing, look and `jc`, where they differ from A's,
+     become `w:tblPrEx` on B's rows (`jc` as Word writes it, though Word doesn't align B's rows by it). Where B states none, the shared style's value is used, or `none` for a border, as
+     Word writes it. B's shading goes onto B's cells, since the writers read no shading from `w:tblPrEx`.
+   - **Header rows:** B's `w:tblHeader` rows are made plain unless every row before them is a header row.
+   - **Bookmarks:** any between the tables go to the start of B's first paragraph. Word's re-save drops them.
+   - **Left alone:** a pair with no grid, or rows that overrun their grid.
+
+**Tests and what the pass gets right.**
+- `TouchingTablesTest` (35) covers the gold-w19 and gold-w19b variants and the grids and spans of Word's re-saves: grid-shift,
+  grid-cols and width.
+- **5fbd8a7228:** the FO has Word's 12 tables where it had 44, and its header row repeats.
+
+**The gate (2026-12-09, local).**
+- **Set:** ndb's 45 originals with touching tables, scored against Word's goldens-nofields (markup inline). Local,
+  since r7910 was off.
+- **Runs:** control t1 (`joinTouchingTables=false`) against candidate t3; one classpath, frozen classes,
+  vm-common faces, 8 threads.
+- **Result:** 19,596 to 19,606 of 23,459 reference lines (+10), 5 movers:
+  - 60dfd517a9 +15
+  - 1edf67e1e5 +3
+  - ed54f530fd +1
+  - aeb0ace263 -5 (`fixed-table-conflicting-grid`)
+  - 5fbd8a7228 -4
+- **5fbd8a7228's pages:** 101 against Word's 132, either way. Its tables join, but the union of their grids is not
+  Word's resolved sliver columns, so its header row doesn't grow as Word's does (§1). That's
+  `fixed-table-conflicting-grid` again.
+- **A first candidate also split floating tables (t2: net -47).**
+  - ec4df76243 -69: Word's four parts, each with the same `w:tblpPr`, collide at one position in docx4j where Word
+    stacks them.
+  - e1047ee31c +12, also a page-anchored float.
+  - So floating tables are left whole for now: e1047ee31c's +12 is forgone.
+- **The usual gate needs no run.** The four corpora (real, real2, real3, real-c2) and the probes are Word's re-saves.
+  Their 48 touching pairs all stay apart by R3, and no table there needs its layout written in. So the pre-pass
+  changes nothing in them.
+
+**Where docx4j still differs from Word.**
+- **Indents.** An indented B starts at A's left edge, as Word draws it, on A's columns. Word also narrows the
+  columns so that the union, with B's indent counted at the far end, fits the table's width: 16.6pt for an indent of
+  720 (ind, ind-autofit). That rule is `fixed-table-conflicting-grid`'s, still open.
 
 ## 5. Decisions
 

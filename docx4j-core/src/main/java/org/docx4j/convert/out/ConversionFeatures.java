@@ -214,11 +214,19 @@ public abstract class ConversionFeatures {
 	 *  @since 17.3.8 */
 	public static final String PP_COMMON_JOIN_AT_HIDDEN_MARKS = "pp.common.joinathiddenmarks";
 
+	/** Join touching tables (a table followed at once by another) where Word draws them as one table: one grid uniting
+	 *  their columns, the first's header rows repeated over the rest, one border between them (TouchingTables;
+	 *  CR-098, measured in Word 365).  Runs before the tracked changes are accepted, rejected or drawn.  On by default
+	 *  for PDF; {@code docx4j.convert.out.joinTouchingTables=false} turns it off.
+	 *  @since 17.3.9 */
+	public static final String PP_COMMON_JOIN_TOUCHING_TABLES = "pp.common.jointouchingtables";
+
 	/** Default features, that get applied to a PDF conversion
 	 */
 	public static final String[] DEFAULT_PDF_FEATURES = {
 		PP_COMMON_DEEP_COPY, 
 		PP_COMMON_RESOLVE_ALTERNATE_CONTENT,
+		PP_COMMON_JOIN_TOUCHING_TABLES,
 		PP_COMMON_REVISIONS_AS_RUNS,
 		PP_COMMON_MOVE_BOOKMARKS,
 		PP_COMMON_JOIN_AT_HIDDEN_MARKS,

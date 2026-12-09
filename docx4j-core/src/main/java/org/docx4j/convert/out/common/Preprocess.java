@@ -30,6 +30,7 @@ import org.docx4j.convert.out.common.preprocess.BookmarkMover;
 import org.docx4j.convert.out.common.preprocess.Containerization;
 import org.docx4j.convert.out.common.preprocess.CoverPageSectPrMover;
 import org.docx4j.convert.out.common.preprocess.AcceptTrackedChanges;
+import org.docx4j.convert.out.common.preprocess.TouchingTables;
 import org.docx4j.convert.out.common.preprocess.FieldsCombiner;
 import org.docx4j.convert.out.common.preprocess.FopWorkaroundDisablePageBreakOnFirstParagraph;
 import org.docx4j.convert.out.common.preprocess.FopWorkaroundReplacePageBreakInEachList;
@@ -161,6 +162,7 @@ public class Preprocess extends ConversionFeatures {
 			features.contains(PP_COMMON_CONTAINERIZATION) ||
 			features.contains(PP_COMMON_COMBINE_FIELDS) ||
 			features.contains(PP_COMMON_JOIN_AT_HIDDEN_MARKS) || // CR-092: every story's paragraphs
+			features.contains(PP_COMMON_JOIN_TOUCHING_TABLES) || // CR-098: every story's tables
 			features.contains(PP_COMMON_REVISIONS_AS_RUNS) || // every story's paragraphs
 			features.contains(PP_PDF_FORM_CHECKBOXES) ||
 			features.contains(PP_COMMON_ACCEPT_TRACKED_CHANGES) ||
@@ -274,6 +276,11 @@ public class Preprocess extends ConversionFeatures {
 			final boolean inPlace = !features.contains(PP_COMMON_DEEP_COPY);
 			s.add(new Step("ResolveAlternateContent", "PP_COMMON_RESOLVE_ALTERNATE_CONTENT",
 					p -> ResolveAlternateContent.process(p, inPlace)));
+		}
+		if (features.contains(PP_COMMON_JOIN_TOUCHING_TABLES)) {
+			// before the tracked changes are accepted, rejected or drawn: Word decides which tables are one on the
+			// document as it stands, deleted rows and all (CR-098)
+			s.add(new Step("TouchingTables", "PP_COMMON_JOIN_TOUCHING_TABLES", TouchingTables::process));
 		}
 		if (features.contains(PP_COMMON_ACCEPT_TRACKED_CHANGES)) {
 			// first: the other steps see the accepted content
