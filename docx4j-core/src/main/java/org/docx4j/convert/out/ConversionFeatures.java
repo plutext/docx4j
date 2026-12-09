@@ -217,7 +217,7 @@ public abstract class ConversionFeatures {
 	/** Join touching tables (a table followed at once by another) where Word draws them as one table: one grid uniting
 	 *  their columns, the first's header rows repeated over the rest, one border between them (TouchingTables;
 	 *  CR-098, measured in Word 365).  Runs before the tracked changes are accepted, rejected or drawn.  On by default
-	 *  for PDF; {@code docx4j.convert.out.joinTouchingTables=false} turns it off.
+	 *  for PDF and HTML; {@code docx4j.convert.out.joinTouchingTables=false} turns it off.
 	 *  @since 17.3.9 */
 	public static final String PP_COMMON_JOIN_TOUCHING_TABLES = "pp.common.jointouchingtables";
 
@@ -248,6 +248,7 @@ public abstract class ConversionFeatures {
 	public static final String[] DEFAULT_HTML_FEATURES = {
 		PP_COMMON_DEEP_COPY, 
 		PP_COMMON_RESOLVE_ALTERNATE_CONTENT,
+		PP_COMMON_JOIN_TOUCHING_TABLES, // 17.3.9 (CR-098 phase 2)
 		PP_COMMON_MOVE_BOOKMARKS,
 		PP_COMMON_JOIN_AT_HIDDEN_MARKS,
 		PP_COMMON_MOVE_PAGEBREAK,

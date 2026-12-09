@@ -5,7 +5,8 @@ public utility later if asked; D2 (a) PDF via FO and HTML; D3 (b) a property, `d
 default true; D4 (a) phase 0's Word round first. Phase 0 (§6) DONE 2026-12-09: the census (§2.1) and the gold-w19
 round (§2.2) give rule R3, which agrees with all 122 census pairs and all 30 probes. Phase 1 DONE 2026-12-09 (Jason:
 "do phase 1 and gold-w19b"): the pre-pass TouchingTables for PDF (§4.1), R3 at row level (§2.3), gold-w19b (§2.4);
-gated on ndb's 45 originals (+10 lines). Phase 2 (HTML) next, on Jason's word. Drafted on Jason's word: asked "Touching tables:
+gated on ndb's 45 originals (+10 lines). Phase 2 DONE 2026-12-10 (Jason: "yes start phase 2"): the same pre-pass
+for HTML, both writers (§4.2). Phase 3 (the ports' hand-off) next. Drafted on Jason's word: asked "Touching tables:
 should I open a docx4j change request to join them as Word does?", he answered "yes to both" (the other was the
 gold-w13 round).
 
@@ -284,7 +285,7 @@ Phase 0 reads both.
 ### 4.1 Phase 1 as built (2026-12-09)
 
 **Where it runs.** `org.docx4j.convert.out.common.preprocess.TouchingTables`, the step `PP_COMMON_JOIN_TOUCHING_TABLES`:
-- in `ConversionFeatures.DEFAULT_PDF_FEATURES` (HTML is phase 2);
+- in `ConversionFeatures.DEFAULT_PDF_FEATURES` (and, from phase 2, `DEFAULT_HTML_FEATURES`: §4.2);
 - run right after `ResolveAlternateContent`, before tracked changes are accepted, rejected or drawn;
 - off with `docx4j.convert.out.joinTouchingTables=false` (D3).
 
@@ -342,6 +343,36 @@ and text boxes.
 - **Indents.** An indented B starts at A's left edge, as Word draws it, on A's columns. Word also narrows the
   columns so that the union, with B's indent counted at the far end, fits the table's width: 16.6pt for an indent of
   720 (ind, ind-autofit). That rule is `fixed-table-conflicting-grid`'s, still open.
+
+### 4.2 Phase 2 as built (2026-12-10)
+
+**Where it runs.** The step is in `ConversionFeatures.DEFAULT_HTML_FEATURES` too, right after
+`ResolveAlternateContent`, as for PDF. The same property turns it off.
+
+**Nothing else needed changing.** Both HTML writers (XSLT and the visitor) write a table through
+`html.TableWriter`, a subclass of the `AbstractTableWriter` that FO uses. What the join writes is read in that
+shared code:
+- `w:gridBefore` and `w:gridAfter`: the empty cells a row leaves on the grid, with `colspan`;
+- `w:tblPrEx`: B's borders (`rowBorders`) and cell margins, on B's cells;
+- B's shading: on its cells' `w:tcPr`;
+- the header rows: A's in `thead`, B's plain rows in `tbody`;
+- the joined grid: a `colgroup` of its columns.
+
+The XSLT writer's per-table cell CSS (`XsltHTMLFunctions.getCssForTableCells`) reads the working copy's tables,
+so its table ids still agree with the writer's.
+
+**One fix on the way.** The empty cell that `w:gridBefore` or `w:gridAfter` leaves was written with
+`background-color:: transparent`, which browsers drop. It's now `background-color: transparent`. This has been
+there since 8.1.x; joined tables make such cells more common.
+
+**Tests.** `HtmlTouchingTablesTest` (12), each case through both writers:
+- a joined pair is one `table`, a pair of different styles two, and so is a pair with the property off;
+- one `thead`, holding A's header row and not B's;
+- B's unbordered rows have no borders, and A's keep theirs;
+- B's narrower columns (gold-w19b jc-narrow's widths) give a 4-column `colgroup`, spans of 2 and the empty cell.
+
+**No gate against Word.** There is no Word basis for HTML. The check is the tests, docx4j-core-tests and
+docx4j-export-fo-tests.
 
 ## 5. Decisions
 

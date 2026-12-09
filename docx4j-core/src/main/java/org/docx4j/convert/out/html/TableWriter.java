@@ -205,7 +205,7 @@ public class TableWriter extends AbstractTableWriter {
 			TableModelCell tableCell, Element cellNode, boolean isHeader, boolean isDummyCell) {
   		if (isDummyCell) {
   			HtmlCssHelper.appendStyle(cellNode, Property.composeCss("border", "none"));
-  			HtmlCssHelper.appendStyle(cellNode, Property.composeCss("background-color:", "transparent"));
+  			HtmlCssHelper.appendStyle(cellNode, Property.composeCss("background-color", "transparent"));
   		}
   		
 		if (tableCell.getExtraCols() > 0) {
