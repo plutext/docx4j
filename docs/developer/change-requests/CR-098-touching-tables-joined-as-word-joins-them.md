@@ -2,8 +2,8 @@
 
 Status: ACCEPTED 2026-12-09 (Jason: "CR-098 decisions as recommended"): D1 (a) a conversion pre-pass on a copy, a
 public utility later if asked; D2 (a) PDF via FO and HTML; D3 (b) a property, `docx4j.convert.out.joinTouchingTables`,
-default true; D4 (a) phase 0's Word round first. Phase 0 (§6) IN PROGRESS: the census is done (§2.1, 2026-12-09);
-the Word round, gold-w19 (30 probes `touching-tables-<variant>`), was ordered 2026-12-09. Drafted on Jason's word: asked "Touching tables:
+default true; D4 (a) phase 0's Word round first. Phase 0 (§6) DONE 2026-12-09: the census (§2.1) and the gold-w19
+round (§2.2) give rule R3, which agrees with all 122 census pairs and all 30 probes. Phase 1 next, on Jason's word. Drafted on Jason's word: asked "Touching tables:
 should I open a docx4j change request to join them as Word does?", he answered "yes to both" (the other was the
 gold-w13 round).
 
@@ -119,6 +119,79 @@ So the pre-pass must run on the markup: before `AcceptTrackedChanges`, `rejectAl
 
 **Not covered.** The census has no pair in a header, a footer or a note, none with anything between its tables,
 and no floating pair with the same position. The gold-w19 probes cover these.
+
+### 2.2 Measured: the gold-w19 probes (phase 0, 2026-12-09)
+
+**The round.** 30 probes, `touching-tables-<variant>` in docx4j-layout-fidelity's `Corpus.java`. Each is two
+touching tables, A and B: 2 rows by 2 columns, 9026 twips fixed, single borders, no style, `tblLook` 04A0. B, or
+the pair, differs from the base in one thing.
+- **Word:** 16.0.20326.20440, cut 2026-12-09 21:31-21:37, markup off, except the three tracked probes (inline).
+- **Controls:** both match gold-c1's and gold-w18's goldens glyph for glyph (text, fonts, positions).
+- **What was read:** Word's re-saves (one `w:tbl` or two) and Word's PDFs (where each cell's text falls).
+
+**Which variants Word joins:**
+
+| Joined (one `w:tbl` in the re-save) | Kept apart |
+|---|---|
+| same; style-same; width; width-pct; jc; ind; borders; cellmar; look; look-styled; spacing; shd; overlap; caption; float-same (both float, at one position); grid-shift; grid-cols; header; bookmark (a bookmark between); cell; header-part; tracked-old; tracked-deleted | style (B TouchGrid, A none); layout (A fixed, B autofit); bidi; float (B only); header-style; sdt (B inside a content control); delmark (a paragraph between whose mark is deleted, read with its mark shown) |
+
+**What the joined table keeps of B:**
+- **Row exceptions.** B's rows carry `w:tblPrEx` with B's `tblBorders`, `jc`, `tblCellMar`, `tblCellSpacing`,
+  `shd` or `tblLook`, whichever B changed.
+- **Cell spacing and margins.** B's own spacing and cell margins are drawn: B's text sits 5.3pt further left with
+  margins 0, and 4.3pt further right and 1.9pt lower with spacing 40.
+- **Width and grid.** These are not `w:tblPrEx`. They become a grid that unites both tables' column boundaries,
+  with `gridBefore`/`gridAfter` (`wBefore`/`wAfter`) on the rows that don't reach an edge:
+  - grid-shift writes [4400, 113, 4513], a 113-twip sliver;
+  - grid-cols writes [3000, 1513, 1487, 3026];
+  - width (B 7000 wide) writes [3500, 1013, 2487, 2026], with B's rows `gridAfter` 2026.
+  - Word draws each table's cells at their own widths (B's second column starts at 4400, 3000 and 3500 twips
+    respectively).
+- **What it takes of A.** The joined `tblPr` is A's. B's `tblCaption` is kept when A has none, and B's `tblOverlap`
+  (meaningless unfloated) is dropped. A `w:tblPrChange` on A was dropped by both tracked probes' re-saves.
+
+**What changes on the page when tables join:**
+- **One border between them.** A joined table draws one inside border between A's last row and B's first. Apart,
+  both tables' borders are drawn, and B starts 0.5pt lower (one 4-eighths border).
+- **The header row repeats.** In header (A one `w:tblHeader` row, then B's 70 rows), the header row is on all 3
+  pages. In header-style, kept apart, it is on page 1 only.
+- **An indented B does not keep its indent.**
+  - In ind (B `tblInd` 720, both fixed, 9026), Word writes the grid [6, 4178, 4178, 664]: A's rows get `gridAfter`
+    1 with `wAfter` 720, and B's get `gridBefore` 1.
+  - Word draws B's first column 0.2pt right of A's, not 36pt. A's and B's second columns both start 16.6pt left of
+    where either table's own grid puts them.
+  - tracked-deleted (B's old `tblInd` 113) does the same on a small scale: the grid is [4457, 4457, 112], and the
+    second column starts 2.9pt left.
+  - This is how Word resolves a fixed table whose rows overrun `tblW`: ndb2's cause 1, `fixed-table-conflicting-grid`
+    (§4). Phase 1 needs that rule as well as the union.
+- **jc is not measured on the page.** The jc probe's tables are the full text width, so centring moves nothing.
+
+**The rule, R3.** It agrees with all 122 census pairs and all 30 probes. Touching tables (siblings, with at most
+bookmarks between them) are one table, unless:
+- **a table-wide property differs:**
+  - `tblStyle`;
+  - `tblpPr` (one floats, or both float at different positions);
+  - `bidiVisual`;
+  - the effective `tblLayout`, which is the old value from a `w:tblPrChange` when the current `tblPr` has none.
+    Word's re-saves write that `fixed` in: 5fbd8a7228's and 00f467c010's.
+- **or each table carries its own `w:tblPrChange`:** 61e3967518 and 29379c07bf, whose current and old properties are
+  otherwise alike.
+
+`tblW`, `jc`, `tblInd`, `tblBorders`, `tblCellMar`, `tblCellSpacing`, `shd` and `tblLook` never keep tables apart.
+Neither do `tblCaption` or `tblOverlap`. A content control around one table does (different parents), and so does a
+paragraph between them, even one whose mark is deleted (when the mark is shown).
+
+On the census, R3's first reason for each pair kept apart: `tblStyle` 46, `tblpPr` 14, `tblLayout` 7, both
+changed 5.
+
+**Still open (a gold-w19b if phase 1 needs them):**
+- **The two R3 clauses from the census alone.** Both tables with an identical `w:tblPrChange`; and a missing current
+  `tblLayout` read from the old one. The probes did not test either directly.
+- **The split Word's re-save makes** where a `w:tblPrChange` table meets wholly inserted rows (§2.1's 26 pairs).
+- **Layout in the other order:** A autofit, B fixed.
+- **A centred B narrower than the text width.**
+- **delmark with the mark hidden** (markup off), the view an accepting conversion has.
+- **Style band sizes and `tblDescription`.**
 
 ## 3. Impact
 
