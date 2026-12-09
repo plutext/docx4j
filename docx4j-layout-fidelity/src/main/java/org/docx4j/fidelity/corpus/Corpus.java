@@ -4433,6 +4433,7 @@ public final class Corpus {
 		PROBES.add(conflictingGridProbe());
 		for (String v : touchingVariants()) PROBES.add(touchingTablesProbe(v));
 		for (String g : fixedGridGroups()) PROBES.add(fixedGridProbe(g));
+		for (String v : floatPageVariants()) PROBES.add(floatPageProbe(v));
 		PROBES.add(emergencyBreakRunsProbe());
 		PROBES.add(cellIndentProbe());
 		for (int mode : new int[] { 12, 14, 15 }) PROBES.add(cellSpacingAutofitProbe(mode));
@@ -12015,6 +12016,93 @@ public final class Corpus {
 			sb.append("<w:tr>").append(trPr.length() > 0 ? "<w:trPr>" + trPr + "</w:trPr>" : "").append(cells).append("</w:tr>");
 		}
 		return sb.toString();
+	}
+
+	// ---------------------------------------------------------------- floating tables split and chained (17.3.9)
+
+	/** The variants of float-page-&lt;variant&gt; (CR-032 phase 5; register cause floating-table-offset-and-sides, its
+	 *  probes table-floating-page-chain and -page-above-flow; CR-098's floating splits).  @since 17.3.9 */
+	private static String[] floatPageVariants() {
+		return new String[] { "chain2-same", "chain2-apart", "chain4-apart", "above-flow", "above-flow-tall",
+			"above-flow-two", "split-text", "split-page" };
+	}
+
+	/** ec4df76243's position: page-anchored, centred in the margins, 114pt down the page. */
+	private static final String FLOAT_PAGE_TBLPPR = "<w:tblpPr w:leftFromText=\"180\" w:rightFromText=\"180\" "
+			+ "w:vertAnchor=\"page\" w:horzAnchor=\"margin\" w:tblpXSpec=\"center\" w:tblpY=\"2280\"/>";
+
+	private static final String FLOAT_TEXT_TBLPPR = "<w:tblpPr w:leftFromText=\"180\" w:rightFromText=\"180\" "
+			+ "w:vertAnchor=\"text\" w:horzAnchor=\"margin\" w:tblpXSpec=\"center\" w:tblpY=\"1\"/>";
+
+	private static int floatRevisionId;
+
+	/** A floating table: its name, w:tblpPr, fixed or autofit (null: neither stated), rows, and from which row (1-based;
+	 *  0 none) its rows are inserted by tracked change, with a w:tblPrChange whose old layout is fixed. */
+	private static String floatTbl(String name, String tblpPr, String layout, int rows, int insFrom, String tblPrChange) {
+		StringBuilder sb = new StringBuilder("<w:tbl><w:tblPr>").append(tblpPr)
+				.append("<w:tblW w:w=\"9026\" w:type=\"dxa\"/>").append(BORDERS)
+				.append(layout == null ? "" : "<w:tblLayout w:type=\"" + layout + "\"/>").append(TOUCH_LOOK)
+				.append(tblPrChange == null ? "" : tblPrChange).append("</w:tblPr>").append(grid(4513, 4513));
+		for (int r = 1; r <= rows; r++) {
+			boolean ins = insFrom > 0 && r >= insFrom;
+			String rev = " w:id=\"" + (floatRevisionId++) + "\" w:author=\"Probe\" w:date=\"2026-12-10T00:00:00Z\"";
+			sb.append("<w:tr>").append(ins ? "<w:trPr><w:ins" + rev + "/></w:trPr>" : "");
+			for (int c = 1; c <= 2; c++) {
+				String t = name + " r" + r + " c" + c;
+				String run = ins ? "<w:ins w:id=\"" + (floatRevisionId++) + "\" w:author=\"Probe\" w:date=\"2026-12-10T00:00:00Z\">"
+						+ txt(t) + "</w:ins>" : txt(t);
+				sb.append("<w:tc><w:tcPr><w:tcW w:w=\"4513\" w:type=\"dxa\"/></w:tcPr><w:p>").append(run).append("</w:p></w:tc>");
+			}
+			sb.append("</w:tr>");
+		}
+		return sb.append("</w:tbl>").toString();
+	}
+
+	/**
+	 * float-page-&lt;variant&gt; (17.3.9; CR-032 phase 5, register cause floating-table-offset-and-sides, CR-098's floating
+	 * splits).  Where Word puts page-anchored tables that follow one another, and a split floating table's parts:
+	 * chain2-same (two adjacent at one position, one layout: Word joins them), chain2-apart (the second autofit: apart;
+	 * stacked or overlapped?), chain4-apart (four, alternating layouts, the third 60 rows), above-flow (25 paragraphs,
+	 * then a table whose tblpY is above where the flow has reached: this page or the next?), above-flow-tall (the same,
+	 * 60 rows), above-flow-two (two apart at one position), split-text and split-page (a table with no w:tblLayout, a
+	 * w:tblPrChange whose old layout is fixed and its last rows inserted, which Word splits at the inserted rows: where it
+	 * puts the second part; text- and page-anchored).  Read the page and top of each table's first row, the re-save's
+	 * table count, and the following text's page.
+	 */
+	private static Probe floatPageProbe(String v) {
+		return new Probe("float-page-" + v,
+				"page-anchored floating tables in a chain, above the flow, or split at inserted rows (" + v + "): read each "
+				+ "table's page and top", () -> {
+			Doc d = Doc.create(15);
+			floatRevisionId = 9900;
+			int before = v.startsWith("above-flow") ? 25 : 10;
+			for (int i = 1; i <= before; i++) d.para("Before " + i + ": a line of text before the floating tables, long enough to read.").add();
+			java.util.List<String> t = new java.util.ArrayList<>();
+			String old = "<w:tblPrChange w:id=\"9890\" w:author=\"Probe\" w:date=\"2026-12-10T00:00:00Z\"><w:tblPr>"
+					+ "<w:tblW w:w=\"0\" w:type=\"auto\"/><w:tblInd w:w=\"113\" w:type=\"dxa\"/>" + BORDERS
+					+ "<w:tblLayout w:type=\"fixed\"/>" + TOUCH_LOOK + "</w:tblPr></w:tblPrChange>";
+			switch (v) {
+			case "chain2-same": t.add(floatTbl("A", FLOAT_PAGE_TBLPPR, "fixed", 3, 0, null)); t.add(floatTbl("B", FLOAT_PAGE_TBLPPR, "fixed", 3, 0, null)); break;
+			case "chain2-apart": t.add(floatTbl("A", FLOAT_PAGE_TBLPPR, "fixed", 3, 0, null)); t.add(floatTbl("B", FLOAT_PAGE_TBLPPR, null, 3, 0, null)); break;
+			case "chain4-apart":
+				t.add(floatTbl("A", FLOAT_PAGE_TBLPPR, "fixed", 3, 0, null)); t.add(floatTbl("B", FLOAT_PAGE_TBLPPR, null, 3, 0, null));
+				t.add(floatTbl("C", FLOAT_PAGE_TBLPPR, "fixed", 60, 0, null)); t.add(floatTbl("D", FLOAT_PAGE_TBLPPR, null, 3, 0, null));
+				break;
+			case "above-flow": t.add(floatTbl("A", FLOAT_PAGE_TBLPPR.replace("2280", "1440"), "fixed", 5, 0, null)); break;
+			case "above-flow-tall": t.add(floatTbl("A", FLOAT_PAGE_TBLPPR.replace("2280", "1440"), "fixed", 60, 0, null)); break;
+			case "above-flow-two":
+				t.add(floatTbl("A", FLOAT_PAGE_TBLPPR.replace("2280", "1440"), "fixed", 5, 0, null));
+				t.add(floatTbl("B", FLOAT_PAGE_TBLPPR.replace("2280", "1440"), null, 5, 0, null));
+				break;
+			case "split-text": t.add(floatTbl("A", FLOAT_TEXT_TBLPPR, null, 8, 5, old)); break;
+			case "split-page": t.add(floatTbl("A", FLOAT_PAGE_TBLPPR, null, 8, 5, old)); break;
+			default: throw new IllegalArgumentException(v);
+			}
+			// one after another, nothing between: touching tables
+			for (String x : t) d.add(rawTbl(x.substring("<w:tbl>".length(), x.length() - "</w:tbl>".length())));
+			for (int i = 1; i <= 10; i++) d.para("After " + i + ": a line of text after the floating tables, long enough to read.").add();
+			return d.pkg();
+		});
 	}
 
 	/** w:tblPr's children in their schema order (CT_TblPr), so a variant can replace or add one by name. */
