@@ -1,8 +1,10 @@
 # CR-098: touching tables joined as Word joins them
 
-Status: PROPOSED 2026-12-09, drafted on Jason's word. Asked "Touching tables: should I open a docx4j change request
-to join them as Word does?", he answered "yes to both" (the other was the gold-w13 round). Decisions D1 to D4 (§5)
-await him. Phase 0 (§6) is a Word round.
+Status: ACCEPTED 2026-12-09 (Jason: "CR-098 decisions as recommended"): D1 (a) a conversion pre-pass on a copy, a
+public utility later if asked; D2 (a) PDF via FO and HTML; D3 (b) a property, `docx4j.convert.out.joinTouchingTables`,
+default true; D4 (a) phase 0's Word round first. Phase 0 (§6) next. Drafted on Jason's word: asked "Touching tables:
+should I open a docx4j change request to join them as Word does?", he answered "yes to both" (the other was the
+gold-w13 round).
 
 ## 1. Background
 
@@ -84,7 +86,9 @@ ndb2's first cause (`fixed-table-conflicting-grid`, aeb0ace263, which also has t
 resolves a grid that disagrees with its cells. A joined grid is one such grid, so the two may share their rules.
 Phase 0 reads both.
 
-## 5. Decisions for Jason
+## 5. Decisions
+
+Decided 2026-12-09, all as recommended (Jason: "CR-098 decisions as recommended").
 
 | # | Decision | Options | Recommendation |
 |---|---|---|---|
