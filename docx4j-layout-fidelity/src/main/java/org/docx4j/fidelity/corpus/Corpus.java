@@ -4419,6 +4419,17 @@ public final class Corpus {
 		for (int mode : new int[] { 14, 15 }) PROBES.add(cantSplitMixedHeaderProbe(mode));
 		for (int mode : new int[] { 14, 15 }) PROBES.add(cantSplitTallerThanPageProbe(mode));
 		for (int mode : new int[] { 14, 15 }) PROBES.add(headingBeforeTallTableProbe(mode));
+		for (String spacing : new String[] { "auto480", "auto240", "exact28" }) PROBES.add(footnoteFitLineExtentProbe(spacing));
+		for (int mode : new int[] { 14, 15 }) PROBES.add(rowSplitLeadingProbe(mode));
+		PROBES.add(quoteBracketBreakProbe());
+		PROBES.add(wrapSquarePairParagraphProbe());
+		for (String shape : new String[] { "br-auto480", "br-auto360", "wrap-auto480", "wrap-auto360", "lines-auto360" })
+			PROBES.add(footnoteFitInsideParagraphProbe(shape));
+		PROBES.add(footnoteCitedLaterProbe());
+		PROBES.add(footnoteFitTallNotesProbe());
+		PROBES.add(wrapSquarePairEmptyAnchorProbe());
+		PROBES.add(breakClearProbe());
+		for (int mode : new int[] { 15, 14 }) PROBES.add(headerRowAtFootProbe(mode));
 		PROBES.add(conflictingGridProbe());
 		PROBES.add(emergencyBreakRunsProbe());
 		PROBES.add(cellIndentProbe());
@@ -12264,6 +12275,465 @@ public final class Corpus {
 				d.add(rawTbl(t.toString()));
 			}
 			d.para("after").add();
+			return d.pkg();
+		});
+	}
+
+	/** Liberation Serif 12pt's line pitch in Word, in twips, by line rule: single 13.8pt (276), 1.5 lines 20.7pt (414),
+	 *  double 27.6pt (552); an exact rule is its own value */
+	private static int serifPitchTwips(int line, boolean exact) {
+		return exact ? line : line * 276 / 240;
+	}
+
+	/** An empty-looking spacer paragraph of an exact height, labelled in small type, opening a case (on a new page but
+	 *  the first): the probes below step it across a line pitch so that the page foot falls at each point of a line */
+	private static String spacerXml(int heightTwips, boolean newPage, String label) {
+		return "<w:pPr>" + (newPage ? "<w:pageBreakBefore/>" : "") + "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"" + heightTwips
+				+ "\" w:lineRule=\"exact\"/></w:pPr>" + r("<w:rFonts w:ascii=\"" + SANS + "\" w:hAnsi=\"" + SANS + "\"/><w:sz w:val=\"16\"/>", label);
+	}
+
+	/** One line of Liberation Serif 12pt in its own paragraph, at this line rule */
+	private static String serifLineXml(String text, int line, boolean exact) {
+		return "<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"" + line + "\" w:lineRule=\"" + (exact ? "exact" : "auto")
+				+ "\"/></w:pPr>" + r("<w:rFonts w:ascii=\"" + SERIF + "\" w:hAnsi=\"" + SERIF + "\"/><w:sz w:val=\"24\"/>", text);
+	}
+
+	/**
+	 * footnote-fit-line-extent-{auto480,auto240,exact28} (17.3.9; ndb2 cause 6, register footnote-fit-line-extent,
+	 * 689072d58f).  Above a footnote area, does Word fit the page's last body line by its text (the glyphs' descent)
+	 * or by its whole line box (with the leading a double-spaced line carries below its baseline)?  689072d58f says
+	 * the box, from one document.  Each case is a page: a spacer of 20pt plus k/8 of a line pitch (k = 0 to 8), then
+	 * one-line paragraphs of Liberation Serif 12pt at the probe's line rule (double, single, or exact 28pt) running
+	 * past the foot, the first carrying a footnote of one line or of two (Liberation Serif 10pt, single).  Stepping the
+	 * spacer across a pitch puts the foot at every point of the last line once.  Read, per case, the last body line
+	 * on the case's first page, its baseline, and the first footnote line's baseline.
+	 * @since 17.3.9
+	 */
+	private static Probe footnoteFitLineExtentProbe(String spacing) {
+		boolean exact = spacing.startsWith("exact");
+		int line = "auto480".equals(spacing) ? 480 : "auto240".equals(spacing) ? 240 : 560;
+		int pitch = serifPitchTwips(line, exact);
+		int lines = 15840 / pitch + 2;
+		return new Probe("footnote-fit-line-extent-" + spacing,
+				"cases of one page: a spacer stepped across a line pitch, then " + spacing + " lines past the foot, the first with a "
+				+ "footnote of one or two lines.  Read per case the last body line on the page, its baseline, and the first "
+				+ "footnote baseline", () -> {
+			Doc d = Doc.create(15);
+			String twoLines = "This note runs to a second line, so that the footnote area is a line taller: it says nothing but "
+					+ "what it needs to fill the width of the column and wrap once onto a second line of its own.";
+			int c = 0;
+			for (int noteLines = 1; noteLines <= 2; noteLines++) {
+				for (int k = 0; k <= 8; k++, c++) {
+					String id = String.format("C%02d", c + 1);
+					d.add(rawP(spacerXml(400 + k * pitch / 8, c > 0, id + " " + spacing + " note " + noteLines + " k " + k)));
+					for (int i = 1; i <= lines; i++) {
+						P p = rawP(serifLineXml(id + " line " + i + " of the body", line, exact));
+						if (i == 1) {
+							p.getContent().add(d.footnoteRef("Note " + id + ". " + (noteLines == 1 ? "A one-line note." : twoLines), SERIF, 20));
+						}
+						d.add(p);
+					}
+				}
+			}
+			d.finishFootnotes();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * footnote-fit-inside-{br,wrap}-auto{480,360} and footnote-fit-inside-lines-auto360 (17.3.9; CR-001 §6.6 item 111,
+	 * the fork's fop/CR-078 §5).  gold-f4 measured a page's last body line above a footnote area where each line was
+	 * its own paragraph: double-spaced, Word counts the line's whole height.  On the corpus the fork's fix moved lines
+	 * where the break falls inside a paragraph, and at 1.5 spacing.  The same 18 one-page cases as
+	 * footnote-fit-line-extent (a spacer of 20pt plus k/8 of a pitch, k = 0 to 8; a 10pt footnote of one line or two,
+	 * cited on the first body line), the body Liberation Serif 12 past the foot, widow control off: "br", one
+	 * paragraph whose lines are labelled segments ended by w:br; "wrap", one paragraph of prose wrapping; "lines",
+	 * each line its own paragraph (the control, gold-f4 having the double-spaced one).  Read per case the last body
+	 * line on the page, its text bottom, and the first footnote line's top.
+	 * @since 17.3.9
+	 */
+	private static Probe footnoteFitInsideParagraphProbe(String shape) {
+		String kind = shape.substring(0, shape.indexOf('-'));
+		int line = shape.endsWith("480") ? 480 : 360;
+		int pitch = serifPitchTwips(line, false);
+		int lines = 15840 / pitch + 2;
+		return new Probe("footnote-fit-inside-" + shape,
+				"cases of one page: a spacer stepped across a line pitch, then " + shape + " past the foot, a footnote of one "
+				+ "or two lines cited on the first line, widow control off.  Read per case the last body line on the page, "
+				+ "its text bottom, and the first footnote line's top", () -> {
+			Doc d = Doc.create(15);
+			String twoLines = "This note runs to a second line, so that the footnote area is a line taller: it says nothing but "
+					+ "what it needs to fill the width of the column and wrap once onto a second line of its own.";
+			String rPr = "<w:rPr><w:rFonts w:ascii=\"" + SERIF + "\" w:hAnsi=\"" + SERIF + "\"/><w:sz w:val=\"24\"/></w:rPr>";
+			String pPr = "<w:pPr><w:widowControl w:val=\"0\"/><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"" + line
+					+ "\" w:lineRule=\"auto\"/></w:pPr>";
+			int c = 0;
+			for (int noteLines = 1; noteLines <= 2; noteLines++) {
+				for (int k = 0; k <= 8; k++, c++) {
+					String id = String.format("C%02d", c + 1);
+					d.add(rawP(spacerXml(400 + k * pitch / 8, c > 0, id + " " + shape + " note " + noteLines + " k " + k)));
+					R note = d.footnoteRef("Note " + id + ". " + (noteLines == 1 ? "A one-line note." : twoLines), SERIF, 20);
+					if ("lines".equals(kind)) {
+						for (int i = 1; i <= lines; i++) {
+							P p = rawP(pPr + "<w:r>" + rPr + "<w:t xml:space=\"preserve\">" + id + " line " + i + " of the body</w:t></w:r>");
+							if (i == 1) p.getContent().add(note);
+							d.add(p);
+						}
+					} else if ("br".equals(kind)) {
+						StringBuilder x = new StringBuilder(pPr);
+						for (int i = 1; i <= lines; i++) {
+							x.append("<w:r>").append(rPr).append(i > 1 ? "<w:br/>" : "").append("<w:t xml:space=\"preserve\">")
+									.append(id).append(" line ").append(i).append(" of the paragraph</w:t></w:r>");
+						}
+						P p = rawP(x.toString());
+						p.getContent().add(1, note); // after the first line's run
+						d.add(p);
+					} else {
+						// the note cited on the first line: its first words a run of their own, the note, then the rest
+						P p = rawP(pPr + "<w:r>" + rPr + "<w:t xml:space=\"preserve\">" + id + " The first words</w:t></w:r>"
+								+ "<w:r>" + rPr + "<w:t xml:space=\"preserve\"> " + esc(prose(lines * 2, c)) + "</w:t></w:r>");
+						p.getContent().add(1, note);
+						d.add(p);
+					}
+				}
+			}
+			d.finishFootnotes();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * wrap-square-pair-empty-anchor (17.3.9; the fork's fop/CR-079 §7, ndb a4a4ad540d).  Two square-wrapped pictures
+	 * anchored at the page's top leave a 133pt gap between their sides; Word sets a4a4ad540d's following text below
+	 * both, where gold-w12's anchor paragraphs, which held text, had their lines in the gap.  Is the difference the
+	 * empty anchor paragraph?  A4, mode 15; the right picture 150 x 74.6pt at column x 301.3, offset 0, the left 150 x
+	 * 62.2pt at x 0, offset 12.4pt, so both end 74.6pt below the paragraph's top; wrapSquare bothSides, distances
+	 * 0 0 9 9.  Cases, each opening a page: E1 an empty centred 10pt anchor paragraph; E2 the same holding one word;
+	 * E3 E1 then a one-line centred paragraph.  Then "Call for Applications" (centred 14pt, 12pt after) and a
+	 * paragraph of prose.  Read where each line falls: in the gap or below the band.
+	 * @since 17.3.9
+	 */
+	private static Probe wrapSquarePairEmptyAnchorProbe() {
+		return new Probe("wrap-square-pair-empty-anchor",
+				"two square-wrapped pictures leaving a 133pt gap, anchored in an empty paragraph (E1), one holding a word (E2), "
+				+ "an empty one then a line (E3).  Read where the following lines fall: in the gap or below the band", () -> {
+			Doc d = Doc.create(15);
+			final long PT = 12700, DIST = 9 * PT;
+			String[] cases = { "E1", "E2", "E3" };
+			for (int c = 0; c < cases.length; c++) {
+				String id = cases[c];
+				R right = d.positionedImage(300, 149, 150 * PT, Math.round(74.6 * PT), "square", "bothSides", 0, 0, DIST, DIST,
+						"column", null, Math.round(301.3 * PT), "paragraph", null, 0, 2);
+				R left = d.positionedImage(300, 124, 150 * PT, Math.round(62.2 * PT), "square", "bothSides", 0, 0, DIST, DIST,
+						"column", null, 0, "paragraph", null, Math.round(12.4 * PT), 1);
+				Doc.Para p = d.para().noLabel().font(SANS, 20).jc(JcEnumeration.CENTER);
+				if (c > 0) p.pageBreakBefore();
+				p.run(right).run(left);
+				if ("E2".equals(id)) p.text("Word");
+				p.add();
+				if ("E3".equals(id)) d.para("A one-line paragraph").noLabel().font(SANS, 20).jc(JcEnumeration.CENTER).add();
+				d.para("Call for Applications").noLabel().font(SANS, 28).jc(JcEnumeration.CENTER).after(240).add();
+				d.para(prose(4, c)).noLabel().font(SERIF, 24).add();
+				d.para("case " + id).noLabel().font(SANS, 16).add();
+			}
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * br-clear (17.3.9; ndb a4a4ad540d, whose anchor paragraph ends in {@code <w:br w:type="textWrapping"
+	 * w:clear="all"/>}, and af540c50e4).  Where does Word set what follows a break that clears floating objects?
+	 * A4, mode 15; two square-wrapped pictures at the page's top, the right 150 x 74.6pt at column x 301.3 (offset 0,
+	 * its foot 146.6pt below the paragraph's top), the left 150 x 47.6pt at x 0 (offset 12.4pt, foot 60pt sooner),
+	 * distances 0 0 9 9.  Cases, each opening a page, then "Call for Applications" and prose: K1 the pictures in an
+	 * empty centred anchor paragraph ending in a clear="all" break (a4a4ad540d); K2 the same, clear="left"; K3
+	 * clear="right"; K4 an anchor paragraph "Before the break" + clear="all" + "after the break" (mid-paragraph); K5
+	 * the pictures in an empty paragraph, then a paragraph holding only a clear="all" break (af540c50e4).  Read where
+	 * each line falls: beside the pictures, below the left one, or below both.
+	 * @since 17.3.9
+	 */
+	private static Probe breakClearProbe() {
+		return new Probe("br-clear",
+				"two square-wrapped pictures ending at different heights, then a clear break: all, left, right, mid-paragraph, "
+				+ "in a paragraph of its own.  Read where the following lines fall", () -> {
+			Doc d = Doc.create(15);
+			final long PT = 12700, DIST = 9 * PT;
+			String[][] cases = { { "K1", "all" }, { "K2", "left" }, { "K3", "right" }, { "K4", "all" }, { "K5", "all" } };
+			String rPr = "<w:rPr><w:rFonts w:ascii=\"" + SANS + "\" w:hAnsi=\"" + SANS + "\"/><w:sz w:val=\"20\"/></w:rPr>";
+			for (int c = 0; c < cases.length; c++) {
+				String id = cases[c][0], clear = cases[c][1];
+				R right = d.positionedImage(300, 149, 150 * PT, Math.round(74.6 * PT), "square", "bothSides", 0, 0, DIST, DIST,
+						"column", null, Math.round(301.3 * PT), "paragraph", null, 0, 2);
+				R left = d.positionedImage(300, 95, 150 * PT, Math.round(47.6 * PT), "square", "bothSides", 0, 0, DIST, DIST,
+						"column", null, 0, "paragraph", null, Math.round(12.4 * PT), 1);
+				String brXml = "<w:r>" + rPr + "<w:br w:type=\"textWrapping\" w:clear=\"" + clear + "\"/></w:r>";
+				String pPr = "<w:pPr>" + (c > 0 ? "<w:pageBreakBefore/>" : "") + "<w:jc w:val=\"center\"/></w:pPr>";
+				if ("K5".equals(id)) {
+					P anchor = rawP(pPr);
+					anchor.getContent().add(right); anchor.getContent().add(left);
+					d.add(anchor);
+					d.add(rawP("<w:pPr><w:jc w:val=\"center\"/></w:pPr>" + brXml));
+				} else {
+					String text = "K4".equals(id) ? "<w:r>" + rPr + "<w:t>Before the break</w:t></w:r>" + brXml
+							+ "<w:r>" + rPr + "<w:t>after the break</w:t></w:r>" : brXml;
+					P anchor = rawP(pPr + text);
+					anchor.getContent().add(0, left); anchor.getContent().add(0, right);
+					d.add(anchor);
+				}
+				d.para("Call for Applications").noLabel().font(SANS, 28).jc(JcEnumeration.CENTER).after(240).add();
+				d.para(prose(4, c)).noLabel().font(SERIF, 24).add();
+				d.para("case " + id + ", clear " + clear).noLabel().font(SANS, 16).add();
+			}
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * table-header-row-at-foot[-compat14] (17.3.9; gold-w13: Word kept 5fbd8a7228's w:tblHeader row whole without
+	 * w:cantSplit when it was taller than the page; does it split one that fits?).  A4, every line exact 14pt, so 49
+	 * to a page with 11.9pt over.  Each case opens a page with filler lines leaving room for k lines (k = 1, 2), then a
+	 * table, no borders, cell margins 0: a first row of three lines, then three one-line rows.  H1/H2 the first row
+	 * w:tblHeader (no w:cantSplit); R1/R2 the same row plain (the control, which Word may split).  Read on which page
+	 * each line of the first row falls, and whether a repeated header follows on the next.
+	 * @since 17.3.9
+	 */
+	private static Probe headerRowAtFootProbe(int mode) {
+		return new Probe("table-header-row-at-foot" + (mode == 15 ? "" : "-compat" + mode),
+				"a three-line first row, w:tblHeader without w:cantSplit (H) or plain (R), starting where only 1 or 2 of its "
+				+ "lines fit.  Read on which page each of its lines falls", () -> {
+			Doc d = Doc.create(mode);
+			String sp = "<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"280\" w:lineRule=\"exact\"/></w:pPr>";
+			String[][] cases = { { "H1", "1", "h" }, { "H2", "2", "h" }, { "R1", "1", "r" }, { "R2", "2", "r" } };
+			for (int c = 0; c < cases.length; c++) {
+				String id = cases[c][0]; int k = Integer.parseInt(cases[c][1]); boolean header = "h".equals(cases[c][2]);
+				for (int i = 1; i <= 49 - k; i++) {
+					Doc.Para p = d.para(id + " filler " + i).noLabel().font(SERIF, 24).line(280, STLineSpacingRule.EXACT);
+					if (i == 1 && c > 0) p.pageBreakBefore();
+					p.add();
+				}
+				StringBuilder t = new StringBuilder("<w:tblPr><w:tblW w:w=\"9026\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>"
+						+ "<w:tblCellMar><w:top w:w=\"0\" w:type=\"dxa\"/><w:left w:w=\"108\" w:type=\"dxa\"/><w:bottom w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"108\" w:type=\"dxa\"/></w:tblCellMar>"
+						+ "</w:tblPr>" + grid(4513, 4513));
+				t.append("<w:tr>").append(header ? "<w:trPr><w:tblHeader/></w:trPr>" : "")
+						.append("<w:tc><w:tcPr><w:tcW w:w=\"4513\" w:type=\"dxa\"/></w:tcPr>");
+				for (int i = 1; i <= 3; i++) t.append("<w:p>").append(sp).append(txt(id + " first row line " + i)).append("</w:p>");
+				t.append("</w:tc>").append(tc(4513, null, sp.replace("<w:pPr>", "<w:pPr>") + txt(id + (header ? " header" : " row 1")))).append("</w:tr>");
+				for (int r = 2; r <= 4; r++) {
+					t.append("<w:tr>").append(tc(4513, null, sp + txt(id + " row " + r))).append(tc(4513, null, sp + txt(id + " r" + r))).append("</w:tr>");
+				}
+				d.add(rawTbl(t.toString()));
+				d.para("case " + id + ", mode " + mode).noLabel().font(SANS, 16).add();
+			}
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * footnote-fit-tall-notes-auto480 (17.3.9; CR-001 §6.6 item 111, the fork's fop/CR-078 §5: real 2451 p15, a
+	 * paragraph's last double-spaced line above 41 lines of notes, which Word keeps and the fork's r124 moved).
+	 * gold-f4's cases under a tall note area: a spacer of 20pt plus k/8 of a pitch (k = 0 to 8), then double-spaced
+	 * one-line paragraphs of Liberation Serif 12 past the foot, widow control off; the first three lines cite a note
+	 * each, every note four lines (12 lines of notes, cases C01-C09) or ten (30 lines, C10-C18), Liberation Serif 10
+	 * single.  Read per case the last body line on the page, its text bottom, and the first footnote line's top.
+	 * @since 17.3.9
+	 */
+	private static Probe footnoteFitTallNotesProbe() {
+		int line = 480, pitch = serifPitchTwips(line, false), lines = 15840 / pitch + 2;
+		return new Probe("footnote-fit-tall-notes-auto480",
+				"cases of one page: a spacer stepped across a line pitch, then double-spaced lines past the foot, three notes "
+				+ "of 4 or 10 lines cited on the first three.  Read per case the last body line on the page, its text bottom, "
+				+ "and the first footnote line's top", () -> {
+			Doc d = Doc.create(15);
+			String sentence = "This note goes on for as many lines as the case needs, saying nothing but what fills the width. ";
+			int c = 0;
+			for (int noteLines : new int[] { 4, 10 }) {
+				StringBuilder text = new StringBuilder();
+				// about 95 characters a 10pt line in a 451pt measure: one sentence a line, near enough
+				for (int i = 0; i < noteLines; i++) text.append(sentence);
+				for (int k = 0; k <= 8; k++, c++) {
+					String id = String.format("C%02d", c + 1);
+					d.add(rawP(spacerXml(400 + k * pitch / 8, c > 0, id + " auto480 notes 3 x " + noteLines + " k " + k)));
+					for (int i = 1; i <= lines; i++) {
+						P p = rawP("<w:pPr><w:widowControl w:val=\"0\"/><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"" + line
+								+ "\" w:lineRule=\"auto\"/></w:pPr>" + r("<w:rFonts w:ascii=\"" + SERIF + "\" w:hAnsi=\"" + SERIF
+								+ "\"/><w:sz w:val=\"24\"/>", id + " line " + i + " of the body"));
+						if (i <= 3) p.getContent().add(d.footnoteRef("Note " + id + "." + i + ". " + text.toString().trim(), SERIF, 20));
+						d.add(p);
+					}
+				}
+			}
+			d.finishFootnotes();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * footnote-cited-later (17.3.9; the fork's fop/CR-078 §5, real 4899 p2: a page with no footnote drawn, which the
+	 * fork's breaker measured with 36.6pt of notes pending).  Two cases, each opening a page: one-line paragraphs of
+	 * Liberation Serif 12, double-spaced (A, 75 of them) and single (B, 140), the only footnote cited on line 60 (A) and
+	 * 120 (B), so on the third page.  Read per page the last body line and its text bottom: Word's pages before the
+	 * citation carry no note.
+	 * @since 17.3.9
+	 */
+	private static Probe footnoteCitedLaterProbe() {
+		return new Probe("footnote-cited-later",
+				"one-line paragraphs over three pages, double (A) and single (B), the one footnote cited on the third page.  "
+				+ "Read per page the last body line and its bottom", () -> {
+			Doc d = Doc.create(15);
+			String[][] cs = { { "A", "480", "75", "60" }, { "B", "240", "140", "120" } };
+			for (int c = 0; c < cs.length; c++) {
+				int line = Integer.parseInt(cs[c][1]), n = Integer.parseInt(cs[c][2]), cite = Integer.parseInt(cs[c][3]);
+				for (int i = 1; i <= n; i++) {
+					String pPr = "<w:pPr>" + (i == 1 && c > 0 ? "<w:pageBreakBefore/>" : "") + "<w:widowControl w:val=\"0\"/>"
+							+ "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"" + line + "\" w:lineRule=\"auto\"/></w:pPr>";
+					P p = rawP(pPr + r("<w:rFonts w:ascii=\"" + SERIF + "\" w:hAnsi=\"" + SERIF + "\"/><w:sz w:val=\"24\"/>",
+							cs[c][0] + " line " + i + " of the body"));
+					if (i == cite) p.getContent().add(d.footnoteRef("Note " + cs[c][0] + ", cited on line " + cite + ".", SERIF, 20));
+					d.add(p);
+				}
+			}
+			d.finishFootnotes();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * row-split-leading[-compat14] (17.3.9; ndb2 cause 24, register row-split-keeps-leading, aeb0ace263).  Inside a
+	 * table cell, when a row splits at the page foot, does Word fit the last line by its text box, as it does in the
+	 * body (the leading dropped at the bottom of a page), or with its leading?  aeb0ace263 says with the leading, from
+	 * one row.  Each case is a page: a spacer of 20pt plus k/8 of a line pitch (k = 0 to 8), then one-line paragraphs
+	 * of Liberation Serif 12pt, double or 1.5-spaced, running past the foot: in one cell of a one-row table that may
+	 * split (no borders, no cell margins top or bottom), or in the body as the control.  Read, per case, the last line
+	 * on the case's first page and the first line of the next.
+	 * @since 17.3.9
+	 */
+	private static Probe rowSplitLeadingProbe(int mode) {
+		return new Probe("row-split-leading" + (mode == 15 ? "" : "-compat" + mode),
+				"cases of one page: a spacer stepped across a line pitch, then double or 1.5-spaced lines past the foot, in a "
+				+ "table cell that splits or in the body.  Read per case the last line on the page and the first of the next", () -> {
+			Doc d = Doc.create(mode);
+			int c = 0;
+			for (int line : new int[] { 480, 360 }) {
+				int pitch = serifPitchTwips(line, false);
+				int lines = 15840 / pitch + 2;
+				for (boolean inTable : new boolean[] { true, false }) {
+					for (int k = 0; k <= 8; k++, c++) {
+						String id = String.format("C%02d", c + 1);
+						d.add(rawP(spacerXml(400 + k * pitch / 8, c > 0, id + " line " + line + (inTable ? " cell" : " body") + " k " + k + ", mode " + mode)));
+						StringBuilder ps = new StringBuilder();
+						for (int i = 1; i <= lines; i++) {
+							ps.append("<w:p>").append(serifLineXml(id + " line " + i + (inTable ? " in the cell" : " in the body"), line, false)).append("</w:p>");
+						}
+						if (inTable) {
+							d.add(rawTbl("<w:tblPr><w:tblW w:w=\"9026\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/>"
+									+ "<w:tblCellMar><w:top w:w=\"0\" w:type=\"dxa\"/><w:left w:w=\"0\" w:type=\"dxa\"/><w:bottom w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"0\" w:type=\"dxa\"/></w:tblCellMar>"
+									+ "</w:tblPr>" + grid(9026) + "<w:tr><w:tc><w:tcPr><w:tcW w:w=\"9026\" w:type=\"dxa\"/></w:tcPr>" + ps + "</w:tc></w:tr>"));
+						} else {
+							for (int i = 1; i <= lines; i++) {
+								d.add(rawP(serifLineXml(id + " line " + i + " in the body", line, false)));
+							}
+						}
+					}
+				}
+			}
+			d.para("end").noLabel().add();
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * linebreak-quote-bracket (17.3.9; ndb2 cause 17, the fork's item 109 and fop/CR-076).  UAX #14 before 15.1 held a
+	 * quote, spaces and an opening bracket together (LB15, QU SP* x OP); 15.1 replaced that with LB15a/b, so a final
+	 * quote (Pf) or a straight one breaks at the space and an initial quote (Pi) preceded by a space, bracket, quote or
+	 * the start does not.  547e741fe3 shows Word breaking at `family” (p.`; the initial quote is unmeasured.  Each
+	 * paragraph's first line ends at its right indent d points after the quote (d = 1 to 15, and 30 where all fits):
+	 * the quote fits, the bracket does not.  Eight shapes: `family” (p.`, `family" (p.`, `family“ (p.`, `family “ (p.`,
+	 * `family « (p.`, `family» (p.`, `family”(p.`, `family “(p.`.  Read per paragraph where the first line ends.
+	 * @since 17.3.9
+	 */
+	private static Probe quoteBracketBreakProbe() {
+		return new Probe("linebreak-quote-bracket",
+				"paragraphs whose first line ends d points after a quote before an opening bracket, for final, straight and "
+				+ "initial quotes, with and without the space.  Read per paragraph where the first line ends", () -> {
+			Doc d = Doc.create(15);
+			String[][] shapes = { { "Pf", "family”", " (p. 133)" }, { "straight", "family\"", " (p. 133)" },
+					{ "Pi", "family“", " (p. 133)" }, { "Pi after space", "family “", " (p. 133)" },
+					{ "Pi guillemet after space", "family «", " (p. 133)" }, { "Pf guillemet", "family»", " (p. 133)" },
+					{ "Pf no space", "family”", "(p. 133)" }, { "Pi after space, no space", "family “", "(p. 133)" } };
+			int[] ds = { 1, 3, 5, 7, 9, 11, 13, 15, 30 };
+			for (int s = 0; s < shapes.length; s++) {
+				d.para("Shape Q" + (s + 1) + ": " + shapes[s][0]).noLabel().font(SANS, 18).before(240).add();
+				for (int dp : ds) {
+					String head = String.format("Q%d-%02d Then he said this to the whole ", s + 1, dp) + shapes[s][1];
+					double w = Doc.advancePoints(head, SERIF, 24);
+					int right = 9026 - (int) Math.round((w + dp) * 20);
+					d.para(head + shapes[s][2] + ". The moral model continues on the next line of the paragraph.").noLabel()
+							.ind(0, right, null, null).add();
+				}
+			}
+			return d.pkg();
+		});
+	}
+
+	/**
+	 * wrap-square-pair-paragraph (17.3.9; the fork's CR-001 §6.6 item 110, fault 1, and fop/CR-077 §3, §6; real2
+	 * 5604's first paragraph).  Two square-wrapped pictures anchored in one paragraph: does Word wrap that
+	 * paragraph's own lines around both, and how are two pictures leaving a segment between them laid on a page after
+	 * the flow's first?  Letter, 1in margins, mode 15; every picture wrapSquare bothSides, distances 0 0 9 9, its
+	 * horizontal position from the column and its vertical from the paragraph.
+	 * A cases, each opening a page: a centred 18pt paragraph "Universidad Nacional Autónoma de México" holding two
+	 * 100 x 120pt pictures, the right at x 386.4 anchored first, the left at x -19.6, both at -25pt (clamped to the
+	 * page's body, as 5604's are); then three centred one-line paragraphs and a left-aligned one of prose.  A1 that;
+	 * A2 the left anchored first; A3 at 0pt; A4 the right only; A5 the left only; A6 as A1 with the text left-aligned.
+	 * B cases: the anchor paragraph, holding a 100 x 40pt picture at x 0 and a 222 x 40pt one at x 232.8, both at
+	 * 13.25pt (a 114.8pt segment between their sides), then a long paragraph; B1 on page 2's 13th line after 58 exact
+	 * 14pt lines that flow on from page 1, B2 on page 1's 13th line.  Each case ends with its label.  Read the
+	 * pictures' rectangles, each line's x extent and y for the anchor paragraph and the next three, and for B how the
+	 * band's lines lie between the pictures, word by word.
+	 * @since 17.3.9
+	 */
+	private static Probe wrapSquarePairParagraphProbe() {
+		return new Probe("wrap-square-pair-paragraph",
+				"two square-wrapped pictures anchored in one paragraph: A1-A6 a centred heading between two logos at the page's "
+				+ "top (real2 5604), B1/B2 a pair leaving a segment, on a later page and on the first.  Read the pictures, the "
+				+ "lines' x and y, and the band's lines", () -> {
+			Doc d = Doc.create(15);
+			d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 1440);
+			final long PT = 12700, DIST = 9 * PT;
+			String heading = "Universidad Nacional Autónoma de México";
+			String[] after = { "Facultad de Ingeniería", "Laboratorio de Principios de Mecatrónica", "Reporte de prácticas" };
+			String[] cases = { "A1", "A2", "A3", "A4", "A5", "A6" };
+			for (int c = 0; c < cases.length; c++) {
+				String id = cases[c];
+				long v = "A3".equals(id) ? 0 : -25 * PT;
+				R right = "A5".equals(id) ? null : d.positionedImage(200, 240, 100 * PT, 120 * PT, "square", "bothSides", 0, 0, DIST, DIST,
+						"column", null, Math.round(386.4 * PT), "paragraph", null, v, 2);
+				R left = "A4".equals(id) ? null : d.positionedImage(200, 240, 100 * PT, 120 * PT, "square", "bothSides", 0, 0, DIST, DIST,
+						"column", null, Math.round(-19.6 * PT), "paragraph", null, v, 1);
+				Doc.Para p = d.para().noLabel().font(SANS, 36).jc("A6".equals(id) ? JcEnumeration.LEFT : JcEnumeration.CENTER);
+				if (c > 0) p.pageBreakBefore();
+				if ("A2".equals(id)) { p.run(left); p.run(right); }
+				else { if (right != null) p.run(right); if (left != null) p.run(left); }
+				p.text(heading).add();
+				for (String a : after) d.para(a).noLabel().font(SANS, 28).jc("A6".equals(id) ? JcEnumeration.LEFT : JcEnumeration.CENTER).add();
+				d.para(prose(3, c)).noLabel().font(SERIF, 24).after(120).add();
+				d.para("case " + id).noLabel().font(SANS, 16).add();
+			}
+			for (String id : new String[] { "B1", "B2" }) {
+				int before = "B1".equals(id) ? 58 : 12;
+				for (int i = 1; i <= before; i++) {
+					Doc.Para p = d.para(id + " line " + i).noLabel().font(SERIF, 24).line(280, STLineSpacingRule.EXACT);
+					if (i == 1) p.pageBreakBefore();
+					p.add();
+				}
+				R l = d.positionedImage(200, 80, 100 * PT, 40 * PT, "square", "bothSides", 0, 0, DIST, DIST,
+						"column", null, 0, "paragraph", null, Math.round(13.25 * PT), 1);
+				R r = d.positionedImage(444, 80, 222 * PT, 40 * PT, "square", "bothSides", 0, 0, DIST, DIST,
+						"column", null, Math.round(232.8 * PT), "paragraph", null, Math.round(13.25 * PT), 2);
+				d.para().noLabel().font(SERIF, 24).run(l).run(r).text(id + " anchor paragraph").add();
+				d.para(id + " follows: " + prose(8, before)).noLabel().font(SERIF, 24).add();
+				d.para("case " + id).noLabel().font(SANS, 16).add();
+			}
 			return d.pkg();
 		});
 	}
