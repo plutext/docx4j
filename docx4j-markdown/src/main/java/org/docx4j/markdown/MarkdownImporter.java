@@ -79,7 +79,13 @@ public class MarkdownImporter {
 		document.accept(visitor);
 
 		List<Object> content = visitor.getResults();
-		pkg.getMainDocumentPart().getContent().addAll(content);
+		List<Object> body = pkg.getMainDocumentPart().getContent();
+		// a body ending in a table, and a markdown starting with one: Word would read them as one (docx4j CR-098)
+		if (MarkdownToWmlVisitor.endsWithTable(body) && !content.isEmpty()
+				&& org.docx4j.XmlUtils.unwrap(content.get(0)) instanceof org.docx4j.wml.Tbl) {
+			content.add(0, org.docx4j.jaxb.Context.getWmlObjectFactory().createP());
+		}
+		body.addAll(content);
 		return content;
 	}
 

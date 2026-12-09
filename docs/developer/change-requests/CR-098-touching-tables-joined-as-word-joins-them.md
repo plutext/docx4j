@@ -1,8 +1,8 @@
 # CR-098: touching tables joined as Word joins them
 
 Status: DONE 2026-12-10, all phases (§6). Open beyond it: an indented B's narrowed columns
-(`fixed-table-conflicting-grid`, §4.1), floating tables never split (§4.1), docx4j-markdown's importer writing touching
-tables (§4.3, with Jason).
+(`fixed-table-conflicting-grid`, §4.1), floating tables never split (§4.1). docx4j-markdown's importer no longer writes
+touching tables (§4.3).
 
 ACCEPTED 2026-12-09 (Jason: "CR-098 decisions as recommended"): D1 (a) a conversion pre-pass on a copy, a
 public utility later if asked; D2 (a) PDF via FO and HTML; D3 (b) a property, `docx4j.convert.out.joinTouchingTables`,
@@ -417,8 +417,15 @@ port's call:
 **Found on the way: docx4j's own writers.** docx4j-markdown's `MarkdownImporter` writes two GFM tables in a row as
 touching tables. It gives every table the TableGrid style and an auto width, so by R3 Word opens them as one. Measured
 2026-12-10: the body's blocks are `Tbl Tbl`, with nothing between. An empty paragraph between them keeps them two
-(gold-w19 `paragraph`). Not fixed here, since it is outside this CR's outputs. docx4j-ImportXHTML (adjacent
-`<table>`s) and the editor's view are not checked.
+(gold-w19 `paragraph`).
+- **Fixed 2026-12-10** (Jason: "insert an empty w:p between them"). `MarkdownToWmlVisitor` writes an empty `w:p`
+  before a table that would follow a table, and before HTML-imported content (`IMPORT_XHTML`) that starts with one.
+  `importToMainDocumentPart` does the same where the body already ends in a table.
+- **Tests:** `MarkdownImportExtensionsTest`, 5 new. Tables in a row are kept apart; nothing is added where a
+  paragraph already stands between them; an import after a body ending in a table; two tables in the HTML output;
+  and two GFM tables after a round trip, since the exporter drops empty paragraphs.
+- **The ports** got the ruling: their writers take the same form.
+- **Not checked:** docx4j-ImportXHTML (adjacent `<table>`s) and the editor's view.
 
 ## 5. Decisions
 

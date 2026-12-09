@@ -54,6 +54,9 @@ Changes in Version 17.3.9
 ### HTML output
 - Touching tables are written as one `table` where Word draws them as one, as for PDF: one grid uniting their columns, the first's header rows in `thead` and the second's borders on its own cells. The same property turns this off (CR-098).
 
+### Markdown
+- Importing Markdown, two tables in a row get an empty paragraph between them. Word read them as one table, since they share a style (CR-098).
+
 ### Fonts
 - Font discovery is deterministic. A family found in more than one place (docx4j's font jars, installed copies, a variable font) takes all its faces from one source: the one with the most of the four faces Word uses, then docx4j's jars before installed copies (`docx4j.fonts.preferInstalled=true` reverses that), then by path; each such family is logged at INFO. Until now which copy was used turned on the order the file system listed its folders in, so one document could render differently on two machines with the same fonts, and a family could mix copies.
 - Of several faces registered under one name, the plainest is chosen by the face's own style and weight, and Adobe's `-It` files (Source Sans 3 Italic) are recognised as italic: Source Sans 3, a stand-in for Segoe UI, was set in its italic.

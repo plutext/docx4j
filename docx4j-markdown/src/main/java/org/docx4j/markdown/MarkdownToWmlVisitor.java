@@ -295,6 +295,9 @@ class MarkdownToWmlVisitor extends AbstractVisitor {
 		case IMPORT_XHTML:
 			List<Object> converted = XhtmlFallback.tryConvert(pkg, htmlBlock.getLiteral());
 			if (converted != null) {
+				if (!converted.isEmpty() && org.docx4j.XmlUtils.unwrap(converted.get(0)) instanceof Tbl) {
+					separateFromPrecedingTable();
+				}
 				results.addAll(converted);
 			}
 			break;
@@ -643,7 +646,25 @@ class MarkdownToWmlVisitor extends AbstractVisitor {
 		}
 		tbl.setTblGrid(tblGrid);
 
+		separateFromPrecedingTable();
 		results.add(tbl);
+	}
+
+	/**
+	 * Word reads a table followed at once by another as one table, unless their style, float, direction or layout
+	 * differ (docx4j CR-098), and two GFM tables in a row agree in all four. An empty paragraph between them keeps
+	 * them two, as Word keeps them.
+	 * @since 17.3.9
+	 */
+	private void separateFromPrecedingTable() {
+		if (endsWithTable(results)) {
+			results.add(factory.createP());
+		}
+	}
+
+	/** Whether the last of these blocks is a table. */
+	static boolean endsWithTable(List<Object> blocks) {
+		return !blocks.isEmpty() && org.docx4j.XmlUtils.unwrap(blocks.get(blocks.size() - 1)) instanceof Tbl;
 	}
 
 	/** The section's page width minus margins; A4 with 1in margins if unstated. */

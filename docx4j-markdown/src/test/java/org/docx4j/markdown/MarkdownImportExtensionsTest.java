@@ -142,6 +142,60 @@ public class MarkdownImportExtensionsTest {
 		assertTrue(html.contains("ant"));
 	}
 
+	// ------------------------------------------------------------- tables in a row (docx4j CR-098)
+
+	private static final String TABLE_MD_3 = "| a | b | c |\n|---|---|---|\n| 1 | 2 | 3 |\n";
+
+	/** Word reads touching tables of one style as one table: an empty paragraph keeps two GFM tables two. */
+	@Test
+	public void tablesInARowKeptApart() throws Exception {
+		List<Object> c = content(convert(TABLE_MD + "\n" + TABLE_MD_3));
+		assertEquals(3, c.size());
+		assertTrue(XmlUtils.unwrap(c.get(0)) instanceof Tbl);
+		assertTrue(((P) XmlUtils.unwrap(c.get(1))).getContent().isEmpty());
+		assertEquals(3, ((Tbl) XmlUtils.unwrap(c.get(2))).getTblGrid().getGridCol().size());
+	}
+
+	@Test
+	public void noParagraphAddedWhereOneStandsBetween() throws Exception {
+		List<Object> c = content(convert(TABLE_MD + "\nbetween\n\n" + TABLE_MD_3));
+		assertEquals(3, c.size());
+		assertEquals("between", text(c.get(1)));
+	}
+
+	@Test
+	public void tableImportedAfterABodyEndingInATable() throws Exception {
+		WordprocessingMLPackage pkg = convert(TABLE_MD);
+		List<Object> added = new MarkdownImporter().importToMainDocumentPart(TABLE_MD_3, pkg);
+		assertEquals("the empty paragraph and the table", 2, added.size());
+		List<Object> c = content(pkg);
+		assertEquals(3, c.size());
+		assertTrue(XmlUtils.unwrap(c.get(0)) instanceof Tbl);
+		assertTrue(((P) XmlUtils.unwrap(c.get(1))).getContent().isEmpty());
+		assertTrue(XmlUtils.unwrap(c.get(2)) instanceof Tbl);
+	}
+
+	/** The HTML output joins touching tables as Word does (CR-098); two GFM tables stay two. */
+	@Test
+	public void tablesInARowStayTwoInHtml() throws Exception {
+		String html = toHtml(convert(TABLE_MD + "\n" + TABLE_MD_3));
+		assertEquals(2, html.split("<table", -1).length - 1);
+	}
+
+	@Test
+	public void tablesInARowRoundTrip() throws Exception {
+		String md = new MarkdownExporter().export(convert(TABLE_MD + "\n" + TABLE_MD_3));
+		assertEquals("two GFM tables: " + md, 2, countDelimiterRows(md));
+	}
+
+	private static int countDelimiterRows(String md) {
+		int n = 0;
+		for (String line : md.split("\n")) {
+			if (line.matches("\\|(\\s*:?-+:?\\s*\\|)+\\s*")) n++;
+		}
+		return n;
+	}
+
 	private static String toHtml(WordprocessingMLPackage pkg) throws Exception {
 		org.docx4j.convert.out.HTMLSettings settings = org.docx4j.Docx4J.createHTMLSettings();
 		settings.setOpcPackage(pkg);
