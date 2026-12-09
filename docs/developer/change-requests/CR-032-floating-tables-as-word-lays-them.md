@@ -1,6 +1,6 @@
 # CR-032: floating tables laid out as Word lays them - the band at its offset, the wide table's band, the paragraphs behind it
 
-Status: IN PROGRESS - phase 6 step 1 DONE 2026-12-10 (a page-anchored table too tall for its page, the flow past its position, starts the next page there, §4.6; gate x659: corpora 0 movers, ndb 29379c07bf +0.038); steps 2 and 3 wait for Jason (D6). Phase 4 DONE 2026-10-15 (openers in the flow, §4.4; probes read; gate b232: 1616 +19 lines, nothing else moved); phase 5's docx4j side DONE 2026-10-15 (page- and margin-anchored pictures, text boxes and tables wrapped on the fork's obstacles, §4.5; gated on the fork's r31 to r35, last pair b244/b245: 13 movers, no line lost; frames added the same day on Word's rule read from probe frame-page-bands, §4.5.2, gate b268 on r43: the probe +32 lines, nothing lost; paragraph-anchored pictures with text on both sides added 2026-11-11 on the fork's line segments, §4.5.4, gates b440/b441 on r78: 3 movers, all toward Word), active only on a renderer with the capability obstacles-in-the-line: fop/CR-024 phase A merged to 2.11-docx4j.7 on 2026-10-15 (f98834c2c), unreleased; phases 1 and 2 SHIPPED in docx4j 17.3.2 (Maven Central, 2026-10-09), on 2.11-docx4j.6 (the export-fo bump
+Status: IN PROGRESS - phase 6 step 1 DONE 2026-12-10 (a page-anchored table too tall for its page, the flow past its position, starts the next page there, §4.6; gate x659: corpora 0 movers, ndb 29379c07bf +0.038); step 2 READ 2026-12-10: rule (a) needs no docx4j change, the one line left under the table being the fork's (Enterprise CR-001 §6.6 item 113, with the fork session; its drop to be gated against x659); step 3 waits for Jason (D6). Phase 4 DONE 2026-10-15 (openers in the flow, §4.4; probes read; gate b232: 1616 +19 lines, nothing else moved); phase 5's docx4j side DONE 2026-10-15 (page- and margin-anchored pictures, text boxes and tables wrapped on the fork's obstacles, §4.5; gated on the fork's r31 to r35, last pair b244/b245: 13 movers, no line lost; frames added the same day on Word's rule read from probe frame-page-bands, §4.5.2, gate b268 on r43: the probe +32 lines, nothing lost; paragraph-anchored pictures with text on both sides added 2026-11-11 on the fork's line segments, §4.5.4, gates b440/b441 on r78: 3 movers, all toward Word), active only on a renderer with the capability obstacles-in-the-line: fop/CR-024 phase A merged to 2.11-docx4j.7 on 2026-10-15 (f98834c2c), unreleased; phases 1 and 2 SHIPPED in docx4j 17.3.2 (Maven Central, 2026-10-09), on 2.11-docx4j.6 (the export-fo bump
 409392c9a); phase 2 DONE 2026-10-08 (docx4j side in three commits gated on the fork's float-offset:
 fox:float-offset on a floating table's float, each float of an anchor at its own offset, a text box's band,
 anchored-picture and framePr floats; fop/CR-023 merged to 2.11-docx4j.6 at 3339fc1cf, unreleased, so the
@@ -698,8 +698,7 @@ glyph-identical). Page-anchored tables, centred in the margins, with text before
 - **(a) A table that fits below its `tblpY` goes on its anchor's page at its position, even above the point the flow
   has reached, and that page's text wraps below it.** above-flow (25 paragraphs, then a 5-row table at 72pt): the
   table at y 76 on page 1, "Before 1" moved from 75 to 205. docx4j (phase 5's obstacle on the fork) painted the
-  table over the text. To be read: why the obstacle doesn't move the earlier lines here, when phase 5 measured that
-  it does.
+  table over the text. Read under step 2, below: only the page's first line is left under it.
 - **(b) A table that doesn't fit below its `tblpY` goes to the next page at its position and runs on.** The text
   before it stays on its page, and the text after follows the table's end. above-flow-tall (60 rows at 72pt): Word
   page 2 y 76 to page 4, 4 pages; docx4j in the flow from page 1 y 421, 3 pages. chain4-apart: the 60-row third
@@ -714,6 +713,7 @@ glyph-identical). Page-anchored tables, centred in the margins, with text before
 1. Rule (b): built (below).
 2. Rule (a): the table as a page-top float (`fo:float float="before"`), the offset as space within it, so that the
    page's earlier text flows below it. First an experiment on the renderer's before-floats; possibly the fork.
+   Superseded by the reading below: the obstacle already does it, but for one line, which is the fork's.
 3. Floating splits in TouchingTables, gated on ndb's originals, or measured first by a compare round.
 
 **As built, step 1 (2026-12-10, `WordLayoutFixups.tallToTheNextPage`).** A full-width page- or margin-anchored table
@@ -749,6 +749,20 @@ this rule's. `docx4j.convert.out.fo.tables.tallToNextPage=false` keeps it where 
 
 `FloatingTablePositionTest` +5, both pathways: the move and its spacer, a short table left alone, the flow not yet
 at the table's position (table-floating-tall's shape), a table at the body's top, and the switch.
+
+**Step 2 read (2026-12-10; Jason: "proceed with step 2").** The obstacle phase 5 writes already sends the page's
+earlier lines below the band, as Word does: above-flow's P02 to P25 are at Word's lines (205 on). Only the page's
+first line, P01, stays at 75 under the table. Variants of the probe on r128 (class set fs26, docx4j 7cc1faefb; repro
+`~/fidelity-cr030/repro/r128-pagetop-band/`) put the fault in the fork's restart (fop/CR-024 §11.2):
+- **The band covers the page's top where the page begins an element list** (page 1, or after a forced break): no
+  edge is made before the first line. The same band on a page begun at a natural break, mid-list, is right.
+- **The band's top falls within the page's first line** (73pt, 80pt), at either kind of start: the page's own start
+  is never the edge, so the line that crosses the top is laid before the band. A band at that line's foot (86pt) is
+  right.
+
+So rule (a) needs nothing from docx4j: no page-top float, no spacer. It is Enterprise CR-001 §6.6 item 113, handed
+to the fork session on 2026-12-10. The gate: its drop against x659 (r128, docx4j HEAD), with above-flow and
+above-flow-two and the nine variants. above-flow-two (two tables at one position) shows the same single line.
 
 ## 5. Gates and acceptance
 
