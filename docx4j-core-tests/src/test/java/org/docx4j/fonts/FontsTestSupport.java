@@ -18,8 +18,10 @@
  */
 package org.docx4j.fonts;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import org.docx4j.XmlUtils;
 import org.docx4j.fonts.RunFontSelector.RunFontActionType;
@@ -54,6 +56,42 @@ final class FontsTestSupport {
 	static final String SERIF = "Liberation Serif";
 
 	private FontsTestSupport() {}
+
+	/**
+	 * The system property naming a folder of Office's faces (Times New Roman, SimSun, MS Gothic,
+	 * Verdana), which docx4j does not ship, for the tests whose expectations are those faces.
+	 * Never committed: they are Microsoft's.
+	 */
+	static final String OFFICE_FONTS = "fonts.office";
+
+	private static boolean officeFontsRegistered;
+
+	/**
+	 * Skips the test, naming the faces missing, unless each is on this machine or in the folder
+	 * -Dfonts.office names (registered for this JVM, once).
+	 */
+	static void assumeFaces(String... faces) {
+		registerOfficeFonts();
+		new IdentityPlusMapper(); // discovery happens in a Mapper's static initialiser
+		List<String> missing = new ArrayList<>();
+		for (String face : faces) {
+			if (PhysicalFonts.get(face) == null) missing.add(face);
+		}
+		Assume.assumeTrue("not on this machine: " + String.join(", ", missing)
+				+ " (supply a folder of them with -D" + OFFICE_FONTS + "=<folder>)", missing.isEmpty());
+	}
+
+	private static synchronized void registerOfficeFonts() {
+		if (officeFontsRegistered) return;
+		officeFontsRegistered = true;
+		String dir = System.getProperty(OFFICE_FONTS);
+		if (dir == null) return;
+		File[] files = new File(dir).listFiles((d, n) -> n.toLowerCase(Locale.ROOT).matches(".*\\.(ttf|ttc|otf)"));
+		if (files == null) throw new IllegalArgumentException("-D" + OFFICE_FONTS + ": no folder " + dir);
+		for (File f : files) {
+			PhysicalFonts.addPhysicalFont(f.toURI());
+		}
+	}
 
 	/** A package with these styles (a w:styles document) and settings (w:settings), the
 	 *  theme part given as an a:fontScheme (null for no theme part), and a body of these
@@ -96,7 +134,7 @@ final class FontsTestSupport {
 			// a substitute this machine lacks (Carlito on a box with only the Liberation
 			// jar, 2026-09-21 on EC2) is a skipped test, not a NullPointerException
 			PhysicalFont substitute = PhysicalFonts.get(mappings[i + 1]);
-			Assume.assumeNotNull(mappings[i + 1] + " is not on this machine", substitute);
+			Assume.assumeTrue(mappings[i + 1] + " is not on this machine", substitute != null);
 			mapper.put(mappings[i], substitute);
 		}
 		return pkg;

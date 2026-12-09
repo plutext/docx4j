@@ -46,9 +46,9 @@ public class FopConfigBoldItalicTest {
 		Mapper mapper = new IdentityPlusMapper(); // discovers the physical fonts
 		PhysicalFont regular = PhysicalFonts.get("Liberation Sans");
 		if (regular == null) regular = PhysicalFonts.get("Liberation Sans Regular");
-		Assume.assumeTrue("Liberation Sans on the classpath", regular != null);
+		Assume.assumeTrue("Liberation Sans not on the classpath", regular != null);
 		PhysicalFont italic = PhysicalFonts.getItalicForm(regular);
-		Assume.assumeTrue("Liberation Sans Italic on the classpath", italic != null);
+		Assume.assumeTrue("Liberation Sans Italic not on the classpath", italic != null);
 		PhysicalFont light = regular.noBoldFaceAlias(); // its italic and no bold, as Calibri Light
 		mapper.put("Test Light", light);
 		try {

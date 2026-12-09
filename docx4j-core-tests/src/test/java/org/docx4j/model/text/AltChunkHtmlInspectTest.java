@@ -63,7 +63,7 @@ public class AltChunkHtmlInspectTest {
 	}
 
 	private static void reader() {
-		assumeTrue("docx4j-ImportXHTML and jsoup are on the class path", HtmlChunkImport.readerPresent());
+		assumeTrue("needs docx4j-ImportXHTML and jsoup on the class path", HtmlChunkImport.readerPresent());
 	}
 
 	private static List<InspectFinding> of(Inspection i, String kind) {
@@ -104,7 +104,7 @@ public class AltChunkHtmlInspectTest {
 	 */
 	@Test
 	public void pathsCountTheParsedTreeBeforeTheRewrite() throws Exception {
-		assumeTrue("jsoup is on the class path", JsoupHtml.present());
+		assumeTrue("needs jsoup on the class path", JsoupHtml.present());
 		String markup = "<html><body><style>.x{color:red}</style><article><p>IN_ARTICLE</p></article>"
 				+ "<p>UNCLOSED<p>AFTER_UNCLOSED</p><table><tr><td>A</td><td>CELL_B</td></tr></table></body></html>";
 		Map<Element, String> paths = new IdentityHashMap<Element, String>();

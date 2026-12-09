@@ -236,8 +236,8 @@ public class FontsAnalysisTest {
 	 *  line, where Word itself draws Carlito). */
 	@Test
 	public void aMetricCloneIsExact() throws Exception {
-		Assume.assumeTrue(PhysicalFonts.get("Calibri") == null);
-		Assume.assumeTrue(PhysicalFonts.get("Carlito Regular") != null);
+		Assume.assumeTrue("Calibri is installed here", PhysicalFonts.get("Calibri") == null);
+		Assume.assumeTrue("Carlito not on this machine", PhysicalFonts.get("Carlito Regular") != null);
 		WordprocessingMLPackage pkg = packageWith("Calibri", p(null, SENTENCE), null);
 		FontReport.Entry entry = entryFor(FontsAnalysis.analyse(pkg), "Calibri");
 		assertNotNull(entry);
@@ -248,8 +248,8 @@ public class FontsAnalysisTest {
 	/** A measured stand-in is near, and the report names the measurement. */
 	@Test
 	public void aMeasuredStandInIsNear() throws Exception {
-		Assume.assumeTrue(PhysicalFonts.get("Trebuchet MS") == null);
-		Assume.assumeTrue(PhysicalFonts.get("Droid Sans") != null || PhysicalFonts.get("Arimo Regular") != null);
+		Assume.assumeTrue("Trebuchet MS is installed here", PhysicalFonts.get("Trebuchet MS") == null);
+		Assume.assumeTrue("neither measured face for Trebuchet is installed", PhysicalFonts.get("Droid Sans") != null || PhysicalFonts.get("Arimo Regular") != null);
 		WordprocessingMLPackage pkg = packageWith("Trebuchet MS", p(null, SENTENCE), null);
 		FontReport.Entry entry = entryFor(FontsAnalysis.analyse(pkg), "Trebuchet MS");
 		assertNotNull(entry);
@@ -273,8 +273,8 @@ public class FontsAnalysisTest {
 	 *  of (CR-016; the measured answer is P052). */
 	@Test
 	public void aCloneWithAScriptGoingElsewhereIsNear() throws Exception {
-		Assume.assumeTrue(PhysicalFonts.get("Cambria") == null);
-		Assume.assumeTrue(PhysicalFonts.get("Caladea Regular") != null);
+		Assume.assumeTrue("Cambria is installed here", PhysicalFonts.get("Cambria") == null);
+		Assume.assumeTrue("Caladea not on this machine", PhysicalFonts.get("Caladea Regular") != null);
 		WordprocessingMLPackage pkg = packageWith("Cambria",
 				p(null, SENTENCE) + p(null, "Ανοικτό"), null);
 		FontReport.Entry entry = entryFor(FontsAnalysis.analyse(pkg), "Cambria");

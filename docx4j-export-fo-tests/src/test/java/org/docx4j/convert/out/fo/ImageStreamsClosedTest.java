@@ -72,7 +72,7 @@ public class ImageStreamsClosedTest {
 	@Test
 	public void tocUpdateLeavesNoPictureOpen() throws Exception {
 
-		Assume.assumeTrue(new File("/proc/self/fd").isDirectory());
+		Assume.assumeTrue("no /proc/self/fd to list open files (Linux only)", new File("/proc/self/fd").isDirectory());
 
 		WordprocessingMLPackage pkg = withPictures();
 		TocGenerator toc = new TocGenerator(pkg);
@@ -86,12 +86,12 @@ public class ImageStreamsClosedTest {
 		assertTrue("left open: " + opened, opened.isEmpty());
 	}
 
-	/** Loading a PNG for PDF leaks its stream in xmlgraphics-commons 2.11 (ImageLoaderRawPNG, XGC-150) */
-	@Ignore("until docx4j is on an xmlgraphics-commons with XGC-150 (ImageLoaderRawPNG closes its stream)")
+	/** Loading a PNG for PDF leaks its stream in xmlgraphics-commons 2.11 and 2.12 (ImageLoaderRawPNG, XGC-150) */
+	@Ignore("until docx4j is on an xmlgraphics-commons with XGC-150 (ImageLoaderRawPNG closes its stream); 2.12 still leaks (2026-12-09)")
 	@Test
 	public void pdfLeavesNoPictureOpen() throws Exception {
 
-		Assume.assumeTrue(new File("/proc/self/fd").isDirectory());
+		Assume.assumeTrue("no /proc/self/fd to list open files (Linux only)", new File("/proc/self/fd").isDirectory());
 
 		WordprocessingMLPackage pkg = withPictures();
 		FOSettings foSettings = Docx4J.createFOSettings();

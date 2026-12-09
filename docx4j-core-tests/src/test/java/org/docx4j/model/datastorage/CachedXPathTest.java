@@ -204,7 +204,7 @@ public class CachedXPathTest {
 	
 	
 	@Test
-	@Ignore
+	@Ignore("asserts nothing; fails (2026-12-09): an XPath prefix (ns0) with no prefix mappings given throws 'Prefix must resolve to a namespace', and whether it should resolve is undecided")
 	public void test() throws Exception {
 		
 		// org.apache.xpath.domapi.XPathStylesheetDOM3Exception: Prefix must resolve to a namespace: ns0

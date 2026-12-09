@@ -64,7 +64,7 @@ public class GoldensTest {
 	@Test
 	public void weSignWhatOfficeSigned() throws Exception {
 
-		assumeFalse(TestSupport.isTampered(golden));
+		assumeFalse("a tampered golden is not what Office signed", TestSupport.isTampered(golden));
 
 		// The golden without its signatures stands in for the file Office was given
 		File unsigned = tmp.newFile("unsigned" + TestSupport.extension(golden));

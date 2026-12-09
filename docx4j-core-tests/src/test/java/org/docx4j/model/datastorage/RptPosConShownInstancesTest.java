@@ -402,7 +402,7 @@ public class RptPosConShownInstancesTest {
 	 */
 	@Test
 	public void cellLevelPlaceholder() throws Exception {
-		Assume.assumeTrue(reverter);
+		Assume.assumeTrue("with the reverter only", reverter);
 		String blocks = tbl("<w:tr>" + sdt("od:repeat=fruits", sdt("od:condition=cInStock",
 				"<w:tc>" + p(fruitName() + sdt("od:RptPosCon=notLast", r(","))) + "</w:tc>")) + "</w:tr>");
 		assertEquals("apples,|bananas", textOf(fruit("apples+ bananas+ cherries-"), blocks));
@@ -415,7 +415,7 @@ public class RptPosConShownInstancesTest {
 	 */
 	@Test
 	public void cellLevelWithoutTheReverterTheCellGivenIsCounted() throws Exception {
-		Assume.assumeFalse(reverter);
+		Assume.assumeFalse("without the reverter only", reverter);
 		String blocks = tbl("<w:tr>" + sdt("od:repeat=fruits", sdt("od:condition=cInStock",
 				"<w:tc>" + p(fruitName() + sdt("od:RptPosCon=notLast", r(","))) + "</w:tc>")) + "</w:tr>");
 		assertEquals("apples,|bananas,", textOf(fruit("apples+ bananas+ cherries-"), blocks));
@@ -425,7 +425,7 @@ public class RptPosConShownInstancesTest {
 
 	@Test
 	public void theReverterRestoresTheTemplate() throws Exception {
-		Assume.assumeTrue(reverter && !remove);
+		Assume.assumeTrue("with the reverter and the controls kept only", reverter && !remove);
 		String data = fruit("apples+ bananas+ cherries-");
 		String blocks = runLevelList();
 		WordprocessingMLPackage template = template(data, blocks, null);

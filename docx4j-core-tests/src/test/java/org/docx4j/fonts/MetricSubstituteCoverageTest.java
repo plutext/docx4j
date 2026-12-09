@@ -55,7 +55,7 @@ public class MetricSubstituteCoverageTest {
 
 		int[] cps = text.codePoints().toArray();
 		PhysicalFont mapped = pkg.getFontMapper().get(DOC_FONT);
-		Assume.assumeNotNull(mapped);
+		Assume.assumeTrue("the mapper has no substitute for " + DOC_FONT, mapped != null);
 		Assume.assumeTrue("the substitute for " + DOC_FONT + " (" + mapped.getName()
 				+ ") covers this script here, so there is nothing to fall back from",
 				!FontFallback.covers(mapped, cps));
@@ -76,7 +76,7 @@ public class MetricSubstituteCoverageTest {
 		WordprocessingMLPackage pkg = pkg("Hello");
 		Assume.assumeTrue(DOC_FONT + " is unexpectedly installed", PhysicalFonts.get(DOC_FONT)==null);
 		PhysicalFont mapped = pkg.getFontMapper().get(DOC_FONT);
-		Assume.assumeNotNull(mapped);
+		Assume.assumeTrue("the mapper has no substitute for " + DOC_FONT, mapped != null);
 
 		String family = fontFamilyOf(convert(createRunFontSelector(pkg), pkg));
 		assertTrue("expected " + mapped.getName() + ", got " + family,

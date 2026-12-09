@@ -23,7 +23,7 @@ import org.w3c.dom.traversal.NodeIterator;
 import org.xml.sax.SAXException;
 
 
-@Ignore  // TODO work in progress
+@Ignore("work in progress: prints createBlock's result and asserts nothing (passes, 2026-12-09)")
 public class CreateBlockTest {
 
 	@Test

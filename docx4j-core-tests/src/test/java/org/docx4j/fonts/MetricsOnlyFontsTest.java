@@ -60,9 +60,9 @@ public class MetricsOnlyFontsTest {
 		 * the mechanism, not which font it is, and taking the file from PhysicalFonts keeps
 		 * the test independent of which font jars are on the test classpath. */
 		source = PhysicalFonts.get(FAMILY);
-		Assume.assumeNotNull(source);
+		Assume.assumeTrue(FAMILY + " not on this machine", source != null);
 		java.net.URI uri = source.getEmbeddedURI();
-		Assume.assumeNotNull(uri);
+		Assume.assumeTrue(FAMILY + " has no file here", uri != null);
 		// the file may live in a docx4j font jar, so copy the bytes rather than the file
 		String name = uri.toString();
 		name = name.substring(name.lastIndexOf('/') + 1);

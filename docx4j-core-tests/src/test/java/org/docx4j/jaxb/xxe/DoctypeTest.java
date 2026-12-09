@@ -77,7 +77,7 @@ public class DoctypeTest {
 	@Test
 	public void xmlStreamReaderTest() {
 		
-		if (!sunXalanPresent()) return;
+		org.junit.Assume.assumeTrue("the JDK's internal Xalan is not present", sunXalanPresent());
 		
 		String openXML = 
 				"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"

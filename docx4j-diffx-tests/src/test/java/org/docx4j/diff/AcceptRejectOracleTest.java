@@ -36,7 +36,6 @@ import org.docx4j.wml.Document;
 import org.docx4j.wml.P;
 import org.docx4j.wml.R;
 import org.docx4j.wml.Text;
-import org.junit.Ignore;
 import org.junit.Test;
 
 /**
@@ -133,7 +132,6 @@ public class AcceptRejectOracleTest {
 	 * paragraph, no {@code w:ins} in it, so rejecting cannot take it away (a diffx defect, found by
 	 * this oracle 2026-10-16; CR-043 section 11).
 	 */
-	@Ignore("diffx writes an inserted paragraph without w:ins")
 	@Test
 	public void anInsertedParagraph() throws Exception {
 		check(new String[] { "t1L", "t2L" }, new String[] { "t1R", "t2R", "t4" });

@@ -59,7 +59,7 @@ public class AltChunkHtmlReadingTest {
 	private static final String UTF8_TEXT = "café “quoted” Ωμέγα";
 
 	private static void reader() {
-		assumeTrue("an HTML reader: jsoup and docx4j-ImportXHTML", HtmlChunkImport.readerPresent());
+		assumeTrue("needs an HTML reader (jsoup and docx4j-ImportXHTML) on the class path", HtmlChunkImport.readerPresent());
 	}
 
 	private static WordprocessingMLPackage chunk(AltChunkType type, String markup) throws Exception {
@@ -317,7 +317,7 @@ public class AltChunkHtmlReadingTest {
 	 */
 	@Test
 	public void convertAltChunksGoesOnPastAChunkItCannotConvert() throws Exception {
-		assumeTrue(!HtmlChunkImport.importerPresent());
+		assumeTrue("docx4j-ImportXHTML is on the class path", !HtmlChunkImport.importerPresent());
 		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
 		pkg.getMainDocumentPart().addAltChunk(AltChunkType.TextPlain, "PLAIN_CHUNK".getBytes(StandardCharsets.UTF_8));
 		pkg.getMainDocumentPart().addAltChunk(AltChunkType.Xhtml, "<html><body><p>X</p></body></html>".getBytes(StandardCharsets.UTF_8));

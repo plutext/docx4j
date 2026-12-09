@@ -2,7 +2,7 @@ package org.docx4j.fonts;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeNotNull;
+import static org.junit.Assume.assumeTrue;
 
 import org.junit.Test;
 
@@ -52,7 +52,7 @@ public class SubstituteFamilyFacesTest {
 	@Test
 	public void liberationSansHasItsBoldAndItalic() throws Exception {
 		PhysicalFont regular = installed("Liberation Sans");
-		assumeNotNull("Liberation Sans is not installed", regular);
+		assumeTrue("Liberation Sans is not installed", regular != null);
 		assertFace("Liberation Sans bold", PhysicalFonts.getBoldForm(regular), regular, "bold");
 		assertFace("Liberation Sans italic", PhysicalFonts.getItalicForm(regular), regular, "italic");
 		assertFace("Liberation Sans bold italic", PhysicalFonts.getBoldItalicForm(regular), regular,
@@ -79,7 +79,7 @@ public class SubstituteFamilyFacesTest {
 	@Test
 	public void dejaVuSansHasItsBoldAndOblique() throws Exception {
 		PhysicalFont regular = installed("DejaVu Sans");
-		assumeNotNull("DejaVu Sans is not installed", regular);
+		assumeTrue("DejaVu Sans is not installed", regular != null);
 		assertFace("DejaVu Sans bold", PhysicalFonts.getBoldForm(regular), regular, "bold");
 		assertFace("DejaVu Sans oblique", PhysicalFonts.getItalicForm(regular), regular, "oblique");
 	}
@@ -88,7 +88,7 @@ public class SubstituteFamilyFacesTest {
 	@Test
 	public void aUrwFamilyIsFoundByItsFileName() throws Exception {
 		PhysicalFont regular = installed("P052");
-		assumeNotNull("the URW base 35 (ghostscript-fonts) is not installed", regular);
+		assumeTrue("the URW base 35 (ghostscript-fonts) is not installed", regular != null);
 		assertFace("P052 bold", PhysicalFonts.getBoldForm(regular), regular, "bold");
 	}
 
@@ -97,7 +97,7 @@ public class SubstituteFamilyFacesTest {
 	public void aFamilyWithNoSuchFaceStillGetsNone() throws Exception {
 		PhysicalFonts.discoverPhysicalFonts();
 		PhysicalFont symbol = PhysicalFonts.getSymbolFont();
-		assumeNotNull("no Symbol substitute", symbol);
+		assumeTrue("no Symbol substitute", symbol != null);
 		PhysicalFont bold = PhysicalFonts.getBoldForm(symbol);
 		if (bold != null) {
 			assertTrue("a bold face was invented for " + symbol.getName() + ": " + bold.getEmbeddedURI(),

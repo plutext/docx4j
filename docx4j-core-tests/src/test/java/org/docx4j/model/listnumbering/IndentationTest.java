@@ -31,7 +31,6 @@ import org.docx4j.wml.P;
 import org.docx4j.wml.PPr;
 import org.docx4j.wml.R;
 import org.docx4j.wml.Text;
-import org.junit.Ignore;
 import org.junit.Test;
 
 public class IndentationTest {
@@ -40,7 +39,6 @@ public class IndentationTest {
 	final static String EXPECT_END="[/expect]";
 
 
-	@Ignore
 	@Test
 	public void testIndents() throws Docx4JException {
 

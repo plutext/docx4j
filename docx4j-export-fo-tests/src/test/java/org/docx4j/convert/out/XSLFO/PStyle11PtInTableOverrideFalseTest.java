@@ -15,7 +15,6 @@ import org.docx4j.wml.Style;
 import org.docx4j.wml.Styles;
 import org.junit.Assert;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,7 +50,6 @@ public class PStyle11PtInTableOverrideFalseTest extends PStyleTableAbstract {
 	
 	
 	@Test
-	@Ignore
 	public void testTblStyle_DocDefaults() throws Exception {
 		// NB createVirtualStylesForDocDefaults() puts 10pt there, if nothing is specified!
 		
@@ -67,7 +65,6 @@ public class PStyle11PtInTableOverrideFalseTest extends PStyleTableAbstract {
 	}
 
 	@Test 
-	@Ignore
 	public void testTblStyle_DefaultParagraphFont() throws Exception {
 
 		test(mdpXml_tblStyle, styles_inDefaultParagraphFont);
@@ -75,7 +72,6 @@ public class PStyle11PtInTableOverrideFalseTest extends PStyleTableAbstract {
 	}
 
 	@Test 
-	@Ignore
 	public void testTblStyle_AllSilent() throws Exception {
 		
 		WordprocessingMLPackage wordMLPackage = WordprocessingMLPackage.createPackage();
@@ -102,7 +98,6 @@ public class PStyle11PtInTableOverrideFalseTest extends PStyleTableAbstract {
 	}
 	
 	@Test 
-	@Ignore
 	public void testTblStyle_BasedOnNormal() throws Exception {
 		
 		WordprocessingMLPackage wordMLPackage = WordprocessingMLPackage.createPackage();
@@ -142,7 +137,6 @@ public class PStyle11PtInTableOverrideFalseTest extends PStyleTableAbstract {
 	}
 
 	@Test 
-	@Ignore
 	public void testTblStyle_BasedOn_Normal11() throws Exception {
 		
 		WordprocessingMLPackage wordMLPackage = WordprocessingMLPackage.createPackage();

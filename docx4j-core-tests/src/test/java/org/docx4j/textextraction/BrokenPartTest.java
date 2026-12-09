@@ -74,7 +74,7 @@ public class BrokenPartTest {
 	@Test public void rowsPassOrPendOnTheirLabel() throws Exception {
 		Path report = Path.of("target/text-extraction/broken-part.tsv");
 		ExtractionConformance.run(dir(), report, ExtractionConformance.engine());
-		if (ExtractionConformance.engine() == null) return;
+		org.junit.Assume.assumeTrue("-Dtextextraction.adapter=none: the run is not checked row by row", ExtractionConformance.engine() != null);
 		List<String> rows = Files.readAllLines(report, StandardCharsets.UTF_8);
 		int pass = 0, pending = 0;
 		for (String r : rows.subList(1, rows.size())) {

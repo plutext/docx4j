@@ -262,7 +262,7 @@ public class FontSubstitutionTableTest {
 	public void caladeaStillHasNoGreek() {
 		PhysicalFont caladea = PhysicalFonts.get("Caladea Regular");
 		if (caladea == null) caladea = PhysicalFonts.get("Caladea");
-		if (caladea == null) return; // the crosextra jar is not on this classpath
+		org.junit.Assume.assumeTrue("the crosextra jar is not on this classpath", caladea != null);
 		assertFalse("Caladea now has Greek; the Cambria/GREEK row and the scripts column"
 				+ " need re-measuring", FontFallback.covers(caladea, new int[] { 0x03B1 }));
 		assertEquals("Latin", FontSubstitutionTable.cloneNamed("Caladea").getScripts());

@@ -47,7 +47,7 @@ import org.junit.Ignore;
  * @author jharrop
  *
  */
-@Ignore
+@Ignore("PictWriter's development cases, run by renaming one to main: no @Test methods")
 public class TextBoxTest {
 	
 	

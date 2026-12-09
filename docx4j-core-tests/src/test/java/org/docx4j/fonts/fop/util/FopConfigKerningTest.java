@@ -90,7 +90,10 @@ public class FopConfigKerningTest {
 
 	@Test
 	public void kernedTwinResolvesToTheSameFont() {
-		Assume.assumeTrue(!PhysicalFonts.getPhysicalFonts().isEmpty());
+		// discovery happens in a Mapper's static initialiser: without one this test, run first
+		// in its JVM, found no fonts and skipped (2026-12-09: it had, in every build)
+		new IdentityPlusMapper();
+		Assume.assumeTrue("no physical fonts on this machine", !PhysicalFonts.getPhysicalFonts().isEmpty());
 		PhysicalFont pf = PhysicalFonts.getPhysicalFonts().values().iterator().next();
 		assertEquals(pf, PhysicalFonts.get(pf.getName() + RunFontSelector.KERNED_SUFFIX));
 	}

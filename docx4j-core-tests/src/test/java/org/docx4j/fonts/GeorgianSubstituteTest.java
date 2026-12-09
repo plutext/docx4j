@@ -34,7 +34,7 @@ public class GeorgianSubstituteTest {
 	public void sylfaensGeorgianTakesTheCondensedFace() throws Exception {
 
 		PhysicalFont condensed = PhysicalFonts.get("DejaVu Serif Condensed");
-		Assume.assumeNotNull(condensed);
+		Assume.assumeTrue("DejaVu Serif Condensed not on this machine", condensed != null);
 		Assume.assumeTrue("the condensed face here has no Georgian",
 				FontFallback.covers(condensed, GEORGIAN.codePoints().toArray()));
 
@@ -48,7 +48,7 @@ public class GeorgianSubstituteTest {
 	public void otherFontsAreUnaffected() throws Exception {
 
 		PhysicalFont chosen = FontFallback.selectCovering("Times New Roman", GEORGIAN.codePoints().toArray());
-		Assume.assumeNotNull(chosen);
+		Assume.assumeTrue("no face with Georgian on this machine", chosen != null);
 		org.junit.Assert.assertNotEquals("DejaVu Serif Condensed", chosen.getName());
 	}
 }

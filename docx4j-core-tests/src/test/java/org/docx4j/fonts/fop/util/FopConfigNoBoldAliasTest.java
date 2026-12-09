@@ -48,7 +48,7 @@ public class FopConfigNoBoldAliasTest {
 		Mapper mapper = new IdentityPlusMapper();
 		PhysicalFont regular = PhysicalFonts.get("Liberation Sans");
 		if (regular == null) regular = PhysicalFonts.get("Liberation Sans Regular");
-		Assume.assumeTrue("Liberation Sans on the classpath", regular != null);
+		Assume.assumeTrue("Liberation Sans not on the classpath", regular != null);
 		PhysicalFont alias = regular.noBoldFaceAlias();
 		mapper.put("Test Light", alias);
 		String was = Docx4jProperties.getProperty(SIMULATE);

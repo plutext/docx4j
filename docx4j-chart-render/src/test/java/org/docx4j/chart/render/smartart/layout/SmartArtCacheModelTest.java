@@ -68,7 +68,7 @@ public class SmartArtCacheModelTest {
 	@Test
 	public void hier2LevelsPresentationModelIsWords() throws Exception {
 		File glox = new File("../docx4j-samples-glox4j/sample-docs/Hier2Level.glox");
-		assumeTrue("docx4j-samples-glox4j's Hier2Level.glox", glox.isFile());
+		assumeTrue("docx4j-samples-glox4j's Hier2Level.glox not found", glox.isFile());
 		org.glox4j.openpackaging.packages.GloxPackage g = org.glox4j.openpackaging.packages.GloxPackage.load(glox);
 		CTDiagramDefinition def = g.getDiagramLayoutPart().getJaxbElement();
 		CTDataModel data = XmlUtils.deepCopy(def.getSampData().getDataModel());
@@ -109,7 +109,7 @@ public class SmartArtCacheModelTest {
 	@Test
 	public void layingOutLeavesTheDefinitionAsItWas() throws Exception {
 		File glox = new File("../docx4j-samples-glox4j/sample-docs/Hier2Level.glox");
-		assumeTrue("docx4j-samples-glox4j's Hier2Level.glox", glox.isFile());
+		assumeTrue("docx4j-samples-glox4j's Hier2Level.glox not found", glox.isFile());
 		CTDiagramDefinition def = org.glox4j.openpackaging.packages.GloxPackage.load(glox).getDiagramLayoutPart().getJaxbElement();
 		String before = XmlUtils.marshaltoString(def);
 		CTDataModel data = XmlUtils.deepCopy(def.getSampData().getDataModel());

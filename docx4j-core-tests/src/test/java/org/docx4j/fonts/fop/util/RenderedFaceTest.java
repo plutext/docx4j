@@ -4,7 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeNotNull;
 import static org.junit.Assume.assumeTrue;
 
 import org.docx4j.fonts.IdentityPlusMapper;
@@ -41,7 +40,7 @@ public class RenderedFaceTest {
 	@Test
 	public void regularIsItself() throws Exception {
 		PhysicalFont regular = installed("Liberation Sans");
-		assumeNotNull("Liberation Sans is not installed", regular);
+		assumeTrue("Liberation Sans is not installed", regular != null);
 		Mapper mapper = new IdentityPlusMapper();
 		assertSame(regular, FopConfigUtil.renderedFace(mapper, regular, false, false));
 		assertSame(regular, FopConfigUtil.renderedFace(null, regular, false, false));
@@ -51,7 +50,7 @@ public class RenderedFaceTest {
 	@Test
 	public void liberationSansFourFaces() throws Exception {
 		PhysicalFont regular = installed("Liberation Sans");
-		assumeNotNull("Liberation Sans is not installed", regular);
+		assumeTrue("Liberation Sans is not installed", regular != null);
 		Mapper mapper = new IdentityPlusMapper();
 
 		PhysicalFont bold = FopConfigUtil.renderedFace(mapper, regular, true, false);
@@ -73,7 +72,7 @@ public class RenderedFaceTest {
 	public void boldMeasuresWiderThanRegular() throws Exception {
 		PhysicalFont regular = installed("DejaVu Sans");
 		if (regular == null) regular = installed("Liberation Sans");
-		assumeNotNull("neither DejaVu Sans nor Liberation Sans is installed", regular);
+		assumeTrue("neither DejaVu Sans nor Liberation Sans is installed", regular != null);
 		PhysicalFont bold = FopConfigUtil.renderedFace(new IdentityPlusMapper(), regular, true, false);
 		assumeTrue("no bold face for " + regular.getName(), bold != regular);
 
@@ -88,7 +87,7 @@ public class RenderedFaceTest {
 	public void familyWithoutTheFaceFallsBackToRegular() throws Exception {
 		PhysicalFonts.discoverPhysicalFonts();
 		PhysicalFont symbol = PhysicalFonts.getSymbolFont();
-		assumeNotNull("no Symbol substitute", symbol);
+		assumeTrue("no Symbol substitute", symbol != null);
 		Mapper mapper = new IdentityPlusMapper();
 		assumeTrue("this Symbol substitute has a bold face", mapper.getBoldForm(symbol.getName(), symbol) == null);
 		assertSame(symbol, FopConfigUtil.renderedFace(mapper, symbol, true, false));

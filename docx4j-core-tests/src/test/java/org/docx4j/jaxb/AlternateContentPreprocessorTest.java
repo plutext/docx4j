@@ -261,7 +261,7 @@ public class AlternateContentPreprocessorTest {
 	}
 
 	@Test
-	@Ignore
+	@Ignore("obsolete: written for the stream preprocessing before CR-051; fails as written (2026-12-09): the run's first child is not a w:pict")
 	public void testAltContentMarkSupported() throws Exception {
 		
 		String inputfilepath = System.getProperty("user.dir") 
@@ -281,7 +281,7 @@ public class AlternateContentPreprocessorTest {
 	}
 	
 	@Test
-	@Ignore
+	@Ignore("obsolete: written for the stream preprocessing before CR-051; fails as written (2026-12-09): a stream without mark support no longer throws")
 	public void testAltContentMarkNotSupported() throws Exception {
 		
 		String inputfilepath = System.getProperty("user.dir") 

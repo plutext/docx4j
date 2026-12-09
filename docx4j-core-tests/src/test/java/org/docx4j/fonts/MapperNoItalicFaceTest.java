@@ -46,8 +46,8 @@ public class MapperNoItalicFaceTest {
 		Mapper mapper = new IdentityPlusMapper();
 		PhysicalFont sans = PhysicalFonts.get("Liberation Sans");
 		if (sans == null) sans = PhysicalFonts.get("Liberation Sans Regular");
-		Assume.assumeTrue("Liberation Sans on the classpath", sans != null);
-		Assume.assumeTrue("Liberation Sans Italic on the classpath", PhysicalFonts.getItalicForm(sans) != null);
+		Assume.assumeTrue("Liberation Sans not on the classpath", sans != null);
+		Assume.assumeTrue("Liberation Sans Italic not on the classpath", PhysicalFonts.getItalicForm(sans) != null);
 		mapper.put("aptos light", sans);
 		mapper.put("some other light", sans);
 
@@ -81,7 +81,7 @@ public class MapperNoItalicFaceTest {
 		new IdentityPlusMapper();
 		PhysicalFont sans = PhysicalFonts.get("Liberation Sans");
 		if (sans == null) sans = PhysicalFonts.get("Liberation Sans Regular");
-		Assume.assumeTrue("Liberation Sans on the classpath", sans != null);
+		Assume.assumeTrue("Liberation Sans not on the classpath", sans != null);
 		PhysicalFont both = sans.noBoldFaceAlias().noItalicFaceAlias();
 		assertTrue(both.isNoBoldFace());
 		assertTrue(both.isNoItalicFace());

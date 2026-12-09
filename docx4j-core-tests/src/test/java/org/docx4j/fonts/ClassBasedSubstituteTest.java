@@ -73,10 +73,10 @@ public class ClassBasedSubstituteTest {
 	 */
 	@Test
 	public void condensedFacesAreLeftAlone() throws Exception {
-		if (PhysicalFonts.get("Arial Narrow")!=null) return;
+		org.junit.Assume.assumeTrue("Arial Narrow is installed here", PhysicalFonts.get("Arial Narrow") == null);
 		// its metric twins, which addMetricallyCompatibleSubstitutes maps it to
-		if (PhysicalFonts.get("Liberation Sans Narrow")!=null) return;
-		if (PhysicalFonts.get("Nimbus Sans Narrow")!=null) return;
+		org.junit.Assume.assumeTrue("Liberation Sans Narrow is installed here: Arial Narrow maps to it", PhysicalFonts.get("Liberation Sans Narrow") == null);
+		org.junit.Assume.assumeTrue("Nimbus Sans Narrow is installed here: Arial Narrow maps to it", PhysicalFonts.get("Nimbus Sans Narrow") == null);
 		assertNull("Arial Narrow should be left to the document default",
 				mapper("Arial Narrow").get("Arial Narrow"));
 	}
@@ -87,7 +87,7 @@ public class ClassBasedSubstituteTest {
 	 */
 	@Test
 	public void familiesMeasuredWorseOffAreLeftAlone() throws Exception {
-		if (PhysicalFonts.get("Lato")!=null) return;
+		org.junit.Assume.assumeTrue("Lato is installed here", PhysicalFonts.get("Lato") == null && PhysicalFonts.get("Lato Regular") == null);
 		assertNull("Lato should be left to the document default", mapper("Lato").get("Lato"));
 		assertNull("Lato Light should be left to the document default",
 				mapper("Lato Light").get("Lato Light"));
@@ -113,7 +113,7 @@ public class ClassBasedSubstituteTest {
 	/** A name whose only clue is that it ends in "Sans" is not grounds to substitute. */
 	@Test
 	public void aGenericNameIsNotGroundsToSubstitute() throws Exception {
-		if (PhysicalFonts.get("Gill Sans")!=null) return;
+		org.junit.Assume.assumeTrue("Gill Sans is installed here", PhysicalFonts.get("Gill Sans") == null);
 		assertNull("Gill Sans should be left to the document default",
 				mapper("Gill Sans").get("Gill Sans"));
 		// but it is still recognised as a sans where the question is only what class it is
@@ -123,7 +123,7 @@ public class ClassBasedSubstituteTest {
 	/** A symbol or decorative face has no stand-in "of its class"; leave it be. */
 	@Test
 	public void symbolFacesAreLeftAlone() throws Exception {
-		if (PhysicalFonts.get("Wingdings")!=null) return;
+		org.junit.Assume.assumeTrue("Wingdings is installed here", PhysicalFonts.get("Wingdings") == null);
 		assertNull("Wingdings should not get a text font",
 				mapper("Wingdings").get("Wingdings"));
 	}

@@ -40,12 +40,11 @@ public class RunFontSelectorChinese2Test {
 	@Test
 	public  void testFont() throws Exception {
 		
-		// The expected fonts are only likely present on Windows.  Assume makes the
-		// skip visible in reports (a case bug here - toLowerCase() compared against
-		// "Windows" - previously made this return early, ie silently pass, on
-		// EVERY OS, so these assertions had never actually run anywhere).
-		org.junit.Assume.assumeTrue("required fonts likely missing (non-Windows OS)",
-			System.getProperty("os.name", "").toLowerCase().startsWith("windows"));
+		// The expected fonts are Office's (SimSun, Times New Roman), which docx4j doesn't ship: the
+		// test skips, naming the faces missing, unless they are on this machine or in the folder
+		// -Dfonts.office names. (Until 2026-12-09 it skipped on any OS but Windows, whatever the
+		// machine had; before that a case bug made it return early, ie silently pass, on every OS.)
+		FontsTestSupport.assumeFaces("SimSun", "Times New Roman");
 		
 		boolean save = false;
 		

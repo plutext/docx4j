@@ -24,7 +24,7 @@ public class TableIndentTest extends AbstractXSLFOTest {
 	 * <w:jc w:val=\"center\"/>
 	 */
 	@Test
-	@Ignore
+	@Ignore("a development harness: it writes OUT_ files to look at and asserts nothing about the indent (passes, 2026-12-09)")
 	public  void testTblIndentOnCentredTable() throws Exception {
 		
 		boolean save = true;

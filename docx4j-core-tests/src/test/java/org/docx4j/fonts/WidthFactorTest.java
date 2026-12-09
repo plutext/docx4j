@@ -258,7 +258,7 @@ public class WidthFactorTest {
 	}
 
 	private static WordprocessingMLPackage calibriLightPackage(String extraRPr) throws Exception {
-		Assume.assumeNotNull(PhysicalFonts.get("Carlito Regular"));
+		Assume.assumeTrue("Carlito not on this machine", PhysicalFonts.get("Carlito Regular") != null);
 		return FontsTestSupport.packageWith(
 				FontsTestSupport.styles("<w:rFonts w:ascii=\"Calibri Light\" w:hAnsi=\"Calibri Light\"/>", ""),
 				null, null,
@@ -349,7 +349,7 @@ public class WidthFactorTest {
 				null, null,
 				FontsTestSupport.p("<w:sz w:val=\"22\"/>", SENTENCE),
 				"Calibri", "Carlito Regular");
-		Assume.assumeNotNull(PhysicalFonts.get("Carlito Regular"));
+		Assume.assumeTrue("Carlito not on this machine", PhysicalFonts.get("Carlito Regular") != null);
 
 		for (Element span : spans(pkg)) {
 			assertEquals("Calibri's clone needs no correction", "",

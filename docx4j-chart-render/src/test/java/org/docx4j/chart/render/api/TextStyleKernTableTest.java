@@ -63,7 +63,7 @@ public class TextStyleKernTableTest {
 		// Akasia, docx4j's Aptos, has no table: the font kerns itself, as before (where real Aptos isn't installed)
 		ChartFonts aptos = ChartFonts.of("Aptos", "Aptos", null).withFontKernTables();
 		TextStyle a = new TextStyle(aptos, "Aptos", 20, false, false, Color.BLACK, 1200);
-		org.junit.Assume.assumeTrue("Aptos drawn in Akasia", a.getFont().getFamily().startsWith("Akasia"));
+		org.junit.Assume.assumeTrue("Aptos is not drawn in Akasia here", a.getFont().getFamily().startsWith("Akasia"));
 		assertNull(aptos.kernTable("Aptos", false, false));
 		assertEquals(TextAttribute.KERNING_ON, a.getFont().getAttributes().get(TextAttribute.KERNING));
 	}

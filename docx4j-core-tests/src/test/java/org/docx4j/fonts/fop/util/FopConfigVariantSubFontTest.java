@@ -75,7 +75,7 @@ public class FopConfigVariantSubFontTest {
 		PhysicalFont regular = firstOf("Liberation Sans");
 		PhysicalFont italic = firstOf("Liberation Sans Italic");
 		PhysicalFont bold = firstOf("Liberation Sans Bold");
-		Assume.assumeTrue("Liberation Sans, Italic and Bold on the classpath",
+		Assume.assumeTrue("Liberation Sans, Italic and Bold not all on the classpath",
 				regular != null && italic != null && bold != null);
 		try {
 			FopConfigUtil.rendererCapabilitiesForTest(Collections.<String>emptySet());

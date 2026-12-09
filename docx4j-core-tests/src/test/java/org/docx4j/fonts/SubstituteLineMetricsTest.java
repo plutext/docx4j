@@ -52,7 +52,7 @@ public class SubstituteLineMetricsTest {
 
 		PhysicalFont arimo = PhysicalFonts.get("Arimo Regular");
 		if (arimo == null) arimo = PhysicalFonts.get("Arimo");
-		Assume.assumeNotNull(arimo);
+		Assume.assumeTrue("Arimo not on this machine", arimo != null);
 		// Arimo's usWin box is much taller (1.4321) - that was the bug this is about - and
 		// since 17.2.0 Arimo, which sets USE_TYPO_METRICS, reads on its typo box, which its
 		// designers made Arial's: the substitute's own metrics now agree with the table's
@@ -69,7 +69,7 @@ public class SubstituteLineMetricsTest {
 	public void anUnknownFontStillUsesThePhysicalFont() throws Exception {
 		PhysicalFont arimo = PhysicalFonts.get("Arimo Regular");
 		if (arimo == null) arimo = PhysicalFonts.get("Arimo");
-		Assume.assumeNotNull(arimo);
+		Assume.assumeTrue("Arimo not on this machine", arimo != null);
 		assertEquals(WordLineMetrics.get(arimo).lineHeightFactor(),
 				WordLineMetrics.get("No Such Font At All", arimo).lineHeightFactor(), 0.0001);
 	}

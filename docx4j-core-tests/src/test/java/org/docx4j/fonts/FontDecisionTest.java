@@ -132,7 +132,7 @@ public class FontDecisionTest {
 	/** A measured stand-in, where no clone exists: the error is named. */
 	@Test
 	public void aMeasuredStandIn() throws Exception {
-		Assume.assumeTrue(PhysicalFonts.get("Trebuchet MS") == null);
+		Assume.assumeTrue("Trebuchet MS is installed here", PhysicalFonts.get("Trebuchet MS") == null);
 		Assume.assumeTrue("neither measured face for Trebuchet is installed",
 				PhysicalFonts.get("Droid Sans") != null || PhysicalFonts.get("Arimo Regular") != null);
 		IdentityPlusMapper m = new IdentityPlusMapper();
@@ -167,7 +167,7 @@ public class FontDecisionTest {
 	@Test
 	public void aFaceOfTheSameClass() throws Exception {
 		String font = "Docx4j Decision Grotesk"; // "grotesk" is a sans to FontFallback
-		Assume.assumeTrue(FontFallback.selectByClass(font) != null);
+		Assume.assumeTrue("FontFallback has no face of the sans class on this machine", FontFallback.selectByClass(font) != null);
 		IdentityPlusMapper m = new IdentityPlusMapper();
 		m.populateFontMappings(names(font), fontTable(""));
 		m.addClassBasedSubstitutes(names(font));
@@ -217,7 +217,7 @@ public class FontDecisionTest {
 	 *  decision reports a synthetic bold, which is what Word does for such a family. */
 	@Test
 	public void aFamilyWithNoBoldFaceOfItsOwn() throws Exception {
-		Assume.assumeTrue(PhysicalFonts.get("Calibri Light") == null);
+		Assume.assumeTrue("Calibri Light is installed here", PhysicalFonts.get("Calibri Light") == null);
 		IdentityPlusMapper m = new IdentityPlusMapper();
 		Set<String> in = names("Calibri Light");
 		m.populateFontMappings(in, fontTable(""));
@@ -234,8 +234,8 @@ public class FontDecisionTest {
 	/** The measured width factor rides on the decision. */
 	@Test
 	public void theWidthFactorIsOnTheDecision() throws Exception {
-		Assume.assumeTrue(PhysicalFonts.get("Calibri Light") == null);
-		Assume.assumeTrue(PhysicalFonts.get("Carlito Regular") != null);
+		Assume.assumeTrue("Calibri Light is installed here", PhysicalFonts.get("Calibri Light") == null);
+		Assume.assumeTrue("Carlito not on this machine", PhysicalFonts.get("Carlito Regular") != null);
 		IdentityPlusMapper m = new IdentityPlusMapper();
 		m.populateFontMappings(names("Calibri Light"), fontTable(""));
 		m.addMetricallyCompatibleSubstitutes();

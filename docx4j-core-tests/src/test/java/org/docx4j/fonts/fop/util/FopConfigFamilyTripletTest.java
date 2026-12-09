@@ -64,7 +64,7 @@ public class FopConfigFamilyTripletTest {
 		new IdentityPlusMapper(); // discovers the physical fonts
 		PhysicalFont sans = firstOf("Liberation Sans");
 		PhysicalFont serif = firstOf("Liberation Serif");
-		Assume.assumeTrue("Liberation Sans and Serif on the classpath", sans != null && serif != null);
+		Assume.assumeTrue("Liberation Sans and Serif not on the classpath", sans != null && serif != null);
 		List<PhysicalFont> all = new ArrayList<PhysicalFont>(PhysicalFonts.getPhysicalFonts().values());
 		// its own family: Liberation Sans Regular / Bold for "Liberation Sans"
 		assertTrue(FopConfigUtil.familyIsThisFaces("Liberation Sans", sans, all));
