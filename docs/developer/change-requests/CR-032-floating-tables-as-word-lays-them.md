@@ -880,6 +880,40 @@ scope as the portfolio put it to him from this reading):
 - **Still open from phase 6:** rule (b)'s guards (29379c07bf's 2773a, a list on the walk back; e1047ee31c had the 80%
   guard, now moot at Word's pages); the tall part's 25pt.
 
+**The two leftovers (2026-12-11; Jason: "continue with the 2 left overs").**
+- **The tall part's 25pt is a row-split rule, now Word's.** Bridge round gold-w25 settled it: 12 probes, `row-split-space-*`
+  (`Corpus.rowSplitSpaceProbe`).
+  - **The probes:** 30 paragraphs of exact 15pt lines with 10pt after, in a cell or, as controls, in the body. A
+    spacer sets line 25's box 1, 4, 7, 9.5, 10.5 or 13pt above the page's foot.
+  - **Word, in a cell (modes 15 and 14):** moves line 25 to the next page at 1 to 9.5pt and keeps it at 10.5 and
+    13pt. So at a row split Word counts the space after of the last paragraph it keeps, as it does at the cell's own
+    foot.
+  - **Word, in the body:** keeps line 25 at every distance.
+  - **The fix:** `WordLayoutFixups.retainSpaceAfterAtRowSplits`. Every paragraph in a cell's own flow keeps its space
+    after at a break (`space-after.conditionality="retain"`). FOP had discarded it, and fitted the line. Between two
+    paragraphs, where nothing breaks, it changes nothing.
+  - **The gates, against x670:**
+    - x672 reached paragraphs inside a cell's block-containers too, rotated text and text boxes. There a kept space
+      after only overflowed its container, so events rose (block-container overflow +2 to +15 a corpus).
+    - **x673, as committed:**
+      - events equal, probes unchanged;
+      - corpora up in 7 documents (15_en-AU 13102 +11 in real3 and +14 in real-c2, 9888 +5, 7639 +2, 5852 to 1.0,
+        4991, 7147 +1) and page parity up in 3 (3737 to 1.0);
+      - ndb up 1d5505e889 +5 and 950124ddf0 +1 in both sets, d212c7eab7 to 1.0, aeb0ace263's re-save +2 (page
+        parity 0.70 to 0.91).
+  - **One line down in three documents,** each where docx4j had already drifted from Word: 4025 is 35 pages to
+    Word's 33, and on the page that changed it is two rows behind Word either way. Also 12d245d664's re-save and
+    aeb0ace263's original.
+  - gold-w24's tall parts now continue as Word's do, and gold-w25's twelve probes split as Word splits them.
+- **Rule (b)'s guard: partly.**
+  - `flowSurelyPast` now estimates a list on its walk back, as the flow's paragraphs. Gate x671 against x670: nothing
+    moved anywhere.
+  - **29379c07bf's 2773a is out of a static rule's reach.** The text before its table fills its first page (Word's
+    holds 33 lines to 772pt, docx4j's 32), so whether the table's page is the second or the third depends on whether
+    that text spills, which only layout knows. Word's spills, and the table starts page 3.
+  - **A fix needs layout's answer:** a renderer feature ("at this position on this page, if the flow has not passed
+    it, else at it on the next"), or a second pass. Left open.
+
 ## 5. Gates and acceptance
 
 Every phase is a batch item, gated as the fidelity work is: the four corpora and the probes on

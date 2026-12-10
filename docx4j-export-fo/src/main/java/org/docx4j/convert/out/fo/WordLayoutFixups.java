@@ -216,6 +216,7 @@ public final class WordLayoutFixups {
 		headerFooterPartIndent(doc);
 		retainSpaceAfterInAlignedFlow(doc);
 		retainSpacingAtCellEdges(doc, compatibilityMode);
+		retainSpaceAfterAtRowSplits(doc);
 		nestedTableAlignment(doc); // before cellLineWidth, which gives some of a cell's padding back
 		tableBorderEdges(doc); // after nestedTableAlignment (it places a nested aligned table), before cellLineWidth (it reads the cell margin)
 		cellLineWidth(doc);
@@ -4337,8 +4338,9 @@ public final class WordLayoutFixups {
 	 * <li>At or above the body's top any content before the table on its page has passed it, and with none the page
 	 *   break costs nothing.</li>
 	 * <li>Below it, the content back to where its page surely starts (a page break or the flow's start) must take more
-	 *   than the gap at the least (a line a paragraph, an in-flow table's {@link #tableHeightAtLeastPt}, nothing for a
-	 *   positioned container) and, by a generous estimate (its text's lines at 0.6em a character), well under a page.
+	 *   than the gap at the least (a line a paragraph, a list item's paragraphs as a paragraph's (since 17.3.9), an
+	 *   in-flow table's {@link #tableHeightAtLeastPt}, nothing for a positioned container) and, by a generous estimate
+	 *   (its text's lines at 0.6em a character), well under a page.
 	 *   A lower bound alone isn't enough: ndb 61e3967518 (cc4c55c6f1) has a page of text whose last, empty paragraph
 	 *   spills onto the next page, where the flow is above the table's 77pt and Word draws the table there.</li>
 	 * </ul>
@@ -4361,8 +4363,21 @@ public final class WordLayoutFixups {
 			} else if (isFo(el, "block")) {
 				least += blockHeightPt(el);
 				likely += likelyBlockHeightPt(el, lineWidth);
+			} else if (isFo(el, "list-block")) {
+				// each item's paragraphs, as the flow's own (29379c07bf's 2773a: a list on the walk back declined
+				// the rule, and its tall table stayed in the flow where Word starts it on the next page)
+				double indent = lengthPt(el.getAttribute("provisional-distance-between-starts"));
+				for (Element item : descendants(el, "list-item")) {
+					Element body = firstChildElement(item, "list-item-body");
+					if (body == null) continue;
+					for (Element b : descendants(body, "block")) {
+						if (firstChildElement(b, "block") != null) continue; // its own blocks are counted
+						least += blockHeightPt(b);
+						likely += likelyBlockHeightPt(b, lineWidth - indent);
+					}
+				}
 			} else {
-				return false; // a list or something else not estimated
+				return false; // something else not estimated
 			}
 			if (likely >= FLOW_PAST_PAGE_SHARE * bodyHeight) return false;
 			if ("page".equals(el.getAttribute("break-before"))) break; // it starts a page
@@ -9909,6 +9924,41 @@ public final class WordLayoutFixups {
 				last.setAttribute("space-after.conditionality", "retain");
 			}
 		}
+	}
+
+	/**
+	 * Where a table row splits at a page's foot, Word counts the space after of the last paragraph it keeps on the page,
+	 * as it does at the cell's own foot ({@link #retainSpacingAtCellEdges}): a line whose box fits above the foot but
+	 * whose space after does not goes on with the row on the next page.  In the body it does not count (the line
+	 * stays).  Measured on bridge round gold-w25 (2026-12-11): 30 paragraphs of exact 15pt lines with 10pt after, in a
+	 * cell or in the body, line 25's box 1, 4, 7, 9.5, 10.5 and 13pt above the foot: in the cell, modes 15 and 14 alike,
+	 * Word moves line 25 to the next page at 1 to 9.5 and keeps it at 10.5 and 13; in the body it keeps it at 4, 9.5 and
+	 * 13.  FOP discards a space after at a break ({@code space-after.conditionality} discard), so it fitted the line
+	 * (gold-w24's tall parts: one 25pt line more on the page than Word).  So every paragraph in a cell keeps its space
+	 * after at a break; between two paragraphs, where nothing breaks, the conditionality changes nothing.
+	 * @since 17.3.9 (CR-032 phase 6)
+	 */
+	static void retainSpaceAfterAtRowSplits(Document doc) {
+		for (Element b : elements(doc, "block")) {
+			if (!b.hasAttribute(HINT_PSTYLE) || !hasSpace(b, "space-after")) continue;
+			if (!inCellFlow(b)) continue;
+			b.setAttribute("space-after.conditionality", "retain");
+		}
+	}
+
+	/** Whether a block is in a table cell's own flow: a cell its nearest, with no block-container between (a rotated
+	 *  cell's text or a text box set in the cell does not split with the row, and a space after kept at its end only
+	 *  overflows a container of fixed height: gate x672, block-container overflow events up 2 to 15 a corpus). */
+	private static boolean inCellFlow(Element b) {
+		for (Node n = b.getParentNode(); n instanceof Element; n = n.getParentNode()) {
+			Element e = (Element) n;
+			if (isFo(e, "table-cell")) return true;
+			if (isFo(e, "block-container") || isFo(e, "flow") || isFo(e, "static-content") || isFo(e, "float")
+					|| isFo(e, "footnote-body")) {
+				return false;
+			}
+		}
+		return false;
 	}
 
 	// ------------------------------------------------------------ helpers
