@@ -1,0 +1,237 @@
+# CR-099: framed page numbers and header and footer fields, as Word lays them out
+
+Status: PROPOSED 2026-12-10. Jason's order, given in the docx4j-portfolio session at about 20:30 AEDT and relayed here,
+when asked what to fix first after the gold-w22 probe round: "Framed pages, then field evaluation". Asked in this session
+to "open a CR for framed page numbers plus the header/footer rule; please include this context about the Word's
+differential treatment" (§2). Phase 0 (Word's rule) is done: gold-w22. Decisions D1 to D7 (§6) await him; phase 1 needs
+D1 and D7 only.
+
+## 1. Background
+
+The maturity model's interaction matrices (2026-12-10) ranked Footers × Fields as the cell with the most unmatched lines
+behind it and nothing measured: 5,076 lines in the corpora's documents with both, 10,552 in ndb's, interactions −0.04 and
+−0.03 (correlational: the lines are the documents', not the cell's). Jason ordered a probe round on it ("Both, footers
+first"): gold-w22, 21 probes `footer-field-*` (docx4j-layout-fidelity `Corpus.footerFieldProbe`, `Doc.addFooterContent`),
+read 2026-12-10 against docx4j x659 on r7910, Word 16.0.20326.20440. Its controls matched gold-w21's glyph for glyph.
+
+It found three wrong rules, each now a cause in the fidelity register (Enterprise):
+
+- **framed-footer-page:** a page number in Word's own page-number frame is set on its own line (§3);
+- **hdrftr-field-stored-result** and **formula-field-numpages:** fields in a header or footer are printed as stored,
+  where Word evaluates them on each page (§2, §4);
+- **page-number-format-per-field:** a PAGE field's own number format is lost to its section's (§4.3).
+
+One thing it did not find: "Page X of Y" (six variants) matches Word, and the old reading that NUMPAGES was measured as
+"MMM" (ledger H14) no longer reproduces.
+
+## 2. Word evaluates a header's or footer's fields on every page, and a body's only on update
+
+This is the difference the CR rests on. docx4j applies one rule in every part, Word's rule for the body.
+
+**The body: Word prints what the file stores, until the field is updated.**
+
+- DOCPROPERTY: a corpus invoice whose `docProps/custom.xml` says `invoice_nr=1018` while `document.xml` stores 10518.
+  Word printed the stored text on all three lines involved (docx4j 17.1.0, `docPropertyCachedResult`).
+- CR-067 round 8, by hand (Jason, 2026-10-29): Word's open leaves every field as stored unless the document holds a DATE,
+  TIME or SAVEDATE. The user and document-information fields show their stored values until F9 (cases 20 to 22).
+- Word's PDF, fields off (CR-067 round 8): where the document holds a PAGE, NUMPAGES, SECTION, SECTIONPAGES, PRINTDATE,
+  REF or SEQ field, the print runs one update pass. In that pass every IF whose operands are literal or update
+  themselves is recomputed. DOCPROPERTY, TITLE and formulas stay as stored. CR-067 D3 records that docx4j's writer does
+  not imitate this pass, a named departure.
+- Not measured: a formula or IF over PAGE in the body, under the goldens' settings.
+
+**A header or footer: Word evaluates every field each time it lays out a page, with field updates off** (gold-w22):
+
+- `DOCPROPERTY Title`, `TITLE`, `DOCPROPERTY Company` (app) and `DOCPROPERTY ProbeProp` (custom) print the package's
+  values on every page; each stores `STORED`. A property the package lacks prints "Error! Unknown document property
+  name." Word does that whatever the field stores.
+- `SECTION` prints 1; it stores `S`.
+- Formulas and IFs are evaluated page by page:
+  - `{ = { PAGE } + 10 }`: 11, 12, 13;
+  - `{ = { NUMPAGES } - { PAGE } }`: 2, 1, 0;
+  - `{ = { NUMPAGES } - Skip }`, where Skip is a bookmark holding 1: 2 (9405's form);
+  - `{ IF { PAGE } = { NUMPAGES } "End of document" "Continued" }`: Continued, Continued, End of document;
+  - an IF whose text holds `{ = { PAGE } + 1 }`: "Turn to page 2", "Turn to page 3", "Last page".
+- Each PAGE takes its own number format: `\* roman` i, `\* ALPHABETIC` A, `\* Ordinal` 1st, `\* CardText` one,
+  `\# "00"` 01. A PAGE with no switch takes the section's `w:pgNumType/@w:fmt`.
+
+**Word's re-save is not the reference for this rule.** Its re-save of footer-field-docprop keeps `STORED` in all five
+fields, while its PDF prints the properties. Its re-save of footer-field-calc-formula has rewritten the formulas and
+their nested NUMPAGES from a page count of 2: NUMPAGES 2, the formulas 1, 11, 1, 1. Word's PDF of the same document
+runs to 3 pages. So the rule is read from Word's PDFs. And because the fidelity corpora are re-saves, their headers and
+footers still hold stored results that Word's PDFs do not print, so the corpus gate sees this rule.
+
+**docx4j: one rule for every part.**
+
+- `AbstractFldSimpleWriter.CachedElseEvaluatedHandler` (`AbstractFldSimpleWriter.java:159`) prints the stored result where
+  there is one and the field is not `w:dirty`, and evaluates only where nothing is stored. It covers `=`, IF, TITLE,
+  SECTION and the other CR-067 fields.
+- `DocPropertyHandler` (line 381) does the same under `docx4j.convert.out.fields.docPropertyCachedResult` (default
+  true). A missing property gets the stored result and a warning.
+- Neither looks at the part, and the PDF and HTML writers share both.
+- docx4j's header and footer exceptions are these:
+  - STYLEREF becomes an `fo:retrieve-marker` (`FldSimpleWriter.java:83`, 17.2.0);
+  - LISTNUM and AUTONUM keep their stored result (CR-067 D27);
+  - PAGE, NUMPAGES and SECTIONPAGES are FO page numbers in every part.
+- `FieldsCombiner` drops a resultless IF in every part (17.1.0), and it flattens a nested field to its stored result
+  (CR-067 D17).
+
+## 3. Framed page numbers
+
+Word's Insert Page Number writes this frame on the PAGE paragraph:
+
+```xml
+<w:framePr w:wrap="none" w:vAnchor="text" w:hAnchor="margin" w:xAlign="right" w:y="1"/>
+```
+
+The header's or footer's text paragraph follows it.
+
+**Word's rule** (gold-w22, nine framed variants and a control; Letter, a 57.6pt bottom margin, a 36pt footer, exact 14pt
+body lines): a frame anchored to the text takes no line of its own.
+
+- **Placement:** the number is set on the next paragraph's line (y 756.2, the footer's only line), at the frame's x:
+  - `xAlign="right"` at 534.2, so its right edge is on the margin;
+  - `center` at 303.0;
+  - `hAnchor="page" w:x="10599"` at 530.1;
+  - `left` at 72.
+- **Wrap and wrappers:** `wrap="around"` and `"none"` give the same result, and so does the frame inside a docPartObj
+  `w:sdt` ("Page Numbers (Bottom of Page)").
+- **In a header:** the number goes on the header's first line.
+- **Effect on the body:** the footer is one line, so 47 body lines fit a page.
+- **Two lines of text after the frame:** the number shares the first one. The lines break as docx4j breaks them, so
+  whether `wrap="around"` narrows them beside the frame is not shown.
+- **`none`/`left`:** the number and the text overprint at x 72.
+- **The frame alone,** with no paragraph after it: the number sits at y 769.9, a line below where a footer line sits.
+  The footer's extent does not count it, so the body keeps 47 lines.
+
+**docx4j** writes every framed variant as a plain block.
+
+- `WordLayoutFixups.positionFrames` sends a text-anchored frame to `floatFrame`. That method leaves in the flow a frame
+  with no `w:w`, a frame with `wrap="none"`, and any frame in a header or footer, because FOP lays out no side float in a
+  static content.
+- The number gets a line of its own at x 72, a line above the text (742.2 and 756.0).
+- The footer is a line taller and the body a line shorter (46 lines, the last at 715.8 against Word's 730.0).
+- In the header variant the text is 15.7pt lower.
+
+## 4. The fields
+
+### 4.1 Evaluated when docx4j writes the FO
+
+These fields' values do not depend on the page:
+
+- DOCPROPERTY, TITLE and the other document-information fields;
+- SECTION (`FieldContext` already knows the section);
+- a formula or IF over constants, bookmarks or such fields.
+
+In a header or footer docx4j can evaluate them when it writes the FO, through CR-067's evaluators, as Word does. Its
+current rule stays in the body.
+
+### 4.2 Depending on the page count or the page
+
+- **Over NUMPAGES alone** (`{ = { NUMPAGES } - Skip }`, `{ IF { NUMPAGES } > 1 ... }`): one value per document.
+  SECTIONPAGES gives one value per section. docx4j can know either only after a layout.
+- **Over PAGE** (`{ = { PAGE } + 10 }`, `{ IF { PAGE } = { NUMPAGES } ... }`): one value per page. docx4j writes a
+  header or footer once per section, as static content, and FO 1.1 has no arithmetic on `fo:page-number`. Of the IF
+  forms, three conditions map onto FO's `page-position` masters:
+  - PAGE = 1: `first`;
+  - PAGE = NUMPAGES: `last`;
+  - PAGE > 1: `rest`.
+
+  docx4j already uses `first` for `w:titlePg`.
+
+### 4.3 Number formats per field
+
+An `fo:page-number` takes its format from its `fo:page-sequence`, so docx4j writes one format per section:
+`PageNumberInformation.getPageFormat()`. That is the section's `w:pgNumType/@w:fmt`, unless a PAGE field's `\*` switch
+names a number format, and then the last PAGE collected wins. In gold-w22's footer-field-calc-pgnumtype the section is
+upperRoman from 4, and one `PAGE \* Arabic` turned the plain PAGE's IV into 4. FO 1.1 has no format on the page number
+itself, and the XSLT 1.0 format tokens have no Ordinal or CardText.
+
+## 5. Approach
+
+**Frames (PDF via FO).**
+- **Which frames:** in a header's or footer's static content, a frame anchored to the text that is followed by a
+  paragraph. Anchored to the text means `w:vAnchor="text"`, or no `w:vAnchor`, which positionFrame already reads as
+  text. A drop cap is excluded.
+- **The container:** the frame's paragraph or paragraphs go into a zero-height `fo:block-container` (`height="0pt"`,
+  `overflow="visible"`), the wrapper positionFrame already uses, at the frame's place.
+- **Its x:** from `w:xAlign` or `w:x` against `w:hAnchor`. `margin` means the region's measure; `page` means the page's
+  edge, measured from the region's start.
+- **Its y:** `w:y` is a drop.
+- **What follows from that:**
+  - the next paragraph starts at the same top, so the number sits on its first line;
+  - the region's extent does not count the frame. That holds whether the fork's renderer measures the extent or
+    docx4j's header and footer pre-pass does (`LayoutMasterSetBuilder`, `FOPAreaTreeHelper.calculateHFExtents`).
+- **Baselines** agree where the two lines' first-line ascents do, as in Word's own form (one style for both). Phase 1
+  measures the other case.
+- **The frame alone** goes a line below the region's last line, outside its extent, as measured.
+- **Where:** a branch in `positionFrames`, before `floatFrame`.
+
+**Fields evaluated when docx4j writes the FO (PDF and HTML).**
+- **Which fields:** in a `HeaderPart` or `FooterPart`, the CACHED_ELSE_EVALUATED fields and DOCPROPERTY are evaluated
+  instead of printed as stored, where §4.1 says they can be.
+- **Errors:** an unknown property prints Word's error text (D3).
+- **Nested fields:** `FieldsCombiner` flattens a nested field to its stored result. In a header or footer the outer
+  field needs its nested fields evaluated too, inside out, as `FieldUpdater` does them (CR-067 D17). So the combined
+  field keeps its nested instructions there.
+- **What it reaches:** HTML writes each section's default header and footer once, and gets the same evaluation.
+- **The pre-pass:** the header and footer pre-pass writes through the same writers, so an evaluated value that wraps,
+  such as 1210's error text, is measured as it is printed.
+
+**Layout-dependent forms and formats (§4.2, §4.3).**
+- **Arithmetic and formats:** FO 1.1 has nothing for them, so both need either a first layout for the page count or the
+  fork. One fork extension could serve both: a page number with its own format and an expression over the page and the
+  last page, resolved where FOP resolves `fo:page-number-citation-last` (D4, D6).
+- **IF over PAGE:** the three forms in §4.2 could map onto `page-position` masters, each with its branch's static
+  content (D5). Phase 2's census says how often each form appears.
+
+**Switches:** a property for each rule, as with docx4j's other layout rules (D7).
+
+## 6. Decisions for Jason
+
+| # | Decision | Options | Recommendation |
+|---|---|---|---|
+| D1 | Which frames phase 1 sets on the next line | (a) every frame in a header or footer anchored to the text; (b) Word's page-number form only: no `w:w`, a small `w:y`, a field inside | (b) in phase 1, where gold-w22 measured it; (a) once phase 2's probes of the other shapes agree |
+| D2 | Which fields a header or footer evaluates | (a) every field CR-067's evaluator computes, since Word evaluates every field there; (b) only those gold-w22 measured: DOCPROPERTY, TITLE, SECTION, `=`, IF | (a), once phase 2's round has measured the rest. FILENAME and USERNAME will still differ from Word's (docx4j's source name and configured user) |
+| D3 | A field that fails in a header or footer | (a) Word's error text ("Error! Unknown document property name."); (b) the stored result, CR-067 D5 | (a): it is what Word prints, and what moves 1210's lines (the error text wraps in a header cell, and the body is 21 to 23pt lower) |
+| D4 | Formulas over NUMPAGES, SECTIONPAGES or PAGE | (a) a fork extension: a page expression resolved at layout; (b) a first layout for the page count (covers NUMPAGES only, at a second render's cost); (c) leave them stored | Decide on phase 2's census. Known so far: 9405 (its footer on 35 pages) and J17 |
+| D5 | IF over PAGE | (a) `page-position` masters for PAGE = 1, PAGE = NUMPAGES and PAGE > 1; (c) leave them stored | (a) if the census finds the last-page IF in more than a handful of documents; FOP's `last` is tried in phase 2 |
+| D6 | Number formats per field | (a) the fork extension of D4 (a), a format on the page number itself; (b) docx4j alone: the sequence keeps the section's format unless every PAGE in its headers and footers names the same switch; (c) leave as is | (b) now: a plain PAGE is the common one, and it stops one switch overriding the section; (a) with D4 (a) as one fork CR, if D4 goes that way |
+| D7 | Switches | (a) a property per rule, default on: `docx4j.convert.out.fo.frames.headerFooterOnLine` and `docx4j.convert.out.fields.headerFooterEvaluated`; (b) none | (a) |
+
+## 7. Phases
+
+0. **Word's rule: done** 2026-12-10, gold-w22 (§2, §3). The probes are in docx4j-layout-fidelity's `Corpus.java` and
+   `Doc.java`, not yet committed.
+1. **Framed page numbers,** PDF via FO, per D1. Unit tests come from gold-w22's frame probes. The gate runs on r7910
+   against x661. x661 is the fork's baseline: CR-081 merged to 2.12-docx4j.4 at f3b9c1f3a, and its jars equal r131's,
+   entry for entry. The gate covers the corpora and ndb's originals.
+2. **Census and a second round.**
+   - **The census:** over the three corpora and ndb's originals, the frames in headers and footers (their shapes) and
+     the fields there (kinds, nesting over PAGE and NUMPAGES, and where the stored result differs from Word's text).
+   - **The bridge round:**
+     - frame shapes gold-w22 did not cover: a `w:w`, a large `w:y`, a frame of text, a frame whose font differs from
+       the next paragraph's, `wrap="around"` beside long text, and margin- and page-anchored frames in a footer;
+     - the remaining fields in a header and a footer;
+     - the same fields in the body as the control, a formula over PAGE among them;
+     - FOP's `last` master, tried on a probe.
+3. **Fields evaluated when docx4j writes the FO in headers and footers,** PDF and HTML, per D2 and D3. Tests come from
+   gold-w22's docprop and calc probes, and the gate as phase 1's.
+4. **Layout-dependent forms and formats,** per D4 to D6. A fork extension is a fork CR, on Jason's word, filed through
+   the fork session.
+5. **A note to the ports.** Their text models print a header's stored result. The rule tells them Word's displayed value
+   differs there. No port work is expected.
+
+## 8. Risks
+
+- **The zero-height container in static content.** FOP may report the overflow, and the extent measure must not count
+  the frame. Phase 1's tests check both.
+- **Baselines.** Where the frame's line and the next paragraph's differ in ascent, the number may sit off the text's
+  baseline. Phase 2's probe measures it.
+- **Evaluating changes output.** A user's document whose header stores a stale value will print the live one, as Word
+  does. That is intended, and the D7 switch restores the old output. Where docx4j's evaluator and Word's differ (date
+  pictures, property types), the gate shows it.
+- **Page-position masters multiply the masters** (first, last, odd and even together). Each needs its extent from the
+  pre-pass, and a one-page document is both first and last. FOP's support for `last` has its own limits.
+- **The corpus gate's basis.** It is Word's re-saves, whose headers and footers keep stored results that Word's PDFs do
+  not print (§2). The movers there are real, but the size of the effect on originals is read from ndb.
