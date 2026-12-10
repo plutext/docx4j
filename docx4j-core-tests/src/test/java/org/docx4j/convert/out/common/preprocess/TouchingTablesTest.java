@@ -342,7 +342,7 @@ public class TouchingTablesTest {
 		String aPr = base().replace("<w:tblLayout w:type=\"fixed\"/>", "").replace("</w:tblPr>", String.format(CHANGE, 1) + "</w:tblPr>");
 		String bPr = base().replace("<w:tblW w:w=\"9026\" w:type=\"dxa\"/>",
 				"<w:tblW w:w=\"0\" w:type=\"auto\"/><w:tblInd w:w=\"113\" w:type=\"dxa\"/>");
-		joined(tbl("A", aPr, HALVES, 2, null)
+		joined(compared(tbl("A", aPr, HALVES, 2, null))
 				+ tbl("B", bPr, HALVES, 2, "<w:del w:id=\"9\" w:author=\"Probe\" w:date=\"2026-12-08T00:00:00Z\"/>"), 1);
 		Tbl alone = (Tbl) XmlUtils.unwrap(XmlUtils.unmarshalString(tbl("A", aPr, HALVES, 1, null).replace("<w:tbl>", "<w:tbl " + W + ">")));
 		assertEquals(org.docx4j.wml.STTblLayoutType.FIXED, TouchingTables.layout(alone.getTblPr()));
@@ -356,10 +356,30 @@ public class TouchingTablesTest {
 
 	private static final String INS = "<w:ins w:id=\"%d\" w:author=\"Probe\" w:date=\"2026-12-08T00:00:00Z\"/>";
 
+	/** A table as a compare writes it: a tracked change of its grid, and of each cell (gold-w24's compare probe; ndb's 45
+	 *  such tables carry these two at the least).  {@code grid}, {@code cells}: which to add. */
+	private static String compared(String tbl, boolean grid, boolean cells) {
+		String out = tbl;
+		if (grid) out = out.replace("</w:tblGrid>", "<w:tblGridChange w:id=\"90\"><w:tblGrid><w:gridCol w:w=\"4680\"/>"
+				+ "<w:gridCol w:w=\"4680\"/></w:tblGrid></w:tblGridChange></w:tblGrid>");
+		if (cells) out = out.replace("w:type=\"dxa\"/></w:tcPr>", "w:type=\"dxa\"/><w:tcPrChange w:id=\"91\" w:author=\"Probe\" "
+				+ "w:date=\"2026-12-08T00:00:00Z\"><w:tcPr><w:tcW w:w=\"4680\" w:type=\"dxa\"/></w:tcPr></w:tcPrChange></w:tcPr>");
+		return out;
+	}
+
+	private static String compared(String tbl) {
+		return compared(tbl, true, true);
+	}
+
+	/** Rows of a second table's rows spliced into the first, before its end. */
+	private static String withRows(String first, String rowsFrom) {
+		return first.substring(0, first.length() - "</w:tbl>".length()) + rowsFrom.substring(rowsFrom.indexOf("<w:tr>"));
+	}
+
 	/** No layout of its own, the old one fixed: Word reads it fixed and its re-save writes it in. */
 	@Test
 	public void layoutWrittenIn() throws Exception {
-		Tbl t = joined(tbl("A", noLayoutChanged(1), HALVES, 2, null), 1).get(0);
+		Tbl t = joined(compared(tbl("A", noLayoutChanged(1), HALVES, 2, null)), 1).get(0);
 		assertEquals(org.docx4j.wml.STTblLayoutType.FIXED, t.getTblPr().getTblLayout().getType());
 		assertNotNull(t.getTblPr().getTblPrChange());
 	}
@@ -367,11 +387,9 @@ public class TouchingTablesTest {
 	/** Its last rows inserted: two tables, the inserted rows autofit and without the tracked change (00f467c010). */
 	@Test
 	public void splitAtInsertedRows() throws Exception {
-		String rows = tbl("A", noLayoutChanged(1), HALVES, 2, null);
+		String rows = compared(tbl("A", noLayoutChanged(1), HALVES, 2, null));
 		String inserted = tbl("X", base(), HALVES, 2, String.format(INS, 5));
-		String one = rows.substring(0, rows.length() - "</w:tbl>".length())
-				+ inserted.substring(inserted.indexOf("<w:tr>"));
-		List<Tbl> t = joined(one, 2);
+		List<Tbl> t = joined(withRows(rows, inserted), 2);
 		assertEquals(2, rows(t.get(0)).size());
 		assertEquals(org.docx4j.wml.STTblLayoutType.FIXED, t.get(0).getTblPr().getTblLayout().getType());
 		assertNotNull(t.get(0).getTblPr().getTblPrChange());
@@ -382,13 +400,80 @@ public class TouchingTablesTest {
 		assertEquals(Arrays.asList(4513L, 4513L), grid(t.get(1)));
 	}
 
-	/** A floating table is left whole: docx4j can't yet stack its parts as Word does (ec4df76243). */
+	/** A floating table splits too, each part at the table's position (gold-w24: four tables at the one position,
+	 *  text- and page-anchored alike; CR-032 phase 6 step 3).  Until then it was left whole. */
 	@Test
-	public void floatingNotSplit() throws Exception {
-		String rows = tbl("A", noLayoutChanged(1).replace("<w:tblPr>", "<w:tblPr>" + FLOAT), HALVES, 2, null);
+	public void floatingSplits() throws Exception {
+		String rows = compared(tbl("A", noLayoutChanged(1).replace("<w:tblPr>", "<w:tblPr>" + FLOAT), HALVES, 2, null));
 		String inserted = tbl("X", base(), HALVES, 2, String.format(INS, 5));
-		Tbl t = joined(rows.substring(0, rows.length() - "</w:tbl>".length()) + inserted.substring(inserted.indexOf("<w:tr>")), 1).get(0);
+		List<Tbl> t = joined(withRows(rows, inserted), 2);
+		for (Tbl part : t) assertNotNull("each part floats where the table did", part.getTblPr().getTblpPr());
+		assertEquals(org.docx4j.wml.STTblLayoutType.FIXED, t.get(0).getTblPr().getTblLayout().getType());
+		assertNull(t.get(1).getTblPr().getTblLayout());
+	}
+
+	/** A tracked change of the table's properties alone (no tracked change of its grid, rows or cells): Word drops it
+	 *  on open and keeps one table, autofit (gold-w24 tblpr-only). */
+	@Test
+	public void loneChangeDropped() throws Exception {
+		String rows = tbl("A", noLayoutChanged(1), HALVES, 2, null);
+		String inserted = tbl("X", base(), HALVES, 2, String.format(INS, 5));
+		Tbl t = joined(withRows(rows, inserted), 1).get(0);
+		assertNull("dropped", t.getTblPr().getTblPrChange());
+		assertNull("autofit", t.getTblPr().getTblLayout());
+		assertEquals(4, rows(t).size());
+		// and with no inserted rows, nothing written in
+		t = joined(tbl("A", noLayoutChanged(2), HALVES, 2, null), 1).get(0);
+		assertNull(t.getTblPr().getTblPrChange());
 		assertNull(t.getTblPr().getTblLayout());
+	}
+
+	/** ec4df76243's shape: a compare's merged grid (1004 2607 5209 2981 2959), the kept rows' cells 1075 3870 8190 1625
+	 *  with a w:gridAfter of 5395, the inserted rows' 8190 spanning two of the grid's columns.  Each part is re-gridded
+	 *  from its cells, as Word's re-save writes it: 1075 3870 8190 1625, every cell one column, no row's slot. */
+	@Test
+	public void splitPartsRegriddedFromCells() throws Exception {
+		String grid = "<w:tblGrid><w:gridCol w:w=\"1004\"/><w:gridCol w:w=\"2607\"/><w:gridCol w:w=\"5209\"/>"
+				+ "<w:gridCol w:w=\"2981\"/><w:gridCol w:w=\"2959\"/><w:tblGridChange w:id=\"90\"><w:tblGrid>"
+				+ "<w:gridCol w:w=\"14760\"/></w:tblGrid></w:tblGridChange></w:tblGrid>";
+		String change = "<w:tcPrChange w:id=\"91\" w:author=\"Probe\" w:date=\"2026-12-08T00:00:00Z\"><w:tcPr>"
+				+ "<w:tcW w:w=\"1140\" w:type=\"dxa\"/></w:tcPr></w:tcPrChange>";
+		StringBuilder sb = new StringBuilder("<w:tbl>").append(noLayoutChanged(1).replace("w:w=\"9026\"", "w:w=\"14760\""))
+				.append(grid);
+		String[] kinds = { "K", "K", "I", "I" };
+		for (int r = 0; r < kinds.length; r++) {
+			boolean ins = "I".equals(kinds[r]);
+			sb.append("<w:tr><w:trPr>").append(ins ? String.format(INS, 20 + r)
+					: "<w:gridAfter w:val=\"1\"/><w:wAfter w:w=\"5395\" w:type=\"dxa\"/>").append("</w:trPr>");
+			int[] w = { 1075, 3870, 8190, 1625 };
+			for (int c = 0; c < w.length; c++) {
+				sb.append("<w:tc><w:tcPr><w:tcW w:w=\"").append(w[c]).append("\" w:type=\"dxa\"/>")
+						.append(ins && c == 2 ? "<w:gridSpan w:val=\"2\"/>" : "").append(ins ? "" : change)
+						.append("</w:tcPr><w:p><w:r><w:t>").append(kinds[r]).append(r).append(c).append("</w:t></w:r></w:p></w:tc>");
+			}
+			sb.append("</w:tr>");
+		}
+		List<Tbl> t = joined(sb.append("</w:tbl>").toString(), 2);
+		for (Tbl part : t) {
+			assertEquals(Arrays.asList(1075L, 3870L, 8190L, 1625L), grid(part));
+			for (Tr tr : rows(part)) {
+				assertEquals("no slot after", 0, gridValue(tr, "gridAfter"));
+				assertEquals("every cell one column", "0|1,1,1,1|0", shape(tr));
+			}
+		}
+	}
+
+	/** Any two of the three are enough (gold-w24 no-gridchange, no-trprchange, no-tcprchange: each splits). */
+	@Test
+	public void twoOfThreeSplit() throws Exception {
+		String inserted = tbl("X", base(), HALVES, 2, String.format(INS, 5));
+		String trPrChange = "<w:trPrChange w:id=\"92\" w:author=\"Probe\" w:date=\"2026-12-08T00:00:00Z\"><w:trPr>"
+				+ "<w:trHeight w:val=\"300\"/></w:trPr></w:trPrChange>";
+		joined(withRows(compared(tbl("A", noLayoutChanged(1), HALVES, 2, null), true, true), inserted), 2);
+		joined(withRows(compared(tbl("A", noLayoutChanged(1), HALVES, 2, trPrChange), true, false), inserted), 2);
+		joined(withRows(compared(tbl("A", noLayoutChanged(1), HALVES, 2, trPrChange), false, true), inserted), 2);
+		// one alone (not measured; not met in ndb): treated as Word treats none, the change dropped
+		joined(withRows(compared(tbl("A", noLayoutChanged(1), HALVES, 2, null), true, false), inserted), 1);
 	}
 
 	/** The same table's state only (the layout stated): one table, as gold-w19b split-inserted asks. */

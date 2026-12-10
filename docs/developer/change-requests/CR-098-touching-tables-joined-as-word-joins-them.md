@@ -1,6 +1,6 @@
 # CR-098: touching tables joined as Word joins them
 
-Status: DONE 2026-12-10, all phases (§6). Open beyond it: floating tables never split (§4.1). An indented B's
+Status: DONE 2026-12-10, all phases (§6). Floating tables split since 2026-12-11 (CR-032 phase 6 step 3, §4.1). An indented B's
 narrowed columns are resolved since 663acef4a (FixedTableGrids, §4.1). docx4j-markdown's importer no longer writes
 touching tables (§4.3).
 
@@ -340,6 +340,10 @@ and text boxes.
     stacks them.
   - e1047ee31c +12, also a page-anchored float.
   - So floating tables are left whole for now: e1047ee31c's +12 is forgone.
+  - **Since 2026-12-11 (CR-032 phase 6 step 3) they split.** Their parts are placed as Word places them, and each
+    part is re-gridded from its cells where every row fills the table. R3 is tightened too: a `w:tblPrChange` alone,
+    with no two of the grid's, rows' and cells' tracked changes, is dropped as Word drops it on open, so it neither
+    splits a table nor writes its old layout in (bridge round gold-w24, CR-032 §4.6).
 - **The usual gate needs no run.** The four corpora (real, real2, real3, real-c2) and the probes are Word's re-saves.
   Their 48 touching pairs all stay apart by R3, and no table there needs its layout written in. So the pre-pass
   changes nothing in them.

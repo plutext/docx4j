@@ -1,6 +1,6 @@
 # CR-032: floating tables laid out as Word lays them - the band at its offset, the wide table's band, the paragraphs behind it
 
-Status: IN PROGRESS - phase 6 step 1 DONE 2026-12-10 (a page-anchored table too tall for its page, the flow past its position, starts the next page there, §4.6; gate x659: corpora 0 movers, ndb 29379c07bf +0.038); step 2 READ 2026-12-10: rule (a) needs no docx4j change, the one line left under the table being the fork's (Enterprise CR-001 §6.6 item 113: fork fop/CR-081, drop r130 held at x660, drop r131 gated PASS at x661 against x659, its merge Jason's); step 3 (floating splits) diagnosed 2026-12-11 on ec4df76243 (Jason: "do step (c)"): rule (b) never fired, its table-height lower bound not seeing what the cells hold; the bound fixed and gated (x667 against x664: corpora and probes 0, ndb up only, ec4df76243's re-save +80 to Word's 8 pages; §4.6), Word's split and placement read from bridge round gold-w24 (§4.6); step 3 ORDERED 2026-12-11 (Jason, in the docx4j-portfolio session at about 07:45 AEDT: "build step 3. /clear first?"), not yet started. Phase 4 DONE 2026-10-15 (openers in the flow, §4.4; probes read; gate b232: 1616 +19 lines, nothing else moved); phase 5's docx4j side DONE 2026-10-15 (page- and margin-anchored pictures, text boxes and tables wrapped on the fork's obstacles, §4.5; gated on the fork's r31 to r35, last pair b244/b245: 13 movers, no line lost; frames added the same day on Word's rule read from probe frame-page-bands, §4.5.2, gate b268 on r43: the probe +32 lines, nothing lost; paragraph-anchored pictures with text on both sides added 2026-11-11 on the fork's line segments, §4.5.4, gates b440/b441 on r78: 3 movers, all toward Word), active only on a renderer with the capability obstacles-in-the-line: fop/CR-024 phase A merged to 2.11-docx4j.7 on 2026-10-15 (f98834c2c), unreleased; phases 1 and 2 SHIPPED in docx4j 17.3.2 (Maven Central, 2026-10-09), on 2.11-docx4j.6 (the export-fo bump
+Status: IN PROGRESS - phase 6 step 1 DONE 2026-12-10 (a page-anchored table too tall for its page, the flow past its position, starts the next page there, §4.6; gate x659: corpora 0 movers, ndb 29379c07bf +0.038); step 2 READ 2026-12-10: rule (a) needs no docx4j change, the one line left under the table being the fork's (Enterprise CR-001 §6.6 item 113: fork fop/CR-081, drop r130 held at x660, drop r131 gated PASS at x661 against x659, its merge Jason's); step 3 (floating splits) diagnosed 2026-12-11 on ec4df76243 (Jason: "do step (c)"): rule (b) never fired, its table-height lower bound not seeing what the cells hold; the bound fixed and gated (x667 against x664: corpora and probes 0, ndb up only, ec4df76243's re-save +80 to Word's 8 pages; §4.6), Word's split and placement read from bridge round gold-w24 (§4.6); step 3 DONE 2026-12-11 (Jason: "build step 3"): floating tables split on open as Word splits them, each part re-gridded from its cells where they fill it, a lone tblPrChange dropped, touching text-anchored parts overlapped (gate x670 against x667: corpora, probes and re-saves 0, ndb originals up only, ec4df76243 +73 to Word's 8 pages; gold-w24 as written at Word's; §4.6). Phase 4 DONE 2026-10-15 (openers in the flow, §4.4; probes read; gate b232: 1616 +19 lines, nothing else moved); phase 5's docx4j side DONE 2026-10-15 (page- and margin-anchored pictures, text boxes and tables wrapped on the fork's obstacles, §4.5; gated on the fork's r31 to r35, last pair b244/b245: 13 movers, no line lost; frames added the same day on Word's rule read from probe frame-page-bands, §4.5.2, gate b268 on r43: the probe +32 lines, nothing lost; paragraph-anchored pictures with text on both sides added 2026-11-11 on the fork's line segments, §4.5.4, gates b440/b441 on r78: 3 movers, all toward Word), active only on a renderer with the capability obstacles-in-the-line: fop/CR-024 phase A merged to 2.11-docx4j.7 on 2026-10-15 (f98834c2c), unreleased; phases 1 and 2 SHIPPED in docx4j 17.3.2 (Maven Central, 2026-10-09), on 2.11-docx4j.6 (the export-fo bump
 409392c9a); phase 2 DONE 2026-10-08 (docx4j side in three commits gated on the fork's float-offset:
 fox:float-offset on a floating table's float, each float of an anchor at its own offset, a text box's band,
 anchored-picture and framePr floats; fop/CR-023 merged to 2.11-docx4j.6 at 3339fc1cf, unreleased, so the
@@ -844,6 +844,41 @@ scope as the portfolio put it to him from this reading):
 4. **Gate** on r7910 against x667 (fs35, e941a74c4). The corpora are re-saves, so expect no movers there. ndb's
    originals (o-runs) should move toward their re-saves (n-runs). gold-w24 is rendered too: the probes as written
    should come out as Word's re-saves do.
+
+**Step 3, as built (2026-12-11).**
+- **The split on open** (`TouchingTables`, docx4j-core):
+  - `layoutParts` splits floating tables too, each part keeping the table's `w:tblpPr`.
+  - `dropsLoneChange` drops a `w:tblPrChange` whose old layout is fixed, where the table states none and carries
+    fewer than two of the grid's, rows' and cells' tracked changes. Word drops it on open: gold-w24's tblpr-only. One of
+    the three alone is unmeasured, and ndb's 45 compare-shaped tables all carry at least the grid's and the cells'.
+- **Each part re-gridded from its cells** (`regridFromCells`), as Word's re-save writes it:
+  - the grid is its rows' cell boundaries, each cell spans what it covers, and the rows' before and after slots go;
+  - only where every row of the table, before the split, has cells that fill its width (`cellsFillWidth`).
+  - **Why:**
+    - ec4df76243: the compare's merged grid with stale `w:gridAfter` slots made the parts' cells narrower than
+      Word's;
+    - aeb0ace263: rows of 10116 and 10951 in a 10116 table, where Word's re-save keeps a merged grid for
+      `FixedTableGrids` to resolve.
+- **Touching text-anchored parts overlap** (`WordLayoutFixups.markTouchingTextAnchored` and
+  `overlapTouchingTextAnchored`, keyed by a new hint `HINT_TBLP_TEXT` from `TableWriter`):
+  - a run of them at one position, left in the flow: the tallest stays, and the others go into a zero-height wrapper
+    at its top;
+  - not where one was floated, nor where one but the tallest might cross a page's foot.
+- **Gates on r7910, against x667:**
+  - x668 (split and lone change): ec4df76243 -11 on the merged grid.
+  - x669 (with the re-grid everywhere): aeb0ace263 -91.
+  - **x670, as committed:**
+    - the four corpora, the probes and ndb's re-saves unchanged; events equal; gold-w21's renders identical;
+    - ndb's originals up only: ec4df76243 +73 (169 to 242, 10 to Word's 8 pages, page parity 0.07 to 0.91, now as
+      Word's own re-save renders), e1047ee31c +5 (to Word's 6 pages).
+  - **gold-w24's probes as written:** all at Word's lines, within a point, the overlaps and the chains included. Left:
+    the tall part's continuation, one 25pt line short on its second page, as on Word's re-saves.
+- **Tests:** `TouchingTablesTest` 40 (`floatingSplits`, `loneChangeDropped`, `twoOfThreeSplit`,
+  `splitPartsRegriddedFromCells`; the older fixtures now carry the compare's grid and cell changes, as ndb's do),
+  `FloatingTablePositionTest` 73 (`touchingTextAnchoredOverlap`); core-tests 3495 and export-fo-tests 1294, no
+  failures.
+- **Still open from phase 6:** rule (b)'s guards (29379c07bf's 2773a, a list on the walk back; e1047ee31c had the 80%
+  guard, now moot at Word's pages); the tall part's 25pt.
 
 ## 5. Gates and acceptance
 

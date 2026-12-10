@@ -1045,6 +1045,37 @@ public class FloatingTablePositionTest extends AbstractXSLFOTest {
 		assertEquals("the spacer carries the page break", "page", spacer.getAttribute("break-before"));
 	}
 
+	/** Touching text-anchored tables at one position, kept apart (one fixed, the next autofit: the parts of a table a
+	 *  compare split at its inserted rows), are drawn over one another there, as Word draws them (gold-w24
+	 *  compare-text, parts-text): the shorter in a zero-height wrapper just before the taller, the text after
+	 *  following the taller.  CR-032 phase 6 step 3. */
+	private void touchingTextAnchoredOverlap(int flags) throws Exception {
+		String text = "<w:tblpPr w:leftFromText=\"180\" w:rightFromText=\"180\" w:vertAnchor=\"text\" w:horzAnchor=\"margin\""
+				+ " w:tblpXSpec=\"center\" w:tblpY=\"1\"/>";
+		String shortOne = wideTable(text, 2);
+		String tallOne = wideTable(text, 5).replace("<w:tblLayout w:type=\"fixed\"/>", "");
+		org.w3c.dom.Document doc = fo(TEN_BEFORE + shortOne + tallOne + AFTER, flags);
+		NodeList tables = doc.getElementsByTagNameNS(FO_NS, "table");
+		assertEquals(2, tables.getLength());
+		Element shortTable = (Element) tables.item(0), tallTable = (Element) tables.item(1);
+		Element abs = shortTable;
+		while (abs != null && !"absolute".equals(abs.getAttribute("absolute-position"))) {
+			abs = abs.getParentNode() instanceof Element ? (Element) abs.getParentNode() : null;
+		}
+		assertNotNull("the shorter in an absolutely positioned container", abs);
+		Element wrapper = (Element) abs.getParentNode();
+		assertEquals("0pt", wrapper.getAttribute("height"));
+		Node n = wrapper.getNextSibling();
+		while (n != null && !(n instanceof Element)) n = n.getNextSibling();
+		assertTrue("the taller right after the wrapper", n == tallTable || n == tallTable.getParentNode());
+		for (Node p = tallTable.getParentNode(); p instanceof Element; p = p.getParentNode()) {
+			assertFalse("the taller stays in the flow", "absolute".equals(((Element) p).getAttribute("absolute-position")));
+		}
+	}
+
+	@Test public void touchingTextAnchoredOverlapVisitor() throws Exception { touchingTextAnchoredOverlap(Docx4J.FLAG_NONE); }
+	@Test public void touchingTextAnchoredOverlapXslt() throws Exception { touchingTextAnchoredOverlap(Docx4J.FLAG_EXPORT_PREFER_XSL); }
+
 	@Test public void tableTallByItsTextVisitor() throws Exception { aTableTallByItsTextStartsTheNextPage(Docx4J.FLAG_NONE); }
 	@Test public void tableTallByItsTextXslt() throws Exception { aTableTallByItsTextStartsTheNextPage(Docx4J.FLAG_EXPORT_PREFER_XSL); }
 

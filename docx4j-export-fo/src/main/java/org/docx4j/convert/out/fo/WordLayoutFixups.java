@@ -185,7 +185,9 @@ public final class WordLayoutFixups {
 		growTextBoxes(doc); // before anchorTextBoxes, which places and wraps a box by its height
 		anchorTextBoxes(doc, compatibilityMode);
 		textBoxStartIndents(doc);
+		markTouchingTextAnchored(doc); // before the tables' hints are read and taken off
 		anchorFloatingTables(doc);
+		overlapTouchingTextAnchored(doc);
 		// after the anchoring passes: a paragraph which gains a positioned container is
 		// not one whose only block-level content is soft returns
 		justifySoftReturns(doc, compat);
@@ -2436,13 +2438,17 @@ public final class WordLayoutFixups {
 	 *  CR-032 phase 1).  @since 17.3.2 */
 	public static final String HINT_TBLP_INFLOW_Y = "docx4j-tblp-inflow-y";
 
+	/** On an fo:table anchored to the text: its w:tblpPr's position, "horzAnchor:tblpX:tblpXSpec:tblpY:vertAnchor",
+	 *  so that touching tables at one position can be found ({@link #markTouchingTextAnchored}).  @since 17.3.9 */
+	public static final String HINT_TBLP_TEXT = "docx4j-tblp-text";
+
 	/** On an fo:table positioned against the page or the margin: its distances from the text,
 	 *  "top bottom left right" (topFromText ...), for {@link #wrapAround}.  @since 17.3.3 */
 	public static final String HINT_TBLP_DIST = "docx4j-tblp-dist";
 
 	private static final String[] TBLP_HINTS = { HINT_TBLP_LEFT, HINT_TBLP_TOP,
 			HINT_TBLP_FRAME, HINT_TBLP_ALIGN, HINT_TBLP_FLOAT, HINT_TBLP_PAD,
-			HINT_TBLP_NARROW, HINT_TBLP_INFLOW_Y, HINT_TBLP_DIST };
+			HINT_TBLP_NARROW, HINT_TBLP_INFLOW_Y, HINT_TBLP_DIST, HINT_TBLP_TEXT };
 
 	/**
 	 * Word positions an anchored picture (wp:anchor) relative to its paragraph,
@@ -3639,6 +3645,133 @@ public final class WordLayoutFixups {
 				log.warn("Floating table left in the flow: " + e.getMessage(), e);
 			}
 			for (String hint : TBLP_HINTS) tbl.removeAttribute(hint);
+		}
+	}
+
+	/** On the block holding a text-anchored floating table: "group:key" while {@link #markTouchingTextAnchored} and
+	 *  {@link #overlapTouchingTextAnchored} run.  @since 17.3.9 */
+	static final String HINT_OVERLAP = "docx4j-overlap";
+
+	/**
+	 * Marks each run of touching text-anchored floating tables at one position - a table's blocks one after another,
+	 * nothing between, the same anchor and offset - for {@link #overlapTouchingTextAnchored}, before
+	 * {@link #anchorFloatingTables} reads the tables' position hints and takes them off.  @since 17.3.9
+	 */
+	static void markTouchingTextAnchored(Document doc) {
+		List<Element> holders = new ArrayList<Element>();
+		for (Element tbl : elements(doc, "table")) {
+			if (!tbl.hasAttribute(HINT_TBLP_TEXT)) continue;
+			holders.add(overlapUnit(tbl));
+		}
+		int group = 0;
+		for (int i = 0; i < holders.size(); ) {
+			Element first = holders.get(i);
+			String key = overlapKey(overlapTable(first));
+			int j = i + 1;
+			while (j < holders.size() && nextElementSibling(holders.get(j - 1)) == holders.get(j)
+					&& key.equals(overlapKey(overlapTable(holders.get(j))))) {
+				j++;
+			}
+			if (j - i > 1) {
+				group++;
+				for (int k = i; k < j; k++) holders.get(k).setAttribute(HINT_OVERLAP, group + ":" + key);
+			}
+			i = j;
+		}
+	}
+
+	/** What moves with a table: the block holding it and nothing else, else the table itself. */
+	private static Element overlapUnit(Element tbl) {
+		Node parent = tbl.getParentNode();
+		if (parent instanceof Element && isFo((Element) parent, "block") && firstElementChild((Element) parent) == tbl
+				&& nextElementSibling(tbl) == null) {
+			return (Element) parent;
+		}
+		return tbl;
+	}
+
+	/** The table of an {@link #overlapUnit}, or null where it holds none. */
+	private static Element overlapTable(Element unit) {
+		if (isFo(unit, "table")) return unit;
+		Element first = firstElementChild(unit);
+		return first != null && isFo(first, "table") && nextElementSibling(first) == null ? first : null;
+	}
+
+	/** A text-anchored table's position, as its w:tblpPr states it ({@link #HINT_TBLP_TEXT}). */
+	private static String overlapKey(Element tbl) {
+		return tbl == null ? "" : tbl.getAttribute(HINT_TBLP_TEXT);
+	}
+
+	/**
+	 * Touching text-anchored floating tables at one position, left in the flow, are drawn over one another at that
+	 * position, as Word draws them, and the text after them follows the tallest.  A document compare writes them: the
+	 * table it splits at its inserted rows (bridge round gold-w24, 2026-12-11, compare-text: rows 1, 2, 3 and 6 of the
+	 * four parts all at 224, the text after at 379; parts-text the same).  docx4j laid them one below another.
+	 *
+	 * <p>The tallest, by {@link #tableContentAtLeastPt}, stays where it is; the others go into absolutely positioned
+	 * containers in a zero-height wrapper just before it, at its top.  Only where none of them was floated (a float
+	 * is set beside the text where it lands, which a container at the run's top would not follow), and where none but
+	 * the tallest might cross a page's foot (a positioned container cannot break).  @since 17.3.9 (CR-032 step 3)</p>
+	 */
+	static void overlapTouchingTextAnchored(Document doc) {
+		java.util.Map<String, List<Element>> groups = new java.util.LinkedHashMap<String, List<Element>>();
+		List<Element> marked = new ArrayList<Element>();
+		for (String kind : new String[] { "block", "table" }) {
+			for (Element e : elements(doc, kind)) if (e.hasAttribute(HINT_OVERLAP)) marked.add(e);
+		}
+		// in document order: groups are read in the order their units stand
+		marked.sort((a, b) -> (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) != 0 ? -1 : 1);
+		for (Element unit : marked) {
+			String g = unit.getAttribute(HINT_OVERLAP);
+			unit.removeAttribute(HINT_OVERLAP);
+			String id = g.substring(0, g.indexOf(':'));
+			if (!groups.containsKey(id)) groups.put(id, new ArrayList<Element>());
+			groups.get(id).add(unit);
+		}
+		for (List<Element> group : groups.values()) {
+			try {
+				overlapGroup(doc, group);
+			} catch (RuntimeException e) {
+				log.warn("Touching text-anchored tables left one below another: " + e.getMessage(), e);
+			}
+		}
+	}
+
+	private static void overlapGroup(Document doc, List<Element> group) {
+		if (group.size() < 2) return;
+		Node parent = group.get(0).getParentNode();
+		Element tallest = null;
+		double tallestH = -1;
+		for (int k = 0; k < group.size(); k++) {
+			Element holder = group.get(k);
+			// still one after another in their parent, each holding its table: none floated or moved
+			if (holder.getParentNode() != parent) return;
+			if (k > 0 && nextElementSibling(group.get(k - 1)) != holder) return;
+			Element tbl = overlapTable(holder);
+			if (tbl == null) return;
+			double h = tableContentAtLeastPt(tbl);
+			if (h > tallestH) {
+				tallestH = h;
+				tallest = holder;
+			}
+		}
+		double body = bodyHeightPt(group.get(0));
+		for (Element holder : group) {
+			if (holder != tallest && body > 0 && tableContentAtLeastPt(overlapTable(holder)) > 0.9 * body) return;
+		}
+		Element wrapper = doc.createElementNS(FO_NS, "fo:block-container");
+		wrapper.setAttribute("height", "0pt");
+		wrapper.setAttribute("overflow", "visible");
+		wrapper.setAttribute("start-indent", "0pt");
+		wrapper.setAttribute("end-indent", "0pt");
+		parent.insertBefore(wrapper, tallest);
+		for (Element holder : group) {
+			if (holder == tallest) continue;
+			parent.removeChild(holder);
+			Element abs = positioned(doc, holder, 0, 0, 0, 0);
+			abs.setAttribute("start-indent", "0pt");
+			abs.setAttribute("end-indent", "0pt");
+			wrapper.appendChild(abs);
 		}
 	}
 

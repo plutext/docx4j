@@ -189,6 +189,8 @@ public class TouchingTables {
 	private java.util.function.Consumer<Tbl> visitor;
 	private int joins;
 	private int splits;
+	/** Lone tracked table changes dropped (dropsLoneChange). */
+	private int dropped;
 
 	private TouchingTables(WordprocessingMLPackage wmlPackage) {
 		StyleDefinitionsPart sdp = wmlPackage.getMainDocumentPart() == null ? null
@@ -332,6 +334,7 @@ public class TouchingTables {
 		for (int i = 0; i < list.size(); i++) {
 			Tbl t = tblAt(list, i);
 			if (t == null) continue;
+			if (dropsLoneChange(t)) dropped++;
 			List<Tbl> parts = layoutParts(t);
 			if (parts.size() > 1) {
 				// the first part is the table itself, in its own wrapper
@@ -434,15 +437,17 @@ public class TouchingTables {
 	 * 5fbd8a7228).  Word draws the two as separate tables, and its re-save writes them so: the fixed rows with
 	 * {@code w:tblLayout} fixed written in and the tracked change kept, the inserted rows without either.  So here:
 	 * the layout written in, and the table split where its rows change between inserted and not.  Rows in a
-	 * row-level content control or custom XML keep the table whole, and so does a floating table: Word stacks the
-	 * parts of a floating one, each with the same {@code w:tblpPr}, where docx4j would set each at the one position
-	 * (ec4df76243: 7 pages where Word has 8; the gate, CR-098 &#xa7;4.1).
+	 * row-level content control or custom XML keep the table whole.  A floating table splits too, each part with the
+	 * table's {@code w:tblpPr}, as Word's re-save writes it (bridge round gold-w24, 2026-12-11: four tables at the one
+	 * position, text- and page-anchored alike); the export places them as Word does (CR-032 phase 6).  Until 17.3.9's
+	 * CR-032 step 3 a floating table was left whole: docx4j drew its parts at one position, one over another, on one
+	 * page (ec4df76243: 7 pages where Word has 8; CR-098 &#xa7;4.1).
 	 * @return the table (its layout written in where Word reads it from the old one), or the parts it splits into
 	 */
 	private static List<Tbl> layoutParts(Tbl t) {
 		List<Tbl> one = Collections.singletonList(t);
 		TblPr p = t.getTblPr();
-		if (p == null || p.getTblLayout() != null || p.getTblpPr() != null || p.getTblPrChange() == null
+		if (p == null || p.getTblLayout() != null || p.getTblPrChange() == null
 				|| p.getTblPrChange().getTblPr() == null) {
 			return one;
 		}
@@ -475,6 +480,7 @@ public class TouchingTables {
 			return one;
 		}
 		List<Tbl> parts = new ArrayList<Tbl>();
+		boolean regrid = cellsFillWidth(t, rowsOf(t)); // read before the rows are shared out
 		TblPr pristine = XmlUtils.deepCopy(p); // each part's from the table's as it was
 		for (int g = 0; g < groups.size(); g++) {
 			Tbl part = g == 0 ? t : F.createTbl();
@@ -495,7 +501,130 @@ public class TouchingTables {
 		content.clear();
 		content.addAll(groups.get(0));
 		for (int g = 1; g < groups.size(); g++) parts.get(g).getContent().addAll(groups.get(g));
+		if (regrid) for (Tbl part : parts) regridFromCells(part);
 		return parts;
+	}
+
+	/**
+	 * A part of a table split at its inserted rows, its grid as Word's re-save writes it: where every row's cells have
+	 * widths in twips that fill the table's width, the grid is their boundaries, every row's united; each cell spans
+	 * the columns it covers; and no row starts or ends inside the grid, the {@code w:gridBefore} and
+	 * {@code w:gridAfter} (and their widths) a compare's merged grid left on its rows gone.  Measured on ec4df76243's
+	 * re-save (2026-12-11): the compare's table, grid 1004 2607 5209 2981 2959, its kept rows' cells 1075 3870 8190 1625
+	 * with a {@code w:gridAfter} of 5395, becomes four tables on 1075 3870 8190 1625 (the first on 1075 13685), every
+	 * row's slot gone.  On the merged grid docx4j set each part's cells narrower and its rows taller than Word's (the
+	 * split original 158 lines against the re-save's 242).  Only where every row of the table, before the split, has
+	 * cells that fill its width ({@link #cellsFillWidth}): where some don't, Word's re-save keeps a merged grid for the
+	 * parts, which {@link FixedTableGrids} resolves (aeb0ace263, rows of 10116 and 10951 in a 10116 table: re-gridded
+	 * from its cells, 323 lines fell to 232, gate x669).  A part whose cells don't fill its width, or state no width
+	 * in twips, keeps its grid.
+	 * @since 17.3.9 (CR-032 phase 6, step 3)
+	 */
+	/** Whether every row's cells have widths in twips that fill the table's width (to 2 twips). */
+	private static boolean cellsFillWidth(Tbl t, List<Row> rows) {
+		TblPr p = t.getTblPr();
+		if (p == null || p.getTblW() == null || p.getTblW().getW() == null || !TblWidth.TYPE_DXA.equals(p.getTblW().getType())) {
+			return false;
+		}
+		long width = p.getTblW().getW().longValue();
+		if (width <= 0 || rows.isEmpty()) return false;
+		for (Row r : rows) {
+			if (r.cells.isEmpty()) return false;
+			long sum = 0;
+			for (Tc tc : r.cells) {
+				TblWidth w = tc.getTcPr() == null ? null : tc.getTcPr().getTcW();
+				if (w == null || w.getW() == null || !TblWidth.TYPE_DXA.equals(w.getType()) || w.getW().longValue() <= 0) return false;
+				sum += w.getW().longValue();
+			}
+			if (Math.abs(sum - width) > 2) return false;
+		}
+		return true;
+	}
+
+	private static void regridFromCells(Tbl part) {
+		TblPr p = part.getTblPr();
+		if (p == null || p.getTblW() == null || p.getTblW().getW() == null || !TblWidth.TYPE_DXA.equals(p.getTblW().getType())) {
+			return;
+		}
+		long width = p.getTblW().getW().longValue();
+		if (width <= 0 || part.getTblGrid() == null) return;
+		List<Row> rows = rowsOf(part);
+		if (rows.isEmpty()) return;
+		java.util.TreeSet<Long> bounds = new java.util.TreeSet<Long>();
+		List<long[]> rowBounds = new ArrayList<long[]>();
+		for (Row r : rows) {
+			if (r.cells.isEmpty()) return;
+			long[] b = new long[r.cells.size() + 1];
+			int i = 1;
+			for (Tc tc : r.cells) {
+				TblWidth w = tc.getTcPr() == null ? null : tc.getTcPr().getTcW();
+				if (w == null || w.getW() == null || !TblWidth.TYPE_DXA.equals(w.getType()) || w.getW().longValue() <= 0) return;
+				b[i] = b[i - 1] + w.getW().longValue();
+				i++;
+			}
+			if (Math.abs(b[b.length - 1] - width) > 2) return; // the cells don't fill the table
+			rowBounds.add(b);
+		}
+		for (long[] b : rowBounds) {
+			for (int i = 0; i < b.length - 1; i++) bounds.add(b[i]);
+		}
+		bounds.add(width);
+		List<Long> union = new ArrayList<Long>(bounds);
+		List<TblGridCol> cols = part.getTblGrid().getGridCol();
+		cols.clear();
+		for (int k = 1; k < union.size(); k++) {
+			TblGridCol c = F.createTblGridCol();
+			c.setW(BigInteger.valueOf(union.get(k) - union.get(k - 1)));
+			cols.add(c);
+		}
+		for (int r = 0; r < rows.size(); r++) {
+			long[] b = rowBounds.get(r);
+			b[b.length - 1] = width;
+			List<Tc> cells = rows.get(r).cells;
+			for (int i = 0; i < cells.size(); i++) {
+				int from = Collections.binarySearch(union, b[i]);
+				int to = Collections.binarySearch(union, b[i + 1]);
+				setSpan(cells.get(i), Math.max(1, to - from));
+			}
+			setGrid(rows.get(r).tr, 0, 0, 0, 0);
+		}
+	}
+
+	/**
+	 * Word drops, on opening a document, a tracked change of a table's properties ({@code w:tblPrChange}) whose old
+	 * layout is fixed, where the table states no layout of its own and carries fewer than two of the tracked changes a
+	 * compare writes with it: of its grid ({@code w:tblGridChange}), of a row ({@code w:trPrChange}), of a cell
+	 * ({@code w:tcPrChange}).  Its re-save has no tracked change, and one table, autofit (bridge round gold-w24,
+	 * 2026-12-11: probe tblpr-only; the compare's markup, or it without any one of the three, splits into four).
+	 * Whether one of the three is enough is not measured, nor met in ndb, whose 45 such tables carry the grid's and
+	 * the cells' at the least.  So here: the tracked change dropped, as Word drops it, so that the table is read
+	 * autofit and kept whole.
+	 * @return whether it was dropped
+	 * @since 17.3.9 (CR-032 phase 6, step 3)
+	 */
+	static boolean dropsLoneChange(Tbl t) {
+		TblPr p = t.getTblPr();
+		if (p == null || p.getTblLayout() != null || p.getTblPrChange() == null || p.getTblPrChange().getTblPr() == null) {
+			return false;
+		}
+		CTTblLayoutType old = p.getTblPrChange().getTblPr().getTblLayout();
+		if (old == null || old.getType() != STTblLayoutType.FIXED) return false;
+		if (structureChanges(t) >= 2) return false;
+		p.setTblPrChange(null);
+		return true;
+	}
+
+	/** How many of the three a table carries: a tracked change of its grid, of one of its rows, of one of its cells. */
+	private static int structureChanges(Tbl t) {
+		boolean grid = t.getTblGrid() != null && t.getTblGrid().getTblGridChange() != null;
+		boolean row = false, cell = false;
+		for (Row r : rowsOf(t)) {
+			if (r.tr.getTrPr() != null && r.tr.getTrPr().getTrPrChange() != null) row = true;
+			for (Tc tc : r.cells) {
+				if (tc.getTcPr() != null && tc.getTcPr().getTcPrChange() != null) cell = true;
+			}
+		}
+		return (grid ? 1 : 0) + (row ? 1 : 0) + (cell ? 1 : 0);
 	}
 
 	private static boolean isInserted(Tr tr) {

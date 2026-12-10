@@ -554,7 +554,11 @@ public class TableWriter extends AbstractTableWriter {
 			topTwips = marginTop + tblpPr.getTblpY().intValue();
 		}
 		if (topTwips == null && frame == null) {
-			// text-anchored: an fo:float at the anchor paragraph, text beside it
+			// text-anchored: an fo:float at the anchor paragraph, text beside it; and its position, for touching
+			// tables at one position, which Word draws over one another (WordLayoutFixups.overlapTouchingTextAnchored)
+			tableRoot.setAttribute(WordLayoutFixups.HINT_TBLP_TEXT, (tblpPr.getHorzAnchor() == null ? "" : tblpPr.getHorzAnchor().value())
+					+ ":" + tblpPr.getTblpX() + ":" + (tblpPr.getTblpXSpec() == null ? "" : tblpPr.getTblpXSpec().value())
+					+ ":" + tblpPr.getTblpY() + ":" + (tblpPr.getVertAnchor() == null ? "" : tblpPr.getVertAnchor().value()));
 			return floatBesideText(dims, tblpPr, tableRoot, indent, width, gridShift, textEdge);
 		}
 		if (width > 0 && dims.getWritableWidthTwips() > 0
