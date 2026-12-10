@@ -416,6 +416,18 @@ negative offset and -tall's start (probes first; no corpus document is known to 
   largest drift 229pt to 81pt); nothing else in the corpora, the probes or ndb (re-saves and originals) moved; events
   equal. `FloatingTablePositionTest` +2 (both pathways): the wrapper and its share, and a full-width table untouched.
   6705's "Dependants" table, set in the 50pt beside the float above it on page 4, is a separate defect, as on x673.
+- **How many documents the last two need** (2026-12-11, Jason: "Negative offset and -tall's start: how many documents
+  do these impact?"; the four corpora and ndb, re-saves and originals):
+  - **-tall's start: none.** Rule (b)'s census (x674, §4.6) logged every page-anchored table's decision: the only
+    "flow hasn't reached it" decline is the probe.
+  - **The negative offset: 3 documents beyond a line and a half, all at Word's page count.** 14 documents have a
+    text-anchored floating table with a negative tblpY outside a cell. 11 are within a line and a half (-0.6 to
+    -10.9pt), which §4.1 already applies. Beyond it: 3653 (-580.6pt; the table on page 11 where Word has it on 12; line
+    parity 0.996, page parity 0.966), 9775 (-23.6pt; one line) and ndb 1fac2eb255 (-35.9pt; the document's first
+    table, which Word pulls into the top margin as the probe's case 2 measured; docx4j draws it 38-40pt low and page 1's
+    last line goes to page 2; page parity 0.927, every line matched). Each document's first divergence is at that
+    table. Two margin-anchored tables at -59.2pt (ndb 9696c5a86b and its compare redline 6c2c8f1b79) are not this rule;
+    the base document is at Word's lines.
 
 ### 4.4 Phase 4, page- and margin-anchored tables that open their section (2026-10-15)
 
