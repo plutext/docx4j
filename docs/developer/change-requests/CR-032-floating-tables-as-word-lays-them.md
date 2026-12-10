@@ -1,6 +1,6 @@
 # CR-032: floating tables laid out as Word lays them - the band at its offset, the wide table's band, the paragraphs behind it
 
-Status: IN PROGRESS - phase 6 step 1 DONE 2026-12-10 (a page-anchored table too tall for its page, the flow past its position, starts the next page there, §4.6; gate x659: corpora 0 movers, ndb 29379c07bf +0.038); step 2 READ 2026-12-10: rule (a) needs no docx4j change, the one line left under the table being the fork's (Enterprise CR-001 §6.6 item 113: fork fop/CR-081, drop r130 held at x660, drop r131 gated PASS at x661 against x659, its merge Jason's); step 3 waits for Jason (D6). Phase 4 DONE 2026-10-15 (openers in the flow, §4.4; probes read; gate b232: 1616 +19 lines, nothing else moved); phase 5's docx4j side DONE 2026-10-15 (page- and margin-anchored pictures, text boxes and tables wrapped on the fork's obstacles, §4.5; gated on the fork's r31 to r35, last pair b244/b245: 13 movers, no line lost; frames added the same day on Word's rule read from probe frame-page-bands, §4.5.2, gate b268 on r43: the probe +32 lines, nothing lost; paragraph-anchored pictures with text on both sides added 2026-11-11 on the fork's line segments, §4.5.4, gates b440/b441 on r78: 3 movers, all toward Word), active only on a renderer with the capability obstacles-in-the-line: fop/CR-024 phase A merged to 2.11-docx4j.7 on 2026-10-15 (f98834c2c), unreleased; phases 1 and 2 SHIPPED in docx4j 17.3.2 (Maven Central, 2026-10-09), on 2.11-docx4j.6 (the export-fo bump
+Status: IN PROGRESS - phase 6 step 1 DONE 2026-12-10 (a page-anchored table too tall for its page, the flow past its position, starts the next page there, §4.6; gate x659: corpora 0 movers, ndb 29379c07bf +0.038); step 2 READ 2026-12-10: rule (a) needs no docx4j change, the one line left under the table being the fork's (Enterprise CR-001 §6.6 item 113: fork fop/CR-081, drop r130 held at x660, drop r131 gated PASS at x661 against x659, its merge Jason's); step 3 (floating splits) diagnosed 2026-12-11 on ec4df76243 (Jason: "do step (c)"): rule (b) never fired, its table-height lower bound not seeing what the cells hold; the bound fixed and gated (x667 against x664: corpora and probes 0, ndb up only, ec4df76243's re-save +80 to Word's 8 pages; §4.6), and Word's split and placement probed in bridge round gold-w24 (Jason: "yes"); the split itself waits for gold-w24 and Jason. Phase 4 DONE 2026-10-15 (openers in the flow, §4.4; probes read; gate b232: 1616 +19 lines, nothing else moved); phase 5's docx4j side DONE 2026-10-15 (page- and margin-anchored pictures, text boxes and tables wrapped on the fork's obstacles, §4.5; gated on the fork's r31 to r35, last pair b244/b245: 13 movers, no line lost; frames added the same day on Word's rule read from probe frame-page-bands, §4.5.2, gate b268 on r43: the probe +32 lines, nothing lost; paragraph-anchored pictures with text on both sides added 2026-11-11 on the fork's line segments, §4.5.4, gates b440/b441 on r78: 3 movers, all toward Word), active only on a renderer with the capability obstacles-in-the-line: fop/CR-024 phase A merged to 2.11-docx4j.7 on 2026-10-15 (f98834c2c), unreleased; phases 1 and 2 SHIPPED in docx4j 17.3.2 (Maven Central, 2026-10-09), on 2.11-docx4j.6 (the export-fo bump
 409392c9a); phase 2 DONE 2026-10-08 (docx4j side in three commits gated on the fork's float-offset:
 fox:float-offset on a floating table's float, each float of an anchor at its own offset, a text box's band,
 anchored-picture and framePr floats; fop/CR-023 merged to 2.11-docx4j.6 at 3339fc1cf, unreleased, so the
@@ -770,6 +770,44 @@ two ndb regressions, both fork-side. Drop r131 (c4726f232) passed at x661 agains
 probes unchanged, ndb up in five documents and down in none, gold-w21's two at Word's lines (Enterprise attempts.md,
 2026-12-10). docx4j is unchanged; step 2 is done once the fork's merge is in a released renderer. Step 3 (floating
 splits) waits for Jason.
+
+**Step 3 diagnosed, and its prerequisite fixed (2026-12-11).** Jason: "do step (c)", then "yes" to gating the fix and
+probing Word's split (gold-w24).
+- **The chain:** ec4df76243's compare left one page-anchored table (tblpY 114pt) whose rows are kept and inserted by
+  turns. Word's re-save writes four tables at that position (R3 at row level, CR-098).
+  - **Word:** parts 1 and 2 overlap on page 1, with the text below them. Part 3 starts page 2 and runs onto page 3.
+    Part 4 lands on page 3 over part 3's tail. 8 pages.
+  - **docx4j, even on Word's own re-save:** all four parts on one page, 7 pages.
+- **The cause:** rule (b) never fired for part 3. `fitsBelowItsTop` read a lower bound that counts a line for each
+  paragraph of a cell, and skips list items and paragraph spacing. So part 3 measured 392pt and "fit" the 498pt below
+  its position, where Word's part 3 is about 610pt.
+- **The fix:** `WordLayoutFixups.tableContentAtLeastPt` replaces that bound, for `fitsBelowItsTop` only. It counts:
+  - each paragraph's lines as its words fill the cell (`filledLines`, 2% wide);
+  - list items at their indent;
+  - the spaces between paragraphs;
+  - cells at their real columns (`cellMeasures`, which knows vertical merges);
+  - a merged cell's content against the rows it spans together.
+
+  The table's other tests keep the old bound.
+- **Gates on r7910, against x664:**
+  - x665: the bound everywhere. It cost real2's 6705 its second float (the old "beside an earlier float" test, set on
+    the old bound).
+  - x666: the bound in `fitsBelowItsTop` only. A cell measured in the wrong column beside a vertical merge cost 8362 a
+    line (a 1.7pt sliver, every word a line).
+  - **x667 (kept):**
+    - the four corpora and the probes unchanged, events equal, gold-w21's eight renders identical;
+    - ndb up only: ec4df76243's re-save +80 (162 to 242 of 266, 8 pages, page parity 0.14 to 0.91), 29379c07bf's
+      bd382 and deff0 +20 and +6 (both sets), e1047ee31c's original +12.
+  - **Two page-count effects, no lines lost:** e1047ee31c's original (7 pages, Word 6) and 29379c07bf's 2773a (page
+    parity 0.66 to 0.37). In both, a table the old bound wrongly called fitting is now found too tall, and rule (b)
+    declines it:
+    - 2773a: the walk back meets a list it doesn't estimate;
+    - e1047ee31c: the text before it is estimated at 80% of a page.
+
+    So the table stays in the flow, where Word starts it on the next page at its position. Rule (b)'s guards are the
+    next thing to look at.
+- **Still open:** the split itself. The touching-tables pre-pass still leaves floating tables whole. It waits for
+  gold-w24 (which markup makes Word split on open; where it places the parts) and Jason's word.
 
 ## 5. Gates and acceptance
 

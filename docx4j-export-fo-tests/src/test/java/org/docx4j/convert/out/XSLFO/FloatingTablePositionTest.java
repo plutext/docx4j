@@ -1019,6 +1019,35 @@ public class FloatingTablePositionTest extends AbstractXSLFOTest {
 	@Test public void tallTableAfterTextVisitor() throws Exception { aTallTableAfterTextStartsTheNextPage(Docx4J.FLAG_NONE); }
 	@Test public void tallTableAfterTextXslt() throws Exception { aTallTableAfterTextStartsTheNextPage(Docx4J.FLAG_EXPORT_PREFER_XSL); }
 
+	/** A full-width table whose rows hold paragraphs that wrap: three rows, each two paragraphs of 920 characters. */
+	private static String wrappingTable(String tblpPr) {
+		StringBuilder words = new StringBuilder();
+		for (int i = 0; i < 40; i++) words.append("alpha beta gamma delta ");
+		StringBuilder sb = new StringBuilder("<w:tbl><w:tblPr>" + tblpPr + "<w:tblLayout w:type=\"fixed\"/>"
+				+ "<w:tblW w:type=\"dxa\" w:w=\"8800\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"8800\"/></w:tblGrid>");
+		for (int i = 1; i <= 3; i++) {
+			sb.append("<w:tr><w:tc><w:tcPr><w:tcW w:type=\"dxa\" w:w=\"8800\"/></w:tcPr>");
+			for (int p = 0; p < 2; p++) sb.append("<w:p><w:r><w:t>").append(words.toString().trim()).append("</w:t></w:r></w:p>");
+			sb.append("</w:tc></w:tr>");
+		}
+		return sb.append("</w:tbl>").toString();
+	}
+
+	/** A table tall by what its cells hold, not by its rows' number or stated heights, starts the next page too: its
+	 *  height's lower bound counts each paragraph's lines as its words fill the cell (ndb ec4df76243, whose bulleted
+	 *  cells made Word's table about 610pt where the bound counted 392pt, a line a paragraph, and kept it positioned).
+	 *  Here six paragraphs that wrap to some ten lines each: about 800pt, where a line a paragraph is under 100pt. */
+	private void aTableTallByItsTextStartsTheNextPage(int flags) throws Exception {
+		org.w3c.dom.Document doc = fo(TEN_BEFORE + wrappingTable(PAGE_114) + AFTER, flags);
+		assertNull("in the flow", positioningContainer(doc));
+		Element spacer = before(foTable(doc));
+		assertEquals("block-container", spacer.getLocalName());
+		assertEquals("the spacer carries the page break", "page", spacer.getAttribute("break-before"));
+	}
+
+	@Test public void tableTallByItsTextVisitor() throws Exception { aTableTallByItsTextStartsTheNextPage(Docx4J.FLAG_NONE); }
+	@Test public void tableTallByItsTextXslt() throws Exception { aTableTallByItsTextStartsTheNextPage(Docx4J.FLAG_EXPORT_PREFER_XSL); }
+
 	/** At the body's top (tblpY 72pt, gold-w21 float-page-above-flow-tall): no spacer, the table opens the next page. */
 	@Test public void tallTableAtTheBodyTop() throws Exception {
 		org.w3c.dom.Document doc = fo("<w:p><w:r><w:t>before</w:t></w:r></w:p>"

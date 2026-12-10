@@ -4264,11 +4264,14 @@ public final class WordLayoutFixups {
 		Element rb = regionBody(tbl);
 		if (rb == null || !(rb.getParentNode() instanceof Element)) return true;
 		double pageFoot = lengthPt(((Element) rb.getParentNode()).getAttribute("page-height"));
-		return lengthPt(tbl.getAttribute(HINT_TBLP_TOP)) + tableHeightAtLeastPt(tbl) <= pageFoot;
+		return lengthPt(tbl.getAttribute(HINT_TBLP_TOP)) + tableContentAtLeastPt(tbl) <= pageFoot;
 	}
 
 	/** A lower bound on a table's height before layout: each row at its stated height, or a
-	 *  line for each paragraph of its tallest cell where that is more.  @since 17.3.3 */
+	 *  line for each paragraph of its tallest cell where that is more.  The tests that read it
+	 *  (a float's room, an earlier float's band, the flow before a table) were set on this
+	 *  measure; whether a page-anchored table fits below its position reads
+	 *  {@link #tableContentAtLeastPt}.  @since 17.3.3 */
 	private static double tableHeightAtLeastPt(Element tbl) {
 		double h = 0;
 		for (Element row : descendants(tbl, "table-row")) {
@@ -4282,6 +4285,190 @@ public final class WordLayoutFixups {
 				rowH = Math.max(rowH, cellH);
 			}
 			h += rowH;
+		}
+		return h;
+	}
+
+	/**
+	 * A lower bound on a table's height before layout that counts what its cells hold: each row at its stated
+	 * height, or its tallest cell's content ({@link #contentLeastPt}, at the cell's width as {@link #cellMeasures}
+	 * finds it) where that is more; a cell merged down several rows makes those rows together at least as tall as its
+	 * content (charged to its first row alone, it counted twice: real2's 8362).  Read by
+	 * {@link #fitsBelowItsTop} only.  The other tests keep {@link #tableHeightAtLeastPt}: on this one, real2's
+	 * 6705 lost its second float (gate x665: its first table, 33 full-width rows, 641pt at the least, put the second table's
+	 * anchor 292pt on "beside" it in {@link #earlierFloatBeside}, though nothing can be beside a full-width float).
+	 *
+	 * @since 17.3.9
+	 */
+	private static double tableContentAtLeastPt(Element tbl) {
+		java.util.Map<Element, Double> measures = cellMeasures(tbl);
+		List<Element> rows = new ArrayList<Element>();
+		for (Element row : descendants(tbl, "table-row")) {
+			if (ancestorTable(row) == tbl) rows.add(row);
+		}
+		double[] heights = new double[rows.size()];
+		// a cell merged down several rows: its content against the rows it spans together, after the rows
+		List<Object[]> merged = new ArrayList<Object[]>();
+		for (int i = 0; i < rows.size(); i++) {
+			Element row = rows.get(i);
+			double rowH = lengthPt(row.getAttribute("height"));
+			if (rowH <= 0) rowH = lengthPt(row.getAttribute("block-progression-dimension.minimum"));
+			for (Node c = row.getFirstChild(); c != null; c = c.getNextSibling()) {
+				if (!(c instanceof Element) || !isFo((Element) c, "table-cell")) continue;
+				Element cell = (Element) c;
+				Double measure = measures.get(cell);
+				double content = contentLeastPt(cell, measure == null ? 0 : measure);
+				int down = rowsSpanned(cell);
+				if (down > 1) merged.add(new Object[] { i, Math.min(i + down, rows.size()) - 1, content });
+				else rowH = Math.max(rowH, content);
+			}
+			heights[i] = rowH;
+		}
+		for (Object[] m : merged) {
+			int first = (Integer) m[0], last = (Integer) m[1];
+			double sum = 0;
+			for (int i = first; i <= last; i++) sum += heights[i];
+			double content = (Double) m[2];
+			if (content > sum) heights[last] += content - sum;
+		}
+		double h = 0;
+		for (double x : heights) h += x;
+		return h;
+	}
+
+	/** How many rows a cell spans down ({@code number-rows-spanned}), at least one. */
+	private static int rowsSpanned(Element cell) {
+		String v = cell.getAttribute("number-rows-spanned").trim();
+		if (v.isEmpty()) return 1;
+		try {
+			return Math.max(1, Integer.parseInt(v));
+		} catch (NumberFormatException e) {
+			return 1;
+		}
+	}
+
+	/**
+	 * Each cell's content width in this table (not a nested one's): the fo:table-column widths its grid slots cover,
+	 * less its own padding, its slots found as the rows lay them, a cell merged down from a row above holding its
+	 * columns in the rows it spans (FO writes no cell there, so counting the cells before it in its row, as
+	 * {@link #cellContentWidthPt} does, puts a cell beside such a merge in the wrong column: in real2's 8362 a 1.7pt
+	 * sliver, every word a line).  A cell's own {@code column-number} is followed where it states one.
+	 */
+	private static java.util.Map<Element, Double> cellMeasures(Element tbl) {
+		java.util.Map<Element, Double> out = new java.util.HashMap<Element, Double>();
+		List<Double> columns = new ArrayList<Double>();
+		for (Node n = tbl.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (!(n instanceof Element) || !isFo((Element) n, "table-column")) continue;
+			int repeat = 1;
+			try {
+				String r = ((Element) n).getAttribute("number-columns-repeated").trim();
+				if (!r.isEmpty()) repeat = Math.max(1, Integer.parseInt(r));
+			} catch (NumberFormatException e) {
+				repeat = 1;
+			}
+			for (int k = 0; k < repeat; k++) columns.add(lengthPt(((Element) n).getAttribute("column-width")));
+		}
+		if (columns.isEmpty()) return out;
+		for (Node g = tbl.getFirstChild(); g != null; g = g.getNextSibling()) {
+			if (!(g instanceof Element)) continue;
+			Element group = (Element) g;
+			if (!isFo(group, "table-body") && !isFo(group, "table-header") && !isFo(group, "table-footer")) continue;
+			int[] busy = new int[columns.size()];
+			for (Node r = group.getFirstChild(); r != null; r = r.getNextSibling()) {
+				if (!(r instanceof Element) || !isFo((Element) r, "table-row")) continue;
+				int col = 0;
+				for (Node c = r.getFirstChild(); c != null; c = c.getNextSibling()) {
+					if (!(c instanceof Element) || !isFo((Element) c, "table-cell")) continue;
+					Element cell = (Element) c;
+					String number = cell.getAttribute("column-number").trim();
+					if (!number.isEmpty()) {
+						try {
+							col = Math.max(0, Integer.parseInt(number) - 1);
+						} catch (NumberFormatException e) {
+							// as laid
+						}
+					}
+					while (col < busy.length && busy[col] > 0) col++;
+					int across = spanned(cell), down = rowsSpanned(cell);
+					double w = 0;
+					for (int k = col; k < col + across && k < columns.size(); k++) {
+						w += columns.get(k);
+						busy[k] = Math.max(busy[k], down);
+					}
+					out.put(cell, w - lengthPt(cell.getAttribute("padding-left")) - lengthPt(cell.getAttribute("padding-right")));
+					col += across;
+				}
+				for (int k = 0; k < busy.length; k++) if (busy[k] > 0) busy[k]--;
+			}
+		}
+		return out;
+	}
+
+	/** How much wider than its measure a paragraph is filled when its lines are counted for a lower bound
+	 *  ({@link #contentLeastPt}): the fonts docx4j measures with may set a word a little wider than Word's. */
+	private static final double LEAST_FILL_SLACK = 1.02;
+
+	/**
+	 * A lower bound on the height of what a cell (or a block, or a list item's body) holds, set across
+	 * {@code measure}: each paragraph for as many lines as its words fill ({@link #filledLines}, filled
+	 * {@value #LEAST_FILL_SLACK} times wide; a line where they can't be measured), at its pitch; a list's items
+	 * by their bodies, at the list's indent; a nested table at its own least; and between two of these the larger of
+	 * the space after the one and the space before the other (the first's space-before and the last's space-after
+	 * not counted: FOP may discard them).
+	 *
+	 * <p>The lower bound {@link #fitsBelowItsTop} reads ({@link #tableContentAtLeastPt}) decides whether a page-anchored table goes to the next page
+	 * ({@link #tallToTheNextPage}).  Counting a line for each paragraph, list items not at all, let ndb ec4df76243's
+	 * split table (three rows of a weekly plan, their cells bulleted lists and wrapping paragraphs) measure 392pt
+	 * where Word's is about 610pt: it "fit" the 498pt below its 114pt, stayed positioned, and its band to the page's
+	 * foot pushed the page's text and the three parts after it onto one page.  Counted as here, 606pt: the table
+	 * starts the next page, as Word's does (CR-032 phase 6, step 3's diagnosis, 2026-12-11).</p>
+	 *
+	 * @since 17.3.9
+	 */
+	private static double contentLeastPt(Element container, double measure) {
+		double h = 0, after = 0;
+		boolean first = true;
+		for (Node n = container.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (!(n instanceof Element)) continue;
+			Element e = (Element) n;
+			double content;
+			if (isFo(e, "block")) {
+				boolean nested = false;
+				for (Node k = e.getFirstChild(); k != null && !nested; k = k.getNextSibling()) {
+					nested = k instanceof Element && (isFo((Element) k, "block") || isFo((Element) k, "list-block")
+							|| isFo((Element) k, "table"));
+				}
+				if (nested) {
+					content = contentLeastPt(e, measure);
+				} else {
+					int lines = 1;
+					String start = e.getAttribute("start-indent").trim();
+					double avail = measure - (start.isEmpty() || start.indexOf('(') >= 0 ? 0 : lengthPt(start))
+							- lengthPt(e.getAttribute("end-indent"));
+					if (avail > 0) {
+						int filled = filledLines(e, LEAST_FILL_SLACK * avail, lengthPt(e.getAttribute("text-indent")));
+						if (filled > 1) lines = filled;
+					}
+					content = lines * Math.max(linePitchPt(e), 0);
+				}
+			} else if (isFo(e, "list-block")) {
+				double indent = lengthPt(e.getAttribute("start-indent"))
+						+ lengthPt(e.getAttribute("provisional-distance-between-starts"));
+				content = 0;
+				for (Node k = e.getFirstChild(); k != null; k = k.getNextSibling()) {
+					if (!(k instanceof Element) || !isFo((Element) k, "list-item")) continue;
+					Element body = firstChildElement((Element) k, "list-item-body");
+					if (body != null) content += contentLeastPt(body, measure - indent);
+				}
+			} else if (isFo(e, "table")) {
+				content = tableContentAtLeastPt(e);
+			} else {
+				continue;
+			}
+			if (!first) h += Math.max(lengthPt(e.getAttribute("space-before")), after);
+			h += content;
+			after = lengthPt(e.getAttribute("space-after"));
+			first = false;
 		}
 		return h;
 	}
