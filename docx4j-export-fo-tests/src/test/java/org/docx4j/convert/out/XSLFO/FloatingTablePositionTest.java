@@ -440,6 +440,74 @@ public class FloatingTablePositionTest extends AbstractXSLFOTest {
 		assertNull("the second, beside the first in 33pt, stays in the flow", floatsOf(doc, "SECOND").get(0));
 	}
 
+	/** The empty paragraphs after a table kept in the flow with room beside it lie beside it in Word, taking no height
+	 *  until they pass its foot (real2 6705, CR-032 phase 3's re-check): those whose running height stays within the
+	 *  table's least height go into a zero-height wrapper at its top, the rest stay below it.  A full-width table has
+	 *  no room, and its empty paragraphs stay below it (probe table-floating-wide-empties). */
+	private void emptiesBesideATableKeptInTheFlow(int flags) throws Exception {
+		org.w3c.dom.Document doc = fo(wideFloatingTable(3, "FIRST") + "<w:p/>"
+				+ wideFloatingTable(3, "SECOND") + "<w:p/><w:p/><w:p/><w:p/><w:p/><w:p/>"
+				+ "<w:p><w:r><w:t>after</w:t></w:r></w:p>", flags);
+		if (!(sideFloatEdges() && floatsOnAnyRoom())) return;
+		assertNull("the second stays in the flow", floatsOf(doc, "SECOND").get(0));
+		Element second = null;
+		NodeList tables = doc.getElementsByTagNameNS(FO_NS, "table");
+		for (int i = 0; i < tables.getLength(); i++) {
+			Element t = (Element) tables.item(i);
+			if (t.getTextContent().contains("SECOND 0") && t.getElementsByTagNameNS(FO_NS, "table").getLength() == 0) {
+				second = t;
+			}
+		}
+		assertNotNull(second);
+		// the wrapper may sit before the table itself or before the block holding it
+		Element at = second;
+		while (at.getPreviousSibling() == null && at.getParentNode() instanceof Element
+				&& !"flow".equals(at.getParentNode().getLocalName())) {
+			at = (Element) at.getParentNode();
+		}
+		java.util.List<Element> before = siblingsBefore(at);
+		Element wrapper = before.get(before.size() - 1);
+		assertEquals("block-container", wrapper.getLocalName());
+		assertEquals("0pt", wrapper.getAttribute("height"));
+		Element abs = (Element) wrapper.getElementsByTagNameNS(FO_NS, "block-container").item(0);
+		assertEquals("absolute", abs.getAttribute("absolute-position"));
+		double beside = 0;
+		double one = 0;
+		int n = 0;
+		for (Node c = abs.getFirstChild(); c != null; c = c.getNextSibling()) {
+			if (!(c instanceof Element)) continue;
+			Element empty = (Element) c;
+			assertEquals("block", empty.getLocalName());
+			assertEquals("an empty paragraph", "", empty.getTextContent().trim());
+			one = pt(empty.getAttribute("line-height")) + len(empty.getAttribute("space-before"))
+					+ len(empty.getAttribute("space-after"));
+			beside += one;
+			n++;
+		}
+		assertTrue("at least one empty paragraph beside the 60pt table", n >= 1);
+		assertTrue("within the table's 60pt, and the next would not be: " + beside, beside <= 60.05 && beside + one > 60);
+		// the rest after the table, then "after"
+		int below = 0;
+		for (Node c = at.getNextSibling(); c != null; c = c.getNextSibling()) {
+			if (!(c instanceof Element)) continue;
+			if (((Element) c).getTextContent().contains("after")) break;
+			below++;
+		}
+		assertEquals("the rest stay below the table", 6 - n, below);
+
+		// no room beside a full-width table: its empty paragraphs stay after it
+		doc = fo(fullWidthTable("<w:tblpPr w:vertAnchor=\"text\" w:horzAnchor=\"margin\" w:tblpX=\"0\"/>", "wide")
+				+ "<w:p/><w:p/><w:p/><w:p><w:r><w:t>after</w:t></w:r></w:p>", flags);
+		Element table = foTable(doc);
+		for (Element b : siblingsBefore(table)) {
+			assertFalse("no zero-height wrapper before a full-width table",
+					"block-container".equals(b.getLocalName()) && "0pt".equals(b.getAttribute("height")));
+		}
+	}
+
+	@Test public void emptiesBesideVisitor() throws Exception { emptiesBesideATableKeptInTheFlow(Docx4J.FLAG_NONE); }
+	@Test public void emptiesBesideXslt() throws Exception { emptiesBesideATableKeptInTheFlow(Docx4J.FLAG_EXPORT_PREFER_XSL); }
+
 	/** A floating table whose anchor opens a page (w:pageBreakBefore) stays in the flow, before the break, where Word
 	 *  sets it (4083's B.7 table under its heading, the anchor "section C" on the next page; gate b327). */
 	private void anAnchorThatOpensAPageKeepsTheTableBefore(int flags) throws Exception {

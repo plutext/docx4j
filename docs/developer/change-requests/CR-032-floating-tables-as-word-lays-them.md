@@ -8,7 +8,9 @@ export-fo bump to .6 follows its release; gates b195-b202 on r19-r21, §4.2; 134
 2dd06021f); phase 1 DONE 2026-10-08 (4a6ab1d89); phase 0 DONE (nine probes read, §3). Phase 3 open (§4.3,
 with the gap-fill probe question; re-checked 2026-12-11 on x673: -wide-anchor-text done in effect, -tall misread
 (its rows equal, its start unmeasured), 5936's extra page from the in-cell float, 6705's from empties beside a table
-kept in the flow, the rest unchanged). D1, D2 and D3 DECIDED yes by Jason 2026-10-08 (§7). Proposed 2026-10-08.
+kept in the flow, the rest unchanged; then, Jason: "proceed In order of what would pay": 6705's empties built,
+gate x676: 6705 to Word's pages, 1616 +2, nothing else moved; 5936's in-cell float sized as Enterprise CR-001 §6.6
+item 114, a fork CR being Jason's word). D1, D2 and D3 DECIDED yes by Jason 2026-10-08 (§7). Proposed 2026-10-08.
 
 ## 0. Summary
 
@@ -392,6 +394,28 @@ for the fork session, sized first by a census of in-cell floating tables); 6705'
 paragraphs after a text-anchored table kept in the flow with room beside it would take only what runs past the
 table's least height; gate on r7910); -gap-text case 3 and 13419 (pairs on one gap, both a line or two); the
 negative offset and -tall's start (probes first; no corpus document is known to need them).
+
+**Worked in that order, 2026-12-11** (Jason: "proceed In order of what would pay").
+
+- **5936's in-cell float: sized, not built.** A census of the four corpora and ndb: floating tables in cells with text
+  after them in the cell, 5936 and 1616 (37 characters); square- or tight-wrapped pictures in cells, 13 documents, none
+  of whose losses on x673 is a cell's lines narrowed beside a picture (read by eye). So the measured value is 5936's
+  page. The renderer has no way to wrap a cell's text (`fo:float` under `fo:table` is unimplemented; the fork's
+  obstacles are the page's), recorded as Enterprise CR-001 §6.6 item 114 with the fork session's sizing: CR-024's
+  obstacles inside the cell, 8 to 12 days, a cut-down version for 5936 5 to 7, Word probes first. A fork CR and its
+  build are Jason's word.
+- **6705's empties: built** (`WordLayoutFixups.emptiesBeside`). A text-anchored table left in the flow that TableWriter
+  found room beside (it marked it to float) has the empty paragraphs after it, those `inFlowOffset` moved above it
+  counted first, go into a zero-height wrapper at its top while their running height stays within its offset and a
+  lower bound on its height (`tableContentAtLeastPt`). Laid out there, their ids kept, they take no space, as Word lays
+  them beside the table; the rest stay below. A plain one's space is stripped: in gate x675, drawn over the table, it
+  joined one of the table's lines and that line no longer matched Word's. The walk stops at text, a table, an empty
+  paragraph that paints or breaks, and an anchor that opens a page. A full-width table has no room and keeps its empty
+  paragraphs below (probe -wide-empties). Gate x676 (class set fs46 on r131) against x673: 6705 page parity 0.8313 to
+  1.0000, all 249 lines matched, at Word's 8 pages; 1616 +2 lines (782 of 789, page parity 0.9392 to 0.9797, its
+  largest drift 229pt to 81pt); nothing else in the corpora, the probes or ndb (re-saves and originals) moved; events
+  equal. `FloatingTablePositionTest` +2 (both pathways): the wrapper and its share, and a full-width table untouched.
+  6705's "Dependants" table, set in the 50pt beside the float above it on page 4, is a separate defect, as on x673.
 
 ### 4.4 Phase 4, page- and margin-anchored tables that open their section (2026-10-15)
 

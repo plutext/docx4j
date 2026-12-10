@@ -3640,7 +3640,10 @@ public final class WordLayoutFixups {
 					if (!openerInTheFlow(doc, tbl) && !tallToTheNextPage(doc, tbl)) anchorFloatingTable(doc, tbl);
 				} else {
 					boolean floated = tbl.hasAttribute(HINT_TBLP_FLOAT) && floatFloatingTable(doc, tbl);
-					if (!floated && tbl.hasAttribute(HINT_TBLP_INFLOW_Y)) inFlowOffset(doc, tbl);
+					if (!floated) {
+						double moved = tbl.hasAttribute(HINT_TBLP_INFLOW_Y) ? inFlowOffset(doc, tbl) : 0;
+						if (moved >= 0 && tbl.hasAttribute(HINT_TBLP_FLOAT)) emptiesBeside(doc, tbl, moved);
+					}
 				}
 			} catch (RuntimeException e) {
 				log.warn("Floating table left in the flow: " + e.getMessage(), e);
@@ -4025,13 +4028,15 @@ public final class WordLayoutFixups {
 	 * negative {@code tblpY} is written as a negative space-before, which FOP may or may not
 	 * honour (probe {@code table-floating-negative}; phase 3).
 	 *
+	 * @return the height of the empty paragraphs moved above the table (0 where none was), or -1 where the table
+	 *         is not in the flow or its offset is negative
 	 * @since 17.3.2 (CR-032 phase 1)
 	 */
-	private static void inFlowOffset(Document doc, Element tbl) {
+	private static double inFlowOffset(Document doc, Element tbl) {
 		Node parent = tbl.getParentNode();
-		if (!(parent instanceof Element) || !isFo((Element) parent, "flow")) return;
+		if (!(parent instanceof Element) || !isFo((Element) parent, "flow")) return -1;
 		double y = lengthPt(tbl.getAttribute(HINT_TBLP_INFLOW_Y));
-		if (y == 0) return;
+		if (y == 0) return 0;
 		double moved = 0;
 		double remainder = y;
 		if (y > 0) {
@@ -4137,6 +4142,108 @@ public final class WordLayoutFixups {
 			log.debug("Floating table in the flow: tblpY " + y + "pt, " + above(moved) + " moved above it, "
 					+ remainder + "pt of gap kept");
 		}
+		return y < 0 ? -1 : moved;
+	}
+
+	/**
+	 * The empty paragraphs after a text-anchored floating table left in the flow that has room beside it (TableWriter
+	 * marked it to float: {@link #HINT_TBLP_FLOAT}), which Word lays beside the table: they take no height of their
+	 * own until they run past its foot.  Word lays the anchor and the empty paragraphs after it from the anchor's top
+	 * down beside the table, as it lays any line where there is room beside a float, however little (an empty line
+	 * needs none; CR-032 &#xa7;3).  Read on real2 6705 (CR-032 phase 3's re-check, 2026-12-11): a 508.55pt table in a
+	 * 540pt column, 9pt from the text on each side (13.45pt of room), tblpY 12.45pt, nine empty paragraphs of 22.5pt
+	 * after it.  Word puts the next table's anchor 202.5pt below this one's, where its 145pt table ends at 157.5pt.
+	 * docx4j kept the table in the flow ({@link #earlierFloatBeside}) and stacked the nine below it, and the next
+	 * table went from page 2's foot to page 3.  A full-width table has no room: Word lays the empty paragraphs below
+	 * it (probe table-floating-wide-empties), and TableWriter does not mark it.
+	 *
+	 * <p>So the empty paragraphs after the table, those moved above it into its offset counted first, whose running
+	 * height stays within the offset and a lower bound on the table's height ({@link #tableContentAtLeastPt}), go into
+	 * a zero-height wrapper at the table's top, as an anchored picture's holder does ({@link #positioned}): laid out,
+	 * their ids and markers kept, taking no space.  The rest stay below the table.  The bound errs short, so at worst
+	 * an empty paragraph more than Word's stays below.  The walk stops at text, a table, an empty paragraph that
+	 * paints (a background or a border) or breaks, and an anchor that opens a page.</p>
+	 *
+	 * @param moved the height {@link #inFlowOffset} moved above the table
+	 * @since 17.3.9 (CR-032 phase 3)
+	 */
+	private static void emptiesBeside(Document doc, Element tbl, double moved) {
+		Node parent = tbl.getParentNode();
+		if (!(parent instanceof Element) || !isFo((Element) parent, "flow")) return;
+		double y = Math.max(0, lengthPt(tbl.getAttribute(HINT_TBLP_INFLOW_Y)));
+		double h = tableContentAtLeastPt(tbl);
+		if (h <= 0) return;
+		double room = y + h - moved;
+		List<Element> beside = new ArrayList<Element>();
+		double used = 0;
+		for (Node n = tbl.getNextSibling(); n != null; n = n.getNextSibling()) {
+			if (!(n instanceof Element)) continue;
+			Element b = (Element) n;
+			if (takesNoSpace(b)) continue;
+			if (!isFo(b, "block") || !blankBlock(b) || paints(b) || breaks(b)) break;
+			double bh = blockHeightPt(b);
+			if (bh <= 0 || used + bh > room + 0.05) break;
+			beside.add(b);
+			used += bh;
+		}
+		if (beside.isEmpty()) return;
+		Element wrapper = doc.createElementNS(FO_NS, "fo:block-container");
+		wrapper.setAttribute("height", "0pt");
+		wrapper.setAttribute("overflow", "visible");
+		wrapper.setAttribute("start-indent", "0pt");
+		wrapper.setAttribute("end-indent", "0pt");
+		Element abs = doc.createElementNS(FO_NS, "fo:block-container");
+		abs.setAttribute("absolute-position", "absolute");
+		abs.setAttribute("top", "0pt");
+		abs.setAttribute("left", "0pt");
+		double column = bodyWidthPt(tbl);
+		if (column > 0) abs.setAttribute("width", pt(column));
+		abs.setAttribute("overflow", "visible");
+		for (Element b : beside) {
+			/* Their spaces go: drawn at the table's top, an empty paragraph's preserved space lands on a line of the
+			 * table's and joins that line's text (gate x675: 6705's "Number of premium payments ..." no longer
+			 * matched Word's).  Nothing else is drawn; one with an id keeps its space, so the id has an area. */
+			if (b.getElementsByTagNameNS(FO_NS, "*").getLength() == 0 && !b.hasAttribute("id")) {
+				while (b.getFirstChild() != null) b.removeChild(b.getFirstChild());
+			}
+			abs.appendChild(b); // moves it out of the flow
+		}
+		wrapper.appendChild(abs);
+		parent.insertBefore(wrapper, tbl);
+		if (log.isDebugEnabled()) {
+			log.debug("Floating table in the flow: " + beside.size() + " empty paragraphs (" + used
+					+ "pt) beside it, within " + room + "pt");
+		}
+	}
+
+	/** Whether a block or anything in it paints: a background or a border.  @since 17.3.9 */
+	private static boolean paints(Element b) {
+		java.util.List<Element> all = new ArrayList<Element>();
+		all.add(b);
+		org.w3c.dom.NodeList d = b.getElementsByTagNameNS(FO_NS, "*");
+		for (int i = 0; i < d.getLength(); i++) all.add((Element) d.item(i));
+		for (Element e : all) {
+			org.w3c.dom.NamedNodeMap attrs = e.getAttributes();
+			for (int i = 0; i < attrs.getLength(); i++) {
+				String name = attrs.item(i).getNodeName();
+				String value = attrs.item(i).getNodeValue().trim();
+				if (name.equals("background-color") && !value.equals("transparent") && !value.isEmpty()) return true;
+				if (name.startsWith("border") && name.endsWith("style") && !value.equals("none")
+						&& !value.equals("hidden") && !value.isEmpty()) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** Whether a block breaks before or after it (a page or column break).  @since 17.3.9 */
+	private static boolean breaks(Element b) {
+		for (String a : new String[] { "break-before", "break-after" }) {
+			String v = b.getAttribute(a);
+			if (!v.isEmpty() && !"auto".equals(v)) return true;
+		}
+		return false;
 	}
 
 	private static String above(double moved) {
