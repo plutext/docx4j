@@ -402,8 +402,8 @@ negative offset and -tall's start (probes first; no corpus document is known to 
   of whose losses on x673 is a cell's lines narrowed beside a picture (read by eye). So the measured value is 5936's
   page. The renderer has no way to wrap a cell's text (`fo:float` under `fo:table` is unimplemented; the fork's
   obstacles are the page's), recorded as Enterprise CR-001 §6.6 item 114 with the fork session's sizing: CR-024's
-  obstacles inside the cell, 8 to 12 days, a cut-down version for 5936 5 to 7, Word probes first. A fork CR and its
-  build are Jason's word.
+  obstacles inside the cell, 8 to 12 days, a cut-down version for 5936 5 to 7, Word probes first. Jason, the same
+  day: "item 114: neither for now"; 5936 keeps docx4j's workaround.
 - **6705's empties: built** (`WordLayoutFixups.emptiesBeside`). A text-anchored table left in the flow that TableWriter
   found room beside (it marked it to float) has the empty paragraphs after it, those `inFlowOffset` moved above it
   counted first, go into a zero-height wrapper at its top while their running height stays within its offset and a
