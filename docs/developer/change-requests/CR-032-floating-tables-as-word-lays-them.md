@@ -914,6 +914,35 @@ scope as the portfolio put it to him from this reading):
   - **A fix needs layout's answer:** a renderer feature ("at this position on this page, if the flow has not passed
     it, else at it on the next"), or a second pass. Left open.
 
+**Rule (b)'s census (2026-12-11; Jason: "ask fable for its recommendation regarding the rile (b) work", then "do the
+census").**
+- **Fable's recommendation:**
+  - count first, and record a known limit if the population is small;
+  - pin Word's threshold with a bridge round before building anything;
+  - only then, if justified, a fork feature that places a block at a page position (on this page if the flow hasn't
+    passed it, else on the next). It would replace `flowSurelyPast` and the 80% guard, but not the height bound;
+  - not a second layout pass: a new pre-pass, three layouts for NUMPAGES documents, and iteration where tables follow
+    one another.
+- **The census:** an uncommitted instrumented build on r7910 (x674: fs42 with each page- or margin-anchored table's
+  decision logged; layout unchanged, every scoreboard equal to x673's).
+  - **The four corpora:** page-anchored tables in 15 documents. All fit below their position or open their page, so
+    rule (b) never meets a table too tall for its page.
+  - **The probes:** one decline, table-floating-tall, rightly: the flow hasn't reached it.
+  - **ndb, re-saves and originals alike:**
+    - fired in 4 documents: 29379c07bf's deff0 and 342f3, 61e3967518's 342f3, ec4df76243;
+    - declined by the 80% guard in 4: 29379c07bf's 2773a and bd382, 61e3967518's 2773a and 52038. All are compare
+      redlines of two base documents.
+- **The counterfactual,** those four scored with the guard off:
+  - the guard is wrong in three: 29379c07bf 2773a (3 to Word's 4 pages, page parity 0.36 to 0.68), bd382 (3 to 4,
+    0.60 to 0.69), 61e3967518 52038 (3 to 4, 0.20 to 0.76);
+  - right in one: 61e3967518 2773a (Word 3 pages; off, 4, page parity 0.98 to 0.24), the spill it was made for;
+  - matched lines move by 0 to 2.
+- **So:** the uncertainty touches 4 of about 1,300 documents, all ndb compare output, and costs page parity, not
+  lines. The same base document spills one way against one compare and the other way against another, so no static
+  threshold separates them. Kept as a known limit, the guard as it is.
+- **If it is to be fixed,** the fork feature is the route (Fable). It wants Word's threshold pinned first: a round
+  stepping a full page of text plus spilled empty paragraphs before a tall table and a short one.
+
 ## 5. Gates and acceptance
 
 Every phase is a batch item, gated as the fidelity work is: the four corpora and the probes on
