@@ -6,7 +6,9 @@ fox:float-offset on a floating table's float, each float of an anchor at its own
 anchored-picture and framePr floats; fop/CR-023 merged to 2.11-docx4j.6 at 3339fc1cf, unreleased, so the
 export-fo bump to .6 follows its release; gates b195-b202 on r19-r21, §4.2; 13419's hidden anchor fixed
 2dd06021f); phase 1 DONE 2026-10-08 (4a6ab1d89); phase 0 DONE (nine probes read, §3). Phase 3 open (§4.3,
-with the gap-fill probe question). D1, D2 and D3 DECIDED yes by Jason 2026-10-08 (§7). Proposed 2026-10-08.
+with the gap-fill probe question; re-checked 2026-12-11 on x673: -wide-anchor-text done in effect, -tall misread
+(its rows equal, its start unmeasured), 5936's extra page from the in-cell float, 6705's from empties beside a table
+kept in the flow, the rest unchanged). D1, D2 and D3 DECIDED yes by Jason 2026-10-08 (§7). Proposed 2026-10-08.
 
 ## 0. Summary
 
@@ -340,6 +342,56 @@ remaining suspect; deferred (the document is at Word's pages on both renderers, 
   ipd-0 case is made to defer content lines; otherwise it stays in the flow with the §4.1 rule.
 - The page-anchored container's row height (Word 28pt rows against 30pt, `tall` pages 5-7).
 - 5936 and 6705 re-read on the documents (the in-cell wrap and the overlap the register recorded).
+
+**Re-check, 2026-12-11** (Jason: "Phase 3 is CR-032's leftovers list: do the recheck please"). Read on r7910 from
+gate x673's outputs (class set fs42 on fork r131, which is HEAD's code: everything committed since is docs), against
+Word's PDFs, line by line (`~/p3-read/sbs.py`; `y` = the top of a line's words, as in §3). The probes' scores have
+not moved since October except -wide-anchor-text (0.7848 to 0.9747, phase 2's offset float). Item by item:
+
+- **-wide-anchor-text: done in effect.** Case 2's following paragraph is at 313.7 against Word's 313.6 (3.5pt in
+  October). The table sits 27.5pt above Word's and the anchor's first two lines come after it rather than above it, a
+  paragraph docx4j cannot split; nothing after them moves.
+- **-gap-text: as recorded, plus case 3.** Cases 1, 2 and 4 keep §4.1's rule: the table 55pt (96pt in case 4) above
+  Word's, the text after it within 0.3pt (case 2 8.1pt). Case 3, not recorded before (a 40% float on the second empty
+  beside the wide table's gap): Word sets four lines of P09 in the gap beside the small float; docx4j sets all of P09
+  below the wide table, which lands 22.3pt below Word's, and P10 is 49.7pt low.
+- **-negative: unchanged.** Case 1 (-30pt mid-page): Word wraps the preceding paragraph's last two lines below the
+  table; docx4j draws the table 30.2pt lower, at its anchor, and the text after is 5.5pt high. Case 2 (the top
+  margin): the table 30.2pt below Word's 42.8, and the whole of page 2 with it.
+- **-tall's page-anchored case: the reading was wrong.** The rows are the same height in both (a three-line row 42pt).
+  What differs is where the table starts on page 5: Word's first row at 199.6, docx4j's at 122.4, in the flow right
+  after P08 (step 1's decline: the flow hasn't reached tblpY 360pt). Word thus fits 14 rows on that page and docx4j 16,
+  and the paragraph after the table is 84pt high on page 7; both have 7 pages. Word's 199.6 is neither the table's
+  tblpY (360pt on an A4 page, body 72 to 770) nor the flow (122). Its rule for a page-anchored table taller than the
+  page, with the flow above its position, is unmeasured; a bridge round would vary tblpY and the content before it.
+- **13419: unchanged in kind, its pages still Word's 3.** The body table is 15.8pt above Word's (31pt in October). The
+  two one-line paragraphs after the empties ("... Page 2 of 4" and the phone line) are still at page 1's foot (702,
+  712) where Word opens page 2 with them, so pages 2 and 3 run 45pt and 35pt high. Since x628 the document has 260 of
+  269 lines where it had 267: the justification knife edge the register records for x624/x628 (fop/CR-071), not a
+  floating-table change.
+- **6705: no overlap; empties beside a table with 13.45pt of room.** Word lays each run of empty paragraphs after
+  these text-anchored tables (508.55pt in a 540pt column, 9pt from text each side, tblpY 12.45pt) beside the table from
+  its anchor's top, taking no height below it, as §3 reads a table with room. "Claims:" floats today (phase 2's step
+  2, 4f7128174) and is right. The table before it, "Premium payment information", is kept in the flow by
+  `earlierFloatBeside` (its anchor 13 empties after the 33-row table's float, less than that float's height, taken to
+  be beside it), and is drawn where Word draws it, below the 33-row table's tail on page 2 (422.8 against Word's
+  425.3). Its nine empties then stack below it in the flow (9 x 22.5pt), and the Claims table goes from page 2's foot
+  (627.7 in Word) to page 3. Pages 8 = Word's, 249 of 249 lines, page parity 0.8313.
+- **5936: one page over Word, from the in-cell float.** Page 1's photo is a one-cell floating table (55pt wide,
+  vertAnchor text, no offset) inside a layout table's cell. Word wraps "Editorial", the byline and the first text
+  line beside it. docx4j leaves a table in a cell in the flow (`floatFloatingTable`: a float lays out only in the
+  main flow), so the photo is stacked above that text and the cell's column runs 74pt low. The cell's tail spills
+  onto a page 2 that holds nothing but its page number, and every later page is one page late: 12 pages against
+  Word's 11, line parity 0.8036, page parity 0.0879. The in-cell probe's one line (§3) understates the case; here the
+  float is 90pt tall with five lines beside it. This is the register's reading of 2026-10-06 (no `fo:float`
+  inside a table); §3's suspects (the nested table's gaps and its 70.5pt width against the cell) are not what moves
+  this page.
+
+What would pay, in order: 5936's in-cell float (a page; it needs a float inside a table cell, a renderer question
+for the fork session, sized first by a census of in-cell floating tables); 6705's empties (docx4j alone: the empty
+paragraphs after a text-anchored table kept in the flow with room beside it would take only what runs past the
+table's least height; gate on r7910); -gap-text case 3 and 13419 (pairs on one gap, both a line or two); the
+negative offset and -tall's start (probes first; no corpus document is known to need them).
 
 ### 4.4 Phase 4, page- and margin-anchored tables that open their section (2026-10-15)
 
