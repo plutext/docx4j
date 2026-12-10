@@ -1685,6 +1685,152 @@ public final class WordLayoutFixups {
 		return next;
 	}
 
+	/** The page numbers a field writes: PAGE's, and NUMPAGES', SECTIONPAGES' and PAGEREF's citations. */
+	private static final java.util.Set<String> PAGE_NUMBER_ELEMENTS = new java.util.HashSet<String>(
+			java.util.Arrays.asList("page-number", "page-number-citation", "page-number-citation-last"));
+
+	/**
+	 * Word's page-number frame in a header or footer, set on the next paragraph's line as Word sets it (CR-099 phase
+	 * 1).  Insert Page Number writes {@code <w:framePr w:wrap="none" w:vAnchor="text" w:hAnchor="margin"
+	 * w:xAlign="right" w:y="1"/>} on the PAGE paragraph, then the header's or footer's text paragraph.  The frame takes
+	 * no line of its own: Word sets the number on the next paragraph's first line, at the frame's x, and the header's or
+	 * footer's extent does not count it.  docx4j laid the paragraph in the flow (a text-anchored frame with no
+	 * {@code w:w} stays there, and no side float is laid out in static content): the number on a line of its own at the
+	 * left, the text a line lower, and under a footer the body a line shorter on every page.
+	 *
+	 * <p>Measured (gold-w22, Word 16.0.20326.20440; Letter, a 36pt footer, exact 14pt body lines): the number on the
+	 * footer's text line (y 756.2) at x 534.2 for {@code xAlign="right"} (its right edge on the margin), 303.0 for
+	 * {@code center}, 72 for {@code left} (over the text: {@code wrap="none"} makes no room) and 530.1 for
+	 * {@code hAnchor="page" w:x="10599"}; {@code wrap="around"} the same as {@code "none"}; inside a docPartObj
+	 * {@code w:sdt} the same; in a header, on the header's first line; with two lines of text after it, on the first.
+	 * 47 body lines a page, as with a one-line footer.  The frame alone, with no paragraph after it, a line below where
+	 * a footer line sits (y 769.9), the body still 47 lines.</p>
+	 *
+	 * <p>So the frame's paragraph goes into an absolutely positioned container in a zero-height wrapper at the start
+	 * of the next block, which puts its first line where that block's first line is and adds no height to the region;
+	 * its x is the frame's, against the margins ({@code w:hAnchor} margin, text or absent) or the page's edges
+	 * ({@code page}).  With no block after it, the wrapper takes the frame's place at the end.  Gate x662 (r7910,
+	 * against x661): the corpora +51 lines in 5 documents, none down; the number placed inside the wrapper's own flow
+	 * instead drew the same but added an FOP overflow event on every page it was drawn on.</p>
+	 *
+	 * <p>Only Word's own form, where Word was measured (CR-099 D1 (b)): one paragraph, no {@code w:w}, a {@code w:y}
+	 * of at most a point, a page number inside, not in a table cell, and a block (not a table or another frame) after
+	 * it.  Any other frame in a header or footer stays in the flow as before.  Off with the rest of frame handling
+	 * ({@code docx4j.convert.out.fo.frames.position=false}; CR-099 D7).</p>
+	 *
+	 * @return whether the frame was placed
+	 * @since 17.3.9
+	 */
+	private static boolean pageNumberFrameOnNextLine(Document doc, List<Element> group, String hAnchor, double x,
+			double y, String xAlign, double w) {
+		if (group.size() != 1) return false;
+		Element frame = group.get(0);
+		Element staticContent = null;
+		for (Node n = frame.getParentNode(); n instanceof Element; n = n.getParentNode()) {
+			if (isFo((Element) n, "static-content")) { staticContent = (Element) n; break; }
+			if (isFo((Element) n, "flow")) return false;
+		}
+		if (staticContent == null) return false;
+		if (w > 0 || Math.abs(y) > 1) return false;
+		if (ancestorCell(frame) != null) return false;
+		boolean pageNumber = false;
+		for (String name : PAGE_NUMBER_ELEMENTS) {
+			if (frame.getElementsByTagNameNS(FO_NS, name).getLength() > 0) pageNumber = true;
+		}
+		if (!pageNumber) return false;
+
+		// the block whose first line the number shares: the next in the flow, past containers that take no space
+		Element anchor = nextInTheFlow(frame);
+		while (anchor != null && takesNoSpace(anchor)) anchor = nextElementSibling(anchor);
+		if (anchor != null && (!isFo(anchor, "block") || anchor.getAttribute(HINT_FRAME).length() > 0)) {
+			return false;      // a table, a list or another frame after it: not measured
+		}
+
+		// The frame's reference: the margins (w:hAnchor margin, text or absent), which are the region's own edges, so
+		// the container takes no width and FOP gives it the region's, page by page (a section's own margins, mirrored
+		// ones too); or the page's edges, from the margins of the page master this static content is laid out on.
+		double left = 0, right = 0;
+		if ("page".equals(hAnchor)) {
+			Element spm = masterOfRegion(staticContent);
+			if (spm == null) return false;
+			left = -lengthPt(spm.getAttribute("margin-left"));
+			right = -lengthPt(spm.getAttribute("margin-right"));
+		}
+		double start = 0;
+		String align;
+		if ("center".equals(xAlign)) align = "center";
+		else if ("right".equals(xAlign) || "outside".equals(xAlign)) align = "end";
+		else if (xAlign.length() > 0) align = "start";      // left, inside
+		else {
+			align = "start";
+			start = x;
+			// the frame is as wide as its text: room for it past an x near the edge
+			right -= 72;
+		}
+
+		// a zero-height wrapper holding an absolutely positioned container (the shape of positioned()): the number is
+		// drawn at the wrapper's top and nothing in the flow overflows (a zero-height container holding the block in
+		// its flow drew the same, but FOP reported its overflow on every page it was drawn on)
+		Element wrapper = doc.createElementNS(FO_NS, "fo:block-container");
+		wrapper.setAttribute("height", "0pt");
+		wrapper.setAttribute("overflow", "visible");
+		wrapper.setAttribute("start-indent", "0pt");
+		wrapper.setAttribute("end-indent", "0pt");
+		if (anchor != null) {
+			anchor.insertBefore(wrapper, anchor.getFirstChild());
+		} else {
+			frame.getParentNode().insertBefore(wrapper, frame);
+		}
+		Element abs = positioned(doc, frame, left, 0, 0, 0);
+		abs.setAttribute("right", pt(right));
+		abs.setAttribute("start-indent", "0pt");
+		abs.setAttribute("end-indent", "0pt");
+		wrapper.appendChild(abs);
+		for (String a : new String[] { "margin-left", "margin-right", "text-indent", "space-before",
+				"space-before.conditionality", "space-after", "space-after.conditionality", "text-align-last" }) {
+			frame.removeAttribute(a);
+		}
+		frame.setAttribute("start-indent", pt(start));
+		frame.setAttribute("end-indent", "0pt");
+		frame.setAttribute("text-align", align);
+		return true;
+	}
+
+	/**
+	 * The simple-page-master a static content is laid out on: of the masters its page-sequence refers to (directly, or
+	 * through its page-sequence-master), the one with a region of the static content's flow-name; else the first of
+	 * them.  docx4j names a region the same in every section ("xsl-region-after-default"), so the name alone would
+	 * find the first section's master.
+	 */
+	private static Element masterOfRegion(Element staticContent) {
+		String flow = staticContent.getAttribute("flow-name");
+		if (!(staticContent.getParentNode() instanceof Element)) return null;
+		Element sequence = (Element) staticContent.getParentNode();
+		if (!isFo(sequence, "page-sequence") || !(sequence.getParentNode() instanceof Element)) return null;
+		Element masters = firstChildElement((Element) sequence.getParentNode(), "layout-master-set");
+		if (masters == null) return null;
+		String ref = sequence.getAttribute("master-reference");
+		List<String> names = new ArrayList<String>();
+		names.add(ref);
+		Element sequenceMaster = masterNamed(masters, "page-sequence-master", ref);
+		if (sequenceMaster != null) {
+			for (String kind : new String[] { "conditional-page-master-reference", "single-page-master-reference",
+					"repeatable-page-master-reference" }) {
+				for (Element r : descendants(sequenceMaster, kind)) names.add(r.getAttribute("master-reference"));
+			}
+		}
+		Element first = null;
+		for (String name : names) {
+			Element spm = masterNamed(masters, "simple-page-master", name);
+			if (spm == null) continue;
+			if (first == null) first = spm;
+			for (Node r = spm.getFirstChild(); r != null; r = r.getNextSibling()) {
+				if (r instanceof Element && flow.equals(((Element) r).getAttribute("region-name"))) return spm;
+			}
+		}
+		return first;
+	}
+
 	/** Whether some ancestor of this block carries {@link #HINT_FRAME} too. */
 	private static boolean hasFramedAncestor(Element block) {
 		for (Node n = block.getParentNode(); n instanceof Element; n = n.getParentNode()) {
@@ -1720,6 +1866,12 @@ public final class WordLayoutFixups {
 		// a drop cap is a frame set into the paragraph beside it, not a positioned box
 		if (dropCap.length() > 0 && !"none".equals(dropCap)) {
 			dropCapFrame(doc, group, dropCap, capLines, hSpace, marginLeft);
+			return;
+		}
+
+		// Word's page-number frame in a header or footer: on the next paragraph's line (CR-099)
+		if (!"page".equals(vAnchor) && !"margin".equals(vAnchor)
+				&& pageNumberFrameOnNextLine(doc, group, hAnchor, x, y, xAlign, w)) {
 			return;
 		}
 

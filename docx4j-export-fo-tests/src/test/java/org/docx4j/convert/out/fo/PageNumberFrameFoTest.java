@@ -1,0 +1,296 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+ */
+package org.docx4j.convert.out.fo;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+
+import org.docx4j.Docx4J;
+import org.docx4j.Docx4jProperties;
+import org.docx4j.XmlUtils;
+import org.docx4j.convert.out.FOSettings;
+import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.openpackaging.parts.PartName;
+import org.docx4j.openpackaging.parts.WordprocessingML.FooterPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
+import org.docx4j.wml.Document;
+import org.docx4j.wml.Ftr;
+import org.docx4j.wml.Hdr;
+import org.junit.After;
+import org.junit.Test;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+
+/**
+ * Word's page-number frame in a header or footer, on the next paragraph's line (CR-099 phase 1,
+ * {@code WordLayoutFixups.pageNumberFrameOnNextLine}), in the shapes of gold-w22's footer-field-frame-* probes, where
+ * Word sets the number on the text's line at the frame's x and adds no height for it.  The FO is read: the number in a
+ * zero-height container at the start of the text's block, aligned as the frame is.
+ */
+public class PageNumberFrameFoTest {
+
+	private static final String NS = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" "
+			+ "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"";
+	private static final String FO = "http://www.w3.org/1999/XSL/Format";
+	private static final int[] ROUTES = { Docx4J.FLAG_EXPORT_PREFER_XSL, Docx4J.FLAG_EXPORT_PREFER_NONXSL };
+	private static final String MEASURED = "docx4j.convert.out.fo.measuredRegionExtents";
+	private static final String FRAMES = "docx4j.convert.out.fo.frames.position";
+
+	@After
+	public void reset() {
+		Docx4jProperties.getProperties().remove(MEASURED);
+		Docx4jProperties.getProperties().remove(FRAMES);
+	}
+
+	/** What Insert Page Number writes: the frame, then the PAGE field. */
+	private static String framed(String framePr) {
+		return "<w:p><w:pPr><w:pStyle w:val=\"Footer\"/>" + framePr + "</w:pPr>"
+				+ "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> PAGE </w:instrText></w:r>"
+				+ "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>1</w:t></w:r>"
+				+ "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>";
+	}
+
+	private static String frameRight(String wrap) {
+		return framed("<w:framePr w:wrap=\"" + wrap + "\" w:vAnchor=\"text\" w:hAnchor=\"margin\" w:xAlign=\"right\" w:y=\"1\"/>");
+	}
+
+	private static final String TEXT = "<w:p><w:pPr><w:pStyle w:val=\"Footer\"/></w:pPr><w:r><w:t>the footer's text</w:t></w:r></w:p>";
+
+	private static WordprocessingMLPackage pkg(String header, String footer, String body) throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		String refs = "";
+		if (header != null) {
+			HeaderPart hp = new HeaderPart(new PartName("/word/header1.xml"));
+			hp.setPackage(pkg);
+			hp.setJaxbElement((Hdr) XmlUtils.unmarshalString("<w:hdr " + NS + ">" + header + "</w:hdr>",
+					org.docx4j.jaxb.Context.jc, Hdr.class));
+			refs += "<w:headerReference w:type=\"default\" r:id=\"" + pkg.getMainDocumentPart().addTargetPart(hp).getId() + "\"/>";
+		}
+		if (footer != null) {
+			FooterPart fp = new FooterPart(new PartName("/word/footer1.xml"));
+			fp.setPackage(pkg);
+			fp.setJaxbElement((Ftr) XmlUtils.unmarshalString("<w:ftr " + NS + ">" + footer + "</w:ftr>",
+					org.docx4j.jaxb.Context.jc, Ftr.class));
+			refs += "<w:footerReference w:type=\"default\" r:id=\"" + pkg.getMainDocumentPart().addTargetPart(fp).getId() + "\"/>";
+		}
+		pkg.getMainDocumentPart().setJaxbElement((Document) XmlUtils.unmarshalString("<w:document " + NS + "><w:body>"
+				+ (body == null ? "<w:p><w:r><w:t>body</w:t></w:r></w:p>" : body)
+				+ "<w:sectPr>" + refs + "<w:pgSz w:w=\"12240\" w:h=\"15840\"/>"
+				+ "<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1152\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\"/>"
+				+ "</w:sectPr></w:body></w:document>"));
+		return pkg;
+	}
+
+	private static org.w3c.dom.Document fo(String header, String footer, String body, int flags) throws Exception {
+		Docx4jProperties.setProperty(MEASURED, "true"); // no extent pre-pass: the FO is all that is read
+		FOSettings settings = Docx4J.createFOSettings();
+		settings.setOpcPackage(pkg(header, footer, body));
+		settings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		Docx4J.toFO(settings, out, flags);
+		return XmlUtils.getNewDocumentBuilder().parse(new ByteArrayInputStream(out.toByteArray()));
+	}
+
+	private static String route(int flags) {
+		return flags == Docx4J.FLAG_EXPORT_PREFER_XSL ? "XSLT" : "visitor";
+	}
+
+	/** The one fo:page-number under a static content whose flow-name holds {@code region} ("before", "after"). */
+	private static Element pageNumber(org.w3c.dom.Document fo, String region) {
+		Element found = null;
+		NodeList all = fo.getElementsByTagNameNS(FO, "page-number");
+		for (int i = 0; i < all.getLength(); i++) {
+			for (Node n = all.item(i); n instanceof Element; n = n.getParentNode()) {
+				if (FO.equals(n.getNamespaceURI()) && "static-content".equals(n.getLocalName())
+						&& ((Element) n).getAttribute("flow-name").contains(region)) {
+					assertNull("one page number", found);
+					found = (Element) all.item(i);
+				}
+			}
+		}
+		assertNotNull("a page number in the " + region + " region", found);
+		return found;
+	}
+
+	/** The paragraph block the page number is in. */
+	private static Element block(Element pageNumber) {
+		Node n = pageNumber;
+		while (n != null && !(FO.equals(n.getNamespaceURI()) && "block".equals(n.getLocalName()))) n = n.getParentNode();
+		return (Element) n;
+	}
+
+	/** The absolutely positioned container holding the frame's block, or null where the frame was left in the flow. */
+	private static Element abs(Element frameBlock) {
+		Node p = frameBlock.getParentNode();
+		if (p instanceof Element && "block-container".equals(p.getLocalName())
+				&& "absolute".equals(((Element) p).getAttribute("absolute-position"))) {
+			return (Element) p;
+		}
+		return null;
+	}
+
+	/** The zero-height wrapper round that container, or null where the frame was left in the flow. */
+	private static Element holder(Element frameBlock) {
+		Element abs = abs(frameBlock);
+		if (abs == null) return null;
+		Node w = abs.getParentNode();
+		if (w instanceof Element && "block-container".equals(w.getLocalName()) && "0pt".equals(((Element) w).getAttribute("height"))) {
+			return (Element) w;
+		}
+		return null;
+	}
+
+	private static String text(Node n) {
+		return n.getTextContent().replace(' ', ' ').trim();
+	}
+
+	/** wrap none and around, xAlign right: the number at the start of the text's block, aligned to the end. */
+	@Test
+	public void rightFrameSharesTheTextsLine() throws Exception {
+		for (int flags : ROUTES) {
+			for (String wrap : new String[] { "none", "around" }) {
+				Element frame = block(pageNumber(fo(null, frameRight(wrap) + TEXT, null, flags), "after"));
+				Element holder = holder(frame);
+				assertNotNull(route(flags) + " " + wrap + ": in a zero-height container", holder);
+				assertEquals(route(flags), "visible", holder.getAttribute("overflow"));
+				Element anchor = (Element) holder.getParentNode();
+				assertEquals(route(flags) + " " + wrap + ": the container begins the text's block", holder,
+						firstElement(anchor));
+				assertTrue(route(flags) + ": the text's block", text(anchor).endsWith("the footer's text"));
+				assertEquals(route(flags), "end", frame.getAttribute("text-align"));
+				assertEquals(route(flags), "0pt", frame.getAttribute("start-indent"));
+				assertEquals(route(flags), "0pt", frame.getAttribute("end-indent"));
+				Element abs = abs(frame);
+				assertEquals(route(flags) + ": at the wrapper's top", 0, WordLayoutFixups.lengthPt(abs.getAttribute("top")), 0.001);
+				assertEquals(route(flags) + ": no width: the region's, page by page", "", abs.getAttribute("width"));
+				assertEquals(route(flags), 0, WordLayoutFixups.lengthPt(abs.getAttribute("left")), 0.001);
+				assertEquals(route(flags), 0, WordLayoutFixups.lengthPt(abs.getAttribute("right")), 0.001);
+			}
+		}
+	}
+
+	private static Element firstElement(Element el) {
+		for (Node n = el.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (n instanceof Element) return (Element) n;
+		}
+		return null;
+	}
+
+	/** xAlign center and left. */
+	@Test
+	public void centreAndLeft() throws Exception {
+		for (int flags : ROUTES) {
+			String centre = framed("<w:framePr w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"margin\" w:xAlign=\"center\" w:y=\"1\"/>");
+			Element frame = block(pageNumber(fo(null, centre + TEXT, null, flags), "after"));
+			assertNotNull(route(flags), holder(frame));
+			assertEquals(route(flags), "center", frame.getAttribute("text-align"));
+			String left = framed("<w:framePr w:wrap=\"none\" w:vAnchor=\"text\" w:hAnchor=\"margin\" w:xAlign=\"left\" w:y=\"1\"/>");
+			frame = block(pageNumber(fo(null, left + TEXT, null, flags), "after"));
+			assertNotNull(route(flags), holder(frame));
+			assertEquals(route(flags), "start", frame.getAttribute("text-align"));
+		}
+	}
+
+	/** hAnchor page, w:x 10599: the number starts 529.95pt from the page's left edge (the container at the page's). */
+	@Test
+	public void pageAnchoredX() throws Exception {
+		for (int flags : ROUTES) {
+			String px = framed("<w:framePr w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"page\" w:x=\"10599\" w:y=\"1\"/>");
+			Element frame = block(pageNumber(fo(null, px + TEXT, null, flags), "after"));
+			assertNotNull(route(flags), holder(frame));
+			assertEquals(route(flags), "start", frame.getAttribute("text-align"));
+			assertEquals(route(flags), 529.95, WordLayoutFixups.lengthPt(frame.getAttribute("start-indent")), 0.01);
+			assertEquals(route(flags) + ": the page's left edge", -72, WordLayoutFixups.lengthPt(abs(frame).getAttribute("left")), 0.01);
+			assertEquals(route(flags) + ": past the page's right edge by 72pt, room for the number",
+					-144, WordLayoutFixups.lengthPt(abs(frame).getAttribute("right")), 0.01);
+		}
+	}
+
+	/** The frame alone: the container takes its place, with nothing after it. */
+	@Test
+	public void frameAlone() throws Exception {
+		for (int flags : ROUTES) {
+			Element frame = block(pageNumber(fo(null, frameRight("none"), null, flags), "after"));
+			Element holder = holder(frame);
+			assertNotNull(route(flags), holder);
+			assertEquals(route(flags) + ": straight in the static content", "static-content",
+					holder.getParentNode().getLocalName());
+		}
+	}
+
+	/** In a header, and inside a docPartObj content control, the same. */
+	@Test
+	public void headerAndContentControl() throws Exception {
+		for (int flags : ROUTES) {
+			Element frame = block(pageNumber(fo(frameRight("none") + TEXT, null, null, flags), "before"));
+			assertNotNull(route(flags) + ": header", holder(frame));
+			String sdt = "<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"Page Numbers (Bottom of Page)\"/>"
+					+ "<w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>" + frameRight("around") + TEXT
+					+ "</w:sdtContent></w:sdt>";
+			frame = block(pageNumber(fo(null, sdt, null, flags), "after"));
+			assertNotNull(route(flags) + ": content control", holder(frame));
+			assertEquals(route(flags), "end", frame.getAttribute("text-align"));
+		}
+	}
+
+	/** Not Word's page-number form, so left in the flow as before: a w:w, no page number, a large w:y. */
+	@Test
+	public void otherFramesStayInTheFlow() throws Exception {
+		for (int flags : ROUTES) {
+			String wide = framed("<w:framePr w:w=\"1440\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"margin\" w:xAlign=\"right\" w:y=\"1\"/>");
+			assertNull(route(flags) + ": w:w", holder(block(pageNumber(fo(null, wide + TEXT, null, flags), "after"))));
+			String low = framed("<w:framePr w:wrap=\"none\" w:vAnchor=\"text\" w:hAnchor=\"margin\" w:xAlign=\"right\" w:y=\"400\"/>");
+			assertNull(route(flags) + ": w:y 20pt", holder(block(pageNumber(fo(null, low + TEXT, null, flags), "after"))));
+			String words = "<w:p><w:pPr><w:pStyle w:val=\"Footer\"/><w:framePr w:wrap=\"none\" w:vAnchor=\"text\" "
+					+ "w:hAnchor=\"margin\" w:xAlign=\"right\" w:y=\"1\"/></w:pPr><w:r><w:t>framed words</w:t></w:r></w:p>";
+			org.w3c.dom.Document fo = fo(null, words + TEXT, null, flags);
+			NodeList containers = fo.getElementsByTagNameNS(FO, "block-container");
+			for (int i = 0; i < containers.getLength(); i++) {
+				assertTrue(route(flags) + ": no page number, no container",
+						!text(containers.item(i)).contains("framed words"));
+			}
+		}
+	}
+
+	/** The same frame in the body is not a header's or footer's: unchanged. */
+	@Test
+	public void bodyFrameUnchanged() throws Exception {
+		for (int flags : ROUTES) {
+			org.w3c.dom.Document fo = fo(null, null, frameRight("none") + "<w:p><w:r><w:t>after</w:t></w:r></w:p>", flags);
+			NodeList numbers = fo.getElementsByTagNameNS(FO, "page-number");
+			assertEquals(route(flags), 1, numbers.getLength());
+			assertNull(route(flags), holder(block((Element) numbers.item(0))));
+		}
+	}
+
+	/** docx4j.convert.out.fo.frames.position=false: frames are not handled at all, this one included (CR-099 D7). */
+	@Test
+	public void offWithFrameHandling() throws Exception {
+		Docx4jProperties.setProperty(FRAMES, "false");
+		for (int flags : ROUTES) {
+			assertNull(route(flags), holder(block(pageNumber(fo(null, frameRight("none") + TEXT, null, flags), "after"))));
+		}
+	}
+}

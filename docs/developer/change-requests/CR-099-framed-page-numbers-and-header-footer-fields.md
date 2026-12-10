@@ -1,6 +1,7 @@
 # CR-099: framed page numbers and header and footer fields, as Word lays them out
 
-Status: IN PROGRESS 2026-12-10, phase 1 started 20:57 AEDT (Jason: "D7 as revised; start phase 1"). Proposed
+Status: IN PROGRESS 2026-12-10. Phase 1 (framed page numbers) DONE 2026-12-11, gate x664 PASS (§7); phase 2 next, on
+Jason's word. Phase 1 started 2026-12-10 20:57 AEDT (Jason: "D7 as revised; start phase 1"). Proposed
 2026-12-10. Jason's order, given in the docx4j-portfolio session at about 20:30 AEDT and relayed here,
 when asked what to fix first after the gold-w22 probe round: "Framed pages, then field evaluation". Asked in this session
 to "open a CR for framed page numbers plus the header/footer rule; please include this context about the Word's
@@ -206,9 +207,31 @@ headers and footers, `docPropertyCachedResult` the body. The frames have none of
 
 0. **Word's rule: done** 2026-12-10, gold-w22 (§2, §3). The probes are in docx4j-layout-fidelity's `Corpus.java` and
    `Doc.java`, not yet committed.
-1. **Framed page numbers,** PDF via FO, per D1. Unit tests come from gold-w22's frame probes. The gate runs on r7910
-   against x661. x661 is the fork's baseline: CR-081 merged to 2.12-docx4j.4 at f3b9c1f3a, and its jars equal r131's,
-   entry for entry. The gate covers the corpora and ndb's originals.
+1. **Framed page numbers: done** 2026-12-11. PDF via FO, per D1.
+   - **The rule:** `WordLayoutFixups.pageNumberFrameOnNextLine`. In a header or footer, Word's page-number frame goes
+     into an absolutely positioned container, inside a zero-height wrapper at the start of the next block.
+     - A margin-anchored frame's container takes no width of its own, so FOP gives it the region's width, page by page.
+     - A page-anchored frame's container takes the margins of the page master its page-sequence uses.
+     - With no block after it, the wrapper takes the frame's place.
+   - **Tests:** `PageNumberFrameFoTest`, 8 tests, both conversion routes, in gold-w22's shapes. export-fo-tests 1290, no
+     failures.
+   - **Gate x664** on r7910 (fs29: fs26, docx4j 7cc1faefb, with only `WordLayoutFixups.class` replaced; fork r131 = .4
+     at f3b9c1f3a), against x661:
+     - **Corpora:** +51 lines in 5 documents, none down: 1214 +22 (27 pages to Word's 25, page parity 0.07 to 0.96),
+       3236 +17, 6195 +7, 8518 +4, 4055 +1. The probes corpus (366): no differences. Events equal.
+     - **ndb re-saves:** +127 in 6 documents (5c1db01eb9 +68, 3faf9e000d +24, e11fc429b2 +14 to 1.0000, 12d245d664,
+       e3d87c5d40 +8, 3a0f2e4a57 +5). **Originals:** +119 in 5.
+     - **One loss: 689072d58f, −20** in both sets. Its footer and page geometry are now Word's: the number at 743.8
+       against Word's 744.1, where x661 had 730.4, and its pages match Word line for line through page 26. On page 27
+       a deleted paragraph mark leaves 27.6pt where Word leaves 37.7pt, which x661's body, 2.87pt short, had cancelled.
+       That predates this change and is unchanged by it; recorded in the register.
+     - **gold-w22's frame probes:** all nine at Word's lines, the number within 0.2pt of Word's. The control and
+       gold-w23's header probes are unchanged.
+   - **Two earlier tries:**
+     - x662 placed the number in the zero-height container's own flow. Same layout, but FOP reported the overflow on
+       every page it was drawn on (bcov +63).
+     - x663 gave the absolute container the first section's margins: 1214's later sections, with other margins, set
+       the number 7.8pt off (+8 against +22).
 2. **Census and a second round.**
    - **The census:** over the three corpora and ndb's originals, the frames in headers and footers (their shapes) and
      the fields there (kinds, nesting over PAGE and NUMPAGES, and where the stored result differs from Word's text).
