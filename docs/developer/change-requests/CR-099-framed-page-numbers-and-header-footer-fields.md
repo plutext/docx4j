@@ -1,10 +1,12 @@
 # CR-099: framed page numbers and header and footer fields, as Word lays them out
 
-Status: PROPOSED 2026-12-10. Jason's order, given in the docx4j-portfolio session at about 20:30 AEDT and relayed here,
+Status: IN PROGRESS 2026-12-10, phase 1 started 20:57 AEDT (Jason: "D7 as revised; start phase 1"). Proposed
+2026-12-10. Jason's order, given in the docx4j-portfolio session at about 20:30 AEDT and relayed here,
 when asked what to fix first after the gold-w22 probe round: "Framed pages, then field evaluation". Asked in this session
 to "open a CR for framed page numbers plus the header/footer rule; please include this context about the Word's
-differential treatment" (§2). Phase 0 (Word's rule) is done: gold-w22. Decisions D1 to D7 (§6) await him; phase 1 needs
-D1 and D7 only.
+differential treatment" (§2). Phase 0 (Word's rule) is done: gold-w22. D1 decided 2026-12-10 20:44 AEDT (Jason: "D1 as
+recommended"): (b). D7 decided 20:57 (Jason: "D7 as revised"): one property, for the fields only. D2 to D6 (§6) await
+him.
 
 ## 1. Background
 
@@ -185,19 +187,20 @@ itself, and the XSLT 1.0 format tokens have no Ordinal or CardText.
 - **IF over PAGE:** the three forms in §4.2 could map onto `page-position` masters, each with its branch's static
   content (D5). Phase 2's census says how often each form appears.
 
-**Switches:** a property for each rule, as with docx4j's other layout rules (D7).
+**Switches** (D7, decided): `docx4j.convert.out.fields.headerFooterEvaluated` (default true) for the fields; it governs
+headers and footers, `docPropertyCachedResult` the body. The frames have none of their own: `frames.position` covers them.
 
 ## 6. Decisions for Jason
 
 | # | Decision | Options | Recommendation |
 |---|---|---|---|
-| D1 | Which frames phase 1 sets on the next line | (a) every frame in a header or footer anchored to the text; (b) Word's page-number form only: no `w:w`, a small `w:y`, a field inside | (b) in phase 1, where gold-w22 measured it; (a) once phase 2's probes of the other shapes agree |
+| D1 | Which frames phase 1 sets on the next line | (a) every frame in a header or footer anchored to the text; (b) Word's page-number form only: no `w:w`, a small `w:y`, a field inside | (b) in phase 1, where gold-w22 measured it; (a) once phase 2's probes of the other shapes agree. **Decided (b), Jason 2026-12-10: "D1 as recommended"** |
 | D2 | Which fields a header or footer evaluates | (a) every field CR-067's evaluator computes, since Word evaluates every field there; (b) only those gold-w22 measured: DOCPROPERTY, TITLE, SECTION, `=`, IF | (a), once phase 2's round has measured the rest. FILENAME and USERNAME will still differ from Word's (docx4j's source name and configured user) |
 | D3 | A field that fails in a header or footer | (a) Word's error text ("Error! Unknown document property name."); (b) the stored result, CR-067 D5 | (a): it is what Word prints, and what moves 1210's lines (the error text wraps in a header cell, and the body is 21 to 23pt lower) |
 | D4 | Formulas over NUMPAGES, SECTIONPAGES or PAGE | (a) a fork extension: a page expression resolved at layout; (b) a first layout for the page count (covers NUMPAGES only, at a second render's cost); (c) leave them stored | Decide on phase 2's census. Known so far: 9405 (its footer on 35 pages) and J17 |
 | D5 | IF over PAGE | (a) `page-position` masters for PAGE = 1, PAGE = NUMPAGES and PAGE > 1; (c) leave them stored | (a) if the census finds the last-page IF in more than a handful of documents; FOP's `last` is tried in phase 2 |
 | D6 | Number formats per field | (a) the fork extension of D4 (a), a format on the page number itself; (b) docx4j alone: the sequence keeps the section's format unless every PAGE in its headers and footers names the same switch; (c) leave as is | (b) now: a plain PAGE is the common one, and it stops one switch overriding the section; (a) with D4 (a) as one fork CR, if D4 goes that way |
-| D7 | Switches | (a) a property per rule, default on: `docx4j.convert.out.fo.frames.headerFooterOnLine` and `docx4j.convert.out.fields.headerFooterEvaluated`; (b) none | (a) |
+| D7 | Switches | (a) a property per rule, default on: `docx4j.convert.out.fo.frames.headerFooterOnLine` and `docx4j.convert.out.fields.headerFooterEvaluated`; (b) none; (c) revised: one property, `docx4j.convert.out.fields.headerFooterEvaluated` (default true), for the fields only | (c). The frames are a layout fix that changes no text, and `docx4j.convert.out.fo.frames.position=false` already turns them off with the rest of frame handling (`positionFrames` returns at once). The fields change the printed text, a user may rely on a stored result their document's properties don't hold, and `docPropertyCachedResult` (default true) needs a stated precedence in headers and footers. **Decided (c), Jason 2026-12-10: "D7 as revised"** |
 
 ## 7. Phases
 
