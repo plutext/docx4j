@@ -8,7 +8,8 @@ re-decided 2026-12-11 (Jason: "yes, D7: Windows by default, Mac's rule by choice
 Word for Mac's by a property (§4, §7). D5 sized by the fork session,
 (a) about 2 to 2.5 days; building it is Jason's word (§7). Reviewed 2026-12-11 by Fable (§10; Jason: "write the review into CR-100
  with the corrections and the phase split; ask the fork session to size"): ready with changes; §4 to §8 revised, phase 2
-split into 2a to 2c, D8 to D13 open for Jason, the fork asked to size the hooks D8 and D9 need. Proposed 2026-12-11 (Jason: "draft the CR. ask ts-editor about comment balloons,
+split into 2a to 2c, D8 to D13 open for Jason, the fork asked to size the hooks D8 and D9 need. D10 in part,
+Jason 2026-12-11: "D10 we regard the Macs missing comments as a defect, so don't replicate that aspect": both targets draw every referenced comment. Proposed 2026-12-11 (Jason: "draft the CR. ask ts-editor about comment balloons,
 since it ran a number of probes to pin down the behaviour"). Phase 0's census is done (§2). Jason, the same day: "either
 core-ts or ts-editor probed comments, not ballons, and did it extensively". So the comment probes are core-ts's and
 ts-editor's (threads, the resolved flag, anchors, how Word resolves comments under tracked changes; §3.3); balloons were
@@ -410,7 +411,8 @@ Archived at `~/claude-scratch-archive/docx4j/gold-n5-results/` and `cr100-mac-ru
   04a44a5b5d and df097720f7 are corpus-shape.
 - Read as "a range end at body level, or first in its paragraph, is dead", the rule is too broad. A dead end that
   doesn't follow a table is drawn: body-control here, and gold-n3's dead-body and dead-first on 16.115.3.
-- So the `mac` target (D7) takes this narrower rule, not §3.2's wording.
+- So the `mac` target (D7) would have taken this narrower rule, not §3.2's wording. Superseded by D10: the Mac's
+  missing comments are a defect (WD-013), and docx4j draws them on both targets.
 - **On Windows,** Word's re-save moves a body-level end after the table to the start of the next paragraph
   (cell-to-body, before-to-body-after-table, corpus-shape).
 
@@ -455,7 +457,7 @@ Archived at `~/claude-scratch-archive/docx4j/gold-n5-results/` and `cr100-mac-ru
     - **What this suggests:** the bench's broader wording ("at body level, or first in its paragraph") may well have
       been the earlier build's rule. On 16.115.3 only an end straight after a table is dead. Of the 118 commented
       documents, only bf8e56b2fc tells the two apart.
-    - For the `mac` target, 16.115.3's rule is the one docx4j takes (§4), the build measured here.
+    - The `mac` target doesn't replicate either build's rule (D10): the missing comments are WD-013, a defect.
 - **Deleted cells with a `w:tcPrChange`:** the bench's Mac PDF of 32328b55db has the same three "Deleted Cells"
   balloons as Windows, so both draw them. Plain cell marks differ (Mac: the pane only; Windows: nothing; §3.6).
 
@@ -503,9 +505,9 @@ referenced comment by default, §3.5; for the `mac` target, §3.7's rule):
   the body, so no fixed-point loop is needed. That is checked: every anchor's page in the final layout must equal the
   measured one, or a ConversionReport entry is written. The range's tint and brackets are overlays too, never inline
   borders, which would move lines.
-- **Liveness** decides which comments get one (D7). By default it is Word for Windows' rule, every referenced comment
-  (§3.5). With the Mac target, none for a range that ends straight after a table, nor for its replies (§3.7, which
-  narrows §3.2's wording). A document with none gets no pane and no scale.
+- **Liveness:** every referenced comment gets a balloon, for both targets (§3.5). The Mac drops a comment whose
+  range ends straight after a table, and its replies (§3.7). That is a Word defect (WD-013), not replicated (D10;
+  Jason 2026-12-11: "D10 we regard the Macs missing comments as a defect, so don't replicate that aspect"). A document with no referenced comment gets no pane and no scale.
 - **Scope of anchors in phase 2:** body text and table cells, the corpus's shape. Anchors in text boxes, footnotes,
   headers and footers, and deleted or inserted text are unmeasured. Until a probe round measures them (§6), they get a
   ConversionReport entry and no balloon.
@@ -537,7 +539,8 @@ Formatting-change balloons ("Formatted: ...") are out of scope (D3 (a)).
 **Target** (D7): `docx4j.convert.out.fo.comments.target`, `windows` by default or `mac`, as
 `docx4j.diff.target` chooses which Word's Compare a redline follows. It also gets a setter on the conversion's settings.
 The target chooses the measured rules, each from its own round:
-- **liveness:** Windows draws every referenced comment; the Mac only live ones;
+- **liveness:** not a difference docx4j draws: both targets draw every referenced comment. The Mac's missing
+  comments are WD-013, a defect (D10);
 - **the scale law:** Windows `floor(300·W/(W − mr + 265))/300`; the Mac's `(W − 8.64)/(W − mr + 265.68)`;
 - **the content's x and its top:** Windows' table in §3.5; jubarte's in §3.2;
 - **the pane's width:** 259.55 or 259.4 (§3.6; §3.2's 257.3 isn't confirmed);
@@ -547,7 +550,8 @@ A value that is neither logs a warning and is taken as `windows`.
 - The default is scored against ndb-commented (Windows goldens).
 - `mac` is checked against the 54 probes measured on Word for Mac 16.115.3 (§3.6, §3.7), not the bench's PDFs, which
   come from another build (bf8e56b2fc, §3.7).
-- The Mac's appended A4 pages for cut balloons are left out (D10).
+- The Mac's missing comments (WD-013) aren't replicated (D10, decided). Whether the Mac's appended A4 pages for
+  cut balloons are left out is still open (D10).
 - The `mac` target is a later phase (§6).
 
 ## 5. Gates and acceptance
@@ -632,7 +636,8 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
    - more than about 44 one-line balloons a page.
    Then the phase that builds them.
 5. **The `mac` target** (D10), after Windows passes its gate:
-   - liveness (§3.7);
+   - not liveness: the Mac's missing comments are a defect (WD-013), and every referenced comment is drawn on both
+     targets;
    - the scale law and tops (§3.2, §3.6);
    - the pane's width, the label's face, reply labels and constants;
    - not the appended A4 pages;
@@ -649,10 +654,10 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
 | D4 | How balloons find their anchors | (a) two layouts: the first's area tree gives each anchor's page and y, the second draws the balloons; (b) a fork feature placing side notes at layout | (a): no fork change, docx4j already has the area-tree pre-pass, and the pane doesn't move the body. (b) only if (a) can't stack balloons as Word does. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
 | D5 | How the page is scaled | (a) a fork page-master extension: the page's content painted under Word's transform `k 0 0 k 0.96 ty cm`; (b) a wider page laid out, the PDF scaled to the paper afterwards | Ask the fork session to size (a) first: it is one transform per page, on every page of the document (§3.2); (b) if (a) is large. Either keeps the body's layout. **Decided as recommended, Jason 2026-12-11: "others as recommended"**. **Sized 2026-12-11 by the fork session** (nothing built): (a) is about 2 to 2.5 days to build and hand over. A scratch IFRenderer overlay on r131 already draws it in PDF, IF XML and AT XML: `docx4j:paint-transform="k tx ty"` on each simple-page-master (Word's three numbers, lower-left origin), one IF group a page, so every line, link rectangle, bookmark destination and pattern matrix lands at Word's place within 0.0001pt, and an IF replay can't apply it twice. The pane is a fixed block-container in region-before's static content, the balloons fixed containers past the paper's edge, both drawn under the transform; layout is unchanged in either mode. Caveat for D4: a fixed container lands on the page where its carrier is laid out, so a reference on a later page of a split paragraph needs another carrier (a per-page marker is one candidate, untested). Against (b): rules that read the page's width would see a wider page, and every annotation would need moving. Building (a) is Jason's word; its gate is a control with 0 movers, then phase 2 writing the attribute. |
 | D6 | The golden basis | (a) Word for Windows on the VM, markup set explicitly in the script (a bridge round for phase 1 and the 128's goldens); (b) the bench's Word for Mac PDFs | (a): it is every other corpus's basis (the ndb pilot's Windows page edges agreed with the bench's Mac PDFs, §3.4, but balloons are unchecked). The bench's laws (§3.2) are the hypotheses phase 1 tests. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
-| D7 | Liveness | (a) Word's rule as the bench measured it (§3.2), checked on Windows; (b) every referenced comment gets a balloon | (a), if phase 1 confirms it on Windows: 99 of the 128 are compare redlines, where dead range ends are common. **Decided as recommended, Jason 2026-12-11: "others as recommended"**. **Phase 1 did not confirm it (§3.5):** Windows draws every referenced comment's balloon (501 of 501 in the 118; the Mac 338). On the Windows basis (D6) the rule is (b). **Re-decided 2026-12-11, Jason: "yes, D7: Windows by default, Mac's rule by choice"**: (b) by default; (a) with `docx4j.convert.out.fo.comments.target=mac`, which brings the Mac's other measured rules with it (§4). |
+| D7 | Liveness | (a) Word's rule as the bench measured it (§3.2), checked on Windows; (b) every referenced comment gets a balloon | (a), if phase 1 confirms it on Windows: 99 of the 128 are compare redlines, where dead range ends are common. **Decided as recommended, Jason 2026-12-11: "others as recommended"**. **Phase 1 did not confirm it (§3.5):** Windows draws every referenced comment's balloon (501 of 501 in the 118; the Mac 338). On the Windows basis (D6) the rule is (b). **Re-decided 2026-12-11, Jason: "yes, D7: Windows by default, Mac's rule by choice"**: (b) by default; (a) with `docx4j.convert.out.fo.comments.target=mac`, which brings the Mac's other measured rules with it (§4). **Liveness narrowed by D10** (Jason 2026-12-11: "D10 we regard the Macs missing comments as a defect, so don't replicate that aspect"): the Mac's missing comments are WD-013, a defect, so both targets draw every referenced comment; the `mac` target keeps the Mac's other rules. |
 | D8 | Fork hooks for placement (review B2, B3) | (a) the fork reports each anchor marker's page, x and line top and bottom through a user-agent callback, and accepts per-page overlay content keyed by page index; (b) docx4j derives y from FOP's area tree and carries the balloons in the FO | (a): nothing in docx4j yields an anchor's y; the area tree carries no absolute positions (inferred), so (b) would re-derive the renderer's arithmetic through cells, columns, spacing and footnotes; and a page inside one split paragraph has no block to carry its balloons. Sized with D5 (the fork session asked 2026-12-11). **Open for Jason** |
 | D9 | Who draws the pane (review S2) | (a) the fork, from the page's transform attribute; (b) docx4j, a fixed container written after `WordLayoutFixups.apply` in every page master | (a): a section without a header has no region-before, headers are written per master, and the fixups and the header/footer pre-pass read that static content. **Open for Jason** |
-| D10 | The `mac` target's scope | (a) a later phase after Windows' gate: liveness, the scale and tops, pane width, label face, reply labels and constants, without the appended A4 pages, gated on the 54 probes from 16.115.3; (b) built with Windows in phase 2; (c) appended pages too | (a): the appended pages change the page count and depend on the Mac's paper and locale; the bench's PDFs are from another build. **Open for Jason** |
+| D10 | The `mac` target's scope | (a) a later phase after Windows' gate: liveness, the scale and tops, pane width, label face, reply labels and constants, without the appended A4 pages, gated on the 54 probes from 16.115.3; (b) built with Windows in phase 2; (c) appended pages too | (a): the appended pages change the page count and depend on the Mac's paper and locale; the bench's PDFs are from another build. **Decided in part, Jason 2026-12-11: "D10 we regard the Macs missing comments as a defect, so don't replicate that aspect"**: the target does not replicate WD-013; every referenced comment is drawn. The rest of (a) (a later phase, without the appended pages) is open. |
 | D11 | Views | (a) balloons in the markup view only; (b) also with `FOSettings.setView(ACCEPTED or ORIGINAL)` | (a) at first: Word prints balloons with markup; CR-043 §15 removes comments whose range is emptied in the other views. **Open for Jason** |
 | D12 | Stock FOP | (a) no balloons, with a ConversionReport entry; (b) D5's option (b), a wider page and the PDF scaled after, as a fallback | (a): (b) would be a second implementation of everything for a configuration the fidelity work doesn't use. **Open for Jason** |
 | D13 | Unmeasured geometries and anchors (review S6) | (a) one probe round before the phase that builds them (§6 phase 4), with a ConversionReport entry and no balloon until then; (b) build on guesses | (a). **Open for Jason** |
