@@ -3,8 +3,9 @@
 Status: ACCEPTED 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
 as recommended"): D1 (a), D2 (a), D3 (a) with the cells question answered (§3.2a), D4 (a), D5 (a) sized first, D6 (a),
 D7 (a). Phase 1 started 2026-12-11 (Jason: "Merge the 7 moved documents' goldens into the corpus, then start  The
-Windows probe round (CR-100 phase 1)"): bridge round gold-n2 ordered 13:35 AEDT, superseded by gold-n3 (§6); gold-n3 ran and is read (§3.5): Windows draws every referenced comment, so D7 goes back
-to Jason. D5 sized by the fork session,
+Windows probe round (CR-100 phase 1)"): bridge round gold-n2 ordered 13:35 AEDT, superseded by gold-n3 (§6); gold-n3 ran and is read (§3.5); the set ndb-commented is written. D7
+re-decided 2026-12-11 (Jason: "yes, D7: Windows by default, Mac's rule by choice"): Word for Windows' rules by default,
+Word for Mac's by a property (§4, §7). D5 sized by the fork session,
 (a) about 2 to 2.5 days; building it is Jason's word (§7). Proposed 2026-12-11 (Jason: "draft the CR. ask ts-editor about comment balloons,
 since it ran a number of probes to pin down the behaviour"). Phase 0's census is done (§2). Jason, the same day: "either
 core-ts or ts-editor probed comments, not ballons, and did it extensively". So the comment probes are core-ts's and
@@ -312,13 +313,27 @@ other outputs are untouched.
   every anchor's page and y (an `id` on each comment's reference), and the balloons go onto those pages in the
   second, as absolutely positioned containers in the pane. No fork change; one more layout for a commented document
   with markup on.
-- Liveness (§3.2) decides which comments get one; a document with none gets no pane and no scale.
+- Liveness decides which comments get one (D7): by default Word for Windows' rule, every referenced comment
+  (§3.5); with the Mac target, the bench's rule (§3.2). A document with none gets no pane and no scale.
 
 **What a balloon holds:** the label ("Commented [initials#]" and its reply form), the comment's paragraphs in the
 comments part's formatting scaled by `k`, the author's colour and tint, the connector and the range's tint, faded
 when resolved. Formatting-change balloons ("Formatted: ...") are D3.
 
 **Switch:** `docx4j.convert.out.fo.comments` (D2): `none`, as today, by default; `balloons` draws them.
+
+**Target** (D7): `docx4j.convert.out.fo.comments.target`, `windows` by default or `mac`, as
+`docx4j.diff.target` chooses which Word's Compare a redline follows. It also gets a setter on the conversion's settings.
+The target chooses the measured rules, each from its own round:
+- **liveness:** Windows draws every referenced comment; the Mac only live ones;
+- **the scale law:** Windows `floor(300·W/(W − mr + 265))/300`; the Mac's `(W − 8.64)/(W − mr + 265.68)`;
+- **the content's x and its top:** Windows' table in §3.5; jubarte's in §3.2;
+- **the pane's width:** 259.55 or 257.3;
+- **the label's fallback face:** Segoe UI or Times New Roman;
+- **the box, connector and stacking constants.**
+A value that is neither logs a warning and is taken as `windows`. The gates score the default against ndb-commented
+(Windows goldens); `mac` is checked against the bench's Mac PDFs (`goldens-mac` on r7910) where they cover a
+document.
 
 ## 5. Gates and acceptance
 
@@ -375,7 +390,7 @@ when resolved. Formatting-change balloons ("Formatted: ...") are D3.
 | D4 | How balloons find their anchors | (a) two layouts: the first's area tree gives each anchor's page and y, the second draws the balloons; (b) a fork feature placing side notes at layout | (a): no fork change, docx4j already has the area-tree pre-pass, and the pane doesn't move the body. (b) only if (a) can't stack balloons as Word does. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
 | D5 | How the page is scaled | (a) a fork page-master extension: the page's content painted under Word's transform `k 0 0 k 0.96 ty cm`; (b) a wider page laid out, the PDF scaled to the paper afterwards | Ask the fork session to size (a) first: it is one transform per page, on every page of the document (§3.2); (b) if (a) is large. Either keeps the body's layout. **Decided as recommended, Jason 2026-12-11: "others as recommended"**. **Sized 2026-12-11 by the fork session** (nothing built): (a) is about 2 to 2.5 days to build and hand over. A scratch IFRenderer overlay on r131 already draws it in PDF, IF XML and AT XML: `docx4j:paint-transform="k tx ty"` on each simple-page-master (Word's three numbers, lower-left origin), one IF group a page, so every line, link rectangle, bookmark destination and pattern matrix lands at Word's place within 0.0001pt, and an IF replay can't apply it twice. The pane is a fixed block-container in region-before's static content, the balloons fixed containers past the paper's edge, both drawn under the transform; layout is unchanged in either mode. Caveat for D4: a fixed container lands on the page where its carrier is laid out, so a reference on a later page of a split paragraph needs another carrier (a per-page marker is one candidate, untested). Against (b): rules that read the page's width would see a wider page, and every annotation would need moving. Building (a) is Jason's word; its gate is a control with 0 movers, then phase 2 writing the attribute. |
 | D6 | The golden basis | (a) Word for Windows on the VM, markup set explicitly in the script (a bridge round for phase 1 and the 128's goldens); (b) the bench's Word for Mac PDFs | (a): it is every other corpus's basis (the ndb pilot's Windows page edges agreed with the bench's Mac PDFs, §3.4, but balloons are unchecked). The bench's laws (§3.2) are the hypotheses phase 1 tests. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
-| D7 | Liveness | (a) Word's rule as the bench measured it (§3.2), checked on Windows; (b) every referenced comment gets a balloon | (a), if phase 1 confirms it on Windows: 99 of the 128 are compare redlines, where dead range ends are common. **Decided as recommended, Jason 2026-12-11: "others as recommended"**. **Phase 1 did not confirm it (§3.5):** Windows draws every referenced comment's balloon (501 of 501 in the 118; the Mac 338). On the Windows basis (D6) the rule is (b). Re-decision for Jason; recommended (b). |
+| D7 | Liveness | (a) Word's rule as the bench measured it (§3.2), checked on Windows; (b) every referenced comment gets a balloon | (a), if phase 1 confirms it on Windows: 99 of the 128 are compare redlines, where dead range ends are common. **Decided as recommended, Jason 2026-12-11: "others as recommended"**. **Phase 1 did not confirm it (§3.5):** Windows draws every referenced comment's balloon (501 of 501 in the 118; the Mac 338). On the Windows basis (D6) the rule is (b). **Re-decided 2026-12-11, Jason: "yes, D7: Windows by default, Mac's rule by choice"**: (b) by default; (a) with `docx4j.convert.out.fo.comments.target=mac`, which brings the Mac's other measured rules with it (§4). |
 
 ## 8. Risks
 
