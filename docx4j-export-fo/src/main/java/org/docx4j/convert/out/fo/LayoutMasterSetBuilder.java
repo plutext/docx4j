@@ -103,6 +103,10 @@ public class LayoutMasterSetBuilder {
 		org.w3c.dom.Document document = XmlUtils.marshaltoW3CDomDocument(lms, Context.getXslFoContext() );
 		markMeasuredRegions(document, measured);
 		markColumnWidths(document, context.getSections().getList());
+		if (!foSettings.lsLayoutMasterSetCalculationInProgress()) {
+			// Word's markup page: the scale and the pane, where comment balloons are drawn (CR-100 phase 2a)
+			org.docx4j.convert.out.fo.comments.CommentMarkup.markPageMasters(document, context);
+		}
 		DocumentFragment docfrag = document.createDocumentFragment();
 		docfrag.appendChild(document.getDocumentElement());
 		
@@ -378,6 +382,10 @@ public class LayoutMasterSetBuilder {
 		org.w3c.dom.Document document = XmlUtils.marshaltoW3CDomDocument(lms, Context.getXslFoContext() );
 		markMeasuredRegions(document, measured);
 		markColumnWidths(document, context.getSections().getList());
+		if (!foSettings.lsLayoutMasterSetCalculationInProgress()) {
+			// Word's markup page: the scale and the pane, where comment balloons are drawn (CR-100 phase 2a)
+			org.docx4j.convert.out.fo.comments.CommentMarkup.markPageMasters(document, context);
+		}
 		XmlUtils.treeCopy(document.getDocumentElement(), foRoot);
 	}
 

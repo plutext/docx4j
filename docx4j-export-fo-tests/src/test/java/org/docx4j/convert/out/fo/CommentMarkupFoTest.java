@@ -1,0 +1,170 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+ */
+package org.docx4j.convert.out.fo;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.io.ByteArrayOutputStream;
+import java.math.BigInteger;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.docx4j.Docx4J;
+import org.docx4j.XmlUtils;
+import org.docx4j.convert.out.ConversionReport;
+import org.docx4j.convert.out.FOSettings;
+import org.docx4j.convert.out.common.RendererHints;
+import org.docx4j.convert.out.fo.comments.CommentMarkup;
+import org.docx4j.jaxb.Context;
+import org.docx4j.model.text.TextView;
+import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.openpackaging.parts.WordprocessingML.CommentsPart;
+import org.docx4j.wml.Comments;
+import org.docx4j.wml.SectPr;
+import org.junit.After;
+import org.junit.Test;
+
+/**
+ * Word's markup page in the FO (docx4j CR-100 phase 2a): with balloons asked for, on the docx4j FO renderer, each page
+ * master carries the content's scale and the pane, from Word's measured geometry; otherwise the FO is as before.
+ */
+public class CommentMarkupFoTest {
+
+	private static final String W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+
+	@After
+	public void restore() {
+		RendererHints.set(Collections.<String>emptySet());
+	}
+
+	/** Letter with 1in margins (or A4 for a second section), a paragraph with a comment on two words. */
+	private static WordprocessingMLPackage pkg(boolean withComment, boolean secondSectionA4) throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		SectPr sectPr = pkg.getMainDocumentPart().getJaxbElement().getBody().getSectPr();
+		sectPr.getPgSz().setW(BigInteger.valueOf(12240));
+		sectPr.getPgSz().setH(BigInteger.valueOf(15840));
+		sectPr.getPgSz().setCode(null);
+		SectPr.PgMar m = sectPr.getPgMar();
+		m.setTop(BigInteger.valueOf(1440)); m.setBottom(BigInteger.valueOf(1440));
+		m.setLeft(BigInteger.valueOf(1440)); m.setRight(BigInteger.valueOf(1440));
+		String p = withComment
+				? "<w:p " + W + "><w:r><w:t xml:space=\"preserve\">A comment on </w:t></w:r><w:commentRangeStart w:id=\"1\"/>"
+						+ "<w:r><w:t>these words</w:t></w:r><w:commentRangeEnd w:id=\"1\"/><w:r><w:commentReference w:id=\"1\"/></w:r>"
+						+ "<w:r><w:t xml:space=\"preserve\"> in a line.</w:t></w:r></w:p>"
+				: "<w:p " + W + "><w:r><w:t>No comment here.</w:t></w:r></w:p>";
+		pkg.getMainDocumentPart().getContent().add(XmlUtils.unmarshalString(p));
+		if (secondSectionA4) {
+			SectPr first = XmlUtils.deepCopy(sectPr);
+			org.docx4j.wml.P brk = Context.getWmlObjectFactory().createP();
+			org.docx4j.wml.PPr ppr = Context.getWmlObjectFactory().createPPr();
+			ppr.setSectPr(first);
+			brk.setPPr(ppr);
+			pkg.getMainDocumentPart().getContent().add(brk);
+			sectPr.getPgSz().setW(BigInteger.valueOf(11906));
+			sectPr.getPgSz().setH(BigInteger.valueOf(16838));
+			pkg.getMainDocumentPart().addParagraphOfText("On A4.");
+		}
+		if (withComment) {
+			CommentsPart cp = new CommentsPart();
+			Object o = XmlUtils.unmarshalString("<w:comments " + W + "><w:comment w:id=\"1\" w:author=\"Alice Probe\" w:initials=\"AP\">"
+					+ "<w:p><w:r><w:t>A live comment.</w:t></w:r></w:p></w:comment></w:comments>");
+			cp.setJaxbElement((Comments) XmlUtils.unwrap(o));
+			pkg.getMainDocumentPart().addTargetPart(cp);
+		}
+		return pkg;
+	}
+
+	private static String fo(FOSettings settings, WordprocessingMLPackage pkg, int flags) throws Exception {
+		settings.setOpcPackage(pkg);
+		settings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
+		ByteArrayOutputStream os = new ByteArrayOutputStream();
+		Docx4J.toFO(settings, os, flags);
+		return os.toString("UTF-8");
+	}
+
+	private static FOSettings balloons() {
+		FOSettings s = Docx4J.createFOSettings();
+		s.setComments("balloons");
+		return s;
+	}
+
+	private static String attr(String fo, String master, String name) {
+		Matcher m = Pattern.compile("<(?:fo:)?simple-page-master[^>]*master-name=\"" + master + "\"[^>]*>").matcher(fo);
+		if (!m.find()) return null;
+		Matcher a = Pattern.compile("docx4j:" + name + "=\"([^\"]*)\"").matcher(m.group());
+		return a.find() ? a.group(1) : null;
+	}
+
+	private static boolean reported(FOSettings s, String code) {
+		ConversionReport r = s.getReport();
+		if (r == null) return false;
+		for (ConversionReport.Entry e : r.getEntries()) if (code.equals(e.getCode())) return true;
+		return false;
+	}
+
+	@Test
+	public void offByDefault() throws Exception {
+		RendererHints.set(Arrays.asList("page-paint-transform"));
+		String fo = fo(Docx4J.createFOSettings(), pkg(true, false), Docx4J.FLAG_NONE);
+		assertFalse(fo, fo.contains("paint-transform"));
+		assertFalse(fo.contains("markup-pane"));
+	}
+
+	@Test
+	public void onApacheFopNothingIsDrawnAndTheReportSaysSo() throws Exception {
+		FOSettings s = balloons();
+		String fo = fo(s, pkg(true, false), Docx4J.FLAG_NONE);
+		assertFalse(fo, fo.contains("paint-transform"));
+		assertTrue("reported", reported(s, CommentMarkup.NO_RENDERER));
+	}
+
+	@Test
+	public void theScaleAndThePaneOnEveryMasterBothRoutes() throws Exception {
+		RendererHints.set(Arrays.asList("page-paint-transform"));
+		for (int flags : new int[] { Docx4J.FLAG_EXPORT_PREFER_NONXSL, Docx4J.FLAG_EXPORT_PREFER_XSL }) {
+			String fo = fo(balloons(), pkg(true, false), flags);
+			// Word for Windows, Letter, 1in margins: k 228/300, the content's top at 398/300in (CR-100 §3.5)
+			assertEquals(fo, "0.76 0 94.56", attr(fo, "s1-simple", "paint-transform"));
+			assertEquals("547.16 0.03947368 259.54 792.25", attr(fo, "s1-simple", "markup-pane"));
+		}
+	}
+
+	@Test
+	public void eachSectionItsOwnGeometry() throws Exception {
+		RendererHints.set(Arrays.asList("page-paint-transform"));
+		String fo = fo(balloons(), pkg(true, true), Docx4J.FLAG_NONE);
+		assertEquals("0.76 0 94.56", attr(fo, "s1-simple", "paint-transform"));
+		// A4, 1in margins: 226/300, top 432px: 841.9 - 0.75333 * 841.9 - 103.68
+		String a4 = attr(fo, "s2-simple", "paint-transform");
+		assertTrue(fo, a4 != null && a4.startsWith("0.75333333 0 "));
+		assertEquals(841.9 - (226 / 300.0) * 841.9 - 103.68, Double.parseDouble(a4.split(" ")[2]), 1e-6);
+	}
+
+	@Test
+	public void theMacTarget() throws Exception {
+		RendererHints.set(Arrays.asList("page-paint-transform"));
+		FOSettings s = balloons();
+		s.setCommentsTarget("mac");
+		String fo = fo(s, pkg(true, false), Docx4J.FLAG_NONE);
+		// Word's own matrix on the Mac: 0.74666667 0 0 0.74666667 0.96 100.8 cm (fop/CR-082 §3.1)
+		assertEquals("0.74666667 0.96 100.8", attr(fo, "s1-simple", "paint-transform"));
+	}
+
+	@Test
+	public void noneInTheAcceptedViewOrWithoutAComment() throws Exception {
+		RendererHints.set(Arrays.asList("page-paint-transform"));
+		FOSettings s = balloons();
+		s.setView(TextView.ACCEPTED);
+		String fo = fo(s, pkg(true, false), Docx4J.FLAG_NONE);
+		assertFalse(fo.contains("paint-transform"));
+		fo = fo(balloons(), pkg(false, false), Docx4J.FLAG_NONE);
+		assertFalse(fo.contains("paint-transform"));
+	}
+}

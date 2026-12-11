@@ -67,6 +67,19 @@ public class MarkupGeometryTest {
 		assertEquals(613.11, m.paneRight, 0.02);
 		assertEquals(95.55, m.paneTop, 0.02);
 		assertEquals(697.66, m.paneBottom, 0.02);
+		// as the page master carries them: page units, and Word's PDF matrix
+		assertEquals(547.16, m.paneXPage, 1e-9);
+		assertEquals(259.54, m.paneWidthPage, 1e-9);
+		assertEquals(94.56, m.pdfTy(), 1e-9);
+	}
+
+	/** The fork's worked example (fop/CR-082 §3.1): Word for Mac, Letter, 1in margins: k 0 0 k 0.96 100.8 cm. */
+	@Test
+	public void macMatrixAsWordWritesIt() {
+		MarkupGeometry m = MarkupGeometry.of(Target.MAC, 12240, 15840, 1440);
+		assertEquals(224 / 300.0, m.k, 1e-12);
+		assertEquals(0.96, m.tx, 0);
+		assertEquals(100.8, m.pdfTy(), 1e-9);
 	}
 
 	@Test

@@ -12,7 +12,8 @@ split into 2a to 2c; D8 to D13 decided as recommended (Jason 2026-12-11: "CR 100
 need (sized 2026-12-11: D5, D8 and D9 together 5.5 to 6.5 days as one fork CR, §7). Jason, 2026-12-11: "the fork
 build needs a CR, written by you or it, then reviewed by fable before implementation": the fork session drafted it
 (fop/CR-082, bd5e5bc66); Fable reviewed it the same day (ready with changes, no blocking finding), and the fork revised
-it in answer (6fce6e977: ten §9 decisions, about 7 to 8 days); implementation then on Jason's word. The work that
+it in answer (6fce6e977: ten §9 decisions, about 7 to 8 days); Jason decided them in the fork session the same day
+("CR-082 decisions as recommended"), and drop 1 (the transform and the pane) is being built. The work that
 doesn't depend on the fork started 2026-12-11 (Jason: "get started on the parts of  CR-100 which don't  depend on the
 fork in the order you recommend"): first the de-scaled reading of Word's goldens and today's baseline, done (§5),
 which also showed Word scaling each section by its own geometry (§3.5); then D13's probe round, bridge round gold-n7,
@@ -731,7 +732,13 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
 2. **The balloons on Windows** (the review's split, §10). The fork's hooks come first (D5, D8, D9: the transform, the
    anchor callback, the per-page overlay and the pane), with a control of 0 movers.
    - **2a, the transform and the pane:** the switch and its setter, the attribute on each page master, the pane;
-     exit as §5.
+     exit as §5. **docx4j's side built 2026-12-11, ahead of the fork's drop 1** (`CommentMarkup`): the property
+     `docx4j.convert.out.fo.comments` and `FOSettings.setComments`, the target and `setCommentsTarget`; the
+     capabilities `page-paint-transform`, `anchor-positions` and `page-overlays` in `FopCapabilities`; each section's
+     masters get `docx4j:paint-transform` and `docx4j:markup-pane` from `MarkupGeometry` where balloons are asked,
+     the view is markup, the main story references a comment and the renderer has the capability; on Apache FOP a
+     report entry `render.comments.no_renderer`, and outside the measured tops `render.comments.top_approximate`.
+     Off, the FO is unchanged. `CommentMarkupFoTest` (both routes). The gate waits for drop 1.
    - **2b, anchors and balloons away from the page's foot:**
      - the anchor markers from one common writer on both routes;
      - the measuring layout for balloon heights;

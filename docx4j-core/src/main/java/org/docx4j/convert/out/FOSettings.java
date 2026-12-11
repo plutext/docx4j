@@ -90,6 +90,43 @@ public class FOSettings extends AbstractConversionSettings {
 		return (Boolean)settings.get(IMAGE_CROP);
 	}
 
+	private static final String COMMENTS = "comments";
+	private static final String COMMENTS_TARGET = "commentsTarget";
+
+	/**
+	 * Whether this conversion's PDF draws comments as Word prints them with markup, overriding
+	 * {@code docx4j.convert.out.fo.comments} (CR-100): {@code "none"}, as before, or {@code "balloons"}: the page's
+	 * content scaled and a markup pane beside it, holding each referenced comment's balloon. Balloons are drawn in
+	 * the markup view only ({@link #setView}), and need the docx4j FO renderer; on Apache FOP the conversion draws none
+	 * and says so in its {@link #getReport() report}. Null: the property decides.
+	 *
+	 * @since 17.3.9
+	 */
+	public void setComments(String comments) {
+		settings.put(COMMENTS, comments);
+	}
+
+	/** @see #setComments  @since 17.3.9 */
+	public String getComments() {
+		return (String)settings.get(COMMENTS);
+	}
+
+	/**
+	 * Whose rules the balloons follow, overriding {@code docx4j.convert.out.fo.comments.target} (CR-100 D7):
+	 * {@code "windows"}, Word for Windows' (the default), or {@code "mac"}, Word for Mac's (its page scale, the pane's
+	 * width, the label's face and reply labels). Null: the property decides.
+	 *
+	 * @since 17.3.9
+	 */
+	public void setCommentsTarget(String target) {
+		settings.put(COMMENTS_TARGET, target);
+	}
+
+	/** @see #setCommentsTarget  @since 17.3.9 */
+	public String getCommentsTarget() {
+		return (String)settings.get(COMMENTS_TARGET);
+	}
+
 	private Fop fopConfig;
 	/**
 	 * Generally there is no need to invoke this;

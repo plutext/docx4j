@@ -299,7 +299,17 @@ public final class FopCapabilities {
 		 *  below the text counted, where below mode 15 Word fits it by its text (bridge rounds gold-f4, gold-w14 and
 		 *  gold-w18, CR-001 section 6.6 item 111).  Without it docx4j writes no attribute, and the line is fitted by
 		 *  its text in every mode.  @since 17.3.9 */
-		FOOTNOTE_LINE_LEADING("footnote-line-leading");
+		FOOTNOTE_LINE_LEADING("footnote-line-leading"),
+		/** {@code docx4j:paint-transform} and {@code docx4j:markup-pane} on a simple-page-master: the page's content
+		 *  painted scaled, and Word's markup pane drawn beside it (fork CR-082 drop 1; docx4j CR-100 D5, D9).
+		 *  @since 17.3.9 */
+		PAGE_PAINT_TRANSFORM("page-paint-transform"),
+		/** {@code FOUserAgent.setAnchorListener}: each id's page and line reported while rendering (fork CR-082
+		 *  drop 2; docx4j CR-100 D8).  @since 17.3.9 */
+		ANCHOR_POSITIONS("anchor-positions"),
+		/** {@code docx4j-overlay-<page index>} static content laid out and drawn on its page (fork CR-082 drop 2;
+		 *  docx4j CR-100 D8).  @since 17.3.9 */
+		PAGE_OVERLAYS("page-overlays");
 
 		private final String key;
 

@@ -62,6 +62,10 @@ public final class MarkupGeometry {
 	public final double tx, ty;
 	/** The pane on the paper, in points from its top-left. */
 	public final double paneLeft, paneRight, paneTop, paneBottom;
+	/** The pane in page units, from the page's top-left, as {@code docx4j:markup-pane} carries it. */
+	public final double paneXPage, paneYPage, paneWidthPage, paneHeightPage;
+	/** The page's height, in points. */
+	public final double pageHeight;
 
 	private MarkupGeometry(Target target, int k300, int topPx, boolean topMeasured, double tx, double paneLeftPage,
 			double paneRightPage, double paneTopOffset, double paneExtraHeight, double pageHeight) {
@@ -72,10 +76,21 @@ public final class MarkupGeometry {
 		this.topMeasured = topMeasured;
 		this.tx = tx;
 		this.ty = topPx * 72 / 300.0;
-		this.paneLeft = tx + k * paneLeftPage;
+		this.pageHeight = pageHeight;
+		this.paneXPage = paneLeftPage;
+		this.paneYPage = paneTopOffset / k;
+		this.paneWidthPage = paneRightPage - paneLeftPage;
+		this.paneHeightPage = pageHeight + paneExtraHeight / k;
+		this.paneLeft = tx + k * paneXPage;
 		this.paneRight = tx + k * paneRightPage;
-		this.paneTop = ty + paneTopOffset;
-		this.paneBottom = ty + k * pageHeight + paneTopOffset + paneExtraHeight;
+		this.paneTop = ty + k * paneYPage;
+		this.paneBottom = ty + k * (paneYPage + paneHeightPage);
+	}
+
+	/** The content's translation as Word's PDF matrix has it ({@code k 0 0 k tx ty cm}, lower-left origin), the
+	 *  {@code ty} of {@code docx4j:paint-transform}. */
+	public double pdfTy() {
+		return pageHeight - k * pageHeight - ty;
 	}
 
 	/** The pane's width on the paper. */
