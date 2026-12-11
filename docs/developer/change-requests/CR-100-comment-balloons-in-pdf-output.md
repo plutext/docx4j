@@ -765,7 +765,15 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
        the test). Once the FO is written, before anything parses it, the word-layout prefix is bound on the root
        (the XSLT route's copies keep the attribute and drop its declaration), and an end or reference marker after
        its paragraph's closing white space is moved before it (the review's S4). Off, the FO is unchanged.
-       `CommentMarkersFoTest` (both routes), `CommentMarkersMoveTest`;
+       `CommentMarkersFoTest` (both routes), `CommentMarkersMoveTest`.
+       **Gated on fork drop r133** (fop/CR-082 drop 2, 2026-12-11, r7910 x684 and x685): markers off, byte-identical
+       to x682 everywhere, events equal; markers on, lines moved in 6 documents. One cause was docx4j's: a marker
+       among blocks (a range ending between paragraphs) is a zero-height block, and one before a keep-with-next
+       heading moved it 9.6pt; so no marker is left among blocks (an end or reference removed, the range being dead
+       and anchored by its reference; a start moved to the next block's first line). The rest are the fork's,
+       reported to it: a space directly before a marker loses its width in Word mode ("relationships.Facilitating",
+       nine preserved spaces in a deleted run), and an end marker moved before a paragraph's closing space re-broke
+       a justified paragraph. Re-gate after the fork's next drop;
      - the measuring layout for balloon heights;
      - the placement and overlays;
      - the third layout for NUMPAGES documents, with its invariant check;

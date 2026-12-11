@@ -88,6 +88,40 @@ public class CommentMarkersMoveTest {
 		assertEquals(bound, CommentMarkers.bindWordLayoutPrefix(bound));
 	}
 
+	private static String amongBlocks(String flowContent, int expected) throws Exception {
+		DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
+		f.setNamespaceAware(true);
+		Document doc = f.newDocumentBuilder().parse(new InputSource(new StringReader(
+				"<fo:root " + FO + "><fo:flow>" + flowContent + "</fo:flow></fo:root>")));
+		assertEquals(expected, CommentMarkers.leaveNoneAmongBlocks(doc));
+		Transformer t = TransformerFactory.newInstance().newTransformer();
+		t.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
+		StringWriter sw = new StringWriter();
+		t.transform(new DOMSource(doc), new StreamResult(sw));
+		return sw.toString().replace(" " + FO, "").replace("<fo:root>", "").replace("</fo:root>", "")
+				.replace("<fo:flow>", "").replace("</fo:flow>", "");
+	}
+
+	/** x685: an end between a list paragraph and a keep-with-next heading moved the heading 9.6pt. */
+	@Test
+	public void anEndOrReferenceAmongBlocksIsRemoved() throws Exception {
+		assertEquals("<fo:block>list item</fo:block><fo:block>Heading</fo:block>",
+				amongBlocks("<fo:block>list item</fo:block>" + w("1-end") + "<fo:block>Heading</fo:block>", 1));
+	}
+
+	@Test
+	public void aStartAmongBlocksGoesToTheNextBlocksFirstLine() throws Exception {
+		assertEquals("<fo:block>before</fo:block><fo:block><fo:block>" + w("2-start") + "first line</fo:block></fo:block>",
+				amongBlocks("<fo:block>before</fo:block>" + w("2-start") + "<fo:block><fo:block>first line</fo:block></fo:block>", 1));
+		assertEquals("<fo:block>last</fo:block>", amongBlocks("<fo:block>last</fo:block>" + w("3-start"), 1));
+	}
+
+	@Test
+	public void markersInLinesStay() throws Exception {
+		String flow = "<fo:block>a " + w("1-start") + "b" + w("1-end") + "</fo:block>";
+		assertEquals(flow, amongBlocks(flow, 0));
+	}
+
 	@Test
 	public void somethingElseAtTheEndLeavesTheLineAlone() throws Exception {
 		String block = "<fo:inline>the words </fo:inline><fo:leader/>" + w("1-end");

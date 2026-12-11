@@ -194,9 +194,10 @@ public final class CommentMarkers {
 	}
 
 	/**
-	 * Once the FO is written, before anything parses it: the word-layout prefix bound on the root, and each end or
-	 * reference marker which only white space (and other markers) separates from its block's end moved before that
-	 * white space. Returns the FO unchanged where this conversion wrote no markers.
+	 * Once the FO is written, before anything parses it: the word-layout prefix bound on the root, no marker left among
+	 * blocks ({@link #leaveNoneAmongBlocks}), and each end or reference marker which only white space (and other
+	 * markers) separates from its block's end moved before that white space. Returns the FO unchanged where this
+	 * conversion wrote no markers.
 	 */
 	public static String finish(String fo, AbstractWmlConversionContext context) {
 		if (!active(context) || fo.indexOf(ID_PREFIX) < 0) return fo;
@@ -204,7 +205,9 @@ public final class CommentMarkers {
 		try {
 			// as WordLayoutFixups reads and writes the FO
 			Document doc = org.docx4j.XmlUtils.getNewDocumentBuilder().parse(new org.xml.sax.InputSource(new StringReader(fo)));
-			if (moveBeforeTrailingSpace(doc) == 0) return fo;
+			int changed = leaveNoneAmongBlocks(doc);
+			changed += moveBeforeTrailingSpace(doc);
+			if (changed == 0) return fo;
 			javax.xml.transform.Transformer t = org.docx4j.XmlUtils.getTransformerFactory().newTransformer();
 			t.setOutputProperty(javax.xml.transform.OutputKeys.INDENT, "no");
 			t.setOutputProperty(javax.xml.transform.OutputKeys.ENCODING, "UTF-8");
@@ -233,6 +236,87 @@ public final class CommentMarkers {
 		if (tag.contains("xmlns:docx4j=")) return fo;
 		int at = tag.endsWith("/") ? end - 1 : end;
 		return fo.substring(0, at) + " xmlns:docx4j=\"" + WORD_LAYOUT_NS + "\"" + fo.substring(at);
+	}
+
+	/** Elements which lay blocks out, not lines: a marker directly in one stands among blocks. */
+	private static final Set<String> BLOCK_CONTAINERS = new HashSet<>(java.util.Arrays.asList("flow", "static-content",
+			"table-cell", "block-container", "list-item-body", "list-item-label", "float", "footnote-body"));
+
+	/** Block-level FO elements: a marker beside one, even inside an fo:block, stands among blocks. */
+	private static final Set<String> BLOCK_LEVEL = new HashSet<>(java.util.Arrays.asList("block", "block-container",
+			"table", "table-and-caption", "list-block"));
+
+	/**
+	 * Leaves no marker standing among blocks, where FOP makes it a zero-height block: measured on the fork's drop 2
+	 * (x685), one between a list paragraph and a keep-with-next heading moved the heading's line 9.6pt. An end or a
+	 * reference there is removed (a range ending between paragraphs is dead, and its balloon takes the reference's
+	 * line, CR-100 &#xa7;4); a start goes to the start of the next block's first line, where Word's tint begins, or
+	 * is removed where no block follows. Returns how many it moved or removed. Package visible for its test.
+	 */
+	static int leaveNoneAmongBlocks(Document doc) {
+		List<Element> markers = new ArrayList<>();
+		org.w3c.dom.NodeList ws = doc.getElementsByTagNameNS(FO_NS, "wrapper");
+		for (int i = 0; i < ws.getLength(); i++) {
+			Element w = (Element) ws.item(i);
+			if (w.getAttribute("id").startsWith(ID_PREFIX) && amongBlocks(w)) markers.add(w);
+		}
+		for (Element w : markers) {
+			Node parent = w.getParentNode();
+			if (w.getAttribute("id").endsWith("-start")) {
+				Element target = firstLineBlock(nextBlockLevel(w));
+				if (target != null) {
+					parent.removeChild(w);
+					target.insertBefore(w, target.getFirstChild());
+					continue;
+				}
+			}
+			parent.removeChild(w);
+		}
+		return markers.size();
+	}
+
+	private static boolean amongBlocks(Element w) {
+		Node parent = w.getParentNode();
+		if (!(parent instanceof Element) || !FO_NS.equals(parent.getNamespaceURI())) return false;
+		if (BLOCK_CONTAINERS.contains(parent.getLocalName())) return true;
+		if (!"block".equals(parent.getLocalName())) return false;
+		for (Node c = parent.getFirstChild(); c != null; c = c.getNextSibling()) {
+			if (c instanceof Element && FO_NS.equals(c.getNamespaceURI()) && BLOCK_LEVEL.contains(c.getLocalName())) {
+				return true; // a block holding blocks: the marker stands beside them
+			}
+		}
+		return false;
+	}
+
+	/** The next block-level sibling of the marker, or of its block-container parents, or null. */
+	private static Element nextBlockLevel(Element w) {
+		for (Node n = w; n != null && !(n instanceof Document); n = n.getParentNode()) {
+			for (Node c = n.getNextSibling(); c != null; c = c.getNextSibling()) {
+				if (c instanceof Element && FO_NS.equals(c.getNamespaceURI()) && BLOCK_LEVEL.contains(c.getLocalName())) {
+					return (Element) c;
+				}
+			}
+			if (n.getParentNode() instanceof Element && "flow".equals(n.getParentNode().getLocalName())) break;
+		}
+		return null;
+	}
+
+	/** The fo:block, at or under this element, whose content starts its first line: descending through blocks that
+	 *  hold only blocks, tables and lists to the first that holds text or inlines. */
+	private static Element firstLineBlock(Element e) {
+		if (e == null) return null;
+		if ("block".equals(e.getLocalName())) {
+			for (Node c = e.getFirstChild(); c != null; c = c.getNextSibling()) {
+				if (c instanceof Element && FO_NS.equals(c.getNamespaceURI()) && BLOCK_LEVEL.contains(c.getLocalName())) {
+					return firstLineBlock((Element) c);
+				}
+				if (c.getNodeType() == Node.TEXT_NODE && !c.getNodeValue().trim().isEmpty()) return e;
+				if (c instanceof Element) return e; // an inline first
+			}
+			return e;
+		}
+		org.w3c.dom.NodeList blocks = e.getElementsByTagNameNS(FO_NS, "block");
+		return blocks.getLength() == 0 ? null : firstLineBlock((Element) blocks.item(0));
 	}
 
 	/** Moves the markers in each block; returns how many moved.  Package visible for its test. */

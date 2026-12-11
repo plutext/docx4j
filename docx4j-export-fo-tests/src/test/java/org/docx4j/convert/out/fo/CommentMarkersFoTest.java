@@ -147,7 +147,7 @@ public class CommentMarkersFoTest {
 	}
 
 	@Test
-	public void aRangeEndingBetweenParagraphsAndOneAmongATablesRows() throws Exception {
+	public void noMarkerAmongBlocksOrRows() throws Exception {
 		hooks();
 		String body = "<w:p><w:commentRangeStart w:id=\"1\"/>" + r("A range ending between paragraphs.") + "</w:p>"
 				+ "<w:commentRangeEnd w:id=\"1\"/><w:p>" + REF1 + r("Its reference.") + "</w:p>"
@@ -156,7 +156,11 @@ public class CommentMarkersFoTest {
 				+ "<w:r><w:commentReference w:id=\"2\"/></w:r>" + r("Next row.") + "</w:p></w:tc></w:tr></w:tbl><w:p/>";
 		for (int flags : new int[] { Docx4J.FLAG_EXPORT_PREFER_NONXSL, Docx4J.FLAG_EXPORT_PREFER_XSL }) {
 			String fo = fo(pkg(body, 2), flags, true);
-			assertEquals(fo, 1, count(fo, "docx4j-comment-1-end")); // among blocks: FOP makes it a zero-height block
+			// among blocks none: FOP would make it a zero-height block, which moved a keep-with-next heading 9.6pt on the
+			// fork's drop 2 (x685); the range is dead, and its balloon takes the reference's line
+			assertEquals(fo, 0, count(fo, "docx4j-comment-1-end"));
+			assertEquals(1, count(fo, "docx4j-comment-1-ref"));
+			assertEquals(1, count(fo, "docx4j-comment-1-start"));
 			assertEquals(0, count(fo, "docx4j-comment-2-end")); // among rows: none; the reference stands in
 			assertEquals(1, count(fo, "docx4j-comment-2-ref"));
 		}
