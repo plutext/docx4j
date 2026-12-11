@@ -160,6 +160,7 @@ public class FORendererApacheFOP extends AbstractFORenderer { //implements FORen
 		
 		//1st pass in 1 pass or 2nd pass in 2 pass
 		
+		String fo = foDocument;
 		if (TEXTBOX_POSTPROCESSING_REQUIRED) {
 			
 //			System.out.println("\n\n performing TEXTBOX_POSTPROCESSING \n\n");
@@ -171,8 +172,31 @@ public class FORendererApacheFOP extends AbstractFORenderer { //implements FORen
 			String modifiedFO = XmlUtils.w3CDomNodeToString(docResult); 
 			log.debug("After moving! \n" + modifiedFO);	
 			
+			fo = modifiedFO;
 			foDocumentSrc = foSource(modifiedFO);
 			
+		}
+
+		// comment balloons (CR-100 phase 2b): a layout of the document reports where its comments' markers fell (with
+		// the real page counts, so a NUMPAGES document takes a third layout), one of the balloons alone their heights;
+		// each page's balloons are then its overlay, and the final layout is checked to keep every marker's page
+		org.docx4j.convert.out.fo.comments.BalloonOverlays.Plan balloons
+				= org.docx4j.convert.out.fo.comments.BalloonOverlays.plan(fo, settings);
+		org.docx4j.convert.out.fo.comments.AnchorPositions measured = null;
+		if (balloons != null) {
+			org.docx4j.convert.out.fo.comments.BalloonOverlays.declareFonts(settings, balloons.fontNames());
+			measured = new org.docx4j.convert.out.fo.comments.AnchorPositions(
+					org.docx4j.convert.out.fo.comments.CommentMarkers.ID_PREFIX);
+			org.docx4j.convert.out.fo.comments.AnchorPositions heights
+					= new org.docx4j.convert.out.fo.comments.AnchorPositions(
+							org.docx4j.convert.out.fo.comments.BalloonOverlays.BALLOON_ID_PREFIX);
+			if (layOutReporting(settings, fopFactory, foSource(fo), placeholderLookup, measured)
+					&& layOutReporting(settings, fopFactory, foSource(balloons.measuringFo()), null, heights)) {
+				fo = balloons.apply(fo, measured, heights);
+				foDocumentSrc = foSource(fo);
+			} else {
+				measured = null;
+			}
 		}
 
 		StartEvent startEvent = new StartEvent( settings.getOpcPackage(), WellKnownProcessSteps.FOP_RENDER_PASS1 );
@@ -180,11 +204,85 @@ public class FORendererApacheFOP extends AbstractFORenderer { //implements FORen
 		
 	    FOUserAgent foUserAgent = (FOUserAgent)settings.getSettings().get(FO_USER_AGENT);
 	    
+	    org.docx4j.convert.out.fo.comments.AnchorPositions drawn = null;
+	    if (measured != null) {
+	    	if (foUserAgent==null) foUserAgent = fopFactory.newFOUserAgent();
+	    	drawn = new org.docx4j.convert.out.fo.comments.AnchorPositions(
+	    			org.docx4j.convert.out.fo.comments.CommentMarkers.ID_PREFIX);
+	    	if (!anchorListener(foUserAgent, drawn)) drawn = null;
+	    }
 	    
-	    
-		render(settings, fopFactory, foUserAgent, apacheFopMime, foDocumentSrc, placeholderLookup, outputStream);
+		try {
+			render(settings, fopFactory, foUserAgent, apacheFopMime, foDocumentSrc, placeholderLookup, outputStream);
+		} finally {
+			if (drawn != null) anchorListener(foUserAgent, null);
+		}
+		if (drawn != null) {
+			org.docx4j.convert.out.fo.comments.BalloonOverlays.checkAnchors(measured, drawn);
+		}
 		
 		new EventFinished(startEvent).publish();
+	}
+
+	private static volatile java.lang.reflect.Method setAnchorListener;
+
+	/**
+	 * The fork's anchor listener on a user agent (fop/CR-082 &#xa7;3.3, capability {@code anchor-positions}): told each
+	 * id's page and line while rendering. Called reflectively, since this module compiles against a FOP without the
+	 * method; false where it can't be set.
+	 *
+	 * @since 17.3.9
+	 */
+	static boolean anchorListener(FOUserAgent foUserAgent,
+			java.util.function.Consumer<java.util.Map<String, Object>> listener) {
+		if (foUserAgent==null) return false;
+		try {
+			java.lang.reflect.Method m = setAnchorListener;
+			if (m==null) {
+				m = FOUserAgent.class.getMethod("setAnchorListener", java.util.function.Consumer.class);
+				setAnchorListener = m;
+			}
+			m.invoke(foUserAgent, listener);
+			return true;
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			log.warn("anchor-positions advertised but not callable: " + e);
+			return false;
+		}
+	}
+
+	/**
+	 * Lays the FO out and renders it to nowhere, as the PDF would be, in the conversion's fonts, telling
+	 * {@code listener} where each id fell (CR-100 phase 2b). False where the listener can't be set.
+	 *
+	 * @since 17.3.9
+	 */
+	protected boolean layOutReporting(FOSettings settings, FopFactory fopFactory, Source foDocumentSrc,
+			PlaceholderReplacementHandler.PlaceholderLookup placeholderLookup,
+			java.util.function.Consumer<java.util.Map<String, Object>> listener) throws Docx4JException {
+		Fop fop = null;
+		try {
+			fopFactory.getFontManager().disableFontCache();
+			FOUserAgent foUserAgent = fopFactory.newFOUserAgent();
+			allowPageNumberZero(foUserAgent);
+			rowFirstPartRoom(foUserAgent);
+			if (!anchorListener(foUserAgent, listener)) return false;
+			// the final layout reports what FOP finds; this one would report it twice (gate x691: a line's overflow
+			// logged twice for each document with comments)
+			foUserAgent.getEventBroadcaster().addEventListener(event -> { });
+			if (Docx4jProperties.getProperty("docx4j.convert.out.fo.renderers.ConfiguredPDFDocumentHandler", true)) {
+				foUserAgent.setDocumentHandlerOverride(
+						new ConfiguredPDFDocumentHandler(new IFContext(foUserAgent), settings.getFopConfig()));
+				fop = foUserAgent.newFop(MimeConstants.MIME_PDF, new NullOutputStream());
+			} else {
+				fop = fopFactory.newFop(MimeConstants.MIME_PDF, foUserAgent, new NullOutputStream());
+			}
+			Result result = new SAXResult(placeholderLookup == null ? fop.getDefaultHandler()
+					: new PlaceholderReplacementHandler(fop.getDefaultHandler(), placeholderLookup));
+			XmlSerializerUtil.serialize(foDocumentSrc, result, false, false);
+		} catch (FOPException e) {
+			throw new Docx4JException("Exception setting up the anchors' layout: " + e.getMessage(), e);
+		}
+		return true;
 	}
 
 

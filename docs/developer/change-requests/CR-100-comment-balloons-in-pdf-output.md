@@ -280,7 +280,8 @@ So, on the Windows basis (D6), D7's rule is (b), not the Mac's (a). It goes back
 - **The box:**
   - x from W − mr + 31.2 to W − mr + 264.1 in page units (434.11 to 611.09 on Letter with 1in margins);
   - stroke 0.36, filled with the tint; text inset 3.27;
-  - its top on the top of the commented line, where the range's tint starts (as on the Mac);
+  - its top on the top of the commented line, where the range's tint starts (as on the Mac). **Corrected 2026-12-11
+    (phase 2b, below):** on the line where the range *ends*, which a one-line range can't tell apart;
   - stacked boxes 1.1 apart (one-line boxes 12.41 tall; on the Mac, 0.717).
 - **The label:**
   - "Commented [<initials><n>]: " in BalloonText's face, bold.
@@ -560,8 +561,9 @@ referenced comment by default, §3.5; for the `mac` target, §3.7's rule):
   layout; the second needs no fork change but rewrites the PDF.
 
 **Balloons placed where the anchors fell** (D4, as revised after the review, §10):
-- **Anchors.** A balloon's top is the top of the line where its range's tint starts, its connector runs from the
-  range's end, and a dead range (§3.7) or a reference-only comment uses the reference (§3.5). So each comment needs
+- **Anchors.** A balloon's top is the top of the line where its range ends, and its connector runs from there (corrected
+  2026-12-11; first written as the line where the tint starts, §6's 2b record). A dead range or a reference-only
+  comment takes Word's place for it (§6, 2b). So each comment needs
   three markers in the FO: start, end and reference. Both conversion routes must emit them (the XSLT and visitor routes
   drop comment markers today), from one common writer, as bookmarkStart has.
 - **Where the anchors fell.** docx4j's existing passes give no anchor's y:
@@ -785,6 +787,83 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
      - the third layout for NUMPAGES documents, with its invariant check;
      - anchors in body text and table cells only;
      exit as §5.
+     **Built 2026-12-11** (Jason, 20:55: "continue CR-100 and chase the 12-thread FO race"), `BalloonOverlays` and
+     `AnchorPositions`; in `FORendererApacheFOP.render`, after the page-count pass:
+       - a layout of the document to nowhere reports each marker's page and line (the fork's listener, set
+         reflectively). It runs with the real page counts, so a NUMPAGES document takes three layouts.
+       - a layout of the balloons alone reports each one's height: one block a balloon, a page each, at the box's
+         text width.
+       - each page's balloons are placed (`BalloonPlacement`) and written as its overlay,
+         `<fo:static-content flow-name="docx4j-overlay-<page index>">` before the flow: one SVG for the boxes,
+         connectors and brackets, and a fixed container for each balloon's text.
+       - each range's inlines take the balloon's tint as `background-color`.
+       - the final render reports the markers again, and any on another page than measured gets
+         `render.comments.anchor_moved`.
+       - the label and text faces are added to the FOP configuration where the document doesn't use them (Segoe UI).
+
+       What the probes showed while building it, read against gold-n3 to gold-n7's 54 Windows probes and the 118's
+       connectors (`tools`: the connector's leg read back to the bracket it leaves from):
+       - **The box stands on the line where the range ends**, not where its tint starts, and the connector leaves from
+         the end, on whatever page: in the 118, 389 connectors leave from a "]", 82 from a "[" (the ranges ending
+         straight after a table, below). shape-exact's range runs from line 225.82 to 237.87; its box is at 237.86;
+         the 118's 1072677c3a comment 68, from page 3 to page 4, stands on page 4. §3.5 and §4 corrected.
+       - **An end at body level after a paragraph, or first in its paragraph** (even after a reference), is ended by
+         Word at the end of the paragraph before: dead-body, dead-first, reply-dead-parent, shape-body-control,
+         table-body-control. So `CommentMarkers` moves such an end there.
+       - **A range ending straight after a table is dead**, and its balloon stands on its start. That is §3.7's Mac
+         rule on Windows too: nothing between the table's end and the range's end but bookmark and range starts. So the
+         end marker is removed:
+         - at body level after a table (cell-to-body; cell-to-next-first, whose end Word's re-save leaves there);
+         - first in the paragraph after a table, behind only a bookmark start (cell-to-next-after-bookmark; the 118's
+           1072677c3a comment 67, a heading after a table).
+         With another comment's reference before it, the end stays where it is, and the balloon stands on its own line
+         (corpus-shape; 1072677c3a comment 68). An end between two cells (before-to-cell-level) takes the cell
+         before's line in Word; not done.
+       - **A reply stands at its own end.** Where it shares a line with its thread, it stacks under the thread's
+         earlier balloons, whatever the references' order (reply-dead-parent, shape-exact).
+       - **The box's padding is constant on paper,** 4.02 whatever the scale. Its lines are 1.202 x the balloon's size,
+         and the label's baseline sits at half the padding plus the size below the box's top:
+         - 12.36 and 8.93 for Segoe UI 9pt at k 0.76;
+         - 10.85 and 7.59 for Tahoma 8pt at 0.753 (the 118's e9d5410452, where a padding constant in page units drew
+           each box 1.4pt tall). This model gives 11.19 there: a single size, one-line boxes only, so not separable
+           further.
+       - **The measuring layouts report nothing:** FOP's warnings come from the final layout alone (gate x691 had them
+         twice).
+       - **Constants** (on paper, k 0.76):
+         - lines 1.202 x the size (long: 8.337), not the body's 1.22 for Aptos;
+         - a one-line box 12.36: Word's are 12.21 to 12.41 on its device grid, and with 12.41 line-30 keeps one
+           balloon fewer whole;
+         - the text's right limit 0.8 inside the box: Word's advances are about 0.9% narrower than the font's, and
+           foot-5x8 fits nine tokens a line where the font's advances fit eight.
+       - **The tint's height.** FOP's inline background covers the inline's own height: 8.29 on paper, against Word's
+         10.58, the font's single-spaced height. So each tinted inline is padded: above, to the line's top (the
+         paragraph's `docx4j:baseline` less FOP's ascender for the run's font); below, to the single-spaced height
+         (`WordLineMetrics`). Not under exact spacing.
+         - Padding an inline moves no line: all 54 probes' bodies are identical with it.
+         - live-text's tint becomes 182.04 to 192.61, against Word's 182.04 to 192.62.
+         - Over the probes, 155 tints paired, median top -0.06 and bottom -0.22.
+
+       **Gate x690/x691** (r7910, fs55 = the first build, fork r134):
+       - Balloons off (x690) against x689: identical everywhere, events equal.
+       - Balloons on (x691) against x688 (markers only): every scoreboard identical, read de-scaled (the four corpora,
+         the probes, n, o, the 118, the 54). The balloons, tints and moved ends move no body line.
+       - Events: only a line's overflow logged twice per commented document. That was the measuring layout; it is now
+         quiet.
+
+       **Gate x692/x693** (fs56, the build as committed): balloons off (x692) against x690, and on (x693) against x691,
+       identical everywhere; x693's events equal x688's; no anchor moved, none unplaced.
+
+       **Read against Word, x693's renders**, by label, page by page (`cmp118.py`; tools archived
+       `~/claude-scratch-archive/docx4j/cr100/step2b/`):
+       - **The 118:** 498 of 501 balloons on Word's page; the other 3 are pagination (970fd9303f's page 107 against
+         108). Tops: 330 within 0.3pt, 418 within 1, 440 within 3, median -0.05.
+       - **The 54 probes:** 168 of 168 on Word's page; 148 within 1pt, 167 within 3.
+       - **The XSLT route:** the same as the visitor's on the 54.
+       - **The probes' misses** are sub-1.3pt stack drifts from Word's device-grid box heights (12.21 to 12.41),
+         line-30's stack 1.1 low and every-line-3's, plus before-to-cell-level.
+       - **The 118's larger misses** are in a handful of documents (d16179a60b, 66dcec3e49, 1672057675, 0edc50c464,
+         3539cf2404, df68cbafb7, d2b26d3d09), to read next.
+       Tests: `BalloonOverlaysTest`, `CommentMarkersMoveTest`, `CommentMarkersFoTest`.
    - **2c, the page's foot:** the band, push-up, cut with the "..." box, and the fall-back; exit as §5.
 3. **Replies and resolved comments:** labels, threads keyed by the last paraId, the faded form; gate again.
 4. **A probe round for what is unmeasured** (D13), before anything is built on it. **Ran 2026-12-11 as bridge round

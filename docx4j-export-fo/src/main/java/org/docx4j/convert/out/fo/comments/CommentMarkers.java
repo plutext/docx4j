@@ -206,6 +206,7 @@ public final class CommentMarkers {
 			// as WordLayoutFixups reads and writes the FO
 			Document doc = org.docx4j.XmlUtils.getNewDocumentBuilder().parse(new org.xml.sax.InputSource(new StringReader(fo)));
 			int changed = leaveNoneAmongBlocks(doc);
+			changed += moveEndsFirstInTheirParagraph(doc);
 			changed += moveBeforeTrailingSpace(doc);
 			if (changed == 0) return fo;
 			javax.xml.transform.Transformer t = org.docx4j.XmlUtils.getTransformerFactory().newTransformer();
@@ -248,10 +249,17 @@ public final class CommentMarkers {
 
 	/**
 	 * Leaves no marker standing among blocks, where FOP makes it a zero-height block: measured on the fork's drop 2
-	 * (x685), one between a list paragraph and a keep-with-next heading moved the heading's line 9.6pt. An end or a
-	 * reference there is removed (a range ending between paragraphs is dead, and its balloon takes the reference's
-	 * line, CR-100 &#xa7;4); a start goes to the start of the next block's first line, where Word's tint begins, or
-	 * is removed where no block follows. Returns how many it moved or removed. Package visible for its test.
+	 * (x685), one between a list paragraph and a keep-with-next heading moved the heading's line 9.6pt.
+	 * <ul>
+	 * <li>A start goes to the start of the next block's first line, where Word's tint begins, or is removed where no
+	 * block follows.</li>
+	 * <li>An end goes to the end of the paragraph before it, where Word ends the range: its tint reaches that
+	 * paragraph's mark, and the balloon and its connector stand on that paragraph's last line (gold-n3's dead-body,
+	 * gold-n6's body-control, gold-n5's table body-control). After a table, or with no paragraph before it, it is
+	 * removed: Word's balloon then stands on the range's start (gold-n5's cell-to-body).</li>
+	 * <li>A reference is removed.</li>
+	 * </ul>
+	 * Returns how many it moved or removed. Package visible for its test.
 	 */
 	static int leaveNoneAmongBlocks(Document doc) {
 		List<Element> markers = new ArrayList<>();
@@ -269,10 +277,170 @@ public final class CommentMarkers {
 					target.insertBefore(w, target.getFirstChild());
 					continue;
 				}
+			} else if (w.getAttribute("id").endsWith("-end")) {
+				Element target = lastLineBlock(previousBlockLevel(w));
+				if (target != null) {
+					parent.removeChild(w);
+					target.appendChild(w);
+					continue;
+				}
 			}
 			parent.removeChild(w);
 		}
 		return markers.size();
+	}
+
+	/**
+	 * An end marker first in its paragraph (nothing but white space and other markers before it) goes to the end of
+	 * the paragraph before, where Word ends the range (gold-n3's dead-first, reply-dead-parent). In the paragraph after
+	 * a table it stays, Word's balloon standing on its own line (gold-n5's corpus-shape, after another comment's
+	 * reference), unless only bookmark and range starts come before it: then the range ends straight after the table,
+	 * is dead, and the end is removed, its balloon standing on the start (gold-n5's cell-to-next-after-bookmark; the
+	 * 118's 1072677c3a, comment 67), as on the Mac (&#xa7;3.7). Returns how many it moved or removed. Package visible
+	 * for its test.
+	 */
+	static int moveEndsFirstInTheirParagraph(Document doc) {
+		List<Element> markers = new ArrayList<>();
+		org.w3c.dom.NodeList ws = doc.getElementsByTagNameNS(FO_NS, "wrapper");
+		for (int i = 0; i < ws.getLength(); i++) {
+			Element w = (Element) ws.item(i);
+			if (!w.getAttribute("id").startsWith(ID_PREFIX) || !w.getAttribute("id").endsWith("-end")) continue;
+			Element block = enclosingBlock(w);
+			if (block != null && nothingBefore(block, w)) markers.add(w);
+		}
+		int moved = 0;
+		for (Element w : markers) {
+			Element block = enclosingBlock(w);
+			Element previous = previousBlockLevel(block);
+			Element target = lastLineBlock(previous);
+			if (target == null) {
+				if (previous != null && endsWithTable(previous) && onlyStartsBefore(block, w)) {
+					w.getParentNode().removeChild(w);
+					moved++;
+				}
+				continue;
+			}
+			w.getParentNode().removeChild(w);
+			target.appendChild(w);
+			moved++;
+		}
+		return moved;
+	}
+
+	/** The fo:block whose line the marker is on. */
+	private static Element enclosingBlock(Element w) {
+		for (Node n = w.getParentNode(); n instanceof Element; n = n.getParentNode()) {
+			if (FO_NS.equals(n.getNamespaceURI()) && "block".equals(n.getLocalName())) return (Element) n;
+			if (BLOCK_CONTAINERS.contains(n.getLocalName())) return null;
+		}
+		return null;
+	}
+
+	/** Whether nothing but white space and comment markers comes before {@code w} in {@code block}. */
+	private static boolean nothingBefore(Element block, Element w) {
+		for (Node n = next(block, block); n != null && n != w; n = next(n, block)) {
+			if (n.getNodeType() == Node.TEXT_NODE && !n.getNodeValue().trim().isEmpty()) return false;
+			if (n instanceof Element && FO_NS.equals(n.getNamespaceURI())) {
+				String ln = n.getLocalName();
+				if (BLOCK_LEVEL.contains(ln)) return false;
+				if (!ln.equals("inline") && !ln.equals("wrapper") && !ln.equals("basic-link")) return false;
+			}
+		}
+		return true;
+	}
+
+	/** Whether only bookmark starts (an empty inline with an id) and range starts come before {@code w} in its block. */
+	private static boolean onlyStartsBefore(Element block, Element w) {
+		for (Node n = next(block, block); n != null && n != w; n = next(n, block)) {
+			if (n.getNodeType() == Node.TEXT_NODE && !n.getNodeValue().trim().isEmpty()) return false;
+			if (!(n instanceof Element)) continue;
+			Element e = (Element) n;
+			String id = e.getAttribute("id");
+			if ("wrapper".equals(e.getLocalName())) {
+				if (!id.startsWith(ID_PREFIX) || !id.endsWith("-start")) return false;
+			} else if ("inline".equals(e.getLocalName())) {
+				if (!id.isEmpty() && e.getTextContent().trim().isEmpty() && !e.hasChildNodes()) continue; // a bookmark
+			} else {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Whether the block-level element ends with a table. */
+	private static boolean endsWithTable(Element e) {
+		if (e == null) return false;
+		String ln = e.getLocalName();
+		if ("table".equals(ln) || "table-and-caption".equals(ln)) return true;
+		for (Node c = e.getLastChild(); c != null; c = c.getPreviousSibling()) {
+			if (c.getNodeType() == Node.TEXT_NODE && !c.getNodeValue().trim().isEmpty()) return false;
+			if (c instanceof Element && FO_NS.equals(c.getNamespaceURI())) {
+				String cl = c.getLocalName();
+				if (BLOCK_LEVEL.contains(cl) || "list-item".equals(cl) || "list-item-body".equals(cl)) {
+					return endsWithTable((Element) c);
+				}
+				return false;
+			}
+		}
+		return false;
+	}
+
+	/** The next node in document order within {@code root}. */
+	private static Node next(Node n, Node root) {
+		if (n.getFirstChild() != null) return n.getFirstChild();
+		for (; n != null && n != root; n = n.getParentNode()) {
+			if (n.getNextSibling() != null) return n.getNextSibling();
+		}
+		return null;
+	}
+
+	/** The previous block-level sibling of the node, or of its block parents, within its flow or cell; or null. */
+	private static Element previousBlockLevel(Node w) {
+		for (Node n = w; n != null && !(n instanceof Document); n = n.getParentNode()) {
+			for (Node c = n.getPreviousSibling(); c != null; c = c.getPreviousSibling()) {
+				if (c instanceof Element && FO_NS.equals(c.getNamespaceURI())
+						&& (BLOCK_LEVEL.contains(c.getLocalName()) || "list-item".equals(c.getLocalName()))) {
+					return (Element) c;
+				}
+			}
+			Node parent = n.getParentNode();
+			if (parent instanceof Element && (BLOCK_CONTAINERS.contains(parent.getLocalName())
+					&& !"list-item-body".equals(parent.getLocalName()))) break;
+		}
+		return null;
+	}
+
+	/** The fo:block, at or under this element, whose content ends its last line; null where the element ends with a
+	 *  table (a range ending straight after one is dead) or holds no block. */
+	private static Element lastLineBlock(Element e) {
+		if (e == null || !FO_NS.equals(e.getNamespaceURI())) return null;
+		String ln = e.getLocalName();
+		if ("table".equals(ln) || "table-and-caption".equals(ln)) return null;
+		if ("block".equals(ln)) {
+			for (Node c = e.getLastChild(); c != null; c = c.getPreviousSibling()) {
+				if (c instanceof Element && FO_NS.equals(c.getNamespaceURI())
+						&& (BLOCK_LEVEL.contains(c.getLocalName()) || "list-item".equals(c.getLocalName()))) {
+					return lastLineBlock((Element) c);
+				}
+				if (c.getNodeType() == Node.TEXT_NODE && !c.getNodeValue().trim().isEmpty()) return e;
+				if (c instanceof Element) return e; // an inline last
+			}
+			return e;
+		}
+		if ("list-item".equals(ln)) {
+			for (Node c = e.getLastChild(); c != null; c = c.getPreviousSibling()) {
+				if (c instanceof Element && "list-item-body".equals(c.getLocalName())) return lastLineBlock((Element) c);
+			}
+			return null;
+		}
+		// a list-block, block-container or list-item-body: its last block-level child
+		for (Node c = e.getLastChild(); c != null; c = c.getPreviousSibling()) {
+			if (c instanceof Element && FO_NS.equals(c.getNamespaceURI())
+					&& (BLOCK_LEVEL.contains(c.getLocalName()) || "list-item".equals(c.getLocalName()))) {
+				return lastLineBlock((Element) c);
+			}
+		}
+		return null;
 	}
 
 	private static boolean amongBlocks(Element w) {

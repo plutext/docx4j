@@ -1,0 +1,154 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+ */
+package org.docx4j.convert.out.fo.comments;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * Where the renderer put the ids it was asked about: the fork's anchor listener (fop/CR-082 &#xa7;3.3, capability
+ * {@code anchor-positions}) calls {@link #accept} once per id, with its page and line, while it renders.
+ *
+ * <p>The keys are {@code org.apache.fop.docx4j.AnchorKeys}'s, named here as strings, since this module compiles
+ * against a FOP without them. All lengths are in points on the page, from its top-left, before the page's paint
+ * transform.</p>
+ *
+ * @since 17.3.9
+ */
+public final class AnchorPositions implements Consumer<Map<String, Object>> {
+
+	/** One id's report. */
+	public static final class Anchor {
+		public final String id;
+		/** {@code inline} or {@code block}. */
+		public final String kind;
+		/** 0-based across the document, and the 0-based ordinal of the page's sequence. */
+		public final int pageIndex, pageSequence;
+		/** The inline's start, or the block's left edge. */
+		public final double x;
+		/** The inline's line area with and without its space-before and space-after. */
+		public final double lineTop, lineBottom, lineContentTop, lineContentBottom;
+		/** A block's top and bottom. */
+		public final double top, bottom;
+		/** Whether the marker is the first area on its line. */
+		public final boolean lineStart;
+		/** False where the transform at the marker rotates or skews it. */
+		public final boolean upright;
+
+		Anchor(Map<String, Object> m) {
+			this.id = String.valueOf(m.get("id"));
+			this.kind = m.get("kind") == null ? "inline" : String.valueOf(m.get("kind"));
+			this.pageIndex = integer(m.get("page-index"));
+			this.pageSequence = integer(m.get("page-sequence"));
+			this.x = number(m.get("x"));
+			this.lineTop = number(m.get("line-top"));
+			this.lineBottom = number(m.get("line-bottom"));
+			this.lineContentTop = number(m.get("line-content-top"));
+			this.lineContentBottom = number(m.get("line-content-bottom"));
+			this.top = number(m.get("top"));
+			this.bottom = number(m.get("bottom"));
+			this.lineStart = Boolean.TRUE.equals(m.get("line-start"));
+			this.upright = !Boolean.FALSE.equals(m.get("upright"));
+		}
+
+		/** For tests. */
+		public Anchor(String id, int pageIndex, int pageSequence, double x, double lineContentTop,
+				double lineContentBottom) {
+			this.id = id;
+			this.kind = "inline";
+			this.pageIndex = pageIndex;
+			this.pageSequence = pageSequence;
+			this.x = x;
+			this.lineTop = lineContentTop;
+			this.lineBottom = lineContentBottom;
+			this.lineContentTop = lineContentTop;
+			this.lineContentBottom = lineContentBottom;
+			this.top = Double.NaN;
+			this.bottom = Double.NaN;
+			this.lineStart = false;
+			this.upright = true;
+		}
+
+		/** For tests: a block's report. */
+		public static Anchor block(String id, int pageIndex, double top, double bottom) {
+			Map<String, Object> m = new LinkedHashMap<>();
+			m.put("id", id);
+			m.put("kind", "block");
+			m.put("page-index", pageIndex);
+			m.put("page-sequence", 0);
+			m.put("top", top);
+			m.put("bottom", bottom);
+			return new Anchor(m);
+		}
+
+		/** The top of the line, or of the block. */
+		public double top() {
+			return "block".equals(kind) ? top : lineContentTop;
+		}
+
+		@Override
+		public String toString() {
+			return id + " p" + pageIndex + "/s" + pageSequence + " x " + x + " line " + lineContentTop + ".."
+					+ lineContentBottom + ("block".equals(kind) ? " block " + top + ".." + bottom : "");
+		}
+
+		private static int integer(Object o) {
+			return o instanceof Number ? ((Number) o).intValue() : -1;
+		}
+
+		private static double number(Object o) {
+			return o instanceof Number ? ((Number) o).doubleValue() : Double.NaN;
+		}
+	}
+
+	private final String prefix;
+	private final Map<String, Anchor> anchors = new LinkedHashMap<>();
+
+	/** Keeps the ids that start with {@code prefix}; the listener is told every id. */
+	public AnchorPositions(String prefix) {
+		this.prefix = prefix;
+	}
+
+	@Override
+	public synchronized void accept(Map<String, Object> report) {
+		Object id = report == null ? null : report.get("id");
+		if (id == null || !String.valueOf(id).startsWith(prefix)) return;
+		anchors.putIfAbsent(String.valueOf(id), new Anchor(report));
+	}
+
+	/** For tests. */
+	public synchronized void put(Anchor a) {
+		anchors.put(a.id, a);
+	}
+
+	/** The id's report, or null where the renderer didn't report it. */
+	public synchronized Anchor get(String id) {
+		return anchors.get(id);
+	}
+
+	public synchronized Map<String, Anchor> all() {
+		return Collections.unmodifiableMap(new LinkedHashMap<>(anchors));
+	}
+
+	public synchronized int size() {
+		return anchors.size();
+	}
+}

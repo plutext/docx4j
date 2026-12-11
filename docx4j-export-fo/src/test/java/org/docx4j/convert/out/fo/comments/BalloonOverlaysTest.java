@@ -1,0 +1,276 @@
+/*
+ *  Copyright 2026, Plutext Pty Ltd.
+ *
+ *  This file is part of docx4j.
+
+    docx4j is licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+ */
+package org.docx4j.convert.out.fo.comments;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.StringReader;
+import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import javax.xml.parsers.DocumentBuilderFactory;
+
+import org.docx4j.convert.out.fo.comments.AnchorPositions.Anchor;
+import org.docx4j.convert.out.fo.comments.MarkupGeometry.Target;
+import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.openpackaging.parts.WordprocessingML.CommentsPart;
+import org.docx4j.wml.Comments;
+import org.docx4j.wml.ObjectFactory;
+import org.junit.Test;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
+import org.xml.sax.InputSource;
+
+/**
+ * The balloons' overlay, from synthetic anchors (CR-100 phase 2b): where each box stands, what it holds, the range's
+ * tint, and the overlay's place in its page sequence. Word's rules as read on gold-n3 to gold-n6 (Letter, 1in
+ * margins, k 0.76).
+ */
+public class BalloonOverlaysTest {
+
+	private static final String FO_NS = "http://www.w3.org/1999/XSL/Format";
+	private static final double LINE = 15.869;
+
+	/** One page sequence, Letter with 1in margins and Word's markup on its master; the given flow content. */
+	private static String fo(String flow) {
+		return "<?xml version=\"1.0\" encoding=\"UTF-8\"?><fo:root xmlns:fo=\"" + FO_NS + "\" xmlns:docx4j=\""
+				+ BalloonOverlays.WORD_LAYOUT_NS + "\"><fo:layout-master-set>"
+				+ "<fo:simple-page-master master-name=\"s1-simple\" page-height=\"11in\" page-width=\"612pt\""
+				+ " margin-top=\"35.4pt\" margin-bottom=\"35.4pt\" docx4j:paint-transform=\"0.76 0 94.56\""
+				+ " docx4j:markup-pane=\"547.16 0.03947368 259.54 792.25\"><fo:region-body margin-top=\"36.6pt\""
+				+ " margin-bottom=\"36.6pt\"/></fo:simple-page-master><fo:page-sequence-master master-name=\"s1\">"
+				+ "<fo:repeatable-page-master-alternatives><fo:conditional-page-master-reference"
+				+ " master-reference=\"s1-simple\"/></fo:repeatable-page-master-alternatives></fo:page-sequence-master>"
+				+ "</fo:layout-master-set><fo:page-sequence master-reference=\"s1\"><fo:flow flow-name=\"xsl-region-body\">"
+				+ flow + "</fo:flow></fo:page-sequence></fo:root>";
+	}
+
+	private static String w(String id) {
+		return "<fo:wrapper docx4j:anchor=\"true\" id=\"docx4j-comment-" + id + "\"/>";
+	}
+
+	private static String para(String content) {
+		return "<fo:block docx4j:line-box=\"13.799pt\" line-height=\"" + LINE + "pt\">" + content + "</fo:block>";
+	}
+
+	/** A package with these comments (id, author, initials, text); comment i replies to parents[i] where >= 0. */
+	private static WordprocessingMLPackage pkg(String[][] comments) throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		ObjectFactory of = new ObjectFactory();
+		CommentsPart cp = new CommentsPart();
+		Comments cs = of.createComments();
+		for (String[] c : comments) {
+			Comments.Comment comment = of.createCommentsComment();
+			comment.setId(new BigInteger(c[0]));
+			comment.setAuthor(c[1]);
+			comment.setInitials(c[2]);
+			org.docx4j.wml.P p = of.createP();
+			p.setParaId("0000000" + c[0]);
+			org.docx4j.wml.R r = of.createR();
+			org.docx4j.wml.Text t = of.createText();
+			t.setValue(c[3]);
+			r.getContent().add(t);
+			p.getContent().add(r);
+			comment.getContent().add(p);
+			cs.getComment().add(comment);
+		}
+		cp.setJaxbElement(cs);
+		pkg.getMainDocumentPart().addTargetPart(cp);
+		return pkg;
+	}
+
+	private static Document parse(String fo) throws Exception {
+		DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
+		f.setNamespaceAware(true);
+		return f.newDocumentBuilder().parse(new InputSource(new StringReader(fo)));
+	}
+
+	/** The boxes drawn ({@code rect}s 232.9 wide), in document order: x, y, height. */
+	private static List<double[]> boxes(Document doc) {
+		List<double[]> out = new ArrayList<>();
+		NodeList rects = doc.getElementsByTagNameNS("http://www.w3.org/2000/svg", "rect");
+		for (int i = 0; i < rects.getLength(); i++) {
+			Element r = (Element) rects.item(i);
+			if (Math.abs(Double.parseDouble(r.getAttribute("width")) - 232.9) > 0.01) continue;
+			out.add(new double[] { Double.parseDouble(r.getAttribute("x")), Double.parseDouble(r.getAttribute("y")),
+					Double.parseDouble(r.getAttribute("height")) });
+		}
+		return out;
+	}
+
+	private static AnchorPositions anchors(Anchor... as) {
+		AnchorPositions p = new AnchorPositions(CommentMarkers.ID_PREFIX);
+		for (Anchor a : as) p.put(a);
+		return p;
+	}
+
+	private static AnchorPositions heights(double lineHeight, int... linesByComment) {
+		AnchorPositions p = new AnchorPositions(BalloonOverlays.BALLOON_ID_PREFIX);
+		for (int c = 0; c < linesByComment.length; c++) {
+			p.put(Anchor.block(BalloonOverlays.BALLOON_ID_PREFIX + c, 0, 0, linesByComment[c] * lineHeight));
+		}
+		return p;
+	}
+
+	/** gold-n3's shape-exact: a range over two lines; Word's box stands on the line where it ends. */
+	@Test
+	public void theBoxStandsOnTheLineWhereTheRangeEnds() throws Exception {
+		String fo = fo(para("<fo:inline>before </fo:inline>" + w("0-start") + "<fo:inline>the range</fo:inline>"
+				+ w("0-end") + w("0-ref") + "<fo:inline> after</fo:inline>"));
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP", "A comment." } }),
+				Target.WINDOWS, Arrays.asList(0), fo);
+		String out = plan.apply(fo, anchors(new Anchor(CommentMarkers.startId(0), 0, 0, 120, 113.84, 129.7),
+				new Anchor(CommentMarkers.endId(0), 0, 0, 90, 129.7, 145.6),
+				new Anchor(CommentMarkers.refId(0), 0, 0, 90, 129.7, 145.6)), heights(plan.lineHeight, 1));
+		Document doc = parse(out);
+		List<double[]> boxes = boxes(doc);
+		assertEquals(1, boxes.size());
+		assertEquals("on the end's line", 129.7, boxes.get(0)[1], 0.001);
+		assertEquals("24.04 right of the pane", 547.16 + 24.04, boxes.get(0)[0], 0.001);
+		assertEquals("a one-line box, 12.36 on paper", 12.36 / 0.76, boxes.get(0)[2], 0.01);
+		assertTrue(out, out.contains("Commented [AP1]: "));
+		assertTrue(out, out.contains("A comment."));
+	}
+
+	/** The overlay is the page's static content, named by its index, before the flow. */
+	@Test
+	public void theOverlayIsItsPagesStaticContentBeforeTheFlow() throws Exception {
+		String fo = fo(para(w("0-start") + "<fo:inline>words</fo:inline>" + w("0-end") + w("0-ref")));
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP", "Note." } }),
+				Target.WINDOWS, Arrays.asList(0), fo);
+		Document doc = parse(plan.apply(fo, anchors(new Anchor(CommentMarkers.startId(0), 2, 0, 72, 200, 215.9),
+				new Anchor(CommentMarkers.endId(0), 2, 0, 110, 200, 215.9)), heights(plan.lineHeight, 1)));
+		Element ps = (Element) doc.getElementsByTagNameNS(FO_NS, "page-sequence").item(0);
+		Element first = null;
+		for (org.w3c.dom.Node n = ps.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (n instanceof Element) {
+				first = (Element) n;
+				break;
+			}
+		}
+		assertNotNull(first);
+		assertEquals("static-content", first.getLocalName());
+		assertEquals("docx4j-overlay-2", first.getAttribute("flow-name"));
+	}
+
+	/** The range's inlines take the balloon's tint; those outside it don't. */
+	@Test
+	public void theRangeIsTinted() throws Exception {
+		String fo = fo(para("<fo:inline>before </fo:inline>" + w("0-start") + "<fo:inline>tinted</fo:inline>"
+				+ w("0-end") + "<fo:inline> after</fo:inline>"));
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP", "Note." } }),
+				Target.WINDOWS, Arrays.asList(0), fo);
+		Document doc = parse(plan.apply(fo, anchors(new Anchor(CommentMarkers.startId(0), 0, 0, 100, 113.84, 129.7),
+				new Anchor(CommentMarkers.endId(0), 0, 0, 140, 113.84, 129.7)), heights(plan.lineHeight, 1)));
+		NodeList inlines = doc.getElementsByTagNameNS(FO_NS, "inline");
+		int tinted = 0;
+		for (int i = 0; i < inlines.getLength(); i++) {
+			Element e = (Element) inlines.item(i);
+			if (e.getTextContent().equals("tinted")) {
+				assertEquals("#F8DCDD", e.getAttribute("background-color"));
+				tinted++;
+			} else if (e.getTextContent().equals("before ") || e.getTextContent().equals(" after")) {
+				assertEquals("", e.getAttribute("background-color"));
+			}
+		}
+		assertEquals(1, tinted);
+	}
+
+	/** gold-n3's reply-dead-parent: the reply's end shares its parent's, and its box stacks under the parent's,
+	 *  1.1 apart on paper, whatever the order the references come in. */
+	@Test
+	public void aReplySharingItsParentsEndStacksUnderIt() throws Exception {
+		String fo = fo(para(w("0-start") + w("1-start") + "<fo:inline>range</fo:inline>" + w("0-end") + w("1-end")));
+		WordprocessingMLPackage pkg = pkg(new String[][] { { "0", "Alice", "AP", "Parent." },
+				{ "1", "Bob", "BP", "Reply." } });
+		org.docx4j.openpackaging.parts.WordprocessingML.CommentsExtendedPart xp
+				= new org.docx4j.openpackaging.parts.WordprocessingML.CommentsExtendedPart();
+		org.docx4j.w15.CTCommentsEx ex = new org.docx4j.w15.CTCommentsEx();
+		org.docx4j.w15.CTCommentEx reply = new org.docx4j.w15.CTCommentEx();
+		reply.setParaId("00000001");
+		reply.setParaIdParent("00000000");
+		ex.getCommentEx().add(reply);
+		xp.setJaxbElement(ex);
+		pkg.getMainDocumentPart().addTargetPart(xp);
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg, Target.WINDOWS, Arrays.asList(1, 0), fo);
+		Anchor end = new Anchor(CommentMarkers.endId(0), 0, 0, 140, 206.0, 221.9);
+		Document doc = parse(plan.apply(fo, anchors(new Anchor(CommentMarkers.startId(0), 0, 0, 72, 182, 197.9),
+				new Anchor(CommentMarkers.startId(1), 0, 0, 72, 182, 197.9), end,
+				new Anchor(CommentMarkers.endId(1), 0, 0, 140, 206.0, 221.9)), heights(plan.lineHeight, 1, 1)));
+		List<double[]> boxes = boxes(doc);
+		assertEquals(2, boxes.size());
+		assertEquals(206.0, boxes.get(0)[1], 0.001);
+		assertEquals(206.0 + 12.36 / 0.76 + 1.1 / 0.76, boxes.get(1)[1], 0.01);
+		// the parent's box first, though the reply was referenced first ([BP1R2], then [AP2])
+		String text = doc.getDocumentElement().getTextContent();
+		assertTrue(text, text.indexOf("Commented [AP2]") >= 0 && text.indexOf("Commented [AP2]") < text.indexOf("Commented [BP1R2]"));
+	}
+
+	/** gold-n5's cell-to-body: the end is gone (a range ending straight after a table); the start stands in. */
+	@Test
+	public void withNoEndTheBoxStandsOnTheStart() throws Exception {
+		String fo = fo(para(w("0-start") + "<fo:inline>cell text</fo:inline>") + para(w("0-ref") + "<fo:inline>after</fo:inline>"));
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP", "Note." } }),
+				Target.WINDOWS, Arrays.asList(0), fo);
+		Document doc = parse(plan.apply(fo, anchors(new Anchor(CommentMarkers.startId(0), 0, 0, 59, 113.84, 129.7),
+				new Anchor(CommentMarkers.refId(0), 0, 0, 54, 166.6, 182.5)), heights(plan.lineHeight, 1)));
+		assertEquals(113.84, boxes(doc).get(0)[1], 0.001);
+	}
+
+	/** No anchor reported: no balloon, and the FO otherwise as it was. */
+	@Test
+	public void noAnchorNoBalloon() throws Exception {
+		String fo = fo(para("<fo:inline>text</fo:inline>"));
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP", "Note." } }),
+				Target.WINDOWS, Arrays.asList(0), fo);
+		Document doc = parse(plan.apply(fo, anchors(), heights(plan.lineHeight, 1)));
+		assertEquals(0, doc.getElementsByTagNameNS(FO_NS, "static-content").getLength());
+	}
+
+	@Test
+	public void lengths() {
+		assertEquals(792, BalloonOverlays.length("11in"), 1e-9);
+		assertEquals(72, BalloonOverlays.length("25.4mm"), 1e-9);
+		assertEquals(35.4, BalloonOverlays.length("35.4pt"), 1e-9);
+		assertEquals(0, BalloonOverlays.length("0mm"), 1e-9);
+	}
+
+	/** The measuring layout: one block a balloon, each on its own page, at the text's width. */
+	@Test
+	public void theMeasuringLayoutHasABlockABalloon() throws Exception {
+		String fo = fo(para("<fo:inline>text</fo:inline>"));
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP", "One." },
+				{ "1", "Alice", "AP", "Two." } }), Target.WINDOWS, Arrays.asList(0, 1), fo);
+		Document doc = parse(plan.measuringFo());
+		NodeList blocks = doc.getElementsByTagNameNS(FO_NS, "block");
+		List<String> ids = new ArrayList<>();
+		for (int i = 0; i < blocks.getLength(); i++) {
+			String id = ((Element) blocks.item(i)).getAttribute("id");
+			if (!id.isEmpty()) ids.add(id);
+		}
+		assertEquals(Arrays.asList("docx4j-balloon-0", "docx4j-balloon-1"), ids);
+		Element spm = (Element) doc.getElementsByTagNameNS(FO_NS, "simple-page-master").item(0);
+		assertEquals(BalloonOverlays.num(plan.textWidth) + "pt", spm.getAttribute("page-width"));
+	}
+}

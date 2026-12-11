@@ -157,8 +157,13 @@ public class CommentMarkersFoTest {
 		for (int flags : new int[] { Docx4J.FLAG_EXPORT_PREFER_NONXSL, Docx4J.FLAG_EXPORT_PREFER_XSL }) {
 			String fo = fo(pkg(body, 2), flags, true);
 			// among blocks none: FOP would make it a zero-height block, which moved a keep-with-next heading 9.6pt on the
-			// fork's drop 2 (x685); the range is dead, and its balloon takes the reference's line
-			assertEquals(fo, 0, count(fo, "docx4j-comment-1-end"));
+			// fork's drop 2 (x685). Word ends such a range at the paragraph before (gold-n3's dead-body), so the end
+			// goes to that paragraph's end
+			assertEquals(fo, 1, count(fo, "docx4j-comment-1-end"));
+			int words = fo.indexOf("A range ending between paragraphs."), end = fo.indexOf("docx4j-comment-1-end");
+			int a = fo.indexOf("</fo:block>", words), b = fo.indexOf("</block>", words);
+			int close = a < 0 ? b : (b < 0 ? a : Math.min(a, b));
+			assertTrue(fo, words >= 0 && words < end && end < close);
 			assertEquals(1, count(fo, "docx4j-comment-1-ref"));
 			assertEquals(1, count(fo, "docx4j-comment-1-start"));
 			assertEquals(0, count(fo, "docx4j-comment-2-end")); // among rows: none; the reference stands in
