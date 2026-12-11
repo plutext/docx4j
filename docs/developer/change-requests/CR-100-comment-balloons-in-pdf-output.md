@@ -9,8 +9,9 @@ Word for Mac's by a property (§4, §7). D5 sized by the fork session,
 (a) about 2 to 2.5 days; building it is Jason's word (§7). Reviewed 2026-12-11 by Fable (§10; Jason: "write the review into CR-100
  with the corrections and the phase split; ask the fork session to size"): ready with changes; §4 to §8 revised, phase 2
 split into 2a to 2c; D8 to D13 decided as recommended (Jason 2026-12-11: "CR 100 decisions  as recommended"); the fork asked to size the hooks D8 and D9
-need (sized 2026-12-11: D5, D8 and D9 together 5.5 to 6.5 days as one fork CR, §7), and building them is Jason's
-word. D10 first in part,
+need (sized 2026-12-11: D5, D8 and D9 together 5.5 to 6.5 days as one fork CR, §7). Jason, 2026-12-11: "the fork
+build needs a CR, written by you or it, then reviewed by fable before implementation": the fork session is drafting it;
+Fable reviews it; implementation then on Jason's word. D10 first in part,
 Jason 2026-12-11: "D10 we regard the Macs missing comments as a defect, so don't replicate that aspect": both targets draw every referenced comment. Proposed 2026-12-11 (Jason: "draft the CR. ask ts-editor about comment balloons,
 since it ran a number of probes to pin down the behaviour"). Phase 0's census is done (§2). Jason, the same day: "either
 core-ts or ts-editor probed comments, not ballons, and did it extensively". So the comment probes are core-ts's and
