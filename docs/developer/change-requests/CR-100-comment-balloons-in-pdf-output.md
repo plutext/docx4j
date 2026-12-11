@@ -412,6 +412,22 @@ Archived at `~/claude-scratch-archive/docx4j/gold-n5-results/` and `cr100-mac-ru
 - **On Windows,** Word's re-save moves a body-level end after the table to the start of the next paragraph
   (cell-to-body, before-to-body-after-table, corpus-shape).
 
+**Checked against the corpus** (2026-12-11, scratchpad `cr100/macrule.py`):
+- **The rule:** no balloon for a range that ends straight after a table, nor for a reply to such a comment (replies
+  matched through the last paragraph's paraId).
+- **Agreement:** it predicts the bench's Mac label count exactly for 117 of the 118 commented documents: 340
+  predicted against 338 counted. Windows draws all 501.
+- **The one miss, bf8e56b2fc_r3_keep_4_5_296_297:**
+  - Comment 296 and its reply 297 get no balloon on the bench's Mac, though no table precedes the end.
+  - The range runs from mid-paragraph in a ListBullet paragraph to body level after that paragraph, and the
+    reference opens a Heading1 paragraph.
+  - It is the corpus's only range ending at body level between two paragraphs. The probe body-control, of that
+    kind, is drawn on 16.115.3.
+  - So either the build (the bench's 16.114/16.115.1 against 16.115.3) or something in that shape decides it.
+    Unsettled; a probe in that shape on both platforms would settle it.
+- **Deleted cells with a `w:tcPrChange`:** the bench's Mac PDF of 32328b55db has the same three "Deleted Cells"
+  balloons as Windows, so both draw them. Plain cell marks differ (Mac: the pane only; Windows: nothing; §3.6).
+
 ## 4. What docx4j would do
 
 **Scope:** PDF via FO, on request (D2). HTML output is not in scope (D1). The model, text extraction and the
