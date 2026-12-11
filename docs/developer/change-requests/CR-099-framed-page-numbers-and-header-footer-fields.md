@@ -1,9 +1,9 @@
 # CR-099: framed page numbers and header and footer fields, as Word lays them out
 
-Status: IN PROGRESS 2026-12-10. Phase 1 (framed page numbers) DONE 2026-12-11, gate x664 PASS (§7). D2 to D6 DECIDED
+Status: DONE 2026-12-11 (phase 5's note acknowledged by both ports, no port work). Phase 1 (framed page numbers) DONE 2026-12-11, gate x664 PASS (§7). D2 to D6 DECIDED
 2026-12-11 (Jason: "D2 to D6 as recommended; do phase 3"): phase 2's census done, its round dropped; phase 3 DONE
 2026-12-11 (gate x680: 1210 +22, ndb up in 3, nothing down; §7); phase 4 closed as known limits (D4 over PAGE, D5, D6); phase 5's note sent to the ports 2026-12-11,
-acknowledgements awaited. Phase 1 started 2026-12-10 20:57 AEDT (Jason: "D7 as revised; start phase 1"). Proposed
+both acknowledged the same day (§7). Phase 1 started 2026-12-10 20:57 AEDT (Jason: "D7 as revised; start phase 1"). Proposed
 2026-12-10. Jason's order, given in the docx4j-portfolio session at about 20:30 AEDT and relayed here,
 when asked what to fix first after the gold-w22 probe round: "Framed pages, then field evaluation". Asked in this session
 to "open a CR for framed page numbers plus the header/footer rule; please include this context about the Word's
@@ -312,7 +312,18 @@ headers and footers, `docPropertyCachedResult` the body. The frames have none of
    - what docx4j's PDF and HTML output now do, and what they keep stored;
    - that docx4j's model and text extraction are unchanged: stored by default, and `fields: update` (REQ-506) as before;
    - the vectors: `HeaderFooterFieldsTest` and gold-w22's footer-field probes.
-   Acknowledgements awaited.
+   **Both acknowledged 2026-12-11, no port work.**
+   - **core-ts:** no PDF or HTML output; `fields: 'update'` not yet built (it will follow docx4j's model); no header access
+     in its Word shim. Noted for the day it gains one: whether Office JS's `Paragraph.text` on a header gives the stored
+     result or Word's display, a bridge round then.
+   - **docx4j-python:** no PDF or HTML output; its model and `fields: update` unchanged, consistent with its CR-034.
+   - **docx4j-python's open point, on docx4j's side, not measured:** the word-text profile (REQ-1002,
+     `TextOptions.WORD_TEXT`) includes headers and footers with `fields: cached`. If Word's Save As plain text writes a
+     header's fields as Word displays them, the profile differs from Word on gold-w22's cases: a stale DOCPROPERTY, a
+     missing property, TITLE, SECTION, `=` and IF. The behaviour model's text-save rounds (§7.11, §7.12) were of body
+     fields; its "stale PAGE number" accident hints that the text save writes a header's PAGE as stored, but says nothing
+     of the rest. Word's text save of gold-w22's footer-field-docprop and -calc probes would settle it: a bridge round,
+     Jason's word. Until then the profile stays as it is, and the Python port's `options.py` follows docx4j.
 
 ## 8. Risks
 
