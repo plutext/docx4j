@@ -424,7 +424,21 @@ Archived at `~/claude-scratch-archive/docx4j/gold-n5-results/` and `cr100-mac-ru
   - It is the corpus's only range ending at body level between two paragraphs. The probe body-control, of that
     kind, is drawn on 16.115.3.
   - So either the build (the bench's 16.114/16.115.1 against 16.115.3) or something in that shape decides it.
-    Unsettled; a probe in that shape on both platforms would settle it.
+  - **Probed 2026-12-11** (Jason: "run the probe copying bf8e56b2fc's shape on both platforms"): 8 probes,
+    `comment-shape-*` (`Corpus.commentShapeProbe`), each changing one thing from the shape (made-up words):
+    - exact; exact-no-reply; exact-not-last; plain-p1 (not a list item); plain-ref (not a heading);
+    - whole-p1 (the ranges start at the paragraph's start); minimal-last; body-control.
+    - Windows: bridge round gold-n6, Word 16.0.20326.20440, controls as gold-w21's.
+    - Mac: run cr100-mac-run3, Word for Mac 16.115.3; bundle sha256
+      284cccd11960c4a01fdb3f2346ffdbfedea7ae8defd038ebe22eab185ad73703; 15:58:39 to 15:58:52 AEDT.
+    - **Both draw every comment in all 8, with the pane:** [AP1] and the reply, labelled per platform ([AP2R1] on
+      Windows, [AP1R2] on the Mac).
+  - **So the shape alone doesn't decide it on 16.115.3.** What remains is the build (the bench's 16.114 or 16.115.1
+    against 16.115.3), or something in the real document the copy left out: the tracked move just before, the
+    comments' other parts (commentsIds, commentsExtensible, people), the document's styles and settings. Only the
+    document itself, or a copy of it with its text replaced, run on the Mac, would tell. A copy of a corpus
+    document is Jason's call under the Mac rules (purpose-built inputs only). Until then the miss stays: one
+    comment and its reply in 501.
 - **Deleted cells with a `w:tcPrChange`:** the bench's Mac PDF of 32328b55db has the same three "Deleted Cells"
   balloons as Windows, so both draw them. Plain cell marks differ (Mac: the pane only; Windows: nothing; §3.6).
 
