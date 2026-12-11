@@ -2,7 +2,8 @@
 
 Status: IN PROGRESS 2026-12-10. Phase 1 (framed page numbers) DONE 2026-12-11, gate x664 PASS (§7). D2 to D6 DECIDED
 2026-12-11 (Jason: "D2 to D6 as recommended; do phase 3"): phase 2's census done, its round dropped; phase 3 DONE
-2026-12-11 (gate x680: 1210 +22, ndb up in 3, nothing down; §7); phase 4 closed as known limits (D4 over PAGE, D5, D6). Phase 1 started 2026-12-10 20:57 AEDT (Jason: "D7 as revised; start phase 1"). Proposed
+2026-12-11 (gate x680: 1210 +22, ndb up in 3, nothing down; §7); phase 4 closed as known limits (D4 over PAGE, D5, D6); phase 5's note sent to the ports 2026-12-11,
+acknowledgements awaited. Phase 1 started 2026-12-10 20:57 AEDT (Jason: "D7 as revised; start phase 1"). Proposed
 2026-12-10. Jason's order, given in the docx4j-portfolio session at about 20:30 AEDT and relayed here,
 when asked what to fix first after the gold-w22 probe round: "Framed pages, then field evaluation". Asked in this session
 to "open a CR for framed page numbers plus the header/footer rule; please include this context about the Word's
@@ -305,7 +306,13 @@ headers and footers, `docPropertyCachedResult` the body. The frames have none of
    NUMPAGES goes with phase 3 if it fits the two-pass placeholders. A fork extension is a fork CR, on Jason's word, filed through
    the fork session.
 5. **A note to the ports.** Their text models print a header's stored result. The rule tells them Word's displayed value
-   differs there. No port work is expected.
+   differs there. No port work is expected. **Sent 2026-12-11** (Jason: "send the ports their note (phase 5)") to
+   docx4j-core-ts and docx4j-python. Each got:
+   - Word's rule (§2, gold-w22 on the bridge share);
+   - what docx4j's PDF and HTML output now do, and what they keep stored;
+   - that docx4j's model and text extraction are unchanged: stored by default, and `fields: update` (REQ-506) as before;
+   - the vectors: `HeaderFooterFieldsTest` and gold-w22's footer-field probes.
+   Acknowledgements awaited.
 
 ## 8. Risks
 
