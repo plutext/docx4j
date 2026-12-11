@@ -1,13 +1,14 @@
 # CR-099: framed page numbers and header and footer fields, as Word lays them out
 
-Status: IN PROGRESS 2026-12-10. Phase 1 (framed page numbers) DONE 2026-12-11, gate x664 PASS (§7); phase 2 next, on
-Jason's word. Phase 1 started 2026-12-10 20:57 AEDT (Jason: "D7 as revised; start phase 1"). Proposed
+Status: IN PROGRESS 2026-12-10. Phase 1 (framed page numbers) DONE 2026-12-11, gate x664 PASS (§7). D2 to D6 DECIDED
+2026-12-11 (Jason: "D2 to D6 as recommended; do phase 3"): phase 2's census done, its round dropped; phase 3 STARTED
+2026-12-11; phase 4 closed as known limits (D4 over PAGE, D5, D6). Phase 1 started 2026-12-10 20:57 AEDT (Jason: "D7 as revised; start phase 1"). Proposed
 2026-12-10. Jason's order, given in the docx4j-portfolio session at about 20:30 AEDT and relayed here,
 when asked what to fix first after the gold-w22 probe round: "Framed pages, then field evaluation". Asked in this session
 to "open a CR for framed page numbers plus the header/footer rule; please include this context about the Word's
 differential treatment" (§2). Phase 0 (Word's rule) is done: gold-w22. D1 decided 2026-12-10 20:44 AEDT (Jason: "D1 as
-recommended"): (b). D7 decided 20:57 (Jason: "D7 as revised"): one property, for the fields only. D2 to D6 (§6) await
-him; their recommendations revised 2026-12-11 on phase 2's census (§7).
+recommended"): (b). D7 decided 20:57 (Jason: "D7 as revised"): one property, for the fields only. D2 to D6 decided
+2026-12-11 as revised on phase 2's census (§6, §7).
 
 ## 1. Background
 
@@ -196,11 +197,11 @@ headers and footers, `docPropertyCachedResult` the body. The frames have none of
 | # | Decision | Options | Recommendation |
 |---|---|---|---|
 | D1 | Which frames phase 1 sets on the next line | (a) every frame in a header or footer anchored to the text; (b) Word's page-number form only: no `w:w`, a small `w:y`, a field inside | (b) in phase 1, where gold-w22 measured it; (a) once phase 2's probes of the other shapes agree. **Decided (b), Jason 2026-12-10: "D1 as recommended"** |
-| D2 | Which fields a header or footer evaluates | (a) every field CR-067's evaluator computes, since Word evaluates every field there; (b) only those gold-w22 measured: DOCPROPERTY, TITLE, SECTION, `=`, IF | **(b). Revised 2026-12-11 on the census (§7):** headers and footers hold little beyond the measured set. DATE and TIME are already evaluated in every part; MERGEFIELD, DOCVARIABLE, SET, PAGEREF and the rest appear in one to four documents each. So (a) would add unmeasured rules (FILENAME and USERNAME differ from Word's anyway) for nothing the census shows, and the fields need no more probing. Was: (a), once phase 2's round had measured the rest |
-| D3 | A field that fails in a header or footer | (a) Word's error text ("Error! Unknown document property name."); (b) the stored result, CR-067 D5 | (a): it is what Word prints, and what moves 1210's lines (the error text wraps in a header cell, and the body is 21 to 23pt lower). **Confirmed 2026-12-11, with a conversion-report warning naming the property,** so a caller can find it, as CR-089's reports do. The census finds the case in 1210 alone among the corpora |
-| D4 | Formulas over NUMPAGES, SECTIONPAGES or PAGE | (a) a fork extension: a page expression resolved at layout; (b) a first layout for the page count (covers NUMPAGES only, at a second render's cost); (c) leave them stored | **Revised 2026-12-11 on the census:** over PAGE, (c): none in the corpora or ndb, so no fork extension. Over NUMPAGES alone, 9405 is the only document (`= { NUMPAGES } - Ignore`, three footers): (b) through the two-pass render docx4j already has, with no new pass and no fork. Since 76235a13c the first pass counts the pages in the conversion's own fonts, and the second prints them through placeholders, each in its field's format. In phase 3 if it fits the placeholder lookup, else (c), a known limit. Was: decide on the census |
-| D5 | IF over PAGE | (a) `page-position` masters for PAGE = 1, PAGE = NUMPAGES and PAGE > 1; (c) leave them stored | **(c), a known limit. Revised 2026-12-11:** the census finds one document, 14067, whose last page alone prints an address block. `page-position` masters would multiply the masters and their extents for that one. Was: (a) if more than a handful |
-| D6 | Number formats per field | (a) the fork extension of D4 (a), a format on the page number itself; (b) docx4j alone: the sequence keeps the section's format unless every PAGE in its headers and footers names the same switch; (c) leave as is | **(c), a known limit. Revised 2026-12-11:** 29 of the 31 documents whose PAGE names a format name their section's own (`\* Arabic` in a decimal section). In the two that don't (14067, 373), (b) would trade one wrong number for another, and a sequence's format also numbers the PAGEREFs into it (373 has 24). Was: (b) now, (a) with D4 (a) |
+| D2 | Which fields a header or footer evaluates | (a) every field CR-067's evaluator computes, since Word evaluates every field there; (b) only those gold-w22 measured: DOCPROPERTY, TITLE, SECTION, `=`, IF | **(b). Revised 2026-12-11 on the census (§7):** headers and footers hold little beyond the measured set. DATE and TIME are already evaluated in every part; MERGEFIELD, DOCVARIABLE, SET, PAGEREF and the rest appear in one to four documents each. So (a) would add unmeasured rules (FILENAME and USERNAME differ from Word's anyway) for nothing the census shows, and the fields need no more probing. Was: (a), once phase 2's round had measured the rest. **Decided as recommended, Jason 2026-12-11: "D2 to D6 as recommended"** |
+| D3 | A field that fails in a header or footer | (a) Word's error text ("Error! Unknown document property name."); (b) the stored result, CR-067 D5 | (a): it is what Word prints, and what moves 1210's lines (the error text wraps in a header cell, and the body is 21 to 23pt lower). **Confirmed 2026-12-11, with a conversion-report warning naming the property,** so a caller can find it, as CR-089's reports do. The census finds the case in 1210 alone among the corpora. **Decided as recommended, Jason 2026-12-11: "D2 to D6 as recommended"** |
+| D4 | Formulas over NUMPAGES, SECTIONPAGES or PAGE | (a) a fork extension: a page expression resolved at layout; (b) a first layout for the page count (covers NUMPAGES only, at a second render's cost); (c) leave them stored | **Revised 2026-12-11 on the census:** over PAGE, (c): none in the corpora or ndb, so no fork extension. Over NUMPAGES alone, 9405 is the only document (`= { NUMPAGES } - Ignore`, three footers): (b) through the two-pass render docx4j already has, with no new pass and no fork. Since 76235a13c the first pass counts the pages in the conversion's own fonts, and the second prints them through placeholders, each in its field's format. In phase 3 if it fits the placeholder lookup, else (c), a known limit. Was: decide on the census. **Decided as recommended, Jason 2026-12-11: "D2 to D6 as recommended"** |
+| D5 | IF over PAGE | (a) `page-position` masters for PAGE = 1, PAGE = NUMPAGES and PAGE > 1; (c) leave them stored | **(c), a known limit. Revised 2026-12-11:** the census finds one document, 14067, whose last page alone prints an address block. `page-position` masters would multiply the masters and their extents for that one. Was: (a) if more than a handful. **Decided as recommended, Jason 2026-12-11: "D2 to D6 as recommended"** |
+| D6 | Number formats per field | (a) the fork extension of D4 (a), a format on the page number itself; (b) docx4j alone: the sequence keeps the section's format unless every PAGE in its headers and footers names the same switch; (c) leave as is | **(c), a known limit. Revised 2026-12-11:** 29 of the 31 documents whose PAGE names a format name their section's own (`\* Arabic` in a decimal section). In the two that don't (14067, 373), (b) would trade one wrong number for another, and a sequence's format also numbers the PAGEREFs into it (373 has 24). Was: (b) now, (a) with D4 (a). **Decided as recommended, Jason 2026-12-11: "D2 to D6 as recommended"** |
 | D7 | Switches | (a) a property per rule, default on: `docx4j.convert.out.fo.frames.headerFooterOnLine` and `docx4j.convert.out.fields.headerFooterEvaluated`; (b) none; (c) revised: one property, `docx4j.convert.out.fields.headerFooterEvaluated` (default true), for the fields only | (c). The frames are a layout fix that changes no text, and `docx4j.convert.out.fo.frames.position=false` already turns them off with the rest of frame handling (`positionFrames` returns at once). The fields change the printed text, a user may rely on a stored result their document's properties don't hold, and `docPropertyCachedResult` (default true) needs a stated precedence in headers and footers. **Decided (c), Jason 2026-12-10: "D7 as revised"** |
 
 ## 7. Phases
@@ -254,6 +255,8 @@ headers and footers, `docPropertyCachedResult` the body. The frames have none of
        footers, no `w:pgNumType`, 24 PAGEREFs) don't.
      - **What it leaves the round:** under the revised D2 the fields need no more probing, and under D5 (c) FOP's
        `last` isn't needed. Only the frame shapes would remain (D1 (a)), in 6 corpus and 14 ndb documents.
+   - **The round: dropped** with D2 to D6 (Jason 2026-12-11: "D2 to D6 as recommended; do phase 3"). The other frame
+     shapes stay as they are (D1 (b)).
    - **The bridge round:**
      - frame shapes gold-w22 did not cover: a `w:w`, a large `w:y`, a frame of text, a frame whose font differs from
        the next paragraph's, `wrap="around"` beside long text, and margin- and page-anchored frames in a footer;
@@ -262,7 +265,9 @@ headers and footers, `docPropertyCachedResult` the body. The frames have none of
      - FOP's `last` master, tried on a probe.
 3. **Fields evaluated when docx4j writes the FO in headers and footers,** PDF and HTML, per D2 and D3. Tests come from
    gold-w22's docprop and calc probes, and the gate as phase 1's.
-4. **Layout-dependent forms and formats,** per D4 to D6. A fork extension is a fork CR, on Jason's word, filed through
+4. **Layout-dependent forms and formats,** per D4 to D6. **Closed 2026-12-11 as known limits** by D4 to D6: no formula
+   over PAGE in the corpora or ndb; IF over PAGE in 14067 alone; per-field formats in 14067 and 373. 9405's formula over
+   NUMPAGES goes with phase 3 if it fits the two-pass placeholders. A fork extension is a fork CR, on Jason's word, filed through
    the fork session.
 5. **A note to the ports.** Their text models print a header's stored result. The rule tells them Word's displayed value
    differs there. No port work is expected.
