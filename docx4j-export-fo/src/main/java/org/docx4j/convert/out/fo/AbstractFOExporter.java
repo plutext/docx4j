@@ -169,6 +169,10 @@ public abstract class AbstractFOExporter extends AbstractWmlExporter<FOSettings,
 			foDocument = ((ByteArrayOutputStream)intermediateOutputStream).toString();
 		}
 		foDocument = xmlCharactersOnly(foDocument);
+		// comment balloons' anchors (CR-100 phase 2b), before anything parses the FO: their prefix bound, and an end
+		// or reference marker after its paragraph's closing white space moved before it; the FO is returned as it is
+		// where no marker was written
+		foDocument = org.docx4j.convert.out.fo.comments.CommentMarkers.finish(foDocument, foConversionContext);
 				// Word's page-level spacing rules (hard page breaks, section starts, cell edges);
 		// see WordLayoutFixups.  @since 17.0.5
 				if (WordLayoutFixups.isEnabled()) {

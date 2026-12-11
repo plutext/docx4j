@@ -39,6 +39,12 @@ public class CommentMarkupFoTest {
 
 	private static final String W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
 
+	/** The renderer's probe sets the hints the first time it runs, so it runs before any test sets its own. */
+	@org.junit.BeforeClass
+	public static void probeFirst() {
+		FopCapabilities.get();
+	}
+
 	@After
 	public void restore() {
 		RendererHints.set(Collections.<String>emptySet());

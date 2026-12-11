@@ -757,7 +757,15 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
        comment, numbering-stories, moves its median dy 0.02 to 0.03 (the matrix FOP writes, read back).
      - No `markupPageAttributeIgnored` events. 2a lands when drop 1 is merged into a fork release (Jason's).
    - **2b, anchors and balloons away from the page's foot:**
-     - the anchor markers from one common writer on both routes;
+     - the anchor markers from one common writer on both routes. **Written 2026-12-11** (`CommentMarkers`): an
+       empty `fo:wrapper` with `docx4j:anchor="true"` (fop/CR-082 decision 9 (b)) at each referenced comment's range
+       start (`docx4j-comment-<id>-start`), end (`-end`) and reference (`-ref`), where balloons are drawn and the
+       renderer has `anchor-positions`; not in a note, a text box or a field's instruction, and not among a
+       table's rows (a marker there threw the table writer's rows out: the next row's content was lost, caught by
+       the test). Once the FO is written, before anything parses it, the word-layout prefix is bound on the root
+       (the XSLT route's copies keep the attribute and drop its declaration), and an end or reference marker after
+       its paragraph's closing white space is moved before it (the review's S4). Off, the FO is unchanged.
+       `CommentMarkersFoTest` (both routes), `CommentMarkersMoveTest`;
      - the measuring layout for balloon heights;
      - the placement and overlays;
      - the third layout for NUMPAGES documents, with its invariant check;

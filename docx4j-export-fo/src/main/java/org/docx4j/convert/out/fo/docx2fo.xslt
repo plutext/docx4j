@@ -1093,6 +1093,17 @@
 
 <xsl:template match="w:bookmarkStart[@w:name='_GoBack']" />
 
+<!-- A comment balloon's anchor (CR-100 phase 2b): an empty fo:wrapper where balloons are drawn, else nothing; the
+     visitor writes the same (CommentMarkers).  Not among a table's rows, where FO takes no inline. -->
+<xsl:template match="w:commentRangeStart|w:commentRangeEnd|w:commentReference">
+	<xsl:if test="not(parent::w:tbl or parent::w:tr)">
+		<xsl:variable name="markerId" select="java:org.docx4j.convert.out.fo.comments.CommentMarkers.markerId($conversionContext, .)" />
+		<xsl:if test="string-length($markerId) &gt; 0">
+			<fo:wrapper xmlns:docx4j="http://docx4j.org/fop/word-layout" id="{$markerId}" docx4j:anchor="true" />
+		</xsl:if>
+	</xsl:if>
+</xsl:template>
+
 <xsl:template match="w:bookmarkEnd" />
 
 

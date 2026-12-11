@@ -95,6 +95,22 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 			handleP((P)o);
 			return null;
 
+		} else if ((o instanceof org.docx4j.wml.CommentRangeStart || o instanceof org.docx4j.wml.CommentRangeEnd
+				|| o instanceof org.docx4j.wml.R.CommentReference)
+				&& org.docx4j.convert.out.fo.comments.CommentMarkers.active(conversionContext)) {
+
+			// a comment balloon's anchor, where balloons are drawn (CR-100 phase 2b; the XSLT's template for these
+			// elements writes the same); never among a table's rows, where FO takes no inline
+			Node parent = getCurrentParent();
+			if (parent != null && org.docx4j.convert.out.fo.comments.CommentMarkers.inFlow(o)
+					&& org.docx4j.convert.out.fo.comments.CommentMarkers.canHold(parent)) {
+				// made in the parent's own document: a table cell's content is built in one of its own
+				Document owner = parent instanceof Document ? (Document) parent : parent.getOwnerDocument();
+				Element marker = org.docx4j.convert.out.fo.comments.CommentMarkers.marker(conversionContext, owner, o);
+				if (marker != null) parent.appendChild(marker);
+			}
+			return null;
+
 		} else if (o instanceof org.docx4j.wml.CTPictureBase
 				&& FOShapes.group((org.docx4j.wml.CTPictureBase)o)!=null) {
 
