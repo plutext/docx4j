@@ -148,7 +148,7 @@ public class BalloonOverlaysTest {
 		assertEquals(1, boxes.size());
 		assertEquals("on the end's line", 129.7, boxes.get(0)[1], 0.001);
 		assertEquals("24.04 right of the pane", 547.16 + 24.04, boxes.get(0)[0], 0.001);
-		assertEquals("a one-line box, 12.36 on paper", 12.36 / 0.76, boxes.get(0)[2], 0.01);
+		assertEquals("a one-line box, 12.367 on paper", 12.367 / 0.76, boxes.get(0)[2], 0.01);
 		assertTrue(out, out.contains("Commented [AP1]: "));
 		assertTrue(out, out.contains("A comment."));
 	}
@@ -221,7 +221,7 @@ public class BalloonOverlaysTest {
 		List<double[]> boxes = boxes(doc);
 		assertEquals(2, boxes.size());
 		assertEquals(206.0, boxes.get(0)[1], 0.001);
-		assertEquals(206.0 + 12.36 / 0.76 + 1.1 / 0.76, boxes.get(1)[1], 0.01);
+		assertEquals(206.0 + 12.367 / 0.76 + 1.12 / 0.76, boxes.get(1)[1], 0.01);
 		// the parent's box first, though the reply was referenced first ([BP1R2], then [AP2])
 		String text = doc.getDocumentElement().getTextContent();
 		assertTrue(text, text.indexOf("Commented [AP2]") >= 0 && text.indexOf("Commented [AP2]") < text.indexOf("Commented [BP1R2]"));
@@ -307,5 +307,56 @@ public class BalloonOverlaysTest {
 		assertEquals(Arrays.asList("docx4j-balloon-0", "docx4j-balloon-1"), ids);
 		Element spm = (Element) doc.getElementsByTagNameNS(FO_NS, "simple-page-master").item(0);
 		assertEquals(BalloonOverlays.num(plan.textWidth) + "pt", spm.getAttribute("page-width"));
+	}
+
+	@Test
+	public void wordStarts() {
+		assertEquals("[0, 3, 7]", Arrays.toString(BalloonOverlays.wordStarts("C1 C2  C3")));
+		assertEquals("[0]", Arrays.toString(BalloonOverlays.wordStarts("")));
+		assertEquals("[0, 1]", Arrays.toString(BalloonOverlays.wordStarts(" lead")));
+	}
+
+	/** gold-n4: a cut balloon shows the label and the words of its kept lines, as the measuring layout broke them;
+	 *  where a word's line wasn't reported, all its text (the overlay's clip hides the rest). */
+	@Test
+	public void aCutBalloonKeepsTheWordsOfItsShownLines() throws Exception {
+		String fo = fo(para("<fo:inline>text</fo:inline>"));
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP",
+				"w0 w1 w2 w3 w4 w5" } }), Target.WINDOWS, Arrays.asList(0), fo);
+		double lh = plan.lineHeight;
+		AnchorPositions heights = heights(lh, 2);
+		for (int i = 0; i < 6; i++) {
+			double top = i < 3 ? 0 : lh;
+			heights.put(new Anchor(BalloonOverlays.wordId(0, 0, i), 0, 0, 10 * i, top, top + lh));
+		}
+		BalloonOverlays.Item item = plan.items.get(0);
+		assertEquals(Arrays.asList("w0 w1 w2"), plan.kept(item, 1, heights));
+		assertEquals(Arrays.asList("w0 w1 w2 w3 w4 w5"), plan.kept(item, 2, heights));
+		assertEquals(item.paragraphs, plan.kept(item, 1, heights(lh, 2)));
+		// the measuring layout carries the words' anchors
+		String measuring = plan.measuringFo();
+		assertTrue(measuring, measuring.contains("id=\"" + BalloonOverlays.wordId(0, 0, 5) + "\""));
+	}
+
+	/** gold-n4's huge-top: a balloon taller than the band is cut, its "..." box at the box's foot and right edge. */
+	@Test
+	public void theDotsBoxStandsAtTheCutBoxsFootAndRightEdge() throws Exception {
+		String fo = fo(para(w("0-start") + "<fo:inline>words</fo:inline>" + w("0-end") + w("0-ref")));
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP", "Long." } }),
+				Target.WINDOWS, Arrays.asList(0), fo);
+		Document doc = parse(plan.apply(fo, anchors(new Anchor(CommentMarkers.startId(0), 0, 0, 72, 72, 87.9),
+				new Anchor(CommentMarkers.endId(0), 0, 0, 110, 72, 87.9)), heights(plan.lineHeight, 200)));
+		double[] box = boxes(doc).get(0);
+		Element dots = null;
+		NodeList rects = doc.getElementsByTagNameNS("http://www.w3.org/2000/svg", "rect");
+		for (int i = 0; i < rects.getLength(); i++) {
+			Element r = (Element) rects.item(i);
+			if (Math.abs(Double.parseDouble(r.getAttribute("width")) - BalloonOverlays.DOTS_W) < 0.01) dots = r;
+		}
+		assertNotNull("a cut balloon", dots);
+		assertEquals("flush right", box[0] + 232.9, Double.parseDouble(dots.getAttribute("x")) + BalloonOverlays.DOTS_W,
+				0.01);
+		assertEquals("at the foot", box[1] + box[2], Double.parseDouble(dots.getAttribute("y"))
+				+ Double.parseDouble(dots.getAttribute("height")), 0.01);
 	}
 }

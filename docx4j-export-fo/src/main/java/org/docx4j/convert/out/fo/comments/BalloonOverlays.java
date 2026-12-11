@@ -117,19 +117,30 @@ public final class BalloonOverlays {
 	 */
 	static final double INSET_RIGHT = 0.8 / K0;
 	/**
-	 * The box less its lines, on paper whatever the scale: 4.02, Word's one-line box of Segoe UI 9pt at k 0.76 (12.36:
-	 * Word's are 12.21 to 12.41 on its device grid, gold-n4's line-30, the mean, where 12.41 fits one balloon fewer
-	 * whole above the cut ones) less its line. Half of it is above the label's line, whose baseline is the size below
-	 * that: 8.93 below the box's top for Segoe UI 9pt at 0.76, and 7.59 for Tahoma 8pt at 0.753 (the 118's
-	 * e9d5410452), as Word draws them.
+	 * The box less its lines, on paper whatever the scale: 4.02, Word's one-line box of Segoe UI 9pt at k 0.76 (12.367,
+	 * the mean of gold-n4's every-line-3 and line-30: Word's are 12.21 to 12.41 on its device grid) less its line.
+	 * Half of it is above the label's line, whose baseline is the size below that: 8.93 below the box's top for Segoe
+	 * UI 9pt at 0.76, and 7.59 for Tahoma 8pt at 0.753 (the 118's e9d5410452), as Word draws them.
 	 */
-	static final double PAD_PAPER = 12.36 - 1.202 * 6.936;
+	static final double PAD_PAPER = 12.367 - 1.204 * 6.936;
 	static final double CONNECTOR = 0.192 / K0, KNEE_LEFT = 1.83 / K0, KNEE_DOWN = 4.56 / K0;
 	static final double SERIF = 0.36 / K0;
-	/** The balloon's line, and (where the text font's metrics are unknown) its baseline in it, as factors of its size. */
-	static final double LINE_SPACING = 1.202, BASELINE = 0.94;
-	/** The "..." box of a cut balloon: 11.1 x 8.6 on paper, stroke 0.192 (gold-n4). */
+	/**
+	 * The balloon's line, and (where the text font's metrics are unknown) its baseline in it, as factors of its size:
+	 * 8.351 on paper at 6.936 for Aptos (gold-n4: a 7-line box 62.47 and a 38-line one 321.31 against a one-line
+	 * 12.367; until 17.3.9's 2c, 1.202).
+	 */
+	static final double LINE_SPACING = 1.204, BASELINE = 0.94;
+	/**
+	 * The balloon's line as a share of Word's single line for the text font: 1.204 against Aptos's 1.2207. So Times New
+	 * Roman's is 1.134 (the 118's 115a9fa36c: 1.152 at 6.096, another 1.131 at 6.936) and Cambria's 1.156 (1.156 and
+	 * 1.160), where a single factor gave 1.204.
+	 */
+	static final double SINGLE_SHARE = 1.204 / 1.2207;
+	/** The "..." box of a cut balloon: 11.1 x 8.6 on paper, stroke 0.192, at the box's foot and right edge (gold-n4). */
 	static final double DOTS_W = 11.1 / K0, DOTS_H = 8.6 / K0;
+	/** The "..." itself: the label's face at its style's size (9pt, not rounded to the device grid: 6.84 on paper). */
+	static final String DOTS = "...";
 
 	private BalloonOverlays() {
 	}
@@ -178,6 +189,8 @@ public final class BalloonOverlays {
 		final Set<String> fontNames = new LinkedHashSet<>();
 		/** Size, line spacing (the text font's single line, as Word's), the baseline in it, in page units. */
 		final double size, lineHeight, baseline;
+		/** The "..." of a cut balloon: its size, and its baseline below the "..." box's top, in page units. */
+		final double dotsSize, dotsBaseline;
 		/** The text's width, in page units. */
 		final double textWidth;
 		/** The main FO's root attributes, for the measuring FO (Word mode reads them). */
@@ -264,14 +277,15 @@ public final class BalloonOverlays {
 			this.size = Math.round(sizePt * 300 / 72) * 72 / 300.0;
 			this.textWidth = BOX_RIGHT - BOX_LEFT - INSET - INSET_RIGHT;
 			String tf = family(pkg, textFont);
-			// lines 1.202 times the size (gold-n3's long: 8.337 a line on paper at 6.936; the body's Aptos line is 1.22),
-			// the baseline where the text font's metrics put it
+			// lines a share of the text font's single line (SINGLE_SHARE; 1.204 times the size where its metrics are
+			// unknown), the baseline where the text font's metrics put it
 			double lh = LINE_SPACING * size, bl = BASELINE * size;
 			try {
 				PhysicalFont tpf = textFont == null ? null : pkg.getFontMapper().get(textFont);
 				org.docx4j.fonts.WordLineMetrics.Metrics m = tpf == null ? null
 						: org.docx4j.fonts.WordLineMetrics.get(textFont, tpf);
 				if (m != null && !m.fallback) {
+					lh = SINGLE_SHARE * m.lineHeightFactor() * size;
 					bl = (m.winAscent + m.externalLeading) * size;
 				}
 			} catch (RuntimeException e) {
@@ -279,6 +293,21 @@ public final class BalloonOverlays {
 			}
 			this.lineHeight = lh;
 			this.baseline = bl;
+			// the "...": the label's face at the style's own size, its line centred in the "..." box by the face's
+			// Windows metrics (gold-n4: baseline 7.11 below the box's top on paper, Segoe UI 6.84)
+			this.dotsSize = sizePt;
+			double db = DOTS_H / 2 + 0.41 * sizePt;
+			try {
+				PhysicalFont lpf = pkg.getFontMapper().get(labelFont);
+				org.docx4j.fonts.WordLineMetrics.Metrics m = lpf == null ? null
+						: org.docx4j.fonts.WordLineMetrics.get(labelFont, lpf);
+				if (m != null && !m.fallback) {
+					db = (DOTS_H - (m.winAscent + m.winDescent) * sizePt) / 2 + m.winAscent * sizePt;
+				}
+			} catch (RuntimeException e) {
+				log.debug("Balloon label metrics: " + e.getMessage());
+			}
+			this.dotsBaseline = db;
 			String lf = family(pkg, labelFont);
 			this.textFamily = tf;
 			this.labelFamily = lf != null ? lf : tf;
@@ -342,7 +371,7 @@ public final class BalloonOverlays {
 					b.setAttribute("id", BALLOON_ID_PREFIX + item.balloon.commentId);
 					if (!first) b.setAttribute("break-before", "page");
 					first = false;
-					content(doc, b, item);
+					content(doc, b, item, item.paragraphs, true);
 				}
 				return serialize(doc);
 			} catch (Exception e) {
@@ -350,10 +379,15 @@ public final class BalloonOverlays {
 			}
 		}
 
-		/** A balloon's paragraphs: the label, bold, before the first. */
-		private void content(Document doc, Element parent, Item item) {
+		/**
+		 * A balloon's paragraphs, the label bold before the first. With {@code wordMarkers} (the measuring layout), an
+		 * anchor before each paragraph and each word after white space, whose line the renderer reports
+		 * ({@link #kept}).
+		 */
+		private void content(Document doc, Element parent, Item item, List<String> paragraphs, boolean wordMarkers) {
 			boolean first = true;
-			for (String para : item.paragraphs) {
+			for (int j = 0; j < paragraphs.size(); j++) {
+				String para = paragraphs.get(j);
 				Element p = fo(doc, parent, "block");
 				if (textFamily != null) p.setAttribute("font-family", textFamily);
 				p.setAttribute("font-size", num(size) + "pt");
@@ -379,8 +413,48 @@ public final class BalloonOverlays {
 				}
 				// an empty paragraph after the first is a line of its own, as in Word (the 118's 0edc50c464: a
 				// comment ending with an empty w:p, two lines tall); a zero-width space alone gives FOP no line
-				p.appendChild(doc.createTextNode(!para.isEmpty() ? para : labelled ? "\u200B" : "\u00A0"));
+				String text = !para.isEmpty() ? para : labelled ? "​" : " ";
+				if (!wordMarkers) {
+					p.appendChild(doc.createTextNode(text));
+					continue;
+				}
+				int[] starts = wordStarts(para);
+				for (int i = 0; i < starts.length; i++) {
+					Element w = fo(doc, p, "wrapper");
+					w.setAttribute("id", wordId(item.balloon.commentId, j, i));
+					w.setAttributeNS(WORD_LAYOUT_NS, "docx4j:anchor", "true");
+					p.appendChild(doc.createTextNode(text.substring(starts[i],
+							i + 1 < starts.length ? starts[i + 1] : text.length())));
+				}
 			}
+		}
+
+		/**
+		 * A cut balloon's text: its paragraphs up to the word that begins line {@code shown} in the measuring layout,
+		 * the label and as many words as fit, as Word draws it (gold-n4's line-30: "C12.01 C12.02 C12.03 C12.04" and
+		 * the "..."). All of them where the words' lines weren't reported, the overlay's clip then hiding the rest.
+		 */
+		List<String> kept(Item item, int shown, AnchorPositions heights) {
+			int c = item.balloon.commentId;
+			Anchor block = heights == null ? null : heights.get(BALLOON_ID_PREFIX + c);
+			if (block == null || Double.isNaN(block.top)) return item.paragraphs;
+			List<String> out = new ArrayList<>();
+			for (int j = 0; j < item.paragraphs.size(); j++) {
+				String para = item.paragraphs.get(j);
+				int[] starts = wordStarts(para);
+				for (int i = 0; i < starts.length; i++) {
+					Anchor a = heights.get(wordId(c, j, i));
+					if (a == null || Double.isNaN(a.lineContentTop) || a.pageIndex != block.pageIndex) {
+						return item.paragraphs;
+					}
+					if (Math.round((a.lineContentTop - block.top) / lineHeight) >= shown) {
+						if (i > 0) out.add(para.substring(0, starts[i]).replaceAll("\\s+$", ""));
+						return out;
+					}
+				}
+				out.add(para);
+			}
+			return out;
 		}
 
 		/**
@@ -493,7 +567,7 @@ public final class BalloonOverlays {
 				List<Placed> placed = BalloonPlacement.place(balloons, BalloonPlacement.Geometry.windows(g.height,
 						g.textTop, g.bottomMargin, g.k, g.ty));
 				Element overlay = pages.overlay(sequence, pageIndex);
-				drawPage(doc, overlay, g, pageIndex, laid, placed, svgExtra.get(pageIndex));
+				drawPage(doc, overlay, g, pageIndex, laid, placed, svgExtra.get(pageIndex), heights);
 			}
 
 			// the ranges' tints
@@ -522,7 +596,7 @@ public final class BalloonOverlays {
 
 		/** A page's SVG (boxes, connectors, brackets) and its balloons' text. */
 		private void drawPage(Document doc, Element overlay, PageGeometry g, int pageIndex, List<Laid> laid,
-				List<Placed> placed, List<String> extra) {
+				List<Placed> placed, List<String> extra, AnchorPositions heights) {
 			double boxLeft = g.paneX + BOX_LEFT, boxRight = g.paneX + BOX_RIGHT;
 			double padding = PAD_PAPER / g.k;
 			StringBuilder svg = new StringBuilder();
@@ -548,7 +622,7 @@ public final class BalloonOverlays {
 						.append(num(RADIUS)).append("\" fill=\"").append(hex(b.fill)).append("\" stroke=\"")
 						.append(hex(b.stroke)).append("\" stroke-width=\"").append(num(BOX_STROKE)).append("\"/>");
 				if (p.cut()) {
-					double dx = boxRight - INSET_RIGHT - DOTS_W, dy = p.bottom - padding / 2 - DOTS_H;
+					double dx = boxRight - DOTS_W, dy = p.bottom - DOTS_H;
 					svg.append("<rect x=\"").append(num(dx)).append("\" y=\"").append(num(dy)).append("\" width=\"")
 							.append(num(DOTS_W)).append("\" height=\"").append(num(DOTS_H))
 							.append("\" fill=\"#FFFFFF\" stroke=\"#000000\" stroke-width=\"").append(num(CONNECTOR))
@@ -578,21 +652,26 @@ public final class BalloonOverlays {
 				Placed p = placed.get(i);
 				if (!p.drawn || !p.textShown) continue;
 				Laid l = laid.get(i);
-				// the first line's baseline where Word's label stands
+				// the first line's baseline where Word's label stands; the height only clips, with room for FOP's lines
+				// rounded to the millipoint (a cut balloon's "extra", read off all its lines, can come out short)
 				Element bc = fixed(doc, overlay, boxLeft + INSET, p.top + padding / 2 + size - baseline - l.extra, textWidth,
-						p.linesShown * lineHeight + l.extra + 0.01);
+						p.linesShown * lineHeight + l.extra + 0.05);
 				bc.setAttribute("overflow", "hidden");
-				content(doc, bc, l.item);
+				content(doc, bc, l.item, p.cut() ? kept(l.item, p.linesShown, heights) : l.item.paragraphs, false);
 				if (p.cut()) {
-					Element dots = fixed(doc, overlay, boxRight - INSET_RIGHT - DOTS_W, p.bottom - padding / 2 - DOTS_H,
-							DOTS_W, DOTS_H);
-					dots.setAttribute("display-align", "center");
+					// the "..." box at the balloon's foot and right edge (gold-n4: 599.98 to 611.09, its bottom the box's)
+					Element dots = fixed(doc, overlay, boxRight - DOTS_W, p.bottom - DOTS_H, DOTS_W, DOTS_H + 0.05);
 					Element d = fo(doc, dots, "block");
 					d.setAttribute("text-align", "center");
 					if (labelFamily != null) d.setAttribute("font-family", labelFamily);
-					d.setAttribute("font-size", num(size) + "pt");
+					d.setAttribute("font-size", num(dotsSize) + "pt");
+					d.setAttribute("font-weight", "normal");
+					d.setAttribute("color", "#000000");
 					d.setAttribute("line-height", num(DOTS_H) + "pt");
-					d.appendChild(doc.createTextNode("..."));
+					d.setAttributeNS(WORD_LAYOUT_NS, "docx4j:line-box", num(DOTS_H) + "pt");
+					d.setAttributeNS(WORD_LAYOUT_NS, "docx4j:baseline", num(dotsBaseline) + "pt");
+					d.setAttributeNS(WORD_LAYOUT_NS, "docx4j:line-rule", "auto");
+					d.appendChild(doc.createTextNode(DOTS));
 				}
 			}
 		}
@@ -876,6 +955,23 @@ public final class BalloonOverlays {
 		bc.setAttribute("width", num(width) + "pt");
 		bc.setAttribute("height", num(height) + "pt");
 		return bc;
+	}
+
+	/** Where a paragraph's words begin: 0, and each character after white space that isn't white space. */
+	static int[] wordStarts(String para) {
+		List<Integer> starts = new ArrayList<>();
+		starts.add(0);
+		for (int k = 1; k < para.length(); k++) {
+			if (Character.isWhitespace(para.charAt(k - 1)) && !Character.isWhitespace(para.charAt(k))) starts.add(k);
+		}
+		int[] out = new int[starts.size()];
+		for (int i = 0; i < out.length; i++) out[i] = starts.get(i);
+		return out;
+	}
+
+	/** The measuring layout's anchor before word {@code word} of paragraph {@code para} of a comment's balloon. */
+	static String wordId(int commentId, int para, int word) {
+		return BALLOON_ID_PREFIX + commentId + "-" + para + "-" + word;
 	}
 
 	/** A paragraph's text: its runs' text, a tab or break as a space; deleted text left out. */

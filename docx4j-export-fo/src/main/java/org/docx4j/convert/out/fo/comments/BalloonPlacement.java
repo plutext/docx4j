@@ -111,7 +111,8 @@ public final class BalloonPlacement {
 		public final double textTop, textBottom;
 		/** How far the band reaches past the text area at each end (1.9 measured). */
 		public final double bandSlack;
-		/** The gap between stacked boxes (1.1pt on paper at k = 0.76). */
+		/** The gap between stacked boxes: 1.12pt on paper at k = 0.76 (gold-n4's means 1.115 to 1.126; 1.1 until
+		 *  phase 2c). */
 		public final double gap;
 		/** Where a stack of one-line balloons that doesn't fit the band starts (3.41 on Letter, 1in margins). */
 		public final double fallbackTop;
@@ -139,11 +140,11 @@ public final class BalloonPlacement {
 
 		/**
 		 * Word for Windows' values for a page of the given height and margins, scaled by {@code k} with its content's
-		 * top at {@code ty} on the paper: the band 1.9 past the margins; boxes 1.1pt apart on paper; the fallback from
+		 * top at {@code ty} on the paper: the band 1.9 past the margins; boxes 1.12pt apart on paper; the fallback from
 		 * 3.41 (one geometry measured); the pane's foot 0.22pt on paper below the scaled page's.
 		 */
 		public static Geometry windows(double pageHeight, double topMargin, double bottomMargin, double k, double ty) {
-			return new Geometry(topMargin, pageHeight - bottomMargin, 1.9, 1.1 / k, 3.41, pageHeight + 0.22 / k,
+			return new Geometry(topMargin, pageHeight - bottomMargin, 1.9, 1.12 / k, 3.41, pageHeight + 0.22 / k,
 					(pageHeight - ty) / k);
 		}
 	}

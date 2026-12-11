@@ -31,10 +31,10 @@ public class BalloonPlacementTest {
 	/** Letter, 1in margins, k = 0.76. */
 	private static final Geometry LETTER = Geometry.windows(792, 72, 72, 0.76, 95.52);
 
-	/** The box's insets and stroke, and the first (label) line: Word's one-line box is 16.33. */
-	private static final double PAD = 5.10, FIRST = 11.23;
+	/** The box's insets and stroke, and the first (label) line: Word's one-line box is 16.27 (12.367 on paper). */
+	private static final double PAD = 5.10, FIRST = 11.172;
 
-	/** A balloon of {@code lines} lines whose full box is {@code full} tall, its one-line box 16.33. */
+	/** A balloon of {@code lines} lines whose full box is {@code full} tall, its one-line box 16.27. */
 	private static Balloon balloon(double anchorTop, double full, int lines) {
 		double[] h = new double[lines];
 		h[0] = FIRST;
@@ -104,7 +104,7 @@ public class BalloonPlacementTest {
 	@Test
 	public void everyLine3TakesNearlyThePagesHeight() {
 		List<Balloon> bs = new ArrayList<>();
-		for (int i = 0; i < 43; i++) bs.add(balloon(72.05 + i * 15.0, 5.10 + 11.23 + 2 * 11.014, 3));
+		for (int i = 0; i < 43; i++) bs.add(balloon(72.05 + i * 15.0, PAD + FIRST + 2 * 11.014, 3));
 		List<Placed> p = BalloonPlacement.place(bs, LETTER);
 		for (Placed x : p) {
 			assertEquals(1, x.linesShown);

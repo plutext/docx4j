@@ -894,6 +894,38 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
        x693 (read de-scaled), events equal, no anchor moved or unplaced.
        Tests: `BalloonOverlaysTest` (+2), `CommentMarkersMoveTest` (+2).
    - **2c, the page's foot:** the band, push-up, cut with the "..." box, and the fall-back; exit as §5.
+     **Built 2026-12-11** (the third of Jason's "those 3 items"). 2b's placement already had the band, the push-up,
+     the cut and the fall-back, so every foot probe's balloon stood on Word's page within 1.5pt; what was missing was
+     the cut balloons' text and "..." box, and the constants the stacks show. Read on gold-n4's foot probes:
+     - **A cut balloon draws the words of its kept lines only.** Its text was the whole comment clipped by its
+       container: the hidden lines stayed in the page's text, and FOP warned of each overflow (63 in the probes).
+       The measuring layout now carries an anchor before each paragraph and each word after white space, the
+       renderer reports their lines, and a cut balloon is written with the words of its kept lines (`Plan.kept`).
+       Every token drawn in huge-top (425 of 840), every-line-3 (181) and line-30 (153) is Word's.
+     - **The "..." box stands at the balloon's foot and right edge:** 599.98 to 611.09 on a box ending at 611.09,
+       its bottom the box's. Its "..." is the label's face at the style's own size (6.84 on paper: 9pt, not the
+       device grid's 9.12), centred by the face's Windows metrics, its baseline 7.11 below the box's top.
+     - **The constants, re-read on the stacks** (means; a box's height varies 12.21 to 12.41 on Word's grid):
+       - a balloon line 8.351 on paper at 6.936, 1.204 x the size (from the 7-line and 38-line boxes against the
+         one-line), where 2b had 1.202;
+       - a one-line box 12.367, where 2b had 12.36;
+       - a gap of 1.12 between boxes (means 1.115 to 1.126), where 2b had 1.1.
+       One-line pitch 13.487 against Word's 13.489, two-line 21.838 against 21.845, a 7-line box 62.473 against
+       62.472. The line is taken as a share of the text font's single line (1.204 against Aptos's 1.2207), so Times
+       New Roman's is 1.134 and Cambria's 1.156, nearer the 118's (1.13 to 1.15, 1.156 to 1.160) than 1.204.
+     The 54: 168 on Word's page, 159 within 0.3pt (104 before), all 168 within 1 (149); no overflow. The 118: 422
+     within 1pt (426), 449 within 3 (450); the tops' median error 0.12 (0.13), their mean 0.29 (0.27); heights
+     closer (mean error 0.77 from 0.81). The cost is in long stacks of one-line Calibri balloons, where Word's
+     one-line box averages 12.30 and its pitch 13.40 (gold-n4's Aptos: 12.367 and 13.489). Unmeasured: the first
+     line may take the deeper of the label's descent and the text's (Aptos 0.2817 em, Calibri 0.2686), which predicts
+     Calibri's box at 12.276; a probe round would settle it (stacks of one-line balloons in Calibri, Aptos and Times
+     New Roman, on Letter and A4).
+     **Gate x696/x697** (fs58, fork r134): balloons off identical to x694 everywhere, events equal; on identical to
+     x695 (read de-scaled), events equal, no anchor moved or unplaced, and the probes' overflows gone (63 to 0).
+     Tests: `BalloonOverlaysTest` (+3), `BalloonPlacementTest` (the one-line box at Word's mean).
+     **2c's exit (§5) is met:** on all eight foot probes each page's boxes, which of them are cut, and the words drawn
+     are Word's, every box within 1pt (fits, foot-1x40, foot-5x8 and its two variants, huge-top, line-30,
+     every-line-3).
 3. **Replies and resolved comments:** labels, threads keyed by the last paraId, the faded form; gate again.
 4. **A probe round for what is unmeasured** (D13), before anything is built on it. **Ran 2026-12-11 as bridge round
    gold-n7 and read (§3.5).** Left open: a fresh Word's ink order (a one-document job); a comment in a text box written
