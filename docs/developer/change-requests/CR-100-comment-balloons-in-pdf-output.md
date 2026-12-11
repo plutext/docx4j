@@ -1,10 +1,11 @@
 # CR-100: comment balloons in PDF output, as Word prints them with markup
 
 Status: PROPOSED 2026-12-11 (Jason: "draft the CR. ask ts-editor about comment balloons, since it ran a number of
-probes to pin down the behaviour"). D1 to D7 (§7) await him. Phase 0's census is done (§2). The probes Jason
-remembered turn out to be neurotic_docx_bench's, not ts-editor's: ts-editor never probed balloons (its reply,
-2026-12-11); the bench and its engine jubarte-redlines measured them on Word for Mac (§3.2, completed from the bench
-session's summary the same day).
+probes to pin down the behaviour"). D1 to D7 (§7) await him. Phase 0's census is done (§2). Jason, the same day: "either
+core-ts or ts-editor probed comments, not ballons, and did it extensively". So the comment probes are core-ts's and
+ts-editor's (threads, the resolved flag, anchors, how Word resolves comments under tracked changes; §3.3); balloons were
+measured by neurotic_docx_bench and its engine jubarte-redlines on Word for Mac (§3.2, from the bench session's summary
+the same day); ts-editor confirmed it never probed balloons.
 
 ## 1. Why
 
@@ -146,11 +147,29 @@ set those exports aside. Comments placed at the end bring no pane.
 - The commented text is tinted with its box's tint, and bracketed in the author's ink: a 0.179pt stroke down each
   end, 0.09pt outside the tint, with 0.18pt serifs pointing in.
 
-### 3.3 Seen elsewhere
+### 3.3 Comments as core-ts and ts-editor probed them
 
-- ts-editor, Word 15, by eye (2026-09-30, Jason's session; `docx4j-ts-editor` `fixtures/review/session-notes.md`
-  section 5, ED-005 note 12.33 item 4): a formatting change shows in All Markup as a balloon, "Formatted: Font:
-  Bold", and its balloon and change bar stay drawn under the Original view.
+Not balloons, but what a balloon shows depends on them:
+
+- **The parts and threads** (core-ts CR-002 §3.8): `comments.xml` holds each comment (id, author, initials, date, its
+  paragraphs, the first opening with an `annotationRef` run); `commentsExtended.xml` (w15) holds, per comment, `done`
+  and, for a reply, `paraIdParent`, which is how threads form; `commentsIds` (durable ids), `people` and
+  `commentsExtensible` (UTC dates) beside them. **To check:** core-ts keys a `commentEx` entry by its comment's first
+  paragraph's `w14:paraId`, the bench matches a reply's parent by the parent's last one (§3.2). The two agree for a
+  one-paragraph comment; 11 comments of the 121 have more than one paragraph.
+- **Word 15's threads and resolution** (ts-editor ED-005 notes 12.21 to 12.33, Jason's checks in Word 15 and Word 2010,
+  2026-09-29 and 30): threads are flat (a reply to a reply joins the thread), and `done` is per comment (a resolved
+  thread's reply isn't greyed); a compatibility-mode save keeps it, a conversion clears it. So a faded balloon follows
+  its own comment's `done` (§3.2).
+- **Comments under resolved revisions** (core-ts CR-002 §54, the port of docx4j CR-043 §15; Jason's measurements in Word
+  365 on 2026-10-21 and docx4j's probes U21 to U23): a comment whose range an Accept All or Reject All empties goes
+  whole, markers, reference and entry. It matters to balloons only where docx4j prints a resolved view (accepted or
+  rejected) with comments; with markup shown, every comment is drawn as it stands.
+- **A formatting change's balloon** (ts-editor, Word 15, by eye, 2026-09-30; `fixtures/review/session-notes.md`
+  section 5, ED-005 note 12.33 item 4): in All Markup "Formatted: Font: Bold", its balloon and change bar still drawn
+  under the Original view: Word's balloons mode (D3 (b)).
+- **Fixtures for phase 1:** ts-editor's `fixtures/review/` (Word's saves of comments in a `w:ins`, comment ids,
+  threads) and core-ts's check 32 (`fixtures/revisions/check32/`) are comment documents Word has already handled.
 
 ### 3.4 Not measured on Windows
 
@@ -242,7 +261,10 @@ when resolved. Formatting-change balloons ("Formatted: ...") are D3.
   comment_balloons); `scripts/word_balloon_spec.py`; the bench session's summary of jubarte's laws (2026-12-11).
 - jubarte-redlines (Apache-2.0), main ffa545f15e84: `docs/WORD_COMMENT_BALLOONS.md`;
   `crates/jubarte-render/src/convert/{pdf,comments,mod}.rs`.
-- docx4j-ts-editor: `packages/editor-model/test/fixtures/review/session-notes.md` section 5;
-  `docs/change-requests/ED-005-notes-e4g-hardening.md` note 12.33.
+- docx4j-ts-editor: `docs/change-requests/ED-005-notes-comments.md` (12.21 to 12.49);
+  `packages/editor-model/test/fixtures/review/session-notes.md` section 5; `docs/change-requests/ED-005-notes-e4g-hardening.md`
+  note 12.33.
+- docx4j-core-ts: `docs/change-requests/CR-002-content-api.md` §3.8, §38, §54; `fixtures/revisions/check32/`.
+- docx4j CR-043 §15 (the comment rule under accepted and rejected revisions).
 - docx4j-portfolio: `docs/office_output_methods.md` (markup hidden in the goldens' script).
 - The ndb corpus: the 128 set aside 2026-12-08, `fidelity\ndb\commented` and `fidelity\ndb\split.tsv` on the VM share.
