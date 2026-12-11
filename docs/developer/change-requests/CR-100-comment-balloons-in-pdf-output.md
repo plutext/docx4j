@@ -31,9 +31,15 @@ Read from the files' XML on the share (a scan of `word/document.xml`, `comments.
 
 - **Only 121 of the 128 hold a comment** (the bench session's check, confirmed here 2026-12-11): the 7
   `tracking_without_comments` documents have no comment, no `w:commentReference` and no range; they carry left-over
-  comment parts (`commentsExtended`, `commentsIds`, `people`) and were set aside by mistake on 2026-12-08. They belong
-  with the 872, which needs their Word goldens and the portfolio's agreement (a corpus move). The figures below are of
-  the 121 unless said.
+  comment parts (`commentsExtended`, `commentsIds`, `people`) and were set aside by mistake on 2026-12-08. **Moved
+  2026-12-11** (Jason: "move those 7"; the portfolio's all-clear the same day) from `ndb\commented` to `ndb\corpus`,
+  now 879 and 121; `split.tsv` group `commented` to `cut` and comments 1 to 0 for each (the old copy kept as
+  `split.tsv.bak-2026-12-11`). Their Word goldens are to be cut (WordGoldenRunner over `ndb\corpus`, as on 2026-12-08).
+  The 7: `451b3b3460_sample_document_word_repair_of_our_output_iter2`, `60b1d43132_eigenpal_docx_editor_suggesting_mixed_edits_2`,
+  `d27102bf04_sample_document_afterword_repaired_word_repaired__vs__f4fa801783_..._redline_17d83e255a`,
+  `e871d6f4c9_sample_document_word_repair_of_our_output_word_r__vs__11856e25f6_..._redline_486822a083`,
+  `eac167172d_file_143__vs__fd4aefa551_file_144_redline_d4b3b91c87`, `ee628c2f6a_file_146__vs__7d92b42353_file_147_redline_279f46cf54`,
+  `f4fa801783_sample_document_really_repaired_word_repaired`. The figures below are of the 121 unless said.
 - **Comments:** 508 in all, median 2 a document, 90th percentile 8, at most 17. 53 documents hold 115 replies
   (`w15:paraIdParent`), 6 hold 11 resolved comments (`w15:done="1"`), 11 comments have more than one paragraph.
 - **Comment text:** a document's comments hold 37 characters at the median and 137 at the 90th percentile; the
