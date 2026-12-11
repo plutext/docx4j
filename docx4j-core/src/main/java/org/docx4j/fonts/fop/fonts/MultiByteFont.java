@@ -206,6 +206,23 @@ public class MultiByteFont extends CIDFont implements Substitutable, Positionabl
         }
     }
 
+    /**
+     * docx4j: the width <code>getWidth(mapChar(c), size)</code> gives, without mapping
+     * the character.  mapChar adds the glyph to the embedding subset, whose maps
+     * (CIDSubset) have no lock, and getWidth reads them back; docx4j measures text
+     * with a font it shares between threads (GlyphCheck's cache), so a conversion
+     * measuring while another adds to that subset could read -1 for the glyph
+     * (ArrayIndexOutOfBoundsException), and its table autofit or other layout fixup
+     * was skipped.  This reads only the cmap and the widths, which loading fixed.
+     */
+    public int getCharWidth(char c, int size) {
+        int glyphIndex = findGlyphIndex(c);
+        if (glyphIndex == SingleByteEncoding.NOT_FOUND_CODE_POINT && !isOTFFile) {
+            glyphIndex = findGlyphIndex(Typeface.NOT_FOUND);
+        }
+        return size * width[glyphIndex];
+    }
+
     /** {@inheritDoc} */
     public int[] getWidths() {
         int[] arr = new int[width.length];

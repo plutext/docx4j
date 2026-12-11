@@ -18,6 +18,7 @@
  */
 package org.docx4j.fonts;
 
+import org.docx4j.fonts.fop.fonts.MultiByteFont;
 import org.docx4j.fonts.fop.fonts.Typeface;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,12 +54,24 @@ public final class TextMeasurer {
 		return w;
 	}
 
-	/** Width in points of one code point (tab counts as a space). */
+	/**
+	 * Width in points of one code point (tab counts as a space).
+	 *
+	 * <p>Safe from several threads at once on one Typeface (GlyphCheck shares a
+	 * font's between every conversion in the JVM): a MultiByteFont is read without
+	 * mapping the character, and mapChar on any other kind holds the typeface's
+	 * lock, as SymbolWriter's does.</p>
+	 */
 	public static double glyphWidthPt(Typeface tf, int cp, double sizePt) {
 		if (cp == '\t') cp = ' ';
 		if (tf != null && cp <= 0xFFFF && tf.hasChar((char) cp)) {
 			// FontMetrics.getWidth(i, size) is widths[i] (1/1000 em) times size
-			return tf.getWidth(tf.mapChar((char) cp), 1000) * sizePt / 1_000_000.0;
+			if (tf instanceof MultiByteFont) {
+				return ((MultiByteFont) tf).getCharWidth((char) cp, 1000) * sizePt / 1_000_000.0;
+			}
+			synchronized (tf) {
+				return tf.getWidth(tf.mapChar((char) cp), 1000) * sizePt / 1_000_000.0;
+			}
 		}
 		return 0.5 * sizePt;
 	}
