@@ -18,7 +18,8 @@ doesn't depend on the fork started 2026-12-11 (Jason: "get started on the parts 
 fork in the order you recommend"): first the de-scaled reading of Word's goldens and today's baseline, done (§5),
 which also showed Word scaling each section by its own geometry (§3.5); then D13's probe round, bridge round gold-n7,
 ran and read (§3.5); then the docx4j side's logic, unit-tested: which comments, labels, threads and colours; the
-geometry per target and section; the placement (§4). D10 first in part,
+geometry per target and section; the placement (§4); then phase 2a's docx4j side, gated on the fork's drop 1 (r132,
+runs x682 and x683): passed (§6), landing when drop 1 is in a fork release. D10 first in part,
 Jason 2026-12-11: "D10 we regard the Macs missing comments as a defect, so don't replicate that aspect": both targets draw every referenced comment. Proposed 2026-12-11 (Jason: "draft the CR. ask ts-editor about comment balloons,
 since it ran a number of probes to pin down the behaviour"). Phase 0's census is done (§2). Jason, the same day: "either
 core-ts or ts-editor probed comments, not ballons, and did it extensively". So the comment probes are core-ts's and
@@ -738,7 +739,23 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
      masters get `docx4j:paint-transform` and `docx4j:markup-pane` from `MarkupGeometry` where balloons are asked,
      the view is markup, the main story references a comment and the renderer has the capability; on Apache FOP a
      report entry `render.comments.no_renderer`, and outside the measured tops `render.comments.top_approximate`.
-     Off, the FO is unchanged. `CommentMarkupFoTest` (both routes). The gate waits for drop 1.
+     Off, the FO is unchanged. `CommentMarkupFoTest` (both routes).
+     **Gated 2026-12-11 on fork drop r132** (fop/CR-082 drop 1, branch CR-082-markup-page 61add624e; r7910 runs x682
+     and x683, classes fs51 = docx4j 84d7df988). §5's exit for 2a holds:
+     - **k and the top** read from docx4j's own pane follow the law and the table on all 694 pages of the 118; against
+       Word's pane on the 692 pages both have, k and the top are identical, and the rectangles agree within 0.15pt
+       (A4: Word's paper is 595.2pt, the twips' 595.3).
+     - **The body**, read de-scaled, is unchanged on 116 of the 118 with balloons on against off. Two rise
+       (115a9fa36c 0.8723 to 1.0000, 37c6c62345 +1 line), where text runs past the pane's left edge: the reader
+       leaves out everything from there rightwards, on Word's side always and now on docx4j's too. Word and the fork
+       both paint the pane first, under the text, so this is the reading made symmetric, not the body moving. The 54
+       Windows probes pair 1399 of 1399, as before.
+     - **Off**, the four corpora, the probes, n, o and the 118 score byte for byte as x681 (o as o680: o681's three
+       documents were the 12-thread race), events alike.
+     - **On, over the corpora** (x683): no row changes; the 11 corpus documents with comments (8 in real, 3 in c2)
+       carry the transform and score as before, read de-scaled against goldens cut without markup; one probe with a
+       comment, numbering-stories, moves its median dy 0.02 to 0.03 (the matrix FOP writes, read back).
+     - No `markupPageAttributeIgnored` events. 2a lands when drop 1 is merged into a fork release (Jason's).
    - **2b, anchors and balloons away from the page's foot:**
      - the anchor markers from one common writer on both routes;
      - the measuring layout for balloon heights;
