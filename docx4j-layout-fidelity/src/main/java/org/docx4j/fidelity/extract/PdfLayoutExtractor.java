@@ -181,17 +181,23 @@ public final class PdfLayoutExtractor {
 	public static PdfLayout extract(File pdf) throws IOException {
 		try (PDDocument doc = Loader.loadPDF(pdf)) {
 			PdfLayout out = new PdfLayout();
+			// Word's markup pane, where it drew one: its pages are read back in the document's units
+			MarkupPane.Markup markup = MarkupPane.find(doc);
+			int i = 0;
 			for (PDPage page : doc.getPages()) {
 				out.pageWidths.add((double) page.getMediaBox().getWidth());
 				out.pageHeights.add((double) page.getMediaBox().getHeight());
+				MarkupPane pane = markup == null ? null : markup.pages[i];
+				out.pageMarkup.add(pane == null ? null : new double[] { pane.k, pane.tx, pane.ty });
+				i++;
 			}
-			int i = 0;
+			i = 0;
 			for (PDPage page : doc.getPages()) {
-				new BoxCollector(page, i, out).run();
+				new BoxCollector(page, i, out, markup).run();
 				i++;
 			}
 			// boxes first: the text collector uses vertical rules (table borders) as split points
-			TextCollector tc = new TextCollector(out);
+			TextCollector tc = new TextCollector(out, markup);
 			tc.setSortByPosition(true);
 			tc.getText(doc);
 			dropLineNumbers(out);
@@ -415,15 +421,47 @@ public final class PdfLayoutExtractor {
 
 	private static final class TextCollector extends PDFTextStripper {
 		private final PdfLayout out;
+		private final MarkupPane.Markup markup;
 		private final List<TextPosition> pagePositions = new ArrayList<>();
+		/** The page's markup pane, if it has one. */
+		private MarkupPane pane;
+		/** The transform still to be put on this page's CTM, at its first operator. */
+		private Matrix pendingCtm;
 
-		TextCollector(PdfLayout out) {
+		TextCollector(PdfLayout out, MarkupPane.Markup markup) throws IOException {
 			this.out = out;
+			this.markup = markup;
+		}
+
+		@Override
+		protected void startPage(PDPage page) throws IOException {
+			pane = markup == null ? null : markup.pages[getCurrentPageNo() - 1];
+			pendingCtm = pane == null ? null : pane.toPageUnits();
+			super.startPage(page);
+		}
+
+		/** Puts a markup page's inverse scale on the CTM before its first operator (MarkupPane). */
+		@Override
+		protected void processOperator(org.apache.pdfbox.contentstream.operator.Operator operator,
+				List<org.apache.pdfbox.cos.COSBase> operands) throws IOException {
+			if (pendingCtm != null) {
+				getGraphicsState().getCurrentTransformationMatrix().concatenate(pendingCtm);
+				pendingCtm = null;
+			}
+			super.processOperator(operator, operands);
 		}
 
 		@Override
 		protected void writeString(String s, List<TextPosition> positions) {
-			pagePositions.addAll(positions);
+			if (pane == null) {
+				pagePositions.addAll(positions);
+				return;
+			}
+			// a balloon's label and text are the markup's, not the page's
+			double paneX0 = pane.paneX0InPageUnits();
+			for (TextPosition tp : positions) {
+				if (tp.getXDirAdj() < paneX0) pagePositions.add(tp);
+			}
 		}
 
 		@Override
@@ -852,21 +890,42 @@ public final class PdfLayoutExtractor {
 		private final int pageIndex;
 		private final PdfLayout out;
 		private final double pageHeight;
+		private final MarkupPane.Markup markup;
+		private final MarkupPane pane;
+		private Matrix pendingCtm;
 		private GeneralPath path = new GeneralPath();
 
-		BoxCollector(PDPage page, int pageIndex, PdfLayout out) {
+		BoxCollector(PDPage page, int pageIndex, PdfLayout out, MarkupPane.Markup markup) {
 			super(page);
 			this.pageIndex = pageIndex;
 			this.out = out;
 			this.pageHeight = page.getMediaBox().getHeight();
+			this.markup = markup;
+			this.pane = markup == null ? null : markup.pages[pageIndex];
+			this.pendingCtm = pane == null ? null : pane.toPageUnits();
 		}
 
 		void run() throws IOException {
 			processPage(getPage());
 		}
 
+		/** Puts a markup page's inverse scale on the CTM before its first operator (MarkupPane). */
+		@Override
+		protected void processOperator(org.apache.pdfbox.contentstream.operator.Operator operator,
+				List<org.apache.pdfbox.cos.COSBase> operands) throws IOException {
+			if (pendingCtm != null) {
+				getGraphicsState().getCurrentTransformationMatrix().concatenate(pendingCtm);
+				pendingCtm = null;
+			}
+			super.processOperator(operator, operands);
+		}
+
 		private void record(String kind, Rectangle2D r) {
 			if (r == null || (r.getWidth() == 0 && r.getHeight() == 0)) return;
+			if (pane != null && markup.dropped(pane, kind, rgb(kind), getGraphicsState().getLineWidth(),
+					r.getX(), r.getX() + r.getWidth())) {
+				return; // the pane, a balloon, a connector, a bracket or a range's tint
+			}
 			PdfLayout.Box b = new PdfLayout.Box();
 			b.page = pageIndex;
 			b.kind = kind;
@@ -876,6 +935,19 @@ public final class PdfLayoutExtractor {
 			b.h = r.getHeight();
 			b.invisible = !"image".equals(kind) && isWhite(kind);
 			out.boxes.add(b);
+		}
+
+		/** The paint's colour as RGB, or -1 where it cannot be converted. */
+		private int rgb(String kind) {
+			if ("image".equals(kind)) return -1;
+			try {
+				PDColor c = "stroke".equals(kind)
+						? getGraphicsState().getStrokingColor()
+						: getGraphicsState().getNonStrokingColor();
+				return c.toRGB() & 0xFFFFFF;
+			} catch (Exception e) {
+				return -1;
+			}
 		}
 
 		/** True where the paint is white, i.e. the same as the paper. */

@@ -319,6 +319,12 @@ public final class PdfLayout implements java.io.Serializable {
 
 	public final List<Double> pageWidths = new ArrayList<>();
 	public final List<Double> pageHeights = new ArrayList<>();
+	/**
+	 * Per page, where Word's PDF has its markup pane, the scale and offset the page's content was drawn under and
+	 * has been read back from: {@code {k, tx, ty}}, paper = k * page + (tx, ty) in top-left coordinates; null where
+	 * the page has none (MarkupPane).  @since 17.3.9
+	 */
+	public final List<double[]> pageMarkup = new ArrayList<>();
 	public final List<Line> lines = new ArrayList<>();
 	public final List<Box> boxes = new ArrayList<>();
 

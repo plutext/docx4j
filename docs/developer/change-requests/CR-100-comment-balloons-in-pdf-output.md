@@ -10,8 +10,12 @@ Word for Mac's by a property (§4, §7). D5 sized by the fork session,
  with the corrections and the phase split; ask the fork session to size"): ready with changes; §4 to §8 revised, phase 2
 split into 2a to 2c; D8 to D13 decided as recommended (Jason 2026-12-11: "CR 100 decisions  as recommended"); the fork asked to size the hooks D8 and D9
 need (sized 2026-12-11: D5, D8 and D9 together 5.5 to 6.5 days as one fork CR, §7). Jason, 2026-12-11: "the fork
-build needs a CR, written by you or it, then reviewed by fable before implementation": the fork session is drafting it;
-Fable reviews it; implementation then on Jason's word. D10 first in part,
+build needs a CR, written by you or it, then reviewed by fable before implementation": the fork session drafted it
+(fop/CR-082, bd5e5bc66); Fable reviewed it the same day (ready with changes, no blocking finding), and the fork revised
+it in answer (6fce6e977: ten §9 decisions, about 7 to 8 days); implementation then on Jason's word. The work that
+doesn't depend on the fork started 2026-12-11 (Jason: "get started on the parts of  CR-100 which don't  depend on the
+fork in the order you recommend"): first the de-scaled reading of Word's goldens and today's baseline, done (§5),
+which also showed Word scaling each section by its own geometry (§3.5). D10 first in part,
 Jason 2026-12-11: "D10 we regard the Macs missing comments as a defect, so don't replicate that aspect": both targets draw every referenced comment. Proposed 2026-12-11 (Jason: "draft the CR. ask ts-editor about comment balloons,
 since it ran a number of probes to pin down the behaviour"). Phase 0's census is done (§2). Jason, the same day: "either
 core-ts or ts-editor probed comments, not ballons, and did it extensively". So the comment probes are core-ts's and
@@ -256,7 +260,8 @@ So, on the Windows basis (D6), D7's rule is (b), not the Mac's (a). It goes back
 - Measured tops, in 1/300in px:
   - Letter: 451, 425, 399, 398, 369 and 339 for the right margins above;
   - A4: 432 (72pt), 431 (the 11900 page) and 401 (89.85pt);
-  - A4 landscape: 232.
+  - A4 landscape: 232;
+  - Letter landscape with a 36pt right margin: 287 (from the 118, below).
 - They lie within 2.5px of centring the floored scale. A candidate law fits all 10:
   `floor((Hpx − Hpx·W/(W − mr + 268.25))/2 − 2.44)`, with W, H and mr from the twips and Hpx the paper's height in
   px. It is unconfirmed: two constants fitted to 10 points. Until more geometries confirm it, a measured table is
@@ -322,6 +327,28 @@ So, on the Windows basis (D6), D7's rule is (b), not the Mac's (a). It goes back
   For docx4j (D4): placement needs the band, the push up, the cut from the end with the "..." box, and the fall-back
   to the page's height. The first layout's area tree gives what each step needs: anchors' pages and lines, and the
   balloons' heights from their text.
+
+**The 118 read page by page** (2026-12-11, the de-scaled reading of §5; Jason, 16:37: "get started on the parts of
+CR-100 which don't depend on the fork in the order you recommend"). `docx4j-layout-fidelity/tools/markup_pane.py`
+read every page of gold-n3's 118 goldens against each document's sections:
+- **Every page has the pane:** 694 of 694, including a document's pages with no balloon of their own.
+- **k is the law on every page:** 694 of 694.
+- **Balloons:** 501 labels for 501 `w:commentReference`s, equal in each of the 118.
+- **Word scales each section by its own geometry.** 30 of the 118 mix geometries in one document, and each page's
+  `k` and top are the law's and the table's for one of the document's sections:
+  - 26 have a Letter landscape page among portrait ones; that page takes 232/300 where its portrait pages take 223;
+  - 29e129626a is A4 portrait, landscape, portrait: 226 and 244;
+  - the rest mix right margins on one paper (54, 72 and 90pt; one has a page at 108pt and 108 at 90).
+  Pages are matched to sections by paper size for the orientation mixes, and by right margin alone for the others,
+  so the mixes on one paper aren't checked page by page. A page that holds two sections (a continuous break between
+  margins) isn't among them; it stays for the probe round (§6, phase 4).
+- **An eleventh geometry, and the candidate top law fails on it.** Letter landscape with a 36pt right margin (the
+  26 documents' landscape page): k 232/300, the law's, and top 287px, where the candidate law gives 286. The
+  measured table gains the row. A refit fits all 11 (P anywhere from 266.23 to 267.84, for example
+  `floor((Hpx − Hpx·W/(W − mr + 267))/2 − 0.55)`), but that is still two constants fitted to 11 points, so the table
+  stays the safe course and a geometry outside it gets a ConversionReport entry.
+- The tops on the 1/300in grid read 0.08 to 0.13px below the grid line on every page; the pane starts just under
+  the content's top.
 
 ### 3.6 Word for Mac 16.115.3 on the same probes (2026-12-11)
 
@@ -524,9 +551,10 @@ and the right margin (D9). The alternative is a fixed block-container written af
 every page master. It can't go in region-before: a section without a header has none, headers are written into several
 masters, the fixups read the header's static content, and the header and footer pre-pass copies the comments part.
 
-**Geometry.** The scale is the law (§3.5). The top is §3.5's measured table where it has the geometry, else the
-candidate law, with a ConversionReport entry outside the measured set. These are unmeasured:
-- sections of different sizes or orientations (whether Word takes `k` per section);
+**Geometry.** The scale is the law (§3.5), taken per section from the section's own paper and right margin (the
+118 show it, §3.5). The top is §3.5's measured table where it has the geometry, else the candidate law (refitted on
+11 geometries, §3.5), with a ConversionReport entry outside the measured set. These are unmeasured:
+- a page that holds two sections of different right margins (a continuous break);
 - mirror margins and gutters (which margin is `mr` on an even page);
 - columns, and right-to-left text (the pane's side).
 
@@ -583,6 +611,26 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
   - the 3 held documents have no golden.
 - **Reading:** the pane runs up to 1.1pt past the paper on Windows, so readers must model the content stream. stext
   doesn't see off-page text.
+- **The de-scaled reading (built 2026-12-11).** The harness reads a page with the pane back in the document's units
+  (`docx4j-layout-fidelity` `extract/MarkupPane`, `-Dfidelity.descale`, on by default): `k` and the top from the
+  pane's rectangle, the page read under the inverse transform, and the markup left out (the pane and everything
+  right of it, connectors, the range's brackets and tint). The brackets have to go: each is a vertical stroke a
+  line tall, which the extractor reads as a table rule and splits the line at. A resolved comment's brackets keep
+  the author's ink while its balloon fades, so inks are read off the brackets' shape as well as the balloons. The
+  same reading serves 2a's "0 movers" (docx4j's own pane, read back, against its render without). The per-page
+  checks (k, the top, balloons by their labels) are `tools/markup_pane.py`, over mutool trace (1.28; r7910's 1.23
+  writes malformed trace XML, so it runs here).
+- **Baseline, today's docx4j against Word's goldens read de-scaled** (r7910 run x681, fs50 on fork r131,
+  2026-12-11):
+  - ndb-commented, Word's re-saves: mean line parity 0.9616, median 1.0000, 74 of 118 at 0.98 or more, lines
+    matched 21235 of 22093, the same page count 114 of 118, the median document's median dy 0.17pt. Read as
+    printed, the same renders score 0.7833 (24 at 0.98 or more, median dy 17.67pt).
+  - the originals: 0.9612, 73 at 0.98 or more.
+  - the 54 Windows probes (gold-n3 to gold-n6): every line paired, 1399 of 1399, within 0.37pt.
+  - The lowest documents part from Word on ordinary body lines (the eigenpal header line the 879 share), not on
+    the markup.
+  - Control: the four corpora's and the probes' scoreboards byte-identical to x680's; in the ndb 879 only
+    32328b55db changed, the one golden there with a pane ("Deleted Cells"), 0.9949 to 1.0000.
 - **Office check:** not needed; nothing in the docx changes.
 
 ## 6. Phases
@@ -636,7 +684,7 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
    - **2c, the page's foot:** the band, push-up, cut with the "..." box, and the fall-back; exit as §5.
 3. **Replies and resolved comments:** labels, threads keyed by the last paraId, the faded form; gate again.
 4. **A probe round for what is unmeasured** (D13), before anything is built on it:
-   - sections of different sizes or orientations;
+   - a page holding two sections of different right margins (per-section `k` is shown by the 118, §3.5);
    - mirror margins and gutters;
    - columns, right-to-left text;
    - anchors in text boxes, footnotes, headers and footers, and deleted or inserted text;

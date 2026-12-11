@@ -1286,6 +1286,36 @@ well as to docx4j's; four knobs are worth knowing about.
   scaled-matrix text too, so its reference line counts move by one or two as well, which
   is the symmetry doing its job rather than a defect exposed or hidden.
 
+- **`-Dfidelity.descale=false`** reads a page with **Word's markup pane** as it is
+  printed (`extract/MarkupPane`, docx4j CR-100). When Word for Windows prints with
+  markup and a comment gets a balloon, every page's content is drawn already scaled
+  by `k` (`floor(300 W / (W - mr + 265)) / 300`, 228/300 on Letter with 1in margins)
+  with a grey pane down the right holding the balloons. No `cm` carries the scale,
+  so against docx4j's render every line of such a golden is out of place. The
+  extractor finds the pane (a grey 0.949 fill from right of the page's middle to the
+  paper's edge, the scaled page's height plus about 0.2pt), reads `k` from its height
+  and the content's top from its top, both on Word's 1/300 grid, and reads the page
+  under the inverse transform, so glyphs and boxes come out in the document's units.
+  It leaves out what the markup view added: everything from just left of the pane
+  rightwards (balloons, labels, the connectors' second legs), thin strokes in a
+  balloon's ink (the connectors' first legs, and the range's **brackets**, which are
+  vertical strokes a line tall that would otherwise split the line as a table rule
+  does) and fills in a balloon's tint (the range's highlight). A resolved comment's
+  brackets keep the author's ink while its balloon is faded, so inks are also read
+  off the brackets' shape: a vertical with a small serif at an end. A page without
+  a pane, which is every page of docx4j's render and of every golden cut without
+  comments, is read as before. The x681 control (2026-12-11) kept the four corpora's
+  and the probes' scoreboards byte-identical; in the ndb set the one golden with a
+  pane (32328b55db, Word's "Deleted Cells" balloons) went from 0.9949 to 1.0000. On
+  the 118 commented ndb documents (Word's goldens with markup, CR-100's set
+  ndb-commented) mean line parity is 0.9616 read this way and 0.7833 read as printed,
+  the median line's dy 0.17pt against 17.67pt; CR-100's 54 Windows probes pair every
+  line, within 0.37pt. The pane's `k` and offset are kept per page in
+  `PdfLayout.pageMarkup`. `tools/markup_pane.py` reads the same pane from a PDF and
+  checks `k` and the top against the law and CR-100's measured table, and counts the
+  balloons. Word for Mac's pane (content at x 0.96, a scale off the 1/300 grid) is not
+  modelled.
+
 - **`-Dfidelity.window=false`** turns off the **windowed pass**, which is the one
   rule here that pairs lines out of document order; `-Dfidelity.windowPages=`
   (default `0`), `-Dfidelity.windowXPt=` (`2`) and `-Dfidelity.windowYPt=` (`3`) are
