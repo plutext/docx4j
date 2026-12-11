@@ -3,7 +3,8 @@
 Status: ACCEPTED 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
 as recommended"): D1 (a), D2 (a), D3 (a) with the cells question answered (§3.2a), D4 (a), D5 (a) sized first, D6 (a),
 D7 (a). Phase 1 started 2026-12-11 (Jason: "Merge the 7 moved documents' goldens into the corpus, then start  The
-Windows probe round (CR-100 phase 1)"): bridge round gold-n2 ordered 13:35 AEDT, superseded by gold-n3 (§6). D5 sized by the fork session,
+Windows probe round (CR-100 phase 1)"): bridge round gold-n2 ordered 13:35 AEDT, superseded by gold-n3 (§6); gold-n3 ran and is read (§3.5): Windows draws every referenced comment, so D7 goes back
+to Jason. D5 sized by the fork session,
 (a) about 2 to 2.5 days; building it is Jason's word (§7). Proposed 2026-12-11 (Jason: "draft the CR. ask ts-editor about comment balloons,
 since it ran a number of probes to pin down the behaviour"). Phase 0's census is done (§2). Jason, the same day: "either
 core-ts or ts-editor probed comments, not ballons, and did it extensively". So the comment probes are core-ts's and
@@ -169,6 +170,12 @@ with markup:
 - **Rows: no.** Tracked row insertions (`w:trPr/w:ins`) in 99 corpus documents and deletions (`w:trPr/w:del`) in 123,
   about 4,200 marks: no golden shows a balloon label or a pane.
 - **Inserted cells (`w:cellIns`):** in no document of either set; unmeasured. Phase 1 probes it.
+- **Corrected by phase 1 (gold-n3, §3.5):** a plain `w:cellIns` or `w:cellDel` (probes cell-ins, cell-del) brings no
+  balloon and no pane, and Word's re-save keeps the mark. Both documents above carry `w:tcPrChange` with their
+  deleted cells (32328b55db: on each of them; 115fc72278: 4, with a `w:trPrChange` and a `w:tblPrChange`), and
+  gold-n3 shows 115fc72278's three "Deleted Cells" balloons again. Which of the two brings them is not settled: a
+  probe pair would (deleted cells with a `w:tcPrChange`; a `w:tcPrChange` alone). Under D3 (comments only) it
+  concerns these 2 documents.
 - This agrees with jubarte's Word for Mac note (inserted or deleted cells bring the pane, §3.2).
 
 ### 3.3 Comments as core-ts and ts-editor probed them
@@ -197,10 +204,92 @@ Not balloons, but what a balloon shows depends on them:
 
 ### 3.4 Not measured on Windows
 
-Nothing above has been measured on Word for Windows, which is docx4j's golden basis (Word 365 on the VM, WordGoldenRunner).
-For the uncommented documents the two agreed where checked: the ndb pilot's 20 Windows goldens placed page edges as the
-bench's Mac PDFs do (2026-12-08). Balloons are unchecked. Phase 1 measures Windows before anything is built: the liveness rule, the scale law and pane, a balloon's box, text and connector, the stacking of balloons and
-what happens to those that don't fit a page, replies, resolved comments, and formatting-change balloons.
+Superseded by §3.5. Before phase 1, nothing above had been measured on Word for Windows, which is docx4j's golden
+basis (Word 365 on the VM, WordGoldenRunner). For the uncommented documents the two agreed where checked: the ndb
+pilot's 20 Windows goldens placed page edges as the bench's Mac PDFs do (2026-12-08).
+
+### 3.5 Measured on Word for Windows (phase 1, bridge round gold-n3, 2026-12-11)
+
+Word 365 build 20440 on the VM, golden.ps1 7d70062a, markup inline, fields not updated. It covered the 27 probes
+`comment-balloon-*` and the 118 commented documents; the controls match gold-w21's glyph for glyph. Read through
+`mutool trace`, so the fills, strokes and text were all modelled. Lengths are on paper unless said; "page units" are
+the document's points before the scale. Results are archived at `~/claude-scratch-archive/docx4j/gold-n3-results/`.
+
+**Liveness differs from the Mac: every referenced comment gets a balloon.**
+- dead-body: the range ends at body level. Word's re-save moves the end to the start of the next paragraph.
+- dead-first: the range end is first in its paragraph.
+- reply-dead-parent: a reply whose parent is dead.
+- ref-only and empty-range.
+All of these are drawn. Each balloon of a dead range stands on the line of its reference.
+
+In the 118 there are 501 balloons for 501 `w:commentReference`s, where the bench's Mac PDFs of the same files have 338.
+- Every one of the 118 has the pane. The Mac gives 90 of them a pane and 28 none.
+- None of the 118 has a formatting or insertion balloon.
+
+So, on the Windows basis (D6), D7's rule is (b), not the Mac's (a). It goes back to Jason (§7).
+
+**What brings the pane:**
+- Any comment brings it; none (probe none) leaves the page at full size, as on the Mac.
+- With markup inline, tracked rows (rows), a run formatting change (format-change) and plain inserted or deleted
+  cells bring none (§3.2a, corrected).
+
+**The scale:**
+- `k = floor(300·W/(W − mr + P))/300`, with P anywhere in (264.31, 265.23], for example 265, and W and mr in pt.
+- This fits all 10 geometries in the round:
+  - Letter with right margins of 36, 54, 70.9, 72, 90 and 108pt: 218, 223, 227, 228, 233 and 238/300;
+  - A4 with 72 and 89.85pt: 226 and 231/300 (an 11900x16840 page with 72.45pt: 226/300);
+  - A4 landscape with 72pt: 244/300.
+- The Mac's law gives Letter with 1in margins 224/300, against Windows' 228/300.
+- k is read from the pane's height: the scaled page plus 0.25pt, which is steadier than the text's sizes.
+
+**The translation:**
+- The content starts at x ≈ 0 (0.004 to 0.007), not 0.96 as on the Mac.
+- Its top is on the 1/300in grid and depends on the paper and the right margin only; the top, bottom and left margins
+  don't move it.
+- Measured tops, in 1/300in px:
+  - Letter: 451, 425, 399, 398, 369 and 339 for the right margins above;
+  - A4: 432 (72pt), 431 (the 11900 page) and 401 (89.85pt);
+  - A4 landscape: 232.
+- They lie within 2.5px of centring the floored scale. A candidate law fits all 10:
+  `floor((Hpx − Hpx·W/(W − mr + 268.25))/2 − 2.44)`, with W, H and mr from the twips and Hpx the paper's height in
+  px. It is unconfirmed: two constants fitted to 10 points. Until more geometries confirm it, a measured table is
+  the safe course, as jubarte keeps for the Mac.
+
+**The pane:**
+- Filled grey 0.949, as tall as the scaled page.
+- 259.55 page units wide; the Mac's is 257.3.
+- It runs from W − mr + 7.16 to W − mr + 266.7 in page units, so it passes the paper's right edge by up to 1.1pt.
+
+**The balloon:**
+- **The box:**
+  - x from W − mr + 31.2 to W − mr + 264.1 in page units (434.11 to 611.09 on Letter with 1in margins);
+  - stroke 0.36, filled with the tint; text inset 3.27;
+  - its top on the top of the commented line, where the range's tint starts (as on the Mac);
+  - stacked boxes 1.1 apart (one-line boxes 12.41 tall; on the Mac, 0.717).
+- **The label:**
+  - "Commented [<initials><n>]: " in BalloonText's face, bold.
+  - Where BalloonText is unset, the face is Segoe UI, not Times New Roman as on the Mac.
+  - A reply's label is "[<initials><n>R<parent's n>]", for example [BP2R1] and [BP4R3].
+- **The text:**
+  - The comment's text is in the document's default face (Aptos here), at the label's size.
+  - Sizes are not exactly k times the style's: Segoe UI 9pt is drawn at 6.936, Arial 11pt at 8.4.
+  - Lines are 1.211 × size apart (Mac 1.236).
+  - A comment's paragraphs continue in one box, and a 500-character comment wrapped to 12 lines, untruncated.
+- **Inks:** the first four authors in document order took D13438, 0078D4, 5C2E91 and 498205 with the Mac's tints:
+  the same palette, in the same order.
+- **A resolved comment** has stroke (243,203,204), fill (253,247,247) and text grey 0.749, as on the Mac.
+- **Threads** are keyed by the comment's last paragraph's `w14:paraId`:
+  - thread-key-last's reply is labelled [BP2R1];
+  - thread-key-first's, keyed by the first paragraph, is [BP2], a comment of its own, and Word's re-save rewrites
+    the key to the last paragraph and drops the link.
+  This settles §3.3's question: last, as the bench found.
+- **The connector:**
+  - dotted (0.192 on, 0.192 off), 0.192 wide;
+  - first leg along the bottom of the commented line from the range's end to 1.83 left of the pane;
+  - second leg from there to the box's left edge, 4.56 below the box top (Mac: 3.5 and 4.6);
+  - stacked balloons' connectors all start from the line.
+- **The page foot:** not exercised. stack-foot's anchors fell across two pages, and every balloon fitted beside its
+  anchor. Unmeasured.
 
 ## 4. What docx4j would do
 
@@ -281,7 +370,7 @@ when resolved. Formatting-change balloons ("Formatted: ...") are D3.
 | D4 | How balloons find their anchors | (a) two layouts: the first's area tree gives each anchor's page and y, the second draws the balloons; (b) a fork feature placing side notes at layout | (a): no fork change, docx4j already has the area-tree pre-pass, and the pane doesn't move the body. (b) only if (a) can't stack balloons as Word does. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
 | D5 | How the page is scaled | (a) a fork page-master extension: the page's content painted under Word's transform `k 0 0 k 0.96 ty cm`; (b) a wider page laid out, the PDF scaled to the paper afterwards | Ask the fork session to size (a) first: it is one transform per page, on every page of the document (§3.2); (b) if (a) is large. Either keeps the body's layout. **Decided as recommended, Jason 2026-12-11: "others as recommended"**. **Sized 2026-12-11 by the fork session** (nothing built): (a) is about 2 to 2.5 days to build and hand over. A scratch IFRenderer overlay on r131 already draws it in PDF, IF XML and AT XML: `docx4j:paint-transform="k tx ty"` on each simple-page-master (Word's three numbers, lower-left origin), one IF group a page, so every line, link rectangle, bookmark destination and pattern matrix lands at Word's place within 0.0001pt, and an IF replay can't apply it twice. The pane is a fixed block-container in region-before's static content, the balloons fixed containers past the paper's edge, both drawn under the transform; layout is unchanged in either mode. Caveat for D4: a fixed container lands on the page where its carrier is laid out, so a reference on a later page of a split paragraph needs another carrier (a per-page marker is one candidate, untested). Against (b): rules that read the page's width would see a wider page, and every annotation would need moving. Building (a) is Jason's word; its gate is a control with 0 movers, then phase 2 writing the attribute. |
 | D6 | The golden basis | (a) Word for Windows on the VM, markup set explicitly in the script (a bridge round for phase 1 and the 128's goldens); (b) the bench's Word for Mac PDFs | (a): it is every other corpus's basis (the ndb pilot's Windows page edges agreed with the bench's Mac PDFs, §3.4, but balloons are unchecked). The bench's laws (§3.2) are the hypotheses phase 1 tests. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
-| D7 | Liveness | (a) Word's rule as the bench measured it (§3.2), checked on Windows; (b) every referenced comment gets a balloon | (a), if phase 1 confirms it on Windows: 99 of the 128 are compare redlines, where dead range ends are common. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
+| D7 | Liveness | (a) Word's rule as the bench measured it (§3.2), checked on Windows; (b) every referenced comment gets a balloon | (a), if phase 1 confirms it on Windows: 99 of the 128 are compare redlines, where dead range ends are common. **Decided as recommended, Jason 2026-12-11: "others as recommended"**. **Phase 1 did not confirm it (§3.5):** Windows draws every referenced comment's balloon (501 of 501 in the 118; the Mac 338). On the Windows basis (D6) the rule is (b). Re-decision for Jason; recommended (b). |
 
 ## 8. Risks
 
