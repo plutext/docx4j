@@ -1527,6 +1527,22 @@ public final class Doc {
 		sectPr().getEGHdrFtrReferences().add(ref);
 	}
 
+	/** A footer part holding these block-level objects (paragraphs, tables, w:sdt) as given.  @since 17.3.9 */
+	public void addFooterContent(HdrFtrRef type, List<Object> content) throws Exception {
+		if (type == HdrFtrRef.FIRST) sectPr().setTitlePg(new BooleanDefaultTrue());
+		if (type == HdrFtrRef.EVEN) evenAndOddHeaders();
+		hdrFtrCounter++;
+		FooterPart fp = new FooterPart(new PartName("/word/footer" + hdrFtrCounter + ".xml"));
+		Ftr ftr = F.createFtr();
+		ftr.getContent().addAll(content);
+		fp.setJaxbElement(ftr);
+		Relationship rel = mdp.addTargetPart(fp);
+		FooterReference ref = F.createFooterReference();
+		ref.setId(rel.getId());
+		ref.setType(type);
+		sectPr().getEGHdrFtrReferences().add(ref);
+	}
+
 	public void addFooter(HdrFtrRef type, String font, int halfPts, String... lines) throws Exception {
 		if (type == HdrFtrRef.FIRST) sectPr().setTitlePg(new BooleanDefaultTrue());
 		if (type == HdrFtrRef.EVEN) evenAndOddHeaders();

@@ -4434,6 +4434,14 @@ public final class Corpus {
 		for (String v : touchingVariants()) PROBES.add(touchingTablesProbe(v));
 		for (String g : fixedGridGroups()) PROBES.add(fixedGridProbe(g));
 		for (String v : floatPageVariants()) PROBES.add(floatPageProbe(v));
+		for (String v : footerFieldVariants()) PROBES.add(footerFieldProbe(v));
+		for (String v : headerTableVariants()) PROBES.add(headerTableProbe(v));
+		for (String v : floatSplitVariants()) PROBES.add(floatSplitProbe(v));
+		for (String v : rowSplitSpaceVariants()) PROBES.add(rowSplitSpaceProbe(v));
+		for (String v : commentBalloonVariants()) PROBES.add(commentBalloonProbe(v));
+		for (String v : commentFootVariants()) PROBES.add(commentFootProbe(v));
+		for (String v : commentTableVariants()) PROBES.add(commentTableProbe(v));
+		for (String v : commentShapeVariants()) PROBES.add(commentShapeProbe(v));
 		PROBES.add(emergencyBreakRunsProbe());
 		PROBES.add(cellIndentProbe());
 		for (int mode : new int[] { 12, 14, 15 }) PROBES.add(cellSpacingAutofitProbe(mode));
@@ -12105,6 +12113,1149 @@ public final class Corpus {
 		});
 	}
 
+	// ---------------------------------------------------------------- floating tables split by a compare (17.3.9)
+
+	/** The variants of float-split-&lt;variant&gt; (CR-032 phase 6 step 3; bridge round gold-w24).  @since 17.3.9 */
+	private static String[] floatSplitVariants() {
+		return new String[] { "compare", "no-gridchange", "no-trprchange", "no-tcprchange", "tblpr-only",
+			"compare-text", "compare-flow", "compare-tall",
+			"parts-fit", "parts-tall-third", "parts-tall-first", "parts-mid", "parts-text" };
+	}
+
+	/** A tracked change's attributes, each with its own id. */
+	private static String rev() {
+		return " w:id=\"" + (floatRevisionId++) + "\" w:author=\"Probe\" w:date=\"2026-12-11T00:00:00Z\"";
+	}
+
+	/**
+	 * A two-column table in the markup a document compare writes (ndb ec4df76243's shape, its text and widths the
+	 * probe's own): no w:tblLayout of its own, a w:tblPrChange whose old layout is fixed; the grid's w:tblGridChange;
+	 * each row 'K' (kept: a w:trPrChange, its cells a w:tcPrChange) or 'I' (inserted: w:ins on the row, its runs and its
+	 * paragraph marks).  {@code fixed} writes w:tblLayout fixed as Word's re-save does for a kept part; the flags leave
+	 * one piece of the compare's markup out.  Each cell holds {@code paras[row]} paragraphs.
+	 */
+	private static String compareTbl(String name, String tblpPr, String kinds, int[] paras, boolean fixed,
+			boolean tblPrChange, boolean gridChange, boolean trPrChange, boolean tcPrChange) {
+		StringBuilder sb = new StringBuilder("<w:tbl><w:tblPr>").append(tblpPr == null ? "" : tblpPr)
+				.append("<w:tblW w:w=\"9026\" w:type=\"dxa\"/>").append(BORDERS)
+				.append(fixed ? "<w:tblLayout w:type=\"fixed\"/>" : "").append(TOUCH_LOOK);
+		if (tblPrChange) {
+			sb.append("<w:tblPrChange").append(rev()).append("><w:tblPr><w:tblW w:w=\"9360\" w:type=\"dxa\"/>").append(BORDERS)
+					.append("<w:tblLayout w:type=\"fixed\"/>").append(TOUCH_LOOK).append("</w:tblPr></w:tblPrChange>");
+		}
+		sb.append("</w:tblPr><w:tblGrid><w:gridCol w:w=\"4513\"/><w:gridCol w:w=\"4513\"/>");
+		if (gridChange) {
+			sb.append("<w:tblGridChange").append(" w:id=\"").append(floatRevisionId++).append("\">")
+					.append("<w:tblGrid><w:gridCol w:w=\"4680\"/><w:gridCol w:w=\"4680\"/></w:tblGrid></w:tblGridChange>");
+		}
+		sb.append("</w:tblGrid>");
+		for (int r = 0; r < kinds.length(); r++) {
+			boolean ins = kinds.charAt(r) == 'I';
+			sb.append("<w:tr><w:trPr><w:trHeight w:val=\"400\"/>");
+			if (ins) sb.append("<w:ins").append(rev()).append("/>");
+			else if (trPrChange) sb.append("<w:trPrChange").append(rev()).append("><w:trPr><w:trHeight w:val=\"300\"/></w:trPr></w:trPrChange>");
+			sb.append("</w:trPr>");
+			for (int c = 1; c <= 2; c++) {
+				sb.append("<w:tc><w:tcPr><w:tcW w:w=\"4513\" w:type=\"dxa\"/>");
+				if (!ins && tcPrChange) sb.append("<w:tcPrChange").append(rev()).append("><w:tcPr><w:tcW w:w=\"4680\" w:type=\"dxa\"/></w:tcPr></w:tcPrChange>");
+				sb.append("</w:tcPr>");
+				for (int k = 1; k <= paras[r]; k++) {
+					String t = name + " r" + (r + 1) + " c" + c + (paras[r] > 1 ? " line " + k : "") + (ins ? " inserted" : " kept");
+					if (ins) {
+						sb.append("<w:p><w:pPr><w:rPr><w:ins").append(rev()).append("/></w:rPr></w:pPr><w:ins").append(rev())
+								.append(">").append(txt(t)).append("</w:ins></w:p>");
+					} else {
+						sb.append("<w:p>").append(txt(t)).append("</w:p>");
+					}
+				}
+				sb.append("</w:tc>");
+			}
+			sb.append("</w:tr>");
+		}
+		return sb.append("</w:tbl>").toString();
+	}
+
+	/** {@code n} rows of {@code paras} paragraphs each. */
+	private static int[] rowsOf(int n, int paras) {
+		int[] a = new int[n];
+		java.util.Arrays.fill(a, paras);
+		return a;
+	}
+
+	/** A part as Word's re-save writes a compare's split table: a kept part with w:tblLayout fixed written in and the
+	 *  tracked changes kept, or an inserted part with neither (R3 keeps the two apart: their layouts differ). */
+	private static String part(String name, String tblpPr, boolean kept, int rows, int paras) {
+		String kinds = (kept ? "K" : "I").repeat(rows);
+		return compareTbl(name, tblpPr, kinds, rowsOf(rows, paras), kept, kept, kept, kept, kept);
+	}
+
+	/**
+	 * float-split-&lt;variant&gt; (17.3.9; CR-032 phase 6 step 3, the floating splits; bridge round gold-w24).  ndb's
+	 * compare outputs hold floating tables whose rows are part kept, part inserted; Word's re-save writes each run of
+	 * them as a table of its own at the same position (R3 at row level) and places the parts as rules (a) and (b)
+	 * place page-anchored tables (ec4df76243).  gold-w21's split probes carried only a w:tblPrChange, which Word's
+	 * re-save dropped, unsplit.
+	 * <ul>
+	 * <li><b>Does Word split on open, and on what?</b> compare: the compare's whole markup (w:tblPrChange whose old layout
+	 *   is fixed, w:tblGridChange, kept rows' w:trPrChange and cells' w:tcPrChange, inserted rows' w:ins), rows K I K K K
+	 *   I I at ec4df76243's position; no-gridchange, no-trprchange, no-tcprchange: one piece left out; tblpr-only:
+	 *   gold-w21's form, the control; compare-text (anchored to the text), compare-flow (not floating), compare-tall
+	 *   (the three kept rows tall: ec4df76243's chain).  Read the re-save's table count and each part's page and top.</li>
+	 * <li><b>Where Word places the parts</b>, written as its re-save writes them (touching tables at one position, kept
+	 *   parts fixed, inserted parts autofit): parts-fit (four short parts), parts-tall-third (the third taller than the
+	 *   room below its position: ec4df76243's), parts-tall-first, parts-mid (tblpY 360pt after three paragraphs, the flow
+	 *   short of it), parts-text (anchored to the text).  Read each part's page and top, and the following text's.</li>
+	 * </ul>
+	 */
+	private static Probe floatSplitProbe(String v) {
+		return new Probe("float-split-" + v,
+				"a floating table split by a compare's tracked rows, or its parts as Word's re-save writes them (" + v
+				+ "): read the re-save's table count, each part's page and top", () -> {
+			Doc d = Doc.create(15);
+			floatRevisionId = 9500;
+			int before = "parts-mid".equals(v) ? 3 : 10;
+			for (int i = 1; i <= before; i++) d.para("Before " + i + ": a line of text before the floating tables, long enough to read.").add();
+			java.util.List<String> t = new java.util.ArrayList<>();
+			String P = FLOAT_PAGE_TBLPPR;
+			int[] seven = rowsOf(7, 2);
+			int[] tall = { 2, 2, 16, 16, 16, 2, 2 };
+			switch (v) {
+			case "compare": t.add(compareTbl("A", P, "KIKKKII", seven, false, true, true, true, true)); break;
+			case "no-gridchange": t.add(compareTbl("A", P, "KIKKKII", seven, false, true, false, true, true)); break;
+			case "no-trprchange": t.add(compareTbl("A", P, "KIKKKII", seven, false, true, true, false, true)); break;
+			case "no-tcprchange": t.add(compareTbl("A", P, "KIKKKII", seven, false, true, true, true, false)); break;
+			case "tblpr-only": t.add(compareTbl("A", P, "KIKKKII", seven, false, true, false, false, false)); break;
+			case "compare-text": t.add(compareTbl("A", FLOAT_TEXT_TBLPPR, "KIKKKII", seven, false, true, true, true, true)); break;
+			case "compare-flow": t.add(compareTbl("A", null, "KIKKKII", seven, false, true, true, true, true)); break;
+			case "compare-tall": t.add(compareTbl("A", P, "KIKKKII", tall, false, true, true, true, true)); break;
+			case "parts-fit":
+				t.add(part("A", P, true, 1, 2)); t.add(part("B", P, false, 1, 2));
+				t.add(part("C", P, true, 3, 2)); t.add(part("D", P, false, 2, 2));
+				break;
+			case "parts-tall-third":
+				t.add(part("A", P, true, 1, 2)); t.add(part("B", P, false, 1, 2));
+				t.add(part("C", P, true, 3, 16)); t.add(part("D", P, false, 2, 2));
+				break;
+			case "parts-tall-first": t.add(part("A", P, true, 3, 16)); t.add(part("B", P, false, 2, 2)); break;
+			case "parts-mid":
+				t.add(part("A", P.replace("2280", "7200"), true, 2, 2)); t.add(part("B", P.replace("2280", "7200"), false, 2, 2));
+				break;
+			case "parts-text": t.add(part("A", FLOAT_TEXT_TBLPPR, true, 2, 2)); t.add(part("B", FLOAT_TEXT_TBLPPR, false, 2, 2)); break;
+			default: throw new IllegalArgumentException(v);
+			}
+			// one after another, nothing between: touching tables
+			for (String x : t) d.add(rawTbl(x.substring("<w:tbl>".length(), x.length() - "</w:tbl>".length())));
+			for (int i = 1; i <= 10; i++) d.para("After " + i + ": a line of text after the floating tables, long enough to read.").add();
+			return d.pkg();
+		});
+	}
+
+	// ---------------------------------------------------------------- a row split's space after (17.3.9)
+
+	/** The variants of row-split-space-&lt;variant&gt; (CR-032 phase 6's leftover: gold-w24's tall parts continue one
+	 *  25pt line short; bridge round gold-w25).  @since 17.3.9 */
+	private static String[] rowSplitSpaceVariants() {
+		return new String[] { "cell-s1", "cell-s4", "cell-s7", "cell-s9_5", "cell-s10_5", "cell-s13",
+			"body-s4", "body-s9_5", "body-s13", "cell14-s4", "cell14-s9_5", "cell14-s13" };
+	}
+
+	/**
+	 * row-split-space-&lt;variant&gt; (17.3.9; CR-032 phase 6's leftover, bridge round gold-w25).  gold-w24's tall parts
+	 * split a row at the page's foot one line earlier in Word than in docx4j, where the line's box fits by 3pt but not
+	 * with its paragraph's 10pt space after: does Word count the space after of the last paragraph before a row split
+	 * (as it does at a cell's own foot), or was it a hair of metrics?  Letter, 1in margins (body 72 to 720pt), no
+	 * header or footer.  An exact spacer paragraph, then 30 paragraphs of Liberation Serif 12pt, exact 15pt lines,
+	 * 10pt after (a 25pt pitch), in one cell of a borderless one-column table (cell margins top and bottom 0) or, for
+	 * the body-* controls, in the body; the spacer puts line 25's box s points above the body's foot (s in the name;
+	 * cell14-*: mode 14).  Read the last line on page 1: 25 where it fits, 24 where it moved.
+	 */
+	private static Probe rowSplitSpaceProbe(String v) {
+		return new Probe("row-split-space-" + v,
+				"a row split at the page's foot with the last line's space after (" + v + "): read the last line on page 1",
+				() -> {
+			boolean cell = v.startsWith("cell");
+			Doc d = Doc.create(v.startsWith("cell14") ? 14 : 15);
+			d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 1440);
+			d.sectPr().getPgSz().setCode(null);
+			double slack = Double.parseDouble(v.substring(v.indexOf("-s") + 2).replace('_', '.'));
+			// line 25's box bottom: 72 + spacer + 24 * 25 + 15 = 720 - slack
+			int spacerTwips = (int) Math.round((33 - slack) * 20);
+			d.para().noLabel().font(SERIF, 24).before(0).after(0).line(spacerTwips, STLineSpacingRule.EXACT).add();
+			StringBuilder paras = new StringBuilder();
+			for (int i = 1; i <= 30; i++) {
+				paras.append("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"200\" w:line=\"300\" w:lineRule=\"exact\"/></w:pPr>")
+						.append("<w:r><w:rPr><w:rFonts w:ascii=\"").append(SERIF).append("\" w:hAnsi=\"").append(SERIF)
+						.append("\"/><w:sz w:val=\"24\"/></w:rPr><w:t>").append(String.format("L%02d row-split %s line", i, v))
+						.append("</w:t></w:r></w:p>");
+			}
+			if (cell) {
+				String tbl = "<w:tblPr><w:tblW w:w=\"9360\" w:type=\"dxa\"/><w:tblBorders><w:top w:val=\"nil\"/><w:left w:val=\"nil\"/>"
+						+ "<w:bottom w:val=\"nil\"/><w:right w:val=\"nil\"/><w:insideH w:val=\"nil\"/><w:insideV w:val=\"nil\"/></w:tblBorders>"
+						+ "<w:tblLayout w:type=\"fixed\"/><w:tblCellMar><w:top w:w=\"0\" w:type=\"dxa\"/><w:left w:w=\"108\" w:type=\"dxa\"/>"
+						+ "<w:bottom w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"108\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr>"
+						+ "<w:tblGrid><w:gridCol w:w=\"9360\"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w=\"9360\" w:type=\"dxa\"/></w:tcPr>"
+						+ paras + "</w:tc></w:tr>";
+				d.add(rawTbl(tbl));
+				d.para("After the table.").noLabel().font(SERIF, 24).before(0).after(0).add();
+			} else {
+				for (Object o : rawBlocks(paras.toString())) d.mdp().getContent().add(o);
+			}
+			return d.pkg();
+		});
+	}
+
+	// ---------------------------------------------------------------- comment balloons (17.3.9, CR-100 phase 1)
+
+	/** The variants of comment-balloon-&lt;variant&gt; (docx4j CR-100 phase 1; bridge round gold-n2, markup inline).
+	 *  @since 17.3.9 */
+	private static String[] commentBalloonVariants() {
+		return new String[] {
+			// liveness (CR-100 §3.2)
+			"live-text", "dead-body", "dead-first", "ref-only", "empty-range", "reply-live", "reply-dead-parent",
+			// the page scale and the pane
+			"scale-letter-r720", "scale-letter-r1800", "scale-a4", "scale-a4-landscape", "none",
+			// placement and stacking
+			"stack-line", "stack-lines", "stack-foot", "long", "multi-para",
+			// threads, resolution, authors, the balloon's style
+			"resolved", "authors", "thread-key-first", "thread-key-last", "balloontext-arial", "balloontext-unset",
+			// tracked changes with no comment (D3's question)
+			"cell-ins", "cell-del", "rows", "format-change" };
+	}
+
+	private static final String CB_RPR = "<w:rFonts w:ascii=\"" + Doc.SERIF + "\" w:hAnsi=\"" + Doc.SERIF + "\"/><w:sz w:val=\"24\"/>";
+	private static final String CB_PPR = "<w:pPr><w:spacing w:before=\"0\" w:after=\"200\" w:line=\"276\" w:lineRule=\"auto\"/></w:pPr>";
+	private static final String CB_DATE = "2026-12-11T00:00:00Z";
+	/** Word 365's comment styles as a new document writes them (the probe defines them; BalloonText per variant). */
+	private static final String CB_STYLE_REF = "<w:style w:type=\"character\" w:styleId=\"CommentReference\"><w:name w:val=\"annotation reference\"/>"
+			+ "<w:basedOn w:val=\"DefaultParagraphFont\"/><w:uiPriority w:val=\"99\"/><w:semiHidden/><w:unhideWhenUsed/><w:rPr><w:sz w:val=\"16\"/>"
+			+ "<w:szCs w:val=\"16\"/></w:rPr></w:style>";
+	private static final String CB_STYLE_TEXT = "<w:style w:type=\"paragraph\" w:styleId=\"CommentText\"><w:name w:val=\"annotation text\"/>"
+			+ "<w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"99\"/><w:unhideWhenUsed/><w:pPr><w:spacing w:line=\"240\" w:lineRule=\"auto\"/></w:pPr>"
+			+ "<w:rPr><w:sz w:val=\"20\"/><w:szCs w:val=\"20\"/></w:rPr></w:style>";
+	private static final String CB_STYLE_BALLOON = "<w:style w:type=\"paragraph\" w:styleId=\"BalloonText\"><w:name w:val=\"Balloon Text\"/>"
+			+ "<w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"99\"/><w:semiHidden/><w:unhideWhenUsed/><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" "
+			+ "w:lineRule=\"auto\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"Segoe UI\" w:hAnsi=\"Segoe UI\" w:cs=\"Segoe UI\"/><w:sz w:val=\"18\"/>"
+			+ "<w:szCs w:val=\"18\"/></w:rPr></w:style>";
+
+	/** One comment of a probe: its id, author, initials, paragraphs' texts, parent (index into the list, -1 none), done. */
+	private static final class CbComment {
+		final int id; final String author, initials; final String[] paras; final int parent; final boolean done;
+		CbComment(int id, String author, String initials, int parent, boolean done, String... paras) {
+			this.id = id; this.author = author; this.initials = initials; this.paras = paras; this.parent = parent; this.done = done;
+		}
+		String paraId(int p) { return String.format("1A%02X%04X", id, p + 1); }
+		String lastParaId() { return paraId(paras.length - 1); }
+	}
+
+	private static String cbRun(String t) { return r(CB_RPR, t); }
+	private static String cbStart(int id) { return "<w:commentRangeStart w:id=\"" + id + "\"/>"; }
+	private static String cbEnd(int id) { return "<w:commentRangeEnd w:id=\"" + id + "\"/>"; }
+	private static String cbRef(int id) {
+		return "<w:r><w:rPr><w:rStyle w:val=\"CommentReference\"/></w:rPr><w:commentReference w:id=\"" + id + "\"/></w:r>";
+	}
+	private static String cbP(String content) { return "<w:p>" + CB_PPR + content + "</w:p>"; }
+	/** A live comment over the middle of a sentence: start, text, end, then the reference. */
+	private static String cbLive(int id, String before, String over, String after) {
+		return cbRun(before) + cbStart(id) + cbRun(over) + cbEnd(id) + cbRef(id) + cbRun(after);
+	}
+	private static final String CB_FILL = "The quick brown fox jumps over the lazy dog while the farmer watches from the gate, "
+			+ "and the light falls slowly across the long field behind the barn.";
+
+	/**
+	 * comment-balloon-&lt;variant&gt; (17.3.9; docx4j CR-100 phase 1, bridge round gold-n2 with markup inline).  What Word for
+	 * Windows draws for comments when it prints with markup: which comments get a balloon (the bench's liveness rule,
+	 * CR-100 §3.2), the page's scale and the markup pane over paper sizes and right margins, how balloons stack, run past
+	 * the page's foot, carry long and multi-paragraph text, replies (labelled and keyed by the first or the last
+	 * paragraph's w14:paraId), resolved comments, authors' colours and the BalloonText style; and whether inserted or
+	 * deleted cells, tracked rows or a formatting change bring a balloon or the pane with no comment (D3).  Letter, 1in
+	 * margins, Liberation Serif 12pt, unless the variant says otherwise.  Read: the balloons' labels and boxes, the
+	 * pane's x and width, the content's scale (a line's width against docx4j's), page by page.
+	 */
+	private static Probe commentBalloonProbe(String v) {
+		return new Probe("comment-balloon-" + v,
+				"comment balloons with markup inline (" + v + "): read the balloons, the pane and the page's scale",
+				() -> {
+			Doc d = Doc.create(15);
+			int w = 12240, h = 15840, right = 1440;
+			boolean landscape = false;
+			if (v.equals("scale-letter-r720")) right = 720;
+			if (v.equals("scale-letter-r1800")) right = 1800;
+			if (v.startsWith("scale-a4")) { w = 11906; h = 16838; }
+			if (v.equals("scale-a4-landscape")) { int t = w; w = h; h = t; landscape = true; }
+			d.pageGeometry(w, h, landscape, 1440, right, 1440, 1440);
+			d.sectPr().getPgSz().setCode(null);
+			rawStyle(d, CB_STYLE_REF);
+			rawStyle(d, CB_STYLE_TEXT);
+			if (v.equals("balloontext-arial")) {
+				rawStyle(d, CB_STYLE_BALLOON.replace("Segoe UI", "Arial").replace("w:val=\"18\"", "w:val=\"22\""));
+			} else if (!v.equals("balloontext-unset")) {
+				rawStyle(d, CB_STYLE_BALLOON);
+			}
+			List<CbComment> cs = new ArrayList<>();
+			StringBuilder body = new StringBuilder(cbP(cbRun("comment-balloon-" + v + ". " + CB_FILL)));
+			String alice = "Alice Probe", ap = "AP";
+			switch (v) {
+			case "live-text": case "scale-letter-r720": case "scale-letter-r1800": case "scale-a4": case "scale-a4-landscape":
+			case "balloontext-arial": case "balloontext-unset":
+				body.append(cbP(cbLive(1, "One comment on ", "these four words", " in the middle of a line. " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "A live comment."));
+				break;
+			case "dead-body":
+				body.append(cbP(cbStart(1) + cbRun("A comment whose range ends between paragraphs. " + CB_FILL)));
+				body.append(cbEnd(1));
+				body.append(cbP(cbRef(1) + cbRun("The reference opens this paragraph. " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "A range ending at body level."));
+				break;
+			case "dead-first":
+				body.append(cbP(cbStart(1) + cbRun("A comment whose range ends first in the next paragraph. " + CB_FILL)));
+				body.append(cbP(cbEnd(1) + cbRef(1) + cbRun("The range's end opens this paragraph. " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "A range ending first in its paragraph."));
+				break;
+			case "ref-only":
+				body.append(cbP(cbRun("A comment with a reference and no range") + cbRef(1) + cbRun(". " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "No range, a reference only."));
+				break;
+			case "empty-range":
+				body.append(cbP(cbRun("An empty range") + cbStart(1) + cbEnd(1) + cbRef(1) + cbRun(" in the middle. " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "An empty range."));
+				break;
+			case "reply-live":
+				body.append(cbP(cbRun("A thread on ") + cbStart(1) + cbStart(2) + cbRun("these words") + cbEnd(1) + cbRef(1) + cbEnd(2)
+						+ cbRef(2) + cbRun(". " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "The parent comment."));
+				cs.add(new CbComment(2, "Bob Probe", "BP", 0, false, "A reply to it."));
+				break;
+			case "reply-dead-parent":
+				body.append(cbP(cbStart(1) + cbStart(2) + cbRun("A thread whose parent's range ends between paragraphs. " + CB_FILL)));
+				body.append(cbEnd(1));
+				body.append(cbP(cbRef(1) + cbEnd(2) + cbRef(2) + cbRun("The references open this paragraph. " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "A parent ending at body level."));
+				cs.add(new CbComment(2, "Bob Probe", "BP", 0, false, "Its reply."));
+				break;
+			case "none":
+				body.append(cbP(cbRun("No comment in this document. " + CB_FILL)));
+				break;
+			case "stack-line":
+				body.append(cbP(cbLive(1, "Three ", "comments", " on ") + cbStart(2) + cbRun("one") + cbEnd(2) + cbRef(2) + cbRun(" short ")
+						+ cbStart(3) + cbRun("line") + cbEnd(3) + cbRef(3) + cbRun(". " + CB_FILL)));
+				for (int i = 1; i <= 3; i++) cs.add(new CbComment(i, alice, ap, -1, false, "Comment " + i + " of three on one line."));
+				break;
+			case "stack-lines":
+				for (int i = 1; i <= 6; i++) {
+					body.append("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"276\" w:lineRule=\"auto\"/></w:pPr>"
+							+ cbLive(i, "Line " + i + " has ", "a comment", " on it.") + "</w:p>");
+					cs.add(new CbComment(i, alice, ap, -1, false, "Comment " + i + " on consecutive lines, its text long enough to wrap onto a second line in its balloon."));
+				}
+				break;
+			case "stack-foot":
+				for (int i = 1; i <= 15; i++) body.append(cbP(cbRun("Filler paragraph " + i + ". " + CB_FILL + " " + CB_FILL)));
+				for (int i = 1; i <= 8; i++) {
+					body.append(cbP(cbLive(i, "Near the foot " + i + ": ", "commented", " words. " + CB_FILL)));
+					cs.add(new CbComment(i, alice, ap, -1, false, "Comment " + i + " near the page's foot, where balloons run out of room."));
+				}
+				break;
+			case "long": {
+				body.append(cbP(cbLive(1, "A long comment on ", "these words", ". " + CB_FILL)));
+				StringBuilder t = new StringBuilder();
+				while (t.length() < 500) t.append(CB_FILL).append(' ');
+				cs.add(new CbComment(1, alice, ap, -1, false, t.toString().trim()));
+				break;
+			}
+			case "multi-para":
+				body.append(cbP(cbLive(1, "A comment of three paragraphs on ", "these words", ". " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "The first paragraph of the comment.", "The second paragraph.",
+						"The third paragraph, a little longer than the others so that it wraps in the balloon."));
+				break;
+			case "resolved":
+				body.append(cbP(cbLive(1, "An open comment on ", "these words", ". " + CB_FILL)));
+				body.append(cbP(cbLive(2, "A resolved comment on ", "these words", ". " + CB_FILL)));
+				body.append(cbP(cbRun("A resolved thread on ") + cbStart(3) + cbStart(4) + cbRun("these words") + cbEnd(3) + cbRef(3)
+						+ cbEnd(4) + cbRef(4) + cbRun(". " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "Open."));
+				cs.add(new CbComment(2, alice, ap, -1, true, "Resolved."));
+				cs.add(new CbComment(3, alice, ap, -1, true, "A resolved thread's parent."));
+				cs.add(new CbComment(4, "Bob Probe", "BP", 2, true, "Its reply."));
+				break;
+			case "authors": {
+				String[][] people = { { "Alice Probe", "AP" }, { "Bob Probe", "BP" }, { "Carol Probe", "CP" }, { "Dave Probe", "DP" } };
+				for (int i = 1; i <= 4; i++) {
+					body.append(cbP(cbLive(i, people[i - 1][0] + " comments on ", "these words", ". " + CB_FILL)));
+					cs.add(new CbComment(i, people[i - 1][0], people[i - 1][1], -1, false, "A comment by " + people[i - 1][0] + "."));
+				}
+				break;
+			}
+			case "thread-key-first": case "thread-key-last":
+				body.append(cbP(cbRun("A two-paragraph parent with a reply, on ") + cbStart(1) + cbStart(2) + cbRun("these words") + cbEnd(1)
+						+ cbRef(1) + cbEnd(2) + cbRef(2) + cbRun(". " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "The parent's first paragraph.", "Its second paragraph."));
+				cs.add(new CbComment(2, "Bob Probe", "BP", 0, false, "The reply."));
+				break;
+			case "cell-ins": case "cell-del": {
+				String mark = v.equals("cell-ins") ? "<w:cellIns w:id=\"901\" w:author=\"Probe\" w:date=\"" + CB_DATE + "\"/>"
+						: "<w:cellDel w:id=\"901\" w:author=\"Probe\" w:date=\"" + CB_DATE + "\"/>";
+				String tc = "<w:tc><w:tcPr><w:tcW w:w=\"3120\" w:type=\"dxa\"/></w:tcPr>" + cbP(cbRun("cell")) + "</w:tc>";
+				String tcMarked = "<w:tc><w:tcPr><w:tcW w:w=\"3120\" w:type=\"dxa\"/>" + mark + "</w:tcPr>" + cbP(cbRun("marked cell")) + "</w:tc>";
+				body.append("<w:tbl><w:tblPr><w:tblW w:w=\"9360\" w:type=\"dxa\"/><w:tblBorders><w:top w:val=\"single\" w:sz=\"4\"/>"
+						+ "<w:left w:val=\"single\" w:sz=\"4\"/><w:bottom w:val=\"single\" w:sz=\"4\"/><w:right w:val=\"single\" w:sz=\"4\"/>"
+						+ "<w:insideH w:val=\"single\" w:sz=\"4\"/><w:insideV w:val=\"single\" w:sz=\"4\"/></w:tblBorders><w:tblLayout w:type=\"fixed\"/>"
+						+ "</w:tblPr><w:tblGrid><w:gridCol w:w=\"3120\"/><w:gridCol w:w=\"3120\"/><w:gridCol w:w=\"3120\"/></w:tblGrid>"
+						+ "<w:tr>" + tc + tcMarked + tc + "</w:tr><w:tr>" + tc + tc + tc + "</w:tr></w:tbl>");
+				body.append(cbP(cbRun("After the table. " + CB_FILL)));
+				break;
+			}
+			case "rows": {
+				String trIns = "<w:tr><w:trPr><w:ins w:id=\"902\" w:author=\"Probe\" w:date=\"" + CB_DATE + "\"/></w:trPr>"
+						+ "<w:tc><w:tcPr><w:tcW w:w=\"9360\" w:type=\"dxa\"/></w:tcPr><w:p>" + CB_PPR + "<w:ins w:id=\"903\" w:author=\"Probe\" w:date=\""
+						+ CB_DATE + "\">" + cbRun("an inserted row") + "</w:ins></w:p></w:tc></w:tr>";
+				String trDel = "<w:tr><w:trPr><w:del w:id=\"904\" w:author=\"Probe\" w:date=\"" + CB_DATE + "\"/></w:trPr>"
+						+ "<w:tc><w:tcPr><w:tcW w:w=\"9360\" w:type=\"dxa\"/></w:tcPr><w:p>" + CB_PPR + "<w:del w:id=\"905\" w:author=\"Probe\" w:date=\""
+						+ CB_DATE + "\">" + rDel(CB_RPR, "a deleted row") + "</w:del></w:p></w:tc></w:tr>";
+				String tr = "<w:tr><w:tc><w:tcPr><w:tcW w:w=\"9360\" w:type=\"dxa\"/></w:tcPr>" + cbP(cbRun("a row")) + "</w:tc></w:tr>";
+				body.append("<w:tbl><w:tblPr><w:tblW w:w=\"9360\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>"
+						+ "<w:gridCol w:w=\"9360\"/></w:tblGrid>" + tr + trIns + tr + trDel + tr + "</w:tbl>");
+				body.append(cbP(cbRun("After the table. " + CB_FILL)));
+				break;
+			}
+			case "format-change":
+				body.append(cbP(cbRun("A formatting change: ") + "<w:r><w:rPr>" + CB_RPR + "<w:b/><w:rPrChange w:id=\"906\" w:author=\"Probe\" w:date=\""
+						+ CB_DATE + "\"><w:rPr>" + CB_RPR + "</w:rPr></w:rPrChange></w:rPr><w:t>now bold</w:t></w:r>" + cbRun(". " + CB_FILL)));
+				break;
+			default:
+				throw new IllegalArgumentException(v);
+			}
+			for (int i = 0; i < 3; i++) body.append(cbP(cbRun(CB_FILL + " " + CB_FILL)));
+			for (Object o : rawBlocks(body.toString())) d.mdp().getContent().add(o);
+			cbFinish(d, cs, v.equals("thread-key-first"));
+			return d.pkg();
+		});
+	}
+
+	/** Writes the comments part and its commentsExtended part (keyed by each comment's last paragraph's paraId, as
+	 *  Word writes it, or by the first where keyFirst), where the probe has comments. */
+	private static void cbFinish(Doc d, List<CbComment> cs, boolean keyFirst) throws Exception {
+		if (cs.isEmpty()) return;
+		StringBuilder cx = new StringBuilder("<w:comments " + W_NS
+				+ " xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"" + ">");
+		StringBuilder ex = new StringBuilder("<w15:commentsEx xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\">");
+		for (CbComment c : cs) {
+			cx.append("<w:comment w:id=\"").append(c.id).append("\" w:author=\"").append(c.author).append("\" w:date=\"").append(CB_DATE)
+					.append("\" w:initials=\"").append(c.initials).append("\">");
+			for (int p = 0; p < c.paras.length; p++) {
+				cx.append("<w:p w14:paraId=\"").append(c.paraId(p)).append("\" w14:textId=\"77777777\"><w:pPr><w:pStyle w:val=\"CommentText\"/></w:pPr>");
+				if (p == 0) cx.append("<w:r><w:rPr><w:rStyle w:val=\"CommentReference\"/></w:rPr><w:annotationRef/></w:r>");
+				cx.append("<w:r><w:t xml:space=\"preserve\">").append(esc(c.paras[p])).append("</w:t></w:r></w:p>");
+			}
+			cx.append("</w:comment>");
+			// keyed by the comment's last paragraph's paraId, as Word writes it; thread-key-first keys parent and link by the first
+			boolean first = keyFirst;
+			String key = keyFirst ? c.paraId(0) : c.lastParaId();
+			ex.append("<w15:commentEx w15:paraId=\"").append(key).append("\"");
+			if (c.parent >= 0) {
+				CbComment parent = cs.get(c.parent);
+				ex.append(" w15:paraIdParent=\"").append(keyFirst ? parent.paraId(0) : parent.lastParaId()).append("\"");
+			}
+			ex.append(" w15:done=\"").append(c.done ? "1" : "0").append("\"/>");
+		}
+		cx.append("</w:comments>");
+		ex.append("</w15:commentsEx>");
+		org.docx4j.openpackaging.parts.WordprocessingML.CommentsPart cp = new org.docx4j.openpackaging.parts.WordprocessingML.CommentsPart();
+		Object o = org.docx4j.XmlUtils.unmarshalString(cx.toString(), org.docx4j.jaxb.Context.jc, org.docx4j.wml.Comments.class);
+		if (o instanceof jakarta.xml.bind.JAXBElement) o = ((jakarta.xml.bind.JAXBElement<?>) o).getValue();
+		cp.setJaxbElement((org.docx4j.wml.Comments) o);
+		d.mdp().addTargetPart(cp);
+		org.docx4j.openpackaging.parts.WordprocessingML.CommentsExtendedPart cep = new org.docx4j.openpackaging.parts.WordprocessingML.CommentsExtendedPart();
+		Object e = org.docx4j.XmlUtils.unmarshalString(ex.toString(), org.docx4j.jaxb.Context.jc, org.docx4j.w15.CTCommentsEx.class);
+		if (e instanceof jakarta.xml.bind.JAXBElement) e = ((jakarta.xml.bind.JAXBElement<?>) e).getValue();
+		cep.setJaxbElement((org.docx4j.w15.CTCommentsEx) e);
+		d.mdp().addTargetPart(cep);
+	}
+
+	/** The variants of comment-foot-&lt;variant&gt; (docx4j CR-100 phase 1, round gold-n4).  @since 17.3.9 */
+	private static String[] commentFootVariants() {
+		return new String[] { "fits", "foot-5x8", "foot-5x8-end", "foot-1x40", "huge-top", "line-30", "every-line-3",
+			"foot-5x8-next-busy" };
+	}
+
+	/** A comment's text of n balloon lines or so: tokens "C&lt;id&gt;.&lt;nn&gt;", about 7 to a line, so that what is shown is legible. */
+	private static String cfText(int id, int lines) {
+		StringBuilder t = new StringBuilder();
+		for (int i = 1; i <= lines * 7; i++) t.append(i > 1 ? " " : "").append(String.format("C%d.%02d", id, i));
+		return t.toString();
+	}
+
+	/**
+	 * comment-foot-&lt;variant&gt; (17.3.9; docx4j CR-100 phase 1, bridge round gold-n4, markup inline; Jason: "test what happens
+	 * to balloons that don't fit before the page foot").  What Word for Windows does with balloons that don't fit
+	 * between their anchor and the page's foot: moves them up, carries them to the next page, truncates or shrinks them.
+	 * Letter, 1in margins; every body paragraph one line of Liberation Serif 12pt at exactly 15pt (43 lines a page),
+	 * "Lnnn" numbered through the document; a comment's range is the word "anchor" on its line; a comment's text is
+	 * tokens C&lt;id&gt;.&lt;nn&gt;, about 7 to a balloon line.  fits: 3 one-line comments on lines 38, 40, 42 (the control).
+	 * foot-5x8: comments of about 8 lines on lines 39 to 43, page 2 without comments; -end: the document ends at line 43;
+	 * -next-busy: and lines 44 to 46 (page 2's first) carry one-line comments.  foot-1x40: one comment of about 40
+	 * lines on line 41.  huge-top: one comment of about 120 lines, taller than a page, on line 1.  line-30: 30 one-line
+	 * comments on line 22.  every-line-3: a comment of about 3 lines on each of page 1's 43 lines.
+	 */
+	private static Probe commentFootProbe(String v) {
+		return new Probe("comment-foot-" + v,
+				"balloons past the page's foot (" + v + "): read which comments' text shows, where, on which page",
+				() -> {
+			Doc d = Doc.create(15);
+			d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 1440);
+			d.sectPr().getPgSz().setCode(null);
+			rawStyle(d, CB_STYLE_REF);
+			rawStyle(d, CB_STYLE_TEXT);
+			rawStyle(d, CB_STYLE_BALLOON);
+			int lines = v.equals("foot-5x8-end") ? 43 : v.equals("huge-top") ? 130 : 70;
+			// line -> comments on it: {count, balloon lines each}
+			java.util.Map<Integer, int[]> on = new java.util.HashMap<>();
+			switch (v) {
+			case "fits": for (int l : new int[] { 38, 40, 42 }) on.put(l, new int[] { 1, 1 }); break;
+			case "foot-5x8": case "foot-5x8-end": for (int l = 39; l <= 43; l++) on.put(l, new int[] { 1, 8 }); break;
+			case "foot-5x8-next-busy":
+				for (int l = 39; l <= 43; l++) on.put(l, new int[] { 1, 8 });
+				for (int l = 44; l <= 46; l++) on.put(l, new int[] { 1, 1 });
+				break;
+			case "foot-1x40": on.put(41, new int[] { 1, 40 }); break;
+			case "huge-top": on.put(1, new int[] { 1, 120 }); break;
+			case "line-30": on.put(22, new int[] { 30, 1 }); break;
+			case "every-line-3": for (int l = 1; l <= 43; l++) on.put(l, new int[] { 1, 3 }); break;
+			default: throw new IllegalArgumentException(v);
+			}
+			String ppr = "<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"300\" w:lineRule=\"exact\"/></w:pPr>";
+			List<CbComment> cs = new ArrayList<>();
+			StringBuilder body = new StringBuilder();
+			int id = 0;
+			for (int l = 1; l <= lines; l++) {
+				StringBuilder p = new StringBuilder("<w:p>" + ppr + cbRun(String.format("L%03d ", l)));
+				int[] c = on.get(l);
+				if (c == null) {
+					p.append(cbRun("comment-foot-" + v + " line without a comment."));
+				} else {
+					p.append(cbRun("the "));
+					int first = id + 1;
+					for (int k = 0; k < c[0]; k++) p.append(cbStart(first + k));
+					p.append(cbRun("anchor"));
+					for (int k = 0; k < c[0]; k++) {
+						id++;
+						p.append(cbEnd(id)).append(cbRef(id));
+						cs.add(new CbComment(id, "Alice Probe", "AP", -1, false, cfText(id, c[1])));
+					}
+					p.append(cbRun(" of " + c[0] + (c[0] == 1 ? " comment" : " comments") + " of about " + c[1] + " lines."));
+				}
+				body.append(p).append("</w:p>");
+			}
+			for (Object o : rawBlocks(body.toString())) d.mdp().getContent().add(o);
+			cbFinish(d, cs, false);
+			return d.pkg();
+		});
+	}
+
+	/** The variants of comment-table-&lt;variant&gt; (docx4j CR-100 phase 1, round gold-n5 and Mac run 2).  @since 17.3.9 */
+	private static String[] commentTableVariants() {
+		return new String[] { "cell-to-body", "cell-to-body-reply", "corpus-shape", "cell-to-next-text", "cell-to-next-first",
+			"cell-to-next-after-bookmark", "before-to-cell", "before-to-cell-level", "before-to-body-after-table", "cell-to-cell",
+			"body-control" };
+	}
+
+	private static String ctTc(String content) {
+		return "<w:tc><w:tcPr><w:tcW w:w=\"4680\" w:type=\"dxa\"/></w:tcPr>" + content + "</w:tc>";
+	}
+
+	private static String ctTbl(String rows) {
+		return "<w:tbl><w:tblPr><w:tblW w:w=\"9360\" w:type=\"dxa\"/><w:tblBorders><w:top w:val=\"single\" w:sz=\"4\"/>"
+				+ "<w:left w:val=\"single\" w:sz=\"4\"/><w:bottom w:val=\"single\" w:sz=\"4\"/><w:right w:val=\"single\" w:sz=\"4\"/>"
+				+ "<w:insideH w:val=\"single\" w:sz=\"4\"/><w:insideV w:val=\"single\" w:sz=\"4\"/></w:tblBorders><w:tblLayout w:type=\"fixed\"/>"
+				+ "</w:tblPr><w:tblGrid><w:gridCol w:w=\"4680\"/><w:gridCol w:w=\"4680\"/></w:tblGrid>" + rows + "</w:tbl>";
+	}
+
+	/**
+	 * comment-table-&lt;variant&gt; (17.3.9; docx4j CR-100 phase 1, bridge round gold-n5 and Word for Mac run 2; Jason: "do the
+	 * follow-up tests for comment ranges that cross a table, run on Windows and the Mac").  Word for Mac 16.115.3 and
+	 * Word for Windows drew every referenced comment in gold-n3's probes, while the bench's Mac PDFs leave out comments
+	 * whose range starts in a table cell and ends at body level after the table (04a44a5b5d, df097720f7, with a reply on
+	 * the dead parent).  Each variant puts one comment's range (two for the reply shapes) across a two-by-two table:
+	 * cell-to-body (start in a cell, end at body level after the table, the reference opening the next paragraph);
+	 * cell-to-body-reply (and a reply, its end after the parent's reference); corpus-shape (that, in a shaded first row,
+	 * with a page break after the references, as the corpus documents have it); cell-to-next-text, cell-to-next-first,
+	 * cell-to-next-after-bookmark (the end in the next paragraph after text, first in it, after a bookmark start only);
+	 * before-to-cell (start before the table, end in a cell after text); before-to-cell-level (the end at cell level after
+	 * the cell's paragraph); before-to-body-after-table; cell-to-cell (start in one cell, end in the next); body-control
+	 * (gold-n3's dead-body shape, no table).  Letter, 1in margins, Liberation Serif 12pt.  Read: which comments get a
+	 * balloon, and whether the pane is drawn.
+	 */
+	private static Probe commentTableProbe(String v) {
+		return new Probe("comment-table-" + v,
+				"a comment range across a table (" + v + "): read which comments get a balloon and whether the pane is drawn",
+				() -> {
+			Doc d = Doc.create(15);
+			d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 1440);
+			d.sectPr().getPgSz().setCode(null);
+			rawStyle(d, CB_STYLE_REF);
+			rawStyle(d, CB_STYLE_TEXT);
+			rawStyle(d, CB_STYLE_BALLOON);
+			List<CbComment> cs = new ArrayList<>();
+			cs.add(new CbComment(1, "Alice Probe", "AP", -1, false, "The comment across the table."));
+			StringBuilder b = new StringBuilder(cbP(cbRun("comment-table-" + v + ". " + CB_FILL)));
+			String plainRow = "<w:tr>" + ctTc(cbP(cbRun("Row two, cell one."))) + ctTc(cbP(cbRun("Row two, cell two."))) + "</w:tr>";
+			String after = cbRun("The paragraph after the table. " + CB_FILL);
+			switch (v) {
+			case "cell-to-body":
+				b.append(ctTbl("<w:tr>" + ctTc(cbP(cbStart(1) + cbRun("Cell text where the range starts."))) + ctTc(cbP(cbRun("Other cell.")))
+						+ "</w:tr>" + plainRow));
+				b.append(cbEnd(1)).append(cbP(cbRef(1) + after));
+				break;
+			case "cell-to-body-reply": case "corpus-shape": {
+				cs.add(new CbComment(2, "Bob Probe", "BP", 0, false, "A reply to it."));
+				boolean corpus = v.equals("corpus-shape");
+				String tcpr = corpus ? "<w:tcPr><w:tcW w:w=\"4680\" w:type=\"dxa\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"D9EAF7\"/>"
+						+ "<w:vAlign w:val=\"center\"/></w:tcPr>" : "<w:tcPr><w:tcW w:w=\"4680\" w:type=\"dxa\"/></w:tcPr>";
+				b.append(ctTbl("<w:tr><w:tc>" + tcpr + cbP(cbStart(1) + cbStart(2) + cbRun("Positioning thesis in the first cell.")) + "</w:tc><w:tc>"
+						+ tcpr + cbP(cbRun("Draft for review.")) + "</w:tc></w:tr>" + plainRow));
+				b.append(cbEnd(1)).append(cbP(cbRef(1) + cbEnd(2) + cbRef(2) + (corpus ? "<w:r><w:br w:type=\"page\"/></w:r>" : after)));
+				if (corpus) b.append(cbP(cbRun("A heading on the next page. " + CB_FILL)));
+				break;
+			}
+			case "cell-to-next-text": case "cell-to-next-first": case "cell-to-next-after-bookmark":
+				b.append(ctTbl("<w:tr>" + ctTc(cbP(cbStart(1) + cbRun("Cell text where the range starts."))) + ctTc(cbP(cbRun("Other cell.")))
+						+ "</w:tr>" + plainRow));
+				if (v.equals("cell-to-next-text")) b.append(cbP(cbRun("Some words ") + cbEnd(1) + cbRef(1) + after));
+				else if (v.equals("cell-to-next-first")) b.append(cbP(cbEnd(1) + cbRef(1) + after));
+				else b.append(cbP("<w:bookmarkStart w:id=\"90\" w:name=\"matrix\"/>" + cbEnd(1) + cbRef(1) + after + "<w:bookmarkEnd w:id=\"90\"/>"));
+				break;
+			case "before-to-cell":
+				b.append(cbP(cbRun("Words before the table ") + cbStart(1) + cbRun("where the range starts.")));
+				b.append(ctTbl("<w:tr>" + ctTc(cbP(cbRun("Cell text ") + cbEnd(1) + cbRef(1) + cbRun("where it ends."))) + ctTc(cbP(cbRun("Other cell.")))
+						+ "</w:tr>" + plainRow));
+				b.append(cbP(after));
+				break;
+			case "before-to-cell-level":
+				b.append(cbP(cbRun("Words before the table ") + cbStart(1) + cbRun("where the range starts.")));
+				b.append(ctTbl("<w:tr>" + ctTc(cbP(cbRun("Cell text.")) + cbEnd(1)) + ctTc(cbP(cbRun("Other cell."))) + "</w:tr>" + plainRow));
+				b.append(cbP(cbRef(1) + after));
+				break;
+			case "before-to-body-after-table":
+				b.append(cbP(cbRun("Words before the table ") + cbStart(1) + cbRun("where the range starts.")));
+				b.append(ctTbl("<w:tr>" + ctTc(cbP(cbRun("Cell text."))) + ctTc(cbP(cbRun("Other cell."))) + "</w:tr>" + plainRow));
+				b.append(cbEnd(1)).append(cbP(cbRef(1) + after));
+				break;
+			case "cell-to-cell":
+				b.append(ctTbl("<w:tr>" + ctTc(cbP(cbRun("Cell text ") + cbStart(1) + cbRun("where the range starts."))) + ctTc(cbP(cbRun("Other cell ")
+						+ cbEnd(1) + cbRef(1) + cbRun("where it ends."))) + "</w:tr>" + plainRow));
+				b.append(cbP(after));
+				break;
+			case "body-control":
+				b.append(cbP(cbStart(1) + cbRun("A comment whose range ends between paragraphs. " + CB_FILL)));
+				b.append(cbEnd(1)).append(cbP(cbRef(1) + cbRun("The reference opens this paragraph. " + CB_FILL)));
+				break;
+			default:
+				throw new IllegalArgumentException(v);
+			}
+			for (int i = 0; i < 2; i++) b.append(cbP(cbRun(CB_FILL + " " + CB_FILL)));
+			for (Object o : rawBlocks(b.toString())) d.mdp().getContent().add(o);
+			cbFinish(d, cs, false);
+			return d.pkg();
+		});
+	}
+
+	/** The variants of comment-shape-&lt;variant&gt; (docx4j CR-100 phase 1, round gold-n6 and Mac run 3).  @since 17.3.9 */
+	private static String[] commentShapeVariants() {
+		return new String[] { "exact", "exact-no-reply", "exact-not-last", "plain-p1", "plain-ref", "whole-p1", "minimal-last",
+			"body-control" };
+	}
+
+	private static final String CS_LISTBULLET = "<w:style w:type=\"paragraph\" w:styleId=\"ListBullet\"><w:name w:val=\"List Bullet\"/>"
+			+ "<w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"99\"/><w:unhideWhenUsed/><w:pPr><w:numPr><w:numId w:val=\"1\"/></w:numPr>"
+			+ "<w:contextualSpacing/></w:pPr></w:style>";
+	private static final String CS_HEADING1 = "<w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/>"
+			+ "<w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"9\"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/>"
+			+ "<w:spacing w:before=\"480\" w:after=\"0\"/><w:outlineLvl w:val=\"0\"/></w:pPr><w:rPr><w:rFonts w:ascii=\"" + Doc.SANS + "\" w:hAnsi=\""
+			+ Doc.SANS + "\"/><w:b/><w:bCs/><w:color w:val=\"1F4E79\"/><w:sz w:val=\"28\"/><w:szCs w:val=\"28\"/></w:rPr></w:style>";
+	private static final String CS_NUMBERING = "<w:abstractNum w:abstractNumId=\"8\"><w:multiLevelType w:val=\"singleLevel\"/><w:lvl w:ilvl=\"0\">"
+			+ "<w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:pStyle w:val=\"ListBullet\"/><w:lvlText w:val=\"•\"/><w:lvlJc w:val=\"left\"/>"
+			+ "<w:pPr><w:tabs><w:tab w:val=\"num\" w:pos=\"360\"/></w:tabs><w:ind w:left=\"360\" w:hanging=\"360\"/></w:pPr></w:lvl></w:abstractNum>"
+			+ "<w:num w:numId=\"1\"><w:abstractNumId w:val=\"8\"/></w:num>";
+
+	/**
+	 * comment-shape-&lt;variant&gt; (17.3.9; docx4j CR-100 phase 1, bridge round gold-n6 and Word for Mac run 3; Jason: "run the
+	 * probe copying bf8e56b2fc's shape on both platforms").  bf8e56b2fc_r3_keep_4_5_296_297 is the one corpus document the
+	 * after-a-table rule (CR-100 §3.7) misses: the bench's Mac drew no balloon for its comment 296 nor the reply 297,
+	 * though no table precedes the range's end.  Its shape, copied with made-up words: a List Bullet paragraph (a bullet
+	 * list, numId 1) in which both ranges start mid-paragraph; 296's end at body level after it; then the document's
+	 * last paragraph, Heading 1, opening with 296's reference, 297's end and 297's reference, then text.  Variants change
+	 * one thing each: exact; exact-no-reply (no 297); exact-not-last (a paragraph after the heading); plain-p1 (the first
+	 * paragraph not a list item); plain-ref (the reference paragraph not a heading); whole-p1 (the ranges start at the
+	 * list paragraph's start); minimal-last (gold-n5's body-control shape, but the reference paragraph last in the
+	 * document); body-control (gold-n5's, paragraphs after).  Letter, 1in margins, Liberation Serif.  Read: which
+	 * comments get a balloon, and whether the pane is drawn.
+	 */
+	private static Probe commentShapeProbe(String v) {
+		return new Probe("comment-shape-" + v,
+				"bf8e56b2fc's comment shape (" + v + "): read which comments get a balloon and whether the pane is drawn",
+				() -> {
+			Doc d = Doc.create(15);
+			d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 1440);
+			d.sectPr().getPgSz().setCode(null);
+			rawStyle(d, CB_STYLE_REF);
+			rawStyle(d, CB_STYLE_TEXT);
+			rawStyle(d, CB_STYLE_BALLOON);
+			rawStyle(d, CS_LISTBULLET);
+			rawStyle(d, CS_HEADING1);
+			d.numberingXml(CS_NUMBERING);
+			List<CbComment> cs = new ArrayList<>();
+			boolean reply = !v.equals("exact-no-reply") && !v.equals("minimal-last") && !v.equals("body-control");
+			cs.add(new CbComment(1, "Alice Probe", "AP", -1, false, "Complex comment."));
+			if (reply) cs.add(new CbComment(2, "Alice Probe", "AP", 0, false, "Threaded over complex comment."));
+			StringBuilder b = new StringBuilder(cbP(cbRun("comment-shape-" + v + ". " + CB_FILL)));
+			b.append(cbP(cbRun(CB_FILL)));
+			String starts = cbStart(1) + (reply ? cbStart(2) : "");
+			String listPPr = v.equals("plain-p1") || v.equals("minimal-last") || v.equals("body-control") ? "" : "<w:pPr><w:pStyle w:val=\"ListBullet\"/></w:pPr>";
+			String head = "Probe advantage: tracked controls, combined drafts, merged letters, layered styles, captions, indexes, ";
+			String tail = "custom slots, content boxes, small helpers, guarded drafts, labels and richer layout features.";
+			if (v.equals("whole-p1") || v.equals("minimal-last") || v.equals("body-control")) {
+				b.append("<w:p>" + listPPr + starts + cbRun(head + tail) + "</w:p>");
+			} else {
+				b.append("<w:p>" + listPPr + cbRun(head) + starts + cbRun(tail) + "</w:p>");
+			}
+			b.append(cbEnd(1));
+			String refPPr = v.equals("plain-ref") || v.equals("minimal-last") || v.equals("body-control") ? "" : "<w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr>";
+			String refs = cbRef(1) + (reply ? cbEnd(2) + cbRef(2) : "");
+			b.append("<w:p>" + refPPr + refs + cbRun("3. Capability grid: the probe has the expected basics plus professional depth") + "</w:p>");
+			if (v.equals("exact-not-last") || v.equals("body-control")) {
+				for (int i = 0; i < 2; i++) b.append(cbP(cbRun(CB_FILL + " " + CB_FILL)));
+			}
+			for (Object o : rawBlocks(b.toString())) d.mdp().getContent().add(o);
+			cbFinish(d, cs, false);
+			return d.pkg();
+		});
+	}
+
+	// ---------------------------------------------------------------- fields in footers (17.3.9)
+
+	/** The variants of footer-field-&lt;variant&gt; (the maturity model's Footers × Fields cell; register causes
+	 *  framed-footer-page, formula-field-numpages, H14 and J17; bridge round gold-w22).  @since 17.3.9 */
+	private static String[] footerFieldVariants() {
+		return new String[] { "frame-around-right", "frame-around-center", "frame-none-right-text",
+			"frame-none-left-text", "frame-around-right-long", "frame-alone", "frame-page-x", "frame-sdt", "frame-header",
+			"plain-right", "pxy-center", "pxy-tabs", "pxy-cell", "pxy-tabs-12", "pxy-stored", "pxy-sections",
+			"calc-formula", "calc-if", "calc-format", "calc-pgnumtype", "docprop" };
+	}
+
+	/** Word's built-in Footer style for Letter with 1in margins. */
+	private static final String FOOTER_STYLE = "<w:style w:type=\"paragraph\" w:styleId=\"Footer\"><w:name w:val=\"footer\"/>"
+			+ "<w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"99\"/><w:unhideWhenUsed/><w:pPr><w:tabs>"
+			+ "<w:tab w:val=\"center\" w:pos=\"4680\"/><w:tab w:val=\"right\" w:pos=\"9360\"/></w:tabs>"
+			+ "<w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr></w:style>";
+
+	private static final String TAB_RUN = "<w:r><w:tab/></w:r>";
+
+	/** A complex field: begin, the instruction, and (stored not null) separate and the stored result; then end.  The
+	 *  instruction is given as runs, so that a field can nest inside it (see {@link #instr}). */
+	private static String fld(String instrRuns, String stored) {
+		return "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r>" + instrRuns
+				+ (stored == null ? "" : "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>" + r(null, stored)) + fieldEnd();
+	}
+
+	/** An instruction text run. */
+	private static String instr(String t) {
+		return "<w:r><w:instrText xml:space=\"preserve\">" + esc(t) + "</w:instrText></w:r>";
+	}
+
+	/** A complex field of one instruction run, " instr ". */
+	private static String fld1(String instruction, String stored) {
+		return fld(instr(" " + instruction + " "), stored);
+	}
+
+	private static String fldSimple(String instruction, String stored) {
+		return "<w:fldSimple w:instr=\" " + esc(instruction).replace("\"", "&quot;") + " \">" + r(null, stored) + "</w:fldSimple>";
+	}
+
+	/** A footer (or header) paragraph of the given style, with more w:pPr children (in schema order) and runs. */
+	private static String hfP(String style, String pPrMore, String runs) {
+		return "<w:p><w:pPr><w:pStyle w:val=\"" + style + "\"/>" + pPrMore + "</w:pPr>" + runs + "</w:p>";
+	}
+
+	/** n body lines, exact 14pt, so the last line on each page shows where the body ends. */
+	private static void footerFieldBody(Doc d, String tag, int n) {
+		for (int i = 1; i <= n; i++) {
+			d.para(String.format("%s body line %03d: exact 14pt lines show the body's foot.", tag, i)).noLabel()
+					.font(SERIF, 24).before(0).after(0).line(280, STLineSpacingRule.EXACT).add();
+		}
+	}
+
+	/**
+	 * footer-field-&lt;variant&gt; (17.3.9; the maturity model's Footers × Fields cell, Jason's "Both, footers first";
+	 * register causes framed-footer-page (its proposed probe footer-framed-page), formula-field-numpages, and the ledger
+	 * readings H14 (NUMPAGES measured as MMM) and J17 (IF PAGE = NUMPAGES)).  Letter, margins 1in and bottom 0.8in,
+	 * footer distance 0.5in (3a0f2e4a57's), mode 15, Liberation Serif 12pt, Word's Footer style; three pages of exact
+	 * 14pt body lines (twelve for pxy-tabs-12), so a footer taller than the bottom margin shows as a body line fewer.
+	 * <ul>
+	 * <li>frame-*: a PAGE paragraph in a w:framePr frame, Word's page-number forms: around/right then an empty
+	 * paragraph with a right indent (3a0f2e4a57); around/center then an empty paragraph (e3d87c5d40); none/right y=1
+	 * then a text paragraph (Insert Page Number's form, 5c1db01eb9); none/left then text (3faf9e000d); around/right then
+	 * two lines of text (does the text wrap beside it?); the frame alone; hAnchor=page x=10599; the frame inside a
+	 * Page Numbers (Bottom of Page) w:sdt; in the header (none/right then text).  plain-right: the control, PAGE in a
+	 * right-justified paragraph, no frame.</li>
+	 * <li>pxy-*: "Page X of Y": centred; after two tabs (Footer's centre and right stops); right-justified in a 1.1in
+	 * table cell, where "Page 1 of MMM" would not fit (H14); after tabs over twelve pages; stored results 99 and 88 that
+	 * Word recomputes (complex, w:fldSimple, and fields with no result); two sections, the second restarting at 1, with
+	 * PAGE, SECTIONPAGES and NUMPAGES (a NUMPAGES in an early section).</li>
+	 * <li>calc-*: = formulas over NUMPAGES, PAGE and a bookmark (9405's form); IF PAGE = NUMPAGES and IF with PAGE in
+	 * its text (J17); PAGE's number formats; w:pgNumType upperRoman from 4 with \* Arabic and SECTION.</li>
+	 * <li>docprop: DOCPROPERTY Title, Company, a custom property, and a missing one; TITLE.</li>
+	 * </ul>
+	 * Every stored result is wrong or a marker, so a computed one shows.  Read each page's footer (or header): its text,
+	 * every line's baseline and x, and the body's last baseline on each page.
+	 */
+	private static Probe footerFieldProbe(String v) {
+		return new Probe("footer-field-" + v,
+				"fields in the footer (" + v + "): framed PAGE paragraphs, Page X of Y, formulas, IF, formats, "
+				+ "DOCPROPERTY.  Read each footer's text, baselines and x, and the body's last baseline per page", () -> {
+			Doc d = Doc.create(15);
+			d.pageGeometry(12240, 15840, false, 1440, 1440, 1152, 1440);
+			d.sectPr().getPgSz().setCode(null); // Letter, not A4's paper code
+			d.headerFooterDistance(720, 720);
+			d.documentDefaultRun(SERIF, 24);
+			rawStyle(d, FOOTER_STYLE);
+			String tag = "footer-field-" + v;
+			String pxy = r(null, "Page ") + fld1("PAGE", "1") + r(null, " of ") + fld1("NUMPAGES", "3");
+			String around = "<w:framePr w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"margin\" w:xAlign=\"%s\" w:y=\"1\"/>";
+			String none = "<w:framePr w:wrap=\"none\" w:vAnchor=\"text\" w:hAnchor=\"margin\" w:xAlign=\"%s\" w:y=\"1\"/>";
+			String emptyInd = hfP("Footer", "<w:ind w:right=\"360\"/>", "");
+			String page = fld1("PAGE", "1");
+			String f;
+			int lines = 131; // three pages of 47
+			switch (v) {
+			case "frame-around-right": f = hfP("Footer", String.format(around, "right"), page) + emptyInd; break;
+			case "frame-around-center": f = hfP("Footer", String.format(around, "center"), page) + hfP("Footer", "", ""); break;
+			case "frame-none-right-text":
+				f = hfP("Footer", String.format(none, "right"), page) + hfP("Footer", "", r(null, "FINAL March 27, 2020: the footer's text"));
+				break;
+			case "frame-none-left-text":
+				f = hfP("Footer", String.format(none, "left"), page) + hfP("Footer", "", r(null, "Footer text after a frame at the left"));
+				break;
+			case "frame-around-right-long":
+				f = hfP("Footer", String.format(around, "right"), page) + hfP("Footer", "", r(null, "Footer text two lines long "
+						+ "beside a framed page number at the right: does its first line stop short of the frame, and does "
+						+ "its second line run to the margin?"));
+				break;
+			case "frame-alone": f = hfP("Footer", String.format(around, "right"), page); break;
+			case "frame-page-x":
+				f = hfP("Footer", "<w:framePr w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"page\" w:x=\"10599\" w:y=\"1\"/>", page)
+						+ emptyInd;
+				break;
+			case "frame-sdt":
+				f = "<w:sdt><w:sdtPr><w:id w:val=\"-1182434317\"/><w:docPartObj><w:docPartGallery w:val=\"Page Numbers (Bottom of "
+						+ "Page)\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>"
+						+ hfP("Footer", String.format(around, "right"), page) + "</w:sdtContent></w:sdt>" + emptyInd;
+				break;
+			case "frame-header":
+				d.addHeaderContent(HdrFtrRef.DEFAULT, rawBlocks(hfP("Header", String.format(none, "right"), page)
+						+ hfP("Header", "", r(null, "Header text, the page number framed at the right"))));
+				f = null;
+				break;
+			case "plain-right": f = hfP("Footer", "<w:jc w:val=\"right\"/>", page) + emptyInd; break;
+			case "pxy-center": f = hfP("Footer", "<w:jc w:val=\"center\"/>", pxy); break;
+			case "pxy-tabs": case "pxy-tabs-12":
+				f = hfP("Footer", "", r(null, "Probe Ltd") + TAB_RUN + r(null, "Confidential") + TAB_RUN + pxy);
+				if (v.endsWith("12")) lines = 47 * 11 + 20;
+				break;
+			case "pxy-cell": {
+				String cell = "<w:tc><w:tcPr><w:tcW w:w=\"%d\" w:type=\"dxa\"/></w:tcPr>%s</w:tc>";
+				f = "<w:tbl><w:tblPr><w:tblW w:w=\"9360\" w:type=\"dxa\"/><w:tblLayout w:type=\"fixed\"/><w:tblLook w:val=\"04A0\"/>"
+						+ "</w:tblPr>" + grid(5040, 2736, 1584) + "<w:tr>"
+						+ String.format(cell, 5040, hfP("Footer", "", r(null, "Probe Ltd, a footer table")))
+						+ String.format(cell, 2736, hfP("Footer", "<w:jc w:val=\"center\"/>", r(null, "Confidential")))
+						+ String.format(cell, 1584, hfP("Footer", "<w:jc w:val=\"right\"/>", pxy))
+						+ "</w:tr></w:tbl>" + hfP("Footer", "", "");
+				break;
+			}
+			case "pxy-stored":
+				f = hfP("Footer", "", r(null, "a complex, stored 99: Page ") + fld1("PAGE", "99") + r(null, " of ") + fld1("NUMPAGES", "99"))
+						+ hfP("Footer", "", r(null, "b simple, stored 88: Page ") + fldSimple("PAGE", "88") + r(null, " of ")
+								+ fldSimple("NUMPAGES", "88"))
+						+ hfP("Footer", "", r(null, "c no result: Page ") + fld1("PAGE", null) + r(null, " of ") + fld1("NUMPAGES", null));
+				break;
+			case "pxy-sections": {
+				for (int s = 1; s <= 2; s++) {
+					String label = "S" + s;
+					d.addFooterContent(HdrFtrRef.DEFAULT, rawBlocks(hfP("Footer", "", r(null, label + ": page ") + fld1("PAGE", "1")
+							+ r(null, " of ") + fld1("SECTIONPAGES", "9") + r(null, " in the section; ") + fld1("NUMPAGES", "9")
+							+ r(null, " in the document"))));
+					if (s == 2) d.pageNumberStart(1);
+					footerFieldBody(d, tag + " " + label, s == 1 ? 84 : 131);
+					if (s == 1) d.endSection("nextPage", 0);
+				}
+				return d.pkg();
+			}
+			case "calc-formula":
+				d.add(rawP("<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"280\" w:lineRule=\"exact\"/></w:pPr>"
+						+ r(null, "The bookmark Skip holds ") + "<w:bookmarkStart w:id=\"1\" w:name=\"Skip\"/>" + r(null, "1")
+						+ "<w:bookmarkEnd w:id=\"1\"/>"));
+				lines = 130;
+				f = hfP("Footer", "", r(null, "a NUMPAGES - 1 = ") + fld(instr(" = ") + fld1("NUMPAGES", "3") + instr(" - 1 "), "?"))
+						+ hfP("Footer", "", r(null, "b PAGE + 10 = ") + fld(instr(" = ") + fld1("PAGE", "1") + instr(" + 10 "), "?"))
+						+ hfP("Footer", "", r(null, "c NUMPAGES - PAGE = ") + fld(instr(" = ") + fld1("NUMPAGES", "3") + instr(" - ")
+								+ fld1("PAGE", "1") + instr(" "), "?"))
+						+ hfP("Footer", "", r(null, "d NUMPAGES - Skip = ") + fld(instr(" = ") + fld1("NUMPAGES", "3") + instr(" - Skip "), "-10"));
+				break;
+			case "calc-if":
+				f = hfP("Footer", "", r(null, "a ") + fld(instr(" IF ") + fld1("PAGE", "1") + instr(" = ") + fld1("NUMPAGES", "3")
+						+ instr(" \"End of document\" \"Continued\" "), "Continued"))
+						+ hfP("Footer", "", r(null, "b ") + fld(instr(" IF ") + fld1("PAGE", "1") + instr(" < ") + fld1("NUMPAGES", "3")
+								+ instr(" \"Turn to page ") + fld(instr(" = ") + fld1("PAGE", "1") + instr(" + 1 "), "2")
+								+ instr("\" \"Last page\" "), "STORED"))
+						+ hfP("Footer", "", r(null, "c ") + fld(instr(" IF ") + fld1("NUMPAGES", "3") + instr(" > 1 \"Page ")
+								+ fld1("PAGE", "1") + instr(" of ") + fld1("NUMPAGES", "3") + instr("\" \"\" "), "STORED"));
+				break;
+			case "calc-format":
+				f = hfP("Footer", "", r(null, "roman ") + fld1("PAGE \\* roman", "S") + r(null, ", ROMAN ") + fld1("PAGE \\* ROMAN", "S")
+						+ r(null, ", alphabetic ") + fld1("PAGE \\* alphabetic", "S") + r(null, ", ALPHABETIC ")
+						+ fld1("PAGE \\* ALPHABETIC", "S"))
+						+ hfP("Footer", "", r(null, "ArabicDash ") + fld1("PAGE \\* ArabicDash", "S") + r(null, ", Ordinal ")
+								+ fld1("PAGE \\* Ordinal", "S") + r(null, ", CardText ") + fld1("PAGE \\* CardText", "S")
+								+ r(null, ", total roman ") + fld1("NUMPAGES \\* roman", "S"))
+						+ hfP("Footer", "", r(null, "MERGEFORMAT ") + fld1("PAGE  \\* MERGEFORMAT", "S") + r(null, ", Arabic ")
+								+ fld1("PAGE \\* Arabic", "S") + r(null, ", padded ") + fld1("PAGE \\# \"00\"", "S"));
+				break;
+			case "calc-pgnumtype":
+				d.pageNumberStart(4);
+				d.sectPr().getPgNumType().setFmt(org.docx4j.wml.NumberFormat.UPPER_ROMAN);
+				f = hfP("Footer", "", r(null, "Page ") + fld1("PAGE", "S") + r(null, " of ") + fld1("NUMPAGES", "S")
+						+ r(null, "; Arabic ") + fld1("PAGE \\* Arabic", "S") + r(null, "; section ") + fld1("SECTION", "S"));
+				break;
+			case "docprop":
+				d.pkg().setTitle("Probe Title");
+				d.pkg().addDocPropsCustomPart();
+				d.pkg().getDocPropsCustomPart().setProperty("ProbeProp", "LIVE");
+				d.pkg().addDocPropsExtendedPart();
+				d.pkg().getDocPropsExtendedPart().getContents().setCompany("Probe Company");
+				f = hfP("Footer", "", r(null, "Title: ") + fld1("DOCPROPERTY  Title  \\* MERGEFORMAT", "STORED")
+						+ r(null, "; TITLE: ") + fld1("TITLE", "STORED"))
+						+ hfP("Footer", "", r(null, "Company: ") + fld1("DOCPROPERTY Company", "STORED")
+								+ r(null, "; custom: ") + fld1("DOCPROPERTY ProbeProp", "STORED"))
+						+ hfP("Footer", "", r(null, "Missing: ") + fld1("DOCPROPERTY NoSuchProperty", "STORED"));
+				break;
+			default: throw new IllegalArgumentException(v);
+			}
+			if (f != null) d.addFooterContent(HdrFtrRef.DEFAULT, rawBlocks(f));
+			footerFieldBody(d, tag, lines);
+			return d.pkg();
+		});
+	}
+
+	// ---------------------------------------------------------------- tables in headers (17.3.9)
+
+	/** The variants of header-table-&lt;variant&gt; (the maturity model's Headers × Tables cell; bridge round gold-w23).
+	 *  @since 17.3.9 */
+	private static String[] headerTableVariants() {
+		return new String[] { "basic", "rows3", "rows3-last-empty", "trheight-atleast", "trheight-exact", "empty-fixed",
+			"picture", "picture-vmerge", "tab-overflow-above", "tblind-neg", "pct", "autofit", "cellmar", "spacing-after",
+			"no-p-after", "field-cell", "nested", "float", "valign", "borders-thick" };
+	}
+
+	/** A header-table cell paragraph: the Header style (none when plain), more w:pPr children, runs. */
+	private static String htP(boolean plain, String pPrMore, String runs) {
+		String ppr = (plain ? "" : "<w:pStyle w:val=\"Header\"/>") + pPrMore;
+		return "<w:p>" + (ppr.isEmpty() ? "" : "<w:pPr>" + ppr + "</w:pPr>") + runs + "</w:p>";
+	}
+
+	private static String htC(int w, String tcPrMore, String paras) {
+		return "<w:tc><w:tcPr>" + (w > 0 ? "<w:tcW w:w=\"" + w + "\" w:type=\"dxa\"/>" : "") + tcPrMore + "</w:tcPr>" + paras
+				+ "</w:tc>";
+	}
+
+	private static String htR(String trPr, String... cells) {
+		return "<w:tr>" + (trPr == null ? "" : "<w:trPr>" + trPr + "</w:trPr>") + String.join("", cells) + "</w:tr>";
+	}
+
+	/** The table of header-table-&lt;v&gt;, its cells labelled with tag (H in the header, B for the body twin); a run
+	 *  @PIC@ stands for an 80pt by 40pt inline picture.  Inner XML: w:tblPr, w:tblGrid, rows. */
+	private static String headerTableInner(String v, String tag) {
+		String look = "<w:tblLook w:val=\"04A0\" w:firstRow=\"1\" w:lastRow=\"0\" w:firstColumn=\"1\" w:lastColumn=\"0\" "
+				+ "w:noHBand=\"0\" w:noVBand=\"1\"/>";
+		String fixed = "<w:tblLayout w:type=\"fixed\"/>";
+		String w9360 = "<w:tblW w:w=\"9360\" w:type=\"dxa\"/>", auto = "<w:tblW w:w=\"0\" w:type=\"auto\"/>";
+		boolean plain = v.equals("spacing-after");
+		java.util.function.BiFunction<Integer, Integer, String> text = (r, c) -> htP(plain, "",
+				r(null, tag + " r" + r + " c" + c + (c == 1 ? ": header table cell" : "")));
+		String tblPr = w9360 + BORDERS + fixed + look;
+		String grid = grid(3120, 3120, 3120);
+		StringBuilder rows = new StringBuilder();
+		java.util.function.Function<Integer, String> textRow = r -> htR(null, htC(3120, "", text.apply(r, 1)),
+				htC(3120, "", text.apply(r, 2)), htC(3120, "", text.apply(r, 3)));
+		String empty = htP(plain, "", "");
+		switch (v) {
+		case "basic": case "no-p-after": case "spacing-after": rows.append(textRow.apply(1)); break;
+		case "rows3": for (int r = 1; r <= 3; r++) rows.append(textRow.apply(r)); break;
+		case "rows3-last-empty":
+			rows.append(textRow.apply(1)).append(textRow.apply(2));
+			rows.append(htR(null, htC(3120, "", empty), htC(3120, "", empty), htC(3120, "", empty)));
+			break;
+		case "trheight-atleast":
+			rows.append(htR("<w:trHeight w:val=\"600\"/>", htC(3120, "", text.apply(1, 1)), htC(3120, "", text.apply(1, 2)),
+					htC(3120, "", text.apply(1, 3))));
+			break;
+		case "trheight-exact":
+			rows.append(htR("<w:trHeight w:val=\"360\" w:hRule=\"exact\"/>", htC(3120, "", text.apply(1, 1)
+					+ htP(false, "", r(null, tag + " r1 c1 second line, past the exact height"))), htC(3120, "", text.apply(1, 2)),
+					htC(3120, "", text.apply(1, 3))));
+			break;
+		case "empty-fixed": // 08074964d7: no borders, auto width, fixed, empty cells in a 15pt row
+			tblPr = auto + fixed + "<w:tblLook w:val=\"06A0\" w:firstRow=\"1\" w:lastRow=\"0\" w:firstColumn=\"1\" "
+					+ "w:lastColumn=\"0\" w:noHBand=\"1\" w:noVBand=\"1\"/>";
+			rows.append(htR("<w:trHeight w:val=\"300\"/>", htC(3120, "", htP(false, "<w:ind w:left=\"-115\"/>", "")),
+					htC(3120, "", htP(false, "<w:jc w:val=\"center\"/>", "")),
+					htC(3120, "", htP(false, "<w:ind w:right=\"-115\"/><w:jc w:val=\"right\"/>", ""))));
+			break;
+		case "picture": // 545: a picture row at least 704 twips
+			rows.append(htR("<w:trHeight w:val=\"704\"/>", htC(3120, "", htP(false, "", r(null, "@PIC@"))),
+					htC(3120, "", text.apply(1, 2)), htC(3120, "", htP(false, "<w:jc w:val=\"right\"/>", r(null, tag + " r1 c3")))));
+			rows.append(textRow.apply(2));
+			break;
+		case "picture-vmerge": { // 12591: no borders, auto width, negative indent, a picture in a merged cell
+			tblPr = auto + "<w:tblInd w:w=\"-601\" w:type=\"dxa\"/>" + look;
+			grid = grid(709, 3500, 2500, 2651);
+			String span = "<w:gridSpan w:val=\"2\"/>";
+			rows.append(htR(null, htC(4209, span + "<w:vMerge w:val=\"restart\"/>", htP(false, "", r(null, "@PIC@"))),
+					htC(5151, span, htP(false, "", r(null, tag + " r1: the title beside the picture")))));
+			rows.append(htR(null, htC(4209, span + "<w:vMerge/>", empty), htC(2500, "", empty), htC(2651, "", empty)));
+			rows.append(htR(null, htC(4209, span + "<w:vMerge/>", empty), htC(2500, "", text.apply(3, 3)),
+					htC(2651, "", text.apply(3, 4))));
+			break;
+		}
+		case "tab-overflow-above": rows.append(textRow.apply(1)); break;
+		case "tblind-neg":
+			tblPr = auto + "<w:tblInd w:w=\"-601\" w:type=\"dxa\"/>" + BORDERS + look;
+			rows.append(textRow.apply(1));
+			break;
+		case "pct":
+			tblPr = "<w:tblW w:w=\"5200\" w:type=\"pct\"/><w:tblInd w:w=\"-340\" w:type=\"dxa\"/>" + BORDERS + look;
+			rows.append(textRow.apply(1)).append(textRow.apply(2));
+			break;
+		case "autofit":
+			tblPr = auto + BORDERS + look;
+			rows.append(htR(null, htC(0, "", htP(false, "", r(null, tag + " a"))), htC(0, "", htP(false, "", r(null, tag
+					+ " a middle cell with more words in it"))), htC(0, "", htP(false, "", r(null, tag + " right")))));
+			break;
+		case "cellmar":
+			tblPr = w9360 + BORDERS + fixed + "<w:tblCellMar><w:top w:w=\"113\" w:type=\"dxa\"/><w:left w:w=\"108\" "
+					+ "w:type=\"dxa\"/><w:bottom w:w=\"113\" w:type=\"dxa\"/><w:right w:w=\"108\" w:type=\"dxa\"/></w:tblCellMar>" + look;
+			rows.append(textRow.apply(1)).append(textRow.apply(2));
+			break;
+		case "field-cell":
+			rows.append(htR(null, htC(3120, "", text.apply(1, 1)), htC(3120, "", text.apply(1, 2)),
+					htC(3120, "", htP(false, "<w:jc w:val=\"right\"/>", r(null, "Page ") + fld1("PAGE", "1") + r(null, " of ")
+							+ fld1("NUMPAGES", "9")))));
+			break;
+		case "nested": {
+			String inner = "<w:tbl><w:tblPr><w:tblW w:w=\"2800\" w:type=\"dxa\"/>" + BORDERS + fixed + look + "</w:tblPr>"
+					+ grid(1400, 1400) + htR(null, htC(1400, "", htP(false, "", r(null, tag + " n1"))), htC(1400, "", htP(false, "",
+					r(null, tag + " n2")))) + htR(null, htC(1400, "", htP(false, "", r(null, tag + " n3"))), htC(1400, "",
+					htP(false, "", r(null, tag + " n4")))) + "</w:tbl>";
+			rows.append(htR(null, htC(3120, "", text.apply(1, 1)), htC(3120, "", inner + empty), htC(3120, "", text.apply(1, 3))));
+			break;
+		}
+		case "float":
+			tblPr = "<w:tblpPr w:leftFromText=\"180\" w:rightFromText=\"180\" w:vertAnchor=\"page\" w:horzAnchor=\"margin\" "
+					+ "w:tblpY=\"360\"/>" + w9360 + BORDERS + fixed + look;
+			rows.append(textRow.apply(1));
+			break;
+		case "valign":
+			rows.append(htR("<w:trHeight w:val=\"900\"/>", htC(3120, "", text.apply(1, 1)),
+					htC(3120, "<w:vAlign w:val=\"center\"/>", text.apply(1, 2)), htC(3120, "<w:vAlign w:val=\"bottom\"/>",
+					text.apply(1, 3))));
+			break;
+		case "borders-thick":
+			tblPr = w9360 + BORDERS.replace("w:sz=\"4\"", "w:sz=\"24\"") + fixed + look;
+			rows.append(textRow.apply(1)).append(textRow.apply(2));
+			break;
+		default: throw new IllegalArgumentException(v);
+		}
+		return "<w:tblPr>" + tblPr + "</w:tblPr>" + grid + rows;
+	}
+
+	/** Replaces each run whose only text is @PIC@, in t and its nested tables, with an 80pt by 40pt inline picture. */
+	private static void placePictures(Doc d, Tbl t) throws Exception {
+		for (Object tr : t.getContent()) {
+			Object trv = org.docx4j.XmlUtils.unwrap(tr);
+			if (!(trv instanceof org.docx4j.wml.Tr)) continue;
+			for (Object tc : ((org.docx4j.wml.Tr) trv).getContent()) {
+				Object tcv = org.docx4j.XmlUtils.unwrap(tc);
+				if (!(tcv instanceof Tc)) continue;
+				for (Object b : ((Tc) tcv).getContent()) {
+					Object bv = org.docx4j.XmlUtils.unwrap(b);
+					if (bv instanceof Tbl) placePictures(d, (Tbl) bv);
+					if (!(bv instanceof P)) continue;
+					java.util.List<Object> pc = ((P) bv).getContent();
+					for (int i = 0; i < pc.size(); i++) {
+						Object rv = org.docx4j.XmlUtils.unwrap(pc.get(i));
+						if (!(rv instanceof R)) continue;
+						StringBuilder sb = new StringBuilder();
+						for (Object rc : ((R) rv).getContent()) {
+							Object x = org.docx4j.XmlUtils.unwrap(rc);
+							if (x instanceof org.docx4j.wml.Text) sb.append(((org.docx4j.wml.Text) x).getValue());
+						}
+						if ("@PIC@".equals(sb.toString())) pc.set(i, d.inlineImage(200, 100, 1600));
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * header-table-&lt;variant&gt; (17.3.9; the maturity model's Headers × Tables cell, Jason's "Both, footers first";
+	 * the ledger reading G3/J3 "a header table's last row measures short", and the corpus shapes of 545 (a picture row
+	 * 2.3pt short), 08074964d7 (empty fixed cells, the body 9pt high), 12591 (a paragraph of tabs past the margin above
+	 * the table)).  Letter, top margin 0.5in and header distance 0.25in, so every header here reaches below the top
+	 * margin and its measured height shows in where the body starts; mode 15, Liberation Serif 12pt; the Header style
+	 * as Word 2013 writes it (no space after, single lines).  The header: the variant's table, then an empty Header
+	 * paragraph (none for no-p-after).  The body: three exact 14pt lines, the same table as the body twin (cells
+	 * labelled B, the header's H; none for float), then lines to the end of page 2.  Variants, one thing each against basic (one row of
+	 * three fixed 2.17in cells, single borders): rows3; rows3-last-empty; trheight-atleast (30pt); trheight-exact (18pt
+	 * with two lines in a cell); empty-fixed; picture (an 80x40pt inline picture in a row at least 704 twips);
+	 * picture-vmerge (12591's table: no borders, auto width, tblInd -601, the picture in a merged cell over three rows);
+	 * tab-overflow-above (12591's paragraph of twenty tabs and spaces above basic's table); tblind-neg; pct (104%,
+	 * tblInd -340: 545's); autofit; cellmar (5.65pt top and bottom); spacing-after (no style: 10pt after, 1.15 lines);
+	 * no-p-after (the header ends with the table); field-cell (Page X of Y right-justified in a cell); nested (a 2x2
+	 * table in the middle cell); float (page-anchored at 18pt); valign (a 45pt row, top/centre/bottom); borders-thick
+	 * (3pt borders).  Read the header's lines and borders (y), the body's first baseline on pages 1 and 2, and the body
+	 * twin's rows.
+	 */
+	private static Probe headerTableProbe(String v) {
+		return new Probe("header-table-" + v,
+				"a table in the header (" + v + ") reaching below the top margin, with its body twin.  Read the header's "
+				+ "lines and borders, the body's first baseline on pages 1 and 2, and the twin's rows", () -> {
+			Doc d = Doc.create(15);
+			d.pageGeometry(12240, 15840, false, 720, 1440, 1440, 1440);
+			d.sectPr().getPgSz().setCode(null);
+			d.headerFooterDistance(360, 720);
+			d.documentDefaultRun(SERIF, 24);
+			org.docx4j.wml.Style hs = d.pkg().getMainDocumentPart().getStyleDefinitionsPart().getStyleById("Header");
+			org.docx4j.wml.PPrBase.Spacing sp = F.createPPrBaseSpacing();
+			sp.setAfter(BigInteger.ZERO);
+			sp.setLine(BigInteger.valueOf(240));
+			sp.setLineRule(STLineSpacingRule.AUTO);
+			hs.getPPr().setSpacing(sp);
+			String above = "";
+			if (v.equals("tab-overflow-above")) {
+				StringBuilder tabs = new StringBuilder();
+				for (int i = 0; i < 20; i++) tabs.append(TAB_RUN);
+				above = htP(false, "<w:ind w:left=\"-567\"/>", tabs + r(null, " ".repeat(124)));
+			}
+			String after = v.equals("no-p-after") ? "" : htP(v.equals("spacing-after"), "", "");
+			java.util.List<Object> header = rawBlocks(above + "<w:tbl>" + headerTableInner(v, "H") + "</w:tbl>" + after);
+			for (Object o : header) if (org.docx4j.XmlUtils.unwrap(o) instanceof Tbl) placePictures(d, (Tbl) org.docx4j.XmlUtils.unwrap(o));
+			d.addHeaderContent(HdrFtrRef.DEFAULT, header);
+			footerFieldBody(d, v, 3);
+			if (!v.equals("float")) { // a page-anchored twin would float onto the header
+				Tbl twin = d.add(rawTbl(headerTableInner(v, "B")));
+				placePictures(d, twin);
+			}
+			footerFieldBody(d, v + " after twin", 84);
+			return d.pkg();
+		});
+	}
+
 	/** w:tblPr's children in their schema order (CT_TblPr), so a variant can replace or add one by name. */
 	private static final String[] TBLPR_ORDER = { "tblStyle", "tblpPr", "tblOverlap", "bidiVisual", "tblStyleRowBandSize",
 			"tblStyleColBandSize", "tblW", "jc", "tblCellSpacing", "tblInd", "tblBorders", "shd", "tblLayout", "tblCellMar",
@@ -13517,7 +14668,9 @@ public final class Corpus {
 	public static void generate(File dir) throws Exception {
 		dir.mkdirs();
 		try (PrintWriter idx = new PrintWriter(new FileWriter(new File(dir, "corpus.txt")))) {
+			String only = System.getProperty("fidelity.generate.only"); // a prefix of the probes' ids, else every probe
 			for (Probe p : PROBES) {
+				if (only != null && !p.id.startsWith(only)) continue;
 				WordprocessingMLPackage pkg = p.build();
 				File out = new File(dir, p.id + ".docx");
 				Docx4J.save(pkg, out);
