@@ -317,6 +317,63 @@ So, on the Windows basis (D6), D7's rule is (b), not the Mac's (a). It goes back
   to the page's height. The first layout's area tree gives what each step needs: anchors' pages and lines, and the
   balloons' heights from their text.
 
+### 3.6 Word for Mac 16.115.3 on the same probes (2026-12-11)
+
+Jason: "see what Word on the Mac does with some same documents".
+
+**The run:**
+- **Probes:** gold-n3's 27 and gold-n4's 8, byte-identical. These are purpose-built inputs; corpus documents never
+  go to the Mac (`word_for_mac_automation.md` §7).
+- **Machine and driver:** Word for Mac 16.115.3 (16.115.26112915), driven over ssh by docx4j's own exporter
+  `mac_pdf_batch.py`. Bundle `mac-cr100.tar.gz`, sha256 58622841824931c4985f920cc9826d9ab5c3cd33be36dd5da81a64af31ffae8e.
+- **Per document:** open; set the window's view as the Windows goldens set theirs (revisions and comments shown, final,
+  revisions inline); save as PDF. Word read the settings back as set.
+- **Result:** 35 of 35 PDFs, 14:45 to 14:46 AEDT. Archived at `~/claude-scratch-archive/docx4j/cr100-mac-run1/`.
+- **Font:** the Mac has no Liberation Serif, so the body is set in Times New Roman. Line breaks differ slightly; none
+  of the readings below depends on them.
+
+**As on Windows (§3.5):**
+- **Liveness:** every referenced comment gets a balloon. That includes dead-body, dead-first and reply-dead-parent.
+  So §3.2's liveness rule is not reproduced on 16.115.3 for these shapes, though it fitted 151 of 151 of the bench's
+  documents on 16.114.
+  - **What may explain it:** the corpus documents the bench drew without a pane have a different shape from these
+    probes. Their ranges start inside a table cell and end at body level after the table. 04a44a5b5d and
+    df097720f7 both do this, with a reply on the dead parent. The probes' dead ranges only end between paragraphs.
+  - **Settling it** needs a further probe set, run on both Macs' and Windows' Word: ranges across a table.
+- **No pane:** none, rows and format-change get no pane.
+- **Threads:** replies are keyed by the last paragraph's paraId.
+- **Resolved comments:** faded, with text grey 0.749.
+- **Balloon text:** the label is bold in BalloonText's face, and the comment's text is in the document's default face.
+- **Page foot:** the same push-up to the text area's band and the same cutting to one line. foot-5x8: five whole
+  balloons, 327.6 to 639.0.
+
+**Unlike Windows:**
+- **Scale and position:** §3.2's laws hold, and the measured tops match jubarte's table.
+  - Letter: 215, 224 and 229/300 for right margins of 0.5, 1 and 1.25in, with tops 469, 416 and 388px.
+  - A4: 223/300, top 452px.
+  - A4 landscape: 241/300, top 244px.
+  - The content starts at x 0.96.
+  - The pane is exactly k·H tall.
+- **The pane:** 259.4 page units wide, not the 257.3 §3.2 gives (193.71 on paper on Letter at 224/300), and it ends
+  inside the paper (x 603.07).
+- **Plain inserted or deleted cells** (cell-ins, cell-del) bring the pane, with no balloon, as §3.2 says. Windows
+  brings neither.
+- **The label's face:** where BalloonText is unset, Times New Roman, as §3.2 says; Windows uses Segoe UI.
+- **A reply's label:** "[BP1R2]" (the thread's number, R, the place in the thread); Windows writes "[BP2R1]"
+  (its own number, R, the parent's).
+- **Inks:** in authors, the first author took 498205, then CC3595, 7160E8 and 038387. Windows, with a fresh Word for
+  each job, gave D13438, 0078D4, 5C2E91 and 498205. The Mac's Word was not fresh (earlier runs had other authors), so
+  this fits §3.2's finding that ink slots follow the Word session. Tints are the inks' as on Windows.
+- **Cut balloons are kept:**
+  - Each cut balloon ends "... [n]". The PDF then gains pages, A4 (the Mac's own paper, not the document's Letter),
+    one entry for each cut comment: "Page 1: [n] Commented [AP30]", the author, the date ("11/12/2026 00:00:00",
+    the stored UTC time in the Mac's d/m/y locale), and the comment's full text.
+  - every-line-3 gains 5 pages, line-30 2, and huge-top 2 (its balloon cut at 425 of 840 tokens on page 1, as on
+    Windows).
+  - Windows draws "..." and loses the rest.
+  - The numbering follows the cutting: in line-30 [1] is AP30, the stack's end; in every-line-3, where all are cut,
+    [1] is AP1.
+
 ## 4. What docx4j would do
 
 **Scope:** PDF via FO, on request (D2). HTML output is not in scope (D1). The model, text extraction and the
