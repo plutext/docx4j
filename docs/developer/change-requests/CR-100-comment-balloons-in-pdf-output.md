@@ -374,6 +374,44 @@ Jason: "see what Word on the Mac does with some same documents".
   - The numbering follows the cutting: in line-30 [1] is AP30, the stack's end; in every-line-3, where all are cut,
     [1] is AP1.
 
+### 3.7 Ranges across a table, on both (2026-12-11)
+
+Jason: "then do the follow-up tests for comment ranges that cross a table, run on Windows and the Mac".
+
+**The runs.** 11 probes, `comment-table-*` (`Corpus.commentTableProbe`), ran:
+- on Windows as bridge round gold-n5 (Word 16.0.20326.20440, controls as gold-w21's);
+- on the Mac as cr100-mac-run2 (Word for Mac 16.115.3; bundle sha256 3c352650a2654704e4ee01d1c2e39eafc11dfab525f474f5377b3d1c49d6a70c).
+Archived at `~/claude-scratch-archive/docx4j/gold-n5-results/` and `cr100-mac-run2/`.
+
+| Probe: where the range starts and ends | Windows | Mac |
+|---|---|---|
+| cell-to-body: a cell; body level after the table | balloon | **none, no pane** |
+| cell-to-body-reply: the same, with a reply | both | **none, no pane** |
+| corpus-shape: the corpus documents' shape (shaded row, a reply, a page break after the references) | both | **none, no pane** |
+| before-to-body-after-table: before the table; body level after it | balloon | **none, no pane** |
+| cell-to-next-first: a cell; first in the paragraph after the table | balloon | **none, no pane** |
+| cell-to-next-after-bookmark: a cell; after only a bookmark start in that paragraph | balloon | **none, no pane** |
+| cell-to-next-text: a cell; after text in the paragraph after the table | balloon | balloon |
+| before-to-cell: before the table; in a cell after text | balloon | balloon |
+| before-to-cell-level: before the table; at cell level after the cell's paragraph | balloon | balloon |
+| cell-to-cell: one cell; the next | balloon | balloon |
+| body-control: a paragraph; body level between paragraphs, no table | balloon | balloon |
+
+**The rules:**
+- **Windows:** every referenced comment gets a balloon (§3.5 holds).
+- **The Mac:** a comment whose range ends straight after a table gets none, and neither do its replies. "Straight
+  after" means with nothing between the table's end and the range's end but other range or bookmark starts: at body
+  level, or first in the next paragraph. A document whose only comments are of this kind gets no pane.
+
+**What this settles:**
+- §3.2's Mac liveness rule held for the bench's documents (151 of 151) because their dead ends follow tables:
+  04a44a5b5d and df097720f7 are corpus-shape.
+- Read as "a range end at body level, or first in its paragraph, is dead", the rule is too broad. A dead end that
+  doesn't follow a table is drawn: body-control here, and gold-n3's dead-body and dead-first on 16.115.3.
+- So the `mac` target (D7) takes this narrower rule, not §3.2's wording.
+- **On Windows,** Word's re-save moves a body-level end after the table to the start of the next paragraph
+  (cell-to-body, before-to-body-after-table, corpus-shape).
+
 ## 4. What docx4j would do
 
 **Scope:** PDF via FO, on request (D2). HTML output is not in scope (D1). The model, text extraction and the
@@ -396,7 +434,8 @@ other outputs are untouched.
   second, as absolutely positioned containers in the pane. No fork change; one more layout for a commented document
   with markup on.
 - Liveness decides which comments get one (D7): by default Word for Windows' rule, every referenced comment
-  (§3.5); with the Mac target, the bench's rule (§3.2). A document with none gets no pane and no scale.
+  (§3.5); with the Mac target, none for a range that ends straight after a table, nor for its replies (§3.7, which
+  narrows §3.2's wording). A document with none gets no pane and no scale.
 
 **What a balloon holds:** the label ("Commented [initials#]" and its reply form), the comment's paragraphs in the
 comments part's formatting scaled by `k`, the author's colour and tint, the connector and the range's tint, faded
