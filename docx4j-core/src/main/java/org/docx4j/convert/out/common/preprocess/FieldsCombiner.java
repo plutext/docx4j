@@ -58,6 +58,37 @@ public class FieldsCombiner {
 	
 	protected static final CombineVisitor COMBINE_VISITOR = new CombineVisitor();
 	
+	/**
+	 * The header and footer parts the main document relates to, combined by a visitor in header and footer mode
+	 * ({@link CombineVisitor#CombineVisitor(WordprocessingMLPackage, boolean)}).
+	 *
+	 * @since 17.3.9 (CR-099 phase 3)
+	 */
+	static void combineHeadersAndFooters(WordprocessingMLPackage wmlPackage) {
+		if (wmlPackage == null || wmlPackage.getMainDocumentPart() == null
+				|| wmlPackage.getMainDocumentPart().getRelationshipsPart() == null) {
+			return;
+		}
+		org.docx4j.openpackaging.parts.relationships.RelationshipsPart rels = wmlPackage.getMainDocumentPart().getRelationshipsPart();
+		CombineVisitor visitor = new CombineVisitor(wmlPackage, true);
+		for (org.docx4j.relationships.Relationship r : rels.getRelationships().getRelationship()) {
+			org.docx4j.openpackaging.parts.Part part = rels.getPart(r);
+			Object root = null;
+			if (part instanceof org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart) {
+				root = ((org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart) part).getJaxbElement();
+			} else if (part instanceof org.docx4j.openpackaging.parts.WordprocessingML.FooterPart) {
+				root = ((org.docx4j.openpackaging.parts.WordprocessingML.FooterPart) part).getJaxbElement();
+			}
+			if (root == null) continue;
+			try {
+				TraversalUtil.visit(root, visitor);
+			} catch (RuntimeException e) {
+				// the package-wide pass combines it as any other part
+				log.warn("Header or footer " + part.getPartName().getName() + " not combined first: " + e.getMessage());
+			}
+		}
+	}
+
 	/** Combine complex fields to w:fldSimple
 	 * 
 	 */
@@ -70,6 +101,10 @@ public class FieldsCombiner {
 		// before combining: the operands of a resultless IF are themselves fields, and
 		// combining them first would turn them into live fldSimples we then paint
 		removeResultlessIfFields(wmlPackage);
+		// headers and footers first, where Word evaluates the fields on every page (CR-099): their nested fields of the
+		// kinds evaluated there fold in evaluated, and a field over the page or the page count is locked, so that the
+		// writer keeps its stored result; the pass after leaves a w:fldSimple as it is.  @since 17.3.9
+		combineHeadersAndFooters(wmlPackage);
 		// CR-021: ALL - rewrites the exporter's copy, so fields combine in every branch
 		TraversalUtil.visit(wmlPackage, false, new CombineVisitor(wmlPackage), McMode.ALL);
 		
@@ -454,14 +489,35 @@ public class FieldsCombiner {
 		/** The context a nested field with no stored result is evaluated against (CR-067); null evaluates none. */
 		private final FieldContext context;
 
+		/** Header and footer mode (CR-099): see {@link #CombineVisitor(WordprocessingMLPackage, boolean)} */
+		private final boolean headerFooter;
+
 		public CombineVisitor() {
 			this(null);
 		}
 
 		/** @since 17.3.5 (CR-067): nested fields fold into their outer field's instruction, evaluated against the package where they store no result */
 		public CombineVisitor(WordprocessingMLPackage pkg) {
-			this.context = pkg == null ? null : FieldContext.of(pkg).readBookmarks();
+			this(pkg, false);
 		}
+
+		/**
+		 * In header and footer mode (a header's or footer's paragraphs), as Word evaluates the fields there on every
+		 * page: a nested DOCPROPERTY, TITLE, {@code =} or IF folds in evaluated, not as stored, where docx4j can
+		 * evaluate it; and an outer field with a nested field docx4j can't evaluate before layout (PAGE, NUMPAGES,
+		 * SECTIONPAGES) is locked ({@code w:fldLock}), so that the writer keeps its stored result (CR-099 D4, D5). A
+		 * begin's own {@code w:fldLock} is carried too.
+		 *
+		 * @since 17.3.9 (CR-099 phase 3)
+		 */
+		public CombineVisitor(WordprocessingMLPackage pkg, boolean headerFooter) {
+			this.context = pkg == null ? null : FieldContext.of(pkg).readBookmarks();
+			this.headerFooter = headerFooter;
+		}
+
+		/** The nested fields header and footer mode folds in evaluated (CR-099 D2). */
+		private static final java.util.Set<String> EVALUATED_NESTED = java.util.Collections.unmodifiableSet(
+				new java.util.HashSet<String>(java.util.Arrays.asList("DOCPROPERTY", "TITLE", "=", "IF")));
 
 		/** One open complex field: its instruction so far, its result runs, and whether its separate was seen. */
 		private static final class Frame {
@@ -470,6 +526,8 @@ public class FieldsCombiner {
 			boolean separated;
 			/** The begin {@code w:fldChar}'s {@code w:dirty}: carried to the {@code w:fldSimple} (CR-089 phase 10) */
 			boolean dirty;
+			/** Header and footer mode: the begin's {@code w:fldLock}, or a nested field known only after layout (CR-099) */
+			boolean locked;
 		}
 
 	    private final static QName _RInstrText_QNAME = 
@@ -595,6 +653,7 @@ public class FieldsCombiner {
 							}
 							frame = new Frame();
 							frame.dirty = isDirty((R) item);
+							if (headerFooter) frame.locked = isLocked((R) item);
 						} else if (STFldCharType.SEPARATE.equals(fldCharType)) {
 							if (frame != null) frame.separated = true;
 						} else if (STFldCharType.END.equals(fldCharType)) {
@@ -611,6 +670,7 @@ public class FieldsCombiner {
 												|| (!frame.separated && evaluable(frame.instr)))) {
 									Object simple = createFldSimple(frame.instr.toString(), frame.result);
 									if (frame.dirty) ((CTSimpleField) simple).setDirty(Boolean.TRUE);
+									if (frame.locked) ((CTSimpleField) simple).setFldLock(Boolean.TRUE);
 									pResult.add(simple);
 									haveChanges = true;
 									markIdx = i + 1;
@@ -621,7 +681,10 @@ public class FieldsCombiner {
 								Frame inner = frame;
 								frame = outer.pop();
 								if (frame.separated) frame.result.addAll(inner.result);
-								else frame.instr.append(FieldContext.asOperand(operandOf(inner)));
+								else {
+									frame.instr.append(FieldContext.asOperand(operandOf(inner)));
+									if (headerFooter && (inner.locked || !evaluable(inner.instr) || keptStored(inner.instr))) frame.locked = true;
+								}
 							}
 						}
 					} else if (frame != null) {
@@ -645,6 +708,7 @@ public class FieldsCombiner {
 						inner.instr.append(nested.getInstr() == null ? "" : nested.getInstr());
 						inner.result.addAll(nested.getContent());
 						frame.instr.append(FieldContext.asOperand(operandOf(inner)));
+						if (headerFooter && (nested.isFldLock() || !evaluable(inner.instr) || keptStored(inner.instr))) frame.locked = true;
 					}
 				} else if (item instanceof JAXBElement && ((JAXBElement) item).getValue() instanceof P.Hyperlink) {
 					processContent(((P.Hyperlink) ((JAXBElement) item).getValue()).getContent());
@@ -657,15 +721,48 @@ public class FieldsCombiner {
 			}
 		}
 
+		/**
+		 * Header and footer mode: whether a nested field is a DOCPROPERTY that keeps its stored result there (a date, a
+		 * live statistic: {@code AbstractFldSimpleWriter#storedInHeaderFooter}). Its outer field is then locked too: Word
+		 * computes the outer from a value docx4j can't write as Word does, and Word stores a nested result as
+		 * {@code w:instrText}, so the nested field's stored text isn't to hand (ndb 5fbd8a7228's footer, an IF over
+		 * {@code DOCPROPERTY RegisteredDate}, printed the date as stored, ISO 8601, on gate x679).
+		 *
+		 * @since 17.3.9 (CR-099 phase 3)
+		 */
+		private boolean keptStored(CharSequence instr) {
+			return org.docx4j.convert.out.common.writer.AbstractFldSimpleWriter.storedInHeaderFooter(
+					FieldInstruction.parse(instr.toString()), context);
+		}
+
 		/** Whether the evaluator knows the field the instruction names (one with no separate is then combined for it). */
 		private static boolean evaluable(CharSequence instr) {
 			String name = FieldInstruction.parse(instr.toString()).getName();
 			return name != null && FieldEvaluators.has(name);
 		}
 
-		/** A nested field's value as an operand: its stored result's text, else its evaluated result, else nothing. */
+		/**
+		 * A nested field's value as an operand: its stored result's text, else its evaluated result, else nothing. In
+		 * header and footer mode a nested DOCPROPERTY, TITLE, {@code =} or IF is evaluated first, its stored result the
+		 * fallback, as Word evaluates it there on every page (CR-099).
+		 */
 		private String operandOf(Frame inner) {
 			String text = textOf(inner.result);
+			if (headerFooter && context != null && !inner.locked) {
+				String name = FieldInstruction.parse(inner.instr.toString()).getName();
+				if (name != null && EVALUATED_NESTED.contains(name)) {
+					try {
+						FieldInstruction instruction = FieldInstruction.parse(inner.instr.toString());
+						// a live statistic or a date property keeps its stored text, as at the top level
+						if (!org.docx4j.convert.out.common.writer.AbstractFldSimpleWriter.storedInHeaderFooter(instruction, context)) {
+							String value = FieldEvaluators.evaluate(instruction, context);
+							if (value != null) return value;
+						}
+					} catch (Exception e) {
+						log.debug("A nested field could not be evaluated: " + inner.instr + " (" + e.getMessage() + ")");
+					}
+				}
+			}
 			if (!text.isEmpty() || context == null) return text;
 			try {
 				String value = FieldEvaluators.evaluate(inner.instr.toString(), context);
@@ -709,6 +806,15 @@ public class FieldsCombiner {
 
 
 		/** Whether the run's {@code w:fldChar} is marked {@code w:dirty} (Word updates such a field on open) */
+		/** The begin {@code w:fldChar}'s {@code w:fldLock} in this run.  @since 17.3.9 */
+		private boolean isLocked(R r) {
+			for (Object o : r.getContent()) {
+				Object item = XmlUtils.unwrap(o);
+				if (item instanceof FldChar) return ((FldChar) item).isFldLock();
+			}
+			return false;
+		}
+
 		private boolean isDirty(R r) {
 			for (Object o : r.getContent()) {
 				Object item = XmlUtils.unwrap(o);

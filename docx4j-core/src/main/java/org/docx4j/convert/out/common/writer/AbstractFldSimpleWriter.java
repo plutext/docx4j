@@ -167,10 +167,11 @@ public abstract class AbstractFldSimpleWriter extends AbstractSimpleWriter {
 		public String toString(AbstractWmlConversionContext context, FieldInstruction instruction, Node cachedResult) throws TransformerException {
 			String cached = cachedResultText(cachedResult);
 			boolean stored = cached.trim().length() > 0;
-			if (stored && !isDirty()) return cached;
+			boolean headerFooter = headerFooterEvaluates(context, instruction);
+			if (stored && !isDirty() && !headerFooter) return cached;
 			String value;
 			try {
-				value = evaluate(context, instruction);
+				value = headerFooter ? evaluateInHeaderFooter(context, instruction) : evaluate(context, instruction);
 			} catch (TransformerException | RuntimeException e) {
 				if (!stored) throw e;
 				// a dirty field docx4j can't evaluate: its cached result, reported (CR-089 phase 10)
@@ -190,6 +191,118 @@ public abstract class AbstractFldSimpleWriter extends AbstractSimpleWriter {
 	 * @since 17.3.8 (CR-089 phase 10)
 	 */
 	public static final String FIELD_CACHED = "render.field.cached";
+
+	/**
+	 * The report's code for a field in a header or footer whose document property the package doesn't hold: Word's
+	 * text is written ("Error! Unknown document property name."), as Word prints it on every page, where the body
+	 * keeps the field's stored result (CR-099 D3). Nothing is left out.
+	 *
+	 * @since 17.3.9
+	 */
+	public static final String FIELD_UNKNOWN_PROPERTY = "render.field.unknown_property";
+
+	/**
+	 * {@code docx4j.convert.out.fields.headerFooterEvaluated}, default true: a header's or footer's DOCPROPERTY, TITLE,
+	 * SECTION, {@code =} and IF fields are evaluated as the FO or HTML is written, as Word evaluates them on every page
+	 * with field updates off, where the body keeps their stored results (CR-099 &#xa7;2, D2, D7). false writes them as
+	 * stored, as before 17.3.9. It governs headers and footers; {@code docPropertyCachedResult} governs the body.
+	 *
+	 * @since 17.3.9
+	 */
+	public static final String PROPERTY_HEADER_FOOTER_EVALUATED = "docx4j.convert.out.fields.headerFooterEvaluated";
+
+	/**
+	 * The fields a header or footer evaluates (CR-099 D2 (b)): those Word was measured evaluating there (bridge round
+	 * gold-w22: DOCPROPERTY of a core, an extended and a custom property, TITLE, SECTION, formulas and IFs). A field over
+	 * PAGE, NUMPAGES or SECTIONPAGES keeps its stored result (D4, D5): {@code FieldsCombiner} locks it.
+	 *
+	 * @since 17.3.9
+	 */
+	protected static final java.util.Set<String> HEADER_FOOTER_EVALUATED = java.util.Collections.unmodifiableSet(
+			new java.util.HashSet<String>(java.util.Arrays.asList("DOCPROPERTY", "TITLE", "SECTION", "=", "IF")));
+
+	/**
+	 * Whether the field being written is one a header or footer evaluates ({@link #HEADER_FOOTER_EVALUATED}), in a
+	 * header or footer part, not locked ({@code w:fldLock}, which Word never updates, and which {@code FieldsCombiner}
+	 * sets on a field over the page or the page count there), with {@link #PROPERTY_HEADER_FOOTER_EVALUATED} on.
+	 *
+	 * @since 17.3.9 (CR-099 phase 3)
+	 */
+	protected static boolean headerFooterEvaluates(AbstractWmlConversionContext context, FieldInstruction instruction) {
+		if (instruction == null || !HEADER_FOOTER_EVALUATED.contains(instruction.getName())) return false;
+		org.docx4j.openpackaging.parts.Part part = context == null ? null : context.getCurrentPart();
+		if (!(part instanceof org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart
+				|| part instanceof org.docx4j.openpackaging.parts.WordprocessingML.FooterPart)) {
+			return false;
+		}
+		CTSimpleField field = CURRENT_FIELD.get();
+		if (field != null && field.isFldLock()) return false;
+		return org.docx4j.Docx4jProperties.getProperty(PROPERTY_HEADER_FOOTER_EVALUATED, true);
+	}
+
+	/** The document statistics Word computes from its own layout or text when it evaluates a DOCPROPERTY of them, not
+	 *  from {@code docProps/app.xml}: 13459's footer prints "of 30" from {@code DOCPROPERTY Pages}, where app.xml says 1
+	 *  (gate x677).  @since 17.3.9 */
+	private static final java.util.Set<String> LIVE_STATISTICS = java.util.Collections.unmodifiableSet(
+			new java.util.HashSet<String>(java.util.Arrays.asList("PAGES", "WORDS", "CHARACTERS", "CHARACTERSWITHSPACES",
+					"LINES", "PARAGRAPHS", "TOTALEDITINGTIME")));
+
+	/** A date and time as a property part stores it (ISO 8601: {@code vt:filetime}, {@code dcterms:modified}). */
+	private static final java.util.regex.Pattern ISO_DATE_TIME = java.util.regex.Pattern.compile(
+			"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:?\\d{2})?");
+
+	/**
+	 * Whether a DOCPROPERTY in a header or footer keeps its stored result, though Word evaluates it there: a statistic
+	 * Word computes itself ({@code Pages}, {@code Words} and the like), or a date property, which docx4j can't write as
+	 * Word writes it. Word writes a date in the machine's locale and time zone, with or without a {@code \@} picture,
+	 * where the evaluator gives the value as stored, in ISO 8601, or applies a picture to it wrongly (gates x677, x678:
+	 * ndb 1ba087fe62's {@code LastSavedTime} "8/12/2026 1:43 PM" in Word, "2026-12-08T02:43:00Z" evaluated;
+	 * 5fbd8a7228's {@code StartDate \@ "dd/MM/yyyy"} "10/03/2016" in Word, "01/10/2022" evaluated). So a property whose
+	 * value is stored as a date (ISO 8601) keeps the field's stored result, which Word wrote on its last update.
+	 * {@code FieldsCombiner} applies the same test to a nested DOCPROPERTY.
+	 *
+	 * @param context the package's field context, whose properties are read; null tests the statistics alone
+	 * @since 17.3.9 (CR-099 phase 3)
+	 */
+	public static boolean storedInHeaderFooter(FieldInstruction instruction, org.docx4j.model.fields.FieldContext context) {
+		if (instruction == null || !"DOCPROPERTY".equals(instruction.getName())) return false;
+		String key = instruction.getArgument();
+		if (key == null) return false;
+		if (LIVE_STATISTICS.contains(key.trim().toUpperCase(java.util.Locale.ROOT))) return true;
+		if (context == null) return false;
+		try {
+			String raw = context.properties().getValue(key);
+			return raw != null && ISO_DATE_TIME.matcher(raw.trim()).matches();
+		} catch (Exception e) {
+			return false; // absent: evaluated, and so Word's text for it
+		}
+	}
+
+	/**
+	 * A header's or footer's field as Word shows it on every page: its value; for a property the package holds no
+	 * value for, Word's text (an unknown DOCPROPERTY's error text, reported as {@link #FIELD_UNKNOWN_PROPERTY}, or an
+	 * empty TITLE); or null where docx4j can't evaluate it, and the stored result is written.
+	 *
+	 * @since 17.3.9 (CR-099 phase 3)
+	 */
+	protected static String evaluateInHeaderFooter(AbstractWmlConversionContext context, FieldInstruction instruction)
+			throws TransformerException {
+		try {
+			return FieldEvaluators.evaluateOrAbsent(instruction, fieldContext(context));
+		} catch (org.docx4j.model.fields.PropertyAbsentException absent) {
+			String shown = absent.getResult();
+			if (shown != null && shown.length() > 0) {
+				org.docx4j.convert.out.ConversionReport.report(FIELD_UNKNOWN_PROPERTY,
+						"the field " + instruction.getText().trim() + " in a header or footer: " + absent.getMessage()
+						+ "; Word's text is written: " + shown);
+				log.warn("The field " + instruction.getText().trim() + " in a header or footer names a property the package"
+						+ " doesn't hold; Word's text is written: " + shown);
+			}
+			return shown;
+		} catch (Docx4JException e) {
+			throw new TransformerException(e);
+		}
+	}
 
 	/**
 	 * Whether the field being written is marked {@code w:dirty}: Word updates such a field when it opens the document
@@ -393,7 +506,14 @@ public abstract class AbstractFldSimpleWriter extends AbstractSimpleWriter {
 			 * text on all three of the lines involved, and printing the evaluated one was
 			 * that document's whole parity loss.
 			 * Set docx4j.convert.out.fields.docPropertyCachedResult to false to evaluate
-			 * the property instead.  @since 17.1.0 */
+			 * the property instead.  @since 17.1.0
+			 * In a header or footer Word evaluates it on every page instead, and prints its error text for a property
+			 * the package lacks (CR-099 D2, D3; gold-w22).  @since 17.3.9 */
+			if (headerFooterEvaluates(context, instruction)) {
+				if (storedInHeaderFooter(instruction, fieldContext(context))) return cachedResultText(cachedResult);
+				String value = evaluateInHeaderFooter(context, instruction);
+				return value != null ? value : cachedResultText(cachedResult);
+			}
 			if (org.docx4j.Docx4jProperties.getProperty(
 					"docx4j.convert.out.fields.docPropertyCachedResult", true)) {
 				String cached = cachedResultText(cachedResult);

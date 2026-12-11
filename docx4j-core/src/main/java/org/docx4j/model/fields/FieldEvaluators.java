@@ -374,8 +374,15 @@ public final class FieldEvaluators {
 		}
 	}
 
-	/** {@link #evaluate(FieldInstruction, FieldContext)}, with a property part that's absent left for the caller. */
-	private static String evaluateOrAbsent(FieldInstruction instruction, FieldContext context) throws Docx4JException {
+	/**
+	 * {@link #evaluate(FieldInstruction, FieldContext)}, with a property the package holds no value for left for the
+	 * caller: {@link PropertyAbsentException#getResult()} is what Word shows for the field there. A header's or footer's
+	 * writer reads it, since Word evaluates the fields there on every page (CR-099 D3); elsewhere the cached result is
+	 * kept (CR-067 D5).
+	 *
+	 * @since 17.3.5 (public since 17.3.9)
+	 */
+	public static String evaluateOrAbsent(FieldInstruction instruction, FieldContext context) throws Docx4JException {
 		if (instruction == null || context == null) return null;
 		FieldEvaluator evaluator = get(instruction.getName());
 		if (evaluator == null) return null;

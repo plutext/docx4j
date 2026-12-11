@@ -1,8 +1,8 @@
 # CR-099: framed page numbers and header and footer fields, as Word lays them out
 
 Status: IN PROGRESS 2026-12-10. Phase 1 (framed page numbers) DONE 2026-12-11, gate x664 PASS (§7). D2 to D6 DECIDED
-2026-12-11 (Jason: "D2 to D6 as recommended; do phase 3"): phase 2's census done, its round dropped; phase 3 STARTED
-2026-12-11; phase 4 closed as known limits (D4 over PAGE, D5, D6). Phase 1 started 2026-12-10 20:57 AEDT (Jason: "D7 as revised; start phase 1"). Proposed
+2026-12-11 (Jason: "D2 to D6 as recommended; do phase 3"): phase 2's census done, its round dropped; phase 3 DONE
+2026-12-11 (gate x680: 1210 +22, ndb up in 3, nothing down; §7); phase 4 closed as known limits (D4 over PAGE, D5, D6). Phase 1 started 2026-12-10 20:57 AEDT (Jason: "D7 as revised; start phase 1"). Proposed
 2026-12-10. Jason's order, given in the docx4j-portfolio session at about 20:30 AEDT and relayed here,
 when asked what to fix first after the gold-w22 probe round: "Framed pages, then field evaluation". Asked in this session
 to "open a CR for framed page numbers plus the header/footer rule; please include this context about the Word's
@@ -264,7 +264,42 @@ headers and footers, `docPropertyCachedResult` the body. The frames have none of
      - the same fields in the body as the control, a formula over PAGE among them;
      - FOP's `last` master, tried on a probe.
 3. **Fields evaluated when docx4j writes the FO in headers and footers,** PDF and HTML, per D2 and D3. Tests come from
-   gold-w22's docprop and calc probes, and the gate as phase 1's.
+   gold-w22's docprop and calc probes, and the gate as phase 1's. **Done 2026-12-11** (Jason: "D2 to D6 as recommended; do
+   phase 3").
+   - **The writer** (`AbstractFldSimpleWriter`): in a `HeaderPart` or `FooterPart` (the conversion's current part), a
+     DOCPROPERTY, TITLE, SECTION, `=` or IF is evaluated rather than written as stored, unless it is locked
+     (`headerFooterEvaluates`). A property the package lacks writes what Word writes (`FieldEvaluators.evaluateOrAbsent`,
+     now public): an unknown DOCPROPERTY's "Error! Unknown document property name.", reported as
+     `render.field.unknown_property` (nothing left out), and an empty TITLE.
+   - **Kept as stored** (`storedInHeaderFooter`), found by the gates: a DOCPROPERTY of a statistic Word computes itself
+     (`Pages`, `Words`, `Characters`, `CharactersWithSpaces`, `Lines`, `Paragraphs`, `TotalEditingTime`; real-c2 13459's
+     footer printed "of 1" from app.xml where Word prints "of 30", x677); and of a date property (its value as stored is
+     ISO 8601), which Word writes in the machine's locale and time zone, with or without a picture, where the evaluator
+     gives it raw or applies a picture wrongly (ndb 1ba087fe62's LastSavedTime, 5fbd8a7228's StartDate, x677, x678).
+   - **The combiner** (`FieldsCombiner.combineHeadersAndFooters`, before the package-wide pass): a header's or footer's
+     nested DOCPROPERTY, TITLE, `=` or IF folds into its outer field evaluated, not as stored. An outer field over PAGE,
+     NUMPAGES, SECTIONPAGES (or another field docx4j can't evaluate before layout), over a kept-stored DOCPROPERTY, or
+     with its own `w:fldLock` is locked, so that the writer keeps its stored result (D4, D5). Word stores a nested
+     result as `w:instrText`, so a nested field's stored text isn't to hand there: 5fbd8a7228's IF over
+     `DOCPROPERTY RegisteredDate` printed the raw date until the outer was locked (x679).
+   - **Switch** (D7): `docx4j.convert.out.fields.headerFooterEvaluated`, default true; documented in
+     docx4j-samples-resources' docx4j.properties.
+   - **Tests:** `HeaderFooterFieldsTest` (export-fo-tests, 8, both routes): gold-w22's docprop shapes evaluated, a nested
+     DOCPROPERTY inside a formula, the unknown property's text and its report, SECTION, fields over PAGE, NUMPAGES and
+     a date kept stored, a live statistic kept stored, the switch.
+   - **Gates on r7910, each against x676 (fs46 on r131):**
+     - x677 (fs47, the rule alone): 1210 +22, ndb 1944b72130 +5, af2ea13761 +84; down 13459 -28, ndb 5fbd8a7228 -115,
+       1ba087fe62 -4, b27a2ff1ad -6 (statistics and dates).
+     - x678 (fs48, statistics and dates as evaluated kept stored): 13459, 1ba087fe62, b27a2ff1ad back; 5fbd8a7228 -115.
+     - x679 (fs49, dates by the property's raw value): 5fbd8a7228 still -115 (the nested date through its IF).
+     - **x680 (fs50, as committed):** the corpora: 1210 +22 (159 to 181 of 189, line parity 0.84 to 0.96), nothing else;
+       the probes unchanged; ndb's re-saves and originals alike up in 3 (1944b72130 +5 to 1.0000, 5fbd8a7228 +5,
+       af2ea13761 +84), none down; events equal.
+   - **gold-w22's probes** rendered with fs50: footer-field-docprop now Word's line for line ("Title: Probe Title; TITLE:
+     Probe Title", "Company: Probe Company; custom: LIVE", "Missing: Error! Unknown document property name.", within
+     0.2pt); the calc probes as before, their fields over PAGE and NUMPAGES stored (D4, D5).
+   - **Not done** (D4): 9405's `= { NUMPAGES } - Ignore` keeps its stored result, a known limit. Its stored total is
+     right unless the page count changed after Word last updated it.
 4. **Layout-dependent forms and formats,** per D4 to D6. **Closed 2026-12-11 as known limits** by D4 to D6: no formula
    over PAGE in the corpora or ndb; IF over PAGE in 14067 alone; per-field formats in 14067 and 373. 9405's formula over
    NUMPAGES goes with phase 3 if it fits the two-pass placeholders. A fork extension is a fork CR, on Jason's word, filed through
