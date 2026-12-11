@@ -2,7 +2,9 @@
 
 Status: ACCEPTED 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
 as recommended"): D1 (a), D2 (a), D3 (a) with the cells question answered (§3.2a), D4 (a), D5 (a) sized first, D6 (a),
-D7 (a). Phase 1 next, on Jason's word. Proposed 2026-12-11 (Jason: "draft the CR. ask ts-editor about comment balloons,
+D7 (a). Phase 1 started 2026-12-11 (Jason: "Merge the 7 moved documents' goldens into the corpus, then start  The
+Windows probe round (CR-100 phase 1)"): bridge round gold-n2 ordered 13:35 AEDT (§6). D5 sized by the fork session,
+(a) about 2 to 2.5 days; building it is Jason's word (§7). Proposed 2026-12-11 (Jason: "draft the CR. ask ts-editor about comment balloons,
 since it ran a number of probes to pin down the behaviour"). Phase 0's census is done (§2). Jason, the same day: "either
 core-ts or ts-editor probed comments, not ballons, and did it extensively". So the comment probes are core-ts's and
 ts-editor's (threads, the resolved flag, anchors, how Word resolves comments under tracked changes; §3.3); balloons were
@@ -244,6 +246,18 @@ when resolved. Formatting-change balloons ("Formatted: ...") are D3.
    Letter and A4 and three right margins, one to many balloons a page (stacking, the page foot), replies, resolved,
    long and multi-paragraph comments, author colours, formatting-change balloons; and the 128 cut with markup shown.
    Read against the bench's Mac laws (§3.2).
+   **Ordered 2026-12-11 as bridge round gold-n2** (markup inline, fields not updated, golden.ps1 7d70062a; control set
+   gold-n2-control, gold-w25-control's two documents):
+   - 27 probes, `comment-balloon-*` (`Corpus.commentBalloonProbe`, Letter with 1in margins and Liberation Serif unless
+     named): liveness (live-text, dead-body, dead-first, ref-only, empty-range, reply-live, reply-dead-parent); the
+     scale and pane (scale-letter-r720 and -r1800, scale-a4, scale-a4-landscape, and none, with no comment); stacking
+     (stack-line, stack-lines, stack-foot, long, multi-para); threads and style (resolved, authors, thread-key-first
+     and -last, balloontext-arial and -unset); tracked changes with no comment, for D3 (cell-ins, cell-del, rows,
+     format-change). Each comment's commentsExtended entry is keyed by its last paragraph's w14:paraId, as Word
+     writes it, except in thread-key-first, keyed by the first (§3.3's question).
+   - 118 of the 121 commented documents, in WD-012's four groups (113, split in two jobs, then 2, 1 and 2), each its
+     own Word. Three are held for a ruling after the screen: 18eb110b3b… and ab85c77154 (file_115) carry embedded
+     workbooks and .bin media, 2b328caeee… a linked (external) picture.
 2. **The pane, the scale and comment balloons** in PDF via FO, on the switch; the two-layout placement (§4); gate on
    ndb-commented, the 872 and the corpora unchanged.
 3. **Replies, resolved comments and formatting-change balloons**, as D3 decides; gate again.
@@ -257,8 +271,8 @@ when resolved. Formatting-change balloons ("Formatted: ...") are D3.
 | D2 | When balloons are drawn | (a) on request, a property, off by default; (b) always where a document has comments | (a): Word's own output depends on the application's view, not the document (§3.1), and today's users get none. `docx4j.convert.out.fo.comments=balloons`. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
 | D3 | What goes in the pane | (a) comments only, with Word's balloon option pinned to show revisions inline (the bench's oracle); (b) comments and formatting changes ("Formatted: ..."), Word's balloons mode; (c) every change in balloons | (a): with revisions inline, ordinary insertions, deletions and formatting changes bring no balloon and no pane (120 bench documents), so only comments (and inserted or deleted table cells, to measure) do; docx4j draws the changes inline already. The goldens' script pins the option (§3.1). (b) later if asked. **Decided (a), Jason 2026-12-11, "comments only but advise if Word includes deleted table cells or rows": advised §3.2a, deleted cells yes (one corpus and one commented document), rows no, inserted cells unmeasured** |
 | D4 | How balloons find their anchors | (a) two layouts: the first's area tree gives each anchor's page and y, the second draws the balloons; (b) a fork feature placing side notes at layout | (a): no fork change, docx4j already has the area-tree pre-pass, and the pane doesn't move the body. (b) only if (a) can't stack balloons as Word does. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
-| D5 | How the page is scaled | (a) a fork page-master extension: the page's content painted under Word's transform `k 0 0 k 0.96 ty cm`; (b) a wider page laid out, the PDF scaled to the paper afterwards | Ask the fork session to size (a) first: it is one transform per page, on every page of the document (§3.2); (b) if (a) is large. Either keeps the body's layout. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
-| D6 | The golden basis | (a) Word for Windows on the VM, markup set explicitly in the script (a bridge round for phase 1 and the 128's goldens); (b) the bench's Word for Mac PDFs | (a): it is every other corpus's basis, and the Mac's page edges differ. The bench's laws (§3.2) are the hypotheses phase 1 tests. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
+| D5 | How the page is scaled | (a) a fork page-master extension: the page's content painted under Word's transform `k 0 0 k 0.96 ty cm`; (b) a wider page laid out, the PDF scaled to the paper afterwards | Ask the fork session to size (a) first: it is one transform per page, on every page of the document (§3.2); (b) if (a) is large. Either keeps the body's layout. **Decided as recommended, Jason 2026-12-11: "others as recommended"**. **Sized 2026-12-11 by the fork session** (nothing built): (a) is about 2 to 2.5 days to build and hand over. A scratch IFRenderer overlay on r131 already draws it in PDF, IF XML and AT XML: `docx4j:paint-transform="k tx ty"` on each simple-page-master (Word's three numbers, lower-left origin), one IF group a page, so every line, link rectangle, bookmark destination and pattern matrix lands at Word's place within 0.0001pt, and an IF replay can't apply it twice. The pane is a fixed block-container in region-before's static content, the balloons fixed containers past the paper's edge, both drawn under the transform; layout is unchanged in either mode. Caveat for D4: a fixed container lands on the page where its carrier is laid out, so a reference on a later page of a split paragraph needs another carrier (a per-page marker is one candidate, untested). Against (b): rules that read the page's width would see a wider page, and every annotation would need moving. Building (a) is Jason's word; its gate is a control with 0 movers, then phase 2 writing the attribute. |
+| D6 | The golden basis | (a) Word for Windows on the VM, markup set explicitly in the script (a bridge round for phase 1 and the 128's goldens); (b) the bench's Word for Mac PDFs | (a): it is every other corpus's basis (the ndb pilot's Windows page edges agreed with the bench's Mac PDFs, §3.4, but balloons are unchecked). The bench's laws (§3.2) are the hypotheses phase 1 tests. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
 | D7 | Liveness | (a) Word's rule as the bench measured it (§3.2), checked on Windows; (b) every referenced comment gets a balloon | (a), if phase 1 confirms it on Windows: 99 of the 128 are compare redlines, where dead range ends are common. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
 
 ## 8. Risks
