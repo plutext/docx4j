@@ -689,11 +689,34 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
   - `k` and the top exact on 118 of 118, read from the pane's rectangle;
   - body lines of the 118 identical with balloons off and on once de-scaled (0 movers);
   - the 879 and the four corpora byte-stable with the switch off, and with it on for documents without comments.
-- **2b, balloons away from the page's foot:**
-  - 501 of 501 balloons, each on the right page;
-  - box tops within a stated tolerance where the body line matches;
-  - labels, inks and tints as §3.5;
-  - both conversion routes.
+- **2b, balloons away from the page's foot** (tolerance decided 2026-12-12, Jason: "yes, 0.5pt as recommended"):
+  - **The anchor line** of a balloon is the body line holding the end of its comment's range. It is read off the
+    dotted connector in each PDF, Word's and docx4j's: the connector starts on that line's bottom and meets the box
+    4.56 below its top. It matches Word's where its bottom is within 0.5pt of Word's and its text is the same.
+  - **Page:** every balloon is on Word's page wherever its anchor line is on Word's page in docx4j's PDF.
+  - **Top:** a box's top is within 0.5pt of Word's on paper wherever its own anchor line matches Word's, and so do
+    the anchor lines of every box above it in its stack (boxes under 3pt apart).
+  - Other balloons are counted, not judged: theirs are body causes, which belong to the fidelity register. In a stack
+    pushed up from the band's foot a body line below can move a box too; such a failure is read, not excused.
+  - 0.5pt is about three of Word's 1/300in units on paper (0.18 each at k 0.76). Word snaps its boxes to those units
+    and docx4j places them exactly. Longer balloons run about 0.005 a line short (§6, 2c's follow-up). On the 118
+    with the body line matching, the boxes are within 0.5 or off by a whole balloon line; nothing lies between.
+  - Labels, inks and tints as §3.5; both conversion routes.
+  - The check is `exit2b.py` (`~/claude-scratch-archive/docx4j/cr100/tools/`, with `balloonread.py`: Word's PDF
+    directory, docx4j's). On gate x701's renders:
+
+    | | Page: judged | on Word's page | Top: judged | within 0.5pt |
+    |---|---|---|---|---|
+    | the 118 | 475 | 475 | 381 | 379 |
+    | the 54 probes | 167 | 167 | 158 | 158 |
+
+    The 118 have two misses, both on the balloon side:
+    - 29e129626a's WW2R1 (+8.23): the balloon above it wraps to four lines where Word's has three, its glyph
+      advances about 0.9% wider than Word's;
+    - 115a9fa36c's LB(HW-N2C5 (-0.55): a Verdana run in a Times New Roman comment, a run's own face (§6).
+
+    At c158f2fc3, before gold-n8's line model, it judges 371 boxes and 56 fail.
+  - **So 2b's exit is not met, by those two.** Each is to be fixed or named as an exception.
 - **2c, the page's foot:** the gold-n4 probes' push-up, cut, "..." box and fall-back states, exactly.
 - **Probes:** phase 1's Windows rounds (gold-n3, gold-n4, gold-n5, gold-n6) are kept as the regression set
   (`docx4j-layout-fidelity` `Corpus.java`).
@@ -818,7 +841,7 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
      - the placement and overlays;
      - the third layout for NUMPAGES documents, with its invariant check;
      - anchors in body text and table cells only;
-     exit as §5.
+     exit as §5 (0.5pt, decided 2026-12-12; at d8980b4e9 met but for two balloons, §5).
      **Built 2026-12-11** (Jason, 20:55: "continue CR-100 and chase the 12-thread FO race"), `BalloonOverlays` and
      `AnchorPositions`; in `FORendererApacheFOP.render`, after the page-count pass:
        - a layout of the document to nowhere reports each marker's page and line (the fork's listener, set
