@@ -289,8 +289,33 @@ So, on the Windows basis (D6), D7's rule is (b), not the Mac's (a). It goes back
   - first leg along the bottom of the commented line from the range's end to 1.83 left of the pane;
   - second leg from there to the box's left edge, 4.56 below the box top (Mac: 3.5 and 4.6);
   - stacked balloons' connectors all start from the line.
-- **The page foot:** not exercised. stack-foot's anchors fell across two pages, and every balloon fitted beside its
-  anchor. Unmeasured.
+- **The page foot** (bridge round gold-n4, 2026-12-11; Jason: "test what happens to balloons that don't fit before the
+  page foot"). The probes are 8 of `comment-foot-*`. Letter with 1in margins, 43 one-line body paragraphs a page,
+  comments' text in numbered tokens. Controls as gold-w21's. Archived at
+  `~/claude-scratch-archive/docx4j/gold-n4-results/`. What Word for Windows does:
+  - **No balloon goes to another page.** A balloon stays on its anchor's page, whatever the room. Page 2 is empty in
+    foot-5x8 and huge-top, and in foot-5x8-next-busy page 2's own balloons stand at their anchors as usual.
+  - **The band:** a stack is kept within the text area's band, the top margin to the bottom margin, give or take
+    1.9 page units (paper y 148.8 to 644.2 on this page).
+  - **Moved up:** when balloons stacked down from their anchors would pass the band's foot, the stack is pushed up
+    until its last box ends there, and keeps its full text.
+    - foot-5x8: five 8-line balloons for lines 39 to 43 run from y 327.5 to 644.2, the first 266pt above its anchor.
+    - foot-1x40: one 40-line balloon on line 41 runs from 322.9 to 644.2.
+  - **Shortened:** when the stack still doesn't fit with its top at the band's top, balloons from the end of the
+    stack are cut to one line, the label and as many words as fit. A small white box with a black 0.192 stroke,
+    11.1 x 8.6, holds "..." in Segoe UI 9pt (scaled) at the box's right end.
+    - line-30: 30 one-line comments on line 22; the first 11 stand whole above the anchor (from 148.8), the other
+      19 are cut, from the anchor's line down to 644.2.
+  - **A balloon taller than the band** is cut to the band, with the same "..." box at its foot.
+    - huge-top: about 120 lines on line 1 run from the anchor's top (150.3) to 638.7, showing 425 of 840 tokens.
+  - **Past the band:** when even one-line balloons don't fit the band, the stack takes the page's height.
+    - every-line-3: 43 three-line comments, one a line, are all cut to one line and run from 98.1 to 677.0, nearly
+      the pane's full height (95.5 to 697.7).
+    - What happens beyond the page's height (more than about 44 one-line balloons on a page) is not measured.
+  - **Connectors** of a moved or cut stack all start from their anchors' lines and fan out to their boxes.
+  For docx4j (D4): placement needs the band, the push up, the cut from the end with the "..." box, and the fall-back
+  to the page's height. The first layout's area tree gives what each step needs: anchors' pages and lines, and the
+  balloons' heights from their text.
 
 ## 4. What docx4j would do
 
