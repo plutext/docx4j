@@ -1,7 +1,9 @@
 # CR-100: comment balloons in PDF output, as Word prints them with markup
 
-Status: PROPOSED 2026-12-11 (Jason: "draft the CR. ask ts-editor about comment balloons, since it ran a number of
-probes to pin down the behaviour"). D1 to D7 (§7) await him. Phase 0's census is done (§2). Jason, the same day: "either
+Status: ACCEPTED 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
+as recommended"): D1 (a), D2 (a), D3 (a) with the cells question answered (§3.2a), D4 (a), D5 (a) sized first, D6 (a),
+D7 (a). Phase 1 next, on Jason's word. Proposed 2026-12-11 (Jason: "draft the CR. ask ts-editor about comment balloons,
+since it ran a number of probes to pin down the behaviour"). Phase 0's census is done (§2). Jason, the same day: "either
 core-ts or ts-editor probed comments, not ballons, and did it extensively". So the comment probes are core-ts's and
 ts-editor's (threads, the resolved flag, anchors, how Word resolves comments under tracked changes; §3.3); balloons were
 measured by neurotic_docx_bench and its engine jubarte-redlines on Word for Mac (§3.2, from the bench session's summary
@@ -147,6 +149,21 @@ set those exports aside. Comments placed at the end bring no pane.
 - The commented text is tinted with its box's tint, and bracketed in the author's ink: a 0.179pt stroke down each
   end, 0.09pt outside the tint, with 0.18pt serifs pointing in.
 
+### 3.2a Deleted table cells and rows on Windows (read 2026-12-11, for D3)
+
+Jason asked whether Word includes deleted table cells or rows. Read from docx4j's own Windows goldens of the ndb
+corpus (Word 365 16.0.20326.20318, 2026-12-08, markup inline as the goldens' script sets it), which are Word's prints
+with markup:
+- **Deleted cells: yes, balloons and the pane.** One corpus document has `w:cellDel` (32328b55db
+  `..._addition_removal_redline_r`, 6 marks): its golden's page 4 has the grey pane down the right, the page's
+  content scaled down, and three "Deleted Cells" balloons with dotted connectors to the table, though no comment is
+  live. So the 879 hold one document whose golden carries a pane docx4j doesn't draw. One commented document has
+  `w:cellDel` too (115fc72278_r2_03_drop_blocks_30-42).
+- **Rows: no.** Tracked row insertions (`w:trPr/w:ins`) in 99 corpus documents and deletions (`w:trPr/w:del`) in 123,
+  about 4,200 marks: no golden shows a balloon label or a pane.
+- **Inserted cells (`w:cellIns`):** in no document of either set; unmeasured. Phase 1 probes it.
+- This agrees with jubarte's Word for Mac note (inserted or deleted cells bring the pane, §3.2).
+
 ### 3.3 Comments as core-ts and ts-editor probed them
 
 Not balloons, but what a balloon shows depends on them:
@@ -231,13 +248,13 @@ when resolved. Formatting-change balloons ("Formatted: ...") are D3.
 
 | # | Decision | Options | Recommendation |
 |---|---|---|---|
-| D1 | Which outputs | (a) PDF via FO only; (b) PDF and HTML | (a). The pane and scale are a page's; HTML has no page. HTML could list comments later if asked |
-| D2 | When balloons are drawn | (a) on request, a property, off by default; (b) always where a document has comments | (a): Word's own output depends on the application's view, not the document (§3.1), and today's users get none. `docx4j.convert.out.fo.comments=balloons` |
-| D3 | What goes in the pane | (a) comments only, with Word's balloon option pinned to show revisions inline (the bench's oracle); (b) comments and formatting changes ("Formatted: ..."), Word's balloons mode; (c) every change in balloons | (a): with revisions inline, ordinary insertions, deletions and formatting changes bring no balloon and no pane (120 bench documents), so only comments (and inserted or deleted table cells, to measure) do; docx4j draws the changes inline already. The goldens' script pins the option (§3.1). (b) later if asked |
-| D4 | How balloons find their anchors | (a) two layouts: the first's area tree gives each anchor's page and y, the second draws the balloons; (b) a fork feature placing side notes at layout | (a): no fork change, docx4j already has the area-tree pre-pass, and the pane doesn't move the body. (b) only if (a) can't stack balloons as Word does |
-| D5 | How the page is scaled | (a) a fork page-master extension: the page's content painted under Word's transform `k 0 0 k 0.96 ty cm`; (b) a wider page laid out, the PDF scaled to the paper afterwards | Ask the fork session to size (a) first: it is one transform per page, on every page of the document (§3.2); (b) if (a) is large. Either keeps the body's layout |
-| D6 | The golden basis | (a) Word for Windows on the VM, markup set explicitly in the script (a bridge round for phase 1 and the 128's goldens); (b) the bench's Word for Mac PDFs | (a): it is every other corpus's basis, and the Mac's page edges differ. The bench's laws (§3.2) are the hypotheses phase 1 tests |
-| D7 | Liveness | (a) Word's rule as the bench measured it (§3.2), checked on Windows; (b) every referenced comment gets a balloon | (a), if phase 1 confirms it on Windows: 99 of the 128 are compare redlines, where dead range ends are common |
+| D1 | Which outputs | (a) PDF via FO only; (b) PDF and HTML | (a). The pane and scale are a page's; HTML has no page. HTML could list comments later if asked. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
+| D2 | When balloons are drawn | (a) on request, a property, off by default; (b) always where a document has comments | (a): Word's own output depends on the application's view, not the document (§3.1), and today's users get none. `docx4j.convert.out.fo.comments=balloons`. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
+| D3 | What goes in the pane | (a) comments only, with Word's balloon option pinned to show revisions inline (the bench's oracle); (b) comments and formatting changes ("Formatted: ..."), Word's balloons mode; (c) every change in balloons | (a): with revisions inline, ordinary insertions, deletions and formatting changes bring no balloon and no pane (120 bench documents), so only comments (and inserted or deleted table cells, to measure) do; docx4j draws the changes inline already. The goldens' script pins the option (§3.1). (b) later if asked. **Decided (a), Jason 2026-12-11, "comments only but advise if Word includes deleted table cells or rows": advised §3.2a, deleted cells yes (one corpus and one commented document), rows no, inserted cells unmeasured** |
+| D4 | How balloons find their anchors | (a) two layouts: the first's area tree gives each anchor's page and y, the second draws the balloons; (b) a fork feature placing side notes at layout | (a): no fork change, docx4j already has the area-tree pre-pass, and the pane doesn't move the body. (b) only if (a) can't stack balloons as Word does. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
+| D5 | How the page is scaled | (a) a fork page-master extension: the page's content painted under Word's transform `k 0 0 k 0.96 ty cm`; (b) a wider page laid out, the PDF scaled to the paper afterwards | Ask the fork session to size (a) first: it is one transform per page, on every page of the document (§3.2); (b) if (a) is large. Either keeps the body's layout. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
+| D6 | The golden basis | (a) Word for Windows on the VM, markup set explicitly in the script (a bridge round for phase 1 and the 128's goldens); (b) the bench's Word for Mac PDFs | (a): it is every other corpus's basis, and the Mac's page edges differ. The bench's laws (§3.2) are the hypotheses phase 1 tests. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
+| D7 | Liveness | (a) Word's rule as the bench measured it (§3.2), checked on Windows; (b) every referenced comment gets a balloon | (a), if phase 1 confirms it on Windows: 99 of the 128 are compare redlines, where dead range ends are common. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
 
 ## 8. Risks
 
