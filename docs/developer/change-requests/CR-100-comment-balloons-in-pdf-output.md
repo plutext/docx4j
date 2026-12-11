@@ -3,7 +3,8 @@
 Status: PROPOSED 2026-12-11 (Jason: "draft the CR. ask ts-editor about comment balloons, since it ran a number of
 probes to pin down the behaviour"). D1 to D7 (§7) await him. Phase 0's census is done (§2). The probes Jason
 remembered turn out to be neurotic_docx_bench's, not ts-editor's: ts-editor never probed balloons (its reply,
-2026-12-11), the bench measured them on Word for Mac in late September and early October (§3.2).
+2026-12-11); the bench and its engine jubarte-redlines measured them on Word for Mac (§3.2, completed from the bench
+session's summary the same day).
 
 ## 1. Why
 
@@ -42,6 +43,10 @@ Read from the files' XML on the share (a scan of `word/document.xml`, `comments.
 - **Kind:** 99 are compare redlines (`__vs__`), the rest authored or converted. The bench's states: 96
   `with_comments_tracking`, 25 `with_comments_clean`, 7 `tracking_without_comments` (which hold comments all the
   same).
+- **How many Word draws balloons for** (the bench session, 2026-12-11): of the bench's 122 `with_comments_*` documents
+  (the 128 less the 7 `tracking_without_comments`, plus the one `with_comments_clean` that holds none), Word for Mac's
+  PDF shows the pane on 93. The other 29 hold comments but no live one (§3.2), and print as without markup. So about
+  93 of the 128 depend on balloons; the bench offers the ids of both groups.
 
 ## 3. What Word does
 
@@ -56,27 +61,76 @@ fidelity batch 1, cuts b35 and b36). The bench's Word for Mac PDFs show markup t
 docx4j that draws balloons has to be asked to (§5, D2), and the goldens for the 128 have to be cut with markup set
 explicitly.
 
-### 3.2 Measured by neurotic_docx_bench, Word for Mac 16.x (cited, not copied: the bench is AGPL-3.0)
+### 3.2 Measured on Word for Mac 16.x, by neurotic_docx_bench and jubarte-redlines
 
-- **Which comments get a balloon** (`scripts/comment_balloons_0929`, rounds 1 to 6, 2026-09-29 to 10-03): a comment
-  gets one when the body references it, and its `w:commentRangeEnd`, if any, is live: inside a paragraph with
-  content before it (text, deleted text, a drawing, an object, a symbol, a tab, another comment's reference), or with
-  its own range start before it in that paragraph; and, for a reply, when its parent gets one. A range end at body
-  level (between paragraphs, after `</w:tbl>`) or first in its paragraph is dead: no balloon for that comment or its
-  replies. The rule predicts Word's balloon count for 151 of 151 bench documents with comments. Word's own compare
-  keeps the source's range-end layout, so its redlines often have dead ends, and no balloon.
-- **No live balloon on a page, no pane:** the page is drawn as without markup (612pt wide for Letter).
-- **The page scale and the pane** (`scripts/formula_archive/README.md`, markup_pane_scale, fitted 2026-10-03 over 14
-  geometries and validated on 410 corpus PDFs): with a pane, the page's content is scaled by
-  `k = floor(300·(W − 8.64)/(W − mr + 265.68))/300` (`W` the page width, `mr` its right margin, in points), and the
-  pane is 257.3pt wide, starting 9.15pt past the text's right edge ("from x=0.96"), its top "placed by the exact fit
-  half-grid down" (the archive's words). The paper keeps its size.
-- **Balloon geometry** (`scripts/word_balloon_spec.py`, harvested from every corpus comment PDF): a grey pane fill
-  (0.949); rounded boxes filled in a tint of the author's colour, labelled "Commented [initials#]"; a dashed connector
-  in the author's colour from the anchor to the box's left edge; the commented range tinted; text insets, font sizes
-  scaled with `k`, line pitch and stacking gaps measured per balloon. Resolved comments faded. The laws are written up
-  in jubarte-redlines' `docs/WORD_COMMENT_BALLOONS.md`, which is not on this machine: asked of the bench session
-  2026-12-11; §3.2 is to be completed from its answer.
+Sources: the bench's `scripts/comment_balloons_0929` and formula archive (the bench is AGPL-3.0: cited, not copied);
+and jubarte-redlines (public, Apache-2.0, (c) 2026 Jandira Technologies, LLC; read by the bench session at main
+ffa545f15e84, 2026-12-11): `docs/WORD_COMMENT_BALLOONS.md` (liveness only) and the constants in
+`crates/jubarte-render/src/convert/pdf.rs` (`MarkupChrome`, `markup_chrome`), `comments.rs` (`paint_comment_balloons`,
+`balloon_tint`) and `mod.rs` (when the pane appears). jubarte's values are fitted to Word for Mac's PDFs: hypotheses for
+Windows, not facts about it. Lengths below are on paper unless said; font sizes are in page units (they shrink by `k`).
+
+**Which comments get a balloon** (liveness; Word for Mac 16.114, 2026-09-29, round 6 on 2026-10-03; 151 of 151
+bench documents with comments): when (1) the body references it (`w:commentReference`); (2) its `w:commentRangeEnd`, if
+any, is live: inside a `w:p` with content before it in that paragraph (text, `w:delText`, a drawing, `w:pict`, an
+object, `w:sym`, a tab, another comment's reference) or with its own `w:commentRangeStart` before it there; and (3) for a
+reply, its parent gets one. A range end at body or cell level, or first in its paragraph, is dead: no balloon for the
+comment or its replies. Not significant: where the reference sits, the settings, content types, relationships, the
+comments parts, the styles. Word's own compare keeps the source's range-end layout, so its redlines often have dead
+ends.
+
+**What brings the pane:** a live comment anywhere in the document puts the pane and the scale on **every page**
+(document-wide); no live comment, no pane and no scale (612pt Letter stays 612pt of content). Inserted or deleted table
+cells bring the pane too; ordinary insertions, deletions and formatting changes don't (120 such documents kept the full
+page), with Word's balloon option set to show revisions inline, the bench's oracle's setting. On one day when Word had
+been left in balloons mode it drew "Formatted:" and "Deleted:" balloons on 262 of 275 redlines, none before: the bench
+set those exports aside. Comments placed at the end bring no pane.
+
+**The scale and the page:**
+- The paper keeps its size (Letter 612x792; Word's A4 is 595.2x841.92, 2480x3508 px at 300 dpi, not the twips'
+  595.3). The content is scaled and the pane drawn inside the paper.
+- `k = floor(300·(W − 8.64)/(W − mr + 265.68))/300`, a whole number of 1/300 steps (`W` the paper width, `mr` the right
+  margin, in pt). Fitted to 410 corpus PDFs over 14 geometries: every scale, 12 of 14 tops; Letter with a 70.9pt and
+  A4 with an 89.85pt right margin come out one unit off, so jubarte keeps a measured table (paper in 300-dpi px, right
+  margin in px -> k in 300ths / top in px): A4 2480x3508: 189->215/494, 236->218/476, 300->223/452, 319->224/444,
+  354->226/430, 374->228/422, 501->237/367; A4 at 2479 wide: 302->223/451; Letter 2550x3300: 225->219/443,
+  295->224/417, 300->224/416, 375->229/388, 450->235/358; landscape A4 3508x2480: 300->241/244. Letter with 1in
+  margins is 317 of the 410.
+- The content transform is `k 0 0 k 0.96 ty cm`: scaled from x 0.96pt; its top where the exact fit (before the floor)
+  centres the page, 0.54pt lower, snapped down to the 0.24pt (1/300in) grid.
+- The pane: filled grey 0.949, 257.3pt wide in page units (x `k` on paper), from 9.15pt past the text's right edge,
+  as tall as the scaled page.
+- The bench's scorer is pixel-sharp: Word's own page moved 0.25pt scores 0.72 against itself.
+
+**Placement:**
+- A box's top sits on the top of its commented line; where the balloon above reaches lower, it goes 0.717pt below that
+  one instead.
+- Order: down the page, then left to right along a line.
+- Replies are labelled "3R2" (thread 3, reply 2) and follow their thread; a reply gets a balloon only when its parent
+  does (`w15:paraIdParent` in `commentsExtended.xml`, matched to the parent's last `w14:paraId`).
+- A resolved comment (`w15:done="1"`) is faded: the stroke takes the tint, the fill 16% of the tint toward white, the
+  text grey #BFBFBF.
+- The page foot: no rule in jubarte; balloons keep stacking down. Unmeasured.
+
+**The box:**
+- From 16.67pt right of the pane's left edge to 3.4pt short of its right edge; corner radius 2.4pt; stroke 0.358pt
+  in the author's ink, filled with the author's tint.
+- Text inset 3.4pt each side. The label "Commented [<initials><n>]: " in bold, then the comment's text. Size: the
+  BalloonText style's, else 9pt; the label in BalloonText's face (Times New Roman where unset), the text in the
+  document's default face. The first line's top 2.67pt under the box top, lines 1.236 x size apart, the box 4.31pt
+  taller than its lines. Greedy wrapping by word; a line's trailing space takes no width.
+- Author inks and their tints (466 balloons, 152 documents): D13438 (248,220,221); 0078D4 (213,237,255); 5C2E91
+  (234,223,244); 498205 (236,253,215); CC3595 (247,221,237); 4E6AED (217,223,251); 6D5700 (255,247,213); CF0F1F
+  (252,216,219); 394146 (232,235,236); 0B6A0B (217,251,217); any other ink blended 16% toward white.
+- Which author gets which ink: not found. For revisions Word's "by author" slot follows the order within the Word
+  session and can't be reproduced; comments are presumably the same. Unmeasured.
+
+**The connector and the range:**
+- The connector is dotted in the author's ink: square dots 0.5376pt long every 1.0752pt (`[dot dot] 0 d`), width
+  0.179pt. First leg from the end of the commented text along the bottom of its line to 3.5pt left of the pane;
+  second, straight from there to the box's left edge, 4.6pt below the box top.
+- The commented text is tinted with its box's tint, and bracketed in the author's ink: a 0.179pt stroke down each
+  end, 0.09pt outside the tint, with 0.18pt serifs pointing in.
 
 ### 3.3 Seen elsewhere
 
@@ -96,7 +150,7 @@ what happens to those that don't fit a page, replies, resolved comments, and for
 **Scope:** PDF via FO, on request (D2). HTML output is not in scope (D1). The model, text extraction and the
 other outputs are untouched.
 
-**The page, scaled, with the pane** (on a page with a live balloon):
+**The page, scaled, with the pane** (on every page, where the document has a live comment, §3.2):
 - The layout of the body doesn't change: Word scales the whole page's content by `k` and keeps every line where it
   was. So docx4j lays the document out exactly as now, and the pane is drawn beside it.
 - How the scale is drawn is the open technical question (D5): FOP has no page scale. Either the fork scales a page's
@@ -112,7 +166,7 @@ other outputs are untouched.
   every anchor's page and y (an `id` on each comment's reference), and the balloons go onto those pages in the
   second, as absolutely positioned containers in the pane. No fork change; one more layout for a commented document
   with markup on.
-- Liveness (§3.2) decides which comments get one; a page with none gets no pane.
+- Liveness (§3.2) decides which comments get one; a document with none gets no pane and no scale.
 
 **What a balloon holds:** the label ("Commented [initials#]" and its reply form), the comment's paragraphs in the
 comments part's formatting scaled by `k`, the author's colour and tint, the connector and the range's tint, faded
@@ -146,9 +200,9 @@ when resolved. Formatting-change balloons ("Formatted: ...") are D3.
 |---|---|---|---|
 | D1 | Which outputs | (a) PDF via FO only; (b) PDF and HTML | (a). The pane and scale are a page's; HTML has no page. HTML could list comments later if asked |
 | D2 | When balloons are drawn | (a) on request, a property, off by default; (b) always where a document has comments | (a): Word's own output depends on the application's view, not the document (§3.1), and today's users get none. `docx4j.convert.out.fo.comments=balloons` |
-| D3 | What goes in the pane | (a) comments only; (b) comments and formatting changes ("Formatted: ..."); (c) every change in balloons (Word's "Show revisions in balloons") | (b) if phase 1 shows Word's default print does it (ts-editor saw it on screen in Word 15), since 83 of the 128 have formatting changes; else (a). Not (c): insertions and deletions stay inline, as docx4j draws them now and as the bench's PDFs show them |
+| D3 | What goes in the pane | (a) comments only, with Word's balloon option pinned to show revisions inline (the bench's oracle); (b) comments and formatting changes ("Formatted: ..."), Word's balloons mode; (c) every change in balloons | (a): with revisions inline, ordinary insertions, deletions and formatting changes bring no balloon and no pane (120 bench documents), so only comments (and inserted or deleted table cells, to measure) do; docx4j draws the changes inline already. The goldens' script pins the option (§3.1). (b) later if asked |
 | D4 | How balloons find their anchors | (a) two layouts: the first's area tree gives each anchor's page and y, the second draws the balloons; (b) a fork feature placing side notes at layout | (a): no fork change, docx4j already has the area-tree pre-pass, and the pane doesn't move the body. (b) only if (a) can't stack balloons as Word does |
-| D5 | How the page is scaled | (a) a fork page-master extension scaling the page's content when painting; (b) a wider page laid out, the PDF scaled to the paper afterwards | Ask the fork session to size (a) first; (b) if (a) is large. Either keeps the body's layout |
+| D5 | How the page is scaled | (a) a fork page-master extension: the page's content painted under Word's transform `k 0 0 k 0.96 ty cm`; (b) a wider page laid out, the PDF scaled to the paper afterwards | Ask the fork session to size (a) first: it is one transform per page, on every page of the document (§3.2); (b) if (a) is large. Either keeps the body's layout |
 | D6 | The golden basis | (a) Word for Windows on the VM, markup set explicitly in the script (a bridge round for phase 1 and the 128's goldens); (b) the bench's Word for Mac PDFs | (a): it is every other corpus's basis, and the Mac's page edges differ. The bench's laws (§3.2) are the hypotheses phase 1 tests |
 | D7 | Liveness | (a) Word's rule as the bench measured it (§3.2), checked on Windows; (b) every referenced comment gets a balloon | (a), if phase 1 confirms it on Windows: 99 of the 128 are compare redlines, where dead range ends are common |
 
@@ -161,12 +215,19 @@ when resolved. Formatting-change balloons ("Formatted: ...") are D3.
 - **Balloons that don't fit a page** (many comments near a page's foot): Word's behaviour there is unmeasured; it
   may push them down, carry them over or clip them.
 - **Two layouts** cost a commented document a second render with markup on; NUMPAGES documents already pay that.
-- **Licence:** the bench and jubarte-redlines are AGPL-3.0. docx4j cites their measurements; no code comes across.
+- **Licence:** the bench is AGPL-3.0: cited only. jubarte-redlines is Apache-2.0 like docx4j: its fitted constants
+  may be used with attribution (a NOTICE entry), but they are Word for Mac's; phase 1 checks them on Windows first.
+- **Authors' inks:** Word assigns an author's colour by the order within its session, which may not be reproducible
+  (§3.2); the goldens' script would have to fix the authors' order, or the ink be scored loosely.
+- **The scorer's sharpness:** a 0.25pt shift of the whole page costs a pixel scorer 0.28; ours scores lines, so the
+  scale's top and the 0.24pt grid matter less, but the scale `k` must be exact for line positions.
 
 ## 9. References
 
 - neurotic_docx_bench: `scripts/comment_balloons_0929/README.md`; `scripts/formula_archive/README.md` (markup_pane_scale,
-  comment_balloons); `scripts/word_balloon_spec.py`.
+  comment_balloons); `scripts/word_balloon_spec.py`; the bench session's summary of jubarte's laws (2026-12-11).
+- jubarte-redlines (Apache-2.0), main ffa545f15e84: `docs/WORD_COMMENT_BALLOONS.md`;
+  `crates/jubarte-render/src/convert/{pdf,comments,mod}.rs`.
 - docx4j-ts-editor: `packages/editor-model/test/fixtures/review/session-notes.md` section 5;
   `docs/change-requests/ED-005-notes-e4g-hardening.md` note 12.33.
 - docx4j-portfolio: `docs/office_output_methods.md` (markup hidden in the goldens' script).
