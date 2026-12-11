@@ -157,6 +157,39 @@ public final class CommentMarkers {
 		return !(parent instanceof org.docx4j.wml.Tbl || parent instanceof org.docx4j.wml.Tr);
 	}
 
+	/**
+	 * The {@code w:commentRangeEnd} elements between this paragraph's cell and the next cell of its row, where the
+	 * paragraph is its cell's last block; otherwise none. Word ends such a range on that paragraph's last line (gold-n5's
+	 * before-to-cell-level), so the visitor writes their markers at the end of the paragraph (the XSLT's {@code w:p}
+	 * template the same), as no marker can stand between cells.
+	 */
+	public static List<Object> endsAfterCell(org.docx4j.wml.P p) {
+		Object tc = p.getParent();
+		if (!(tc instanceof org.docx4j.wml.Tc)) return Collections.emptyList();
+		List<Object> cell = ((org.docx4j.wml.Tc) tc).getContent();
+		for (int i = cell.size() - 1; i >= 0; i--) {
+			Object u = org.docx4j.XmlUtils.unwrap(cell.get(i));
+			if (u instanceof org.docx4j.wml.P || u instanceof org.docx4j.wml.Tbl || u instanceof org.docx4j.wml.SdtBlock) {
+				if (u != p) return Collections.emptyList();
+				break;
+			}
+		}
+		Object tr = ((org.docx4j.wml.Tc) tc).getParent();
+		if (!(tr instanceof org.docx4j.wml.Tr)) return Collections.emptyList();
+		List<Object> ends = new ArrayList<>();
+		boolean after = false;
+		for (Object o : ((org.docx4j.wml.Tr) tr).getContent()) {
+			Object u = org.docx4j.XmlUtils.unwrap(o);
+			if (u == tc) {
+				after = true;
+			} else if (after) {
+				if (u instanceof org.docx4j.wml.Tc) break;
+				if (u instanceof org.docx4j.wml.CommentRangeEnd) ends.add(u);
+			}
+		}
+		return ends;
+	}
+
 	/** Whether an fo element of this local name can hold a marker among its children (not a table's or a list's
 	 *  structure, which take rows, cells or items only). */
 	public static boolean canHold(Node parent) {
@@ -291,8 +324,9 @@ public final class CommentMarkers {
 	}
 
 	/**
-	 * An end marker first in its paragraph (nothing but white space and other markers before it) goes to the end of
-	 * the paragraph before, where Word ends the range (gold-n3's dead-first, reply-dead-parent). In the paragraph after
+	 * An end marker first in its paragraph (nothing but other markers before it; a run's space is content) goes to the
+	 * end of the paragraph before, where Word ends the range (gold-n3's dead-first, reply-dead-parent; the 118's
+	 * 66dcec3e49, an empty range opening its paragraph, its end then before its start). In the paragraph after
 	 * a table it stays, Word's balloon standing on its own line (gold-n5's corpus-shape, after another comment's
 	 * reference), unless only bookmark and range starts come before it: then the range ends straight after the table,
 	 * is dead, and the end is removed, its balloon standing on the start (gold-n5's cell-to-next-after-bookmark; the
@@ -336,10 +370,23 @@ public final class CommentMarkers {
 		return null;
 	}
 
-	/** Whether nothing but white space and comment markers comes before {@code w} in {@code block}. */
+	/**
+	 * Whether a text node is content: any text but white space, or a run's white space (in an fo:inline). A range
+	 * holding a single space is live, its end staying in its paragraph (the 118's 64bdd3aded and faa7c6b110,
+	 * comment 2: Word's box on that line). White space directly in the block is an empty paragraph's filler.
+	 */
+	private static boolean isContent(Node t) {
+		String v = t.getNodeValue();
+		if (v == null || v.isEmpty()) return false;
+		if (!v.trim().isEmpty()) return true;
+		Node parent = t.getParentNode();
+		return parent instanceof Element && "inline".equals(parent.getLocalName());
+	}
+
+	/** Whether nothing but comment markers (and an empty paragraph's filler) comes before {@code w} in {@code block}. */
 	private static boolean nothingBefore(Element block, Element w) {
 		for (Node n = next(block, block); n != null && n != w; n = next(n, block)) {
-			if (n.getNodeType() == Node.TEXT_NODE && !n.getNodeValue().trim().isEmpty()) return false;
+			if (n.getNodeType() == Node.TEXT_NODE && isContent(n)) return false;
 			if (n instanceof Element && FO_NS.equals(n.getNamespaceURI())) {
 				String ln = n.getLocalName();
 				if (BLOCK_LEVEL.contains(ln)) return false;
@@ -352,7 +399,7 @@ public final class CommentMarkers {
 	/** Whether only bookmark starts (an empty inline with an id) and range starts come before {@code w} in its block. */
 	private static boolean onlyStartsBefore(Element block, Element w) {
 		for (Node n = next(block, block); n != null && n != w; n = next(n, block)) {
-			if (n.getNodeType() == Node.TEXT_NODE && !n.getNodeValue().trim().isEmpty()) return false;
+			if (n.getNodeType() == Node.TEXT_NODE && isContent(n)) return false;
 			if (!(n instanceof Element)) continue;
 			Element e = (Element) n;
 			String id = e.getAttribute("id");

@@ -647,6 +647,14 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 			log.error(e.getMessage(), e);
 		}
 		new TraversalUtil(p.getContent(), generator);
+		if (org.docx4j.convert.out.fo.comments.CommentMarkers.active(conversionContext)) {
+			// a range's end between this paragraph's cell and the next ends on its last line (CR-100; the XSLT's
+			// w:p template writes the same)
+			for (Object end : org.docx4j.convert.out.fo.comments.CommentMarkers.endsAfterCell(p)) {
+				Element marker = org.docx4j.convert.out.fo.comments.CommentMarkers.marker(conversionContext, document, end);
+				if (marker != null) childResults.appendChild(marker);
+			}
+		}
 
 		String pStyleVal = (p.getPPr()!=null && p.getPPr().getPStyle()!=null
 				? p.getPPr().getPStyle().getVal() : null);

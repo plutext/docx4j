@@ -369,6 +369,7 @@ public final class BalloonOverlays {
 				p.setAttribute("color", hex(item.balloon.text));
 				p.setAttribute("font-weight", "normal");
 				p.setAttribute("font-style", "normal");
+				boolean labelled = first;
 				if (first) {
 					Element label = fo(doc, p, "inline");
 					if (labelFamily != null) label.setAttribute("font-family", labelFamily);
@@ -376,7 +377,9 @@ public final class BalloonOverlays {
 					label.appendChild(doc.createTextNode(item.balloon.label));
 					first = false;
 				}
-				p.appendChild(doc.createTextNode(para.isEmpty() ? "​" : para));
+				// an empty paragraph after the first is a line of its own, as in Word (the 118's 0edc50c464: a
+				// comment ending with an empty w:p, two lines tall); a zero-width space alone gives FOP no line
+				p.appendChild(doc.createTextNode(!para.isEmpty() ? para : labelled ? "\u200B" : "\u00A0"));
 			}
 		}
 
@@ -409,7 +412,10 @@ public final class BalloonOverlays {
 				Anchor s = anchors.get(CommentMarkers.startId(c));
 				Anchor e = anchors.get(CommentMarkers.endId(c));
 				Anchor r = anchors.get(CommentMarkers.refId(c));
-				boolean live = s != null && e != null && !before(e, s);
+				// an end before its start stands on its end too: an empty range first in its paragraph, whose end
+				// CommentMarkers moved to the paragraph before (the 118's 66dcec3e49 and 1672057675, AS1 and AS2R1:
+				// Word's boxes on that line, the connector from its end, the "[" left on the next line)
+				boolean live = s != null && e != null;
 				// on the end, on whatever page (the 118's 1072677c3a: comment 68 from page 3 to 4 stands on page 4);
 				// the 118's connectors from a "[" are ranges ending straight after a table, whose end is gone
 				Anchor top = live ? e : (e != null && s == null ? e : (s != null ? s : r));
@@ -792,13 +798,6 @@ public final class BalloonOverlays {
 			if (a.pageIndex == pageIndex) return a.pageSequence;
 		}
 		return -1;
-	}
-
-	/** Whether {@code a} comes before {@code b} on the pages. */
-	static boolean before(Anchor a, Anchor b) {
-		if (a.pageIndex != b.pageIndex) return a.pageIndex < b.pageIndex;
-		if (Math.abs(a.lineContentTop - b.lineContentTop) > 0.01) return a.lineContentTop < b.lineContentTop;
-		return a.x < b.x - 0.001;
 	}
 
 	/** "[" or "]": a stroke a line box tall, with serifs pointing into the range. */

@@ -238,6 +238,41 @@ public class BalloonOverlaysTest {
 		assertEquals(113.84, boxes(doc).get(0)[1], 0.001);
 	}
 
+	/** The 118's 66dcec3e49: an empty range opening its paragraph, whose end CommentMarkers moved to the paragraph
+	 *  before, so that it comes before its start. Word's box stands on the end's line. */
+	@Test
+	public void anEndBeforeItsStartStandsOnTheEnd() throws Exception {
+		String fo = fo(para("<fo:inline>file</fo:inline>" + w("0-end"))
+				+ para(w("0-start") + "<fo:inline>" + w("0-ref") + "</fo:inline><fo:inline>next</fo:inline>"));
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP", "Note." } }),
+				Target.WINDOWS, Arrays.asList(0), fo);
+		Document doc = parse(plan.apply(fo, anchors(new Anchor(CommentMarkers.startId(0), 0, 0, 72, 129.7, 145.6),
+				new Anchor(CommentMarkers.endId(0), 0, 0, 101, 113.84, 129.7),
+				new Anchor(CommentMarkers.refId(0), 0, 0, 72, 129.7, 145.6)), heights(plan.lineHeight, 1)));
+		assertEquals("on the end's line", 113.84, boxes(doc).get(0)[1], 0.001);
+	}
+
+	/** The 118's 0edc50c464: a comment ending with an empty paragraph is two lines tall in Word; the empty paragraph
+	 *  is a line in the measuring layout (a zero-width space alone gave FOP none). */
+	@Test
+	public void anEmptyParagraphIsALineOfTheBalloon() throws Exception {
+		String fo = fo(para("<fo:inline>text</fo:inline>"));
+		WordprocessingMLPackage pkg = pkg(new String[][] { { "0", "Alice", "AP", "ugabuga" } });
+		pkg.getMainDocumentPart().getCommentsPart().getContents().getComment().get(0).getContent()
+				.add(new ObjectFactory().createP());
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg, Target.WINDOWS, Arrays.asList(0), fo);
+		Document doc = parse(plan.measuringFo());
+		Element balloon = null;
+		NodeList blocks = doc.getElementsByTagNameNS(FO_NS, "block");
+		for (int i = 0; i < blocks.getLength(); i++) {
+			if ("docx4j-balloon-0".equals(((Element) blocks.item(i)).getAttribute("id"))) balloon = (Element) blocks.item(i);
+		}
+		assertNotNull(balloon);
+		NodeList paras = balloon.getElementsByTagNameNS(FO_NS, "block");
+		assertEquals(2, paras.getLength());
+		assertEquals(" ", paras.item(1).getTextContent());
+	}
+
 	/** No anchor reported: no balloon, and the FO otherwise as it was. */
 	@Test
 	public void noAnchorNoBalloon() throws Exception {

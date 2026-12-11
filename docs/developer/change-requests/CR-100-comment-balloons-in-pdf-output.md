@@ -818,7 +818,7 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
            1072677c3a comment 67, a heading after a table).
          With another comment's reference before it, the end stays where it is, and the balloon stands on its own line
          (corpus-shape; 1072677c3a comment 68). An end between two cells (before-to-cell-level) takes the cell
-         before's line in Word; not done.
+         before's line in Word; done in the follow-ups below.
        - **A reply stands at its own end.** Where it shares a line with its thread, it stacks under the thread's
          earlier balloons, whatever the references' order (reply-dead-parent, shape-exact).
        - **The box's padding is constant on paper,** 4.02 whatever the scale. Its lines are 1.202 x the balloon's size,
@@ -862,8 +862,37 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
        - **The probes' misses** are sub-1.3pt stack drifts from Word's device-grid box heights (12.21 to 12.41),
          line-30's stack 1.1 low and every-line-3's, plus before-to-cell-level.
        - **The 118's larger misses** are in a handful of documents (d16179a60b, 66dcec3e49, 1672057675, 0edc50c464,
-         3539cf2404, df68cbafb7, d2b26d3d09), to read next.
+         3539cf2404, df68cbafb7, d2b26d3d09), read in the follow-ups below.
        Tests: `BalloonOverlaysTest`, `CommentMarkersMoveTest`, `CommentMarkersFoTest`.
+
+       **Follow-ups: the 118's misses and an end between cells** (2026-12-11; Jason, 22:15: "let's work through those
+       3 items still open"). Each document read against Word's golden, a box's offset set against the body's beside
+       it:
+       - **An end before its start stands on its end.** An empty range opening its paragraph (66dcec3e49, twice, and
+         1672057675, AS1 and AS2R1: start, start, end, reference, end, then the text) has its ends moved to the
+         paragraph before, so they come before the starts. Word's boxes stand on that line, the connector leaves
+         from its end, and the "[" stays on the next line. docx4j stood such a balloon on its start (+29).
+       - **A run's space is content.** A range holding a single inserted space (64bdd3aded, faa7c6b110, comment 2) is
+         live, its box on its own line: the end-first rule had counted the space as nothing, which the first rule
+         then showed (-5.9). White space directly in a block, an empty paragraph's filler, still is nothing.
+       - **An empty paragraph in a comment is a line of its balloon** (0edc50c464's AS3 and AS9, 115a9fa36c's C2:
+         Word's boxes a line taller, and the balloons under them lower). It was written as a lone zero-width space,
+         which gives FOP no line; now a no-break space.
+       - **An end between two cells** ends on the last line of the cell before (gold-n5's before-to-cell-level):
+         both routes write its marker at the end of that cell's last paragraph (`CommentMarkers.endsAfterCell`, the
+         XSLT's `w:p` template). -20.14 becomes -0.10.
+       - **The rest are the body's**, each box as far off as the body beside it: d16179a60b (bullets with
+         `w:beforeAutospacing` alone: Word drops it between the items, docx4j keeps the 14pt, a page more),
+         0edc50c464's +8 (a code line's trailing spaces wrap, H20), 3539cf2404 twice, df68cbafb7 (a list item's
+         continuation lines indented), 37c6c62345, 3fcadf4761, 838af02d11, d93f1dafca, f71a12ee23 and 26ccb443f6.
+       - **Open on the balloons' side:** 29e129626a's RG1 breaks a word earlier than Word (a 1.9pt knife-edge of the
+         0.8 right limit); e9d5410452's Tahoma 8pt stack drifts (the padding model above); Times New Roman's line
+         (2c, below).
+       The 118 then: 498 of 501 on Word's page; tops 337 within 0.3pt, 426 within 1, 450 within 3. The 54: 168 on
+       Word's page, before-to-cell-level now among the close ones; otherwise identical.
+       **Gate x694/x695** (fs57, fork r134): balloons off identical to x692 everywhere, events equal; on identical to
+       x693 (read de-scaled), events equal, no anchor moved or unplaced.
+       Tests: `BalloonOverlaysTest` (+2), `CommentMarkersMoveTest` (+2).
    - **2c, the page's foot:** the band, push-up, cut with the "..." box, and the fall-back; exit as §5.
 3. **Replies and resolved comments:** labels, threads keyed by the last paraId, the faded form; gate again.
 4. **A probe round for what is unmeasured** (D13), before anything is built on it. **Ran 2026-12-11 as bridge round

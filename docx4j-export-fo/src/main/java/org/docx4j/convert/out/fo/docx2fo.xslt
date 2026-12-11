@@ -373,10 +373,23 @@
  		
 		<xsl:variable name="childResults">
 			<xsl:apply-templates/>
+			<!-- a range's end between this paragraph's cell and the next ends on its last line (CR-100; the visitor
+			     writes the same, CommentMarkers.endsAfterCell) -->
+			<xsl:if test="parent::w:tc and not(following-sibling::w:p or following-sibling::w:tbl or following-sibling::w:sdt)
+					and ../following-sibling::w:commentRangeEnd
+					and java:org.docx4j.convert.out.fo.comments.CommentMarkers.active($conversionContext)">
+				<xsl:variable name="cell" select="generate-id(..)" />
+				<xsl:for-each select="../following-sibling::w:commentRangeEnd[generate-id(preceding-sibling::w:tc[1]) = $cell]">
+					<xsl:variable name="markerId" select="java:org.docx4j.convert.out.fo.comments.CommentMarkers.markerId($conversionContext, .)" />
+					<xsl:if test="string-length($markerId) &gt; 0">
+						<fo:wrapper xmlns:docx4j="http://docx4j.org/fop/word-layout" id="{$markerId}" docx4j:anchor="true" />
+					</xsl:if>
+				</xsl:for-each>
+			</xsl:if>
 		</xsl:variable>
-		
-		<xsl:variable name="pPrNode" select="w:pPr" />  	
-		<xsl:variable name="pStyleVal" select="string( w:pPr/w:pStyle/@w:val )" />  
+
+		<xsl:variable name="pPrNode" select="w:pPr" />
+		<xsl:variable name="pStyleVal" select="string( w:pPr/w:pStyle/@w:val )" />
 		
 <!-- Uncomment to provide hints as to where in the docx processing is up to.. 		
 		<xsl:variable name="logging" 

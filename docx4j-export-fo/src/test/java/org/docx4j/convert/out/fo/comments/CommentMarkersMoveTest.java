@@ -157,6 +157,17 @@ public class CommentMarkersMoveTest {
 						+ w("1-end") + "text</fo:block>", 1));
 	}
 
+	/** The 118's 64bdd3aded: a range holding a single (inserted) space is live; its end stays, as Word's box does. An
+	 *  empty paragraph's filler, white space directly in the block, is not content. */
+	@Test
+	public void aRunsSpaceBeforeTheEndIsContent() throws Exception {
+		String live = "<fo:block>range</fo:block><fo:block>" + w("1-start") + "<fo:inline> </fo:inline>" + w("1-end")
+				+ "</fo:block>";
+		assertEquals(live, firstInParagraph(live, 0));
+		assertEquals("<fo:block>range" + w("1-end") + "</fo:block><fo:block> </fo:block>",
+				firstInParagraph("<fo:block>range</fo:block><fo:block> " + w("1-end") + "</fo:block>", 1));
+	}
+
 	/** After a table, behind another comment's reference, it stays: Word's balloon stands on its own line (gold-n5's
 	 *  corpus-shape). */
 	@Test
@@ -198,5 +209,24 @@ public class CommentMarkersMoveTest {
 	public void somethingElseAtTheEndLeavesTheLineAlone() throws Exception {
 		String block = "<fo:inline>the words </fo:inline><fo:leader/>" + w("1-end");
 		assertEquals(block, moved(block, 0));
+	}
+
+	/** gold-n5's before-to-cell-level: an end between two cells belongs to the end of the cell before's last paragraph
+	 *  (Word's box on its line); the cell's other paragraphs and the next cell's have none. */
+	@Test
+	public void anEndBetweenCellsBelongsToTheCellBefore() throws Exception {
+		org.docx4j.wml.Tbl tbl = (org.docx4j.wml.Tbl) org.docx4j.XmlUtils.unwrap(org.docx4j.XmlUtils.unmarshalString(
+				"<w:tbl xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:tr>"
+						+ "<w:tc><w:p><w:r><w:t>first</w:t></w:r></w:p><w:p><w:r><w:t>Cell text.</w:t></w:r></w:p></w:tc>"
+						+ "<w:commentRangeEnd w:id=\"0\"/>"
+						+ "<w:tc><w:p><w:r><w:t>Other cell.</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"));
+		org.docx4j.wml.Tr tr = (org.docx4j.wml.Tr) org.docx4j.XmlUtils.unwrap(tbl.getContent().get(0));
+		org.docx4j.wml.Tc first = (org.docx4j.wml.Tc) org.docx4j.XmlUtils.unwrap(tr.getContent().get(0));
+		org.docx4j.wml.Tc second = (org.docx4j.wml.Tc) org.docx4j.XmlUtils.unwrap(tr.getContent().get(2));
+		java.util.List<Object> ends = CommentMarkers.endsAfterCell((org.docx4j.wml.P) first.getContent().get(1));
+		assertEquals(1, ends.size());
+		assertEquals(0, ((org.docx4j.wml.CommentRangeEnd) ends.get(0)).getId().intValue());
+		assertEquals(0, CommentMarkers.endsAfterCell((org.docx4j.wml.P) first.getContent().get(0)).size());
+		assertEquals(0, CommentMarkers.endsAfterCell((org.docx4j.wml.P) second.getContent().get(0)).size());
 	}
 }
