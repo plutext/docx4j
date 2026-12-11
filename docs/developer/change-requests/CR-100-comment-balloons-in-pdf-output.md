@@ -6,7 +6,9 @@ D7 (a). Phase 1 started 2026-12-11 (Jason: "Merge the 7 moved documents' goldens
 Windows probe round (CR-100 phase 1)"): bridge round gold-n2 ordered 13:35 AEDT, superseded by gold-n3 (§6); gold-n3 ran and is read (§3.5); the set ndb-commented is written. D7
 re-decided 2026-12-11 (Jason: "yes, D7: Windows by default, Mac's rule by choice"): Word for Windows' rules by default,
 Word for Mac's by a property (§4, §7). D5 sized by the fork session,
-(a) about 2 to 2.5 days; building it is Jason's word (§7). Proposed 2026-12-11 (Jason: "draft the CR. ask ts-editor about comment balloons,
+(a) about 2 to 2.5 days; building it is Jason's word (§7). Reviewed 2026-12-11 by Fable (§10; Jason: "write the review into CR-100
+ with the corrections and the phase split; ask the fork session to size"): ready with changes; §4 to §8 revised, phase 2
+split into 2a to 2c, D8 to D13 open for Jason, the fork asked to size the hooks D8 and D9 need. Proposed 2026-12-11 (Jason: "draft the CR. ask ts-editor about comment balloons,
 since it ran a number of probes to pin down the behaviour"). Phase 0's census is done (§2). Jason, the same day: "either
 core-ts or ts-editor probed comments, not ballons, and did it extensively". So the comment probes are core-ts's and
 ts-editor's (threads, the resolved flag, anchors, how Word resolves comments under tracked changes; §3.3); balloons were
@@ -462,7 +464,8 @@ Archived at `~/claude-scratch-archive/docx4j/gold-n5-results/` and `cr100-mac-ru
 **Scope:** PDF via FO, on request (D2). HTML output is not in scope (D1). The model, text extraction and the
 other outputs are untouched.
 
-**The page, scaled, with the pane** (on every page, where the document has a live comment, §3.2):
+**The page, scaled, with the pane** (on every page, where the document has a comment that gets a balloon: every
+referenced comment by default, §3.5; for the `mac` target, §3.7's rule):
 - The layout of the body doesn't change: Word scales the whole page's content by `k` and keeps every line where it
   was. So docx4j lays the document out exactly as now, and the pane is drawn beside it.
 - How the scale is drawn is the open technical question (D5): FOP has no page scale. Either the fork scales a page's
@@ -470,23 +473,66 @@ other outputs are untouched.
   page's width plus the pane's, over `k`) and the PDF is scaled to the paper after rendering. The first keeps one
   layout; the second needs no fork change but rewrites the PDF.
 
-**Balloons placed where the anchors fell** (D4):
-- A balloon's top follows its anchor's line, and balloons stack downwards so as not to overlap, so placing them needs
-  the anchor's position on its page: a layout fact.
-- docx4j already lays a document out twice where it must (NUMPAGES documents, and the header and footer extents'
-  area-tree pre-pass, `FOPAreaTreeHelper`). Since the pane doesn't move the body, the first layout's area tree gives
-  every anchor's page and y (an `id` on each comment's reference), and the balloons go onto those pages in the
-  second, as absolutely positioned containers in the pane. No fork change; one more layout for a commented document
-  with markup on.
-- Liveness decides which comments get one (D7): by default Word for Windows' rule, every referenced comment
-  (§3.5); with the Mac target, none for a range that ends straight after a table, nor for its replies (§3.7, which
+**Balloons placed where the anchors fell** (D4, as revised after the review, §10):
+- **Anchors.** A balloon's top is the top of the line where its range's tint starts, its connector runs from the
+  range's end, and a dead range (§3.7) or a reference-only comment uses the reference (§3.5). So each comment needs
+  three markers in the FO: start, end and reference. Both conversion routes must emit them (the XSLT and visitor routes
+  drop comment markers today), from one common writer, as bookmarkStart has.
+- **Where the anchors fell.** docx4j's existing passes give no anchor's y:
+  - `FOPAreaTreeHelper` measures region extents only, and is skipped altogether where the fork measures them;
+  - `calcResults` counts pages only;
+  - `org.docx4j.model.pagination.Paginate` gives an id's page and nothing more.
+  So the fork reports each anchor marker's page, x and line top and bottom through a user-agent callback, as the
+  text-effect painter already reports runs and lines (D8).
+- **The balloons' heights.** They come from a measuring layout of the balloons alone: a separate FO with each balloon
+  as a block at the box's inner width, read line by line. It can't be appended to the main FO, because
+  `FopPlaceholderLookup` requires one page sequence for each section. Its sizes are Word's measured ones, not `k`
+  times the style's (§3.5: 9pt Segoe UI drawn at 6.936, 11pt Arial at 8.4).
+- **Placement** is then arithmetic on those facts, page by page, following §3.5's rules:
+  - stack down from the anchors, then along a line left to right;
+  - keep within the text area's band;
+  - push up;
+  - cut to one line from the stack's end, with the "..." box;
+  - cut a balloon taller than the band;
+  - fall back to the page's height.
+- **Carriers.** A pushed-up or cut stack belongs to its page, and a page can lie wholly inside one split paragraph or
+  row with no block of its own. So the balloons are per-page overlay content keyed by the page's index, which the fork
+  draws under the page's transform (D8).
+- **Which layout.** The anchors must come from a layout with the real page counts: for a NUMPAGES document the first
+  pass writes "00", which can break lines differently. So such a document takes three layouts. Balloons never move
+  the body, so no fixed-point loop is needed. That is checked: every anchor's page in the final layout must equal the
+  measured one, or a ConversionReport entry is written. The range's tint and brackets are overlays too, never inline
+  borders, which would move lines.
+- **Liveness** decides which comments get one (D7). By default it is Word for Windows' rule, every referenced comment
+  (§3.5). With the Mac target, none for a range that ends straight after a table, nor for its replies (§3.7, which
   narrows §3.2's wording). A document with none gets no pane and no scale.
+- **Scope of anchors in phase 2:** body text and table cells, the corpus's shape. Anchors in text boxes, footnotes,
+  headers and footers, and deleted or inserted text are unmeasured. Until a probe round measures them (§6), they get a
+  ConversionReport entry and no balloon.
 
-**What a balloon holds:** the label ("Commented [initials#]" and its reply form), the comment's paragraphs in the
-comments part's formatting scaled by `k`, the author's colour and tint, the connector and the range's tint, faded
-when resolved. Formatting-change balloons ("Formatted: ...") are D3.
+**The pane.** The fork draws it from the page's transform attribute, since it is a function of `k`, the paper's width
+and the right margin (D9). The alternative is a fixed block-container written after `WordLayoutFixups.apply`, in
+every page master. It can't go in region-before: a section without a header has none, headers are written into several
+masters, the fixups read the header's static content, and the header and footer pre-pass copies the comments part.
+
+**Geometry.** The scale is the law (§3.5). The top is §3.5's measured table where it has the geometry, else the
+candidate law, with a ConversionReport entry outside the measured set. These are unmeasured:
+- sections of different sizes or orientations (whether Word takes `k` per section);
+- mirror margins and gutters (which margin is `mr` on an even page);
+- columns, and right-to-left text (the pane's side).
+
+**What a balloon holds:**
+- the label ("Commented [initials#]", and its reply form, which differs by target: §3.6);
+- the comment's paragraphs, in the comments part's formatting at Word's measured sizes (§3.5);
+- the author's colour and tint;
+- the connector, and the range's tint and brackets;
+- the faded form when resolved.
+Formatting-change balloons ("Formatted: ...") are out of scope (D3 (a)).
 
 **Switch:** `docx4j.convert.out.fo.comments` (D2): `none`, as today, by default; `balloons` draws them.
+- It gets a per-conversion setter as well as the property, since `Docx4jProperties` is JVM-wide.
+- Balloons are drawn in the markup view only (D11). `FOSettings.setView(ACCEPTED|ORIGINAL)` leaves them out.
+- On stock FOP, without the fork's capability, `balloons` draws nothing and writes a ConversionReport entry (D12).
 
 **Target** (D7): `docx4j.convert.out.fo.comments.target`, `windows` by default or `mac`, as
 `docx4j.diff.target` chooses which Word's Compare a redline follows. It also gets a setter on the conversion's settings.
@@ -494,19 +540,38 @@ The target chooses the measured rules, each from its own round:
 - **liveness:** Windows draws every referenced comment; the Mac only live ones;
 - **the scale law:** Windows `floor(300·W/(W − mr + 265))/300`; the Mac's `(W − 8.64)/(W − mr + 265.68)`;
 - **the content's x and its top:** Windows' table in §3.5; jubarte's in §3.2;
-- **the pane's width:** 259.55 or 257.3;
+- **the pane's width:** 259.55 or 259.4 (§3.6; §3.2's 257.3 isn't confirmed);
 - **the label's fallback face:** Segoe UI or Times New Roman;
 - **the box, connector and stacking constants.**
-A value that is neither logs a warning and is taken as `windows`. The gates score the default against ndb-commented
-(Windows goldens); `mac` is checked against the bench's Mac PDFs (`goldens-mac` on r7910) where they cover a
-document.
+A value that is neither logs a warning and is taken as `windows`.
+- The default is scored against ndb-commented (Windows goldens).
+- `mac` is checked against the 54 probes measured on Word for Mac 16.115.3 (§3.6, §3.7), not the bench's PDFs, which
+  come from another build (bf8e56b2fc, §3.7).
+- The Mac's appended A4 pages for cut balloons are left out (D10).
+- The `mac` target is a later phase (§6).
 
 ## 5. Gates and acceptance
 
-- **A new fidelity set, ndb-commented:** the 128 on r7910, with Word goldens cut on the VM with markup shown
-  explicitly (D6), scored with balloons on. Its baseline is today's docx4j (no balloons), so phase 2's gain is the
-  measure; the 872 and the four corpora must not move (balloons off is the default).
-- **Probes:** phase 1's Windows round, kept as the regression set (`docx4j-layout-fidelity` `Corpus.java`).
+Revised after the review (§10). "Phase 2's gain over today's docx4j" was nearly empty as a criterion: an unscaled
+page against a scaled golden scores close to nothing. Each part of phase 2 has its own exit criterion instead.
+
+- **2a, the transform and the pane:**
+  - `k` and the top exact on 118 of 118, read from the pane's rectangle;
+  - body lines of the 118 identical with balloons off and on once de-scaled (0 movers);
+  - the 879 and the four corpora byte-stable with the switch off, and with it on for documents without comments.
+- **2b, balloons away from the page's foot:**
+  - 501 of 501 balloons, each on the right page;
+  - box tops within a stated tolerance where the body line matches;
+  - labels, inks and tints as §3.5;
+  - both conversion routes.
+- **2c, the page's foot:** the gold-n4 probes' push-up, cut, "..." box and fall-back states, exactly.
+- **Probes:** phase 1's Windows rounds (gold-n3, gold-n4, gold-n5, gold-n6) are kept as the regression set
+  (`docx4j-layout-fidelity` `Corpus.java`).
+- **Known misses, listed up front:**
+  - 32328b55db (in the 879) and 115fc72278 (in the 118) carry "Deleted Cells" balloons that D3 (a) leaves out;
+  - the 3 held documents have no golden.
+- **Reading:** the pane runs up to 1.1pt past the paper on Windows, so readers must model the content stream. stext
+  doesn't see off-page text.
 - **Office check:** not needed; nothing in the docx changes.
 
 ## 6. Phases
@@ -541,10 +606,38 @@ document.
    - on r7910, `~/fidelity-ndb/commented/{corpus,goldens-nofields,resaved-nofields}` with SHA256SUMS.
    Both are verified. Each holds 118 documents: the 3 held ones have no golden, so r7910's corpus leaves them out.
    The manifests are merged from the 6 jobs, with a note of the round.
-2. **The pane, the scale and comment balloons** in PDF via FO, on the switch; the two-layout placement (§4); gate on
-   ndb-commented, the 872 and the corpora unchanged.
-3. **Replies, resolved comments and formatting-change balloons**, as D3 decides; gate again.
-4. **Hand-off** to the ports: none draws PDF, so a note only.
+   **Further rounds the same day:**
+   - gold-n4: the page's foot (§3.5);
+   - gold-n5 and Mac run 2: ranges across a table (§3.7);
+   - gold-n6 and Mac runs 3 and 4: bf8e56b2fc's shape and its anonymised copy (§3.7);
+   - Mac run 1: the same 35 probes (§3.6).
+2. **The balloons on Windows** (the review's split, §10). The fork's hooks come first (D5, D8, D9: the transform, the
+   anchor callback, the per-page overlay and the pane), with a control of 0 movers.
+   - **2a, the transform and the pane:** the switch and its setter, the attribute on each page master, the pane;
+     exit as §5.
+   - **2b, anchors and balloons away from the page's foot:**
+     - the anchor markers from one common writer on both routes;
+     - the measuring layout for balloon heights;
+     - the placement and overlays;
+     - the third layout for NUMPAGES documents, with its invariant check;
+     - anchors in body text and table cells only;
+     exit as §5.
+   - **2c, the page's foot:** the band, push-up, cut with the "..." box, and the fall-back; exit as §5.
+3. **Replies and resolved comments:** labels, threads keyed by the last paraId, the faded form; gate again.
+4. **A probe round for what is unmeasured** (D13), before anything is built on it:
+   - sections of different sizes or orientations;
+   - mirror margins and gutters;
+   - columns, right-to-left text;
+   - anchors in text boxes, footnotes, headers and footers, and deleted or inserted text;
+   - more than about 44 one-line balloons a page.
+   Then the phase that builds them.
+5. **The `mac` target** (D10), after Windows passes its gate:
+   - liveness (§3.7);
+   - the scale law and tops (§3.2, §3.6);
+   - the pane's width, the label's face, reply labels and constants;
+   - not the appended A4 pages;
+   gated on the 54 probes from Word for Mac 16.115.3.
+6. **Hand-off** to the ports: none draws PDF, so a note only.
 
 ## 7. Decisions for Jason
 
@@ -557,20 +650,34 @@ document.
 | D5 | How the page is scaled | (a) a fork page-master extension: the page's content painted under Word's transform `k 0 0 k 0.96 ty cm`; (b) a wider page laid out, the PDF scaled to the paper afterwards | Ask the fork session to size (a) first: it is one transform per page, on every page of the document (§3.2); (b) if (a) is large. Either keeps the body's layout. **Decided as recommended, Jason 2026-12-11: "others as recommended"**. **Sized 2026-12-11 by the fork session** (nothing built): (a) is about 2 to 2.5 days to build and hand over. A scratch IFRenderer overlay on r131 already draws it in PDF, IF XML and AT XML: `docx4j:paint-transform="k tx ty"` on each simple-page-master (Word's three numbers, lower-left origin), one IF group a page, so every line, link rectangle, bookmark destination and pattern matrix lands at Word's place within 0.0001pt, and an IF replay can't apply it twice. The pane is a fixed block-container in region-before's static content, the balloons fixed containers past the paper's edge, both drawn under the transform; layout is unchanged in either mode. Caveat for D4: a fixed container lands on the page where its carrier is laid out, so a reference on a later page of a split paragraph needs another carrier (a per-page marker is one candidate, untested). Against (b): rules that read the page's width would see a wider page, and every annotation would need moving. Building (a) is Jason's word; its gate is a control with 0 movers, then phase 2 writing the attribute. |
 | D6 | The golden basis | (a) Word for Windows on the VM, markup set explicitly in the script (a bridge round for phase 1 and the 128's goldens); (b) the bench's Word for Mac PDFs | (a): it is every other corpus's basis (the ndb pilot's Windows page edges agreed with the bench's Mac PDFs, §3.4, but balloons are unchecked). The bench's laws (§3.2) are the hypotheses phase 1 tests. **Decided as recommended, Jason 2026-12-11: "others as recommended"** |
 | D7 | Liveness | (a) Word's rule as the bench measured it (§3.2), checked on Windows; (b) every referenced comment gets a balloon | (a), if phase 1 confirms it on Windows: 99 of the 128 are compare redlines, where dead range ends are common. **Decided as recommended, Jason 2026-12-11: "others as recommended"**. **Phase 1 did not confirm it (§3.5):** Windows draws every referenced comment's balloon (501 of 501 in the 118; the Mac 338). On the Windows basis (D6) the rule is (b). **Re-decided 2026-12-11, Jason: "yes, D7: Windows by default, Mac's rule by choice"**: (b) by default; (a) with `docx4j.convert.out.fo.comments.target=mac`, which brings the Mac's other measured rules with it (§4). |
+| D8 | Fork hooks for placement (review B2, B3) | (a) the fork reports each anchor marker's page, x and line top and bottom through a user-agent callback, and accepts per-page overlay content keyed by page index; (b) docx4j derives y from FOP's area tree and carries the balloons in the FO | (a): nothing in docx4j yields an anchor's y; the area tree carries no absolute positions (inferred), so (b) would re-derive the renderer's arithmetic through cells, columns, spacing and footnotes; and a page inside one split paragraph has no block to carry its balloons. Sized with D5 (the fork session asked 2026-12-11). **Open for Jason** |
+| D9 | Who draws the pane (review S2) | (a) the fork, from the page's transform attribute; (b) docx4j, a fixed container written after `WordLayoutFixups.apply` in every page master | (a): a section without a header has no region-before, headers are written per master, and the fixups and the header/footer pre-pass read that static content. **Open for Jason** |
+| D10 | The `mac` target's scope | (a) a later phase after Windows' gate: liveness, the scale and tops, pane width, label face, reply labels and constants, without the appended A4 pages, gated on the 54 probes from 16.115.3; (b) built with Windows in phase 2; (c) appended pages too | (a): the appended pages change the page count and depend on the Mac's paper and locale; the bench's PDFs are from another build. **Open for Jason** |
+| D11 | Views | (a) balloons in the markup view only; (b) also with `FOSettings.setView(ACCEPTED or ORIGINAL)` | (a) at first: Word prints balloons with markup; CR-043 §15 removes comments whose range is emptied in the other views. **Open for Jason** |
+| D12 | Stock FOP | (a) no balloons, with a ConversionReport entry; (b) D5's option (b), a wider page and the PDF scaled after, as a fallback | (a): (b) would be a second implementation of everything for a configuration the fidelity work doesn't use. **Open for Jason** |
+| D13 | Unmeasured geometries and anchors (review S6) | (a) one probe round before the phase that builds them (§6 phase 4), with a ConversionReport entry and no balloon until then; (b) build on guesses | (a). **Open for Jason** |
 
 ## 8. Risks
 
 - **Word's markup depends on the application's state** (§3.1): the goldens' script has to set every view option, or
   a cut is not reproducible. The runner's script gains the settings for this set only.
-- **Mac and Windows may differ** in the scale, the pane and balloon layout: phase 1 decides; nothing is built on the
-  Mac's numbers alone.
-- **Balloons that don't fit a page** (many comments near a page's foot): Word's behaviour there is unmeasured; it
-  may push them down, carry them over or clip them.
-- **Two layouts** cost a commented document a second render with markup on; NUMPAGES documents already pay that.
+- **Mac and Windows differ** in the scale, the pane, liveness, labels and cut balloons (§3.5 to §3.7). They are
+  measured, and the target property chooses between them (D7).
+- **Balloons that don't fit a page** are measured (§3.5's page foot). Unmeasured: more than about 44 one-line
+  balloons a page.
+- **More layouts:**
+  - a commented document with markup on takes a measuring layout for balloon heights and one more layout;
+  - a NUMPAGES document takes three;
+  - the anchor callback must agree with the final layout, which is checked.
+- **Memory:** the anchor facts for a long document (a 109-page document is in the 118) are held per page. Read them
+  through the callback, not a whole-document area tree.
+- **The fork's hooks** (D8, D9) add to D5's 2 to 2.5 days. Until the fork session sizes them, phase 2's size is
+  unknown.
 - **Licence:** the bench is AGPL-3.0: cited only. jubarte-redlines is Apache-2.0 like docx4j: its fitted constants
   may be used with attribution (a NOTICE entry), but they are Word for Mac's; phase 1 checks them on Windows first.
-- **Authors' inks:** Word assigns an author's colour by the order within its session, which may not be reproducible
-  (§3.2); the goldens' script would have to fix the authors' order, or the ink be scored loosely.
+- **Authors' inks:** Word assigns an author's colour by the order within its session (§3.2, §3.6).
+  - With a fresh Word per job, Windows gave the palette in the order of first appearance of authors.
+  - Whether that's the order of `comments.xml` or of the body is unsettled; one probe would tell.
 - **The scorer's sharpness:** a 0.25pt shift of the whole page costs a pixel scorer 0.28; ours scores lines, so the
   scale's top and the 0.24pt grid matter less, but the scale `k` must be exact for line positions.
 
@@ -587,3 +694,57 @@ document.
 - docx4j CR-043 §15 (the comment rule under accepted and rejected revisions).
 - docx4j-portfolio: `docs/office_output_methods.md` (markup hidden in the goldens' script).
 - The ndb corpus: the 128 set aside 2026-12-08, `fidelity\ndb\commented` and `fidelity\ndb\split.tsv` on the VM share.
+
+## 10. Review (Fable, 2026-12-11)
+
+Jason: "have fable review the CR-100 design". This was a read-only review of §4 to §8 against §3's measurements and
+docx4j's code (FORendererApacheFOP, AbstractFOExporter, AbstractPlaceholderLookup, FOPAreaTreeHelper,
+LayoutMasterSetBuilder, WordLayoutFixups, FopCapabilities, docx2fo.xslt, Paginate and PaginationAreaTreeHandler,
+AbstractVisitorExporterGenerator, AbstractConversionSettings).
+
+**Verdict:** ready with changes. D5 (a) can be built as sized. Phase 2 as first written was not ready: three
+mechanisms D4 relied on (balloon heights, an anchor's y, a per-page carrier) don't exist, and two probably need fork
+hooks, so "D4 (a): no fork change" wasn't true in practice.
+
+**Checked against the code** by docx4j-76 before this was written (✓):
+- `FORendererApacheFOP` throws when FOP's page-sequence count differs from the sections';
+- `AbstractPlaceholderLookup.FIRST_PASS_DUMMY_VALUE` is "00";
+- `LayoutMasterSetBuilder` skips the area-tree pre-pass where the fork measures region extents;
+- neither `docx2fo.xslt` nor the visitor route handles comment markers.
+
+**Blocking, all addressed in §4:**
+- **B1. Balloon heights aren't in the first layout.** The page-foot rules need them line by line, and balloon text
+  isn't drawn at `k` times its style's size. Addressed by a measuring layout.
+- **B2. Nothing yields an anchor's y.** Addressed by D8 (a), the fork's callback.
+- **B3. The carrier is a page-level problem.** Addressed by D8 (a), per-page overlays.
+
+**Significant:**
+- **S1, the two layouts can differ:** NUMPAGES' "00", so three layouts and an invariant check (§4).
+- **S2, the pane in region-before:** D9 (§4).
+- **S3, three markers a comment:** start, end and reference (§4).
+- **S4, both conversion routes:** one common writer (§4).
+- **S5, the switch's setter, the views and stock FOP:** §4, D11, D12.
+- **S6, geometry beyond the 10 measured and unmeasured anchors:** §4, §6 phase 4, D13.
+- **S7, the gates:** explicit exit criteria per part (§5).
+
+**Minor, corrected:**
+- §4's Mac pane width: 259.4 measured, not 257.3;
+- §4's liveness reference: §3.5 for the default;
+- §6 phase 3 no longer lists formatting-change balloons, which D3 (a) excludes;
+- §8's stale items on the Mac and the page foot;
+- the ink-order question added to §8;
+- the memory risk added to §8.
+- D5's row keeps the Mac's `0.96` as measured on the Mac. Windows' x is about 0 (§3.5), so the transform takes the
+  target's value.
+
+**Gaps it named in §4**, now listed there or in §5:
+- balloon sizes not `k` times the style's;
+- the pane 0.25pt taller than the scaled page, and past the paper on Windows;
+- the "..." box;
+- connectors fanning out from moved stacks;
+- stacking order along a line;
+- multi-paragraph comments in one box;
+- the thread key;
+- Windows' reply label;
+- the fall-back to the page's height;
+- the range's tint and brackets.
