@@ -773,7 +773,13 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
        and anchored by its reference; a start moved to the next block's first line). The rest are the fork's,
        reported to it: a space directly before a marker loses its width in Word mode ("relationships.Facilitating",
        nine preserved spaces in a deleted run), and an end marker moved before a paragraph's closing space re-broke
-       a justified paragraph. Re-gate after the fork's next drop;
+       a justified paragraph. The fork found the cause in Apache's `XMLWhiteSpaceHandler` (r131 drops those spaces
+       too, before any id-only wrapper) and fixed it in drop r134 (18b5de515).
+       **Re-gated on r134** (x687 markers off, x688 balloons on; docx4j 8e4714055): off, identical to x684
+       everywhere, events equal; on, the 118 and the 54 probes identical to the balloons-on run without markers
+       (cn682on, pr682on), the corpora and ndb unchanged, about 1440 markers in the 118's FOs. The only new events
+       are `render.comments.top_approximate`, for three corpus geometries outside the measured tops. The anchors
+       are neutral;
      - the measuring layout for balloon heights;
      - the placement and overlays;
      - the third layout for NUMPAGES documents, with its invariant check;
