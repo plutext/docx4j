@@ -3,7 +3,7 @@
 Status: ACCEPTED 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
 as recommended"): D1 (a), D2 (a), D3 (a) with the cells question answered (§3.2a), D4 (a), D5 (a) sized first, D6 (a),
 D7 (a). Phase 1 started 2026-12-11 (Jason: "Merge the 7 moved documents' goldens into the corpus, then start  The
-Windows probe round (CR-100 phase 1)"): bridge round gold-n2 ordered 13:35 AEDT (§6). D5 sized by the fork session,
+Windows probe round (CR-100 phase 1)"): bridge round gold-n2 ordered 13:35 AEDT, superseded by gold-n3 (§6). D5 sized by the fork session,
 (a) about 2 to 2.5 days; building it is Jason's word (§7). Proposed 2026-12-11 (Jason: "draft the CR. ask ts-editor about comment balloons,
 since it ran a number of probes to pin down the behaviour"). Phase 0's census is done (§2). Jason, the same day: "either
 core-ts or ts-editor probed comments, not ballons, and did it extensively". So the comment probes are core-ts's and
@@ -258,6 +258,14 @@ when resolved. Formatting-change balloons ("Formatted: ...") are D3.
    - 118 of the 121 commented documents, in WD-012's four groups (113, split in two jobs, then 2, 1 and 2), each its
      own Word. Three are held for a ruling after the screen: 18eb110b3b… and ab85c77154 (file_115) carry embedded
      workbooks and .bin media, 2b328caeee… a linked (external) picture.
+   **Superseded the same day by gold-n3.** The portfolio's screen held gold-n2 (nothing reached the VM) for two
+   flags mine had missed: four documents carry an Office add-in (web-extension task pane parts), and 902a69f0e4 embeds
+   12 fonts (WD-012's unmeasured case). Jason, in the portfolio session: "make a folder somewhere called CorpusAddIns
+   and copy those 4 to it, then have docx4j remove the addin parts from the originals.  after that, we can run the 4."
+   The originals are kept in fidelity\ndb\CorpusAddIns. docx4j removed each one's taskpanes relationship, the parts and
+   their two content types; 22 of the other 25 parts are byte-identical, and docx4j re-serialized document.xml.rels
+   with the same relationships. split.tsv carries the new hashes (names kept). gold-n3 stages the same 27 probes and
+   118 documents, with 902a69f0e4 in a Word of its own.
 2. **The pane, the scale and comment balloons** in PDF via FO, on the switch; the two-layout placement (§4); gate on
    ndb-commented, the 872 and the corpora unchanged.
 3. **Replies, resolved comments and formatting-change balloons**, as D3 decides; gate again.
