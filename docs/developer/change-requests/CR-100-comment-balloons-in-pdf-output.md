@@ -355,6 +355,11 @@ when resolved. Formatting-change balloons ("Formatted: ...") are D3.
    their two content types; 22 of the other 25 parts are byte-identical, and docx4j re-serialized document.xml.rels
    with the same relationships. split.tsv carries the new hashes (names kept). gold-n3 stages the same 27 probes and
    118 documents, with 902a69f0e4 in a Word of its own.
+   **Read 2026-12-11 (§3.5); the set ndb-commented written:**
+   - on the share, `fidelity\ndb\commented\goldens-nofields` and `resaved-nofields` beside the 121 documents;
+   - on r7910, `~/fidelity-ndb/commented/{corpus,goldens-nofields,resaved-nofields}` with SHA256SUMS.
+   Both are verified. Each holds 118 documents: the 3 held ones have no golden, so r7910's corpus leaves them out.
+   The manifests are merged from the 6 jobs, with a note of the round.
 2. **The pane, the scale and comment balloons** in PDF via FO, on the switch; the two-layout placement (§4); gate on
    ndb-commented, the 872 and the corpora unchanged.
 3. **Replies, resolved comments and formatting-change balloons**, as D3 decides; gate again.
