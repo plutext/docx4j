@@ -437,8 +437,23 @@ Archived at `~/claude-scratch-archive/docx4j/gold-n5-results/` and `cr100-mac-ru
     against 16.115.3), or something in the real document the copy left out: the tracked move just before, the
     comments' other parts (commentsIds, commentsExtensible, people), the document's styles and settings. Only the
     document itself, or a copy of it with its text replaced, run on the Mac, would tell. A copy of a corpus
-    document is Jason's call under the Mac rules (purpose-built inputs only). Until then the miss stays: one
-    comment and its reply in 501.
+    document is Jason's call under the Mac rules (purpose-built inputs only).
+  - **The document itself, text replaced, on the Mac** (2026-12-11; Jason: "run the text-replaced copy of bf8e56b2fc
+    on the Mac - use our anonymizer?"):
+    - **The copy:** made by docx4j's anonymiser (`AnonymizeCli`, STRICT: clean, verified, no leaks). It is identical
+      to the original in its body's structure tokens: paragraphs, tables, the comment markers, moves and
+      insertions, list and heading styles. Its commentsExtended links are the same.
+    - **What changed:** the text is scrambled, the author is "Author 1", and the customXml parts are removed.
+    - **The run:** cr100-mac-run4; Word for Mac 16.115.3; bundle sha256
+      6087aa7dfbf521dbccb4b5beae2225498d2062d89554fb81cd178056b6823120; 16:02:10 to 16:02:12 AEDT.
+    - **Result:** it draws comment 296 and its reply 297. Comments 4 and 5, whose range ends straight after a table,
+      get none, as the rule says.
+    - **So the miss is the Mac's build, as far as can be told.** The bench's PDF, from 16.114 or 16.115.1, drew
+      neither 296 nor 297. 16.115.3 draws both, in a copy that differs only in text, names and customXml.
+    - **What this suggests:** the bench's broader wording ("at body level, or first in its paragraph") may well have
+      been the earlier build's rule. On 16.115.3 only an end straight after a table is dead. Of the 118 commented
+      documents, only bf8e56b2fc tells the two apart.
+    - For the `mac` target, 16.115.3's rule is the one docx4j takes (§4), the build measured here.
 - **Deleted cells with a `w:tcPrChange`:** the bench's Mac PDF of 32328b55db has the same three "Deleted Cells"
   balloons as Windows, so both draw them. Plain cell marks differ (Mac: the pane only; Windows: nothing; §3.6).
 
