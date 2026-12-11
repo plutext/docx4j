@@ -17,16 +17,17 @@ What a row says:
   pages, panes          pages, and pages with a pane
   k                     the distinct scales, in 300ths
   top                   the distinct content tops, in 1/300in px
-  k_law                 pages whose k is floor(300 W / (W - mr + 265)) / 300 for one of the document's sections
-                        of the page's paper size
-  top_table, top_law    pages whose top is the measured table's (where it has the geometry) / the candidate law's,
-                        floor((Hpx - Hpx W / (W - mr + 268.25)) / 2 - 2.44)
+  k_law                 pages whose k is floor(300 Wpx / (Wpx - mrpx + 1101)) / 300 (paper width and right margin in
+                        Word's 300 dpi pixels, rounded) for one of the document's sections of the page's paper size
+  top_table, top_law    pages whose top is the measured table's (where it has the geometry) / the approximate law's,
+                        floor((Hpx - Hpx W / (W - mr + 267)) / 2 - 0.55), within 1px of all 21 measured geometries
   untabled              pages whose geometry the table lacks
   balloons, refs        "Commented [..]" labels in the panes; w:commentReference elements in the package
   other                 balloons of other kinds (Deleted Cells and the like), by their heads
   per_page              balloons per page
 
-Mirror margins: on an even page the right margin read is the left (inside) one, gutter added; both are tried.
+Mirror margins: Word keeps w:right on every page (gold-n7); the left (inside) margin is tried too on even pages, as
+a check that it is never the one that fits.
 """
 import os
 import re
@@ -39,32 +40,38 @@ from math import floor
 
 PANE_GREY = 0.949
 
-# CR-100 §3.5: measured tops on Word for Windows (bridge round gold-n3 and its 118), in 1/300in px, keyed by the paper's width
+# CR-100 §3.5: measured tops on Word for Windows (bridge rounds gold-n3 and gold-n7, and the 118), in 1/300in px, keyed by the paper's width
 # and height and the right margin, in points.
 TOP_TABLE = {
-    (612.0, 792.0, 36.0): 451, (612.0, 792.0, 54.0): 425, (612.0, 792.0, 70.9): 399, (612.0, 792.0, 72.0): 398,
-    (612.0, 792.0, 90.0): 369, (612.0, 792.0, 108.0): 339,
-    (595.3, 841.9, 72.0): 432, (595.3, 841.9, 89.85): 401, (595.0, 842.0, 72.45): 431,
-    (841.9, 595.3, 72.0): 232,
-    (792.0, 612.0, 36.0): 287,  # Letter landscape: from the 118 (2026-12-11); the candidate law gives 286
+    (612.0, 792.0, 18.0): 476, (612.0, 792.0, 36.0): 451, (612.0, 792.0, 54.0): 425, (612.0, 792.0, 70.9): 399,
+    (612.0, 792.0, 72.0): 398, (612.0, 792.0, 90.0): 369, (612.0, 792.0, 108.0): 339, (612.0, 792.0, 144.0): 275,
+    (595.3, 841.9, 36.0): 489, (595.3, 841.9, 72.0): 432, (595.3, 841.9, 89.85): 401, (595.3, 841.9, 108.0): 369,
+    (595.0, 842.0, 72.45): 431,
+    (841.9, 595.3, 36.0): 266, (841.9, 595.3, 72.0): 232, (792.0, 612.0, 36.0): 287, (792.0, 612.0, 72.0): 251,
+    (419.55, 595.3, 72.0): 393, (612.0, 1008.0, 72.0): 506, (841.9, 1190.55, 72.0): 466, (792.0, 1224.0, 72.0): 503,
 }
 
 
+def px(pt):
+    return int(Fraction(pt) * 300 / 72 + Fraction(1, 2))
+
+
 def k_law(W, mr):
-    """Word for Windows' scale, in 300ths: floor(300 W / (W - mr + 265))."""
-    return floor(Fraction(300) * W / (W - mr + 265))
+    """Word for Windows' scale, in 300ths, in its 300 dpi pixels: floor(300 Wpx / (Wpx - mrpx + 1101))."""
+    wpx = px(W)
+    return (300 * wpx) // (wpx - px(mr) + 1101)
 
 
 def top_law(W, H, mr):
-    """The candidate law for the content's top, in px (CR-100 §3.5; unconfirmed)."""
+    """The approximate law for the content's top, in px (CR-100 §3.5): within 1px of the 21 measured geometries."""
     hpx = H * Fraction(300, 72)
-    return floor((hpx - hpx * W / (W - mr + Fraction(26825, 100))) / 2 - Fraction(244, 100))
+    return floor((hpx - hpx * W / (W - mr + 267)) / 2 - Fraction(55, 100))
 
 
 def top_table(W, H, mr):
-    for (w, h, m), px in TOP_TABLE.items():
+    for (w, h, m), tpx in TOP_TABLE.items():
         if abs(w - float(W)) < 0.06 and abs(h - float(H)) < 0.06 and abs(m - float(mr)) < 0.03:
-            return px
+            return tpx
     return None
 
 

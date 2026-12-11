@@ -15,7 +15,9 @@ build needs a CR, written by you or it, then reviewed by fable before implementa
 it in answer (6fce6e977: ten §9 decisions, about 7 to 8 days); implementation then on Jason's word. The work that
 doesn't depend on the fork started 2026-12-11 (Jason: "get started on the parts of  CR-100 which don't  depend on the
 fork in the order you recommend"): first the de-scaled reading of Word's goldens and today's baseline, done (§5),
-which also showed Word scaling each section by its own geometry (§3.5). D10 first in part,
+which also showed Word scaling each section by its own geometry (§3.5); then D13's probe round, bridge round gold-n7,
+ran and read (§3.5); then the docx4j side's logic, unit-tested: which comments, labels, threads and colours; the
+geometry per target and section; the placement (§4). D10 first in part,
 Jason 2026-12-11: "D10 we regard the Macs missing comments as a defect, so don't replicate that aspect": both targets draw every referenced comment. Proposed 2026-12-11 (Jason: "draft the CR. ask ts-editor about comment balloons,
 since it ran a number of probes to pin down the behaviour"). Phase 0's census is done (§2). Jason, the same day: "either
 core-ts or ts-editor probed comments, not ballons, and did it extensively". So the comment probes are core-ts's and
@@ -350,6 +352,56 @@ read every page of gold-n3's 118 goldens against each document's sections:
 - The tops on the 1/300in grid read 0.08 to 0.13px below the grid line on every page; the pane starts just under
   the content's top.
 
+**Bridge round gold-n7: D13's probe round** (2026-12-11; Jason, the same day: "get started on the parts of  CR-100
+which don't  depend on the fork in the order you recommend", and D13 as decided). 41 probes `comment-d13-*`
+(`Corpus.commentD13Probe`), markup inline, fields not updated, golden.ps1 7d70062a, Word 20440, one Word for the job;
+17:09 to 17:13, clean. The controls match gold-w21's glyph for glyph. Archived at
+`~/claude-scratch-archive/docx4j/gold-n7-results/`.
+- **The scale, in Word's pixels.** k = floor(300·Wpx/(Wpx − mrpx + 1101))/300, with the paper's width and the right
+  margin in 300 dpi pixels, rounded (Word's A4 is 2480px, 595.2pt). It holds on all 21 geometries now seen (the 118's
+  11 and 10 new: A3, A5, Legal, Tabloid, Letter with 18 and 144pt, A4 with 36 and 108pt, Letter and A4 landscape).
+  The points law of §3.5 can't: A4 landscape with a 36pt margin takes 236/300, and no P gives that and A4 with 89.85pt
+  at once.
+- **The top has no law yet.** The 21 measured tops:
+  - Letter: 476, 451, 425, 399, 398, 369, 339, 275px for right margins 18, 36, 54, 70.9, 72, 90, 108, 144pt;
+  - A4: 489, 432, 401, 369 for 36, 72, 89.85, 108pt (11900x16840 with 72.45: 431);
+  - A4 landscape: 266 (36pt), 232 (72); Letter landscape: 287 (36), 251 (72);
+  - A5 393, Legal 506, A3 466, Tabloid 503 (72pt).
+  They scatter about ±2px around centring the scaled page, and no law of the forms tried fits all 21. The refit law
+  floor((Hpx − Hpx·W/(W − mr + 267))/2 − 0.55) is exact on 19 and 1px off on 2. So the table is the rule, and a
+  geometry outside it takes that law with a ConversionReport entry (0.24pt at most where the 21 are a guide).
+- **A page holding two sections** takes the first's k and top (sect-continuous-narrow and -wide, both ways). A paper
+  change at a section break takes the new paper's (sect-nextpage-a4).
+- **Mirror margins, gutters, gutterAtTop:** none moves k, the top or the pane. Every page takes the section's
+  `w:right`, an even page of mirrored margins included, so the pane stays where it is and the gap to the text grows.
+- **Columns and right-to-left:** nothing changes. The pane stays on the right for a bidi section in Hebrew, and the
+  connector runs from the range's end to it as usual.
+- **Comments outside the main story get no balloon.** A comment in the header, the footer, a footnote, or a text box
+  (written in the drawing's Choice branch only) is drawn nowhere and takes no number: the body's comment beside it is
+  [AP1]. Word's re-saves drop those comments altogether. Over deleted text, over inserted text, and with the reference
+  itself deleted, the comment gets its balloon.
+- **More than a page of one-line balloons** (many-60, many-90): when the one-line stack doesn't fit the band, it runs
+  down from 3.41 page units (every-line-3's start) one box under another, past the paper's foot. Word draws a box
+  while its top is on the paper and its text while its top is within the pane: 52 boxes, 45 with text, in both. The
+  other 8 and 38 are drawn nowhere. So §3.5's "takes the page's height" was the same rule seen with 43 balloons.
+- **The range's tint** covers the font's single-spaced height from the line's top, not the line box: 13.92 page units
+  for 12pt Liberation Serif at 1.15 and at double spacing alike; 27.6 where a 24pt run is on the line; the full line
+  box only under exact spacing (24.0 for exact 24pt).
+- **The balloon text's size** is BalloonText's, rounded to Word's 1/300in grid, then scaled: 9pt -> 38px -> 6.936 on
+  paper; 14pt -> 10.584; 7pt -> 5.304 (Arial 11pt -> 46px -> 8.4). CommentText's size and the document default's change
+  nothing.
+- **Inks follow the Word session, on Windows too.** The job's one Word met Bob (a deletion) before Alice in its first
+  document, and Alice was 0078D4 (slot 2) in every later probe, even alone. In ink-order (comments.xml Bob, Carol,
+  Alice, Dave; the body Alice, Carol, Bob, Dave) the inks went Bob D13438, Alice 0078D4, Carol 498205, Dave CC3595,
+  slot 3 having gone to an author I can't place. So a golden's inks depend on the documents the same Word opened
+  before it, as WD-012's fonts do. docx4j assigns them as a fresh Word would. Whether a fresh Word gives revision
+  authors their slots before comment authors, or takes the body's order, is open; it needs a one-document job.
+  The numbering does follow the body: ink-order's labels are [AP1] [CP2] [BP3] [DP4].
+- **"Deleted Cells" and "Inserted Cells"** balloons (and the pane) come with a `w:cellDel` or `w:cellIns` that has a
+  `w:tcPrChange` beside it; a `w:tcPrChange` alone brings neither, and gold-n3's plain cellDel and cellIns brought
+  neither. The boxes are in their own colours (stroke EF70BC for deleted, 70B7ED for inserted), labelled in Segoe UI
+  Bold at 6.84.
+
 ### 3.6 Word for Mac 16.115.3 on the same probes (2026-12-11)
 
 Jason: "see what Word on the Mac does with some same documents".
@@ -520,13 +572,15 @@ referenced comment by default, §3.5; for the `mac` target, §3.7's rule):
   as a block at the box's inner width, read line by line. It can't be appended to the main FO, because
   `FopPlaceholderLookup` requires one page sequence for each section. Its sizes are Word's measured ones, not `k`
   times the style's (§3.5: 9pt Segoe UI drawn at 6.936, 11pt Arial at 8.4).
-- **Placement** is then arithmetic on those facts, page by page, following §3.5's rules:
+- **Placement** is then arithmetic on those facts, page by page, following §3.5's rules
+  (`org.docx4j.convert.out.fo.comments.BalloonPlacement`, unit-tested against gold-n4's and gold-n7's pages):
   - stack down from the anchors, then along a line left to right;
   - keep within the text area's band;
   - push up;
   - cut to one line from the stack's end, with the "..." box;
   - cut a balloon taller than the band;
-  - fall back to the page's height.
+  - where even one-line balloons don't fit, run down from near the page's top, drawing a box while its top is on the
+    paper and its text while within the pane.
 - **Carriers.** A pushed-up or cut stack belongs to its page, and a page can lie wholly inside one split paragraph or
   row with no block of its own. So the balloons are per-page overlay content keyed by the page's index, which the fork
   draws under the page's transform (D8).
@@ -536,29 +590,30 @@ referenced comment by default, §3.5; for the `mac` target, §3.7's rule):
   measured one, or a ConversionReport entry is written.
 - **The range's tint** is `background-color` on the range's fo:inline runs, drawn under the text line by line (the
   fork session's suggestion, 2026-12-11). An overlay would be drawn over the text and would need every line's extent.
-  It was measured in Word mode on two ndb documents with a tint on every inline: every glyph identical. Whether Word's
-  tint covers the line box or the font's height is a probe question. The brackets and connectors are overlays, their
+  It was measured in Word mode on two ndb documents with a tint on every inline: every glyph identical. Word's tint
+  covers the font's single-spaced height from the line's top, and the line box only under exact spacing (gold-n7): so
+  an inline background in FOP, which covers the inline's own height, is close for single-size lines and needs the
+  line's tallest font where sizes mix. The brackets and connectors are overlays, their
   ends from the anchors; never inline borders, which would move lines.
 - **Liveness:** every referenced comment gets a balloon, for both targets (§3.5). The Mac drops a comment whose
   range ends straight after a table, and its replies (§3.7). That is a Word defect (WD-013), not replicated (D10;
   Jason 2026-12-11: "D10 we regard the Macs missing comments as a defect, so don't replicate that aspect"). A document with no referenced comment gets no pane and no scale.
-- **Scope of anchors in phase 2:** body text and table cells, the corpus's shape. Anchors in text boxes, footnotes,
-  headers and footers, and deleted or inserted text are unmeasured. Until a probe round measures them (§6), they get a
-  ConversionReport entry and no balloon.
+- **Scope of anchors:** the main story only, body text and table cells. Word draws no balloon for a comment in a
+  header, footer, footnote or text box, and drops it on re-save (gold-n7); docx4j draws none and writes a
+  ConversionReport entry. Ranges over deleted or inserted text, and a deleted reference, get their balloons.
 
 **The pane.** The fork draws it from the page's transform attribute, since it is a function of `k`, the paper's width
 and the right margin (D9). The alternative is a fixed block-container written after `WordLayoutFixups.apply`, in
 every page master. It can't go in region-before: a section without a header has none, headers are written into several
 masters, the fixups read the header's static content, and the header and footer pre-pass copies the comments part.
 
-**Geometry.** The scale is the law (§3.5), taken per section from the section's own paper and right margin (the
-118 show it, §3.5). The top is §3.5's measured table where it has the geometry, else the candidate law (refitted on
-11 geometries, §3.5), with a ConversionReport entry outside the measured set. These are unmeasured:
-- a page that holds two sections of different right margins (a continuous break);
-- mirror margins and gutters (which margin is `mr` on an even page);
-- columns, and right-to-left text (the pane's side).
+**Geometry** (`org.docx4j.convert.out.fo.comments.MarkupGeometry`, unit-tested against the 21 geometries and the Mac's
+probes). The scale is the pixel law (§3.5, gold-n7), taken per section from the section's own paper and `w:right`; a
+page holding two sections takes the first's. The top is the measured table (21 geometries), else the approximate law
+with a ConversionReport entry. Mirror margins, gutters, columns and right-to-left change nothing (gold-n7).
 
-**What a balloon holds:**
+**What a balloon holds** (which comments, labels, threads, inks: `org.docx4j.convert.out.fo.comments.CommentBalloons`,
+unit-tested against gold-n3's probes and the Mac's run):
 - the label ("Commented [initials#]", and its reply form, which differs by target: §3.6);
 - the comment's paragraphs, in the comments part's formatting at Word's measured sizes (§3.5);
 - the author's colour and tint;
@@ -607,7 +662,10 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
 - **Probes:** phase 1's Windows rounds (gold-n3, gold-n4, gold-n5, gold-n6) are kept as the regression set
   (`docx4j-layout-fidelity` `Corpus.java`).
 - **Known misses, listed up front:**
-  - 32328b55db (in the 879) and 115fc72278 (in the 118) carry "Deleted Cells" balloons that D3 (a) leaves out;
+  - 32328b55db (in the 879) and 115fc72278 (in the 118) carry "Deleted Cells" balloons that D3 (a) leaves out (Word
+    draws them where a cellDel or cellIns has a tcPrChange beside it, gold-n7);
+  - inks where the golden's Word had met other authors first (§3.5, gold-n7): balloons' colours are checked only on
+    documents whose golden ran first in its Word, or by author order within the document;
   - the 3 held documents have no golden.
 - **Reading:** the pane runs up to 1.1pt past the paper on Windows, so readers must model the content stream. stext
   doesn't see off-page text.
@@ -683,7 +741,9 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
      exit as §5.
    - **2c, the page's foot:** the band, push-up, cut with the "..." box, and the fall-back; exit as §5.
 3. **Replies and resolved comments:** labels, threads keyed by the last paraId, the faded form; gate again.
-4. **A probe round for what is unmeasured** (D13), before anything is built on it:
+4. **A probe round for what is unmeasured** (D13), before anything is built on it. **Ran 2026-12-11 as bridge round
+   gold-n7 and read (§3.5).** Left open: a fresh Word's ink order (a one-document job); a comment in a text box written
+   in both branches; the band's and the fallback's constants on paper other than Letter with 1in margins. Asked:
    - a page holding two sections of different right margins (per-section `k` is shown by the 118, §3.5);
    - mirror margins and gutters;
    - columns, right-to-left text;
