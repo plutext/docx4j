@@ -37,7 +37,12 @@ Read from the files' XML on the share (a scan of `word/document.xml`, `comments.
   comment parts (`commentsExtended`, `commentsIds`, `people`) and were set aside by mistake on 2026-12-08. **Moved
   2026-12-11** (Jason: "move those 7"; the portfolio's all-clear the same day) from `ndb\commented` to `ndb\corpus`,
   now 879 and 121; `split.tsv` group `commented` to `cut` and comments 1 to 0 for each (the old copy kept as
-  `split.tsv.bak-2026-12-11`). Their Word goldens are to be cut (WordGoldenRunner over `ndb\corpus`, as on 2026-12-08).
+  `split.tsv.bak-2026-12-11`). Their Word goldens were cut by bridge round gold-n1 (Jason: "you can do the WordGoldenRunner
+  - as the bridge?"; 13:16, golden.ps1 7d70062a, Word 16.0.20326.20440, markup inline, fields off) and merged into
+  `goldens-nofields` and `resaved-nofields`, on the share and on r7910, with a merge line in each manifest (Jason: "Merge the
+  7 moved documents' goldens into the corpus"): 879 documents, goldens and re-saves. Checks: 008e54e6e2 the same as its
+  2026-12-08 golden glyph for glyph, the controls the same as gold-w21's; 010cd893de (Cyrillic charset CC) differs from its
+  2026-12-08 golden, a WD-012 candidate the 7 can't share (they use Arial, Cambria and Courier New only).
   The 7: `451b3b3460_sample_document_word_repair_of_our_output_iter2`, `60b1d43132_eigenpal_docx_editor_suggesting_mixed_edits_2`,
   `d27102bf04_sample_document_afterword_repaired_word_repaired__vs__f4fa801783_..._redline_17d83e255a`,
   `e871d6f4c9_sample_document_word_repair_of_our_output_word_r__vs__11856e25f6_..._redline_486822a083`,
