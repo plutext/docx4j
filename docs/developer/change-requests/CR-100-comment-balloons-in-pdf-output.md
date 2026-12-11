@@ -45,8 +45,13 @@ Read from the files' XML on the share (a scan of `word/document.xml`, `comments.
   same).
 - **How many Word draws balloons for** (the bench session, 2026-12-11): of the bench's 122 `with_comments_*` documents
   (the 128 less the 7 `tracking_without_comments`, plus the one `with_comments_clean` that holds none), Word for Mac's
-  PDF shows the pane on 93. The other 29 hold comments but no live one (§3.2), and print as without markup. So about
-  93 of the 128 depend on balloons; the bench offers the ids of both groups.
+  PDF shows the pane on 93. The other 29 hold comments but no live one (§3.2), and print as without markup. The
+  bench's list of both groups (by docx sha256, with Word for Mac's count of "Commented [" labels; kept at
+  `~/claude-scratch-archive/docx4j/cr100/convert_1000_comment_panes.tsv`, sha256 7d6df30e8f0693ea...) joined to the 128
+  by hash: 93 pane (345 balloons in Word for Mac's PDFs), 28 no pane, and the 7 `tracking_without_comments` documents,
+  not in the bench's list (their balloons unknown). The bench's one other no-pane row is the `with_comments_clean`
+  document with no comment, in the 872. So 93 of the 128 depend on balloons, and 28 are a ready control for
+  liveness.
 
 ## 3. What Word does
 
