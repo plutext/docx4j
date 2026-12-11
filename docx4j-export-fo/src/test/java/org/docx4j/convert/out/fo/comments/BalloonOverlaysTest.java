@@ -148,7 +148,9 @@ public class BalloonOverlaysTest {
 		assertEquals(1, boxes.size());
 		assertEquals("on the end's line", 129.7, boxes.get(0)[1], 0.001);
 		assertEquals("24.04 right of the pane", 547.16 + 24.04, boxes.get(0)[0], 0.001);
-		assertEquals("a one-line box, 12.367 on paper", 12.367 / 0.76, boxes.get(0)[2], 0.01);
+		// Segoe UI over Aptos (their metrics where the faces are absent): 12.37 on paper (gold-n4's mean 12.367,
+		// gold-n8's aptos-letter 12.38)
+		assertEquals("a one-line box, 12.37 on paper", 12.37 / 0.76, boxes.get(0)[2], 0.02);
 		assertTrue(out, out.contains("Commented [AP1]: "));
 		assertTrue(out, out.contains("A comment."));
 	}
@@ -221,7 +223,8 @@ public class BalloonOverlaysTest {
 		List<double[]> boxes = boxes(doc);
 		assertEquals(2, boxes.size());
 		assertEquals(206.0, boxes.get(0)[1], 0.001);
-		assertEquals(206.0 + 12.367 / 0.76 + 1.12 / 0.76, boxes.get(1)[1], 0.01);
+		// a one-line pitch of Segoe UI over Aptos: gold-n8's aptos-letter, 13.494 on paper
+		assertEquals(206.0 + 13.494 / 0.76, boxes.get(1)[1], 0.01);
 		// the parent's box first, though the reply was referenced first ([BP1R2], then [AP2])
 		String text = doc.getDocumentElement().getTextContent();
 		assertTrue(text, text.indexOf("Commented [AP2]") >= 0 && text.indexOf("Commented [AP2]") < text.indexOf("Commented [BP1R2]"));
@@ -358,5 +361,29 @@ public class BalloonOverlaysTest {
 				0.01);
 		assertEquals("at the foot", box[1] + box[2], Double.parseDouble(dots.getAttribute("y"))
 				+ Double.parseDouble(dots.getAttribute("height")), 0.01);
+	}
+
+	/**
+	 * gold-n8's stacks of one-line balloons on Letter at k 0.76: the pitch is the pad, the first line's extra (the
+	 * label's ascent over the text's) and the text face's single line at the style's size. The faces' Word metrics
+	 * (ascent with external leading, single line), the size, and Word's mean one-line pitch on paper.
+	 */
+	@Test
+	public void aOneLinePitchIsTheTextsLineAndTheLabelsAscentOverIt() {
+		double[][] cases = {
+			// label ascent, text ascent, text line, size, Word's pitch on paper
+			{ 1.0791, 0.9390, 1.2207, 9, 13.494 }, // Segoe UI over Aptos
+			{ 1.0791, 0.9521, 1.2207, 9, 13.398 }, // Segoe UI over Calibri
+			{ 1.0791, 0.9336, 1.1499, 9, 13.041 }, // Segoe UI over Times New Roman
+			{ 1.0791, 0.9380, 1.1499, 9, 13.017 }, // Segoe UI over Arial
+			{ 1.0791, 0.9502, 1.1724, 9, 13.081 }, // Segoe UI over Cambria
+			{ 0.9380, 0.9521, 1.2207, 9, 12.534 }, // Arial over Calibri: the label's ascent doesn't count
+			{ 0.9336, 0.9521, 1.2207, 9, 12.534 }, // Times New Roman over Calibri
+			{ 1.0005, 0.9521, 1.2207, 8, 11.900 }, // Tahoma 8pt over Calibri
+		};
+		for (double[] c : cases) {
+			double pitch = (BalloonOverlays.PITCH_PAD + BalloonOverlays.firstExtra(c[0], c[1], c[3]) + c[2] * c[3]) * 0.76;
+			assertEquals(java.util.Arrays.toString(c), c[4], pitch, 0.02);
+		}
 	}
 }

@@ -405,6 +405,38 @@ which don't  depend on the fork in the order you recommend", and D13 as decided)
   neither. The boxes are in their own colours (stroke EF70BC for deleted, 70B7ED for inserted), labelled in Segoe UI
   Bold at 6.84.
 
+**Balloon lines by face (bridge round gold-n8, 2026-12-12; Jason: "do the word probe").** 18 probes `comment-stack-*`
+(Corpus.commentStackProbe): three pages, each with a stack on its first line of 24 one-line balloons, 12 of about two
+lines and 6 of about five. They vary the document defaults' face (Aptos, Calibri, Times New Roman, Arial, Cambria) on
+Letter and A4, BalloonText's face (Arial, Times New Roman, Tahoma 8pt) over Aptos or Calibri, where the text's face
+comes from (Normal, CommentText, the comment's runs) and the comment runs' size. Word 20440; the controls match
+gold-n7's glyph for glyph. Read with `stackread.py` and fitted with `fit.py` (archived in
+`~/claude-scratch-archive/docx4j/cr100/step2c-n8/`). In page units, at BalloonText's own size S (9pt, not the 9.12
+drawn; Tahoma's 8):
+- **The first line** is the greater of the label's ascent and the text's (each with its face's external leading:
+  Word's usWin box, or the typo box for Aptos), plus the text's descent. The label's descent never counts: Segoe UI
+  over Times New Roman makes a shorter box than over Calibri, and an Arial, Times New Roman or Tahoma label over
+  Calibri or Aptos adds nothing to the text's own line.
+- **Later lines** are the text face's single line at S: Calibri and Aptos 1.2207 S (8.349 on paper at k 0.76), Times
+  New Roman and Arial 1.1499 S, Cambria 1.1724 S. 2c's "1.204 x the size drawn" was this for Aptos.
+- **The pitch** is 5.515 plus those lines: the mean over all 42 stacks, sd 0.011 (5.500 to 5.546), on Letter and A4
+  alike. One-line stacks give 5.500 to 5.509, and longer balloons about 0.005 more a line. The box is the pitch less
+  the gap. Letter draws 4.03 plus the lines, with gaps of 1.12 on paper. A4 at k 226 draws 4.27 plus the lines, its
+  gap that much shorter: 0.93, as on the 118's A4 pages (32 gaps). The tops don't depend on it.
+- **Whole units:** every gap and box height is a whole number of 1/300in units in page units, before the scale. Gaps
+  are 6 on Letter at k 228 and 5 on A4 at k 226 (7 and 6 where the rounding falls so). Identical one-line boxes
+  alternate 67 and 68 on Letter (68 and 69 on A4), positions rounded from a fractional pitch. What makes the gap 6 or
+  5 is open: the scale, the paper's height or a rounding. Separating them would take a round over more geometries
+  (§6, 2c's follow-up).
+- **One-line boxes on Letter:** Segoe UI over Aptos 12.380, over Calibri 12.279 (the 118's 12.30), over Times New
+  Roman 11.952, over Arial 11.860, over Cambria 11.966. An Arial or Times New Roman label over either 11.409; Tahoma
+  8pt over Calibri 10.775.
+- **The first baseline** stands 2.22 below the box's top plus the first line's ascent (mean). It goes with the text's
+  face, the same on both papers: Aptos and Arial 2.11, Calibri and Times New Roman 2.28, Cambria 2.33.
+- **The text's face is the comment's:** CommentText's, through its chain to Normal and the document's defaults (from-
+  normal and from-commenttext are Calibri over Aptos defaults), and a run's own (from-run). Its size stays
+  BalloonText's: runs at 16pt are drawn at 6.936 like the rest (run-size).
+
 ### 3.6 Word for Mac 16.115.3 on the same probes (2026-12-11)
 
 Jason: "see what Word on the Mac does with some same documents".
@@ -926,6 +958,44 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
      **2c's exit (§5) is met:** on all eight foot probes each page's boxes, which of them are cut, and the words drawn
      are Word's, every box within 1pt (fits, foot-1x40, foot-5x8 and its two variants, huge-top, line-30,
      every-line-3).
+     **Follow-up, 2026-12-12: lines by face** (bridge round gold-n8, §3.5; Jason: "do the word probe"). The line model
+     is now §3.5's:
+     - the first line is the greater ascent plus the text's descent;
+     - the others are the text face's single line at BalloonText's own size;
+     - the pitch's pad is 5.500 (`PITCH_PAD`), less the placement's gap: the one-line stacks' value (§3.5's 5.515 is
+       the mean over every length, and longer balloons run 0.005 a line more, left out);
+     - the band reaches 8 of Word's 1/300in units (1.92) past the margins, where it was 1.9;
+     - the first baseline is 2.22 (`FIRST_BASELINE`) below the box's top plus the first line's ascent.
+
+     The pad and the band are set by gold-n4's line-30. Its 30 balloons, 11 whole and 19 cut to a line, fill the band
+     to the unit: 292 to 3008 of Word's units (70.13 to 721.96 page units). With a pad of 5.515 the stack came out
+     0.44 too tall and an eleventh balloon was cut, putting the 11 whole ones 8pt low (gate x698/x699).
+
+     These replace `PAD_PAPER`, `SINGLE_SHARE` and `BASELINE`. The label's fo:inline takes half the text's
+     line-height, so the fork's Word line mode, which counts every run's descent, takes nothing from it. The text's face
+     is CommentText's (its chain to Normal and the defaults), where it was the defaults'. In the 118, 58 documents name
+     a face in Normal or CommentText, not always a different one: 41 in Normal, 25 in CommentText, some in both. 3
+     name one in the comments' runs.
+     On gold-n8's re-saves the box tops are within 0.25 of Word's, from-run aside (mean error 0.29 with it, 2.39
+     before; the Calibri stack ended 1.86 low and an Arial label's 21.7). The first baseline's mean error went from
+     0.28 to 0.08.
+     The 118: 440 box tops within 0.3pt, 459 within 1 and 467 within 3 (334, 422 and 449 at c158f2fc3), 498 of 501 on
+     Word's page as before.
+     The 54 probes: all 168 within 0.3 (159), and the eight foot probes draw Word's words and "..." boxes exactly, so
+     2c's exit still holds.
+     Left open:
+     - a run's own face (from-run, and the 118's 115a9fa36c);
+     - A4's taller box and shorter gap: 5 units where Letter's is 6 (§3.5). The bottoms are 0.18 short on paper and
+       the tops unaffected. It needs a geometry axis in a round, best folded into the next CR-100 round. Snapping the
+       boxes to Word's units would also take the one-unit alternation out of the per-box error;
+     - the baseline's dependence on the face.
+
+     **Gate x700/x701** (fs60, fork r134), with x698/x699 (the 5.515 pad) between:
+     - balloons off: identical to x698 everywhere (x698 to x696), events equal;
+     - balloons on: identical to x699 (read de-scaled), events equal, no anchor moved or unplaced, no overflow.
+
+     Maven: export-fo 168 and export-fo-tests 1316 pass. Tests: `BalloonOverlaysTest` (+1: eight label and text
+     pairs' one-line pitch against Word's, within 0.02).
 3. **Replies and resolved comments:** labels, threads keyed by the last paraId, the faded form; gate again.
 4. **A probe round for what is unmeasured** (D13), before anything is built on it. **Ran 2026-12-11 as bridge round
    gold-n7 and read (§3.5).** Left open: a fresh Word's ink order (a one-document job); a comment in a text box written

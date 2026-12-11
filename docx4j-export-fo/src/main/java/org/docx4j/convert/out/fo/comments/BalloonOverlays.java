@@ -80,10 +80,11 @@ import org.w3c.dom.Node;
  * <p>The drawing's constants are Word for Windows', read on paper at k = 228/300 (gold-n3's live-text: Letter, 1in
  * margins) and held in page units: the box 24.04 to 256.94 right of the pane's left edge, stroke 0.36, corners 2.19,
  * text inset 3.27, a one-line box 12.41 tall; the connector dotted 0.192, its knee 1.83 left of the pane and 4.56 below
- * the box's top; the brackets 0.192 with 0.36 serifs (all on paper). The text is BalloonText's size on Word's 1/300in
- * grid, lines 1.211 times it apart; the label in BalloonText's face, bold (Segoe UI where the style is absent), the
- * text in the document's default face. A balloon that doesn't fit is cut to its lines shown, with the "..." box (2c's
- * constants, Letter with 1in margins only).</p>
+ * the box's top; the brackets 0.192 with 0.36 serifs (all on paper). The text is drawn at BalloonText's size on Word's
+ * 1/300in grid and laid out at the style's own size: the first line as tall as the label's ascent or the text's,
+ * whichever is greater, plus the text's descent, and later lines the text face's single line (gold-n8). The label is in
+ * BalloonText's face, bold (Segoe UI where the style is absent), and the text in the CommentText style's face. A balloon
+ * that doesn't fit is cut to its lines shown, with the "..." box (2c's constants, Letter with 1in margins only).</p>
  *
  * @since 17.3.9
  */
@@ -117,26 +118,29 @@ public final class BalloonOverlays {
 	 */
 	static final double INSET_RIGHT = 0.8 / K0;
 	/**
-	 * The box less its lines, on paper whatever the scale: 4.02, Word's one-line box of Segoe UI 9pt at k 0.76 (12.367,
-	 * the mean of gold-n4's every-line-3 and line-30: Word's are 12.21 to 12.41 on its device grid) less its line.
-	 * Half of it is above the label's line, whose baseline is the size below that: 8.93 below the box's top for Segoe
-	 * UI 9pt at 0.76, and 7.59 for Tahoma 8pt at 0.753 (the 118's e9d5410452), as Word draws them.
+	 * A balloon's pitch less its lines, in page units: 5.500, gold-n8's stacks of one-line balloons (5.500 for
+	 * Calibri, Cambria and Times New Roman, 5.505 under an Arial, Times New Roman or Tahoma label, 5.509 for Aptos and
+	 * Arial) and gold-n4's (5.499). Stacks of longer balloons run to 5.546, 0.005 a line more, which is left out: Word's
+	 * stack of line-30 fills its band to the unit, and the longer pad would cut an eleventh balloon there. The pitch is
+	 * the box and the gap below it, so the box less its lines is this less the gap: 4.03 on Letter, as Word draws it;
+	 * A4 at k 226/300 draws 4.27, its gap that much shorter (0.93 on paper, as on the 118's A4 pages), which the gap here
+	 * doesn't follow.
 	 */
-	static final double PAD_PAPER = 12.367 - 1.204 * 6.936;
+	static final double PITCH_PAD = 5.500;
+	/**
+	 * The first baseline below the box's top, less the first line's ascent, in page units: gold-n8's mean 2.22. It
+	 * goes with the text's face, the same on Letter and A4: 2.11 for Aptos and Arial, 2.27 for Calibri and Times New
+	 * Roman, 2.33 for Cambria.
+	 */
+	static final double FIRST_BASELINE = 2.222;
 	static final double CONNECTOR = 0.192 / K0, KNEE_LEFT = 1.83 / K0, KNEE_DOWN = 4.56 / K0;
 	static final double SERIF = 0.36 / K0;
 	/**
-	 * The balloon's line, and (where the text font's metrics are unknown) its baseline in it, as factors of its size:
-	 * 8.351 on paper at 6.936 for Aptos (gold-n4: a 7-line box 62.47 and a 38-line one 321.31 against a one-line
-	 * 12.367; until 17.3.9's 2c, 1.202).
+	 * The text's line and ascent as factors of the size, where the face's metrics are unknown: Aptos's,
+	 * Word's default face. And the label's ascent where its face's are unknown: Segoe UI's, Word's default
+	 * BalloonText face.
 	 */
-	static final double LINE_SPACING = 1.204, BASELINE = 0.94;
-	/**
-	 * The balloon's line as a share of Word's single line for the text font: 1.204 against Aptos's 1.2207. So Times New
-	 * Roman's is 1.134 (the 118's 115a9fa36c: 1.152 at 6.096, another 1.131 at 6.936) and Cambria's 1.156 (1.156 and
-	 * 1.160), where a single factor gave 1.204.
-	 */
-	static final double SINGLE_SHARE = 1.204 / 1.2207;
+	static final double LINE_SPACING = 1.2207, TEXT_ASCENT = 0.939, LABEL_ASCENT = 1.0791;
 	/** The "..." box of a cut balloon: 11.1 x 8.6 on paper, stroke 0.192, at the box's foot and right edge (gold-n4). */
 	static final double DOTS_W = 11.1 / K0, DOTS_H = 8.6 / K0;
 	/** The "..." itself: the label's face at its style's size (9pt, not rounded to the device grid: 6.84 on paper). */
@@ -187,8 +191,12 @@ public final class BalloonOverlays {
 		final String labelFamily, textFamily;
 		/** The document's font names behind them, which the FOP configuration must declare. */
 		final Set<String> fontNames = new LinkedHashSet<>();
-		/** Size, line spacing (the text font's single line, as Word's), the baseline in it, in page units. */
+		/** The size drawn, the line (the text face's single line at the style's size, as Word's) and the baseline in
+		 *  it, in page units. */
 		final double size, lineHeight, baseline;
+		/** The first line's ascent (the label's or the text's, the greater), and what the first line has over the
+		 *  others, in page units. */
+		final double firstAscent, firstExtra;
 		/** The "..." of a cut balloon: its size, and its baseline below the "..." box's top, in page units. */
 		final double dotsSize, dotsBaseline;
 		/** The text's width, in page units. */
@@ -243,7 +251,9 @@ public final class BalloonOverlays {
 				items.add(new Item(b, paras == null || paras.isEmpty() ? Collections.singletonList("") : paras));
 			}
 
-			// BalloonText's face and size, Segoe UI 9pt where the style is absent; the text in the document's default
+			// BalloonText's face and size, Segoe UI 9pt where the style is absent; the text in CommentText's face (its
+			// chain to Normal and the document's defaults: gold-n8's from-normal and from-commenttext), at BalloonText's
+			// size whatever the comment's own (run-size)
 			String labelFont = "Segoe UI";
 			double sizePt = 9;
 			String textFont = null;
@@ -257,6 +267,10 @@ public final class BalloonOverlays {
 							&& styles.getDocDefaults().getRPrDefault().getRPr() != null) {
 						defaults = styles.getDocDefaults().getRPrDefault().getRPr().getRFonts();
 					}
+					String textStyle = main.getStyleDefinitionsPart().getStyleById("CommentText") != null ? "CommentText"
+							: main.getPropertyResolver().getDefaultParagraphStyleId();
+					RPr ct = textStyle == null ? null : main.getPropertyResolver().getEffectiveRPr(textStyle);
+					if (ct != null && ct.getRFonts() != null) defaults = ct.getRFonts();
 					Style bt = main.getStyleDefinitionsPart().getStyleById("BalloonText");
 					if (bt != null) {
 						RPr rPr = main.getPropertyResolver().getEffectiveRPr("BalloonText");
@@ -277,33 +291,33 @@ public final class BalloonOverlays {
 			this.size = Math.round(sizePt * 300 / 72) * 72 / 300.0;
 			this.textWidth = BOX_RIGHT - BOX_LEFT - INSET - INSET_RIGHT;
 			String tf = family(pkg, textFont);
-			// lines a share of the text font's single line (SINGLE_SHARE; 1.204 times the size where its metrics are
-			// unknown), the baseline where the text font's metrics put it
-			double lh = LINE_SPACING * size, bl = BASELINE * size;
+			// Word's lines at the style's own size, not the size drawn (gold-n8: Calibri's 8.349 on paper at k 0.76 is
+			// its single line at 9pt): each the text face's single line, its ascent above the baseline with the
+			// external leading; the first as tall as the greater of the label's ascent and the text's, plus the text's
+			// descent (the label's descent never counts: Segoe UI over Times New Roman, an Arial label over Calibri)
+			double textAscent = TEXT_ASCENT, textLine = LINE_SPACING, labelAscent = LABEL_ASCENT;
 			try {
-				PhysicalFont tpf = textFont == null ? null : pkg.getFontMapper().get(textFont);
-				org.docx4j.fonts.WordLineMetrics.Metrics m = tpf == null ? null
-						: org.docx4j.fonts.WordLineMetrics.get(textFont, tpf);
-				if (m != null && !m.fallback) {
-					lh = SINGLE_SHARE * m.lineHeightFactor() * size;
-					bl = (m.winAscent + m.externalLeading) * size;
+				org.docx4j.fonts.WordLineMetrics.Metrics m = metrics(pkg, textFont);
+				if (m != null) {
+					textLine = m.lineHeightFactor();
+					textAscent = m.winAscent + m.externalLeading;
 				}
+				org.docx4j.fonts.WordLineMetrics.Metrics lm = metrics(pkg, labelFont);
+				if (lm != null) labelAscent = lm.winAscent + lm.externalLeading;
 			} catch (RuntimeException e) {
 				log.debug("Balloon line metrics: " + e.getMessage());
 			}
-			this.lineHeight = lh;
-			this.baseline = bl;
+			this.lineHeight = textLine * sizePt;
+			this.baseline = textAscent * sizePt;
+			this.firstAscent = Math.max(labelAscent, textAscent) * sizePt;
+			this.firstExtra = firstExtra(labelAscent, textAscent, sizePt);
 			// the "...": the label's face at the style's own size, its line centred in the "..." box by the face's
 			// Windows metrics (gold-n4: baseline 7.11 below the box's top on paper, Segoe UI 6.84)
 			this.dotsSize = sizePt;
 			double db = DOTS_H / 2 + 0.41 * sizePt;
 			try {
-				PhysicalFont lpf = pkg.getFontMapper().get(labelFont);
-				org.docx4j.fonts.WordLineMetrics.Metrics m = lpf == null ? null
-						: org.docx4j.fonts.WordLineMetrics.get(labelFont, lpf);
-				if (m != null && !m.fallback) {
-					db = (DOTS_H - (m.winAscent + m.winDescent) * sizePt) / 2 + m.winAscent * sizePt;
-				}
+				org.docx4j.fonts.WordLineMetrics.Metrics m = metrics(pkg, labelFont);
+				if (m != null) db = (DOTS_H - (m.winAscent + m.winDescent) * sizePt) / 2 + m.winAscent * sizePt;
 			} catch (RuntimeException e) {
 				log.debug("Balloon label metrics: " + e.getMessage());
 			}
@@ -408,6 +422,11 @@ public final class BalloonOverlays {
 					Element label = fo(doc, p, "inline");
 					if (labelFamily != null) label.setAttribute("font-family", labelFamily);
 					label.setAttribute("font-weight", "bold");
+					// the label raises no line: its line is the text's, the first line's extra is the plan's
+					// (firstExtra), and its descent never counts in Word; half the text's pitch keeps both its
+					// ascent and descent inside the text's in Word's line mode, which splits a run's pitch by its
+					// face's share
+					label.setAttribute("line-height", num(lineHeight / 2) + "pt");
 					label.appendChild(doc.createTextNode(item.balloon.label));
 					first = false;
 				}
@@ -557,15 +576,17 @@ public final class BalloonOverlays {
 					t = Integer.compare(a.thread, b.thread);
 					return t != 0 ? t : Integer.compare(a.inThread, b.inThread);
 				});
-				double padding = PAD_PAPER / g.k;
+				// a box is its lines, the first's extra (a taller label), and the pitch's pad less the gap below it
+				BalloonPlacement.Geometry geometry = BalloonPlacement.Geometry.windows(g.height, g.textTop,
+						g.bottomMargin, g.k, g.ty);
+				double padding = PITCH_PAD - geometry.gap + firstExtra;
 				List<BalloonPlacement.Balloon> balloons = new ArrayList<>(laid.size());
 				for (Laid l : laid) {
 					double[] lh = new double[l.lines];
 					java.util.Arrays.fill(lh, lineHeight);
 					balloons.add(new BalloonPlacement.Balloon(l.top.lineContentTop, padding, lh));
 				}
-				List<Placed> placed = BalloonPlacement.place(balloons, BalloonPlacement.Geometry.windows(g.height,
-						g.textTop, g.bottomMargin, g.k, g.ty));
+				List<Placed> placed = BalloonPlacement.place(balloons, geometry);
 				Element overlay = pages.overlay(sequence, pageIndex);
 				drawPage(doc, overlay, g, pageIndex, laid, placed, svgExtra.get(pageIndex), heights);
 			}
@@ -598,7 +619,6 @@ public final class BalloonOverlays {
 		private void drawPage(Document doc, Element overlay, PageGeometry g, int pageIndex, List<Laid> laid,
 				List<Placed> placed, List<String> extra, AnchorPositions heights) {
 			double boxLeft = g.paneX + BOX_LEFT, boxRight = g.paneX + BOX_RIGHT;
-			double padding = PAD_PAPER / g.k;
 			StringBuilder svg = new StringBuilder();
 			if (extra != null) for (String s : extra) svg.append(s);
 			for (int i = 0; i < laid.size(); i++) {
@@ -653,9 +673,10 @@ public final class BalloonOverlays {
 				if (!p.drawn || !p.textShown) continue;
 				Laid l = laid.get(i);
 				// the first line's baseline where Word's label stands; the height only clips, with room for FOP's lines
-				// rounded to the millipoint (a cut balloon's "extra", read off all its lines, can come out short)
-				Element bc = fixed(doc, overlay, boxLeft + INSET, p.top + padding / 2 + size - baseline - l.extra, textWidth,
-						p.linesShown * lineHeight + l.extra + 0.05);
+				// rounded to the millipoint (a cut balloon's "extra", read off all its lines, can come out short) and
+				// for a label's descent below a one-line balloon's text
+				Element bc = fixed(doc, overlay, boxLeft + INSET, p.top + FIRST_BASELINE + firstAscent - baseline - l.extra,
+						textWidth, p.linesShown * lineHeight + l.extra + 1);
 				bc.setAttribute("overflow", "hidden");
 				content(doc, bc, l.item, p.cut() ? kept(l.item, p.linesShown, heights) : l.item.paragraphs, false);
 				if (p.cut()) {
@@ -1011,6 +1032,23 @@ public final class BalloonOverlays {
 		} catch (Exception e) {
 			return null;
 		}
+	}
+
+	/**
+	 * What a balloon's first line has over its others, in page units: the label's ascent over the text's, where it is
+	 * greater (each above the baseline with its face's external leading, as fractions of the size), at the style's
+	 * size. The label's descent never counts (gold-n8).
+	 */
+	static double firstExtra(double labelAscent, double textAscent, double sizePt) {
+		return Math.max(0, labelAscent - textAscent) * sizePt;
+	}
+
+	/** Word's line metrics for a document font, mapped as {@link #family} maps it; null where they're unknown. */
+	private static org.docx4j.fonts.WordLineMetrics.Metrics metrics(WordprocessingMLPackage pkg, String fontName) {
+		if (family(pkg, fontName) == null) return null;
+		PhysicalFont pf = pkg.getFontMapper().get(fontName);
+		org.docx4j.fonts.WordLineMetrics.Metrics m = pf == null ? null : org.docx4j.fonts.WordLineMetrics.get(fontName, pf);
+		return m == null || m.fallback ? null : m;
 	}
 
 	/** A length in points: pt, in, mm, cm, pc, px (at 96 dpi). */
