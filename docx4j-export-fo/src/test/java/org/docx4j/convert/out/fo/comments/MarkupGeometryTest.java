@@ -107,4 +107,20 @@ public class MarkupGeometryTest {
 		assertEquals(193.71, m.paneWidth(), 0.05);
 		assertEquals(m.ty + m.k * 792, m.paneBottom, 1e-9);
 	}
+
+	/** Fable's review: a right margin past the pane's width would give k over 1, an enlarged page; the scale is held
+	 *  to 300/300 and said so. Word's own answer there is unmeasured (gold-n9's rm-288 and rm-360). */
+	@Test
+	public void aScalePastOneIsHeldToOne() {
+		for (int right : new int[] { 5760, 7200, 11000, 12240 }) {
+			MarkupGeometry m = MarkupGeometry.of(Target.WINDOWS, 12240, 15840, right);
+			assertEquals("right " + right, 300, m.k300);
+			assertTrue("right " + right, m.scaleClamped);
+			// gold-n9: the content at the paper's top, the pane to the paper's edge
+			assertEquals("right " + right, 0, m.topPx);
+			assertEquals("right " + right, 612, m.paneRight, 0.5);
+		}
+		assertEquals(331.16, MarkupGeometry.of(Target.WINDOWS, 12240, 15840, 5760).paneLeft, 0.01);
+		assertFalse(MarkupGeometry.of(Target.WINDOWS, 12240, 15840, 1440).scaleClamped);
+	}
 }

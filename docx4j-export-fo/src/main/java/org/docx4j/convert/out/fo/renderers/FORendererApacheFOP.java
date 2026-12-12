@@ -180,23 +180,32 @@ public class FORendererApacheFOP extends AbstractFORenderer { //implements FORen
 		// comment balloons (CR-100 phase 2b): a layout of the document reports where its comments' markers fell (with
 		// the real page counts, so a NUMPAGES document takes a third layout), one of the balloons alone their heights;
 		// each page's balloons are then its overlay, and the final layout is checked to keep every marker's page
-		org.docx4j.convert.out.fo.comments.BalloonOverlays.Plan balloons
-				= org.docx4j.convert.out.fo.comments.BalloonOverlays.plan(fo, settings);
+		// a failure anywhere in this costs the balloons, not the document: it's rendered as it would be without them
 		org.docx4j.convert.out.fo.comments.AnchorPositions measured = null;
-		if (balloons != null) {
-			org.docx4j.convert.out.fo.comments.BalloonOverlays.declareFonts(settings, balloons.fontNames());
-			measured = new org.docx4j.convert.out.fo.comments.AnchorPositions(
-					org.docx4j.convert.out.fo.comments.CommentMarkers.ID_PREFIX);
-			org.docx4j.convert.out.fo.comments.AnchorPositions heights
-					= new org.docx4j.convert.out.fo.comments.AnchorPositions(
-							org.docx4j.convert.out.fo.comments.BalloonOverlays.BALLOON_ID_PREFIX);
-			if (layOutReporting(settings, fopFactory, foSource(fo), placeholderLookup, measured)
-					&& layOutReporting(settings, fopFactory, foSource(balloons.measuringFo()), null, heights)) {
-				fo = balloons.apply(fo, measured, heights);
-				foDocumentSrc = foSource(fo);
-			} else {
-				measured = null;
+		try {
+			org.docx4j.convert.out.fo.comments.BalloonOverlays.Plan balloons
+					= org.docx4j.convert.out.fo.comments.BalloonOverlays.plan(fo, settings);
+			if (balloons != null) {
+				org.docx4j.convert.out.fo.comments.BalloonOverlays.declareFonts(settings, balloons.fontNames());
+				measured = new org.docx4j.convert.out.fo.comments.AnchorPositions(
+						org.docx4j.convert.out.fo.comments.CommentMarkers.ID_PREFIX);
+				org.docx4j.convert.out.fo.comments.AnchorPositions heights
+						= new org.docx4j.convert.out.fo.comments.AnchorPositions(
+								org.docx4j.convert.out.fo.comments.BalloonOverlays.BALLOON_ID_PREFIX);
+				if (layOutReporting(settings, fopFactory, foSource(fo), placeholderLookup, measured)
+						&& layOutReporting(settings, fopFactory, foSource(balloons.measuringFo()), null, heights)) {
+					String withBalloons = balloons.apply(fo, measured, heights);
+					fo = withBalloons;
+					foDocumentSrc = foSource(fo);
+				} else {
+					measured = null;
+				}
 			}
+		} catch (Exception e) {
+			measured = null;
+			org.docx4j.convert.out.ConversionReport.warn(log,
+					org.docx4j.convert.out.fo.comments.BalloonOverlays.NOT_PLACED,
+					"comment balloons left out: " + e, e);
 		}
 
 		StartEvent startEvent = new StartEvent( settings.getOpcPackage(), WellKnownProcessSteps.FOP_RENDER_PASS1 );

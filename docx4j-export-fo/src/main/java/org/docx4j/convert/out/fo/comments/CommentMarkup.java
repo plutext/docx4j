@@ -67,6 +67,14 @@ public final class CommentMarkup {
 	public static final String NO_RENDERER = "render.comments.no_renderer";
 	/** A section's paper and right margin are outside the measured table: the content's top is approximate. */
 	public static final String TOP_APPROXIMATE = "render.comments.top_approximate";
+	/**
+	 * A section's right margin is past the scale law's range: the page is drawn at full size, as Word draws it (gold-n9's
+	 * rm-288 and rm-360); Word's pane then fills the margin to the paper's edge and its boxes widen with it, which the
+	 * boxes here don't.
+	 */
+	public static final String SCALE_CLAMPED = "render.comments.scale_clamped";
+	/** The {@code mac} target was asked for, which isn't built yet (CR-100 phase 5): Word for Windows' rules. */
+	public static final String TARGET_UNBUILT = "render.comments.target_unbuilt";
 
 	private static final String WORD_LAYOUT_NS = org.docx4j.convert.out.fo.renderers.FopFactoryCustomizer.WORD_LAYOUT_NAMESPACE;
 	private static final String FO_NS = "http://www.w3.org/1999/XSL/Format";
@@ -89,7 +97,12 @@ public final class CommentMarkup {
 		String v = settings == null ? null : settings.getCommentsTarget();
 		if (v == null) v = Docx4jProperties.getProperty(TARGET_PROPERTY, "windows");
 		v = v.trim().toLowerCase(Locale.ROOT);
-		if (v.equals("mac")) return Target.MAC;
+		if (v.equals("mac")) {
+			// the Mac's scale and pane would come with Windows' boxes and placement: not until phase 5 is built
+			ConversionReport.warn(log, TARGET_UNBUILT, TARGET_PROPERTY + "=mac isn't built yet (docx4j CR-100 phase 5); "
+					+ "Word for Windows' rules are used");
+			return Target.WINDOWS;
+		}
 		if (!v.equals("windows") && !v.isEmpty()) log.warn(TARGET_PROPERTY + "=" + v + ": not windows or mac; taken as windows");
 		return Target.WINDOWS;
 	}
@@ -161,6 +174,12 @@ public final class CommentMarkup {
 					: page.getPgMar().getRight().intValue();
 			MarkupGeometry g = MarkupGeometry.of(target, page.getPgSz().getW().intValue(),
 					page.getPgSz().getH().intValue(), right);
+			if (g.scaleClamped) {
+				ConversionReport.warn(log, SCALE_CLAMPED, "section " + (i + 1) + ": paper "
+						+ page.getPgSz().getW() + " twips wide, right margin " + right
+						+ ": past the scale law's range; the page is drawn at full size, as Word draws it, but the "
+						+ "balloons at their usual width where Word widens them to the paper's edge");
+			}
 			if (!g.topMeasured) {
 				ConversionReport.warn(log, TOP_APPROXIMATE, "section " + (i + 1) + ": paper "
 						+ page.getPgSz().getW() + "x" + page.getPgSz().getH() + " twips, right margin " + right

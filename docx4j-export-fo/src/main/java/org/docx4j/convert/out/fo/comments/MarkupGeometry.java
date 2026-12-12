@@ -58,6 +58,12 @@ public final class MarkupGeometry {
 	public final int topPx;
 	/** Whether the top comes from a measured table rather than a law. */
 	public final boolean topMeasured;
+	/**
+	 * Whether the law's scale was held to 1: a right margin past the pane's width (about 264pt) would enlarge the page,
+	 * and Word draws it at full size (gold-n9's rm-288 and rm-360: k 1, the content at the paper's top), or the law's
+	 * denominator wasn't positive.
+	 */
+	public final boolean scaleClamped;
 	/** paper = k &#xb7; page + (tx, ty), in points from the paper's top-left. */
 	public final double tx, ty;
 	/** The pane on the paper, in points from its top-left. */
@@ -70,6 +76,8 @@ public final class MarkupGeometry {
 	private MarkupGeometry(Target target, int k300, int topPx, boolean topMeasured, double tx, double paneLeftPage,
 			double paneRightPage, double paneTopOffset, double paneExtraHeight, double pageHeight) {
 		this.target = target;
+		this.scaleClamped = k300 < 1 || k300 > 300;
+		k300 = Math.max(1, Math.min(300, k300));
 		this.k300 = k300;
 		this.k = k300 / 300.0;
 		this.topPx = topPx;
@@ -104,13 +112,20 @@ public final class MarkupGeometry {
 		String key = px(W) + "x" + px(H) + "/" + px(mr);
 		if (target == Target.MAC) {
 			int[] t = MAC_TABLE.get(key);
-			int k300 = t != null ? t[0] : (int) Math.floor(300 * (W - 8.64) / (W - mr + 265.68));
+			int k300 = t != null ? t[0] : W - mr + 265.68 <= 0 ? Integer.MAX_VALUE
+					: (int) Math.floor(300 * (W - 8.64) / (W - mr + 265.68));
 			int top = t != null ? t[1] : macTopLaw(W, H, mr);
 			return new MarkupGeometry(target, k300, top, t != null, 0.96, W - mr + 6.97, W - mr + 6.97 + 259.4, 0, 0, H);
 		}
 		// floor(300 Wpx / (Wpx - mrpx + 1101)) in Word's 300 dpi pixels, exactly
 		long wpx = px(W), mrpx = px(mr);
-		int k300 = (int) ((300L * wpx) / (wpx - mrpx + 1101L));
+		long den = wpx - mrpx + 1101L;
+		int k300 = den <= 0 ? Integer.MAX_VALUE : (int) Math.min(Integer.MAX_VALUE, (300L * wpx) / den);
+		if (k300 > 300) {
+			// past the law's range Word draws the page at full size, its content at the paper's top, and the pane
+			// from 7.08 into the right margin to the paper's edge (gold-n9's rm-288 and rm-360)
+			return new MarkupGeometry(target, k300, 0, true, 0, W - mr + 7.16, Math.max(W, W - mr + 7.16), 0.03, 0.19, H);
+		}
 		Integer t = WINDOWS_TOPS.get(key);
 		int top = t != null ? t : windowsTopLaw(W, H, mr);
 		return new MarkupGeometry(target, k300, top, t != null, 0, W - mr + 7.16, W - mr + 266.7, 0.03, 0.19, H);

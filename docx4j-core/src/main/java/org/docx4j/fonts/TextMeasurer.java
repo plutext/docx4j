@@ -64,16 +64,18 @@ public final class TextMeasurer {
 	 */
 	public static double glyphWidthPt(Typeface tf, int cp, double sizePt) {
 		if (cp == '\t') cp = ' ';
-		if (tf != null && cp <= 0xFFFF && tf.hasChar((char) cp)) {
-			// FontMetrics.getWidth(i, size) is widths[i] (1/1000 em) times size
-			if (tf instanceof MultiByteFont) {
-				return ((MultiByteFont) tf).getCharWidth((char) cp, 1000) * sizePt / 1_000_000.0;
-			}
-			synchronized (tf) {
-				return tf.getWidth(tf.mapChar((char) cp), 1000) * sizePt / 1_000_000.0;
-			}
+		if (tf == null || cp > 0xFFFF) return 0.5 * sizePt;
+		// FontMetrics.getWidth(i, size) is widths[i] (1/1000 em) times size
+		if (tf instanceof MultiByteFont) {
+			if (!tf.hasChar((char) cp)) return 0.5 * sizePt;
+			return ((MultiByteFont) tf).getCharWidth((char) cp, 1000) * sizePt / 1_000_000.0;
 		}
-		return 0.5 * sizePt;
+		// another kind's hasChar can read what mapChar changes (a SingleByteFont's unencoded characters): both
+		// under the typeface's lock (Fable's code review, 2026-12-12)
+		synchronized (tf) {
+			if (!tf.hasChar((char) cp)) return 0.5 * sizePt;
+			return tf.getWidth(tf.mapChar((char) cp), 1000) * sizePt / 1_000_000.0;
+		}
 	}
 
 	public static Typeface typeface(PhysicalFont pf) {

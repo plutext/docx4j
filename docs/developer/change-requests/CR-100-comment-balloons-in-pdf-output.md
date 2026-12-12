@@ -470,8 +470,43 @@ Word lays the markup out in page units, which the printer doesn't change, and dr
   - Font sizes and the page's width are in the printer's pixels too: A4 is 595.32 at 600 dpi, and 595.2 or 595.44
     at 300.
   - Two of the 14 probes end in a paragraph that holds only a page break. Both now gain a blank last page, on both
-    printers, which the October cuts don't have. That comes from today's Word or the golden script, not the
-    printer.
+    printers, which the October cuts don't have. It comes from Word's build, not the printer. The October cuts were
+    on 2609; Microsoft has since rolled Windows 10 back to 2608, where such a document ends on a blank page (bridge
+    round gold-b1; the Enterprise fidelity register's lead of 2026-12-12).
+
+**Balloon text in mixed faces and forms (bridge round gold-n9, 2026-12-12; Jason: "Bugs + full run model
+(Recommended)", after Fable's code review, and "Run all 13" at the VM).**
+- **The probes:** 13 `comment-mix-*` (Corpus.commentMixProbe). Letter, Times New Roman defaults, Segoe UI 9pt labels
+  except where stated. Each probe has a stack of six three-paragraph balloons and a stack of twelve one-paragraph
+  balloons.
+- **The run:** Word 20440 on the C2255. The controls match gold-n8's and gold-p1's glyph for glyph.
+- **Tools:** `stackread.py`, `pane.py` and `footcmp.py`, archived in `~/claude-scratch-archive/docx4j/cr100/printer/`
+  and `step2c-n8/`.
+
+What Word does:
+- **A line is as tall as the faces on it: the greatest ascent and the greatest descent, at the style's size.**
+  - A Verdana word on the second or last line raises that line only, by Verdana's ascent over Times New Roman's:
+    8.37 on paper from the line above, where Times New Roman alone gives 7.85. The box grows 0.49.
+  - On the first line, the Segoe UI label is the taller anyway, so a Verdana word there changes nothing.
+  - verdana-115 (115a9fa36c's shape: a Tahoma 8pt label, every run Verdana at 12pt) pitches its lines at exactly
+    Verdana's single line at 8pt, 7.392 on paper.
+- **A paragraph mark's face doesn't count on a line with text** (mark: Verdana marks, Times New Roman text, the
+  same boxes as plain text).
+- **A w:br breaks the line.** A field draws its result, not its instruction.
+- **Localised style ids:** Word finds the comment styles by their names. Kommentartext (Cambria) and Sprechblasentext
+  (Tahoma 8pt) are drawn as CommentText and BalloonText would be.
+- **A tab is drawn 5.34 on paper,** where a space is 1.82 and the next default stop would be further. Its rule is
+  open; docx4j draws a tab as a space.
+- **A long token breaks by character:** 150 characters without a space take three lines after the line holding
+  "C2.1".
+- **Right-to-left text:** a Hebrew comment in a bidi paragraph is set right to left, with the label at the line's
+  right. Its runs are drawn at the comment text style's complex-script size (10pt; 7.68 on paper), not
+  BalloonText's 9pt, and its lines are 8.88 on paper apart. Not modelled.
+- **Right margins of 4in and 5in** (rm-288, rm-360), past the scale law's range, which would give k over 1:
+  - Word draws the page at full size: k 1, with the content at the paper's top-left.
+  - The pane runs from 7.08 into the margin to the paper's right edge, and the boxes widen with it: 24.02 inside
+    the pane, to 2.88 short of the paper's edge.
+  - docx4j holds k at 1 and reports it (`render.comments.scale_clamped`), but keeps the boxes at their usual width.
 
 ### 3.6 Word for Mac 16.115.3 on the same probes (2026-12-11)
 
@@ -746,13 +781,31 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
     | the 118 | 475 | 475 | 381 | 379 |
     | the 54 probes | 167 | 167 | 158 | 158 |
 
-    The 118 have two misses, both on the balloon side:
-    - 29e129626a's WW2R1 (+8.23): the balloon above it wraps to four lines where Word's has three, its glyph
-      advances about 0.9% wider than Word's;
-    - 115a9fa36c's LB(HW-N2C5 (-0.55): a Verdana run in a Times New Roman comment, a run's own face (§6).
+    Gate x703 (after the code review, §11) gives the same counts. The 118 have two misses:
+    - **29e129626a's WW2R1 (+8.23), a known exception** (Jason, 2026-12-12: "fix 115a9fa36c and name 29e129626a as
+      a known exception"). The balloon above it wraps to four lines where Word's has three. Word's balloon glyphs
+      advance about 0.9% narrower than the font's, a device-grid knife-edge (portfolio `docs/word_device_grid.md`).
+      `exit2b.py` lists it apart.
+    - **115a9fa36c's LB(HW-N2C5 (-0.55) is a body cause, not the balloon's.**
+      - Its page's body lines are 0.50 to 0.63pt high in docx4j.
+      - Its anchor line's bottom is 0.41 high, within the rule's 0.5, so the rule judges the box.
+      - The box stands on its line as Word's does: 9.29 above the line's baseline, against Word's 9.24.
+      - Until 2026-12-12 this miss was put down to a run's own face (a Verdana run in a Times New Roman comment).
+        The run model now draws that face, with the balloon's line pitch 7.48 on paper where Word's is 7.58 and was
+        7.08, and this box didn't move.
 
     At c158f2fc3, before gold-n8's line model, it judges 371 boxes and 56 fail.
-  - **So 2b's exit is not met, by those two.** Each is to be fixed or named as an exception.
+  - **Judged relative to the anchor line:** the box's top less its anchor line's baseline, docx4j's against Word's,
+    within 0.5. The exit is then met:
+    - on the 118, 380 of 381 within 0.5, the other the known exception;
+    - on the 54 probes, 158 of 158.
+    (`exit2b_rel.py --rel`, in the session's scratch; to go into `exit2b.py` if adopted.)
+  - **So 2b's exit is not met as written, by 115a9fa36c's body; judged relative to the anchor line, it is met.**
+    Decision for Jason:
+    - **(a) recommended:** restate the top rule relative to the anchor line's baseline. It then judges the balloon,
+      not the body, as the rule intends, and a body offset under the 0.5 anchor match no longer carries into the
+      box;
+    - **(b):** name 115a9fa36c a second exception.
 - **2c, the page's foot:** the gold-n4 probes' push-up, cut, "..." box and fall-back states, exactly.
 - **Probes:** phase 1's Windows rounds (gold-n3, gold-n4, gold-n5, gold-n6) are kept as the regression set
   (`docx4j-layout-fidelity` `Corpus.java`).
@@ -1043,7 +1096,7 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
      The 54 probes: all 168 within 0.3 (159), and the eight foot probes draw Word's words and "..." boxes exactly, so
      2c's exit still holds.
      Left open:
-     - a run's own face (from-run, and the 118's 115a9fa36c);
+     - a run's own face (from-run, and the 118's 115a9fa36c): built 2026-12-12, below;
      - A4's taller box and shorter gap: 5 units where Letter's is 6 (§3.5). The bottoms are 0.18 short on paper and
        the tops unaffected. gold-p1 shows the cause is the printer's grid (§3.5), so no geometry round is needed.
        Matching it means rounding the box edges to the golden printer's pixels. That would also take the one-unit
@@ -1056,6 +1109,61 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
 
      Maven: export-fo 168 and export-fo-tests 1316 pass. Tests: `BalloonOverlaysTest` (+1: eight label and text
      pairs' one-line pitch against Word's, within 0.02).
+
+     **Follow-up, 2026-12-12: the code review's fixes and the run model** (§11; Jason: "let's have fable review the
+     code, then depending on that fix 115a9fa36c and name 29e129626a as a known exception", then "Bugs + full run
+     model (Recommended)"). Measured by bridge round gold-n9 (§3.5).
+     - **Balloon text in runs, by face.**
+       - Each comment paragraph is read into spans by document font: each run's own face through its paragraph's
+         style, its character style and its direct formatting, and each character's script slot. This is
+         `RunFontSelector.documentFontFor`, as the body's runs are chosen.
+       - Each span is an inline in its face, with its single line as its line-height and `docx4j:font` naming it. The
+         fork's Word line mode then makes each line the greatest ascent and descent of the faces on it, as gold-n9
+         measured.
+       - The measuring layout reports a marker at each word and each span. A balloon's lines are read from those:
+         - each line's height comes from the faces starting a segment on it;
+         - a word broken across lines (a URL) carries its face onto the lines it runs over, counted from the gap to
+           the next line reported and to the block's foot.
+         The first line's text ascent, under the label's, is per balloon.
+       - The size stays BalloonText's (§3.5, gold-n8's run-size).
+     - **The text Word shows:**
+       - w:t only: a field's instruction, w:delText and runs in w:del or w:moveFrom are left out;
+       - a w:br or w:cr breaks the line (`linefeed-treatment="preserve"`);
+       - a tab is a space (Word's tab is open, §3.5);
+       - paragraphs in a comment's tables and content controls are read.
+     - **Localised styles:** BalloonText and CommentText are found by Word's names (`Balloon Text`, `annotation text`),
+       then by the English ids.
+     - **Failures cost the balloons, not the document.** The renderer's balloon block is in a try/catch, with a
+       `render.comments.not_placed` entry. An anchor reported as a block uses its top, and one with no position gets
+       no balloon and an entry.
+     - **The tint** stays out of a footnote's body, a float and an absolutely positioned container inside the range.
+     - **The scale is held to 1** past the law's range (k over 1, or a denominator not above 0). That's then Word's
+       full-size page, per gold-n9's rm-288 and rm-360: the content at the paper's top, the pane to its edge, and an
+       entry `render.comments.scale_clamped`. The boxes keep their width where Word widens them.
+     - **`target=mac` takes Windows' rules,** with an entry `render.comments.target_unbuilt`, until phase 5.
+     - **`TextMeasurer`** checks a glyph under the typeface's lock for a font that isn't multi-byte.
+
+     **Results:**
+     - gold-n9's probes rendered with these classes: every box but the Hebrew probe's has Word's lines. Heights are
+       within 0.16 on paper and the stacks end within 0.18; rm-288 and rm-360's tops are within 0.15.
+     - On the 118 (dev render against x701): 13 boxes change, 11 of them nearer Word's. The 2 further are
+       26ccb443f6's, 0.08, on a page whose body is 10pt off. The 115a9fa36c Verdana balloon's line pitch is 7.48 on
+       paper (Word's 7.58, before 7.08). §5's 2b counts are unchanged: 475 of 475 on Word's page, 379 of 381 tops.
+     - The 54 probes: no box moves.
+
+     **Gate x702/x703** (fs61 = fs60 + these classes, javac 21; fork r134):
+     - balloons off: identical to x700 everywhere, events equal;
+     - balloons on: identical to x701 (read de-scaled), events equal, no anchor moved or unplaced, no overflow, no
+       scale clamped.
+
+     **Maven:** export-fo 176 and export-fo-tests 1316 pass; core-tests' `TextMeasurerThreadsTest` passes. Tests:
+     - `BalloonOverlaysTest` +7: what a balloon draws; styles by name; segments; per-line heights; a broken word's
+       lines; the tint and a footnote; anchors without a line;
+     - `MarkupGeometryTest` +1: the clamp;
+     - `CommentMarkupFoTest`'s Mac test is now `theMacTargetIsNotBuiltYet`.
+
+     **Left open:** Word's tab width; right-to-left comments (§3.5); the boxes' width at k 1; §5's decision on 2b's
+     top rule.
 3. **Replies and resolved comments:** labels, threads keyed by the last paraId, the faded form; gate again.
 4. **A probe round for what is unmeasured** (D13), before anything is built on it. **Ran 2026-12-11 as bridge round
    gold-n7 and read (§3.5).** Left open: a fresh Word's ink order (a one-document job); a comment in a text box written
@@ -1184,3 +1292,36 @@ hooks, so "D4 (a): no fork change" wasn't true in practice.
 - Windows' reply label;
 - the fall-back to the page's height;
 - the range's tint and brackets.
+
+## 11. Code review (Fable, 2026-12-12)
+
+A read-only review of phases 2a to 2c's code by Claude Fable 5.2, run from this session. Jason: "let's have fable review
+the code ... be sure to tell fable about the grid findings". Its findings, checked against the code, and what became of
+them (§6, 2c's follow-up of 2026-12-12):
+
+**Fixed:**
+- a field's instruction drawn in the balloon (w:instrText is a Text too);
+- the comment styles found by English id only (a localised Word's ids);
+- a balloon failure (the measuring FO, a NaN anchor through `num()`) losing the whole PDF;
+- the tint reaching a footnote's body or a float inside the range;
+- the scale law unguarded past k 1 or a denominator of 0;
+- `target=mac` selectable before phase 5;
+- `TextMeasurer.hasChar` outside the typeface's lock for single-byte fonts;
+- non-Latin text in the Latin face (now per character, through `RunFontSelector`; right-to-left layout still open).
+
+**Built from its proposal:** the run model, with lines read from the measuring layout (§6). gold-n9 then measured
+what it left as guesses: the per-line rule, a mark's face, w:br.
+
+**Recorded, not built:**
+- the band from a sequence's first master, where a title page's differs (no probe yet);
+- a renderer with the transform but not the overlays drawing the pane without balloons and without an entry;
+- the FO-dump path carrying markers;
+- a comment taller than the measuring page;
+- the root tag found by string search.
+
+**On the printer's resolution:** hold the device as one value (dpi, the pane constant, the tops table, the snaps),
+chosen once per conversion, so that no class holds a literal 300. This is for the planned re-cut on Microsoft Print to
+PDF (portfolio `docs/word_device_grid.md`).
+
+**§10's corrections landed:** B1 to B3 and S1 to S6, and the gaps §4 lists. Partly landed: S1's check compares pages,
+not y; and §4's report entry for a comment outside the main story isn't written.

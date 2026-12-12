@@ -172,14 +172,75 @@ public final class BalloonOverlays {
 		}
 	}
 
-	/** One balloon: its label and colours, and its comment's paragraphs as text. */
+	/** A stretch of a comment paragraph's text in one document font (null: the comment text's default face). */
+	static final class Span {
+		final String text, font;
+
+		Span(String text, String font) {
+			this.text = text;
+			this.font = font;
+		}
+	}
+
+	/**
+	 * One balloon: its label and colours, and its comment's paragraphs: as text, as spans by document font (each run's
+	 * own face and each character's script, as the body's runs are chosen), and each paragraph mark's font.
+	 */
 	static final class Item {
 		final CommentBalloons.Balloon balloon;
 		final List<String> paragraphs;
+		final List<List<Span>> spans;
+		final List<String> marks;
 
 		Item(CommentBalloons.Balloon balloon, List<String> paragraphs) {
+			this(balloon, paragraphs, null, null);
+		}
+
+		Item(CommentBalloons.Balloon balloon, List<String> paragraphs, List<List<Span>> spans, List<String> marks) {
 			this.balloon = balloon;
 			this.paragraphs = paragraphs;
+			if (spans == null || spans.size() != paragraphs.size()) {
+				spans = new ArrayList<>();
+				for (String p : paragraphs) {
+					spans.add(p.isEmpty() ? Collections.<Span>emptyList() : Collections.singletonList(new Span(p, null)));
+				}
+			}
+			this.spans = spans;
+			this.marks = marks != null && marks.size() == paragraphs.size() ? marks
+					: Collections.<String>nCopies(paragraphs.size(), null);
+		}
+	}
+
+	/** A face's Word line as factors of the size: its ascent (with the external leading) and its descent. */
+	static final class Face {
+		final String font, family;
+		final double ascent, descent;
+
+		Face(String font, String family, double ascent, double descent) {
+			this.font = font;
+			this.family = family;
+			this.ascent = ascent;
+			this.descent = descent;
+		}
+
+		double line() {
+			return ascent + descent;
+		}
+	}
+
+	/**
+	 * A balloon's lines as the measuring layout broke them: each line's height (Word's: the greatest ascent and the
+	 * greatest descent of the faces on it, at the style's size), the first line's text ascent, and each segment's line.
+	 */
+	static final class Lines {
+		final double[] heights;
+		final double firstAscent;
+		final int[][] lineOf;
+
+		Lines(double[] heights, double firstAscent, int[][] lineOf) {
+			this.heights = heights;
+			this.firstAscent = firstAscent;
+			this.lineOf = lineOf;
 		}
 	}
 
@@ -201,6 +262,11 @@ public final class BalloonOverlays {
 		final double dotsSize, dotsBaseline;
 		/** The text's width, in page units. */
 		final double textWidth;
+		/** BalloonText's own size (the layout's), in points; and the label's ascent as a factor of it. */
+		final double sizePt, labelAscent;
+		/** The faces the comments' text is in, by document font ("" the default face, the comment text style's). */
+		final Map<String, Face> faces = new HashMap<>();
+		final Face defaultFace;
 		/** The main FO's root attributes, for the measuring FO (Word mode reads them). */
 		private final Map<String[], String> rootAttributes = new LinkedHashMap<>();
 
@@ -209,6 +275,20 @@ public final class BalloonOverlays {
 			MainDocumentPart main = pkg.getMainDocumentPart();
 			Map<Integer, CommentBalloons.Comment> comments = new HashMap<>();
 			Map<Integer, List<String>> texts = new HashMap<>();
+			Map<Integer, List<List<Span>>> spansOf = new HashMap<>();
+			Map<Integer, List<String>> marksOf = new HashMap<>();
+			// each character's document font as the body's are chosen (the run's own face, through its paragraph's
+			// style, its character style and its direct formatting; the script's slot): gold-n8's from-run, and the
+			// 118's 115a9fa36c (a Verdana run in a Times New Roman comment)
+			RunFontSelector selector = null;
+			org.docx4j.model.PropertyResolver resolver = null;
+			try {
+				resolver = main.getPropertyResolver();
+				selector = new RunFontSelector(pkg, new org.docx4j.anon.RunFontCharVisitorMinimal(),
+						RunFontSelector.RunFontActionType.XHTML);
+			} catch (Exception e) {
+				log.debug("Balloon text in the default face: " + e.getMessage());
+			}
 			CommentsPart cp = main.getCommentsPart();
 			if (cp != null) {
 				try {
@@ -216,17 +296,23 @@ public final class BalloonOverlays {
 						if (c.getId() == null) continue;
 						List<String> paraIds = new ArrayList<>();
 						List<String> paras = new ArrayList<>();
-						for (Object o : c.getContent()) {
-							Object u = XmlUtils.unwrap(o);
-							if (u instanceof org.docx4j.wml.P) {
-								org.docx4j.wml.P p = (org.docx4j.wml.P) u;
-								if (p.getParaId() != null) paraIds.add(p.getParaId());
-								paras.add(text(p));
-							}
+						List<List<Span>> spans = new ArrayList<>();
+						List<String> marks = new ArrayList<>();
+						List<org.docx4j.wml.P> ps = new ArrayList<>();
+						for (Object o : c.getContent()) paragraphs(o, ps);
+						for (org.docx4j.wml.P p : ps) {
+							if (p.getParaId() != null) paraIds.add(p.getParaId());
+							List<Span> sp = new ArrayList<>();
+							StringBuilder t = new StringBuilder();
+							marks.add(read(p, selector, resolver, sp, t));
+							paras.add(t.toString());
+							spans.add(sp);
 						}
 						comments.put(c.getId().intValue(),
 								new CommentBalloons.Comment(c.getId().intValue(), c.getAuthor(), c.getInitials(), paraIds));
 						texts.put(c.getId().intValue(), paras);
+						spansOf.put(c.getId().intValue(), spans);
+						marksOf.put(c.getId().intValue(), marks);
 					}
 				} catch (Exception e) {
 					log.warn("Couldn't read the comments part: " + e.getMessage());
@@ -248,12 +334,15 @@ public final class BalloonOverlays {
 			}
 			for (CommentBalloons.Balloon b : CommentBalloons.of(target, references, comments, extended)) {
 				List<String> paras = texts.get(b.commentId);
-				items.add(new Item(b, paras == null || paras.isEmpty() ? Collections.singletonList("") : paras));
+				if (paras == null || paras.isEmpty()) items.add(new Item(b, Collections.singletonList("")));
+				else items.add(new Item(b, paras, spansOf.get(b.commentId), marksOf.get(b.commentId)));
 			}
 
-			// BalloonText's face and size, Segoe UI 9pt where the style is absent; the text in CommentText's face (its
-			// chain to Normal and the document's defaults: gold-n8's from-normal and from-commenttext), at BalloonText's
-			// size whatever the comment's own (run-size)
+			// BalloonText's face and size, Segoe UI 9pt where the style is absent; the text's default face the comment
+			// text style's (its chain to Normal and the document's defaults: gold-n8's from-normal and
+			// from-commenttext), at BalloonText's size whatever the comment's own (run-size). The styles by Word's
+			// invariant names, then by the English ids: a localised Word writes its own ids (German Kommentartext,
+			// Sprechblasentext)
 			String labelFont = "Segoe UI";
 			double sizePt = 9;
 			String textFont = null;
@@ -267,13 +356,13 @@ public final class BalloonOverlays {
 							&& styles.getDocDefaults().getRPrDefault().getRPr() != null) {
 						defaults = styles.getDocDefaults().getRPrDefault().getRPr().getRFonts();
 					}
-					String textStyle = main.getStyleDefinitionsPart().getStyleById("CommentText") != null ? "CommentText"
-							: main.getPropertyResolver().getDefaultParagraphStyleId();
+					String textStyle = styleId(styles, "annotation text", "CommentText");
+					if (textStyle == null) textStyle = main.getPropertyResolver().getDefaultParagraphStyleId();
 					RPr ct = textStyle == null ? null : main.getPropertyResolver().getEffectiveRPr(textStyle);
 					if (ct != null && ct.getRFonts() != null) defaults = ct.getRFonts();
-					Style bt = main.getStyleDefinitionsPart().getStyleById("BalloonText");
-					if (bt != null) {
-						RPr rPr = main.getPropertyResolver().getEffectiveRPr("BalloonText");
+					String balloonStyle = styleId(styles, "Balloon Text", "BalloonText");
+					if (balloonStyle != null) {
+						RPr rPr = main.getPropertyResolver().getEffectiveRPr(balloonStyle);
 						if (rPr != null) {
 							String f = RunFontSelector.defaultFontOf(rPr.getRFonts(), main.getThemePart(), lang);
 							if (f != null && !f.isEmpty()) labelFont = f;
@@ -289,28 +378,41 @@ public final class BalloonOverlays {
 			}
 			// rounded to Word's 1/300in grid (9pt -> 38px -> 9.12; gold-n7)
 			this.size = Math.round(sizePt * 300 / 72) * 72 / 300.0;
+			this.sizePt = sizePt;
 			this.textWidth = BOX_RIGHT - BOX_LEFT - INSET - INSET_RIGHT;
 			String tf = family(pkg, textFont);
 			// Word's lines at the style's own size, not the size drawn (gold-n8: Calibri's 8.349 on paper at k 0.76 is
-			// its single line at 9pt): each the text face's single line, its ascent above the baseline with the
-			// external leading; the first as tall as the greater of the label's ascent and the text's, plus the text's
-			// descent (the label's descent never counts: Segoe UI over Times New Roman, an Arial label over Calibri)
-			double textAscent = TEXT_ASCENT, textLine = LINE_SPACING, labelAscent = LABEL_ASCENT;
+			// its single line at 9pt): each the greatest ascent above the baseline (with the external leading) and the
+			// greatest descent of the faces on it; the first as tall as the greater of the label's ascent and the
+			// text's, plus the text's descent (the label's descent never counts: Segoe UI over Times New Roman, an Arial
+			// label over Calibri). Faces whose metrics are unknown take Aptos's, Word's default.
+			this.defaultFace = face(pkg, textFont, tf);
+			faces.put("", defaultFace);
+			double labelAscent = LABEL_ASCENT;
 			try {
-				org.docx4j.fonts.WordLineMetrics.Metrics m = metrics(pkg, textFont);
-				if (m != null) {
-					textLine = m.lineHeightFactor();
-					textAscent = m.winAscent + m.externalLeading;
-				}
 				org.docx4j.fonts.WordLineMetrics.Metrics lm = metrics(pkg, labelFont);
 				if (lm != null) labelAscent = lm.winAscent + lm.externalLeading;
 			} catch (RuntimeException e) {
-				log.debug("Balloon line metrics: " + e.getMessage());
+				log.debug("Balloon label metrics: " + e.getMessage());
 			}
-			this.lineHeight = textLine * sizePt;
-			this.baseline = textAscent * sizePt;
-			this.firstAscent = Math.max(labelAscent, textAscent) * sizePt;
-			this.firstExtra = firstExtra(labelAscent, textAscent, sizePt);
+			this.labelAscent = labelAscent;
+			for (Item item : items) {
+				for (List<Span> sp : item.spans) {
+					for (Span s : sp) {
+						if (s.font != null && !faces.containsKey(s.font)) faces.put(s.font, face(pkg, s.font, tf));
+					}
+				}
+				for (String m : item.marks) {
+					if (m != null && !faces.containsKey(m)) faces.put(m, face(pkg, m, tf));
+				}
+			}
+			for (Face f : faces.values()) {
+				if (f.font != null && f.family != null) fontNames.add(f.font);
+			}
+			this.lineHeight = defaultFace.line() * sizePt;
+			this.baseline = defaultFace.ascent * sizePt;
+			this.firstAscent = Math.max(labelAscent, defaultFace.ascent) * sizePt;
+			this.firstExtra = firstExtra(labelAscent, defaultFace.ascent, sizePt);
 			// the "...": the label's face at the style's own size, its line centred in the "..." box by the face's
 			// Windows metrics (gold-n4: baseline 7.11 below the box's top on paper, Segoe UI 6.84)
 			this.dotsSize = sizePt;
@@ -385,7 +487,7 @@ public final class BalloonOverlays {
 					b.setAttribute("id", BALLOON_ID_PREFIX + item.balloon.commentId);
 					if (!first) b.setAttribute("break-before", "page");
 					first = false;
-					content(doc, b, item, item.paragraphs, true);
+					content(doc, b, item, item.spans, true);
 				}
 				return serialize(doc);
 			} catch (Exception e) {
@@ -393,23 +495,36 @@ public final class BalloonOverlays {
 			}
 		}
 
+		/** The face a span (or a paragraph mark) is in: its document font's, else the default. */
+		Face faceOf(String font) {
+			Face f = font == null ? null : faces.get(font);
+			return f != null ? f : defaultFace;
+		}
+
 		/**
-		 * A balloon's paragraphs, the label bold before the first. With {@code wordMarkers} (the measuring layout), an
-		 * anchor before each paragraph and each word after white space, whose line the renderer reports
-		 * ({@link #kept}).
+		 * A balloon's paragraphs, the label bold before the first, each span an inline in its face with its single line
+		 * as the line-height and its document font named (docx4j:font), so that Word's line mode gives each line the
+		 * greatest ascent and descent of the faces on it, as Word does. With {@code wordMarkers} (the measuring layout),
+		 * an anchor before each segment (each word after white space, and each span), whose line the renderer reports
+		 * ({@link #lines}).
 		 */
-		private void content(Document doc, Element parent, Item item, List<String> paragraphs, boolean wordMarkers) {
+		private void content(Document doc, Element parent, Item item, List<List<Span>> paragraphs, boolean wordMarkers) {
 			boolean first = true;
 			for (int j = 0; j < paragraphs.size(); j++) {
-				String para = paragraphs.get(j);
+				List<Span> spans = paragraphs.get(j);
+				String mark = j < item.marks.size() ? item.marks.get(j) : null;
+				Face pf = spans.isEmpty() ? faceOf(mark) : faceOf(spans.get(0).font);
+				String family = pf.family != null ? pf.family : textFamily;
 				Element p = fo(doc, parent, "block");
-				if (textFamily != null) p.setAttribute("font-family", textFamily);
+				if (family != null) p.setAttribute("font-family", family);
 				p.setAttribute("font-size", num(size) + "pt");
-				p.setAttribute("line-height", num(lineHeight) + "pt");
+				p.setAttribute("line-height", num(pf.line() * sizePt) + "pt");
 				// Word's line: the box, the baseline in it, no leading (fop/CR-031's hints, as body paragraphs carry)
-				p.setAttributeNS(WORD_LAYOUT_NS, "docx4j:line-box", num(lineHeight) + "pt");
-				p.setAttributeNS(WORD_LAYOUT_NS, "docx4j:baseline", num(baseline) + "pt");
+				p.setAttributeNS(WORD_LAYOUT_NS, "docx4j:line-box", num(pf.line() * sizePt) + "pt");
+				p.setAttributeNS(WORD_LAYOUT_NS, "docx4j:baseline", num(pf.ascent * sizePt) + "pt");
 				p.setAttributeNS(WORD_LAYOUT_NS, "docx4j:line-rule", "auto");
+				// a w:br in the comment breaks its line
+				p.setAttribute("linefeed-treatment", "preserve");
 				if (RendererHints.has(FopCapabilities.Capability.GSUB_FEATURES.key())) {
 					// no ligatures, as Word draws a balloon
 					p.setAttributeNS(FOX_NS, "fox:gsub-features", "-liga -ccmp");
@@ -422,7 +537,7 @@ public final class BalloonOverlays {
 					Element label = fo(doc, p, "inline");
 					if (labelFamily != null) label.setAttribute("font-family", labelFamily);
 					label.setAttribute("font-weight", "bold");
-					// the label raises no line: its line is the text's, the first line's extra is the plan's
+					// the label raises no line: its line is the text's, the first line's extra is the balloon's
 					// (firstExtra), and its descent never counts in Word; half the text's pitch keeps both its
 					// ascent and descent inside the text's in Word's line mode, which splits a run's pitch by its
 					// face's share
@@ -430,48 +545,142 @@ public final class BalloonOverlays {
 					label.appendChild(doc.createTextNode(item.balloon.label));
 					first = false;
 				}
-				// an empty paragraph after the first is a line of its own, as in Word (the 118's 0edc50c464: a
-				// comment ending with an empty w:p, two lines tall); a zero-width space alone gives FOP no line
-				String text = !para.isEmpty() ? para : labelled ? "​" : " ";
-				if (!wordMarkers) {
-					p.appendChild(doc.createTextNode(text));
+				if (spans.isEmpty()) {
+					// an empty paragraph after the first is a line of its own, as in Word (the 118's 0edc50c464: a
+					// comment ending with an empty w:p, two lines tall); a zero-width space alone gives FOP no line
+					if (wordMarkers) marker(doc, p, wordId(item.balloon.commentId, j, 0));
+					p.appendChild(doc.createTextNode(labelled ? "​" : " "));
 					continue;
 				}
-				int[] starts = wordStarts(para);
-				for (int i = 0; i < starts.length; i++) {
-					Element w = fo(doc, p, "wrapper");
-					w.setAttribute("id", wordId(item.balloon.commentId, j, i));
-					w.setAttributeNS(WORD_LAYOUT_NS, "docx4j:anchor", "true");
-					p.appendChild(doc.createTextNode(text.substring(starts[i],
-							i + 1 < starts.length ? starts[i + 1] : text.length())));
+				int[][] segs = segments(spans);
+				int seg = 0, offset = 0;
+				for (int s = 0; s < spans.size(); s++) {
+					Span span = spans.get(s);
+					Face f = faceOf(span.font);
+					Element in = fo(doc, p, "inline");
+					if (f.family != null) in.setAttribute("font-family", f.family);
+					if (span.font != null) in.setAttributeNS(WORD_LAYOUT_NS, "docx4j:font", span.font);
+					in.setAttribute("line-height", num(f.line() * sizePt) + "pt");
+					int end = offset + span.text.length();
+					if (!wordMarkers) {
+						in.appendChild(doc.createTextNode(span.text));
+					} else {
+						while (seg < segs.length && segs[seg][0] < end) {
+							int from = segs[seg][0], to = seg + 1 < segs.length ? Math.min(segs[seg + 1][0], end) : end;
+							marker(doc, in, wordId(item.balloon.commentId, j, seg));
+							in.appendChild(doc.createTextNode(span.text.substring(from - offset, to - offset)));
+							seg++;
+						}
+					}
+					offset = end;
 				}
 			}
 		}
 
 		/**
-		 * A cut balloon's text: its paragraphs up to the word that begins line {@code shown} in the measuring layout,
-		 * the label and as many words as fit, as Word draws it (gold-n4's line-30: "C12.01 C12.02 C12.03 C12.04" and
-		 * the "..."). All of them where the words' lines weren't reported, the overlay's clip then hiding the rest.
+		 * A balloon's lines from the measuring layout: each segment's line (its line's top), each line's height Word's
+		 * (the greatest ascent and descent of the faces on it, at the style's size; an empty paragraph's line its mark's
+		 * face), and the first line's text ascent. Null where a segment's line wasn't reported.
 		 */
-		List<String> kept(Item item, int shown, AnchorPositions heights) {
+		Lines lines(Item item, AnchorPositions heights) {
 			int c = item.balloon.commentId;
 			Anchor block = heights == null ? null : heights.get(BALLOON_ID_PREFIX + c);
-			if (block == null || Double.isNaN(block.top)) return item.paragraphs;
-			List<String> out = new ArrayList<>();
-			for (int j = 0; j < item.paragraphs.size(); j++) {
-				String para = item.paragraphs.get(j);
-				int[] starts = wordStarts(para);
-				for (int i = 0; i < starts.length; i++) {
+			if (block == null || Double.isNaN(block.top)) return null;
+			// by line top: the greatest ascent and descent of the faces starting a segment there, and the last such
+			// segment's face (a word broken across lines carries it onto the next)
+			TreeMap<Double, double[]> byTop = new TreeMap<>();
+			double[][] tops = new double[item.spans.size()][];
+			for (int j = 0; j < item.spans.size(); j++) {
+				List<Span> spans = item.spans.get(j);
+				int[][] segs = spans.isEmpty() ? new int[][] { { 0, -1 } } : segments(spans);
+				tops[j] = new double[segs.length];
+				for (int i = 0; i < segs.length; i++) {
 					Anchor a = heights.get(wordId(c, j, i));
-					if (a == null || Double.isNaN(a.lineContentTop) || a.pageIndex != block.pageIndex) {
-						return item.paragraphs;
-					}
-					if (Math.round((a.lineContentTop - block.top) / lineHeight) >= shown) {
-						if (i > 0) out.add(para.substring(0, starts[i]).replaceAll("\\s+$", ""));
-						return out;
-					}
+					if (a == null || Double.isNaN(a.lineContentTop) || a.pageIndex != block.pageIndex) return null;
+					double key = round2(a.lineContentTop);
+					tops[j][i] = key;
+					Face f = segs[i][1] < 0 ? faceOf(item.marks.get(j)) : faceOf(spans.get(segs[i][1]).font);
+					double[] m = byTop.computeIfAbsent(key, k -> new double[4]);
+					m[0] = Math.max(m[0], f.ascent);
+					m[1] = Math.max(m[1], f.descent);
+					m[2] = f.ascent;
+					m[3] = f.descent;
 				}
-				out.add(para);
+			}
+			if (byTop.isEmpty()) return null;
+			// a line no segment starts on (a long word or a URL broken across it, at a hyphen or anywhere) shows as a
+			// gap of more than one line to the next line reported, or to the block's foot: it is the broken word's
+			List<Double> keys = new ArrayList<>(byTop.keySet());
+			List<Double> heightsOut = new ArrayList<>();
+			Map<Double, Integer> index = new HashMap<>();
+			for (int k = 0; k < keys.size(); k++) {
+				double[] m = byTop.get(keys.get(k));
+				double line = (m[0] + m[1]) * sizePt;
+				index.put(keys.get(k), heightsOut.size());
+				heightsOut.add(line);
+				double next = k + 1 < keys.size() ? keys.get(k + 1) : (Double.isNaN(block.bottom) ? Double.NaN : block.bottom);
+				if (Double.isNaN(next)) continue;
+				double rest = next - keys.get(k) - line, carried = (m[2] + m[3]) * sizePt;
+				for (int guard = 0; rest > carried / 2 && carried > 0 && guard < 10000; guard++) {
+					heightsOut.add(carried);
+					rest -= carried;
+				}
+			}
+			double[] h = new double[heightsOut.size()];
+			for (int k = 0; k < h.length; k++) h[k] = heightsOut.get(k);
+			int[][] lineOf = new int[tops.length][];
+			for (int j = 0; j < tops.length; j++) {
+				lineOf[j] = new int[tops[j].length];
+				for (int i = 0; i < tops[j].length; i++) lineOf[j][i] = index.get(tops[j][i]);
+			}
+			return new Lines(h, byTop.firstEntry().getValue()[0] * sizePt, lineOf);
+		}
+
+		/**
+		 * Where a cut balloon's text ends: {paragraph, character} of the first segment on line {@code shown} or later,
+		 * the label and as many words as fit, as Word draws it (gold-n4's line-30: "C12.01 C12.02 C12.03 C12.04" and
+		 * the "..."); null for all of it, as where the segments' lines weren't reported (the overlay's clip then hides
+		 * the rest).
+		 */
+		int[] cut(Item item, int shown, Lines lines) {
+			if (lines == null) return null;
+			for (int j = 0; j < item.spans.size(); j++) {
+				List<Span> spans = item.spans.get(j);
+				int[][] segs = spans.isEmpty() ? new int[][] { { 0, -1 } } : segments(spans);
+				for (int i = 0; i < segs.length; i++) {
+					if (lines.lineOf[j][i] >= shown) return new int[] { j, segs[i][0] };
+				}
+			}
+			return null;
+		}
+
+		/** A cut balloon's paragraphs as text, to its cut ({@link #cut}). */
+		List<String> kept(Item item, int shown, AnchorPositions heights) {
+			int[] cut = cut(item, shown, lines(item, heights));
+			if (cut == null) return item.paragraphs;
+			List<String> out = new ArrayList<>(item.paragraphs.subList(0, cut[0]));
+			if (cut[1] > 0) out.add(item.paragraphs.get(cut[0]).substring(0, cut[1]).replaceAll("\\s+$", ""));
+			return out;
+		}
+
+		/** A cut balloon's paragraphs as spans, to its cut. */
+		List<List<Span>> keptSpans(Item item, int[] cut) {
+			if (cut == null) return item.spans;
+			List<List<Span>> out = new ArrayList<>(item.spans.subList(0, cut[0]));
+			if (cut[1] > 0) {
+				List<Span> part = new ArrayList<>();
+				int offset = 0;
+				for (Span s : item.spans.get(cut[0])) {
+					if (offset >= cut[1]) break;
+					String t = s.text.substring(0, Math.min(s.text.length(), cut[1] - offset));
+					offset += s.text.length();
+					part.add(new Span(t, s.font));
+				}
+				if (!part.isEmpty()) {
+					Span last = part.get(part.size() - 1);
+					part.set(part.size() - 1, new Span(last.text.replaceAll("\\s+$", ""), last.font));
+				}
+				out.add(part);
 			}
 			return out;
 		}
@@ -521,17 +730,37 @@ public final class BalloonOverlays {
 					ConversionReport.warn(log, NOT_PLACED, "comment " + c + ": its anchor is rotated; no balloon");
 					continue;
 				}
-				Anchor h = heights == null ? null : heights.get(BALLOON_ID_PREFIX + c);
-				int lines = 1;
-				double extra = 0;
-				if (h != null && !Double.isNaN(h.top) && !Double.isNaN(h.bottom)) {
-					// the label's line can be taller than the text's (its face's box): the rest is that
-					lines = Math.max(1, (int) Math.round((h.bottom - h.top) / lineHeight));
-					extra = Math.max(0, h.bottom - h.top - lines * lineHeight);
-				} else {
-					log.warn("comment " + c + ": no height measured; one line");
+				// a block's report (the fork's for a marker it found among blocks) has no line: its top stands in
+				if (Double.isNaN(top.top()) || Double.isNaN(top.x)) {
+					ConversionReport.warn(log, NOT_PLACED, "comment " + c + ": its anchor has no position; no balloon");
+					continue;
 				}
-				Laid laid = new Laid(item, top, from, live ? s : null, live ? e : null, lines, extra, order++,
+				// the balloon's lines: as the measuring layout broke them, each Word's height for the faces on it;
+				// else its height in lines of its first face
+				Lines ls = lines(item, heights);
+				double[] lh;
+				double textAscent;
+				if (ls != null) {
+					lh = ls.heights;
+					textAscent = ls.firstAscent;
+				} else {
+					List<Span> sp0 = item.spans.isEmpty() ? Collections.<Span>emptyList() : item.spans.get(0);
+					Face f0 = sp0.isEmpty() ? faceOf(item.marks.isEmpty() ? null : item.marks.get(0)) : faceOf(sp0.get(0).font);
+					double line = f0.line() * sizePt;
+					int n = 1;
+					Anchor h = heights == null ? null : heights.get(BALLOON_ID_PREFIX + c);
+					if (h != null && !Double.isNaN(h.top) && !Double.isNaN(h.bottom)) {
+						n = Math.max(1, (int) Math.round((h.bottom - h.top) / line));
+					} else {
+						log.warn("comment " + c + ": no height measured; one line");
+					}
+					lh = new double[n];
+					java.util.Arrays.fill(lh, line);
+					textAscent = f0.ascent * sizePt;
+				}
+				double labelAsc = labelAscent * sizePt;
+				Laid laid = new Laid(item, top, from, live ? s : null, live ? e : null, lh, textAscent,
+						Math.max(labelAsc, textAscent), Math.max(0, labelAsc - textAscent), ls, order++,
 						lineBox(markers.get(top.id)), lineBox(markers.get(from.id)));
 				// a thread's balloons together, its first first, where they share a line
 				int root = rootOf(c);
@@ -546,10 +775,14 @@ public final class BalloonOverlays {
 				for (Laid l : page.getValue()) {
 					if (l.start == null) continue;
 					String ink = hex(l.item.balloon.ink);
-					svgExtra.computeIfAbsent(l.start.pageIndex, k -> new ArrayList<>())
-							.add(bracket(l.start.x, l.start.lineContentTop, lineBox(markers.get(l.start.id)), true, ink));
-					svgExtra.computeIfAbsent(l.end.pageIndex, k -> new ArrayList<>())
-							.add(bracket(l.end.x, l.end.lineContentTop, lineBox(markers.get(l.end.id)), false, ink));
+					if (!Double.isNaN(l.start.top()) && !Double.isNaN(l.start.x)) {
+						svgExtra.computeIfAbsent(l.start.pageIndex, k -> new ArrayList<>())
+								.add(bracket(l.start.x, l.start.top(), lineBox(markers.get(l.start.id)), true, ink));
+					}
+					if (!Double.isNaN(l.end.top()) && !Double.isNaN(l.end.x)) {
+						svgExtra.computeIfAbsent(l.end.pageIndex, k -> new ArrayList<>())
+								.add(bracket(l.end.x, l.end.top(), lineBox(markers.get(l.end.id)), false, ink));
+					}
 				}
 			}
 
@@ -569,7 +802,7 @@ public final class BalloonOverlays {
 				laid = new ArrayList<>(laid);
 				// down the page, then left to right along a line
 				laid.sort((a, b) -> {
-					int t = Double.compare(round2(a.top.lineContentTop), round2(b.top.lineContentTop));
+					int t = Double.compare(round2(a.top.top()), round2(b.top.top()));
 					if (t != 0) return t;
 					t = Double.compare(a.top.x, b.top.x);
 					if (t != 0) return t;
@@ -579,12 +812,10 @@ public final class BalloonOverlays {
 				// a box is its lines, the first's extra (a taller label), and the pitch's pad less the gap below it
 				BalloonPlacement.Geometry geometry = BalloonPlacement.Geometry.windows(g.height, g.textTop,
 						g.bottomMargin, g.k, g.ty);
-				double padding = PITCH_PAD - geometry.gap + firstExtra;
 				List<BalloonPlacement.Balloon> balloons = new ArrayList<>(laid.size());
 				for (Laid l : laid) {
-					double[] lh = new double[l.lines];
-					java.util.Arrays.fill(lh, lineHeight);
-					balloons.add(new BalloonPlacement.Balloon(l.top.lineContentTop, padding, lh));
+					balloons.add(new BalloonPlacement.Balloon(l.top.top(), PITCH_PAD - geometry.gap + l.firstExtra,
+							l.lineHeights));
 				}
 				List<Placed> placed = BalloonPlacement.place(balloons, geometry);
 				Element overlay = pages.overlay(sequence, pageIndex);
@@ -628,7 +859,7 @@ public final class BalloonOverlays {
 				if (!p.drawn) continue;
 				// the connector: along the bottom of the range's last line, then to the box
 				if (l.from.pageIndex == pageIndex) {
-					double y = l.from.lineContentTop + l.fromLineBox;
+					double y = l.from.top() + l.fromLineBox;
 					double knee = g.paneX - KNEE_LEFT;
 					svg.append("<polyline points=\"").append(num(l.from.x)).append(',').append(num(y)).append(' ')
 							.append(num(knee)).append(',').append(num(y)).append(' ').append(num(boxLeft)).append(',')
@@ -673,12 +904,13 @@ public final class BalloonOverlays {
 				if (!p.drawn || !p.textShown) continue;
 				Laid l = laid.get(i);
 				// the first line's baseline where Word's label stands; the height only clips, with room for FOP's lines
-				// rounded to the millipoint (a cut balloon's "extra", read off all its lines, can come out short) and
-				// for a label's descent below a one-line balloon's text
-				Element bc = fixed(doc, overlay, boxLeft + INSET, p.top + FIRST_BASELINE + firstAscent - baseline - l.extra,
-						textWidth, p.linesShown * lineHeight + l.extra + 1);
+				// rounded to the millipoint and for a label's descent below a one-line balloon's text
+				double shownHeight = 0;
+				for (int k = 0; k < Math.min(p.linesShown, l.lineHeights.length); k++) shownHeight += l.lineHeights[k];
+				Element bc = fixed(doc, overlay, boxLeft + INSET, p.top + FIRST_BASELINE + l.firstAscent - l.textAscent,
+						textWidth, shownHeight + 1);
 				bc.setAttribute("overflow", "hidden");
-				content(doc, bc, l.item, p.cut() ? kept(l.item, p.linesShown, heights) : l.item.paragraphs, false);
+				content(doc, bc, l.item, keptSpans(l.item, p.cut() ? cut(l.item, p.linesShown, l.lines) : null), false);
 				if (p.cut()) {
 					// the "..." box at the balloon's foot and right edge (gold-n4: 599.98 to 611.09, its bottom the box's)
 					Element dots = fixed(doc, overlay, boxRight - DOTS_W, p.bottom - DOTS_H, DOTS_W, DOTS_H + 0.05);
@@ -775,24 +1007,31 @@ public final class BalloonOverlays {
 		return null;
 	}
 
-	/** A balloon with its anchors, as reported. */
+	/** A balloon with its anchors, as reported, and its lines. */
 	private static final class Laid {
 		final Item item;
 		final Anchor top, from, start, end;
-		final int lines, order;
-		final double extra, topLineBox, fromLineBox;
+		final int order;
+		/** Its lines' heights; its first line's text ascent, that line's ascent with the label's, and the label's over
+		 *  the text's (Word's first line), in page units; its lines as measured, or null. */
+		final double[] lineHeights;
+		final double textAscent, firstAscent, firstExtra, topLineBox, fromLineBox;
+		final Lines lines;
 		/** The place of the thread's first balloon among the balloons, and this one's place in the thread. */
 		int thread, inThread;
 
-		Laid(Item item, Anchor top, Anchor from, Anchor start, Anchor end, int lines, double extra, int order,
-				double topLineBox, double fromLineBox) {
+		Laid(Item item, Anchor top, Anchor from, Anchor start, Anchor end, double[] lineHeights, double textAscent,
+				double firstAscent, double firstExtra, Lines lines, int order, double topLineBox, double fromLineBox) {
 			this.item = item;
 			this.top = top;
 			this.from = from;
 			this.start = start;
 			this.end = end;
+			this.lineHeights = lineHeights;
+			this.textAscent = textAscent;
+			this.firstAscent = firstAscent;
+			this.firstExtra = firstExtra;
 			this.lines = lines;
-			this.extra = extra;
 			this.order = order;
 			this.topLineBox = topLineBox;
 			this.fromLineBox = fromLineBox;
@@ -933,11 +1172,25 @@ public final class BalloonOverlays {
 		return m;
 	}
 
+	/**
+	 * The elements in document order, but not inside another story placed apart from the range's text: a footnote's
+	 * body, a float, an absolutely positioned container (a text box). Word tints the range's own text only.
+	 */
 	private static void collect(Element e, List<Element> order, Map<Element, Integer> index) {
 		index.put(e, order.size());
 		order.add(e);
 		for (Node n = e.getFirstChild(); n != null; n = n.getNextSibling()) {
-			if (n instanceof Element) collect((Element) n, order, index);
+			if (!(n instanceof Element)) continue;
+			Element c = (Element) n;
+			if (FO_NS.equals(c.getNamespaceURI())) {
+				String name = c.getLocalName();
+				if ("footnote-body".equals(name) || "float".equals(name)) continue;
+				if ("block-container".equals(name)) {
+					String ap = c.getAttribute("absolute-position");
+					if ("absolute".equals(ap) || "fixed".equals(ap)) continue;
+				}
+			}
+			collect(c, order, index);
 		}
 	}
 
@@ -995,23 +1248,182 @@ public final class BalloonOverlays {
 		return BALLOON_ID_PREFIX + commentId + "-" + para + "-" + word;
 	}
 
-	/** A paragraph's text: its runs' text, a tab or break as a space; deleted text left out. */
-	static String text(Object content) {
-		StringBuilder sb = new StringBuilder();
-		new TraversalUtil(content, new TraversalUtil.CallbackImpl() {
-			@Override
-			public List<Object> apply(Object o) {
+	/**
+	 * A paragraph's text, as {@link #read} takes it, without the fonts: for tests.
+	 */
+	static String text(org.docx4j.wml.P p) {
+		StringBuilder t = new StringBuilder();
+		read(p, null, null, new ArrayList<>(), t);
+		return t.toString();
+	}
+
+	/**
+	 * Reads a comment paragraph into spans by document font (each character's, as the body's are chosen, where a
+	 * selector is given) and appends its text: each run's w:t, a w:tab as a space, a w:br or w:cr as a line feed, a
+	 * non-breaking hyphen as a hyphen. A field's instruction (w:instrText), deleted text and runs inside w:del or
+	 * w:moveFrom are left out; a field's result is read as text.
+	 *
+	 * @return the paragraph mark's document font, or null
+	 */
+	static String read(org.docx4j.wml.P p, RunFontSelector selector, org.docx4j.model.PropertyResolver resolver,
+			List<Span> spans, StringBuilder text) {
+		org.docx4j.wml.PPr pPr = p.getPPr();
+		List<org.docx4j.wml.R> rs = new ArrayList<>();
+		for (Object o : p.getContent()) runs(o, rs);
+		for (org.docx4j.wml.R r : rs) {
+			StringBuilder t = new StringBuilder();
+			for (Object o : r.getContent()) {
+				String name = o instanceof jakarta.xml.bind.JAXBElement
+						? ((jakarta.xml.bind.JAXBElement<?>) o).getName().getLocalPart() : null;
 				Object u = XmlUtils.unwrap(o);
 				if (u instanceof org.docx4j.wml.Text) {
-					String v = ((org.docx4j.wml.Text) u).getValue();
-					if (v != null) sb.append(v);
-				} else if (u instanceof org.docx4j.wml.R.Tab || u instanceof org.docx4j.wml.Br) {
-					sb.append(' ');
+					// w:t only: w:instrText, w:delText and w:delInstrText are Text too
+					if (name == null || "t".equals(name)) {
+						String v = ((org.docx4j.wml.Text) u).getValue();
+						if (v != null) t.append(v);
+					}
+				} else if (u instanceof org.docx4j.wml.R.Tab) {
+					t.append(' ');
+				} else if (u instanceof org.docx4j.wml.Br || u instanceof org.docx4j.wml.R.Cr) {
+					t.append('\n');
+				} else if (u instanceof org.docx4j.wml.R.NoBreakHyphen) {
+					t.append('-');
 				}
-				return null;
 			}
-		});
-		return sb.toString();
+			if (t.length() == 0) continue;
+			org.docx4j.wml.RPr eff = null;
+			if (selector != null && resolver != null) {
+				try {
+					eff = resolver.getEffectiveRPr(r.getRPr(), pPr);
+				} catch (Exception e) {
+					eff = null;
+				}
+			}
+			String last = spans.isEmpty() ? null : spans.get(spans.size() - 1).font;
+			for (int i = 0; i < t.length(); ) {
+				int cp = t.codePointAt(i);
+				int n = Character.charCount(cp);
+				String font = null;
+				if (eff != null) {
+					// white space takes the font before it: it neither raises a line nor starts a span of its own
+					font = Character.isWhitespace(cp) && !spans.isEmpty() ? last : selector.documentFontFor(pPr, eff, cp, true);
+				}
+				String piece = t.substring(i, i + n);
+				Span prev = spans.isEmpty() ? null : spans.get(spans.size() - 1);
+				if (prev != null && java.util.Objects.equals(prev.font, font)) {
+					spans.set(spans.size() - 1, new Span(prev.text + piece, font));
+				} else {
+					spans.add(new Span(piece, font));
+				}
+				last = font;
+				i += n;
+			}
+			text.append(t);
+		}
+		if (selector == null || resolver == null) return null;
+		// the mark's font: the paragraph's own run properties for its mark, through its style
+		try {
+			org.docx4j.wml.RPr mark = new org.docx4j.wml.RPr();
+			if (pPr != null && pPr.getRPr() != null && pPr.getRPr().getRFonts() != null) mark.setRFonts(pPr.getRPr().getRFonts());
+			return selector.documentFontFor(pPr, resolver.getEffectiveRPr(mark, pPr), 'x', true);
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
+	/** The runs in a paragraph's content, in order; none inside a deletion or a move away. */
+	private static void runs(Object o, List<org.docx4j.wml.R> out) {
+		if (o instanceof jakarta.xml.bind.JAXBElement) {
+			String n = ((jakarta.xml.bind.JAXBElement<?>) o).getName().getLocalPart();
+			if ("del".equals(n) || "moveFrom".equals(n)) return;
+		}
+		Object u = XmlUtils.unwrap(o);
+		List<Object> kids = null;
+		if (u instanceof org.docx4j.wml.R) {
+			out.add((org.docx4j.wml.R) u);
+		} else if (u instanceof org.docx4j.wml.RunDel) {
+			return;
+		} else if (u instanceof org.docx4j.wml.RunIns) {
+			kids = ((org.docx4j.wml.RunIns) u).getCustomXmlOrSmartTagOrSdt();
+		} else if (u instanceof org.docx4j.wml.RunTrackChange) {
+			kids = ((org.docx4j.wml.RunTrackChange) u).getAccOrBarOrBox();
+		} else if (u instanceof org.docx4j.wml.SdtElement) {
+			org.docx4j.wml.SdtContent sc = ((org.docx4j.wml.SdtElement) u).getSdtContent();
+			if (sc != null) kids = sc.getContent();
+		} else if (u instanceof org.docx4j.wml.ContentAccessor) {
+			kids = ((org.docx4j.wml.ContentAccessor) u).getContent();
+		}
+		if (kids != null) for (Object k : kids) runs(k, out);
+	}
+
+	/** A comment's paragraphs, in order: its own, and those in its tables and content controls. */
+	private static void paragraphs(Object o, List<org.docx4j.wml.P> out) {
+		Object u = XmlUtils.unwrap(o);
+		List<Object> kids = null;
+		if (u instanceof org.docx4j.wml.P) {
+			out.add((org.docx4j.wml.P) u);
+		} else if (u instanceof org.docx4j.wml.SdtElement) {
+			org.docx4j.wml.SdtContent sc = ((org.docx4j.wml.SdtElement) u).getSdtContent();
+			if (sc != null) kids = sc.getContent();
+		} else if (u instanceof org.docx4j.wml.ContentAccessor) {
+			kids = ((org.docx4j.wml.ContentAccessor) u).getContent();
+		}
+		if (kids != null) for (Object k : kids) paragraphs(k, out);
+	}
+
+	/**
+	 * Where a paragraph's segments begin, and in which span: {character, span index} for each word after white space
+	 * and each span's start, in order (the measuring layout's anchors).
+	 */
+	static int[][] segments(List<Span> spans) {
+		StringBuilder all = new StringBuilder();
+		TreeMap<Integer, Integer> starts = new TreeMap<>();
+		for (int s = 0; s < spans.size(); s++) {
+			starts.put(all.length(), s);
+			all.append(spans.get(s).text);
+		}
+		for (int w : wordStarts(all.toString())) {
+			if (w < all.length() || all.length() == 0) starts.putIfAbsent(w, starts.floorEntry(w).getValue());
+		}
+		int[][] out = new int[starts.size()][];
+		int i = 0;
+		for (Map.Entry<Integer, Integer> e : starts.entrySet()) out[i++] = new int[] { e.getKey(), e.getValue() };
+		return out;
+	}
+
+	/** An anchor whose line the measuring layout reports. */
+	private static void marker(Document doc, Element parent, String id) {
+		Element w = fo(doc, parent, "wrapper");
+		w.setAttribute("id", id);
+		w.setAttributeNS(WORD_LAYOUT_NS, "docx4j:anchor", "true");
+	}
+
+	/** The id of the style Word knows by this invariant name (w:name), else this id where it's there; else null. */
+	static String styleId(org.docx4j.wml.Styles styles, String name, String id) {
+		String byId = null;
+		for (Style s : styles.getStyle()) {
+			if (s.getName() != null && name.equalsIgnoreCase(s.getName().getVal()) && s.getStyleId() != null) {
+				return s.getStyleId();
+			}
+			if (id.equals(s.getStyleId())) byId = id;
+		}
+		return byId;
+	}
+
+	/** A document font's face: its family as mapped, else the text's; Word's line metrics, else Aptos's. */
+	private static Face face(WordprocessingMLPackage pkg, String font, String fallbackFamily) {
+		String family = font == null ? null : family(pkg, font);
+		double ascent = TEXT_ASCENT, line = LINE_SPACING;
+		try {
+			org.docx4j.fonts.WordLineMetrics.Metrics m = font == null ? null : metrics(pkg, font);
+			if (m != null) {
+				line = m.lineHeightFactor();
+				ascent = m.winAscent + m.externalLeading;
+			}
+		} catch (RuntimeException e) {
+			log.debug("Balloon line metrics: " + e.getMessage());
+		}
+		return new Face(font, family != null ? family : fallbackFamily, ascent, line - ascent);
 	}
 
 	/** The physical family a document font is drawn in, as the FO names it; null where none is mapped. */

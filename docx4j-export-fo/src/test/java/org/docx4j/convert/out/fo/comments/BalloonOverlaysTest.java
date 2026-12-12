@@ -386,4 +386,162 @@ public class BalloonOverlaysTest {
 			assertEquals(java.util.Arrays.toString(c), c[4], pitch, 0.02);
 		}
 	}
+
+	/** A comment paragraph as Word writes it. */
+	private static org.docx4j.wml.P wml(String xml) throws Exception {
+		return (org.docx4j.wml.P) org.docx4j.XmlUtils.unmarshalString("<w:p xmlns:w=\"http://schemas.openxmlformats.org/"
+				+ "wordprocessingml/2006/main\">" + xml + "</w:p>");
+	}
+
+	/** Fable's review: a field's instruction, deleted text and a deletion's runs aren't drawn; a field's result, a
+	 *  hyperlink's and an insertion's runs are; a w:br breaks the line. */
+	@Test
+	public void aBalloonDrawsWhatWordShows() throws Exception {
+		org.docx4j.wml.P p = wml("<w:r><w:t xml:space=\"preserve\">See </w:t></w:r>"
+				+ "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> HYPERLINK "
+				+ "\"mailto:a@example.org\" </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>"
+				+ "<w:r><w:t>@Alice</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>"
+				+ "<w:del w:id=\"1\" w:author=\"x\"><w:r><w:delText>gone</w:delText></w:r></w:del>"
+				+ "<w:ins w:id=\"2\" w:author=\"x\"><w:r><w:t xml:space=\"preserve\"> now</w:t></w:r></w:ins>"
+				+ "<w:hyperlink><w:r><w:t xml:space=\"preserve\"> linked</w:t></w:r></w:hyperlink>"
+				+ "<w:r><w:br/><w:t>next</w:t></w:r>");
+		assertEquals("See @Alice now linked\nnext", BalloonOverlays.text(p));
+	}
+
+	/** Fable's review: Word knows its comment styles by their names; a localised Word writes its own ids. */
+	@Test
+	public void theCommentStylesAreFoundByName() throws Exception {
+		org.docx4j.wml.Styles styles = new org.docx4j.wml.Styles();
+		for (String[] st : new String[][] { { "Sprechblasentext", "Balloon Text" }, { "Kommentartext", "annotation text" } }) {
+			org.docx4j.wml.Style s = new org.docx4j.wml.Style();
+			s.setStyleId(st[0]);
+			org.docx4j.wml.Style.Name n = new org.docx4j.wml.Style.Name();
+			n.setVal(st[1]);
+			s.setName(n);
+			styles.getStyle().add(s);
+		}
+		assertEquals("Sprechblasentext", BalloonOverlays.styleId(styles, "Balloon Text", "BalloonText"));
+		assertEquals("Kommentartext", BalloonOverlays.styleId(styles, "annotation text", "CommentText"));
+		assertEquals(null, BalloonOverlays.styleId(new org.docx4j.wml.Styles(), "Balloon Text", "BalloonText"));
+	}
+
+	/** A paragraph's segments: each word and each span begins one. */
+	@Test
+	public void segmentsBeginAtWordsAndSpans() {
+		List<BalloonOverlays.Span> spans = Arrays.asList(new BalloonOverlays.Span("C1 one ", null),
+				new BalloonOverlays.Span("Verdana", "Verdana"), new BalloonOverlays.Span(" word", null));
+		int[][] segs = BalloonOverlays.segments(spans);
+		StringBuilder sb = new StringBuilder();
+		for (int[] s : segs) sb.append(s[0]).append('/').append(s[1]).append(' ');
+		assertEquals("0/0 3/0 7/1 14/2 15/2 ", sb.toString());
+	}
+
+	/** 115a9fa36c and gold-n9's line2: each line's height is the greatest ascent and descent of the faces on it, so a
+	 *  line holding a Verdana word is Verdana's height, and the others the text's. */
+	@Test
+	public void eachLineIsAsTallAsTheFacesOnIt() throws Exception {
+		String fo = fo(para("<fo:inline>text</fo:inline>"));
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP", "x" } }),
+				Target.WINDOWS, Arrays.asList(0), fo);
+		BalloonOverlays.Item base = plan.items.get(0);
+		List<List<BalloonOverlays.Span>> spans = new ArrayList<>();
+		spans.add(Arrays.asList(new BalloonOverlays.Span("a b ", null), new BalloonOverlays.Span("V", "Verdana"),
+				new BalloonOverlays.Span(" c", null)));
+		BalloonOverlays.Item item = new BalloonOverlays.Item(base.balloon, Arrays.asList("a b V c"), spans, null);
+		plan.faces.put("Verdana", new BalloonOverlays.Face("Verdana", null, 1.0054, 0.2104));
+		double lh = plan.lineHeight;
+		AnchorPositions heights = heights(lh, 3);
+		// segments: "a ", "b ", "V", " ", "c"; lines: a | b V | c
+		double[] tops = { 0, 10, 10, 10, 20 };
+		for (int i = 0; i < tops.length; i++) heights.put(new Anchor(BalloonOverlays.wordId(0, 0, i), 0, 0, i, tops[i], tops[i] + 10));
+		BalloonOverlays.Lines lines = plan.lines(item, heights);
+		assertNotNull(lines);
+		assertEquals(3, lines.heights.length);
+		assertEquals(plan.defaultFace.line() * plan.sizePt, lines.heights[0], 1e-9);
+		assertEquals(Math.max(1.0054, plan.defaultFace.ascent) * plan.sizePt + Math.max(0.2104, plan.defaultFace.descent)
+				* plan.sizePt, lines.heights[1], 1e-9);
+		assertEquals(plan.defaultFace.line() * plan.sizePt, lines.heights[2], 1e-9);
+		// cut after one line: "a"
+		assertEquals(Arrays.asList(Arrays.asList("a")), texts(plan.keptSpans(item, plan.cut(item, 1, lines))));
+	}
+
+	private static List<List<String>> texts(List<List<BalloonOverlays.Span>> spans) {
+		List<List<String>> out = new ArrayList<>();
+		for (List<BalloonOverlays.Span> sp : spans) {
+			List<String> t = new ArrayList<>();
+			for (BalloonOverlays.Span s : sp) t.add(s.text);
+			out.add(t);
+		}
+		return out;
+	}
+
+	/** Fable's review: the tint stays in the range's own text, not a footnote's body or a float inside it. */
+	@Test
+	public void theTintStaysOutOfAFootnotesBody() throws Exception {
+		String fo = fo(para(w("0-start") + "<fo:inline>tinted</fo:inline><fo:footnote><fo:inline>1</fo:inline>"
+				+ "<fo:footnote-body><fo:block><fo:inline>the note</fo:inline></fo:block></fo:footnote-body></fo:footnote>"
+				+ w("0-end")));
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP", "Note." } }),
+				Target.WINDOWS, Arrays.asList(0), fo);
+		Document doc = parse(plan.apply(fo, anchors(new Anchor(CommentMarkers.startId(0), 0, 0, 100, 113.84, 129.7),
+				new Anchor(CommentMarkers.endId(0), 0, 0, 140, 113.84, 129.7)), heights(plan.lineHeight, 1)));
+		NodeList inlines = doc.getElementsByTagNameNS(FO_NS, "inline");
+		for (int i = 0; i < inlines.getLength(); i++) {
+			Element e = (Element) inlines.item(i);
+			if (e.getTextContent().equals("the note")) assertEquals("", e.getAttribute("background-color"));
+			if (e.getTextContent().equals("tinted") || e.getTextContent().equals("1")) {
+				assertEquals("#F8DCDD", e.getAttribute("background-color"));
+			}
+		}
+	}
+
+	/** Fable's review: an anchor reported with no line (a block's report) stands on its block's top, and one with no
+	 *  position at all gets no balloon, the rest still drawn. */
+	@Test
+	public void anAnchorWithoutALineStillPlacesOrIsLeftOut() throws Exception {
+		String fo = fo(para(w("0-start") + "<fo:inline>words</fo:inline>" + w("0-end") + w("1-start") + w("1-end")));
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP", "One." },
+				{ "1", "Alice", "AP", "Two." } }), Target.WINDOWS, Arrays.asList(0, 1), fo);
+		// the fork's report for a marker among blocks: kind block, the block's left edge, top and bottom
+		java.util.Map<String, Object> m = new java.util.HashMap<>();
+		m.put("id", CommentMarkers.endId(0));
+		m.put("kind", "block");
+		m.put("page-index", 0);
+		m.put("page-sequence", 0);
+		m.put("x", 72.0);
+		m.put("top", 300.0);
+		m.put("bottom", 320.0);
+		AnchorPositions as = anchors(new Anchor(CommentMarkers.startId(0), 0, 0, 72, 200, 215.9));
+		as.put(new Anchor(m));
+		as.put(new Anchor(CommentMarkers.startId(1), 0, 0, Double.NaN, Double.NaN, Double.NaN));
+		as.put(new Anchor(CommentMarkers.endId(1), 0, 0, Double.NaN, Double.NaN, Double.NaN));
+		Document doc = parse(plan.apply(fo, as, heights(plan.lineHeight, 1, 1)));
+		List<double[]> boxes = boxes(doc);
+		assertEquals(1, boxes.size());
+		assertEquals(300, boxes.get(0)[1], 0.001);
+	}
+
+	/** 29e129626a's WW2R1: a URL broken across lines starts no segment on its second line; the lines are still
+	 *  counted, from the gap to the next line reported and to the balloon's foot. */
+	@Test
+	public void aWordBrokenAcrossLinesKeepsItsLines() throws Exception {
+		String fo = fo(para("<fo:inline>text</fo:inline>"));
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP",
+				"See https://example.org/a-very-long-address-broken-across-two-lines then" } }), Target.WINDOWS,
+				Arrays.asList(0), fo);
+		BalloonOverlays.Item item = plan.items.get(0);
+		double lh = plan.lineHeight;
+		// "See " on line 0 with the URL's start, the URL runs on over line 1, "then" on line 2; the foot after line 3
+		AnchorPositions heights = new AnchorPositions(BalloonOverlays.BALLOON_ID_PREFIX);
+		heights.put(Anchor.block(BalloonOverlays.BALLOON_ID_PREFIX + 0, 0, 0, 4 * lh));
+		heights.put(new Anchor(BalloonOverlays.wordId(0, 0, 0), 0, 0, 0, 0, lh));
+		heights.put(new Anchor(BalloonOverlays.wordId(0, 0, 1), 0, 0, 20, 0, lh));
+		heights.put(new Anchor(BalloonOverlays.wordId(0, 0, 2), 0, 0, 0, 2 * lh, 3 * lh));
+		BalloonOverlays.Lines lines = plan.lines(item, heights);
+		assertEquals(4, lines.heights.length);
+		assertEquals(2, lines.lineOf[0][2]);
+		// cut after two lines: "See" and the URL, whose second line is shown
+		assertEquals(Arrays.asList("See https://example.org/a-very-long-address-broken-across-two-lines"),
+				plan.kept(item, 2, heights));
+	}
 }
