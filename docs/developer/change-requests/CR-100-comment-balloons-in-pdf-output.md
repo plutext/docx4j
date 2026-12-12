@@ -1,7 +1,7 @@
 # CR-100: comment balloons in PDF output, as Word prints them with markup
 
 Status: ACCEPTED 2026-12-11; phases 2a to 2c built, 2b's and 2c's exits met 2026-12-12 (2b's with one known exception, §5),
-landing with the fork's 2.12-docx4j.4 release; phases 3 and 5 to come. Accepted 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
+landing with the fork's 2.12-docx4j.4 release; phases 3, 5 and 6 to come. Accepted 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
 as recommended"): D1 (a), D2 (a), D3 (a) with the cells question answered (§3.2a), D4 (a), D5 (a) sized first, D6 (a),
 D7 (a). Phase 1 started 2026-12-11 (Jason: "Merge the 7 moved documents' goldens into the corpus, then start  The
 Windows probe round (CR-100 phase 1)"): bridge round gold-n2 ordered 13:35 AEDT, superseded by gold-n3 (§6); gold-n3 ran and is read (§3.5); the set ndb-commented is written. D7
