@@ -113,13 +113,20 @@ public class CommentMarkersMoveTest {
 				amongBlocks("<fo:block>list item</fo:block>" + w("1-ref") + "<fo:block>Heading</fo:block>", 1));
 	}
 
-	/** A range ending straight after a table is dead: its end is removed, and the balloon stands on its start
-	 *  (gold-n5's cell-to-body). */
+	/** A range ending straight after a table is dead: the balloon stands on its start (gold-n5's cell-to-body), and
+	 *  its end becomes its tint end at the table's last block, Word tinting the range to the table's end. With no block
+	 *  in the table, it is removed. */
 	@Test
-	public void anEndAmongBlocksAfterATableIsRemoved() throws Exception {
+	public void anEndAmongBlocksAfterATableBecomesItsTintEnd() throws Exception {
+		String table = "<fo:table><fo:table-body><fo:table-row><fo:table-cell><fo:block>a</fo:block></fo:table-cell>"
+				+ "<fo:table-cell><fo:block>b</fo:block></fo:table-cell></fo:table-row></fo:table-body></fo:table>";
+		assertEquals("<fo:block>" + table.replace("<fo:block>b</fo:block>", "<fo:block>b" + w("1-tint") + "</fo:block>")
+				+ "</fo:block><fo:block>after</fo:block>",
+				amongBlocks("<fo:block>" + table + "</fo:block>" + w("1-end") + "<fo:block>after</fo:block>", 1));
 		assertEquals("<fo:block><fo:table><fo:table-body/></fo:table></fo:block><fo:block>after</fo:block>",
 				amongBlocks("<fo:block><fo:table><fo:table-body/></fo:table></fo:block>" + w("1-end")
 						+ "<fo:block>after</fo:block>", 1));
+		assertEquals("docx4j-comment-1-tint", CommentMarkers.tintEndId(1));
 	}
 
 	/** Into a list item's last paragraph, through the list's structure. */
@@ -177,13 +184,16 @@ public class CommentMarkersMoveTest {
 		assertEquals(flow, firstInParagraph(flow, 0));
 	}
 
-	/** Only a bookmark start before it, after a table: the range ends straight after the table and is dead. */
+	/** Only a bookmark start before it, after a table: the range ends straight after the table and is dead, its end
+	 *  now its tint end at the table's last block. */
 	@Test
-	public void anEndStraightAfterATableIsRemoved() throws Exception {
-		assertEquals("<fo:block><fo:table><fo:table-body/></fo:table></fo:block><fo:block><fo:inline id=\"matrix\"/>"
-				+ "after</fo:block>",
-				firstInParagraph("<fo:block><fo:table><fo:table-body/></fo:table></fo:block><fo:block>"
-						+ "<fo:inline id=\"matrix\"/>" + w("1-end") + "after</fo:block>", 1));
+	public void anEndStraightAfterATableBecomesItsTintEnd() throws Exception {
+		String table = "<fo:table><fo:table-body><fo:table-row><fo:table-cell><fo:block>cell</fo:block></fo:table-cell>"
+				+ "</fo:table-row></fo:table-body></fo:table>";
+		assertEquals("<fo:block>" + table.replace("cell</fo:block>", "cell" + w("1-tint") + "</fo:block>")
+				+ "</fo:block><fo:block><fo:inline id=\"matrix\"/>after</fo:block>",
+				firstInParagraph("<fo:block>" + table + "</fo:block><fo:block><fo:inline id=\"matrix\"/>" + w("1-end")
+						+ "after</fo:block>", 1));
 	}
 
 	@Test

@@ -72,6 +72,16 @@ public final class CommentMarkers {
 		return ID_PREFIX + id + "-ref";
 	}
 
+	/**
+	 * A dead range's tint end ({@code -tint}): where a range ending straight after a table would have ended, the end of
+	 * the table's last block. Word's balloon stands on the range's start, but its "[" is drawn and its tint runs from the
+	 * start to the table's end (gold-n5's cell-to-body, cell-to-next-first, before-to-body-after-table; CR-100 phase 3).
+	 * Not an anchor: nothing is placed by it.
+	 */
+	public static String tintEndId(int id) {
+		return ID_PREFIX + id + "-tint";
+	}
+
 	private CommentMarkers() {
 	}
 
@@ -288,8 +298,9 @@ public final class CommentMarkers {
 	 * block follows.</li>
 	 * <li>An end goes to the end of the paragraph before it, where Word ends the range: its tint reaches that
 	 * paragraph's mark, and the balloon and its connector stand on that paragraph's last line (gold-n3's dead-body,
-	 * gold-n6's body-control, gold-n5's table body-control). After a table, or with no paragraph before it, it is
-	 * removed: Word's balloon then stands on the range's start (gold-n5's cell-to-body).</li>
+	 * gold-n6's body-control, gold-n5's table body-control). After a table it becomes the range's tint end
+	 * ({@link #deadEnd}): Word's balloon then stands on the range's start (gold-n5's cell-to-body); with no paragraph
+	 * before it, it is removed.</li>
 	 * <li>A reference is removed.</li>
 	 * </ul>
 	 * Returns how many it moved or removed. Package visible for its test.
@@ -311,10 +322,15 @@ public final class CommentMarkers {
 					continue;
 				}
 			} else if (w.getAttribute("id").endsWith("-end")) {
-				Element target = lastLineBlock(previousBlockLevel(w));
+				Element previous = previousBlockLevel(w);
+				Element target = lastLineBlock(previous);
 				if (target != null) {
 					parent.removeChild(w);
 					target.appendChild(w);
+					continue;
+				}
+				if (endsWithTable(previous)) {
+					deadEnd(w, previous);
 					continue;
 				}
 			}
@@ -329,9 +345,9 @@ public final class CommentMarkers {
 	 * 66dcec3e49, an empty range opening its paragraph, its end then before its start). In the paragraph after
 	 * a table it stays, Word's balloon standing on its own line (gold-n5's corpus-shape, after another comment's
 	 * reference), unless only bookmark and range starts come before it: then the range ends straight after the table,
-	 * is dead, and the end is removed, its balloon standing on the start (gold-n5's cell-to-next-after-bookmark; the
-	 * 118's 1072677c3a, comment 67), as on the Mac (&#xa7;3.7). Returns how many it moved or removed. Package visible
-	 * for its test.
+	 * is dead, and the end becomes its tint end ({@link #deadEnd}), its balloon standing on the start (gold-n5's
+	 * cell-to-next-after-bookmark; the 118's 1072677c3a, comment 67), as on the Mac (&#xa7;3.7). Returns how many it
+	 * moved or removed. Package visible for its test.
 	 */
 	static int moveEndsFirstInTheirParagraph(Document doc) {
 		List<Element> markers = new ArrayList<>();
@@ -349,7 +365,7 @@ public final class CommentMarkers {
 			Element target = lastLineBlock(previous);
 			if (target == null) {
 				if (previous != null && endsWithTable(previous) && onlyStartsBefore(block, w)) {
-					w.getParentNode().removeChild(w);
+					deadEnd(w, previous);
 					moved++;
 				}
 				continue;
@@ -359,6 +375,21 @@ public final class CommentMarkers {
 			moved++;
 		}
 		return moved;
+	}
+
+	/**
+	 * A dead range's end marker, straight after a table: no longer an end (the balloon stands on the range's start) but
+	 * its tint end ({@link #tintEndId}), at the end of the table's last block; removed where the table holds no block.
+	 */
+	private static void deadEnd(Element w, Element table) {
+		String id = w.getAttribute("id");
+		w.getParentNode().removeChild(w);
+		org.w3c.dom.NodeList blocks = table == null ? null : table.getElementsByTagNameNS(FO_NS, "block");
+		if (blocks == null || blocks.getLength() == 0) return;
+		Element last = (Element) blocks.item(blocks.getLength() - 1);
+		w.setAttribute("id", id.substring(0, id.length() - "-end".length()) + "-tint");
+		w.removeAttributeNS(WORD_LAYOUT_NS, "anchor");
+		last.appendChild(w);
 	}
 
 	/** The fo:block whose line the marker is on. */

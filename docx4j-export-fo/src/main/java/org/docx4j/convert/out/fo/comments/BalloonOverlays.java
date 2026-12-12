@@ -172,13 +172,30 @@ public final class BalloonOverlays {
 		}
 	}
 
-	/** A stretch of a comment paragraph's text in one document font (null: the comment text's default face). */
+	/**
+	 * A stretch of a comment paragraph's text in one document font (null: the comment text's default face) and one
+	 * colour (0xRRGGBB, or -1 for none or auto: the balloon's text colour).
+	 */
 	static final class Span {
 		final String text, font;
+		final int color, highlight;
+		final boolean underline;
 
 		Span(String text, String font) {
+			this(text, font, -1, false, -1);
+		}
+
+		Span(String text, String font, int color, boolean underline, int highlight) {
 			this.text = text;
 			this.font = font;
+			this.color = color;
+			this.underline = underline;
+			this.highlight = highlight;
+		}
+
+		/** This span's formatting on other text. */
+		Span with(String text) {
+			return new Span(text, font, color, underline, highlight);
 		}
 	}
 
@@ -273,7 +290,8 @@ public final class BalloonOverlays {
 		Plan(WordprocessingMLPackage pkg, Target target, List<Integer> references, String fo) {
 			this.target = target;
 			MainDocumentPart main = pkg.getMainDocumentPart();
-			Map<Integer, CommentBalloons.Comment> comments = new HashMap<>();
+			// in the comments part's order, in which a fresh Word gives the comment authors their inks (gold-n10)
+			Map<Integer, CommentBalloons.Comment> comments = new LinkedHashMap<>();
 			Map<Integer, List<String>> texts = new HashMap<>();
 			Map<Integer, List<List<Span>>> spansOf = new HashMap<>();
 			Map<Integer, List<String>> marksOf = new HashMap<>();
@@ -289,6 +307,8 @@ public final class BalloonOverlays {
 			} catch (Exception e) {
 				log.debug("Balloon text in the default face: " + e.getMessage());
 			}
+			// a run's theme colour as Word draws it, through the document's theme (gold-n10's Hyperlink style: 467886)
+			org.docx4j.model.color.ThemeColors theme = org.docx4j.model.properties.PropertyFactory.themeColors(pkg);
 			CommentsPart cp = main.getCommentsPart();
 			if (cp != null) {
 				try {
@@ -304,7 +324,7 @@ public final class BalloonOverlays {
 							if (p.getParaId() != null) paraIds.add(p.getParaId());
 							List<Span> sp = new ArrayList<>();
 							StringBuilder t = new StringBuilder();
-							marks.add(read(p, selector, resolver, sp, t));
+							marks.add(read(p, selector, resolver, theme, sp, t));
 							paras.add(t.toString());
 							spans.add(sp);
 						}
@@ -332,7 +352,8 @@ public final class BalloonOverlays {
 					log.warn("Couldn't read the comments' threads: " + e.getMessage());
 				}
 			}
-			for (CommentBalloons.Balloon b : CommentBalloons.of(target, references, comments, extended)) {
+			for (CommentBalloons.Balloon b : CommentBalloons.of(target, references, comments, extended, revisionAuthors(main),
+					hasPeoplePart(pkg))) {
 				List<String> paras = texts.get(b.commentId);
 				if (paras == null || paras.isEmpty()) items.add(new Item(b, Collections.singletonList("")));
 				else items.add(new Item(b, paras, spansOf.get(b.commentId), marksOf.get(b.commentId)));
@@ -560,6 +581,14 @@ public final class BalloonOverlays {
 					Element in = fo(doc, p, "inline");
 					if (f.family != null) in.setAttribute("font-family", f.family);
 					if (span.font != null) in.setAttributeNS(WORD_LAYOUT_NS, "docx4j:font", span.font);
+					// a run's own colour, as Word draws it in the balloon (the 118: a hyperlink's 0563C1, 222222),
+					// faded with a resolved comment (0563C1 to B3D8FD)
+					if (span.color >= 0) {
+						in.setAttribute("color", hex(item.balloon.resolved ? CommentBalloons.fade(span.color) : span.color));
+					}
+					// its underline, in the text's colour, and its highlight, never faded (gold-n10's resolved-mix)
+					if (span.underline) in.setAttribute("text-decoration", "underline");
+					if (span.highlight >= 0) in.setAttribute("background-color", hex(span.highlight));
 					in.setAttribute("line-height", num(f.line() * sizePt) + "pt");
 					int end = offset + span.text.length();
 					if (!wordMarkers) {
@@ -674,11 +703,11 @@ public final class BalloonOverlays {
 					if (offset >= cut[1]) break;
 					String t = s.text.substring(0, Math.min(s.text.length(), cut[1] - offset));
 					offset += s.text.length();
-					part.add(new Span(t, s.font));
+					part.add(s.with(t));
 				}
 				if (!part.isEmpty()) {
 					Span last = part.get(part.size() - 1);
-					part.set(part.size() - 1, new Span(last.text.replaceAll("\\s+$", ""), last.font));
+					part.set(part.size() - 1, last.with(last.text.replaceAll("\\s+$", "")));
 				}
 				out.add(part);
 			}
@@ -714,6 +743,18 @@ public final class BalloonOverlays {
 				Anchor s = anchors.get(CommentMarkers.startId(c));
 				Anchor e = anchors.get(CommentMarkers.endId(c));
 				Anchor r = anchors.get(CommentMarkers.refId(c));
+				// a reply is drawn over its parent's range where the parent's is live: its brackets, its connector and
+				// its line are the parent's, whatever its own (gold-n10's overlap d, a reply's range wider than its
+				// parent's: both connectors from the parent's end). Under a dead parent it keeps its own (gold-n5's
+				// corpus-shape)
+				int pid = item.balloon.parentId;
+				if (pid >= 0) {
+					Anchor ps = anchors.get(CommentMarkers.startId(pid)), pe = anchors.get(CommentMarkers.endId(pid));
+					if (ps != null && pe != null) {
+						s = ps;
+						e = pe;
+					}
+				}
 				// an end before its start stands on its end too: an empty range first in its paragraph, whose end
 				// CommentMarkers moved to the paragraph before (the 118's 66dcec3e49 and 1672057675, AS1 and AS2R1:
 				// Word's boxes on that line, the connector from its end, the "[" left on the next line)
@@ -762,6 +803,9 @@ public final class BalloonOverlays {
 				Laid laid = new Laid(item, top, from, live ? s : null, live ? e : null, lh, textAscent,
 						Math.max(labelAsc, textAscent), Math.max(0, labelAsc - textAscent), ls, order++,
 						lineBox(markers.get(top.id)), lineBox(markers.get(from.id)));
+				// a range ending straight after a table: Word draws its "[" and tints it to the table's end (gold-n5's
+				// cell-to-body; CommentMarkers.deadEnd left its tint end there)
+				if (!live && s != null && e == null && markers.containsKey(CommentMarkers.tintEndId(c))) laid.deadStart = s;
 				// a thread's balloons together, its first first, where they share a line
 				int root = rootOf(c);
 				laid.thread = index.getOrDefault(root, laid.order);
@@ -773,8 +817,15 @@ public final class BalloonOverlays {
 			Map<Integer, List<String>> svgExtra = new HashMap<>();
 			for (Map.Entry<Integer, List<Laid>> page : byPage.entrySet()) {
 				for (Laid l : page.getValue()) {
-					if (l.start == null) continue;
 					String ink = hex(l.item.balloon.ink);
+					if (l.start == null) {
+						Anchor d = l.deadStart;
+						if (d != null && !Double.isNaN(d.top()) && !Double.isNaN(d.x)) {
+							svgExtra.computeIfAbsent(d.pageIndex, k -> new ArrayList<>())
+									.add(bracket(d.x, d.top(), lineBox(markers.get(d.id)), true, ink));
+						}
+						continue;
+					}
 					if (!Double.isNaN(l.start.top()) && !Double.isNaN(l.start.x)) {
 						svgExtra.computeIfAbsent(l.start.pageIndex, k -> new ArrayList<>())
 								.add(bracket(l.start.x, l.start.top(), lineBox(markers.get(l.start.id)), true, ink));
@@ -929,27 +980,88 @@ public final class BalloonOverlays {
 			}
 		}
 
-		/** The range's inlines, start to end in document order, take the balloon's tint as their background. */
+		/**
+		 * The ranges' tints as Word draws them where they overlap (gold-n10's overlap: nested, crossing, a shared
+		 * start, three deep). Walking the text in document order: a range starting while another's tint shows leaves
+		 * it showing; an end (any range's) shows the latest-started range still open; ranges starting together are
+		 * taken thread first, then in the balloons' order (the resolved probe's thread, cell-to-body-reply's dead
+		 * parent over its reply). A range's inlines with text take the tint as their background, and so does a picture
+		 * in it; a dead range's run to its tint end.
+		 */
 		private void tint(Document doc, Map<Integer, List<Laid>> byPage, Map<String, Element> markers) {
 			List<Element> order = new ArrayList<>();
 			Map<Element, Integer> index = new HashMap<>();
 			collect(doc.getDocumentElement(), order, index);
+			Map<Element, List<Laid>> startsAt = new HashMap<>(), endsAt = new HashMap<>();
 			for (List<Laid> laid : byPage.values()) {
 				for (Laid l : laid) {
-					if (l.start == null) continue;
-					Element s = markers.get(l.start.id), e = markers.get(l.end.id);
+					Element s, e;
+					if (l.start != null) {
+						s = markers.get(l.start.id);
+						e = markers.get(l.end.id);
+					} else if (l.deadStart != null) {
+						s = markers.get(l.deadStart.id);
+						e = markers.get(CommentMarkers.tintEndId(l.item.balloon.commentId));
+					} else {
+						continue;
+					}
 					Integer i0 = s == null ? null : index.get(s), i1 = e == null ? null : index.get(e);
 					if (i0 == null || i1 == null || i1 <= i0) continue;
-					String fill = hex(l.item.balloon.fill);
-					for (int i = i0 + 1; i < i1; i++) {
-						Element el = order.get(i);
-						if (!"inline".equals(el.getLocalName()) || !FO_NS.equals(el.getNamespaceURI())) continue;
-						if (!hasText(el) || el.hasAttribute("background-color")) continue;
-						el.setAttribute("background-color", fill);
-						tintHeight(el);
-					}
+					startsAt.computeIfAbsent(s, k -> new ArrayList<>()).add(l);
+					endsAt.computeIfAbsent(e, k -> new ArrayList<>()).add(l);
 				}
 			}
+			if (startsAt.isEmpty()) return;
+			java.util.Comparator<Laid> together = (a, b) -> {
+				int t = Integer.compare(a.thread, b.thread);
+				return t != 0 ? t : Integer.compare(a.inThread, b.inThread);
+			};
+			List<Laid> open = new ArrayList<>();
+			Set<Element> taken = new java.util.HashSet<>();
+			Laid shown = null;
+			for (int i = 0; i < order.size(); i++) {
+				Element el = order.get(i);
+				if (startsAt.containsKey(el) && !taken.contains(el)) {
+					// the starts here and at the same place: the markers up to the next text, graphic or end
+					List<Laid> group = new ArrayList<>(startsAt.get(el));
+					for (int j = i + 1; j < order.size(); j++) {
+						Element n = order.get(j);
+						if (inked(n) || endsAt.containsKey(n)) break;
+						if (startsAt.containsKey(n)) {
+							group.addAll(startsAt.get(n));
+							taken.add(n);
+						}
+					}
+					group.sort(together);
+					for (Laid l : group) {
+						if (open.isEmpty()) shown = l;
+						open.add(l);
+					}
+				}
+				List<Laid> ends = endsAt.get(el);
+				if (ends != null) {
+					open.removeAll(ends);
+					shown = open.isEmpty() ? null : open.get(open.size() - 1);
+				}
+				if (shown == null || !FO_NS.equals(el.getNamespaceURI()) || el.hasAttribute("background-color")) continue;
+				String name = el.getLocalName();
+				String fill = hex(shown.item.balloon.fill);
+				if ("external-graphic".equals(name) || "instream-foreign-object".equals(name)) {
+					// a picture in the range: Word tints its box (the 118's 409867707c, a 96pt image)
+					el.setAttribute("background-color", fill);
+				} else if ("inline".equals(name) && hasText(el)) {
+					el.setAttribute("background-color", fill);
+					tintHeight(el);
+				}
+			}
+		}
+
+		/** Text or a picture: what a tint is drawn on, and what parts ranges starting together. */
+		private boolean inked(Element el) {
+			if (!FO_NS.equals(el.getNamespaceURI())) return false;
+			String name = el.getLocalName();
+			return "external-graphic".equals(name) || "instream-foreign-object".equals(name)
+					|| ("inline".equals(name) && hasText(el));
 		}
 	}
 
@@ -1019,6 +1131,9 @@ public final class BalloonOverlays {
 		final Lines lines;
 		/** The place of the thread's first balloon among the balloons, and this one's place in the thread. */
 		int thread, inThread;
+		/** A dead range's start (its end straight after a table): its "[" is drawn and its tint runs to the table's end,
+		 *  though the balloon stands on the start as on a reference. */
+		Anchor deadStart;
 
 		Laid(Item item, Anchor top, Anchor from, Anchor start, Anchor end, double[] lineHeights, double textAscent,
 				double firstAscent, double firstExtra, Lines lines, int order, double topLineBox, double fromLineBox) {
@@ -1248,25 +1363,59 @@ public final class BalloonOverlays {
 		return BALLOON_ID_PREFIX + commentId + "-" + para + "-" + word;
 	}
 
+	/** The revision elements whose authors take ink slots, as Word meets them in the main document. */
+	private static final java.util.regex.Pattern REVISION_AUTHOR = java.util.regex.Pattern.compile(
+			"<w:(?:ins|del|moveFrom|moveTo|rPrChange|pPrChange|sectPrChange|tblPrChange|tblPrExChange|trPrChange|tcPrChange"
+					+ "|tblGridChange|cellIns|cellDel|cellMerge|numberingChange)\\b[^>]*?\\bw:author=\"([^\"]*)\"");
+
+	/**
+	 * The main document's revision authors in body order, each once: a fresh Word gives them ink slots before the
+	 * comment authors (gold-n10's revisions: insertion, deletion and formatting authors took slots 1 to 4, the comment
+	 * authors 5 to 9, a comment before an insertion included).
+	 */
+	static List<String> revisionAuthors(MainDocumentPart main) {
+		List<String> out = new ArrayList<>();
+		try {
+			String xml = XmlUtils.marshaltoString(main.getJaxbElement(), true, false);
+			java.util.regex.Matcher m = REVISION_AUTHOR.matcher(xml);
+			while (m.find()) {
+				String a = m.group(1).replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">")
+						.replace("&amp;", "&");
+				if (!out.contains(a)) out.add(a);
+			}
+		} catch (RuntimeException e) {
+			log.debug("Revision authors not read: " + e.getMessage());
+		}
+		return out;
+	}
+
+	/** Whether the package has a people part (w15:people): Word then knows authors by name less " [n]", in any case. */
+	static boolean hasPeoplePart(WordprocessingMLPackage pkg) {
+		for (org.docx4j.openpackaging.parts.Part p : pkg.getParts().getParts().values()) {
+			if (p instanceof org.docx4j.openpackaging.parts.WordprocessingML.PeoplePart) return true;
+		}
+		return false;
+	}
+
 	/**
 	 * A paragraph's text, as {@link #read} takes it, without the fonts: for tests.
 	 */
 	static String text(org.docx4j.wml.P p) {
 		StringBuilder t = new StringBuilder();
-		read(p, null, null, new ArrayList<>(), t);
+		read(p, null, null, null, new ArrayList<>(), t);
 		return t.toString();
 	}
 
 	/**
 	 * Reads a comment paragraph into spans by document font (each character's, as the body's are chosen, where a
-	 * selector is given) and appends its text: each run's w:t, a w:tab as a space, a w:br or w:cr as a line feed, a
-	 * non-breaking hyphen as a hyphen. A field's instruction (w:instrText), deleted text and runs inside w:del or
-	 * w:moveFrom are left out; a field's result is read as text.
+	 * selector is given) and by the run's colour, underline and highlight, and appends its text: each run's w:t, a w:tab
+	 * as a space, a w:br or w:cr as a line feed, a non-breaking hyphen as a hyphen. A field's instruction
+	 * (w:instrText), deleted text and runs inside w:del or w:moveFrom are left out; a field's result is read as text.
 	 *
 	 * @return the paragraph mark's document font, or null
 	 */
 	static String read(org.docx4j.wml.P p, RunFontSelector selector, org.docx4j.model.PropertyResolver resolver,
-			List<Span> spans, StringBuilder text) {
+			org.docx4j.model.color.ThemeColors theme, List<Span> spans, StringBuilder text) {
 		org.docx4j.wml.PPr pPr = p.getPPr();
 		List<org.docx4j.wml.R> rs = new ArrayList<>();
 		for (Object o : p.getContent()) runs(o, rs);
@@ -1300,6 +1449,9 @@ public final class BalloonOverlays {
 				}
 			}
 			String last = spans.isEmpty() ? null : spans.get(spans.size() - 1).font;
+			int color = color(eff, theme);
+			boolean underline = underline(eff);
+			int highlight = highlight(eff);
 			for (int i = 0; i < t.length(); ) {
 				int cp = t.codePointAt(i);
 				int n = Character.charCount(cp);
@@ -1310,10 +1462,11 @@ public final class BalloonOverlays {
 				}
 				String piece = t.substring(i, i + n);
 				Span prev = spans.isEmpty() ? null : spans.get(spans.size() - 1);
-				if (prev != null && java.util.Objects.equals(prev.font, font)) {
-					spans.set(spans.size() - 1, new Span(prev.text + piece, font));
+				if (prev != null && java.util.Objects.equals(prev.font, font) && prev.color == color
+						&& prev.underline == underline && prev.highlight == highlight) {
+					spans.set(spans.size() - 1, new Span(prev.text + piece, font, color, underline, highlight));
 				} else {
-					spans.add(new Span(piece, font));
+					spans.add(new Span(piece, font, color, underline, highlight));
 				}
 				last = font;
 				i += n;
@@ -1329,6 +1482,43 @@ public final class BalloonOverlays {
 		} catch (Exception e) {
 			return null;
 		}
+	}
+
+	/**
+	 * A run's colour from its effective properties, 0xRRGGBB, a theme colour through the document's theme as Word draws
+	 * it (gold-n10's Hyperlink style: 467886, the theme's, where its value reads 0563C1); -1 where it has none, or auto.
+	 */
+	static int color(org.docx4j.wml.RPr eff, org.docx4j.model.color.ThemeColors theme) {
+		if (eff == null || eff.getColor() == null) return -1;
+		try {
+			org.docx4j.model.color.ResolvedColor c = org.docx4j.model.color.WordColors.of(eff.getColor(), theme);
+			return c == null ? -1 : Integer.parseInt(c.toHex(), 16);
+		} catch (RuntimeException e) {
+			return -1;
+		}
+	}
+
+	/** Whether a run is underlined (any w:u but none): Word draws it in the balloon, in the text's colour (gold-n10). */
+	static boolean underline(org.docx4j.wml.RPr eff) {
+		return eff != null && eff.getU() != null && eff.getU().getVal() != null
+				&& eff.getU().getVal() != org.docx4j.wml.UnderlineEnumeration.NONE;
+	}
+
+	/** Word's highlight colours by name. */
+	private static final Map<String, Integer> HIGHLIGHT = new HashMap<>();
+
+	static {
+		Object[] h = { "black", 0x000000, "blue", 0x0000FF, "cyan", 0x00FFFF, "green", 0x00FF00, "magenta", 0xFF00FF, "red",
+			0xFF0000, "yellow", 0xFFFF00, "white", 0xFFFFFF, "darkBlue", 0x000080, "darkCyan", 0x008080, "darkGreen", 0x008000,
+			"darkMagenta", 0x800080, "darkRed", 0x800000, "darkYellow", 0x808000, "darkGray", 0x808080, "lightGray", 0xC0C0C0 };
+		for (int i = 0; i < h.length; i += 2) HIGHLIGHT.put((String) h[i], (Integer) h[i + 1]);
+	}
+
+	/** A run's highlight, 0xRRGGBB, or -1: Word draws it in the balloon, unfaded when resolved (gold-n10). */
+	static int highlight(org.docx4j.wml.RPr eff) {
+		if (eff == null || eff.getHighlight() == null || eff.getHighlight().getVal() == null) return -1;
+		Integer c = HIGHLIGHT.get(eff.getHighlight().getVal());
+		return c == null ? -1 : c;
 	}
 
 	/** The runs in a paragraph's content, in order; none inside a deletion or a move away. */

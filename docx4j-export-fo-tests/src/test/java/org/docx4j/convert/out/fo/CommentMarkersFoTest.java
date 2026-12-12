@@ -171,6 +171,28 @@ public class CommentMarkersFoTest {
 		}
 	}
 
+	/** gold-n5's cell-to-body (CR-100 phase 3): a range ending straight after a table is dead, its balloon on its
+	 *  start, but Word tints it to the table's end: its end becomes a tint end at the table's last block, both routes. */
+	@Test
+	public void aRangeEndingStraightAfterATableEndsItsTintAtTheTablesEnd() throws Exception {
+		hooks();
+		String body = "<w:tbl><w:tblGrid><w:gridCol w:w=\"4000\"/></w:tblGrid><w:tr><w:tc><w:p><w:commentRangeStart w:id=\"3\"/>"
+				+ r("In a cell.") + "</w:p></w:tc></w:tr><w:tr><w:tc><w:p>" + r("Last cell.") + "</w:p></w:tc></w:tr></w:tbl>"
+				+ "<w:commentRangeEnd w:id=\"3\"/><w:p><w:r><w:commentReference w:id=\"3\"/></w:r>" + r("After.") + "</w:p>";
+		for (int flags : new int[] { Docx4J.FLAG_EXPORT_PREFER_NONXSL, Docx4J.FLAG_EXPORT_PREFER_XSL }) {
+			String fo = fo(pkg(body, 3), flags, true);
+			assertEquals(fo, 0, count(fo, "docx4j-comment-3-end"));
+			// not an anchor: nothing is placed by it
+			Matcher m = Pattern.compile("<(?:fo:)?wrapper [^>]*id=\"docx4j-comment-3-tint\"[^>]*/>").matcher(fo);
+			assertTrue(fo, m.find());
+			assertTrue(m.group(), !m.group().contains("anchor="));
+			assertTrue(fo, !m.find());
+			int last = fo.indexOf("Last cell."), tint = fo.indexOf("docx4j-comment-3-tint"), after = fo.indexOf("After.");
+			assertTrue(fo, last >= 0 && last < tint && tint < after);
+			assertEquals(1, count(fo, "docx4j-comment-3-start"));
+		}
+	}
+
 	@Test
 	public void theFoRendersWithItsMarkers() throws Exception {
 		hooks();

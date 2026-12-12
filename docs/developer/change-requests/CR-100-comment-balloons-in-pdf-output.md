@@ -1,7 +1,7 @@
 # CR-100: comment balloons in PDF output, as Word prints them with markup
 
-Status: ACCEPTED 2026-12-11; phases 2a to 2c built, 2b's and 2c's exits met 2026-12-12 (2b's with one known exception, §5),
-landing with the fork's 2.12-docx4j.4 release; phases 3, 5 and 6 to come. Accepted 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
+Status: ACCEPTED 2026-12-11; phases 2a to 3 built, the exits of 2b, 2c and 3 met 2026-12-12 (2b's with one known
+exception, §5), landing with the fork's 2.12-docx4j.4 release; phases 5 and 6 to come. Accepted 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
 as recommended"): D1 (a), D2 (a), D3 (a) with the cells question answered (§3.2a), D4 (a), D5 (a) sized first, D6 (a),
 D7 (a). Phase 1 started 2026-12-11 (Jason: "Merge the 7 moved documents' goldens into the corpus, then start  The
 Windows probe round (CR-100 phase 1)"): bridge round gold-n2 ordered 13:35 AEDT, superseded by gold-n3 (§6); gold-n3 ran and is read (§3.5); the set ndb-commented is written. D7
@@ -509,6 +509,82 @@ What Word does:
     the pane, to 2.88 short of the paper's edge.
   - docx4j holds k at 1 and reports it (`render.comments.scale_clamped`), but keeps the boxes at their usual width.
 
+**Inks, tints and the faded form, read off gold-n3's PDFs of the 118 (2026-12-12, phase 3's audit; tools
+`~/claude-scratch-archive/docx4j/cr100/step3/`).** Colours in Windows' own HLS, whose channels run 0 to 240
+(`ColorRGBToHLS`, `ColorHLSToRGB`):
+- **A tint is its ink at lightness 220,** the hue and saturation kept: all 17 inks seen, exactly.
+- **The faded form** moves a colour's lightness three quarters of the way to 240, rounded down:
+  L' = floor(L + (240 − L) · 3/4). The hue and saturation are kept. This is exact for every faded colour seen, 21 in
+  all: the box's stroke (the ink) and fill (the tint), black text (BFBFBF), and a run's own colour (0563C1 to
+  B3D8FD). The connector fades with the box. The brackets keep the full ink.
+- **A run's colour is drawn in the balloon:** a Hyperlink-styled run in 0563C1, a run in 222222.
+- **Inks Word for Windows draws** beyond the 10 of §3.2: 750B1C, 005B70, B146C2, 69797E, 881798, 5D5A58, 7160E8,
+  CA5010 (that last read from its faded form alone), and the empty author's 605E5C (below). gold-n10 gave their order.
+- **Who takes a slot.** The 118 ran in 6 Words, each opening its documents in turn. Replaying each Word's documents:
+  - counting the revisions' authors with the comments' in body order, the first slot is D13438 on 83 of 83
+    balloons;
+  - counting comment authors alone, it is D13438 on 52 and 0078D4 on 14.
+  So a revision's author takes a slot. The later slots don't settle that way, because the order within a document
+  isn't known. gold-n10 settled it (below).
+- **The empty author** takes 605E5C, with the tint EAEAEA, in 5 documents across 2 Words, at different slot counts:
+  a fixed ink, not a slot.
+- **"Name [2]"** (Word's suffix for a second identity under one name, as its people part shows) takes Name's ink: in
+  409867707c, Emma Kelley and Emma Kelley [2]; in ed0aa93b58, Arthur Souza Rodrigues [2] took the ink Arthur Souza
+  Rodrigues had in that Word. Both have a people part; without one it is an author of its own (gold-n10).
+- **A range ending straight after a table** keeps its "[" and its tint, from its start to the table's end, though
+  its balloon stands on its start (cell-to-body, cell-to-next-first, cell-to-next-after-bookmark,
+  before-to-body-after-table). Over a reply's range, the dead parent's tint is drawn (cell-to-body-reply).
+- **Resolved threads** in the 118 have every comment resolved (d2b26d3d09: 6 of 6). A thread resolved in part is
+  for gold-n10.
+
+**Inks, threads and runs in a fresh Word (bridge round gold-n10, 2026-12-12; Jason: "Gaps + probe round
+(Recommended)").**
+- **The round:** 7 probes `comment-ink-*` (`Corpus.commentInkProbe`), each a job of its own, so each opened in a fresh
+  Word. Word 20440 on the C2255; 16:30 to 16:39 AEDT. The controls match gold-n9's glyph for glyph.
+- **Tools:** read with `n10read.py` and `audit3.py` (`~/claude-scratch-archive/docx4j/cr100/step3/`). Results are archived at
+  `~/claude-scratch-archive/docx4j/gold-n10-results/`.
+
+What Word does:
+- **The palette** (palette, 30 authors): 20 inks, then the first again. D13438, 0078D4, 5C2E91, 498205, CC3595,
+  7160E8, 038387, 6D5700, CF0F1F, 4E6AED, B146C2, 394146, 0B6A0B, CA5010, 750B1C, 5D5A58, 881798, 69797E, 005B70,
+  8E562E. It parts from the Mac's (§3.2) at the sixth. Each tint is its ink at lightness 220: 21 inks now, exact.
+- **The slots** (revisions, part-order):
+  - The main document's revision authors come first, in body order: insertion, deletion and formatting authors took
+    slots 1 to 4, a comment's author written before the fourth's insertion included.
+  - The comment authors come next, in the comments part's order, not the body's: comments.xml listing Carol, Bob,
+    Alice gave Carol D13438 and Alice 5C2E91. The labels still follow the body's references ([AP1] for Alice).
+  - In the body, the inline revision marks are drawn in their authors' inks too (D13438, 0078D4, 498205). docx4j's
+    inline marks (17.3.9) are blue and red: outside this CR.
+- **Names** (names, names-people):
+  - The empty author takes 605E5C and no slot.
+  - Without a people part, every spelling is an author of its own: "Erin Probe [2]", "Finn Probe [3]" and
+    "erin probe" each took a slot.
+  - With one, a name less its " [n]" suffix, in any case, is one author's: all three took the first spelling's ink.
+  - A spelling in another case still used up a slot: Gail Probe, met after "erin probe", took the 4th ink, not the
+    3rd. That rule is fitted to this one probe.
+- **A thread is resolved by its first comment** (resolved-mix):
+  - A resolved parent fades its open reply.
+  - A resolved reply under an open parent is drawn open.
+  - So a reply's own flag counts for nothing.
+- **Runs in the balloon** (resolved-mix):
+  - **Colour:** each run's colour is drawn, a theme colour through the document's theme. The Hyperlink style
+    (`w:themeColor="hyperlink"`, value 0563C1) drew 467886, the probe's theme's.
+  - **Underline:** drawn, in the run's colour.
+  - **Highlight:** drawn, and not faded.
+  - **Resolved:** faded by the same rule: FF0000 to FFBFBF, 467886 to CDDFE4, 00B050 to AAFFD0. That makes 24 faded
+    colours, all exact.
+- **Overlapping tints** (overlap) are drawn as a stack:
+  - A range starting where another's tint shows leaves that tint.
+  - Any range's end shows the tint of the latest-started range still open.
+  - Ranges starting at one place are taken in the comments' order.
+  - Three ranges nested: the outer's tint shows to the innermost's end, then the middle's, then the outer's.
+  - Two crossing: the first's, then the second's after the first ends.
+  - A resolved range around an open one: the faded outer tint throughout.
+- **A reply is drawn over its parent's range** (overlap d): its brackets and its connector are the parent's, though
+  its own range runs further.
+- **Word's re-save** writes comments.xml in the body's order and leaves a case variant out of the people part. So a
+  re-save's inks can differ from its original's golden, and these probes are compared against their originals.
+
 ### 3.6 Word for Mac 16.115.3 on the same probes (2026-12-11)
 
 Jason: "see what Word on the Mac does with some same documents".
@@ -806,6 +882,34 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
       a box's own error no longer cancels against its line's.
   - **2b's exit is met** (2026-12-12, gate x703), with 29e129626a's WW2R1 the one known exception.
 - **2c, the page's foot:** the gold-n4 probes' push-up, cut, "..." box and fall-back states, exactly.
+- **3, replies and resolved comments** (decided 2026-12-12, Jason: "Yes, as proposed (Recommended)"), on the gate's
+  renders of the 118 and the 54 probes:
+  - **Labels:** every balloon on Word's page carries Word's label, a reply's included.
+  - **Threads:** the boxes run down each page in Word's order, on every page whose balloons are all on Word's page.
+  - **Colours, exactly** (0 of 255 in each channel): each box's stroke and fill, its connector, its label's colour and
+    each of its runs' (faded when resolved), and each bracket's and tint's.
+    - In the 118, each document's inks are first matched to Word's one to one. Which ink an author gets there
+      depends on the documents the same Word opened before (§3.5, gold-n7), which docx4j can't know.
+    - On the probes cut in a fresh Word, the inks themselves are exact.
+  - **Off:** with balloons off, everything identical to the previous gate.
+  - The check is `audit3b.py` (`~/claude-scratch-archive/docx4j/cr100/step3/`), with `hls.py`, Windows' integer HLS;
+    `audit3.py` for the inks themselves. As with 2b, a balloon is judged where it is on Word's page.
+  - **3's exit is met** (2026-12-12, gate x711):
+    - **Labels:** the 118's 498 balloons on Word's page carry Word's labels, 108 replies among them; so do the 54's 168.
+    - **Threads:** the boxes' order is Word's on every page.
+    - **Colours, the 118:**
+      - each document's inks match Word's one to one, both ways;
+      - every box, connector, label and run colour is Word's under that match;
+      - brackets 907 of 913;
+      - tints the same on every page.
+      The 6 other brackets, and the tints with them, are on the pages the body moves (970fd9303f's page 107,
+      d16179a60b's page 4), which 2b doesn't judge either.
+    - **Colours, the 54:** under the same match, brackets 330 of 330 and no colour differs. Raw, 166 of 168 inks are
+      Word's. The other 2 (cell-to-body-reply and corpus-shape, Bob 5C2E91) were the 5th and 11th documents in gold-n5's
+      one Word, whose session had used a slot.
+    - **gold-n10's 7 probes,** cut in a fresh Word each and rendered from their originals: all 74 balloons exact, inks
+      included.
+    - **Off:** identical to x702 everywhere (x710).
 - **Probes:** phase 1's Windows rounds (gold-n3, gold-n4, gold-n5, gold-n6) are kept as the regression set
   (`docx4j-layout-fidelity` `Corpus.java`).
 - **Known misses, listed up front:**
@@ -1165,6 +1269,95 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
      **Left open:** Word's tab width; right-to-left comments (§3.5); the boxes' width at k 1; §5's decision on 2b's
      top rule.
 3. **Replies and resolved comments:** labels, threads keyed by the last paraId, the faded form; gate again.
+   **Started 2026-12-12** (Jason: "do phase 3"). Most of it was built with phase 2b (`CommentBalloons`), so the first
+   step was an audit: gate x703's renders against Word's PDFs, balloon by label (`audit3.py`, `audit3b.py`).
+   - **Already Word's:**
+     - every label on Word's page: 498 in the 118, 108 of them replies; all 168 in the 54, 11 of them replies. The 3
+       others are on pages the body moves (970fd9303f, d16179a60b);
+     - the threads, keyed by the last paragraph (thread-key-first and -last);
+     - the order of boxes down every page;
+     - the resolved probe's colours: box, connector, grey label and text, a faded tint, brackets in the full ink.
+   - **Gaps:**
+     - **The fade** was measured for two inks and guessed for the rest. Word's rule (§3.5) fits all 21 colours seen.
+     - **The tint** is the ink at a fixed lightness (§3.5): a formula, where docx4j kept a table.
+     - **Run colours:** Word draws each run's colour in the balloon (a hyperlink's 0563C1, 222222), faded when
+       resolved (0563C1 to B3D8FD). docx4j drew every run black. 9 balloons in 3 of the 118.
+     - **A range ending straight after a table** (dead, its balloon on its start): Word draws its "[" and tints it
+       from its start to the table's end. docx4j drew neither: about 105 of the 118's 913 brackets, with their
+       tints, and 5 probes (cell-to-body and the like). Where a reply's range lies over the dead parent's, the
+       parent's tint is drawn (cell-to-body-reply).
+     - **Inks:**
+       - a revision's author takes a slot as a comment's does, in the body's order;
+       - a comment with no author takes grey 605E5C, whatever the slots;
+       - "Name [2]" takes Name's ink;
+       - Word for Windows draws 9 inks beyond the 10 docx4j knew (§3.5).
+       A fresh Word's order isn't known from the 118, which ran in Words that had opened other documents first.
+   - **Exit:** as §5 (decided 2026-12-12).
+   - **Bridge round gold-n10**, ordered 2026-12-12 (Jason: "Gaps + probe round (Recommended)"): 7 probes
+     `comment-ink-*` (`Corpus.commentInkProbe`), each a job of its own so that each opens in a fresh Word:
+     - palette: 30 authors;
+     - revisions: revision and comment authors interleaved;
+     - part-order: comments.xml's order against the body's;
+     - names and names-people: the empty author, "Name [2]", "Name [3]" alone, case; the second with a people part;
+     - resolved-mix: a resolved parent with an open reply and the reverse, and coloured runs (FF0000, Hyperlink,
+       00B050 bold, auto, a yellow highlight), open and resolved;
+     - overlap: nested, crossing, a shared start, a reply wider than its parent, a resolved range around an open
+       one, three deep.
+   - **Built 2026-12-12:** the measured gaps, then gold-n10's rules once it was read (§3.5).
+     - **`CommentBalloons`:**
+       - Windows' integer HLS (`toHls`, `fromHls`);
+       - `tint` (lightness 220) and `fade` (three quarters of the way to 240) in place of the two-ink table and the
+         guessed blend;
+       - Windows' 20-ink palette (`PALETTE`; the Mac's 10 kept as `PALETTE_MAC`);
+       - the slots as a fresh Word gives them: the main document's revision authors first, in body order
+         (`BalloonOverlays.revisionAuthors`), then the comment authors in the comments part's order;
+       - authors matched as the people part has them (`inkKey`): with one, the name less " [n]" in any case, a case
+         variant using up a slot; without one, the name as written;
+       - the empty author's 605E5C (`NO_AUTHOR_INK`), taking no slot;
+       - a thread faded by its first comment's flag.
+     - **Runs in balloon text:**
+       - each span carries its run's colour, a theme colour resolved through the document's theme (`WordColors`),
+         faded with a resolved thread; auto and none take the balloon's text colour;
+       - its underline (`text-decoration`);
+       - its highlight (`background-color`, never faded).
+     - **Dead ranges:**
+       - `CommentMarkers.deadEnd` turns a range's end straight after a table into a tint end
+         (`docx4j-comment-<id>-tint`) at the end of the table's last block. It isn't an anchor.
+       - `BalloonOverlays` draws the range's "[" and tints it from its start to there.
+       - The balloon still stands on the start.
+     - **Overlapping tints** as Word's stack (§3.5): one walk of the FO in document order, ranges starting together
+       taken thread first, then in the balloons' order.
+     - **A reply over its parent's range,** where the parent's is live: its brackets, connector and line are the
+       parent's. Under a dead parent it keeps its own (corpus-shape).
+     - **A picture in a range** is tinted too: its box, as Word does (the 118's 409867707c, a 96pt image).
+   - **Read against Word** (dev renders on r7910, `audit3.py` and `audit3b.py`):
+     - **gold-n10's 7 probes,** rendered from their originals (Word's re-saves reorder comments.xml):
+       - every box's stroke, fill and connector, every label and run colour, every bracket and every tint is exactly
+         Word's, the inks themselves included;
+       - underline and highlight are drawn where Word draws them;
+       - the one difference in the probes is the body's inline revision marks, outside this CR.
+     - **The 54,** each document's inks matched to Word's: brackets 330 of 330; tints the same on every page; no
+       colour differs.
+     - **The 118,** inks matched:
+       - brackets 907 of 913 (were 808), the 6 others on pages the body moves (970fd9303f, d16179a60b);
+       - no run colour differs (9 before);
+       - no document's inks conflict (21 conflicts before: the "Name [2]" authors);
+       - tints the same on every page whose balloons are on Word's page.
+     - 2b's exit still holds: 475 of 475 on Word's page; 380 of 381 tops, the other the known exception.
+   - **Gate x710/x711** (r7910, fs65 = fs61 + the comments package, javac 21, fork r134):
+     - balloons off (x710): identical to x702 everywhere, events equal;
+     - balloons on (x711): identical to x703 everywhere (read de-scaled), events equal, no anchor moved or unplaced,
+       no overflow in the 118 or the 54.
+     Earlier runs of this phase were stopped as the code moved on: x704, x707 and x708. x706, balloons off on the first
+     build, was identical to x702.
+   - **Exit (§5): met** on x711.
+   - **Tests:**
+     - `CommentBalloonsTest` +7: the tint, the fade, names with and without a people part, the palette, revision
+       authors first and the part's order, a thread's first comment deciding;
+     - `BalloonOverlaysTest` +6: a dead range's bracket and tint, run colours and their fade, underline and highlight,
+       overlapping tints, revision authors read from a package, a picture's tint;
+     - `CommentMarkersMoveTest`: the tint end, both moves;
+     - `CommentMarkersFoTest` +1: the tint end, both routes.
 4. **A probe round for what is unmeasured** (D13), before anything is built on it. **Ran 2026-12-11 as bridge round
    gold-n7 and read (§3.5).** Left open: a fresh Word's ink order (a one-document job); a comment in a text box written
    in both branches; the band's and the fallback's constants on paper other than Letter with 1in margins. Asked:

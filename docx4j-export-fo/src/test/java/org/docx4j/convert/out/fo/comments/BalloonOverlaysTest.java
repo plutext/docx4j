@@ -19,6 +19,7 @@
 package org.docx4j.convert.out.fo.comments;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -27,6 +28,7 @@ import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -239,6 +241,179 @@ public class BalloonOverlaysTest {
 		Document doc = parse(plan.apply(fo, anchors(new Anchor(CommentMarkers.startId(0), 0, 0, 59, 113.84, 129.7),
 				new Anchor(CommentMarkers.refId(0), 0, 0, 54, 166.6, 182.5)), heights(plan.lineHeight, 1)));
 		assertEquals(113.84, boxes(doc).get(0)[1], 0.001);
+	}
+
+	/** gold-n5's cell-to-body (CR-100 phase 3): a range ending straight after a table still has its "[" and its tint,
+	 *  from its start to the table's end, where CommentMarkers left its tint end; the balloon stands on the start. */
+	@Test
+	public void aDeadRangeKeepsItsOpeningBracketAndTintToTheTablesEnd() throws Exception {
+		String fo = fo(para(w("0-start") + "<fo:inline>cell text</fo:inline>")
+				+ para("<fo:inline>other cell</fo:inline><fo:wrapper id=\"" + CommentMarkers.tintEndId(0) + "\"/>")
+				+ para(w("0-ref") + "<fo:inline>after</fo:inline>"));
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP", "Note." } }),
+				Target.WINDOWS, Arrays.asList(0), fo);
+		Document doc = parse(plan.apply(fo, anchors(new Anchor(CommentMarkers.startId(0), 0, 0, 59, 113.84, 129.7),
+				new Anchor(CommentMarkers.refId(0), 0, 0, 54, 166.6, 182.5)), heights(plan.lineHeight, 1)));
+		assertEquals(113.84, boxes(doc).get(0)[1], 0.001);
+		NodeList inlines = doc.getElementsByTagNameNS(FO_NS, "inline");
+		for (int i = 0; i < inlines.getLength(); i++) {
+			Element e = (Element) inlines.item(i);
+			String t = e.getTextContent();
+			if (t.equals("cell text") || t.equals("other cell")) assertEquals(t, "#F8DCDD", e.getAttribute("background-color"));
+			if (t.equals("after")) assertEquals(t, "", e.getAttribute("background-color"));
+		}
+		// one bracket, the opening one, at the start, in the ink
+		NodeList paths = doc.getElementsByTagNameNS("http://www.w3.org/2000/svg", "path");
+		assertEquals(1, paths.getLength());
+		Element bracket = (Element) paths.item(0);
+		assertEquals("#D13438", bracket.getAttribute("stroke"));
+		assertTrue(bracket.getAttribute("d"), bracket.getAttribute("d").startsWith("M " + BalloonOverlays.num(59 + BalloonOverlays.SERIF)));
+	}
+
+	/** The tint each inline takes, by its text. */
+	private static Map<String, String> tints(Document doc) {
+		Map<String, String> out = new java.util.LinkedHashMap<>();
+		NodeList inlines = doc.getElementsByTagNameNS(FO_NS, "inline");
+		for (int i = 0; i < inlines.getLength(); i++) {
+			Element e = (Element) inlines.item(i);
+			if (e.getElementsByTagNameNS(FO_NS, "inline").getLength() == 0) out.put(e.getTextContent(), e.getAttribute("background-color"));
+		}
+		return out;
+	}
+
+	/** gold-n10's overlap f, three ranges nested: the outer's tint shows until the innermost ends; then the middle's,
+	 *  which started last of those still open; then the outer's. And c: two ranges starting together, the later in the
+	 *  balloons' order's start written first; the earlier's tint shows until it ends. */
+	@Test
+	public void overlappingTintsAreDrawnAsWordDrawsThem() throws Exception {
+		String fo = fo(para("<fo:inline>f: </fo:inline>" + w("0-start") + "<fo:inline>one </fo:inline>" + w("1-start")
+				+ "<fo:inline>two </fo:inline>" + w("2-start") + "<fo:inline>three</fo:inline>" + w("2-end")
+				+ "<fo:inline> two-b</fo:inline>" + w("1-end") + "<fo:inline> one-b</fo:inline>" + w("0-end"))
+				+ para("<fo:inline>c: </fo:inline>" + w("4-start") + w("3-start") + "<fo:inline>shared start</fo:inline>"
+						+ w("3-end") + "<fo:inline> longer</fo:inline>" + w("4-end")));
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP", "one" },
+				{ "1", "Bob", "BP", "two" }, { "2", "Carol", "CP", "three" }, { "3", "Alice", "AP", "short" },
+				{ "4", "Bob", "BP", "long" } }), Target.WINDOWS, Arrays.asList(2, 1, 0, 3, 4), fo);
+		List<Anchor> as = new ArrayList<>();
+		for (int c = 0; c <= 4; c++) {
+			double top = c < 3 ? 113.84 : 129.7;
+			as.add(new Anchor(CommentMarkers.startId(c), 0, 0, 72 + c, top, top + 15.9));
+			as.add(new Anchor(CommentMarkers.endId(c), 0, 0, 140 + c, top, top + 15.9));
+		}
+		Document doc = parse(plan.apply(fo, anchors(as.toArray(new Anchor[0])), heights(plan.lineHeight, 1, 1, 1, 1, 1)));
+		Map<String, String> t = tints(doc);
+		String alice = "#F8DCDD", bob = "#D5EDFF";
+		assertEquals("", t.get("f: "));
+		assertEquals(alice, t.get("one "));
+		assertEquals(alice, t.get("two "));
+		assertEquals(alice, t.get("three"));
+		assertEquals(bob, t.get(" two-b"));
+		assertEquals(alice, t.get(" one-b"));
+		assertEquals(alice, t.get("shared start"));
+		assertEquals(bob, t.get(" longer"));
+	}
+
+	/** gold-n10's resolved-mix: a run's theme colour through the document's theme, its underline and its highlight
+	 *  (the highlight not faded with a resolved comment). */
+	@Test
+	public void aRunsUnderlineAndHighlightAreDrawn() throws Exception {
+		String fo = fo(para(w("0-start") + "<fo:inline>a</fo:inline>" + w("0-end")));
+		WordprocessingMLPackage pkg = pkg(new String[][] { { "0", "Alice", "AP", "Plain " } });
+		org.docx4j.wml.P p = (org.docx4j.wml.P) pkg.getMainDocumentPart().getCommentsPart().getContents().getComment().get(0)
+				.getContent().get(0);
+		p.getContent().add(org.docx4j.XmlUtils.unmarshalString("<w:r xmlns:w=\"http://schemas.openxmlformats.org/"
+				+ "wordprocessingml/2006/main\"><w:rPr><w:u w:val=\"single\"/></w:rPr><w:t xml:space=\"preserve\">under </w:t></w:r>"));
+		p.getContent().add(org.docx4j.XmlUtils.unmarshalString("<w:r xmlns:w=\"http://schemas.openxmlformats.org/"
+				+ "wordprocessingml/2006/main\"><w:rPr><w:highlight w:val=\"yellow\"/></w:rPr><w:t>lit</w:t></w:r>"));
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg, Target.WINDOWS, Arrays.asList(0), fo);
+		Document doc = parse(plan.apply(fo, anchors(new Anchor(CommentMarkers.startId(0), 0, 0, 72, 113.84, 129.7),
+				new Anchor(CommentMarkers.endId(0), 0, 0, 80, 113.84, 129.7)), heights(plan.lineHeight, 1)));
+		NodeList inlines = doc.getElementsByTagNameNS(FO_NS, "inline");
+		boolean under = false, lit = false;
+		for (int i = 0; i < inlines.getLength(); i++) {
+			Element e = (Element) inlines.item(i);
+			if (e.getTextContent().equals("under ")) under = "underline".equals(e.getAttribute("text-decoration"));
+			if (e.getTextContent().equals("lit")) lit = "#FFFF00".equals(e.getAttribute("background-color"));
+		}
+		assertTrue(under);
+		assertTrue(lit);
+	}
+
+	/** gold-n10's revisions: the main document's revision authors, in body order, each once. */
+	@Test
+	public void revisionAuthorsInBodyOrder() throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		String w = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+		pkg.getMainDocumentPart().getContent().add(org.docx4j.XmlUtils.unmarshalString("<w:p " + w + "><w:ins w:id=\"1\""
+				+ " w:author=\"Rev One\"><w:r><w:t>a</w:t></w:r></w:ins><w:del w:id=\"2\" w:author=\"Rev &amp; Two\"><w:r>"
+				+ "<w:delText>b</w:delText></w:r></w:del><w:ins w:id=\"3\" w:author=\"Rev One\"><w:r><w:t>c</w:t></w:r></w:ins>"
+				+ "<w:r><w:rPr><w:b/><w:rPrChange w:id=\"4\" w:author=\"Rev Three\"><w:rPr/></w:rPrChange></w:rPr><w:t>d</w:t>"
+				+ "</w:r></w:p>"));
+		assertEquals(Arrays.asList("Rev One", "Rev & Two", "Rev Three"),
+				BalloonOverlays.revisionAuthors(pkg.getMainDocumentPart()));
+		assertFalse(BalloonOverlays.hasPeoplePart(pkg));
+	}
+
+	/** The 118's 409867707c (CR-100 phase 3): a picture in the range; Word tints its box. */
+	@Test
+	public void aPictureInTheRangeIsTinted() throws Exception {
+		String fo = fo(para(w("0-start") + "<fo:inline><fo:external-graphic src=\"x.png\" content-width=\"96pt\"/>" + w("0-end")
+				+ "</fo:inline>" + w("0-ref") + "<fo:inline>after</fo:inline>"));
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP", "Note." } }),
+				Target.WINDOWS, Arrays.asList(0), fo);
+		Document doc = parse(plan.apply(fo, anchors(new Anchor(CommentMarkers.startId(0), 0, 0, 196, 113.84, 210),
+				new Anchor(CommentMarkers.endId(0), 0, 0, 292, 113.84, 210)), heights(plan.lineHeight, 1)));
+		Element graphic = (Element) doc.getElementsByTagNameNS(FO_NS, "external-graphic").item(0);
+		assertEquals("#F8DCDD", graphic.getAttribute("background-color"));
+	}
+
+	/** The 118's 29e129626a and 409867707c (CR-100 phase 3): Word draws a run's own colour in the balloon, faded with
+	 *  a resolved comment (0563C1 to B3D8FD); auto and no colour take the balloon's text colour. */
+	@Test
+	public void aRunsColourIsDrawnAndFadesWhenResolved() throws Exception {
+		String fo = fo(para(w("0-start") + "<fo:inline>a</fo:inline>" + w("0-end") + w("1-start") + "<fo:inline>b</fo:inline>"
+				+ w("1-end")));
+		WordprocessingMLPackage pkg = pkg(new String[][] { { "0", "Alice", "AP", "Plain " }, { "1", "Alice", "AP", "Plain " } });
+		ObjectFactory of = new ObjectFactory();
+		for (Comments.Comment c : pkg.getMainDocumentPart().getCommentsPart().getContents().getComment()) {
+			org.docx4j.wml.P p = (org.docx4j.wml.P) c.getContent().get(0);
+			String[][] runs = { { "0563C1", "linked " }, { "auto", "auto" } };
+			for (String[] run : runs) {
+				org.docx4j.wml.R r = of.createR();
+				org.docx4j.wml.RPr rPr = of.createRPr();
+				org.docx4j.wml.Color color = of.createColor();
+				color.setVal(run[0]);
+				rPr.setColor(color);
+				r.setRPr(rPr);
+				org.docx4j.wml.Text t = of.createText();
+				t.setValue(run[1]);
+				r.getContent().add(t);
+				p.getContent().add(r);
+			}
+		}
+		org.docx4j.openpackaging.parts.WordprocessingML.CommentsExtendedPart xp
+				= new org.docx4j.openpackaging.parts.WordprocessingML.CommentsExtendedPart();
+		org.docx4j.w15.CTCommentsEx ex = new org.docx4j.w15.CTCommentsEx();
+		org.docx4j.w15.CTCommentEx done = new org.docx4j.w15.CTCommentEx();
+		done.setParaId("00000001");
+		done.setDone("1");
+		ex.getCommentEx().add(done);
+		xp.setJaxbElement(ex);
+		pkg.getMainDocumentPart().addTargetPart(xp);
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg, Target.WINDOWS, Arrays.asList(0, 1), fo);
+		Document doc = parse(plan.apply(fo, anchors(new Anchor(CommentMarkers.startId(0), 0, 0, 72, 113.84, 129.7),
+				new Anchor(CommentMarkers.endId(0), 0, 0, 80, 113.84, 129.7),
+				new Anchor(CommentMarkers.startId(1), 0, 0, 72, 300, 315.9),
+				new Anchor(CommentMarkers.endId(1), 0, 0, 80, 300, 315.9)), heights(plan.lineHeight, 1, 1)));
+		List<String> linked = new ArrayList<>(), auto = new ArrayList<>();
+		NodeList inlines = doc.getElementsByTagNameNS(FO_NS, "inline");
+		for (int i = 0; i < inlines.getLength(); i++) {
+			Element e = (Element) inlines.item(i);
+			if (e.getTextContent().equals("linked ")) linked.add(e.getAttribute("color"));
+			if (e.getTextContent().equals("auto")) auto.add(e.getAttribute("color"));
+		}
+		assertEquals(Arrays.asList("#0563C1", "#B3D8FD"), linked);
+		assertEquals(Arrays.asList("", ""), auto);
 	}
 
 	/** The 118's 66dcec3e49: an empty range opening its paragraph, whose end CommentMarkers moved to the paragraph
