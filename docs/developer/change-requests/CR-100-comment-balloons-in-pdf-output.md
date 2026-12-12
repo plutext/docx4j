@@ -1568,6 +1568,18 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
    this phase keeps identical. Jason, 2026-12-12: "yes, fix the Windows ref-only brackets as a follow-up". Only a
    document whose own XML has a reference with no range is affected: Word's re-save writes an empty range there, and
    none of the 118, the 879 or their re-saves has one; gold-n3's ref-only does.
+
+   **The follow-up, built 2026-12-12:** a reference alone is drawn as "[]" there on both targets, as docx4j draws an
+   empty range (`BalloonOverlays`, the reference-only branch no longer the Mac's alone;
+   `BalloonOverlaysTest.aReferenceAloneIsBracketed`). gold-n3's ref-only, rendered from its original with
+   `target=windows`: the "[" at 207.92 on paper, Word's at 207.96. Gate x716/x717 (fs68): identical to x714/x715
+   everywhere, events equal, as expected (no scored set has a reference alone); the `target=mac` renders meet §5's
+   exit as x715's did. Maven: export-fo 196, export-fo-tests 1317 pass.
+
+   **Found, not changed:** on Windows, Word draws a range's "[" 0.07 outside its tint and its "]" 0.29 outside, and an
+   empty range's two bars 0.36 apart (gold-n3's live-text, empty-range and ref-only); docx4j draws both on the
+   tint's edges, so each "]" stands about 0.3pt left of Word's. Not in any exit so far; a change to it is Jason's
+   word.
 6. **Hand-off** to the ports: none draws PDF, so a note only.
 
 ## 7. Decisions for Jason

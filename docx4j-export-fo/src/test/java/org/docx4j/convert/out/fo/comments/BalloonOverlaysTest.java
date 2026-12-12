@@ -157,6 +157,32 @@ public class BalloonOverlaysTest {
 		assertTrue(out, out.contains("A comment."));
 	}
 
+	/**
+	 * gold-n3's ref-only: a comment with a reference and no range gets "[]" at the reference, as an empty range, from
+	 * both Words (Jason, 2026-12-12: "yes, fix the Windows ref-only brackets as a follow-up").
+	 */
+	@Test
+	public void aReferenceAloneIsBracketed() throws Exception {
+		String fo = fo(para("<fo:inline>a reference </fo:inline>" + w("0-ref") + "<fo:inline> and no range</fo:inline>"));
+		for (Target target : Target.values()) {
+			BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP", "No range." } }),
+					target, Arrays.asList(0), fo);
+			Document doc = parse(plan.apply(fo, anchors(new Anchor(CommentMarkers.refId(0), 0, 0, 150, 113.84, 129.7)),
+					heights(plan.lineHeight, 1)));
+			NodeList marks = doc.getElementsByTagNameNS("http://www.w3.org/2000/svg", target == Target.MAC ? "polyline" : "path");
+			List<String> brackets = new ArrayList<>();
+			for (int i = 0; i < marks.getLength(); i++) {
+				Element m = (Element) marks.item(i);
+				if (m.getAttribute("stroke-dasharray").isEmpty()) brackets.add(m.getAttribute(target == Target.MAC ? "points" : "d"));
+			}
+			assertEquals(target + ": " + brackets, 2, brackets.size());
+			// Windows' bars at the reference; the Mac's "[" half a unit before it, its "]" a unit and a half after
+			for (String b : brackets) {
+				assertTrue(target + ": " + b, target == Target.MAC ? b.contains("149.88,") || b.contains("150.36,") : b.contains("150 "));
+			}
+		}
+	}
+
 	/** The overlay is the page's static content, named by its index, before the flow. */
 	@Test
 	public void theOverlayIsItsPagesStaticContentBeforeTheFlow() throws Exception {

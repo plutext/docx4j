@@ -924,8 +924,8 @@ public final class BalloonOverlays {
 				// a range ending straight after a table: Word draws its "[" and tints it to the table's end (gold-n5's
 				// cell-to-body; CommentMarkers.deadEnd left its tint end there)
 				if (!live && s != null && e == null && markers.containsKey(CommentMarkers.tintEndId(c))) laid.deadStart = s;
-				// the Mac draws a reply's range once, in its parent's ink (reply-live), and a reference alone as "[]" there
-				// (ref-only, as Windows does too)
+				// the Mac draws a reply's range once, in its parent's ink (reply-live); both Words draw a reference alone
+				// as "[]" there, as an empty range (gold-n3's ref-only)
 				laid.overParent = overParent;
 				if (s == null && e == null && r != null) laid.refOnly = r;
 				// a thread's balloons together, its first first, where they share a line
@@ -941,7 +941,7 @@ public final class BalloonOverlays {
 				for (Laid l : page.getValue()) {
 					String ink = hex(l.item.balloon.ink);
 					if (decor.mac && l.overParent) continue;
-					if (decor.mac && l.refOnly != null) {
+					if (l.refOnly != null) {
 						Anchor ra = l.refOnly;
 						if (!Double.isNaN(ra.top()) && !Double.isNaN(ra.x)) {
 							double h = lineBox(markers.get(ra.id));
