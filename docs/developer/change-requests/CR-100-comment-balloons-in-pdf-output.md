@@ -1,6 +1,7 @@
 # CR-100: comment balloons in PDF output, as Word prints them with markup
 
-Status: ACCEPTED 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
+Status: ACCEPTED 2026-12-11; phases 2a to 2c built, 2b's and 2c's exits met 2026-12-12 (2b's with one known exception, §5),
+landing with the fork's 2.12-docx4j.4 release; phases 3 and 5 to come. Accepted 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
 as recommended"): D1 (a), D2 (a), D3 (a) with the cells question answered (§3.2a), D4 (a), D5 (a) sized first, D6 (a),
 D7 (a). Phase 1 started 2026-12-11 (Jason: "Merge the 7 moved documents' goldens into the corpus, then start  The
 Windows probe round (CR-100 phase 1)"): bridge round gold-n2 ordered 13:35 AEDT, superseded by gold-n3 (§6); gold-n3 ran and is read (§3.5); the set ndb-commented is written. D7
@@ -765,8 +766,11 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
     dotted connector in each PDF, Word's and docx4j's: the connector starts on that line's bottom and meets the box
     4.56 below its top. It matches Word's where its bottom is within 0.5pt of Word's and its text is the same.
   - **Page:** every balloon is on Word's page wherever its anchor line is on Word's page in docx4j's PDF.
-  - **Top:** a box's top is within 0.5pt of Word's on paper wherever its own anchor line matches Word's, and so do
-    the anchor lines of every box above it in its stack (boxes under 3pt apart).
+  - **Top:** a box's top, less its anchor line's baseline, is within 0.5pt of Word's on paper. It's judged wherever its
+    own anchor line matches Word's, and so do the anchor lines of every box above it in its stack (boxes under 3pt
+    apart). Relative to the anchor line, decided 2026-12-12 (Jason: "For 115a9fa36c, (a) judge each balloon's top
+    relative to its anchor line's baseline"), so that a body offset under the anchor match isn't carried into the
+    box. Until then the absolute top was judged.
   - Other balloons are counted, not judged: theirs are body causes, which belong to the fidelity register. In a stack
     pushed up from the band's foot a body line below can move a box too; such a failure is read, not excused.
   - 0.5pt is about three of Word's 1/300in units on paper (0.18 each at k 0.76). Word snaps its boxes to those units
@@ -795,17 +799,12 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
         7.08, and this box didn't move.
 
     At c158f2fc3, before gold-n8's line model, it judges 371 boxes and 56 fail.
-  - **Judged relative to the anchor line:** the box's top less its anchor line's baseline, docx4j's against Word's,
-    within 0.5. The exit is then met:
-    - on the 118, 380 of 381 within 0.5, the other the known exception;
-    - on the 54 probes, 158 of 158.
-    (`exit2b_rel.py --rel`, in the session's scratch; to go into `exit2b.py` if adopted.)
-  - **So 2b's exit is not met as written, by 115a9fa36c's body; judged relative to the anchor line, it is met.**
-    Decision for Jason:
-    - **(a) recommended:** restate the top rule relative to the anchor line's baseline. It then judges the balloon,
-      not the body, as the rule intends, and a body offset under the 0.5 anchor match no longer carries into the
-      box;
-    - **(b):** name 115a9fa36c a second exception.
+  - **Judged relative to the anchor line, as the rule now reads** (`exit2b.py`; `--abs` gives the absolute top):
+    - gate x703: on the 118, 380 of 381 tops within 0.5, the other the known exception; on the 54 probes, 158 of
+      158;
+    - at c158f2fc3 it judges 371 and 74 fail, where the absolute top failed 55. The relative rule is the stricter:
+      a box's own error no longer cancels against its line's.
+  - **2b's exit is met** (2026-12-12, gate x703), with 29e129626a's WW2R1 the one known exception.
 - **2c, the page's foot:** the gold-n4 probes' push-up, cut, "..." box and fall-back states, exactly.
 - **Probes:** phase 1's Windows rounds (gold-n3, gold-n4, gold-n5, gold-n6) are kept as the regression set
   (`docx4j-layout-fidelity` `Corpus.java`).
@@ -930,7 +929,8 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
      - the placement and overlays;
      - the third layout for NUMPAGES documents, with its invariant check;
      - anchors in body text and table cells only;
-     exit as §5 (0.5pt, decided 2026-12-12; at d8980b4e9 met but for two balloons, §5).
+     exit as §5 (0.5pt relative to the anchor line, decided 2026-12-12): **met** at f4b9d9bc5 (gate x703), 29e129626a's
+     WW2R1 a known exception.
      **Built 2026-12-11** (Jason, 20:55: "continue CR-100 and chase the 12-thread FO race"), `BalloonOverlays` and
      `AnchorPositions`; in `FORendererApacheFOP.render`, after the page-count pass:
        - a layout of the document to nowhere reports each marker's page and line (the fork's listener, set
