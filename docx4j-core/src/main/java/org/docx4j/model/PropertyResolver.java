@@ -328,24 +328,32 @@ public class PropertyResolver {
 	
 	private void init() throws Docx4JException {
 
-		try {
-			defaultParagraphStyleId = this.styleDefinitionsPart.getDefaultParagraphStyle().getStyleId();
-		} catch (NullPointerException npe) {
-			log.warn("No default paragraph style!!");
-		}
-		// the declared default character style, else the id StyleDefinitionsPart gives the one it would
-		// make: not getDefaultCharacterStyle(), which adds that style to a styles part that has none, so that
-		// resolving changes nothing in the package (REQ-204: the text model and its inspector, CR-050)
+		/* The default styles are found by scanning the styles list, so the scans hold the lock a caller
+		 * adding a style holds (Threads, above), as the resolver's other scans do.  Without it a style
+		 * added while the package's shared resolver was being built threw
+		 * ConcurrentModificationException here (PropertyResolverConcurrencyTest, about 1 run in 6,
+		 * 2026-12-13).  @since 17.3.9 */
 		org.docx4j.wml.Styles declared = this.styleDefinitionsPart.getJaxbElement();
-		if (declared != null) for (Style s : declared.getStyle()) {
-			if (s.isDefault() && "character".equals(s.getType())) {
-				defaultCharacterStyleId = s.getStyleId();
-				break;
+		Object lock = declared == null ? new Object() : declared.getStyle();
+		synchronized (lock) {
+			try {
+				defaultParagraphStyleId = this.styleDefinitionsPart.getDefaultParagraphStyle().getStyleId();
+			} catch (NullPointerException npe) {
+				log.warn("No default paragraph style!!");
 			}
+			// the declared default character style, else the id StyleDefinitionsPart gives the one it would
+			// make: not getDefaultCharacterStyle(), which adds that style to a styles part that has none, so that
+			// resolving changes nothing in the package (REQ-204: the text model and its inspector, CR-050)
+			if (declared != null) for (Style s : declared.getStyle()) {
+				if (s.isDefault() && "character".equals(s.getType())) {
+					defaultCharacterStyleId = s.getStyleId();
+					break;
+				}
+			}
+			if (defaultCharacterStyleId == null) defaultCharacterStyleId = "DefaultParagraphFont";
+			Style defaultTableStyle = this.styleDefinitionsPart.getDefaultTableStyle();
+			defaultTableStyleId = defaultTableStyle == null ? null : defaultTableStyle.getStyleId();
 		}
-		if (defaultCharacterStyleId == null) defaultCharacterStyleId = "DefaultParagraphFont";
-		Style defaultTableStyle = this.styleDefinitionsPart.getDefaultTableStyle();
-		defaultTableStyleId = defaultTableStyle == null ? null : defaultTableStyle.getStyleId();
 
 		// [MS-DOCX] overrideTableStyleFontSizeAndJustification: see tableStyleSizeJcException
 		CompatibilityOptions compat = CompatibilityOptions.of(wordMLPackage);

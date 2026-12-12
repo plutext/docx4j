@@ -307,7 +307,16 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 			createCellProperties(cellProperties, tblPrEx);
 			cellPropertiesRowSize = cellProperties.size();
 				
-			
+
+			// the grid columns this row's cells occupy (w:gridBefore/w:gridAfter leave the rest empty)
+			int rowFirstCol = Integer.MAX_VALUE, rowLastCol = -1;
+			for (TableModelCell c : rowModel.getRowContents()) {
+				if (c == null || c.isDummyBefore() || c.isDummyAfter()) continue;
+				rowFirstCol = Math.min(rowFirstCol, c.getColumn());
+				rowLastCol = Math.max(rowLastCol, c.getColumn() + c.getExtraCols());
+			}
+			if (rowLastCol < 0) { rowFirstCol = 0; rowLastCol = table.getColCount() - 1; }
+
 			for (TableModelCell cell : rowModel.getRowContents()) {
 				// process cell
 				
@@ -329,7 +338,8 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 					row.appendChild(cellNode);
 					//Apply cell style
 					createCellBorderProperties(cellProperties, rowBorders,
-							rowIndex, table.getRows().size(), cell, table.getColCount());
+							rowIndex, table.getRows().size(), cell, table.getColCount(),
+							rowFirstCol, rowLastCol);
 					// the table style's conditional formatting for this cell, in precedence
 					// order, between the table's own borders and the cell's own w:tcPr
 					createConditionalCellProperties(cellProperties, table, rowIndex, cell,
@@ -2047,6 +2057,21 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 			PropertyFactory.createPropertiesTable(tableProperties, table.getEffectiveTableStyle().getTcPr());
 		}
 		
+		/* In the collapsed model the table's own borders are already on its cells
+		 * (createCellBorderProperties: the outer definitions on the cells of the table's
+		 * edge, where the cell's own w:tcBorders overrides them, as in Word).  A copy left
+		 * on the table would enter the renderer's collapse as well, where the wider border
+		 * wins (XSL 1.1 6.7.10, CSS 2.1 17.6.2.1): a double sz=6 table border (2.25pt)
+		 * beat cells which state single sz=6 on every edge, and drew a double frame where
+		 * Word draws the cells' single rules (bench convert_1000 f7bf118807, -14).
+		 * The separate model (w:tblCellSpacing) keeps its table border: that is the frame
+		 * outside the spaced cells.  @since 17.3.9 */
+		if (table.getCellSpacingTwips() < 0 && table.isDrawTableBorders()) {
+			for (int i=tableProperties.size()-1; i>=0; i--) {
+				if (tableProperties.get(i) instanceof AbstractBorder) tableProperties.remove(i);
+			}
+		}
+
 		// vAlign fix: match Word's default of top
 		if (table.getEffectiveTableStyle().getTcPr()==null
 				|| table.getEffectiveTableStyle().getTcPr().getVAlign()==null) {
@@ -2186,12 +2211,25 @@ public abstract class AbstractTableWriter extends AbstractSimpleWriter {
 	 */
 	protected void createCellBorderProperties(List<Property> properties, TblBorders tblBorders,
 			int rowIndex, int rowCount, TableModelCell cell, int colCount) {
+		createCellBorderProperties(properties, tblBorders, rowIndex, rowCount, cell, colCount, 0, colCount - 1);
+	}
+
+	/**
+	 * As above, where the row's cells occupy grid columns {@code rowFirstCol} to
+	 * {@code rowLastCol} only (w:gridBefore, w:gridAfter): the row's outermost cells take
+	 * the table's left and right borders.  Since the table's own borders are no longer
+	 * written on the table in the collapsed model, nothing else draws that edge.
+	 *
+	 * @since 17.3.9
+	 */
+	protected void createCellBorderProperties(List<Property> properties, TblBorders tblBorders,
+			int rowIndex, int rowCount, TableModelCell cell, int colCount, int rowFirstCol, int rowLastCol) {
 		if (tblBorders == null || cell == null) return;
 		boolean firstRow = rowIndex <= 0;
 		boolean lastRow  = rowIndex + cell.getExtraRows() >= rowCount - 1;
 		int col = cell.getColumn();
-		boolean firstCol = col <= 0;
-		boolean lastCol  = col + cell.getExtraCols() >= colCount - 1;
+		boolean firstCol = col <= Math.max(0, rowFirstCol);
+		boolean lastCol  = col + cell.getExtraCols() >= Math.min(colCount - 1, rowLastCol);
 
 		CTBorder top    = firstRow ? tblBorders.getTop()    : tblBorders.getInsideH();
 		CTBorder bottom = lastRow  ? tblBorders.getBottom() : tblBorders.getInsideH();

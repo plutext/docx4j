@@ -59,12 +59,18 @@ Changes in Version 17.3.9
 - A floating table that a document compare left with rows kept and inserted by turns is split there, as Word splits it on opening the document, into tables at the same position, each on its own cells' columns; Word places them as page-anchored tables are placed, and draws touching ones anchored to the text over one another. A tracked change of a table's properties alone, which Word drops on opening, no longer splits a table (CR-032).
 - Where a table row splits at a page's foot, the last paragraph kept on the page must fit with its space after, as Word lays it out; the line went on the page if its text fitted, a line more than Word's (CR-032).
 - Conversions on several threads at once measure text correctly. They shared each font, and measuring a character recorded it in the font's subset without a lock, so a conversion could read another character's width (wrong table columns, letter-spacing or tab leaders) or skip a table's autofit or a floating table altogether. Since 17.0.5.
+- A table's own outer border no longer draws over a cell's border on the table's edge: where the table states a double border and each cell a single one, the cells' single rules are drawn, as in Word; the table's double frame was drawn and pushed the text down. A row starting or ending with empty grid columns (`gridBefore`, `gridAfter`) takes the outer border on its outermost cells.
+- A picture positioned on the page goes to the page its paragraph's first line goes to; where that line moved to the next page, the picture could be drawn on the page before, over another.
 
 ### HTML output
 - Touching tables are written as one `table` where Word draws them as one, as for PDF: one grid uniting their columns, the first's header rows in `thead` and the second's borders on its own cells. The same property turns this off (CR-098).
+- A table's outer border is written on its edge cells only, as for PDF, so a cell's own border there is the one drawn.
 
 ### Markdown
 - Importing Markdown, two tables in a row get an empty paragraph between them. Word read them as one table, since they share a style (CR-098).
+
+### Other
+- `PropertyResolver` no longer throws `ConcurrentModificationException` when a style is added, holding the styles list's monitor, while another thread first gets the package's resolver.
 
 ### Fonts
 - Font discovery is deterministic. A family found in more than one place (docx4j's font jars, installed copies, a variable font) takes all its faces from one source: the one with the most of the four faces Word uses, then docx4j's jars before installed copies (`docx4j.fonts.preferInstalled=true` reverses that), then by path; each such family is logged at INFO. Until now which copy was used turned on the order the file system listed its folders in, so one document could render differently on two machines with the same fonts, and a family could mix copies.

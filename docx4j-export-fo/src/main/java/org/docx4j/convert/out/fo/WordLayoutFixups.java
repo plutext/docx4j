@@ -2845,6 +2845,18 @@ public final class WordLayoutFixups {
 				wrapper.setAttribute(HINT_CELL_EXTENT, pt(off + h));
 			}
 			if (pageY && inCell == null) marginY(doc, firstElementChild(wrapper), g.getAttribute(HINT_ANCHOR_MARGIN_Y));
+			/* A page-positioned picture goes with its paragraph's first line, as a box does
+			 * (anchorTextBox, K9): its holder has no height, so with no keep FOP may leave it
+			 * at the foot of a page whose last line the paragraph does not fit, and a fixed
+			 * container paints on its holder's page.  Bench convert_1000 30aaf19677: the
+			 * paragraph's line went to page 2, the picture was drawn at page 1's margin top,
+			 * over another, and page 2 had no wrap (Word: page 2).  With an obstacle band
+			 * reaching below the page's last line the fork's breaker still drops the keep
+			 * there (handed to the fork session, 2026-12-13).  @since 17.3.9 */
+			if (pageY && inCell == null) {
+				wrapper.setAttribute("keep-with-next.within-page", "always");
+				wrapper.setAttribute("keep-with-next.within-column", "always");
+			}
 			// on the fork's obstacles the page's lines wrap round it (CR-032 phase 5), behind the
 			// text as well (above)
 			if (pageY && ("square".equals(wrapKind) || "topAndBottom".equals(wrapKind))
