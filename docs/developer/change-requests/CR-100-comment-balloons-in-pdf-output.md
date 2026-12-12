@@ -425,9 +425,8 @@ drawn; Tahoma's 8):
   gap that much shorter: 0.93, as on the 118's A4 pages (32 gaps). The tops don't depend on it.
 - **Whole units:** every gap and box height is a whole number of 1/300in units in page units, before the scale. Gaps
   are 6 on Letter at k 228 and 5 on A4 at k 226 (7 and 6 where the rounding falls so). Identical one-line boxes
-  alternate 67 and 68 on Letter (68 and 69 on A4), positions rounded from a fractional pitch. What makes the gap 6 or
-  5 is open: the scale, the paper's height or a rounding. Separating them would take a round over more geometries
-  (§6, 2c's follow-up).
+  alternate 67 and 68 on Letter (68 and 69 on A4), positions rounded from a fractional pitch. Whether the gap is 6 or
+  5 depends on the printer's grid: on a 600 dpi printer, Letter and A4 draw the same gap (gold-p1, below).
 - **One-line boxes on Letter:** Segoe UI over Aptos 12.380, over Calibri 12.279 (the 118's 12.30), over Times New
   Roman 11.952, over Arial 11.860, over Cambria 11.966. An Arial or Times New Roman label over either 11.409; Tahoma
   8pt over Calibri 10.775.
@@ -436,6 +435,43 @@ drawn; Tahoma's 8):
 - **The text's face is the comment's:** CommentText's, through its chain to Normal and the document's defaults (from-
   normal and from-commenttext are Calibri over Aptos defaults), and a run's own (from-run). Its size stays
   BalloonText's: runs at 16pt are drawn at 6.936 like the rest (run-size).
+
+**The printer (bridge round gold-p1, 2026-12-12; Jason: "yes and yes", to a round that cuts these probes on another
+printer).**
+- **The cuts:**
+  - gold-n8's 18 stack probes and gold-n4's 8 foot probes, byte for byte, cut again with Microsoft Print to PDF as
+    Windows' default printer. It is 600 dpi, against the C2255's 300, and its default paper is Letter.
+  - 14 body probes with markup off, cut on both printers.
+  - The C2255 was then restored. gold-n8's controls matched glyph for glyph. Word 20440.
+- **Tools:** `pane.py`, `footcmp.py` and `stackread.py`, archived in `~/claude-scratch-archive/docx4j/cr100/printer/`.
+
+Word lays the markup out in page units, which the printer doesn't change, and draws it on the printer's grid:
+- **The same on both printers:**
+  - every box's lines;
+  - in the foot probes, the boxes, the words and the "..." boxes (line-30's 30 balloons, 19 of them cut);
+  - the stacks' tops in page units, within 0.21 across all 756 boxes;
+  - the one-line pitch (17.63 page units), the line pitch and the first baseline.
+- **The scale** is a whole number of the printer's pixels.
+  - Letter with 1in margins takes 455/600 (0.7583) on Print to PDF, where the C2255 takes 228/300 (456/600).
+  - A4 with 72pt takes 452/600, which is the C2255's 226/300.
+  - §3.5's law, `floor(300·Wpx/(Wpx − mrpx + 1101))/300`, would give 456 for Letter at 600 dpi, with its 1101
+    doubled to 2202. Both pages need the constant in (2210.5, 2224.4] at 600 dpi.
+  - So §3.5's table of 21 geometries holds for the C2255 only.
+  - Near the band's foot, the smaller scale draws boxes up to 1.5 higher on paper.
+- **The text's drawn size** is BalloonText's, rounded to the printer's pixels: 9pt is drawn at 9.0 (75px at 600),
+  where the C2255 draws 9.12 (38px). The layout still uses 9.
+- **The gap is the printer's rounding.**
+  - Print to PDF: 0.84 on paper on both papers (sd 0.04; 507 gaps on Letter, 195 on A4).
+  - The C2255: 1.12 on Letter and 0.94 on A4.
+  - The box bottoms move with the gap; the tops don't.
+- **The body text, outside this CR, for the fidelity work:**
+  - Print to PDF matches the Apeos (600 dpi, the September cuts) to 0.03pt on all 19,151 words.
+  - Against the C2255, every line breaks at the same word, and no line moves 0.5pt or more.
+  - Font sizes and the page's width are in the printer's pixels too: A4 is 595.32 at 600 dpi, and 595.2 or 595.44
+    at 300.
+  - Two of the 14 probes end in a paragraph that holds only a page break. Both now gain a blank last page, on both
+    printers, which the October cuts don't have. That comes from today's Word or the golden script, not the
+    printer.
 
 ### 3.6 Word for Mac 16.115.3 on the same probes (2026-12-11)
 
@@ -1009,8 +1045,9 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
      Left open:
      - a run's own face (from-run, and the 118's 115a9fa36c);
      - A4's taller box and shorter gap: 5 units where Letter's is 6 (§3.5). The bottoms are 0.18 short on paper and
-       the tops unaffected. It needs a geometry axis in a round, best folded into the next CR-100 round. Snapping the
-       boxes to Word's units would also take the one-unit alternation out of the per-box error;
+       the tops unaffected. gold-p1 shows the cause is the printer's grid (§3.5), so no geometry round is needed.
+       Matching it means rounding the box edges to the golden printer's pixels. That would also take the one-unit
+       alternation out of the per-box error;
      - the baseline's dependence on the face.
 
      **Gate x700/x701** (fs60, fork r134), with x698/x699 (the 5.515 pad) between:
