@@ -27,7 +27,9 @@ import java.util.Map;
  *   exactly), but no law of that family fits all 21 exactly ({@link #topMeasured} false);</li>
  *   <li>the section's {@code w:right} on every page: mirror margins, gutters and gutterAtTop leave k, the top and the
  *   pane where they are (gold-n7);</li>
- *   <li>a page holding two sections takes the first's (gold-n7, sect-continuous);</li>
+ *   <li>a page holding two sections takes the first's, and a page starting in the second takes the second's: the
+ *   section owning the page's first line (gold-n7, sect-continuous; the Mac too), where {@link CommentMarkup} gives a
+ *   merged run's part page masters of its own;</li>
  *   <li>the content from x 0;</li>
  *   <li>the pane from W &#x2212; mr + 7.16 to W &#x2212; mr + 266.7 in page units (past the paper's edge by up to 1.1pt),
  *   from 0.03 below the content's top, k H + 0.19 tall.</li>
@@ -39,11 +41,13 @@ import java.util.Map;
  *   from the table (jubarte's and 16.115.3's), else where the unfloored fit centres the page, 0.54 lower, snapped down to
  *   1/300in (one unit off on 5 of 13);</li>
  *   <li>past the law's range the scale is held at floor(300 (W &#x2212; 8.16) / W) (296/300 on Letter: gold-n9's rm-288 and
- *   rm-360), the top centring it by the same law, the pane from W &#x2212; mr + 6.97 to the page's right edge;</li>
+ *   rm-360), the top centring it by the same law, the pane from its usual left to the page's right edge;</li>
  *   <li>the content from x = 0.24 floor(14 (300 &#x2212; k300) / k300): 1.44 at 201 and 210, 1.20 at 213 and 215, 0.96
  *   from 223 to 233, 0.72 from 238 to 246, 0 at 296;</li>
- *   <li>the pane from ceil((W &#x2212; mr) 300/72 + 29) of Word's 1/300in units (0.24 page units) from the page's left,
- *   1081 of them wide (259.44; A5 1080), exactly k H tall (17 of 18 geometries).</li>
+ *   <li>the pane from ceil((W &#x2212; mr) 300/72 + 29) of Word's 1/300in units (0.24 page units) from the page's left, to
+ *   round((W &#x2212; mr) 300/72 + 29.4 + 259.4/0.24): 259.4 wide from 7.056 into the margin, its edges on the grid, so
+ *   1081 units (259.44) on 16 geometries and 1080 on A5, whose (W &#x2212; mr) 300/72 is 1448.125 (CR-100 &#xa7;3.8); exactly
+ *   k H tall (17 of 18 geometries).</li>
  *   </ul></li>
  * </ul>
  *
@@ -139,8 +143,8 @@ public final class MarkupGeometry {
 			// the pane exactly k H tall, H in Word's 300 dpi pixels (A4's 841.92 and, landscape, 595.2: scale-a4 and
 			// scale-a4-landscape)
 			double hWord = px(H) * 72 / 300.0;
-			return new MarkupGeometry(target, k300, top, t != null, macX(k300), paneLeft, paneLeft + 1081 * 0.24, 0,
-					(hWord - H) * k300 / 300.0, H);
+			return new MarkupGeometry(target, k300, top, t != null, macX(k300), paneLeft,
+					macPaneRight(wTwips, rightTwips), 0, (hWord - H) * k300 / 300.0, H);
 		}
 		// floor(300 Wpx / (Wpx - mrpx + 1101)) in Word's 300 dpi pixels, exactly
 		long wpx = px(W), mrpx = px(mr);
@@ -166,6 +170,17 @@ public final class MarkupGeometry {
 	static double macPaneLeft(int wTwips, int rightTwips) {
 		long n = 5L * (wTwips - rightTwips); // (W - mr) * 300/72 = twips * 5/24
 		long units = Math.floorDiv(n + 23, 24) + 29;
+		return units * 0.24;
+	}
+
+	/**
+	 * Word for Mac's pane's right in page units: round((W &#x2212; mr) 300/72 + 29.4 + 259.4/0.24) units of 0.24, the pane
+	 * 259.4 wide from 29.4 units right of the margin with its right edge on the grid: 1081 units from its left on 16 of
+	 * the 17 geometries measured, 1080 on A5 (CR-100 &#xa7;3.8). In 120ths of a unit: (W &#x2212; mr) 300/72 is 25 twips,
+	 * 29.4 + 259.4/0.24 is 133228, and rounding half up adds 60.
+	 */
+	static double macPaneRight(int wTwips, int rightTwips) {
+		long units = Math.floorDiv(25L * (wTwips - rightTwips) + 133228 + 60, 120);
 		return units * 0.24;
 	}
 

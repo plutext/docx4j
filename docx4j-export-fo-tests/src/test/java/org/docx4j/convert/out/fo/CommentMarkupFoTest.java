@@ -17,6 +17,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.docx4j.Docx4J;
+import org.docx4j.Docx4jProperties;
 import org.docx4j.XmlUtils;
 import org.docx4j.convert.out.ConversionReport;
 import org.docx4j.convert.out.FOSettings;
@@ -163,6 +164,50 @@ public class CommentMarkupFoTest {
 		String t = attr(fo, "s1-simple", "paint-transform");
 		assertTrue(fo, t != null && t.startsWith("0.74666667 0.96 "));
 		assertEquals(100.8, Double.parseDouble(t.split(" ")[2]), 1e-6);
+	}
+
+	/**
+	 * A run of continuous sections whose right margins differ (gold-n7's sect-continuous-narrow): Word scales a page by
+	 * the section owning its first line, so the second part has page masters of its own with its scale, chosen by the
+	 * content a page starts with; the sequence's own take the first part's. Without balloons a part differing only in
+	 * its right margin has none, as before (CR-100 §3.5).
+	 */
+	@Test
+	public void aContinuousRunsPartsEachTheirOwnScale() throws Exception {
+		RendererHints.set(Arrays.asList("page-paint-transform"));
+		Docx4jProperties.setProperty(PAGE_MASTER_BY_CONTENT, "true");
+		try {
+			String fo = fo(balloons(), continuous(), Docx4J.FLAG_NONE);
+			assertEquals(fo, "0.76 0 94.56", attr(fo, "s1-simple", "paint-transform"));
+			assertEquals("72pt", attr(fo, "s1-simple", "markup-right-margin"));
+			// Letter with 36pt: 218/300, the top 451px
+			assertEquals(fo, "0.72666667 0 108.24", attr(fo, "s1-p2-simple", "paint-transform"));
+			assertEquals("36pt", attr(fo, "s1-p2-simple", "markup-right-margin"));
+			fo = fo(Docx4J.createFOSettings(), continuous(), Docx4J.FLAG_NONE);
+			assertFalse(fo, fo.contains("s1-p2"));
+		} finally {
+			Docx4jProperties.getProperties().remove(PAGE_MASTER_BY_CONTENT);
+		}
+	}
+
+	private static final String PAGE_MASTER_BY_CONTENT = "docx4j.convert.out.fo.wordLayout.pageMasterByContent";
+
+	/** Letter, the commented paragraph at a 1in right margin, then a continuous section at 0.5in. */
+	private static WordprocessingMLPackage continuous() throws Exception {
+		WordprocessingMLPackage pkg = pkg(true, false);
+		SectPr sectPr = pkg.getMainDocumentPart().getJaxbElement().getBody().getSectPr();
+		SectPr first = XmlUtils.deepCopy(sectPr);
+		org.docx4j.wml.P brk = Context.getWmlObjectFactory().createP();
+		org.docx4j.wml.PPr ppr = Context.getWmlObjectFactory().createPPr();
+		ppr.setSectPr(first);
+		brk.setPPr(ppr);
+		pkg.getMainDocumentPart().getContent().add(brk);
+		SectPr.Type type = Context.getWmlObjectFactory().createSectPrType();
+		type.setVal("continuous");
+		sectPr.setType(type);
+		sectPr.getPgMar().setRight(BigInteger.valueOf(720));
+		pkg.getMainDocumentPart().addParagraphOfText("Section two, at 0.5in.");
+		return pkg;
 	}
 
 	@Test

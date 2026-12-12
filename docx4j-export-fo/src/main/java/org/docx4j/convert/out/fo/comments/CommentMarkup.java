@@ -49,8 +49,16 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Where it applies, each section's page masters ({@code s<n>}, {@code s<n>-...}) carry, in the word-layout
  * namespace, {@code docx4j:paint-transform="k tx ty"} (Word's PDF matrix, lower-left origin) and
- * {@code docx4j:markup-pane="x y width height"} (page units, top-left origin), from {@link MarkupGeometry}. A geometry
- * outside the measured table takes the approximate top and a report entry ({@value #TOP_APPROXIMATE}).</p>
+ * {@code docx4j:markup-pane="x y width height"} (page units, top-left origin), from {@link MarkupGeometry}, and
+ * {@code docx4j:markup-right-margin}, the right margin they were taken from, for the balloons. A geometry outside the
+ * measured table takes the approximate top and a report entry ({@value #TOP_APPROXIMATE}).</p>
+ *
+ * <p>Word scales a page by the section owning its first line: a page holding two sections takes the first's, and a
+ * page starting in a later one of a run of continuous sections takes that one's (gold-n7's sect-continuous-narrow and
+ * -wide, on Windows and the Mac). docx4j lays such a run out as one page-sequence, so where the scale applies a part of
+ * the run whose right margin differs has page masters of its own ({@code s<n>-p<m>-...},
+ * {@link #scalesPages}), chosen by the content a page starts with, and they take that part's right margin; the
+ * sequence's own masters take its first part's.</p>
  *
  * @since 17.3.9
  */
@@ -68,9 +76,10 @@ public final class CommentMarkup {
 	/** A section's paper and right margin are outside the measured table: the content's top is approximate. */
 	public static final String TOP_APPROXIMATE = "render.comments.top_approximate";
 	/**
-	 * A section's right margin is past the scale law's range: the page is drawn at full size, as Word draws it (gold-n9's
-	 * rm-288 and rm-360); Word's pane then fills the margin to the paper's edge and its boxes widen with it, which the
-	 * boxes here don't.
+	 * A section's right margin is past the scale law's range: the scale is held, as Word holds it (gold-n9's rm-288 and
+	 * rm-360: Windows draws the page at full size, the Mac at 296/300 on Letter), the pane fills the margin to the page's
+	 * edge and the boxes widen with it to 2.64 short of that edge. A balloon's text is laid out at its usual width: the
+	 * probes' lines are too short to show whether Word's widens too.
 	 */
 	public static final String SCALE_CLAMPED = "render.comments.scale_clamped";
 
@@ -137,6 +146,17 @@ public final class CommentMarkup {
 		return new ArrayList<>(ids);
 	}
 
+	/**
+	 * Whether this conversion scales its pages for the markup pane, so that a run of continuous sections whose right
+	 * margins differ needs page masters for each (the section wrappers, before the conversion's context): asked, in the
+	 * markup view, on the docx4j FO renderer, with a referenced comment.
+	 */
+	public static boolean scalesPages(FOSettings settings, WordprocessingMLPackage pkg) {
+		if (!asked(settings) || settings.getView() != TextView.MARKUP || pkg == null) return false;
+		if (!RendererHints.has(FopCapabilities.Capability.PAGE_PAINT_TRANSFORM.key())) return false;
+		return !references(pkg).isEmpty();
+	}
+
 	/** Whether this conversion draws the pane and the scale: asked, in the markup view, with a referenced comment. */
 	static boolean applies(AbstractWmlConversionContext context) {
 		if (!(context.getConversionSettings() instanceof FOSettings)) return false;
@@ -161,38 +181,58 @@ public final class CommentMarkup {
 		org.w3c.dom.NodeList spms = document.getElementsByTagNameNS(FO_NS, "simple-page-master");
 		List<org.docx4j.convert.out.common.ConversionSectionWrapper> sections = context.getSections().getList();
 		for (int i = 0; i < sections.size(); i++) {
-			PageDimensions page = sections.get(i).getPageDimensions();
+			org.docx4j.convert.out.common.ConversionSectionWrapper section = sections.get(i);
+			PageDimensions page = section.getPageDimensions();
 			if (page.getPgSz() == null || page.getPgSz().getW() == null || page.getPgSz().getH() == null) continue;
 			int right = page.getPgMar() == null || page.getPgMar().getRight() == null ? 1440
 					: page.getPgMar().getRight().intValue();
-			MarkupGeometry g = MarkupGeometry.of(target, page.getPgSz().getW().intValue(),
-					page.getPgSz().getH().intValue(), right);
-			if (g.scaleClamped) {
-				ConversionReport.warn(log, SCALE_CLAMPED, "section " + (i + 1) + ": paper "
-						+ page.getPgSz().getW() + " twips wide, right margin " + right
-						+ ": past the scale law's range; the page is drawn at full size, as Word draws it, but the "
-						+ "balloons at their usual width where Word widens them to the paper's edge");
-			}
-			if (!g.topMeasured) {
-				ConversionReport.warn(log, TOP_APPROXIMATE, "section " + (i + 1) + ": paper "
-						+ page.getPgSz().getW() + "x" + page.getPgSz().getH() + " twips, right margin " + right
-						+ ": the content's top is approximate (to 1/300in)");
-			}
-			String transform = num(g.k) + " " + num(g.tx) + " " + num(g.pdfTy());
-			String pane = num(g.paneXPage) + " " + num(g.paneYPage) + " " + num(g.paneWidthPage) + " "
-					+ num(g.paneHeightPage);
+			// the masters carry a merged run's reference part's margins (a multi-column part's, where there is one);
+			// the first part's are those less the header and footer's indent, 0 where nothing is merged
+			int first = right + page.getHeaderFooterIndentEnd();
+			java.util.Map<Integer, String[]> byRight = new java.util.HashMap<>();
 			String sectionName = "s" + (i + 1);
+			java.util.regex.Pattern partMaster = java.util.regex.Pattern.compile(
+					java.util.regex.Pattern.quote(sectionName) + "-p(\\d+)(-.*)?");
 			for (int m = 0; m < spms.getLength(); m++) {
 				org.w3c.dom.Element spm = (org.w3c.dom.Element) spms.item(m);
 				String name = spm.getAttribute("master-name");
 				if (!name.equals(sectionName) && !name.startsWith(sectionName + "-")) continue;
+				int mr = first;
+				java.util.regex.Matcher part = partMaster.matcher(name);
+				if (part.matches()) {
+					org.docx4j.wml.SectPr.PgMar pm = section.getPartVerticalMargins().get(Integer.valueOf(part.group(1)));
+					if (pm != null && pm.getRight() != null) mr = pm.getRight().intValue();
+				}
+				final int mrTwips = mr;
+				String[] g = byRight.computeIfAbsent(mrTwips,
+						r -> geometry(target, page, r, sectionName.substring(1)));
 				// declared on the master itself: a copy of the node into another document (the XSLT route) keeps only
 				// what the element carries
 				spm.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns:docx4j", WORD_LAYOUT_NS);
-				spm.setAttributeNS(WORD_LAYOUT_NS, "docx4j:paint-transform", transform);
-				spm.setAttributeNS(WORD_LAYOUT_NS, "docx4j:markup-pane", pane);
+				spm.setAttributeNS(WORD_LAYOUT_NS, "docx4j:paint-transform", g[0]);
+				spm.setAttributeNS(WORD_LAYOUT_NS, "docx4j:markup-pane", g[1]);
+				spm.setAttributeNS(WORD_LAYOUT_NS, "docx4j:markup-right-margin", num(mrTwips / 20.0) + "pt");
 			}
 		}
+	}
+
+	/** A section's paint transform and pane, with its right margin {@code right} twips; reported once each. */
+	private static String[] geometry(Target target, PageDimensions page, int right, String section) {
+		MarkupGeometry g = MarkupGeometry.of(target, page.getPgSz().getW().intValue(), page.getPgSz().getH().intValue(),
+				right);
+		if (g.scaleClamped) {
+			ConversionReport.warn(log, SCALE_CLAMPED, "section " + section + ": paper " + page.getPgSz().getW()
+					+ " twips wide, right margin " + right
+					+ ": past the scale law's range; the scale is held and the boxes widened, as Word draws them, "
+					+ "the balloons' text laid out at its usual width");
+		}
+		if (!g.topMeasured) {
+			ConversionReport.warn(log, TOP_APPROXIMATE, "section " + section + ": paper " + page.getPgSz().getW() + "x"
+					+ page.getPgSz().getH() + " twips, right margin " + right
+					+ ": the content's top is approximate (to 1/300in)");
+		}
+		return new String[] { num(g.k) + " " + num(g.tx) + " " + num(g.pdfTy()),
+				num(g.paneXPage) + " " + num(g.paneYPage) + " " + num(g.paneWidthPage) + " " + num(g.paneHeightPage) };
 	}
 
 	/** A length or factor as the FO writes it: up to 8 decimals, no trailing zeros. */

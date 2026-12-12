@@ -110,6 +110,8 @@ public final class BalloonOverlays {
 	/** Word's scale where its constants were read. */
 	private static final double K0 = 0.76;
 	static final double BOX_LEFT = 24.04, BOX_RIGHT = 256.94;
+	/** How far short of the page's right edge a box ends where the scale is held (both targets, gold-n9). */
+	static final double HELD_RIGHT = 2.64;
 	static final double BOX_STROKE = 0.36 / K0, RADIUS = 2.19 / K0, INSET = 3.27 / K0;
 	/**
 	 * The text's right limit inside the box, 0.8 on paper: Word's glyphs, at its device's advances, set about 0.9%
@@ -217,6 +219,21 @@ public final class BalloonOverlays {
 		double boxX(PageGeometry g) {
 			if (!mac || Double.isNaN(g.width) || Double.isNaN(g.rightMargin)) return g.paneX + boxLeft;
 			return Math.round((g.width - g.rightMargin) * 300 / 72 + 129) * U;
+		}
+
+		/**
+		 * The box's right on the page: {@code boxRight} less {@code boxLeft} from its left; where the scale is held
+		 * (the pane reaching the page's right edge, past the law's range), 2.64 short of that edge on both targets, the
+		 * box widened with the pane (gold-n9's rm-288 and rm-360: 609.36 on Letter, Windows at k 1 and the Mac at 296).
+		 */
+		double boxRightX(PageGeometry g, double x) {
+			if (held(g)) return Math.max(x, g.width - HELD_RIGHT);
+			return x + boxRight - boxLeft;
+		}
+
+		/** Whether the page's scale was held past the law's range: its pane ends at the page's right edge. */
+		static boolean held(PageGeometry g) {
+			return !Double.isNaN(g.width) && Math.abs(g.paneX + g.paneWidth - g.width) < 0.005;
 		}
 
 		/** The connector's knee: the Mac's round((W &#x2212; mr) 300/72 + 19) units and a half (a stroke's middle). */
@@ -974,7 +991,7 @@ public final class BalloonOverlays {
 			for (int pageIndex : overlaid) {
 				List<Laid> laid = byPage.getOrDefault(pageIndex, Collections.emptyList());
 				int sequence = !laid.isEmpty() ? laid.get(0).top.pageSequence : sequenceOf(anchors, pageIndex);
-				PageGeometry g = pages.geometry(sequence);
+				PageGeometry g = pages.geometry(sequence, anchors.pageMaster(pageIndex));
 				if (g == null) {
 					for (Laid l : laid) {
 						ConversionReport.warn(log, NOT_PLACED, "comment " + l.item.balloon.commentId
@@ -1085,7 +1102,7 @@ public final class BalloonOverlays {
 		/** A page's SVG (boxes, connectors, brackets) and its balloons' text. */
 		private void drawPage(Document doc, Element overlay, PageGeometry g, int pageIndex, List<Laid> laid,
 				List<Placed> placed, List<String> extra, AnchorPositions heights) {
-			double boxLeft = decor.boxX(g), boxRight = boxLeft + decor.boxRight - decor.boxLeft;
+			double boxLeft = decor.boxX(g), boxRight = decor.boxRightX(g, boxLeft);
 			StringBuilder svg = new StringBuilder();
 			if (extra != null) for (String s : extra) svg.append(s);
 			for (int i = 0; i < laid.size(); i++) {
@@ -1404,10 +1421,18 @@ public final class BalloonOverlays {
 			}
 		}
 
-		/** The geometry of the sequence's first page master, or null where it carries no paint transform. */
-		PageGeometry geometry(int sequence) {
+		/**
+		 * The geometry of the page master the page was laid out on ({@code master}, where the layout said: a merged
+		 * run's part's, CR-100 &#xa7;3.5), else of the sequence's first; null where it carries no paint transform.
+		 */
+		PageGeometry geometry(int sequence, String master) {
 			if (sequence < 0 || sequence >= sequences.size()) return null;
-			Element spm = simplePageMaster(sequences.get(sequence).getAttribute("master-reference"), 0);
+			Element spm = master == null ? null : masters.get(master);
+			if (spm != null && (!"simple-page-master".equals(spm.getLocalName())
+					|| !spm.hasAttributeNS(WORD_LAYOUT_NS, "paint-transform"))) {
+				spm = null;
+			}
+			if (spm == null) spm = simplePageMaster(sequences.get(sequence).getAttribute("master-reference"), 0);
 			if (spm == null) return null;
 			String pt = spm.getAttributeNS(WORD_LAYOUT_NS, "paint-transform");
 			String pane = spm.getAttributeNS(WORD_LAYOUT_NS, "markup-pane");
@@ -1423,7 +1448,9 @@ public final class BalloonOverlays {
 			PageGeometry g = new PageGeometry(h, top, bottom, k, h - k * h - pdfTy, Double.parseDouble(p[0]),
 					Double.parseDouble(p[2]));
 			g.width = length(spm.getAttribute("page-width"));
-			g.rightMargin = length(spm.getAttribute("margin-right"))
+			// the right margin the scale was taken from (a merged run's part's own, CommentMarkup), else the master's
+			String mr = spm.getAttributeNS(WORD_LAYOUT_NS, "markup-right-margin");
+			g.rightMargin = !mr.isEmpty() ? length(mr) : length(spm.getAttribute("margin-right"))
 					+ (rb == null ? 0 : length(rb.getAttribute("margin-right")));
 			return g;
 		}

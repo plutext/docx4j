@@ -109,6 +109,19 @@ public abstract class AbstractFOExporter extends AbstractWmlExporter<FOSettings,
 		}
 	}
 
+	/**
+	 * The section wrappers, with a merged continuous section whose right margin differs given page masters of its own
+	 * where comment balloons are drawn: Word scales each page for its markup pane by the right margin of the section
+	 * owning its first line (docx4j CR-100 &#xa7;3.5, gold-n7's sect-continuous-narrow and -wide, on Windows and the Mac),
+	 * and the scale is the page master's.  @since 17.3.9
+	 */
+	@Override
+	protected ConversionSectionWrappers createWrappers(FOSettings conversionSettings,
+			WordprocessingMLPackage preprocessedPackage) throws Docx4JException {
+		return org.docx4j.convert.out.common.CreateWrappers.process(preprocessedPackage, conversionSettings.getFeatures(),
+				org.docx4j.convert.out.fo.comments.CommentMarkup.scalesPages(conversionSettings, preprocessedPackage));
+	}
+
 	@Override
 	protected FOConversionContext createContext(
 			FOSettings conversionSettings, 

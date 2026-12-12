@@ -279,8 +279,20 @@ public class FORendererApacheFOP extends AbstractFORenderer { //implements FORen
 			// logged twice for each document with comments)
 			foUserAgent.getEventBroadcaster().addEventListener(event -> { });
 			if (Docx4jProperties.getProperty("docx4j.convert.out.fo.renderers.ConfiguredPDFDocumentHandler", true)) {
+				// each page's master, as the renderer chose it (by the content a page starts with, for a merged run's
+				// parts), so that its balloons take that master's scale (CR-100 §3.5)
+				final org.docx4j.convert.out.fo.comments.AnchorPositions pages
+						= listener instanceof org.docx4j.convert.out.fo.comments.AnchorPositions
+								? (org.docx4j.convert.out.fo.comments.AnchorPositions) listener : null;
 				foUserAgent.setDocumentHandlerOverride(
-						new ConfiguredPDFDocumentHandler(new IFContext(foUserAgent), settings.getFopConfig()));
+						new ConfiguredPDFDocumentHandler(new IFContext(foUserAgent), settings.getFopConfig()) {
+							@Override
+							public void startPage(int index, String name, String pageMasterName,
+									java.awt.Dimension size) throws org.apache.fop.render.intermediate.IFException {
+								if (pages != null) pages.pageMaster(index, pageMasterName);
+								super.startPage(index, name, pageMasterName, size);
+							}
+						});
 				fop = foUserAgent.newFop(MimeConstants.MIME_PDF, new NullOutputStream());
 			} else {
 				fop = fopFactory.newFop(MimeConstants.MIME_PDF, foUserAgent, new NullOutputStream());

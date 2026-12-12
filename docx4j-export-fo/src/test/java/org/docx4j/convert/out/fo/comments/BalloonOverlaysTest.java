@@ -183,6 +183,78 @@ public class BalloonOverlaysTest {
 		}
 	}
 
+	/** The drawn boxes' left and right edges, by their stroke's width (the "..." box's apart). */
+	private static List<double[]> boxEdges(Element root) {
+		List<double[]> out = new ArrayList<>();
+		NodeList rects = root.getElementsByTagNameNS("http://www.w3.org/2000/svg", "rect");
+		for (int i = 0; i < rects.getLength(); i++) {
+			Element r = (Element) rects.item(i);
+			if (!r.hasAttribute("rx")) continue;
+			double x = Double.parseDouble(r.getAttribute("x"));
+			out.add(new double[] { x, x + Double.parseDouble(r.getAttribute("width")) });
+		}
+		return out;
+	}
+
+	/**
+	 * A page takes the geometry of the master the layout put it on: a merged run's later part's ({@code s1-p2-simple},
+	 * its right margin 36pt) on page 1, the sequence's own on page 0 (CR-100 &#xa7;3.5, gold-n7's sect-continuous).
+	 */
+	@Test
+	public void aPageTakesItsOwnMastersGeometry() throws Exception {
+		String fo = fo(para(w("0-start") + "<fo:inline>one</fo:inline>" + w("0-end") + w("0-ref"))
+				+ para(w("1-start") + "<fo:inline>two</fo:inline>" + w("1-end") + w("1-ref")));
+		fo = fo.replace("</fo:layout-master-set>", "<fo:simple-page-master master-name=\"s1-p2-simple\""
+				+ " page-height=\"11in\" page-width=\"612pt\" margin-top=\"35.4pt\" margin-bottom=\"35.4pt\""
+				+ " docx4j:paint-transform=\"0.72666667 0 108.24\" docx4j:markup-pane=\"583.16 0.04128440 259.54 792.26\""
+				+ " docx4j:markup-right-margin=\"36pt\"><fo:region-body margin-top=\"36.6pt\" margin-bottom=\"36.6pt\"/>"
+				+ "</fo:simple-page-master></fo:layout-master-set>");
+		BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP", "One." },
+				{ "1", "Alice", "AP", "Two." } }), Target.WINDOWS, Arrays.asList(0, 1), fo);
+		AnchorPositions measured = anchors(new Anchor(CommentMarkers.startId(0), 0, 0, 72, 200, 215.9),
+				new Anchor(CommentMarkers.endId(0), 0, 0, 110, 200, 215.9),
+				new Anchor(CommentMarkers.startId(1), 1, 0, 72, 200, 215.9),
+				new Anchor(CommentMarkers.endId(1), 1, 0, 110, 200, 215.9));
+		measured.pageMaster(0, "s1-simple");
+		measured.pageMaster(1, "s1-p2-simple");
+		Document doc = parse(plan.apply(fo, measured, heights(plan.lineHeight, 1, 1)));
+		NodeList overlays = doc.getElementsByTagNameNS(FO_NS, "static-content");
+		List<Double> lefts = new ArrayList<>();
+		for (int i = 0; i < overlays.getLength(); i++) {
+			Element o = (Element) overlays.item(i);
+			if (!o.getAttribute("flow-name").startsWith(BalloonOverlays.OVERLAY_PREFIX)) continue;
+			for (double[] e : boxEdges(o)) lefts.add(e[0]);
+		}
+		assertEquals(lefts.toString(), 2, lefts.size());
+		java.util.Collections.sort(lefts);
+		assertEquals(lefts.toString(), 547.16 + BalloonOverlays.BOX_LEFT, lefts.get(0), 1e-9);
+		assertEquals(lefts.toString(), 583.16 + BalloonOverlays.BOX_LEFT, lefts.get(1), 1e-9);
+	}
+
+	/**
+	 * Past the law's range the scale is held and the box widened with the pane, to 2.64 short of the page's right edge,
+	 * on both targets (gold-n9's rm-288: 609.36 on Letter); its left as usual.
+	 */
+	@Test
+	public void aHeldScaleWidensTheBox() throws Exception {
+		String held = fo(para(w("0-start") + "<fo:inline>words</fo:inline>" + w("0-end") + w("0-ref")))
+				.replace("docx4j:paint-transform=\"0.76 0 94.56\"", "docx4j:paint-transform=\"1 0 0\"")
+				.replace("docx4j:markup-pane=\"547.16 0.03947368 259.54 792.25\"",
+						"docx4j:markup-pane=\"331.16 0.03 280.84 792.19\" docx4j:markup-right-margin=\"288pt\"");
+		for (Target target : Target.values()) {
+			BalloonOverlays.Plan plan = new BalloonOverlays.Plan(pkg(new String[][] { { "0", "Alice", "AP", "Note." } }),
+					target, Arrays.asList(0), held);
+			Document doc = parse(plan.apply(held, anchors(new Anchor(CommentMarkers.startId(0), 0, 0, 72, 200, 215.9),
+					new Anchor(CommentMarkers.endId(0), 0, 0, 110, 200, 215.9)), heights(plan.lineHeight, 1)));
+			List<double[]> boxes = boxEdges(doc.getDocumentElement());
+			assertEquals(target.toString(), 1, boxes.size());
+			assertEquals(target.toString(), 612 - 2.64, boxes.get(0)[1], 1e-9);
+			// the left: Windows' 24.04 into the pane; the Mac's round((W - mr) 300/72 + 129) units
+			assertEquals(target.toString(), target == Target.MAC ? 1479 * 0.24 : 331.16 + BalloonOverlays.BOX_LEFT,
+					boxes.get(0)[0], 1e-9);
+		}
+	}
+
 	/** The overlay is the page's static content, named by its index, before the flow. */
 	@Test
 	public void theOverlayIsItsPagesStaticContentBeforeTheFlow() throws Exception {

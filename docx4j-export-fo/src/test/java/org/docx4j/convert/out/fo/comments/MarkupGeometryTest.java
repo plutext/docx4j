@@ -119,6 +119,29 @@ public class MarkupGeometryTest {
 		assertEquals(734.31, a4.paneBottom, 0.005);
 	}
 
+	/**
+	 * The Mac's pane's right: 259.4 wide from 29.4 units into the margin, its right edge on the grid, so 1081 units from
+	 * its left, and 1080 on A5, whose (W - mr) 300/72 is 1448.125 (gold-n7's geo-a5: 1478 to 2558; CR-100 §3.8).
+	 */
+	@Test
+	public void macPaneRightOnTheGrid() {
+		assertEquals(3360 * 0.24, MarkupGeometry.macPaneRight(12240, 1440), 1e-9);
+		assertEquals(3291 * 0.24, MarkupGeometry.macPaneRight(11906, 1440), 1e-9);
+		assertEquals(4468 * 0.24, MarkupGeometry.macPaneRight(16838, 720), 1e-9);
+		assertEquals(3585 * 0.24, MarkupGeometry.macPaneRight(12240, 360), 1e-9);
+		assertEquals(2558 * 0.24, MarkupGeometry.macPaneRight(8391, 1440), 1e-9);
+		MarkupGeometry a5 = MarkupGeometry.of(Target.MAC, 8391, 11906, 1440);
+		assertEquals(201, a5.k300);
+		assertEquals(1080 * 0.24, a5.paneWidthPage, 1e-9);
+		// on paper, as Word for Mac draws it: 239.1024 to 412.7664
+		assertEquals(239.1024, a5.paneLeft, 1e-6);
+		assertEquals(412.7664, a5.paneRight, 1e-6);
+		for (int[] g : new int[][] { { 12240, 1440 }, { 11906, 1440 }, { 16838, 720 }, { 12240, 360 }, { 11906, 720 },
+				{ 15840, 1440 }, { 11906, 2160 } }) {
+			assertEquals(1081 * 0.24, MarkupGeometry.macPaneRight(g[0], g[1]) - MarkupGeometry.macPaneLeft(g[0], g[1]), 1e-9);
+		}
+	}
+
 	/** Past the law's range the Mac holds the scale at 296/300 on Letter, the content at x 0 (gold-n9's rm-288). */
 	@Test
 	public void macScaleHeldAt296() {

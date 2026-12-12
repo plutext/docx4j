@@ -63,6 +63,20 @@ public class CreateWrappers  extends ConversionFeatures {
 		ret = ConversionSectionWrapperFactory.process(wmlPackage, dummySections, dummyPageNumbering);
 		return ret;
 	}
+
+	/**
+	 * As {@link #process(WordprocessingMLPackage, Set)}, with merged continuous sections whose right margins differ
+	 * given page masters of their own where {@code rightMarginParts}
+	 * ({@link ConversionSectionWrapperFactory#process(WordprocessingMLPackage, boolean, boolean, boolean)}).
+	 *
+	 * @since 17.3.9
+	 */
+	public static ConversionSectionWrappers process(WordprocessingMLPackage wmlPackage, Set<String> features,
+			boolean rightMarginParts) throws Docx4JException {
+		checkParams(wmlPackage, features);
+		return ConversionSectionWrapperFactory.process(wmlPackage, !features.contains(PP_COMMON_CREATE_SECTIONS),
+				!features.contains(PP_COMMON_PAGE_NUMBERING), rightMarginParts);
+	}
 	
 
 }

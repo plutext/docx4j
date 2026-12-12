@@ -374,8 +374,9 @@ which don't  depend on the fork in the order you recommend", and D13 as decided)
   They scatter about ±2px around centring the scaled page, and no law of the forms tried fits all 21. The refit law
   floor((Hpx − Hpx·W/(W − mr + 267))/2 − 0.55) is exact on 19 and 1px off on 2. So the table is the rule, and a
   geometry outside it takes that law with a ConversionReport entry (0.24pt at most where the 21 are a guide).
-- **A page holding two sections** takes the first's k and top (sect-continuous-narrow and -wide, both ways). A paper
-  change at a section break takes the new paper's (sect-nextpage-a4).
+- **A page holding two sections** takes the first's k and top (sect-continuous-narrow and -wide, both ways), and the
+  next page, which starts in the second section, takes the second's (218 and 228): a page is scaled by the section
+  owning its first line. A paper change at a section break takes the new paper's (sect-nextpage-a4).
 - **Mirror margins, gutters, gutterAtTop:** none moves k, the top or the pane. Every page takes the section's
   `w:right`, an even page of mirrored margins included, so the pane stays where it is and the gap to the text grows.
 - **Columns and right-to-left:** nothing changes. The pane stays on the right for a bidi section in Hebrew, and the
@@ -505,9 +506,11 @@ What Word does:
   BalloonText's 9pt, and its lines are 8.88 on paper apart. Not modelled.
 - **Right margins of 4in and 5in** (rm-288, rm-360), past the scale law's range, which would give k over 1:
   - Word draws the page at full size: k 1, with the content at the paper's top-left.
-  - The pane runs from 7.08 into the margin to the paper's right edge, and the boxes widen with it: 24.02 inside
-    the pane, to 2.88 short of the paper's edge.
-  - docx4j holds k at 1 and reports it (`render.comments.scale_clamped`), but keeps the boxes at their usual width.
+  - The pane runs from 7.08 into the margin to 0.24 past the paper's right edge, and the boxes widen with it: 24.02
+    inside the pane, to 609.36 on Letter, 2.64 short of the paper's edge (2.88 short of the pane's).
+  - docx4j holds k at 1 and reports it (`render.comments.scale_clamped`). Since 2026-12-12 it widens the boxes to 2.64
+    short of the page's edge too (§6, phase 5's second follow-up). Whether Word lays a balloon's text out wider there
+    is unmeasured: the probes' lines are short.
 
 **Inks, tints and the faded form, read off gold-n3's PDFs of the 118 (2026-12-12, phase 3's audit; tools
 `~/claude-scratch-archive/docx4j/cr100/step3/`).** Colours in Windows' own HLS, whose channels run 0 to 240
@@ -782,7 +785,15 @@ Word's PDF into page units, the Mac's stroke widths through its transform; `mcom
 - **Past the law's range** (gold-n9's rm-288 and rm-360):
   - the Mac holds the scale at `floor(300 · (W − 8.16) / W)`, 296/300 on Letter, not Windows' 1;
   - the content at x 0, its top by jubarte's law with that scale (24 units);
-  - the pane from W − mr + 6.97 to the scaled page's right edge, the boxes widened with it.
+  - the pane from its usual left (W − mr + 6.96 on Letter) to the scaled page's right edge, the boxes widened with
+    it to 2.64 short of that edge in page units: 2539 units, 609.36, on Letter, where Windows' end too.
+- **The pane's width** is 259.4 page units from 29.4 units into the margin, its right edge rounded to the grid:
+  `round((W − mr)·300/72 + 29.4 + 259.4/0.24)` units. That is 1081 units from its left (`ceil(... + 29)`) on 16 of
+  the 17 geometries seen, and 1080 on A5, whose (W − mr)·300/72 is 1448.125 (1478 to 2558 units). The four fractions
+  seen (0, 0.125, 0.417, 0.917) allow that constant anywhere from 1110.08 to 1110.37; 259.4 wide gives 1110.23.
+- **A page holding two sections,** as on Windows (§3.5): the first section's scale on the page holding both, the
+  second's on the next page, which starts in it (sect-continuous-narrow 224 then 215, -wide 215 then 224).
+- **Mirror margins and gutters,** as on Windows: every page takes the section's `w:right` (mirror and mirror-gutter).
 - **More than about 44 one-line balloons** (gold-n7's many-60 and many-90): the Mac draws every box, with its text,
   down past the pane's foot to the paper's; Windows draws a box's text only within the pane and stops at the paper's
   foot. The Mac's "[n]" there pairs up crosswise (AP43 [44], AP44 [43]).
@@ -883,7 +894,9 @@ masters, the fixups read the header's static content, and the header and footer 
 
 **Geometry** (`org.docx4j.convert.out.fo.comments.MarkupGeometry`, unit-tested against the 21 geometries and the Mac's
 probes). The scale is the pixel law (§3.5, gold-n7), taken per section from the section's own paper and `w:right`; a
-page holding two sections takes the first's. The top is the measured table (21 geometries), else the approximate law
+page holding two sections takes the first's, and a page starting in a later one of a run of continuous sections takes
+that one's: where balloons are drawn, each such part has page masters of its own, chosen by the content a page starts
+with (§6, phase 5's second follow-up). The top is the measured table (21 geometries), else the approximate law
 with a ConversionReport entry. Mirror margins, gutters, columns and right-to-left change nothing (gold-n7).
 
 **What a balloon holds** (which comments, labels, threads, inks: `org.docx4j.convert.out.fo.comments.CommentBalloons`,
@@ -908,9 +921,10 @@ The target chooses the measured rules, each from its own round:
 - **the scale law:** Windows `floor(300·W/(W − mr + 265))/300`; the Mac's `(W − 8.64)/(W − mr + 265.68)`;
 - **the content's x and its top:** Windows' table in §3.5; the Mac's law for x and its table and law for the top
   (§3.2, §3.8);
-- **past the law's range:** Windows' full-size page; the Mac's scale held at 296/300 on Letter (§3.8);
-- **the pane:** 259.55 page units on Windows; on the Mac 1081 of its grid units (259.44) from
-  `ceil((W − mr)·300/72 + 29)` units (§3.8);
+- **past the law's range:** Windows' full-size page; the Mac's scale held at 296/300 on Letter (§3.8); on both, the
+  boxes widened to 2.64 short of the page's right edge;
+- **the pane:** 259.55 page units on Windows; on the Mac from `ceil((W − mr)·300/72 + 29)` of its grid units to
+  `round((W − mr)·300/72 + 1110.23)`, 1081 units (259.44), A5's 1080 (§3.8);
 - **the label's fallback face:** Segoe UI or Times New Roman;
 - **the drawing:** the box's corners, stroke and foot, the connector, the brackets and the cut box (§3.8); the Mac
   places balloons as Windows does;
@@ -1557,10 +1571,12 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
    - rm-288 and rm-360: the Mac widens its boxes with the pane at its held scale, and docx4j doesn't (as on Windows);
    - comment-mix-hebrew (right-to-left text) and br-tab (the tab's width), open on Windows too (§6, 2c);
    - label-tahoma-calibri: an 8pt Tahoma label's lines;
-   - sect-continuous-narrow and -wide: on a page holding two sections the Mac takes the second's scale, Windows the
-     first's (gold-n7): unbuilt for the Mac;
-   - mirror and mirror-gutter: 3 boxes each; geo-a5: the pane 1080 units wide, not 1081; rtl-section: the body's
-     first glyph (a reading artefact of right-to-left text);
+   - sect-continuous-narrow and -wide: page 2, which starts in the second section, takes the second's scale in both
+     Words, and docx4j gave it the first's, on both targets (corrected 2026-12-12: first read, and reported, as the
+     Mac taking the second's on a page holding both);
+   - mirror and mirror-gutter: 3 boxes each, docx4j's drawn outside the pane (the second follow-up, below); geo-a5:
+     the pane 1080 units wide, not 1081; rtl-section: the body's first glyph (a reading artefact of right-to-left
+     text);
    - many-60 and many-90: the boxes the Mac draws past the paper's foot, which docx4j doesn't (nothing to see).
 
    **Found, not changed (Windows):** Word draws a reference-only comment's "[]" at its reference on Windows too
@@ -1580,6 +1596,42 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
    empty range's two bars 0.36 apart (gold-n3's live-text, empty-range and ref-only); docx4j draws both on the
    tint's edges, so each "]" stands about 0.3pt left of Word's. Not in any exit so far; a change to it is Jason's
    word.
+
+   **The second follow-up** (Jason, 2026-12-12: "fix those 2 things Found on the 72 later probes, outside the
+   exit?"), built 2026-12-12:
+   - **A page starting in a later continuous section** takes that section's scale, on both targets. docx4j lays a
+     run of continuous sections out as one page-sequence, so where balloons are drawn a part of the run whose right
+     margin differs now has page masters of its own, as one whose vertical margins differ has had since CR-031:
+     - `ConversionSectionWrapperFactory.process(..., rightMarginParts)`, asked by `AbstractFOExporter.createWrappers`
+       through `CommentMarkup.scalesPages`;
+     - the masters chosen by the content a page starts with (fork CR-017);
+     - each master takes its part's right margin, and the sequence's own take the first part's (a multi-column run's
+       masters carry that part's margins, not the first's);
+     - the measuring layout records each page's master (`ConfiguredPDFDocumentHandler.startPage`,
+       `AnchorPositions.pageMaster`), and a page's balloons take that master's geometry.
+     Without balloons nothing changes.
+   - **The Mac's box x** comes from the right margin the scale was taken from, `docx4j:markup-right-margin` on each
+     master, not the master's own margin. On mirrored margins it had taken the first master the sequence lists, the
+     even pages' with the inside margin, and drawn every box outside the pane (mirror and mirror-gutter's 3 boxes
+     each). Windows' box x comes from the pane and wasn't affected.
+   - **Past the law's range** the box ends 2.64 short of the page's right edge on both targets (`Decor.boxRightX`).
+     Its text is laid out at the usual width, which is unmeasured.
+   - **The Mac's pane's right** is `round((W − mr)·300/72 + 29.4 + 259.4/0.24)` units
+     (`MarkupGeometry.macPaneRight`): 1081 units, A5's 1080.
+   - Tests: `BalloonOverlaysTest.aPageTakesItsOwnMastersGeometry` and `aHeldScaleWidensTheBox`,
+     `MarkupGeometryTest.macPaneRightOnTheGrid`, `CommentMarkupFoTest.aContinuousRunsPartsEachTheirOwnScale`. Maven:
+     export-fo 199, export-fo-tests 1318, core-tests 3497 pass.
+   - **The 72 later probes on the Mac** (a render with these classes, against Mac run 5): the differences fall from
+     125 to 76. Drawing 38 to 0, knees 2 to 0, geometry 4 to 1 (rtl-section's reading artefact), boxes 8 to 2
+     (many-60 and many-90). sect-continuous, rm-288, rm-360, mirror, mirror-gutter and geo-a5 now match; what is left
+     is above (the hebrew, br-tab and Tahoma lines, many-60 and many-90). The 54 still meet §5's exit.
+   - **On Windows,** against gold-n7 and gold-n9: sect-continuous's page 2 at 218 and 228, as Word draws it; rm-288
+     and rm-360's boxes end at 609.36, as Word's do.
+   - **Gate x718/x719** (r7910, fs69; fork r134): balloons off identical to x716, and balloons on (`target=windows`)
+     identical to x717, everywhere (the four corpora, the probes, the 879 and its originals, the 118, the CR-100
+     probes), events equal and the same exception counts. None of the 118 has a continuous break that changes the
+     right margin, and no scored document is past the law's range. The `target=mac` renders meet §5's exit as x717's
+     did (the 54 and the appended pages), and the 72 later probes differ in 76 places as above.
 6. **Hand-off** to the ports: none draws PDF, so a note only.
 
 ## 7. Decisions for Jason

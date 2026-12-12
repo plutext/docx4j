@@ -121,6 +121,7 @@ public final class AnchorPositions implements Consumer<Map<String, Object>> {
 
 	private final String prefix;
 	private final Map<String, Anchor> anchors = new LinkedHashMap<>();
+	private final Map<Integer, String> masters = new java.util.HashMap<>();
 
 	/** Keeps the ids that start with {@code prefix}; the listener is told every id. */
 	public AnchorPositions(String prefix) {
@@ -137,6 +138,16 @@ public final class AnchorPositions implements Consumer<Map<String, Object>> {
 	/** For tests. */
 	public synchronized void put(Anchor a) {
 		anchors.put(a.id, a);
+	}
+
+	/** The page master the renderer laid the page out on, as it starts the page (0-based across the document). */
+	public synchronized void pageMaster(int pageIndex, String master) {
+		if (master != null) masters.put(pageIndex, master);
+	}
+
+	/** The page's master, or null where the layout didn't say. */
+	public synchronized String pageMaster(int pageIndex) {
+		return masters.get(pageIndex);
 	}
 
 	/** The id's report, or null where the renderer didn't report it. */
