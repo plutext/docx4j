@@ -146,6 +146,100 @@ public final class BalloonOverlays {
 	/** The "..." itself: the label's face at its style's size (9pt, not rounded to the device grid: 6.84 on paper). */
 	static final String DOTS = "...";
 
+	/**
+	 * How a target draws a balloon, in page units. Word for Windows' are the constants above (CR-100 &#xa7;3.5). Word for
+	 * Mac lays balloons out as Windows does but draws them on a grid of 0.24 page units (1/300in before the scale) and
+	 * otherwise (&#xa7;3.8): corners 6.00, stroke 0.48, the box's right edge 257.04 and its foot 4.50 below its lines (the
+	 * gap below it that much less, so the pitch is Windows'); the connector 0.24 wide, dashed 0.72 on and off, its knee
+	 * 2.28 left of the pane and 6.12 below the box's top, from half a unit past the range's end; the brackets one path,
+	 * the bar half a unit outside the range at its start and a unit and a half at its end, serifs a unit by one at the
+	 * foot and one by two at the head; the label in Times New Roman where BalloonText is unset; a cut balloon's box
+	 * "... [n]", rounded, 11.76 tall, as wide as its text and 9.05; a balloon's text drawn while its top is on the paper.
+	 */
+	static final class Decor {
+		final boolean mac;
+		final double boxLeft, boxRight, stroke, radius, connector, dash, kneeLeft, kneeDown, legStart;
+		/** How much lower than Windows' its box's foot is drawn, its place in the stack being Windows'. */
+		final double footExtra;
+		final double dotsHeight, dotsRadius, dotsStroke;
+		final String labelFallback;
+
+		private Decor(boolean mac, double boxLeft, double boxRight, double stroke, double radius, double connector,
+				double dash, double kneeLeft, double kneeDown, double legStart, double footExtra, double dotsHeight,
+				double dotsRadius, double dotsStroke, String labelFallback) {
+			this.mac = mac;
+			this.boxLeft = boxLeft;
+			this.boxRight = boxRight;
+			this.stroke = stroke;
+			this.radius = radius;
+			this.connector = connector;
+			this.dash = dash;
+			this.kneeLeft = kneeLeft;
+			this.kneeDown = kneeDown;
+			this.legStart = legStart;
+			this.footExtra = footExtra;
+			this.dotsHeight = dotsHeight;
+			this.dotsRadius = dotsRadius;
+			this.dotsStroke = dotsStroke;
+			this.labelFallback = labelFallback;
+		}
+
+		static final Decor WINDOWS = new Decor(false, BOX_LEFT, BOX_RIGHT, BOX_STROKE, RADIUS, CONNECTOR, CONNECTOR,
+				KNEE_LEFT, KNEE_DOWN, 0, 0, DOTS_H, 0, CONNECTOR, "Segoe UI");
+		/** Word for Mac's grid unit, 1/300in in page units. */
+		static final double U = 0.24;
+		/** The Mac's box foot: 4.50 below its lines, where Windows' is the pitch's pad less its gap at k 0.76. */
+		static final Decor MAC = new Decor(true, 100 * U, 257.04, 2 * U, 25 * U, U, 3 * U, 9.5 * U, 25.5 * U, U / 2,
+				4.50 - (PITCH_PAD - 1.12 / K0), 49.5 * U, 19 * U, U, "Times New Roman");
+
+		static Decor of(Target target) {
+			return target == Target.MAC ? MAC : WINDOWS;
+		}
+
+		/**
+		 * The geometry balloons are placed in on a page. The Mac stacks as Windows does at Letter's k (line-30's 30
+		 * boxes: its pitches within 0.01 of Windows', where its own k's gap would have cut an eleventh balloon).
+		 */
+		BalloonPlacement.Geometry geometry(PageGeometry g) {
+			return mac ? BalloonPlacement.Geometry.mac(g.height, g.textTop, g.bottomMargin, g.k, g.ty, 1.12 / K0)
+					: BalloonPlacement.Geometry.windows(g.height, g.textTop, g.bottomMargin, g.k, g.ty);
+		}
+
+		/** A box's height less its lines in that geometry (the first line's extra apart), for its place. */
+		double pad(BalloonPlacement.Geometry geometry) {
+			return PITCH_PAD - geometry.gap;
+		}
+
+		/**
+		 * The box's left on the page. The Mac's is round((W &#x2212; mr) 300/72 + 129) of its units, where its pane starts
+		 * at ceil(... + 29): Letter's box 100 units into the pane, A4's 99 (scale-a4), A4 landscape's 100.
+		 */
+		double boxX(PageGeometry g) {
+			if (!mac || Double.isNaN(g.width) || Double.isNaN(g.rightMargin)) return g.paneX + boxLeft;
+			return Math.round((g.width - g.rightMargin) * 300 / 72 + 129) * U;
+		}
+
+		/** The connector's knee: the Mac's round((W &#x2212; mr) 300/72 + 19) units and a half (a stroke's middle). */
+		double kneeX(PageGeometry g) {
+			if (!mac || Double.isNaN(g.width) || Double.isNaN(g.rightMargin)) return g.paneX - kneeLeft;
+			return (Math.round((g.width - g.rightMargin) * 300 / 72 + 19) + 0.5) * U;
+		}
+
+		/** A y in page units as the Mac draws it, on its grid; Windows' as placed. */
+		double snap(double y) {
+			return mac ? Math.round(y / U) * U : y;
+		}
+
+		/** "[" or "]" at the range's start or end, on a line {@code height} tall from {@code top}. */
+		String bracket(double x, double top, double height, boolean open, String ink) {
+			if (!mac) return BalloonOverlays.bracket(x, top, height, open, ink);
+			double bar = open ? x - U / 2 : x + 1.5 * U, serif = open ? bar + U : bar - U, y1 = top + height;
+			return "<polyline points=\"" + num(serif) + "," + num(top + U / 2) + " " + num(bar) + "," + num(top + 2.5 * U) + " "
+					+ num(bar) + "," + num(y1 - U / 2) + " " + num(serif) + "," + num(y1 + U / 2)
+					+ "\" fill=\"none\" stroke=\"" + ink + "\" stroke-width=\"" + num(U) + "\"/>";
+		}
+	}
+
 	private BalloonOverlays() {
 	}
 
@@ -286,9 +380,22 @@ public final class BalloonOverlays {
 		final Face defaultFace;
 		/** The main FO's root attributes, for the measuring FO (Word mode reads them). */
 		private final Map<String[], String> rootAttributes = new LinkedHashMap<>();
+		/** How this target draws. */
+		final Decor decor;
+		/** The label's face, for the width of the Mac's "... [n]"; null where it isn't found. */
+		PhysicalFont labelPhysical;
+		/** The Mac's cut balloons by comment id: their number, in the order Word numbers them (&#xa7;3.8). */
+		final Map<Integer, Integer> cutNumbers = new LinkedHashMap<>();
+		/** The Mac's cut balloons in their numbers' order, with the page each is on, for the appended pages. */
+		final List<Cut> cuts = new ArrayList<>();
+		/** The Mac's appended pages' entries by comment id: author, date and the text as formatted. */
+		final Map<Integer, MacAppendix.Entry> entries = new HashMap<>();
+		/** The label face's line (Word's: its ascent, descent and external leading) as a factor of its size. */
+		double labelLine = 1.33;
 
 		Plan(WordprocessingMLPackage pkg, Target target, List<Integer> references, String fo) {
 			this.target = target;
+			this.decor = Decor.of(target);
 			MainDocumentPart main = pkg.getMainDocumentPart();
 			// in the comments part's order, in which a fresh Word gives the comment authors their inks (gold-n10)
 			Map<Integer, CommentBalloons.Comment> comments = new LinkedHashMap<>();
@@ -330,6 +437,7 @@ public final class BalloonOverlays {
 						}
 						comments.put(c.getId().intValue(),
 								new CommentBalloons.Comment(c.getId().intValue(), c.getAuthor(), c.getInitials(), paraIds));
+						if (decor.mac) entries.put(c.getId().intValue(), MacAppendix.read(c, selector, resolver, theme));
 						texts.put(c.getId().intValue(), paras);
 						spansOf.put(c.getId().intValue(), spans);
 						marksOf.put(c.getId().intValue(), marks);
@@ -364,7 +472,8 @@ public final class BalloonOverlays {
 			// from-commenttext), at BalloonText's size whatever the comment's own (run-size). The styles by Word's
 			// invariant names, then by the English ids: a localised Word writes its own ids (German Kommentartext,
 			// Sprechblasentext)
-			String labelFont = "Segoe UI";
+			// Segoe UI on Windows, Times New Roman on the Mac (CR-100 &#xa7;3.6)
+			String labelFont = decor.labelFallback;
 			double sizePt = 9;
 			String textFont = null;
 			try {
@@ -400,7 +509,7 @@ public final class BalloonOverlays {
 			// rounded to Word's 1/300in grid (9pt -> 38px -> 9.12; gold-n7)
 			this.size = Math.round(sizePt * 300 / 72) * 72 / 300.0;
 			this.sizePt = sizePt;
-			this.textWidth = BOX_RIGHT - BOX_LEFT - INSET - INSET_RIGHT;
+			this.textWidth = decor.boxRight - decor.boxLeft - INSET - INSET_RIGHT;
 			String tf = family(pkg, textFont);
 			// Word's lines at the style's own size, not the size drawn (gold-n8: Calibri's 8.349 on paper at k 0.76 is
 			// its single line at 9pt): each the greatest ascent above the baseline (with the external leading) and the
@@ -413,6 +522,7 @@ public final class BalloonOverlays {
 			try {
 				org.docx4j.fonts.WordLineMetrics.Metrics lm = metrics(pkg, labelFont);
 				if (lm != null) labelAscent = lm.winAscent + lm.externalLeading;
+				if (lm != null) labelLine = lm.winAscent + lm.winDescent + lm.externalLeading;
 			} catch (RuntimeException e) {
 				log.debug("Balloon label metrics: " + e.getMessage());
 			}
@@ -437,14 +547,20 @@ public final class BalloonOverlays {
 			// the "...": the label's face at the style's own size, its line centred in the "..." box by the face's
 			// Windows metrics (gold-n4: baseline 7.11 below the box's top on paper, Segoe UI 6.84)
 			this.dotsSize = sizePt;
-			double db = DOTS_H / 2 + 0.41 * sizePt;
+			double dh = decor.dotsHeight;
+			double db = dh / 2 + 0.41 * sizePt;
 			try {
 				org.docx4j.fonts.WordLineMetrics.Metrics m = metrics(pkg, labelFont);
-				if (m != null) db = (DOTS_H - (m.winAscent + m.winDescent) * sizePt) / 2 + m.winAscent * sizePt;
+				if (m != null) db = (dh - (m.winAscent + m.winDescent) * sizePt) / 2 + m.winAscent * sizePt;
 			} catch (RuntimeException e) {
 				log.debug("Balloon label metrics: " + e.getMessage());
 			}
 			this.dotsBaseline = db;
+			try {
+				this.labelPhysical = pkg.getFontMapper() == null ? null : pkg.getFontMapper().get(labelFont);
+			} catch (RuntimeException e) {
+				this.labelPhysical = null;
+			}
 			String lf = family(pkg, labelFont);
 			this.textFamily = tf;
 			this.labelFamily = lf != null ? lf : tf;
@@ -748,11 +864,13 @@ public final class BalloonOverlays {
 				// parent's: both connectors from the parent's end). Under a dead parent it keeps its own (gold-n5's
 				// corpus-shape)
 				int pid = item.balloon.parentId;
+				boolean overParent = false;
 				if (pid >= 0) {
 					Anchor ps = anchors.get(CommentMarkers.startId(pid)), pe = anchors.get(CommentMarkers.endId(pid));
 					if (ps != null && pe != null) {
 						s = ps;
 						e = pe;
+						overParent = true;
 					}
 				}
 				// an end before its start stands on its end too: an empty range first in its paragraph, whose end
@@ -806,6 +924,10 @@ public final class BalloonOverlays {
 				// a range ending straight after a table: Word draws its "[" and tints it to the table's end (gold-n5's
 				// cell-to-body; CommentMarkers.deadEnd left its tint end there)
 				if (!live && s != null && e == null && markers.containsKey(CommentMarkers.tintEndId(c))) laid.deadStart = s;
+				// the Mac draws a reply's range once, in its parent's ink (reply-live), and a reference alone as "[]" there
+				// (ref-only, as Windows does too)
+				laid.overParent = overParent;
+				if (s == null && e == null && r != null) laid.refOnly = r;
 				// a thread's balloons together, its first first, where they share a line
 				int root = rootOf(c);
 				laid.thread = index.getOrDefault(root, laid.order);
@@ -818,21 +940,31 @@ public final class BalloonOverlays {
 			for (Map.Entry<Integer, List<Laid>> page : byPage.entrySet()) {
 				for (Laid l : page.getValue()) {
 					String ink = hex(l.item.balloon.ink);
+					if (decor.mac && l.overParent) continue;
+					if (decor.mac && l.refOnly != null) {
+						Anchor ra = l.refOnly;
+						if (!Double.isNaN(ra.top()) && !Double.isNaN(ra.x)) {
+							double h = lineBox(markers.get(ra.id));
+							svgExtra.computeIfAbsent(ra.pageIndex, k -> new ArrayList<>()).add(decor.bracket(ra.x, ra.top(), h, true, ink));
+							svgExtra.computeIfAbsent(ra.pageIndex, k -> new ArrayList<>()).add(decor.bracket(ra.x, ra.top(), h, false, ink));
+						}
+						continue;
+					}
 					if (l.start == null) {
 						Anchor d = l.deadStart;
 						if (d != null && !Double.isNaN(d.top()) && !Double.isNaN(d.x)) {
 							svgExtra.computeIfAbsent(d.pageIndex, k -> new ArrayList<>())
-									.add(bracket(d.x, d.top(), lineBox(markers.get(d.id)), true, ink));
+									.add(decor.bracket(d.x, d.top(), lineBox(markers.get(d.id)), true, ink));
 						}
 						continue;
 					}
 					if (!Double.isNaN(l.start.top()) && !Double.isNaN(l.start.x)) {
 						svgExtra.computeIfAbsent(l.start.pageIndex, k -> new ArrayList<>())
-								.add(bracket(l.start.x, l.start.top(), lineBox(markers.get(l.start.id)), true, ink));
+								.add(decor.bracket(l.start.x, l.start.top(), lineBox(markers.get(l.start.id)), true, ink));
 					}
 					if (!Double.isNaN(l.end.top()) && !Double.isNaN(l.end.x)) {
 						svgExtra.computeIfAbsent(l.end.pageIndex, k -> new ArrayList<>())
-								.add(bracket(l.end.x, l.end.top(), lineBox(markers.get(l.end.id)), false, ink));
+								.add(decor.bracket(l.end.x, l.end.top(), lineBox(markers.get(l.end.id)), false, ink));
 					}
 				}
 			}
@@ -861,20 +993,29 @@ public final class BalloonOverlays {
 					return t != 0 ? t : Integer.compare(a.inThread, b.inThread);
 				});
 				// a box is its lines, the first's extra (a taller label), and the pitch's pad less the gap below it
-				BalloonPlacement.Geometry geometry = BalloonPlacement.Geometry.windows(g.height, g.textTop,
-						g.bottomMargin, g.k, g.ty);
+				BalloonPlacement.Geometry geometry = decor.geometry(g);
 				List<BalloonPlacement.Balloon> balloons = new ArrayList<>(laid.size());
 				for (Laid l : laid) {
-					balloons.add(new BalloonPlacement.Balloon(l.top.top(), PITCH_PAD - geometry.gap + l.firstExtra,
+					balloons.add(new BalloonPlacement.Balloon(l.top.top(), decor.pad(geometry) + l.firstExtra,
 							l.lineHeights));
 				}
 				List<Placed> placed = BalloonPlacement.place(balloons, geometry);
+				if (decor.mac) number(pageIndex, laid, placed);
 				Element overlay = pages.overlay(sequence, pageIndex);
 				drawPage(doc, overlay, g, pageIndex, laid, placed, svgExtra.get(pageIndex), heights);
 			}
 
 			// the ranges' tints
 			tint(doc, byPage, markers);
+
+			// Word for Mac's pages listing the balloons it cut
+			if (decor.mac) {
+				try {
+					MacAppendix.append(doc, this, entries);
+				} catch (RuntimeException e) {
+					ConversionReport.warn(log, NOT_PLACED, "the appended pages of cut comments left out: " + e);
+				}
+			}
 
 			try {
 				return serialize(doc);
@@ -897,10 +1038,54 @@ public final class BalloonOverlays {
 			return c;
 		}
 
+		/**
+		 * Word for Mac's numbers for one page's cut balloons, after those of the pages before: by anchor line down the
+		 * page, and along a line from its last balloon back to its first (CR-100 &#xa7;3.8: line-30's [1] is AP30, the
+		 * stack's end; every-line-3's [1] AP1; many-60's AP1 [2], AP2 [1]), whether or not the box is on the paper.
+		 */
+		private void number(int pageIndex, List<Laid> laid, List<Placed> placed) {
+			TreeMap<Double, List<Integer>> byLine = new TreeMap<>();
+			for (int i = 0; i < laid.size(); i++) {
+				if (placed.get(i).cut()) byLine.computeIfAbsent(round2(laid.get(i).top.top()), k -> new ArrayList<>()).add(i);
+			}
+			for (List<Integer> line : byLine.values()) {
+				for (int j = line.size() - 1; j >= 0; j--) {
+					Laid l = laid.get(line.get(j));
+					int c = l.item.balloon.commentId;
+					if (cutNumbers.containsKey(c)) continue;
+					cutNumbers.put(c, cutNumbers.size() + 1);
+					cuts.add(new Cut(l.item, pageIndex));
+				}
+			}
+		}
+
+		/** A cut balloon's "..." (Windows) or "... [n]" (the Mac). */
+		String dotsText(int commentId) {
+			Integer n = cutNumbers.get(commentId);
+			return decor.mac && n != null ? DOTS + " [" + n + "]" : DOTS;
+		}
+
+		/**
+		 * The width of a cut balloon's "..." box: Windows' 11.1 on paper; the Mac's its text and 9.05 (4.44 and 4.61 each
+		 * side, line-30's "... [19]" 32.40 wide), on the Mac's grid.
+		 */
+		double dotsWidth(int commentId) {
+			if (!decor.mac) return DOTS_W;
+			String t = dotsText(commentId);
+			double w;
+			try {
+				w = labelPhysical == null ? Double.NaN : org.docx4j.fonts.TextMeasurer.widthPt(t, labelPhysical, dotsSize);
+			} catch (RuntimeException e) {
+				w = Double.NaN;
+			}
+			if (Double.isNaN(w)) w = 0.56 * dotsSize * t.length();
+			return Math.round((w + 9.05) / Decor.U) * Decor.U;
+		}
+
 		/** A page's SVG (boxes, connectors, brackets) and its balloons' text. */
 		private void drawPage(Document doc, Element overlay, PageGeometry g, int pageIndex, List<Laid> laid,
 				List<Placed> placed, List<String> extra, AnchorPositions heights) {
-			double boxLeft = g.paneX + BOX_LEFT, boxRight = g.paneX + BOX_RIGHT;
+			double boxLeft = decor.boxX(g), boxRight = boxLeft + decor.boxRight - decor.boxLeft;
 			StringBuilder svg = new StringBuilder();
 			if (extra != null) for (String s : extra) svg.append(s);
 			for (int i = 0; i < laid.size(); i++) {
@@ -908,26 +1093,34 @@ public final class BalloonOverlays {
 				Placed p = placed.get(i);
 				CommentBalloons.Balloon b = l.item.balloon;
 				if (!p.drawn) continue;
+				// as drawn: the Mac's on its grid, its foot lower (CR-100 &#xa7;3.8)
+				double top = decor.snap(p.top), bottom = decor.snap(p.bottom + decor.footExtra);
 				// the connector: along the bottom of the range's last line, then to the box
 				if (l.from.pageIndex == pageIndex) {
 					double y = l.from.top() + l.fromLineBox;
-					double knee = g.paneX - KNEE_LEFT;
-					svg.append("<polyline points=\"").append(num(l.from.x)).append(',').append(num(y)).append(' ')
-							.append(num(knee)).append(',').append(num(y)).append(' ').append(num(boxLeft)).append(',')
-							.append(num(p.top + KNEE_DOWN)).append("\" fill=\"none\" stroke=\"").append(hex(b.stroke))
-							.append("\" stroke-width=\"").append(num(CONNECTOR)).append("\" stroke-dasharray=\"")
-							.append(num(CONNECTOR)).append(' ').append(num(CONNECTOR)).append("\"/>");
+					double knee = decor.kneeX(g);
+					svg.append("<polyline points=\"").append(num(l.from.x + decor.legStart)).append(',').append(num(y))
+							.append(' ').append(num(knee)).append(',').append(num(y)).append(' ').append(num(boxLeft))
+							.append(',').append(num(top + decor.kneeDown)).append("\" fill=\"none\" stroke=\"")
+							.append(hex(b.stroke)).append("\" stroke-width=\"").append(num(decor.connector))
+							.append("\" stroke-dasharray=\"").append(num(decor.dash)).append(' ').append(num(decor.dash))
+							.append("\"/>");
 				}
-				svg.append("<rect x=\"").append(num(boxLeft)).append("\" y=\"").append(num(p.top))
+				svg.append("<rect x=\"").append(num(boxLeft)).append("\" y=\"").append(num(top))
 						.append("\" width=\"").append(num(boxRight - boxLeft)).append("\" height=\"")
-						.append(num(p.bottom - p.top)).append("\" rx=\"").append(num(RADIUS)).append("\" ry=\"")
-						.append(num(RADIUS)).append("\" fill=\"").append(hex(b.fill)).append("\" stroke=\"")
-						.append(hex(b.stroke)).append("\" stroke-width=\"").append(num(BOX_STROKE)).append("\"/>");
+						.append(num(bottom - top)).append("\" rx=\"").append(num(decor.radius)).append("\" ry=\"")
+						.append(num(decor.radius)).append("\" fill=\"").append(hex(b.fill)).append("\" stroke=\"")
+						.append(hex(b.stroke)).append("\" stroke-width=\"").append(num(decor.stroke)).append("\"/>");
 				if (p.cut()) {
-					double dx = boxRight - DOTS_W, dy = p.bottom - DOTS_H;
+					// on the Mac its top and foot each on the grid: 49 or 50 units tall (line-30, every-line-3)
+					double dw = dotsWidth(b.commentId);
+					double dx = boxRight - dw, dy = decor.snap(p.bottom + decor.footExtra - decor.dotsHeight), dh = bottom - dy;
 					svg.append("<rect x=\"").append(num(dx)).append("\" y=\"").append(num(dy)).append("\" width=\"")
-							.append(num(DOTS_W)).append("\" height=\"").append(num(DOTS_H))
-							.append("\" fill=\"#FFFFFF\" stroke=\"#000000\" stroke-width=\"").append(num(CONNECTOR))
+							.append(num(dw)).append("\" height=\"").append(num(dh));
+					if (decor.dotsRadius > 0) {
+						svg.append("\" rx=\"").append(num(decor.dotsRadius)).append("\" ry=\"").append(num(decor.dotsRadius));
+					}
+					svg.append("\" fill=\"#FFFFFF\" stroke=\"#000000\" stroke-width=\"").append(num(decor.dotsStroke))
 							.append("\"/>");
 				}
 			}
@@ -954,28 +1147,32 @@ public final class BalloonOverlays {
 				Placed p = placed.get(i);
 				if (!p.drawn || !p.textShown) continue;
 				Laid l = laid.get(i);
+				double top = decor.snap(p.top), bottom = decor.snap(p.bottom + decor.footExtra);
 				// the first line's baseline where Word's label stands; the height only clips, with room for FOP's lines
 				// rounded to the millipoint and for a label's descent below a one-line balloon's text
 				double shownHeight = 0;
 				for (int k = 0; k < Math.min(p.linesShown, l.lineHeights.length); k++) shownHeight += l.lineHeights[k];
-				Element bc = fixed(doc, overlay, boxLeft + INSET, p.top + FIRST_BASELINE + l.firstAscent - l.textAscent,
+				Element bc = fixed(doc, overlay, boxLeft + INSET, top + FIRST_BASELINE + l.firstAscent - l.textAscent,
 						textWidth, shownHeight + 1);
 				bc.setAttribute("overflow", "hidden");
 				content(doc, bc, l.item, keptSpans(l.item, p.cut() ? cut(l.item, p.linesShown, l.lines) : null), false);
 				if (p.cut()) {
-					// the "..." box at the balloon's foot and right edge (gold-n4: 599.98 to 611.09, its bottom the box's)
-					Element dots = fixed(doc, overlay, boxRight - DOTS_W, p.bottom - DOTS_H, DOTS_W, DOTS_H + 0.05);
+					// the "..." box at the balloon's foot and right edge (gold-n4: 599.98 to 611.09, its bottom the box's);
+					// the Mac's "... [n]", n its entry on the appended pages
+					double dw = dotsWidth(l.item.balloon.commentId);
+					double dy = decor.snap(p.bottom + decor.footExtra - decor.dotsHeight), dh = bottom - dy;
+					Element dots = fixed(doc, overlay, boxRight - dw, dy, dw, dh + 0.05);
 					Element d = fo(doc, dots, "block");
 					d.setAttribute("text-align", "center");
 					if (labelFamily != null) d.setAttribute("font-family", labelFamily);
 					d.setAttribute("font-size", num(dotsSize) + "pt");
 					d.setAttribute("font-weight", "normal");
 					d.setAttribute("color", "#000000");
-					d.setAttribute("line-height", num(DOTS_H) + "pt");
-					d.setAttributeNS(WORD_LAYOUT_NS, "docx4j:line-box", num(DOTS_H) + "pt");
+					d.setAttribute("line-height", num(dh) + "pt");
+					d.setAttributeNS(WORD_LAYOUT_NS, "docx4j:line-box", num(dh) + "pt");
 					d.setAttributeNS(WORD_LAYOUT_NS, "docx4j:baseline", num(dotsBaseline) + "pt");
 					d.setAttributeNS(WORD_LAYOUT_NS, "docx4j:line-rule", "auto");
-					d.appendChild(doc.createTextNode(DOTS));
+					d.appendChild(doc.createTextNode(dotsText(l.item.balloon.commentId)));
 				}
 			}
 		}
@@ -1119,6 +1316,17 @@ public final class BalloonOverlays {
 		return null;
 	}
 
+	/** A balloon Word for Mac cut, and the page (its index) it stands on: an entry on the appended pages. */
+	static final class Cut {
+		final Item item;
+		final int pageIndex;
+
+		Cut(Item item, int pageIndex) {
+			this.item = item;
+			this.pageIndex = pageIndex;
+		}
+	}
+
 	/** A balloon with its anchors, as reported, and its lines. */
 	private static final class Laid {
 		final Item item;
@@ -1134,6 +1342,9 @@ public final class BalloonOverlays {
 		/** A dead range's start (its end straight after a table): its "[" is drawn and its tint runs to the table's end,
 		 *  though the balloon stands on the start as on a reference. */
 		Anchor deadStart;
+		/** A reply drawn over its parent's range; a comment with a reference and no range, and its reference. */
+		boolean overParent;
+		Anchor refOnly;
 
 		Laid(Item item, Anchor top, Anchor from, Anchor start, Anchor end, double[] lineHeights, double textAscent,
 				double firstAscent, double firstExtra, Lines lines, int order, double topLineBox, double fromLineBox) {
@@ -1156,6 +1367,8 @@ public final class BalloonOverlays {
 	/** A page's size, text area and markup, from its page master. */
 	static final class PageGeometry {
 		final double height, textTop, bottomMargin, k, ty, paneX, paneWidth;
+		/** The page's width and its right margin (the page master's and its region-body's), in points. */
+		double width = Double.NaN, rightMargin = Double.NaN;
 
 		PageGeometry(double height, double textTop, double bottomMargin, double k, double ty, double paneX,
 				double paneWidth) {
@@ -1207,8 +1420,12 @@ public final class BalloonOverlays {
 			double top = length(spm.getAttribute("margin-top")) + (rb == null ? 0 : length(rb.getAttribute("margin-top")));
 			double bottom = length(spm.getAttribute("margin-bottom"))
 					+ (rb == null ? 0 : length(rb.getAttribute("margin-bottom")));
-			return new PageGeometry(h, top, bottom, k, h - k * h - pdfTy, Double.parseDouble(p[0]),
+			PageGeometry g = new PageGeometry(h, top, bottom, k, h - k * h - pdfTy, Double.parseDouble(p[0]),
 					Double.parseDouble(p[2]));
+			g.width = length(spm.getAttribute("page-width"));
+			g.rightMargin = length(spm.getAttribute("margin-right"))
+					+ (rb == null ? 0 : length(rb.getAttribute("margin-right")));
+			return g;
 		}
 
 		private Element simplePageMaster(String name, int depth) {
@@ -1519,6 +1736,39 @@ public final class BalloonOverlays {
 		if (eff == null || eff.getHighlight() == null || eff.getHighlight().getVal() == null) return -1;
 		Integer c = HIGHLIGHT.get(eff.getHighlight().getVal());
 		return c == null ? -1 : c;
+	}
+
+	/** A paragraph's runs, as {@link #read} takes them. */
+	static void runsOf(Object o, List<org.docx4j.wml.R> out) {
+		runs(o, out);
+	}
+
+	/** The comment's paragraphs, as the balloons take them. */
+	static void paragraphsOf(Object o, List<org.docx4j.wml.P> out) {
+		paragraphs(o, out);
+	}
+
+	/** A run's text as {@link #read} takes it: w:t, a tab as a space, a break as a line feed, a no-break hyphen. */
+	static String runText(org.docx4j.wml.R r) {
+		StringBuilder t = new StringBuilder();
+		for (Object o : r.getContent()) {
+			String name = o instanceof jakarta.xml.bind.JAXBElement
+					? ((jakarta.xml.bind.JAXBElement<?>) o).getName().getLocalPart() : null;
+			Object u = XmlUtils.unwrap(o);
+			if (u instanceof org.docx4j.wml.Text) {
+				if (name == null || "t".equals(name)) {
+					String v = ((org.docx4j.wml.Text) u).getValue();
+					if (v != null) t.append(v);
+				}
+			} else if (u instanceof org.docx4j.wml.R.Tab) {
+				t.append(' ');
+			} else if (u instanceof org.docx4j.wml.Br || u instanceof org.docx4j.wml.R.Cr) {
+				t.append('\n');
+			} else if (u instanceof org.docx4j.wml.R.NoBreakHyphen) {
+				t.append('-');
+			}
+		}
+		return t.toString();
 	}
 
 	/** The runs in a paragraph's content, in order; none inside a deletion or a move away. */

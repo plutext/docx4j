@@ -108,14 +108,13 @@ public final class CommentBalloons {
 		}
 	}
 
-	/** Word for Windows' author inks in slot order, a fresh Word's: 20, then they repeat (gold-n10's palette probe). */
+	/**
+	 * Word's author inks in slot order, a fresh Word's: 20, then they repeat (gold-n10's palette probe). Word for Mac's
+	 * are the same, gold-n10 in a newly launched Word for Mac (CR-100 &#xa7;3.8); jubarte's ten were the inks seen.
+	 */
 	static final int[] PALETTE = { 0xD13438, 0x0078D4, 0x5C2E91, 0x498205, 0xCC3595, 0x7160E8, 0x038387, 0x6D5700,
 		0xCF0F1F, 0x4E6AED, 0xB146C2, 0x394146, 0x0B6A0B, 0xCA5010, 0x750B1C, 0x5D5A58, 0x881798, 0x69797E, 0x005B70,
 		0x8E562E };
-
-	/** Word for Mac's, as far as measured (CR-100 &#xa7;3.2: 466 balloons); it parts from Windows' at the sixth. */
-	static final int[] PALETTE_MAC = { 0xD13438, 0x0078D4, 0x5C2E91, 0x498205, 0xCC3595, 0x4E6AED, 0x6D5700, 0xCF0F1F,
-		0x394146, 0x0B6A0B };
 
 	/** The ink of a comment with no author (the 118: 5 documents, in two Words, at different slot counts). */
 	static final int NO_AUTHOR_INK = 0x605E5C;
@@ -246,7 +245,7 @@ public final class CommentBalloons {
 		}
 		// the slots, as a fresh Word meets the authors (gold-n10's revisions and part-order): the revisions' first, then
 		// every comment's in the comments part; the empty author takes none
-		int[] palette = target == Target.MAC ? PALETTE_MAC : PALETTE;
+		int[] palette = PALETTE;
 		// With a people part a name met in another case takes a slot of its own but shows the first spelling's ink:
 		// gold-n10's names-people, where "erin probe" drew Erin Probe's D13438 and Gail Probe, met after it, the 4th
 		// slot's 498205 (fitted to that one probe)

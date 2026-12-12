@@ -85,19 +85,49 @@ public class MarkupGeometryTest {
 	@Test
 	public void macScaleAndTop() {
 		// {w, h, right, k, top, from the table}: Word for Mac 16.115.3 on gold-n3's probes (CR-100 §3.6)
-		int[][] mac = { { 12240, 15840, 720, 215, 469, 0 }, { 12240, 15840, 1440, 224, 416, 1 }, { 12240, 15840, 1800, 229, 388, 1 },
-			{ 11906, 16838, 1440, 223, 452, 1 }, { 16838, 11906, 1440, 241, 244, 1 } };
+		// {w, h, right, k, top, from the table, x in 1/300in}: Word for Mac 16.115.3 on gold-n3's and gold-n7's probes
+		// (CR-100 §3.6, §3.8)
+		int[][] mac = { { 12240, 15840, 720, 215, 469, 0, 5 }, { 12240, 15840, 1440, 224, 416, 1, 4 },
+			{ 12240, 15840, 1800, 229, 388, 1, 4 }, { 11906, 16838, 1440, 223, 452, 1, 4 }, { 16838, 11906, 1440, 241, 244, 1, 3 },
+			{ 8391, 11906, 1440, 201, -1, 0, 6 }, { 12240, 15840, 360, 210, 493, 1, 6 }, { 11906, 16838, 720, 213, 509, 1, 5 },
+			{ 16838, 23811, 1440, 241, 487, 1, 3 }, { 16838, 11906, 720, 233, 277, 1, 4 }, { 11906, 16838, 2160, 233, 390, 1, 4 },
+			{ 12240, 15840, 2880, 246, -1, 0, 3 } };
 		for (int[] g : mac) {
 			MarkupGeometry m = MarkupGeometry.of(Target.MAC, g[0], g[1], g[2]);
 			String at = g[0] + "x" + g[1] + " mr " + g[2];
 			assertEquals(at, g[3], m.k300);
-			assertEquals(at, g[4], m.topPx);
+			if (g[4] >= 0) assertEquals(at, g[4], m.topPx);
 			assertEquals(at, g[5] == 1, m.topMeasured);
-			assertEquals(at, 0.96, m.tx, 0);
+			assertEquals(at, g[6] * 0.24, m.tx, 1e-9);
 		}
 		// jubarte's law gives the table's values on Letter and A4 with 1in margins too
 		assertEquals(416, MarkupGeometry.macTopLaw(612, 792, 72));
 		assertEquals(452, MarkupGeometry.macTopLaw(595.3, 841.9, 72));
+	}
+
+	/** The Mac's pane: ceil((W - mr) 300/72 + 29) units of 0.24 from the page's left, 1081 wide (CR-100 §3.8). */
+	@Test
+	public void macPaneOnTheGrid() {
+		// Letter 1in: 2279 units; A4 1in: (2180.417 + 29) up to 2210; A4 landscape 1in: 3237; with 0.5in: 3387
+		assertEquals(2279 * 0.24, MarkupGeometry.macPaneLeft(12240, 1440), 1e-9);
+		assertEquals(2210 * 0.24, MarkupGeometry.macPaneLeft(11906, 1440), 1e-9);
+		assertEquals(3237 * 0.24, MarkupGeometry.macPaneLeft(16838, 1440), 1e-9);
+		assertEquals(3387 * 0.24, MarkupGeometry.macPaneLeft(16838, 720), 1e-9);
+		MarkupGeometry a4 = MarkupGeometry.of(Target.MAC, 11906, 16838, 1440);
+		assertEquals(1081 * 0.24, a4.paneWidthPage, 1e-9);
+		// exactly k H tall, H Word's A4 841.92 (scale-a4: 108.48 to 734.31 on paper)
+		assertEquals(734.31, a4.paneBottom, 0.005);
+	}
+
+	/** Past the law's range the Mac holds the scale at 296/300 on Letter, the content at x 0 (gold-n9's rm-288). */
+	@Test
+	public void macScaleHeldAt296() {
+		MarkupGeometry m = MarkupGeometry.of(Target.MAC, 12240, 15840, 5760);
+		assertEquals(296, m.k300);
+		assertEquals(0, m.tx, 0);
+		assertEquals(24, m.topPx);
+		assertTrue(m.scaleClamped);
+		assertEquals(603.84, m.paneRight, 0.005);
 	}
 
 	@Test

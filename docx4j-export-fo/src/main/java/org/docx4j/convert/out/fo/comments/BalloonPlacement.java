@@ -148,6 +148,17 @@ public final class BalloonPlacement {
 			return new Geometry(topMargin, pageHeight - bottomMargin, 8 * 72 / 300.0, 1.12 / k, 3.41, pageHeight + 0.22 / k,
 					(pageHeight - ty) / k);
 		}
+
+		/**
+		 * Word for Mac's (CR-100 &#xa7;3.8): Windows' band and fallback, the boxes {@code gap} apart in page units (its
+		 * boxes are taller than Windows' by what its gap is shorter, so the pitch is Windows'), and a balloon's text drawn
+		 * while its top is on the paper, below the pane's foot too (gold-n7's many-60 and many-90).
+		 */
+		public static Geometry mac(double pageHeight, double topMargin, double bottomMargin, double k, double ty,
+				double gap) {
+			double paper = (pageHeight - ty) / k;
+			return new Geometry(topMargin, pageHeight - bottomMargin, 8 * 72 / 300.0, gap, 3.41, paper, paper);
+		}
 	}
 
 	/** Places one page's balloons, given in Word's stacking order. */

@@ -32,12 +32,18 @@ import java.util.Map;
  *   <li>the pane from W &#x2212; mr + 7.16 to W &#x2212; mr + 266.7 in page units (past the paper's edge by up to 1.1pt),
  *   from 0.03 below the content's top, k H + 0.19 tall.</li>
  *   </ul></li>
- * <li><b>Word for Mac</b> (16.115.3, and jubarte-redlines' table fitted to the bench's 16.x PDFs):
+ * <li><b>Word for Mac</b> (16.115.3 on 13 geometries, CR-100 &#xa7;3.8, and jubarte-redlines' table fitted to the bench's
+ *   16.x PDFs):
  *   <ul>
- *   <li>k and the top from jubarte's table, else k = floor(300 (W &#x2212; 8.64) / (W &#x2212; mr + 265.68)) / 300 and the top
- *   where the unfloored fit centres the page, 0.54 lower, snapped down to 1/300in;</li>
- *   <li>the content from x 0.96;</li>
- *   <li>the pane from W &#x2212; mr + 6.97, 259.4 page units wide, exactly k H tall.</li>
+ *   <li>k = floor(300 (W &#x2212; 8.64) / (W &#x2212; mr + 265.68)) / 300, from the table where it has the geometry; the top
+ *   from the table (jubarte's and 16.115.3's), else where the unfloored fit centres the page, 0.54 lower, snapped down to
+ *   1/300in (one unit off on 5 of 13);</li>
+ *   <li>past the law's range the scale is held at floor(300 (W &#x2212; 8.16) / W) (296/300 on Letter: gold-n9's rm-288 and
+ *   rm-360), the top centring it by the same law, the pane from W &#x2212; mr + 6.97 to the page's right edge;</li>
+ *   <li>the content from x = 0.24 floor(14 (300 &#x2212; k300) / k300): 1.44 at 201 and 210, 1.20 at 213 and 215, 0.96
+ *   from 223 to 233, 0.72 from 238 to 246, 0 at 296;</li>
+ *   <li>the pane from ceil((W &#x2212; mr) 300/72 + 29) of Word's 1/300in units (0.24 page units) from the page's left,
+ *   1081 of them wide (259.44; A5 1080), exactly k H tall (17 of 18 geometries).</li>
  *   </ul></li>
  * </ul>
  *
@@ -75,8 +81,14 @@ public final class MarkupGeometry {
 
 	private MarkupGeometry(Target target, int k300, int topPx, boolean topMeasured, double tx, double paneLeftPage,
 			double paneRightPage, double paneTopOffset, double paneExtraHeight, double pageHeight) {
+		this(target, k300, topPx, topMeasured, tx, paneLeftPage, paneRightPage, paneTopOffset, paneExtraHeight, pageHeight,
+				k300 < 1 || k300 > 300);
+	}
+
+	private MarkupGeometry(Target target, int k300, int topPx, boolean topMeasured, double tx, double paneLeftPage,
+			double paneRightPage, double paneTopOffset, double paneExtraHeight, double pageHeight, boolean clamped) {
 		this.target = target;
-		this.scaleClamped = k300 < 1 || k300 > 300;
+		this.scaleClamped = clamped;
 		k300 = Math.max(1, Math.min(300, k300));
 		this.k300 = k300;
 		this.k = k300 / 300.0;
@@ -114,8 +126,21 @@ public final class MarkupGeometry {
 			int[] t = MAC_TABLE.get(key);
 			int k300 = t != null ? t[0] : W - mr + 265.68 <= 0 ? Integer.MAX_VALUE
 					: (int) Math.floor(300 * (W - 8.64) / (W - mr + 265.68));
+			// past the law's range: held where the page fits 8.16pt inside the paper (gold-n9's rm-288 and rm-360)
+			long wpx = px(W);
+			int cap = (int) Math.max(1, (300L * (wpx - 34)) / Math.max(1, wpx));
+			double paneLeft = macPaneLeft(wTwips, rightTwips);
+			if (k300 > cap) {
+				double k = cap / 300.0;
+				int top = (int) Math.floor(((H - k * H) / 2 + 0.54) * 300 / 72);
+				return new MarkupGeometry(target, cap, top, false, macX(cap), paneLeft, Math.max(W, paneLeft), 0, 0, H, true);
+			}
 			int top = t != null ? t[1] : macTopLaw(W, H, mr);
-			return new MarkupGeometry(target, k300, top, t != null, 0.96, W - mr + 6.97, W - mr + 6.97 + 259.4, 0, 0, H);
+			// the pane exactly k H tall, H in Word's 300 dpi pixels (A4's 841.92 and, landscape, 595.2: scale-a4 and
+			// scale-a4-landscape)
+			double hWord = px(H) * 72 / 300.0;
+			return new MarkupGeometry(target, k300, top, t != null, macX(k300), paneLeft, paneLeft + 1081 * 0.24, 0,
+					(hWord - H) * k300 / 300.0, H);
 		}
 		// floor(300 Wpx / (Wpx - mrpx + 1101)) in Word's 300 dpi pixels, exactly
 		long wpx = px(W), mrpx = px(mr);
@@ -137,6 +162,19 @@ public final class MarkupGeometry {
 		return (int) Math.floor((hpx - hpx * W / (W - mr + 267)) / 2 - 0.55);
 	}
 
+	/** Word for Mac's pane's left in page units: ceil((W &#x2212; mr) 300/72 + 29) units of 0.24 (CR-100 &#xa7;3.8). */
+	static double macPaneLeft(int wTwips, int rightTwips) {
+		long n = 5L * (wTwips - rightTwips); // (W - mr) * 300/72 = twips * 5/24
+		long units = Math.floorDiv(n + 23, 24) + 29;
+		return units * 0.24;
+	}
+
+	/** Word for Mac's content x: 0.24 floor(14 (300 &#x2212; k300) / k300), on all 13 scales measured (CR-100 &#xa7;3.8). */
+	static double macX(int k300) {
+		if (k300 <= 0 || k300 >= 300) return 0;
+		return 72 / 300.0 * ((14L * (300 - k300)) / k300);
+	}
+
 	/** jubarte's law for Word for Mac's top: the unfloored fit centring the page, 0.54pt lower, snapped down. */
 	static int macTopLaw(double W, double H, double mr) {
 		double fit = (W - 8.64) / (W - mr + 265.68);
@@ -149,7 +187,8 @@ public final class MarkupGeometry {
 
 	/** Word for Windows' measured tops (gold-n3 and the 118), in 1/300in, keyed "Wpx x Hpx / mr px". */
 	private static final Map<String, Integer> WINDOWS_TOPS = new HashMap<>();
-	/** Word for Mac's measured scales and tops (jubarte-redlines' table; 16.115.3 agrees on the five it saw). */
+	/** Word for Mac's measured scales and tops (jubarte-redlines' table; 16.115.3 agrees on the five it saw, and gives the
+	 *  last five, where jubarte's law for the top is a unit off: CR-100 &#xa7;3.8). */
 	private static final Map<String, int[]> MAC_TABLE = new HashMap<>();
 
 	static {
@@ -170,7 +209,10 @@ public final class MarkupGeometry {
 			{ 2480, 3508, 319, 224, 444 }, { 2480, 3508, 354, 226, 430 }, { 2480, 3508, 374, 228, 422 },
 			{ 2480, 3508, 501, 237, 367 }, { 2479, 3508, 302, 223, 451 },
 			{ 2550, 3300, 225, 219, 443 }, { 2550, 3300, 295, 224, 417 }, { 2550, 3300, 300, 224, 416 },
-			{ 2550, 3300, 375, 229, 388 }, { 2550, 3300, 450, 235, 358 }, { 3508, 2480, 300, 241, 244 } };
+			{ 2550, 3300, 375, 229, 388 }, { 2550, 3300, 450, 235, 358 }, { 3508, 2480, 300, 241, 244 },
+			// 16.115.3, gold-n7: A3; A4 landscape with 36pt; A4 with 108pt and 36pt; Letter with 18pt
+			{ 3508, 4961, 300, 241, 487 }, { 3508, 2480, 150, 233, 277 }, { 2480, 3508, 450, 233, 390 },
+			{ 2480, 3508, 150, 213, 509 }, { 2550, 3300, 75, 210, 493 } };
 		for (int[] r : mac) MAC_TABLE.put(r[0] + "x" + r[1] + "/" + r[2], new int[] { r[3], r[4] });
 	}
 }

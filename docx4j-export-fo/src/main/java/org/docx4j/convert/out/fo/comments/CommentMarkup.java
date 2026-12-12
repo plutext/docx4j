@@ -73,8 +73,6 @@ public final class CommentMarkup {
 	 * boxes here don't.
 	 */
 	public static final String SCALE_CLAMPED = "render.comments.scale_clamped";
-	/** The {@code mac} target was asked for, which isn't built yet (CR-100 phase 5): Word for Windows' rules. */
-	public static final String TARGET_UNBUILT = "render.comments.target_unbuilt";
 
 	private static final String WORD_LAYOUT_NS = org.docx4j.convert.out.fo.renderers.FopFactoryCustomizer.WORD_LAYOUT_NAMESPACE;
 	private static final String FO_NS = "http://www.w3.org/1999/XSL/Format";
@@ -97,12 +95,7 @@ public final class CommentMarkup {
 		String v = settings == null ? null : settings.getCommentsTarget();
 		if (v == null) v = Docx4jProperties.getProperty(TARGET_PROPERTY, "windows");
 		v = v.trim().toLowerCase(Locale.ROOT);
-		if (v.equals("mac")) {
-			// the Mac's scale and pane would come with Windows' boxes and placement: not until phase 5 is built
-			ConversionReport.warn(log, TARGET_UNBUILT, TARGET_PROPERTY + "=mac isn't built yet (docx4j CR-100 phase 5); "
-					+ "Word for Windows' rules are used");
-			return Target.WINDOWS;
-		}
+		if (v.equals("mac")) return Target.MAC;
 		if (!v.equals("windows") && !v.isEmpty()) log.warn(TARGET_PROPERTY + "=" + v + ": not windows or mac; taken as windows");
 		return Target.WINDOWS;
 	}

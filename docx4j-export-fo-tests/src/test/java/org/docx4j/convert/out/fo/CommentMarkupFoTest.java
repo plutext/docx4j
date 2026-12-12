@@ -153,18 +153,16 @@ public class CommentMarkupFoTest {
 		assertEquals(841.9 - (226 / 300.0) * 841.9 - 103.68, Double.parseDouble(a4.split(" ")[2]), 1e-6);
 	}
 
-	/** The mac target isn't built (CR-100 phase 5): Word for Windows' rules, and a report entry saying so. Its scale
-	 *  and pane alone would come with Windows' boxes and placement (Fable's code review, 2026-12-12). */
+	/** The mac target (CR-100 phase 5): Word for Mac's scale, content x and top: Letter, 1in margins, k 0 0 k 0.96 100.8. */
 	@Test
-	public void theMacTargetIsNotBuiltYet() throws Exception {
+	public void theMacTargetTakesTheMacsGeometry() throws Exception {
 		RendererHints.set(Arrays.asList("page-paint-transform"));
 		FOSettings s = balloons();
 		s.setCommentsTarget("mac");
 		String fo = fo(s, pkg(true, false), Docx4J.FLAG_NONE);
-		// Letter, 1in margins on Windows: 228/300
 		String t = attr(fo, "s1-simple", "paint-transform");
-		assertTrue(fo, t != null && t.startsWith("0.76 0 "));
-		assertTrue("reported", reported(s, CommentMarkup.TARGET_UNBUILT));
+		assertTrue(fo, t != null && t.startsWith("0.74666667 0.96 "));
+		assertEquals(100.8, Double.parseDouble(t.split(" ")[2]), 1e-6);
 	}
 
 	@Test

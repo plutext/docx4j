@@ -1,7 +1,7 @@
 # CR-100: comment balloons in PDF output, as Word prints them with markup
 
 Status: ACCEPTED 2026-12-11; phases 2a to 3 built, the exits of 2b, 2c and 3 met 2026-12-12 (2b's with one known
-exception, §5), landing with the fork's 2.12-docx4j.4 release; phases 5 and 6 to come. Accepted 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
+exception, §5), landing with the fork's 2.12-docx4j.4 release; phase 5 (the `mac` target) built 2026-12-12, its exit met (gate x715, §5); phase 6 to come. Accepted 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
 as recommended"): D1 (a), D2 (a), D3 (a) with the cells question answered (§3.2a), D4 (a), D5 (a) sized first, D6 (a),
 D7 (a). Phase 1 started 2026-12-11 (Jason: "Merge the 7 moved documents' goldens into the corpus, then start  The
 Windows probe round (CR-100 phase 1)"): bridge round gold-n2 ordered 13:35 AEDT, superseded by gold-n3 (§6); gold-n3 ran and is read (§3.5); the set ndb-commented is written. D7
@@ -624,8 +624,9 @@ Jason: "see what Word on the Mac does with some same documents".
   - The pane is exactly k·H tall.
 - **The pane:** 259.4 page units wide, not the 257.3 §3.2 gives (193.71 on paper on Letter at 224/300), and it ends
   inside the paper (x 603.07).
-- **Plain inserted or deleted cells** (cell-ins, cell-del) bring the pane, with no balloon, as §3.2 says. Windows
-  brings neither.
+- **Plain inserted or deleted cells** (cell-ins, cell-del) bring the pane and a balloon, "Inserted Cells" (ink 70B7ED)
+  or "Deleted Cells" (EF70BC), from a mark at the cell. Windows brings neither. (Corrected 2026-12-12: first read as
+  the pane with no balloon, as §3.2 says.) D3 (a) leaves these out on both targets.
 - **The label's face:** where BalloonText is unset, Times New Roman, as §3.2 says; Windows uses Segoe UI.
 - **A reply's label:** "[BP1R2]" (the thread's number, R, the place in the thread); Windows writes "[BP2R1]"
   (its own number, R, the parent's).
@@ -726,6 +727,95 @@ Archived at `~/claude-scratch-archive/docx4j/gold-n5-results/` and `cr100-mac-ru
 - **Deleted cells with a `w:tcPrChange`:** the bench's Mac PDF of 32328b55db has the same three "Deleted Cells"
   balloons as Windows, so both draw them. Plain cell marks differ (Mac: the pane only; Windows: nothing; §3.6).
 
+### 3.8 Word for Mac against Windows, phase 5's audit (2026-12-12)
+
+Jason, 2026-12-12: "do phase 5". Read with `~/claude-scratch-archive/docx4j/cr100/step5/` (`mread.py` reads either
+Word's PDF into page units, the Mac's stroke widths through its transform; `mcompare.py`, `geo.py`, `inks.py`,
+`appx.py`).
+
+**The runs:**
+- Mac runs 1 to 3 (§3.6, §3.7): the 54 probes.
+- **Mac run 5** (Jason: "Yes, run them (Recommended)"; Word for Mac 16.115.3; bundle sha256
+  d68b5f18b24f5a48b3ed81d57321f6ed9b8745e6fde29ffa4db14dc836193fd7):
+  - gold-n7's 41, gold-n8's 18 and gold-n9's 13 probes, 17:25 to 17:27 AEDT, in the Word that had been running since
+    2026-12-04. It reported 115 unnamed windows, so the driver wouldn't quit it.
+  - gold-n10's 7, 17:44 AEDT, each in a newly launched Word (Jason: "yes, quit Word on the Mac").
+- **Mac runs 6 and 7:** the appended pages' probes, `comment-appendix-*` (`Corpus.commentAppendixProbe`, Mac only;
+  Jason: "Yes, run them (Recommended)"), 17:49 and 17:51 AEDT, each in one newly launched Word. Run 7 re-ran threads
+  and dates with their comments under test two lines long: the Mac cuts only a balloon longer than a line, so run 6's
+  one-line ones weren't cut. Bundles: run 6 sha256 8a3b207240ad3a81805de8a1004de16c7c578ec1f5cadf40805838f85fc55ba3,
+  run 7 c1933b1bf7391a02807e4eb6bc035c333dc80eaca2003c83ed5bba6e51b8d42d.
+- Archived at `~/claude-scratch-archive/docx4j/cr100-mac-run5/` to `-run7/`.
+
+**The layout is Windows'.** In page units, 1462 boxes over the 54 and gold-n7 to gold-n9 against Windows' goldens:
+- the same lines in 1448 (the other 14 are in many-60 and many-90, below);
+- the box's left within 0.03; the first baseline and the line pitch the same, median differences under 0.01 (gold-n8's
+  faces included; the cut boxes and balloontext-unset's Times New Roman label apart);
+- the top above its anchor line's baseline, the stack's pitch, the band, the push-up and the cuts the same (tops
+  within 0.23).
+
+**The drawing differs** (page units; the Mac draws on a grid of 0.24 page units, 1/300in before the scale):
+- the box's corners 6.00 (Windows 2.88), its right edge 257.04 (256.89), its stroke 0.48;
+- the box 0.47 taller at its foot on Letter, 0.23 on A4, its gap below that much less, so the pitch is Windows';
+- the connector 0.24 wide, dashed 0.72 on and 0.72 off (Windows 0.253 and 0.253), its knee 2.28 left of the pane
+  and 6.12 below the box's top (2.41 and 6.00);
+- the brackets one path each, the bar half a unit outside the tint, with serifs one unit by one at the foot and one by
+  two at the head (Windows: separate strokes, serifs 0.47);
+- the cut box reads "... [n]" in BalloonText's face at its size (9.0), as wide as its text (left at 229.44 for one
+  digit, 224.64 for two), 11.76 tall (Windows' "..." box 11.28);
+- the label's face where BalloonText is unset: Times New Roman (§3.6);
+- a reply's label: the thread's number, R, its place in the thread ([BP1R2]; §3.6).
+
+**The page's geometry:**
+- **The scale:** §3.2's law holds on all 13 geometries seen, gold-n7's A3, A5, Legal, Tabloid and landscapes
+  included.
+- **The top:** jubarte's law is one 1/300in unit off on 5 of them, so it takes a measured table, as Windows' does:
+  A3 241/487, A4 landscape with 0.5in 233/277, A4 with 1.5in 233/390, A4 with 0.5in 213/509, Letter with 0.25in
+  210/493.
+- **The content's x isn't a constant 0.96.** It is `0.24 · floor(14 · (300 − k300) / k300)` on all 13 scales:
+  - 1.44 at 201 and 210;
+  - 1.20 at 213 and 215;
+  - 0.96 at 223 to 233;
+  - 0.72 at 238 to 246;
+  - 0 at 296.
+  Letter with a 0.5in right margin and A4 landscape, both among the 54, are two that differ from 0.96.
+- **Past the law's range** (gold-n9's rm-288 and rm-360):
+  - the Mac holds the scale at `floor(300 · (W − 8.16) / W)`, 296/300 on Letter, not Windows' 1;
+  - the content at x 0, its top by jubarte's law with that scale (24 units);
+  - the pane from W − mr + 6.97 to the scaled page's right edge, the boxes widened with it.
+- **More than about 44 one-line balloons** (gold-n7's many-60 and many-90): the Mac draws every box, with its text,
+  down past the pane's foot to the paper's; Windows draws a box's text only within the pane and stops at the paper's
+  foot. The Mac's "[n]" there pairs up crosswise (AP43 [44], AP44 [43]).
+
+**Inks are Windows'.** gold-n10's 7 probes, each in a newly launched Word: every box's stroke, fill and text colour
+on the Mac is Windows' (74 boxes). That covers the 30-author palette, revision authors' slots, the people part's
+names, the fades by thread and run colours. So the Mac's palette is Windows' 20 inks; jubarte's list of 10 (§3.2) was
+the inks seen, not an order. Only the labels differ, as the Mac numbers threads.
+
+**The appended pages** (§3.6; the probes of gold-n4 and gold-n7 and runs 6 and 7):
+- **Which comments:** one entry for each cut balloon. A balloon of one line is never cut, so it gets none (nor an
+  empty comment).
+- **Paper:** A4 portrait, 1in margins, whatever the document's paper, orientation and margins (a4 and
+  landscape-margins).
+- **Order and numbering:**
+  - page by page, and on each page from the stack's end upwards: line-30's [1] is AP30;
+  - n runs on across pages: pages' second stack starts at [20], headed "Page 2:".
+- **An entry:**
+  - **The heading** is a paragraph in BalloonText's face, bold, at its size snapped (Segoe UI 9.12; Arial 10pt gives
+    10.08). It reads "Page p: [n] Commented [label]", then the author on a centre tab at the text's middle, then the
+    date on a right tab at the margin.
+  - **The heading's box:** shaded with the author's tint and bordered in their ink, 0.48 at the top and left, 1.44 at
+    the right and foot (a shadowed border). A resolved comment isn't faded there.
+  - **The date** reads dd/mm/yyyy hh:mm:00: the stored time with no time-zone conversion, the seconds always 00, a
+    time without a zone printed as stored; no w:date, none.
+  - **The label:** with no initials, "Commented [16]".
+  - **The text:** the comment's paragraphs as they are formatted, at their own sizes snapped (CommentText's 10pt is
+    10.08 and Arial 12pt is 12.00; the 14pt run is 13.92; bold, italic, Courier New), from 16.8 below the heading's
+    baseline.
+  - **The spacer:** an empty paragraph in BalloonText's face at 4.56, then the next entry 12.0 lower.
+- **Long entries:** an entry splits across pages, and an entry longer than a page carries on (huge-top, long).
+- **Inks** follow the Word session's slots, as the balloons' do.
+
 ## 4. What docx4j would do
 
 **Scope:** PDF via FO, on request (D2). HTML output is not in scope (D1). The model, text extraction and the
@@ -816,17 +906,24 @@ The target chooses the measured rules, each from its own round:
 - **liveness:** not a difference docx4j draws: both targets draw every referenced comment. The Mac's missing
   comments are WD-013, a defect (D10);
 - **the scale law:** Windows `floor(300·W/(W − mr + 265))/300`; the Mac's `(W − 8.64)/(W − mr + 265.68)`;
-- **the content's x and its top:** Windows' table in §3.5; jubarte's in §3.2;
-- **the pane's width:** 259.55 or 259.4 (§3.6; §3.2's 257.3 isn't confirmed);
+- **the content's x and its top:** Windows' table in §3.5; the Mac's law for x and its table and law for the top
+  (§3.2, §3.8);
+- **past the law's range:** Windows' full-size page; the Mac's scale held at 296/300 on Letter (§3.8);
+- **the pane:** 259.55 page units on Windows; on the Mac 1081 of its grid units (259.44) from
+  `ceil((W − mr)·300/72 + 29)` units (§3.8);
 - **the label's fallback face:** Segoe UI or Times New Roman;
-- **the box, connector and stacking constants.**
+- **the drawing:** the box's corners, stroke and foot, the connector, the brackets and the cut box (§3.8); the Mac
+  places balloons as Windows does;
+- **the cut balloons' text:** lost on Windows; on the Mac numbered "... [n]" and listed on appended pages (§3.8).
 A value that is neither logs a warning and is taken as `windows`.
 - The default is scored against ndb-commented (Windows goldens).
 - `mac` is checked against the 54 probes measured on Word for Mac 16.115.3 (§3.6, §3.7), not the bench's PDFs, which
   come from another build (bf8e56b2fc, §3.7).
-- The Mac's missing comments (WD-013) aren't replicated, and the Mac's appended A4 pages for cut balloons are left
-  out (D10, decided).
-- The `mac` target is a later phase (§6).
+- The Mac's missing comments (WD-013) aren't replicated (D10). Its appended pages for cut balloons are drawn (D10
+  re-decided 2026-12-12), their paper and date's format as properties: `docx4j.convert.out.fo.comments.mac.paper`
+  (`A4`, the default, or `Letter`) and `docx4j.convert.out.fo.comments.mac.dateFormat` (a `java.time` pattern,
+  `dd/MM/yyyy HH:mm:'00'` by default).
+- The `mac` target is phase 5 (§6).
 
 ## 5. Gates and acceptance
 
@@ -910,6 +1007,40 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
     - **gold-n10's 7 probes,** cut in a fresh Word each and rendered from their originals: all 74 balloons exact, inks
       included.
     - **Off:** identical to x702 everywhere (x710).
+- **5, the `mac` target** (decided 2026-12-12, Jason: "Yes, as proposed (Recommended)"), judged on the 54 probes against
+  Word for Mac 16.115.3's PDFs (Mac runs 1 to 3), with docx4j rendering them with `target=mac` at the gate:
+  - **Geometry:** `k`, the content's top and x, and the pane, exact on every page where both draw a pane.
+  - **Page and top:** every balloon on the Mac's page, its top within 0.5pt of the Mac's relative to its anchor line's
+    baseline (2b's rule, the Mac's body read as it is: Times New Roman where the probes ask for Liberation Serif).
+  - **Lines and labels:** each box's lines and label as the Mac's, its reply labels ([BP1R2]) and fallback face
+    included.
+  - **The foot:** the foot probes' states exactly (2c's rule), the cut boxes and their numbers included.
+  - **The drawing** within 0.05pt on paper: the box's corners, stroke and height, the connector's dash, width and
+    knee, the brackets' ends.
+  - **Colours** exact, once each author's ink is matched to the Mac's one to one (the Mac's Word in runs 1 to 3 had
+    met other authors first).
+  - **Windows unchanged:** with `target=windows`, and with balloons off, identical to gates x711 and x710.
+  - **Excepted:** the 7 pages where the Mac drops comments (WD-013, D10), and the Mac's "Inserted Cells" and
+    "Deleted Cells" balloons (D3 (a), §3.6).
+  - **Heights amended** (2026-12-12, Jason: "Yes, one unit (Recommended)"): the box's and the cut box's heights are
+    judged to one of the Mac's grid units (0.18pt on paper), not 0.05pt. The Mac rounds each box's top and foot to its
+    grid separately, from positions inside Word that docx4j can't know to a fraction of a unit: on the dev render, 106
+    of 160 boxes and 18 of 63 cut boxes were within 0.05, every other one a unit taller or shorter, both ways about
+    equally.
+  - **The appended pages** (decided 2026-12-12, Jason: "Yes, as proposed (Recommended)"), on 12 probes: runs 6 and 7's
+    7, gold-n4's line-30, every-line-3 and huge-top, gold-n7's many-60 and many-90. Each entry is on the Mac's page,
+    with its heading and text, and its heading within 0.5pt of the Mac's. comment-appendix-styles drifts 0.3pt an
+    entry, a known difference: the Mac's line for Arial is shorter than the face's metrics give.
+  - The check is `exit5.py` with `colours5.py`, and `appxcmp.py` for the appended pages
+    (`~/claude-scratch-archive/docx4j/cr100/step5/`).
+  - **5's exit is met** (2026-12-12, gate x714/x715's `target=mac` renders, fs67):
+    - **the 54:** geometry exact on 54 of 54 pages; lines and labels 160 of 160; tops 160 of 160; knees 160 of 160;
+      the drawing 160 of 160; the cut boxes' text and numbers 63 of 63; no colour differs (320 pairs). Only cell-ins
+      and cell-del differ, excepted;
+    - **the appended pages:** 353 of 353 entries on the Mac's page with its heading and text, 339 within 0.5pt, the
+      other 14 comment-appendix-styles' Arial drift;
+    - **Windows unchanged:** x714 (off) and x715 (on) identical to x712 and x713, themselves identical to x710 and
+      x711, everywhere, events equal.
 - **Probes:** phase 1's Windows rounds (gold-n3, gold-n4, gold-n5, gold-n6) are kept as the regression set
   (`docx4j-layout-fidelity` `Corpus.java`).
 - **Known misses, listed up front:**
@@ -1374,6 +1505,69 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
    - the pane's width, the label's face, reply labels and constants;
    - not the appended A4 pages;
    gated on the 54 probes from Word for Mac 16.115.3.
+   **Started 2026-12-12** (Jason: "do phase 5"). The audit is §3.8; the exit (§5) decided the same day (Jason: "Yes,
+   as proposed (Recommended)"); the appended pages built after all (D10, Jason: "Decision 1: (c)"). What it builds:
+   - `target=mac` taken (no longer `render.comments.target_unbuilt`);
+   - `MarkupGeometry`'s Mac geometry: the content's x by its law, the 5 measured tops, the scale held at 296/300
+     past the law's range with the pane to the page's edge;
+   - the Mac's palette is Windows' (`PALETTE_MAC` goes);
+   - the drawing per target: corners, stroke, the box's foot (4.50 below its lines on the Mac), the connector, the
+     brackets, the label's fallback face, the cut box "... [n]" and its numbers, and the text below the pane's foot
+     where one-line balloons don't fit;
+   - the appended pages, as a page sequence after the body, with their paper and the date's format as properties.
+
+   **Built 2026-12-12:**
+   - `CommentMarkup.target` takes `mac`; `render.comments.target_unbuilt` is gone.
+   - `MarkupGeometry`: the Mac's x law (`macX`), its pane on the grid (`macPaneLeft`, 1081 units, k·H with H in
+     Word's pixels), its 5 measured tops, and its scale held at `floor(300·(W − 8.16)/W)`.
+   - `CommentBalloons`: the Mac's palette is `PALETTE`.
+   - `BalloonOverlays.Decor`, Windows' and the Mac's drawing:
+     - the Mac places as Windows does at k 0.76 and draws its box's foot 0.47 lower;
+     - its top and foot on its grid;
+     - its box and knee from `round((W − mr)·300/72 + 129)` and `+ 19` units;
+     - its corners, stroke, connector and brackets;
+     - a reply over its parent's range draws no brackets of its own (reply-live), and a reference alone draws "[]"
+       there (ref-only).
+   - The cut boxes "... [n]": numbered by anchor line down the page, along a line from its last balloon back, the
+     numbers running on across pages (`number`).
+   - A balloon's text below the pane's foot (`BalloonPlacement.Geometry.mac`).
+   - `MacAppendix`, the appended pages.
+   - Tests: `MacTargetTest` (new), `MarkupGeometryTest`'s Mac cases (x, pane, 296), and `CommentMarkupFoTest`'s
+     `theMacTargetTakesTheMacsGeometry` (was `theMacTargetIsNotBuiltYet`).
+
+   **Dev renders** (r7910, fs65d with the new classes), against the Mac's PDFs:
+   - **the 54:** `exit5.py`:
+     - geometry exact on 54 of 54 pages;
+     - lines and labels 160 of 160; tops 160 of 160; knees 160 of 160;
+     - the drawing 160 of 160 (heights to one unit);
+     - cut boxes' text and numbers 63 of 63;
+     - only cell-ins and cell-del differ, which D3 (a) excepts.
+     `colours5.py`: no colour differs, 320 pairs under one match per document.
+   - **The appended pages,** 12 probes, 353 entries (`appxcmp.py`): every entry on the Mac's page with its heading
+     and text; 339 within 0.5pt, the other 14 comment-appendix-styles' Arial drift.
+
+   **Gate x712/x713, then x714/x715** (r7910, fs66 then fs67 = the final classes; fork r134):
+   - balloons off: identical to x710 everywhere (the four corpora, the probes, the 879 and its originals, the 118),
+     events equal; balloons on, `target=windows`: identical to x711 everywhere, events equal; no anchor moved or
+     unplaced, the same exception counts as x711 (font loading);
+   - the `target=mac` renders: §5's exit is met.
+
+   **The 72 later probes on the Mac** (gold-n7 to gold-n9, not in the exit; Mac run 5 against x715's `target=mac`
+   renders): 1113 balloons; lines 1057, tops 1094, knees 1111. The differences, by probe:
+   - rm-288 and rm-360: the Mac widens its boxes with the pane at its held scale, and docx4j doesn't (as on Windows);
+   - comment-mix-hebrew (right-to-left text) and br-tab (the tab's width), open on Windows too (§6, 2c);
+   - label-tahoma-calibri: an 8pt Tahoma label's lines;
+   - sect-continuous-narrow and -wide: on a page holding two sections the Mac takes the second's scale, Windows the
+     first's (gold-n7): unbuilt for the Mac;
+   - mirror and mirror-gutter: 3 boxes each; geo-a5: the pane 1080 units wide, not 1081; rtl-section: the body's
+     first glyph (a reading artefact of right-to-left text);
+   - many-60 and many-90: the boxes the Mac draws past the paper's foot, which docx4j doesn't (nothing to see).
+
+   **Found, not changed (Windows):** Word draws a reference-only comment's "[]" at its reference on Windows too
+   (gold-n3's ref-only), and docx4j's Windows render draws none. The fix would change the Windows renders, which
+   this phase keeps identical. Jason, 2026-12-12: "yes, fix the Windows ref-only brackets as a follow-up". Only a
+   document whose own XML has a reference with no range is affected: Word's re-save writes an empty range there, and
+   none of the 118, the 879 or their re-saves has one; gold-n3's ref-only does.
 6. **Hand-off** to the ports: none draws PDF, so a note only.
 
 ## 7. Decisions for Jason
@@ -1389,7 +1583,7 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
 | D7 | Liveness | (a) Word's rule as the bench measured it (§3.2), checked on Windows; (b) every referenced comment gets a balloon | (a), if phase 1 confirms it on Windows: 99 of the 128 are compare redlines, where dead range ends are common. **Decided as recommended, Jason 2026-12-11: "others as recommended"**. **Phase 1 did not confirm it (§3.5):** Windows draws every referenced comment's balloon (501 of 501 in the 118; the Mac 338). On the Windows basis (D6) the rule is (b). **Re-decided 2026-12-11, Jason: "yes, D7: Windows by default, Mac's rule by choice"**: (b) by default; (a) with `docx4j.convert.out.fo.comments.target=mac`, which brings the Mac's other measured rules with it (§4). **Liveness narrowed by D10** (Jason 2026-12-11: "D10 we regard the Macs missing comments as a defect, so don't replicate that aspect"): the Mac's missing comments are WD-013, a defect, so both targets draw every referenced comment; the `mac` target keeps the Mac's other rules. |
 | D8 | Fork hooks for placement (review B2, B3) | (a) the fork reports each anchor marker's page, x and line top and bottom through a user-agent callback, and accepts per-page overlay content keyed by page index; (b) docx4j derives y from FOP's area tree and carries the balloons in the FO | (a): nothing in docx4j yields an anchor's y; the area tree carries no absolute positions (inferred), so (b) would re-derive the renderer's arithmetic through cells, columns, spacing and footnotes; and a page inside one split paragraph has no block to carry its balloons. Sized with D5 (the fork session asked 2026-12-11). **Decided as recommended, Jason 2026-12-11: "CR 100 decisions  as recommended"** **Sized 2026-12-11 by the fork session** (nothing built; notes `~/fop-session-tools/2026-12-11-anchors-overlay/README.txt`): **hook 1, anchors, 1 to 1.5 days.** The marker is an empty `<fo:wrapper id>`: FOP gives it a zero-width area. Callback `FOUserAgent.setAnchorListener` reports id, page-index (0-based, IF's), page-sequence, x, line-top, line-bottom and baseline (pt, top-left origin, before the transform); a block-level id gives the block's top and bottom. It fires on render to PDF or IF (a null-stream IF render will do), not on an IF replay. Measured: lines identical with markers on, in FOP's layout and in Word mode on two ndb documents (147 and 77 markers); glyphs on a marker's line move sideways by up to 0.066pt. The measuring layout's balloon heights can come through the same callback. **Hook 2, overlays, 2.5 to 3 days, as FO, not a callback:** `<fo:static-content flow-name="docx4j-overlay-<page index>">` in the page-sequence holding that page, with fixed block-containers in page units. The fork lays it out at the page's end, as CR-018 measures headers, and draws it after the regions, inside D5's group. Since the overlay is the same FO the measuring layout measured, line breaks match by construction. Page index is a stable key for the same FO, fonts and settings. The overlay content takes role="artifact" for tagged PDF. **Together with D5 and D9: 5.5 to 6.5 days as one fork CR** (6 to 7.5 separately), or two drops: D5 with D9, then D8. Capabilities `page-paint-transform`, `anchor-positions`, `page-overlays` (the 45th to 47th), or one. D8 (b) not recommended even as a fallback: the AT XML has relative positions only. |
 | D9 | Who draws the pane (review S2) | (a) the fork, from the page's transform attribute; (b) docx4j, a fixed container written after `WordLayoutFixups.apply` in every page master | (a): a section without a header has no region-before, headers are written per master, and the fixups and the header/footer pre-pass read that static content. **Decided as recommended, Jason 2026-12-11: "CR 100 decisions  as recommended"** **Sized 2026-12-11:** 0.5 day on top of D5, useless without it. A separate attribute, `docx4j:markup-pane="x y width height"` (pt, page units, top-left origin), filled grey 0.949 inside the page group before anything else. docx4j computes it per target and per section (W − mr + 7.16, the width, the 0.25pt extra on Windows), so Word's constants stay out of the fork. |
-| D10 | The `mac` target's scope | (a) a later phase after Windows' gate: liveness, the scale and tops, pane width, label face, reply labels and constants, without the appended A4 pages, gated on the 54 probes from 16.115.3; (b) built with Windows in phase 2; (c) appended pages too | (a): the appended pages change the page count and depend on the Mac's paper and locale; the bench's PDFs are from another build. **Decided in part, Jason 2026-12-11: "D10 we regard the Macs missing comments as a defect, so don't replicate that aspect"**: the target does not replicate WD-013; every referenced comment is drawn. The rest of (a) (a later phase, without the appended pages) **decided as recommended, Jason 2026-12-11: "CR 100 decisions  as recommended"**. |
+| D10 | The `mac` target's scope | (a) a later phase after Windows' gate: liveness, the scale and tops, pane width, label face, reply labels and constants, without the appended A4 pages, gated on the 54 probes from 16.115.3; (b) built with Windows in phase 2; (c) appended pages too | (a): the appended pages change the page count and depend on the Mac's paper and locale; the bench's PDFs are from another build. **Decided in part, Jason 2026-12-11: "D10 we regard the Macs missing comments as a defect, so don't replicate that aspect"**: the target does not replicate WD-013; every referenced comment is drawn. The rest of (a) (a later phase, without the appended pages) **decided as recommended, Jason 2026-12-11: "CR 100 decisions  as recommended"**. **The appended pages re-decided 2026-12-12, Jason: "Decision 1: (c)"**: the `mac` target draws the Mac's cut box, "... [n]", and appends the pages listing the cut comments, the paper and the date's format as properties, A4 and day/month/year by default as the Mac measured (§3.8). |
 | D11 | Views | (a) balloons in the markup view only; (b) also with `FOSettings.setView(ACCEPTED or ORIGINAL)` | (a) at first: Word prints balloons with markup; CR-043 §15 removes comments whose range is emptied in the other views. **Decided as recommended, Jason 2026-12-11: "CR 100 decisions  as recommended"** |
 | D12 | Stock FOP | (a) no balloons, with a ConversionReport entry; (b) D5's option (b), a wider page and the PDF scaled after, as a fallback | (a): (b) would be a second implementation of everything for a configuration the fidelity work doesn't use. **Decided as recommended, Jason 2026-12-11: "CR 100 decisions  as recommended"** |
 | D13 | Unmeasured geometries and anchors (review S6) | (a) one probe round before the phase that builds them (§6 phase 4), with a ConversionReport entry and no balloon until then; (b) build on guesses | (a). **Decided as recommended, Jason 2026-12-11: "CR 100 decisions  as recommended"** |
