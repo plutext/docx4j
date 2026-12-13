@@ -210,7 +210,8 @@ public class PhysicalFonts {
         
         // Automagically finds a list of font files on local system
         // based on os.name
-        List fontFileList = fontFileFinder.find();      
+        List fontFileList = fontFileFinder.find();
+        fontFileList.addAll(additionalDirectoryFonts(fontFileFinder));
         // in path order, so the log reads the same on every machine; which copy of a family
         // is registered no longer turns on the order (FamilySources, 17.3.9)
         Collections.sort(fontFileList, (a, b) -> String.valueOf(a).compareTo(String.valueOf(b)));
@@ -255,6 +256,52 @@ public class PhysicalFonts {
                 
 	}
 	
+	/**
+	 * The property naming further directories to discover fonts in, after the platform's own: one or more
+	 * directories, separated by the platform's path separator (':' on macOS and Linux, ';' on Windows).
+	 * Unset (the default), only the platform's font directories are searched.
+	 *
+	 * <p>Meant for fonts installed on the machine where the platform's directories don't reach them. On macOS,
+	 * Word for Mac keeps the Office fonts (Calibri, Cambria, Aptos, Consolas, ...) inside its application bundle,
+	 * {@code /Applications/Microsoft Word.app/Contents/Resources/DFonts}, where docx4j does not look, so a
+	 * document in Calibri is set in its metric-compatible substitute, Carlito: the same line breaks, other glyph
+	 * shapes.  Naming that directory here sets it in Calibri.</p>
+	 *
+	 * <p><b>Licensing is yours to check.</b>  Fonts that come with an application are licensed with it.
+	 * Microsoft's Office terms let you use its fonts "while the software is running ... to display and print
+	 * content"; whether that covers a program other than Office reading them, and with Office not running, is not
+	 * settled by those terms.  Fonts that come with Windows (Calibri among them) are licensed more broadly for
+	 * other applications on that computer.  Either way the right is to use the font where it is installed: never
+	 * copy such fonts to another machine, a server or a container image, nor bundle them.  docx4j embeds subsets of
+	 * the fonts it uses in the PDF, as the font's own embedding flags ({@code OS/2 fsType}) allow; it does not
+	 * distribute the fonts themselves.  Off by default for these reasons.</p>
+	 *
+	 * <p>Read once, when the platform's fonts are discovered; a missing directory is logged and skipped.
+	 * Where a family is found both here and in the platform's directories, which copy is used is decided as for
+	 * any family found twice (see {@code logFamilySources}).</p>
+	 *
+	 * @since 17.3.9
+	 */
+	public static final String ADDITIONAL_DIRECTORIES = "docx4j.fonts.PhysicalFonts.additionalDirectories";
+
+	private static List<URL> additionalDirectoryFonts(FontFileFinder fontFileFinder) {
+		String dirs = Docx4jProperties.getProperty(ADDITIONAL_DIRECTORIES);
+		if (dirs == null || dirs.trim().isEmpty()) return java.util.Collections.emptyList();
+		List<URL> found = new java.util.ArrayList<>();
+		for (String dir : dirs.split(java.util.regex.Pattern.quote(java.io.File.pathSeparator))) {
+			if (dir.trim().isEmpty()) continue;
+			java.io.File d = new java.io.File(dir.trim());
+			try {
+				List<URL> here = fontFileFinder.find(d);
+				log.info("Font directory " + d + " (" + ADDITIONAL_DIRECTORIES + "): " + here.size() + " font files");
+				found.addAll(here);
+			} catch (Exception e) {
+				log.warn("Font directory " + d + " (" + ADDITIONAL_DIRECTORIES + ") couldn't be read: " + e.getMessage());
+			}
+		}
+		return found;
+	}
+
 	/**
 	 * Report a font file which couldn't be processed, so the user can tell which one it was,
 	 * without aborting discovery of the remaining fonts.
