@@ -1,9 +1,10 @@
 # CR-085: Word's defaults where a package states none (no styles part, or no `w:rPrDefault` / `w:pPrDefault`)
 
-Status: PROPOSED 2026-11-15 (Jason: "close 7b, commit, then Order a fix CR for Word's defaults"). From CR-083 phase 7
+Status: ACCEPTED 2026-12-13 (Jason: "CR-085 remaining decisions as recommended. commit then implement"); D1 (a),
+D2 from phase 0's round (per element the working assumption), D3 (c), D4 (a), D5 (a). Proposed 2026-11-15 (Jason:
+"close 7b, commit, then Order a fix CR for Word's defaults"). From CR-083 phase 7
 findings §5.3 and §9, and the Enterprise fidelity register's cause `word-defaults-without-docdefaults`. Word's side was
-measured the same day by the round word-defaults (16 probes, docx4j 8793bc7d1). D1 to D5 (§6) are for Jason. Phases in
-§5.
+measured the same day by the round word-defaults (16 probes, docx4j 8793bc7d1). D1 to D5 (§6) decided. Phases in §5.
 
 ## 0. Summary
 
@@ -207,9 +208,11 @@ Other code reads `w:rPrDefault` directly:
   after at 1.16. The same file therefore looks different in each Word.
   - (a) Word 365's, as measured. **Recommended**: the fidelity work's basis is Word 365.
   - (b) A property choosing the Word version, with Word 365 as the default. More to test, for files that are rare.
+  - **Decided 2026-12-13: (a)** (Jason, 2026-12-13: "CR-085 remaining decisions as recommended").
 - **D2. The rule's grain.** Per element (an absent `w:rPrDefault` gives Word's run defaults even where `w:pPrDefault`
   is present), or for the pair as one. **Recommended: decide from phase 0's round** and build what Word does; per
   element is the working assumption.
+  - **Decided 2026-12-13: as recommended** (Jason, 2026-12-13: "CR-085 remaining decisions as recommended"): phase 0's round decides; per element until then.
 - **D3. A loaded package with no styles part, at render.**
   - (a) Add the resource's styles without its `w:docDefaults`, so the rule applies and a later save keeps Word's look.
     (Recommended at first.)
@@ -227,11 +230,13 @@ Other code reads `w:rPrDefault` directly:
     language isn't part of the layout measured.
   - (b) en-US, as `StyleDefinitionsPart`'s strings have it.
   - (c) The JVM's locale.
+  - **Decided 2026-12-13: (a)** (Jason, 2026-12-13: "CR-085 remaining decisions as recommended").
 - **D5. The Normal template question.** It is unmeasured whether Word's values are the installation's Normal
   template's or built in. Measuring it means changing the VM's Normal template for a round and restoring it.
   - (a) Don't measure. docx4j targets Word 365 as installed, and the CR records that a customised Normal template may
     differ. **Recommended.**
   - (b) Measure it, with the template restored after.
+  - **Decided 2026-12-13: (a)** (Jason, 2026-12-13: "CR-085 remaining decisions as recommended").
 
 ## 7. Risks
 
