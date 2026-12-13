@@ -1,0 +1,10 @@
+set	file	note
+exactcompat	cx11-aptos	exact lines in Aptos, compatibility mode 11
+exactcompat	cx11-timesnewroman	exact lines in Times New Roman, compatibility mode 11
+exactcompat	cx11-couriernew	exact lines in Courier New, compatibility mode 11
+exactcompat	cx12-aptos	exact lines in Aptos, compatibility mode 12
+exactcompat	cx12-timesnewroman	exact lines in Times New Roman, compatibility mode 12
+exactcompat	cx12-couriernew	exact lines in Courier New, compatibility mode 12
+exactcompat	cx14-aptos	exact lines in Aptos, compatibility mode 14
+exactcompat	cx14-timesnewroman	exact lines in Times New Roman, compatibility mode 14
+exactcompat	cx14-couriernew	exact lines in Courier New, compatibility mode 14

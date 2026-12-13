@@ -1,0 +1,3 @@
+set	file	note
+printerscale	ps01-a4	A4, 32 exact 18 pt lines, L at the left margin, R at the right
+printerscale	ps02-letter	Letter, 32 exact 18 pt lines, L at the left margin, R at the right
