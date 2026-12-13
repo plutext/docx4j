@@ -288,12 +288,24 @@ public class PropertyResolver {
 	 * values; the caches are ConcurrentHashMaps, and refresh() clears them.
 	 */
 
+	/**
+	 * A resolver over the package's styles part.  Where the package has none, this constructor ADDS docx4j's default
+	 * styles part to it (which states Word 2010's document defaults), as it always has; a reader, which mustn't
+	 * change the package it reads, uses {@link MainDocumentPart#getPropertyResolver()} instead, which since 17.3.9
+	 * adds nothing (CR-085 D3).
+	 */
 	public PropertyResolver(WordprocessingMLPackage wordMLPackage) throws Docx4JException {
-		this(wordMLPackage, wordMLPackage.getMainDocumentPart().getStyleDefinitionsPart(true));
+		this(wordMLPackage, wordMLPackage.getMainDocumentPart().getStyleDefinitionsPart(true), false);
 	}
 
-	private PropertyResolver(WordprocessingMLPackage wordMLPackage, org.docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart styles) throws Docx4JException {
+	/** Whether this resolver is over docx4j's default styles held apart, the package having no styles part
+	 *  ({@link #overDefaultStyles}).  @since 17.3.9 */
+	private final boolean stylesHeldApart;
+
+	private PropertyResolver(WordprocessingMLPackage wordMLPackage, org.docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart styles,
+			boolean stylesHeldApart) throws Docx4JException {
 		this.wordMLPackage = wordMLPackage;
+		this.stylesHeldApart = stylesHeldApart;
 		styleDefinitionsPart = styles;
 		numberingDefinitionsPart = wordMLPackage.getMainDocumentPart().getNumberingDefinitionsPart();
 		init();
@@ -301,19 +313,20 @@ public class PropertyResolver {
 
 	/**
 	 * A resolver over docx4j's default styles for a package that has no styles part, which, unlike the public constructor's, adds
-	 * no styles part to it: the defaults are read from a part kept here (WD REQ-204, for a reader). Use
-	 * {@link MainDocumentPart#getPropertyResolverAddingNothing()}, which keeps one.
+	 * no styles part to it: the styles are read from a part the main document part keeps apart
+	 * ({@link MainDocumentPart#getDefaultStylesHeldApart()}; WD REQ-204, for a reader). Use
+	 * {@link MainDocumentPart#getPropertyResolverAddingNothing()}, which keeps one; since 17.3.9
+	 * {@link MainDocumentPart#getPropertyResolver()} gives it too where the package has no styles part.
+	 *
+	 * <p>The part held apart has docx4j's default styles (Normal, the headings, Normal Table ..) but no
+	 * {@code w:docDefaults}: a package with no styles part states no document defaults, so Word's apply
+	 * ({@link org.docx4j.model.styles.DocumentDefaults}, CR-085; until 17.3.9 the resource's own, which are Word
+	 * 2010's: 11 pt, 10 pt after, 1.15).</p>
 	 *
 	 * @since 17.3.6
 	 */
 	public static PropertyResolver overDefaultStyles(WordprocessingMLPackage wordMLPackage) throws Docx4JException {
-		org.docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart defaults = new org.docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart();
-		try {
-			defaults.unmarshalDefaultStyles();
-		} catch (jakarta.xml.bind.JAXBException e) {
-			throw new Docx4JException("docx4j's default styles couldn't be read", e);
-		}
-		return new PropertyResolver(wordMLPackage, defaults);
+		return new PropertyResolver(wordMLPackage, wordMLPackage.getMainDocumentPart().getDefaultStylesHeldApart(), true);
 	}
 	
 	String defaultParagraphStyleId;  // "Normal" in English, but ...
@@ -364,31 +377,18 @@ public class PropertyResolver {
 		styles = (org.docx4j.wml.Styles)styleDefinitionsPart.getJaxbElement();	
 		initialiseLiveStyles();		
 		
-		DocDefaults docDefaults = styleDefinitionsPart.getJaxbElement().getDocDefaults();
-        if(log.isDebugEnabled()) {
-            log.debug(XmlUtils.marshaltoString(docDefaults, true, true));
-        }
-
-		// private copies: the resolver's defaults are its own, so nothing below writes into
-		// the styles part (until 17.2.0 the w:sz 20 default went into the part, and a docx
+		// The document defaults: what w:docDefaults states, and Word's own where an element is absent
+		// (CR-085; the rule is DocumentDefaults').  Copies: the resolver's defaults are its own, so nothing
+		// below writes into the styles part (until 17.2.0 the w:sz 20 default went into the part, and a docx
 		// saved after an export carried it)
-		documentDefaultPPr = new PPr();
-		documentDefaultRPr = new RPr();        	
+		org.docx4j.model.styles.DocumentDefaults defaults = org.docx4j.model.styles.DocumentDefaults.of(styles);
+		documentDefaultPPr = defaults.getPPr();
+		documentDefaultRPr = defaults.getRPr();
+		if (log.isDebugEnabled()) {
+			log.debug("document defaults: rPrDefault " + (defaults.statesRunDefaults() ? "stated" : "absent (Word's)")
+					+ ", pPrDefault " + (defaults.statesParagraphDefaults() ? "stated" : "absent (Word's)"));
+		}
 
-		if (docDefaults!=null
-				&& docDefaults.getPPrDefault()!=null
-				&& docDefaults.getPPrDefault().getPPr()!=null) {
-			
-			documentDefaultPPr = XmlUtils.deepCopy(docDefaults.getPPrDefault().getPPr());
-        }
-		
-		if (docDefaults!=null
-				&& docDefaults.getRPrDefault()!=null
-				&& docDefaults.getRPrDefault().getRPr()!=null) {
-			
-			documentDefaultRPr = XmlUtils.deepCopy(docDefaults.getRPrDefault().getRPr());
-        }
-		
 		docDefaultsStateSize = documentDefaultRPr.getSz() != null;
 		if (documentDefaultRPr.getSz()==null) {
 			// Make Word's default explicit: 10pt where nothing states a size (measured, CR-015
@@ -891,9 +891,12 @@ public class PropertyResolver {
 	 */
 	private volatile boolean tableStyleSizeJcException;
 
-	/** Whether the document's own w:docDefaults state a size, rather than the 10pt the
+	/** Whether the document defaults state a size, rather than the 10pt the
 	 *  resolver makes explicit where they do not: the size exception takes the document
-	 *  defaults' size only where they state one.  Read once per {@link #refresh()}.
+	 *  defaults' size only where they state one.  Word's defaults, which stand where the
+	 *  package has no w:rPrDefault (CR-085), state 12pt, and count as stated: Word's save
+	 *  writes them as the w:docDefaults (not measured under the size exception).
+	 *  Read once per {@link #refresh()}.
 	 *  @since 17.3.1 */
 	private volatile boolean docDefaultsStateSize;
 
@@ -1657,9 +1660,17 @@ public class PropertyResolver {
     }
 
 	
+    private final java.util.concurrent.atomic.AtomicBoolean warnedHeldApart = new java.util.concurrent.atomic.AtomicBoolean();
+
     /**
-     * Activate a style contained in docx4j's KnownStyles.xml, making it available for use in the document.  
+     * Activate a style contained in docx4j's KnownStyles.xml, making it available for use in the document.
      * This is a recursive process, since if the style is based on another style, that other style must also be activated.
+     *
+     * <p>The style goes into the styles part this resolver is over.  For a package with no styles part, the
+     * resolver {@code MainDocumentPart.getPropertyResolver()} gives is (since 17.3.9, CR-085) over docx4j's default
+     * styles held apart, so a style activated there is not saved: an editor calls
+     * {@code getStyleDefinitionsPart(true)} first, then asks for the resolver.</p>
+     *
      * @param styleId
      * @return
      */
@@ -1670,7 +1681,14 @@ public class PropertyResolver {
     		return true;
     	}
     	// Assumption here is that it doesn't exist in your styles part, so..
-    	java.util.Map<String, org.docx4j.wml.Style> knownStyles 
+    	if (stylesHeldApart && warnedHeldApart.compareAndSet(false, true)) {
+    		// this resolver is over docx4j's default styles held apart (the package has no styles part, and
+    		// since 17.3.9 getPropertyResolver() adds none, CR-085): the style is live for this resolver, but
+    		// a save won't write it
+    		log.warn("Activating style " + styleId + " in styles held apart from the package, which has no styles part: "
+    				+ "it won't be saved. An editor calls getMainDocumentPart().getStyleDefinitionsPart(true) first.");
+    	}
+    	java.util.Map<String, org.docx4j.wml.Style> knownStyles
     		= StyleDefinitionsPart.getKnownStyles(); // NB KnownStyles.xml, not those in docx!
     	
     	org.docx4j.wml.Style s = knownStyles.get(styleId);

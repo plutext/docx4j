@@ -107,7 +107,7 @@ public final class StyleRefMarkers {
 		}
 		if (name.isEmpty()) return null;
 		if (name.matches("[1-9]")) name = "heading " + name;
-		StyleDefinitionsPart sdp = pkg.getMainDocumentPart().getStyleDefinitionsPart(false);
+		StyleDefinitionsPart sdp = pkg.getMainDocumentPart().getStylesForReading(); // held apart where the package has none (CR-085)
 		if (sdp == null || sdp.getJaxbElement() == null) return null;
 		List<String> wanted = new ArrayList<String>();
 		wanted.add(name);
@@ -128,7 +128,7 @@ public final class StyleRefMarkers {
 	/** Whether the style is a character style.  @since 17.3.9 */
 	static boolean isCharacterStyle(WordprocessingMLPackage pkg, String styleId) {
 		if (pkg == null || styleId == null) return false;
-		StyleDefinitionsPart sdp = pkg.getMainDocumentPart().getStyleDefinitionsPart(false);
+		StyleDefinitionsPart sdp = pkg.getMainDocumentPart().getStylesForReading(); // held apart where the package has none (CR-085)
 		if (sdp == null || sdp.getJaxbElement() == null) return false;
 		for (Style style : sdp.getJaxbElement().getStyle()) {
 			if (styleId.equals(style.getStyleId())) return "character".equals(style.getType());

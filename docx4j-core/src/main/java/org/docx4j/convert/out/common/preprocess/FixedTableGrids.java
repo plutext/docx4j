@@ -181,8 +181,9 @@ public class FixedTableGrids {
 	private int resolved;
 
 	private FixedTableGrids(WordprocessingMLPackage wmlPackage) {
+		// the styles the resolver is over: the package's, or docx4j's defaults held apart (CR-085 D3 (c))
 		StyleDefinitionsPart sdp = wmlPackage.getMainDocumentPart() == null ? null
-				: wmlPackage.getMainDocumentPart().getStyleDefinitionsPart(false);
+				: wmlPackage.getMainDocumentPart().getStylesForReading();
 		String dflt = null;
 		if (sdp != null && sdp.getJaxbElement() != null) {
 			for (Style s : sdp.getJaxbElement().getStyle()) {

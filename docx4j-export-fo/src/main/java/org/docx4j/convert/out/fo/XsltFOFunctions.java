@@ -1939,10 +1939,9 @@ public class XsltFOFunctions {
 	    	return null;
 		}
 
+		// the package's styles, or docx4j's defaults held apart where it has no styles part (CR-085 D3 (c))
 		Style defaultParagraphStyle =
-				(context.getWmlPackage().getMainDocumentPart().getStyleDefinitionsPart(false) != null ?
-				context.getWmlPackage().getMainDocumentPart().getStyleDefinitionsPart(false).getDefaultParagraphStyle() :
-				null);
+				context.getWmlPackage().getMainDocumentPart().getStylesForReading().getDefaultParagraphStyle();
 
 		String defaultParagraphStyleId;
 		if (defaultParagraphStyle==null) // possible, for non MS source docx

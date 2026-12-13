@@ -108,14 +108,26 @@ public class ReadLeavesThePackageTest {
 		}
 	}
 
-	/** Someone who asks for the package's resolver still gets the styles part it has always added: only a reader's changes. */
+	/**
+	 * Since 17.3.9 the package's resolver adds nothing either (CR-085 D3 (c): a render reads through it): until then
+	 * {@code getPropertyResolver()} added docx4j's default styles part, and this test held it to that.  The part is
+	 * added when it is asked for, and the resolver is then over it; the public constructor still adds it.
+	 */
 	@Test
-	public void theResolverAsBeforeStillAddsIt() throws Exception {
+	public void thePackagesResolverAddsNothingEither() throws Exception {
 		WordprocessingMLPackage pkg = WordprocessingMLPackage.load(resource("mc-root/c79-16-numbering-root.docx"));
 		assertTrue(pkg.getMainDocumentPart().getPropertyResolverAddingNothing() != null);
 		assertNull(pkg.getMainDocumentPart().getStyleDefinitionsPart());
-		pkg.getMainDocumentPart().getPropertyResolver();
-		assertTrue(pkg.getMainDocumentPart().getStyleDefinitionsPart() != null);
 		assertEquals(pkg.getMainDocumentPart().getPropertyResolver(), pkg.getMainDocumentPart().getPropertyResolverAddingNothing());
+		assertNull(pkg.getMainDocumentPart().getStyleDefinitionsPart());
+
+		assertTrue(pkg.getMainDocumentPart().getStyleDefinitionsPart(true) != null);
+		org.docx4j.model.PropertyResolver over = pkg.getMainDocumentPart().getPropertyResolver();
+		assertEquals(over, pkg.getMainDocumentPart().getPropertyResolverAddingNothing());
+		assertEquals(over, pkg.getMainDocumentPart().getPropertyResolver());
+
+		WordprocessingMLPackage other = WordprocessingMLPackage.load(resource("mc-root/c79-16-numbering-root.docx"));
+		new org.docx4j.model.PropertyResolver(other);
+		assertTrue("the public constructor adds the part, as it always has", other.getMainDocumentPart().getStyleDefinitionsPart() != null);
 	}
 }

@@ -1086,6 +1086,9 @@ public class BindingTraverserXSLT extends BindingTraverserCommonImpl {
 			}			
 			// It comes to us unescaped, so the above is unnecessary.
 			
+			// binding edits the package, and what follows reads its styles part: where it has none, docx4j's
+			// default one is added, as getPropertyResolver() added it until 17.3.9 (CR-085)
+			pkg.getMainDocumentPart().getStyleDefinitionsPart(true);
 			PropertyResolver propertyResolver = pkg.getMainDocumentPart().getPropertyResolver(); 
 			
 			PPr effectivePPr = null; // if there is a linked pStyle

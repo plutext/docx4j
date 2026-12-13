@@ -106,7 +106,9 @@ public class ParagraphStylesInTableFix {
 			log.error(e.getMessage(), e);
 			return;
 		}
-		Style defaultTableStyle = wmlPackage.getMainDocumentPart().getStyleDefinitionsPart().getDefaultTableStyle();
+		// the styles the resolver is over: the package's, or docx4j's defaults held apart where it has no
+		// styles part (CR-085 D3 (c): nothing is added to the package)
+		Style defaultTableStyle = wmlPackage.getMainDocumentPart().getStylesForReading().getDefaultTableStyle();
 		StyleRenamer styleRenamer = new StyleRenamer(resolver, defaultTableStyle);
 
 		try {

@@ -855,10 +855,9 @@ public class XsltHTMLFunctions {
 			return null;
 		}
 
-		Style defaultParagraphStyle = 
-				(context.getWmlPackage().getMainDocumentPart().getStyleDefinitionsPart(false) != null ?
-				context.getWmlPackage().getMainDocumentPart().getStyleDefinitionsPart(false).getDefaultParagraphStyle() :
-				null);
+		// the package's styles, or docx4j's defaults held apart where it has no styles part (CR-085 D3 (c))
+		Style defaultParagraphStyle =
+				context.getWmlPackage().getMainDocumentPart().getStylesForReading().getDefaultParagraphStyle();
 		
     	String defaultParagraphStyleId;
     	if (defaultParagraphStyle==null) // possible, for non MS source docx
@@ -1258,10 +1257,9 @@ public class XsltHTMLFunctions {
     public static void composeRunSpan(HTMLConversionContext context, String pStyleVal, RPr rPr, Element span,
     		boolean noteReference) {
 
-		Style defaultRunStyle = 
-				(context.getWmlPackage().getMainDocumentPart().getStyleDefinitionsPart(false) != null ?
-				context.getWmlPackage().getMainDocumentPart().getStyleDefinitionsPart(false).getDefaultCharacterStyle() :
-				null);
+		// the package's styles, or docx4j's defaults held apart where it has no styles part (CR-085 D3 (c))
+		Style defaultRunStyle =
+				context.getWmlPackage().getMainDocumentPart().getStylesForReading().getDefaultCharacterStyle();
 		
     	String defaultCharacterStyleId;
     	if (defaultRunStyle.getStyleId()==null) // possible, for non MS source docx
@@ -1449,10 +1447,9 @@ public class XsltHTMLFunctions {
     		NodeIterator childResults,
     		boolean noteReference ) {
 
-		Style defaultRunStyle = 
-				(context.getWmlPackage().getMainDocumentPart().getStyleDefinitionsPart(false) != null ?
-				context.getWmlPackage().getMainDocumentPart().getStyleDefinitionsPart(false).getDefaultCharacterStyle() :
-				null);
+		// the package's styles, or docx4j's defaults held apart where it has no styles part (CR-085 D3 (c))
+		Style defaultRunStyle =
+				context.getWmlPackage().getMainDocumentPart().getStylesForReading().getDefaultCharacterStyle();
 		
     	String defaultCharacterStyleId;
     	if (defaultRunStyle.getStyleId()==null) // possible, for non MS source docx

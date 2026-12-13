@@ -481,42 +481,15 @@ public class StyleTree {
     	n.setVal(ROOT_NAME);
     	styleDocDefaults.setName(n);
     					
-		if (docDefaults == null) {
-			log.info("No DocDefaults present");
-			// The only way this can happen is if the
-			// styles definition part is missing the docDefaults element
-			// (these are present in docs created from Word, and
-			// in our default styles, so maybe the user created it using
-			// some 3rd party program?)
-			try {
-
-				docDefaults = (DocDefaults) XmlUtils
-						.unmarshalString(StyleDefinitionsPart.docDefaultsString);
-			} catch (JAXBException e) {
-				throw new Docx4JException("Problem unmarshalling "
-						+ StyleDefinitionsPart.docDefaultsString, e);
-			}
-		}
+		// The document defaults in effect: what w:docDefaults states, and Word's own where w:rPrDefault or
+		// w:pPrDefault is absent (CR-085; the rule is DocumentDefaults').  Until 17.3.9 an absent element took
+		// StyleDefinitionsPart's strings (10 pt with Word 2010's spacing, which no Word draws).  Copies, so
+		// what is made explicit below is not written into the styles part.
+		DocumentDefaults defaults = DocumentDefaults.of(docDefaults);
 
 		// Setup documentDefaultPPr
-		PPr documentDefaultPPr;
-		if (docDefaults.getPPrDefault() == null) {
-			log.info("No PPrDefault present");
-			try {
-				documentDefaultPPr = (PPr) XmlUtils
-						.unmarshalString(StyleDefinitionsPart.pPrDefaultsString);
-			} catch (JAXBException e) {
-				throw new Docx4JException("Problem unmarshalling "
-						+ StyleDefinitionsPart.pPrDefaultsString, e);
-			}
+		PPr documentDefaultPPr = defaults.getPPr();
 
-		} else {
-			documentDefaultPPr = docDefaults.getPPrDefault().getPPr();
-			if (documentDefaultPPr==null) {
-				documentDefaultPPr = Context.getWmlObjectFactory().createPPr();
-			}
-		}
-		
 		// If the docDefaults have no setting for w:spacing
 		// then add it:
 		if (documentDefaultPPr.getSpacing()==null) {
@@ -528,38 +501,22 @@ public class StyleTree {
 		}
 
 		// Setup documentDefaultRPr
-		RPr documentDefaultRPr;
-		if (docDefaults.getRPrDefault() == null) {
-			log.info("No RPrDefault present");
-			try {
-				documentDefaultRPr = (RPr) XmlUtils
-						.unmarshalString(StyleDefinitionsPart.rPrDefaultsString);
-					// that includes font size 10
-			} catch (JAXBException e) {
-				throw new Docx4JException("Problem unmarshalling "
-						+ StyleDefinitionsPart.rPrDefaultsString, e);
-			}
-		} else {
-			documentDefaultRPr = docDefaults.getRPrDefault().getRPr();
-			if (documentDefaultRPr==null) {
-				documentDefaultRPr = Context.getWmlObjectFactory().createRPr();
-			}
-			// If default font size is not specified, set it to match Word default when unspecified (ie 10)
-			// It is useful to have this explicitly, especially for XHTML Import
+		RPr documentDefaultRPr = defaults.getRPr();
+		// If default font size is not specified, set it to match Word default when unspecified (ie 10)
+		// It is useful to have this explicitly, especially for XHTML Import
 //	        <w:sz w:val="20"/>
-//	        <w:szCs w:val="20"/>			
-			if (documentDefaultRPr.getSz()==null) {
-				HpsMeasure s10pt = Context.getWmlObjectFactory().createHpsMeasure();
-				s10pt.setVal(BigInteger.valueOf(20));
-				documentDefaultRPr.setSz(s10pt);
-			}
-			if (documentDefaultRPr.getSzCs()==null) {
-				HpsMeasure s10pt = Context.getWmlObjectFactory().createHpsMeasure();
-				s10pt.setVal(BigInteger.valueOf(20));
-				documentDefaultRPr.setSzCs(s10pt);
-			}
+//	        <w:szCs w:val="20"/>
+		if (documentDefaultRPr.getSz()==null) {
+			HpsMeasure s10pt = Context.getWmlObjectFactory().createHpsMeasure();
+			s10pt.setVal(BigInteger.valueOf(20));
+			documentDefaultRPr.setSz(s10pt);
 		}
-    	
+		if (documentDefaultRPr.getSzCs()==null) {
+			HpsMeasure s10pt = Context.getWmlObjectFactory().createHpsMeasure();
+			s10pt.setVal(BigInteger.valueOf(20));
+			documentDefaultRPr.setSzCs(s10pt);
+		}
+
 		styleDocDefaults.setPPr(documentDefaultPPr);
 		styleDocDefaults.setRPr(documentDefaultRPr);
 		

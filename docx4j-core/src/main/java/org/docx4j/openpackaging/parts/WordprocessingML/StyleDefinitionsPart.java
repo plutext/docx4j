@@ -365,6 +365,12 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
     
 	final static String wNamespaceDec = " xmlns:w=\"" + Namespaces.NS_WORD12 + "\""; 
 
+	/**
+	 * @deprecated since 17.3.9 nothing in docx4j reads this: where a package has no {@code w:rPrDefault}, Word's run
+	 *   defaults apply, and {@link org.docx4j.model.styles.DocumentDefaults} gives them (CR-085).  This string states
+	 *   10 pt and en-US, which is neither Word's defaults nor the standard's.
+	 */
+	@Deprecated
 	public final static String rPrDefaultsString = "<w:rPr" + wNamespaceDec + ">"
 		// Word 2007 still uses Times New Roman if there is no theme part, and we'd like to replicate that 
         // + "<w:rFonts w:asciiTheme=\"minorHAnsi\" w:eastAsiaTheme=\"minorHAnsi\" w:hAnsiTheme=\"minorHAnsi\" w:cstheme=\"minorBidi\" />"
@@ -372,9 +378,20 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
         + "<w:szCs w:val=\"20\" />"
         + "<w:lang w:val=\"en-US\" w:eastAsia=\"en-US\" w:bidi=\"ar-SA\" />"
       + "</w:rPr>";
+	/**
+	 * @deprecated since 17.3.9 nothing in docx4j reads this: where a package has no {@code w:pPrDefault}, Word's
+	 *   paragraph defaults apply (after 160, line 278), and {@link org.docx4j.model.styles.DocumentDefaults} gives
+	 *   them (CR-085).  This string states Word 2010's (after 200, line 276).
+	 */
+	@Deprecated
 	public final static String pPrDefaultsString = "<w:pPr" + wNamespaceDec + ">"
 	        + "<w:spacing w:after=\"200\" w:line=\"276\" w:lineRule=\"auto\" />"
 	      + "</w:pPr>";
+	/**
+	 * @deprecated since 17.3.9 nothing in docx4j reads this; see {@link org.docx4j.model.styles.DocumentDefaults}
+	 *   (CR-085).
+	 */
+	@Deprecated
 	public final static String docDefaultsString = "<w:docDefaults" + wNamespaceDec + ">"
 	    + "<w:rPrDefault>"
 	    + 	rPrDefaultsString

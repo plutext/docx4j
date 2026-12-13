@@ -175,7 +175,8 @@ public class HiddenMarkJoin {
 			log.warn("No property resolver; direct formatting only: " + e.getMessage());
 		}
 		resolver = r;
-		StyleDefinitionsPart sdp = wmlPackage.getMainDocumentPart().getStyleDefinitionsPart(false);
+		// the styles the resolver is over: the package's, or docx4j's defaults held apart (CR-085 D3 (c))
+		StyleDefinitionsPart sdp = wmlPackage.getMainDocumentPart().getStylesForReading();
 		stylesHide = resolver != null && sdp != null && stylesHide(sdp.getJaxbElement());
 		Style dps = null;
 		try {

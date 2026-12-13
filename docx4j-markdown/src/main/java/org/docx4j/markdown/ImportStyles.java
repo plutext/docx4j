@@ -80,6 +80,9 @@ class ImportStyles {
 	private final PropertyResolver resolver;
 
 	ImportStyles(WordprocessingMLPackage pkg) throws Docx4JException {
+		// an editor: the styles go into the package, so one with no styles part gets docx4j's default one first
+		// (getPropertyResolver() added it until 17.3.9; CR-085)
+		pkg.getMainDocumentPart().getStyleDefinitionsPart(true);
 		this.resolver = pkg.getMainDocumentPart().getPropertyResolver();
 	}
 

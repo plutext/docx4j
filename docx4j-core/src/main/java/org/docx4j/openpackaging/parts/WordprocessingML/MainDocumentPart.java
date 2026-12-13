@@ -387,11 +387,76 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
 	private volatile PropertyResolver propertyResolver;
 
 	/**
-	 * get the PropertyResolver, creating if necessary
-	 * @throws Docx4JException 
+	 * get the PropertyResolver, creating if necessary.
+	 *
+	 * <p>Since 17.3.9 this adds nothing to the package (CR-085 D3 (c), WD REQ-204): where the package has no styles
+	 * part, the resolver is {@link #getPropertyResolverAddingNothing()}'s, over docx4j's default styles held apart
+	 * ({@link #getDefaultStylesHeldApart()}) with Word's document defaults
+	 * ({@link org.docx4j.model.styles.DocumentDefaults}), so a render (PDF, HTML) leaves such a package without a
+	 * styles part, and a save afterwards writes what was loaded.  Until 17.3.9 it added docx4j's default styles
+	 * part, which states Word 2010's defaults.  Code that wants the part in the package asks for it:
+	 * {@code getStyleDefinitionsPart(true)}; once the package has one, this resolver is over it.</p>
+	 *
+	 * @throws Docx4JException
 	 */
 	public PropertyResolver getPropertyResolver() throws Docx4JException {
 		return getPropertyResolver(true);
+	}
+
+	private volatile StyleDefinitionsPart defaultStylesHeldApart;
+
+	/**
+	 * docx4j's default styles (its {@code styles.xml} resource: Normal, the headings, Normal Table ..) in a part
+	 * which is NOT in the package, and without the resource's {@code w:docDefaults}: what a package that has no styles
+	 * part is read with.  Such a package states no document defaults, so Word's apply
+	 * ({@link org.docx4j.model.styles.DocumentDefaults}, CR-085).  One per main document part, made on first use.
+	 *
+	 * @since 17.3.9
+	 */
+	public StyleDefinitionsPart getDefaultStylesHeldApart() {
+		StyleDefinitionsPart p = defaultStylesHeldApart;
+		if (p == null) {
+			synchronized (this) {
+				if (defaultStylesHeldApart == null) {
+					try {
+						StyleDefinitionsPart made = new StyleDefinitionsPart();
+						made.unmarshalDefaultStyles();
+						made.getJaxbElement().setDocDefaults(null);
+						defaultStylesHeldApart = made;
+					} catch (Exception e) {
+						// the resource is docx4j's own: unreadable, the installation is broken
+						throw new IllegalStateException("docx4j's default styles couldn't be read", e);
+					}
+				}
+				p = defaultStylesHeldApart;
+			}
+		}
+		return p;
+	}
+
+	/**
+	 * The styles to read this package with: its styles part, or, where it has none,
+	 * {@link #getDefaultStylesHeldApart()}, which is not in the package.  For a reader (an exporter, the font
+	 * discovery), which mustn't add a part to the package it reads; the resolver ({@link #getPropertyResolver()})
+	 * and the style tree ({@link #getStyleTree()}) are over the same styles.  A style added to the part held apart
+	 * is not saved.
+	 *
+	 * @return never null
+	 * @since 17.3.9
+	 */
+	public StyleDefinitionsPart getStylesForReading() {
+		StyleDefinitionsPart own = getStyleDefinitionsPart(false);
+		return own != null ? own : getDefaultStylesHeldApart();
+	}
+
+	/**
+	 * The document defaults in effect: what the styles part's {@code w:docDefaults} states, and Word's own where an
+	 * element (or the styles part) is absent (CR-085).  A snapshot.
+	 *
+	 * @since 17.3.9
+	 */
+	public org.docx4j.model.styles.DocumentDefaults getDocumentDefaults() {
+		return org.docx4j.model.styles.DocumentDefaults.of(getStyleDefinitionsPart(false));
 	}
 
 	/**
@@ -433,6 +498,9 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
 		 * PropertyResolver.getLiveStyle); for a style modified or removed, use
 		 * PropertyResolver.refresh(). */
 		if (create && propertyResolver == null) {
+			// a package with no styles part: a resolver that adds none (CR-085 D3 (c)); it isn't kept as
+			// propertyResolver, so that once the package has a styles part the resolver is over that
+			if (getStyleDefinitionsPart(false) == null) return getPropertyResolverAddingNothing();
 			synchronized (this) { // two threads exporting at once share one resolver (CR-015 phase 3)
 				if (propertyResolver == null) {
 					propertyResolver = new PropertyResolver((WordprocessingMLPackage) this.pack);
@@ -467,14 +535,17 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
 			
 			// Styles defined in StyleDefinitionsPart
 			Map<String, Style> allStyles = new java.util.LinkedHashMap<String, Style>(); // in the part's order
-			Styles styles = getStyleDefinitionsPart().getJaxbElement();		
-			for ( org.docx4j.wml.Style s : styles.getStyle() ) {				
-				allStyles.put(s.getStyleId(), s);	
+			// the package's styles, or docx4j's defaults held apart where it has no styles part: this adds
+			// nothing to the package (CR-085 D3 (c))
+			StyleDefinitionsPart sdp = getStylesForReading();
+			Styles styles = sdp.getJaxbElement();
+			for ( org.docx4j.wml.Style s : styles.getStyle() ) {
+				allStyles.put(s.getStyleId(), s);
 				//log.debug("live style: " + s.getStyleId() );
 			}
 			styleTree = new StyleTree(getStylesInUse(), allStyles,
-					getStyleDefinitionsPart().getJaxbElement().getDocDefaults(), 
-					getStyleDefinitionsPart().getDefaultParagraphStyle());
+					styles.getDocDefaults(),
+					sdp.getDefaultParagraphStyle());
 				
 		}
 		return styleTree;
@@ -520,7 +591,9 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
     		}
     	}
     	FontNames names = new FontNames(fontsDiscovered, getThemePart(), themeFontLang);
-    	StyleDefinitionsPart sdp = getStyleDefinitionsPart();
+    	// the styles the package is read with: its own, or docx4j's defaults held apart where it has no styles
+    	// part, as the resolver has them (CR-085)
+    	StyleDefinitionsPart sdp = getStylesForReading();
 
     	// the runs, paragraph marks and w:sym of the body and the other story parts, and
     	// the styles they use
@@ -537,14 +610,12 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
 		walkStories(finder);
 		finder.finish();
 
-		RFonts docDefaultsRFonts = null;
+		// the document defaults' fonts: the stated ones, or Word's (the minor theme font) where the package has
+		// no w:rPrDefault, so that the face Word sets such a document in is offered to the mapper (CR-085)
+		RFonts docDefaultsRFonts = org.docx4j.model.styles.DocumentDefaults.of(sdp).getRPr().getRFonts();
+		names.add(docDefaultsRFonts);
 		if (sdp!=null && sdp.getJaxbElement()!=null) {
 			org.docx4j.wml.Styles styles = sdp.getJaxbElement();
-			if (styles.getDocDefaults()!=null && styles.getDocDefaults().getRPrDefault()!=null
-					&& styles.getDocDefaults().getRPrDefault().getRPr()!=null) {
-				docDefaultsRFonts = styles.getDocDefaults().getRPrDefault().getRPr().getRFonts();
-			}
-			names.add(docDefaultsRFonts);
 
 			// the styles by id: the first of an id, as getStyleById finds it
 			Map<String, Style> byId = new HashMap<String, Style>();
@@ -694,11 +765,13 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
 		FontAndStyleFinder finder = new FontAndStyleFinder(null, stylesInUse);
 		// CR-021: ALL - fonts and styles used only in a fallback are still used, and still saved
 		finder.setMcMode(McMode.ALL);
-		finder.defaultCharacterStyle = this.getStyleDefinitionsPart().getDefaultCharacterStyle();
-		finder.defaultParagraphStyle = this.getStyleDefinitionsPart().getDefaultParagraphStyle();
-		finder.defaultTableStyle = this.getStyleDefinitionsPart().getDefaultTableStyle();
-		
-		finder.styleDefinitionsPart = this.getStyleDefinitionsPart();
+		// the package's styles, or docx4j's defaults held apart where it has no styles part (CR-085)
+		StyleDefinitionsPart sdp = getStylesForReading();
+		finder.defaultCharacterStyle = sdp.getDefaultCharacterStyle();
+		finder.defaultParagraphStyle = sdp.getDefaultParagraphStyle();
+		finder.defaultTableStyle = sdp.getDefaultTableStyle();
+
+		finder.styleDefinitionsPart = sdp;
 		
 		new TraversalUtil(bodyChildren, finder, McMode.ALL);
 		
@@ -945,8 +1018,11 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
 	public org.docx4j.wml.P createStyledParagraphOfText(String styleId, String text) {
 		
 		org.docx4j.wml.P p = createParagraphOfText(text);
-						
+
 		try {
+			// an edit, which needs the style in the package: where it has no styles part, docx4j's default one
+			// is added, as getPropertyResolver() added it until 17.3.9
+			getStyleDefinitionsPart(true);
 			if (getPropertyResolver().activateStyle(styleId)) {
 				// Style is available 
 				org.docx4j.wml.ObjectFactory factory = Context.getWmlObjectFactory();			

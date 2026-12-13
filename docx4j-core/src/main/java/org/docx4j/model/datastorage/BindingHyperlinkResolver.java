@@ -138,6 +138,8 @@ public class BindingHyperlinkResolver {
 		
 		if (hyperlinkStyleId !=null) {
 			try {
+				// an edit: the style goes into the package, so a package with no styles part gets docx4j's default one (CR-085)
+				wordMLPackage.getMainDocumentPart().getStyleDefinitionsPart(true);
 				wordMLPackage.getMainDocumentPart().getPropertyResolver().activateStyle(getHyperlinkStyleId());
 			} catch (Docx4JException e) {
 				log.error(e.getMessage(), e);

@@ -496,13 +496,10 @@ public final class BalloonOverlays {
 			try {
 				org.docx4j.wml.CTLanguage lang = main.getDocumentSettingsPart() == null ? null
 						: main.getDocumentSettingsPart().getContents().getThemeFontLang();
-				RFonts defaults = null;
+				// the document defaults' fonts: Word's (the minor theme font) where the package states none (CR-085)
+				RFonts defaults = main.getDocumentDefaults().getRPr().getRFonts();
 				if (main.getStyleDefinitionsPart() != null) {
 					org.docx4j.wml.Styles styles = main.getStyleDefinitionsPart().getContents();
-					if (styles.getDocDefaults() != null && styles.getDocDefaults().getRPrDefault() != null
-							&& styles.getDocDefaults().getRPrDefault().getRPr() != null) {
-						defaults = styles.getDocDefaults().getRPrDefault().getRPr().getRFonts();
-					}
 					String textStyle = styleId(styles, "annotation text", "CommentText");
 					if (textStyle == null) textStyle = main.getPropertyResolver().getDefaultParagraphStyleId();
 					RPr ct = textStyle == null ? null : main.getPropertyResolver().getEffectiveRPr(textStyle);

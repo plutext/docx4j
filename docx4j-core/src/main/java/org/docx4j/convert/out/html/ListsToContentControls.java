@@ -74,7 +74,8 @@ public class ListsToContentControls {
 		this.wmlPackage = wmlPackage;
 		mainDocument = wmlPackage.getMainDocumentPart();
 		this.ndp=mainDocument.getNumberingDefinitionsPart();
-		stylesPart = wmlPackage.getMainDocumentPart().getStyleDefinitionsPart();
+		// the package's styles, or docx4j's defaults held apart where it has no styles part (CR-085 D3 (c))
+		stylesPart = wmlPackage.getMainDocumentPart().getStylesForReading();
 		
 		propertyResolver = wmlPackage.getMainDocumentPart().getPropertyResolver();
 	}

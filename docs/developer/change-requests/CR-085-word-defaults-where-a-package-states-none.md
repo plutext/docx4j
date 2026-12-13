@@ -2,7 +2,9 @@
 
 Status: ACCEPTED 2026-12-13 (Jason: "CR-085 remaining decisions as recommended. commit then implement"); D1 (a),
 D2 per element (phase 0's round), D3 (c), D4 (a), D5 (a). Phase 0 DONE 2026-12-13 (round word-defaults-2 on Word for
-Windows and for Mac, §1; the load survey's count, §4); phase 1 next. Proposed 2026-11-15 (Jason:
+Windows and for Mac, §1; the load survey's count, §4). Phase 1 BUILT 2026-12-13 (Jason: "implement CR-085"; §5: the
+rule, every reader, D3 (c), tests; core-tests and export-fo-tests pass), its Word-side checks still to run (CR-083's
+re-renders, the fidelity gate). Proposed 2026-11-15 (Jason:
 "close 7b, commit, then Order a fix CR for Word's defaults"). From CR-083 phase 7
 findings §5.3 and §9, and the Enterprise fidelity register's cause `word-defaults-without-docdefaults`. Word's side was
 measured the same day by the round word-defaults (16 probes, docx4j 8793bc7d1). D1 to D5 (§6) decided. Phases in §5.
@@ -226,6 +228,53 @@ Other code reads `w:rPrDefault` directly:
   - Full suites: core-tests, export-fo-tests, chart-render.
   - A fidelity gate against the current baseline, expecting 0 movers.
   - Per CLAUDE.md this is widely shared code (`PropertyResolver`, `StyleTree`), so it is built or reviewed by Fable.
+  - **Built 2026-12-13** (Fable; Jason: "implement CR-085"). Still to run, by the session that holds the gate: CR-083's
+    re-renders and the fidelity gate.
+    - **The rule** is `org.docx4j.model.styles.DocumentDefaults` (docx4j-core): `of(DocDefaults)`, `of(Styles)`,
+      `of(StyleDefinitionsPart)`, each taking null for "none"; `getRPr()` and `getPPr()` give copies of what is stated, or
+      `wordRunDefaults()` / `wordParagraphDefaults()` where the element is absent; `statesRunDefaults()` and
+      `statesParagraphDefaults()` say which. `MainDocumentPart.getDocumentDefaults()` gives it for the package. Nothing
+      is made explicit there: the 10 pt of a present `w:rPr` with no size stays with the readers, as before.
+    - **The readers.** `PropertyResolver.init` takes its `documentDefaultRPr` and `documentDefaultPPr` from it (Word's
+      12 pt counts as a stated size for the table-style size exception, which is not measured). `StyleTree`'s
+      `createVirtualStylesForDocDefaults` takes them too, as copies, so it no longer writes the explicit `w:sz` 20
+      into the styles part; `StyleDefinitionsPart.docDefaultsString`, `rPrDefaultsString` and `pPrDefaultsString` are
+      deprecated and unread. `MainDocumentPart.fontsInUse()` counts the effective defaults' fonts, so Aptos (or the
+      theme's minor font) is offered to the mapper where the run defaults are absent. `RunFontSelector.getDefaultFont`
+      already read the resolver's defaults; with no theme part its minor font is Aptos, by
+      `docx4j.fonts.defaultTheme` (2023 unless set), which needed no change. The comment balloons' text font
+      (`BalloonOverlays`) reads the rule too.
+    - **D3 (c).** `MainDocumentPart.getPropertyResolver()` no longer adds a styles part: where the package has none
+      it gives `getPropertyResolverAddingNothing()`'s resolver, which is over
+      `MainDocumentPart.getDefaultStylesHeldApart()` (the `styles.xml` resource's styles without its `w:docDefaults`,
+      one per main document part, not in the package), so the absent rule applies and Word 2010's defaults are gone
+      from this path. `MainDocumentPart.getStylesForReading()` gives the package's styles part or the one held apart,
+      never null; `getStyleTree()`, `getStylesInUse()`, `fontsInUse()`, both HTML writers' default-style lookups
+      (`XsltHTMLFunctions`), `XsltFOFunctions`, `StyleRefMarkers`, `ListsToContentControls`,
+      `ParagraphStylesInTableFix`, `TouchingTables`, `FixedTableGrids` and `HiddenMarkJoin` read through it. The public
+      constructor `new PropertyResolver(pkg)` still adds docx4j's default styles part (it is the editor's route, and
+      states Word 2010's defaults, as `createPackage` does). Editors in this repository that need the part now ask
+      for it first with `getStyleDefinitionsPart(true)`: `MainDocumentPart.createStyledParagraphOfText`,
+      `BindingTraverserXSLT`'s XHTML import, `BindingHyperlinkResolver.activateHyperlinkStyle`, and docx4j-markdown's
+      `ImportStyles`. `PropertyResolver.activateStyle(String)` warns once where it activates a style into the styles
+      held apart, since a save won't write it; a caller outside this repository that activated styles through
+      `getPropertyResolver()` on a package with no styles part must add the part first (phase 2 tells
+      docx4j-ImportXHTML's session).
+    - **Tests.** Fixtures: the three rounds' 36 probes, as `word_defaults_probes.py` writes them, in
+      `docx4j-core-tests/src/test/resources/word-defaults/` (11 of them also in docx4j-export-fo-tests).
+      `org.docx4j.model.styles.DocumentDefaultsTest` (core-tests): each probe's resolved size, spacing and face
+      through `DocumentDefaults`, `PropertyResolver`, `StyleTree` and the fonts in use; an HTML render (both writers)
+      of a package with no styles part is 12 pt and leaves it without one, a save included; an editor's styled
+      paragraph still gets its styles part. `org.docx4j.convert.out.fo.WordDefaultsPdfTest` (export-fo-tests): the
+      PDF of the main forms (absent, per element, childless, the controls, a header) against Word's numbers, size and
+      space after within 0.3 pt, the line pitch within 0.3 pt (16.97 against Word's 16.96; 13.32 against 13.32; 11.50
+      against 11.54), and no styles part added. The HTML is tested for its 12 pt and its package, not measured
+      against Word: its CSS gives 278 as `line-height: 115%`, the percentage being cut to a whole number as it was
+      for 276.
+    - **Existing tests changed:** one. `ReadLeavesThePackageTest.theResolverAsBeforeStillAddsIt` held
+      `getPropertyResolver()` to adding the styles part, which is what D3 (c) ends; it is now
+      `thePackagesResolverAddsNothingEither`, and checks that the part is added when asked for and by the public
+      constructor. No test's fixture lacked `w:docDefaults` and expected 10 pt.
 - **Phase 2: hand-offs and CHANGELOG.**
   - The TypeScript and Python ports take docx4j as their oracle; the rule and the probe forms go to them through the
     portfolio.
