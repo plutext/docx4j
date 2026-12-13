@@ -855,18 +855,14 @@ public class XsltHTMLFunctions {
 			return null;
 		}
 
-		// the package's styles, or docx4j's defaults held apart where it has no styles part (CR-085 D3 (c))
-		Style defaultParagraphStyle =
-				context.getWmlPackage().getMainDocumentPart().getStylesForReading().getDefaultParagraphStyle();
-		
-    	String defaultParagraphStyleId;
-    	if (defaultParagraphStyle==null) // possible, for non MS source docx
-    		defaultParagraphStyleId = "Normal";
-    	else defaultParagraphStyleId = defaultParagraphStyle.getStyleId();
-    	
-		if ( pStyleVal ==null || pStyleVal.equals("") ) {
-//			pStyleVal = "Normal";
-			pStyleVal = defaultParagraphStyleId;
+		// The paragraph's style as the resolver has it: the default paragraph style where the w:pStyle is absent or
+		// names no paragraph style, and none (null) where the package has no default (CR-085 phase 1b).  Until
+		// 17.3.9 the id "Normal" stood in where no default was marked, which gave a paragraph the CSS class of a
+		// style of that id that Word doesn't take for the default (one named otherwise, or a custom one).
+		try {
+			pStyleVal = context.getPropertyResolver().paragraphStyleIdFor(pStyleVal);
+		} catch (Docx4JException e) {
+			log.error(e.getMessage(), e);
 		}
     	context.getLog().debug("style '" + pStyleVal );     		
 
@@ -896,8 +892,11 @@ public class XsltHTMLFunctions {
 			// Set @class
 			context.getLog().debug(pStyleVal);
 			Tree<AugmentedStyle> pTree = styleTree.getParagraphStylesTree();		
-			org.docx4j.model.styles.Node<AugmentedStyle> asn = pTree.get(pStyleVal);
-			String classVal = StyleTree.getHtmlClassAttributeValue(pTree, asn);			
+			org.docx4j.model.styles.Node<AugmentedStyle> asn = pStyleVal == null ? null : pTree.get(pStyleVal);
+			// no paragraph style at all: the document defaults' class alone
+			String classVal = asn == null && pStyleVal == null
+					? StyleTree.getHtmlClassAttributeValue(pTree, pTree.getRootElement())
+					: StyleTree.getHtmlClassAttributeValue(pTree, asn);
 			xhtmlBlock.setAttribute("class", classVal);
 		
 			

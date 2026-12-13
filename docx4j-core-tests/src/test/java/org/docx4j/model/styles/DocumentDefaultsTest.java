@@ -326,19 +326,26 @@ public class DocumentDefaultsTest {
 		assertTrue("probes with a table: " + tables, tables >= 30);
 	}
 
-	/** A table style added to a styles part that had none is seen: the built-in's 108 underlies again */
+	/**
+	 * A table style added to a styles part that had none: one which is neither the default nor Normal Table leaves a
+	 * table naming no style its 10 twips, as Word has it (wps04, round style-fallbacks: until CR-085 phase 1b this
+	 * test held it to the built-in's 108, which was unmeasured); a style named Normal Table, added, is seen, and the
+	 * built-in's 108 underlies again.
+	 */
 	@Test
 	public void aTableStyleAddedLaterIsSeen() throws Exception {
 		WordprocessingMLPackage pkg = load("wdd07-nodefaults");
 		PropertyResolver resolver = pkg.getMainDocumentPart().getPropertyResolver();
 		assertEquals(10, resolver.getEffectiveTableStyle(null).getTblPr().getTblCellMar().getLeft().getW().intValue());
-		Style grid = (Style) org.docx4j.XmlUtils.unmarshalString("<w:style xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
-				+ " w:type=\"table\" w:styleId=\"Mine\"><w:name w:val=\"Mine\"/></w:style>");
+		String w = "<w:style xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" w:type=\"table\"";
 		java.util.List<Style> list = pkg.getMainDocumentPart().getStyleDefinitionsPart().getJaxbElement().getStyle();
 		synchronized (list) {
-			list.add(grid);
+			list.add((Style) org.docx4j.XmlUtils.unmarshalString(w + " w:styleId=\"Mine\"><w:name w:val=\"Mine\"/></w:style>"));
 		}
-		// a table naming no style, in a package whose only table style is neither the default nor Normal Table: as before
+		assertEquals(10, resolver.getEffectiveTableStyle(null).getTblPr().getTblCellMar().getLeft().getW().intValue());
+		synchronized (list) {
+			list.add((Style) org.docx4j.XmlUtils.unmarshalString(w + " w:styleId=\"TableNormal\"><w:name w:val=\"Normal Table\"/></w:style>"));
+		}
 		assertEquals(108, resolver.getEffectiveTableStyle(null).getTblPr().getTblCellMar().getLeft().getW().intValue());
 	}
 

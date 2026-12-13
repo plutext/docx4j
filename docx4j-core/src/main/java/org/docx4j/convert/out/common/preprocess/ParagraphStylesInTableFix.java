@@ -205,8 +205,7 @@ public class ParagraphStylesInTableFix {
 			if (table.namesStyle()) return table.getTableStyleId() != null;
 			return table.getTableStyleId() != null
 					&& defaultTableStyle != null
-					&& !(defaultTableStyle.getName() != null
-							&& "Normal Table".equals(defaultTableStyle.getName().getVal()));
+					&& !PropertyResolver.isBuiltInNormalTable(defaultTableStyle);
 		}
 	}
 }

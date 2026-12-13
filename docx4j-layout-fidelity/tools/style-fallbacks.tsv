@@ -1,0 +1,14 @@
+set	file	probe	tblStyle	pStyle	note
+style-fallbacks	wcs01-normaltable-builtin-0	wcs01	-	-	control: default Normal Table (no customStyle) stating margins 0
+style-fallbacks	wcs02-normaltable-custom-0	wcs02	-	-	default table style named Normal Table, w:customStyle="1", stating margins 0
+style-fallbacks	wcs03-normaltable-custom-300	wcs03	-	-	as wcs02, stating 300
+style-fallbacks	wcs04-normaltable-custom0-0	wcs04	-	-	as wcs02, w:customStyle="0"
+style-fallbacks	wcs05-named-custom-0	wcs05	MyNT	-	built-in Normal Table default (108); the table names a second, w:customStyle="1" Normal Table stating 0
+style-fallbacks	wcs06-named-builtin-0	wcs06	TableNormal	-	default table style Plain Table (300); the table names Normal Table (no customStyle) stating 0
+style-fallbacks	wcs07-alias-custom-0	wcs07	-	-	default table style named Table Normal (the alias), w:customStyle="1", stating 0
+style-fallbacks	wcs08-no-table-style	wcs08	-	-	control: no table style at all (CR-085: 10 twips)
+style-fallbacks	wps01-pstyle-char	wps01	-	BigChar	every paragraph w:pStyle BigChar, a character style (Georgia 18 bold); no linked paragraph style
+style-fallbacks	wps02-pstyle-char-linked	wps02	-	BigChar	w:pStyle BigChar, a character style linked to paragraph style Big (Courier New 16 italic)
+style-fallbacks	wps03-pstyle-missing	wps03	-	NoSuchStyle	control: w:pStyle names no style
+style-fallbacks	wps04-pstyle-table	wps04	-	Grid	w:pStyle names a table style
+style-fallbacks	wps05-pstyle-linked	wps05	-	Big	control: w:pStyle Big, the linked paragraph style itself

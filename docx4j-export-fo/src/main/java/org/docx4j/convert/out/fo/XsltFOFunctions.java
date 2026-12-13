@@ -1939,19 +1939,10 @@ public class XsltFOFunctions {
 	    	return null;
 		}
 
-		// the package's styles, or docx4j's defaults held apart where it has no styles part (CR-085 D3 (c))
-		Style defaultParagraphStyle =
-				context.getWmlPackage().getMainDocumentPart().getStylesForReading().getDefaultParagraphStyle();
-
-		String defaultParagraphStyleId;
-		if (defaultParagraphStyle==null) // possible, for non MS source docx
-			defaultParagraphStyleId = "Normal";
-		else defaultParagraphStyleId = defaultParagraphStyle.getStyleId();
-
-		if ( pStyleVal ==null || pStyleVal.equals("") ) {
-//			pStyleVal = "Normal";
-			pStyleVal = defaultParagraphStyleId;
-		}
+		// The paragraph's style as the resolver has it: the default paragraph style where the w:pStyle is absent or
+		// names no paragraph style, and none (null) where the package has no default (CR-085 phase 1b).  Until
+		// 17.3.9 the id "Normal" stood in where no default was marked, whatever style had that id.
+		pStyleVal = propertyResolver.paragraphStyleIdFor(pStyleVal);
 		if (log.isDebugEnabled()) {
 			log.debug("style '" + pStyleVal );
 		}

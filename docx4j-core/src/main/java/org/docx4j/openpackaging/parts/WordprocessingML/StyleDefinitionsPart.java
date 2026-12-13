@@ -271,14 +271,19 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
     
     private Style defaultParagraphStyle;
     /**
-     * if this returns null; invoke createVirtualStylesForDocDefaults() @since 3.2.0 then try again
-     * 
+     * The default paragraph style, as Word decides it (measured on Word 365 for Windows and for Mac, round
+     * normal-default, wnd01 to wnd10; CR-085 phase 1b): the paragraph style marked {@code w:default="1"}; where none
+     * is marked ({@code w:default="0"} is not marked), the paragraph style whose {@code w:name} is "Normal",
+     * whatever its id, unless it is {@code w:customStyle="1"}.  A style whose id is Normal but whose name is another
+     * is not it.  (Then, as before and unmeasured: a paragraph style named "Default", or of id "style0", as old
+     * OpenOffice conversions wrote.)  Null where there is none.  A read: nothing is marked in the styles part.
+     *
      * @return
      */
     public Style getDefaultParagraphStyle() {
-    	
+
     	if (defaultParagraphStyle==null) {
-    		defaultParagraphStyle = getDefaultStyle("paragraph");
+    		defaultParagraphStyle = defaultParagraphStyleOf(this.getJaxbElement().getStyle());
     	}
     	// OpenOffice conversion to docx
     	// doesn't set default, so use name
@@ -334,6 +339,28 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
 		return defaultTableStyle;
     }
     
+    /**
+     * Word's default paragraph style among these styles: the one marked {@code w:default="1"}, else the paragraph
+     * style named "Normal" which is not {@code w:customStyle="1"} (see {@link #getDefaultParagraphStyle()});
+     * null where there is neither.
+     *
+     * @since 17.3.9
+     */
+    public static Style defaultParagraphStyleOf(java.util.Collection<Style> styles) {
+    	Style named = null;
+		for (Style s : styles) {
+			if (s == null || !"paragraph".equals(s.getType())) continue;
+			if (s.isDefault()) return s;
+			if (named == null && !s.isCustomStyle() && s.getName() != null && "Normal".equals(s.getName().getVal())) {
+				named = s;
+			}
+		}
+		if (named != null && log.isDebugEnabled()) {
+			log.debug(describe(named) + " is the default paragraph style by its name: none is marked w:default");
+		}
+		return named;
+    }
+
     private Style getDefaultStyle(String type) {
 
 		for ( org.docx4j.wml.Style s : this.getJaxbElement().getStyle() ) {

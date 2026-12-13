@@ -31,6 +31,10 @@ Changes in Version 17.3.9
 - A table in a docx with no table style at all (or no styles part) has cell margins of 10 twips left and right, as Word gives it, where it had Normal Table's 108 (CR-085).
 - A PDF or HTML render no longer adds a styles part to a docx that has none; `MainDocumentPart.getPropertyResolver()` adds nothing until a style is activated through it (`activateStyle`), which adds the part. Other code that needs the part calls `getStyleDefinitionsPart(true)`.
 
+### Styles
+- Where no paragraph style is marked `w:default`, the default is the one named Normal (unless it is a custom style), as in Word; a `w:pStyle` naming a character or table style, or no style, gives the default paragraph style (CR-085).
+- A table style named "Normal Table" with `w:customStyle="1"` applies as written; only a non-custom one is Word's built-in (108 twips). A table naming no style, where there is no default table style and no built-in Normal Table, has 10 twip cell margins.
+
 ### Table of contents
 - Updating a TOC no longer gives each heading a new hidden `_Toc` bookmark every time, keeping the old ones: a heading keeps the bookmark the TOC being updated cites, its name and id. As in Word's "Update entire table", obsolete `_Toc` bookmarks, another TOC's, and bookmarks of other names are left alone (issue 708).
 - A table of figures (`\c`) bookmarks its captions in the document; its entries cited a bookmark that was put in a copy of the caption, not the caption itself.

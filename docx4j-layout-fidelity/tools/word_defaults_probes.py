@@ -19,7 +19,7 @@ paragraph's height), a one-row table of two cells (a cell's paragraph), and a re
 with no spacing (to check the reading). Read each in Word's PDF (face, size, baselines) and in Word's re-save (the
 w:docDefaults and Normal style Word writes for what it assumed).
 
-usage: word_defaults_probes.py <staging dir> [word-defaults|word-defaults-modes|word-defaults-2]   (writes <staging>/word-defaults/<file>/ with job.json, the .sha256,
+usage: word_defaults_probes.py <staging dir> [word-defaults|word-defaults-modes|word-defaults-2|normal-default]   (writes <staging>/word-defaults/<file>/ with job.json, the .sha256,
        the order, and word-defaults.tsv beside this script's probes)"""
 import hashlib, json, os, sys, zipfile
 
@@ -140,6 +140,38 @@ def styles(kind):
         return (head + f'<w:docDefaults><w:rPrDefault>{W365R}</w:rPrDefault><w:pPrDefault>{W365P}</w:pPrDefault>'
                 '</w:docDefaults><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/>'
                 + mar + '</w:style>' + char + '</w:styles>')
+    # normal-default (Jason, 2026-12-13: "measure this please"): does Word take a style called Normal as the default
+    # paragraph style where none is marked w:default="1"? The candidate style says Arial 14, no spacing, so a page
+    # shows at once whether it applied; the defaults are the standard's (Times New Roman 10) unless the kind says not.
+    std = ('<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" '
+           'w:cs="Times New Roman"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>'
+           '<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>')
+    arial = ('<w:pPr><w:spacing w:after="0"/></w:pPr><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>'
+             '<w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr>')
+    georgia = ('<w:pPr><w:spacing w:after="0"/></w:pPr><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" '
+               'w:cs="Georgia"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>')
+    def pstyle(sid, name, body, extra=''):
+        return f'<w:style w:type="paragraph"{extra} w:styleId="{sid}"><w:name w:val="{name}"/>{body}</w:style>'
+    if kind == 'nd-normal-unmarked':
+        return head + std + pstyle('Normal', 'Normal', arial) + char + '</w:styles>'
+    if kind == 'nd-normal-unmarked-custom':
+        return head + std + pstyle('Normal', 'Normal', arial, ' w:customStyle="1"') + char + '</w:styles>'
+    if kind == 'nd-normal-unmarked-nodefaults':
+        return head + pstyle('Normal', 'Normal', arial) + char + '</w:styles>'
+    if kind == 'nd-id-normal-name-other':
+        return head + std + pstyle('Normal', 'Body Copy', arial) + char + '</w:styles>'
+    if kind == 'nd-name-normal-id-other':
+        return head + std + pstyle('BodyCopy', 'Normal', arial) + char + '</w:styles>'
+    if kind == 'nd-normal-unmarked-other-marked':
+        return (head + std + pstyle('Normal', 'Normal', arial) + pstyle('BodyCopy', 'Body Copy', georgia, ' w:default="1"')
+                + char + '</w:styles>')
+    if kind == 'nd-normal-unmarked-other-first':
+        return (head + std + pstyle('BodyCopy', 'Body Copy', georgia) + pstyle('Normal', 'Normal', arial) + char
+                + '</w:styles>')
+    if kind == 'nd-normal-marked':
+        return head + std + pstyle('Normal', 'Normal', arial, ' w:default="1"') + char + '</w:styles>'
+    if kind == 'nd-normal-marked-zero':
+        return head + std + pstyle('Normal', 'Normal', arial, ' w:default="0"') + char + '</w:styles>'
     raise ValueError(kind)
 
 
@@ -260,7 +292,23 @@ FILES2 = [
     ('wdd35-tablenormal-bare', 'tablenormal-bare', '2023', 15, "Word 365's defaults; a default Normal Table stating nothing"),
     ('wdd36-tablenormal-108', 'tablenormal-108', '2023', 15, "control: Word 365's defaults; a Normal Table stating 108 twips"),
 ]
-SETS = {'word-defaults': FILES, 'word-defaults-modes': MODE_FILES, 'word-defaults-2': FILES2}
+
+# Whether Word takes a style called Normal as the default paragraph style where none is marked (Jason, 2026-12-13:
+# "measure this please"; seen in four bench documents whose Normal has no w:default and whose text Word set in that
+# Normal's face). The candidate says Arial 14 with no spacing over the standard's defaults (Times New Roman 10).
+NORMAL_FILES = [
+    ('wnd01-normal-unmarked', 'nd-normal-unmarked', '2023', 15, 'paragraph style id Normal, name Normal, no w:default'),
+    ('wnd02-normal-unmarked-custom', 'nd-normal-unmarked-custom', '2023', 15, 'as wnd01, w:customStyle="1"'),
+    ('wnd03-normal-unmarked-nodefaults', 'nd-normal-unmarked-nodefaults', '2023', 15, 'as wnd01, no w:docDefaults'),
+    ('wnd04-id-normal-name-other', 'nd-id-normal-name-other', '2023', 15, 'id Normal, name "Body Copy", no w:default'),
+    ('wnd05-name-normal-id-other', 'nd-name-normal-id-other', '2023', 15, 'id BodyCopy, name Normal, no w:default'),
+    ('wnd06-other-marked', 'nd-normal-unmarked-other-marked', '2023', 15, 'Normal unmarked; BodyCopy (Georgia 12) w:default="1"'),
+    ('wnd07-other-first', 'nd-normal-unmarked-other-first', '2023', 15, 'BodyCopy (Georgia 12) first, then Normal; neither marked'),
+    ('wnd08-normal-marked', 'nd-normal-marked', '2023', 15, 'control: Normal w:default="1"'),
+    ('wnd09-normal-marked-zero', 'nd-normal-marked-zero', '2023', 15, 'Normal w:default="0"'),
+    ('wnd10-normal-unmarked-mode12', 'nd-normal-unmarked', '2023', 12, 'as wnd01, mode 12'),
+]
+SETS = {'word-defaults': FILES, 'word-defaults-modes': MODE_FILES, 'word-defaults-2': FILES2, 'normal-default': NORMAL_FILES}
 HF_SETS = {'word-defaults-2'}
 
 

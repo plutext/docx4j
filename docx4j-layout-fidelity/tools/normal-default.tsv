@@ -1,0 +1,11 @@
+set	file	probe	styles	theme	mode	note
+normal-default	wnd01-normal-unmarked	wnd01	nd-normal-unmarked	2023	15	paragraph style id Normal, name Normal, no w:default
+normal-default	wnd02-normal-unmarked-custom	wnd02	nd-normal-unmarked-custom	2023	15	as wnd01, w:customStyle="1"
+normal-default	wnd03-normal-unmarked-nodefaults	wnd03	nd-normal-unmarked-nodefaults	2023	15	as wnd01, no w:docDefaults
+normal-default	wnd04-id-normal-name-other	wnd04	nd-id-normal-name-other	2023	15	id Normal, name "Body Copy", no w:default
+normal-default	wnd05-name-normal-id-other	wnd05	nd-name-normal-id-other	2023	15	id BodyCopy, name Normal, no w:default
+normal-default	wnd06-other-marked	wnd06	nd-normal-unmarked-other-marked	2023	15	Normal unmarked; BodyCopy (Georgia 12) w:default="1"
+normal-default	wnd07-other-first	wnd07	nd-normal-unmarked-other-first	2023	15	BodyCopy (Georgia 12) first, then Normal; neither marked
+normal-default	wnd08-normal-marked	wnd08	nd-normal-marked	2023	15	control: Normal w:default="1"
+normal-default	wnd09-normal-marked-zero	wnd09	nd-normal-marked-zero	2023	15	Normal w:default="0"
+normal-default	wnd10-normal-unmarked-mode12	wnd10	nd-normal-unmarked	2023	12	as wnd01, mode 12

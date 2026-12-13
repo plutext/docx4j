@@ -429,7 +429,8 @@ public class PropertyResolver {
 	 * no table style (one missing, or of another type) names none, and takes the default table
 	 * style ({@link #getTableStyleIdOf(TblPr)}; until 17.3.8 a missing one took the built-in
 	 * whatever the default).  The built-in stands in where the document has no default table
-	 * style - unless the package has no table style at all (or no styles part), where the
+	 * style - unless the package has no built-in Normal Table (no table style of that name which
+	 * isn't custom, or no styles part), where the
 	 * cell margins are 10 twips left and right, not the built-in's 108: Word's save of such a
 	 * package writes w:tblCellMar left and right 10, and its PDF has the text 0.74 pt inside a
 	 * 0.5 pt border, where a default table style named Normal Table, even an empty one, gives
@@ -450,7 +451,7 @@ public class PropertyResolver {
 		log.debug(styleId == null ? "No table style specified" : "Table style: " + styleId);
 
 		Style result = !builtInTableNormalUnderlies(styleId) ? emptyTableStyle()
-				: packageHasNoTableStyle() ? withoutTableStyles() : builtInTableNormal();
+				: packageHasNoBuiltInNormalTable() ? withoutTableStyles() : builtInTableNormal();
 		Style chain = getTableStyleChain(styleId);
 		if (chain != NO_TABLE_STYLE) {
 			StyleUtil.apply((Style)XmlUtils.deepCopy(chain), result);
@@ -508,7 +509,7 @@ public class PropertyResolver {
 	}
 
 	/**
-	 * What underlies a table in a package with no table style at all: as the built-in Normal Table,
+	 * What underlies a table which names no style in a package with no built-in Normal Table: as the built-in,
 	 * but with left and right cell margins of 10 twips (see {@link #getEffectiveTableStyle(TblPr)}).
 	 */
 	private Style withoutTableStyles() {
@@ -523,15 +524,19 @@ public class PropertyResolver {
 	 *  style at all, or no styles part (CR-085). @since 17.3.9 */
 	public static final int WORD_CELL_MARGIN_WITHOUT_TABLE_STYLES_TWIPS = 10;
 
-	/** Whether any style of {@code w:type="table"} was in the styles part at the last scan (scanStyles). */
-	private volatile boolean tableStyleSeen;
+	/** Whether a table style Word reads as its built-in Normal Table ({@link #isBuiltInNormalTable}) was in the
+	 *  styles part at the last scan (scanStyles). */
+	private volatile boolean builtInNormalTableSeen;
 
 	/**
-	 * Whether the package has no table style at all: no styles part (this resolver being over docx4j's default
-	 * styles held apart, whose table styles are not the package's), or a styles part with no style of
-	 * {@code w:type="table"}.  A table style added since the last scan is seen.
+	 * Whether the package has no built-in Normal Table: no styles part (this resolver being over docx4j's default
+	 * styles held apart, whose table styles are not the package's), or a styles part with no table style named
+	 * "Normal Table" which isn't custom.  A table which names no table style, in a package with no default table
+	 * style, then has cell margins of 10 twips: with no table style at all (rounds word-defaults-2 and
+	 * word-defaults), and with a table style which is neither the default nor Normal Table (wps04, round
+	 * style-fallbacks: the text at 72.72).  A style added since the last scan is seen.
 	 */
-	private boolean packageHasNoTableStyle() {
+	private boolean packageHasNoBuiltInNormalTable() {
 		if (stylesHeldApart) return true;
 		java.util.List<org.docx4j.wml.Style> list = styles.getStyle();
 		if (list.size() != scannedStyleCount) {
@@ -539,7 +544,7 @@ public class PropertyResolver {
 				if (list.size() != scannedStyleCount) scanStyles();
 			}
 		}
-		return !tableStyleSeen;
+		return !builtInNormalTableSeen;
 	}
 
 	/** 108 twips (0.08in): the left and right cell margin of Word's built-in Normal Table. @since 17.2.0 */
@@ -1170,8 +1175,22 @@ public class PropertyResolver {
 	}
 
 	private static boolean isNamedNormalTable(Style s) {
+		return isBuiltInNormalTable(s);
+	}
+
+	/**
+	 * Whether Word reads this style as its built-in Normal Table, which stands in for whatever the style states:
+	 * it is named "Normal Table" and is not {@code w:customStyle="1"}.  A custom style of that name is a style like
+	 * any other, and applies as written, whether it is the default (measured: stating margins of 0, the cell's text
+	 * is at 72.48; stating 300, at 87.36) or the table names it (72.48), where the built-in gives 108 whatever it
+	 * states (77.76), with no {@code w:customStyle} or with {@code w:customStyle="0"} (Word for Mac, round
+	 * style-fallbacks, wcs01 to wcs07; CR-085 phase 1b).  Until 17.3.9 the name alone decided.
+	 *
+	 * @since 17.3.9
+	 */
+	public static boolean isBuiltInNormalTable(Style s) {
 		// Google Docs (Nov 2014) writes table styles without a w:name
-		return s.getName() != null && "Normal Table".equals(s.getName().getVal());
+		return s != null && s.getName() != null && "Normal Table".equals(s.getName().getVal()) && !s.isCustomStyle();
 	}
 
 	/**
@@ -1416,7 +1435,23 @@ public class PropertyResolver {
 
 	// ---------------------------------------------------------------- the chains
 
-	/** The paragraph's style: its w:pStyle where that names a style that exists, else the default paragraph style. */
+	/**
+	 * The id of the paragraph style a paragraph's {@code w:pStyle} of this value gives it: the id itself where it
+	 * names a paragraph style; the default paragraph style's where it is null or empty, names no style, or names a
+	 * style which is not a paragraph style - a character style (even one linked to a paragraph style), a table
+	 * style - as Word reads it (measured: each drawn as Normal, round style-fallbacks, wps01 to wps05; CR-085 phase
+	 * 1b.  Until 17.3.9 a character style's run properties were applied, and a table style stood in for Normal).
+	 * A style with no {@code w:type} is a paragraph style.  A synthetic id ({@link #styleIdFor}) is kept.
+	 *
+	 * @return the id; null where the default applies and the package has no default paragraph style
+	 * @since 17.3.9
+	 */
+	public String paragraphStyleIdFor(String pStyleVal) {
+		if (pStyleVal == null || pStyleVal.isEmpty()) return defaultParagraphStyleId;
+		return existingParagraphStyle(pStyleVal);
+	}
+
+	/** The paragraph's style: its w:pStyle where that names a paragraph style that exists, else the default paragraph style. */
 	private String paragraphStyleOf(PPr pPr) {
 		if (pPr == null || pPr.getPStyle() == null) {
 			return defaultParagraphStyleId;
@@ -1431,15 +1466,25 @@ public class PropertyResolver {
 		return existingParagraphStyle(styleId);
 	}
 
-	/** styleId if it names a style that exists, else the default paragraph style's id (logged). */
+	/** styleId if it names a paragraph style that exists, else the default paragraph style's id (logged): see
+	 *  {@link #paragraphStyleIdFor(String)}. */
 	private String existingParagraphStyle(String styleId) {
 		if (styleId == null) return defaultParagraphStyleId;
-		if (getLiveStyle(styleId) == null) {
+		Style style = getLiveStyle(styleId);
+		if (style == null) {
 			logMissing(styleId);
+			return defaultParagraphStyleId;
+		}
+		if (style.getType() != null && !"paragraph".equals(style.getType())) {
+			if (notParagraphStyleLogged.add(styleId)) {
+				log.warn("w:pStyle " + styleId + " names a " + style.getType() + " style; read as the default paragraph style, as Word reads it (logged once)");
+			}
 			return defaultParagraphStyleId;
 		}
 		return styleId;
 	}
+
+	private final java.util.Set<String> notParagraphStyleLogged = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
 	/**
 	 * A paragraph style's w:basedOn chain merged root-first, WITHOUT the document
@@ -1633,13 +1678,13 @@ public class PropertyResolver {
 		java.util.List<org.docx4j.wml.Style> list = styles.getStyle();
 		boolean tableStyle = false;
 		for ( org.docx4j.wml.Style s : list ) {
-			if ("table".equals(s.getType())) tableStyle = true;
+			if ("table".equals(s.getType()) && isBuiltInNormalTable(s)) tableStyle = true;
 			if (s.getStyleId() == null) continue;
 			if (liveStyles.put(s.getStyleId(), s) == null) {
 				log.debug("live style: " + s.getStyleId() );
 			}
 		}
-		tableStyleSeen = tableStyle;
+		builtInNormalTableSeen = tableStyle;
 		scannedStyleCount = list.size();
 		// an added style can give a style a base it lacked, or a default: the effective bases are worked out again
 		basedOnChains.clear();

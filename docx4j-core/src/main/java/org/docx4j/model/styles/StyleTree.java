@@ -116,7 +116,9 @@ public class StyleTree {
 		// each style's effective base; the map's order is taken for the styles part's (a cycle is broken at its
 		// first style), and a default style the caller didn't give is looked for among the styles
 		effective = BasedOnChains.of(allStyles,
-				normal != null ? normal : defaultOf(allStyles, "paragraph", "Normal"),
+				// Word's default paragraph style: the marked one, else the one named Normal (CR-085 phase 1b; until
+				// 17.3.9 the one of id Normal)
+				normal != null ? normal : StyleDefinitionsPart.defaultParagraphStyleOf(allStyles.values()),
 				defaultCharStyle != null ? defaultCharStyle : defaultOf(allStyles, "character", "DefaultParagraphFont"),
 				defaultTableStyle != null ? defaultTableStyle : defaultOf(allStyles, "table", null),
 				new ArrayList<Style>(allStyles.values()));
