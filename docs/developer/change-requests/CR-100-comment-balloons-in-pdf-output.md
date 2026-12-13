@@ -889,13 +889,13 @@ the inks seen, not an order. Only the labels differ, as the Mac numbers threads.
   is scaled with the page: Windows 27.36 and 0.552 wide (36 x 0.76), the Mac 27.84 and 0.538 (0.96 + 36 x 0.7467).
 
 **The marks' ink on Windows:**
-- **Inserted and deleted text** are in their author's ink, an insertion underlined once (a 0.48pt rule 0.74 under the
-  baseline) and a deletion struck through once (0.48pt, 2.41 above it).
+- **Inserted and deleted text** are in their author's ink, an insertion underlined once (a 0.48pt rule, its top 0.72 under
+  the baseline) and a deletion struck through once (0.48pt, its top 2.40 above it).
   - A run's own colour gives way (marks M7: a green run inserted or deleted is in the ink).
   - A run already underlined, inserted, has one underline; a run already struck through, deleted, one strike.
 - **Moved text is green, 2C6234, whoever moved it** (marks M3, M4, M12, M13, Rev Two's, beside its 0078D4
-  insertions): moved away, struck through twice (two 0.48pt rules 0.96 apart); moved in, underlined twice (two 0.24pt
-  rules 1.20 apart).
+  insertions): moved away, struck through twice (two 0.48pt rules, their tops 2.88 and 1.92 above the baseline); moved in,
+  underlined twice (two 0.24pt rules, their tops 0.48 and 1.68 below it).
 - **A paragraph mark's** revision colours only the mark (a space glyph in the ink); nothing is drawn.
 - **A formatting change** changes no colour and adds no decoration: the run is bold, the paragraph centred.
 - **Inserted and deleted rows:** their text in the ink, underlined or struck; no shading.
@@ -923,7 +923,8 @@ the inks seen, not an order. Only the labels differ, as the Mac numbers threads.
 **Word for Mac 16.115.3's marks are all one colour, B5082E:** every author's insertions and deletions, the moves and
 the empty author's, in all 17 probes (and in run 5's copy of gold-n10's revisions probe), while its balloons in the
 same PDFs take Windows' inks by slot (with-comments: D13438, 498205, 0078D4). Its decorations are Windows' (an
-insertion's rule 1.20 under the baseline, a deletion's 3.1 above; moves struck through and underlined twice). The
+insertion's rule 1.20 under the baseline, a deletion's 3.12 above; moves struck through twice, tops 3.60 and 2.64
+above, and underlined twice, 0.72 and 1.92 below). The
 bench's oracle, Word for Mac 16.114, drew revision marks in author inks (§6 item 7). Whether 16.115.3's one colour is
 its build's rule or that Mac's Track Changes preference isn't known: to read from its preferences.
 
@@ -935,8 +936,10 @@ its build's rule or that Mac's Track Changes preference isn't known: to read fro
 | a bar on a landscape page | 36.000, 0.744 wide | 36.00, 0.72 |
 | the marks' ink | by author: D13438, 0078D4, 5C2E91, ...; "" 605E5C | B5082E, every author |
 | moved text | 2C6234 | B5082E |
-| an insertion's underline, below the baseline | 0.74 | 1.20 |
-| a deletion's strike, above the baseline | 2.41 | 3.08 |
+| an insertion's underline, its top below the baseline | 0.72 | 1.20 |
+| a deletion's strike, its top above the baseline | 2.40 | 3.12 |
+| moved text's double strike, tops above the baseline | 2.88, 1.92 | 3.60, 2.64 |
+| moved text's double underline, tops below the baseline | 0.48, 1.68 | 0.72, 1.92 |
 | the bar on a page scaled for the pane | 27.36, 0.552 wide | 27.84, 0.538 wide (each its own page scale) |
 
 ## 4. What docx4j would do
