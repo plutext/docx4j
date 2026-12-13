@@ -78,8 +78,25 @@ public class DominantRunTieTest {
 
 	@Test
 	public void theFirstOfTwoEqualRunsSizesTheBlock() throws Exception {
-		assertEquals("11.0pt", block(run("Arial", 22, " ") + run("Cambria", 28, " "), null).getAttribute("font-size"));
-		assertEquals("14.0pt", block(run("Cambria", 28, " ") + run("Arial", 22, " "), null).getAttribute("font-size"));
+		assertEquals("11.0pt", block(run("Arial", 22, "a") + run("Cambria", 28, "b"), "ab").getAttribute("font-size"));
+		assertEquals("14.0pt", block(run("Cambria", 28, "a") + run("Arial", 22, "b"), "ab").getAttribute("font-size"));
+	}
+
+	/**
+	 * A paragraph of spaces only takes no size from its runs: its line is its paragraph mark's (17.3.9; round
+	 * tier2, t2b03 and t2b04).  Until then the two spaces above tied, and the first sized the block: right for
+	 * the corpus paragraph, whose mark is 11pt like its first space, for the wrong reason.
+	 */
+	@Test
+	public void spacesOnlyTakeTheMarksSize() throws Exception {
+		String mark = block("<w:r><w:t>mark</w:t></w:r>", "mark").getAttribute("font-size");
+		assertEquals(size(mark), size(block(run("Arial", 22, " ") + run("Cambria", 28, " "), null).getAttribute("font-size")), 0.001);
+		assertEquals(size(mark), size(block(run("Cambria", 28, " ") + run("Arial", 22, " "), null).getAttribute("font-size")), 0.001);
+		assertEquals(size(mark), size(block(run("Cambria", 56, "     "), null).getAttribute("font-size")), 0.001);
+	}
+
+	private static double size(String pt) {
+		return Double.parseDouble(pt.substring(0, pt.length() - 2));
 	}
 
 	@Test

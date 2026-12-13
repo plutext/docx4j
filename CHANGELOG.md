@@ -41,6 +41,7 @@ Changes in Version 17.3.9
 - New sample `BookmarksTocUnusedDeleter` removes the `_Toc` bookmarks nothing in the document cites, such as those an earlier docx4j left, or Word leaves when a TOC is deleted.
 
 ### PDF output
+- A line holding only a line break is as tall as the break's run makes it (taller or shorter than the paragraph's lines), and a paragraph holding only spaces, or only a line break, has the line of its paragraph mark, not of the run holding the spaces or the break, as Word sets them.
 - `w:contextualSpacing` reads through a table's cells as Word does: the paragraph before a table and the first cell's first paragraph, and a cell's last paragraph and the next cell's first, lose the space between them where they share a style; a row's last paragraph keeps its space unless it is of the default style; paragraphs either side of a table are no longer paired with each other.
 - Headers and footers: `w:contextualSpacing` applies between their paragraphs, and a header's first paragraph loses its automatic space before (`w:beforeAutospacing`), as Word lays them out; the body under such a header no longer starts 10 or 14 pt low.
 - A docx with no default paragraph style (its Normal not marked `w:default`) no longer loses the text of table-cell paragraphs that name no style, where the table's style formats text, the compatibility mode is below 15 and the document defaults state a size (CR-085).

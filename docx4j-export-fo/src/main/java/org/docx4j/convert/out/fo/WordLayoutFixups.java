@@ -182,6 +182,7 @@ public final class WordLayoutFixups {
 		ruleLines(doc); // before lineBoxAttributes, which turns the line hints it writes into the line manager's
 		inlineLabelGaps(doc);
 		listLabelLines(doc);
+		breakOnlyLineHeights(doc); // before lineBoxAttributes, which takes the line rule's hint off
 		lineBoxAttributes(doc, compatibilityMode, hyphenation, compat);
 		wrapLineBreakBlocks(doc); // before any float is made: the floats' FOP-crash checks look for this shape
 		positionFrames(doc);
@@ -7899,6 +7900,55 @@ public final class WordLayoutFixups {
 			return true; // external-graphic, leader, page-number, footnote, character, ...
 		}
 		return false;
+	}
+
+	/**
+	 * <b>A line holding only a line break is as tall as the break's run makes it</b>, taller or shorter than the
+	 * paragraph's other lines; a break which ends a line that text or a picture sizes adds nothing to it.
+	 *
+	 * <p>Measured (round tier2, Word 365 for Windows, Word for Mac within 0.25pt): a 12pt Aptos paragraph at single
+	 * spacing reading text, a break in a 24pt run, another, text.  Word's baselines are 108.26 and 152.21 (t2b01):
+	 * 43.95 = the first line's 3.38 descent, a 24pt line (29.30) and the 12pt ascent (11.27), so the first break
+	 * leaves its line alone and the second's line is its run's.  With the breaks in 8pt runs (t2b02) 108.26 and
+	 * 132.77: 24.51, the middle line an 8pt one (9.77), <em>shorter</em> than the paragraph's.  docx4j set the middle
+	 * line at the paragraph's 14.65 either way (137.53).</p>
+	 *
+	 * <p>The second of two contiguous breaks is written as a block with no line-height of its own (the visitor's
+	 * "soft-return following another", the stylesheet's and the postprocessor's the same), which makes the line
+	 * between them and inherited the paragraph's line-height.  Here it takes the paragraph's line-height scaled by its
+	 * run's size over the paragraph's, under automatic line spacing: the multiple of the run's single line.  Left
+	 * alone: a break in a run of the paragraph's size; exact and at-least spacing (not measured); a break whose line
+	 * {@link #emptyLineAfterLineBreak} makes, where what follows it is an empty run - that line is the next break's
+	 * or the paragraph mark's, not this break's; and a run in another face than the paragraph's (its size is scaled,
+	 * its face's own line is not looked up).  Property {@code docx4j.convert.out.fo.wordLayout.breakOnlyLineHeight}.</p>
+	 *
+	 * @since 17.3.9
+	 */
+	static void breakOnlyLineHeights(Document doc) {
+		if (!org.docx4j.Docx4jProperties.getProperty(
+				"docx4j.convert.out.fo.wordLayout.breakOnlyLineHeight", true)) return;
+		for (Element br : elements(doc, "block")) {
+			if (!isLineBreak(br) || br.hasAttribute("line-height") || br.hasAttribute(HINT_COLUMN_BREAK)) continue;
+			double runSize = Double.NaN;
+			Element para = null;
+			for (Node n = br.getParentNode(); n instanceof Element; n = n.getParentNode()) {
+				Element e = (Element) n;
+				if (isFo(e, "block")) {
+					if (e.hasAttribute(HINT_PSTYLE)) para = e;
+					break;
+				}
+				if (!isFo(e, "inline") && !isFo(e, "basic-link") && !isFo(e, "wrapper") && !isFo(e, "bidi-override")) break;
+				if (Double.isNaN(runSize) && e.getAttribute("font-size").endsWith("pt")) {
+					runSize = lengthPt(e.getAttribute("font-size"));
+				}
+			}
+			if (para == null || Double.isNaN(runSize) || !"auto".equals(para.getAttribute(HINT_LINE_RULE))) continue;
+			if (!para.getAttribute("font-size").endsWith("pt") || !para.getAttribute("line-height").endsWith("pt")) continue;
+			double paraSize = lengthPt(para.getAttribute("font-size"));
+			double lineHeight = lengthPt(para.getAttribute("line-height"));
+			if (!(paraSize > 0) || !(lineHeight > 0) || !(runSize > 0) || Math.abs(runSize - paraSize) < 0.01) continue;
+			br.setAttribute("line-height", org.docx4j.fonts.WordLineMetrics.format(lineHeight * runSize / paraSize));
+		}
 	}
 
 	static void emptyLineAfterLineBreak(Document doc) {

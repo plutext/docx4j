@@ -438,6 +438,58 @@ the postprocessor takes the 0pt line-height off the second of a contiguous pair.
 `docx4j.convert.out.fo.wordLayout.emptyLineAfterBreak=false` restores 17.0.5's behaviour.
 **748 such breaks in 50 documents of the three corpora.**
 
+<a id="s25bronly"></a>**A line holding only a line break is as tall as the break's run makes
+it; a break ending a line that text or a picture sizes adds nothing; a paragraph of spaces
+only, or of breaks only, has its paragraph mark's line** (17.3.9). Measured on the round tier2
+(`word_tier2_probes.py` t2b01 to t2b06, Word 365 for Windows 2026-12-13, Word for Mac within
+0.25pt); Normal is Aptos 12pt (single line 14.65, ascent 11.27, descent 3.38), 1.16 lines
+(16.97) unless stated. Baselines in points from the page's top:
+
+| probe | shape | Word | docx4j until 17.3.9 | docx4j 17.3.9 |
+|---|---|---|---|---|
+| t2b01 | single-spaced 12pt paragraph: text, a break in a 24pt run, another, text; then a paragraph | 108.26 / 152.21 / 166.85 | 108.23 / 137.53 / 152.18 | 108.23 / 152.18 / 166.83 |
+| t2b02 | the same, the breaks in 8pt runs | 108.26 / 132.77 / 147.41 | 108.23 / 137.53 / 152.18 | 108.23 / 132.65 / 147.30 |
+| t2b03 | a paragraph of five spaces in a 24pt run, its mark 12pt, between two paragraphs | 108.26 / 142.13 | 108.24 / 159.14 | 108.24 / 142.17 |
+| t2b04 | the same, the spaces in an 8pt run | 108.26 / 142.13 | 108.24 / 136.52 | 108.24 / 142.17 |
+| t2b05 | a paragraph holding only a break in a 24pt run, between two paragraphs | 108.26 / 176.21 | 108.24 / 193.08 | 108.24 / 176.11 |
+| t2b06 | a 60pt inline picture, a break in a 24pt run, text; then a paragraph | picture to 156.97; 170.69 / 187.49 | 177.74 / 194.71 | unchanged |
+
+- t2b01: 43.95 from the first line to the third = the first line's descent (3.38), a **24pt
+  line** (29.30) and the 12pt ascent (11.27). The first break, which ends the line of text,
+  leaves that line's baseline and height alone; the middle line, which holds only the second
+  break, is that break's run's. t2b02: 24.51 = 3.38 + an **8pt line** (9.77) + 11.27 (24.41;
+  Word 0.10 over), so the line is *shorter* than the paragraph's own. docx4j gave the middle
+  line the paragraph's 14.65 in both. The second of two contiguous breaks is the block that
+  makes the line between them; `WordLayoutFixups.breakOnlyLineHeights` gives it the paragraph's
+  line-height scaled by its run's size over the paragraph's.
+- t2b03 = t2b04 exactly, 33.87 = two 12pt lines (33.94): **the spaces' run does not size the
+  line, the paragraph mark does**. docx4j sized the block by the run holding most of its
+  characters, the spaces': a 24pt line (50.90) and an 8pt one (28.28). Corpus 3115 opens with
+  such a paragraph, one 22pt space on an 11pt mark: Word draws the space 10.4 below the top
+  margin, an 11pt line's ascent. (Its `EMPLOYMENT HISTORY` paragraph, an 11pt and a 14pt space
+  for which "the first of two equal runs wins" was written in 17.3.0, has an 11pt mark too.)
+- t2b05: 67.95 = the paragraph before's 5.70 below its baseline, a **24pt line at 1.16**
+  (33.94), a **12pt line** (16.97) and the ascent (67.87): the break's line at its run's size,
+  then the mark's line at the mark's. docx4j drew both at 24pt (84.84); its stylesheet
+  exporter drew one.
+- t2b06 is **not** a break rule: the break adds nothing to the picture's line in Word or in
+  docx4j (the break's block is 0pt high). Word's 13.72 from the picture's foot to the next
+  baseline is the 12pt ascent and 2.45, the extra of a 12pt line at 1.16 (2.32), where docx4j
+  has 20.77: the 1.16 applied to the picture's 60pt (9.50). That is the picture-line rule of
+  t2p01 to t2p03 (Word's line below a 72pt picture at 1.0 / 1.15 / 2.0: 14.64 / 16.80 / 29.28;
+  docx4j 14.65 / 25.96 / 90.03), left to it.
+
+A paragraph "of spaces only" holds U+0020 and nothing else that is content: no text, tab,
+picture, field or break of another kind (`XsltFOFunctions.holdsOnlyBlanks`); it is sized as an
+empty paragraph is. Not measured, and left as they were: spaces at the *end* of a line of text
+in a larger run; a paragraph of no-break spaces; a break-only line under exact or at-least
+spacing, or in a run of another face than the paragraph's (the size is scaled, the face's own
+line not looked up); the empty line after a paragraph's last break where the paragraph has
+text (it is still the break's run's, not the mark's); and a break whose following line holds an
+empty run or a field without a result (that line is the paragraph's, as below).
+`docx4j.convert.out.fo.wordLayout.breakOnlyLineHeight=false` turns the break-line sizing off.
+`BreakAndSpaceOnlyLinesPdfTest`.
+
 "Empty" means *nothing on a line*, not "no runs": a paragraph whose runs came to no inline
 content gets the same line. Two shapes reach the FO as a block FOP can build no line area
 from - a run holding only an empty `w:t`, and a run whose only content is an anchored

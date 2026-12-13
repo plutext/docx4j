@@ -2480,7 +2480,10 @@ public class XsltFOFunctions {
 	            if (startsWithWhitespace(foBlockElement)) {
 	            	((Element)foBlockElement).setAttribute( "white-space-treatment", "preserve");
 	            }
-	            if (!applyBlockLineHeight(foBlockElement, pPr)) {
+	            // a paragraph of spaces only, or of line breaks only: its line is the paragraph mark's (17.3.9)
+	            boolean blank = WordLayoutFixups.isEnabled() && holdsOnlyBlanks((Element) foBlockElement);
+	            if (blank) markLineAfterTrailingBreak((Element) foBlockElement);
+	            if (blank || !applyBlockLineHeight(foBlockElement, pPr)) {
 	            	// no run text to size the lines from (a paragraph holding only a
 	            	// picture): the paragraph's own font, as for an empty paragraph, so
 	            	// the line manager still applies Word's rules (the picture's line
@@ -2493,6 +2496,7 @@ public class XsltFOFunctions {
 					applyEmptyParagraphLineHeight(foBlockElement, fontFamily, pPr,
 							(rPrParagraphMark!=null ? rPrParagraphMark : rPr),
 							runFontSelector==null ? null : runFontSelector.lineMetricsFontName(rPrParagraphMark!=null ? rPrParagraphMark : rPr));
+					if (blank) lineOfLeadingBreak((Element) foBlockElement);
 	            }
 			}
 			// FOP doesn't support "ignore-if-surrounding-linefeed", and "pre" is no good, since wrapping does not happen
@@ -2509,6 +2513,150 @@ public class XsltFOFunctions {
 			log.error(e.getMessage(), e);
 		}
         return null;
+	}
+
+	/**
+	 * Whether a paragraph's block holds nothing but spaces, or nothing but line breaks (and the no-break
+	 * spaces written for the empty lines round them, and spaces): no other text, picture, tab, field or
+	 * break of another kind.
+	 *
+	 * <p><b>Word sizes such a paragraph's line by its paragraph mark, not by the runs holding the spaces.</b>
+	 * Measured (round tier2, Word 365 for Windows, Word for Mac within 0.25pt): a Normal paragraph (Aptos 12,
+	 * 1.16 lines) of five spaces in a 24pt run, its mark 12pt, between two 12pt paragraphs, puts their
+	 * baselines 33.87 apart (t2b03: 108.26 and 142.13), and with the spaces in an 8pt run exactly the same
+	 * (t2b04): the 12pt mark's 16.97 line, where the block took the size of the run holding most of its text
+	 * and gave 50.90 and 28.28.  Corpus 3115 opens with one such paragraph, a 22pt space on an 11pt mark, its
+	 * space drawn 10.4 below the top margin.  And a paragraph holding only a break in a 24pt run (t2b05) is a
+	 * 24pt line, the break's, and a 12pt one, the mark's: 108.26 to 176.21 = 67.95, where docx4j drew two 24pt
+	 * lines (84.84).  The line a break is alone on is its run's (the no-break space written before a
+	 * paragraph's leading break, WordLayoutFixups.breakOnlyLineHeights for one between two breaks).</p>
+	 *
+	 * <p>A no-break space counts as blank only beside line breaks, where it is one written for them; one a
+	 * document holds in a paragraph of its own is not measured.</p>
+	 *
+	 * @since 17.3.9
+	 */
+	static boolean holdsOnlyBlanks(Element block) {
+		int[] seen = new int[3]; // spaces, no-break spaces, line breaks
+		if (!onlyBlanks(block, seen)) return false;
+		if (seen[1] > 0 && seen[2] == 0) return false;
+		return seen[0] + seen[2] > 0;
+	}
+
+	private static boolean onlyBlanks(Element el, int[] seen) {
+		NodeList children = el.getChildNodes();
+		for (int i=0; i<children.getLength(); i++) {
+			Node c = children.item(i);
+			if (c.getNodeType()==Node.TEXT_NODE || c.getNodeType()==Node.CDATA_SECTION_NODE) {
+				String t = c.getNodeValue();
+				for (int k=0; t!=null && k<t.length(); k++) {
+					char ch = t.charAt(k);
+					if (ch==' ') seen[0]++;
+					else if (ch=='\u00A0') seen[1]++;
+					else if (ch!='\n' && ch!='\r' && ch!='\t') return false; // those: formatting white space, a break's linefeed
+				}
+				continue;
+			}
+			if (!(c instanceof Element)) continue;
+			Element child = (Element)c;
+			String localName = child.getLocalName();
+			if (isLineBreakBlock(child)) {
+				if (child.hasAttribute(WordLayoutFixups.HINT_COLUMN_BREAK)) return false;
+				seen[2]++;
+				continue;
+			}
+			if ("inline".equals(localName) || "wrapper".equals(localName) || "bidi-override".equals(localName)) {
+				if (!onlyBlanks(child, seen)) return false;
+				continue;
+			}
+			return false;
+		}
+		return true;
+	}
+
+	/** A text-wrapping break as BrWriter, the visitor and the stylesheet write it. */
+	private static boolean isLineBreakBlock(Element el) {
+		return "block".equals(el.getLocalName()) && "preserve".equals(el.getAttribute("linefeed-treatment"))
+				&& !el.hasAttribute("break-before");
+	}
+
+	/**
+	 * In a paragraph of line breaks only ({@link #holdsOnlyBlanks}), the empty line after the last break is
+	 * the paragraph mark's: the no-break space written for it in the break's run is moved out of the run, to
+	 * the block, which takes the mark's font, size and line height (t2b05, see there).
+	 * @since 17.3.9
+	 */
+	static void markLineAfterTrailingBreak(Element block) {
+		List<Node> leaves = new ArrayList<Node>();
+		blankLeaves(block, leaves);
+		int n = leaves.size();
+		if (n < 2 || leaves.get(n-1).getNodeType()!=Node.TEXT_NODE || !"\u00A0".equals(leaves.get(n-1).getNodeValue())
+				|| !(leaves.get(n-2) instanceof Element)) return;
+		Node nbsp = leaves.get(n-1);
+		Node parent = nbsp.getParentNode();
+		if (parent == block) return;
+		parent.removeChild(nbsp);
+		while (parent != block && !parent.hasChildNodes() && !((Element)parent).hasAttribute("id")) {
+			Node up = parent.getParentNode();
+			up.removeChild(parent);
+			parent = up;
+		}
+		block.appendChild(nbsp);
+	}
+
+	/**
+	 * In a paragraph of line breaks only ({@link #holdsOnlyBlanks}), the line its first break ends is that
+	 * break's own: the break's block gives up its 0pt line-height and makes the line, which
+	 * WordLayoutFixups.breakOnlyLineHeights sizes by the break's run.  The no-break space written before the
+	 * break for that line goes where the run's size is not the block's (now the paragraph mark's): a space,
+	 * breaking or not, does not make its line any taller than the block's, so the 24pt line of t2b05 came out
+	 * a 12pt one.  Where the sizes agree the no-break space's line is the right one and stays; where none was
+	 * written (the stylesheet writes none for a paragraph holding nothing but the break) the line was missing.
+	 * @since 17.3.9
+	 */
+	static void lineOfLeadingBreak(Element block) {
+		List<Node> leaves = new ArrayList<Node>();
+		blankLeaves(block, leaves);
+		int i = 0;
+		while (i < leaves.size() && !(leaves.get(i) instanceof Element)) i++;
+		if (i == leaves.size() || i > 1) return;
+		Element br = (Element) leaves.get(i);
+		if (!"0pt".equals(br.getAttribute("line-height"))) return;
+		if (i == 1) {
+			Node nbsp = leaves.get(0);
+			if (!"\u00A0".equals(nbsp.getNodeValue())) return;
+			String runSize = inheritedAttribute((Element) nbsp.getParentNode(), "font-size"), markSize = block.getAttribute("font-size");
+			if (!runSize.endsWith("pt") || !markSize.endsWith("pt")) return;
+			try {
+				if (Math.abs(Double.parseDouble(runSize.substring(0, runSize.length()-2))
+						- Double.parseDouble(markSize.substring(0, markSize.length()-2))) < 0.01) return;
+			} catch (NumberFormatException e) {
+				return;
+			}
+			Node parent = nbsp.getParentNode();
+			parent.removeChild(nbsp);
+			while (parent != block && !parent.hasChildNodes() && !((Element)parent).hasAttribute("id")) {
+				Node up = parent.getParentNode();
+				up.removeChild(parent);
+				parent = up;
+			}
+		}
+		br.removeAttribute("line-height");
+	}
+
+	/** Text nodes holding a space or a no-break space, and line breaks, in document order. */
+	private static void blankLeaves(Element el, List<Node> leaves) {
+		NodeList children = el.getChildNodes();
+		for (int i=0; i<children.getLength(); i++) {
+			Node c = children.item(i);
+			if (c.getNodeType()==Node.TEXT_NODE) {
+				String t = c.getNodeValue();
+				if (t!=null && (t.indexOf(' ')>=0 || t.indexOf('\u00A0')>=0)) leaves.add(c);
+			} else if (c instanceof Element) {
+				if (isLineBreakBlock((Element)c)) leaves.add(c);
+				else blankLeaves((Element)c, leaves);
+			}
+		}
 	}
 
 	/**
