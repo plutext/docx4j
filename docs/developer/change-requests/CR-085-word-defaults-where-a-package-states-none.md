@@ -115,6 +115,11 @@ register's cause entry. In summary:
     Normal Table by name, as `PropertyResolver` has it. So the 10 twips stand in only where the package has no table
     style named Normal Table. (CR-089's rounds also saw `w:tblInd` 10; this round's tables, at the margin, have none.)
   - **Still unmeasured, and left so:** whether the values come from the installation's Normal template (D5 (a)).
+  - **Unmeasured: East Asian and complex-script runs with no theme part.** The probes are Latin only. Word's re-save
+    of wdd17 adds an "Office Theme" whose minor latin is Aptos, whose ea and cs typefaces are empty, and which lists
+    per-script fonts (Jpan 游明朝, Hans 等线, Arab Arial ...); which face Word draws for such a run was not measured
+    (raised by the portfolio, 2026-12-13, from core-ts's check: its resolver answers minorEastAsia and minorBidi with
+    nothing there). docx4j takes them from its default theme (`docx4j.fonts.defaultTheme`), unchanged by this CR.
 
 ## 2. What docx4j does (faf743a5a, the corpus font set)
 
