@@ -28,6 +28,7 @@ import org.docx4j.TraversalUtil;
 import org.docx4j.XmlUtils;
 import org.docx4j.jaxb.Context;
 import org.docx4j.jaxb.McMode;
+import org.docx4j.model.revisions.AuthorInks;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.utils.TraversalUtilVisitor;
 import org.docx4j.wml.BooleanDefaultTrue;
@@ -75,7 +76,7 @@ import org.slf4j.LoggerFactory;
  * <p>A deleted {@code PAGE} field's {@code w:delInstrText} becomes {@code w:instrText}, so that the field is read
  * as one (its result stays {@code w:delText}); any other deleted field prints its stored result, as in Word.
  * Deleted wins where a run is both inserted and deleted.  Moved text is drawn as
- * it was, with no mark.  Bookmarks, range markers and content controls inside a revision stay, in place.</p>
+ * it was, with no mark, unless the marks are drawn by author ({@link Options}, CR-100 phase 7).  Bookmarks, range markers and content controls inside a revision stay, in place.</p>
  *
  * <p>For the export's copy only ({@code PP_COMMON_DEEP_COPY}): it rewrites the paragraphs.  Not run where the
  * tracked changes are accepted or rejected for the conversion, which leaves no revision.  The numbering of a
@@ -94,18 +95,96 @@ public class RevisionsAsRuns {
 	/** The colour a deleted run is drawn in, as the exporters drew a {@code w:delText}: red */
 	public static final String DELETED_COLOR = "FF0000";
 
-	private enum Revision { NONE, INSERTED, DELETED }
+	/**
+	 * The ids of the markers written where a change bar's lines are found ({@link Options#markers}): a
+	 * {@code w:commentRangeStart} and a {@code w:commentRangeEnd} of one id, this or greater, around what a revision
+	 * held, or a {@code w:commentRangeEnd} alone at the end of a paragraph whose mark is revised.  No comment has
+	 * such an id (Word numbers comments from 0), and no reference names it, so nothing reads it as a comment's.
+	 */
+	public static final int MARKER_ID_BASE = 0x40000000;
+
+	/**
+	 * The ids of the markers at the start and the end of a paragraph that holds a change's marker, this or greater:
+	 * they say which lines are the paragraph's first and last, whose bars take in the paragraph's space before and
+	 * after.
+	 */
+	public static final int PARAGRAPH_MARKER_ID_BASE = 0x60000000;
+
+	/**
+	 * How this conversion draws its tracked changes (docx4j CR-100 phase 7).  With none, as every release drew them:
+	 * insertions blue and underlined, deletions red and struck through, moves unmarked, no markers.
+	 *
+	 * @since 17.3.9
+	 */
+	public static final class Options {
+
+		/** Each author's ink, where the marks are drawn "by author" as Word prints them; null for the fixed colours. */
+		public AuthorInks inks;
+
+		/**
+		 * Moved text in its author's ink (Word for Mac draws a move in the colour its insertions take); else Word for
+		 * Windows' green, whoever moved it.  Read only where {@link #inks} is set.
+		 */
+		public boolean movesInAuthorInk;
+
+		/** Whether each change's place is marked, for the bars beside its lines. */
+		public boolean markers;
+
+		/** Whether a formatting change (a run's {@code w:rPrChange}, a paragraph's {@code w:pPrChange}) is marked too:
+		 *  Word for Mac draws a bar beside one, Word for Windows none. */
+		public boolean formattingMarkers;
+
+		private int next = MARKER_ID_BASE;
+		private int nextParagraph = PARAGRAPH_MARKER_ID_BASE;
+
+		/** The options the conversion's features ask for, or null where they ask for none. */
+		public static Options of(java.util.Set<String> features, WordprocessingMLPackage wmlPackage) {
+			if (features == null) return null;
+			boolean byAuthor = features.contains(org.docx4j.convert.out.ConversionFeatures.PP_FO_REVISIONS_BY_AUTHOR);
+			boolean markers = features.contains(org.docx4j.convert.out.ConversionFeatures.PP_FO_CHANGE_BAR_MARKERS);
+			if (!byAuthor && !markers) return null;
+			boolean mac = features.contains(org.docx4j.convert.out.ConversionFeatures.PP_FO_REVISIONS_AS_WORD_FOR_MAC);
+			Options o = new Options();
+			if (byAuthor) o.inks = AuthorInks.of(wmlPackage);
+			o.movesInAuthorInk = mac;
+			o.markers = markers;
+			o.formattingMarkers = markers && mac;
+			return o;
+		}
+	}
+
+	private enum Revision { NONE, INSERTED, DELETED, MOVED_FROM, MOVED_TO }
+
+	/** A revision and who made it. */
+	private static final class State {
+		static final State NONE = new State(Revision.NONE, null);
+		final Revision revision;
+		final String author;
+		State(Revision revision, String author) {
+			this.revision = revision;
+			this.author = author;
+		}
+	}
 
 	/** A revision nested deeper than this is left as it is (none is, in a document Word wrote) */
 	private static final int MAX_DEPTH = 32;
 
 	public static void process(WordprocessingMLPackage wmlPackage) {
+		process(wmlPackage, (Options) null);
+	}
+
+	/**
+	 * As {@link #process(WordprocessingMLPackage)}, drawn and marked as {@code options} ask.
+	 *
+	 * @since 17.3.9
+	 */
+	public static void process(WordprocessingMLPackage wmlPackage, final Options options) {
 		final int[] count = new int[1];
 		// CR-021: ALL - rewrites the exporter's copy, so the revisions go in every branch
 		TraversalUtil.visit(wmlPackage, false, new TraversalUtilVisitor<P>() {
 			@Override
 			public void apply(P p) {
-				count[0] += process(p);
+				count[0] += process(p, options);
 			}
 		}, McMode.ALL);
 		if (log.isDebugEnabled()) log.debug(count[0] + " revisions written as runs");
@@ -117,11 +196,34 @@ public class RevisionsAsRuns {
 	 * @return how many revision elements went
 	 */
 	public static int process(P p) {
-		if (p == null) return 0;
-		return unwrap(p.getContent(), p, Revision.NONE, 0);
+		return process(p, null);
 	}
 
-	private static int unwrap(List<Object> content, Object container, Revision revision, int depth) {
+	/**
+	 * As {@link #process(P)}, drawn and marked as {@code options} ask.
+	 *
+	 * @since 17.3.9
+	 */
+	public static int process(P p, Options options) {
+		if (p == null) return 0;
+		int marked = options == null ? 0 : options.next;
+		int n = unwrap(p.getContent(), p, State.NONE, 0, options);
+		if (options != null && options.markers) {
+			markParagraph(p, options);
+			if (options.next != marked) {
+				// the paragraph's own extent, for its first and last lines
+				int id = options.nextParagraph++;
+				Object start = marker(true, id), end = marker(false, id);
+				((Child) start).setParent(p);
+				((Child) end).setParent(p);
+				p.getContent().add(0, start);
+				p.getContent().add(endOfText(p), end);
+			}
+		}
+		return n;
+	}
+
+	private static int unwrap(List<Object> content, Object container, State state, int depth, Options options) {
 		if (content == null || depth > MAX_DEPTH) return 0;
 		int n = 0;
 		for (int i = 0; i < content.size(); i++) {
@@ -131,7 +233,13 @@ public class RevisionsAsRuns {
 			if (held != null) {
 				// what it holds, its own revisions gone first, in its place
 				List<Object> items = new ArrayList<Object>(held);
-				n += 1 + unwrap(items, container, within(revision, revisionOf(o, v)), depth + 1);
+				n += 1 + unwrap(items, container, within(state, stateOf(o, v)), depth + 1, options);
+				if (options != null && options.markers && state.revision == Revision.NONE) {
+					// the outermost revision's place, for the bar beside its lines
+					int id = options.next++;
+					items.add(0, marker(true, id));
+					items.add(marker(false, id));
+				}
 				content.remove(i);
 				content.addAll(i, items);
 				for (Object item : items) {
@@ -141,17 +249,116 @@ public class RevisionsAsRuns {
 				i += items.size() - 1;
 			} else if (v instanceof R) {
 				fieldCodeOf((R) v);
-				mark((R) v, revision);
+				mark((R) v, state, options);
+				if (options != null && options.formattingMarkers && state.revision == Revision.NONE
+						&& ((R) v).getRPr() != null && ((R) v).getRPr().getRPrChange() != null) {
+					int id = options.next++;
+					Object start = marker(true, id), end = marker(false, id);
+					((Child) start).setParent(container);
+					((Child) end).setParent(container);
+					content.add(i, start);
+					content.add(i + 2, end);
+					i += 2;
+				}
 			} else if (v instanceof SdtRun) {
 				if (((SdtRun) v).getSdtContent() != null) {
-					n += unwrap(((SdtRun) v).getSdtContent().getContent(), ((SdtRun) v).getSdtContent(), revision, depth + 1);
+					n += unwrap(((SdtRun) v).getSdtContent().getContent(), ((SdtRun) v).getSdtContent(), state, depth + 1,
+							options);
 				}
 			} else if (v instanceof ContentAccessor) {
 				// a hyperlink, a simple field, a smart tag, custom XML
-				n += unwrap(((ContentAccessor) v).getContent(), v, revision, depth + 1);
+				n += unwrap(((ContentAccessor) v).getContent(), v, state, depth + 1, options);
 			}
 		}
 		return n;
+	}
+
+	/** A marker of a change's place: the start or the end of the range {@code id}. */
+	private static Object marker(boolean start, int id) {
+		if (start) {
+			org.docx4j.wml.CommentRangeStart s = Context.getWmlObjectFactory().createCommentRangeStart();
+			s.setId(java.math.BigInteger.valueOf(id));
+			return s;
+		}
+		org.docx4j.wml.CommentRangeEnd e = Context.getWmlObjectFactory().createCommentRangeEnd();
+		e.setId(java.math.BigInteger.valueOf(id));
+		return e;
+	}
+
+	/**
+	 * The paragraph's own changes marked, for their bars: a mark inserted, deleted or moved (Word draws the bar beside
+	 * the paragraph's last line: gold-n11's marks M5 and M6, bars B9 and B10), by an end marker after its content; a
+	 * paragraph in an inserted or deleted row, or in an inserted, deleted or merged cell, whole; and, where formatting
+	 * changes are marked, one whose {@code w:pPr} holds a {@code w:pPrChange}, whole.
+	 */
+	private static void markParagraph(P p, Options options) {
+		boolean whole = false, mark = false;
+		org.docx4j.wml.PPr pPr = p.getPPr();
+		if (pPr != null) {
+			org.docx4j.wml.ParaRPr m = pPr.getRPr();
+			mark = m != null && (m.getIns() != null || m.getDel() != null || m.getMoveFrom() != null || m.getMoveTo() != null);
+			whole = options.formattingMarkers && pPr.getPPrChange() != null;
+		}
+		Object parent = p.getParent();
+		if (parent instanceof org.docx4j.wml.Tc) {
+			org.docx4j.wml.Tc tc = (org.docx4j.wml.Tc) parent;
+			org.docx4j.wml.TcPr tcPr = tc.getTcPr();
+			if (tcPr != null && (tcPr.getCellIns() != null || tcPr.getCellDel() != null || tcPr.getCellMerge() != null)) {
+				whole = true;
+			}
+			if (tc.getParent() instanceof org.docx4j.wml.Tr) {
+				org.docx4j.wml.TrPr trPr = ((org.docx4j.wml.Tr) tc.getParent()).getTrPr();
+				if (trPr != null && (trPr.getIns() != null || trPr.getDel() != null)) whole = true;
+			}
+		}
+		if (!whole && !mark) return;
+		int id = options.next++;
+		if (whole) {
+			Object start = marker(true, id);
+			((Child) start).setParent(p);
+			p.getContent().add(0, start);
+		}
+		Object end = marker(false, id);
+		((Child) end).setParent(p);
+		p.getContent().add(endOfText(p), end);
+	}
+
+	/**
+	 * Where a marker of the paragraph's end goes: after its content, but before a page or column break that closes
+	 * it.  The break's step ({@link PageBreak}) moves what follows a break to a block of its own, and a marker alone
+	 * there would be a line the paragraph doesn't have.
+	 */
+	private static int endOfText(P p) {
+		List<Object> content = p.getContent();
+		int at = content.size();
+		for (int i = content.size(); i > 0; i--) {
+			Object v = XmlUtils.unwrap(content.get(i - 1));
+			if (v instanceof R && onlyBreaks((R) v)) {
+				at = i - 1;
+				continue;
+			}
+			if (v instanceof org.docx4j.wml.CommentRangeEnd && ((org.docx4j.wml.CommentRangeEnd) v).getId() != null
+					&& ((org.docx4j.wml.CommentRangeEnd) v).getId().intValue() >= MARKER_ID_BASE) {
+				continue; // one of ours
+			}
+			break;
+		}
+		return at;
+	}
+
+	/** Whether the run holds a page or column break and nothing drawn. */
+	private static boolean onlyBreaks(R r) {
+		boolean found = false;
+		for (Object c : r.getContent()) {
+			Object v = XmlUtils.unwrap(c);
+			if (v instanceof org.docx4j.wml.Br && (((org.docx4j.wml.Br) v).getType() == org.docx4j.wml.STBrType.PAGE
+					|| ((org.docx4j.wml.Br) v).getType() == org.docx4j.wml.STBrType.COLUMN)) {
+				found = true;
+			} else if (!(v instanceof org.docx4j.wml.R.LastRenderedPageBreak)) {
+				return false;
+			}
+		}
+		return found;
 	}
 
 	/** What a revision element holds; null for anything else */
@@ -162,19 +369,23 @@ public class RevisionsAsRuns {
 		return null;
 	}
 
-	private static Revision revisionOf(Object o, Object v) {
-		if (v instanceof RunIns) return Revision.INSERTED;
-		if (v instanceof RunDel) return Revision.DELETED;
+	private static State stateOf(Object o, Object v) {
+		String author = v instanceof org.docx4j.wml.CTTrackChange ? ((org.docx4j.wml.CTTrackChange) v).getAuthor() : null;
+		if (v instanceof RunIns) return new State(Revision.INSERTED, author);
+		if (v instanceof RunDel) return new State(Revision.DELETED, author);
 		String name = o instanceof JAXBElement ? ((JAXBElement<?>) o).getName().getLocalPart() : null;
-		if ("ins".equals(name)) return Revision.INSERTED;
-		if ("del".equals(name)) return Revision.DELETED;
-		return Revision.NONE; // moved from, moved to: drawn as it was, with no mark
+		if ("ins".equals(name)) return new State(Revision.INSERTED, author);
+		if ("del".equals(name)) return new State(Revision.DELETED, author);
+		if ("moveFrom".equals(name)) return new State(Revision.MOVED_FROM, author);
+		if ("moveTo".equals(name)) return new State(Revision.MOVED_TO, author);
+		return State.NONE;
 	}
 
 	/** A revision inside another: deleted wins (text inserted by one author and deleted by the next is struck) */
-	private static Revision within(Revision outer, Revision inner) {
-		if (outer == Revision.DELETED || inner == Revision.DELETED) return Revision.DELETED;
-		return inner == Revision.NONE ? outer : inner;
+	private static State within(State outer, State inner) {
+		if (outer.revision == Revision.DELETED) return outer;
+		if (inner.revision == Revision.DELETED) return inner;
+		return inner.revision == Revision.NONE ? outer : inner;
 	}
 
 	/**
@@ -204,8 +415,19 @@ public class RevisionsAsRuns {
 		return "PAGE".equalsIgnoreCase(words[0]);
 	}
 
-	private static void mark(R r, Revision revision) {
+	/**
+	 * The run drawn as its revision.  With the fixed colours, as before: an insertion blue and underlined, a deletion
+	 * red and struck through, a move as it was.  By author, as Word prints them (gold-n11's marks): an insertion in
+	 * its author's ink, underlined once (a run already underlined keeps its own line, a run's own colour gives way); a
+	 * deletion in its author's ink, struck through once; text moved away struck through twice and text moved in
+	 * underlined twice, in Word for Windows' green whoever moved them, or their author's ink.
+	 */
+	private static void mark(R r, State state, Options options) {
+		Revision revision = state.revision;
 		if (revision == Revision.NONE) return;
+		AuthorInks inks = options == null ? null : options.inks;
+		boolean moved = revision == Revision.MOVED_FROM || revision == Revision.MOVED_TO;
+		if (moved && inks == null) return; // drawn as it was, with no mark
 		RPr rPr = r.getRPr();
 		if (rPr == null) {
 			rPr = Context.getWmlObjectFactory().createRPr();
@@ -213,7 +435,13 @@ public class RevisionsAsRuns {
 			rPr.setParent(r);
 		}
 		Color color = Context.getWmlObjectFactory().createColor();
-		color.setVal(revision == Revision.INSERTED ? INSERTED_COLOR : DELETED_COLOR);
+		if (inks == null) {
+			color.setVal(revision == Revision.INSERTED ? INSERTED_COLOR : DELETED_COLOR);
+		} else if (moved && !options.movesInAuthorInk) {
+			color.setVal(String.format("%06X", AuthorInks.MOVED));
+		} else {
+			color.setVal(inks.hex(state.author));
+		}
 		rPr.setColor(color);
 		if (revision == Revision.INSERTED) {
 			if (rPr.getU() == null || rPr.getU().getVal() == null || rPr.getU().getVal() == UnderlineEnumeration.NONE) {
@@ -221,8 +449,15 @@ public class RevisionsAsRuns {
 				u.setVal(UnderlineEnumeration.SINGLE);
 				rPr.setU(u);
 			}
-		} else {
+		} else if (revision == Revision.DELETED) {
 			rPr.setStrike(new BooleanDefaultTrue());
+		} else if (revision == Revision.MOVED_FROM) {
+			rPr.setStrike(null);
+			rPr.setDstrike(new BooleanDefaultTrue());
+		} else {
+			U u = Context.getWmlObjectFactory().createU();
+			u.setVal(UnderlineEnumeration.DOUBLE);
+			rPr.setU(u);
 		}
 	}
 }

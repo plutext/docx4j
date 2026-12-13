@@ -119,19 +119,31 @@ public final class AnchorPositions implements Consumer<Map<String, Object>> {
 		}
 	}
 
-	private final String prefix;
+	private final String[] prefixes;
 	private final Map<String, Anchor> anchors = new LinkedHashMap<>();
 	private final Map<Integer, String> masters = new java.util.HashMap<>();
 
 	/** Keeps the ids that start with {@code prefix}; the listener is told every id. */
 	public AnchorPositions(String prefix) {
-		this.prefix = prefix;
+		this.prefixes = new String[] { prefix };
+	}
+
+	/** Keeps the ids that start with any of {@code prefixes}.  @since 17.3.9 */
+	public AnchorPositions(String prefix, String... more) {
+		this.prefixes = new String[more.length + 1];
+		this.prefixes[0] = prefix;
+		System.arraycopy(more, 0, this.prefixes, 1, more.length);
+	}
+
+	private boolean kept(String id) {
+		for (String p : prefixes) if (id.startsWith(p)) return true;
+		return false;
 	}
 
 	@Override
 	public synchronized void accept(Map<String, Object> report) {
 		Object id = report == null ? null : report.get("id");
-		if (id == null || !String.valueOf(id).startsWith(prefix)) return;
+		if (id == null || !kept(String.valueOf(id))) return;
 		anchors.putIfAbsent(String.valueOf(id), new Anchor(report));
 	}
 

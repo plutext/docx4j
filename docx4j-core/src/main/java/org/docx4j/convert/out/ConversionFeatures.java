@@ -191,6 +191,25 @@ public abstract class ConversionFeatures {
 	 *  @since 17.3.9 */
 	public static final String PP_COMMON_REVISIONS_AS_RUNS = "pp.common.revisionsasruns";
 
+	/** With {@link #PP_COMMON_REVISIONS_AS_RUNS}: draw each revision in its author's ink, as Word prints tracked
+	 *  changes "by author" ({@code org.docx4j.model.revisions.AuthorInks}), and moved text struck through or
+	 *  underlined twice.  Not a default: the FO exporter adds it to its own copy of the features where
+	 *  {@code docx4j.convert.out.fo.revisions.colour} (or {@link FOSettings#setRevisionColour}) is {@code byAuthor}.
+	 *  @since 17.3.9 (CR-100 phase 7) */
+	public static final String PP_FO_REVISIONS_BY_AUTHOR = "pp.fo.revisions.byauthor";
+
+	/** With {@link #PP_COMMON_REVISIONS_AS_RUNS}: mark each revision's place in the working copy, so that the FO
+	 *  exporter can draw Word's bar beside each changed line.  Not a default: the FO exporter adds it to its own copy
+	 *  of the features where {@code docx4j.convert.out.fo.revisions.changeBars} (or {@link FOSettings#setChangeBars})
+	 *  is on and the renderer can report where the marks fell.
+	 *  @since 17.3.9 (CR-100 phase 7) */
+	public static final String PP_FO_CHANGE_BAR_MARKERS = "pp.fo.revisions.changebarmarkers";
+
+	/** With either of the two above: as Word for Mac prints (the conversion's target is {@code mac}), where it
+	 *  differs from Word for Windows: a bar beside a formatting change, and moved text in its author's ink.
+	 *  @since 17.3.9 (CR-100 phase 7) */
+	public static final String PP_FO_REVISIONS_AS_WORD_FOR_MAC = "pp.fo.revisions.mac";
+
 	/** Leave the Hyperlink character style off where Word does: a cross-reference's result
 	 *  (REF, PAGEREF) and a table of contents' hyperlinks (FieldHyperlinkStyle).  On by default
 	 *  for PDF and HTML.

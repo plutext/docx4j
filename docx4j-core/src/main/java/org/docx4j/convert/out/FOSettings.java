@@ -91,6 +91,45 @@ public class FOSettings extends AbstractConversionSettings {
 	}
 
 	private static final String COMMENTS = "comments";
+	private static final String REVISION_COLOUR = "revisionColour";
+	private static final String CHANGE_BARS = "changeBars";
+
+	/**
+	 * The colour this conversion's PDF draws tracked changes in (the markup view), overriding
+	 * {@code docx4j.convert.out.fo.revisions.colour} (CR-100 phase 7): {@code "fixed"}, the default, as every release
+	 * has drawn them (insertions blue and underlined, deletions red and struck through, moves unmarked), or
+	 * {@code "byAuthor"}, as Word prints them: each author's insertions and deletions in that author's ink, from
+	 * Word's palette in the order a newly launched Word meets the authors (shared with the comment balloons, so a
+	 * balloon and its author's marks agree), and moved text struck through or underlined twice. Null: the property
+	 * decides.
+	 *
+	 * @since 17.3.9
+	 */
+	public void setRevisionColour(String revisionColour) {
+		settings.put(REVISION_COLOUR, revisionColour);
+	}
+
+	/** @see #setRevisionColour  @since 17.3.9 */
+	public String getRevisionColour() {
+		return (String)settings.get(REVISION_COLOUR);
+	}
+
+	/**
+	 * Whether this conversion's PDF draws Word's change bar beside each line a tracked change touches (the markup
+	 * view), overriding {@code docx4j.convert.out.fo.revisions.changeBars} (CR-100 phase 7), which is {@code true}
+	 * unless set. The bars need the docx4j FO renderer (they are placed from where it reports the changes' lines);
+	 * on Apache FOP the conversion draws none. Null: the property decides.
+	 *
+	 * @since 17.3.9
+	 */
+	public void setChangeBars(Boolean changeBars) {
+		settings.put(CHANGE_BARS, changeBars);
+	}
+
+	/** @see #setChangeBars  @since 17.3.9 */
+	public Boolean getChangeBars() {
+		return (Boolean)settings.get(CHANGE_BARS);
+	}
 	private static final String TARGET = "target";
 
 	/**

@@ -212,6 +212,8 @@ key in `docx4j.properties` still wins, and a deployment without either file gets
 | `docx4j.jaxb.mc.preferChoice` | `wps wpg wpc` | The `mc:Choice/@Requires` prefixes we claim to be able to draw; the first `mc:Choice` naming only those wins over the `mc:Fallback`, as it does in Word. `wps wpg wpc` since 17.3.7 (CR-080 D12, D13); empty always takes the fallback, the default until 17.3.6 (§1.3). Also HTML. |
 | `docx4j.fonts.runFontSelector.trimUnpreservedWhitespace` | `true` | The leading and trailing white space of a `w:t` with no `xml:space="preserve"` is dropped, as Word drops it (§1.3). Also HTML. |
 | `docx4j.convert.out.fo.hyphenate` | unset | Overrides the document's own `w:autoHyphenation`: `true` hyphenates every paragraph that does not suppress hyphenation, `false` hyphenates nothing. Unset, the document decides (§4.7). |
+| `docx4j.convert.out.fo.revisions.colour` | `fixed` | The colour tracked changes are drawn in, where they are drawn (the markup view): `fixed`, insertions blue and deletions red as before, or `byAuthor`, each author's in that author's ink as Word prints them, with moved text struck through or underlined twice ([§11](#s11revisions)). The reference `docx4j.properties` sets `byAuthor`. Also `FOSettings.setRevisionColour`. |
+| `docx4j.convert.out.fo.revisions.changeBars` | `true` | Word's bar in the margin beside each line a tracked change touches ([§11](#s11revisions)), on the docx4j FO renderer (capabilities `anchor-positions` and `page-overlays`); `false` draws none, as before 17.3.9. Also `FOSettings.setChangeBars`. |
 
 **A cell's margins where its row splits across pages** (17.3.2, `cellPaddingAtRowBreaks`). Word lays
 the continuation of a split row out as a cell of its own, top margin included: on 11657 the step from
@@ -6688,6 +6690,54 @@ Limitations that remain in docx4j's output:
   page-filling table, and `oddPage`/`evenPage` sections whose page already has the parity
   asked for - and awaits a Word golden. docx4j today emits a page for the trailing break
   and a filler for the parity break; whether Word does is what the probe measures.
+
+---
+
+## 11. Tracked changes, as Word prints them with markup
+
+<a id="s11revisions"></a>Measured on Word for Windows 16.0.20326.20440 (bridge round gold-n11) and Word for Mac
+16.115.3, on the 17 probes `revision-mark-*`, each opened in a newly launched Word with All Markup
+and the revisions inline (CR-100 §3.9 has the figures; the probes are fixtures in
+docx4j-export-fo-tests, `revision-marks/`). Where the tracked changes are drawn - the markup view,
+the default - docx4j follows these rules under two options, `docx4j.convert.out.fo.revisions.colour`
+and `docx4j.convert.out.fo.revisions.changeBars`.
+
+- **The change bar is black, 0.72pt wide, and stands against the page's margin.** Its left edge is
+  the lesser of 36pt and half the left margin outside the text: 18, 36, 72 and 108pt for margins of
+  0.5, 1, 1.5 and 2in. A change in an indented paragraph, a table cell, an indented table, a second
+  column, a footnote, a header or a footer has its bar at that same x.
+- **On facing pages it is on the outside.** With `w:mirrorMargins` or `w:evenAndOddHeaders` an odd
+  page's bar is right of the text, by the same rule on the right margin (Word for Windows 0.24pt
+  further out than Word for Mac), and an even page's on the left.
+- **It is as tall as the changed lines, the paragraph's space before and after included,** and bars
+  of lines that touch are one bar: a changed paragraph's lines, changed paragraphs one after the
+  other, changed rows of a table. A change inside a paragraph bars only the lines it is on.
+- **Which lines:** one with inserted, deleted or moved text; the last line of a paragraph whose mark
+  is inserted, deleted or moved; the lines of an inserted or deleted row or cell. A comment brings
+  none. **A formatting change brings one on Word for Mac and none on Word for Windows**; docx4j
+  follows the conversion's target (`docx4j.convert.out.fo.target`).
+- **By author, an insertion or a deletion is in its author's ink,** an insertion underlined once and
+  a deletion struck through once; the run's own colour gives way. The inks are Word's palette of 20
+  in the order a newly launched Word meets the authors: the main document's revision authors in body
+  order (a lone author D13438, then 0078D4, 5C2E91, 498205, CC3595 ...), then the comments' authors,
+  then the other parts' revision authors; an author with no name is grey 605E5C and takes no slot.
+  The comment balloons take the same inks, so a balloon and its author's marks agree
+  (`org.docx4j.model.revisions.AuthorInks`).
+- **Moved text is green, 2C6234, on Word for Windows, whoever moved it**: struck through twice where
+  it was, underlined twice where it went. Under the `mac` target it takes its author's ink (Word for
+  Mac draws a move in the colour its insertions take). FOP draws one rule, not two.
+- **Word for Mac 16.115.3 drew every author's marks in one colour, B5082E,** in these probes; its
+  balloons took the palette. Not followed: whether that is the build's rule or that machine's
+  preference isn't known, and the earlier Word for Mac PDFs measured drew author inks.
+
+How it is drawn: the preprocess step `RevisionsAsRuns` gives each revised run its ink and leaves a
+marker at each change's start and end; the markers reach the FO as empty
+`<fo:wrapper id="docx4j-revision-..." docx4j:anchor="true"/>`, the renderer reports each one's page
+and line, and `ChangeBars` writes each page's bars as fixed containers in its overlay
+(`docx4j-overlay-<page>`), so the body's layout is the one without them. Until the renderer reports
+every line of a marked inline, a change that runs over a page break is barred beside its first and
+last lines only (report code `render.revisions.bar_partial`), and a header's or footer's bar is
+drawn on the first page that shows it.
 
 ---
 

@@ -1452,7 +1452,7 @@ public final class BalloonOverlays {
 			return g;
 		}
 
-		private Element simplePageMaster(String name, int depth) {
+		Element simplePageMaster(String name, int depth) {
 			Element m = masters.get(name);
 			if (m == null || depth > 4) return null;
 			if ("simple-page-master".equals(m.getLocalName())) return m;
@@ -1472,6 +1472,14 @@ public final class BalloonOverlays {
 			if (o != null) return o;
 			Element ps = sequences.get(sequence);
 			Document doc = ps.getOwnerDocument();
+			// one already there: the balloons' and the change bars' share a page's overlay (CR-100 phase 7)
+			for (Node n = ps.getFirstChild(); n != null; n = n.getNextSibling()) {
+				if (n instanceof Element && "static-content".equals(n.getLocalName())
+						&& (OVERLAY_PREFIX + pageIndex).equals(((Element) n).getAttribute("flow-name"))) {
+					overlays.put(pageIndex, (Element) n);
+					return (Element) n;
+				}
+			}
 			o = doc.createElementNS(FO_NS, "fo:static-content");
 			o.setAttribute("flow-name", OVERLAY_PREFIX + pageIndex);
 			Node before = null;
@@ -1604,38 +1612,14 @@ public final class BalloonOverlays {
 		return BALLOON_ID_PREFIX + commentId + "-" + para + "-" + word;
 	}
 
-	/** The revision elements whose authors take ink slots, as Word meets them in the main document. */
-	private static final java.util.regex.Pattern REVISION_AUTHOR = java.util.regex.Pattern.compile(
-			"<w:(?:ins|del|moveFrom|moveTo|rPrChange|pPrChange|sectPrChange|tblPrChange|tblPrExChange|trPrChange|tcPrChange"
-					+ "|tblGridChange|cellIns|cellDel|cellMerge|numberingChange)\\b[^>]*?\\bw:author=\"([^\"]*)\"");
-
-	/**
-	 * The main document's revision authors in body order, each once: a fresh Word gives them ink slots before the
-	 * comment authors (gold-n10's revisions: insertion, deletion and formatting authors took slots 1 to 4, the comment
-	 * authors 5 to 9, a comment before an insertion included).
-	 */
+	/** The main document's revision authors in body order, each once ({@link org.docx4j.model.revisions.AuthorInks}). */
 	static List<String> revisionAuthors(MainDocumentPart main) {
-		List<String> out = new ArrayList<>();
-		try {
-			String xml = XmlUtils.marshaltoString(main.getJaxbElement(), true, false);
-			java.util.regex.Matcher m = REVISION_AUTHOR.matcher(xml);
-			while (m.find()) {
-				String a = m.group(1).replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">")
-						.replace("&amp;", "&");
-				if (!out.contains(a)) out.add(a);
-			}
-		} catch (RuntimeException e) {
-			log.debug("Revision authors not read: " + e.getMessage());
-		}
-		return out;
+		return org.docx4j.model.revisions.AuthorInks.revisionAuthors(main);
 	}
 
 	/** Whether the package has a people part (w15:people): Word then knows authors by name less " [n]", in any case. */
 	static boolean hasPeoplePart(WordprocessingMLPackage pkg) {
-		for (org.docx4j.openpackaging.parts.Part p : pkg.getParts().getParts().values()) {
-			if (p instanceof org.docx4j.openpackaging.parts.WordprocessingML.PeoplePart) return true;
-		}
-		return false;
+		return org.docx4j.model.revisions.AuthorInks.hasPeoplePart(pkg);
 	}
 
 	/**
@@ -1960,7 +1944,7 @@ public final class BalloonOverlays {
 		return new BigDecimal(v).setScale(4, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
 	}
 
-	private static String serialize(Document doc) throws Exception {
+	static String serialize(Document doc) throws Exception {
 		javax.xml.transform.Transformer t = XmlUtils.getTransformerFactory().newTransformer();
 		t.setOutputProperty(javax.xml.transform.OutputKeys.INDENT, "no");
 		t.setOutputProperty(javax.xml.transform.OutputKeys.ENCODING, "UTF-8");

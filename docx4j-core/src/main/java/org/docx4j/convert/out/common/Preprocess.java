@@ -303,7 +303,9 @@ public class Preprocess extends ConversionFeatures {
 				&& !features.contains(PP_COMMON_REJECT_TRACKED_CHANGES)) {
 			// the revisions are drawn: before every step which reads a paragraph's runs (the fields, the bookmarks,
 			// the page breaks), so that each reads what a w:ins, w:del or move holds
-			s.add(new Step("RevisionsAsRuns", "PP_COMMON_REVISIONS_AS_RUNS", RevisionsAsRuns::process));
+			// drawn by author, and their places marked for the change bars, where the FO exporter asks (CR-100 phase 7)
+			s.add(new Step("RevisionsAsRuns", "PP_COMMON_REVISIONS_AS_RUNS",
+					p -> RevisionsAsRuns.process(p, RevisionsAsRuns.Options.of(features, p))));
 		}
 		if (features.contains(PP_COMMON_FIELD_HYPERLINK_STYLE)) {
 			// before the fields are combined: it reads the fields' instructions

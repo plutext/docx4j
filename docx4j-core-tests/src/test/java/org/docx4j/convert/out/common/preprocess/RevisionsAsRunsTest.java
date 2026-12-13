@@ -277,4 +277,134 @@ public class RevisionsAsRunsTest {
 			assertEquals(k + ": each break is a block's", 2, breaks);
 		}
 	}
+
+	// ------------------------------------------------------------------ by author, and marked (CR-100 phase 7)
+
+	private static String rev(String element, String author, String runs) {
+		return "<w:" + element + " w:id=\"1\" w:author=\"" + author + "\" w:date=\"2026-12-14T00:00:00Z\">" + runs + "</w:" + element + ">";
+	}
+
+	private static RevisionsAsRuns.Options byAuthor(boolean mac) {
+		RevisionsAsRuns.Options o = new RevisionsAsRuns.Options();
+		o.inks = org.docx4j.model.revisions.AuthorInks.of(java.util.Arrays.asList("Rev One", "Rev Two"), null, false);
+		o.movesInAuthorInk = mac;
+		return o;
+	}
+
+	/** Word's inks, gold-n11's marks: the first author's D13438, the second's 0078D4, a move green on Windows. */
+	@Test
+	public void byAuthorEachRevisionTakesItsAuthorsInk() throws Exception {
+		P p = p(rev("ins", "Rev One", r("a")) + rev("ins", "Rev Two", r("b")) + rev("del", "Rev Two", rDel("c"))
+				+ rev("moveFrom", "Rev Two", r("d")) + rev("moveTo", "Rev Two", r("e")) + rev("ins", "", r("f")));
+		assertEquals(6, RevisionsAsRuns.process(p, byAuthor(false)));
+		List<Object> c = p.getContent();
+		assertEquals("D13438", run(c.get(0)).getRPr().getColor().getVal());
+		assertEquals(UnderlineEnumeration.SINGLE, run(c.get(0)).getRPr().getU().getVal());
+		assertEquals("0078D4", run(c.get(1)).getRPr().getColor().getVal());
+		assertEquals("0078D4", run(c.get(2)).getRPr().getColor().getVal());
+		assertTrue(run(c.get(2)).getRPr().getStrike().isVal());
+		assertEquals("moved text is green on Windows, whoever moved it", "2C6234", run(c.get(3)).getRPr().getColor().getVal());
+		assertTrue("moved away: struck through twice", run(c.get(3)).getRPr().getDstrike().isVal());
+		assertEquals("2C6234", run(c.get(4)).getRPr().getColor().getVal());
+		assertEquals("moved in: underlined twice", UnderlineEnumeration.DOUBLE, run(c.get(4)).getRPr().getU().getVal());
+		assertEquals("the empty author's grey", "605E5C", run(c.get(5)).getRPr().getColor().getVal());
+
+		p = p(rev("moveFrom", "Rev Two", r("d")));
+		RevisionsAsRuns.process(p, byAuthor(true));
+		assertEquals("in its author's ink as Word for Mac draws it", "0078D4", run(p.getContent().get(0)).getRPr().getColor().getVal());
+	}
+
+	@Test
+	public void withNoOptionsAMoveIsUnmarkedAndTheColoursAreFixed() throws Exception {
+		P p = p(rev("ins", "Rev One", r("a")) + rev("moveFrom", "Rev Two", r("d")));
+		assertEquals(2, RevisionsAsRuns.process(p, null));
+		assertEquals(2, p.getContent().size());
+		assertEquals(RevisionsAsRuns.INSERTED_COLOR, run(p.getContent().get(0)).getRPr().getColor().getVal());
+		assertNull(run(p.getContent().get(1)).getRPr());
+	}
+
+	private static int id(Object o) {
+		Object v = XmlUtils.unwrap(o);
+		if (v instanceof org.docx4j.wml.CommentRangeStart) return ((org.docx4j.wml.CommentRangeStart) v).getId().intValue();
+		if (v instanceof org.docx4j.wml.CommentRangeEnd) return ((org.docx4j.wml.CommentRangeEnd) v).getId().intValue();
+		return -1;
+	}
+
+	/** Each change between a start and an end marker, the paragraph between its own; the colours as without. */
+	@Test
+	public void markedEachChangeStandsBetweenMarkersAndSoDoesItsParagraph() throws Exception {
+		RevisionsAsRuns.Options o = new RevisionsAsRuns.Options();
+		o.markers = true;
+		P p = p(r("a ") + rev("ins", "Rev One", r("b")) + r(" c ") + rev("del", "Rev One", rDel("d")) + r("."));
+		assertEquals(2, RevisionsAsRuns.process(p, o));
+		List<Object> c = p.getContent();
+		assertEquals(11, c.size());
+		int para = RevisionsAsRuns.PARAGRAPH_MARKER_ID_BASE, first = RevisionsAsRuns.MARKER_ID_BASE;
+		assertTrue(XmlUtils.unwrap(c.get(0)) instanceof org.docx4j.wml.CommentRangeStart);
+		assertEquals(para, id(c.get(0)));
+		assertEquals(para, id(c.get(10)));
+		assertTrue(XmlUtils.unwrap(c.get(2)) instanceof org.docx4j.wml.CommentRangeStart);
+		assertEquals(first, id(c.get(2)));
+		assertEquals(RevisionsAsRuns.INSERTED_COLOR, run(c.get(3)).getRPr().getColor().getVal());
+		assertTrue(XmlUtils.unwrap(c.get(4)) instanceof org.docx4j.wml.CommentRangeEnd);
+		assertEquals(first, id(c.get(4)));
+		assertEquals(first + 1, id(c.get(6)));
+		assertEquals(first + 1, id(c.get(8)));
+
+		// a paragraph with no change takes none
+		p = p(r("plain"));
+		RevisionsAsRuns.process(p, o);
+		assertEquals(1, p.getContent().size());
+	}
+
+	/** A revised paragraph mark is marked at the paragraph's end, before a page break that closes it. */
+	@Test
+	public void aRevisedParagraphMarkIsMarkedAtTheEndOfItsText() throws Exception {
+		RevisionsAsRuns.Options o = new RevisionsAsRuns.Options();
+		o.markers = true;
+		P p = p("<w:pPr><w:rPr><w:del w:id=\"1\" w:author=\"Rev One\" w:date=\"2026-12-14T00:00:00Z\"/></w:rPr></w:pPr>" + r("text")
+				+ "<w:r><w:br w:type=\"page\"/></w:r>");
+		assertEquals(0, RevisionsAsRuns.process(p, o));
+		List<Object> c = p.getContent();
+		assertEquals(5, c.size());
+		assertEquals(RevisionsAsRuns.PARAGRAPH_MARKER_ID_BASE, id(c.get(0)));
+		assertTrue(XmlUtils.unwrap(c.get(1)) instanceof R);
+		assertEquals("the mark's own marker", RevisionsAsRuns.MARKER_ID_BASE, id(c.get(2)));
+		assertEquals(RevisionsAsRuns.PARAGRAPH_MARKER_ID_BASE, id(c.get(3)));
+		assertTrue("the break last", XmlUtils.unwrap(c.get(4)) instanceof R);
+	}
+
+	/** Word for Mac draws a bar beside a formatting change; Word for Windows doesn't (gold-n11's lone-format). */
+	@Test
+	public void aFormattingChangeIsMarkedForWordForMacOnly() throws Exception {
+		String bold = "<w:r><w:rPr><w:b/><w:rPrChange w:id=\"1\" w:author=\"Rev One\" w:date=\"2026-12-14T00:00:00Z\"><w:rPr/></w:rPrChange>"
+				+ "</w:rPr><w:t>bold</w:t></w:r>";
+		RevisionsAsRuns.Options o = new RevisionsAsRuns.Options();
+		o.markers = true;
+		P p = p(r("a ") + bold);
+		RevisionsAsRuns.process(p, o);
+		assertEquals(2, p.getContent().size());
+		o.formattingMarkers = true;
+		RevisionsAsRuns.process(p, o);
+		assertEquals(6, p.getContent().size());
+		assertEquals(RevisionsAsRuns.MARKER_ID_BASE, id(p.getContent().get(2)));
+		assertEquals(RevisionsAsRuns.MARKER_ID_BASE, id(p.getContent().get(4)));
+	}
+
+	/** The features the FO exporter adds reach the step; without them it runs as it did. */
+	@Test
+	public void theFeaturesAskForTheOptions() throws Exception {
+		WordprocessingMLPackage pkg = pkg("<w:p>" + rev("ins", "Rev One", r("a")) + "</w:p>");
+		Set<String> features = new HashSet<String>(Arrays.asList(ConversionFeatures.DEFAULT_PDF_FEATURES));
+		assertNull(RevisionsAsRuns.Options.of(features, pkg));
+		features.add(ConversionFeatures.PP_FO_REVISIONS_BY_AUTHOR);
+		RevisionsAsRuns.Options o = RevisionsAsRuns.Options.of(features, pkg);
+		assertNotNull(o.inks);
+		assertFalse(o.markers);
+		assertEquals("a lone author takes the first ink", "D13438", o.inks.hex("Rev One"));
+		features.add(ConversionFeatures.PP_FO_CHANGE_BAR_MARKERS);
+		features.add(ConversionFeatures.PP_FO_REVISIONS_AS_WORD_FOR_MAC);
+		o = RevisionsAsRuns.Options.of(features, pkg);
+		assertTrue(o.markers && o.formattingMarkers && o.movesInAuthorInk);
+	}
 }

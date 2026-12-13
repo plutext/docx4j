@@ -188,7 +188,8 @@ public class FORendererApacheFOP extends AbstractFORenderer { //implements FORen
 			if (balloons != null) {
 				org.docx4j.convert.out.fo.comments.BalloonOverlays.declareFonts(settings, balloons.fontNames());
 				measured = new org.docx4j.convert.out.fo.comments.AnchorPositions(
-						org.docx4j.convert.out.fo.comments.CommentMarkers.ID_PREFIX);
+						org.docx4j.convert.out.fo.comments.CommentMarkers.ID_PREFIX,
+						org.docx4j.convert.out.fo.comments.ChangeBars.ID_PREFIX);
 				org.docx4j.convert.out.fo.comments.AnchorPositions heights
 						= new org.docx4j.convert.out.fo.comments.AnchorPositions(
 								org.docx4j.convert.out.fo.comments.BalloonOverlays.BALLOON_ID_PREFIX);
@@ -208,6 +209,27 @@ public class FORendererApacheFOP extends AbstractFORenderer { //implements FORen
 					"comment balloons left out: " + e, e);
 		}
 
+		// change bars (CR-100 phase 7): the bar beside each line a tracked change touches, from where the layout put the
+		// changes' markers (the balloons' layout where there was one, else one of its own), in each page's overlay; a
+		// failure costs the bars, not the document
+		try {
+			if (org.docx4j.convert.out.fo.comments.ChangeBars.wanted(fo, settings)) {
+				org.docx4j.convert.out.fo.comments.AnchorPositions lines = measured;
+				if (lines == null) {
+					lines = new org.docx4j.convert.out.fo.comments.AnchorPositions(
+							org.docx4j.convert.out.fo.comments.ChangeBars.ID_PREFIX);
+					if (!layOutReporting(settings, fopFactory, foSource(fo), placeholderLookup, lines)) lines = null;
+				}
+				if (lines != null) {
+					fo = org.docx4j.convert.out.fo.comments.ChangeBars.apply(fo, lines, settings);
+					foDocumentSrc = foSource(fo);
+				}
+			}
+		} catch (Exception e) {
+			org.docx4j.convert.out.ConversionReport.warn(log,
+					org.docx4j.convert.out.fo.comments.ChangeBars.BAR_NOT_PLACED, "change bars left out: " + e, e);
+		}
+
 		StartEvent startEvent = new StartEvent( settings.getOpcPackage(), WellKnownProcessSteps.FOP_RENDER_PASS1 );
 		startEvent.publish();
 		
@@ -217,7 +239,8 @@ public class FORendererApacheFOP extends AbstractFORenderer { //implements FORen
 	    if (measured != null) {
 	    	if (foUserAgent==null) foUserAgent = fopFactory.newFOUserAgent();
 	    	drawn = new org.docx4j.convert.out.fo.comments.AnchorPositions(
-	    			org.docx4j.convert.out.fo.comments.CommentMarkers.ID_PREFIX);
+	    			org.docx4j.convert.out.fo.comments.CommentMarkers.ID_PREFIX,
+	    			org.docx4j.convert.out.fo.comments.ChangeBars.ID_PREFIX);
 	    	if (!anchorListener(foUserAgent, drawn)) drawn = null;
 	    }
 	    

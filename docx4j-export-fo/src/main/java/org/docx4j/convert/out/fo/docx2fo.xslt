@@ -482,7 +482,8 @@
   </xsl:template>  	
 
   <xsl:template match="w:delText">
-  	<fo:inline color="red"
+  	<!-- red, or the run's own colour (inherit) where the marks are drawn by author: CR-100 phase 7 -->
+  	<fo:inline color="{java:org.docx4j.convert.out.fo.comments.ChangeBars.deletedColour($conversionContext)}"
   				text-decoration="line-through">
   		<!-- struck through and red, and otherwise as a w:t of its run (its font, caps, no ligatures);
   		     until 17.3.9 its text as it stood, which took the block's font -->

@@ -27,6 +27,7 @@ Changes in Version 17.3.9
 --------------------------
 
 ### Behaviour changes
+- PDF output of a document with tracked changes (the markup view, on the docx4j FO renderer) now has Word's change bar in the margin beside each changed line; `docx4j.convert.out.fo.revisions.changeBars=false` (or `FOSettings.setChangeBars(false)`) draws none, as before (CR-100).
 - Where a docx states no document defaults (no styles part, or no `w:rPrDefault` / `w:pPrDefault`), PDF and HTML output now use Word 365's: 12 pt, 8 pt after, 1.16 lines, the theme's minor font (Aptos with no theme part). An element that is present but empty is unchanged (CR-085).
 - A table in a docx with no table style at all (or no styles part) has cell margins of 10 twips left and right, as Word gives it, where it had Normal Table's 108 (CR-085).
 - A PDF or HTML render no longer adds a styles part to a docx that has none; `MainDocumentPart.getPropertyResolver()` adds nothing until a style is activated through it (`activateStyle`), which adds the part. Other code that needs the part calls `getStyleDefinitionsPart(true)`.
@@ -41,6 +42,7 @@ Changes in Version 17.3.9
 - New sample `BookmarksTocUnusedDeleter` removes the `_Toc` bookmarks nothing in the document cites, such as those an earlier docx4j left, or Word leaves when a TOC is deleted.
 
 ### PDF output
+- Tracked changes as Word prints them: `docx4j.convert.out.fo.revisions.colour=byAuthor` (or `FOSettings.setRevisionColour`) draws each author's insertions and deletions in that author's ink, Word's palette and order, and moved text struck through or underlined twice; the default, `fixed`, is the blue and red of every release. The change bars follow Word's place, width and extent, on the outside of facing pages (CR-100).
 - Automatic (HTML) paragraph spacing in lists: it is kept between two different lists that follow one another, and dropped between the items of one list on each side by itself (an automatic space after beside a space before of 0 was kept, 14 pt between every two items), as Word sets them. Under the Mac target a list whose numbering restarts is a list of its own, as Word for Mac sets it; Word for Windows runs it on.
 - A line of exact spacing has its baseline 0.8 of the way down it, whatever the face, as Word sets it; it was placed by the face's ascent and descent (Aptos 0.4 to 1.1 pt high, Courier New up to 2.4).
 - A section's line grid (`w:docGrid` of type `lines` or `linesAndChars`) is honoured: lines of automatic or at-least spacing are set on the grid's pitch, their text in the middle of the line, as Word sets them (in table cells where the document sets `w:adjustLineHeightInTable`). Paragraph spacing given in lines (`w:beforeLines`, `w:afterLines`) is used where it is above 0, a line being 12 pt or the grid's pitch; the point values were always used.

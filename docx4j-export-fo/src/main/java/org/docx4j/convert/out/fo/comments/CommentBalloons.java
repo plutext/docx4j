@@ -112,12 +112,10 @@ public final class CommentBalloons {
 	 * Word's author inks in slot order, a fresh Word's: 20, then they repeat (gold-n10's palette probe). Word for Mac's
 	 * are the same, gold-n10 in a newly launched Word for Mac (CR-100 &#xa7;3.8); jubarte's ten were the inks seen.
 	 */
-	static final int[] PALETTE = { 0xD13438, 0x0078D4, 0x5C2E91, 0x498205, 0xCC3595, 0x7160E8, 0x038387, 0x6D5700,
-		0xCF0F1F, 0x4E6AED, 0xB146C2, 0x394146, 0x0B6A0B, 0xCA5010, 0x750B1C, 0x5D5A58, 0x881798, 0x69797E, 0x005B70,
-		0x8E562E };
+	static final int[] PALETTE = org.docx4j.model.revisions.AuthorInks.palette();
 
 	/** The ink of a comment with no author (the 118: 5 documents, in two Words, at different slot counts). */
-	static final int NO_AUTHOR_INK = 0x605E5C;
+	static final int NO_AUTHOR_INK = org.docx4j.model.revisions.AuthorInks.NO_AUTHOR;
 
 	/** A resolved comment's text: black faded, grey 0.749. */
 	static final int RESOLVED_TEXT = 0xBFBFBF;
@@ -191,12 +189,7 @@ public final class CommentBalloons {
 	 * one, the name as written: gold-n10's names gave "Erin Probe [2]" and "erin probe" inks of their own.
 	 */
 	static String inkKey(String author, boolean people) {
-		return people ? unsuffixed(author).toLowerCase(java.util.Locale.ROOT) : author;
-	}
-
-	/** The name less a " [n]" suffix. */
-	private static String unsuffixed(String author) {
-		return author.replaceFirst(" \\[\\d+\\]$", "");
+		return org.docx4j.model.revisions.AuthorInks.key(author, people);
 	}
 
 	/**
@@ -245,25 +238,15 @@ public final class CommentBalloons {
 		}
 		// the slots, as a fresh Word meets the authors (gold-n10's revisions and part-order): the revisions' first, then
 		// every comment's in the comments part; the empty author takes none
-		int[] palette = PALETTE;
-		// With a people part a name met in another case takes a slot of its own but shows the first spelling's ink:
-		// gold-n10's names-people, where "erin probe" drew Erin Probe's D13438 and Gail Probe, met after it, the 4th
-		// slot's 498205 (fitted to that one probe)
-		Map<String, Integer> inks = new LinkedHashMap<>();
-		Set<String> spellings = new HashSet<>();
-		int slot = 0;
-		List<String> met = new ArrayList<>(revisionAuthors);
-		for (Comment c : comments.values()) met.add(c.author);
-		for (String a : met) {
-			if (a == null || a.isEmpty() || !spellings.add(people ? unsuffixed(a) : a)) continue;
-			inks.putIfAbsent(inkKey(a, people), palette[slot++ % palette.length]);
-		}
-		final int slots = slot;
+		// (org.docx4j.model.revisions.AuthorInks, which the tracked changes' own marks draw from too: CR-100 phase 7)
+		List<String> commentAuthors = new ArrayList<>();
+		for (Comment c : comments.values()) commentAuthors.add(c.author);
+		org.docx4j.model.revisions.AuthorInks inks
+				= org.docx4j.model.revisions.AuthorInks.of(revisionAuthors, commentAuthors, people);
 		List<Balloon> out = new ArrayList<>(order.size());
 		for (Comment c : order) {
 			Comment r = root(c, parent);
-			int ink = c.author.isEmpty() ? NO_AUTHOR_INK
-					: inks.computeIfAbsent(inkKey(c.author, people), a -> palette[(slots + inks.size()) % palette.length]);
+			int ink = inks.ink(c.author);
 			String n;
 			if (target == Target.MAC) {
 				n = thread.get(r) + (r == c ? "" : "R" + (countInThread(r, c, order, parent) + 1));

@@ -61,7 +61,7 @@ public class FOExporterVisitor extends AbstractFOExporter {
 	 */
 	@Override
 	protected java.util.Set<String> preprocessFeatures(FOSettings conversionSettings) {
-		java.util.Set<String> features = new java.util.TreeSet<String>(conversionSettings.getFeatures());
+		java.util.Set<String> features = new java.util.TreeSet<String>(super.preprocessFeatures(conversionSettings));
 		features.remove(org.docx4j.convert.out.ConversionFeatures.PP_COMMON_TABLE_PARAGRAPH_STYLE_FIX);
 		return features;
 	}

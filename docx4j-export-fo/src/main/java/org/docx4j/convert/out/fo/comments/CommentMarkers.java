@@ -114,6 +114,17 @@ public final class CommentMarkers {
 		return !markedComments(context).isEmpty();
 	}
 
+	/** Whether a marker may be written for this element: comment markers are, or it is a tracked change's
+	 *  ({@link ChangeBars}).  @since 17.3.9 */
+	public static boolean marks(AbstractWmlConversionContext context, Object o) {
+		return ChangeBars.isMarker(o) || active(context);
+	}
+
+	/** A comment's marker or a tracked change's. */
+	private static boolean isMarkerId(String id) {
+		return id.startsWith(ID_PREFIX) || ChangeBars.isMarkerId(id);
+	}
+
 	/**
 	 * The marker for a {@code w:commentRangeStart}, {@code w:commentRangeEnd} or {@code w:commentReference} (the JAXB
 	 * object), or null where none is written: inactive, outside the main story, a comment not referenced there, or
@@ -139,6 +150,8 @@ public final class CommentMarkers {
 
 	/** The marker's id where one is written here, claimed for it; null where none is. Both routes go through it. */
 	private static String claim(AbstractWmlConversionContext context, String kind, int id) {
+		// a tracked change's marker, for its bar (CR-100 phase 7): the same element, an id no comment has
+		if (ChangeBars.isMarker(id)) return ChangeBars.claim(context, kind, id);
 		if (id < 0 || !markedComments(context).contains(id)) return null;
 		if (context.isInNote() || context.isInTextBox() || context.isInComplexFieldDefinition()) return null;
 		String markerId = ID_PREFIX + id + "-" + kind;
@@ -243,7 +256,7 @@ public final class CommentMarkers {
 	 * conversion wrote no markers.
 	 */
 	public static String finish(String fo, AbstractWmlConversionContext context) {
-		if (!active(context) || fo.indexOf(ID_PREFIX) < 0) return fo;
+		if ((!active(context) || fo.indexOf(ID_PREFIX) < 0) && fo.indexOf(ChangeBars.ID_PREFIX) < 0) return fo;
 		fo = bindWordLayoutPrefix(fo);
 		try {
 			// as WordLayoutFixups reads and writes the FO
@@ -310,7 +323,7 @@ public final class CommentMarkers {
 		org.w3c.dom.NodeList ws = doc.getElementsByTagNameNS(FO_NS, "wrapper");
 		for (int i = 0; i < ws.getLength(); i++) {
 			Element w = (Element) ws.item(i);
-			if (w.getAttribute("id").startsWith(ID_PREFIX) && amongBlocks(w)) markers.add(w);
+			if (isMarkerId(w.getAttribute("id")) && amongBlocks(w)) markers.add(w);
 		}
 		for (Element w : markers) {
 			Node parent = w.getParentNode();
@@ -329,7 +342,7 @@ public final class CommentMarkers {
 					target.appendChild(w);
 					continue;
 				}
-				if (endsWithTable(previous)) {
+				if (endsWithTable(previous) && w.getAttribute("id").startsWith(ID_PREFIX)) {
 					deadEnd(w, previous);
 					continue;
 				}
@@ -591,11 +604,11 @@ public final class CommentMarkers {
 			if (n instanceof Element) {
 				Element e = (Element) n;
 				String id = e.getAttribute("id");
-				if (id.startsWith(ID_PREFIX) && (id.endsWith("-end") || id.endsWith("-ref"))) {
+				if (isMarkerId(id) && (id.endsWith("-end") || id.endsWith("-ref"))) {
 					trailing.add(0, e);
 					continue;
 				}
-				if (id.startsWith(ID_PREFIX)) continue; // a start marker: neither ink nor moved
+				if (isMarkerId(id)) continue; // a start marker: neither ink nor moved
 				return 0; // something else (a graphic, a leader, a page number): leave the line as it is
 			}
 			String text = n.getNodeValue();
@@ -638,7 +651,7 @@ public final class CommentMarkers {
 					continue;
 				}
 				if (FO_NS.equals(e.getNamespaceURI()) && "wrapper".equals(e.getLocalName())
-						&& e.getAttribute("id").startsWith(ID_PREFIX) && !e.hasChildNodes()) {
+						&& isMarkerId(e.getAttribute("id")) && !e.hasChildNodes()) {
 					leaves.add(e);
 				} else if (FO_NS.equals(e.getNamespaceURI())
 						&& ("inline".equals(e.getLocalName()) || "wrapper".equals(e.getLocalName())

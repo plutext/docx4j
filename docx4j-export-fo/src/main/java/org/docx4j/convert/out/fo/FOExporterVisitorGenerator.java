@@ -97,8 +97,9 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 
 		} else if ((o instanceof org.docx4j.wml.CommentRangeStart || o instanceof org.docx4j.wml.CommentRangeEnd
 				|| o instanceof org.docx4j.wml.R.CommentReference)
-				&& org.docx4j.convert.out.fo.comments.CommentMarkers.active(conversionContext)) {
+				&& org.docx4j.convert.out.fo.comments.CommentMarkers.marks(conversionContext, o)) {
 
+			// a tracked change's marker, for its bar (CR-100 phase 7), or
 			// a comment balloon's anchor, where balloons are drawn (CR-100 phase 2b; the XSLT's template for these
 			// elements writes the same); never among a table's rows, where FO takes no inline
 			Node parent = getCurrentParent();
@@ -147,7 +148,8 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 				// (XsltCommonFunctions.fontSelectorForDeletedText, the XSLT's form, says what was measured).
 				// Until 17.3.9 the text as it stood, which took the block's font.
 				Element inline = createNode(document, NODE_INLINE);
-				inline.setAttribute("color", "red");
+				// red, or the run's own colour where the marks are drawn by author (its author's ink: CR-100 phase 7)
+				inline.setAttribute("color", org.docx4j.convert.out.fo.comments.ChangeBars.deletedColour(conversionContext));
 				inline.setAttribute("text-decoration", "line-through");
 				org.docx4j.wml.Text text = XsltCommonFunctions.asText((DelText)o);
 				DocumentFragment df = (DocumentFragment) (effectiveRPr!=null

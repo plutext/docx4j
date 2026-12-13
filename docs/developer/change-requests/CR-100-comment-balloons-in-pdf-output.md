@@ -1,7 +1,7 @@
 # CR-100: comment balloons in PDF output, as Word prints them with markup
 
 Status: ACCEPTED 2026-12-11; phases 2a to 3 built, the exits of 2b, 2c and 3 met 2026-12-12 (2b's with one known
-exception, §5), landing with the fork's 2.12-docx4j.4 release; phase 5 (the `mac` target) built 2026-12-12, its exit met (gate x715, §5); phase 6 to come; phase 7 (revision marks in the author's ink, change bars; D14, D15 decided) proposed 2026-12-13. Accepted 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
+exception, §5), landing with the fork's 2.12-docx4j.4 release; phase 5 (the `mac` target) built 2026-12-12, its exit met (gate x715, §5); phase 6 to come; phase 7 (revision marks in the author's ink, change bars; D14, D15 decided) proposed 2026-12-13, measured (gold-n11, §3.9) and built 2026-12-14 but for what needs the fork (a change over a page break, a header's bar on later pages: §6 item 7). Accepted 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
 as recommended"): D1 (a), D2 (a), D3 (a) with the cells question answered (§3.2a), D4 (a), D5 (a) sized first, D6 (a),
 D7 (a). Phase 1 started 2026-12-11 (Jason: "Merge the 7 moved documents' goldens into the corpus, then start  The
 Windows probe round (CR-100 phase 1)"): bridge round gold-n2 ordered 13:35 AEDT, superseded by gold-n3 (§6); gold-n3 ran and is read (§3.5); the set ndb-commented is written. D7
@@ -827,6 +827,118 @@ the inks seen, not an order. Only the labels differ, as the Mac numbers threads.
 - **Long entries:** an entry splits across pages, and an entry longer than a page carries on (huge-top, long).
 - **Inks** follow the Word session's slots, as the balloons' do.
 
+### 3.9 Revision marks and change bars, on both (phase 7; bridge round gold-n11 and run mac-run1, 2026-12-14)
+
+**The round** (Jason: "start building CR-100 phase 7"):
+- 17 probes `revision-mark-*` (`Corpus.revisionMarkProbe`), each a job of its own, so each opened in a newly launched
+  Word. Letter, 1in margins, Liberation Serif 12pt at 1.15 lines, every case a labelled line.
+- **Windows:** bridge round gold-n11, Word 16.0.20326.20440, golden.ps1, markup inline, fields not updated, the C2255
+  at 300 dpi. Probes 01 to 13 from its second run (-r2), 14 to 17 from its third (-r3); the controls are gold-n10's.
+  Results: `~/claude-scratch-archive/docx4j/gold-n11-results/`.
+- **Mac:** Word for Mac 16.115.3, all 17, each in a newly launched Word, `mac_pdf_batch.py`'s view (revisions and
+  comments shown, final, revisions inline). Results: `~/claude-scratch-archive/docx4j/cr100-p7-probes/mac-run1/out/`.
+- **Tools:** `p7read.py` (each line's runs by colour, every path that isn't white), `cmp.py` (Word's bars and inks
+  against a render's) and `sametext.py`, in `~/claude-scratch-archive/docx4j/cr100-p7-probes/tools/`; the reads in
+  `read/`.
+- Windows' positions carry its device offset (MW-002: +0.024pt right, about +0.012 down, 0.03% a line); the Mac's are
+  on its 0.24pt grid. Lengths below are the Mac's where the two agree to that.
+
+**The change bar** (the same on both Words unless said):
+- **Colour and width:** black, 0.72pt wide, whoever made the change and however many authors changed the line
+  (authors-three's L7, three authors: one black bar).
+- **x, against the page's margin:** the bar's left edge is the lesser of 36pt and half the margin outside the text.
+  | left margin | bar's left edge | probe |
+  |---|---|---|
+  | 36 (0.5in) | 18.00 | bars-margins S1; bars-mirror's page 2 |
+  | 72 (1in) | 36.00 | every 1in probe; bars-margins S3 (landscape) |
+  | 108 (1.5in) | 72.00 | bars-facing's page 2 |
+  | 144 (2in) | 108.00 | bars-margins S2 |
+- **Always the page's margin, never the text's own edge:** a paragraph indented an inch (bars B5), one hanging half an
+  inch into the margin (B6, its text starting at the bar), set right (B13), a table's cell and an indented table's
+  (table A, D), the second of two columns (bars-columns C2, C3), a footnote, a header and a footer (bars-parts) all
+  have their bar at the page's 36.00.
+- **Facing pages:** where the document has `w:mirrorMargins` (bars-mirror) or `w:evenAndOddHeaders` (bars-facing), the
+  bar is on the page's outside: on pages 1 and 3 right of the text, its left edge half the 0.5in right margin past the
+  text's edge (576 + 18 = 594.00 on the Mac, 594.24 on Windows), and on page 2 in the left margin by the rule above.
+  With neither setting every page's bar is on the left (bars-page-break, bars-margins).
+- **Extent:** each changed line's own height: 15.84 for a 12pt line at 1.15 (97.92 to 113.76 for the line whose
+  baseline is at 109.2: the line's top to the next line's top), 14.40 for the footnote's single line, a 24pt line's
+  and a double-spaced line's whole height (bars B7, B8).
+  - **The paragraph's space after and before are inside it:** the header's changed line, with 10pt after, has a bar
+    25.92 tall (35.28 to 61.20), though the change isn't the last thing on the line; bars' B3 and B4, 10pt apart, share
+    one bar, and so do B13 and B14, 24pt apart by B14's space before. A changed first line's space before with an
+    unchanged paragraph above it is not measured (taken as covered).
+  - **Lines that touch share a bar:** lone's L1 and L2 one bar of 31.68; marks' M0 to M5 one of 95.28; bars' B3 to B9
+    one of 158.64 (15.84 + 10, 15.84 + 10, 15.84, 15.84, a 24pt line, a double-spaced line, 15.84).
+  - **A change inside a paragraph bars its own lines only:** bars' B1, the second line of five: one line; B2, an
+    insertion from the second line to the fourth: those three.
+  - **Over a page break** (bars-page-break's PB1, nine lines): to the foot of the last line on page 1 (637.44 to
+    716.64, five lines) and from the top of page 2's first (72.00 to 135.36, four).
+  - **In a table** consecutive changed rows share a bar across the rules between them (table A's inserted row,
+    deleted row and two rows with changed cells: one bar).
+- **Which lines get one:**
+  - a line with inserted, deleted or moved text;
+  - the last line of a paragraph whose mark is deleted (marks M5, bars B9) or inserted (M6), and an inserted empty
+    paragraph's own line (B10); the paragraph the deleted mark joins has none;
+  - the lines of an inserted or deleted row, and the row of an inserted or deleted cell (table B, C);
+  - **a formatting change: on the Mac, yes; on Windows, no** (lone-format's bold run and centred paragraph: the Mac
+    one bar over both lines, Windows nothing; the same in bars B11 and B12, marks M8 and M9, authors-three's L3,
+    empty-author's L3);
+  - a comment: none on either (with-comments' L2 to L4).
+- **On a page scaled for the pane** (with-comments; table, whose inserted and deleted cells bring the pane) the bar
+  is scaled with the page: Windows 27.36 and 0.552 wide (36 x 0.76), the Mac 27.84 and 0.538 (0.96 + 36 x 0.7467).
+
+**The marks' ink on Windows:**
+- **Inserted and deleted text** are in their author's ink, an insertion underlined once (a 0.48pt rule 0.74 under the
+  baseline) and a deletion struck through once (0.48pt, 2.41 above it).
+  - A run's own colour gives way (marks M7: a green run inserted or deleted is in the ink).
+  - A run already underlined, inserted, has one underline; a run already struck through, deleted, one strike.
+- **Moved text is green, 2C6234, whoever moved it** (marks M3, M4, M12, M13, Rev Two's, beside its 0078D4
+  insertions): moved away, struck through twice (two 0.48pt rules 0.96 apart); moved in, underlined twice (two 0.24pt
+  rules 1.20 apart).
+- **A paragraph mark's** revision colours only the mark (a space glyph in the ink); nothing is drawn.
+- **A formatting change** changes no colour and adds no decoration: the run is bold, the paragraph centred.
+- **Inserted and deleted rows:** their text in the ink, underlined or struck; no shading.
+- **Inserted and deleted cells:** no shading and no ink in the text; a square about 2.2pt in the cell's top left
+  corner (70B7ED inserted, EF70BC deleted), a balloon in the pane in that colour reading "Inserted Cells" or "Deleted
+  Cells", and the page scaled for the pane (§3.2a). Both Words.
+
+**The slots on Windows** (each probe in a newly launched Word):
+| probe | what it holds | inks |
+|---|---|---|
+| lone | one author's insertion and deletion | D13438 |
+| lone-del | one author, a deletion only | D13438 |
+| lone-format | one author, formatting only | no ink drawn |
+| authors-two | A deletes, then B inserts | A D13438, B 0078D4 |
+| authors-three | A inserts, B deletes, C makes a run bold, then inserts | A D13438, B 0078D4, C 5C2E91 |
+| authors-parts | the body's two, a header's, a footer's, a footnote's | Body One D13438, Body Two 0078D4, Head Author 5C2E91, Foot Author 498205, Note Author CC3595 |
+| with-comments | Alice inserts and comments, Bob comments, Carol comments then inserts, Dave deletes | marks: Alice D13438, Carol 0078D4, Dave 5C2E91; balloons: Alice D13438, Bob 498205, Carol 0078D4 |
+| empty-author | the author "", then Named One | "" 605E5C, Named One D13438 |
+- So: a lone author takes the first slot, whatever its change; the body's authors come in body order; the other
+  parts' authors come after the body's (header, footer, footnotes: also the order the main part relates them, which
+  the probe doesn't tell apart); a comment's author who revises nothing comes after the revision authors, and a
+  person's balloon and marks share one ink; the empty author is 605E5C and takes no slot.
+- Not measured: whether another part's revision author comes before a comment's author (docx4j: after).
+
+**Word for Mac 16.115.3's marks are all one colour, B5082E:** every author's insertions and deletions, the moves and
+the empty author's, in all 17 probes (and in run 5's copy of gold-n10's revisions probe), while its balloons in the
+same PDFs take Windows' inks by slot (with-comments: D13438, 498205, 0078D4). Its decorations are Windows' (an
+insertion's rule 1.20 under the baseline, a deletion's 3.1 above; moves struck through and underlined twice). The
+bench's oracle, Word for Mac 16.114, drew revision marks in author inks (§6 item 7). Whether 16.115.3's one colour is
+its build's rule or that Mac's Track Changes preference isn't known: to read from its preferences.
+
+**Windows against the Mac, as figures** (for the disparities register):
+| what | Windows | Mac |
+|---|---|---|
+| a bar beside a formatting-only change | none | drawn (lone-format: 97.92 to 129.60) |
+| a bar on the right of a facing page (text edge 576, margin 36) | 594.24 | 594.00 |
+| a bar on a landscape page | 36.000, 0.744 wide | 36.00, 0.72 |
+| the marks' ink | by author: D13438, 0078D4, 5C2E91, ...; "" 605E5C | B5082E, every author |
+| moved text | 2C6234 | B5082E |
+| an insertion's underline, below the baseline | 0.74 | 1.20 |
+| a deletion's strike, above the baseline | 2.41 | 3.08 |
+| the bar on a page scaled for the pane | 27.36, 0.552 wide | 27.84, 0.538 wide (each its own page scale) |
+
 ## 4. What docx4j would do
 
 **Scope:** PDF via FO, on request (D2). HTML output is not in scope (D1). The model, text extraction and the
@@ -1634,7 +1746,7 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
      did (the 54 and the appended pages), and the 72 later probes differ in 76 places as above.
 6. **Hand-off** to the ports: none draws PDF, so a note only.
 7. **Revision marks as Word prints them: author inks and change bars** (proposed 2026-12-13; Jason: "draft the
-   phase for CR-100 with that option design"). Not built.
+   phase for CR-100 with that option design"). Measured and built 2026-12-14, but for what needs the fork (below).
    - **Why:** docx4j draws an insertion blue and underlined and a deletion red and struck through, in every author's
      colour alike, and draws no change bars. Word, on Windows and on the Mac, draws both in the author's ink ("by
      author", Word's default) and puts a bar in the left margin beside each changed line (All Markup). The neurotic
@@ -1666,6 +1778,63 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
      beside a deleted paragraph mark); which marks take the ink (inserted and deleted text, moved text's double
      underline and strike, deleted and inserted table cells and rows, a deleted paragraph mark's pilcrow where shown);
      whether a lone author always takes the first slot on both; the Mac's slot behaviour in a fresh Word.
+   - **Measured 2026-12-14** (bridge round gold-n11 on Windows, run mac-run1 on the Mac; §3.9 has the figures):
+     - **The bar:** black, 0.72pt, in the left margin, its left edge the lesser of 36pt and half the margin outside
+       the text; on the outside of facing pages (mirror margins, or different odd and even headers); each changed
+       line's height with its paragraph's space before and after, lines that touch sharing one; always against the
+       page's margin (cells, indents, columns, notes, headers and footers alike).
+     - **Which lines:** inserted, deleted and moved text; a revised paragraph mark's line; inserted and deleted rows
+       and cells; a formatting change on the Mac only; a comment never.
+     - **The inks on Windows:** insertions and deletions by author, from the balloons' palette and slots; moves green
+       2C6234 whoever moved them, struck through or underlined twice; a lone author D13438; the other parts' authors
+       after the body's; the empty author 605E5C.
+     - **The Mac's marks** were all B5082E, every author's: its build's rule or that Mac's preference, not known.
+   - **Built 2026-12-14** (Jason: "start building CR-100 phase 7"):
+     - **The options,** each on its own: `docx4j.convert.out.fo.revisions.colour` (`FOSettings.setRevisionColour`),
+       `fixed` in the code and `byAuthor` in the reference docx4j.properties;
+       `docx4j.convert.out.fo.revisions.changeBars` (`FOSettings.setChangeBars`), `true` in both.
+     - **The inks** are `org.docx4j.model.revisions.AuthorInks` (docx4j-core), which the balloons now draw from too
+       (`CommentBalloons` kept its results): a fresh Word's slots, the main document's revision authors, then the
+       comment authors, then the other parts' revision authors.
+     - **The marks:** `RevisionsAsRuns`, the step that writes the revisions as runs, gives each run its author's ink
+       where `byAuthor` is asked (features the FO exporter adds to its own copy: `PP_FO_REVISIONS_BY_AUTHOR`), and
+       draws moves (green and doubled; under the `mac` target in their author's ink, as the Mac's moves take its
+       insertions' colour). A `w:delText`'s own inline says `color="inherit"` there, `red` otherwise. With `fixed`,
+       nothing changes.
+     - **The bars:** the same step leaves a marker at each change's start and end (`PP_FO_CHANGE_BAR_MARKERS`: a
+       `w:commentRangeStart` and `w:commentRangeEnd` of an id no comment has, from 0x40000000), and at the start and
+       end of each paragraph holding one (from 0x60000000, to tell its first and last lines); both routes write them
+       as the comments' anchors are (`<fo:wrapper id="docx4j-revision-..." docx4j:anchor="true"/>`); a layout reports
+       their lines (the balloons' own where there is one, so a document with both takes no extra layout; else one
+       more); `ChangeBars` then puts each page's bars in its overlay as fixed containers 0.72pt wide. Under the `mac`
+       target formatting changes are marked too; under `windows` a bar on the right is 0.24 further out.
+     - **Without the fork's hooks** (Apache FOP) no marker is written and no bar drawn; with both options off the FO
+       is byte for byte the one before (17 probes, both routes).
+     - **The layout doesn't move:** the 17 probes' text is where it was with the bars on (every line's baseline and
+       extent); in the FO the markers are all that is added, but for an empty changed paragraph's block, which also
+       says `white-space-collapse="false"` and is drawn the same.
+     - **Against Word** on the docx4j FO renderer (r142), 15 of the 17 probes (table and bars-page-break apart):
+       - `windows`: the same bars as Word's, 50 of them; x within 0.05 (Windows' device offset); tops and bottoms
+         within 0.36 (docx4j's lines are 15.869 apart, Word's 15.84; the footer's own place); every mark's ink Word's.
+       - `mac`: the same bars as the Mac's, 48, the formatting changes' included; x exact; tops and bottoms within
+         0.24. The inks are the palette's, not the Mac's B5082E.
+     - **Not built, and why:**
+       - **A change over a page break or over columns** (bars-page-break's PB1) is barred beside its first and its
+         last line only, with a report entry (`render.revisions.bar_partial`): the renderer reports an id once, for
+         its first area, so the lines between aren't known. Needs the fork: each line of a marked inline reported.
+       - **A header's or a footer's bar** is drawn on the first page that shows it only, for the same reason. Needs
+         the fork: an id in static content reported on every page.
+       - **Inserted and deleted cells' squares and balloons,** and the page's scale for them (§3.2a, D3): so the
+         table probe's bars are the right lines on an unscaled page.
+       - **Double strike and double underline** are FO's single ones (FOP draws no double decoration): the colour is
+         Word's, the second rule isn't drawn.
+       - **Unmeasured, so not marked:** changes in a text box; table, row, cell and section property changes
+         (`w:tblPrChange` and the like); numbering changes; a changed line whose paragraph's rows are further apart
+         than a rule (cell margins between changed rows).
+       - **The page's parity** for facing pages is the page's place in the document, not its printed number.
+     - **Tests:** `AuthorInksTest` (7) and `RevisionsAsRunsTest` +6 in docx4j-core-tests; `ChangeBarsTest` (10) in
+       docx4j-export-fo, Word's figures as its constants; `RevisionMarksFoTest` (7) in docx4j-export-fo-tests, the 17
+       probes as fixtures (`revision-marks/`), both routes.
    - **Where:** the inline marks in docx4j's FO (the deleted- and inserted-text writers; the colour from the slot map
      `CommentBalloons` builds, moved where both can use it); the bars as page overlays from the anchors' line extents,
      as the balloons' brackets are drawn (D8), so no layout changes.

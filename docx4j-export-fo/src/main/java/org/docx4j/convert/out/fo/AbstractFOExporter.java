@@ -122,6 +122,17 @@ public abstract class AbstractFOExporter extends AbstractWmlExporter<FOSettings,
 				org.docx4j.convert.out.fo.comments.CommentMarkup.scalesPages(conversionSettings, preprocessedPackage));
 	}
 
+	/**
+	 * The settings' features, with what the tracked changes' step is to do where they are drawn by author or their
+	 * change bars are (CR-100 phase 7: {@code docx4j.convert.out.fo.revisions.colour} and {@code .changeBars}).  A
+	 * copy where anything is added: the caller's settings are left alone.  @since 17.3.9
+	 */
+	@Override
+	protected java.util.Set<String> preprocessFeatures(FOSettings conversionSettings) {
+		return org.docx4j.convert.out.fo.comments.ChangeBars.features(conversionSettings,
+				super.preprocessFeatures(conversionSettings));
+	}
+
 	@Override
 	protected FOConversionContext createContext(
 			FOSettings conversionSettings, 
