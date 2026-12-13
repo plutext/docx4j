@@ -113,6 +113,22 @@ public class ParagraphLeafIndexTest {
 		assertEquals("deleted text is before it", -1, ParagraphLeafIndex.of(p).leadingTabOrdinal(tab));
 	}
 
+	/** A w:cr is a line break as a w:br is: visible, and the one opening or ending its paragraph. */
+	@Test
+	public void carriageReturns() throws Exception {
+		P p = p("<w:r><w:cr/><w:t>a</w:t><w:br/><w:cr/></w:r>");
+		List<Object> leaves = XsltCommonFunctions.paragraphLeaves(p);
+		assertEquals(4, leaves.size());
+		ParagraphLeafIndex index = ParagraphLeafIndex.of(p);
+		R.Cr first = (R.Cr) leaves.get(0), last = (R.Cr) leaves.get(3);
+		assertTrue(XsltCommonFunctions.isVisibleLeaf(first));
+		assertTrue(index.isLeadingBreak(first));
+		assertFalse(index.isTrailingBreak(first));
+		assertFalse(index.isLeadingBreak(last));
+		assertTrue(index.isTrailingBreak(last));
+		assertFalse("a w:cr follows it", index.isTrailingBreak((Br) leaves.get(2)));
+	}
+
 	/** A leaf of another paragraph: what the walk answered for a leaf it didn't meet. */
 	@Test
 	public void aLeafOfAnotherParagraph() throws Exception {

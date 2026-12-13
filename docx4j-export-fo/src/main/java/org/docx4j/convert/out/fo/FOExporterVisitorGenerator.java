@@ -209,6 +209,15 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 		} else if (o instanceof R.Cr) {
 
 			if (!conversionContext.isInComplexFieldDefinition()) {
+				/* Word draws a w:cr as it does a w:br, so one which opens or ends a paragraph has the empty line a
+				 * w:br has there (see handleBr).  Measured on a bench document (95e967cf7b, Word for Mac): a heading
+				 * ending <w:r><w:cr/></w:r> is one line taller in Word (39.36pt to the next heading's baseline
+				 * where ours had 27.12), and the four pages after it sat 12 to 14pt above Word's.  @since 17.3.9 */
+				XsltCommonFunctions.ParagraphLeafIndex leaves = leafIndex(o);
+				if (leaves != null && leaves.isLeadingBreak((R.Cr) o)) {
+					DocumentFragment line = XsltCommonFunctions.fontSelectorForGeneratedText(conversionContext, pPr, rPr, "\u00A0");
+					if (line != null) getCurrentParent().appendChild(document.importNode(line, true));
+				}
 				if (footnoteNumber >= 0) {
 					// no block inside a footnote's inline (see handleBr): an explicit break character
 					getCurrentParent().appendChild(document.createTextNode("\u2028"));
@@ -218,6 +227,10 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 					Element block = createNode(document, NODE_BLOCK);
 					block.setAttribute("white-space-treatment", "preserve");
 					getCurrentParent().appendChild(block);
+				}
+				if (leaves != null && leaves.isTrailingBreak((R.Cr) o)) {
+					DocumentFragment line = XsltCommonFunctions.fontSelectorForGeneratedText(conversionContext, pPr, rPr, "\u00A0");
+					if (line != null) getCurrentParent().appendChild(document.importNode(line, true));
 				}
 			}
 			return null;

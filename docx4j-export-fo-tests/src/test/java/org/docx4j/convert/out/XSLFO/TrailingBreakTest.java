@@ -50,6 +50,11 @@ public class TrailingBreakTest {
 		assertEquals("a trailing break makes an empty line", 1, emptyLines(fo("<w:t>abc</w:t><w:br/>", flags)));
 		assertEquals("text follows the break", 0, emptyLines(fo("<w:t>abc</w:t><w:br/><w:t>def</w:t>", flags)));
 		assertEquals("a page break is not a line", 0, emptyLines(fo("<w:t>abc</w:t><w:br w:type=\"page\"/>", flags)));
+		// w:cr is drawn as w:br is (bench document 95e967cf7b, a heading ending in one: Word a line taller)
+		assertEquals("a trailing w:cr makes an empty line", 1, emptyLines(fo("<w:t>abc</w:t><w:cr/>", flags)));
+		assertEquals("text follows the w:cr", 0, emptyLines(fo("<w:t>abc</w:t><w:cr/><w:t>def</w:t>", flags)));
+		assertEquals("a w:cr opening the paragraph", 1, emptyLines(fo("<w:cr/><w:t>def</w:t>", flags)));
+		assertEquals("the last of two breaks is the trailing one", 1, emptyLines(fo("<w:t>abc</w:t><w:br/><w:cr/>", flags)));
 	}
 
 	@Test

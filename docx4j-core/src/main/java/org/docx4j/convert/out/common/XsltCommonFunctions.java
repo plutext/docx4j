@@ -366,7 +366,9 @@ public class XsltCommonFunctions {
     		String v = ((org.docx4j.wml.DelText) leaf).getValue();
     		return v != null && v.length() > 0;
     	}
-    	return leaf instanceof R.Tab || leaf instanceof Br || leaf instanceof org.docx4j.wml.Drawing
+    	// w:cr is a line break as w:br is (17.3.9)
+    	return leaf instanceof R.Tab || leaf instanceof Br || leaf instanceof R.Cr
+    			|| leaf instanceof org.docx4j.wml.Drawing
     			|| leaf instanceof org.docx4j.wml.Pict || leaf instanceof R.Sym
     			|| leaf instanceof org.docx4j.wml.CTObject || leaf instanceof org.docx4j.wml.CTFtnEdnRef
     			|| leaf instanceof org.docx4j.wml.R.Ptab || leaf instanceof org.docx4j.wml.R.NoBreakHyphen
@@ -465,6 +467,23 @@ public class XsltCommonFunctions {
 
     	/** As {@link XsltCommonFunctions#isTrailingBreak(Br)}. */
     	public boolean isTrailingBreak(Br br) {
+    		return trailing(br);
+    	}
+
+    	/** Whether nothing visible follows this w:cr in its paragraph: Word draws it as it does a w:br, and gives it
+    	 *  the same empty line at a paragraph's end.  @since 17.3.9 */
+    	public boolean isTrailingBreak(R.Cr cr) {
+    		return trailing(cr);
+    	}
+
+    	/** Whether nothing visible precedes this w:cr in its paragraph (see {@link #isLeadingBreak(Br)}).
+    	 *  @since 17.3.9 */
+    	public boolean isLeadingBreak(R.Cr cr) {
+    		Integer i = place.get(cr);
+    		return i != null && visibleBefore[i] == 0;
+    	}
+
+    	private boolean trailing(Object br) {
     		Integer i = place.get(br);
     		if (i == null) return false;
     		if (repeated.contains(br)) {

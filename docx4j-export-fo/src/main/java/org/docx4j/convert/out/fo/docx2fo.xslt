@@ -911,10 +911,10 @@
 		<!-- Word gives a break which opens a paragraph an empty line of its own, as it
 		     does one which ends it (measured, CR-001 §4.3) -->
 		<xsl:if test="not(@w:type='page') and not(@w:type='column')
-				and count(preceding-sibling::*[self::w:t or self::w:tab or self::w:br or self::w:drawing or self::w:pict or self::w:sym or self::w:footnoteReference or self::w:endnoteReference])=0
-				and count(../preceding-sibling::*[self::w:r or self::w:hyperlink or self::w:fldSimple or self::w:sdt or self::w:smartTag or self::w:ins][.//w:t or .//w:tab or .//w:br or .//w:drawing or .//w:pict or .//w:sym or .//w:footnoteReference or .//w:endnoteReference])=0
-				and (count(following-sibling::*[self::w:t or self::w:tab or self::w:br or self::w:drawing or self::w:pict or self::w:sym or self::w:footnoteReference or self::w:endnoteReference])&gt;0
-				  or count(../following-sibling::*[self::w:r or self::w:hyperlink or self::w:fldSimple or self::w:sdt or self::w:smartTag or self::w:ins][.//w:t or .//w:tab or .//w:br or .//w:drawing or .//w:pict or .//w:sym or .//w:footnoteReference or .//w:endnoteReference])&gt;0)">
+				and count(preceding-sibling::*[self::w:t or self::w:tab or self::w:br or self::w:cr or self::w:drawing or self::w:pict or self::w:sym or self::w:footnoteReference or self::w:endnoteReference])=0
+				and count(../preceding-sibling::*[self::w:r or self::w:hyperlink or self::w:fldSimple or self::w:sdt or self::w:smartTag or self::w:ins][.//w:t or .//w:tab or .//w:br or .//w:cr or .//w:drawing or .//w:pict or .//w:sym or .//w:footnoteReference or .//w:endnoteReference])=0
+				and (count(following-sibling::*[self::w:t or self::w:tab or self::w:br or self::w:cr or self::w:drawing or self::w:pict or self::w:sym or self::w:footnoteReference or self::w:endnoteReference])&gt;0
+				  or count(../following-sibling::*[self::w:r or self::w:hyperlink or self::w:fldSimple or self::w:sdt or self::w:smartTag or self::w:ins][.//w:t or .//w:tab or .//w:br or .//w:cr or .//w:drawing or .//w:pict or .//w:sym or .//w:footnoteReference or .//w:endnoteReference])&gt;0)">
 			<xsl:variable name="leadBrP" select="ancestor::*[self::w:p][1]" />
 			<xsl:variable name="leadBrPPrNode" select="$leadBrP/w:pPr" />
 			<xsl:variable name="leadBrRPrNode" select="../w:rPr" />
@@ -953,8 +953,8 @@
 		<!-- Word gives a break at the end of a paragraph an empty line of its own
 		     (measured, CR-001 §6.10); a no-break space in the run's font makes one -->
 		<xsl:if test="not(@w:type='page') and not(@w:type='column')
-				and count(following-sibling::*[self::w:t or self::w:tab or self::w:br or self::w:drawing or self::w:pict or self::w:sym or self::w:footnoteReference or self::w:endnoteReference])=0
-				and count(../following-sibling::*[self::w:r or self::w:hyperlink or self::w:fldSimple or self::w:sdt or self::w:smartTag or self::w:ins][.//w:t or .//w:tab or .//w:br or .//w:drawing or .//w:pict or .//w:sym or .//w:footnoteReference or .//w:endnoteReference])=0">
+				and count(following-sibling::*[self::w:t or self::w:tab or self::w:br or self::w:cr or self::w:drawing or self::w:pict or self::w:sym or self::w:footnoteReference or self::w:endnoteReference])=0
+				and count(../following-sibling::*[self::w:r or self::w:hyperlink or self::w:fldSimple or self::w:sdt or self::w:smartTag or self::w:ins][.//w:t or .//w:tab or .//w:br or .//w:cr or .//w:drawing or .//w:pict or .//w:sym or .//w:footnoteReference or .//w:endnoteReference])=0">
 			<xsl:variable name="brP" select="ancestor::*[self::w:p][1]" />
 			<xsl:variable name="brPPrNode" select="$brP/w:pPr" />
 			<xsl:variable name="brRPrNode" select="../w:rPr" />
@@ -965,6 +965,18 @@
 	</xsl:template>
 
 <xsl:template match="w:cr">
+	<!-- Word draws a w:cr as it does a w:br: one which opens or ends a paragraph has the empty line
+	     a w:br has there (see the w:br template; measured on bench document 95e967cf7b, 17.3.9) -->
+	<xsl:variable name="crBefore" select="count(preceding-sibling::*[self::w:t or self::w:tab or self::w:br or self::w:cr or self::w:drawing or self::w:pict or self::w:sym or self::w:footnoteReference or self::w:endnoteReference])
+			+ count(../preceding-sibling::*[self::w:r or self::w:hyperlink or self::w:fldSimple or self::w:sdt or self::w:smartTag or self::w:ins][.//w:t or .//w:tab or .//w:br or .//w:cr or .//w:drawing or .//w:pict or .//w:sym or .//w:footnoteReference or .//w:endnoteReference])" />
+	<xsl:variable name="crAfter" select="count(following-sibling::*[self::w:t or self::w:tab or self::w:br or self::w:cr or self::w:drawing or self::w:pict or self::w:sym or self::w:footnoteReference or self::w:endnoteReference])
+			+ count(../following-sibling::*[self::w:r or self::w:hyperlink or self::w:fldSimple or self::w:sdt or self::w:smartTag or self::w:ins][.//w:t or .//w:tab or .//w:br or .//w:cr or .//w:drawing or .//w:pict or .//w:sym or .//w:footnoteReference or .//w:endnoteReference])" />
+	<xsl:variable name="crPPrNode" select="ancestor::*[self::w:p][1]/w:pPr" />
+	<xsl:variable name="crRPrNode" select="../w:rPr" />
+	<xsl:if test="$crBefore=0">
+		<xsl:copy-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.fontSelectorForGeneratedText(
+			$conversionContext, $crPPrNode, $crRPrNode, '&#160;')" />
+	</xsl:if>
 	<xsl:choose>
 		<xsl:when test="ancestor::w:footnote">
 			<!-- as w:br above: no block inside a footnote's inline -->
@@ -974,6 +986,10 @@
 			<fo:block white-space-treatment="preserve"> </fo:block>
 		</xsl:otherwise>
 	</xsl:choose>
+	<xsl:if test="$crAfter=0">
+		<xsl:copy-of select="java:org.docx4j.convert.out.common.XsltCommonFunctions.fontSelectorForGeneratedText(
+			$conversionContext, $crPPrNode, $crRPrNode, '&#160;')" />
+	</xsl:if>
 </xsl:template>
 
 <!--  <w:sym w:font="Wingdings" w:char="F04A"/> -->
