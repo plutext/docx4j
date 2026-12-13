@@ -106,9 +106,11 @@ public class XsltFOFunctions {
 	 * (HINT_PSTYLE_NORMAL: "1" where it is; "0" where the paragraph is of the default style and that is not
 	 * Normal; unwritten for a paragraph of another stated style, or where there are no styles to say).
 	 *
-	 * <p>Normal is the built-in style of that name ({@code w:name}, not a custom style), which is how Word knows
-	 * its built-in styles whatever their id (a German document's is "Standard"); failing that the style whose id
-	 * is Normal.  The probes which measured the row mark (round tier2rm) have both name and id Normal.</p>
+	 * <p>Normal is the built-in style of that name ({@code w:name}, not a custom style), whatever its id (a German
+	 * document's is "Standard"): by its name only, as Word knows it.  Measured (round tier2rm2): a default style
+	 * with id Standard named Normal, contextual, loses its space at the mark (nm01); one with id Normal named Plain
+	 * keeps it (nm02), also beside a style named Normal with another id (nm03).  Where no style is named Normal no
+	 * paragraph is of the mark's style.</p>
 	 *
 	 * @param styleId the paragraph's stated style, "" or null where it states none
 	 * @since 17.3.9
@@ -122,17 +124,14 @@ public class XsltFOFunctions {
 			org.docx4j.wml.Style def = sdp.getDefaultParagraphStyle();
 			String defaultId = def == null ? null : def.getStyleId();
 			String normalId = null;
-			org.docx4j.wml.Style byId = null;
 			org.docx4j.wml.Style stated = null;
 			for (org.docx4j.wml.Style st : sdp.getJaxbElement().getStyle()) {
 				if (st == null || !"paragraph".equals(st.getType()) || st.getStyleId() == null) continue;
 				if (normalId == null && !st.isCustomStyle() && st.getName() != null && "Normal".equals(st.getName().getVal())) {
 					normalId = st.getStyleId();
 				}
-				if ("Normal".equals(st.getStyleId())) byId = st;
 				if (st.getStyleId().equals(styleId)) stated = st;
 			}
-			if (normalId == null && byId != null) normalId = "Normal";
 			// a paragraph stating no style, or one the document doesn't have, is of the default style
 			boolean ofDefault = stated == null || stated.getStyleId().equals(defaultId);
 			if (ofDefault && styleId != null && !styleId.isEmpty()) {

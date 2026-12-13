@@ -490,6 +490,15 @@ empty run or a field without a result (that line is the paragraph's, as below).
 `docx4j.convert.out.fo.wordLayout.breakOnlyLineHeight=false` turns the break-line sizing off.
 `BreakAndSpaceOnlyLinesPdfTest`.
 
+A break which clears floats (`w:br w:clear="all"`) is no different, though its
+block goes and the paragraph is split at it: the paragraph's line before the split is the
+break's and takes its run's height, the continuation the mark's. Corpus real3 11257 has a
+paragraph holding only such a break in an 11pt Arial run, its mark 12pt Times New Roman, at
+1.5 lines: Word has 657.8 from the line before it to a caption 39 paragraphs on, which is an
+11pt line (18.97) and a 12pt one (20.70), 657.87, where docx4j had two 11pt lines (656.14)
+and 17.3.9's first build two 12pt ones (659.59; gate x740, the one document down).
+`WordLayoutFixups.clearBreaks`.
+
 "Empty" means *nothing on a line*, not "no runs": a paragraph whose runs came to no inline
 content gets the same line. Two shapes reach the FO as a block FOP can build no line area
 from - a run holding only an empty `w:t`, and a run whose only content is an anchored
@@ -1312,14 +1321,55 @@ t2c probes, every spaced style 10pt before and after on exact 12pt lines). Basel
   space gave 19.9. (Until 17.3.9 these were read as "a cell's edges cancel the space of its
   only paragraph", whatever its style.)
 
-Normal is the built-in style of that **name** (`w:name` Normal, not a custom style), whatever
-its id - a German document's is `Standard` - or failing that the style whose id is `Normal`;
-the probes have both, so id against name is not measured. A paragraph stating the default
+**Normal is the style *named* Normal (`w:name`, not a custom style), whatever its id; an empty
+paragraph and a floating table are no different.** Measured on the round tier2rm2
+(`word_tier2rm2_probes.py`, Word for Mac and Word 365 for Windows 2026-12-13, within 0.05pt of
+each other). Below "Before the table.", Word (Mac); docx4j 17.3.9 is within 0.15 of each:
+
+| probe | shape | row 1 a (c1, c2) | row 2 a (c1, c2) | after the table |
+|---|---|---|---|---|
+| em01 | rm06 (the flag on the cells' paragraphs), each cell a line and an **empty** last paragraph | 32.40, 22.32 | 56.88, 56.88 | 91.44 |
+| em02 | rm01 (Normal contextual), the same cells | 32.40, 22.32 | 56.88, 56.88 | 91.44 |
+| em03 | em01, the empty paragraph's mark 6pt | as em02 | as em02 | as em02 |
+| fl01 | rm01 in a **floating table** (`w:tblpPr`, anchored to the text, `tblpY` 0) | 32.40, 22.32 | 56.88, 56.88 | 91.44 |
+| fl02 | rm06 in a floating table | as fl01 | as fl01 | as fl01 |
+| nm01 | default style id `Standard` **named Normal**, contextual; cells unstated | 32.40, 22.32 | **56.88, 56.88** | 91.44 |
+| nm02 | default style id `Normal` **named Plain**, contextual; cells unstated | 32.40, 22.32 | **66.96**, 56.88 | 101.52 |
+| nm03 | id `Normal` named Plain, contextual, not default, stated by the cells; id `Standard` named Normal the default | 32.40, 22.32 | **66.96**, 56.88 | 101.52 |
+
+- An empty contextual paragraph ending a cell takes its line and loses its space at the mark
+  like any other (em01 to em03: row 2 is two 12pt lines and the border below row 1's first).
+- A floating table's rows end in the same mark (fl01, fl02).
+- The style with id `Standard` named Normal is the mark's (nm01); the one with id `Normal`
+  named Plain is not (nm02, nm03: the row's last paragraph keeps its 10pt). Word's re-save says
+  the same: in nm02 and nm03 it renames the style of id `Normal` named Plain to id `Plain`, a
+  custom style, and writes a fresh built-in Normal (id and name Normal, `w:default`); in nm01
+  it renames id `Standard` to id `Normal`. Where no style is named Normal, no paragraph is of
+  the mark's style. (17.3.9's first build fell back on the id.)
+
+A paragraph stating the default
 style by name, or a style the document doesn't have, is of one style with one stating none
 (`docx4j-pstyle-default`); `docx4j-pstyle-normal` says which paragraphs are Normal.
-Unmeasured: a vertically merged cell's continuation paragraphs, a nested table's last row
-mark against the cell's next paragraph, a floating table (`w:tblpPr`), and a cell ending in
-an *empty* contextual paragraph (all read by the same rule).
+Unmeasured: a vertically merged cell's continuation paragraphs, and a nested table's last row
+mark against the cell's next paragraph (read by the same rule); and the paragraphs before and
+after a *floating* table, which docx4j still pairs with each other where the table has been
+lifted out of the flow.
+
+<a id="s33seam"></a>**Not built: a text-anchored floating table directly after a table.**
+The seam of corpus 11398 (round tier2rm2, se01 to se04: a table whose cells end in an empty
+contextual paragraph, then at once a floating table, `w:tblpPr w:vertAnchor="text"
+w:tblpY="-218"`, then a paragraph). Mid-page (se01) Word draws the floating table *first*, at
+the place it would have below the first table (its rows 71.04 and 83.52 below "Before the
+table."), and the first table *below it* (96.48 to 131.04), the paragraph after at 165.60;
+docx4j draws them in document order, the first table at 32.50 to 57.00, the floating one at
+71.10 and 83.60 (the same place as Word's), the paragraph after at 106.10 - 59.5 above Word's.
+Near the page's foot (se02, se03; and se04 without contextual spacing) Word leaves the first
+table where it is and moves the floating table and the paragraph after to the next page, with
+room for both on the first; docx4j keeps the floating table on the first page (se02 and se03 with
+the paragraph after it, se04 the floating table alone). The first table's own lines agree
+in those three (within 1.0), so this is the floating table's placement and not contextual
+spacing: Word seems to place the floating table before the table above its anchor and to let
+that table flow round it. It wants its own item.
 
 <a id="s33rowtop"></a>**Levelling that space across the row was measured and not shipped.**
 Word appears to start every cell of a row on the same baseline: on a label/value table whose

@@ -1635,6 +1635,35 @@ public class WordLayoutFixupsTest {
 	}
 
 	/**
+	 * A line holding only a line break is its run's height (round tier2, t2b01 and t2b02: BreakAndSpaceOnlyLinesPdfTest):
+	 * the second of two contiguous breaks takes the paragraph's line-height scaled by its run's size; and where the
+	 * break clears floats (w:clear="all"), so that its block goes and the paragraph is split there, the paragraph's
+	 * own line takes that height and the continuation keeps the paragraph's (corpus real3 11257: an 11pt line and
+	 * the 12pt mark's, where 17.3.9's first build drew two 12pt lines).
+	 * @since 17.3.9
+	 */
+	@Test
+	public void aLineHoldingOnlyABreakIsItsRunsHeight() {
+		String para = "<fo:block docx4j-pstyle=\"\" docx4j-linerule=\"auto\" font-size=\"12pt\" line-height=\"20pt\">%s</fo:block>";
+		String two = String.format(para, "text<fo:inline font-size=\"6pt\">"
+				+ "<fo:block linefeed-treatment=\"preserve\" line-height=\"0pt\">\n</fo:block>"
+				+ "<fo:block linefeed-treatment=\"preserve\">\n</fo:block></fo:inline>more");
+		String out = WordLayoutFixups.apply(flow(two), 15);
+		assertTrue("the second break's line is a 6pt run's, half the paragraph's: " + out, out.contains("line-height=\"10pt\""));
+		assertTrue("the first break still adds nothing: " + out, out.contains("line-height=\"0pt\""));
+
+		String clearing = String.format(para, "<fo:inline font-size=\"6pt\">"
+				+ "<fo:block linefeed-treatment=\"preserve\" docx4j-break-clear=\"all\">\n</fo:block></fo:inline>\u00A0");
+		out = WordLayoutFixups.apply(flow(clearing), 15);
+		int rest = out.indexOf("clear=\"both\"");
+		assertTrue("split at the clearing break: " + out, rest > 0);
+		String first = out.substring(0, out.lastIndexOf("<fo:block", rest));
+		String second = out.substring(out.lastIndexOf("<fo:block", rest));
+		assertTrue("the break's line, the paragraph's now, is its run's: " + out, first.contains("line-height=\"10pt\""));
+		assertTrue("the line after it is the paragraph's own: " + out, second.contains("line-height=\"20pt\""));
+	}
+
+	/**
 	 * w:contextualSpacing pairs paragraphs in document order through a table's cells (round tier2, t2c01 to
 	 * t2c05): the paragraph before a table with the first cell's first, a cell's last with the next cell's
 	 * first, and the paragraphs either side of a table not with each other.

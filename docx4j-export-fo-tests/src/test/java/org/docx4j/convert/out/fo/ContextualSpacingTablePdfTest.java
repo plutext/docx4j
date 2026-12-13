@@ -59,6 +59,10 @@ import org.junit.Test;
  * (rm05).  A cell's only paragraph in a contextual style which is not Normal keeps its space at the mark and loses
  * it against a neighbouring cell's (sp01, sp02, sp04).</p>
  *
+ * <p>The round tier2rm2 ({@code word_tier2rm2_probes.py}; Word for Mac): an empty contextual paragraph ending a cell
+ * is no different (em01 to em03), nor is a floating table (fl01, fl02); and Normal is the style <em>named</em>
+ * Normal, whatever its id (nm01 to nm03).</p>
+ *
  * <p>The constants are Word's baselines, in points from the page's top.  Each line's distance below the paragraph
  * before the table is held within 0.35 pt of Word's: where that paragraph itself lies depends on the probe's title
  * line above it, which is in the document's default font and wraps (t2c01's does in Word) or not with the face the
@@ -122,6 +126,23 @@ public class ContextualSpacingTablePdfTest {
 		// one contextual Normal paragraph to a cell (the planner's shape)
 		{ "sp03-single-normalctx-1col", SINGLE_1COL, new double[] { 133.68, 166.08, 178.56, 191.04, 213.60, 235.68 } },
 		{ "sp04-single-ctx-2x2-around", SINGLE_2X2, new double[] { 128.64, 141.12, 141.12, 173.52, 163.68, 196.08, 218.16 } },
+		// round tier2rm2.  A cell's last paragraph empty and contextual: it loses its space at the mark like any other
+		// (the flag on the paragraphs; Normal contextual; the empty paragraph's mark 6 pt)
+		{ "em01-direct-empty-last", SINGLE_2X2, new double[] { 145.68, 178.08, 168.00, 202.56, 202.56, 237.12, 259.20 } },
+		{ "em02-normalctx-empty-last", SINGLE_2X2, new double[] { 133.68, 166.08, 156.00, 190.56, 190.56, 225.12, 247.20 } },
+		{ "em03-direct-empty-last-6pt", SINGLE_2X2, new double[] { 133.68, 166.08, 156.00, 190.56, 190.56, 225.12, 247.20 } },
+		// a floating table (w:tblpPr, anchored to the text): the same rule
+		{ "fl01-float-normalctx", LINES, new double[] { 145.68, 178.08, 168.00, 190.08, 180.00,
+			202.56, 202.56, 214.56, 214.56, 237.12, 259.20 } },
+		{ "fl02-float-direct", LINES, NORMAL_CELLS },
+		// Normal is the style named Normal, whatever its id: id Standard named Normal loses its space at the mark
+		{ "nm01-standard-named-normal", LINES, NORMAL_CELLS },
+		// id Normal named Plain (the default style, contextual) keeps it
+		{ "nm02-normal-id-named-plain", LINES, new double[] { 133.68, 166.08, 156.00, 178.08, 168.00,
+			200.64, 190.56, 212.64, 202.56, 235.20, 257.04 } },
+		// id Normal named Plain, contextual, stated by the cells; id Standard named Normal the default: kept
+		{ "nm03-id-and-name-apart", LINES, new double[] { 145.68, 178.08, 168.00, 190.08, 180.00,
+			212.64, 202.56, 224.64, 214.56, 247.20, 269.04 } },
 	};
 
 	/** Page 1's lines: baseline to text */
@@ -183,6 +204,6 @@ public class ContextualSpacingTablePdfTest {
 					+ "; Word " + java.util.Arrays.toString(word));
 		}
 		assertTrue(wrong.toString(), wrong.length() == 0);
-		assertEquals(15, PROBES.length);
+		assertEquals(23, PROBES.length);
 	}
 }

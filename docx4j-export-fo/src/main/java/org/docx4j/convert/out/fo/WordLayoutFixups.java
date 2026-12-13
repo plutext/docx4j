@@ -9008,6 +9008,8 @@ public final class WordLayoutFixups {
 			Element para = enclosingParagraph(br);
 			if (para == null || para == br) continue;
 			String foClear = "right".equals(clear) ? "end" : "both";
+			// the height breakOnlyLineHeights gave a break alone on its line (its run's), for the paragraph's line below
+			String ownLine = br.getAttribute("line-height");
 			// what follows the break, level by level up to the paragraph, each inline wrapper cloned for the part moved
 			List<Node> level = followingSiblings(br);
 			Node parent = br.getParentNode();
@@ -9039,6 +9041,25 @@ public final class WordLayoutFixups {
 			if (!drawsText(para)) {
 				para.setAttribute("white-space-treatment", "preserve");
 				para.appendChild(doc.createTextNode(" "));
+				/* That line is the break's, so it is as tall as the break's run makes it (breakOnlyLineHeights; the
+				 * break's block, which carried the height, has gone): the paragraph's line box, baseline and
+				 * line-height scaled to it.  Corpus real3 11257: a paragraph holding only <w:br w:clear="all"/> in
+				 * an 11pt Arial run, its mark 12pt Times New Roman, at 1.5 lines: Word has 657.8 from the line
+				 * before it to a caption 39 paragraphs on, which is an 11pt line (18.97) and the mark's 12pt one
+				 * (20.70) - 657.87 - where two 11pt lines gave 656.14 and two 12pt ones 659.59.  @since 17.3.9 */
+				double own = ownLine.endsWith("pt") ? lengthPt(ownLine) : 0;
+				double line = para.getAttribute("line-height").endsWith("pt") ? lengthPt(para.getAttribute("line-height")) : 0;
+				if (own > 0 && line > 0 && Math.abs(own - line) > 0.001) {
+					double ratio = own / line;
+					para.setAttribute("line-height", pt(own));
+					String ns = extensionNamespace();
+					if (ns != null) {
+						for (String name : new String[] { "line-box", "baseline" }) {
+							String v = para.getAttributeNS(ns, name);
+							if (v.endsWith("pt")) para.setAttributeNS(ns, "docx4j:" + name, pt(lengthPt(v) * ratio));
+						}
+					}
+				}
 			}
 			para.getParentNode().insertBefore(rest, para.getNextSibling());
 		}
