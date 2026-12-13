@@ -114,6 +114,9 @@ public final class WordLayoutFixups {
 	public static final String HINT_AUTOSPACING = "docx4j-autospacing";
 	/** "1" on the paragraph block of a list item. */
 	public static final String HINT_LIST = "docx4j-list";
+	/** Beside {@link #HINT_LIST}: the list the item is of (its w:numId), for {@link #applyAutoSpacingBetweenListItems}.
+	 *  @since 17.3.9 */
+	public static final String HINT_LIST_ID = "docx4j-list-id";
 
 	/** docx4j.convert.out.fo.wordLayoutFixups (default true).  When false, no hints are
 	 *  stamped and the pass is skipped entirely. */
@@ -7058,6 +7061,7 @@ public final class WordLayoutFixups {
 			block.removeAttribute(HINT_PSTYLE_NORMAL);
 			block.removeAttribute(HINT_AUTOSPACING);
 			block.removeAttribute(HINT_LIST);
+			block.removeAttribute(HINT_LIST_ID);
 			block.removeAttribute(HINT_LINE_BOX);
 			block.removeAttribute(HINT_BASELINE);
 			block.removeAttribute(HINT_LINE_RULE);
@@ -7101,6 +7105,16 @@ public final class WordLayoutFixups {
 	 * 14pt before the first item and after the last, 0 between items), the way
 	 * contextual spacing works.
 	 *
+	 * <p><b>Between two items of one list, and each side by itself</b> (17.3.9).  Measured (round tier2, Word 365
+	 * for Windows, Word for Mac within 0.25pt; Normal (Web) items, 12pt Aptos, single line 14.65): two lists one
+	 * after the other (two w:numId, t2l01) have the automatic 14pt between them - the first list's last item and the
+	 * second's first are 28.80 apart (148.85 and 177.65), their items 14.64 - where docx4j dropped it between any
+	 * two list items (14.65: 163.54).  Items with automatic space after alone, their space before 0 (t2l04), are
+	 * 14.64 apart with the 14pt after the last, where docx4j dropped the space only when both sides were automatic
+	 * and gave 28.65 between every two.  Items with automatic space before and a stated 24pt after (t2l03) are
+	 * 38.64 apart: the stated space stays.  The two lists of t2l01 are of two abstract numberings as well as two
+	 * w:numId, so which of the two makes a list is not measured: the w:numId is taken.</p>
+	 *
 	 * <p>Not inside a table cell: there Word keeps the 14pt between two list items,
 	 * and after the last (see {@link #retainSpacingAtCellEdges}).  Measured on the
 	 * {@code spacing-autospacing-cell-list} probe: two items with auto spacing in one
@@ -7119,12 +7133,9 @@ public final class WordLayoutFixups {
 		for (int i = 0; i + 1 < paras.size(); i++) {
 			Element a = paras.get(i), b = paras.get(i + 1);
 			if (!"1".equals(a.getAttribute(HINT_LIST)) || !"1".equals(b.getAttribute(HINT_LIST))) continue;
-			boolean aAuto = a.getAttribute(HINT_AUTOSPACING).indexOf('a') >= 0;
-			boolean bAuto = b.getAttribute(HINT_AUTOSPACING).indexOf('b') >= 0;
-			if (aAuto && bAuto) {
-				a.setAttribute("space-after", "0pt");
-				b.setAttribute("space-before", "0pt");
-			}
+			if (!a.getAttribute(HINT_LIST_ID).equals(b.getAttribute(HINT_LIST_ID))) continue; // two lists
+			if (a.getAttribute(HINT_AUTOSPACING).indexOf('a') >= 0) a.setAttribute("space-after", "0pt");
+			if (b.getAttribute(HINT_AUTOSPACING).indexOf('b') >= 0) b.setAttribute("space-before", "0pt");
 		}
 	}
 

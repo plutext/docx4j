@@ -2450,6 +2450,9 @@ public class XsltFOFunctions {
 				}
 				if (foListBlock!=null) {
 					foBlockElement.setAttribute(WordLayoutFixups.HINT_LIST, "1");
+					// which list: automatic spacing goes between two items of one list only (17.3.9)
+					String listId = numIdVal(pPr);
+					if (listId != null) foBlockElement.setAttribute(WordLayoutFixups.HINT_LIST_ID, listId);
 				}
 				// a w:pageBreakBefore the paragraph states itself, as against one its style
 				// gives it: a w:br w:type="page" at the head of the paragraph reaches here in

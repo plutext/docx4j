@@ -1257,6 +1257,30 @@ by "larger of" like any other spacing, and honours `w:doNotUseHTMLParagraphAutoS
 is dropped between consecutive list items (so a list gets 14pt before the first item and
 after the last) and at the top and bottom of a table cell.
 
+<a id="s3autolist"></a>**It is dropped between two items of *one* list, and each side by
+itself** (17.3.9). Measured on the round tier2 (`word_tier2_probes.py` t2l01 to t2l04, Word
+365 for Windows 2026-12-13, Word for Mac within 0.25pt; Normal (Web) items in 12pt Aptos at
+single spacing, 14.65, between two exact 12pt paragraphs). Baselines from the page's top (the
+paragraph before; the items; the paragraph after):
+
+| probe | shape | Word | docx4j until 17.3.9 | docx4j 17.3.9 |
+|---|---|---|---|---|
+| t2l01 | two lists one after the other (two `w:numId`), two items each | 106.58; 134.21 148.85, 177.65 192.29; 219.19 | 106.20; 134.24 148.89, 163.54 178.19; 204.80 | 106.20; 134.24 148.89, 177.54 192.19; 218.80 |
+| t2l02 | one list of four | 106.58; 134.21 148.85 163.49 178.13; 205.27 | 106.20; 134.24 148.89 163.54 178.19; 204.80 | unchanged |
+| t2l03 | items with automatic space before and a stated 24pt after | 106.58; 134.21 172.85 211.51; 248.47 | 106.20; 134.24 172.89 211.54; 248.15 | unchanged |
+| t2l04 | items with automatic space after only (before 0) | 106.58; 120.29 134.93 149.57; 176.45 | 106.20; 120.24 148.89 177.54; 204.15 | 106.20; 120.24 134.89 149.54; 176.15 |
+
+- **Two lists**: the automatic 14pt stands between the first list's last item and the second's
+  first, 28.80 apart where their own items are 14.64 (t2l01). docx4j dropped it between any
+  two list items, whichever lists they were of. A list is taken to be a `w:numId`; t2l01's
+  two are of two abstract numberings as well, so that is not told apart.
+- **Each side by itself**: an automatic space after goes though the next item's space before
+  is not automatic (t2l04), and an automatic space before goes beside a stated space after,
+  which stays (t2l03: 38.64 = the line and 24pt). docx4j dropped the two only together.
+
+`WordLayoutFixups.applyAutoSpacingBetweenListItems`; `ListAutoSpacingPdfTest`. In a table cell
+the rule is still not applied ([§3.5](#s35autospacecell)).
+
 An explicit `w:beforeAutospacing="0"` in direct formatting switches off the
 `w:beforeAutospacing="1"` of the style the paragraph uses, and likewise for
 `w:afterAutospacing`. That needs the attribute's three states - true, false, absent - which
