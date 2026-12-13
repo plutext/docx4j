@@ -1,0 +1,26 @@
+set	file	note
+pagebottom	pb01-aptos-1line-l240-a0	Aptos 12, one line, w:line 240, w:after 0
+pagebottom	pb02-aptos-1line-l240-a41	Aptos 12, one line, w:line 240, w:after 41
+pagebottom	pb03-aptos-1line-l240-a240	Aptos 12, one line, w:line 240, w:after 240
+pagebottom	pb04-aptos-1line-l269-a0	Aptos 12, one line, w:line 269, w:after 0
+pagebottom	pb05-aptos-1line-l269-a41	Aptos 12, one line, w:line 269, w:after 41
+pagebottom	pb06-aptos-1line-l269-a240	Aptos 12, one line, w:line 269, w:after 240
+pagebottom	pb07-aptos-1line-l276-a0	Aptos 12, one line, w:line 276, w:after 0
+pagebottom	pb08-aptos-1line-l276-a41	Aptos 12, one line, w:line 276, w:after 41
+pagebottom	pb09-aptos-1line-l276-a240	Aptos 12, one line, w:line 276, w:after 240
+pagebottom	pb10-aptos-3line-l269-a0	Aptos 12, three lines, widow control, w:line 269, w:after 0
+pagebottom	pb11-aptos-3line-l269-a41	Aptos 12, three lines, widow control, w:line 269, w:after 41
+pagebottom	pb12-aptos-3line-l269-a240	Aptos 12, three lines, widow control, w:line 269, w:after 240
+pagebottom	pb13-aptos-3line-l240-a41	Aptos 12, three lines, widow control, w:line 240, w:after 41
+pagebottom	pb14-aptos-3line-l276-a41	Aptos 12, three lines, widow control, w:line 276, w:after 41
+pagebottom	pb15-aptos-3nowidow-l269-a0	Aptos 12, three lines, no widow control, w:line 269, w:after 0
+pagebottom	pb16-aptos-3nowidow-l269-a41	Aptos 12, three lines, no widow control, w:line 269, w:after 41
+pagebottom	pb17-aptos-3nowidow-l269-a240	Aptos 12, three lines, no widow control, w:line 269, w:after 240
+pagebottom	pb18-aptos-3nowidow-l240-a0	Aptos 12, three lines, no widow control, w:line 240, w:after 0
+pagebottom	pb19-aptos-list1-l269-a41	Aptos 12, a list item of one line, w:line 269, w:after 41
+pagebottom	pb20-aptos-list3-l269-a41	Aptos 12, a list item of three lines, widow control, w:line 269, w:after 41
+pagebottom	pb21-calibri-1line-l269-a0	Calibri 11, one line, w:line 269, w:after 0
+pagebottom	pb22-calibri-1line-l269-a41	Calibri 11, one line, w:line 269, w:after 41
+pagebottom	pb23-calibri-3line-l269-a41	Calibri 11, three lines, widow control, w:line 269, w:after 41
+pagebottom	pb24-calibri-3nowidow-l269-a41	Calibri 11, three lines, no widow control, w:line 269, w:after 41
+pagebottom	pb25-calibri-list3-l269-a41	Calibri 11, a list item of three lines, widow control, w:line 269, w:after 41
