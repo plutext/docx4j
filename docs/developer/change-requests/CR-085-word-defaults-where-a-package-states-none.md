@@ -259,7 +259,9 @@ Other code reads `w:rPrDefault` directly:
       `ImportStyles`. `PropertyResolver.activateStyle(String)` warns once where it activates a style into the styles
       held apart, since a save won't write it; a caller outside this repository that activated styles through
       `getPropertyResolver()` on a package with no styles part must add the part first (phase 2 tells
-      docx4j-ImportXHTML's session).
+      docx4j-ImportXHTML's session). One consequence of D4 (a) on this path: a package with no styles part used to be
+      rendered with the added part's `w:lang` (en-US), and now has no default language, so the language readers
+      (§2) take their own fallbacks.
     - **Tests.** Fixtures: the three rounds' 36 probes, as `word_defaults_probes.py` writes them, in
       `docx4j-core-tests/src/test/resources/word-defaults/` (11 of them also in docx4j-export-fo-tests).
       `org.docx4j.model.styles.DocumentDefaultsTest` (core-tests): each probe's resolved size, spacing and face
@@ -271,6 +273,15 @@ Other code reads `w:rPrDefault` directly:
       against 11.54), and no styles part added. The HTML is tested for its 12 pt and its package, not measured
       against Word: its CSS gives 278 as `line-height: 115%`, the percentage being cut to a whole number as it was
       for 276.
+    - **A table's cell margins** (§1's last measured bullet; a commit of its own). Where the package has no table
+      style at all, or no styles part, `PropertyResolver.getEffectiveTableStyle` puts 10 twips left and right under a
+      table (`WORD_CELL_MARGIN_WITHOUT_TABLE_STYLES_TWIPS`, `withoutTableStyles()`, decided by
+      `packageHasNoTableStyle()`, which sees a table style added later) where it put the built-in Normal Table's
+      108; top, bottom and `w:tblInd` stay 0. Every other case is as before: a style named Normal Table gives 108,
+      and so does a package that has table styles but no default one (not measured). Tests:
+      `DocumentDefaultsTest.cellMarginsWithoutATableStyle` (all 36 probes) and `aTableStyleAddedLaterIsSeen`;
+      `WordDefaultsPdfTest` holds the first cell's text to Word's x, 72.75 against 72.74 with no table style and
+      77.65 against 77.78 under Normal Table (wdd35).
     - **Existing tests changed:** one. `ReadLeavesThePackageTest.theResolverAsBeforeStillAddsIt` held
       `getPropertyResolver()` to adding the styles part, which is what D3 (c) ends; it is now
       `thePackagesResolverAddsNothingEither`, and checks that the part is added when asked for and by the public

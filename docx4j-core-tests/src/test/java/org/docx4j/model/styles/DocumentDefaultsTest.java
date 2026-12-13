@@ -297,6 +297,51 @@ public class DocumentDefaultsTest {
 		return from < 0 || to < 0 ? html : html.substring(from, to);
 	}
 
+	/**
+	 * A table's cell margins where the package has no table style at all, or no styles part: 10 twips left and
+	 * right, as Word's save writes them (w:tblCellMar left and right 10, every probe of the three rounds bar two);
+	 * a default table style named Normal Table gives the built-in's 108, whether it states nothing (wdd35) or 108
+	 * (wdd36).
+	 */
+	@Test
+	public void cellMarginsWithoutATableStyle() throws Exception {
+		int tables = 0;
+		for (Form f : FORMS) {
+			WordprocessingMLPackage pkg = load(f.file);
+			org.docx4j.wml.Tbl tbl = null;
+			for (Object o : pkg.getMainDocumentPart().getContent()) {
+				Object v = org.docx4j.XmlUtils.unwrap(o);
+				if (v instanceof org.docx4j.wml.Tbl) tbl = (org.docx4j.wml.Tbl) v;
+			}
+			if (tbl == null) continue;
+			tables++;
+			Style effective = pkg.getMainDocumentPart().getPropertyResolver().getEffectiveTableStyle(tbl.getTblPr());
+			org.docx4j.wml.CTTblCellMar mar = effective.getTblPr().getTblCellMar();
+			int expected = f.file.startsWith("wdd35") || f.file.startsWith("wdd36") ? 108 : 10;
+			assertEquals(f.file + " left", expected, mar.getLeft().getW().intValue());
+			assertEquals(f.file + " right", expected, mar.getRight().getW().intValue());
+			assertEquals(f.file + " top", 0, mar.getTop().getW().intValue());
+			assertEquals(f.file + " bottom", 0, mar.getBottom().getW().intValue());
+		}
+		assertTrue("probes with a table: " + tables, tables >= 30);
+	}
+
+	/** A table style added to a styles part that had none is seen: the built-in's 108 underlies again */
+	@Test
+	public void aTableStyleAddedLaterIsSeen() throws Exception {
+		WordprocessingMLPackage pkg = load("wdd07-nodefaults");
+		PropertyResolver resolver = pkg.getMainDocumentPart().getPropertyResolver();
+		assertEquals(10, resolver.getEffectiveTableStyle(null).getTblPr().getTblCellMar().getLeft().getW().intValue());
+		Style grid = (Style) org.docx4j.XmlUtils.unmarshalString("<w:style xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
+				+ " w:type=\"table\" w:styleId=\"Mine\"><w:name w:val=\"Mine\"/></w:style>");
+		java.util.List<Style> list = pkg.getMainDocumentPart().getStyleDefinitionsPart().getJaxbElement().getStyle();
+		synchronized (list) {
+			list.add(grid);
+		}
+		// a table naming no style, in a package whose only table style is neither the default nor Normal Table: as before
+		assertEquals(108, resolver.getEffectiveTableStyle(null).getTblPr().getTblCellMar().getLeft().getW().intValue());
+	}
+
 	/** An edit still gets the styles part it needs: asked for, docx4j's default one is added, and the resolver is over it */
 	@Test
 	public void aStylesPartAskedForIsAddedAndResolvedOver() throws Exception {

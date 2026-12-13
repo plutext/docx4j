@@ -426,7 +426,12 @@ public class PropertyResolver {
 	 * no table style (one missing, or of another type) names none, and takes the default table
 	 * style ({@link #getTableStyleIdOf(TblPr)}; until 17.3.8 a missing one took the built-in
 	 * whatever the default).  The built-in stands in where the document has no default table
-	 * style.
+	 * style - unless the package has no table style at all (or no styles part), where the
+	 * cell margins are 10 twips left and right, not the built-in's 108: Word's save of such a
+	 * package writes w:tblCellMar left and right 10, and its PDF has the text 0.74 pt inside a
+	 * 0.5 pt border, where a default table style named Normal Table, even an empty one, gives
+	 * 108 (measured, CR-085 round word-defaults-2, wdd22 to wdd36, and CR-089's rounds; until
+	 * 17.3.9 the built-in's 108).
 	 * (Until 17.3.1 the built-in was decided by the default table style's <em>id</em>; until
 	 * 17.2.0 a style-less table got an empty w:tblPr and the table writers put 108 on every
 	 * table.)</p>
@@ -441,7 +446,8 @@ public class PropertyResolver {
 		String styleId = getTableStyleIdOf(tblPr);
 		log.debug(styleId == null ? "No table style specified" : "Table style: " + styleId);
 
-		Style result = builtInTableNormalUnderlies(styleId) ? builtInTableNormal() : emptyTableStyle();
+		Style result = !builtInTableNormalUnderlies(styleId) ? emptyTableStyle()
+				: packageHasNoTableStyle() ? withoutTableStyles() : builtInTableNormal();
 		Style chain = getTableStyleChain(styleId);
 		if (chain != NO_TABLE_STYLE) {
 			StyleUtil.apply((Style)XmlUtils.deepCopy(chain), result);
@@ -496,6 +502,41 @@ public class PropertyResolver {
 		mar.setRight(twips(WORD_DEFAULT_CELL_MARGIN_TWIPS));
 		tblPr.setTblCellMar(mar);
 		return s;
+	}
+
+	/**
+	 * What underlies a table in a package with no table style at all: as the built-in Normal Table,
+	 * but with left and right cell margins of 10 twips (see {@link #getEffectiveTableStyle(TblPr)}).
+	 */
+	private Style withoutTableStyles() {
+		Style s = builtInTableNormal();
+		org.docx4j.wml.CTTblCellMar mar = s.getTblPr().getTblCellMar();
+		mar.setLeft(twips(WORD_CELL_MARGIN_WITHOUT_TABLE_STYLES_TWIPS));
+		mar.setRight(twips(WORD_CELL_MARGIN_WITHOUT_TABLE_STYLES_TWIPS));
+		return s;
+	}
+
+	/** 10 twips (0.5pt): the left and right cell margin Word gives a table in a package which has no table
+	 *  style at all, or no styles part (CR-085). @since 17.3.9 */
+	public static final int WORD_CELL_MARGIN_WITHOUT_TABLE_STYLES_TWIPS = 10;
+
+	/** Whether any style of {@code w:type="table"} was in the styles part at the last scan (scanStyles). */
+	private volatile boolean tableStyleSeen;
+
+	/**
+	 * Whether the package has no table style at all: no styles part (this resolver being over docx4j's default
+	 * styles held apart, whose table styles are not the package's), or a styles part with no style of
+	 * {@code w:type="table"}.  A table style added since the last scan is seen.
+	 */
+	private boolean packageHasNoTableStyle() {
+		if (stylesHeldApart) return true;
+		java.util.List<org.docx4j.wml.Style> list = styles.getStyle();
+		if (list.size() != scannedStyleCount) {
+			synchronized (list) {
+				if (list.size() != scannedStyleCount) scanStyles();
+			}
+		}
+		return !tableStyleSeen;
 	}
 
 	/** 108 twips (0.08in): the left and right cell margin of Word's built-in Normal Table. @since 17.2.0 */
@@ -1582,12 +1623,15 @@ public class PropertyResolver {
      *  neither referenced nor keyed).  Called holding the styles list's monitor (Threads, above). */
     private void scanStyles() {
 		java.util.List<org.docx4j.wml.Style> list = styles.getStyle();
+		boolean tableStyle = false;
 		for ( org.docx4j.wml.Style s : list ) {
+			if ("table".equals(s.getType())) tableStyle = true;
 			if (s.getStyleId() == null) continue;
 			if (liveStyles.put(s.getStyleId(), s) == null) {
 				log.debug("live style: " + s.getStyleId() );
 			}
 		}
+		tableStyleSeen = tableStyle;
 		scannedStyleCount = list.size();
 		// an added style can give a style a base it lacked, or a default: the effective bases are worked out again
 		basedOnChains.clear();

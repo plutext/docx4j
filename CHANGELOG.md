@@ -28,6 +28,7 @@ Changes in Version 17.3.9
 
 ### Behaviour changes
 - Where a docx states no document defaults (no styles part, or no `w:rPrDefault` / `w:pPrDefault`), PDF and HTML output now use Word 365's: 12 pt, 8 pt after, 1.16 lines, the theme's minor font (Aptos with no theme part). An element that is present but empty is unchanged (CR-085).
+- A table in a docx with no table style at all (or no styles part) has cell margins of 10 twips left and right, as Word gives it, where it had Normal Table's 108 (CR-085).
 - A PDF or HTML render no longer adds a styles part to a docx that has none; `MainDocumentPart.getPropertyResolver()` adds nothing. Code that needs the part calls `getStyleDefinitionsPart(true)`.
 
 ### Table of contents

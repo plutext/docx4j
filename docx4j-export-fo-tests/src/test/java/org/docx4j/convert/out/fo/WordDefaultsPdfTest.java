@@ -86,6 +86,8 @@ public class WordDefaultsPdfTest {
 		// present but empty, and childless
 		FORMS.put("wdd13-empty-rpr-ppr", STANDARD);
 		FORMS.put("wdd24-childless-both", STANDARD);
+		// a default table style named Normal Table, stating nothing
+		FORMS.put("wdd35-tablenormal-bare", WORDS_DEFAULTS);
 		// a Normal style's spacing over Word's run defaults
 		FORMS.put("wdd29-normal-spacing", WORDS_RUN_STANDARD_PARAGRAPH);
 		// the controls: Word 365's defaults stated, the standard's stated
@@ -101,6 +103,7 @@ public class WordDefaultsPdfTest {
 		final double baseline;
 		String face;
 		double size;
+		double x;
 		Line(double baseline) {
 			this.baseline = baseline;
 		}
@@ -110,6 +113,7 @@ public class WordDefaultsPdfTest {
 		String face;
 		double size, pitch, after;
 		Line header;
+		Line firstCell;
 		@Override
 		public String toString() {
 			return face + " " + size + ", pitch " + pitch + ", after " + after;
@@ -148,6 +152,7 @@ public class WordDefaultsPdfTest {
 							line = new Line(tp.getYDirAdj());
 							line.face = tp.getFont().getName().replaceFirst("^[A-Z]{6}\\+", "");
 							line.size = tp.getFontSizeInPt();
+							line.x = tp.getXDirAdj();
 							lines.add(line);
 						}
 						line.text.append(tp.getUnicode());
@@ -187,6 +192,7 @@ public class WordDefaultsPdfTest {
 		m.pitch = (longLines.get(longLines.size() - 1).baseline - longLines.get(0).baseline) / (longLines.size() - 1);
 		m.after = afterLong.baseline - longLines.get(longLines.size() - 1).baseline - m.pitch;
 		m.header = starting(lines, "Header:");
+		m.firstCell = starting(lines, "First cell");
 		return m;
 	}
 
@@ -211,7 +217,7 @@ public class WordDefaultsPdfTest {
 
 			Measured m = measure(file, pdf(pkg));
 			measured.put(file, m);
-			System.out.println("WordDefaultsPdfTest " + file + ": " + m + "; Word " + word.face + " " + word.size + ", pitch " + word.pitch + ", after " + word.after);
+			System.out.println("WordDefaultsPdfTest " + file + ": " + m + ", cell x " + (m.firstCell == null ? null : m.firstCell.x) + "; Word " + word.face + " " + word.size + ", pitch " + word.pitch + ", after " + word.after);
 
 			assertEquals(file + " size (" + m + ")", word.size, m.size, TOLERANCE);
 			assertEquals(file + " space after the long paragraph (" + m + ")", word.after, m.after, TOLERANCE);
@@ -249,6 +255,16 @@ public class WordDefaultsPdfTest {
 			assertEquals(file + " pitch, as the control", control.pitch, m.pitch, 0.05);
 			assertEquals(file + " after, as the control", control.after, m.after, 0.05);
 		}
+
+		// A cell's text, where neither the table nor the cell gives a margin: 10 twips and half the 0.5 pt border
+		// inside the table's edge where the package has no table style (Word 72.74), the built-in Normal Table's
+		// 108 twips where a style of that name is the default (Word 77.78)
+		for (String file : new String[] { "wdd01-nostyles", "wdd03-nostyles-notheme", "wdd07-nodefaults", "wdd15-word365",
+				"wdd16-standard", "wdd22-rpr-only" }) {
+			assertNotNull(file + ": the first cell", measured.get(file).firstCell);
+			assertEquals(file + ": the first cell's text, x", 72.74, measured.get(file).firstCell.x, TOLERANCE);
+		}
+		assertEquals("wdd35: the first cell's text, x", 77.78, measured.get("wdd35-tablenormal-bare").firstCell.x, TOLERANCE);
 
 		// the header takes the same defaults as the body (wdd32: no styles part)
 		Measured hf = measured.get("wdd32-nostyles-hf");
