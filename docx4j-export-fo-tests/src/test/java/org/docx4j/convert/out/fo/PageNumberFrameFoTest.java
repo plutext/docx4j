@@ -183,7 +183,8 @@ public class PageNumberFrameFoTest {
 				assertEquals(route(flags), "0pt", frame.getAttribute("start-indent"));
 				assertEquals(route(flags), "0pt", frame.getAttribute("end-indent"));
 				Element abs = abs(frame);
-				assertEquals(route(flags) + ": at the wrapper's top", 0, WordLayoutFixups.lengthPt(abs.getAttribute("top")), 0.001);
+				// the form's w:y="1", a twentieth of a point (a w:y is the frame's offset from the line since CR-099 phase 6)
+				assertEquals(route(flags) + ": at the wrapper's top", 0, WordLayoutFixups.lengthPt(abs.getAttribute("top")), 0.051);
 				assertEquals(route(flags) + ": no width: the region's, page by page", "", abs.getAttribute("width"));
 				assertEquals(route(flags), 0, WordLayoutFixups.lengthPt(abs.getAttribute("left")), 0.001);
 				assertEquals(route(flags), 0, WordLayoutFixups.lengthPt(abs.getAttribute("right")), 0.001);
@@ -255,14 +256,22 @@ public class PageNumberFrameFoTest {
 		}
 	}
 
-	/** Not the form Word was measured on, so left in the flow as before: a w:w, a large w:y. */
+	/**
+	 * A frame with a width, and one with a w:y, are set on the next paragraph's line too (CR-099 phase 6, D1 (a); round
+	 * frshapes fs01 to fs03: FrameShapesPdfTest): a container of the frame's width, and one offset by its w:y.  Until
+	 * then both stayed in the flow.  (A frame of two paragraphs still does: fs09, FrameShapesPdfTest.)
+	 */
 	@Test
-	public void otherFramesStayInTheFlow() throws Exception {
+	public void aWidthAndAnOffsetAreSetOnTheLineToo() throws Exception {
 		for (int flags : ROUTES) {
 			String wide = framed("<w:framePr w:w=\"1440\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"margin\" w:xAlign=\"right\" w:y=\"1\"/>");
-			assertNull(route(flags) + ": w:w", holder(block(pageNumber(fo(null, wide + TEXT, null, flags), "after"))));
+			Element frame = block(pageNumber(fo(null, wide + TEXT, null, flags), "after"));
+			assertNotNull(route(flags) + ": w:w", holder(frame));
+			assertEquals(route(flags) + ": the frame's width", 72, WordLayoutFixups.lengthPt(abs(frame).getAttribute("width")), 0.001);
 			String low = framed("<w:framePr w:wrap=\"none\" w:vAnchor=\"text\" w:hAnchor=\"margin\" w:xAlign=\"right\" w:y=\"400\"/>");
-			assertNull(route(flags) + ": w:y 20pt", holder(block(pageNumber(fo(null, low + TEXT, null, flags), "after"))));
+			frame = block(pageNumber(fo(null, low + TEXT, null, flags), "after"));
+			assertNotNull(route(flags) + ": w:y 20pt", holder(frame));
+			assertEquals(route(flags) + ": 20pt below the line", 20, WordLayoutFixups.lengthPt(abs(frame).getAttribute("top")), 0.001);
 		}
 	}
 

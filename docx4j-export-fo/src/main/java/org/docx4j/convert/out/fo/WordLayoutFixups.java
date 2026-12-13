@@ -1758,10 +1758,21 @@ public final class WordLayoutFixups {
 	 * text ending at the right margin, x 418.01; docx4j set the frame a line above, at the left).  Until that was
 	 * measured only a frame holding a page number was placed (CR-099 D1 (b)).</p>
 	 *
-	 * <p>Only this form, where Word was measured: one paragraph, no {@code w:w}, a {@code w:y}
-	 * of at most a point, not in a table cell, and a block (not a table or another frame) after
-	 * it.  Any other text-anchored frame in a header or footer stays in the flow as before; and the next paragraph's
-	 * text is not wrapped round the frame ({@code w:wrap="around"}), which lies over it where the two meet.  Off with the rest of frame handling
+	 * <p><b>With a width, or a {@code w:y}, the same</b> (CR-099 phase 6, D1 (a); round frshapes, Word 365 for Windows,
+	 * Word for Mac within 0.24pt): a frame with {@code w:w="1440"} is a box 72pt wide at its {@code w:xAlign} on the
+	 * next paragraph's line, its text wrapped inside it and running on below the line without adding to the region's
+	 * height (fs01: 792.96 and 810.00 at x 451.37, the next paragraph at 792.96; in a header hs02: 46.58 and 63.62,
+	 * the body where a one-line header leaves it, 83.30) - docx4j left it in the flow, a line above, the header two
+	 * lines; a {@code w:y} moves the frame that far from the next paragraph's line (fs02, 360: 810.96; fs03, -360:
+	 * 774.96).  A frame's text of another size has its line's top on the next paragraph's line's (fs04, 16pt: 796.80
+	 * against 792.96; fs05, 8pt: 789.12), as it had.  A frame of <em>two</em> paragraphs is not set beside anything:
+	 * Word draws its paragraphs in the flow, at the left (fs09: 743.02, 768.00, then 792.96), as docx4j does.</p>
+	 *
+	 * <p>So: one paragraph, not in a table cell, and a block (not a table or another frame) after it, or nothing.
+	 * Any other text-anchored frame in a header or footer stays in the flow as before.  Not built: the next
+	 * paragraph's first line is not narrowed beside a frame which wraps ({@code w:wrap="around"}; fs06: Word's
+	 * footer three lines, the frame beside the first) - the frame lies over the text where the two meet; that is
+	 * the renderer's to do (CR-099 phase 6, step 2).  Off with the rest of frame handling
 	 * ({@code docx4j.convert.out.fo.frames.position=false}; CR-099 D7).</p>
 	 *
 	 * @return whether the frame was placed
@@ -1777,7 +1788,6 @@ public final class WordLayoutFixups {
 			if (isFo((Element) n, "flow")) return false;
 		}
 		if (staticContent == null) return false;
-		if (w > 0 || Math.abs(y) > 1) return false;
 		if (ancestorCell(frame) != null) return false;
 		// (until the round tier2 measured a frame of text, t2f03, only a frame holding a page number was placed)
 
@@ -1792,8 +1802,8 @@ public final class WordLayoutFixups {
 		// the container takes no width and FOP gives it the region's, page by page (a section's own margins, mirrored
 		// ones too); or the page's edges, from the margins of the page master this static content is laid out on.
 		double left = 0, right = 0;
+		Element spm = "page".equals(hAnchor) || w > 0 ? masterOfRegion(staticContent) : null;
 		if ("page".equals(hAnchor)) {
-			Element spm = masterOfRegion(staticContent);
 			if (spm == null) return false;
 			left = -lengthPt(spm.getAttribute("margin-left"));
 			right = -lengthPt(spm.getAttribute("margin-right"));
@@ -1809,6 +1819,24 @@ public final class WordLayoutFixups {
 			// the frame is as wide as its text: room for it past an x near the edge
 			right -= 72;
 		}
+		/* A frame with a width (CR-099 phase 6, round frshapes fs01 and hs02): a box that wide at its place across
+		 * what it is aligned in, its text wrapped inside it by the paragraph's own alignment.  Its place needs the
+		 * width of what it is aligned in, which is the page's between the page master's margins (the region's), or
+		 * the page's.  */
+		double boxLeft = Double.NaN;
+		if (w > 0) {
+			if (spm == null) return false;
+			double pageWidth = lengthPt(spm.getAttribute("page-width"));
+			double marginLeft = lengthPt(spm.getAttribute("margin-left"));
+			double within = "page".equals(hAnchor) ? pageWidth
+					: pageWidth - marginLeft - lengthPt(spm.getAttribute("margin-right"));
+			if (!(within > 0)) return false;
+			double at;
+			if ("center".equals(align)) at = Math.max(0, (within - w) / 2);
+			else if ("end".equals(align)) at = Math.max(0, within - w);
+			else at = start;
+			boxLeft = ("page".equals(hAnchor) ? -marginLeft : 0) + at;
+		}
 
 		// a zero-height wrapper holding an absolutely positioned container (the shape of positioned()): the number is
 		// drawn at the wrapper's top and nothing in the flow overflows (a zero-height container holding the block in
@@ -1823,18 +1851,25 @@ public final class WordLayoutFixups {
 		} else {
 			frame.getParentNode().insertBefore(wrapper, frame);
 		}
-		Element abs = positioned(doc, frame, left, 0, 0, 0);
-		abs.setAttribute("right", pt(right));
+		// w:y: from the next paragraph's line, down or up (fs02, fs03)
+		Element abs = Double.isNaN(boxLeft) ? positioned(doc, frame, left, y, 0, 0) : positioned(doc, frame, boxLeft, y, w, 0);
+		if (Double.isNaN(boxLeft)) abs.setAttribute("right", pt(right));
 		abs.setAttribute("start-indent", "0pt");
 		abs.setAttribute("end-indent", "0pt");
 		wrapper.appendChild(abs);
 		for (String a : new String[] { "margin-left", "margin-right", "text-indent", "space-before",
-				"space-before.conditionality", "space-after", "space-after.conditionality", "text-align-last" }) {
+				"space-before.conditionality", "space-after", "space-after.conditionality" }) {
 			frame.removeAttribute(a);
 		}
-		frame.setAttribute("start-indent", pt(start));
-		frame.setAttribute("end-indent", "0pt");
-		frame.setAttribute("text-align", align);
+		if (Double.isNaN(boxLeft)) {
+			frame.removeAttribute("text-align-last");
+			frame.setAttribute("start-indent", pt(start));
+			frame.setAttribute("end-indent", "0pt");
+			frame.setAttribute("text-align", align);
+		} else {
+			frame.setAttribute("start-indent", "0pt");
+			frame.setAttribute("end-indent", "0pt");
+		}
 		return true;
 	}
 

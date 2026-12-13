@@ -1,6 +1,6 @@
 # CR-099: framed page numbers and header and footer fields, as Word lays them out
 
-Status: DONE 2026-12-11 (phase 5's note acknowledged by both ports, no port work). Phase 1 (framed page numbers) DONE 2026-12-11, gate x664 PASS (§7). D2 to D6 DECIDED
+Status: PHASE 6 step 1 DONE 2026-12-13 (D1 (a): frames with a width or a w:y; round frshapes), step 2 (fs06, a line narrowed beside a wrapping frame) WAITS on the FO renderer (hand-off in §7). Phases 1 to 5 DONE 2026-12-11 (phase 5's note acknowledged by both ports, no port work). Phase 1 (framed page numbers) DONE 2026-12-11, gate x664 PASS (§7). D2 to D6 DECIDED
 2026-12-11 (Jason: "D2 to D6 as recommended; do phase 3"): phase 2's census done, its round dropped; phase 3 DONE
 2026-12-11 (gate x680: 1210 +22, ndb up in 3, nothing down; §7); phase 4 closed as known limits (D4 over PAGE, D5, D6); phase 5's note sent to the ports 2026-12-11,
 both acknowledged the same day (§7). Phase 1 started 2026-12-10 20:57 AEDT (Jason: "D7 as revised; start phase 1"). Proposed
@@ -197,7 +197,7 @@ headers and footers, `docPropertyCachedResult` the body. The frames have none of
 
 | # | Decision | Options | Recommendation |
 |---|---|---|---|
-| D1 | Which frames phase 1 sets on the next line | (a) every frame in a header or footer anchored to the text; (b) Word's page-number form only: no `w:w`, a small `w:y`, a field inside | (b) in phase 1, where gold-w22 measured it; (a) once phase 2's probes of the other shapes agree. **Decided (b), Jason 2026-12-10: "D1 as recommended"** |
+| D1 | Which frames phase 1 sets on the next line | (a) every frame in a header or footer anchored to the text; (b) Word's page-number form only: no `w:w`, a small `w:y`, a field inside | (b) in phase 1, where gold-w22 measured it; (a) once phase 2's probes of the other shapes agree. **Decided (b), Jason 2026-12-10: "D1 as recommended"** **Decided (a), Jason 2026-12-13** ("(a) as recommended", and "CR-099 D1: let's also fix fs06"), on the round frshapes: phase 6. |
 | D2 | Which fields a header or footer evaluates | (a) every field CR-067's evaluator computes, since Word evaluates every field there; (b) only those gold-w22 measured: DOCPROPERTY, TITLE, SECTION, `=`, IF | **(b). Revised 2026-12-11 on the census (§7):** headers and footers hold little beyond the measured set. DATE and TIME are already evaluated in every part; MERGEFIELD, DOCVARIABLE, SET, PAGEREF and the rest appear in one to four documents each. So (a) would add unmeasured rules (FILENAME and USERNAME differ from Word's anyway) for nothing the census shows, and the fields need no more probing. Was: (a), once phase 2's round had measured the rest. **Decided as recommended, Jason 2026-12-11: "D2 to D6 as recommended"** |
 | D3 | A field that fails in a header or footer | (a) Word's error text ("Error! Unknown document property name."); (b) the stored result, CR-067 D5 | (a): it is what Word prints, and what moves 1210's lines (the error text wraps in a header cell, and the body is 21 to 23pt lower). **Confirmed 2026-12-11, with a conversion-report warning naming the property,** so a caller can find it, as CR-089's reports do. The census finds the case in 1210 alone among the corpora. **Decided as recommended, Jason 2026-12-11: "D2 to D6 as recommended"** |
 | D4 | Formulas over NUMPAGES, SECTIONPAGES or PAGE | (a) a fork extension: a page expression resolved at layout; (b) a first layout for the page count (covers NUMPAGES only, at a second render's cost); (c) leave them stored | **Revised 2026-12-11 on the census:** over PAGE, (c): none in the corpora or ndb, so no fork extension. Over NUMPAGES alone, 9405 is the only document (`= { NUMPAGES } - Ignore`, three footers): (b) through the two-pass render docx4j already has, with no new pass and no fork. Since 76235a13c the first pass counts the pages in the conversion's own fonts, and the second prints them through placeholders, each in its field's format. In phase 3 if it fits the placeholder lookup, else (c), a known limit. Was: decide on the census. **Decided as recommended, Jason 2026-12-11: "D2 to D6 as recommended"** |
@@ -330,6 +330,62 @@ point, not in a cell, a block after it). `docx4j-export-fo/docs/word-layout-rule
      fields; its "stale PAGE number" accident hints that the text save writes a header's PAGE as stored, but says nothing
      of the rest. Word's text save of gold-w22's footer-field-docprop and -calc probes would settle it: a bridge round,
      Jason's word. Until then the profile stays as it is, and the Python port's `options.py` follows docx4j.
+
+### Phase 6: D1 (a), the remaining frame shapes (2026-12-13)
+
+Jason, 2026-12-13, on the round tier2's t2f03 having moved the rule past the page-number form: "Keep it and run the
+dropped round for the remaining shapes, then decide on (a)"; and on the round's readings: (a) as recommended, and
+"CR-099 D1: let's also fix fs06".
+
+**The round frshapes** (`docx4j-layout-fidelity/tools/word_frame_shapes_probes.py`; Word 365 for Windows, Word for Mac
+within 0.24pt; A4, 72pt margins, header and footer 35.4, Normal Aptos 12). Unless stated the frame is `<w:framePr
+w:wrap="around" w:vAnchor="text" w:hAnchor="margin" w:xAlign="right"/>` holding "Footer: framed text.", followed by a
+plain paragraph. Baselines from the page's top; x is where the frame's text starts:
+
+| probe | shape | Word: frame; the next paragraph | docx4j before phase 6 | after step 1 |
+|---|---|---|---|---|
+| fs01 | `w:w="1440"` | 792.96 and 810.00 at x 451.37 (wrapped in 72pt); 792.96 | in the flow: 767.83 at 72; 792.80 | 792.80 and 809.77 at 451.30; 792.80 |
+| fs02 | `w:y="360"` | 810.96; 792.96 | in the flow: 767.83; 792.80 | 810.80; 792.80 |
+| fs03 | `w:y="-360"` | 774.96; 792.96 | in the flow: 767.83; 792.80 | 774.80; 792.80 |
+| fs04 | the frame's text 16pt | 796.80; 792.96 | 796.55; 792.80 | the same |
+| fs05 | the frame's text 8pt | 789.12; 792.96 | 789.04; 792.80 | the same |
+| fs06 | a long next paragraph | 759.10 at 422.09, beside the next paragraph's first line; its lines 759.10, 776.16, 792.96 | 775.83, over the first of two lines (775.83, 792.80) | the same: step 2 |
+| fs07 | `w:vAnchor="margin" w:y="0"` | 83.30 (the margin's top); 792.96 | 83.27; 792.80 (positioned) | the same |
+| fs08 | `w:vAnchor="page" w:y="16000"` | 811.44; 792.96 | 811.27; 792.80 (positioned) | the same |
+| fs09 | a frame of two paragraphs | in the flow at the left: 743.02, 768.00; 792.96 | 742.86, 767.83; 792.80 (in the flow) | the same |
+| fs10 | the frame alone | 817.92 | 817.77 | the same |
+| fs11 | `w:hAnchor="page" w:x="8971"`, no xAlign | 792.96 at 448.73; 792.96 | 792.80 at 448.55 | the same |
+| fs12 | `w:wrap="none" w:xAlign="center"` | 792.96 at 247.06; 792.96 | 792.80 at 246.94 | the same |
+| hs01 | in a header | 46.58 at 417.29; 46.58; the body 83.30 | 46.67 at 417.20; 46.67 | the same |
+| hs02 | in a header, `w:w="1440"` | 46.58 and 63.62 at 451.37; 46.58; the body 83.30 | in the flow: 46.67; 71.64; the body 96.60 | 46.67 and 63.64 at 451.30; 46.67; 83.27 |
+
+**Step 1, done** (D1 (a)): `WordLayoutFixups.pageNumberFrameOnNextLine` takes a frame with a `w:w` (a box that wide
+at its place across what it is aligned in, the text wrapped inside by the paragraph's own alignment, running on below
+the line without adding to the region's height) and with any `w:y` (the container's offset from the next paragraph's
+line). Kept: one paragraph (fs09 shows Word does not set a two-paragraph frame beside anything), not in a table cell,
+a block or nothing after it. `FrameShapesPdfTest`, the 14 probes as fixtures, fs06 ignored until step 2. Not measured:
+a frame with both a width and a `w:y`, a table after the frame, Word for Mac from fs07 on.
+
+**Step 2, fs06: a hand-off to the FO renderer** (Jason's standing preference since tier-2 item 5: no docx4j-side
+workaround for what is the line manager's). docx4j cannot say it in FO: a side float is not laid out in static content,
+the renderer's obstacles (`fox:wrap`, fop/CR-024) are read in the body's flow only, and its region-wrapped shapes
+(fop/CR-048) move the body's edge, not the region's own lines.
+
+- *Shape, as docx4j writes it now* (fs06's footer; `target` FO of step 1): the frame is an absolutely positioned
+  `fo:block-container` (`absolute-position="absolute" top="<w:y>" left=.. right=..`, no width where the frame states
+  none, so it is as wide as the region and its block is `text-align="end"`) inside a zero-height `fo:block-container`
+  which is the first child of the next paragraph's `fo:block`, in `fo:static-content` (`xsl-region-after-*`).
+- *What Word does*: the frame is as wide as its text (101.2pt: "Footer: framed text." from x 422.09 to the right
+  margin, 523.3) and one line high, at the top of the next paragraph; that paragraph's first line is laid in what is
+  left beside it (72 to about 413, the frame's edge less `w:hSpace`, here none stated: Word's own gap is to be read
+  from the golden) and its later lines at full width. So the footer is three lines (759.10, 776.16, 792.96) where the
+  unnarrowed paragraph is two, and, being a footer, it grows upward.
+- *What is asked*: lines of a static content's block laid round a positioned container in that static content which
+  says so (`fox:wrap="square"` with `fox:wrap-sides` and `fox:wrap-distances`, as in the body), the container's
+  extent being its content's where it states no width. docx4j would then mark the frame's container where the frame's
+  `w:wrap` is around, auto, tight or through, and leave it unmarked for none (fs12: Word lays the text under it).
+- *Check*: `FrameShapesPdfTest.besideALongNextParagraph` (ignored now) holds Word's 759.10 for the first line and the
+  frame; the footer's three baselines above are the fuller check.
 
 ## 8. Risks
 

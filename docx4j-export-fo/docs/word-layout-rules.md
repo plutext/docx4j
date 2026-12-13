@@ -6246,6 +6246,21 @@ the page's top left:
 - **A footer's text-anchored frame with no width is set on the next paragraph's line**
   (t2f03), as Word's page-number frame is (CR-099 phase 1, `pageNumberFrameOnNextLine`), whose
   rule was held to frames holding a page number until a frame of text was measured.
+- <a id="s95hfshapes"></a>**So is one with a width, and one with a `w:y`** (CR-099 phase 6,
+  round frshapes, `word_frame_shapes_probes.py`, Word 365 for Windows 2026-12-13, Word for Mac
+  within 0.24pt). `w:w="1440"`: a box 72pt wide at the right, on the next paragraph's line,
+  its text wrapped inside it and running on below without adding to the footer (fs01: 792.96
+  and 810.00 at x 451.37, the next paragraph 792.96; docx4j 792.80 and 809.77 at 451.30, where
+  it had left the frame in the flow, 767.83); in a header the same (hs02: 46.58 and 63.62, the
+  body at 83.30; docx4j's header had been two lines and the body at 96.60). `w:y`: that far
+  from the next paragraph's line (fs02, 360: 810.96; fs03, -360: 774.96; docx4j 810.80 and
+  774.80). The frame's text at another size has its line's top on the next line's (fs04, 16pt:
+  796.80; fs05, 8pt: 789.12). **A frame of two paragraphs is not set beside anything**: Word
+  draws it in the flow at the left (fs09: 743.02, 768.00, then 792.96), and so does docx4j.
+  **Not built**: the next paragraph's first line narrowed beside a wrapping frame (fs06: Word's
+  footer three lines, 759.10 / 776.16 / 792.96, the frame beside the first; docx4j two, the
+  frame over the first) - lines laid round an object in a header or footer are the renderer's
+  (CR-099 phase 6, step 2). `FrameShapesPdfTest`.
 
 The container of a frame aligned to the bottom or the centre is the whole of what it is
 aligned in - the page, or the page between its margins - with `display-align` placing the
