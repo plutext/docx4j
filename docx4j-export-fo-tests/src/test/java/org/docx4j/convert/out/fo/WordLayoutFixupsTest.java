@@ -1635,19 +1635,68 @@ public class WordLayoutFixupsTest {
 	}
 
 	/**
-	 * At a cell's edges w:contextualSpacing drops the space only where the cell holds a
-	 * single paragraph.  Where it holds several, there is no next paragraph for the
-	 * "same style" test to be about and Word applies the last one's space-after:
-	 * measured, Word's row pitch 25.0pt against the 19.9 suppressing it gave.
+	 * w:contextualSpacing pairs paragraphs in document order through a table's cells (round tier2, t2c01 to
+	 * t2c05): the paragraph before a table with the first cell's first, a cell's last with the next cell's
+	 * first, and the paragraphs either side of a table not with each other.
+	 * @since 17.3.9
 	 */
 	@Test
-	public void contextualSpacingAtCellEdgesOnlyForASingleParagraphCell() {
+	public void contextualSpacingThroughATablesCells() {
+		String p = "<fo:block docx4j-pstyle=\"%s\" docx4j-contextual=\"1\" space-before=\"10pt\" space-after=\"10pt\">%s</fo:block>";
+		String cell = "<fo:table-cell>" + p + p + "</fo:table-cell>";
+		String table = "<fo:block><fo:table><fo:table-body>"
+				+ "<fo:table-row>" + String.format(cell, "C", "r1c1a", "C", "r1c1b") + String.format(cell, "C", "r1c2a", "C", "r1c2b") + "</fo:table-row>"
+				+ "<fo:table-row>" + String.format(cell, "C", "r2c1a", "C", "r2c1b") + String.format(cell, "C", "r2c2a", "C", "r2c2b") + "</fo:table-row>"
+				+ "</fo:table-body></fo:table></fo:block>";
+		// t2c01: all of one style
+		String out = WordLayoutFixups.apply(flow(String.format(p, "C", "before") + table + String.format(p, "C", "after")), 15);
+		assertEquals("before", "10pt/0pt", spaces(out, "before"));
+		assertEquals("r1c1a", "0pt/0pt", spaces(out, "r1c1a"));
+		assertEquals("r1c1b", "0pt/0pt", spaces(out, "r1c1b"));
+		assertEquals("r1c2a", "0pt/0pt", spaces(out, "r1c2a"));
+		assertEquals("r1c2b: the row's end mark follows", "0pt/10pt", spaces(out, "r1c2b"));
+		assertEquals("r2c1a: the row's end mark precedes", "10pt/0pt", spaces(out, "r2c1a"));
+		assertEquals("r2c2a", "0pt/0pt", spaces(out, "r2c2a"));
+		assertEquals("r2c2b", "0pt/10pt", spaces(out, "r2c2b"));
+		assertEquals("after", "10pt/10pt", spaces(out, "after"));
+		// t2c05 (and t2c04, the styles the other way round): another style outside
+		out = WordLayoutFixups.apply(flow(String.format(p, "B", "before") + table + String.format(p, "B", "after")), 15);
+		assertEquals("before", "10pt/10pt", spaces(out, "before"));
+		assertEquals("r1c1a", "10pt/0pt", spaces(out, "r1c1a"));
+		assertEquals("r1c2a", "0pt/0pt", spaces(out, "r1c2a"));
+		assertEquals("after: not the neighbour of the paragraph before the table", "10pt/10pt", spaces(out, "after"));
+	}
+
+	/** "space-before/space-after" of the block holding this text */
+	private static String spaces(String fo, String text) {
+		int t = fo.indexOf(">" + text + "<");
+		String tag = fo.substring(fo.lastIndexOf("<fo:block", t), t);
+		java.util.regex.Matcher b = java.util.regex.Pattern.compile("space-before=\"([^\"]*)\"").matcher(tag);
+		java.util.regex.Matcher a = java.util.regex.Pattern.compile("space-after=\"([^\"]*)\"").matcher(tag);
+		return (b.find() ? b.group(1) : "") + "/" + (a.find() ? a.group(1) : "");
+	}
+
+	/**
+	 * A table row's end mark is a paragraph of the default style, the neighbour of the row's last paragraph
+	 * (17.3.9; until then a cell's edges cancelled the space of the cell's only paragraph, whatever its style).
+	 * A contextual paragraph of the default style loses its space after there - measured, a planner's rows of
+	 * single Normal paragraphs at Word's 10.1pt pitch - and one of another style keeps it: measured, Word's row
+	 * pitch 25.0pt where cells end in a List Paragraph, against the 19.9 suppressing it gave, and round tier2's
+	 * t2c01.
+	 */
+	@Test
+	public void contextualSpacingAtARowsEndMark() {
 		String one = "<fo:table><fo:table-body><fo:table-row><fo:table-cell>"
-				+ "<fo:block docx4j-pstyle=\"L\" docx4j-contextual=\"1\" space-before=\"10pt\" space-after=\"10pt\">only</fo:block>"
+				+ "<fo:block docx4j-pstyle=\"%s\" %s docx4j-contextual=\"1\" space-before=\"10pt\" space-after=\"10pt\">only</fo:block>"
 				+ "</fo:table-cell></fo:table-row></fo:table-body></fo:table>";
-		String outOne = WordLayoutFixups.apply(flow(one), 15);
-		assertTrue("a single contextual paragraph loses both: " + outOne,
-				outOne.contains("space-before=\"0pt\"") && outOne.contains("space-after=\"0pt\""));
+		String outOne = WordLayoutFixups.apply(flow(String.format(one, "", "")), 15);
+		assertTrue("a contextual paragraph of the default style loses its space after: " + outOne,
+				outOne.contains("space-after=\"0pt\""));
+		outOne = WordLayoutFixups.apply(flow(String.format(one, "Normal", "docx4j-pstyle-default=\"1\"")), 15);
+		assertTrue("the default style stated: " + outOne, outOne.contains("space-after=\"0pt\""));
+		assertFalse("the hint is taken off: " + outOne, outOne.contains("docx4j-pstyle-default"));
+		outOne = WordLayoutFixups.apply(flow(String.format(one, "L", "")), 15);
+		assertTrue("one of another style keeps it: " + outOne, outOne.contains("space-after=\"10pt\""));
 
 		String many = "<fo:table><fo:table-body><fo:table-row><fo:table-cell>"
 				+ "<fo:block docx4j-pstyle=\"L\" docx4j-contextual=\"1\" space-before=\"10pt\" space-after=\"10pt\">a</fo:block>"

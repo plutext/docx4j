@@ -99,6 +99,20 @@ public class XsltFOFunctions {
     }
 	
 
+	/** Whether styleId is the document's default paragraph style, stated on a paragraph.  @since 17.3.9 */
+	private static boolean isDefaultParagraphStyle(WordprocessingMLPackage wmlPackage, String styleId) {
+		if (styleId == null || styleId.isEmpty() || wmlPackage == null) return false;
+		try {
+			org.docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart sdp
+				= wmlPackage.getMainDocumentPart().getStyleDefinitionsPart(false);
+			if (sdp == null) return false;
+			org.docx4j.wml.Style def = sdp.getDefaultParagraphStyle();
+			return def != null && styleId.equals(def.getStyleId());
+		} catch (RuntimeException e) {
+			return false;
+		}
+	}
+
 	public static DocumentFragment getLayoutMasterSetFragment(AbstractWmlConversionContext context) {
 		return LayoutMasterSetBuilder.getLayoutMasterSetFragment(context);
 	}
@@ -2296,6 +2310,9 @@ public class XsltFOFunctions {
 				// (until 17.3.1 a heading in a table cell was invisible to STYLEREF: CR-030 D7)
 				String hintStyle = sourceStyleOf(wmlPackage, pStyleVal);
 				foBlockElement.setAttribute(WordLayoutFixups.HINT_PSTYLE, hintStyle==null ? "" : hintStyle);
+				if (isDefaultParagraphStyle(wmlPackage, hintStyle)) {
+					foBlockElement.setAttribute(WordLayoutFixups.HINT_PSTYLE_DEFAULT, "1");
+				}
 				if (pPr!=null && pPr.getContextualSpacing()!=null && pPr.getContextualSpacing().isVal()) {
 					foBlockElement.setAttribute(WordLayoutFixups.HINT_CONTEXTUAL, "1");
 				}

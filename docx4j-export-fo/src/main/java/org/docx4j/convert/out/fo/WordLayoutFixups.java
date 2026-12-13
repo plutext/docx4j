@@ -96,6 +96,10 @@ public final class WordLayoutFixups {
 	 *  @since 17.3.9 */
 	public static final String HINT_RSTYLE = "docx4j-rstyle";
 	public static final String HINT_CONTEXTUAL = "docx4j-contextual";
+	/** "1" on a paragraph whose {@link #HINT_PSTYLE} names the document's default paragraph style: for
+	 *  contextual spacing it is of one style with a paragraph which states none, and with a table row's
+	 *  end mark.  @since 17.3.9 */
+	public static final String HINT_PSTYLE_DEFAULT = "docx4j-pstyle-default";
 	/** "b", "a" or "ba": which of the paragraph's spacings are HTML auto spacing. */
 	public static final String HINT_AUTOSPACING = "docx4j-autospacing";
 	/** "1" on the paragraph block of a list item. */
@@ -6972,6 +6976,7 @@ public final class WordLayoutFixups {
 		for (Element block : elements(doc, "block")) {
 			block.removeAttribute(HINT_PSTYLE);
 			block.removeAttribute(HINT_CONTEXTUAL);
+			block.removeAttribute(HINT_PSTYLE_DEFAULT);
 			block.removeAttribute(HINT_AUTOSPACING);
 			block.removeAttribute(HINT_LIST);
 			block.removeAttribute(HINT_LINE_BOX);
@@ -7081,8 +7086,29 @@ public final class WordLayoutFixups {
 	 * no space between two paragraphs of the same style when either has it
 	 * (ECMA-376 17.3.1.9 describes the flagged paragraph's own spacing; Word also
 	 * drops the neighbour's, measured).
-	 * Neighbours are the consecutive paragraphs of a flow or of a table cell; a list
-	 * item's paragraph is the block inside its list-item-body.
+	 * Neighbours are consecutive paragraphs in document order; a list item's paragraph
+	 * is the block inside its list-item-body.
+	 *
+	 * <p><b>A table's cells are read through, in document order, with each row's end mark
+	 * as a paragraph of the default style</b> (since 17.3.9).  The paragraph before a table
+	 * is the neighbour of the first cell's first paragraph; a cell's last paragraph of the
+	 * next cell's first; the last cell's last paragraph of the row's end mark, which is the
+	 * neighbour of the next row's first paragraph, or of the paragraph after the table.
+	 * Measured (round tier2, t2c01..t2c05, Word 365 for Windows, Word for Mac within 0.25pt;
+	 * styles Ctx and Ctx2 = 10pt before and after, exact 12pt lines, w:contextualSpacing;
+	 * a paragraph, a 2x2 table of two-paragraph cells, a paragraph):
+	 * all Ctx (t2c01), the first cell's first baseline is 12.48 below the paragraph before
+	 * (line + border: both spaces gone), column 2 starts level with it in row 1 and 10.08
+	 * <em>above</em> column 1 in row 2 (172.61 against 182.69: column 1 follows the row mark
+	 * and keeps its space before, column 2 follows column 1's last paragraph and loses it),
+	 * and the paragraph after is 22.58 below the last row (its space before kept).  Cells Ctx
+	 * between NoCtx or Ctx2 paragraphs (t2c03, t2c05) keep the space at the table's top; Ctx
+	 * paragraphs round a NoCtx table (t2c04) keep theirs, where docx4j had paired them with
+	 * each other across the table.  That the row's end mark is of the default paragraph style
+	 * is not measured by those probes (they show only that a Ctx paragraph next to it keeps
+	 * its space); it is what the planner of {@link #contextualSpacingAlong} needs, whose
+	 * single contextual Normal paragraphs lose their space after in every cell, the row's
+	 * last included.</p>
 	 */
 	static void applyContextualSpacing(Document doc) {
 		applyContextualSpacing(doc, org.docx4j.model.CompatibilityOptions.ofMode(15));
@@ -7100,8 +7126,8 @@ public final class WordLayoutFixups {
 	 * @since 17.1.0
 	 */
 	static void applyContextualSpacing(Document doc, org.docx4j.model.CompatibilityOptions compat) {
-		boolean cellEdges = true;
-		for (Element flow : elements(doc, "flow")) contextualSpacingAmong(flow, false);
+		java.util.Set<Element> tablesRead = new java.util.HashSet<>();
+		for (Element flow : elements(doc, "flow")) contextualSpacingAmong(flow, tablesRead);
 		/* A header's and a footer's paragraphs too: w:contextualSpacing applies there as in the body.  Measured
 		 * (round header-spacing, Word for Windows and for Mac, 2026-12-13): a header of two paragraphs of one
 		 * style, 10pt before and after, has its baselines 17.04 apart with w:contextualSpacing (whs07: 56.66 and
@@ -7112,11 +7138,18 @@ public final class WordLayoutFixups {
 		for (Element sc : elements(doc, "static-content")) {
 			String name = sc.getAttribute("flow-name");
 			if (name.startsWith("xsl-region-before") || name.startsWith("xsl-region-after")) {
-				contextualSpacingAmong(sc, false);
+				contextualSpacingAmong(sc, tablesRead);
 			}
 		}
-		for (Element span : spanAllBlocks(doc)) contextualSpacingAmong(span, false);
-		for (Element cell : elements(doc, "table-cell")) contextualSpacingAmong(cell, cellEdges);
+		for (Element span : spanAllBlocks(doc)) contextualSpacingAmong(span, tablesRead);
+		/* A table none of those reached (in a list item, a footnote, a text box ..): its cells among
+		 * themselves, in document order (an outer table comes before the tables in its cells). */
+		for (Element table : elements(doc, "table")) {
+			if (tablesRead.contains(table)) continue;
+			List<Element> seq = new ArrayList<>();
+			contextualTable(table, seq, tablesRead);
+			contextualSpacingAlong(seq);
+		}
 	}
 
 	/**
@@ -7259,34 +7292,77 @@ public final class WordLayoutFixups {
 	}
 
 	/**
-	 * @param cellEdges the container is a table cell, whose top and bottom edges are
-	 *        themselves boundaries a contextual paragraph's space is dropped at.  The
-	 *        pairwise loop below stops one short of the end, so a cell holding a
-	 *        <em>single</em> paragraph was never examined at all - and
-	 *        {@link #retainSpacingAtCellEdges} then pinned that paragraph's docDefaults
-	 *        space-after to the cell bottom.  Measured on a compat-15 planner whose
-	 *        cells hold one contextual paragraph each: Word's row pitch is 10.1pt (the
-	 *        9.199pt line box plus w:trHeight 199) and docx4j's was 19.9pt, on every row
-	 *        of 37 Word pages, which came out as 43.
+	 * The paragraphs of a container in document order, its tables' cells read through, with a null
+	 * for each table row's end mark.  As {@link #paragraphBlocks}, but for the tables.
 	 */
-	private static void contextualSpacingAmong(Element container, boolean cellEdges) {
-		List<Element> paras = paragraphBlocks(container);
-		/* Only a cell holding a *single* paragraph, which is the shape this was measured
-		 * on.  Where the cell holds several, Word applies the last one's space-after at
-		 * the cell bottom - there is no next paragraph for the "same style" test to be
-		 * about: measured on a document whose cells end in a bulleted List Paragraph
-		 * with w:contextualSpacing and w:after="200", Word's row pitch is 25.0pt and
-		 * suppressing it gave us 19.9.  @since 17.1.0 */
-		if (cellEdges && paras.size() == 1) {
-			Element only = paras.get(0);
-			if ("1".equals(only.getAttribute(HINT_CONTEXTUAL))) {
-				only.setAttribute("space-before", "0pt");
-				only.setAttribute("space-after", "0pt");
+	private static void contextualSequence(Element container, List<Element> seq, java.util.Set<Element> tablesRead) {
+		NodeList children = container.getChildNodes();
+		for (int i = 0; i < children.getLength(); i++) {
+			Node n = children.item(i);
+			if (!(n instanceof Element)) continue;
+			Element el = (Element) n;
+			if (isFo(el, "table")) {
+				contextualTable(el, seq, tablesRead);
+				continue;
+			}
+			// a borders/shading container, or the block a table is wrapped in (see paragraphBlocks)
+			if (isFo(el, "block") && !el.hasAttribute(HINT_PSTYLE) && !"all".equals(el.getAttribute("span"))) {
+				List<Element> inner = new ArrayList<>();
+				contextualSequence(el, inner, tablesRead);
+				if (!inner.isEmpty()) { seq.addAll(inner); continue; }
+			}
+			Element p = paragraphBlock(el);
+			if (p != null) seq.add(p);
+		}
+	}
+
+	/** A table's part of {@link #contextualSequence}: each row's cells in order, then its end mark (null). */
+	private static void contextualTable(Element table, List<Element> seq, java.util.Set<Element> tablesRead) {
+		tablesRead.add(table);
+		for (Element part : childElements(table)) {
+			if (!isFo(part, "table-header") && !isFo(part, "table-body") && !isFo(part, "table-footer")) continue;
+			for (Element row : childElements(part)) {
+				if (!isFo(row, "table-row")) continue;
+				for (Element cell : childElements(row)) {
+					if (isFo(cell, "table-cell")) contextualSequence(cell, seq, tablesRead);
+				}
+				seq.add(null);
 			}
 		}
-		for (int i = 0; i + 1 < paras.size(); i++) {
-			Element a = paras.get(i), b = paras.get(i + 1);
-			String sa = a.getAttribute(HINT_PSTYLE), sb = b.getAttribute(HINT_PSTYLE);
+	}
+
+	private static void contextualSpacingAmong(Element container, java.util.Set<Element> tablesRead) {
+		List<Element> seq = new ArrayList<>();
+		contextualSequence(container, seq, tablesRead);
+		contextualSpacingAlong(seq);
+	}
+
+	/** The style two paragraphs are compared by: "" for the default paragraph style, stated or not, and for
+	 *  a row's end mark (null). */
+	private static String contextualStyle(Element p) {
+		if (p == null || "1".equals(p.getAttribute(HINT_PSTYLE_DEFAULT))) return "";
+		return p.getAttribute(HINT_PSTYLE);
+	}
+
+	/**
+	 * @param seq paragraphs in document order, null for a table row's end mark
+	 *        ({@link #contextualSequence}).
+	 *
+	 * <p>Until 17.3.9 a cell's edges were boundaries: its paragraphs were paired among
+	 * themselves only, and the <em>only</em> paragraph of a cell lost its space if it was
+	 * contextual.  Both measurements that rule rested on are the row-mark rule's.  A
+	 * compat-15 planner whose cells hold one contextual Normal paragraph each against 10pt
+	 * of docDefaults space-after: Word's row pitch is 10.1pt (the 9.199pt line box plus
+	 * w:trHeight 199) where docx4j's was 19.9pt, 37 Word pages coming out as 43 - each
+	 * paragraph's neighbour is the next cell's Normal paragraph or the row's end mark, of
+	 * the same style.  A document whose cells end in a bulleted List Paragraph with
+	 * w:contextualSpacing and w:after="200": Word's row pitch is 25.0pt and suppressing the
+	 * space gave 19.9 - the row's end mark is not a List Paragraph.</p>
+	 */
+	private static void contextualSpacingAlong(List<Element> seq) {
+		for (int i = 0; i + 1 < seq.size(); i++) {
+			Element a = seq.get(i), b = seq.get(i + 1);
+			if (a == null && b == null) continue; // a row with no paragraph
 			/* Two paragraphs which state no w:pStyle are both of the default style, so
 			 * they are "of the same style" and w:contextualSpacing pairs them.  The hint
 			 * is "" for such a paragraph (XsltFOFunctions), and treating "" as "unknown"
@@ -7295,13 +7371,14 @@ public final class WordLayoutFixups {
 			 * baselines is 93.9 / 103.0 / 112.3 / 121.5 where ours split into 93.6 /
 			 * 102.8 / 112.0 against 92.8 / 102.0 / 111.2 - +9.9pt - and 37 Word pages
 			 * came out as 39.  @since 17.1.0 */
-			if (sa == null || sb == null || !sa.equals(sb)) continue;
+			if (!contextualStyle(a).equals(contextualStyle(b))) continue;
 			// Measured (Word 365): the gap is zero when EITHER paragraph has it, not
 			// just the side the spec's wording suggests: a contextual paragraph followed
 			// by a non-contextual one of the same style with 12pt before got no gap.
-			if ("1".equals(a.getAttribute(HINT_CONTEXTUAL)) || "1".equals(b.getAttribute(HINT_CONTEXTUAL))) {
-				a.setAttribute("space-after", "0pt");
-				b.setAttribute("space-before", "0pt");
+			if ((a != null && "1".equals(a.getAttribute(HINT_CONTEXTUAL)))
+					|| (b != null && "1".equals(b.getAttribute(HINT_CONTEXTUAL)))) {
+				if (a != null) a.setAttribute("space-after", "0pt");
+				if (b != null) b.setAttribute("space-before", "0pt");
 			}
 		}
 	}

@@ -38,7 +38,14 @@ public class ContextualSpacingInCellTest extends AbstractXSLFOTest {
 	private static final String SECT_PR = "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/>"
 			+ "<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\"/></w:sectPr>";
 
+	/** Of the default paragraph style, as the planner's are: the style of the row's end mark, its neighbour
+	 *  (17.3.9; until then this stated the style Cell, and a cell's edge was itself what cancelled the space) */
 	private static final String CONTEXTUAL_P =
+			"<w:p><w:pPr><w:contextualSpacing/></w:pPr>"
+			+ "<w:r><w:t>one paragraph in this cell</w:t></w:r></w:p>";
+
+	/** Of another style than the row's end mark */
+	private static final String CONTEXTUAL_OTHER_STYLE_P =
 			"<w:p><w:pPr><w:pStyle w:val=\"Cell\"/><w:contextualSpacing/></w:pPr>"
 			+ "<w:r><w:t>one paragraph in this cell</w:t></w:r></w:p>";
 
@@ -103,7 +110,7 @@ public class ContextualSpacingInCellTest extends AbstractXSLFOTest {
 
 	private void theOnlyParagraphOfACellIsSeen(int flags) throws Exception {
 		Element block = cellBlock(pkg(CONTEXTUAL_P), flags);
-		assertEquals("w:contextualSpacing must cancel the space at the cell's bottom edge",
+		assertEquals("w:contextualSpacing must cancel the space before the row's end mark",
 				"0pt", block.getAttribute("space-after"));
 		assertEquals("and nothing should be pinning it there",
 				"", block.getAttribute("space-after.conditionality"));
@@ -117,6 +124,23 @@ public class ContextualSpacingInCellTest extends AbstractXSLFOTest {
 	@Test
 	public void theOnlyParagraphOfACellIsSeenXslt() throws Exception {
 		theOnlyParagraphOfACellIsSeen(Docx4J.FLAG_EXPORT_PREFER_XSL);
+	}
+
+	/**
+	 * A contextual paragraph of another style than the default keeps its space at the row's end: its neighbour
+	 * there is the row's end mark.  Measured on two-paragraph cells (round tier2, t2c01:
+	 * {@code ContextualSpacingTablePdfTest}); for a cell's only paragraph it is what that rule gives, not
+	 * measured by itself.
+	 * @since 17.3.9
+	 */
+	@Test
+	public void ofAnotherStyleThanTheRowMarkTheSpaceIsRetained() throws Exception {
+		for (int flags : new int[] { Docx4J.FLAG_NONE, Docx4J.FLAG_EXPORT_PREFER_XSL }) {
+			Element block = cellBlock(pkg(CONTEXTUAL_OTHER_STYLE_P), flags);
+			assertEquals("retain", block.getAttribute("space-after.conditionality"));
+			assertTrue("the docDefaults 10pt should still be there, not " + block.getAttribute("space-after"),
+					block.getAttribute("space-after").startsWith("10"));
+		}
 	}
 
 	/** Without w:contextualSpacing the space is kept, and pinned, as &#xa7;3.5 says. */

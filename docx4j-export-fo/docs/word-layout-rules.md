@@ -1180,20 +1180,59 @@ are below mode 15 with a cell paragraph carrying `w:after`; a handful of them, w
 were the right height only because the space was missing, gain a page where their last
 row now spills. XSL-FO drops space at the end of a
 reference area, so `WordLayoutFixups` pins it there with
-`space-after.conditionality="retain"` - and the cell's edges are boundaries
-`w:contextualSpacing` cancels the space at, the **only** paragraph of a cell included,
-whatever **`w:compat/w:allowSpaceOfSameStyleInTable`** says: the compat-breaks probe
+`space-after.conditionality="retain"` - unless `w:contextualSpacing` cancels it (next), whatever
+**`w:compat/w:allowSpaceOfSameStyleInTable`** says: the compat-breaks probe
 pair, identical but for that flag, renders identically in Word 365 (row pitch 13.7pt
 either way), so the flag is resolved but ignored ([§1.6](#s16settings)).
-Cancelling it walked the cell's paragraphs in pairs, so a single-paragraph cell was never
-examined at all: measured on a planner whose cells hold one contextual paragraph each
-against docDefaults `w:after="200"`, Word's row pitch is 10.1pt (the 9.199pt line box plus
-`w:trHeight` 199) and docx4j's was 19.9pt, +9.0pt on the first row and +9.5 on every row
-after it - 37 Word pages came out as 43. It is the **only** paragraph of a cell because
-where the cell holds several there is no next paragraph for the "same style" test to be
-about, and Word applies the last one's space-after: measured on a document whose cells end
-in a bulleted List Paragraph carrying `w:contextualSpacing` and `w:after="200"`, Word's row
-pitch is 25.0pt and suppressing the space gave 19.9.
+
+<a id="s33ctxtable"></a>**`w:contextualSpacing` reads through a table's cells, in document
+order, with each row's end mark as a paragraph.** A paragraph's neighbours are the paragraphs
+before and after it in the document, cell boundaries or not: the paragraph before a table and
+the first cell's first paragraph; a cell's last paragraph and the next cell's first; the row's
+last paragraph and the row's end mark; that mark and the next row's first paragraph, or the
+paragraph after the table. Two paragraphs either side of a table are not neighbours. Measured
+(round tier2, `word_tier2_probes.py` t2c01 to t2c05, Word 365 for Windows 2026-12-13, Word for
+Mac within 0.25pt): a paragraph in style B, a 2x2 table (single borders) whose cells hold two
+paragraphs in style C, a paragraph in B, a reference line; Ctx and Ctx2 are 10pt before and
+after, exact 12pt lines, contextual; NoCtx the same without it. Baselines, in points from the
+page's top (before; r1c1 a, r1c2 a; r1 b; r2c1 a, r2c2 a; r2c1 b, r2c2 b; after; reference):
+
+| probe | B, C | Word | docx4j until 17.3.9 | docx4j 17.3.9 |
+|---|---|---|---|---|
+| t2c01 | Ctx, Ctx | 125.57; 138.05, 138.05; 150.05; 182.69, 172.61; 194.69, 184.61; 217.27; 239.11 | 125.17; 147.67 both; 159.67; 192.17 both; 204.17 both; 226.67; 248.67 | below "before": 12.50, 12.50; 24.50; 57.00, 47.00; 69.00, 59.00; 91.50; 113.50 (Word 12.48, 12.48; 24.48; 57.12, 47.04; 69.12, 59.04; 91.70; 113.54) |
+| t2c02 | NoCtx, NoCtx | 108.50; 141.17 both; 163.01; 195.65 both; 217.75 both; 250.15; 272.23 | within 0.5 | 108.20; 140.70 both; 162.70; 195.20 both; 217.20 both; 249.70; 271.70 |
+| t2c03 | NoCtx, Ctx | 108.50; 141.17, 131.09; 153.17, 143.09; 175.73, 165.65; 187.73, 177.65; 210.31; 232.15 | 108.20; 140.70 both; 152.70; 185.20 both; 197.20 both; 229.70; 251.70 | 108.20; 140.70, 130.70; 152.70, 142.70; 175.20, 165.20; 187.20, 177.20; 209.70; 231.70 |
+| t2c04 | Ctx, NoCtx | as t2c02 | r1 a 130.70 .. after 229.70 | as t2c02 |
+| t2c05 | Ctx2, Ctx | as t2c03 | 130.70 .. 209.70 | as t2c03 |
+
+So in t2c01 the first cell's first line is 12.48 below the paragraph before the table (the line
+and the border: both spaces gone); the row's last cell keeps its space after and the next row's
+first cell its space before (the row's end mark is between them: 32.64 from r1 b to r2c1 a),
+where column 2, whose neighbour is column 1's last paragraph, starts **10.08 higher** - Word
+does not level a row's cells here; and the paragraph after keeps its space before (22.58).
+In t2c04 nothing is cancelled: until 17.3.9 docx4j passed over the table and paired the two
+paragraphs round it, and read each cell by itself, its edges as boundaries.
+(The 17.3.9 column is the test's render, on the build machine's fonts; t2c01 is given from its
+paragraph before the table because its title line wraps in Word and with Word's faces - 125.17
+in the fs76 gate render - and not there.)
+`WordLayoutFixups.applyContextualSpacing`; `ContextualSpacingTablePdfTest`.
+
+**The row's end mark is taken to be a paragraph of the document's default paragraph style -
+not measured by those probes**, which show only that a Ctx paragraph next to it keeps its space.
+It is what the two earlier measurements need. A planner whose cells hold **one** contextual
+Normal paragraph each against docDefaults `w:after="200"`: Word's row pitch is 10.1pt (the
+9.199pt line box plus `w:trHeight` 199) where docx4j's was 19.9pt, +9.0pt on the first row and
++9.5 on every row after it - 37 Word pages came out as 43; each paragraph's neighbours are the
+next cell's Normal paragraph or the row's Normal mark. A document whose cells end in a bulleted
+List Paragraph carrying `w:contextualSpacing` and `w:after="200"`: Word's row pitch is 25.0pt
+and suppressing the space gave 19.9; the row's mark is not a List Paragraph. (Until 17.3.9 these
+were read as "a cell's edges cancel the space of its only paragraph", whatever its style; a
+cell's only paragraph in a style other than the default now keeps its space at the row's end,
+which is the rule's consequence and not measured by itself.) A paragraph stating the default
+style by name (`w:pStyle w:val="Normal"`) is of one style with one stating none, and with the
+mark. Unmeasured too: the mark's style where the row's paragraphs share another style, a
+vertically merged cell's continuation paragraphs, and a nested table's last row mark against
+the cell's next paragraph (all read by the same rule).
 
 <a id="s33rowtop"></a>**Levelling that space across the row was measured and not shipped.**
 Word appears to start every cell of a row on the same baseline: on a label/value table whose

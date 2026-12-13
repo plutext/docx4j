@@ -38,7 +38,9 @@ public class ContextualSpacingInContainerTest {
 				+ "</w:sectPr></w:body></w:document>";
 		String styles = "<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:docDefaults>"
 				+ "<w:pPrDefault><w:pPr><w:spacing w:after=\"200\" w:line=\"276\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults>"
-				+ "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style></w:styles>";
+				+ "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style>"
+				// defined: a w:pStyle naming no style is the default paragraph style, which w:contextualSpacing pairs with Normal (17.3.9)
+				+ "<w:style w:type=\"paragraph\" w:styleId=\"Heading1\"><w:name w:val=\"heading 1\"/><w:basedOn w:val=\"Normal\"/></w:style></w:styles>";
 		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
 		pkg.getMainDocumentPart().setJaxbElement((Document) XmlUtils.unmarshalString(xml));
 		pkg.getMainDocumentPart().getStyleDefinitionsPart().setJaxbElement((org.docx4j.wml.Styles) XmlUtils.unmarshalString(styles));
