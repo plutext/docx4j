@@ -4384,7 +4384,10 @@ public class XsltFOFunctions {
 	private static void numberingTabLeaderFont(Element leader, Element labelBody,
 			WordprocessingMLPackage wmlPackage) {
 
-		double sizePt = gridSizePt(TableWriter.sizeFor(labelBody));
+		// (the target as the property states it: a setting on the conversion alone is not seen here)
+		boolean mac = org.docx4j.convert.out.fo.comments.CommentMarkup.target(null)
+				== org.docx4j.convert.out.fo.comments.MarkupGeometry.Target.MAC;
+		double sizePt = gridSizePt(TableWriter.sizeFor(labelBody), mac);
 		if (sizePt > 0) {
 			// format() already carries the unit
 			leader.setAttribute("font-size", org.docx4j.fonts.WordLineMetrics.format(sizePt));
@@ -4406,10 +4409,6 @@ public class XsltFOFunctions {
 	 *  @see #numberingTabLeaderFont */
 	private static final String LEADER_FONT = "Arial";
 
-	/** One 1/300 inch, in points: the grid Word's layout - and, measured, the font size it
-	 *  writes into a PDF - works in. */
-	private static final double GRID_PT = 0.24;
-
 	/**
 	 * A font size rounded to Word's 1/300 inch grid, which is the size Word draws at.
 	 *
@@ -4423,12 +4422,15 @@ public class XsltFOFunctions {
 	 * underscore run and Word's. The other kinds round the same either way (the dot 12.78
 	 * or 12.79 cells, the hyphen 15.26 or 15.32).</p>
 	 *
+	 * <p>The grid is the device's ({@link org.docx4j.convert.out.DeviceResolution}): those goldens are a 300 dpi
+	 * printer's, and on a 600 dpi one Word draws 8pt as 8.04 and 16 as 15.96 (round dpiaudit, da05).  Word for
+	 * Mac's is 300.</p>
+	 *
 	 * @since 17.2.0 (CR-001 batch 48 item 2)
 	 */
-	private static double gridSizePt(double sizePt) {
-		if (sizePt <= 0) return sizePt;
-		long cells = Math.round(sizePt / GRID_PT);
-		return cells > 0 ? cells * GRID_PT : sizePt;
+	private static double gridSizePt(double sizePt, boolean mac) {
+		return org.docx4j.convert.out.DeviceResolution.nearestDot(sizePt,
+				mac ? org.docx4j.convert.out.DeviceResolution.DEFAULT_DPI : org.docx4j.convert.out.DeviceResolution.dpi());
 	}
 
 	/**

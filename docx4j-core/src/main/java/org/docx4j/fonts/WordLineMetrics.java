@@ -446,8 +446,20 @@ public final class WordLineMetrics {
 	 * here, switchable, for a round which can measure it against a corpus whose page
 	 * breaks are not already decided by other errors.
 	 *
+	 * <p><b>Measured since, and it is not what Word does</b> (round dpiaudit, da04, 2026-12-14: paragraphs
+	 * of three to six lines in ten sizes and two faces, on a 300 dpi printer, a 600 dpi one and Word for Mac).  The distance
+	 * between two baselines is a whole number of the device's dots because each line is <em>drawn</em> on a dot,
+	 * not because its height is one: 7pt Aptos (8.545) is 8.40 then 8.64 at 300 dpi and 8.52, 8.52 at 600; and
+	 * down a page of fifty lines Word's paragraphs stay within a dot of where the exact heights put them (rms
+	 * 0.09pt at 300 dpi, 0.06 at 600, 0.14 on the Mac), where heights rounded to the dot leave them up to 1.0pt
+	 * away at 300 dpi (rms 0.51; rounded up or down, 5 to 6pt).  The pitches {@link #GRID_PT}'s table reads as heights
+	 * are such drawn distances.  So the line height stays exact, at any
+	 * {@link org.docx4j.convert.out.DeviceResolution}; the property is kept for comparison only.</p>
+	 *
 	 * @since 17.1.0
+	 * @deprecated since 17.3.9: Word does not round a line's height to the device (see above); leave it off.
 	 */
+	@Deprecated
 	public static final String DEVICE_GRID = "docx4j.fonts.wordLineMetrics.deviceGrid";
 
 	private static boolean deviceGrid() {

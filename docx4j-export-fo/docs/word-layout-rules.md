@@ -174,7 +174,8 @@ key in `docx4j.properties` still wins, and a deployment without either file gets
 | `docx4j.convert.out.fo.wordLayout.emergencyBreak` | `true` | A word too long for a line of its own is broken inside it, at the last character that fits, as Word breaks one (§4.3). `false` paints it whole, off the page, as FOP does. |
 | `docx4j.convert.out.fo.wordLayout.emergencyBreakTolerance` | `72` | How far past the measure, in points, such a word may run before it is broken. 8 is worth about +0.004 of mean line parity but breaks three documents' page counts, whose columns we size wrongly (§4.3). |
 | `docx4j.convert.out.fo.wordLayout.seamBreak` | `true` | A word split across two runs at a hyphen (`foo-` in one `fo:inline`, `bar` in the next) may break after the hyphen, as Word breaks it: FOP flags the penalty it puts at such a seam like a hyphenation point, so it is never taken with hyphenation off ([§10](#s10inlineseam)). `false` leaves the seam to FOP. |
-| `docx4j.fonts.wordLineMetrics.deviceGrid` | `false` | `true` rounds a font's single line height to Word's 600 dpi layout grid, 1/600 inch, which is what Word does (§2.1) - but measured over the corpora it moves page breaks and costs more than the 0.02pt a line it wins. |
+| `docx4j.fonts.wordLineMetrics.deviceGrid` | `false` | Deprecated (17.3.9). `true` rounds a font's single line height to 1/600 inch, which the round dpiaudit shows Word does not do ([§2.1](#s21device)): leave it off. |
+| `docx4j.convert.out.fo.deviceResolution` | unset (300) | The resolution, in dots an inch, of the device Word is taken to draw on ([§2.1](#s21device), `DeviceResolution`): 300, the printer Word's reference PDFs were made on, or 600, what most Windows machines draw at (Microsoft Print to PDF does). Under the Windows target, setting it has the page painted on that device's dots where the renderer has a paint grid: text at its size to the nearest dot, a border's ink in whole dots, each baseline on a dot; unset, the page is painted at layout precision as before. Under the Mac target the grid is Word for Mac's own, 300, whatever this says. It moves no line: Word's layout does not follow the printer. |
 | `docx4j.convert.out.fo.wordLayoutFixups` | `true` | The DOM pass over the generated FO (`WordLayoutFixups`): Word's spacing edge rules, the line-box attributes, exact-height rows, anchored pictures, text boxes. `false` gives the FO docx4j 17.0.4 produced. |
 | `docx4j.convert.out.fo.glyphWidths.round` | `true` | Glyph advances are rounded to the nearest 1/1000 em, as Word measures and as Word's own PDFs record them; FOP truncates them, which runs every line it measures up to 0.1% narrow ([§10](#s10advances)). `false` leaves FOP's width table - and the `/Widths` written from it - alone. |
 | `docx4j.convert.out.fo.kerning` | `false` | `false`: fonts are declared unkerned, with a kerned twin that only the runs Word kerns are sent to (§5.4). `true`: every font kerns, as before 17.0.5. |
@@ -307,7 +308,49 @@ and the golden's four pitches are 15.96 / 15.84 / 15.87 / 15.84, averaging 15.87
 the exact 15.87 - so it is the accumulated *position* Word rounds, not the pitch. (Rounding
 the pitch as well was tried and is worse again: it moved a page break in this very probe.)
 
-`docx4j.fonts.wordLineMetrics.deviceGrid=true` applies the rounding, and it is **off by
+<a id="s21device"></a>**What follows the printer, and what does not (17.3.9).** The round
+dpiaudit (`word_dpi_audit_probes.py`, 2026-12-14) ran five documents on the 300 dpi FX
+DocuPrint C2255 (the printer of every golden here), on the 600 dpi Microsoft Print to PDF and
+on Word for Mac:
+
+| | 300 dpi | 600 dpi | Word for Mac |
+|---|---|---|---|
+| drawn size of 8 / 9 / 10 / 14 / 16pt text | 7.92 / 9.12 / 10.08 / 13.92 / 16.08 | 8.04 / 9.00 / 9.96 / 14.04 / 15.96 | as 300 |
+| ink of a `w:sz` 12 / 18 / 24 border | 1.44 / 2.16 / 2.88 | 1.44 / 2.16 / 3.00 | as 300 |
+| dot leader pitch, Times New Roman 11 / 12 | 2.88 / 3.12 | 2.76 / 3.00 | 2.750 / 3.000 |
+| dot leader pitch, Aptos 10 / 11 / 12 | 2.88 / 3.12 / 3.36 | 2.88 / 3.12 / 3.48 | 2.857 / 3.142 / 3.427 |
+| two pitches of 7pt Aptos (single 8.545) | 8.40, 8.64 | 8.52, 8.52 | 8.40, 8.64 |
+| a row under cell margins 0 to 144 twips | - | within 0.15 of 300 | within 0.15 |
+
+So: **text is drawn at its size to the nearest dot** (a half up: 9pt is 37.5 dots at 300 dpi
+and drawn 9.12); **a border is inked in whole dots**, cut down (3pt is 12.5 dots at 300 dpi,
+2.88; 25 at 600, 3.00), and what follows it is placed by its exact width at either
+resolution (a `w:sz` 3 border is Word's quarter-point line on both, 0.24, which is not the
+grid's doing); **a dot leader steps the dot's advance at the drawn size, to the nearest dot**
+(Times New Roman 11 is drawn 11.04, its dot 2.76: 11.5 dots at 300 dpi, so 12, 2.88; 23 at
+600, 2.76), and Word for Mac steps the advance at the stated size on no grid; **each line is
+drawn on a dot** - and **a line's height is not rounded**. That last is the layout's, and it
+settles the question above: fifty lines down da04's first page, in ten sizes of two faces,
+Word's paragraphs are where the exact heights put them to within a dot on all three (rms
+0.09pt at 300 dpi, 0.06 at 600, 0.14 on the Mac), where heights rounded to the 300 dpi dot
+leave them up to 1.0pt away (rms 0.51; rounded up or down, 5 to 6pt). The table of 13.80 /
+13.44 / 11.52 / 11.64 above reads drawn distances as heights. Cell margins do not follow the
+printer either ([§6.2](#s62grid) stands).
+
+docx4j: `docx4j.convert.out.fo.deviceResolution` (§1.5, `DeviceResolution`) names
+the device. It moves no line. Under the Windows target, set, the page masters ask the
+renderer's paint grid (fop/CR-085) for that device's dots, which draws sizes, border ink and
+baselines as Word does on it (da05's thirty sizes and da01's borders are Word's numbers at
+300 and at 600, on the renderer that has the grid; the lines of a double border at 600 dpi
+are 1.48 where Word's are 1.44); unset, nothing is asked, as before. Under the Mac target
+the grid is asked at 300 always. The leader's step is the renderer's, on a fixed 1/300 inch
+grid and from the stated size's advance: Times New Roman 11 is stepped 2.64 where Word has
+2.88 at 300 dpi, and nothing follows 600 or the Mac yet (`DeviceResolutionPdfTest`, whose
+leader test waits on the renderer). Word's comment-markup geometry (`MarkupGeometry`, `BalloonPlacement`) is measured
+at 300 dpi only and does not follow the setting.
+
+`docx4j.fonts.wordLineMetrics.deviceGrid=true` applies the rounding (deprecated in 17.3.9:
+see above), and it is **off by
 default**. 0.02pt a line is smaller than what the rest of the layout still gets wrong, and
 moving it changes which line falls at a page bottom: measured over the 156 documents of the
 hardest corpus, rounding cost 124 matched lines (54491 -> 54367 of 71610), took the median

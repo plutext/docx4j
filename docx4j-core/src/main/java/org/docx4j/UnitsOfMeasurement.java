@@ -206,9 +206,6 @@ public class UnitsOfMeasurement {
 //		System.out.println(twipToBest(2235) );
 //	}
 	
-	/** Word's 1/300 inch grid, in points: 0.24pt a cell, the unit its layout works in. */
-	private static final double BORDER_GRID_PT = 72.0 / 300.0;
-
 	/**
 	 * The width Word inks a {@code w:sz} border: the eighths of a point it names, laid on
 	 * Word's 1/300-inch grid and <b>truncated</b> to whole cells.
@@ -238,12 +235,27 @@ public class UnitsOfMeasurement {
 	 * <p>Since 17.3.8 the border properties no longer use it: Word lays a border out at its exact width and only
 	 * inks it on the grid, and the FO's one width serves the layout ({@code BorderLines.foWidthPt}).</p>
 	 *
+	 * <p>The grid is the device's ({@link org.docx4j.convert.out.DeviceResolution}, 300 dpi unless
+	 * {@code docx4j.convert.out.fo.deviceResolution} says otherwise): the table above is Word on a 300 dpi printer;
+	 * on a 600 dpi one {@code w:sz} 24 is inked 3.00pt, 25 dots (round dpiaudit, da01).</p>
+	 *
 	 * @param eighths the {@code w:sz}, in eighths of a point
 	 * @since 17.2.0 (CR-001 batch 49 item 5)
 	 */
 	public static double eighthsToGridPt(int eighths) {
+		return eighthsToGridPt(eighths, org.docx4j.convert.out.DeviceResolution.dpi());
+	}
+
+	/**
+	 * {@link #eighthsToGridPt(int)} on a device of the given resolution.
+	 *
+	 * @param eighths the {@code w:sz}, in eighths of a point
+	 * @param dpi the device's dots an inch
+	 * @since 17.3.9
+	 */
+	public static double eighthsToGridPt(int eighths, int dpi) {
 		if (eighths <= 0) return 0;
-		return Math.floor((eighths / 8.0) / BORDER_GRID_PT) * BORDER_GRID_PT;
+		return org.docx4j.convert.out.DeviceResolution.wholeDots(eighths / 8.0, dpi);
 	}
 
 }

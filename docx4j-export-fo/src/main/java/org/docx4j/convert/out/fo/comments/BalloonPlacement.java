@@ -109,7 +109,8 @@ public final class BalloonPlacement {
 	public static final class Geometry {
 		/** The text area's top and bottom: the top margin and the page's height less the bottom margin. */
 		public final double textTop, textBottom;
-		/** How far the band reaches past the text area at each end: 8 of Word's 1/300in units, 1.92 (gold-n4's
+		/** How far the band reaches past the text area at each end: 8 of Word's 1/300in units (a 300 dpi printer's;
+		 *  not measured at 600 dpi, and not following docx4j.convert.out.fo.deviceResolution), 1.92 (gold-n4's
 		 *  line-30 fills 292 to 3008 of them on Letter with 1in margins; 1.9 until gold-n8). */
 		public final double bandSlack;
 		/** The gap between stacked boxes: 1.12pt on paper at k = 0.76 (gold-n4's means 1.115 to 1.126; 1.1 until

@@ -1,0 +1,6 @@
+set	file	note
+dpiaudit	da01-borders	paragraph and cell bottom borders, w:sz 2..24, single and double
+dpiaudit	da02-leaders	dot leaders to a right tab at the margin, Aptos and Times New Roman
+dpiaudit	da03-cell-margins	one-row tables, cell top/bottom margins 0..144 twips
+dpiaudit	da04-line-heights	three-line single-spaced paragraphs, 7..15 pt, Aptos and Times New Roman
+dpiaudit	da05-font-sizes	one line per size 7..16 in Aptos, Times New Roman, Calibri

@@ -53,6 +53,10 @@ import java.util.Map;
  *
  * <p>Columns and right-to-left sections change nothing here: the pane stays on the right (gold-n7).</p>
  *
+ * <p>The 300ths here are Word's on a 300 dpi printer (and Word for Mac's own): every geometry above was measured on
+ * one, and none on a 600 dpi device, so these laws do not follow {@code docx4j.convert.out.fo.deviceResolution}
+ * ({@link org.docx4j.convert.out.DeviceResolution}).</p>
+ *
  * @since 17.3.9
  */
 public final class MarkupGeometry {

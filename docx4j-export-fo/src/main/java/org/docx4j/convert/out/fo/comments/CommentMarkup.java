@@ -184,8 +184,13 @@ public final class CommentMarkup {
 		// Mac only. Word for Windows rounds sizes to the grid too but not baselines; painting sizes alone under the
 		// windows target (the fork's "0.24pt sizes") was measured on 340 well-matched pages of the real corpora at
 		// +0.004 pixel overlap with Word for Windows' goldens, and not taken (Jason 2026-12-13).
-		if (target((FOSettings) context.getConversionSettings()) != Target.MAC) return;
-		String value = "0.24pt";
+		// Since the round dpiaudit (2026-12-14) the windows target takes the grid where the caller names the device
+		// (docx4j.convert.out.fo.deviceResolution, DeviceResolution): Word for Windows draws sizes to the nearest dot
+		// and inks borders in whole dots of its printer, 0.24pt at 300 dpi and 0.12 at 600.  Unset, as before.
+		boolean mac = target((FOSettings) context.getConversionSettings()) == Target.MAC;
+		if (!mac && !org.docx4j.convert.out.DeviceResolution.isSet()) return;
+		// Word for Mac's grid is its own, 300 dpi, whatever the property says
+		String value = mac ? "0.24pt" : org.docx4j.fonts.WordLineMetrics.format(org.docx4j.convert.out.DeviceResolution.gridPt());
 		org.w3c.dom.NodeList spms = document.getElementsByTagNameNS(FO_NS, "simple-page-master");
 		for (int m = 0; m < spms.getLength(); m++) {
 			org.w3c.dom.Element spm = (org.w3c.dom.Element) spms.item(m);
