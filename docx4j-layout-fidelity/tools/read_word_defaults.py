@@ -44,7 +44,8 @@ def measure(pdf):
     if not every:
         return {'error': 'no text'}
     hf = {k: find(every, k.capitalize() + ':') for k in ('header', 'footer')}
-    ls = [l for l in every if l not in hf.values()]
+    ls = [l for l in every if not l[0].strip().startswith(('Header:', 'Footer:'))]
+    hf_all = {k: [l for l in every if l[0].strip().startswith(k.capitalize() + ':')] for k in ('header', 'footer')}
     short = find(ls, 'A short paragraph')
     longs = [l for l in ls if short and l[3] > short[3]]
     after = find(ls, 'The paragraph after the long one')
@@ -76,6 +77,8 @@ def measure(pdf):
     for k, l in hf.items():
         if l:
             r[k] = (l[1], l[2], round(l[3], 2))                  # face, size, baseline
+            if len(hf_all[k]) > 1:
+                r[k + '_last_baseline'] = round(hf_all[k][-1][3], 2)  # a story of several lines (header-spacing)
     return r
 
 

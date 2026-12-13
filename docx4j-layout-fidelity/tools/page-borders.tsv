@@ -1,0 +1,13 @@
+set	file	note
+page-borders	wpb01-text-24	offsetFrom text (default), single 0.5 pt, space 24 pt
+page-borders	wpb02-page-24	offsetFrom page, space 24 pt
+page-borders	wpb03-text-4	offsetFrom text, space 4 pt
+page-borders	wpb04-thick-double	double, sz 24 (3 pt), space 12
+page-borders	wpb05-colour-dashed	dashed 1.5 pt red
+page-borders	wpb06-first-page	display firstPage, two pages
+page-borders	wpb07-not-first	display notFirstPage, two pages
+page-borders	wpb08-with-hf	offsetFrom text with a header and footer (surrounded by default)
+page-borders	wpb09-hf-not-surrounded	as wpb08, bordersDoNotSurroundHeader and Footer
+page-borders	wpb10-top-bottom	top and bottom only
+page-borders	wpb11-art	an art border (apples, 20 pt)
+page-borders	wpb12-page-back	offsetFrom page, zOrder back

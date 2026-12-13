@@ -1,0 +1,12 @@
+set	file	note
+header-spacing	whs01-control	control: a Normal header paragraph
+header-spacing	whs02-auto-text	one NormalWeb paragraph (auto before and after)
+header-spacing	whs03-auto-empty	one empty NormalWeb paragraph
+header-spacing	whs04-auto-first-of-two	NormalWeb then Normal
+header-spacing	whs05-auto-last-of-two	Normal then NormalWeb
+header-spacing	whs06-auto-both	two NormalWeb paragraphs
+header-spacing	whs07-ctx	two contextual paragraphs, before/after 10 pt
+header-spacing	whs08-noctx	control: as whs07, not contextual
+header-spacing	whs09-footer-auto	a footer of one NormalWeb paragraph
+header-spacing	whs10-footer-control	control: a Normal footer paragraph
+header-spacing	whs11-footer-ctx	a footer of two contextual paragraphs
