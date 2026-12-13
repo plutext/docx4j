@@ -4443,6 +4443,7 @@ public final class Corpus {
 		for (String v : commentStackVariants()) PROBES.add(commentStackProbe(v));
 		for (String v : commentMixVariants()) PROBES.add(commentMixProbe(v));
 		for (String v : commentInkVariants()) PROBES.add(commentInkProbe(v));
+		for (String v : revisionMarkVariants()) PROBES.add(revisionMarkProbe(v));
 		for (String v : commentAppendixVariants()) PROBES.add(commentAppendixProbe(v));
 		for (String v : commentTableVariants()) PROBES.add(commentTableProbe(v));
 		for (String v : commentShapeVariants()) PROBES.add(commentShapeProbe(v));
@@ -13261,6 +13262,373 @@ public final class Corpus {
 			}
 			for (int i = 0; i < 2; i++) body.append(cbP(cbRun(CB_FILL)));
 			for (Object o : rawBlocks(body.toString())) d.mdp().getContent().add(o);
+			cbFinish(d, cs, false);
+			return d.pkg();
+		});
+	}
+
+	/** The variants of revision-mark-&lt;variant&gt; (docx4j CR-100 phase 7's measurements, one job each).  @since 17.3.9 */
+	private static String[] revisionMarkVariants() {
+		return new String[] {
+			// a lone author's slot
+			"lone", "lone-del", "lone-format",
+			// which marks take the ink
+			"marks", "table",
+			// the change bar
+			"bars", "bars-page-break", "bars-mirror", "bars-facing", "bars-parts", "bars-columns", "bars-margins",
+			// the slots
+			"authors-two", "authors-three", "authors-parts", "with-comments", "empty-author" };
+	}
+
+	private static int rmId;
+
+	private static String rmAttrs(String author) {
+		return " w:id=\"" + (++rmId) + "\" w:author=\"" + esc(author) + "\" w:date=\"" + CB_DATE + "\"";
+	}
+
+	private static String rmIns(String author, String t) {
+		return "<w:ins" + rmAttrs(author) + ">" + cbRun(t) + "</w:ins>";
+	}
+
+	private static String rmDel(String author, String t) {
+		return "<w:del" + rmAttrs(author) + ">" + rDel(CB_RPR, t) + "</w:del>";
+	}
+
+	/** A run made bold as a tracked formatting change. */
+	private static String rmFmt(String author, String t) {
+		return "<w:r><w:rPr>" + CB_RPR + "<w:b/><w:rPrChange" + rmAttrs(author) + "><w:rPr>" + CB_RPR + "</w:rPr></w:rPrChange></w:rPr>"
+				+ "<w:t xml:space=\"preserve\">" + esc(t) + "</w:t></w:r>";
+	}
+
+	/** Text moved from here (from) or to here, as a move named name. */
+	private static String rmMove(boolean from, String author, String name, String t) {
+		String e = from ? "moveFrom" : "moveTo";
+		int range = ++rmId;
+		return "<w:" + e + "RangeStart w:id=\"" + range + "\" w:author=\"" + esc(author) + "\" w:date=\"" + CB_DATE + "\" w:name=\"" + name + "\"/>"
+				+ "<w:" + e + rmAttrs(author) + ">" + cbRun(t) + "</w:" + e + "><w:" + e + "RangeEnd w:id=\"" + range + "\"/>";
+	}
+
+	/** A paragraph mark's revision (ins, del, moveFrom, moveTo), as w:pPr's w:rPr. */
+	private static String rmMark(String kind, String author) {
+		return "<w:rPr><w:" + kind + rmAttrs(author) + "/>" + CB_RPR + "</w:rPr>";
+	}
+
+	/** A paragraph of single lines 1.15 apart with no space after, pPr's inner XML (or none) after its spacing. */
+	private static String rmP(String pPr, String content) {
+		return "<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"276\" w:lineRule=\"auto\"/>" + (pPr == null ? "" : pPr)
+				+ "</w:pPr>" + content + "</w:p>";
+	}
+
+	private static String rmTc(int w, String tcPr, String content) {
+		return "<w:tc><w:tcPr><w:tcW w:w=\"" + w + "\" w:type=\"dxa\"/>" + (tcPr == null ? "" : tcPr) + "</w:tcPr>" + content + "</w:tc>";
+	}
+
+	/** A bordered fixed table of n columns of w twips, indented ind, its rows as given. */
+	private static String rmTbl(int n, int w, int ind, String rows) {
+		StringBuilder grid = new StringBuilder();
+		for (int i = 0; i < n; i++) grid.append("<w:gridCol w:w=\"").append(w).append("\"/>");
+		return "<w:tbl><w:tblPr><w:tblW w:w=\"" + n * w + "\" w:type=\"dxa\"/>" + (ind == 0 ? "" : "<w:tblInd w:w=\"" + ind + "\" w:type=\"dxa\"/>")
+				+ "<w:tblBorders><w:top w:val=\"single\" w:sz=\"4\"/><w:left w:val=\"single\" w:sz=\"4\"/><w:bottom w:val=\"single\" w:sz=\"4\"/>"
+				+ "<w:right w:val=\"single\" w:sz=\"4\"/><w:insideH w:val=\"single\" w:sz=\"4\"/><w:insideV w:val=\"single\" w:sz=\"4\"/></w:tblBorders>"
+				+ "<w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>" + grid + "</w:tblGrid>" + rows + "</w:tbl>";
+	}
+
+	/**
+	 * revision-mark-&lt;variant&gt; (17.3.9; docx4j CR-100 phase 7's "to measure first", markup inline, each variant a job of
+	 * its own so that each opens in a fresh Word; Jason: "start building CR-100 phase 7").  What Word prints for tracked
+	 * changes with All Markup and the revisions inline: which marks are drawn in their author's ink, which slot an author
+	 * takes, and the bar beside each changed line.  docx4j (17.3.9) draws insertions blue and underlined, deletions red
+	 * and struck through, and no bars.  Letter, 1in margins, Liberation Serif 12pt, unless the variant says otherwise;
+	 * every case is a labelled line, so that a mark or a bar is found by its line's text.
+	 * <p>A lone author's slot.  lone: one author's insertion (L1), deletion (L2), an unchanged line (L3) and both in one
+	 * line (L4): whether a lone author takes the first ink (D13438), and the bar of a one-line change.  lone-del: a
+	 * document whose only revision is a deletion.  lone-format: one whose only revisions are a run made bold (L1) and a
+	 * paragraph centred (L2): the slot where no ink is drawn in the text, and the bar beside a formatting-only change.
+	 * <p>Which marks take the ink.  marks: Rev One inserts a word (M0, the first slot), then Rev Two makes every other
+	 * change, so a mark in Rev Two's ink is the second slot's and no fixed colour: inserted (M1) and deleted (M2) text;
+	 * text moved from (M3) and to (M4) within a line; a deleted (M5) and an inserted (M6) paragraph mark; an insertion in
+	 * a red run and in an underlined run, a deletion in a struck run (M7); a run made bold (M8); a paragraph set right
+	 * (M9); a paragraph deleted with its mark (M10) and inserted with its mark (M11); a paragraph moved from (M12) and to
+	 * (M13) with its mark.  table: Rev One's insertion (T0), then Rev Two's: table A's inserted row, deleted row, and a
+	 * row with an insertion in its first cell, a deletion in its second and a run made bold in its third; table B's
+	 * inserted cell and table C's deleted cell (the middle one of three); table D, indented an inch, an insertion in its
+	 * second column: the ink of rows and cells, their shading, and where the bar of a change inside a table is drawn.
+	 * <p>The change bar, one author.  bars: a change in the second line only of a paragraph of five (B1); an insertion
+	 * running from the second line to the fourth (B2); two changed paragraphs 10pt apart (B3, B4: one bar or two); a
+	 * changed line indented an inch (B5), hanging half an inch into the margin (B6), in 24pt (B7), double spaced (B8); a
+	 * deleted paragraph mark alone (B9); an inserted empty paragraph (B10); a run made bold (B11); a paragraph centred
+	 * (B12); a changed line set right (B13) and one with 24pt before it (B14).  bars-page-break: an inserted paragraph of
+	 * about nine lines over the foot of page 1 (PB1), then a deleted one on page 2 (PB2).  bars-mirror: w:mirrorMargins,
+	 * inside 1.5in and outside 0.5in, a changed line and a changed second line on each of three pages: which side the bar
+	 * takes on odd and even pages.  bars-facing: the same with w:evenAndOddHeaders and no mirrorMargins (left 1.5in,
+	 * right 0.5in).  bars-parts: an insertion in the header (H1), the body (L1) and a footnote (N1), a
+	 * deletion in the body (L3) and the footer (F1).  bars-columns: two columns, a changed line in each (C1,
+	 * C2) and a changed second line in the second (C3).  bars-margins: three sections, each a page with a changed line
+	 * and a changed second line: left margin 0.5in, left margin 2in, and Letter landscape with 1in: the bar's x against
+	 * the margin.
+	 * <p>The slots.  authors-two: Author A deletes (L1), Author B inserts (L2), B then A in one line (L3), A's insertion
+	 * touching B's (L4).  authors-three: A inserts (L1), B deletes (L2), C makes a run bold (L3), C inserts (L4), B
+	 * inserts (L5), A deletes (L6), all three in one line (L7): slots in body order, and the bar's colour beside a line
+	 * two authors changed.  authors-parts: insertions by Head Author in the header, Body One in the body (L1), Note
+	 * Author in a footnote referenced from L2, Body Two's deletion (L3), Foot Author in the footer: where the other
+	 * parts' authors come in the order.  with-comments: Alice inserts (L1) and comments (L2); Bob only comments (L3);
+	 * Carol comments (L4) before she inserts (L5); Dave deletes (L6); Alice deletes (L7); comments.xml lists Carol's,
+	 * Bob's, Alice's: the slots revisions and comments share, a balloon against its author's marks, and the bar on a
+	 * page scaled for the pane.  empty-author: an insertion (L1), a deletion (L2) and a run made bold (L3) by the author
+	 * "", then Named One's insertion (L4) and deletion (L5): whether the empty author's marks are 605E5C and Named One
+	 * still takes the first slot.
+	 */
+	private static Probe revisionMarkProbe(String v) {
+		return new Probe("revision-mark-" + v,
+				"tracked changes with markup inline (" + v + "): read each mark's colour and decoration and each change bar's "
+				+ "x, width, colour and extent",
+				() -> {
+			Doc d = Doc.create(15);
+			int left = 1440, right = 1440;
+			if (v.equals("bars-mirror") || v.equals("bars-facing")) { left = 2160; right = 720; }
+			if (v.equals("bars-margins")) left = 720;
+			d.pageGeometry(12240, 15840, false, 1440, right, 1440, left);
+			d.sectPr().getPgSz().setCode(null);
+			rmId = 1000;
+			List<CbComment> cs = new ArrayList<>();
+			String one = "Rev One", two = "Rev Two";
+			String fill = rmP(null, cbRun(CB_FILL));
+			cbAdd(d, cbP(cbRun("revision-mark-" + v + ".")));
+			StringBuilder body = new StringBuilder();
+			switch (v) {
+			case "lone": {
+				String a = "Solo Reviser";
+				body.append(rmP(null, cbRun("L1 a line with ") + rmIns(a, "inserted words") + cbRun(" in it.")));
+				body.append(rmP(null, cbRun("L2 a line with ") + rmDel(a, "deleted words") + cbRun(" in it.")));
+				body.append(rmP(null, cbRun("L3 an unchanged line.")));
+				body.append(rmP(null, cbRun("L4 a line with ") + rmIns(a, "inserted") + cbRun(" and ") + rmDel(a, "deleted") + cbRun(" words.")));
+				body.append(fill).append(fill);
+				break;
+			}
+			case "lone-del":
+				body.append(rmP(null, cbRun("L1 a line with ") + rmDel("Only Deleter", "deleted words") + cbRun(" in it.")));
+				body.append(rmP(null, cbRun("L2 an unchanged line.")));
+				body.append(fill).append(fill);
+				break;
+			case "lone-format": {
+				String a = "Only Formatter";
+				body.append(rmP(null, cbRun("L1 a line with a run ") + rmFmt(a, "made bold") + cbRun(" in it.")));
+				body.append(rmP("<w:jc w:val=\"center\"/><w:pPrChange" + rmAttrs(a) + "><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"276\" "
+						+ "w:lineRule=\"auto\"/></w:pPr></w:pPrChange>", cbRun("L2 a paragraph centred.")));
+				body.append(rmP(null, cbRun("L3 an unchanged line.")));
+				body.append(fill).append(fill);
+				break;
+			}
+			case "marks": {
+				String oldPPr = "<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"276\" w:lineRule=\"auto\"/></w:pPr>";
+				body.append(rmP(null, cbRun("M0 Rev One's ") + rmIns(one, "inserted word") + cbRun(".")));
+				body.append(rmP(null, cbRun("M1 text ") + rmIns(two, "inserted here") + cbRun(".")));
+				body.append(rmP(null, cbRun("M2 text ") + rmDel(two, "deleted here") + cbRun(".")));
+				body.append(rmP(null, cbRun("M3 text ") + rmMove(true, two, "moveA", "moved from here ") + cbRun("in this line.")));
+				body.append(rmP(null, cbRun("M4 text ") + rmMove(false, two, "moveA", "moved to here ") + cbRun("in this line.")));
+				body.append(rmP(rmMark("del", two), cbRun("M5 a paragraph whose mark is deleted,")));
+				body.append(rmP(null, cbRun("M5b and the paragraph it joins.")));
+				body.append(rmP(rmMark("ins", two), cbRun("M6 a paragraph whose mark is inserted,")));
+				body.append(rmP(null, cbRun("M6b and the paragraph it was split from.")));
+				body.append(rmP(null, cbRun("M7 ") + "<w:ins" + rmAttrs(two) + ">" + r(CB_RPR + "<w:color w:val=\"00B050\"/>", "inserted green")
+						+ "</w:ins>" + cbRun(", ") + "<w:ins" + rmAttrs(two) + ">" + r(CB_RPR + "<w:u w:val=\"single\"/>", "inserted underlined")
+						+ "</w:ins>" + cbRun(", ") + "<w:del" + rmAttrs(two) + ">" + rDel(CB_RPR + "<w:strike/>", "deleted struck") + "</w:del>"
+						+ cbRun(", ") + "<w:del" + rmAttrs(two) + ">" + rDel(CB_RPR + "<w:color w:val=\"00B050\"/>", "deleted green") + "</w:del>"
+						+ cbRun(".")));
+				body.append(rmP(null, cbRun("M8 a run ") + rmFmt(two, "made bold") + cbRun(".")));
+				body.append(rmP("<w:jc w:val=\"right\"/><w:pPrChange" + rmAttrs(two) + ">" + oldPPr + "</w:pPrChange>",
+						cbRun("M9 a paragraph set right.")));
+				body.append(rmP(rmMark("del", two), rmDel(two, "M10 a paragraph deleted with its mark.")));
+				body.append(rmP(rmMark("ins", two), rmIns(two, "M11 a paragraph inserted with its mark.")));
+				body.append(rmP(rmMark("moveFrom", two), rmMove(true, two, "moveB", "M12 a paragraph moved from here with its mark.")));
+				body.append(rmP(null, cbRun("M12b an unchanged line between.")));
+				body.append(rmP(rmMark("moveTo", two), rmMove(false, two, "moveB", "M13 a paragraph moved to here with its mark.")));
+				body.append(rmP(null, cbRun("M14 an unchanged line.")));
+				body.append(fill);
+				break;
+			}
+			case "table": {
+				body.append(rmP(null, cbRun("T0 Rev One's ") + rmIns(one, "inserted word") + cbRun(".")));
+				body.append(rmP(null, cbRun("Table A: rows.")));
+				String plain = "<w:tr>" + rmTc(3120, null, rmP(null, cbRun("A1 a row"))) + rmTc(3120, null, rmP(null, cbRun("cell")))
+						+ rmTc(3120, null, rmP(null, cbRun("cell"))) + "</w:tr>";
+				String trIns = "<w:tr><w:trPr><w:ins" + rmAttrs(two) + "/></w:trPr>"
+						+ rmTc(3120, null, rmP(rmMark("ins", two), rmIns(two, "A2 an inserted row")))
+						+ rmTc(3120, null, rmP(rmMark("ins", two), rmIns(two, "cell")))
+						+ rmTc(3120, null, rmP(rmMark("ins", two), rmIns(two, "cell"))) + "</w:tr>";
+				String trDel = "<w:tr><w:trPr><w:del" + rmAttrs(two) + "/></w:trPr>"
+						+ rmTc(3120, null, rmP(rmMark("del", two), rmDel(two, "A3 a deleted row")))
+						+ rmTc(3120, null, rmP(rmMark("del", two), rmDel(two, "cell")))
+						+ rmTc(3120, null, rmP(rmMark("del", two), rmDel(two, "cell"))) + "</w:tr>";
+				String trText = "<w:tr>" + rmTc(3120, null, rmP(null, cbRun("A4 ") + rmIns(two, "inserted")))
+						+ rmTc(3120, null, rmP(null, cbRun("A4 ") + rmDel(two, "deleted")))
+						+ rmTc(3120, null, rmP(null, cbRun("A4 ") + rmFmt(two, "made bold"))) + "</w:tr>";
+				String last = "<w:tr>" + rmTc(3120, null, rmP(null, cbRun("A5 a row"))) + rmTc(3120, null, rmP(null, cbRun("cell")))
+						+ rmTc(3120, null, rmP(null, cbRun("A5 ") + rmIns(two, "inserted"))) + "</w:tr>";
+				body.append(rmTbl(3, 3120, 0, plain + trIns + trDel + trText + last));
+				String[] marks = { "cellIns", "cellDel" };
+				for (int k = 0; k < 2; k++) {
+					String t = k == 0 ? "B" : "C";
+					body.append(rmP(null, cbRun("Table " + t + ": " + (k == 0 ? "an inserted" : "a deleted") + " cell.")));
+					String tc = rmTc(3120, null, rmP(null, cbRun(t + " cell")));
+					body.append(rmTbl(3, 3120, 0, "<w:tr>" + tc + rmTc(3120, "<w:" + marks[k] + rmAttrs(two) + "/>",
+							rmP(null, cbRun(t + " marked cell"))) + tc + "</w:tr><w:tr>" + tc + tc + tc + "</w:tr>"));
+				}
+				body.append(rmP(null, cbRun("Table D: indented an inch.")));
+				body.append(rmTbl(2, 2880, 1440, "<w:tr>" + rmTc(2880, null, rmP(null, cbRun("D1 cell")))
+						+ rmTc(2880, null, rmP(null, cbRun("D1 ") + rmIns(two, "inserted"))) + "</w:tr><w:tr>"
+						+ rmTc(2880, null, rmP(null, cbRun("D2 cell"))) + rmTc(2880, null, rmP(null, cbRun("D2 cell"))) + "</w:tr>"));
+				body.append(rmP(null, cbRun("After the tables, an unchanged line.")));
+				break;
+			}
+			case "bars": {
+				String oldPPr = "<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"276\" w:lineRule=\"auto\"/></w:pPr>";
+				body.append(rmP(null, cbRun("B1 " + CB_FILL + " ") + rmIns(one, "B1CHANGED") + cbRun(" " + CB_FILL + " " + CB_FILL)));
+				body.append(rmP(null, cbRun("B2 " + CB_FILL + " ") + rmIns(one, "B2START " + CB_FILL + " B2END") + cbRun(" " + CB_FILL)));
+				body.append(cbP(cbRun("B3 a changed paragraph, ") + rmIns(one, "10pt above the next") + cbRun(".")));
+				body.append(cbP(cbRun("B4 a changed paragraph, ") + rmIns(one, "10pt below the last") + cbRun(".")));
+				body.append(rmP("<w:ind w:left=\"1440\"/>", cbRun("B5 indented an inch, ") + rmIns(one, "changed") + cbRun(".")));
+				body.append(rmP("<w:ind w:left=\"0\" w:hanging=\"720\"/>", cbRun("B6 hanging half an inch into the margin, ") + rmIns(one, "changed")
+						+ cbRun(".")));
+				String big = "<w:rFonts w:ascii=\"" + Doc.SERIF + "\" w:hAnsi=\"" + Doc.SERIF + "\"/><w:sz w:val=\"48\"/>";
+				body.append(rmP(null, r(big, "B7 in 24pt, ") + "<w:ins" + rmAttrs(one) + ">" + r(big, "changed") + "</w:ins>" + r(big, ".")));
+				body.append("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"480\" w:lineRule=\"auto\"/></w:pPr>"
+						+ cbRun("B8 double spaced, ") + rmIns(one, "changed") + cbRun(".") + "</w:p>");
+				body.append(rmP(rmMark("del", one), cbRun("B9 a paragraph whose mark alone is deleted,")));
+				body.append(rmP(null, cbRun("B9b and the paragraph it joins.")));
+				body.append(rmP(rmMark("ins", one), ""));
+				body.append(rmP(null, cbRun("B10 the line above is an inserted empty paragraph.")));
+				body.append(rmP(null, cbRun("B11 a run ") + rmFmt(one, "made bold") + cbRun(".")));
+				body.append(rmP("<w:jc w:val=\"center\"/><w:pPrChange" + rmAttrs(one) + ">" + oldPPr + "</w:pPrChange>",
+						cbRun("B12 a paragraph centred.")));
+				body.append(rmP("<w:jc w:val=\"right\"/>", cbRun("B13 set right, ") + rmIns(one, "changed") + cbRun(".")));
+				body.append("<w:p><w:pPr><w:spacing w:before=\"480\" w:after=\"0\" w:line=\"276\" w:lineRule=\"auto\"/></w:pPr>"
+						+ cbRun("B14 with 24pt before it, ") + rmIns(one, "changed") + cbRun(".") + "</w:p>");
+				body.append(rmP(null, cbRun("B15 an unchanged line.")));
+				break;
+			}
+			case "bars-page-break":
+				for (int i = 1; i <= 34; i++) body.append(rmP(null, cbRun(String.format("P%02d an unchanged line.", i))));
+				body.append(rmP(rmMark("ins", one), rmIns(one, "PB1 an inserted paragraph over the foot of the page. " + CB_FILL + " " + CB_FILL
+						+ " " + CB_FILL + " " + CB_FILL + " " + CB_FILL + " PB1END")));
+				body.append(rmP(null, cbRun("P35 an unchanged line.")));
+				body.append(rmP(rmMark("del", one), rmDel(one, "PB2 a deleted paragraph. " + CB_FILL + " PB2END")));
+				body.append(rmP(null, cbRun("P36 an unchanged line.")));
+				break;
+			case "bars-mirror": case "bars-facing": {
+				org.docx4j.wml.CTSettings settings = d.mdp().getDocumentSettingsPart().getContents();
+				if (v.equals("bars-mirror")) settings.setMirrorMargins(new BooleanDefaultTrue());
+				else settings.setEvenAndOddHeaders(new BooleanDefaultTrue());
+				for (int pg = 1; pg <= 3; pg++) {
+					body.append(rmP(null, cbRun("G" + pg + " page " + pg + ", a line ") + rmIns(one, "changed") + cbRun(".")));
+					body.append(rmP(null, cbRun("G" + pg + "b an unchanged line.")));
+					body.append(rmP(null, cbRun("G" + pg + "c " + CB_FILL + " ") + rmDel(one, "G" + pg + "DELETED") + cbRun(" " + CB_FILL)
+							+ (pg < 3 ? CB_PAGE_BREAK : "")));
+				}
+				break;
+			}
+			case "bars-parts": case "authors-parts": {
+				boolean authors = v.equals("authors-parts");
+				String head = authors ? "Head Author" : one, b1 = authors ? "Body One" : one, note = authors ? "Note Author" : one,
+						b2 = authors ? "Body Two" : one, foot = authors ? "Foot Author" : one;
+				d.addHeader(HdrFtrRef.DEFAULT, List.of(rawP(CB_PPR + cbRun("H1 the header, ") + rmIns(head, "an insertion") + cbRun("."))));
+				d.addFooter(HdrFtrRef.DEFAULT, List.of(rawP(CB_PPR + cbRun("F1 the footer, ")
+						+ (authors ? rmIns(foot, "an insertion") : rmDel(foot, "a deletion")) + cbRun("."))));
+				cbAdd(d, rmP(null, cbRun("L1 the body, ") + rmIns(b1, "an insertion") + cbRun(".")));
+				P p = rawP("<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"276\" w:lineRule=\"auto\"/></w:pPr>"
+						+ cbRun("L2 an unchanged line with a footnote"));
+				p.getContent().add(d.footnoteRef(List.of(rawP("<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr>"
+						+ cbRun(" N1 the footnote, ") + rmIns(note, "an insertion") + cbRun(".")))));
+				d.mdp().getContent().add(p);
+				d.finishFootnotes();
+				body.append(rmP(null, cbRun("L3 the body, ") + rmDel(b2, "a deletion") + cbRun(".")));
+				body.append(rmP(null, cbRun("L4 an unchanged line.")));
+				body.append(fill).append(fill);
+				break;
+			}
+			case "bars-columns":
+				d.equalColumns(2, 720);
+				body.append(rmP(null, cbRun("C1 the first column, a line ") + rmIns(one, "changed") + cbRun(".")));
+				body.append(rmP(null, cbRun("C1b " + CB_FILL)));
+				body.append(rmP(null, cbRun("C1c an unchanged line.") + "<w:r><w:br w:type=\"column\"/></w:r>"));
+				body.append(rmP(null, cbRun("C2 the second column, a line ") + rmIns(one, "changed") + cbRun(".")));
+				body.append(rmP(null, cbRun("C2b an unchanged line.")));
+				body.append(rmP(null, cbRun("C3 " + CB_FILL.substring(0, 60) + " ") + rmDel(one, "C3DELETED") + cbRun(" " + CB_FILL)));
+				break;
+			case "bars-margins": {
+				String[] names = { "S1 left margin 0.5in", "S2 left margin 2in", "S3 landscape, left margin 1in" };
+				for (int s = 0; s < 3; s++) {
+					String id = "S" + (s + 1);
+					StringBuilder sec = new StringBuilder();
+					sec.append(rmP(null, cbRun(names[s] + ", a line ") + rmIns(one, "changed") + cbRun(".")));
+					sec.append(rmP(null, cbRun(id + "b an unchanged line.")));
+					sec.append(rmP(null, cbRun(id + "c " + CB_FILL + " ") + rmDel(one, id + "DELETED") + cbRun(" " + CB_FILL)));
+					cbAdd(d, sec.toString());
+					if (s == 2) break;
+					d.endSection("nextPage", 0);
+					if (s == 0) d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 2880);
+					else d.pageGeometry(15840, 12240, true, 1440, 1440, 1440, 1440);
+					d.sectPr().getPgSz().setCode(null);
+				}
+				break;
+			}
+			case "authors-two": {
+				String a = "Author A", b = "Author B";
+				body.append(rmP(null, cbRun("L1 Author A's ") + rmDel(a, "deleted words") + cbRun(".")));
+				body.append(rmP(null, cbRun("L2 Author B's ") + rmIns(b, "inserted words") + cbRun(".")));
+				body.append(rmP(null, cbRun("L3 Author B's ") + rmIns(b, "inserted") + cbRun(" then Author A's ") + rmIns(a, "inserted")
+						+ cbRun(" words.")));
+				body.append(rmP(null, cbRun("L4 touching: ") + rmIns(a, "Author A's") + rmIns(b, "Author B's") + cbRun(".")));
+				body.append(rmP(null, cbRun("L5 an unchanged line.")));
+				body.append(fill).append(fill);
+				break;
+			}
+			case "authors-three": {
+				String a = "Author A", b = "Author B", c = "Author C";
+				body.append(rmP(null, cbRun("L1 Author A's ") + rmIns(a, "inserted words") + cbRun(".")));
+				body.append(rmP(null, cbRun("L2 Author B's ") + rmDel(b, "deleted words") + cbRun(".")));
+				body.append(rmP(null, cbRun("L3 Author C's run ") + rmFmt(c, "made bold") + cbRun(".")));
+				body.append(rmP(null, cbRun("L4 Author C's ") + rmIns(c, "inserted words") + cbRun(".")));
+				body.append(rmP(null, cbRun("L5 Author B's ") + rmIns(b, "inserted words") + cbRun(".")));
+				body.append(rmP(null, cbRun("L6 Author A's ") + rmDel(a, "deleted words") + cbRun(".")));
+				body.append(rmP(null, cbRun("L7 Author C's ") + rmIns(c, "inserted") + cbRun(", Author B's ") + rmDel(b, "deleted")
+						+ cbRun(", Author A's ") + rmIns(a, "inserted") + cbRun(".")));
+				body.append(rmP(null, cbRun("L8 an unchanged line.")));
+				body.append(fill).append(fill);
+				break;
+			}
+			case "with-comments": {
+				String alice = "Alice Probe", bob = "Bob Probe", carol = "Carol Probe", dave = "Dave Probe";
+				rawStyle(d, CB_STYLE_REF);
+				rawStyle(d, CB_STYLE_TEXT);
+				rawStyle(d, CB_STYLE_BALLOON);
+				body.append(rmP(null, cbRun("L1 Alice Probe's ") + rmIns(alice, "inserted words") + cbRun(".")));
+				body.append(rmP(null, cbLive(1, "L2 Alice Probe comments on ", "these words", ".")));
+				body.append(rmP(null, cbLive(2, "L3 Bob Probe comments on ", "these words", ".")));
+				body.append(rmP(null, cbLive(3, "L4 Carol Probe comments on ", "these words", ".")));
+				body.append(rmP(null, cbRun("L5 Carol Probe's ") + rmIns(carol, "inserted words") + cbRun(".")));
+				body.append(rmP(null, cbRun("L6 Dave Probe's ") + rmDel(dave, "deleted words") + cbRun(".")));
+				body.append(rmP(null, cbRun("L7 Alice Probe's ") + rmDel(alice, "deleted words") + cbRun(".")));
+				body.append(rmP(null, cbRun("L8 an unchanged line.")));
+				body.append(fill).append(fill);
+				cs.add(new CbComment(3, carol, "CP", -1, false, "A comment by Carol Probe, first in comments.xml."));
+				cs.add(new CbComment(2, bob, "BP", -1, false, "A comment by Bob Probe, who revises nothing."));
+				cs.add(new CbComment(1, alice, "AP", -1, false, "A comment by Alice Probe, last in comments.xml."));
+				break;
+			}
+			case "empty-author":
+				body.append(rmP(null, cbRun("L1 the empty author's ") + rmIns("", "inserted words") + cbRun(".")));
+				body.append(rmP(null, cbRun("L2 the empty author's ") + rmDel("", "deleted words") + cbRun(".")));
+				body.append(rmP(null, cbRun("L3 the empty author's run ") + rmFmt("", "made bold") + cbRun(".")));
+				body.append(rmP(null, cbRun("L4 Named One's ") + rmIns("Named One", "inserted words") + cbRun(".")));
+				body.append(rmP(null, cbRun("L5 Named One's ") + rmDel("Named One", "deleted words") + cbRun(".")));
+				body.append(rmP(null, cbRun("L6 an unchanged line.")));
+				body.append(fill).append(fill);
+				break;
+			default:
+				throw new IllegalArgumentException(v);
+			}
+			cbAdd(d, body.toString());
 			cbFinish(d, cs, false);
 			return d.pkg();
 		});
