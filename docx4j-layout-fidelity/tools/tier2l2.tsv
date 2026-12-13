@@ -1,0 +1,6 @@
+set	file	note
+tier2l2	ln01-shared-abstract	two adjoining lists, numId 1 and 2 on one abstractNum, NormalWeb items
+tier2l2	ln02-shared-abstract-restart	as ln01, numId 2 restarting at 1 (startOverride)
+tier2l2	ln03-two-abstracts	control: numId 1 and 2 on two abstractNums (t2l01)
+tier2l2	ln04-levels	one numId, items at ilvl 0, 1, 1, 0, NormalWeb
+tier2l2	ln05-shared-after-only	as ln01, items with after automatic spacing only (t2l04)
