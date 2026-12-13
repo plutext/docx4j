@@ -1,0 +1,13 @@
+set	file	note
+tier2rm2	em01-direct-empty-last	Normal spaced, not contextual; cells: text then an empty paragraph, both with w:contextualSpacing stated
+tier2rm2	em02-normalctx-empty-last	Normal contextual; cells unstated: text then an empty paragraph
+tier2rm2	em03-direct-empty-last-6pt	as em01, the empty paragraphs' marks 6 pt
+tier2rm2	fl01-float-normalctx	Normal contextual, cells unstated (as rm01), the table floating (tblpPr vertAnchor text, tblpY 0)
+tier2rm2	fl02-float-direct	as rm06 (direct contextualSpacing), the table floating
+tier2rm2	se01-seam-mid	cells end in an empty contextual paragraph (6 pt mark); then directly a floating table, tblpY -218; mid-page
+tier2rm2	se02-seam-foot	as se01, near the page foot (41 filler lines)
+tier2rm2	se03-seam-foot-lower	as se01, nearer the page foot (43 filler lines)
+tier2rm2	se04-seam-foot-noctx	control for se02: no contextual spacing
+tier2rm2	nm01-standard-named-normal	default style id Standard, name Normal, contextual; cells unstated
+tier2rm2	nm02-normal-id-named-plain	default style id Normal, name Plain, contextual; cells unstated
+tier2rm2	nm03-id-and-name-apart	id Normal named Plain (contextual, not default); id Standard named Normal (default, not contextual); cells state pStyle Normal
