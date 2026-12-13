@@ -349,6 +349,39 @@ grid and from the stated size's advance: Times New Roman 11 is stepped 2.64 wher
 leader test waits on the renderer). Word's comment-markup geometry (`MarkupGeometry`, `BalloonPlacement`) is measured
 at 300 dpi only and does not follow the setting.
 
+<a id="s21decoration"></a>**An underline and a strikethrough are ruled from the font's own
+figures, on the device's dots (measured 17.3.9; not drawn so yet).** CR-100 phase 7's marks
+probe (Liberation Serif 12pt, inserted text underlined and deleted text struck; Word for
+Windows on the 300 dpi C2255, round gold-n11, and Word for Mac 16.115.3), each rule against
+its line's baseline:
+
+| | font figure | at 12pt | Word draws |
+|---|---|---|---|
+| underline's top, below the baseline | `post.underlinePosition` 123/2048 | 0.721 | 0.72 (3 dots) |
+| strikethrough's top, above the baseline | `OS/2.yStrikeoutPosition` 420/2048 | 2.461 | 2.40 (10 dots) |
+| thickness | `post.underlineThickness` 100/2048 | 0.586 | 0.48 (2 dots) |
+| thickness at 24pt (an insertion in the bars probe) | | 1.172 | 1.20 (5 dots), from 1.44 |
+
+Each is taken **to the nearest dot** (the 24pt thickness is 4.88 dots and drawn 5; a border
+is cut down, this is not), and it is the rule's **top** which is placed, not its centre.
+Word for Mac's rules look different - the underline from 1.20, the strike from 3.12 - and
+are the same rule: the Mac has no Liberation Serif and set the probe in Times New Roman,
+whose underline position is 223/2048 em (1.307pt, 5.4 dots: 1.20) and whose strikeout
+position 530/2048 em (3.105pt, 12.9 dots: 3.12 - the reading which says nearest, where
+Liberation Serif's 10.25 dots could be either); both 0.48 thick. Moved text's double strike
+is two rules of the single's thickness one thickness apart about the single's centre (tops
+2.88 and 1.92 above the baseline; the Mac's 3.60 and 2.64). Its double underline is two
+rules of one dot with their tops 5 dots (1.20) apart, the first 0.48 below the baseline in
+Liberation Serif, one dot above the single's top, and 0.72 in the Mac's Times New Roman, two
+above: how the first is placed one size of each face does not say. XSL FO has no property
+for any of this: the renderer rules a decoration, from the face it draws the text in, and
+Apache FOP and the docx4j FO renderer to r142 use their own placing (12pt Liberation Serif:
+underline from 1.13, strike from 3.69, 0.32 thick). It is asked of the renderer, which has
+the device's dots from the page's paint grid (`TextDecorationRulePdfTest`, waiting on it).
+Not measured: 600 dpi; a face which is drawn in a substitute whose figures differ from the
+document font's (Word rules by the font it draws); Times New Roman's 530 is from its
+published tables, not read from the Mac's file.
+
 `docx4j.fonts.wordLineMetrics.deviceGrid=true` applies the rounding (deprecated in 17.3.9:
 see above), and it is **off by
 default**. 0.02pt a line is smaller than what the rest of the layout still gets wrong, and

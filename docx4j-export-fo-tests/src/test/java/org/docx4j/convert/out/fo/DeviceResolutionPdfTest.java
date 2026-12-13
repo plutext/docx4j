@@ -94,11 +94,11 @@ public class DeviceResolutionPdfTest {
 	}
 
 	/** A line: its page, baseline, text and the size it is drawn at */
-	private static final class Line {
+	static final class Line {
 		int page; double y; StringBuilder text = new StringBuilder(); double size;
 	}
 
-	private static List<Line> lines(byte[] pdf) throws Exception {
+	static List<Line> lines(byte[] pdf) throws Exception {
 		final List<Line> all = new ArrayList<Line>();
 		try (PDDocument doc = Loader.loadPDF(pdf)) {
 			for (int p = 1; p <= doc.getNumberOfPages(); p++) {
@@ -132,7 +132,7 @@ public class DeviceResolutionPdfTest {
 		return all;
 	}
 
-	private static Line starting(List<Line> lines, String words) {
+	static Line starting(List<Line> lines, String words) {
 		for (Line line : lines) if (line.text.toString().startsWith(words)) return line;
 		return null;
 	}
@@ -420,8 +420,14 @@ public class DeviceResolutionPdfTest {
 		return out;
 	}
 
-	/** Page 1's horizontal rules, filled or stroked: { top from the page's top, thickness } */
+	/** Page 1's horizontal rules more than 100 pt wide, filled or stroked: { top from the page's top, thickness } */
 	private static List<double[]> rules(byte[] pdf) throws Exception {
+		return rules(pdf, 100);
+	}
+
+	/** Page 1's horizontal rules wider than {@code minWidth}, filled or stroked: { top from the page's top,
+	 *  thickness } */
+	static List<double[]> rules(byte[] pdf, final double minWidth) throws Exception {
 		final List<double[]> rules = new ArrayList<double[]>();
 		try (PDDocument doc = Loader.loadPDF(pdf)) {
 			final PDPage page = doc.getPage(0);
@@ -484,7 +490,7 @@ public class DeviceResolutionPdfTest {
 						double[] b = box();
 						double width = getGraphicsState().getLineWidth()
 								* Math.abs(getGraphicsState().getCurrentTransformationMatrix().getScalingFactorY());
-						if (b[2] - b[0] > 100 && b[3] - b[1] < 0.01) rules.add(new double[] { height - b[3] - width / 2, width });
+						if (b[2] - b[0] > minWidth && b[3] - b[1] < 0.01) rules.add(new double[] { height - b[3] - width / 2, width });
 					}
 					path.clear();
 				}
@@ -493,7 +499,7 @@ public class DeviceResolutionPdfTest {
 				public void fillPath(int windingRule) {
 					if (!path.isEmpty()) {
 						double[] b = box();
-						if (b[2] - b[0] > 100 && b[3] - b[1] > 0 && b[3] - b[1] < 5) rules.add(new double[] { height - b[3], b[3] - b[1] });
+						if (b[2] - b[0] > minWidth && b[3] - b[1] > 0 && b[3] - b[1] < 5) rules.add(new double[] { height - b[3], b[3] - b[1] });
 					}
 					path.clear();
 				}
