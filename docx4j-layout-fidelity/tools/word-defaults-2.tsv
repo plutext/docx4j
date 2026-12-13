@@ -1,0 +1,16 @@
+set	file	probe	styles	theme	mode	note
+word-defaults-2	wdd22-rpr-only	wdd22	rpr-only	2023	15	w:docDefaults with an empty w:rPrDefault/w:rPr and no w:pPrDefault
+word-defaults-2	wdd23-ppr-only	wdd23	ppr-only	2023	15	w:docDefaults with an empty w:pPrDefault/w:pPr and no w:rPrDefault
+word-defaults-2	wdd24-childless-both	wdd24	childless-both	2023	15	an empty w:rPrDefault and w:pPrDefault, no w:rPr or w:pPr
+word-defaults-2	wdd25-childless-rpr	wdd25	childless-rpr	2023	15	an empty w:rPrDefault (no w:rPr); w:pPrDefault/w:pPr empty
+word-defaults-2	wdd26-childless-ppr	wdd26	childless-ppr	2023	15	an empty w:pPrDefault (no w:pPr); w:rPrDefault/w:rPr empty
+word-defaults-2	wdd27-lang-only	wdd27	lang-only	2023	15	a w:rPrDefault stating only w:lang; no w:pPrDefault
+word-defaults-2	wdd28-normal-size	wdd28	normal-size	2023	15	no w:docDefaults; a Normal style stating 14 pt alone
+word-defaults-2	wdd29-normal-spacing	wdd29	normal-spacing	2023	15	no w:docDefaults; a Normal style stating single, no spacing
+word-defaults-2	wdd30-theme-refs-notheme	wdd30	theme-refs	none	15	Word 365's defaults (minor theme fonts, 12 pt) stated; no theme part
+word-defaults-2	wdd31-theme-refs-nosize-notheme	wdd31	theme-refs-nosize	none	15	a w:rPrDefault stating the minor theme fonts alone; no theme part
+word-defaults-2	wdd32-nostyles-hf	wdd32	none	2023	15	no styles part (wdd01's form)
+word-defaults-2	wdd33-nodefaults-hf	wdd33	no-docdefaults	2023	15	styles with no w:docDefaults (wdd07's form)
+word-defaults-2	wdd34-word365-hf	wdd34	word365	2023	15	control: the defaults Word 365 writes (wdd15's form)
+word-defaults-2	wdd35-tablenormal-bare	wdd35	tablenormal-bare	2023	15	Word 365's defaults; a default Normal Table stating nothing
+word-defaults-2	wdd36-tablenormal-108	wdd36	tablenormal-108	2023	15	control: Word 365's defaults; a Normal Table stating 108 twips

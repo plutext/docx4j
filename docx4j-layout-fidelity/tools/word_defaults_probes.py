@@ -19,7 +19,7 @@ paragraph's height), a one-row table of two cells (a cell's paragraph), and a re
 with no spacing (to check the reading). Read each in Word's PDF (face, size, baselines) and in Word's re-save (the
 w:docDefaults and Normal style Word writes for what it assumed).
 
-usage: word_defaults_probes.py <staging dir> [word-defaults|word-defaults-modes]   (writes <staging>/word-defaults/<file>/ with job.json, the .sha256,
+usage: word_defaults_probes.py <staging dir> [word-defaults|word-defaults-modes|word-defaults-2]   (writes <staging>/word-defaults/<file>/ with job.json, the .sha256,
        the order, and word-defaults.tsv beside this script's probes)"""
 import hashlib, json, os, sys, zipfile
 
@@ -37,7 +37,8 @@ CT_STYLES = 'application/vnd.openxmlformats-officedocument.wordprocessingml.styl
 CT_SETTINGS = 'application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml'
 CT_THEME = 'application/vnd.openxmlformats-officedocument.theme+xml'
 
-SECT = ('<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" '
+HF_REFS = '<w:headerReference w:type="default" r:id="rId4"/><w:footerReference w:type="default" r:id="rId5"/>'
+SECT = ('<w:sectPr>{}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" '
         'w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>')
 
 LONG = ('The quick brown fox jumps over the lazy dog, and the lazy dog lets it, so that this paragraph runs on well past '
@@ -98,6 +99,47 @@ def styles(kind):
                 'w:cs="Times New Roman"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>'
                 '<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
                 + char + '</w:styles>')
+    # word-defaults-2 (CR-085 phase 0)
+    W365R = ('<w:rPr><w:rFonts w:asciiTheme="minorHAnsi" w:eastAsiaTheme="minorEastAsia" w:hAnsiTheme="minorHAnsi" '
+             'w:cstheme="minorBidi"/><w:kern w:val="2"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>')
+    W365P = '<w:pPr><w:spacing w:after="160" w:line="278" w:lineRule="auto"/></w:pPr>'
+    if kind == 'rpr-only':
+        return head + '<w:docDefaults><w:rPrDefault><w:rPr/></w:rPrDefault></w:docDefaults>' + char + '</w:styles>'
+    if kind == 'ppr-only':
+        return head + '<w:docDefaults><w:pPrDefault><w:pPr/></w:pPrDefault></w:docDefaults>' + char + '</w:styles>'
+    if kind == 'childless-both':
+        return head + '<w:docDefaults><w:rPrDefault/><w:pPrDefault/></w:docDefaults>' + char + '</w:styles>'
+    if kind == 'childless-rpr':
+        return (head + '<w:docDefaults><w:rPrDefault/><w:pPrDefault><w:pPr/></w:pPrDefault></w:docDefaults>' + char
+                + '</w:styles>')
+    if kind == 'childless-ppr':
+        return (head + '<w:docDefaults><w:rPrDefault><w:rPr/></w:rPrDefault><w:pPrDefault/></w:docDefaults>' + char
+                + '</w:styles>')
+    if kind == 'lang-only':
+        return (head + '<w:docDefaults><w:rPrDefault><w:rPr><w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="ar-SA"/>'
+                '</w:rPr></w:rPrDefault></w:docDefaults>' + char + '</w:styles>')
+    if kind == 'normal-size':
+        return (head + '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/>'
+                '<w:rPr><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr></w:style>' + char + '</w:styles>')
+    if kind == 'normal-spacing':
+        return (head + '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/>'
+                '<w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:style>'
+                + char + '</w:styles>')
+    if kind == 'theme-refs':
+        # Word 365's defaults less the language, as an absent theme part would leave them to resolve
+        return (head + f'<w:docDefaults><w:rPrDefault>{W365R}</w:rPrDefault><w:pPrDefault>{W365P}</w:pPrDefault>'
+                '</w:docDefaults>' + char + '</w:styles>')
+    if kind == 'theme-refs-nosize':
+        return (head + '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:asciiTheme="minorHAnsi" '
+                'w:eastAsiaTheme="minorEastAsia" w:hAnsiTheme="minorHAnsi" w:cstheme="minorBidi"/></w:rPr></w:rPrDefault>'
+                '</w:docDefaults>' + char + '</w:styles>')
+    if kind in ('tablenormal-bare', 'tablenormal-108'):
+        mar = ('<w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" '
+               'w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr>'
+               if kind == 'tablenormal-108' else '')
+        return (head + f'<w:docDefaults><w:rPrDefault>{W365R}</w:rPrDefault><w:pPrDefault>{W365P}</w:pPrDefault>'
+                '</w:docDefaults><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/>'
+                + mar + '</w:style>' + char + '</w:styles>')
     raise ValueError(kind)
 
 
@@ -131,9 +173,19 @@ FILES = [
 ]
 
 
-def package(path, pid, kind, theme, mode, note):
+CT_HEADER = 'application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml'
+CT_FOOTER = 'application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml'
+
+
+def hf_part(root, text):
+    """A header or footer of one paragraph with no properties (one line, so the body's top stays at the margin)"""
+    return (f'{DECL}<w:{root} xmlns:w="{W}" xmlns:r="{R}">' + p(text) + f'</w:{root}>')
+
+
+def package(path, pid, kind, theme, mode, note, hf=False):
     st, se, th = styles(kind), settings(mode), THEME_FILE[theme]
-    doc = (f'{DECL}<w:document xmlns:w="{W}" xmlns:r="{R}"><w:body>{body(pid, note)}{SECT}</w:body></w:document>')
+    sect = SECT.format(HF_REFS if hf else '')
+    doc = (f'{DECL}<w:document xmlns:w="{W}" xmlns:r="{R}"><w:body>{body(pid, note)}{sect}</w:body></w:document>')
     rels, over = [], [f'<Override PartName="/word/document.xml" ContentType="{CT_MAIN}"/>']
     if st is not None:
         rels.append(f'<Relationship Id="rId1" Type="{REL}styles" Target="styles.xml"/>')
@@ -144,6 +196,11 @@ def package(path, pid, kind, theme, mode, note):
     if th is not None:
         rels.append(f'<Relationship Id="rId3" Type="{REL}theme" Target="theme/theme1.xml"/>')
         over.append(f'<Override PartName="/word/theme/theme1.xml" ContentType="{CT_THEME}"/>')
+    if hf:
+        rels.append(f'<Relationship Id="rId4" Type="{REL}header" Target="header1.xml"/>')
+        rels.append(f'<Relationship Id="rId5" Type="{REL}footer" Target="footer1.xml"/>')
+        over.append(f'<Override PartName="/word/header1.xml" ContentType="{CT_HEADER}"/>')
+        over.append(f'<Override PartName="/word/footer1.xml" ContentType="{CT_FOOTER}"/>')
     ct = ('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
           '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
           '<Default Extension="xml" ContentType="application/xml"/>' + ''.join(over) + '</Types>')
@@ -164,6 +221,9 @@ def package(path, pid, kind, theme, mode, note):
             entry('word/settings.xml', se)
         if th is not None:
             entry('word/theme/theme1.xml', open(os.path.join(THEMES, th), encoding='utf-8').read())
+        if hf:
+            entry('word/header1.xml', hf_part('hdr', 'Header: one paragraph with no properties.'))
+            entry('word/footer1.xml', hf_part('ftr', 'Footer: one paragraph with no properties.'))
 
 
 # The compatibility-mode follow-up (2026-12-13, docx4j CR-085; Jason: "set up the 4 small probes"): word-defaults
@@ -177,7 +237,31 @@ MODE_FILES = [
     ('wdd20-nostyles-2013-mode12', 'none', '2013', 12, 'no styles part; the 2013 theme (Calibri); mode 12'),
     ('wdd21-nostyles-notheme-mode15', 'none', None, 15, "control: wdd03's form (no styles, no theme, mode 15)"),
 ]
-SETS = {'word-defaults': FILES, 'word-defaults-modes': MODE_FILES}
+
+# Phase 0 of docx4j CR-085 (accepted 2026-12-13; Jason: "commit then implement"): the forms its section 1 lists as not
+# yet measured. Every file of this set also has a header and a footer of one paragraph with no properties, so the
+# rule's reach into them is read on every form; wdd32 to wdd34 are the base forms with them. The body's table states
+# borders but no cell margin, so its inset is read too (wdd01-16: 10 twips where the styles have no table style);
+# wdd35 and wdd36 give the styles a default Normal Table, stating nothing and stating 108.
+FILES2 = [
+    ('wdd22-rpr-only', 'rpr-only', '2023', 15, 'w:docDefaults with an empty w:rPrDefault/w:rPr and no w:pPrDefault'),
+    ('wdd23-ppr-only', 'ppr-only', '2023', 15, 'w:docDefaults with an empty w:pPrDefault/w:pPr and no w:rPrDefault'),
+    ('wdd24-childless-both', 'childless-both', '2023', 15, 'an empty w:rPrDefault and w:pPrDefault, no w:rPr or w:pPr'),
+    ('wdd25-childless-rpr', 'childless-rpr', '2023', 15, 'an empty w:rPrDefault (no w:rPr); w:pPrDefault/w:pPr empty'),
+    ('wdd26-childless-ppr', 'childless-ppr', '2023', 15, 'an empty w:pPrDefault (no w:pPr); w:rPrDefault/w:rPr empty'),
+    ('wdd27-lang-only', 'lang-only', '2023', 15, 'a w:rPrDefault stating only w:lang; no w:pPrDefault'),
+    ('wdd28-normal-size', 'normal-size', '2023', 15, 'no w:docDefaults; a Normal style stating 14 pt alone'),
+    ('wdd29-normal-spacing', 'normal-spacing', '2023', 15, 'no w:docDefaults; a Normal style stating single, no spacing'),
+    ('wdd30-theme-refs-notheme', 'theme-refs', None, 15, "Word 365's defaults (minor theme fonts, 12 pt) stated; no theme part"),
+    ('wdd31-theme-refs-nosize-notheme', 'theme-refs-nosize', None, 15, 'a w:rPrDefault stating the minor theme fonts alone; no theme part'),
+    ('wdd32-nostyles-hf', 'none', '2023', 15, "no styles part (wdd01's form)"),
+    ('wdd33-nodefaults-hf', 'no-docdefaults', '2023', 15, "styles with no w:docDefaults (wdd07's form)"),
+    ('wdd34-word365-hf', 'word365', '2023', 15, "control: the defaults Word 365 writes (wdd15's form)"),
+    ('wdd35-tablenormal-bare', 'tablenormal-bare', '2023', 15, "Word 365's defaults; a default Normal Table stating nothing"),
+    ('wdd36-tablenormal-108', 'tablenormal-108', '2023', 15, "control: Word 365's defaults; a Normal Table stating 108 twips"),
+]
+SETS = {'word-defaults': FILES, 'word-defaults-modes': MODE_FILES, 'word-defaults-2': FILES2}
+HF_SETS = {'word-defaults-2'}
 
 
 def main(staging, set_name=SET):
@@ -189,7 +273,7 @@ def main(staging, set_name=SET):
         d = os.path.join(staging, set_name, name)
         os.makedirs(d, exist_ok=True)
         f = os.path.join(d, name + '.docx')
-        package(f, pid, kind, theme, mode, note)
+        package(f, pid, kind, theme, mode, note, set_name in HF_SETS)
         j = os.path.join(d, 'job.json')
         with open(j, 'w', newline='') as out:
             json.dump({'verb': 'save', 'input': name + '.docx', 'timeoutSeconds': 300, 'formats': ['docx', 'pdf']}, out)

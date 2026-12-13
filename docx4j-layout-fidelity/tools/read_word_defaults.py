@@ -22,10 +22,12 @@ def lines(pdf):
         t = re.search(r'\btext="([^"]*)"', head)
         f = re.search(r'<font name="([^"]*)" size="([^"]*)"', body)
         y = re.search(r'<char [^>]*?\by="([^"]*)"', body)
+        x = re.search(r'<char [^>]*?\bx="([^"]*)"', body)
         if not t or not f or not y:
             continue
         text = t.group(1).replace('&quot;', '"').replace('&amp;', '&').replace('&lt;', '<').replace('&gt;', '>')
-        res.append((text, re.sub(r'^[A-Z]{6}\+', '', f.group(1)), float(f.group(2)), float(y.group(1))))
+        res.append((text, re.sub(r'^[A-Z]{6}\+', '', f.group(1)), float(f.group(2)), float(y.group(1)),
+                    float(x.group(1)) if x else None))
     res.sort(key=lambda l: l[3])
     return res
 
@@ -38,9 +40,11 @@ def find(ls, start):
 
 
 def measure(pdf):
-    ls = lines(pdf)
-    if not ls:
+    every = lines(pdf)
+    if not every:
         return {'error': 'no text'}
+    hf = {k: find(every, k.capitalize() + ':') for k in ('header', 'footer')}
+    ls = [l for l in every if l not in hf.values()]
     short = find(ls, 'A short paragraph')
     longs = [l for l in ls if short and l[3] > short[3]]
     after = find(ls, 'The paragraph after the long one')
@@ -67,6 +71,11 @@ def measure(pdf):
         r['cell_to_after_table'] = round(after_table[3] - cell[3], 2)
     if ref:
         r['ref'] = (ref[1], ref[2])
+    if cell and cell[4] is not None:
+        r['cell_text_x'] = round(cell[4], 2)                     # the table's edge is the left margin, 72
+    for k, l in hf.items():
+        if l:
+            r[k] = (l[1], l[2], round(l[3], 2))                  # face, size, baseline
     return r
 
 
@@ -82,7 +91,12 @@ def saved_defaults(docx):
     d = re.search(r'<w:docDefaults>.*?</w:docDefaults>', s, re.S)
     n = re.search(r'<w:style [^>]*w:styleId="Normal"[^>]*>.*?</w:style>', s, re.S)
     strip = lambda x: re.sub(r'\s+', ' ', re.sub(r' xmlns:\w+="[^"]*"', '', x)) if x else None
-    return {'docDefaults': strip(d.group(0)) if d else None, 'Normal': strip(n.group(0)) if n else None}
+    doc = z.read('word/document.xml').decode('utf-8', 'replace')
+    t = re.search(r'<w:tblPr>.*?</w:tblPr>', doc, re.S)
+    mar = re.search(r'<w:tblCellMar>.*?</w:tblCellMar>', t.group(0), re.S) if t else None
+    ind = re.search(r'<w:tblInd [^>]*>', t.group(0)) if t else None
+    return {'docDefaults': strip(d.group(0)) if d else None, 'Normal': strip(n.group(0)) if n else None,
+            'tblCellMar': strip(mar.group(0)) if mar else None, 'tblInd': ind.group(0) if ind else None}
 
 
 def main(dirs):

@@ -1,7 +1,8 @@
 # CR-085: Word's defaults where a package states none (no styles part, or no `w:rPrDefault` / `w:pPrDefault`)
 
 Status: ACCEPTED 2026-12-13 (Jason: "CR-085 remaining decisions as recommended. commit then implement"); D1 (a),
-D2 from phase 0's round (per element the working assumption), D3 (c), D4 (a), D5 (a). Proposed 2026-11-15 (Jason:
+D2 per element (phase 0's round), D3 (c), D4 (a), D5 (a). Phase 0 DONE 2026-12-13 (round word-defaults-2 on Word for
+Windows and for Mac, §1; the load survey's count, §4); phase 1 next. Proposed 2026-11-15 (Jason:
 "close 7b, commit, then Order a fix CR for Word's defaults"). From CR-083 phase 7
 findings §5.3 and §9, and the Enterprise fidelity register's cause `word-defaults-without-docdefaults`. Word's side was
 measured the same day by the round word-defaults (16 probes, docx4j 8793bc7d1). D1 to D5 (§6) decided. Phases in §5.
@@ -84,15 +85,34 @@ register's cause entry. In summary:
   56.42). It is neither the built-in Normal Table's 108 nor the 0 of a table whose style chain doesn't reach Normal
   Table in a package that has a styles part (CR-015 probe `styles-table-default`, the text at the border). Not
   measured: a styles part with no table style at all; why 10.
-- **Not yet measured:**
-  - whether `w:rPrDefault` and `w:pPrDefault` decide separately, one present and the other absent (wdd13 had both);
-  - `<w:rPrDefault/>` with no `w:rPr` child, and likewise `<w:pPrDefault/>`;
-  - an absent `w:rPrDefault` under a Normal style that states a size or spacing;
-  - whether a theme reference in the defaults with no theme part is still Calibri on this build. CR-016 P6 (b)
-    measured Calibri on an earlier build, but wdd03, wdd06 and wdd09, which state nothing, are Aptos;
-  - headers, footers and table cells with the defaults absent (phase 4b of CR-083 saw a header's line pitch 0.48 pt
-    off in a package without a styles part);
-  - whether the values come from the installation's Normal template or are Word's built-in values (D5).
+- **Measured in phase 0** (round word-defaults-2, wdd22 to wdd36, 2026-12-13; Jason: "implement CR-085"). Word for
+  Windows (16.0.20326.20440, bridge 15:07-15:13, 15 jobs and the two controls silent;
+  `~/claude-scratch-archive/docx4j/word-defaults-2-results/`) and Word for Mac (16.115.3,
+  `~/claude-scratch-archive/docx4j/wdd2-mac/`) agree on every probe within 0.03 pt. Every probe also has a header
+  and a footer of one paragraph with no properties, and a bordered table giving no cell margin.
+  - **The rule is per element (D2).** An absent `w:pPrDefault` gives after 160 and line 278 auto under a present
+    `w:rPrDefault` (wdd22: Times New Roman 10.08, pitch 13.32, after 7.8). An absent `w:rPrDefault` gives Word's run
+    defaults under a present `w:pPrDefault` (wdd23: Aptos 12, pitch 14.65, after 0). Word's re-save writes each
+    element's own defaults: the standard's run with Word's paragraph for wdd22, Word's run with `<w:pPrDefault/>`
+    for wdd23.
+  - **Present means the element is there, whatever it holds.** `<w:rPrDefault/>` and `<w:pPrDefault/>` with no
+    child, alone or together, are as an empty `w:rPr` / `w:pPr`: the standard's defaults (wdd24 to wdd26, identical to
+    wdd13). This matters: `<w:pPrDefault/>` is a form Word itself writes, in 1,125,791 of the survey's documents
+    (§4). An `rPrDefault` stating only `w:lang` is present too: Times New Roman 10 (wdd27).
+  - **A Normal style applies over Word's defaults as over stated ones.** Its size alone gives Aptos 14 (13.92 in the PDF,
+    on the 0.24 pt grid) with Word's spacing (wdd28); its spacing alone gives Aptos 12 single with no spacing (wdd29).
+  - **Theme references with no theme part are Aptos** on this build, both Words (wdd30 at 12 pt; wdd31, no size, Aptos
+    10.08 with Word's paragraph defaults, its `w:pPrDefault` being absent). CR-016 P6 (b)'s Calibri was an earlier
+    build. So the minor theme font with no theme part resolves as the 2023 theme's.
+  - **Headers and footers take the same defaults as the body**, form by form (header baseline 46.58 under Aptos 12,
+    44.66 under Times New Roman 10.08).
+  - **A table's cell margins.** Where the styles part has no table style, under every form, Word's save writes
+    `w:tblCellMar` `w:left` 10 and `w:right` 10 and no `w:tblInd`, and the text is 0.74 pt inside the 0.5 pt border
+    (wdd22 to wdd34; wdd01 to wdd16 likewise). A default table style named Normal Table gives 108 whether it states
+    nothing (wdd35) or 108 (wdd36), text at 77.78, and the save writes no `w:tblCellMar` on the table: Word's built-in
+    Normal Table by name, as `PropertyResolver` has it. So the 10 twips stand in only where the package has no table
+    style named Normal Table. (CR-089's rounds also saw `w:tblInd` 10; this round's tables, at the margin, have none.)
+  - **Still unmeasured, and left so:** whether the values come from the installation's Normal template (D5 (a)).
 
 ## 2. What docx4j does (faf743a5a, the corpus font set)
 
@@ -166,8 +186,20 @@ Other code reads `w:rPrDefault` directly:
 - **CR-083's probes:** wa, wb, we, wg and wv have no styles part, and wb82 has a styles part without `w:docDefaults`.
   Their WordArt is placed by its own properties, so CR-083's numbers shouldn't move. Their body text will, and phase 1
   renders them again to check this.
-- **The load survey:** both forms are uncounted. Phase 0 counts them in the shards that are home (00 to 5d, 1,190,081
-  kept documents), by producer where `docProps/app.xml` names one. Only counts and sha256s are kept.
+- **The load survey** (counted in phase 0, 2026-12-13, all 256 shards, 3,242,806 documents; producer from
+  `docProps/app.xml`; counts and sha256s only, `~/claude-scratch-archive/docx4j/cr085-survey/`):
+
+  | Form | Documents | Producers (most) | Theme part |
+  |---|---|---|---|
+  | no styles part | 6,588 | none named (6,460); Apache POI 93 | none in 6,538 |
+  | a styles part without `w:docDefaults` | 15,448 | none named (14,026); Google Docs 374, Word 370, Aspose 200, LibreOffice | none |
+  | an empty `w:styles` | 736 | none named | none |
+  | `w:rPrDefault` absent, `w:pPrDefault` present | 152 | КонсультантПлюс (148) | none in 151 |
+  | `w:pPrDefault` absent, `w:rPrDefault` present | 52,680 | PHPWord 39,028; WPS Office; JUST Note | 52,276 |
+  | (present) `<w:pPrDefault/>` with no child | 1,125,791 | Word (1,009,491), Word for Mac, Outlook | - |
+
+  The rule moves about 75,600 documents (2.3%), most of them PHPWord's, which gain after 8 pt and 1.16 lines. No
+  `w:docDefaults` with no child was seen.
 
 ## 5. Phases
 
@@ -183,7 +215,7 @@ Other code reads `w:rPrDefault` directly:
       under a styles part with no table style, and with no Normal Table: the `w:tblCellMar` and `w:tblInd` Word's
       save writes, and the text's inset in its PDF.
   - Count the absent forms in the load survey.
-  - Gate: every form in §1 has a measured rule, and the count is recorded.
+  - Gate: every form in §1 has a measured rule, and the count is recorded. **Met 2026-12-13** (§1, §4).
 - **Phase 1: the rule built** (§3, as D1 to D4 decide).
   - Tests: each probe form's resolved `w:rPr` and `w:pPr` through `PropertyResolver` and `StyleTree`. The PDF and HTML
     of wdd01 to wdd16, and of phase 0's round, within 0.3 pt of Word's numbers. These are purpose-built probes, so
@@ -213,6 +245,7 @@ Other code reads `w:rPrDefault` directly:
   is present), or for the pair as one. **Recommended: decide from phase 0's round** and build what Word does; per
   element is the working assumption.
   - **Decided 2026-12-13: as recommended** (Jason, 2026-12-13: "CR-085 remaining decisions as recommended"): phase 0's round decides; per element until then.
+  - **Settled by phase 0: per element** (word-defaults-2, both Words, §1).
 - **D3. A loaded package with no styles part, at render.**
   - (a) Add the resource's styles without its `w:docDefaults`, so the rule applies and a later save keeps Word's look.
     (Recommended at first.)
