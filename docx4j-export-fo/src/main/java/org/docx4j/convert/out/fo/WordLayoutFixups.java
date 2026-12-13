@@ -115,7 +115,7 @@ public final class WordLayoutFixups {
 	/** "1" on the paragraph block of a list item. */
 	public static final String HINT_LIST = "docx4j-list";
 	/** Beside {@link #HINT_LIST}: the list the item is of (XsltFOFunctions.listKey: the abstract numbering its
-	 *  w:numId counts on, or the w:num itself where it restarts), for {@link #applyAutoSpacingBetweenListItems}.
+	 *  w:numId counts on), for {@link #applyAutoSpacingBetweenListItems}.
 	 *  @since 17.3.9 */
 	public static final String HINT_LIST_ID = "docx4j-list-id";
 
@@ -7114,8 +7114,8 @@ public final class WordLayoutFixups {
 	 * 14.64 apart with the 14pt after the last, where docx4j dropped the space only when both sides were automatic
 	 * and gave 28.65 between every two.  Items with automatic space before and a stated 24pt after (t2l03) are
 	 * 38.64 apart: the stated space stays.  A list is what its numbering continues (round tier2l2, XsltFOFunctions.listKey):
-	 * two w:numId over one abstract numbering are one list (ln01, ln05), unless the second restarts the count
-	 * (ln02); an item's level does not divide a list (ln04).</p>
+	 * two w:numId over one abstract numbering are one list (ln01, ln05), in Word for Windows also where the second
+	 * restarts the count (ln02; Word for Mac sets two there); an item's level does not divide a list (ln04).</p>
 	 *
 	 * <p>Not inside a table cell: there Word keeps the 14pt between two list items,
 	 * and after the last (see {@link #retainSpacingAtCellEdges}).  Measured on the

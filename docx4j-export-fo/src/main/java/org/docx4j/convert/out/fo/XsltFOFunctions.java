@@ -103,12 +103,12 @@ public class XsltFOFunctions {
 	 * Which list a numbered paragraph is of, for automatic spacing (WordLayoutFixups.HINT_LIST_ID): the list its
 	 * numbering continues.  Two {@code w:num} over one {@code w:abstractNum} count on as one sequence
 	 * (org.docx4j.model.listnumbering: the shared counter), and Word sets them as one list, with no automatic
-	 * space between them; a {@code w:num} which restarts the count ({@code w:lvlOverride/w:startOverride}) is a
-	 * list of its own, and so is one over another {@code w:abstractNum}.  Measured (round tier2l2, Word for Mac
-	 * and Word 365 for Windows): numId 1 then 2 on one abstractNum, items 14.64 apart throughout, numbered 1 to 4
-	 * (ln01; ln05 with automatic space after only); the second with a startOverride, 28.80 between the two
-	 * (ln02), as two abstractNums (ln03).  So the key is the abstractNum's id, with the w:num's where that carries
-	 * a w:startOverride at any level (a w:lvlOverride without one is not measured, and does not make a list).
+	 * space between them; a {@code w:num} over another {@code w:abstractNum} is another list.  Measured (round
+	 * tier2l2, Word 365 for Windows; Word for Mac the same but for ln02): numId 1 then 2 on one abstractNum, items
+	 * 14.64 apart throughout, numbered 1 to 4 (ln01; ln05 with automatic space after only); two abstractNums,
+	 * 28.80 between the two (ln03).  Where the second w:num restarts the count ({@code w:lvlOverride/
+	 * w:startOverride}, ln02) Word for Windows still sets one list, 14.64 throughout, its labels 1, 2, 1, 2 - and
+	 * Word for Mac two, 28.80 between them.  docx4j follows Word for Windows: the key is the abstractNum's id.
 	 *
 	 * @return the key; the numId itself where the numbering part does not say; null for no numId
 	 * @since 17.3.9
@@ -121,14 +121,7 @@ public class XsltFOFunctions {
 			org.docx4j.model.listnumbering.ListNumberingDefinition instance
 					= ndp == null ? null : ndp.getInstanceListDefinitions().get(numId);
 			if (instance == null || instance.getAbstractListDefinition() == null) return "num" + numId;
-			String key = "abstract" + instance.getAbstractListDefinition().getID();
-			org.docx4j.wml.Numbering.Num num = instance.getNumNode();
-			if (num != null) {
-				for (org.docx4j.wml.Numbering.Num.LvlOverride override : num.getLvlOverride()) {
-					if (override.getStartOverride() != null) return key + "/num" + numId;
-				}
-			}
-			return key;
+			return "abstract" + instance.getAbstractListDefinition().getID();
 		} catch (RuntimeException e) {
 			return "num" + numId;
 		}

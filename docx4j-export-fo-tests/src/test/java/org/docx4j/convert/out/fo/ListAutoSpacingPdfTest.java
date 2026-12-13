@@ -46,8 +46,9 @@ import org.junit.Test;
  * <li>Between two items of one list the automatic space is dropped, before and after (t2l02: 14.64 apart).</li>
  * <li>Between two lists it is not (t2l01: the 14 pt between the first list's last item and the second's first).
  *   A list is what its numbering continues (round tier2l2, {@code word_tier2l2_probes.py}): two {@code w:numId} on
- *   one abstract numbering are one list (ln01, ln05) unless the second restarts the count (ln02); two abstract
- *   numberings are two (ln03); a level within a list does not divide it (ln04).</li>
+ *   one abstract numbering are one list (ln01, ln05), and still where the second restarts the count (ln02: Word
+ *   for Windows, whose numbers these are; Word for Mac sets two lists there); two abstract numberings are two
+ *   (ln03); a level within a list does not divide it (ln04).</li>
  * <li>Each side by itself: an automatic space after is dropped though the next item's space before is not
  *   automatic (t2l04, before 0), and a stated space after stays beside an automatic space before (t2l03, 24 pt).</li>
  * </ul>
@@ -71,18 +72,19 @@ public class ListAutoSpacingPdfTest {
 			new double[] { 106.58, 134.21, 172.85, 211.51, 248.47 } },
 		{ "t2l04-after-only", new String[] { "Before the list.", "Item 1.", "Item 2.", "Item 3.", "After the list." },
 			new double[] { 106.58, 120.29, 134.93, 149.57, 176.45 } },
-		// round tier2l2 (Word for Mac; Word for Windows the same): what one list is.
+		// round tier2l2 (Word 365 for Windows): what one list is.
 		// two w:numId on one abstract numbering, the count running on 1 to 4: one list
-		{ "ln01-shared-abstract", TWO_LISTS, new double[] { 106.56, 134.16, 148.80, 163.44, 178.08, 205.20 } },
-		// the second restarting (w:startOverride): two lists
-		{ "ln02-shared-abstract-restart", TWO_LISTS, new double[] { 106.56, 134.16, 148.80, 177.60, 192.24, 219.12 } },
+		{ "ln01-shared-abstract", TWO_LISTS, new double[] { 106.58, 134.21, 148.85, 163.49, 178.13, 205.27 } },
+		// the second restarting (w:startOverride): one list still, in Word for Windows (Word for Mac sets two:
+		// 134.16 148.80, 177.60 192.24; 219.12)
+		{ "ln02-shared-abstract-restart", TWO_LISTS, new double[] { 106.58, 134.21, 148.85, 163.49, 178.13, 205.27 } },
 		// two abstract numberings: two lists (t2l01)
-		{ "ln03-two-abstracts", TWO_LISTS, new double[] { 106.56, 134.16, 148.80, 177.60, 192.24, 219.12 } },
+		{ "ln03-two-abstracts", TWO_LISTS, new double[] { 106.58, 134.21, 148.85, 177.65, 192.29, 219.19 } },
 		// one w:numId, levels 0, 1, 1, 0: one list
 		{ "ln04-levels", new String[] { "Before the list.", "Level 0 item 1.", "Level 1 item 1.", "Level 1 item 2.",
-			"Level 0 item 2.", "After the list." }, new double[] { 106.56, 134.16, 148.80, 163.44, 178.08, 205.20 } },
+			"Level 0 item 2.", "After the list." }, new double[] { 106.58, 134.21, 148.85, 163.49, 178.13, 205.27 } },
 		// ln01 with automatic space after only
-		{ "ln05-shared-after-only", TWO_LISTS, new double[] { 106.56, 120.24, 134.88, 149.52, 164.16, 191.28 } },
+		{ "ln05-shared-after-only", TWO_LISTS, new double[] { 106.58, 120.29, 134.93, 149.57, 164.21, 191.33 } },
 	};
 
 	/** Page 1's lines: baseline to text */
