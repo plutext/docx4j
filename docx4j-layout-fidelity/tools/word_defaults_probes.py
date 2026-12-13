@@ -19,7 +19,7 @@ paragraph's height), a one-row table of two cells (a cell's paragraph), and a re
 with no spacing (to check the reading). Read each in Word's PDF (face, size, baselines) and in Word's re-save (the
 w:docDefaults and Normal style Word writes for what it assumed).
 
-usage: word_defaults_probes.py <staging dir>   (writes <staging>/word-defaults/<file>/ with job.json, the .sha256,
+usage: word_defaults_probes.py <staging dir> [word-defaults|word-defaults-modes]   (writes <staging>/word-defaults/<file>/ with job.json, the .sha256,
        the order, and word-defaults.tsv beside this script's probes)"""
 import hashlib, json, os, sys, zipfile
 
@@ -166,12 +166,27 @@ def package(path, pid, kind, theme, mode, note):
             entry('word/theme/theme1.xml', open(os.path.join(THEMES, th), encoding='utf-8').read())
 
 
-def main(staging):
+# The compatibility-mode follow-up (2026-12-13, docx4j CR-085; Jason: "set up the 4 small probes"): word-defaults
+# varied the mode only under the 2023 theme, and "no theme part" only at mode 15 and with no settings part. These
+# ask whether a Word 2003/2007/2010 document with no theme part (modes 11, 12, 14) still takes Aptos, and the 2013
+# theme at mode 12; wdd21 repeats wdd03's form as the same round's control.
+MODE_FILES = [
+    ('wdd17-nostyles-notheme-mode11', 'none', None, 11, 'no styles part; no theme part; mode 11'),
+    ('wdd18-nostyles-notheme-mode12', 'none', None, 12, 'no styles part; no theme part; mode 12'),
+    ('wdd19-nostyles-notheme-mode14', 'none', None, 14, 'no styles part; no theme part; mode 14'),
+    ('wdd20-nostyles-2013-mode12', 'none', '2013', 12, 'no styles part; the 2013 theme (Calibri); mode 12'),
+    ('wdd21-nostyles-notheme-mode15', 'none', None, 15, "control: wdd03's form (no styles, no theme, mode 15)"),
+]
+SETS = {'word-defaults': FILES, 'word-defaults-modes': MODE_FILES}
+
+
+def main(staging, set_name=SET):
+    files = SETS[set_name]
     sums, order = [], []
     manifest = ['set\tfile\tprobe\tstyles\ttheme\tmode\tnote\n']
-    for name, kind, theme, mode, note in FILES:
+    for name, kind, theme, mode, note in files:
         pid = name.split('-')[0]
-        d = os.path.join(staging, SET, name)
+        d = os.path.join(staging, set_name, name)
         os.makedirs(d, exist_ok=True)
         f = os.path.join(d, name + '.docx')
         package(f, pid, kind, theme, mode, note)
@@ -179,14 +194,14 @@ def main(staging):
         with open(j, 'w', newline='') as out:
             json.dump({'verb': 'save', 'input': name + '.docx', 'timeoutSeconds': 300, 'formats': ['docx', 'pdf']}, out)
         for x in (j, f):
-            sums.append(f'{hashlib.sha256(open(x, "rb").read()).hexdigest()}  {SET}/{name}/{os.path.basename(x)}\n')
+            sums.append(f'{hashlib.sha256(open(x, "rb").read()).hexdigest()}  {set_name}/{name}/{os.path.basename(x)}\n')
         order.append(name + '\n')
-        manifest.append(f'{SET}\t{name}\t{pid}\t{kind}\t{theme or "none"}\t{mode or "none"}\t{note}\n')
-    open(os.path.join(staging, SET + '.sha256'), 'w', newline='').writelines(sums)
-    open(os.path.join(staging, SET + '.order.txt'), 'w', newline='').writelines(order)
-    open(os.path.join(HERE, 'word-defaults.tsv'), 'w', newline='').writelines(manifest)
-    print(SET, len(order), 'files')
+        manifest.append(f'{set_name}\t{name}\t{pid}\t{kind}\t{theme or "none"}\t{mode or "none"}\t{note}\n')
+    open(os.path.join(staging, set_name + '.sha256'), 'w', newline='').writelines(sums)
+    open(os.path.join(staging, set_name + '.order.txt'), 'w', newline='').writelines(order)
+    open(os.path.join(HERE, set_name + '.tsv'), 'w', newline='').writelines(manifest)
+    print(set_name, len(order), 'files')
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else SET)

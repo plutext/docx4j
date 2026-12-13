@@ -46,7 +46,22 @@ register's cause entry. In summary:
 
 - **The face comes from the theme**: Aptos under the 2023 theme, Calibri under the 2013 theme. With no theme part the
   face is Aptos, and Word's save adds the 2023 Office Theme.
-- **Neither the compatibility mode nor the settings part changes the result.**
+- **Neither the compatibility mode nor the settings part changed the result where they were varied**: mode 12
+  against 15 and no settings part were tried under the 2023 theme only (wdd04, wdd05, wdd10). With no theme part
+  only mode 15 (wdd03, wdd09) and no settings part (wdd06) were tried; no theme at mode 12 or 14 (Word 2007/2010
+  documents, whose own theme fonts were Calibri and Cambria) was not measured then, nor the 2013 theme at mode 12
+  (corrected 2026-12-13, Jason: "are we sure compatibility mode does not change that?"). Word for Mac drew the
+  bench's two no-theme documents in Aptos (convert_1000 97ec0fecd2, 1c41ab317c), both compatibility mode 16.
+  **Word for Mac, the follow-up round** (2026-12-13, Jason: "set up the 4 small probes"; word_defaults_probes.py set
+  word-defaults-modes, wdd17 to wdd21, Word for Mac 16.115.3, `~/claude-scratch-archive/docx4j/wdd-modes-mac/`): no
+  theme part gives Aptos at modes 11, 12 and 14, every baseline identical to the mode-15 control wdd21 (86.66, 111.62,
+  136.58 ...); the 2013 theme at mode 12 gives Calibri. On the Mac the theme decides the face and the mode does not.
+  **Word for Windows agrees** (bridge round word-defaults-modes, 2026-12-13 14:48-14:50, Word 16.0.20326.20440,
+  all 7 jobs silent; `~/claude-scratch-archive/docx4j/word-defaults-modes-results/`): no theme part gives Aptos at
+  modes 11, 12 and 14, baselines identical to the mode-15 control (86.68, 111.64, 136.63 ...); the 2013 theme at mode
+  12 gives Calibri. Every re-save writes rFonts minorHAnsi/minorEastAsia/minorBidi and adds a theme whose minor font
+  is Aptos (Calibri for wdd20). So the rule holds on both Words: the theme decides the face, the mode does not, and
+  no theme part means the 2023 theme's Aptos.
 - **What Word's save writes for an absent form** is the defaults it applied, as `w:docDefaults`:
   - rFonts `minorHAnsi` / `minorEastAsia` / `minorBidi`;
   - `w:kern` 2, `w:sz` 24, `w:szCs` 24;
@@ -133,9 +148,12 @@ Other code reads `w:rPrDefault` directly:
     since they are public;
   - `MainDocumentPart`'s fonts in use;
   - `RunFontSelector.getDefaultFont`, through the resolver.
-- **A package with no styles part** (D3, recommended (a)): the part docx4j adds on render carries the resource's
-  styles without its `w:docDefaults`. The rule above then applies. A docx saved afterwards states no defaults, so Word
-  draws it as it did before docx4j touched it.
+- **A package with no styles part** (D3, decided (c)): rendered through the reader's resolver
+  (`MainDocumentPart.getPropertyResolverAddingNothing`, over docx4j's default styles held apart, 17.3.6), with the rule
+  above applied there, and nothing added to the package. A render no longer gives the package a styles part, so a save
+  afterwards writes what the caller loaded (REQ-204; the portfolio's repair policy, tier 1: read as Word reads). Callers
+  that relied on the part appearing after a render must now add it themselves: a behaviour change, so a CHANGELOG
+  "Behaviour changes" entry when built.
 - **Out of scope:**
   - `createPackage`'s defaults. A new package states Word 2010's defaults explicitly, so Word and docx4j already agree
     on it; whether it should carry Word 365's instead is a product decision of its own;
@@ -194,11 +212,15 @@ Other code reads `w:rPrDefault` directly:
   element is the working assumption.
 - **D3. A loaded package with no styles part, at render.**
   - (a) Add the resource's styles without its `w:docDefaults`, so the rule applies and a later save keeps Word's look.
-    **Recommended.**
+    (Recommended at first.)
   - (b) Add a part stating Word 365's defaults. This pins Word 365's look into the saved file, which an older Word
     would otherwise have drawn its own way.
   - (c) Render through the reader's resolver and add nothing (REQ-204's route). The package then no longer gains a
     styles part on render, which callers may rely on.
+  - **Decided 2026-12-13: (c)** (Jason: "follow REQ-204 strictly now"), after checking D3 against the portfolio's
+    `docs/repair_policy_across_ports.md`: a package with no styles part is tier 1 there (Word opens it silently), read
+    as Word reads, and REQ-204 has a reader never modify the package it reads. (a) fitted the policy's save rule but
+    still changed the package on render.
   - (d) As now (Word 2010's defaults, written into the package).
 - **D4. The language of the defaults.** Word applies, and saves, the installation's `w:lang`.
   - (a) Leave the language unstated, as now, so each language reader keeps its own fallback. **Recommended**: the

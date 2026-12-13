@@ -1,0 +1,6 @@
+set	file	probe	styles	theme	mode	note
+word-defaults-modes	wdd17-nostyles-notheme-mode11	wdd17	none	none	11	no styles part; no theme part; mode 11
+word-defaults-modes	wdd18-nostyles-notheme-mode12	wdd18	none	none	12	no styles part; no theme part; mode 12
+word-defaults-modes	wdd19-nostyles-notheme-mode14	wdd19	none	none	14	no styles part; no theme part; mode 14
+word-defaults-modes	wdd20-nostyles-2013-mode12	wdd20	none	2013	12	no styles part; the 2013 theme (Calibri); mode 12
+word-defaults-modes	wdd21-nostyles-notheme-mode15	wdd21	none	none	15	control: wdd03's form (no styles, no theme, mode 15)
