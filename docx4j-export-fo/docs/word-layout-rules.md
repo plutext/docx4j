@@ -1371,7 +1371,7 @@ unflagged one of its style with 12pt before, no gap - which this rule gives too 
 first has 12pt after. Two bench documents showed it: an empty Normal paragraph before a
 table whose first cell is flagged (12pt lost above the table) and an unflagged list item
 with automatic space after before a flagged one (14pt lost). `ContextualSpacingOneSidedPdfTest`.
-Word for Windows: the round's bridge run is pending.
+Word 365 for Windows agrees on all ten probes within 0.05pt (bridge round ctx1, 2026-12-14; the 0.02 to 0.05 is Windows' printer offset, MW-002).
 
 <a id="s33ctxtable"></a>**`w:contextualSpacing` reads through a table's cells, in document
 order, with each row's end mark as a paragraph.** A paragraph's neighbours are the paragraphs
