@@ -1668,7 +1668,27 @@ public final class WordLayoutFixups {
 	 *  the flow ({@link #positionFrame}).  @since 17.3.3 */
 	private static boolean framePositioned(String spec) {
 		String[] f = spec.split(":", -1);
-		return f.length >= 11 && ("page".equals(f[1]) || "margin".equals(f[1])) && !"inline".equals(f[5]);
+		if (f.length < 11) return false;
+		String vAnchor = frameVAnchor(f[1], f[5]);
+		return ("page".equals(vAnchor) || "margin".equals(vAnchor)) && !"inline".equals(f[5]);
+	}
+
+	/**
+	 * A frame's vertical anchor in effect.  One which states none is anchored to the text, its {@code w:y} taken
+	 * from where its paragraph would have been ({@link #positionFrames}) - but aligned to the bottom
+	 * ({@code w:yAlign="bottom"}) it is set at the foot of the <b>margin</b>, as one stating {@code w:vAnchor="margin"}
+	 * would be.  Measured (round tier2, Word 365 for Windows, Word for Mac within 0.25pt): {@code <w:framePr
+	 * w:w="2268" w:hSpace="180" w:wrap="around" w:hAnchor="page" w:x="8971" w:yAlign="bottom"/>} on an A4 page with
+	 * 72pt margins, between two body paragraphs (t2f01): its two lines' baselines are 739.42 and 756.46, the last
+	 * 13.46 above the bottom margin's 769.92 (the paragraph's 5.70 below its baseline and its 8pt after), at x 448.73
+	 * (w:x 448.55), and the body paragraph after it follows the one before as if it were not there.  The same frame
+	 * in a footer (t2f02) is at the same 756.46, the footer's other paragraph where a one-line footer's is (792.96);
+	 * its first two paragraphs empty (t2f05), its three lines end at the same 756.46.  Word's re-save writes no
+	 * w:vAnchor either.  Other alignments with no anchor (top, center) are not measured and stay as they were.
+	 * @since 17.3.9
+	 */
+	private static String frameVAnchor(String vAnchor, String yAlign) {
+		return vAnchor.isEmpty() && "bottom".equals(yAlign) ? "margin" : vAnchor;
 	}
 
 	/**
@@ -1697,10 +1717,6 @@ public final class WordLayoutFixups {
 		return next;
 	}
 
-	/** The page numbers a field writes: PAGE's, and NUMPAGES', SECTIONPAGES' and PAGEREF's citations. */
-	private static final java.util.Set<String> PAGE_NUMBER_ELEMENTS = new java.util.HashSet<String>(
-			java.util.Arrays.asList("page-number", "page-number-citation", "page-number-citation-last"));
-
 	/**
 	 * Word's page-number frame in a header or footer, set on the next paragraph's line as Word sets it (CR-099 phase
 	 * 1).  Insert Page Number writes {@code <w:framePr w:wrap="none" w:vAnchor="text" w:hAnchor="margin"
@@ -1725,9 +1741,16 @@ public final class WordLayoutFixups {
 	 * against x661): the corpora +51 lines in 5 documents, none down; the number placed inside the wrapper's own flow
 	 * instead drew the same but added an FOP overflow event on every page it was drawn on.</p>
 	 *
-	 * <p>Only Word's own form, where Word was measured (CR-099 D1 (b)): one paragraph, no {@code w:w}, a {@code w:y}
-	 * of at most a point, a page number inside, not in a table cell, and a block (not a table or another frame) after
-	 * it.  Any other frame in a header or footer stays in the flow as before.  Off with the rest of frame handling
+	 * <p>A frame of text is set the same way (round tier2, t2f03, Word 365 for Windows and Word for Mac: a footer's
+	 * {@code <w:framePr w:wrap="around" w:vAnchor="text" w:hAnchor="margin" w:xAlign="right"/>} paragraph "Footer:
+	 * framed right." and the plain paragraph after it are both on the footer's line, baseline 792.96, the frame's
+	 * text ending at the right margin, x 418.01; docx4j set the frame a line above, at the left).  Until that was
+	 * measured only a frame holding a page number was placed (CR-099 D1 (b)).</p>
+	 *
+	 * <p>Only this form, where Word was measured: one paragraph, no {@code w:w}, a {@code w:y}
+	 * of at most a point, not in a table cell, and a block (not a table or another frame) after
+	 * it.  Any other text-anchored frame in a header or footer stays in the flow as before; and the next paragraph's
+	 * text is not wrapped round the frame ({@code w:wrap="around"}), which lies over it where the two meet.  Off with the rest of frame handling
 	 * ({@code docx4j.convert.out.fo.frames.position=false}; CR-099 D7).</p>
 	 *
 	 * @return whether the frame was placed
@@ -1745,11 +1768,7 @@ public final class WordLayoutFixups {
 		if (staticContent == null) return false;
 		if (w > 0 || Math.abs(y) > 1) return false;
 		if (ancestorCell(frame) != null) return false;
-		boolean pageNumber = false;
-		for (String name : PAGE_NUMBER_ELEMENTS) {
-			if (frame.getElementsByTagNameNS(FO_NS, name).getLength() > 0) pageNumber = true;
-		}
-		if (!pageNumber) return false;
+		// (until the round tier2 measured a frame of text, t2f03, only a frame holding a page number was placed)
 
 		// the block whose first line the number shares: the next in the flow, past containers that take no space
 		Element anchor = nextInTheFlow(frame);
@@ -1855,7 +1874,8 @@ public final class WordLayoutFixups {
 			java.util.Map<Node, Double> reservedTo) {
 		String[] f = spec.split(":", -1);
 		if (f.length < 11) return;
-		String hAnchor = f[0], vAnchor = f[1], xAlign = f[4], yAlign = f[5];
+		String hAnchor = f[0], xAlign = f[4], yAlign = f[5];
+		String vAnchor = frameVAnchor(f[1], yAlign);
 		String hRule = f[8], wrap = f[9], dropCap = f[10];
 		double x = twips(f[2]), y = twips(f[3]), w = twips(f[6]), h = twips(f[7]);
 		double hSpace = f.length > 11 ? twips(f[11]) : 0;
@@ -1864,10 +1884,12 @@ public final class WordLayoutFixups {
 		Element first = group.get(0);
 
 		Element rb = regionBody(first);
-		double marginLeft = 0, marginTop = 0, pageWidth = 0;
+		double marginLeft = 0, marginTop = 0, pageWidth = 0, pageHeight = 0, marginBottom = 0;
 		if (rb != null && rb.getParentNode() instanceof Element) {
 			Element spm = (Element) rb.getParentNode();
 			pageWidth = lengthPt(spm.getAttribute("page-width"));
+			pageHeight = lengthPt(spm.getAttribute("page-height"));
+			marginBottom = lengthPt(spm.getAttribute("margin-bottom")) + lengthPt(rb.getAttribute("margin-bottom"));
 			marginLeft = lengthPt(spm.getAttribute("margin-left")) + lengthPt(rb.getAttribute("margin-left"));
 			marginTop = lengthPt(spm.getAttribute("margin-top")) + lengthPt(rb.getAttribute("margin-top"));
 		}
@@ -1930,13 +1952,40 @@ public final class WordLayoutFixups {
 			}
 			return;
 		}
+		/* A frame with no width is as wide as its text, and w:xAlign places that box: the container takes the whole
+		 * of what the frame is aligned in and its paragraphs the alignment, as a page number's frame does
+		 * (pageNumberFrameOnNextLine).  Measured (round tier2, t2f04): <w:framePr w:wrap="none" w:vAnchor="page"
+		 * w:hAnchor="margin" w:xAlign="center" w:yAlign="bottom"/>, Word's text starts at x 211.99, centred between
+		 * the margins, where docx4j started it at their centre (297.65).  @since 17.3.9 */
+		String alignText = null;
+		if (w <= 0 && ("center".equals(xAlign) || "right".equals(xAlign) || "outside".equals(xAlign))) {
+			left = "page".equals(hAnchor) ? 0 : marginLeft;
+			w = "page".equals(hAnchor) ? pageWidth : Math.max(0, measure);
+			alignText = "center".equals(xAlign) ? "center" : "end";
+		}
 		if (w <= 0) w = Math.max(0, measure - (left - marginLeft));
 		if (w <= 0) return;
 		{
 			double top = "page".equals(vAnchor) ? y : marginTop + y;
+			/* w:yAlign bottom and center: the frame's foot, or its middle, on the page's or the margin's.  The
+			 * container is the whole of what the frame is aligned in, with display-align placing the frame's
+			 * paragraphs in it (as a floating table aligned on the page is placed, anchorFloatingTable), since the
+			 * frame's height is not known before layout.  Measured (round tier2): t2f04's page-anchored frame has
+			 * its baseline at 828.48, 13.44 above the A4 page's foot - the paragraph's 5.70 below its baseline and
+			 * its 8pt space after, which counts - where docx4j, which had only the top, drew it at the top of the
+			 * page (11.27); the margin's foot, frameVAnchor.  For the same reason the page's lines are not wrapped
+			 * round such a frame (the obstacle would be the whole container): they run on under it.  Until 17.3.9
+			 * every alignment was the top.  */
+			String displayAlign = null;
+			double boxHeight = 0;
 			if (yAlign.length() > 0) {
 				double frameTop = "page".equals(vAnchor) ? 0 : marginTop;
-				top = frameTop;                  // top; centre and bottom need the page height
+				top = frameTop;
+				double frameHeight = "page".equals(vAnchor) ? pageHeight : pageHeight - marginTop - marginBottom;
+				if (frameHeight > 0 && ("bottom".equals(yAlign) || "center".equals(yAlign))) {
+					displayAlign = "bottom".equals(yAlign) ? "after" : "center";
+					boxHeight = frameHeight;
+				}
 			}
 			Element wrapper = doc.createElementNS(FO_NS, "fo:block-container");
 			wrapper.setAttribute("height", "0pt");
@@ -1953,7 +2002,10 @@ public final class WordLayoutFixups {
 			 * 6603's address frame, h 121.35pt for four lines), which the fork's renderer honours on a
 			 * positioned container (2.11-docx4j.7); FOP 2.11 and the .6 renderer ignore the minimum,
 			 * which leaves the container its text's height as before. */
-			if (h > 0 && "exact".equals(hRule)) {
+			if (displayAlign != null) {
+				abs.setAttribute("height", pt(boxHeight));
+				abs.setAttribute("display-align", displayAlign);
+			} else if (h > 0 && "exact".equals(hRule)) {
 				abs.setAttribute("height", pt(h));
 			} else if (h > 0 && !"auto".equals(hRule)) {
 				abs.setAttribute("block-progression-dimension.minimum", pt(h));
@@ -1962,7 +2014,13 @@ public final class WordLayoutFixups {
 			abs.setAttribute("start-indent", "0pt");
 			abs.setAttribute("end-indent", "0pt");
 			wrapper.appendChild(abs);
-			if (obstaclesInTheLine() && inBodyFlow(first)) {
+			if (displayAlign != null) {
+				// neither an obstacle nor a band in the flow: the frame is not where its paragraph was
+				Element last = group.get(group.size() - 1);
+				if ("after".equals(displayAlign) && last.hasAttribute("space-after")) {
+					last.setAttribute("space-after.conditionality", "retain"); // the last paragraph's space after counts
+				}
+			} else if (obstaclesInTheLine() && inBodyFlow(first)) {
 				/* On the fork's obstacles the page's lines go round the frame as Word's do (probe
 				 * frame-page-bands, CR-032 section 4.5.2): w:wrap notBeside is a band of the frame's
 				 * own height, the body laid above it, in the gaps between such frames and below it
@@ -1977,6 +2035,13 @@ public final class WordLayoutFixups {
 				reserveBand(parent, after, group, f[9], top, reservedTo);
 			}
 			moveInto(abs, group);
+			if (alignText != null) {
+				for (Element block : group) {
+					block.setAttribute("text-align", alignText);
+					block.removeAttribute("text-align-last");
+					block.removeAttribute("text-indent");
+				}
+			}
 			frameFill(abs, group);
 			parent.insertBefore(wrapper, after); // insertBefore(w, null) appends
 		}

@@ -6064,8 +6064,48 @@ space. **Not measured against a Word golden**: no document of the three corpora 
 17.3.1.11 states it and as Word's own markup implies, not a measurement. It changes no
 corpus document.
 
-`w:xAlign`/`w:yAlign` other than `left`/`top` (and `w:yAlign="inline"`, which keeps the
-paragraph in the flow) and `w:anchorLock` are not implemented.
+<a id="s95align"></a>**A frame aligned to the bottom (`w:yAlign="bottom"`) is set at the foot
+of the page or of the margin - the margin where it states no `w:vAnchor` - and a frame with no
+width is placed by its `w:xAlign` as wide as its text** (17.3.9). Measured on the round tier2
+(`word_tier2_probes.py` t2f01 to t2f05, Word 365 for Windows 2026-12-13, Word for Mac within
+0.25pt; A4, 72pt margins, Normal Aptos 12 at 1.16 lines with 8pt after). Baselines and x from
+the page's top left:
+
+| probe | frame | Word | docx4j until 17.3.9 | docx4j 17.3.9 |
+|---|---|---|---|---|
+| t2f01 | `w:w="2268" w:hSpace="180" w:wrap="around" w:hAnchor="page" w:x="8971" w:yAlign="bottom"`, no `w:vAnchor`, between two body paragraphs | frame at x 448.73, 739.42 / 756.46; the paragraphs round it 125.33 / 150.29 | in the flow at x 72: 150.17, the next paragraph 175.14 | x 448.55, 739.23 / 756.20; 125.20 / 150.17 |
+| t2f02 | the same frame in a footer, then a plain footer paragraph | frame 756.46 at x 448.73; the paragraph 792.96 | in the flow: 767.83 / 792.80 | 756.20 at x 448.55; 792.80 |
+| t2f03 | footer: `w:wrap="around" w:vAnchor="text" w:hAnchor="margin" w:xAlign="right"`, then a plain paragraph | both on 792.96, the frame's text from x 418.01 to the right margin | in the flow, at the left: 767.83 / 792.80 | both on 792.80, the frame's text ending at 523.29 |
+| t2f04 | body: `w:wrap="none" w:vAnchor="page" w:hAnchor="margin" w:xAlign="center" w:yAlign="bottom"` | 828.48, from x 211.99 (centred on 297.64); the body 108.26 / 133.25 | **at the top of the page**, 11.27, from x 297.65 | 828.20, centred on 297.65; 108.24 / 133.20 |
+| t2f05 | t2f01's frame, its first two paragraphs empty | 722.38 / 739.42 / 756.46 at x 448.73; the body 108.26 / 133.25 | in the flow | 722.26 / 739.23 / 756.20; 108.24 / 133.20 |
+
+- **Bottom is the frame's foot on the foot of what it is anchored to, its last paragraph's
+  space after counted**: t2f04's baseline is 13.44 above the A4 page's foot (841.92), the
+  paragraph's 5.70 below its baseline and its 8pt after; t2f01's last is 13.46 above the bottom
+  margin (769.92). docx4j had only the top for every `w:yAlign`, which drew t2f04's frame at
+  the top of the page.
+- **With no `w:vAnchor`, bottom is the margin's** (t2f01, t2f02, t2f05; Word's re-save writes
+  none either), where an offset frame with none is anchored to the text (above). In a footer
+  the frame is at the same place, out of the footer, whose other paragraph sits where a
+  one-line footer's does. The body's paragraphs follow one another as if the frame were not
+  there. Top and center with no anchor are not measured and stay text-anchored.
+- **A frame with no `w:w` aligned by `w:xAlign`** is its text's width: centred, t2f04's text is
+  centred between the margins, where docx4j started it at their centre.
+- **A footer's text-anchored frame with no width is set on the next paragraph's line**
+  (t2f03), as Word's page-number frame is (CR-099 phase 1, `pageNumberFrameOnNextLine`), whose
+  rule was held to frames holding a page number until a frame of text was measured.
+
+The container of a frame aligned to the bottom or the centre is the whole of what it is
+aligned in - the page, or the page between its margins - with `display-align` placing the
+paragraphs in it, since the frame's height is not known before layout (a floating table
+aligned on the page is placed the same way, §6.8). **Not built, for that reason: the page's
+lines are not wrapped round such a frame** (`w:wrap="around"`; the obstacle would be the whole
+container) - they run on under it, where Word keeps `w:hSpace` clear beside it; nor is t2f03's
+next paragraph wrapped round its frame. Center is built with bottom and not measured.
+`w:yAlign="inside"`/`"outside"`, `w:xAlign` on a frame with a width in a header or footer, and
+`w:anchorLock` are as they were. `FramePlacementPdfTest`.
+
+`w:yAlign="inline"` keeps the paragraph in the flow.
 
 **The frame Word applies is the effective one.** A paragraph style may carry a
 `w:framePr`, and each of its attributes inherits on its own: a paragraph stating only

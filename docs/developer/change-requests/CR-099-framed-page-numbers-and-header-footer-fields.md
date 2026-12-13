@@ -205,6 +205,12 @@ headers and footers, `docPropertyCachedResult` the body. The frames have none of
 | D6 | Number formats per field | (a) the fork extension of D4 (a), a format on the page number itself; (b) docx4j alone: the sequence keeps the section's format unless every PAGE in its headers and footers names the same switch; (c) leave as is | **(c), a known limit. Revised 2026-12-11:** 29 of the 31 documents whose PAGE names a format name their section's own (`\* Arabic` in a decimal section). In the two that don't (14067, 373), (b) would trade one wrong number for another, and a sequence's format also numbers the PAGEREFs into it (373 has 24). Was: (b) now, (a) with D4 (a). **Decided as recommended, Jason 2026-12-11: "D2 to D6 as recommended"** |
 | D7 | Switches | (a) a property per rule, default on: `docx4j.convert.out.fo.frames.headerFooterOnLine` and `docx4j.convert.out.fields.headerFooterEvaluated`; (b) none; (c) revised: one property, `docx4j.convert.out.fields.headerFooterEvaluated` (default true), for the fields only | (c). The frames are a layout fix that changes no text, and `docx4j.convert.out.fo.frames.position=false` already turns them off with the rest of frame handling (`positionFrames` returns at once). The fields change the printed text, a user may rely on a stored result their document's properties don't hold, and `docPropertyCachedResult` (default true) needs a stated precedence in headers and footers. **Decided (c), Jason 2026-12-10: "D7 as revised"** |
 
+D1, later (2026-12-13, tier-2 item 3; Jason: "work on the tier 2 issues in the order suggested"): the round tier2's
+t2f03 measured a footer frame of text (`w:wrap="around" w:vAnchor="text" w:hAnchor="margin" w:xAlign="right"`, no page
+number) on the next paragraph's line, as the page-number form is, in Word for Windows and for Mac. The rule no longer
+asks for a page number inside the frame; its other conditions stand (one paragraph, no `w:w`, a `w:y` of at most a
+point, not in a cell, a block after it). `docx4j-export-fo/docs/word-layout-rules.md` 9.5 (s95align).
+
 ## 7. Phases
 
 0. **Word's rule: done** 2026-12-10, gold-w22 (§2, §3). The probes are in docx4j-layout-fidelity's `Corpus.java` and

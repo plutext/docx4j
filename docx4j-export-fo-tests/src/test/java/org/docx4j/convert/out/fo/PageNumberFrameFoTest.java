@@ -255,7 +255,7 @@ public class PageNumberFrameFoTest {
 		}
 	}
 
-	/** Not Word's page-number form, so left in the flow as before: a w:w, no page number, a large w:y. */
+	/** Not the form Word was measured on, so left in the flow as before: a w:w, a large w:y. */
 	@Test
 	public void otherFramesStayInTheFlow() throws Exception {
 		for (int flags : ROUTES) {
@@ -263,14 +263,26 @@ public class PageNumberFrameFoTest {
 			assertNull(route(flags) + ": w:w", holder(block(pageNumber(fo(null, wide + TEXT, null, flags), "after"))));
 			String low = framed("<w:framePr w:wrap=\"none\" w:vAnchor=\"text\" w:hAnchor=\"margin\" w:xAlign=\"right\" w:y=\"400\"/>");
 			assertNull(route(flags) + ": w:y 20pt", holder(block(pageNumber(fo(null, low + TEXT, null, flags), "after"))));
-			String words = "<w:p><w:pPr><w:pStyle w:val=\"Footer\"/><w:framePr w:wrap=\"none\" w:vAnchor=\"text\" "
-					+ "w:hAnchor=\"margin\" w:xAlign=\"right\" w:y=\"1\"/></w:pPr><w:r><w:t>framed words</w:t></w:r></w:p>";
+		}
+	}
+
+	/**
+	 * A frame of text, no page number in it, is set on the next paragraph's line as the page-number form is (17.3.9;
+	 * round tier2, t2f03: FramePlacementPdfTest).  Until then it stayed in the flow (CR-099 D1 (b)).
+	 */
+	@Test
+	public void aFrameOfTextIsSetOnTheLineToo() throws Exception {
+		for (int flags : ROUTES) {
+			String words = "<w:p><w:pPr><w:pStyle w:val=\"Footer\"/><w:framePr w:wrap=\"around\" w:vAnchor=\"text\" "
+					+ "w:hAnchor=\"margin\" w:xAlign=\"right\"/></w:pPr><w:r><w:t>framed words</w:t></w:r></w:p>";
 			org.w3c.dom.Document fo = fo(null, words + TEXT, null, flags);
 			NodeList containers = fo.getElementsByTagNameNS(FO, "block-container");
+			boolean placed = false;
 			for (int i = 0; i < containers.getLength(); i++) {
-				assertTrue(route(flags) + ": no page number, no container",
-						!text(containers.item(i)).contains("framed words"));
+				Element c = (Element) containers.item(i);
+				if (text(c).contains("framed words") && c.getAttribute("absolute-position").length() > 0) placed = true;
 			}
+			assertTrue(route(flags) + ": the frame of text in a positioned container", placed);
 		}
 	}
 
