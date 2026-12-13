@@ -1,0 +1,11 @@
+set	file	note
+tier2rm	rm01-normal-ctx-cells	Normal contextual; cells unstated (Normal); before and after NoCtx
+tier2rm	rm02-normal-ctx-stated	as rm01, the cells stating pStyle Normal
+tier2rm	rm03-normal-ctx-around	Normal contextual; before and after the table Normal, cells Ctx
+tier2rm	rm04-body-default-cells	default style Body (contextual), Normal plain and not default; cells unstated (Body)
+tier2rm	rm05-normal-ctx-not-default	Normal contextual but not default (Body is, not contextual); cells state Normal
+tier2rm	rm06-direct-ctx-cells	Normal spaced, not contextual; cells unstated with w:contextualSpacing stated on each paragraph
+tier2rm	sp01-single-ctx-2x2	one Ctx paragraph per cell, 2x2; before and after NoCtx
+tier2rm	sp02-single-ctx-1col	one Ctx paragraph per cell, one column, three rows; before and after NoCtx
+tier2rm	sp03-single-normalctx-1col	Normal contextual; one unstated paragraph per cell, one column, three rows
+tier2rm	sp04-single-ctx-2x2-around	one Ctx paragraph per cell, 2x2; before and after Ctx
