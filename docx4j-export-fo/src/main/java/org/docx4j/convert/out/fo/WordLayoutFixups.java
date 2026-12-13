@@ -7273,9 +7273,10 @@ public final class WordLayoutFixups {
 
 	/**
 	 * w:contextualSpacing ("Don't add space between paragraphs of the same style"):
-	 * no space between two paragraphs of the same style when either has it
-	 * (ECMA-376 17.3.1.9 describes the flagged paragraph's own spacing; Word also
-	 * drops the neighbour's, measured).
+	 * between two paragraphs of the same style, each one's flag takes away its own part
+	 * of the gap - the first's its space after, the second's what its space before adds
+	 * to that - and leaves the neighbour's (ECMA-376 17.3.1.9; measured, round ctx1:
+	 * {@link #contextualSpacingAlong}).
 	 * Neighbours are consecutive paragraphs in document order; a list item's paragraph
 	 * is the block inside its list-item-body.
 	 *
@@ -7580,15 +7581,43 @@ public final class WordLayoutFixups {
 			 * 102.8 / 112.0 against 92.8 / 102.0 / 111.2 - +9.9pt - and 37 Word pages
 			 * came out as 39.  @since 17.1.0 */
 			if (!sameContextualStyle(a, b)) continue;
-			// Measured (Word 365): the gap is zero when EITHER paragraph has it, not
-			// just the side the spec's wording suggests: a contextual paragraph followed
-			// by a non-contextual one of the same style with 12pt before got no gap.
-			if ((a != null && "1".equals(a.getAttribute(HINT_CONTEXTUAL)))
-					|| (b != null && "1".equals(b.getAttribute(HINT_CONTEXTUAL)))) {
-				if (a != null) a.setAttribute("space-after", "0pt");
-				if (b != null) b.setAttribute("space-before", "0pt");
+			/* Each paragraph's flag takes away its own part of the gap, and only that.  Word composes the gap
+			 * between two paragraphs as the first's space after and what the second's space before exceeds it by,
+			 * after + max(0, before - after); the first's w:contextualSpacing removes the first term, the second's
+			 * the second.  Measured (round ctx1, word_ctx_onesided_probes.py, Word for Mac 16.115.3; a label line,
+			 * A, B and a line after, Normal 12pt after and 17pt lines unless stated; baselines of A, B):
+			 *   cx01  A not contextual, B contextual          108.24 137.28  A's 12pt kept (docx4j had 125.20)
+			 *   cx02  A contextual, B not                     108.24 125.28  no gap
+			 *   cx03  both                                    108.24 125.28  no gap
+			 *   cx04  an empty A not contextual, B contextual 108.24 162.24  the empty paragraph's 12pt kept
+			 *   cx05, cx06  as cx01 and cx04, B a table's first cell: 137.76, 162.72  kept across the table's edge
+			 *   cx07  A w:afterAutospacing, B contextual      108.24 139.20  A's 14pt kept
+			 *   cx08  as cx01, B with 18pt before             108.24 137.28  A's 12pt, none of B's 18
+			 *   cx10  A contextual, B not, 18pt before        108.24 131.28  6pt: B's 18 less A's 12
+			 * and the label line (not contextual, 8pt after) keeps its 8pt before a contextual A (A at 108.24 in
+			 * every probe, where docx4j drew it at 100.24).  Until this round docx4j dropped the whole gap when
+			 * either paragraph had the flag, on one measurement - a contextual paragraph followed by a
+			 * non-contextual one of its style with 12pt before, no gap - which the rule gives too where the first
+			 * has 12pt after.  A row's end mark (null) has no flag and no space of its own.  */
+			boolean aContextual = a != null && "1".equals(a.getAttribute(HINT_CONTEXTUAL));
+			boolean bContextual = b != null && "1".equals(b.getAttribute(HINT_CONTEXTUAL));
+			if (!aContextual && !bContextual) continue;
+			double after = a == null ? 0 : spacePt(a, "space-after");
+			if (bContextual) {
+				setSpace(b, "space-before", 0);
+			} else if (b != null) {
+				// A's flag alone: B keeps what its space before exceeds A's (removed) space after by
+				double before = spacePt(b, "space-before");
+				if (before > 0) setSpace(b, "space-before", Math.max(0, before - after));
 			}
+			if (aContextual) setSpace(a, "space-after", 0);
 		}
+	}
+
+	/** Sets a block's space-before or space-after to a length, its components with it. */
+	private static void setSpace(Element block, String space, double points) {
+		for (String part : new String[] { ".minimum", ".optimum", ".maximum" }) block.removeAttribute(space + part);
+		block.setAttribute(space, points == 0 ? "0pt" : pt(points));
 	}
 
 	/** The paragraph block this flow-level element stands for: itself, the block in a

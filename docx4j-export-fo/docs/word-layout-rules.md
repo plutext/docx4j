@@ -1353,6 +1353,26 @@ reference area, so `WordLayoutFixups` pins it there with
 pair, identical but for that flag, renders identically in Word 365 (row pitch 13.7pt
 either way), so the flag is resolved but ignored ([§1.6](#s16settings)).
 
+<a id="s33ctxonesided"></a>**`w:contextualSpacing` takes away the flagged paragraph's own
+part of the gap, and leaves its neighbour's.** Word composes the gap between two paragraphs
+as the first's space after and what the second's space before exceeds it by, `after + max(0,
+before - after)`; between two paragraphs of one style the first's flag removes the first
+term and the second's the second. Measured (round ctx1, `word_ctx_onesided_probes.py`, Word
+for Mac 16.115.3, 2026-12-14; a label line, A, B and a line after; Normal, 17pt lines;
+baselines of A and B): A with 12pt after and no flag, B flagged: 108.24, 137.28 - A's 12pt
+kept (cx01), also where B has 18pt before (cx08), where A is an empty paragraph (cx04),
+where A's space is automatic, 14pt (cx07: 139.20), and where B is a table's first cell (cx05,
+cx06). A flagged, B not: no gap (cx02: 125.28); with 18pt before on B, 6pt of it, 18 less
+A's 12 (cx10: 131.28). Both flagged: no gap (cx03). The probes' label line, 8pt after and no
+flag, keeps its 8pt before a flagged A. Two styles: untouched (cx09). Until 17.3.9 docx4j
+dropped the whole gap when either paragraph had the flag (cx01: 125.20; a flagged A at
+100.24, the label's 8pt gone), from one measurement - a flagged paragraph and then an
+unflagged one of its style with 12pt before, no gap - which this rule gives too where the
+first has 12pt after. Two bench documents showed it: an empty Normal paragraph before a
+table whose first cell is flagged (12pt lost above the table) and an unflagged list item
+with automatic space after before a flagged one (14pt lost). `ContextualSpacingOneSidedPdfTest`.
+Word for Windows: the round's bridge run is pending.
+
 <a id="s33ctxtable"></a>**`w:contextualSpacing` reads through a table's cells, in document
 order, with each row's end mark as a paragraph.** A paragraph's neighbours are the paragraphs
 before and after it in the document, cell boundaries or not: the paragraph before a table and

@@ -1,0 +1,11 @@
+set	file	note
+ctx1	cx01-second-only	A after 240 not contextual; B contextual
+ctx1	cx02-first-only	A after 240 contextual; B not contextual
+ctx1	cx03-both	both contextual (control)
+ctx1	cx04-empty-then-ctx	empty Normal after 240 not contextual; B contextual
+ctx1	cx05-table-second-only	A after 240 not contextual; table cell B contextual
+ctx1	cx06-table-empty-then-ctx	empty Normal after 240; table cell B contextual
+ctx1	cx07-autospacing-then-ctx	A afterAutospacing not contextual; B contextual
+ctx1	cx08-second-only-before	A after 240; B contextual before 360
+ctx1	cx09-different-styles	A another style after 240; B Normal contextual (control)
+ctx1	cx10-first-only-before	A contextual after 240; B before 360
