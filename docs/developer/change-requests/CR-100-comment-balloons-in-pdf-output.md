@@ -1,7 +1,7 @@
 # CR-100: comment balloons in PDF output, as Word prints them with markup
 
 Status: ACCEPTED 2026-12-11; phases 2a to 3 built, the exits of 2b, 2c and 3 met 2026-12-12 (2b's with one known
-exception, §5), landing with the fork's 2.12-docx4j.4 release; phase 5 (the `mac` target) built 2026-12-12, its exit met (gate x715, §5); phase 6 to come. Accepted 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
+exception, §5), landing with the fork's 2.12-docx4j.4 release; phase 5 (the `mac` target) built 2026-12-12, its exit met (gate x715, §5); phase 6 to come; phase 7 (revision marks in the author's ink, change bars; D14, D15 decided) proposed 2026-12-13. Accepted 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
 as recommended"): D1 (a), D2 (a), D3 (a) with the cells question answered (§3.2a), D4 (a), D5 (a) sized first, D6 (a),
 D7 (a). Phase 1 started 2026-12-11 (Jason: "Merge the 7 moved documents' goldens into the corpus, then start  The
 Windows probe round (CR-100 phase 1)"): bridge round gold-n2 ordered 13:35 AEDT, superseded by gold-n3 (§6); gold-n3 ran and is read (§3.5); the set ndb-commented is written. D7
@@ -1633,6 +1633,46 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
      right margin, and no scored document is past the law's range. The `target=mac` renders meet §5's exit as x717's
      did (the 54 and the appended pages), and the 72 later probes differ in 76 places as above.
 6. **Hand-off** to the ports: none draws PDF, so a note only.
+7. **Revision marks as Word prints them: author inks and change bars** (proposed 2026-12-13; Jason: "draft the
+   phase for CR-100 with that option design"). Not built.
+   - **Why:** docx4j draws an insertion blue and underlined and a deletion red and struck through, in every author's
+     colour alike, and draws no change bars. Word, on Windows and on the Mac, draws both in the author's ink ("by
+     author", Word's default) and puts a bar in the left margin beside each changed line (All Markup). The neurotic
+     bench's triage (2026-12-13, 168 documents) put the colour at about 11 to 14 points a page on tracked pages whose
+     lines agree with Word's, and a page whose only ink in Word is a bar scores 40; tracked-change colour was the
+     first divergence of 9 of the 168 and a large part of about 20 more.
+   - **What is already known** (§3.5, §3.8, gold-n10): the ink palette (20 inks, `CommentBalloons.PALETTE`) and the
+     slots (the main document's revision authors first in body order, then comment authors in the comments part's
+     order; the empty author 605E5C, no slot) are measured and built for the balloons; the inline marks take their
+     author's ink from the same slots (gold-n10: D13438, 0078D4, 498205). Windows and the Mac share palette and rule,
+     and both carry the slots across the documents one Word process opens (§3.5: gold-n7, gold-n5's 5th and 11th
+     documents; §3.6: cr100-mac-run1). docx4j takes a newly launched Word's order, the deterministic choice. The
+     bench's oracle shows what that is worth there (2026-12-13, MuPDF glyph colours on Word for Mac's PDFs): of 495
+     single-revision-author documents only 121 (24%) draw their author in slot 1's D13438; 83 of 92 author names keep
+     one slot across documents, and the most frequent names split over two or three, so its conversions ran in a few
+     long-running Words that map names to slots in first-seen order. The bench's revision inks can't be reproduced from
+     the document alone.
+   - **The options** (D14, D15):
+     - `docx4j.convert.out.fo.revisions.colour` = `fixed` (the code's default: today's blue insertions, red deletions,
+       as drawn since 2009) or `byAuthor` (Word's palette and slots, shared with the balloons, so a balloon and its
+       author's marks agree); the reference docx4j.properties in docx4j-samples-resources sets `byAuthor` (D14,
+       decided);
+     - `docx4j.convert.out.fo.revisions.changeBars` = `true` (the code's default and the reference docx4j.properties'),
+       or `false`: Word's bar beside each changed line (D15, decided: a behaviour change, so a CHANGELOG "Behaviour
+       changes" entry when built);
+     - no preset: the three options (`comments`, `revisions.colour`, `revisions.changeBars`) are independent (D15).
+   - **To measure first** (a probe round on both Words; the bridge round is Jason's word): the bar's x, width, colour and
+     extent (per line, across a page break, in a table cell, in a header or footer, beside a formatting-only change,
+     beside a deleted paragraph mark); which marks take the ink (inserted and deleted text, moved text's double
+     underline and strike, deleted and inserted table cells and rows, a deleted paragraph mark's pilcrow where shown);
+     whether a lone author always takes the first slot on both; the Mac's slot behaviour in a fresh Word.
+   - **Where:** the inline marks in docx4j's FO (the deleted- and inserted-text writers; the colour from the slot map
+     `CommentBalloons` builds, moved where both can use it); the bars as page overlays from the anchors' line extents,
+     as the balloons' brackets are drawn (D8), so no layout changes.
+   - **Exit:** with the options on, the probes' marks and bars at Word's (colour exact, bar position within 0.05pt);
+     the bench's tracked pages whose lines agree rise towards their no-colour scores; with `changeBars=false` and
+     `revisions.colour=fixed`, every render identical to today's (gate: balloons off and on, both targets); with the
+     defaults, the gate's movers are the tracked documents' bars only.
 
 ## 7. Decisions for Jason
 
@@ -1651,6 +1691,8 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
 | D11 | Views | (a) balloons in the markup view only; (b) also with `FOSettings.setView(ACCEPTED or ORIGINAL)` | (a) at first: Word prints balloons with markup; CR-043 §15 removes comments whose range is emptied in the other views. **Decided as recommended, Jason 2026-12-11: "CR 100 decisions  as recommended"** |
 | D12 | Stock FOP | (a) no balloons, with a ConversionReport entry; (b) D5's option (b), a wider page and the PDF scaled after, as a fallback | (a): (b) would be a second implementation of everything for a configuration the fidelity work doesn't use. **Decided as recommended, Jason 2026-12-11: "CR 100 decisions  as recommended"** |
 | D13 | Unmeasured geometries and anchors (review S6) | (a) one probe round before the phase that builds them (§6 phase 4), with a ConversionReport entry and no balloon until then; (b) build on guesses | (a). **Decided as recommended, Jason 2026-12-11: "CR 100 decisions  as recommended"** |
+| D14 | Revision mark colour (phase 7) | (a) an option, default `fixed` (today's blue and red), `byAuthor` Word's inks; (b) `byAuthor` by default | (a): today's output stays as it is for every caller; the markup preset switches it on where Word's print is wanted. **Decided 2026-12-13** (Jason: "keep fixed as the default in the code; byAuthor as the setting in our samples-resources docx4j.properties"): the code's default is `fixed`, as every release has drawn since 2009 (216271a7b, docx4j 2.2; all 98 tags); the reference `docx4j-samples-resources/src/main/resources/docx4j.properties` sets `docx4j.convert.out.fo.revisions.colour=byAuthor`, with a comment saying the code's default is `fixed`. |
+| D15 | Change bars and the preset (phase 7) | (a) a change-bar option, default off, and `comments=balloons` with a target turning colour and bars on; (b) separate options only, no preset | (a): one setting for "as Word prints All Markup"; each part can still be set alone. **Decided 2026-12-13** (Jason: "i think the three separate options are clear. both the code default and the reference docx4j.properties should set changeBars=true"; the preset judged needless complexity): (b), three independent options (`comments`, `revisions.colour`, `revisions.changeBars`), no preset; `changeBars` is `true` in the code and in the reference docx4j.properties. Every PDF of a tracked document gains Word's bars, which docx4j never drew: a CHANGELOG "Behaviour changes" entry when built, `changeBars=false` the way back. |
 
 ## 8. Risks
 
