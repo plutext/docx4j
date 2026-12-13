@@ -29,7 +29,7 @@ Changes in Version 17.3.9
 ### Behaviour changes
 - Where a docx states no document defaults (no styles part, or no `w:rPrDefault` / `w:pPrDefault`), PDF and HTML output now use Word 365's: 12 pt, 8 pt after, 1.16 lines, the theme's minor font (Aptos with no theme part). An element that is present but empty is unchanged (CR-085).
 - A table in a docx with no table style at all (or no styles part) has cell margins of 10 twips left and right, as Word gives it, where it had Normal Table's 108 (CR-085).
-- A PDF or HTML render no longer adds a styles part to a docx that has none; `MainDocumentPart.getPropertyResolver()` adds nothing. Code that needs the part calls `getStyleDefinitionsPart(true)`.
+- A PDF or HTML render no longer adds a styles part to a docx that has none; `MainDocumentPart.getPropertyResolver()` adds nothing until a style is activated through it (`activateStyle`), which adds the part. Other code that needs the part calls `getStyleDefinitionsPart(true)`.
 
 ### Table of contents
 - Updating a TOC no longer gives each heading a new hidden `_Toc` bookmark every time, keeping the old ones: a heading keeps the bookmark the TOC being updated cites, its name and id. As in Word's "Update entire table", obsolete `_Toc` bookmarks, another TOC's, and bookmarks of other names are left alone (issue 708).

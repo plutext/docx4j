@@ -256,10 +256,16 @@ Other code reads `w:rPrDefault` directly:
       states Word 2010's defaults, as `createPackage` does). Editors in this repository that need the part now ask
       for it first with `getStyleDefinitionsPart(true)`: `MainDocumentPart.createStyledParagraphOfText`,
       `BindingTraverserXSLT`'s XHTML import, `BindingHyperlinkResolver.activateHyperlinkStyle`, and docx4j-markdown's
-      `ImportStyles`. `PropertyResolver.activateStyle(String)` warns once where it activates a style into the styles
-      held apart, since a save won't write it; a caller outside this repository that activated styles through
-      `getPropertyResolver()` on a package with no styles part must add the part first (phase 2 tells
-      docx4j-ImportXHTML's session). One consequence of D4 (a) on this path: a package with no styles part used to be
+      `ImportStyles`. **Activating a style is an edit, and adds the part** (review, 2026-12-13):
+      `PropertyResolver.activateStyle(String)` and `activateStyle(Style)`, on the resolver over the styles held apart,
+      add docx4j's default styles part to the package (`getStyleDefinitionsPart(true)`) and activate through the
+      package's resolver, which is then a new one over that part (`packagesResolverForAnEdit()`), so an editor outside
+      this repository that calls `getPropertyResolver().activateStyle(..)` on a package with no styles part has its
+      style saved, as before 17.3.9; the in-repo calls above are then belt and braces. A reader's own style (the
+      synthetic styles `ParagraphStylesInTableFix` gives the working copy) goes through
+      `activateStyleForReading(Style)`, into the styles the resolver is over, and adds nothing.
+      `MainDocumentPart.getStyleTree()` remembers which styles its cached tree was built over and makes the tree
+      again once the package has a styles part. One consequence of D4 (a) on this path: a package with no styles part used to be
       rendered with the added part's `w:lang` (en-US), and now has no default language, so the language readers
       (§2) take their own fallbacks.
     - **Tests.** Fixtures: the three rounds' 36 probes, as `word_defaults_probes.py` writes them, in
@@ -267,7 +273,8 @@ Other code reads `w:rPrDefault` directly:
       `org.docx4j.model.styles.DocumentDefaultsTest` (core-tests): each probe's resolved size, spacing and face
       through `DocumentDefaults`, `PropertyResolver`, `StyleTree` and the fonts in use; an HTML render (both writers)
       of a package with no styles part is 12 pt and leaves it without one, a save included; an editor's styled
-      paragraph still gets its styles part. `org.docx4j.convert.out.fo.WordDefaultsPdfTest` (export-fo-tests): the
+      paragraph still gets its styles part, and a style activated through the resolver adds the part and is saved
+      (`activatingAStyleAddsTheStylesPart`). `org.docx4j.convert.out.fo.WordDefaultsPdfTest` (export-fo-tests): the
       PDF of the main forms (absent, per element, childless, the controls, a header) against Word's numbers, size and
       space after within 0.3 pt, the line pitch within 0.3 pt (16.97 against Word's 16.96; 13.32 against 13.32; 11.50
       against 11.54), and no styles part added. The HTML is tested for its 12 pt and its package, not measured

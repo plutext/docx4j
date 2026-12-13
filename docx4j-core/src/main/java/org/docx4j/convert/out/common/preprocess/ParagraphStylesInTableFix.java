@@ -183,7 +183,8 @@ public class ParagraphStylesInTableFix {
 			String id = resolver.styleIdFor(pStyle, cellContext);
 			if (added.add(id)) {
 				try {
-					resolver.activateStyle(resolver.syntheticStyle(id));
+					// for reading: into the styles the resolver is over, so a package with no styles part gains none
+					resolver.activateStyleForReading(resolver.syntheticStyle(id));
 				} catch (CyclicStylesException e) {
 					throw new RuntimeException(e);
 				}

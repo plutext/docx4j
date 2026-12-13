@@ -342,6 +342,49 @@ public class DocumentDefaultsTest {
 		assertEquals(108, resolver.getEffectiveTableStyle(null).getTblPr().getTblCellMar().getLeft().getW().intValue());
 	}
 
+	/**
+	 * Activating a style is an edit: through the resolver of a package with no styles part, it adds the part and
+	 * the style goes into the package, so a save writes it (as an editor outside docx4j expects, which calls
+	 * getPropertyResolver().activateStyle(..) and nothing else).
+	 */
+	@Test
+	public void activatingAStyleAddsTheStylesPart() throws Exception {
+		for (String styleId : new String[] { "Heading1", "Quote" }) { // in docx4j's default styles; in KnownStyles only
+			WordprocessingMLPackage pkg = load("wdd01-nostyles");
+			MainDocumentPart main = pkg.getMainDocumentPart();
+			PropertyResolver reading = main.getPropertyResolver();
+			StyleTree treeBefore = main.getStyleTree();
+			assertNull(main.getStyleDefinitionsPart());
+
+			assertTrue(styleId, reading.activateStyle(styleId));
+			assertNotNull(styleId + ": the part is in the package", main.getStyleDefinitionsPart());
+			assertNotNull(styleId, main.getStyleDefinitionsPart().getStyleById(styleId));
+			// the package's resolver and style tree are now over its own part
+			assertTrue(main.getPropertyResolver() != reading);
+			assertEquals(main.getPropertyResolver(), main.getPropertyResolverAddingNothing());
+			assertNotNull(main.getPropertyResolver().getStyle(styleId));
+			assertTrue("the style tree built over the styles held apart is made again", main.getStyleTree() != treeBefore);
+			assertTrue(main.getStyleTree() == main.getStyleTree());
+			// a second activation through the resolver from before still lands in the package
+			assertTrue(reading.activateStyle("Subtitle"));
+			assertNotNull(main.getStyleDefinitionsPart().getStyleById("Subtitle"));
+
+			ByteArrayOutputStream saved = new ByteArrayOutputStream();
+			pkg.save(saved);
+			WordprocessingMLPackage again = WordprocessingMLPackage.load(new java.io.ByteArrayInputStream(saved.toByteArray()));
+			assertNotNull(styleId + ": saved", again.getMainDocumentPart().getStyleDefinitionsPart());
+			assertNotNull(styleId + ": saved", again.getMainDocumentPart().getStyleDefinitionsPart().getStyleById(styleId));
+			assertNotNull(again.getMainDocumentPart().getStyleDefinitionsPart().getStyleById("Subtitle"));
+		}
+
+		// a style of the caller's own, the same
+		WordprocessingMLPackage pkg = load("wdd06-document-only");
+		Style mine = (Style) org.docx4j.XmlUtils.unmarshalString("<w:style xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
+				+ " w:type=\"paragraph\" w:styleId=\"Mine\"><w:name w:val=\"Mine\"/><w:pPr><w:jc w:val=\"center\"/></w:pPr></w:style>");
+		assertTrue(pkg.getMainDocumentPart().getPropertyResolver().activateStyle(mine));
+		assertNotNull(pkg.getMainDocumentPart().getStyleDefinitionsPart().getStyleById("Mine"));
+	}
+
 	/** An edit still gets the styles part it needs: asked for, docx4j's default one is added, and the resolver is over it */
 	@Test
 	public void aStylesPartAskedForIsAddedAndResolvedOver() throws Exception {

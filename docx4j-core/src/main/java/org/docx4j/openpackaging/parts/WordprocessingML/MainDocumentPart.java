@@ -394,8 +394,11 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
 	 * ({@link #getDefaultStylesHeldApart()}) with Word's document defaults
 	 * ({@link org.docx4j.model.styles.DocumentDefaults}), so a render (PDF, HTML) leaves such a package without a
 	 * styles part, and a save afterwards writes what was loaded.  Until 17.3.9 it added docx4j's default styles
-	 * part, which states Word 2010's defaults.  Code that wants the part in the package asks for it:
-	 * {@code getStyleDefinitionsPart(true)}; once the package has one, this resolver is over it.</p>
+	 * part, which states Word 2010's defaults.  An edit still gets the part: activating a style through this
+	 * resolver ({@code activateStyle}) adds docx4j's default styles part to the package and puts the style there, and
+	 * other code that wants the part asks for it, {@code getStyleDefinitionsPart(true)}.  Once the package has a
+	 * styles part, the resolver this method gives is a new one, over it (and {@link #getStyleTree()}'s tree is made
+	 * again), so ask again rather than keep a resolver from before.</p>
 	 *
 	 * @throws Docx4JException
 	 */
@@ -511,6 +514,9 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
 	}
 	
 	private StyleTree styleTree;
+	/** The styles the cached tree was built over: the package's part, or the one held apart.  A tree built over the
+	 *  styles held apart is made again once the package has a styles part (CR-085). */
+	private StyleDefinitionsPart styleTreeOver;
 	public StyleTree getStyleTree() throws CyclicStylesException {
 		return getStyleTree(false); // preserve existing behaviour
 	}
@@ -518,7 +524,7 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
 	public StyleTree getStyleTree(boolean refresh) throws CyclicStylesException {
 		// refresh is post 2.7.1
 		
-		if (refresh || styleTree==null) {
+		if (refresh || styleTree==null || styleTreeOver != getStylesForReading()) {
 			
 			log.debug("Preparing StyleTree");
 
@@ -546,6 +552,7 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
 			styleTree = new StyleTree(getStylesInUse(), allStyles,
 					styles.getDocDefaults(),
 					sdp.getDefaultParagraphStyle());
+			styleTreeOver = sdp;
 				
 		}
 		return styleTree;

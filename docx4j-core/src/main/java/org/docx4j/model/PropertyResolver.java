@@ -1704,53 +1704,96 @@ public class PropertyResolver {
     }
 
 	
-    private final java.util.concurrent.atomic.AtomicBoolean warnedHeldApart = new java.util.concurrent.atomic.AtomicBoolean();
-
     /**
      * Activate a style contained in docx4j's KnownStyles.xml, making it available for use in the document.
      * This is a recursive process, since if the style is based on another style, that other style must also be activated.
      *
-     * <p>The style goes into the styles part this resolver is over.  For a package with no styles part, the
-     * resolver {@code MainDocumentPart.getPropertyResolver()} gives is (since 17.3.9, CR-085) over docx4j's default
-     * styles held apart, so a style activated there is not saved: an editor calls
-     * {@code getStyleDefinitionsPart(true)} first, then asks for the resolver.</p>
+     * <p>Activating a style is an edit, and the style goes into the package.  Where the package has no styles part
+     * (this resolver being the one {@code MainDocumentPart.getPropertyResolver()} gives for it since 17.3.9, over
+     * docx4j's default styles held apart, CR-085), docx4j's default styles part is added to the package first, as
+     * {@code getPropertyResolver()} itself added it until 17.3.9, and the style is activated through the package's
+     * resolver, which from then on is a different one, over that part: ask
+     * {@code MainDocumentPart.getPropertyResolver()} again rather than keep this one.</p>
      *
      * @param styleId
      * @return
      */
     public boolean activateStyle( String styleId  ) {
 
+    	PropertyResolver packages = packagesResolverForAnEdit();
+    	if (packages != null) return packages.activateStyle(styleId);
+    	return activateKnownStyle(styleId);
+    }
+
+    /**
+     * For an edit through a resolver over docx4j's default styles held apart: the package's styles part, added
+     * (docx4j's default one, as {@code getStyleDefinitionsPart(true)} adds it), and the package's resolver over it.
+     * Null where this resolver is over the package's own styles part already (the usual case), and where the part
+     * couldn't be added, in which case the edit is made here and logged.  No lock is held on the way in, and the
+     * resolver returned is not one over styles held apart, so the delegation is one step deep.
+     */
+    private PropertyResolver packagesResolverForAnEdit() {
+    	if (!stylesHeldApart) return null;
+    	try {
+    		MainDocumentPart main = wordMLPackage.getMainDocumentPart();
+    		if (main.getStyleDefinitionsPart(true) != null) {
+    			PropertyResolver packages = main.getPropertyResolver();
+    			if (packages != null && packages != this && !packages.stylesHeldApart) {
+    				log.debug("An edit through a resolver over styles held apart: the package now has a styles part, and its resolver takes the edit");
+    				return packages;
+    			}
+    		}
+    	} catch (Docx4JException e) {
+    		log.error(e.getMessage(), e);
+    	}
+    	log.warn("The package has no styles part and none could be added: the style is activated in styles held apart, and won't be saved");
+    	return null;
+    }
+
+    /** {@link #activateStyle(String)} in the styles this resolver is over. */
+    private boolean activateKnownStyle( String styleId  ) {
+
     	if (getLiveStyle(styleId)!=null) {
     		// Its already live - nothing to do
     		return true;
     	}
     	// Assumption here is that it doesn't exist in your styles part, so..
-    	if (stylesHeldApart && warnedHeldApart.compareAndSet(false, true)) {
-    		// this resolver is over docx4j's default styles held apart (the package has no styles part, and
-    		// since 17.3.9 getPropertyResolver() adds none, CR-085): the style is live for this resolver, but
-    		// a save won't write it
-    		log.warn("Activating style " + styleId + " in styles held apart from the package, which has no styles part: "
-    				+ "it won't be saved. An editor calls getMainDocumentPart().getStyleDefinitionsPart(true) first.");
-    	}
     	java.util.Map<String, org.docx4j.wml.Style> knownStyles
     		= StyleDefinitionsPart.getKnownStyles(); // NB KnownStyles.xml, not those in docx!
-    	
+
     	org.docx4j.wml.Style s = knownStyles.get(styleId);
-    	
+
     	if (s==null) {
     		log.error("Unknown style: " + styleId);
     		return false;
     	}
-    	    	
-    	return activateStyle(s, false); 
+
+    	return activateStyle(s, false);
     		// false -> don't replace an existing live style with a template
-    	
+
     }
-    
+
+    /**
+     * Add this style to the package's styles (replacing one of its id), with what it is based on and linked to.
+     * An edit: where the package has no styles part, one is added first, as {@link #activateStyle(String)} says.
+     */
     public boolean activateStyle(org.docx4j.wml.Style s) {
 
+    	PropertyResolver packages = packagesResolverForAnEdit();
+    	if (packages != null) return packages.activateStyle(s);
     	return activateStyle(s, true);
-    	
+
+    }
+
+    /**
+     * {@link #activateStyle(org.docx4j.wml.Style)} for a reader (an exporter's preprocess step, which gives its
+     * working copy a synthetic style): the style goes into the styles this resolver is over, so where the package
+     * has no styles part it goes into the styles held apart, and nothing is added to the package (CR-085 D3 (c)).
+     *
+     * @since 17.3.9
+     */
+    public boolean activateStyleForReading(org.docx4j.wml.Style s) {
+    	return activateStyle(s, true);
     }
 
     private boolean activateStyle(org.docx4j.wml.Style s, boolean replace) {
@@ -1783,7 +1826,7 @@ public class PropertyResolver {
     	boolean result1;
     	if (s.getBasedOn()!=null) {
     		String basedOn = s.getBasedOn().getVal();
-    		result1 = activateStyle( basedOn );  // we don't check for cycles here, since we assume your KnownStyles.xml is ok.
+    		result1 = activateKnownStyle( basedOn );  // we don't check for cycles here, since we assume your KnownStyles.xml is ok.
     		
     	} else if ( s.getStyleId().equals(defaultParagraphStyleId)
     			|| s.getStyleId().equals(defaultCharacterStyleId) )
@@ -1802,7 +1845,7 @@ public class PropertyResolver {
     	if (s.getLink()!=null) {
     		
     		org.docx4j.wml.Style.Link link = s.getLink();
-    		result2 = activateStyle(link.getVal());
+    		result2 = activateKnownStyle(link.getVal());
     		
     	}
     	
