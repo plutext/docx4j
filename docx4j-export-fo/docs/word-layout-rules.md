@@ -464,6 +464,14 @@ w:linePitch="398"`, with the setting: Word's lines in its cells are 19.92 apart 
 down: 0.4898 to 0.4694); with the cells' too, 790.84, and every line of the page within 2.8
 of Word's. `DocGridInTableCellTest`.
 
+The same document's **original** (before Word's re-save) stayed down in gate x748 for a reason
+of its own: its docDefaults name the East Asian font natively, `ＭＳ 明朝`, where the re-save
+writes `MS Mincho`, and under the native name docx4j had no Word line metrics for it - the line
+was the substitute face's own, 20.1pt at 11pt for MS Mincho's 14.1, which the 19.9pt grid made
+two grid lines (39.8; a text box's title 10pt low). A CJK font's native name now resolves to
+the family the metrics table has (`RunFontSelector.lineMetricsFamily`,
+`LineMetricsNativeCjkNameTest`), and the original renders as the re-save does.
+
 Seen in the same probes and **not changed**: Word sets an exact line's baseline 12.0 below
 the top of a 15pt line for 10pt and for 14pt Aptos alike - 0.80 of the line - where docx4j
 places it by the face's ascent and descent (0.769 for Aptos: 11.54), 0.3 to 0.5 high in every

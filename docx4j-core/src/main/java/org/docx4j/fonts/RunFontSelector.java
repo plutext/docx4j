@@ -1133,7 +1133,17 @@ public class RunFontSelector {
     public String lineMetricsFamily(String documentFontName) {
     	if (documentFontName==null) return null;
     	Mapper mapper = wordMLPackage==null ? null : wordMLPackage.getFontMapper();
-    	return mapper==null ? documentFontName : mapper.lineMetricsFamily(documentFontName);
+    	String family = mapper==null ? documentFontName : mapper.lineMetricsFamily(documentFontName);
+    	/* A CJK font under its native name is the font: "\uFF2D\uFF33 \u660E\u671D" is MS Mincho, whose Word metrics
+    	 * the table has under the English name alone.  Unresolved, the line took the substitute face's own
+    	 * metrics (measured on ndb 2cf5d3545b's original, whose docDefaults name the font natively where
+    	 * Word's re-save writes "MS Mincho": an 11pt line 20.1pt high for 14.1, which the section's 19.9pt
+    	 * line grid then made two grid lines, 39.8).  @since 17.3.9 */
+    	if (family!=null && !WordLineMetrics.hasTableEntry(family)) {
+    		String english = CJKToEnglish.toEnglish(family);
+    		if (english!=null && WordLineMetrics.hasTableEntry(english)) return english;
+    	}
+    	return family;
     }
 
     /** The family whose Word line metrics this run's ASCII text takes: {@link #asciiFontName}
