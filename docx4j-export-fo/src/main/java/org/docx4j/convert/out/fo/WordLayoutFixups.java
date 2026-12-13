@@ -7102,6 +7102,19 @@ public final class WordLayoutFixups {
 	static void applyContextualSpacing(Document doc, org.docx4j.model.CompatibilityOptions compat) {
 		boolean cellEdges = true;
 		for (Element flow : elements(doc, "flow")) contextualSpacingAmong(flow, false);
+		/* A header's and a footer's paragraphs too: w:contextualSpacing applies there as in the body.  Measured
+		 * (round header-spacing, Word for Windows and for Mac, 2026-12-13): a header of two paragraphs of one
+		 * style, 10pt before and after, has its baselines 17.04 apart with w:contextualSpacing (whs07: 56.66 and
+		 * 73.70, the body 10pt higher at 28.58 below the margin) and 27.12 without (whs08: 56.66 and 83.78, the
+		 * body at 38.66); a footer the same (whs11: 774.24 and 791.04).  The first's space before and the last's
+		 * space after stay.  Until 17.3.9 only the body's flows were read, and whs07 was drawn as whs08.
+		 * @since 17.3.9 */
+		for (Element sc : elements(doc, "static-content")) {
+			String name = sc.getAttribute("flow-name");
+			if (name.startsWith("xsl-region-before") || name.startsWith("xsl-region-after")) {
+				contextualSpacingAmong(sc, false);
+			}
+		}
 		for (Element span : spanAllBlocks(doc)) contextualSpacingAmong(span, false);
 		for (Element cell : elements(doc, "table-cell")) contextualSpacingAmong(cell, cellEdges);
 	}
@@ -9874,7 +9887,19 @@ public final class WordLayoutFixups {
 			 * pages; a second document, whose header style carries w:before="153"
 			 * (7.65pt), has Word at 59.5 and ours at 50.9.  @since 17.1.0 */
 			Element first = firstBlock(sc);
-			if (first != null && hasSpace(first, "space-before")) {
+			if (first != null && flow.startsWith("xsl-region-before") && isAutoSpaceBefore(first)) {
+				/* .. but not HTML auto spacing (w:beforeAutospacing): at a header's top it goes, as at the
+				 * document's first paragraph (retainSpaceBeforeAtFlowStart); a stated space before stays.
+				 * Measured (round header-spacing, Word for Windows and for Mac, 2026-12-13): a header whose
+				 * first paragraph is Normal (Web) has its first baseline at 46.58, where the Normal control's
+				 * is (whs02, whs04, whs06 against whs01), and the body under a two-paragraph header stands 14pt
+				 * higher than docx4j had it (whs04: 28.34 below the margin; whs06: 31.94); the auto spacing
+				 * between the header's paragraphs counts (whs04's second baseline at 75.38).  Until 17.3.9 the
+				 * 14pt was kept: 60.67, and the body at 42.28 and 45.96.  A footer's first paragraph is left as
+				 * it was: its baseline is right either way (whs09: Word 789.36, docx4j 789.12), the footer being
+				 * set up from the page's foot.  @since 17.3.9 */
+				first.setAttribute("space-before", "0pt");
+			} else if (first != null && hasSpace(first, "space-before")) {
 				first.setAttribute("space-before.conditionality", "retain");
 			}
 			Element last = lastBlock(sc);

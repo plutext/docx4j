@@ -5061,6 +5061,31 @@ the pre-pass a header whose only content is a floating drawing is measured empty
 and retaining the placeholder's space there put a document's spurious second page back.
 59 static-contents in 25 documents of the three corpora carry it.
 
+<a id="s7hfautobefore"></a>**But a header's first paragraph loses HTML auto spacing before
+(17.3.9).** `w:beforeAutospacing` on the first paragraph of a header goes, as it does on the
+document's first paragraph ([§3](#3-paragraph-spacing-at-the-edges)); a stated `w:before` stays, as above.
+Measured on the round header-spacing (Word 365 for Windows and for Mac, 2026-12-13,
+`word_page_probes.py`): a header of one Normal (Web) paragraph has its baseline at **46.58**,
+where the Normal control's is (whs02 against whs01), and so has one whose first of two
+paragraphs is Normal (Web) (whs04, whs06); the body under the two-paragraph headers is at 28.34
+and 31.94 below the top margin. docx4j kept the 14pt: 60.67, and the body at 42.28 and 45.96.
+The auto spacing *between* a header's paragraphs counts (whs04's second baseline at 75.38,
+28.8 below its first; whs05, auto on the second only, 77.78), and so does the last
+paragraph's auto space after, in the header's height. An empty Normal (Web) header paragraph
+leaves the body where it was (whs03: 11.3). A footer's first paragraph is left alone: its
+baseline is the same either way, the footer being set up from the page's foot (whs09: Word
+789.36, ours 789.12, against the control's 792.96 and 792.80).
+`WordLayoutFixups.retainSpacingAtStaticContentEnd`.
+
+<a id="s7hfcontextual"></a>**`w:contextualSpacing` applies in headers and footers
+(17.3.9).** Two paragraphs of one style with 10pt before and after, in a header: their
+baselines are **17.04** apart with `w:contextualSpacing` (whs07: 56.66 and 73.70, the body at
+28.58 below the margin) and 27.12 without (whs08: 56.66 and 83.78, the body at 38.66); the
+first's space before and the last's space after stay. In a footer the same (whs11: 774.24
+and 791.04; ours 773.83 and 790.80, Word's footer pitch being 16.80 to its header's 17.04).
+Until 17.3.9 `applyContextualSpacing` read the body's flows, the columns' spans and the table
+cells only, and whs07 was drawn as whs08 (83.64, the body 10pt low).
+
 <a id="s7hftblstyle"></a>**A table in a header or footer takes its table style's `w:pPr`
 and `w:rPr`,** as one in the body does. ECMA-376 puts the table style's paragraph and run
 properties above `docDefaults` and below the paragraph style, which is what
