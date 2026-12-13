@@ -1,0 +1,10 @@
+set	file	note
+frshapes2	fb01-before-long	the frame's paragraph w:before 240, long next
+frshapes2	fb02-before-short	the frame's paragraph w:before 240, short next
+frshapes2	fh01-hspace-long	w:hSpace 360, long next
+frshapes2	fv01-vspace-long	w:vSpace 360, long next
+frshapes2	fv02-vspace-short	w:vSpace 360, short next
+frshapes2	fn01-notbeside-long	w:wrap notBeside, long next
+frshapes2	fn02-nowrap-long	no w:wrap, long next
+frshapes2	hs03-header-long	in a header: fs06's shape
+frshapes2	hs04-header-hspace-long	in a header: hs03 with w:hSpace 360

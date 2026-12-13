@@ -1839,6 +1839,21 @@ public final class WordLayoutFixups {
 			// the frame is as wide as its text: room for it past an x near the edge
 			right -= 72;
 		}
+		/* w:wrap notBeside: a band of its own above the next paragraph, which runs its full width below it (round
+		 * frshapes2, fn01: the frame's text at the right, baseline 751.18, the paragraph's two lines at 776.16 and
+		 * 792.96; the band is the frame's line and its space after, 24.97pt, and the footer grows by it).  That is the
+		 * frame's paragraph in the flow, with its own spacing, at its place across the margins.  With a width, or
+		 * against the page, it is left to the frame handling which follows (inFlowFrame); its w:y is not measured. */
+		if ("notBeside".equals(wrap)) {
+			if (w > 0 || "page".equals(hAnchor)) return false;
+			for (String a : new String[] { "margin-left", "margin-right", "text-indent", "text-align-last" }) {
+				frame.removeAttribute(a);
+			}
+			frame.setAttribute("start-indent", pt(start));
+			frame.setAttribute("end-indent", "0pt");
+			frame.setAttribute("text-align", align);
+			return true;
+		}
 		/* A frame with a width (CR-099 phase 6, round frshapes fs01 and hs02): a box that wide at its place across
 		 * what it is aligned in, its text wrapped inside it by the paragraph's own alignment.  Its place needs the
 		 * width of what it is aligned in, which is the page's between the page master's margins (the region's), or
@@ -1871,7 +1886,12 @@ public final class WordLayoutFixups {
 		} else {
 			frame.getParentNode().insertBefore(wrapper, frame);
 		}
-		// w:y: from the next paragraph's line, down or up (fs02, fs03)
+		/* w:y: from the next paragraph's line, down or up (fs02, fs03).  From that paragraph's top, which is its top
+		 * border's where it has one, the line being below the border and its space (a corpus document, 1214: a
+		 * centred page-number frame, w:y 1, before an empty Footer paragraph with a 0.5pt dashed top border 1pt from
+		 * its text; Word's number at 805.66, docx4j's 1.49pt lower at 807.15 until the border was counted, then
+		 * 805.65), as a text-relative box is measured ({@link #textRelativeTop}).  */
+		if (anchor != null) y -= topBorderAndPadding(borderOwner(anchor));
 		Element abs = Double.isNaN(boxLeft) ? positioned(doc, frame, left, y, 0, 0) : positioned(doc, frame, boxLeft, y, w, 0);
 		if (Double.isNaN(boxLeft)) abs.setAttribute("right", pt(right));
 		abs.setAttribute("start-indent", "0pt");
@@ -1879,13 +1899,18 @@ public final class WordLayoutFixups {
 		wrapper.appendChild(abs);
 		/* The next paragraph's lines laid round the frame (CR-099 phase 6 step 2, fs06), where the renderer does that
 		 * in static content (fop/CR-087): the frame's container marked as a body frame's is, with the same distances.
-		 * w:wrap none lets the text run under the frame (fs12) and is not marked; notBeside and an absent w:wrap are
-		 * not measured here, and are not marked either.  Word's frame encloses its paragraph's spacing, so the band
-		 * the lines keep clear of is the frame's line and its space after (fs06: 16.97 + 8pt, Normal's, which narrows
-		 * the paragraph's second line too): the space after stays on the frame's block, retained.  */
+		 * w:wrap none lets the text run under the frame (fs12) and is not marked; an absent w:wrap is around (round
+		 * frshapes2, fn02: laid out as fs06); notBeside did not come this far.  Word's frame encloses its paragraph's
+		 * spacing, so the band the lines keep clear of is the frame's line and its space after (fs06: 16.97 + 8pt,
+		 * Normal's, which narrows the paragraph's second line too): the space after stays on the frame's block,
+		 * retained.  So does its space before, on any renderer: the frame's text is that far below the frame's top
+		 * (frshapes2, w:before 240: fb01's frame text at 771.12 where the paragraph's first line is 759.10, fb02's at
+		 * 804.96 where the paragraph is 792.96), the paragraph's own lines where they were.  */
 		boolean round = anchor != null && staticContentWrap()
-				&& ("around".equals(wrap) || "auto".equals(wrap) || "tight".equals(wrap) || "through".equals(wrap));
+				&& ("around".equals(wrap) || "auto".equals(wrap) || "tight".equals(wrap) || "through".equals(wrap)
+						|| wrap.isEmpty());
 		String spaceAfter = frame.getAttribute("space-after");
+		String spaceBefore = frame.getAttribute("space-before");
 		if (round) wrapAround(abs, "square", "both", vSpace, vSpace, hSpace, hSpace);
 		for (String a : new String[] { "margin-left", "margin-right", "text-indent", "space-before",
 				"space-before.conditionality", "space-after", "space-after.conditionality" }) {
@@ -1894,6 +1919,10 @@ public final class WordLayoutFixups {
 		if (round && spaceAfter.length() > 0) {
 			frame.setAttribute("space-after", spaceAfter);
 			frame.setAttribute("space-after.conditionality", "retain");
+		}
+		if (lengthPt(spaceBefore) > 0) {
+			frame.setAttribute("space-before", spaceBefore);
+			frame.setAttribute("space-before.conditionality", "retain");
 		}
 		if (Double.isNaN(boxLeft)) {
 			frame.removeAttribute("text-align-last");

@@ -1,6 +1,6 @@
 # CR-099: framed page numbers and header and footer fields, as Word lays them out
 
-Status: PHASE 6 BUILT 2026-12-14: step 1 DONE 2026-12-13 (D1 (a): frames with a width or a w:y; round frshapes); step 2 (fs06, lines narrowed beside a wrapping frame) BUILT in docx4j 2026-12-14, in effect on a renderer with static-content-wrap (fop/CR-087, drop r142), so it WAITS on that renderer's release (§7). Phases 1 to 5 DONE 2026-12-11 (phase 5's note acknowledged by both ports, no port work). Phase 1 (framed page numbers) DONE 2026-12-11, gate x664 PASS (§7). D2 to D6 DECIDED
+Status: PHASE 6 BUILT 2026-12-14: step 1 DONE 2026-12-13 (D1 (a): frames with a width or a w:y; round frshapes); step 2 (fs06, lines narrowed beside a wrapping frame) BUILT in docx4j 2026-12-14, in effect on a renderer with static-content-wrap (fop/CR-087, drop r142), so it WAITS on that renderer's release (§7); step 3 DONE 2026-12-14 (round frshapes2: the frame's space before, no w:wrap, notBeside; the next paragraph's top border, from the gate x758/x759). Phases 1 to 5 DONE 2026-12-11 (phase 5's note acknowledged by both ports, no port work). Phase 1 (framed page numbers) DONE 2026-12-11, gate x664 PASS (§7). D2 to D6 DECIDED
 2026-12-11 (Jason: "D2 to D6 as recommended; do phase 3"): phase 2's census done, its round dropped; phase 3 DONE
 2026-12-11 (gate x680: 1210 +22, ndb up in 3, nothing down; §7); phase 4 closed as known limits (D4 over PAGE, D5, D6); phase 5's note sent to the ports 2026-12-11,
 both acknowledged the same day (§7). Phase 1 started 2026-12-10 20:57 AEDT (Jason: "D7 as revised; start phase 1"). Proposed
@@ -404,14 +404,73 @@ hand-off below went to the fork, which built it as fop/CR-087 (drop r142, core `
   released 2.12-docx4j.3 it is skipped; it passes with r142's core jar (and r141's events and util) in place of the
   released three on the module's test classpath. `PageNumberFrameFoTest.aWrappingFrameIsMarkedForTheRenderer` reads
   the FO with the capability switched on and off (`CapabilitySwitches.staticContentWrap`).
-- *Not measured*: the frame paragraph's **space before** (no probe of the round has one: every framed paragraph is
-  Normal, `w:before` 0; docx4j drops it from the frame's block as step 1 did, so it is neither drawn nor part of the
-  band); `w:hSpace` and `w:vSpace` on a header's or footer's frame (written as the distances, as in the body; no probe
-  states either); `w:wrap="notBeside"` and an absent `w:wrap` there (not marked); Word's own gap between a narrowed
-  line and the frame (fs06's first line ends 6.3pt short of it, 3.9 with its trailing space, which the next word's width explains); fs06's shape in a header
-  (the header would grow downward and move the body); a frame with a width, or a `w:y`, beside a paragraph of more
+- *Not measured in step 2* (step 3's round frshapes2 then measured the first four): the frame paragraph's **space
+  before**; `w:hSpace` and `w:vSpace` on a header's or footer's frame; `w:wrap="notBeside"` and an absent `w:wrap`
+  there; fs06's shape in a header. Still not measured: Word's own gap between a narrowed
+  line and the frame (fs06's first line ends 6.3pt short of it, 3.9 with its trailing space, which the next word's width explains); a frame with a width, or a `w:y`, beside a paragraph of more
   than one line; a table after the frame; Word for Mac from fs07 on. Corpus documents: a page-number frame with
   `w:wrap="around"` beside footer text of more than one line now narrows that text on such a renderer.
+
+**Step 3, the gate and the round frshapes2** (2026-12-14; Jason: go).
+
+*The gate* (x758/x759, fs87 on r142, against x756/x757): probes unchanged, events equal, three corpus documents moved,
+each with a page-number frame in its footers and a Footer paragraph after it. Rendered here with the gate's faces
+(`~/fidelity-fonts/vm-common`) on r142, on r141 (no capability) and on 2.12-docx4j.3: the three draw the same text at
+the same places on all three renderers, so the marking of step 2 moves none of them; what moved them is step 1, which
+places a frame with a `w:y` of more than a twip (and applies the `w:y`).
+
+| document | frame | before phase 6 | now | Word |
+|---|---|---|---|---|
+| 4055 | `hAnchor="page" w:x="16282" w:y="105"` | in the flow, the number at 568.89, x 820.0 | 584.49, x 814.1 | 584.64, x 814.3 |
+| 8132 | `hAnchor="page" w:x="10599" w:y="48"` | in the flow at the left, 812.83, x 70.9, the footer a line taller | 825.36, x 530.0 | 825.60, x 530.1 |
+| 1214 | `xAlign="center" w:y="1"` | 807.10 (the `w:y` not applied) | 807.15, then 805.65 with the border counted (below) | 805.66 |
+
+- 4055 improved (0.9891 to 1.0000) and stays.
+- 8132 dropped (0.9801 to 0.9772) though its footer is now Word's: the body is 0.9pt taller, as Word's is (its last
+  line on page 5 at 804.00, Word 804.24, before 803.13), and with that a two-line paragraph ("6. ...") fits at the foot
+  of page 7 where Word, whose lines on that page are 20pt lower than docx4j's for other reasons, carries it over.
+  Page 1 has two lines more than Word's before and after. Not the frame's; nothing changed for it.
+- 1214 dropped (0.9675 to 0.9477) with no line of its body moving: the page number went from 1.44 to 1.49pt below
+  Word's on all 25 pages, the `w:y="1"` now applied. The 1.5pt is the next paragraph's top border (Footer style: 0.5pt
+  dashed, 1pt from the text): **Word measures the frame from the next paragraph's top, which is its top border's**,
+  the line being below the border and its space; docx4j measured from the line. Fixed: the container's top is less the
+  anchor paragraph's top border and padding (`topBorderAndPadding(borderOwner(anchor))`, as a text-relative box is
+  measured). The number is at 805.65 (805.70 on page 1), Word 805.66; nothing else on its pages moves, nor on 8132's
+  or 4055's.
+
+*Round frshapes2* (`docx4j-layout-fidelity/tools/word_frame_shapes2_probes.py`, `frshapes2.tsv`; Word 365 for Windows,
+2026-12-14): fs06's shape with one change. Baselines; docx4j on r142 with the gate's faces (a local render, not the
+gate):
+
+| probe | change | Word | docx4j before step 3 | now |
+|---|---|---|---|---|
+| fb01 | the frame's paragraph `w:before="240"`, long next | frame 771.12; lines 759.10 / 776.16 / 792.96 | frame 758.86 | 770.86; 758.86 / 775.83 / 792.80 |
+| fb02 | the same, short next | frame 804.96; 792.96 | frame 792.80 | 804.80; 792.80 |
+| fh01 | `w:hSpace="360"` | 759.10 / 776.16 / 792.96, line 1 ending 393.49 | 758.86 / 775.83 / 792.80, 393.84 | the same |
+| fv01 | `w:vSpace="360"`, long next | as fs06 | as fs06 | the same |
+| fv02 | `w:vSpace="360"`, short next | 792.96, 792.96 | 792.80, 792.80 | the same |
+| fn01 | `w:wrap="notBeside"` | frame 751.18 at the right; the paragraph's full-width lines 776.16 / 792.96 | frame over line 1 of two, 775.83 | 750.86; 775.83 / 792.80 |
+| fn02 | no `w:wrap` | as fs06 | not marked: two lines, 775.83 / 792.80 | 758.86 / 775.83 / 792.80 |
+| hs03 | fs06 in a header | 46.58 / 63.62 / 80.66, the body 105.62 | 46.67 / 63.64 / 80.60, 105.57 | the same |
+| hs04 | hs03 with `w:hSpace="360"` | the same baselines, line 2 ending 384.16 | 46.67 / 63.64 / 80.60 | the same |
+
+- **The frame's space before** is inside the frame: its text is that far below the frame's top, and the next
+  paragraph's lines are where they were (fb01, fb02). docx4j keeps `space-before` on the frame's block, retained, on
+  any renderer (it had dropped it).
+- **No `w:wrap` is around** (fn02): marked.
+- **`w:wrap="notBeside"`** (fn01): the frame is a band of its own above the next paragraph, its line and its space
+  after (25.0pt), at its `w:xAlign`; the paragraph runs its full width below. docx4j leaves the frame's paragraph in the
+  flow with its spacing and gives it the frame's alignment, which needs nothing of the renderer. With a width, or
+  against the page, it goes to the frame handling of the body (`inFlowFrame`), as before phase 6.
+- `w:hSpace`, `w:vSpace` and the header (fh01, fv01, fv02, hs03, hs04) were right as step 2 wrote them.
+- The round frshapes (14) on r142 with the gate's faces: each baseline within 0.33pt of Word's (the largest fs06's
+  second line), fs06 breaking on Word's words (ends 416.31 / 381.07 / 288.29; Word 415.75 / 380.80 / 288.19).
+- `FrameShapesPdfTest`: the nine as fixtures (fb02, fv02 and fn01 on any renderer; the other six where the renderer
+  has static-content-wrap). `PageNumberFrameFoTest`: the space before, no `w:wrap`, notBeside, the top border.
+- *Not measured*: a `w:y` on a notBeside frame; notBeside with a width or against the page in a header or footer; the
+  next paragraph's own space before (whether the frame is measured from above it); a border on the frame's own
+  paragraph apart from the next one's (1214's has both, of the one style); the anchor's left or right border; Word for
+  Mac for the whole of frshapes2.
 
 ## 8. Risks
 

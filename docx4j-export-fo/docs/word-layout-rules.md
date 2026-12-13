@@ -6268,9 +6268,25 @@ the page's top left:
   static content's lines round a marked container (capability `static-content-wrap`,
   fop/CR-087): three lines, 758.86 / 775.83 / 792.80. On a renderer without it (the released
   2.12-docx4j.3, Apache FOP) nothing is marked: the footer is two lines, the frame over the
-  first. `w:wrap="none"` is not marked (fs12: the text runs under the frame). Not measured:
-  the frame paragraph's space before, `w:hSpace`/`w:vSpace` and `notBeside` in a header or
-  footer, the same in a header (CR-099 phase 6, step 2). `FrameShapesPdfTest`.
+  first. `w:wrap="none"` is not marked (fs12: the text runs under the frame); **no `w:wrap` is
+  around** (round frshapes2, `word_frame_shapes2_probes.py`, Word 365 for Windows 2026-12-14,
+  fn02: as fs06). `w:hSpace` keeps the lines that much further from the frame (fh01, 360:
+  line 1 ends at 393.49; docx4j 393.84), `w:vSpace` moves nothing here (fv01, fv02), and a
+  header does the same, growing downward (hs03: 46.58 / 63.62 / 80.66, the body at 105.62;
+  docx4j 46.67 / 63.64 / 80.60 and 105.57). **The frame's space before is inside the frame**:
+  its text is that far below the frame's top, the next paragraph's lines where they were
+  (`w:before="240"`: fb01's frame text at 771.12 beside lines at 759.10 / 776.16 / 792.96,
+  fb02's at 804.96 beside 792.96; docx4j 770.86 and 804.80, on any renderer; it had dropped
+  the space). **`w:wrap="notBeside"` is a band of its own** above the next paragraph, the
+  frame's line and its space after, at the frame's `w:xAlign`, the paragraph at full width
+  below (fn01: the frame at 751.18 on the right, the paragraph 776.16 / 792.96; docx4j leaves
+  the frame's paragraph in the flow, aligned: 750.86, 775.83 / 792.80, on any renderer).
+  **The frame is measured from the next paragraph's top, which is its top border's**: a
+  corpus document's centred page-number frame (`w:y="1"`) before an empty paragraph with a
+  0.5pt dashed top border 1pt from its text has Word's number at 805.66, 1.5pt above where
+  the line's top puts it (docx4j 807.15, now 805.65). Not measured: a `w:y` on a notBeside
+  frame, the next paragraph's own space before, Word for Mac for frshapes2 (CR-099 phase 6,
+  steps 2 and 3). `FrameShapesPdfTest`.
 
 The container of a frame aligned to the bottom or the centre is the whole of what it is
 aligned in - the page, or the page between its margins - with `display-align` placing the

@@ -320,9 +320,10 @@ public class PageNumberFrameFoTest {
 	 * The next paragraph's lines go round a frame which wraps (CR-099 phase 6 step 2, fs06), on a renderer which lays
 	 * static content's lines round a marked container (fop/CR-087, static-content-wrap): the frame's container carries
 	 * fox:wrap square, both sides, its distances the frame's w:vSpace and w:hSpace, and no width where the frame states
-	 * none; the frame's block keeps its space after, retained, which is part of the band in Word, and not its space
-	 * before (not measured).  w:wrap none is not marked (fs12), nor is a frame alone, nor anything without the
-	 * capability.
+	 * none; the frame's block keeps its space after, retained, which is part of the band in Word.  An absent w:wrap
+	 * is around (round frshapes2, fn02).  w:wrap none is not marked (fs12), nor is a frame alone, nor anything without
+	 * the capability.  The frame's block keeps its space before on any renderer (frshapes2, fb01 and fb02: the
+	 * frame's text is that far down in the frame).
 	 */
 	@Test
 	public void aWrappingFrameIsMarkedForTheRenderer() throws Exception {
@@ -339,8 +340,12 @@ public class PageNumberFrameFoTest {
 				assertEquals(route(flags) + " " + wrap + ": no width", "", abs.getAttribute("width"));
 				assertEquals(route(flags) + " " + wrap + ": the space after", 8, WordLayoutFixups.lengthPt(frame.getAttribute("space-after")), 0.001);
 				assertEquals(route(flags) + " " + wrap, "retain", frame.getAttribute("space-after.conditionality"));
-				assertEquals(route(flags) + " " + wrap + ": no space before", "", frame.getAttribute("space-before"));
+				assertEquals(route(flags) + " " + wrap + ": the space before", 6, WordLayoutFixups.lengthPt(frame.getAttribute("space-before")), 0.001);
+				assertEquals(route(flags) + " " + wrap, "retain", frame.getAttribute("space-before.conditionality"));
 			}
+			// no w:wrap: around
+			Element absent = abs(wordsBlock(fo(null, words("<w:framePr " + right) + TEXT, null, flags)));
+			assertEquals(route(flags) + ": no w:wrap", "square", absent.getAttributeNS(FOX, "wrap"));
 			// its distances
 			Element spaced = abs(wordsBlock(fo(null, words("<w:framePr w:hSpace=\"180\" w:vSpace=\"60\" w:wrap=\"around\" " + right) + TEXT, null, flags)));
 			assertEquals(route(flags) + ": before after start end", "3pt 3pt 9pt 9pt", spaced.getAttributeNS(FOX, "wrap-distances"));
@@ -365,6 +370,53 @@ public class PageNumberFrameFoTest {
 			assertEquals(route(flags) + " no capability", "", abs(old).getAttributeNS(FOX, "wrap-distances"));
 			assertEquals(route(flags) + " no capability", "", old.getAttribute("space-after"));
 			assertEquals(route(flags) + " no capability", "", old.getAttribute("space-after.conditionality"));
+			assertEquals(route(flags) + " no capability: the space before", 6, WordLayoutFixups.lengthPt(old.getAttribute("space-before")), 0.001);
+			assertEquals(route(flags) + " no capability", "retain", old.getAttribute("space-before.conditionality"));
+		}
+	}
+
+	/**
+	 * w:wrap notBeside (round frshapes2, fn01): the frame is a band of its own above the next paragraph, which is its
+	 * paragraph in the flow with its spacing, at its place across the margins; no container, on any renderer.
+	 */
+	@Test
+	public void aFrameWithNoTextBesideItStaysInTheFlow() throws Exception {
+		for (int flags : ROUTES) {
+			for (Boolean capability : new Boolean[] { Boolean.TRUE, Boolean.FALSE }) {
+				CapabilitySwitches.staticContentWrap(capability);
+				Element frame = wordsBlock(fo(null, words("<w:framePr w:wrap=\"notBeside\" w:vAnchor=\"text\" "
+						+ "w:hAnchor=\"margin\" w:xAlign=\"right\"/>") + TEXT, null, flags));
+				String which = route(flags) + " " + capability;
+				assertNull(which + ": not positioned", abs(frame));
+				assertEquals(which, "end", frame.getAttribute("text-align"));
+				assertEquals(which + ": its space after", 8, WordLayoutFixups.lengthPt(frame.getAttribute("space-after")), 0.001);
+				// and the footer's text is a block after it, not round it
+				Node next = frame.getNextSibling();
+				while (next != null && !(next instanceof Element)) next = next.getNextSibling();
+				assertNotNull(which + ": the text's block follows", next);
+				assertTrue(which, text(next).contains("the footer's text"));
+			}
+		}
+	}
+
+	/**
+	 * The frame is measured from the next paragraph's top, which is its top border's where it has one: the container
+	 * is that border and its space above the paragraph's line (a corpus document's centred page-number frame before
+	 * an empty paragraph with a 0.5pt top border 1pt from its text: Word's number 1.5pt higher than the line's top
+	 * puts it).
+	 */
+	@Test
+	public void aboveTheNextParagraphsTopBorder() throws Exception {
+		String bordered = "<w:p><w:pPr><w:pStyle w:val=\"Footer\"/><w:pBdr><w:top w:val=\"single\" w:sz=\"4\" w:space=\"1\" "
+				+ "w:color=\"auto\"/></w:pBdr></w:pPr><w:r><w:t>the footer's text</w:t></w:r></w:p>";
+		for (int flags : ROUTES) {
+			Element number = block(pageNumber(fo(null, frameRight("around") + bordered, null, flags), "after"));
+			assertNotNull(route(flags) + ": placed", holder(number));
+			assertEquals(route(flags) + ": w:y 1 less the border's 0.5pt and its 1pt", 0.05 - 1.5,
+					WordLayoutFixups.lengthPt(abs(number).getAttribute("top")), 0.011);
+			// with no border: the w:y alone
+			number = block(pageNumber(fo(null, frameRight("around") + TEXT, null, flags), "after"));
+			assertEquals(route(flags) + ": no border", 0.05, WordLayoutFixups.lengthPt(abs(number).getAttribute("top")), 0.001);
 		}
 	}
 

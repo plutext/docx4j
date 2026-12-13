@@ -123,6 +123,21 @@ public class FrameShapesPdfTest {
 			line("Header:", 46.58, START_LAST, 451.37),
 			line("framed text.", 63.62, START, 451.37),
 			line("hs02: in a header", 83.30, START, 72.02) } },
+		/* round frshapes2 (word_frame_shapes2_probes.py, Word 365 for Windows 2026-12-14): fs06's shape with one
+		 * change, here those which need nothing of the renderer */
+		// the frame's paragraph w:before 240: its text 12 pt down in the frame, the next paragraph where it was
+		{ "fb02-before-short", new Object[][] {
+			line("Footer: next paragraph.", 792.96, START, 72.02),
+			line("Footer: framed text.", 804.96, END, 523.3) } },
+		// w:vSpace 360 beside a one-line paragraph: nothing moves
+		{ "fv02-vspace-short", new Object[][] {
+			line("Footer: next paragraph.", 792.96, START, 72.02),
+			line("Footer: framed text.", 792.96, END, 523.3) } },
+		// w:wrap notBeside: a band of its own (its line and its 8 pt after) above the paragraph, at the right
+		{ "fn01-notbeside-long", new Object[][] {
+			line("Footer: framed text.", 751.18, END, 523.3),
+			line("Footer: a long next paragraph", 776.16, START, 72.02),
+			line("run under it.", 792.96, ANYWHERE, 0) } },
 	};
 
 	/** Word narrows the long next paragraph's first line beside the frame, so the footer is three lines and the
@@ -135,6 +150,39 @@ public class FrameShapesPdfTest {
 			// end a line depends on the face, so words that are on these lines in any are looked for
 			line("so that it shows", 776.16, ANYWHERE, 0),
 			line("run under it.", 792.96, ANYWHERE, 0) } },
+		/* round frshapes2: fs06's shape with one change */
+		// the frame's paragraph w:before 240: its text 12 pt down, the paragraph's three lines as fs06's
+		{ "fb01-before-long", new Object[][] {
+			line("Footer: a long next paragraph", 759.10, START, 72.02),
+			line("Footer: framed text.", 771.12, END, 523.3),
+			line("so that it shows", 776.16, ANYWHERE, 0),
+			line("run under it.", 792.96, ANYWHERE, 0) } },
+		// w:hSpace 360 (the lines end 18 pt further from the frame) and w:vSpace 360: three lines
+		{ "fh01-hspace-long", new Object[][] {
+			line("Footer: a long next paragraph", 759.10, START, 72.02),
+			line("Footer: framed text.", 759.10, END, 523.3),
+			line("run under it.", 792.96, ANYWHERE, 0) } },
+		{ "fv01-vspace-long", new Object[][] {
+			line("Footer: a long next paragraph", 759.10, START, 72.02),
+			line("Footer: framed text.", 759.10, END, 523.3),
+			line("run under it.", 792.96, ANYWHERE, 0) } },
+		// no w:wrap: around
+		{ "fn02-nowrap-long", new Object[][] {
+			line("Footer: a long next paragraph", 759.10, START, 72.02),
+			line("Footer: framed text.", 759.10, END, 523.3),
+			line("so that it shows", 776.16, ANYWHERE, 0),
+			line("run under it.", 792.96, ANYWHERE, 0) } },
+		// in a header: three lines, and the body below them
+		{ "hs03-header-long", new Object[][] {
+			line("Header: a long next paragraph", 46.58, START, 72.02),
+			line("Header: framed text.", 46.58, END, 523.3),
+			line("run under it.", 80.66, ANYWHERE, 0),
+			line("hs03: in a header", 105.62, START, 72.02) } },
+		{ "hs04-header-hspace-long", new Object[][] {
+			line("Header: a long next paragraph", 46.58, START, 72.02),
+			line("Header: framed text.", 46.58, END, 523.3),
+			line("run under it.", 80.66, ANYWHERE, 0),
+			line("hs04: in a header", 105.62, START, 72.02) } },
 	};
 
 	/** Page 1's glyphs by baseline, each line's in x order */
@@ -174,7 +222,7 @@ public class FrameShapesPdfTest {
 	@Test
 	public void asWordDrawsThem() throws Exception {
 		check(PROBES);
-		assertEquals(13, PROBES.length);
+		assertEquals(16, PROBES.length);
 	}
 
 	/**
