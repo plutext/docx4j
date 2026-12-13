@@ -106,6 +106,8 @@ public class LayoutMasterSetBuilder {
 		if (!foSettings.lsLayoutMasterSetCalculationInProgress()) {
 			// Word's markup page: the scale and the pane, where comment balloons are drawn (CR-100 phase 2a)
 			org.docx4j.convert.out.fo.comments.CommentMarkup.markPageMasters(document, context);
+			// Word for Mac's paint grid, under the mac target whatever the comments (fork fop/CR-085)
+			org.docx4j.convert.out.fo.comments.CommentMarkup.markPaintGrid(document, context);
 		}
 		DocumentFragment docfrag = document.createDocumentFragment();
 		docfrag.appendChild(document.getDocumentElement());
@@ -385,6 +387,8 @@ public class LayoutMasterSetBuilder {
 		if (!foSettings.lsLayoutMasterSetCalculationInProgress()) {
 			// Word's markup page: the scale and the pane, where comment balloons are drawn (CR-100 phase 2a)
 			org.docx4j.convert.out.fo.comments.CommentMarkup.markPageMasters(document, context);
+			// Word for Mac's paint grid, under the mac target whatever the comments (fork fop/CR-085)
+			org.docx4j.convert.out.fo.comments.CommentMarkup.markPaintGrid(document, context);
 		}
 		XmlUtils.treeCopy(document.getDocumentElement(), foRoot);
 	}

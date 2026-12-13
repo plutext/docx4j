@@ -159,7 +159,7 @@ public class CommentMarkupFoTest {
 	public void theMacTargetTakesTheMacsGeometry() throws Exception {
 		RendererHints.set(Arrays.asList("page-paint-transform"));
 		FOSettings s = balloons();
-		s.setCommentsTarget("mac");
+		s.setTarget("mac");
 		String fo = fo(s, pkg(true, false), Docx4J.FLAG_NONE);
 		String t = attr(fo, "s1-simple", "paint-transform");
 		assertTrue(fo, t != null && t.startsWith("0.74666667 0.96 "));
@@ -208,6 +208,25 @@ public class CommentMarkupFoTest {
 		sectPr.getPgMar().setRight(BigInteger.valueOf(720));
 		pkg.getMainDocumentPart().addParagraphOfText("Section two, at 0.5in.");
 		return pkg;
+	}
+
+	/** Word for Mac's paint grid (fork fop/CR-085): under the mac target on every master, comments or not; not under
+	 *  windows, nor where the renderer lacks the capability. */
+	@Test
+	public void theMacTargetPaintsOnTheGrid() throws Exception {
+		RendererHints.set(Arrays.asList("paint-grid"));
+		FOSettings mac = Docx4J.createFOSettings();
+		mac.setTarget("mac");
+		String fo = fo(mac, pkg(false, true), Docx4J.FLAG_NONE);
+		assertEquals(fo, "0.24pt", attr(fo, "s1-simple", "paint-grid"));
+		assertEquals("0.24pt", attr(fo, "s2-simple", "paint-grid"));
+		fo = fo(Docx4J.createFOSettings(), pkg(false, false), Docx4J.FLAG_NONE);
+		assertFalse(fo, fo.contains("paint-grid"));
+		RendererHints.set(Collections.<String>emptySet());
+		mac = Docx4J.createFOSettings();
+		mac.setTarget("mac");
+		fo = fo(mac, pkg(false, false), Docx4J.FLAG_NONE);
+		assertFalse(fo, fo.contains("paint-grid"));
 	}
 
 	@Test

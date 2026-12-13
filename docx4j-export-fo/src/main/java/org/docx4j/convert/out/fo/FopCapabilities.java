@@ -316,7 +316,11 @@ public final class FopCapabilities {
 		 *  is its laid-out lines', and the region grows by the lines that adds.  Word lays a header's or footer's
 		 *  paragraph round the text frame before it (docx4j CR-099 phase 6 step 2, round frshapes, fs06).  Without it
 		 *  docx4j writes no marker there, and the frame lies over the paragraph's first line.  @since 17.3.9 */
-		STATIC_CONTENT_WRAP("static-content-wrap");
+		STATIC_CONTENT_WRAP("static-content-wrap"),
+		/** {@code docx4j:paint-grid} on a simple-page-master: the page painted on Word for Mac's 1/300in grid (text
+		 *  sizes, baselines, rule and fill edges), the layout unchanged (fork fop/CR-085); written under the mac
+		 *  target only.  @since 17.3.9 */
+		PAINT_GRID("paint-grid");
 
 		private final String key;
 

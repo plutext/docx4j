@@ -913,7 +913,7 @@ Formatting-change balloons ("Formatted: ...") are out of scope (D3 (a)).
 - Balloons are drawn in the markup view only (D11). `FOSettings.setView(ACCEPTED|ORIGINAL)` leaves them out.
 - On stock FOP, without the fork's capability, `balloons` draws nothing and writes a ConversionReport entry (D12).
 
-**Target** (D7): `docx4j.convert.out.fo.comments.target`, `windows` by default or `mac`, as
+**Target** (D7): `docx4j.convert.out.fo.target` (renamed 2026-12-13 from `docx4j.convert.out.fo.comments.target`, before release, since it also switches fork fop/CR-085's paint grid; Jason: "yes switch to the general docx4j.convert.out.fo.target cleaner name - do it now?"; `FOSettings.setTarget`), `windows` by default or `mac`, as
 `docx4j.diff.target` chooses which Word's Compare a redline follows. It also gets a setter on the conversion's settings.
 The target chooses the measured rules, each from its own round:
 - **liveness:** not a difference docx4j draws: both targets draw every referenced comment. The Mac's missing

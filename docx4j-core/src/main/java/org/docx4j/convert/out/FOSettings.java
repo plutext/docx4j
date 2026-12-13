@@ -91,7 +91,7 @@ public class FOSettings extends AbstractConversionSettings {
 	}
 
 	private static final String COMMENTS = "comments";
-	private static final String COMMENTS_TARGET = "commentsTarget";
+	private static final String TARGET = "target";
 
 	/**
 	 * Whether this conversion's PDF draws comments as Word prints them with markup, overriding
@@ -112,19 +112,21 @@ public class FOSettings extends AbstractConversionSettings {
 	}
 
 	/**
-	 * Whose rules the balloons follow, overriding {@code docx4j.convert.out.fo.comments.target} (CR-100 D7):
-	 * {@code "windows"}, Word for Windows' (the default), or {@code "mac"}, Word for Mac's (its page scale, the pane's
-	 * width, the label's face and reply labels). Null: the property decides.
+	 * Which Word the PDF follows where Word for Windows and Word for Mac print differently, overriding
+	 * {@code docx4j.convert.out.fo.target}: {@code "windows"} (the default) or {@code "mac"}. Under {@code mac}, comment
+	 * balloons follow Word for Mac's rules (its page scale, the pane's width, the label's face and reply labels; CR-100
+	 * D7), and on the docx4j FO renderer every page is painted on Word for Mac's 1/300in grid (text sizes, baselines,
+	 * rule and fill edges; fork fop/CR-085). Null: the property decides.
 	 *
 	 * @since 17.3.9
 	 */
-	public void setCommentsTarget(String target) {
-		settings.put(COMMENTS_TARGET, target);
+	public void setTarget(String target) {
+		settings.put(TARGET, target);
 	}
 
-	/** @see #setCommentsTarget  @since 17.3.9 */
-	public String getCommentsTarget() {
-		return (String)settings.get(COMMENTS_TARGET);
+	/** @see #setTarget  @since 17.3.9 */
+	public String getTarget() {
+		return (String)settings.get(TARGET);
 	}
 
 	private Fop fopConfig;

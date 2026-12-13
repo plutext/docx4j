@@ -38,7 +38,7 @@ import org.slf4j.LoggerFactory;
  * <ul>
  * <li><b>Asked for</b> by {@link FOSettings#setComments} or the property {@value #PROPERTY}: {@code none} (the default)
  * or {@code balloons}. Anything else is warned about and taken as {@code none}.</li>
- * <li><b>Whose rules</b> by {@link FOSettings#setCommentsTarget} or {@value #TARGET_PROPERTY}: {@code windows} (the
+ * <li><b>Whose rules</b> by {@link FOSettings#setTarget} or {@value #TARGET_PROPERTY}: {@code windows} (the
  * default) or {@code mac}; anything else is warned about and taken as {@code windows}.</li>
  * <li><b>Only in the markup view</b> (D11): {@link FOSettings#setView} ACCEPTED or ORIGINAL draws none.</li>
  * <li><b>Only where the main story references a comment</b> the comments part has; a comment in a header, footer,
@@ -68,8 +68,10 @@ public final class CommentMarkup {
 
 	/** {@code none} (the default) or {@code balloons}. */
 	public static final String PROPERTY = "docx4j.convert.out.fo.comments";
-	/** {@code windows} (the default) or {@code mac}. */
-	public static final String TARGET_PROPERTY = "docx4j.convert.out.fo.comments.target";
+	/** {@code windows} (the default) or {@code mac}: which Word the PDF follows where the two print differently,
+	 *  comment balloons and the paint grid included (named {@code docx4j.convert.out.fo.comments.target} before
+	 *  17.3.9 was released; renamed 2026-12-13, Jason). */
+	public static final String TARGET_PROPERTY = "docx4j.convert.out.fo.target";
 
 	/** Balloons were asked for, and the FO renderer can't draw them. */
 	public static final String NO_RENDERER = "render.comments.no_renderer";
@@ -101,7 +103,7 @@ public final class CommentMarkup {
 
 	/** Whose rules this conversion's balloons follow. */
 	public static Target target(FOSettings settings) {
-		String v = settings == null ? null : settings.getCommentsTarget();
+		String v = settings == null ? null : settings.getTarget();
 		if (v == null) v = Docx4jProperties.getProperty(TARGET_PROPERTY, "windows");
 		v = v.trim().toLowerCase(Locale.ROOT);
 		if (v.equals("mac")) return Target.MAC;
@@ -164,6 +166,32 @@ public final class CommentMarkup {
 		if (!asked(settings)) return false;
 		if (settings.getView() != TextView.MARKUP) return false; // D11: balloons in the markup view only
 		return !references(context.getWmlPackage()).isEmpty();
+	}
+
+	/**
+	 * Word for Mac paints every page on its 1/300in grid: a run's size rounded to 0.24pt, each baseline and each rule's
+	 * and fill's edges on the grid, the glyphs where layout put them (its PDFs: {@code 0.24 0 0 0.24 0 0 cm}, sizes 46
+	 * units for 11pt). Measured on the neurotic bench's oracle: f0070fef24, its text where Word's to 0.02pt, scored 86.9
+	 * painted at layout precision and 96.9 painted on the grid. Under the mac target, with or without comments, every
+	 * page master says so to the renderer ({@code docx4j:paint-grid="0.24pt"}, fork fop/CR-085), where it has the
+	 * capability; elsewhere nothing is written and nothing changes.
+	 *
+	 * @since 17.3.9
+	 */
+	public static void markPaintGrid(org.w3c.dom.Document document, AbstractWmlConversionContext context) {
+		if (!(context.getConversionSettings() instanceof FOSettings)) return;
+		if (!RendererHints.has(FopCapabilities.Capability.PAINT_GRID.key())) return;
+		// Mac only. Word for Windows rounds sizes to the grid too but not baselines; painting sizes alone under the
+		// windows target (the fork's "0.24pt sizes") was measured on 340 well-matched pages of the real corpora at
+		// +0.004 pixel overlap with Word for Windows' goldens, and not taken (Jason 2026-12-13).
+		if (target((FOSettings) context.getConversionSettings()) != Target.MAC) return;
+		String value = "0.24pt";
+		org.w3c.dom.NodeList spms = document.getElementsByTagNameNS(FO_NS, "simple-page-master");
+		for (int m = 0; m < spms.getLength(); m++) {
+			org.w3c.dom.Element spm = (org.w3c.dom.Element) spms.item(m);
+			spm.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns:docx4j", WORD_LAYOUT_NS);
+			spm.setAttributeNS(WORD_LAYOUT_NS, "docx4j:paint-grid", value);
+		}
 	}
 
 	/**

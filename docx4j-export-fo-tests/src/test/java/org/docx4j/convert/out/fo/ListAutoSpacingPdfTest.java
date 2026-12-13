@@ -165,7 +165,7 @@ public class ListAutoSpacingPdfTest {
 	};
 
 	/**
-	 * Under the Mac target (the conversion's target, {@code docx4j.convert.out.fo.comments.target=mac}) a w:num which
+	 * Under the Mac target (the conversion's target, {@code docx4j.convert.out.fo.target=mac}) a w:num which
 	 * restarts the count is a list of its own, as Word for Mac sets it (ln02); the rest as for Word for Windows.
 	 */
 	@Test
