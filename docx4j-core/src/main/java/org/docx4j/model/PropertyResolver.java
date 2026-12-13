@@ -251,6 +251,9 @@ public class PropertyResolver {
 	private final java.util.Set<String> missingLogged = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
 	private void logMissing(String styleId) {
+		// no style named (a paragraph with no w:pStyle in a package with no default paragraph style) is not a
+		// missing style; and the set takes no null: until 17.3.9 this threw NullPointerException there
+		if (styleId == null) return;
 		if (missingLogged.add(styleId)) {
 			log.warn("Style definition not found: " + styleId + " (logged once)");
 		}
@@ -1396,7 +1399,12 @@ public class PropertyResolver {
 			if (!size && express.getPPr() != null && express.getPPr().getJc() != null) return false;
 		}
 		if (size) {
-			RPr effective = getEffectiveRPr(styleId);
+			// no style at all (no w:pStyle, and the package has no default paragraph style): the document
+			// defaults are what the paragraph resolves to.  getEffectiveRPr(String) has no answer for a null id,
+			// and until 17.3.9 threw NullPointerException here (from logMissing), which lost the paragraph: every
+			// such paragraph in a table whose style formats text, in a package below mode 15 whose document
+			// defaults state a size - which, since CR-085, Word's defaults do where w:rPrDefault is absent
+			RPr effective = styleId == null ? documentDefaultRPr : getEffectiveRPr(styleId);
 			return effective != null && effective.getSz() != null && effective.getSz().getVal() != null
 					&& effective.getSz().getVal().intValue() == 24;
 		} else {

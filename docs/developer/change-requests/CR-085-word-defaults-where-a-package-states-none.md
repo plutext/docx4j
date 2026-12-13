@@ -289,6 +289,22 @@ Other code reads `w:rPrDefault` directly:
       `DocumentDefaultsTest.cellMarginsWithoutATableStyle` (all 36 probes) and `aTableStyleAddedLaterIsSeen`;
       `WordDefaultsPdfTest` holds the first cell's text to Word's x, 72.75 against 72.74 with no table style and
       77.65 against 77.78 under Normal Table (wdd35).
+    - **A package with no default paragraph style** (found by the parent session's bench run, 2026-12-13: four
+      documents of one producer lost four fifths of their words). `PropertyResolver.paragraphStyleGivesWay` asked
+      `getEffectiveRPr(String)` what a paragraph with no style at all resolves to, and for a null id that threw
+      `NullPointerException` from `logMissing` (a null into a concurrent set), which lost the paragraph on the FO
+      visitor's route. It is reached only where the table style formats text, the size exception applies (a mode
+      below 15; these documents state their mode outside `w:compat`, where it isn't read) and the document defaults
+      state a size. That defect is older than this CR (a stated `w:sz` 22 lost the same text, by code this CR left alone); Word's 12 pt
+      standing in for an absent `w:rPrDefault` brought these documents to it. Fixed: no style resolves to the document
+      defaults there, and `logMissing` takes a null. `org.docx4j.convert.out.fo.NoDefaultParagraphStyleFoTest`
+      (export-fo-tests) renders one body under six styles forms (Normal not the default with no, empty and
+      size-stating `w:docDefaults`; no paragraph style; Normal the default; no styles part) at modes 12 and 15 to FO
+      by both routes, to PDF and to HTML, and holds every paragraph's text. Phase 1's own tests missed it because no
+      probe of the Word rounds has a table style, and the suite's fixtures built in code are mode 15. Not built,
+      being unmeasured: Word seems to take a style whose id or name is Normal as the default where none is marked
+      (it drew these paragraphs in their Normal's face); `PropertyResolver` has no such rule, though the FO and HTML
+      block writers have long fallen back to the id "Normal" for a paragraph's block where no default is marked.
     - **Existing tests changed:** one. `ReadLeavesThePackageTest.theResolverAsBeforeStillAddsIt` held
       `getPropertyResolver()` to adding the styles part, which is what D3 (c) ends; it is now
       `thePackagesResolverAddsNothingEither`, and checks that the part is added when asked for and by the public
