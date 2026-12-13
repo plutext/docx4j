@@ -50,6 +50,15 @@ import org.junit.Test;
  * its space before against the previous cell's last (column 2 starts 10 pt above column 1 in t2c01's second row and
  * in both rows of t2c03), and paragraphs either side of a table are not each other's neighbours (t2c04).</p>
  *
+ * <p>The row's end mark is a paragraph of the style Normal, whether or not Normal is the document's default paragraph
+ * style, and has no flag of its own: the round tier2rm ({@code word_tier2rm_probes.py}, rm01 to rm06 and sp01 to sp04;
+ * Word for Mac's baselines here, Word for Windows within 0.05 pt of them relative to the paragraph before the table).
+ * A Normal paragraph loses its space against the mark where Normal is contextual (rm01, rm02 stating the style, rm03
+ * the paragraph after the table, sp03 one paragraph to a cell) or the paragraph states the flag itself (rm06); with
+ * another style the default one, paragraphs of that style keep it (rm04) and paragraphs stating Normal lose it
+ * (rm05).  A cell's only paragraph in a contextual style which is not Normal keeps its space at the mark and loses
+ * it against a neighbouring cell's (sp01, sp02, sp04).</p>
+ *
  * <p>The constants are Word's baselines, in points from the page's top.  Each line's distance below the paragraph
  * before the table is held within 0.35 pt of Word's: where that paragraph itself lies depends on the probe's title
  * line above it, which is in the document's default font and wraps (t2c01's does in Word) or not with the face the
@@ -68,19 +77,51 @@ public class ContextualSpacingTablePdfTest {
 	private static final double[] CELLS_ONLY = { 108.50, 141.17, 131.09, 153.17, 143.09,
 		175.73, 165.65, 187.73, 177.65, 210.31, 232.15 };
 
-	/** { probe, Word's baselines of {@link #LINES} } */
+	/** one paragraph to a cell */
+	private static final String[] SINGLE_2X2 = { "Before the table.", "r1c1 a", "r1c2 a", "r2c1 a", "r2c2 a",
+		"After the table.", "Reference:" };
+
+	private static final String[] SINGLE_1COL = { "Before the table.", "r1c1 a", "r2c1 a", "r3c1 a",
+		"After the table.", "Reference:" };
+
+	/** Normal contextual, the cells Normal: every space at a row's end mark gone */
+	private static final double[] NORMAL_CELLS = { 133.68, 166.08, 156.00, 178.08, 168.00,
+		190.56, 190.56, 202.56, 202.56, 225.12, 247.20 };
+
+	/** { probe, its lines, Word's baselines of them } */
 	private static final Object[][] PROBES = {
 		// all Ctx: nothing between the paragraph before and r1c1 a; a row's last cell keeps its space after, and the
 		// next row's first cell its space before (the row's end mark is between them)
-		{ "t2c01-ctx-everywhere", new double[] { 125.57, 138.05, 138.05, 150.05, 150.05,
+		{ "t2c01-ctx-everywhere", LINES, new double[] { 125.57, 138.05, 138.05, 150.05, 150.05,
 			182.69, 172.61, 194.69, 184.61, 217.27, 239.11 } },
-		{ "t2c02-noctx-control", CONTROL },
+		{ "t2c02-noctx-control", LINES, CONTROL },
 		// NoCtx outside, Ctx cells: the space at the table's top and bottom stays
-		{ "t2c03-ctx-cells-only", CELLS_ONLY },
+		{ "t2c03-ctx-cells-only", LINES, CELLS_ONLY },
 		// Ctx outside, NoCtx cells: as the control (the paragraphs round the table are not neighbours)
-		{ "t2c04-ctx-outside-only", CONTROL },
+		{ "t2c04-ctx-outside-only", LINES, CONTROL },
 		// Ctx2 outside, Ctx cells: two styles, so as t2c03
-		{ "t2c05-ctx-other-style", CELLS_ONLY },
+		{ "t2c05-ctx-other-style", LINES, CELLS_ONLY },
+		// the row's end mark (round tier2rm)
+		{ "rm01-normal-ctx-cells", LINES, NORMAL_CELLS },
+		{ "rm02-normal-ctx-stated", LINES, NORMAL_CELLS },
+		// Normal contextual round a table of Ctx cells: the cells keep their space at the marks, the paragraph after
+		// the table loses its space before against the last
+		{ "rm03-normal-ctx-around", LINES, new double[] { 133.68, 166.08, 156.00, 178.08, 168.00,
+			200.64, 190.56, 212.64, 202.56, 225.12, 247.20 } },
+		// the default style Body, contextual, Normal neither: the cells (Body) keep their space at the marks
+		{ "rm04-body-default-cells", LINES, new double[] { 145.68, 178.08, 168.00, 190.08, 180.00,
+			212.64, 202.56, 224.64, 214.56, 247.20, 269.04 } },
+		// Normal contextual and not the default style: cells stating Normal lose it
+		{ "rm05-normal-ctx-not-default", LINES, NORMAL_CELLS },
+		// Normal not contextual, the flag stated on the cells' paragraphs: lost
+		{ "rm06-direct-ctx-cells", LINES, new double[] { 145.68, 178.08, 168.00, 190.08, 180.00,
+			202.56, 202.56, 214.56, 214.56, 237.12, 259.20 } },
+		// one Ctx paragraph to a cell
+		{ "sp01-single-ctx-2x2", SINGLE_2X2, new double[] { 128.64, 161.04, 150.96, 183.60, 173.52, 206.16, 228.00 } },
+		{ "sp02-single-ctx-1col", SINGLE_1COL, new double[] { 128.64, 161.04, 193.68, 226.08, 258.72, 280.56 } },
+		// one contextual Normal paragraph to a cell (the planner's shape)
+		{ "sp03-single-normalctx-1col", SINGLE_1COL, new double[] { 133.68, 166.08, 178.56, 191.04, 213.60, 235.68 } },
+		{ "sp04-single-ctx-2x2-around", SINGLE_2X2, new double[] { 128.64, 141.12, 141.12, 173.52, 163.68, 196.08, 218.16 } },
 	};
 
 	/** Page 1's lines: baseline to text */
@@ -115,7 +156,8 @@ public class ContextualSpacingTablePdfTest {
 		StringBuilder wrong = new StringBuilder();
 		for (Object[] probe : PROBES) {
 			String file = (String) probe[0];
-			double[] word = (double[]) probe[1];
+			String[] labels = (String[]) probe[1];
+			double[] word = (double[]) probe[2];
 			WordprocessingMLPackage pkg = WordprocessingMLPackage.load(new File(ContextualSpacingTablePdfTest.class
 					.getClassLoader().getResource("contextual-spacing-tables/" + file + ".docx").toURI()));
 			ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -124,23 +166,23 @@ public class ContextualSpacingTablePdfTest {
 
 			StringBuilder ours = new StringBuilder();
 			double before = 0;
-			for (int i = 0; i < LINES.length; i++) {
+			for (int i = 0; i < labels.length; i++) {
 				Double y = null;
 				for (java.util.Map.Entry<Double, StringBuilder> line : lines.entrySet()) {
-					if (line.getValue().toString().contains(LINES[i])) y = line.getKey();
+					if (line.getValue().toString().contains(labels[i])) y = line.getKey();
 				}
-				assertNotNull(file + ": no line \"" + LINES[i] + "\" among " + lines.values(), y);
+				assertNotNull(file + ": no line \"" + labels[i] + "\" among " + lines.values(), y);
 				ours.append(String.format(java.util.Locale.ROOT, "%s%.2f", i == 0 ? "" : ", ", y));
 				if (i == 0) before = y;
 				if (Math.abs((y - before) - (word[i] - word[0])) > TOLERANCE) {
 					wrong.append(String.format(java.util.Locale.ROOT, "%s: \"%s\" %.2f below the paragraph before the table, Word %.2f\n",
-							file, LINES[i], y - before, word[i] - word[0]));
+							file, labels[i], y - before, word[i] - word[0]));
 				}
 			}
 			System.out.println("ContextualSpacingTablePdfTest " + file + ": " + ours
 					+ "; Word " + java.util.Arrays.toString(word));
 		}
 		assertTrue(wrong.toString(), wrong.length() == 0);
-		assertEquals(5, PROBES.length);
+		assertEquals(15, PROBES.length);
 	}
 }

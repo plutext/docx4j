@@ -1677,7 +1677,7 @@ public class WordLayoutFixupsTest {
 	}
 
 	/**
-	 * A table row's end mark is a paragraph of the default style, the neighbour of the row's last paragraph
+	 * A table row's end mark is a paragraph of the style Normal, the neighbour of the row's last paragraph
 	 * (17.3.9; until then a cell's edges cancelled the space of the cell's only paragraph, whatever its style).
 	 * A contextual paragraph of the default style loses its space after there - measured, a planner's rows of
 	 * single Normal paragraphs at Word's 10.1pt pitch - and one of another style keeps it: measured, Word's row
@@ -1692,9 +1692,14 @@ public class WordLayoutFixupsTest {
 		String outOne = WordLayoutFixups.apply(flow(String.format(one, "", "")), 15);
 		assertTrue("a contextual paragraph of the default style loses its space after: " + outOne,
 				outOne.contains("space-after=\"0pt\""));
-		outOne = WordLayoutFixups.apply(flow(String.format(one, "Normal", "docx4j-pstyle-default=\"1\"")), 15);
-		assertTrue("the default style stated: " + outOne, outOne.contains("space-after=\"0pt\""));
-		assertFalse("the hint is taken off: " + outOne, outOne.contains("docx4j-pstyle-default"));
+		outOne = WordLayoutFixups.apply(flow(String.format(one, "Normal", "docx4j-pstyle-default=\"1\" docx4j-pstyle-normal=\"1\"")), 15);
+		assertTrue("Normal stated: " + outOne, outOne.contains("space-after=\"0pt\""));
+		assertFalse("the hints are taken off: " + outOne, outOne.contains("docx4j-pstyle-"));
+		// the mark is Normal, not the default paragraph style (round tier2rm, rm04 and rm05)
+		outOne = WordLayoutFixups.apply(flow(String.format(one, "", "docx4j-pstyle-normal=\"0\"")), 15);
+		assertTrue("of a default style which is not Normal: " + outOne, outOne.contains("space-after=\"10pt\""));
+		outOne = WordLayoutFixups.apply(flow(String.format(one, "Normal", "docx4j-pstyle-normal=\"1\"")), 15);
+		assertTrue("Normal, which is not the default style: " + outOne, outOne.contains("space-after=\"0pt\""));
 		outOne = WordLayoutFixups.apply(flow(String.format(one, "L", "")), 15);
 		assertTrue("one of another style keeps it: " + outOne, outOne.contains("space-after=\"10pt\""));
 

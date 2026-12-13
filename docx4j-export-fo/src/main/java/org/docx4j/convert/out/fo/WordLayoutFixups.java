@@ -96,10 +96,14 @@ public final class WordLayoutFixups {
 	 *  @since 17.3.9 */
 	public static final String HINT_RSTYLE = "docx4j-rstyle";
 	public static final String HINT_CONTEXTUAL = "docx4j-contextual";
-	/** "1" on a paragraph whose {@link #HINT_PSTYLE} names the document's default paragraph style: for
-	 *  contextual spacing it is of one style with a paragraph which states none, and with a table row's
-	 *  end mark.  @since 17.3.9 */
+	/** "1" on a paragraph whose {@link #HINT_PSTYLE} names the document's default paragraph style (or a style
+	 *  the document doesn't have): for contextual spacing it is of one style with a paragraph which states
+	 *  none.  @since 17.3.9 */
 	public static final String HINT_PSTYLE_DEFAULT = "docx4j-pstyle-default";
+	/** Whether the paragraph's style is Normal, the style of a table row's end mark: "1" where it is, "0" where
+	 *  the paragraph is of the default paragraph style and that is another style.  Where it is not written, a
+	 *  paragraph stating no style is taken to be Normal.  @since 17.3.9 */
+	public static final String HINT_PSTYLE_NORMAL = "docx4j-pstyle-normal";
 	/** "b", "a" or "ba": which of the paragraph's spacings are HTML auto spacing. */
 	public static final String HINT_AUTOSPACING = "docx4j-autospacing";
 	/** "1" on the paragraph block of a list item. */
@@ -6978,6 +6982,7 @@ public final class WordLayoutFixups {
 			block.removeAttribute(HINT_PSTYLE);
 			block.removeAttribute(HINT_CONTEXTUAL);
 			block.removeAttribute(HINT_PSTYLE_DEFAULT);
+			block.removeAttribute(HINT_PSTYLE_NORMAL);
 			block.removeAttribute(HINT_AUTOSPACING);
 			block.removeAttribute(HINT_LIST);
 			block.removeAttribute(HINT_LINE_BOX);
@@ -7091,7 +7096,7 @@ public final class WordLayoutFixups {
 	 * is the block inside its list-item-body.
 	 *
 	 * <p><b>A table's cells are read through, in document order, with each row's end mark
-	 * as a paragraph of the default style</b> (since 17.3.9).  The paragraph before a table
+	 * as a paragraph of the style Normal</b> (since 17.3.9).  The paragraph before a table
 	 * is the neighbour of the first cell's first paragraph; a cell's last paragraph of the
 	 * next cell's first; the last cell's last paragraph of the row's end mark, which is the
 	 * neighbour of the next row's first paragraph, or of the paragraph after the table.
@@ -7105,11 +7110,19 @@ public final class WordLayoutFixups {
 	 * and the paragraph after is 22.58 below the last row (its space before kept).  Cells Ctx
 	 * between NoCtx or Ctx2 paragraphs (t2c03, t2c05) keep the space at the table's top; Ctx
 	 * paragraphs round a NoCtx table (t2c04) keep theirs, where docx4j had paired them with
-	 * each other across the table.  That the row's end mark is of the default paragraph style
-	 * is not measured by those probes (they show only that a Ctx paragraph next to it keeps
-	 * its space); it is what the planner of {@link #contextualSpacingAlong} needs, whose
-	 * single contextual Normal paragraphs lose their space after in every cell, the row's
-	 * last included.</p>
+	 * each other across the table.</p>
+	 *
+	 * <p>The row's end mark is a paragraph of the style Normal, with no flag of its own,
+	 * whichever style is the document's default (round tier2rm, Word for Mac and for Windows):
+	 * with Normal contextual, cells of Normal paragraphs lose their space at the mark (rm01,
+	 * rm02; row 2 starts 12.48 below row 1's last line) and so does a Normal paragraph after
+	 * the table (rm03); a Normal paragraph stating the flag itself does (rm06).  With a
+	 * contextual style Body the default one and Normal not, unstated paragraphs (Body) keep
+	 * their space at the mark (rm04: 22.56), and with Normal contextual and not the default,
+	 * paragraphs stating Normal lose it (rm05).  One paragraph to a cell is no different: of a
+	 * contextual style which is not Normal it keeps its space at the mark (sp01, sp02, sp04),
+	 * of Normal it loses it (sp03, the planner's shape, {@link #contextualSpacingAlong}).
+	 * {@link #HINT_PSTYLE_NORMAL} says which paragraphs are Normal.</p>
 	 */
 	static void applyContextualSpacing(Document doc) {
 		applyContextualSpacing(doc, org.docx4j.model.CompatibilityOptions.ofMode(15));
@@ -7338,11 +7351,21 @@ public final class WordLayoutFixups {
 		contextualSpacingAlong(seq);
 	}
 
-	/** The style two paragraphs are compared by: "" for the default paragraph style, stated or not, and for
-	 *  a row's end mark (null). */
-	private static String contextualStyle(Element p) {
-		if (p == null || "1".equals(p.getAttribute(HINT_PSTYLE_DEFAULT))) return "";
-		return p.getAttribute(HINT_PSTYLE);
+	/** Whether two neighbours are of one style: two paragraphs of the same w:pStyle, or both of the default
+	 *  paragraph style, stated or not; a row's end mark (null) and a paragraph of the style Normal. */
+	private static boolean sameContextualStyle(Element a, Element b) {
+		if (a == null) return isNormalStyle(b);
+		if (b == null) return isNormalStyle(a);
+		return (isDefaultStyle(a) && isDefaultStyle(b)) || a.getAttribute(HINT_PSTYLE).equals(b.getAttribute(HINT_PSTYLE));
+	}
+
+	private static boolean isDefaultStyle(Element p) {
+		return p.getAttribute(HINT_PSTYLE).isEmpty() || "1".equals(p.getAttribute(HINT_PSTYLE_DEFAULT));
+	}
+
+	private static boolean isNormalStyle(Element p) {
+		String normal = p.getAttribute(HINT_PSTYLE_NORMAL);
+		return normal.isEmpty() ? p.getAttribute(HINT_PSTYLE).isEmpty() : "1".equals(normal);
 	}
 
 	/**
@@ -7372,7 +7395,7 @@ public final class WordLayoutFixups {
 			 * baselines is 93.9 / 103.0 / 112.3 / 121.5 where ours split into 93.6 /
 			 * 102.8 / 112.0 against 92.8 / 102.0 / 111.2 - +9.9pt - and 37 Word pages
 			 * came out as 39.  @since 17.1.0 */
-			if (!contextualStyle(a).equals(contextualStyle(b))) continue;
+			if (!sameContextualStyle(a, b)) continue;
 			// Measured (Word 365): the gap is zero when EITHER paragraph has it, not
 			// just the side the spec's wording suggests: a contextual paragraph followed
 			// by a non-contextual one of the same style with 12pt before got no gap.

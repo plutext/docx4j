@@ -1269,22 +1269,57 @@ paragraph before the table because its title line wraps in Word and with Word's 
 in the fs76 gate render - and not there.)
 `WordLayoutFixups.applyContextualSpacing`; `ContextualSpacingTablePdfTest`.
 
-**The row's end mark is taken to be a paragraph of the document's default paragraph style -
-not measured by those probes**, which show only that a Ctx paragraph next to it keeps its space.
-It is what the two earlier measurements need. A planner whose cells hold **one** contextual
-Normal paragraph each against docDefaults `w:after="200"`: Word's row pitch is 10.1pt (the
-9.199pt line box plus `w:trHeight` 199) where docx4j's was 19.9pt, +9.0pt on the first row and
-+9.5 on every row after it - 37 Word pages came out as 43; each paragraph's neighbours are the
-next cell's Normal paragraph or the row's Normal mark. A document whose cells end in a bulleted
-List Paragraph carrying `w:contextualSpacing` and `w:after="200"`: Word's row pitch is 25.0pt
-and suppressing the space gave 19.9; the row's mark is not a List Paragraph. (Until 17.3.9 these
-were read as "a cell's edges cancel the space of its only paragraph", whatever its style; a
-cell's only paragraph in a style other than the default now keeps its space at the row's end,
-which is the rule's consequence and not measured by itself.) A paragraph stating the default
-style by name (`w:pStyle w:val="Normal"`) is of one style with one stating none, and with the
-mark. Unmeasured too: the mark's style where the row's paragraphs share another style, a
-vertically merged cell's continuation paragraphs, and a nested table's last row mark against
-the cell's next paragraph (all read by the same rule).
+<a id="s33rowmark"></a>**The row's end mark is a paragraph of the style Normal, with no
+flag of its own - Normal, not the document's default paragraph style.** Measured on the round
+tier2rm (`word_tier2rm_probes.py`, Word for Mac and Word 365 for Windows 2026-12-13, the two
+within 0.05pt of each other relative to the paragraph before the table; the same body as the
+t2c probes, every spaced style 10pt before and after on exact 12pt lines). Baselines below
+"Before the table.", Word (Mac) / docx4j 17.3.9 (the test's render):
+
+| probe | shape | row 1 a (c1, c2) | row 2 a (c1, c2) | after the table | docx4j |
+|---|---|---|---|---|---|
+| rm01 | Normal contextual; cells unstated; NoCtx round the table | 32.40, 22.32 | **56.88, 56.88** | 91.44 | 32.50, 22.50; 57.00, 57.00; 91.50 |
+| rm02 | the same, the cells stating `w:pStyle` Normal | as rm01 | as rm01 | as rm01 | as rm01 |
+| rm03 | Normal contextual round the table, cells Ctx | 32.40, 22.32 | 66.96, 56.88 | **91.44** (12.48 below row 2's last line) | 32.50, 22.50; 67.00, 57.00; 91.50 |
+| rm04 | default style Body (contextual), Normal plain and not default; cells unstated (Body) | 32.40, 22.32 | **66.96**, 56.88 | 101.52 | 32.50, 22.50; 67.00, 57.00; 101.50 |
+| rm05 | Normal contextual and not default (Body is, plain); cells state Normal | 32.40, 22.32 | **56.88, 56.88** | 91.44 | as rm01 |
+| rm06 | Normal spaced, not contextual; cells unstated, `w:contextualSpacing` on each paragraph | 32.40, 22.32 | **56.88, 56.88** | 91.44 | as rm01 |
+| sp01 | one Ctx paragraph to a cell, 2x2; NoCtx round | 32.40, 22.32 | 54.96, 44.88 | 77.52 | 32.50, 22.50; 55.00, 45.00; 77.50 |
+| sp02 | one Ctx paragraph to a cell, one column, three rows | 32.40 | 65.04, then 97.44 | 130.08 | 32.50; 65.00; 97.50; 130.00 |
+| sp03 | Normal contextual, one unstated paragraph to a cell, one column | 32.40 | **44.88, then 57.36** | 79.92 | 32.50; 45.00; 57.50; 80.00 |
+| sp04 | one Ctx paragraph to a cell, 2x2; Ctx round | 12.48, 12.48 | 44.88, 35.04 | 67.44 | 12.50, 12.50; 45.00, 35.00; 67.50 |
+
+- With Normal contextual, a Normal paragraph loses its space against the mark on either side
+  (rm01: row 2 starts 12.48 below row 1's last line, both columns; rm03: the paragraph after
+  the table 12.48 below its last line), and stating the style changes nothing (rm02).
+- The mark is **Normal, not the default style**: where a contextual Body is `w:default` and
+  Normal is not, unstated paragraphs (Body) keep their space at the mark (rm04: row 2's first
+  cell 22.56 below row 1), and where Normal is contextual and not the default, paragraphs
+  stating Normal lose it (rm05). Word's re-save of both makes Normal `w:default="1"` again and
+  writes `w:pStyle w:val="Body"` on the paragraphs which stated none: it honours the
+  document's `w:default` for an unstated paragraph, and its own default - the row mark's - is
+  Normal. Until this was measured docx4j compared the mark with the default style.
+- The mark has no flag of its own, and the paragraph's suffices: rm06, the flag on the
+  paragraphs only, as rm01.
+- **One paragraph to a cell is no different**: of a contextual style which is not Normal it
+  keeps its space at the mark and loses it against a neighbouring cell's paragraph of its style
+  (sp01, sp02, sp04: one column keeps every space, pitch 32.4 to 32.64); of Normal it loses it
+  (sp03: pitch 12.48). That is the planner measured earlier, whose cells hold one contextual
+  Normal paragraph each against docDefaults `w:after="200"`: Word's row pitch is 10.1pt (the
+  9.199pt line box plus `w:trHeight` 199) where docx4j's was 19.9pt - 37 Word pages came out as
+  43; and the document whose cells end in a bulleted List Paragraph carrying
+  `w:contextualSpacing` and `w:after="200"`, Word's row pitch 25.0pt where suppressing the
+  space gave 19.9. (Until 17.3.9 these were read as "a cell's edges cancel the space of its
+  only paragraph", whatever its style.)
+
+Normal is the built-in style of that **name** (`w:name` Normal, not a custom style), whatever
+its id - a German document's is `Standard` - or failing that the style whose id is `Normal`;
+the probes have both, so id against name is not measured. A paragraph stating the default
+style by name, or a style the document doesn't have, is of one style with one stating none
+(`docx4j-pstyle-default`); `docx4j-pstyle-normal` says which paragraphs are Normal.
+Unmeasured: a vertically merged cell's continuation paragraphs, a nested table's last row
+mark against the cell's next paragraph, a floating table (`w:tblpPr`), and a cell ending in
+an *empty* contextual paragraph (all read by the same rule).
 
 <a id="s33rowtop"></a>**Levelling that space across the row was measured and not shipped.**
 Word appears to start every cell of a row on the same baseline: on a label/value table whose

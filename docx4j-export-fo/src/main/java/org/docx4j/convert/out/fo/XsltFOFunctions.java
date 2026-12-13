@@ -99,17 +99,53 @@ public class XsltFOFunctions {
     }
 	
 
-	/** Whether styleId is the document's default paragraph style, stated on a paragraph.  @since 17.3.9 */
-	private static boolean isDefaultParagraphStyle(WordprocessingMLPackage wmlPackage, String styleId) {
-		if (styleId == null || styleId.isEmpty() || wmlPackage == null) return false;
+	/**
+	 * The hints w:contextualSpacing needs of a paragraph's style beyond its id (WordLayoutFixups.HINT_PSTYLE):
+	 * whether it is the document's default paragraph style stated by name (HINT_PSTYLE_DEFAULT, so that it is of
+	 * one style with a paragraph stating none), and whether it is Normal, the style of a table row's end mark
+	 * (HINT_PSTYLE_NORMAL: "1" where it is; "0" where the paragraph is of the default style and that is not
+	 * Normal; unwritten for a paragraph of another stated style, or where there are no styles to say).
+	 *
+	 * <p>Normal is the built-in style of that name ({@code w:name}, not a custom style), which is how Word knows
+	 * its built-in styles whatever their id (a German document's is "Standard"); failing that the style whose id
+	 * is Normal.  The probes which measured the row mark (round tier2rm) have both name and id Normal.</p>
+	 *
+	 * @param styleId the paragraph's stated style, "" or null where it states none
+	 * @since 17.3.9
+	 */
+	private static void hintContextualStyle(WordprocessingMLPackage wmlPackage, String styleId, Element foBlockElement) {
+		if (wmlPackage == null) return;
 		try {
 			org.docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart sdp
 				= wmlPackage.getMainDocumentPart().getStyleDefinitionsPart(false);
-			if (sdp == null) return false;
+			if (sdp == null) return;
 			org.docx4j.wml.Style def = sdp.getDefaultParagraphStyle();
-			return def != null && styleId.equals(def.getStyleId());
+			String defaultId = def == null ? null : def.getStyleId();
+			String normalId = null;
+			org.docx4j.wml.Style byId = null;
+			org.docx4j.wml.Style stated = null;
+			for (org.docx4j.wml.Style st : sdp.getJaxbElement().getStyle()) {
+				if (st == null || !"paragraph".equals(st.getType()) || st.getStyleId() == null) continue;
+				if (normalId == null && !st.isCustomStyle() && st.getName() != null && "Normal".equals(st.getName().getVal())) {
+					normalId = st.getStyleId();
+				}
+				if ("Normal".equals(st.getStyleId())) byId = st;
+				if (st.getStyleId().equals(styleId)) stated = st;
+			}
+			if (normalId == null && byId != null) normalId = "Normal";
+			// a paragraph stating no style, or one the document doesn't have, is of the default style
+			boolean ofDefault = stated == null || stated.getStyleId().equals(defaultId);
+			if (ofDefault && styleId != null && !styleId.isEmpty()) {
+				foBlockElement.setAttribute(WordLayoutFixups.HINT_PSTYLE_DEFAULT, "1");
+			}
+			String resolved = ofDefault ? defaultId : stated.getStyleId();
+			if (resolved != null && resolved.equals(normalId)) {
+				foBlockElement.setAttribute(WordLayoutFixups.HINT_PSTYLE_NORMAL, "1");
+			} else if (ofDefault && defaultId != null) {
+				foBlockElement.setAttribute(WordLayoutFixups.HINT_PSTYLE_NORMAL, "0");
+			}
 		} catch (RuntimeException e) {
-			return false;
+			log.debug("no style hints for contextual spacing: " + e.getMessage());
 		}
 	}
 
@@ -2310,9 +2346,7 @@ public class XsltFOFunctions {
 				// (until 17.3.1 a heading in a table cell was invisible to STYLEREF: CR-030 D7)
 				String hintStyle = sourceStyleOf(wmlPackage, pStyleVal);
 				foBlockElement.setAttribute(WordLayoutFixups.HINT_PSTYLE, hintStyle==null ? "" : hintStyle);
-				if (isDefaultParagraphStyle(wmlPackage, hintStyle)) {
-					foBlockElement.setAttribute(WordLayoutFixups.HINT_PSTYLE_DEFAULT, "1");
-				}
+				hintContextualStyle(wmlPackage, hintStyle, (Element) foBlockElement);
 				if (pPr!=null && pPr.getContextualSpacing()!=null && pPr.getContextualSpacing().isVal()) {
 					foBlockElement.setAttribute(WordLayoutFixups.HINT_CONTEXTUAL, "1");
 				}
