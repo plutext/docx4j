@@ -309,7 +309,14 @@ public final class FopCapabilities {
 		ANCHOR_POSITIONS("anchor-positions"),
 		/** {@code docx4j-overlay-<page index>} static content laid out and drawn on its page (fork CR-082 drop 2;
 		 *  docx4j CR-100 D8).  @since 17.3.9 */
-		PAGE_OVERLAYS("page-overlays");
+		PAGE_OVERLAYS("page-overlays"),
+		/** {@code fox:wrap="square"} (with {@code fox:wrap-sides} and {@code fox:wrap-distances}) on an absolutely
+		 *  positioned block-container in a zero-height holder which is the first child of a block in static content
+		 *  (fork fop/CR-087): that block's lines are laid round the container, whose extent, where it states no width,
+		 *  is its laid-out lines', and the region grows by the lines that adds.  Word lays a header's or footer's
+		 *  paragraph round the text frame before it (docx4j CR-099 phase 6 step 2, round frshapes, fs06).  Without it
+		 *  docx4j writes no marker there, and the frame lies over the paragraph's first line.  @since 17.3.9 */
+		STATIC_CONTENT_WRAP("static-content-wrap");
 
 		private final String key;
 

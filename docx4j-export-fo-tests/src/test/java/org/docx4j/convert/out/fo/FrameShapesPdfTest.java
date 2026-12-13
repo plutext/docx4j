@@ -37,7 +37,7 @@ import org.apache.pdfbox.text.TextPosition;
 import org.docx4j.Docx4J;
 import org.docx4j.convert.out.FOSettings;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
-import org.junit.Ignore;
+import org.junit.Assume;
 import org.junit.Test;
 
 /**
@@ -51,8 +51,8 @@ import org.junit.Test;
  * margins: with a width, a box that wide whose text wraps inside it (fs01, hs02), with a {@code w:y}, that far from
  * the line (fs02, fs03), whatever its text's size (fs04, fs05), alone (fs10), at an x from the page (fs11), centred
  * (fs12), in a header (hs01, hs02).  A frame of two paragraphs stays in the flow (fs09); one anchored to the margin
- * or the page is positioned there (fs07, fs08).  fs06, where Word narrows the next paragraph's first line beside the
- * frame, waits for the renderer (see {@link #besideALongNextParagraph}).</p>
+ * or the page is positioned there (fs07, fs08).  fs06, where Word narrows the next paragraph's lines beside the
+ * frame, needs a renderer which does that (see {@link #besideALongNextParagraph}).</p>
  *
  * <p>The constants are Word's baselines and x positions, in points from the page's top left.  A baseline is held
  * within 0.35 pt; a line's start, middle or end (whichever the frame fixes: the faces differ between machines, and
@@ -63,8 +63,8 @@ public class FrameShapesPdfTest {
 	private static final double TOLERANCE = 0.35, X_TOLERANCE = 0.5;
 
 	/** which x of the line is compared: its start (the line's own first words), the start of the last such words on
-	 *  the baseline, its middle or its end */
-	private static final int START = 0, MIDDLE = 1, END = 2, START_LAST = 3;
+	 *  the baseline, its middle or its end; or none, the words being anywhere on the line */
+	private static final int START = 0, MIDDLE = 1, END = 2, START_LAST = 3, ANYWHERE = 4;
 
 	/** Word's lines: { the line's first words, its baseline, which x is fixed, that x } */
 	private static Object[] line(String text, double baseline, int which, double x) {
@@ -130,7 +130,11 @@ public class FrameShapesPdfTest {
 	private static final Object[][] BESIDE = {
 		{ "fs06-around-long", new Object[][] {
 			line("Footer: a long next paragraph", 759.10, START, 72.02),
-			line("Footer: framed text.", 759.10, END, 523.3) } },
+			line("Footer: framed text.", 759.10, END, 523.3),
+			// three lines, the second narrowed too (the frame's space after is part of its band); which words
+			// end a line depends on the face, so words that are on these lines in any are looked for
+			line("so that it shows", 776.16, ANYWHERE, 0),
+			line("run under it.", 792.96, ANYWHERE, 0) } },
 	};
 
 	/** Page 1's glyphs by baseline, each line's in x order */
@@ -175,13 +179,15 @@ public class FrameShapesPdfTest {
 
 	/**
 	 * fs06: a wrap-around frame beside a long next paragraph.  docx4j sets the frame on that paragraph's first line,
-	 * as Word does, but does not narrow the line, so its footer is two lines (775.83, 792.80) where Word's is three
-	 * (759.10, 776.16, 792.96).  Lines laid round an object in a header or footer are the renderer's to do: CR-099
-	 * phase 6, step 2.
+	 * as Word does, and marks it for the renderer to lay the paragraph's lines round (CR-099 phase 6, step 2), which
+	 * a renderer with static-content-wrap does (fop/CR-087): the footer three lines, as Word's.  Without it the line
+	 * is not narrowed and the footer is two lines (775.83, 792.80), the frame over the first; the test is skipped
+	 * there (the released 2.12-docx4j.3 this module builds against, and Apache FOP).
 	 */
-	@Ignore("CR-099 phase 6 step 2: the renderer does not yet lay a header's or footer's lines round a frame")
 	@Test
 	public void besideALongNextParagraph() throws Exception {
+		Assume.assumeTrue("the renderer lays static content's lines round a marked container (fop/CR-087)",
+				FopCapabilities.has(FopCapabilities.Capability.STATIC_CONTENT_WRAP));
 		check(BESIDE);
 	}
 
@@ -235,7 +241,7 @@ public class FrameShapesPdfTest {
 						wrong.append(String.format(java.util.Locale.ROOT, "%s (%s): \"%s\" at %.2f, Word %.2f\n",
 								file, exporter, text, y, baseline));
 					}
-					if (Math.abs(ourX - x) > X_TOLERANCE) {
+					if (which != ANYWHERE && Math.abs(ourX - x) > X_TOLERANCE) {
 						wrong.append(String.format(java.util.Locale.ROOT, "%s (%s): \"%s\" %s at x %.2f, Word %.2f\n",
 								file, exporter, text, which == END ? "ends" : which == MIDDLE ? "is centred" : "starts", ourX, x));
 					}

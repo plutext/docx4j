@@ -1,6 +1,6 @@
 # CR-099: framed page numbers and header and footer fields, as Word lays them out
 
-Status: PHASE 6 step 1 DONE 2026-12-13 (D1 (a): frames with a width or a w:y; round frshapes), step 2 (fs06, a line narrowed beside a wrapping frame) WAITS on the FO renderer (hand-off in §7). Phases 1 to 5 DONE 2026-12-11 (phase 5's note acknowledged by both ports, no port work). Phase 1 (framed page numbers) DONE 2026-12-11, gate x664 PASS (§7). D2 to D6 DECIDED
+Status: PHASE 6 BUILT 2026-12-14: step 1 DONE 2026-12-13 (D1 (a): frames with a width or a w:y; round frshapes); step 2 (fs06, lines narrowed beside a wrapping frame) BUILT in docx4j 2026-12-14, in effect on a renderer with static-content-wrap (fop/CR-087, drop r142), so it WAITS on that renderer's release (§7). Phases 1 to 5 DONE 2026-12-11 (phase 5's note acknowledged by both ports, no port work). Phase 1 (framed page numbers) DONE 2026-12-11, gate x664 PASS (§7). D2 to D6 DECIDED
 2026-12-11 (Jason: "D2 to D6 as recommended; do phase 3"): phase 2's census done, its round dropped; phase 3 DONE
 2026-12-11 (gate x680: 1210 +22, ndb up in 3, nothing down; §7); phase 4 closed as known limits (D4 over PAGE, D5, D6); phase 5's note sent to the ports 2026-12-11,
 both acknowledged the same day (§7). Phase 1 started 2026-12-10 20:57 AEDT (Jason: "D7 as revised; start phase 1"). Proposed
@@ -366,26 +366,52 @@ line). Kept: one paragraph (fs09 shows Word does not set a two-paragraph frame b
 a block or nothing after it. `FrameShapesPdfTest`, the 14 probes as fixtures, fs06 ignored until step 2. Not measured:
 a frame with both a width and a `w:y`, a table after the frame, Word for Mac from fs07 on.
 
-**Step 2, fs06: a hand-off to the FO renderer** (Jason's standing preference since tier-2 item 5: no docx4j-side
-workaround for what is the line manager's). docx4j cannot say it in FO: a side float is not laid out in static content,
-the renderer's obstacles (`fox:wrap`, fop/CR-024) are read in the body's flow only, and its region-wrapped shapes
-(fop/CR-048) move the body's edge, not the region's own lines.
+**Step 2, fs06: built in docx4j 2026-12-14, waiting on fop/CR-087's release** (Jason, 2026-12-14: go; his standing
+preference since tier-2 item 5: no docx4j-side workaround for what is the line manager's). docx4j could not say it in
+FO: a side float is not laid out in static content, the renderer's obstacles (`fox:wrap`, fop/CR-024) were read in the
+body's flow only, and its region-wrapped shapes (fop/CR-048) move the body's edge, not the region's own lines. The
+hand-off below went to the fork, which built it as fop/CR-087 (drop r142, core `dd8090d45`; capability
+`static-content-wrap`, its 49th hook).
 
-- *Shape, as docx4j writes it now* (fs06's footer; `target` FO of step 1): the frame is an absolutely positioned
-  `fo:block-container` (`absolute-position="absolute" top="<w:y>" left=.. right=..`, no width where the frame states
-  none, so it is as wide as the region and its block is `text-align="end"`) inside a zero-height `fo:block-container`
-  which is the first child of the next paragraph's `fo:block`, in `fo:static-content` (`xsl-region-after-*`).
-- *What Word does*: the frame is as wide as its text (101.2pt: "Footer: framed text." from x 422.09 to the right
-  margin, 523.3) and one line high, at the top of the next paragraph; that paragraph's first line is laid in what is
-  left beside it (72 to about 413, the frame's edge less `w:hSpace`, here none stated: Word's own gap is to be read
-  from the golden) and its later lines at full width. So the footer is three lines (759.10, 776.16, 792.96) where the
-  unnarrowed paragraph is two, and, being a footer, it grows upward.
-- *What is asked*: lines of a static content's block laid round a positioned container in that static content which
-  says so (`fox:wrap="square"` with `fox:wrap-sides` and `fox:wrap-distances`, as in the body), the container's
-  extent being its content's where it states no width. docx4j would then mark the frame's container where the frame's
-  `w:wrap` is around, auto, tight or through, and leave it unmarked for none (fs12: Word lays the text under it).
-- *Check*: `FrameShapesPdfTest.besideALongNextParagraph` (ignored now) holds Word's 759.10 for the first line and the
-  frame; the footer's three baselines above are the fuller check.
+- *What Word does* (fs06): the frame is as wide as its text (101.5pt: "Footer: framed text." from x 422.09 to the
+  right margin, 523.6) at the top of the next paragraph; that paragraph's first line is laid in what is left beside it
+  (its last glyph ends at 415.75; 418.19 with the trailing space) and so is its second (380.80; 383.15), and the third
+  is free (288.19). The frame encloses its
+  paragraph's spacing (the fork's finding): its band is its line and its space after, 16.97 + 8 = 24.97pt (Normal's
+  `w:after="160"`), which is why line 2 is narrowed too. So the footer is three lines (759.10, 776.16, 792.96) where
+  the unnarrowed paragraph is two, and, being a footer, it grows upward.
+- *What docx4j writes* (`WordLayoutFixups.pageNumberFrameOnNextLine`, where `FopCapabilities` reports
+  `STATIC_CONTENT_WRAP`; `docx4j.convert.out.fo.wrapPageAnchored=false` turns it off with the body's obstacles): on
+  step 1's absolutely positioned `fo:block-container` (in the zero-height holder which is the first child of the next
+  paragraph's `fo:block`), `fox:wrap="square" fox:wrap-sides="both" fox:wrap-distances="<vSpace> <vSpace> <hSpace>
+  <hSpace>"`, the values a body frame gets; no width where the frame states none (the renderer measures a width-less
+  container from its laid-out lines); and the frame's block keeps its `space-after`, with
+  `space-after.conditionality="retain"`. Marked where `w:wrap` is around, auto, tight or through; not for none (fs12:
+  Word lays the text under it); not where the frame is alone (fs10: no paragraph to lay round it). Without the
+  capability nothing is written and the FO is step 1's.
+- *Of the 14 probes* nine are marked (fs01 to fs06, fs11, hs01, hs02): the FO docx4j writes for each is, attribute for
+  attribute, the hand-marked FO the fork checked (`~/claude-scratch-archive/docx4j/frshapes-fo-for-fork/*.marked.fo`)
+  plus the space after on the frame's block. fs07 to fs09 have no positioned container of this shape, fs10 is alone,
+  fs12 is `w:wrap="none"`.
+- *Measured on r142* (a local render, Carlito for Aptos; not the r7910 gate): fs06's footer three lines, 758.86 /
+  775.83 / 792.80 (Word 759.10 / 776.16 / 792.96), the frame on the first, lines 1 and 2 ending short of the frame
+  (422.94 and 395.48, the frame from 425.42), line 3 free; the other 13 probes where step 1 left them, each baseline
+  within 0.25pt of Word's (the largest fs04's frame, 796.55 against 796.80). The fork, with the gate's faces and the
+  same FO made by hand, measured the three lines breaking on Word's words: ends 416.31 / 381.07 / 288.29 against Word's
+  418.19 / 383.15 / 288.19 (as the fork reports them).
+- *Check*: `FrameShapesPdfTest.besideALongNextParagraph`, which runs where the renderer has the capability
+  (`Assume`): the frame and the first line at 759.10, the second at 776.16, the third at 792.96, within 0.35pt. On the
+  released 2.12-docx4j.3 it is skipped; it passes with r142's core jar (and r141's events and util) in place of the
+  released three on the module's test classpath. `PageNumberFrameFoTest.aWrappingFrameIsMarkedForTheRenderer` reads
+  the FO with the capability switched on and off (`CapabilitySwitches.staticContentWrap`).
+- *Not measured*: the frame paragraph's **space before** (no probe of the round has one: every framed paragraph is
+  Normal, `w:before` 0; docx4j drops it from the frame's block as step 1 did, so it is neither drawn nor part of the
+  band); `w:hSpace` and `w:vSpace` on a header's or footer's frame (written as the distances, as in the body; no probe
+  states either); `w:wrap="notBeside"` and an absent `w:wrap` there (not marked); Word's own gap between a narrowed
+  line and the frame (fs06's first line ends 6.3pt short of it, 3.9 with its trailing space, which the next word's width explains); fs06's shape in a header
+  (the header would grow downward and move the body); a frame with a width, or a `w:y`, beside a paragraph of more
+  than one line; a table after the frame; Word for Mac from fs07 on. Corpus documents: a page-number frame with
+  `w:wrap="around"` beside footer text of more than one line now narrows that text on such a renderer.
 
 ## 8. Risks
 

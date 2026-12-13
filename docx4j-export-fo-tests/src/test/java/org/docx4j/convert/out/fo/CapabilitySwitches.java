@@ -48,6 +48,12 @@ public final class CapabilitySwitches {
 		WordLayoutFixups.regionWrappedShapesForTest = on;
 	}
 
+	/** {@link FopCapabilities.Capability#STATIC_CONTENT_WRAP}: a header's or footer's text frame set on the next
+	 *  paragraph's line carries {@code fox:wrap}. */
+	public static void staticContentWrap(Boolean on) {
+		WordLayoutFixups.staticContentWrapForTest = on;
+	}
+
 	/** {@link FopCapabilities.Capability#MARGIN_Y}: a drawing placed against the margin is placed against the body as
 	 *  laid out. */
 	public static void marginY(Boolean on) {
@@ -76,6 +82,7 @@ public final class CapabilitySwitches {
 		anchoredBand(false);
 		lineSegments(false);
 		regionWrappedShapes(false);
+		staticContentWrap(false);
 		marginY(false);
 		fixedTabBesideObstacle(false);
 		textEffects(false);
@@ -86,6 +93,7 @@ public final class CapabilitySwitches {
 		anchoredBand(null);
 		lineSegments(null);
 		regionWrappedShapes(null);
+		staticContentWrap(null);
 		marginY(null);
 		fixedTabBesideObstacle(null);
 		textEffects(null);

@@ -1233,6 +1233,21 @@ public final class WordLayoutFixups {
 				&& org.docx4j.Docx4jProperties.getProperty("docx4j.convert.out.fo.wrapPageAnchored", true);
 	}
 
+	/** Tests only: what {@link #staticContentWrap} answers, null to ask the renderer.  @since 17.3.9 */
+	static Boolean staticContentWrapForTest;
+
+	/**
+	 * Whether a header's or footer's text frame set on the next paragraph's line may carry {@code fox:wrap}, so that
+	 * the paragraph's lines are laid round it: on fop/CR-087's renderer
+	 * ({@link FopCapabilities.Capability#STATIC_CONTENT_WRAP}), unless
+	 * {@code docx4j.convert.out.fo.wrapPageAnchored=false}.  @since 17.3.9 (CR-099 phase 6)
+	 */
+	static boolean staticContentWrap() {
+		if (staticContentWrapForTest != null) return staticContentWrapForTest;
+		return FopCapabilities.has(FopCapabilities.Capability.STATIC_CONTENT_WRAP)
+				&& org.docx4j.Docx4jProperties.getProperty("docx4j.convert.out.fo.wrapPageAnchored", true);
+	}
+
 	/** Tests only: whether the renderer has the fork's line segments, null to ask it.  @since 17.3.7 */
 	static Boolean lineSegmentsForTest;
 
@@ -1769,17 +1784,22 @@ public final class WordLayoutFixups {
 	 * Word draws its paragraphs in the flow, at the left (fs09: 743.02, 768.00, then 792.96), as docx4j does.</p>
 	 *
 	 * <p>So: one paragraph, not in a table cell, and a block (not a table or another frame) after it, or nothing.
-	 * Any other text-anchored frame in a header or footer stays in the flow as before.  Not built: the next
-	 * paragraph's first line is not narrowed beside a frame which wraps ({@code w:wrap="around"}; fs06: Word's
-	 * footer three lines, the frame beside the first) - the frame lies over the text where the two meet; that is
-	 * the renderer's to do (CR-099 phase 6, step 2).  Off with the rest of frame handling
+	 * Any other text-anchored frame in a header or footer stays in the flow as before.</p>
+	 *
+	 * <p><b>The next paragraph's lines go round a frame which wraps</b> ({@code w:wrap} around, auto, tight or
+	 * through; CR-099 phase 6 step 2, fs06: Word's footer three lines, 759.10 / 776.16 / 792.96, the frame beside
+	 * the first, where the unnarrowed paragraph is two): on a renderer which lays static content's lines round a
+	 * marked container ({@link #staticContentWrap()}, fop/CR-087) the frame's container carries {@code fox:wrap},
+	 * with no width where the frame states none (the renderer measures its lines), and the frame's block keeps its
+	 * space after, which is part of the band in Word.  Without that renderer nothing is marked and the frame lies
+	 * over the text where the two meet.  Off with the rest of frame handling
 	 * ({@code docx4j.convert.out.fo.frames.position=false}; CR-099 D7).</p>
 	 *
 	 * @return whether the frame was placed
 	 * @since 17.3.9
 	 */
 	private static boolean pageNumberFrameOnNextLine(Document doc, List<Element> group, String hAnchor, double x,
-			double y, String xAlign, double w) {
+			double y, String xAlign, double w, String wrap, double hSpace, double vSpace) {
 		if (group.size() != 1) return false;
 		Element frame = group.get(0);
 		Element staticContent = null;
@@ -1857,9 +1877,23 @@ public final class WordLayoutFixups {
 		abs.setAttribute("start-indent", "0pt");
 		abs.setAttribute("end-indent", "0pt");
 		wrapper.appendChild(abs);
+		/* The next paragraph's lines laid round the frame (CR-099 phase 6 step 2, fs06), where the renderer does that
+		 * in static content (fop/CR-087): the frame's container marked as a body frame's is, with the same distances.
+		 * w:wrap none lets the text run under the frame (fs12) and is not marked; notBeside and an absent w:wrap are
+		 * not measured here, and are not marked either.  Word's frame encloses its paragraph's spacing, so the band
+		 * the lines keep clear of is the frame's line and its space after (fs06: 16.97 + 8pt, Normal's, which narrows
+		 * the paragraph's second line too): the space after stays on the frame's block, retained.  */
+		boolean round = anchor != null && staticContentWrap()
+				&& ("around".equals(wrap) || "auto".equals(wrap) || "tight".equals(wrap) || "through".equals(wrap));
+		String spaceAfter = frame.getAttribute("space-after");
+		if (round) wrapAround(abs, "square", "both", vSpace, vSpace, hSpace, hSpace);
 		for (String a : new String[] { "margin-left", "margin-right", "text-indent", "space-before",
 				"space-before.conditionality", "space-after", "space-after.conditionality" }) {
 			frame.removeAttribute(a);
+		}
+		if (round && spaceAfter.length() > 0) {
+			frame.setAttribute("space-after", spaceAfter);
+			frame.setAttribute("space-after.conditionality", "retain");
 		}
 		if (Double.isNaN(boxLeft)) {
 			frame.removeAttribute("text-align-last");
@@ -1951,7 +1985,7 @@ public final class WordLayoutFixups {
 
 		// Word's page-number frame in a header or footer: on the next paragraph's line (CR-099)
 		if (!"page".equals(vAnchor) && !"margin".equals(vAnchor)
-				&& pageNumberFrameOnNextLine(doc, group, hAnchor, x, y, xAlign, w)) {
+				&& pageNumberFrameOnNextLine(doc, group, hAnchor, x, y, xAlign, w, wrap, hSpace, vSpace)) {
 			return;
 		}
 

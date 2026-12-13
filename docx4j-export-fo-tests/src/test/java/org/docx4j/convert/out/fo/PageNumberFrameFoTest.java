@@ -62,6 +62,7 @@ public class PageNumberFrameFoTest {
 	public void reset() {
 		Docx4jProperties.getProperties().remove(MEASURED);
 		Docx4jProperties.getProperties().remove(FRAMES);
+		CapabilitySwitches.staticContentWrap(null);
 	}
 
 	/** What Insert Page Number writes: the frame, then the PAGE field. */
@@ -292,6 +293,78 @@ public class PageNumberFrameFoTest {
 				if (text(c).contains("framed words") && c.getAttribute("absolute-position").length() > 0) placed = true;
 			}
 			assertTrue(route(flags) + ": the frame of text in a positioned container", placed);
+		}
+	}
+
+	private static final String FOX = "http://xmlgraphics.apache.org/fop/extensions";
+
+	/** A frame of text with a space after (8pt), then the footer's text. */
+	private static String words(String framePr) {
+		return "<w:p><w:pPr><w:pStyle w:val=\"Footer\"/>" + framePr + "<w:spacing w:before=\"120\" w:after=\"160\"/></w:pPr>"
+				+ "<w:r><w:t>framed words</w:t></w:r></w:p>";
+	}
+
+	/** The block of the frame of {@link #words}. */
+	private static Element wordsBlock(org.w3c.dom.Document fo) {
+		NodeList blocks = fo.getElementsByTagNameNS(FO, "block");
+		Element found = null;
+		for (int i = 0; i < blocks.getLength(); i++) {
+			Element b = (Element) blocks.item(i);
+			if (text(b).equals("framed words")) found = b;     // the innermost: the last in document order
+		}
+		assertNotNull("the frame's block", found);
+		return found;
+	}
+
+	/**
+	 * The next paragraph's lines go round a frame which wraps (CR-099 phase 6 step 2, fs06), on a renderer which lays
+	 * static content's lines round a marked container (fop/CR-087, static-content-wrap): the frame's container carries
+	 * fox:wrap square, both sides, its distances the frame's w:vSpace and w:hSpace, and no width where the frame states
+	 * none; the frame's block keeps its space after, retained, which is part of the band in Word, and not its space
+	 * before (not measured).  w:wrap none is not marked (fs12), nor is a frame alone, nor anything without the
+	 * capability.
+	 */
+	@Test
+	public void aWrappingFrameIsMarkedForTheRenderer() throws Exception {
+		String right = "w:vAnchor=\"text\" w:hAnchor=\"margin\" w:xAlign=\"right\"/>";
+		for (int flags : ROUTES) {
+			CapabilitySwitches.staticContentWrap(true);
+			for (String wrap : new String[] { "around", "auto", "tight", "through" }) {
+				Element frame = wordsBlock(fo(null, words("<w:framePr w:wrap=\"" + wrap + "\" " + right) + TEXT, null, flags));
+				Element abs = abs(frame);
+				assertNotNull(route(flags) + " " + wrap + ": placed", holder(frame));
+				assertEquals(route(flags) + " " + wrap, "square", abs.getAttributeNS(FOX, "wrap"));
+				assertEquals(route(flags) + " " + wrap, "both", abs.getAttributeNS(FOX, "wrap-sides"));
+				assertEquals(route(flags) + " " + wrap, "0pt 0pt 0pt 0pt", abs.getAttributeNS(FOX, "wrap-distances"));
+				assertEquals(route(flags) + " " + wrap + ": no width", "", abs.getAttribute("width"));
+				assertEquals(route(flags) + " " + wrap + ": the space after", 8, WordLayoutFixups.lengthPt(frame.getAttribute("space-after")), 0.001);
+				assertEquals(route(flags) + " " + wrap, "retain", frame.getAttribute("space-after.conditionality"));
+				assertEquals(route(flags) + " " + wrap + ": no space before", "", frame.getAttribute("space-before"));
+			}
+			// its distances
+			Element spaced = abs(wordsBlock(fo(null, words("<w:framePr w:hSpace=\"180\" w:vSpace=\"60\" w:wrap=\"around\" " + right) + TEXT, null, flags)));
+			assertEquals(route(flags) + ": before after start end", "3pt 3pt 9pt 9pt", spaced.getAttributeNS(FOX, "wrap-distances"));
+			// with a width: marked, the width stated
+			Element wide = abs(wordsBlock(fo(null, words("<w:framePr w:w=\"1440\" w:wrap=\"around\" " + right) + TEXT, null, flags)));
+			assertEquals(route(flags) + ": w:w", "square", wide.getAttributeNS(FOX, "wrap"));
+			assertEquals(route(flags) + ": w:w", 72, WordLayoutFixups.lengthPt(wide.getAttribute("width")), 0.001);
+			// none: the text runs under it
+			Element none = wordsBlock(fo(null, words("<w:framePr w:wrap=\"none\" " + right) + TEXT, null, flags));
+			assertNotNull(route(flags) + " none: placed", holder(none));
+			assertEquals(route(flags) + " none", "", abs(none).getAttributeNS(FOX, "wrap"));
+			assertEquals(route(flags) + " none", "", none.getAttribute("space-after"));
+			// alone: no paragraph to lay round it
+			Element alone = wordsBlock(fo(null, words("<w:framePr w:wrap=\"around\" " + right), null, flags));
+			assertNotNull(route(flags) + " alone: placed", holder(alone));
+			assertEquals(route(flags) + " alone", "", abs(alone).getAttributeNS(FOX, "wrap"));
+			// without the capability: as it was
+			CapabilitySwitches.staticContentWrap(false);
+			Element old = wordsBlock(fo(null, words("<w:framePr w:wrap=\"around\" " + right) + TEXT, null, flags));
+			assertNotNull(route(flags) + " no capability: placed", holder(old));
+			assertEquals(route(flags) + " no capability", "", abs(old).getAttributeNS(FOX, "wrap"));
+			assertEquals(route(flags) + " no capability", "", abs(old).getAttributeNS(FOX, "wrap-distances"));
+			assertEquals(route(flags) + " no capability", "", old.getAttribute("space-after"));
+			assertEquals(route(flags) + " no capability", "", old.getAttribute("space-after.conditionality"));
 		}
 	}
 

@@ -6257,10 +6257,20 @@ the page's top left:
   774.80). The frame's text at another size has its line's top on the next line's (fs04, 16pt:
   796.80; fs05, 8pt: 789.12). **A frame of two paragraphs is not set beside anything**: Word
   draws it in the flow at the left (fs09: 743.02, 768.00, then 792.96), and so does docx4j.
-  **Not built**: the next paragraph's first line narrowed beside a wrapping frame (fs06: Word's
-  footer three lines, 759.10 / 776.16 / 792.96, the frame beside the first; docx4j two, the
-  frame over the first) - lines laid round an object in a header or footer are the renderer's
-  (CR-099 phase 6, step 2). `FrameShapesPdfTest`.
+  **The next paragraph's lines go round a frame which wraps** (`w:wrap` around, auto, tight or
+  through; fs06, a long next paragraph: Word's footer is three lines, 759.10 / 776.16 /
+  792.96, the frame beside the first, lines 1 and 2 ending short of it at 415.75 and 380.80,
+  where the unnarrowed paragraph is two lines). The frame encloses its paragraph's spacing:
+  its band is its line and its space after (16.97 + 8pt), which is why the second line is
+  narrowed too. docx4j marks the frame's container for the renderer (`fox:wrap="square"`, both
+  sides, the frame's `w:vSpace` and `w:hSpace` as distances, no width where the frame states
+  none) and keeps the space after on the frame's block (retained), where the renderer lays
+  static content's lines round a marked container (capability `static-content-wrap`,
+  fop/CR-087): three lines, 758.86 / 775.83 / 792.80. On a renderer without it (the released
+  2.12-docx4j.3, Apache FOP) nothing is marked: the footer is two lines, the frame over the
+  first. `w:wrap="none"` is not marked (fs12: the text runs under the frame). Not measured:
+  the frame paragraph's space before, `w:hSpace`/`w:vSpace` and `notBeside` in a header or
+  footer, the same in a header (CR-099 phase 6, step 2). `FrameShapesPdfTest`.
 
 The container of a frame aligned to the bottom or the centre is the whole of what it is
 aligned in - the page, or the page between its margins - with `display-align` placing the
