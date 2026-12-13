@@ -1,0 +1,31 @@
+set	file	note
+tier2	t2c01-ctx-everywhere	before, every cell paragraph and after all Ctx (before/after 10, contextual, exact 12)
+tier2	t2c02-noctx-control	control: all NoCtx
+tier2	t2c03-ctx-cells-only	cells Ctx; before and after NoCtx
+tier2	t2c04-ctx-outside-only	before and after Ctx; cells NoCtx
+tier2	t2c05-ctx-other-style	cells Ctx; before and after Ctx2 (contextual, another style)
+tier2	t2b01-br-big-run	a 12 pt paragraph: text, two breaks in 24 pt runs, text
+tier2	t2b02-br-small-run	as t2b01, the breaks in 8 pt runs
+tier2	t2b03-spaces-big-run	a paragraph of five spaces in a 24 pt run, its mark 12 pt
+tier2	t2b04-spaces-small-run	as t2b03, the spaces in an 8 pt run
+tier2	t2b05-br-only-paragraph	a paragraph holding only a break in a 24 pt run
+tier2	t2b06-br-after-picture	a 60 pt inline picture, a break in a 24 pt run, then text
+tier2	t2p01-pic-first-100	72 pt picture first on a line, line 1.0
+tier2	t2p02-pic-first-115	as t2p01, line 1.15
+tier2	t2p03-pic-first-200	as t2p01, line 2.0
+tier2	t2p04-pic-last	text then the picture on the first line, line 1.15
+tier2	t2p05-pic-alone	a paragraph holding only the picture, line 1.15
+tier2	t2g01-grid-lines	docGrid type lines, linePitch 360 (18 pt)
+tier2	t2g02-grid-linesandchars	docGrid linesAndChars, linePitch 360
+tier2	t2g03-grid-none	control: no docGrid
+tier2	t2g04-lines-grid	beforeLines/afterLines with docGrid lines 400 (20 pt)
+tier2	t2g05-lines-nogrid	beforeLines/afterLines, no docGrid
+tier2	t2f01-frame-bench-body	framePr hAnchor page x 8971 yAlign bottom, no vAnchor (the bench shape), in the body
+tier2	t2f02-frame-bench-footer	the bench frame in a footer, beside a plain footer paragraph
+tier2	t2f03-frame-right-footer	footer frame xAlign right, vAnchor text, wrap around
+tier2	t2f04-frame-centre-page	body frame vAnchor page yAlign bottom, xAlign centre
+tier2	t2f05-frame-leading-empty	the bench frame, its first two paragraphs empty
+tier2	t2l01-two-lists	two adjoining lists of NormalWeb items
+tier2	t2l02-one-list	control: one list of four NormalWeb items
+tier2	t2l03-one-sided	list items with beforeAutospacing and a stated after of 24 pt
+tier2	t2l04-after-only	list items with afterAutospacing only
