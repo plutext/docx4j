@@ -1,0 +1,15 @@
+set	file	note
+frshapes	fs01-width	w:w 1440 (72 pt)
+frshapes	fs02-y-large	w:y 360 (18 pt)
+frshapes	fs03-y-negative	w:y -360
+frshapes	fs04-font-bigger	the frame 16 pt, the next paragraph 12 pt
+frshapes	fs05-font-smaller	the frame 8 pt, the next paragraph 12 pt
+frshapes	fs06-around-long	wrap around beside a long next paragraph
+frshapes	fs07-vanchor-margin	vAnchor margin, w:y 0
+frshapes	fs08-vanchor-page	vAnchor page, w:y 16000
+frshapes	fs09-two-paragraphs	a frame of two paragraphs
+frshapes	fs10-alone	the frame alone in the footer
+frshapes	fs11-hanchor-page-x	hAnchor page, w:x 8971, no xAlign
+frshapes	fs12-wrap-none-center	wrap none, xAlign center
+frshapes	hs01-header-right	in a header: right, around (t2f03's frame)
+frshapes	hs02-header-width	in a header: w:w 1440
