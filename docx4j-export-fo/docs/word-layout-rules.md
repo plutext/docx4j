@@ -340,7 +340,9 @@ its text does). Result: baselines within 0.1pt of Word's on every prose probe, m
 For **`exact`**, the baseline sits 0.80 of the way down the line, whatever the face and the
 text's size, and the line is clipped to it (round exactgrid, 2026-12-14: Aptos, Calibri, Times
 New Roman, Arial, Cambria, Courier New, Georgia and Segoe UI, text 8 to 24pt on lines of 12 to
-36pt, a line shorter than its text and a line of mixed sizes alike; `ExactLineBaselinePdfTest`).
+36pt, a line shorter than its text and a line of mixed sizes alike; and in compatibility modes 11, 12
+and 14 as in 15, round exactcompat; `ExactLineBaselinePdfTest`). Word's long runs of exact lines drift
+down about 0.007pt a line (29 exact 24pt lines: +0.20); docx4j's lines are the stated height (not built).
 Until 17.3.9 docx4j took the face's `usWinAscent / (usWinAscent + usWinDescent)`, which agrees
 only for a face whose ratio is near 0.80 (Liberation Serif 0.81, on which it was fitted). For **`atLeast`**, a shortfall goes above the text. An
 `auto` multiple below 1 shrinks the box from the top. (`line-exact-atleast` within 0.1pt,

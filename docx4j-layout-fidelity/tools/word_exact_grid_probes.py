@@ -15,7 +15,11 @@ every probe; docGrid with no w:type is unprobed"). Two families:
 
 Normal is Aptos 12 pt (Word 365's defaults). A4, margins 72 pt, mode 15.
 
-usage: word_exact_grid_probes.py <staging dir>   (writes <staging>/exactgrid/<file>/, .sha256, order, exactgrid.tsv)
+The set exactcompat (after gate x762, where documents in compatibility modes 12 and 14 moved away from Word's
+baselines and mode-15 ones towards them): ex01 (Aptos), ex03 (Times New Roman) and ex06 (Courier New) again, in
+compatibility modes 11, 12 and 14 (cx<mode>-<face>).
+
+usage: word_exact_grid_probes.py <staging dir> [exactcompat]   (writes <staging>/<set>/<file>/, .sha256, order, <set>.tsv)
        word_exact_grid_probes.py --read <pdf dir> [names]   (every page: each line's first baseline, x, face, size, text)"""
 import hashlib, json, os, re, subprocess, sys
 
@@ -65,16 +69,44 @@ FILES += [
 ]
 
 
-def build(staging):
+COMPAT_FILES = []
+for mode in (11, 12, 14):
+    for i, f in ((1, 'Aptos'), (3, 'Times New Roman'), (6, 'Courier New')):
+        COMPAT_FILES.append((f'cx{mode}-{f.lower().replace(" ", "")}', ex_body(f, False), '',
+                             f'exact lines in {f}, compatibility mode {mode}', mode))
+
+
+def set_mode(path, mode):
+    """Rewrite the package's compatibilityMode"""
+    import zipfile
+    src = zipfile.ZipFile(path)
+    items = [(i, src.read(i.filename)) for i in src.infolist()]
+    src.close()
+    with zipfile.ZipFile(path, 'w') as z:
+        for info, data in items:
+            if info.filename == 'word/settings.xml':
+                s = data.decode('utf-8')
+                assert 'w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"' in s
+                data = s.replace('w:val="15"', f'w:val="{mode}"').encode('utf-8')
+            z.writestr(info, data)
+
+
+def build(staging, which=SET):
+    global SET
+    SET = which
     if os.path.exists(os.path.join(staging, SET)):
         sys.exit(f'{SET} already staged in {staging}: a staged set is never changed (stage a new round instead)')
     sums, order, manifest = [], [], ['set\tfile\tnote\n']
-    for name, body, sect_extra, note in FILES:
+    files = FILES if SET == 'exactgrid' else COMPAT_FILES
+    for entry in files:
+        name, body, sect_extra, note = entry[:4]
         pid = name.split('-')[0]
         d = os.path.join(staging, SET, name)
         os.makedirs(d, exist_ok=True)
         f = os.path.join(d, name + '.docx')
         T.package(f, pid, note, body, sect_extra, False, False, None)
+        if len(entry) > 4:
+            set_mode(f, entry[4])
         j = os.path.join(d, 'job.json')
         with open(j, 'w', newline='') as out:
             json.dump({'verb': 'save', 'input': name + '.docx', 'timeoutSeconds': 300, 'formats': ['docx', 'pdf']}, out)
@@ -119,4 +151,4 @@ if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == '--read':
         read(sys.argv[2], sys.argv[3:])
     else:
-        build(sys.argv[1])
+        build(sys.argv[1], *sys.argv[2:3])
