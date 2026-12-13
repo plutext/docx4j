@@ -1,0 +1,242 @@
+# CR-101: Page borders (`w:pgBorders`) in PDF output
+
+Status: PROPOSED 2026-12-13 (Jason, of the bench's tier-1 items 4 and 5: "schedule these as well"). Drafted, not built.
+Word's side is measured (round page-borders, wpb01 to wpb12, §1); the population is counted (§4). D1 to D6 (§6) await
+Jason. Phases in §5.
+
+## 0. Summary
+
+A section's `w:pgBorders` draws a border around each of its pages. docx4j reads none: the element is bound
+(`SectPr.getPgBorders()`), and nothing in docx4j-core or docx4j-export-fo calls it, so a PDF has no page border at
+all. 47,158 of the load survey's 3.24 million documents (1.45%) have one (§4).
+
+This CR draws them in the PDF: the plain and compound line borders as Word places them (§1's rules), on the pages
+`w:display` names, in front of or behind the text as `w:zOrder` says. It can be done in standard XSL-FO, without the
+FO renderer fork (§3). Art borders (15% of the documents with a border) are the open question (D1).
+
+## 1. What Word does (measured)
+
+Round page-borders, 2026-12-13: 12 probes from `docx4j-layout-fidelity/tools/word_page_probes.py` (set page-borders;
+`--read <pdf dir>` prints each PDF's filled and stroked rectangles on page 1, in points from the page's top left).
+Word for Windows 16.0.20326.20440 (`~/claude-scratch-archive/docx4j/page-borders-results/`) and Word for Mac 16.115.3
+(`~/claude-scratch-archive/docx4j/wpg-mac/out/`). Every probe is A4 (595.3 by 841.9 pt) with margins of 72 pt and
+header and footer distances of 35.4 pt, and unless noted its border is single, `w:sz` 4 (0.5 pt), `w:space` 24, black,
+on all four sides. The rectangles below are Word for Windows'; x0 y0 x1 y1.
+
+| Probe | `w:pgBorders` | Left rule | Top rule | Right rule | Bottom rule |
+|---|---|---|---|---|---|
+| wpb01 | offsetFrom text (the default) | 47.54 48.02 48.02 794.16 | 48.02 47.54 547.41 48.02 | 547.42 48.02 547.90 794.16 | 48.02 794.16 547.41 794.64 |
+| wpb02 | offsetFrom page | 24.00 24.48 24.48 817.68 | 24.48 24.00 570.94 24.48 | 570.94 24.48 571.42 817.68 | 24.48 817.68 570.94 818.16 |
+| wpb03 | offsetFrom text, space 4 | 67.46 67.94 67.94 774.24 | 67.94 67.46 527.49 67.94 | 527.50 67.94 527.98 774.24 | 67.94 774.24 527.49 774.72 |
+| wpb06 | display firstPage (two pages) | as wpb01, on page 1 only | | | |
+| wpb07 | display notFirstPage (two pages) | as wpb01, on page 2 only | | | |
+| wpb08 | offsetFrom text, with a header and a footer | 47.54 11.28 48.02 830.64 | 48.02 10.80 547.41 11.28 | 547.42 11.28 547.90 830.64 | 48.02 830.64 547.41 831.12 |
+| wpb09 | as wpb08, with `w:bordersDoNotSurroundHeader` and `w:bordersDoNotSurroundFooter` | as wpb01 | | | |
+| wpb10 | top and bottom only | none | 72.02 47.54 523.41 48.02 | none | 72.02 794.16 523.41 794.64 |
+| wpb12 | offsetFrom page, zOrder back | as wpb02, painted before the text | | | |
+
+Each corner is a square of the rules' width, drawn on its own (twice), so a border of four sides is 12 rectangles.
+
+The rules these give:
+
+- **offsetFrom text** (the default, and what an absent attribute means): each rule's inner edge is `w:space` outside
+  the text area, so its outer edge is at margin − space − width (wpb01: 72 − 24 − 0.48 = 47.52; wpb03: 72 − 4 − 0.48
+  = 67.52). The horizontal rules run between the vertical ones.
+- **offsetFrom page**: each rule's outer edge is `w:space` from the page's edge (wpb02: 24.00; the right rule's outer
+  edge at 595.3 − 24 = 571.3; the bottom's at 841.9 − 24 = 817.9).
+- **The header and the footer are surrounded** under offsetFrom text where the section has them: the top rule is
+  measured from the header distance, not the top margin (wpb08: outer edge at 10.80, which is 35.4 − 24 − 0.48), and
+  the bottom rule from the footer distance (831.12, which is 841.9 − 35.4 + 24 + 0.48). The left and right rules stay
+  where they were, and grow to meet them. `w:bordersDoNotSurroundHeader` and `w:bordersDoNotSurroundFooter` (in the
+  settings part) put the top and bottom rules back at the margins (wpb09 is wpb01). wpb01 has no header or footer
+  part, and its rules are at the margins. Not measured: a header taller than its distance allows (which moves the
+  body down), one of the two settings alone, and whether an empty header part counts.
+- **`w:display`**: firstPage draws the border on the section's first page only (wpb06: page 2 has no path), and
+  notFirstPage on every page but the first (wpb07: page 1 has none).
+- **Fewer than four sides**: a top and a bottom rule alone span the text width, margin to margin (wpb10: 72.02 to
+  523.41), not the width a boxed border would have.
+- **double** (wpb04: `w:sz` 24, 3 pt, space 12): three bands of 2.88 pt, at 51.38, 54.26 and 57.14, the inner edge at
+  60.02 (72 − 12). So `w:sz` is one line's width, and the border is three times it; each band is a filled rectangle
+  (the middle one's colour was not read).
+- **dashed** (wpb05: `w:sz` 12, 1.5 pt, red, space 12): stroked lines 1.44 wide whose centres are at 59.30 and
+  536.14, so the inner edge is at 60.02 again. On Windows the dashes are stroked paths; the Mac draws filled pieces,
+  not compared in detail.
+- **An art border** (wpb11: apples, `w:sz` 20, space 24) is drawn as vectors: 504 filled paths on the page, in tiles
+  about 20 pt square (the first at 28.08 to 48.02, the next to 68.66), the outer edge at 28.08 (72 − 24 − 20). So an
+  art border's `w:sz` is its width in points, not eighths.
+- **`w:zOrder`**: the default (front) paints the border after the page's text; back paints it first (wpb12: the 12
+  rectangles come before the first glyph in the page's content, where wpb02's come after the last).
+- **The two Words agree** on wpb01 to wpb09 within 0.24 pt (the Mac's rules at 47.52, 24.00, 67.44 and 10.80, on its
+  0.24 pt grid). **Word for Mac crashed at wpb10** in the round's batch, so there is no Mac result for wpb10, wpb11
+  or wpb12; whether wpb10 itself crashes it was not isolated.
+
+Not measured: the compound line styles (thinThickSmallGap and the rest, 34% of the population, §4), `triple`,
+`wave`, the 3D styles, `w:shadow` and `w:frame` on a side, a different border on each side, borders in a section
+with columns, a landscape page, `w:pgBorders` on a continuous section that shares its page with another, and a
+border whose space is larger than the margin allows.
+
+## 2. What docx4j does
+
+Nothing is drawn. Every probe's PDF at 83795c2a8 has no path on the page besides its text (`--read` prints none for
+all 12). `org.docx4j.wml.SectPr.PgBorders` is in the object model, and a load and save keeps it; the only mentions
+in docx4j-core are two commented-out lines (`StyleUtil`, `OpenDoPEHandlerComponents`). The HTML output draws none
+either, and this CR leaves HTML alone: a page border has no meaning in a continuous HTML page.
+
+The settings `w:bordersDoNotSurroundHeader` and `w:bordersDoNotSurroundFooter` are bound (`CTSettings`), and unread.
+
+## 3. The change: a design for XSL-FO
+
+A page border is page furniture: the same rectangles on every page of a section (or on its first, or on all but its
+first), at positions fixed from the page's edges. That is what a region's static content is for.
+
+- **Where it is drawn.** For each section, a `fo:block-container` with `absolute-position="fixed"` (positioned from
+  the page, whatever region it is in) holding the rules, added to the static content of a region the section's pages
+  have. docx4j already places page-fixed containers this way (`WordLayoutFixups` uses them for page-anchored boxes
+  and frames; `FOPictWriterNoWrapImpl` for pictures), and a fixed container takes no room in its region, so the
+  header's and footer's measured heights are not changed by it.
+- **The rules themselves**: one container per side (and per corner), each a filled or bordered box at §1's
+  coordinates, which docx4j works out from the section's page size, margins, header and footer distances, the
+  border's `w:space` and width, `w:offsetFrom` and the two settings. Single, thick, double, dotted and dashed map to
+  FO border styles (`solid`, `double`, `dotted`, `dashed`); a double's three bands can also be drawn as two filled
+  boxes, which keeps Word's proportions exactly (FOP's own `double` splits the width in thirds too, to be checked in
+  phase 1). The compound styles (thinThick and so on) are drawn as their bands, once their proportions are measured
+  (phase 2).
+- **`w:display`.** docx4j's page masters can already distinguish a section's first page (`LayoutMasterSetBuilder`'s
+  `<section>-firstpage` master, with its own region names) from the rest, as a title page needs. firstPage and notFirstPage put the border's
+  container in the first-page master's static content or in the others'. A section with a `w:display` other than
+  allPages and no title page is given a first-page master whose header and footer are the default ones, so that the
+  two sets of pages can differ in the border alone.
+- **`w:zOrder`.** FOP is believed to paint a page's regions in a fixed order: region-before, then region-start,
+  region-body, region-end and region-after (its renderer's page loop; not verified for this draft). If so, a
+  container in the header's static content is painted before the body's text (back), and one in the footer's after
+  it (front). That is FOP's behaviour, not a promise of XSL-FO, so phase 1 opens with a check of it on both
+  renderers (released FOP and the fork), with a border over a shaded paragraph. If it does not hold, one of the two
+  orders is all that can be drawn in standard FO, and the other falls to D3.
+- **Sections with no header or footer part.** The container needs a region and a static content to be in. Whether
+  docx4j's page masters give a section with no header or footer part those regions was not checked for this draft;
+  if they don't, such a section gets them for its border, with a zero extent. Phase 1 also checks that a region
+  whose only content is a fixed container reserves no room (`retainSpacingAtStaticContentEnd` and the extent
+  pre-pass).
+- **What it does not need: the fork.** The fork's capabilities that touch a page as a whole
+  (`FopCapabilities.PAGE_OVERLAYS`, CR-100's per-page static content; `PAGE_PAINT_TRANSFORM`;
+  `PAGE_MASTER_BY_CONTENT`) are for content that differs page by page or that depends on where the text fell. A page
+  border depends on neither. So the design is plain XSL-FO 1.1, and works with released Apache FOP as with the fork.
+  Two things FO does not allow, and why they are not the design: a border on `fo:region-body` (XSL-FO 1.1 requires a
+  region's border and padding to be 0, and FOP rejects it under strict validation), and a border on
+  `fo:simple-page-master` (it has no border properties). One case would need the fork: a continuous section break
+  in mid-page, where two sections share a page and Word draws the border of the section the page starts in (not
+  measured); with `PAGE_MASTER_BY_CONTENT` the fork already picks masters by the section owning a page's first line,
+  and without it the merged run takes its first section's border.
+- **Art borders**: D1.
+- **The conversion's report.** A border that is not drawn (an art border, if D1 says so; a line style not yet
+  built) is reported once per section, with a code of its own (`render.pageborder.unsupported`, the style named), as
+  the exporters report other content they leave out.
+
+## 4. Population
+
+The load survey (all 256 shards, 3,242,806 documents; counts and sha256s only,
+`~/claude-scratch-archive/docx4j/cr101-survey/`, 2026-12-13, the main document part read for `w:pgBorders`):
+
+| | Documents | |
+|---|---|---|
+| a `w:pgBorders` with at least one side | 47,158 | 1.45% |
+| a `w:pgBorders` with no side (or all nil) | 1,928 | not drawn by Word |
+
+Of the 47,158:
+
+| Kind | Documents | |
+|---|---|---|
+| single or thick only | 23,876 | 50.6% |
+| another line style (some sides may be single) | 16,013 | 34.0% |
+| an art border only | 7,254 | 15.4% |
+| art and line mixed | 15 | |
+
+- **Line styles** (documents using each): single 23,967; thinThickSmallGap 3,580; thickThinSmallGap 3,345; double
+  3,020; thickThinMediumGap 1,664; threeDEngrave 1,288; threeDEmboss 1,239; triple 1,088; thinThickThinSmallGap
+  1,077; thinThickMediumGap 973; thinThickThinMediumGap 827; doubleWave 591; dashDotStroked 431; the LargeGap
+  three 1,080 together; dotted 326; dashSmallGap 312; dotDash 280; dotDotDash 241; dashed 148; wave 85; outset 82;
+  inset 67.
+- **Sides**: all four in 45,436 (96.3%); bottom only 1,021; the rest under 160 each.
+- **`w:offsetFrom`**: page in 44,065 (93.4%); text (stated or by default) in 3,115.
+- **`w:display`**: all pages 43,195; firstPage 3,801 (8.1%); notFirstPage 301.
+- **`w:zOrder`**: front (stated or by default) 46,711; back 449 (1.0%).
+- **Settings**: both `bordersDoNotSurround` flags in 1,514; the header's alone 83; the footer's alone 46. They
+  matter only under offsetFrom text.
+- **Producers**: Word 45,482, Word for Mac 1,064, Outlook 177, Word for the web 121; LibreOffice and WPS Office a
+  few hundred between them.
+
+So single lines from the page's edge on every page, in front, are the bulk; the compound line styles are a third;
+art is a sixth.
+
+This is item 5 of the bench's tier-1 list.
+
+## 5. Phases
+
+- **Phase 0: what's left of Word's rule** (a Word round, page-borders-2, from `word_page_probes.py` extended).
+  - The compound line styles' bands and gaps at two widths each (thinThickSmallGap, thickThinSmallGap,
+    thickThinMediumGap, thinThickMediumGap, the two thinThickThin, the LargeGap three), triple, and the two 3D
+    styles (which of their rules is dark).
+  - A different style and width on each side; `w:shadow`.
+  - A header taller than its distance; one `bordersDoNotSurround` setting alone; an empty header part.
+  - A landscape page; two columns; a continuous section in mid-page with a different border.
+  - A border behind a shaded paragraph (zOrder front and back), for phase 1's paint-order check.
+  - The Mac: wpb10, wpb11 and wpb12 run singly, to find which one crashes it.
+  - Gate: each form in §4's list with over 1% of the population has a measured rule.
+- **Phase 1: single, thick, double, dotted and dashed** (single and thick alone are 50.6% of the documents).
+  - FOP's region paint order checked first (§3).
+  - The geometry of §1: offsetFrom page and text, the header and footer surrounded or not, fewer than four sides,
+    `w:display` by page masters, `w:zOrder` by region.
+  - Tests: the wpb probes as fixtures in docx4j-export-fo-tests, each rule's rectangle read from the PDF and held to
+    Word's within 0.3 pt; a first-page and a not-first-page case by page; no change to any header's or footer's
+    measured height.
+  - A fidelity gate, expecting 0 movers in text (the border takes no room).
+- **Phase 2: the compound line styles**, as phase 0 measured them, each drawn as its bands.
+- **Phase 3: art borders**, as D1 decides.
+- **Phase 4: hand-offs and CHANGELOG.** The ports draw no pages; the rule goes to the portfolio for the record.
+
+## 6. Decisions for Jason
+
+- **D1. Art borders** (7,269 documents, 15%). Word draws each of its named art borders (some 160) from artwork of its own,
+  as vectors; docx4j has none of that artwork, and it is Microsoft's.
+  - (a) Skip, and report it (`render.pageborder.unsupported`, the border's name). The page is as it is today.
+    **Recommended** for phases 1 and 2: it is honest, and costs nothing.
+  - (b) A plain-line stand-in: a single rule of the art border's width (or a fixed 0.75 pt) at the art border's
+    outer and inner edges. A reader sees that the page is bordered; it is not what Word drew.
+  - (c) Draw them: artwork made for docx4j (SVG tiles, repeated and scaled as phase 0 measures Word's tiling), a
+    few of the commonest first. The survey can say which names matter; it is days of drawing for each handful.
+  - Recommended: (a) now, and count the names in the survey (a ten-minute pass) before deciding between (b) and
+    (c) for phase 3.
+- **D2. Does it need the fork.** No (§3): standard XSL-FO, so it works with released Apache FOP.
+  **Recommended: build it in docx4j-export-fo alone**, and leave the mid-page continuous section to the fork's
+  `PAGE_MASTER_BY_CONTENT`, where the fork is the renderer.
+- **D3. `w:zOrder`** (back in 449 documents, 1%). By region paint order (header's static content for back, footer's
+  for front), if phase 1's check finds FOP's order as expected. If it does not:
+  - (a) draw every border in front, and note back as a known limit; **recommended** in that case;
+  - (b) a fork capability for painting a static content behind the body.
+- **D4. `w:display` by page masters.** A section with firstPage or notFirstPage and no title page gets a
+  first-page master it would not otherwise have (§3). **Recommended: yes**; the alternative is to draw such a border
+  on every page, which is wrong on 4,102 documents (8.7%).
+- **D5. The line styles of phase 2.** Draw each compound style as its measured bands, or map them all to `double`
+  (or `solid`) at the border's width.
+  - (a) Measured bands. **Recommended**: they are a third of the population, and bands are filled boxes, which is
+    the easy part.
+  - (b) `double` for all of them until someone asks.
+- **D6. Order of work.** Phase 1 before phase 0's round is back (phase 1 needs none of it, bar the paint-order
+  probe, which is docx4j's own), or wait for it. **Recommended: start phase 1 on the say-so, and order the round at
+  the same time.**
+
+## 7. Risks
+
+- **FOP's paint order** is not specified by XSL-FO; a later FOP could change it. The test of D3's case would catch
+  it.
+- **A fixed container in a region that is otherwise empty** could be measured as content by the header and footer
+  extent pre-pass, and move the body. Phase 1 tests for it on every probe.
+- **Page geometry docx4j already gets wrong** (a header taller than its distance, mirrored margins, gutters) would
+  put the border where docx4j thinks the margins are. The border is placed from the same numbers the page masters
+  use, so it is at least consistent with the page it is on.
+- **Word for Mac's crash** on the round means three probes have one Word's numbers only.
+
+## 8. Effort
+
+Phase 0 half a day and a Word round. Phase 1 one to two days. Phase 2 one day after the round. Phase 3 as D1
+decides: nothing for (a), half a day for (b), open-ended for (c).
