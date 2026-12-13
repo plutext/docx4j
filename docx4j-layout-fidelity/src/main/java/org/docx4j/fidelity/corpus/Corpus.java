@@ -4440,8 +4440,13 @@ public final class Corpus {
 		for (String v : rowSplitSpaceVariants()) PROBES.add(rowSplitSpaceProbe(v));
 		for (String v : commentBalloonVariants()) PROBES.add(commentBalloonProbe(v));
 		for (String v : commentFootVariants()) PROBES.add(commentFootProbe(v));
+		for (String v : commentStackVariants()) PROBES.add(commentStackProbe(v));
+		for (String v : commentMixVariants()) PROBES.add(commentMixProbe(v));
+		for (String v : commentInkVariants()) PROBES.add(commentInkProbe(v));
+		for (String v : commentAppendixVariants()) PROBES.add(commentAppendixProbe(v));
 		for (String v : commentTableVariants()) PROBES.add(commentTableProbe(v));
 		for (String v : commentShapeVariants()) PROBES.add(commentShapeProbe(v));
+		for (String v : commentD13Variants()) PROBES.add(commentD13Probe(v));
 		PROBES.add(emergencyBreakRunsProbe());
 		PROBES.add(cellIndentProbe());
 		for (int mode : new int[] { 12, 14, 15 }) PROBES.add(cellSpacingAutofitProbe(mode));
@@ -12340,6 +12345,8 @@ public final class Corpus {
 	/** One comment of a probe: its id, author, initials, paragraphs' texts, parent (index into the list, -1 none), done. */
 	private static final class CbComment {
 		final int id; final String author, initials; final String[] paras; final int parent; final boolean done;
+		/** w:date, CB_DATE unless set; null leaves the attribute out (as w:initials null does).  @since 17.3.9 */
+		String date = CB_DATE;
 		CbComment(int id, String author, String initials, int parent, boolean done, String... paras) {
 			this.id = id; this.author = author; this.initials = initials; this.paras = paras; this.parent = parent; this.done = done;
 		}
@@ -12533,17 +12540,30 @@ public final class Corpus {
 	/** Writes the comments part and its commentsExtended part (keyed by each comment's last paragraph's paraId, as
 	 *  Word writes it, or by the first where keyFirst), where the probe has comments. */
 	private static void cbFinish(Doc d, List<CbComment> cs, boolean keyFirst) throws Exception {
+		cbFinish(d, cs, keyFirst, null);
+	}
+
+	/** As cbFinish, the comments' text runs carrying textRPr's inner XML (or none).  @since 17.3.9 */
+	private static void cbFinish(Doc d, List<CbComment> cs, boolean keyFirst, String textRPr) throws Exception {
 		if (cs.isEmpty()) return;
 		StringBuilder cx = new StringBuilder("<w:comments " + W_NS
 				+ " xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"" + ">");
 		StringBuilder ex = new StringBuilder("<w15:commentsEx xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\">");
 		for (CbComment c : cs) {
-			cx.append("<w:comment w:id=\"").append(c.id).append("\" w:author=\"").append(c.author).append("\" w:date=\"").append(CB_DATE)
-					.append("\" w:initials=\"").append(c.initials).append("\">");
+			cx.append("<w:comment w:id=\"").append(c.id).append("\" w:author=\"").append(esc(c.author)).append("\"");
+			if (c.date != null) cx.append(" w:date=\"").append(c.date).append("\"");
+			if (c.initials != null) cx.append(" w:initials=\"").append(esc(c.initials)).append("\"");
+			cx.append(">");
 			for (int p = 0; p < c.paras.length; p++) {
 				cx.append("<w:p w14:paraId=\"").append(c.paraId(p)).append("\" w14:textId=\"77777777\"><w:pPr><w:pStyle w:val=\"CommentText\"/></w:pPr>");
 				if (p == 0) cx.append("<w:r><w:rPr><w:rStyle w:val=\"CommentReference\"/></w:rPr><w:annotationRef/></w:r>");
-				cx.append("<w:r><w:t xml:space=\"preserve\">").append(esc(c.paras[p])).append("</w:t></w:r></w:p>");
+				if (c.paras[p].startsWith("<w:r")) {
+					// a paragraph given as its runs (comment-ink-resolved-mix's coloured runs)
+					cx.append(c.paras[p]).append("</w:p>");
+					continue;
+				}
+				cx.append("<w:r>").append(textRPr == null ? "" : "<w:rPr>" + textRPr + "</w:rPr>")
+						.append("<w:t xml:space=\"preserve\">").append(esc(c.paras[p])).append("</w:t></w:r></w:p>");
 			}
 			cx.append("</w:comment>");
 			// keyed by the comment's last paragraph's paraId, as Word writes it; thread-key-first keys parent and link by the first
@@ -12644,6 +12664,602 @@ public final class Corpus {
 				}
 				body.append(p).append("</w:p>");
 			}
+			for (Object o : rawBlocks(body.toString())) d.mdp().getContent().add(o);
+			cbFinish(d, cs, false);
+			return d.pkg();
+		});
+	}
+
+	/** The variants of comment-appendix-&lt;variant&gt; (docx4j CR-100 phase 5, Mac run cr100-mac-run6).  @since 17.3.9 */
+	private static String[] commentAppendixVariants() {
+		return new String[] { "pages", "threads", "dates", "a4", "landscape-margins", "styles", "long" };
+	}
+
+	/**
+	 * comment-appendix-&lt;variant&gt; (17.3.9; docx4j CR-100 phase 5, Word for Mac only; Jason: "Decision 1: (c)", build the
+	 * pages Word for Mac appends for the balloons it cuts).  Word for Mac ends a cut balloon "... [n]" and, after the
+	 * document's last page, lists each cut comment in full on pages of its own (A4 on the Mac measured), entry n headed
+	 * "Page p: [n] Commented [label]", the author and the date (CR-100 &#xa7;3.6).  Each variant cuts balloons as
+	 * comment-foot-line-30 does: 30 one-line comments on line 22 (Letter, 1in margins, Liberation Serif 12pt at exactly
+	 * 15pt, 43 lines a page), whose last 19 or so are cut; the comments under test are ids 12 to 21 of the stack, the
+	 * others fillers (Alice Probe, tokens C&lt;id&gt;.&lt;nn&gt;).  pages: two such stacks, on page 1's line 22 and page
+	 * 2's, the second's comments by Bob and Carol in turn ("Page 2:", the numbering across pages, the inks).  threads: a
+	 * parent with two replies, a resolved comment, a resolved thread with its reply, three paragraphs, formatted runs (bold,
+	 * italic, underlined, red, 14pt, Courier New), an empty comment.  dates: times of day, no w:date, no w:initials, a long
+	 * author's name, one with accents.  Each comment under test runs to a second balloon line (tokens after its text),
+	 * since the Mac cuts only a balloon longer than a line; the empty comment is the control.  a4: the document on A4.  landscape-margins: Letter landscape, left 0.5in, right
+	 * 1.5in, top 0.75in.  styles: CommentText 12pt Arial, BalloonText 10pt Arial.  long: two comments on line 1, of
+	 * about 120 and 60 balloon lines, both cut (entries across pages).
+	 */
+	private static Probe commentAppendixProbe(String v) {
+		return new Probe("comment-appendix-" + v,
+				"Word for Mac's appended pages for cut balloons (" + v + "): read each entry's heading, text and box",
+				() -> {
+			Doc d = Doc.create(15);
+			switch (v) {
+			case "a4": d.pageGeometry(11906, 16838, false, 1440, 1440, 1440, 1440); break;
+			case "landscape-margins": d.pageGeometry(15840, 12240, true, 1080, 2160, 1440, 720); break;
+			default: d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 1440);
+			}
+			d.sectPr().getPgSz().setCode(null);
+			rawStyle(d, CB_STYLE_REF);
+			if (v.equals("styles")) {
+				rawStyle(d, CB_STYLE_TEXT.replace("<w:rPr>", "<w:rPr><w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\" w:cs=\"Arial\"/>")
+						.replace("w:val=\"20\"", "w:val=\"24\""));
+				rawStyle(d, CB_STYLE_BALLOON.replace("Segoe UI", "Arial").replace("w:val=\"18\"", "w:val=\"20\""));
+			} else {
+				rawStyle(d, CB_STYLE_TEXT);
+				rawStyle(d, CB_STYLE_BALLOON);
+			}
+			String alice = "Alice Probe", bob = "Bob Probe", carol = "Carol Probe";
+			java.util.Map<Integer, List<CbComment>> on = new java.util.HashMap<>();
+			List<CbComment> cs = new ArrayList<>();
+			int lines = 70;
+			if (v.equals("long")) {
+				lines = 130;
+				CbComment a = new CbComment(1, alice, "AP", -1, false, cfText(1, 120));
+				CbComment b = new CbComment(2, bob, "BP", -1, false, cfText(2, 60));
+				cs.add(a);
+				cs.add(b);
+				on.put(1, java.util.Arrays.asList(a, b));
+			} else {
+				int[] stackLines = v.equals("pages") ? new int[] { 22, 65 } : new int[] { 22 };
+				int id = 0;
+				for (int s = 0; s < stackLines.length; s++) {
+					List<CbComment> stack = new ArrayList<>();
+					List<CbComment> tested = new ArrayList<>();
+					int base = id; // ids base+12 .. base+21 are the comments under test
+					switch (v) {
+					case "threads": {
+						tested.add(new CbComment(base + 12, bob, "BP", -1, false, "A parent comment, cut."));
+						tested.add(new CbComment(base + 13, carol, "CP", base + 11, false, "Its first reply."));
+						tested.add(new CbComment(base + 14, alice, "AP", base + 11, false, "Its second reply."));
+						tested.add(new CbComment(base + 15, bob, "BP", -1, true, "A resolved comment."));
+						tested.add(new CbComment(base + 16, carol, "CP", -1, true, "A resolved parent."));
+						tested.add(new CbComment(base + 17, alice, "AP", base + 15, false, "The resolved parent's reply."));
+						tested.add(new CbComment(base + 18, alice, "AP", -1, false, "Paragraph one of three.", "Paragraph two of three.",
+								"Paragraph three of three."));
+						tested.add(new CbComment(base + 19, alice, "AP", -1, false,
+								"<w:r><w:t xml:space=\"preserve\">Runs: </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t xml:space=\"preserve\">bold </w:t></w:r>"
+								+ "<w:r><w:rPr><w:i/></w:rPr><w:t xml:space=\"preserve\">italic </w:t></w:r><w:r><w:rPr><w:u w:val=\"single\"/></w:rPr>"
+								+ "<w:t xml:space=\"preserve\">underlined </w:t></w:r><w:r><w:rPr><w:color w:val=\"FF0000\"/></w:rPr><w:t xml:space=\"preserve\">red </w:t></w:r>"
+								+ "<w:r><w:rPr><w:sz w:val=\"28\"/><w:szCs w:val=\"28\"/></w:rPr><w:t xml:space=\"preserve\">14pt </w:t></w:r>"
+								+ "<w:r><w:rPr><w:rFonts w:ascii=\"Courier New\" w:hAnsi=\"Courier New\" w:cs=\"Courier New\"/></w:rPr><w:t>Courier New</w:t></w:r>"));
+						tested.add(new CbComment(base + 20, bob, "BP", -1, false, ""));
+						tested.add(new CbComment(base + 21, carol, "CP", -1, false, "After the empty comment."));
+						break;
+					}
+					case "dates": {
+						String[][] dt = { { "2026-03-04T14:05:09Z", alice, "AP" }, { "2026-12-31T23:59:59Z", alice, "AP" },
+							{ "2026-07-09T09:30:00Z", alice, "AP" }, { null, alice, "AP" }, { CB_DATE, "Dana Probe", null },
+							{ CB_DATE, "Alexandra Wilhelmina Probe-Featherstonehaugh", "AW" }, { CB_DATE, "Zoë Próbé", "ZP" },
+							{ "2026-12-11T12:00:00Z", alice, "AP" }, { "2026-12-11T00:00:00.123Z", alice, "AP" },
+							{ "2026-12-11T10:15:00", alice, "AP" } };
+						for (int k = 0; k < dt.length; k++) {
+							CbComment c = new CbComment(base + 12 + k, dt[k][1], dt[k][2], -1, false,
+									"Dated " + (dt[k][0] == null ? "(none)" : dt[k][0]) + ".");
+							c.date = dt[k][0];
+							tested.add(c);
+						}
+						break;
+					}
+					default:
+						break;
+					}
+					// Word for Mac cuts only a balloon longer than a line: each comment under test gets a second line's
+					// tokens after its text (the empty comment stays empty, the control)
+					for (int k = 0; k < tested.size(); k++) {
+						CbComment t = tested.get(k);
+						String[] paras = t.paras.clone();
+						int last = paras.length - 1;
+						if (paras[last].isEmpty()) continue;
+						if (paras[last].startsWith("<w:r")) paras[last] += "<w:r><w:t xml:space=\"preserve\"> " + cfText(t.id, 1) + "</w:t></w:r>";
+						else paras[last] += " " + cfText(t.id, 1);
+						CbComment c = new CbComment(t.id, t.author, t.initials, t.parent, t.done, paras);
+						c.date = t.date;
+						tested.set(k, c);
+					}
+					for (int k = 1; k <= 30; k++) {
+						int cid = base + k;
+						CbComment c = null;
+						if (k >= 12 && k <= 21 && !tested.isEmpty()) c = tested.get(k - 12);
+						else if (v.equals("pages") && s == 1) c = new CbComment(cid, k % 2 == 0 ? bob : carol, k % 2 == 0 ? "BP" : "CP", -1, false, cfText(cid, 1));
+						else c = new CbComment(cid, alice, "AP", -1, false, cfText(cid, 1));
+						stack.add(c);
+						cs.add(c);
+					}
+					id = base + 30;
+					on.put(stackLines[s], stack);
+				}
+			}
+			// a reply's parent is an index into cs: the ids run 1.. in cs's order, so id - 1
+			String ppr = "<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"300\" w:lineRule=\"exact\"/></w:pPr>";
+			StringBuilder body = new StringBuilder();
+			for (int l = 1; l <= lines; l++) {
+				StringBuilder p = new StringBuilder("<w:p>" + ppr + cbRun(String.format("L%03d ", l)));
+				List<CbComment> c = on.get(l);
+				if (c == null) {
+					p.append(cbRun("comment-appendix-" + v + " line without a comment."));
+				} else {
+					p.append(cbRun("the "));
+					for (CbComment k : c) p.append(cbStart(k.id));
+					p.append(cbRun("anchor"));
+					for (CbComment k : c) p.append(cbEnd(k.id)).append(cbRef(k.id));
+					p.append(cbRun(" of " + c.size() + " comments."));
+				}
+				body.append(p).append("</w:p>");
+			}
+			for (Object o : rawBlocks(body.toString())) d.mdp().getContent().add(o);
+			cbFinish(d, cs, false);
+			return d.pkg();
+		});
+	}
+
+	/** The variants of comment-stack-&lt;variant&gt; (docx4j CR-100 phase 2c, round gold-n8).  @since 17.3.9 */
+	private static String[] commentStackVariants() {
+		List<String> vs = new ArrayList<>();
+		for (String face : new String[] { "aptos", "calibri", "tnr", "arial", "cambria" }) {
+			vs.add(face + "-letter");
+			vs.add(face + "-a4");
+		}
+		Collections.addAll(vs, "label-arial-aptos", "label-arial-calibri", "label-tnr-calibri", "label-tahoma-calibri",
+				"from-normal", "from-commenttext", "from-run", "run-size");
+		return vs.toArray(new String[0]);
+	}
+
+	private static String csFace(String key) {
+		switch (key) {
+		case "aptos": return "Aptos";
+		case "calibri": return "Calibri";
+		case "tnr": return "Times New Roman";
+		case "arial": return "Arial";
+		case "cambria": return "Cambria";
+		case "tahoma": return "Tahoma";
+		default: throw new IllegalArgumentException(key);
+		}
+	}
+
+	/**
+	 * comment-stack-&lt;variant&gt; (17.3.9; docx4j CR-100 phase 2c, bridge round gold-n8, markup inline; Jason: "do the word
+	 * probe").  The height of a balloon's lines in the face of its text and of its label: stacks of one-line balloons
+	 * in Calibri averaged a box of 12.30 and a pitch of 13.40 in the 118, against Aptos's 12.367 and 13.489 in gold-n4.
+	 * Three pages, each of 30 one-line body paragraphs of Liberation Serif 12pt at exactly 15pt with 1in margins, the
+	 * comments' ranges on the word "anchor" of the page's first line: page 1, 24 one-line comments; page 2, 12 of about
+	 * two lines; page 3, 6 of about five (tokens C&lt;id&gt;.&lt;nn&gt;).  &lt;face&gt;-letter and &lt;face&gt;-a4: the
+	 * document defaults' face (Aptos, Calibri, Times New Roman, Arial, Cambria), BalloonText Segoe UI 9pt.
+	 * label-&lt;face&gt;-&lt;text&gt;: BalloonText in the first face (Tahoma at 8pt, as Word 2007 and 2010 wrote it, the
+	 * others at 9pt), the defaults in the second; Letter.  Where the text's face comes from, the defaults Aptos and
+	 * Calibri on: from-normal, the Normal style; from-commenttext, the CommentText style; from-run, the comment's runs.
+	 * run-size: the comment's runs at 16pt.
+	 */
+	private static Probe commentStackProbe(String v) {
+		return new Probe("comment-stack-" + v,
+				"stacked balloons (" + v + "): read each box's height and its lines' baselines",
+				() -> {
+			Doc d = Doc.create(15);
+			boolean a4 = v.endsWith("-a4");
+			d.pageGeometry(a4 ? 11906 : 12240, a4 ? 16838 : 15840, false, 1440, 1440, 1440, 1440);
+			d.sectPr().getPgSz().setCode(null);
+			rawStyle(d, CB_STYLE_REF);
+			String text = "Aptos", label = "Segoe UI";
+			int labelHalfPts = 18;
+			String textStyle = CB_STYLE_TEXT, runRPr = null;
+			String[] parts = v.split("-");
+			if (v.startsWith("label-")) {
+				label = csFace(parts[1]);
+				text = csFace(parts[2]);
+				if (parts[1].equals("tahoma")) labelHalfPts = 16;
+			} else if (v.startsWith("from-") || v.equals("run-size")) {
+				String calibri = "<w:rFonts w:ascii=\"Calibri\" w:hAnsi=\"Calibri\" w:cs=\"Calibri\"/>";
+				switch (v) {
+				case "from-normal": {
+					org.docx4j.wml.Style n = d.pkg().getMainDocumentPart().getStyleDefinitionsPart().getStyleById("Normal");
+					if (n.getRPr() == null) n.setRPr(new org.docx4j.wml.RPr());
+					org.docx4j.wml.RFonts rf = new org.docx4j.wml.RFonts();
+					rf.setAscii("Calibri");
+					rf.setHAnsi("Calibri");
+					rf.setCs("Calibri");
+					n.getRPr().setRFonts(rf);
+					break;
+				}
+				case "from-commenttext": textStyle = CB_STYLE_TEXT.replace("<w:rPr>", "<w:rPr>" + calibri); break;
+				case "from-run": runRPr = calibri; break;
+				case "run-size": runRPr = "<w:sz w:val=\"32\"/><w:szCs w:val=\"32\"/>"; break;
+				default: throw new IllegalArgumentException(v);
+				}
+			} else {
+				text = csFace(parts[0]);
+			}
+			d.documentDefaultRun(text, 22);
+			rawStyle(d, textStyle);
+			rawStyle(d, CB_STYLE_BALLOON.replace("Segoe UI", label).replace("w:val=\"18\"", "w:val=\"" + labelHalfPts + "\""));
+			String ppr = "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"300\" w:lineRule=\"exact\"/>";
+			int[][] pages = { { 24, 1 }, { 12, 2 }, { 6, 5 } }; // {comments, balloon lines each}
+			List<CbComment> cs = new ArrayList<>();
+			StringBuilder body = new StringBuilder();
+			int id = 0, line = 0;
+			for (int pg = 0; pg < pages.length; pg++) {
+				for (int l = 1; l <= 30; l++) {
+					line++;
+					StringBuilder p = new StringBuilder("<w:p><w:pPr>" + (pg > 0 && l == 1 ? "<w:pageBreakBefore/>" : "") + ppr
+							+ "</w:pPr>" + cbRun(String.format("L%03d ", line)));
+					if (l > 1) {
+						p.append(cbRun("comment-stack-" + v + " line without a comment."));
+					} else {
+						int n = pages[pg][0], lines = pages[pg][1];
+						p.append(cbRun("the "));
+						for (int k = 1; k <= n; k++) p.append(cbStart(id + k));
+						p.append(cbRun("anchor"));
+						for (int k = 0; k < n; k++) {
+							id++;
+							p.append(cbEnd(id)).append(cbRef(id));
+							cs.add(new CbComment(id, "Alice Probe", "AP", -1, false, lines == 1
+									? String.format("C%d.01 C%d.02 C%d.03", id, id, id) : cfText(id, lines)));
+						}
+						p.append(cbRun(" of " + n + " comments of about " + lines + (lines == 1 ? " line." : " lines.")));
+					}
+					body.append(p).append("</w:p>");
+				}
+			}
+			for (Object o : rawBlocks(body.toString())) d.mdp().getContent().add(o);
+			cbFinish(d, cs, false, runRPr);
+			return d.pkg();
+		});
+	}
+
+	/** The variants of comment-mix-&lt;variant&gt; (docx4j CR-100, after Fable's code review; round gold-n9).  @since 17.3.9 */
+	private static String[] commentMixVariants() {
+		return new String[] { "line1", "line2", "line3", "all-verdana", "verdana-115", "mark", "br-tab", "field",
+			"localised", "hebrew", "long-token", "rm-288", "rm-360" };
+	}
+
+	/** A run of a comment's text in a face (null: the style's) and a size in half-points (null: the style's). */
+	private static String cmRun(String face, String halfPts, String t) {
+		StringBuilder rpr = new StringBuilder();
+		if (face != null) rpr.append("<w:rFonts w:ascii=\"").append(face).append("\" w:hAnsi=\"").append(face)
+				.append("\" w:cs=\"").append(face).append("\"/>");
+		if (halfPts != null) rpr.append("<w:sz w:val=\"").append(halfPts).append("\"/><w:szCs w:val=\"").append(halfPts).append("\"/>");
+		return r(rpr.length() == 0 ? null : rpr.toString(), t);
+	}
+
+	/**
+	 * comment-mix-&lt;variant&gt; (17.3.9; docx4j CR-100, after Fable's review of phases 2a to 2c; Jason: "Bugs + full run
+	 * model"; bridge round gold-n9, markup inline).  How Word sets a balloon whose text is not in one face or not plain
+	 * runs.  Letter, 1in margins (the right 4in and 5in in rm-288 and rm-360), document defaults Times New Roman,
+	 * CommentText and BalloonText as Word 365 writes them (Segoe UI 9pt); body: 30 lines of Liberation Serif 12pt at
+	 * exactly 15pt a page, the comments' ranges on the word "anchor" of each page's first line.  Page 1: 6 comments of
+	 * three paragraphs each, "C&lt;id&gt;.&lt;p&gt;" and a few words; page 2: 12 of one paragraph.
+	 * line1, line2, line3: one Verdana word in the first, second or last paragraph (on page 2, in the one).
+	 * all-verdana: every run Verdana.  verdana-115: 115a9fa36c's shape, BalloonText Tahoma 8pt and every run Verdana
+	 * at 12pt.  mark: Times New Roman text, each paragraph mark Verdana.  br-tab: a w:br and a w:tab inside the first
+	 * paragraph.  field: a QUOTE field (instruction, separator, stored result) in the first paragraph.  localised:
+	 * the comment styles under German ids (Kommentartext, Sprechblasentext, Kommentarzeichen) with Word's invariant
+	 * names, Kommentartext Cambria and Sprechblasentext Tahoma 8pt.  hebrew: right-to-left Hebrew text in Arial.
+	 * long-token: page 1 a one-line comment, one of a 150-character token without a space, one-line, one of 300.
+	 * rm-288 and rm-360: right margins past the scale law's measured range (k would exceed 1 at about 264pt).
+	 */
+	private static Probe commentMixProbe(String v) {
+		return new Probe("comment-mix-" + v,
+				"balloon text in mixed faces and forms (" + v + "): read each box's height, its lines and what it draws",
+				() -> {
+			Doc d = Doc.create(15);
+			int right = v.equals("rm-288") ? 5760 : v.equals("rm-360") ? 7200 : 1440;
+			d.pageGeometry(12240, 15840, false, 1440, right, 1440, 1440);
+			d.sectPr().getPgSz().setCode(null);
+			d.documentDefaultRun("Times New Roman", 22);
+			boolean localised = v.equals("localised");
+			String textId = localised ? "Kommentartext" : "CommentText", refId = localised ? "Kommentarzeichen" : "CommentReference";
+			if (localised) {
+				rawStyle(d, CB_STYLE_REF.replace("w:styleId=\"CommentReference\"", "w:styleId=\"Kommentarzeichen\""));
+				rawStyle(d, CB_STYLE_TEXT.replace("w:styleId=\"CommentText\"", "w:styleId=\"Kommentartext\"")
+						.replace("<w:rPr>", "<w:rPr><w:rFonts w:ascii=\"Cambria\" w:hAnsi=\"Cambria\" w:cs=\"Cambria\"/>"));
+				rawStyle(d, CB_STYLE_BALLOON.replace("w:styleId=\"BalloonText\"", "w:styleId=\"Sprechblasentext\"")
+						.replace("Segoe UI", "Tahoma").replace("w:val=\"18\"", "w:val=\"16\""));
+			} else {
+				rawStyle(d, CB_STYLE_REF);
+				rawStyle(d, CB_STYLE_TEXT);
+				rawStyle(d, v.equals("verdana-115")
+						? CB_STYLE_BALLOON.replace("Segoe UI", "Tahoma").replace("w:val=\"18\"", "w:val=\"16\"") : CB_STYLE_BALLOON);
+			}
+			String ppr = "<w:spacing w:before=\"0\" w:after=\"0\" w:line=\"300\" w:lineRule=\"exact\"/>";
+			// {comments, paragraphs each} per page
+			int[][] pages = v.equals("long-token") ? new int[][] { { 4, 1 } } : new int[][] { { 6, 3 }, { 12, 1 } };
+			StringBuilder body = new StringBuilder();
+			StringBuilder comments = new StringBuilder();
+			StringBuilder ex = new StringBuilder();
+			int id = 0, line = 0;
+			for (int pg = 0; pg < pages.length; pg++) {
+				for (int l = 1; l <= 30; l++) {
+					line++;
+					StringBuilder p = new StringBuilder("<w:p><w:pPr>" + (pg > 0 && l == 1 ? "<w:pageBreakBefore/>" : "") + ppr
+							+ "</w:pPr>" + cbRun(String.format("L%03d ", line)));
+					if (l > 1) {
+						p.append(cbRun("comment-mix-" + v + " line without a comment."));
+					} else {
+						int n = pages[pg][0], paras = pages[pg][1];
+						p.append(cbRun("the "));
+						for (int k = 1; k <= n; k++) p.append(cbStart(id + k));
+						p.append(cbRun("anchor"));
+						for (int k = 0; k < n; k++) {
+							id++;
+							p.append(cbEnd(id)).append(cbRef(id));
+							comments.append("<w:comment w:id=\"").append(id).append("\" w:author=\"Alice Probe\" w:date=\"")
+									.append(CB_DATE).append("\" w:initials=\"AP\">");
+							String last = null;
+							for (int q = 0; q < paras; q++) {
+								last = String.format("1A%02X%04X", id, q + 1);
+								comments.append("<w:p w14:paraId=\"").append(last).append("\" w14:textId=\"77777777\"><w:pPr>");
+								if (v.equals("hebrew")) comments.append("<w:bidi/>");
+								comments.append("<w:pStyle w:val=\"").append(textId).append("\"/>");
+								if (v.equals("mark")) comments.append("<w:rPr><w:rFonts w:ascii=\"Verdana\" w:hAnsi=\"Verdana\" w:cs=\"Verdana\"/></w:rPr>");
+								comments.append("</w:pPr>");
+								if (q == 0) comments.append("<w:r><w:rPr><w:rStyle w:val=\"").append(refId).append("\"/></w:rPr><w:annotationRef/></w:r>");
+								comments.append(cmParagraph(v, id, q, paras, k));
+								comments.append("</w:p>");
+							}
+							comments.append("</w:comment>");
+							ex.append("<w15:commentEx w15:paraId=\"").append(last).append("\" w15:done=\"0\"/>");
+						}
+						p.append(cbRun(" of " + n + " comments of " + paras + (paras == 1 ? " paragraph." : " paragraphs.")));
+					}
+					body.append(p).append("</w:p>");
+				}
+			}
+			for (Object o : rawBlocks(body.toString())) d.mdp().getContent().add(o);
+			String cx = "<w:comments " + W_NS + " xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\">"
+					+ comments + "</w:comments>";
+			org.docx4j.openpackaging.parts.WordprocessingML.CommentsPart cp = new org.docx4j.openpackaging.parts.WordprocessingML.CommentsPart();
+			Object o = org.docx4j.XmlUtils.unmarshalString(cx, org.docx4j.jaxb.Context.jc, org.docx4j.wml.Comments.class);
+			if (o instanceof jakarta.xml.bind.JAXBElement) o = ((jakarta.xml.bind.JAXBElement<?>) o).getValue();
+			cp.setJaxbElement((org.docx4j.wml.Comments) o);
+			d.mdp().addTargetPart(cp);
+			org.docx4j.openpackaging.parts.WordprocessingML.CommentsExtendedPart cep = new org.docx4j.openpackaging.parts.WordprocessingML.CommentsExtendedPart();
+			Object e = org.docx4j.XmlUtils.unmarshalString("<w15:commentsEx xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\">"
+					+ ex + "</w15:commentsEx>", org.docx4j.jaxb.Context.jc, org.docx4j.w15.CTCommentsEx.class);
+			if (e instanceof jakarta.xml.bind.JAXBElement) e = ((jakarta.xml.bind.JAXBElement<?>) e).getValue();
+			cep.setJaxbElement((org.docx4j.w15.CTCommentsEx) e);
+			d.mdp().addTargetPart(cep);
+			return d.pkg();
+		});
+	}
+
+	/** The runs of paragraph q (of paras) of comment id, the k'th on its line, in comment-mix-&lt;v&gt;. */
+	private static String cmParagraph(String v, int id, int q, int paras, int k) {
+		String tag = String.format("C%d.%d ", id, q + 1);
+		switch (v) {
+		case "line1": case "line2": case "line3": {
+			int at = v.equals("line1") ? 0 : v.equals("line2") ? 1 : 2;
+			if (paras == 1 || q == at) return cmRun(null, null, tag + "one ") + cmRun("Verdana", null, "Verdana") + cmRun(null, null, " word");
+			return cmRun(null, null, tag + "plain words here");
+		}
+		case "all-verdana": return cmRun("Verdana", null, tag + "all in Verdana");
+		case "verdana-115": return cmRun("Verdana", "24", tag + "Verdana at 12pt");
+		case "br-tab":
+			if (q > 0) return cmRun(null, null, tag + "plain words here");
+			return cmRun(null, null, tag + "before") + "<w:r><w:br/></w:r>" + cmRun(null, null, "after the break")
+					+ "<w:r><w:tab/></w:r>" + cmRun(null, null, "tabbed");
+		case "field":
+			if (q > 0) return cmRun(null, null, tag + "plain words here");
+			return cmRun(null, null, tag) + "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r>"
+					+ "<w:r><w:instrText xml:space=\"preserve\"> QUOTE \"Quoted result\" </w:instrText></w:r>"
+					+ "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>" + cmRun(null, null, "Quoted result")
+					+ "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>" + cmRun(null, null, " after");
+		case "localised": case "mark": case "rm-288": case "rm-360": return cmRun(null, null, tag + "plain words here");
+		case "hebrew":
+			return "<w:r><w:rPr><w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\" w:cs=\"Arial\"/><w:rtl/></w:rPr><w:t xml:space=\"preserve\">"
+					+ "הערה " + (id) + "." + (q + 1) + " של בדיקה</w:t></w:r>";
+		case "long-token": {
+			if (k == 1 || k == 3) {
+				StringBuilder t = new StringBuilder(tag);
+				int len = k == 1 ? 150 : 300;
+				while (t.length() < len) t.append("abcdefghij");
+				return cmRun(null, null, t.substring(0, len));
+			}
+			return cmRun(null, null, tag + "one line");
+		}
+		default: throw new IllegalArgumentException(v);
+		}
+	}
+
+	/** The variants of comment-ink-&lt;variant&gt; (docx4j CR-100 phase 3, bridge round gold-n10, one job each).  @since 17.3.9 */
+	private static String[] commentInkVariants() {
+		return new String[] { "palette", "revisions", "part-order", "names", "names-people", "resolved-mix", "overlap" };
+	}
+
+	private static String ciP(String content) {
+		return "<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"276\" w:lineRule=\"auto\"/></w:pPr>" + content + "</w:p>";
+	}
+
+	private static String ciIns(int id, String author, String t) {
+		return "<w:ins w:id=\"" + id + "\" w:author=\"" + author + "\" w:date=\"" + CB_DATE + "\">" + cbRun(t) + "</w:ins>";
+	}
+
+	private static String ciDel(int id, String author, String t) {
+		return "<w:del w:id=\"" + id + "\" w:author=\"" + author + "\" w:date=\"" + CB_DATE + "\">" + rDel(CB_RPR, t) + "</w:del>";
+	}
+
+	/** A comment's run in rPr's inner XML (with CB_RPR's face). */
+	private static String ciRun(String rPr, String t) {
+		return "<w:r><w:rPr>" + (rPr == null ? "" : rPr) + "</w:rPr><w:t xml:space=\"preserve\">" + esc(t) + "</w:t></w:r>";
+	}
+
+	/**
+	 * comment-ink-&lt;variant&gt; (17.3.9; docx4j CR-100 phase 3, bridge round gold-n10, markup inline, each variant a job of
+	 * its own so that each opens in a fresh Word; Jason: "Gaps + probe round (Recommended)").  Which ink Word gives each
+	 * author, and how a resolved comment, its thread and its runs are drawn.  The 118 commented ndb documents showed
+	 * revision authors taking ink slots in body order, the empty author a fixed grey (605E5C), and "Name [2]" Name's ink,
+	 * all in Words that had opened other documents first.  Letter, 1in margins, Liberation Serif 12pt.
+	 * palette: 30 authors, one comment each, one a line: a fresh Word's inks in slot order, and where they repeat.
+	 * revisions: a body meeting an insertion's author, a comment's, a deletion's, a comment's, a formatting change's and
+	 * a comment's in one line, a comment's then an insertion's in another, then a comment's: whether revision authors
+	 * take slots, and in which order.  part-order: comments.xml lists Carol, Bob, Alice; the body meets Alice, Bob,
+	 * Carol.  names: comments by "", Erin Probe, "Erin Probe [2]", "Finn Probe [3]", Finn Probe, "erin probe" and Gail
+	 * Probe, in that order, no people part; names-people: the same with a people part giving each a different
+	 * presenceInfo, as Word's own " [2]" authors have.  resolved-mix: a resolved parent with an open reply, an open
+	 * parent with a resolved reply, an open parent whose middle reply is resolved, and one comment of coloured runs
+	 * (FF0000, the Hyperlink style, 00B050 bold, auto, a yellow highlight) open and again resolved.  overlap: ranges
+	 * nested, crossing, sharing a start with the later reference first, a reply's range wider than its parent's, a
+	 * resolved range holding an open one, three deep: which range's tint Word draws where they overlap.
+	 */
+	private static Probe commentInkProbe(String v) {
+		return new Probe("comment-ink-" + v,
+				"comment inks, threads and resolved forms (" + v + "): read each balloon's colours, brackets and tints",
+				() -> {
+			Doc d = Doc.create(15);
+			d.pageGeometry(12240, 15840, false, 1440, 1440, 1440, 1440);
+			d.sectPr().getPgSz().setCode(null);
+			rawStyle(d, CB_STYLE_REF);
+			rawStyle(d, CB_STYLE_TEXT);
+			rawStyle(d, CB_STYLE_BALLOON);
+			List<CbComment> cs = new ArrayList<>();
+			StringBuilder body = new StringBuilder(cbP(cbRun("comment-ink-" + v + ". " + CB_FILL)));
+			String alice = "Alice Probe", bob = "Bob Probe", carol = "Carol Probe";
+			switch (v) {
+			case "palette":
+				for (int i = 1; i <= 30; i++) {
+					String a = String.format("Ink Author %02d", i);
+					body.append(ciP(cbLive(i, a + " comments on ", "these words", ".")));
+					cs.add(new CbComment(i, a, String.format("I%02d-", i), -1, false, "Comment by " + a + "."));
+				}
+				break;
+			case "revisions":
+				body.append(ciP(cbRun("First ") + ciIns(901, "Rev One", "inserted words") + cbRun(", then ")
+						+ cbStart(1) + cbRun("a comment") + cbEnd(1) + cbRef(1) + cbRun(", then ") + ciDel(902, "Rev Two", "deleted words")
+						+ cbRun(", then ") + cbStart(2) + cbRun("a comment") + cbEnd(2) + cbRef(2) + cbRun(".")));
+				body.append(ciP(cbRun("A formatting change: ") + "<w:r><w:rPr>" + CB_RPR + "<w:b/><w:rPrChange w:id=\"903\" w:author=\"Rev Three\" w:date=\""
+						+ CB_DATE + "\"><w:rPr>" + CB_RPR + "</w:rPr></w:rPrChange></w:rPr><w:t>now bold</w:t></w:r>" + cbRun(", then ")
+						+ cbStart(3) + cbRun("a comment") + cbEnd(3) + cbRef(3) + cbRun(".")));
+				body.append(ciP(cbStart(4) + cbRun("A comment") + cbEnd(4) + cbRef(4) + cbRun(" before ") + ciIns(904, "Rev Four", "an insertion")
+						+ cbRun(" in one line.")));
+				body.append(ciP(cbRun("And ") + cbStart(5) + cbRun("a last comment") + cbEnd(5) + cbRef(5) + cbRun(".")));
+				cs.add(new CbComment(1, "Com One", "C1-", -1, false, "Comment by Com One, after Rev One's insertion."));
+				cs.add(new CbComment(2, "Com Two", "C2-", -1, false, "Comment by Com Two, after Rev Two's deletion."));
+				cs.add(new CbComment(3, "Com Three", "C3-", -1, false, "Comment by Com Three, after Rev Three's formatting."));
+				cs.add(new CbComment(4, "Com Four", "C4-", -1, false, "Comment by Com Four, before Rev Four's insertion."));
+				cs.add(new CbComment(5, "Com Five", "C5-", -1, false, "Comment by Com Five, last."));
+				break;
+			case "part-order":
+				body.append(ciP(cbLive(1, "Alice Probe comments on ", "these words", ".")));
+				body.append(ciP(cbLive(2, "Bob Probe comments on ", "these words", ".")));
+				body.append(ciP(cbLive(3, "Carol Probe comments on ", "these words", ".")));
+				cs.add(new CbComment(3, carol, "CP", -1, false, "A comment by Carol Probe, first in comments.xml."));
+				cs.add(new CbComment(2, bob, "BP", -1, false, "A comment by Bob Probe."));
+				cs.add(new CbComment(1, alice, "AP", -1, false, "A comment by Alice Probe, last in comments.xml."));
+				break;
+			case "names": case "names-people": {
+				String[][] people = { { "", "" }, { "Erin Probe", "EP" }, { "Erin Probe [2]", "EP" }, { "Finn Probe [3]", "FP" },
+					{ "Finn Probe", "FP" }, { "erin probe", "ep" }, { "Gail Probe", "GP" } };
+				for (int i = 1; i <= people.length; i++) {
+					String a = people[i - 1][0];
+					body.append(ciP(cbLive(i, "Author \"" + a + "\" comments on ", "these words", ".")));
+					cs.add(new CbComment(i, a, people[i - 1][1], -1, false, "A comment by \"" + a + "\"."));
+				}
+				if (v.equals("names-people")) {
+					StringBuilder px = new StringBuilder("<w15:people xmlns:w15=\"http://schemas.microsoft.com/office/word/2012/wordml\">");
+					String[][] presence = { { "Erin Probe", "Windows Live", "0000000000000a10" }, { "Erin Probe [2]", "None", "Erin Probe" },
+						{ "Finn Probe [3]", "AD", "S-1-5-21-1000000000-2000000000-3000000000-1001" }, { "Finn Probe", "None", "Finn Probe" },
+						{ "erin probe", "None", "erin probe" }, { "Gail Probe", "None", "Gail Probe" } };
+					for (String[] p : presence) {
+						px.append("<w15:person w15:author=\"").append(p[0]).append("\"><w15:presenceInfo w15:providerId=\"").append(p[1])
+								.append("\" w15:userId=\"").append(p[2]).append("\"/></w15:person>");
+					}
+					px.append("</w15:people>");
+					org.docx4j.openpackaging.parts.WordprocessingML.PeoplePart pp = new org.docx4j.openpackaging.parts.WordprocessingML.PeoplePart(
+							new org.docx4j.openpackaging.parts.PartName("/word/people.xml"));
+					Object o = org.docx4j.XmlUtils.unmarshalString(px.toString(), org.docx4j.jaxb.Context.jc, org.docx4j.w15.CTPeople.class);
+					if (o instanceof jakarta.xml.bind.JAXBElement) o = ((jakarta.xml.bind.JAXBElement<?>) o).getValue();
+					pp.setJaxbElement((org.docx4j.w15.CTPeople) o);
+					d.mdp().addTargetPart(pp);
+				}
+				break;
+			}
+			case "resolved-mix": {
+				rawStyle(d, "<w:style w:type=\"character\" w:styleId=\"Hyperlink\"><w:name w:val=\"Hyperlink\"/><w:basedOn w:val=\"DefaultParagraphFont\"/>"
+						+ "<w:uiPriority w:val=\"99\"/><w:unhideWhenUsed/><w:rPr><w:color w:val=\"0563C1\" w:themeColor=\"hyperlink\"/><w:u w:val=\"single\"/></w:rPr></w:style>");
+				// threads: {parent done, reply done...}
+				boolean[][] threads = { { true, false }, { false, true }, { false, true, false } };
+				int id = 0;
+				for (int t = 0; t < threads.length; t++) {
+					int first = id + 1;
+					StringBuilder p = new StringBuilder(cbRun("Thread " + (t + 1) + " on "));
+					for (int k = 0; k < threads[t].length; k++) p.append(cbStart(first + k));
+					p.append(cbRun("these words"));
+					for (int k = 0; k < threads[t].length; k++) p.append(cbEnd(first + k)).append(cbRef(first + k));
+					p.append(cbRun("."));
+					body.append(ciP(p.toString()));
+					int parent = cs.size();
+					for (int k = 0; k < threads[t].length; k++) {
+						id++;
+						boolean done = threads[t][k];
+						String who = k % 2 == 0 ? alice : bob, ini = k % 2 == 0 ? "AP" : "BP";
+						cs.add(new CbComment(id, who, ini, k == 0 ? -1 : parent, done,
+								(k == 0 ? "Thread " + (t + 1) + "'s parent" : "Reply " + k) + (done ? ", resolved." : ", open.")));
+					}
+				}
+				String runs = ciRun(null, "Plain, ") + ciRun("<w:color w:val=\"FF0000\"/>", "red FF0000, ")
+						+ ciRun("<w:rStyle w:val=\"Hyperlink\"/>", "Hyperlink style, ") + ciRun("<w:b/><w:color w:val=\"00B050\"/>", "bold green 00B050, ")
+						+ ciRun("<w:color w:val=\"auto\"/>", "auto, ") + ciRun("<w:highlight w:val=\"yellow\"/>", "yellow highlight.");
+				for (int k = 0; k < 2; k++) {
+					id++;
+					body.append(ciP(cbLive(id, (k == 0 ? "Open" : "Resolved") + " coloured runs on ", "these words", ".")));
+					cs.add(new CbComment(id, k == 0 ? alice : bob, k == 0 ? "AP" : "BP", -1, k == 1, runs));
+				}
+				break;
+			}
+			case "overlap": {
+				// a: nested; b: crossing; c: a shared start, the later reference's start first; d: a reply's range wider than
+				// its parent's; e: a resolved range holding an open one; f: three deep
+				body.append(ciP(cbRun("a: ") + cbStart(1) + cbRun("outer ") + cbStart(2) + cbRun("inner") + cbEnd(2) + cbRef(2)
+						+ cbRun(" outer") + cbEnd(1) + cbRef(1) + cbRun(" after.")));
+				body.append(ciP(cbRun("b: ") + cbStart(3) + cbRun("first ") + cbStart(4) + cbRun("both") + cbEnd(3) + cbRef(3)
+						+ cbRun(" second") + cbEnd(4) + cbRef(4) + cbRun(" after.")));
+				body.append(ciP(cbRun("c: ") + cbStart(6) + cbStart(5) + cbRun("shared start") + cbEnd(5) + cbRef(5) + cbRun(" longer")
+						+ cbEnd(6) + cbRef(6) + cbRun(" after.")));
+				body.append(ciP(cbRun("d: ") + cbStart(7) + cbStart(8) + cbRun("the parent's words") + cbEnd(7) + cbRef(7)
+						+ cbRun(" and the reply's") + cbEnd(8) + cbRef(8) + cbRun(" after.")));
+				body.append(ciP(cbRun("e: ") + cbStart(9) + cbRun("resolved ") + cbStart(10) + cbRun("open") + cbEnd(10) + cbRef(10)
+						+ cbRun(" resolved") + cbEnd(9) + cbRef(9) + cbRun(" after.")));
+				body.append(ciP(cbRun("f: ") + cbStart(11) + cbRun("one ") + cbStart(12) + cbRun("two ") + cbStart(13) + cbRun("three")
+						+ cbEnd(13) + cbRef(13) + cbRun(" two") + cbEnd(12) + cbRef(12) + cbRun(" one") + cbEnd(11) + cbRef(11) + cbRun(" after.")));
+				cs.add(new CbComment(1, alice, "AP", -1, false, "a: the outer range."));
+				cs.add(new CbComment(2, bob, "BP", -1, false, "a: the inner range."));
+				cs.add(new CbComment(3, alice, "AP", -1, false, "b: the first range."));
+				cs.add(new CbComment(4, bob, "BP", -1, false, "b: the second range."));
+				cs.add(new CbComment(5, alice, "AP", -1, false, "c: the shorter range, started second."));
+				cs.add(new CbComment(6, bob, "BP", -1, false, "c: the longer range, started first."));
+				cs.add(new CbComment(7, alice, "AP", -1, false, "d: the parent."));
+				cs.add(new CbComment(8, bob, "BP", 6, false, "d: its reply, over more words."));
+				cs.add(new CbComment(9, alice, "AP", -1, true, "e: the resolved outer range."));
+				cs.add(new CbComment(10, bob, "BP", -1, false, "e: the open inner range."));
+				cs.add(new CbComment(11, alice, "AP", -1, false, "f: one."));
+				cs.add(new CbComment(12, bob, "BP", -1, false, "f: two."));
+				cs.add(new CbComment(13, carol, "CP", -1, false, "f: three."));
+				break;
+			}
+			default:
+				throw new IllegalArgumentException(v);
+			}
+			for (int i = 0; i < 2; i++) body.append(cbP(cbRun(CB_FILL)));
 			for (Object o : rawBlocks(body.toString())) d.mdp().getContent().add(o);
 			cbFinish(d, cs, false);
 			return d.pkg();
@@ -12824,6 +13440,311 @@ public final class Corpus {
 				for (int i = 0; i < 2; i++) b.append(cbP(cbRun(CB_FILL + " " + CB_FILL)));
 			}
 			for (Object o : rawBlocks(b.toString())) d.mdp().getContent().add(o);
+			cbFinish(d, cs, false);
+			return d.pkg();
+		});
+	}
+
+	/** The variants of comment-d13-&lt;variant&gt; (docx4j CR-100 phase 4, D13's probe round).  @since 17.3.9 */
+	private static String[] commentD13Variants() {
+		return new String[] {
+			// the content's top on more geometries (the candidate law fails on Letter landscape, 36pt)
+			"geo-legal", "geo-a5", "geo-a3", "geo-tabloid", "geo-letter-r360", "geo-letter-r2880", "geo-a4-r720",
+			"geo-a4-r2160", "geo-letter-landscape", "geo-letter-landscape-r720", "geo-a4-landscape-r720",
+			// sections: two on one page, and a paper change
+			"sect-continuous-narrow", "sect-continuous-wide", "sect-nextpage-a4",
+			// mirror margins and gutters, columns, right-to-left
+			"mirror", "gutter", "mirror-gutter", "gutter-top", "cols-2", "rtl-section", "rtl-para",
+			// anchors outside body text
+			"anchor-textbox", "anchor-footnote", "anchor-header", "anchor-footer", "anchor-del", "anchor-ins",
+			"anchor-ref-in-del",
+			// more balloons than a page holds
+			"many-60", "many-90",
+			// the range's tint, the inks' order, the balloon text's size
+			"tint-exact24", "tint-mixed-size", "tint-double", "ink-order", "size-balloontext-14", "size-balloontext-7",
+			"size-commenttext-14", "size-docdefault-14",
+			// "Deleted Cells": which cell changes bring a balloon (no comment)
+			"cells-del-tcprchange", "cells-tcprchange", "cells-ins-tcprchange" };
+	}
+
+	/** A run of Hebrew in Arial, right to left. */
+	private static String hebRun(String t) {
+		return "<w:r><w:rPr><w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\" w:cs=\"Arial\"/><w:rtl/><w:sz w:val=\"24\"/><w:szCs w:val=\"24\"/>"
+				+ "</w:rPr><w:t xml:space=\"preserve\">" + esc(t) + "</w:t></w:r>";
+	}
+
+	private static final String HEB_FILL = "השועל החום המהיר קופץ מעל הכלב העצלן בזמן שהאיכר צופה מהשער, "
+			+ "והאור נופל לאט על השדה הארוך שמאחורי האסם.";
+
+	private static final String CB_PAGE_BREAK = "<w:r><w:br w:type=\"page\"/></w:r>";
+
+	private static void cbAdd(Doc d, String xml) throws Exception {
+		for (Object o : rawBlocks(xml)) d.mdp().getContent().add(o);
+	}
+
+	/** A table of one row of three cells, the middle cell's w:tcPr carrying {@code mark} (no comment), for the "Deleted
+	 *  Cells" question. */
+	private static String cbMarkedCellTable(String mark) {
+		String tc = "<w:tc><w:tcPr><w:tcW w:w=\"3120\" w:type=\"dxa\"/></w:tcPr>" + cbP(cbRun("cell")) + "</w:tc>";
+		String tcMarked = "<w:tc><w:tcPr><w:tcW w:w=\"3120\" w:type=\"dxa\"/>" + mark + "</w:tcPr>" + cbP(cbRun("marked cell")) + "</w:tc>";
+		return "<w:tbl><w:tblPr><w:tblW w:w=\"9360\" w:type=\"dxa\"/><w:tblBorders><w:top w:val=\"single\" w:sz=\"4\"/>"
+				+ "<w:left w:val=\"single\" w:sz=\"4\"/><w:bottom w:val=\"single\" w:sz=\"4\"/><w:right w:val=\"single\" w:sz=\"4\"/>"
+				+ "<w:insideH w:val=\"single\" w:sz=\"4\"/><w:insideV w:val=\"single\" w:sz=\"4\"/></w:tblBorders><w:tblLayout w:type=\"fixed\"/>"
+				+ "</w:tblPr><w:tblGrid><w:gridCol w:w=\"3120\"/><w:gridCol w:w=\"3120\"/><w:gridCol w:w=\"3120\"/></w:tblGrid>"
+				+ "<w:tr>" + tc + tcMarked + tc + "</w:tr><w:tr>" + tc + tc + tc + "</w:tr></w:tbl>";
+	}
+
+	/**
+	 * comment-d13-&lt;variant&gt; (17.3.9; docx4j CR-100 phase 4, D13: "a probe round before unmeasured geometries and
+	 * anchors", decided as recommended; Jason, 2026-12-11: "get started on the parts of  CR-100 which don't  depend on
+	 * the fork in the order you recommend").  What Word for Windows does with markup inline where gold-n3 to gold-n6 and
+	 * the 118 didn't reach.  geo-*: one comment, on more papers and right margins, for the content's top (the candidate
+	 * law fails on Letter landscape with 36pt; geo-letter-landscape-r720 is that geometry, a control).  sect-continuous-*:
+	 * a continuous section break on page 1 between right margins of 72 and 36pt (narrow) or 36 and 72pt (wide), a comment
+	 * in each section on page 1 and one on page 2: which k does a page holding two sections take?  sect-nextpage-a4:
+	 * Letter, then A4 from page 2.  mirror (inside 108pt, outside 36pt), gutter (36pt, 1in margins), mirror-gutter
+	 * (inside 72pt, outside 36pt, gutter 36pt), gutter-top (w:gutterAtTop, 36pt): three or two pages, a comment on each:
+	 * which margin is mr on an even page.  cols-2: two columns, a comment in each.  rtl-section (w:bidi on the section
+	 * and every paragraph, Hebrew) and rtl-para (one right-to-left paragraph in a left-to-right section): which side the
+	 * pane takes.  anchor-*: a comment in an inline text box, a footnote, the header, the footer (each with a comment in
+	 * the body too), over deleted or inserted text, or with its reference deleted.  many-60, many-90: two or three one-line
+	 * comments on each of a page's first 30 lines (comment-foot's 15pt lines, 43 to a page).  tint-*: the range's tint on
+	 * a 24pt exact line, over a 24pt run among 12pt, on double-spaced lines: the line box or the font's height?
+	 * ink-order: comments.xml lists Bob, Carol, Alice, Dave; the body meets Alice, Carol, Bob, Dave: which order do the
+	 * inks follow?  size-*: BalloonText 14pt or 7pt, CommentText 14pt, the document default 14pt: what sets the drawn size
+	 * (9pt Segoe UI is drawn at 6.936 at k 228/300).  cells-*: no comment; a cell's w:cellDel with a w:tcPrChange, a
+	 * w:tcPrChange alone, a w:cellIns with one: which bring a "Deleted Cells" (or other) balloon and the pane.  Letter,
+	 * 1in margins, Liberation Serif 12pt, unless the variant says otherwise.  Read with tools/markup_pane.py and the
+	 * mutool trace reader: the pane, k and the top per page, each balloon's label, box and connector.
+	 */
+	private static Probe commentD13Probe(String v) {
+		return new Probe("comment-d13-" + v,
+				"D13's unmeasured comment shapes (" + v + "): read the pane, k and the top per page, and each balloon",
+				() -> {
+			Doc d = Doc.create(15);
+			int w = 12240, h = 15840, right = 1440, left = 1440;
+			boolean landscape = false;
+			switch (v) {
+			case "geo-legal": h = 20160; break;
+			case "geo-a5": w = 8391; h = 11906; break;
+			case "geo-a3": w = 16838; h = 23811; break;
+			case "geo-tabloid": w = 15840; h = 24480; break;
+			case "geo-letter-r360": right = 360; break;
+			case "geo-letter-r2880": right = 2880; break;
+			case "geo-a4-r720": w = 11906; h = 16838; right = 720; break;
+			case "geo-a4-r2160": w = 11906; h = 16838; right = 2160; break;
+			case "geo-letter-landscape": w = 15840; h = 12240; landscape = true; break;
+			case "geo-letter-landscape-r720": w = 15840; h = 12240; landscape = true; right = 720; break;
+			case "geo-a4-landscape-r720": w = 16838; h = 11906; landscape = true; right = 720; break;
+			case "sect-continuous-wide": right = 720; break;
+			case "mirror": left = 2160; right = 720; break;
+			case "mirror-gutter": right = 720; break;
+			default: break;
+			}
+			d.pageGeometry(w, h, landscape, 1440, right, 1440, left);
+			d.sectPr().getPgSz().setCode(null);
+			org.docx4j.wml.CTSettings settings = d.mdp().getDocumentSettingsPart().getContents();
+			if (v.startsWith("mirror")) settings.setMirrorMargins(new BooleanDefaultTrue());
+			if (v.equals("gutter-top")) settings.setGutterAtTop(new BooleanDefaultTrue());
+			if (v.contains("gutter")) d.sectPr().getPgMar().setGutter(BigInteger.valueOf(720));
+			if (v.equals("cols-2")) d.equalColumns(2, 720);
+			if (v.equals("rtl-section")) d.sectPr().setBidi(new BooleanDefaultTrue());
+			rawStyle(d, CB_STYLE_REF);
+			rawStyle(d, v.equals("size-commenttext-14") ? CB_STYLE_TEXT.replace("w:val=\"20\"", "w:val=\"28\"") : CB_STYLE_TEXT);
+			rawStyle(d, v.equals("size-balloontext-14") ? CB_STYLE_BALLOON.replace("w:val=\"18\"", "w:val=\"28\"")
+					: v.equals("size-balloontext-7") ? CB_STYLE_BALLOON.replace("w:val=\"18\"", "w:val=\"14\"") : CB_STYLE_BALLOON);
+			if (v.equals("size-docdefault-14")) {
+				org.docx4j.wml.Styles styles = d.mdp().getStyleDefinitionsPart().getJaxbElement();
+				if (styles.getDocDefaults() == null) styles.setDocDefaults(new org.docx4j.wml.ObjectFactory().createDocDefaults());
+				org.docx4j.wml.DocDefaults dd = styles.getDocDefaults();
+				if (dd.getRPrDefault() == null) dd.setRPrDefault(new org.docx4j.wml.ObjectFactory().createDocDefaultsRPrDefault());
+				if (dd.getRPrDefault().getRPr() == null) dd.getRPrDefault().setRPr(new org.docx4j.wml.ObjectFactory().createRPr());
+				org.docx4j.wml.HpsMeasure sz = new org.docx4j.wml.ObjectFactory().createHpsMeasure();
+				sz.setVal(BigInteger.valueOf(28));
+				dd.getRPrDefault().getRPr().setSz(sz);
+			}
+			List<CbComment> cs = new ArrayList<>();
+			String alice = "Alice Probe", ap = "AP";
+			String date = "w:author=\"Bob Probe\" w:date=\"" + CB_DATE + "\"";
+			StringBuilder b = new StringBuilder(cbP(cbRun("comment-d13-" + v + ". " + CB_FILL)));
+			if (v.startsWith("geo-") || v.startsWith("size-")) {
+				b.append(cbP(cbLive(1, "One comment on ", "these four words", " in the middle of a line. " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "A live comment."));
+			} else switch (v) {
+			case "sect-continuous-narrow": case "sect-continuous-wide": {
+				int r2 = v.endsWith("narrow") ? 720 : 1440;
+				b.append(cbP(cbLive(1, "Section one, right margin " + right / 20 + "pt: ", "a comment", ". " + CB_FILL)));
+				b.append(cbP(cbRun(CB_FILL)));
+				cbAdd(d, b.toString());
+				b.setLength(0);
+				d.endSection("continuous");
+				d.sectPr().getPgMar().setRight(BigInteger.valueOf(r2));
+				b.append(cbP(cbLive(2, "Section two, right margin " + r2 / 20 + "pt, on page one: ", "a comment", ". " + CB_FILL)));
+				for (int i = 0; i < 12; i++) b.append(cbP(cbRun(CB_FILL + " " + CB_FILL)));
+				b.append(cbP(cbLive(3, "Section two on page two: ", "a comment", ". " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "In section one."));
+				cs.add(new CbComment(2, alice, ap, -1, false, "In section two, page one."));
+				cs.add(new CbComment(3, alice, ap, -1, false, "In section two, page two."));
+				break;
+			}
+			case "sect-nextpage-a4":
+				b.append(cbP(cbLive(1, "Letter: ", "a comment", ". " + CB_FILL)));
+				cbAdd(d, b.toString());
+				b.setLength(0);
+				d.endSection("nextPage");
+				d.pageGeometry(11906, 16838, false, 1440, 1440, 1440, 1440);
+				b.append(cbP(cbLive(2, "A4: ", "a comment", ". " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "On the Letter page."));
+				cs.add(new CbComment(2, alice, ap, -1, false, "On the A4 page."));
+				break;
+			case "mirror": case "gutter": case "mirror-gutter": case "gutter-top": {
+				int pages = v.startsWith("mirror") ? 3 : 2;
+				for (int pg = 1; pg <= pages; pg++) {
+					b.append(cbP(cbLive(pg, "Page " + pg + ": ", "a comment", ". " + CB_FILL)));
+					for (int i = 0; i < 3; i++) b.append(cbP(cbRun(CB_FILL + " " + CB_FILL)));
+					if (pg < pages) b.append(cbP(CB_PAGE_BREAK));
+					cs.add(new CbComment(pg, alice, ap, -1, false, "A comment on page " + pg + "."));
+				}
+				break;
+			}
+			case "cols-2":
+				b.append(cbP(cbLive(1, "Column one: ", "a comment", ". " + CB_FILL)));
+				for (int i = 0; i < 3; i++) b.append(cbP(cbRun(CB_FILL)));
+				b.append(cbP("<w:r><w:br w:type=\"column\"/></w:r>" + cbLive(2, "Column two: ", "a comment", ". " + CB_FILL)));
+				for (int i = 0; i < 3; i++) b.append(cbP(cbRun(CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "In column one."));
+				cs.add(new CbComment(2, alice, ap, -1, false, "In column two."));
+				break;
+			case "rtl-section": case "rtl-para": {
+				String rtlPPr = "<w:pPr><w:bidi/><w:spacing w:before=\"0\" w:after=\"200\" w:line=\"276\" w:lineRule=\"auto\"/></w:pPr>";
+				if (v.equals("rtl-section")) b.setLength(0);
+				b.append("<w:p>" + rtlPPr + hebRun("הערה על ") + cbStart(1) + hebRun("המילים האלה") + cbEnd(1) + cbRef(1)
+						+ hebRun(" באמצע השורה. " + HEB_FILL) + "</w:p>");
+				cs.add(new CbComment(1, alice, ap, -1, false, "A comment on right-to-left text."));
+				if (v.equals("rtl-para")) {
+					b.append(cbP(cbLive(2, "And a left-to-right paragraph: ", "a comment", ". " + CB_FILL)));
+					cs.add(new CbComment(2, alice, ap, -1, false, "On left-to-right text."));
+				} else {
+					for (int i = 0; i < 3; i++) b.append("<w:p>" + rtlPPr + hebRun(HEB_FILL + " " + HEB_FILL) + "</w:p>");
+				}
+				break;
+			}
+			case "anchor-textbox": {
+				cbAdd(d, b.toString());
+				b.setLength(0);
+				String inBox = "<w:p>" + CB_PPR + cbLive(1, "In a text box: ", "commented words", ".") + "</w:p>";
+				String inBoxPlain = "<w:p>" + CB_PPR + cbRun("In a text box: commented words.") + "</w:p>";
+				P p = (P) rawBlocks(cbP(cbRun("Before an inline text box: "))).get(0);
+				p.getContent().add(d.textBox(4320, 1080, inBox, inBoxPlain));
+				p.getContent().add((R) ((P) rawBlocks(cbP(cbRun(" after it."))).get(0)).getContent().get(0));
+				d.mdp().getContent().add(p);
+				b.append(cbP(cbLive(2, "In the body: ", "a comment", ". " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "In the text box."));
+				cs.add(new CbComment(2, alice, ap, -1, false, "In the body."));
+				break;
+			}
+			case "anchor-footnote": {
+				cbAdd(d, b.toString());
+				b.setLength(0);
+				List<P> note = new ArrayList<>();
+				for (Object o : rawBlocks("<w:p>" + cbLive(1, " A footnote with ", "a comment", " in it.") + "</w:p>")) note.add((P) o);
+				P p = (P) rawBlocks(cbP(cbRun("A paragraph with a footnote."))).get(0);
+				p.getContent().add(d.footnoteRef(note));
+				d.mdp().getContent().add(p);
+				b.append(cbP(cbLive(2, "In the body: ", "a comment", ". " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "In the footnote."));
+				cs.add(new CbComment(2, alice, ap, -1, false, "In the body."));
+				break;
+			}
+			case "anchor-header": case "anchor-footer": {
+				List<Object> hf = rawBlocks(cbP(cbLive(1, (v.endsWith("header") ? "Header" : "Footer") + " text with ", "a comment", ".")));
+				if (v.endsWith("header")) d.addHeaderContent(HdrFtrRef.DEFAULT, hf);
+				else d.addFooterContent(HdrFtrRef.DEFAULT, hf);
+				b.append(cbP(cbLive(2, "In the body: ", "a comment", ". " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "In the " + (v.endsWith("header") ? "header." : "footer.")));
+				cs.add(new CbComment(2, alice, ap, -1, false, "In the body."));
+				break;
+			}
+			case "anchor-del":
+				b.append(cbP(cbRun("A comment on ") + cbStart(1) + "<w:del w:id=\"801\" " + date + ">" + rDel(CB_RPR, "deleted words") + "</w:del>"
+						+ cbEnd(1) + cbRef(1) + cbRun(" in a line. " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "On deleted text."));
+				break;
+			case "anchor-ins":
+				b.append(cbP(cbRun("A comment on ") + cbStart(1) + "<w:ins w:id=\"801\" " + date + ">" + cbRun("inserted words") + "</w:ins>"
+						+ cbEnd(1) + cbRef(1) + cbRun(" in a line. " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "On inserted text."));
+				break;
+			case "anchor-ref-in-del":
+				b.append(cbP(cbRun("A comment on ") + cbStart(1) + cbRun("these words") + cbEnd(1) + "<w:del w:id=\"801\" " + date + ">"
+						+ "<w:r><w:rPr><w:rStyle w:val=\"CommentReference\"/></w:rPr><w:commentReference w:id=\"1\"/></w:r></w:del>"
+						+ cbRun(" whose reference is deleted. " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "Its reference deleted."));
+				break;
+			case "many-60": case "many-90": {
+				b.setLength(0);
+				int per = v.equals("many-60") ? 2 : 3, id = 0;
+				String ppr = "<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"300\" w:lineRule=\"exact\"/></w:pPr>";
+				for (int l = 1; l <= 50; l++) {
+					StringBuilder p = new StringBuilder("<w:p>" + ppr + cbRun(String.format("L%03d ", l)));
+					if (l <= 30) {
+						p.append(cbRun("the "));
+						int first = id + 1;
+						for (int k = 0; k < per; k++) p.append(cbStart(first + k));
+						p.append(cbRun("anchor"));
+						for (int k = 0; k < per; k++) {
+							id++;
+							p.append(cbEnd(id)).append(cbRef(id));
+							cs.add(new CbComment(id, alice, ap, -1, false, cfText(id, 1)));
+						}
+						p.append(cbRun(" of " + per + " one-line comments."));
+					} else {
+						p.append(cbRun("comment-d13-" + v + " line without a comment."));
+					}
+					b.append(p).append("</w:p>");
+				}
+				break;
+			}
+			case "tint-exact24": case "tint-double": {
+				String ppr = v.equals("tint-exact24") ? "<w:pPr><w:spacing w:before=\"0\" w:after=\"200\" w:line=\"480\" w:lineRule=\"exact\"/></w:pPr>"
+						: "<w:pPr><w:spacing w:before=\"0\" w:after=\"200\" w:line=\"480\" w:lineRule=\"auto\"/></w:pPr>";
+				b.append("<w:p>" + ppr + cbLive(1, "A comment on ", "these words, its range running on across the line's end onto the next",
+						" line. " + CB_FILL) + "</w:p>");
+				cs.add(new CbComment(1, alice, ap, -1, false, "Over tall lines."));
+				break;
+			}
+			case "tint-mixed-size":
+				b.append(cbP(cbRun("A comment on ") + cbStart(1) + cbRun("small and ") + r("<w:rFonts w:ascii=\"" + Doc.SERIF + "\" w:hAnsi=\""
+						+ Doc.SERIF + "\"/><w:sz w:val=\"48\"/>", "LARGE") + cbRun(" words") + cbEnd(1) + cbRef(1) + cbRun(" in one line. " + CB_FILL)));
+				b.append(cbP(cbLive(2, "And on ", "plain words", " in a plain line. " + CB_FILL)));
+				cs.add(new CbComment(1, alice, ap, -1, false, "Over mixed sizes."));
+				cs.add(new CbComment(2, alice, ap, -1, false, "Over a plain line."));
+				break;
+			case "ink-order": {
+				String[][] people = { { "Bob Probe", "BP" }, { "Carol Probe", "CP" }, { "Alice Probe", "AP" }, { "Dave Probe", "DP" } };
+				// comments.xml: Bob 1, Carol 2, Alice 3, Dave 4; the body: Alice, Carol, Bob, Dave
+				for (int i = 0; i < 4; i++) cs.add(new CbComment(i + 1, people[i][0], people[i][1], -1, false, "A comment by " + people[i][0] + "."));
+				for (int id : new int[] { 3, 2, 1, 4 }) {
+					b.append(cbP(cbLive(id, people[id - 1][0] + " comments on ", "these words", ". " + CB_FILL)));
+				}
+				break;
+			}
+			case "cells-del-tcprchange": case "cells-tcprchange": case "cells-ins-tcprchange": {
+				String change = "<w:tcPrChange w:id=\"908\" " + date + "><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr></w:tcPrChange>";
+				String mark = v.equals("cells-del-tcprchange") ? "<w:cellDel w:id=\"907\" " + date + "/>" + change
+						: v.equals("cells-ins-tcprchange") ? "<w:cellIns w:id=\"907\" " + date + "/>" + change : change;
+				b.append(cbMarkedCellTable(mark));
+				b.append(cbP(cbRun("After the table. " + CB_FILL)));
+				break;
+			}
+			default:
+				throw new IllegalArgumentException(v);
+			}
+			for (int i = 0; i < 2; i++) {
+				b.append(v.equals("rtl-section") ? "<w:p><w:pPr><w:bidi/></w:pPr>" + hebRun(HEB_FILL) + "</w:p>" : cbP(cbRun(CB_FILL + " " + CB_FILL)));
+			}
+			cbAdd(d, b.toString());
+			d.finishFootnotes();
 			cbFinish(d, cs, false);
 			return d.pkg();
 		});
