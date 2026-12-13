@@ -191,9 +191,6 @@ docx4j-ImportXHTML-11.5.2
 
 Repeat above for -ImportXHTML 
 
-Run ant release (requires docx4j, -ImportXHTML  to be in maven)
-
- ant release  -buildfile etc/build.xml
  
 commit the branch with the actual released version number in the pom,
 then checkout -b an incremented version number,
@@ -227,6 +224,8 @@ Put in /docx4j dir, for example
 	scp *2.1.zip  ubuntu@docx4java.org:/home/ubuntu/docx4j-8.2.1/
 
 Wait for it to appear in Maven Central...
+
+Getting Started web page: run venv/bin/python -I build.py <tag> <dir> in gettingstarted/, then ./install.sh <dir> (gettingstarted/README.md has the steps). install.sh backs up the live files first. Today's backups and rollback steps are in blog-modernise/LOG.md, and CLAUDE.md now has a short note on all this.
 		
 Update downloads.html
 Announce release in docx4j forum
