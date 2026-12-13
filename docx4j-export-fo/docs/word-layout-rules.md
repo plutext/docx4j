@@ -448,12 +448,21 @@ box the grid line and lowers its baseline by half of what the line has over the 
 box, under the at-least rule, so that a taller run still makes its line taller.
 `DocGridAndLineUnitsPdfTest`. Not measured, built as the rule gives them: text taller than
 the pitch (the next whole number of grid lines), and a multiple below 1 (left as it is). **Not
-built:** paragraphs in table cells (Word snaps them only under a compatibility setting), a
+built:** a
 line holding a larger run or a picture (it grows by that run's own box, not to the grid),
 footnotes, `w:type="snapToChars"`, a grid with no `w:type` (taken as none, for the line unit
 too), the characters of `linesAndChars`, and the page's foot, where a line is said to be let
 in if its text fits though its grid line does not. `w:snapToGrid="0"` leaves a paragraph off
 the grid, as the markup says (not measured).
+
+**A table cell's paragraphs are on the grid where the document says
+`w:compat/w:adjustLineHeightInTable`**, and not otherwise (the second not measured). Corpus
+ndb 2cf5d3545b is a one-page Japanese form made of tables, `w:docGrid w:type="linesAndChars"
+w:linePitch="398"`, with the setting: Word's lines in its cells are 19.92 apart (144.58,
+164.50, 184.42 ..) and its last line is at 789.17. With no grid docx4j's last line was at
+668.11; with the body's paragraphs alone on the grid, 687.24 (gate x746, the one document
+down: 0.4898 to 0.4694); with the cells' too, 790.84, and every line of the page within 2.8
+of Word's. `DocGridInTableCellTest`.
 
 Seen in the same probes and **not changed**: Word sets an exact line's baseline 12.0 below
 the top of a 15pt line for 10pt and for 14pt Aptos alike - 0.80 of the line - where docx4j

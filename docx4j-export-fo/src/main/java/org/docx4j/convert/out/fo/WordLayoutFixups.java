@@ -99,6 +99,9 @@ public final class WordLayoutFixups {
 	/** On a paragraph's block: the pitch of the line grid its lines snap to (XsltFOFunctions.applyDocumentGrid),
 	 *  for {@link #snapLinesToGrid}.  @since 17.3.9 */
 	public static final String HINT_GRID = "docx4j-grid";
+	/** After the pitch in {@link #HINT_GRID}: a table cell's paragraphs are not on the grid (the document does not
+	 *  say w:adjustLineHeightInTable).  @since 17.3.9 */
+	public static final String GRID_NOT_IN_CELLS = "body";
 	/** "1" on a paragraph whose {@link #HINT_PSTYLE} names the document's default paragraph style (or a style
 	 *  the document doesn't have): for contextual spacing it is of one style with a paragraph which states
 	 *  none.  @since 17.3.9 */
@@ -8065,9 +8068,17 @@ public final class WordLayoutFixups {
 	 * which carried the block's line-height carry the new one.
 	 * Not measured, and built as the rule above gives them: text taller than the pitch (the next whole number of
 	 * grid lines); a line holding a run larger than the paragraph's (it grows by the run's own box, not to the
-	 * grid); a multiple below 1 (left as it is).  Not built: paragraphs in table cells, a paragraph holding only a
+	 * grid); a multiple below 1 (left as it is).  Not built: a paragraph holding only a
 	 * picture, footnotes' own grid, {@code w:type="snapToChars"}, and the page's foot, where Word is said to let a
 	 * line in if its text fits though its grid line does not.</p>
+	 *
+	 *
+	 * <p>A table cell's paragraphs are on the grid where the document says {@code w:compat/w:adjustLineHeightInTable}
+	 * (XsltFOFunctions.applyDocumentGrid), and not otherwise (not measured).  Corpus ndb 2cf5d3545b, a one-page
+	 * Japanese form of tables under {@code w:docGrid w:type="linesAndChars" w:linePitch="398"} with that setting:
+	 * Word's lines are 19.92 apart in its cells (144.58, 164.50, 184.42 ..) and its last line is at 789.17; with the
+	 * body's paragraphs alone on the grid docx4j's was at 687.24 (668.11 with no grid at all), with the cells' too
+	 * 790.84, every line within 2.8 of Word's (gate x746, the one document down).</p>
 	 *
 	 * @since 17.3.9
 	 */
@@ -8076,6 +8087,10 @@ public final class WordLayoutFixups {
 			String grid = block.getAttribute(HINT_GRID);
 			if (grid.length() == 0) continue;
 			block.removeAttribute(HINT_GRID);
+			if (grid.endsWith(GRID_NOT_IN_CELLS)) {
+				if (ancestorCell(block) != null) continue;
+				grid = grid.substring(0, grid.length() - GRID_NOT_IN_CELLS.length()).trim();
+			}
 			String rule = block.getAttribute(HINT_LINE_RULE);
 			if (!"auto".equals(rule) && !"atLeast".equals(rule)) continue;
 			if (!block.getAttribute("line-height").endsWith("pt")) continue;

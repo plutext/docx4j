@@ -2086,7 +2086,7 @@ public class XsltFOFunctions {
 		/* Now that we have pPr, we can format the block. */
 		DocumentFragment block = createBlock(context.getWmlPackage(), context.getRunFontSelector(), pStyleVal, childResults, sdt, pPrDirect, pPr, rPr, rPrParagraphMark, context.getNumberingState(),
 				context.getConversionSettings());
-		if (block != null && !sdt) applyDocumentGrid(context, pPr, block, context.getCellContext() != null);
+		if (block != null && !sdt) applyDocumentGrid(context, pPr, block);
 		return block;
 
     }
@@ -2106,12 +2106,13 @@ public class XsltFOFunctions {
 	 * type is taken as none (not measured); automatic spacing is left to its own rule.</p>
 	 *
 	 * <p><b>The line grid</b> is stamped on the block for WordLayoutFixups.snapLinesToGrid where the section's
-	 * grid is of type lines or linesAndChars, the paragraph is not in a table cell (Word snaps there only under
-	 * a compatibility setting; not measured) and does not say {@code w:snapToGrid="0"}.</p>
+	 * grid is of type lines or linesAndChars, the paragraph does not say {@code w:snapToGrid="0"}, and it is not
+	 * in a table cell - unless the document says {@code w:compat/w:adjustLineHeightInTable}, with which Word sets
+	 * the cells' lines on the grid too (corpus ndb 2cf5d3545b, WordLayoutFixups.snapLinesToGrid).</p>
 	 *
 	 * @since 17.3.9
 	 */
-	static void applyDocumentGrid(FOConversionContext context, PPr pPr, DocumentFragment frag, boolean inCell) {
+	static void applyDocumentGrid(FOConversionContext context, PPr pPr, DocumentFragment frag) {
 		if (!WordLayoutFixups.isEnabled() || pPr == null) return;
 		Element outer = null;
 		for (Node n = frag.getFirstChild(); n != null && outer == null; n = n.getNextSibling()) {
@@ -2135,17 +2136,35 @@ public class XsltFOFunctions {
 			if (!Boolean.TRUE.equals(spacing.isBeforeAutospacing())) lineUnits(outer, "space-before", spacing.getBeforeLines(), unit);
 			if (!Boolean.TRUE.equals(spacing.isAfterAutospacing())) lineUnits(outer, "space-after", spacing.getAfterLines(), unit);
 		}
-		if (pitch > 0 && !inCell && (pPr.getSnapToGrid() == null || pPr.getSnapToGrid().isVal())) {
+		if (pitch > 0 && (pPr.getSnapToGrid() == null || pPr.getSnapToGrid().isVal())) {
+			// whether the block is in a cell is the fixup's to see (the conversion's cell context is a styled table's)
+			String hint = org.docx4j.fonts.WordLineMetrics.format(pitch)
+					+ (adjustsLineHeightInTable(context.getWmlPackage()) ? "" : " " + WordLayoutFixups.GRID_NOT_IN_CELLS);
 			if (outer.hasAttribute(WordLayoutFixups.HINT_PSTYLE)) {
-				outer.setAttribute(WordLayoutFixups.HINT_GRID, org.docx4j.fonts.WordLineMetrics.format(pitch));
+				outer.setAttribute(WordLayoutFixups.HINT_GRID, hint);
 			}
 			NodeList blocks = outer.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format", "block");
 			for (int i=0; i<blocks.getLength(); i++) {
 				Element b = (Element) blocks.item(i);
 				if (b.hasAttribute(WordLayoutFixups.HINT_PSTYLE)) {
-					b.setAttribute(WordLayoutFixups.HINT_GRID, org.docx4j.fonts.WordLineMetrics.format(pitch));
+					b.setAttribute(WordLayoutFixups.HINT_GRID, hint);
 				}
 			}
+		}
+	}
+
+	/** {@code w:compat/w:adjustLineHeightInTable} ("Add Document Grid Line Pitch To Lines in Table Cells",
+	 *  ECMA-376-1 17.15.1.1): with it Word sets a table cell's lines on the section's line grid, as the body's.
+	 *  @since 17.3.9 */
+	private static boolean adjustsLineHeightInTable(WordprocessingMLPackage wmlPackage) {
+		try {
+			org.docx4j.openpackaging.parts.WordprocessingML.DocumentSettingsPart settings
+					= wmlPackage.getMainDocumentPart().getDocumentSettingsPart();
+			if (settings == null || settings.getJaxbElement() == null) return false;
+			org.docx4j.wml.CTCompat compat = settings.getJaxbElement().getCompat();
+			return compat != null && compat.getAdjustLineHeightInTable() != null && compat.getAdjustLineHeightInTable().isVal();
+		} catch (Exception e) {
+			return false;
 		}
 	}
 
