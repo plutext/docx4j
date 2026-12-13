@@ -4,7 +4,7 @@ Status: ACCEPTED 2026-12-13 (Jason: "CR-085 remaining decisions as recommended. 
 D2 per element (phase 0's round), D3 (c), D4 (a), D5 (a). Phase 0 DONE 2026-12-13 (round word-defaults-2 on Word for
 Windows and for Mac, §1; the load survey's count, §4). Phase 1 DONE 2026-12-13 (Jason: "implement CR-085"; §5: the
 rule, every reader, D3 (c), tests; core-tests and export-fo-tests pass; gate x732/x733 PASS, CR-083's probes
-re-rendered). Phase 1b (style fallbacks, §5) BUILT 2026-12-13, its gate to run. Phase 2 (hand-offs) next. Proposed 2026-11-15 (Jason:
+re-rendered). Phase 1b (style fallbacks, §5) DONE 2026-12-13, gate x734/x735 PASS. Phase 2 (hand-offs) in progress. Proposed 2026-11-15 (Jason:
 "close 7b, commit, then Order a fix CR for Word's defaults"). From CR-083 phase 7
 findings §5.3 and §9, and the Enterprise fidelity register's cause `word-defaults-without-docdefaults`. Word's side was
 measured the same day by the round word-defaults (16 probes, docx4j 8793bc7d1). D1 to D5 (§6) decided. Phases in §5.
@@ -388,6 +388,12 @@ Other code reads `w:rPrDefault` directly:
     default.
   - The Windows round of style-fallbacks landed as this was finished, and agrees with the Mac's (77.78, 72.5,
     87.38, 72.74 for the cell's text; the same faces and sizes); the tests' constants for those probes are the Mac's.
+  - **Gate** (r7910, fork r139, class set fs76 = 83795c2a8, against x728/x729, before this CR): **x734/x735 PASS.** The
+    four fidelity corpora, the probes, the bench's re-saves, its commented set and the CR-100 probes unchanged, events
+    equal (x735's 11875 scores where x729 timed out, as at x733). The bench's originals against phase 1's x732: 32
+    changed, none down; the four Segoe UI documents of phase 1's gate up again (97ec0fecd2 0.45 to 0.55, 07b195a037
+    0.51 to 0.58, 1c41ab317c 0.38 to 0.47, 16e531d5a8 0.34 to 0.37), bfca1179b6 0.92 to 0.98, 8cd372b814 0.94 to 0.98,
+    52545bbf00 0.90 to 0.95.
 - **Phase 2: hand-offs and CHANGELOG.**
   - The TypeScript and Python ports take docx4j as their oracle; the rule and the probe forms go to them through the
     portfolio.
