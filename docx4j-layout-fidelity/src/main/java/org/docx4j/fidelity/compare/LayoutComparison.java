@@ -138,6 +138,27 @@ public final class LayoutComparison {
 	private static final double WINDOW_Y_PT =
 			Double.parseDouble(System.getProperty("fidelity.windowYPt", "3"));
 
+	/**
+	 * {@code -Dfidelity.refStretch}: the factor by which the reference's (Word's) vertical
+	 * positions are taken to be stretched from the page's top, divided out before a line's
+	 * offset is measured. 1 (the default) measures as before. Word for Windows draws every
+	 * line a little lower than its layout puts it, by a factor its default printer's
+	 * resolution sets: x1.0003 at 300 dpi (the golden printer, FX DocuPrint C2255), x1.00014
+	 * at 600 dpi; Word for Mac not at all (round printerscale, 2026-12-14; portfolio MW-002,
+	 * word_device_grid.md section 5 item 5). A 29-line run of exact 24pt lines ends 0.20pt
+	 * low, which the median and largest offsets read as docx4j's. Affects only the offsets
+	 * ({@code medianDy}, {@code maxDy}) and the windowed pass's y window, never which lines
+	 * pair (that is by text), so lineParity is unchanged. Changing it changes every
+	 * scoreboard's offsets: compare runs made with the same value. @since 17.3.9
+	 */
+	private static final double REF_STRETCH =
+			Double.parseDouble(System.getProperty("fidelity.refStretch", "1"));
+
+	/** A reference line's baseline with the printer's stretch divided out. @see #REF_STRETCH */
+	private static double refY(Line l) {
+		return REF_STRETCH == 1 ? l.y : l.y / REF_STRETCH;
+	}
+
 	public static Result compare(String id, PdfLayout ref, PdfLayout cand) {
 		Result r = new Result();
 		r.id = id;
@@ -166,7 +187,7 @@ public final class LayoutComparison {
 				p.ref = a.get(i);
 				p.cand = b.get(j);
 				p.samePage = p.ref.page == p.cand.page;
-				p.dy = p.cand.y - p.ref.y;
+				p.dy = p.cand.y - refY(p.ref);
 				p.dx = p.cand.x0 - p.ref.x0;
 				r.pairs.add(p);
 				r.matched++;
@@ -525,7 +546,7 @@ public final class LayoutComparison {
 			p.cand = refIsPieces ? l : first;
 			p.merged = true;
 			p.samePage = p.ref.page == p.cand.page;
-			p.dy = p.cand.y - p.ref.y;
+			p.dy = p.cand.y - refY(p.ref);
 			p.dx = p.cand.x0 - p.ref.x0;
 			r.pairs.add(p);
 			// lineParity counts reference lines, so a reference line split in two is
@@ -571,7 +592,7 @@ public final class LayoutComparison {
 					if (dp > WINDOW_PAGES) continue;
 					double dx = Math.abs(c.x0 - l.x0);
 					if (dx > WINDOW_X_PT) continue;
-					double dy = Math.abs(c.y - l.y);
+					double dy = Math.abs(c.y - refY(l));
 					if (WINDOW_Y_PT > 0 && dy > WINDOW_Y_PT) continue;
 					// the nearest candidate wins: a string a page repeats (a table
 					// heading, a running footer) must pair with the copy in its own row
@@ -592,7 +613,7 @@ public final class LayoutComparison {
 			p.cand = best;
 			p.windowed = true;
 			p.samePage = l.page == best.page;
-			p.dy = best.y - l.y;
+			p.dy = best.y - refY(l);
 			p.dx = best.x0 - l.x0;
 			r.pairs.add(p);
 			r.matched++;
