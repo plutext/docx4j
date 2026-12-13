@@ -1290,9 +1290,11 @@ paragraph before; the items; the paragraph after):
   (ln04, as ln01). **Word for Windows and Word for Mac part on a restart** (ln02: the second
   `w:num` with `w:lvlOverride/w:startOverride`, its labels 1, 2, 1, 2): Windows still sets one
   list, as ln01 to the hundredth; Mac sets two, 134.16 148.80, 177.60 192.24; 219.12 (it
-  agrees with Windows within 0.05 on the other four). docx4j follows Word for Windows: the
-  key is the abstract numbering's id (`XsltFOFunctions.listKey`), and it is within 0.15 of
-  each item. (Its first build took the `w:numId`, which split ln01 and ln05; its second split
+  agrees with Windows within 0.05 on the other four; WD-014). **docx4j follows each target**:
+  the key is the abstract numbering's id (`XsltFOFunctions.listKey`), and under the Mac target
+  (`docx4j.convert.out.fo.comments.target=mac`, or the conversion's own setting) the `w:num`'s
+  with it where that num carries a `w:startOverride` at any level, so that ln02 is two lists
+  there. It is within 0.15 of each item under both. (Its first build took the `w:numId`, which split ln01 and ln05; its second split
   at a restart, as Mac does.)
 - **Each side by itself**: an automatic space after goes though the next item's space before
   is not automatic (t2l04), and an automatic space before goes beside a stated space after,

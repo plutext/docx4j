@@ -108,12 +108,16 @@ public class XsltFOFunctions {
 	 * 14.64 apart throughout, numbered 1 to 4 (ln01; ln05 with automatic space after only); two abstractNums,
 	 * 28.80 between the two (ln03).  Where the second w:num restarts the count ({@code w:lvlOverride/
 	 * w:startOverride}, ln02) Word for Windows still sets one list, 14.64 throughout, its labels 1, 2, 1, 2 - and
-	 * Word for Mac two, 28.80 between them.  docx4j follows Word for Windows: the key is the abstractNum's id.
+	 * Word for Mac two, 28.80 between them (WD-014).  docx4j follows the Word it is asked for
+	 * (CommentMarkup.target: Word for Windows unless the conversion's target is "mac"): the key is the abstractNum's
+	 * id, and under the Mac target the w:num's with it where that num carries a w:startOverride at any level.
+	 *
+	 * @param mac whether the conversion follows Word for Mac
 	 *
 	 * @return the key; the numId itself where the numbering part does not say; null for no numId
 	 * @since 17.3.9
 	 */
-	static String listKey(WordprocessingMLPackage wmlPackage, String numId) {
+	static String listKey(WordprocessingMLPackage wmlPackage, String numId, boolean mac) {
 		if (numId == null) return null;
 		try {
 			org.docx4j.openpackaging.parts.WordprocessingML.NumberingDefinitionsPart ndp
@@ -121,7 +125,14 @@ public class XsltFOFunctions {
 			org.docx4j.model.listnumbering.ListNumberingDefinition instance
 					= ndp == null ? null : ndp.getInstanceListDefinitions().get(numId);
 			if (instance == null || instance.getAbstractListDefinition() == null) return "num" + numId;
-			return "abstract" + instance.getAbstractListDefinition().getID();
+			String key = "abstract" + instance.getAbstractListDefinition().getID();
+			org.docx4j.wml.Numbering.Num num = instance.getNumNode();
+			if (mac && num != null) {
+				for (org.docx4j.wml.Numbering.Num.LvlOverride override : num.getLvlOverride()) {
+					if (override.getStartOverride() != null) return key + "/num" + numId;
+				}
+			}
+			return key;
 		} catch (RuntimeException e) {
 			return "num" + numId;
 		}
@@ -2479,7 +2490,10 @@ public class XsltFOFunctions {
 				if (foListBlock!=null) {
 					foBlockElement.setAttribute(WordLayoutFixups.HINT_LIST, "1");
 					// which list: automatic spacing goes between two items of one list only (17.3.9)
-					String listId = listKey(wmlPackage, numIdVal(pPr));
+					boolean mac = org.docx4j.convert.out.fo.comments.CommentMarkup.target(
+							settings instanceof org.docx4j.convert.out.FOSettings ? (org.docx4j.convert.out.FOSettings) settings : null)
+							== org.docx4j.convert.out.fo.comments.MarkupGeometry.Target.MAC;
+					String listId = listKey(wmlPackage, numIdVal(pPr), mac);
 					if (listId != null) foBlockElement.setAttribute(WordLayoutFixups.HINT_LIST_ID, listId);
 				}
 				// a w:pageBreakBefore the paragraph states itself, as against one its style
