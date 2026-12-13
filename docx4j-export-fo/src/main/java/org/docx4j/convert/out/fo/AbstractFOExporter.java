@@ -200,9 +200,14 @@ public abstract class AbstractFOExporter extends AbstractWmlExporter<FOSettings,
 				// Word's page-level spacing rules (hard page breaks, section starts, cell edges);
 		// see WordLayoutFixups.  @since 17.0.5
 				if (WordLayoutFixups.isEnabled()) {
+			// the tracked changes' markers are out of the FO while the rules run (each an XML comment in its place), so
+			// that a rule asking whether a block is empty, or what its first or last child is, is answered as it would
+			// be without them (CR-100 phase 7; gate x766)
+			foDocument = org.docx4j.convert.out.fo.comments.ChangeBars.hideMarkers(foDocument);
 			foDocument = WordLayoutFixups.apply(foDocument,
 					foConversionContext.getCompatibilityOptions(),
 					org.docx4j.model.HyphenationSettings.of(foConversionContext.getWmlPackage()));
+			foDocument = org.docx4j.convert.out.fo.comments.ChangeBars.showMarkers(foDocument);
 		}
 		if (log.isDebugEnabled()) {
 			log.debug(foDocument);

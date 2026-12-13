@@ -150,11 +150,73 @@ public class RevisionMarksFoTest {
 					continue;
 				}
 				assertTrue(probe + ": markers", markers(marked) > 0);
-				// an empty paragraph that is a change (bars' B10, an inserted empty paragraph) holds markers, so its block
-				// is written as one with content: white-space-collapse="false" as well, and drawn the same
-				String collapse = " white-space-collapse=\"false\"";
-				assertEquals(probe + ": the FO without its markers", plain.replace(collapse, ""),
-						withoutMarkers(marked).replace(collapse, ""));
+				assertEquals(probe + ": the FO without its markers", plain, withoutMarkers(marked));
+			}
+		}
+	}
+
+	private static final String W = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+	private static final String REV = " w:id=\"1\" w:author=\"Rev One\" w:date=\"2026-12-14T00:00:00Z\"";
+	private static final String INSERTED_MARK = "<w:pPr><w:rPr><w:ins" + REV + "/></w:rPr></w:pPr>";
+	private static final String PAGE_BREAK = "<w:r><w:br w:type=\"page\"/></w:r>";
+
+	private static String r(String t) {
+		return "<w:r><w:t xml:space=\"preserve\">" + t + "</w:t></w:r>";
+	}
+
+	private static String ins(String runs) {
+		return "<w:ins" + REV + ">" + runs + "</w:ins>";
+	}
+
+	private static String foOf(String bodyXml, int flags, Boolean bars) throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		Object body = org.docx4j.XmlUtils.unmarshalString("<w:body " + W + ">" + bodyXml + "</w:body>");
+		for (Object o : ((org.docx4j.wml.Body) org.docx4j.XmlUtils.unwrap(body)).getContent()) {
+			pkg.getMainDocumentPart().getContent().add(o);
+		}
+		FOSettings settings = Docx4J.createFOSettings();
+		settings.setChangeBars(bars);
+		settings.setOpcPackage(pkg);
+		settings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
+		ByteArrayOutputStream os = new ByteArrayOutputStream();
+		Docx4J.toFO(settings, os, flags);
+		return os.toString("UTF-8");
+	}
+
+	/**
+	 * The shapes whose markers moved text in gate x766 (the ndb's 8545b37ca3 and 58d11506a5, two pages more; e1047ee31c
+	 * and others, empty changed paragraphs): with the bars on, the FO is the FO with them off but for the markers.
+	 * <ul>
+	 * <li>an empty paragraph whose mark is inserted, between paragraphs and last in the body;</li>
+	 * <li>a paragraph that is only a page break, the break and the mark inserted, between paragraphs and last;</li>
+	 * <li>an insertion holding its paragraph's text and the page break that closes it;</li>
+	 * <li>an insertion that is the closing page break alone, after unchanged text;</li>
+	 * <li>a paragraph opening with an inserted page break, text after it.</li>
+	 * </ul>
+	 */
+	@Test
+	public void markersLeaveEmptyAndBreakOnlyParagraphsAsTheyWere() throws Exception {
+		String before = "<w:p>" + r("Before.") + "</w:p>", after = "<w:p>" + r("After.") + "</w:p>";
+		String empty = "<w:p>" + INSERTED_MARK + "</w:p>";
+		String breakOnly = "<w:p>" + INSERTED_MARK + ins(PAGE_BREAK) + "</w:p>";
+		String[][] shapes = {
+			{ "an empty inserted paragraph", before + empty + after },
+			{ "an empty inserted paragraph, last", before + empty },
+			{ "two empty inserted paragraphs", before + empty + empty + after },
+			{ "an inserted break-only paragraph", before + breakOnly + after },
+			{ "an inserted break-only paragraph, last", before + breakOnly },
+			{ "an inserted break-only paragraph, then an empty inserted one, last", before + breakOnly + empty },
+			{ "an insertion holding the closing break", before + "<w:p>" + r("Kept ") + ins(r("inserted") + PAGE_BREAK) + "</w:p>" + after },
+			{ "the closing break alone inserted", before + "<w:p>" + r("Kept.") + ins(PAGE_BREAK) + "</w:p>" + after },
+			{ "an inserted opening break", before + "<w:p>" + ins(PAGE_BREAK) + r("Text after the break.") + "</w:p>" + after },
+		};
+		for (int flags : ROUTES) {
+			for (String[] shape : shapes) {
+				hooks();
+				String off = foOf(shape[1], flags, Boolean.FALSE);
+				String on = foOf(shape[1], flags, null);
+				assertTrue(shape[0] + ": markers", markers(on) > 0);
+				assertEquals(shape[0] + (flags == Docx4J.FLAG_EXPORT_PREFER_XSL ? " (XSLT)" : " (visitor)"), off, withoutMarkers(on));
 			}
 		}
 	}

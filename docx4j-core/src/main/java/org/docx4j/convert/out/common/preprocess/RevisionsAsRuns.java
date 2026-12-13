@@ -96,10 +96,12 @@ public class RevisionsAsRuns {
 	public static final String DELETED_COLOR = "FF0000";
 
 	/**
-	 * The ids of the markers written where a change bar's lines are found ({@link Options#markers}): a
-	 * {@code w:commentRangeStart} and a {@code w:commentRangeEnd} of one id, this or greater, around what a revision
-	 * held, or a {@code w:commentRangeEnd} alone at the end of a paragraph whose mark is revised.  No comment has
-	 * such an id (Word numbers comments from 0), and no reference names it, so nothing reads it as a comment's.
+	 * The ids of the markers written where a change bar's lines are found ({@link Options#markers}), this or greater:
+	 * a {@code w:bookmarkEnd} before and another after what a revision held (an even id the start, the next odd one
+	 * the end), or an end alone at the end of a paragraph whose mark is revised.  A bookmark's end, because the
+	 * conversion's rules already take one for nothing: a paragraph holding only such ends is as empty, and as much
+	 * only-a-page-break, as it was (a {@code w:commentRangeStart}, the markers' first form, was content to the section
+	 * wrappers: gate x766).  No bookmark has such an id, and no start names it.
 	 */
 	public static final int MARKER_ID_BASE = 0x40000000;
 
@@ -214,10 +216,11 @@ public class RevisionsAsRuns {
 				// the paragraph's own extent, for its first and last lines
 				int id = options.nextParagraph++;
 				Object start = marker(true, id), end = marker(false, id);
-				((Child) start).setParent(p);
-				((Child) end).setParent(p);
+				((Child) XmlUtils.unwrap(start)).setParent(p);
+				((Child) XmlUtils.unwrap(end)).setParent(p);
 				p.getContent().add(0, start);
 				p.getContent().add(endOfText(p), end);
+				keepMarkersWithText(p.getContent());
 			}
 		}
 		return n;
@@ -254,8 +257,8 @@ public class RevisionsAsRuns {
 						&& ((R) v).getRPr() != null && ((R) v).getRPr().getRPrChange() != null) {
 					int id = options.next++;
 					Object start = marker(true, id), end = marker(false, id);
-					((Child) start).setParent(container);
-					((Child) end).setParent(container);
+					((Child) XmlUtils.unwrap(start)).setParent(container);
+					((Child) XmlUtils.unwrap(end)).setParent(container);
 					content.add(i, start);
 					content.add(i + 2, end);
 					i += 2;
@@ -273,16 +276,33 @@ public class RevisionsAsRuns {
 		return n;
 	}
 
-	/** A marker of a change's place: the start or the end of the range {@code id}. */
+	/**
+	 * A marker of a change's place: the start or the end of the range {@code id} (a number from
+	 * {@link #MARKER_ID_BASE} or from {@link #PARAGRAPH_MARKER_ID_BASE}), as a {@code w:bookmarkEnd} whose id is
+	 * {@link #markerId}.
+	 */
 	private static Object marker(boolean start, int id) {
-		if (start) {
-			org.docx4j.wml.CommentRangeStart s = Context.getWmlObjectFactory().createCommentRangeStart();
-			s.setId(java.math.BigInteger.valueOf(id));
-			return s;
-		}
-		org.docx4j.wml.CommentRangeEnd e = Context.getWmlObjectFactory().createCommentRangeEnd();
-		e.setId(java.math.BigInteger.valueOf(id));
-		return e;
+		org.docx4j.wml.CTMarkupRange m = Context.getWmlObjectFactory().createCTMarkupRange();
+		m.setId(java.math.BigInteger.valueOf(markerId(start, id)));
+		return Context.getWmlObjectFactory().createPBookmarkEnd(m);
+	}
+
+	/** The id of the start (even) or end (odd) marker of range {@code id}. */
+	static int markerId(boolean start, int id) {
+		int base = id >= PARAGRAPH_MARKER_ID_BASE ? PARAGRAPH_MARKER_ID_BASE : MARKER_ID_BASE;
+		return base + 2 * (id - base) + (start ? 0 : 1);
+	}
+
+	/**
+	 * Whether the object (as it is in a paragraph's content, or unwrapped) is one of this step's markers: a
+	 * {@code w:bookmarkEnd} with an id from {@link #MARKER_ID_BASE}.
+	 */
+	public static boolean isMarker(Object o) {
+		if (o instanceof JAXBElement && !"bookmarkEnd".equals(((JAXBElement<?>) o).getName().getLocalPart())) return false;
+		Object v = XmlUtils.unwrap(o);
+		if (v == null || v.getClass() != org.docx4j.wml.CTMarkupRange.class) return false;
+		java.math.BigInteger id = ((org.docx4j.wml.CTMarkupRange) v).getId();
+		return id != null && id.bitLength() < 32 && id.intValue() >= MARKER_ID_BASE;
 	}
 
 	/**
@@ -315,11 +335,11 @@ public class RevisionsAsRuns {
 		int id = options.next++;
 		if (whole) {
 			Object start = marker(true, id);
-			((Child) start).setParent(p);
+			((Child) XmlUtils.unwrap(start)).setParent(p);
 			p.getContent().add(0, start);
 		}
 		Object end = marker(false, id);
-		((Child) end).setParent(p);
+		((Child) XmlUtils.unwrap(end)).setParent(p);
 		p.getContent().add(endOfText(p), end);
 	}
 
@@ -337,13 +357,52 @@ public class RevisionsAsRuns {
 				at = i - 1;
 				continue;
 			}
-			if (v instanceof org.docx4j.wml.CommentRangeEnd && ((org.docx4j.wml.CommentRangeEnd) v).getId() != null
-					&& ((org.docx4j.wml.CommentRangeEnd) v).getId().intValue() >= MARKER_ID_BASE) {
-				continue; // one of ours
-			}
+			if (isMarker(content.get(i - 1))) continue; // one of ours
 			break;
 		}
 		return at;
+	}
+
+	/**
+	 * No marker left alone beyond a break: the markers after the paragraph's last break, where nothing else follows
+	 * it, go before the break (the run of breaks that closes the paragraph), and those before its first break, where
+	 * nothing else precedes it, go after.  An insertion or deletion that holds the paragraph's closing page break has
+	 * its end marker after the break, and the break's step ({@link PageBreak}) would make that marker a block of its
+	 * own on the next page: a line the paragraph doesn't have (gate x766: the ndb's 8545b37ca3 and 58d11506a5, a page
+	 * more).
+	 */
+	private static void keepMarkersWithText(List<Object> content) {
+		// the tail: the markers and breaks that close the paragraph, the markers first
+		int from = content.size();
+		boolean breaks = false;
+		while (from > 0 && (isMarker(content.get(from - 1)) || isBreakRun(content.get(from - 1)))) {
+			breaks |= isBreakRun(content.get(from - 1));
+			from--;
+		}
+		if (breaks) reorder(content, from, content.size(), true);
+		if (from == 0) return; // nothing but markers and breaks
+		// the head: the markers and breaks that open it, the breaks first
+		int to = 0;
+		breaks = false;
+		while (to < content.size() && (isMarker(content.get(to)) || isBreakRun(content.get(to)))) {
+			breaks |= isBreakRun(content.get(to));
+			to++;
+		}
+		if (breaks) reorder(content, 0, to, false);
+	}
+
+	/** The stretch's markers and its other items, each kind in its order: the markers first, or last. */
+	private static void reorder(List<Object> content, int from, int to, boolean markersFirst) {
+		List<Object> markers = new ArrayList<Object>(), others = new ArrayList<Object>();
+		for (Object o : content.subList(from, to)) (isMarker(o) ? markers : others).add(o);
+		List<Object> ordered = new ArrayList<Object>(markersFirst ? markers : others);
+		ordered.addAll(markersFirst ? others : markers);
+		for (int i = 0; i < ordered.size(); i++) content.set(from + i, ordered.get(i));
+	}
+
+	private static boolean isBreakRun(Object o) {
+		Object v = XmlUtils.unwrap(o);
+		return v instanceof R && onlyBreaks((R) v);
 	}
 
 	/** Whether the run holds a page or column break and nothing drawn. */

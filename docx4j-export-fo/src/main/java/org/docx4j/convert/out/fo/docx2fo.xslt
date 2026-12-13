@@ -1118,7 +1118,16 @@
 	</xsl:if>
 </xsl:template>
 
-<xsl:template match="w:bookmarkEnd" />
+<!-- A bookmark's end writes nothing, unless it is a tracked change's marker (an id from 0x40000000, CR-100 phase 7:
+     RevisionsAsRuns), which is written as the comments' anchors are, for its change bar. -->
+<xsl:template match="w:bookmarkEnd">
+	<xsl:if test="number(@w:id) &gt;= 1073741824 and not(parent::w:tbl or parent::w:tr)">
+		<xsl:variable name="markerId" select="java:org.docx4j.convert.out.fo.comments.CommentMarkers.markerId($conversionContext, .)" />
+		<xsl:if test="string-length($markerId) &gt; 0">
+			<fo:wrapper xmlns:docx4j="http://docx4j.org/fop/word-layout" id="{$markerId}" docx4j:anchor="true" />
+		</xsl:if>
+	</xsl:if>
+</xsl:template>
 
 
   <!-- In a note's body, a reference to a note is written as nothing: no mark, no note, and no number used, as

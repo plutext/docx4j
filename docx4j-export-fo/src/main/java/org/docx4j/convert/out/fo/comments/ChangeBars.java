@@ -81,8 +81,10 @@ import org.w3c.dom.Node;
  * </ul>
  *
  * <p><b>How it is drawn:</b> the preprocess step that writes the revisions as runs
- * ({@link RevisionsAsRuns}) leaves a marker at each change's start and end, written to the FO as the comments'
- * anchors are ({@link CommentMarkers}); the renderer reports each marker's page and line (the fork's
+ * ({@link RevisionsAsRuns}) leaves a marker at each change's start and end (a {@code w:bookmarkEnd} of an id no
+ * bookmark has, which the conversion's rules take for nothing), written to the FO as the comments' anchors are
+ * ({@link CommentMarkers}), and out of the FO while the Word layout rules run ({@link #hideMarkers}); the renderer
+ * reports each marker's page and line (the fork's
  * {@code anchor-positions}); each page's bars are then fixed containers in its overlay ({@code page-overlays}), as
  * the balloons' brackets are, so the layout doesn't change. On a renderer without those hooks no marker is written
  * and no bar drawn.</p>
@@ -179,16 +181,9 @@ public final class ChangeBars {
 		return out;
 	}
 
-	/** Whether a comment range's id is a change marker's ({@link RevisionsAsRuns#MARKER_ID_BASE}). */
-	public static boolean isMarker(int id) {
-		return id >= RevisionsAsRuns.MARKER_ID_BASE;
-	}
-
-	/** Whether the JAXB object is a change marker. */
+	/** Whether the JAXB object is a change marker ({@link RevisionsAsRuns#isMarker}). */
 	public static boolean isMarker(Object o) {
-		java.math.BigInteger id = o instanceof org.docx4j.wml.CommentRangeStart ? ((org.docx4j.wml.CommentRangeStart) o).getId()
-				: o instanceof org.docx4j.wml.CommentRangeEnd ? ((org.docx4j.wml.CommentRangeEnd) o).getId() : null;
-		return id != null && id.bitLength() < 32 && isMarker(id.intValue());
+		return RevisionsAsRuns.isMarker(o);
 	}
 
 	/** Whether an FO id is a change marker's. */
@@ -197,16 +192,75 @@ public final class ChangeBars {
 	}
 
 	/**
-	 * The FO id of the change marker {@code id} ({@code kind} start or end), claimed; null where none is written: in a
-	 * text box or a field's instruction (Word's bars there aren't measured).
+	 * The FO id of the change marker whose {@code w:bookmarkEnd} has this id, claimed; null where none is written: in
+	 * a text box or a field's instruction (Word's bars there aren't measured).
 	 */
-	static String claim(AbstractWmlConversionContext context, String kind, int id) {
-		if (!"start".equals(kind) && !"end".equals(kind)) return null;
+	static String claim(AbstractWmlConversionContext context, int id) {
+		if (id < RevisionsAsRuns.MARKER_ID_BASE) return null;
 		if (context.isInTextBox() || context.isInComplexFieldDefinition()) return null;
-		String markerId = id >= RevisionsAsRuns.PARAGRAPH_MARKER_ID_BASE
-				? PARAGRAPH_ID_PREFIX + (id - RevisionsAsRuns.PARAGRAPH_MARKER_ID_BASE) + "-" + kind
-				: ID_PREFIX + (id - RevisionsAsRuns.MARKER_ID_BASE) + "-" + kind;
+		boolean paragraph = id >= RevisionsAsRuns.PARAGRAPH_MARKER_ID_BASE;
+		int n = id - (paragraph ? RevisionsAsRuns.PARAGRAPH_MARKER_ID_BASE : RevisionsAsRuns.MARKER_ID_BASE);
+		String markerId = (paragraph ? PARAGRAPH_ID_PREFIX : ID_PREFIX) + (n / 2) + (n % 2 == 0 ? "-start" : "-end");
 		return context.claimId(markerId) ? markerId : null;
+	}
+
+	/** Whether the FO node is a change marker: an empty fo:wrapper with a marker's id. The rules that ask whether a
+	 *  paragraph's content is empty ask this first, so that a marker doesn't make an empty paragraph a full one. */
+	public static boolean isMarkerElement(Node n) {
+		return n instanceof Element && "wrapper".equals(n.getLocalName()) && !n.hasChildNodes()
+				&& isMarkerId(((Element) n).getAttribute("id"));
+	}
+
+	private static final java.util.regex.Pattern MARKER = java.util.regex.Pattern.compile(
+			"<(?:fo:)?wrapper [^>]*\\bid=\"(" + ID_PREFIX + "p?\\d+-(?:start|end))\"[^>]*/>");
+	private static final java.util.regex.Pattern HIDDEN = java.util.regex.Pattern.compile(
+			"<!--(" + ID_PREFIX + "p?\\d+-(?:start|end))-->");
+
+	/**
+	 * The FO with each change marker as an XML comment naming it, for the Word layout rules' pass
+	 * ({@code WordLayoutFixups}): the rules read the FO's structure (whether a block is empty, what a block's first
+	 * and last children are, what follows a break), and a marker element in a block changed their answers: a
+	 * break-only changed paragraph was a page of its own, an empty changed paragraph took another line (gate x766).
+	 * {@link #showMarkers} puts them back.
+	 */
+	public static String hideMarkers(String fo) {
+		if (fo == null || fo.indexOf(ID_PREFIX) < 0) return fo;
+		return MARKER.matcher(fo).replaceAll("<!--$1-->");
+	}
+
+	/** The markers {@link #hideMarkers} hid, written again where their comments are now. */
+	public static String showMarkers(String fo) {
+		if (fo == null || fo.indexOf("<!--" + ID_PREFIX) < 0) return fo;
+		return HIDDEN.matcher(fo).replaceAll("<fo:wrapper xmlns:fo=\"" + FO_NS + "\" xmlns:docx4j=\""
+				+ CommentMarkers.WORD_LAYOUT_NS + "\" id=\"$1\" docx4j:anchor=\"true\"/>");
+	}
+
+	/** Whether the result fragment of a paragraph's content holds change markers and nothing else. */
+	public static boolean holdsOnlyMarkers(Node n) {
+		if (n == null) return false;
+		int markers = 0;
+		for (Node c = n.getFirstChild(); c != null; c = c.getNextSibling()) {
+			if (c.getNodeType() == Node.TEXT_NODE && c.getNodeValue().isEmpty()) continue;
+			if (!(c instanceof Element) || !"wrapper".equals(c.getLocalName()) || c.hasChildNodes()
+					|| !isMarkerId(((Element) c).getAttribute("id"))) {
+				return false;
+			}
+			markers++;
+		}
+		return markers > 0;
+	}
+
+	/** The fragment's change markers, written anew as the block's first children (in its own document). */
+	public static void copyMarkers(Node n, Element block) {
+		Node first = block.getFirstChild();
+		for (Node c = n.getFirstChild(); c != null; c = c.getNextSibling()) {
+			if (!(c instanceof Element)) continue;
+			Element w = block.getOwnerDocument().createElementNS(FO_NS, "fo:wrapper");
+			w.setAttribute("id", ((Element) c).getAttribute("id"));
+			w.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns:docx4j", CommentMarkers.WORD_LAYOUT_NS);
+			w.setAttributeNS(CommentMarkers.WORD_LAYOUT_NS, "docx4j:anchor", "true");
+			block.insertBefore(w, first);
+		}
 	}
 
 	/** Whether this render draws bars: asked, markers in the FO, and the renderer's hooks. */

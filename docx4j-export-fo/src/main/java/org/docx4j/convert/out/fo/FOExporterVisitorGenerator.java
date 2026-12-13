@@ -95,14 +95,22 @@ public class FOExporterVisitorGenerator extends AbstractVisitorExporterGenerator
 			handleP((P)o);
 			return null;
 
-		} else if ((o instanceof org.docx4j.wml.CommentRangeStart || o instanceof org.docx4j.wml.CommentRangeEnd
+		} else if (((o instanceof org.docx4j.wml.CommentRangeStart || o instanceof org.docx4j.wml.CommentRangeEnd
 				|| o instanceof org.docx4j.wml.R.CommentReference)
-				&& org.docx4j.convert.out.fo.comments.CommentMarkers.marks(conversionContext, o)) {
+				&& org.docx4j.convert.out.fo.comments.CommentMarkers.active(conversionContext))
+				|| org.docx4j.convert.out.fo.comments.ChangeBars.isMarker(o)) {
 
 			// a tracked change's marker, for its bar (CR-100 phase 7), or
 			// a comment balloon's anchor, where balloons are drawn (CR-100 phase 2b; the XSLT's template for these
 			// elements writes the same); never among a table's rows, where FO takes no inline
 			Node parent = getCurrentParent();
+			if (org.docx4j.convert.out.fo.comments.ChangeBars.isMarker(o)
+					&& ((org.jvnet.jaxb.lang.Child) o).getParent() instanceof P) {
+				// a change's marker stands between the paragraph's runs, as the XSLT writes it, not inside the inline of
+				// the run before it (the current parent): there it kept an empty run's inline, which is dropped
+				// otherwise, and a line moved (gate x766, the ndb's 8ee210e927)
+				parent = currentP != null ? currentP : parentNode;
+			}
 			if (parent != null && org.docx4j.convert.out.fo.comments.CommentMarkers.inFlow(o)
 					&& org.docx4j.convert.out.fo.comments.CommentMarkers.canHold(parent)) {
 				// made in the parent's own document: a table cell's content is built in one of its own

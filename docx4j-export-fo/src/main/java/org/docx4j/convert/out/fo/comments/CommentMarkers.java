@@ -142,6 +142,10 @@ public final class CommentMarkers {
 		} else if (o instanceof org.docx4j.wml.R.CommentReference) {
 			kind = "ref";
 			id = ((org.docx4j.wml.R.CommentReference) o).getId();
+		} else if (ChangeBars.isMarker(o)) {
+			// a tracked change's marker, for its bar (CR-100 phase 7): a w:bookmarkEnd of an id no bookmark has
+			String markerId = ChangeBars.claim(context, ((org.docx4j.wml.CTMarkupRange) o).getId().intValue());
+			return markerId == null ? null : wrapper(doc, markerId);
 		} else {
 			return null;
 		}
@@ -150,8 +154,6 @@ public final class CommentMarkers {
 
 	/** The marker's id where one is written here, claimed for it; null where none is. Both routes go through it. */
 	private static String claim(AbstractWmlConversionContext context, String kind, int id) {
-		// a tracked change's marker, for its bar (CR-100 phase 7): the same element, an id no comment has
-		if (ChangeBars.isMarker(id)) return ChangeBars.claim(context, kind, id);
 		if (id < 0 || !markedComments(context).contains(id)) return null;
 		if (context.isInNote() || context.isInTextBox() || context.isInComplexFieldDefinition()) return null;
 		String markerId = ID_PREFIX + id + "-" + kind;
@@ -162,6 +164,10 @@ public final class CommentMarkers {
 	private static Element marker(AbstractWmlConversionContext context, Document doc, String kind, int id) {
 		String markerId = claim(context, kind, id);
 		if (markerId == null) return null;
+		return wrapper(doc, markerId);
+	}
+
+	private static Element wrapper(Document doc, String markerId) {
 		Element w = doc.createElementNS(FO_NS, "fo:wrapper");
 		w.setAttribute("id", markerId);
 		w.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns:docx4j", WORD_LAYOUT_NS);
@@ -239,8 +245,17 @@ public final class CommentMarkers {
 		String local = n.getLocalName();
 		String kind = "commentRangeStart".equals(local) ? "start" : "commentRangeEnd".equals(local) ? "end"
 				: "commentReference".equals(local) ? "ref" : null;
-		if (kind == null) return "";
 		String idAttr = ((Element) n).getAttributeNS("http://schemas.openxmlformats.org/wordprocessingml/2006/main", "id");
+		if ("bookmarkEnd".equals(local)) {
+			// a tracked change's marker (CR-100 phase 7); any other bookmark's end writes nothing
+			try {
+				String id = ChangeBars.claim(context, Integer.parseInt(idAttr.trim()));
+				return id == null ? "" : id;
+			} catch (NumberFormatException e) {
+				return "";
+			}
+		}
+		if (kind == null) return "";
 		try {
 			String id = claim(context, kind, Integer.parseInt(idAttr.trim()));
 			return id == null ? "" : id;

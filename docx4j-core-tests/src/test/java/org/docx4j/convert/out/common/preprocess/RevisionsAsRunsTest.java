@@ -323,11 +323,27 @@ public class RevisionsAsRunsTest {
 		assertNull(run(p.getContent().get(1)).getRPr());
 	}
 
+	/** A marker's raw id (a w:bookmarkEnd's), or -1. */
+	private static int raw(Object o) {
+		return RevisionsAsRuns.isMarker(o) ? ((org.docx4j.wml.CTMarkupRange) XmlUtils.unwrap(o)).getId().intValue() : -1;
+	}
+
+	/** The range a marker belongs to (its base and number), or -1: a range's start has an even raw id, its end the
+	 *  next odd one. */
 	private static int id(Object o) {
-		Object v = XmlUtils.unwrap(o);
-		if (v instanceof org.docx4j.wml.CommentRangeStart) return ((org.docx4j.wml.CommentRangeStart) v).getId().intValue();
-		if (v instanceof org.docx4j.wml.CommentRangeEnd) return ((org.docx4j.wml.CommentRangeEnd) v).getId().intValue();
-		return -1;
+		int raw = raw(o);
+		if (raw < 0) return -1;
+		int base = raw >= RevisionsAsRuns.PARAGRAPH_MARKER_ID_BASE ? RevisionsAsRuns.PARAGRAPH_MARKER_ID_BASE
+				: RevisionsAsRuns.MARKER_ID_BASE;
+		return base + (raw - base) / 2;
+	}
+
+	private static boolean isStart(Object o) {
+		return raw(o) >= 0 && raw(o) % 2 == 0;
+	}
+
+	private static boolean isEnd(Object o) {
+		return raw(o) >= 0 && raw(o) % 2 == 1;
 	}
 
 	/** Each change between a start and an end marker, the paragraph between its own; the colours as without. */
@@ -340,13 +356,14 @@ public class RevisionsAsRunsTest {
 		List<Object> c = p.getContent();
 		assertEquals(11, c.size());
 		int para = RevisionsAsRuns.PARAGRAPH_MARKER_ID_BASE, first = RevisionsAsRuns.MARKER_ID_BASE;
-		assertTrue(XmlUtils.unwrap(c.get(0)) instanceof org.docx4j.wml.CommentRangeStart);
+		assertTrue(isStart(c.get(0)));
 		assertEquals(para, id(c.get(0)));
+		assertTrue(isEnd(c.get(10)));
 		assertEquals(para, id(c.get(10)));
-		assertTrue(XmlUtils.unwrap(c.get(2)) instanceof org.docx4j.wml.CommentRangeStart);
+		assertTrue(isStart(c.get(2)));
 		assertEquals(first, id(c.get(2)));
 		assertEquals(RevisionsAsRuns.INSERTED_COLOR, run(c.get(3)).getRPr().getColor().getVal());
-		assertTrue(XmlUtils.unwrap(c.get(4)) instanceof org.docx4j.wml.CommentRangeEnd);
+		assertTrue(isEnd(c.get(4)));
 		assertEquals(first, id(c.get(4)));
 		assertEquals(first + 1, id(c.get(6)));
 		assertEquals(first + 1, id(c.get(8)));
@@ -406,5 +423,38 @@ public class RevisionsAsRunsTest {
 		features.add(ConversionFeatures.PP_FO_REVISIONS_AS_WORD_FOR_MAC);
 		o = RevisionsAsRuns.Options.of(features, pkg);
 		assertTrue(o.markers && o.formattingMarkers && o.movesInAuthorInk);
+	}
+
+	/**
+	 * No marker is left alone beyond a break: an insertion holding its paragraph's closing page break has its end
+	 * marker before the break, and one opening the paragraph with a break its start marker after it (gate x766: the
+	 * break's step made a marker after the break a block of its own, a page more in two ndb documents).
+	 */
+	@Test
+	public void markersStayOnTheTextsSideOfAClosingOrOpeningBreak() throws Exception {
+		String br = "<w:r><w:br w:type=\"page\"/></w:r>";
+		RevisionsAsRuns.Options o = new RevisionsAsRuns.Options();
+		o.markers = true;
+		P p = p(r("kept ") + rev("ins", "Rev One", r("inserted") + br));
+		RevisionsAsRuns.process(p, o);
+		List<Object> c = p.getContent();
+		assertTrue("the break last: " + XmlUtils.marshaltoString(p, true), XmlUtils.unwrap(c.get(c.size() - 1)) instanceof R);
+		assertTrue(id(c.get(c.size() - 2)) >= RevisionsAsRuns.MARKER_ID_BASE);
+		assertEquals(7, c.size());
+
+		// a paragraph that is only its break, the break inserted: every marker before the break
+		p = p(rev("ins", "Rev One", br));
+		RevisionsAsRuns.process(p, o);
+		c = p.getContent();
+		assertEquals(5, c.size());
+		for (int i = 0; i < 4; i++) assertTrue(id(c.get(i)) >= RevisionsAsRuns.MARKER_ID_BASE);
+		assertTrue(XmlUtils.unwrap(c.get(4)) instanceof R);
+
+		// an inserted break opening the paragraph: the markers that would precede it follow it
+		p = p(rev("ins", "Rev One", br) + r("text after"));
+		RevisionsAsRuns.process(p, o);
+		c = p.getContent();
+		assertTrue("the break first: " + XmlUtils.marshaltoString(p, true), XmlUtils.unwrap(c.get(0)) instanceof R);
+		assertTrue(XmlUtils.unwrap(c.get(c.size() - 2)) instanceof R);
 	}
 }

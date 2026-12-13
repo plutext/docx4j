@@ -2227,6 +2227,7 @@ public class XsltFOFunctions {
 	private static boolean isEmptyContent(Node childResults) {
 		if (childResults==null) return true;
 		for (Node n = childResults.getFirstChild(); n!=null; n = n.getNextSibling()) {
+			if (org.docx4j.convert.out.fo.comments.ChangeBars.isMarkerElement(n)) continue; // a tracked change's marker is nothing (CR-100 phase 7)
 			if (n.getNodeType()==Node.ELEMENT_NODE) return false;
 			if (n.getNodeType()==Node.TEXT_NODE || n.getNodeType()==Node.CDATA_SECTION_NODE) {
 				String v = n.getNodeValue();
@@ -2558,7 +2559,10 @@ public class XsltFOFunctions {
 			// Handle empty case - want the block to be preserved!
 			// (an inline label is content of its own: the paragraph mark's placeholder
 			//  would overwrite it, @since 17.1.0)
-			if (n.getChildNodes().getLength()==0 && !foBlockElement.hasChildNodes()) {
+			// (a paragraph holding nothing but a tracked change's markers, an inserted empty paragraph's, is as empty as
+			//  it was: its block is the empty paragraph's, the markers in front of the mark's space; CR-100 phase 7)
+			boolean markersOnly = org.docx4j.convert.out.fo.comments.ChangeBars.holdsOnlyMarkers(n);
+			if ((n.getChildNodes().getLength()==0 || markersOnly) && !foBlockElement.hasChildNodes()) {
 				
 				((Element)foBlockElement).setAttribute( "white-space-treatment", "preserve");
 				
@@ -2580,6 +2584,7 @@ public class XsltFOFunctions {
 				applyEmptyParagraphLineHeight(foBlockElement, fontFamily, pPr,
 						(rPrParagraphMark!=null ? rPrParagraphMark : rPr),
 						runFontSelector==null ? null : runFontSelector.lineMetricsFontName(rPrParagraphMark!=null ? rPrParagraphMark : rPr));
+				if (markersOnly) org.docx4j.convert.out.fo.comments.ChangeBars.copyMarkers(n, (Element) foBlockElement);
 			} else {
 			
 	            /* Word renders every space in a run of spaces (documents use them to

@@ -1804,8 +1804,9 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
        draws moves (green and doubled; under the `mac` target in their author's ink, as the Mac's moves take its
        insertions' colour). A `w:delText`'s own inline says `color="inherit"` there, `red` otherwise. With `fixed`,
        nothing changes.
-     - **The bars:** the same step leaves a marker at each change's start and end (`PP_FO_CHANGE_BAR_MARKERS`: a
-       `w:commentRangeStart` and `w:commentRangeEnd` of an id no comment has, from 0x40000000), and at the start and
+     - **The bars:** the same step leaves a marker at each change's start and end (`PP_FO_CHANGE_BAR_MARKERS`: two
+       `w:bookmarkEnd` of ids no bookmark has, from 0x40000000, even the start and odd the end; first built as
+       `w:commentRangeStart` and `w:commentRangeEnd`, changed after gate x766, below), and at the start and
        end of each paragraph holding one (from 0x60000000, to tell its first and last lines); both routes write them
        as the comments' anchors are (`<fo:wrapper id="docx4j-revision-..." docx4j:anchor="true"/>`); a layout reports
        their lines (the balloons' own where there is one, so a document with both takes no extra layout; else one
@@ -1821,6 +1822,39 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
          within 0.36 (docx4j's lines are 15.869 apart, Word's 15.84; the footer's own place); every mark's ink Word's.
        - `mac`: the same bars as the Mac's, 48, the formatting changes' included; x exact; tops and bottoms within
          0.24. The inks are the palette's, not the Mac's B5082E.
+     - **Gate x766 and what it changed** (2026-12-14; fs91 against x764, r142, the defaults: `fixed`, bars on; Jason:
+       "yes" to fixing the page-count movers and re-gating):
+       - **What the gate showed:** the corpora and the CR-100 probes unmoved; one probe down
+         (cell-emergency-break-runs, 1.0 to 0.9583); the ndb's re-saves 76 changed, 21 down and 8 up; the commented
+         set 33 changed, 7 down. The 17 probes' check (every line where it was) had not met these shapes.
+       - **The cause:** the markers were elements in the paragraph's content, and rules that read the content's shape
+         answered differently with them there:
+         - the section wrappers took a `w:commentRangeStart` for content, so a section's closing empty paragraph, a
+           change, was written where it is dropped (the ndb's 8545b37ca3 and 58d11506a5, 3 pages to 5);
+         - an insertion holding its paragraph's closing page break had its end marker after the break, which the
+           break's step made a block of its own on the next page;
+         - an empty changed paragraph's block was written as one with content;
+         - the visitor put a marker inside the inline of the run before it (its "current parent"), which kept an
+           empty run's inline that is dropped otherwise (8ee210e927, lines 29pt lower);
+         - the Word layout rules (`WordLayoutFixups`) ask whether a block is empty and what its first and last
+           children are.
+       - **The fixes:**
+         - the markers are `w:bookmarkEnd` elements, which the conversion's rules already take for nothing
+           (`RevisionsAsRuns.isMarker`);
+         - no marker is left alone beyond a break: those after the paragraph's closing break go before it, those
+           before its opening break after it (`RevisionsAsRuns.keepMarkersWithText`);
+         - a paragraph whose content is markers only is written as the empty paragraph it is, the markers in front of
+           its mark's space (`XsltFOFunctions.createBlockForPPr`, `ChangeBars.holdsOnlyMarkers`);
+         - the visitor writes a marker between the paragraph's runs, as the XSLT does;
+         - while the Word layout rules run, each marker is an XML comment in its place (`ChangeBars.hideMarkers`,
+           `showMarkers`).
+       - **What remains** (the changed documents rendered here, bars off against on; §5): no page-count change; the
+         rest are in the renderer, with the FO the same but for the markers: a marker at a run seam inside a word
+         changes where an emergency break falls in a cell a few characters wide (cell-emergency-break-runs; the ndb's
+         aeb0ace263, a line more), line widths differ by a few hundredths of a point where a marker stands in justified
+         or tabbed text, and one document's first page takes its anchored boxes where they went to the second
+         (e1047ee31c). They go when the bars are placed from the renderer's reports of marked inlines' lines, with no
+         marker element at all (fork fop/CR-088's `anchor-lines`).
      - **Not built, and why:**
        - **A change over a page break or over columns** (bars-page-break's PB1) is barred beside its first and its
          last line only, with a report entry (`render.revisions.bar_partial`): the renderer reports an id once, for
