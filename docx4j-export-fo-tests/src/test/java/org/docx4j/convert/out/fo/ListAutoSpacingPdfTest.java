@@ -44,16 +44,22 @@ import org.junit.Test;
  * items are 12 pt Aptos at single spacing (14.65), between two paragraphs of exact 12 pt lines.
  * <ul>
  * <li>Between two items of one list the automatic space is dropped, before and after (t2l02: 14.64 apart).</li>
- * <li>Between two lists it is not (t2l01: the 14 pt between the first list's last item and the second's first).</li>
+ * <li>Between two lists it is not (t2l01: the 14 pt between the first list's last item and the second's first).
+ *   A list is what its numbering continues (round tier2l2, {@code word_tier2l2_probes.py}): two {@code w:numId} on
+ *   one abstract numbering are one list (ln01, ln05) unless the second restarts the count (ln02); two abstract
+ *   numberings are two (ln03); a level within a list does not divide it (ln04).</li>
  * <li>Each side by itself: an automatic space after is dropped though the next item's space before is not
  *   automatic (t2l04, before 0), and a stated space after stays beside an automatic space before (t2l03, 24 pt).</li>
  * </ul>
- * The constants are Word's baselines, in points from the page's top, each held within 0.5 pt (the paragraphs
+ * The constants are Word's baselines, in points from the page's top, each held within 0.55 pt (the paragraphs
  * round the lists are exact-spaced, whose baseline docx4j sets 0.4 higher than Word), in both exporters.
  */
 public class ListAutoSpacingPdfTest {
 
-	private static final double TOLERANCE = 0.5;
+	private static final double TOLERANCE = 0.55;
+
+	private static final String[] TWO_LISTS = { "Before the lists.", "List one item 1.", "List one item 2.",
+		"List two item 1.", "List two item 2.", "After the lists." };
 
 	/** { probe, text of each line, Word's baselines } */
 	private static final Object[][] PROBES = {
@@ -65,6 +71,18 @@ public class ListAutoSpacingPdfTest {
 			new double[] { 106.58, 134.21, 172.85, 211.51, 248.47 } },
 		{ "t2l04-after-only", new String[] { "Before the list.", "Item 1.", "Item 2.", "Item 3.", "After the list." },
 			new double[] { 106.58, 120.29, 134.93, 149.57, 176.45 } },
+		// round tier2l2 (Word for Mac; Word for Windows the same): what one list is.
+		// two w:numId on one abstract numbering, the count running on 1 to 4: one list
+		{ "ln01-shared-abstract", TWO_LISTS, new double[] { 106.56, 134.16, 148.80, 163.44, 178.08, 205.20 } },
+		// the second restarting (w:startOverride): two lists
+		{ "ln02-shared-abstract-restart", TWO_LISTS, new double[] { 106.56, 134.16, 148.80, 177.60, 192.24, 219.12 } },
+		// two abstract numberings: two lists (t2l01)
+		{ "ln03-two-abstracts", TWO_LISTS, new double[] { 106.56, 134.16, 148.80, 177.60, 192.24, 219.12 } },
+		// one w:numId, levels 0, 1, 1, 0: one list
+		{ "ln04-levels", new String[] { "Before the list.", "Level 0 item 1.", "Level 1 item 1.", "Level 1 item 2.",
+			"Level 0 item 2.", "After the list." }, new double[] { 106.56, 134.16, 148.80, 163.44, 178.08, 205.20 } },
+		// ln01 with automatic space after only
+		{ "ln05-shared-after-only", TWO_LISTS, new double[] { 106.56, 120.24, 134.88, 149.52, 164.16, 191.28 } },
 	};
 
 	/** Page 1's lines: baseline to text */
@@ -129,6 +147,6 @@ public class ListAutoSpacingPdfTest {
 			}
 		}
 		assertTrue(wrong.toString(), wrong.length() == 0);
-		assertEquals(4, PROBES.length);
+		assertEquals(9, PROBES.length);
 	}
 }

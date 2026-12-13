@@ -1280,8 +1280,18 @@ paragraph before; the items; the paragraph after):
 
 - **Two lists**: the automatic 14pt stands between the first list's last item and the second's
   first, 28.80 apart where their own items are 14.64 (t2l01). docx4j dropped it between any
-  two list items, whichever lists they were of. A list is taken to be a `w:numId`; t2l01's
-  two are of two abstract numberings as well, so that is not told apart.
+  two list items, whichever lists they were of.
+- **A list is what its numbering continues** (round tier2l2, `word_tier2l2_probes.py`, Word
+  for Mac and Word 365 for Windows 2026-12-13; items' baselines, then the paragraph after):
+  two `w:numId` over **one** `w:abstractNum`, whose count runs on 1 to 4, are one list -
+  134.16 148.80 163.44 178.08; 205.20 (ln01), and with automatic space after only 120.24
+  134.88 149.52 164.16; 191.28 (ln05); the second `w:num` restarting the count
+  (`w:lvlOverride/w:startOverride`) makes two - 134.16 148.80, 177.60 192.24; 219.12 (ln02) -
+  as two abstract numberings do (ln03, the same); and one `w:numId` at levels 0, 1, 1, 0 is
+  one list (ln04: 134.16 148.80 163.44 178.08). docx4j 17.3.9 is within 0.15 of each item (its
+  first build took the `w:numId` for the list, which split ln01 and ln05). The key is the
+  abstract numbering's id, and the `w:num`'s too where that carries a `w:startOverride`
+  (`XsltFOFunctions.listKey`); a `w:lvlOverride` without one is not measured.
 - **Each side by itself**: an automatic space after goes though the next item's space before
   is not automatic (t2l04), and an automatic space before goes beside a stated space after,
   which stays (t2l03: 38.64 = the line and 24pt). docx4j dropped the two only together.
