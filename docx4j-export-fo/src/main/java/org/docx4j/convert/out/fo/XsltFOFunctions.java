@@ -2972,11 +2972,15 @@ public class XsltFOFunctions {
 		String ruleName;
 		switch (rule) {
 		case EXACT:
-			// the line is the given height and the text is placed in it in the font's
-			// ascent:descent ratio (measured 0.80 of the line for Liberation Serif;
-			// usWinAscent/(usWinAscent+usWinDescent) gives 0.81)
+			// the line is the given height and Word sets the baseline 0.80 of the way down it,
+			// whatever the face and the text's size (round exactgrid, 2026-12-14: Aptos, Calibri,
+			// Times New Roman, Arial, Cambria, Courier New, Georgia and Segoe UI, text 8 to 24pt on
+			// exact lines of 12 to 36pt, a line shorter than its text and a line of mixed sizes
+			// alike).  The face's usWinAscent:usWinDescent, taken until 17.3.9, agreed only where
+			// the face's ratio is near 0.80 (Liberation Serif 0.81, where it was fitted); Aptos was
+			// 0.4 to 1.1pt high, Courier New up to 2.4.
 			box = lhPt;
-			baseline = lhPt * m.winAscent / (m.winAscent + m.winDescent);
+			baseline = lhPt * 0.8;
 			ruleName = "exact";
 			break;
 		case AT_LEAST:

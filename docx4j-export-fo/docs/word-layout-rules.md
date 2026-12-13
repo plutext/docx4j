@@ -337,9 +337,12 @@ otherwise folds that glue into its boxes, so the last bullet of a page would not
 its text does). Result: baselines within 0.1pt of Word's on every prose probe, median
 0.02pt, from a median of -1.4pt.
 
-For **`exact`**, the baseline sits at `usWinAscent / (usWinAscent + usWinDescent)` of the
-box and the line is clipped to it - measured 0.80 for Liberation Serif at 9, 12 and 24pt,
-where the metric ratio gives 0.81. For **`atLeast`**, a shortfall goes above the text. An
+For **`exact`**, the baseline sits 0.80 of the way down the line, whatever the face and the
+text's size, and the line is clipped to it (round exactgrid, 2026-12-14: Aptos, Calibri, Times
+New Roman, Arial, Cambria, Courier New, Georgia and Segoe UI, text 8 to 24pt on lines of 12 to
+36pt, a line shorter than its text and a line of mixed sizes alike; `ExactLineBaselinePdfTest`).
+Until 17.3.9 docx4j took the face's `usWinAscent / (usWinAscent + usWinDescent)`, which agrees
+only for a face whose ratio is near 0.80 (Liberation Serif 0.81, on which it was fitted). For **`atLeast`**, a shortfall goes above the text. An
 `auto` multiple below 1 shrinks the box from the top. (`line-exact-atleast` within 0.1pt,
 from a 0.75pt median and 4.6pt maximum.)
 
@@ -472,11 +475,11 @@ two grid lines (39.8; a text box's title 10pt low). A CJK font's native name now
 the family the metrics table has (`RunFontSelector.lineMetricsFamily`,
 `LineMetricsNativeCjkNameTest`), and the original renders as the re-save does.
 
-Seen in the same probes and **not changed**: Word sets an exact line's baseline 12.0 below
-the top of a 15pt line for 10pt and for 14pt Aptos alike - 0.80 of the line - where docx4j
-places it by the face's ascent and descent (0.769 for Aptos: 11.54), 0.3 to 0.5 high in every
-exact-spaced probe of the rounds tier2 and tier2rm. For Liberation Serif the two agree (0.80
-measured, 0.81 by the face), which is how it was first fitted.
+Seen in the same probes: Word sets an exact line's baseline 12.0 below the top of a 15pt line
+for 10pt and for 14pt Aptos alike - 0.80 of the line - where docx4j placed it by the face's
+ascent and descent (0.769 for Aptos: 11.54). Now 0.80 for every face (§2.3, round exactgrid).
+A `w:docGrid` with no `w:type`, or type `default`, is no grid: its lines and its line units
+(`w:beforeLines`, 12pt) are as without one (exactgrid gn01 to gn03).
 
 <a id="s25"></a>
 ### 2.5 The paragraph mark

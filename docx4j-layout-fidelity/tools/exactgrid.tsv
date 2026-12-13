@@ -1,0 +1,13 @@
+set	file	note
+exactgrid	ex01-aptos	exact lines in Aptos, each pair on a page of its own
+exactgrid	ex02-calibri	exact lines in Calibri, each pair on a page of its own
+exactgrid	ex03-timesnewroman	exact lines in Times New Roman, each pair on a page of its own
+exactgrid	ex04-arial	exact lines in Arial, each pair on a page of its own
+exactgrid	ex05-cambria	exact lines in Cambria, each pair on a page of its own
+exactgrid	ex06-couriernew	exact lines in Courier New, each pair on a page of its own
+exactgrid	ex07-georgia	exact lines in Georgia, each pair on a page of its own
+exactgrid	ex08-segoeui	exact lines in Segoe UI, each pair on a page of its own
+exactgrid	gn01-grid-notype	docGrid linePitch 360, no w:type (t2g01 body)
+exactgrid	gn02-grid-default	docGrid type default, linePitch 360
+exactgrid	gn03-lines-notype	beforeLines/afterLines, docGrid linePitch 400 with no w:type
+exactgrid	gn04-grid-lines	control: docGrid type lines, linePitch 360 (as t2g01)
