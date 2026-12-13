@@ -2084,10 +2084,85 @@ public class XsltFOFunctions {
 		}
 
 		/* Now that we have pPr, we can format the block. */
-		return createBlock(context.getWmlPackage(), context.getRunFontSelector(), pStyleVal, childResults, sdt, pPrDirect, pPr, rPr, rPrParagraphMark, context.getNumberingState(),
+		DocumentFragment block = createBlock(context.getWmlPackage(), context.getRunFontSelector(), pStyleVal, childResults, sdt, pPrDirect, pPr, rPr, rPrParagraphMark, context.getNumberingState(),
 				context.getConversionSettings());
+		if (block != null && !sdt) applyDocumentGrid(context, pPr, block, context.getCellContext() != null);
+		return block;
 
     }
+
+	/**
+	 * The section's document grid ({@code w:docGrid}) and spacing in line units ({@code w:beforeLines},
+	 * {@code w:afterLines}) on a paragraph's block.
+	 *
+	 * <p><b>Spacing in line units.</b>  A {@code w:beforeLines} / {@code w:afterLines} above 0 is the paragraph's
+	 * space before / after, whatever its {@code w:before} / {@code w:after} says, in hundredths of a line; at 0
+	 * the points apply.  A line is 12pt where the section has no line grid, and the grid's pitch where it has.
+	 * Measured (round tier2, Word 365 for Windows and Word for Mac; Normal Aptos 12 at 1.16 lines, so 5.70 below a
+	 * baseline and 11.27 above the next): with no grid (t2g05), before=240 beforeLines=0 is 12pt (26.67 below a
+	 * single-spaced line), before=0 beforeLines=100 12pt (29.04), before=480 beforeLines=50 6pt (22.80, not 24),
+	 * and after=480 afterLines=50 6pt (23.04); with {@code w:docGrid w:type="lines" w:linePitch="400"} (t2g04)
+	 * the same four are 12, 20, 10 and 10pt.  docx4j read the points alone (PropertyFactory).  A grid with no
+	 * type is taken as none (not measured); automatic spacing is left to its own rule.</p>
+	 *
+	 * <p><b>The line grid</b> is stamped on the block for WordLayoutFixups.snapLinesToGrid where the section's
+	 * grid is of type lines or linesAndChars, the paragraph is not in a table cell (Word snaps there only under
+	 * a compatibility setting; not measured) and does not say {@code w:snapToGrid="0"}.</p>
+	 *
+	 * @since 17.3.9
+	 */
+	static void applyDocumentGrid(FOConversionContext context, PPr pPr, DocumentFragment frag, boolean inCell) {
+		if (!WordLayoutFixups.isEnabled() || pPr == null) return;
+		Element outer = null;
+		for (Node n = frag.getFirstChild(); n != null && outer == null; n = n.getNextSibling()) {
+			if (n instanceof Element) outer = (Element) n;
+		}
+		if (outer == null) return;
+		double pitch = 0;
+		try {
+			org.docx4j.wml.SectPr sectPr = context.getSections().getCurrentSection().getSectPr();
+			org.docx4j.wml.CTDocGrid grid = sectPr == null ? null : sectPr.getDocGrid();
+			if (grid != null && grid.getLinePitch() != null && (grid.getType() == org.docx4j.wml.STDocGrid.LINES
+					|| grid.getType() == org.docx4j.wml.STDocGrid.LINES_AND_CHARS)) {
+				pitch = grid.getLinePitch().doubleValue() / 20d;
+			}
+		} catch (RuntimeException e) {
+			log.debug("no section for the document grid: " + e.getMessage());
+		}
+		PPrBase.Spacing spacing = pPr.getSpacing();
+		if (spacing != null) {
+			double unit = pitch > 0 ? pitch : 12;
+			if (!Boolean.TRUE.equals(spacing.isBeforeAutospacing())) lineUnits(outer, "space-before", spacing.getBeforeLines(), unit);
+			if (!Boolean.TRUE.equals(spacing.isAfterAutospacing())) lineUnits(outer, "space-after", spacing.getAfterLines(), unit);
+		}
+		if (pitch > 0 && !inCell && (pPr.getSnapToGrid() == null || pPr.getSnapToGrid().isVal())) {
+			if (outer.hasAttribute(WordLayoutFixups.HINT_PSTYLE)) {
+				outer.setAttribute(WordLayoutFixups.HINT_GRID, org.docx4j.fonts.WordLineMetrics.format(pitch));
+			}
+			NodeList blocks = outer.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format", "block");
+			for (int i=0; i<blocks.getLength(); i++) {
+				Element b = (Element) blocks.item(i);
+				if (b.hasAttribute(WordLayoutFixups.HINT_PSTYLE)) {
+					b.setAttribute(WordLayoutFixups.HINT_GRID, org.docx4j.fonts.WordLineMetrics.format(pitch));
+				}
+			}
+		}
+	}
+
+	/** Sets the space where the line units are above 0: on the element of the paragraph's fragment which carries
+	 *  the space, else on its outermost. */
+	private static void lineUnits(Element outer, String name, java.math.BigInteger lines, double unit) {
+		if (lines == null || lines.signum() <= 0) return;
+		Element target = outer;
+		if (!outer.hasAttribute(name)) {
+			NodeList all = outer.getElementsByTagName("*");
+			for (int i=0; i<all.getLength(); i++) {
+				Element e = (Element) all.item(i);
+				if (e.hasAttribute(name) && e.hasAttribute(WordLayoutFixups.HINT_PSTYLE)) { target = e; break; }
+			}
+		}
+		target.setAttribute(name, org.docx4j.fonts.WordLineMetrics.format(lines.doubleValue() / 100d * unit));
+	}
 
 	/** Whether the paragraph's converted content is nothing at all: no elements, and no
 	 *  text beyond white space the stylesheet may have contributed.  @since 17.0.5 */

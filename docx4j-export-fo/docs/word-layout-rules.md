@@ -414,6 +414,53 @@ reads as 67pt at its default 72dpi - and everything below the picture moved up h
 point. 291 such attributes in 75 of 156 corpus documents. The size is now written in
 points, with its decimals.
 
+<a id="s2grid"></a>**A section's line grid (`w:docGrid w:type="lines"` or `"linesAndChars"`)
+sets its lines on the grid's pitch, and `w:beforeLines` / `w:afterLines` are spacing in lines**
+(17.3.9). Measured on the round tier2 (`word_tier2_probes.py` t2g01 to t2g05, Word 365 for
+Windows 2026-12-13, Word for Mac within 0.25pt; Aptos, whose single line is 12.21 at 10pt, 14.65
+at 12pt and 17.09 at 14pt). Baselines in points from the page's top:
+
+| probe | shape | Word | docx4j until 17.3.9 | docx4j 17.3.9 |
+|---|---|---|---|---|
+| t2g01 | `w:docGrid w:type="lines" w:linePitch="360"`; pairs of 10pt then 14pt paragraphs: single, at least 12pt, exactly 15pt | 10pt 113.06 131.09, 149.09 167.09, 184.85 199.75; 14pt 216.55 234.55, 252.55 270.55, 286.90 301.78 | as t2g03 | 113.14 131.14, 149.14 167.14, 184.39 199.39; 216.45 234.45, 252.45 270.45, 286.39 301.39 |
+| t2g02 | the same, `w:type="linesAndChars"` | as t2g01 to the hundredth | as t2g03 | as t2g01 |
+| t2g03 | the same, no grid (the control) | 106.34 118.61, 130.85 142.85, 157.73 172.61; 188.93 206.23, 223.27 240.31, 256.15 271.03 | 106.36 118.56, 130.77 142.98, 157.33 172.33; 188.94 206.03, 223.12 240.21, 255.69 270.69 | unchanged |
+| t2g04 | grid lines, `w:linePitch="400"`; a single-spaced line, then `before=240 beforeLines=0`, `before=0 beforeLines=100`, `before=480 beforeLines=50`, `after=480 afterLines=50`, a single-spaced line | 117.14 150.77 193.97 227.11 250.39 281.86 | 108.23 134.88 151.85 192.82 209.79 250.75 | 117.11 150.70 193.86 227.03 250.20 281.78 |
+| t2g05 | the same paragraphs, no grid | 108.26 134.93 163.97 186.77 203.83 226.87 | as for t2g04 | 108.23 134.88 163.85 186.82 203.79 226.75 |
+
+- **Lines of automatic or at-least spacing are a grid line high**, the 10pt and the 14pt alike:
+  18.0 from baseline to baseline at pitch 360, where they are 12.2 and 17.1 without the grid.
+  **The text is in the middle of its line**: the first 10pt baseline is 12.2 below its line's
+  top, (18 - 12.21) / 2 + its 9.39 ascent.
+- **A multiple scales the grid line**: the probes' 12pt title at 1.16 lines takes 20.85
+  (18 x 1.158), its baseline 14.42 below the page's top margin, (20.85 - 14.65) / 2 + 11.27;
+  at pitch 400 it takes 23.17 (t2g04, 87.62).
+- **Lines of exact spacing are as without the grid**, 14.9 apart, their baseline 12.0 below the
+  line's top.
+- **`w:beforeLines` / `w:afterLines` above 0 are the space**, in hundredths of a line, whatever
+  `w:before` / `w:after` say; at 0 the points apply. **A line is 12pt without a grid** (t2g05:
+  the gaps come to 12, 12, 6 and 6pt) **and the grid's pitch with one** (t2g04: 12, 20, 10 and
+  10pt). docx4j read the points alone (24pt where Word has 6).
+
+`XsltFOFunctions.applyDocumentGrid` sets the line-unit spacing and stamps the pitch on the
+paragraph's block; `WordLayoutFixups.snapLinesToGrid` makes the block's line-height and line
+box the grid line and lowers its baseline by half of what the line has over the text's own
+box, under the at-least rule, so that a taller run still makes its line taller.
+`DocGridAndLineUnitsPdfTest`. Not measured, built as the rule gives them: text taller than
+the pitch (the next whole number of grid lines), and a multiple below 1 (left as it is). **Not
+built:** paragraphs in table cells (Word snaps them only under a compatibility setting), a
+line holding a larger run or a picture (it grows by that run's own box, not to the grid),
+footnotes, `w:type="snapToChars"`, a grid with no `w:type` (taken as none, for the line unit
+too), the characters of `linesAndChars`, and the page's foot, where a line is said to be let
+in if its text fits though its grid line does not. `w:snapToGrid="0"` leaves a paragraph off
+the grid, as the markup says (not measured).
+
+Seen in the same probes and **not changed**: Word sets an exact line's baseline 12.0 below
+the top of a 15pt line for 10pt and for 14pt Aptos alike - 0.80 of the line - where docx4j
+places it by the face's ascent and descent (0.769 for Aptos: 11.54), 0.3 to 0.5 high in every
+exact-spaced probe of the rounds tier2 and tier2rm. For Liberation Serif the two agree (0.80
+measured, 0.81 by the face), which is how it was first fitted.
+
 <a id="s25"></a>
 ### 2.5 The paragraph mark
 

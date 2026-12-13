@@ -96,6 +96,9 @@ public final class WordLayoutFixups {
 	 *  @since 17.3.9 */
 	public static final String HINT_RSTYLE = "docx4j-rstyle";
 	public static final String HINT_CONTEXTUAL = "docx4j-contextual";
+	/** On a paragraph's block: the pitch of the line grid its lines snap to (XsltFOFunctions.applyDocumentGrid),
+	 *  for {@link #snapLinesToGrid}.  @since 17.3.9 */
+	public static final String HINT_GRID = "docx4j-grid";
 	/** "1" on a paragraph whose {@link #HINT_PSTYLE} names the document's default paragraph style (or a style
 	 *  the document doesn't have): for contextual spacing it is of one style with a paragraph which states
 	 *  none.  @since 17.3.9 */
@@ -179,6 +182,7 @@ public final class WordLayoutFixups {
 	public static void apply(Document doc, org.docx4j.model.CompatibilityOptions compat,
 			org.docx4j.model.HyphenationSettings hyphenation) {
 		int compatibilityMode = compat.mode();
+		snapLinesToGrid(doc); // first: every pass below reads the lines' heights
 		tabsAfterCheckBoxes(doc); // before lineBoxAttributes, which turns the tab hint into the line manager's
 		disregardBaselineShifts(doc);
 		combineLetterSpacing(doc);
@@ -7046,6 +7050,7 @@ public final class WordLayoutFixups {
 		for (Element block : elements(doc, "block")) {
 			block.removeAttribute(HINT_PSTYLE);
 			block.removeAttribute(HINT_CONTEXTUAL);
+			block.removeAttribute(HINT_GRID);
 			block.removeAttribute(HINT_PSTYLE_DEFAULT);
 			block.removeAttribute(HINT_PSTYLE_NORMAL);
 			block.removeAttribute(HINT_AUTOSPACING);
@@ -8036,6 +8041,78 @@ public final class WordLayoutFixups {
 			double lineHeight = lengthPt(para.getAttribute("line-height"));
 			if (!(paraSize > 0) || !(lineHeight > 0) || !(runSize > 0) || Math.abs(runSize - paraSize) < 0.01) continue;
 			br.setAttribute("line-height", org.docx4j.fonts.WordLineMetrics.format(lineHeight * runSize / paraSize));
+		}
+	}
+
+	/**
+	 * <b>A section's line grid ({@code w:docGrid w:type="lines"} or {@code "linesAndChars"}) sets its lines on the
+	 * grid's pitch</b>: a line of automatic or at-least spacing is as many grid lines high as its text needs, times
+	 * the paragraph's multiple, with the text in the middle of it; a line of exact spacing is as it is without the
+	 * grid.
+	 *
+	 * <p>Measured (round tier2, Word 365 for Windows, Word for Mac within 0.25pt; Aptos; t2g01, linePitch 360 = 18pt,
+	 * and t2g02, linesAndChars, the same to the hundredth; t2g03 the control without a grid): pairs of 10pt
+	 * paragraphs at single and at-least 12pt spacing have their baselines 18.0 apart (113.06, 131.09, 149.09,
+	 * 167.09), where they are 12.2 and 12.0 apart without the grid; 14pt ones (natural line 17.09) 18.0 too (216.55
+	 * to 270.55); exact 15pt lines stay 14.9 apart with their baseline 12.0 below the line's top, as without the
+	 * grid.  The text is centred in its line: the first 10pt baseline is 12.2 below its line's top, (18 - 12.21) / 2
+	 * + 9.39.  A multiple scales the grid line: the probe's 12pt title at 1.16 lines takes 20.85 (18 x 1.158), its
+	 * baseline 14.42 below its top, (20.85 - 14.65) / 2 + 11.27; and at linePitch 400 (t2g04) a 1.16 paragraph takes
+	 * 23.17.  docx4j did not read the grid.</p>
+	 *
+	 * <p>The block's line-height and line box become the grid line, its baseline lower by half of what the line has
+	 * over the text's own box, under the at-least rule, so that a taller run still makes its line taller; the runs
+	 * which carried the block's line-height carry the new one.
+	 * Not measured, and built as the rule above gives them: text taller than the pitch (the next whole number of
+	 * grid lines); a line holding a run larger than the paragraph's (it grows by the run's own box, not to the
+	 * grid); a multiple below 1 (left as it is).  Not built: paragraphs in table cells, a paragraph holding only a
+	 * picture, footnotes' own grid, {@code w:type="snapToChars"}, and the page's foot, where Word is said to let a
+	 * line in if its text fits though its grid line does not.</p>
+	 *
+	 * @since 17.3.9
+	 */
+	static void snapLinesToGrid(Document doc) {
+		for (Element block : elements(doc, "block")) {
+			String grid = block.getAttribute(HINT_GRID);
+			if (grid.length() == 0) continue;
+			block.removeAttribute(HINT_GRID);
+			String rule = block.getAttribute(HINT_LINE_RULE);
+			if (!"auto".equals(rule) && !"atLeast".equals(rule)) continue;
+			if (!block.getAttribute("line-height").endsWith("pt")) continue;
+			double pitch = lengthPt(grid), box = lengthPt(block.getAttribute(HINT_LINE_BOX));
+			double lineHeight = lengthPt(block.getAttribute("line-height"));
+			if (!(pitch > 0) || !(box > 0) || !(lineHeight > 0)) continue;
+			double cells = Math.ceil(box / pitch - 0.001) * pitch;
+			double line;
+			if ("auto".equals(rule)) {
+				if (lineHeight < box - 0.001) continue; // a multiple below 1
+				line = cells * (lineHeight / box);
+			} else {
+				line = Math.max(lineHeight, cells);
+			}
+			String was = block.getAttribute("line-height"), now = org.docx4j.fonts.WordLineMetrics.format(line);
+			double baseline = lengthPt(block.getAttribute(HINT_BASELINE));
+			block.setAttribute("line-height", now);
+			block.setAttribute(HINT_LINE_BOX, now);
+			if (baseline > 0) {
+				block.setAttribute(HINT_BASELINE, org.docx4j.fonts.WordLineMetrics.format(baseline + (line - box) / 2));
+			}
+			block.setAttribute(HINT_LINE_RULE, "atLeast");
+			block.removeAttribute(HINT_AUTO_CUT);
+			// the runs of the block's own size are the line manager's by their line-height being the block's
+			gridLineOnRuns(block, lengthPt(was), now);
+		}
+	}
+
+	private static void gridLineOnRuns(Element parent, double was, String now) {
+		for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (!(n instanceof Element)) continue;
+			Element e = (Element) n;
+			if (!isFo(e, "inline") && !isFo(e, "basic-link") && !isFo(e, "wrapper") && !isFo(e, "bidi-override")) continue;
+			if (e.getAttribute("line-height").endsWith("pt") && Math.abs(lengthPt(e.getAttribute("line-height")) - was) < 0.002) {
+				e.setAttribute("line-height", now);
+			}
+			gridLineOnRuns(e, was, now);
 		}
 	}
 
