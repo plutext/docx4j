@@ -2,9 +2,9 @@
 
 Status: ACCEPTED 2026-12-13 (Jason: "CR-085 remaining decisions as recommended. commit then implement"); D1 (a),
 D2 per element (phase 0's round), D3 (c), D4 (a), D5 (a). Phase 0 DONE 2026-12-13 (round word-defaults-2 on Word for
-Windows and for Mac, §1; the load survey's count, §4). Phase 1 BUILT 2026-12-13 (Jason: "implement CR-085"; §5: the
-rule, every reader, D3 (c), tests; core-tests and export-fo-tests pass), its Word-side checks still to run (CR-083's
-re-renders, the fidelity gate). Proposed 2026-11-15 (Jason:
+Windows and for Mac, §1; the load survey's count, §4). Phase 1 DONE 2026-12-13 (Jason: "implement CR-085"; §5: the
+rule, every reader, D3 (c), tests; core-tests and export-fo-tests pass; gate x732/x733 PASS, CR-083's probes
+re-rendered). Phase 2 (hand-offs) next. Proposed 2026-11-15 (Jason:
 "close 7b, commit, then Order a fix CR for Word's defaults"). From CR-083 phase 7
 findings §5.3 and §9, and the Enterprise fidelity register's cause `word-defaults-without-docdefaults`. Word's side was
 measured the same day by the round word-defaults (16 probes, docx4j 8793bc7d1). D1 to D5 (§6) decided. Phases in §5.
@@ -228,8 +228,21 @@ Other code reads `w:rPrDefault` directly:
   - Full suites: core-tests, export-fo-tests, chart-render.
   - A fidelity gate against the current baseline, expecting 0 movers.
   - Per CLAUDE.md this is widely shared code (`PropertyResolver`, `StyleTree`), so it is built or reviewed by Fable.
-  - **Built 2026-12-13** (Fable; Jason: "implement CR-085"). Still to run, by the session that holds the gate: CR-083's
-    re-renders and the fidelity gate.
+  - **Built 2026-12-13** (Fable; Jason: "implement CR-085"), commits ab4ea1dfa, bcd226ab7, 9a4eba48d, 77d96dad5.
+    - **The gate** (r7910, fork r139, against x728/x729, the class set before this CR): x730/x731 had 0 movers in the
+      four fidelity corpora and the probes, events equal, but four of the neurotic bench's originals lost text (below,
+      "A package with no default paragraph style"). After the fix, **x732/x733 PASS**: the four corpora, the probes,
+      the bench's re-saves and its commented set unchanged (x733's 14_en-GB_tbl_11875 scores where x729 timed out at
+      load, as before); the bench's originals, which are other producers' files and the population this CR is for,
+      22 changed and none down: 7cbc814bd0, 2c8278c511, 1424386e9b and d212c7eab7 to 1.0 (d212c7eab7, PHPWord, 0.64),
+      fca2e2d2fb 0.94 to 0.99, 97ec0fecd2 0.38 to 0.45 (back to Word's 4 pages), 07b195a037, 1c41ab317c, 16e531d5a8,
+      851f0db23f, 37d8f80c24 and 7546c69e4c up 0.01 to 0.07, the rest within the scorer's rounding; the 311-page
+      af2ea13761 now scores (0.89) where it timed out. The four that had lost text have their words again, within 1% of Word's within 1% (16e531d5a8 1,444 against
+      1,448).
+    - **CR-083's probes** (84 WordArt probe files, 81 with no styles part; rendered before and after on r7910, read
+      against Word's PDFs by ink at 36 dpi with phase 7's `inkcmp.py`): 1,535 of 1,598 pages closer to Word, 60 the
+      same, 3 lower by 0.02 to 0.03 (wb82 p23, wb90 p14, wb80 p21); pages under half cover 63 to 38, wb82's labels'
+      pages 0.3 to 1.0. The WordArt drawn didn't move; the labels did, now in Aptos 12 as Word sets them.
     - **The rule** is `org.docx4j.model.styles.DocumentDefaults` (docx4j-core): `of(DocDefaults)`, `of(Styles)`,
       `of(StyleDefinitionsPart)`, each taking null for "none"; `getRPr()` and `getPPr()` give copies of what is stated, or
       `wordRunDefaults()` / `wordParagraphDefaults()` where the element is absent; `statesRunDefaults()` and
