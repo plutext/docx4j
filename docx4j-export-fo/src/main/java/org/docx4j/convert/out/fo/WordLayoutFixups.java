@@ -3228,7 +3228,12 @@ public final class WordLayoutFixups {
 		 * Word puts it.  @since 17.3.1 */
 		if (!"none".equals(kind)) {
 			double body = bodyHeightPt(para);
-			if (body > 0 && Math.max(0, off) + h > body) kind = "none";
+			/* The trial for fop/CR-096 phase 1 (WIDE_BOX_AS_OBSTACLE): one which is no taller than the body itself, and
+			 * only lies too low under its anchor, stays wrapped, so that it is written as the anchored band below and
+			 * the renderer is the one asked what to do at the body's foot */
+			boolean trial = h <= body && wideBoxAsObstacle() && !pageY && inCell == null && inBodyFlow(para)
+					&& !inListItem(para);
+			if (body > 0 && Math.max(0, off) + h > body && !trial) kind = "none";
 		}
 
 		/* A picture above its paragraph's top (a negative paragraph-relative offset), wrapped
@@ -3887,6 +3892,17 @@ public final class WordLayoutFixups {
 			}
 		}
 		para.insertBefore(wrapper, at); // insertBefore(w, null) appends
+	}
+
+	/** A trial for fop/CR-096 phase 1, off by default: {@code true} writes a wide, square-wrapped box at a paragraph
+	 *  offset as an anchored obstacle at its offset, with nothing reserved in the flow.  @since 17.3.9 */
+	static final String WIDE_BOX_AS_OBSTACLE = "docx4j.convert.out.fo.floats.wideBoxAsObstacle";
+
+	/** Whether {@link #WIDE_BOX_AS_OBSTACLE} is on, on a renderer which has the obstacles and the anchored band it
+	 *  needs ({@link #obstaclesInTheLine()}, {@link #anchoredBand()}).  @since 17.3.9 */
+	static boolean wideBoxAsObstacle() {
+		return org.docx4j.Docx4jProperties.getProperty(WIDE_BOX_AS_OBSTACLE, false)
+				&& obstaclesInTheLine() && anchoredBand();
 	}
 
 	/** Tests only: what {@link #anchoredBand} answers, null to ask the renderer.  @since 17.3.7 */
@@ -6142,7 +6158,8 @@ public final class WordLayoutFixups {
 				bandB = lengthPt(d[3] + "pt");
 			}
 			double body = bodyHeightPt(para);
-			boolean tall = !pageY && body > 0 && Math.max(0, off) + h > body;
+			// the trial for fop/CR-096 phase 1: tall is the box itself taller than the body, not its offset with it
+			boolean tall = !pageY && body > 0 && (wideBoxAsObstacle() ? h : Math.max(0, off) + h) > body;
 			/* Where the band begins within the anchor's first line, that line and every one after it meet it: the
 			 * box reserves its height at the paragraph's top, which is that (p4a-20, 22, 23: Word's line before
 			 * the paragraph goes below as well, by 0.06pt; docx4j's stays).  Where it begins lower the first lines
@@ -6182,6 +6199,17 @@ public final class WordLayoutFixups {
 				}
 			}
 			if (band != null) kind = "none";
+		}
+		/* A trial for fop/CR-096 phase 1 (section 4.2), off unless WIDE_BOX_AS_OBSTACLE is set: the wide box which
+		 * would reserve its height below is written as a narrow one is, positioned at its offset and taking no room,
+		 * and as an anchored square obstacle, so that the renderer sets the lines its band meets below it.  In the
+		 * body's flow only, and outside a list item, as the top and bottom box above; one taller than the body keeps
+		 * its reservation, as there.  */
+		boolean wideObstacle = false;
+		if ("square".equals(kind) && !pageY && inCell == null && wideBoxAsObstacle() && inBodyFlow(para)
+				&& !inListItem(para) && !(bodyHeightPt(para) > 0 && h > bodyHeightPt(para))) {
+			wideObstacle = true;
+			kind = "none";
 		}
 
 		Element wrapper = doc.createElementNS(FO_NS, "fo:block-container");
@@ -6272,6 +6300,35 @@ public final class WordLayoutFixups {
 				}
 				box.setAttributeNS(org.docx4j.fonts.RunFontSelector.FOX_NS, "fox:wrap-distances",
 						pt(bandT + effectT + inset) + " " + pt(bandB + effectB - inset) + " 0pt 0pt");
+			}
+			if (wideObstacle) {
+				/* The trial's obstacle: square, with the box's own distances; its edges the box's border's and its
+				 * band marked as an anchored one, as the top and bottom box's above */
+				String[] d = box.getAttribute("docx4j-anchor-dist").trim().split("\\s+");
+				double distL = d.length == 4 ? lengthPt(d[0] + "pt") : 0, distR = d.length == 4 ? lengthPt(d[1] + "pt") : 0;
+				double distT = d.length == 4 ? lengthPt(d[2] + "pt") : 0, distB = d.length == 4 ? lengthPt(d[3] + "pt") : 0;
+				String sides = "both";
+				String[] b = box.getAttribute(HINT_TEXTBOX_BESIDE).trim().split("\\s+");
+				if (b.length >= 3) {
+					distL = lengthPt(b[0]);
+					distR = lengthPt(b[1]);
+					distB = lengthPt(b[2]);
+					if (b.length > 3) sides = b[3];
+				}
+				double inset = lengthPt(box.getAttribute("padding-top"));
+				double effectT = 0, effectB = 0;
+				String[] eff = box.getAttribute(HINT_ANCHOR_EFFECT).trim().split("\\s+");
+				if (eff.length == 4) {
+					effectT = Math.max(0, Double.parseDouble(eff[1]));
+					effectB = Math.max(0, Double.parseDouble(eff[3]));
+				}
+				wrapAround(box, "square", sides, 0, 0, distL, distR);
+				// the distance below may be negative by the top inset (the container's top is its content edge), so
+				// it is written unclamped, as the top and bottom box's is
+				box.setAttributeNS(org.docx4j.fonts.RunFontSelector.FOX_NS, "fox:wrap-distances",
+						pt(distT + effectT + inset) + " " + pt(distB + effectB - inset) + " " + pt(Math.max(0, distL))
+						+ " " + pt(Math.max(0, distR)));
+				markAnchoredBand(doc, box, effectT, true, noOverlap(box));
 			}
 			// a box Word wraps square, tight or through: on the fork's obstacles the page's lines
 			// wrap round it (CR-032 phase 5)
