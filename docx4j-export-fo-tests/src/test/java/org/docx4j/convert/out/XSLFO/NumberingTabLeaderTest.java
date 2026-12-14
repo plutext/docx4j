@@ -196,15 +196,16 @@ public class NumberingTabLeaderTest extends AbstractXSLFOTest {
 		 * separates the two. */
 		assertEquals("the leader takes the label's size", pt(sizeOf(label(doc, 0))),
 				pt(leader.getAttribute("font-size")), 0.01);
-		org.docx4j.fonts.PhysicalFont arial = lastPackage.getFontMapper().get("Arial");
-		/* Arial is this construct's own face, and a machine without it (macOS ships Helvetica;
-		 * Arial comes with Office) has no Arial name for the leader to carry - the document's
-		 * Arial is served by a substitute instead.  The leader's *face* claims are the only ones
-		 * that turn on having it, so they are the only ones dropped, and the drop is said out
-		 * loud rather than left to read as a pass. */
+		/* Arial is this construct's own face: Arial where the machine has it, else Arial's metric clone (Arimo,
+		 * Liberation Sans), whether or not the document names Arial - this one doesn't.  The guard asks what the
+		 * conversion asks; until 17.3.9 both asked the document's mapper, which holds only the faces the document
+		 * names, so the face assertions ran on no machine and the leader kept the label's face everywhere.  Only a
+		 * machine with neither Arial nor a clone drops them, and says so. */
+		org.docx4j.fonts.PhysicalFont arial = org.docx4j.convert.out.fo.XsltFOFunctions.numberingLeaderFace(
+				lastPackage.getFontMapper());
 		final boolean haveArial = arial != null;
 		if (!haveArial) {
-			System.out.println("NumberingTabLeaderTest: no physical font for Arial on this machine,"
+			System.out.println("NumberingTabLeaderTest: neither Arial nor a metric clone of it on this machine,"
 					+ " so the leader's face assertions are not checked.  Still checked: the leader's"
 					+ " size against the label's, its step on Word's 1/300 inch grid, where the first"
 					+ " line starts, and every leader kind's character and pattern.");

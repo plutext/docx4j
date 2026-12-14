@@ -43,6 +43,7 @@ Changes in Version 17.3.9
 - New sample `BookmarksTocUnusedDeleter` removes the `_Toc` bookmarks nothing in the document cites, such as those an earlier docx4j left, or Word leaves when a TOC is deleted.
 
 ### PDF output
+- A numbering tab's leader is drawn in Arial (or its metric clone) in every document, as Word draws it; it kept the label's face unless the document itself named Arial.
 - A header's or footer's wrapped shape placed on the page (compatibility mode 15): the region's own text keeps clear of it and the body ends where Word ends it - under a footer whose shape reaches its foot, a line or more short of the margin, where the body ran to the margin; a header's text goes below its shape, and the body below that.
 - Tracked changes as Word prints them: `docx4j.convert.out.fo.revisions.colour=byAuthor` (or `FOSettings.setRevisionColour`) draws each author's insertions and deletions in that author's ink, Word's palette and order, and moved text struck through or underlined twice; the default, `fixed`, is the blue and red of every release. The change bars follow Word's place, width and extent, on the outside of facing pages (CR-100).
 - Underlines and strikethroughs are placed and weighted from the font, as Word draws them, and a double strikethrough or double underline is drawn double, on a docx4j FO renderer that can (capability `decoration-rules`); `docx4j.convert.out.fo.decorationRules=renderer` for the renderer's own rule (CR-100).

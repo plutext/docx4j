@@ -4403,7 +4403,7 @@ public class XsltFOFunctions {
 	 * 7.92, 16 becomes 16.08, 11 becomes 11.04, each an exact multiple of 0.24pt - which
 	 * is a fact about how Word writes a PDF and makes no difference to the step.)</p>
 	 *
-	 * <p>Arial is asked of the {@link org.docx4j.fonts.Mapper}, so an environment without
+	 * <p>Arial is found as {@link #numberingLeaderFace} finds it, so an environment without
 	 * it draws the leader in Arial's metric clone and the advance, and so the step, is
 	 * still Word's; the face is registered as a last-resort fallback for the same reason
 	 * {@code RunFontSelector} registers the faces it names - the FOP configuration is
@@ -4426,7 +4426,7 @@ public class XsltFOFunctions {
 		try {
 			org.docx4j.fonts.Mapper mapper = wmlPackage == null ? null : wmlPackage.getFontMapper();
 			if (mapper == null) return;
-			org.docx4j.fonts.PhysicalFont arial = mapper.get(LEADER_FONT);
+			org.docx4j.fonts.PhysicalFont arial = numberingLeaderFace(mapper);
 			if (arial == null || arial.getName() == null) return;
 			mapper.registerLastResortFallback(arial);
 			leader.setAttribute("font-family", arial.getName());
@@ -4439,6 +4439,33 @@ public class XsltFOFunctions {
 	/** The face Word draws a numbering tab's leader in, whatever the label is set in.
 	 *  @see #numberingTabLeaderFont */
 	private static final String LEADER_FONT = "Arial";
+
+	/**
+	 * The face a numbering tab's leader is drawn in: Arial as this document's mapper has it where the document names
+	 * Arial; else the installed Arial; else the first of Arial's metric clones the machine has (the substitution
+	 * table's row for Arial: Arimo, Liberation Sans).  Until 17.3.9 only the mapper was asked, and a mapper holds only
+	 * the faces its document names, so in a document that never names Arial - most - the leader kept the label's own
+	 * face, on every machine, Arial installed or not.
+	 *
+	 * @param mapper the document's font mapper, or null
+	 * @return the face, or null where the machine has neither Arial nor a clone of it
+	 * @since 17.3.9
+	 */
+	public static org.docx4j.fonts.PhysicalFont numberingLeaderFace(org.docx4j.fonts.Mapper mapper) {
+		org.docx4j.fonts.PhysicalFont pf = mapper == null ? null : mapper.get(LEADER_FONT);
+		if (pf == null) pf = org.docx4j.fonts.PhysicalFonts.get(LEADER_FONT);
+		if (pf == null) {
+			for (org.docx4j.fonts.FontSubstitutionTable.Row row : org.docx4j.fonts.FontSubstitutionTable.substitutes()) {
+				if (!LEADER_FONT.equalsIgnoreCase(row.getDocumentFont())) continue;
+				for (String candidate : row.substituteNames()) {
+					pf = org.docx4j.fonts.PhysicalFonts.get(candidate);
+					if (pf != null) break;
+				}
+				if (pf != null) break;
+			}
+		}
+		return pf;
+	}
 
 	/**
 	 * A font size rounded to Word's 1/300 inch grid, which is the size Word draws at.
