@@ -106,6 +106,11 @@ public final class WordLineMetrics {
 		 *  the box Word lays such a font out on.  @since 17.2.0 */
 		public final boolean typoMetrics;
 
+		/** The file's hhea ascender, descender (positive) and line gap, as fractions of the em; all 0 where
+		 *  these metrics were not read from a file.  Word for Mac's line is their sum
+		 *  ({@link WordLineMetrics#forMac}).  @since 17.3.9 */
+		public final double hheaAscent, hheaDescent, hheaLineGap;
+
 		Metrics(double winAscent, double winDescent, double externalLeading, double fopAscent, double fopDescent, boolean fallback) {
 			this(winAscent, winDescent, externalLeading, fopAscent, fopDescent, fallback, false);
 		}
@@ -118,6 +123,16 @@ public final class WordLineMetrics {
 
 		Metrics(double winAscent, double winDescent, double externalLeading, double fopAscent,
 				double fopDescent, boolean fallback, boolean eastAsian, boolean typoMetrics) {
+			this(winAscent, winDescent, externalLeading, fopAscent, fopDescent, fallback, eastAsian, typoMetrics, 0, 0, 0);
+		}
+
+		/** @since 17.3.9 */
+		Metrics(double winAscent, double winDescent, double externalLeading, double fopAscent,
+				double fopDescent, boolean fallback, boolean eastAsian, boolean typoMetrics,
+				double hheaAscent, double hheaDescent, double hheaLineGap) {
+			this.hheaAscent = hheaAscent;
+			this.hheaDescent = hheaDescent;
+			this.hheaLineGap = hheaLineGap;
 			this.typoMetrics = typoMetrics;
 			this.winAscent = winAscent;
 			this.winDescent = winDescent;
@@ -194,6 +209,7 @@ public final class WordLineMetrics {
 	 * @since 17.0.5
 	 */
 	public static Metrics get(String documentFont, PhysicalFont pf) {
+		if (isForMac(documentFont)) return macMetrics(documentFont, pf);
 		Metrics physical = get(pf);
 		int[] t = documentFont == null ? null : lookup(documentFont);
 		if (t == null) return physical;
@@ -221,8 +237,244 @@ public final class WordLineMetrics {
 	 *  (Helvetica, and the PostScript names): the line box is the table's.  A document's
 	 *  own alias is resolved before the name gets here; see {@link Mapper#lineMetricsFamily}. */
 	public static boolean hasTableEntry(String documentFont) {
+		// a Mac-target name always has its answer here: the rule, on the table's numbers or the file's
+		if (isForMac(documentFont)) return true;
 		return documentFont != null && lookup(documentFont) != null;
 	}
+
+	// ------------------------------------------------------------------ Word for Mac
+
+	/** The mark of a family whose line is wanted as <b>Word for Mac</b> sets it ({@link #forMac}). */
+	private static final String MAC = "@mac:";
+	/** The same, where the run itself names the family ({@link #forMacNamed}). */
+	private static final String MAC_NAMED = "@mac-named:";
+
+	/**
+	 * The name under which {@link #get(String, PhysicalFont)} and the methods built on it answer with <b>Word
+	 * for Mac's</b> line for a family; null or empty for the line of the file drawn.
+	 *
+	 * <p><b>Word for Mac's single line is the hhea box of the file it draws</b>:
+	 * {@code (ascender - descender + lineGap) / unitsPerEm}, never the OS/2 usWin box Word for Windows takes.
+	 * Measured on Word for Mac 16.115.3 (round fonts3, {@code docx4j-layout-fidelity/tools/word_font_probes.py},
+	 * probes lm: 41 families, four lines at 24pt regular, bold and italic, four at 10pt and three empty 12pt
+	 * paragraphs each), per em:</p>
+	 *
+	 * <pre>
+	 *   family          Word for Mac   hhea +gap   usWin (the Windows rule)
+	 *   Palatino          1.1008        1.1001       1.6562
+	 *   Book Antiqua      1.2058        1.2056       1.2427    (bold 1.1885, italic 1.2021: all 1.2058)
+	 *   Baskerville       1.1458        1.1440       1.3052    (bold 1.1533 / 1.1514, italic 1.1283 / 1.1270)
+	 *   Geneva, Monaco    1.3333        1.3335       1.1743, 1.6436
+	 *   Hoefler Text      1.0008        1.0000       1.2500
+	 *   Avenir            1.3658        1.3660       1.3250
+	 *   Arial             1.1483        1.1499       1.1172    (1.1499 with GDI's external leading)
+	 *   Calibri, Aptos    1.2208        1.2207       1.2207, 1.2847 (Aptos's typo box is 1.2207)
+	 * </pre>
+	 *
+	 * <p>and the same of Helvetica Neue, Gill Sans, Optima, Futura, Menlo, Lucida Grande, Didot, American
+	 * Typewriter, Palatino Linotype, Cambria, Georgia, Verdana, Tahoma, Courier New, Garamond, Trebuchet MS,
+	 * Century Schoolbook, Bookman Old Style, Impact, Segoe Print, Century Gothic and Arial Narrow.  Where the
+	 * usWin box is no taller than the hhea box plus its gap the two rules agree (GDI's external leading makes
+	 * up the difference), which is every face Office ships for body text; they part where the usWin box is the
+	 * taller, which is where docx4j was wrong on a Mac (Palatino by half a line).  Four exceptions:</p>
+	 *
+	 * <ul>
+	 * <li><b>Times New Roman</b> (and "Times", drawn in it) 1.1508: macOS's file (hhea gap 87: 1.1499), not the
+	 * copy in Word's own folder (gap 0: 1.1074).  The table's row is the first, so the rule gives it.</li>
+	 * <li><b>Helvetica</b> 1.2008 <em>where the run names it</em> ({@link #forMacNamed}): its hhea box is
+	 * 1.0000 with no gap (usWin 1.1753), and Word takes 1.2 x it.  Drawn for an absent font through
+	 * {@code w:altName}, its line is the hhea 1.00 (fn04: 20.16pt at 20pt).  docx4j's table aliased Helvetica to
+	 * Arial, 1.15.</li>
+	 * <li><b>Baskerville Old Face</b> 1.1533 (hhea 1.0000, usWin 1.1406): a number of its own.</li>
+	 * <li><b>Microsoft JhengHei</b> 1.7283: 1.3 x its box (1.3301 by either table), as an East Asian face on
+	 * Windows ({@link #EAST_ASIAN_FACTOR}).</li>
+	 * </ul>
+	 *
+	 * <p>Where the answer comes from, in order: a measured exception; the hhea table of a macOS or Word for Mac
+	 * family the Windows table lacks ({@code word-for-mac-line-metrics.properties}: Palatino, Geneva ...), so
+	 * that the line is the family's where a stand-in draws it; the hhea fields of the Windows table's row;
+	 * else the hhea table of the file drawn.  Unchanged from the Windows target, for want of a measurement: a
+	 * family or file which sets USE_TYPO_METRICS (Aptos's typo and hhea boxes are the same), an East Asian one
+	 * (JhengHei's usWin and hhea boxes are the same), and the four of the table's families Word for Mac has
+	 * whose hhea box is exactly the em while their usWin box is not (Britannic Bold, Mistral, Stencil, Wide
+	 * Latin: a placeholder like Helvetica's and Baskerville Old Face's, which Word did not take as it is).</p>
+	 *
+	 * <p>The name is a string so that it can go where a family's name goes - the {@code docx4j:font} hint on
+	 * the FO, which the line box pass, {@code WordLayoutFixups} and the renderer's line layout hand back to
+	 * this class - without any of them knowing the target.</p>
+	 *
+	 * @since 17.3.9
+	 */
+	public static String forMac(String family) {
+		return MAC + (family == null ? "" : plain(family).trim());
+	}
+
+	/** As {@link #forMac}, for a family the run itself names (Helvetica's line differs then).  @since 17.3.9 */
+	public static String forMacNamed(String family) {
+		return MAC_NAMED + (family == null ? "" : plain(family).trim());
+	}
+
+	/** Whether this is a name {@link #forMac} or {@link #forMacNamed} made.  @since 17.3.9 */
+	public static boolean isForMac(String documentFont) {
+		return documentFont != null && documentFont.startsWith("@mac");
+	}
+
+	/** The family in a name {@link #forMac} made (empty for the file drawn); any other name as it is. */
+	static String plain(String documentFont) {
+		if (documentFont == null) return null;
+		if (documentFont.startsWith(MAC_NAMED)) return documentFont.substring(MAC_NAMED.length());
+		if (documentFont.startsWith(MAC)) return documentFont.substring(MAC.length());
+		return documentFont;
+	}
+
+	/**
+	 * Whether Word for Mac's line for this family is known without the file: a measured exception, a family
+	 * of {@code word-for-mac-line-metrics.properties}, "Times" or "Courier", or a family of the Windows table
+	 * which Word for Mac has ({@link #wordForMacHas}).
+	 *
+	 * @since 17.3.9
+	 */
+	public static boolean macKnows(String family) {
+		if (family == null) return false;
+		String key = plain(family).trim().toLowerCase(java.util.Locale.ROOT);
+		if (key.length() == 0) return false;
+		return MAC_LINES.containsKey(key) || MAC_NAMED_LINES.containsKey(key) || MAC_ALIASES.containsKey(key)
+				|| MAC_TABLE.get().containsKey(key) || wordForMacHas(key);
+	}
+
+	/**
+	 * Whether this family is one Word for Mac downloads when a run names it: a family of Office's cloud font
+	 * catalogue ({@code word-for-mac-cloud-families.txt}, read from Word for Mac 16.115.3's catalogue).
+	 *
+	 * <p>Measured on the bench's oracle Mac (neurotic_docx_bench convert_1000, Word for Mac 16.115): Word's
+	 * PDFs of documents whose runs name Segoe UI (17 documents), Roboto (10), Lato (4), Open Sans (3) and
+	 * Source Sans Pro (2) embed the named face, on its own line; one whose font reaches Segoe UI only through
+	 * {@code w:altName} (214f17788e: Myriad Pro, altName Segoe UI) is drawn in Arial on Arial's line.  So under
+	 * the Mac target a run naming such a family keeps the family's line, whatever docx4j draws it in, and a
+	 * family reached through an alternate name does not
+	 * ({@link RunFontSelector#lineMetricsFamily(String, PhysicalFont)}).  Taking the drawn face's line for
+	 * every family Word for Mac lacks (1a163c561, earlier in 17.3.9) cost the bench those documents: 16 to
+	 * 25 points each.</p>
+	 *
+	 * @since 17.3.9
+	 */
+	public static boolean wordForMacCanFetch(String family) {
+		family = plain(family);
+		return family != null && MAC_CLOUD_FAMILIES.get().contains(family.trim().toLowerCase(java.util.Locale.ROOT));
+	}
+
+	private static final java.util.function.Supplier<java.util.Set<String>> MAC_CLOUD_FAMILIES = new java.util.function.Supplier<java.util.Set<String>>() {
+		private volatile java.util.Set<String> families;
+		public java.util.Set<String> get() {
+			if (families == null) {
+				java.util.Set<String> s = new java.util.HashSet<>();
+				try (InputStream is = WordLineMetrics.class.getResourceAsStream("word-for-mac-cloud-families.txt")) {
+					if (is != null) {
+						java.io.BufferedReader r = new java.io.BufferedReader(
+								new java.io.InputStreamReader(is, java.nio.charset.StandardCharsets.UTF_8));
+						for (String line = r.readLine(); line != null; line = r.readLine()) {
+							line = line.trim().toLowerCase(java.util.Locale.ROOT);
+							if (line.length() > 0 && !line.startsWith("#")) s.add(line);
+						}
+					}
+				} catch (Exception e) {
+					log.warn("word-for-mac-cloud-families.txt: " + e.getMessage());
+				}
+				families = s;
+			}
+			return families;
+		}
+	};
+
+	/** Word for Mac's own numbers: ascent, descent and leading per em (see {@link #forMac}). */
+	private static final Map<String, double[]> MAC_LINES, MAC_NAMED_LINES;
+	/** Families Word for Mac draws in another: "Times" in Times New Roman, "Courier" in Courier New (lm01.04,
+	 *  lm02.02), before the built-in {@link #ALIASES} (whose Helvetica is Arial: Windows' substitution). */
+	private static final Map<String, String> MAC_ALIASES;
+	static {
+		Map<String, double[]> m = new java.util.HashMap<>();
+		// Baskerville Old Face: 1.1533 measured; its usWin ascent and descent (1805, 531 of 2048), the rest leading
+		m.put("baskerville old face", new double[] { 1805 / 2048.0, 531 / 2048.0, 1.1533 - 2336 / 2048.0 });
+		MAC_LINES = java.util.Collections.unmodifiableMap(m);
+		Map<String, double[]> n = new java.util.HashMap<>();
+		// Helvetica named by the run: 1.2 x its hhea box (1577, -471 of 2048)
+		n.put("helvetica", new double[] { 1.2 * 1577 / 2048.0, 1.2 * 471 / 2048.0, 0 });
+		MAC_NAMED_LINES = java.util.Collections.unmodifiableMap(n);
+		Map<String, String> a = new java.util.HashMap<>();
+		a.put("times", "times new roman");
+		a.put("courier", "courier new");
+		MAC_ALIASES = java.util.Collections.unmodifiableMap(a);
+	}
+
+	private static Metrics macMetrics(String macName, PhysicalFont pf) {
+		boolean named = macName.startsWith(MAC_NAMED);
+		String family = plain(macName).trim();
+		String key = family.toLowerCase(java.util.Locale.ROOT);
+		Metrics physical = get(pf);
+		if (key.length() > 0) {
+			double[] line = named ? MAC_NAMED_LINES.get(key) : null;
+			if (line == null) line = MAC_LINES.get(key);
+			if (line != null) {
+				return new Metrics(line[0], line[1], line[2], physical.fopAscent, physical.fopDescent, false);
+			}
+			if (MAC_ALIASES.containsKey(key)) key = MAC_ALIASES.get(key);
+			int[] m = MAC_TABLE.get().get(key);
+			if (m != null) return hheaBox(m[0], m[1], m[2], m[3], physical);
+			int[] t = lookup(key);
+			if (t != null) {
+				boolean eastAsian = t.length > 6 && t[6] != 0;
+				boolean typo = t.length > 9;
+				// an hhea box of exactly the em beside a usWin box which is not: a placeholder (see forMac)
+				boolean placeholder = t[3] - t[4] == t[0] && t[5] == 0 && t[1] + t[2] != t[0];
+				if (eastAsian || typo || placeholder) return get(key, pf);
+				// where the two rules give one height (GDI's external leading making up the difference: every
+				// body face Office ships), the Windows target's metrics as they are, so that nothing of such a
+				// face moves, its baseline in the line included (Calibri's hhea ascender is 1536 with a gap of
+				// 452 where its usWinAscent is 1950)
+				int windows = Math.max(t[1] + t[2], t[3] - t[4] + t[5]);
+				if (windows == t[3] - t[4] + Math.max(0, t[5])) return get(key, pf);
+				return hheaBox(t[0], t[3], t[4], t[5], physical);
+			}
+		}
+		// the file drawn
+		if (physical.fallback || physical.typoMetrics || physical.eastAsian
+				|| !(physical.hheaAscent + physical.hheaDescent > 0)) return physical;
+		return new Metrics(physical.hheaAscent, physical.hheaDescent, Math.max(0, physical.hheaLineGap),
+				physical.fopAscent, physical.fopDescent, false);
+	}
+
+	private static Metrics hheaBox(int upem, int ascender, int descender, int lineGap, Metrics physical) {
+		return new Metrics(ascender / (double) upem, -descender / (double) upem, Math.max(0, lineGap) / (double) upem,
+				physical.fopAscent, physical.fopDescent, false);
+	}
+
+	private static final java.util.function.Supplier<Map<String, int[]>> MAC_TABLE = new java.util.function.Supplier<Map<String, int[]>>() {
+		private volatile Map<String, int[]> table;
+		public Map<String, int[]> get() {
+			if (table == null) {
+				Map<String, int[]> m = new java.util.HashMap<>();
+				try (InputStream is = WordLineMetrics.class.getResourceAsStream("word-for-mac-line-metrics.properties")) {
+					if (is != null) {
+						java.util.Properties props = new java.util.Properties();
+						props.load(is);
+						for (String name : props.stringPropertyNames()) {
+							String[] v = props.getProperty(name).split(";");
+							if (v.length < 4) continue;
+							int[] t = new int[4];
+							for (int i = 0; i < 4; i++) t[i] = Integer.parseInt(v[i].trim());
+							if (t[0] > 0) m.put(name.trim().toLowerCase(java.util.Locale.ROOT), t);
+						}
+					}
+				} catch (Exception e) {
+					log.warn("word-for-mac-line-metrics.properties: " + e.getMessage());
+				}
+				table = m;
+			}
+			return table;
+		}
+	};
+
+	// ------------------------------------------------------------------
 
 	/**
 	 * Whether this document font is a family the table lists (itself or a built-in alias):
@@ -246,11 +498,13 @@ public final class WordLineMetrics {
 	 * @since 17.2.0
 	 */
 	public static boolean isEastAsianFamily(String documentFont) {
+		documentFont = plain(documentFont);
 		int[] t = documentFont == null ? null : lookup(documentFont);
 		return t != null && t.length > 6 && t[6] != 0;
 	}
 
 	public static boolean isTableFamily(String documentFont) {
+		documentFont = plain(documentFont);
 		if (documentFont == null) return false;
 		String key = documentFont.trim().toLowerCase(java.util.Locale.ROOT);
 		if (TABLE.get().containsKey(key)) return true;
@@ -276,6 +530,7 @@ public final class WordLineMetrics {
 	 * @since 17.3.9
 	 */
 	public static boolean wordForMacHas(String family) {
+		family = plain(family);
 		if (family == null) return false;
 		String key = family.trim().toLowerCase(java.util.Locale.ROOT);
 		java.util.Set<String> mac = MAC_FAMILIES.get();
@@ -718,10 +973,12 @@ public final class WordLineMetrics {
 		if (useTypoMetrics && typoAsc > 0) {
 			return new Metrics((double) typoAsc / upem, (double) -typoDesc / upem,
 					(double) Math.max(0, typoGap) / upem,
-					(double) fopAsc / upem, (double) -fopDesc / upem, false, eastAsian, true);
+					(double) fopAsc / upem, (double) -fopDesc / upem, false, eastAsian, true,
+					(double) hheaAsc / upem, (double) -hheaDesc / upem, (double) hheaGap / upem);
 		}
 		return new Metrics((double) winAsc / upem, (double) winDesc / upem, (double) ext / upem,
-				(double) fopAsc / upem, (double) -fopDesc / upem, false, eastAsian);
+				(double) fopAsc / upem, (double) -fopDesc / upem, false, eastAsian, false,
+				(double) hheaAsc / upem, (double) -hheaDesc / upem, (double) hheaGap / upem);
 	}
 
 	private static String tag(byte[] d, int p) {

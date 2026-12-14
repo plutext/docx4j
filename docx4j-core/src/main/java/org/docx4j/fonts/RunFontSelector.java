@@ -1231,14 +1231,28 @@ public class RunFontSelector {
      * itself was already right.</li>
      * </ul>
      *
+     * <p>Since the round fonts3 measurements (later in 17.3.9) the Mac target's answer is a name
+     * {@link WordLineMetrics#forMac} made, and the line Word for Mac's hhea box of the family or file - see
+     * {@link #lineMetricsFamily(String, boolean, boolean, String, String, boolean)}.</p>
+     *
      * @param drawn the face the text is drawn in; null where it is not known (then only the names decide)
-     * @return the family, or null where the line is to be read from the drawn face's own file: a family Word
-     *         for Mac lacks, drawn in a face which is not one of Word for Mac's own
+     * @return the family; under the Mac target a {@link WordLineMetrics#forMac} name, which names no family
+     *         where the line is to be read from the drawn face's own file
      * @since 17.3.9
      */
     public String lineMetricsFamily(String documentFontName, PhysicalFont drawn) {
     	if (documentFontName==null) return null;
-    	return lineMetricsFamily(lineMetricsFamilyByName(documentFontName),
+    	String family = lineMetricsFamilyByName(documentFontName);
+    	// A family Word for Mac has is drawn by it, so its line is its own - whatever this machine made of the
+    	// name: docx4j on a Mac cannot read every face macOS has, and one it cannot (Didot, Hoefler Text) is
+    	// to it an unknown font, aliased to Cambria's line by Word's default.  @since 17.3.9
+    	if (macTarget && WordLineMetrics.macKnows(documentFontName)) family = documentFontName.trim();
+    	boolean named = family!=null && family.equalsIgnoreCase(documentFontName.trim());
+    	// a font docx4j resolved through the document's w:altName is one Word is not fetching
+    	Mapper mapper = wordMLPackage==null ? null : wordMLPackage.getFontMapper();
+    	FontDecision decision = mapper==null ? null : mapper.getDecision(documentFontName);
+    	boolean fetchable = named && (decision==null || decision.getSource()!=FontDecision.Source.ALT_NAME);
+    	return lineMetricsFamily(family, named, fetchable,
     			drawn==null ? null : drawn.getFamilyName(),
     			drawn==null ? null : PhysicalFonts.stripSuffixes(drawn.getName()), macTarget);
     }
@@ -1246,36 +1260,71 @@ public class RunFontSelector {
     /**
      * The rule of {@link #lineMetricsFamily(String, PhysicalFont)}, on names alone.
      *
+     * <p>Under the Mac target the answer is a name {@link WordLineMetrics#forMac} made, so that everything
+     * which sizes a line from it takes Word for Mac's line: the hhea box of the file Word for Mac draws
+     * (17.3.9, round fonts3), and not the usWin box Word for Windows takes.  Which family's:</p>
+     *
+     * <ol>
+     * <li>the family the names say, where Word for Mac's line for it is known ({@link WordLineMetrics#macKnows}:
+     * a family Word for Mac has, its own or macOS's) - whatever face draws it here;</li>
+     * <li>else the family the <em>run</em> names, where Word for Mac fetches it from Office's cloud fonts
+     * ({@link WordLineMetrics#wordForMacCanFetch}: Segoe UI, Open Sans, Source Sans Pro ...) and the table has
+     * its line - Word's PDF has the named face, though docx4j draws a substitute;</li>
+     * <li>else - Word for Mac lacks the family and substitutes it (a cloud family reached only through
+     * {@code w:altName} included), or nothing knows the name - the family of the face drawn, where that is
+     * one of those;</li>
+     * <li>else the family itself where the table has it and it is the face drawn (this machine has it);</li>
+     * <li>else the file drawn.</li>
+     * </ol>
+     *
      * @param family what the names say: the document font, or the family this document aliased it to
+     * @param named whether that is the name the run itself gives (not an alias: Word for Mac's Helvetica)
+     * @param fetchable whether Word would fetch the family were it a cloud one: the run names it, and the
+     *        document's own {@code w:altName} did not resolve it
      * @param drawnFamily the family of the face drawn, and
      * @param drawnName its own name; null where the face is not known
      * @param mac whether the output follows Word for Mac
      */
-    static String lineMetricsFamily(String family, String drawnFamily, String drawnName, boolean mac) {
+    static String lineMetricsFamily(String family, boolean named, boolean fetchable, String drawnFamily, String drawnName, boolean mac) {
     	if (family==null || !mac) return family;
-    	// the drawn face as Word for Mac's table of lines knows it: by its own name first (Arial Black's
-    	// family is "Arial" to FOP, and its line is not Arial's), else by its family where the name is
-    	// the family's plain, bold or italic face
-    	String drawn = null;
-    	if (drawnName!=null && WordLineMetrics.hasTableEntry(drawnName)) {
-    		drawn = drawnName;
-    	} else if (drawnFamily!=null && WordLineMetrics.hasTableEntry(drawnFamily)) {
+    	if (WordLineMetrics.macKnows(family)) {
+    		return named ? WordLineMetrics.forMacNamed(family) : WordLineMetrics.forMac(family);
+    	}
+    	if (fetchable && WordLineMetrics.wordForMacCanFetch(family) && WordLineMetrics.hasTableEntry(family)) {
+    		return WordLineMetrics.forMacNamed(family);
+    	}
+    	String drawn = macFamilyOfFace(drawnFamily, drawnName);
+    	if (drawn!=null) return WordLineMetrics.forMac(drawn);
+    	if (WordLineMetrics.hasTableEntry(family)
+    			&& (family.equalsIgnoreCase(drawnFamily) || family.equalsIgnoreCase(drawnName))) {
+    		return WordLineMetrics.forMac(family);
+    	}
+    	return WordLineMetrics.forMac(null);
+    }
+
+    /** As the six-argument form, a family the run names being one Word would fetch. */
+    static String lineMetricsFamily(String family, boolean named, String drawnFamily, String drawnName, boolean mac) {
+    	return lineMetricsFamily(family, named, named, drawnFamily, drawnName, mac);
+    }
+
+    /** As the six-argument form, the family the run's own. */
+    static String lineMetricsFamily(String family, String drawnFamily, String drawnName, boolean mac) {
+    	return lineMetricsFamily(family, true, true, drawnFamily, drawnName, mac);
+    }
+
+    /**
+     * The family of a face as Word for Mac's lines know it ({@link WordLineMetrics#macKnows}), or null: by the
+     * face's own name first (Arial Black's family is "Arial" to FOP, and its line is not Arial's), else by its
+     * family where the name is the family's plain, bold or italic face.
+     */
+    static String macFamilyOfFace(String drawnFamily, String drawnName) {
+    	if (drawnName!=null && WordLineMetrics.macKnows(drawnName)) return drawnName;
+    	if (drawnFamily!=null && WordLineMetrics.macKnows(drawnFamily)) {
     		String name = drawnName==null ? drawnFamily.toLowerCase() : drawnName.toLowerCase();
     		String fam = drawnFamily.toLowerCase();
-    		if (name.startsWith(fam) && FACE_OF_FAMILY.matcher(name.substring(fam.length())).matches()) drawn = drawnFamily;
+    		if (name.startsWith(fam) && FACE_OF_FAMILY.matcher(name.substring(fam.length())).matches()) return drawnFamily;
     	}
-    	if (drawn!=null && !WordLineMetrics.wordForMacHas(drawn)) drawn = null;
-    	if (!WordLineMetrics.hasTableEntry(family)) {
-    		// the table has no line for this name: the drawn family's, where it is one of Word for Mac's
-    		return drawn!=null ? drawn : family;
-    	}
-    	if (!WordLineMetrics.wordForMacHas(family)
-    			&& !family.equalsIgnoreCase(drawnFamily) && !family.equalsIgnoreCase(drawnName)) {
-    		// Word for Mac is not drawing this family: the line is the drawn face's - its family's in the
-    		// table, else (null) its file's
-    		return drawn;
-    	}
-    	return family;
+    	return null;
     }
 
     private static final java.util.regex.Pattern FACE_OF_FAMILY = java.util.regex.Pattern.compile(

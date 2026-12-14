@@ -69,32 +69,55 @@ public class SubstituteFaceLineBoxTest {
 		assertTrue(WordLineMetrics.hasTableEntry("Noto Sans"));
 	}
 
+	/** Under the Mac target the answer is a name WordLineMetrics.forMac made (round fonts3: Word for Mac's line
+	 *  is the hhea box, MacLineBoxTest); which family's it is, is this rule. */
+	private static String mac(String family) {
+		return WordLineMetrics.forMac(family);
+	}
+
+	private static final String THE_FILE_DRAWN = WordLineMetrics.forMac(null);
+
 	@Test
 	public void aFamilyWordForMacLacksIsNotTheLines() {
+		final boolean NAMED = true, ALIAS = false, FETCHABLE = true, BY_ALT_NAME = false;
 		// Myriad Pro's altName, Segoe UI, drawn in Arimo: the file's line (Arimo's is Arial's)
-		assertNull(RunFontSelector.lineMetricsFamily("Segoe UI", "Arimo", "Arimo Regular", MAC));
+		assertEquals(THE_FILE_DRAWN, RunFontSelector.lineMetricsFamily("Segoe UI", ALIAS, BY_ALT_NAME, "Arimo", "Arimo Regular", MAC));
 		// Noto Sans, drawn in the Arial its altName names: Arial's line, from the table
-		assertEquals("Arial", RunFontSelector.lineMetricsFamily("Noto Sans", "Arial", "Arial", MAC));
-		assertEquals("Arial", RunFontSelector.lineMetricsFamily("Noto Sans", "Arial", "Arial Bold", MAC));
-		// drawn in the family itself, the machine has it: it stays
-		assertEquals("Segoe UI", RunFontSelector.lineMetricsFamily("Segoe UI", "Segoe UI", "Segoe UI", MAC));
+		assertEquals(mac("Arial"), RunFontSelector.lineMetricsFamily("Noto Sans", NAMED, BY_ALT_NAME, "Arial", "Arial", MAC));
+		assertEquals(mac("Arial"), RunFontSelector.lineMetricsFamily("Noto Sans", NAMED, BY_ALT_NAME, "Arial", "Arial Bold", MAC));
+		// a cloud family the run itself names is one Word for Mac fetches: its own line, whatever draws it here
+		// (bench 6519f4775c, 8f05cb9991, 77dcdfd6dc, 6a583de2e9: Word's PDFs embed the named face)
+		for (String cloud : new String[] { "Segoe UI", "Source Sans Pro", "Open Sans", "Kristen ITC", "Roboto", "Noto Sans" }) {
+			assertTrue(cloud, WordLineMetrics.wordForMacCanFetch(cloud));
+			assertEquals(cloud, WordLineMetrics.forMacNamed(cloud),
+					RunFontSelector.lineMetricsFamily(cloud, NAMED, FETCHABLE, "Arimo", "Arimo Regular", MAC));
+		}
+		assertFalse(WordLineMetrics.wordForMacCanFetch("Myriad Pro"));
+		assertFalse(WordLineMetrics.wordForMacCanFetch("No Such Font"));
+		assertFalse(WordLineMetrics.wordForMacCanFetch(null));
+		// a family Word for Mac lacks and cannot fetch (not in the catalogue), drawn in itself: it stays
+		assertEquals(mac("Segoe UI"), RunFontSelector.lineMetricsFamily("Segoe UI", ALIAS, BY_ALT_NAME, "Segoe UI", "Segoe UI", MAC));
 		// a family Word for Mac has stays whatever draws it (a metric clone, on a machine without it)
-		assertEquals("Calibri", RunFontSelector.lineMetricsFamily("Calibri", "Carlito", "Carlito Regular", MAC));
-		assertEquals("Arial", RunFontSelector.lineMetricsFamily("Arial", "Arimo", "Arimo Regular", MAC));
+		assertEquals(WordLineMetrics.forMacNamed("Calibri"), RunFontSelector.lineMetricsFamily("Calibri", "Carlito", "Carlito Regular", MAC));
+		assertEquals(WordLineMetrics.forMacNamed("Arial"), RunFontSelector.lineMetricsFamily("Arial", "Arimo", "Arimo Regular", MAC));
+		assertEquals("through an alias", mac("Arial"), RunFontSelector.lineMetricsFamily("Arial", false, "Arimo", "Arimo Regular", MAC));
 	}
 
 	@Test
 	public void aNameTheTableLacksTakesTheDrawnFamilysLine() {
-		assertEquals("Times New Roman", RunFontSelector.lineMetricsFamily("Times", "Times New Roman", "Times New Roman", MAC));
-		assertEquals("Times New Roman", RunFontSelector.lineMetricsFamily("Times", "Times New Roman", "Times New Roman Italic", MAC));
+		// "Times" is one Word for Mac draws in Times New Roman: its line, whatever draws it here
+		assertEquals(WordLineMetrics.forMacNamed("Times"), RunFontSelector.lineMetricsFamily("Times", "Times New Roman", "Times New Roman", MAC));
+		assertEquals(WordLineMetrics.get("Times New Roman", null).lineHeightFactor(),
+				WordLineMetrics.get(WordLineMetrics.forMacNamed("Times"), null).lineHeightFactor(), 0.0001);
+		assertEquals(mac("Times New Roman"), RunFontSelector.lineMetricsFamily("No Such Font", "Times New Roman", "Times New Roman Italic", MAC));
 		// by the face's own name before its family: Arial Black's line is not Arial's
-		assertEquals("Arial Black", RunFontSelector.lineMetricsFamily("No Such Font", "Arial", "Arial Black", MAC));
+		assertEquals(mac("Arial Black"), RunFontSelector.lineMetricsFamily("No Such Font", "Arial", "Arial Black", MAC));
 		// a face which is not one of its family's four, and has no line of its own in the table: the file's
-		assertEquals("No Such Font", RunFontSelector.lineMetricsFamily("No Such Font", "Arial", "Arial Fancy Poster", MAC));
+		assertEquals(THE_FILE_DRAWN, RunFontSelector.lineMetricsFamily("No Such Font", "Arial", "Arial Fancy Poster", MAC));
 		// a face Word for Mac lacks, or the table: the file's, as before
-		assertEquals("No Such Font", RunFontSelector.lineMetricsFamily("No Such Font", "Noto Sans", "Noto Sans", MAC));
-		assertEquals("No Such Font", RunFontSelector.lineMetricsFamily("No Such Font", "Arimo", "Arimo Regular", MAC));
-		assertEquals("No Such Font", RunFontSelector.lineMetricsFamily("No Such Font", null, null, MAC));
+		assertEquals(THE_FILE_DRAWN, RunFontSelector.lineMetricsFamily("No Such Font", "Noto Sans", "Noto Sans", MAC));
+		assertEquals(THE_FILE_DRAWN, RunFontSelector.lineMetricsFamily("No Such Font", "Arimo", "Arimo Regular", MAC));
+		assertEquals(THE_FILE_DRAWN, RunFontSelector.lineMetricsFamily("No Such Font", null, null, MAC));
 	}
 
 	@Test
@@ -120,9 +143,15 @@ public class SubstituteFaceLineBoxTest {
 
 		RunFontSelector selector = FontsTestSupport.xslFoSelector(pkg);
 
+		// Noto Sans as bench b7f325bd51 has it: resolved through its own w:altName, Arial
+		mapper.decide("Noto Sans", FontDecision.Source.ALT_NAME, "w:altName Arial", null);
+		// and Segoe UI named by the run, no alternate (bench 6519f4775c): Word for Mac fetches it
+		mapper.put("Segoe UI", arimo);
+
 		selector.setTarget("mac");
 		assertEquals(WORD_MAC_MYRIAD_PRO_11PT, pitch(selector, "Myriad Pro", arimo, 11), TOLERANCE);
 		assertEquals(WORD_MAC_NOTO_SANS_15PT, pitch(selector, "Noto Sans", arimo, 15), TOLERANCE);
+		assertEquals("Segoe UI's own line", WAS_MYRIAD_PRO_11PT, pitch(selector, "Segoe UI", arimo, 11), TOLERANCE);
 		assertEquals("the single-argument form asks the mapper for the face",
 				selector.lineMetricsFamily("Myriad Pro", arimo), selector.lineMetricsFamily("Myriad Pro"));
 
@@ -130,8 +159,10 @@ public class SubstituteFaceLineBoxTest {
 		assertEquals(WAS_MYRIAD_PRO_11PT, pitch(selector, "Myriad Pro", arimo, 11), TOLERANCE);
 		assertEquals(WAS_NOTO_SANS_15PT, pitch(selector, "Noto Sans", arimo, 15), TOLERANCE);
 
-		// Times New Roman's line in the table, which "Times" drawn in it now takes under the Mac target
+		// Times New Roman's line in the table, which "Times" takes under the Mac target
 		assertEquals(WORD_MAC_TIMES_10PT, WordLineMetrics.get("Times New Roman", arimo).lineHeightFactor() * 10, TOLERANCE);
+		selector.setTarget("mac");
+		assertEquals(WORD_MAC_TIMES_10PT, pitch(selector, "Times", arimo, 10), TOLERANCE);
 	}
 
 	private static double pitch(RunFontSelector selector, String documentFont, PhysicalFont drawn, double sizePt) {

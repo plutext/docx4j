@@ -1,0 +1,1324 @@
+# The families of Office's cloud font catalogue: faces Word for Mac (and Word for Windows) downloads when a
+# document's run names one it does not have.  Lower-cased, one a line: each font's family and the family
+# names of its faces (Abadi, Abadi ExtraLight).  Under the Mac target a run naming one of these keeps that
+# family's own line where word-line-metrics.properties has it, whatever face docx4j draws it in
+# (WordLineMetrics.wordForMacCanFetch); a family reached through w:altName is not fetched.
+# Read 2026-12-14 from catalogue version 4.43 (ListAll_hier.Json) of Word for Mac 16.115.3: 1318 names.
+abadi
+abadi extralight
+abel
+abril fatface
+adlam display
+agency fb
+aharoni
+al fresco
+alasassy caps
+alasassy pro
+alascripty
+aldhabi
+alef
+aleo
+aleo light
+algerian
+amasis mt pro
+amasis mt pro black
+amasis mt pro light
+amasis mt pro medium
+amatic sc
+angsana new
+angsanaupc
+anton
+aparajita
+aptos
+aptos black
+aptos display
+aptos extrabold
+aptos light
+aptos mono
+aptos narrow
+aptos semibold
+aptos serif
+aptos slab
+aptos slab black
+aptos slab extrabold
+aptos slab light
+aptos slab semibold
+arabic typesetting
+aref ruqaa
+arial
+arial black
+arial narrow
+arial nova
+arial nova cond
+arial nova cond light
+arial nova light
+arial rounded mt
+arial rounded mt bold
+assistant
+assistant extrabold
+assistant extralight
+assistant light
+assistant semibold
+athiti
+athiti extralight
+athiti light
+athiti medium
+athiti semibold
+atkinson hyperlegible mono
+atkinson hyperlegible next
+avenir next lt pro
+avenir next lt pro demi
+avenir next lt pro light
+baguet script
+bahnschrift
+bahnschrift condensed
+bahnschrift light
+bahnschrift light condensed
+bahnschrift light semicondensed
+bahnschrift semibold
+bahnschrift semibold condensed
+bahnschrift semicondensed
+bahnschrift semilight
+bahnschrift semilight condensed
+barlow
+barlow black
+barlow condensed
+barlow condensed black
+barlow condensed extrabold
+barlow condensed extralight
+barlow condensed light
+barlow condensed medium
+barlow condensed semibold
+barlow condensed thin
+barlow extrabold
+barlow extralight
+barlow light
+barlow medium
+barlow semi condensed
+barlow semi condensed black
+barlow semi condensed exlight
+barlow semi condensed extrabold
+barlow semi condensed light
+barlow semi condensed medium
+barlow semi condensed semibold
+barlow semi condensed thin
+barlow semibold
+barlow thin
+baskerville old face
+batang
+batangche
+bauhaus 93
+bebas neue
+bell mt
+bembo
+berlin sans fb
+berlin sans fb demi
+bernard mt
+bernard mt condensed
+bierstadt
+bierstadt display
+biome
+biome light
+blackadder itc
+bodoni mt
+bodoni mt black
+bodoni mt condensed
+bodoni mt poster
+bodoni mt poster compressed
+book antiqua
+bookman old style
+bookshelf symbol 7
+boucherie block
+boucherie sans
+bradley hand itc
+britannic
+britannic bold
+broadway
+browallia new
+browalliaupc
+brush script mt
+buxton sketch
+calibri
+calibri light
+californian fb
+calisto mt
+cambria
+cambria math
+candara
+castellar
+caveat brush
+cavolini
+centaur
+centaur now caption
+centaur now display
+centaur now text
+century
+century gothic
+century schoolbook
+chamberi super display
+charmonman
+chilgok gwon anja
+chilgok kim yeongbun
+chilgok lee jonghui
+chilgok lee wonsun
+chiller
+chonburi
+cochocib script latin pro
+colonna mt
+comic sans ms
+concert one
+congenial
+congenial black
+congenial light
+congenial semibold
+congenial ultralight
+consolas
+constantia
+convection
+convection condensed
+convection extra bold
+convection symbol
+convection ui
+cooper
+cooper black
+copperplate gothic
+copperplate gothic bold
+copperplate gothic light
+corbel
+cordia new
+cordiaupc
+courier new
+curlz mt
+dante
+daunpenh
+david
+daytona
+daytona condensed
+daytona condensed light
+daytona light
+dengxian
+dengxian light
+didact gothic
+dilleniaupc
+dm mono
+dm mono light
+dm mono medium
+dm sans
+dm sans medium
+dm serif display
+dm serif text
+dokchampa
+dosis
+dosis extrabold
+dosis extralight
+dosis light
+dosis medium
+dosis semibold
+dotum
+dotumche
+dreaming outloud pro
+dreaming outloud script pro
+dubai
+dubai light
+dubai medium
+eb garamond
+eb garamond extrabold
+eb garamond medium
+eb garamond semibold
+ebrima
+edwardian script itc
+elephant
+elephant pro
+engravers mt
+eras bold itc
+eras demi itc
+eras itc
+eras light itc
+eras medium itc
+eucrosiaupc
+euphemia
+fahkwang
+fahkwang extralight
+fahkwang light
+fahkwang medium
+fahkwang semibold
+fairwater script
+fairwater script light
+fangsong
+fave script bold pro
+fave script pro
+felix titling
+fira code
+fira code light
+fira code medium
+fira code retina
+fira mono
+fira mono medium
+fira sans
+fira sans black
+fira sans condensed
+fira sans condensed black
+fira sans condensed extrabold
+fira sans condensed extralight
+fira sans condensed light
+fira sans condensed medium
+fira sans condensed semibold
+fira sans condensed thin
+fira sans extra condensed
+fira sans extra condensed black
+fira sans extra condensed light
+fira sans extra condensed thin
+fira sans extrabold
+fira sans extralight
+fira sans light
+fira sans medium
+fira sans semibold
+fira sans thin
+fjalla one
+footlight mt
+footlight mt light
+forte
+forte forward
+frank ruhl libre
+frank ruhl libre black
+frank ruhl libre light
+frank ruhl libre medium
+franklin gothic
+franklin gothic book
+franklin gothic demi
+franklin gothic demi cond
+franklin gothic heavy
+franklin gothic medium
+franklin gothic medium cond
+frankruehl
+fredoka one
+freesiaupc
+freestyle script
+french script mt
+gabriela
+gabriola
+gadugi
+gaegu
+gaegu light
+garamond
+gautami
+georgia
+georgia pro
+georgia pro black
+georgia pro cond
+georgia pro cond black
+georgia pro cond light
+georgia pro cond semibold
+georgia pro light
+georgia pro semibold
+gigi
+gill sans
+gill sans mt
+gill sans mt condensed
+gill sans nova
+gill sans nova cond
+gill sans nova cond lt
+gill sans nova cond ultra bold
+gill sans nova cond xbd
+gill sans nova light
+gill sans nova ultra bold
+gill sans ultra bold
+gill sans ultra bold condensed
+gisha
+gloucester mt
+gloucester mt extra condensed
+goudy old style
+goudy stout
+goudy type
+grandview
+grandview display
+grotesque
+grotesque light
+gulim
+gulimche
+gungsuh
+gungsuhche
+hadassah friedlaender
+haettenschweiler
+hammersmith one
+harlow solid
+harlow solid italic
+harrington
+heebo
+heebo black
+heebo extrabold
+heebo light
+heebo medium
+heebo thin
+hggothice
+hgmarugothicmpro
+hgminchoe
+hgpgothice
+hgpminchoe
+hgpsoeikakugothicub
+hgsgothice
+hgsminchoe
+hgsoeikakugothicub
+hgssoeikakugothicub
+high tower text
+hind
+hind colombo
+hind colombo light
+hind colombo medium
+hind colombo semibold
+hind guntur
+hind guntur light
+hind guntur medium
+hind guntur semibold
+hind jalandhar
+hind jalandhar light
+hind jalandhar medium
+hind jalandhar semibold
+hind kochi
+hind kochi light
+hind kochi medium
+hind kochi semibold
+hind light
+hind madurai
+hind madurai light
+hind madurai medium
+hind madurai semibold
+hind medium
+hind mysuru
+hind mysuru light
+hind mysuru medium
+hind mysuru semibold
+hind semibold
+hind siliguri
+hind siliguri light
+hind siliguri medium
+hind siliguri semibold
+hind vadodara
+hind vadodara light
+hind vadodara medium
+hind vadodara semibold
+ibm plex mono
+ibm plex mono extralight
+ibm plex mono light
+ibm plex mono medium
+ibm plex mono semibold
+ibm plex mono thin
+ibm plex sans
+ibm plex sans condensed
+ibm plex sans condensed light
+ibm plex sans condensed medium
+ibm plex sans condensed thin
+ibm plex sans extralight
+ibm plex sans light
+ibm plex sans medium
+ibm plex sans semibold
+ibm plex sans thin
+ibm plex serif
+ibm plex serif extralight
+ibm plex serif light
+ibm plex serif medium
+ibm plex serif semibold
+ibm plex serif thin
+impact
+imprint mt shadow
+inconsolata
+inconsolata black
+inconsolata bold
+inconsolata condensed
+inconsolata condensed black
+inconsolata condensed bold
+inconsolata condensed extrabold
+inconsolata condensed light
+inconsolata condensed medium
+inconsolata condensed semibold
+inconsolata expanded
+inconsolata expanded black
+inconsolata expanded bold
+inconsolata expanded extrabold
+inconsolata expanded extralight
+inconsolata expanded light
+inconsolata expanded medium
+inconsolata expanded semibold
+inconsolata extrabold
+inconsolata extracondensed
+inconsolata extracondensed bold
+inconsolata extraexpanded
+inconsolata extraexpanded black
+inconsolata extraexpanded bold
+inconsolata extraexpanded light
+inconsolata extralight
+inconsolata light
+inconsolata medium
+inconsolata semibold
+inconsolata semicondensed
+inconsolata semicondensed black
+inconsolata semicondensed bold
+inconsolata semicondensed light
+inconsolata semiexpanded
+inconsolata semiexpanded black
+inconsolata semiexpanded bold
+inconsolata semiexpanded light
+inconsolata semiexpanded medium
+inconsolata ultracondensed
+inconsolata ultracondensed bold
+inconsolata ultraexpanded
+inconsolata ultraexpanded black
+inconsolata ultraexpanded bold
+inconsolata ultraexpanded light
+informal roman
+ink free
+inter 18pt 18pt
+inter 18pt 18pt black
+inter 18pt 18pt extrabold
+inter 18pt 18pt extralight
+inter 18pt 18pt light
+inter 18pt 18pt medium
+inter 18pt 18pt semibold
+inter 18pt 18pt thin
+inter 24pt 24pt
+inter 24pt 24pt black
+inter 24pt 24pt extrabold
+inter 24pt 24pt extralight
+inter 24pt 24pt light
+inter 24pt 24pt medium
+inter 24pt 24pt semibold
+inter 24pt 24pt thin
+inter 28pt 28pt
+inter 28pt 28pt black
+inter 28pt 28pt extrabold
+inter 28pt 28pt extralight
+inter 28pt 28pt light
+inter 28pt 28pt medium
+inter 28pt 28pt semibold
+inter 28pt 28pt thin
+irisupc
+iskoola pota
+italianno
+jasmineupc
+javanese text
+jokerman
+josefin sans
+josefin sans bold
+josefin sans light
+josefin sans semibold
+josefin sans thin
+josefin slab
+josefin slab light
+josefin slab semibold
+josefin slab thin
+juice itc
+jumble
+kaiti
+kalinga
+karla
+karla extrabold
+karla extralight
+karla light
+karla medium
+karla tamil
+karla tamil inclined
+karla tamil upright
+kartika
+kermit
+kermit condensed
+kermit expanded
+kermit extrabold
+kermit extrabold condensed
+kermit extrabold expanded
+kermit extralight
+kermit extralight condensed
+kermit extralight expanded
+kermit light
+kermit light condensed
+kermit light expanded
+kermit semibold
+kermit semibold condensed
+kermit semibold expanded
+kermit thin
+kermit thin condensed
+kermit thin expanded
+khmer ui
+kigelia
+kigelia arabic
+kigelia arabic light
+kigelia light
+klee one
+klee one semibold
+kodchiangupc
+kokila
+kristen itc
+krub
+krub extralight
+krub light
+krub medium
+krub semibold
+kunstler script
+lalezar
+lao ui
+latha
+lato
+lato black
+lato extrabold
+lato extralight
+lato light
+lato medium
+lato semibold
+lato thin
+leelawadee
+leelawadee ui
+leelawadee ui semilight
+levenim mt
+libre barcode 128
+libre barcode 128 text
+libre barcode 39
+libre barcode 39 extended
+libre barcode 39 extended text
+libre barcode 39 text
+libre barcode ean13 text
+libre baskerville
+libre franklin
+libre franklin black
+libre franklin extrabold
+libre franklin extralight
+libre franklin light
+libre franklin medium
+libre franklin semibold
+libre franklin thin
+ligconsolata
+lilyupc
+livvic
+livvic black
+livvic extralight
+livvic light
+livvic medium
+livvic semibold
+livvic thin
+lobster
+lobster two
+lora
+lora medium
+lucida bright
+lucida calligraphy
+lucida fax
+lucida handwriting
+lucida sans
+lucida sans typewriter
+lucida sans unicode
+magneto
+maiandra gd
+malgun gothic
+malgun gothic semilight
+mangal
+mangal pro
+marlett
+matura mt script capitals
+meddon
+meiryo
+meiryo ui
+merriweather
+merriweather black
+merriweather light
+merriweather sans
+merriweather sans extrabold
+merriweather sans light
+michelangelus
+microsoft gothicneo
+microsoft gothicneo light
+microsoft himalaya
+microsoft jhenghei
+microsoft jhenghei light
+microsoft jhenghei ui
+microsoft jhenghei ui light
+microsoft new tai lue
+microsoft phagspa
+microsoft sans serif
+microsoft tai le
+microsoft uighur
+microsoft yahei
+microsoft yahei light
+microsoft yahei ui
+microsoft yahei ui light
+microsoft yi baiti
+mingliu
+mingliu-extb
+mingliu_hkscs
+mingliu_hkscs-extb
+mingliu_mscs
+mingliu_mscs-extb
+miriam
+miriam fixed
+miriam libre
+mistral
+mitr
+mitr extralight
+mitr light
+mitr medium
+mitr semibold
+modern love
+modern love caps
+modern love grunge
+modern no. 20
+mona sans
+mona sans black
+mona sans display
+mona sans display black
+mona sans display bold
+mona sans display extrabold
+mona sans display extralight
+mona sans display light
+mona sans display medium
+mona sans display semibold
+mona sans extrabold
+mona sans extralight
+mona sans light
+mona sans medium
+mona sans mono
+mona sans mono black
+mona sans mono extrabold
+mona sans mono extralight
+mona sans mono light
+mona sans mono medium
+mona sans mono semibold
+mona sans semibold
+mongolian baiti
+monotype corsiva
+montserrat
+montserrat black
+montserrat extrabold
+montserrat extralight
+montserrat light
+montserrat medium
+montserrat semibold
+montserrat thin
+moolboran
+mr gabe
+ms gothic
+ms mincho
+ms outlook
+ms pgothic
+ms pmincho
+ms reference sans serif
+ms ui gothic
+mt extra
+mv boli
+myanmar text
+mystical woods rough script
+mystical woods smooth script
+nanum brush script
+nanum pen
+nanumgothic
+nanumgothiccoding
+nanumgothicextrabold
+nanummyeongjo
+nanummyeongjoextrabold
+narkisim
+neue haas grotesk text pro
+news gothic mt
+niagara engraved
+niagara solid
+nina
+nirmala text
+nirmala text semilight
+nirmala ui
+nirmala ui semilight
+nordique inline
+noto music
+noto nastaliq urdu
+noto sans
+noto sans anatohiero
+noto sans anatolian hieroglyphs
+noto sans avestan
+noto sans bassa vah
+noto sans batak
+noto sans bhaiksuki
+noto sans brahmi
+noto sans buginese
+noto sans buhid
+noto sans carian
+noto sans caucalban
+noto sans caucasian albanian
+noto sans chakma
+noto sans coptic
+noto sans cuneiform
+noto sans cypriot
+noto sans deseret
+noto sans devanagari
+noto sans devanagari black
+noto sans devanagari extrabold
+noto sans devanagari extralight
+noto sans devanagari light
+noto sans devanagari medium
+noto sans devanagari semibold
+noto sans devanagari thin
+noto sans devanagari ui
+noto sans devanagari ui black
+noto sans devanagari ui light
+noto sans devanagari ui medium
+noto sans devanagari ui thin
+noto sans duployan
+noto sans egypthiero
+noto sans egyptian hieroglyphs
+noto sans elbasan
+noto sans elymaic
+noto sans glagolitic
+noto sans gothic
+noto sans grantha
+noto sans gujarati
+noto sans gujarati black
+noto sans gujarati extrabold
+noto sans gujarati extralight
+noto sans gujarati light
+noto sans gujarati medium
+noto sans gujarati semibold
+noto sans gujarati thin
+noto sans gujarati ui
+noto sans gujarati ui black
+noto sans gujarati ui extrabold
+noto sans gujarati ui light
+noto sans gujarati ui medium
+noto sans gujarati ui semibold
+noto sans gujarati ui thin
+noto sans gunjala gondi
+noto sans hanunoo
+noto sans hatran
+noto sans imparamaic
+noto sans imperial aramaic
+noto sans indic siyaq numbers
+noto sans inscriptional pahlavi
+noto sans inscriptional parthian
+noto sans inspahlavi
+noto sans insparthi
+noto sans javanese
+noto sans kaithi
+noto sans kharoshthi
+noto sans khojki
+noto sans khudawadi
+noto sans lepcha
+noto sans limbu
+noto sans linear a
+noto sans linear b
+noto sans lycian
+noto sans lydian
+noto sans mahajani
+noto sans mandaic
+noto sans manichaean
+noto sans marchen
+noto sans masaram gondi
+noto sans math
+noto sans mayan numerals
+noto sans mende kikakui
+noto sans meroitic
+noto sans miao
+noto sans modi
+noto sans mongolian
+noto sans mro
+noto sans multani
+noto sans myanmar
+noto sans myanmar blk
+noto sans myanmar extbd
+noto sans myanmar extlt
+noto sans myanmar light
+noto sans myanmar med
+noto sans myanmar sembd
+noto sans myanmar thin
+noto sans myanmar ui
+noto sans myanmar ui black
+noto sans myanmar ui extrabold
+noto sans myanmar ui extralight
+noto sans myanmar ui light
+noto sans myanmar ui medium
+noto sans myanmar ui semibold
+noto sans myanmar ui thin
+noto sans nabataean
+noto sans new tai lue
+noto sans newa
+noto sans newtailue
+noto sans nko
+noto sans nushu
+noto sans ogham
+noto sans old hungarian
+noto sans old italic
+noto sans old north arabian
+noto sans old permic
+noto sans old persian
+noto sans old sogdian
+noto sans old south arabian
+noto sans old turkic
+noto sans oldhung
+noto sans oldnorarab
+noto sans oldpersian
+noto sans oldsogdian
+noto sans oldsouarab
+noto sans oriya
+noto sans oriya blk
+noto sans oriya thin
+noto sans oriya ui
+noto sans oriya ui blk
+noto sans oriya ui thin
+noto sans osage
+noto sans osmanya
+noto sans pahawh hmong
+noto sans palmyrene
+noto sans pau cin hau
+noto sans paucinhau
+noto sans phagspa
+noto sans phoenician
+noto sans psalter pahlavi
+noto sans psapahlavi
+noto sans rejang
+noto sans runic
+noto sans samaritan
+noto sans saurashtra
+noto sans sharada
+noto sans shavian
+noto sans siddham
+noto sans sogdian
+noto sans soyombo
+noto sans syloti nagri
+noto sans symbols2
+noto sans syriac
+noto sans syriac black
+noto sans syriac thin
+noto sans tagalog
+noto sans tagbanwa
+noto sans tai le
+noto sans tai viet
+noto sans takri
+noto sans tamil supplement
+noto sans thai looped
+noto sans thai looped black
+noto sans thai looped bold
+noto sans thai looped extlight
+noto sans thai looped extrabold
+noto sans thai looped light
+noto sans thai looped medium
+noto sans thai looped regular
+noto sans thai looped semibold
+noto sans thai looped thin
+noto sans tifinagh
+noto sans tirhuta
+noto sans ugaritic
+noto sans vai
+noto sans wancho
+noto sans warang citi
+noto sans warangciti
+noto sans yi
+noto sans zanabazar
+noto sans zanabazar square
+noto serif
+noto serif ahom
+noto serif balinese
+noto serif dogra
+noto serif grantha
+noto serif myanmar
+noto serif myanmar blk
+noto serif myanmar extbd
+noto serif myanmar extlt
+noto serif myanmar light
+noto serif myanmar med
+noto serif myanmar sembd
+noto serif myanmar thin
+noto serif tangut
+noto traditional nushu
+nsimsun
+nunito
+nunito black
+nunito extrabold
+nunito extralight
+nunito light
+nunito sans
+nunito sans black
+nunito sans extrabold
+nunito sans extralight
+nunito sans light
+nunito sans semibold
+nunito semibold
+nyala
+ocrb
+old english text mt
+onyx
+open sans
+open sans extrabold
+open sans light
+open sans semibold
+oranienbaum
+oswald
+oswald extralight
+oswald light
+oswald medium
+oswald semibold
+oxygen
+oxygen light
+oxygen mono
+pacifico
+palace script mt
+palanquin
+palanquin extralight
+palanquin light
+palanquin medium
+palanquin semibold
+palanquin thin
+palatino linotype
+papyrus
+parchment
+patrick hand
+patrick hand sc
+perpetua
+perpetua titling mt
+petit formal script
+plantagenet cherokee
+playbill
+playfair display
+playfair display black
+playfair display sc
+playfair display sc black
+pmingliu
+pmingliu-extb
+poiret one
+poor richard
+poppins
+poppins black
+poppins extrabold
+poppins extralight
+poppins light
+poppins medium
+poppins semibold
+poppins thin
+posterama
+pridi
+pridi extralight
+pridi light
+pridi medium
+pridi semibold
+pristina
+prompt
+prompt black
+prompt extrabold
+prompt extralight
+prompt light
+prompt medium
+prompt semibold
+prompt thin
+pt mono
+pt sans
+pt sans caption
+pt sans narrow
+pt serif
+pt serif caption
+quattrocento
+quattrocento sans
+questrial
+quire sans
+quire sans light
+quire sans pro
+quire sans pro light
+raavi
+rage
+rage italic
+raleway
+raleway black
+raleway extrabold
+raleway extralight
+raleway light
+raleway medium
+raleway semibold
+raleway thin
+rastanty cortez
+ravie
+reem kufi
+roboto
+roboto black
+roboto condensed
+roboto condensed light
+roboto condensed medium
+roboto light
+roboto medium
+roboto mono
+roboto mono light
+roboto mono medium
+roboto mono thin
+roboto serif 20pt
+roboto serif 20pt black
+roboto serif 20pt extrabold
+roboto serif 20pt extralight
+roboto serif 20pt light
+roboto serif 20pt medium
+roboto serif 20pt semibold
+roboto serif 20pt thin
+roboto slab
+roboto slab black
+roboto slab extrabold
+roboto slab extralight
+roboto slab light
+roboto slab medium
+roboto slab semibold
+roboto slab thin
+roboto thin
+rockwell
+rockwell condensed
+rockwell extra bold
+rockwell light
+rockwell nova
+rockwell nova cond
+rockwell nova cond light
+rockwell nova extra bold
+rockwell nova light
+rod
+sabon next lt
+sacramento
+sagona
+sagona book
+sagona extralight
+sakkal majalla
+sans serif collection
+sanskrit text
+sarabun
+script mt
+script mt bold
+seaford
+seaford display
+secular one
+segoe marker
+segoe print
+segoe pro
+segoe pro black
+segoe pro cond
+segoe pro display
+segoe pro display light
+segoe pro display semibold
+segoe pro display semilight
+segoe pro light
+segoe pro semibold
+segoe pro semilight
+segoe sans display
+segoe sans display black
+segoe sans display extrabold
+segoe sans display hairline
+segoe sans display light
+segoe sans display semibold
+segoe sans display semilight
+segoe sans display thin
+segoe sans small
+segoe sans small black
+segoe sans small extrabold
+segoe sans small hairline
+segoe sans small light
+segoe sans small semibold
+segoe sans small semilight
+segoe sans small thin
+segoe sans text
+segoe sans text black
+segoe sans text extrabold
+segoe sans text hairline
+segoe sans text light
+segoe sans text semibold
+segoe sans text semilight
+segoe sans text thin
+segoe script
+segoe serif banner
+segoe serif banner light
+segoe serif banner semibold
+segoe serif banner semilight
+segoe serif display
+segoe serif display light
+segoe serif display semibold
+segoe serif display semilight
+segoe serif text
+segoe serif text light
+segoe serif text semibold
+segoe serif text semilight
+segoe ui
+segoe ui black
+segoe ui emoji
+segoe ui emoji l
+segoe ui historic
+segoe ui light
+segoe ui semibold
+segoe ui semilight
+segoe ui symbol
+segoe ui variable display
+segoe ui variable display black
+segoe ui variable display light
+segoe ui variable display thin
+segoe ui variable small
+segoe ui variable small black
+segoe ui variable small light
+segoe ui variable small thin
+segoe ui variable text
+segoe ui variable text black
+segoe ui variable text hairline
+segoe ui variable text light
+segoe ui variable text semibold
+segoe ui variable text thin
+segoe xbox symbol
+selawik
+selawik light
+selawik semibold
+shadows into light two
+shadows into two
+shonar bangla
+showcard gothic
+shruti
+simhei
+simplified arabic
+simplified arabic fixed
+simsun
+simsun-extb
+simsun-extg
+sitka banner
+sitka banner semibold
+sitka display
+sitka display semibold
+sitka heading
+sitka heading semibold
+sitka small
+sitka small semibold
+sitka subheading
+sitka subheading semibold
+sitka text
+sitka text semibold
+skeena
+skeena display
+skeena indigenous
+skeena indigenous black
+skeena indigenous extra bold
+skeena indigenous medium
+skeena indigenous semibold
+snap itc
+source code pro
+source code pro black
+source code pro extralight
+source code pro light
+source code pro medium
+source code pro semibold
+source sans pro
+source sans pro black
+source sans pro extralight
+source sans pro light
+source sans pro semibold
+source serif pro
+source serif pro black
+source serif pro extralight
+source serif pro light
+source serif pro semibold
+speak pro
+speak pro light
+staatliches
+stcaiyun
+stencil
+stfangsong
+sthupo
+stkaiti
+stxihei
+stxingkai
+stxinwei
+stzhongsong
+suez one
+sylfaen
+symbol
+tahoma
+tempus sans itc
+tenorite
+tenorite display
+th sarabunpsk
+the hand
+the hand black
+the hand extrablack
+the hand light
+the serif hand
+the serif hand black
+the serif hand extrablack
+the serif hand light
+times new roman
+tisa offc serif pro
+tisa offc serif pro thin
+titillium web
+titillium web black
+titillium web extralight
+titillium web light
+titillium web semibold
+trade gothic inline
+trade gothic next
+trade gothic next cond
+trade gothic next heavy
+trade gothic next hvycd
+trade gothic next light
+trade gothic next rounded
+traditional arabic
+trebuchet ms
+trirong
+trirong black
+trirong extrabold
+trirong extralight
+trirong light
+trirong medium
+trirong semibold
+trirong thin
+tunga
+tw cen mt
+tw cen mt condensed
+tw cen mt condensed extra bold
+ubuntu
+ubuntu condensed
+ubuntu light
+ubuntu medium
+ubuntu mono
+ud digi kyokasho n-b
+ud digi kyokasho n-r
+ud digi kyokasho nk-b
+ud digi kyokasho nk-r
+ud digi kyokasho np-b
+ud digi kyokasho np-r
+univers
+univers condensed
+univers condensed light
+univers light
+urdu typesetting
+utsaah
+vani
+varela round
+verdana
+verdana pro
+verdana pro black
+verdana pro cond
+verdana pro cond black
+verdana pro cond light
+verdana pro cond semibold
+verdana pro light
+verdana pro semibold
+vijaya
+viner hand itc
+vivaldi
+vladimir script
+vrinda
+walbaum display
+walbaum display heavy
+walbaum display light
+walbaum display semibold
+walbaum heading
+walbaum text
+wandohope
+webdings
+wide latin
+wingdings
+wingdings 2
+wingdings 3
+work sans
+work sans black
+work sans extrabold
+work sans extralight
+work sans light
+work sans medium
+work sans semibold
+work sans thin
+yesteryear
+yu gothic
+yu gothic light
+yu gothic medium
+yu gothic ui
+yu gothic ui light
+yu gothic ui semibold
+yu gothic ui semilight
+yu mincho
+yu mincho demibold
+yu mincho light

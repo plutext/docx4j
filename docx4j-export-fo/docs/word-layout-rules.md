@@ -3375,6 +3375,45 @@ Windows: Segoe UI Symbol, §5.7, unchanged). `RunFontSelector.wordSymbolFace`;
 `WordNameSubstituteTest`. Not built: Word draws that bullet regular where the paragraph mark
 is bold or italic (fb10-fb12); docx4j gives the label the mark's weight and slant.
 
+**The single line, Mac target** (`docx4j.convert.out.fo.target=mac`). Word for Mac's line is
+the **hhea box of the file it draws**, `(ascender - descender + lineGap) / unitsPerEm`, never
+the OS/2 usWin box of §2.7. Probes lm, 41 families, per em:
+
+| family | Word for Mac | hhea + gap | usWin |
+|---|---|---|---|
+| Palatino | 1.1008 | 1.1001 | 1.6562 |
+| Book Antiqua (all styles) | 1.2058 | 1.2056 | 1.2427 |
+| Baskerville (bold, italic) | 1.1458 (1.1533, 1.1283) | 1.1440 (1.1514, 1.1270) | 1.3052 |
+| Geneva, Monaco | 1.3333 | 1.3335 | 1.1743, 1.6436 |
+| Hoefler Text | 1.0008 | 1.0000 | 1.2500 |
+| Arial | 1.1483 | 1.1499 | 1.1172 (1.1499 with external leading) |
+| Calibri, Aptos | 1.2208 | 1.2207 | 1.2207, 1.2847 |
+
+Where the usWin box is no taller than the hhea box with its gap the two rules agree, which is
+every body face Office ships - those keep the Windows target's metrics exactly, baseline
+included. Exceptions: **Times New Roman** (and "Times", drawn in it) 1.15, macOS's file (gap 87)
+and not Word's own copy (gap 0, 1.107); **Helvetica 1.20 where the run names it** (hhea 1.000;
+drawn through `w:altName` its line is the 1.000); **Baskerville Old Face** 1.153;
+**Microsoft JhengHei** 1.3 x its box. Unmeasured and left as the Windows target has them:
+USE_TYPO_METRICS and East Asian families, and Britannic Bold, Mistral, Stencil and Wide Latin
+(an hhea box of exactly the em, the shape of the two exceptions). Bold and italic faces take
+the regular's box where the family is read from a table (Baskerville's differ by 0.02 em).
+
+`WordLineMetrics.forMac(family)` makes the name the line is asked for under; it travels in the
+`docx4j:font` hint, so the line box pass, `WordLayoutFixups` and the renderer's line layout
+need not know the target. The numbers: the hhea fields of `word-line-metrics.properties`, and
+`word-for-mac-line-metrics.properties` (the hhea tables of the 301 families of Word for Mac and
+macOS the first lacks), so that Geneva's line is Geneva's where another face draws it.
+
+**Whose line** (`RunFontSelector.lineMetricsFamily`): (1) the family named, where Word for Mac
+has it (its own folder or macOS's); (2) the family the *run* names where Word for Mac fetches
+it from Office's cloud fonts (`word-for-mac-cloud-families.txt`, 1,318 names from its
+catalogue) and the table has its line - the bench oracle's PDFs embed Segoe UI, Open Sans,
+Source Sans Pro, Roboto and Lato where runs name them; (3) else the face drawn - an absent font
+which is not a cloud one, and a cloud one reached only through `w:altName` (Myriad Pro, altName
+Segoe UI: Arial, on Arial's line). Drawing the cloud faces themselves is not built: docx4j
+draws a substitute on the right line. `MacLineBoxTest`, `SubstituteFaceLineBoxTest`.
+
 ---
 
 ## 6. Tables
