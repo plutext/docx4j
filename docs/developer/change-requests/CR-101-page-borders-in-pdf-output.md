@@ -4,7 +4,9 @@ Status: ACCEPTED 2026-12-15, D1 to D6 as recommended (Jason: "CR-101 decisions a
 implement."). Proposed 2026-12-13 (Jason, of the bench's tier-1 items 4 and 5: "schedule these as well"). Word's side
 is measured (rounds page-borders, wpb01 to wpb12, and page-borders-cont, wpc01 to wpc09, §1); the population is counted
 (§4). Phases in §5; decisions in §6.1. 2026-12-15: phase 1 BUILT (§3.1; gate x810/x811 PASS, 0 movers); phase 0's
-round page-borders-2 (58 probes, ordered the same day, D6) READ (§1.1); phase 2 BUILT on it (§3.1; gate x814/x815).
+round page-borders-2 (58 probes, ordered the same day, D6) READ (§1.1); phase 2 BUILT on it (§3.1; gate x814/x815
+PASS, 0 movers); both at 3d13f85f0. Open: phase 3 (D1's (b) or (c), on the names now counted), and the Mac's
+wpb10 to wpb12 singly (phase 0's last item).
 
 ## 0. Summary
 
@@ -323,6 +325,7 @@ This is item 5 of the bench's tier-1 list.
   (§3.1).
 - **Phase 3: art borders**, as D1 decides.
 - **Phase 4: hand-offs and CHANGELOG.** The ports draw no pages; the rule goes to the portfolio for the record.
+  CHANGELOG at 3d13f85f0; the rule sent to the portfolio 2026-12-15 (§1, §1.1).
 
 ## 6. Decisions for Jason
 
