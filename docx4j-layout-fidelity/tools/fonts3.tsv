@@ -1,0 +1,29 @@
+set	file	note
+fonts3	fa-aptos	absent faces by w:family and w:pitch; the default Aptos (the 2023 theme)
+fonts3	fp-aptos	absent faces by w:panose1; the default Aptos (the 2023 theme)
+fonts3	fn-aptos	absent faces by w:altName; the default Aptos (the 2023 theme)
+fonts3	fb1-aptos	the bench documents' entries; the default Aptos (the 2023 theme)
+fonts3	fb2-aptos	the same, 214f17788e's Myriad Pro; the default Aptos (the 2023 theme)
+fonts3	fa-calibri	absent faces by w:family and w:pitch; the default Calibri (the 2007 theme)
+fonts3	fp-calibri	absent faces by w:panose1; the default Calibri (the 2007 theme)
+fonts3	fn-calibri	absent faces by w:altName; the default Calibri (the 2007 theme)
+fonts3	fb1-calibri	the bench documents' entries; the default Calibri (the 2007 theme)
+fonts3	fb2-calibri	the same, 214f17788e's Myriad Pro; the default Calibri (the 2007 theme)
+fonts3	fa-georgia	absent faces by w:family and w:pitch; the default Georgia (docDefaults)
+fonts3	fp-georgia	absent faces by w:panose1; the default Georgia (docDefaults)
+fonts3	fn-georgia	absent faces by w:altName; the default Georgia (docDefaults)
+fonts3	fb1-georgia	the bench documents' entries; the default Georgia (docDefaults)
+fonts3	fb2-georgia	the same, 214f17788e's Myriad Pro; the default Georgia (docDefaults)
+fonts3	lm01-lines	single line heights: the faces the bench asked of
+fonts3	lm02-lines	single line heights: macOS faces
+fonts3	lm03-lines	single line heights: Office faces
+fonts3	cs1-szcs	half-stated complex-script formatting; docDefaults sz 24, szCs 24
+fonts3	cs2-noszcs	the same; docDefaults w:sz 24 alone
+fonts3	ce1-marks	an empty paragraph's mark: slot and size
+fonts3	cl1-labels	a list label in a bidi paragraph
+fonts3	cd1-digits-ar	digits; w:themeFontLang w:bidi="ar-SA"
+fonts3	cd2-digits-plain	digits; w:themeFontLang without w:bidi
+fonts3	ca1-arabic-ar	Arabic in a face with none; themeFontLang bidi ar-SA
+fonts3	ca2-arabic-plain	Arabic in a face with none; themeFontLang without bidi
+fonts3	zy-cold	cloud faces not yet fetched; cold on the first run alone
+fonts3	zz-cloud	cloud faces; run last
