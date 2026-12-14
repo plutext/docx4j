@@ -152,7 +152,7 @@ public class MarkdownImportExtensionsTest {
 		List<Object> c = content(convert(TABLE_MD + "\n" + TABLE_MD_3));
 		assertEquals(3, c.size());
 		assertTrue(XmlUtils.unwrap(c.get(0)) instanceof Tbl);
-		assertTrue(((P) XmlUtils.unwrap(c.get(1))).getContent().isEmpty());
+		assertHiddenSeparator(c.get(1));
 		assertEquals(3, ((Tbl) XmlUtils.unwrap(c.get(2))).getTblGrid().getGridCol().size());
 	}
 
@@ -171,8 +171,16 @@ public class MarkdownImportExtensionsTest {
 		List<Object> c = content(pkg);
 		assertEquals(3, c.size());
 		assertTrue(XmlUtils.unwrap(c.get(0)) instanceof Tbl);
-		assertTrue(((P) XmlUtils.unwrap(c.get(1))).getContent().isEmpty());
+		assertHiddenSeparator(c.get(1));
 		assertTrue(XmlUtils.unwrap(c.get(2)) instanceof Tbl);
+	}
+
+	/** Word's separator between two pasted tables: an empty paragraph whose mark is hidden (core-ts CR-038 phase 0). */
+	private static void assertHiddenSeparator(Object o) {
+		P p = (P) XmlUtils.unwrap(o);
+		assertTrue("empty", p.getContent().isEmpty());
+		assertTrue("its mark hidden", p.getPPr() != null && p.getPPr().getRPr() != null
+				&& p.getPPr().getRPr().getVanish() != null && p.getPPr().getRPr().getVanish().isVal());
 	}
 
 	/** The HTML output joins touching tables as Word does (CR-098); two GFM tables stay two. */

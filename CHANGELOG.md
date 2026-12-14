@@ -93,7 +93,7 @@ Changes in Version 17.3.9
 - A table's outer border is written on its edge cells only, as for PDF, so a cell's own border there is the one drawn.
 
 ### Markdown
-- Importing Markdown, two tables in a row get an empty paragraph between them. Word read them as one table, since they share a style (CR-098).
+- Importing Markdown, two tables in a row get an empty paragraph between them, its mark hidden as Word's own HTML import writes it, so no empty line shows. Word read them as one table, since they share a style (CR-098).
 
 ### Other
 - `PropertyResolver` no longer throws `ConcurrentModificationException` when a style is added, holding the styles list's monitor, while another thread first gets the package's resolver.

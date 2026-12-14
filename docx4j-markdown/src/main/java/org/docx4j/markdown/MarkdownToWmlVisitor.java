@@ -658,8 +658,27 @@ class MarkdownToWmlVisitor extends AbstractVisitor {
 	 */
 	private void separateFromPrecedingTable() {
 		if (endsWithTable(results)) {
-			results.add(factory.createP());
+			results.add(tableSeparator());
 		}
+	}
+
+	/**
+	 * The paragraph that keeps two tables two: empty, its mark hidden ({@code w:vanish} in the mark's run
+	 * properties), as Word's own HTML import writes between two pasted tables (core-ts CR-038 phase 0, Office JS
+	 * body.insertHtml, Word 16.0.20326.20440, 2026-12-14), so no empty line shows between them. Until 17.3.9's
+	 * first form it was a plain empty paragraph, which also kept them two but drew an empty line (Jason, 2026-12-14:
+	 * "switch docx4j-markdown ... to Word's hidden-mark empty paragraph between pasted tables").
+	 * @since 17.3.9
+	 */
+	static org.docx4j.wml.P tableSeparator() {
+		org.docx4j.wml.ObjectFactory f = org.docx4j.jaxb.Context.getWmlObjectFactory();
+		org.docx4j.wml.P p = f.createP();
+		org.docx4j.wml.PPr pPr = f.createPPr();
+		org.docx4j.wml.ParaRPr rPr = f.createParaRPr();
+		rPr.setVanish(f.createBooleanDefaultTrue());
+		pPr.setRPr(rPr);
+		p.setPPr(pPr);
+		return p;
 	}
 
 	/** Whether the last of these blocks is a table. */
