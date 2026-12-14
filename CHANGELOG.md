@@ -114,6 +114,8 @@ Changes in Version 17.3.9
 - Of several faces registered under one name, the plainest is chosen by the face's own style and weight, and Adobe's `-It` files (Source Sans 3 Italic) are recognised as italic: Source Sans 3, a stand-in for Segoe UI, was set in its italic.
 - A right-to-left or complex-script run (`w:rtl` or `w:cs`) is drawn at `w:szCs`, with `w:bCs` and `w:iCs`, in PDF and HTML output, and an empty right-to-left paragraph is as tall as its mark's `w:szCs`; these were not read, and such text took `w:sz`, `w:b` and `w:i`.
 - A font the machine lacks and no table knows is set in Cambria where its fontTable entry says `w:family="roman"` or it has no entry, else in Calibri, as Word draws it: `w:pitch` and `w:panose1` are not read, so a `modern` entry is Calibri whatever its pitch (it was Courier New, 28% wider), as is a name with "Mono" in it (it was a monospaced stand-in); a list of families written as the name (`"Calibri", Arial, sans-serif`) is one name, not a list. Measured on Word for Mac.
+- Word's own substitutes for two font names, where the machine lacks the font: Stencil Std is drawn in Impact and Kaiti TC in Microsoft JhengHei (its Latin too, on JhengHei's line), as Word for Mac draws them (`Mapper.addWordNameSubstitutes`); both were Calibri.
+- A symbol (U+2190 to U+2BFF, such as a bullet's U+25CF) the font's face lacks is drawn in the font's `w:altName` face where that has it (a bullet in Noto Sans Symbols with altName Calibri: Calibri), and under the Mac target a serif face's is drawn in Times New Roman, as Word for Mac draws them; both were Segoe UI Symbol, whose line is taller.
 
 
 Version 17.3.8

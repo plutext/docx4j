@@ -3352,6 +3352,24 @@ converters write into `w:rFonts`) is one unknown name, Cambria, not a list.
 `Mapper.wordDefaultFor`, `FontFallback.classFromName`;
 `MapperPrecedenceTest.anAbsentFaceIsCambriaOrCalibriByItsFamilyAlone`.
 
+**Substitutes by name.** Two absent fonts are not drawn by the family rule: **Stencil Std**
+(decorative, charset 4D) is drawn in **Impact** - the same entry under another name is
+Calibri, so it is the name - and **Kaiti TC** (auto, charset 88) in **Microsoft JhengHei**,
+its Latin too, on JhengHei's line (34.56pt at 20pt, 1.3 x its box, §2.7).
+`Mapper.addWordNameSubstitutes` runs after the `w:altName` pass and before any guess; the line
+alias is registered even where the machine lacks the substitute. (Myriad Pro is drawn in Segoe
+UI, which Word for Mac fetches from Office's cloud fonts; cloud faces are undecided.)
+
+**A symbol the face lacks** (U+2190-U+2BFF; a bullet's U+25CF). The level's font Noto Sans
+Symbols with `w:altName="Calibri"`: **Calibri**. Word lacks the font and draws the alternate;
+docx4j has a Noto Sans Symbols of its own (the symbol font jar), which has no U+25CF, and went
+on to Segoe UI Symbol, 1.55pt a line taller. So the document's alternate is asked first, under
+both targets. An absent face with no entry, so Cambria, which has no U+25CF: **Times New
+Roman**; under the Mac target a serif face's missing symbol is Times New Roman's (Word for
+Windows: Segoe UI Symbol, §5.7, unchanged). `RunFontSelector.wordSymbolFace`;
+`WordNameSubstituteTest`. Not built: Word draws that bullet regular where the paragraph mark
+is bold or italic (fb10-fb12); docx4j gives the label the mark's weight and slant.
+
 ---
 
 ## 6. Tables

@@ -1647,7 +1647,8 @@ public class RunFontSelector {
     	int[] cps = new int[codePoints.size()];
     	for (int i=0; i<cps.length; i++) cps[i] = codePoints.get(i);
 
-    	PhysicalFont pf = FontFallback.selectCovering(documentFont, cps);
+    	PhysicalFont pf = coverageGroup.startsWith(FontFallback.SYMBOL_GROUP) ? wordSymbolFace(documentFont, cps) : null;
+    	if (pf==null) pf = FontFallback.selectCovering(documentFont, cps);
     	if (pf==null) {
     		FontFallback.warnNoCoverage(documentFont, cps);
     	}
@@ -1660,6 +1661,72 @@ public class RunFontSelector {
     	fallbackByScript.put(key, pf);
     	return pf;
     }
+
+    /**
+     * Word's face for a symbol (U+2190-U+2BFF, a bullet's U+25CF) the document font's face has no glyph for,
+     * where it was measured to be something other than the symbol faces' order
+     * ({@link FontFallback#selectCovering}: Segoe UI Symbol first); null where it was not.  Measured on Word
+     * for Mac 16.115.3 (round fonts3, a bullet list's label U+25CF at 12pt, under three document defaults):
+     *
+     * <ul>
+     * <li>fb07, fb10, fb11: the level's font Noto Sans Symbols, whose fontTable entry says
+     * {@code w:altName="Calibri"} (bench a3d29116c7): <b>Calibri</b>.  Word lacks the font and draws its
+     * alternate; docx4j has a Noto Sans Symbols (its own font jar's), which has no U+25CF, and went on to
+     * Segoe UI Symbol, on a line 1.55pt taller.  So the document's alternate, where it has the glyph, is
+     * asked before any other face - under both targets: it is the document's own answer.</li>
+     * <li>fb08, fb12: the level's font an absent one with no entry, so drawn in Cambria, which has no U+25CF:
+     * <b>Times New Roman</b>.  Under the Mac target a serif face's missing symbol is Times New Roman's
+     * where that has it.  Word for Windows' answer is Segoe UI Symbol (the order selectCovering has, CR-016),
+     * so the Windows target is unchanged.</li>
+     * </ul>
+     *
+     * @since 17.3.9
+     */
+    PhysicalFont wordSymbolFace(String documentFont, int[] cps) {
+    	String name = wordSymbolFont(documentFont, cps);
+    	return name==null ? null : physicalFontFor(name);
+    }
+
+    /** {@link #wordSymbolFace} as a document font's name: the alternate's, or Times New Roman. */
+    private String wordSymbolFont(String documentFont, int[] cps) {
+
+    	if (documentFont==null || documentFont.length()==0 || wordMLPackage==null) return null;
+    	java.util.Map<String, org.docx4j.wml.Fonts.Font> table = fontTable();
+    	java.util.Set<String> seen = new java.util.HashSet<String>();
+    	String name = documentFont;
+    	while (name!=null && seen.add(name.trim().toLowerCase())) {
+    		org.docx4j.wml.Fonts.Font entry = table.get(name.trim().toLowerCase());
+    		String alt = entry==null || entry.getAltName()==null ? null : entry.getAltName().getVal();
+    		if (alt==null || alt.trim().length()==0) break;
+    		PhysicalFont pf = ownFont(alt.trim()); // mapped on demand: the document need not use the alternate itself
+    		if (pf!=null && FontFallback.covers(pf, cps)) return alt.trim();
+    		name = alt;
+    	}
+    	if (macTarget && FontFallback.classAsDrawn(documentFont, physicalFontFor(documentFont))==FontFallback.FontClass.SERIF) {
+    		PhysicalFont pf = ownFont("Times New Roman");
+    		if (pf!=null && FontFallback.covers(pf, cps)) return "Times New Roman";
+    	}
+    	return null;
+    }
+
+    /** The document's fontTable by lower-cased name ({@link Mapper#fontTable}); empty where it has none. */
+    private java.util.Map<String, org.docx4j.wml.Fonts.Font> fontTable() {
+    	if (fontTable==null) {
+    		org.docx4j.wml.Fonts fonts = null;
+    		try {
+    			org.docx4j.openpackaging.parts.WordprocessingML.FontTablePart part = wordMLPackage==null
+    					|| wordMLPackage.getMainDocumentPart()==null ? null
+    					: wordMLPackage.getMainDocumentPart().getFontTablePart();
+    			if (part!=null) fonts = part.getContents();
+    		} catch (Exception e) {
+    			log.debug("no font table: " + e.getMessage());
+    		}
+    		fontTable = Mapper.fontTable(fonts);
+    	}
+    	return fontTable;
+    }
+
+    private java.util.Map<String, org.docx4j.wml.Fonts.Font> fontTable;
 
     // ---- w:caps / w:smallCaps, and the literal soft hyphen (XSL FO only). @since 17.0.5
 
@@ -2754,7 +2821,8 @@ public class RunFontSelector {
 
     /**
      * The font for a character of the symbol blocks U+2190-U+2BFF: the hAnsi font where
-     * it has the glyph (the table); else Segoe UI Symbol where that is mapped and has it
+     * it has the glyph (the table); else Word's face for it where that was measured to be another
+     * ({@link #wordSymbolFace}); else Segoe UI Symbol where that is mapped and has it
      * (what Word 2016 does for Calibri's U+2751, RunFontSelectorCalibriCheckBoxTest);
      * else the hAnsi font all the same, so that the span has a family for the coverage
      * pass to work on.
@@ -2763,6 +2831,9 @@ public class RunFontSelector {
     	if (hAnsi==null) return null;
     	try {
     		if (hasGlyph(hAnsi, cp)) return hAnsi;
+    		// the document's own alternate, or Word for Mac's Times New Roman for a serif face (17.3.9)
+    		String word = wordSymbolFont(hAnsi, new int[] { cp });
+    		if (word!=null) return word;
     		PhysicalFont segoe = ownFont(FONT_WORD_2016_USES);
     		if (segoe!=null && GlyphCheck.hasCodepoint(segoe, cp)) return FONT_WORD_2016_USES;
     		if (log.isDebugEnabled()) {

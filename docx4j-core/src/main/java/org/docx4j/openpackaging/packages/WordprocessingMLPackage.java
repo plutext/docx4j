@@ -445,6 +445,10 @@ public class WordprocessingMLPackage extends OpcPackage {
 				fontMapper.addAltNameSubstitutes(fontsInUse, fonts);
 			}
 
+			/* Then Word's own substitute for a few names it knows (Stencil Std: Impact; Kaiti TC:
+			 * Microsoft JhengHei), measured on Word for Mac.  @since 17.3.9 */
+			fontMapper.addWordNameSubstitutes(fontsInUse);
+
 			/* Then whatever is still unmapped, to a font of its own class, so that it
 			 * doesn't fall back to the document default (a serif standing in for a sans,
 			 * as often as not).  @since 17.0.5 */

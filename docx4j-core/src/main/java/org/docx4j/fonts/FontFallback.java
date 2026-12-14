@@ -487,6 +487,22 @@ public class FontFallback {
 	}
 
 	/**
+	 * The class of a document font as it is drawn: by its name or FontSubstitutions.xml, else - the name saying
+	 * nothing - of the face it is drawn in, by that face's PANOSE or its name.  So a font no table knows, which
+	 * Word draws in Cambria ({@link Mapper#addWordDefaultSubstitutes}), is a serif.
+	 *
+	 * @param drawn the face the document font is mapped to; may be null
+	 * @since 17.3.9
+	 */
+	static FontClass classAsDrawn(String documentFontName, PhysicalFont drawn) {
+		FontClass byName = classOf(documentFontName);
+		if (byName!=FontClass.UNKNOWN || drawn==null) return byName;
+		if (entryFor(documentFontName)!=null) return byName; // a symbol or CJK face: UNKNOWN on purpose
+		FontClass c = classFromPanose(drawn.getPanose());
+		return c!=FontClass.UNKNOWN ? c : classOf(drawn.getName());
+	}
+
+	/**
 	 * A Latin text face's class from its PANOSE classification (OS/2 table): monospaced by its proportion (9),
 	 * else by its serif style - 2 to 10 the serifs (cove to rounded), 11 to 15 the sans serifs (normal to
 	 * rounded).  UNKNOWN for any other family kind (script, decorative, symbol) and for a PANOSE which says

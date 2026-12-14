@@ -885,6 +885,68 @@ public abstract class Mapper {
     }
 
     /**
+     * Word's own substitute for a font <em>by its name</em>, where Word lacks the font and its fontTable entry's
+     * family would have given another face ({@link #addWordDefaultSubstitutes}).  Measured on Word for Mac
+     * 16.115.3 (round fonts3, probes fb03 and fb04, entries copied from two bench documents, the same under
+     * three document defaults):
+     *
+     * <pre>
+     *   Stencil Std   decorative, charset 4D   Impact                (the family rule says Calibri; the same
+     *                                                                 entry under another name is Calibri)
+     *   Kaiti TC      auto, charset 88         Microsoft JhengHei    its Latin too, on JhengHei's line
+     *                                                                 (34.6pt at 20pt: 1.3 x its box)
+     * </pre>
+     *
+     * <p>Word for Windows has not been asked; both targets follow these until it is.  Myriad Pro is not here:
+     * Word for Mac draws it in Segoe UI, which it fetches from Office's cloud fonts, and what docx4j does about
+     * cloud faces is undecided.</p>
+     */
+    static final Map<String, String> WORD_NAME_SUBSTITUTES;
+    static {
+    	Map<String, String> m = new java.util.HashMap<String, String>();
+    	m.put("stencil std", "Impact");
+    	m.put("kaiti tc", "Microsoft JhengHei");
+    	WORD_NAME_SUBSTITUTES = java.util.Collections.unmodifiableMap(m);
+    }
+
+    /** Word's substitute for this font name ({@link #WORD_NAME_SUBSTITUTES}), or null.  @since 17.3.9 */
+    public static String wordNameSubstitute(String documentFontName) {
+    	return documentFontName==null ? null
+    			: WORD_NAME_SUBSTITUTES.get(documentFontName.trim().toLowerCase(java.util.Locale.ROOT));
+    }
+
+    /**
+     * Map a font this machine lacks to the face Word substitutes for its name ({@link #WORD_NAME_SUBSTITUTES}),
+     * after the document's own {@code w:altName} and before any guess from the name's class or the entry's
+     * family.  The line is the substitute's whether or not this machine has it (Word is drawing it): the
+     * alias is registered either way, and where the machine lacks the substitute too the font goes on to the
+     * later passes for a face.
+     *
+     * @since 17.3.9
+     */
+    public void addWordNameSubstitutes(Set<String> documentFontNames) {
+
+    	if (documentFontNames==null) return;
+    	for (String documentFontName : documentFontNames) {
+
+    		String wordFont = wordNameSubstitute(documentFontName);
+    		if (wordFont==null) continue;
+    		if (get(documentFontName)!=null) continue;
+    		if (isEmbedded(documentFontName)) continue;
+    		if (PhysicalFonts.get(documentFontName)!=null) continue;
+
+    		registerLineMetricsAlias(documentFontName, wordFont);
+    		PhysicalFont pf = get(wordFont);
+    		if (pf==null) pf = PhysicalFonts.get(wordFont);
+    		if (pf==null) continue;
+    		put(documentFontName, pf);
+    		wordDefaulted.add(documentFontName.trim().toLowerCase());
+    		decide(documentFontName, FontDecision.Source.WORD_DEFAULT,
+    				"Word's own substitute for a font of this name: " + wordFont, UNKNOWN_ERROR);
+    	}
+    }
+
+    /**
      * Map whatever is still unmapped after {@link #addMetricallyCompatibleSubstitutes()}
      * to a font of the same class.
      *
