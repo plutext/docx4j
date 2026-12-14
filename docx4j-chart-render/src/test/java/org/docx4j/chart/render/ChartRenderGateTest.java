@@ -182,9 +182,23 @@ public class ChartRenderGateTest {
 		new org.docx4j.fonts.IdentityPlusMapper();
 		List<String> missing = new ArrayList<>();
 		for (String face : ORACLE_FACES) {
-			if (org.docx4j.fonts.PhysicalFonts.get(face) == null) missing.add(face);
+			if (oracleFace(face) == null) missing.add(face);
 		}
 		return missing;
+	}
+
+	/**
+	 * The face under the oracle's name for it, or null.  PhysicalFonts keys a face by its
+	 * full name, so a copy whose name carries the style word ("Calibri Regular") is not
+	 * under the bare family, and asking for the bare name alone would read as absent and
+	 * skip the gate on a machine that has the faces.  Office's own copies are named exactly
+	 * Calibri, Aptos and Aptos Narrow (the gate passes with them, Linux 2026-12-09), so this
+	 * is the same " Regular" fallback FopConfigFamilyTripletTest.firstOf makes, against a
+	 * differently named copy rather than against a measured case.
+	 */
+	private static org.docx4j.fonts.PhysicalFont oracleFace(String face) {
+		org.docx4j.fonts.PhysicalFont pf = org.docx4j.fonts.PhysicalFonts.get(face);
+		return pf != null ? pf : org.docx4j.fonts.PhysicalFonts.get(face + " Regular");
 	}
 
 	static String text(String path) throws IOException {
