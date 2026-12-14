@@ -197,7 +197,6 @@ public final class WordLayoutFixups {
 		ruleLines(doc); // before lineBoxAttributes, which turns the line hints it writes into the line manager's
 		inlineLabelGaps(doc);
 		listLabelLines(doc);
-		dropFirstLineAdvanceOfEmptyListItems(doc);
 		breakOnlyLineHeights(doc); // before lineBoxAttributes, which takes the line rule's hint off
 		lineBoxAttributes(doc, compatibilityMode, hyphenation, compat);
 		wrapLineBreakBlocks(doc); // before any float is made: the floats' FOP-crash checks look for this shape
@@ -8905,32 +8904,6 @@ public final class WordLayoutFixups {
 	}
 
 	// ------------------------------------------------------------ 1. hard page breaks
-
-	/**
-	 * A numbered paragraph with no text has no first line to advance: the text-indent a label wider than its
-	 * hanging indent gives the body ({@code XsltFOFunctions.wideLabelFirstLineAdvance}) moves nothing there, and in
-	 * a narrow cell it was wider than the body, so the renderer reported the empty line as overflowing (corpus
-	 * document 9838: 30 empty numbered paragraphs, "6.10." and the like, in a 32pt column; 60 line events and no
-	 * line moved).
-	 *
-	 * @since 17.3.9
-	 */
-	static void dropFirstLineAdvanceOfEmptyListItems(Document doc) {
-		for (Element body : elements(doc, "list-item-body")) {
-			Element block = firstChildElement(body, "block");
-			if (block == null) continue;
-			String indent = block.getAttribute("text-indent");
-			if (indent.isEmpty() || indent.startsWith("-")) continue;
-			if (block.getTextContent().trim().length() > 0) continue;
-			NodeList all = block.getElementsByTagName("*");
-			boolean drawn = false;
-			for (int k = 0; k < all.getLength() && !drawn; k++) {
-				Element e = (Element) all.item(k);
-				drawn = !(isFo(e, "inline") || isFo(e, "wrapper") || isFo(e, "block"));
-			}
-			if (!drawn) block.removeAttribute("text-indent");
-		}
-	}
 
 	/**
 	 * Inside a table, Word applies w:pageBreakBefore to the <em>table</em>, not to the

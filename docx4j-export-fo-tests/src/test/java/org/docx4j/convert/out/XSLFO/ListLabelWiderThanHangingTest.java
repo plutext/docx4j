@@ -50,10 +50,6 @@ public class ListLabelWiderThanHangingTest extends AbstractXSLFOTest {
 	}
 
 	private static org.w3c.dom.Document fo(int hangingTwips, int flags) throws Exception {
-		return fo(hangingTwips, flags, "<w:r><w:t>Mitverpachtet</w:t></w:r>");
-	}
-
-	private static org.w3c.dom.Document fo(int hangingTwips, int flags, String runs) throws Exception {
 		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
 		NumberingDefinitionsPart ndp = new NumberingDefinitionsPart(new PartName("/word/numbering.xml"));
 		ndp.setJaxbElement((Numbering) XmlUtils.unmarshalString(numbering(hangingTwips)));
@@ -64,7 +60,7 @@ public class ListLabelWiderThanHangingTest extends AbstractXSLFOTest {
 				+ "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>"
 				+ "<w:tabs><w:tab w:val=\"left\" w:pos=\"358\"/></w:tabs>"
 				+ "<w:ind w:left=\"40\" w:hanging=\"" + hangingTwips + "\"/>"
-				+ "</w:pPr>" + runs + "</w:p>"
+				+ "</w:pPr><w:r><w:t>Mitverpachtet</w:t></w:r></w:p>"
 				+ "</w:body></w:document>"));
 		FOSettings foSettings = Docx4J.createFOSettings();
 		foSettings.setWmlPackage(pkg);
@@ -111,14 +107,6 @@ public class ListLabelWiderThanHangingTest extends AbstractXSLFOTest {
 		assertNotNull("no list-block", wide);
 		assertEquals(720 / 20d, pts(wide.getAttribute("provisional-distance-between-starts")), 0.05);
 		assertEquals("no first-line advance where the label fits", "", bodyBlock(wide).getAttribute("text-indent"));
-
-		// a numbered paragraph with no text has no first line to advance (corpus document 9838: in a narrow cell
-		// the advance was wider than the body, and the renderer reported the empty line as overflowing)
-		Element empty = listBlock(fo(6, flags, ""));
-		assertNotNull("no list-block", empty);
-		assertEquals("no first-line advance on an empty paragraph", "", bodyBlock(empty).getAttribute("text-indent"));
-		assertEquals("its label column is still the hanging indent",
-				6 / 20d, pts(empty.getAttribute("provisional-distance-between-starts")), 0.05);
 	}
 
 	@Test
