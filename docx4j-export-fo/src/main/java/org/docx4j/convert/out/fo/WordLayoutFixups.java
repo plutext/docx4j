@@ -208,6 +208,7 @@ public final class WordLayoutFixups {
 		markTouchingTextAnchored(doc); // before the tables' hints are read and taken off
 		anchorFloatingTables(doc);
 		overlapTouchingTextAnchored(doc);
+		breakAfterInlinePictures(doc); // after the anchoring passes: what is still in a line is an inline picture
 		// after the anchoring passes: a paragraph which gains a positioned container is
 		// not one whose only block-level content is soft returns
 		justifySoftReturns(doc, compat);
@@ -304,6 +305,52 @@ public final class WordLayoutFixups {
 				cell.setAttribute("padding-after", cell.getAttribute("padding-bottom"));
 				cell.removeAttribute("padding-bottom");
 			}
+		}
+	}
+
+	/**
+	 * A line may break after an inline picture: a zero-width space after it, where a word follows with nothing
+	 * between.  Bench convert_1000 b7f325bd51 (Word for Mac 16.115, and its re-run of 2026-12-15): a heading
+	 * opens with an inline picture as wide as the text column (468pt), then "Step by step instructions"; Word sets
+	 * the picture on the first line and the words, whole, on the second.  FOP has no break opportunity between a
+	 * graphic and the letter after it, so "Step" was the first unbreakable unit, its "S" went onto the picture's
+	 * line past the right margin and the rest of the word onto the next.  Only a letter or digit after the
+	 * picture: what Word does before punctuation is not measured.  @since 17.3.9
+	 */
+	static void breakAfterInlinePictures(Document doc) {
+		List<Element> graphics = new ArrayList<Element>(elements(doc, "external-graphic"));
+		graphics.addAll(elements(doc, "instream-foreign-object"));
+		for (Element g : graphics) {
+			// in a line: inlines (and links) up to the paragraph's block
+			Node up = g.getParentNode();
+			while (up instanceof Element && (isFo((Element) up, "inline") || isFo((Element) up, "basic-link"))) {
+				up = up.getParentNode();
+			}
+			if (!(up instanceof Element) || !isFo((Element) up, "block")) continue;
+			Element block = (Element) up;
+			// what comes next in the block, in document order
+			Node n = g;
+			Character next = null;
+			walk:
+			while (true) {
+				while (n != block && n.getNextSibling() == null) n = n.getParentNode();
+				if (n == block) break;
+				n = n.getNextSibling();
+				while (true) {
+					if (n instanceof org.w3c.dom.Text) {
+						String v = n.getNodeValue();
+						if (v.length() > 0) { next = v.charAt(0); break walk; }
+						break;
+					}
+					if (!(n instanceof Element)) break;
+					Element e = (Element) n;
+					if (!(isFo(e, "inline") || isFo(e, "basic-link"))) break walk; // a block, a graphic, a leader ..
+					if (e.getFirstChild() == null) break;
+					n = e.getFirstChild();
+				}
+			}
+			if (next == null || !Character.isLetterOrDigit(next.charValue())) continue;
+			g.getParentNode().insertBefore(doc.createTextNode("\u200b"), g.getNextSibling());
 		}
 	}
 
