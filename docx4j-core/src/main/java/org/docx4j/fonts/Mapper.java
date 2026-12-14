@@ -906,6 +906,9 @@ public abstract class Mapper {
     	Map<String, String> m = new java.util.HashMap<String, String>();
     	m.put("stencil std", "Impact");
     	m.put("kaiti tc", "Microsoft JhengHei");
+    	// the same family under its own name, as macOS writes it into a document (bench 61e555c547, whose
+    	// runs name both: Word for Mac's PDF is in Microsoft JhengHei throughout)
+    	m.put("\u6977\u9AD4-\u7E41", "Microsoft JhengHei");
     	WORD_NAME_SUBSTITUTES = java.util.Collections.unmodifiableMap(m);
     }
 

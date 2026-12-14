@@ -3357,8 +3357,13 @@ converters write into `w:rFonts`) is one unknown name, Cambria, not a list.
 Calibri, so it is the name - and **Kaiti TC** (auto, charset 88) in **Microsoft JhengHei**,
 its Latin too, on JhengHei's line (34.56pt at 20pt, 1.3 x its box, §2.7).
 `Mapper.addWordNameSubstitutes` runs after the `w:altName` pass and before any guess; the line
-alias is registered even where the machine lacks the substitute. (Myriad Pro is drawn in Segoe
-UI, which Word for Mac fetches from Office's cloud fonts; cloud faces are undecided.)
+alias is registered even where the machine lacks the substitute. Kaiti TC's own name, 楷體-繁,
+is the same font (bench 61e555c547 names both, and Word's PDF is JhengHei throughout). That
+document also has a line grid (`w:docGrid` lines, 18pt): its 12pt JhengHei lines are 20.76pt,
+the face's own 1.3 x 15.96, and its 16pt heading 27.7 - **an East Asian line taller than the
+grid's pitch keeps its height** and does not take a second grid line
+(`WordLayoutFixups.snapLinesToGrid`). (Myriad Pro is drawn in Segoe UI, which Word for Mac
+fetches from Office's cloud fonts; drawing cloud faces is undecided.)
 
 **A symbol the face lacks** (U+2190-U+2BFF; a bullet's U+25CF). The level's font Noto Sans
 Symbols with `w:altName="Calibri"`: **Calibri**. Word lacks the font and draws the alternate;

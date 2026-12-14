@@ -8562,12 +8562,27 @@ public final class WordLayoutFixups {
 			double lineHeight = lengthPt(block.getAttribute("line-height"));
 			if (!(pitch > 0) || !(box > 0) || !(lineHeight > 0)) continue;
 			double cells = Math.ceil(box / pitch - 0.001) * pitch;
+			/* A line of an East Asian face (1.3 x its box, WordLineMetrics.EAST_ASIAN_FACTOR) which is taller
+			 * than the grid's pitch stays as it is; it does not take a second grid line.  Measured on Word for
+			 * Mac's PDF of a bench document (convert_1000 61e555c547: text Word draws in Microsoft JhengHei,
+			 * at-least spacing, linePitch 360): its 12pt lines are 20.76pt apart, 1.3 x 15.96, and its 16pt
+			 * heading's two pitches come to 84.48 where a 36pt grid line makes them 92.64 - and the next whole
+			 * number of grid lines gave four pages for Word's two, once docx4j drew that text in JhengHei
+			 * (before, it had no line box to snap).  One shorter than the pitch takes the pitch, as any line
+			 * (not measured for an East Asian face).  @since 17.3.9 */
+			if (eastAsianLine(block, lineHeight)) {
+				cells = Math.max(box, pitch);
+			}
 			double line;
 			if ("auto".equals(rule)) {
 				if (lineHeight < box - 0.001) continue; // a multiple below 1
 				line = cells * (lineHeight / box);
 			} else {
 				line = Math.max(lineHeight, cells);
+			}
+			if (Math.abs(line - lineHeight) < 0.0005) {
+				block.setAttribute(HINT_LINE_RULE, "atLeast");
+				continue; // the line it has
 			}
 			String was = block.getAttribute("line-height"), now = org.docx4j.fonts.WordLineMetrics.format(line);
 			double baseline = lengthPt(block.getAttribute(HINT_BASELINE));
@@ -8581,6 +8596,23 @@ public final class WordLayoutFixups {
 			// the runs of the block's own size are the line manager's by their line-height being the block's
 			gridLineOnRuns(block, lengthPt(was), now);
 		}
+	}
+
+	/** Whether the block's line is an East Asian family's: a run of its own line-height names one
+	 *  (RunFontSelector.HINT_FONT, which the runs still carry when the grid is applied). */
+	private static boolean eastAsianLine(Element parent, double lineHeight) {
+		for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (!(n instanceof Element)) continue;
+			Element e = (Element) n;
+			if (!isFo(e, "inline") && !isFo(e, "basic-link") && !isFo(e, "wrapper") && !isFo(e, "bidi-override")) continue;
+			String font = e.getAttribute(org.docx4j.fonts.RunFontSelector.HINT_FONT);
+			if (font.length() > 0 && e.getAttribute("line-height").endsWith("pt")
+					&& Math.abs(lengthPt(e.getAttribute("line-height")) - lineHeight) < 0.002) {
+				return org.docx4j.fonts.WordLineMetrics.isEastAsianFamily(font);
+			}
+			if (eastAsianLine(e, lineHeight)) return true;
+		}
+		return false;
 	}
 
 	private static void gridLineOnRuns(Element parent, double was, String now) {

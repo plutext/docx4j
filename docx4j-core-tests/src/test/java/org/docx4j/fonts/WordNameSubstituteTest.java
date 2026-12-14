@@ -79,6 +79,8 @@ public class WordNameSubstituteTest {
 		assertEquals("Impact", Mapper.wordNameSubstitute("Stencil Std"));
 		assertEquals("Impact", Mapper.wordNameSubstitute(" stencil std "));
 		assertEquals("Microsoft JhengHei", Mapper.wordNameSubstitute("Kaiti TC"));
+		// its native name (bench 61e555c547 names both)
+		assertEquals("Microsoft JhengHei", Mapper.wordNameSubstitute("\u6977\u9AD4-\u7E41"));
 		// by name: the same entry under another name is the family rule's Calibri (fb03's control)
 		assertNull(Mapper.wordNameSubstitute("Qzxb Stencil"));
 		assertNull(Mapper.wordNameSubstitute("Stencil"));
