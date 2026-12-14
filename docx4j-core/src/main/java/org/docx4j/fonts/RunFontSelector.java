@@ -3064,6 +3064,16 @@ public class RunFontSelector {
 	    	}
     	}
     	
+    	/* A run with neither w:rtl nor w:cs.  What reaches its digits is not Word's Numeral option but Windows'
+    	 * own digit substitution (Region > Additional settings > Use native digits), which docx4j models with
+    	 * docx4j.MicrosoftWindows.Region.Format.Numbers.NativeDigits (inferred from Word for Windows on an
+    	 * Arabic-region machine, 2014; forum t1826).  macOS has no such setting, and Word for Mac draws such a
+    	 * run's digits as typed: measured on bench convert_1000 b8eddffd09 (Word for Mac 16.115; themeFontLang
+    	 * w:bidi="ar-SA", w:bidi paragraphs, runs with w:lang w:bidi="ar-MA" and no w:rtl or w:cs), whose
+    	 * "2018" and "0,1%" are European digits on all three pages of Word's PDF and were Arabic-Indic in
+    	 * docx4j's.  So under the Mac target the Windows setting does not apply.  @since 17.3.9 */
+    	if (macTarget) return text;
+
     	if (getNativeDigitsSetting().equals(NativeDigitsSetting.National)) {
     		return shapeAsArabicIndic(text);
     	} else {
