@@ -197,6 +197,13 @@ public abstract class AbstractFOExporter extends AbstractWmlExporter<FOSettings,
 		// or reference marker after its paragraph's closing white space moved before it; the FO is returned as it is
 		// where no marker was written
 		foDocument = org.docx4j.convert.out.fo.comments.CommentMarkers.finish(foDocument, foConversionContext);
+		// tracked changes' markers, on a renderer that reports the lines of marked inlines (fork fop/CR-088): out of
+		// the FO for good, each change said by docx4j:change on its inlines instead (CR-100 phase 7)
+		if (org.docx4j.convert.out.fo.comments.ChangeBars.reportsChangeLines()) {
+			foDocument = org.docx4j.convert.out.fo.comments.ChangeBars.markersToAttributes(foDocument);
+		}
+		// Word's underline and strike rules, from the font (fork fop/CR-088), where the renderer draws them
+		foDocument = DecorationRules.apply(foDocument);
 				// Word's page-level spacing rules (hard page breaks, section starts, cell edges);
 		// see WordLayoutFixups.  @since 17.0.5
 				if (WordLayoutFixups.isEnabled()) {

@@ -70,6 +70,23 @@ public class RevisionMarksFoTest {
 		RendererHints.set(Arrays.asList("page-paint-transform", "anchor-positions", "page-overlays"));
 	}
 
+	/** As {@link #hooks}, on a renderer that also reports the lines of marked inlines (fork fop/CR-088). */
+	private static void lineHooks() {
+		RendererHints.set(Arrays.asList("page-paint-transform", "anchor-positions", "page-overlays", "anchor-lines"));
+	}
+
+	/** The FO less what the bars add to it under {@link #lineHooks}: attributes only. */
+	private static String withoutChangeAttributes(String fo) {
+		return fo.replaceAll(" docx4j:change(?:-mark)?=\"\\d+\"| docx4j:anchor=\"lines\"| id=\"docx4j-revision-b\\d+\"", "");
+	}
+
+	private static int count(String fo, String regex) {
+		Matcher m = Pattern.compile(regex).matcher(fo);
+		int n = 0;
+		while (m.find()) n++;
+		return n;
+	}
+
 	private static String fo(String probe, int flags, String colour, Boolean bars, String target) throws Exception {
 		WordprocessingMLPackage pkg = WordprocessingMLPackage.load(new File(RevisionMarksFoTest.class.getClassLoader()
 				.getResource("revision-marks/revision-mark-" + probe + ".docx").toURI()));
@@ -218,6 +235,73 @@ public class RevisionMarksFoTest {
 				assertTrue(shape[0] + ": markers", markers(on) > 0);
 				assertEquals(shape[0] + (flags == Docx4J.FLAG_EXPORT_PREFER_XSL ? " (XSLT)" : " (visitor)"), off, withoutMarkers(on));
 			}
+		}
+	}
+
+	/**
+	 * On a renderer that reports the lines of marked inlines (capability anchor-lines) there is no marker at all: each
+	 * change is said by {@code docx4j:change} on its runs' inlines, a paragraph mark's by {@code docx4j:change-mark}
+	 * (or {@code docx4j:change}, an empty paragraph) on its block, and each block holding one asks for its lines. The
+	 * FO is the FO with the bars off but for those attributes: the 17 probes and the shapes that moved text in gate
+	 * x766, both routes.
+	 */
+	@Test
+	public void withLineReportsTheChangesAreAttributesAndNothingElseChanges() throws Exception {
+		String before = "<w:p>" + r("Before.") + "</w:p>", after = "<w:p>" + r("After.") + "</w:p>";
+		String empty = "<w:p>" + INSERTED_MARK + "</w:p>";
+		String breakOnly = "<w:p>" + INSERTED_MARK + ins(PAGE_BREAK) + "</w:p>";
+		String[] shapes = { before + empty + after, before + empty, before + breakOnly + after, before + breakOnly + empty,
+			before + "<w:p>" + r("Kept ") + ins(r("inserted") + PAGE_BREAK) + "</w:p>" + after,
+			before + "<w:p>" + r("L") + ins(r("imitations")) + "</w:p>" + after };
+		for (int flags : ROUTES) {
+			for (String probe : PROBES) {
+				lineHooks();
+				String off = fo(probe, flags, null, Boolean.FALSE, null);
+				String on = fo(probe, flags, null, null, null);
+				assertEquals(probe + ": no marker", 0, count(on, "docx4j-revision-p?\\d+-(?:start|end)"));
+				if (!probe.equals("lone-format")) {
+					assertTrue(probe + ": changes", count(on, "docx4j:change(?:-mark)?=\"\\d+\"") > 0);
+				}
+				assertEquals(probe, off, withoutChangeAttributes(on));
+			}
+			for (String shape : shapes) {
+				lineHooks();
+				String off = foOf(shape, flags, Boolean.FALSE);
+				String on = foOf(shape, flags, null);
+				assertEquals(0, count(on, "docx4j-revision-p?\\d+-(?:start|end)"));
+				assertTrue(shape, count(on, "docx4j:change(?:-mark)?=\"\\d+\"") > 0);
+				assertEquals(shape, off, withoutChangeAttributes(on));
+			}
+			// lone: an insertion, a deletion, then both in one line: four changes, each one inline; three blocks
+			lineHooks();
+			String lone = fo("lone", flags, null, null, null);
+			assertEquals(4, count(lone, "<(?:fo:)?inline [^>]*docx4j:change=\"\\d+\""));
+			assertEquals(3, count(lone, "<(?:fo:)?block [^>]*docx4j:anchor=\"lines\""));
+			// marks: a revised paragraph mark on a paragraph with text is its block's change-mark (M5, M6, M10 to M13)
+			assertEquals(6, count(fo("marks", flags, null, null, null), "<(?:fo:)?block [^>]*docx4j:change-mark=\"\\d+\""));
+			// bars: the inserted empty paragraph (B10) is its block's change
+			assertEquals(1, count(fo("bars", flags, null, null, null), "<(?:fo:)?block [^>]*docx4j:change=\"\\d+\""));
+		}
+	}
+
+	/**
+	 * Where the renderer draws Word's decoration rules (capability decoration-rules) the root asks for the font's, and
+	 * moved text, struck through or underlined twice by author, says so; elsewhere neither is written.
+	 */
+	@Test
+	public void theFontsDecorationRulesAndDoubledRulesWhereTheRendererDrawsThem() throws Exception {
+		for (int flags : ROUTES) {
+			hooks();
+			String plain = fo("marks", flags, "byAuthor", null, null);
+			assertFalse(plain.contains("decoration-rules"));
+			assertFalse(plain.contains("text-decoration-style"));
+			RendererHints.set(Arrays.asList("page-paint-transform", "anchor-positions", "page-overlays", "decoration-rules"));
+			String fo = fo("marks", flags, "byAuthor", null, null);
+			assertEquals(1, count(fo, "<(?:fo:)?root [^>]*docx4j:decoration-rules=\"font\""));
+			// M3 and M12 moved away, M4 and M13 moved in
+			assertEquals(4, count(fo, "docx4j:text-decoration-style=\"double\""));
+			assertEquals("fixed: a move is unmarked, so nothing is doubled", 0,
+					count(fo("marks", flags, null, null, null), "docx4j:text-decoration-style"));
 		}
 	}
 

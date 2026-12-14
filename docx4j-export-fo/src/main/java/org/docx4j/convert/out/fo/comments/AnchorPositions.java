@@ -119,6 +119,85 @@ public final class AnchorPositions implements Consumer<Map<String, Object>> {
 		}
 	}
 
+	/**
+	 * A line the renderer reports (fork fop/CR-088, capability {@code anchor-lines}): one a tracked change is on (kind
+	 * {@code change-line}, {@link #change} its number), or one of a block marked {@code docx4j:anchor="lines"} (kind
+	 * {@code line}, {@link #lineIndex} its place in the block). Lengths in points on the page, as {@link Anchor}'s.
+	 */
+	public static final class Line {
+		/** {@code change-line} or {@code line}. */
+		public final String kind;
+		/** The holding block's id, or null. */
+		public final String id;
+		/** The change's number ({@code docx4j:change}); -1 for a block's line. */
+		public final int change;
+		public final int pageIndex, pageSequence, column, lineIndex;
+		/** body, before, after, start or end; null where the renderer didn't say. */
+		public final String region;
+		public final double x, lineTop, lineBottom;
+		/** The block's part on this page, its space before and after as laid out there. */
+		public final double blockTop, blockBottom;
+
+		Line(Map<String, Object> m) {
+			this.kind = String.valueOf(m.get("kind"));
+			this.id = m.get("id") == null ? null : String.valueOf(m.get("id"));
+			Object c = m.get("change");
+			int n = -1;
+			try {
+				if (c != null) n = c instanceof Number ? ((Number) c).intValue() : Integer.parseInt(String.valueOf(c).trim());
+			} catch (NumberFormatException e) {
+				n = -1;
+			}
+			this.change = n;
+			this.pageIndex = Anchor.integer(m.get("page-index"));
+			this.pageSequence = Anchor.integer(m.get("page-sequence"));
+			this.column = Anchor.integer(m.get("column"));
+			this.lineIndex = Anchor.integer(m.get("line-index"));
+			this.region = m.get("region") == null ? null : String.valueOf(m.get("region"));
+			this.x = Anchor.number(m.get("x"));
+			this.lineTop = Anchor.number(m.get("line-top"));
+			this.lineBottom = Anchor.number(m.get("line-bottom"));
+			this.blockTop = Anchor.number(m.get("block-top"));
+			this.blockBottom = Anchor.number(m.get("block-bottom"));
+		}
+
+		/** For tests: a change's line. */
+		public static Line changeLine(int change, String blockId, int pageIndex, double lineTop, double lineBottom,
+				double blockTop, double blockBottom) {
+			Map<String, Object> m = new LinkedHashMap<>();
+			m.put("kind", "change-line");
+			m.put("change", change);
+			if (blockId != null) m.put("id", blockId);
+			m.put("page-index", pageIndex);
+			m.put("page-sequence", 0);
+			m.put("line-top", lineTop);
+			m.put("line-bottom", lineBottom);
+			m.put("block-top", blockTop);
+			m.put("block-bottom", blockBottom);
+			return new Line(m);
+		}
+
+		/** For tests: a block's line. */
+		public static Line blockLine(String blockId, int lineIndex, int pageIndex, double lineTop, double lineBottom) {
+			Map<String, Object> m = new LinkedHashMap<>();
+			m.put("kind", "line");
+			m.put("id", blockId);
+			m.put("line-index", lineIndex);
+			m.put("page-index", pageIndex);
+			m.put("page-sequence", 0);
+			m.put("line-top", lineTop);
+			m.put("line-bottom", lineBottom);
+			return new Line(m);
+		}
+
+		@Override
+		public String toString() {
+			return kind + (change >= 0 ? " " + change : "") + " " + id + " p" + pageIndex + " " + lineTop + ".." + lineBottom;
+		}
+	}
+
+	private final java.util.List<Line> lines = new java.util.ArrayList<>();
+
 	private final String[] prefixes;
 	private final Map<String, Anchor> anchors = new LinkedHashMap<>();
 	private final Map<Integer, String> masters = new java.util.HashMap<>();
@@ -142,9 +221,25 @@ public final class AnchorPositions implements Consumer<Map<String, Object>> {
 
 	@Override
 	public synchronized void accept(Map<String, Object> report) {
+		Object kind = report == null ? null : report.get("kind");
+		if ("change-line".equals(kind) || "line".equals(kind)) {
+			// a line's report, one for each line: kept whatever its block's id
+			lines.add(new Line(report));
+			return;
+		}
 		Object id = report == null ? null : report.get("id");
 		if (id == null || !kept(String.valueOf(id))) return;
 		anchors.putIfAbsent(String.valueOf(id), new Anchor(report));
+	}
+
+	/** The lines reported ({@code change-line} and {@code line}), in the order told. */
+	public synchronized java.util.List<Line> lines() {
+		return new java.util.ArrayList<>(lines);
+	}
+
+	/** For tests. */
+	public synchronized void put(Line l) {
+		lines.add(l);
 	}
 
 	/** For tests. */

@@ -265,7 +265,8 @@ public final class ChangeBars {
 
 	/** Whether this render draws bars: asked, markers in the FO, and the renderer's hooks. */
 	public static boolean wanted(String fo, FOSettings settings) {
-		if (settings == null || fo == null || fo.indexOf(ID_PREFIX) < 0) return false;
+		if (settings == null || fo == null) return false;
+		if (fo.indexOf(ID_PREFIX) < 0 && fo.indexOf("docx4j:" + CHANGE) < 0) return false;
 		if (!asked(settings)) return false;
 		return RendererHints.has(FopCapabilities.Capability.ANCHOR_POSITIONS.key())
 				&& RendererHints.has(FopCapabilities.Capability.PAGE_OVERLAYS.key());
@@ -298,7 +299,11 @@ public final class ChangeBars {
 		try {
 			Document doc = XmlUtils.getNewDocumentBuilder().parse(new org.xml.sax.InputSource(new StringReader(fo)));
 			boolean facing = facing(settings);
-			List<Bar> bars = bars(doc, anchors, facing, CommentMarkup.target(settings));
+			// from the lines the renderer reports for docx4j:change (no marker in the text), else from the markers
+			boolean lines = false;
+			for (AnchorPositions.Line l : anchors.lines()) lines |= "change-line".equals(l.kind);
+			List<Bar> bars = lines ? barsFromLines(doc, anchors, facing, CommentMarkup.target(settings))
+					: bars(doc, anchors, facing, CommentMarkup.target(settings));
 			if (bars.isEmpty()) return fo;
 			BalloonOverlays.Pages pages = new BalloonOverlays.Pages(doc);
 			for (Bar b : bars) {
@@ -394,6 +399,192 @@ public final class ChangeBars {
 			if (s != null) add(byPage, s, s.lineTop - before, s.lineBottom + (e == null ? spaceAfter(markers.get(sid), s, extents) : 0));
 			if (e != null) add(byPage, e, e.lineTop - (s == null ? spaceBefore(markers.get(eid), e, extents) : 0), e.lineBottom + after);
 		}
+		return place(doc, anchors, byPage, facing, target);
+	}
+
+	// ------------------------------------------------------------------ no markers: docx4j:change (fork fop/CR-088)
+
+	/** The attribute a tracked change's inlines carry: the change's number. */
+	static final String CHANGE = "change";
+	/** The attribute of a block whose paragraph mark is the change: its last line is the changed one. */
+	static final String CHANGE_MARK = "change-mark";
+	/** The ids given to the blocks that hold a change, so that the renderer reports their lines:
+	 *  {@code docx4j-revision-b<n>}. */
+	static final String BLOCK_ID_PREFIX = ID_PREFIX + "b";
+
+	/** Whether the renderer reports the lines of {@code docx4j:change} inlines (capability {@code anchor-lines}). */
+	public static boolean reportsChangeLines() {
+		return RendererHints.has(FopCapabilities.Capability.ANCHOR_LINES.key());
+	}
+
+	/**
+	 * The FO with its change markers gone and their changes said by attributes instead, for a renderer that reports
+	 * the lines of marked inlines ({@link #reportsChangeLines}): an empty marker element in the text moved an
+	 * emergency break in a narrow cell and a few line widths (gate x768), and an attribute moves nothing.
+	 * <ul>
+	 * <li>{@code docx4j:change="<n>"} on every {@code fo:inline} between the markers n-start and n-end that has no
+	 * such inline above it in that stretch: the runs of change n;</li>
+	 * <li>where the change is a paragraph mark alone (an end marker with no start), or holds no inline at all:
+	 * {@code docx4j:change="<n>"} on its {@code fo:block} if the block draws nothing (an empty changed paragraph), else
+	 * {@code docx4j:change-mark="<n>"} on it (the block's last line);</li>
+	 * <li>each block holding a change gets {@code docx4j:anchor="lines"}, and an id where it has none, so that its
+	 * first and last lines are known (a bar takes in the paragraph's space before and after there);</li>
+	 * <li>every marker is removed.</li>
+	 * </ul>
+	 * The FO as it was where it holds no marker, or on any failure (the markers then stand, and the bars are placed
+	 * from them).
+	 */
+	public static String markersToAttributes(String fo) {
+		if (fo == null || fo.indexOf(ID_PREFIX) < 0) return fo;
+		try {
+			Document doc = XmlUtils.getNewDocumentBuilder().parse(new org.xml.sax.InputSource(new StringReader(fo)));
+			if (markersToAttributes(doc) == 0) return fo;
+			return BalloonOverlays.serialize(doc);
+		} catch (Exception e) {
+			log.warn("Change markers left as elements: " + e);
+			return fo;
+		}
+	}
+
+	/** As {@link #markersToAttributes(String)}, in place; returns how many markers went. Package visible for its test. */
+	static int markersToAttributes(Document doc) {
+		Map<String, Element> markers = new java.util.LinkedHashMap<>();
+		org.w3c.dom.NodeList ws = doc.getElementsByTagNameNS(FO_NS, "wrapper");
+		for (int i = 0; i < ws.getLength(); i++) {
+			Element w = (Element) ws.item(i);
+			if (isMarkerElement(w)) markers.put(w.getAttribute("id"), w);
+		}
+		if (markers.isEmpty()) return 0;
+		Element root = doc.getDocumentElement();
+		if (!root.hasAttribute("xmlns:docx4j")) {
+			root.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns:docx4j", CommentMarkers.WORD_LAYOUT_NS);
+		}
+		int blockIds = 0;
+		for (Map.Entry<String, Element> m : markers.entrySet()) {
+			String id = m.getKey();
+			if (id.startsWith(PARAGRAPH_ID_PREFIX) || !id.endsWith("-end")) continue;
+			String n = id.substring(ID_PREFIX.length(), id.length() - "-end".length());
+			Element end = m.getValue(), start = markers.get(ID_PREFIX + n + "-start");
+			int marked = 0;
+			if (start != null) {
+				// the inlines between the two markers, in document order; one that holds the end marker is entered
+				Node at = next(start, false);
+				while (at != null && at != end) {
+					if (at instanceof Element && FO_NS.equals(at.getNamespaceURI()) && "inline".equals(at.getLocalName())
+							&& !holds(at, end)) {
+						((Element) at).setAttributeNS(CommentMarkers.WORD_LAYOUT_NS, "docx4j:" + CHANGE, n);
+						anchorLines(block((Element) at), blockIds++);
+						marked++;
+						at = next(at, true);
+					} else {
+						at = next(at, false);
+					}
+				}
+			}
+			if (marked == 0) {
+				// a paragraph mark's change, or one with no inline to carry it: its block's
+				Element block = block(end);
+				if (block != null && !block.hasAttributeNS(CommentMarkers.WORD_LAYOUT_NS, CHANGE)
+						&& !block.hasAttributeNS(CommentMarkers.WORD_LAYOUT_NS, CHANGE_MARK)) {
+					block.setAttributeNS(CommentMarkers.WORD_LAYOUT_NS, "docx4j:" + (draws(block) ? CHANGE_MARK : CHANGE), n);
+					anchorLines(block, blockIds++);
+				}
+			}
+		}
+		for (Element w : markers.values()) {
+			if (w.getParentNode() != null) w.getParentNode().removeChild(w);
+		}
+		return markers.size();
+	}
+
+	/** The block's lines asked for, under an id of ours where it has none. */
+	private static void anchorLines(Element block, int n) {
+		if (block == null || "lines".equals(block.getAttributeNS(CommentMarkers.WORD_LAYOUT_NS, "anchor"))) return;
+		if (!block.hasAttribute("id")) block.setAttribute("id", BLOCK_ID_PREFIX + n);
+		block.setAttributeNS(CommentMarkers.WORD_LAYOUT_NS, "docx4j:anchor", "lines");
+	}
+
+	/** The node after {@code n} in document order; its subtree skipped where {@code skipChildren}. */
+	private static Node next(Node n, boolean skipChildren) {
+		if (!skipChildren && n.getFirstChild() != null) return n.getFirstChild();
+		while (n != null) {
+			if (n.getNextSibling() != null) return n.getNextSibling();
+			n = n.getParentNode();
+		}
+		return null;
+	}
+
+	private static boolean holds(Node ancestor, Node n) {
+		for (Node p = n.getParentNode(); p != null; p = p.getParentNode()) {
+			if (p == ancestor) return true;
+		}
+		return false;
+	}
+
+	/** Whether the block draws anything: text that isn't blank, or an element that isn't an inline around nothing. */
+	private static boolean draws(Node n) {
+		for (Node c = n.getFirstChild(); c != null; c = c.getNextSibling()) {
+			if (c.getNodeType() == Node.TEXT_NODE || c.getNodeType() == Node.CDATA_SECTION_NODE) {
+				if (!c.getNodeValue().trim().isEmpty()) return true;
+			} else if (c instanceof Element) {
+				if (isMarkerElement(c)) continue;
+				String name = c.getLocalName();
+				if (FO_NS.equals(c.getNamespaceURI()) && ("inline".equals(name) || "wrapper".equals(name)
+						|| "basic-link".equals(name) || "bidi-override".equals(name))) {
+					if (draws(c)) return true;
+				} else {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The bars of a laid-out document from the renderer's reports of its changes' lines ({@code change-line}): each
+	 * line's own extent, the block's part of the page where the line is the block's first or last there (its space
+	 * before or after), joined where they touch, each at its page's margin. Package visible for its test.
+	 */
+	static List<Bar> barsFromLines(Document doc, AnchorPositions anchors, boolean facing, Target target) {
+		List<AnchorPositions.Line> all = anchors.lines();
+		// each marked block's lines, by its id and page: the first and the last on the page take the block's spaces
+		Map<String, double[]> extent = new HashMap<>(); // id|page -> {first line's top, last line's top}
+		for (AnchorPositions.Line l : all) {
+			if (!"line".equals(l.kind) || l.id == null || Double.isNaN(l.lineTop)) continue;
+			String key = l.id + "|" + l.pageIndex + "|" + l.column;
+			double[] e = extent.get(key);
+			if (e == null) extent.put(key, new double[] { l.lineTop, l.lineTop });
+			else {
+				e[0] = Math.min(e[0], l.lineTop);
+				e[1] = Math.max(e[1], l.lineTop);
+			}
+		}
+		Map<Integer, List<Bar>> byPage = new TreeMap<>();
+		for (AnchorPositions.Line l : all) {
+			if (!"change-line".equals(l.kind) || Double.isNaN(l.lineTop) || Double.isNaN(l.lineBottom)) continue;
+			double top = l.lineTop, bottom = l.lineBottom;
+			double[] e = l.id == null ? null : extent.get(l.id + "|" + l.pageIndex + "|" + l.column);
+			boolean first, last;
+			if (e != null) {
+				first = Math.abs(l.lineTop - e[0]) < 0.01;
+				last = Math.abs(l.lineTop - e[1]) < 0.01;
+			} else {
+				// the block's lines aren't known: its first or last where no other line fits between it and the block's edge
+				double height = bottom - top;
+				first = !Double.isNaN(l.blockTop) && top - l.blockTop < height;
+				last = !Double.isNaN(l.blockBottom) && l.blockBottom - bottom < height;
+			}
+			if (first && !Double.isNaN(l.blockTop)) top = Math.min(top, l.blockTop);
+			if (last && !Double.isNaN(l.blockBottom)) bottom = Math.max(bottom, l.blockBottom);
+			byPage.computeIfAbsent(l.pageIndex, k -> new ArrayList<>()).add(new Bar(l.pageIndex, l.pageSequence, top, bottom));
+		}
+		return place(doc, anchors, byPage, facing, target);
+	}
+
+	/** The bars of each page joined where they touch, and put at the page's margin. */
+	private static List<Bar> place(Document doc, AnchorPositions anchors, Map<Integer, List<Bar>> byPage, boolean facing,
+			Target target) {
+		BalloonOverlays.Pages pages = new BalloonOverlays.Pages(doc);
 		List<Bar> out = new ArrayList<>();
 		for (Map.Entry<Integer, List<Bar>> page : byPage.entrySet()) {
 			List<Bar> bs = page.getValue();

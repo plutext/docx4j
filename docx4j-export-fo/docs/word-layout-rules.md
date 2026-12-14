@@ -215,6 +215,7 @@ key in `docx4j.properties` still wins, and a deployment without either file gets
 | `docx4j.convert.out.fo.hyphenate` | unset | Overrides the document's own `w:autoHyphenation`: `true` hyphenates every paragraph that does not suppress hyphenation, `false` hyphenates nothing. Unset, the document decides (§4.7). |
 | `docx4j.convert.out.fo.revisions.colour` | `fixed` | The colour tracked changes are drawn in, where they are drawn (the markup view): `fixed`, insertions blue and deletions red as before, or `byAuthor`, each author's in that author's ink as Word prints them, with moved text struck through or underlined twice ([§11](#s11revisions)). The reference `docx4j.properties` sets `byAuthor`. Also `FOSettings.setRevisionColour`. |
 | `docx4j.convert.out.fo.revisions.changeBars` | `true` | Word's bar in the margin beside each line a tracked change touches ([§11](#s11revisions)), on the docx4j FO renderer (capabilities `anchor-positions` and `page-overlays`); `false` draws none, as before 17.3.9. Also `FOSettings.setChangeBars`. |
+| `docx4j.convert.out.fo.decorationRules` | `font` | Underlines and strikethroughs placed and weighted from the font, as Word draws them, and double ones drawn double, where the FO renderer can (capability `decoration-rules`; [§11](#s11revisions)). `renderer` leaves them to the renderer's own rule, as before 17.3.9. |
 
 **A cell's margins where its row splits across pages** (17.3.2, `cellPaddingAtRowBreaks`). Word lays
 the continuation of a split row out as a cell of its own, top margin included: on 11657 the step from
@@ -6822,10 +6823,22 @@ How it is drawn: the preprocess step `RevisionsAsRuns` gives each revised run it
 marker at each change's start and end; the markers reach the FO as empty
 `<fo:wrapper id="docx4j-revision-..." docx4j:anchor="true"/>`, the renderer reports each one's page
 and line, and `ChangeBars` writes each page's bars as fixed containers in its overlay
-(`docx4j-overlay-<page>`), so the body's layout is the one without them. Until the renderer reports
-every line of a marked inline, a change that runs over a page break is barred beside its first and
-last lines only (report code `render.revisions.bar_partial`), and a header's or footer's bar is
-drawn on the first page that shows it.
+(`docx4j-overlay-<page>`), so the body's layout is the one without them. On a renderer that reports
+the lines of marked inlines (the docx4j FO renderer from r143, capability `anchor-lines`) there is no
+marker in the FO at all: each change is `docx4j:change="<n>"` on its runs' inlines (a paragraph
+mark's `docx4j:change-mark` on its block), the renderer reports every line a change is on, and the
+bars follow a change over a page break and a header's change onto every page. Without that
+capability the markers stand: a change over a page break is barred beside its first and last lines
+only (report code `render.revisions.bar_partial`), and a header's or footer's bar is drawn on the
+first page that shows it.
+
+- **Underlines and strikethroughs are the font's.** Word puts an underline's top at the font's
+  underline position and a strikethrough at its strikeout position, each as thick as the font says
+  (12pt Liberation Serif: 0.72pt under the baseline and 2.40 above, 0.48 thick on 300 dpi dots).
+  Where the renderer has the capability `decoration-rules` docx4j asks for them
+  (`docx4j:decoration-rules="font"` on the root), and for two rules on a run whose decoration is a
+  double one (`docx4j:text-decoration-style="double"`: a double strike, a double underline, and so
+  moved text). `docx4j.convert.out.fo.decorationRules=renderer` keeps the renderer's own.
 
 ---
 

@@ -226,4 +226,134 @@ public class ChangeBarsTest {
 		// no anchors, no change
 		assertEquals(fo, ChangeBars.apply(fo, anchors(), null));
 	}
+
+	// ------------------------------------------------------------------ no markers: docx4j:change (fork fop/CR-088)
+
+	private static final String WL = "http://docx4j.org/fop/word-layout";
+
+	private static AnchorPositions lines(AnchorPositions.Line... ls) {
+		AnchorPositions p = new AnchorPositions(ChangeBars.ID_PREFIX);
+		for (AnchorPositions.Line l : ls) p.put(l);
+		return p;
+	}
+
+	/**
+	 * The markers become attributes: {@code docx4j:change} on the change's inline, the block asked for its lines; a
+	 * revised paragraph mark on a paragraph with text its block's {@code docx4j:change-mark}; an empty changed
+	 * paragraph its block's {@code docx4j:change}; and no marker is left.
+	 */
+	@Test
+	public void theMarkersBecomeAttributes() throws Exception {
+		String mark = "<fo:block>" + w("p1-start") + "text" + w("1-end") + w("p1-end") + "</fo:block>";
+		String empty = "<fo:block>" + w("p2-start") + w("2-end") + w("p2-end") + " </fo:block>";
+		Document doc = fo(72, 72, 1, para(0, 0, 0, 0) + mark + empty);
+		assertEquals(10, ChangeBars.markersToAttributes(doc));
+		assertEquals(0, doc.getElementsByTagNameNS(FO, "wrapper").getLength());
+		org.w3c.dom.NodeList blocks = doc.getElementsByTagNameNS(FO, "block");
+		org.w3c.dom.Element b0 = (org.w3c.dom.Element) blocks.item(0), b1 = (org.w3c.dom.Element) blocks.item(1),
+				b2 = (org.w3c.dom.Element) blocks.item(2);
+		org.w3c.dom.Element inline = (org.w3c.dom.Element) doc.getElementsByTagNameNS(FO, "inline").item(0);
+		assertEquals("0", inline.getAttributeNS(WL, "change"));
+		assertEquals("lines", b0.getAttributeNS(WL, "anchor"));
+		assertTrue(b0.getAttribute("id").startsWith("docx4j-revision-b"));
+		assertEquals("", b0.getAttributeNS(WL, "change"));
+		assertEquals("a paragraph mark's change, the paragraph with text", "1", b1.getAttributeNS(WL, "change-mark"));
+		assertEquals("lines", b1.getAttributeNS(WL, "anchor"));
+		assertEquals("an empty changed paragraph", "2", b2.getAttributeNS(WL, "change"));
+		assertEquals("", b2.getAttributeNS(WL, "change-mark"));
+		assertEquals("text changed text.", b0.getTextContent());
+	}
+
+	/** Nested inlines: the run's outer inline carries the change, those inside it nothing; a block's id is kept. */
+	@Test
+	public void theRunsOuterInlineCarriesTheChange() throws Exception {
+		String block = "<fo:block id=\"own\">" + w("0-start") + "<fo:inline color=\"#0000FF\"><fo:inline>a</fo:inline></fo:inline>"
+				+ "<fo:inline color=\"#0000FF\"><fo:inline>b</fo:inline></fo:inline>" + w("0-end") + "<fo:inline>c</fo:inline></fo:block>";
+		Document doc = fo(72, 72, 1, block);
+		ChangeBars.markersToAttributes(doc);
+		org.w3c.dom.NodeList inlines = doc.getElementsByTagNameNS(FO, "inline");
+		int marked = 0;
+		for (int i = 0; i < inlines.getLength(); i++) {
+			org.w3c.dom.Element e = (org.w3c.dom.Element) inlines.item(i);
+			if (e.hasAttributeNS(WL, "change")) {
+				marked++;
+				assertEquals("#0000FF", e.getAttribute("color"));
+			}
+		}
+		assertEquals(2, marked);
+		assertEquals("own", ((org.w3c.dom.Element) doc.getElementsByTagNameNS(FO, "block").item(0)).getAttribute("id"));
+	}
+
+	/**
+	 * From the renderer's reports: one bar a line, joined where they touch; bars-page-break's PB1, nine lines over two
+	 * pages, has the five on page 1 (637.44 to 716.64) and the four on page 2 (72.00 to 135.36), which the markers
+	 * alone could not say.
+	 */
+	@Test
+	public void aChangeOverAPageBreakIsBarredBesideEveryLine() throws Exception {
+		List<AnchorPositions.Line> ls = new java.util.ArrayList<>();
+		for (int i = 0; i < 5; i++) {
+			double top = 637.44 + i * 15.84;
+			ls.add(AnchorPositions.Line.changeLine(0, "b0", 0, top, top + 15.84, 637.44, 716.64));
+		}
+		for (int i = 0; i < 4; i++) {
+			double top = 72 + i * 15.84;
+			ls.add(AnchorPositions.Line.changeLine(0, "b0", 1, top, top + 15.84, 72, 135.36));
+		}
+		List<Bar> bars = ChangeBars.barsFromLines(fo(72, 72, 1, ""), lines(ls.toArray(new AnchorPositions.Line[0])), false,
+				Target.WINDOWS);
+		assertEquals(2, bars.size());
+		assertEquals(637.44, bars.get(0).top, 1e-6);
+		assertEquals(716.64, bars.get(0).bottom, 1e-6);
+		assertEquals(36.0, bars.get(0).x, 1e-6);
+		assertEquals(1, bars.get(1).pageIndex);
+		assertEquals(72.0, bars.get(1).top, 1e-6);
+		assertEquals(135.36, bars.get(1).bottom, 1e-6);
+	}
+
+	/**
+	 * The block's first and last lines take its space before and after (the block's part of the page, as reported):
+	 * bars-parts' header, a one-line paragraph with 10pt after, 35.28 to 61.28; bars' B1, the second line of five, its
+	 * own line only.
+	 */
+	@Test
+	public void fromReportsABarTakesInTheBlocksSpacesAtItsFirstAndLastLines() throws Exception {
+		List<Bar> bars = ChangeBars.barsFromLines(fo(72, 72, 1, ""), lines(
+				AnchorPositions.Line.blockLine("h", 0, 0, 35.28, 51.12),
+				AnchorPositions.Line.changeLine(0, "h", 0, 35.28, 51.12, 35.28, 61.12)), false, Target.WINDOWS);
+		assertEquals(1, bars.size());
+		assertEquals(35.28, bars.get(0).top, 1e-6);
+		assertEquals(61.12, bars.get(0).bottom, 1e-6);
+
+		List<AnchorPositions.Line> ls = new java.util.ArrayList<>();
+		for (int i = 0; i < 5; i++) ls.add(AnchorPositions.Line.blockLine("b1", i, 0, 97.92 + i * 15.84, 113.76 + i * 15.84));
+		ls.add(AnchorPositions.Line.changeLine(0, "b1", 0, 113.76, 129.60, 73.92, 187.12));
+		bars = ChangeBars.barsFromLines(fo(72, 72, 1, ""), lines(ls.toArray(new AnchorPositions.Line[0])), false, Target.WINDOWS);
+		assertEquals(113.76, bars.get(0).top, 1e-6);
+		assertEquals(129.60, bars.get(0).bottom, 1e-6);
+	}
+
+	/** A header's change is reported on every page the header is painted on: a bar on each. */
+	@Test
+	public void aHeadersBarIsOnEveryPage() throws Exception {
+		List<Bar> bars = ChangeBars.barsFromLines(fo(72, 72, 1, ""), lines(
+				AnchorPositions.Line.changeLine(0, null, 0, 35.28, 51.12, 35.28, 61.12),
+				AnchorPositions.Line.changeLine(0, null, 1, 35.28, 51.12, 35.28, 61.12),
+				AnchorPositions.Line.changeLine(0, null, 2, 35.28, 51.12, 35.28, 61.12)), false, Target.WINDOWS);
+		assertEquals(3, bars.size());
+		for (int i = 0; i < 3; i++) {
+			assertEquals(i, bars.get(i).pageIndex);
+			assertEquals("its paragraph's 10pt after, the line being the block's only one", 61.12, bars.get(i).bottom, 1e-6);
+		}
+	}
+
+	/** With change-line reports the bars come from them, not from markers; the overlay is written the same. */
+	@Test
+	public void applyDrawsFromTheLineReports() throws Exception {
+		String fo = BalloonOverlays.serialize(fo(72, 72, 1, "<fo:block>text</fo:block>"));
+		String out = ChangeBars.apply(fo, lines(AnchorPositions.Line.changeLine(0, null, 0, 97.92, 113.76, 97.92, 113.76)), null);
+		assertTrue(out, out.contains("flow-name=\"docx4j-overlay-0\""));
+		assertTrue(out, out.contains("top=\"97.92pt\""));
+		assertTrue(out, out.contains("height=\"15.84pt\""));
+	}
 }

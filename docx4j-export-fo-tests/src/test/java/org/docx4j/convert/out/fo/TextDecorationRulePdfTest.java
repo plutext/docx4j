@@ -28,7 +28,7 @@ import org.docx4j.convert.out.DeviceResolution;
 import org.docx4j.convert.out.FOSettings;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.junit.After;
-import org.junit.Ignore;
+import org.junit.Assume;
 import org.junit.Test;
 
 /**
@@ -58,8 +58,9 @@ import org.junit.Test;
  *
  * <p>XSL FO has no property for a decoration's place or weight: the renderer draws it, from the font it draws the text
  * in.  Apache FOP and the docx4j FO renderer to r142 place it by their own rule (12 pt Liberation Serif: the underline
- * from 1.13 below the baseline, the strike from 3.69 above, 0.32 thick), so this waits on the renderer, which has the
- * device's dots from the page's paint grid ({@link DeviceResolution}).</p>
+ * from 1.13 below the baseline, the strike from 3.69 above, 0.32 thick).  From r143 the docx4j FO renderer takes them
+ * from the font where the FO's root says {@code docx4j:decoration-rules="font"} ({@code DecorationRules}), on the
+ * device's dots where the page has a paint grid ({@link DeviceResolution}); the test runs there.</p>
  */
 public class TextDecorationRulePdfTest {
 
@@ -84,9 +85,12 @@ public class TextDecorationRulePdfTest {
 		{ "M10 a paragraph deleted", -3.12, 0.48 }, { "M11 a paragraph inserted", 1.20, 0.48 },
 	};
 
-	@Ignore("the rule's place and weight are the FO renderer's: it does not yet take them from the font on the device's dots")
+	/** Where the FO renderer draws the font's rules (the docx4j FO renderer's capability {@code decoration-rules}, fork
+	 *  fop/CR-088, from r143); on another the rule's place and weight are the renderer's own, and nothing is asserted. */
 	@Test
 	public void underlineAndStrikeFromTheFontOnTheDevicesDots() throws Exception {
+		Assume.assumeTrue("the FO renderer draws its own decoration rules", org.docx4j.convert.out.fo.FopCapabilities.get()
+				.getCapabilities().contains(org.docx4j.convert.out.fo.FopCapabilities.Capability.DECORATION_RULES.key()));
 		System.setProperty(DeviceResolution.PROPERTY, "300");
 		WordprocessingMLPackage pkg = WordprocessingMLPackage.load(new File(TextDecorationRulePdfTest.class
 				.getClassLoader().getResource("device-resolution/revision-mark-marks.docx").toURI()));

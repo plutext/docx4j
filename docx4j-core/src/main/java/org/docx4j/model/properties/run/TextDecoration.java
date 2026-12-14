@@ -157,6 +157,18 @@ public class TextDecoration extends AbstractRunProperty {
 		if (!lines.isEmpty()) {
 			if (underlineStatedOff) lines.add("no-underline");
 			foElement.setAttribute(FO_NAME, String.join(" ", lines));
+			// Two rules where every line this run draws is a double one (a double strike, a double underline: moved
+			// text where tracked changes are drawn by author), on a renderer that draws them (the docx4j FO renderer's
+			// capability decoration-rules, fork fop/CR-088; docx4j CR-100 phase 7). XSL-FO has no decoration style, so
+			// elsewhere it is one rule, as before.
+			boolean doubleUnderline = underlined() && u.getVal() == UnderlineEnumeration.DOUBLE;
+			if ((doubleStruck() || doubleUnderline) && (!underlined() || doubleUnderline) && (!struck() || doubleStruck())
+					&& org.docx4j.convert.out.common.RendererHints.has("decoration-rules")
+					&& !"renderer".equalsIgnoreCase(org.docx4j.Docx4jProperties.getProperty(
+							"docx4j.convert.out.fo.decorationRules", "font").trim())) {
+				foElement.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns:docx4j", "http://docx4j.org/fop/word-layout");
+				foElement.setAttributeNS("http://docx4j.org/fop/word-layout", "docx4j:text-decoration-style", "double");
+			}
 		} else if (strikeStatedOff()) {
 			foElement.setAttribute(FO_NAME, "none");
 		} else if (underlineStatedOff) {

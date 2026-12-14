@@ -1,7 +1,7 @@
 # CR-100: comment balloons in PDF output, as Word prints them with markup
 
 Status: ACCEPTED 2026-12-11; phases 2a to 3 built, the exits of 2b, 2c and 3 met 2026-12-12 (2b's with one known
-exception, §5), landing with the fork's 2.12-docx4j.4 release; phase 5 (the `mac` target) built 2026-12-12, its exit met (gate x715, §5); phase 6 to come; phase 7 (revision marks in the author's ink, change bars; D14, D15 decided) proposed 2026-12-13, measured (gold-n11, §3.9) and built 2026-12-14 but for what needs the fork (a change over a page break, a header's bar on later pages: §6 item 7). Accepted 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
+exception, §5), landing with the fork's 2.12-docx4j.4 release; phase 5 (the `mac` target) built 2026-12-12, its exit met (gate x715, §5); phase 6 to come; phase 7 (revision marks in the author's ink, change bars; D14, D15 decided) proposed 2026-12-13, measured (gold-n11, §3.9) and built 2026-12-14; with the fork's r143 (fop/CR-088) the bars are placed with no marker in the text, over page breaks and on every page of a header's (§6 item 7). Accepted 2026-12-11 (Jason: "CR-100 D3 comments only but advise if Word includes deleted table cells or rows.  others
 as recommended"): D1 (a), D2 (a), D3 (a) with the cells question answered (§3.2a), D4 (a), D5 (a) sized first, D6 (a),
 D7 (a). Phase 1 started 2026-12-11 (Jason: "Merge the 7 moved documents' goldens into the corpus, then start  The
 Windows probe round (CR-100 phase 1)"): bridge round gold-n2 ordered 13:35 AEDT, superseded by gold-n3 (§6); gold-n3 ran and is read (§3.5); the set ndb-commented is written. D7
@@ -1855,16 +1855,52 @@ page against a scaled golden scores close to nothing. Each part of phase 2 has i
          or tabbed text, and one document's first page takes its anchored boxes where they went to the second
          (e1047ee31c). They go when the bars are placed from the renderer's reports of marked inlines' lines, with no
          marker element at all (fork fop/CR-088's `anchor-lines`).
+     - **Without markers, on the fork's r143** (fop/CR-088, capabilities `anchor-lines` and `decoration-rules`;
+       2026-12-14; Jason: "yes" to the marker-free design and to the font's decoration rules):
+       - **Why:** after the fixes above, gate x768 still had four small downs in the ndb, the renderer reacting to
+         an empty marker element (an emergency break in a narrow cell, a few line widths). An attribute moves
+         nothing.
+       - **What docx4j writes** where the renderer has `anchor-lines` (`ChangeBars.markersToAttributes`, once the FO
+         is written and before the Word layout rules run): `docx4j:change="<n>"` on each run inline of change n;
+         `docx4j:change-mark="<n>"` on the block of a paragraph with text whose mark is the change (its last line);
+         `docx4j:change="<n>"` on the block of an empty changed paragraph; `docx4j:anchor="lines"`, and an id where
+         it has none, on each block holding a change; and no marker. The markers are still how the exporter knows
+         where a change is (the step and both routes are unchanged); they are turned into the attributes and
+         removed. Without `anchor-lines` the markers stand, as before.
+       - **The bars** are placed from the renderer's `change-line` reports (`ChangeBars.barsFromLines`): one for each
+         line a change is on, wherever it is drawn, so a change over a page break or over columns has its every line,
+         and a header's or a footer's change a bar on every page. A line that is its block's first or last on the
+         page (from the block's own `line` reports) takes the block's part of the page, its space before or after.
+       - **The layout pass stays.** The reports come while a layout is rendered, and the bars are content of the
+         final render's FO (each page's overlay), so they need a layout before it: the balloons' own where there is
+         one, else one more. Not avoidable without drawing the bars outside the FO.
+       - **The decoration rules:** `docx4j:decoration-rules="font"` on the root where the renderer has
+         `decoration-rules` (`DecorationRules`; `docx4j.convert.out.fo.decorationRules=renderer` for its own rules),
+         both targets; `docx4j:text-decoration-style="double"` on a run whose every decoration is a double one
+         (`w:dstrike`, `w:u w:val="double"`: moved text by author, and any other such run; `TextDecoration`).
+       - **Checks on r143, here:**
+         - the 17 probes: text unmoved with the bars on, and the FO with the bars on is the FO with them off but
+           for the attributes; against Word, `windows` 53 bars, x within 0.05, tops and bottoms within 0.36; `mac`
+           51, x exact, within 0.24; bars-page-break's PB1 now has its nine lines (637.42 to 716.76 and 72.00 to
+           135.48; Word 637.63 to 716.86 and 72.03 to 135.41);
+         - cell-emergency-break-runs lays out as with the bars off;
+         - the 73 ndb re-saves the first gate changed: every one lays out as with the bars off (where 20 differed
+           with the markers), and the FO is the bars-off FO but for the attributes in all but four, whose inline
+           around runs with a `w:bdr` is nested differently (a marker stood between the runs when it was written);
+         - the marks probe's rules: an insertion's underline from 0.72 under the baseline and a deletion's strike
+           from 2.46 above (the font's, 0.576 thick; on Word's 300 dpi dots 0.72 and 2.40, 0.48, which
+           `TextDecorationRulePdfTest` asserts under the device resolution and now passes); moved text's two rules.
      - **Not built, and why:**
        - **A change over a page break or over columns** (bars-page-break's PB1) is barred beside its first and its
          last line only, with a report entry (`render.revisions.bar_partial`): the renderer reports an id once, for
-         its first area, so the lines between aren't known. Needs the fork: each line of a marked inline reported.
-       - **A header's or a footer's bar** is drawn on the first page that shows it only, for the same reason. Needs
-         the fork: an id in static content reported on every page.
+         its first area, so the lines between aren't known. Built on r143 (above); this is what remains on a renderer
+         without `anchor-lines`.
+       - **A header's or a footer's bar** is drawn on the first page that shows it only, for the same reason. Built
+         on r143 (above).
        - **Inserted and deleted cells' squares and balloons,** and the page's scale for them (§3.2a, D3): so the
          table probe's bars are the right lines on an unscaled page.
        - **Double strike and double underline** are FO's single ones (FOP draws no double decoration): the colour is
-         Word's, the second rule isn't drawn.
+         Word's, the second rule isn't drawn. Built on r143 (above).
        - **Unmeasured, so not marked:** changes in a text box; table, row, cell and section property changes
          (`w:tblPrChange` and the like); numbering changes; a changed line whose paragraph's rows are further apart
          than a rule (cell margins between changed rows).

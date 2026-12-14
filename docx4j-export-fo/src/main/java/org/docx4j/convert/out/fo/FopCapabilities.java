@@ -320,7 +320,16 @@ public final class FopCapabilities {
 		/** {@code docx4j:paint-grid} on a simple-page-master: the page painted on Word for Mac's 1/300in grid (text
 		 *  sizes, baselines, rule and fill edges), the layout unchanged (fork fop/CR-085); written under the mac
 		 *  target only.  @since 17.3.9 */
-		PAINT_GRID("paint-grid");
+		PAINT_GRID("paint-grid"),
+		/** The anchor listener told of lines: each line a {@code docx4j:change} inline (or block) is on, as
+		 *  {@code change-line}, and each line of a block marked {@code docx4j:anchor="lines"}, wherever they are drawn,
+		 *  a header's and a footer's on every page (fork fop/CR-088): Word's change bars with no marker in the text
+		 *  (docx4j CR-100 phase 7).  @since 17.3.9 */
+		ANCHOR_LINES("anchor-lines"),
+		/** {@code docx4j:decoration-rules="font"} on the root: underlines and line-throughs where the font puts them
+		 *  and as thick, as Word draws them; {@code docx4j:text-decoration-style="double"} on an inline: two rules
+		 *  (fork fop/CR-088; docx4j CR-100 phase 7).  @since 17.3.9 */
+		DECORATION_RULES("decoration-rules");
 
 		private final String key;
 
