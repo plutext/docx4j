@@ -142,6 +142,22 @@ register's cause entry. In summary:
     per-script fonts (Jpan 游明朝, Hans 等线, Arab Arial ...); which face Word draws for such a run was not measured
     (raised by the portfolio, 2026-12-13, from core-ts's check: its resolver answers minorEastAsia and minorBidi with
     nothing there). docx4j takes them from its default theme (`docx4j.fonts.defaultTheme`), unchanged by this CR.
+  - **Measured since, and built (2026-12-14): East Asian and right-to-left runs take the Office theme's per-script
+    faces with no theme part, as with one.** core-ts's Word check 85 (its CR-039 §4.1; Word 16.0.20326.20440,
+    Windows): ten packages with no styles part, five with no theme part and five with the 2023 Office theme, under
+    `w:themeFontLang` none, ja-JP + ar-SA, zh-CN + he-IL, ko-KR, zh-TW. The fonts of Word's PDFs are the same themeless
+    as themed, script by script: Yu Mincho, DengXian, Malgun Gothic, PMingLiU for the East Asian language; Arial for
+    Arabic and Hebrew (`w:rtl` runs) under ar-SA or he-IL, Times New Roman with no bidi language; and with no East
+    Asian language, the installation's (Yu Mincho there; that Word's save writes ja-JP). docx4j answered only the Latin
+    slots of a themeless package (`RunFontSelector.themeFont`), so minorEastAsia and minorBidi were nothing and the
+    run fell to a fallback face. Now: all four slots of both fonts from the bundled theme, by the document's
+    `w:themeFontLang`; with no East Asian language, `docx4j.fonts.defaultEastAsiaLanguage` (ja-JP unless set; empty
+    for the old behaviour), in a package with a theme part too (85f); a complex-script run (`w:rtl` or `w:cs`) whose
+    theme reference names no face is set in Times New Roman, where it was dispatched by range in its ascii font; and
+    the theme's 游明朝, 游ゴシック and 等线 are known by their English names. `ThemelessScriptFontsTest` builds the
+    ten probes and holds Word's faces, on both FO pathways. Not measured: Arabic or Hebrew text in a run with neither
+    `w:rtl` nor `w:cs` under these defaults (docx4j: the ascii font, from CR-016's fonts-hebrew-no-cs), and Thai
+    (Word drew Leelawadee UI in all ten, the theme's Cordia New in none).
 
 ## 2. What docx4j does (faf743a5a, the corpus font set)
 

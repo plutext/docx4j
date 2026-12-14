@@ -57,8 +57,9 @@ public class RunFontSelectorDocumentFontForTest {
 		RunFontSelector rfs = selector();
 		assertEquals("Liberation Sans", rfs.documentFontFor(null, rPr("<w:cs/>"), 'a'));
 		assertEquals("cs off by value", "Liberation Serif", rfs.documentFontFor(null, rPr("<w:cs w:val=\"0\"/>"), 'a'));
-		// the reference resolves to nothing (no theme part, no cs face) and there is no w:cs: by range
-		assertEquals("Liberation Serif", rfs.documentFontFor(null, rPr("<w:rFonts w:cstheme=\"minorBidi\" w:cs=\"\"/><w:cs/>"), 'a'));
+		// the reference resolves to nothing (no bidi language, so no cs face) and there is no w:cs: Word's Times New
+		// Roman (core-ts check 85, 17.3.9; by range, so Liberation Serif, until then)
+		assertEquals("Times New Roman", rfs.documentFontFor(null, rPr("<w:rFonts w:cstheme=\"minorBidi\" w:cs=\"\"/><w:cs/>"), 'a'));
 	}
 
 	@Test

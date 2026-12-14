@@ -33,6 +33,17 @@ public class CJKToEnglish {
 			return "SimSun"; 			
 		} else if (fontName.equals("新細明體")) { 
 			return "PMingLiU"; // according to http://zh.wikipedia.org/wiki/%E5%AE%8B%E4%BD%93
+		} else if (fontName.equals("游明朝")) {
+			// the 2023 Office theme's Jpan and Hans faces (17.3.9)
+			return "Yu Mincho";
+		} else if (fontName.equals("游ゴシック Light")) {
+			return "Yu Gothic Light";
+		} else if (fontName.equals("游ゴシック")) {
+			return "Yu Gothic";
+		} else if (fontName.equals("等线")) {
+			return "DengXian";
+		} else if (fontName.equals("等线 Light")) {
+			return "DengXian Light";
 		} else {
 			return null;
 		}		

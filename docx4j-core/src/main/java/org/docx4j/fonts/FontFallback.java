@@ -452,6 +452,16 @@ public class FontFallback {
 
 	// ---- coverage
 
+	/** The first code point which is of a script of its own (not common or inherited), else the first. */
+	private static int firstOfScript(int[] codePoints) {
+		for (int cp : codePoints) {
+			Character.UnicodeScript script = scriptOf(cp);
+			if (script!=Character.UnicodeScript.COMMON && script!=Character.UnicodeScript.INHERITED
+					&& script!=Character.UnicodeScript.UNKNOWN) return cp;
+		}
+		return codePoints[0];
+	}
+
 	/** Whether this font has a glyph for every one of these code points. */
 	public static boolean covers(PhysicalFont pf, int[] codePoints) {
 		if (pf==null || codePoints==null) return false;
@@ -485,6 +495,16 @@ public class FontFallback {
 		List<PhysicalFont> candidates = new ArrayList<PhysicalFont>();
 		for (String name : measuredForScript(documentFontName, codePoints)) {
 			PhysicalFont pf = PhysicalFonts.get(name);
+			if (pf!=null) candidates.add(pf);
+		}
+		/* Arabic in a face with none: Word's substitute keeps the class, Arial for a sans face and Times New
+		 * Roman for a serif one, where the machine has them.  Measured: CR-016 probe fonts-hebrew-no-cs (Word
+		 * for Windows; Arabic set in Liberation Sans is drawn in Arial, in Liberation Serif in Times New Roman),
+		 * and bench document 5d848a2e1c (Word for Mac; Arabic in Aptos, no styles, theme or settings part:
+		 * ArialMT, where docx4j on that Mac drew SF Arabic).  @since 17.3.9 */
+		String arabic = fontClass==FontClass.SANS ? "Arial" : fontClass==FontClass.SERIF ? "Times New Roman" : null;
+		if (arabic!=null && Character.UnicodeScript.ARABIC.name().equals(coverageGroupOf(firstOfScript(codePoints)))) {
+			PhysicalFont pf = PhysicalFonts.get(arabic);
 			if (pf!=null) candidates.add(pf);
 		}
 		for (String name : substituteNames(documentFontName)) {

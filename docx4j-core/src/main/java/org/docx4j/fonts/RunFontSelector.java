@@ -234,25 +234,78 @@ public class RunFontSelector {
      * for an explicit Calibri control on the same page; the major slot is 57.40 / 129.16,
      * Aptos Display, against 61.00 / 139.55 for an explicit Cambria.</p>
      *
-     * <p>Only the two Latin slots are answered.  The Office theme's East Asian and
-     * complex-script entries are empty, so those references resolve to nothing and the
-     * explicit attribute, if any, stands - and where a package does have a theme part it
-     * is that part which answers, script fonts included.</p>
+     * <p>The East Asian and complex-script slots are answered from the same bundled theme by the
+     * document's themeFontLang, as a theme part answers them (17.3.9; until then only the two Latin
+     * slots were).  With no bidi language the theme's {@code a:cs} is empty and the reference
+     * resolves to nothing, as with a theme part.</p>
      *
      * @since 17.2.0
      */
     static String themeFont(ThemePart themePart, org.docx4j.wml.STTheme type, CTLanguage themeFontLang)
     		throws Docx4JException {
     	if (type==null) return null;
+    	CTLanguage lang = withEastAsiaLanguage(themeFontLang);
     	if (themePart!=null) {
-    		return themePart.getFont(type, themeFontLang);
+    		return themePart.getFont(type, lang);
     	}
     	org.docx4j.Docx4jProperties.DefaultTheme theme = org.docx4j.Docx4jProperties.getDefaultTheme();
     	switch (type) {
     		case MINOR_ASCII: case MINOR_H_ANSI: return theme.minorLatin();
     		case MAJOR_ASCII: case MAJOR_H_ANSI: return theme.majorLatin();
-    		default: return null;
+    		default:
+    			/* The East Asian and complex-script slots, from the same Office theme and by the document's
+    			 * w:themeFontLang, as a package with that theme part answers (17.3.9).  Until then they resolved
+    			 * to nothing, and the run fell to the platform's fallback (SF Arabic on a Mac where Word drew
+    			 * Arial).  Measured, core-ts check 85 (Word 16.0.20326.20440, a package with no styles part, so
+    			 * minorEastAsia and minorBidi): Word drew exactly the faces themeless that it drew with the 2023
+    			 * theme part, under each themeFontLang. */
+    			ThemePart bundled = bundledTheme(theme);
+    			return bundled==null ? null : bundled.getFont(type, lang);
     	}
+    }
+
+    /**
+     * The East Asian language theme fonts are chosen by where the document's {@code w:themeFontLang} names none:
+     * {@code docx4j.fonts.defaultEastAsiaLanguage}, ja-JP unless set.  Word uses its installation's there (check 85,
+     * probes 85a and 85f, on a Word whose save writes {@code w:eastAsia="ja-JP"}: Yu Mincho, with a theme part
+     * and without one); an empty value leaves the slot to the theme's own {@code a:ea}, as before 17.3.9.
+     *
+     * @since 17.3.9
+     */
+    public static final String DEFAULT_EAST_ASIA_LANGUAGE = "docx4j.fonts.defaultEastAsiaLanguage";
+
+    private static CTLanguage withEastAsiaLanguage(CTLanguage themeFontLang) {
+    	if (themeFontLang!=null && themeFontLang.getEastAsia()!=null
+    			&& themeFontLang.getEastAsia().trim().length()>0) return themeFontLang;
+    	String eastAsia = org.docx4j.Docx4jProperties.getProperty(DEFAULT_EAST_ASIA_LANGUAGE, "ja-JP").trim();
+    	if (eastAsia.length()==0) return themeFontLang;
+    	CTLanguage lang = new CTLanguage();
+    	if (themeFontLang!=null) {
+    		lang.setVal(themeFontLang.getVal());
+    		lang.setBidi(themeFontLang.getBidi());
+    	}
+    	lang.setEastAsia(eastAsia);
+    	return lang;
+    }
+
+    private static ThemePart bundledTheme;
+    private static org.docx4j.Docx4jProperties.DefaultTheme bundledThemeOf;
+
+    /** The Office theme docx4j.fonts.defaultTheme names, as a part of no package: read once. */
+    private static synchronized ThemePart bundledTheme(org.docx4j.Docx4jProperties.DefaultTheme theme) {
+    	if (bundledTheme==null || bundledThemeOf!=theme) {
+    		try (java.io.InputStream is = RunFontSelector.class.getClassLoader().getResourceAsStream(theme.resource())) {
+    			ThemePart part = new ThemePart();
+    			part.setJaxbElement((org.docx4j.dml.Theme) XmlUtils.unwrap(
+    					XmlUtils.unmarshal(is, org.docx4j.jaxb.Context.jcThemePart)));
+    			bundledTheme = part;
+    			bundledThemeOf = theme;
+    		} catch (Exception e) {
+    			log.error("Couldn't read the default theme " + theme.resource() + ": " + e.getMessage(), e);
+    			return null;
+    		}
+    	}
+    	return bundledTheme;
     }
 
     /**
@@ -2010,22 +2063,29 @@ public class RunFontSelector {
     	return rFonts;
     }
 
+    /** Word's face for a complex-script run whose theme reference names none.  @since 17.3.9 */
+    static final String COMPLEX_SCRIPT_DEFAULT = "Times New Roman";
+
     /**
      * The complex-script font the run is set in as a whole, where {@code w:cs} or
      * {@code w:rtl} is on and the cs slot names a font (the theme reference resolved
-     * first, else the attribute); null where the run is dispatched by range instead -
-     * neither is on, or the reference resolves to nothing and there is no w:cs.
+     * first, else the attribute, else Times New Roman under a theme reference which resolves to
+     * nothing); null where the run is dispatched by range instead - neither is on, or the run
+     * names no cs font at all.
      */
     private String complexScriptFont(RPr rPr, RFonts rFonts) {
     	if (!isOn(rPr.getCs()) && !isOn(rPr.getRtl())) return null;
     	if (rFonts.getCstheme()!=null) {
     		String fontName = themeFont(rFonts.getCstheme());
     		if (fontName==null) fontName = rFonts.getCs();
-    		if (fontName==null && log.isDebugEnabled()) {
-    			// the reference resolves to nothing and there is no w:cs: nothing to
-    			// set the run in, so it is dispatched by range like any other
-    			log.debug("No complex-script font (w:cstheme " + rFonts.getCstheme()
-    					+ " resolves to nothing, and no w:cs)");
+    		if (fontName==null || fontName.trim().length()==0) {
+    			/* The reference resolves to nothing (the theme's a:cs is empty and w:themeFontLang names no bidi
+    			 * language, or one the theme has no face for) and there is no w:cs: Word sets the run in Times
+    			 * New Roman.  Measured, core-ts check 85 (Word 16.0.20326.20440): Arabic and Hebrew w:rtl runs
+    			 * under minorBidi are TimesNewRomanPSMT with no bidi language (85a, 85d, 85e; and with the 2023
+    			 * theme part, 85f, 85i, 85j), Arial under ar-SA or he-IL.  Until 17.3.9 the run was dispatched
+    			 * by range, in its ascii font or that font's fallback.  @since 17.3.9 */
+    			fontName = COMPLEX_SCRIPT_DEFAULT;
     		}
     		return fontName;
     	}
