@@ -3858,6 +3858,17 @@ public class XsltFOFunctions {
 			if (WordLayoutFixups.isEnabled() && ("tab".equals(suff) || "space".equals(suff))) {
 				foListItemLabelBody.setAttribute(WordLayoutFixups.HINT_LABEL_SUFFIX, suff);
 			}
+			/* A label is one line, whatever its width: Word does not break it at its spaces where it is wider
+			 * than the room it has - a table cell narrower than the label - but draws it on, past the cell's
+			 * edge.  Measured on Word for Mac (round labelcell, modes 15 and 14): "Clause N18.10.1", 74.5pt of
+			 * Arial 10, in a cell whose text width is 64pt stays on the first line, and the paragraph's text
+			 * starts on that line at the next tab stop; wrapped, as it was until 17.3.9, the label took two
+			 * lines ("Clause" / "N18.10.1") and its second overprinted the paragraph's second line.  Elsewhere
+			 * the label's area is as wide as the list block and nothing changes.
+			 * @since 17.3.9 */
+			if (WordLayoutFixups.isEnabled()) {
+				foListItemLabelBody.setAttribute("wrap-option", "no-wrap");
+			}
 			
 //	        		// Set the font
 //	        		if (triple.getNumFont()!=null) {

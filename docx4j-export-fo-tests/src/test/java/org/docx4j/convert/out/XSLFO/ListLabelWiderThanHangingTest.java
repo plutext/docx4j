@@ -81,6 +81,12 @@ public class ListLabelWiderThanHangingTest extends AbstractXSLFOTest {
 		return (Element) body.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format", "block").item(0);
 	}
 
+	/** the list item label's block */
+	private static Element labelBlock(Element listBlock) {
+		Element label = (Element) listBlock.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format", "list-item-label").item(0);
+		return (Element) label.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format", "block").item(0);
+	}
+
 	private static double pts(String length) {
 		assertTrue("expected points, got " + length, length.endsWith("pt"));
 		return Double.parseDouble(length.substring(0, length.length() - 2));
@@ -107,6 +113,12 @@ public class ListLabelWiderThanHangingTest extends AbstractXSLFOTest {
 		assertNotNull("no list-block", wide);
 		assertEquals(720 / 20d, pts(wide.getAttribute("provisional-distance-between-starts")), 0.05);
 		assertEquals("no first-line advance where the label fits", "", bodyBlock(wide).getAttribute("text-indent"));
+
+		// a label is one line however narrow its room: Word draws a label wider than its table cell on past the
+		// cell's edge and does not break it at its spaces (round labelcell, Word for Mac, modes 15 and 14)
+		assertEquals("the label does not wrap", "no-wrap", labelBlock(narrow).getAttribute("wrap-option"));
+		assertEquals("the label does not wrap", "no-wrap", labelBlock(wide).getAttribute("wrap-option"));
+		assertEquals("the paragraph's own text wraps as before", "", bodyBlock(narrow).getAttribute("wrap-option"));
 	}
 
 	@Test

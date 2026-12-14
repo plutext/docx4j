@@ -1001,6 +1001,32 @@ suffix is a tab, the label column is the hanging indent and the body block's `te
 carries the first line to the stop (`XsltFOFunctions.wideLabelFirstLineAdvance`). A `w:suff` of
 space or nothing keeps the widened column (not measured with a second line).
 
+**In a cell narrower than the stop** (round `labelcell`, 17.3.9: one-cell tables of 64 to 180pt
+of text, labels of 18, 41 and 75pt of Arial 10, five indent shapes, modes 14 and 15; Word for
+Mac, the same at both modes in all 90 pairs; Word for Windows staged, not yet run) the stop
+stands:
+
+- The tab goes to the next stop past the label - the 36pt grid from the cell's text edge, or
+  the paragraph's own stop - **whether or not the stop is inside the cell**. (The real2 9838
+  golden, Word for Windows, has an empty numbered paragraph's mark at a stop past its cell.)
+- The first line takes as many characters of the first word as fit between the stop and the
+  cell's right edge, and **one where none fits or the stop is past the edge**: `T` at the stop,
+  outside the cell (and outside its clip: the glyph is in the PDF's text and not on the page),
+  then `11a T11b` at `w:ind left`. The word is broken at the character; it does not go to the
+  next line whole, though it would fit there.
+- **A label wider than the cell stays on one line** ("Clause N18.10.1", 74.5pt, in 64pt), and
+  the text still starts on that line at the next stop.
+
+docx4j read the same in 150 of the 180 cases before any change: the stop past the edge and the
+single character there are what its `text-indent` and the renderer already give. Of the other
+30, 18 were a label wider than its cell, which wrapped at its space and put its second line
+over the paragraph's; the label's block is now `wrap-option="no-wrap"`. Ten are the first word
+where part of it fits after the stop (8pt of room for a 22.8pt token): Word breaks it after
+the `T`, docx4j sets it whole over the cell's edge, since the emergency break
+("The emergency break", below) waits for a word an inch over its measure; that is the renderer's, and is left
+until Word for Windows has been read. Two are near-ties in the lines after (a line holding six
+tokens in Word and five in docx4j, in 130pt).
+
 *And it is unconditional*, `w:compat/w:doNotUseIndentAsNumberingTabStop` notwithstanding.
 That flag ("Ignore Hanging Indent When Creating Tab Stop After Numbering") would send the
 text to the first real stop past the label instead, and keying the rule on it was measured
@@ -2008,6 +2034,31 @@ box fitted by 5pt without the 8pt space-after), and widow control then moves the
 before it as well. FOP discards space-after at any region end, so it keeps the line. The
 `footnote-space-after` probe (24pt space-after against a footnote area, and against a plain
 page bottom as a control) exists for this.
+
+<a id="s311"></a>**The foot of a page, to the thousandth of a point (open; the renderer's).**
+Word fits a paragraph's last line at the foot of a page by its single height - the leading a
+line multiple adds and the space after hang over the margin (round `pagebottom`, 25 probes, both
+Words, in 0.4pt steps) - and it adds the lines' heights up unrounded: round `footladder` (14
+probes; Word for Mac, Word for Windows staged) steps the foot of the last line across the
+bottom margin a twip at a time and then, holding the spacer, by the number of filler lines whose
+heights are not whole twips (Arial 11 single is 12.6489pt, so each moves the foot 0.0011pt;
+Normal's Arial 11 at `w:line` 259 with 8pt after, 0.0003). Word sets the line with its foot at
+the margin (+0.0000, with the test line at an exact height) or 0.0005pt inside it, and carries it
+at every step past the margin, the least of them +0.0001, +0.0006, +0.0010 and +0.0040 in the four
+fine ladders on that side; one step, 0.0002 inside after three Normal lines, is carried. So its edge is zero and its arithmetic good to about 0.0005pt: no twip, device
+dot or millipoint in it.
+
+docx4j states a line's height in the FO to the millipoint and the renderer lays out in whole
+millipoints, so each line is up to 0.0005pt out and a page of them several thousandths: Normal's
+line, 13.650299pt, is laid at 13.650, and `footladder`'s fk13 is set by docx4j at all 27 steps
+from +0.0001 to +0.0079 where Word carries; Arial 11 single, 12.648926, is laid at 12.649, and
+fk08 is carried at -0.0005 where Word sets. Bench redline a1899173ff's page 6 is the case in a
+document: its last paragraph's second line ends 0.002pt above the margin in docx4j (baseline
+768.667, descent 2.331, margin 771.0), the millipoint heights from the table above to that line
+sum 0.0048pt less than the exact ones, and Word carries the paragraph (two lines, widow control)
+to page 7. A page's foot falls within a few thousandths of its margin about once in a thousand
+pages or two, and no rule in docx4j can settle it: the renderer would have to carry the exact
+heights' remainder down the page.
 
 ---
 

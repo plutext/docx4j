@@ -89,6 +89,7 @@ Changes in Version 17.3.9
 - A `w:cr` that ends or opens a paragraph has the empty line a `w:br` has there, as Word draws it; a heading ending in one was a line short.
 - In a table cell, a paragraph holding only page breaks (which Word ignores there) keeps its empty line; it had no height, and the cell's text started a line high.
 - A list label wider than its hanging indent, followed by a tab: only the first line's text moves to the next tab stop; the lines after it stay at the left indent, as Word sets them (the whole paragraph had moved to the stop).
+- A list label wider than its table cell stays on one line, as Word draws it; it had wrapped at a space, its second line over the paragraph's.
 
 ### HTML output
 - Touching tables are written as one `table` where Word draws them as one, as for PDF: one grid uniting their columns, the first's header rows in `thead` and the second's borders on its own cells. The same property turns this off (CR-098).
