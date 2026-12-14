@@ -258,6 +258,55 @@ public final class WordLineMetrics {
 		return alias != null && TABLE.get().containsKey(alias);
 	}
 
+	/**
+	 * Whether Word for Mac has this family of the table without a download: it is in Word's own font folder or
+	 * in macOS's ({@code word-for-mac-families.txt}, read from Word for Mac 16.115 on macOS 26).  A built-in alias
+	 * (Helvetica, the PostScript names) answers for the family it stands for.
+	 *
+	 * <p>The table says what Word's line is in a family <em>Word has</em>, and it was read from a Windows
+	 * machine's fonts, where Word for Windows has every one of them.  Word for Mac has 161 of the 512, and a
+	 * document naming one of the others is drawn there in a substitute, on the substitute's line: measured on
+	 * three bench documents (neurotic_docx_bench convert_1000, Word for Mac 16.115) - Myriad Pro with
+	 * {@code w:altName} Segoe UI is drawn in Arial at 12.65pt a line at 11pt (1.15 em) where Segoe UI's is 14.63
+	 * (1.33); Noto Sans with altName Arial is laid out on Arial's 17.25pt at 15pt where Noto Sans's is 20.43
+	 * (1.362).  So under the Mac target such a family's metrics are not the line's;
+	 * {@link RunFontSelector#lineMetricsFamily(String, PhysicalFont)} asks this.  For the families it does have,
+	 * Word for Mac's line is the table's where it has been measured (Arial and Times New Roman, 1.15 em), whatever the hhea table of its own copy of the font says.</p>
+	 *
+	 * @since 17.3.9
+	 */
+	public static boolean wordForMacHas(String family) {
+		if (family == null) return false;
+		String key = family.trim().toLowerCase(java.util.Locale.ROOT);
+		java.util.Set<String> mac = MAC_FAMILIES.get();
+		if (mac.contains(key)) return true;
+		String alias = ALIASES.get(key);
+		return alias != null && mac.contains(alias);
+	}
+
+	private static final java.util.function.Supplier<java.util.Set<String>> MAC_FAMILIES = new java.util.function.Supplier<java.util.Set<String>>() {
+		private volatile java.util.Set<String> families;
+		public java.util.Set<String> get() {
+			if (families == null) {
+				java.util.Set<String> s = new java.util.HashSet<>();
+				try (InputStream is = WordLineMetrics.class.getResourceAsStream("word-for-mac-families.txt")) {
+					if (is != null) {
+						java.io.BufferedReader r = new java.io.BufferedReader(
+								new java.io.InputStreamReader(is, java.nio.charset.StandardCharsets.UTF_8));
+						for (String line = r.readLine(); line != null; line = r.readLine()) {
+							line = line.trim().toLowerCase(java.util.Locale.ROOT);
+							if (line.length() > 0 && !line.startsWith("#")) s.add(line);
+						}
+					}
+				} catch (Exception e) {
+					log.warn("word-for-mac-families.txt: " + e.getMessage());
+				}
+				families = s;
+			}
+			return families;
+		}
+	};
+
 	private static int[] lookup(String documentFont) {
 		String key = documentFont.trim().toLowerCase(java.util.Locale.ROOT);
 		int[] t = TABLE.get().get(key);

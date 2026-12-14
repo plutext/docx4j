@@ -120,6 +120,8 @@ public class FOConversionContext extends AbstractWmlConversionContext {
 
 	public FOConversionContext(FOSettings settings, WordprocessingMLPackage wmlPackage, ConversionSectionWrappers conversionSectionWrappers) throws CyclicStylesException {
 		super(FO_WRITER_REGISTRY, FO_MESSAGE_WRITER, settings, wmlPackage, conversionSectionWrappers, createRunFontSelector(wmlPackage));
+		// which Word's fonts decide a line's metrics, and whether Windows' digit substitution applies (17.3.9)
+		if (settings!=null && getRunFontSelector()!=null) getRunFontSelector().setTarget(settings.getTarget());
 		this.foRenderer = initializeFoRenderer(settings);
 	}
 	

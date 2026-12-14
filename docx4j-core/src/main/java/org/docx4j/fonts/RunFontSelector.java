@@ -151,6 +151,24 @@ public class RunFontSelector {
 	
 	String fallbackFont = null;
 
+	/**
+	 * Whether the output follows Word for Mac where it and Word for Windows differ
+	 * ({@code docx4j.convert.out.fo.target=mac}, or {@link #setTarget}): a family Word for Mac lacks is not the
+	 * line's ({@link #lineMetricsFamily(String, PhysicalFont)}), and Windows' digit substitution does not apply
+	 * ({@link #arabicNumbering}).
+	 *
+	 * @since 17.3.9
+	 */
+	private boolean macTarget = "mac".equalsIgnoreCase(
+			String.valueOf(Docx4jProperties.getProperty("docx4j.convert.out.fo.target", "windows")).trim());
+
+	/** Which Word the output follows, {@code windows} or {@code mac}, overriding the property
+	 *  {@code docx4j.convert.out.fo.target}; null leaves it as it is (FOSettings.getTarget).
+	 *  @since 17.3.9 */
+	public void setTarget(String target) {
+		if (target!=null) macTarget = "mac".equalsIgnoreCase(target.trim());
+	}
+
 	/** The physical font {@link #fallbackFont} names, registered with the Mapper the
 	 *  first time a run actually falls back to it so that FopConfigUtil declares it:
 	 *  it is the default font's physical font, which need not be among the fonts the
@@ -1184,7 +1202,82 @@ public class RunFontSelector {
      * @since 17.2.0
      */
     public String lineMetricsFamily(String documentFontName) {
+    	return lineMetricsFamily(documentFontName,
+    			documentFontName==null || wordMLPackage==null ? null : physicalFontFor(documentFontName));
+    }
+
+    /**
+     * As {@link #lineMetricsFamily(String)}, for text drawn in this face.  Under the Windows target the names
+     * alone decide, as they did.  Under the Mac target ({@code docx4j.convert.out.fo.target=mac}) the line is
+     * the face's which is drawn wherever the document's font is not one Word for Mac would itself be drawing:
+     *
+     * <ul>
+     * <li><b>A family Word for Mac lacks</b> ({@link WordLineMetrics#wordForMacHas}) is not the line's,
+     * whether the document names it or its {@code w:altName} does: Word for Mac substitutes it and takes the
+     * substitute's line.  Measured on Word for Mac 16.115 (bench convert_1000): Myriad Pro with altName Segoe
+     * UI, neither on the Mac, is drawn in Arial 12.65pt a line at 11pt (1.15 em) where docx4j took Segoe UI's
+     * 14.63, 77pt by the page's foot; Noto Sans with altName Arial is on Arial's 17.25pt at 15pt where docx4j
+     * took Noto Sans's 20.43.  Where the face drawn is the family itself (the machine has it, so Word there
+     * has too) the family stays.</li>
+     * <li><b>A document font Word's table does not know, drawn in a family Word for Mac has</b>, takes that
+     * family's line from the table rather than from the file: Word for Mac's line in Times New Roman is the
+     * table's 1.15 em, and the copy of the font it ships has no line gap in its hhea table, so read from the
+     * file by Windows' rule it is 1.107.  Measured on a document naming "Times", which docx4j draws in Times
+     * New Roman there: 11.05pt a line at 10pt where Word for Mac has 11.5.  A document naming Times New Roman
+     * itself was already right.</li>
+     * </ul>
+     *
+     * @param drawn the face the text is drawn in; null where it is not known (then only the names decide)
+     * @return the family, or null where the line is to be read from the drawn face's own file: a family Word
+     *         for Mac lacks, drawn in a face which is not one of Word for Mac's own
+     * @since 17.3.9
+     */
+    public String lineMetricsFamily(String documentFontName, PhysicalFont drawn) {
     	if (documentFontName==null) return null;
+    	return lineMetricsFamily(lineMetricsFamilyByName(documentFontName),
+    			drawn==null ? null : drawn.getFamilyName(),
+    			drawn==null ? null : PhysicalFonts.stripSuffixes(drawn.getName()), macTarget);
+    }
+
+    /**
+     * The rule of {@link #lineMetricsFamily(String, PhysicalFont)}, on names alone.
+     *
+     * @param family what the names say: the document font, or the family this document aliased it to
+     * @param drawnFamily the family of the face drawn, and
+     * @param drawnName its own name; null where the face is not known
+     * @param mac whether the output follows Word for Mac
+     */
+    static String lineMetricsFamily(String family, String drawnFamily, String drawnName, boolean mac) {
+    	if (family==null || !mac) return family;
+    	// the drawn face as Word for Mac's table of lines knows it: by its own name first (Arial Black's
+    	// family is "Arial" to FOP, and its line is not Arial's), else by its family where the name is
+    	// the family's plain, bold or italic face
+    	String drawn = null;
+    	if (drawnName!=null && WordLineMetrics.hasTableEntry(drawnName)) {
+    		drawn = drawnName;
+    	} else if (drawnFamily!=null && WordLineMetrics.hasTableEntry(drawnFamily)) {
+    		String name = drawnName==null ? drawnFamily.toLowerCase() : drawnName.toLowerCase();
+    		String fam = drawnFamily.toLowerCase();
+    		if (name.startsWith(fam) && FACE_OF_FAMILY.matcher(name.substring(fam.length())).matches()) drawn = drawnFamily;
+    	}
+    	if (drawn!=null && !WordLineMetrics.wordForMacHas(drawn)) drawn = null;
+    	if (!WordLineMetrics.hasTableEntry(family)) {
+    		// the table has no line for this name: the drawn family's, where it is one of Word for Mac's
+    		return drawn!=null ? drawn : family;
+    	}
+    	if (!WordLineMetrics.wordForMacHas(family)
+    			&& !family.equalsIgnoreCase(drawnFamily) && !family.equalsIgnoreCase(drawnName)) {
+    		// Word for Mac is not drawing this family: the line is the drawn face's - its family's in the
+    		// table, else (null) its file's
+    		return drawn;
+    	}
+    	return family;
+    }
+
+    private static final java.util.regex.Pattern FACE_OF_FAMILY = java.util.regex.Pattern.compile(
+    		"( regular| bold| italic| oblique| bold italic| bold oblique)?");
+
+    private String lineMetricsFamilyByName(String documentFontName) {
     	Mapper mapper = wordMLPackage==null ? null : wordMLPackage.getFontMapper();
     	String family = mapper==null ? documentFontName : mapper.lineMetricsFamily(documentFontName);
     	/* A CJK font under its native name is the font: "\uFF2D\uFF33 \u660E\u671D" is MS Mincho, whose Word metrics
@@ -1203,7 +1296,8 @@ public class RunFontSelector {
      *  resolved through {@link #lineMetricsFamily}.  For generated text and paragraph marks,
      *  whose document font the exporter names itself.  @since 17.2.0 */
     public String lineMetricsFontName(RPr rPr) {
-    	return lineMetricsFamily(asciiFontName(rPr));
+    	String ascii = asciiFontName(rPr);
+    	return lineMetricsFamily(ascii, ascii==null || wordMLPackage==null ? null : physicalFontFor(ascii));
     }
 
     /** Hint on the fo:inline holding a small-caps run's originally-lower-case stretch,
@@ -1229,7 +1323,7 @@ public class RunFontSelector {
     			// find).  Resolved here, where the mapper is still in hand, and written out
     			// resolved, so that nothing downstream needs the alias - see
     			// lineMetricsFamily.  @since 17.2.0
-    			String metricsFont = lineMetricsFamily(documentFontName);
+    			String metricsFont = lineMetricsFamily(documentFontName, pf);
     	    	el.setAttribute("line-height", WordLineMetrics.lineHeightPtString(metricsFont, pf, currentSizePt, currentSpacing));
     	    	if (metricsFont!=null && WordLineMetrics.hasTableEntry(metricsFont)
     	    			&& Docx4jProperties.getProperty("docx4j.convert.out.fo.wordLayoutFixups", true)) {

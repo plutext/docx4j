@@ -1,0 +1,168 @@
+# The families of word-line-metrics.properties which Word for Mac has without a download: those in its own font
+# folder (Microsoft Word.app/Contents/Resources/DFonts) or in macOS's (/System/Library/Fonts, /Library/Fonts).
+# Lower-cased, one a line. A family of that table which is not here is one Word for Mac substitutes, so under the
+# Mac target (docx4j.convert.out.fo.target=mac) the line takes the metrics of the face drawn, not that family's
+# (WordLineMetrics.wordForMacHas). Office's cloud-font cache is not counted: Segoe UI was in it on the machine this
+# was read from, and Word drew a document asking for Segoe UI in Arial, on Arial's line.
+# Generated 2026-12-14 from Word for Mac 16.115.3 on macOS 26.4.1: 161 names.
+angsana new
+aptos
+aptos light
+aptos narrow
+arial
+arial black
+arial narrow
+arial rounded mt bold
+arial unicode ms
+arialmt
+baskerville old face
+batang
+batangche
+bauhaus 93
+bell mt
+bernard mt condensed
+book antiqua
+bookman old style
+bookshelf symbol 7
+britannic bold
+brush script mt
+calibri
+calibri light
+calisto mt
+cambria
+cambria math
+candara
+century
+century gothic
+century schoolbook
+colonna mt
+comic sans ms
+consolas
+constantia
+cooper black
+copperplate gothic bold
+corbel
+cordia new
+courier new
+curlz mt
+dengxian light
+dotum
+dotumche
+dubai
+dubai light
+dubai medium
+edwardian script itc
+engravers mt
+footlight mt light
+franklin gothic book
+franklin gothic demi
+franklin gothic demi cond
+franklin gothic heavy
+franklin gothic medium
+franklin gothic medium cond
+gabriola
+garamond
+gautami
+georgia
+gill sans mt
+gill sans mt condensed
+gill sans mt ext condensed bold
+gill sans ultra bold
+gloucester mt extra condensed
+goudy old style
+gulim
+gulimche
+gungsuh
+gungsuhche
+haettenschweiler
+harrington
+helvetica
+hggothice
+hgmarugothicmpro
+hgminchoe
+hgpgothice
+hgpminchoe
+hgpsoeikakugothicub
+hgsgothice
+hgsminchoe
+hgsoeikakugothicub
+hgssoeikakugothicub
+impact
+imprint mt shadow
+kaiti
+latha
+lucida bright
+lucida calligraphy
+lucida console
+lucida fax
+lucida handwriting
+lucida sans
+lucida sans typewriter
+lucida sans unicode
+malgun gothic
+malgun gothic semilight
+mangal
+marlett
+matura mt script capitals
+meiryo
+microsoft himalaya
+microsoft jhenghei
+microsoft new tai lue
+microsoft sans serif
+microsoft tai le
+microsoft yahei
+microsoft yahei ui
+microsoft yi baiti
+mingliu
+mingliu-extb
+mingliu_hkscs-extb
+mistral
+modern no. 20
+mongolian baiti
+monotype corsiva
+ms gothic
+ms mincho
+ms pgothic
+ms pmincho
+ms reference sans serif
+ms reference specialty
+ms ui gothic
+mt extra
+myanmar text
+nsimsun
+onyx
+palatino linotype
+perpetua
+perpetua titling mt
+pmingliu
+pmingliu-extb
+rockwell
+rockwell condensed
+rockwell extra bold
+segoe print
+segoe script
+segoe ui historic
+segoe ui symbol
+simhei
+simsun
+simsun-extb
+stencil
+stzhongsong
+symbol
+tahoma
+times new roman
+timesnewromanpsmt
+trebuchet ms
+tunga
+tw cen mt
+tw cen mt condensed
+tw cen mt condensed extra bold
+verdana
+webdings
+wide latin
+wingdings
+wingdings 2
+wingdings 3
+yu gothic
+yu gothic ui
+yu mincho demibold
