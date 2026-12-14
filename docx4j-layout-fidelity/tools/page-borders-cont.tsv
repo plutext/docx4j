@@ -1,0 +1,10 @@
+set	file	note
+page-borders-cont	wpc01-a-then-b	A, then B from mid-page 1 (continuous); B runs onto page 2
+page-borders-cont	wpc02-none-then-b	no border, then B from mid-page 1
+page-borders-cont	wpc03-a-then-none	A, then no border from mid-page 1
+page-borders-cont	wpc04-a-then-b-margins	as wpc01, the second section with left and right margins of 144 pt
+page-borders-cont	wpc05-three-sections	A, B (two paragraphs) and C on page 1; C runs onto page 2
+page-borders-cont	wpc06-b-first-page	as wpc01, B with display firstPage: does the section's first page count page 1?
+page-borders-cont	wpc07-b-not-first-page	as wpc01, B with display notFirstPage, running onto page 3
+page-borders-cont	wpc08-a-then-b-next-page	control: A, then B from a new page
+page-borders-cont	wpc09-b-ends-on-page-2	A, B from mid-page 1 to mid-page 2, A again from mid-page 2 (continuous): page 2 starts in B

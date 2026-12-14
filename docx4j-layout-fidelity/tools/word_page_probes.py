@@ -8,13 +8,35 @@
       than 36.6 pt pushes the body down, so the body's first baseline shows the header's height.
   page-borders (wpb): w:pgBorders, which docx4j doesn't draw: offsetFrom text and page, w:space, width and style,
       w:display, borders and the header and footer (w:bordersDoNotSurroundHeader / Footer), an art border.
+  page-borders-cont (wpc): w:pgBorders on sections that share a page through a continuous break (Jason, 2026-12-15:
+      "CR-101 page borders: measure a continuous section break in mid-page, where two sections share a page and Word
+      draws the border of the section the page starts in. does it draw that for the whole page?").  Border A single
+      black 0.5 pt space 24; B double red 1.5 pt space 12; C single green 3 pt space 4.  Word for Mac 16.115.3,
+      2026-12-15 (Windows staged and ordered):
+        wpc01  A, then B from mid-page 1        page 1: A's 12 rectangles, full height (48.00 to 793.92), none of B's;
+                                                pages 2, 3 (starting in B): B's 36
+        wpc02  none, then B                      page 1: nothing; pages 2, 3: B
+        wpc03  A, then none                      page 1: A whole; pages 2, 3: nothing
+        wpc04  wpc01, B's margins 144            page 1: A at A's margins (47.52, 547.68), though B's lines on page 1
+                                                are already set from x 144; pages 2, 3: B at B's (127.68 to 467.52)
+        wpc05  A, B (two paragraphs), C          page 1: A; pages 2, 3: C; B, which begins and ends on page 1, nowhere
+        wpc06  wpc01, B display firstPage        page 1: A; pages 2, 3: nothing - B's first page is page 1, where it
+                                                begins, and page 1 shows A's
+        wpc07  wpc01, B display notFirstPage     page 1: A; pages 2 to 4: B
+        wpc08  control: B from a new page        page 1: A; pages 2, 3: B
+        wpc09  A, B (to mid-page 2), A again     page 1: A; page 2 (starting in B): B; page 3 (starting in the third
+                                                section): A
+      So a page shows the border of the section its first line belongs to, over the whole page and at that section's
+      own margins, whatever the later sections on the page say; a section that begins mid-page counts that page as
+      its first (w:display) though it shows another's border there.
 
 Every file: Word 365's defaults (Aptos 12, after 8, 1.16), A4, margins 72 pt. Read the body's and the header's
 baselines with read_word_defaults.py (header, footer, first_baseline_below_margin), and the borders' rectangles
 with mutool trace (read_page_borders in this file).
 
-usage: word_page_probes.py <staging dir> header-spacing|page-borders
-       word_page_probes.py --read <pdf dir>   (each PDF's filled and stroked rectangles on page 1, as x0 y0 x1 y1)"""
+usage: word_page_probes.py <staging dir> header-spacing|page-borders|page-borders-cont
+       word_page_probes.py --read <pdf dir>   (each PDF's filled and stroked rectangles on page 1, as x0 y0 x1 y1)
+       word_page_probes.py --read-all <pdf dir>   (the same for pages 1 to 3)"""
 import hashlib, json, os, re, subprocess, sys, zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -83,7 +105,43 @@ PB = [
 ]
 
 
-def package(path, body_xml, sect_inner, styles_xml, settings_extra, header=None, footer=None):
+# page-borders-cont (wpc): two (or three) sections sharing page 1 by a continuous break, the later one running onto
+# page 2 (and 3).  Border A: single black, sz 4 (0.5 pt), space 24, offsetFrom text (wpb01's: rules at 47.52).
+# Border B: double red, sz 12 (three bands of 1.5 pt), space 12 (inner edge at 60, outer at 55.5).  Border C: single
+# green, sz 24 (3 pt), space 4 (outer edge at 65).  Each section: (w:pgBorders xml or '', w:type of the section ('' for
+# the first), paragraphs of LONG, margins (left, right) or None).  The question: on a page two sections share, whose
+# border does Word draw, and over the whole page or only the part each section holds?
+A = pgb()
+B = pgb(val='double', sz=12, space=12, color='C00000')
+C = pgb(val='single', sz=24, space=4, color='00B050')
+PBC = [
+    ('wpc01-a-then-b', [(A, '', 2, None), (B, 'continuous', 16, None)], 'A, then B from mid-page 1 (continuous); B runs onto page 2'),
+    ('wpc02-none-then-b', [('', '', 2, None), (B, 'continuous', 16, None)], 'no border, then B from mid-page 1'),
+    ('wpc03-a-then-none', [(A, '', 2, None), ('', 'continuous', 16, None)], 'A, then no border from mid-page 1'),
+    ('wpc04-a-then-b-margins', [(A, '', 2, None), (B, 'continuous', 16, (2880, 2880))],
+     'as wpc01, the second section with left and right margins of 144 pt'),
+    ('wpc05-three-sections', [(A, '', 2, None), (B, 'continuous', 2, None), (C, 'continuous', 16, None)],
+     'A, B (two paragraphs) and C on page 1; C runs onto page 2'),
+    ('wpc06-b-first-page', [(A, '', 2, None), (pgb(' w:display="firstPage"', val='double', sz=12, space=12, color='C00000'),
+     'continuous', 16, None)], 'as wpc01, B with display firstPage: does the section\'s first page count page 1?'),
+    ('wpc07-b-not-first-page', [(A, '', 2, None), (pgb(' w:display="notFirstPage"', val='double', sz=12, space=12,
+     color='C00000'), 'continuous', 26, None)], 'as wpc01, B with display notFirstPage, running onto page 3'),
+    ('wpc08-a-then-b-next-page', [(A, '', 2, None), (B, 'nextPage', 16, None)], 'control: A, then B from a new page'),
+    ('wpc09-b-ends-on-page-2', [(A, '', 2, None), (B, 'continuous', 14, None), (A, 'continuous', 4, None)],
+     'A, B from mid-page 1 to mid-page 2, A again from mid-page 2 (continuous): page 2 starts in B'),
+]
+
+
+def sect_pr(sect_inner, refs='', sect_type='', margins=None):
+    """A w:sectPr: A4, margins 72 pt (or margins = (left, right) in twips), header and footer at 708; sect_type, where
+    given, is the w:type of the section this sectPr ends (it comes before w:pgSz, as the schema orders it)"""
+    left, right = margins or (1440, 1440)
+    typ = f'<w:type w:val="{sect_type}"/>' if sect_type else ''
+    return (f'<w:sectPr>{refs}{typ}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="{right}" '
+            f'w:bottom="1440" w:left="{left}" w:header="708" w:footer="708" w:gutter="0"/>{sect_inner}</w:sectPr>')
+
+
+def package(path, body_xml, sect_inner, styles_xml, settings_extra, header=None, footer=None, sect_type='', margins=None):
     ct = ['<Override PartName="/word/document.xml" ContentType="%s"/>' % CT_MAIN,
           '<Override PartName="/word/styles.xml" ContentType="%s"/>' % CT_STYLES,
           '<Override PartName="/word/settings.xml" ContentType="%s"/>' % CT_SETTINGS,
@@ -100,8 +158,7 @@ def package(path, body_xml, sect_inner, styles_xml, settings_extra, header=None,
         ct.append(f'<Override PartName="/word/footer1.xml" ContentType="{CT_FOOTER}"/>')
         rels.append(f'<Relationship Id="rId5" Type="{REL}footer" Target="footer1.xml"/>')
         refs += '<w:footerReference w:type="default" r:id="rId5"/>'
-    sect = (f'<w:sectPr>{refs}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" '
-            f'w:left="1440" w:header="708" w:footer="708" w:gutter="0"/>{sect_inner}</w:sectPr>')
+    sect = sect_pr(sect_inner, refs, sect_type, margins)
     doc = f'{DECL}<w:document xmlns:w="{W}" xmlns:r="{R}"><w:body>{body_xml}{sect}</w:body></w:document>'
     settings = (f'{DECL}<w:settings xmlns:w="{W}">{settings_extra}<w:compat><w:compatSetting w:name="compatibilityMode" '
                 'w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>')
@@ -138,7 +195,7 @@ def paras(lst):
 
 def build(staging, set_name):
     sums, order, manifest = [], [], ['set\tfile\tnote\n']
-    rows = HS if set_name == 'header-spacing' else PB
+    rows = {'header-spacing': HS, 'page-borders': PB, 'page-borders-cont': PBC}[set_name]
     for row in rows:
         name, note = row[0], row[-1]
         pid = name.split('-')[0]
@@ -150,6 +207,23 @@ def build(staging, set_name):
             body = (p(f'{pid}: {note}') + p('A short paragraph.') + p(LONG) + p('The paragraph after the long one.'))
             package(f, body, '', word365_styles(NORMALWEB + CTX + NOCTX), '',
                     paras(hdr) if hdr else None, paras(ftr) if ftr else None)
+        elif set_name == 'page-borders-cont':
+            _, sections, _ = row
+            body, n = '', 0
+            for i, (borders, typ, count, margins) in enumerate(sections):
+                paras_ = [p(f'{pid} S{i + 1}: {note}' if i == 0 else f'S{i + 1} begins (continuous).' if typ == 'continuous'
+                            else f'S{i + 1} begins.')]
+                paras_ += [p(f'S{i + 1} paragraph {k + 1}. ' + LONG) for k in range(count)]
+                if i < len(sections) - 1:
+                    # the section ends with this paragraph: its w:sectPr, typed as the NEXT section's start says
+                    last = paras_.pop()
+                    nxt = sections[i + 1][1]
+                    sp = sect_pr(borders, '', typ if i > 0 else '', margins)
+                    body += ''.join(paras_) + last.replace('<w:p>', f'<w:p><w:pPr>{sp}</w:pPr>', 1)
+                else:
+                    body += ''.join(paras_)
+            final = sections[-1]
+            package(f, body, final[0], word365_styles(''), '', sect_type=final[1], margins=final[3])
         else:
             _, borders, hf, extra, pages, _ = row
             body = p(f'{pid}: {note}') + p('A short paragraph.') + p(LONG)
@@ -170,10 +244,14 @@ def build(staging, set_name):
     print(set_name, len(order), 'files')
 
 
-def read_page_borders(pdf_dir):
-    """Each PDF's paths on page 1 that aren't glyphs: fill_path and stroke_path bounding boxes, in points from the top"""
+def read_page_borders(pdf_dir, pages=('1',)):
+    """Each PDF's paths that aren't glyphs, on page 1 (or each page named): fill_path and stroke_path bounding boxes,
+    in points from the top"""
     for f in sorted(x for x in os.listdir(pdf_dir) if x.endswith('.pdf') and not x.startswith('._')):
-        out = subprocess.run(['mutool', 'trace', os.path.join(pdf_dir, f), '1'], capture_output=True, text=True).stdout
+      for page in pages:
+        out = subprocess.run(['mutool', 'trace', os.path.join(pdf_dir, f), page], capture_output=True, text=True).stdout
+        if not out.strip():
+            continue
         boxes = []
         for m in re.finditer(r'<(fill|stroke)_path ([^>]*)>(.*?)</\1_path>', out, re.S):
             t = [float(v) for v in re.search(r'transform="([^"]+)"', m.group(2)).group(1).split()]
@@ -185,11 +263,13 @@ def read_page_borders(pdf_dir):
             if xs:
                 boxes.append(f'{m.group(1)}{"(" + lw.group(1) + ")" if lw else ""} {min(xs):.2f} {min(ys):.2f} '
                              f'{max(xs):.2f} {max(ys):.2f}')
-        print(f, len(boxes)); [print('   ', b) for b in boxes[:12]]
+        print(f if pages == ('1',) else f'{f} page {page}', len(boxes)); [print('   ', b) for b in boxes[:12]]
 
 
 if __name__ == '__main__':
     if sys.argv[1] == '--read':
         read_page_borders(sys.argv[2])
+    elif sys.argv[1] == '--read-all':
+        read_page_borders(sys.argv[2], ('1', '2', '3'))
     else:
         build(sys.argv[1], sys.argv[2])

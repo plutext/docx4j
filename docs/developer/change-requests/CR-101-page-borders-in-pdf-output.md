@@ -72,8 +72,23 @@ The rules these give:
 
 Not measured: the compound line styles (thinThickSmallGap and the rest, 34% of the population, §4), `triple`,
 `wave`, the 3D styles, `w:shadow` and `w:frame` on a side, a different border on each side, borders in a section
-with columns, a landscape page, `w:pgBorders` on a continuous section that shares its page with another, and a
-border whose space is larger than the margin allows.
+with columns, a landscape page, and a border whose space is larger than the margin allows.
+
+**Sections sharing a page** (round page-borders-cont, 2026-12-15, 9 probes, set page-borders-cont of
+`word_page_probes.py`; Word for Mac 16.115.3, Windows ordered; Jason: "measure a continuous section break in mid-page,
+where two sections share a page and Word draws the border of the section the page starts in. does it draw that for
+the whole page?"). Yes:
+- **A page shows the border of the section its first line belongs to, over the whole page** (wpc01: page 1 has the
+  first section's border from 48.00 to 793.92 and none of the second's, though the second takes most of the page;
+  wpc02 and wpc03 the same with one section unbordered).
+- **At that section's own margins** (wpc04: the second section's lines on page 1 are already set at its 144 pt
+  margins, and page 1's border is still at the first section's 72).
+- **A section that begins and ends within a page shows its border nowhere** (wpc05: the middle of three). A page
+  that starts in a later section takes that section's (wpc09: page 2 in the second, page 3 in the third).
+- **`w:display` counts the page a section begins on as its first page**, even though that page shows another
+  section's border: a continuous section's `firstPage` border is drawn on no page (wpc06), its `notFirstPage` border
+  from the next page on (wpc07).
+- The control (wpc08, the second section from a new page) is as wpb06/wpb07 predict.
 
 ## 2. What docx4j does
 
@@ -123,10 +138,14 @@ first), at positions fixed from the page's edges. That is what a region's static
   border depends on neither. So the design is plain XSL-FO 1.1, and works with released Apache FOP as with the fork.
   Two things FO does not allow, and why they are not the design: a border on `fo:region-body` (XSL-FO 1.1 requires a
   region's border and padding to be 0, and FOP rejects it under strict validation), and a border on
-  `fo:simple-page-master` (it has no border properties). One case would need the fork: a continuous section break
-  in mid-page, where two sections share a page and Word draws the border of the section the page starts in (not
-  measured); with `PAGE_MASTER_BY_CONTENT` the fork already picks masters by the section owning a page's first line,
-  and without it the merged run takes its first section's border.
+  `fo:simple-page-master` (it has no border properties). One case needs the fork: a continuous section break in
+  mid-page, where two sections share a page. Word draws the border of the section the page starts in, over the
+  whole page, at that section's margins (§1, round page-borders-cont). With `PAGE_MASTER_BY_CONTENT` the fork already
+  picks masters by the section owning a page's first line, which is that rule, so a border carried by the master
+  follows it. Without it, the merged run takes its first section's border on every page (wpc01's pages 2 and 3 would
+  have the first section's border where Word has the second's). `w:display` within a merged run: a continuous
+  section's first page is the page it begins on, so its `firstPage` border is drawn nowhere and its `notFirstPage`
+  border from its second page (wpc06, wpc07).
 - **Art borders**: D1.
 - **The conversion's report.** A border that is not drawn (an art border, if D1 says so; a line style not yet
   built) is reported once per section, with a code of its own (`render.pageborder.unsupported`, the style named), as
@@ -178,7 +197,7 @@ This is item 5 of the bench's tier-1 list.
     styles (which of their rules is dark).
   - A different style and width on each side; `w:shadow`.
   - A header taller than its distance; one `bordersDoNotSurround` setting alone; an empty header part.
-  - A landscape page; two columns; a continuous section in mid-page with a different border.
+  - A landscape page; two columns. (A continuous section in mid-page: measured 2026-12-15, §1.)
   - A border behind a shaded paragraph (zOrder front and back), for phase 1's paint-order check.
   - The Mac: wpb10, wpb11 and wpb12 run singly, to find which one crashes it.
   - Gate: each form in §4's list with over 1% of the population has a measured rule.
