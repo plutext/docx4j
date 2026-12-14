@@ -344,10 +344,15 @@ renderer's paint grid (fop/CR-085) for that device's dots, which draws sizes, bo
 baselines as Word does on it (da05's thirty sizes and da01's borders are Word's numbers at
 300 and at 600, on the renderer that has the grid; the lines of a double border at 600 dpi
 are 1.48 where Word's are 1.44); unset, nothing is asked, as before. Under the Mac target
-the grid is asked at 300 always. The leader's step is the renderer's, on a fixed 1/300 inch
-grid and from the stated size's advance: Times New Roman 11 is stepped 2.64 where Word has
-2.88 at 300 dpi, and nothing follows 600 or the Mac yet (`DeviceResolutionPdfTest`, whose
-leader test waits on the renderer). Word's comment-markup geometry (`MarkupGeometry`, `BalloonPlacement`) is measured
+the grid is asked at 300 always. The leader's step is the renderer's: docx4j tells it the device's dot
+(`docx4j:leader-grid` on the root, `LeaderGrid`; fork fop/CR-089) - under the Windows target
+always, 0.24pt unless the property says otherwise, since where a leader's dots fall is
+layout; `none` under the Mac target. On that renderer da02's pitches are Word's on all
+three: 2.88 / 3.12 / 3.36 / 2.88 / 3.12 at 300 dpi, 2.88 / 3.12 / 3.48 / 2.76 / 3.00 at 600,
+2.856 / 3.142 / 3.428 / 2.750 / 3.000 for the Mac (Aptos 10, 11, 12, Times New Roman 11,
+12); without it the renderer steps the stated size's advance on a 1/300 inch grid (Times New
+Roman 11: 2.64). A run still opens 2.5 to 4.8pt later than Word's, a dot or two fewer
+(`DeviceResolutionPdfTest`). Word's comment-markup geometry (`MarkupGeometry`, `BalloonPlacement`) is measured
 at 300 dpi only and does not follow the setting.
 
 <a id="s21decoration"></a>**An underline and a strikethrough are ruled from the font's own

@@ -48,7 +48,6 @@ import org.docx4j.convert.out.common.RendererHints;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.junit.After;
 import org.junit.Assume;
-import org.junit.Ignore;
 import org.junit.Test;
 
 /**
@@ -65,7 +64,7 @@ import org.junit.Test;
  *
  * <p><b>The painting does</b>, where the renderer paints on a grid ({@code paint-grid}, fop/CR-085): the size text
  * is drawn at and the ink of a border ({@link #drawnSizesAndBorderInkOnTheDevicesDots}).  The pitch of a dot leader
- * follows it too in Word, which the renderer does not do yet ({@link #dotLeadersOnTheDevicesDots}).</p>
+ * follows it too, on a renderer told the device's dot ({@link #dotLeadersOnTheDevicesDots}).</p>
  */
 public class DeviceResolutionPdfTest {
 
@@ -356,19 +355,32 @@ public class DeviceResolutionPdfTest {
 	/**
 	 * A dot leader's pitch is the dot's advance at the size it is drawn at, to the nearest dot of the device (a half
 	 * up): Times New Roman 11, drawn at 11.04, 2.76 pt, is 2.88 at 300 dpi (11.5 dots, so 12) and 2.76 at 600; Word for
-	 * Mac steps the advance at the stated size on no grid (2.750).  The step is the renderer's, which has one grid,
-	 * 0.24 pt, and takes the advance at the stated size (2.64 for Times New Roman 11 at 300 dpi; 3.36 for Aptos 12 at
-	 * 600): waiting on it.
+	 * Mac steps the advance at the stated size on no grid (2.750).  The step is the renderer's, told the device's dot
+	 * by {@code docx4j:leader-grid} ({@link LeaderGrid}; fork fop/CR-089): skipped on a renderer without it, which
+	 * steps the stated size's advance on a 1/300 inch grid (2.64 for Times New Roman 11).
 	 */
-	@Ignore("the leader's step is the FO renderer's: its grid is fixed at 1/300 in and it steps the stated size's advance")
 	@Test
 	public void dotLeadersOnTheDevicesDots() throws Exception {
+		Assume.assumeTrue("the renderer steps leaders on the device's dots (fop/CR-089)",
+				FopCapabilities.has(FopCapabilities.Capability.LEADER_GRID));
+		RendererHints.set(FopCapabilities.get().getCapabilities());
 		StringBuilder wrong = new StringBuilder();
 		for (int printer = 0; printer < 2; printer++) {
 			System.setProperty(DeviceResolution.PROPERTY, printer == 0 ? "300" : "600");
-			Map<String, Double> pitches = dotPitches(pdf("da02-leaders"));
+			byte[] leaders = pdf("da02-leaders");
+			Map<String, Double> pitches = dotPitches(leaders);
+			// Aptos's rows only where Aptos, or its metric clone, is what was drawn (a substitute's full stop is
+			// another width); Times New Roman's clones have its advances
+			boolean aptos = false;
+			try (PDDocument doc = Loader.loadPDF(leaders)) {
+				for (COSName name : doc.getPage(0).getResources().getFontNames()) {
+					String font = doc.getPage(0).getResources().getFont(name).getName();
+					aptos |= font != null && (font.contains("Aptos") || font.contains("Akasia"));
+				}
+			}
 			for (Object[] w : LEADERS) {
-				Double pitch = pitches.get("Entry 1 " + w[0] + " " + w[1]);
+				if (!aptos && "Aptos".equals(w[0])) continue;
+				Double pitch = pitches.get(("Entry 1 " + w[0] + " " + w[1] + "7").replace(" ", ""));  // its page number, 7
 				double word = (Double) w[2 + printer];
 				if (pitch == null || Math.abs(pitch - word) > 0.012) {
 					wrong.append(String.format(java.util.Locale.ROOT, "at %s dpi %s %s: pitch %s, Word %.3f\n",
@@ -379,7 +391,31 @@ public class DeviceResolutionPdfTest {
 		assertTrue(wrong.toString(), wrong.length() == 0);
 	}
 
-	/** The median step between the full stops of each line which starts "Entry": the line's first words to the pitch */
+	/** The FO: the leader grid is the device's dot under the Windows target, set or not, and none under the Mac's;
+	 *  nothing on a renderer which does not read it. */
+	@Test
+	public void theLeaderGridOnTheRoot() throws Exception {
+		String key = FopCapabilities.Capability.LEADER_GRID.key();
+		RendererHints.set(Collections.<String>emptySet());
+		assertFalse(new String(render("da02-leaders", true), "UTF-8").contains("leader-grid"));
+		RendererHints.set(Arrays.asList(key));
+		assertTrue(new String(render("da02-leaders", true), "UTF-8").contains("docx4j:leader-grid=\"0.24pt\""));
+		System.setProperty(DeviceResolution.PROPERTY, "600");
+		RendererHints.set(Arrays.asList(key));
+		assertTrue(new String(render("da02-leaders", true), "UTF-8").contains("docx4j:leader-grid=\"0.12pt\""));
+		RendererHints.set(Arrays.asList(key));
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.load(new File(DeviceResolutionPdfTest.class
+				.getClassLoader().getResource("device-resolution/da02-leaders.docx").toURI()));
+		FOSettings mac = Docx4J.createFOSettings();
+		mac.setWmlPackage(pkg);
+		mac.setTarget("mac");
+		mac.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		Docx4J.toFO(mac, out, Docx4J.FLAG_NONE);
+		assertTrue(out.toString("UTF-8").contains("docx4j:leader-grid=\"none\""));
+	}
+
+	/** The median step between the full stops of each line: the line's other text, spaces out, to the pitch */
 	private static Map<String, Double> dotPitches(byte[] pdf) throws Exception {
 		final Map<String, List<Double>> dots = new LinkedHashMap<String, List<Double>>();
 		final TreeMap<Double, StringBuilder> text = new TreeMap<Double, StringBuilder>();
@@ -415,7 +451,7 @@ public class DeviceResolutionPdfTest {
 			for (int i = 0; i + 1 < x.size(); i++) steps.add(x.get(i + 1) - x.get(i));
 			Collections.sort(steps);
 			String line = text.get(y).toString();
-			out.put(line.replaceAll("\\s*\\d+\\s*$", "").trim(), steps.get(steps.size() / 2));
+			out.put(line.replaceAll("\\s", ""), steps.get(steps.size() / 2));
 		}
 		return out;
 	}

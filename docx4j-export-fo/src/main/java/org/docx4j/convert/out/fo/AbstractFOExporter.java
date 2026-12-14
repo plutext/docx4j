@@ -204,6 +204,10 @@ public abstract class AbstractFOExporter extends AbstractWmlExporter<FOSettings,
 		}
 		// Word's underline and strike rules, from the font (fork fop/CR-088), where the renderer draws them
 		foDocument = DecorationRules.apply(foDocument);
+		// the device's dots a tab leader steps on (fork fop/CR-089), or none under the Mac target
+		foDocument = LeaderGrid.apply(foDocument, foConversionContext == null ? null
+				: foConversionContext.getConversionSettings() instanceof org.docx4j.convert.out.FOSettings
+						? (org.docx4j.convert.out.FOSettings) foConversionContext.getConversionSettings() : null);
 				// Word's page-level spacing rules (hard page breaks, section starts, cell edges);
 		// see WordLayoutFixups.  @since 17.0.5
 				if (WordLayoutFixups.isEnabled()) {

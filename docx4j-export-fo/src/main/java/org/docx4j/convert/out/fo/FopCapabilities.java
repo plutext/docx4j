@@ -329,7 +329,12 @@ public final class FopCapabilities {
 		/** {@code docx4j:decoration-rules="font"} on the root: underlines and line-throughs where the font puts them
 		 *  and as thick, as Word draws them; {@code docx4j:text-decoration-style="double"} on an inline: two rules
 		 *  (fork fop/CR-088; docx4j CR-100 phase 7).  @since 17.3.9 */
-		DECORATION_RULES("decoration-rules");
+		DECORATION_RULES("decoration-rules"),
+		/** {@code docx4j:leader-grid} on the root: the device's dot a tab leader's characters are sized and stepped
+		 *  on (0.24pt, 0.12pt), or {@code none} for Word for Mac's, which steps the stated size's advance (fork
+		 *  fop/CR-089; {@link LeaderGrid}).  Without it the renderer steps on its own 1/300 inch grid.
+		 *  @since 17.3.9 */
+		LEADER_GRID("leader-grid");
 
 		private final String key;
 

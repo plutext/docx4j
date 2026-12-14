@@ -50,7 +50,8 @@ import org.docx4j.Docx4jProperties;
  *
  * <p>What follows it: the page's paint grid, where the FO renderer has one (text sizes, baselines, rules' and fills'
  * edges and the ink of borders; under the Windows target it is asked for only where this property is set, under the
- * Mac target always), the size a numbering leader's label is written at, and
+ * Mac target always), the dots a tab leader steps on (always, where the renderer reads it:
+ * {@code docx4j:leader-grid}), the size a numbering leader's label is written at, and
  * {@link org.docx4j.UnitsOfMeasurement#eighthsToGridPt(int)}.  Not line heights
  * ({@link org.docx4j.fonts.WordLineMetrics}), which Word does not round.</p>
  *
