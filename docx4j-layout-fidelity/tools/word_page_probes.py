@@ -12,7 +12,7 @@
       "CR-101 page borders: measure a continuous section break in mid-page, where two sections share a page and Word
       draws the border of the section the page starts in. does it draw that for the whole page?").  Border A single
       black 0.5 pt space 24; B double red 1.5 pt space 12; C single green 3 pt space 4.  Word for Mac 16.115.3,
-      2026-12-15 (Windows staged and ordered):
+      2026-12-15, and Word for Windows 16.0.20326.20440 on the C2255 the same (every page's rectangles within 0.24 pt):
         wpc01  A, then B from mid-page 1        page 1: A's 12 rectangles, full height (48.00 to 793.92), none of B's;
                                                 pages 2, 3 (starting in B): B's 36
         wpc02  none, then B                      page 1: nothing; pages 2, 3: B

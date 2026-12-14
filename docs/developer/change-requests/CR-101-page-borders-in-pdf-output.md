@@ -75,7 +75,8 @@ Not measured: the compound line styles (thinThickSmallGap and the rest, 34% of t
 with columns, a landscape page, and a border whose space is larger than the margin allows.
 
 **Sections sharing a page** (round page-borders-cont, 2026-12-15, 9 probes, set page-borders-cont of
-`word_page_probes.py`; Word for Mac 16.115.3, Windows ordered; Jason: "measure a continuous section break in mid-page,
+`word_page_probes.py`; Word for Mac 16.115.3 and Word for Windows 16.0.20326.20440 on the C2255 alike, every page's
+rectangles within 0.24 pt; Jason: "measure a continuous section break in mid-page,
 where two sections share a page and Word draws the border of the section the page starts in. does it draw that for
 the whole page?"). Yes:
 - **A page shows the border of the section its first line belongs to, over the whole page** (wpc01: page 1 has the
