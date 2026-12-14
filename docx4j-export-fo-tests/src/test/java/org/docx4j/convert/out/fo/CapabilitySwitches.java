@@ -54,6 +54,12 @@ public final class CapabilitySwitches {
 		WordLayoutFixups.staticContentWrapForTest = on;
 	}
 
+	/** {@link FopCapabilities.Capability#REGION_SHAPE_OBSTACLES}: a header's or footer's wrapped shape in the body's
+	 *  area carries {@code fox:wrap}. */
+	public static void regionShapeObstacles(Boolean on) {
+		WordLayoutFixups.regionShapeObstaclesForTest = on;
+	}
+
 	/** {@link FopCapabilities.Capability#MARGIN_Y}: a drawing placed against the margin is placed against the body as
 	 *  laid out. */
 	public static void marginY(Boolean on) {

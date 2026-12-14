@@ -317,6 +317,14 @@ public final class FopCapabilities {
 		 *  paragraph round the text frame before it (docx4j CR-099 phase 6 step 2, round frshapes, fs06).  Without it
 		 *  docx4j writes no marker there, and the frame lies over the paragraph's first line.  @since 17.3.9 */
 		STATIC_CONTENT_WRAP("static-content-wrap"),
+		/** {@code fox:wrap} (with {@code fox:wrap-sides} and {@code fox:wrap-distances}) on an absolutely positioned or
+		 *  fixed block-container in static content whose band lies in the body's area (not yet in any fork drop; the
+		 *  spec is fop/CR-048's design B): the container is an obstacle to the body's lines on every page made with
+		 *  that static content, as the same container anchored in the body is on its page - the lines its band meets
+		 *  set below it, or beside it where a square one leaves room.  Word treats a header's or footer's wrapped
+		 *  shape so wherever it lies in the body's area (rounds regionshape rf06 and regionobst, 2026-12-14).  Without
+		 *  it docx4j writes no marker there and the body's lines run under the shape.  @since 17.3.9 */
+		REGION_SHAPE_OBSTACLES("region-shape-obstacles"),
 		/** {@code docx4j:paint-grid} on a simple-page-master: the page painted on Word for Mac's 1/300in grid (text
 		 *  sizes, baselines, rule and fill edges), the layout unchanged (fork fop/CR-085); written under the mac
 		 *  target only.  @since 17.3.9 */

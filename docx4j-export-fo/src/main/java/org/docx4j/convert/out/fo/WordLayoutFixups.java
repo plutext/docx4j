@@ -1323,6 +1323,94 @@ public final class WordLayoutFixups {
 				&& LayoutMasterSetBuilder.measuredRegionExtents();
 	}
 
+	/** Tests only: what {@link #regionShapeObstacles} answers, null to ask the renderer.  @since 17.3.9 */
+	static Boolean regionShapeObstaclesForTest;
+
+	/**
+	 * Whether a header's or footer's wrapped shape lying in the body's area may carry {@code fox:wrap}, so that the
+	 * body's lines go round it on every page: on a renderer with
+	 * {@link FopCapabilities.Capability#REGION_SHAPE_OBSTACLES}, where it measures the regions' extents
+	 * ({@link LayoutMasterSetBuilder#measuredRegionExtents()}), unless
+	 * {@code docx4j.convert.out.fo.wrapPageAnchored=false}.  @since 17.3.9
+	 */
+	static boolean regionShapeObstacles() {
+		if (regionShapeObstaclesForTest != null) return regionShapeObstaclesForTest;
+		return FopCapabilities.has(FopCapabilities.Capability.REGION_SHAPE_OBSTACLES)
+				&& LayoutMasterSetBuilder.measuredRegionExtents()
+				&& org.docx4j.Docx4jProperties.getProperty("docx4j.convert.out.fo.wrapPageAnchored", true);
+	}
+
+	/**
+	 * Whether a header's or footer's wrapped shape is an obstacle in the body: one whose band (the shape grown by its
+	 * distances above and below) lies in the body's area, clear of its own region's text.  Word lays the body's lines
+	 * round it on every page which has that header or footer, exactly as round the same shape anchored in the body and
+	 * placed there: a line its band meets is set at the band's foot, or beside it where it is wrapped square (tight,
+	 * through) and leaves room; the region's own text is as without it.
+	 *
+	 * <p>Measured (A4, margins 72, header and footer at 35.4, Aptos 12 single, 14.65pt lines).  Round regionshape,
+	 * rf06, Word for Mac and for Windows alike: a footer's shape from 720 to 750, the column's width, wrapped square: on
+	 * every page a body line whose foot is at 720.0 is set (baseline 716.64) and one whose foot is at 720.4 is at the
+	 * shape's foot (761.28, its top at 750); the footer's line at 803.04, as without the shape.  Round regionobst
+	 * (word_region_obstacle_probes.py, Word for Mac alone, 2026-12-14; a shape from 400 to 450; body baselines): square
+	 * or top and bottom, the column's width or (top and bottom) 100pt: 386.64, then 461.28 (ro01, 02, 04); 9pt above
+	 * and below: 386.64, 470.40 (ro08); square, tight or through, 100pt wide at the left: the lines at their pitch,
+	 * 401.28 to 459.84 from x 181 (the shape's right and its 9pt), 474.48 from 72 (ro03, 06, 07); mid-column (250 to
+	 * 350): in two segments, to 241 and from 359 (ro16); not wrapped: under it (ro05).  The same shape anchored in the
+	 * first body paragraph: the same lines to 0.01pt (ro09, 10, 19).  A header's the same (ro11, 12, 20), and one
+	 * placed against its paragraph (a footer's 391.85 above it, ro13; a header's 364.6 below, ro14) or the margin
+	 * (ro15), and in mode 14 (ro17; mode 12, a header's, p4b-08).  A footer's narrow square shape across the body's
+	 * foot (750 to 790, ro18; 760 to the footer's foot, rf09): the body's lines beside it, from x 181, to the margin's
+	 * foot.</p>
+	 *
+	 * <p>So, on a renderer which makes a marked container in static content an obstacle to the body
+	 * ({@link #regionShapeObstacles()}), such a shape is positioned where it was, taking no room in its region, and
+	 * marked ({@code fox:wrap}, its sides and distances) as a page-anchored one in the body is.  Without that renderer
+	 * nothing changes: a footer's is drawn over the body's lines, and a header's below its own lines from mode 15 has
+	 * its band reserved in the header ({@link #regionBand}), which puts the whole body below it.  Which shapes: a
+	 * header's whose band begins at or below the body's top (the margin's, or the header's text's foot where that is
+	 * lower); a footer's whose band ends at or above the body's foot; and, with {@code beside}, a square one narrow
+	 * enough for text beside it which lies across that edge (the others across it move the edge: {@link #regionPlace},
+	 * {@link #regionBandOnPage}).  Not: a shape in a table cell, a region holding anything but paragraphs.</p>
+	 *
+	 * @param wrap Word's wrap: "topAndBottom" or "square" (square, tight and through)
+	 * @param narrow whether the shape is narrow enough for text beside it
+	 * @param beside whether a narrow square shape across the body's edge counts
+	 * @param off the shape's top: on the page where pageY, else from its paragraph's top
+	 * @param before its band above it
+	 * @param after its band below it
+	 * @since 17.3.9
+	 */
+	static boolean regionObstacle(Element para, Element shape, String wrap, boolean narrow, boolean beside,
+			boolean pageY, double off, double h, double before, double after) {
+		boolean square = "square".equals(wrap);
+		if (!"topAndBottom".equals(wrap) && !square) return false;
+		if (!regionShapeObstacles()) return false;
+		String flow = staticContentFlowName(para);
+		if (flow == null) return false;
+		boolean header = flow.startsWith("xsl-region-before");
+		if (!header && !flow.startsWith("xsl-region-after")) return false;
+		if (ancestorCell(para) != null || (shape != null && ancestorCell(shape) != null)) return false;
+		Element rb = regionBody(para);
+		if (rb == null || !(rb.getParentNode() instanceof Element)) return false;
+		Element spm = (Element) rb.getParentNode();
+		double pageH = lengthPt(spm.getAttribute("page-height"));
+		if (pageH <= 0) return false;
+		double above = regionHeightPt(para, true), from = regionHeightPt(para, false);
+		if (Double.isNaN(above) || Double.isNaN(from)) return false;
+		double regionTop = lengthPt(spm.getAttribute("margin-top"));
+		double regionFoot = pageH - lengthPt(spm.getAttribute("margin-bottom"));
+		// the body's area as the margins and the region's own text leave it
+		double bodyTop = regionTop + lengthPt(rb.getAttribute("margin-top"));
+		double bodyFoot = regionFoot - lengthPt(rb.getAttribute("margin-bottom"));
+		if (header) bodyTop = Math.max(bodyTop, regionTop + above + from);
+		else bodyFoot = Math.min(bodyFoot, regionFoot - above - from);
+		double top = pageY ? off : header ? regionTop + above + off : regionFoot - from + off;
+		double bandTop = top - before, bandFoot = top + h + after;
+		if (bandFoot <= bodyTop + 0.01 || bandTop >= bodyFoot - 0.01) return false;   // not in the body's area
+		boolean clear = header ? bandTop >= bodyTop - 0.01 : bandFoot <= bodyFoot + 0.01;
+		return clear || (beside && square && narrow);
+	}
+
 	/** Where {@link #regionPlace} puts a shape: fixed on the page at {@code top}, or absolute at {@code top} from its
 	 *  paragraph's top.  */
 	static final class RegionPlace {
@@ -1614,7 +1702,8 @@ public final class WordLayoutFixups {
 	 * <p>So the footer is given the height which ends the body there, and each of its paragraphs set at its place
 	 * ({@link RegionBand#placed}), a line to a paragraph (its lines are not known here).  Only where the renderer
 	 * measures the regions' extents; the extent pre-pass leaves such a drawing out.  Not: a band wholly above the
-	 * body's foot (an obstacle in the body: rf06, where Word moves the body's own lines), a region holding a table,
+	 * body's foot (an obstacle in the body: rf06, where Word moves the body's own lines; {@link #regionObstacle}, which
+	 * needs a renderer that makes it one), a region holding a table,
 	 * a footer taller than a third of the page.</p>
 	 *
 	 * @param bandTop the band's top on the page (the shape's less its distance above)
@@ -2950,7 +3039,12 @@ public final class WordLayoutFixups {
 		/* A header's or footer's wrapped picture or shape, on fop/CR-048's renderer: positioned, the region's text as
 		 * without it (the rule of corpus 17, below, for every one), and the body kept clear of its band (regionPlace;
 		 * CR-086 phase 4b).  */
-		RegionPlace region = inCell == null ? regionPlace(para, g, kind, pageY, off, h, distT, distB, compatibilityMode) : null;
+		final boolean narrowInRegion = col > 0 && w < 0.6 * col;
+		/* One lying in the body's area is an obstacle to the body's lines on every page, where the renderer makes it
+		 * one (regionObstacle): positioned where it was, and marked.  */
+		boolean obstacle = inCell == null && regionObstacle(para, g, kind, narrowInRegion, false, pageY, off, h, distT, distB);
+		RegionPlace region = inCell == null && !obstacle
+				? regionPlace(para, g, kind, pageY, off, h, distT, distB, compatibilityMode) : null;
 		if (region != null) {
 			Element positioned = positioned(doc, holder, x, region.top, w, h, region.fixed, ml);
 			wrapAround(firstElementChild(positioned), "square".equals(kind) ? "square" : "top-and-bottom",
@@ -2960,12 +3054,26 @@ public final class WordLayoutFixups {
 			return;
 		}
 		/* From mode 15: positioned at its offset, its band reserved in the region's flow (regionBand; CR-086 phase 4c) */
-		RegionBand band15 = inCell == null
-				? regionBand(para, null, kind, col > 0 && w < 0.6 * col, pageY, off, h, distT, distB, col, compatibilityMode)
+		RegionBand band15 = inCell == null && !obstacle
+				? regionBand(para, null, kind, narrowInRegion, pageY, off, h, distT, distB, col, compatibilityMode)
 				: null;
 		if (band15 != null) {
 			insertAnchorWrapper(para, positioned(doc, holder, x, off, w, h, pageY, ml));
 			band15.reserve(doc, para);
+			return;
+		}
+		// a narrow square one across the body's edge, which neither of those takes: the body's lines beside it
+		if (!obstacle && inCell == null) {
+			obstacle = regionObstacle(para, g, kind, narrowInRegion, true, pageY, off, h, distT, distB);
+		}
+		if (obstacle) {
+			Element marked = positioned(doc, holder, x, off, w, h, pageY, ml);
+			if (pageY) marginY(doc, firstElementChild(marked), g.getAttribute(HINT_ANCHOR_MARGIN_Y));
+			boolean sq = "square".equals(kind);
+			wrapAround(firstElementChild(marked), sq ? "square" : "top-and-bottom",
+					sq ? (g.getAttribute(HINT_ANCHOR_SIDES).length() > 0 ? g.getAttribute(HINT_ANCHOR_SIDES) : "both") : "",
+					distT, distB, distL, distR);
+			insertAnchorWrapper(para, marked);
 			return;
 		}
 		if (pageY) kind = "none"; // FOP cannot wrap text around a page-positioned object
@@ -5810,7 +5918,21 @@ public final class WordLayoutFixups {
 				regionDist[1] = lengthPt(b[2]);
 				if (b.length > 3) regionSides = b[3];
 			}
-			region = regionPlace(para, box, regionWrap, pageY, off, h, regionDist[0], regionDist[1], compatibilityMode);
+			/* One lying in the body's area is an obstacle to the body's lines on every page, where the renderer makes
+			 * it one (regionObstacle): positioned where it was, and marked as regionPlace's is; a narrow square one
+			 * across the body's edge, which neither regionPlace nor regionBand takes, the same.  */
+			final boolean narrowInRegion = col > 0 && w < 0.6 * col;
+			boolean obstacle = regionObstacle(para, box, regionWrap, narrowInRegion, false, pageY, off, h,
+					regionDist[0], regionDist[1]);
+			if (!obstacle) {
+				region = regionPlace(para, box, regionWrap, pageY, off, h, regionDist[0], regionDist[1], compatibilityMode);
+				if (region == null && regionBand(para, box, regionWrap, narrowInRegion, pageY, off, h,
+						regionDist[0], regionDist[1], col, compatibilityMode) == null) {
+					obstacle = regionObstacle(para, box, regionWrap, narrowInRegion, true, pageY, off, h,
+							regionDist[0], regionDist[1]);
+				}
+			}
+			if (obstacle) region = new RegionPlace(pageY, off);
 			if (region != null) {
 				kind = "none";
 				if (region.fixed && !pageY) {

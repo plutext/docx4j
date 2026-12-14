@@ -5585,10 +5585,66 @@ line and first body baseline, Word 76.56 and 116.40 (a shape from 35.4 to 65.4; 
 bottom the same), 46.56 and 108.24 (not wrapped), 81.36 and 120.96 (20 to 70), 46.56 and
 126.24 (55 to 90, below the header's line: the body below the shape), 76.56 / 91.44 and
 131.04 (two paragraphs); docx4j within 0.12 of each. Not: a shape wholly above the body's
-foot (rf06: an obstacle in the body, whose own lines Word moves below it; docx4j leaves the
-body alone), one placed against the margin, below mode 15 (the body's edge alone moves,
+foot (rf06: an obstacle in the body, [below](#s7hfobstacle)), one placed against the margin,
+below mode 15 (the body's edge alone moves,
 above), and Apache FOP's extent pre-pass, which leaves such a drawing out. Word for Windows (the C2255)
 sets and carries every step of the sixteen probes as Word for Mac does. `RegionWrappedShapesFoTest`.
+
+<a id="s7hfobstacle"></a>**A header's or footer's wrapped shape in the body's area is an
+obstacle to the body's lines, on every page (17.3.9: written for a renderer which does not
+exist yet).** Word lays the body's lines round it exactly as round the same shape anchored
+in the body and placed at the same spot: a line whose box meets its band (the shape grown by
+its distances above and below) is set at the band's foot, or beside it where it is wrapped
+square, tight or through and leaves room; the region's own text is as without it. It holds
+for a shape placed on the page, against its paragraph or against the margin, wrapped top and
+bottom, square, tight or through, in modes 12, 14 and 15; not wrapped, the lines run under
+it.
+
+Measured (A4, margins 72, header and footer at 35.4, Aptos 12 single: 14.65pt lines, a
+baseline 11.28 below its line's top). Round regionshape's rf06, **Word for Mac and Word for
+Windows alike**: a footer's shape from 720 to 750, the column's width, square; on each page
+a body line whose foot is at 720.0 is set (baseline 716.64) and one whose foot is at 720.4
+is at the shape's foot (761.28, its top at 750.0); the footer's line at 803.04, as without
+the shape. Round regionobst (`word_region_obstacle_probes.py`, **Word for Mac alone**,
+2026-12-14; staged for Windows, not run), a shape from 400 to 450, the body's baselines:
+
+| probe | shape | body's lines | docx4j at 7acd34e4f |
+|---|---|---|---|
+| ro05 | a footer's, not wrapped | 386.64, 401.28 .. under it | the same (386.55, 401.19) |
+| ro01, 02, 04 | a footer's: square 451.3 wide; top and bottom; top and bottom 100 wide | 386.64, then 461.28 | under it, as ro05 |
+| ro08 | ro01, 9pt above and below | 386.64, then 470.40 | under it |
+| ro03, 06, 07 | a footer's: square, tight, through, 100 wide at the left | 401.28 to 459.84 from x 181.0, 474.48 from 72 | under it |
+| ro16 | a footer's, square, 100 wide at x 250 | 401.28 to 459.84 in two segments, to 241 and from 359.0 | under it |
+| ro09, 10, 19 | ro01's, ro03's, ro16's shape anchored in the body | as ro01, ro03, ro16 to 0.01 | as Word: 386.55 / 461.27; x 181.00; 359.00 |
+| ro11, 12, 20 | a header's: square wide, square narrow, top and bottom narrow | as ro01, ro03, ro01 | ro11: the whole body below the shape, from 461.27 on every page, three pages for two |
+| ro13 | a footer's, 391.85 above its paragraph | band 400 to 450: 388.80, then 461.28 | under it |
+| ro14 | a header's, 364.6 below its paragraph | as ro01 | as ro11 |
+| ro15 | a footer's, 328 below the top margin | as ro01 | under it |
+| ro17 | ro01 in mode 14 | as ro01 | under it |
+| ro18 | a footer's, square, 100 wide, 750 to 790 | lines to 738.24; the next, which would be beside it, carried | 752.75 set, under it |
+
+A footer's narrow square shape which reaches into the footer (rf09, 760 to the footer's
+foot; both Words) has the body's last lines beside it, from x 181.0, down to the margin's
+foot. ro18's last paragraph is three lines at full width and four beside the shape: Word
+sets two and carries the rest, which is one full line on the next page, so the break was
+decided on the narrowed lines.
+
+docx4j cannot do this alone: an obstacle belongs to the page its anchor lands on, and a
+region's shape is on every page, which only the renderer knows. So
+`WordLayoutFixups.regionObstacle` writes the shape positioned where it was, taking no room
+in its region, with `fox:wrap`, its sides and its distances, as a page-anchored shape in the
+body carries them - only for a renderer reporting the capability `region-shape-obstacles`
+(the fork's CR-048 "design B"; in no fork drop yet), and only where
+`docx4j.convert.out.fo.wrapPageAnchored` is not false. Which shapes: a header's whose band
+begins at or below the body's top (the margin's, or the header's text's foot where lower), a
+footer's whose band ends at or above the body's foot, and a square one narrow enough for
+text beside it lying across that edge. A wide band across the edge moves the edge, as above.
+Until a renderer has it, docx4j's output is as before: a footer's such shape is drawn over
+the body's lines, and from mode 15 a header's below its lines still has its band reserved in
+the header, which puts the whole body below it (ro11, ro14). Not: a shape in a table cell; a
+region holding a table. Not measured: Windows for regionobst; a header's shape across the
+body's foot and a footer's across its top; a multi-column section.
+`RegionWrappedShapesFoTest`.
 
 <a id="s7hftblstyle"></a>**A table in a header or footer takes its table style's `w:pPr`
 and `w:rPr`,** as one in the body does. ECMA-376 puts the table style's paragraph and run

@@ -54,6 +54,7 @@ public class RegionWrappedShapesFoTest {
 	@After
 	public void reset() {
 		WordLayoutFixups.regionWrappedShapesForTest = null;
+		WordLayoutFixups.regionShapeObstaclesForTest = null;
 		Docx4jProperties.getProperties().remove(MEASURED);
 	}
 
@@ -391,6 +392,166 @@ public class RegionWrappedShapesFoTest {
 			assertNull(route(flags), marked(doc));
 			assertEquals(route(flags), "fixed", positionedIn(doc).getAttribute("absolute-position"));
 			assertEquals(route(flags), java.util.Collections.singletonList("54pt"), reservations(doc));
+		}
+	}
+
+	// ------------------- a header's or footer's shape in the body's area: an obstacle to the body's lines (rf06, regionobst)
+
+	private static final String FOOTER_TEXT = "<w:p><w:r><w:t>Footer text</w:t></w:r></w:p>";
+	private static final String SQUARE = DML.replace("<wp:wrapTopAndBottom/>", "<wp:wrapSquare wrapText=\"bothSides\"/>");
+	private static final String NARROW = SQUARE.replace("cx=\"5731510\"", "cx=\"1270000\""); // 100pt
+
+	/** The DrawingML shape {@code offset} points from its paragraph's top, {@code height} high. */
+	private static String fromItsParagraph(String dml, double offset, double height) {
+		return dml.replace("<wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>0</wp:posOffset>",
+				"<wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>" + Math.round(offset * 12700) + "</wp:posOffset>")
+				.replace("cy=\"685800\"", "cy=\"" + Math.round(height * 12700) + "\"");
+	}
+
+	/**
+	 * A footer's wrapped shape wholly above the body's foot (round regionshape's rf06, 720 to 750 with the margin's foot
+	 * at 769.9; round regionobst's ro01 to ro08, 400 to 450) is an obstacle to the body's lines on every page, as the
+	 * same shape anchored in the body is on its own: on a renderer which makes it one (region-shape-obstacles) it stays
+	 * fixed where it was and carries {@code fox:wrap}, its sides and its distances; the footer reserves nothing and its
+	 * text stays in the flow.  Square, top and bottom, and narrow alike; modes 12 and 15.  Not wrapped: no marker.
+	 * Without the renderer's hook: no marker, as before.
+	 */
+	@Test
+	public void aFootersShapeAboveTheBodysFootIsAnObstacle() throws Exception {
+		for (int flags : ROUTES) {
+			for (int mode : new int[] { 12, 15 }) {
+				String at = route(flags) + ", mode " + mode;
+				WordLayoutFixups.regionShapeObstaclesForTest = true;
+				org.w3c.dom.Document doc = fo(null, onThePage(SQUARE, 720, 30) + FOOTER_TEXT, flags, mode);
+				Element m = marked(doc);
+				assertNotNull(at, m);
+				assertEquals(at, "square", m.getAttributeNS(FOX, "wrap"));
+				assertEquals(at, "both", m.getAttributeNS(FOX, "wrap-sides"));
+				assertEquals(at, "0pt 0pt 9pt 9pt", m.getAttributeNS(FOX, "wrap-distances"));
+				assertEquals(at, "fixed", m.getAttribute("absolute-position"));
+				assertEquals(at, 720, WordLayoutFixups.lengthPt(m.getAttribute("top")), 0.01);
+				assertEquals(at, 30, WordLayoutFixups.lengthPt(m.getAttribute("height")), 0.01);
+				assertEquals(at, 0, reservations(doc).size());
+				assertNull(at, placedText(doc));
+
+				Element tb = marked(fo(null, onThePage(DML, 400, 50) + FOOTER_TEXT, flags, mode));
+				assertNotNull(at + ": top and bottom", tb);
+				assertEquals(at, "top-and-bottom", tb.getAttributeNS(FOX, "wrap"));
+				assertEquals(at, "", tb.getAttributeNS(FOX, "wrap-sides"));
+
+				Element narrow = marked(fo(null, onThePage(NARROW, 400, 50) + FOOTER_TEXT, flags, mode));
+				assertNotNull(at + ": narrow", narrow);
+				assertEquals(at, "square", narrow.getAttributeNS(FOX, "wrap"));
+				assertEquals(at, 100, WordLayoutFixups.lengthPt(narrow.getAttribute("width")), 0.01);
+
+				assertNull(at + ": not wrapped", marked(fo(null,
+						onThePage(DML.replace("<wp:wrapTopAndBottom/>", "<wp:wrapNone/>"), 720, 30) + FOOTER_TEXT, flags, mode)));
+
+				WordLayoutFixups.regionShapeObstaclesForTest = false;
+				org.w3c.dom.Document without = fo(null, onThePage(SQUARE, 720, 30) + FOOTER_TEXT, flags, mode);
+				assertNull(at + ", without the hook", marked(without));
+				assertEquals(at + ", without the hook", "fixed", positionedIn(without).getAttribute("absolute-position"));
+			}
+		}
+	}
+
+	/**
+	 * A footer's shape placed against its paragraph, far above it (ro13: 391.85pt above the footer's line, which is at
+	 * 791.85, so from 400 to 450): the same obstacle, positioned from its paragraph as it was.
+	 */
+	@Test
+	public void aFootersShapeFarAboveItsParagraphIsAnObstacle() throws Exception {
+		for (int flags : ROUTES) {
+			WordLayoutFixups.regionShapeObstaclesForTest = true;
+			org.w3c.dom.Document doc = fo(null, fromItsParagraph(SQUARE, -391.85, 50) + FOOTER_TEXT, flags, 15);
+			Element m = marked(doc);
+			assertNotNull(route(flags), m);
+			assertEquals(route(flags), "absolute", m.getAttribute("absolute-position"));
+			assertEquals(route(flags), -391.85, WordLayoutFixups.lengthPt(m.getAttribute("top")), 0.01);
+			assertEquals(route(flags), 0, reservations(doc).size());
+			// at its paragraph's top it is the footer's own (regionBand), as before
+			assertNull(route(flags), marked(fo(null, fromItsParagraph(SQUARE, 0, 30) + FOOTER_TEXT, flags, 15)));
+		}
+	}
+
+	/**
+	 * Across the body's foot: a wide shape (740 to 770; rf07) ends the body at its top through the footer's height, as
+	 * before, and carries no marker; a square one narrow enough for text beside it (750 to 790, ro18; rf09) has the
+	 * body's lines beside it down to the margin's foot, so it is the obstacle.  One wholly below the body's foot (780 to
+	 * 800, narrow) is not in the body's area: nothing.
+	 */
+	@Test
+	public void aFootersShapeAcrossTheBodysFoot() throws Exception {
+		for (int flags : ROUTES) {
+			WordLayoutFixups.regionShapeObstaclesForTest = true;
+			org.w3c.dom.Document wide = fo(null, onThePage(SQUARE, 740, 30) + FOOTER_TEXT, flags, 15);
+			assertNull(route(flags), marked(wide));
+			assertEquals(route(flags), java.util.Collections.singletonList("66.5pt"), reservations(wide));
+			org.w3c.dom.Document narrow = fo(null, onThePage(NARROW, 750, 40) + FOOTER_TEXT, flags, 15);
+			assertNotNull(route(flags), marked(narrow));
+			assertEquals(route(flags), "both", marked(narrow).getAttributeNS(FOX, "wrap-sides"));
+			assertEquals(route(flags), 0, reservations(narrow).size());
+			assertNull(route(flags) + ": below the body's foot", marked(fo(null, onThePage(NARROW, 780, 20) + FOOTER_TEXT, flags, 15)));
+			WordLayoutFixups.regionShapeObstaclesForTest = false;
+			assertNull(route(flags) + ", without the hook", marked(fo(null, onThePage(NARROW, 750, 40) + FOOTER_TEXT, flags, 15)));
+		}
+	}
+
+	/**
+	 * A header's shape below the body's top (ro11, 400 to 450 on the page; ro14, 364.6 below its paragraph; p4b-08 in
+	 * mode 12) is the same obstacle: marked, and from mode 15 its band is no longer reserved in the header, which put
+	 * the whole body below it.  Without the renderer's hook the reservation stays, as before.  One at the header's top
+	 * (35.4, above the body's top at 72) is the header's own, as before: its text below it, no marker.
+	 */
+	@Test
+	public void aHeadersShapeBelowTheBodysTopIsAnObstacle() throws Exception {
+		for (int flags : ROUTES) {
+			for (int mode : new int[] { 12, 15 }) {
+				String at = route(flags) + ", mode " + mode;
+				WordLayoutFixups.regionShapeObstaclesForTest = true;
+				org.w3c.dom.Document doc = fo(onThePage(SQUARE, 400, 50) + TEXT, null, flags, mode);
+				Element m = marked(doc);
+				assertNotNull(at, m);
+				assertEquals(at, "fixed", m.getAttribute("absolute-position"));
+				assertEquals(at, 400, WordLayoutFixups.lengthPt(m.getAttribute("top")), 0.01);
+				assertEquals(at, 0, reservations(doc).size());
+				org.w3c.dom.Document para = fo(fromItsParagraph(DML, 364.6, 50) + TEXT, null, flags, mode);
+				assertNotNull(at + ": from its paragraph", marked(para));
+				assertEquals(at, "top-and-bottom", marked(para).getAttributeNS(FOX, "wrap"));
+				assertEquals(at, "absolute", marked(para).getAttribute("absolute-position"));
+				assertEquals(at, 0, reservations(para).size());
+			}
+			WordLayoutFixups.regionShapeObstaclesForTest = true;
+			org.w3c.dom.Document top = fo(onThePage(DML, 35.4, 54) + TEXT, null, flags, 15);
+			assertNull(route(flags) + ": at the header's top", marked(top));
+			assertEquals(route(flags), java.util.Collections.singletonList("54pt"), reservations(top));
+			WordLayoutFixups.regionShapeObstaclesForTest = false;
+			org.w3c.dom.Document without = fo(onThePage(SQUARE, 400, 50) + TEXT, null, flags, 15);
+			assertNull(route(flags) + ", without the hook", marked(without));
+			assertEquals(route(flags) + ", without the hook", 1, reservations(without).size());
+		}
+	}
+
+	/** A VML text box in a footer, placed on the page above the body's foot: the obstacle too, marked as a header's box
+	 *  which reaches the body is.  In a table cell: not (Word doesn't clear a box in a header table's cell, p4b-18). */
+	@Test
+	public void aFootersVmlBoxAboveTheBodysFootIsAnObstacle() throws Exception {
+		String box = vmlBox("topAndBottom", "50").replace("margin-top:0pt", "margin-top:400pt")
+				.replace("mso-position-vertical-relative:text", "mso-position-vertical-relative:page");
+		String inCell = "<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/></w:tblPr><w:tblGrid><w:gridCol w:w=\"9026\"/></w:tblGrid>"
+				+ "<w:tr><w:tc><w:tcPr><w:tcW w:w=\"9026\" w:type=\"dxa\"/></w:tcPr>" + box + "</w:tc></w:tr></w:tbl>";
+		for (int flags : ROUTES) {
+			for (int mode : new int[] { 12, 15 }) {
+				String at = route(flags) + ", mode " + mode;
+				WordLayoutFixups.regionShapeObstaclesForTest = true;
+				Element m = marked(fo(null, box + FOOTER_TEXT, flags, mode));
+				assertNotNull(at, m);
+				assertEquals(at, "top-and-bottom", m.getAttributeNS(FOX, "wrap"));
+				assertEquals(at, "fixed", m.getAttribute("absolute-position"));
+				assertNull(at + ": in a cell", marked(fo(null, inCell + FOOTER_TEXT, flags, mode)));
+				WordLayoutFixups.regionShapeObstaclesForTest = false;
+				assertNull(at + ", without the hook", marked(fo(null, box + FOOTER_TEXT, flags, mode)));
+			}
 		}
 	}
 }

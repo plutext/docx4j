@@ -1,0 +1,21 @@
+set	file	note
+regionobst	ro01-f-square	footer: square, wide, 400 to 450 on the page
+regionobst	ro02-f-topbottom	footer: as ro01, wrapTopAndBottom
+regionobst	ro03-f-square-narrow	footer: square, narrow (100 pt at the left)
+regionobst	ro04-f-topbottom-narrow	footer: wrapTopAndBottom, narrow
+regionobst	ro05-f-none	footer: as ro01, wrapNone (control)
+regionobst	ro06-f-tight-narrow	footer: wrapTight, narrow
+regionobst	ro07-f-through-narrow	footer: wrapThrough, narrow
+regionobst	ro08-f-square-dist	footer: as ro01 with 9 pt above and below the shape
+regionobst	ro09-b-square	body: ro01's shape anchored in the first body paragraph
+regionobst	ro10-b-square-narrow	body: ro03's shape anchored in the first body paragraph
+regionobst	ro11-h-square	header: square, wide, 400 to 450 on the page
+regionobst	ro12-h-square-narrow	header: square, narrow
+regionobst	ro13-f-square-para	footer: square, wide, 391.85 above its paragraph (400 where the footer's line is at 791.85)
+regionobst	ro14-h-square-para	header: square, wide, 364.6 below its paragraph (400)
+regionobst	ro15-f-square-margin	footer: square, wide, 328 below the top margin (400)
+regionobst	ro16-f-square-mid	footer: square, narrow, mid-column (250 to 350): text on both sides
+regionobst	ro17-f-square-mode14	footer: as ro01, mode 14
+regionobst	ro18-f-square-narrow-across	footer: square, narrow, 750 to 790: across the body foot
+regionobst	ro19-b-square-mid	body: ro16's shape anchored in the first body paragraph
+regionobst	ro20-h-topbottom-narrow	header: wrapTopAndBottom, narrow
