@@ -29,14 +29,19 @@
       So a page shows the border of the section its first line belongs to, over the whole page and at that section's
       own margins, whatever the later sections on the page say; a section that begins mid-page counts that page as
       its first (w:display) though it shows another's border there.
+  page-borders-2 (wpd): CR-101 phase 0, the rest of Word's rule: the compound styles at two widths, triple, the 3D
+      styles, the dashed and dotted ones, a style on each side, w:shadow, a header taller than its distance, one
+      bordersDoNotSurround setting alone, an empty header, landscape, two columns, a shaded paragraph in front of and
+      behind the border, sides missing under offsetFrom page, mirrored margins, a gutter, a space over the margin.
 
 Every file: Word 365's defaults (Aptos 12, after 8, 1.16), A4, margins 72 pt. Read the body's and the header's
 baselines with read_word_defaults.py (header, footer, first_baseline_below_margin), and the borders' rectangles
 with mutool trace (read_page_borders in this file).
 
-usage: word_page_probes.py <staging dir> header-spacing|page-borders|page-borders-cont
+usage: word_page_probes.py <staging dir> header-spacing|page-borders|page-borders-cont|page-borders-2
        word_page_probes.py --read <pdf dir>   (each PDF's filled and stroked rectangles on page 1, as x0 y0 x1 y1)
-       word_page_probes.py --read-all <pdf dir>   (the same for pages 1 to 3)"""
+       word_page_probes.py --read-all <pdf dir>   (the same for pages 1 to 3)
+       word_page_probes.py --read-every <pdf dir>   (pages 1 and 2, every path, with its colour: the compound styles)"""
 import hashlib, json, os, re, subprocess, sys, zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -132,16 +137,99 @@ PBC = [
 ]
 
 
-def sect_pr(sect_inner, refs='', sect_type='', margins=None):
-    """A w:sectPr: A4, margins 72 pt (or margins = (left, right) in twips), header and footer at 708; sect_type, where
-    given, is the w:type of the section this sectPr ends (it comes before w:pgSz, as the schema orders it)"""
-    left, right = margins or (1440, 1440)
+# page-borders-2 (wpd): CR-101 phase 0, what's left of Word's rule (CR-101 §5).  Every file: wpb01's page (A4, margins
+# 72, header and footer at 35.4), one style on all four sides unless noted, space 24, offsetFrom text unless noted.
+# Two widths for each compound style (sz 6 = 0.75 pt, the narrowest most allow, and sz 36 = 4.5 pt), so a band that
+# is fixed shows apart from one that scales.  The 3D styles in blue, to read which of their rules is the dark one.
+# Each row: (file, w:pgBorders xml, options, note); options: hdr / ftr (the part's paragraphs), settings, pages,
+# landscape, cols, margins, gutter, body (the body's paragraphs, replacing the default three).
+SHADED = ('<w:shd w:val="clear" w:color="auto" w:fill="FFD966"/><w:ind w:left="-720" w:right="-720"/>')
+HDR5 = ''.join(p(f'Header paragraph {k + 1} of five: the header is taller than its 35.4 pt distance allows.')
+               for k in range(5))
+PB2 = []
+for i, (style, widths) in enumerate([('thinThickSmallGap', (6, 36)), ('thickThinSmallGap', (6, 36)),
+                                     ('thinThickMediumGap', (6, 36)), ('thickThinMediumGap', (6, 36)),
+                                     ('thinThickLargeGap', (6, 36)), ('thickThinLargeGap', (6, 36)),
+                                     ('thinThickThinSmallGap', (6, 36)), ('thinThickThinMediumGap', (6, 36)),
+                                     ('thinThickThinLargeGap', (6, 36)), ('triple', (6, 12)),
+                                     ('threeDEmboss', (6, 36)), ('threeDEngrave', (6, 36))]):
+    for k, sz in enumerate(widths):
+        colour = '4472C4' if style.startswith('threeD') else '000000'
+        PB2.append((f'wpd{2 * i + k + 1:02d}-{style}-{sz}', pgb(val=style, sz=sz, color=colour), {},
+                    f'{style}, sz {sz} ({sz / 8:g} pt)'))
+PB2 += [
+    ('wpd25-double-6', pgb(val='double', sz=6), {}, 'double, sz 6 (0.75 pt): wpb04 was sz 24'),
+    ('wpd26-thick-12', pgb(val='thick', sz=12), {}, 'thick, sz 12: single\'s width, or another?'),
+    ('wpd27-dotted-12', pgb(val='dotted', sz=12), {}, 'dotted, sz 12: the dots and their pitch'),
+    ('wpd28-dashSmallGap-12', pgb(val='dashSmallGap', sz=12), {}, 'dashSmallGap, sz 12'),
+    ('wpd29-dotDash-12', pgb(val='dotDash', sz=12), {}, 'dotDash, sz 12'),
+    ('wpd30-dotDotDash-12', pgb(val='dotDotDash', sz=12), {}, 'dotDotDash, sz 12'),
+    ('wpd31-dashDotStroked-24', pgb(val='dashDotStroked', sz=24), {}, 'dashDotStroked, sz 24'),
+    ('wpd32-doubleWave-6', pgb(val='doubleWave', sz=6), {}, 'doubleWave, sz 6'),
+    ('wpd33-wave-6', pgb(val='wave', sz=6), {}, 'wave, sz 6'),
+    ('wpd34-outset-12', pgb(val='outset', sz=12, color='4472C4'), {}, 'outset, sz 12, blue'),
+    ('wpd35-inset-12', pgb(val='inset', sz=12, color='4472C4'), {}, 'inset, sz 12, blue'),
+    ('wpd36-dashed-4', pgb(val='dashed', sz=4), {}, 'dashed, sz 4: the dash at the commonest width (wpb05 was sz 12)'),
+    ('wpd40-per-side', '<w:pgBorders>' + border('top', 'single', 4, 10) + border('left', 'double', 12, 20)
+     + border('bottom', 'thick', 24, 30) + border('right', 'dashed', 8, 15, 'C00000') + '</w:pgBorders>', {},
+     'a style, width and space of its own on each side: how the corners meet'),
+    ('wpd41-shadow', '<w:pgBorders>' + ''.join(border(sd, 'single', 12, 24).replace('/>', ' w:shadow="1"/>')
+                                               for sd in ('top', 'left', 'bottom', 'right')) + '</w:pgBorders>', {},
+     'single sz 12 with w:shadow on every side'),
+    ('wpd42-tall-header', pgb(), {'hdr': HDR5, 'ftr': p('Footer: one paragraph.')},
+     'offsetFrom text, a header of five paragraphs (taller than its distance), surrounded: does the top rule move?'),
+    ('wpd43-tall-header-not-surrounded', pgb(), {'hdr': HDR5, 'ftr': p('Footer: one paragraph.'),
+     'settings': '<w:bordersDoNotSurroundHeader/><w:bordersDoNotSurroundFooter/>'},
+     'as wpd42, not surrounded: does the top rule follow the body down, or stay at the margin?'),
+    ('wpd44-not-surround-header-alone', pgb(), {'hdr': p('Header: one paragraph.'), 'ftr': p('Footer: one paragraph.'),
+     'settings': '<w:bordersDoNotSurroundHeader/>'}, 'a header and a footer, bordersDoNotSurroundHeader alone'),
+    ('wpd45-not-surround-footer-alone', pgb(), {'hdr': p('Header: one paragraph.'), 'ftr': p('Footer: one paragraph.'),
+     'settings': '<w:bordersDoNotSurroundFooter/>'}, 'a header and a footer, bordersDoNotSurroundFooter alone'),
+    ('wpd46-empty-header', pgb(), {'hdr': p()}, 'offsetFrom text, a header part of one empty paragraph, no footer'),
+    ('wpd47-header-no-footer', pgb(), {'hdr': p('Header: one paragraph.')},
+     'offsetFrom text, a header and no footer part: the bottom rule at the margin?'),
+    ('wpd48-landscape-text', pgb(), {'landscape': True}, 'A4 landscape, offsetFrom text'),
+    ('wpd49-landscape-page', pgb(' w:offsetFrom="page"'), {'landscape': True}, 'A4 landscape, offsetFrom page'),
+    ('wpd50-two-columns', pgb(), {'cols': '<w:cols w:num="2" w:space="720"/>'}, 'two columns, offsetFrom text'),
+    ('wpd51-shaded-front', pgb(), {'body': p('wpd51: a shaded paragraph across the left and right rules, zOrder front.')
+     + p('Shaded. ' + LONG, SHADED) + p('A short paragraph.')}, 'a shaded paragraph wider than the text, the border in front'),
+    ('wpd52-shaded-back', pgb(' w:zOrder="back"'), {'body': p('wpd52: a shaded paragraph across the left and right rules, '
+     'zOrder back.') + p('Shaded. ' + LONG, SHADED) + p('A short paragraph.')},
+     'as wpd51, the border behind (zOrder back)'),
+    ('wpd53-page-bottom-only', '<w:pgBorders w:offsetFrom="page">' + border('bottom') + '</w:pgBorders>', {},
+     'offsetFrom page, the bottom side alone (1,021 documents have only a bottom): how long is the rule?'),
+    ('wpd54-page-top-bottom', '<w:pgBorders w:offsetFrom="page">' + border('top') + border('bottom') + '</w:pgBorders>',
+     {}, 'offsetFrom page, top and bottom only (wpb10 was offsetFrom text)'),
+    ('wpd55-text-bottom-only', '<w:pgBorders>' + border('bottom') + '</w:pgBorders>', {},
+     'offsetFrom text, the bottom side alone'),
+    ('wpd56-page-left-top', '<w:pgBorders w:offsetFrom="page">' + border('top') + border('left') + '</w:pgBorders>', {},
+     'offsetFrom page, top and left: where does each rule end on the side with no rule?'),
+    ('wpd57-mirror-margins', pgb(), {'settings': '<w:mirrorMargins/>', 'margins': (1440, 2880), 'pages': 2},
+     'mirrorMargins, inside 72 and outside 144, two pages, offsetFrom text: page 2\'s rules'),
+    ('wpd58-gutter', pgb(), {'gutter': 720}, 'a gutter of 36 pt (left), offsetFrom text: from the margin or the gutter?'),
+    ('wpd59-page-space-over-margin', pgb(' w:offsetFrom="page"', space=31), {'margins': (360, 360, 360, 360)},
+     'offsetFrom page, space 31, margins 18: the rule inside the text area'),
+    ('wpd60-text-space-over-margin', pgb(space=31), {'margins': (360, 360, 360, 360)},
+     'offsetFrom text, space 31, margins 18: past the page edge?'),
+    ('wpd61-title-page-first', pgb(' w:display="firstPage"'), {'hdr': p('Header: one paragraph.'), 'title_pg': True,
+     'pages': 2}, 'display firstPage, a title page (w:titlePg) with no first header: page 1 surrounds no header?'),
+]
+
+
+def sect_pr(sect_inner, refs='', sect_type='', margins=None, landscape=False, gutter=0, title_pg=False):
+    """A w:sectPr: A4, margins 72 pt (or margins = (left, right) or (left, right, top, bottom) in twips), header and
+    footer at 708; sect_type, where given, is the w:type of the section this sectPr ends (it comes before w:pgSz, as the
+    schema orders it); sect_inner goes after w:pgMar (w:pgBorders, then w:cols)"""
+    left, right, top, bottom = (tuple(margins) + (1440, 1440))[:4] if margins else (1440, 1440, 1440, 1440)
     typ = f'<w:type w:val="{sect_type}"/>' if sect_type else ''
-    return (f'<w:sectPr>{refs}{typ}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="{right}" '
-            f'w:bottom="1440" w:left="{left}" w:header="708" w:footer="708" w:gutter="0"/>{sect_inner}</w:sectPr>')
+    size = '<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>' if landscape else '<w:pgSz w:w="11906" w:h="16838"/>'
+    return (f'<w:sectPr>{refs}{typ}{size}<w:pgMar w:top="{top}" w:right="{right}" '
+            f'w:bottom="{bottom}" w:left="{left}" w:header="708" w:footer="708" w:gutter="{gutter}"/>{sect_inner}'
+            f'{"<w:titlePg/>" if title_pg else ""}</w:sectPr>')
 
 
-def package(path, body_xml, sect_inner, styles_xml, settings_extra, header=None, footer=None, sect_type='', margins=None):
+def package(path, body_xml, sect_inner, styles_xml, settings_extra, header=None, footer=None, sect_type='', margins=None,
+            **sect_kw):
     ct = ['<Override PartName="/word/document.xml" ContentType="%s"/>' % CT_MAIN,
           '<Override PartName="/word/styles.xml" ContentType="%s"/>' % CT_STYLES,
           '<Override PartName="/word/settings.xml" ContentType="%s"/>' % CT_SETTINGS,
@@ -158,7 +246,7 @@ def package(path, body_xml, sect_inner, styles_xml, settings_extra, header=None,
         ct.append(f'<Override PartName="/word/footer1.xml" ContentType="{CT_FOOTER}"/>')
         rels.append(f'<Relationship Id="rId5" Type="{REL}footer" Target="footer1.xml"/>')
         refs += '<w:footerReference w:type="default" r:id="rId5"/>'
-    sect = sect_pr(sect_inner, refs, sect_type, margins)
+    sect = sect_pr(sect_inner, refs, sect_type, margins, **sect_kw)
     doc = f'{DECL}<w:document xmlns:w="{W}" xmlns:r="{R}"><w:body>{body_xml}{sect}</w:body></w:document>'
     settings = (f'{DECL}<w:settings xmlns:w="{W}">{settings_extra}<w:compat><w:compatSetting w:name="compatibilityMode" '
                 'w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>')
@@ -195,7 +283,7 @@ def paras(lst):
 
 def build(staging, set_name):
     sums, order, manifest = [], [], ['set\tfile\tnote\n']
-    rows = {'header-spacing': HS, 'page-borders': PB, 'page-borders-cont': PBC}[set_name]
+    rows = {'header-spacing': HS, 'page-borders': PB, 'page-borders-cont': PBC, 'page-borders-2': PB2}[set_name]
     for row in rows:
         name, note = row[0], row[-1]
         pid = name.split('-')[0]
@@ -224,6 +312,15 @@ def build(staging, set_name):
                     body += ''.join(paras_)
             final = sections[-1]
             package(f, body, final[0], word365_styles(''), '', sect_type=final[1], margins=final[3])
+        elif set_name == 'page-borders-2':
+            _, borders, o, _ = row
+            body = o.get('body') or (p(f'{pid}: {note}') + p('A short paragraph.') + p(LONG)
+                                     + (p(LONG) + p(LONG) if o.get('cols') else ''))
+            if o.get('pages') == 2:
+                body += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' + p('The second page.')
+            package(f, body, borders + o.get('cols', ''), word365_styles(''), o.get('settings', ''),
+                    o.get('hdr'), o.get('ftr'), margins=o.get('margins'), landscape=o.get('landscape', False),
+                    gutter=o.get('gutter', 0), title_pg=o.get('title_pg', False))
         else:
             _, borders, hf, extra, pages, _ = row
             body = p(f'{pid}: {note}') + p('A short paragraph.') + p(LONG)
@@ -244,7 +341,7 @@ def build(staging, set_name):
     print(set_name, len(order), 'files')
 
 
-def read_page_borders(pdf_dir, pages=('1',)):
+def read_page_borders(pdf_dir, pages=('1',), limit=12, colours=False):
     """Each PDF's paths that aren't glyphs, on page 1 (or each page named): fill_path and stroke_path bounding boxes,
     in points from the top"""
     for f in sorted(x for x in os.listdir(pdf_dir) if x.endswith('.pdf') and not x.startswith('._')):
@@ -261,9 +358,10 @@ def read_page_borders(pdf_dir, pages=('1',)):
                 x, y = float(x), float(y)
                 xs.append(t[0] * x + t[2] * y + t[4]); ys.append(t[1] * x + t[3] * y + t[5])
             if xs:
+                col = re.search(r' color="([^"]+)"', m.group(2))
                 boxes.append(f'{m.group(1)}{"(" + lw.group(1) + ")" if lw else ""} {min(xs):.2f} {min(ys):.2f} '
-                             f'{max(xs):.2f} {max(ys):.2f}')
-        print(f if pages == ('1',) else f'{f} page {page}', len(boxes)); [print('   ', b) for b in boxes[:12]]
+                             f'{max(xs):.2f} {max(ys):.2f}' + (f' [{col.group(1)}]' if col and colours else ''))
+        print(f if pages == ('1',) else f'{f} page {page}', len(boxes)); [print('   ', b) for b in boxes[:limit]]
 
 
 if __name__ == '__main__':
@@ -271,5 +369,7 @@ if __name__ == '__main__':
         read_page_borders(sys.argv[2])
     elif sys.argv[1] == '--read-all':
         read_page_borders(sys.argv[2], ('1', '2', '3'))
+    elif sys.argv[1] == '--read-every':
+        read_page_borders(sys.argv[2], ('1', '2'), limit=10000, colours=True)
     else:
         build(sys.argv[1], sys.argv[2])

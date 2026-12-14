@@ -1,0 +1,59 @@
+set	file	note
+page-borders-2	wpd01-thinThickSmallGap-6	thinThickSmallGap, sz 6 (0.75 pt)
+page-borders-2	wpd02-thinThickSmallGap-36	thinThickSmallGap, sz 36 (4.5 pt)
+page-borders-2	wpd03-thickThinSmallGap-6	thickThinSmallGap, sz 6 (0.75 pt)
+page-borders-2	wpd04-thickThinSmallGap-36	thickThinSmallGap, sz 36 (4.5 pt)
+page-borders-2	wpd05-thinThickMediumGap-6	thinThickMediumGap, sz 6 (0.75 pt)
+page-borders-2	wpd06-thinThickMediumGap-36	thinThickMediumGap, sz 36 (4.5 pt)
+page-borders-2	wpd07-thickThinMediumGap-6	thickThinMediumGap, sz 6 (0.75 pt)
+page-borders-2	wpd08-thickThinMediumGap-36	thickThinMediumGap, sz 36 (4.5 pt)
+page-borders-2	wpd09-thinThickLargeGap-6	thinThickLargeGap, sz 6 (0.75 pt)
+page-borders-2	wpd10-thinThickLargeGap-36	thinThickLargeGap, sz 36 (4.5 pt)
+page-borders-2	wpd11-thickThinLargeGap-6	thickThinLargeGap, sz 6 (0.75 pt)
+page-borders-2	wpd12-thickThinLargeGap-36	thickThinLargeGap, sz 36 (4.5 pt)
+page-borders-2	wpd13-thinThickThinSmallGap-6	thinThickThinSmallGap, sz 6 (0.75 pt)
+page-borders-2	wpd14-thinThickThinSmallGap-36	thinThickThinSmallGap, sz 36 (4.5 pt)
+page-borders-2	wpd15-thinThickThinMediumGap-6	thinThickThinMediumGap, sz 6 (0.75 pt)
+page-borders-2	wpd16-thinThickThinMediumGap-36	thinThickThinMediumGap, sz 36 (4.5 pt)
+page-borders-2	wpd17-thinThickThinLargeGap-6	thinThickThinLargeGap, sz 6 (0.75 pt)
+page-borders-2	wpd18-thinThickThinLargeGap-36	thinThickThinLargeGap, sz 36 (4.5 pt)
+page-borders-2	wpd19-triple-6	triple, sz 6 (0.75 pt)
+page-borders-2	wpd20-triple-12	triple, sz 12 (1.5 pt)
+page-borders-2	wpd21-threeDEmboss-6	threeDEmboss, sz 6 (0.75 pt)
+page-borders-2	wpd22-threeDEmboss-36	threeDEmboss, sz 36 (4.5 pt)
+page-borders-2	wpd23-threeDEngrave-6	threeDEngrave, sz 6 (0.75 pt)
+page-borders-2	wpd24-threeDEngrave-36	threeDEngrave, sz 36 (4.5 pt)
+page-borders-2	wpd25-double-6	double, sz 6 (0.75 pt): wpb04 was sz 24
+page-borders-2	wpd26-thick-12	thick, sz 12: single's width, or another?
+page-borders-2	wpd27-dotted-12	dotted, sz 12: the dots and their pitch
+page-borders-2	wpd28-dashSmallGap-12	dashSmallGap, sz 12
+page-borders-2	wpd29-dotDash-12	dotDash, sz 12
+page-borders-2	wpd30-dotDotDash-12	dotDotDash, sz 12
+page-borders-2	wpd31-dashDotStroked-24	dashDotStroked, sz 24
+page-borders-2	wpd32-doubleWave-6	doubleWave, sz 6
+page-borders-2	wpd33-wave-6	wave, sz 6
+page-borders-2	wpd34-outset-12	outset, sz 12, blue
+page-borders-2	wpd35-inset-12	inset, sz 12, blue
+page-borders-2	wpd36-dashed-4	dashed, sz 4: the dash at the commonest width (wpb05 was sz 12)
+page-borders-2	wpd40-per-side	a style, width and space of its own on each side: how the corners meet
+page-borders-2	wpd41-shadow	single sz 12 with w:shadow on every side
+page-borders-2	wpd42-tall-header	offsetFrom text, a header of five paragraphs (taller than its distance), surrounded: does the top rule move?
+page-borders-2	wpd43-tall-header-not-surrounded	as wpd42, not surrounded: does the top rule follow the body down, or stay at the margin?
+page-borders-2	wpd44-not-surround-header-alone	a header and a footer, bordersDoNotSurroundHeader alone
+page-borders-2	wpd45-not-surround-footer-alone	a header and a footer, bordersDoNotSurroundFooter alone
+page-borders-2	wpd46-empty-header	offsetFrom text, a header part of one empty paragraph, no footer
+page-borders-2	wpd47-header-no-footer	offsetFrom text, a header and no footer part: the bottom rule at the margin?
+page-borders-2	wpd48-landscape-text	A4 landscape, offsetFrom text
+page-borders-2	wpd49-landscape-page	A4 landscape, offsetFrom page
+page-borders-2	wpd50-two-columns	two columns, offsetFrom text
+page-borders-2	wpd51-shaded-front	a shaded paragraph wider than the text, the border in front
+page-borders-2	wpd52-shaded-back	as wpd51, the border behind (zOrder back)
+page-borders-2	wpd53-page-bottom-only	offsetFrom page, the bottom side alone (1,021 documents have only a bottom): how long is the rule?
+page-borders-2	wpd54-page-top-bottom	offsetFrom page, top and bottom only (wpb10 was offsetFrom text)
+page-borders-2	wpd55-text-bottom-only	offsetFrom text, the bottom side alone
+page-borders-2	wpd56-page-left-top	offsetFrom page, top and left: where does each rule end on the side with no rule?
+page-borders-2	wpd57-mirror-margins	mirrorMargins, inside 72 and outside 144, two pages, offsetFrom text: page 2's rules
+page-borders-2	wpd58-gutter	a gutter of 36 pt (left), offsetFrom text: from the margin or the gutter?
+page-borders-2	wpd59-page-space-over-margin	offsetFrom page, space 31, margins 18: the rule inside the text area
+page-borders-2	wpd60-text-space-over-margin	offsetFrom text, space 31, margins 18: past the page edge?
+page-borders-2	wpd61-title-page-first	display firstPage, a title page (w:titlePg) with no first header: page 1 surrounds no header?
