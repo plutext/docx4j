@@ -3363,8 +3363,16 @@ quotation marks, a font nobody has. So where docx4j lacks the file it draws a st
 face's own class, by the PANOSE the catalogue gives it (`word-for-mac-cloud-families.txt`:
 family, class): sans Arial's, serif Times New Roman's, mono Courier New's, script or
 decorative Calibri's; where the catalogue's PANOSE says nothing (Roboto's is 2 0 0 0 ..) what
-docx4j's names say, else the later passes. `Mapper.addCloudFamilySubstitutes`, before the
-altName pass; `CloudFamilyStandInTest`. Gate x800 (Linux, Word for Windows' PDFs) had
+docx4j's own names know (Roboto a sans; not a guess from "Sans" in a name), else the later
+passes. `Mapper.addCloudFamilySubstitutes`, only for a name no earlier pass has mapped (Calibri
+stays Carlito), before the altName pass under the Mac target and after it under the Windows
+target - Word for Windows' PDF of real 5478, whose Open Sans has altName Times New Roman, has
+no Open Sans in it; `CloudFamilyStandInTest`. Left as they were, each measured on gate x802
+with the class stand-in (Linux, Word for Windows' PDFs, line parity): Gill Sans MT in Arimo
+for the document default's Carlito (ndb dd9c48af48 0.9375 to 0.8036, a3e81bfee9 0.9348 to
+0.8938), Haettenschweiler (real 5427 0.963 to 0.9167), Agency FB (real2 11807); East Asian
+families and those docx4j gives no Latin class on purpose (MS Mincho is "monospaced" by the
+catalogue's PANOSE, and drew a Japanese document's Latin in Cousine). Gate x800 (Linux, Word for Windows' PDFs) had
 1cd4f9ee6c at 1.0 in Arimo and 0.5 in Cambria. Left as they were, measured: Lato (§5.1) and
 Source Sans Pro, a narrow face no stand-in fits (bench 9dade723b7: mean 0.23pt from Word's
 lines in Calibri, 10.2 in Arial; 8f05cb9991: 11.2 in Cambria, 12.5 in Arial, 23.6 in

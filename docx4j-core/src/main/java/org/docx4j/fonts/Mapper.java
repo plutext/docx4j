@@ -977,8 +977,8 @@ public abstract class Mapper {
      *
      * <pre>
      *   sans          Arial, or its stand-in             script, decorative   Calibri, or its stand-in
-     *   serif         Times New Roman, or its stand-in   other                what the name says (Roboto: a
-     *   mono          Courier New, or its stand-in                            sans), else left to the later passes
+     *   serif         Times New Roman, or its stand-in   other                what docx4j's names know (Roboto:
+     *   mono          Courier New, or its stand-in                            a sans), else the later passes
      * </pre>
      *
      * <p>Measured: gate x800 (Linux, Windows target, Word for Windows' PDFs), bench 1cd4f9ee6c, whose runs name
@@ -992,13 +992,17 @@ public abstract class Mapper {
      * is that face.  The line is the family's own where the line table has it (the alias is registered for a
      * list); it is not a font Word substitutes.</p>
      *
-     * <p><b>Before the {@code w:altName} pass</b>: Word does not reach for the alternate of a font it can fetch.
-     * Bench 5203829c7a names Roboto, whose fontTable entry says {@code w:altName="Times New Roman"}: Word for
-     * Mac's PDF is Roboto, 14.08pt a line at 12pt (Roboto's hhea box); docx4j drew Times New Roman.  One
-     * document says otherwise about the <em>line</em>, and is left wrong by this: b7f325bd51's Noto Sans
-     * (altName Arial) is Noto Sans glyphs on Arial's line in Word's PDF (17.28pt at 15pt, where Noto Sans's
-     * own is 20.43), beside Lato (altName Arial too) on Lato's own line - what the probe round saw on the run
-     * in which Word was still fetching Noto Sans, its lines Arial's until the face was cached.</p>
+     * <p><b>Before or after the {@code w:altName} pass, by the target</b>
+     * ({@code WordprocessingMLPackage} reads the property {@code docx4j.convert.out.fo.target}).  Word for Mac
+     * does not reach for the alternate of a font it can fetch: bench 5203829c7a names Roboto, whose fontTable
+     * entry says {@code w:altName="Times New Roman"}, and Word for Mac's PDF is Roboto, 14.08pt a line at 12pt
+     * (Roboto's hhea box); so under the Mac target this pass comes first.  Word for Windows' PDF of real 5478,
+     * whose Open Sans has the same alternate, has no Open Sans in it, only Times New Roman (gate x802: the
+     * document went down with Open Sans in Arimo); so under the Windows target the document's alternate comes
+     * first, as it did.  One of Word for Mac's PDFs is left wrong in its <em>lines</em>: b7f325bd51's Noto Sans
+     * (altName Arial) is Noto Sans glyphs on Arial's line (17.28pt at 15pt, where Noto Sans's own is 20.43),
+     * beside Lato (altName Arial too) on Lato's own line - what the probe round saw on the run in which Word
+     * was still fetching Noto Sans, its lines Arial's until the face was cached.</p>
      *
      * @since 17.3.9
      */
@@ -1021,6 +1025,11 @@ public abstract class Mapper {
     		String cloudClass = WordLineMetrics.cloudFamilyClass(family);
     		if (!list && cloudClass==null) continue;
     		if (CLOUD_FAMILIES_LEFT.contains(family.toLowerCase())) continue;
+    		// An East Asian family, and one docx4j's own table gives no class on purpose (CJK, symbol, complex
+    		// script: FontFallback.classlessOnPurpose), is not drawn by a Latin class: the catalogue's PANOSE
+    		// calls MS Mincho monospaced (its proportion is 9, as a fixed-pitch CJK face's is), and Cousine drew
+    		// the Latin of a Japanese document (gate x802, ndb a4ebc0e89c and 3186dce1c9).
+    		if (WordLineMetrics.isEastAsianFamily(family) || FontFallback.classlessOnPurpose(family)) continue;
 
     		PhysicalFont pf = null;
     		String via = null;
@@ -1051,15 +1060,31 @@ public abstract class Mapper {
     }
 
     /**
-     * Cloud families this pass leaves as they were, a stand-in of their class having been measured to be no
-     * better.  Source Sans Pro is a narrow humanist sans, and no face here has its widths: on the bench's
-     * oracle Mac (convert_1000, mean |baseline difference| from Word's lines, in points) 9dade723b7 is 0.23 set
-     * in Calibri (what its swiss fontTable entry gives it) and 10.2 in Arial, re-broken; 8f05cb9991 is 11.2 in
-     * Cambria (its document default), 12.5 in Arial and 23.6 in Calibri.  Lato is left by
-     * {@link FontFallback#leftToTheDocumentDefault} already.
+     * Cloud families this pass leaves as they were, a stand-in of their class having been measured to be worse
+     * than what they had.  Each is a narrow humanist sans, which Arial's widths re-break:
+     *
+     * <ul>
+     * <li><b>Source Sans Pro</b>: on the bench's oracle Mac (convert_1000, mean |baseline difference| from
+     * Word's lines, in points) 9dade723b7 is 0.23 set in Calibri (what its swiss fontTable entry gives it) and
+     * 10.2 in Arial; 8f05cb9991 is 11.2 in Cambria (its document default), 12.5 in Arial and 23.6 in
+     * Calibri.</li>
+     * <li><b>Gill Sans MT</b> (and Gill Sans): gate x802 (Linux, Word for Windows' PDFs, line parity) with it
+     * in Arimo where it had been the document default's Carlito - ndb dd9c48af48 0.9375 to 0.8036, ed65623ab9
+     * 0.9503 to 0.8199, e937906728 0.9225 to 0.8592, a3e81bfee9 0.9348 to 0.8938.  The class pass had
+     * left it for the same reason (FontFallback.classFromName: "Gill Sans, a narrow humanist face, in
+     * Arimo's widths").</li>
+     * <li><b>Haettenschweiler</b> and <b>Agency FB</b>, condensed display faces (the catalogue's PANOSE does not
+     * say so: Agency FB's proportion is "even width"): the same gate, real 5427 0.963 to 0.9167 with
+     * Haettenschweiler in Arimo for the document default's Tinos, real2 11807 with Agency FB in Arimo for
+     * Carlito.  Condensed faces are left to the document default wherever docx4j can tell one
+     * ({@link FontFallback#isCondensed}).</li>
+     * </ul>
+     *
+     * Lato is left by {@link FontFallback#leftToTheDocumentDefault} already.
      */
     private static final java.util.Set<String> CLOUD_FAMILIES_LEFT = java.util.Collections.unmodifiableSet(
-    		new java.util.HashSet<String>(java.util.Arrays.asList("source sans pro")));
+    		new java.util.HashSet<String>(java.util.Arrays.asList("source sans pro", "gill sans mt", "gill sans",
+    				"haettenschweiler", "agency fb")));
 
     /** The stand-in for a cloud family of this class ({@link #addCloudFamilySubstitutes}); null where the class
      *  says nothing and the name does not either, or the machine has nothing of the class. */
@@ -1079,12 +1104,11 @@ public abstract class Mapper {
     		if (calibri==null) calibri = PhysicalFonts.get("Carlito");
     		return calibri;
     	} else {
-    		// the catalogue's PANOSE classifies nothing: what the name says (Roboto, Roboto Mono, Source Serif)
-    		fontClass = FontFallback.classOf(family);
-    		wordFace = fontClass==FontFallback.FontClass.SANS ? "Arial"
-    				: fontClass==FontFallback.FontClass.SERIF ? "Times New Roman"
-    				: fontClass==FontFallback.FontClass.MONO ? "Courier New" : null;
-    		if (wordFace==null) return null;
+    		/* The catalogue's PANOSE classifies nothing.  What docx4j's own names know of the family the caller
+    		 * has asked already (FontFallback.selectByClass: Roboto a sans); a guess from a name which merely
+    		 * has "Sans" or "Serif" in it is not made here either - it set DM Sans Medium in Arimo where the
+    		 * document default's Carlito was closer (gate x802, ndb 6f5247c921), as it had Gill Sans. */
+    		return null;
     	}
     	PhysicalFont pf = get(wordFace);
     	if (pf==null) pf = PhysicalFonts.get(wordFace);

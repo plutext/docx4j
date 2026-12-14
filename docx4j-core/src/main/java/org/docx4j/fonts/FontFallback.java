@@ -294,6 +294,12 @@ public class FontFallback {
 		return null;
 	}
 
+	/** Whether FontSubstitutions.xml knows this font and gives it no Latin class on purpose: a CJK, symbol,
+	 *  special, decorative, script or complex-script face ({@link #classFromSubstitutionsTable}).  @since 17.3.9 */
+	static boolean classlessOnPurpose(String documentFontName) {
+		return classFromSubstitutionsTable(documentFontName)==FontClass.UNKNOWN;
+	}
+
 	/** The class to stand in for: the table's word, else what the name says for certain.
 	 *  Package-private since 17.2.0 so a CLASS decision can name it (CR-017 phase 1). */
 	static FontClass substitutionClass(String documentFontName) {

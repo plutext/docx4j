@@ -146,6 +146,35 @@ public class CloudFamilyStandInTest {
 		assertSame(arial, m.get("Quire Sans"));
 	}
 
+	/**
+	 * Cloud families the pass leaves where they were.  Gate x802 (Linux, Word for Windows' PDFs, line parity)
+	 * with f9bb973a4, which drew every cloud sans in Arial's stand-in: Gill Sans MT in Arimo for the document
+	 * default's Carlito took ndb dd9c48af48 from 0.9375 to 0.8036, ed65623ab9 0.9503 to 0.8199, e937906728
+	 * 0.9225 to 0.8592 and a3e81bfee9 0.9348 to 0.8938; Haettenschweiler real 5427 from 0.963 to 0.9167;
+	 * Agency FB real2 11807; MS Mincho, monospaced by the catalogue's PANOSE, put Cousine into ndb a4ebc0e89c;
+	 * DM Sans Medium, a sans only by the word in its name, moved 6f5247c921.
+	 */
+	@Test
+	public void theFamiliesLeftAsTheyWere() throws Exception {
+		IdentityPlusMapper m = mapper();
+		String[] left = { "Gill Sans MT", "Gill Sans", "Haettenschweiler", "Agency FB", "Source Sans Pro", "Lato",
+				"MS Mincho", "MS Gothic", "DM Sans Medium", "Montserrat" };
+		for (String name : left) Assume.assumeTrue(name + " is on this machine", PhysicalFonts.get(name) == null || name.equals("Source Sans Pro"));
+		m.addCloudFamilySubstitutes(names(left));
+		for (String name : left) {
+			if (PhysicalFonts.get(name) != null) continue;
+			assertNotNull(name + " is a cloud family", WordLineMetrics.cloudFamilyClass(name));
+			assertNull(name, m.get(name));
+		}
+		// what the metric pass has mapped is not this pass's either: Calibri stays Carlito, whatever the catalogue says
+		assertEquals("sans", WordLineMetrics.cloudFamilyClass("Calibri"));
+		IdentityPlusMapper mapped = new IdentityPlusMapper();
+		mapped.put("Calibri", times);
+		mapped.put("Arial", arial);
+		mapped.addCloudFamilySubstitutes(names("Calibri"));
+		assertSame(times, mapped.get("Calibri"));
+	}
+
 	@Test
 	public void aListWhoseFirstFamilyTheMapperHas() throws Exception {
 		IdentityPlusMapper m = mapper();

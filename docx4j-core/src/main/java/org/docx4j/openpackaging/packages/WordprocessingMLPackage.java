@@ -437,13 +437,16 @@ public class WordprocessingMLPackage extends OpcPackage {
 			// but the substitutes are
 			fontMapper.addMetricallyCompatibleSubstitutes();
 
-			/* Then a family of Office's cloud fonts, which Word fetches and draws whatever the document's
-			 * w:altName for it says (Roboto, Open Sans, Source Sans Pro ..), and the first family of a list
-			 * written as the name ("Roboto, sans-serif"): a stand-in of the face's own class.  Before the
-			 * altName pass, since Word does not reach for the alternate of a font it can fetch (bench
-			 * 5203829c7a: Roboto with altName Times New Roman is Roboto in Word's PDF), and before such a name
-			 * is taken for a font Word cannot find.  @since 17.3.9 */
-			fontMapper.addCloudFamilySubstitutes(fontsInUse);
+			/* Then a family of Office's cloud fonts, which Word fetches and draws (Roboto, Open Sans ..), and
+			 * the first family of a list written as the name ("Roboto, sans-serif"): a stand-in of the face's
+			 * own class, before such a name is taken for a font Word cannot find.  Under the Mac target before
+			 * the document's w:altName, which Word for Mac does not reach for where it can fetch the font
+			 * (bench 5203829c7a); under the Windows target after it, as Word for Windows' PDFs have it (real
+			 * 5478).  The property alone says which here: FOSettings.setTarget is not known when a package's
+			 * fonts are mapped.  @since 17.3.9 */
+			boolean cloudBeforeAltName = "mac".equalsIgnoreCase(String.valueOf(
+					Docx4jProperties.getProperty("docx4j.convert.out.fo.target", "windows")).trim());
+			if (cloudBeforeAltName) fontMapper.addCloudFamilySubstitutes(fontsInUse);
 
 			/* Then the document's own answer for a font this machine does not have:
 			 * w:altName in the font table (ECMA-376 17.8.3.1), which is what Word uses.
@@ -456,6 +459,7 @@ public class WordprocessingMLPackage extends OpcPackage {
 			/* Then Word's own substitute for a few names it knows (Stencil Std: Impact; Kaiti TC:
 			 * Microsoft JhengHei), measured on Word for Mac.  @since 17.3.9 */
 			fontMapper.addWordNameSubstitutes(fontsInUse);
+			if (!cloudBeforeAltName) fontMapper.addCloudFamilySubstitutes(fontsInUse);
 
 			/* Then whatever is still unmapped, to a font of its own class, so that it
 			 * doesn't fall back to the document default (a serif standing in for a sans,
