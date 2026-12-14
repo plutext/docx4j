@@ -41,10 +41,25 @@ import org.docx4j.wml.RPr;
  * properties were not read at all: they were commented-out lines of the 2009 listing {@code PropertyFactory}
  * began as.</p>
  *
- * <p>Two things here are Word's rule as documented and not as measured, and are on the probe list: a
- * complex-script run with {@code w:b} on and no {@code w:bCs} anywhere is drawn regular (and {@code w:i} without
- * {@code w:iCs} upright); and a complex-script run with no {@code w:szCs} anywhere keeps {@code w:sz}, which is
- * what docx4j did, where Word may well use its default of 10pt.</p>
+ * <p>Measured since on Word for Mac 16.115.3 (round fonts3, {@code docx4j-layout-fidelity/tools/
+ * word_font_probes.py}, probes cs, ce and cl; a document whose defaults state {@code w:szCs} and one whose do
+ * not):</p>
+ *
+ * <ul>
+ * <li>a {@code w:rtl} or {@code w:cs} run, Arabic or Latin, takes {@code w:bCs}, {@code w:iCs} and
+ * {@code w:szCs} alone: {@code w:b} without {@code w:bCs} is regular, as built;</li>
+ * <li><b>where nothing states {@code w:szCs}</b> - not the run, its styles or the document defaults - such a
+ * run is <b>10pt</b>, whatever {@code w:sz} says: {@code w:sz w:val="40"} alone on an rtl run is drawn at
+ * 10.08pt, 11.52pt a line, where docx4j took the 20pt (cs06, cs15, cs18);</li>
+ * <li>an <b>empty paragraph's mark</b> which says {@code w:rtl} or {@code w:cs} takes the complex-script
+ * <em>face</em> too: Arial in ascii, Calibri in cs, 20pt, is three lines of 24.4pt, Calibri's, where the mark
+ * of a {@code w:bidi} paragraph with neither is Arial's 23.0 (ce02..ce06); the size is {@code w:szCs} in any
+ * bidi paragraph, as built;</li>
+ * <li>a <b>list label in a {@code w:bidi} paragraph</b> is drawn with the complex-script set, whatever the
+ * item's text: a level saying ascii Arial, cs Courier New, {@code w:b}, {@code w:sz} 40 has a 12pt regular
+ * Courier New number there (the document's {@code w:szCs}), and a 20pt bold Arial one in a left-to-right
+ * paragraph (cl01..cl10); {@link #labelAsDrawn}.</li>
+ * </ul>
  *
  * <p>Not done here: a complex-script <em>character</em> (Arabic, Hebrew, ...) in a run with neither flag takes
  * the complex-script set in Word too.  That is a split of the run by character range, which
@@ -109,8 +124,9 @@ public class ComplexScriptFormatting {
 	/**
 	 * The paragraph mark's effective properties as it is drawn: where the complex-script set applies
 	 * ({@link #appliesToMark}), a copy whose {@code w:sz}, {@code w:b} and {@code w:i} are the complex-script
-	 * values, so that whatever reads the size of an empty paragraph's line reads the right one; else the object
-	 * passed.
+	 * values, so that whatever reads the size of an empty paragraph's line reads the right one - and, where the
+	 * mark itself says {@code w:rtl} or {@code w:cs}, whose ascii and hAnsi fonts are the complex-script one,
+	 * so that the line is that face's; else the object passed.
 	 */
 	public static RPr markAsDrawn(PPr effectivePPr, RPr mark) {
 		if (mark == null || !appliesToMark(effectivePPr, mark)) return mark;
@@ -118,11 +134,46 @@ public class ComplexScriptFormatting {
 		drawn.setSz(size(true, mark.getSz(), mark.getSzCs()));
 		drawn.setB(toggle(true, mark.getB(), mark.getBCs()));
 		drawn.setI(toggle(true, mark.getI(), mark.getICs()));
+		// the face is the complex-script one only where the mark itself says w:rtl or w:cs (a bidi paragraph's
+		// mark with neither keeps the ascii face: ce03 against ce04..ce06)
+		org.docx4j.wml.RFonts fonts = drawn.getRFonts();
+		if (applies(mark) && fonts != null && (fonts.getCs() != null || fonts.getCstheme() != null)) {
+			fonts.setAscii(fonts.getCs());
+			fonts.setHAnsi(fonts.getCs());
+			fonts.setAsciiTheme(fonts.getCstheme());
+			fonts.setHAnsiTheme(fonts.getCstheme());
+		}
 		return drawn;
 	}
 
+	/** Word's size for complex-script text where nothing states {@code w:szCs}: 10pt, in half-points. */
+	static final int DEFAULT_SZ_CS = 20;
+
 	private static HpsMeasure size(boolean complexScript, HpsMeasure sz, HpsMeasure szCs) {
-		return complexScript && szCs != null && szCs.getVal() != null ? szCs : sz;
+		if (!complexScript) return sz;
+		if (szCs != null && szCs.getVal() != null) return szCs;
+		// No w:szCs: 10pt, not w:sz.  Only where the properties state a size at all - effective properties, as
+		// every caller that draws text passes, always do (the document defaults', or Word's own) - so that
+		// properties which state neither still say nothing.
+		if (sz == null || sz.getVal() == null) return sz;
+		HpsMeasure ten = new HpsMeasure();
+		ten.setVal(java.math.BigInteger.valueOf(DEFAULT_SZ_CS));
+		return ten;
+	}
+
+	/**
+	 * A numbering label's properties as it is drawn: in a right-to-left ({@code w:bidi}) paragraph a copy which
+	 * says {@code w:cs}, so that the label takes the complex-script face, {@code w:szCs}, {@code w:bCs} and
+	 * {@code w:iCs} (whatever the item's text); else the object passed.
+	 *
+	 * @param effectivePPr the paragraph's effective properties
+	 * @param label the label's properties: the level's, the mark's, or the two merged; may be null
+	 */
+	public static RPr labelAsDrawn(PPr effectivePPr, RPr label) {
+		if (effectivePPr == null || !isOn(effectivePPr.getBidi()) || applies(label)) return label;
+		RPr drawn = label == null ? new RPr() : XmlUtils.deepCopy(label);
+		drawn.setCs(new BooleanDefaultTrue());
+		return drawn;
 	}
 
 	private static BooleanDefaultTrue toggle(boolean complexScript, BooleanDefaultTrue latin, BooleanDefaultTrue cs) {

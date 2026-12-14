@@ -3665,19 +3665,23 @@ public class XsltFOFunctions {
 					// do nothing, since we're already inheriting the formatting in the style
 					// (as opposed to the paragraph mark formatting)
 					// EXCEPT for font
-					rfsFrag = (DocumentFragment)runFontSelector.fontSelector(pPr, rPr, triple.getNumString());
+					// (in a w:bidi paragraph the label takes the complex-script set, here and below: 17.3.9,
+					// ComplexScriptFormatting.labelAsDrawn)
+					RPr labelDrawn = org.docx4j.model.properties.run.ComplexScriptFormatting.labelAsDrawn(pPr, rPr);
+					rfsFrag = (DocumentFragment)runFontSelector.fontSelector(pPr, labelDrawn, triple.getNumString());
 					applyRunFontSelection(rfsFrag, foListItemLabelBody);
+					if (labelDrawn!=rPr) createFoAttributes(wmlPackage, labelDrawn, foListItemLabel );
 				} else {
 					
-					createFoAttributes(wmlPackage, rPrParagraphMark, foListItemLabel );	        				
+					createFoAttributes(wmlPackage, org.docx4j.model.properties.run.ComplexScriptFormatting.labelAsDrawn(pPr, rPrParagraphMark), foListItemLabel );	        				
 					createFoAttributes(wmlPackage, alignmentRPr(rPrParagraphMark), foListItemBody );	
 					
-					rfsFrag = (DocumentFragment)runFontSelector.fontSelector(pPr, rPrParagraphMark, triple.getNumString());
+					rfsFrag = (DocumentFragment)runFontSelector.fontSelector(pPr, org.docx4j.model.properties.run.ComplexScriptFormatting.labelAsDrawn(pPr, rPrParagraphMark), triple.getNumString());
 					applyRunFontSelection(rfsFrag, foListItemLabelBody);
 				}
 				
 			} else {
-				RPr actual = levelRPr(triple, rPr, rPrParagraphMark);
+				RPr actual = org.docx4j.model.properties.run.ComplexScriptFormatting.labelAsDrawn(pPr, levelRPr(triple, rPr, rPrParagraphMark));
 
 				// the font comes from the numbering (anything else would change the bullet)
 				rfsFrag = (DocumentFragment)runFontSelector.fontSelector(pPr, actual, triple.getNumString());
@@ -3690,7 +3694,7 @@ public class XsltFOFunctions {
 				 * Word draws the number in Tahoma-Bold and the text after it in Tahoma,
 				 * and reading the level's rPr for both cost that document 0.074 of line
 				 * parity.  @since 17.1.0 */
-				labelFx = labelRPr(actual, rPrParagraphMark);
+				labelFx = org.docx4j.model.properties.run.ComplexScriptFormatting.labelAsDrawn(pPr, labelRPr(actual, rPrParagraphMark));
 				createFoAttributes(wmlPackage, labelFx, foListItemLabel );
 				if (rPrParagraphMark!=null) {
 					createFoAttributes(wmlPackage, alignmentRPr(rPrParagraphMark), foListItemBody );
@@ -3974,15 +3978,16 @@ public class XsltFOFunctions {
 
 		Element label = document.createElementNS(XSL_FO, "fo:inline");
 		RPr level = levelRPr(triple, rPr, rPrParagraphMark);
-		RPr forFont = level!=null ? level : (pPr.getRPr()!=null ? rPrParagraphMark : rPr);
+		// in a w:bidi paragraph the label takes the complex-script set (17.3.9, ComplexScriptFormatting.labelAsDrawn)
+		RPr forFont = org.docx4j.model.properties.run.ComplexScriptFormatting.labelAsDrawn(pPr, level!=null ? level : (pPr.getRPr()!=null ? rPrParagraphMark : rPr));
 		DocumentFragment rfsFrag = (DocumentFragment)runFontSelector.fontSelector(pPr, forFont, triple.getNumString());
 		applyRunFontSelection(rfsFrag, label);
 		RPr labelFx = rPrParagraphMark;
 		if (level!=null) {
-			labelFx = labelRPr(level, rPrParagraphMark);
+			labelFx = org.docx4j.model.properties.run.ComplexScriptFormatting.labelAsDrawn(pPr, labelRPr(level, rPrParagraphMark));
 			createFoAttributes(wmlPackage, labelFx, label );
 		} else if (pPr.getRPr()!=null) {
-			createFoAttributes(wmlPackage, rPrParagraphMark, label );
+			createFoAttributes(wmlPackage, org.docx4j.model.properties.run.ComplexScriptFormatting.labelAsDrawn(pPr, rPrParagraphMark), label );
 		}
 		// the label painted with its mark's text effects (CR-083 phase 5), as a list block's label is
 		TextEffectsFo.markInlineLabel(wmlPackage, settings, labelFx, label);

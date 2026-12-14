@@ -98,8 +98,96 @@ public class ComplexScriptFormattingTest {
 		assertEquals(10, sizePt(fo(rPr("<w:sz w:val=\"20\"/><w:szCs w:val=\"48\"/>"))), 0.001);
 		// off by value is off
 		assertEquals(10, sizePt(fo(rPr("<w:sz w:val=\"20\"/><w:szCs w:val=\"48\"/><w:rtl w:val=\"0\"/><w:cs w:val=\"false\"/>"))), 0.001);
-		// a complex-script run with no w:szCs to read keeps w:sz (what Word does there is unmeasured)
-		assertEquals(14, sizePt(fo(rPr("<w:sz w:val=\"28\"/><w:rtl/>"))), 0.001);
+	}
+
+	/** Word for Mac 16.115.3, round fonts3, document cs2 (its defaults state w:sz 24 and no w:szCs), probes cs06,
+	 *  cs15 and cs18: a run saying w:sz 40 and w:rtl (Arabic or Latin) or w:cs is drawn at 10.08pt, the device's
+	 *  10pt, 11.52pt a line; docx4j drew 19.92. */
+	private static final double WORD_NO_SZCS_ANYWHERE_PT = 10;
+
+	@Test
+	public void noSzCsAnywhereIsTenPoint() throws Exception {
+		assertEquals(WORD_NO_SZCS_ANYWHERE_PT, sizePt(fo(rPr("<w:sz w:val=\"40\"/><w:rtl/>"))), 0.001);
+		assertEquals(WORD_NO_SZCS_ANYWHERE_PT, sizePt(fo(rPr("<w:sz w:val=\"40\"/><w:cs/>"))), 0.001);
+		// with the document's defaults under it, as the exporters see it: no w:szCs in the chain
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		pkg.getMainDocumentPart().getStyleDefinitionsPart().getContents().setDocDefaults(read(
+				"<w:docDefaults " + W + "><w:rPrDefault><w:rPr><w:sz w:val=\"24\"/></w:rPr></w:rPrDefault></w:docDefaults>", org.docx4j.wml.DocDefaults.class));
+		PropertyResolver resolver = new PropertyResolver(pkg);
+		assertEquals(WORD_NO_SZCS_ANYWHERE_PT, sizePt(fo(resolver.getEffectiveRPr(rPr("<w:sz w:val=\"40\"/><w:rtl/>"), pPr("")))), 0.001);
+		assertEquals(WORD_NO_SZCS_ANYWHERE_PT, sizePt(fo(resolver.getEffectiveRPr(rPr("<w:rtl/>"), pPr("")))), 0.001);
+		// the same run without the flag, and Arabic in a plain run (cs11: w:sz), keep w:sz
+		assertEquals(20, sizePt(fo(resolver.getEffectiveRPr(rPr("<w:sz w:val=\"40\"/>"), pPr("")))), 0.001);
+		// properties which state no size at all still state none
+		assertFalse(fo(rPr("<w:rtl/>")).hasAttribute("font-size"));
+		// and the mark of a bidi paragraph
+		assertEquals(ComplexScriptFormatting.DEFAULT_SZ_CS,
+				ComplexScriptFormatting.markAsDrawn(pPr("<w:bidi/>"), rPr("<w:sz w:val=\"60\"/>")).getSz().getVal().intValue());
+	}
+
+	/**
+	 * An empty paragraph's mark takes the complex-script face only where the mark says w:rtl or w:cs.  Round
+	 * fonts3, probes ce02..ce06: the mark ascii Arial, cs Calibri, 20pt; three empty paragraphs are 68.96pt
+	 * (Arial's 23.0 a line) left to right and in a w:bidi paragraph, and 73.28 (Calibri's 24.4) with w:rtl or
+	 * w:cs on the mark, bidi or not.
+	 */
+	@Test
+	public void theMarksFace() throws Exception {
+		String fonts = "<w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\" w:cs=\"Calibri\"/><w:sz w:val=\"40\"/><w:szCs w:val=\"40\"/>";
+		// ce03: a bidi paragraph's mark with neither flag keeps the ascii face
+		assertEquals("Arial", ComplexScriptFormatting.markAsDrawn(pPr("<w:bidi/>"), rPr(fonts)).getRFonts().getAscii());
+		// ce04, ce05, ce06
+		RPr rtl = rPr(fonts + "<w:rtl/>");
+		assertEquals("Calibri", ComplexScriptFormatting.markAsDrawn(pPr("<w:bidi/>"), rtl).getRFonts().getAscii());
+		assertEquals("Calibri", ComplexScriptFormatting.markAsDrawn(pPr("<w:bidi/>"), rtl).getRFonts().getHAnsi());
+		assertEquals("Calibri", ComplexScriptFormatting.markAsDrawn(pPr(""), rtl).getRFonts().getAscii());
+		assertEquals("Calibri", ComplexScriptFormatting.markAsDrawn(pPr("<w:bidi/>"), rPr(fonts + "<w:cs/>")).getRFonts().getAscii());
+		assertEquals("the mark passed is untouched", "Arial", rtl.getRFonts().getAscii());
+		// Word's lines: 3 x Calibri 20pt against 3 x Arial 20pt (19.92 as drawn)
+		assertEquals(73.28, 3 * org.docx4j.fonts.WordLineMetrics.get("Calibri", null).lineHeightFactor() * 19.92, 0.36);
+		assertEquals(68.96, 3 * org.docx4j.fonts.WordLineMetrics.get("Arial", null).lineHeightFactor() * 19.92, 0.36);
+		// a theme font: the cs theme slot
+		RPr theme = rPr("<w:rFonts w:asciiTheme=\"minorHAnsi\" w:hAnsiTheme=\"minorHAnsi\" w:cstheme=\"minorBidi\"/><w:rtl/>");
+		assertEquals(org.docx4j.wml.STTheme.MINOR_BIDI, ComplexScriptFormatting.markAsDrawn(pPr(""), theme).getRFonts().getAsciiTheme());
+	}
+
+	/**
+	 * A list label in a w:bidi paragraph takes the complex-script set, whatever the item's text.  Round fonts3,
+	 * probes cl01..cl05: a level saying ascii Arial, cs Courier New, w:b, w:sz 40 gives a 19.92pt Arial Bold
+	 * number in a left-to-right paragraph and a 12pt regular Courier New one in a bidi paragraph (the
+	 * document's w:szCs 24; Arabic text or Latin); a level saying w:bCs, w:szCs 40 gives a 12pt regular Arial
+	 * number left to right and a 19.92pt Courier New Bold one in a bidi paragraph.
+	 */
+	@Test
+	public void aListLabelInABidiParagraph() throws Exception {
+		String cs = "<w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\" w:cs=\"Courier New\"/>";
+		// the level's properties over the mark's, which carry the document's sizes
+		RPr latinLevel = rPr(cs + "<w:b/><w:sz w:val=\"40\"/><w:szCs w:val=\"24\"/>");
+		RPr csLevel = rPr(cs + "<w:bCs/><w:sz w:val=\"24\"/><w:szCs w:val=\"40\"/>");
+
+		// left to right: the object passed, and the Latin set
+		assertSame(latinLevel, ComplexScriptFormatting.labelAsDrawn(pPr(""), latinLevel));
+		assertSame(latinLevel, ComplexScriptFormatting.labelAsDrawn(null, latinLevel));
+		Element e = fo(ComplexScriptFormatting.labelAsDrawn(pPr(""), latinLevel));
+		assertEquals(20, sizePt(e), 0.001);
+		assertEquals("bold", e.getAttribute("font-weight"));
+		e = fo(ComplexScriptFormatting.labelAsDrawn(pPr(""), csLevel));
+		assertEquals(12, sizePt(e), 0.001);
+		assertFalse(e.hasAttribute("font-weight"));
+
+		// a bidi paragraph: the complex-script set
+		RPr drawn = ComplexScriptFormatting.labelAsDrawn(pPr("<w:bidi/>"), latinLevel);
+		assertNotSame(latinLevel, drawn);
+		assertTrue(ComplexScriptFormatting.applies(drawn));
+		assertFalse("the level passed is untouched", ComplexScriptFormatting.applies(latinLevel));
+		e = fo(drawn);
+		assertEquals(12, sizePt(e), 0.001);
+		assertEquals("normal", e.getAttribute("font-weight"));
+		e = fo(ComplexScriptFormatting.labelAsDrawn(pPr("<w:bidi/>"), csLevel));
+		assertEquals(20, sizePt(e), 0.001);
+		assertEquals("bold", e.getAttribute("font-weight"));
+		// no properties at all: still a complex-script label, for the face
+		assertTrue(ComplexScriptFormatting.applies(ComplexScriptFormatting.labelAsDrawn(pPr("<w:bidi/>"), null)));
 	}
 
 	@Test

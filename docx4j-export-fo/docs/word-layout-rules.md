@@ -3428,6 +3428,22 @@ on its own line (27.12) - docx4j cannot read that file yet and draws a stand-in,
 Pro's line. `MacFallbackRunTest`. Bench 5d848a2e1c (Arabic in Aptos): every one of its 26
 lines on Word's baseline, where its last was 4.8pt low.
 
+**Complex script** (probes cs, ce, cl, cd; both targets, measured on the Mac). A `w:rtl` or
+`w:cs` run, Arabic or Latin, takes `w:bCs`, `w:iCs` and `w:szCs` alone; Arabic in a run with
+neither takes `w:b`, `w:i` and `w:sz`, in a bidi paragraph too. **Where nothing states
+`w:szCs`** (run, styles, document defaults) a complex-script run is **10pt**, whatever `w:sz`
+says: `w:sz` 40 alone is drawn at 10.08, 11.52pt a line. **An empty paragraph's mark** takes
+the cs *face* only where the mark says `w:rtl` or `w:cs` (ascii Arial, cs Calibri, 20pt: three
+lines of 24.4 against 23.0), and `w:szCs` in any `w:bidi` paragraph. **A list label in a
+`w:bidi` paragraph** takes the cs set, whatever the item's text: a level saying ascii Arial,
+cs Courier New, `w:b`, `w:sz` 40 has a 12pt regular Courier New number there and a 20pt bold
+Arial one in a left-to-right paragraph. Digits stay as typed in every run.
+`ComplexScriptFormatting` (`size`, `markAsDrawn`, `labelAsDrawn`), which
+`XsltFOFunctions.createListBlock` and `createInlineLabel` ask; `ComplexScriptFormattingTest`.
+Not built: Word draws an rtl run's Arabic upright where `w:iCs` alone is on (cs05; docx4j
+draws Arial Italic), and the full stop of a bidi label's "1." in the ascii face (cl05, cl09:
+Courier New Bold and Arial Bold; docx4j's label is one face, its line 2.2pt short).
+
 ---
 
 ## 6. Tables
