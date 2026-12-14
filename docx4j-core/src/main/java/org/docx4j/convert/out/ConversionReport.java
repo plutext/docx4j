@@ -103,6 +103,7 @@ public final class ConversionReport {
 			"render.wordart.content",         // WordArt left as text (CR-083 D9)
 			"render.picture.missing",         // a picture whose part holds no data (CR-089 class D)
 			"render.picture.linked",          // a linked picture not fetched, or whose fetch failed (CR-089 D3)
+			"render.pageborder.unsupported",  // a page border not drawn: an art border, a wave (CR-101 D1; Jason 2026-12-15)
 			PREPROCESS_FAILED,                // a preprocess step skipped, or a part the working copy lacks (CR-089 D4)
 			LIMIT_EXCEEDED,                   // an element, step or part left out where a walk passed its bound
 			STACK_OVERFLOW                    // the thread's stack ran out: no output, under either handling

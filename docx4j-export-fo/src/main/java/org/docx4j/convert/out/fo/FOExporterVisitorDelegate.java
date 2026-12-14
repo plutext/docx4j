@@ -178,6 +178,9 @@ public class FOExporterVisitorDelegate extends AbstractVisitorExporterDelegate<F
 			}
 		}
 
+		// the section's page border, in the side regions its page masters have for it (CR-101).  @since 17.3.9
+		XmlUtils.treeCopy(PageBorders.staticContent(conversionContext, sectionWrapper), currentParent);
+
 		// <fo:static-content flow-name="xsl-footnote-separator">
 		if (XsltCommonFunctions.hasFootnotesPart(conversionContext)) {
 			Element separatorContent = document.createElementNS(XSL_FO, "static-content");

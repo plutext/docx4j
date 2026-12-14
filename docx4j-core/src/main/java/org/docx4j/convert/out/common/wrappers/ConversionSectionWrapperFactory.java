@@ -131,6 +131,19 @@ public class ConversionSectionWrapperFactory {
 	 */
 	public static ConversionSectionWrappers process(WordprocessingMLPackage wmlPackage, boolean dummySections,
 			boolean dummyPageNumbering, boolean rightMarginParts) throws Docx4JException {
+		return process(wmlPackage, dummySections, dummyPageNumbering, rightMarginParts, false);
+	}
+
+	/**
+	 * @param borderParts whether a merged continuous section whose page border ({@code w:pgBorders}) differs from the
+	 *        part before's is a part with page masters of its own, as one whose vertical margins differ is: for a
+	 *        conversion that picks a page's masters by the section owning its first line, whose border Word draws on
+	 *        the page (CR-101 &#xa7;1, round page-borders-cont).  Under offsetFrom text the border is placed from the
+	 *        section's margins, so its left and right margins count then too.
+	 * @since 17.3.9
+	 */
+	public static ConversionSectionWrappers process(WordprocessingMLPackage wmlPackage, boolean dummySections,
+			boolean dummyPageNumbering, boolean rightMarginParts, boolean borderParts) throws Docx4JException {
 		
 		List<ConversionSectionWrapper> conversionSections = null;
 		Document document = wmlPackage.getMainDocumentPart().getContents();
@@ -147,7 +160,7 @@ public class ConversionSectionWrapperFactory {
 		}
 		else {
 			conversionSections = processComplete(wmlPackage, document, rels, evenAndOddHeaders, dummyPageNumbering,
-					rightMarginParts);
+					rightMarginParts, borderParts);
 		}
 		return new ConversionSectionWrappers(conversionSections);				
 	}
@@ -229,6 +242,15 @@ public class ConversionSectionWrapperFactory {
 	protected static List<ConversionSectionWrapper> processComplete(WordprocessingMLPackage wmlPackage, Document document, 
 			RelationshipsPart rels, BooleanDefaultTrue evenAndOddHeaders, boolean dummyPageNumbering,
 			boolean rightMarginParts) {
+		return processComplete(wmlPackage, document, rels, evenAndOddHeaders, dummyPageNumbering, rightMarginParts,
+				false);
+	}
+
+	/** @param borderParts see {@link #process(WordprocessingMLPackage, boolean, boolean, boolean, boolean)}
+	 *  @since 17.3.9 */
+	protected static List<ConversionSectionWrapper> processComplete(WordprocessingMLPackage wmlPackage, Document document, 
+			RelationshipsPart rels, BooleanDefaultTrue evenAndOddHeaders, boolean dummyPageNumbering,
+			boolean rightMarginParts, boolean borderParts) {
 		
 		log.debug("starting");
 
@@ -378,7 +400,7 @@ public class ConversionSectionWrapperFactory {
 							Merged merged = spanColumnParts(sectionContent, columnParts, ppr.getSectPr(),
 									columnParts.isEmpty() ? null
 											: new HeaderFooterPolicy(ppr.getSectPr(), partHF, rels, evenAndOddHeaders, true),
-									rightMarginParts);
+									rightMarginParts, borderParts);
 							currentSectionWrapper = createSectionWrapper(
 									ppr.getSectPr(), previousHF, rels, evenAndOddHeaders,
 									++conversionSectionIndex, sectionContent, dummyPageNumbering,
@@ -393,6 +415,8 @@ public class ConversionSectionWrapperFactory {
 							usePartMargins(currentSectionWrapper, merged.marginRef, merged.verticalMarginRef);
 							currentSectionWrapper.setPartVerticalMargins(merged.partMasters);
 							currentSectionWrapper.setPartHeaderFooterPolicies(merged.partHFs);
+							currentSectionWrapper.setPartSectPrs(merged.partSectPrs);
+							currentSectionWrapper.setFirstPartSectPr(merged.verticalMarginRef);
 							currentSectionWrapper.setPartPageStarts(merged.partStarts);
 							conversionSections.add(currentSectionWrapper);
 							previousHF = currentSectionWrapper.getHeaderFooterPolicy();
@@ -424,7 +448,7 @@ public class ConversionSectionWrapperFactory {
 		Merged merged = spanColumnParts(sectionContent, columnParts, document.getBody().getSectPr(),
 				columnParts.isEmpty() ? null
 						: new HeaderFooterPolicy(document.getBody().getSectPr(), partHF, rels, evenAndOddHeaders, true),
-				rightMarginParts);
+				rightMarginParts, borderParts);
 		currentSectionWrapper = createSectionWrapper(
 				document.getBody().getSectPr(), previousHF, rels, evenAndOddHeaders,
 				++conversionSectionIndex, sectionContent, dummyPageNumbering, thisSectionStartsPage);
@@ -436,6 +460,8 @@ public class ConversionSectionWrapperFactory {
 		usePartMargins(currentSectionWrapper, merged.marginRef, merged.verticalMarginRef);
 		currentSectionWrapper.setPartVerticalMargins(merged.partMasters);
 		currentSectionWrapper.setPartHeaderFooterPolicies(merged.partHFs);
+		currentSectionWrapper.setPartSectPrs(merged.partSectPrs);
+		currentSectionWrapper.setFirstPartSectPr(merged.verticalMarginRef);
 		currentSectionWrapper.setPartPageStarts(merged.partStarts);
 		conversionSections.add(currentSectionWrapper);
 		return conversionSections;
@@ -919,19 +945,23 @@ public class ConversionSectionWrapperFactory {
 		/** the page number each merged part restarts at, by part number, or null where nothing
 		 *  is merged.  @since 17.3.1 */
 		final java.util.Map<Integer, Integer> partStarts;
+		/** the w:sectPr of each part in partMasters, by part number (partTags).  @since 17.3.9 */
+		final java.util.Map<Integer, SectPr> partSectPrs;
 		Merged(int cols, SectPr marginRef, SectPr verticalMarginRef) {
-			this(cols, marginRef, verticalMarginRef, null, null, null);
+			this(cols, marginRef, verticalMarginRef, null, null, null, null);
 		}
 		Merged(int cols, SectPr marginRef, SectPr verticalMarginRef,
 				java.util.Map<Integer, SectPr.PgMar> partMasters,
 				java.util.Map<Integer, HeaderFooterPolicy> partHFs,
-				java.util.Map<Integer, Integer> partStarts) {
+				java.util.Map<Integer, Integer> partStarts,
+				java.util.Map<Integer, SectPr> partSectPrs) {
 			this.cols = cols;
 			this.marginRef = marginRef;
 			this.verticalMarginRef = verticalMarginRef;
 			this.partMasters = partMasters;
 			this.partHFs = partHFs;
 			this.partStarts = partStarts;
+			this.partSectPrs = partSectPrs;
 		}
 	}
 
@@ -1017,9 +1047,10 @@ public class ConversionSectionWrapperFactory {
 	 * @since 17.0.5
 	 */
 	/** @param lastHF the last part's own headers and footers, or null where nothing is merged
-	 *  @param rightMarginParts see {@link #process(WordprocessingMLPackage, boolean, boolean, boolean)} */
+	 *  @param rightMarginParts see {@link #process(WordprocessingMLPackage, boolean, boolean, boolean)}
+	 *  @param borderParts see {@link #process(WordprocessingMLPackage, boolean, boolean, boolean, boolean)} */
 	private static Merged spanColumnParts(List<Object> content, List<MergedPart> columnParts, SectPr lastSectPr,
-			HeaderFooterPolicy lastHF, boolean rightMarginParts) {
+			HeaderFooterPolicy lastHF, boolean rightMarginParts, boolean borderParts) {
 
 		// the parts of the page-sequence, in order, each with its own sectPr
 		List<List<Object>> parts = new ArrayList<List<Object>>();
@@ -1084,13 +1115,14 @@ public class ConversionSectionWrapperFactory {
 		 * masters of their own.  @since 17.3.1 */
 		java.util.Map<Integer, SectPr.PgMar> partMasters = new java.util.LinkedHashMap<Integer, SectPr.PgMar>();
 		java.util.Map<Integer, HeaderFooterPolicy> partHFs = new java.util.LinkedHashMap<Integer, HeaderFooterPolicy>();
-		String[] partTags = partTags(sectPrs, hfs, partMasters, partHFs, rightMarginParts);
+		java.util.Map<Integer, SectPr> partSectPrs = new java.util.LinkedHashMap<Integer, SectPr>();
+		String[] partTags = partTags(sectPrs, hfs, partMasters, partHFs, partSectPrs, rightMarginParts, borderParts);
 		java.util.Map<Integer, Integer> partStarts = new java.util.LinkedHashMap<Integer, Integer>();
 		for (int i = 0; i < sectPrs.size(); i++) {
 			if (pageStart(sectPrs.get(i)) != null) partStarts.put(i + 1, pageStart(sectPrs.get(i)));
 		}
 		if (uniformCols && sameMargins && !asTables && !split && partMasters.isEmpty()) {
-			return new Merged(max, ref, sectPrs.get(0), partMasters, partHFs, partStarts);
+			return new Merged(max, ref, sectPrs.get(0), partMasters, partHFs, partStarts, partSectPrs);
 		}
 
 		List<Object> result = new ArrayList<Object>();
@@ -1100,7 +1132,7 @@ public class ConversionSectionWrapperFactory {
 		}
 		content.clear();
 		content.addAll(result);
-		return new Merged(max, ref, sectPrs.get(0), partMasters, partHFs, partStarts);
+		return new Merged(max, ref, sectPrs.get(0), partMasters, partHFs, partStarts, partSectPrs);
 	}
 
 	/**
@@ -1111,20 +1143,21 @@ public class ConversionSectionWrapperFactory {
 	 * {@code partMasters}, and its headers and footers into {@code partHFs} where they are not
 	 * the first part's.  The first part is never tagged: its values and headers are the
 	 * page-sequence's own (usePartMargins).  With {@code rightMarginParts}, a part whose right
-	 * margin differs is tagged too (17.3.9).  @since 17.3.1
+	 * margin differs is tagged too (17.3.9), and with {@code borderParts} a part whose page border differs (CR-101).
+	 * Each named part's w:sectPr goes into {@code partSectPrs}.  @since 17.3.1
 	 */
 	private static String[] partTags(List<SectPr> sectPrs, List<HeaderFooterPolicy> hfs,
 			java.util.Map<Integer, SectPr.PgMar> partMasters, java.util.Map<Integer, HeaderFooterPolicy> partHFs,
-			boolean rightMarginParts) {
+			java.util.Map<Integer, SectPr> partSectPrs, boolean rightMarginParts, boolean borderParts) {
 		String[] tags = new String[sectPrs.size()];
 		int current = 0;
 		for (int i = 1; i < sectPrs.size(); i++) {
 			Integer restart = pageStart(sectPrs.get(i));
-			boolean same = samePart(sectPrs, hfs, i, current, rightMarginParts);
+			boolean same = samePart(sectPrs, hfs, i, current, rightMarginParts, borderParts);
 			if (same && restart == null) continue;
 			int m = 0;
 			if (same) m = current;
-			else while (!samePart(sectPrs, hfs, i, m, rightMarginParts)) m++;
+			else while (!samePart(sectPrs, hfs, i, m, rightMarginParts, borderParts)) m++;
 			// A part restarting its page numbers is tagged even where its masters are the
 			// part before's: the renderer's restart (fork CR-017.2) sits on the part's marker.
 			// Its own number keeps two restarting parts in a row apart, and "r" says the tag
@@ -1133,6 +1166,7 @@ public class ConversionSectionWrapperFactory {
 			tags[i] = TAG_PART + "=" + (m + 1)
 					+ (restart == null ? "" : "," + restart + "," + (i + 1) + (same ? ",r" : ""));
 			partMasters.put(m + 1, sectPrs.get(m) == null ? null : sectPrs.get(m).getPgMar());
+			partSectPrs.put(m + 1, sectPrs.get(m));
 			if (!sameHeadersAndFooters(hfs.get(m), hfs.get(0))) partHFs.put(m + 1, hfs.get(m));
 			current = m;
 		}
@@ -1140,12 +1174,45 @@ public class ConversionSectionWrapperFactory {
 	}
 
 	/** Whether parts i and j need the same page masters: their vertical margins and their own
-	 *  headers and footers agree, and with {@code rightMarginParts} their right margins. */
+	 *  headers and footers agree, with {@code rightMarginParts} their right margins, and with
+	 *  {@code borderParts} their page borders ({@link #pageBorderKey}). */
 	private static boolean samePart(List<SectPr> sectPrs, List<HeaderFooterPolicy> hfs, int i, int j,
-			boolean rightMarginParts) {
+			boolean rightMarginParts, boolean borderParts) {
 		return verticalMargins(sectPrs.get(i)).equals(verticalMargins(sectPrs.get(j)))
 				&& sameHeadersAndFooters(hfs.get(i), hfs.get(j))
-				&& (!rightMarginParts || marginRight(sectPrs.get(i)) == marginRight(sectPrs.get(j)));
+				&& (!rightMarginParts || marginRight(sectPrs.get(i)) == marginRight(sectPrs.get(j)))
+				&& (!borderParts || pageBorderKey(sectPrs.get(i)).equals(pageBorderKey(sectPrs.get(j))));
+	}
+
+	/**
+	 * A part's page border as one key: "" for none; otherwise its attributes and sides, and, where it is placed from
+	 * the text (w:offsetFrom text, the default), the left and right margins it is placed from (CR-101: Word draws a
+	 * page's border at the margins of the section owning its first line, round page-borders-cont's wpc04).
+	 * @since 17.3.9
+	 */
+	static String pageBorderKey(SectPr sectPr) {
+		if (sectPr == null || sectPr.getPgBorders() == null) return "";
+		SectPr.PgBorders b = sectPr.getPgBorders();
+		StringBuilder key = new StringBuilder();
+		boolean any = false;
+		for (org.docx4j.wml.CTBorder side : new org.docx4j.wml.CTBorder[] { b.getTop(), b.getLeft(), b.getBottom(),
+				b.getRight() }) {
+			if (side == null || side.getVal() == null || side.getVal() == org.docx4j.wml.STBorder.NONE
+					|| side.getVal() == org.docx4j.wml.STBorder.NIL) {
+				key.append("-;");
+				continue;
+			}
+			any = true;
+			key.append(side.getVal()).append(',').append(side.getSz()).append(',').append(side.getSpace()).append(',')
+					.append(side.getColor()).append(',').append(side.isShadow()).append(',').append(side.isFrame())
+					.append(';');
+		}
+		if (!any) return "";
+		key.append(b.getOffsetFrom()).append(',').append(b.getDisplay()).append(',').append(b.getZOrder());
+		if (b.getOffsetFrom() != org.docx4j.wml.STPageBorderOffset.PAGE) {
+			key.append(',').append(marginLeft(sectPr)).append(',').append(marginRight(sectPr));
+		}
+		return key.toString();
 	}
 
 	/** Whether two parts show the same header and footer parts on each kind of page (the

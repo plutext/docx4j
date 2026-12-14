@@ -400,7 +400,25 @@ public class FOConversionContext extends AbstractWmlConversionContext {
 	public FORenderer getFORenderer() {
 		return foRenderer;
 	}
-	
+
+	/** The page borders' regions on each section's page masters, as {@link PageBorders} built them: region name to
+	 *  what is drawn there.  @since 17.3.9 */
+	private final Map<ConversionSectionWrapper, Map<String, List<PageBorders.Piece>>> pageBorderRegions =
+			new java.util.IdentityHashMap<ConversionSectionWrapper, Map<String, List<PageBorders.Piece>>>();
+
+	/** @since 17.3.9 (CR-101) */
+	Map<ConversionSectionWrapper, Map<String, List<PageBorders.Piece>>> getPageBorderRegions() {
+		return pageBorderRegions;
+	}
+
+	/** The sections whose page border PageBorders has reported, so that it reports each once a conversion. */
+	private final java.util.Set<String> pageBordersReported = new java.util.HashSet<String>();
+
+	/** @since 17.3.9 (CR-101) */
+	java.util.Set<String> getPageBordersReported() {
+		return pageBordersReported;
+	}
+
 	/** If it is a 2 pass generation, the xslfo document can't be generated independently of 
 	 *  a rendering step. Some APIs return a xslfo document without rendering it (XSLFOExporterNonXSLT,
 	 *  Conversion.outputXSLFO), for this cases this method ensures, that the document doesn't require

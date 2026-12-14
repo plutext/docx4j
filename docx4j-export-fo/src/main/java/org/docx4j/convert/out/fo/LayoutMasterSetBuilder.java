@@ -98,6 +98,8 @@ public class LayoutMasterSetBuilder {
 		{
 			measured = fixExtents( lms, context, true);
 			addMirroredEvenMasters( lms, context );
+			// after the extents and the mirrored twins: a first-page twin is a copy of a measured master (CR-101)
+			PageBorders.addToMasters( lms, context );
 		}
 		
 		org.w3c.dom.Document document = XmlUtils.marshaltoW3CDomDocument(lms, Context.getXslFoContext() );
@@ -332,6 +334,8 @@ public class LayoutMasterSetBuilder {
 		for (int i = 0; i < spms.getLength(); i++) {
 			org.w3c.dom.Element spm = (org.w3c.dom.Element) spms.item(i);
 			String name = spm.getAttribute("master-name");
+			// a page border's first-page twin (PageBorders) has its master's regions, as a mirrored twin has
+			if (name.endsWith(PageBorders.FIRST_SUFFIX)) name = name.substring(0, name.length() - PageBorders.FIRST_SUFFIX.length());
 			if (name.endsWith("-mirrored")) name = name.substring(0, name.length() - "-mirrored".length());
 			for (org.w3c.dom.Node n = spm.getFirstChild(); n != null; n = n.getNextSibling()) {
 				if (!(n instanceof org.w3c.dom.Element)) continue;
@@ -379,6 +383,7 @@ public class LayoutMasterSetBuilder {
 		{
 			measured = fixExtents( lms, context, false);
 			addMirroredEvenMasters( lms, context );
+			PageBorders.addToMasters( lms, context );
 		}
 		
 		org.w3c.dom.Document document = XmlUtils.marshaltoW3CDomDocument(lms, Context.getXslFoContext() );
@@ -625,15 +630,27 @@ public class LayoutMasterSetBuilder {
 	 * @since 17.1.0
 	 */
 	private static SimplePageMaster mirrorOf(SimplePageMaster src) {
+		return copyOf(src, src.getMasterName() + "-mirrored", true);
+	}
+
+	/**
+	 * A copy of this page master named {@code name}, its left and right margins the other way round where
+	 * {@code swap} ({@link #mirrorOf}); built as mirrorOf builds its copy, keeping the region names, and the
+	 * header's and footer's indents where not swapped.  A page border's first-page twin is one (CR-101,
+	 * {@link PageBorders}).
+	 *
+	 * @since 17.3.9
+	 */
+	static SimplePageMaster copyOf(SimplePageMaster src, String name, boolean swap) {
 
 		SimplePageMaster mirror = getFactory().createSimplePageMaster();
-		mirror.setMasterName(src.getMasterName() + "-mirrored");
+		mirror.setMasterName(name);
 		mirror.setPageHeight(src.getPageHeight());
 		mirror.setPageWidth(src.getPageWidth());
 		mirror.setMarginTop(src.getMarginTop());
 		mirror.setMarginBottom(src.getMarginBottom());
-		mirror.setMarginLeft(src.getMarginRight());
-		mirror.setMarginRight(src.getMarginLeft());
+		mirror.setMarginLeft(swap ? src.getMarginRight() : src.getMarginLeft());
+		mirror.setMarginRight(swap ? src.getMarginLeft() : src.getMarginRight());
 
 		RegionBody srcBody = src.getRegionBody();
 		if (srcBody!=null) {
@@ -652,6 +669,10 @@ public class LayoutMasterSetBuilder {
 			RegionBefore rBefore = getFactory().createRegionBefore();
 			rBefore.setRegionName(src.getRegionBefore().getRegionName());
 			rBefore.setExtent(src.getRegionBefore().getExtent());
+			if (!swap) {
+				rBefore.setStartIndent(src.getRegionBefore().getStartIndent());
+				rBefore.setEndIndent(src.getRegionBefore().getEndIndent());
+			}
 			mirror.setRegionBefore(rBefore);
 		}
 		if (src.getRegionAfter()!=null) {
@@ -659,6 +680,10 @@ public class LayoutMasterSetBuilder {
 			rAfter.setRegionName(src.getRegionAfter().getRegionName());
 			rAfter.setExtent(src.getRegionAfter().getExtent());
 			rAfter.setDisplayAlign(src.getRegionAfter().getDisplayAlign());
+			if (!swap) {
+				rAfter.setStartIndent(src.getRegionAfter().getStartIndent());
+				rAfter.setEndIndent(src.getRegionAfter().getEndIndent());
+			}
 			mirror.setRegionAfter(rAfter);
 		}
 		return mirror;
@@ -794,7 +819,7 @@ public class LayoutMasterSetBuilder {
 	
 	
 	/** @since 17.1.0 */
-	private static boolean settingIsOn(AbstractWmlConversionContext context, String name) {
+	static boolean settingIsOn(AbstractWmlConversionContext context, String name) {
 		try {
 			org.docx4j.openpackaging.parts.WordprocessingML.DocumentSettingsPart dsp =
 					context.getWmlPackage().getMainDocumentPart().getDocumentSettingsPart();
@@ -848,6 +873,35 @@ public class LayoutMasterSetBuilder {
 		}
 	}
 
+	/**
+	 * The left and right margins, twips, of a page of this section: w:pgMar's, swapped on an even page under
+	 * w:mirrorMargins, the gutter added to the binding edge.  What the text is set from, and what a page border
+	 * placed from the text is placed from (CR-101).
+	 *
+	 * @since 17.3.9 (until then inline in createSimplePageMaster, since 17.1.0)
+	 */
+	static int[] horizontalMarginsTwips(PageDimensions page, boolean gutterAtTop, boolean mirrorMargins,
+			boolean evenPage) {
+		int gutterTwips = page.getGutter();
+		boolean gutterOnRight = !gutterAtTop && mirrorMargins && evenPage;
+
+		/* w:settings/w:mirrorMargins: Word calls w:pgMar/@w:left the inside margin and
+		 * @w:right the outside one, so on an even (left-hand) page they swap - and the
+		 * binding edge, which is what @w:gutter widens, swaps with them.  Measured
+		 * against Word 365 on a document whose three sectPr all say w:left="2268"
+		 * w:right="1418": Word's even pages start at x=70.8 (the 1418-twip margin) and
+		 * ours at 113.4 - 42.6pt out, on half the document's 42 pages.  @since 17.1.0 */
+		boolean mirrored = mirrorMargins && evenPage;
+		int insideTwips = page.getPgMar().getLeft().intValue();
+		int outsideTwips = page.getPgMar().getRight().intValue();
+
+		int marginLeftTwips = (mirrored ? outsideTwips : insideTwips)
+				+ ((gutterAtTop || gutterOnRight) ? 0 : gutterTwips);
+		int marginRightTwips = (mirrored ? insideTwips : outsideTwips)
+				+ (gutterOnRight ? gutterTwips : 0);
+		return new int[] { marginLeftTwips, marginRightTwips };
+	}
+
 	private static SimplePageMaster createSimplePageMaster( 
 			String masterName, PageDimensions page, String appendRegionName, 
 			boolean needBefore, boolean needAfter,
@@ -887,22 +941,9 @@ public class LayoutMasterSetBuilder {
 		 * x=70.9 (851 + 567 twips) where ours was at 42.5, -28.35pt on 222 pages.
 		 * @since 17.1.0 */
 		int gutterTwips = page.getGutter();
-		boolean gutterOnRight = !gutterAtTop && mirrorMargins && evenPage;
-
-		/* w:settings/w:mirrorMargins: Word calls w:pgMar/@w:left the inside margin and
-		 * @w:right the outside one, so on an even (left-hand) page they swap - and the
-		 * binding edge, which is what @w:gutter widens, swaps with them.  Measured
-		 * against Word 365 on a document whose three sectPr all say w:left="2268"
-		 * w:right="1418": Word's even pages start at x=70.8 (the 1418-twip margin) and
-		 * ours at 113.4 - 42.6pt out, on half the document's 42 pages.  @since 17.1.0 */
-		boolean mirrored = mirrorMargins && evenPage;
-		int insideTwips = page.getPgMar().getLeft().intValue();
-		int outsideTwips = page.getPgMar().getRight().intValue();
-
-		int marginLeftTwips = (mirrored ? outsideTwips : insideTwips)
-				+ ((gutterAtTop || gutterOnRight) ? 0 : gutterTwips);
-		int marginRightTwips = (mirrored ? insideTwips : outsideTwips)
-				+ (gutterOnRight ? gutterTwips : 0);
+		int[] horizontal = horizontalMarginsTwips(page, gutterAtTop, mirrorMargins, evenPage);
+		int marginLeftTwips = horizontal[0];
+		int marginRightTwips = horizontal[1];
 
 		/* A section whose w:cols declares a single w:col narrower than the margin box
 		 * uses that width for its text: measured on a document whose margin box is

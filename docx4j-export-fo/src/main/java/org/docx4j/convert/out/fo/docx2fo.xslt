@@ -297,6 +297,9 @@
 					<xsl:with-param name="n" select="java:org.docx4j.convert.out.fo.XsltFOFunctions.partStaticContentCount($conversionContext)"/>
 				</xsl:call-template>
 
+				<!-- the section's page border, in the side regions its page masters have for it (CR-101, PageBorders) -->
+				<xsl:copy-of select="java:org.docx4j.convert.out.fo.PageBorders.staticContent($conversionContext)" />
+
 				<!-- start fo:flow
 					each flow is targeted
 					at one (and only one) of the following:

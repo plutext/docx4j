@@ -137,4 +137,42 @@ public class ConversionSectionWrapper extends SectionWrapper {
 		this.partVerticalMargins = partVerticalMargins == null
 				? java.util.Collections.<Integer, SectPr.PgMar>emptyMap() : partVerticalMargins;
 	}
+
+	/** The w:sectPr of each part in {@link #getPartVerticalMargins()}, by the same part number.  @since 17.3.9 */
+	protected java.util.Map<Integer, SectPr> partSectPrs = java.util.Collections.emptyMap();
+
+	/**
+	 * The w:sectPr of each part of a merged run that has page masters of its own ({@link #getPartVerticalMargins()}),
+	 * by the same part number: what else its pages take from the section owning their first line, such as its page
+	 * border and the margins that border is placed from (CR-101).  Empty where nothing is merged.
+	 *
+	 * @since 17.3.9
+	 */
+	public java.util.Map<Integer, SectPr> getPartSectPrs() {
+		return partSectPrs;
+	}
+
+	/** @since 17.3.9 */
+	public void setPartSectPrs(java.util.Map<Integer, SectPr> partSectPrs) {
+		this.partSectPrs = partSectPrs == null ? java.util.Collections.<Integer, SectPr>emptyMap() : partSectPrs;
+	}
+
+	/** The w:sectPr of a merged run's first part, or null.  @since 17.3.9 */
+	protected SectPr firstPartSectPr = null;
+
+	/**
+	 * Where this page-sequence is a merged run of continuous sections, the w:sectPr of its first part: the section its
+	 * own page masters stand for, whose page border its pages show (CR-101); {@link #getSectPr()} is the run's last.
+	 * Null where nothing is merged.
+	 *
+	 * @since 17.3.9
+	 */
+	public SectPr getFirstPartSectPr() {
+		return firstPartSectPr;
+	}
+
+	/** @since 17.3.9 */
+	public void setFirstPartSectPr(SectPr firstPartSectPr) {
+		this.firstPartSectPr = firstPartSectPr;
+	}
 }
