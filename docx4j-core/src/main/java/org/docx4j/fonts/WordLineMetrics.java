@@ -359,22 +359,36 @@ public final class WordLineMetrics {
 	 * @since 17.3.9
 	 */
 	public static boolean wordForMacCanFetch(String family) {
-		family = plain(family);
-		return family != null && MAC_CLOUD_FAMILIES.get().contains(family.trim().toLowerCase(java.util.Locale.ROOT));
+		return cloudFamilyClass(family) != null;
 	}
 
-	private static final java.util.function.Supplier<java.util.Set<String>> MAC_CLOUD_FAMILIES = new java.util.function.Supplier<java.util.Set<String>>() {
-		private volatile java.util.Set<String> families;
-		public java.util.Set<String> get() {
+	/**
+	 * The class Office's cloud font catalogue gives this family, by the PANOSE of its regular face:
+	 * {@code sans}, {@code serif}, {@code mono}, {@code script}, {@code decorative}, or {@code other} where the
+	 * catalogue's PANOSE classifies nothing (Roboto's is 2 0 0 0 ..); null for a family the catalogue lacks.
+	 * {@link Mapper#addCloudFamilySubstitutes} chooses a stand-in by it.
+	 *
+	 * @since 17.3.9
+	 */
+	public static String cloudFamilyClass(String family) {
+		family = plain(family);
+		return family == null ? null : MAC_CLOUD_FAMILIES.get().get(family.trim().toLowerCase(java.util.Locale.ROOT));
+	}
+
+	private static final java.util.function.Supplier<Map<String, String>> MAC_CLOUD_FAMILIES = new java.util.function.Supplier<Map<String, String>>() {
+		private volatile Map<String, String> families;
+		public Map<String, String> get() {
 			if (families == null) {
-				java.util.Set<String> s = new java.util.HashSet<>();
+				Map<String, String> s = new java.util.HashMap<>();
 				try (InputStream is = WordLineMetrics.class.getResourceAsStream("word-for-mac-cloud-families.txt")) {
 					if (is != null) {
 						java.io.BufferedReader r = new java.io.BufferedReader(
 								new java.io.InputStreamReader(is, java.nio.charset.StandardCharsets.UTF_8));
 						for (String line = r.readLine(); line != null; line = r.readLine()) {
 							line = line.trim().toLowerCase(java.util.Locale.ROOT);
-							if (line.length() > 0 && !line.startsWith("#")) s.add(line);
+							if (line.length() == 0 || line.startsWith("#")) continue;
+							int tab = line.indexOf('\t'); // family, tab, class
+							s.put(tab < 0 ? line : line.substring(0, tab).trim(), tab < 0 ? "other" : line.substring(tab + 1).trim());
 						}
 					}
 				} catch (Exception e) {

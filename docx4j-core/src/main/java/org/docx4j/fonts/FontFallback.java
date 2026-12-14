@@ -434,6 +434,17 @@ public class FontFallback {
 		}
 	}
 
+	/** The first of a class's default faces this machine has (Arimo, Tinos, Cousine and what follows them);
+	 *  null for an unknown class or where it has none.  @since 17.3.9 */
+	static PhysicalFont defaultFaceOf(FontClass fontClass) {
+		if (fontClass==null) return null;
+		for (String candidate : defaultsFor(fontClass)) {
+			PhysicalFont pf = PhysicalFonts.get(candidate);
+			if (pf!=null) return pf;
+		}
+		return null;
+	}
+
 	/**
 	 * A physical font of this document font's class, without regard to what it can
 	 * render.  Used where the characters in question are Latin (or Greek/Cyrillic),

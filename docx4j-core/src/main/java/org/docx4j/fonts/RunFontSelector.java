@@ -1247,7 +1247,9 @@ public class RunFontSelector {
     	// name: docx4j on a Mac cannot read every face macOS has, and one it cannot (Didot, Hoefler Text) is
     	// to it an unknown font, aliased to Cambria's line by Word's default.  @since 17.3.9
     	if (macTarget && WordLineMetrics.macKnows(documentFontName)) family = documentFontName.trim();
-    	boolean named = family!=null && family.equalsIgnoreCase(documentFontName.trim());
+    	// (a list written as the name names its first family: Mapper.wordFamilyOf)
+    	boolean named = family!=null && (family.equalsIgnoreCase(documentFontName.trim())
+    			|| family.equalsIgnoreCase(Mapper.wordFamilyOf(documentFontName)));
     	// a font docx4j resolved through the document's w:altName is one Word is not fetching
     	Mapper mapper = wordMLPackage==null ? null : wordMLPackage.getFontMapper();
     	FontDecision decision = mapper==null ? null : mapper.getDecision(documentFontName);

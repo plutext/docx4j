@@ -950,6 +950,148 @@ public abstract class Mapper {
     }
 
     /**
+     * The family a font name is to Word: the name itself, or - a list of families written as the name, the CSS
+     * {@code font-family} value an HTML converter copies into {@code w:rFonts} - its first item, as written.
+     *
+     * <p>Measured on Word's own PDFs of two bench documents (neurotic_docx_bench convert_1000, Word for Mac
+     * 16.115; the first also on Word for Windows, gate x800): runs naming {@code Roboto, sans-serif} are drawn
+     * in Roboto (1cd4f9ee6c: Word fetches it from Office's cloud fonts), and runs naming
+     * {@code "Calibri", Arial, sans-serif} in Cambria (d9cd734a9d; probe fa33) - the first item there is
+     * {@code "Calibri"} with its quotation marks, a font nobody has, and the items after it are not read.</p>
+     *
+     * @since 17.3.9
+     */
+    public static String wordFamilyOf(String documentFontName) {
+    	if (documentFontName==null) return null;
+    	int comma = documentFontName.indexOf(',');
+    	String first = comma<0 ? documentFontName : documentFontName.substring(0, comma);
+    	return first.trim();
+    }
+
+    /**
+     * A font which is not an absent one to Word, though this machine lacks it: a family of Office's cloud font
+     * catalogue ({@link WordLineMetrics#cloudFamilyClass}), which Word downloads when a run names it, and the
+     * first family of a list written as the name ({@link #wordFamilyOf}).  Word's PDF has the face itself, so
+     * its Cambria or Calibri for a font it cannot find ({@link #addWordDefaultSubstitutes}) is the wrong
+     * answer here; docx4j draws a stand-in of the face's own class:
+     *
+     * <pre>
+     *   sans          Arial, or its stand-in             script, decorative   Calibri, or its stand-in
+     *   serif         Times New Roman, or its stand-in   other                what the name says (Roboto: a
+     *   mono          Courier New, or its stand-in                            sans), else left to the later passes
+     * </pre>
+     *
+     * <p>Measured: gate x800 (Linux, Windows target, Word for Windows' PDFs), bench 1cd4f9ee6c, whose runs name
+     * {@code Roboto, sans-serif} with no fontTable entry: line parity 1.0 drawn in Arimo, 0.5 in the Cambria
+     * the absent-face rule gave the name once the list was no longer read as a class word (17.3.9).  The
+     * bench's oracle Mac draws the named face for Roboto (10 documents), Lato, Open Sans, Source Sans Pro and
+     * Segoe UI alike.  Both targets.</p>
+     *
+     * <p>After the document's own {@code w:altName} and Word's name substitutes, before the class and
+     * Word-default passes.  A list's first family which the machine has, or which this mapper already maps,
+     * is that face.  The line is the family's own where the line table has it (the alias is registered for a
+     * list); it is not a font Word substitutes.</p>
+     *
+     * <p><b>Before the {@code w:altName} pass</b>: Word does not reach for the alternate of a font it can fetch.
+     * Bench 5203829c7a names Roboto, whose fontTable entry says {@code w:altName="Times New Roman"}: Word for
+     * Mac's PDF is Roboto, 14.08pt a line at 12pt (Roboto's hhea box); docx4j drew Times New Roman.  One
+     * document says otherwise about the <em>line</em>, and is left wrong by this: b7f325bd51's Noto Sans
+     * (altName Arial) is Noto Sans glyphs on Arial's line in Word's PDF (17.28pt at 15pt, where Noto Sans's
+     * own is 20.43), beside Lato (altName Arial too) on Lato's own line - what the probe round saw on the run
+     * in which Word was still fetching Noto Sans, its lines Arial's until the face was cached.</p>
+     *
+     * @since 17.3.9
+     */
+    public void addCloudFamilySubstitutes(Set<String> documentFontNames) {
+
+    	if (documentFontNames==null) return;
+    	for (String documentFontName : documentFontNames) {
+
+    		if (documentFontName==null || documentFontName.trim().length()==0) continue;
+    		if (get(documentFontName)!=null) continue;
+    		if (isEmbedded(documentFontName)) continue;
+    		if (PhysicalFonts.get(documentFontName)!=null) continue;
+
+    		String family = wordFamilyOf(documentFontName);
+    		boolean list = !family.equalsIgnoreCase(documentFontName.trim());
+    		if (family.length()==0) continue;
+    		// the first item as written is the name: with its quotation marks it is a font nobody has, Word's
+    		// absent face (bench d9cd734a9d, probe fa33: Cambria), whatever family the marks enclose
+    		if (family.indexOf('"')>=0 || family.indexOf('\'')>=0) continue;
+    		String cloudClass = WordLineMetrics.cloudFamilyClass(family);
+    		if (!list && cloudClass==null) continue;
+    		if (CLOUD_FAMILIES_LEFT.contains(family.toLowerCase())) continue;
+
+    		PhysicalFont pf = null;
+    		String via = null;
+    		if (list) {
+    			// the first family as any document font: mapped already, or installed
+    			pf = get(family);
+    			if (pf==null) pf = PhysicalFonts.get(family);
+    			if (pf!=null) via = "the first family of the list, " + family;
+    		}
+    		// a family docx4j leaves to the document default on purpose (a condensed face, the measured
+    		// exceptions) stays there, cloud font or not
+    		if (pf==null && FontFallback.leftToTheDocumentDefault(family)) continue;
+    		if (pf==null) {
+    			// what docx4j's own tables say of the family comes first: FontSubstitutions.xml's list for it is
+    			// ordered by closeness, and it is what the class pass gives the name where it stands alone
+    			pf = FontFallback.selectByClass(family);
+    			if (pf!=null) via = "a face of the same class: " + FontFallback.substitutionClass(family);
+    		}
+    		if (pf==null && cloudClass!=null) {
+    			pf = cloudStandIn(family, cloudClass);
+    			if (pf!=null) via = "a stand-in for the Office cloud font " + family + " (" + cloudClass + ")";
+    		}
+    		if (pf==null) continue;
+    		put(documentFontName, pf);
+    		if (list) registerLineMetricsAlias(documentFontName, family);
+    		decide(documentFontName, FontDecision.Source.CLASS, via, UNKNOWN_ERROR);
+    	}
+    }
+
+    /**
+     * Cloud families this pass leaves as they were, a stand-in of their class having been measured to be no
+     * better.  Source Sans Pro is a narrow humanist sans, and no face here has its widths: on the bench's
+     * oracle Mac (convert_1000, mean |baseline difference| from Word's lines, in points) 9dade723b7 is 0.23 set
+     * in Calibri (what its swiss fontTable entry gives it) and 10.2 in Arial, re-broken; 8f05cb9991 is 11.2 in
+     * Cambria (its document default), 12.5 in Arial and 23.6 in Calibri.  Lato is left by
+     * {@link FontFallback#leftToTheDocumentDefault} already.
+     */
+    private static final java.util.Set<String> CLOUD_FAMILIES_LEFT = java.util.Collections.unmodifiableSet(
+    		new java.util.HashSet<String>(java.util.Arrays.asList("source sans pro")));
+
+    /** The stand-in for a cloud family of this class ({@link #addCloudFamilySubstitutes}); null where the class
+     *  says nothing and the name does not either, or the machine has nothing of the class. */
+    private PhysicalFont cloudStandIn(String family, String cloudClass) {
+    	FontFallback.FontClass fontClass;
+    	String wordFace;
+    	if ("sans".equals(cloudClass)) {
+    		fontClass = FontFallback.FontClass.SANS; wordFace = "Arial";
+    	} else if ("serif".equals(cloudClass)) {
+    		fontClass = FontFallback.FontClass.SERIF; wordFace = "Times New Roman";
+    	} else if ("mono".equals(cloudClass)) {
+    		fontClass = FontFallback.FontClass.MONO; wordFace = "Courier New";
+    	} else if ("script".equals(cloudClass) || "decorative".equals(cloudClass)) {
+    		PhysicalFont calibri = get("Calibri");
+    		if (calibri==null) calibri = PhysicalFonts.get("Calibri");
+    		if (calibri==null) calibri = PhysicalFonts.get("Carlito Regular");
+    		if (calibri==null) calibri = PhysicalFonts.get("Carlito");
+    		return calibri;
+    	} else {
+    		// the catalogue's PANOSE classifies nothing: what the name says (Roboto, Roboto Mono, Source Serif)
+    		fontClass = FontFallback.classOf(family);
+    		wordFace = fontClass==FontFallback.FontClass.SANS ? "Arial"
+    				: fontClass==FontFallback.FontClass.SERIF ? "Times New Roman"
+    				: fontClass==FontFallback.FontClass.MONO ? "Courier New" : null;
+    		if (wordFace==null) return null;
+    	}
+    	PhysicalFont pf = get(wordFace);
+    	if (pf==null) pf = PhysicalFonts.get(wordFace);
+    	return pf!=null ? pf : FontFallback.defaultFaceOf(fontClass);
+    }
+
+    /**
      * Map whatever is still unmapped after {@link #addMetricallyCompatibleSubstitutes()}
      * to a font of the same class.
      *

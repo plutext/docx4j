@@ -437,6 +437,14 @@ public class WordprocessingMLPackage extends OpcPackage {
 			// but the substitutes are
 			fontMapper.addMetricallyCompatibleSubstitutes();
 
+			/* Then a family of Office's cloud fonts, which Word fetches and draws whatever the document's
+			 * w:altName for it says (Roboto, Open Sans, Source Sans Pro ..), and the first family of a list
+			 * written as the name ("Roboto, sans-serif"): a stand-in of the face's own class.  Before the
+			 * altName pass, since Word does not reach for the alternate of a font it can fetch (bench
+			 * 5203829c7a: Roboto with altName Times New Roman is Roboto in Word's PDF), and before such a name
+			 * is taken for a font Word cannot find.  @since 17.3.9 */
+			fontMapper.addCloudFamilySubstitutes(fontsInUse);
+
 			/* Then the document's own answer for a font this machine does not have:
 			 * w:altName in the font table (ECMA-376 17.8.3.1), which is what Word uses.
 			 * Before the class-based pass below, which is only a guess from the name.

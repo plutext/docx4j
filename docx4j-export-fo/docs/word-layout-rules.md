@@ -3352,6 +3352,27 @@ converters write into `w:rFonts`) is one unknown name, Cambria, not a list.
 `Mapper.wordDefaultFor`, `FontFallback.classFromName`;
 `MapperPrecedenceTest.anAbsentFaceIsCambriaOrCalibriByItsFamilyAlone`.
 
+**A cloud family is not an absent face.** Word downloads a family of Office's cloud font
+catalogue when a run names it, whatever the entry's `w:altName` says, and its PDF has the face
+itself: Roboto in ten bench documents, Open Sans, Source Sans Pro, Segoe UI; bench 5203829c7a's
+Roboto has `w:altName="Times New Roman"` and is Roboto, on Roboto's line (14.08pt at 12pt).
+And **a list written as the name names its first family, as written**: `Roboto, sans-serif`
+is Roboto (bench 1cd4f9ee6c, Word for Mac and for Windows), while `"Calibri", Arial,
+sans-serif` is the absent-face rule's Cambria - its first item is `"Calibri"` with the
+quotation marks, a font nobody has. So where docx4j lacks the file it draws a stand-in of the
+face's own class, by the PANOSE the catalogue gives it (`word-for-mac-cloud-families.txt`:
+family, class): sans Arial's, serif Times New Roman's, mono Courier New's, script or
+decorative Calibri's; where the catalogue's PANOSE says nothing (Roboto's is 2 0 0 0 ..) what
+docx4j's names say, else the later passes. `Mapper.addCloudFamilySubstitutes`, before the
+altName pass; `CloudFamilyStandInTest`. Gate x800 (Linux, Word for Windows' PDFs) had
+1cd4f9ee6c at 1.0 in Arimo and 0.5 in Cambria. Left as they were, measured: Lato (§5.1) and
+Source Sans Pro, a narrow face no stand-in fits (bench 9dade723b7: mean 0.23pt from Word's
+lines in Calibri, 10.2 in Arial; 8f05cb9991: 11.2 in Cambria, 12.5 in Arial, 23.6 in
+Calibri). One oracle PDF disagrees about the line: b7f325bd51's Noto Sans (altName Arial) is
+on Arial's line (17.28pt at 15pt) beside Lato on its own - the probe round saw the same on the
+run in which Word was fetching Noto Sans, and Noto Sans's own line (probe fb09, 27.36pt at
+20pt) once it was cached.
+
 **Substitutes by name.** Two absent fonts are not drawn by the family rule: **Stencil Std**
 (decorative, charset 4D) is drawn in **Impact** - the same entry under another name is
 Calibri, so it is the name - and **Kaiti TC** (auto, charset 88) in **Microsoft JhengHei**,
