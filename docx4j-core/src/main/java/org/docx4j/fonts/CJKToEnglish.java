@@ -44,6 +44,9 @@ public class CJKToEnglish {
 			return "DengXian";
 		} else if (fontName.equals("等线 Light")) {
 			return "DengXian Light";
+		} else if (fontName.equals("微软雅黑")) {
+			// a header named it so, with no fontTable entry: Word for Mac draws Microsoft YaHei (17.3.9)
+			return "Microsoft YaHei";
 		} else {
 			return null;
 		}		

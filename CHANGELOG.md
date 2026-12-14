@@ -43,6 +43,7 @@ Changes in Version 17.3.9
 - New sample `BookmarksTocUnusedDeleter` removes the `_Toc` bookmarks nothing in the document cites, such as those an earlier docx4j left, or Word leaves when a TOC is deleted.
 
 ### PDF output
+- A font named 微软雅黑 is Microsoft YaHei: a header naming it so was drawn in a fallback face though the machine had the font.
 - macOS's own faces which have no Microsoft-platform character map (Helvetica, Helvetica Neue, Times, Courier, Geneva, Monaco, Menlo, Lucida Grande, Futura, Gill Sans and more: 159 faces on macOS 26) are read, where each was "The font does not have a Unicode cmap table"; a document in Geneva was drawn in Arial on a Mac, one in Helvetica in Arimo. They are registered only where the FO renderer on the classpath loads such a font (Apache FOP to 2.11 does not, and would fail the conversion); new property `docx4j.fonts.PhysicalFonts.unicodePlatformCmap` (`true`/`false`) decides instead. macOS's Times and Courier stay unread: Word for Mac draws those two names in Times New Roman and Courier New. A font cache written by an earlier docx4j is discarded once.
 - A numbering tab's leader is drawn in Arial (or its metric clone) in every document, as Word draws it; it kept the label's face unless the document itself named Arial.
 - Arabic in Aptos (or any face whose name says nothing of its class) with no Arabic glyphs is drawn in Arial, or Times New Roman for a serif face, where the machine has them, as Word draws it: the class is read from the face itself. On a Mac it was SF Arabic, its words scattered along the line.
