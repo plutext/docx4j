@@ -4569,8 +4569,16 @@ public final class WordLayoutFixups {
 	 */
 	private static double inFlowOffset(Document doc, Element tbl) {
 		Node parent = tbl.getParentNode();
-		if (!(parent instanceof Element) || !isFo((Element) parent, "flow")) return -1;
 		double y = lengthPt(tbl.getAttribute(HINT_TBLP_INFLOW_Y));
+		/* A negative offset moves the block that holds nothing but the table (the wrapper a bordered or
+		 * spaced table is written in) where the table itself is not the flow's child.  @since 17.3.9 */
+		Element box = tbl;
+		if (y < 0 && parent instanceof Element && isFo((Element) parent, "block") && onlyChildElement((Element) parent) == tbl
+				&& parent.getParentNode() instanceof Element && isFo((Element) parent.getParentNode(), "flow")) {
+			box = (Element) parent;
+			parent = box.getParentNode();
+		}
+		if (!(parent instanceof Element) || !isFo((Element) parent, "flow")) return -1;
 		if (y == 0) return 0;
 		double moved = 0;
 		double remainder = y;
@@ -4651,9 +4659,29 @@ public final class WordLayoutFixups {
 			// one (3653's -580pt: -100 lines).  So up to a line and a half of the block
 			// before is pulled; more is left for phase 3.
 			Element prev = null;
-			for (Node n = tbl.getPreviousSibling(); n != null; n = n.getPreviousSibling()) {
+			for (Node n = box.getPreviousSibling(); n != null; n = n.getPreviousSibling()) {
 				if (n instanceof Element) { prev = (Element) n; break; }
 			}
+			/* The table opens the flow: Word pulls it up into the top margin (probe table-floating-negative), and
+			 * the text after it with it.  Bench convert_1000 1fac2eb255: a letterhead table at tblpY -35.9pt
+			 * opening the document, Word's first line 38pt above docx4j's for the whole page.  FOP discards a
+			 * space-before at a page's top unless it is retained; the pull is bounded by the body's top margin.
+			 * @since 17.3.9 */
+			if (prev == null) {
+				Element rb = regionBody(tbl);
+				// the body's top: the page master's margin and the body region's own
+				double marginTop = rb == null ? 0 : lengthPt(rb.getAttribute("margin-top"))
+						+ (rb.getParentNode() instanceof Element ? lengthPt(((Element) rb.getParentNode()).getAttribute("margin-top")) : 0);
+				if (-remainder <= marginTop + 0.05) {
+					double existing = lengthPt(box.getAttribute("space-before"));
+					box.setAttribute("space-before", pt(existing + remainder));
+					box.setAttribute("space-before.conditionality", "retain");
+				} else {
+					log.debug("Floating table opening the flow: negative tblpY " + y + "pt beyond the top margin, not applied");
+				}
+				return -1;
+			}
+			if (box != tbl) return -1; // a wrapped table after other blocks: as before
 			double pitch = prev != null && isFo(prev, "block") ? linePitchPt(prev) : 0;
 			if (pitch <= 0) {
 				// the block before is a table's wrapper or a container with no line of its
@@ -4838,6 +4866,12 @@ public final class WordLayoutFixups {
 		if (rb == null || !(rb.getParentNode() instanceof Element)) return false;
 		double bodyTop = lengthPt(((Element) rb.getParentNode()).getAttribute("margin-top"))
 				+ lengthPt(rb.getAttribute("margin-top"));
+		/* A header the renderer measures moves the body's top to the header's foot where that is lower (Word's
+		 * rule: max(top margin, header distance + header height)).  Bench convert_1000 e11fc429b2: a 17.09pt
+		 * header line at 36pt, a 36pt top margin, a table at tblpY 99.25pt opening the page; the gap was taken
+		 * from the stated top, 17.1pt too much, and the page 16.9pt low.  @since 17.3.9 */
+		double headerFoot = measuredHeaderFootPt(tbl, rb);
+		if (headerFoot > bodyTop) bodyTop = headerFoot;
 		// where the flow is when it reaches the table: the body's top, below the empty
 		// paragraphs before it on its page; a page break's own paragraph takes no line on the
 		// new page (mergePageBreakParagraphs folds it into what follows)
@@ -4900,6 +4934,51 @@ public final class WordLayoutFixups {
 			log.debug("Page-anchored table opening its page laid in the flow, " + gap + "pt from where the flow is");
 		}
 		return true;
+	}
+
+	/**
+	 * Where a header the renderer measures ({@code fox:extent="measured"} on the page master's region-before) ends,
+	 * from the page's top: the master's margin-top (the header distance) plus the header's height, estimated as the
+	 * sum of its paragraphs' line boxes and spacing.  Only for a header of plain paragraphs, one line each so far as
+	 * the FO says (zero-height and absolutely positioned containers take no room); -1 for any other, or where the
+	 * region is not measured.  @since 17.3.9
+	 */
+	private static double measuredHeaderFootPt(Element el, Element rb) {
+		if (!(rb.getParentNode() instanceof Element)) return -1;
+		Element spm = (Element) rb.getParentNode();
+		Element before = firstChildElement(spm, "region-before");
+		if (before == null || !"measured".equals(before.getAttributeNS(org.docx4j.fonts.RunFontSelector.FOX_NS, "extent"))) return -1;
+		String name = before.getAttribute("region-name");
+		Element sequence = null;
+		for (Node n = el; n instanceof Element; n = n.getParentNode()) {
+			if (isFo((Element) n, "page-sequence")) { sequence = (Element) n; break; }
+		}
+		if (sequence == null || name.isEmpty()) return -1;
+		Element header = null;
+		for (Node n = sequence.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (n instanceof Element && isFo((Element) n, "static-content") && name.equals(((Element) n).getAttribute("flow-name"))) {
+				header = (Element) n;
+			}
+		}
+		if (header == null) return -1;
+		double h = 0;
+		for (Node n = header.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (!(n instanceof Element)) continue;
+			Element b = (Element) n;
+			if (!isFo(b, "block")) return -1;
+			for (Node c = b.getFirstChild(); c != null; c = c.getNextSibling()) {
+				if (!(c instanceof Element)) continue;
+				Element ce = (Element) c;
+				if (isFo(ce, "block-container") && (lengthPt(ce.getAttribute("height")) == 0 && ce.hasAttribute("height")
+						|| "absolute".equals(ce.getAttribute("absolute-position")))) continue;
+				if (isFo(ce, "inline") || isFo(ce, "page-number") || isFo(ce, "basic-link") || isFo(ce, "leader")) continue;
+				return -1;
+			}
+			double bh = blockHeightPt(b);
+			if (bh <= 0) return -1;
+			h += bh;
+		}
+		return h <= 0 ? -1 : lengthPt(spm.getAttribute("margin-top")) + h;
 	}
 
 	/** The property that keeps a tall page- or margin-anchored table where it stands in the flow ({@value}=false), as
@@ -7179,6 +7258,17 @@ public final class WordLayoutFixups {
 			if (isFo(e, "flow")) return null;
 		}
 		return null;
+	}
+
+	/** The element's one child element, or null where it has none or more than one.  @since 17.3.9 */
+	private static Element onlyChildElement(Element el) {
+		Element only = null;
+		for (Node n = el.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (!(n instanceof Element)) continue;
+			if (only != null) return null;
+			only = (Element) n;
+		}
+		return only;
 	}
 
 	private static Element regionBody(Element el) {
@@ -10265,6 +10355,9 @@ public final class WordLayoutFixups {
 				 * Until 17.3.8 docx4j dropped it at every section's start (82.33 in all three), so corpus
 				 * document 9775's second page stood 14pt high.  @since 17.3.8 */
 				first.setAttribute("space-before", "0pt");
+			} else if (first != null && lengthPt(first.getAttribute("space-before")) < 0) {
+				// a floating table pulled up into the top margin (inFlowOffset), already retained: Word's own
+				// spacing is never negative, so this is not a paragraph's space to reduce.  @since 17.3.9
 			} else if (first != null && hasSpace(first, "space-before")) {
 				double before = Math.max(0, lengthPt(first.getAttribute("space-before")) - prevAfter);
 				if (before > 0) {
