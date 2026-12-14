@@ -462,6 +462,37 @@ public class FontFallback {
 		return codePoints[0];
 	}
 
+	/**
+	 * The class which chooses Word's face for Arabic in a font with none ({@link #selectCovering}): the document
+	 * font's by its name or FontSubstitutions.xml, else - the name saying nothing - by the PANOSE of the face
+	 * of that name this machine has.
+	 *
+	 * @since 17.3.9
+	 */
+	static FontClass arabicFallbackClass(String documentFontName, FontClass byName, PhysicalFont own) {
+		if (byName!=FontClass.UNKNOWN || own==null) return byName;
+		// a symbol or CJK face is UNKNOWN on purpose (classFromSubstitutionsTable): only a name nothing knows
+		if (entryFor(documentFontName)!=null) return byName;
+		return classFromPanose(own.getPanose());
+	}
+
+	/**
+	 * A Latin text face's class from its PANOSE classification (OS/2 table): monospaced by its proportion (9),
+	 * else by its serif style - 2 to 10 the serifs (cove to rounded), 11 to 15 the sans serifs (normal to
+	 * rounded).  UNKNOWN for any other family kind (script, decorative, symbol) and for a PANOSE which says
+	 * "any" or "no fit".  Aptos is 2 11 0 4 2 2 2 2 2 4: a sans.
+	 *
+	 * @since 17.3.9
+	 */
+	static FontClass classFromPanose(org.docx4j.fonts.foray.font.format.Panose panose) {
+		byte[] p = panose==null ? null : panose.getPanoseArray();
+		if (p==null || p.length<4 || p[0]!=2) return FontClass.UNKNOWN;
+		if (p[3]==9) return FontClass.MONO;
+		if (p[1]>=11 && p[1]<=15) return FontClass.SANS;
+		if (p[1]>=2 && p[1]<=10) return FontClass.SERIF;
+		return FontClass.UNKNOWN;
+	}
+
 	/** Whether this font has a glyph for every one of these code points. */
 	public static boolean covers(PhysicalFont pf, int[] codePoints) {
 		if (pf==null || codePoints==null) return false;
@@ -502,7 +533,12 @@ public class FontFallback {
 		 * for Windows; Arabic set in Liberation Sans is drawn in Arial, in Liberation Serif in Times New Roman),
 		 * and bench document 5d848a2e1c (Word for Mac; Arabic in Aptos, no styles, theme or settings part:
 		 * ArialMT, where docx4j on that Mac drew SF Arabic).  @since 17.3.9 */
-		String arabic = fontClass==FontClass.SANS ? "Arial" : fontClass==FontClass.SERIF ? "Times New Roman" : null;
+		/* The class is the face's own where its name says nothing: Aptos, Word's default font since 2023 and the
+		 * face of that bench document, is in no table of classes and has no class in its name, so the rule
+		 * never met the document it names - on that Mac its Arabic was still drawn in SF Arabic, the first
+		 * covering face the sweep over everything installed came to, with Arial there all along. */
+		FontClass arabicClass = arabicFallbackClass(documentFontName, fontClass, PhysicalFonts.get(documentFontName));
+		String arabic = arabicClass==FontClass.SANS ? "Arial" : arabicClass==FontClass.SERIF ? "Times New Roman" : null;
 		if (arabic!=null && Character.UnicodeScript.ARABIC.name().equals(coverageGroupOf(firstOfScript(codePoints)))) {
 			PhysicalFont pf = PhysicalFonts.get(arabic);
 			if (pf!=null) candidates.add(pf);
