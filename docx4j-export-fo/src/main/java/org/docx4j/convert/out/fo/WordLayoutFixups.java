@@ -8780,13 +8780,47 @@ public final class WordLayoutFixups {
 			for (Element block : descendants(cell, "block")) {
 				if (!"page".equals(block.getAttribute("break-before"))) continue;
 				block.removeAttribute("break-before");
-				if (block.hasAttribute(HINT_BREAK_RUN)) continue; // a w:br, which Word ignores
+				if (block.hasAttribute(HINT_BREAK_RUN)) { // a w:br, which Word ignores
+					emptyLineForBreakOnlyParagraph(block);
+					continue;
+				}
 				Element table = ancestorTable(block);
 				if (table != null && ancestorTable(table) == null && opensTable(table, block)) {
 					table.setAttribute("break-before", "page");
 				}
 			}
 		}
+	}
+
+	/**
+	 * A cell's paragraph holding nothing but page breaks is an empty paragraph, one line of its mark: the breaks
+	 * are ignored, the paragraph is not.  Its block held only the breaks' empty blocks, which have no height.
+	 * Measured on corpus document ndb dc5d0f4350 (Word for Windows), a header cell whose first paragraph is two
+	 * {@code w:br w:type="page"} and whose second is the heading: Word draws the heading 11.52pt, one 10pt Arial
+	 * line, below where the cell's text starts (104.90 against the next cell's first line at 93.38), and docx4j had
+	 * it at 93.38.  The block gets what an empty paragraph has, a preserved space.
+	 *
+	 * @param breakBlock the block a {@code w:br w:type="page"} became, in a table cell
+	 * @since 17.3.9
+	 */
+	private static void emptyLineForBreakOnlyParagraph(Element breakBlock) {
+		Element paragraph = null;
+		for (Node n = breakBlock.getParentNode(); n instanceof Element; n = n.getParentNode()) {
+			Element e = (Element) n;
+			if (isFo(e, "block")) { paragraph = e; break; }
+			if (!isFo(e, "inline") && !isFo(e, "wrapper")) return;
+		}
+		if (paragraph == null || paragraph.getTextContent().length() > 0) return;
+		// nothing but inlines, wrappers and the breaks' own empty blocks
+		NodeList all = paragraph.getElementsByTagName("*");
+		for (int i = 0; i < all.getLength(); i++) {
+			Element e = (Element) all.item(i);
+			if (isFo(e, "inline") || isFo(e, "wrapper")) continue;
+			if (isFo(e, "block") && e.hasAttribute(HINT_BREAK_RUN) && !e.hasChildNodes()) continue;
+			return;
+		}
+		paragraph.setAttribute("white-space-treatment", "preserve");
+		paragraph.appendChild(paragraph.getOwnerDocument().createTextNode(" "));
 	}
 
 	/** Whether this block is the first thing the table holds, descending through any

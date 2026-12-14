@@ -83,6 +83,7 @@ Changes in Version 17.3.9
 - A table's own outer border no longer draws over a cell's border on the table's edge: where the table states a double border and each cell a single one, the cells' single rules are drawn, as in Word; the table's double frame was drawn and pushed the text down. A row starting or ending with empty grid columns (`gridBefore`, `gridAfter`) takes the outer border on its outermost cells.
 - A picture positioned on the page goes to the page its paragraph's first line goes to; where that line moved to the next page, the picture could be drawn on the page before, over another.
 - A `w:cr` that ends or opens a paragraph has the empty line a `w:br` has there, as Word draws it; a heading ending in one was a line short.
+- In a table cell, a paragraph holding only page breaks (which Word ignores there) keeps its empty line; it had no height, and the cell's text started a line high.
 - A list label wider than its hanging indent, followed by a tab: only the first line's text moves to the next tab stop; the lines after it stay at the left indent, as Word sets them (the whole paragraph had moved to the stop).
 
 ### HTML output

@@ -108,6 +108,35 @@ public class PageBreakInTableCellTest extends AbstractXSLFOTest {
 		}
 	}
 
+	/** Blocks of the table's first cell which are an empty paragraph's: a preserved space and nothing else. */
+	private static int emptyParagraphs(org.w3c.dom.Document doc) {
+		Element cell = (Element) doc.getElementsByTagNameNS(FO_NS, "table-cell").item(0);
+		NodeList nl = cell.getElementsByTagNameNS(FO_NS, "block");
+		int n = 0;
+		for (int i = 0; i < nl.getLength(); i++) {
+			Element el = (Element) nl.item(i);
+			if (" ".equals(el.getTextContent()) && "preserve".equals(el.getAttribute("white-space-treatment"))) n++;
+		}
+		return n;
+	}
+
+	/** The breaks are ignored, their paragraph is not: one holding nothing else is an empty paragraph, a line of its
+	 *  mark (corpus document ndb dc5d0f4350: Word sets the heading after such a paragraph 11.52pt, one 10pt Arial
+	 *  line, down its cell).  17.3.9 */
+	@Test
+	public void aParagraphOfBreakRunsOnlyIsAnEmptyParagraph() throws Exception {
+		String breaksOnly = "<w:p><w:r><w:br w:type=\"page\"/></w:r><w:r><w:br w:type=\"page\"/></w:r></w:p>"
+				+ "<w:p><w:r><w:t>Row one</w:t></w:r></w:p>";
+		String withText = "<w:p><w:r><w:br w:type=\"page\"/><w:t>Row one</w:t></w:r></w:p>";
+		for (int flags : FLAGS) {
+			org.w3c.dom.Document doc = fo(pkg(breaksOnly), flags);
+			assertEquals(flagName(flags) + ": the paragraph of breaks has its line", 1, emptyParagraphs(doc));
+			assertEquals(flagName(flags) + ": no block may keep a break", 0, breaks(doc, "block"));
+			assertEquals(flagName(flags) + ": a paragraph with text is as it was", 0,
+					emptyParagraphs(fo(pkg(withText), flags)));
+		}
+	}
+
 	@Test
 	public void pageBreakBeforeOnTheOpeningParagraphMovesTheTable() throws Exception {
 		String p = "<w:p><w:pPr><w:pageBreakBefore/></w:pPr>"
