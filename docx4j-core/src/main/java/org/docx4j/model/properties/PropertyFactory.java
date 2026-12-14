@@ -42,6 +42,7 @@ import org.docx4j.model.properties.paragraph.SpaceAfter;
 import org.docx4j.model.properties.paragraph.SpaceBefore;
 import org.docx4j.model.properties.paragraph.Tabs;
 import org.docx4j.model.properties.paragraph.TextAlignmentVertical;
+import org.docx4j.model.properties.run.ComplexScriptFormatting;
 import org.docx4j.model.properties.run.Bold;
 import org.docx4j.model.properties.run.Caps;
 import org.docx4j.model.properties.run.Emphasis;
@@ -288,10 +289,9 @@ public class PropertyFactory {
 		
 		List<Property> properties = new ArrayList<Property>();
 		
-		if (rPr.getB() != null)
-			properties.add(new Bold(rPr.getB()) );
-//		if (rPr.getBCs() != null)
-//			dest.setBCs(rPr.getBCs());
+		// a complex-script run (w:rtl or w:cs on) is drawn with w:bCs, w:iCs and w:szCs (17.3.9)
+		if (ComplexScriptFormatting.bold(rPr) != null)
+			properties.add(new Bold(ComplexScriptFormatting.bold(rPr)) );
 		if (rPr.getBdr() != null)
 			properties.add(new RBorder(rPr.getBdr()));
 		// HTML gets text-transform/font-variant; for PDF, RunFontSelector transforms
@@ -314,10 +314,8 @@ public class PropertyFactory {
 //			dest.setFitText(rPr.getFitText());
 		if (rPr.getHighlight() != null)
 			properties.add(new HighlightColor(rPr.getHighlight()));
-		if (rPr.getI() != null)
-			properties.add(new Italics(rPr.getI()) );
-//		if (rPr.getICs() != null)
-//			dest.setICs(rPr.getICs());
+		if (ComplexScriptFormatting.italic(rPr) != null)
+			properties.add(new Italics(ComplexScriptFormatting.italic(rPr)) );
 //		if (rPr.getImprint() != null)
 //			dest.setImprint(rPr.getImprint());
 //		if (rPr.getKern() != null)
@@ -359,10 +357,8 @@ public class PropertyFactory {
 			properties.add(new org.docx4j.model.properties.run.Spacing(rPr.getSpacing()));
 //		if (rPr.getSpecVanish() != null)
 //			dest.setSpecVanish(rPr.getSpecVanish());
-		if (rPr.getSz() != null)
-			properties.add(new FontSize(rPr.getSz() ) );
-//		if (rPr.getSzCs() != null)
-//			dest.setSzCs(rPr.getSzCs());
+		if (ComplexScriptFormatting.size(rPr) != null)
+			properties.add(new FontSize(ComplexScriptFormatting.size(rPr) ) );
 		// underline, strike and double strike drawn together (CR-062)
 		if (TextDecoration.stated(rPr.getU(), rPr.getStrike(), rPr.getDstrike()))
 			properties.add(new TextDecoration(rPr.getU(), rPr.getStrike(), rPr.getDstrike()));
@@ -394,10 +390,9 @@ public class PropertyFactory {
 		
 		List<Property> properties = new ArrayList<Property>();
 		
-		if (rPr.getB() != null)
-			properties.add(new Bold(rPr.getB()) );
-//		if (rPr.getBCs() != null)
-//			dest.setBCs(rPr.getBCs());
+		// a complex-script run (w:rtl or w:cs on) is drawn with w:bCs, w:iCs and w:szCs (17.3.9)
+		if (ComplexScriptFormatting.bold(rPr) != null)
+			properties.add(new Bold(ComplexScriptFormatting.bold(rPr)) );
 //		if (rPr.getBdr() != null)
 //			properties.add(new RBorder(rPr.getBdr()));
 		// HTML gets text-transform/font-variant; for PDF, RunFontSelector transforms
@@ -420,10 +415,8 @@ public class PropertyFactory {
 //			dest.setFitText(rPr.getFitText());
 //		if (rPr.getHighlight() != null)
 //			properties.add(new HighlightColor(rPr.getHighlight()));
-		if (rPr.getI() != null)
-			properties.add(new Italics(rPr.getI()) );
-//		if (rPr.getICs() != null)
-//			dest.setICs(rPr.getICs());
+		if (ComplexScriptFormatting.italic(rPr) != null)
+			properties.add(new Italics(ComplexScriptFormatting.italic(rPr)) );
 //		if (rPr.getImprint() != null)
 //			dest.setImprint(rPr.getImprint());
 //		if (rPr.getKern() != null)
@@ -462,10 +455,8 @@ public class PropertyFactory {
 		
 //		if (rPr.getSpecVanish() != null)
 //			dest.setSpecVanish(rPr.getSpecVanish());
-		if (rPr.getSz() != null)
-			properties.add(new FontSize(rPr.getSz() ) );
-//		if (rPr.getSzCs() != null)
-//			dest.setSzCs(rPr.getSzCs());
+		if (ComplexScriptFormatting.size(rPr) != null)
+			properties.add(new FontSize(ComplexScriptFormatting.size(rPr) ) );
 		// underline, strike and double strike drawn together (CR-062)
 		if (TextDecoration.stated(rPr.getU(), rPr.getStrike(), rPr.getDstrike()))
 			properties.add(new TextDecoration(rPr.getU(), rPr.getStrike(), rPr.getDstrike()));

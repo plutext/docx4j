@@ -2407,6 +2407,10 @@ public class XsltFOFunctions {
 			org.docx4j.convert.out.AbstractConversionSettings settings) {
 
         try {
+			// the paragraph mark as it sizes an empty paragraph's line: a right-to-left paragraph's mark, or one
+			// that says w:rtl or w:cs, at w:szCs (17.3.9; ComplexScriptFormatting)
+			final RPr markDrawn = org.docx4j.model.properties.run.ComplexScriptFormatting.markAsDrawn(pPr,
+					rPrParagraphMark!=null ? rPrParagraphMark : rPr);
             // Create a DOM builder and parse the fragment			
 			Document document = XmlUtils.getNewDocumentBuilder().newDocument();
 			//log.info("Document: " + document.getClass().getName() );
@@ -2573,7 +2577,7 @@ public class XsltFOFunctions {
 				 * font, and the height of an empty paragraph would be wrong.
 				 * @since 17.0.3 */
 				String fontFamily = resolveFontFamily(wmlPackage, runFontSelector, pPr,
-						(rPrParagraphMark!=null ? rPrParagraphMark : rPr), " ");
+						markDrawn, " ");
 				if (fontFamily.length()>0) {
 					((Element)foBlockElement).setAttribute("font-family", fontFamily);
 				}
@@ -2582,8 +2586,8 @@ public class XsltFOFunctions {
 				// the room its mark's shadow, glow or reflection takes (CR-083 phase 5; wb81-23)
 				TextEffectsFo.markEmpty(wmlPackage, rPrParagraphMark!=null ? rPrParagraphMark : rPr, (Element) foBlockElement);
 				applyEmptyParagraphLineHeight(foBlockElement, fontFamily, pPr,
-						(rPrParagraphMark!=null ? rPrParagraphMark : rPr),
-						runFontSelector==null ? null : runFontSelector.lineMetricsFontName(rPrParagraphMark!=null ? rPrParagraphMark : rPr));
+						markDrawn,
+						runFontSelector==null ? null : runFontSelector.lineMetricsFontName(markDrawn));
 				if (markersOnly) org.docx4j.convert.out.fo.comments.ChangeBars.copyMarkers(n, (Element) foBlockElement);
 			} else {
 			
@@ -2666,13 +2670,13 @@ public class XsltFOFunctions {
 	            	// the line manager still applies Word's rules (the picture's line
 	            	// then has the picture's height and no descent)
 					String fontFamily = resolveFontFamily(wmlPackage, runFontSelector, pPr,
-							(rPrParagraphMark!=null ? rPrParagraphMark : rPr), " ");
+							markDrawn, " ");
 					if (fontFamily.length()>0) {
 						((Element)foBlockElement).setAttribute("font-family", fontFamily);
 					}
 					applyEmptyParagraphLineHeight(foBlockElement, fontFamily, pPr,
-							(rPrParagraphMark!=null ? rPrParagraphMark : rPr),
-							runFontSelector==null ? null : runFontSelector.lineMetricsFontName(rPrParagraphMark!=null ? rPrParagraphMark : rPr));
+							markDrawn,
+							runFontSelector==null ? null : runFontSelector.lineMetricsFontName(markDrawn));
 					if (blank) lineOfLeadingBreak((Element) foBlockElement);
 	            }
 			}
