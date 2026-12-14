@@ -1,0 +1,80 @@
+set	file	note
+floats0	fz01-box-short-text	box: full width, square, 400 below its anchor (492 to 592); text after
+floats0	fz02-box-short-notext	box: as fz01, two lines after the anchor
+floats0	fz03-box-atfoot-text	box: 577.9 below its anchor: its foot on the body foot (769.9); text after
+floats0	fz04-box-past-text	box: 607.9 below its anchor: 30 past the body foot (699.9 to 799.9); text after
+floats0	fz05-box-past-notext	box: as fz04, two lines after the anchor
+floats0	fz06-box-beyond-text	box: 700 below its anchor: its top past the body foot (792 to 892); text after
+floats0	fz07-box-d-notext	box: anchor at 458.2 after 25 lines; 360 below it, 129.35 tall (818 to 948)
+floats0	fz08-box-d-text	box: as fz07, 30 lines after the anchor
+floats0	fz09-box-low-anchor	box: anchor at 677.9 after 40 lines; 20 below it, 100 tall (698 to 798)
+floats0	fz10-box-past-none	box: as fz04, wrapNone
+floats0	fz11-box-past-mode14	box: as fz04, mode 14
+floats0	fz12-box-past-page	box: as fz04 placed from the page (699.9 to 799.9), not its paragraph
+floats0	fz13-frame-fits	frame: 200 wide, page-anchored at 300, 20 lines (to 593): control
+floats0	fz14-frame-past-body	frame: page-anchored at 600, 14 lines (to 805): past the body foot, on the paper
+floats0	fz15-frame-past-paper	frame: page-anchored at 600, 20 lines (to 893): past the paper foot (841.9)
+floats0	fz16-frame-taller-than-page	frame: page-anchored at 300, 70 lines (1025 pt): taller than the paper
+floats0	fz17-cell-shape-left-long	cell: square shape 60 x 60 at the left of its first paragraph; long text
+floats0	fz18-cell-shape-right-long	cell: as fz17, the shape aligned right
+floats0	fz19-cell-shape-left-short	cell: as fz17, the text one short line
+floats0	fz20-cell-table-left-long	cell: floating table 60 wide, 3 rows, left, before the long paragraph
+floats0	fz21-cell-table-right-long	cell: as fz20, the table at the right
+floats0	fz22-cell-shape-third-down	cell: shape 60 x 60 anchored in the third paragraph, 20 below its top
+floats0	fz23-cell-shape-third-up	cell: shape 60 x 60 anchored in the third paragraph, 20 above its top
+floats0	fz24-cell-table-third-down	cell: floating table before the third paragraph, tblpY 20
+floats0	fz25-cell-table-third-up	cell: floating table before the third paragraph, tblpY -20
+floats0	fz26-cell-lic1-mode15	cell: shape at 100, 150 from the page, layoutInCell 1, mode 15
+floats0	fz27-cell-lic0-mode15	cell: shape at 100, 150 from the page, layoutInCell 0, mode 15
+floats0	fz28-cell-lic1-mode14	cell: shape at 100, 150 from the page, layoutInCell 1, mode 14
+floats0	fz29-cell-lic0-mode14	cell: shape at 100, 150 from the page, layoutInCell 0, mode 14
+floats0	fz30-cell-split-shape-tall	cell: row from 648.6 runs past the foot; shape 60 x 200 in its paragraph
+floats0	fz31-cell-split-table-tall	cell: as fz30, a floating table of twelve rows for the shape
+floats0	fz32-cell-split-shape-straddle	cell: as fz30, the shape 60 x 80, 80 below its paragraph (729 to 809)
+floats0	fz33-pair-opposite	pair: two text-anchored tables 100 wide on one anchor, left and right
+floats0	fz34-pair-same-identical	pair: both at the left with one w:tblpPr (tblpX 0, tblpY 0), adjacent
+floats0	fz35-pair-same-x20	pair: both at the left, the second at tblpX 20 (across the first)
+floats0	fz36-pair-same-x20-never	pair: as fz35, w:tblOverlap never on both
+floats0	fz37-pair-same-para-between	pair: one w:tblpPr, a one-line paragraph between the two tables
+floats0	fz38-pair-page	pair: page-anchored at 200, one position, a paragraph between (rule 22)
+floats0	fz39-pair-page-never	pair: as fz38, w:tblOverlap never on both
+floats0	fz40-pair-cell-opposite	pair: in a cell, two tables 60 wide, left and right, then the long paragraph
+floats0	fz41-pair-cell-same-x20	pair: in a cell, both at the left, the second at tblpX 20
+floats0	fz42-pair-cell-same-x20-never	pair: as fz41, w:tblOverlap never on both
+floats0	fz43-neg-narrow-30	negative: table 150 wide, tblpY -30; page 2: on the page's first paragraph
+floats0	fz44-neg-narrow-90	negative: table 150 wide, tblpY -90; page 2: on the page's first paragraph
+floats0	fz45-neg-full-30	negative: table as wide as the column, tblpY -30; page 2: first paragraph
+floats0	fz46-neg-full-90	negative: table as wide as the column, tblpY -90; page 2: first paragraph
+floats0	fz47-neg-2col-narrow-30	negative: two columns (207.65), table 100 wide, tblpY -30
+floats0	fz48-neg-2col-full-90	negative: two columns, table as wide as its column, tblpY -90
+floats0	fz49-header-span	header: four centred lines, a square shape 100 x 40 at the left from the first
+floats0	fz50-header-noroom	header: as fz49, the shape 445 wide (no room beside), 9 above and below
+floats0	fz51-header-above	header: the shape anchored in the third line, 20 above its top
+floats0	fz52-header-vml-cell	header: a VML picture 60 x 40 with w10:wrap square in a cell of its table
+floats0	fz53-header-dml-cell	header: fz52 with a DrawingML square shape for the VML picture
+floats0	fz54-empties-room5	empties: four beside a table 96 tall that leaves 5 pt
+floats0	fz55-empties-room20	empties: four beside a table that leaves 20 pt
+floats0	fz56-empties-room40	empties: four beside a table that leaves 40 pt
+floats0	fz57-empties-room20-indent	empties: as fz55, the empties indented 36 pt
+floats0	fz58-empties-room40-indent	empties: as fz56, the empties indented 36 pt
+floats0	fz59-empties-shape-room5	empties: as fz54 beside a square shape (9 pt at its side, then 5)
+floats0	fz60-poly-diamond-tight	polygon: a diamond 120 x 120 mid-column from 150, tight, both sides
+floats0	fz61-poly-diamond-through	polygon: as fz60, through
+floats0	fz62-poly-ell-tight	polygon: an L (left arm, foot arm; the notch top right), tight, both sides
+floats0	fz63-poly-ell-through	polygon: as fz62, through
+floats0	fz64-poly-diamond-tight-left	polygon: as fz60, text at the left only
+floats0	fz65-tall-fits	tall: Letter landscape, page-anchored at 114, 14 rows of 30 (to 534): control
+floats0	fz66-tall-past-foot	tall: 16 rows of 30 (to 594): 18 past the body foot (576)
+floats0	fz67-tall-past-body	tall: 19 rows of 30 (570): taller than the body (540)
+floats0	fz68-box-anchor-clear	box: anchor at 648.6; 40 below it (689 to 789): 669.9 would clear its line
+floats0	fz69-box-anchor-in-band	box: anchor at 663.3; 30 below it (693 to 793): 669.9 is in its line
+floats0	fz70-box-past-topbottom	box: as fz04, wrapTopAndBottom
+floats0	fz71-box-past-narrow	box: as fz04, 100 wide at the left
+floats0	fz72-box-beyond-mode14	box: as fz06, mode 14
+floats0	fz73-cell-split-control	cell: as fz30 with no shape
+floats0	fz74-cell-split-shape-above	cell: as fz30, the shape 60 x 60 (649 to 709, above the foot)
+floats0	fz75-pair-same-x20-text9	pair: as fz35 with fz41's w:tblpPr (horzAnchor text, 9 pt from the text)
+floats0	fz76-empties-room8	empties: four beside a table that leaves 8 pt
+floats0	fz77-empties-room11	empties: four beside a table that leaves 11 pt
+floats0	fz78-empties-room12	empties: four beside a table that leaves 12 pt
+floats0	fz79-empties-room13	empties: four beside a table that leaves 13 pt

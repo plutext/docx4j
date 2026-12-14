@@ -1,0 +1,1080 @@
+# Copyright 2026, Plutext Pty Ltd.
+# This file is part of docx4j.
+"""The round floats0: what Word does with a positioned float where the fork's CR on floating objects (a draft,
+"CR-096: a positioned float as Word lays it") has a rule read from one document, a contradiction, or nothing.  Its §7
+lists nine groups; the probes are grouped the same way (the tsv's first word after the id).
+
+A4, margins 72 (the body 72 to 769.9, the column 72 to 523.3), mode 15 unless the note says 14; group 9 is Letter
+landscape with margins of 36.  Aptos 12, single (14.65 pt lines), no spacing.  The label is one exact line of 20 pt, so
+the first body paragraph's top is at 92.0.  A shape is a filled rectangle (FFE699), a floating table's cells are
+shaded (the first BDD7EE, a second F8CBAD), a frame's paragraphs are shaded E2EFDA: the reader finds each by its fill.
+
+What Word for Mac answered (2026-12-15, one fresh Word a probe; Windows staged, not run).  y is from the page's top;
+a line is given by its baseline (a line's top is 11.3 above it).
+
+1. A full-width square box at a paragraph offset (anchor at 92.0 unless said; the box 100 tall)
+  fz01, fz02  400 below (492 to 592)          drawn there; lines to 484.1, the next at 603.4; with two lines after the
+                                              anchor they follow it at 117.8 and 132.5: the flow isn't held
+  fz03  its foot on the body foot             669.9 to 769.9; lines to 660.0, the rest on page 2
+  fz04, fz05  30 past the foot                moved up to 669.9 to 769.9 (its foot on the body foot), text or none
+  fz06  its top past the foot (792 to 892)    the same: 669.9 to 769.9
+  fz07, fz08  the register's probe D: anchor at 458.2, 360 below, 129.35 tall
+                                              640.55 to 769.9 on the anchor's page; the anchor stays; lines to 630.7
+  fz68  anchor at 648.6, 40 below             669.9 to 769.9; the anchor's line (660.0) stays above it
+  fz69  anchor at 663.3, 30 below             the anchor opens page 2 (83.3), the box 30 below it (102 to 202)
+  fz09  anchor at 677.9, 20 below             the same: page 2, the box at 92 to 192
+      so the box is moved up to the body's foot, and a line which then meets its band goes below it as any line
+      does: where that is the anchor's own line the anchor takes the next page, and the box is placed from it there
+  fz70  fz04, top and bottom                  as fz04
+  fz71  fz04, 100 wide                        as fz04 (669.9 to 769.9), lines beside it from x 181 to 762.5
+  fz10  fz04, not wrapped                     not moved: 699.9 to 799.9, lines under it to 762.5
+  fz12  fz04 placed from the page             not moved: 699.9 to 799.9; lines to 689.3, the rest on page 2
+  fz11  fz04, mode 14                         not moved: 699.9 to 799.9; lines to 689.3
+  fz72  fz06, mode 14                         moved up to the PAPER's foot: 741.9 to 841.9; lines to 733.2
+2. A page-anchored frame (200 wide, its lines 14.65)
+  fz13  at 300, to 593                        there; body lines beside it from x 281
+  fz14  at 600, to 805 (past the body foot)   there, across the bottom margin; not moved
+  fz15  at 600, to 893 (past the paper)       moved up to end on the paper's foot: 548.9 to 841.9
+  fz16  at 300, 1025 tall                     from the paper's top (0.0); its lines 1 to 58 drawn, the rest cut
+3. In a cell (the cell's top 106.6, its text from x 72.7; no cell margins in these tables)
+  fz17  square shape 60 x 60, left, long text 107.15 to 167.15; five lines beside it from x 141.7 (its right + 9), the
+                                              sixth (191.8) at full width
+  fz18  the same, right                       237.4 to 297.4; five lines to x 228.4 at most
+  fz19  the same, one short line              the row ends at the shape's foot (the next row's text at 179.0)
+  fz20, fz21  a floating table (3 rows, 44.9) four lines beside it (from x 142.2; to 228 at the right), then full
+  fz22  shape in the third paragraph, +20     185.74 (the paragraph's top 165.74 + 20); the paragraph's first line full
+                                              width above it, five lines beside it
+  fz23  the same, -20                         145.74: the second paragraph's lines (147.8, 162.5) wrap beside it too
+  fz24, fz25  a floating table, tblpY +20, -20   186.2 and 146.2: as the shape
+  fz26, fz27  shape at 100, 150 from the page, layoutInCell 1 and 0, mode 15
+                                              both in the cell: x 172.5 (the cell's left + 100), y 257.15 (its top +
+                                              150); the row grows to its foot (297.15)
+  fz28  layoutInCell 1, mode 14               as mode 15
+  fz29  layoutInCell 0, mode 14               on the page at 100, 150 (to 190); the whole table starts below it, 190.1
+  fz73  a row from 634 with 29 lines, no shape   splits: lines to 763.0, the rest on page 2
+  fz74  with a shape 60 x 60 above the foot   splits the same, five lines beside the shape
+  fz30  with a shape 60 x 200 (across the foot)  the whole row moves to page 2 (the shape 72.5 to 272.5)
+  fz32  with a shape 80 below, across the foot   the whole row moves to page 2 (the shape 152.5 to 232.5)
+  fz31  with a floating table of 12 rows      the nested table splits (8 rows on page 1, 4 on page 2); the cell's
+                                              paragraph, its anchor, starts on page 2 beside the last four rows
+4. Two floating tables (100 wide, 3 rows; text-anchored at 136.6 unless said)
+  fz33  left and right, one anchor            side by side, the anchor's lines between them (x 173.0 to 418.4)
+  fz34  one w:tblpPr, adjacent                ONE table of six rows (136.6 to 227.3): Word joins them
+  fz35  the second at tblpX 20                overlap: the second at x 92.4, the same y; text from x 193
+  fz75  fz35, horzAnchor text, 9 pt distances overlap, as fz35
+  fz36  fz35, w:tblOverlap never              the second moved right, clear of the first: x 174.0; text from x 274.5
+  fz37  one w:tblpPr, a paragraph between     overlap: each at its own anchor's top (136.6 and 151.2)
+  fz38  page-anchored at 200, one position    overlap, the second over the first
+  fz39  fz38, never                           the second moved right: x 174.0
+  fz40  in a cell, left and right             side by side, the cell's text between them (x 142.2 to 228)
+  fz41  in a cell, the second at tblpX 20     NOT overlapped: the second at x 151.7 (the first's right + 9 + 9)
+  fz42  fz41, never                           as fz41
+5. A negative tblpY (the table 2 rows, 30.7; page 1 mid-page after "Before", page 2 on the page's first paragraph)
+  fz43  150 wide, -30                         p1: its top at 193.9 = 30 above where the anchor's top would be with
+                                              no table (223.8); "Before" wraps beside it and takes a line more, so
+                                              the anchor is at 238.5 and the table is 44.6 above it.  p2: 42.0 to
+                                              72.7 in the top margin; the anchor's first line beside it (x 223)
+  fz44  150 wide, -90                         p1: 133.9 (223.8 - 90); p2: 0.0 to 30.7, at the paper's top
+  fz45  full width, -30                       p1: 193.9; "Before": six lines above it, three below (from 235.9); p2:
+                                              42.0, the anchor's first line at 84.0 (the table's foot 72.7)
+  fz46  full width, -90                       p1: 133.9; two lines above it; p2: 0.0 to 30.7
+  fz47, fz48  two columns                     the same in the column: 360.2 and 300.2 on p1 (30 and 90 above the
+                                              anchor's place with no table), 42.0 and 0.0 on p2
+6. A header (at 35.4)
+  fz49  four centred lines, a shape 100 x 40 from the first (35.4 to 75.4)
+                                              lines 1 to 3 centred in the room beside it (x 181 to 523.3); line 4
+                                              centred in the column; the body follows the fourth line (94.0)
+  fz50  the shape 445 wide, 9 above and below all four lines below it: the first at 95.8 (its top 84.4 = 75.4 + 9)
+  fz51  the shape in line 3, 20 above its top  44.7 to 84.7: all four lines beside it, lines 1 and 2 too
+  fz52  a VML picture with w10:wrap square in a header's cell
+                                              wrapped: three lines beside it from x 141.7 (its right + 9)
+  fz53  fz52 as a DrawingML shape             as fz52, line for line
+7. Four empty paragraphs after a table 96 tall which leaves room beside it (the table's foot 203.0)
+  fz54, fz76, fz77, fz78, fz79  5, 8, 11, 12, 13 pt   below the table: the text after them at 273.1
+  fz55, fz56  20, 40 pt                       beside it: the text after them at 214.3, straight below the table
+  fz57, fz58  20 and 40 pt, the empties indented 36   beside it, as fz55
+  fz59  a square shape leaving 5 pt           below it (272.6)
+8. A polygon 120 x 120 (x 237.65 to 357.65, y 150 to 270) beside exact lines of 14 pt
+  fz60  a diamond, tight                      the text at its right starts 9 pt from the polygon's widest point
+                                              over the line's band: 318.65, 332.65, .. 366.65 (the band holding the
+                                              diamond's middle), .. 316.65: 14 pt a line, the diamond's slope
+  fz61  the diamond, through                  as fz60, line for line
+  fz62, fz63  an L (the notch top right), tight and through
+                                              306.65 (the left arm's right + 9) for the lines above the notch's foot
+                                              (210), 366.65 from the line whose band holds it; the two alike
+  fz64  the diamond, text at the left only    no text at its right
+9. Letter landscape, a page-anchored table at tblpY 114, rows of exactly 30 pt (the body 36 to 576)
+  fz65  14 rows                               114.0 to 534.5
+  fz66  16 rows (to 594)                      114.0 on its anchor's page: 15 rows there, the 16th at 36 on page 2
+  fz67  19 rows                               the same: 15 rows, then 4
+      the table is not raised, and (the flow above its tblpY) it does not go to the next page whole: it splits
+
+The round floats1 (CASES1, fz80 to fz140; Word for Mac, 2026-12-15; Windows staged, not run): the probes A to J
+which an independent review of the draft asked for, less what floats0 answered, and floats0's open items.
+
+A. The foot rule again: an object 140 tall whose foot would be 46 past the body's foot (769.9)
+  fz82, fz83  full-width box 100 and 266 below its anchor   moved up to 629.9 to 769.9; the anchor (587.3; 421.2)
+                                              and the lines that fit above the box stay
+  fz80  the box at its anchor's top (0 below) the anchor takes page 2: the box 72 to 212, the anchor's line below it
+                                              (223.2)
+  fz81  20 below                              the anchor takes page 2 (83.3), the box 92 to 232
+  fz84, fz85  fz82 as a box 150 wide, and as a square picture 150 x 140
+                                              as fz82: 629.9 to 769.9, lines beside it from x 231
+  fz86  fz82 as a text-anchored table         NOT moved: its top at 675.8 (the anchor's place 575.9 + 100); it splits
+                                              at the foot (4 rows, then 3 on page 2), and its anchor's line is on
+                                              page 2 beside the last rows (83.3, from x 223)
+  fz87  fz82 as a text-anchored frame         NOT moved: 675.8 to 816.0, across the bottom margin; the anchor stays
+  fz88  fz83 with a one-line footer           as fz83
+  fz89  bottom margin 14 pt, a four-line footer (the footer's top, the measured foot, 747.9; the stated 827.9)
+                                              moved up to the MEASURED foot: 607.9 to 747.9
+B. A nested floating table (100 wide, tblpY 39) in a cell whose top is 209.7 (the page's top margin 72)
+  fz90, fz91  after P1 and P2; vertAnchor page, margin   both from the CELL's top: 248.6 (209.7 + 39); P3, its
+                                              anchor (top 239.0), has all its lines beside it
+  fz92  vertAnchor text                       from its anchor P3's top: 278.0 (239.0 + 39); P3's first two lines
+                                              above it at full width
+  fz93, fz94, fz95  the table first in the cell   248.6 for all three (the cell's top is its anchor's); P3's first
+                                              two lines in the gap above it, at full width
+  fz96, fz97  239 wide (11 pt beside)         248.6; the lines that fit above it are above, the rest below it
+C. A table in the flow after a band
+  fz98, fz99  after a paragraph holding a square picture 150 x 100 (106.65 to 206.65), tables 100 and 200 wide
+                                              BESIDE the picture, at x 231.1 (its right + 9), under the anchor's line
+  fz100  after a floating table leaving 144, 100 wide   beside it, at x 380.9
+  fz101  the same, 200 wide                   below it (203.8), at the margin
+  fz102 .. fz105  the four in a cell          as in the body
+D. The least room for an empty paragraph (four empties after an object 112 tall; one room a page)
+  fz106  a table; 13 to 19 pt (its border's edge leaves 12.6 to 18.6)   below at 13 to 18, beside at 19
+  fz107  the same, the empties' marks 20 pt   the same
+  fz108  a square picture with no distance; 13 to 19 pt   below at 13 to 17, beside at 18 and 19
+  fz109  the same, 20 pt marks                the same
+      so an empty paragraph needs 18 pt from the object's edge, as a word does; its size does not matter
+floats0's open items
+  fz110, fz111  fz35 with w:tblOverlap never on the first only, the second only
+                                              either moves the second right, clear of the first (x 174.0)
+  fz112  a header shape 300 x 40; line 1 short, line 2 a word 250 wide, lines 3 and 4 short
+                                              line 1 beside it (x 381); line 2 below its foot (86.6); lines 3 and
+                                              4 follow line 2, below (101.3, 115.9)
+  fz113  the L, tight, text at the right only 306.65 in the notch's four lines, then 366.65
+  fz114  text at the left only                no text at its right
+  fz115  fz30 at mode 14                      as mode 15: the whole row on page 2
+  fz116  fz31 at mode 14                      as mode 15
+  fz117  fz32 at mode 14                      NOT as mode 15: the row splits at the foot, and the shape is moved up
+                                              to end there (689.4 to 769.4, not 714.5 to 794.5), lines beside it
+  fz118  fz16 after five body lines           fz16's 20 pt was this generator's label: narrowed by the frame it
+                                              takes a second exact line of 20 pt.  Nothing of Word's
+E. A table's tblpY against a header that moves the body's top to 100.65 (stated top margin 72)
+  fz119  vertAnchor page, tblpY 46            45.8 to 76.8, over the header's lines; first in its section and after
+                                              a break-only paragraph alike
+  fz120  page, 120                            120.0; the anchor's first line (111.8) above it
+  fz121, fz122  vertAnchor unstated, 46 and 120   117.8 and 192.0: from the STATED top margin (72), not from the
+                                              body's top as the header left it
+F. fz65 and fz66 again
+  fz123, fz124  under a header of three lines (the body from 62)   114.0 as before; 15 rows, the 16th at 61.9 on
+                                              page 2
+  fz125, fz126  every row a tracked insertion as fz65 and fz66
+G. The pair again
+  fz127  full width, one w:tblpPr, adjacent   joined into one table, as fz34
+  fz130  fz34, the second's rows tracked insertions   joined all the same
+  fz128  full width, an empty paragraph between   one below the other: the first's anchor (the empty) is below it,
+                                              and the second is at its own anchor's top below that (197.0)
+  fz129  100 wide, an empty paragraph between overlap, as fz37 (136.6 and 151.2)
+  fz131, fz132  adjacent, tblpY 0 and 20, 100 wide and full width   not joined: the second over the first, 20 lower
+H. Paint order (rasters, 144 dpi)
+  fz133, fz134  a behindDoc picture and a white box in front, over a later shaded paragraph and shaded cell
+                                              the shading covers the picture (no grey where they meet; the picture
+                                              shows above the shading, under the text there); the white box covers
+                                              shading and text
+  fz135  the body's two over the header's text   both cover it: no glyph shows in the picture or the box
+  fz136  red then blue in front, red's relativeHeight the higher   red on top
+  fz137  the same behindDoc, in a header      red on top; the body's text over both
+I. A band moved by its own wrap: a picture 40 above its paragraph, the paragraph before taking a line more beside it
+  fz138  in a cell                            the picture stays 40 above where its paragraph would be without it
+                                              (111.1 = 151.1 - 40); the paragraph is at 165.8
+  fz139  in a header                          the same: 39.35 = 79.35 - 40; the paragraph at 94.0
+J. fz140  a header's picture mid-column, 150 at each side
+                                              three lines in two segments (72 to 213, from 382.3), then full width
+
+usage: word_float_probes.py <staging dir> [floats1]
+           (writes <staging>/<set>/<file>/, <set>.sha256, <set>.order.txt, and <set>.tsv beside this file; the set
+           is floats0 unless named)
+       word_float_probes.py --flat <dir> [floats1]   the docx files alone, for a Word for Mac batch
+       word_float_probes.py --raster <pdf> <page> <x0> <y0> <x1> <y1>   the colours of a box's pixels, as shares
+       word_float_probes.py --read <pdf dir> [names]
+           per probe and page: every text line (baseline, each segment's x extent, the text's start), every fill
+           that is not white (colour, box), every picture, and the box of the strokes of each colour"""
+import hashlib, json, os, re, subprocess, sys, zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from word_defaults_probes import DECL, W, R, REL, CT_MAIN, CT_STYLES, CT_SETTINGS, CT_THEME, THEMES, styles
+import word_tier2_probes as T
+from word_tier2_probes import para, t
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SET = 'floats0'
+CT_HEADER = 'application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml'
+MARGIN, COL, TOP, FOOT = 72.0, 451.3, 92.0, 769.9
+LINE = 12 * 1.220703125
+SINGLE = '<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>'
+EXACT14 = '<w:spacing w:before="0" w:after="0" w:line="280" w:lineRule="exact"/>'
+LABEL = '<w:spacing w:before="0" w:after="0" w:line="400" w:lineRule="exact"/>'
+CENTRE = SINGLE + '<w:jc w:val="center"/>'
+A4 = ('<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" '
+      'w:header="708" w:footer="708" w:gutter="0"/>')
+A4_2COL = A4 + '<w:cols w:num="2" w:space="720"/>'
+LETTER_LAND = ('<w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" '
+               'w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/>')
+NS = ('xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+      'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+      'xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"')
+NS_VML = ('xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" '
+          'xmlns:w10="urn:schemas-microsoft-com:office:word"')
+LONG = T.LONG
+BLUE, ORANGE = 'BDD7EE', 'F8CBAD'
+DIAMOND = [(10800, 0), (21600, 10800), (10800, 21600), (0, 10800)]
+ELL = [(0, 0), (10800, 0), (10800, 10800), (21600, 10800), (21600, 21600), (0, 21600)]      # prst "corner"
+
+
+def emu(pt):
+    return round(pt * 12700)
+
+
+def tw(pt):
+    return round(pt * 20)
+
+
+def polygon(points):
+    return ('<wp:wrapPolygon edited="0">' + f'<wp:start x="{points[0][0]}" y="{points[0][1]}"/>'
+            + ''.join(f'<wp:lineTo x="{x}" y="{y}"/>' for x, y in points[1:] + points[:1]) + '</wp:wrapPolygon>')
+
+
+def shape(n, wrap='square', x=MARGIN, y=0.0, w=COL, h=100.0, h_from='page', v_from='paragraph', align=None,
+          dist_tb=0.0, lic=1, side='bothSides', prst='rect', poly=None, fill='FFE699', behind=0, rel=None):
+    """A filled shape: its left `x` from `h_from` (or aligned `align`), its top `y` from `v_from`; 9 pt of distance
+    at its sides, `dist_tb` above and below"""
+    poly = polygon(poly or [(0, 0), (0, 21600), (21600, 21600), (21600, 0)])
+    wraps = {'square': f'<wp:wrapSquare wrapText="{side}"/>', 'topAndBottom': '<wp:wrapTopAndBottom/>',
+             'none': '<wp:wrapNone/>', 'tight': f'<wp:wrapTight wrapText="{side}">{poly}</wp:wrapTight>',
+             'through': f'<wp:wrapThrough wrapText="{side}">{poly}</wp:wrapThrough>'}
+    pos_h = f'<wp:align>{align}</wp:align>' if align else f'<wp:posOffset>{emu(x)}</wp:posOffset>'
+    return (f'<w:r><w:drawing {NS}><wp:anchor distT="{emu(dist_tb)}" distB="{emu(dist_tb)}" distL="114300" '
+            f'distR="114300" simplePos="0" relativeHeight="{rel or f"2516593{n:02d}"}" behindDoc="{behind}" locked="0" '
+            f'layoutInCell="{lic}" allowOverlap="1"><wp:simplePos x="0" y="0"/>'
+            f'<wp:positionH relativeFrom="{h_from}">{pos_h}</wp:positionH>'
+            f'<wp:positionV relativeFrom="{v_from}"><wp:posOffset>{emu(y)}</wp:posOffset></wp:positionV>'
+            f'<wp:extent cx="{emu(w)}" cy="{emu(h)}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>{wraps[wrap]}'
+            f'<wp:docPr id="{n}" name="Shape {n}"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData '
+            'uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr/><wps:spPr>'
+            f'<a:xfrm><a:off x="0" y="0"/><a:ext cx="{emu(w)}" cy="{emu(h)}"/></a:xfrm><a:prstGeom prst="{prst}">'
+            f'<a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="{fill}"/></a:solidFill><a:ln w="6350"><a:solidFill>'
+            '<a:srgbClr val="7F6000"/></a:solidFill></a:ln></wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic>'
+            '</wp:anchor></w:drawing></w:r>')
+
+
+VML_PICTURE = (
+    f'<w:r><w:pict {NS_VML}><v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" o:preferrelative="t" '
+    'path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f"><v:stroke joinstyle="miter"/><v:formulas>'
+    '<v:f eqn="if lineDrawn pixelLineWidth 0"/><v:f eqn="sum @0 1 0"/><v:f eqn="sum 0 0 @1"/><v:f eqn="prod @2 1 2"/>'
+    '<v:f eqn="prod @3 21600 pixelWidth"/><v:f eqn="prod @3 21600 pixelHeight"/><v:f eqn="sum @0 0 1"/>'
+    '<v:f eqn="prod @6 1 2"/><v:f eqn="prod @7 21600 pixelWidth"/><v:f eqn="sum @8 21600 0"/>'
+    '<v:f eqn="prod @7 21600 pixelHeight"/><v:f eqn="sum @10 21600 0"/></v:formulas>'
+    '<v:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/><o:lock v:ext="edit" aspectratio="t"/>'
+    '</v:shapetype><v:shape id="vmlPicture1" type="#_x0000_t75" style="position:absolute;margin-left:0;margin-top:0;'
+    'width:60pt;height:40pt;z-index:251659264;mso-position-horizontal-relative:text;'
+    'mso-position-vertical-relative:text"><v:imagedata r:id="rIdImg" o:title=""/><w10:wrap type="square"/>'
+    '</v:shape></w:pict></w:r>')
+
+
+def picture(n, wrap='square', x=MARGIN, y=0.0, w=150.0, h=140.0, h_from='page', v_from='paragraph', dist_lr=9.0,
+            behind=0, side='bothSides'):
+    """An anchored picture (the part's rIdImg, mid-grey), placed as shape() places its rectangle"""
+    wraps = {'square': f'<wp:wrapSquare wrapText="{side}"/>', 'none': '<wp:wrapNone/>'}
+    return (f'<w:r><w:drawing {NS} xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+            f'<wp:anchor distT="0" distB="0" distL="{emu(dist_lr)}" distR="{emu(dist_lr)}" simplePos="0" '
+            f'relativeHeight="{251659264 + n}" behindDoc="{behind}" locked="0" layoutInCell="1" allowOverlap="1">'
+            f'<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="{h_from}"><wp:posOffset>{emu(x)}</wp:posOffset>'
+            f'</wp:positionH><wp:positionV relativeFrom="{v_from}"><wp:posOffset>{emu(y)}</wp:posOffset></wp:positionV>'
+            f'<wp:extent cx="{emu(w)}" cy="{emu(h)}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>{wraps[wrap]}'
+            f'<wp:docPr id="{n}" name="Picture {n}"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData '
+            'uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr>'
+            f'<pic:cNvPr id="{n}" name="grey.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg"/>'
+            '<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/>'
+            f'<a:ext cx="{emu(w)}" cy="{emu(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+            '</pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>')
+
+
+def lines(prefix, n, first=1):
+    """n paragraphs of one line"""
+    return ''.join(para(t(f'{prefix}{k:02d} one line of text.'), SINGLE) for k in range(first, first + n))
+
+
+def borders(colour='000000'):
+    return '<w:tblBorders>' + ''.join(f'<w:{e} w:val="single" w:sz="4" w:space="0" w:color="{colour}"/>' for e in (
+        'top', 'left', 'bottom', 'right', 'insideH', 'insideV')) + '</w:tblBorders>'
+
+
+def ftable(texts, width, fill=BLUE, overlap=None, row_h=None, ins=False, **tblp):
+    """A floating table of one column, `width` pt, a row for each text, its cells shaded `fill`; tblp is the
+    w:tblpPr (tblpX and tblpY in pt; the distances from the text 0 unless given)"""
+    at = {'leftFromText': 0, 'rightFromText': 0, 'vertAnchor': 'text', 'horzAnchor': 'margin'}
+    at.update(tblp)
+    at = {k: v for k, v in at.items() if v is not None}
+    for k in ('tblpX', 'tblpY', 'leftFromText', 'rightFromText'):
+        if k in at:
+            at[k] = tw(at[k])
+    trpr = f'<w:trPr><w:trHeight w:val="{tw(row_h)}" w:hRule="exact"/></w:trPr>' if row_h else ''
+    if ins:         # every row a tracked insertion, its text too
+        mark = '<w:ins w:id="{}" w:author="Probe" w:date="2026-12-01T00:00:00Z"{}>'
+        trpr = '<w:trPr>' + (f'<w:trHeight w:val="{tw(row_h)}" w:hRule="exact"/>' if row_h else '') + '@INS@</w:trPr>'
+        rows = ''.join(
+            '<w:tr>' + trpr.replace('@INS@', mark.format(900 + 2 * k, '/'))
+            + f'<w:tc><w:tcPr><w:tcW w:w="{tw(width)}" w:type="dxa"/><w:shd w:val="clear" w:color="auto" '
+            f'w:fill="{fill}"/></w:tcPr>' + para(mark.format(901 + 2 * k, '') + t(x) + '</w:ins>', SINGLE)
+            + '</w:tc></w:tr>' for k, x in enumerate(texts))
+    return ('<w:tbl><w:tblPr><w:tblpPr ' + ' '.join(f'w:{k}="{v}"' for k, v in at.items()) + '/>'
+            + (f'<w:tblOverlap w:val="{overlap}"/>' if overlap else '')
+            + f'<w:tblW w:w="{tw(width)}" w:type="dxa"/>{borders()}<w:tblLayout w:type="fixed"/></w:tblPr>'
+            f'<w:tblGrid><w:gridCol w:w="{tw(width)}"/></w:tblGrid>'
+            + (rows if ins else ''.join(
+                f'<w:tr>{trpr}<w:tc><w:tcPr><w:tcW w:w="{tw(width)}" w:type="dxa"/><w:shd w:val="clear" '
+                f'w:color="auto" w:fill="{fill}"/></w:tcPr>{para(t(x), SINGLE)}</w:tc></w:tr>' for x in texts))
+            + '</w:tbl>')
+
+
+def cell_table(a, before=0):
+    """`before` one-line paragraphs, "Before the table.", a table of two columns (225.65 pt) and two rows whose
+    first cell holds `a`, "After the table." """
+    rows = [[a, para(t('B1'), SINGLE)], [para(t('A2 next row.'), SINGLE), para(t('B2'), SINGLE)]]
+    return (lines('F', before) + para(t('Before the table.'), SINGLE) + T.table(rows)
+            + para(t('After the table.'), SINGLE))
+
+
+def package(path, pid, note, body_xml, mode=15, sect=A4, header=None, picture=False, footer=None, label=True,
+            doc_picture=False):
+    """A docx of Word 365's default styles and theme at a compatibility mode: the label (one exact line of 20 pt),
+    the body, one section; `header` is the default header's content, `picture` gives it a grey PNG as rIdImg,
+    `doc_picture` gives the body one; `footer` is the default footer's content; no label where `label` is False"""
+    assert len(note) < 84, note
+    ct = [f'<Override PartName="/word/document.xml" ContentType="{CT_MAIN}"/>',
+          f'<Override PartName="/word/styles.xml" ContentType="{CT_STYLES}"/>',
+          f'<Override PartName="/word/settings.xml" ContentType="{CT_SETTINGS}"/>',
+          f'<Override PartName="/word/theme/theme1.xml" ContentType="{CT_THEME}"/>']
+    rels = [f'<Relationship Id="rId1" Type="{REL}styles" Target="styles.xml"/>',
+            f'<Relationship Id="rId2" Type="{REL}settings" Target="settings.xml"/>',
+            f'<Relationship Id="rId3" Type="{REL}theme" Target="theme/theme1.xml"/>']
+    refs = ''
+    if header is not None:
+        ct.append(f'<Override PartName="/word/header1.xml" ContentType="{CT_HEADER}"/>')
+        rels.append(f'<Relationship Id="rId4" Type="{REL}header" Target="header1.xml"/>')
+        refs = '<w:headerReference w:type="default" r:id="rId4"/>'
+    if footer is not None:
+        ct.append(f'<Override PartName="/word/footer1.xml" ContentType="{T.CT_FOOTER}"/>')
+        rels.append(f'<Relationship Id="rId5" Type="{REL}footer" Target="footer1.xml"/>')
+        refs += '<w:footerReference w:type="default" r:id="rId5"/>'
+    if doc_picture:
+        rels.append(f'<Relationship Id="rIdImg" Type="{REL}image" Target="media/grey.png"/>')
+    doc = (f'{DECL}<w:document xmlns:w="{W}" xmlns:r="{R}"><w:body>' + (para(t(f'{pid}: {note}'), LABEL) if label else '') + body_xml
+           + f'<w:sectPr>{refs}{sect}</w:sectPr></w:body></w:document>')
+    settings = (f'{DECL}<w:settings xmlns:w="{W}"><w:compat><w:compatSetting w:name="compatibilityMode" '
+                f'w:uri="http://schemas.microsoft.com/office/word" w:val="{mode}"/></w:compat></w:settings>')
+    relationships = DECL + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    with zipfile.ZipFile(path, 'w') as z:
+        def entry(name, data):
+            i = zipfile.ZipInfo(name, (2026, 12, 15, 0, 0, 0))
+            i.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(i, data if isinstance(data, bytes) else data.encode('utf-8'))
+        entry('[Content_Types].xml', DECL + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+              '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+              '<Default Extension="xml" ContentType="application/xml"/>'
+              + ('<Default Extension="png" ContentType="image/png"/>' if picture or doc_picture else '') + ''.join(ct) + '</Types>')
+        entry('_rels/.rels', relationships
+              + f'<Relationship Id="rId1" Type="{REL}officeDocument" Target="word/document.xml"/></Relationships>')
+        entry('word/document.xml', doc)
+        entry('word/_rels/document.xml.rels', relationships + ''.join(rels) + '</Relationships>')
+        entry('word/styles.xml', styles('word365'))
+        entry('word/settings.xml', settings)
+        entry('word/theme/theme1.xml', open(os.path.join(THEMES, 'theme-2023.xml'), encoding='utf-8').read())
+        if header is not None:
+            entry('word/header1.xml', f'{DECL}<w:hdr xmlns:w="{W}" xmlns:r="{R}">{header}</w:hdr>')
+            if picture:
+                entry('word/_rels/header1.xml.rels', relationships
+                      + f'<Relationship Id="rIdImg" Type="{REL}image" Target="media/grey.png"/></Relationships>')
+                entry('word/media/grey.png', T.png_grey())
+        if footer is not None:
+            entry('word/footer1.xml', f'{DECL}<w:ftr xmlns:w="{W}" xmlns:r="{R}">{footer}</w:ftr>')
+        if doc_picture and not (header is not None and picture):
+            entry('word/media/grey.png', T.png_grey())
+
+
+CASES, CASES1 = [], []      # floats0, floats1: name, note, body, keyword arguments of package
+INTO = [CASES]
+
+
+def case(name, note, body_xml, **kw):
+    INTO[0].append((name, note, body_xml, kw))
+
+
+# ---- group 1 (rules 5, 6): a full-width square box at a paragraph offset, against the body's foot (769.9)
+def box(n, offset, text=True, before=0, after=55, **kw):
+    """`before` lines, the anchor's line (the box `offset` below its top), then `after` lines, or two"""
+    kw.setdefault('h', 100.0)
+    return (lines('F', before) + para(shape(n, y=offset, **kw) + t('ANCHOR line.'), SINGLE)
+            + lines('P', after if text else 2))
+
+
+case('fz01-box-short-text', 'box: full width, square, 400 below its anchor (492 to 592); text after',
+     box(1, 400.0))
+case('fz02-box-short-notext', 'box: as fz01, two lines after the anchor', box(2, 400.0, text=False))
+case('fz03-box-atfoot-text', 'box: 577.9 below its anchor: its foot on the body foot (769.9); text after',
+     box(3, 577.9))
+case('fz04-box-past-text', 'box: 607.9 below its anchor: 30 past the body foot (699.9 to 799.9); text after',
+     box(4, 607.9))
+case('fz05-box-past-notext', 'box: as fz04, two lines after the anchor', box(5, 607.9, text=False))
+case('fz06-box-beyond-text', 'box: 700 below its anchor: its top past the body foot (792 to 892); text after',
+     box(6, 700.0))
+case('fz07-box-d-notext', 'box: anchor at 458.2 after 25 lines; 360 below it, 129.35 tall (818 to 948)',
+     box(7, 360.0, text=False, before=25, h=129.35))
+case('fz08-box-d-text', 'box: as fz07, 30 lines after the anchor', box(8, 360.0, before=25, after=30, h=129.35))
+case('fz09-box-low-anchor', 'box: anchor at 677.9 after 40 lines; 20 below it, 100 tall (698 to 798)',
+     box(9, 20.0, before=40, after=10))
+case('fz10-box-past-none', 'box: as fz04, wrapNone', box(10, 607.9, wrap='none'))
+case('fz11-box-past-mode14', 'box: as fz04, mode 14', box(11, 607.9), mode=14)
+case('fz12-box-past-page', 'box: as fz04 placed from the page (699.9 to 799.9), not its paragraph',
+     box(12, 699.9, v_from='page'))
+
+
+# ---- group 2 (rule 6): a page-anchored frame taller than the room below it
+def frame(n, y, v='page'):
+    ppr = (f'<w:framePr w:w="4000" w:hSpace="180" w:wrap="around" w:vAnchor="{v}" w:hAnchor="margin" '
+           f'w:y="{tw(y)}"/><w:shd w:val="clear" w:color="auto" w:fill="E2EFDA"/>{SINGLE}')
+    return ''.join(para(t(f'Frame line {k:02d}'), ppr) for k in range(1, n + 1)) + lines('P', 60)
+
+
+case('fz13-frame-fits', 'frame: 200 wide, page-anchored at 300, 20 lines (to 593): control', frame(20, 300.0))
+case('fz14-frame-past-body', 'frame: page-anchored at 600, 14 lines (to 805): past the body foot, on the paper',
+     frame(14, 600.0))
+case('fz15-frame-past-paper', 'frame: page-anchored at 600, 20 lines (to 893): past the paper foot (841.9)',
+     frame(20, 600.0))
+case('fz16-frame-taller-than-page', 'frame: page-anchored at 300, 70 lines (1025 pt): taller than the paper',
+     frame(70, 300.0))
+
+# ---- group 3 (Enterprise CR-001 item 114, P1 to P5): an object anchored in a cell
+A_LONG = 'A1 ' + LONG + ' ' + LONG
+IN_CELL = dict(h_from='column', x=0.0, w=60.0, h=60.0)
+case('fz17-cell-shape-left-long', 'cell: square shape 60 x 60 at the left of its first paragraph; long text',
+     cell_table(para(shape(17, **IN_CELL) + t(A_LONG), SINGLE)))
+case('fz18-cell-shape-right-long', 'cell: as fz17, the shape aligned right',
+     cell_table(para(shape(18, align='right', **IN_CELL) + t(A_LONG), SINGLE)))
+case('fz19-cell-shape-left-short', 'cell: as fz17, the text one short line',
+     cell_table(para(shape(19, **IN_CELL) + t('A1 short.'), SINGLE)))
+NESTED = dict(horzAnchor='text', leftFromText=9, rightFromText=9)
+T3 = ['t1', 't2', 't3']
+case('fz20-cell-table-left-long', 'cell: floating table 60 wide, 3 rows, left, before the long paragraph',
+     cell_table(ftable(T3, 60, tblpXSpec='left', tblpY=0, **NESTED) + para(t(A_LONG), SINGLE)))
+case('fz21-cell-table-right-long', 'cell: as fz20, the table at the right',
+     cell_table(ftable(T3, 60, tblpXSpec='right', tblpY=0, **NESTED) + para(t(A_LONG), SINGLE)))
+
+
+def five(third_run='', before_third=''):
+    """A cell's five paragraphs of two lines; the third takes a run, or a table before it"""
+    return ''.join((before_third if k == 3 else '') + para((third_run if k == 3 else '') + t(f'C{k} {LONG[:66]}'),
+                                                            SINGLE) for k in range(1, 6))
+
+
+case('fz22-cell-shape-third-down', 'cell: shape 60 x 60 anchored in the third paragraph, 20 below its top',
+     cell_table(five(shape(22, y=20.0, **IN_CELL))))
+case('fz23-cell-shape-third-up', 'cell: shape 60 x 60 anchored in the third paragraph, 20 above its top',
+     cell_table(five(shape(23, y=-20.0, **IN_CELL))))
+case('fz24-cell-table-third-down', 'cell: floating table before the third paragraph, tblpY 20',
+     cell_table(five(before_third=ftable(T3, 60, tblpXSpec='left', tblpY=20, **NESTED))))
+case('fz25-cell-table-third-up', 'cell: floating table before the third paragraph, tblpY -20',
+     cell_table(five(before_third=ftable(T3, 60, tblpXSpec='left', tblpY=-20, **NESTED))))
+ON_PAGE = dict(h_from='page', x=100.0, v_from='page', y=150.0, w=60.0, h=40.0)
+for n, lic, mode in ((26, 1, 15), (27, 0, 15), (28, 1, 14), (29, 0, 14)):
+    case(f'fz{n}-cell-lic{lic}-mode{mode}',
+         f'cell: shape at 100, 150 from the page, layoutInCell {lic}, mode {mode}',
+         cell_table(para(shape(n, lic=lic, **ON_PAGE) + t(A_LONG), SINGLE)), mode=mode)
+A_SPLIT = 'A1 ' + ' '.join([LONG] * 6)
+case('fz30-cell-split-shape-tall', 'cell: row from 648.6 runs past the foot; shape 60 x 200 in its paragraph',
+     cell_table(para(shape(30, h_from='column', x=0.0, w=60.0, h=200.0) + t(A_SPLIT), SINGLE), before=36))
+case('fz31-cell-split-table-tall', 'cell: as fz30, a floating table of twelve rows for the shape',
+     cell_table(ftable([f't{k:02d}' for k in range(1, 13)], 60, tblpXSpec='left', tblpY=0, **NESTED)
+                + para(t(A_SPLIT), SINGLE), before=36))
+case('fz32-cell-split-shape-straddle', 'cell: as fz30, the shape 60 x 80, 80 below its paragraph (729 to 809)',
+     cell_table(para(shape(32, h_from='column', x=0.0, w=60.0, h=80.0, y=80.0) + t(A_SPLIT), SINGLE), before=36))
+
+
+# ---- group 4 (rules 21 to 24): two floating tables, in the body and in a cell; w:tblOverlap
+def pair(first, second, between=''):
+    return (para(t('Before. ' + LONG), SINGLE) + first + between + second
+            + para(t('Anchor. ' + ' '.join([LONG] * 3)), SINGLE) + para(t('After. ' + LONG), SINGLE))
+
+
+AB = (['a1', 'a2', 'a3'], ['b1', 'b2', 'b3'])
+case('fz33-pair-opposite', 'pair: two text-anchored tables 100 wide on one anchor, left and right',
+     pair(ftable(AB[0], 100, tblpXSpec='left', tblpY=0), ftable(AB[1], 100, ORANGE, tblpXSpec='right', tblpY=0)))
+case('fz34-pair-same-identical', 'pair: both at the left with one w:tblpPr (tblpX 0, tblpY 0), adjacent',
+     pair(ftable(AB[0], 100, tblpX=0, tblpY=0), ftable(AB[1], 100, ORANGE, tblpX=0, tblpY=0)))
+case('fz35-pair-same-x20', 'pair: both at the left, the second at tblpX 20 (across the first)',
+     pair(ftable(AB[0], 100, tblpX=0, tblpY=0), ftable(AB[1], 100, ORANGE, tblpX=20, tblpY=0)))
+case('fz36-pair-same-x20-never', 'pair: as fz35, w:tblOverlap never on both',
+     pair(ftable(AB[0], 100, overlap='never', tblpX=0, tblpY=0),
+          ftable(AB[1], 100, ORANGE, overlap='never', tblpX=20, tblpY=0)))
+MID = para(t('Mid.'), SINGLE)
+case('fz37-pair-same-para-between', 'pair: one w:tblpPr, a one-line paragraph between the two tables',
+     pair(ftable(AB[0], 100, tblpX=0, tblpY=0), ftable(AB[1], 100, ORANGE, tblpX=0, tblpY=0), MID))
+PAGE200 = dict(vertAnchor='page', tblpX=0, tblpY=200)
+case('fz38-pair-page', 'pair: page-anchored at 200, one position, a paragraph between (rule 22)',
+     pair(ftable(AB[0], 100, **PAGE200), ftable(AB[1], 100, ORANGE, **PAGE200), MID))
+case('fz39-pair-page-never', 'pair: as fz38, w:tblOverlap never on both',
+     pair(ftable(AB[0], 100, overlap='never', **PAGE200), ftable(AB[1], 100, ORANGE, overlap='never', **PAGE200),
+          MID))
+case('fz40-pair-cell-opposite', 'pair: in a cell, two tables 60 wide, left and right, then the long paragraph',
+     cell_table(ftable(AB[0], 60, tblpXSpec='left', tblpY=0, **NESTED)
+                + ftable(AB[1], 60, ORANGE, tblpXSpec='right', tblpY=0, **NESTED) + para(t(A_LONG), SINGLE)))
+case('fz41-pair-cell-same-x20', 'pair: in a cell, both at the left, the second at tblpX 20',
+     cell_table(ftable(AB[0], 60, tblpX=0, tblpY=0, **NESTED) + ftable(AB[1], 60, ORANGE, tblpX=20, tblpY=0, **NESTED)
+                + para(t(A_LONG), SINGLE)))
+case('fz42-pair-cell-same-x20-never', 'pair: as fz41, w:tblOverlap never on both',
+     cell_table(ftable(AB[0], 60, overlap='never', tblpX=0, tblpY=0, **NESTED)
+                + ftable(AB[1], 60, ORANGE, overlap='never', tblpX=20, tblpY=0, **NESTED) + para(t(A_LONG), SINGLE)))
+
+
+# ---- group 5 (rule 2): a negative tblpY, mid-page (page 1) and on a page's first paragraph (page 2)
+def negative(width, y):
+    def half(k):
+        return (ftable([f'n{k}a', f'n{k}b'], width, tblpX=0, tblpY=y)
+                + para(t(f'Anchor{k}. ' + LONG + ' ' + LONG), SINGLE) + para(t(f'After{k}. ' + LONG), SINGLE))
+    return (para(t('Before. ' + ' '.join([LONG] * 4)), SINGLE) + half(1)
+            + '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' + half(2))
+
+
+case('fz43-neg-narrow-30', 'negative: table 150 wide, tblpY -30; page 2: on the page\'s first paragraph',
+     negative(150, -30))
+case('fz44-neg-narrow-90', 'negative: table 150 wide, tblpY -90; page 2: on the page\'s first paragraph',
+     negative(150, -90))
+case('fz45-neg-full-30', 'negative: table as wide as the column, tblpY -30; page 2: first paragraph',
+     negative(COL, -30))
+case('fz46-neg-full-90', 'negative: table as wide as the column, tblpY -90; page 2: first paragraph',
+     negative(COL, -90))
+case('fz47-neg-2col-narrow-30', 'negative: two columns (207.65), table 100 wide, tblpY -30',
+     negative(100, -30), sect=A4_2COL)
+case('fz48-neg-2col-full-90', 'negative: two columns, table as wide as its column, tblpY -90',
+     negative(207.65, -90), sect=A4_2COL)
+
+
+# ---- group 6 (rule 19): a header's own lines round its own shape; VML in a header's cell
+def header(*runs_at, n=4):
+    """n centred lines; runs_at maps a line's number to the run its paragraph opens with"""
+    at = dict(runs_at)
+    return ''.join(para(at.get(k, '') + t(f'Header line {k}'), CENTRE) for k in range(1, n + 1))
+
+
+def header_cell(run, picture=False):
+    rows = [[para(run + t('Header cell. ' + LONG), SINGLE), para(t('HB'), SINGLE)]]
+    return T.table(rows) + para(t('Header after its table.'), SINGLE)
+
+
+H_NARROW = dict(x=MARGIN, w=100.0, h=40.0)
+case('fz49-header-span', 'header: four centred lines, a square shape 100 x 40 at the left from the first',
+     lines('P', 5), header=header((1, shape(49, **H_NARROW))))
+case('fz50-header-noroom', 'header: as fz49, the shape 445 wide (no room beside), 9 above and below',
+     lines('P', 5), header=header((1, shape(50, x=MARGIN, w=445.0, h=40.0, dist_tb=9.0))))
+case('fz51-header-above', 'header: the shape anchored in the third line, 20 above its top',
+     lines('P', 5), header=header((3, shape(51, y=-20.0, **H_NARROW))))
+case('fz52-header-vml-cell', 'header: a VML picture 60 x 40 with w10:wrap square in a cell of its table',
+     lines('P', 5), header=header_cell(VML_PICTURE), picture=True)
+case('fz53-header-dml-cell', 'header: fz52 with a DrawingML square shape for the VML picture',
+     lines('P', 5), header=header_cell(shape(53, h_from='column', x=0.0, w=60.0, h=40.0)))
+
+
+# ---- group 7 (rule 8): empty paragraphs beside a float that leaves 5, 20 and 40 pt
+def empties(room, indent=0, as_shape=None):
+    """A floating table of six exact rows of 16 pt at the left, leaving `room`; four empty paragraphs (the first
+    its anchor), then a word too long for any of the rooms"""
+    ppr = SINGLE + (f'<w:ind w:left="{tw(indent)}"/>' if indent else '')
+    if as_shape:
+        first = para(shape(as_shape, x=MARGIN, w=COL - room - 9, h=96.0), ppr)
+        table = ''
+    else:
+        first = para('', ppr)
+        table = ftable([f'e{k}' for k in range(1, 7)], COL - room, row_h=16, tblpX=0, tblpY=0)
+    return (para(t('Before.'), SINGLE) + table + first + para('', ppr) * 3
+            + para(t('Afterwordsafterwordsafterwords and the text after it.'), SINGLE) + para(t('Last.'), SINGLE))
+
+
+case('fz54-empties-room5', 'empties: four beside a table 96 tall that leaves 5 pt', empties(5))
+case('fz55-empties-room20', 'empties: four beside a table that leaves 20 pt', empties(20))
+case('fz56-empties-room40', 'empties: four beside a table that leaves 40 pt', empties(40))
+case('fz57-empties-room20-indent', 'empties: as fz55, the empties indented 36 pt', empties(20, indent=36))
+case('fz58-empties-room40-indent', 'empties: as fz56, the empties indented 36 pt', empties(40, indent=36))
+case('fz59-empties-shape-room5', 'empties: as fz54 beside a square shape (9 pt at its side, then 5)',
+     empties(5, as_shape=59))
+
+
+# ---- group 8 (rule 10): tight and through round a polygon, beside exact lines of 14 pt
+def poly_body(n, wrap, prst, poly, side='bothSides'):
+    s = shape(n, wrap, x=MARGIN + (COL - 120) / 2, y=150.0, v_from='page', w=120.0, h=120.0, prst=prst, poly=poly,
+              side=side)
+    return ''.join(para((s if k == 1 else '') + t(f'Q{k:02d} {LONG} {LONG[:60]}'), EXACT14) for k in range(1, 15))
+
+
+case('fz60-poly-diamond-tight', 'polygon: a diamond 120 x 120 mid-column from 150, tight, both sides',
+     poly_body(60, 'tight', 'diamond', DIAMOND))
+case('fz61-poly-diamond-through', 'polygon: as fz60, through', poly_body(61, 'through', 'diamond', DIAMOND))
+case('fz62-poly-ell-tight', 'polygon: an L (left arm, foot arm; the notch top right), tight, both sides',
+     poly_body(62, 'tight', 'corner', ELL))
+case('fz63-poly-ell-through', 'polygon: as fz62, through', poly_body(63, 'through', 'corner', ELL))
+case('fz64-poly-diamond-tight-left', 'polygon: as fz60, text at the left only',
+     poly_body(64, 'tight', 'diamond', DIAMOND, side='left'))
+
+
+# ---- group 9: a tall page-anchored table at tblpY 114 on a landscape page (the body 36 to 576)
+def tall(rows):
+    return (para(t('Before the table.'), SINGLE)
+            + ftable([f'R{k:02d}' for k in range(1, rows + 1)], 600, row_h=30, vertAnchor='page', tblpXSpec='center',
+                     tblpY=114)
+            + ''.join(para(t(f'S{k:02d} {LONG}'), SINGLE) for k in range(1, 4)))
+
+
+case('fz65-tall-fits', 'tall: Letter landscape, page-anchored at 114, 14 rows of 30 (to 534): control',
+     tall(14), sect=LETTER_LAND)
+case('fz66-tall-past-foot', 'tall: 16 rows of 30 (to 594): 18 past the body foot (576)', tall(16), sect=LETTER_LAND)
+case('fz67-tall-past-body', 'tall: 19 rows of 30 (570): taller than the body (540)', tall(19), sect=LETTER_LAND)
+
+
+# ---- a second pass, asked by the first one's answers (Word for Mac, 2026-12-15)
+# group 1: fz09's anchor went to the next page with its box; fz04's box moved up only when wrapped, mode 15, and
+# placed from its paragraph
+case('fz68-box-anchor-clear', 'box: anchor at 648.6; 40 below it (689 to 789): 669.9 would clear its line',
+     box(68, 40.0, before=38, after=10))
+case('fz69-box-anchor-in-band', 'box: anchor at 663.3; 30 below it (693 to 793): 669.9 is in its line',
+     box(69, 30.0, before=39, after=10))
+case('fz70-box-past-topbottom', 'box: as fz04, wrapTopAndBottom', box(70, 607.9, wrap='topAndBottom'))
+case('fz71-box-past-narrow', 'box: as fz04, 100 wide at the left', box(71, 607.9, w=100.0))
+case('fz72-box-beyond-mode14', 'box: as fz06, mode 14', box(72, 700.0), mode=14)
+# group 3: fz30 and fz32 moved the whole row to the next page
+case('fz73-cell-split-control', 'cell: as fz30 with no shape', cell_table(para(t(A_SPLIT), SINGLE), before=36))
+case('fz74-cell-split-shape-above', 'cell: as fz30, the shape 60 x 60 (649 to 709, above the foot)',
+     cell_table(para(shape(74, **IN_CELL) + t(A_SPLIT), SINGLE), before=36))
+# group 4: fz41's second table stood beside the first with no w:tblOverlap; its w:tblpPr in the body
+case('fz75-pair-same-x20-text9', 'pair: as fz35 with fz41\'s w:tblpPr (horzAnchor text, 9 pt from the text)',
+     pair(ftable(AB[0], 100, tblpX=0, tblpY=0, **NESTED), ftable(AB[1], 100, ORANGE, tblpX=20, tblpY=0, **NESTED)))
+# group 7: the empties were below at 5 pt and beside at 20
+case('fz76-empties-room8', 'empties: four beside a table that leaves 8 pt', empties(8))
+case('fz77-empties-room11', 'empties: four beside a table that leaves 11 pt', empties(11))
+case('fz78-empties-room12', 'empties: four beside a table that leaves 12 pt', empties(12))
+case('fz79-empties-room13', 'empties: four beside a table that leaves 13 pt', empties(13))
+
+
+# ==== the round floats1 (2026-12-15): the probes A to J which the independent review of the draft asked for, less
+# what floats0 answered, and floats0's own open items
+INTO[0] = CASES1
+BREAK = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
+
+
+def down_to(top, start=TOP):
+    """One-line paragraphs, then an empty one of an exact height, so that the next paragraph's top is `top`"""
+    n = int((top - start - 15) // LINE)
+    return lines('F', n) + para('', f'<w:spacing w:before="0" w:after="0" w:line="{tw(top - start - n * LINE)}" '
+                                    'w:lineRule="exact"/>')
+
+
+def one_cell(content, width=250.0):
+    """A table of one cell"""
+    return (f'<w:tbl><w:tblPr><w:tblW w:w="{tw(width)}" w:type="dxa"/>{borders()}<w:tblLayout w:type="fixed"/>'
+            f'</w:tblPr><w:tblGrid><w:gridCol w:w="{tw(width)}"/></w:tblGrid><w:tr><w:tc><w:tcPr>'
+            f'<w:tcW w:w="{tw(width)}" w:type="dxa"/></w:tcPr>{content}</w:tc></w:tr></w:tbl>')
+
+
+def intable(width):
+    """A table in the flow: one column, three rows, shaded orange"""
+    return (f'<w:tbl><w:tblPr><w:tblW w:w="{tw(width)}" w:type="dxa"/>{borders()}<w:tblLayout w:type="fixed"/>'
+            f'</w:tblPr><w:tblGrid><w:gridCol w:w="{tw(width)}"/></w:tblGrid>'
+            + ''.join(f'<w:tr><w:tc><w:tcPr><w:tcW w:w="{tw(width)}" w:type="dxa"/><w:shd w:val="clear" '
+                      f'w:color="auto" w:fill="{ORANGE}"/></w:tcPr>{para(t(x), SINGLE)}</w:tc></w:tr>'
+                      for x in ('i1', 'i2', 'i3')) + '</w:tbl>')
+
+
+# ---- A (rule 6): an object 140 tall whose foot would be 46 past the foot, by its offset from its anchor
+def foot(n, offset, kind='box', body_foot=FOOT):
+    head = down_to(body_foot + 46 - 140 - offset)
+    anchor = para(t('ANCHOR line.'), SINGLE)
+    if kind == 'box':
+        anchor = para(shape(n, y=offset, h=140.0) + t('ANCHOR line.'), SINGLE)
+    elif kind == 'narrow':
+        anchor = para(shape(n, y=offset, h=140.0, w=150.0) + t('ANCHOR line.'), SINGLE)
+    elif kind == 'picture':
+        anchor = para(picture(n, y=offset) + t('ANCHOR line.'), SINGLE)
+    elif kind == 'table':
+        head += ftable([f't{k}' for k in range(1, 8)], 150, row_h=20, tblpX=0, tblpY=offset)
+    elif kind == 'frame':
+        head += para(t('Frame.'), f'<w:framePr w:w="3000" w:h="2800" w:hRule="exact" w:hSpace="180" w:wrap="around" '
+                                   f'w:vAnchor="text" w:hAnchor="margin" w:y="{tw(offset)}"/><w:shd w:val="clear" '
+                                   f'w:color="auto" w:fill="E2EFDA"/>{SINGLE}')
+    return head + anchor + lines('P', 20)
+
+
+for n, off in ((80, 0), (81, 20), (82, 100), (83, 266)):
+    case(f'fz{n}-foot-box-{off}', f'foot: full-width square box 140 tall, {off} below its anchor at {675.9 - off:.1f}',
+         foot(n, off))
+case('fz84-foot-narrow-100', 'foot: as fz82, the box 150 wide at the left', foot(84, 100, 'narrow'))
+case('fz85-foot-picture-100', 'foot: as fz82, a square picture 150 x 140 at the left', foot(85, 100, 'picture'),
+     doc_picture=True)
+case('fz86-foot-table-100', 'foot: as fz82, a text-anchored table 150 wide, 7 rows of 20, tblpY 100',
+     foot(86, 100, 'table'))
+case('fz87-foot-frame-100', 'foot: as fz82, a text-anchored frame 150 wide, exactly 140, y 100',
+     foot(87, 100, 'frame'))
+FOOTER1 = para(t('Footer line 1'), SINGLE)
+FOOTER4 = ''.join(para(t(f'Footer line {k}'), SINGLE) for k in range(1, 5))
+case('fz88-foot-box-footer1', 'foot: fz83 (266 below its anchor) with a one-line footer; bottom margin 72',
+     foot(88, 266), footer=FOOTER1)
+case('fz89-foot-box-footer4', 'foot: bottom margin 14, a four-line footer (body foot 747.9); box to 793.9',
+     foot(89, 266, body_foot=747.9), footer=FOOTER4, sect=A4.replace('w:bottom="1440"', 'w:bottom="280"'))
+
+
+# ---- B (rule 15): a nested floating table's origin: the page, the margin or the text, in a cell
+def nested_origin(v, first=False, width=100.0):
+    nest = ftable(T3, width, vertAnchor=v, tblpX=0, tblpY=39)
+    p3 = para(t('P3 ' + LONG + ' ' + LONG[:30]), SINGLE)
+    cell = nest + p3 if first else para(t('P1 short.'), SINGLE) + para(t('P2 short.'), SINGLE) + nest + p3
+    return lines('F', 8) + one_cell(cell) + para(t('After the table.'), SINGLE)
+
+
+for n, v in ((90, 'page'), (91, 'margin'), (92, 'text')):
+    case(f'fz{n}-nested-{v}', f'nested: cell 250 wide; P1, P2, a table 100 wide (vertAnchor {v}, tblpY 39), P3',
+         nested_origin(v))
+for n, v in ((93, 'page'), (94, 'margin'), (95, 'text')):
+    case(f'fz{n}-nested-first-{v}', f'nested: the table first in its cell (vertAnchor {v}, tblpY 39), then P3',
+         nested_origin(v, first=True))
+case('fz96-nested-page-239', 'nested: as fz90, the table 239 wide', nested_origin('page', width=239.0))
+case('fz97-nested-first-page-239', 'nested: as fz93, the table 239 wide', nested_origin('page', True, 239.0))
+
+
+# ---- C (rule 13): a table in the flow right after a band
+def beside(n, kind, width, in_cell=False):
+    if kind == 'picture':
+        at = dict(h_from='column', x=0.0) if in_cell else {}
+        head = para(picture(n, w=150.0, h=100.0, **at) + t('Anchor.'), SINGLE)
+    else:
+        head = ftable([f'e{k}' for k in range(1, 7)], COL - 144, row_h=16, tblpX=0, tblpY=0) + para(t('Anchor.'), SINGLE)
+    content = head + intable(width) + para(t('After. ' + LONG), SINGLE)
+    if in_cell:
+        content = one_cell(content, COL) + para(t('After the cell.'), SINGLE)
+    return para(t('Before.'), SINGLE) + content
+
+
+n = 98
+for in_cell in (False, True):
+    for kind, what in (('picture', 'a square picture 150 x 100'),
+                       ('table', 'a floating table leaving 144')):
+        for width in (100, 200):
+            case(f'fz{n}-beside-{"cell-" if in_cell else ""}{kind}-{width}',
+                 f'beside: {"in a cell, " if in_cell else ""}{what}; then a table {width} wide',
+                 beside(n, kind, width, in_cell), doc_picture=kind == 'picture')
+            n += 1
+
+
+# ---- D (rule 8): the least room for an empty paragraph, 13 to 19 pt, a page for each
+def threshold(kind, size):
+    ppr = SINGLE + ('' if size == 12 else f'<w:rPr>{T.sz(size * 2)}</w:rPr>')
+    pages = []
+    for room in range(13, 20):
+        if kind == 'table':
+            first = ftable([f'e{k}' for k in range(1, 8)], COL - room, row_h=16, tblpX=0, tblpY=0) + para('', ppr)
+        else:
+            first = para(picture(room, w=COL - room, h=112.0, dist_lr=0.0), ppr)
+        pages.append(para(t(f'Room {room}.'), SINGLE) + first + para('', ppr) * 3
+                     + para(t('Afterwordsafterwordsafterwords and the text after it.'), SINGLE))
+    return BREAK.join(pages)
+
+
+n = 106
+for kind in ('table', 'picture'):
+    for size in (12, 20):
+        case(f'fz{n}-room-{kind}-{size}pt',
+             f'room: four empties ({size} pt) beside a {kind} 112 tall leaving 13 to 19, a page each',
+             threshold(kind, size), doc_picture=kind == 'picture')
+        n += 1
+
+# ---- floats0's own open items
+case('fz110-pair-never-first', 'pair: as fz35 (the second at tblpX 20), w:tblOverlap never on the first only',
+     pair(ftable(AB[0], 100, overlap='never', tblpX=0, tblpY=0), ftable(AB[1], 100, ORANGE, tblpX=20, tblpY=0)))
+case('fz111-pair-never-second', 'pair: as fz35, w:tblOverlap never on the second only',
+     pair(ftable(AB[0], 100, tblpX=0, tblpY=0), ftable(AB[1], 100, ORANGE, overlap='never', tblpX=20, tblpY=0)))
+case('fz112-header-some-noroom', 'header: a shape 300 x 40 at the left; its second line a word 250 wide',
+     lines('P', 5),
+     header=''.join(para((shape(112, x=MARGIN, w=300.0, h=40.0) if k == 1 else '') + t(
+         'Headerwordheaderwordheaderwordheaderword' if k == 2 else f'Header line {k}'), SINGLE) for k in range(1, 5)))
+case('fz113-poly-ell-tight-right', 'polygon: as fz62 (the L, tight), text at the right only',
+     poly_body(113, 'tight', 'corner', ELL, side='right'))
+case('fz114-poly-ell-tight-left', 'polygon: as fz62, text at the left only',
+     poly_body(114, 'tight', 'corner', ELL, side='left'))
+case('fz115-cell-split-shape-tall-mode14', 'cell: fz30 (shape 60 x 200 in a row across the foot), mode 14',
+     cell_table(para(shape(115, h_from='column', x=0.0, w=60.0, h=200.0) + t(A_SPLIT), SINGLE), before=36), mode=14)
+case('fz116-cell-split-table-tall-mode14', 'cell: fz31 (a floating table of twelve rows), mode 14',
+     cell_table(ftable([f't{k:02d}' for k in range(1, 13)], 60, tblpXSpec='left', tblpY=0, **NESTED)
+                + para(t(A_SPLIT), SINGLE), before=36), mode=14)
+case('fz117-cell-split-shape-straddle-mode14', 'cell: fz32 (shape 60 x 80, 80 below its paragraph), mode 14',
+     cell_table(para(shape(117, h_from='column', x=0.0, w=60.0, h=80.0, y=80.0) + t(A_SPLIT), SINGLE), before=36),
+     mode=14)
+case('fz118-frame-taller-after-five', 'frame: fz16 (page-anchored at 300, 70 lines) after five body lines',
+     lines('B', 5) + frame(70, 300.0))
+
+# ---- E (rule 4): a page-anchored table's tblpY above the measured body top (a header of three lines to 100.65);
+# page 1: first in its section; page 2: after a break-only paragraph.  The label is the header's first line
+TALL_HEADER = A4.replace('w:header="708"', 'w:header="1134"')
+
+
+def above_body(y, v):
+    def half(k):
+        return (ftable([f'p{k}a', f'p{k}b'], 300, vertAnchor=v, tblpX=0, tblpY=y)
+                + para(t(f'Anchor{k}. ' + LONG), SINGLE) + para(t(f'After{k}. ' + LONG), SINGLE))
+    return half(1) + BREAK + half(2)
+
+
+n = 119
+for v in ('page', None):
+    for y in (46, 120):
+        name = f'fz{n}-above-{v or "unstated"}-{y}'
+        note = f'above: header to 100.65; vertAnchor {v or "unstated"}, tblpY {y}; p2: after a break'
+        case(name, note, above_body(y, v), sect=TALL_HEADER, label=False,
+             header=para(t(f'fz{n}: {note}'), SINGLE) + para(t('Header line 2'), SINGLE) + para(t('Header line 3'), SINGLE))
+        n += 1
+
+
+# ---- F (group 9): the tall page-anchored table with a header, and its rows tracked insertions
+def tall1(rows, ins=False):
+    return (para(t('Before the table.'), SINGLE)
+            + ftable([f'R{k:02d}' for k in range(1, rows + 1)], 600, row_h=30, ins=ins, vertAnchor='page',
+                     tblpXSpec='center', tblpY=114)
+            + ''.join(para(t(f'S{k:02d} {LONG}'), SINGLE) for k in range(1, 4)))
+
+
+HEADER3 = ''.join(para(t(f'Header line {k}'), SINGLE) for k in range(1, 4))
+case('fz123-tall-header-fits', 'tall: fz65 (14 rows) under a header of three lines (the body from 62)',
+     tall1(14), sect=LETTER_LAND, header=HEADER3)
+case('fz124-tall-header-past-foot', 'tall: fz66 (16 rows) under a header of three lines', tall1(16),
+     sect=LETTER_LAND, header=HEADER3)
+case('fz125-tall-tracked-fits', 'tall: fz65 (14 rows), every row a tracked insertion', tall1(14, True),
+     sect=LETTER_LAND)
+case('fz126-tall-tracked-past-foot', 'tall: fz66 (16 rows), every row a tracked insertion', tall1(16, True),
+     sect=LETTER_LAND)
+
+# ---- G (rules 22 to 24): the pair again: full width, tracked rows, an empty paragraph between, tblpY differing
+EMPTY = para('', SINGLE)
+case('fz127-pair-full-identical', 'pair: two full-width tables, one w:tblpPr, adjacent',
+     pair(ftable(AB[0], COL, tblpX=0, tblpY=0), ftable(AB[1], COL, ORANGE, tblpX=0, tblpY=0)))
+case('fz128-pair-full-empty-between', 'pair: as fz127, an empty paragraph between the two',
+     pair(ftable(AB[0], COL, tblpX=0, tblpY=0), ftable(AB[1], COL, ORANGE, tblpX=0, tblpY=0), EMPTY))
+case('fz129-pair-empty-between', 'pair: as fz37 (100 wide, one w:tblpPr), the paragraph between empty',
+     pair(ftable(AB[0], 100, tblpX=0, tblpY=0), ftable(AB[1], 100, ORANGE, tblpX=0, tblpY=0), EMPTY))
+case('fz130-pair-identical-tracked', 'pair: as fz34 (adjacent, one w:tblpPr), the second\'s rows tracked insertions',
+     pair(ftable(AB[0], 100, tblpX=0, tblpY=0), ftable(AB[1], 100, ORANGE, ins=True, tblpX=0, tblpY=0)))
+case('fz131-pair-y20', 'pair: adjacent, 100 wide, tblpX 0 both; tblpY 0 and 20',
+     pair(ftable(AB[0], 100, tblpX=0, tblpY=0), ftable(AB[1], 100, ORANGE, tblpX=0, tblpY=20)))
+case('fz132-pair-full-y20', 'pair: as fz131, full width', pair(ftable(AB[0], COL, tblpX=0, tblpY=0),
+                                                              ftable(AB[1], COL, ORANGE, tblpX=0, tblpY=20)))
+
+# ---- H (paint order): a behindDoc picture (x 100 to 200) and a white box in front (x 300 to 400), neither wrapped
+YELLOW = '<w:shd w:val="clear" w:color="auto" w:fill="FFFF00"/>'
+
+
+def over(top, height=70.0):
+    return (picture(1, 'none', x=100.0, y=top, w=100.0, h=height, v_from='page', behind=1)
+            + shape(2, 'none', x=300.0, y=top, w=100.0, h=height, v_from='page', fill='FFFFFF'))
+
+
+case('fz133-paint-shaded-paragraph', 'paint: over a later shaded paragraph (135.9 to 194.5); objects 130 to 200',
+     para(over(130.0) + t('Anchor.'), SINGLE) + lines('P', 2) + para(t(LONG + ' ' + LONG), YELLOW + SINGLE)
+     + lines('Q', 3), doc_picture=True)
+case('fz134-paint-shaded-cell', 'paint: over a later table\'s shaded cells (from 136); objects 130 to 200',
+     para(over(130.0) + t('Anchor.'), SINGLE) + lines('P', 2)
+     + f'<w:tbl><w:tblPr><w:tblW w:w="9026" w:type="dxa"/>{borders()}</w:tblPr><w:tblGrid><w:gridCol w:w="9026"/>'
+     f'</w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="9026" w:type="dxa"/>{YELLOW}</w:tcPr>'
+     + para(t(LONG + ' ' + LONG), SINGLE) + '</w:tc></w:tr></w:tbl>' + lines('Q', 3), doc_picture=True)
+case('fz135-paint-header-text', 'paint: the body\'s objects (30 to 100) over the header\'s text',
+     para(over(30.0) + t('Anchor.'), SINGLE) + lines('P', 2), doc_picture=True,
+     header=para(t(LONG + ' ' + LONG), SINGLE))
+RED_BLUE = dict(wrap='none', v_from='page', w=100.0, h=100.0)
+
+
+def reversed_heights(behind):
+    return (shape(1, x=100.0, y=150.0, fill='FF0000', rel=251660000, behind=behind, **RED_BLUE)
+            + shape(2, x=150.0, y=200.0, fill='0000FF', rel=251650000, behind=behind, **RED_BLUE))
+
+
+case('fz136-paint-heights-front', 'paint: red then blue, in front; red\'s relativeHeight the higher',
+     para(reversed_heights(0) + t('Anchor.'), SINGLE) + lines('P', 2))
+case('fz137-paint-heights-behind-header', 'paint: a header\'s red then blue, behindDoc; red\'s height the higher',
+     lines('P', 12), header=para(reversed_heights(1) + t('Header line 1'), SINGLE))
+
+# ---- I: a band moved by its own wrap: a square picture 40 above its paragraph, where the paragraph before it
+# takes a line more beside it
+I_PIC = dict(w=60.0, h=60.0, y=-40.0)
+case('fz138-own-wrap-cell', 'own wrap: in a cell, a picture 60 x 60 anchored in C3, 40 above its top',
+     cell_table(para(t('C1 short.'), SINGLE) + para(t('C2 ' + LONG[:80]), SINGLE)
+                + para(picture(138, h_from='column', x=0.0, **I_PIC) + t('C3 ' + LONG[:66]), SINGLE)
+                + para(t('C4 ' + LONG[:66]), SINGLE)), doc_picture=True)
+case('fz139-own-wrap-header', 'own wrap: in a header, a picture 60 x 60 anchored in H3, 40 above its top',
+     lines('P', 5), picture=True,
+     header=para(t('H1 short.'), SINGLE) + para(t('H2 ' + LONG[:168]), SINGLE)
+     + para(picture(139, **I_PIC) + t('H3 ' + LONG[:66]), SINGLE) + para(t('H4 ' + LONG[:66]), SINGLE))
+# ---- J: both sides in a region
+case('fz140-header-both-sides', 'header: a square picture 151.3 x 40 mid-column, 150 at each side',
+     lines('P', 5), picture=True,
+     header=para(picture(140, x=MARGIN + 150, w=COL - 300, h=40.0) + t('Header. ' + LONG + ' ' + LONG), SINGLE))
+
+SETS = {SET: CASES, 'floats1': CASES1}
+
+
+def flat(out, which=SET):
+    os.makedirs(out, exist_ok=True)
+    for name, note, body_xml, kw in SETS[which]:
+        package(os.path.join(out, name + '.docx'), name.split('-')[0], note, body_xml, **kw)
+    print(len(SETS[which]), 'files in', out)
+
+
+def build(staging, SET=SET):
+    if os.path.exists(os.path.join(staging, SET)):
+        sys.exit(f'{SET} already staged in {staging}: a staged set is never changed (stage a new round instead)')
+    sums, order, manifest = [], [], ['set\tfile\tnote\n']
+    for name, note, body_xml, kw in SETS[SET]:
+        d = os.path.join(staging, SET, name)
+        os.makedirs(d, exist_ok=True)
+        f = os.path.join(d, name + '.docx')
+        package(f, name.split('-')[0], note, body_xml, **kw)
+        j = os.path.join(d, 'job.json')
+        with open(j, 'w', newline='') as out:
+            json.dump({'verb': 'save', 'input': name + '.docx', 'timeoutSeconds': 300, 'formats': ['docx', 'pdf']}, out)
+        for x in (j, f):
+            sums.append(f'{hashlib.sha256(open(x, "rb").read()).hexdigest()}  {SET}/{name}/{os.path.basename(x)}\n')
+        order.append(name + '\n')
+        manifest.append(f'{SET}\t{name}\t{note}\n')
+    open(os.path.join(staging, SET + '.sha256'), 'w', newline='').writelines(sums)
+    open(os.path.join(staging, SET + '.order.txt'), 'w', newline='').writelines(order)
+    open(os.path.join(HERE, SET + '.tsv'), 'w', newline='').writelines(manifest)
+    print(SET, len(order), 'files')
+
+
+# ---- reading Word's PDFs
+def pdf_lines(pdf):
+    """Per page, every text line as (baseline, [(x0, x1, text) for each segment]); a gap of 8 pt parts segments"""
+    st = subprocess.run(['mutool', 'draw', '-q', '-F', 'stext', '-o', '-', pdf], capture_output=True, text=True).stdout
+    pages = []
+    for page in re.split(r'<page ', st)[1:]:
+        rows = {}
+        for tag in re.findall(r'<char ([^>]*)>', page):
+            c = dict(re.findall(r'(\w+)="([^"]*)"', tag))
+            if 'quad' not in c or not c.get('c', '').strip():
+                continue
+            q = [float(v) for v in c['quad'].split()]
+            rows.setdefault(round(float(c['y']), 1), []).append((min(q[0::2]), max(q[0::2]), c['c']))
+        out = []
+        for y in sorted(rows):
+            segs = []
+            for x0, x1, ch in sorted(rows[y]):
+                if segs and x0 - segs[-1][1] < 8:
+                    segs[-1] = (segs[-1][0], max(x1, segs[-1][1]), segs[-1][2] + (' ' if x0 - segs[-1][1] > 1.5 else '') + ch)
+                else:
+                    segs.append((x0, x1, ch))
+            out.append((y, segs))
+        pages.append(out)
+    return pages
+
+
+def pdf_marks(pdf):
+    """Per page: fills that are not white as (colour, x0, y0, x1, y1), pictures, and the box of each colour's strokes"""
+    tr = subprocess.run(['mutool', 'draw', '-q', '-F', 'trace', '-o', '-', pdf], capture_output=True, text=True).stdout
+    pages = []
+    for page in re.split(r'<page ', tr)[1:]:
+        fills, strokes, hlines = [], {}, []
+        for kind, attrs, inner in re.findall(r'<(fill_path|stroke_path)([^>]*)>(.*?)</\1>', page, re.S):
+            a = dict(re.findall(r'(\w+)="([^"]*)"', attrs))
+            m = [float(v) for v in a.get('transform', '1 0 0 1 0 0').split()]
+            pts = []
+            for tag in re.findall(r'<(?:moveto|lineto|curveto) ([^>]*)/>', inner):
+                d = dict(re.findall(r'(\w+)="([^"]*)"', tag))
+                for sx, sy in (('x', 'y'), ('x1', 'y1'), ('x2', 'y2'), ('x3', 'y3')):
+                    if sx in d:
+                        x, y = float(d[sx]), float(d[sy])
+                        pts.append((m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]))
+            if not pts:
+                continue
+            b = (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+            colour = a.get('color', '')
+            if kind == 'fill_path':
+                if colour not in ('1', '1 1 1'):
+                    fills.append((colour,) + b)
+            else:
+                o = strokes.get(colour)
+                strokes[colour] = b if not o else (min(o[0], b[0]), min(o[1], b[1]), max(o[2], b[2]), max(o[3], b[3]))
+                if b[3] - b[1] < 0.6 and b[2] - b[0] > 5:
+                    hlines.append((round(b[1], 1), round(b[0], 1), round(b[2], 1), colour))
+        images = []
+        for attrs in re.findall(r'<fill_image([^>]*)>', page):
+            a = dict(re.findall(r'(\w+)="([^"]*)"', attrs))
+            m = [float(v) for v in a.get('transform', '1 0 0 1 0 0').split()]
+            xs = [m[4], m[4] + m[0], m[4] + m[2], m[4] + m[0] + m[2]]
+            ys = [m[5], m[5] + m[1], m[5] + m[3], m[5] + m[1] + m[3]]
+            images.append((min(xs), min(ys), max(xs), max(ys)))
+        pages.append((fills, images, strokes, sorted(set(hlines))))
+    return pages
+
+
+def raster(pdf, page, box, show=True):
+    """The colours of a page's pixels in a box (x0 y0 x1 y1, pt) at 144 dpi, as shares: dark (a glyph or a rule),
+    grey (the picture), yellow (shading), white, red, blue, other"""
+    raw = subprocess.run(['pdftoppm', '-r', '144', '-f', str(page), '-l', str(page), pdf], capture_output=True).stdout
+    m = re.match(rb'P6\s+(\d+)\s+(\d+)\s+255\s', raw)
+    w, h, data = int(m.group(1)), int(m.group(2)), raw[m.end():]
+    seen = {}
+    for py in range(round(box[1] * 2), round(box[3] * 2)):
+        for px in range(round(box[0] * 2), round(box[2] * 2)):
+            r, g, b = data[3 * (py * w + px):3 * (py * w + px) + 3]
+            k = ('dark' if max(r, g, b) < 70 else 'white' if min(r, g, b) > 240 else
+                 'grey' if abs(r - 128) < 25 and abs(g - 128) < 25 and abs(b - 128) < 25 else
+                 'yellow' if r > 200 and g > 200 and b < 90 else 'red' if r > 200 and g < 90 and b < 90 else
+                 'blue' if b > 200 and r < 90 and g < 90 else 'other')
+            seen[k] = seen.get(k, 0) + 1
+    n = sum(seen.values())
+    out = {k: round(100 * v / n, 1) for k, v in sorted(seen.items(), key=lambda kv: -kv[1])}
+    if show:
+        print(os.path.basename(pdf), 'page', page, box, out)
+    return out
+
+
+def read(pdf_dir, names):
+    for f in sorted(x for x in os.listdir(pdf_dir) if x.endswith('.pdf') and not x.startswith('._')):
+        if names and not any(f.startswith(n) for n in names):
+            continue
+        pdf = os.path.join(pdf_dir, f)
+        text, marks = pdf_lines(pdf), pdf_marks(pdf)
+        print(f'== {f}: {len(text)} pages')
+        for p, rows in enumerate(text, 1):
+            fills, images, strokes, hlines = marks[p - 1] if p <= len(marks) else ([], [], {}, [])
+            print(f'  page {p}')
+            merged = {}
+            for colour, x0, y0, x1, y1 in fills:
+                o = merged.get(colour)
+                merged[colour] = (x0, y0, x1, y1, 1) if not o else (
+                    min(o[0], x0), min(o[1], y0), max(o[2], x1), max(o[3], y1), o[4] + 1)
+            for colour, (x0, y0, x1, y1, k) in merged.items():
+                print(f'     fill {colour:<18} x {x0:7.2f} .. {x1:7.2f}  y {y0:7.2f} .. {y1:7.2f}  ({k})')
+            for x0, y0, x1, y1 in images:
+                print(f'     picture               x {x0:7.2f} .. {x1:7.2f}  y {y0:7.2f} .. {y1:7.2f}')
+            for colour, (x0, y0, x1, y1) in strokes.items():
+                print(f'     strokes {colour:<15} x {x0:7.2f} .. {x1:7.2f}  y {y0:7.2f} .. {y1:7.2f}')
+            if hlines:
+                print('     rules at y ' + ' '.join(f'{y}' for y in sorted(set(h[0] for h in hlines))))
+            for y, segs in rows:
+                print(f'     {y:7.2f}  ' + '  |  '.join(f'x {x0:6.2f} .. {x1:6.2f} {s[:22]!r}' for x0, x1, s in segs))
+
+
+if __name__ == '__main__':
+    if sys.argv[1] == '--read':
+        read(sys.argv[2], sys.argv[3:])
+    elif sys.argv[1] == '--flat':
+        flat(*sys.argv[2:4])
+    elif sys.argv[1] == '--raster':
+        raster(sys.argv[2], int(sys.argv[3]), [float(v) for v in sys.argv[4:8]])
+    else:
+        build(*sys.argv[1:3])

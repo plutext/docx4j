@@ -1,0 +1,62 @@
+set	file	note
+floats1	fz80-foot-box-0	foot: full-width square box 140 tall, 0 below its anchor at 675.9
+floats1	fz81-foot-box-20	foot: full-width square box 140 tall, 20 below its anchor at 655.9
+floats1	fz82-foot-box-100	foot: full-width square box 140 tall, 100 below its anchor at 575.9
+floats1	fz83-foot-box-266	foot: full-width square box 140 tall, 266 below its anchor at 409.9
+floats1	fz84-foot-narrow-100	foot: as fz82, the box 150 wide at the left
+floats1	fz85-foot-picture-100	foot: as fz82, a square picture 150 x 140 at the left
+floats1	fz86-foot-table-100	foot: as fz82, a text-anchored table 150 wide, 7 rows of 20, tblpY 100
+floats1	fz87-foot-frame-100	foot: as fz82, a text-anchored frame 150 wide, exactly 140, y 100
+floats1	fz88-foot-box-footer1	foot: fz83 (266 below its anchor) with a one-line footer; bottom margin 72
+floats1	fz89-foot-box-footer4	foot: bottom margin 14, a four-line footer (body foot 747.9); box to 793.9
+floats1	fz90-nested-page	nested: cell 250 wide; P1, P2, a table 100 wide (vertAnchor page, tblpY 39), P3
+floats1	fz91-nested-margin	nested: cell 250 wide; P1, P2, a table 100 wide (vertAnchor margin, tblpY 39), P3
+floats1	fz92-nested-text	nested: cell 250 wide; P1, P2, a table 100 wide (vertAnchor text, tblpY 39), P3
+floats1	fz93-nested-first-page	nested: the table first in its cell (vertAnchor page, tblpY 39), then P3
+floats1	fz94-nested-first-margin	nested: the table first in its cell (vertAnchor margin, tblpY 39), then P3
+floats1	fz95-nested-first-text	nested: the table first in its cell (vertAnchor text, tblpY 39), then P3
+floats1	fz96-nested-page-239	nested: as fz90, the table 239 wide
+floats1	fz97-nested-first-page-239	nested: as fz93, the table 239 wide
+floats1	fz98-beside-picture-100	beside: a square picture 150 x 100; then a table 100 wide
+floats1	fz99-beside-picture-200	beside: a square picture 150 x 100; then a table 200 wide
+floats1	fz100-beside-table-100	beside: a floating table leaving 144; then a table 100 wide
+floats1	fz101-beside-table-200	beside: a floating table leaving 144; then a table 200 wide
+floats1	fz102-beside-cell-picture-100	beside: in a cell, a square picture 150 x 100; then a table 100 wide
+floats1	fz103-beside-cell-picture-200	beside: in a cell, a square picture 150 x 100; then a table 200 wide
+floats1	fz104-beside-cell-table-100	beside: in a cell, a floating table leaving 144; then a table 100 wide
+floats1	fz105-beside-cell-table-200	beside: in a cell, a floating table leaving 144; then a table 200 wide
+floats1	fz106-room-table-12pt	room: four empties (12 pt) beside a table 112 tall leaving 13 to 19, a page each
+floats1	fz107-room-table-20pt	room: four empties (20 pt) beside a table 112 tall leaving 13 to 19, a page each
+floats1	fz108-room-picture-12pt	room: four empties (12 pt) beside a picture 112 tall leaving 13 to 19, a page each
+floats1	fz109-room-picture-20pt	room: four empties (20 pt) beside a picture 112 tall leaving 13 to 19, a page each
+floats1	fz110-pair-never-first	pair: as fz35 (the second at tblpX 20), w:tblOverlap never on the first only
+floats1	fz111-pair-never-second	pair: as fz35, w:tblOverlap never on the second only
+floats1	fz112-header-some-noroom	header: a shape 300 x 40 at the left; its second line a word 250 wide
+floats1	fz113-poly-ell-tight-right	polygon: as fz62 (the L, tight), text at the right only
+floats1	fz114-poly-ell-tight-left	polygon: as fz62, text at the left only
+floats1	fz115-cell-split-shape-tall-mode14	cell: fz30 (shape 60 x 200 in a row across the foot), mode 14
+floats1	fz116-cell-split-table-tall-mode14	cell: fz31 (a floating table of twelve rows), mode 14
+floats1	fz117-cell-split-shape-straddle-mode14	cell: fz32 (shape 60 x 80, 80 below its paragraph), mode 14
+floats1	fz118-frame-taller-after-five	frame: fz16 (page-anchored at 300, 70 lines) after five body lines
+floats1	fz119-above-page-46	above: header to 100.65; vertAnchor page, tblpY 46; p2: after a break
+floats1	fz120-above-page-120	above: header to 100.65; vertAnchor page, tblpY 120; p2: after a break
+floats1	fz121-above-unstated-46	above: header to 100.65; vertAnchor unstated, tblpY 46; p2: after a break
+floats1	fz122-above-unstated-120	above: header to 100.65; vertAnchor unstated, tblpY 120; p2: after a break
+floats1	fz123-tall-header-fits	tall: fz65 (14 rows) under a header of three lines (the body from 62)
+floats1	fz124-tall-header-past-foot	tall: fz66 (16 rows) under a header of three lines
+floats1	fz125-tall-tracked-fits	tall: fz65 (14 rows), every row a tracked insertion
+floats1	fz126-tall-tracked-past-foot	tall: fz66 (16 rows), every row a tracked insertion
+floats1	fz127-pair-full-identical	pair: two full-width tables, one w:tblpPr, adjacent
+floats1	fz128-pair-full-empty-between	pair: as fz127, an empty paragraph between the two
+floats1	fz129-pair-empty-between	pair: as fz37 (100 wide, one w:tblpPr), the paragraph between empty
+floats1	fz130-pair-identical-tracked	pair: as fz34 (adjacent, one w:tblpPr), the second's rows tracked insertions
+floats1	fz131-pair-y20	pair: adjacent, 100 wide, tblpX 0 both; tblpY 0 and 20
+floats1	fz132-pair-full-y20	pair: as fz131, full width
+floats1	fz133-paint-shaded-paragraph	paint: over a later shaded paragraph (135.9 to 194.5); objects 130 to 200
+floats1	fz134-paint-shaded-cell	paint: over a later table's shaded cells (from 136); objects 130 to 200
+floats1	fz135-paint-header-text	paint: the body's objects (30 to 100) over the header's text
+floats1	fz136-paint-heights-front	paint: red then blue, in front; red's relativeHeight the higher
+floats1	fz137-paint-heights-behind-header	paint: a header's red then blue, behindDoc; red's height the higher
+floats1	fz138-own-wrap-cell	own wrap: in a cell, a picture 60 x 60 anchored in C3, 40 above its top
+floats1	fz139-own-wrap-header	own wrap: in a header, a picture 60 x 60 anchored in H3, 40 above its top
+floats1	fz140-header-both-sides	header: a square picture 151.3 x 40 mid-column, 150 at each side
