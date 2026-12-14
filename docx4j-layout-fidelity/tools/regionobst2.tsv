@@ -1,0 +1,22 @@
+set	file	note
+regionobst2	rq01-b-across	body: ro18's shape (square, narrow, 750 to 790) anchored in P01
+regionobst2	rq02-f-across-nowidow	footer: ro18, the body's paragraphs without widow control
+regionobst2	rq03-b-across-nowidow	body: rq01, the body's paragraphs without widow control
+regionobst2	rq04-h-square-margin	header: square, 400 to 450, wholly in the left margin (x 10 to 60)
+regionobst2	rq05-h-topbottom-margin	header: as rq04, wrapTopAndBottom
+regionobst2	rq06-h-square-straddle	header: square, 400 to 450, across the column's left edge (x 40 to 140)
+regionobst2	rq07-h-topbottom-straddle	header: as rq06, wrapTopAndBottom
+regionobst2	rq08-b-square-margin	body: rq04's shape anchored in the first body paragraph
+regionobst2	rq09-b-topbottom-margin	body: rq05's shape anchored in the first body paragraph
+regionobst2	rq10-b-square-straddle	body: rq06's shape anchored in the first body paragraph
+regionobst2	rq11-b-topbottom-straddle	body: rq07's shape anchored in the first body paragraph
+regionobst2	rq12-f-square-table	footer: ro01's shape (square, wide) over a two-column table of twenty rows
+regionobst2	rq13-f-square-narrow-table	footer: ro03's shape (square, narrow) over the table
+regionobst2	rq14-b-square-table	body: rq12's shape anchored in the paragraph before the table
+regionobst2	rq15-b-square-narrow-table	body: rq13's shape anchored in the paragraph before the table
+regionobst2	rq16-h-sect-a-above	sections: the band in the first's header; the continuous change after P06
+regionobst2	rq17-h-sect-a-below	sections: the band in the first's header; the change after P07
+regionobst2	rq18-h-sect-b-above	sections: the band in the second's header; the change after P06
+regionobst2	rq19-h-sect-b-below	sections: the band in the second's header; the change after P07
+regionobst2	rq20-f-across-lower	footer: ro18, the body a line lower
+regionobst2	rq21-b-across-lower	body: rq01, the body a line lower
