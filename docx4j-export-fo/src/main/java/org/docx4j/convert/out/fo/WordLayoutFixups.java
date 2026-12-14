@@ -1411,6 +1411,21 @@ public final class WordLayoutFixups {
 		return clear || (beside && square && narrow);
 	}
 
+	/**
+	 * Whether a shape's box, grown by its side distances, lies wholly to one side of the column: left of its start or
+	 * right of its end (Word's round regionobst2).
+	 *
+	 * @param x the shape's left from the column's start
+	 * @param w its width
+	 * @param distL its distance on the left
+	 * @param distR its distance on the right
+	 * @param col the column's width
+	 * @since 17.3.9
+	 */
+	static boolean missesColumn(double x, double w, double distL, double distR, double col) {
+		return x + w + distR <= 0.01 || x - distL >= col - 0.01;
+	}
+
 	/** Where {@link #regionPlace} puts a shape: fixed on the page at {@code top}, or absolute at {@code top} from its
 	 *  paragraph's top.  */
 	static final class RegionPlace {
@@ -3040,6 +3055,14 @@ public final class WordLayoutFixups {
 		 * without it (the rule of corpus 17, below, for every one), and the body kept clear of its band (regionPlace;
 		 * CR-086 phase 4b).  */
 		final boolean narrowInRegion = col > 0 && w < 0.6 * col;
+		/* A header's or footer's wrapped shape whose box, with its side distances, lies wholly outside the column (in
+		 * the side margin) moves no line: Word for Mac's round regionobst2 (a shape from x 10 to 60 on a 72pt margin,
+		 * square and top and bottom alike, a header's as the body's; one from 40 to 140, across the column's edge,
+		 * acts from that edge).  docx4j reserved a mode-15 header's band for it (regionBand), the whole body below it
+		 * on every page: three pages for Word's two.  So it is drawn where it is, as one not wrapped.  @since 17.3.9 */
+		if (inCell == null && col > 0 && staticContentFlowName(para) != null && missesColumn(x, w, distL, distR, col)) {
+			kind = "none";
+		}
 		/* One lying in the body's area is an obstacle to the body's lines on every page, where the renderer makes it
 		 * one (regionObstacle): positioned where it was, and marked.  */
 		boolean obstacle = inCell == null && regionObstacle(para, g, kind, narrowInRegion, false, pageY, off, h, distT, distB);
@@ -5905,7 +5928,24 @@ public final class WordLayoutFixups {
 		RegionBand regionBand = null; // from mode 15 (CR-086 phase 4c)
 		double[] regionDist = null; // before, after, start, end
 		String regionSides = "";
-		if (inCell == null) {
+		boolean outsideColumn = false;
+		if (inCell == null && col > 0 && staticContentFlowName(para) != null) {
+			String[] d = box.getAttribute("docx4j-anchor-dist").trim().split("\\s+");
+			double dl = d.length == 4 ? lengthPt(d[0] + "pt") : 0, dr = d.length == 4 ? lengthPt(d[1] + "pt") : 0;
+			String[] b = box.getAttribute(HINT_TEXTBOX_BESIDE).trim().split("\\s+");
+			if (b.length >= 3) {
+				dl = lengthPt(b[0]);
+				dr = lengthPt(b[1]);
+			}
+			/* A header's or footer's wrapped shape whose box, with its side distances, lies wholly outside the column (in
+			 * the side margin) moves no line: Word for Mac's round regionobst2 (a shape from x 10 to 60 on a 72pt margin,
+			 * square and top and bottom alike, a header's as the body's; one from 40 to 140, across the column's edge,
+			 * acts from that edge).  docx4j reserved a mode-15 header's band for it (regionBand), the whole body below it
+			 * on every page: three pages for Word's two.  So it is drawn where it is, as one not wrapped.  @since 17.3.9 */
+			outsideColumn = missesColumn(x, w, dl, dr, col);
+			if (outsideColumn) kind = "none";
+		}
+		if (inCell == null && !outsideColumn) {
 			String regionWrap = box.hasAttribute(HINT_ANCHOR_REGION_WRAP) ? box.getAttribute(HINT_ANCHOR_REGION_WRAP) : kind;
 			String[] d = box.getAttribute("docx4j-anchor-dist").trim().split("\\s+");
 			regionDist = d.length == 4

@@ -2824,4 +2824,18 @@ public class WordLayoutFixupsTest {
 		// not wrapped: nothing (p4a-42, 45)
 		assertFalse(withRegionShapes(true, regions(anchored("none", "0", "p:0", ""), null), 12).contains("fox:wrap"));
 	}
+
+	/** A header's or footer's shape wholly in the side margin moves no line (Word for Mac, round regionobst2): its box,
+	 *  with its side distances, misses the column; one across the column's edge does not.  */
+	@Test
+	public void aShapeWhollyInTheMarginMissesTheColumn() {
+		// a 451pt column from the 72pt margin: x 10 to 60 on the page is -62 to -12 from the column
+		assertTrue(WordLayoutFixups.missesColumn(-62, 50, 0, 0, 451));
+		assertTrue(WordLayoutFixups.missesColumn(-62, 50, 0, 12, 451));     // its distance stops at the column's start
+		assertFalse(WordLayoutFixups.missesColumn(-62, 50, 0, 12.5, 451));  // a distance into the column counts
+		assertFalse(WordLayoutFixups.missesColumn(-32, 100, 0, 0, 451));    // x 40 to 140: across the column's edge
+		assertTrue(WordLayoutFixups.missesColumn(460, 40, 9, 0, 451));      // the right margin
+		assertFalse(WordLayoutFixups.missesColumn(455, 40, 9, 0, 451));     // its distance reaches back in
+		assertFalse(WordLayoutFixups.missesColumn(100, 100, 9, 9, 451));
+	}
 }
