@@ -9,8 +9,17 @@ landscape with margins of 36.  Aptos 12, single (14.65 pt lines), no spacing.  T
 the first body paragraph's top is at 92.0.  A shape is a filled rectangle (FFE699), a floating table's cells are
 shaded (the first BDD7EE, a second F8CBAD), a frame's paragraphs are shaded E2EFDA: the reader finds each by its fill.
 
-What Word for Mac answered (2026-12-15, one fresh Word a probe; Windows staged, not run).  y is from the page's top;
-a line is given by its baseline (a line's top is 11.3 above it).
+What Word for Mac answered (2026-12-15, one fresh Word a probe), and Word for Windows the same day (16.0.20326.20440,
+the C2255, through the bridge): the SAME for every one of the 79 probes.  Each line is on the same page at the same
+baseline to 0.3 pt and the same start to 0.25 pt, each shape, picture, frame and table at the same place to 0.25 pt
+(a shape to 0.01), so the numbers below are both Words'.  y is from the page's top; a line is given by its baseline
+(a line's top is 11.3 above it).  What Windows adds:
+  - its re-save of fz34 holds ONE w:tbl of six rows where the probe has two: the join is made on open, in the model
+  - its re-saves keep every wp:anchor as written (positions, wraps, polygons, layoutInCell 0 in fz27 and fz29, with a
+    VML fallback added), every w:framePr, w:tblOverlap, and fz52's w:pict; from a w:tblpPr they drop what is the
+    default (tblpX 0, tblpY 0, distances of 0, horzAnchor text, tblpXSpec left)
+  - fz43 to fz48 carry one ArialMT glyph on page 1: a space, the page-break paragraph's break, on that paragraph's
+    line (367.1 in fz43, a line below "After1"'s last).  The Mac draws nothing there.  It moves nothing
 
 1. A full-width square box at a paragraph offset (anchor at 92.0 unless said; the box 100 tall)
   fz01, fz02  400 below (492 to 592)          drawn there; lines to 484.1, the next at 603.4; with two lines after the
@@ -109,8 +118,13 @@ a line is given by its baseline (a line's top is 11.3 above it).
   fz67  19 rows                               the same: 15 rows, then 4
       the table is not raised, and (the flow above its tblpY) it does not go to the next page whole: it splits
 
-The round floats1 (CASES1, fz80 to fz140; Word for Mac, 2026-12-15; Windows staged, not run): the probes A to J
-which an independent review of the draft asked for, less what floats0 answered, and floats0's open items.
+The round floats1 (CASES1, fz80 to fz140; Word for Mac, 2026-12-15): the probes A to J which an independent review of
+the draft asked for, less what floats0 answered, and floats0's open items.  Word for Windows the same day
+(16.0.20326.20440, the C2255, through the bridge): the SAME for every one of the 61 probes - each page count, each
+line's text, on the same page at the same baseline to 0.30 pt and the same start to 0.26 pt, each shape to 0.24 pt -
+so the numbers below are both Words'.  Its re-saves, as floats0's: a VML fallback added to each shape, and fz127 and
+fz130 hold ONE w:tbl where the probe has two (joined on open; fz130's tracked rows stay tracked); fz131 and fz132,
+which Word draws apart, stay two.  The inline view (golden, fz125, fz126, fz130) places every word as the save does.
 
 A. The foot rule again: an object 140 tall whose foot would be 46 past the body's foot (769.9)
   fz82, fz83  full-width box 100 and 266 below its anchor   moved up to 629.9 to 769.9; the anchor (587.3; 421.2)
