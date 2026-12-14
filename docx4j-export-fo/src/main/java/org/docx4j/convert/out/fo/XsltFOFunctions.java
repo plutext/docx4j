@@ -3778,7 +3778,22 @@ public class XsltFOFunctions {
 			if (declared > 0) stopWidth = declared;
 			int pdbs = labelColumnTwips(wmlPackage, indent, pPrDirect, triple, numWidth, measured[1]);
 			// -1 in the hanging case where the label fits, so the hanging indent stands
+			/* A label wider than its hanging indent, followed by a tab: the tab takes the FIRST line's text to the
+			 * next stop past the label, and the lines after it stay at w:ind left - the hanging indent is the
+			 * paragraph's, whatever the label's width.  Until 17.3.9 the label column itself grew to the stop, and
+			 * the whole body with it.  Measured on a bench redline (a1899173ff, Word for Mac; level w:ind left 735
+			 * hanging 375, a 14pt "5.1" 19.5pt wide, margin 70.8): Word draws the label at 88.80, the first line's
+			 * text at 142.80 (the default stop at 72pt) and the second line at 107.55, w:ind left, where ours was at
+			 * 142.90; the next item ("5.2") then took a line more than Word's, and the pages after it ran 24 to 60pt
+			 * off.  The triage ledgers had the same reading from corpus documents (10502: 48 lines; "continuation
+			 * lines start at the label column's end, not the left indent").  As the body block's own text-indent,
+			 * like the numbering tab's stop below.  A w:suff of space or nothing is left as it was (unmeasured). */
+			int firstLineAdvance = wideLabelFirstLineAdvance(indent, triple, pdbs);
+			if (firstLineAdvance > 0) pdbs = -1;
 			indent.setXslFOListBlock(foListBlock, pdbs);
+			if (firstLineAdvance > 0) {
+				foBlockElement.setAttribute("text-indent", UnitsOfMeasurement.twipToBest(firstLineAdvance));
+			}
 			indentHandledByNumbering = true;
 
 			/* The numbering tab's own stop, where the level declares one which comes before
@@ -3803,7 +3818,7 @@ public class XsltFOFunctions {
 			 * document's w:ind left="0" firstLine="851" numbered paragraph 17.35pt left and
 			 * re-wrapped it, where Word's own break is the one we had.
 			 * @since 17.2.0 (CR-001 batch 47 item 3) */
-			if (pdbs < 0) {
+			if (pdbs < 0 && firstLineAdvance == 0) {
 				int numberPosition = indent.getNumberPosition();
 				int indLeft = numberPosition + hangingTwips(indent);
 				int labelEnd = numberPosition + stopWidth;
@@ -4455,6 +4470,21 @@ public class XsltFOFunctions {
 	 *
 	 * @since 17.1.0
 	 */
+	/** How far past w:ind left the first line's text starts, where the level's label is wider than its hanging
+	 *  indent and a tab follows it: the label column {@link #labelColumnTwips} worked out, less the hanging indent;
+	 *  0 where the rule does not apply (no hanging indent, the label fits, or w:suff is not a tab).
+	 *  @since 17.3.9 */
+	static int wideLabelFirstLineAdvance(Indent indent, NumberingResult triple, int pdbs) {
+		PPrBase.Ind ind = indent.getObject() instanceof PPrBase.Ind ? (PPrBase.Ind)indent.getObject() : null;
+		if (ind==null || ind.getHanging()==null) return 0;
+		int hanging = ind.getHanging().intValue();
+		if (hanging < 0 || pdbs <= hanging) return 0;
+		String suff = triple!=null && triple.getLvl()!=null && triple.getLvl().getSuff()!=null
+				&& triple.getLvl().getSuff().getVal()!=null
+				? triple.getLvl().getSuff().getVal() : "tab";
+		return "tab".equals(suff) ? pdbs - hanging : 0;
+	}
+
 	private static int labelColumnTwips(WordprocessingMLPackage wmlPackage, Indent indent,
 			PPr pPrDirect, NumberingResult triple, int numWidth, int spaceWidth) {
 

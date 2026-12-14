@@ -82,6 +82,7 @@ Changes in Version 17.3.9
 - Conversions on several threads at once measure text correctly. They shared each font, and measuring a character recorded it in the font's subset without a lock, so a conversion could read another character's width (wrong table columns, letter-spacing or tab leaders) or skip a table's autofit or a floating table altogether. Since 17.0.5.
 - A table's own outer border no longer draws over a cell's border on the table's edge: where the table states a double border and each cell a single one, the cells' single rules are drawn, as in Word; the table's double frame was drawn and pushed the text down. A row starting or ending with empty grid columns (`gridBefore`, `gridAfter`) takes the outer border on its outermost cells.
 - A picture positioned on the page goes to the page its paragraph's first line goes to; where that line moved to the next page, the picture could be drawn on the page before, over another.
+- A list label wider than its hanging indent, followed by a tab: only the first line's text moves to the next tab stop; the lines after it stay at the left indent, as Word sets them (the whole paragraph had moved to the stop).
 
 ### HTML output
 - Touching tables are written as one `table` where Word draws them as one, as for PDF: one grid uniting their columns, the first's header rows in `thead` and the second's borders on its own cells. The same property turns this off (CR-098).

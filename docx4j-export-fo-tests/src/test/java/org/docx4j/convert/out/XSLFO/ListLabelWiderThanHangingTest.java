@@ -22,7 +22,8 @@ import org.w3c.dom.NodeList;
 
 /**
  * Word keeps a list label's natural width: where it is wider than the level's hanging
- * indent the text goes to the first tab stop past it, rather than being overprinted.
+ * indent the first line's text goes to the first tab stop past it, rather than being overprinted,
+ * and the lines after it stay at the left indent.
  *
  * <p>Measured (CR-001 &#xa7;2.8) on a document whose paragraphs are
  * <code>&lt;w:ind w:left="40" w:hanging="6"/&gt;</code> with a
@@ -74,6 +75,12 @@ public class ListLabelWiderThanHangingTest extends AbstractXSLFOTest {
 		return nl.getLength() == 0 ? null : (Element) nl.item(0);
 	}
 
+	/** the list item body's paragraph block */
+	private static Element bodyBlock(Element listBlock) {
+		Element body = (Element) listBlock.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format", "list-item-body").item(0);
+		return (Element) body.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format", "block").item(0);
+	}
+
 	private static double pts(String length) {
 		assertTrue("expected points, got " + length, length.endsWith("pt"));
 		return Double.parseDouble(length.substring(0, length.length() - 2));
@@ -87,13 +94,19 @@ public class ListLabelWiderThanHangingTest extends AbstractXSLFOTest {
 		assertNotNull("no list-block", narrow);
 		assertEquals("the number's position: left - hanging",
 				(40 - 6) / 20d, pts(narrow.getAttribute("start-indent")), 0.05);
-		assertEquals("the label column reaches the next tab stop",
-				324 / 20d, pts(narrow.getAttribute("provisional-distance-between-starts")), 0.05);
+		// ... on the first line only: the lines after it stay at w:ind left, so the label column is the hanging
+		// indent and the body block's first line is advanced to the stop (17.3.9; Word's golden of the probe
+		// list-label-width has the continuation lines at w:ind left, 108.05, and bench redline a1899173ff's too)
+		assertEquals("the label column is the hanging indent",
+				6 / 20d, pts(narrow.getAttribute("provisional-distance-between-starts")), 0.05);
+		assertEquals("the first line's text reaches the next tab stop",
+				(324 - 6) / 20d, pts(bodyBlock(narrow).getAttribute("text-indent")), 0.05);
 
 		// a hanging indent the label does fit inside is used as it stands
 		Element wide = listBlock(fo(720, flags));
 		assertNotNull("no list-block", wide);
 		assertEquals(720 / 20d, pts(wide.getAttribute("provisional-distance-between-starts")), 0.05);
+		assertEquals("no first-line advance where the label fits", "", bodyBlock(wide).getAttribute("text-indent"));
 	}
 
 	@Test

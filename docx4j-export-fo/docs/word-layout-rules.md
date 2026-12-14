@@ -983,6 +983,18 @@ label fits inside it; otherwise it is what `w:suff` says, on the same crude labe
 estimate the no-hanging case already used. 10 documents of the three corpora have a label
 column under 5pt.
 
+**That is the first line's alone** (17.3.9): the lines after it stay at `w:ind left`, the hanging
+indent being the paragraph's whatever the label's width. Measured on the `list-label-width`
+golden (Word for Windows; "Section 1 of the Annex" at 11pt in `w:ind left 720 hanging 360`): the
+label at 90.05, the first line's text at 216.10 (the default stop at 2880) and the three lines
+after it at **108.05**; and on a bench redline (a1899173ff, Word for Mac; a 14pt "5.1", 19.5pt
+wide, in left 735 hanging 375): 88.80, 142.80, then **107.55**. docx4j had the whole body at the
+stop, re-wrapped the paragraph (the probe was at 81% of Word's lines; the redline's next item
+took a line more and its pages ran 24 to 60pt off). So where there is a hanging indent and the
+suffix is a tab, the label column is the hanging indent and the body block's `text-indent`
+carries the first line to the stop (`XsltFOFunctions.wideLabelFirstLineAdvance`). A `w:suff` of
+space or nothing keeps the widened column (not measured with a second line).
+
 *And it is unconditional*, `w:compat/w:doNotUseIndentAsNumberingTabStop` notwithstanding.
 That flag ("Ignore Hanging Indent When Creating Tab Stop After Numbering") would send the
 text to the first real stop past the label instead, and keying the rule on it was measured
