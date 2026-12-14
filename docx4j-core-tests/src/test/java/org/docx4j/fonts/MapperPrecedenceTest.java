@@ -122,8 +122,7 @@ public class MapperPrecedenceTest {
 		assertEquals("Cambria", Mapper.wordDefaultFor("Docx4j Probe C", t));
 		assertEquals("Calibri", Mapper.wordDefaultFor("Docx4j Probe E", t));
 		assertEquals("Calibri", Mapper.wordDefaultFor("Docx4j Probe F", t));
-		// a modern family is Courier New only where the entry says fixed pitch (17.3.9); one that states
-		// no pitch is unmeasured
+		// a modern family is Calibri like any family but roman (17.3.9, round fonts3)
 		assertEquals("Calibri", Mapper.wordDefaultFor("Docx4j Probe M", t));
 
 		assertTrue(Mapper.isKnownFamily("Arial"));
@@ -150,51 +149,78 @@ public class MapperPrecedenceTest {
 				WordLineMetrics.get(m.lineMetricsFamily("Docx4j Probe A"), null).lineHeightFactor(), 0.0001);
 	}
 
-	/** Word for Mac's face for the absent "FS Jack" of a bench document (convert_1000 c28aafcf60), whose
-	 *  fontTable entry is the first below with its name changed: Calibri, on every run. */
-	private static final String WORD_FACE_FOR_MODERN_VARIABLE = "Calibri";
-
 	/**
-	 * {@code w:family="modern"} sends an absent face to Courier New only where its entry says the face is
-	 * monospaced: {@code w:pitch w:val="fixed"}, or a Latin text panose whose proportion is 9.
-	 *
-	 * <p>Until 17.3.9 the family alone decided, and a proportional face whose entry said modern was set in
-	 * Courier New, 28% wider than the Calibri Word for Mac draws: "Council Ambassador" at 18pt bold ran
-	 * x215.9-388.8 for Word's 234.8-369.9, every paragraph wrapped a line or two longer, and the document
-	 * was two pages for Word's one.</p>
+	 * Word for Mac's face for an absent font, by its fontTable entry (round fonts3, Word for Mac 16.115.3,
+	 * probes fa01..fa33 and fp01..fp33, the same under an Aptos, a Calibri and a Georgia document default):
+	 * Cambria for {@code w:family="roman"} and for a name with no entry, Calibri for everything else.
+	 * {@code w:pitch} and {@code w:panose1} change nothing, so a modern entry of fixed pitch is Calibri - the
+	 * bench document's "FS Jack" (convert_1000 c28aafcf60: modern, variable) and the one 7b5801076 had kept
+	 * in Courier New alike.  Word for Windows' answer for modern + fixed is unmeasured.
 	 */
-	@Test
-	public void modernIsCourierNewOnlyWhereThePitchIsFixed() throws Exception {
-		Map<String, Fonts.Font> t = Mapper.fontTable(fontTable(
-				"<w:font w:name=\"Docx4j Modern Variable\"><w:panose1 w:val=\"02000503000000020004\"/><w:charset w:val=\"00\"/>"
-				+ "<w:family w:val=\"modern\"/><w:notTrueType/><w:pitch w:val=\"variable\"/></w:font>"
-				+ "<w:font w:name=\"Docx4j Modern Fixed\"><w:family w:val=\"modern\"/><w:pitch w:val=\"fixed\"/></w:font>"
-				// Courier New's own panose, and a pitch that says nothing
-				+ "<w:font w:name=\"Docx4j Modern Panose\"><w:panose1 w:val=\"02070309020205020404\"/><w:family w:val=\"modern\"/><w:pitch w:val=\"default\"/></w:font>"
-				+ "<w:font w:name=\"Docx4j Modern Default\"><w:family w:val=\"modern\"/><w:pitch w:val=\"default\"/></w:font>"
-				// the family is the alternate's, and so is the pitch
-				+ "<w:font w:name=\"Docx4j Modern Alt\"><w:altName w:val=\"Docx4j Modern Fixed\"/><w:pitch w:val=\"variable\"/></w:font>"
-				// a fixed pitch does not make a roman or a swiss face Courier New
-				+ "<w:font w:name=\"Docx4j Roman Fixed\"><w:family w:val=\"roman\"/><w:pitch w:val=\"fixed\"/></w:font>"
-				+ "<w:font w:name=\"Docx4j Swiss Fixed\"><w:family w:val=\"swiss\"/><w:pitch w:val=\"fixed\"/></w:font>"));
-		assertEquals(WORD_FACE_FOR_MODERN_VARIABLE, Mapper.wordDefaultFor("Docx4j Modern Variable", t));
-		assertEquals("Courier New", Mapper.wordDefaultFor("Docx4j Modern Fixed", t));
-		assertEquals("Courier New", Mapper.wordDefaultFor("Docx4j Modern Panose", t));
-		assertEquals("Calibri", Mapper.wordDefaultFor("Docx4j Modern Default", t));
-		assertEquals("Courier New", Mapper.wordDefaultFor("Docx4j Modern Alt", t));
-		assertEquals("Cambria", Mapper.wordDefaultFor("Docx4j Roman Fixed", t));
-		assertEquals("Calibri", Mapper.wordDefaultFor("Docx4j Swiss Fixed", t));
+	private static final String[][] WORD_FOR_MAC_FACE = {
+		// name, the entry's children, the face Word for Mac drew
+		{ "Qzxa01", "<w:family w:val=\"roman\"/><w:pitch w:val=\"fixed\"/>", "Cambria" },
+		{ "Qzxa02", "<w:family w:val=\"roman\"/><w:pitch w:val=\"variable\"/>", "Cambria" },
+		{ "Qzxa04", "<w:family w:val=\"roman\"/>", "Cambria" },
+		{ "Qzxa05", "<w:family w:val=\"swiss\"/><w:pitch w:val=\"fixed\"/>", "Calibri" },
+		{ "Qzxa06", "<w:family w:val=\"swiss\"/><w:pitch w:val=\"variable\"/>", "Calibri" },
+		{ "Qzxa09", "<w:family w:val=\"modern\"/><w:pitch w:val=\"fixed\"/>", "Calibri" },
+		{ "Qzxa10", "<w:family w:val=\"modern\"/><w:pitch w:val=\"variable\"/>", "Calibri" },
+		{ "Qzxa11", "<w:family w:val=\"modern\"/><w:pitch w:val=\"default\"/>", "Calibri" },
+		{ "Qzxa12", "<w:family w:val=\"modern\"/>", "Calibri" },
+		{ "Qzxa13", "<w:family w:val=\"script\"/><w:pitch w:val=\"fixed\"/>", "Calibri" },
+		{ "Qzxa17", "<w:family w:val=\"decorative\"/><w:pitch w:val=\"fixed\"/>", "Calibri" },
+		{ "Qzxa21", "<w:family w:val=\"auto\"/><w:pitch w:val=\"fixed\"/>", "Calibri" },
+		{ "Qzxa25", "<w:pitch w:val=\"fixed\"/>", "Calibri" },
+		{ "Qzxa28", "", "Calibri" },
+		// panose: Courier New's under family auto (fp03), Arial's under modern + fixed (fp25), Courier
+		// New's under modern + variable (fp26), Times New Roman's with no family (fp28)
+		{ "Qzxp03", "<w:panose1 w:val=\"02070309020205020404\"/><w:family w:val=\"auto\"/><w:pitch w:val=\"variable\"/>", "Calibri" },
+		{ "Qzxp25", "<w:panose1 w:val=\"020B0604020202020204\"/><w:family w:val=\"modern\"/><w:pitch w:val=\"fixed\"/>", "Calibri" },
+		{ "Qzxp26", "<w:panose1 w:val=\"02070309020205020404\"/><w:family w:val=\"modern\"/><w:pitch w:val=\"variable\"/>", "Calibri" },
+		{ "Qzxp28", "<w:panose1 w:val=\"02020603050405020304\"/>", "Calibri" },
+		// the bench's FS Jack entry
+		{ "Qzx FS Jack", "<w:panose1 w:val=\"02000503000000020004\"/><w:family w:val=\"modern\"/><w:notTrueType/><w:pitch w:val=\"variable\"/>", "Calibri" },
+	};
 
-		// through the mapper: the proportional modern face gets what Calibri maps to, and its line box
+	/** Names with no fontTable entry, which Word for Mac drew in Cambria (fa29..fa33): a plain one, ones
+	 *  with a class word in them, and a CSS list (bench d9cd734a9d). */
+	private static final String[] WORD_FOR_MAC_CAMBRIA_WITHOUT_ENTRY = {
+		"Qzxa29", "Qzxa Sans", "Qzxa Serif", "Qzxa Mono", "\"Calibri\", Arial, sans-serif" };
+
+	@Test
+	public void anAbsentFaceIsCambriaOrCalibriByItsFamilyAlone() throws Exception {
+		StringBuilder xml = new StringBuilder();
+		for (String[] row : WORD_FOR_MAC_FACE) {
+			xml.append("<w:font w:name=\"").append(row[0]).append("\">").append(row[1]).append("</w:font>");
+		}
+		Fonts table = fontTable(xml.toString());
+		Map<String, Fonts.Font> t = Mapper.fontTable(table);
+		for (String[] row : WORD_FOR_MAC_FACE) {
+			assertEquals(row[0] + " " + row[1], row[2], Mapper.wordDefaultFor(row[0], t));
+		}
+		for (String name : WORD_FOR_MAC_CAMBRIA_WITHOUT_ENTRY) {
+			assertEquals(name, "Cambria", Mapper.wordDefaultFor(name, t));
+			// and the passes before Word's default leave such a name to it: until 17.3.9 "Mono" as a word
+			// made the name a monospaced face's (Cousine), and the "calibri" in the list a sans one's
+			assertFalse(name, Mapper.isKnownFamily(name));
+			assertNull(name, FontFallback.selectByClass(name));
+		}
+		// an installed face's class is still read from such a word
+		assertEquals(FontFallback.FontClass.MONO, FontFallback.classOf("Liberation Mono"));
+
+		// through the mapper: Calibri's face and line box for modern + fixed, Cambria's for the list
 		IdentityPlusMapper m = new IdentityPlusMapper();
 		m.put("Calibri", PhysicalFonts.get(SANS));
-		m.put("Courier New", PhysicalFonts.get(SERIF));
-		m.addWordDefaultSubstitutes(names("Docx4j Modern Variable", "Docx4j Modern Fixed"), fontTable(
-				"<w:font w:name=\"Docx4j Modern Variable\"><w:family w:val=\"modern\"/><w:pitch w:val=\"variable\"/></w:font>"
-				+ "<w:font w:name=\"Docx4j Modern Fixed\"><w:family w:val=\"modern\"/><w:pitch w:val=\"fixed\"/></w:font>"));
-		assertSame(PhysicalFonts.get(SANS), m.get("Docx4j Modern Variable"));
-		assertSame(PhysicalFonts.get(SERIF), m.get("Docx4j Modern Fixed"));
-		assertEquals("Calibri", m.lineMetricsFamily("Docx4j Modern Variable"));
+		m.put("Cambria", PhysicalFonts.get(SERIF));
+		String list = "\"Calibri\", Arial, sans-serif";
+		m.addClassBasedSubstitutes(names("Qzxa09", "Qzxa Mono", list));
+		m.addWordDefaultSubstitutes(names("Qzxa09", "Qzxa Mono", list), table);
+		assertSame(PhysicalFonts.get(SANS), m.get("Qzxa09"));
+		assertSame(PhysicalFonts.get(SERIF), m.get("Qzxa Mono"));
+		assertSame(PhysicalFonts.get(SERIF), m.get(list));
+		assertEquals("Calibri", m.lineMetricsFamily("Qzxa09"));
+		assertEquals("Cambria", m.lineMetricsFamily(list));
 	}
 
 	/**

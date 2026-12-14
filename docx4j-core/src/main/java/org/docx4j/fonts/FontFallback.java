@@ -319,14 +319,24 @@ public class FontFallback {
 
 		if (documentFontName==null) return FontClass.UNKNOWN;
 		String n = documentFontName.toLowerCase();
+		// A list of families as the name (a CSS font-family value an HTML converter wrote into w:rFonts:
+		// '"Calibri", Arial, sans-serif') is one name to Word, and one it does not have: it does not read
+		// the list, and draws the font as any other it cannot find (measured on Word for Mac, round fonts3
+		// fa33: Cambria with no fontTable entry, where the "calibri" in the name had given a sans stand-in).
+		// @since 17.3.9
+		if (!generic && n.indexOf(',')>=0) return FontClass.UNKNOWN;
 		// the open substitutes first, since a stand-in's own class is asked for as often
 		// as a document font's (Cousine is Courier New's, Tinos Times New Roman's)
 		for (String mono : new String[] { "cousine", "monospace", "courier", "consol", "typewriter",
-				"terminal", "fixedsys", "inconsolata", "menlo" }) {
+				"terminal", "fixedsys", "inconsolata", "menlo", "andale mono" }) {
 			if (n.contains(mono)) return FontClass.MONO;
 		}
-		// "mono" only as a word: Monotype Corsiva is a script face, not a monospace one
-		for (String word : n.split("[^a-z0-9]+")) {
+		// "mono" only as a word: Monotype Corsiva is a script face, not a monospace one.  And (but for
+		// Andale Mono above, a face macOS and older Windows ship) only where
+		// the question is what class an installed face is: a document font no table knows, with "Mono" in
+		// its name, is drawn by Word as any other font it cannot find (Cambria with no fontTable entry:
+		// measured on Word for Mac, round fonts3 fa32, where this gave Cousine).  @since 17.3.9
+		if (generic) for (String word : n.split("[^a-z0-9]+")) {
 			if (word.equals("mono")) return FontClass.MONO;
 		}
 		// NB no bare "gothic": in a Microsoft font name it is as often Japanese (MS

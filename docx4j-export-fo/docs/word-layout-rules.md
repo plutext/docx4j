@@ -3335,6 +3335,23 @@ naming what it was scaled by (`RunFontSelector.HINT_SMALL_CAPS`, promoted by
 size the run declares. Scaling the height rather than skipping the area keeps a line correct
 where a small-caps run shares it with others (`SmallCapsLineHeightTest`).
 
+### 5.8 Word for Mac's fonts (round fonts3)
+
+Measured on Word for Mac 16.115.3 (macOS 26.4.1) with the probe set
+`docx4j-layout-fidelity/tools/word_font_probes.py` (28 documents, 726 probes; the answers are
+in the generator's head). Word for Windows has not been asked the same questions, so where
+nothing says "Mac target" both targets follow these numbers.
+
+**An absent face** (no usable `w:altName`) is drawn in **Cambria** where its fontTable entry
+says `w:family="roman"` or the name has no entry at all, else in **Calibri** - every other
+family, and an entry with none. `w:pitch` and `w:panose1` are not read (every family by every
+pitch, 19 panose values, three document defaults): a `modern` entry of fixed pitch is Calibri,
+not Courier New. Nor is the name read: "Qzxa Mono" with no entry is Cambria (docx4j had a
+monospaced stand-in), and a CSS list as the name (`"Calibri", Arial, sans-serif`, which HTML
+converters write into `w:rFonts`) is one unknown name, Cambria, not a list.
+`Mapper.wordDefaultFor`, `FontFallback.classFromName`;
+`MapperPrecedenceTest.anAbsentFaceIsCambriaOrCalibriByItsFamilyAlone`.
+
 ---
 
 ## 6. Tables

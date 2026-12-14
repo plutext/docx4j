@@ -935,8 +935,8 @@ public abstract class Mapper {
      * saying {@code swiss} in <b>Calibri</b>, one with an entry that names no family in
      * Calibri, one with no fontTable entry at all in Cambria; an exact panose does not
      * change that (Arial's gave Calibri), and the document's default font is never used.
-     * A {@code modern} entry of fixed pitch goes to <b>Courier New</b> (unmeasured), one of
-     * variable pitch to Calibri (measured on Word for Mac, {@link #isFixedPitch}).
+     * {@code w:pitch} and {@code w:panose1} are not read: a {@code modern} entry of fixed pitch is Calibri
+     * like any other (see {@link #wordDefaultFor}).
      * A {@code w:altName} that resolves has already won ({@link #addAltNameSubstitutes});
      * one that does not is looked through for its family.
      *
@@ -980,8 +980,19 @@ public abstract class Mapper {
      *  leaves them alone.  @since 17.2.0 */
     private final java.util.Set<String> wordDefaulted = ConcurrentHashMap.newKeySet();
 
-    /** The font Word draws an unknown font in, by its fontTable entry (see
-     *  {@link #addWordDefaultSubstitutes}). */
+    /**
+     * The font Word draws an unknown font in, by its fontTable entry (see {@link #addWordDefaultSubstitutes}):
+     * Cambria where the entry (or the first entry along its altName chain which states one) says
+     * {@code w:family="roman"}, or there is no entry at all; Calibri for every other family and for an entry
+     * with none.
+     *
+     * <p>Nothing else in the entry is read.  Measured on Word for Mac 16.115.3 (round fonts3, 2026-12-14:
+     * every {@code w:family} by every {@code w:pitch}, 19 panose values, under three document defaults): a
+     * {@code modern} entry of fixed pitch is Calibri, as is one with Courier New's panose; a roman entry of
+     * fixed pitch is Cambria.  7b5801076 (earlier in 17.3.9) had kept Courier New for a modern entry of fixed
+     * pitch or a monospaced panose, unmeasured; Word for Windows' answer for that entry is still unmeasured,
+     * and until it is, both targets follow Word for Mac's.</p>
+     */
     static String wordDefaultFor(String documentFontName, Map<String, org.docx4j.wml.Fonts.Font> table) {
     	org.docx4j.wml.Fonts.Font entry = table.get(documentFontName.trim().toLowerCase());
     	if (entry==null) return "Cambria";
@@ -992,36 +1003,12 @@ public abstract class Mapper {
     		if (e.getFamily()!=null && e.getFamily().getVal()!=null) {
     			String family = e.getFamily().getVal().trim().toLowerCase();
     			if (family.equals("roman")) return "Cambria";
-    			// modern is GDI's FF_MODERN, "constant stroke width", which a fontTable writer gives to a
-    			// monospaced face and to many a proportional one: Courier New only where the entry says
-    			// the face is fixed pitch (17.3.9, see isFixedPitch)
-    			if (family.equals("modern") && isFixedPitch(e)) return "Courier New";
-    			return "Calibri"; // swiss, script, decorative, auto, and a modern face of variable pitch
+    			return "Calibri"; // swiss, modern (whatever its pitch), script, decorative, auto
     		}
     		e = (e.getAltName()==null || e.getAltName().getVal()==null) ? null
     				: table.get(e.getAltName().getVal().trim().toLowerCase());
     	}
     	return "Calibri";
-    }
-
-    /**
-     * Whether a fontTable entry says its face is monospaced: {@code w:pitch w:val="fixed"}, or a Latin text
-     * panose ({@code bFamilyType} 2) whose proportion byte is 9, "monospaced".
-     *
-     * <p>Until 17.3.9 {@code w:family="modern"} alone sent an absent face to Courier New, which no probe had
-     * measured (golden fonts-unresolvable has roman and swiss entries and no modern one).  Measured since on
-     * Word for Mac's PDF of a bench document (convert_1000 c28aafcf60): an absent face whose entry is
-     * {@code w:family="modern"}, {@code w:pitch w:val="variable"}, panose 02000503000000020004 is drawn in
-     * Calibri; docx4j's Courier New was 28% wider and gave two pages for Word's one.  A modern entry which
-     * states no pitch, or {@code default}, is not taken for fixed: unmeasured, on the probe list.</p>
-     *
-     * @since 17.3.9
-     */
-    static boolean isFixedPitch(org.docx4j.wml.Fonts.Font entry) {
-    	if (entry==null) return false;
-    	if (entry.getPitch()!=null && entry.getPitch().getVal()==org.docx4j.wml.STPitch.FIXED) return true;
-    	byte[] panose = entry.getPanose1()==null ? null : entry.getPanose1().getVal();
-    	return panose!=null && panose.length==10 && panose[0]==2 && panose[3]==9;
     }
 
     /**
