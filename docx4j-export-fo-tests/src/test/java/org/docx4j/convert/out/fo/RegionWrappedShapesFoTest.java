@@ -6,6 +6,8 @@
 package org.docx4j.convert.out.fo;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
@@ -299,6 +301,96 @@ public class RegionWrappedShapesFoTest {
 					|| XmlUtils.marshaltoString(hp.getJaxbElement()).contains(":anchor ");
 			assertEquals(c[1] + " " + ((String) c[0]).substring(((String) c[0]).indexOf("<wp:wrap"), ((String) c[0]).indexOf("<wp:docPr")),
 					c[2], kept);
+		}
+	}
+
+	// ------------------- from mode 15, a shape placed on the page (the bench's 8f36ed144a and its reduced variants)
+
+	/** The DrawingML shape placed on the page, its top at {@code top} points, {@code height} high. */
+	private static String onThePage(String dml, double top, double height) {
+		return dml.replace("<wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>0</wp:posOffset>",
+				"<wp:positionV relativeFrom=\"page\"><wp:posOffset>" + Math.round(top * 12700) + "</wp:posOffset>")
+				.replace("cy=\"685800\"", "cy=\"" + Math.round(height * 12700) + "\"");
+	}
+
+	/** The positioned container the footer's text is set in ({@code absolute}), or null where it is in the flow. */
+	private static Element placedText(org.w3c.dom.Document doc) {
+		NodeList all = doc.getElementsByTagNameNS(FO, "block");
+		for (int i = 0; i < all.getLength(); i++) {
+			Element b = (Element) all.item(i);
+			if (!b.getTextContent().contains("Footer text")) continue;
+			for (org.w3c.dom.Node n = b.getParentNode(); n instanceof Element; n = n.getParentNode()) {
+				if ("block-container".equals(n.getLocalName()) && "absolute".equals(((Element) n).getAttribute("absolute-position"))) {
+					return (Element) n;
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * From mode 15 a footer's wrapped shape placed on the page, wide (round regionshape, Word for Mac; the bench's
+	 * 8f36ed144a): Word lays the footer's lines round it in three passes, the body ending where the second puts the
+	 * footer's top and the lines set where the third puts them.  A shape from 760 (the margin's foot 769.9, the
+	 * footer's 806.5): the footer is given a height of more than the 36.6 the margin leaves it, which ends the body
+	 * above the margin's foot, and its paragraphs are set in positioned containers; square as top and bottom.  Not
+	 * wrapped, or narrow enough for text beside it: nothing.  The shape stays fixed on the page.
+	 */
+	@Test
+	public void aMode15FootersShapeOnThePageMovesTheBodysFoot() throws Exception {
+		String footerText = "<w:p><w:r><w:t>Footer text</w:t></w:r></w:p>";
+		String square = DML.replace("<wp:wrapTopAndBottom/>", "<wp:wrapSquare wrapText=\"bothSides\"/>");
+		for (int flags : ROUTES) {
+			for (boolean on : new boolean[] { true, false }) {
+				String at = route(flags) + (on ? "" : ", without the hook");
+				WordLayoutFixups.regionWrappedShapesForTest = on;
+				org.w3c.dom.Document doc = fo(null, onThePage(DML, 760, 54) + footerText, flags, 15);
+				assertNull(at, marked(doc));
+				assertTrue(at + ": the shape fixed on the page", XmlUtils.w3CDomNodeToString(doc).contains("absolute-position=\"fixed\""));
+				java.util.List<String> reserved = reservations(doc);
+				assertEquals(at, 1, reserved.size());
+				assertTrue(at + ": " + reserved, WordLayoutFixups.lengthPt(reserved.get(0)) > 36.6 + 10);
+				assertNotNull(at + ": the text placed", placedText(doc));
+				assertEquals(at + ": square", reserved, reservations(fo(null, onThePage(square, 760, 54) + footerText, flags, 15)));
+				// not wrapped; narrow and square
+				org.w3c.dom.Document none = fo(null, onThePage(DML.replace("<wp:wrapTopAndBottom/>", "<wp:wrapNone/>"), 760, 54) + footerText, flags, 15);
+				assertEquals(at + ": not wrapped", 0, reservations(none).size());
+				assertNull(at + ": not wrapped", placedText(none));
+				assertEquals(at + ": narrow", 0, reservations(fo(null, onThePage(square.replace("cx=\"5731510\"", "cx=\"1828800\""), 760, 54)
+						+ footerText, flags, 15)).size());
+			}
+		}
+	}
+
+	/**
+	 * Where the shape's band lies across the body's foot (769.9 here: a shape from 740 to 770) the body ends at the
+	 * band's top: the footer is 66.5 high (806.5 less 740).  A band wholly above the body's foot (700 to 754) is an
+	 * obstacle in the body, not the footer's: nothing is reserved and the footer's text is in the flow.
+	 */
+	@Test
+	public void aMode15FootersShapeOnThePageAcrossTheBodysFoot() throws Exception {
+		String footerText = "<w:p><w:r><w:t>Footer text</w:t></w:r></w:p>";
+		for (int flags : ROUTES) {
+			WordLayoutFixups.regionWrappedShapesForTest = true;
+			org.w3c.dom.Document across = fo(null, onThePage(DML, 740, 30) + footerText, flags, 15);
+			assertEquals(route(flags), java.util.Collections.singletonList("66.5pt"), reservations(across));
+			assertNotNull(route(flags), placedText(across));
+			org.w3c.dom.Document above = fo(null, onThePage(DML, 700, 54) + footerText, flags, 15);
+			assertEquals(route(flags) + ": above the body's foot", 0, reservations(above).size());
+			assertNull(route(flags), placedText(above));
+		}
+	}
+
+	/** A header's shape placed on the page is as one placed against its paragraph at that height: at the header's top
+	 *  (35.4 here) the header's text goes below it, the band reserved at the paragraph's top; the shape stays fixed. */
+	@Test
+	public void aMode15HeadersShapeOnThePage() throws Exception {
+		for (int flags : ROUTES) {
+			WordLayoutFixups.regionWrappedShapesForTest = true;
+			org.w3c.dom.Document doc = fo(onThePage(DML, 35.4, 54) + TEXT, null, flags, 15);
+			assertNull(route(flags), marked(doc));
+			assertEquals(route(flags), "fixed", positionedIn(doc).getAttribute("absolute-position"));
+			assertEquals(route(flags), java.util.Collections.singletonList("54pt"), reservations(doc));
 		}
 	}
 }

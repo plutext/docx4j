@@ -2699,15 +2699,17 @@ public class WordLayoutFixupsTest {
 		assertFalse(mode14, mode14.contains(band("100pt")));
 	}
 
-	/** From mode 15, as before: a shape not wrapped; one relative to the page (unmeasured); one in a header table's
+	/** From mode 15, as before: a shape not wrapped; one in a header table's
 	 *  cell; one in a static content other than the header or footer.  The distance above counts: a box 20pt down with
 	 *  12pt above meets the first line, so its band (120) is at the paragraph's top; without it, after the line. */
 	@Test
 	public void aMode15HeadersBandIsNotFor() {
 		String none = withRegionShapes(true, regions(tabBox("none", "451.3", "t:0pt", "9 9 0 0"), null), 15);
 		assertFalse(none, none.contains(band("100pt")));
+		// one placed on the page is as one placed against its paragraph at that height (17.3.9: the header's top is at
+		// 35.4, so a box at 40 is 4.6 down its first paragraph, and its band, 104.6, is reserved at the paragraph's top)
 		String page = withRegionShapes(true, regions(tabBox("topAndBottom", "451.3", "page:40pt", "9 9 0 0"), null), 15);
-		assertFalse("no band at all: " + page, page.contains("<fo:block font-size=\"0.1pt\" line-height=\"0pt\"/></fo:block-container>"));
+		assertTrue("its band: " + page, page.contains(band("104.6pt")));
 		String table = "<fo:table><fo:table-body><fo:table-row><fo:table-cell><fo:block>t</fo:block></fo:table-cell>"
 				+ "</fo:table-row></fo:table-body></fo:table>";
 		String cell = withRegionShapes(true, regions(table.replace("<fo:block>t</fo:block>",

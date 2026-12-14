@@ -1,0 +1,17 @@
+set	file	note
+regionshape	rf01-square-760	footer: square, wide, 760 to the footer foot; one paragraph
+regionshape	rf02-square-760-two	footer: as rf01, two paragraphs
+regionshape	rf03-topbottom-760	footer: as rf01, wrapTopAndBottom
+regionshape	rf04-none-760	footer: as rf01, wrapNone (control)
+regionshape	rf05-square-780	footer: square, wide, 780 to the footer foot
+regionshape	rf06-square-720-750	footer: square, wide, 720 to 750, above the body foot
+regionshape	rf07-square-740-790	footer: square, wide, 740 to 790, across the body foot
+regionshape	rf08-square-760-dist	footer: as rf01 with 9 pt above the shape
+regionshape	rf09-square-760-narrow	footer: square, narrow (100 pt), 760 to the footer foot
+regionshape	rf10-square-760-pagefoot	footer: square, wide, 760 to the page foot
+regionshape	rh01-square-35	header: square, wide, 35.4 to 65.4; one paragraph
+regionshape	rh02-topbottom-35	header: as rh01, wrapTopAndBottom
+regionshape	rh03-none-35	header: as rh01, wrapNone (control)
+regionshape	rh04-square-20-70	header: square, wide, 20 to 70
+regionshape	rh05-square-55-90	header: square, wide, 55 to 90, below the header line and across the body top
+regionshape	rh06-square-35-two	header: as rh01, two paragraphs

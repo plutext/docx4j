@@ -5480,6 +5480,60 @@ and 791.04; ours 773.83 and 790.80, Word's footer pitch being 16.80 to its heade
 Until 17.3.9 `applyContextualSpacing` read the body's flows, the columns' spans and the table
 cells only, and whs07 was drawn as whs08 (83.64, the body 10pt low).
 
+<a id="s7hfpageshape"></a>**From mode 15 a footer's wrapped shape placed on the page: three
+passes, the body ending by the second and the footer's text set by the third (17.3.9).**
+Word lays a header's or footer's lines round a shape it wraps (top and bottom, or square and
+too wide for text beside it) as it does the body's: a line which meets the shape's band goes
+below it. A footer is set up from its foot, so a line pushed down makes the footer taller,
+which moves its top up, which changes which lines meet the band - and Word does not settle
+that. With h(T) the height the footer's lines come to when laid down from a top T: T0 is the
+body's foot by the margin, T1 = the footer's foot - h(T0), T2 = the footer's foot - h(T1).
+**The body ends at T1** (at the band's top, where the band lies across that), and **the
+footer's lines are where the pass from T2 puts them** - which can be above the body's foot,
+over its last lines, or below the footer's own foot.
+
+Measured on the round regionshape (`word_region_shape_probes.py`, Word for Mac and for Windows, 2026-12-14;
+A4, the footer's foot at 806.5, the margin's at 769.9, 14.65pt lines, a rectangle 451pt
+wide), the body's foot and the footer's baselines, Word / docx4j:
+
+| probe | shape | body's foot | footer's line(s) |
+|---|---|---|---|
+| rf01 | square, 760 to the footer's foot | 755.3 / 755.3 | 751.92, above the shape / 751.87 |
+| rf02 | the same, two footer paragraphs | 740.6 / 740.6 | 737.28, 751.92 / 737.22, 751.87 |
+| rf03 | wrapped top and bottom | as rf01 | as rf01 |
+| rf04 | not wrapped | 769.9 / 769.9 | 803.04 / 803.12 |
+| rf05 | square, 780 to the footer's foot | below 761.3 / 755.3 | 817.68, below the shape / 817.77 |
+| rf07 | square, 740 to 790 | 740.0 / 740.0 | 801.36 / 801.27 |
+| rf08 | rf01 with 9pt above the shape | 751.0 / 751.0 | 817.68 / 817.77 |
+| rf09 | square, 100pt wide | 769.9 / 769.9 | 803.04 / 803.12 |
+| rf10 | square, 760 to the page's foot | above 741.3 / 719.9 | off the page / off the page |
+
+(rf01: h(769.9) = 806.5 + 14.65 - 769.9 = 51.25, so T1 = 755.25; from there the line meets
+the shape again, h = 65.9, T2 = 740.6, where it is clear: drawn from 740.6, over the body's
+last 14.65pt. rf05: from T1 the line is clear, so T2 = 791.85, where it meets the shape and
+goes below it.) A bench document, reduced in twelve variants, agrees: a group from 756.35 to
+its footer's foot (828.95), the margin's foot 752.1, a 14.49pt line: the body to 737.6 (a
+line at 731.28 set, one at 746.16 carried); two footer paragraphs, 723.1; the group 40pt
+higher, its top, 716.35; not wrapped, removed, or 10pt lower, the margin's. The last fixes
+what "meets" is: a line from 752.1 clears a shape from 766.35 by its text (13.43pt, the
+font's single line) where its 14.49pt of line spacing would not. All twelve end their pages
+where Word's do (699.12 / 691.68 / 729.60 / 701.04 for the document; docx4j had 746.16 /
+740.16 / 725.52 / 667.20 on a page fewer, and has 699.12 / 691.44 / 729.60 / 700.80).
+
+docx4j (`WordLayoutFixups.regionBandOnPage`) gives the footer the height which ends the body
+there and sets each of its paragraphs at its place in a positioned container, a line to a
+paragraph; only where the renderer measures the regions' extents. **A header's** shape
+placed on the page is as one placed against its paragraph at that height
+(`regionBand`), the header's lines below it and the body below them: rh01 to rh06, header
+line and first body baseline, Word 76.56 and 116.40 (a shape from 35.4 to 65.4; top and
+bottom the same), 46.56 and 108.24 (not wrapped), 81.36 and 120.96 (20 to 70), 46.56 and
+126.24 (55 to 90, below the header's line: the body below the shape), 76.56 / 91.44 and
+131.04 (two paragraphs); docx4j within 0.12 of each. Not: a shape wholly above the body's
+foot (rf06: an obstacle in the body, whose own lines Word moves below it; docx4j leaves the
+body alone), one placed against the margin, below mode 15 (the body's edge alone moves,
+above), and Apache FOP's extent pre-pass, which leaves such a drawing out. Word for Windows (the C2255)
+sets and carries every step of the sixteen probes as Word for Mac does. `RegionWrappedShapesFoTest`.
+
 <a id="s7hftblstyle"></a>**A table in a header or footer takes its table style's `w:pPr`
 and `w:rPr`,** as one in the body does. ECMA-376 puts the table style's paragraph and run
 properties above `docDefaults` and below the paragraph style, which is what

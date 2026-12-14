@@ -1454,6 +1454,9 @@ public final class WordLayoutFixups {
 		final Element before;
 		final boolean atEnd;
 		final double height;
+		/** regionBandOnPage's: the region's paragraphs and where each one's first line is, below the region's top. */
+		List<Element> placed;
+		double[] tops;
 		RegionBand(Element before, boolean atEnd, double height) {
 			this.before = before;
 			this.atEnd = atEnd;
@@ -1461,6 +1464,26 @@ public final class WordLayoutFixups {
 		}
 		void reserve(Document doc, Element para) {
 			if (height <= 0) return;
+			if (placed != null) {
+				/* the region is `height` high, and each of its paragraphs at its place in a positioned container
+				 * (above the region's top, in it, or below its foot), in a zero-height holder at the region's top */
+				Node region = placed.get(0).getParentNode();
+				Element holder = doc.createElementNS(FO_NS, "fo:block-container");
+				holder.setAttribute("height", "0pt");
+				holder.setAttribute("overflow", "visible");
+				holder.setAttribute("start-indent", "0pt");
+				holder.setAttribute("end-indent", "0pt");
+				region.insertBefore(holder, placed.get(0));
+				for (int i = 0; i < placed.size(); i++) {
+					Element block = placed.get(i);
+					region.removeChild(block);
+					Element abs = positioned(doc, block, 0, tops[i], 0, 0);
+					abs.setAttribute("right", "0pt");
+					holder.appendChild(abs);
+				}
+				region.appendChild(emptyBox(doc, -1, height));
+				return;
+			}
 			Element space = emptyBox(doc, -1, height);
 			if (before != null) before.getParentNode().insertBefore(space, before);
 			else if (atEnd) para.getParentNode().appendChild(space);
@@ -1487,8 +1510,10 @@ public final class WordLayoutFixups {
 	 * paragraph its estimated lines); after the region's last where none does.  Where the band begins within a later
 	 * line of the anchor paragraph, the reservation at its top is shorter by the lines above the band, which go below it
 	 * instead (anchorImage's rule in the body).  The region's extent, measured by the renderer or by the pre-pass (which
-	 * keeps such drawings in mode 15, FOPAreaTreeHelper), counts it, so the body starts below it.  Not: a shape in a
-	 * table cell, one relative to the page or the margin (unmeasured), a square one narrow enough for text beside it
+	 * keeps such drawings in mode 15, FOPAreaTreeHelper), counts it, so the body starts below it.  A shape placed on
+	 * the page: a footer's is {@link #regionBandOnPage}'s; a header's is taken as one placed against its paragraph at
+	 * that height (since 17.3.9; the pre-pass leaves these out).  Not: a shape in a
+	 * table cell, one relative to the margin (unmeasured), a square one narrow enough for text beside it
 	 * (Word runs the region's text and the body's beside it, p4d-03, 04; docx4j's take no room, as before), one whose
 	 * band is taller than the page's body (unmeasured; as the body's).</p>
 	 *
@@ -1503,13 +1528,34 @@ public final class WordLayoutFixups {
 	 */
 	static RegionBand regionBand(Element para, Element shape, String wrap, boolean narrow, boolean pageY, double off,
 			double h, double before, double after, double col, int compatibilityMode) {
-		if (compatibilityMode < 15 || pageY) return null;
+		if (compatibilityMode < 15) return null;
 		boolean square = "square".equals(wrap);
 		if (!"topAndBottom".equals(wrap) && !square) return null;
 		if (square && narrow) return null;
 		String flow = staticContentFlowName(para);
 		if (flow == null || !(flow.startsWith("xsl-region-before") || flow.startsWith("xsl-region-after"))) return null;
 		if (ancestorCell(para) != null || (shape != null && ancestorCell(shape) != null)) return null;
+		if (pageY) {
+			/* Placed on the page (the bench's 8f36ed144a; see regionBandOnPage).  One placed
+			 * against the margin goes with the body's edge as laid out, which the region's own extent moves: not
+			 * measured, and left as before.  */
+			if (shape != null && shape.getAttribute(HINT_ANCHOR_MARGIN_Y).trim().length() > 0) return null;
+			Element rb = regionBody(para);
+			if (rb == null || !(rb.getParentNode() instanceof Element)) return null;
+			Element spm = (Element) rb.getParentNode();
+			double pageH = lengthPt(spm.getAttribute("page-height"));
+			if (pageH <= 0) return null;
+			if (flow.startsWith("xsl-region-after")) {
+				double regionFoot = pageH - lengthPt(spm.getAttribute("margin-bottom"));
+				double bodyFoot = regionFoot - lengthPt(rb.getAttribute("margin-bottom"));   // by the margin
+				return regionBandOnPage(para, off - before, off + h + after, regionFoot, bodyFoot, pageH);
+			}
+			// a header's: from its paragraph's top, as one placed against its paragraph (the header's text starts at
+			// the region's top, whatever is on the page)
+			double above = regionHeightPt(para, true);
+			if (Double.isNaN(above)) return null;
+			off -= lengthPt(spm.getAttribute("margin-top")) + above;
+		}
 		double top = off - before, foot = off + h + after;
 		/* One taller than the page's body is placed as before, as the body's is (anchorImage): corpus 12502's
 		 * first-page header holds a page-sized picture (mode 15, behind the text, wrapped tight), which Word draws
@@ -1536,6 +1582,122 @@ public final class WordLayoutFixups {
 			used = next + lengthPt(e.getAttribute("space-after"));
 		}
 		return new RegionBand(null, true, Math.max(0, foot - used));
+	}
+
+	/**
+	 * A footer's shape placed on the page, from mode 15, which Word wraps top and bottom, or square and too wide for
+	 * text beside it.  Word lays the footer's own lines round it as the body's - a line which meets the shape's band
+	 * goes below it - and a footer is set up from its foot, so a line pushed down makes the footer taller, which
+	 * moves its top up, which changes which lines meet the band.  Word does not settle that: it takes three passes,
+	 * and uses the second for the body and the third for the footer's text.
+	 *
+	 * <p>The passes, each laying the footer's lines down from a top T, a line meeting the band put at the band's
+	 * foot, h(T) the lines' foot less T: T0 the body's foot by the margin; T1 = the footer's foot - h(T0);
+	 * T2 = the footer's foot - h(T1).  <b>The body ends at T1</b> (or at the margin, the higher), and at the band's
+	 * top where the band lies across that; <b>the footer's lines are where the pass from T2 puts them</b>, which may
+	 * be above the body's foot, over its last lines, or below the footer's own foot.</p>
+	 *
+	 * <p>Measured (round regionshape, word_region_shape_probes.py, Word for Mac 2026-12-14; A4, the footer's foot
+	 * 806.5, the margin's 769.9, 14.65pt lines, a shape 451pt wide), body's foot and the footer's baselines:
+	 * a shape from 760 to the footer's foot (rf01): the body to 755.3 (T1 = 806.5 - (806.5 + 14.65 - 769.9)), the
+	 * footer's line at 751.92, above the shape (T2 = 740.6, clear of it) and over the body's last 14.65pt; wrapped
+	 * top and bottom the same (rf03); two footer paragraphs (rf02): the body to 740.6, the lines at 737.28 and
+	 * 751.92; a shape from 780 (rf05): the body to 755.3, the line <em>below</em> the shape and the footer's foot at
+	 * 817.68 (T2 = 791.85 meets it); 9pt above the shape (rf08): the body to its band's top, 751, the line at 817.68;
+	 * a shape from 740 to 790 (rf07): the body to 740, the line at 801.36, below it; to the page's foot (rf10): the
+	 * line off the page.  Not wrapped (rf04), or narrow (rf09): the margin's foot, the line at 803.04.  A bench
+	 * document (8f36ed144a, reduced in twelve variants): a group from 756.35 to its footer's foot (828.95), the margin's
+	 * 752.1, a 14.49pt line: the body to 737.6 (a line at 731.28 set, one at 746.16 carried); two paragraphs, 723.1;
+	 * the group 40pt higher, the band's top, 716.35; 10pt lower, the margin's - the line from 752.1 clears a shape
+	 * from 766.35 by its text (13.43pt), where its 14.49pt of line spacing would not, so a line is taken to meet the
+	 * band by its font's own line, not its spacing.</p>
+	 *
+	 * <p>So the footer is given the height which ends the body there, and each of its paragraphs set at its place
+	 * ({@link RegionBand#placed}), a line to a paragraph (its lines are not known here).  Only where the renderer
+	 * measures the regions' extents; the extent pre-pass leaves such a drawing out.  Not: a band wholly above the
+	 * body's foot (an obstacle in the body: rf06, where Word moves the body's own lines), a region holding a table,
+	 * a footer taller than a third of the page.</p>
+	 *
+	 * @param bandTop the band's top on the page (the shape's less its distance above)
+	 * @param bandFoot the band's foot on the page
+	 * @param regionFoot the footer's foot on the page
+	 * @param bodyFoot the body's foot by the margin
+	 * @since 17.3.9
+	 */
+	private static RegionBand regionBandOnPage(Element para, double bandTop, double bandFoot, double regionFoot,
+			double bodyFoot, double pageH) {
+		if (!LayoutMasterSetBuilder.measuredRegionExtents()) return null;
+		Element first = para;
+		while (first.getParentNode() instanceof Element && !isFo((Element) first.getParentNode(), "static-content")) {
+			first = (Element) first.getParentNode();
+		}
+		if (!(first.getParentNode() instanceof Element)) return null;
+		List<Element> blocks = new ArrayList<Element>();
+		for (Element e : childElements((Element) first.getParentNode())) {
+			if (takesNoSpace(e)) continue;
+			if (!isFo(e, "block") || linePitchPt(e) <= 0 || e.getElementsByTagNameNS(FO_NS, "table").getLength() > 0
+					|| e.getElementsByTagNameNS(FO_NS, "list-block").getLength() > 0) {
+				return null;
+			}
+			blocks.add(e);
+		}
+		if (blocks.isEmpty() || bandFoot <= bandTop) return null;
+		double[] tops = new double[blocks.size()];
+		double h0 = footerPass(blocks, bodyFoot, bandTop, bandFoot, tops);
+		double t1 = regionFoot - h0;
+		double h1 = footerPass(blocks, t1, bandTop, bandFoot, tops);
+		double t2 = regionFoot - h1;
+		footerPass(blocks, t2, bandTop, bandFoot, tops);
+		double foot = Math.min(bodyFoot, t1);
+		if (bandTop < foot - 0.01 && bandFoot >= foot - 0.01) foot = bandTop;   // the band lies across it
+		// as without the shape: the body to the margin (or the text), the text in its place
+		double[] plain = new double[blocks.size()];
+		double text = footerPass(blocks, 0, Double.NaN, Double.NaN, plain);
+		boolean moved = foot < Math.min(bodyFoot, regionFoot - text) - 0.01;
+		for (int i = 0; i < tops.length; i++) moved |= Math.abs(tops[i] - (regionFoot - text + plain[i])) > 0.01;
+		if (!moved) return null;
+		double height = regionFoot - foot;
+		if (height <= 0 || height > pageH / 3) return null;
+		RegionBand band = new RegionBand(null, true, height);
+		band.placed = blocks;
+		band.tops = tops;
+		for (int i = 0; i < tops.length; i++) tops[i] -= foot;
+		return band;
+	}
+
+	/** The single line height of a block's own font and size (Word's line for it), or 0 where either isn't known. */
+	private static double singleLinePt(Element block) {
+		String family = block.getAttribute("font-family");
+		double size = lengthPt(block.getAttribute("font-size"));
+		if (family.isEmpty() || size <= 0) return 0;
+		try {
+			org.docx4j.fonts.PhysicalFont pf = ConversionFonts.physicalFontNamed(family);
+			return pf == null ? 0 : org.docx4j.fonts.WordLineMetrics.singleLineHeightPt(null, pf, size);
+		} catch (RuntimeException e) {
+			return 0;
+		}
+	}
+
+	/**
+	 * One pass of {@link #regionBandOnPage}: the paragraphs laid down from {@code top}, one meeting the band put at
+	 * the band's foot; each one's place (below its space before) into {@code tops}.
+	 *
+	 * @return the height they come to: the last one's foot (its space after too) less {@code top}
+	 */
+	private static double footerPass(List<Element> blocks, double top, double bandTop, double bandFoot, double[] tops) {
+		double y = top;
+		for (int i = 0; i < blocks.size(); i++) {
+			Element b = blocks.get(i);
+			double at = y + lengthPt(b.getAttribute("space-before"));
+			double pitch = linePitchPt(b);
+			double text = lengthPt(b.getAttribute(HINT_LINE_BOX));
+			if (text <= 0) text = singleLinePt(b);    // a paragraph of no text has no hint
+			if (text <= 0 || text > pitch) text = pitch;
+			if (at < bandFoot - 0.01 && at + text > bandTop + 0.01) at = bandFoot;
+			tops[i] = at;
+			y = at + pitch + lengthPt(b.getAttribute("space-after"));
+		}
+		return y - top;
 	}
 
 	/** A block's lines, estimated from its text (a character half its font's size wide) and the column; at least 1;
@@ -2803,7 +2965,7 @@ public final class WordLayoutFixups {
 				? regionBand(para, null, kind, col > 0 && w < 0.6 * col, pageY, off, h, distT, distB, col, compatibilityMode)
 				: null;
 		if (band15 != null) {
-			insertAnchorWrapper(para, positioned(doc, holder, x, off, w, h, false, ml));
+			insertAnchorWrapper(para, positioned(doc, holder, x, off, w, h, pageY, ml));
 			band15.reserve(doc, para);
 			return;
 		}
