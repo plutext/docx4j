@@ -204,6 +204,67 @@ public class LinkedPicturesTest {
 		assertEquals(0, hits.get());
 	}
 
+	/**
+	 * GHSA-c4jp-qf54-45hf: a picture's r:embed naming a relationship typed as a hyperlink, its target absolute and no
+	 * TargetMode, saved and loaded again (the loader skips such a relationship, so the package loads and the picture
+	 * has no part).  Until 17.3.9 the target went into the FO as the picture's source, and FOP fetched it, any scheme
+	 * and host, past the External-only check of GHSA-f54w-7x3c-3fvv.  Now its frame is empty and it is reported, with
+	 * or without docx4j.convert.out.images.fetchLinked, and no request is made.
+	 */
+	@Test
+	public void aHyperlinkTypedPictureRelationshipIsNeverFetched() throws Exception {
+		for (String fetch : new String[] { "false", "true" }) {
+			Docx4jProperties.setProperty("docx4j.convert.out.images.fetchLinked", fetch);
+			FOSettings s = settings(reloaded(embedded(Namespaces.HYPERLINK, null, url("/pic.png"))), null);
+			Document fo = fo(s);
+			assertNoSource(fo);
+			assertEquals("no request (fetchLinked=" + fetch + ")", 0, hits.get());
+			assertMissing(s);
+			// and on to a PDF: FOP is given nothing to open
+			pdf(settings(reloaded(embedded(Namespaces.HYPERLINK, null, url("/pic.png"))), null));
+			assertEquals("no request rendering the PDF (fetchLinked=" + fetch + ")", 0, hits.get());
+		}
+	}
+
+	/** The same shape with a file: target: never read, the FO naming no source  (GHSA-c4jp-qf54-45hf) */
+	@Test
+	public void aHyperlinkTypedPictureRelationshipToAFileIsNeverRead() throws Exception {
+		java.io.File f = java.io.File.createTempFile("ghsa-c4jp-", ".png");
+		f.deleteOnExit();
+		java.nio.file.Files.write(f.toPath(), png);
+		FOSettings s = settings(reloaded(embedded(Namespaces.HYPERLINK, null, f.toURI().toString())), null);
+		assertNoSource(fo(s));
+		assertMissing(s);
+	}
+
+	/** An image or hyperlink relationship with no TargetMode, or Internal, to an absolute URL, or one to a part not in
+	 *  the package: the package refused at load, or no part and so no source, reported; External alone goes to
+	 *  LinkedPictures  (GHSA-c4jp-qf54-45hf) */
+	@Test
+	public void aPictureWhoseRelationshipNamesNoPartHasNoSource() throws Exception {
+		String[][] cases = {
+			{ Namespaces.IMAGE, null, url("/pic.png") },
+			{ Namespaces.IMAGE, "Internal", url("/pic.png") },
+			{ Namespaces.HYPERLINK, "Internal", url("/pic.png") },
+			{ Namespaces.IMAGE, null, "media/not-in-the-package.png" },
+		};
+		int loaded = 0;
+		for (String[] c : cases) {
+			WordprocessingMLPackage p;
+			try {
+				p = reloaded(embedded(c[0], c[1], c[2]));
+			} catch (Docx4JException e) {
+				continue; // the loader refuses the package: nothing to convert (an image relationship to an absolute URL)
+			}
+			loaded++;
+			FOSettings s = settings(p, null);
+			assertNoSource(fo(s));
+			assertMissing(s);
+			assertEquals(java.util.Arrays.toString(c), 0, hits.get());
+		}
+		assertTrue("a hyperlink one and the missing part load", loaded >= 2);
+	}
+
 	// ------------------------------------------------------------------ fixtures
 
 	/** A paragraph of a picture per target, each an a:blip r:link to an external image relationship */
@@ -232,6 +293,76 @@ public class LinkedPicturesTest {
 		}
 		mdp.getContent().add(mdp.createParagraphOfText("AFTER the pictures."));
 		return p;
+	}
+
+	/**
+	 * A package (as bytes) holding one picture whose a:blip r:embed names a relationship of this type, mode and target.
+	 * docx4j won't save such a relationship, so the package is saved with an External image relationship and its
+	 * relationships part rewritten, as a document from outside may be written.
+	 */
+	private byte[] embedded(String type, String mode, String target) throws Exception {
+		WordprocessingMLPackage p = WordprocessingMLPackage.createPackage();
+		MainDocumentPart mdp = p.getMainDocumentPart();
+		mdp.getContent().add(mdp.createParagraphOfText("BEFORE the picture."));
+		BinaryPartAbstractImage ip = BinaryPartAbstractImage.createImagePart(p, png);
+		Inline inline = ip.createImageInline("f", "a", 1, 2, false);
+		Relationship rel = new org.docx4j.relationships.ObjectFactory().createRelationship();
+		rel.setType(Namespaces.IMAGE);
+		rel.setTarget("http://placeholder.invalid/x.png");
+		rel.setTargetMode("External");
+		mdp.getRelationshipsPart().addRelationship(rel);
+		inline.getGraphic().getGraphicData().getPic().getBlipFill().getBlip().setEmbed(rel.getId());
+		org.docx4j.wml.Drawing drawing = new org.docx4j.wml.Drawing();
+		drawing.getAnchorOrInline().add(inline);
+		org.docx4j.wml.R r = new org.docx4j.wml.R();
+		r.getContent().add(drawing);
+		org.docx4j.wml.P para = new org.docx4j.wml.P();
+		para.getContent().add(r);
+		mdp.getContent().add(para);
+		mdp.getContent().add(mdp.createParagraphOfText("AFTER the picture."));
+		ByteArrayOutputStream saved = new ByteArrayOutputStream();
+		p.save(saved);
+		String replacement = "<Relationship Id=\"" + rel.getId() + "\" Type=\"" + type + "\" Target=\""
+				+ target.replace("&", "&amp;") + "\"" + (mode == null ? "" : " TargetMode=\"" + mode + "\"") + "/>";
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		boolean done = false;
+		try (java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(new ByteArrayInputStream(saved.toByteArray()));
+				java.util.zip.ZipOutputStream zout = new java.util.zip.ZipOutputStream(out)) {
+			for (java.util.zip.ZipEntry e; (e = zin.getNextEntry()) != null;) {
+				byte[] b = zin.readAllBytes();
+				if ("word/_rels/document.xml.rels".equals(e.getName())) {
+					String x = new String(b, StandardCharsets.UTF_8);
+					String y = x.replaceAll("<Relationship[^>]*Id=\"" + rel.getId() + "\"[^>]*/>", java.util.regex.Matcher.quoteReplacement(replacement));
+					done = !x.equals(y);
+					b = y.getBytes(StandardCharsets.UTF_8);
+				}
+				zout.putNextEntry(new java.util.zip.ZipEntry(e.getName()));
+				zout.write(b);
+				zout.closeEntry();
+			}
+		}
+		assertTrue("the relationship rewritten", done);
+		return out.toByteArray();
+	}
+
+	/** Loaded, as a document from outside arrives */
+	private static WordprocessingMLPackage reloaded(byte[] docx) throws Exception {
+		return WordprocessingMLPackage.load(new ByteArrayInputStream(docx));
+	}
+
+	private static void assertNoSource(Document fo) {
+		assertTrue(text(fo).contains("AFTER the picture"));
+		NodeList g = fo.getElementsByTagNameNS(FO, "external-graphic");
+		for (int i = 0; i < g.getLength(); i++) {
+			assertEquals("no source for the frame left empty", "", ((Element) g.item(i)).getAttribute("src"));
+		}
+	}
+
+	private static void assertMissing(FOSettings s) {
+		boolean found = false;
+		for (ConversionReport.Entry e : s.getReport().getLeftOut()) found |= "render.picture.missing".equals(e.getCode());
+		for (ConversionReport.Entry e : s.getReport().getEntries()) found |= "render.picture.missing".equals(e.getCode());
+		assertTrue(s.getReport().toString(), found);
 	}
 
 	private static FOSettings settings(WordprocessingMLPackage p, ErrorHandling handling) throws Exception {

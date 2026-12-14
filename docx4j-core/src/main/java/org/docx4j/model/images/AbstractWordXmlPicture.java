@@ -429,6 +429,16 @@ public abstract class AbstractWordXmlPicture {
 			BinaryPart fetched = LinkedPictures.forOutput(rel.getTarget());
 			if (fetched == null) ignoreImage = true;
 			else part = fetched;
+		} else if (part == null && forXslFo) {
+			// a picture whose relationship names no part and isn't External - one typed as a hyperlink with an absolute
+			// target (which the loader skips), a part not in the package, no relationship at all - in PDF output: its
+			// frame left empty and reported, as a part of no data is.  Until 17.3.9 its target went into the FO as the
+			// picture's source, and FOP opened it as it rendered, any scheme and host (GHSA-c4jp-qf54-45hf, past the
+			// External-only check of GHSA-f54w-7x3c-3fvv).  HTML output is unchanged: the reader's browser fetches it.
+			org.docx4j.convert.out.ConversionReport.warn(log, PICTURE_MISSING,
+					(rel == null ? imgRelId : rel.getTarget()) + " (the picture's relationship names no part in the package;"
+					+ " its frame is empty)");
+			ignoreImage = true;
 		}
 		if (!ignoreImage) {
 			cropApplied = forXslFo && crop != null && !crop.isNone()
