@@ -5,8 +5,8 @@ implement."). Proposed 2026-12-13 (Jason, of the bench's tier-1 items 4 and 5: "
 is measured (rounds page-borders, wpb01 to wpb12, and page-borders-cont, wpc01 to wpc09, §1); the population is counted
 (§4). Phases in §5; decisions in §6.1. 2026-12-15: phase 1 BUILT (§3.1; gate x810/x811 PASS, 0 movers); phase 0's
 round page-borders-2 (58 probes, ordered the same day, D6) READ (§1.1); phase 2 BUILT on it (§3.1; gate x814/x815
-PASS, 0 movers); both at 3d13f85f0. Open: phase 3 (D1's (b) or (c), on the names now counted), and the Mac's
-wpb10 to wpb12 singly (phase 0's last item).
+PASS, 0 movers); both at 3d13f85f0. Phase 3 (art borders) DEFERRED (Jason, 2026-12-15: "Phase 3, art borders is
+deferred"); art borders stay reported as left out. Left over: the Mac's wpb10 to wpb12 singly (phase 0's last item).
 
 ## 0. Summary
 
@@ -323,7 +323,8 @@ This is item 5 of the bench's tier-1 list.
   - A fidelity gate, expecting 0 movers in text (the border takes no room).
 - **Phase 2: the compound line styles**, as phase 0 measured them, each drawn as its bands. BUILT 2026-12-15
   (§3.1).
-- **Phase 3: art borders**, as D1 decides.
+- **Phase 3: art borders**, as D1 decides. DEFERRED 2026-12-15 (Jason: "Phase 3, art borders is deferred"), with D1's
+  choice between (b) and (c) open; the names are counted (§6.1).
 - **Phase 4: hand-offs and CHANGELOG.** The ports draw no pages; the rule goes to the portfolio for the record.
   CHANGELOG at 3d13f85f0; the rule sent to the portfolio 2026-12-15 (§1, §1.1).
 
@@ -374,6 +375,8 @@ Jason, 2026-12-15: "CR-101 decisions as recommended. commit then implement."
 - **D4:** yes, a first-page master for `w:display` firstPage and notFirstPage where the section has no title page.
 - **D5 (a):** the compound styles drawn as their measured bands (phase 2).
 - **D6:** phase 1 starts now; phase 0's Word round (page-borders-2) is ordered at the same time.
+- **Phase 3 deferred** (Jason, 2026-12-15: "Phase 3, art borders is deferred"): D1 stays at (a), art borders not
+  drawn and reported as left out, until it is taken up.
 - **Reporting** (Jason, 2026-12-15, during phase 2: "If Unsupported art-border sections are dropped from the output,
   they should be reported as 'left out'."): a border not drawn (an art border, a wave) is content left out,
   `render.pageborder.unsupported` (in `ConversionReport`'s left-out codes), so a strict conversion stops on it; a
