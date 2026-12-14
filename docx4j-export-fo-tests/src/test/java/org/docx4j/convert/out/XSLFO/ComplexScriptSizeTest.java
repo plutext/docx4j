@@ -57,6 +57,8 @@ public class ComplexScriptSizeTest extends AbstractXSLFOTest {
 	private static final double WORD_RTL_TITLE_PT = 24;
 	/** Word: the line of the empty bidi paragraph whose mark is Arial, w:sz 20, w:szCs 32. */
 	private static final double WORD_EMPTY_BIDI_LINE_PT = 18.4;
+	/** Arial 24pt at single spacing: Word's line, 1.149 em */
+	private static final double WORD_RTL_TITLE_LINE_PT = 27.6;
 	/** Word: the line of an empty paragraph in Arial 10pt, which is what docx4j gave the one above. */
 	private static final double WORD_ARIAL_10_LINE_PT = 11.5;
 
@@ -137,6 +139,12 @@ public class ComplexScriptSizeTest extends AbstractXSLFOTest {
 		Element title = inline(doc, "الأثمان");
 		assertEquals("the rtl title is drawn at w:szCs", WORD_RTL_TITLE_PT, pt(inherited(title, "font-size")), 0.001);
 		assertEquals("bold", inherited(title, "font-weight"));
+		/* and its line is sized for the 24pt it is drawn at (RunFontSelector's line spec takes the complex-script set
+		 * too): Arial 24pt single, Word's 1.149 em, 27.6pt; it took w:sz, and a 24pt title stood in a 10pt line box */
+		Element titleBlock = (Element) title.getParentNode();
+		while (!"block".equals(titleBlock.getLocalName())) titleBlock = (Element) titleBlock.getParentNode();
+		assertEquals("the title's line, for its 24pt: " + XmlUtils.w3CDomNodeToString(titleBlock),
+				WORD_RTL_TITLE_LINE_PT, pt(titleBlock.getAttributeNS("http://docx4j.org/fop/word-layout", "line-box")), 0.1);
 
 		Element latin = inline(doc, "latin");
 		assertEquals("Latin text keeps w:sz", 10, pt(inherited(latin, "font-size")), 0.001);

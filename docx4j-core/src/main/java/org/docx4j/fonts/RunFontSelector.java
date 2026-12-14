@@ -1156,10 +1156,14 @@ public class RunFontSelector {
     			? rPr.getW().getVal().intValue() : 100;
     	currentLigatures = hasLigatures(rPr);
     	currentLigaturesVal = (rPr==null || rPr.getLigatures()==null) ? null : rPr.getLigatures().getVal();
-    	currentBold = isOn(rPr==null ? null : rPr.getB());
-    	currentItalic = isOn(rPr==null ? null : rPr.getI());
-    	currentSizePt = (rPr!=null && rPr.getSz()!=null && rPr.getSz().getVal()!=null)
-    			? rPr.getSz().getVal().doubleValue()/2 : -1;
+    	// the set the run is drawn with: w:szCs, w:bCs, w:iCs for a complex-script run (w:rtl or w:cs), as
+    	// PropertyFactory draws it, so its line box is sized for the glyphs it holds (@since 17.3.9; it took w:sz,
+    	// w:b, w:i, and a 24pt rtl title stood in a 10pt run's line box)
+    	org.docx4j.wml.HpsMeasure drawnSize = org.docx4j.model.properties.run.ComplexScriptFormatting.size(rPr);
+    	currentBold = isOn(org.docx4j.model.properties.run.ComplexScriptFormatting.bold(rPr));
+    	currentItalic = isOn(org.docx4j.model.properties.run.ComplexScriptFormatting.italic(rPr));
+    	currentSizePt = (drawnSize!=null && drawnSize.getVal()!=null)
+    			? drawnSize.getVal().doubleValue()/2 : -1;
     	// effective pPr is needed for the style-inherited w:spacing; cache per pPr object
     	// (the visitor pathway passes the same object for every run of a paragraph)
     	if (pPr!=null && pPr==lastPPr) {
