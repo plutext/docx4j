@@ -122,7 +122,9 @@ public class MapperPrecedenceTest {
 		assertEquals("Cambria", Mapper.wordDefaultFor("Docx4j Probe C", t));
 		assertEquals("Calibri", Mapper.wordDefaultFor("Docx4j Probe E", t));
 		assertEquals("Calibri", Mapper.wordDefaultFor("Docx4j Probe F", t));
-		assertEquals("Courier New", Mapper.wordDefaultFor("Docx4j Probe M", t));
+		// a modern family is Courier New only where the entry says fixed pitch (17.3.9); one that states
+		// no pitch is unmeasured
+		assertEquals("Calibri", Mapper.wordDefaultFor("Docx4j Probe M", t));
 
 		assertTrue(Mapper.isKnownFamily("Arial"));
 		assertTrue(Mapper.isKnownFamily("Calibri Light"));
@@ -146,6 +148,53 @@ public class MapperPrecedenceTest {
 		assertEquals("Cambria", m.lineMetricsFamily("Docx4j Probe A"));
 		assertEquals(WordLineMetrics.get("Cambria", null).lineHeightFactor(),
 				WordLineMetrics.get(m.lineMetricsFamily("Docx4j Probe A"), null).lineHeightFactor(), 0.0001);
+	}
+
+	/** Word for Mac's face for the absent "FS Jack" of a bench document (convert_1000 c28aafcf60), whose
+	 *  fontTable entry is the first below with its name changed: Calibri, on every run. */
+	private static final String WORD_FACE_FOR_MODERN_VARIABLE = "Calibri";
+
+	/**
+	 * {@code w:family="modern"} sends an absent face to Courier New only where its entry says the face is
+	 * monospaced: {@code w:pitch w:val="fixed"}, or a Latin text panose whose proportion is 9.
+	 *
+	 * <p>Until 17.3.9 the family alone decided, and a proportional face whose entry said modern was set in
+	 * Courier New, 28% wider than the Calibri Word for Mac draws: "Council Ambassador" at 18pt bold ran
+	 * x215.9-388.8 for Word's 234.8-369.9, every paragraph wrapped a line or two longer, and the document
+	 * was two pages for Word's one.</p>
+	 */
+	@Test
+	public void modernIsCourierNewOnlyWhereThePitchIsFixed() throws Exception {
+		Map<String, Fonts.Font> t = Mapper.fontTable(fontTable(
+				"<w:font w:name=\"Docx4j Modern Variable\"><w:panose1 w:val=\"02000503000000020004\"/><w:charset w:val=\"00\"/>"
+				+ "<w:family w:val=\"modern\"/><w:notTrueType/><w:pitch w:val=\"variable\"/></w:font>"
+				+ "<w:font w:name=\"Docx4j Modern Fixed\"><w:family w:val=\"modern\"/><w:pitch w:val=\"fixed\"/></w:font>"
+				// Courier New's own panose, and a pitch that says nothing
+				+ "<w:font w:name=\"Docx4j Modern Panose\"><w:panose1 w:val=\"02070309020205020404\"/><w:family w:val=\"modern\"/><w:pitch w:val=\"default\"/></w:font>"
+				+ "<w:font w:name=\"Docx4j Modern Default\"><w:family w:val=\"modern\"/><w:pitch w:val=\"default\"/></w:font>"
+				// the family is the alternate's, and so is the pitch
+				+ "<w:font w:name=\"Docx4j Modern Alt\"><w:altName w:val=\"Docx4j Modern Fixed\"/><w:pitch w:val=\"variable\"/></w:font>"
+				// a fixed pitch does not make a roman or a swiss face Courier New
+				+ "<w:font w:name=\"Docx4j Roman Fixed\"><w:family w:val=\"roman\"/><w:pitch w:val=\"fixed\"/></w:font>"
+				+ "<w:font w:name=\"Docx4j Swiss Fixed\"><w:family w:val=\"swiss\"/><w:pitch w:val=\"fixed\"/></w:font>"));
+		assertEquals(WORD_FACE_FOR_MODERN_VARIABLE, Mapper.wordDefaultFor("Docx4j Modern Variable", t));
+		assertEquals("Courier New", Mapper.wordDefaultFor("Docx4j Modern Fixed", t));
+		assertEquals("Courier New", Mapper.wordDefaultFor("Docx4j Modern Panose", t));
+		assertEquals("Calibri", Mapper.wordDefaultFor("Docx4j Modern Default", t));
+		assertEquals("Courier New", Mapper.wordDefaultFor("Docx4j Modern Alt", t));
+		assertEquals("Cambria", Mapper.wordDefaultFor("Docx4j Roman Fixed", t));
+		assertEquals("Calibri", Mapper.wordDefaultFor("Docx4j Swiss Fixed", t));
+
+		// through the mapper: the proportional modern face gets what Calibri maps to, and its line box
+		IdentityPlusMapper m = new IdentityPlusMapper();
+		m.put("Calibri", PhysicalFonts.get(SANS));
+		m.put("Courier New", PhysicalFonts.get(SERIF));
+		m.addWordDefaultSubstitutes(names("Docx4j Modern Variable", "Docx4j Modern Fixed"), fontTable(
+				"<w:font w:name=\"Docx4j Modern Variable\"><w:family w:val=\"modern\"/><w:pitch w:val=\"variable\"/></w:font>"
+				+ "<w:font w:name=\"Docx4j Modern Fixed\"><w:family w:val=\"modern\"/><w:pitch w:val=\"fixed\"/></w:font>"));
+		assertSame(PhysicalFonts.get(SANS), m.get("Docx4j Modern Variable"));
+		assertSame(PhysicalFonts.get(SERIF), m.get("Docx4j Modern Fixed"));
+		assertEquals("Calibri", m.lineMetricsFamily("Docx4j Modern Variable"));
 	}
 
 	/**

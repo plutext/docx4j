@@ -111,6 +111,7 @@ Changes in Version 17.3.9
 - Font discovery is deterministic. A family found in more than one place (docx4j's font jars, installed copies, a variable font) takes all its faces from one source: the one with the most of the four faces Word uses, then docx4j's jars before installed copies (`docx4j.fonts.preferInstalled=true` reverses that), then by path; each such family is logged at INFO. Until now which copy was used turned on the order the file system listed its folders in, so one document could render differently on two machines with the same fonts, and a family could mix copies.
 - Of several faces registered under one name, the plainest is chosen by the face's own style and weight, and Adobe's `-It` files (Source Sans 3 Italic) are recognised as italic: Source Sans 3, a stand-in for Segoe UI, was set in its italic.
 - A right-to-left or complex-script run (`w:rtl` or `w:cs`) is drawn at `w:szCs`, with `w:bCs` and `w:iCs`, in PDF and HTML output, and an empty right-to-left paragraph is as tall as its mark's `w:szCs`; these were not read, and such text took `w:sz`, `w:b` and `w:i`.
+- A font the machine lacks and no table knows, whose fontTable entry says `w:family="modern"`, is set in Courier New only where the entry says fixed pitch (`w:pitch`, or a monospaced panose); otherwise in Calibri, as Word draws it. Any modern face went to Courier New, 28% wider.
 
 
 Version 17.3.8
