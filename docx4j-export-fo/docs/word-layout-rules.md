@@ -3414,6 +3414,20 @@ which is not a cloud one, and a cloud one reached only through `w:altName` (Myri
 Segoe UI: Arial, on Arial's line). Drawing the cloud faces themselves is not built: docx4j
 draws a substitute on the right line. `MacLineBoxTest`, `SubstituteFaceLineBoxTest`.
 
+**A fallback run** (probes ca: Arabic at 20pt in a font with none). Word for Mac draws Aptos's
+and Verdana's Arabic in Arial, Cambria's, Georgia's and Times New Roman's in Times New Roman,
+and **the line is the drawn face's**: 23.04pt in every one of them, where Aptos's own line is
+24.4 and Cambria's 23.4. Under the Mac target the stretch the coverage pass moves to another
+face takes that face's line where it is one of Word for Mac's (`RunFontSelector.
+fallbackLineFamily`); the Windows target keeps the document font's. The face: an absent font
+whose entry says roman (drawn in Cambria) falls back to Times New Roman - the class is that of
+the face drawn, where the name gives none (`FontFallback.arabicFallbackFamily`, both targets);
+an absent swiss one is Calibri, which has Arabic; **Helvetica falls back to Times New Roman**
+(Mac target: its PANOSE is zeros, so Word sees no sans in it); Geeza Pro draws its own Arabic
+on its own line (27.12) - docx4j cannot read that file yet and draws a stand-in, on Geeza
+Pro's line. `MacFallbackRunTest`. Bench 5d848a2e1c (Arabic in Aptos): every one of its 26
+lines on Word's baseline, where its last was 4.8pt low.
+
 ---
 
 ## 6. Tables

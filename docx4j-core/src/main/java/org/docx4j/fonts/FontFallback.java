@@ -503,6 +503,20 @@ public class FontFallback {
 	}
 
 	/**
+	 * Word's face for Arabic in this document font, which has none: Arial for a sans face, Times New Roman for a
+	 * serif one ({@link #arabicFallbackClass}), and under the Mac target Times New Roman for Helvetica; null
+	 * where the class is not known.  See {@link #selectCovering(String, int[], PhysicalFont, boolean)}.
+	 *
+	 * @param face the face of that name on this machine, else the face the font is drawn in; may be null
+	 * @since 17.3.9
+	 */
+	static String arabicFallbackFamily(String documentFontName, FontClass byName, PhysicalFont face, boolean mac) {
+		if (mac && documentFontName!=null && documentFontName.trim().equalsIgnoreCase("Helvetica")) return "Times New Roman";
+		FontClass arabicClass = arabicFallbackClass(documentFontName, byName, face);
+		return arabicClass==FontClass.SANS ? "Arial" : arabicClass==FontClass.SERIF ? "Times New Roman" : null;
+	}
+
+	/**
 	 * A Latin text face's class from its PANOSE classification (OS/2 table): monospaced by its proportion (9),
 	 * else by its serif style - 2 to 10 the serifs (cove to rounded), 11 to 15 the sans serifs (normal to
 	 * rounded).  UNKNOWN for any other family kind (script, decorative, symbol) and for a PANOSE which says
@@ -544,6 +558,27 @@ public class FontFallback {
 	 *         would have done; {@link #warnNoCoverage} says so once)
 	 */
 	public static PhysicalFont selectCovering(String documentFontName, int[] codePoints) {
+		return selectCovering(documentFontName, codePoints, null, false);
+	}
+
+	/**
+	 * As {@link #selectCovering(String, int[])}, knowing the face the document font is drawn in and the target.
+	 *
+	 * <p>Arabic in a face with none, measured on Word for Mac 16.115.3 (round fonts3, probes ca: the font in
+	 * every slot and in ascii and hAnsi alone, a plain run and an rtl one): Aptos and Verdana are drawn in
+	 * Arial; Times New Roman, Cambria and Georgia in Times New Roman; <b>an absent face whose fontTable entry
+	 * says roman</b> (so drawn in Cambria) in Times New Roman, where docx4j, knowing no class for the name, drew
+	 * the machine's first covering face (SF Arabic) - the class is now the drawn face's where neither the name
+	 * nor a face of that name gives one; an absent swiss face is drawn in Calibri, which has Arabic, so nothing
+	 * falls back; and <b>Helvetica in Times New Roman</b>, under the Mac target alone: macOS's Helvetica has a
+	 * PANOSE of zeros, so Word finds no sans class in it, where docx4j's table of names calls it a sans
+	 * (Arial).  Geeza Pro draws its own Arabic.</p>
+	 *
+	 * @param drawn the face the document font is mapped to; null where not known
+	 * @param mac whether the output follows Word for Mac
+	 * @since 17.3.9
+	 */
+	public static PhysicalFont selectCovering(String documentFontName, int[] codePoints, PhysicalFont drawn, boolean mac) {
 
 		if (codePoints==null || codePoints.length==0) return null;
 
@@ -563,8 +598,8 @@ public class FontFallback {
 		 * face of that bench document, is in no table of classes and has no class in its name, so the rule
 		 * never met the document it names - on that Mac its Arabic was still drawn in SF Arabic, the first
 		 * covering face the sweep over everything installed came to, with Arial there all along. */
-		FontClass arabicClass = arabicFallbackClass(documentFontName, fontClass, PhysicalFonts.get(documentFontName));
-		String arabic = arabicClass==FontClass.SANS ? "Arial" : arabicClass==FontClass.SERIF ? "Times New Roman" : null;
+		PhysicalFont own = PhysicalFonts.get(documentFontName);
+		String arabic = arabicFallbackFamily(documentFontName, fontClass, own!=null ? own : drawn, mac);
 		if (arabic!=null && Character.UnicodeScript.ARABIC.name().equals(coverageGroupOf(firstOfScript(codePoints)))) {
 			PhysicalFont pf = PhysicalFonts.get(arabic);
 			if (pf!=null) candidates.add(pf);

@@ -1377,6 +1377,44 @@ public class RunFontSelector {
     			// resolved, so that nothing downstream needs the alias - see
     			// lineMetricsFamily.  @since 17.2.0
     			String metricsFont = lineMetricsFamily(documentFontName, pf);
+    			applyLineHeightOf(el, metricsFont, pf);
+    }
+
+    /**
+     * The line of a stretch the coverage pass moved to another face ({@link #glyphFallback}).  Under the Windows
+     * target it is the document font's, as for any text of the run.  Under the Mac target it is the face's
+     * which is drawn, where that is one of Word for Mac's own families (the face Word itself falls back to):
+     * measured on Word for Mac 16.115.3 (round fonts3, probes ca, two lines of Arabic at 20pt in a font with no
+     * Arabic) - Aptos and Verdana, drawn in Arial, 23.04pt a line, Arial's, where Aptos's own is 24.4 and
+     * Verdana's 24.2; Cambria and Georgia, drawn in Times New Roman, 23.04, Times New Roman's, where Cambria's
+     * is 23.4 and Georgia's 22.6.  Drawn in a face which is not one of Word for Mac's (this machine's own
+     * last resort) the line stays the document font's; and so it does for Geeza Pro, macOS's Arabic face,
+     * which Word for Mac draws itself, Arabic and all, on its own line (27.12pt at 20pt) - docx4j cannot read
+     * that file yet, and what it draws instead is its stand-in, not Word's fallback.
+     *
+     * @since 17.3.9
+     */
+    private void applyFallbackLineHeight(Element el, String documentFontName, PhysicalFont pf) {
+    	if (outputType!=RunFontActionType.XSL_FO || currentSizePt<=0 || el==null) return;
+    	applyLineHeightOf(el, fallbackLineFamily(documentFontName, pf), pf);
+    }
+
+    /** The family whose line a stretch moved to the face {@code pf} takes: see {@link #applyFallbackLineHeight}. */
+    String fallbackLineFamily(String documentFontName, PhysicalFont pf) {
+    	return fallbackLineFamily(documentFontName, pf==null ? null : pf.getFamilyName(),
+    			pf==null ? null : PhysicalFonts.stripSuffixes(pf.getName()), macTarget, lineMetricsFamily(documentFontName, pf));
+    }
+
+    static String fallbackLineFamily(String documentFontName, String drawnFamily, String drawnName, boolean mac,
+    		String documentFontsLine) {
+    	if (mac && !(documentFontName!=null && documentFontName.trim().equalsIgnoreCase("Geeza Pro"))) {
+    		String family = macFamilyOfFace(drawnFamily, drawnName);
+    		if (family!=null) return WordLineMetrics.forMac(family);
+    	}
+    	return documentFontsLine;
+    }
+
+    private void applyLineHeightOf(Element el, String metricsFont, PhysicalFont pf) {
     	    	el.setAttribute("line-height", WordLineMetrics.lineHeightPtString(metricsFont, pf, currentSizePt, currentSpacing));
     	    	if (metricsFont!=null && WordLineMetrics.hasTableEntry(metricsFont)
     	    			&& Docx4jProperties.getProperty("docx4j.convert.out.fo.wordLayoutFixups", true)) {
@@ -1675,7 +1713,7 @@ public class RunFontSelector {
     private void setFallbackFamily(Element el, String documentFont, PhysicalFont pf, boolean kerned) {
 
     	el.setAttribute("font-family", kerned && perRunKerning() ? pf.getName() + KERNED_SUFFIX : pf.getName());
-    	applyLineHeight(el, documentFont.length()==0 ? null : documentFont, pf);
+    	applyFallbackLineHeight(el, documentFont.length()==0 ? null : documentFont, pf);
     	// the face has changed, so the factor setAttribute left (if any) was measured
     	// against a different one; re-ask for this pair.  @since 17.2.0
     	markWidthFactor(el, documentFont, pf.getName());
@@ -1697,7 +1735,10 @@ public class RunFontSelector {
     	for (int i=0; i<cps.length; i++) cps[i] = codePoints.get(i);
 
     	PhysicalFont pf = coverageGroup.startsWith(FontFallback.SYMBOL_GROUP) ? wordSymbolFace(documentFont, cps) : null;
-    	if (pf==null) pf = FontFallback.selectCovering(documentFont, cps);
+    	if (pf==null) {
+    		pf = FontFallback.selectCovering(documentFont, cps,
+    				wordMLPackage==null || documentFont.length()==0 ? null : physicalFontFor(documentFont), macTarget);
+    	}
     	if (pf==null) {
     		FontFallback.warnNoCoverage(documentFont, cps);
     	}
