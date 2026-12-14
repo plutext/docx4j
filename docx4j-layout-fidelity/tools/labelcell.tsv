@@ -1,0 +1,11 @@
+set	file	note
+labelcell	lc01-h1-m15	wide list labels in narrow cells: left 720 hanging 720; mode 15
+labelcell	lc02-h2-m15	wide list labels in narrow cells: left 720 hanging 360; mode 15
+labelcell	lc03-h0-m15	wide list labels in narrow cells: left 720, no hanging; mode 15
+labelcell	lc04-z0-m15	wide list labels in narrow cells: no indent; mode 15
+labelcell	lc05-tb-m15	wide list labels in narrow cells: left 720 hanging 360, tab stop at 2160; mode 15
+labelcell	lc06-h1-m14	wide list labels in narrow cells: left 720 hanging 720; mode 14
+labelcell	lc07-h2-m14	wide list labels in narrow cells: left 720 hanging 360; mode 14
+labelcell	lc08-h0-m14	wide list labels in narrow cells: left 720, no hanging; mode 14
+labelcell	lc09-z0-m14	wide list labels in narrow cells: no indent; mode 14
+labelcell	lc10-tb-m14	wide list labels in narrow cells: left 720 hanging 360, tab stop at 2160; mode 14

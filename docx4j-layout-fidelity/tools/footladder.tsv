@@ -1,0 +1,15 @@
+set	file	note
+footladder	fk01-coarse-arial11-1line	coarse: Arial 11, one line, w:line 240 auto, w:after 0
+footladder	fk02-coarse-arial11-2line-l288-a240	coarse: Arial 11, 2 lines, widow control, w:line 288 auto, w:after 240 (the bench document's)
+footladder	fk03-coarse-aptos12-1line	coarse: Aptos 12, one line, w:line 240 auto, w:after 0
+footladder	fk04-coarse-tnr14-1line-l360	coarse: Times New Roman 14, one line, w:line 360 auto, w:after 0
+footladder	fk05-coarse-arial11-exact13	exact control: Arial 11, one line, w:line 260 exact, w:after 0; d a whole number of twips
+footladder	fk06-coarse-arial11-atleast15	exact control: Arial 11, one line, w:line 300 atLeast, w:after 0; d a whole number of twips
+footladder	fk07-fine-pos-arial11-fill-arial11	fine, d in (0, +0.05]: Arial 11, one line, w:line 240 auto, w:after 0; 0 to 46 Arial 11 single filler lines
+footladder	fk08-fine-neg-arial11-fill-arial11	fine, d in (-0.05, 0]: Arial 11, one line, w:line 240 auto, w:after 0; 0 to 46 Arial 11 single filler lines
+footladder	fk09-fine-pos-2line-fill-tnr14-l360	fine, d in (0, +0.05]: Arial 11, 2 lines, widow control, w:line 288 auto, w:after 240; 0 to 24 Times New Roman 14 filler lines at w:line 360
+footladder	fk10-fine-neg-2line-fill-tnr14-l360	fine, d in (-0.05, 0]: Arial 11, 2 lines, widow control, w:line 288 auto, w:after 240; 0 to 24 Times New Roman 14 filler lines at w:line 360
+footladder	fk11-fine-pos-arial11-fill-calibri11	fine, d in (0, +0.05]: Arial 11, one line, w:line 240 auto, w:after 0; 0 to 18 Calibri 11 single filler lines
+footladder	fk12-fine-neg-arial11-fill-calibri11	fine, d in (-0.05, 0]: Arial 11, one line, w:line 240 auto, w:after 0; 0 to 18 Calibri 11 single filler lines
+footladder	fk13-fine-pos-arial11-fill-arial11-l259-a160	fine, d in (0, +0.05]: Arial 11, one line, w:line 240 auto, w:after 0; 0 to 30 Arial 11 filler lines at w:line 259, w:after 160
+footladder	fk14-fine-neg-arial11-fill-arial11-l259-a160	fine, d in (-0.05, 0]: Arial 11, one line, w:line 240 auto, w:after 0; 0 to 30 Arial 11 filler lines at w:line 259, w:after 160
