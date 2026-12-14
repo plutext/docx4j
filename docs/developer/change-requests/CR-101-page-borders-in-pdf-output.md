@@ -1,8 +1,9 @@
 # CR-101: Page borders (`w:pgBorders`) in PDF output
 
-Status: PROPOSED 2026-12-13 (Jason, of the bench's tier-1 items 4 and 5: "schedule these as well"). Drafted, not built.
-Word's side is measured (round page-borders, wpb01 to wpb12, §1); the population is counted (§4). D1 to D6 (§6) await
-Jason. Phases in §5.
+Status: ACCEPTED 2026-12-15, D1 to D6 as recommended (Jason: "CR-101 decisions as recommended. commit then
+implement."). Proposed 2026-12-13 (Jason, of the bench's tier-1 items 4 and 5: "schedule these as well"). Word's side
+is measured (rounds page-borders, wpb01 to wpb12, and page-borders-cont, wpc01 to wpc09, §1); the population is counted
+(§4). Phase 1 starts now, and phase 0's Word round is ordered at the same time (D6). Phases in §5; decisions in §6.1.
 
 ## 0. Summary
 
@@ -244,6 +245,19 @@ This is item 5 of the bench's tier-1 list.
 - **D6. Order of work.** Phase 1 before phase 0's round is back (phase 1 needs none of it, bar the paint-order
   probe, which is docx4j's own), or wait for it. **Recommended: start phase 1 on the say-so, and order the round at
   the same time.**
+
+### 6.1 Decided
+
+Jason, 2026-12-15: "CR-101 decisions as recommended. commit then implement."
+- **D1 (a):** an art border is not drawn and is reported (`render.pageborder.unsupported`, the border's name), for
+  phases 1 and 2. The names are counted in the survey before (b) or (c) is decided for phase 3.
+- **D2:** built in docx4j-export-fo alone, in standard XSL-FO. The mid-page continuous section is left to the fork's
+  `PAGE_MASTER_BY_CONTENT` where the fork is the renderer (both Words measured, §1).
+- **D3:** `w:zOrder` by region paint order (back in the header's static content, front in the footer's), if phase 1's
+  check finds FOP's order as expected; if not, (a): every border in front, back noted as a known limit.
+- **D4:** yes, a first-page master for `w:display` firstPage and notFirstPage where the section has no title page.
+- **D5 (a):** the compound styles drawn as their measured bands (phase 2).
+- **D6:** phase 1 starts now; phase 0's Word round (page-borders-2) is ordered at the same time.
 
 ## 7. Risks
 
