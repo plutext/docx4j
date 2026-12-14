@@ -196,6 +196,39 @@ public class MacLineBoxTest {
 	}
 
 	/**
+	 * A list written as the name ("Helvetica, Arial, sans-serif", the CSS value an HTML converter copies) whose
+	 * fontTable entry has w:altName Helvetica is on Helvetica's line through the alternate, 1.0 em, not the
+	 * 1.2 em of Helvetica named by the run.  Word for Mac 16.115, bench convert_1000 5396ca3671 (also 181e161e94,
+	 * 82928b2e05): 22.56pt a line at 11pt, 1.15 x, after 10pt; docx4j at 38b9ee6f3 had 25.20.  The same list
+	 * with no fontTable entry keeps the named line, as Roboto's does (1cd4f9ee6c).
+	 */
+	@Test
+	public void aListWithAnAltNameTakesTheAlternatesLine() throws Exception {
+		String list = "Helvetica, Arial, sans-serif";
+		new IdentityPlusMapper(); // discovery
+		PhysicalFont standIn = PhysicalFonts.get(FontsTestSupport.SANS);
+		org.junit.Assume.assumeTrue("Liberation Sans not on the classpath", standIn != null);
+		for (boolean altName : new boolean[] { true, false }) {
+			WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+			if (altName) {
+				org.docx4j.openpackaging.parts.WordprocessingML.FontTablePart ftp
+						= new org.docx4j.openpackaging.parts.WordprocessingML.FontTablePart();
+				ftp.setJaxbElement((org.docx4j.wml.Fonts) org.docx4j.XmlUtils.unmarshalString(
+						"<w:fonts xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+						+ "<w:font w:name=\"" + list + "\"><w:altName w:val=\"Helvetica\"/></w:font></w:fonts>"));
+				pkg.getMainDocumentPart().addTargetPart(ftp);
+			}
+			pkg.getFontMapper().put(list, standIn);
+			pkg.getFontMapper().registerLineMetricsAlias(list, "Helvetica");
+			RunFontSelector selector = FontsTestSupport.xslFoSelector(pkg);
+			selector.setTarget("mac");
+			double perEm = WordLineMetrics.singleLineHeightPt(selector.lineMetricsFamily(list, standIn), standIn, 100) / 100;
+			assertEquals(altName ? "through w:altName" : "named", altName ? WORD_MAC_HELVETICA_BY_ALT_NAME : WORD_MAC_HELVETICA_NAMED,
+					perEm, altName ? 0.015 : TOLERANCE);
+		}
+	}
+
+	/**
 	 * The file drawn, for a face no table knows: its hhea box under the Mac target, its usWin box under the
 	 * Windows one.  A synthetic font file of three tables, with Palatino's numbers (macOS's Palatino.ttc: hhea
 	 * 1685, -568, 0; usWin 2403, 989; unitsPerEm 2048), read as a face of another name.

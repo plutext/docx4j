@@ -1250,6 +1250,15 @@ public class RunFontSelector {
     	// (a list written as the name names its first family: Mapper.wordFamilyOf)
     	boolean named = family!=null && (family.equalsIgnoreCase(documentFontName.trim())
     			|| family.equalsIgnoreCase(Mapper.wordFamilyOf(documentFontName)));
+    	/* ... except where the list has a w:altName in the fontTable and its first family is not one Word for Mac
+    	 * fetches: Word reaches the face through the alternate, and takes the alternate's line.  Measured on Word
+    	 * for Mac 16.115 (bench convert_1000 5396ca3671, 181e161e94, 82928b2e05): runs naming
+    	 * "Helvetica, Arial, sans-serif", altName Helvetica, are 22.56pt a line at 11pt, 1.15 x 1.0 em + 10pt -
+    	 * Helvetica's line through w:altName - where Helvetica named by the run is 1.2 em.  @since 17.3.9 */
+    	if (named && macTarget && !family.equalsIgnoreCase(documentFontName.trim())
+    			&& !WordLineMetrics.wordForMacCanFetch(family) && hasAltName(documentFontName)) {
+    		named = false;
+    	}
     	// a font docx4j resolved through the document's w:altName is one Word is not fetching
     	Mapper mapper = wordMLPackage==null ? null : wordMLPackage.getFontMapper();
     	FontDecision decision = mapper==null ? null : mapper.getDecision(documentFontName);
@@ -1819,6 +1828,14 @@ public class RunFontSelector {
     }
 
     private java.util.Map<String, org.docx4j.wml.Fonts.Font> fontTable;
+
+    /** Whether the document's fontTable gives this font a w:altName.  @since 17.3.9 */
+    private boolean hasAltName(String documentFont) {
+    	if (documentFont==null || wordMLPackage==null) return false;
+    	org.docx4j.wml.Fonts.Font entry = fontTable().get(documentFont.trim().toLowerCase());
+    	String alt = entry==null || entry.getAltName()==null ? null : entry.getAltName().getVal();
+    	return alt!=null && alt.trim().length()>0;
+    }
 
     // ---- w:caps / w:smallCaps, and the literal soft hyphen (XSL FO only). @since 17.0.5
 
