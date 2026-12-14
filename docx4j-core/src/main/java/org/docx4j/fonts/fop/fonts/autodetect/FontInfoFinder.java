@@ -158,6 +158,7 @@ public class FontInfoFinder {
                 customFont.isAdvancedEnabled(), fontTripletList, subFontName);
         fontInfo.setFamilyNames(customFont.getFamilyNames());
         fontInfo.setPanose(customFont.getPanose());
+        fontInfo.setUnicodePlatformCmapOnly(customFont.isUnicodePlatformCmapOnly());
         fontInfo.setPostScriptName(customFont.getFontName());
         fontInfo.setEmbeddable(customFont.isEmbeddable());
         

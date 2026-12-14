@@ -440,6 +440,8 @@ public abstract class OpenFont {
      */
     protected boolean readCMAP() throws IOException {
 
+        unicodePlatformCmapOnly = false;
+
         unicodeMappings = new ArrayList<OpenFont.UnicodeMapping>();
 
         if (!seekTab(fontFile, OFTableName.CMAP, 2)) {
@@ -449,6 +451,8 @@ public abstract class OpenFont {
         long cmapUniOffset = 0;
         long symbolMapOffset = 0;
         long surrogateMapOffset = 0;
+        long unicodePlatformBmpOffset = 0;
+        long unicodePlatformFullOffset = 0;
 
         if (log.isDebugEnabled()) {
             log.debug(numCMap + " cmap tables");
@@ -473,6 +477,17 @@ public abstract class OpenFont {
             if (cmapPID == 3 && cmapEID == 10) {
                 surrogateMapOffset = cmapOffset;
             }
+            // docx4j: the Unicode platform's subtables, which are all that many of macOS's
+            // own faces have (Helvetica, Times, Courier, Geneva, Helvetica Neue, Menlo ...:
+            // no Microsoft-platform subtable at all).  Encodings 0-3 are the BMP, 4 the full
+            // repertoire; 5 (variation sequences) and 6 (last resort) are not character maps
+            // of this kind.  Used only where the font has no Microsoft subtable.
+            if (cmapPID == 0 && cmapEID <= 3 && unicodePlatformBmpOffset == 0) {
+                unicodePlatformBmpOffset = cmapOffset;
+            }
+            if (cmapPID == 0 && cmapEID == 4) {
+                unicodePlatformFullOffset = cmapOffset;
+            }
         }
 
        if (surrogateMapOffset > 0) {
@@ -482,6 +497,17 @@ public abstract class OpenFont {
             return readUnicodeCmap(cmapUniOffset, 1);
         } else if (symbolMapOffset > 0) {
             return readUnicodeCmap(symbolMapOffset, 0);
+        } else if ((unicodePlatformFullOffset > 0 || unicodePlatformBmpOffset > 0) && hasTable("sbix")) {
+            // docx4j: Apple Color Emoji - its glyphs are bitmaps (sbix), which no FO renderer
+            // draws; refused, as it was before the Unicode platform's subtables were read
+            log.error("Unsupported TrueType font: bitmap glyphs only (sbix). Aborting");
+            return false;
+        } else if (unicodePlatformFullOffset > 0) {
+            unicodePlatformCmapOnly = true;
+            return readUnicodeCmap(unicodePlatformFullOffset, 10);
+        } else if (unicodePlatformBmpOffset > 0) {
+            unicodePlatformCmapOnly = true;
+            return readUnicodeCmap(unicodePlatformBmpOffset, 1);
         } else {
             log.error("Unsupported TrueType font: No Unicode or Symbol cmap table"
                     + " not present. Aborting");
@@ -2121,6 +2147,22 @@ public abstract class OpenFont {
             log.error("Not a TTC!");
             return null;
         }
+    }
+
+    /** docx4j: set by readCMAP where the character map came from a Unicode-platform subtable. */
+    private boolean unicodePlatformCmapOnly;
+
+    /**
+     * Whether this font's character map was read from a Unicode-platform (platform 0)
+     * cmap subtable, the font having none for the Microsoft platform - as many of
+     * macOS's own faces do (Helvetica, Times, Courier, Geneva, Helvetica Neue, Menlo).
+     * Apache FOP up to 2.11 cannot load such a font, so docx4j offers one to an FO
+     * renderer only where that renderer reads it (PhysicalFonts).
+     *
+     * @return true where the font has no Microsoft-platform cmap subtable
+     */
+    public boolean isUnicodePlatformCmapOnly() {
+        return unicodePlatformCmapOnly;
     }
 
     public Panose getPanose() {

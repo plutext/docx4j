@@ -95,6 +95,17 @@ public abstract class CustomFont extends Typeface
     
 	private Panose panose = null;
 
+	/** docx4j: see OpenFont.isUnicodePlatformCmapOnly() */
+	private boolean unicodePlatformCmapOnly;
+
+	public boolean isUnicodePlatformCmapOnly() {
+		return unicodePlatformCmapOnly;
+	}
+
+	public void setUnicodePlatformCmapOnly(boolean unicodePlatformCmapOnly) {
+		this.unicodePlatformCmapOnly = unicodePlatformCmapOnly;
+	}
+
 	public Panose getPanose() {
 		return panose;
 	}

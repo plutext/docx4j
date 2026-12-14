@@ -113,19 +113,37 @@ public class IdentityPlusMapper extends Mapper {
 	 * are found either way).  Everything else - the metric clones, w:altName, a face of
 	 * the same class, Word's default - is the shared passes' (see Mapper).
 	 *
+	 * <p>A family whose plain face goes by another word (macOS's "Al Bayan Plain" beside
+	 * "Al Bayan Bold", "Noteworthy Light" beside "Noteworthy Bold") is not set in its bold
+	 * or italic where that face is there: roman, plain, book, medium and light are asked for
+	 * before the bold is taken.  They are asked for only where a bold or italic face would
+	 * otherwise be the answer, so a name which found nothing still finds nothing (17.3.9,
+	 * when macOS's own faces could first be read).</p>
+	 *
 	 * @since 17.2.0 as this method; the same lookups were populateFontMappings' before
 	 */
 	@Override
 	protected PhysicalFont resolveDocumentFont(String documentFontName, org.docx4j.wml.Fonts.Font fontTableEntry) {
 		resolvedVia = null;
-		for (String variant : new String[] { " regular", " bold", " italic", " bold italic" }) {
-			PhysicalFont pf = PhysicalFonts.get(documentFontName + variant);
-			if (pf!=null) {
-				resolvedVia = "a variant of the name: " + documentFontName + variant;
-				return pf;
+		PhysicalFont pf = variant(documentFontName, " regular");
+		if (pf!=null) return pf;
+		for (String styled : new String[] { " bold", " italic", " bold italic" }) {
+			pf = PhysicalFonts.get(documentFontName + styled);
+			if (pf==null) continue;
+			for (String plainer : new String[] { " roman", " plain", " book", " medium", " light" }) {
+				PhysicalFont plain = variant(documentFontName, plainer);
+				if (plain!=null) return plain;
 			}
+			resolvedVia = "a variant of the name: " + documentFontName + styled;
+			return pf;
 		}
 		return null;
+	}
+
+	private PhysicalFont variant(String documentFontName, String variant) {
+		PhysicalFont pf = PhysicalFonts.get(documentFontName + variant);
+		if (pf!=null) resolvedVia = "a variant of the name: " + documentFontName + variant;
+		return pf;
 	}
 
 	public static void main(String[] args) throws Exception {

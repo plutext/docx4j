@@ -812,6 +812,19 @@ public class PhysicalFonts {
 					loggedWarningAlready = true;
 				}				
 			}
+
+			if (fontInfo.isUnicodePlatformCmapOnly() && wordPassesOver(firstTripletName(fontInfo))) {
+				log.debug(fontInfo.getEmbedURI() + ": macOS's Times or Courier, which Word for Mac does not draw;"
+						+ " ignoring this font.");
+				continue;
+			}
+			if (fontInfo.isUnicodePlatformCmapOnly() && !rendererReadsUnicodePlatformCmap(fontInfo)) {
+				// one of macOS's own faces (Helvetica, Times, Geneva ...), which the FO
+				// renderer on the classpath cannot load: not registered, as before 17.3.9
+				log.debug(fontInfo.getEmbedURI() + " has no Microsoft-platform cmap subtable, which"
+						+ " the FO renderer cannot read; ignoring this font.");
+				continue;
+			}
 				
 			PhysicalFont pf; 
 			
@@ -902,6 +915,132 @@ public class PhysicalFonts {
 		return pfList;
 	}
 	
+	/**
+	 * Whether to register fonts which have no Microsoft-platform cmap subtable, only a
+	 * Unicode-platform one: {@code true}, {@code false}, or unset to find out from the FO
+	 * renderer on the classpath.
+	 *
+	 * <p>Many of macOS's own faces are such fonts - Helvetica, Helvetica Neue, Times,
+	 * Courier, Geneva, Monaco, Menlo, Lucida Grande, Futura, Gill Sans, Didot, Cochin,
+	 * Hoefler Text, PT Sans and PT Serif among them (159 faces on macOS 26.4) - and until
+	 * 17.3.9 docx4j's font reader, like Apache FOP's (to 2.11 at least), refused them:
+	 * "The font does not have a Unicode cmap table".  So a document in Helvetica was drawn
+	 * on a Mac in whatever stands in for it (Arimo), where Word for Mac draws Helvetica.</p>
+	 *
+	 * <p>docx4j now reads them, but a font it registers is one it will hand to the FO
+	 * renderer, and a renderer which cannot load it fails the conversion.  So, unset,
+	 * the first such font found is given to the renderer's own font reader
+	 * (org.apache.fop.fonts.truetype, by reflection): where that reads it these fonts are
+	 * registered, and where it does not they are left out, as before.  With no FOP on the
+	 * classpath there is nothing to fail, and they are registered.</p>
+	 *
+	 * @since 17.3.9
+	 */
+	public static final String UNICODE_PLATFORM_CMAP = "docx4j.fonts.PhysicalFonts.unicodePlatformCmap";
+
+	private static String firstTripletName(EmbedFontInfo fontInfo) {
+		List<FontTriplet> triplets = fontInfo.getFontTriplets();
+		return triplets==null || triplets.isEmpty() ? null : triplets.get(0).getName();
+	}
+
+	/**
+	 * Whether this is a face of macOS's Times or Courier (Times Roman, Times Bold ...; Courier,
+	 * Courier Bold, Courier Oblique ...), asked only of a font with no Microsoft-platform
+	 * cmap subtable, which those are.
+	 *
+	 * <p>Word for Mac has them and does not draw them: a document's "Times" is set in Times
+	 * New Roman and its "Courier" in Courier New, as on Windows, where Helvetica, Helvetica
+	 * Neue, Geneva and Lucida Grande are drawn as themselves.  Measured on Word for Mac's
+	 * PDFs of the bench corpus (neurotic_docx_bench convert_1000): the 13 documents naming
+	 * Times are all in TimesNewRomanPSMT, and the one whose Courier is drawn is in
+	 * CourierNewPS-BoldMT (registered, macOS's Courier moved its lines 4.3pt from Word's).
+	 * So these stay unregistered, and the two names go where they went before 17.3.9.</p>
+	 *
+	 * @param fullName the face's full name
+	 */
+	static boolean wordPassesOver(String fullName) {
+		if (fullName==null) return false;
+		String n = fullName.trim().toLowerCase();
+		if (n.startsWith("times new roman") || n.startsWith("courier new")) return false;
+		return n.equals("times") || n.startsWith("times ") || n.equals("courier") || n.startsWith("courier ");
+	}
+
+	/** null until asked; the answer holds for the JVM.  Package-visible for tests. */
+	static volatile Boolean rendererReadsUnicodePlatformCmap;
+
+	/** Fonts the renderer has refused so far: a few are tried before the answer is no,
+	 *  since a renderer can refuse one font for a reason of that font's own. */
+	static int rendererRefusals;
+	private static final int RENDERER_REFUSALS_BEFORE_NO = 3;
+
+	private static boolean rendererReadsUnicodePlatformCmap(EmbedFontInfo fontInfo) {
+
+		String configured = Docx4jProperties.getProperty(UNICODE_PLATFORM_CMAP);
+		if (configured!=null && configured.trim().length()>0) {
+			return Boolean.parseBoolean(configured.trim());
+		}
+		Boolean known = rendererReadsUnicodePlatformCmap;
+		if (known==null) {
+			synchronized (PhysicalFonts.class) {
+				known = rendererReadsUnicodePlatformCmap;
+				if (known==null) {
+					if (askRenderer(fontInfo)) {
+						known = Boolean.TRUE;
+					} else if (++rendererRefusals >= RENDERER_REFUSALS_BEFORE_NO) {
+						known = Boolean.FALSE;
+						log.info("The FO renderer on the classpath cannot read a font which has only a"
+								+ " Unicode-platform cmap subtable, as many of macOS's own faces have (Helvetica,"
+								+ " Times, Courier, Geneva ...): such fonts are not registered. "
+								+ UNICODE_PLATFORM_CMAP + "=true registers them regardless.");
+					} else {
+						return false; // this font is left out; the next is asked about afresh
+					}
+					rendererReadsUnicodePlatformCmap = known;
+				}
+			}
+		}
+		return known.booleanValue();
+	}
+
+	/**
+	 * Have the FO renderer's font reader read this font: the same calls its OFFontLoader
+	 * makes (FontFileReader, OFFontLoader.readHeader, TTFFile.readFont), which are public
+	 * in every FOP 2.x.
+	 */
+	private static boolean askRenderer(EmbedFontInfo fontInfo) {
+
+		final String pkg = "org.apache.fop.fonts.truetype.";
+		ClassLoader cl = PhysicalFonts.class.getClassLoader();
+		Class<?> ttfFile;
+		try {
+			ttfFile = Class.forName(pkg + "TTFFile", true, cl);
+		} catch (ClassNotFoundException | LinkageError e) {
+			log.debug("No FOP on the classpath; fonts with only a Unicode-platform cmap subtable are registered");
+			return true;
+		}
+		try (java.io.InputStream in = new java.io.BufferedInputStream(
+				fontInfo.getEmbedURI().toURL().openStream())) {
+			Class<?> readerClass = Class.forName(pkg + "FontFileReader", true, cl);
+			Object reader = readerClass.getConstructor(java.io.InputStream.class).newInstance(in);
+			Object header = Class.forName(pkg + "OFFontLoader", true, cl)
+					.getMethod("readHeader", readerClass).invoke(null, reader);
+			Object ttf = ttfFile.getConstructor(boolean.class, boolean.class).newInstance(false, false);
+			Object supported = ttfFile.getMethod("readFont", readerClass, String.class, String.class)
+					.invoke(ttf, reader, header, fontInfo.getSubFontName());
+			if (Boolean.TRUE.equals(supported)) {
+				log.info("The FO renderer reads fonts which have only a Unicode-platform cmap subtable (tried "
+						+ fontInfo.getEmbedURI() + "), so those are registered");
+				return true;
+			}
+		} catch (Throwable t) {
+			if (t instanceof VirtualMachineError) throw (VirtualMachineError)t;
+			Throwable cause = t instanceof java.lang.reflect.InvocationTargetException && t.getCause()!=null
+					? t.getCause() : t;
+			log.debug("The FO renderer on " + fontInfo.getEmbedURI() + ": " + cause);
+		}
+		return false;
+	}
+
 	/**
 	 * How far this font is from the plain upright face of its family, judged from its
 	 * file name (the style is not in the family name of the fonts this is for, and FOP's

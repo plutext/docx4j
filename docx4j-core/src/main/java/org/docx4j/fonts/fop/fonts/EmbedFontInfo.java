@@ -42,7 +42,10 @@ import org.docx4j.fonts.foray.font.format.Panose;
 public class EmbedFontInfo implements Serializable {
 
     /** Serialization Version UID */
-    private static final long serialVersionUID = 8755432068669997368L;
+    // docx4j 17.3.9: changed with unicodePlatformCmapOnly, so a font cache written by an
+    // earlier docx4j is discarded - with its list of fonts which "failed to load
+    // previously", which named every font that version could not read.
+    private static final long serialVersionUID = 8755432068669997369L;
 
     /** false, to disable kerning */
     protected final boolean kerning;
@@ -81,6 +84,17 @@ public class EmbedFontInfo implements Serializable {
 	}
 
 	protected Panose panose = null;
+
+	/** docx4j: the font has no Microsoft-platform cmap subtable; see OpenFont.isUnicodePlatformCmapOnly() */
+	private boolean unicodePlatformCmapOnly;
+
+	public boolean isUnicodePlatformCmapOnly() {
+		return unicodePlatformCmapOnly;
+	}
+
+	public void setUnicodePlatformCmapOnly(boolean unicodePlatformCmapOnly) {
+		this.unicodePlatformCmapOnly = unicodePlatformCmapOnly;
+	}
 
 	public Panose getPanose() {
 		return panose;

@@ -188,6 +188,7 @@ public class OFFontLoader extends FontLoader {
         returnFont.setWeight(otf.getWeightClass());
         
         returnFont.setPanose(otf.getPanose() );
+        returnFont.setUnicodePlatformCmapOnly(otf.isUnicodePlatformCmapOnly());
         
         if (isCid) {
             if (otf instanceof OTFFile) {
