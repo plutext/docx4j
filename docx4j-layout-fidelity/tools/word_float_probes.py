@@ -296,10 +296,72 @@ P6. A footnote beside rq01's band (word_region_obstacle_probes.py's label and bo
                                               577.0, no line beside it
       the note's first line meets the raised shape's foot (fz184, fz185) and is not set beside it either
 
-usage: word_float_probes.py <staging dir> [floats1|phase1]
+The round phase1b (CASES3, fz186 to fz237; staged 2026-12-15, not yet run): what docx4j's side of the fork's CR-096
+phase 1 left open.  A4 as above unless said; every box is a text box holding one line ("Box text.", from its left +
+7.2), filled FFE699, placed from the first body paragraph ("ANCHOR line.", its top 92.0).  The tsv gives each probe's
+expected readings after its note (the label holds one line).
+Q1. A box wider than the room to the paper's right edge (bench 854e54d0d4: a text box 793 wide, positionH column align
+    left, square, mode 15, on Letter; Word draws it from x 0, docx4j from 72).  A square text box 100 tall, 200 below
+    its anchor (292 to 392), its left on the left margin (72) by three forms.  Its x0 under each reading: kept; (a) a
+    box wider than the paper to 0; (b) moved left until its right edge is on the paper (595.3), not past its left
+    edge; (c) any box past the paper to 0; (d) its right edge onto the right margin (523.3); (e) its right edge on the
+    paper whatever.  With its left on the left margin a box past the paper by more than that margin IS wider than the
+    paper (72 + w - 595.3 > 72 where w > 595.3), so that slot holds 610 (the least) and the bench's 793.  The lines
+    run to 279.1, then from 403.4, in every reading (no room beside the box)
+      width         500 (to 572)   543.3 (20 past)   573.3 (50 past)   610 (paper + 14.7)   793
+      kept          72             72                72                72                   72
+      (a)           72             72                72                0                    0
+      (b)           72             52                22                0                    0
+      (c)           72             0                 0                 0                    0
+      (d)           23.3           0                 0                 0                    0
+      (e)           72             52                22                -14.7                -197.7
+  fz186 .. fz190  positionH column, align left (the bench's form), mode 15
+  fz191 .. fz195  the same, mode 14
+  fz196 .. fz200  positionH column, posOffset 0
+  fz201 .. fz205  positionH page, posOffset 72
+  fz206  the bench's geometry on Letter (612 wide): 793 x 140.5, column, align left: kept 72, (a) to (d) 0, (e) -181;
+         lines to 279.1, then from 443.9
+  fz207, fz208  fz187 and fz190 wrapNone: whether the rule is a wrapped box's alone (lines under it at full width)
+Q2. A VML text box at the body's foot, mode 15 (the fork's F5, corpus 5123): v:shape of the type 202 with a v:textbox,
+    150 x 100, margin-left 72 from the page, margin-top from its paragraph (mso-position-vertical-relative:text),
+    w10:wrap square: 5123's form, without its o:gfxdata.  Each with its DrawingML twin (a wps text box, positionH page
+    72, positionV paragraph, wrapSquare, the same distances).  Read the box's top (its fill, its line of text) and the
+    first line set beside it (from x 231), as box / line; page 1's last line is 762.5 (747.9 under the footer) in
+    every reading, nothing lies below the box on its page, and page 2 opens at 83.3
+  fz209, fz210  667.9 to 767.9, 2 above the foot (control)   stays: 667.9 / 674.6
+  fz211, fz212  672.4 to 772.4, 2.5 past        moved to the foot 669.9 / 674.6; not moved 672.4 / 674.6
+  fz213, fz214  679.9 to 779.9, 10 past         669.9 / 674.6; not moved 679.9 / 689.3
+  fz215, fz216  689.9 to 789.9, 20 past (V1)    669.9 / 674.6; not moved 689.9 / 689.3
+  fz217, fz218  709.9 to 809.9, 40 past         669.9 / 674.6; not moved 709.9 / 718.6
+  fz219, fz220  792 to 892, wholly past (fz06)  to the body's foot 669.9 / 674.6; to the paper's 741.9 / 747.9; not
+                                                moved 792 / none beside
+  fz221, fz222  fz215 with 5123's distances, 3.6 above and below (every earlier probe's are 0): the box's foot on the
+                body's foot 669.9 / 674.6; its band's foot (+3.6) 666.3 / 660.0; not moved 689.9 / 689.3
+  under a footer of two lines at 52.7 from the paper's foot: its top 759.9, 10 above the stated foot, its first
+  baseline 771.2, 1.3 below it (5123's footer: its top 775.29, 9.96 above the stated foot 785.25; the page number's
+  baseline 790.1, 4.85 below it)
+  fz223, fz224  665 to 765, between the feet (5123's box: 777.85 between 775.29 and 785.25)
+                                                to the raised foot 659.9 / 660.0; not moved (the stated foot not
+                                                crossed) 665 / 674.6
+  fz225, fz226  689.9 to 789.9, past both (V3)  raised 659.9 / 660.0; stated 669.9 / 674.6; not moved 689.9 / 689.3
+  mode 14 (V4)
+  fz227, fz228  fz215, fz216                    not moved (the paper's rule, fz11) 689.9 / 689.3; the body's foot
+                                                669.9 / 674.6
+  fz229         fz219                           to the paper's foot (fz72) 741.9 / 747.9; the body's 669.9 / 674.6;
+                                                not moved 792 / none
+Q3. Below mode 12 (corpus 7923 is mode 11; docx4j writes keep-on-page="paper" for them, unmeasured, and reads no
+    compatibilityMode as 12): phase1's key boxes (full width, 100 tall) at mode 11 (fz230 to fz233) and with no
+    w:compat at all (fz234 to fz237: package()'s mode None, its settings part empty).  The box and the last line above
+    it, as mode 15 | as modes 12 and 14 | not moved
+  fz230, fz234  fz04's, 699.9 to 799.9          669.9, lines to 660.0 | 699.9, 689.3 | the same
+  fz231, fz235  fz06's, 792 to 892              669.9, 660.0 | 741.9, 733.2 | 792, 762.5
+  fz232, fz236  fz162's, 679.9 to 779.9         669.9, 660.0 | 679.9, 674.6 | the same
+  fz233, fz237  fz165's, 751.9 to 851.9         669.9, 660.0 | 741.9, 733.2 | 751.9, 747.9
+
+usage: word_float_probes.py <staging dir> [floats1|phase1|phase1b]
            (writes <staging>/<set>/<file>/, <set>.sha256, <set>.order.txt, and <set>.tsv beside this file; the set
            is floats0 unless named)
-       word_float_probes.py --flat <dir> [floats1|phase1]   the docx files alone, for a Word for Mac batch
+       word_float_probes.py --flat <dir> [floats1|phase1|phase1b]   the docx files alone, for a Word for Mac batch
        word_float_probes.py --raster <pdf> <page> <x0> <y0> <x1> <y1>   the colours of a box's pixels, as shares
        word_float_probes.py --read <pdf dir> [names]
            per probe and page: every text line (baseline, each segment's x extent, the text's start), every fill
@@ -351,9 +413,16 @@ def polygon(points):
 
 
 def shape(n, wrap='square', x=MARGIN, y=0.0, w=COL, h=100.0, h_from='page', v_from='paragraph', align=None,
-          dist_tb=0.0, lic=1, side='bothSides', prst='rect', poly=None, fill='FFE699', behind=0, rel=None):
+          dist_tb=0.0, lic=1, side='bothSides', prst='rect', poly=None, fill='FFE699', behind=0, rel=None, text=None):
     """A filled shape: its left `x` from `h_from` (or aligned `align`), its top `y` from `v_from`; 9 pt of distance
-    at its sides, `dist_tb` above and below"""
+    at its sides, `dist_tb` above and below; a text box holding one line of `text` where given (Word's default
+    insets, 7.2 at the sides and 3.6 above and below)"""
+    if text is not None:
+        return shape(n, wrap, x, y, w, h, h_from, v_from, align, dist_tb, lic, side, prst, poly, fill, behind, rel).replace(
+            '<wps:cNvSpPr/>', '<wps:cNvSpPr txBox="1"/>').replace(f'name="Shape {n}"', f'name="Text Box {n}"').replace(
+            '<wps:bodyPr/>', f'<wps:txbx><w:txbxContent>{para(t(text), SINGLE)}</w:txbxContent></wps:txbx>'
+            '<wps:bodyPr rot="0" vert="horz" wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" '
+            'anchor="t" anchorCtr="0"><a:noAutofit/></wps:bodyPr>')
     poly = polygon(poly or [(0, 0), (0, 21600), (21600, 21600), (21600, 0)])
     wraps = {'square': f'<wp:wrapSquare wrapText="{side}"/>', 'topAndBottom': '<wp:wrapTopAndBottom/>',
              'none': '<wp:wrapNone/>', 'tight': f'<wp:wrapTight wrapText="{side}">{poly}</wp:wrapTight>',
@@ -453,9 +522,10 @@ def cell_table(a, before=0):
 
 def package(path, pid, note, body_xml, mode=15, sect=A4, header=None, picture=False, footer=None, label=True,
             doc_picture=False):
-    """A docx of Word 365's default styles and theme at a compatibility mode: the label (one exact line of 20 pt),
-    the body, one section; `header` is the default header's content, `picture` gives it a grey PNG as rIdImg,
-    `doc_picture` gives the body one; `footer` is the default footer's content; no label where `label` is False"""
+    """A docx of Word 365's default styles and theme at a compatibility mode (no w:compat at all where `mode` is
+    None: the settings part is then empty): the label (one exact line of 20 pt), the body, one section; `header` is
+    the default header's content, `picture` gives it a grey PNG as rIdImg, `doc_picture` gives the body one; `footer`
+    is the default footer's content; no label where `label` is False"""
     assert len(note) < 84, note
     ct = [f'<Override PartName="/word/document.xml" ContentType="{CT_MAIN}"/>',
           f'<Override PartName="/word/styles.xml" ContentType="{CT_STYLES}"/>',
@@ -477,8 +547,9 @@ def package(path, pid, note, body_xml, mode=15, sect=A4, header=None, picture=Fa
         rels.append(f'<Relationship Id="rIdImg" Type="{REL}image" Target="media/grey.png"/>')
     doc = (f'{DECL}<w:document xmlns:w="{W}" xmlns:r="{R}"><w:body>' + (para(t(f'{pid}: {note}'), LABEL) if label else '') + body_xml
            + f'<w:sectPr>{refs}{sect}</w:sectPr></w:body></w:document>')
-    settings = (f'{DECL}<w:settings xmlns:w="{W}"><w:compat><w:compatSetting w:name="compatibilityMode" '
-                f'w:uri="http://schemas.microsoft.com/office/word" w:val="{mode}"/></w:compat></w:settings>')
+    settings = (f'{DECL}<w:settings xmlns:w="{W}">' + ('' if mode is None else (
+                f'<w:compat><w:compatSetting w:name="compatibilityMode" '
+                f'w:uri="http://schemas.microsoft.com/office/word" w:val="{mode}"/></w:compat>')) + '</w:settings>')
     relationships = DECL + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
     with zipfile.ZipFile(path, 'w') as z:
         def entry(name, data):
@@ -508,12 +579,15 @@ def package(path, pid, note, body_xml, mode=15, sect=A4, header=None, picture=Fa
             entry('word/media/grey.png', T.png_grey())
 
 
-CASES, CASES1, CASES2 = [], [], []      # floats0, floats1, phase1: name, note, body (or a writer), package's keywords
-INTO = [CASES]
+CASES, CASES1, CASES2, CASES3 = [], [], [], []      # floats0, floats1, phase1, phase1b: name, note, body (or a
+INTO = [CASES]                                      # writer), package's keywords
+EXPECT = {}         # a probe's expected readings, which the tsv gives after its note (the label holds one line)
 
 
-def case(name, note, body_xml, **kw):
+def case(name, note, body_xml, expect=None, **kw):
     INTO[0].append((name, note, body_xml, kw))
+    if expect:
+        EXPECT[name] = expect
 
 
 # ---- group 1 (rules 5, 6): a full-width square box at a paragraph offset, against the body's foot (769.9)
@@ -1214,7 +1288,194 @@ case('fz184-note-3-raised', f'note: fz182, the shape {RAISED[3] - 20:.1f} to {RA
 case('fz185-note-10-raised', f'note: fz183, the shape {RAISED[10] - 20:.1f} to {RAISED[10] + 20:.1f} (across '
      f'{RAISED[10]:.1f})', noted(1, 10, RAISED[10] - 20))
 
-SETS ={SET: CASES, 'floats1': CASES1, 'phase1': CASES2}
+# ==== the round phase1b (2026-12-15): what docx4j's side of the fork's CR-096 phase 1 left open (its build agent's
+# notes, F5; bench 854e54d0d4; corpus 7923): Q1 a box wider than the room to the paper's right edge, Q2 a VML text box
+# at the body's foot, Q3 compatibility modes below 12
+INTO[0] = CASES3
+PAPER_W = 595.3                                     # A4's width (11906 twips)
+LETTER = ('<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" '
+          'w:header="720" w:footer="720" w:gutter="0"/>')
+ASCENT = 11.35                                      # a body line's baseline below its top
+
+
+def baseline(k):
+    """The baseline of the k-th one-line paragraph after (k = 0: the paragraph at) the first body paragraph's top"""
+    return TOP + k * LINE + ASCENT
+
+
+def beside(band_top, foot=FOOT):
+    """The baseline of the first line a band from `band_top` meets (set beside it), or None if none on the page"""
+    k = int((band_top - TOP) // LINE)
+    return baseline(k) if TOP + (k + 1) * LINE <= foot else None
+
+
+def above(top, foot=FOOT):
+    """The baseline of the last line set above a full-width band from `top` (or at the foot)"""
+    return baseline(min(int((top - TOP) // LINE) - 1, int((foot - TOP) // LINE) - 1))
+
+
+def vml_box(n, y, x=MARGIN, w=150.0, h=100.0, dist_tb=0.0, fill='FFE699', text='Box text.'):
+    """A VML text box as Word 2003 wrote one (corpus 5123's form, without its o:gfxdata): v:shape of the type 202,
+    its left `x` from the page and its top `y` from its paragraph, wrapped square, 9 pt at its sides and `dist_tb`
+    above and below, holding one line of `text` in a v:textbox (VML's default insets, as DrawingML's)"""
+    return (f'<w:r><w:pict {NS_VML}><v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" '
+            'path="m,l,21600r21600,l21600,xe"><v:stroke joinstyle="miter"/><v:path gradientshapeok="t" '
+            f'o:connecttype="rect"/></v:shapetype><v:shape id="Text Box {n}" o:spid="_x0000_s{1025 + n}" '
+            f'type="#_x0000_t202" style="position:absolute;margin-left:{x:g}pt;margin-top:{y:g}pt;width:{w:g}pt;'
+            f'height:{h:g}pt;z-index:{251659264 + n};visibility:visible;mso-wrap-style:square;'
+            f'mso-wrap-distance-left:9pt;mso-wrap-distance-top:{dist_tb:g}pt;mso-wrap-distance-right:9pt;'
+            f'mso-wrap-distance-bottom:{dist_tb:g}pt;mso-position-horizontal:absolute;'
+            'mso-position-horizontal-relative:page;mso-position-vertical:absolute;mso-position-vertical-relative:text;'
+            f'v-text-anchor:top" fillcolor="#{fill}" strokecolor="#7F6000" strokeweight=".5pt"><v:textbox>'
+            f'<w:txbxContent>{para(t(text), SINGLE)}</w:txbxContent></v:textbox><w10:wrap type="square" '
+            'anchorx="page"/></v:shape></w:pict></w:r>')
+
+
+# ---- Q1 (bench 854e54d0d4: a text box 793 wide, column align left, square, on a Letter page, drawn by Word from x 0,
+# by docx4j from 72): a text box 100 tall, 200 below the first body paragraph's top (292 to 392), as wide as below
+Q1_WIDTHS = ((500.0, 'to 572, on the paper'), (543.3, '20 past the paper'), (573.3, '50 past the paper'),
+             (610.0, 'paper + 14.7'), (793.0, 'the bench'))
+Q1_FORMS = {'colalign': ('col align left', dict(h_from='column', align='left')),
+            'coloffset': ('col offset 0', dict(h_from='column', x=0.0)),
+            'page72': ('page offset 72', dict(h_from='page', x=MARGIN))}
+
+
+def q1_readings(w, paper=PAPER_W, left=MARGIN, right=MARGIN):
+    """The box's left under each reading of Word's rule"""
+    return {'kept': left, 'a': 0.0 if w > paper else left, 'b': max(0.0, min(left, paper - w)),
+            'c': 0.0 if left + w > paper else left, 'd': max(0.0, min(left, paper - right - w)),
+            'e': min(left, paper - w)}
+
+
+def q1_expect(w, h=100.0, paper=PAPER_W, wrap='square'):
+    r = q1_readings(w, paper)
+    return ('x0 of the box (its text from x0 + 7.2) kept where placed: %.1f; (a) only a box wider than the paper to '
+            '0: %.1f; (b) moved left until its right edge is on the paper, not past its left: %.1f; (c) any box past '
+            'the paper to 0: %.1f; (d) its right edge onto the right margin: %.1f; (e) its right edge on the paper '
+            'whatever: %.1f. ' % (r['kept'], r['a'], r['b'], r['c'], r['d'], r['e'])
+            + ('Lines under it at full width, every reading' if wrap == 'none' else
+               'Lines to %.1f, then from %.1f, every reading (no room beside it)' % (above(292.0), 292.0 + h + ASCENT)))
+
+
+def q1_note(form, w, where, paper=PAPER_W):
+    r = q1_readings(w, paper)
+    xs = sorted({round(v, 1) for v in r.values()}, reverse=True)
+    return f'offpaper: {form}; box {w:g} wide ({where}): x0 ' + ', '.join(f'{v:g}' for v in xs)
+
+
+def q1_body(n, w, h=100.0, wrap='square', **pos):
+    return para(shape(n, wrap=wrap, y=200.0, w=w, h=h, text='Box text.', **pos) + t('ANCHOR line.'), SINGLE) + lines(
+        'P', 40)
+
+
+n = 186
+for key, mode in (('colalign', 15), ('colalign', 14), ('coloffset', 15), ('page72', 15)):
+    form, pos = Q1_FORMS[key]
+    for w, where in Q1_WIDTHS:
+        case(f'fz{n}-offpaper-{key}-{w:.0f}' + ('-mode14' if mode == 14 else ''),
+             q1_note(form + (', mode 14' if mode == 14 else ''), w, where), q1_body(n, w, **pos),
+             expect=q1_expect(w), mode=mode)
+        n += 1
+case('fz206-offpaper-letter-793', q1_note('Letter, col align left', 793.0, '140.5 tall, bench', 612.0),
+     q1_body(206, 793.0, h=140.5, **Q1_FORMS['colalign'][1]), expect=q1_expect(793.0, 140.5, 612.0), sect=LETTER)
+for n, w in ((207, 543.3), (208, 793.0)):
+    case(f'fz{n}-offpaper-colalign-{w:.0f}-wrapnone', q1_note('col align left, wrapNone', w, 'not wrapped'),
+         q1_body(n, w, wrap='none', **Q1_FORMS['colalign'][1]), expect=q1_expect(w, wrap='none'))
+
+
+# ---- Q2 (F5, corpus 5123): a text box 150 x 100 at the left margin, placed from the first body paragraph (92.0),
+# wrapped square, as VML and as its DrawingML twin; its top and the first line set beside it (from x 231)
+FOOTER2 = para(t('Footer line 1'), SINGLE) + para(t('Footer line 2'), SINGLE)
+FOOTER_AT = 52.7                                     # the footer distance that puts a two-line footer's top at 759.9
+RAISED_FOOT = round(841.9 - FOOTER_AT - 2 * LINE, 2)
+
+
+def q2_body(kind, n, top, dist_tb=0.0):
+    run = (vml_box(n, top - TOP, dist_tb=dist_tb) if kind == 'vml' else
+           shape(n, x=MARGIN, y=top - TOP, w=150.0, h=100.0, dist_tb=dist_tb, text='Box text.'))
+    return para(run + t('ANCHOR line.'), SINGLE) + lines('P', 55)
+
+
+def q2_expect(readings, dist_tb=0.0, foot=FOOT):
+    """`readings`: (what, the box's top); each with the first line beside the band"""
+    def one(what, top):
+        b = beside(top - dist_tb, foot)
+        return f'{what} {top:.1f} to {top + 100:.1f}, first line beside it ' + (f'{b:.1f}' if b else 'none')
+    return ('; '.join(one(*r) for r in readings) + f'. Page 1\'s last line {above(10000, foot):.1f} in each, no line '
+            'below the box on its page; page 2 from 83.3')
+
+
+def q2_case(n, kind, name, top, readings, note_tail, dist_tb=0.0, foot=FOOT, **kw):
+    what = 'VML' if kind == 'vml' else 'DrawingML'
+    case(f'fz{n}-vmlfoot-{kind}-{name}', f'vmlfoot: {what} 150x100 at {top:g}-{top + 100:g}{note_tail}',
+         q2_body(kind, n, top, dist_tb), expect=q2_expect(readings, dist_tb, foot), **kw)
+
+
+n = 209
+for name, top, tail in (('above-2', 667.9, ' (2 above 769.9): stays'),
+                        ('past-2p5', 672.4, ': top 669.9 moved, 672.4 not'),
+                        ('past-10', 679.9, ': top 669.9 moved, 679.9 not'),
+                        ('past-20', 689.9, ': top 669.9 moved, 689.9 not'),
+                        ('past-40', 709.9, ': top 669.9 moved, 709.9 not'),
+                        ('beyond', 792.0, ': 669.9 body, 741.9 paper, 792 not')):
+    readings = ([('stays:', top)] if top + 100 <= FOOT else
+                [('moved to the body\'s foot:', FOOT - 100), ('not moved:', top)])
+    if top >= FOOT:
+        readings.insert(1, ('moved to the paper\'s foot:', 841.9 - 100))
+    for kind in ('vml', 'dml'):
+        q2_case(n, kind, name, top, readings, tail)
+        n += 1
+for kind in ('vml', 'dml'):         # 5123's distances: does the box's foot or its band's land on the body's foot?
+    q2_case(n, kind, 'dist-past-20', 689.9, [('its foot on the body\'s foot:', FOOT - 100),
+                                             ('its band\'s foot (+3.6) on it:', FOOT - 103.6), ('not moved:', 689.9)],
+            ', 3.6 above, below: 669.9 | 666.3 | 689.9', dist_tb=3.6)
+    n += 1
+# a two-line footer whose top (759.9) is 10 above the stated foot, its first baseline (771.2) just below it: 5123's
+# footer (its top 775.29, 9.96 above the stated foot 785.25; the page number's baseline at 790.1, 4.85 below)
+FOOTER_SECT = A4.replace('w:footer="708"', f'w:footer="{tw(FOOTER_AT)}"')
+for name, top, tail in (('footer-between', 665.0, ', footer to 759.9: 659.9 raised, 665 not'),
+                        ('footer-past-20', 689.9, ', footer: 659.9 raised | 669.9 | 689.9')):
+    readings = [('moved to the raised foot (%.1f):' % RAISED_FOOT, RAISED_FOOT - 100)]
+    readings += ([('not moved (it ends above the stated foot):', top)] if top + 100 <= FOOT else
+                 [('moved to the stated foot:', FOOT - 100), ('not moved:', top)])
+    for kind in ('vml', 'dml'):
+        q2_case(n, kind, name, top, readings, tail, foot=RAISED_FOOT, footer=FOOTER2, sect=FOOTER_SECT)
+        n += 1
+for kind, name, top, tail, readings in (
+        ('vml', 'past-20-mode14', 689.9, ', mode 14: 689.9 not, 669.9 body',
+         [('not moved (the paper\'s rule):', 689.9), ('moved to the body\'s foot:', FOOT - 100)]),
+        ('dml', 'past-20-mode14', 689.9, ', mode 14: 689.9 not, 669.9 body',
+         [('not moved (the paper\'s rule, fz11):', 689.9), ('moved to the body\'s foot:', FOOT - 100)]),
+        ('vml', 'beyond-mode14', 792.0, ', mode 14: 741.9 paper, 669.9 body, 792',
+         [('moved to the paper\'s foot (fz72):', 741.9), ('moved to the body\'s foot:', FOOT - 100),
+          ('not moved:', 792.0)])):
+    q2_case(n, kind, name, top, readings, tail, mode=14)
+    n += 1
+
+
+# ---- Q3 (corpus 7923 is mode 11; docx4j reads no compatibilityMode as 12): phase1's key boxes (full width, 100 tall,
+# placed from the first body paragraph) at mode 11 and with no w:compat at all
+def q3_expect(top):
+    """The box and the last line above it: as mode 15 (the body's foot), as modes 12 and 14 (the paper's), not moved"""
+    paper = 841.9 - 100 if top + 100 > 841.9 else top
+    return '; '.join(f'{what} {y:.1f} to {y + 100:.1f}, lines to {above(y):.1f}' for what, y in (
+        ('as mode 15 (moved to the body\'s foot):', FOOT - 100), ('as modes 12 and 14:', paper), ('not moved:', top)))
+
+
+n = 230
+for mode in (11, None):
+    for form, top, what in (('fz04', 699.9, 'past-30'), ('fz06', 792.0, 'beyond'), ('fz162', 679.9, 'past-10'),
+                            ('fz165', 751.9, 'paper-10')):
+        m = f'mode {mode}' if mode else 'no mode'
+        note = {'past-30': '30 past the foot, 699.9-799.9: 669.9 | 699.9',
+                'beyond': 'wholly past, 792-892: 669.9 | 741.9 | 792',
+                'past-10': '10 past the foot, 679.9-779.9: 669.9 | 679.9',
+                'paper-10': '10 past paper, 751.9-851.9: 669.9 | 741.9 | 751.9'}[what]
+        case(f'fz{n}-lowmode-{"mode11" if mode else "nomode"}-{what}', f'lowmode: {m}, {form}\'s box, {note}',
+             box(n, top - TOP), expect=q3_expect(top), mode=mode)
+        n += 1
+
+SETS ={SET: CASES, 'floats1': CASES1, 'phase1': CASES2, 'phase1b': CASES3}
 
 
 def write(f, name, note, body_xml, kw):
@@ -1247,7 +1508,7 @@ def build(staging, SET=SET):
         for x in (j, f):
             sums.append(f'{hashlib.sha256(open(x, "rb").read()).hexdigest()}  {SET}/{name}/{os.path.basename(x)}\n')
         order.append(name + '\n')
-        manifest.append(f'{SET}\t{name}\t{note}\n')
+        manifest.append(f'{SET}\t{name}\t{note}' + (f' | expect: {EXPECT[name]}' if name in EXPECT else '') + '\n')
     open(os.path.join(staging, SET + '.sha256'), 'w', newline='').writelines(sums)
     open(os.path.join(staging, SET + '.order.txt'), 'w', newline='').writelines(order)
     open(os.path.join(HERE, SET + '.tsv'), 'w', newline='').writelines(manifest)
