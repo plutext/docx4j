@@ -3010,6 +3010,23 @@ public class XsltFOFunctions {
 		foBlockElement.setAttribute(WordLayoutFixups.HINT_LINE_BOX, org.docx4j.fonts.WordLineMetrics.format(box));
 		foBlockElement.setAttribute(WordLayoutFixups.HINT_BASELINE, org.docx4j.fonts.WordLineMetrics.format(baseline));
 		foBlockElement.setAttribute(WordLayoutFixups.HINT_LINE_RULE, ruleName);
+		/* The paragraph's own multiple (pPr is the effective one), so that the line manager
+		 * need not recover it as line-height / box: that ratio is the multiple only where
+		 * both came from one run at one size, and a block sized from a sub/superscript run
+		 * (line-height at the run's declared size, box at the 65% it is drawn at) gave 1.77
+		 * for a 1.15 paragraph, and every line of the paragraph took it (bench convert_1000
+		 * 9082a99ee8, c5b63f5273).  Word sizes each line from the tallest run on it (CR-001
+		 * line-mixed); the multiple is the paragraph's.  @since 17.3.9 */
+		/* Not below 1: such a block's line-height is its box already (box = min(single, lhPt) above),
+		 * so the multiple is applied to nothing, and a renderer taking 0.9 as stated made every line
+		 * 11% tall (fork r135 on real 536, 1 page to 2).  Stated as 1.  (fop/CR-083 reading, 2026-12-13) */
+		if ("auto".equals(ruleName)) {
+			double multiple = (spacing==null || spacing.getLine()==null) ? 1.0 : Math.max(1.0, spacing.getLine().doubleValue() / 240.0);
+			foBlockElement.setAttribute(WordLayoutFixups.HINT_LINE_MULTIPLE,
+					new java.math.BigDecimal(multiple).setScale(6, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString());
+		} else {
+			foBlockElement.removeAttribute(WordLayoutFixups.HINT_LINE_MULTIPLE);
+		}
 		if ("auto".equals(ruleName) && natural - baseline > 0.001) {
 			foBlockElement.setAttribute(WordLayoutFixups.HINT_AUTO_CUT, org.docx4j.fonts.WordLineMetrics.format(natural - baseline));
 		} else {

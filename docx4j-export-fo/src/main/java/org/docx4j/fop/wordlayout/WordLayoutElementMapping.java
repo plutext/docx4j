@@ -62,6 +62,13 @@ public final class WordLayoutElementMapping {
 	public static final String BASELINE = "baseline";
 	/** auto | exact | atLeast: how the block's line-height relates to the box. */
 	public static final String LINE_RULE = "line-rule";
+	/** with line-rule auto: the paragraph's own multiple, its w:spacing w:line / 240 (1 where
+	 *  the paragraph states none).  The ratio of the block's line-height to its line-box is
+	 *  the same number only where both were computed from one run at one size; a block sized
+	 *  from a sub- or superscript run had 15.44pt over a box at 65% of the size, a 1.77
+	 *  multiple for a 1.15 paragraph.  A renderer that reads this takes each run's box at its
+	 *  own declared size times this.  @since 17.3.9 */
+	public static final String LINE_MULTIPLE = "line-multiple";
 	/** on a list item's first block: the label's natural ascent, part of its first line */
 	public static final String LABEL_ASCENT = "label-ascent";
 	/** on a list item's <b>label</b> block: the {@code w:suff} separator the level puts
@@ -160,4 +167,35 @@ public final class WordLayoutElementMapping {
 	/** with {@link #ANCHORED_BAND}: "0" where the drawing may not overlap another, Word's allowOverlap="0"
 	 *  (fop/CR-050 section 16).  @since 17.3.7 */
 	public static final String ALLOW_OVERLAP = "allow-overlap";
+	/** on the root: Word's WordPerfect justification below mode 15, a justified line's last word kept by squeezing
+	 *  letters as well as spaces (fop/CR-071).  @since 17.3.9 */
+	public static final String WP_JUSTIFICATION = "wp-justification";
+	/** on a row that may not split and is taller than the page: set whole on a fresh page, running past its foot,
+	 *  as Word does below mode 15 (fop/CR-075).  @since 17.3.9 */
+	public static final String KEPT_ROW_OVERFLOW = "kept-row-overflow";
+	/** on the root: a page's last line above its footnotes fitted by its whole height in mode 15 (fop/CR-078).
+	 *  @since 17.3.9 */
+	public static final String FOOTNOTE_LINE_LEADING = "footnote-line-leading";
+	/** on a simple-page-master: the markup page's transform, "k tx ty" (fop/CR-082; docx4j CR-100).  @since 17.3.9 */
+	public static final String PAINT_TRANSFORM = "paint-transform";
+	/** on a simple-page-master: the markup pane's rectangle, "x y w h" in page units (fop/CR-082; docx4j CR-100).
+	 *  @since 17.3.9 */
+	public static final String MARKUP_PANE = "markup-pane";
+	/** on an fo:wrapper or block: "true" or "lines", a place the anchor listener is told of (fop/CR-082, CR-088).
+	 *  @since 17.3.9 */
+	public static final String ANCHOR = "anchor";
+	/** on a simple-page-master: the grid the page is painted on, "0.24pt" (fop/CR-085).  @since 17.3.9 */
+	public static final String PAINT_GRID = "paint-grid";
+	/** on an inline or block: a tracked change whose lines take a change bar (fop/CR-088; docx4j CR-100 phase 7).
+	 *  @since 17.3.9 */
+	public static final String CHANGE = "change";
+	/** with {@link #CHANGE}: the change's mark, as the listener reports it (fop/CR-088).  @since 17.3.9 */
+	public static final String CHANGE_MARK = "change-mark";
+	/** on the root: "font", underlines and line-throughs placed and weighted from the font (fop/CR-088).
+	 *  @since 17.3.9 */
+	public static final String DECORATION_RULES = "decoration-rules";
+	/** on an inline: "double", a double underline or line-through (fop/CR-088).  @since 17.3.9 */
+	public static final String TEXT_DECORATION_STYLE = "text-decoration-style";
+	/** on the root: the device's dot a tab leader steps on, or "none" (fop/CR-089).  @since 17.3.9 */
+	public static final String LEADER_GRID = "leader-grid";
 }

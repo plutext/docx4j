@@ -36,7 +36,7 @@ import org.apache.fop.fonts.Typeface;
  *
  * @since 17.1.0
  */
-public class WordWidthsLazyFont extends LazyFont {
+public class WordWidthsLazyFont extends LazyFont implements org.apache.fop.fonts.ExactAdvances {
 
 	private final URI embedURI;
 	private final String subFontName;
@@ -94,6 +94,25 @@ public class WordWidthsLazyFont extends LazyFont {
 			}
 		}
 		return super.getWidth(i, size);
+	}
+
+	/**
+	 * The glyph's exact advance at this size, in millipoints and unrounded, for a renderer that
+	 * corrects a justified line by it (fork capability {@code exact-advances}, fop/CR-090: the
+	 * line takes the next word iff the spaces need at most 25% exactly, as Word does); NaN where
+	 * not known, or with {@code docx4j.convert.out.fo.glyphWidths.exact=false}.  @since 17.3.9
+	 */
+	@Override
+	public double getExactWidth(int i, int size) {
+		Typeface real = getRealFont();
+		double[] ex = exact;
+		if (ex != null) {
+			int idx = exactIndex(real, i);
+			if (idx >= 0 && idx < ex.length && !Double.isNaN(ex[idx])) {
+				return ex[idx] * size / 1000.0;
+			}
+		}
+		return Double.NaN;
 	}
 
 	/** The width-array index FOP's own getWidth(i, size) reads for glyph i, or -1. */

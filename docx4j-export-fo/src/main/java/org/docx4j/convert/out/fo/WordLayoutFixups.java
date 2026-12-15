@@ -480,6 +480,8 @@ public final class WordLayoutFixups {
 			block.setAttribute(HINT_BASELINE, org.docx4j.fonts.WordLineMetrics.format(height));
 			block.setAttribute(HINT_LINE_RULE, "auto");
 			block.removeAttribute(HINT_AUTO_CUT);
+			// the picture's line is not the paragraph's multiple of anything (below)
+			block.removeAttribute(HINT_LINE_MULTIPLE);
 			// ... and the paragraph's line-spacing multiple does not apply to it: Word
 			// gives the picture's line the picture's height, not 1.5 x it.  Left at the
 			// text line-height, the extra leading is a fraction of the *picture*:
@@ -625,6 +627,8 @@ public final class WordLayoutFixups {
 	public static final String HINT_LINE_BOX = "docx4j-linebox";
 	public static final String HINT_BASELINE = "docx4j-baseline";
 	public static final String HINT_LINE_RULE = "docx4j-linerule";
+	/** the paragraph's auto multiple (WordLayoutElementMapping.LINE_MULTIPLE).  @since 17.3.9 */
+	public static final String HINT_LINE_MULTIPLE = "docx4j-linemultiple";
 	/** what an auto multiple below 1 cuts off the top of the block's lines (their
 	 *  natural ascent less the baseline), for the list label beside them; only where
 	 *  there is a cut.  @since 17.3.1 */
@@ -1149,10 +1153,12 @@ public final class WordLayoutFixups {
 			String box = block.getAttribute(HINT_LINE_BOX);
 			String baseline = block.getAttribute(HINT_BASELINE);
 			String rule = block.getAttribute(HINT_LINE_RULE);
+			String multiple = block.getAttribute(HINT_LINE_MULTIPLE);
 			String labelAscent = block.getAttribute(HINT_LABEL_ASCENT);
 			block.removeAttribute(HINT_LINE_BOX);
 			block.removeAttribute(HINT_BASELINE);
 			block.removeAttribute(HINT_LINE_RULE);
+			block.removeAttribute(HINT_LINE_MULTIPLE);
 			block.removeAttribute(HINT_LABEL_ASCENT);
 			block.removeAttribute(HINT_AUTO_CUT);
 			if (ns == null || box.length() == 0) continue;
@@ -1163,6 +1169,8 @@ public final class WordLayoutFixups {
 			block.setAttributeNS(ns, "docx4j:line-box", box.endsWith("pt") ? box : box + "pt");
 			if (baseline.length() > 0) block.setAttributeNS(ns, "docx4j:baseline", baseline.endsWith("pt") ? baseline : baseline + "pt");
 			if (rule.length() > 0) block.setAttributeNS(ns, "docx4j:line-rule", rule);
+			if (multiple.length() > 0 && "auto".equals(rule)) block.setAttributeNS(ns, "docx4j:"
+					+ org.docx4j.fop.wordlayout.WordLayoutElementMapping.LINE_MULTIPLE, multiple);
 			if (labelAscent.length() > 0) block.setAttributeNS(ns, "docx4j:label-ascent", labelAscent);
 		}
 	}
@@ -7625,6 +7633,7 @@ public final class WordLayoutFixups {
 			block.removeAttribute(HINT_LINE_BOX);
 			block.removeAttribute(HINT_BASELINE);
 			block.removeAttribute(HINT_LINE_RULE);
+			block.removeAttribute(HINT_LINE_MULTIPLE);
 			block.removeAttribute(HINT_LABEL_ASCENT);
 			block.removeAttribute(HINT_AUTO_CUT);
 			block.removeAttribute(HINT_LABEL_SUFFIX);

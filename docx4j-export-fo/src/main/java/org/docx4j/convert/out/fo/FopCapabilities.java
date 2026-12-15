@@ -342,7 +342,12 @@ public final class FopCapabilities {
 		 *  on (0.24pt, 0.12pt), or {@code none} for Word for Mac's, which steps the stated size's advance (fork
 		 *  fop/CR-089; {@link LeaderGrid}).  Without it the renderer steps on its own 1/300 inch grid.
 		 *  @since 17.3.9 */
-		LEADER_GRID("leader-grid");
+		LEADER_GRID("leader-grid"),
+		/** A justified line corrected by its glyphs' exact advances, which docx4j's font gives
+		 *  ({@code org.apache.fop.fonts.ExactAdvances}, {@code WordWidthsLazyFont.getExactWidth}): the line takes the
+		 *  next word iff its spaces need at most 25% exactly, as Word does (fork fop/CR-090).  docx4j writes nothing
+		 *  for it; the renderer asks the font.  @since 17.3.9 */
+		EXACT_ADVANCES("exact-advances");
 
 		private final String key;
 

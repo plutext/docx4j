@@ -36,9 +36,10 @@ import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
 /**
- * Causes found in the neurotic_docx_bench convert_1000 losses (17.3.9, 2026-12-13), each as the FO they
+ * Three causes found in the neurotic_docx_bench convert_1000 losses (17.3.9, 2026-12-13), each as the FO they
  * concern: a table's own border no longer written on the table in the collapsed model (the cells carry it, theirs
- * overriding it); a page-positioned picture's holder kept with its paragraph's first line. Both pathways.
+ * overriding it); a page-positioned picture's holder kept with its paragraph's first line; the paragraph's auto
+ * multiple stated on the block for the line manager. Both pathways.
  */
 public class BenchLossesFoTest {
 
@@ -169,6 +170,48 @@ public class BenchLossesFoTest {
 		for (int route : ROUTES) {
 			Element table = first(fo(body, route), "table");
 			assertEquals("route " + route, "double", table.getAttribute("border-top-style"));
+		}
+	}
+
+	// ------------------------------------------------------------------ the paragraph's auto multiple
+
+	private static String para(String spacing, String runs) {
+		return "<w:p><w:pPr>" + spacing + "</w:pPr>" + runs + "</w:p>";
+	}
+
+	private static String run(String rPr, String text) {
+		return "<w:r><w:rPr><w:rFonts w:ascii=\"Carlito\" w:hAnsi=\"Carlito\"/><w:sz w:val=\"22\"/>" + rPr
+				+ "</w:rPr><w:t xml:space=\"preserve\">" + text + "</w:t></w:r>";
+	}
+
+	private static Element blockWith(org.w3c.dom.Document doc, String text) {
+		NodeList blocks = doc.getElementsByTagNameNS(FO, "block");
+		Element found = null;
+		for (int i = 0; i < blocks.getLength(); i++) {
+			Element b = (Element) blocks.item(i);
+			if (b.getTextContent().contains(text)) found = b; // the innermost
+		}
+		assertNotNull(text, found);
+		return found;
+	}
+
+	/** c5b63f5273's shape: a 1.15 paragraph most of whose text is superscript.  The multiple is the paragraph's,
+	 *  whichever run the block takes its size from */
+	@Test
+	public void theParagraphsMultipleOnTheBlock() throws Exception {
+		WordLayoutOn.assume();
+		String body = para("<w:spacing w:after=\"200\" w:line=\"276\" w:lineRule=\"auto\"/>",
+				run("", "Plain ") + run("<w:vertAlign w:val=\"superscript\"/>", "superscript is most of this paragraph"))
+				+ para("<w:spacing w:line=\"240\" w:lineRule=\"auto\"/>", run("", "Single."))
+				+ para("<w:spacing w:line=\"360\" w:lineRule=\"exact\"/>", run("", "Exact."))
+				+ para("<w:spacing w:line=\"216\" w:lineRule=\"auto\"/>", run("", "Tight."));
+		for (int route : ROUTES) {
+			org.w3c.dom.Document doc = fo(body, route);
+			assertEquals("route " + route, "1.15", blockWith(doc, "superscript is most").getAttributeNS(DOCX4J, "line-multiple"));
+			assertEquals("route " + route, "1", blockWith(doc, "Single.").getAttributeNS(DOCX4J, "line-multiple"));
+			assertEquals("route " + route, "", blockWith(doc, "Exact.").getAttributeNS(DOCX4J, "line-multiple"));
+			// below 1 the block's line-height is its box already: stated as 1
+			assertEquals("route " + route, "1", blockWith(doc, "Tight.").getAttributeNS(DOCX4J, "line-multiple"));
 		}
 	}
 

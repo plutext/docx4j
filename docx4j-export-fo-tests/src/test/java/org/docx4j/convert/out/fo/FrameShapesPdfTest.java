@@ -230,7 +230,7 @@ public class FrameShapesPdfTest {
 	 * as Word does, and marks it for the renderer to lay the paragraph's lines round (CR-099 phase 6, step 2), which
 	 * a renderer with static-content-wrap does (fop/CR-087): the footer three lines, as Word's.  Without it the line
 	 * is not narrowed and the footer is two lines (775.83, 792.80), the frame over the first; the test is skipped
-	 * there (the released 2.12-docx4j.3 this module builds against, and Apache FOP).
+	 * there (Apache FOP; until 17.3.9 also the released 2.12-docx4j.3).
 	 */
 	@Test
 	public void besideALongNextParagraph() throws Exception {

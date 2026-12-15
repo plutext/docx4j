@@ -278,7 +278,7 @@ public class DeviceResolutionPdfTest {
 	/**
 	 * With the device named, on a renderer which paints on a grid: text is drawn at its size to the nearest dot and a
 	 * border inked in whole dots, Word's numbers on each printer.  Skipped on a renderer without the paint grid (the
-	 * released 2.12-docx4j.3, Apache FOP).
+	 * released 2.12-docx4j.3 before 17.3.9, Apache FOP).
 	 */
 	@Test
 	public void drawnSizesAndBorderInkOnTheDevicesDots() throws Exception {

@@ -102,6 +102,9 @@ Changes in Version 17.3.9
 - In a table cell, a paragraph holding only page breaks (which Word ignores there) keeps its empty line; it had no height, and the cell's text started a line high.
 - A list label wider than its hanging indent, followed by a tab: only the first line's text moves to the next tab stop; the lines after it stay at the left indent, as Word sets them (the whole paragraph had moved to the stop).
 - A list label wider than its table cell stays on one line, as Word draws it; it had wrapped at a space, its second line over the paragraph's.
+- A paragraph's line-spacing multiple is applied to each of its lines as Word applies it, whichever run a line takes its size from: a 1.15 paragraph mostly in superscript had every line at 1.77 (the multiple read back as line height over line box). Needs docx4j-fo-renderer 2.12-docx4j.4.
+- A paragraph at more than single line spacing which holds an inline picture among its text no longer has the spacing multiplied by the picture's height: the line after the picture's is an ordinary line below it, as in Word (it was 9 pt too low under a 72 pt picture at 1.15 lines, 61 pt at double spacing). Needs docx4j-fo-renderer 2.12-docx4j.4.
+- A justified line takes its next word only where its spaces would stretch at most 25%, measured on the glyphs' exact advances, as Word does; the renderer's rounded widths had a word fit, or not fit, by a hair. Needs docx4j-fo-renderer 2.12-docx4j.4 (`exact-advances`).
 
 ### HTML output
 - Touching tables are written as one `table` where Word draws them as one, as for PDF: one grid uniting their columns, the first's header rows in `thead` and the second's borders on its own cells. The same property turns this off (CR-098).
@@ -125,6 +128,10 @@ Changes in Version 17.3.9
 - Word's own substitutes for two font names, where the machine lacks the font: Stencil Std is drawn in Impact and Kaiti TC (also under its own name, 楷體-繁) in Microsoft JhengHei (its Latin too, on JhengHei's line), as Word for Mac draws them (`Mapper.addWordNameSubstitutes`); both were Calibri. On a section's line grid, a line of an East Asian face taller than the grid's pitch keeps its height, where it took a second grid line.
 - A symbol (U+2190 to U+2BFF, such as a bullet's U+25CF) the font's face lacks is drawn in the font's `w:altName` face where that has it (a bullet in Noto Sans Symbols with altName Calibri: Calibri), and under the Mac target a serif face's is drawn in Times New Roman, as Word for Mac draws them; both were Segoe UI Symbol, whose line is taller.
 
+
+### Bump deps
+
+    org.docx4j:docx4j-fo-renderer ................................   2.12-docx4j.3 -> 2.12-docx4j.4
 
 Version 17.3.8
 ===============
