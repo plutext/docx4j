@@ -1,0 +1,28 @@
+set	file	note
+sizes1	fz238-autofit-tall-1	sizes: spAutoFit, stored 150x100, one line | expect: shrunk to its line: 21.8 tall; kept: 100
+sizes1	fz239-autofit-tall-3	sizes: spAutoFit, stored 150x100, three lines | expect: shrunk: 51.1; kept: 100
+sizes1	fz240-autofit-low-1	sizes: spAutoFit, stored 150x10, one line (control: grows) | expect: grown: 21.8
+sizes1	fz241-noautofit-tall	sizes: noAutofit, stored 150x100, one line (control) | expect: 150 x 100
+sizes1	fz242-nofit-tall	sizes: no autofit element, stored 150x100, one line | expect: 150 x 100 (the schema's default)
+sizes1	fz243-relh-margin-int	sizes: sizeRelH margin 40000, stored 150x100 | expect: width 40% of the margin box: 180.5; stored: 150
+sizes1	fz244-relh-margin-pct	sizes: sizeRelH margin "40%", stored 150x100 (badc3ff7cc's form) | expect: width 180.5; stored: 150
+sizes1	fz245-relh-page	sizes: sizeRelH page 40000, stored 150x100 | expect: width 238.1; stored: 150
+sizes1	fz246-relh-leftmargin	sizes: sizeRelH leftMargin 50000 | expect: width 36; stored: 150
+sizes1	fz247-relh-rightmargin	sizes: sizeRelH rightMargin 50000 | expect: width 36; stored: 150
+sizes1	fz248-relh-insidemargin	sizes: sizeRelH insideMargin 50000 | expect: width 36; stored: 150
+sizes1	fz249-relh-outsidemargin	sizes: sizeRelH outsideMargin 50000 | expect: width 36; stored: 150
+sizes1	fz250-relh-zero	sizes: sizeRelH page 0, stored 150x100 (Word's usual form) | expect: 150 x 100
+sizes1	fz251-relv-margin	sizes: sizeRelV margin 20000, stored 150x100 | expect: height 20% of the margin box: 139.6; stored: 100
+sizes1	fz252-relv-page	sizes: sizeRelV page 20000 | expect: height 168.4; stored: 100
+sizes1	fz253-relv-topmargin	sizes: sizeRelV topMargin 50000 | expect: height 36; stored: 100
+sizes1	fz254-relv-bottommargin	sizes: sizeRelV bottomMargin 50000 | expect: height 36; stored: 100
+sizes1	fz255-relv-insidemargin	sizes: sizeRelV insideMargin 50000 | expect: height 36 (top or bottom); stored: 100
+sizes1	fz256-relv-outsidemargin	sizes: sizeRelV outsideMargin 50000 | expect: height 36; stored: 100
+sizes1	fz257-relv-autofit	sizes: sizeRelV margin 20000 + spAutoFit, one line | expect: its line: 21.8; 20%: 139.6; stored: 100
+sizes1	fz258-relh-autofit	sizes: sizeRelH margin 40000 + spAutoFit, one line | expect: 180.5 x 21.8; stored 150 x 100
+sizes1	fz259-badc-form	sizes: badc3ff7cc's: Letter landscape, col centre, 40%/20% margin, spAutoFit | expect: 259.2 wide (40% of 648) at x 266.4 (centred in 72..720), as tall as its Normal line and insets; stored 185.9 x 110.6 at x 302.0
+sizes1	fz260-offpaper-picture-543	offpaper: a picture, col align left, square, 543.3 wide: x0 72, 52 | expect: x0 52 (the text box's rule); kept: 72
+sizes1	fz261-offpaper-picture-543-wrapnone	offpaper: the picture of fz260 wrapNone: x0 72 | expect: x0 72, past the paper (as fz207)
+sizes1	fz262-offpaper-vml-543	offpaper: a VML text box at 72 from the page, square, 543.3 wide: x0 72, 52 | expect: x0 52 (as DrawingML); kept: 72
+sizes1	fz263-offpaper-effect-543	offpaper: fz187 with an effect extent of 20 at its right: x0 52, 32, 72 | expect: x0 52 (its extent onto the paper); 32 (extent and effect onto it); kept 72
+sizes1	fz264-offpaper-tab-543	offpaper: fz187 wrapped top and bottom: x0 52, 72 | expect: x0 52 (as square); kept: 72

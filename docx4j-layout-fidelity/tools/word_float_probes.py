@@ -374,10 +374,35 @@ Read (both Words alike but where said; Windows' baselines 0.2 lower throughout, 
       fz234, fz236: 699.9, 679.9), one past it ends on the paper's edge (fz231, fz233, fz235, fz237: 741.9 to 841.9).
       Word's save of fz234 to fz237 writes compatibilityMode 12.
 
-usage: word_float_probes.py <staging dir> [floats1|phase1|phase1b]
+The round sizes1 (CASES4, fz238 to fz264; run 2026-12-16, Word for Mac, read below): a text box's size where it
+isn't its stored extent (corpus ndb badc3ff7cc: a Simple Text Box stored 185.9 x 110.6, drawn by Word 258 x 30, with
+wp14:sizeRelH 40% of the margin box written "40%", sizeRelV 20%, a:spAutoFit), and the round phase1b's Q1 rule for
+what it didn't hold.  A4, 72 margins; each box at x 72, its top 132 (40 below the first body paragraph's), wrapNone,
+150 x 100 as stored, filled FFE699, a 0.5 outline, one SINGLE line ("Box text.") unless said.  Read: the fill's box
+  fz238  spAutoFit, one line              132 to 154.35: shrunk round its line (insets 7.2, outline 0.5, line 14.65)
+  fz239  spAutoFit, three lines           132 to 183.65: shrunk, 3 lines
+  fz240  spAutoFit, stored 10             132 to 154.35: grown (issue 705's rule)
+  fz241, fz242  noAutofit; no autofit element         100: as stored
+  fz243, fz244  sizeRelH margin 40000; "40%"          180.5 wide (72 to 252.5): both forms
+  fz245  sizeRelH page 40000              238.1 wide
+  fz246 .. fz249  sizeRelH left, right, inside, outside margin 50000    36 wide each
+  fz250  sizeRelH page 0 (Word's usual form)          150: as stored
+  fz251, fz252  sizeRelV margin, page 20000           139.6, 168.4 high
+  fz253 .. fz256  sizeRelV top, bottom, inside, outside margin 50000    36 high each
+  fz257  sizeRelV margin 20000 + spAutoFit            154.35: its text's height, not 20%
+  fz258  sizeRelH margin 40000 + spAutoFit            180.5 x 22.35
+  fz259  badc3ff7cc's form (Letter landscape, column centre, 40% / 20% written as percentages, spAutoFit, its text in
+         Normal: 8 after, line 1.16)     x 266.4 to 525.6 (259.2, centred in 72..720), 121.05 to 153.7 (32.65: its
+         insets, outline, line and its paragraph's 8 after)
+  fz260, fz261  a picture 543.3 wide, square / wrapNone          x0 52 / 72: as a text box
+  fz262  a VML text box 543.3 wide, square                       x0 51.3 (0.7 left of the rule's 52)
+  fz263  fz187 with an effect extent of 20 at its right          x0 32: extent and effect on the paper
+  fz264  fz187 wrapped top and bottom                            x0 52: as square
+
+usage: word_float_probes.py <staging dir> [floats1|phase1|phase1b|sizes1]
            (writes <staging>/<set>/<file>/, <set>.sha256, <set>.order.txt, and <set>.tsv beside this file; the set
            is floats0 unless named)
-       word_float_probes.py --flat <dir> [floats1|phase1|phase1b]   the docx files alone, for a Word for Mac batch
+       word_float_probes.py --flat <dir> [floats1|phase1|phase1b|sizes1]   the docx files alone, for a Word for Mac batch
        word_float_probes.py --raster <pdf> <page> <x0> <y0> <x1> <y1>   the colours of a box's pixels, as shares
        word_float_probes.py --read <pdf dir> [names]
            per probe and page: every text line (baseline, each segment's x extent, the text's start), every fill
@@ -595,7 +620,7 @@ def package(path, pid, note, body_xml, mode=15, sect=A4, header=None, picture=Fa
             entry('word/media/grey.png', T.png_grey())
 
 
-CASES, CASES1, CASES2, CASES3 = [], [], [], []      # floats0, floats1, phase1, phase1b: name, note, body (or a
+CASES, CASES1, CASES2, CASES3, CASES4 = [], [], [], [], []      # floats0, floats1, phase1, phase1b, sizes1: name, note, body (or a
 INTO = [CASES]                                      # writer), package's keywords
 EXPECT = {}         # a probe's expected readings, which the tsv gives after its note (the label holds one line)
 
@@ -1491,7 +1516,117 @@ for mode in (11, None):
              box(n, top - TOP), expect=q3_expect(top), mode=mode)
         n += 1
 
-SETS ={SET: CASES, 'floats1': CASES1, 'phase1': CASES2, 'phase1b': CASES3}
+# ==== the round sizes1 (2026-12-16): a text box's size where it isn't its stored extent (corpus ndb badc3ff7cc, whose
+# Simple Text Box is stored 185.9 x 110.6 and drawn by Word 258 x 30: wp14:sizeRelH 40% of the margin, a:spAutoFit),
+# and the round phase1b's Q1 rule for what it didn't hold (a picture, a VML box, an effect extent, top and bottom)
+INTO[0] = CASES4
+NS_WP14 = 'xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing"'
+BODY_H = 841.9 - 2 * MARGIN                         # A4's margin box: 451.3 x 697.9
+
+
+def sized(xml, rel_h=None, rel_v=None, fit=None, paras=1, ppr=SINGLE, effect_r=0.0):
+    """A shape()'s text box (or a picture()) with wp14:sizeRelH and sizeRelV (relativeFrom, pct as written: '40000'
+    or '40%'), its autofit (`fit`: 'sp' a:spAutoFit, 'none' neither element; else a:noAutofit), `paras` paragraphs of
+    one line in `ppr`, and an effect extent of `effect_r` at its right"""
+    if fit == 'sp':
+        xml = xml.replace('<a:noAutofit/>', '<a:spAutoFit/>')
+    elif fit == 'none':
+        xml = xml.replace('<a:noAutofit/>', '')
+    if paras != 1 or ppr != SINGLE:
+        xml = re.sub(r'<w:txbxContent>.*</w:txbxContent>', '<w:txbxContent>' + ''.join(
+            para(t(f'Box line {k}.' if paras > 1 else 'Box text.'), ppr) for k in range(1, paras + 1))
+            + '</w:txbxContent>', xml)
+    if effect_r:
+        xml = xml.replace('<wp:effectExtent l="0" t="0" r="0" b="0"/>', f'<wp:effectExtent l="0" t="0" r="{emu(effect_r)}" b="0"/>')
+    rel = ''
+    if rel_h:
+        rel += f'<wp14:sizeRelH relativeFrom="{rel_h[0]}"><wp14:pctWidth>{rel_h[1]}</wp14:pctWidth></wp14:sizeRelH>'
+    if rel_v:
+        rel += f'<wp14:sizeRelV relativeFrom="{rel_v[0]}"><wp14:pctHeight>{rel_v[1]}</wp14:pctHeight></wp14:sizeRelV>'
+    if rel:
+        xml = xml.replace('<w:drawing ', f'<w:drawing {NS_WP14} ').replace('</wp:anchor>', rel + '</wp:anchor>')
+    return xml
+
+
+def sbody(n, box_xml):
+    """The box (wrapNone unless said) 40 below the first body paragraph's top (132), its left at 72; lines after"""
+    return para(box_xml + t('ANCHOR line.'), SINGLE) + lines('P', 30)
+
+
+def s_case(n, what, note, expect, w=150.0, h=100.0, wrap='none', sect=A4, **kw):
+    case(f'fz{n}-{what}', f'sizes: {note}', sbody(n, sized(shape(n, wrap=wrap, y=40.0, w=w, h=h, text='Box text.'),
+                                                            **kw)), expect=expect, sect=sect)
+
+
+ONE = 7.2 + LINE                                    # a box of one SINGLE line, its insets 3.6 above and below
+n = 238
+for what, note, expect, kw in (
+        ('autofit-tall-1', 'spAutoFit, stored 150x100, one line', 'shrunk to its line: %.1f tall; kept: 100' % ONE,
+         dict(fit='sp')),
+        ('autofit-tall-3', 'spAutoFit, stored 150x100, three lines',
+         'shrunk: %.1f; kept: 100' % (7.2 + 3 * LINE), dict(fit='sp', paras=3)),
+        ('autofit-low-1', 'spAutoFit, stored 150x10, one line (control: grows)', 'grown: %.1f' % ONE,
+         dict(fit='sp', h=10.0)),
+        ('noautofit-tall', 'noAutofit, stored 150x100, one line (control)', '150 x 100', {}),
+        ('nofit-tall', 'no autofit element, stored 150x100, one line', '150 x 100 (the schema\'s default)',
+         dict(fit='none')),
+        ('relh-margin-int', 'sizeRelH margin 40000, stored 150x100',
+         'width 40%% of the margin box: %.1f; stored: 150' % (0.4 * COL), dict(rel_h=('margin', '40000'))),
+        ('relh-margin-pct', 'sizeRelH margin "40%", stored 150x100 (badc3ff7cc\'s form)',
+         'width %.1f; stored: 150' % (0.4 * COL), dict(rel_h=('margin', '40%'))),
+        ('relh-page', 'sizeRelH page 40000, stored 150x100', 'width %.1f; stored: 150' % (0.4 * PAPER_W),
+         dict(rel_h=('page', '40000'))),
+        ('relh-leftmargin', 'sizeRelH leftMargin 50000', 'width 36; stored: 150', dict(rel_h=('leftMargin', '50000'))),
+        ('relh-rightmargin', 'sizeRelH rightMargin 50000', 'width 36; stored: 150', dict(rel_h=('rightMargin', '50000'))),
+        ('relh-insidemargin', 'sizeRelH insideMargin 50000', 'width 36; stored: 150',
+         dict(rel_h=('insideMargin', '50000'))),
+        ('relh-outsidemargin', 'sizeRelH outsideMargin 50000', 'width 36; stored: 150',
+         dict(rel_h=('outsideMargin', '50000'))),
+        ('relh-zero', 'sizeRelH page 0, stored 150x100 (Word\'s usual form)', '150 x 100', dict(rel_h=('page', '0'))),
+        ('relv-margin', 'sizeRelV margin 20000, stored 150x100', 'height 20%% of the margin box: %.1f; stored: 100'
+         % (0.2 * BODY_H), dict(rel_v=('margin', '20000'))),
+        ('relv-page', 'sizeRelV page 20000', 'height %.1f; stored: 100' % (0.2 * 841.9), dict(rel_v=('page', '20000'))),
+        ('relv-topmargin', 'sizeRelV topMargin 50000', 'height 36; stored: 100', dict(rel_v=('topMargin', '50000'))),
+        ('relv-bottommargin', 'sizeRelV bottomMargin 50000', 'height 36; stored: 100',
+         dict(rel_v=('bottomMargin', '50000'))),
+        ('relv-insidemargin', 'sizeRelV insideMargin 50000', 'height 36 (top or bottom); stored: 100',
+         dict(rel_v=('insideMargin', '50000'))),
+        ('relv-outsidemargin', 'sizeRelV outsideMargin 50000', 'height 36; stored: 100',
+         dict(rel_v=('outsideMargin', '50000'))),
+        ('relv-autofit', 'sizeRelV margin 20000 + spAutoFit, one line',
+         'its line: %.1f; 20%%: %.1f; stored: 100' % (ONE, 0.2 * BODY_H), dict(rel_v=('margin', '20000'), fit='sp')),
+        ('relh-autofit', 'sizeRelH margin 40000 + spAutoFit, one line',
+         '%.1f x %.1f; stored 150 x 100' % (0.4 * COL, ONE), dict(rel_h=('margin', '40000'), fit='sp'))):
+    s_case(n, what, note, expect, **kw)
+    n += 1
+# badc3ff7cc's box: Letter landscape, column centre, square, 40% x 20% of the margin box, spAutoFit, its text in Normal
+case('fz259-badc-form', 'sizes: badc3ff7cc\'s: Letter landscape, col centre, 40%/20% margin, spAutoFit',
+     para(t('Before the box.'), SINGLE) + para(sized(shape(259, wrap='square', y=14.4, w=185.9, h=110.6, h_from='column',
+                                                          align='center', text='Box text.'),
+                                                    rel_h=('margin', '40%'), rel_v=('margin', '20%'), fit='sp', ppr='')
+                                              + t('ANCHOR line.'), SINGLE) + lines('P', 30),
+     expect='259.2 wide (40% of 648) at x 266.4 (centred in 72..720), as tall as its Normal line and insets; stored '
+            '185.9 x 110.6 at x 302.0', sect=LETTER_LAND.replace('720"', '1440"').replace('w:header="360" w:footer="360"',
+                                                                                         'w:header="720" w:footer="720"'))
+# Q1 for what the round phase1b didn't hold: 543.3 wide (20 past the paper's edge at 72): (b) moves it to 52
+case('fz260-offpaper-picture-543', 'offpaper: a picture, col align left, square, 543.3 wide: x0 72, 52',
+     para(picture(260, wrap='square', y=200.0, w=543.3, h=100.0, x=0.0, h_from='column') + t('ANCHOR line.'), SINGLE)
+     + lines('P', 40), expect='x0 52 (the text box\'s rule); kept: 72', doc_picture=True)
+case('fz261-offpaper-picture-543-wrapnone', 'offpaper: the picture of fz260 wrapNone: x0 72',
+     para(picture(261, wrap='none', y=200.0, w=543.3, h=100.0, x=0.0, h_from='column') + t('ANCHOR line.'), SINGLE)
+     + lines('P', 40), expect='x0 72, past the paper (as fz207)', doc_picture=True)
+case('fz262-offpaper-vml-543', 'offpaper: a VML text box at 72 from the page, square, 543.3 wide: x0 72, 52',
+     para(vml_box(262, 200.0, w=543.3) + t('ANCHOR line.'), SINGLE) + lines('P', 40),
+     expect='x0 52 (as DrawingML); kept: 72')
+case('fz263-offpaper-effect-543', 'offpaper: fz187 with an effect extent of 20 at its right: x0 52, 32, 72',
+     q1_body(263, 543.3, **Q1_FORMS['colalign'][1]).replace(
+         '<wp:effectExtent l="0" t="0" r="0" b="0"/>', f'<wp:effectExtent l="0" t="0" r="{emu(20)}" b="0"/>'),
+     expect='x0 52 (its extent onto the paper); 32 (extent and effect onto it); kept 72')
+case('fz264-offpaper-tab-543', 'offpaper: fz187 wrapped top and bottom: x0 52, 72',
+     q1_body(264, 543.3, wrap='topAndBottom', **Q1_FORMS['colalign'][1]),
+     expect='x0 52 (as square); kept: 72')
+
+SETS ={SET: CASES, 'floats1': CASES1, 'phase1': CASES2, 'phase1b': CASES3, 'sizes1': CASES4}
 
 
 def write(f, name, note, body_xml, kw):
