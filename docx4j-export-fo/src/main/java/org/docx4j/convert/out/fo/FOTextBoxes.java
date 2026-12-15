@@ -334,6 +334,8 @@ public class FOTextBoxes {
 					pt(pts(props.get("mso-wrap-distance-left"), 9)) + " "
 					+ pt(pts(props.get("mso-wrap-distance-right"), 9)) + " "
 					+ pt(pts(props.get("mso-wrap-distance-bottom"), 0)));
+			// which of them, as a picture's anchor says (WordLayoutFixups.anchorTextBox's narrow box)  @since 17.3.9
+			container.setAttribute(WordLayoutFixups.HINT_ANCHOR_WRAP, wrapType);
 		}
 		/* Top and bottom: the band the lines keep clear is the box grown by its distances above and below (0 where
 		 * the style states none), in the form a DrawingML anchor's are (WordXmlPictureE20.HINT_ANCHOR_DIST: left,

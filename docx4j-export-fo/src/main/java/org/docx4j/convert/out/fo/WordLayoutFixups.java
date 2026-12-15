@@ -2378,7 +2378,7 @@ public final class WordLayoutFixups {
 			if ("notBeside".equals(wrap)) {
 				inFlowFrame(doc, group, w, h, hRule, left - marginLeft);
 			} else {
-				floatFrame(doc, group, w, left - marginLeft, y, measure, hSpace, vSpace, wrap);
+				floatFrame(doc, group, w, "exact".equals(hRule) ? h : 0, left - marginLeft, y, measure, hSpace, vSpace, wrap);
 			}
 			return;
 		}
@@ -2497,15 +2497,7 @@ public final class WordLayoutFixups {
 		if (ancestorCell(first) != null) return;
 		/* what moves: each paragraph, or the block paragraph shading put round the frame's paragraphs alone, so that
 		 * its background is the frame's width (Word's fill is the frame's 200 x 100 in f01) */
-		List<Element> units = new ArrayList<>();
-		for (Element block : group) {
-			Element unit = block;
-			while (unit.getParentNode() instanceof Element && isFo((Element) unit.getParentNode(), "block")
-					&& onlyFrom((Element) unit.getParentNode(), group)) {
-				unit = (Element) unit.getParentNode();
-			}
-			if (!units.contains(unit)) units.add(unit);
-		}
+		List<Element> units = frameUnits(group);
 		Node parent = units.get(0).getParentNode();
 		if (parent == null) return;
 		// the paragraph below keeps only its share of the gap the paragraph above began
@@ -2537,6 +2529,21 @@ public final class WordLayoutFixups {
 			dropPagination(unit);
 			frame.appendChild(unit);
 		}
+	}
+
+	/** A frame's paragraphs as they stand in the flow: each paragraph, or the block paragraph shading put round the
+	 *  frame's paragraphs alone.  @since 17.3.9 */
+	private static List<Element> frameUnits(List<Element> group) {
+		List<Element> units = new ArrayList<>();
+		for (Element block : group) {
+			Element unit = block;
+			while (unit.getParentNode() instanceof Element && isFo((Element) unit.getParentNode(), "block")
+					&& onlyFrom((Element) unit.getParentNode(), group)) {
+				unit = (Element) unit.getParentNode();
+			}
+			if (!units.contains(unit)) units.add(unit);
+		}
+		return units;
 	}
 
 	/**
@@ -2719,13 +2726,25 @@ public final class WordLayoutFixups {
 	 * <li>one with no following block to anchor the float to.</li>
 	 * </ul>
 	 *
+	 * <p>A shaded frame's paragraphs stand in the block their shading put round them, and the paragraph the frame is
+	 * anchored before is that block's next sibling, not theirs: looked for after the paragraph alone, there was none,
+	 * and the frame stayed in the flow, a line high, its {@code w:y} and its height unused.  And a frame of an exact
+	 * height ({@code w:hRule="exact"}) is that high, its shading filling it, as a page-anchored one's
+	 * ({@link #positionFrame}, {@link #frameFill}).  Round floats1's fz87 (Word for Windows and for Mac, 2026-12-15):
+	 * {@code <w:framePr w:w="3000" w:h="2800" w:hRule="exact" w:hSpace="180" w:wrap="around" w:vAnchor="text"
+	 * w:hAnchor="margin" w:y="2000"/>} on a shaded paragraph, the next paragraph's line at 587.4 (its top at 576.0):
+	 * Word's fill is at 676.0 to 816.2, across the body's foot at 769.9 and not moved up, the frame's text at 687.3,
+	 * and the seven lines from 675.3 to the foot start at x 231.2, beside it; docx4j drew the frame in the flow at
+	 * 575.9 to 590.5 and every line after it 14.6 low.  @since 17.3.9</p>
+	 *
 	 * @param w      the frame's width, {@code w:w}
+	 * @param h      its height where that is exact, else 0
 	 * @param x      its left edge within the column
 	 * @param y      {@code w:y}, the drop from the anchor paragraph's top
 	 * @param measure the column's width
 	 * @since 17.1.0
 	 */
-	private static void floatFrame(Document doc, List<Element> group, double w, double x,
+	private static void floatFrame(Document doc, List<Element> group, double w, double h, double x,
 			double y, double measure, double hSpace, double vSpace, String wrap) {
 		if (!FOConversionContext.useFloats()) return;
 		// no w:w: the frame fills the rest of the measure, so nothing runs beside it
@@ -2741,8 +2760,9 @@ public final class WordLayoutFixups {
 
 		// the block the float anchors to: the first one after the frame that is not
 		// itself framed (a following frame is moved out of the flow in its turn)
+		List<Element> units = frameUnits(group);
 		Element anchor = null;
-		for (Node n = last.getNextSibling(); n != null; n = n.getNextSibling()) {
+		for (Node n = units.get(units.size() - 1).getNextSibling(); n != null; n = n.getNextSibling()) {
 			if (!(n instanceof Element)) continue;
 			Element el = (Element) n;
 			if (isFo(el, "block") && el.getAttribute(HINT_FRAME).length() == 0) anchor = el;
@@ -2778,7 +2798,24 @@ public final class WordLayoutFixups {
 		wrapper.appendChild(holder);
 		Element cell = bandTable(doc, holder, padLeft, w, padRight);
 		for (Element block : group) dropPagination(block);
-		moveInto(cell, group);
+		Element into = cell;
+		if (h > 0) {
+			// an exact height: a container that high, the frame's shading its own
+			into = doc.createElementNS(FO_NS, "fo:block-container");
+			into.setAttribute("height", pt(h));
+			into.setAttribute("overflow", "visible");
+			into.setAttribute("start-indent", "0pt");
+			into.setAttribute("end-indent", "0pt");
+			frameFill(into, units);
+			cell.appendChild(into);
+		}
+		moveInto(into, group);
+		// the block their shading put round them alone holds nothing now
+		for (Element unit : units) {
+			if (!group.contains(unit) && unit.getParentNode() != null && unit.getTextContent().trim().length() == 0) {
+				unit.getParentNode().removeChild(unit);
+			}
+		}
 		anchor.insertBefore(wrapper, anchor.getFirstChild());
 	}
 
@@ -3228,12 +3265,18 @@ public final class WordLayoutFixups {
 		 * Word puts it.  @since 17.3.1 */
 		if (!"none".equals(kind)) {
 			double body = bodyHeightPt(para);
-			/* The trial for fop/CR-096 phase 1 (WIDE_BOX_AS_OBSTACLE): one which is no taller than the body itself, and
-			 * only lies too low under its anchor, stays wrapped, so that it is written as the anchored band below and
-			 * the renderer is the one asked what to do at the body's foot */
-			boolean trial = h <= body && wideBoxAsObstacle() && !pageY && inCell == null && inBodyFlow(para)
+			/* One which is no taller than the body itself, and only lies too low under its anchor, stays wrapped where
+			 * the renderer keeps a marked box on its page (WIDE_BOX_AS_OBSTACLE): it is written as the anchored band
+			 * below, and moved up to the foot as Word moves it (fz06: a box 100 tall, 700 under an anchor whose top
+			 * is at 92, drawn at 669.9 to 769.9, the body's foot; fz08: one 129.4 tall, 360 under an anchor at 458,
+			 * at 640.5 to 769.9).  Only one the branch below marks: top and bottom, or square on both sides; another
+			 * (square on one side, tight, through) is as before.  @since 17.3.9 */
+			boolean marks = "topAndBottom".equals(kind) || ("square".equals(kind) && lineSegments()
+					&& "square".equals(g.getAttribute(HINT_ANCHOR_WRAP))
+					&& ("both".equals(g.getAttribute(HINT_ANCHOR_SIDES)) || g.getAttribute(HINT_ANCHOR_SIDES).length() == 0));
+			boolean kept = marks && h <= body && wideBoxAsObstacle() && !pageY && inCell == null && inBodyFlow(para)
 					&& !inListItem(para);
-			if (body > 0 && Math.max(0, off) + h > body && !trial) kind = "none";
+			if (body > 0 && Math.max(0, off) + h > body && !kept) kind = "none";
 		}
 
 		/* A picture above its paragraph's top (a negative paragraph-relative offset), wrapped
@@ -3269,6 +3312,7 @@ public final class WordLayoutFixups {
 				if (band) wrapAround(firstElementChild(marked), "top-and-bottom", "", distT, distB, 0, 0);
 				else wrapAround(firstElementChild(marked), "square", "both", distT, distB, distL, distR);
 				markAnchoredBand(doc, firstElementChild(marked), effectTop, true, noOverlap(g));
+				markKeepOnPage(firstElementChild(marked), compatibilityMode);
 				insertAnchorWrapper(para, marked);
 				return;
 			}
@@ -3894,15 +3938,58 @@ public final class WordLayoutFixups {
 		para.insertBefore(wrapper, at); // insertBefore(w, null) appends
 	}
 
-	/** A trial for fop/CR-096 phase 1, off by default: {@code true} writes a wide, square-wrapped box at a paragraph
-	 *  offset as an anchored obstacle at its offset, with nothing reserved in the flow.  @since 17.3.9 */
+	/**
+	 * {@code docx4j.convert.out.fo.floats.wideBoxAsObstacle}, on by default where the renderer keeps a marked box on
+	 * its page ({@link #keepOnPage()}); {@code false} turns it off.  A wrapped box at a paragraph offset is written as
+	 * an anchored obstacle at its offset, with nothing reserved in the flow, however wide it is and however low under
+	 * its anchor: the renderer sets the lines its band meets below it (beside it, square) and, the box marked
+	 * {@code docx4j:keep-on-page}, moves it up where it would pass the page's foot, as Word does (fop/CR-096 phase 1,
+	 * fop/CR-100).  Without it a wide square box reserves its offset and height in the flow, and a box whose offset
+	 * with its height passes the body's height is drawn where that lands, unwrapped.  @since 17.3.9
+	 */
 	static final String WIDE_BOX_AS_OBSTACLE = "docx4j.convert.out.fo.floats.wideBoxAsObstacle";
 
-	/** Whether {@link #WIDE_BOX_AS_OBSTACLE} is on, on a renderer which has the obstacles and the anchored band it
-	 *  needs ({@link #obstaclesInTheLine()}, {@link #anchoredBand()}).  @since 17.3.9 */
+	/** Whether {@link #WIDE_BOX_AS_OBSTACLE} applies: not turned off, on a renderer which keeps a marked box on its
+	 *  page ({@link #keepOnPage()}) and has the obstacles and the anchored band that takes
+	 *  ({@link #obstaclesInTheLine()}, {@link #anchoredBand()}).  @since 17.3.9 */
 	static boolean wideBoxAsObstacle() {
-		return org.docx4j.Docx4jProperties.getProperty(WIDE_BOX_AS_OBSTACLE, false)
-				&& obstaclesInTheLine() && anchoredBand();
+		return keepOnPage() && obstaclesInTheLine() && anchoredBand()
+				&& org.docx4j.Docx4jProperties.getProperty(WIDE_BOX_AS_OBSTACLE, true);
+	}
+
+	/** Tests only: what {@link #keepOnPage} answers, null to ask the renderer.  @since 17.3.9 */
+	static Boolean keepOnPageForTest;
+
+	/** Whether the renderer moves a marked box up onto its page as Word does
+	 *  ({@link FopCapabilities.Capability#OBSTACLE_KEEP_ON_PAGE}, fop/CR-100).  @since 17.3.9 */
+	static boolean keepOnPage() {
+		if (keepOnPageForTest != null) return keepOnPageForTest;
+		return FopCapabilities.has(FopCapabilities.Capability.OBSTACLE_KEEP_ON_PAGE);
+	}
+
+	/**
+	 * {@code docx4j:keep-on-page} on a box already marked as an anchored band ({@link #markAnchoredBand}) and placed
+	 * from its paragraph: the foot Word moves it up to end on, where it would pass it.  Never on a page-placed box, a
+	 * table, a frame or an unwrapped box, which Word doesn't move (fz174; fz10, fz12, fz86, fz87).
+	 *
+	 * <p>{@code body} from mode 15: every such box whose foot would pass the body's foot ends on it, each on its own,
+	 * whether it crosses the foot, crosses the paper or lies wholly past it, the anchor staying on its page unless its
+	 * own line falls in the moved band (rounds floats0, floats1 and phase1 on an A4 page whose body ends at 769.9: a
+	 * box 100 tall, 30 past the foot, drawn at 669.9 to 769.9, fz04; three of fz144's four, 60 tall, all at 709.9 to 769.9).
+	 * {@code paper} below mode 15: only a box past the paper's edge is moved, to end on it (741.9 to 841.9 for one 10
+	 * or 40 past, fz165, fz166, fz171, fz172); one past the body's foot but short of the paper stays, drawn across the
+	 * foot, the lines stopping above its top (fz162 to fz164, fz168 to fz170, fz11); one wholly between the two is
+	 * ignored (fz167, fz173).  Modes 12 and 14 are the ones measured, and they are alike; a lower mode is written as
+	 * they are.  Word for Windows and Word for Mac agree on all of them.</p>
+	 *
+	 * <p>Only where the renderer has the rule ({@link #keepOnPage()}): without it nothing is written.</p>
+	 *
+	 * @since 17.3.9
+	 */
+	private static void markKeepOnPage(Element box, int compatibilityMode) {
+		String ns = extensionNamespace();
+		if (ns == null || box == null || !keepOnPage() || !box.hasAttributeNS(ns, "anchored-band")) return;
+		box.setAttributeNS(ns, "docx4j:keep-on-page", compatibilityMode >= 15 ? "body" : "paper");
 	}
 
 	/** Tests only: what {@link #anchoredBand} answers, null to ask the renderer.  @since 17.3.7 */
@@ -6158,7 +6245,8 @@ public final class WordLayoutFixups {
 				bandB = lengthPt(d[3] + "pt");
 			}
 			double body = bodyHeightPt(para);
-			// the trial for fop/CR-096 phase 1: tall is the box itself taller than the body, not its offset with it
+			// where the renderer keeps a marked box on its page, tall is the box itself taller than the body, not its
+			// offset with it (WIDE_BOX_AS_OBSTACLE)
 			boolean tall = !pageY && body > 0 && (wideBoxAsObstacle() ? h : Math.max(0, off) + h) > body;
 			/* Where the band begins within the anchor's first line, that line and every one after it meet it: the
 			 * box reserves its height at the paragraph's top, which is that (p4a-20, 22, 23: Word's line before
@@ -6178,7 +6266,18 @@ public final class WordLayoutFixups {
 			}
 		}
 		if ("square".equals(kind) && oneColumn > 0) kind = "none";
-		if ("square".equals(kind) && col > 0 && w < 0.6 * col) kind = "none";
+		/* A narrow box wrapped square: the page's lines go beside it in Word, as beside a narrow shape or picture, which
+		 * is the obstacle of anchorImage; a text box had none, so the lines ran through it (the text-box copies of
+		 * fz71 and fz84, a box 100 and 150 wide at the column's left: Word's lines in its band start at x 181 and 231,
+		 * docx4j's at 72, through the box).  Where the renderer keeps a marked box on its page it is written as that
+		 * obstacle, below (wideObstacle), where a shape would be: wrapSquare, on both sides (tight and through, and
+		 * one side only, aren't measured for a box, and stay as they were); elsewhere as before.  @since 17.3.9 */
+		boolean narrowSquare = false;
+		if ("square".equals(kind) && col > 0 && w < 0.6 * col) {
+			String[] b = box.getAttribute(HINT_TEXTBOX_BESIDE).trim().split("\\s+");
+			narrowSquare = "square".equals(box.getAttribute(HINT_ANCHOR_WRAP)) && (b.length < 4 || "both".equals(b[3]));
+			kind = "none";
+		}
 		// a wider box with room beside it: positioned too, and its band kept clear (@since 17.3.1)
 		Element band = null;
 		Element cleared = null;
@@ -6200,13 +6299,17 @@ public final class WordLayoutFixups {
 			}
 			if (band != null) kind = "none";
 		}
-		/* A trial for fop/CR-096 phase 1 (section 4.2), off unless WIDE_BOX_AS_OBSTACLE is set: the wide box which
-		 * would reserve its height below is written as a narrow one is, positioned at its offset and taking no room,
-		 * and as an anchored square obstacle, so that the renderer sets the lines its band meets below it.  In the
-		 * body's flow only, and outside a list item, as the top and bottom box above; one taller than the body keeps
-		 * its reservation, as there.  */
+		/* Where the renderer keeps a marked box on its page (WIDE_BOX_AS_OBSTACLE; fop/CR-096 phase 1, fop/CR-100): the
+		 * wide box which would reserve its height below is written as a narrow one is, positioned at its offset and
+		 * taking no room, and as an anchored square obstacle, so that the renderer sets the lines its band meets below
+		 * it and moves it up where it would pass the page's foot, as Word does (fz04 with text in its box:
+		 * reserved, the box went to page 2 and its anchor to page 3 of four; Word's shape ends on page 1's foot, 769.9,
+		 * its anchor above it, two pages).  The narrow one the same, its lines beside it (above).  In the body's flow only, and outside a
+		 * list item, as the top and bottom box above; one taller than the body keeps its reservation, as there.
+		 * @since 17.3.9 */
 		boolean wideObstacle = false;
-		if ("square".equals(kind) && !pageY && inCell == null && wideBoxAsObstacle() && inBodyFlow(para)
+		if (("square".equals(kind) || (narrowSquare && "none".equals(kind) && region == null && regionBand == null
+				&& lineSegments())) && !pageY && inCell == null && wideBoxAsObstacle() && inBodyFlow(para)
 				&& !inListItem(para) && !(bodyHeightPt(para) > 0 && h > bodyHeightPt(para))) {
 			wideObstacle = true;
 			kind = "none";
@@ -6297,13 +6400,14 @@ public final class WordLayoutFixups {
 						box.setAttribute("top", pt(lengthPt(box.getAttribute("top")) + textRelativeTop(para)));
 						box.removeAttributeNS(org.docx4j.fonts.RunFontSelector.FOX_NS, "top-space");
 					}
+					if (!pageY) markKeepOnPage(box, compatibilityMode);
 				}
 				box.setAttributeNS(org.docx4j.fonts.RunFontSelector.FOX_NS, "fox:wrap-distances",
 						pt(bandT + effectT + inset) + " " + pt(bandB + effectB - inset) + " 0pt 0pt");
 			}
 			if (wideObstacle) {
-				/* The trial's obstacle: square, with the box's own distances; its edges the box's border's and its
-				 * band marked as an anchored one, as the top and bottom box's above */
+				/* The square obstacle: the box's own distances; its edges the box's border's and its band marked as an
+				 * anchored one, as the top and bottom box's above */
 				String[] d = box.getAttribute("docx4j-anchor-dist").trim().split("\\s+");
 				double distL = d.length == 4 ? lengthPt(d[0] + "pt") : 0, distR = d.length == 4 ? lengthPt(d[1] + "pt") : 0;
 				double distT = d.length == 4 ? lengthPt(d[2] + "pt") : 0, distB = d.length == 4 ? lengthPt(d[3] + "pt") : 0;
@@ -6329,6 +6433,14 @@ public final class WordLayoutFixups {
 						pt(distT + effectT + inset) + " " + pt(distB + effectB - inset) + " " + pt(Math.max(0, distL))
 						+ " " + pt(Math.max(0, distR)));
 				markAnchoredBand(doc, box, effectT, true, noOverlap(box));
+				/* Marked, its top is the docx's offset, unstepped, and it has no fox:top-space, as the top and bottom
+				 * box's above (round phase1's P2: stepped back here as well as by the renderer's band, a box stood its
+				 * anchor's space-before too high, 375.7 for Word's 395.7 under 20pt before, fz154) */
+				if (y.startsWith("t:")) {
+					box.setAttribute("top", pt(lengthPt(box.getAttribute("top")) + textRelativeTop(para)));
+					box.removeAttributeNS(org.docx4j.fonts.RunFontSelector.FOX_NS, "top-space");
+				}
+				markKeepOnPage(box, compatibilityMode);
 			}
 			// a box Word wraps square, tight or through: on the fork's obstacles the page's lines
 			// wrap round it (CR-032 phase 5)

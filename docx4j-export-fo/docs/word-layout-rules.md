@@ -187,6 +187,7 @@ key in `docx4j.properties` still wins, and a deployment without either file gets
 | `docx4j.convert.out.fo.wordLayout.dumpAutofit` | unset | A file to which the column sizer appends one record per table - the minima, maxima, preferred widths and floors it measured, the width it fitted them into and what it chose - for the harness's `ShortfallFit`. Unset, nothing is written; set, the output is unchanged. |
 | `docx4j.convert.out.fo.tables.position` | `true` | A floating table's `w:tblpPr`: the grid edge at `tblpX`/`tblpXSpec`, and a page- or margin-anchored table which opens its section placed absolutely (§6.8). `false` lays every table out in the flow, as 17.0.5 did. |
 | `docx4j.convert.out.fo.frames.position` | `true` | A paragraph whose `w:framePr` is anchored to the page or to the margin is lifted into a positioned block-container, and the flow keeps the band of a frame no text may run beside (§9.5). `false` lays every framed paragraph out where it falls, as 17.0.5 did. |
+| `docx4j.convert.out.fo.floats.wideBoxAsObstacle` | `true` | On a renderer with `obstacle-keep-on-page` (docx4j-fo-renderer 2.12-docx4j.5): a wrapped box at a paragraph offset is an anchored obstacle at its offset, however wide and however low under its anchor, which the renderer keeps on its page as Word does (§9.2). `false`: a wide square box reserves its offset and height in the flow, and a box whose offset with its height passes the body's height is drawn where that lands, unwrapped. No effect on another renderer. |
 | `docx4j.convert.out.fo.pictures.float` | `true` | Whether a picture Word wraps text around may be an `fo:float`. `false` lays such pictures out in the flow (no text beside them, but immune to the FOP float defect, §10). Text boxes are never floats whatever this says. |
 | `docx4j.openpackaging.parts.WordprocessingML.BinaryPartAbstractImage.ImageMagickExecutable` | unset | Names an ImageMagick/GraphicsMagick executable. Set, a picture FOP cannot paint (EMF) is converted to PNG and painted; unset, its space is reserved but it is not drawn (§9.4). |
 | `docx4j.convert.out.fo.pictures.convertDensity` | `300` | Pixels per inch that converter rasterises a metafile at. |
@@ -6517,6 +6518,32 @@ starts at the band's foot, full width (10855's rubric table at 146.8 against Wor
 where a table follows, the box reserving its height as before. The probes then match Word line for
 line (Pa's heading at x 388.0 against 388.7).
 
+**A wrapped box placed from its paragraph is kept on its page** (rounds floats0, floats1 and phase1,
+`docx4j-layout-fidelity/tools/word_float_probes.py`, Word for Windows and Word for Mac alike, 2026-12-15;
+an A4 page whose body ends at 769.9 and whose paper ends at 841.9; the fork's fop/CR-096 sections 12, 14
+and 15). In mode 15 every such box whose foot would pass the body's foot is moved up to end on it, each
+on its own, whether it crosses the foot (fz04: written at 699.9 to 799.9, drawn at 669.9 to 769.9),
+crosses the paper or lies wholly past it (fz06, fz144); its anchor stays on its page, unless the anchor's
+own line falls in the moved band, when the paragraph and its box go to the next page together (fz09,
+fz69, fz80, fz81). In modes 12 and 14 only a box past the paper's edge is moved, to end on it (fz72,
+fz165: 741.9 to 841.9); one past the body's foot but short of the paper stays, drawn across the foot, the
+lines stopping above its top (fz11, fz162 to fz164); one wholly between the two is ignored (fz167). A
+page-placed box, an unwrapped one, a floating table and a frame are not moved (fz174, fz10, fz12, fz86,
+fz87). On a renderer with `obstacle-keep-on-page` (fork fop/CR-100, docx4j-fo-renderer 2.12-docx4j.5)
+docx4j marks each paragraph-placed box it writes as an anchored band (`docx4j:anchored-band="word"`,
+fop/CR-050) with `docx4j:keep-on-page`, `body` from mode 15 and `paper` below it, and writes as such a band,
+with nothing reserved in the flow (`docx4j.convert.out.fo.floats.wideBoxAsObstacle`, on by default
+there): a wide square text box with no room beside it, which had reserved its offset and height (fz04
+with text in its box: four pages, the box on page 2 and its anchor on page 3, for Word's two); a narrow
+square text box, which had carried no wrap at all, the page's lines running through it (fz71 and fz84
+with text in the box; Word's lines start beside it, at x 181 and 231); and a picture, shape or top and
+bottom box no taller than the body whose offset with its height passes the body's height, which had
+been drawn where that landed, unwrapped. A marked box's top is the docx's offset, with no
+`fox:top-space`: the renderer's band steps back over the anchor's space-before itself (fz153 to fz158).
+A wide box with 72pt or more beside it keeps its float (above); a box in a table cell, a list item, a
+header or footer or a multi-column section is as before. Without the capability nothing is written and
+nothing changes. Not measured: a mode below 12 (written `paper`), and allowOverlap="0".
+
 ### 9.3 Hidden text
 
 `w:vanish` renders nothing and takes no space, as Word prints it; a paragraph whose runs
@@ -6622,6 +6649,21 @@ Of the corpora's 716 text-anchored frames that may have text beside them, 41 in 
 documents state a `w:w` narrow enough to be floated at all, and 18 floats in one document
 survive every test above. Over the three corpora (449 documents) one document changes and
 none falls; the 60 probe goldens are unchanged.
+
+**A shaded frame, and an exact height** (17.3.9; round floats1's fz87, Word for Windows and for Mac,
+2026-12-15). A shaded frame's paragraphs stand in the block their shading put round them, so the
+paragraph the float anchors to is that block's next sibling; looked for after the framed paragraph
+itself there was none, and the frame stayed in the flow, a line high, its `w:y` unused. And a frame with
+`w:hRule="exact"` is `w:h` high, its shading filling it, as a page-anchored one's is. fz87:
+`<w:framePr w:w="3000" w:h="2800" w:hRule="exact" w:hSpace="180" w:wrap="around" w:vAnchor="text"
+w:hAnchor="margin" w:y="2000"/>` before a paragraph whose top is at 576.0: Word's fill is at 676.0 to
+816.2, across the body's foot at 769.9 (a frame isn't moved up onto its page), the seven lines from 675.3
+to the foot beside it from x 231.2, and page 2 at full width. docx4j had drawn it at 575.9 to 590.5, in
+the flow. **Known limit:** the float is now the right size at the right offset, but where it would cross
+the page's foot the renderer takes it and its anchor paragraph to the next page (fz87 itself: the
+anchor's line at page 2's top for Word's 587.4 on page 1). There the frame is 100 below its anchor's
+top and 140 high, its text 11.3 below its top and the lines beside it from x 231.0, as Word's are on
+page 1; its fill is the frame's 150 wide, where Word's is 1.4 wider on each side (70.6 to 223.5).
 
 **`w:dropCap`** is a frame of the same kind: the framed paragraph *is* the cap - Word puts
 the paragraph's first character(s) in a frame of their own and runs the first `w:lines`

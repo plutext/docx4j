@@ -151,7 +151,14 @@ public class TextBoxLayoutTest extends AbstractXSLFOTest {
 		// 400pt of a 451.3pt column: Word has no room to flow text beside it
 		String wrapped = VML_TEXT_BOX.replace("width:180pt", "width:400pt")
 				.replace("</v:textbox>", "</v:textbox><w10:wrap type=\"square\"/>");
-		org.w3c.dom.Document doc = fo(wrapped, Docx4J.FLAG_NONE);
+		org.w3c.dom.Document doc;
+		// on a renderer which keeps a marked box on its page it is an obstacle instead (below)
+		org.docx4j.convert.out.fo.CapabilitySwitches.keepOnPage(false);
+		try {
+			doc = fo(wrapped, Docx4J.FLAG_NONE);
+		} finally {
+			org.docx4j.convert.out.fo.CapabilitySwitches.keepOnPage(null);
+		}
 		assertTrue("a wrapped text box should not be an fo:float",
 				doc.getElementsByTagNameNS(FO_NS, "float").getLength() == 0);
 		// the reservation is its offset and its height, 90 + 30pt, in the flow; the box in it at its offset and x
@@ -174,6 +181,39 @@ public class TextBoxLayoutTest extends AbstractXSLFOTest {
 		assertEquals("absolute", box.getAttribute("absolute-position"));
 		assertEquals("100pt", box.getAttribute("left"));
 		assertTrue(box.getAttribute("top"), box.getAttribute("top").startsWith("9"));
+	}
+
+	/** Where the renderer keeps a marked box on its page (fop/CR-100), the same box is positioned at its offset,
+	 *  taking no room, and is a marked square obstacle kept on its page: the lines its band meets go below it, and
+	 *  the renderer moves it up where it would pass the page's foot, as Word does. */
+	@Test
+	public void aWideWrappedTextBoxIsAKeptObstacleWhereTheRendererKeepsIt() throws Exception {
+		org.junit.Assume.assumeTrue("the renderer has anchored bands and obstacles to mark",
+				org.docx4j.convert.out.fo.FopCapabilities.has(org.docx4j.convert.out.fo.FopCapabilities.Capability.ANCHORED_DRAWING_BAND)
+				&& org.docx4j.convert.out.fo.FopCapabilities.has(org.docx4j.convert.out.fo.FopCapabilities.Capability.OBSTACLES_IN_THE_LINE));
+		String wrapped = VML_TEXT_BOX.replace("width:180pt", "width:400pt")
+				.replace("</v:textbox>", "</v:textbox><w10:wrap type=\"square\"/>");
+		org.w3c.dom.Document doc;
+		org.docx4j.convert.out.fo.CapabilitySwitches.keepOnPage(true);
+		try {
+			doc = fo(wrapped, Docx4J.FLAG_NONE);
+		} finally {
+			org.docx4j.convert.out.fo.CapabilitySwitches.keepOnPage(null);
+		}
+		Element box = null;
+		NodeList nl = doc.getElementsByTagNameNS(FO_NS, "block-container");
+		for (int i = 0; i < nl.getLength(); i++) {
+			Element el = (Element)nl.item(i);
+			if (el.getTextContent().contains(BOX_TEXT) && "absolute".equals(el.getAttribute("absolute-position"))) box = el;
+		}
+		assertNotNull("the box is positioned", box);
+		assertEquals("0pt", ((Element) box.getParentNode()).getAttribute("height"));
+		assertEquals("100pt", box.getAttribute("left"));
+		assertEquals("square", box.getAttributeNS("http://xmlgraphics.apache.org/fop/extensions", "wrap"));
+		assertEquals("word", box.getAttributeNS("http://docx4j.org/fop/word-layout", "anchored-band"));
+		// the foot by the document's compatibility mode (this one states none)
+		String keep = box.getAttributeNS("http://docx4j.org/fop/word-layout", "keep-on-page");
+		assertTrue(keep, "body".equals(keep) || "paper".equals(keep));
 	}
 
 	private static boolean sideFloatEdges() {

@@ -983,6 +983,9 @@ public class XsltFOFunctions {
 				FOTextBoxes.pt(org.docx4j.model.images.WordXmlPictureE20.wrapDistance(anchor.getDistL())) + " "
 				+ FOTextBoxes.pt(org.docx4j.model.images.WordXmlPictureE20.wrapDistance(anchor.getDistR())) + " "
 				+ FOTextBoxes.pt(org.docx4j.model.images.WordXmlPictureE20.wrapDistance(anchor.getDistB())) + " " + s);
+		// which of them, as a picture's anchor says (WordLayoutFixups.anchorTextBox's narrow box)  @since 17.3.9
+		container.setAttribute(WordLayoutFixups.HINT_ANCHOR_WRAP,
+				anchor.getWrapSquare()!=null ? "square" : anchor.getWrapTight()!=null ? "tight" : "through");
     }
 
     /** The width in points of the line round the shape (wps:spPr/a:ln): 0 where there is

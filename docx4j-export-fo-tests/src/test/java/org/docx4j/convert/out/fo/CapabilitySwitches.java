@@ -36,6 +36,12 @@ public final class CapabilitySwitches {
 		WordLayoutFixups.anchoredBandForTest = on;
 	}
 
+	/** {@link FopCapabilities.Capability#OBSTACLE_KEEP_ON_PAGE}: a marked band placed from its paragraph names the
+	 *  foot it is kept on, and a wide wrapped box at a paragraph offset is written as such a band. */
+	public static void keepOnPage(Boolean on) {
+		WordLayoutFixups.keepOnPageForTest = on;
+	}
+
 	/** {@link FopCapabilities.Capability#LINE_SEGMENTS}: a picture anchored in its paragraph, wrapped square on both
 	 *  sides, written as an obstacle. */
 	public static void lineSegments(Boolean on) {
@@ -86,6 +92,7 @@ public final class CapabilitySwitches {
 	/** Each of them off: what docx4j writes for a renderer without them. */
 	public static void noneOfThem() {
 		anchoredBand(false);
+		keepOnPage(false);
 		lineSegments(false);
 		regionWrappedShapes(false);
 		staticContentWrap(false);
@@ -97,6 +104,7 @@ public final class CapabilitySwitches {
 	/** Each handed back to the renderer on the classpath. */
 	public static void reset() {
 		anchoredBand(null);
+		keepOnPage(null);
 		lineSegments(null);
 		regionWrappedShapes(null);
 		staticContentWrap(null);

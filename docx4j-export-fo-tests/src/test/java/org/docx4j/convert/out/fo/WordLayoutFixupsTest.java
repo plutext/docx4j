@@ -1820,13 +1820,17 @@ public class WordLayoutFixupsTest {
 	/** On the obstacles renderer, with or without fork CR-024 phase B's line segments. */
 	private static String withObstacles(boolean on, boolean segments, String fo) {
 		Boolean wasOn = WordLayoutFixups.obstaclesForTest, wasSegments = WordLayoutFixups.lineSegmentsForTest;
+		Boolean wasKeep = WordLayoutFixups.keepOnPageForTest;
 		WordLayoutFixups.obstaclesForTest = on;
 		WordLayoutFixups.lineSegmentsForTest = segments;
+		// these are the paths without fop/CR-100's keep-on-page, whichever renderer is on the classpath (withKeepOnPage)
+		WordLayoutFixups.keepOnPageForTest = false;
 		try {
 			return WordLayoutFixups.apply(fo, 15);
 		} finally {
 			WordLayoutFixups.obstaclesForTest = wasOn;
 			WordLayoutFixups.lineSegmentsForTest = wasSegments;
+			WordLayoutFixups.keepOnPageForTest = wasKeep;
 		}
 	}
 
@@ -2837,5 +2841,193 @@ public class WordLayoutFixupsTest {
 		assertTrue(WordLayoutFixups.missesColumn(460, 40, 9, 0, 451));      // the right margin
 		assertFalse(WordLayoutFixups.missesColumn(455, 40, 9, 0, 451));     // its distance reaches back in
 		assertFalse(WordLayoutFixups.missesColumn(100, 100, 9, 9, 451));
+	}
+
+	// ------------------------------------------- fop/CR-100: a paragraph-placed box kept on its page
+
+	/** On a renderer with obstacles, line segments and anchored bands, with or without fop/CR-100's keep-on-page, at
+	 *  a compatibility mode; the switches restored after. */
+	private static String withKeepOnPage(boolean on, int mode, String fo) {
+		Boolean wasKeep = WordLayoutFixups.keepOnPageForTest, wasBand = WordLayoutFixups.anchoredBandForTest;
+		Boolean wasOn = WordLayoutFixups.obstaclesForTest, wasSegments = WordLayoutFixups.lineSegmentsForTest;
+		WordLayoutFixups.keepOnPageForTest = on;
+		WordLayoutFixups.anchoredBandForTest = true;
+		WordLayoutFixups.obstaclesForTest = true;
+		WordLayoutFixups.lineSegmentsForTest = true;
+		try {
+			return WordLayoutFixups.apply(fo, mode);
+		} finally {
+			WordLayoutFixups.keepOnPageForTest = wasKeep;
+			WordLayoutFixups.anchoredBandForTest = wasBand;
+			WordLayoutFixups.obstaclesForTest = wasOn;
+			WordLayoutFixups.lineSegmentsForTest = wasSegments;
+		}
+	}
+
+	/**
+	 * A marked band placed from its paragraph names the foot Word keeps it on: the body's from mode 15, the paper's
+	 * below it (rounds floats0, floats1 and phase1: fz04's box ends on the body's foot in mode 15; fz11's, mode 14,
+	 * stays across it, and fz72's, past the paper, ends on the paper's edge; modes 12 and 14 alike).  Without the
+	 * capability the output is what it was.
+	 */
+	@Test
+	public void aParagraphPlacedBandNamesTheFootItIsKeptOn() {
+		WordLayoutOn.assume();
+		for (String fo : new String[] { flow(anchored("topAndBottom", "0", "p:30", TOP_AND_BOTTOM)),
+				flow(anchored("square", "169", "p:12", SQUARE + " docx4j-anchor-sides=\"both\"")),
+				flow(tabBox("topAndBottom", "451.3", "t:30pt", "9 9 0 0")) }) {
+			String body = withKeepOnPage(true, 15, fo);
+			assertTrue(body, body.contains("docx4j:anchored-band=\"word\""));
+			assertEquals(body, 1, count(body, "docx4j:keep-on-page=\"body\""));
+			for (int mode : new int[] { 14, 12 }) {
+				String paper = withKeepOnPage(true, mode, fo);
+				assertEquals(mode + ": " + paper, 1, count(paper, "docx4j:keep-on-page=\"paper\""));
+			}
+			String without = withKeepOnPage(false, 15, fo);
+			assertFalse(without, without.contains("keep-on-page"));
+			assertEquals("the marker is the only difference", without, body.replace(" docx4j:keep-on-page=\"body\"", ""));
+			assertEquals("as before the capability", withAnchoredBand(true, fo), without);
+		}
+	}
+
+	/** A band placed from the page is never moved (fz174), so it isn't marked for it; nor is a box in a list item,
+	 *  which isn't a marked band at all. */
+	@Test
+	public void aPagePlacedBandIsNotKeptOnItsPage() {
+		WordLayoutOn.assume();
+		String picture = withKeepOnPage(true, 15, flow(anchored("topAndBottom", "0", "page:200", TOP_AND_BOTTOM)));
+		assertTrue(picture, picture.contains("docx4j:anchored-band=\"word\""));
+		assertFalse(picture, picture.contains("keep-on-page"));
+		String box = withKeepOnPage(true, 15, flow(tabBox("topAndBottom", "451.3", "page:400pt", "9 9 0 0")));
+		assertTrue(box, box.contains("docx4j:anchored-band=\"word\""));
+		assertFalse(box, box.contains("keep-on-page"));
+		String item = withKeepOnPage(true, 15, flow("<fo:list-block><fo:list-item><fo:list-item-label><fo:block/>"
+				+ "</fo:list-item-label><fo:list-item-body>"
+				+ anchored("topAndBottom", "0", "p:0", TOP_AND_BOTTOM) + "</fo:list-item-body></fo:list-item></fo:list-block>"));
+		assertFalse(item, item.contains("keep-on-page"));
+	}
+
+	/**
+	 * A wide box wrapped square at a paragraph offset, where the renderer keeps a marked box on its page: positioned
+	 * at its offset, taking no room, and a marked square obstacle, its band's edges the box's border's.  Without the
+	 * capability, or with docx4j.convert.out.fo.floats.wideBoxAsObstacle=false, it reserves its offset and height.
+	 */
+	@Test
+	public void aWideSquareBoxIsAKeptObstacle() {
+		WordLayoutOn.assume();
+		String fo = flow(tabBox("square", "451.3", "t:30pt", "9 9 0 0"));
+		String out = withKeepOnPage(true, 15, fo);
+		assertTrue(out, holderOf(out).contains("height=\"0pt\""));
+		assertTrue(out, boxOf(out).contains("absolute-position=\"absolute\""));
+		assertTrue(out, boxOf(out).contains(" top=\"33.85pt\""));
+		assertTrue(out, boxOf(out).contains("fox:wrap=\"square\""));
+		assertTrue(out, boxOf(out).contains("fox:wrap-sides=\"both\""));
+		assertTrue(out, boxOf(out).contains("fox:wrap-distances=\"3.85pt -3.85pt 9pt 9pt\""));
+		assertTrue(out, boxOf(out).contains("docx4j:anchored-band=\"word\""));
+		assertTrue(out, boxOf(out).contains("docx4j:keep-on-page=\"body\""));
+		assertTrue(withKeepOnPage(true, 14, fo).contains("docx4j:keep-on-page=\"paper\""));
+
+		String without = withKeepOnPage(false, 15, fo);
+		assertFalse(without, without.contains("fox:wrap"));
+		assertTrue(without, holderOf(without).contains("height=\"130pt\""));
+		org.docx4j.Docx4jProperties.setProperty(WordLayoutFixups.WIDE_BOX_AS_OBSTACLE, "false");
+		try {
+			assertEquals("the property turns it off", without, withKeepOnPage(true, 15, fo));
+		} finally {
+			org.docx4j.Docx4jProperties.getProperties().remove(WordLayoutFixups.WIDE_BOX_AS_OBSTACLE);
+		}
+	}
+
+	/** The marked box's top is the docx's offset whatever its paragraph's space-before, with no fox:top-space: the
+	 *  renderer's band steps back over the space itself (round phase1's P2, fz153 to fz158). */
+	@Test
+	public void aKeptSquareBoxIsAtItsOffsetWhateverTheSpaceBefore() {
+		WordLayoutOn.assume();
+		String fo = flow("<fo:block>before</fo:block>" + tabBox("square", "451.3", "t:30pt", "9 9 0 0")
+				.replaceFirst("<fo:block docx4j-pstyle=\"\"", "<fo:block docx4j-pstyle=\"\" space-before=\"20pt\""));
+		String out = withKeepOnPage(true, 15, fo);
+		assertTrue(out, boxOf(out).contains("docx4j:keep-on-page=\"body\""));
+		assertTrue(out, boxOf(out).contains(" top=\"33.85pt\""));
+		assertFalse(out, out.contains("fox:top-space"));
+		String narrow = withKeepOnPage(true, 15, fo.replace("docx4j-anchor-w=\"451.3pt\"",
+				"docx4j-anchor-wrap=\"square\" docx4j-anchor-w=\"144pt\""));
+		assertTrue(narrow, boxOf(narrow).contains("docx4j:keep-on-page=\"body\""));
+		assertTrue(narrow, boxOf(narrow).contains(" top=\"33.85pt\""));
+		assertFalse(narrow, narrow.contains("fox:top-space"));
+	}
+
+	/**
+	 * A narrow box wrapped square has the page's lines beside it in Word, as a narrow shape has (fz71 and fz84 with
+	 * text in the box: Word's lines in the band start right of it, at x 181 and 231).  Where the renderer keeps a
+	 * marked box on its page it is the obstacle a shape is; elsewhere it carries no wrap, as before.
+	 */
+	@Test
+	public void aNarrowSquareBoxIsAnObstacleWhereTheRendererKeepsIt() {
+		WordLayoutOn.assume();
+		String fo = flow(tabBox("square", "144", "t:30pt", "9 9 0 0").replace("docx4j-anchor-dist=",
+				"docx4j-anchor-wrap=\"square\" docx4j-textbox-beside=\"9pt 9pt 0pt both\" docx4j-anchor-dist="));
+		String out = withKeepOnPage(true, 15, fo);
+		assertFalse("hints stripped: " + out, out.contains("docx4j-anchor") || out.contains("docx4j-textbox"));
+		assertTrue(out, holderOf(out).contains("height=\"0pt\""));
+		assertTrue(out, boxOf(out).contains("fox:wrap=\"square\""));
+		assertTrue(out, boxOf(out).contains("fox:wrap-sides=\"both\""));
+		assertTrue(out, boxOf(out).contains("fox:wrap-distances=\"3.85pt -3.85pt 9pt 9pt\""));
+		assertTrue(out, boxOf(out).contains("docx4j:anchored-band=\"word\""));
+		assertTrue(out, boxOf(out).contains("docx4j:keep-on-page=\"body\""));
+		String without = withKeepOnPage(false, 15, fo);
+		assertFalse(without, without.contains("fox:wrap"));
+		assertTrue(without, holderOf(without).contains("height=\"0pt\""));
+		// wrapped tight, or on one side only, it is as it was: neither is measured for a box
+		for (String other : new String[] { fo.replace("docx4j-anchor-wrap=\"square\"", "docx4j-anchor-wrap=\"tight\""),
+				fo.replace("0pt both", "0pt left") }) {
+			assertEquals(withKeepOnPage(false, 15, other), withKeepOnPage(true, 15, other));
+		}
+		// relative to the page it is as it was
+		String page = fo.replace("t:30pt", "page:400pt");
+		assertEquals(withKeepOnPage(false, 15, page), withKeepOnPage(true, 15, page));
+	}
+
+	/**
+	 * A picture no taller than the body whose offset with its height passes the body's height stays the marked band
+	 * where the renderer keeps it on its page, which moves it up to the foot (fz06: 700 under its anchor, drawn at
+	 * 669.9 to 769.9); without the capability it is drawn where its offset lands, unwrapped, as before.
+	 */
+	@Test
+	public void aPictureTooLowUnderItsAnchorStaysABandWhereTheRendererKeepsIt() {
+		WordLayoutOn.assume();
+		String fo = page(anchored("topAndBottom", "0", "p:800", TOP_AND_BOTTOM));
+		String out = withKeepOnPage(true, 15, fo);
+		assertTrue(out, out.contains("fox:wrap=\"top-and-bottom\""));
+		assertTrue(out, out.contains("docx4j:keep-on-page=\"body\""));
+		assertTrue(out, out.contains("top=\"800pt\""));
+		String without = withKeepOnPage(false, 15, fo);
+		assertFalse(without, without.contains("fox:wrap"));
+		assertTrue(without, without.contains("top=\"800pt\""));
+	}
+
+	/**
+	 * A text-anchored frame beside which text may run, its paragraph shaded: the paragraph it is anchored before is
+	 * the next sibling of the block its shading put round it, so it is found, and the frame is the float at its
+	 * {@code w:y}; and its exact height is the frame's, its shading filling it (round floats1's fz87: Word's fill 150 by
+	 * 140, 100 below the next paragraph's top).  It had stayed in the flow, a line high.
+	 */
+	@Test
+	public void aShadedTextAnchoredFrameIsFloatedAtItsOffsetAndExactHeight() {
+		String spec = "margin:text:0:2000:::3000:2800:exact:around::180::";
+		String out = WordLayoutFixups.apply(page("<fo:block>before</fo:block>"
+				+ "<fo:block background-color=\"#E2EFDA\"><fo:block docx4j-frame=\"" + spec + "\" background-color=\"#E2EFDA\">"
+				+ "Frame.</fo:block></fo:block><fo:block>anchor</fo:block>"), 15);
+		assertTrue(out, out.contains("<fo:float"));
+		assertTrue("in the paragraph after it: " + out, out.indexOf("<fo:float") < out.indexOf("Frame.")
+				&& out.indexOf("Frame.") < out.indexOf("anchor"));
+		assertTrue(out, out.contains("<fo:block-container background-color=\"#E2EFDA\" end-indent=\"0pt\" height=\"140pt\""));
+		assertTrue(out, out.contains("fox:float-offset=\"100pt\"") || out.contains("padding-top=\"100pt\""));
+		assertFalse("the emptied shading block is gone: " + out,
+				out.contains("<fo:block background-color=\"#E2EFDA\"/>"));
+		// no exact height: as tall as its text, as before
+		String auto = WordLayoutFixups.apply(page("<fo:block docx4j-frame=\"margin:text:0:2000:::3000:::around::180::\">"
+				+ "Frame.</fo:block><fo:block>anchor</fo:block>"), 15);
+		assertTrue(auto, auto.contains("<fo:float"));
+		assertFalse(auto, auto.contains("height=\"140pt\""));
 	}
 }

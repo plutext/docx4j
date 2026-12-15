@@ -198,4 +198,11 @@ public final class WordLayoutElementMapping {
 	public static final String TEXT_DECORATION_STYLE = "text-decoration-style";
 	/** on the root: the device's dot a tab leader steps on, or "none" (fop/CR-089).  @since 17.3.9 */
 	public static final String LEADER_GRID = "leader-grid";
+
+	// docx4j-fo-renderer 2.12-docx4j.5's
+
+	/** with {@link #ANCHORED_BAND}, on an absolute container: "body" or "paper", the foot a drawing placed from its
+	 *  paragraph is moved up to end on where it would pass it, Word's rule in mode 15 and in modes 12 and 14
+	 *  (fop/CR-100; WordLayoutFixups.markKeepOnPage).  @since 17.3.9 */
+	public static final String KEEP_ON_PAGE = "keep-on-page";
 }

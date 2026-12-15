@@ -347,7 +347,18 @@ public final class FopCapabilities {
 		 *  ({@code org.apache.fop.fonts.ExactAdvances}, {@code WordWidthsLazyFont.getExactWidth}): the line takes the
 		 *  next word iff its spaces need at most 25% exactly, as Word does (fork fop/CR-090).  docx4j writes nothing
 		 *  for it; the renderer asks the font.  @since 17.3.9 */
-		EXACT_ADVANCES("exact-advances");
+		EXACT_ADVANCES("exact-advances"),
+		/** {@code docx4j:keep-on-page} on an absolute block-container marked {@code docx4j:anchored-band="word"} (fork
+		 *  fop/CR-100, serving fop/CR-096 phase 1): a wrapped drawing placed from its paragraph whose foot would pass
+		 *  the page's is moved up to end on it, its anchor staying on its page unless the anchor's own line falls in
+		 *  the moved band: {@code body}, the body's foot, Word's rule in mode 15; {@code paper}, the paper's edge, its
+		 *  rule in modes 12 and 14, where a box past the body's foot but short of the paper stays, drawn across the
+		 *  foot (rounds floats0, floats1 and phase1, Word for Windows and Word for Mac alike:
+		 *  {@code docx4j-layout-fidelity/tools/word_float_probes.py}).  With it docx4j also writes a wide wrapped box
+		 *  at a paragraph offset as such an obstacle, where it reserved the box's height in the flow
+		 *  ({@link WordLayoutFixups#WIDE_BOX_AS_OBSTACLE}).  Without it docx4j writes no marker, and every box is
+		 *  placed as before.  @since 17.3.9 */
+		OBSTACLE_KEEP_ON_PAGE("obstacle-keep-on-page");
 
 		private final String key;
 

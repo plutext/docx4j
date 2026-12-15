@@ -32,7 +32,10 @@ import org.junit.Test;
 /**
  * The attributes docx4j writes for the renderer's Word layout are the ones the renderer registers (CR-071 section
  * 4): docx4j's {@link WordLayoutElementMapping} and the docx4j FO renderer's
- * {@code org.apache.fop.layoutmgr.word.WordLayoutElementMapping} name the same namespace and attributes.
+ * {@code org.apache.fop.layoutmgr.word.WordLayoutElementMapping} name the same namespace and attributes.  An attribute
+ * of a capability the renderer on the classpath doesn't have yet (docx4j writes it only where the capability is) is
+ * docx4j's alone until docx4j builds on the release that has it: {@code keep-on-page}, of
+ * {@code obstacle-keep-on-page} (docx4j-fo-renderer 2.12-docx4j.5, fop/CR-100).
  */
 public class WordLayoutAttributesTest {
 
@@ -40,7 +43,11 @@ public class WordLayoutAttributesTest {
 	public void docx4jAndTheRendererNameTheSameAttributes() throws Exception {
 		Assume.assumeTrue("the renderer carries no Word layout", FopCapabilities.has(FopCapabilities.Capability.WORD_LAYOUT));
 		Map<String, Object> renderer = constants(Class.forName("org.apache.fop.layoutmgr.word.WordLayoutElementMapping"));
-		assertEquals(renderer, constants(WordLayoutElementMapping.class));
+		Map<String, Object> docx4j = constants(WordLayoutElementMapping.class);
+		if (!FopCapabilities.has(FopCapabilities.Capability.OBSTACLE_KEEP_ON_PAGE)) {
+			assertEquals("keep-on-page", docx4j.remove("KEEP_ON_PAGE"));
+		}
+		assertEquals(renderer, docx4j);
 	}
 
 	private static Map<String, Object> constants(Class<?> c) throws IllegalAccessException {
