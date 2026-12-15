@@ -157,7 +157,10 @@ register's cause entry. In summary:
     the theme's 游明朝, 游ゴシック and 等线 are known by their English names. `ThemelessScriptFontsTest` builds the
     ten probes and holds Word's faces, on both FO pathways. Not measured: Arabic or Hebrew text in a run with neither
     `w:rtl` nor `w:cs` under these defaults (docx4j: the ascii font, from CR-016's fonts-hebrew-no-cs), and Thai
-    (Word drew Leelawadee UI in all ten, the theme's Cordia New in none).
+    (Word drew Leelawadee UI in all ten, the theme's Cordia New in none). Also docx4j's reading, not measured (core-ts,
+    2026-12-15, against check 85): a `w:cs` run without `w:rtl` set in Times New Roman (check 85's right-to-left
+    paragraphs had `w:bidi` and `w:rtl` only, never `w:cs`); and the ja-JP default, which is one installation's (its
+    save wrote `w:eastAsia="ja-JP"`; another may differ, which `docx4j.fonts.defaultEastAsiaLanguage` allows for).
 
 ## 2. What docx4j does (faf743a5a, the corpus font set)
 
