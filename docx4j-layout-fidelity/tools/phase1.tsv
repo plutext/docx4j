@@ -1,0 +1,46 @@
+set	file	note
+phase1	fz141-several-stacked	several: anchor at 648.6; 60 tall, 20 and 90 below it (the second to 798.6)
+phase1	fz142-several-stacked-5	several: anchor at 619.3; 60 tall, 25.56 and 95.56 below (the second to 774.9)
+phase1	fz143-several-side-by-side	several: anchor at 648.6; 150 x 100, at the left 40 below, at the right 60 below
+phase1	fz144-several-four	several: anchor at 663.3; four 100 x 60 at the left, 0, 70, 140 and 210 below it
+phase1	fz145-several-one-above	several: anchor at 458.2; 60 tall, 100 below (fits) and 280 below (to 798.2)
+phase1	fz146-several-one-above-rev	several: as fz145, the box across the foot first in the paragraph
+phase1	fz147-space-moved-b0-a0	space: anchor line 648.6, before 0, the previous line's after 0; box 40 below
+phase1	fz148-space-moved-b20-a0	space: anchor line 648.6, before 20, the previous line's after 0; box 60 below
+phase1	fz149-space-moved-b40-a0	space: anchor line 648.6, before 40, the previous line's after 0; box 80 below
+phase1	fz150-space-moved-b0-a12	space: anchor line 648.6, before 0, the previous line's after 12; box 40 below
+phase1	fz151-space-moved-b20-a12	space: anchor line 648.6, before 20, the previous line's after 12; box 60 below
+phase1	fz152-space-moved-b40-a12	space: anchor line 648.6, before 40, the previous line's after 12; box 80 below
+phase1	fz153-space-fits-b0-a0	space: anchor line 355.7, before 0, the previous line's after 0; box 40 below
+phase1	fz154-space-fits-b20-a0	space: anchor line 355.7, before 20, the previous line's after 0; box 60 below
+phase1	fz155-space-fits-b40-a0	space: anchor line 355.7, before 40, the previous line's after 0; box 80 below
+phase1	fz156-space-fits-b0-a12	space: anchor line 355.7, before 0, the previous line's after 12; box 40 below
+phase1	fz157-space-fits-b20-a12	space: anchor line 355.7, before 20, the previous line's after 12; box 60 below
+phase1	fz158-space-fits-b40-a12	space: anchor line 355.7, before 40, the previous line's after 12; box 80 below
+phase1	fz159-follows-table	follows: fz68 (the box moved up to 669.9), then a table of five rows, a paragraph
+phase1	fz160-follows-table-room	follows: as fz159, the box 66 tall, 100 below (to 703.9 moved: two rows' room)
+phase1	fz161-follows-narrow-table-300	follows: as fz159, the box 100 wide, the table 300 wide (fits beside it)
+phase1	fz162-mode12-past-10	mode 12: fz11's box, its foot 10 past the body's foot (679.9 to 779.9)
+phase1	fz163-mode12-past-40	mode 12: fz11's box, its foot 40 past the body's foot (709.9 to 809.9)
+phase1	fz164-mode12-past-70	mode 12: fz11's box, its foot 70 past the body's foot (739.9 to 839.9)
+phase1	fz165-mode12-paper-10	mode 12: fz11's box, its foot 10 past the paper's edge (751.9 to 851.9)
+phase1	fz166-mode12-paper-40	mode 12: fz11's box, its foot 40 past the paper's edge (781.9 to 881.9)
+phase1	fz167-mode12-between	mode 12: fz11's box, 60 tall, between the two feet (775 to 835)
+phase1	fz168-mode14-past-10	mode 14: fz11's box, its foot 10 past the body's foot (679.9 to 779.9)
+phase1	fz169-mode14-past-40	mode 14: fz11's box, its foot 40 past the body's foot (709.9 to 809.9)
+phase1	fz170-mode14-past-70	mode 14: fz11's box, its foot 70 past the body's foot (739.9 to 839.9)
+phase1	fz171-mode14-paper-10	mode 14: fz11's box, its foot 10 past the paper's edge (751.9 to 851.9)
+phase1	fz172-mode14-paper-40	mode 14: fz11's box, its foot 40 past the paper's edge (781.9 to 881.9)
+phase1	fz173-mode14-between	mode 14: fz11's box, 60 tall, between the two feet (775 to 835)
+phase1	fz174-kept-band-mode15	kept: keepLines from 680 (6 lines; 12 beside the band, 682 to 800); mode 15
+phase1	fz175-kept-heading-mode15	kept: fz174, a keepNext heading line before it (665.35); mode 15
+phase1	fz176-kept-band-mode14	kept: keepLines from 680 (6 lines; 12 beside the band, 682 to 800); mode 14
+phase1	fz177-kept-heading-mode14	kept: fz176, a keepNext heading line before it (665.35); mode 14
+phase1	fz178-kept-own-box-mode15	kept: fz174, the box anchored in the kept paragraph, 2 below its top; mode 15
+phase1	fz179-kept-own-box-mode14	kept: fz174, the box anchored in the kept paragraph, 2 below its top; mode 14
+phase1	fz180-unkept-band-mode15	kept: fz174 without w:keepLines (control)
+phase1	fz181-note-none	note: rq01 (a shape 100 x 40 at 750 to 790, anchored in P01), no note (control)
+phase1	fz182-note-3	note: rq01, a footnote of three lines cited at the end of P05
+phase1	fz183-note-10	note: rq01, a footnote of ten lines cited at the end of P05
+phase1	fz184-note-3-raised	note: fz182, the shape 691.3 to 731.3 (across 711.3, the foot it leaves)
+phase1	fz185-note-10-raised	note: fz183, the shape 588.8 to 628.8 (across 608.8)

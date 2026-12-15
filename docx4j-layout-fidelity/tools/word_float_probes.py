@@ -207,10 +207,99 @@ I. A band moved by its own wrap: a picture 40 above its paragraph, the paragraph
 J. fz140  a header's picture mid-column, 150 at each side
                                               three lines in two segments (72 to 213, from 382.3), then full width
 
-usage: word_float_probes.py <staging dir> [floats1]
+The round phase1 (CASES2, fz141 to fz185; Word for Mac, one fresh Word a probe, and Word for Windows (16.0.20326.20440,
+the C2255, through the bridge), 2026-12-15): the probes P1 to P6 which the fork's CR-096 phase 1 (Word's move up, the
+deferral narrowed to the anchor's line meeting the moved band) asked for.  The SAME on both for every one of the 45
+probes - each page count, each line's text, on the same page at the same baseline to 0.30 pt and the same start to
+0.22 pt, each shape and each table's shading to 0.22 pt - so the numbers below are both Words'.  Every shape here is
+allowOverlap 1; allowOverlap 0 is not probed.  Windows' re-saves keep every offset as written (a moved box's move is
+not saved) and add a VML fallback; in mode 12 (fz162 to fz167) its save raised the Compatibility Checker (shapes
+converted; the bridge pressed Continue) and the shapes are VML alone, at the written offsets.  The PDFs come from a
+fresh open.  What this round changed from the fork's list: P1 (c)'s "100pt boxes" are 100 wide and 60 tall (100 tall
+would overlap at 70 apart; full width at 0 below is fz80), and fz142, fz146 are added; P2 holds the anchor's line at
+fz68's place (the spacing taken literally puts it in the moved band, fz69) with the box 40 + space-before below, and
+adds the controls fz153 to fz158; P3 adds fz160, fz161; P4's "100 past the foot, short of the paper" can't be with a
+bottom margin of 72, so 10, 40 and 70, and "between" is added; P5's band is page-placed (a paragraph's box would move
+up in mode 15), its kept paragraph six break-ended segments (natural text wrapped within 4 pt of the edge), and it
+adds fz178 to fz180; P6 adds fz184, fz185 (as asked, rq01's band lies wholly in the note's area).
+P1. Several square boxes in one paragraph near the foot (the anchor's line at 660.0 unless said)
+  fz141  full width, 60 tall, 20 and 90 below the anchor (at 648.6)
+                                              the upper stays (668.6 to 728.6); the lower (to 798.6) is moved up to
+                                              709.9 to 769.9, over the upper; no line after the anchor on page 1
+  fz142  the same from 619.3, the lower only 5 past the foot (to 774.9)
+                                              the upper stays (644.9 to 704.9); the lower to 709.9 to 769.9
+  fz143  150 x 100, left and right, 18.7 and 38.7 past the foot
+                                              both to 669.9 to 769.9; seven lines between them from x 231.0 (674.6 to
+                                              762.5)
+  fz144  four 100 x 60 at the left, 0, 70, 140, 210 below the anchor (663.3)
+                                              the first (fits) stays at 663.3 to 723.3; the second (across the foot),
+                                              third (across the paper's edge) and fourth (wholly past the paper) are
+                                              each moved to 709.9 to 769.9, one over another; the anchor's line (674.6)
+                                              and six lines to 762.5 beside them from x 181.0
+  fz145, fz146  full width, 60 tall, 100 and 280 below the anchor (469.4); the run order reversed in fz146
+                                              the same: the first stays (558.2 to 618.2), the second to 709.9 to
+                                              769.9; lines to 542.6, then from 629.5 to 702.7
+      so every box whose foot would pass the body's foot is moved up to end on it, each on its own, whatever the run
+      order; a box that fits stays, and a moved box may cover it; the anchor, its line above the moved bands, stays
+P2. The anchor's space-before (0, 20, 40) and the space-after of the line before it (0, 12): fz68's box (full width,
+    100 tall), 40 + space-before below the anchor paragraph's top
+  fz147 .. fz152  the anchor's line top held at 648.6   669.9 to 769.9 in all six: the body's foot; the anchor stays
+  fz153 .. fz158  the same at 355.7 (the box fits)   395.67 in all six: the offset counts from the top of the
+                                              anchor's space-before, not from its line, and not from the space-after
+                                              before it
+      so a moved box ends on the body's foot whatever its anchor's spacing: bench 63db0bebfc's 20 pt is not Word's
+  with an after of 12 and a before of 20 or 40 (fz151, fz152, fz157, fz158) the gap between the two paragraphs is the
+      before alone (20, 40; fz156: 12 with no before), not the sum: the anchor's line 12 higher than this generator
+      placed it (355.0, not 367.0; 647.8 and 648.0, where P01 then fits above the band, 662.6).  The larger of the two,
+      or the before: no probe has an after larger than a before
+P3. What follows a moved box (fz68's anchor): a table of five rows, then a paragraph
+  fz159  the box moved to 669.9 to 769.9      the table whole on page 2 (from 72.5), the paragraph after it
+  fz160  the box 66 tall, moved to 703.9 to 769.9   the table from the anchor's foot: r1, r2 on page 1 (663.8 to
+                                              693.6), r3 to r5 opening page 2: the band's top is the table's foot
+  fz161  the box 100 wide (669.9 to 769.9), the table 300 wide   beside it, x 181.4 to 481.0, all five rows from the
+                                              anchor's foot (663.8, above the band's top) to 739.0; the paragraph after
+                                              it (three lines there, two of which fit) to page 2 whole, by its widow
+                                              control
+P4. Modes 12 and 14 (the same, line for line): fz11's box (the anchor at 92.0, full width, 100 tall)
+  fz162 .. fz164, fz168 .. fz170  its foot 10, 40, 70 past the body's foot, short of the paper
+                                              not moved (679.9 to 779.9, 709.9 to 809.9, 739.9 to 839.9); lines to
+                                              674.6, 703.9, 733.2, above its top, the rest on page 2
+  fz165, fz166, fz171, fz172  its foot 10, 40 past the paper's edge
+                                              moved up to the paper's foot: 741.9 to 841.9; lines to 733.2
+  fz167, fz173  60 tall, 775 to 835: between the two feet   not moved; lines to 762.5, as with no box
+      so in modes 12 and 14 only the paper's edge stops a box (fz11, fz72), where mode 15 stops it at the body's foot
+P5. A paragraph with w:keepLines from 680 (six lines at full width, twelve beside the band) and a band 100 wide
+  fz174, fz176  the band page-placed, 682 to 800, from the first line; modes 15 and 14
+                                              the paragraph moved whole to page 2, at full width (from 83.3); page 1
+                                              ends at 660.0; the band stays on page 1
+  fz175, fz177  a w:keepNext heading line before it   the heading goes with it (83.3, the paragraph from 97.9)
+  fz178, fz179  the box anchored in the kept paragraph, 2 below its top; modes 15 and 14
+                                              the paragraph and its box to page 2 together, the box at 74 to 192 (in
+                                              mode 15 not moved up on page 1 first); its lines beside it from x 181,
+                                              K5's second and K6 at full width below it
+  fz180  fz174 without w:keepLines            six lines beside the band from x 181 (to 764.4), then the rest on page 2
+P6. A footnote beside rq01's band (word_region_obstacle_probes.py's label and body: twenty paragraphs of three lines,
+    widows on; the shape 100 x 40 at the left, page-placed; the note's lines Aptos 12 single, cited at P05's end)
+  fz181  no note                              as rq01: lines to 738.2, P15's third carried to page 2
+  fz182, fz183  a note of 3 and 10 lines, the shape at 750 to 790
+                                              the note's area starts at its separator's line: 711.3 and 608.8, the
+                                              body's foot less a line of 14.65 for the separator and each note line
+                                              (its rule at 718.3, 615.8); the body's lines stop there, so none is
+                                              beside the shape: page 1 ends at 664.8 (P14's three lines need 0.8 more,
+                                              and widows carry it whole) and at 577.0.  The note is not set round the
+                                              shape: its lines 2, 3 and 9, 10 run through it from x 72
+  fz184  fz182, the shape at 691.3 to 731.3 (across 711.3)
+                                              P14's second line beside it (694.1, from x 181.0), the last on page 1;
+                                              P14 breaks two and two, page 2 opening with its third at full width
+  fz185  fz183, the shape at 588.75 to 628.75 (across 608.8)
+                                              one line would fit beside it, so widows carry P12 whole: page 1 ends at
+                                              577.0, no line beside it
+      the note's first line meets the raised shape's foot (fz184, fz185) and is not set beside it either
+
+usage: word_float_probes.py <staging dir> [floats1|phase1]
            (writes <staging>/<set>/<file>/, <set>.sha256, <set>.order.txt, and <set>.tsv beside this file; the set
            is floats0 unless named)
-       word_float_probes.py --flat <dir> [floats1]   the docx files alone, for a Word for Mac batch
+       word_float_probes.py --flat <dir> [floats1|phase1]   the docx files alone, for a Word for Mac batch
        word_float_probes.py --raster <pdf> <page> <x0> <y0> <x1> <y1>   the colours of a box's pixels, as shares
        word_float_probes.py --read <pdf dir> [names]
            per probe and page: every text line (baseline, each segment's x extent, the text's start), every fill
@@ -220,6 +309,7 @@ import hashlib, json, os, re, subprocess, sys, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from word_defaults_probes import DECL, W, R, REL, CT_MAIN, CT_STYLES, CT_SETTINGS, CT_THEME, THEMES, styles
 import word_tier2_probes as T
+import word_region_obstacle_probes as RO
 from word_tier2_probes import para, t
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -418,7 +508,7 @@ def package(path, pid, note, body_xml, mode=15, sect=A4, header=None, picture=Fa
             entry('word/media/grey.png', T.png_grey())
 
 
-CASES, CASES1 = [], []      # floats0, floats1: name, note, body, keyword arguments of package
+CASES, CASES1, CASES2 = [], [], []      # floats0, floats1, phase1: name, note, body (or a writer), package's keywords
 INTO = [CASES]
 
 
@@ -685,11 +775,13 @@ INTO[0] = CASES1
 BREAK = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
 
 
-def down_to(top, start=TOP):
-    """One-line paragraphs, then an empty one of an exact height, so that the next paragraph's top is `top`"""
+def down_to(top, start=TOP, run=''):
+    """One-line paragraphs, then an empty one of an exact height, so that the next paragraph's top is `top`; the
+    first line holds `run`"""
     n = int((top - start - 15) // LINE)
-    return lines('F', n) + para('', f'<w:spacing w:before="0" w:after="0" w:line="{tw(top - start - n * LINE)}" '
-                                    'w:lineRule="exact"/>')
+    head = lines('F', n) if not run else para(run + t('F01 one line of text.'), SINGLE) + lines('F', n - 1, first=2)
+    return head + para('', f'<w:spacing w:before="0" w:after="0" w:line="{tw(top - start - n * LINE)}" '
+                           'w:lineRule="exact"/>')
 
 
 def one_cell(content, width=250.0):
@@ -937,13 +1029,206 @@ case('fz140-header-both-sides', 'header: a square picture 151.3 x 40 mid-column,
      lines('P', 5), picture=True,
      header=para(picture(140, x=MARGIN + 150, w=COL - 300, h=40.0) + t('Header. ' + LONG + ' ' + LONG), SINGLE))
 
-SETS = {SET: CASES, 'floats1': CASES1}
+
+# ==== the round phase1 (2026-12-15): what the fork's CR-096 phase 1 (Word's move up; the deferral narrowed to the
+# anchor's line meeting the moved band) asked of Word first: P1 several boxes in one paragraph near the foot, P2 the
+# anchor's spacing against the move up, P3 what follows a moved box, P4 the trigger in modes 12 and 14, P5 a kept
+# paragraph beside a band at the foot, P6 a footnote beside rq01's band
+INTO[0] = CASES2
+AFTER_K = [TOP + k * LINE for k in range(60)]       # the top of the anchor after k one-line paragraphs
+
+
+def spacing(before=0.0, after=0.0):
+    return f'<w:spacing w:before="{tw(before)}" w:after="{tw(after)}" w:line="240" w:lineRule="auto"/>'
+
+
+# ---- P1: several square boxes in one paragraph near the foot (full width unless said; the fork defers one box)
+def several(before, boxes, after=20):
+    """`before` lines, the anchor's line holding a box for each of `boxes` (shape()'s keywords), `after` lines"""
+    return (lines('F', before) + para(''.join(shape(k, **kw) for k, kw in enumerate(boxes, 1)) + t('ANCHOR line.'),
+                                      SINGLE) + lines('P', after))
+
+
+case('fz141-several-stacked', 'several: anchor at 648.6; 60 tall, 20 and 90 below it (the second to 798.6)',
+     several(38, [dict(y=20.0, h=60.0), dict(y=90.0, h=60.0)]))
+case('fz142-several-stacked-5', 'several: anchor at 619.3; 60 tall, 25.56 and 95.56 below (the second to 774.9)',
+     several(36, [dict(y=25.56, h=60.0), dict(y=95.56, h=60.0)]))
+case('fz143-several-side-by-side', 'several: anchor at 648.6; 150 x 100, at the left 40 below, at the right 60 below',
+     several(38, [dict(w=150.0, y=40.0), dict(x=MARGIN + COL - 150, w=150.0, y=60.0)]))
+case('fz144-several-four', 'several: anchor at 663.3; four 100 x 60 at the left, 0, 70, 140 and 210 below it',
+     several(39, [dict(w=100.0, h=60.0, y=70.0 * k) for k in range(4)]))
+case('fz145-several-one-above', 'several: anchor at 458.2; 60 tall, 100 below (fits) and 280 below (to 798.2)',
+     several(25, [dict(y=100.0, h=60.0), dict(y=280.0, h=60.0)]))
+case('fz146-several-one-above-rev', 'several: as fz145, the box across the foot first in the paragraph',
+     several(25, [dict(y=280.0, h=60.0), dict(y=100.0, h=60.0)]))
+
+
+# ---- P2: the anchor's space-before, and the space-after of the line before it, against the move up (fz68's box)
+def spaced(n, line_top, before, after):
+    """The line before the anchor (`after` below it) and the anchor (`before` above it), placed so that the anchor's
+    line top is `line_top`; fz68's box (full width, 100 tall) 40 + `before` below the anchor paragraph's top: 40
+    below the line's top where the offset counts from the space-before's top, 40 + `before` where from the line's"""
+    return (down_to(line_top - before - after - LINE) + para(t('BEFORE line.'), spacing(after=after))
+            + para(shape(n, y=40.0 + before) + t('ANCHOR line.'), spacing(before=before)) + lines('P', 20))
+
+
+n = 147
+for kind, line_top in (('moved', AFTER_K[38]), ('fits', AFTER_K[18])):
+    for after in (0, 12):
+        for before in (0, 20, 40):
+            case(f'fz{n}-space-{kind}-b{before}-a{after}',
+                 f'space: anchor line {line_top:.1f}, before {before}, the previous line\'s after {after}; '
+                 f'box {40 + before} below', spaced(n, line_top, before, after))
+            n += 1
+
+
+# ---- P3: what follows a box moved up: a table of five rows, then a paragraph (bench 49fe5bd42a)
+def table5(width):
+    """A table in the flow: one column `width` wide, five rows, shaded orange"""
+    return (f'<w:tbl><w:tblPr><w:tblW w:w="{tw(width)}" w:type="dxa"/>{borders()}<w:tblLayout w:type="fixed"/>'
+            f'</w:tblPr><w:tblGrid><w:gridCol w:w="{tw(width)}"/></w:tblGrid>'
+            + ''.join(f'<w:tr><w:tc><w:tcPr><w:tcW w:w="{tw(width)}" w:type="dxa"/><w:shd w:val="clear" '
+                      f'w:color="auto" w:fill="{ORANGE}"/></w:tcPr>{para(t(x), SINGLE)}</w:tc></w:tr>'
+                      for x in ('r1', 'r2', 'r3', 'r4', 'r5')) + '</w:tbl>')
+
+
+def follows(n, h, offset, w=COL, table_w=COL):
+    """fz68's anchor (648.6) and a box `w` x `h`, `offset` below it; then the table and a paragraph"""
+    return (lines('F', 38) + para(shape(n, y=offset, w=w, h=h) + t('ANCHOR line.'), SINGLE) + table5(table_w)
+            + para(t('AFTER the table. ' + LONG), SINGLE) + lines('P', 10))
+
+
+case('fz159-follows-table', 'follows: fz68 (the box moved up to 669.9), then a table of five rows, a paragraph',
+     follows(159, 100.0, 40.0))
+case('fz160-follows-table-room', 'follows: as fz159, the box 66 tall, 100 below (to 703.9 moved: two rows\' room)',
+     follows(160, 66.0, 100.0))
+case('fz161-follows-narrow-table-300', 'follows: as fz159, the box 100 wide, the table 300 wide (fits beside it)',
+     follows(161, 100.0, 40.0, w=100.0, table_w=300.0))
+
+# ---- P4: the trigger in modes 12 and 14: fz11's box (anchor at 92.0, full width, 100 tall), its foot past the
+# body's foot short of the paper, past the paper's edge; and a box 60 tall wholly between the body's foot and the
+# paper's (fz11 at mode 14: not moved; fz72: moved to the paper's foot)
+n = 162
+for mode in (12, 14):
+    for what, offset, h, note in (
+            ('past-10', 587.9, 100.0, 'its foot 10 past the body\'s foot (679.9 to 779.9)'),
+            ('past-40', 617.9, 100.0, 'its foot 40 past the body\'s foot (709.9 to 809.9)'),
+            ('past-70', 647.9, 100.0, 'its foot 70 past the body\'s foot (739.9 to 839.9)'),
+            ('paper-10', 659.9, 100.0, 'its foot 10 past the paper\'s edge (751.9 to 851.9)'),
+            ('paper-40', 689.9, 100.0, 'its foot 40 past the paper\'s edge (781.9 to 881.9)'),
+            ('between', 683.0, 60.0, '60 tall, between the two feet (775 to 835)')):
+        case(f'fz{n}-mode{mode}-{what}', f'mode {mode}: fz11\'s box, {note}', box(n, offset, h=h), mode=mode)
+        n += 1
+
+# ---- P5: a paragraph with w:keepLines beside a band 100 wide across the foot: six segments of 401 pt, one line
+# each at full width, two each beside the band (the column 342.3 there); its top at 680, so that its six full-width
+# lines end at 767.9, above the foot
+SEGMENTS = [f'K{k} ' + ' '.join(LONG.split()[:17]) for k in range(1, 7)]
+KEEP_BAND = dict(w=100.0, h=118.0)                  # 682 to 800 on the page, or 2 below the kept paragraph's top
+
+
+def kept(n, heading=False, keep=True, own=False):
+    """The band page-placed (682 to 800) and anchored in the first line, or (`own`) anchored in the kept paragraph;
+    a w:keepNext heading line before the kept paragraph (`heading`); w:keepLines on it (`keep`)"""
+    band = shape(n, v_from='page', y=682.0, **KEEP_BAND)
+    body = ''.join(('<w:r><w:br/></w:r>' if k else '') + t(s) for k, s in enumerate(SEGMENTS))
+    p = para((shape(n, y=2.0, **KEEP_BAND) if own else '') + body, ('<w:keepLines/>' if keep else '') + SINGLE)
+    head = down_to(680.0 - LINE if heading else 680.0, run='' if own else band)
+    if heading:
+        head += para(t('HEADING kept with the next.'), '<w:keepNext/>' + SINGLE)
+    return head + p + lines('P', 15)
+
+
+n = 174
+for mode in (15, 14):
+    case(f'fz{n}-kept-band-mode{mode}', f'kept: keepLines from 680 (6 lines; 12 beside the band, 682 to 800); '
+         f'mode {mode}', kept(n), mode=mode)
+    case(f'fz{n + 1}-kept-heading-mode{mode}', f'kept: fz{n}, a keepNext heading line before it (665.35); mode {mode}',
+         kept(n + 1, heading=True), mode=mode)
+    n += 2
+for mode in (15, 14):
+    case(f'fz{n}-kept-own-box-mode{mode}', f'kept: fz174, the box anchored in the kept paragraph, 2 below its top; '
+         f'mode {mode}', kept(n, own=True), mode=mode)
+    n += 1
+case('fz180-unkept-band-mode15', 'kept: fz174 without w:keepLines (control)', kept(180, keep=False))
+
+# ---- P6: a footnote beside rq01's band: word_region_obstacle_probes.py's rq01 (twenty paragraphs of three lines,
+# widows on, under that generator's label; a square shape 100 x 40 at the left, page-placed at 750 to 790, anchored
+# in P01), and a footnote of 3 or 10 one-line paragraphs (Aptos 12 single, as the body) cited at P05's end
+CT_FOOTNOTES = 'application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml'
+
+
+def add_footnote(path, k):
+    """Gives a package a footnote of k one-line paragraphs cited at the end of P05, and the two separators as Word
+    writes them (settings list them in w:footnotePr, before w:compat)"""
+    def sep(kind, i):
+        return (f'<w:footnote w:type="{kind}" w:id="{i}"><w:p><w:pPr>{SINGLE}</w:pPr><w:r><w:{kind}/></w:r></w:p>'
+                '</w:footnote>')
+    sup = '<w:rPr><w:vertAlign w:val="superscript"/></w:rPr>'
+    note = ''.join(para((f'<w:r>{sup}<w:footnoteRef/></w:r>' + t(f' Note line 1 of {k}.')) if j == 1
+                        else t(f'Note line {j} of {k}.'), SINGLE) for j in range(1, k + 1))
+    with zipfile.ZipFile(path) as z:
+        parts = [(i.filename, z.read(i.filename)) for i in z.infolist()]
+    with zipfile.ZipFile(path, 'w') as z:
+        def entry(name, data):
+            i = zipfile.ZipInfo(name, (2026, 12, 15, 0, 0, 0))
+            i.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(i, data if isinstance(data, bytes) else data.encode('utf-8'))
+        for name, data in parts:
+            x = data.decode('utf-8') if name.endswith(('.xml', '.rels')) else data
+            if name == '[Content_Types].xml':
+                x = x.replace('</Types>', '<Override PartName="/word/footnotes.xml" '
+                                          f'ContentType="{CT_FOOTNOTES}"/></Types>')
+            elif name == 'word/_rels/document.xml.rels':
+                x = x.replace('</Relationships>', f'<Relationship Id="rIdFn" Type="{REL}footnotes" '
+                                                  'Target="footnotes.xml"/></Relationships>')
+            elif name == 'word/settings.xml':
+                assert x.count('<w:compat>') == 1
+                x = x.replace('<w:compat>', '<w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr>'
+                                            '<w:compat>')
+            elif name == 'word/document.xml':
+                at = x.index('</w:p>', x.index('>P05 '))
+                x = x[:at] + f'<w:r>{sup}<w:footnoteReference w:id="1"/></w:r>' + x[at:]
+            entry(name, x)
+        entry('word/footnotes.xml', f'{DECL}<w:footnotes xmlns:w="{W}" xmlns:r="{R}">{sep("separator", -1)}'
+              f'{sep("continuationSeparator", 0)}<w:footnote w:id="1">{note}</w:footnote></w:footnotes>')
+
+
+def noted(n, k, top=750.0):
+    """rq01 with its shape's top at `top`, and a footnote of k lines (none where k is 0)"""
+    def write_noted(f, pid, note):
+        RO.w_plain(RO.B, RO.shape(n, 'square', top=top, height=40.0, width=100.0))(f, pid, note)
+        if k:
+            add_footnote(f, k)
+    return write_noted
+
+
+# the measured foot the note should leave: the body's foot less the separator's line and the note's lines
+RAISED = {k: FOOT - (k + 1) * LINE for k in (3, 10)}
+case('fz181-note-none', 'note: rq01 (a shape 100 x 40 at 750 to 790, anchored in P01), no note (control)',
+     noted(1, 0))
+case('fz182-note-3', 'note: rq01, a footnote of three lines cited at the end of P05', noted(1, 3))
+case('fz183-note-10', 'note: rq01, a footnote of ten lines cited at the end of P05', noted(1, 10))
+case('fz184-note-3-raised', f'note: fz182, the shape {RAISED[3] - 20:.1f} to {RAISED[3] + 20:.1f} (across '
+     f'{RAISED[3]:.1f}, the foot it leaves)', noted(1, 3, RAISED[3] - 20))
+case('fz185-note-10-raised', f'note: fz183, the shape {RAISED[10] - 20:.1f} to {RAISED[10] + 20:.1f} (across '
+     f'{RAISED[10]:.1f})', noted(1, 10, RAISED[10] - 20))
+
+SETS ={SET: CASES, 'floats1': CASES1, 'phase1': CASES2}
+
+
+def write(f, name, note, body_xml, kw):
+    """The probe's docx: package()'s, or its own writer's"""
+    if callable(body_xml):
+        body_xml(f, name.split('-')[0], note)
+    else:
+        package(f, name.split('-')[0], note, body_xml, **kw)
 
 
 def flat(out, which=SET):
     os.makedirs(out, exist_ok=True)
     for name, note, body_xml, kw in SETS[which]:
-        package(os.path.join(out, name + '.docx'), name.split('-')[0], note, body_xml, **kw)
+        write(os.path.join(out, name + '.docx'), name, note, body_xml, kw)
     print(len(SETS[which]), 'files in', out)
 
 
@@ -955,7 +1240,7 @@ def build(staging, SET=SET):
         d = os.path.join(staging, SET, name)
         os.makedirs(d, exist_ok=True)
         f = os.path.join(d, name + '.docx')
-        package(f, name.split('-')[0], note, body_xml, **kw)
+        write(f, name, note, body_xml, kw)
         j = os.path.join(d, 'job.json')
         with open(j, 'w', newline='') as out:
             json.dump({'verb': 'save', 'input': name + '.docx', 'timeoutSeconds': 300, 'formats': ['docx', 'pdf']}, out)
