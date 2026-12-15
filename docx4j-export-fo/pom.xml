@@ -21,13 +21,11 @@
 		     the docx4j FO renderer (an upstream-tracking fork of Apache FOP 2.12 with hooks for
 		     the Word layout rules); -Papache-fop builds against Apache FOP 2.12 instead.  Both
 		     are supported at runtime: FopCapabilities probes which one is present and the
-		     hook-dependent rules fall back on Apache FOP.
-		     2.12-docx4j.5 is not released yet (Jason, 2026-12-15): the snapshot until it is, which
-		     must be in the local repository (the fork's mvn install) or Central's snapshots. -->
+		     hook-dependent rules fall back on Apache FOP. -->
 		<fo.renderer.groupId>org.docx4j</fo.renderer.groupId>
 		<fo.renderer.artifactId>docx4j-fo-renderer</fo.renderer.artifactId>
 		<fo.renderer.events.artifactId>docx4j-fo-renderer-events</fo.renderer.events.artifactId>
-		<fo.renderer.version>2.12-docx4j.5-SNAPSHOT</fo.renderer.version>
+		<fo.renderer.version>2.12-docx4j.4</fo.renderer.version>
 	</properties>
 	  
 	
