@@ -421,6 +421,12 @@ baseline 576.2).  The box's foot d past the footer's top (B: past the stated foo
   moved enough (its top in that line already) takes its anchor to the next page, unless the anchor is the page's
   first paragraph, when it stays where placed, past the foot (11783).  The section break, the box's height and a box
   beside it don't matter.
+  Word for Windows (16.0.20326.20440, the C2255, bridge 2026-12-16 07:42 to 08:00; all 45 silent) agrees on every
+  probe's rule: the same boxes moved, the same not, fz304 and fz305's anchors on page 2; its boxes 0.01 higher and its
+  PAGE baseline 576.5 (the Mac's 576.2).  Five differ by under a point, all VML: at offset 0 drawn 0.74 lower (fz300,
+  fz301: 36.10); moved, 0.5 to 0.76 lower (fz302 52.35 to 565.10, 0.49 short of the foot; fz303 stopped at 50.50 where
+  the Mac's at 50.00, the lines' pitch the same; fz306 465.10 to 565.10).  DrawingML is the same on both (fz309 50.40 to
+  565.60).
 
 usage: word_float_probes.py <staging dir> [floats1|phase1|phase1b|sizes1|footslack1|footslack2]
            (writes <staging>/<set>/<file>/, <set>.sha256, <set>.order.txt, and <set>.tsv beside this file; the set
