@@ -134,7 +134,7 @@ Changes in Version 17.3.9
 
 ### Bump deps
 
-    org.docx4j:docx4j-fo-renderer ................................   2.12-docx4j.3 -> 2.12-docx4j.4
+    org.docx4j:docx4j-fo-renderer ................................   2.12-docx4j.3 -> 2.12-docx4j.5-SNAPSHOT (2.12-docx4j.5 at release)
 
 Version 17.3.8
 ===============
