@@ -428,10 +428,23 @@ baseline 576.2).  The box's foot d past the footer's top (B: past the stated foo
   the Mac's at 50.00, the lines' pitch the same; fz306 465.10 to 565.10).  DrawingML is the same on both (fz309 50.40 to
   565.60).
 
-usage: word_float_probes.py <staging dir> [floats1|phase1|phase1b|sizes1|footslack1|footslack2]
+The round celltable1 (CASES7, fz310 to fz319; run 2026-12-16, Word for Mac; plan step 2, fop CR-096 §8's 1d80defeab): a
+floating table (two rows, shaded BDD7EE, 214 wide in a cell whose text is 214.25) heading the second row's first cell of
+an outer 2x2 table, three one-line paragraphs after it in the cell.  The second row's top 122.88 (fz311's table).  Read:
+  fz311, fz312, fz310, fz313  vertAnchor page, tblpY 0, 10, 39.05, 80     the table's top 122.88, 132.72, 161.76, 202.8:
+                the cell's top plus tblpY; the paragraphs that fit wholly above it there (none, none, two, three: 133.7,
+                148.3 at 39), the rest below it (203.3); the row grown round it
+  fz314, fz315  vertAnchor margin, text, tblpY 39.05                       as page (161.76): in a cell all three are the cell
+  fz316  page 39.05, 120 wide (room beside)       161.76; lines 1 and 2 above, line 3 beside it (x 193.22, 163.0)
+  fz317  page 39.05, a paragraph before it in the cell                    161.76: still from the cell's top; that paragraph and
+                line 1 above, lines 2 and 3 below
+  fz318  horzAnchor page tblpX 0                  x 72.96 (margin: 73.2): from the cell, not the page's edge
+  fz319  no tblOverlap                           as fz310
+
+usage: word_float_probes.py <staging dir> [floats1|phase1|phase1b|sizes1|footslack1|footslack2|celltable1]
            (writes <staging>/<set>/<file>/, <set>.sha256, <set>.order.txt, and <set>.tsv beside this file; the set
            is floats0 unless named)
-       word_float_probes.py --flat <dir> [floats1|phase1|phase1b|sizes1|footslack1|footslack2]   the docx files alone, for a Word for Mac batch
+       word_float_probes.py --flat <dir> [floats1|phase1|phase1b|sizes1|footslack1|footslack2|celltable1]   the docx files alone, for a Word for Mac batch
        word_float_probes.py --raster <pdf> <page> <x0> <y0> <x1> <y1>   the colours of a box's pixels, as shares
        word_float_probes.py --read <pdf dir> [names]
            per probe and page: every text line (baseline, each segment's x extent, the text's start), every fill
@@ -1759,8 +1772,49 @@ for what, before, offset, short, kind, ds in (
              sect=LAND, header=HEAD2, footer=FOOT2, label=False)
         n += 1
 
+# ==== the round celltable1 (2026-12-16, plan step 2, CR-096 §8's 1d80defeab): a floating table nested in a table cell,
+# anchored to the page (tblpY 39.05, horzAnchor margin, tblOverlap never), the cell's first content, its paragraphs
+# after it; Word draws them above the table, which starts 39 below the cell's top, where docx4j put the table at the
+# cell's top and the paragraphs below it.  An outer table of two columns (225.65 each, Word's 5.4 cell margins: a
+# cell's text 214.25 wide), its second row's first cell holding the nested table (shaded BDD7EE, two rows) and three
+# one-line paragraphs; the first row and the paragraph before the table fixed, so the second row's top is known.
+CASES7 = []
+INTO[0] = CASES7
+
+
+def cell_case_body(nested, before_in_cell=False):
+    """'Before the table.', an outer 2x2 table whose second row's first cell holds `nested` and three paragraphs (one
+    before it where said), 'After the table.' and lines after"""
+    cell = ((para(t('Cell before.'), SINGLE) if before_in_cell else '') + nested
+            + para(t('Cell line 1.'), SINGLE) + para(t('Cell line 2.'), SINGLE) + para(t('Cell line 3.'), SINGLE))
+    rows = [[para(t('A1 first row.'), SINGLE), para(t('B1'), SINGLE)], [cell, para(t('B2'), SINGLE)]]
+    return para(t('Before the table.'), SINGLE) + T.table(rows) + para(t('After the table.'), SINGLE) + lines('P', 5)
+
+
+n = 310
+for what, note, kw, width, extra in (
+        ('page39', 'vertAnchor page, tblpY 39 (1d80defeab\'s), full width', dict(vertAnchor='page', tblpY=39.05), 214.0, {}),
+        ('page0', 'vertAnchor page, tblpY 0', dict(vertAnchor='page', tblpY=0.0), 214.0, {}),
+        ('page10', 'vertAnchor page, tblpY 10 (under a line)', dict(vertAnchor='page', tblpY=10.0), 214.0, {}),
+        ('page80', 'vertAnchor page, tblpY 80 (five lines)', dict(vertAnchor='page', tblpY=80.0), 214.0, {}),
+        ('margin39', 'vertAnchor margin, tblpY 39', dict(vertAnchor='margin', tblpY=39.05), 214.0, {}),
+        ('text39', 'vertAnchor text, tblpY 39 (control)', dict(vertAnchor='text', tblpY=39.05), 214.0, {}),
+        ('page39-narrow', 'vertAnchor page, tblpY 39, 120 wide (room beside)', dict(vertAnchor='page', tblpY=39.05), 120.0, {}),
+        ('page39-after', 'vertAnchor page, tblpY 39, a paragraph before it in the cell', dict(vertAnchor='page', tblpY=39.05),
+         214.0, dict(before_in_cell=True)),
+        ('page39-hpage', 'vertAnchor page, tblpY 39, horzAnchor page tblpX 0', dict(vertAnchor='page', tblpY=39.05,
+                                                                               horzAnchor='page', tblpX=0.0), 214.0, {}),
+        ('page39-overlap', 'vertAnchor page, tblpY 39, no tblOverlap', dict(vertAnchor='page', tblpY=39.05), 214.0,
+         dict(overlap_default=True))):
+    overlap = None if extra.get('overlap_default') else 'never'
+    nested = ftable(['Nested row one.', 'Nested row two.'], width, overlap=overlap, **kw)
+    case(f'fz{n}-celltable-{what}', f'celltable: {note}', cell_case_body(nested, extra.get('before_in_cell', False)),
+         expect='the nested table\'s top (its fill) against the second row\'s top (the outer borders); the cell\'s lines '
+                'above or below it; the row\'s height')
+    n += 1
+
 SETS ={SET: CASES, 'floats1': CASES1, 'phase1': CASES2, 'phase1b': CASES3, 'sizes1': CASES4, 'footslack1': CASES5,
-       'footslack2': CASES6}
+       'footslack2': CASES6, 'celltable1': CASES7}
 
 
 def write(f, name, note, body_xml, kw):
