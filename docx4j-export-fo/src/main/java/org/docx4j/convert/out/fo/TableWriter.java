@@ -516,6 +516,16 @@ public class TableWriter extends AbstractTableWriter {
 			}
 		}
 
+		/* as the docx states them, for a table that turns out to be nested in a cell (not known here, as for the grid
+		 * shift), which Word places from the cell (WordLayoutFixups.inCellFloatingTables): "vertAnchor:tblpY:horzAnchor:
+		 * tblpX:tblpXSpec", the offsets in twips.  @since 17.3.9 */
+		tableRoot.setAttribute(WordLayoutFixups.HINT_TBLP_CELL,
+				(tblpPr.getVertAnchor() == null ? "" : tblpPr.getVertAnchor().value()) + ":"
+				+ (tblpPr.getTblpY() == null ? 0 : tblpPr.getTblpY().intValue()) + ":"
+				+ (tblpPr.getHorzAnchor() == null ? "" : tblpPr.getHorzAnchor().value()) + ":"
+				+ (tblpPr.getTblpX() == null ? 0 : tblpPr.getTblpX().intValue()) + ":"
+				+ (tblpPr.getTblpXSpec() == null ? "" : tblpPr.getTblpXSpec().value()));
+
 		// vertical: only a position measured from the page or the margin box takes the
 		// table out of the flow
 		boolean vertPage = org.docx4j.wml.STVAnchor.PAGE.equals(tblpPr.getVertAnchor());

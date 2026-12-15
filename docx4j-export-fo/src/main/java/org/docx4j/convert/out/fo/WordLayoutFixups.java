@@ -205,6 +205,7 @@ public final class WordLayoutFixups {
 		growTextBoxes(doc); // before anchorTextBoxes, which places and wraps a box by its height
 		anchorTextBoxes(doc, compatibilityMode);
 		textBoxStartIndents(doc);
+		inCellFloatingTables(doc); // before the passes below, which would read its tables' hints
 		markTouchingTextAnchored(doc); // before the tables' hints are read and taken off
 		anchorFloatingTables(doc);
 		overlapTouchingTextAnchored(doc);
@@ -3144,9 +3145,12 @@ public final class WordLayoutFixups {
 	 *  "top bottom left right" (topFromText ...), for {@link #wrapAround}.  @since 17.3.3 */
 	public static final String HINT_TBLP_DIST = "docx4j-tblp-dist";
 
+	/** On every floating table: "vertAnchor:tblpY:horzAnchor:tblpX:tblpXSpec" as the docx states them (offsets in
+	 *  twips), for {@link #inCellFloatingTables}.  @since 17.3.9 */
+	public static final String HINT_TBLP_CELL = "docx4j-tblp-cell";
 	private static final String[] TBLP_HINTS = { HINT_TBLP_LEFT, HINT_TBLP_TOP,
 			HINT_TBLP_FRAME, HINT_TBLP_ALIGN, HINT_TBLP_FLOAT, HINT_TBLP_PAD,
-			HINT_TBLP_NARROW, HINT_TBLP_INFLOW_Y, HINT_TBLP_DIST, HINT_TBLP_TEXT };
+			HINT_TBLP_NARROW, HINT_TBLP_INFLOW_Y, HINT_TBLP_DIST, HINT_TBLP_TEXT, HINT_TBLP_CELL };
 
 	/**
 	 * Word positions an anchored picture (wp:anchor) relative to its paragraph,
@@ -4571,6 +4575,114 @@ public final class WordLayoutFixups {
 			}
 			for (String hint : TBLP_HINTS) tbl.removeAttribute(hint);
 		}
+	}
+
+	/**
+	 * A floating table nested in a table cell, with no room beside it, anchored to the page or the margin (or to the text
+	 * where it is the cell's first content): in a cell those are the cell, so Word puts the table {@code tblpY} below
+	 * the cell's top, the cell's paragraphs that fit wholly above it there, and the rest below it; horizontally a
+	 * page-anchored table from the cell too.  Measured on the round celltable1 (Word for Mac, fz310 to fz319): the table
+	 * at the second row's top plus 0, 10, 39.05 and 80 (122.88, 132.72, 161.76, 202.8), page, margin and text anchoring
+	 * alike; the cell's three one-line paragraphs, after the table in the docx, two above it at 39 and all three at 80;
+	 * with a paragraph before it in the cell, still from the cell's top (fz317); horzAnchor page from the cell (fz318,
+	 * 72.96 where docx4j drew it at the page's left edge).  Corpus ndb 1d80defeab's list of representatives, a table
+	 * 39.05 below its cell's top with "REPRESENTANTES COSOC" above it in Word, which docx4j put at the cell's top with
+	 * the heading below it.  The table moves after those paragraphs with the rest of its offset as space before.  Not a
+	 * table with room beside it (18pt or more), whose lines Word sets beside it (fz316); nor where the cell's blocks
+	 * before it or the paragraphs after it can't be measured.  @since 17.3.9
+	 */
+	static void inCellFloatingTables(Document doc) {
+		for (Element tbl : elements(doc, "table")) {
+			String spec = tbl.getAttribute(HINT_TBLP_CELL);
+			if (spec.isEmpty()) continue;
+			tbl.removeAttribute(HINT_TBLP_CELL);
+			Element cell = ancestorCell(tbl);
+			if (cell == null) continue;
+			String[] f = spec.split(":", -1);
+			if (f.length < 5) continue;
+			String vAnchor = f[0], hAnchor = f[2];
+			double y, x;
+			try {
+				y = Integer.parseInt(f[1]) / 20d;
+				x = Integer.parseInt(f[3]) / 20d;
+			} catch (NumberFormatException e) {
+				continue;
+			}
+			double measure = cellContentWidthPt(cell), width = tableWidthPt(tbl);
+			if (measure <= 0 || width <= 0 || measure - width >= 18) continue;
+			// the table with the block round it alone, as one unit among the cell's blocks
+			Element unit = tbl;
+			while (unit.getParentNode() instanceof Element && isFo((Element) unit.getParentNode(), "block")
+					&& onlyChild((Element) unit.getParentNode(), unit)) {
+				unit = (Element) unit.getParentNode();
+			}
+			if (unit.getParentNode() != cell) continue;
+			boolean textAnchored = !"page".equals(vAnchor) && !"margin".equals(vAnchor);
+			double above = 0;
+			boolean first = true;
+			for (Node n = cell.getFirstChild(); n != null && n != unit; n = n.getNextSibling()) {
+				if (!(n instanceof Element)) continue;
+				double h = paragraphHeightPt((Element) n, measure);
+				if (Double.isNaN(h)) { above = Double.NaN; break; }
+				above += (first ? 0 : spaceBeforePt((Element) n)) + h + spacePt((Element) n, "space-after");
+				first = false;
+			}
+			if (Double.isNaN(above) || (textAnchored && !first)) continue;
+			Node after = unit; // the last paragraph that fits above the table
+			double top = above;
+			for (Node n = unit.getNextSibling(); n != null; n = n.getNextSibling()) {
+				if (!(n instanceof Element)) continue;
+				double h = paragraphHeightPt((Element) n, measure);
+				if (Double.isNaN(h)) break;
+				double bottom = top + (top == 0 ? 0 : spaceBeforePt((Element) n)) + h;
+				if (bottom > y + 0.5) break;
+				top = bottom + spacePt((Element) n, "space-after");
+				after = n;
+			}
+			if (after != unit) {
+				cell.removeChild(unit);
+				cell.insertBefore(unit, after.getNextSibling());
+			}
+			if (y - top > 0) {
+				unit.setAttribute("space-before", pt(y - top));
+				unit.setAttribute("space-before.conditionality", "retain");
+			}
+			if ("page".equals(hAnchor) && f[4].isEmpty()) {
+				// written from the page's left edge; in a cell, from the cell's
+				Element rb = regionBody(tbl);
+				if (rb != null && rb.getParentNode() instanceof Element) {
+					double ml = lengthPt(((Element) rb.getParentNode()).getAttribute("margin-left"))
+							+ lengthPt(rb.getAttribute("margin-left"));
+					tbl.setAttribute("start-indent", pt(lengthPt(tbl.getAttribute("start-indent")) + ml));
+				}
+			}
+			for (String hint : TBLP_HINTS) tbl.removeAttribute(hint);
+		}
+	}
+
+	/** A paragraph block's height in a cell of this measure: its lines at its pitch; NaN where it isn't a plain paragraph
+	 *  or can't be measured.  Its space before and after are the caller's.  @since 17.3.9 */
+	private static double paragraphHeightPt(Element para, double measure) {
+		if (!isFo(para, "block") || !para.hasAttribute(HINT_PSTYLE)) return Double.NaN;
+		for (Node n = para.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (n instanceof Element && (isFo((Element) n, "block") || isFo((Element) n, "table")
+					|| isFo((Element) n, "block-container") || isFo((Element) n, "list-block"))) return Double.NaN;
+		}
+		double pitch = linePitchPt(para);
+		if (pitch <= 0) return Double.NaN;
+		String start = para.getAttribute("start-indent").trim();
+		double avail = measure - (start.isEmpty() ? 0 : lengthPt(start)) - lengthPt(para.getAttribute("end-indent"));
+		int lines = para.getTextContent().trim().isEmpty() ? 1 : filledLines(para, avail, lengthPt(para.getAttribute("text-indent")));
+		return lines < 0 ? Double.NaN : lines * pitch;
+	}
+
+	/** Whether child is the block's only element child (and its text is blank). */
+	private static boolean onlyChild(Element block, Element child) {
+		for (Node n = block.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (n instanceof Element && n != child) return false;
+			if (!(n instanceof Element) && n.getTextContent().trim().length() > 0) return false;
+		}
+		return true;
 	}
 
 	/** On the block holding a text-anchored floating table: "group:key" while {@link #markTouchingTextAnchored} and
