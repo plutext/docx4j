@@ -18,6 +18,7 @@
  		
 	xmlns:wordml201011="http://schemas.microsoft.com/office/word/2010/11/wordml"
 	xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml"
+	xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing"
 
 	xmlns:purlw="http://purl.oclc.org/ooxml/wordprocessingml/main"
  	xmlns:purla="http://purl.oclc.org/ooxml/drawingml/main"
@@ -26,7 +27,7 @@
 	xmlns:purlcp="http://purl.oclc.org/ooxml/officeDocument/customProperties"
 	xmlns:purlep="http://purl.oclc.org/ooxml/officeDocument/extendedProperties"
 		
-	version="1.0" exclude-result-prefixes="m java purlw purlep purla purlcp purlwp xalan">	
+	version="1.0" exclude-result-prefixes="m java purlw purlep purla purlcp purlwp xalan wp14">	
         
 <!--  This preprocessor does 3 things:
 
@@ -206,6 +207,16 @@
 	</xsl:template>
 	<xsl:template match="purlw:tblBorders/purlw:end" priority="3">
 		<w:right><xsl:apply-templates select="@*|node()"/></w:right>
+	</xsl:template>
+
+	<!-- A drawing's relative size (wp14:pctWidth, pctHeight) written as a percentage ("40%", strict's form, which some
+	     transitional producers write too) is its thousandths (40000), the form Word writes in transitional and docx4j
+	     binds.  Word reads either (round sizes1, fz243 and fz244: 180.5 wide for 40% of the margin box, both forms);
+	     corpus ndb badc3ff7cc's text box is drawn 259 wide, as Word's re-save (40000) is.  Until 17.3.9 such a value
+	     was 0, and the box drawn at its stored extent. -->
+	<xsl:template match="wp14:pctWidth/text()[contains(., '%')] | wp14:pctHeight/text()[contains(., '%')]"
+	              priority="3">
+		<xsl:value-of select="round(translate(normalize-space(.), '%', '') * 1000)"/>
 	</xsl:template>
 
 	<!-- A drawing of strict's own shapes, groups or canvases (wp:wsp, wp:wgp, wp:wpc: Office 2010's wps:, wpg:

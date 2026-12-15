@@ -701,6 +701,7 @@ public class XsltFOFunctions {
     public static Element createShapeTextBox(FOConversionContext context,
 			Object anchorOrInline, Document document) {
 
+		anchorOrInline = sizedAsDrawn(context, anchorOrInline);
 		org.docx4j.dml.CTPositiveSize2D extent = null;
 		if (anchorOrInline instanceof org.docx4j.dml.wordprocessingDrawing.Anchor) {
 			extent = ((org.docx4j.dml.wordprocessingDrawing.Anchor)anchorOrInline).getExtent();
@@ -759,6 +760,41 @@ public class XsltFOFunctions {
 		FOShapes.anchorText(container, wsp);
 		if (drawn!=null && !drawn.isEmpty()) FOShapes.addDrawing(document, container, drawn);
 		return container;
+    }
+
+    /**
+     * An anchored shape at the size Word draws it where its relative size ({@code wp14:sizeRelH}, {@code sizeRelV})
+     * gives one (WordXmlPictureE20.relativeSize): a copy with that extent, which the shape is drawn, filled and placed
+     * at; else the shape itself.  One that resizes to fit its text ({@code a:spAutoFit}) keeps its stored height, which
+     * WordLayoutFixups.growTextBoxes makes its text's: Word draws it as tall as its text whatever its relative height
+     * (round sizes1, fz257).  Until 17.3.9 the stored extent stood, so that corpus ndb badc3ff7cc's text box, 40% of a
+     * landscape page's margin box, was drawn 186 wide where Word draws 259.  @since 17.3.9
+     */
+    static Object sizedAsDrawn(AbstractWmlConversionContext context, Object anchorOrInline) {
+		if (!(anchorOrInline instanceof org.docx4j.dml.wordprocessingDrawing.Anchor)) return anchorOrInline;
+		org.docx4j.dml.wordprocessingDrawing.Anchor anchor = (org.docx4j.dml.wordprocessingDrawing.Anchor)anchorOrInline;
+		org.docx4j.dml.CTPositiveSize2D extent = anchor.getExtent();
+		if (extent==null || anchor.getSizeRelH()==null && anchor.getSizeRelV()==null || context==null) return anchorOrInline;
+		double[] size;
+		try {
+			size = org.docx4j.model.images.WordXmlPictureE20.relativeSize(anchor,
+					context.getSections().getCurrentSection().getPageDimensions());
+		} catch (RuntimeException e) {
+			log.debug("A shape's relative size could not be read; its stored extent stands: " + e);
+			return anchorOrInline;
+		}
+		if (size==null) return anchorOrInline;
+		org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingShape.CTWordprocessingShape wsp = shape(anchor);
+		if (wsp!=null && growsWithText(wsp)) size[1] = Double.NaN;
+		long cx = Double.isNaN(size[0]) ? extent.getCx() : Math.max(1, Math.round(size[0] * 12700));
+		long cy = Double.isNaN(size[1]) ? extent.getCy() : Math.max(1, Math.round(size[1] * 12700));
+		if (cx==extent.getCx() && cy==extent.getCy()) return anchorOrInline;
+		org.docx4j.dml.wordprocessingDrawing.Anchor copy = XmlUtils.deepCopy(anchor);
+		org.docx4j.dml.CTPositiveSize2D drawnSize = new org.docx4j.dml.CTPositiveSize2D();
+		drawnSize.setCx(cx);
+		drawnSize.setCy(cy);
+		copy.setExtent(drawnSize);
+		return copy;
     }
 
     /**

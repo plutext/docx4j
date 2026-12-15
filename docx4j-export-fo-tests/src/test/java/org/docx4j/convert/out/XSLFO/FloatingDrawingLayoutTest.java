@@ -374,10 +374,18 @@ public class FloatingDrawingLayoutTest extends AbstractXSLFOTest {
 			doc = fo(WordprocessingMLPackage.createPackage(), boxed("<a:spAutoFit/>").replace(LABEL, "A LABEL"), flags);
 			nl = doc.getElementsByTagNameNS(FO, "instream-foreign-object");
 			assertEquals("one line: its insets and the line", 7.2 + pitch, pt(((Element) nl.item(0)).getAttribute("content-height")), 0.01);
-			// a box stored taller than its text is the stored one: it only grows
+			/* a box stored taller than its text is shrunk to it, as Word draws it (round sizes1, Word for Mac: a box
+			 * stored 100pt high drawn round its one line, or its three, fz238, fz239); until 17.3.9 it only grew */
 			doc = fo(WordprocessingMLPackage.createPackage(), boxed("<a:spAutoFit/>", 635000), flags);
 			nl = doc.getElementsByTagNameNS(FO, "instream-foreign-object");
-			assertEquals("a box of 50pt its text fits: as stored", 50.0, pt(((Element) nl.item(0)).getAttribute("content-height")), 0.001);
+			assertEquals("a box of 50pt its text fits: its insets and the two lines", 7.2 + 2 * pitch,
+					pt(((Element) nl.item(0)).getAttribute("content-height")), 0.01);
+			// and its last paragraph's space after counted, which FOP drops at the box's foot (fz259: 8pt after)
+			doc = fo(WordprocessingMLPackage.createPackage(), boxed("<a:spAutoFit/>", 635000).replace(
+					"<w:spacing w:before=\"0\" w:after=\"0\"/>", "<w:spacing w:before=\"0\" w:after=\"160\"/>"), flags);
+			nl = doc.getElementsByTagNameNS(FO, "instream-foreign-object");
+			assertEquals("with 8pt after: the insets, the two lines and the 8pt", 7.2 + 2 * pitch + 8,
+					pt(((Element) nl.item(0)).getAttribute("content-height")), 0.01);
 		}
 	}
 

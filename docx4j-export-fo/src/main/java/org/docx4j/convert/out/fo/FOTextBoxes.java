@@ -320,6 +320,8 @@ public class FOTextBoxes {
 		 * there it took the page's first paragraphs below it (a page more); what Word does with it is unmeasured. */
 		String kind = kind(wrapType);
 		if ("topAndBottom".equals(kind) && relV != null && !KNOWN_VERTICAL_RELATIVE.contains(relV)) kind = "square";
+		// a wrapped box past the paper's right edge, moved onto the paper as a DrawingML one (round sizes1, fz262)
+		x = org.docx4j.model.images.WordXmlPictureE20.ontoThePaper(kind, x, w, 0, 0, mL, pageW);
 		Element container = createContainer(doc, kind, w, h, x, y, colW, mL, inset);
 		// what x is relative to, for a float beside it (WordLayoutFixups.anchorTextBox)
 		if (ownVml) container.setAttribute(WordLayoutFixups.HINT_ANCHOR_HREF, relH == null ? "text" : relH);

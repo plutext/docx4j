@@ -6884,23 +6884,25 @@ public final class WordLayoutFixups {
 	 */
 	public static final String HINT_TEXTBOX_FIT = "docx4j-textbox-fit";
 
-	/** How far past its box an {@code a:spAutoFit} shape's text has to reach before the shape is grown, in pt: less is
-	 *  the difference between Word's line and the font's docx4j sets it in.  */
+	/** How far past its box an {@code a:spAutoFit} shape's text has to reach before the shape is grown, or how far short
+	 *  of it before it is shrunk, in pt: less is the difference between Word's line and the font's docx4j sets it in.  */
 	private static final double GROW_TOLERANCE_PT = 0.5;
 
 	/**
 	 * A DrawingML shape which resizes to fit its text ({@code a:spAutoFit}) is as tall as its text needs: Word grows
 	 * a shape stored too low.  Measured on issue 705's item 2 (Word round dx17-i705-w1, Word 16.0.20326): a box stored
 	 * one line high (18.22pt) whose text takes two is drawn 35.3pt high, its insets and two lines of 14.05pt; its top
-	 * stays.  Until 17.3.8 docx4j drew the stored box, the second line below it.
+	 * stays.  Until 17.3.8 docx4j drew the stored box, the second line below it.  And Word shrinks one stored taller
+	 * than its text (round sizes1, Word for Mac: a box stored 100 high drawn 22.35 high round one line, 51.65 round
+	 * three, its insets, its outline and its lines, fz238, fz239; corpus ndb badc3ff7cc's Simple Text Box, stored 110.6
+	 * high, drawn 30 high).  Until 17.3.9 docx4j only grew a box, taking one stored taller than its text as Word's.
 	 *
 	 * <p>FOP cannot size a drawing by the text set over it, so the lines are counted here: each paragraph's words in
 	 * the fonts FOP will set them in, filled a line at a time across the box's text area, at the paragraph's pitch.
 	 * Where the count can't be made (a table, a list, a line break or a picture in the box, a font not known) the
-	 * stored box stands, as before.  The box only grows: one stored taller than its text, as Word left it for its own
-	 * fonts, is Word's.  Its drawing is stretched to the new height: a rectangle's fill exactly; an outline's top and
-	 * bottom edges, and any other geometry, scaled with it.  Before {@link #anchorTextBoxes}, so that the box is
-	 * placed and wrapped at the height it is drawn.  @since 17.3.8</p>
+	 * stored box stands, as before.  Its drawing is stretched or shrunk to the new height: a rectangle's fill exactly;
+	 * an outline's top and bottom edges, and any other geometry, scaled with it.  Before {@link #anchorTextBoxes}, so
+	 * that the box is placed and wrapped at the height it is drawn.  @since 17.3.8</p>
 	 */
 	static void growTextBoxes(Document doc) {
 		for (Element box : elements(doc, "block-container")) {
@@ -6911,8 +6913,8 @@ public final class WordLayoutFixups {
 				double content = lengthPt(box.getAttribute("height"));
 				double measure = lengthPt(box.getAttribute("width"));
 				if (content <= 0 || measure <= 0) continue;
-				double text = textHeightPt(box, measure);
-				if (Double.isNaN(text) || text <= content + GROW_TOLERANCE_PT) continue;
+				double text = textHeightPt(box, measure) + lastSpaceAfterPt(box);
+				if (Double.isNaN(text) || Math.abs(text - content) <= GROW_TOLERANCE_PT) continue;
 				double more = text - content;
 				box.setAttribute("height", pt(text));
 				if (box.hasAttribute(HINT_ANCHOR_H)) {
@@ -6932,6 +6934,23 @@ public final class WordLayoutFixups {
 				log.debug("A text box's lines could not be counted; it keeps its stored height: " + e);
 			}
 		}
+	}
+
+	/**
+	 * The space after a box's last paragraph, which Word sizes a box that resizes to fit its text by and FOP drops at the
+	 * box's foot (where it isn't retained, {@link #textHeightPt} counting it then): round sizes1 (Word for Mac, fz259), a
+	 * box of one Normal paragraph (8pt after) drawn 32.65 high, its insets, its outline, its line and those 8pt; corpus
+	 * ndb badc3ff7cc's Simple Text Box 30 high (Calibri 11, 8pt after).  Issue 705's box (round dx17-i705-w1) had none.
+	 * 0 where the last child isn't a paragraph.  @since 17.3.9
+	 */
+	private static double lastSpaceAfterPt(Element box) {
+		for (Node n = box.getLastChild(); n != null; n = n.getPreviousSibling()) {
+			if (!(n instanceof Element)) continue;
+			Element last = (Element) n;
+			if (!isFo(last, "block") || isDrawingOf(last) || "retain".equals(last.getAttribute("space-after.conditionality"))) return 0;
+			return spacePt(last, "space-after");
+		}
+		return 0;
 	}
 
 	/**

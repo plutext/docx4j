@@ -713,6 +713,79 @@ public class WordXmlPictureE20 extends AbstractWordXmlPicture {
     private static final double EMU_PER_PT = 12700;
 
     /**
+     * Where Word draws a wrapped object whose box runs past the paper's right edge: moved left until its right edge,
+     * its effect extent with it, is on the paper, and no further than the paper's left edge.  Measured on the round
+     * phase1b (Word for Mac and Word for Windows 16.0.20326, fz186 to fz206): a square text box with its left on the left
+     * margin (72) and 500, 543.3, 573.3, 610 and 793 wide is drawn from x 72, 52, 22, 0 and 0 on A4 (595.3), placed by
+     * column alignment, a column offset or a page offset alike, in modes 15 and 14; the bench's box (corpus 854e54d0d4,
+     * 793 wide on Letter) from 0, which docx4j drew from 72.  One not wrapped stays where it is placed, past the paper
+     * (fz207, fz208).  And on the round sizes1 (Word for Mac): a picture as a text box (fz260: 52; wrapNone fz261: 72),
+     * top and bottom as square (fz264: 52), and a box with an effect extent of 20 at its right from 32 (fz263), that
+     * extent on the paper; a VML box alike (fz262: from 51.3, 0.7 left of the rule's 52; FOTextBoxes).
+     *
+     * @param kind the wrap ("none", "square" or "topAndBottom")
+     * @param x the box's left, from the left margin
+     * @return its left, from the left margin, as Word draws it
+     * @since 17.3.9
+     */
+    public static double ontoThePaper(String kind, double x, double w, double effectLeft, double effectRight,
+    		double marginLeft, double pageW) {
+    	if ("none".equals(kind) || marginLeft + x + w + effectRight <= pageW) return x;
+    	return Math.min(x, Math.max(effectLeft - marginLeft, pageW - marginLeft - w - effectRight));
+    }
+
+    /**
+     * The size Word draws an anchored shape at where its {@code wp14:sizeRelH} or {@code wp14:sizeRelV} gives one: a
+     * share of the page, of the margin box or of a margin, in place of its stored extent.  Measured on the round sizes1
+     * (Word for Mac, A4, 72 margins; fz243 to fz258): a text box stored 150 x 100 is 180.5 wide at 40% of the margin box
+     * (40000, and "40%" alike), 238.1 at 40% of the page, 36 at 50% of either margin (left, right, inside, outside); 139.6
+     * tall at 20% of the margin box, 168.4 at 20% of the page, 36 at 50% of the top, bottom, inside or outside margin;
+     * and 150 x 100 at 0, the form Word writes for a shape of a fixed size.  Corpus ndb badc3ff7cc's text box, stored
+     * 185.9 wide in a landscape section, is drawn 259 wide, 40% of its margin box (648).  Inside and outside are taken
+     * as left and right, top and bottom (mirrored margins are not measured).
+     *
+     * @return the width and height in pt, NaN where that dimension's element gives none; null where neither does
+     * @since 17.3.9
+     */
+    public static double[] relativeSize(Anchor anchor, org.docx4j.model.structure.PageDimensions pd) {
+    	if (anchor==null || pd==null) return null;
+    	org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingDrawing.CTSizeRelH relH = anchor.getSizeRelH();
+    	org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingDrawing.CTSizeRelV relV = anchor.getSizeRelV();
+    	boolean hasW = relH!=null && relH.getPctWidth() > 0, hasH = relV!=null && relV.getPctHeight() > 0;
+    	if (!hasW && !hasH) return null;
+    	double pageW = pd.getPgSz().getW().doubleValue() / 20d;
+    	double pageH = pd.getPgSz().getH().doubleValue() / 20d;
+    	double mL = pd.getPgMar().getLeft().doubleValue() / 20d;
+    	double mR = pd.getPgMar().getRight().doubleValue() / 20d;
+    	double mT = pd.getPgMar().getTop().doubleValue() / 20d;
+    	double mB = pd.getPgMar().getBottom().doubleValue() / 20d;
+    	double w = Double.NaN, h = Double.NaN;
+    	if (hasW) {
+    		double of;
+    		switch (relH.getRelativeFrom()==null
+    				? org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingDrawing.STSizeRelFromH.MARGIN : relH.getRelativeFrom()) {
+    			case PAGE: of = pageW; break;
+    			case LEFT_MARGIN: case INSIDE_MARGIN: of = mL; break;
+    			case RIGHT_MARGIN: case OUTSIDE_MARGIN: of = mR; break;
+    			default: of = pd.getWritableWidthTwips() / 20d; // the margin box
+    		}
+    		w = of * relH.getPctWidth() / 100000d;
+    	}
+    	if (hasH) {
+    		double of;
+    		switch (relV.getRelativeFrom()==null
+    				? org.docx4j.com.microsoft.schemas.office.word.x2010.wordprocessingDrawing.STSizeRelFromV.MARGIN : relV.getRelativeFrom()) {
+    			case PAGE: of = pageH; break;
+    			case TOP_MARGIN: case INSIDE_MARGIN: of = mT; break;
+    			case BOTTOM_MARGIN: case OUTSIDE_MARGIN: of = mB; break;
+    			default: of = pageH - mT - mB; // the margin box
+    		}
+    		h = of * relV.getPctHeight() / 100000d;
+    	}
+    	return new double[] { w, h };
+    }
+
+    /**
      * Word places an anchored picture relative to its paragraph, column or page
      * and wraps text around it; the FO for that (a side float, a block-container,
      * an absolutely positioned block-container) can only be built once the
@@ -791,6 +864,7 @@ public class WordXmlPictureE20 extends AbstractWordXmlPicture {
 	    	} else if (ph!=null && ph.getPosOffset()!=null) {
 	    		x = refLeft + ph.getPosOffset() / EMU_PER_PT;
 	    	}
+	    	x = ontoThePaper(kind, x, w, eL, eR, mL, pageW);
 
 	    	// vertical: from the paragraph's top, or from the page's top
 	    	org.docx4j.dml.wordprocessingDrawing.CTPosV pv = anchor.getPositionV();

@@ -107,6 +107,9 @@ Changes in Version 17.3.9
 - A wrapped picture or shape anchored in a paragraph with space before it is placed where Word places it, on the docx4j FO renderer: it stood that space too high (the space-before was stepped back over twice).
 - A wrapped picture, shape or text box placed from its paragraph, with no room for text beside it, is kept on its page as Word keeps it: moved up to end on the body's foot in mode 15, on the paper's edge below it, its anchor staying where it is; a wide square text box is an obstacle the lines go below, as a shape is. Needs docx4j-fo-renderer 2.12-docx4j.5 (`obstacle-keep-on-page`); `docx4j.convert.out.fo.floats.wideBoxAsObstacle=false` turns the box part off, and `narrowBoxAsObstacle=true` extends it to a box with room beside it (off until the renderer lays those out as Word does).
 - A shaded text frame anchored to the text (`w:framePr w:vAnchor="text"`, text allowed beside it) is placed at its `w:y` with its exact height; it had stayed in the flow, a line high.
+- A shape or text box with a relative size (`wp14:sizeRelH`, `sizeRelV`: a share of the page, the margin box or a margin) is drawn at that size, not its stored extent; a share written as a percentage ("40%") is read, where it was 0.
+- A text box that resizes to fit its text (`a:spAutoFit`) and is stored taller than its text is drawn as tall as its text, its last paragraph's space after included, as Word draws it; it was only ever grown.
+- A wrapped picture, shape or text box running past the paper's right edge is moved left onto the paper, as Word moves it (not past the paper's left edge); it was drawn where placed, off the paper.
 - A justified line takes its next word only where its spaces would stretch at most 25%, measured on the glyphs' exact advances, as Word does; the renderer's rounded widths had a word fit, or not fit, by a hair. Needs docx4j-fo-renderer 2.12-docx4j.4 (`exact-advances`).
 
 ### HTML output
