@@ -505,6 +505,36 @@ public class FloatingTablePositionTest extends AbstractXSLFOTest {
 		}
 	}
 
+	/** The empty paragraphs after a floated table's anchor lose their indents, which left them too little room beside
+	 *  the float, so FOP set them below it: Word stacks them beside it, an empty line needing no room (corpus ndb
+	 *  95505e5cea: a 36pt first line and 17.6 at the right, 8.75 of room each; the next text 111.6 low).  A paragraph
+	 *  with text keeps its indents.  @since 17.3.9 */
+	private void emptiesBesideAFloatLoseTheirIndents(int flags) throws Exception {
+		String empty = "<w:p><w:pPr><w:ind w:right=\"352\" w:firstLine=\"720\"/></w:pPr></w:p>";
+		org.w3c.dom.Document doc = fo(wideFloatingTable(3, "FLOATED") + empty + empty + empty
+				+ "<w:p><w:pPr><w:ind w:right=\"352\" w:firstLine=\"720\"/></w:pPr><w:r><w:t>after</w:t></w:r></w:p>", flags);
+		if (!(sideFloatEdges() && floatsOnAnyRoom())) return;
+		Element fl = floatContainer(doc);
+		assertNotNull("a short wide table floats", fl);
+		Element anchor = (Element) fl.getParentNode();
+		int seen = 0;
+		for (Node n = anchor.getNextSibling(); n != null; n = n.getNextSibling()) {
+			if (!(n instanceof Element)) continue;
+			Element b = (Element) n;
+			if (b.getTextContent().contains("after")) {
+				assertEquals("a paragraph with text keeps its first-line indent", "36pt", b.getAttribute("text-indent"));
+				break;
+			}
+			assertEquals("an empty paragraph: no first-line indent", "", b.getAttribute("text-indent"));
+			assertEquals("nor a right one", "", b.getAttribute("end-indent"));
+			seen++;
+		}
+		assertTrue("the empty paragraphs after the anchor: " + seen, seen >= 2);
+	}
+
+	@Test public void emptiesBesideAFloatVisitor() throws Exception { emptiesBesideAFloatLoseTheirIndents(Docx4J.FLAG_NONE); }
+	@Test public void emptiesBesideAFloatXslt() throws Exception { emptiesBesideAFloatLoseTheirIndents(Docx4J.FLAG_EXPORT_PREFER_XSL); }
+
 	@Test public void emptiesBesideVisitor() throws Exception { emptiesBesideATableKeptInTheFlow(Docx4J.FLAG_NONE); }
 	@Test public void emptiesBesideXslt() throws Exception { emptiesBesideATableKeptInTheFlow(Docx4J.FLAG_EXPORT_PREFER_XSL); }
 

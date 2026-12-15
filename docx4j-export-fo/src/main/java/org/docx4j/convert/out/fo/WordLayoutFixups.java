@@ -4565,6 +4565,7 @@ public final class WordLayoutFixups {
 					if (!openerInTheFlow(doc, tbl) && !tallToTheNextPage(doc, tbl)) anchorFloatingTable(doc, tbl);
 				} else {
 					boolean floated = tbl.hasAttribute(HINT_TBLP_FLOAT) && floatFloatingTable(doc, tbl);
+					if (floated) emptiesBesideFloat(tbl);
 					if (!floated) {
 						double moved = tbl.hasAttribute(HINT_TBLP_INFLOW_Y) ? inFlowOffset(doc, tbl) : 0;
 						if (moved >= 0 && tbl.hasAttribute(HINT_TBLP_FLOAT)) emptiesBeside(doc, tbl, moved);
@@ -5275,6 +5276,43 @@ public final class WordLayoutFixups {
 			log.debug("Floating table in the flow: " + beside.size() + " empty paragraphs (" + used
 					+ "pt) beside it, within " + room + "pt");
 		}
+	}
+
+	/**
+	 * The empty paragraphs after a floated text-anchored table's anchor (and the anchor, where it holds nothing else) lose
+	 * their indents: Word lays an empty line beside a float however little room its indents leave (an empty line needs
+	 * none), and FOP set them below the float, which cost the table's height.  Corpus ndb 95505e5cea: a table 468.25
+	 * wide in a 548.6 column (62.35 of room), the anchor and nine empty paragraphs after it with a 36pt first line and
+	 * 17.6 at the right, 8.75 of room each; Word stacks them beside the table and sets the next text just past its foot,
+	 * docx4j put them below it, 111.6 lower (CR-096 section 8, plan step 2).  Drawing nothing, they look the same.
+	 * Stops at text, a table, a paragraph that paints or breaks.  @since 17.3.9
+	 */
+	private static void emptiesBesideFloat(Element tbl) {
+		Element fl = null;
+		for (Node n = tbl.getParentNode(); n instanceof Element; n = n.getParentNode()) {
+			if (isFo((Element) n, "float")) { fl = (Element) n; break; }
+		}
+		if (fl == null || !(fl.getParentNode() instanceof Element)) return;
+		Element anchor = (Element) fl.getParentNode();
+		if (!isFo(anchor, "block")) return;
+		StringBuilder text = new StringBuilder();
+		for (Node n = anchor.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (n != fl) text.append(n.getTextContent());
+		}
+		if (text.toString().trim().isEmpty() && !paints(anchor)) dropIndents(anchor);
+		for (Node n = anchor.getNextSibling(); n != null; n = n.getNextSibling()) {
+			if (!(n instanceof Element)) continue;
+			Element b = (Element) n;
+			if (takesNoSpace(b)) continue;
+			if (!isFo(b, "block") || !blankBlock(b) || paints(b) || breaks(b)) break;
+			dropIndents(b);
+		}
+	}
+
+	private static void dropIndents(Element b) {
+		b.removeAttribute("text-indent");
+		b.removeAttribute("start-indent");
+		b.removeAttribute("end-indent");
 	}
 
 	/** Whether a block or anything in it paints: a background or a border.  @since 17.3.9 */
