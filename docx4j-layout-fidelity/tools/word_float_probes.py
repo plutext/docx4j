@@ -399,10 +399,33 @@ what it didn't hold.  A4, 72 margins; each box at x 72, its top 132 (40 below th
   fz263  fz187 with an effect extent of 20 at its right          x0 32: extent and effect on the paper
   fz264  fz187 wrapped top and bottom                            x0 52: as square
 
-usage: word_float_probes.py <staging dir> [floats1|phase1|phase1b|sizes1]
+The rounds footslack1 and footslack2 (CASES5 fz265 to fz296, CASES6 fz297 to fz309; run 2026-12-16, Word for Mac,
+asked by the fork for fop/CR-102): corpus real 11783's page 1, whose "Week 1" VML box (114.95 x 523.5, 9 below its
+paragraph's top, square, 3.6 above and below) ends 2.27 past the footer's top and is left there by Word, moved up by the
+fork's keep-on-page.  11783's geometry with purpose-built text: A4 landscape, margins 227 (left 284), header 170 and
+footer 57 (twips), a header of two Calibri 11 lines (the body from 35.36), a footer of two (its top 565.59, the PAGE
+baseline 576.2).  The box's foot d past the footer's top (B: past the stated foot, 583.95, no footer).  Read:
+  footslack1, the anchor the page's first paragraph, the box 9 below its top (44.36), in its first line (to 50.0):
+    A1 (11783's form: the anchor the first section's only paragraph, carrying its sectPr), A2 (three paragraphs after,
+    one section), A3 (DrawingML), A4 (a second box beside, 11783's Text Box 4): not moved at d -0.5 to 3.0, every form;
+    B (no footer): not moved at d 0.5 to 2.5 past the stated foot (phase1b's fz211, 2.5 past it, was moved)
+  footslack2:
+    fz297 .. fz299  as A2, d 5, 10, 20               not moved (44.36 to 585.61 at d 20)
+    fz300, fz301  offset 0 (its top the anchor's)    not moved
+    fz302, fz303  offset 20 (its top 55.36, below the anchor's first line)  moved up: fz302 to 51.59..564.34 (VML 1.25
+                  short of the foot), fz303 to 50.00..565.25: not above the anchor's first line's foot (50.0)
+    fz304, fz305  offset 9, the anchor the page's second paragraph (top 50.0)  the anchor and its box to page 2
+    fz306 .. fz308  100 high, far below its anchor (phase1b's form)  moved up: VML to 564.59, DrawingML to 565.59
+    fz309  fz303 in DrawingML                        moved up to 50.39..565.59, on the foot
+  So: a box crossing the foot is moved up to end on it, but not above its anchor's first line's foot; one that can't be
+  moved enough (its top in that line already) takes its anchor to the next page, unless the anchor is the page's
+  first paragraph, when it stays where placed, past the foot (11783).  The section break, the box's height and a box
+  beside it don't matter.
+
+usage: word_float_probes.py <staging dir> [floats1|phase1|phase1b|sizes1|footslack1|footslack2]
            (writes <staging>/<set>/<file>/, <set>.sha256, <set>.order.txt, and <set>.tsv beside this file; the set
            is floats0 unless named)
-       word_float_probes.py --flat <dir> [floats1|phase1|phase1b|sizes1]   the docx files alone, for a Word for Mac batch
+       word_float_probes.py --flat <dir> [floats1|phase1|phase1b|sizes1|footslack1|footslack2]   the docx files alone, for a Word for Mac batch
        word_float_probes.py --raster <pdf> <page> <x0> <y0> <x1> <y1>   the colours of a box's pixels, as shares
        word_float_probes.py --read <pdf dir> [names]
            per probe and page: every text line (baseline, each segment's x extent, the text's start), every fill
@@ -620,7 +643,7 @@ def package(path, pid, note, body_xml, mode=15, sect=A4, header=None, picture=Fa
             entry('word/media/grey.png', T.png_grey())
 
 
-CASES, CASES1, CASES2, CASES3, CASES4 = [], [], [], [], []      # floats0, floats1, phase1, phase1b, sizes1: name, note, body (or a
+CASES, CASES1, CASES2, CASES3, CASES4, CASES5 = [], [], [], [], [], []      # floats0, floats1, phase1, phase1b, sizes1, footslack1: name, note,
 INTO = [CASES]                                      # writer), package's keywords
 EXPECT = {}         # a probe's expected readings, which the tsv gives after its note (the label holds one line)
 
@@ -1626,7 +1649,112 @@ case('fz264-offpaper-tab-543', 'offpaper: fz187 wrapped top and bottom: x0 52, 7
      q1_body(264, 543.3, wrap='topAndBottom', **Q1_FORMS['colalign'][1]),
      expect='x0 52 (as square); kept: 72')
 
-SETS ={SET: CASES, 'floats1': CASES1, 'phase1': CASES2, 'phase1b': CASES3, 'sizes1': CASES4}
+# ==== the round footslack1 (2026-12-16, asked by the fork for fop/CR-102): corpus real 11783's page 1 loses its lines
+# under docx4j's narrow marking because the fork moves its "Week 1" VML box (114.95 x 523.5, 9 below its paragraph,
+# square, 3.6 above and below) up by 2.27, its foot that far past a raised foot (the footer's top), where Word leaves it.
+# The round phase1b moved a box 2.5 past (fz211) and 5 past a raised foot (fz223), so: is there a slack below 2.5, or
+# does 11783's form matter (its anchor the section's only paragraph, carrying the section's sectPr; a box nearly the
+# body's height; a second box beside it)?  11783's geometry, its text purpose-built: A4 landscape, margins 227 (left
+# 284), header 170 and footer 57 (twips); a header of two Calibri 11 lines (the body from 35.36) and a footer of two
+# (a right-aligned PAGE field and an empty paragraph: its top 565.59, 18.36 above the stated foot 583.95).
+INTO[0] = CASES5
+LAND = ('<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="227" w:right="227" w:bottom="227" '
+        'w:left="284" w:header="170" w:footer="57" w:gutter="0"/>')
+CAL11 = '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/>'
+HF_PPR = f'<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:rPr>{CAL11}</w:rPr>'
+HEAD2 = (f'<w:p><w:pPr>{HF_PPR}</w:pPr><w:r><w:rPr>{CAL11}</w:rPr><w:t>Header line 1</w:t></w:r></w:p>'
+         f'<w:p><w:pPr>{HF_PPR}</w:pPr></w:p>')
+FOOT2 = (f'<w:p><w:pPr>{HF_PPR.replace("<w:rPr>", "<w:jc w:val=\"right\"/><w:rPr>")}</w:pPr>'
+         f'<w:r><w:rPr>{CAL11}</w:rPr><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:rPr>{CAL11}</w:rPr>'
+         '<w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:rPr>' + CAL11
+         + '</w:rPr><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr>' + CAL11 + '</w:rPr><w:t>1</w:t></w:r>'
+         '<w:r><w:rPr>' + CAL11 + f'</w:rPr><w:fldChar w:fldCharType="end"/></w:r></w:p><w:p><w:pPr>{HF_PPR}</w:pPr></w:p>')
+C11 = 11 * 1.220703125                              # a Calibri 11 line (13.43)
+BODY_TOP = 170 / 20 + 2 * C11                       # the header's foot, below the top margin (11.35): 35.36
+FOOT_TOP = 11906 / 20 - 57 / 20 - 2 * C11           # the footer's top: 565.59
+STATED_FOOT = 11906 / 20 - 227 / 20                 # 583.95
+BOX_TOP = BODY_TOP + 9.0                            # 44.36, as Word draws 11783's Week 1 (44.4)
+BOX_X = 284 / 20 + 213.05                           # 11783's Week 1, from the page
+
+
+def slack_body(n, foot, d, form, footer=True):
+    """The anchor paragraph holding a box whose foot is `d` past `foot`; form A1 (the anchor the first section's only
+    paragraph, carrying its sectPr; a second section after, as 11783), A2 (three paragraphs after it, one section), A3
+    (A1 with a DrawingML box), A4 (A1 with a second box beside it, 11783's Text Box 4, not crossing)"""
+    h = foot + d - BOX_TOP
+    box = (shape(n, wrap='square', x=BOX_X, y=9.0, w=114.95, h=h, dist_tb=3.6, text='Box text.') if form == 'A3'
+           else vml_box(n, 9.0, x=BOX_X, w=114.95, h=h, dist_tb=3.6))
+    if form == 'A4':
+        box += vml_box(n + 500, 9.35, x=284 / 20 + 455.5, w=116.4, h=464.9, dist_tb=3.6, fill='BDD7EE')
+    refs = ('<w:headerReference w:type="default" r:id="rId4"/>'
+            + ('<w:footerReference w:type="default" r:id="rId5"/>' if footer else ''))
+    if form == 'A2':
+        return para(box + t('ANCHOR line.'), SINGLE) + lines('P', 3)
+    return (f'<w:p><w:pPr>{SINGLE}<w:sectPr>{refs}{LAND}</w:sectPr></w:pPr>{box}<w:r><w:t>ANCHOR line.</w:t></w:r>'
+            '</w:p>' + para(t('The next section.'), SINGLE))
+
+
+def slack_expect(foot, d, what):
+    top, h = BOX_TOP, foot + d - BOX_TOP
+    return (f'{what}; the box {top:.2f} to {top + h:.2f} ({d:g} past {foot:.2f}): not moved {top:.2f}; moved to end on '
+            f'it {top - max(d, 0):.2f}. Read: its fill, the footer\'s PAGE baseline, lines beside it (A2)')
+
+
+n = 265
+for form, what in (('A1', 'A1 11783\'s form'), ('A2', 'A2 three paragraphs after'), ('A3', 'A3 DrawingML'),
+                   ('A4', 'A4 a second box beside')):
+    for d in ((1.0, 2.0, 3.0) if form == 'A4' else (-0.5, 0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0)):
+        sect = LAND if form == 'A2' else A4                 # A1, A3, A4: the second section A4 portrait, as 11783
+        case(f'fz{n}-footslack-{form.lower()}-d{d:+.1f}'.replace('+', 'p').replace('-d-', '-dm'),
+             f'footslack: {what}, box foot {d:g} past the footer top', slack_body(n, FOOT_TOP, d, form),
+             expect=slack_expect(FOOT_TOP, d, what), sect=sect, header=HEAD2, footer=FOOT2, label=False)
+        n += 1
+for d in (0.5, 1.0, 1.5, 2.0, 2.5):                         # B: no footer, the stated foot (fz209 2 clear, fz211 2.5 past)
+    case(f'fz{n}-footslack-b-d{d:+.1f}'.replace('+', 'p'), f'footslack: B no footer, box foot {d:g} past the stated foot',
+         slack_body(n, STATED_FOOT, d, 'A1', footer=False),
+         expect=slack_expect(STATED_FOOT, d, 'B no footer'), sect=A4, header=HEAD2, label=False)
+    n += 1
+
+# ==== the round footslack2 (2026-12-16): footslack1 found no box moved, up to 3 past the footer's top and 2.5 past the
+# stated foot, where phase1b's fz211 (2.5 past the stated foot) was moved; so which of 11783's traits keeps it?  The
+# same page and header and footer; one section; VML unless said; the box's foot d past the footer's top (565.59).
+CASES6 = []
+INTO[0] = CASES6
+
+
+def slack2_body(n, before, offset, h, kind='vml'):
+    """`before` one-line paragraphs, then the anchor holding a box `offset` below its top and `h` high, three after"""
+    box = (shape(n, wrap='square', x=BOX_X, y=offset, w=114.95, h=h, dist_tb=3.6, text='Box text.') if kind == 'dml'
+           else vml_box(n, offset, x=BOX_X, w=114.95, h=h, dist_tb=3.6))
+    return lines('F', before) + para(box + t('ANCHOR line.'), SINGLE) + lines('P', 3)
+
+
+n = 297
+for what, before, offset, short, kind, ds in (
+        ('tall-off9', 0, 9.0, False, 'vml', (5.0, 10.0, 20.0)),       # 11783's form, further past
+        ('tall-off0', 0, 0.0, False, 'vml', (2.5, 5.0)),              # its top on the anchor's top
+        ('tall-off20', 0, 20.0, False, 'vml', (2.5, 5.0)),            # its top below the anchor's first line (to 50.0)
+        ('tall-second', 1, 9.0, False, 'vml', (2.5, 5.0)),            # the anchor the page's second paragraph
+        ('short-far', 0, None, True, 'vml', (2.5, 5.0)),              # 100 high, far below its anchor (phase1b's form)
+        ('short-far-dml', 0, None, True, 'dml', (2.5,)),
+        ('tall-off20-dml', 0, 20.0, False, 'dml', (5.0,))):
+    for d in ds:
+        anchor_top = BODY_TOP + before * LINE
+        if short:
+            h = 100.0
+            off = FOOT_TOP + d - h - anchor_top
+        else:
+            off = offset
+            h = FOOT_TOP + d - (anchor_top + off)
+        top = anchor_top + off
+        case(f'fz{n}-footslack2-{what}-d{d:g}', f'footslack2: {what}, foot {d:g} past the footer top ({kind})',
+             slack2_body(n, before, off, h, kind),
+             expect=f'box {top:.2f} to {top + h:.2f}: not moved {top:.2f}; moved to end on the footer top {top - d:.2f}',
+             sect=LAND, header=HEAD2, footer=FOOT2, label=False)
+        n += 1
+
+SETS ={SET: CASES, 'floats1': CASES1, 'phase1': CASES2, 'phase1b': CASES3, 'sizes1': CASES4, 'footslack1': CASES5,
+       'footslack2': CASES6}
 
 
 def write(f, name, note, body_xml, kw):

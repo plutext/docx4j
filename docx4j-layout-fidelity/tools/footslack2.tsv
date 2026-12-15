@@ -1,0 +1,14 @@
+set	file	note
+footslack2	fz297-footslack2-tall-off9-d5	footslack2: tall-off9, foot 5 past the footer top (vml) | expect: box 44.36 to 570.59: not moved 44.36; moved to end on the footer top 39.36
+footslack2	fz298-footslack2-tall-off9-d10	footslack2: tall-off9, foot 10 past the footer top (vml) | expect: box 44.36 to 575.59: not moved 44.36; moved to end on the footer top 34.36
+footslack2	fz299-footslack2-tall-off9-d20	footslack2: tall-off9, foot 20 past the footer top (vml) | expect: box 44.36 to 585.59: not moved 44.36; moved to end on the footer top 24.36
+footslack2	fz300-footslack2-tall-off0-d2.5	footslack2: tall-off0, foot 2.5 past the footer top (vml) | expect: box 35.36 to 568.09: not moved 35.36; moved to end on the footer top 32.86
+footslack2	fz301-footslack2-tall-off0-d5	footslack2: tall-off0, foot 5 past the footer top (vml) | expect: box 35.36 to 570.59: not moved 35.36; moved to end on the footer top 30.36
+footslack2	fz302-footslack2-tall-off20-d2.5	footslack2: tall-off20, foot 2.5 past the footer top (vml) | expect: box 55.36 to 568.09: not moved 55.36; moved to end on the footer top 52.86
+footslack2	fz303-footslack2-tall-off20-d5	footslack2: tall-off20, foot 5 past the footer top (vml) | expect: box 55.36 to 570.59: not moved 55.36; moved to end on the footer top 50.36
+footslack2	fz304-footslack2-tall-second-d2.5	footslack2: tall-second, foot 2.5 past the footer top (vml) | expect: box 59.00 to 568.09: not moved 59.00; moved to end on the footer top 56.50
+footslack2	fz305-footslack2-tall-second-d5	footslack2: tall-second, foot 5 past the footer top (vml) | expect: box 59.00 to 570.59: not moved 59.00; moved to end on the footer top 54.00
+footslack2	fz306-footslack2-short-far-d2.5	footslack2: short-far, foot 2.5 past the footer top (vml) | expect: box 468.09 to 568.09: not moved 468.09; moved to end on the footer top 465.59
+footslack2	fz307-footslack2-short-far-d5	footslack2: short-far, foot 5 past the footer top (vml) | expect: box 470.59 to 570.59: not moved 470.59; moved to end on the footer top 465.59
+footslack2	fz308-footslack2-short-far-dml-d2.5	footslack2: short-far-dml, foot 2.5 past the footer top (dml) | expect: box 468.09 to 568.09: not moved 468.09; moved to end on the footer top 465.59
+footslack2	fz309-footslack2-tall-off20-dml-d5	footslack2: tall-off20-dml, foot 5 past the footer top (dml) | expect: box 55.36 to 570.59: not moved 55.36; moved to end on the footer top 50.36
