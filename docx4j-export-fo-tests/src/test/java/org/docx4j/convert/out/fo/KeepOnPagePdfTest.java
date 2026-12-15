@@ -112,10 +112,20 @@ public class KeepOnPagePdfTest {
 		assertBox("fz165-mode12-paper-10", 741.9, 841.9);
 	}
 
+	/** A box with room for text beside it is kept so only with this, off by default (WordLayoutFixups) */
+	static final String NARROW = "docx4j.convert.out.fo.floats.narrowBoxAsObstacle";
+
+	@org.junit.After
+	public void narrowOff() {
+		org.docx4j.Docx4jProperties.getProperties().remove(NARROW);
+	}
+
 	/** Several boxes in one paragraph, each 60 tall, 0, 70, 140 and 210 under an anchor at 663.3: the one that fits
-	 *  stays (663.3 to 723.3), and each of the others ends on the body's foot, stacked at 709.9 to 769.9 (fz144). */
+	 *  stays (663.3 to 723.3), and each of the others ends on the body's foot, stacked at 709.9 to 769.9 (fz144).
+	 *  They are 100 wide, with room beside them: narrowBoxAsObstacle. */
 	@Test
 	public void eachBoxOfAParagraphIsMovedOnItsOwn() throws Exception {
+		org.docx4j.Docx4jProperties.setProperty(NARROW, "true");
 		List<PageBordersPdfTest.Painted> pages = render("fz144-several-four");
 		assertEquals(2, pages.size());
 		double top = Double.MAX_VALUE, bottom = 0;
@@ -141,6 +151,8 @@ public class KeepOnPagePdfTest {
 	@Test
 	public void aTextBoxIsKeptAsAShapeIs() throws Exception {
 		assertBox("fz04-box-past-text-txbx", 669.9, 769.9);
+		// the narrow one with narrowBoxAsObstacle only
+		org.docx4j.Docx4jProperties.setProperty(NARROW, "true");
 		assertBox("fz71-box-past-narrow-txbx", 669.9, 769.9);
 		PageBordersPdfTest.Painted page = render("fz71-box-past-narrow-txbx").get(0);
 		int beside = 0;

@@ -183,9 +183,9 @@ public class TextBoxLayoutTest extends AbstractXSLFOTest {
 		assertTrue(box.getAttribute("top"), box.getAttribute("top").startsWith("9"));
 	}
 
-	/** Where the renderer keeps a marked box on its page (fop/CR-100), the same box is positioned at its offset,
-	 *  taking no room, and is a marked square obstacle kept on its page: the lines its band meets go below it, and
-	 *  the renderer moves it up where it would pass the page's foot, as Word does. */
+	/** Where the renderer keeps a marked box on its page (fop/CR-100), and with
+	 *  docx4j.convert.out.fo.floats.narrowBoxAsObstacle (this box has 91pt beside it, room for a line), the same box
+	 *  is positioned at its offset, taking no room, and is a marked square obstacle kept on its page. */
 	@Test
 	public void aWideWrappedTextBoxIsAKeptObstacleWhereTheRendererKeepsIt() throws Exception {
 		org.junit.Assume.assumeTrue("the renderer has anchored bands and obstacles to mark",
@@ -195,10 +195,12 @@ public class TextBoxLayoutTest extends AbstractXSLFOTest {
 				.replace("</v:textbox>", "</v:textbox><w10:wrap type=\"square\"/>");
 		org.w3c.dom.Document doc;
 		org.docx4j.convert.out.fo.CapabilitySwitches.keepOnPage(true);
+		org.docx4j.Docx4jProperties.setProperty("docx4j.convert.out.fo.floats.narrowBoxAsObstacle", "true");
 		try {
 			doc = fo(wrapped, Docx4J.FLAG_NONE);
 		} finally {
 			org.docx4j.convert.out.fo.CapabilitySwitches.keepOnPage(null);
+			org.docx4j.Docx4jProperties.getProperties().remove("docx4j.convert.out.fo.floats.narrowBoxAsObstacle");
 		}
 		Element box = null;
 		NodeList nl = doc.getElementsByTagNameNS(FO_NS, "block-container");

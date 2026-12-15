@@ -187,7 +187,8 @@ key in `docx4j.properties` still wins, and a deployment without either file gets
 | `docx4j.convert.out.fo.wordLayout.dumpAutofit` | unset | A file to which the column sizer appends one record per table - the minima, maxima, preferred widths and floors it measured, the width it fitted them into and what it chose - for the harness's `ShortfallFit`. Unset, nothing is written; set, the output is unchanged. |
 | `docx4j.convert.out.fo.tables.position` | `true` | A floating table's `w:tblpPr`: the grid edge at `tblpX`/`tblpXSpec`, and a page- or margin-anchored table which opens its section placed absolutely (§6.8). `false` lays every table out in the flow, as 17.0.5 did. |
 | `docx4j.convert.out.fo.frames.position` | `true` | A paragraph whose `w:framePr` is anchored to the page or to the margin is lifted into a positioned block-container, and the flow keeps the band of a frame no text may run beside (§9.5). `false` lays every framed paragraph out where it falls, as 17.0.5 did. |
-| `docx4j.convert.out.fo.floats.wideBoxAsObstacle` | `true` | On a renderer with `obstacle-keep-on-page` (docx4j-fo-renderer 2.12-docx4j.5): a wrapped box at a paragraph offset is an anchored obstacle at its offset, however wide and however low under its anchor, which the renderer keeps on its page as Word does (§9.2). `false`: a wide square box reserves its offset and height in the flow, and a box whose offset with its height passes the body's height is drawn where that lands, unwrapped. No effect on another renderer. |
+| `docx4j.convert.out.fo.floats.wideBoxAsObstacle` | `true` | On a renderer with `obstacle-keep-on-page` (docx4j-fo-renderer 2.12-docx4j.5): a wrapped box at a paragraph offset whose band clears the column (top and bottom, or square with under 18pt on each side) is an anchored obstacle at its offset, however low under its anchor, which the renderer keeps on its page as Word does (§9.2). `false`: a wide square box reserves its offset and height in the flow, and a box whose offset with its height passes the body's height is drawn where that lands, unwrapped. No effect on another renderer. |
+| `docx4j.convert.out.fo.floats.narrowBoxAsObstacle` | `false` | With the above: a box with room for text beside it is kept on its page too (a square picture or shape is marked; a narrow square text box, and a wide one with room beside it, become the obstacle). Word's rule is the same for these, but docx4j-fo-renderer r157 doesn't lay them out as Word does yet (§9.2), so it is off. |
 | `docx4j.convert.out.fo.pictures.float` | `true` | Whether a picture Word wraps text around may be an `fo:float`. `false` lays such pictures out in the flow (no text beside them, but immune to the FOP float defect, §10). Text boxes are never floats whatever this says. |
 | `docx4j.openpackaging.parts.WordprocessingML.BinaryPartAbstractImage.ImageMagickExecutable` | unset | Names an ImageMagick/GraphicsMagick executable. Set, a picture FOP cannot paint (EMF) is converted to PNG and painted; unset, its space is reserved but it is not drawn (§9.4). |
 | `docx4j.convert.out.fo.pictures.convertDensity` | `300` | Pixels per inch that converter rasterises a metafile at. |
@@ -6530,19 +6531,36 @@ fz165: 741.9 to 841.9); one past the body's foot but short of the paper stays, d
 lines stopping above its top (fz11, fz162 to fz164); one wholly between the two is ignored (fz167). A
 page-placed box, an unwrapped one, a floating table and a frame are not moved (fz174, fz10, fz12, fz86,
 fz87). On a renderer with `obstacle-keep-on-page` (fork fop/CR-100, docx4j-fo-renderer 2.12-docx4j.5)
-docx4j marks each paragraph-placed box it writes as an anchored band (`docx4j:anchored-band="word"`,
-fop/CR-050) with `docx4j:keep-on-page`, `body` from mode 15 and `paper` below it, and writes as such a band,
-with nothing reserved in the flow (`docx4j.convert.out.fo.floats.wideBoxAsObstacle`, on by default
-there): a wide square text box with no room beside it, which had reserved its offset and height (fz04
-with text in its box: four pages, the box on page 2 and its anchor on page 3, for Word's two); a narrow
-square text box, which had carried no wrap at all, the page's lines running through it (fz71 and fz84
-with text in the box; Word's lines start beside it, at x 181 and 231); and a picture, shape or top and
-bottom box no taller than the body whose offset with its height passes the body's height, which had
-been drawn where that landed, unwrapped. A marked box's top is the docx's offset, with no
+docx4j marks a paragraph-placed box it writes as an anchored band (`docx4j:anchored-band="word"`,
+fop/CR-050) whose band clears the column, top and bottom or square with under 18pt on each side, with
+`docx4j:keep-on-page`, `body` from mode 15 and `paper` below it, and writes as such a band, with nothing
+reserved in the flow (`docx4j.convert.out.fo.floats.wideBoxAsObstacle`, on by default there): a wide
+square text box with no room beside it which is its paragraph's one positioned box, which had reserved
+its offset and height (fz04 with text in its box: four pages, the box on page 2 and its anchor on page 3,
+for Word's two; beside other boxes in its paragraph it stays reserved: 6614, bench 49fe5bd42a); and a picture, shape or
+top and bottom box no taller than the body whose offset with its height passes the body's height, which
+had been drawn where that landed, unwrapped. A marked box's top is the docx's offset, with no
 `fox:top-space`: the renderer's band steps back over the anchor's space-before itself (fz153 to fz158).
-A wide box with 72pt or more beside it keeps its float (above); a box in a table cell, a list item, a
-header or footer or a multi-column section is as before. Without the capability nothing is written and
-nothing changes. Not measured: a mode below 12 (written `paper`), and allowOverlap="0".
+A box in a table cell, a list item, a header or footer or a multi-column section is as before. Without
+the capability nothing is written and nothing changes. Not measured: a mode below 12 (written `paper`),
+a VML box, and allowOverlap="0".
+
+**A box with room for text beside it** follows the same rule in Word (fz71, fz84, fz143, fz144, fz161: the
+box moved up, the lines beside it), but is kept so only with
+`docx4j.convert.out.fo.floats.narrowBoxAsObstacle=true`: a square picture or shape, the obstacle
+already, is then marked; a narrow square text box, which carries no wrap at all (the page's lines run
+through it: fz71 and fz84 with text in the box, Word's lines beside it from x 181 and 231), becomes that
+obstacle; and so does a wide one with room beside it which reserves its height. It is off because
+docx4j-fo-renderer r157 doesn't lay these out as Word does, which the corpus gate of 2026-12-15 (x826
+against x824) showed: (1) a narrow moved band whose anchor's own line lies in it keeps its anchor on the
+page, where Word takes the paragraph and its box to the next (probe `float-foot-crossing`, cases 4 and
+6: a 242 by 240 picture at offset 0 under an anchor whose line would be at 576 to 590, Word's on page 8
+at 72 to 312, the anchor's line at 83.1 beside it; r157 moves it up to 530 to 770 on page 7 and sets the
+anchor beside it at 587.2); (2) a band is left where its holder first lay when the holder ends a line or
+a page away, and wraps nothing where the box is drawn (561: the band armed at 565 on page 14, the box
+drawn at 280 on page 15, the 13 lines Word sets beside it at full width; 7923 and 559dcf675c a line
+off; 2823 a picture 153pt low); (3) an empty anchor paragraph's line set between side-by-side bands
+takes the paragraph's other boxes with it (11783: a box 581pt right). The fork's items.
 
 ### 9.3 Hidden text
 
