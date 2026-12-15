@@ -104,6 +104,7 @@ Changes in Version 17.3.9
 - A list label wider than its table cell stays on one line, as Word draws it; it had wrapped at a space, its second line over the paragraph's.
 - A paragraph's line-spacing multiple is applied to each of its lines as Word applies it, whichever run a line takes its size from: a 1.15 paragraph mostly in superscript had every line at 1.77 (the multiple read back as line height over line box). Needs docx4j-fo-renderer 2.12-docx4j.4.
 - A paragraph at more than single line spacing which holds an inline picture among its text no longer has the spacing multiplied by the picture's height: the line after the picture's is an ordinary line below it, as in Word (it was 9 pt too low under a 72 pt picture at 1.15 lines, 61 pt at double spacing). Needs docx4j-fo-renderer 2.12-docx4j.4.
+- A wrapped picture or shape anchored in a paragraph with space before it is placed where Word places it, on the docx4j FO renderer: it stood that space too high (the space-before was stepped back over twice).
 - A justified line takes its next word only where its spaces would stretch at most 25%, measured on the glyphs' exact advances, as Word does; the renderer's rounded widths had a word fit, or not fit, by a hair. Needs docx4j-fo-renderer 2.12-docx4j.4 (`exact-advances`).
 
 ### HTML output

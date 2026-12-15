@@ -3070,9 +3070,10 @@ public final class WordLayoutFixups {
 		 * A top border's part is the VML box's measurement, not this round's.  HTML auto spacing before is stepped
 		 * back over as a stated space is (round dx17-i705-w2).  @since 17.3.8 */
 		Element anchorPara = enclosingParagraph(g);
-		double topSpace = 0;
+		double topSpace = 0, stepBack = 0;
 		if (y.startsWith("t:") && inCell == null && anchorPara != null) {
-			off -= textRelativeTop(anchorPara);
+			stepBack = textRelativeTop(anchorPara);
+			off -= stepBack;
 			topSpace = textRelativeSpace(anchorPara);
 		}
 		// Word grows the row to contain it (@since 17.3.3)
@@ -3252,7 +3253,14 @@ public final class WordLayoutFixups {
 			boolean square = "square".equals(kind) && lineSegments() && "square".equals(g.getAttribute(HINT_ANCHOR_WRAP))
 					&& ("both".equals(g.getAttribute(HINT_ANCHOR_SIDES)) || g.getAttribute(HINT_ANCHOR_SIDES).length() == 0);
 			if (band || square) {
-				Element marked = positioned(doc, holder, x, off, w, h, false, ml);
+				/* The renderer's band steps back over the paragraph's share of the space above it, and its top
+				 * border and padding, itself (fop/CR-050 sections 13 and 14, PageBreakingAlgorithm.paragraphAboveHolder):
+				 * so the offset as the docx states it, and no fox:top-space, which is for an unmarked box (fop/CR-038).
+				 * Stepped back here as well, the box stood the space-before too high: round phase1's P2, the box at
+				 * 375.7 and 355.7 for Word's 395.7 under 20 and 40pt before, 8 high under 20 before and 12 after the
+				 * paragraph above (fz154, fz155, fz157); bench 63db0bebfc's box 20pt high.  @since 17.3.9 */
+				holder.removeAttribute(HINT_HOLDER_TOP_SPACE);
+				Element marked = positioned(doc, holder, x, off + stepBack, w, h, false, ml);
 				if (band) wrapAround(firstElementChild(marked), "top-and-bottom", "", distT, distB, 0, 0);
 				else wrapAround(firstElementChild(marked), "square", "both", distT, distB, distL, distR);
 				markAnchoredBand(doc, firstElementChild(marked), effectTop, true, noOverlap(g));
@@ -6254,6 +6262,13 @@ public final class WordLayoutFixups {
 						effectB = Math.max(0, Double.parseDouble(eff[3]));
 					}
 					markAnchoredBand(doc, box, effectT, !pageY, noOverlap(box));
+					/* Marked, its top is the docx's offset, unstepped, and it has no fox:top-space: the renderer's band
+					 * steps back over the paragraph's space itself (fop/CR-050; anchorImage, round phase1's P2).
+					 * @since 17.3.9 */
+					if (!pageY && y.startsWith("t:")) {
+						box.setAttribute("top", pt(lengthPt(box.getAttribute("top")) + textRelativeTop(para)));
+						box.removeAttributeNS(org.docx4j.fonts.RunFontSelector.FOX_NS, "top-space");
+					}
 				}
 				box.setAttributeNS(org.docx4j.fonts.RunFontSelector.FOX_NS, "fox:wrap-distances",
 						pt(bandT + effectT + inset) + " " + pt(bandB + effectB - inset) + " 0pt 0pt");
