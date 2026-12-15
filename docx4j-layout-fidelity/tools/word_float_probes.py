@@ -296,7 +296,8 @@ P6. A footnote beside rq01's band (word_region_obstacle_probes.py's label and bo
                                               577.0, no line beside it
       the note's first line meets the raised shape's foot (fz184, fz185) and is not set beside it either
 
-The round phase1b (CASES3, fz186 to fz237; staged 2026-12-15, not yet run): what docx4j's side of the fork's CR-096
+The round phase1b (CASES3, fz186 to fz237; run 2026-12-15, Word for Mac and Word for Windows (16.0.20326.20440, the
+C2255), read below): what docx4j's side of the fork's CR-096
 phase 1 left open.  A4 as above unless said; every box is a text box holding one line ("Box text.", from its left +
 7.2), filled FFE699, placed from the first body paragraph ("ANCHOR line.", its top 92.0).  The tsv gives each probe's
 expected readings after its note (the label holds one line).
@@ -357,6 +358,21 @@ Q3. Below mode 12 (corpus 7923 is mode 11; docx4j writes keep-on-page="paper" fo
   fz231, fz235  fz06's, 792 to 892              669.9, 660.0 | 741.9, 733.2 | 792, 762.5
   fz232, fz236  fz162's, 679.9 to 779.9         669.9, 660.0 | 679.9, 674.6 | the same
   fz233, fz237  fz165's, 751.9 to 851.9         669.9, 660.0 | 741.9, 733.2 | 751.9, 747.9
+Read (both Words alike but where said; Windows' baselines 0.2 lower throughout, as in every round):
+  Q1  (b): a wrapped box past the paper's right edge is moved left until its right edge is on the paper, and not past
+      its left edge: x0 72, 52, 22, 0, 0 for the five widths, in all four forms (fz186 to fz205) and on Letter (fz206,
+      0, the bench's).  Not a wrapNone box: fz207, fz208 at 72, past the paper (to 615.3, 865).
+  Q2  Word moves a VML box up as it moves a DrawingML one, in mode 15 at every crossing (fz211 to fz222), to the
+      raised foot under the footer (fz223 to fz226: 759.9, the footer's top, for a box crossing either foot); in mode
+      14 not short of the paper (fz227, fz228: 689.9) and to the paper's foot past it (fz229).  The VML box moved ends
+      short of the foot it is moved to: 1.0 on the Mac in every case (768.9, 758.9, 840.9); on Windows 0.6 (fz211,
+      fz213, fz217: 769.3), 1.1 (fz215, fz221, fz225: 768.8, 758.8), 1.0 (fz219, fz229), 0.5 (fz223: 759.4, page 1
+      then 48 lines for the Mac's 49).  Unmoved, VML and DrawingML are alike (fz209, fz210; fz227, fz228).  The
+      DrawingML box moved ends on the foot (769.9, 759.9).  fz222, DrawingML with 3.6 above and below: the box on the
+      foot, lines beside from 679.9, above to 665.3.
+  Q3  Mode 11 and no compatibilityMode keep modes 12 and 14's rule: a box short of the paper stays (fz230, fz232,
+      fz234, fz236: 699.9, 679.9), one past it ends on the paper's edge (fz231, fz233, fz235, fz237: 741.9 to 841.9).
+      Word's save of fz234 to fz237 writes compatibilityMode 12.
 
 usage: word_float_probes.py <staging dir> [floats1|phase1|phase1b]
            (writes <staging>/<set>/<file>/, <set>.sha256, <set>.order.txt, and <set>.tsv beside this file; the set
