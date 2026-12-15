@@ -1600,6 +1600,39 @@ public class WordLayoutFixupsTest {
 		assertTrue("the inline picture must size the line: " + out, out.contains("line-box=\"25.5pt\""));
 	}
 
+	/** A picture-only paragraph whose trailing tabs wrap past the column: the wrapped tabs go to a line of their own
+	 *  with the paragraph's text line metrics and its space after; the picture line keeps the picture's (corpus ndb
+	 *  d5f6c20be1: Word's paragraph a picture line and a text line, docx4j's two picture lines, the page 61.9pt low).
+	 *  With one tab, which reaches its stop, nothing is split.  @since 17.3.9 */
+	@Test
+	public void trailingTabsThatWrapPastAPictureLineAreATextLine() throws Exception {
+		org.docx4j.convert.out.fo.WordLayoutOn.assume();
+		String para = "<fo:block docx4j-pstyle=\"\" line-height=\"18.513pt\" docx4j-linebox=\"16.099pt\""
+				+ " docx4j-baseline=\"13.07pt\" docx4j-linerule=\"auto\" docx4j-linemultiple=\"1.15\" space-after=\"10pt\""
+				+ " docx4j-tabs=\"\" docx4j-tab-default=\"720\" docx4j-tab-ind=\"0:0\" font-size=\"14pt\">"
+				+ "<fo:inline><fo:leader leader-pattern=\"space\" leader-length=\"36pt\"/></fo:inline>"
+				+ "<fo:inline><fo:external-graphic content-height=\"78pt\" content-width=\"150pt\" src=\"a.png\"/></fo:inline>"
+				+ "<fo:inline><fo:external-graphic content-height=\"74.25pt\" content-width=\"204pt\" src=\"b.png\"/></fo:inline>"
+				+ "%s</fo:block>";
+		String tab = "<fo:inline><fo:leader leader-length=\"0pt\" leader-pattern=\"space\" docx4j-tab=\"1\"/></fo:inline>";
+		org.w3c.dom.Document d = parse(WordLayoutFixups.apply(page(String.format(para, tab + tab)), 15));
+		org.w3c.dom.NodeList blocks = d.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format", "block");
+		assertEquals("the picture line and the tab's line", 2, blocks.getLength());
+		org.w3c.dom.Element pictures = (org.w3c.dom.Element) blocks.item(0), tabs = (org.w3c.dom.Element) blocks.item(1);
+		assertEquals("78pt", pictures.getAttribute("docx4j:line-box"));
+		assertEquals("", pictures.getAttribute("space-after"));
+		assertEquals(2, pictures.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format", "external-graphic").getLength());
+		assertEquals("16.099pt", tabs.getAttribute("docx4j:line-box"));
+		assertEquals("18.513pt", tabs.getAttribute("line-height"));
+		assertEquals("10pt", tabs.getAttribute("space-after"));
+		assertEquals("always", tabs.getAttribute("keep-with-previous.within-page"));
+		assertEquals("the second tab, which can't reach a stop", 1,
+				tabs.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format", "leader").getLength());
+		d = parse(WordLayoutFixups.apply(page(String.format(para, tab)), 15));
+		assertEquals("one tab reaches its stop (396): one line", 1,
+				d.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format", "block").getLength());
+	}
+
 	/** A dot leader does paint, so it still disqualifies the line. */
 	@Test
 	public void aDotLeaderStillDisqualifiesAPictureLine() {

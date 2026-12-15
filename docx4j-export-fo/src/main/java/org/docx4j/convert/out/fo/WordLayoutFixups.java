@@ -463,6 +463,7 @@ public final class WordLayoutFixups {
 			// @since 17.1.0
 			double box = lengthPt(block.getAttribute(HINT_LINE_BOX));
 			if (height <= box) continue;
+			splitTrailingTabLine(block);
 			// A line-spacing multiple still adds its own leading to the picture's line -
 			// it does not multiply the picture.  Word's multiple m adds (m - 1) x the
 			// paragraph font's *natural* pitch, not (m - 1) x the picture: measured on
@@ -502,6 +503,127 @@ public final class WordLayoutFixups {
 						org.docx4j.fonts.WordLineMetrics.format(height + extraLeading));
 			}
 		}
+	}
+
+	/**
+	 * The tabs after a picture-only line's last picture that run past the column go to a line of their own, a text line:
+	 * the paragraph's line is the pictures' (imageOnlyLineBox), the next its paragraph mark's.  Corpus ndb d5f6c20be1's
+	 * first paragraph, a tab, two pictures (193.5 x 78 and 231.7 x 74.25, to x 533.2 of a 540 column) and two tabs:
+	 * the first tab reaches the stop at 540, the second wraps, and Word's paragraph is 98.9 high, the picture line
+	 * (80.41) and a text line (18.51: Times 14 at 1.15); docx4j's block line-height, raised for the picture, made both
+	 * lines 80.41, and the page's text stood 61.9 too low (gate median dy 55.5).  So the tabs from the first that can't
+	 * reach a stop on the line go into a block after it with the paragraph's own line metrics (as written before the
+	 * picture's), which takes the paragraph's space after and keeps with it.  Only where the stops are the defaults,
+	 * the first line starts at the margin, everything after the wrap is tabs and the paragraph has no border, padding
+	 * or background; else as before.  @since 17.3.9
+	 */
+	private static void splitTrailingTabLine(Element block) {
+		if (!block.hasAttribute(HINT_TAB_DEFAULT) || block.getAttribute(HINT_TABS).trim().length() > 0) return;
+		org.w3c.dom.NamedNodeMap attributes = block.getAttributes();
+		for (int i = 0; i < attributes.getLength(); i++) {
+			String name = attributes.item(i).getNodeName();
+			if (name.startsWith("border") || name.startsWith("padding") || name.startsWith("background")) return;
+		}
+		if (inListItem(block)) return;
+		String[] ind = block.getAttribute(HINT_TAB_IND).split(":");
+		double left, first, interval;
+		try {
+			left = ind.length > 0 && ind[0].length() > 0 ? Double.parseDouble(ind[0]) / 20 : 0;
+			first = ind.length > 1 && ind[1].length() > 0 ? Double.parseDouble(ind[1]) / 20 : 0;
+			interval = Double.parseDouble(block.getAttribute(HINT_TAB_DEFAULT)) / 20;
+		} catch (NumberFormatException e) {
+			return;
+		}
+		if (left != 0 || first != 0 || interval <= 0) return;
+		double column = columnWidthPt(block) > 0 ? columnWidthPt(block) : bodyWidthPt(block);
+		if (column <= 0) return;
+		double right = column - lengthPt(block.getAttribute("end-indent"));
+		// the line's items, each with the block's child it stands in: a picture, a fixed leader or a tab
+		List<Element> items = new ArrayList<Element>();
+		if (!lineItems(block, items)) return;
+		double x = 0;
+		int wrap = -1, lastPicture = -1;
+		for (int i = 0; i < items.size(); i++) {
+			Element item = items.get(i);
+			if (!isFo(item, "leader")) {
+				double w = lengthPt(item.getAttribute("content-width")) + lengthPt(item.getAttribute("padding-left"))
+						+ lengthPt(item.getAttribute("padding-right"));
+				if (wrap >= 0 || x + w > right + 0.01) return; // a picture on the next line, or one that doesn't fit
+				x += w;
+				lastPicture = i;
+			} else if (!"1".equals(item.getAttribute(HINT_TAB))) {
+				x += lengthPt(item.getAttribute("leader-length"));
+				if (x > right + 0.01) return;
+			} else {
+				double stop = (Math.floor(x / interval + 1e-6) + 1) * interval;
+				if (stop > right + 0.01) {
+					if (wrap < 0) wrap = i;
+					stop = interval; // from the next line's start
+				}
+				x = stop;
+			}
+		}
+		if (wrap < 0 || wrap <= lastPicture) return;
+		// the block's children from the one holding the first tab that wraps: tabs only
+		Node from = items.get(wrap);
+		while (from.getParentNode() != block) from = from.getParentNode();
+		for (Node n = from; n != null; n = n.getNextSibling()) {
+			if (n instanceof Element && !onlyTabLeaders((Element) n)) return;
+			if (n.getNodeType() == Node.TEXT_NODE && n.getNodeValue() != null && n.getNodeValue().trim().length() > 0) return;
+		}
+		Element next = (Element) block.cloneNode(false);
+		for (String a : new String[] { "id", "space-before", "space-before.optimum", "space-before.minimum",
+				"space-before.maximum", "space-before.conditionality", "break-before", "break-after", "keep-with-next",
+				"keep-with-next.within-page", "keep-together", "keep-together.within-page" }) {
+			next.removeAttribute(a);
+		}
+		for (String a : new String[] { "space-after", "space-after.optimum", "space-after.minimum", "space-after.maximum",
+				"space-after.conditionality" }) {
+			block.removeAttribute(a);
+		}
+		next.setAttribute("keep-with-previous.within-page", "always");
+		while (from != null) {
+			Node after = from.getNextSibling();
+			next.appendChild(from);
+			from = after;
+		}
+		block.getParentNode().insertBefore(next, block.getNextSibling());
+	}
+
+	/** The pictures and leaders on a block's line, in order, into items; false where it holds anything else but blank
+	 *  text and out-of-flow children.  */
+	private static boolean lineItems(Element el, List<Element> items) {
+		for (Node n = el.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (n.getNodeType() == Node.TEXT_NODE || n.getNodeType() == Node.CDATA_SECTION_NODE) {
+				if (n.getNodeValue() != null && n.getNodeValue().trim().length() > 0) return false;
+				continue;
+			}
+			if (!(n instanceof Element)) continue;
+			Element child = (Element) n;
+			if (isFo(child, "block-container") || isFo(child, "float")) continue;
+			if (isFo(child, "external-graphic") || isFo(child, "instream-foreign-object")) {
+				if (child.hasAttribute(HINT_ANCHOR)) continue;
+				items.add(child);
+			} else if (isFo(child, "leader")) {
+				items.add(child);
+			} else if (isFo(child, "inline") || isFo(child, "wrapper")) {
+				if (!lineItems(child, items)) return false;
+			} else {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Whether this holds nothing but tab leaders (and blank text). */
+	private static boolean onlyTabLeaders(Element el) {
+		if (isFo(el, "leader")) return "1".equals(el.getAttribute(HINT_TAB));
+		if (!isFo(el, "inline") && !isFo(el, "wrapper")) return false;
+		for (Node n = el.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (n instanceof Element && !onlyTabLeaders((Element) n)) return false;
+			if (n.getNodeType() == Node.TEXT_NODE && n.getNodeValue() != null && n.getNodeValue().trim().length() > 0) return false;
+		}
+		return true;
 	}
 
 	/** The tallest inline graphic directly on this block's line, in points; 0 where the
