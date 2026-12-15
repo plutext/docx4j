@@ -691,6 +691,9 @@ public class WordXmlPictureE20 extends AbstractWordXmlPicture {
      *  wp:wrapSquare, wp:wrapTight or wp:wrapThrough; HINT_ANCHOR says "square" for all three).
      *  @since 17.3.7 */
     public static final String HINT_ANCHOR_WRAP = "docx4j-anchor-wrap";
+    /** A tight or through wrap's polygon (wp:wrapPolygon), "x y x y ...": its start and each lineTo, in 21600ths of the
+     *  extent, as the docx states them.  @since 17.3.9 */
+    public static final String HINT_ANCHOR_POLYGON = "docx4j-anchor-polygon";
     /** On an object Word lays out in a table cell and wraps the cell's text round (square,
      *  tight or through): how far below the object's foot the cell's text reaches, in pt -
      *  its distB in mode 15, 0 below.  Word grows the row to that.  @since 17.3.3 */
@@ -941,6 +944,16 @@ public class WordXmlPictureE20 extends AbstractWordXmlPicture {
 	    	}
 	    	if ("square".equals(kind)) {
 	    		g.setAttribute(HINT_ANCHOR_WRAP, anchor.getWrapSquare()!=null ? "square" : anchor.getWrapTight()!=null ? "tight" : "through");
+	    		org.docx4j.dml.wordprocessingDrawing.CTWrapPath poly = anchor.getWrapTight()!=null ? anchor.getWrapTight().getWrapPolygon()
+	    				: anchor.getWrapThrough()!=null ? anchor.getWrapThrough().getWrapPolygon() : null;
+	    		if (poly!=null && poly.getStart()!=null && !poly.getLineTo().isEmpty()) {
+	    			StringBuilder points = new StringBuilder();
+	    			points.append(poly.getStart().getX()).append(' ').append(poly.getStart().getY());
+	    			for (org.docx4j.dml.CTPoint2D p : poly.getLineTo()) {
+	    				if (p!=null) points.append(' ').append(p.getX()).append(' ').append(p.getY());
+	    			}
+	    			g.setAttribute(HINT_ANCHOR_POLYGON, points.toString());
+	    		}
 	    	}
 	    	g.setAttribute(HINT_ANCHOR_COL, fmt(colW));
 	    	g.setAttribute(HINT_ANCHOR_ML, fmt(mL));

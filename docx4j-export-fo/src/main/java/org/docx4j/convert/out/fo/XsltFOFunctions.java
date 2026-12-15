@@ -3384,6 +3384,13 @@ public class XsltFOFunctions {
 			if (name.endsWith("block-container") || name.endsWith("float")) {
 				continue; // out of the flow, and it leaves us at a boundary
 			}
+			/* An anchored drawing, which WordLayoutFixups takes out of the line: as out of the flow.  Until 17.3.9 its
+			 * graphic counted as the line's first content, so the paragraph's leading spaces after it were dropped:
+			 * corpus ndb 559dcf675c's title, ten preserved spaces after its two drawings (44.5pt at 16pt bold), which
+			 * Word keeps (the text at 137.1).  */
+			if (el.hasAttribute(WordLayoutFixups.HINT_ANCHOR)) {
+				continue;
+			}
 			if (name.endsWith("inline") || name.endsWith("wrapper")
 					|| name.endsWith("basic-link") || name.endsWith("bidi-override")) {
 				scanLeadingWhitespace(el, state);

@@ -2,6 +2,7 @@ package org.docx4j.convert.out.fo;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.After;
@@ -776,6 +777,52 @@ public class WordLayoutFixupsTest {
 		assertTrue(out, fl != null);
 		assertEquals(0, fl.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format", "external-graphic").getLength());
 		assertTrue(out, out.contains("height=\"62.19pt\""));
+	}
+
+	/** The float of a picture above its paragraph's top covers what of it reaches into the column: one starting in the
+	 *  left margin reserved its whole width from the column's edge.  Wrapped tight, what of its polygon lies in the band
+	 *  below the paragraph's top, at its widest: corpus ndb 559dcf675c's logo (90.75 x 89.25 at -57.05, 65.85 above its
+	 *  paragraph, tight round a diamond), whose title Word starts at 92.6, 11.5 into the column and the 9pt distance.
+	 *  One wholly in the margin, its distance too, reserves nothing.  @since 17.3.9 */
+	@Test
+	public void aPictureAboveItsParagraphFromTheMarginFloatsWhatReachesTheColumn() throws Exception {
+		String square = WordLayoutFixups.apply(flow(anchored("square", "-57.05", "p:-65.85", "")
+				.replace("docx4j-anchor-w=\"113.39\" docx4j-anchor-h=\"85.04\"", "docx4j-anchor-w=\"90.75\" docx4j-anchor-h=\"89.25\"")), 15);
+		assertTrue(square, square.contains("float=\"left\""));
+		assertTrue("the rectangle's reach, 90.75 - 57.05: " + square, square.contains("width=\"33.7pt\""));
+		String diamond = " docx4j-anchor-wrap=\"tight\" docx4j-anchor-polygon=\"11068 0 0 10165 0 11254 8569 21418 10354 21418"
+				+ " 21421 11254 21421 10165 12853 0 11068 0\"";
+		String tight = WordLayoutFixups.apply(flow(anchored("square", "-57.05", "p:-65.85", diamond)
+				.replace("docx4j-anchor-w=\"113.39\" docx4j-anchor-h=\"85.04\"", "docx4j-anchor-w=\"90.75\" docx4j-anchor-h=\"89.25\"")), 15);
+		assertTrue("the diamond's reach at the paragraph's top: " + tight, tight.contains("width=\"11.53pt\""));
+		assertTrue(tight, tight.contains("height=\"23.4pt\"") && tight.contains("padding-right=\"9pt\""));
+		assertFalse("hints not stripped", tight.contains("docx4j-anchor"));
+		String outside = WordLayoutFixups.apply(flow(anchored("square", "-70", "p:-20", "")
+				.replace("docx4j-anchor-w=\"113.39\"", "docx4j-anchor-w=\"50\"")), 15);
+		assertFalse("wholly in the margin, its distance too: " + outside, outside.contains("<fo:float"));
+	}
+
+	/** Whitespace after an anchored drawing opens the line: the drawing is taken out of it (559dcf675c's title, ten
+	 *  spaces after its two drawings, which Word keeps); after an inline picture it doesn't.  @since 17.3.9 */
+	@Test
+	public void leadingSpacesAfterAnAnchoredDrawingAreTheLinesFirst() throws Exception {
+		String fo = "<fo:block " + NS + "><fo:inline><fo:external-graphic src=\"x.png\"%s/></fo:inline>"
+				+ "<fo:inline>          General</fo:inline></fo:block>";
+		assertTrue(XsltFOFunctions.startsWithWhitespace(parse(String.format(fo, " docx4j-anchor=\"square\"")).getDocumentElement()));
+		assertFalse(XsltFOFunctions.startsWithWhitespace(parse(String.format(fo, "")).getDocumentElement()));
+	}
+
+	@Test
+	public void aPolygonsExtentOverPartOfItsHeight() {
+		String diamond = "10800 0 21600 10800 10800 21600 0 10800";
+		double[] all = WordLayoutFixups.polygonExtent(diamond, 100, 100, 0, 100);
+		assertEquals(0, all[0], 1e-9);
+		assertEquals(100, all[1], 1e-9);
+		double[] lower = WordLayoutFixups.polygonExtent(diamond, 100, 100, 75, 100);
+		assertEquals("at its widest in the range, the range's top", 25, lower[0], 1e-9);
+		assertEquals(75, lower[1], 1e-9);
+		assertNull(WordLayoutFixups.polygonExtent("", 100, 100, 0, 100));
+		assertNull(WordLayoutFixups.polygonExtent(diamond, 100, 100, 120, 140));
 	}
 
 	/** Below mode 15 a header's picture above its paragraph's top keeps reserving its whole band at the paragraph's top,

@@ -110,6 +110,8 @@ Changes in Version 17.3.9
 - A shape or text box with a relative size (`wp14:sizeRelH`, `sizeRelV`: a share of the page, the margin box or a margin) is drawn at that size, not its stored extent; a share written as a percentage ("40%") is read, where it was 0.
 - A text box that resizes to fit its text (`a:spAutoFit`) and is stored taller than its text is drawn as tall as its text, its last paragraph's space after included, as Word draws it; it was only ever grown.
 - A wrapped picture, shape or text box running past the paper's right edge is moved left onto the paper, as Word moves it (not past the paper's left edge); it was drawn where placed, off the paper.
+- A wrapped picture placed above its paragraph and starting in the side margin keeps only the part that reaches into the text from the paragraph's lines (for a tight or through wrap, its outline's part); its whole width was kept clear, so the lines beside it started too far in.
+- A paragraph's leading spaces after an anchored picture or shape are kept, as Word keeps them; they were dropped.
 - A justified line takes its next word only where its spaces would stretch at most 25%, measured on the glyphs' exact advances, as Word does; the renderer's rounded widths had a word fit, or not fit, by a hair. Needs docx4j-fo-renderer 2.12-docx4j.4 (`exact-advances`).
 
 ### HTML output

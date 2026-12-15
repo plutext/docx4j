@@ -1259,11 +1259,14 @@ public final class WordLayoutFixups {
 	/** "0" where a DrawingML anchor says allowOverlap="0" (WordXmlPictureE20.HINT_ANCHOR_OVERLAP), written on a marked
 	 *  band as {@code docx4j:allow-overlap="0"} (fop/CR-050).  @since 17.3.7 */
 	public static final String HINT_ANCHOR_OVERLAP = "docx4j-anchor-overlap";
+	/** A tight or through wrap's polygon, "x y x y ..." in 21600ths of the extent (WordXmlPictureE20.HINT_ANCHOR_POLYGON).
+	 *  @since 17.3.9 */
+	public static final String HINT_ANCHOR_POLYGON = "docx4j-anchor-polygon";
 	private static final String[] ANCHOR_HINTS = { HINT_ANCHOR, HINT_ANCHOR_W, HINT_ANCHOR_H,
 			HINT_ANCHOR_X, HINT_ANCHOR_Y, "docx4j-anchor-dist", "docx4j-anchor-behind",
 			HINT_ANCHOR_COL, HINT_ANCHOR_ML, HINT_TEXTBOX_BESIDE, HINT_ANCHOR_CELL, HINT_ANCHOR_SIDES,
 			HINT_ANCHOR_CELL_FOOT, HINT_ANCHOR_HREF, HINT_ANCHOR_EFFECT, HINT_ANCHOR_WRAP, HINT_ANCHOR_MARGIN_Y,
-			HINT_ANCHOR_REGION_WRAP, HINT_ANCHOR_OVERLAP };
+			HINT_ANCHOR_REGION_WRAP, HINT_ANCHOR_OVERLAP, HINT_ANCHOR_POLYGON };
 
 	/** Tests only: whether the renderer has {@link FopCapabilities.Capability#MARGIN_Y}, null to ask it.  @since 17.3.7 */
 	static Boolean marginYForTest;
@@ -3318,22 +3321,36 @@ public final class WordLayoutFixups {
 				return;
 			}
 		}
+		/* The band's float covers what of the picture reaches into the column, its wrap distance beyond: a picture that
+		 * starts in the left margin (or ends in the right) reserved its whole width from the column's edge.  Wrapped tight
+		 * or through, what of its polygon lies in the band (the part below the paragraph's top), at its widest there.
+		 * Corpus ndb 559dcf675c's logo, 90.75 wide at -57.05 and 65.85 above its paragraph, tight round a diamond: Word
+		 * starts the title's line at 92.6, the diamond's edge at the paragraph's top (11.5 into the column) and the 9pt
+		 * distance; docx4j's float started it at 171.8, and the title went to two lines.  @since 17.3.9 */
 		if (off < 0 && floatsAllowed(para) && ("square".equals(kind) || "topAndBottom".equals(kind))) {
 			double band = off + h + distB;
 			Element positioned = positioned(doc, holder, x, off, w, h, false, ml);
 			Element space = null;
-			if (band > 0 && "square".equals(kind)) {
-				boolean right = x + w / 2 > col / 2;
+			double left = x, right = x + w;
+			double[] reach = polygonExtent(g.getAttribute(HINT_ANCHOR_POLYGON), w, h, -off, h);
+			if (reach != null) {
+				left = x + reach[0];
+				right = x + reach[1];
+			}
+			boolean rightFloat = x + w / 2 > col / 2;
+			boolean inColumn = rightFloat ? left - distL < col : right + distR > 0;
+			if (band > 0 && "square".equals(kind) && inColumn) {
 				space = doc.createElementNS(FO_NS, "fo:float");
-				space.setAttribute("float", right ? "right" : "left");
+				space.setAttribute("float", rightFloat ? "right" : "left");
 				Element pad = doc.createElementNS(FO_NS, "fo:block");
-				pad.setAttribute("padding-left", pt(right ? distL : Math.max(0, x)));
-				pad.setAttribute("padding-right", pt(right ? Math.max(0, col - x - w) : distR));
+				pad.setAttribute("padding-left", pt(rightFloat ? distL + Math.min(0, col - left) : Math.max(0, left)));
+				pad.setAttribute("padding-right", pt(rightFloat ? Math.max(0, col - right) : distR + Math.min(0, right)));
 				pad.setAttribute("start-indent", "0pt");
 				pad.setAttribute("end-indent", "0pt");
-				pad.appendChild(emptyBox(doc, w, band));
+				pad.appendChild(emptyBox(doc, rightFloat ? Math.max(0, Math.min(col, right) - left)
+						: Math.max(0, right - Math.max(0, left)), band));
 				space.appendChild(pad);
-			} else if (band > 0) {
+			} else if (band > 0 && "topAndBottom".equals(kind)) {
 				space = emptyBox(doc, -1, band);
 			}
 			insertAnchorWrapper(para, positioned);
@@ -3535,6 +3552,45 @@ public final class WordLayoutFixups {
 		abs.appendChild(holder);
 		wrapper.appendChild(abs);
 		return wrapper;
+	}
+
+	/**
+	 * A wrap polygon's horizontal extent over part of its picture's height: the least and greatest x, in pt from the
+	 * picture's left, of its outline where it lies between y0 and y1 (pt from the picture's top), its edges cut there.
+	 * The polygon is in 21600ths of the extent, as {@code wp:wrapPolygon} states it, and closed.  Null where there is
+	 * none, it can't be read, or none of it lies in that range.  @since 17.3.9
+	 */
+	static double[] polygonExtent(String polygon, double w, double h, double y0, double y1) {
+		if (polygon == null || polygon.trim().isEmpty() || w <= 0 || h <= 0 || y1 < y0) return null;
+		String[] v = polygon.trim().split("\\s+");
+		if (v.length < 6 || v.length % 2 != 0) return null;
+		int n = v.length / 2;
+		double[] px = new double[n], py = new double[n];
+		try {
+			for (int i = 0; i < n; i++) {
+				px[i] = Double.parseDouble(v[2 * i]) / 21600d * w;
+				py[i] = Double.parseDouble(v[2 * i + 1]) / 21600d * h;
+			}
+		} catch (NumberFormatException e) {
+			return null;
+		}
+		double min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
+		for (int i = 0; i < n; i++) {
+			double ax = px[i], ay = py[i], bx = px[(i + 1) % n], by = py[(i + 1) % n];
+			double lo = Math.max(y0, Math.min(ay, by)), hi = Math.min(y1, Math.max(ay, by));
+			if (lo > hi) continue;
+			if (ay == by) { // a level edge lying in the range
+				min = Math.min(min, Math.min(ax, bx));
+				max = Math.max(max, Math.max(ax, bx));
+				continue;
+			}
+			for (double y : new double[] { lo, hi }) { // the edge cut to the range: its x at each end
+				double xAt = ax + (bx - ax) * (y - ay) / (by - ay);
+				min = Math.min(min, xAt);
+				max = Math.max(max, xAt);
+			}
+		}
+		return min <= max ? new double[] { min, max } : null;
 	}
 
 	/** An empty block-container of this height (and width, unless negative), which reserves the space. */
