@@ -113,6 +113,7 @@ Changes in Version 17.3.9
 - A wrapped picture placed above its paragraph and starting in the side margin keeps only the part that reaches into the text from the paragraph's lines (for a tight or through wrap, its outline's part); its whole width was kept clear, so the lines beside it started too far in.
 - A paragraph's leading spaces after an anchored picture or shape are kept, as Word keeps them; they were dropped.
 - A paragraph of inline pictures whose last tabs wrap to a second line gives that line a text line's height, as Word does; it took the pictures' height, and everything after it stood that much too low.
+- A page-anchored text frame whose paragraphs share a border takes the border with it; an empty bordered box was left in the text, pushing it down.
 - A justified line takes its next word only where its spaces would stretch at most 25%, measured on the glyphs' exact advances, as Word does; the renderer's rounded widths had a word fit, or not fit, by a hair. Needs docx4j-fo-renderer 2.12-docx4j.4 (`exact-advances`).
 
 ### HTML output

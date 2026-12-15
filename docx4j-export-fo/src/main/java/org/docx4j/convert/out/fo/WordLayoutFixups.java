@@ -2520,6 +2520,18 @@ public final class WordLayoutFixups {
 		}
 		if (w <= 0) w = Math.max(0, measure - (left - marginLeft));
 		if (w <= 0) return;
+		/* What moves into the frame: each paragraph, or the block their shared border or shading put round them alone
+		 * (frameUnits), as a text-anchored frame's do.  Until 17.3.9 a page-anchored frame took its paragraphs out of
+		 * that block and left it in the flow, empty but for its borders, padding and space after: corpus ndb
+		 * 584d80b6b1's "For Clerk's Use Only" frame (four bordered paragraphs, 144 x 144 at the page's top right) left
+		 * a bordered box across the column's top, and the page's text 11.4pt below Word's.  @since 17.3.9 */
+		List<Element> units = frameUnits(group);
+		if (units.get(0).getParentNode() != null) {
+			parent = units.get(0).getParentNode();
+			Element lastUnit = units.get(0);
+			for (Element unit : units) if (unit.getParentNode() == parent) lastUnit = unit;
+			after = lastUnit.getNextSibling();
+		}
 		{
 			double top = "page".equals(vAnchor) ? y : marginTop + y;
 			/* w:yAlign bottom and center: the frame's foot, or its middle, on the page's or the margin's.  The
@@ -2589,7 +2601,20 @@ public final class WordLayoutFixups {
 			} else {
 				reserveBand(parent, after, group, f[9], top, reservedTo);
 			}
-			moveInto(abs, group);
+			for (Element unit : units) {
+				// a paragraph as moveInto moves it; the block round some, with them in it
+				if (!group.contains(unit)) {
+					for (Element block : group) {
+						if (!descends(block, unit)) continue;
+						block.setAttribute("start-indent", "0pt");
+						block.setAttribute("end-indent", "0pt");
+					}
+				}
+				unit.getParentNode().removeChild(unit);
+				unit.setAttribute("start-indent", "0pt");
+				unit.setAttribute("end-indent", "0pt");
+				abs.appendChild(unit);
+			}
 			if (alignText != null) {
 				for (Element block : group) {
 					block.setAttribute("text-align", alignText);
@@ -2597,7 +2622,7 @@ public final class WordLayoutFixups {
 					block.removeAttribute("text-indent");
 				}
 			}
-			frameFill(abs, group);
+			frameFill(abs, units);
 			parent.insertBefore(wrapper, after); // insertBefore(w, null) appends
 		}
 	}
@@ -2682,6 +2707,12 @@ public final class WordLayoutFixups {
 		String fill = blocks.get(0).getAttribute("background-color");
 		for (Element block : blocks) if (!fill.equals(block.getAttribute("background-color"))) return;
 		if (fill.length() > 0 && !"transparent".equals(fill)) frame.setAttribute("background-color", fill);
+	}
+
+	/** Whether el lies within ancestor.  @since 17.3.9 */
+	private static boolean descends(Node el, Node ancestor) {
+		for (Node n = el.getParentNode(); n != null; n = n.getParentNode()) if (n == ancestor) return true;
+		return false;
 	}
 
 	/** Whether every element child of the block is one of the group's blocks, or holds only such blocks. */

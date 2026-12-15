@@ -2383,6 +2383,38 @@ public class WordLayoutFixupsTest {
 		}
 	}
 
+	/** A page-anchored frame whose paragraphs share a border goes into its container with the block that border put
+	 *  round them, which no longer stands in the flow (corpus ndb 584d80b6b1: the empty bordered box left at the
+	 *  column's top put the page's text 11.4pt below Word's).  @since 17.3.9 */
+	@Test
+	public void aPageAnchoredFrameTakesItsBorderBlockWithIt() throws Exception {
+		String spec = "page:page:8634:721:::2880:2880:exact:around::187::";
+		String in = flow("<fo:block border-top-style=\"solid\" border-top-width=\"0.75pt\" padding-top=\"1pt\""
+				+ " space-after=\"8pt\"><fo:block docx4j-frame=\"" + spec + "\"> </fo:block>"
+				+ "<fo:block docx4j-frame=\"" + spec + "\">For Clerk's Use Only</fo:block></fo:block>"
+				+ "<fo:block>after</fo:block>");
+		org.w3c.dom.Document d = parse(WordLayoutFixups.apply(in, 15));
+		org.w3c.dom.Element abs = null;
+		org.w3c.dom.NodeList containers = d.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format", "block-container");
+		for (int i = 0; i < containers.getLength(); i++) {
+			org.w3c.dom.Element c = (org.w3c.dom.Element) containers.item(i);
+			if ("fixed".equals(c.getAttribute("absolute-position"))) abs = c;
+		}
+		assertTrue("positioned", abs != null);
+		org.w3c.dom.Element bordered = (org.w3c.dom.Element) abs.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format",
+				"block").item(0);
+		assertEquals("the bordered block is in the frame", "solid", bordered.getAttribute("border-top-style"));
+		assertTrue(bordered.getTextContent().contains("For Clerk"));
+		org.w3c.dom.Element flow = (org.w3c.dom.Element) d.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Format",
+				"flow").item(0);
+		for (org.w3c.dom.Node n = flow.getFirstChild(); n != null; n = n.getNextSibling()) {
+			if (n instanceof org.w3c.dom.Element) {
+				assertFalse("no bordered block left in the flow",
+						"solid".equals(((org.w3c.dom.Element) n).getAttribute("border-top-style")));
+			}
+		}
+	}
+
 	/** A page-anchored frame on the obstacles renderer goes round as Word's do (probe
 	 *  frame-page-bands): notBeside a band of its own height (top-and-bottom), around beside it
 	 *  (square), none no band at all; its spacing the distances, and no hidden band copy.  Without
