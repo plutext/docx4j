@@ -205,6 +205,7 @@ public final class WordLayoutFixups {
 		growTextBoxes(doc); // before anchorTextBoxes, which places and wraps a box by its height
 		anchorTextBoxes(doc, compatibilityMode);
 		textBoxStartIndents(doc);
+		inCellTablePairs(doc); // before inCellFloatingTables, which removes the hint it reads
 		inCellFloatingTables(doc); // before the passes below, which would read its tables' hints
 		markTouchingTextAnchored(doc); // before the tables' hints are read and taken off
 		anchorFloatingTables(doc);
@@ -4641,6 +4642,129 @@ public final class WordLayoutFixups {
 			}
 			for (String hint : TBLP_HINTS) tbl.removeAttribute(hint);
 		}
+	}
+
+	/**
+	 * Two floating tables side by side in a table cell: A, text-anchored with no offsets, then B, text-anchored, at
+	 * the right (tblpXSpec right), with room for both.  Word sets them side by side at the anchor's top, whatever B's
+	 * tblpYSpec, and grows the row to the taller (round celltable2, Word for Mac, fz331 to fz339: A 73.20 to 270.00 and
+	 * B 325.92 to 522.48 both from the cell's top, the row's foot A's or, with a taller B, B's; tblpYSpec center, top,
+	 * bottom and none alike, B first alike); the empty paragraphs after them in the gap between (they add nothing to
+	 * the row).  docx4j stacked B below A.  Bench 689964b1d8's header, a logo and "Newsletter" with its date: the page
+	 * 43.7pt low.  They are laid out as one row of a borderless table of three columns, A's, the gap and B's, which
+	 * gives the row the taller one's height (fop/CR-103 decision 4's trial, on released capabilities).  Text after
+	 * them, which Word also sets in the gap (fz336), stays below them.  @since 17.3.9
+	 */
+	static void inCellTablePairs(Document doc) {
+		for (Element b : elements(doc, "table")) {
+			String bSpec = b.getAttribute(HINT_TBLP_CELL);
+			if (bSpec.isEmpty()) continue;
+			Element cell = ancestorCell(b);
+			if (cell == null) continue;
+			Element bUnit = cellUnit(b, cell);
+			if (bUnit == null) continue;
+			Element aUnit = null;
+			for (Node n = bUnit.getPreviousSibling(); n != null; n = n.getPreviousSibling()) {
+				if (n instanceof Element) { aUnit = (Element) n; break; }
+				if (n.getTextContent().trim().length() > 0) break;
+			}
+			Element a = aUnit == null ? null : unitTable(aUnit);
+			if (a == null || a.getAttribute(HINT_TBLP_CELL).isEmpty()) continue;
+			String[] fa = a.getAttribute(HINT_TBLP_CELL).split(":", -1), fb = bSpec.split(":", -1);
+			if (fa.length < 5 || fb.length < 5) continue;
+			// the measured form only: both text-anchored with no offsets, A at the start, B at the right
+			if (!textAnchoredNoOffset(fa) || !textAnchoredNoOffset(fb) || !(fa[4].isEmpty() || "left".equals(fa[4]))
+					|| !"right".equals(fb[4])) continue;
+			double measure = cellContentWidthPt(cell);
+			double aStart = lengthPt(a.getAttribute("start-indent")), aW = tableWidthPt(a), bW = tableWidthPt(b);
+			if (measure <= 0 || aW <= 0 || bW <= 0) continue;
+			/* B at the cell's right: TableWriter wrote its tblpXSpec right from the page's column, not knowing it was
+			 * in a cell (689964b1d8's B 29pt past its cell; fz331's 0.9pt right of Word's) */
+			double c1 = aStart + aW, c3 = bW, c2 = measure - c1 - c3;
+			if (c2 < 0) continue;
+			Element layout = doc.createElementNS(FO_NS, "fo:table");
+			layout.setAttribute("table-layout", "fixed");
+			layout.setAttribute("width", pt(measure));
+			layout.setAttribute("start-indent", "0pt");
+			layout.setAttribute("end-indent", "0pt");
+			for (double c : new double[] { c1, c2, c3 }) {
+				Element column = doc.createElementNS(FO_NS, "fo:table-column");
+				column.setAttribute("column-width", pt(c));
+				layout.appendChild(column);
+			}
+			Element body = doc.createElementNS(FO_NS, "fo:table-body");
+			body.setAttribute("start-indent", "0pt");
+			body.setAttribute("end-indent", "0pt");
+			Element row = doc.createElementNS(FO_NS, "fo:table-row");
+			Element[] cells = new Element[3];
+			for (int i = 0; i < 3; i++) {
+				cells[i] = doc.createElementNS(FO_NS, "fo:table-cell");
+				row.appendChild(cells[i]);
+			}
+			body.appendChild(row);
+			layout.appendChild(body);
+			cell.insertBefore(layout, aUnit);
+			// the empty paragraphs after B, which Word sets in the gap (with 18pt or more there, as beside one table)
+			List<Element> empties = new ArrayList<Element>();
+			if (c2 >= 18) {
+				for (Node n = bUnit.getNextSibling(); n != null; n = n.getNextSibling()) {
+					if (!(n instanceof Element)) {
+						if (n.getTextContent().trim().length() > 0) break;
+						continue;
+					}
+					Element e = (Element) n;
+					if (!isFo(e, "block") || !blankBlock(e) || paints(e) || breaks(e)) break;
+					empties.add(e);
+				}
+			}
+			cell.removeChild(aUnit);
+			cells[0].appendChild(aUnit);
+			for (Element e : empties) {
+				cell.removeChild(e);
+				e.setAttribute("start-indent", "0pt");
+				e.setAttribute("end-indent", "0pt");
+				cells[1].appendChild(e);
+			}
+			if (empties.isEmpty()) cells[1].appendChild(doc.createElementNS(FO_NS, "fo:block"));
+			cell.removeChild(bUnit);
+			b.setAttribute("start-indent", "0pt");
+			cells[2].appendChild(bUnit);
+			a.removeAttribute(HINT_TBLP_CELL);
+			b.removeAttribute(HINT_TBLP_CELL);
+		}
+	}
+
+	/** The table, or the blocks round it alone, as the cell's child; null where it isn't one.  @since 17.3.9 */
+	private static Element cellUnit(Element tbl, Element cell) {
+		Element unit = tbl;
+		while (unit.getParentNode() instanceof Element && isFo((Element) unit.getParentNode(), "block")
+				&& onlyChild((Element) unit.getParentNode(), unit)) {
+			unit = (Element) unit.getParentNode();
+		}
+		return unit.getParentNode() == cell ? unit : null;
+	}
+
+	/** The table a cell's unit (cellUnit) is: itself, or the one table its blocks hold alone; null otherwise. */
+	private static Element unitTable(Element unit) {
+		Element e = unit;
+		while (e != null && isFo(e, "block")) {
+			Element only = null;
+			for (Node n = e.getFirstChild(); n != null; n = n.getNextSibling()) {
+				if (n instanceof Element) {
+					if (only != null) return null;
+					only = (Element) n;
+				} else if (n.getTextContent().trim().length() > 0) {
+					return null;
+				}
+			}
+			e = only;
+		}
+		return e != null && isFo(e, "table") ? e : null;
+	}
+
+	/** Whether a HINT_TBLP_CELL spec is anchored to the text with no tblpY and no tblpX. */
+	private static boolean textAnchoredNoOffset(String[] f) {
+		return "text".equals(f[0]) && "0".equals(f[1]) && "0".equals(f[3]);
 	}
 
 	/**

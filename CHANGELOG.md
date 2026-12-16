@@ -118,6 +118,7 @@ Changes in Version 17.3.9
 - Empty paragraphs after a floating table lie beside it whatever their indents, as Word lays them; indents that left them too little room put them below the table.
 - Pictures, shapes and text boxes anchored in one paragraph are painted in Word's order (those behind the text first, then by `relativeHeight`); they were painted in reverse, so a header's background band hid the text boxes on it.
 - A picture, shape or text box that Word wraps square in a header's or footer's table cell has the cell's text laid round it, as Word lays it, on a renderer that lays static content's lines round a marked container (docx4j-fo-renderer's `static-content-wrap`); the text ran under it.
+- Two floating tables in a table cell, the second at the right, are set side by side at the cell's top, as Word sets them; the second was set below the first, and past the cell's edge.
 - A justified line takes its next word only where its spaces would stretch at most 25%, measured on the glyphs' exact advances, as Word does; the renderer's rounded widths had a word fit, or not fit, by a hair. Needs docx4j-fo-renderer 2.12-docx4j.4 (`exact-advances`).
 
 ### HTML output
