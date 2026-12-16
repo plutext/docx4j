@@ -136,6 +136,7 @@ Changes in Version 17.3.9
 
 ### Other
 - `PropertyResolver` no longer throws `ConcurrentModificationException` when a style is added, holding the styles list's monitor, while another thread first gets the package's resolver.
+- The Getting Started guide's HTML is no longer in `docs/`; it is published at https://www.docx4java.org/docx4j/Docx4j_GettingStarted.html (the docx, Markdown and PDF stay).
 
 ### Fonts
 - A CJK font a document names natively (`ＭＳ 明朝`, `ＭＳ ゴシック`) takes Word's line height for it, as under its English name (MS Mincho, MS Gothic); its lines were the substitute face's own height in PDF output.

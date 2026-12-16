@@ -18,7 +18,12 @@ import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
  *
  *   java -cp docx4j-bundle-&lt;version&gt;-shaded.jar etc/GenGettingStartedDocs.java \
  *        docs/Docx4j_GettingStarted.docx docs \
- *        docs/Docx4j_GettingStarted_files Docx4j_GettingStarted_files
+ *        docs/Docx4j_GettingStarted_files Docx4j_GettingStarted_files [htmlDir]
+ *
+ * The HTML is not kept in the repository (17.3.9): it is published at
+ * https://www.docx4java.org/docx4j/Docx4j_GettingStarted.html.  It is written
+ * only where the optional fifth argument names a directory for it, beside which
+ * the published copy needs the same Docx4j_GettingStarted_files folder.
  *
  * Do not hand-edit the generated .md / .html — they are derived artifacts;
  * the docx is canonical.
@@ -26,6 +31,7 @@ import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 public class GenGettingStartedDocs {
 	public static void main(String[] args) throws Exception {
 		String docx = args[0], outDir = args[1], filesDir = args[2], filesUri = args[3];
+		String htmlDir = args.length > 4 ? args[4] : null;   // published, not kept in docs/ (17.3.9)
 
 		// Update the TOC (entries and page numbers) with docx4j's own pagination
 		// (Docx4J.updateToc paginates via docx4j-export-fo), so the PDF's contents
@@ -52,7 +58,9 @@ public class GenGettingStartedDocs {
 		System.out.println("MD OK " + md.length() + " chars");
 
 		// HTML (visitor pathway = the 17.0.4 default); no UUID prefix on image
-		// names so HTML and MD share the same extracted files
+		// names so HTML and MD share the same extracted files.  Only where asked
+		// for: the published copy is the one at docx4java.org.
+		if (htmlDir != null) {
 		pkg = Docx4J.load(new java.io.File(docx)); // fresh instance for the second conversion
 		HTMLSettings settings = Docx4J.createHTMLSettings();
 		settings.setOpcPackage(pkg);
@@ -62,9 +70,10 @@ public class GenGettingStartedDocs {
 		java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
 		Docx4J.toHTML(settings, baos, Docx4J.FLAG_NONE);
 		java.nio.file.Files.writeString(
-				java.nio.file.Path.of(outDir, "Docx4j_GettingStarted.html"),
+				java.nio.file.Path.of(htmlDir, "Docx4j_GettingStarted.html"),
 				breakAtBlockBoundaries(baos.toString(java.nio.charset.StandardCharsets.UTF_8)));
 		System.out.println("HTML OK");
+		}
 
 		// PDF via XSL FO / FOP with the Word layout managers (17.0.5); fonts: the
 		// docx names Calibri/Cambria/Consolas, mapped to Carlito/Caladea/Cousine
