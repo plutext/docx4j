@@ -325,6 +325,13 @@ public final class FopCapabilities {
 		 *  shape so wherever it lies in the body's area (rounds regionshape rf06 and regionobst, 2026-12-14).  Without
 		 *  it docx4j writes no marker there and the body's lines run under the shape.  @since 17.3.9 */
 		REGION_SHAPE_OBSTACLES("region-shape-obstacles"),
+		/** {@code docx4j:anchored-band="word"} with {@code fox:wrap="square"} (and its sides and distances) on a
+		 *  header's or footer's positioned drawing (fork fop/CR-103 phase 2): absolute in a zero-height holder at its
+		 *  paragraph's start, or, in a header, fixed on the page; the region's lines are laid round it as the body's are
+		 *  round a body drawing, every paragraph its band meets, in one segment or two.  Word does so from mode 15
+		 *  (rounds floats0 group 6, floats1 I and J, regionwrap1).  Without it docx4j writes no marker there, and the
+		 *  region's lines run under a narrow square drawing.  @since 17.3.9 */
+		REGION_LINES_WRAP("region-lines-wrap"),
 		/** {@code docx4j:paint-grid} on a simple-page-master: the page painted on Word for Mac's 1/300in grid (text
 		 *  sizes, baselines, rule and fill edges), the layout unchanged (fork fop/CR-085); written under the mac
 		 *  target only.  @since 17.3.9 */

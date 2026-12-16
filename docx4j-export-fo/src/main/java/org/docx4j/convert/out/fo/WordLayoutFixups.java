@@ -1510,6 +1510,38 @@ public final class WordLayoutFixups {
 				&& LayoutMasterSetBuilder.measuredRegionExtents();
 	}
 
+	/** Tests only: what {@link #regionLinesWrap()} answers, null to ask the renderer.  @since 17.3.9 */
+	static Boolean regionLinesWrapForTest;
+
+	/** Whether the renderer lays a header's or footer's lines round its marked drawings
+	 *  ({@link FopCapabilities.Capability#REGION_LINES_WRAP}, fop/CR-103 phase 2).  @since 17.3.9 */
+	static boolean regionLinesWrap() {
+		if (regionLinesWrapForTest != null) return regionLinesWrapForTest;
+		return FopCapabilities.has(FopCapabilities.Capability.REGION_LINES_WRAP);
+	}
+
+	/**
+	 * Whether a header's or footer's drawing Word wraps square, narrow enough for text beside it, is written for
+	 * {@link #regionLinesWrap()}: from mode 15, where Word lays the region's own lines round it as the body's round a
+	 * body drawing (round floats0 group 6: fz49's centred lines 1 to 3 in the room beside a 100 x 40 shape, fz51's lines
+	 * 1 and 2 beside one 20 above its paragraph; floats1 J: two segments; regionwrap1: a header's shape placed on the
+	 * page as one placed from its paragraph, fz323 and fz324 line for line; each segment centring its own text).  Below
+	 * mode 15 Word lays the region's text as though the shape weren't there (regionPlace).  Not: one in a table cell
+	 * (CR-087's path, anchorTextBox and anchorImage's regionCellSquare), one placed against the margin
+	 * (docx4j:margin-y), a footer's placed on the page (fop/CR-103 decision 12), a wide one (regionBand reserves its
+	 * band).  @since 17.3.9
+	 */
+	static boolean regionLinesWrapHere(Element para, Element shape, boolean pageY, int compatibilityMode) {
+		if (compatibilityMode < 15 || !regionLinesWrap()) return false;
+		String flow = staticContentFlowName(para);
+		if (flow == null) return false;
+		boolean header = flow.startsWith("xsl-region-before");
+		if (!header && !flow.startsWith("xsl-region-after")) return false;
+		if (ancestorCell(para) != null || (shape != null && ancestorCell(shape) != null)) return false;
+		if (shape != null && shape.getAttribute(HINT_ANCHOR_MARGIN_Y).trim().length() > 0) return false;
+		return !pageY || header;
+	}
+
 	/** Tests only: what {@link #regionShapeObstacles} answers, null to ask the renderer.  @since 17.3.9 */
 	static Boolean regionShapeObstaclesForTest;
 
@@ -3328,6 +3360,19 @@ public final class WordLayoutFixups {
 		/* One lying in the body's area is an obstacle to the body's lines on every page, where the renderer makes it
 		 * one (regionObstacle): positioned where it was, and marked.  */
 		boolean obstacle = inCell == null && regionObstacle(para, g, kind, narrowInRegion, false, pageY, off, h, distT, distB);
+		/* Where the renderer lays the region's lines round it (fop/CR-103 phase 2), a narrow square one from mode 15 is
+		 * positioned where it was and marked as a body drawing is: absolute in its zero-height holder, or, in a header,
+		 * fixed on the page (regionLinesWrapHere).  */
+		if (!obstacle && inCell == null && "square".equals(kind) && narrowInRegion
+				&& regionLinesWrapHere(para, g, pageY, compatibilityMode)) {
+			Element marked = positioned(doc, holder, x, off, w, h, pageY, ml);
+			Element c = firstElementChild(marked);
+			String sides = g.getAttribute(HINT_ANCHOR_SIDES).trim();
+			wrapAround(c, "square", sides.isEmpty() ? "both" : sides, distT, distB, distL, distR);
+			markAnchoredBand(doc, c, 0, false, noOverlap(g));
+			insertAnchorWrapper(para, marked);
+			return;
+		}
 		RegionPlace region = inCell == null && !obstacle
 				? regionPlace(para, g, kind, pageY, off, h, distT, distB, compatibilityMode) : null;
 		if (region != null) {
