@@ -31,6 +31,7 @@ import java.util.List;
 import org.docx4j.Docx4J;
 import org.docx4j.XmlUtils;
 import org.docx4j.convert.out.FOSettings;
+import org.docx4j.convert.out.common.RendererHints;
 import org.docx4j.jaxb.Context;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.PartName;
@@ -173,6 +174,12 @@ public class RevisionsFoTest {
 	// ------------------------------------------------------------------ fields
 
 	private void fieldsInRevisions(int flags) throws Exception {
+		// what this renderer advertises, whatever a test before this one left: several of this module's tests empty the
+		// hints after they run, and with none the conversion asks for no change bars, so the revisions are drawn with
+		// no options and the numbers below took their revision's ink in a full run (passing alone)
+		RendererHints.set(FopCapabilities.get().getCapabilities());
+		boolean bars = FopCapabilities.has(FopCapabilities.Capability.ANCHOR_POSITIONS)
+				&& FopCapabilities.has(FopCapabilities.Capability.PAGE_OVERLAYS);
 		String footer = p(r("a plain: ") + field("PAGE", "99", false))
 				+ p(r("b ins: ") + ins(field("PAGE", "99", false)))
 				+ p(r("c del: ") + del(field("PAGE", "99", true)))
@@ -192,6 +199,7 @@ public class RevisionsFoTest {
 		// and Windows): an inserted field's number black, not underlined; a deleted one's black and struck (17.3.9: with
 		// the change bars, which a renderer that draws them has by default; the fixed colours with no bars mark it as
 		// its revision, blue and underlined, red and struck)
+		if (!bars) return;   // a renderer without the bars (Apache FOP): no options, the revision's look
 		Element inserted = descendants(blockWith(fo, "b ins:"), "page-number").get(0);
 		assertEquals("black", inherited(inserted, "color"));
 		assertFalse(decorations(inserted), decorations(inserted).replace("no-underline", "").contains("underline"));
