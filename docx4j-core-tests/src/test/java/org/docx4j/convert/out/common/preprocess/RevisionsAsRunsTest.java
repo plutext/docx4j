@@ -115,10 +115,17 @@ public class RevisionsAsRunsTest {
 		assertNull(run(p.getContent().get(3)).getRPr());
 	}
 
+	/** The name of the deleted field's code once the step has run: its second run's first content */
+	private static String codeAfter(String instr, boolean headerFooter) throws Exception {
+		P p = p(del(fieldBegin(instr, true) + rDel("99") + FIELD_END));
+		RevisionsAsRuns.process(p, null, headerFooter);
+		return ((JAXBElement<?>) run(p.getContent().get(1)).getContent().get(0)).getName().getLocalPart();
+	}
+
 	@Test
 	public void aDeletionsRunsAreStruckAndItsFieldCodeIsACode() throws Exception {
 		P p = p(del(fieldBegin("PAGE", true) + rDel("99") + FIELD_END));
-		assertEquals(1, RevisionsAsRuns.process(p));
+		assertEquals(1, RevisionsAsRuns.process(p, null, true));
 		assertEquals(5, p.getContent().size());
 		for (Object o : p.getContent()) {
 			R r = run(o);
@@ -128,17 +135,33 @@ public class RevisionsAsRunsTest {
 			assertNull(r.getRPr().getU());
 		}
 		JAXBElement<?> code = (JAXBElement<?>) run(p.getContent().get(1)).getContent().get(0);
-		assertEquals("w:delInstrText is read as the field's code", "instrText", code.getName().getLocalPart());
+		assertEquals("in a header or footer w:delInstrText is read as the field's code", "instrText",
+				code.getName().getLocalPart());
 		String xml = XmlUtils.marshaltoString(p, true);
 		assertTrue("the result is still deleted text: " + xml, xml.contains("<w:delText"));
 		assertFalse(xml, xml.contains("<w:del "));
 
-		// any other deleted field keeps its code deleted, so nothing combines it and its stored result is printed,
-		// as Word prints a deleted PAGEREF's (measured: 99 where the live one prints 3)
-		P ref = p(del(fieldBegin("PAGEREF target3 \\h", true) + rDel("99") + FIELD_END));
-		RevisionsAsRuns.process(ref);
-		code = (JAXBElement<?>) run(ref.getContent().get(1)).getContent().get(0);
-		assertEquals("delInstrText", code.getName().getLocalPart());
+		// Word computes a deleted PAGE and NUMPAGES in a header or footer, nothing else deleted: a deleted SECTIONPAGES,
+		// a PAGEREF (99 where the live one prints 3) and every deleted field in the body print their stored results
+		// (probes markup-field-in-revision and pagecount-in-revision, Word for Mac and Windows)
+		assertEquals("instrText", codeAfter("NUMPAGES \\* MERGEFORMAT", true));
+		assertEquals("delInstrText", codeAfter("SECTIONPAGES", true));
+		assertEquals("delInstrText", codeAfter("PAGEREF target3 \\h", true));
+		for (String instr : new String[] { "PAGE", "NUMPAGES", "SECTIONPAGES", "PAGEREF target3 \\h" }) {
+			assertEquals("in the body " + instr, "delInstrText", codeAfter(instr, false));
+		}
+	}
+
+	/** A paragraph of a footer is known for one by its parents where it is processed alone */
+	@Test
+	public void aFootersParagraphIsKnownByItsParents() throws Exception {
+		org.docx4j.wml.Ftr ftr = (org.docx4j.wml.Ftr) XmlUtils.unmarshalString("<w:ftr " + W + "><w:p>"
+				+ del(fieldBegin("NUMPAGES", true) + rDel("99") + FIELD_END) + "</w:p></w:ftr>", Context.jc,
+				org.docx4j.wml.Ftr.class);
+		P p = (P) XmlUtils.unwrap(ftr.getContent().get(0));
+		p.setParent(ftr);
+		RevisionsAsRuns.process(p, null);
+		assertEquals("instrText", ((JAXBElement<?>) run(p.getContent().get(1)).getContent().get(0)).getName().getLocalPart());
 	}
 
 	/** Deleted wins, whichever is outside; a move is drawn as it was; inside a link and a content control too */
@@ -206,7 +229,8 @@ public class RevisionsAsRunsTest {
 		return found;
 	}
 
-	/** A field wholly in a revision, deleted, and with its parts in several revisions: each is one field */
+	/** A field wholly in a revision, and with its parts in several revisions: each is one field; a deleted one in the
+	 *  body isn't, Word printing its stored result */
 	@Test
 	public void aFieldInOrAcrossRevisionsIsCombined() throws Exception {
 		List<Object> body = preprocessed(
@@ -221,12 +245,14 @@ public class RevisionsAsRunsTest {
 				+ "<w:p>" + r("h ") + fieldBegin("STYLEREF \"ShortT\"", false) + ins(r("New title")) + del(rDel("Old title")) + FIELD_END + "</w:p>",
 				ConversionFeatures.PP_COMMON_DEEP_COPY, ConversionFeatures.PP_COMMON_REVISIONS_AS_RUNS,
 				ConversionFeatures.PP_COMMON_COMBINE_FIELDS);
-		String[] instructions = { "PAGE", "PAGE", "PAGE", "PAGE", "PAGEREF _Toc1 \\h", "STYLEREF \"ShortT\"" };
+		String[] instructions = { "PAGE", null, "PAGE", "PAGE", "PAGEREF _Toc1 \\h", "STYLEREF \"ShortT\"" };
 		for (int i = 0; i < instructions.length; i++) {
-			assertEquals(instructions[i], onlyField(body.get(i)).getInstr().trim());
+			if (instructions[i] != null) assertEquals(instructions[i], onlyField(body.get(i)).getInstr().trim());
 		}
-		R deletedResult = run(onlyField(body.get(1)).getContent().get(0));
-		assertTrue("the deleted field's result is struck", deletedResult.getRPr().getStrike().isVal());
+		// a deleted PAGE in the body isn't computed, in Word: its stored result is drawn, struck, as deleted text
+		String c = XmlUtils.marshaltoString(XmlUtils.unwrap(body.get(1)), true);
+		assertFalse(c, c.contains("fldSimple"));
+		assertTrue(c, c.contains("delInstrText") && c.contains(">99</w:delText>") && c.contains("<w:strike"));
 		assertEquals("both parts of the result", 2, onlyField(body.get(5)).getContent().size());
 	}
 
@@ -365,18 +391,23 @@ public class RevisionsAsRunsTest {
 	}
 
 	/**
-	 * A PAGE field in a revision is drawn in its own look, the text around it in the revision's (the neurotic bench's
-	 * Word for Mac PDFs: 5569dce1b1's inserted footer "Page - 1 -", its "1" black and not underlined; 12941c2a77's
-	 * deleted footer field, its number black and not struck): the field's runs aren't marked, and where the
+	 * A live page field in a revision is drawn in its own look, the text around it in the revision's (probe
+	 * pagecount-in-revision, Word for Mac and Windows alike; the neurotic bench's Word for Mac PDFs, 5569dce1b1's
+	 * inserted footer "Page - 1 -", its "1" black and not underlined): the field's runs aren't marked, and where the
 	 * conversion resolves formatting, their colour and lines are stated, so the number doesn't take the ink of the
-	 * run around it.
+	 * run around it.  Inserted, not underlined; deleted (in a header or footer, where Word computes it), struck through
+	 * in its own colour; a run's own colour kept.  A deleted one Word doesn't compute is deleted text.
 	 */
 	@Test
 	public void aPageFieldInARevisionKeepsItsOwnLook() throws Exception {
 		WordprocessingMLPackage pkg = pkg("<w:p>" + rev("ins", "Rev One", r("Page ") + fieldBegin("PAGE", false) + r("1")
 				+ FIELD_END + r(" -")) + "</w:p><w:p>" + rev("del", "Rev One", fieldBegin("PAGE", true) + rDel("2")
 				+ FIELD_END) + "</w:p><w:p>" + rev("ins", "Rev One", fieldBegin("DATE", false) + r("today") + FIELD_END)
-				+ "</w:p>");
+				+ "</w:p><w:p>" + rev("ins", "Rev One", fieldBegin("NUMPAGES", false) + r("5") + FIELD_END)
+				+ "</w:p><w:p>" + rev("del", "Rev One", fieldBegin("NUMPAGES", true)
+						+ "<w:r><w:rPr><w:color w:val=\"00B050\"/></w:rPr><w:delText>5</w:delText></w:r>" + FIELD_END)
+				+ "</w:p><w:p>" + rev("del", "Rev One", fieldBegin("SECTIONPAGES", true) + rDel("66") + FIELD_END)
+				+ "</w:p><w:p>" + rev("del", "Rev One", fieldBegin("PAGE", true) + rDel("77") + FIELD_END) + "</w:p>");
 		Set<String> f = features(ConversionFeatures.DEFAULT_PDF_FEATURES);
 		f.add(ConversionFeatures.PP_FO_REVISIONS_BY_AUTHOR);
 		RevisionsAsRuns.Options o = RevisionsAsRuns.Options.of(f, pkg);
@@ -395,16 +426,43 @@ public class RevisionsAsRunsTest {
 		}
 		assertEquals(" -", "D13438", run(c.get(6)).getRPr().getColor().getVal());
 
+		// deleted in a footer: its own colour, struck through
 		P deleted = (P) body.get(1);
-		RevisionsAsRuns.process(deleted, o);
+		RevisionsAsRuns.process(deleted, o, true);
 		org.docx4j.wml.RPr result = run(deleted.getContent().get(3)).getRPr();
 		assertEquals("auto", result.getColor().getVal());
-		assertFalse("not struck", result.getStrike().isVal());
+		assertTrue("struck", result.getStrike().isVal());
+		assertEquals(UnderlineEnumeration.NONE, result.getU().getVal());
 
 		// another field in a revision is the revision's
 		P date = (P) body.get(2);
 		RevisionsAsRuns.process(date, o);
 		assertEquals("D13438", run(date.getContent().get(3)).getRPr().getColor().getVal());
+
+		// NUMPAGES inserted: its own look, anywhere
+		P numpages = (P) body.get(3);
+		RevisionsAsRuns.process(numpages, o, false);
+		result = run(numpages.getContent().get(3)).getRPr();
+		assertEquals("auto", result.getColor().getVal());
+		assertEquals(UnderlineEnumeration.NONE, result.getU().getVal());
+
+		// a green NUMPAGES deleted in a footer: green, struck
+		P green = (P) body.get(4);
+		RevisionsAsRuns.process(green, o, true);
+		result = run(green.getContent().get(3)).getRPr();
+		assertEquals("00B050", result.getColor().getVal());
+		assertTrue(result.getStrike().isVal());
+
+		// a deleted SECTIONPAGES, even in a footer, and a deleted PAGE in the body: deleted text, in the ink
+		P section = (P) body.get(5);
+		RevisionsAsRuns.process(section, o, true);
+		P bodyPage = (P) body.get(6);
+		RevisionsAsRuns.process(bodyPage, o, false);
+		for (P q : new P[] { section, bodyPage }) {
+			result = run(q.getContent().get(3)).getRPr();
+			assertEquals("D13438", result.getColor().getVal());
+			assertTrue(result.getStrike().isVal());
+		}
 	}
 
 	@Test

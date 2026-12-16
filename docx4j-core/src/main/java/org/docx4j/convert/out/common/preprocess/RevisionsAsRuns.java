@@ -61,7 +61,7 @@ import org.slf4j.LoggerFactory;
  * <ul>
  * <li>a field inside a revision, or one whose begin, instruction and result are in several, was never combined
  * ({@link FieldsCombiner} reads the paragraph's own runs), so its stored result was printed where Word prints
- * the page number, the page of a bookmark, a heading's text: {@code PAGE} in {@code w:ins}, and in
+ * the page number, the page of a bookmark, a heading's text: {@code PAGE} in {@code w:ins}, and in a footer's
  * {@code w:del} with {@code w:delInstrText}, which Word prints live and struck through; {@code PAGEREF} and
  * {@code STYLEREF} in a compare's contents and running headers;</li>
  * <li>a tab inside a revision was in no leaf index
@@ -73,8 +73,9 @@ import org.slf4j.LoggerFactory;
  * height (pitch 28.97pt against Word's 17.07pt).</li>
  * </ul>
  *
- * <p>A deleted {@code PAGE} field's {@code w:delInstrText} becomes {@code w:instrText}, so that the field is read
- * as one (its result stays {@code w:delText}); any other deleted field prints its stored result, as in Word.
+ * <p>In a header or footer a deleted {@code PAGE} or {@code NUMPAGES} field's {@code w:delInstrText} becomes
+ * {@code w:instrText}, so that the field is read as one (its result stays {@code w:delText}); any other deleted
+ * field, and every deleted field in the body, prints its stored result, as in Word ({@link #fieldCodeOf}).
  * Deleted wins where a run is both inserted and deleted.  Moved text is drawn as
  * it was, with no mark, unless the marks are drawn by author ({@link Options}, CR-100 phase 7).  Bookmarks, range markers and content controls inside a revision stay, in place.</p>
  *
@@ -123,7 +124,7 @@ public class RevisionsAsRuns {
 		/** Each author's ink, where the marks are drawn "by author" as Word prints them; null for the fixed colours. */
 		public AuthorInks inks;
 
-		/** What resolves a run's formatting through its styles: for a PAGE field's look in a revision ({@link #ownLook}) */
+		/** What resolves a run's formatting through its styles: for a page field's look in a revision ({@link #ownLook}) */
 		public org.docx4j.model.PropertyResolver resolver;
 
 		/**
@@ -194,14 +195,50 @@ public class RevisionsAsRuns {
 	 */
 	public static void process(WordprocessingMLPackage wmlPackage, final Options options) {
 		final int[] count = new int[1];
+		final java.util.Set<P> headerFooter = headerFooterParagraphs(wmlPackage);
 		// CR-021: ALL - rewrites the exporter's copy, so the revisions go in every branch
 		TraversalUtil.visit(wmlPackage, false, new TraversalUtilVisitor<P>() {
 			@Override
 			public void apply(P p) {
-				count[0] += process(p, options);
+				count[0] += process(p, options, headerFooter.contains(p));
 			}
 		}, McMode.ALL);
 		if (log.isDebugEnabled()) log.debug(count[0] + " revisions written as runs");
+	}
+
+	/** The paragraphs of the package's header and footer parts, where Word evaluates a deleted PAGE or NUMPAGES */
+	private static java.util.Set<P> headerFooterParagraphs(WordprocessingMLPackage wmlPackage) {
+		final java.util.Set<P> out = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<P, Boolean>());
+		if (wmlPackage == null || wmlPackage.getParts() == null) return out;
+		for (org.docx4j.openpackaging.parts.Part part : wmlPackage.getParts().getParts().values()) {
+			if (!(part instanceof org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart
+					|| part instanceof org.docx4j.openpackaging.parts.WordprocessingML.FooterPart)) continue;
+			Object root;
+			try {
+				root = ((org.docx4j.openpackaging.parts.JaxbXmlPart<?>) part).getJaxbElement();
+			} catch (RuntimeException e) {
+				log.debug(part.getPartName() + " not read for its paragraphs: " + e);
+				continue;
+			}
+			if (root == null) continue;
+			TraversalUtil.visit(root, new TraversalUtilVisitor<P>() {
+				@Override
+				public void apply(P p) {
+					out.add(p);
+				}
+			}, McMode.ALL);
+		}
+		return out;
+	}
+
+	/** Whether the paragraph lies in a header or a footer, by its parents */
+	private static boolean inHeaderOrFooter(P p) {
+		Object o = p;
+		for (int i = 0; i < 64 && o instanceof Child; i++) {
+			o = ((Child) o).getParent();
+			if (o instanceof org.docx4j.wml.Hdr || o instanceof org.docx4j.wml.Ftr) return true;
+		}
+		return false;
 	}
 
 	/**
@@ -219,12 +256,25 @@ public class RevisionsAsRuns {
 	 * @since 17.3.9
 	 */
 	public static int process(P p, Options options) {
+		return process(p, options, p != null && inHeaderOrFooter(p));
+	}
+
+	/**
+	 * As {@link #process(P, Options)}, for a paragraph of a header or a footer, or not: there Word evaluates a deleted
+	 * {@code PAGE} or {@code NUMPAGES} field ({@link #fieldCodeOf}).
+	 *
+	 * @since 17.3.9
+	 */
+	public static int process(P p, Options options, boolean headerFooter) {
 		if (p == null) return 0;
 		int marked = options == null ? 0 : options.next;
-		// PAGE fields in their own look where the changes are drawn as Word draws them; as before with no options
-		java.util.Map<R, Boolean> plain = options == null ? new java.util.IdentityHashMap<R, Boolean>() : pageFieldRuns(p);
-		int n = unwrap(p.getContent(), p, State.NONE, 0, options, plain);
-		for (java.util.Map.Entry<R, Boolean> e : plain.entrySet()) if (e.getValue()) ownLook(e.getKey(), p, options);
+		// page fields in their own look where the changes are drawn as Word draws them; as before with no options
+		java.util.Map<R, State> plain = options == null ? new java.util.IdentityHashMap<R, State>()
+				: pageFieldRuns(p, headerFooter);
+		int n = unwrap(p.getContent(), p, State.NONE, 0, options, plain, headerFooter);
+		for (java.util.Map.Entry<R, State> e : plain.entrySet()) {
+			if (e.getValue() != null) ownLook(e.getKey(), p, options, e.getValue());
+		}
 		markMark(p, options);
 		if (options != null && options.markers) {
 			markParagraph(p, options);
@@ -243,7 +293,7 @@ public class RevisionsAsRuns {
 	}
 
 	private static int unwrap(List<Object> content, Object container, State state, int depth, Options options,
-			java.util.Map<R, Boolean> plain) {
+			java.util.Map<R, State> plain, boolean headerFooter) {
 		if (content == null || depth > MAX_DEPTH) return 0;
 		int n = 0;
 		for (int i = 0; i < content.size(); i++) {
@@ -253,7 +303,7 @@ public class RevisionsAsRuns {
 			if (held != null) {
 				// what it holds, its own revisions gone first, in its place
 				List<Object> items = new ArrayList<Object>(held);
-				n += 1 + unwrap(items, container, within(state, stateOf(o, v)), depth + 1, options, plain);
+				n += 1 + unwrap(items, container, within(state, stateOf(o, v)), depth + 1, options, plain, headerFooter);
 				if (options != null && options.markers && state.revision == Revision.NONE) {
 					// the outermost revision's place, for the bar beside its lines
 					int id = options.next++;
@@ -268,9 +318,9 @@ public class RevisionsAsRuns {
 				}
 				i += items.size() - 1;
 			} else if (v instanceof R) {
-				fieldCodeOf((R) v);
+				fieldCodeOf((R) v, headerFooter);
 				if (!plain.containsKey(v)) mark((R) v, state, options);
-				else if (state.revision != Revision.NONE) plain.put((R) v, Boolean.TRUE);
+				else if (state.revision != Revision.NONE) plain.put((R) v, state);
 				if (options != null && options.formattingMarkers && state.revision == Revision.NONE
 						&& ((R) v).getRPr() != null && ((R) v).getRPr().getRPrChange() != null) {
 					int id = options.next++;
@@ -284,11 +334,11 @@ public class RevisionsAsRuns {
 			} else if (v instanceof SdtRun) {
 				if (((SdtRun) v).getSdtContent() != null) {
 					n += unwrap(((SdtRun) v).getSdtContent().getContent(), ((SdtRun) v).getSdtContent(), state, depth + 1,
-							options, plain);
+							options, plain, headerFooter);
 				}
 			} else if (v instanceof ContentAccessor) {
 				// a hyperlink, a simple field, a smart tag, custom XML
-				n += unwrap(((ContentAccessor) v).getContent(), v, state, depth + 1, options, plain);
+				n += unwrap(((ContentAccessor) v).getContent(), v, state, depth + 1, options, plain, headerFooter);
 			}
 		}
 		return n;
@@ -503,21 +553,33 @@ public class RevisionsAsRuns {
 		m.setDstrike(rPr.getDstrike());
 	}
 
+	/** The fields Word computes as it lays the page out: their number is its own, not one stored in the field */
+	private static final java.util.Set<String> LAYOUT_FIELDS = java.util.Collections.unmodifiableSet(
+			new java.util.HashSet<String>(java.util.Arrays.asList("PAGE", "NUMPAGES", "SECTIONPAGES")));
+
+	/** Of {@link #LAYOUT_FIELDS}, those Word computes deleted too, in a header or footer ({@link #fieldCodeOf}) */
+	private static final java.util.Set<String> LIVE_DELETED_IN_HEADER_FOOTER = java.util.Collections.unmodifiableSet(
+			new java.util.HashSet<String>(java.util.Arrays.asList("PAGE", "NUMPAGES")));
+
 	/**
-	 * The runs of the paragraph's {@code PAGE} fields, a complex field's from its begin to its end and a simple field's,
-	 * which keep their own colour and lines in a revision: Word draws the page number of a {@code PAGE} field inserted
-	 * or deleted in its run's formatting, in neither the revision's ink nor its line, the text around it in both (the
-	 * neurotic bench's Word for Mac PDFs, 2026-12-16: footers 12941c2a77's and 1aff6b41d6's, headers b27bda87ed's,
-	 * 5569dce1b1's "Page - 1 -" with its "1" black and not underlined).  A run inside a field is in each field it is
-	 * inside; a field the paragraph doesn't end is taken to its end.  Read only where the conversion gives options (by
-	 * author, or the change bars): with none, the fixed colours mark a field's runs as before.
+	 * The runs of the paragraph's live {@code PAGE}, {@code NUMPAGES} and {@code SECTIONPAGES} fields, a complex
+	 * field's from its begin to its end and a simple field's, which keep their own colour in a revision, and no
+	 * underline: Word draws such a field's number in its run's colour, neither the revision's ink nor its underline,
+	 * and a deleted one struck through in that colour ({@link #ownLook}); the text around it takes the revision's ink
+	 * and line.  Live: an inserted field anywhere, and a deleted {@code PAGE} or {@code NUMPAGES} in a header or footer
+	 * ({@link #fieldCodeOf}); a deleted field Word doesn't compute prints its stored result, drawn as the deleted text
+	 * it is.  Measured: the neurotic bench's Word for Mac PDFs, 2026-12-16 (5569dce1b1's footer "Page - 1 -", 3890d0a960's
+	 * deleted "Page 2 of 13"); probe pagecount-in-revision, 2026-12-17, Word for Mac 16.115.3 and Windows
+	 * 16.0.20326.20440 alike (a green NUMPAGES run drawn green, struck green where deleted).  A run inside a field is in
+	 * each field it is inside; a field the paragraph doesn't end is taken to its end.  Read only where the conversion
+	 * gives options (by author, or the change bars): with none, the fixed colours mark a field's runs as before.
 	 */
 	@SuppressWarnings("unchecked")
-	private static java.util.Map<R, Boolean> pageFieldRuns(P p) {
+	private static java.util.Map<R, State> pageFieldRuns(P p, boolean headerFooter) {
 		java.util.Set<R> out = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<R, Boolean>());
 		List<R> runs = new ArrayList<R>();
 		collectRuns(p.getContent(), runs, out, 0);
-		java.util.Deque<Object[]> open = new java.util.ArrayDeque<Object[]>(); // {runs, code, inCode}
+		java.util.Deque<Object[]> open = new java.util.ArrayDeque<Object[]>(); // {runs, code, inCode, deleted code}
 		for (R r : runs) {
 			for (Object[] f : open) ((List<R>) f[0]).add(r);
 			for (Object c : r.getContent()) {
@@ -527,7 +589,7 @@ public class RevisionsAsRuns {
 					case BEGIN:
 						List<R> fr = new ArrayList<R>();
 						fr.add(r);
-						open.push(new Object[] { fr, new StringBuilder(), Boolean.TRUE });
+						open.push(new Object[] { fr, new StringBuilder(), Boolean.TRUE, Boolean.FALSE });
 						break;
 					case SEPARATE:
 						if (!open.isEmpty()) open.peek()[2] = Boolean.FALSE;
@@ -535,7 +597,7 @@ public class RevisionsAsRuns {
 					case END:
 						if (!open.isEmpty()) {
 							Object[] f = open.pop();
-							if (isPageField(f[1].toString())) out.addAll((List<R>) f[0]);
+							if (live(f[1].toString(), (Boolean) f[3], headerFooter)) out.addAll((List<R>) f[0]);
 						}
 						break;
 					default:
@@ -545,24 +607,34 @@ public class RevisionsAsRuns {
 					String name = ((JAXBElement<?>) c).getName().getLocalPart();
 					if ("instrText".equals(name) || "delInstrText".equals(name)) {
 						((StringBuilder) open.peek()[1]).append(((Text) cv).getValue());
+						if ("delInstrText".equals(name)) open.peek()[3] = Boolean.TRUE;
 					}
 				}
 			}
 		}
-		for (Object[] f : open) if (isPageField(f[1].toString())) out.addAll((List<R>) f[0]);
-		java.util.Map<R, Boolean> map = new java.util.IdentityHashMap<R, Boolean>();
-		for (R r : out) map.put(r, Boolean.FALSE);
+		for (Object[] f : open) if (live(f[1].toString(), (Boolean) f[3], headerFooter)) out.addAll((List<R>) f[0]);
+		java.util.Map<R, State> map = new java.util.IdentityHashMap<R, State>();
+		for (R r : out) map.put(r, null);
 		return map;
 	}
 
+	/** Whether a field of this code is one Word computes, where it lies: deleted, only {@link #LIVE_DELETED_IN_HEADER_FOOTER}
+	 *  in a header or footer */
+	private static boolean live(String code, boolean deleted, boolean headerFooter) {
+		String name = fieldName(code);
+		if (!LAYOUT_FIELDS.contains(name)) return false;
+		return !deleted || (headerFooter && LIVE_DELETED_IN_HEADER_FOOTER.contains(name));
+	}
+
 	/**
-	 * A run of a {@code PAGE} field inside a revision given its own look, stated: its colour as its styles resolve it
-	 * (automatic where none says), its underline and its strike as they resolve (none where none says).  The run
-	 * around the field, inserted or deleted, is drawn in the revision's ink and line, and the number would take them
-	 * from it; Word's is drawn in its own ({@link #pageFieldRuns}).  Where the conversion has no resolver (drawn in the
-	 * fixed colours, with no change bars) the run is left as it is.
+	 * A run of a live page field inside a revision ({@link #pageFieldRuns}) given its own look, stated: its colour as
+	 * its styles resolve it (automatic where none says), its underline as it resolves (none where none says); deleted,
+	 * struck through (moved away, twice), else its strike as it resolves.  The run around the field is drawn in the
+	 * revision's ink and line, and the number would take them from it.  Where the conversion has no resolver (drawn in
+	 * the fixed colours, with no change bars) the run is left as it is.  Moves are not measured: drawn as an insertion
+	 * or a deletion is.
 	 */
-	private static void ownLook(R r, P p, Options options) {
+	private static void ownLook(R r, P p, Options options, State state) {
 		if (options == null || options.resolver == null) return;
 		RPr effective;
 		try {
@@ -597,10 +669,18 @@ public class RevisionsAsRuns {
 			}
 			rPr.setU(u);
 		}
-		if (rPr.getStrike() == null) rPr.setStrike(effective != null && effective.getStrike() != null
-				? XmlUtils.deepCopy(effective.getStrike()) : off());
-		if (rPr.getDstrike() == null) rPr.setDstrike(effective != null && effective.getDstrike() != null
-				? XmlUtils.deepCopy(effective.getDstrike()) : off());
+		if (state.revision == Revision.DELETED) {
+			rPr.setStrike(new BooleanDefaultTrue());
+			rPr.setDstrike(off());
+		} else if (state.revision == Revision.MOVED_FROM) {
+			rPr.setStrike(off());
+			rPr.setDstrike(new BooleanDefaultTrue());
+		} else {
+			if (rPr.getStrike() == null) rPr.setStrike(effective != null && effective.getStrike() != null
+					? XmlUtils.deepCopy(effective.getStrike()) : off());
+			if (rPr.getDstrike() == null) rPr.setDstrike(effective != null && effective.getDstrike() != null
+					? XmlUtils.deepCopy(effective.getDstrike()) : off());
+		}
 	}
 
 	private static BooleanDefaultTrue off() {
@@ -609,8 +689,8 @@ public class RevisionsAsRuns {
 		return b;
 	}
 
-	/** The runs in document order, through revisions, controls, hyperlinks and fields; a simple PAGE field's into
-	 *  {@code page} */
+	/** The runs in document order, through revisions, controls, hyperlinks and fields; a simple page field's into
+	 *  {@code page} (its code is never deleted) */
 	private static void collectRuns(List<Object> content, List<R> runs, java.util.Set<R> page, int depth) {
 		if (content == null || depth > MAX_DEPTH) return;
 		for (Object o : content) {
@@ -622,7 +702,8 @@ public class RevisionsAsRuns {
 				runs.add((R) v);
 			} else if (v instanceof SdtRun) {
 				if (((SdtRun) v).getSdtContent() != null) collectRuns(((SdtRun) v).getSdtContent().getContent(), runs, page, depth + 1);
-			} else if (v instanceof org.docx4j.wml.CTSimpleField && isPageField(((org.docx4j.wml.CTSimpleField) v).getInstr())) {
+			} else if (v instanceof org.docx4j.wml.CTSimpleField
+					&& LAYOUT_FIELDS.contains(fieldName(((org.docx4j.wml.CTSimpleField) v).getInstr()))) {
 				List<R> inner = new ArrayList<R>();
 				collectRuns(((org.docx4j.wml.CTSimpleField) v).getContent(), inner, page, depth + 1);
 				page.addAll(inner);
@@ -641,30 +722,35 @@ public class RevisionsAsRuns {
 	}
 
 	/**
-	 * A deleted {@code PAGE} field's code is a code: {@code w:delInstrText} as {@code w:instrText}, which the
-	 * fields' readers read, so that the field is the live one Word prints.  Any other deleted field keeps
-	 * {@code w:delInstrText}, is combined by nothing, and prints its stored result, as Word does: measured (probe
-	 * markup-field-in-revision, Word 16.0.20326.20318, markup inline), a deleted {@code PAGE} prints each page's
-	 * number, a deleted {@code PAGEREF} its stored result (99 for the bookmark's page 3, which the live and the
-	 * inserted one print), a deleted {@code DOCPROPERTY} its stored result as a live one does.
+	 * In a header or footer a deleted {@code PAGE} or {@code NUMPAGES} field's code is a code: {@code w:delInstrText}
+	 * as {@code w:instrText}, which the fields' readers read, so that the field is the live one Word prints.  Any other
+	 * deleted field, and every deleted field in the body, keeps {@code w:delInstrText}, is combined by nothing, and
+	 * prints its stored result as deleted text, as Word does.  Measured: probe markup-field-in-revision (Word
+	 * 16.0.20326.20318, markup inline): a footer's deleted {@code PAGE} prints each page's number, a deleted
+	 * {@code PAGEREF} its stored result (99 for the bookmark's page 3, which the live and the inserted one print), a
+	 * deleted {@code DOCPROPERTY} its stored result as a live one does; probe pagecount-in-revision (2026-12-17, Word for
+	 * Mac 16.115.3 and Windows 16.0.20326.20440 alike; stored 77, 88, 66 on 5 pages): in a header or footer a deleted
+	 * {@code PAGE} and {@code NUMPAGES} print the page and the count, a deleted {@code SECTIONPAGES} its stored 66; in
+	 * the body each deleted one its stored result (the neurotic bench: "Page 3 of 4" on page 5 of 5).  Until 17.3.9's
+	 * probe a deleted {@code PAGE} was read live everywhere, and a deleted {@code NUMPAGES} nowhere.
 	 */
-	private static void fieldCodeOf(R r) {
+	private static void fieldCodeOf(R r, boolean headerFooter) {
+		if (!headerFooter) return;
 		List<Object> content = r.getContent();
 		for (int i = 0; i < content.size(); i++) {
 			Object c = content.get(i);
 			if (c instanceof JAXBElement && "delInstrText".equals(((JAXBElement<?>) c).getName().getLocalPart())
 					&& ((JAXBElement<?>) c).getValue() instanceof Text
-					&& isPageField(((Text) ((JAXBElement<?>) c).getValue()).getValue())) {
+					&& LIVE_DELETED_IN_HEADER_FOOTER.contains(fieldName(((Text) ((JAXBElement<?>) c).getValue()).getValue()))) {
 				content.set(i, Context.getWmlObjectFactory().createRInstrText((Text) ((JAXBElement<?>) c).getValue()));
 			}
 		}
 	}
 
-	/** Whether the code, whole in its run, names the PAGE field */
-	private static boolean isPageField(String code) {
-		if (code == null) return false;
-		String[] words = code.trim().split("\\s+", 2);
-		return "PAGE".equalsIgnoreCase(words[0]);
+	/** The field's name, the first word of its code (whole in its run), in capitals; "" for none */
+	private static String fieldName(String code) {
+		if (code == null) return "";
+		return code.trim().split("\\s+", 2)[0].toUpperCase(java.util.Locale.ROOT);
 	}
 
 	/**

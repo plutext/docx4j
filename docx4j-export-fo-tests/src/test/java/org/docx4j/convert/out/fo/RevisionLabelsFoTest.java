@@ -37,7 +37,9 @@ import org.w3c.dom.NodeList;
  * list), and one whose mark is deleted has it struck through (048870ce18's bullets), the ink over any colour the
  * numbering level states; with the changes accepted the number is as before;</li>
  * <li>a {@code PAGE} field inside an insertion is drawn in its own look, black and not underlined, the text around it
- * in the ink (5569dce1b1's footer "Page - 1 -").</li>
+ * in the ink (5569dce1b1's footer "Page - 1 -"); and (probe pagecount-in-revision, 2026-12-17, Word for Mac and
+ * Windows alike) a {@code NUMPAGES} so, and in a header or footer a deleted one live, struck through in its own
+ * colour, where a deleted one in the body is its stored result drawn as deleted text.</li>
  * </ul>
  */
 public class RevisionLabelsFoTest {
@@ -115,10 +117,13 @@ public class RevisionLabelsFoTest {
 		return found;
 	}
 
-	/** The attribute as the element has it or inherits it from its nearest FO ancestor which states it; "" if none */
+	/** The attribute as the element has it or inherits it from its nearest FO ancestor which states it ("inherit"
+	 *  taking the ancestor's); "" if none */
 	private static String nearest(Element e, String attribute) {
 		for (Node n = e; n instanceof Element; n = n.getParentNode()) {
-			if (((Element) n).hasAttribute(attribute)) return ((Element) n).getAttribute(attribute);
+			if (((Element) n).hasAttribute(attribute) && !"inherit".equals(((Element) n).getAttribute(attribute))) {
+				return ((Element) n).getAttribute(attribute);
+			}
 		}
 		return "";
 	}
@@ -179,6 +184,66 @@ public class RevisionLabelsFoTest {
 			Element page = containing(doc, "Page -");
 			assertNotNull(route(flags), page);
 			assertEquals(route(flags), "#D13438", nearest(page, "color").toUpperCase());
+		}
+	}
+
+	private static String complex(String instr, String result, boolean deleted) {
+		String it = deleted ? "w:delInstrText" : "w:instrText", t = deleted ? "w:delText" : "w:t";
+		return "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><" + it + " xml:space=\"preserve\"> " + instr + " </" + it
+				+ "></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><" + t + ">" + result + "</" + t
+				+ "></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+	}
+
+	/** A page count as written: fo:page-number-citation-last, or the two-pass conversion's placeholder */
+	private static java.util.List<Element> pageCounts(org.w3c.dom.Document doc) {
+		java.util.List<Element> out = new java.util.ArrayList<Element>();
+		NodeList all = doc.getElementsByTagNameNS(FO, "*");
+		for (int i = 0; i < all.getLength(); i++) {
+			Element e = (Element) all.item(i);
+			if ("page-number-citation-last".equals(e.getLocalName())) out.add(e);
+			else if (e.getFirstChild() instanceof org.w3c.dom.Text
+					&& e.getFirstChild().getNodeValue().startsWith("${field_numpages")) out.add(e);
+		}
+		return out;
+	}
+
+	/**
+	 * In a header or footer a PAGE or NUMPAGES field in a revision is the live number, in its own colour: inserted,
+	 * not underlined; deleted, struck through (probe pagecount-in-revision, Word for Mac and Windows alike: "Page 1 of
+	 * 5" deleted, the 1 and the 5 black and struck in black, "Page" and "of" in the ink).  In the body a deleted PAGE
+	 * is its stored result, drawn as deleted text.
+	 */
+	@Test
+	public void pageAndPageCountInARevisionAreLiveInTheirOwnLook() throws Exception {
+		String footer = "<w:p><w:ins" + REV + "><w:r><w:t xml:space=\"preserve\">Page </w:t></w:r>" + complex("PAGE", "1", false)
+				+ "<w:r><w:t xml:space=\"preserve\"> of </w:t></w:r>" + complex("NUMPAGES", "88", false) + "</w:ins></w:p>"
+				+ "<w:p><w:del" + REV + "><w:r><w:delText xml:space=\"preserve\">Was </w:delText></w:r>" + complex("PAGE", "77", true)
+				+ "<w:r><w:delText xml:space=\"preserve\"> of </w:delText></w:r>" + complex("NUMPAGES", "88", true) + "</w:del></w:p>";
+		String body = "<w:p><w:r><w:t xml:space=\"preserve\">body </w:t></w:r><w:del" + REV + ">" + complex("PAGE", "66", true)
+				+ "</w:del></w:p>";
+		for (int flags : ROUTES) {
+			org.w3c.dom.Document doc = fo(body, footer, null, flags);
+			String what = route(flags);
+			NodeList numbers = doc.getElementsByTagNameNS(FO, "page-number");
+			assertEquals(what + ": the footer's two, live; not the body's", 2, numbers.getLength());
+			java.util.List<Element> counts = pageCounts(doc);
+			assertEquals(what + ": both counts live", 2, counts.size());
+			Element[][] pairs = { { (Element) numbers.item(0), counts.get(0) }, { (Element) numbers.item(1), counts.get(1) } };
+			for (int i = 0; i < 2; i++) {
+				for (Element e : pairs[i]) {
+					assertEquals(what + " " + i, "black", nearest(e, "color"));
+					String d = nearest(e, "text-decoration");
+					assertFalse(what + " " + i + ": " + d, d.replace("no-underline", "").contains("underline"));
+					assertEquals(what + " " + i + ": " + d, i == 1, d.contains("line-through"));
+				}
+			}
+			Element was = containing(doc, "Was");
+			assertNotNull(what, was);
+			assertEquals(what, "#D13438", nearest(was, "color").toUpperCase());
+			Element stored = holding(doc, "66");
+			assertNotNull(what + ": the body's deleted PAGE prints its stored 66", stored);
+			assertEquals(what, "#D13438", nearest(stored, "color").toUpperCase());
+			assertTrue(what, nearest(stored, "text-decoration").contains("line-through"));
 		}
 	}
 }

@@ -188,12 +188,15 @@ public class RevisionsFoTest {
 			assertEquals(label + " the live page number", 1, descendants(block, "page-number").size());
 			assertFalse(label + " not its stored result: " + block.getTextContent(), block.getTextContent().contains("99"));
 		}
-		// drawn as its revision: an inserted field's number blue and underlined, a deleted one's red and struck
+		// drawn in its own look, as Word draws a page number in a revision (probe pagecount-in-revision, Word for Mac
+		// and Windows): an inserted field's number black, not underlined; a deleted one's black and struck (17.3.9: with
+		// the change bars, which a renderer that draws them has by default; the fixed colours with no bars mark it as
+		// its revision, blue and underlined, red and struck)
 		Element inserted = descendants(blockWith(fo, "b ins:"), "page-number").get(0);
-		assertTrue(inherited(inserted, "color"), isBlue(inherited(inserted, "color")));
-		assertTrue(decorations(inserted), decorations(inserted).contains("underline"));
+		assertEquals("black", inherited(inserted, "color"));
+		assertFalse(decorations(inserted), decorations(inserted).replace("no-underline", "").contains("underline"));
 		Element deleted = descendants(blockWith(fo, "c del:"), "page-number").get(0);
-		assertTrue(inherited(deleted, "color"), isRed(inherited(deleted, "color")));
+		assertEquals("black", inherited(deleted, "color"));
 		assertTrue(decorations(deleted), decorations(deleted).contains("line-through"));
 		Element plain = descendants(blockWith(fo, "a plain:"), "page-number").get(0);
 		assertFalse(decorations(plain), decorations(plain).contains("underline") || decorations(plain).contains("line-through"));
