@@ -38,7 +38,7 @@ import org.junit.Test;
  * A CMYK JPEG made fit to draw into an SVG (17.3.9): the fixture {@code images/cmyk-red-cyan.jpg} is 16 by 8 px, its
  * left half red (C 0, M 100, Y 100, K 0) and its right half cyan, as a Photoshop or Pillow CMYK JPEG is written. The
  * JDK decodes it to a four-channel image which no PNG can hold, so a shape's picture fill drawn from it was an empty
- * image (the neurotic bench's 333bfe06 template).
+ * image (the neurotic bench's 617c1284c9, a shape filled with a photograph).
  */
 public class BitmapsTest {
 

@@ -40,8 +40,8 @@ public final class Bitmaps {
 	/**
 	 * The picture in sRGB where its colour space is neither RGB nor grey: a CMYK or YCCK JPEG, which ImageIO decodes to
 	 * a four-channel image.  Java2D draws such an image, but a PNG can't hold it, so an SVG it was drawn into (a shape's
-	 * picture fill, a picture's effects) carried an empty image: the neurotic bench's 333bfe06 template, whose
-	 * photograph is a Photoshop CMYK JPEG, lost it on every page where Word draws it.  Converted as picture compression
+	 * picture fill, a picture's effects) carried an empty image: the neurotic bench's 617c1284c9, whose photograph (a
+	 * shape's fill) is a Photoshop CMYK JPEG, lost it in each of its redlines.  Converted as picture compression
 	 * converts one ({@link PictureCompression#toRgb}: in one pass where its colour space is an ICC profile), else drawn
 	 * into an sRGB image pixel by pixel, as Java2D draws it.  Any other picture is returned as it is.
 	 */
