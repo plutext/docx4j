@@ -3252,6 +3252,9 @@ public final class WordLayoutFixups {
 
 		// in a table cell Word measures the position from the cell (@since 17.3.3)
 		Element cell = ancestorCell(g);
+		// a header's or footer's cell: marked for static content's lines, as anchorTextBox's (17.3.9, trial)
+		boolean regionCellSquare = cell != null && "square".equals(kind) && staticContentWrap()
+				&& staticContentFlowName(g) != null;
 		double[] inCell = cell == null ? null : placeInCell(cell, g.getAttribute(HINT_ANCHOR_CELL), w);
 		if (inCell != null) {
 			if (!Double.isNaN(inCell[0])) x = inCell[0];
@@ -3636,6 +3639,13 @@ public final class WordLayoutFixups {
 					markAnchoredBand(doc, firstElementChild(wrapper), 0, false, noOverlap(g));
 				}
 			}
+		}
+		Element placed = wrapper == null ? null : firstElementChild(wrapper);
+		if (regionCellSquare && inCell == null && placed != null && isFo(wrapper, "block-container")
+				&& lengthPt(wrapper.getAttribute("height")) <= 0 && "absolute".equals(placed.getAttribute("absolute-position"))
+				&& !placed.hasAttributeNS(org.docx4j.fonts.RunFontSelector.FOX_NS, "wrap")) {
+			String sides = g.getAttribute(HINT_ANCHOR_SIDES).trim();
+			wrapAround(placed, "square", sides.isEmpty() ? "both" : sides, distT, distB, distL, distR);
 		}
 		if (inCell != null) insertAtCellTop(cell, wrapper);
 		else insertAnchorWrapper(para, wrapper);
@@ -6595,6 +6605,14 @@ public final class WordLayoutFixups {
 
 		// in a table cell Word measures the position from the cell (@since 17.3.3)
 		Element cell = ancestorCell(box);
+		/* In a header's or footer's table cell, a box Word wraps square has the cell's paragraph laid round it (Word's
+		 * round floats0 fz52, fz53: three lines beside it from the shape's right + 9; bench 3cccdeb956, a VML picture
+		 * 182.15 x 54 in a header cell, the paragraph's four lines from 258.5).  Where the renderer lays static
+		 * content's lines round a marked container (fop/CR-087, staticContentWrap) it is marked, below, as a header's
+		 * frame is, once it is positioned in its zero-height holder at its paragraph's start, which is the form the
+		 * renderer reads.  Trial for fop/CR-103 decision 4 (2026-12-16).  @since 17.3.9 */
+		boolean regionCellSquare = cell != null && "square".equals(kind) && staticContentWrap()
+				&& staticContentFlowName(box) != null;
 		double[] inCell = cell == null ? null : placeInCell(cell, box.getAttribute(HINT_ANCHOR_CELL), w);
 		if (inCell != null) {
 			if (!Double.isNaN(inCell[0])) x = inCell[0];
@@ -6974,6 +6992,23 @@ public final class WordLayoutFixups {
 			box.setAttribute("absolute-position", "absolute");
 			box.setAttribute("top", pt(Math.max(0, off) + lengthPt(box.getAttribute("padding-top"))));
 			box.setAttribute("left", pt(x));
+		}
+		// (placed from its paragraph: one measured from the cell is held at the cell's top, not at a block's start)
+		if (regionCellSquare && inCell == null && "absolute".equals(box.getAttribute("absolute-position"))
+				&& isFo(wrapper, "block-container") && lengthPt(wrapper.getAttribute("height")) <= 0
+				&& !box.hasAttributeNS(org.docx4j.fonts.RunFontSelector.FOX_NS, "wrap")) {
+			String[] d = box.getAttribute("docx4j-anchor-dist").trim().split("\\s+");
+			double distL = d.length == 4 ? lengthPt(d[0] + "pt") : 0, distR = d.length == 4 ? lengthPt(d[1] + "pt") : 0;
+			double distT = d.length == 4 ? lengthPt(d[2] + "pt") : 0, distB = d.length == 4 ? lengthPt(d[3] + "pt") : 0;
+			String sides = "both";
+			String[] b = box.getAttribute(HINT_TEXTBOX_BESIDE).trim().split("\\s+");
+			if (b.length >= 3) {
+				distL = lengthPt(b[0]);
+				distR = lengthPt(b[1]);
+				distB = lengthPt(b[2]);
+				if (b.length > 3) sides = b[3];
+			}
+			wrapAround(box, "square", sides, distT, distB, distL, distR);
 		}
 		resetTextBox(box);
 		box.getParentNode().removeChild(box);
