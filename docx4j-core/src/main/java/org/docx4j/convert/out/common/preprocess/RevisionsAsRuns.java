@@ -123,9 +123,14 @@ public class RevisionsAsRuns {
 		/** Each author's ink, where the marks are drawn "by author" as Word prints them; null for the fixed colours. */
 		public AuthorInks inks;
 
+		/** What resolves a run's formatting through its styles: for a PAGE field's look in a revision ({@link #ownLook}) */
+		public org.docx4j.model.PropertyResolver resolver;
+
 		/**
-		 * Moved text in its author's ink (Word for Mac draws a move in the colour its insertions take); else Word for
-		 * Windows' green, whoever moved it.  Read only where {@link #inks} is set.
+		 * Moved text in its author's ink; else Word's green, whoever moved it, which both Words draw (Windows, gold-n11;
+		 * the Mac, the neurotic bench's Word for Mac PDFs: all 13 of its tracked documents with moves draw them in
+		 * 2C6234).  Off for both targets since 17.3.9's bench reading: a Word for Mac 16.115.3 which drew every mark in
+		 * one colour had suggested the author's ink.  Read only where {@link #inks} is set.
 		 */
 		public boolean movesInAuthorInk;
 
@@ -148,9 +153,16 @@ public class RevisionsAsRuns {
 			boolean mac = features.contains(org.docx4j.convert.out.ConversionFeatures.PP_FO_REVISIONS_AS_WORD_FOR_MAC);
 			Options o = new Options();
 			if (byAuthor) o.inks = AuthorInks.of(wmlPackage);
-			o.movesInAuthorInk = mac;
+			o.movesInAuthorInk = false;
 			o.markers = markers;
 			o.formattingMarkers = markers && mac;
+			if (wmlPackage != null && wmlPackage.getMainDocumentPart() != null) {
+				try {
+					o.resolver = wmlPackage.getMainDocumentPart().getPropertyResolver();
+				} catch (org.docx4j.openpackaging.exceptions.Docx4JException e) {
+					log.debug("No property resolver for the PAGE fields' look in revisions: " + e);
+				}
+			}
 			return o;
 		}
 	}
@@ -209,7 +221,11 @@ public class RevisionsAsRuns {
 	public static int process(P p, Options options) {
 		if (p == null) return 0;
 		int marked = options == null ? 0 : options.next;
-		int n = unwrap(p.getContent(), p, State.NONE, 0, options);
+		// PAGE fields in their own look where the changes are drawn as Word draws them; as before with no options
+		java.util.Map<R, Boolean> plain = options == null ? new java.util.IdentityHashMap<R, Boolean>() : pageFieldRuns(p);
+		int n = unwrap(p.getContent(), p, State.NONE, 0, options, plain);
+		for (java.util.Map.Entry<R, Boolean> e : plain.entrySet()) if (e.getValue()) ownLook(e.getKey(), p, options);
+		markMark(p, options);
 		if (options != null && options.markers) {
 			markParagraph(p, options);
 			if (options.next != marked) {
@@ -226,7 +242,8 @@ public class RevisionsAsRuns {
 		return n;
 	}
 
-	private static int unwrap(List<Object> content, Object container, State state, int depth, Options options) {
+	private static int unwrap(List<Object> content, Object container, State state, int depth, Options options,
+			java.util.Map<R, Boolean> plain) {
 		if (content == null || depth > MAX_DEPTH) return 0;
 		int n = 0;
 		for (int i = 0; i < content.size(); i++) {
@@ -236,7 +253,7 @@ public class RevisionsAsRuns {
 			if (held != null) {
 				// what it holds, its own revisions gone first, in its place
 				List<Object> items = new ArrayList<Object>(held);
-				n += 1 + unwrap(items, container, within(state, stateOf(o, v)), depth + 1, options);
+				n += 1 + unwrap(items, container, within(state, stateOf(o, v)), depth + 1, options, plain);
 				if (options != null && options.markers && state.revision == Revision.NONE) {
 					// the outermost revision's place, for the bar beside its lines
 					int id = options.next++;
@@ -252,7 +269,8 @@ public class RevisionsAsRuns {
 				i += items.size() - 1;
 			} else if (v instanceof R) {
 				fieldCodeOf((R) v);
-				mark((R) v, state, options);
+				if (!plain.containsKey(v)) mark((R) v, state, options);
+				else if (state.revision != Revision.NONE) plain.put((R) v, Boolean.TRUE);
 				if (options != null && options.formattingMarkers && state.revision == Revision.NONE
 						&& ((R) v).getRPr() != null && ((R) v).getRPr().getRPrChange() != null) {
 					int id = options.next++;
@@ -266,11 +284,11 @@ public class RevisionsAsRuns {
 			} else if (v instanceof SdtRun) {
 				if (((SdtRun) v).getSdtContent() != null) {
 					n += unwrap(((SdtRun) v).getSdtContent().getContent(), ((SdtRun) v).getSdtContent(), state, depth + 1,
-							options);
+							options, plain);
 				}
 			} else if (v instanceof ContentAccessor) {
 				// a hyperlink, a simple field, a smart tag, custom XML
-				n += unwrap(((ContentAccessor) v).getContent(), v, state, depth + 1, options);
+				n += unwrap(((ContentAccessor) v).getContent(), v, state, depth + 1, options, plain);
 			}
 		}
 		return n;
@@ -438,6 +456,181 @@ public class RevisionsAsRuns {
 		if ("moveFrom".equals(name)) return new State(Revision.MOVED_FROM, author);
 		if ("moveTo".equals(name)) return new State(Revision.MOVED_TO, author);
 		return State.NONE;
+	}
+
+	/**
+	 * Whether a conversion with these preprocess features draws its tracked changes (this step runs), rather than
+	 * accepting or rejecting them.
+	 *
+	 * @since 17.3.9
+	 */
+	public static boolean drawn(java.util.Set<String> features) {
+		return features != null && features.contains(org.docx4j.convert.out.ConversionFeatures.PP_COMMON_REVISIONS_AS_RUNS)
+				&& !features.contains(org.docx4j.convert.out.ConversionFeatures.PP_COMMON_ACCEPT_TRACKED_CHANGES)
+				&& !features.contains(org.docx4j.convert.out.ConversionFeatures.PP_COMMON_REJECT_TRACKED_CHANGES);
+	}
+
+	/**
+	 * The paragraph mark drawn as its revision, as a run of that revision is ({@link #mark}): its ink and its line
+	 * written on the mark's {@code w:rPr}.  What reads them is the paragraph's number, which Word draws so: a numbered
+	 * paragraph whose mark is inserted has its number in the author's ink and underlined, one whose mark is deleted
+	 * has it struck through, over the numbering level's own colour (the neurotic bench's Word for Mac PDFs, 2026-12-16:
+	 * 617c1284c9's inserted list, 048870ce18's deleted bullets).  An empty paragraph's mark is drawn as a space, which
+	 * shows neither.  A mark both inserted and deleted is deleted, as {@link #within}.
+	 */
+	private static void markMark(P p, Options options) {
+		org.docx4j.wml.PPr pPr = p.getPPr();
+		org.docx4j.wml.ParaRPr m = pPr == null ? null : pPr.getRPr();
+		if (m == null) return;
+		State state;
+		if (m.getDel() != null) state = new State(Revision.DELETED, m.getDel().getAuthor());
+		else if (m.getMoveFrom() != null) state = new State(Revision.MOVED_FROM, m.getMoveFrom().getAuthor());
+		else if (m.getIns() != null) state = new State(Revision.INSERTED, m.getIns().getAuthor());
+		else if (m.getMoveTo() != null) state = new State(Revision.MOVED_TO, m.getMoveTo().getAuthor());
+		else return;
+		// drawn as a run would be, then its marks copied to the paragraph mark
+		R r = Context.getWmlObjectFactory().createR();
+		RPr rPr = Context.getWmlObjectFactory().createRPr();
+		rPr.setColor(m.getColor());
+		rPr.setU(m.getU());
+		rPr.setStrike(m.getStrike());
+		rPr.setDstrike(m.getDstrike());
+		r.setRPr(rPr);
+		mark(r, state, options);
+		m.setColor(rPr.getColor());
+		m.setU(rPr.getU());
+		m.setStrike(rPr.getStrike());
+		m.setDstrike(rPr.getDstrike());
+	}
+
+	/**
+	 * The runs of the paragraph's {@code PAGE} fields, a complex field's from its begin to its end and a simple field's,
+	 * which keep their own colour and lines in a revision: Word draws the page number of a {@code PAGE} field inserted
+	 * or deleted in its run's formatting, in neither the revision's ink nor its line, the text around it in both (the
+	 * neurotic bench's Word for Mac PDFs, 2026-12-16: footers 12941c2a77's and 1aff6b41d6's, headers b27bda87ed's,
+	 * 5569dce1b1's "Page - 1 -" with its "1" black and not underlined).  A run inside a field is in each field it is
+	 * inside; a field the paragraph doesn't end is taken to its end.  Read only where the conversion gives options (by
+	 * author, or the change bars): with none, the fixed colours mark a field's runs as before.
+	 */
+	@SuppressWarnings("unchecked")
+	private static java.util.Map<R, Boolean> pageFieldRuns(P p) {
+		java.util.Set<R> out = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<R, Boolean>());
+		List<R> runs = new ArrayList<R>();
+		collectRuns(p.getContent(), runs, out, 0);
+		java.util.Deque<Object[]> open = new java.util.ArrayDeque<Object[]>(); // {runs, code, inCode}
+		for (R r : runs) {
+			for (Object[] f : open) ((List<R>) f[0]).add(r);
+			for (Object c : r.getContent()) {
+				Object cv = XmlUtils.unwrap(c);
+				if (cv instanceof org.docx4j.wml.FldChar && ((org.docx4j.wml.FldChar) cv).getFldCharType() != null) {
+					switch (((org.docx4j.wml.FldChar) cv).getFldCharType()) {
+					case BEGIN:
+						List<R> fr = new ArrayList<R>();
+						fr.add(r);
+						open.push(new Object[] { fr, new StringBuilder(), Boolean.TRUE });
+						break;
+					case SEPARATE:
+						if (!open.isEmpty()) open.peek()[2] = Boolean.FALSE;
+						break;
+					case END:
+						if (!open.isEmpty()) {
+							Object[] f = open.pop();
+							if (isPageField(f[1].toString())) out.addAll((List<R>) f[0]);
+						}
+						break;
+					default:
+					}
+				} else if (c instanceof JAXBElement && cv instanceof Text && !open.isEmpty()
+						&& Boolean.TRUE.equals(open.peek()[2])) {
+					String name = ((JAXBElement<?>) c).getName().getLocalPart();
+					if ("instrText".equals(name) || "delInstrText".equals(name)) {
+						((StringBuilder) open.peek()[1]).append(((Text) cv).getValue());
+					}
+				}
+			}
+		}
+		for (Object[] f : open) if (isPageField(f[1].toString())) out.addAll((List<R>) f[0]);
+		java.util.Map<R, Boolean> map = new java.util.IdentityHashMap<R, Boolean>();
+		for (R r : out) map.put(r, Boolean.FALSE);
+		return map;
+	}
+
+	/**
+	 * A run of a {@code PAGE} field inside a revision given its own look, stated: its colour as its styles resolve it
+	 * (automatic where none says), its underline and its strike as they resolve (none where none says).  The run
+	 * around the field, inserted or deleted, is drawn in the revision's ink and line, and the number would take them
+	 * from it; Word's is drawn in its own ({@link #pageFieldRuns}).  Where the conversion has no resolver (drawn in the
+	 * fixed colours, with no change bars) the run is left as it is.
+	 */
+	private static void ownLook(R r, P p, Options options) {
+		if (options == null || options.resolver == null) return;
+		RPr effective;
+		try {
+			effective = options.resolver.getEffectiveRPr(r.getRPr(), p.getPPr());
+		} catch (Exception e) {
+			log.debug("A PAGE field's run formatting wasn't resolved: " + e);
+			return;
+		}
+		RPr rPr = r.getRPr();
+		if (rPr == null) {
+			rPr = Context.getWmlObjectFactory().createRPr();
+			r.setRPr(rPr);
+			rPr.setParent(r);
+		}
+		if (rPr.getColor() == null) {
+			Color c;
+			if (effective != null && effective.getColor() != null) {
+				c = XmlUtils.deepCopy(effective.getColor());
+			} else {
+				c = Context.getWmlObjectFactory().createColor();
+				c.setVal("auto");
+			}
+			rPr.setColor(c);
+		}
+		if (rPr.getU() == null) {
+			U u;
+			if (effective != null && effective.getU() != null) {
+				u = XmlUtils.deepCopy(effective.getU());
+			} else {
+				u = Context.getWmlObjectFactory().createU();
+				u.setVal(UnderlineEnumeration.NONE);
+			}
+			rPr.setU(u);
+		}
+		if (rPr.getStrike() == null) rPr.setStrike(effective != null && effective.getStrike() != null
+				? XmlUtils.deepCopy(effective.getStrike()) : off());
+		if (rPr.getDstrike() == null) rPr.setDstrike(effective != null && effective.getDstrike() != null
+				? XmlUtils.deepCopy(effective.getDstrike()) : off());
+	}
+
+	private static BooleanDefaultTrue off() {
+		BooleanDefaultTrue b = new BooleanDefaultTrue();
+		b.setVal(Boolean.FALSE);
+		return b;
+	}
+
+	/** The runs in document order, through revisions, controls, hyperlinks and fields; a simple PAGE field's into
+	 *  {@code page} */
+	private static void collectRuns(List<Object> content, List<R> runs, java.util.Set<R> page, int depth) {
+		if (content == null || depth > MAX_DEPTH) return;
+		for (Object o : content) {
+			Object v = XmlUtils.unwrap(o);
+			List<Object> held = heldBy(v);
+			if (held != null) {
+				collectRuns(held, runs, page, depth + 1);
+			} else if (v instanceof R) {
+				runs.add((R) v);
+			} else if (v instanceof SdtRun) {
+				if (((SdtRun) v).getSdtContent() != null) collectRuns(((SdtRun) v).getSdtContent().getContent(), runs, page, depth + 1);
+			} else if (v instanceof org.docx4j.wml.CTSimpleField && isPageField(((org.docx4j.wml.CTSimpleField) v).getInstr())) {
+				List<R> inner = new ArrayList<R>();
+				collectRuns(((org.docx4j.wml.CTSimpleField) v).getContent(), inner, page, depth + 1);
+				page.addAll(inner);
+				runs.addAll(inner);
+			} else if (v instanceof ContentAccessor) {
+				collectRuns(((ContentAccessor) v).getContent(), runs, page, depth + 1);
+			}
+		}
 	}
 
 	/** A revision inside another: deleted wins (text inserted by one author and deleted by the next is struck) */

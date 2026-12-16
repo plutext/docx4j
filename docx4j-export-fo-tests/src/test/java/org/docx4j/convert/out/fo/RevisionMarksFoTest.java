@@ -47,7 +47,8 @@ import org.junit.Test;
  * <p>Word's inks are Word for Windows 16.0.20326.20440's, read from its PDFs of the probes (bridge round gold-n11,
  * markup inline, each probe in a newly launched Word; 01 to 13 from its second run, 14 to 17 from its third). Word for
  * Mac 16.115.3 (run mac-run1) drew every author's marks, the moves and the empty author's included, in one colour,
- * B5082E: not replicated (the CR's &#xa7;3.9).</p>
+ * B5082E: not replicated (the CR's &#xa7;3.9).  The neurotic bench's Word for Mac PDFs draw moves green, 2C6234, as
+ * Windows does (all 13 of its tracked documents with moves; 17.3.9).</p>
  *
  * <p>The bars' places are the renderer's to report, so they are checked where the reports are given
  * ({@code ChangeBarsTest}) and against Word's PDFs on the docx4j FO renderer (the CR's &#xa7;5).</p>
@@ -364,10 +365,11 @@ public class RevisionMarksFoTest {
 		}
 	}
 
-	/** Under the mac target a move takes its author's ink (Word for Mac draws moves in its insertions' colour). */
+	/** Under the mac target a move is green, as on Windows: the neurotic bench's Word for Mac PDFs draw every move so. */
 	@Test
-	public void wordForMacDrawsAMoveInItsAuthorsInk() throws Exception {
-		assertEquals(Arrays.asList("D13438", "0078D4"), inks(fo("marks", Docx4J.FLAG_NONE, "byAuthor", null, "mac")));
+	public void wordForMacDrawsAMoveGreen() throws Exception {
+		assertEquals(Arrays.asList("D13438", "0078D4", "2C6234", "0078D4", "2C6234"),
+				inks(fo("marks", Docx4J.FLAG_NONE, "byAuthor", null, "mac")));
 	}
 
 	/** A deletion's own inline takes its run's colour by author, and is still struck through. */

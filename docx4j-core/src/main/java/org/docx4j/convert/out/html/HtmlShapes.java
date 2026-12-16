@@ -1014,7 +1014,8 @@ public final class HtmlShapes {
 			java.nio.ByteBuffer b = ((BinaryPart) p).getBuffer();
 			byte[] bytes = new byte[b.remaining()];
 			b.duplicate().get(bytes);
-			return javax.imageio.ImageIO.read(new ByteArrayInputStream(bytes));
+			// in sRGB: a CMYK JPEG drawn into the shape's SVG was an empty image (17.3.9, Bitmaps.rgb)
+			return org.docx4j.model.images.Bitmaps.rgb(javax.imageio.ImageIO.read(new ByteArrayInputStream(bytes)));
 		} catch (Exception e) {
 			log.debug("A picture fill's picture couldn't be read: " + e);
 			return null;

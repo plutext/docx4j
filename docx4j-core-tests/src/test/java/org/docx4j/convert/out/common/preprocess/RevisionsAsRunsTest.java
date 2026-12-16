@@ -311,7 +311,100 @@ public class RevisionsAsRunsTest {
 
 		p = p(rev("moveFrom", "Rev Two", r("d")));
 		RevisionsAsRuns.process(p, byAuthor(true));
-		assertEquals("in its author's ink as Word for Mac draws it", "0078D4", run(p.getContent().get(0)).getRPr().getColor().getVal());
+		assertEquals("in its author's ink where asked", "0078D4", run(p.getContent().get(0)).getRPr().getColor().getVal());
+	}
+
+	private static String mark(String element, String author) {
+		return "<w:pPr><w:rPr><w:" + element + " w:id=\"2\" w:author=\"" + author + "\" w:date=\"2026-12-14T00:00:00Z\"/>"
+				+ "</w:rPr></w:pPr>";
+	}
+
+	/**
+	 * A paragraph's mark drawn as its revision, as a run would be, for its number to show (the neurotic bench's Word
+	 * for Mac PDFs: an inserted mark's number in its author's ink, underlined; a deleted one's struck through).
+	 */
+	@Test
+	public void aRevisedParagraphMarkIsDrawnAsItsRevision() throws Exception {
+		P p = p(mark("ins", "Rev Two") + r("a"));
+		RevisionsAsRuns.process(p, byAuthor(false));
+		org.docx4j.wml.ParaRPr m = p.getPPr().getRPr();
+		assertEquals("0078D4", m.getColor().getVal());
+		assertEquals(UnderlineEnumeration.SINGLE, m.getU().getVal());
+		assertNull(m.getStrike());
+
+		p = p(mark("del", "Rev One") + rev("del", "Rev One", rDel("a")));
+		RevisionsAsRuns.process(p, byAuthor(false));
+		m = p.getPPr().getRPr();
+		assertEquals("D13438", m.getColor().getVal());
+		assertTrue(m.getStrike().isVal());
+		assertNull(m.getU());
+
+		// inserted by one author and deleted by the next: struck, in the deleter's ink
+		p = p("<w:pPr><w:rPr><w:ins w:id=\"2\" w:author=\"Rev One\"/><w:del w:id=\"3\" w:author=\"Rev Two\"/></w:rPr></w:pPr>"
+				+ r("a"));
+		RevisionsAsRuns.process(p, byAuthor(false));
+		assertEquals("0078D4", p.getPPr().getRPr().getColor().getVal());
+		assertTrue(p.getPPr().getRPr().getStrike().isVal());
+
+		// moved away: green, struck through twice
+		p = p(mark("moveFrom", "Rev Two") + rev("moveFrom", "Rev Two", r("a")));
+		RevisionsAsRuns.process(p, byAuthor(false));
+		assertEquals("2C6234", p.getPPr().getRPr().getColor().getVal());
+		assertTrue(p.getPPr().getRPr().getDstrike().isVal());
+
+		// with the fixed colours, as its runs are
+		p = p(mark("ins", "Rev Two") + r("a"));
+		RevisionsAsRuns.process(p, null);
+		assertEquals(RevisionsAsRuns.INSERTED_COLOR, p.getPPr().getRPr().getColor().getVal());
+
+		// a mark with no revision keeps its own look
+		p = p("<w:pPr><w:rPr><w:b/></w:rPr></w:pPr>" + rev("ins", "Rev One", r("a")));
+		RevisionsAsRuns.process(p, byAuthor(false));
+		assertNull(p.getPPr().getRPr().getColor());
+		assertNull(p.getPPr().getRPr().getU());
+	}
+
+	/**
+	 * A PAGE field in a revision is drawn in its own look, the text around it in the revision's (the neurotic bench's
+	 * Word for Mac PDFs: 5569dce1b1's inserted footer "Page - 1 -", its "1" black and not underlined; 12941c2a77's
+	 * deleted footer field, its number black and not struck): the field's runs aren't marked, and where the
+	 * conversion resolves formatting, their colour and lines are stated, so the number doesn't take the ink of the
+	 * run around it.
+	 */
+	@Test
+	public void aPageFieldInARevisionKeepsItsOwnLook() throws Exception {
+		WordprocessingMLPackage pkg = pkg("<w:p>" + rev("ins", "Rev One", r("Page ") + fieldBegin("PAGE", false) + r("1")
+				+ FIELD_END + r(" -")) + "</w:p><w:p>" + rev("del", "Rev One", fieldBegin("PAGE", true) + rDel("2")
+				+ FIELD_END) + "</w:p><w:p>" + rev("ins", "Rev One", fieldBegin("DATE", false) + r("today") + FIELD_END)
+				+ "</w:p>");
+		Set<String> f = features(ConversionFeatures.DEFAULT_PDF_FEATURES);
+		f.add(ConversionFeatures.PP_FO_REVISIONS_BY_AUTHOR);
+		RevisionsAsRuns.Options o = RevisionsAsRuns.Options.of(f, pkg);
+		assertNotNull(o.resolver);
+		List<Object> body = pkg.getMainDocumentPart().getContent();
+
+		P inserted = (P) body.get(0);
+		RevisionsAsRuns.process(inserted, o);
+		List<Object> c = inserted.getContent();
+		assertEquals("Page ", "D13438", run(c.get(0)).getRPr().getColor().getVal());
+		for (int i = 1; i <= 5; i++) {
+			org.docx4j.wml.RPr rPr = run(c.get(i)).getRPr();
+			assertEquals("the field's run " + i, "auto", rPr.getColor().getVal());
+			assertEquals(UnderlineEnumeration.NONE, rPr.getU().getVal());
+			assertFalse(rPr.getStrike().isVal());
+		}
+		assertEquals(" -", "D13438", run(c.get(6)).getRPr().getColor().getVal());
+
+		P deleted = (P) body.get(1);
+		RevisionsAsRuns.process(deleted, o);
+		org.docx4j.wml.RPr result = run(deleted.getContent().get(3)).getRPr();
+		assertEquals("auto", result.getColor().getVal());
+		assertFalse("not struck", result.getStrike().isVal());
+
+		// another field in a revision is the revision's
+		P date = (P) body.get(2);
+		RevisionsAsRuns.process(date, o);
+		assertEquals("D13438", run(date.getContent().get(3)).getRPr().getColor().getVal());
 	}
 
 	@Test
@@ -422,7 +515,8 @@ public class RevisionsAsRunsTest {
 		features.add(ConversionFeatures.PP_FO_CHANGE_BAR_MARKERS);
 		features.add(ConversionFeatures.PP_FO_REVISIONS_AS_WORD_FOR_MAC);
 		o = RevisionsAsRuns.Options.of(features, pkg);
-		assertTrue(o.markers && o.formattingMarkers && o.movesInAuthorInk);
+		assertTrue(o.markers && o.formattingMarkers);
+		assertFalse("the Mac draws moves green too (the neurotic bench's Word for Mac PDFs)", o.movesInAuthorInk);
 	}
 
 	/**

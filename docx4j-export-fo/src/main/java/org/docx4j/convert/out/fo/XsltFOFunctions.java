@@ -3599,6 +3599,30 @@ public class XsltFOFunctions {
 	 *
 	 * @since 17.1.0
 	 */
+	/**
+	 * The number's rPr with its paragraph mark's revision drawn over the level's: where the conversion draws tracked
+	 * changes and the mark is inserted, deleted or moved, the ink and line RevisionsAsRuns gave the mark replace the
+	 * level's own, as Word draws the number of such a paragraph whatever colour its level states (the neurotic bench's
+	 * Word for Mac PDFs, 2026-12-16: 048870ce18's deleted bullets in the author's ink, struck through, where the
+	 * level's bullets are purple).  Where the level states none, the merged rPr has the mark's already.
+	 *
+	 * @since 17.3.9
+	 */
+	static RPr revisionOverLevel(RPr label, PPr pPrDirect, org.docx4j.convert.out.AbstractConversionSettings settings) {
+		org.docx4j.wml.ParaRPr m = pPrDirect==null ? null : pPrDirect.getRPr();
+		if (label==null || m==null || settings==null
+				|| (m.getIns()==null && m.getDel()==null && m.getMoveFrom()==null && m.getMoveTo()==null)
+				|| !org.docx4j.convert.out.common.preprocess.RevisionsAsRuns.drawn(settings.getFeatures())) {
+			return label;
+		}
+		RPr out = XmlUtils.deepCopy(label);
+		if (m.getColor()!=null) out.setColor(XmlUtils.deepCopy(m.getColor()));
+		if (m.getU()!=null) out.setU(XmlUtils.deepCopy(m.getU()));
+		if (m.getStrike()!=null) out.setStrike(XmlUtils.deepCopy(m.getStrike()));
+		if (m.getDstrike()!=null) out.setDstrike(XmlUtils.deepCopy(m.getDstrike()));
+		return out;
+	}
+
 	protected static RPr labelRPr(RPr level, RPr rPrParagraphMark) {
 
 		if (level==null) return rPrParagraphMark;
@@ -3757,7 +3781,8 @@ public class XsltFOFunctions {
 				 * Word draws the number in Tahoma-Bold and the text after it in Tahoma,
 				 * and reading the level's rPr for both cost that document 0.074 of line
 				 * parity.  @since 17.1.0 */
-				labelFx = org.docx4j.model.properties.run.ComplexScriptFormatting.labelAsDrawn(pPr, labelRPr(actual, rPrParagraphMark));
+				labelFx = revisionOverLevel(org.docx4j.model.properties.run.ComplexScriptFormatting.labelAsDrawn(pPr,
+						labelRPr(actual, rPrParagraphMark)), pPrDirect, settings);
 				createFoAttributes(wmlPackage, labelFx, foListItemLabel );
 				if (rPrParagraphMark!=null) {
 					createFoAttributes(wmlPackage, alignmentRPr(rPrParagraphMark), foListItemBody );
@@ -4047,7 +4072,8 @@ public class XsltFOFunctions {
 		applyRunFontSelection(rfsFrag, label);
 		RPr labelFx = rPrParagraphMark;
 		if (level!=null) {
-			labelFx = org.docx4j.model.properties.run.ComplexScriptFormatting.labelAsDrawn(pPr, labelRPr(level, rPrParagraphMark));
+			labelFx = revisionOverLevel(org.docx4j.model.properties.run.ComplexScriptFormatting.labelAsDrawn(pPr,
+					labelRPr(level, rPrParagraphMark)), pPrDirect, settings);
 			createFoAttributes(wmlPackage, labelFx, label );
 		} else if (pPr.getRPr()!=null) {
 			createFoAttributes(wmlPackage, org.docx4j.model.properties.run.ComplexScriptFormatting.labelAsDrawn(pPr, rPrParagraphMark), label );

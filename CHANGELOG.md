@@ -121,6 +121,10 @@ Changes in Version 17.3.9
 - Two floating tables in a table cell, the second at the right, are set side by side at the cell's top, as Word sets them; the second was set below the first, and past the cell's edge.
 - From compatibility mode 15, a picture or shape in a header or footer that Word wraps square, with room beside it, has the header's or footer's text laid round it, as Word lays it, on a renderer that does that (docx4j-fo-renderer's `region-lines-wrap`); the text ran under it.
 - A justified line takes its next word only where its spaces would stretch at most 25%, measured on the glyphs' exact advances, as Word does; the renderer's rounded widths had a word fit, or not fit, by a hair. Needs docx4j-fo-renderer 2.12-docx4j.4 (`exact-advances`).
+- Tracked changes: the number of a list paragraph whose mark is inserted is drawn in the revision's ink and underlined, and one whose mark is deleted struck through, as Word draws them; it was drawn as the list level has it.
+- Tracked changes by author, `target=mac`: moved text is green, as Word for Mac draws it (as on Windows); it took its author's ink.
+- Tracked changes: a PAGE field in an insertion or deletion keeps its own look, as Word draws it; its number took the revision's ink and line from the text around it.
+- A shape filled with a CMYK JPEG picture draws the picture; it was left empty.
 
 ### HTML output
 - Touching tables are written as one `table` where Word draws them as one, as for PDF: one grid uniting their columns, the first's header rows in `thead` and the second's borders on its own cells. The same property turns this off (CR-098).

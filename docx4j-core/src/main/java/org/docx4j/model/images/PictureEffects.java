@@ -448,7 +448,8 @@ final class PictureEffects {
 				while ((long) (pw / step) * (ph / step) > MAX_READ_PIXELS) step++;
 				ImageReadParam param = reader.getDefaultReadParam();
 				if (step > 1) param.setSourceSubsampling(step, step, 0, 0);
-				return reader.read(0, param);
+				// in sRGB, so that a CMYK JPEG's effects can be written as PNG (17.3.9, Bitmaps.rgb)
+				return Bitmaps.rgb(reader.read(0, param));
 			} finally {
 				reader.dispose();
 			}
