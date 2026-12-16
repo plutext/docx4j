@@ -482,10 +482,24 @@ F8CBAD, vertAnchor text, tblpXSpec right, tblpYSpec center), then an empty parag
   fz338  the pair in the body                    the same: side by side, "After the pair." in the gap from 270.25
   fz339  B first                                 as fz331
 
-usage: word_float_probes.py <staging dir> [floats1|phase1|phase1b|sizes1|footslack1|footslack2|celltable1|regionwrap1|celltable2]
+The rounds wordtop1 (CASES10, fz340 to fz369) and wordtop2 (CASES11, fz370 to fz384) (2026-12-16, Word for Mac, and
+Word for Windows through the bridge, the SAME to 0.48 pt on every line and 0.3 on every drawing; fop/CR-104 section
+8.1, on Jason's order in the fork's session): lines at an auto multiple (1.15, 1.5, 2; Aptos 12, single 14.648) beside a
+right drawing 150 wide (373.3 to 523.3), the test paragraph's third line's box top d below its foot.  Read:
+  B (wordtop1, fz355 to fz369: a shape at the top of the line before, square both sides; a band in docx4j) and
+  C (wordtop2, fz370 to fz384: the same wrapped on one side, wrapText left; an fo:float in docx4j), alike:
+      d -0.5 (the control)                       line 3 narrowed (to 345.67)
+      d 0.5, 1, 2, 3                             line 3 full width (to 503.63), at 1.15 (153.80), 1.5 (169.20), 2 (191.30)
+      so Word tests the line's box top (its text at the top, the multiple's extra below it), at every multiple, at
+      a float's foot and a band's alike
+  A (wordtop1, fz340 to fz354: a picture from 20 above its paragraph): Word placed it 40 above its paragraph (its top
+      88.85 where the paragraph's is 128.85, a one-line paragraph before it), so its foot fell 2.7 to 6.2 clear of the
+      test line: no reading of the boundary (unmeasured why)
+
+usage: word_float_probes.py <staging dir> [floats1|phase1|phase1b|sizes1|footslack1|footslack2|celltable1|regionwrap1|celltable2|wordtop1|wordtop2]
            (writes <staging>/<set>/<file>/, <set>.sha256, <set>.order.txt, and <set>.tsv beside this file; the set
            is floats0 unless named)
-       word_float_probes.py --flat <dir> [floats1|phase1|phase1b|sizes1|footslack1|footslack2|celltable1|regionwrap1|celltable2]   the docx files alone, for a Word for Mac batch
+       word_float_probes.py --flat <dir> [floats1|phase1|phase1b|sizes1|footslack1|footslack2|celltable1|regionwrap1|celltable2|wordtop1|wordtop2]   the docx files alone, for a Word for Mac batch
        word_float_probes.py --raster <pdf> <page> <x0> <y0> <x1> <y1>   the colours of a box's pixels, as shares
        word_float_probes.py --read <pdf dir> [names]
            per probe and page: every text line (baseline, each segment's x extent, the text's start), every fill
@@ -1962,8 +1976,73 @@ for n, what, note, body in (
         (339, 'b-first', 'B (right, centre) then A, an empty paragraph', outer(b_table() + A_TABLE + EMPTY))):
     case(f'fz{n}-celltable2-{what}', f'celltable2: {note}', body, expect=PAIR_EXPECT)
 
+# ==== the round wordtop1 (2026-12-16, fop/CR-104 section 8.1, Jason's order in the fork's session): where Word takes a
+# line spaced by an auto multiple to start, against a wrapped drawing's foot: its box's top (the fix's reading, the
+# multiple's extra below the text) or higher.  Lines at 1.15, 1.5 and 2 (Aptos 12, single 14.648); the tested line's top
+# d below the foot (0.5, 1, 2, 3; -0.5 the control, which must be narrowed).  A: a right picture 150 wide, square, from
+# 20 above its paragraph (d94268aa8a's form, a float's foot in docx4j); B: a right shape 150 wide, square, at the top of
+# the one-line paragraph before (a band's foot).  Read: each line full width or narrowed, and its baseline.
+CASES10 = []
+INTO[0] = CASES10
+RIGHT_X = MARGIN + COL - 150.0                       # 373.3: the drawing's right edge on the column's
+
+
+def spaced_line(m):
+    return f'<w:spacing w:before="0" w:after="0" w:line="{round(240 * m)}" w:lineRule="auto"/>'
+
+
+def long_text(n):
+    return t(f'T{n} ' + ' '.join([LONG] * 2))
+
+
+n = 340
+for what, kind in (('a', 'picture'), ('b', 'shape')):
+    for m in (1.15, 1.5, 2.0):
+        pitch = 12 * 1.220703125 * m
+        for d in (-0.5, 0.5, 1.0, 2.0, 3.0):
+            sp = spaced_line(m)
+            if kind == 'picture':
+                # its top 20 above the test paragraph, its foot d above that paragraph's third line's top
+                h = 20.0 + 2 * pitch - d
+                body = (para(t('Before the picture\'s paragraph.'), sp)
+                        + para(picture(n, x=RIGHT_X, y=-20.0, w=150.0, h=h) + long_text(n), sp) + lines('P', 3))
+                note = f'{what}: picture from 20 above, line 3 at {m:g}, its top {d:g} below the foot'
+                doc_pic = True
+            else:
+                # at the top of the one-line paragraph before, its foot d above the test paragraph's third line's top
+                h = 3 * pitch - d
+                body = (para(shape(n, x=RIGHT_X, y=0.0, w=150.0, h=h, rel=str(251659264 + n)) + t('The shape\'s paragraph.'), sp)
+                        + para(long_text(n), sp) + lines('P', 3))
+                note = f'{what}: shape in the line before, line 3 at {m:g}, its top {d:g} below the foot'
+                doc_pic = False
+            dtag = ('m' if d < 0 else '') + str(int(round(abs(d) * 10)))     # tenths: 0.5 as 5, -0.5 as m5
+            case(f'fz{n}-wordtop1-{what}-m{round(m * 100)}-d{dtag}', note, body, doc_picture=doc_pic,
+                 expect=f'the test paragraph\'s line 3: full width or narrowed (to 364.3), its baseline; foot {h:.2f} '
+                        'from the drawing\'s top')
+            n += 1
+
+# ==== the round wordtop2 (2026-12-16, fop/CR-104 section 8.1's float's foot): wordtop1's set B with the shape wrapped on
+# one side (wrapText left, text on its left), which docx4j writes as an fo:float, where both sides is an anchored band;
+# wordtop1's set A, a picture from 20 above its paragraph, was placed by Word 40 above it, its foot clear of the window.
+CASES11 = []
+INTO[0] = CASES11
+n = 370
+for m in (1.15, 1.5, 2.0):
+    pitch = 12 * 1.220703125 * m
+    for d in (-0.5, 0.5, 1.0, 2.0, 3.0):
+        sp = spaced_line(m)
+        h = 3 * pitch - d
+        body = (para(shape(n, x=RIGHT_X, y=0.0, w=150.0, h=h, side='left', rel=str(251659264 + n)) + t('The shape\'s paragraph.'), sp)
+                + para(long_text(n), sp) + lines('P', 3))
+        dtag = ('m' if d < 0 else '') + str(int(round(abs(d) * 10)))
+        case(f'fz{n}-wordtop2-c-m{round(m * 100)}-d{dtag}', f'c: one-sided shape in the line before, line 3 at {m:g}, top {d:g} below',
+             body, expect=f'the test paragraph\'s line 3: full width or narrowed (to 364.3), its baseline; foot {h:.2f} below '
+                          'the shape\'s paragraph\'s top')
+        n += 1
+
 SETS ={SET: CASES, 'floats1': CASES1, 'phase1': CASES2, 'phase1b': CASES3, 'sizes1': CASES4, 'footslack1': CASES5,
-       'footslack2': CASES6, 'celltable1': CASES7, 'regionwrap1': CASES8, 'celltable2': CASES9}
+       'footslack2': CASES6, 'celltable1': CASES7, 'regionwrap1': CASES8, 'celltable2': CASES9, 'wordtop1': CASES10,
+       'wordtop2': CASES11}
 
 
 def write(f, name, note, body_xml, kw):
