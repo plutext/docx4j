@@ -105,7 +105,7 @@ Changes in Version 17.3.9
 - A paragraph's line-spacing multiple is applied to each of its lines as Word applies it, whichever run a line takes its size from: a 1.15 paragraph mostly in superscript had every line at 1.77 (the multiple read back as line height over line box). Needs docx4j-fo-renderer 2.12-docx4j.4.
 - A paragraph at more than single line spacing which holds an inline picture among its text no longer has the spacing multiplied by the picture's height: the line after the picture's is an ordinary line below it, as in Word (it was 9 pt too low under a 72 pt picture at 1.15 lines, 61 pt at double spacing). Needs docx4j-fo-renderer 2.12-docx4j.4.
 - A wrapped picture or shape anchored in a paragraph with space before it is placed where Word places it, on the docx4j FO renderer: it stood that space too high (the space-before was stepped back over twice).
-- A wrapped picture, shape or text box placed from its paragraph, with no room for text beside it, is kept on its page as Word keeps it: moved up to end on the body's foot in mode 15, on the paper's edge below it, its anchor staying where it is; a wide square text box is an obstacle the lines go below, as a shape is. Needs docx4j-fo-renderer 2.12-docx4j.5 (`obstacle-keep-on-page`); `docx4j.convert.out.fo.floats.wideBoxAsObstacle=false` turns the box part off, and `narrowBoxAsObstacle=true` extends it to a box with room beside it (off until the renderer lays those out as Word does).
+- A wrapped picture, shape or text box placed from its paragraph, with no room for text beside it, is kept on its page as Word keeps it: moved up to end on the body's foot in mode 15, on the paper's edge below it, its anchor staying where it is; a wide square text box is an obstacle the lines go below, as a shape is. Needs docx4j-fo-renderer 2.12-docx4j.5 (`obstacle-keep-on-page`); `docx4j.convert.out.fo.floats.wideBoxAsObstacle=false` turns the box part off; a box with room for text beside it is kept so too (`narrowBoxAsObstacle=false` leaves it as before).
 - A shaded text frame anchored to the text (`w:framePr w:vAnchor="text"`, text allowed beside it) is placed at its `w:y` with its exact height; it had stayed in the flow, a line high.
 - A shape or text box with a relative size (`wp14:sizeRelH`, `sizeRelV`: a share of the page, the margin box or a margin) is drawn at that size, not its stored extent; a share written as a percentage ("40%") is read, where it was 0.
 - A text box that resizes to fit its text (`a:spAutoFit`) and is stored taller than its text is drawn as tall as its text, its last paragraph's space after included, as Word draws it; it was only ever grown.
@@ -151,7 +151,7 @@ Changes in Version 17.3.9
 
 ### Bump deps
 
-    org.docx4j:docx4j-fo-renderer ................................   2.12-docx4j.3 -> 2.12-docx4j.4
+    org.docx4j:docx4j-fo-renderer ................................   2.12-docx4j.3 -> 2.12-docx4j.5
 
 Version 17.3.8
 ===============

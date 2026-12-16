@@ -188,7 +188,7 @@ key in `docx4j.properties` still wins, and a deployment without either file gets
 | `docx4j.convert.out.fo.tables.position` | `true` | A floating table's `w:tblpPr`: the grid edge at `tblpX`/`tblpXSpec`, and a page- or margin-anchored table which opens its section placed absolutely (§6.8). `false` lays every table out in the flow, as 17.0.5 did. |
 | `docx4j.convert.out.fo.frames.position` | `true` | A paragraph whose `w:framePr` is anchored to the page or to the margin is lifted into a positioned block-container, and the flow keeps the band of a frame no text may run beside (§9.5). `false` lays every framed paragraph out where it falls, as 17.0.5 did. |
 | `docx4j.convert.out.fo.floats.wideBoxAsObstacle` | `true` | On a renderer with `obstacle-keep-on-page` (docx4j-fo-renderer 2.12-docx4j.5): a wrapped box at a paragraph offset whose band clears the column (top and bottom, or square with under 18pt on each side) is an anchored obstacle at its offset, however low under its anchor, which the renderer keeps on its page as Word does (§9.2). `false`: a wide square box reserves its offset and height in the flow, and a box whose offset with its height passes the body's height is drawn where that lands, unwrapped. No effect on another renderer. |
-| `docx4j.convert.out.fo.floats.narrowBoxAsObstacle` | `false` | With the above: a box with room for text beside it is kept on its page too (a square picture or shape is marked; a narrow square text box, and a wide one with room beside it, become the obstacle). Word's rule is the same for these, but docx4j-fo-renderer r157 doesn't lay them out as Word does yet (§9.2), so it is off. |
+| `docx4j.convert.out.fo.floats.narrowBoxAsObstacle` | `true` | With the above: a box with room for text beside it is kept on its page too (a square picture or shape is marked; a narrow square text box, and a wide one with room beside it, become the obstacle), as Word keeps it (§9.2). On since 17.3.9 on docx4j-fo-renderer 2.12-docx4j.5 (off until then: r157 didn't lay these out as Word does). `false` writes such a box as before. |
 | `docx4j.convert.out.fo.pictures.float` | `true` | Whether a picture Word wraps text around may be an `fo:float`. `false` lays such pictures out in the flow (no text beside them, but immune to the FOP float defect, §10). Text boxes are never floats whatever this says. |
 | `docx4j.openpackaging.parts.WordprocessingML.BinaryPartAbstractImage.ImageMagickExecutable` | unset | Names an ImageMagick/GraphicsMagick executable. Set, a picture FOP cannot paint (EMF) is converted to PNG and painted; unset, its space is reserved but it is not drawn (§9.4). |
 | `docx4j.convert.out.fo.pictures.convertDensity` | `300` | Pixels per inch that converter rasterises a metafile at. |
@@ -6546,12 +6546,12 @@ the capability nothing is written and nothing changes. Not measured: a mode belo
 a VML box, and allowOverlap="0".
 
 **A box with room for text beside it** follows the same rule in Word (fz71, fz84, fz143, fz144, fz161: the
-box moved up, the lines beside it), but is kept so only with
-`docx4j.convert.out.fo.floats.narrowBoxAsObstacle=true`: a square picture or shape, the obstacle
+box moved up, the lines beside it), and is kept so too, by
+`docx4j.convert.out.fo.floats.narrowBoxAsObstacle` (on by default): a square picture or shape, the obstacle
 already, is then marked; a narrow square text box, which carries no wrap at all (the page's lines run
 through it: fz71 and fz84 with text in the box, Word's lines beside it from x 181 and 231), becomes that
-obstacle; and so does a wide one with room beside it which reserves its height. It is off because
-docx4j-fo-renderer r157 doesn't lay these out as Word does, which the corpus gate of 2026-12-15 (x826
+obstacle; and so does a wide one with room beside it which reserves its height. It was off while
+docx4j-fo-renderer r157 didn't lay these out as Word does, which the corpus gate of 2026-12-15 (x826
 against x824) showed: (1) a narrow moved band whose anchor's own line lies in it keeps its anchor on the
 page, where Word takes the paragraph and its box to the next (probe `float-foot-crossing`, cases 4 and
 6: a 242 by 240 picture at offset 0 under an anchor whose line would be at 576 to 590, Word's on page 8
@@ -6560,7 +6560,10 @@ anchor beside it at 587.2); (2) a band is left where its holder first lay when t
 a page away, and wraps nothing where the box is drawn (561: the band armed at 565 on page 14, the box
 drawn at 280 on page 15, the 13 lines Word sets beside it at full width; 7923 and 559dcf675c a line
 off; 2823 a picture 153pt low); (3) an empty anchor paragraph's line set between side-by-side bands
-takes the paragraph's other boxes with it (11783: a box 581pt right). The fork's items.
+takes the paragraph's other boxes with it (11783: a box 581pt right). The fork's items, released in
+2.12-docx4j.5: on it the gate of 2026-12-17 (x908/x909 against x906/x907) moved seven documents, all up
+(561, 7923, 6614, 7046, 4994, bench 49fe5bd42a and 559dcf675c), and none down; 11783 is unmoved. `false`
+writes these boxes as before.
 
 ### 9.3 Hidden text
 

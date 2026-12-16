@@ -2976,10 +2976,19 @@ public class WordLayoutFixupsTest {
 		}
 	}
 
-	/** As {@link #withKeepOnPage} with the capability, and docx4j.convert.out.fo.floats.narrowBoxAsObstacle on: a box
-	 *  with room for text beside it is kept on its page too. */
+	/** As {@link #withKeepOnPage} with the capability, and docx4j.convert.out.fo.floats.narrowBoxAsObstacle on (its
+	 *  default since 17.3.9 on 2.12-docx4j.5): a box with room for text beside it is kept on its page too. */
 	private static String withNarrow(int mode, String fo) {
-		org.docx4j.Docx4jProperties.setProperty(WordLayoutFixups.NARROW_BOX_AS_OBSTACLE, "true");
+		return withNarrow(true, mode, fo);
+	}
+
+	/** As {@link #withNarrow} with docx4j.convert.out.fo.floats.narrowBoxAsObstacle=false: such a box as before. */
+	private static String withNarrowOff(int mode, String fo) {
+		return withNarrow(false, mode, fo);
+	}
+
+	private static String withNarrow(boolean on, int mode, String fo) {
+		org.docx4j.Docx4jProperties.setProperty(WordLayoutFixups.NARROW_BOX_AS_OBSTACLE, String.valueOf(on));
 		try {
 			return withKeepOnPage(true, mode, fo);
 		} finally {
@@ -2991,9 +3000,9 @@ public class WordLayoutFixupsTest {
 	 * A marked band placed from its paragraph names the foot Word keeps it on: the body's from mode 15, the paper's
 	 * below it (rounds floats0, floats1 and phase1: fz04's box ends on the body's foot in mode 15; fz11's, mode 14,
 	 * stays across it, and fz72's, past the paper, ends on the paper's edge; modes 12 and 14 alike).  Without the
-	 * capability the output is what it was.  A square band, which leaves room for text beside it, is marked only with
-	 * docx4j.convert.out.fo.floats.narrowBoxAsObstacle (the renderer doesn't keep that one as Word does yet: probe
-	 * float-foot-crossing).
+	 * capability the output is what it was.  A square band, which leaves room for text beside it, is marked by
+	 * docx4j.convert.out.fo.floats.narrowBoxAsObstacle, on by default (off, as before: r157 didn't keep that one as
+	 * Word does, probe float-foot-crossing; 2.12-docx4j.5 does).
 	 */
 	@Test
 	public void aParagraphPlacedBandNamesTheFootItIsKeptOn() {
@@ -3015,7 +3024,10 @@ public class WordLayoutFixupsTest {
 			assertFalse(without, without.contains("keep-on-page"));
 			assertEquals("the marker is the only difference", without, body.replace(" docx4j:keep-on-page=\"body\"", ""));
 			assertEquals("as before the capability", withAnchoredBand(true, fo), without);
-			if (square) assertEquals("a square band isn't marked by default", without, withKeepOnPage(true, 15, fo));
+			if (square) {
+				assertEquals("a square band is marked by default", body, withKeepOnPage(true, 15, fo));
+				assertEquals("but not with narrowBoxAsObstacle off", without, withNarrowOff(15, fo));
+			}
 		}
 	}
 
@@ -3088,8 +3100,8 @@ public class WordLayoutFixupsTest {
 	/**
 	 * A narrow box wrapped square has the page's lines beside it in Word, as a narrow shape has (fz71 and fz84 with
 	 * text in the box: Word's lines in the band start right of it, at x 181 and 231).  With
-	 * docx4j.convert.out.fo.floats.narrowBoxAsObstacle, where the renderer keeps a marked box on its page, it is the
-	 * obstacle a shape is; elsewhere, and by default, it carries no wrap, as before.
+	 * docx4j.convert.out.fo.floats.narrowBoxAsObstacle (on by default), where the renderer keeps a marked box on its
+	 * page, it is the obstacle a shape is; elsewhere, and with the property off, it carries no wrap, as before.
 	 */
 	@Test
 	public void aNarrowSquareBoxIsAnObstacleWhereTheRendererKeepsIt() {
@@ -3107,7 +3119,8 @@ public class WordLayoutFixupsTest {
 		String without = withKeepOnPage(false, 15, fo);
 		assertFalse(without, without.contains("fox:wrap"));
 		assertTrue(without, holderOf(without).contains("height=\"0pt\""));
-		assertEquals("off by default", without, withKeepOnPage(true, 15, fo));
+		assertEquals("on by default", out, withKeepOnPage(true, 15, fo));
+		assertEquals("as before with narrowBoxAsObstacle off", without, withNarrowOff(15, fo));
 		// wrapped tight, or on one side only, it is as it was: neither is measured for a box
 		for (String other : new String[] { fo.replace("docx4j-anchor-wrap=\"square\"", "docx4j-anchor-wrap=\"tight\""),
 				fo.replace("0pt both", "0pt left") }) {
@@ -3119,18 +3132,19 @@ public class WordLayoutFixupsTest {
 	}
 
 	/**
-	 * A wide square box with room for a line beside it (380 of 451.3, 62 beside it after its 9pt, too little for a float band) isn't the kept
-	 * obstacle by default: it is written as before, reserving its height.  Only the box that
-	 * clears the column is (18pt or less on each side), or any with narrowBoxAsObstacle.  Corpus 561's figure box,
-	 * 310 wide with 175 beside it: as the obstacle, r157 left its band on the page before its anchor's.
+	 * A wide square box with room for a line beside it (380 of 451.3, 62 beside it after its 9pt, too little for a float band) is the kept
+	 * obstacle by narrowBoxAsObstacle, on by default; with it off it is written as before, reserving its height, and
+	 * only the box that clears the column (18pt or less on each side) is.  Corpus 561's figure box, 310 wide with 175
+	 * beside it: as the obstacle, r157 left its band on the page before its anchor's; 2.12-docx4j.5 doesn't.
 	 */
 	@Test
-	public void aWideSquareBoxWithRoomBesideItIsAsBeforeByDefault() {
+	public void aWideSquareBoxWithRoomBesideItIsAsBeforeWithTheSwitchOff() {
 		WordLayoutOn.assume();
 		String fo = flow(tabBox("square", "380", "t:30pt", "9 9 0 0"));
 		String without = withKeepOnPage(false, 15, fo);
-		assertEquals(without, withKeepOnPage(true, 15, fo));
+		assertEquals(without, withNarrowOff(15, fo));
 		String narrow = withNarrow(15, fo);
+		assertEquals("on by default", narrow, withKeepOnPage(true, 15, fo));
 		assertTrue(narrow, boxOf(narrow).contains("fox:wrap=\"square\""));
 		assertTrue(narrow, boxOf(narrow).contains("docx4j:keep-on-page=\"body\""));
 		assertTrue(WordLayoutFixups.clearsColumn(0, 451.3, 9, 9, 451.3));

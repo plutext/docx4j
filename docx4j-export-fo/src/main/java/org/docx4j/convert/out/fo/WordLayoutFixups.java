@@ -4285,27 +4285,26 @@ public final class WordLayoutFixups {
 	}
 
 	/**
-	 * {@code docx4j.convert.out.fo.floats.narrowBoxAsObstacle}, off by default: {@code true} extends
-	 * {@link #WIDE_BOX_AS_OBSTACLE} to a box with room for text beside it.  With it a square band that leaves room
-	 * beside it is marked {@code docx4j:keep-on-page} too (a picture or shape, which is the obstacle already); a narrow
-	 * square text box is written as that obstacle, where it carries no wrap; and so is a wide one with room beside it
-	 * which reserves its height.  Word keeps these on their page as it keeps one that clears the column (fz71, fz84,
-	 * fz143, fz144, fz161), but docx4j-fo-renderer r157 doesn't lay them out as Word does yet, and the corpus gate of
-	 * 2026-12-15 (x826 against x824) fell on them: a narrow moved band whose anchor's own line lies in it keeps its
-	 * anchor, where Word takes both to the next page (probe float-foot-crossing, cases 4 and 6: a 242 by 240 picture
-	 * at offset 0 under an anchor at 576, Word's on page 8 at 72 to 312, r157's moved up to 530 to 770 on page 7);
-	 * a band is left where its holder first lay when the holder ends a line or a page away, and wraps nothing (561,
-	 * 7923, 559dcf675c, 2823); and an empty holder's line set between side-by-side bands takes the paragraph's
-	 * other boxes with it (11783).  Until the renderer has those, such a box is written as before 17.3.9; and so is
-	 * a wide box that clears the column where its paragraph holds other positioned boxes (6614, bench 49fe5bd42a:
-	 * {@link #anchorTextBox}), which this lifts too.
+	 * {@code docx4j.convert.out.fo.floats.narrowBoxAsObstacle}, on by default: extends {@link #WIDE_BOX_AS_OBSTACLE}
+	 * to a box with room for text beside it.  With it a square band that leaves room beside it is marked
+	 * {@code docx4j:keep-on-page} too (a picture or shape, which is the obstacle already); a narrow square text box is
+	 * written as that obstacle, where it carries no wrap; and so is a wide one with room beside it which reserves its
+	 * height.  Word keeps these on their page as it keeps one that clears the column (fz71, fz84, fz143, fz144,
+	 * fz161).  It was off while docx4j-fo-renderer r157 didn't lay them out as Word does: the corpus gate of
+	 * 2026-12-15 (x826 against x824) fell on them (a narrow moved band whose anchor's own line lies in it kept its
+	 * anchor, where Word takes both to the next page, probe float-foot-crossing cases 4 and 6; a band left where its
+	 * holder first lay, 561, 7923, 559dcf675c, 2823; an empty holder's line set between side-by-side bands took the
+	 * paragraph's other boxes with it, 11783).  On the released 2.12-docx4j.5 the gate of 2026-12-17 (x908/x909
+	 * against x906/x907) moved seven documents, all up, and none down.  {@code false} writes such a box as before
+	 * 17.3.9, and so a wide box that clears the column where its paragraph holds other positioned boxes (6614, bench
+	 * 49fe5bd42a: {@link #anchorTextBox}).  Where the renderer has no {@code obstacle-keep-on-page}, nothing changes.
 	 * @since 17.3.9
 	 */
 	static final String NARROW_BOX_AS_OBSTACLE = "docx4j.convert.out.fo.floats.narrowBoxAsObstacle";
 
 	/** Whether {@link #NARROW_BOX_AS_OBSTACLE} is on, where {@link #wideBoxAsObstacle()} is.  @since 17.3.9 */
 	static boolean narrowBoxAsObstacle() {
-		return wideBoxAsObstacle() && org.docx4j.Docx4jProperties.getProperty(NARROW_BOX_AS_OBSTACLE, false);
+		return wideBoxAsObstacle() && org.docx4j.Docx4jProperties.getProperty(NARROW_BOX_AS_OBSTACLE, true);
 	}
 
 	/** The room beside a square band, in points, under which no line is set there: the renderer's line segments
