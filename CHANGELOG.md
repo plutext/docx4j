@@ -26,134 +26,85 @@ Claude Fable 5.2
 Changes in Version 17.3.9
 --------------------------
 
-### Behaviour changes
-- PDF output of a document with tracked changes (the markup view, on the docx4j FO renderer) now has Word's change bar in the margin beside each changed line; `docx4j.convert.out.fo.revisions.changeBars=false` (or `FOSettings.setChangeBars(false)`) draws none, as before (CR-100).
-- Where a docx states no document defaults (no styles part, or no `w:rPrDefault` / `w:pPrDefault`), PDF and HTML output now use Word 365's: 12 pt, 8 pt after, 1.16 lines, the theme's minor font (Aptos with no theme part). An element that is present but empty is unchanged (CR-085).
-- A table in a docx with no table style at all (or no styles part) has cell margins of 10 twips left and right, as Word gives it, where it had Normal Table's 108 (CR-085).
-- East Asian and right-to-left text set in a theme font (`minorEastAsia`, `minorBidi` and the major ones, which are also Word's defaults where a docx states none) now takes the Office theme's face for the document's `w:themeFontLang` where the docx has no theme part, as Word draws it (Yu Mincho, DengXian, Malgun Gothic, PMingLiU; Arial for Arabic and Hebrew under an Arabic or Hebrew bidi language); such a slot was empty and the text took a fallback face. Where `w:themeFontLang` names no East Asian language, new property `docx4j.fonts.defaultEastAsiaLanguage` (ja-JP unless set) chooses it, with a theme part too; a right-to-left or complex-script run whose theme font is empty is set in Times New Roman (CR-085).
-- A PDF or HTML render no longer adds a styles part to a docx that has none; `MainDocumentPart.getPropertyResolver()` adds nothing until a style is activated through it (`activateStyle`), which adds the part. Other code that needs the part calls `getStyleDefinitionsPart(true)`.
-
-### Styles
-- Where no paragraph style is marked `w:default`, the default is the one named Normal (unless it is a custom style), as in Word; a `w:pStyle` naming a character or table style, or no style, gives the default paragraph style (CR-085).
-- A table style named "Normal Table" with `w:customStyle="1"` applies as written; only a non-custom one is Word's built-in (108 twips). A table naming no style, where there is no default table style and no built-in Normal Table, has 10 twip cell margins.
-
-### Table of contents
-- Updating a TOC no longer gives each heading a new hidden `_Toc` bookmark every time, keeping the old ones: a heading keeps the bookmark the TOC being updated cites, its name and id. As in Word's "Update entire table", obsolete `_Toc` bookmarks, another TOC's, and bookmarks of other names are left alone (issue 708).
-- A table of figures (`\c`) bookmarks its captions in the document; its entries cited a bookmark that was put in a copy of the caption, not the caption itself.
-- New sample `BookmarksTocUnusedDeleter` removes the `_Toc` bookmarks nothing in the document cites, such as those an earlier docx4j left, or Word leaves when a TOC is deleted.
-
-### PDF output
-- A section's page border (`w:pgBorders`) is drawn, as Word draws it: every line style as its lines and gaps (the 3-D ones in their shades), from the text or the page's edge, around a header and footer unless the settings say not, on the pages `w:display` names, in front of or behind the text (`w:zOrder`); on the docx4j FO renderer, a continuous section's border on the pages its text starts. Art borders and the two waves are not drawn, and are reported as left out (`render.pageborder.unsupported`: a strict conversion stops on it); dot-dash styles are drawn dashed (`render.pageborder.approximate`). `docx4j.convert.out.fo.pageBorders=false` draws none, as before (CR-101).
-- A font named 微软雅黑 is Microsoft YaHei: a header naming it so was drawn in a fallback face though the machine had the font.
-- macOS's own faces which have no Microsoft-platform character map (Helvetica, Helvetica Neue, Times, Courier, Geneva, Monaco, Menlo, Lucida Grande, Futura, Gill Sans and more: 159 faces on macOS 26) are read, where each was "The font does not have a Unicode cmap table"; a document in Geneva was drawn in Arial on a Mac, one in Helvetica in Arimo. They are registered only where the FO renderer on the classpath loads such a font (Apache FOP to 2.11 does not, and would fail the conversion); new property `docx4j.fonts.PhysicalFonts.unicodePlatformCmap` (`true`/`false`) decides instead. macOS's Times and Courier stay unread: Word for Mac draws those two names in Times New Roman and Courier New. A font cache written by an earlier docx4j is discarded once.
-- A numbering tab's leader is drawn in Arial (or its metric clone) in every document, as Word draws it; it kept the label's face unless the document itself named Arial.
-- Arabic in Aptos (or any face whose name says nothing of its class) with no Arabic glyphs is drawn in Arial, or Times New Roman for a serif face, where the machine has them, as Word draws it: the class is read from the face itself. On a Mac it was SF Arabic, its words scattered along the line.
-- Under the Mac target, the digits of a run with no `w:rtl` or `w:cs` in a right-to-left paragraph of an Arabic document stay as typed, as Word for Mac draws them: `docx4j.MicrosoftWindows.Region.Format.Numbers.NativeDigits` (a Windows setting; `National` by default) made them Arabic-Indic. The Windows target is unchanged.
-- Under the Mac target (`docx4j.convert.out.fo.target=mac`) a single line is as tall as Word for Mac makes it: the font file's hhea box (ascender, descender and line gap), where Word for Windows takes the OS/2 usWin box. Palatino is 1.10 em (was 1.66), Book Antiqua 1.206 (1.243), Baskerville 1.146 (1.31); Geneva, Monaco, Avenir, Helvetica Neue, Didot, Hoefler Text and macOS's other faces have their own line whatever face draws them; a run naming Helvetica is 1.2 em (was Arial's 1.15). Arial, Times New Roman, Calibri, Aptos, Cambria and Office's other body faces do not move. The Windows target is unchanged.
-- Under the Mac target, text drawn in a fallback face because the run's font lacks its script (Arabic in Aptos, drawn in Arial) takes the line of the face drawn (Arial's 23.0pt at 20pt, where it had Aptos's 24.4), as Word for Mac sets it. Arabic in a font no table knows takes Times New Roman or Arial by the class of the face the font is drawn in (an absent serif: Times New Roman, where it was the machine's first covering face), and under the Mac target Arabic in Helvetica is drawn in Times New Roman.
-- Under the Mac target a font the run names keeps its own line where Word for Mac has it or downloads it from Office's cloud fonts (Segoe UI, Open Sans, Source Sans Pro, Roboto ...), whatever face docx4j draws it in; a line takes the height of the face drawn only where the font is one Word for Mac substitutes: an absent font that is not a cloud one, or one reached through `w:altName` (Myriad Pro with altName Segoe UI: Arial's line, 12.65pt at 11pt).
-- Under the Mac target a font name written as a CSS list with a `w:altName` ("Helvetica, Arial, sans-serif", altName Helvetica) takes the alternate's line, as Word for Mac does: Helvetica's 1.0 em, not the 1.2 em of Helvetica named by the run.
-- A line may break after an inline picture where a word follows it directly, as Word breaks it: a picture as wide as the text with a heading after it had the heading's first letter beside the picture, past the right margin, and the rest of the word on the next line.
-- A floating table that opens its page is put where Word puts it: a negative `w:tblpY` takes it (and the page) up into the top margin, as far as the margin goes, where the offset was dropped; and a page-anchored table's offset is measured from the foot of a header taller than the top margin, where the stated margin made it as much too low.
-- A header's or footer's wrapped shape placed on the page (compatibility mode 15): the region's own text keeps clear of it and the body ends where Word ends it - under a footer whose shape reaches its foot, a line or more short of the margin, where the body ran to the margin; a header's text goes below its shape, and the body below that.
-- Tracked changes as Word prints them: `docx4j.convert.out.fo.revisions.colour=byAuthor` (or `FOSettings.setRevisionColour`) draws each author's insertions and deletions in that author's ink, Word's palette and order, and moved text struck through or underlined twice; the default, `fixed`, is the blue and red of every release. The change bars follow Word's place, width and extent, on the outside of facing pages (CR-100).
-- Underlines and strikethroughs are placed and weighted from the font, as Word draws them, and a double strikethrough or double underline is drawn double, on a docx4j FO renderer that can (capability `decoration-rules`); `docx4j.convert.out.fo.decorationRules=renderer` for the renderer's own rule (CR-100).
-- New property `docx4j.convert.out.fo.deviceResolution` (dots an inch; unset is 300): the device Word is taken to draw on. Word for Windows draws text at its size to the nearest dot of its default printer and inks a border in whole dots (10pt is 10.08 at 300 dpi and 9.96 at 600; a 3pt border 2.88 and 3.00); set to 300 or 600 (what Microsoft Print to PDF and most Windows machines are), a renderer with a paint grid paints the page on that device's dots. It moves no line: Word's line heights do not follow the printer, so `docx4j.fonts.wordLineMetrics.deviceGrid` is deprecated. `UnitsOfMeasurement.eighthsToGridPt` follows it. A tab leader's dots step on the device's dots as Word's do (Times New Roman 11: 2.88 pt at 300 dpi, 2.76 at 600; under the Mac target on no grid), on a renderer with `leader-grid`.
-- Automatic (HTML) paragraph spacing in lists: it is kept between two different lists that follow one another, and dropped between the items of one list on each side by itself (an automatic space after beside a space before of 0 was kept, 14 pt between every two items), as Word sets them. Under the Mac target a list whose numbering restarts is a list of its own, as Word for Mac sets it; Word for Windows runs it on.
-- A line of exact spacing has its baseline 0.8 of the way down it, whatever the face, as Word sets it; it was placed by the face's ascent and descent (Aptos 0.4 to 1.1 pt high, Courier New up to 2.4).
-- A section's line grid (`w:docGrid` of type `lines` or `linesAndChars`) is honoured: lines of automatic or at-least spacing are set on the grid's pitch, their text in the middle of the line, as Word sets them (in table cells where the document sets `w:adjustLineHeightInTable`). Paragraph spacing given in lines (`w:beforeLines`, `w:afterLines`) is used where it is above 0, a line being 12 pt or the grid's pitch; the point values were always used.
-- Text frames (`w:framePr`): one aligned to the bottom (`w:yAlign="bottom"`) is set at the foot of the page or of the margin (the margin where it states no `w:vAnchor`), where it was drawn at the top of the page or left in the flow; one with no width is placed by its `w:xAlign` as wide as its text; and a footer's or header's text-anchored frame of text is set on the next paragraph's line, as its page-number frame is, also where it states a width (its text wrapping inside) or a `w:y`; and on an FO renderer with `static-content-wrap` (docx4j-fo-renderer after 2.12-docx4j.3) the next paragraph's lines are narrowed beside such a frame where its `w:wrap` lets text beside it, as Word narrows them. Such a frame's paragraph keeps its space before inside the frame, one with `w:wrap="notBeside"` is a band of its own above the next paragraph, and the frame is measured from that paragraph's top border where it has one (CR-099). Text is not yet wrapped round a bottom-aligned frame.
-- A line holding only a line break is as tall as the break's run makes it (taller or shorter than the paragraph's lines), and a paragraph holding only spaces, or only a line break, has the line of its paragraph mark, not of the run holding the spaces or the break, as Word sets them.
-- `w:contextualSpacing` removes only the flagged paragraph's own spacing against a neighbour of its style: an unflagged paragraph before a flagged one keeps its space after, and an unflagged one after a flagged one keeps what its space before exceeds that paragraph's space after by, as Word lays them out; the whole gap was dropped when either had the flag.
-- `w:contextualSpacing` reads through a table's cells as Word does: the paragraph before a table and the first cell's first paragraph, and a cell's last paragraph and the next cell's first, lose the space between them where they share a style; a row's last paragraph keeps its space unless its style is Normal (the style of the row's end mark, whichever style is the default); paragraphs either side of a table are no longer paired with each other.
-- Headers and footers: `w:contextualSpacing` applies between their paragraphs, and a header's first paragraph loses its automatic space before (`w:beforeAutospacing`), as Word lays them out; the body under such a header no longer starts 10 or 14 pt low.
-- A docx with no default paragraph style (its Normal not marked `w:default`) no longer loses the text of table-cell paragraphs that name no style, where the table's style formats text, the compatibility mode is below 15 and the document defaults state a size (CR-085).
-- A font the document embeds, on a machine that hasn't installed it, is now measured where the PDF layout needs a width or a line height: a drop cap set in it floats beside its paragraph, where it was left on a line of its own, and list-label gaps, line boxes and table columns are measured in it rather than falling back (issue 709).
-- Lines are laid out with each glyph's exact advance, as Word measures them (FOP rounded every advance to 1/1000 em, a few hundredths of a point over a line, either way), and a table cell's text measure is Word's, the column less its two margins (it was 0.024pt short). A line Word keeps whole by a hair is kept whole. Fonts with TrueType outlines; `docx4j.convert.out.fo.glyphWidths.exact=false` keeps the rounded advances.
-- A document that prints its page count (NUMPAGES, SECTIONPAGES) counts the pages of the layout it prints: the first of the two rendering passes set the document in other fonts, and could print "Page N of 310" on a 311-page PDF.
-- Tracked changes: what an insertion, deletion or move holds is read as part of its paragraph. A field inside one (PAGE, NUMPAGES, PAGEREF, STYLEREF) prints its value, not its stored result, as Word does; a page break inside one breaks the page; a line break no longer costs an extra line; a tab is positioned as a tab.
-- Deleted text is set in its own run's font, size, caps and small caps, struck through, as Word draws it; it took the paragraph's font. The font report counts faces used only in deleted text.
-- A STYLEREF in a header or footer naming a character style shows, page by page, the first text in that style on the page (`\l`: the last), or the last before it, as Word does; it printed its stored result on every page.
-- A picture's wrap distance written as a small negative in unsigned form (4294967294) no longer pushes text 338,186pt away: a wrap distance is read as the signed value it is, and a negative one is none, as Word treats it.
-- A fixed-layout table whose cells agree with one another and with the table's width on widths its grid doesn't have (a generator's stale `w:tblGrid`) is laid out on its cells, as Word does; with cell spacing, the columns are the cells and their spacing. A cell narrower than its margins keeps the grid.
-- A large CMYK JPEG (as print workflows write them, with an embedded profile) is converted to RGB in one pass when PDF output resamples it, a few times faster than before: a 19-megapixel picture took 3.2 s each time it was drawn, now 0.7 s. Documents with such pictures render in a quarter of the time (one corpus document 43 s to 9 s).
-- A table row that may not split (`w:cantSplit`) and is taller than the page is set as Word sets it below compatibility mode 15: whole, on a fresh page, running past the paper's edge (Word loses what falls beyond it); `docx4j.convert.out.fo.wordLayout.contentLoss=keep` divides it over pages instead. Either is logged. Needs docx4j-fo-renderer 2.12-docx4j.4.
-- A table's repeated header row (`w:tblHeader`) is never divided between pages, even without `w:cantSplit`: one that doesn't fit at a page's foot moves whole to the next, as Word moves it, and one taller than the page is set as a row that may not split is. `docx4j.convert.out.fo.tables.headerRowKeptWhole=false` leaves header rows as before.
-- A line break that clears floating objects (`w:br w:clear="all"` or `"right"`) sets what follows it below them, as Word does; the clear was ignored. `w:clear="left"` clears nothing, in Word as here. Needs docx4j-fo-renderer 2.12-docx4j.4.
-- A paragraph holding only floating pictures before a line break keeps the line that break ends, as in Word; the line was lost, and everything after it sat a line high.
-- In compatibility mode 15, a page's last line above its footnotes must fit by its whole height, the space its line spacing adds included, as Word fits it; below mode 15 by its text alone, as before. Needs docx4j-fo-renderer 2.12-docx4j.4.
-- A table cell whose text is turned on its side (`w:textDirection`) and merged down several rows, or set in a row its neighbouring cells make tall, has its text set along the rows' height as Word does; it was measured by its own row's stated height, so the text broke a few letters, or a glyph, a line.
-- A floating table whose anchor paragraph keeps its lines together (`w:keepLines`, as a heading does) splits at the page's foot as Word splits it; the anchor's keep had held the whole table together and moved it to the next page.
-- Documents with Word's WordPerfect justification option (`w:wpJustification`) below compatibility mode 15 keep a justified line's last word where Word does (a line may run over by 3.9% of its width), squeezing letters as well as spaces; and a justified line may compress its spaces to 75% of their width, Word's floor (it was 75.5%). Both need docx4j-fo-renderer 2.12-docx4j.4.
-- Touching tables (a table followed at once by another) are laid out as Word lays them out: as one table, the first's header rows repeated over the rest, one border between them and one grid uniting their columns, unless their style, floating position, direction or layout differ. A table whose rows inserted by tracked change read another layout than the rest is split there, as Word splits it. `docx4j.convert.out.joinTouchingTables=false` turns this off (CR-098).
-- A fixed-layout table whose grid, cell widths and table width disagree (as a document compare leaves them, or two touching tables at different indents) is laid out on the columns Word draws. Each column is as wide as the cells ending on it need; a cell narrower than its margins is widened; the whole is narrowed or widened to the table's width. Until now such a table was drawn on its grid as written, which could be pages out. HTML output too. Tables with percentage widths are left as written. `docx4j.convert.out.resolveFixedGrids=false` turns this off.
-- A page-anchored floating table too tall to fit below its position starts on the next page at that position and runs on over the pages after, as Word lays it out; it had stayed where its anchor fell, mid-page. `docx4j.convert.out.fo.tables.tallToNextPage=false` keeps it there (CR-032).
-- The empty paragraphs after a floating table that leaves room beside it, where the table stays in the flow, lie beside it as in Word instead of below it (6705 to Word's pages; CR-032).
-- A page number in Word's own page-number frame in a header or footer (what Insert Page Number writes: a `w:framePr` anchored to the text) is set on the next paragraph's line at the frame's position, as Word sets it, and takes no height; it had a line of its own at the left, which made a footer a line taller and the body a line shorter on every page (CR-099).
-- A header's or footer's DOCPROPERTY, TITLE, SECTION, formula and IF fields print their values, as Word evaluates them there on every page; they printed what the file stored. A property the document lacks prints Word's "Error! Unknown document property name." and is reported. A field over PAGE or NUMPAGES keeps its stored result, as does a date property or a statistic such as `Pages` (Word writes those itself). PDF and HTML; `docx4j.convert.out.fields.headerFooterEvaluated=false` writes them as stored (CR-099).
-- A page-anchored floating table that is tall by what its cells hold (wrapping paragraphs, bulleted lists, spacing), rather than by its rows' stated heights, is found too tall for its page and starts the next page at its position, as Word lays it out; it was taken to fit, and drawn where it stood with the page's text pushed off it (CR-032).
-- A floating table that a document compare left with rows kept and inserted by turns is split there, as Word splits it on opening the document, into tables at the same position, each on its own cells' columns; Word places them as page-anchored tables are placed, and draws touching ones anchored to the text over one another. A tracked change of a table's properties alone, which Word drops on opening, no longer splits a table (CR-032).
-- Where a table row splits at a page's foot, the last paragraph kept on the page must fit with its space after, as Word lays it out; the line went on the page if its text fitted, a line more than Word's (CR-032).
-- Conversions on several threads at once measure text correctly. They shared each font, and measuring a character recorded it in the font's subset without a lock, so a conversion could read another character's width (wrong table columns, letter-spacing or tab leaders) or skip a table's autofit or a floating table altogether. Since 17.0.5.
-- A table's own outer border no longer draws over a cell's border on the table's edge: where the table states a double border and each cell a single one, the cells' single rules are drawn, as in Word; the table's double frame was drawn and pushed the text down. A row starting or ending with empty grid columns (`gridBefore`, `gridAfter`) takes the outer border on its outermost cells.
-- A picture positioned on the page goes to the page its paragraph's first line goes to; where that line moved to the next page, the picture could be drawn on the page before, over another.
-- Arabic text in a font with no Arabic glyphs is drawn in Arial (a sans-serif font) or Times New Roman (a serif one) where the machine has them, as Word substitutes; another installed Arabic face was taken first (SF Arabic on a Mac).
-- A `w:cr` that ends or opens a paragraph has the empty line a `w:br` has there, as Word draws it; a heading ending in one was a line short.
-- In a table cell, a paragraph holding only page breaks (which Word ignores there) keeps its empty line; it had no height, and the cell's text started a line high.
-- A list label wider than its hanging indent, followed by a tab: only the first line's text moves to the next tab stop; the lines after it stay at the left indent, as Word sets them (the whole paragraph had moved to the stop).
-- A list label wider than its table cell stays on one line, as Word draws it; it had wrapped at a space, its second line over the paragraph's.
-- A paragraph's line-spacing multiple is applied to each of its lines as Word applies it, whichever run a line takes its size from: a 1.15 paragraph mostly in superscript had every line at 1.77 (the multiple read back as line height over line box). Needs docx4j-fo-renderer 2.12-docx4j.4.
-- A paragraph at more than single line spacing which holds an inline picture among its text no longer has the spacing multiplied by the picture's height: the line after the picture's is an ordinary line below it, as in Word (it was 9 pt too low under a 72 pt picture at 1.15 lines, 61 pt at double spacing). Needs docx4j-fo-renderer 2.12-docx4j.4.
-- A wrapped picture or shape anchored in a paragraph with space before it is placed where Word places it, on the docx4j FO renderer: it stood that space too high (the space-before was stepped back over twice).
-- A wrapped picture, shape or text box placed from its paragraph, with no room for text beside it, is kept on its page as Word keeps it: moved up to end on the body's foot in mode 15, on the paper's edge below it, its anchor staying where it is; a wide square text box is an obstacle the lines go below, as a shape is. Needs docx4j-fo-renderer 2.12-docx4j.5 (`obstacle-keep-on-page`); `docx4j.convert.out.fo.floats.wideBoxAsObstacle=false` turns the box part off; a box with room for text beside it is kept so too (`narrowBoxAsObstacle=false` leaves it as before).
-- A shaded text frame anchored to the text (`w:framePr w:vAnchor="text"`, text allowed beside it) is placed at its `w:y` with its exact height; it had stayed in the flow, a line high.
-- A shape or text box with a relative size (`wp14:sizeRelH`, `sizeRelV`: a share of the page, the margin box or a margin) is drawn at that size, not its stored extent; a share written as a percentage ("40%") is read, where it was 0.
-- A text box that resizes to fit its text (`a:spAutoFit`) and is stored taller than its text is drawn as tall as its text, its last paragraph's space after included, as Word draws it; it was only ever grown.
-- A wrapped picture, shape or text box running past the paper's right edge is moved left onto the paper, as Word moves it (not past the paper's left edge); it was drawn where placed, off the paper.
-- A wrapped picture placed above its paragraph and starting in the side margin keeps only the part that reaches into the text from the paragraph's lines (for a tight or through wrap, its outline's part); its whole width was kept clear, so the lines beside it started too far in.
-- A paragraph's leading spaces after an anchored picture or shape are kept, as Word keeps them; they were dropped.
-- A paragraph of inline pictures whose last tabs wrap to a second line gives that line a text line's height, as Word does; it took the pictures' height, and everything after it stood that much too low.
-- A page-anchored text frame whose paragraphs share a border takes the border with it; an empty bordered box was left in the text, pushing it down.
-- A floating table nested in a table cell is placed its offset below the cell's top, the cell's paragraphs that fit above it there, as Word places it; it was drawn at the cell's top.
-- Empty paragraphs after a floating table lie beside it whatever their indents, as Word lays them; indents that left them too little room put them below the table.
-- Pictures, shapes and text boxes anchored in one paragraph are painted in Word's order (those behind the text first, then by `relativeHeight`); they were painted in reverse, so a header's background band hid the text boxes on it.
-- A picture, shape or text box that Word wraps square in a header's or footer's table cell has the cell's text laid round it, as Word lays it, on a renderer that lays static content's lines round a marked container (docx4j-fo-renderer's `static-content-wrap`); the text ran under it.
-- Two floating tables in a table cell, the second at the right, are set side by side at the cell's top, as Word sets them; the second was set below the first, and past the cell's edge.
-- From compatibility mode 15, a picture or shape in a header or footer that Word wraps square, with room beside it, has the header's or footer's text laid round it, as Word lays it, on a renderer that does that (docx4j-fo-renderer's `region-lines-wrap`); the text ran under it.
-- A justified line takes its next word only where its spaces would stretch at most 25%, measured on the glyphs' exact advances, as Word does; the renderer's rounded widths had a word fit, or not fit, by a hair. Needs docx4j-fo-renderer 2.12-docx4j.4 (`exact-advances`).
-- Tracked changes: the number of a list paragraph whose mark is inserted is drawn in the revision's ink and underlined, and one whose mark is deleted struck through, as Word draws them; it was drawn as the list level has it.
-- Tracked changes by author, `target=mac`: moved text is green, as Word for Mac draws it (as on Windows); it took its author's ink.
-- Tracked changes: a PAGE, NUMPAGES or SECTIONPAGES field in an insertion keeps its own colour and isn't underlined, and in a header or footer a deleted PAGE or NUMPAGES prints the page and the page count, in its own colour, struck through, as Word draws them; the number took the revision's ink and line from the text around it, and a deleted NUMPAGES printed its stored count ("Page 5 of 2").
-- Tracked changes: a deleted PAGE, NUMPAGES or SECTIONPAGES field in the body, and a deleted SECTIONPAGES anywhere, prints its stored result as deleted text, as Word does; a deleted PAGE in the body printed the page it fell on.
-- A shape filled with a CMYK JPEG picture draws the picture; it was left empty.
-
-### HTML output
-- Touching tables are written as one `table` where Word draws them as one, as for PDF: one grid uniting their columns, the first's header rows in `thead` and the second's borders on its own cells. The same property turns this off (CR-098).
-- A table's outer border is written on its edge cells only, as for PDF, so a cell's own border there is the one drawn.
-
-### Markdown
-- Importing Markdown, two tables in a row get an empty paragraph between them, its mark hidden as Word's own HTML import writes it, so no empty line shows. Word read them as one table, since they share a style (CR-098).
-
-### Other
-- `PropertyResolver` no longer throws `ConcurrentModificationException` when a style is added, holding the styles list's monitor, while another thread first gets the package's resolver.
-- The Getting Started guide's HTML is no longer in `docs/`; it is published at https://www.docx4java.org/docx4j/Docx4j_GettingStarted.html (the docx, Markdown and PDF stay).
-
-### Fonts
-- A CJK font a document names natively (`ＭＳ 明朝`, `ＭＳ ゴシック`) takes Word's line height for it, as under its English name (MS Mincho, MS Gothic); its lines were the substitute face's own height in PDF output.
-- New property `docx4j.fonts.PhysicalFonts.additionalDirectories`, off by default: further directories to find fonts in, such as Word for Mac's own (its Calibri, Cambria and Aptos are inside the application, where docx4j doesn't look). Licensing of fonts that come with an application is yours to check; see its documentation.
-- Font discovery is deterministic. A family found in more than one place (docx4j's font jars, installed copies, a variable font) takes all its faces from one source: the one with the most of the four faces Word uses, then docx4j's jars before installed copies (`docx4j.fonts.preferInstalled=true` reverses that), then by path; each such family is logged at INFO. Until now which copy was used turned on the order the file system listed its folders in, so one document could render differently on two machines with the same fonts, and a family could mix copies.
-- Of several faces registered under one name, the plainest is chosen by the face's own style and weight, and Adobe's `-It` files (Source Sans 3 Italic) are recognised as italic: Source Sans 3, a stand-in for Segoe UI, was set in its italic.
-- A right-to-left or complex-script run (`w:rtl` or `w:cs`) is drawn at `w:szCs`, with `w:bCs` and `w:iCs`, in PDF and HTML output, and an empty right-to-left paragraph is as tall as its mark's `w:szCs`; these were not read, and such text took `w:sz`, `w:b` and `w:i`.
-- Complex script, as Word draws it: a right-to-left or complex-script run (`w:rtl` or `w:cs`) is 10 pt where nothing states `w:szCs` (the run, its styles or the document defaults), whatever `w:sz` says; an empty paragraph whose mark says `w:rtl` or `w:cs` has the line of the mark's complex-script font; and a list label in a right-to-left (`w:bidi`) paragraph is drawn with the complex-script font, `w:szCs` and `w:bCs` of its level or mark. Measured on Word for Mac.
-- A font the machine lacks and no table knows is set in Cambria where its fontTable entry says `w:family="roman"` or it has no entry, else in Calibri, as Word draws it: `w:pitch` and `w:panose1` are not read, so a `modern` entry is Calibri whatever its pitch (it was Courier New, 28% wider), as is a name with "Mono" in it (it was a monospaced stand-in); a list of families written as the name (`"Calibri", Arial, sans-serif`) is one name, not a list. Measured on Word for Mac.
-- A font Word downloads from Office's cloud fonts (Roboto, Open Sans, Georgia Pro and the rest of its catalogue) is not a font it cannot find: where the machine lacks the file it is drawn in a stand-in of the face's own class (Arial's for a sans, Times New Roman's for a serif, Courier New's for a monospaced face, Calibri's for a script or decorative one), and not in Cambria or Calibri by its fontTable entry; under the Mac target (the property `docx4j.convert.out.fo.target`) whatever its `w:altName` says, under the Windows target after the `w:altName`. A list of families written as the name (`Roboto, sans-serif`) names its first family, as Word reads it. Left as they were, measured: Lato, Source Sans Pro, Gill Sans MT, Haettenschweiler and Agency FB (narrow or condensed faces no stand-in of their class is closer to), East Asian and complex-script families, and a family whose class the catalogue does not give and docx4j's own names do not know.
-- Word's own substitutes for two font names, where the machine lacks the font: Stencil Std is drawn in Impact and Kaiti TC (also under its own name, 楷體-繁) in Microsoft JhengHei (its Latin too, on JhengHei's line), as Word for Mac draws them (`Mapper.addWordNameSubstitutes`); both were Calibri. On a section's line grid, a line of an East Asian face taller than the grid's pitch keeps its height, where it took a second grid line.
-- A symbol (U+2190 to U+2BFF, such as a bullet's U+25CF) the font's face lacks is drawn in the font's `w:altName` face where that has it (a bullet in Noto Sans Symbols with altName Calibri: Calibri), and under the Mac target a serif face's is drawn in Times New Roman, as Word for Mac draws them; both were Segoe UI Symbol, whose line is taller.
-
-
 ### Bump deps
 
     org.docx4j:docx4j-fo-renderer ................................   2.12-docx4j.3 -> 2.12-docx4j.5
+
+### Headline
+- **Tracked changes and comments printed as Word prints them** (CR-100).
+  - **Change bars:** PDF output of a document with tracked changes has Word's change bars beside each changed line.
+  - **Author inks:** `docx4j.convert.out.fo.revisions.colour=byAuthor` draws each author's changes in their own ink, in Word's palette, with moved text in green.
+  - **Comment balloons:** `docx4j.convert.out.fo.comments=balloons` draws comments in balloons beside the page, the page shrunk to make room, as Word prints them with markup.
+  - **What a change holds** is laid out as part of its paragraph. Fields print their values, page breaks break and tabs are tabs. List numbers, page numbers and deleted text look as Word draws them.
+  - Change bars and balloons need the docx4j FO renderer.
+- **Word for Mac or Word for Windows:** new property `docx4j.convert.out.fo.target` (`windows`, the default, or `mac`; `FOSettings.setTarget`) chooses which Word the PDF follows where the two differ. They differ in line heights, in fonts the machine lacks, in Office's cloud fonts and in comment balloons. On a Mac, macOS's own fonts (Helvetica, Geneva, Futura and others) are now read, and `docx4j.fonts.PhysicalFonts.additionalDirectories` lets docx4j use the fonts Word itself ships.
+- **Fonts as Word chooses them:**
+  - A font that neither the machine nor docx4j knows is set in Cambria or Calibri, as Word sets it. A font Word would download from Office's cloud fonts gets a stand-in of its own kind.
+  - A font the document embeds is now measured for layout, not only drawn (#709).
+  - Right-to-left and complex-script text takes its own size, bold and italic.
+  - Lines are laid out on each glyph's exact width, as Word measures them.
+  - Which copy of a font is used no longer depends on the order in which the file system lists its folders.
+- **Page layout**, with many fixes found in real documents:
+  - section page borders (CR-101);
+  - touching tables laid out as one table (CR-098);
+  - floating tables placed, split and moved to the next page as Word does (CR-032);
+  - in headers and footers:
+    - Word's page-number frames;
+    - text laid round wrapped shapes;
+    - DOCPROPERTY, TITLE, IF and formula fields evaluated (CR-099);
+  - wrapped pictures and text boxes kept on their page;
+  - a section's line grid;
+  - `w:contextualSpacing` through tables and in headers and footers;
+  - "Page N of M" counted from the pages actually printed.
+  
+  Many of these use the docx4j FO renderer 2.12-docx4j.5, now the default.
+- **Documents that state no defaults** (no styles part, no document defaults, no table style, no theme) are laid out with Word 365's (CR-085):
+  - 12 pt Aptos, 8 pt after and 1.16 lines;
+  - cell margins of 10 twips;
+  - the Office theme's East Asian and right-to-left fonts.
+
+### Behaviour changes
+- **Change bars:** where the renderer can draw them (the docx4j FO renderer, the default), change bars are drawn beside tracked changes in the markup view. `docx4j.convert.out.fo.revisions.changeBars=false` (or `FOSettings.setChangeBars(false)`) draws none.
+  - Revision colours stay `fixed` (blue and red) unless `byAuthor` is asked for.
+  - Comments are drawn only when `balloons` is asked for.
+- **Missing defaults and styles parts:** PDF and HTML output of a docx that states no defaults use Word 365's (above). A render no longer adds a styles part to a docx that has none.
+  - `MainDocumentPart.getPropertyResolver()` adds one only when a style is activated through it.
+  - Code that needs the part should call `getStyleDefinitionsPart(true)`.
+- **Fonts:**
+  - A font nothing knows is Cambria or Calibri by its fontTable family; a `modern` entry was Courier New.
+  - A font family that is both installed and in docx4j's font jars now comes from the jars, unless `docx4j.fonts.preferInstalled=true`.
+  - A font cache written by an earlier docx4j is discarded once.
+- **Switches:** each of these new behaviours can be turned off by setting its property to `false`:
+  - `docx4j.convert.out.fo.pageBorders`
+  - `docx4j.convert.out.joinTouchingTables`
+  - `docx4j.convert.out.resolveFixedGrids`
+  - `docx4j.convert.out.fo.tables.headerRowKeptWhole`
+  - `docx4j.convert.out.fo.tables.tallToNextPage`
+  - `docx4j.convert.out.fields.headerFooterEvaluated`
+  - `docx4j.convert.out.fo.glyphWidths.exact`
+  - `docx4j.convert.out.fo.floats.wideBoxAsObstacle`
+  - `docx4j.convert.out.fo.floats.narrowBoxAsObstacle`
+- **Tall rows that may not split:** a row taller than the page now runs off the page, as in Word. `docx4j.convert.out.fo.wordLayout.contentLoss=keep` divides it over pages instead.
+- **New properties:** `docx4j.convert.out.fo.deviceResolution` (the dots per inch of the printer Word is taken to draw on) and `docx4j.fonts.defaultEastAsiaLanguage`. `docx4j.fonts.wordLineMetrics.deviceGrid` is deprecated.
+
+### Table of contents
+- Updating a TOC no longer gives each heading a new `_Toc` bookmark every time (#708). New sample `BookmarksTocUnusedDeleter` removes the `_Toc` bookmarks nothing cites.
+
+### HTML output
+- Touching tables are written as one table, as for PDF, and a table's outer border is written on its edge cells only.
+
+### Markdown
+- Importing Markdown, two tables in a row stay two tables when Word opens the document (CR-098).
+
+### Other
+- Conversions running on several threads at once measure text correctly; since 17.0.5 they could read one another's character widths.
+- `PropertyResolver` no longer throws `ConcurrentModificationException` when a style is added while another thread first gets the package's resolver.
+- Large CMYK JPEGs are converted for PDF output several times faster.
+- The Getting Started guide's HTML is no longer in `docs/`; it is published at https://www.docx4java.org/docx4j/Docx4j_GettingStarted.html.
+
+
+See https://github.com/plutext/docx4j/blob/bfd3b0e1b7b57b633c32b7bd3025bd20eca19f3c/CHANGELOG.md for details.
+
 
 Version 17.3.8
 ===============
