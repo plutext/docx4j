@@ -1,0 +1,10 @@
+set	file	note
+celltable2	fz331-celltable2-center	celltable2: A, then B right and centre (689964b1d8's form), an empty paragraph | expect: A's fill (BDD7EE) and B's (F8CBAD): x and y; the row's foot (the outer borders); the lines after
+celltable2	fz332-celltable2-top	celltable2: as fz331, B's tblpYSpec top | expect: A's fill (BDD7EE) and B's (F8CBAD): x and y; the row's foot (the outer borders); the lines after
+celltable2	fz333-celltable2-bottom	celltable2: as fz331, B's tblpYSpec bottom | expect: A's fill (BDD7EE) and B's (F8CBAD): x and y; the row's foot (the outer borders); the lines after
+celltable2	fz334-celltable2-noyspec	celltable2: as fz331, B with no tblpYSpec | expect: A's fill (BDD7EE) and B's (F8CBAD): x and y; the row's foot (the outer borders); the lines after
+celltable2	fz335-celltable2-b-alone	celltable2: B alone in the cell (right, centre), an empty paragraph | expect: A's fill (BDD7EE) and B's (F8CBAD): x and y; the row's foot (the outer borders); the lines after
+celltable2	fz336-celltable2-text-after	celltable2: as fz331, three one-line paragraphs after B | expect: A's fill (BDD7EE) and B's (F8CBAD): x and y; the row's foot (the outer borders); the lines after
+celltable2	fz337-celltable2-tall-b	celltable2: as fz331, B of six lines (taller than A) | expect: A's fill (BDD7EE) and B's (F8CBAD): x and y; the row's foot (the outer borders); the lines after
+celltable2	fz338-celltable2-body	celltable2: as fz331 in the body, not in a cell | expect: A's fill (BDD7EE) and B's (F8CBAD): x and y; the row's foot (the outer borders); the lines after
+celltable2	fz339-celltable2-b-first	celltable2: B (right, centre) then A, an empty paragraph | expect: A's fill (BDD7EE) and B's (F8CBAD): x and y; the row's foot (the outer borders); the lines after

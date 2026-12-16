@@ -1,0 +1,12 @@
+set	file	note
+regionwrap1	fz320-regionwrap-p1-control	P1: three tabbed header lines, no picture (the stops) | expect: each tab's text x per line: from the margin, under the picture or skipped
+regionwrap1	fz321-regionwrap-p1-pic100	P1: a square picture 100 x 40 at the margin, in the first | expect: each tab's text x per line: from the margin, under the picture or skipped
+regionwrap1	fz322-regionwrap-p1-pic260	P1: the picture 260 wide, the centre stop (297.65) under it | expect: each tab's text x per line: from the margin, under the picture or skipped
+regionwrap1	fz323-regionwrap-p9-header-page	P9: a square shape 100 x 50 at page 260, 40 over four header paragraphs | expect: the region's lines' x and y: wrapped round the shape (both sides) or under it
+regionwrap1	fz324-regionwrap-p9-header-para	P9: as fz323, from its paragraph (4.6 below it) | expect: the region's lines' x and y: wrapped round the shape (both sides) or under it
+regionwrap1	fz325-regionwrap-p9-footer-page	P9: a square shape 100 x 35 at page 260, 765 over three footer paragraphs | expect: the region's lines' x and y: wrapped round the shape (both sides) or under it
+regionwrap1	fz326-regionwrap-p9-footer-para	P9: as fz325, from the first footer paragraph (y 10) | expect: the region's lines' x and y: wrapped round the shape (both sides) or under it
+regionwrap1	fz327-regionwrap-p10-centre-long	P10: fz140 centred: one long paragraph round the picture | expect: the words' x per line: each segment centred on its own, or one centred line
+regionwrap1	fz328-regionwrap-p10-centre-short	P10: four short centred header lines, the picture in the first | expect: each short line: in a segment centred in it, or centred on the column
+regionwrap1	fz329-regionwrap-p10-centre-mid	P10: one centred paragraph of 14 words round the picture | expect: where the words go: the left segment first, both, and each centred how
+regionwrap1	fz330-regionwrap-p10-body	P10: fz327 in the body (control) | expect: as fz327, in the body

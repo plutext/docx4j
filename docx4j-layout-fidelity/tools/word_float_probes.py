@@ -441,10 +441,51 @@ an outer 2x2 table, three one-line paragraphs after it in the cell.  The second 
   fz318  horzAnchor page tblpX 0                  x 72.96 (margin: 73.2): from the cell, not the page's edge
   fz319  no tblOverlap                           as fz310
 
-usage: word_float_probes.py <staging dir> [floats1|phase1|phase1b|sizes1|footslack1|footslack2|celltable1]
+The round regionwrap1 (CASES8, fz320 to fz330; 2026-12-16, Word for Mac, and Word for Windows through the bridge, the
+SAME to 0.30 pt on every line and 0.00 on every shape; for the fork's fop/CR-103, decision 11): mode 15, A4, margins
+72, header and footer 35.4 from the paper's edges.  Read:
+  P1, three header lines "L<k> tab Centre <k> tab R<k>", a centre stop at 297.65 and a right one at 523.3:
+  fz320  no picture                              "Centre" 275.58 to 319.71 (centred on 297.65), "R" to 523.30
+  fz321  a square picture 100 x 40 in line 1     L1 to L3 from 181.00 (its right + 9); the stops as fz320: from the
+                                                 margin, not the segment's start
+  fz322  the picture 260 wide (to 332; text from 341; the centre stop under it)
+                                                 46.6 "L1" at 341, "Centre 1" to the RIGHT stop (523.29): the stop
+                                                 under the picture skipped; 61.4 "R1" alone at the right stop (its tab
+                                                 found none left, so wrapped); 90.7, below the picture, "R2" centred on
+                                                 297.65 (the first stop from the line's start); the body 29.3 lower
+  P9, a square shape 100 wide at page x 260:
+  fz323, fz324  header, from the page (y 40 to 90) and from its paragraph (the same place)
+                                                 identical: lines 46.6, 61.4 and 90.7 in two segments, 72 to 250.6 |
+                                                 369.00 to 519.3; the end of a paragraph in the left alone
+  fz325, fz326  footer, from the page (765 to 800) and from its first paragraph (713.96 to 748.96)
+                                                 the footer's text wraps round it at its place, both sides, the same
+  P10, a picture 151.3 x 40 mid-column (222 to 373.3), segments 72 to 213 and 382.3 to 523.3:
+  fz327  one long centred paragraph               each segment centres its own text (on 142.50 and 452.80); below the
+                                                 picture one line centred on the column (297.65)
+  fz328  four short centred lines                 lines 1 to 3 in the left segment alone, centred in it (108.27 to
+                                                 176.73); line 4, below, on the column
+  fz329  one paragraph of 14 words               the left segment filled, then the right, each centred
+  fz330  fz327 in the body                        as fz327
+
+The round celltable2 (CASES9, fz331 to fz339; 2026-12-16, Word for Mac, and Word for Windows through the bridge, the
+SAME to 0.12 pt on every line and 0.22 on every fill; fop/CR-103 decision 4's trial for bench 689964b1d8): in one cell
+of a one-column table 451.3 wide, A (197.25, a 63 pt row, BDD7EE, vertAnchor text alone) then B (197.25, two lines,
+F8CBAD, vertAnchor text, tblpXSpec right, tblpYSpec center), then an empty paragraph.  Read:
+  fz331  689964b1d8's form                       side by side at the anchor's top: A 73.20 to 270.00, B 325.92 to
+                                                 522.48, both from 107.76; the row's foot 171.12 (A's); the empty
+                                                 paragraph adds nothing
+  fz332, fz333, fz334  tblpYSpec top, bottom, none   identical to fz331: tblpYSpec does nothing here
+  fz335  B alone                                 325.92 to 522.48 at 107.76; the row to its foot (138.48)
+  fz336  three paragraphs after the pair         laid in the gap between them, from 270.47 (A's right): "Cell line" /
+                                                 "1." on two lines, 118.3 to 177.1; the row's foot 180.96
+  fz337  B of six lines (to 198.00)              the row to B's foot (199.20)
+  fz338  the pair in the body                    the same: side by side, "After the pair." in the gap from 270.25
+  fz339  B first                                 as fz331
+
+usage: word_float_probes.py <staging dir> [floats1|phase1|phase1b|sizes1|footslack1|footslack2|celltable1|regionwrap1|celltable2]
            (writes <staging>/<set>/<file>/, <set>.sha256, <set>.order.txt, and <set>.tsv beside this file; the set
            is floats0 unless named)
-       word_float_probes.py --flat <dir> [floats1|phase1|phase1b|sizes1|footslack1|footslack2|celltable1]   the docx files alone, for a Word for Mac batch
+       word_float_probes.py --flat <dir> [floats1|phase1|phase1b|sizes1|footslack1|footslack2|celltable1|regionwrap1|celltable2]   the docx files alone, for a Word for Mac batch
        word_float_probes.py --raster <pdf> <page> <x0> <y0> <x1> <y1>   the colours of a box's pixels, as shares
        word_float_probes.py --read <pdf dir> [names]
            per probe and page: every text line (baseline, each segment's x extent, the text's start), every fill
@@ -1813,8 +1854,116 @@ for what, note, kw, width, extra in (
                 'above or below it; the row\'s height')
     n += 1
 
+# ==== the round regionwrap1 (2026-12-16, for the fork's fop/CR-103, decision 11, before CR-096 phase 2's build): P1 tab
+# stops beside a header picture, P9 a page-anchored shape over a header's or a footer's text, P10 centred text in the
+# two segments round a mid-column header picture (from round floats1's J, fz140).  Mode 15, A4, margins 72, the header
+# and footer 35.4 from the paper's edges.
+CASES8 = []
+INTO[0] = CASES8
+TABS = '<w:tabs><w:tab w:val="center" w:pos="4513"/><w:tab w:val="right" w:pos="9026"/></w:tabs>'
+TAB = '<w:r><w:tab/></w:r>'
+
+
+def tabbed(k, run=''):
+    """a header paragraph: 'L<k>', a centre stop at 225.65 from the margin, 'Centre <k>', a right stop at 451.3, 'R<k>'"""
+    return para(run + t(f'L{k}') + TAB + t(f'Centre {k}') + TAB + t(f'R{k}'), SINGLE + TABS)
+
+
+for n, what, note, w in ((320, 'p1-control', 'P1: three tabbed header lines, no picture (the stops)', None),
+                         (321, 'p1-pic100', 'P1: a square picture 100 x 40 at the margin, in the first', 100.0),
+                         (322, 'p1-pic260', 'P1: the picture 260 wide, the centre stop (297.65) under it', 260.0)):
+    first = picture(n, x=MARGIN, w=w, h=40.0) if w else ''
+    case(f'fz{n}-regionwrap-{what}', note, lines('P', 5), picture=bool(w),
+         header=tabbed(1, first) + tabbed(2) + tabbed(3),
+         expect='each tab\'s text x per line: from the margin, under the picture or skipped')
+
+H9 = ''.join(para(t(f'H{k} ' + LONG[:150]), SINGLE) for k in range(1, 5))
+F9 = ''.join(para(t(f'F{k} ' + LONG[:150]), SINGLE) for k in range(1, 4))
+for n, what, note, where, v_from, y in (
+        (323, 'p9-header-page', 'P9: a square shape 100 x 50 at page 260, 40 over four header paragraphs', 'header', 'page', 40.0),
+        (324, 'p9-header-para', 'P9: as fz323, from its paragraph (4.6 below it)', 'header', 'paragraph', 4.6),
+        (325, 'p9-footer-page', 'P9: a square shape 100 x 35 at page 260, 765 over three footer paragraphs', 'footer', 'page', 765.0),
+        (326, 'p9-footer-para', 'P9: as fz325, from the first footer paragraph (y 10)', 'footer', 'paragraph', 10.0)):
+    h = 50.0 if where == 'header' else 35.0
+    s = shape(n, x=260.0, y=y, w=100.0, h=h, v_from=v_from, rel=str(251659264 + n))
+    region = (H9 if where == 'header' else F9)
+    first, rest = region.split('</w:pPr>', 1)
+    region = first + '</w:pPr>' + s + rest
+    kw = dict(header=region) if where == 'header' else dict(footer=region)
+    case(f'fz{n}-regionwrap-{what}', note, lines('P', 5), **kw,
+         expect='the region\'s lines\' x and y: wrapped round the shape (both sides) or under it')
+
+P10_PIC = dict(x=MARGIN + 150, w=COL - 300, h=40.0)
+case('fz327-regionwrap-p10-centre-long', 'P10: fz140 centred: one long paragraph round the picture',
+     lines('P', 5), picture=True,
+     header=para(picture(327, **P10_PIC) + t('Header. ' + LONG + ' ' + LONG), CENTRE),
+     expect='the words\' x per line: each segment centred on its own, or one centred line')
+case('fz328-regionwrap-p10-centre-short', 'P10: four short centred header lines, the picture in the first',
+     lines('P', 5), picture=True, header=header((1, picture(328, **P10_PIC))),
+     expect='each short line: in a segment centred in it, or centred on the column')
+case('fz329-regionwrap-p10-centre-mid', 'P10: one centred paragraph of 14 words round the picture',
+     lines('P', 5), picture=True,
+     header=para(picture(329, **P10_PIC) + t('Header words one two three four five six seven eight nine ten eleven twelve.'),
+                 CENTRE),
+     expect='where the words go: the left segment first, both, and each centred how')
+case('fz330-regionwrap-p10-body', 'P10: fz327 in the body (control)',
+     para(picture(330, **P10_PIC) + t('Body. ' + LONG + ' ' + LONG), CENTRE) + lines('P', 3), doc_picture=True,
+     expect='as fz327, in the body')
+
+# ==== the round celltable2 (2026-12-16, fop/CR-103 decision 4's trial for bench 689964b1d8): two floating tables in one
+# table cell, side by side, as 689964b1d8's header: A (197.25 wide, a row of exactly 63 standing in for its logo,
+# shaded BDD7EE) with w:tblpPr vertAnchor text and nothing else, then B (197.25 wide, two lines, shaded F8CBAD) with
+# vertAnchor text, tblpXSpec right and tblpYSpec center; then an empty paragraph.  Word sets B beside A, centred on it,
+# where docx4j stacks B below A.  What is B centred on, and what do top, bottom and no tblpYSpec do; B alone; text
+# after; B taller; the body.  An outer table of one column, 451.3 wide (its cell's text 440.5 from x 77.4), with
+# 'Before the table.' above.
+CASES9 = []
+INTO[0] = CASES9
+
+
+def pair_table(texts, fill, rows_h=None, **spec):
+    """689964b1d8's form: a floating table 197.25 wide with w:tblpPr vertAnchor text and `spec` (tblpXSpec, tblpYSpec)"""
+    return ftable(texts, 197.25, fill=fill, row_h=rows_h, leftFromText=None, rightFromText=None, horzAnchor=None, **spec)
+
+
+A_TABLE = pair_table(['A logo stand-in.'], BLUE, rows_h=63.0)
+B_LINES = ['Newsletter', '29th August 2025']
+
+
+def b_table(ys='center', lines=None):
+    spec = dict(tblpXSpec='right')
+    if ys:
+        spec['tblpYSpec'] = ys
+    return pair_table(lines or B_LINES, ORANGE, **spec)
+
+
+def outer(cell_xml):
+    """'Before the table.', a one-column table 451.3 wide holding `cell_xml`, 'After the table.', five lines"""
+    return (para(t('Before the table.'), SINGLE) + '<w:tbl><w:tblPr><w:tblW w:w="9026" w:type="dxa"/>' + borders()
+            + '<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="9026"/></w:tblGrid><w:tr><w:tc>'
+            '<w:tcPr><w:tcW w:w="9026" w:type="dxa"/></w:tcPr>' + cell_xml + '</w:tc></w:tr></w:tbl>'
+            + para(t('After the table.'), SINGLE) + lines('P', 5))
+
+
+EMPTY = para('', SINGLE)
+PAIR_EXPECT = 'A\'s fill (BDD7EE) and B\'s (F8CBAD): x and y; the row\'s foot (the outer borders); the lines after'
+for n, what, note, body in (
+        (331, 'center', 'A, then B right and centre (689964b1d8\'s form), an empty paragraph', outer(A_TABLE + b_table() + EMPTY)),
+        (332, 'top', 'as fz331, B\'s tblpYSpec top', outer(A_TABLE + b_table('top') + EMPTY)),
+        (333, 'bottom', 'as fz331, B\'s tblpYSpec bottom', outer(A_TABLE + b_table('bottom') + EMPTY)),
+        (334, 'noyspec', 'as fz331, B with no tblpYSpec', outer(A_TABLE + b_table(None) + EMPTY)),
+        (335, 'b-alone', 'B alone in the cell (right, centre), an empty paragraph', outer(b_table() + EMPTY)),
+        (336, 'text-after', 'as fz331, three one-line paragraphs after B', outer(A_TABLE + b_table()
+            + para(t('Cell line 1.'), SINGLE) + para(t('Cell line 2.'), SINGLE) + para(t('Cell line 3.'), SINGLE))),
+        (337, 'tall-b', 'as fz331, B of six lines (taller than A)', outer(A_TABLE + b_table(lines=[f'B line {k}' for k in range(1, 7)])
+            + EMPTY)),
+        (338, 'body', 'as fz331 in the body, not in a cell', para(t('Before the pair.'), SINGLE) + A_TABLE + b_table() + EMPTY
+            + para(t('After the pair.'), SINGLE) + lines('P', 5)),
+        (339, 'b-first', 'B (right, centre) then A, an empty paragraph', outer(b_table() + A_TABLE + EMPTY))):
+    case(f'fz{n}-celltable2-{what}', f'celltable2: {note}', body, expect=PAIR_EXPECT)
+
 SETS ={SET: CASES, 'floats1': CASES1, 'phase1': CASES2, 'phase1b': CASES3, 'sizes1': CASES4, 'footslack1': CASES5,
-       'footslack2': CASES6, 'celltable1': CASES7}
+       'footslack2': CASES6, 'celltable1': CASES7, 'regionwrap1': CASES8, 'celltable2': CASES9}
 
 
 def write(f, name, note, body_xml, kw):
