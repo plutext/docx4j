@@ -671,6 +671,9 @@ public class WordXmlPictureE20 extends AbstractWordXmlPicture {
     public static final String HINT_ANCHOR_Y = "docx4j-anchor-y";
     public static final String HINT_ANCHOR_DIST = "docx4j-anchor-dist";
     public static final String HINT_ANCHOR_BEHIND = "docx4j-anchor-behind";
+    /** The anchor's relativeHeight: Word paints the higher over the lower, among the drawings behind the text and among
+     *  those in front of it, and WordLayoutFixups writes a paragraph's drawings in that order.  @since 17.3.9 */
+    public static final String HINT_ANCHOR_Z = "docx4j-anchor-z";
     /** "0" where the anchor says allowOverlap="0" (it is required: docx4j reads it absent as 0, as Word must have it):
      *  the drawing is not to overlap another, which fork fop/CR-050's renderer is told on a marked band
      *  (WordLayoutFixups).  @since 17.3.7 */
@@ -931,6 +934,7 @@ public class WordXmlPictureE20 extends AbstractWordXmlPicture {
 	    	g.setAttribute(HINT_ANCHOR_DIST, fmt(wrapDistance(anchor.getDistL())) + " " + fmt(wrapDistance(anchor.getDistR()))
 	    			+ " " + fmt(wrapDistance(anchor.getDistT())) + " " + fmt(wrapDistance(anchor.getDistB())));
 	    	if (anchor.isBehindDoc()) g.setAttribute(HINT_ANCHOR_BEHIND, "1");
+	    	g.setAttribute(HINT_ANCHOR_Z, Long.toString(anchor.getRelativeHeight()));
 	    	if (!anchor.isAllowOverlap()) g.setAttribute(HINT_ANCHOR_OVERLAP, "0");
 	    	if ((anchor.getWrapSquare()!=null || anchor.getWrapTopAndBottom()!=null) && eL + eT + eR + eB > 0) {
 	    		g.setAttribute(HINT_ANCHOR_EFFECT, fmt(eL) + " " + fmt(eT) + " " + fmt(eR) + " " + fmt(eB));

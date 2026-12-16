@@ -1385,11 +1385,16 @@ public final class WordLayoutFixups {
 	/** A tight or through wrap's polygon, "x y x y ..." in 21600ths of the extent (WordXmlPictureE20.HINT_ANCHOR_POLYGON).
 	 *  @since 17.3.9 */
 	public static final String HINT_ANCHOR_POLYGON = "docx4j-anchor-polygon";
+	/** A DrawingML anchor's relativeHeight (WordXmlPictureE20.HINT_ANCHOR_Z), for {@link #paintKey}.  @since 17.3.9 */
+	public static final String HINT_ANCHOR_Z = "docx4j-anchor-z";
+	/** On a drawing's zero-height holder, from its placing until {@link #stripHints}: its {@link #paintKey}, which the
+	 *  drawing's own hints no longer give once it is placed.  @since 17.3.9 */
+	private static final String HINT_PAINT = "docx4j-paint";
 	private static final String[] ANCHOR_HINTS = { HINT_ANCHOR, HINT_ANCHOR_W, HINT_ANCHOR_H,
 			HINT_ANCHOR_X, HINT_ANCHOR_Y, "docx4j-anchor-dist", "docx4j-anchor-behind",
 			HINT_ANCHOR_COL, HINT_ANCHOR_ML, HINT_TEXTBOX_BESIDE, HINT_ANCHOR_CELL, HINT_ANCHOR_SIDES,
 			HINT_ANCHOR_CELL_FOOT, HINT_ANCHOR_HREF, HINT_ANCHOR_EFFECT, HINT_ANCHOR_WRAP, HINT_ANCHOR_MARGIN_Y,
-			HINT_ANCHOR_REGION_WRAP, HINT_ANCHOR_OVERLAP, HINT_ANCHOR_POLYGON };
+			HINT_ANCHOR_REGION_WRAP, HINT_ANCHOR_OVERLAP, HINT_ANCHOR_POLYGON, HINT_ANCHOR_Z };
 
 	/** Tests only: whether the renderer has {@link FopCapabilities.Capability#MARGIN_Y}, null to ask it.  @since 17.3.7 */
 	static Boolean marginYForTest;
@@ -4132,8 +4137,16 @@ public final class WordLayoutFixups {
 	 *  cell, after any such wrapper already there, so they keep their document order.
 	 *  @since 17.3.3 */
 	private static void insertAtCellTop(Element cell, Element wrapper) {
+		// among the cell's drawings, before the first Word paints over it (paintKey), after the rest as before
+		Long key = takesNoSpace(wrapper) ? paintKey(wrapper) : null;
 		Node at = cell.getFirstChild();
-		while (at != null && (!(at instanceof Element) || takesNoSpace((Element) at))) at = at.getNextSibling();
+		while (at != null && (!(at instanceof Element) || takesNoSpace((Element) at))) {
+			if (key != null && at instanceof Element) {
+				Long k = paintKey((Element) at);
+				if (k != null && k > key) break;
+			}
+			at = at.getNextSibling();
+		}
 		cell.insertBefore(wrapper, at);
 	}
 
@@ -4148,8 +4161,50 @@ public final class WordLayoutFixups {
 			for (Node n = para.getFirstChild(); n instanceof Element && takesNoSpace((Element) n); n = n.getNextSibling()) {
 				if (isAnchoredBand((Element) n)) at = n.getNextSibling();
 			}
+		} else {
+			/* Among the drawings already at the paragraph's start, before the first Word paints over it (paintKey): the
+			 * renderer paints them in the FO's order, and each was put first, pictures before text boxes, so a paragraph's
+			 * drawings were painted in reverse.  Bench 42148810f2: a header's grey band (a group, relativeHeight
+			 * 251655168) and its two text boxes (251656192, 251657216), all behind the text, page-positioned in one
+			 * paragraph: Word draws the boxes' text on the band, docx4j drew the band over it.  Still before the anchored
+			 * bands; a drawing that says nothing of its order (a VML shape) still goes first.  @since 17.3.9 */
+			Long key = paintKey(wrapper);
+			if (key != null) {
+				while (at instanceof Element && takesNoSpace((Element) at) && !isAnchoredBand((Element) at)) {
+					Long k = paintKey((Element) at);
+					if (k != null && k > key) break;
+					at = at.getNextSibling();
+				}
+			}
 		}
 		para.insertBefore(wrapper, at); // insertBefore(w, null) appends
+	}
+
+	/**
+	 * Where Word paints a drawing among the others of its paragraph: those behind the text (behindDoc) under those in
+	 * front of it, and in each, the higher relativeHeight over the lower; null where its holder's drawing doesn't say
+	 * (a VML shape, whose z-index isn't read).  The drawing is the first element in the holder with anchor hints, read
+	 * before they are removed and kept on the holder ({@link #HINT_PAINT}).  @since 17.3.9
+	 */
+	private static Long paintKey(Element holder) {
+		String kept = holder.getAttribute(HINT_PAINT);
+		if (kept.length() > 0) return "-".equals(kept) ? null : Long.valueOf(kept);
+		Element drawing = holder.hasAttribute(HINT_ANCHOR) ? holder : null;
+		NodeList all = drawing == null ? holder.getElementsByTagName("*") : null;
+		for (int i = 0; drawing == null && i < all.getLength(); i++) {
+			if (((Element) all.item(i)).hasAttribute(HINT_ANCHOR)) drawing = (Element) all.item(i);
+		}
+		long key;
+		try {
+			if (drawing == null) throw new NumberFormatException();
+			key = Long.parseLong(drawing.getAttribute(HINT_ANCHOR_Z).trim());
+		} catch (NumberFormatException e) {
+			holder.setAttribute(HINT_PAINT, "-"); // none, and not read later from a drawing it holds not yet placed
+			return null;
+		}
+		if ("1".equals(drawing.getAttribute("docx4j-anchor-behind"))) key -= 1L << 32; // relativeHeight is unsigned 32-bit
+		holder.setAttribute(HINT_PAINT, Long.toString(key));
+		return key;
 	}
 
 	/**
@@ -8295,6 +8350,7 @@ public final class WordLayoutFixups {
 		for (Element g : elements(doc, "external-graphic")) {
 			for (String hint : ANCHOR_HINTS) g.removeAttribute(hint);
 		}
+		for (Element holder : elements(doc, "block-container")) holder.removeAttribute(HINT_PAINT);
 		for (Element tbl : elements(doc, "table")) {
 			for (String hint : TBLP_HINTS) tbl.removeAttribute(hint);
 			tbl.removeAttribute(HINT_CONTENT_SIZED);

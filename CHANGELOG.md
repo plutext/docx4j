@@ -116,6 +116,7 @@ Changes in Version 17.3.9
 - A page-anchored text frame whose paragraphs share a border takes the border with it; an empty bordered box was left in the text, pushing it down.
 - A floating table nested in a table cell is placed its offset below the cell's top, the cell's paragraphs that fit above it there, as Word places it; it was drawn at the cell's top.
 - Empty paragraphs after a floating table lie beside it whatever their indents, as Word lays them; indents that left them too little room put them below the table.
+- Pictures, shapes and text boxes anchored in one paragraph are painted in Word's order (those behind the text first, then by `relativeHeight`); they were painted in reverse, so a header's background band hid the text boxes on it.
 - A justified line takes its next word only where its spaces would stretch at most 25%, measured on the glyphs' exact advances, as Word does; the renderer's rounded widths had a word fit, or not fit, by a hair. Needs docx4j-fo-renderer 2.12-docx4j.4 (`exact-advances`).
 
 ### HTML output
