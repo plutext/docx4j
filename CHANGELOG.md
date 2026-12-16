@@ -8,15 +8,13 @@ Version 17.3.9
 Release date
 ------------
 
-[]
+17 December 2026
 
 
 Contributors to this release
 ----------------------------
 
 Jason Harrop
-
-arthrod (#709)
 
 Claude Opus 5.5
 
@@ -30,13 +28,12 @@ Changes in Version 17.3.9
 
     org.docx4j:docx4j-fo-renderer ................................   2.12-docx4j.3 -> 2.12-docx4j.5
 
-### Headline
+### Headline (mostly PDF output)
 - **Tracked changes and comments printed as Word prints them** (CR-100).
-  - **Change bars:** PDF output of a document with tracked changes has Word's change bars beside each changed line.
-  - **Author inks:** `docx4j.convert.out.fo.revisions.colour=byAuthor` draws each author's changes in their own ink, in Word's palette, with moved text in green.
-  - **Comment balloons:** `docx4j.convert.out.fo.comments=balloons` draws comments in balloons beside the page, the page shrunk to make room, as Word prints them with markup.
   - **What a change holds** is laid out as part of its paragraph. Fields print their values, page breaks break and tabs are tabs. List numbers, page numbers and deleted text look as Word draws them.
-  - Change bars and balloons need the docx4j FO renderer.
+  - **Comment balloons:** `docx4j.convert.out.fo.comments=balloons` draws comments in balloons beside the page, the page shrunk to make room, as Word prints them with markup.
+  - **Author inks:** `docx4j.convert.out.fo.revisions.colour=byAuthor` draws each author's changes in their own ink, in Word's palette, with moved text in green.
+  - **Change bars:** PDF output of a document with tracked changes has Word's change bars beside each changed line (see more below).
 - **Word for Mac or Word for Windows:** new property `docx4j.convert.out.fo.target` (`windows`, the default, or `mac`; `FOSettings.setTarget`) chooses which Word the PDF follows where the two differ. They differ in line heights, in fonts the machine lacks, in Office's cloud fonts and in comment balloons. On a Mac, macOS's own fonts (Helvetica, Geneva, Futura and others) are now read, and `docx4j.fonts.PhysicalFonts.additionalDirectories` lets docx4j use the fonts Word itself ships.
 - **Fonts as Word chooses them:**
   - A font that neither the machine nor docx4j knows is set in Cambria or Calibri, as Word sets it. A font Word would download from Office's cloud fonts gets a stand-in of its own kind.
@@ -44,51 +41,29 @@ Changes in Version 17.3.9
   - Right-to-left and complex-script text takes its own size, bold and italic.
   - Lines are laid out on each glyph's exact width, as Word measures them.
   - Which copy of a font is used no longer depends on the order in which the file system lists its folders.
+- **Floating pictures, shapes and text boxes placed as Word places them improvements** (docx4j FO renderer 2.12-docx4j.5, CR-096):
 - **Page layout**, with many fixes found in real documents:
   - section page borders (CR-101);
   - touching tables laid out as one table (CR-098);
   - floating tables placed, split and moved to the next page as Word does (CR-032);
   - in headers and footers:
     - Word's page-number frames;
-    - text laid round wrapped shapes;
     - DOCPROPERTY, TITLE, IF and formula fields evaluated (CR-099);
-  - wrapped pictures and text boxes kept on their page;
   - a section's line grid;
   - `w:contextualSpacing` through tables and in headers and footers;
   - "Page N of M" counted from the pages actually printed.
   
-  Many of these use the docx4j FO renderer 2.12-docx4j.5, now the default.
-- **Documents that state no defaults** (no styles part, no document defaults, no table style, no theme) are laid out with Word 365's (CR-085):
-  - 12 pt Aptos, 8 pt after and 1.16 lines;
-  - cell margins of 10 twips;
-  - the Office theme's East Asian and right-to-left fonts.
-
 ### Behaviour changes
 - **Change bars:** where the renderer can draw them (the docx4j FO renderer, the default), change bars are drawn beside tracked changes in the markup view. `docx4j.convert.out.fo.revisions.changeBars=false` (or `FOSettings.setChangeBars(false)`) draws none.
   - Revision colours stay `fixed` (blue and red) unless `byAuthor` is asked for.
   - Comments are drawn only when `balloons` is asked for.
-- **Missing defaults and styles parts:** PDF and HTML output of a docx that states no defaults use Word 365's (above). A render no longer adds a styles part to a docx that has none.
+- **Missing defaults and styles parts:** PDF and HTML output of a docx that states no defaults use Word 365's. A render no longer adds a styles part to a docx that has none.
   - `MainDocumentPart.getPropertyResolver()` adds one only when a style is activated through it.
   - Code that needs the part should call `getStyleDefinitionsPart(true)`.
-- **Fonts:**
-  - A font nothing knows is Cambria or Calibri by its fontTable family; a `modern` entry was Courier New.
-  - A font family that is both installed and in docx4j's font jars now comes from the jars, unless `docx4j.fonts.preferInstalled=true`.
-  - A font cache written by an earlier docx4j is discarded once.
-- **Switches:** each of these new behaviours can be turned off by setting its property to `false`:
-  - `docx4j.convert.out.fo.pageBorders`
-  - `docx4j.convert.out.joinTouchingTables`
-  - `docx4j.convert.out.resolveFixedGrids`
-  - `docx4j.convert.out.fo.tables.headerRowKeptWhole`
-  - `docx4j.convert.out.fo.tables.tallToNextPage`
-  - `docx4j.convert.out.fields.headerFooterEvaluated`
-  - `docx4j.convert.out.fo.glyphWidths.exact`
-  - `docx4j.convert.out.fo.floats.wideBoxAsObstacle`
-  - `docx4j.convert.out.fo.floats.narrowBoxAsObstacle`
-- **Tall rows that may not split:** a row taller than the page now runs off the page, as in Word. `docx4j.convert.out.fo.wordLayout.contentLoss=keep` divides it over pages instead.
-- **New properties:** `docx4j.convert.out.fo.deviceResolution` (the dots per inch of the printer Word is taken to draw on) and `docx4j.fonts.defaultEastAsiaLanguage`. `docx4j.fonts.wordLineMetrics.deviceGrid` is deprecated.
 
 ### Table of contents
-- Updating a TOC no longer gives each heading a new `_Toc` bookmark every time (#708). New sample `BookmarksTocUnusedDeleter` removes the `_Toc` bookmarks nothing cites.
+- Updating a TOC no longer gives each heading a new `_Toc` bookmark every time (#708). 
+- New sample `BookmarksTocUnusedDeleter` removes the `_Toc` bookmarks nothing cites.
 
 ### HTML output
 - Touching tables are written as one table, as for PDF, and a table's outer border is written on its edge cells only.
