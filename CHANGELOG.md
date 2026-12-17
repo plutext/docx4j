@@ -5,6 +5,22 @@ CHANGELOG
 Version 17.3.10
 ===============
 
+Release date
+------------
+
+[]
+
+
+Contributors to this release
+----------------------------
+
+Jason Harrop
+
+Adriano Meledina
+
+Claude Opus 5.5
+
+
 Changes in Version 17.3.10
 --------------------------
 
