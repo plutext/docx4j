@@ -14,9 +14,12 @@ import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
  * Run per release, from the repo root, against the installed artifacts
  * (JEP 330 single-file launch; needs docx4j-core, docx4j-JAXB-ReferenceImpl,
  * docx4j-markdown, docx4j-export-fo and the croscore/crosextra font jars on
- * the classpath — or just the fat jar):
+ * the classpath — or the two fat jars, docx4j-bundle and docx4j-bundle-extras;
+ * docx4j-bundle alone lacks docx4j-export-fo, and the TOC update fails without
+ * it for want of page numbers):
  *
- *   java -cp docx4j-bundle-&lt;version&gt;-shaded.jar etc/GenGettingStartedDocs.java \
+ *   java -cp docx4j-bundle-&lt;version&gt;.jar:docx4j-bundle-extras-&lt;version&gt;.jar \
+ *        etc/GenGettingStartedDocs.java \
  *        docs/Docx4j_GettingStarted.docx docs \
  *        docs/Docx4j_GettingStarted_files Docx4j_GettingStarted_files [htmlDir]
  *
