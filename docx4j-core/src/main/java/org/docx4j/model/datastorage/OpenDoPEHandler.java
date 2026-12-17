@@ -887,13 +887,12 @@ public class OpenDoPEHandler {
 				return conditionFalse(sdt);
 			} else {
 				log.debug("false");
-				return new ArrayList<Object>(); // effectively, delete
+				return deletedKeepingTheCell(sdt); // effectively, delete
 				// Potentially slightly faster processing, since 
 				// the conditionFalse sdt doesn't need to be created.
 				// The document is only slightly smaller, since conditionFalse sdt doesn't have a lot of content.
-				// OpenDoPEIntegrity is responsible for handling the case where
-				// this creates an empty table cell; a block-level repeat item or condition
-				// which this leaves empty is dropped in its turn (dropControlsEmptied)
+				// A cell-level control leaves its cell, emptied (deletedKeepingTheCell); a block-level repeat
+				// item or condition which this leaves empty is dropped in its turn (dropControlsEmptied)
 			}
 
 		} else if (repeatId != null) {
@@ -1038,6 +1037,24 @@ public class OpenDoPEHandler {
 		} else /* should not happen */ {
 			log.error("unexpected encountered " + tableObjectFinder.result.getClass().getName());
 		}
+	}
+
+	/**
+	 * Without the reverter, what a false condition or a repeat of no items leaves: nothing, but for a cell-level
+	 * control (a w:sdt in a w:tr, around a w:tc), which leaves its cell, emptied, its tcPr kept.  Deleted with the
+	 * control, the cell left its row a cell short, and the cells after it under the wrong columns; OpenDoPEIntegrity,
+	 * which gives a cell to a row-level control left with none, never saw the control.  The row is the one the
+	 * reverter's path gives once RemovalHandler has taken the od:resultConditionFalse (od:resultRepeatZero) control
+	 * away.
+	 */
+	private static List<Object> deletedKeepingTheCell(Object sdt) {
+		List<Object> newContent = new ArrayList<Object>();
+		if (sdt instanceof org.docx4j.wml.CTSdtCell) {
+			SdtElement control = (SdtElement) sdt;
+			emptyKeepingTableShape(control);
+			newContent.addAll(control.getSdtContent().getContent());
+		}
+		return newContent;
 	}
 
 	/** The cell with its content replaced by one empty paragraph; its tcPr kept. */
@@ -1369,11 +1386,9 @@ public class OpenDoPEHandler {
 				// Change tag to od:resultRepeatZero=id
 				return repeatZero(sdt);
 			} else {
-				return new ArrayList<Object>(); // effectively, delete
+				return deletedKeepingTheCell(sdt); // effectively, delete
 				// The document is only slightly smaller, since the repeatZero sdt doesn't have a lot of content.
-				
-				// OpenDoPEIntegrity is responsible for handling the case where
-				// this creates an empty table cell
+				// A cell-level control leaves its cell, emptied (deletedKeepingTheCell)
 			}
 		}
 
