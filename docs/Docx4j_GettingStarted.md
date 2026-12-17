@@ -5,7 +5,7 @@ Contents
   
 
 
-**This guide is for docx4j 17.3.8 (Java 11 and later); most of it applies to 11.5.x as well.   **
+**This guide is for docx4j 17.3.9 (Java 11, 17, 21 and 25 LTS releases, and Java 27); most of it applies to 11.5.x as well.   **
 
 Version numbering jumped from 11.5.14 to 17.0.0 in part because of the following API changes:
 
@@ -152,7 +152,7 @@ To use docx4j 11.4 or later, ensure any code references **jakarta.xml.bind** (no
 
 `			<artifactId>``docx4j-JAXB-ReferenceImpl``</artifactId>`
 
-`			<version>17.3.8</version>`
+`			<version>17.3.9</version>`
 
 `		</dependency>`
 
@@ -166,7 +166,7 @@ To use docx4j 11.4 or later, ensure any code references **jakarta.xml.bind** (no
 
 `			<artifactId>``docx4j-JAXB-MOXy``</artifactId>`
 
-`			<version>17.3.8</version>`
+`			<version>17.3.9</version>`
 
 `		</dependency>`
 
@@ -188,7 +188,7 @@ With Maven, depend on the extras and the base jar comes with it (its pom names d
 
 `		<artifactId>docx4j-bundle-extras</artifactId>`
 
-`		<version>17.3.8</version>`
+`		<version>17.3.9</version>`
 
 `	</dependency>`
 
@@ -1396,7 +1396,7 @@ From 17.3.3 docx4j-export-fo needs docx4j-chart-render too, which Maven brings a
 
 One limitation: an equation is a single graphic, so a very long display equation overflows the margin instead of wrapping (Word cannot break inside an equation either).  Everything within the page width renders correctly.  For the whole maths pipeline - Markdown, docx, HTML and PDF - see docs/Maths\_from\_Markdown.md.
 
-**The FO renderer.  **From 17.3.0 docx4j-export-fo depends on the docx4j FO renderer, org.docx4j:**docx4j-fo-renderer** (currently 2.12-docx4j.1). docx4j-fo-renderer is an upstream-tracking fork of Apache FOP which carries the fixes docx4j has found in FOP and hooks for the Word layout rules.  From 17.3.6 it is also where Word-style layout lives: Word's line breaking, line placement, list items, tabs and leaders are the renderer's own layout managers, which docx4j turns on and configures (docx4j-export-fo no longer carries a copy of FOP's).  Apache FOP 2.12 stays supported: exclude org.docx4j:docx4j-fo-renderer (and its -core, -events and -util artifacts) from docx4j-export-fo and add org.apache.xmlgraphics:fop 2.12 (docx4j-export-fo/README.md has the recipe).  But from 17.3.6 docx4j then lays out as plain FOP does, since Word-style layout is the renderer's: FOP's own line breaking, line placement, list items and tabs apply, and docx4j says so once at start-up.  The docx4j renderer brings:
+**The FO renderer.  **From 17.3.0 docx4j-export-fo depends on the docx4j FO renderer, org.docx4j:**docx4j-fo-renderer** (currently 2.12-docx4j.5). docx4j-fo-renderer is an upstream-tracking fork of Apache FOP which carries the fixes docx4j has found in FOP and hooks for the Word layout rules.  From 17.3.6 it is also where Word-style layout lives: Word's line breaking, line placement, list items, tabs and leaders are the renderer's own layout managers, which docx4j turns on and configures (docx4j-export-fo no longer carries a copy of FOP's).  Apache FOP 2.12 stays supported: exclude org.docx4j:docx4j-fo-renderer (and its -core, -events and -util artifacts) from docx4j-export-fo and add org.apache.xmlgraphics:fop 2.12 (docx4j-export-fo/README.md has the recipe).  But from 17.3.6 docx4j then lays out as plain FOP does, since Word-style layout is the renderer's: FOP's own line breaking, line placement, list items and tabs apply, and docx4j says so once at start-up.  The docx4j renderer brings:
 
 - PDFs a fraction of their 17.2.x size: Word’s “no ligatures” setting reaches the renderer per font, so every font is embedded as a subset where a whole copy of each TrueType font used to go in.
 - Kerning and shaping that follow the run’s language, a run without w:kern left unkerned as Word leaves it, and letter-spaced text painted where the layout put it.
@@ -1428,6 +1428,12 @@ To make the docx itself smaller, CompressPictures.compress(wordMLPackage, "220",
 **SmartArt.  **From 17.3.7, SmartArt is drawn in the PDF as Word draws it, from the drawing Word saves with the diagram (dsp:drawing): its shapes, lines, text and pictures, in the body, headers, footers and notes, and in groups and canvases.  A diagram saved without that drawing, by an earlier docx4j or another tool, is laid out from its layout definition as Word lays it out, on the 99 of Word’s 176 layouts where docx4j’s layout matches Word’s (7 of them only where the diagram has no hand edits); on any other, its text is set in its place as a list and a warning is logged (render.smartart.no\_engine).  docx4j-chart-render draws it, as it draws charts and shapes.
 
 **Effects and 3-D.**  From 17.3.7, pictures' and shapes' effects are drawn in the PDF as Word draws them: outer and inner shadows, glows, soft edges, reflections and preset shadows; a picture's frame (its geometry clips it, its line is drawn outside it, a fill behind it shows through a transparent picture); and 3-D drawings, with Word's cameras, bevels, extrusion and contour, lit by Word's light rigs and materials.  Each effect is a picture with alpha, and a JPEG picture still passes through to the PDF (a soft edge excepted); `docx4j.convert.out.effects.pixelsPerPoint` bounds their resolution.  docx4j-chart-render draws them.  What isn't drawn as Word draws it is logged as a warning with a code: `render.effect.blip_recolour` for a picture's colour adjustments (recolour, brightness and contrast, transparency), `render.effect.metafile` for a WMF or EMF picture's frame and effects, and so on.
+
+**Tracked changes and comments.**  From 17.3.9, tracked changes are drawn in the PDF as Word prints them with markup:
+
+- with a change bar in the margin beside each changed line (`docx4j.convert.out.fo.revisions.changeBars=false`, or `FOSettings.setChangeBars(false)`, for none).  
+- `docx4j.convert.out.fo.revisions.colour=byAuthor` (`FOSettings.setRevisionColour`) draws each author's changes in their own ink, in Word's palette, with moved text in green; the default, `fixed`, is blue and red.  
+- `docx4j.convert.out.fo.comments=balloons` (`FOSettings.setComments`) draws the comments in balloons beside the page, the page shrunk to make room, as Word does.  
 
 **Hyphenation.  **From 17.1.0, hyphenation in PDF output is driven by the document, as in Word: docx4j reads w:autoHyphenation, w:hyphenationZone, w:consecutiveHyphenLimit and w:doNotHyphenateCaps from settings.xml (and w:suppressAutoHyphens on a paragraph), and hyphenates only where the document asks for it.  Nothing needs configuring per document.
 
@@ -1486,6 +1492,18 @@ When a FopFactory is reused, docx4j uses a custom PDF document handler, introduc
 This custom document handler is enabled by default. You can disable it, for example if you are not reusing a FopFactory, by setting the following docx4j property:
 
 `docx4j.convert.out.fo.renderers.``ConfiguredPDFDocumentHandler``=false`
+
+**Targeting Word on the Mac**
+
+Word for Mac lays some documents out differently from Word for Windows: line heights, the face it draws for a font the machine lacks, Office's cloud fonts and comment balloons among them.  docx4j follows Word for Windows by default.  To follow Word for Mac, set this in docx4j.properties (or call `FOSettings.setTarget("mac")`):
+
+`	docx4j.convert.out.fo.target=mac`
+
+On a Mac, docx4j finds macOS's own fonts (Helvetica, Geneva and the others) by itself.  Word's own fonts (Calibri, Cambria, Aptos and the rest) are inside the application, and the Office cloud fonts Word has downloaded are in Office's cache, where docx4j doesn't look.  To have docx4j draw with the fonts Word draws with, name both folders, separated by a colon:
+
+`	docx4j.fonts.PhysicalFonts.additionalDirectories=/Applications/Microsoft Word.app/Contents/Resources/DFonts:/Users/<user>/Library/Group Containers/UBF8T346G9.Office/FontCache/4/CloudFonts`
+
+Write the home folder out in full (docx4j doesn't expand `~`); the spaces in the folder names need no quoting.  This setting is read from docx4j.properties, not from a `-D` system property.  The cache holds only the cloud fonts Word on that Mac has already downloaded, so open a document in Word once to fetch its fonts.  
 
 # Image Handling - DOCX
 
