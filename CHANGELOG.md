@@ -52,7 +52,7 @@ Changes in Version 17.3.9
   - Right-to-left and complex-script text takes its own size, bold and italic.
   - Lines are laid out on each glyph's exact width, as Word measures them.
   - Which copy of a font is used no longer depends on the order in which the file system lists its folders.
-- **Floating pictures, shapes and text boxes placing improvements** (docx4j FO renderer 2.12-docx4j.5, CR-096):
+- **Floating pictures, shapes and text boxes placing improvements** (docx4j FO renderer 2.12-docx4j.5, fop/CR-096).
 - **Page layout**, with many fixes found in real documents:
   - section page borders (CR-101);
   - touching tables laid out as one table (CR-098);
