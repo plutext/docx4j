@@ -2,6 +2,17 @@ CHANGELOG
 =========
 
 
+Version 17.3.10
+===============
+
+Changes in Version 17.3.10
+--------------------------
+
+### OpenDoPE
+- Without the reverter (`OpenDoPEReverter.Supported=false`), a false condition or a repeat of no items around a table cell leaves the cell, emptied, instead of taking it out of its row (#711).
+
+
+
 Version 17.3.9
 ===============
 
