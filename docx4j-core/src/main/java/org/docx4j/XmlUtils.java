@@ -1563,6 +1563,15 @@ public class XmlUtils {
 	
 	/**
 	 * Prepare a JAXB transformation result for some given context.
+	 *
+	 * <p>From 17.3.10 the result binds a {@code w:sdt} directly inside an {@code mc:Choice} or
+	 * {@code mc:Fallback} as a part's own unmarshal does (CR-051 section 11.3): renamed on the way in,
+	 * and bound by the kind its container asks for when {@link JAXBResult#getResult()} is called.  A
+	 * plain JAXBResult bound every such control as a row control, so a block or cell inside one failed
+	 * the transform; OpenDoPE binding (OpenDoPEIntegrity, RemovalHandler,
+	 * OpenDoPEIntegrityAfterBinding) threw on any content control in a branch kept whole
+	 * ({@code docx4j.jaxb.mc.onLoad=preserve}).</p>
+	 *
 	 * @param context The JAXB context.
 	 * @return The result data structure created.
 	 * @throws Docx4JException In case of configuration errors.
@@ -1570,20 +1579,37 @@ public class XmlUtils {
 	public static JAXBResult prepareJAXBResult(final JAXBContext context)
 			throws Docx4JException {
 
-		final JAXBResult result;
 		try {
 			// Use constructor which takes Unmarshaller, rather than JAXBContext,
-			// so we can set JaxbValidationEventHandler
-			
-			final Unmarshaller unmarshaller = context.createUnmarshaller();
-			unmarshaller.setEventHandler(new JaxbValidationEventHandler());
-			//eventHandler.setContinue(true);							
-			result = new JAXBResult(unmarshaller);
+			// so we can set JaxbValidationEventHandler (McBranchSdt.unmarshaller does)
+			return new McBranchJAXBResult(McBranchSdt.unmarshaller(context));
 
 		} catch (JAXBException e) {
 			throw new Docx4JException("Error preparing empty JAXB result", e);
 		}
-		return result;
+	}
+
+	/**
+	 * A JAXBResult which renames each {@code w:sdt} directly in an mc branch on the way in, and binds
+	 * it by its container once the tree stands (McBranchSdt), as {@link #prepareJAXBResult} describes.
+	 */
+	private static final class McBranchJAXBResult extends JAXBResult {
+
+		private final Unmarshaller unmarshaller;
+
+		McBranchJAXBResult(Unmarshaller unmarshaller) throws JAXBException {
+			super(unmarshaller);
+			this.unmarshaller = unmarshaller;
+			setHandler(McBranchSdt.wrap(getHandler()));
+		}
+
+		@Override
+		public Object getResult() throws JAXBException {
+			Object result = super.getResult();
+			// the collector hands each AlternateContent over once, so a second call binds nothing more
+			McBranchSdt.rebindAll((McBranchSdt.Collector) unmarshaller.getListener(), unmarshaller);
+			return result;
+		}
 	}
     
     public static void transform(org.w3c.dom.Document doc,

@@ -335,20 +335,32 @@ public class BindingTraverserXSLT extends BindingTraverserCommonImpl {
 	
 	/**
 	 * Unmarshal a node using Context.jc, WITHOUT fallback to pre-processing in case of failure.
+	 * A w:sdt directly in an mc:Choice or mc:Fallback kept whole (docx4j.jaxb.mc.onLoad=preserve) is bound by
+	 * the kind its container asks for, as a part's unmarshal binds it (McBranchSdt, CR-051 section 11.3); a
+	 * plain unmarshal bound it as a row control, which failed on a cell or a paragraph in it (until 17.3.10).
+	 * The node is the transform's result, so it is renamed in place.
 	 * @param n
 	 * @return
 	 * @throws JAXBException
 	 */
 	private Object unmarshal(Node n, boolean continu) throws JAXBException {
-			
-		Unmarshaller u = Context.jc.createUnmarshaller();		
-		
+
+		Unmarshaller u = Context.jc.createUnmarshaller();
+
 		JaxbValidationEventHandler veh = new org.docx4j.jaxb.JaxbValidationEventHandler();
 		veh.setContinue(continu);
-		
+
 		u.setEventHandler(veh);
 
-		return u.unmarshal( n );
+		org.docx4j.jaxb.McBranchSdt.Collector collector = new org.docx4j.jaxb.McBranchSdt.Collector();
+		u.setListener(collector);
+		org.docx4j.jaxb.McBranchSdt.rename(n);
+		Object o = u.unmarshal( n );
+		org.w3c.dom.Element element = n instanceof org.w3c.dom.Document
+				? ((org.w3c.dom.Document) n).getDocumentElement() : (org.w3c.dom.Element) n;
+		org.docx4j.jaxb.McSourceBindings.recordFromDom(o, element, collector.takeChoices()); // CR-052, before the rebind
+		org.docx4j.jaxb.McBranchSdt.rebindAll(collector, u);
+		return o;
 	}
 	
 	

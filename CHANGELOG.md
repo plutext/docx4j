@@ -27,6 +27,7 @@ Changes in Version 17.3.10
 ### OpenDoPE
 - Without the reverter (`OpenDoPEReverter.Supported=false`), a false condition or a repeat of no items around a table cell leaves the cell, emptied, instead of taking it out of its row (#711).
 - A false condition or a repeat of no items around two or more table cells leaves every one of them, emptied, with the reverter or without; only one was left, and the row was a cell short for each of the others.
+- With `docx4j.jaxb.mc.onLoad=preserve`, a document with a content control directly in an `mc:Choice` or `mc:Fallback` now binds on the default (XSLT) path, where it failed with "Problems ensuring integrity". `XmlUtils.prepareJAXBResult` binds such a control as a part's unmarshal does.
 
 
 

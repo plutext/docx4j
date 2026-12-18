@@ -1672,3 +1672,32 @@ tests (`McLoadModeProbesTest.preserveModeReadsAsWordsSave`, `McLoadModeReadersTe
   cell-level text model with the element's address, the twins and the table-removal rule,
   `preserveModeReadsAsWordsSave`); OpenDoPE's row and cell cases depend on what its customxml fill
   covers; it will cite the commit once pushed.
+
+## 13. Addendum: OpenDoPE binding's own unmarshals, 18 December 2026 (17.3.10)
+
+§11.3 made every route that unmarshals WordprocessingML content rename a `w:sdt` directly in a branch,
+and found nothing else in docx4j-core unmarshalling such content another way. OpenDoPE binding did, in
+five places. So on its default path (`BindingTraverserXSLT`) a document loaded in `preserve` mode with
+any content control directly in a branch failed to bind with "Problems ensuring integrity": the control
+was bound as a `CTSdtRow`, which admits rows only, so a cell or a paragraph in it was unexpected. This
+held for a true or false condition, a repeat or a plain control, at cell or block level, with the
+reverter or without. The StAX binder (`BindingTraverserStAX`), whose results the part unmarshals
+itself, was right throughout. It was found by a Fable review of PR #712 (#711), then measured.
+
+- **`XmlUtils.prepareJAXBResult`.** OpenDoPEIntegrity, RemovalHandler and OpenDoPEIntegrityAfterBinding
+  transform into it. It now returns a `JAXBResult` whose handler is `McBranchSdt.wrap`ped and whose
+  `getResult()` rebinds, the pattern of XmlUtils' preprocessor retries. A caller of the public method
+  gets the same binding without changing anything.
+- **`BindingTraverserXSLT.unmarshal`,** the bind step's `DOMResult`. It renames in place, records the
+  Choices' bindings (CR-052) and rebinds, as `XmlUtils.unmarshal(Node)` does, keeping its own
+  continue setting.
+- **`BindingTraverserState.enteredTbl` and `enteredTc`.** These unmarshal the tables and cells
+  `bind.xslt` enters, for an XHTML import's width. They now do the same on a copy of the node, made
+  only where the node holds an `mc:AlternateContent`, because the node is the transform's source. A
+  node that still can't be unmarshalled pushes `null`, so the exit's pop no longer fails the bind.
+
+`McBranchControlBindTest` (8 tests) binds each shape on both paths, with and without the reverter,
+with the controls removed and kept, and asserts the same body. All 8 fail on the code before this fix
+and b45f6a587's. The eighth, two cells in each branch of an `mc:AlternateContent` inside a false
+condition, is b45f6a587's shape: every cell of a cell-level control kept. With 17.4.0's switch to
+`preserve` (§12.4), this would have met every template with a control in a branch.
