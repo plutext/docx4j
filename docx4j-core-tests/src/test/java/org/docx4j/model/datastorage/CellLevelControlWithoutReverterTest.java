@@ -292,4 +292,54 @@ public class CellLevelControlWithoutReverterTest {
 		assertEmptiedB(boundViaStAX(row(sdt("od:condition=cNo", b())), KEEPING));
 		assertEmptiedB(boundViaStAX(row(sdt("od:repeat=none", b())), REMOVING));
 	}
+
+	// ---- a control around more than one cell (17.3.10): every cell stays, emptied, not only the first,
+	// with the reverter and without
+
+	private static String twoCells() {
+		return tc(700, "B1") + tc(800, "B2");
+	}
+
+	/** The width of the row's cell at this index, a cell at the row's level */
+	private static BigInteger widthOfCell(Tr row, int index) {
+		return ((Tc) XmlUtils.unwrap(row.getContent().get(index))).getTcPr().getTcW().getW();
+	}
+
+	private void assertBothEmptied(Tr row) throws Exception {
+		assertEquals("TC( A ) TC( [] ) TC( [] ) TC( C )", outline(row));
+		assertEquals("B1's tcPr kept", BigInteger.valueOf(700), widthOfCell(row, 1));
+		assertEquals("B2's tcPr kept", BigInteger.valueOf(800), widthOfCell(row, 2));
+	}
+
+	@Test
+	public void aFalseConditionAroundTwoCellsLeavesBoth() throws Exception {
+		assertBothEmptied(bound(row(sdt("od:condition=cNo", twoCells())), false, REMOVING));
+		assertBothEmptied(bound(row(sdt("od:condition=cNo", twoCells())), true, REMOVING));
+		assertBothEmptied(bound(row(sdt("od:condition=cNo", twoCells())), false, KEEPING));
+		assertEquals("TC( A ) resultConditionFalse{ TC( [] ) TC( [] ) } TC( C )",
+				outline(bound(row(sdt("od:condition=cNo", twoCells())), true, KEEPING)));
+	}
+
+	@Test
+	public void aRepeatOfNoItemsAroundTwoCellsLeavesBoth() throws Exception {
+		assertBothEmptied(bound(row(sdt("od:repeat=none", twoCells())), false, REMOVING));
+		assertBothEmptied(bound(row(sdt("od:repeat=none", twoCells())), true, REMOVING));
+	}
+
+	/** Cells in nested cell-level controls, or in a w:customXml, are taken out of them, emptied */
+	@Test
+	public void aFalseConditionAroundNestedCellControls() throws Exception {
+		String nested = sdt("od:condition=cYes", tc(700, "B1")) + sdt("od:condition=cYes", tc(800, "B2"));
+		assertBothEmptied(bound(row(sdt("od:condition=cNo", nested)), false, REMOVING));
+		assertBothEmptied(bound(row(sdt("od:condition=cNo", nested)), true, REMOVING));
+		String customXml = "<w:customXml w:uri=\"u\" w:element=\"e\">" + tc(700, "B1") + "</w:customXml>" + tc(800, "B2");
+		assertBothEmptied(bound(row(sdt("od:condition=cNo", customXml)), false, REMOVING));
+		assertBothEmptied(bound(row(sdt("od:condition=cNo", customXml)), true, REMOVING));
+	}
+
+	@Test
+	public void twoCellsViaStAX() throws Exception {
+		assertBothEmptied(boundViaStAX(row(sdt("od:condition=cNo", twoCells())), REMOVING));
+		assertBothEmptied(boundViaStAX(row(sdt("od:repeat=none", twoCells())), REMOVING));
+	}
 }

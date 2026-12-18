@@ -178,4 +178,33 @@ public class RemovalHandlerDeepTablesTest {
 		assertEquals(xml, 1, count(xml, "<w:tc>"));
 		assertFalse(xml, xml.contains("GONE"));
 	}
+
+	private static String cell(int width, String content) {
+		return "<w:tc><w:tcPr><w:tcW w:w=\"" + width + "\" w:type=\"dxa\"/></w:tcPr>" + content + "</w:tc>";
+	}
+
+	/**
+	 * A control which goes leaves each cell of its row, emptied, its tcPr kept, wherever it stands in the control
+	 * (17.3.10; one cell, with the first's tcPr, stood for them all): not a nested table's cells, and nothing where
+	 * the control holds rows
+	 */
+	@Test
+	public void aControlWhichGoesLeavesEachOfItsCells() throws Exception {
+		String cells = cell(700, p("GONE1")) + sdt("plain", cell(800, p("GONE2")))
+				+ cell(900, table(p("INNER")) + "<w:p/>");
+		String xml = removed("<w:tbl><w:tblPr/><w:tr>" + cell(1000, p("A")) + sdt("od:resultConditionFalse=c1", cells)
+				+ "</w:tr></w:tbl>", Quantifier.ALL);
+		assertFalse(xml, xml.contains("GONE") || xml.contains("INNER"));
+		String row = xml.substring(xml.indexOf("<w:tr>"), xml.indexOf("</w:tr>"));
+		assertEquals(xml, 4, count(row, "<w:tc>"));
+		assertTrue(xml, row.indexOf("w:w=\"1000\"") < row.indexOf("w:w=\"700\"")
+				&& row.indexOf("w:w=\"700\"") < row.indexOf("w:w=\"800\"") && row.indexOf("w:w=\"800\"") < row.indexOf("w:w=\"900\""));
+
+		String rowsInAControlWhichGoes = "<w:tbl><w:tblPr/>" + sdt("od:resultRepeatZero=r1", "<w:tr>" + cell(700, p("GONE")) + "</w:tr>")
+				+ "<w:tr>" + cell(1000, p("KEPT")) + "</w:tr></w:tbl>";
+		xml = removed(rowsInAControlWhichGoes, Quantifier.ALL);
+		assertEquals(xml, 1, count(xml, "<w:tr>"));
+		assertEquals(xml, 1, count(xml, "<w:tc>"));
+		assertTrue(xml, xml.contains("KEPT") && !xml.contains("GONE"));
+	}
 }

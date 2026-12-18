@@ -64,7 +64,7 @@
          copy          the control stays as it is, content and all (nothing in it is processed)
          copy-content  the control goes, its content stays as it is (nothing in it is processed)
          empty         a bound control with no text: it goes with its content, but for a cell, a drawing, an altChunk
-         gone          a repeat of no rows or a condition which doesn't hold: it goes with its content, but for a cell
+         gone          a repeat of no rows or a condition which doesn't hold: it goes with its content, but for its cells
          keep          the control stays, its content processed
 
        The w:sdt template acts on it; the w:tc template asks it too, to know what a cell will end with. -->
@@ -166,13 +166,23 @@
 
       <xsl:when test="$action = 'gone'">
 
-		  <!--  A normal bind can be wrapped around a tc (!); assume nothing more complex -->
-          	<xsl:if test="./descendant::w:tc">
-          		<w:tc>
-					<xsl:copy-of select="./descendant::w:tcPr[1]" />
-					<w:p />
-          		</w:tc>
-          	</xsl:if>
+		  <!--  A cell-level control leaves its cells, each emptied (its tcPr and an empty paragraph): every cell
+		        of the row it stands in, however deep in the control (in a nested control or a w:customXml), but
+		        not a cell of a table inside it.  A cell-level mc:AlternateContent among them stays, each branch
+		        with its own cells, emptied.  A block- or row-level control leaves nothing.  Until 17.3.10 one
+		        cell, with the first cell's tcPr, was written in place of them all, and the row was a cell
+		        short for each other one.  (OpenDoPEHandler has usually emptied the control already, in the
+		        same shape: emptyKeepingTableShape.) -->
+          <!-- a cell of the control's own row has as many w:tr and w:tc around it as the control has -->
+          <xsl:variable name="rows" select="count(ancestor::w:tr)" />
+          <xsl:variable name="cells" select="count(ancestor::w:tc)" />
+          <xsl:variable name="branches" select="count(ancestor::mc:AlternateContent)" />
+          <xsl:apply-templates mode="emptied" select="
+              .//w:tc[count(ancestor::w:tr) = $rows and count(ancestor::w:tc) = $cells
+                      and count(ancestor::mc:AlternateContent) = $branches]
+            | .//mc:AlternateContent[count(ancestor::w:tr) = $rows and count(ancestor::w:tc) = $cells
+                                     and count(ancestor::mc:AlternateContent) = $branches]
+                                    [.//w:tc[count(ancestor::w:tr) = $rows and count(ancestor::w:tc) = $cells]]" />
 
       </xsl:when>
 
@@ -182,6 +192,29 @@
         </xsl:copy>
       </xsl:otherwise>
     </xsl:choose>
+  </xsl:template>
+
+  <!-- A cell a control which goes leaves: its properties, and an empty paragraph -->
+  <xsl:template match="w:tc" mode="emptied">
+    <xsl:copy>
+      <xsl:copy-of select="@* | w:tcPr" />
+      <w:p />
+    </xsl:copy>
+  </xsl:template>
+
+  <!-- A cell-level mc:AlternateContent such a control leaves: each branch with the cells of its row, emptied -->
+  <xsl:template match="mc:AlternateContent" mode="emptied">
+    <xsl:copy>
+      <xsl:copy-of select="@*" />
+      <xsl:for-each select="mc:Choice | mc:Fallback">
+        <xsl:copy>
+          <xsl:copy-of select="@*" />
+          <xsl:apply-templates mode="emptied" select=".//w:tc[count(ancestor::w:tr) = count(current()/ancestor::w:tr)
+              and count(ancestor::w:tc) = count(current()/ancestor::w:tc)
+              and count(ancestor::mc:AlternateContent) = count(current()/ancestor::mc:AlternateContent)]" />
+        </xsl:copy>
+      </xsl:for-each>
+    </xsl:copy>
   </xsl:template>
 
 

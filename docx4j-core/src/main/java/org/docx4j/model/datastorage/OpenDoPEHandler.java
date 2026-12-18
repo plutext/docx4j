@@ -887,11 +887,11 @@ public class OpenDoPEHandler {
 				return conditionFalse(sdt);
 			} else {
 				log.debug("false");
-				return deletedKeepingTheCell(sdt); // effectively, delete
-				// Potentially slightly faster processing, since 
+				return deletedKeepingTheCells(sdt); // the control goes with its content, but for a cell-level control's cells
+				// Potentially slightly faster processing, since
 				// the conditionFalse sdt doesn't need to be created.
 				// The document is only slightly smaller, since conditionFalse sdt doesn't have a lot of content.
-				// A cell-level control leaves its cell, emptied (deletedKeepingTheCell); a block-level repeat
+				// A cell-level control leaves its cells, emptied (deletedKeepingTheCells); a block-level repeat
 				// item or condition which this leaves empty is dropped in its turn (dropControlsEmptied)
 			}
 
@@ -993,11 +993,9 @@ public class OpenDoPEHandler {
 	/**
 	 * Empties a control whose result is nothing (a repeat of zero items, a false condition), keeping
 	 * the shape a table asks of it: nothing where the control holds blocks or rows (OpenDoPEIntegrity
-	 * fixes a row with no cells), and an emptied cell where it holds a cell, since OpenDoPEIntegrity
-	 * could not restore that cell's tcPr.  A table in any branch of an mc:AlternateContent is found
-	 * (CR-021, ALL); where the control's content is itself a cell-level mc:AlternateContent kept whole
-	 * (CR-051 phase 2, preserve mode), each branch keeps its own cell, emptied, and the element stays,
-	 * so a save still writes every branch.
+	 * fixes a row with no cells), and its cells, emptied, where it holds cells, since OpenDoPEIntegrity
+	 * could neither restore a cell's tcPr nor know how many cells there were (emptiedCells).
+	 * A table in any branch of an mc:AlternateContent is found (CR-021, ALL).
 	 */
 	static void emptyKeepingTableShape(SdtElement sdt) {
 		List<Object> content = sdt.getSdtContent().getContent();
@@ -1015,24 +1013,9 @@ public class OpenDoPEHandler {
 			content.clear();
 
 		} else if (/* contains cell level stuff */ tableObjectFinder.result instanceof Tc) {
-			Object first = content.isEmpty() ? null : XmlUtils.unwrap(content.get(0));
-			if (first instanceof org.docx4j.mce.AlternateContent) {
-				// a cell-level element kept whole: each branch's cell emptied in place
-				org.docx4j.mce.AlternateContent ac = (org.docx4j.mce.AlternateContent) first;
-				for (Object branch : McSelection.branches(ac, McMode.ALL)) {
-					List<Object> branchContent = org.docx4j.jaxb.McSplice.contentOf(branch);
-					TableObjectFinder inBranch = new TableObjectFinder();
-					new TraversalUtil(branchContent, inBranch, McMode.ALL);
-					branchContent.clear();
-					if (inBranch.result instanceof Tc) branchContent.add(emptied((Tc) inBranch.result));
-				}
-				content.clear();
-				content.add(ac);
-			} else {
-				Tc tc = emptied((Tc) tableObjectFinder.result);
-				content.clear();
-				content.add(tc);
-			}
+			List<Object> cells = emptiedCells(content);
+			content.clear();
+			content.addAll(cells);
 
 		} else /* should not happen */ {
 			log.error("unexpected encountered " + tableObjectFinder.result.getClass().getName());
@@ -1040,14 +1023,48 @@ public class OpenDoPEHandler {
 	}
 
 	/**
-	 * Without the reverter, what a false condition or a repeat of no items leaves: nothing, but for a cell-level
-	 * control (a w:sdt in a w:tr, around a w:tc), which leaves its cell, emptied, its tcPr kept.  Deleted with the
-	 * control, the cell left its row a cell short, and the cells after it under the wrong columns; OpenDoPEIntegrity,
-	 * which gives a cell to a row-level control left with none, never saw the control.  The row is the one the
-	 * reverter's path gives once RemovalHandler has taken the od:resultConditionFalse (od:resultRepeatZero) control
-	 * away.
+	 * The cells in a cell-level control's content, each emptied (its tcPr kept), in their order: every cell,
+	 * not only the first, so the row keeps a cell for each the template gives it (until 17.3.10 a control
+	 * around two cells left one, and the row was a cell short).  A cell in a nested cell-level control or
+	 * w:customXml is taken out of it, since the outer control's result is nothing and the nested one is not
+	 * evaluated.  A cell-level mc:AlternateContent kept whole (CR-051 phase 2, preserve mode) stays, each
+	 * branch holding its own cells, emptied, so a save still writes every branch.  Anything else at cell
+	 * level (a bookmark, say) goes, as it did.
 	 */
-	private static List<Object> deletedKeepingTheCell(Object sdt) {
+	private static List<Object> emptiedCells(List<Object> content) {
+		List<Object> cells = new ArrayList<Object>();
+		for (Object o : content) {
+			Object unwrapped = XmlUtils.unwrap(o);
+			if (unwrapped instanceof Tc) {
+				emptied((Tc) unwrapped);
+				cells.add(o);
+			} else if (unwrapped instanceof org.docx4j.mce.AlternateContent) {
+				for (Object branch : McSelection.branches((org.docx4j.mce.AlternateContent) unwrapped, McMode.ALL)) {
+					List<Object> branchContent = org.docx4j.jaxb.McSplice.contentOf(branch);
+					List<Object> branchCells = emptiedCells(branchContent);
+					branchContent.clear();
+					branchContent.addAll(branchCells);
+				}
+				cells.add(o);
+			} else if (unwrapped instanceof SdtElement) {
+				SdtContent nested = ((SdtElement) unwrapped).getSdtContent();
+				if (nested != null) cells.addAll(emptiedCells(nested.getContent()));
+			} else if (unwrapped instanceof org.docx4j.wml.CTCustomXmlCell) {
+				cells.addAll(emptiedCells(((org.docx4j.wml.CTCustomXmlCell) unwrapped).getContent()));
+			}
+		}
+		return cells;
+	}
+
+	/**
+	 * Without the reverter, what a false condition or a repeat of no items leaves: nothing, but for a cell-level
+	 * control (a w:sdt in a w:tr, around one or more w:tc), which leaves its cells, emptied, their tcPr kept.
+	 * Deleted with the control, the cells left their row short, and the cells after them under the wrong columns;
+	 * OpenDoPEIntegrity, which gives a cell to a row-level control left with none, never saw the control.  The row
+	 * is the one the reverter's path gives once RemovalHandler has taken the od:resultConditionFalse
+	 * (od:resultRepeatZero) control away.
+	 */
+	private static List<Object> deletedKeepingTheCells(Object sdt) {
 		List<Object> newContent = new ArrayList<Object>();
 		if (sdt instanceof org.docx4j.wml.CTSdtCell) {
 			SdtElement control = (SdtElement) sdt;
@@ -1386,9 +1403,9 @@ public class OpenDoPEHandler {
 				// Change tag to od:resultRepeatZero=id
 				return repeatZero(sdt);
 			} else {
-				return deletedKeepingTheCell(sdt); // effectively, delete
+				return deletedKeepingTheCells(sdt); // the control goes with its content, but for a cell-level control's cells
 				// The document is only slightly smaller, since the repeatZero sdt doesn't have a lot of content.
-				// A cell-level control leaves its cell, emptied (deletedKeepingTheCell)
+				// A cell-level control leaves its cells, emptied (deletedKeepingTheCells)
 			}
 		}
 
