@@ -5350,6 +5350,12 @@ public final class WordLayoutFixups {
 				moved += h;
 			}
 			for (Element b : above) parent.insertBefore(b, tbl);
+			/* The paragraphs laid in the gap are the table's anchor and what follows it, and Word starts a table
+			 * on its anchor's page: where the table does not fit below them, they go to the next page with it,
+			 * and the table is tblpY below that page's top (inFlowKeptWithTable).  @since 17.3.10 */
+			for (Element b : above) {
+				if (isFo(b, "block")) inFlowKeptWithTable(b);
+			}
 			remainder = y - moved;
 			// the first block still after the table: a text paragraph fills the rest of the
 			// gap with its lines in Word (the empties moved, or not: 3229's 339pt offset was
@@ -5381,6 +5387,7 @@ public final class WordLayoutFixups {
 			blank.setAttribute("font-size", "0.1pt");
 			blank.setAttribute("line-height", "0pt");
 			spacer.appendChild(blank);
+			inFlowKeptWithTable(spacer);
 			parent.insertBefore(spacer, tbl);
 		} else if (remainder < -0.05) {
 			// negative: Word pulls the table up into the preceding paragraph, whose lines
@@ -5438,6 +5445,22 @@ public final class WordLayoutFixups {
 					+ remainder + "pt of gap kept");
 		}
 		return y < 0 ? -1 : moved;
+	}
+
+	/**
+	 * Keeps a block {@link #inFlowOffset} lays above a floating table left in the flow - an empty paragraph moved into
+	 * the gap {@code w:tblpY} leaves, or the spacer that stands for the rest of it - on the table's page.  Word measures
+	 * {@code tblpY} from the top of the anchor paragraph, the one after the table, and the table starts on that
+	 * paragraph's page: a table that does not fit below its anchor at a page's foot takes the anchor to the next page,
+	 * where it is {@code tblpY} below the body's top.  Left free, the page broke between the gap and the table, the
+	 * gap spent at the foot of one page and the table at the very top of the next.  Measured on a bench document
+	 * (Word for Mac's PDF): a table at {@code tblpY} 20.1pt whose 13.8pt anchor line and 6.3pt of gap ended 1.3pt
+	 * above the body's foot; Word's first row is 20.0pt lower on the next page than docx4j's was, at the body's top.
+	 * @since 17.3.10
+	 */
+	private static void inFlowKeptWithTable(Element block) {
+		block.setAttribute("keep-with-next.within-page", "always");
+		block.setAttribute("keep-with-next.within-column", "always");
 	}
 
 	/**

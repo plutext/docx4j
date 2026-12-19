@@ -20,6 +20,8 @@ Adriano Meledina
 
 Claude Opus 5.5
 
+Claude Fable 5.2
+
 
 Changes in Version 17.3.10
 --------------------------
@@ -31,6 +33,7 @@ Changes in Version 17.3.10
 
 ### PDF output
 - On Apache FOP 2.12 in place of the docx4j FO renderer (the module README's recipe), PDF output works again: in 17.3.9 every conversion failed with `NoClassDefFoundError: org/apache/fop/fonts/ExactAdvances`. The `-Papache-fop` build compiles again too.
+- A floating table as wide as the column that goes to the top of a page keeps its `w:tblpY` there, as in Word: the gap had been left at the foot of the page before, the table (and the pages after it) that much too high.
 
 
 
