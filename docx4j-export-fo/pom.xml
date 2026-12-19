@@ -404,6 +404,22 @@
 				<fo.renderer.events.artifactId>fop-events</fo.renderer.events.artifactId>
 				<fo.renderer.version>2.12</fo.renderer.version>
 			</properties>
+			<build>
+				<plugins>
+					<!-- ExactWordWidthsLazyFont implements the docx4j FO renderer's
+					     org.apache.fop.fonts.ExactAdvances, which Apache FOP lacks; it is loaded
+					     only by name (WordWidthsLazyFont.create), so the module builds without it. -->
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-compiler-plugin</artifactId>
+						<configuration>
+							<excludes>
+								<exclude>org/docx4j/fop/fonts/ExactWordWidthsLazyFont.java</exclude>
+							</excludes>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
 		</profile>
 	</profiles>
 </project>

@@ -68,7 +68,7 @@ public class WordWidthsFontCollection implements FontCollection {
 			boolean advanced = useComplexScripts && configFontInfo.getAdvanced();
 
 			LazyFont font = WordGlyphWidths.isEnabled()
-					? new WordWidthsLazyFont(configFontInfo, uriResolver, advanced)
+					? WordWidthsLazyFont.create(configFontInfo, uriResolver, advanced)
 					: new LazyFont(configFontInfo, uriResolver, advanced);
 			fontInfo.addMetrics(internalName, font);
 
