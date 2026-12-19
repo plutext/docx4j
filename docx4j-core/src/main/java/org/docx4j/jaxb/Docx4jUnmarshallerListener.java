@@ -169,7 +169,7 @@ public class Docx4jUnmarshallerListener extends Unmarshaller.Listener {
 		}
 		// CR-091: an mc:AlternateContent in run properties resolved as its unmarshal ends, over the properties read
 		// before it, and none left as the run properties' ends
-		McRunProperties.afterUnmarshal(target, parent, mainPart);
+		McRunProperties.afterUnmarshal(target, parent);
 //		else if (log.isDebugEnabled() 
 //				) {
 //

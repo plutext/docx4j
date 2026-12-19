@@ -31,6 +31,9 @@ Changes in Version 17.3.10
 - A false condition or a repeat of no items around two or more table cells leaves every one of them, emptied, with the reverter or without; only one was left, and the row was a cell short for each of the others.
 - With `docx4j.jaxb.mc.onLoad=preserve`, a document with a content control directly in an `mc:Choice` or `mc:Fallback` now binds on the default (XSLT) path, where it failed with "Problems ensuring integrity". `XmlUtils.prepareJAXBResult` binds such a control as a part's unmarshal does.
 
+### Reading documents
+- An `mc:AlternateContent` in run properties whose branch gives a property twice is read as Word reads it in every part (styles, the defaults, headers, footnotes, numbering) and in a tracked change's original: the later wins and two `w:rFonts` merge. Outside the main document part the later `w:rFonts` had replaced the earlier, and a tracked original kept both copies (CR-091).
+
 ### PDF output
 - On Apache FOP 2.12 in place of the docx4j FO renderer (the module README's recipe), PDF output works again: in 17.3.9 every conversion failed with `NoClassDefFoundError: org/apache/fop/fonts/ExactAdvances`. The `-Papache-fop` build compiles again too.
 - A floating table as wide as the column that goes to the top of a page keeps its `w:tblpY` there, as in Word: the gap had been left at the foot of the page before, the table (and the pages after it) that much too high.

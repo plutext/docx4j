@@ -4,7 +4,9 @@ Status: ACCEPTED 2026-11-28 (Jason: "D1 to D4 as recommended"): D1 (a) REQ-302, 
 in both load modes, D4 (a) a public method; D5 settled by the Word round symex4 (the later in document order wins); D6, a
 single property in `RPr` and `ParaRPr` (Jason: "make it a single property").
 Phase 0 (the measurements) done 2026-11-28. Phase 1 done 2026-11-28 (§10): the schema, the resolution and its public
-method, the preprocessor, 12 tests with Word's own mcvanish1 round among them. Proposed the same day, drafted on Jason's word ("address the font-setting
+method, the preprocessor, 12 tests with Word's own mcvanish1 round among them. Phase 3 done 2026-12-20 (§10.2; Jason:
+"fix both  as a narrow CR-091 change, but first do the word round"): a property a branch gives twice read as Word reads
+it in every part and in the tracked originals, measured by core-ts's check 86 and the round reparts-w1. Proposed the same day, drafted on Jason's word ("address the font-setting
 problem"; "how about altering the xsd"; on resolving at every load, "fair enough"). Found while fixing the text model's
 loss of Word's emoji (CR-046 §11, same day).
 
@@ -176,6 +178,8 @@ rule); the text model (CR-046), which reads the resolved properties.
   element where the schema doesn't admit it.
 - **Phase 2: hand-offs**, through the portfolio: the WD (0.105's REQ-302 NOTE); docx4j-core-ts and docx4j-python, which
   meet the same markup; docx4j-generated-objects-ts and docx4j-xsdata, which mirror `wml.xsd`.
+- **Phase 3: a branch's repeats as Word reads them** (§10.2), after core-ts's check 86 measured §10.1's items 4 and 5
+  and the round reparts-w1 measured a property given twice outside a run of the main document part. 2026-12-20.
 
 ## 6. Tests
 
@@ -279,3 +283,41 @@ round for the WD, the portfolio's mcvanish1, `w:vanish`, `w:caps` and `w:smallCa
 mark's and styles' run properties, its two files in `docx4j-core-tests/src/test/resources/mc-rpr/` and Word's answers,
 from its PDF and its save, as the expected text); docx4j-core-tests 2,772 pass before that one; docx4j-export-fo-tests
 1,099.
+
+### 10.2 Phase 3: a branch's repeats as Word reads them, 20 December 2026
+
+§10.1's items 4 and 5 were built without Word. Jason asked core-ts to measure them ("CR-091.2's two unmeasured choices:
+measure them"). Its check 86 (six files, Word 16.0.20326.20440, 20 December 2026; core-ts CR-034 §2.2) agreed with
+docx4j in every case but two. P5 is a character style whose branch gives `w:rFonts` twice: Word merges them, and docx4j
+kept the later, `RepeatedChildren` merging only in the main document part. P6 is a tracked original whose branch gives
+`w:color` twice: Word's save writes one, the later, and docx4j kept both, the list form taking the branch's children as
+they came. Jason: "fix both  as a narrow CR-091 change, but first do the word round".
+
+- **Measured.** The round reparts-w1 (docx4j-76; 7 files; Word 16.0.20326.20440, bridge 958f35f, 20 December 2026; all
+  silent; read from Word's saves, and confirmed in its PDFs by the face drawn and the indents) gives a property twice,
+  plainly and in a branch, in a character and a paragraph style, the defaults, a header, a footnote, a numbering level,
+  a run's and a mark's tracked original, a tracked original's paragraph properties and a mark's own `w:rPr`. Word reads
+  every one as it reads a run's in the main document part: two `w:rFonts`, `w:ind` or `w:spacing` merge, and the later
+  `w:color` wins.
+- **The change.** `McRunProperties` reads a branch the same way in every part. A property the branch gives twice is
+  read as Word reads it, the later winning and a `w:rFonts` merged over the earlier, in a run's run properties and in a
+  mark's; and a branch's `w:rFonts` is merged over one read before the element in every part, a mark's included. In the
+  two list forms, a property the branch's children give twice is put once, at the later's place, a `w:rFonts` merged.
+  The list's own items, outside the element, are left as they were. The listener hook loses its part argument.
+- **Inferred, not measured:** a branch's `w:rFonts` merged over a plain one read before the element, outside the main
+  document part or in a mark's. symex4 measured it in a run of the main document part, and reparts-w1 found Word's
+  rule the same in every part for each shape it tried.
+- **Left to CR-079:** a property given twice plainly, outside any element. Word merges it in every part reparts-w1
+  tried (S1, S3, D1, H1, H3, F1, F3, L1, T1, T3, T5, T6); docx4j merges only in the main document part
+  (`RepeatedChildren`), and there not a mark's `w:rFonts` (T6) nor a tracked original's list (T1, T3). Jason's call.
+- **The preprocessor's path.** The six check 86 files with an element JAXB rejects added to the document and to the
+  styles, so that both parts are read through `mc-preprocessor.xslt` and a binder, in both load modes: the same answers
+  as the fast path, the stylesheet keeping a nested element where it is. core-ts's resolving load lost a prefix
+  declared on the outer element (its N1, N3, N6, N9, M1); docx4j's doesn't.
+- An aside: Word's save writes a `w:cs` of Times New Roman into the defaults' `w:rFonts` where the source gave none
+  (rp2, rp3). Not a repeat.
+- With the change, docx4j reads the ten branch cases of the two rounds as Word does (P5, P6, S2, S4, D2, H2, F2, L2,
+  T2, T4); 17.3.9 read all ten otherwise. Its other answers to the 13 files are unchanged.
+- **Tests.** `McRunPropertiesTest` 14: `branchRepeatsInEveryPart` (P5's shape; reparts-w1's S2, S4, D2, H2 and L2; a
+  style's plain `w:rFonts` and then a branch's) and `branchRepeatsInTrackedOriginals` (P6, T2, T4). docx4j-core-tests
+  3,612 run, 0 failures (53 skipped); docx4j-export-fo-tests 1,478, 0 failures (4 skipped).

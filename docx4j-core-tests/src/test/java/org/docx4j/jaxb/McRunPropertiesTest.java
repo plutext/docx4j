@@ -36,8 +36,12 @@ import org.docx4j.model.text.Texts;
 import org.docx4j.openpackaging.contenttype.ContentTypes;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.JaxbXmlPartXPathAware;
+import org.docx4j.openpackaging.parts.WordprocessingML.HeaderPart;
+import org.docx4j.openpackaging.parts.WordprocessingML.NumberingDefinitionsPart;
 import org.docx4j.openpackaging.parts.relationships.Namespaces;
 import org.docx4j.wml.Color;
+import org.docx4j.wml.Hdr;
+import org.docx4j.wml.Numbering;
 import org.docx4j.wml.P;
 import org.docx4j.wml.R;
 import org.docx4j.wml.RFonts;
@@ -268,6 +272,95 @@ public class McRunPropertiesTest {
 		RFonts merged = r(pkg, 1).getRPr().getRFonts();
 		assertEquals("A", merged.getAscii());
 		assertEquals("C", merged.getCs());
+	}
+
+	private static final String TWO_FONTS = "<w:rFonts w:ascii=\"Courier New\" w:hAnsi=\"Courier New\"/><w:rFonts w:eastAsia=\"MS Mincho\"/>";
+	private static final String TWO_COLOURS = "<w:color w:val=\"FF0000\"/><w:color w:val=\"00B050\"/>";
+
+	private static void assertMerged(String where, RFonts f) {
+		assertEquals(where, "Courier New", f.getAscii());
+		assertEquals(where, "Courier New", f.getHAnsi());
+		assertEquals(where, "MS Mincho", f.getEastAsia());
+	}
+
+	/**
+	 * A property the branch gives twice, in parts other than the main document part: Word's reading in every part, the
+	 * later colour, the two w:rFonts merged. check 86's P5 (core-ts, a character style) and round reparts-w1's S2, S4,
+	 * D2, H2 and L2 (a character and a paragraph style, the defaults, a header, a numbering level), Word
+	 * 16.0.20326.20440, 20 December 2026, from Word's saves and PDFs. A branch's w:rFonts merged over a plain one read
+	 * before it, in a style: Word's rule in the main document part (symex4) and, for a repeat, in every part.
+	 */
+	@Test
+	public void branchRepeatsInEveryPart() throws Exception {
+		String styles = "<w:docDefaults><w:rPrDefault><w:rPr>" + ac("w14", TWO_FONTS + TWO_COLOURS, "<w:color w:val=\"0070C0\"/>")
+				+ "<w:sz w:val=\"22\"/></w:rPr></w:rPrDefault></w:docDefaults>"
+				+ "<w:style w:type=\"character\" w:styleId=\"CharBranch\"><w:name w:val=\"CharBranch\"/><w:rPr>"
+				+ ac("w14", TWO_FONTS + TWO_COLOURS, "<w:color w:val=\"0070C0\"/>") + "</w:rPr></w:style>"
+				+ "<w:style w:type=\"paragraph\" w:styleId=\"ParaBranch\"><w:name w:val=\"ParaBranch\"/><w:rPr>"
+				+ ac("w14", TWO_FONTS + TWO_COLOURS, "<w:color w:val=\"0070C0\"/>") + "</w:rPr></w:style>"
+				+ "<w:style w:type=\"character\" w:styleId=\"PlainThenBranch\"><w:name w:val=\"PlainThenBranch\"/><w:rPr>"
+				+ "<w:rFonts w:ascii=\"Courier New\" w:hAnsi=\"Courier New\"/>" + ac("w14", "<w:rFonts w:eastAsia=\"MS Mincho\"/>", "") + "</w:rPr></w:style>";
+		String header = "<w:p>" + run(ac("w14", TWO_FONTS + TWO_COLOURS, "<w:color w:val=\"0070C0\"/>"), "H2") + "</w:p>";
+		String numbering = "<w:abstractNum w:abstractNumId=\"1\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/>"
+				+ "<w:lvlText w:val=\"%1.\"/><w:rPr>" + ac("w14", TWO_FONTS + TWO_COLOURS, "<w:color w:val=\"0070C0\"/>") + "</w:rPr></w:lvl></w:abstractNum>"
+				+ "<w:num w:numId=\"2\"><w:abstractNumId w:val=\"1\"/></w:num>";
+		WordprocessingMLPackage pkg = McProbeDocx.body("<w:p><w:r><w:t>body</w:t></w:r></w:p>")
+				.part("styles.xml", ContentTypes.WORDPROCESSINGML_STYLES, Namespaces.STYLES, "rIdS", "w:styles", styles)
+				.part("header1.xml", ContentTypes.WORDPROCESSINGML_HEADER, Namespaces.HEADER, "rIdH", "w:hdr", header)
+				.part("numbering.xml", ContentTypes.WORDPROCESSINGML_NUMBERING, Namespaces.NUMBERING, "rIdN", "w:numbering", numbering).load();
+
+		Styles s = pkg.getMainDocumentPart().getStyleDefinitionsPart().getJaxbElement();
+		RPr defaults = s.getDocDefaults().getRPrDefault().getRPr();
+		assertMerged("D2", defaults.getRFonts());
+		assertEquals("D2", "00B050", defaults.getColor().getVal());
+		for (Style style : s.getStyle()) {
+			if (style.getStyleId().matches("(Char|Para)Branch")) {
+				assertMerged(style.getStyleId(), style.getRPr().getRFonts());
+				assertEquals(style.getStyleId(), "00B050", style.getRPr().getColor().getVal());
+			}
+			if ("PlainThenBranch".equals(style.getStyleId())) assertMerged("PlainThenBranch", style.getRPr().getRFonts());
+		}
+
+		Hdr hdr = ((HeaderPart) pkg.getMainDocumentPart().getRelationshipsPart().getPart("rIdH")).getJaxbElement();
+		RPr h2 = ((R) XmlUtils.unwrap(((P) hdr.getContent().get(0)).getContent().get(0))).getRPr();
+		assertMerged("H2", h2.getRFonts());
+		assertEquals("H2", "00B050", h2.getColor().getVal());
+
+		Numbering n = ((NumberingDefinitionsPart) pkg.getMainDocumentPart().getRelationshipsPart().getPart("rIdN")).getJaxbElement();
+		RPr l2 = n.getAbstractNum().get(0).getLvl().get(0).getRPr();
+		assertMerged("L2", l2.getRFonts());
+		assertEquals("L2", "00B050", l2.getColor().getVal());
+	}
+
+	/**
+	 * A property the branch gives twice in a tracked change's original, a list form: once, as Word's save writes it, the
+	 * later colour and the two w:rFonts merged. check 86's P6 (core-ts) and round reparts-w1's T2 and T4 (a run's
+	 * original and a mark's), Word 16.0.20326.20440, 20 December 2026, from Word's saves.
+	 */
+	@Test
+	public void branchRepeatsInTrackedOriginals() throws Exception {
+		String change = "<w:rPrChange w:id=\"%d\" w:author=\"Probe\" w:date=\"2026-12-20T00:00:00Z\"><w:rPr>%s</w:rPr></w:rPrChange>";
+		WordprocessingMLPackage pkg = McProbeDocx.body(
+				"<w:p>" + run("<w:i/>" + String.format(change, 1, ac("w14", TWO_COLOURS, "<w:color w:val=\"0070C0\"/>")), "P6") + "</w:p>"
+				+ "<w:p>" + run("<w:i/>" + String.format(change, 2, ac("w14", TWO_FONTS, "")), "T2") + "</w:p>"
+				+ "<w:p><w:pPr><w:rPr><w:i/>" + String.format(change, 3, ac("w14", TWO_FONTS + TWO_COLOURS, "<w:color w:val=\"0070C0\"/>"))
+				+ "</w:rPr></w:pPr><w:r><w:t>T4</w:t></w:r></w:p>").load();
+		String p6 = xml(p(pkg, 0)), t2 = xml(p(pkg, 1)), t4 = xml(p(pkg, 2));
+		String once = "<w:rFonts w:ascii=\"Courier New\" w:hAnsi=\"Courier New\" w:eastAsia=\"MS Mincho\"/>";
+		assertEquals(p6, 1, count(p6, "<w:color "));
+		assertTrue(p6, p6.contains("<w:color w:val=\"00B050\"/>"));
+		assertEquals(t2, 1, count(t2, "<w:rFonts "));
+		assertTrue(t2, t2.contains(once));
+		assertEquals(t4, 1, count(t4, "<w:rFonts "));
+		assertEquals(t4, 1, count(t4, "<w:color "));
+		assertTrue(t4, t4.contains(once) && t4.contains("<w:color w:val=\"00B050\"/>"));
+		assertFalse(t4, (p6 + t2 + t4).contains("AlternateContent"));
+	}
+
+	private static int count(String s, String of) {
+		int n = 0;
+		for (int at = s.indexOf(of); at >= 0; at = s.indexOf(of, at + 1)) n++;
+		return n;
 	}
 
 	/**

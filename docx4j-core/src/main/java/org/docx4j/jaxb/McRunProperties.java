@@ -29,7 +29,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import javax.xml.namespace.QName;
+
 import jakarta.xml.bind.JAXBElement;
+import jakarta.xml.bind.JAXBIntrospector;
 import jakarta.xml.bind.Marshaller;
 import jakarta.xml.bind.Unmarshaller;
 import jakarta.xml.bind.annotation.XmlType;
@@ -65,6 +68,11 @@ import org.w3c.dom.Element;
  * the branch's children replace the element in place.  A loaded document's run properties therefore hold no element,
  * and a save writes the selected branch's properties plainly, as Word's own save does.</p>
  *
+ * <p>A property the branch gives twice is read as Word reads it in every part and in the list forms: the later wins,
+ * and a {@code w:rFonts} is merged over the earlier, as is a branch's {@code w:rFonts} over one read before the
+ * element, in a run's run properties or a mark's (the Word bridge's check 86 and round reparts-w1, 20 December
+ * 2026).  A property given twice plainly, outside any element, is CR-079's ({@link RepeatedChildren}).</p>
+ *
  * <p>Where a part is read through the preprocessor and a binder, the Choice's {@code Requires} prefixes are matched
  * through docx4j's conventional prefix table, the source's bindings not yet being recorded when the element is
  * resolved; and the binder's DOM keeps the element, as it keeps CR-051's.</p>
@@ -99,13 +107,13 @@ public final class McRunProperties {
 	 */
 	public static void resolve(Object runProperties) {
 		if (!(runProperties instanceof RPr || runProperties instanceof ParaRPr)) {
-			replaceInList(runProperties, false);
+			replaceInList(runProperties);
 			return;
 		}
 		AlternateContent ac = element(runProperties);
 		if (ac == null) return;
 		Set<String> before = writtenBefore(runProperties.getClass());
-		for (Map.Entry<RepeatedChildren.Accessor, Object> e : values(selectedChildren(ac), runProperties.getClass(), false).entrySet()) {
+		for (Map.Entry<RepeatedChildren.Accessor, Object> e : values(selectedChildren(ac), runProperties.getClass()).entrySet()) {
 			RepeatedChildren.Accessor a = e.getKey();
 			Object value = e.getValue();
 			try {
@@ -127,18 +135,16 @@ public final class McRunProperties {
 
 	/**
 	 * For an unmarshal listener's {@code afterUnmarshal}: an element in run properties resolved as its own unmarshal
-	 * ends, and run properties left with none as theirs ends.
-	 *
-	 * @param mainPart whether a repeated {@code w:rFonts} is merged, as CR-079 reads the main document part's
+	 * ends, and run properties left with none as theirs ends.  The same in every part.
 	 */
-	static void afterUnmarshal(Object target, Object parent, boolean mainPart) {
+	static void afterUnmarshal(Object target, Object parent) {
 		if (target instanceof AlternateContent) {
 			Object container = parent != null ? parent : ((AlternateContent) target).getParent();
-			if (container instanceof RPr || container instanceof ParaRPr) apply((AlternateContent) target, container, mainPart);
+			if (container instanceof RPr || container instanceof ParaRPr) apply((AlternateContent) target, container);
 		} else if (target instanceof RPr || target instanceof ParaRPr) {
 			removeElement(target);
 		} else if (isRunProperties(target)) {
-			replaceInList(target, mainPart);
+			replaceInList(target);
 		}
 	}
 
@@ -185,16 +191,16 @@ public final class McRunProperties {
 
 	/**
 	 * On load, the selected branch's properties set over what the target holds (the properties read before the
-	 * element), a {@code w:rFonts} in the main document part merged over the earlier as CR-079 merges a repeated one.
+	 * element), a {@code w:rFonts} merged over the earlier, as Word merges one given twice.
 	 */
-	private static void apply(AlternateContent ac, Object target, boolean mainPart) {
+	private static void apply(AlternateContent ac, Object target) {
 		List<Object> children = selectedChildren(ac);
 		if (children.isEmpty()) return;
-		for (Map.Entry<RepeatedChildren.Accessor, Object> e : values(children, target.getClass(), mainPart).entrySet()) {
+		for (Map.Entry<RepeatedChildren.Accessor, Object> e : values(children, target.getClass()).entrySet()) {
 			RepeatedChildren.Accessor a = e.getKey();
 			Object value = e.getValue();
 			try {
-				if (mainPart && a.getter.invoke(target) != null) RepeatedChildren.repeated(value, target);
+				mergeFonts(value, a.getter.invoke(target));
 				set(target, a, value);
 			} catch (ReflectiveOperationException ex) {
 				log.warn("Couldn't apply " + a.getter.getName() + " from an mc:AlternateContent in a " + target.getClass().getSimpleName() + ": " + ex);
@@ -207,13 +213,18 @@ public final class McRunProperties {
 		a.setter.invoke(target, value);
 	}
 
+	/** A {@code w:rFonts} given after another: the earlier's fonts kept where the later names none (WD REQ-322). */
+	private static void mergeFonts(Object later, Object earlier) {
+		if (later instanceof RFonts && earlier instanceof RFonts && later != earlier) RepeatedChildren.merge(earlier, later);
+	}
+
 	/**
 	 * Each property the branch gives, by the accessor that sets it. Children that are objects each of a type only one
 	 * property takes ({@code w:rFonts}, {@code w:color}: Word's emoji pair) are taken as they are; otherwise the branch
 	 * is read through JAXB as run properties of the target's class, which names each child by its element, and resolves
-	 * an element nested in the branch and merges a property the branch repeats as a load would.
+	 * an element nested in the branch and merges a property the branch repeats as Word does.
 	 */
-	private static Map<RepeatedChildren.Accessor, Object> values(List<Object> children, Class<?> c, boolean mainPart) {
+	private static Map<RepeatedChildren.Accessor, Object> values(List<Object> children, Class<?> c) {
 		Map<Class<?>, RepeatedChildren.Accessor> byType = uniqueByType(c);
 		Map<RepeatedChildren.Accessor, Object> values = new LinkedHashMap<RepeatedChildren.Accessor, Object>();
 		boolean direct = true;
@@ -227,7 +238,7 @@ public final class McRunProperties {
 		}
 		if (direct) return values;
 		values.clear();
-		Object fresh = read(children, c, mainPart);
+		Object fresh = read(children, c);
 		if (fresh == null) return values;
 		for (RepeatedChildren.Accessor a : properties(c)) {
 			try {
@@ -283,10 +294,11 @@ public final class McRunProperties {
 
 	/**
 	 * The branch's children read through JAXB as run properties of this class, from a {@code w:rPr} holding them, with
-	 * this class's listener: an element nested in the branch is resolved, and a property the branch repeats merged in
-	 * the main document part, as a load would.
+	 * this class's listener: an element nested in the branch is resolved, and a property the branch repeats is read as
+	 * Word reads it, the later winning, a {@code w:rFonts} merged over the earlier (in a list form, by
+	 * {@link #replaceInList}).
 	 */
-	private static Object read(List<Object> children, Class<?> c, boolean mainPart) {
+	private static Object read(List<Object> children, Class<?> c) {
 		try {
 			Document doc = XmlUtils.getNewDocumentBuilder().newDocument();
 			Element wrapper = doc.createElementNS(Namespaces.NS_WORD12, "w:rPr");
@@ -308,8 +320,10 @@ public final class McRunProperties {
 			u.setListener(new Unmarshaller.Listener() {
 				@Override
 				public void afterUnmarshal(Object target, Object parent) {
-					if (mainPart) RepeatedChildren.repeated(target, parent);
-					McRunProperties.afterUnmarshal(target, parent, mainPart);
+					// as each child completes, its parent still holds the copy before it
+					if (target instanceof RFonts && parent instanceof RPr) mergeFonts(target, ((RPr) parent).getRFonts());
+					if (target instanceof RFonts && parent instanceof ParaRPr) mergeFonts(target, ((ParaRPr) parent).getRFonts());
+					McRunProperties.afterUnmarshal(target, parent);
 				}
 			});
 			return u.unmarshal(wrapper, c).getValue();
@@ -319,8 +333,12 @@ public final class McRunProperties {
 		}
 	}
 
-	/** In a list form, each element replaced in place by its selected branch's children, as that list's items. */
-	private static void replaceInList(Object props, boolean mainPart) {
+	/**
+	 * In a list form, each element replaced in place by its selected branch's children, as that list's items, a
+	 * property the branch gives twice once: the later, a {@code w:rFonts} merged over the earlier (Word's save, check 86
+	 * P6 and round reparts-w1).  The list's own items, outside the element, are left as they are.
+	 */
+	private static void replaceInList(Object props) {
 		List<Object> list = listForm(props);
 		if (list == null) return;
 		for (int i = 0; i < list.size(); i++) {
@@ -328,8 +346,8 @@ public final class McRunProperties {
 			List<Object> children = selectedChildren((AlternateContent) XmlUtils.unwrap(list.get(i)));
 			List<Object> items = Collections.emptyList();
 			if (!children.isEmpty()) {
-				Object fresh = read(children, props.getClass(), mainPart);
-				if (fresh != null) items = new ArrayList<Object>(listForm(fresh));
+				Object fresh = read(children, props.getClass());
+				if (fresh != null) items = onceEach(listForm(fresh));
 			}
 			list.remove(i);
 			for (Object item : items) {
@@ -339,5 +357,24 @@ public final class McRunProperties {
 			list.addAll(i, items);
 			i += items.size() - 1;
 		}
+	}
+
+	/** A list's items with each element name once, at its last place: the later copy, a {@code w:rFonts} merged over the earlier. */
+	private static List<Object> onceEach(List<Object> items) {
+		JAXBIntrospector names = Context.jc.createJAXBIntrospector();
+		Map<QName, Object> later = new HashMap<QName, Object>();
+		List<Object> kept = new ArrayList<Object>();
+		for (int i = items.size() - 1; i >= 0; i--) {
+			Object item = items.get(i);
+			QName name = names.getElementName(item);
+			Object after = name == null ? null : later.get(name);
+			if (after == null) {
+				if (name != null) later.put(name, item);
+				kept.add(0, item);
+			} else {
+				mergeFonts(XmlUtils.unwrap(after), XmlUtils.unwrap(item));
+			}
+		}
+		return kept;
 	}
 }
