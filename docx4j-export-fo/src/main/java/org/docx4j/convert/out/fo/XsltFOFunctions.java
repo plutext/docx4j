@@ -1724,14 +1724,14 @@ public class XsltFOFunctions {
 
 		if (org.docx4j.convert.out.fo.renderers.FORendererApacheFOP.isMathMLRendererAvailable()) {
 			try {
-				org.docx4j.convert.out.mathml.OmmlToMathML converter =
-						new org.docx4j.convert.out.mathml.OmmlToMathML();
+				org.docx4j.convert.out.mathml.OmmlToMathML converter = mathConverter(context);
 				Document mathDoc;
 				if (omml instanceof org.docx4j.math.CTOMathPara) {
 					mathDoc = converter.toMathMLDocument((org.docx4j.math.CTOMathPara) omml);
 				} else {
 					mathDoc = converter.toMathMLDocument((org.docx4j.math.CTOMath) omml);
 				}
+				addJEUclidNotations(mathDoc.getDocumentElement());
 				Element ifo = document.createElementNS(
 						"http://www.w3.org/1999/XSL/Format", "fo:instream-foreign-object");
 				ifo.appendChild(document.importNode(mathDoc.getDocumentElement(), true));
@@ -1749,6 +1749,87 @@ public class XsltFOFunctions {
 		}
 		return frag;
     }
+
+    /**
+     * Adapts the menclose notations JEuclid 3.1.14 cannot draw, so revisions are still drawn in PDF.
+     * JEuclid 3.1.14's Menclose implements only radical, longdiv, updiagonalstrike,
+     * downdiagonalstrike and actuarial (MathMLPdfTest records each notation's rendering): it logs
+     * "Unsupported notation" and lays the content out plain for both horizontalstrike and bottom.
+     * Word draws a horizontal strike for a deletion, but JEuclid cannot draw a horizontal line
+     * through arbitrary content (its mtable rowline draws only at row boundaries), so keep the
+     * standard horizontalstrike notation and put inside it the diagonal strikes JEuclid draws
+     * (updiagonalstrike downdiagonalstrike): the deleted part is crossed out in its revision
+     * colour.  For bottom (an inserted part's underline), wrap the content in a two-row table with
+     * a solid rowline and a zero-height second row: JEuclid draws that rowline as one continuous
+     * horizontal line, in the inherited mathcolor, with no underscore text character.
+     */
+    private static void addJEUclidNotations(Element math) {
+		String mml = org.docx4j.convert.out.mathml.OmmlToMathML.MML_NS;
+		NodeList encloses = math.getElementsByTagNameNS(mml, "menclose");
+		for (int i = 0; i < encloses.getLength(); i++) {
+			Element menclose = (Element) encloses.item(i);
+			String notation = menclose.getAttribute("notation");
+			if (notation.contains("horizontalstrike") && !notation.contains("downdiagonalstrike")) {
+				Element strike = menclose.getOwnerDocument().createElementNS(mml, "menclose");
+				strike.setAttribute("notation", "updiagonalstrike downdiagonalstrike");
+				while (menclose.getFirstChild() != null) {
+					strike.appendChild(menclose.getFirstChild());
+				}
+				menclose.appendChild(strike);
+			} else if (notation.contains("bottom") && !hasRowLineTable(menclose, mml)) {
+				org.w3c.dom.Document owner = menclose.getOwnerDocument();
+				Element table = owner.createElementNS(mml, "mtable");
+				table.setAttribute("rowlines", "solid");
+				table.setAttribute("columnlines", "none");
+				table.setAttribute("frame", "none");
+				table.setAttribute("framespacing", "0");
+				table.setAttribute("rowspacing", "0");
+				table.setAttribute("columnspacing", "0");
+
+				Element contentRow = owner.createElementNS(mml, "mtr");
+				Element contentCell = owner.createElementNS(mml, "mtd");
+				while (menclose.getFirstChild() != null) {
+					contentCell.appendChild(menclose.getFirstChild());
+				}
+				contentRow.appendChild(contentCell);
+				table.appendChild(contentRow);
+
+				Element lineRow = owner.createElementNS(mml, "mtr");
+				Element lineCell = owner.createElementNS(mml, "mtd");
+				Element space = owner.createElementNS(mml, "mspace");
+				space.setAttribute("width", "0");
+				space.setAttribute("height", "0");
+				space.setAttribute("depth", "0");
+				lineCell.appendChild(space);
+				lineRow.appendChild(lineCell);
+				table.appendChild(lineRow);
+
+				menclose.appendChild(table);
+			}
+		}
+    }
+
+    private static boolean hasRowLineTable(Element menclose, String mml) {
+		org.w3c.dom.Node child = menclose.getFirstChild();
+		return child instanceof Element && mml.equals(child.getNamespaceURI())
+				&& "mtable".equals(child.getLocalName())
+				&& "solid".equals(((Element) child).getAttribute("rowlines"));
+    }
+
+    /** The OMML converter set to this conversion's revision view and (where byAuthor) its authors' inks. */
+    private static org.docx4j.convert.out.mathml.OmmlToMathML mathConverter(FOConversionContext context) {
+		org.docx4j.convert.out.mathml.OmmlToMathML converter =
+				new org.docx4j.convert.out.mathml.OmmlToMathML();
+		if (context == null) {
+			return converter;
+		}
+		org.docx4j.convert.out.AbstractConversionSettings settings = context.getConversionSettings();
+		WordprocessingMLPackage pkg = context.getWmlPackage();
+		if (settings != null && settings.getOpcPackage() instanceof WordprocessingMLPackage) {
+			pkg = (WordprocessingMLPackage) settings.getOpcPackage();
+		}
+		return converter.configure(settings, pkg);
+	}
 
     /** Plain text of an OMath/OMathPara, for the no-renderer / failure fallback. */
     private static String mathText(Object omml) {

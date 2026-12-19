@@ -743,7 +743,7 @@
   <xsl:template match="w:moveFrom">
   	<del class="del">
   		<xsl:call-template name="revision-attributes"/>
-  		<xsl:apply-templates select=".//w:r"/>
+		<xsl:apply-templates select=".//w:r | .//m:oMathPara | .//m:oMath[not(ancestor::m:oMathPara)]"/>
   	</del>
   </xsl:template>  	
   

@@ -28,11 +28,14 @@ import org.docx4j.TraversalUtil;
 import org.docx4j.XmlUtils;
 import org.docx4j.jaxb.Context;
 import org.docx4j.jaxb.McMode;
+import org.docx4j.math.CTOMath;
+import org.docx4j.math.CTOMathPara;
 import org.docx4j.model.revisions.AuthorInks;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.utils.TraversalUtilVisitor;
 import org.docx4j.wml.BooleanDefaultTrue;
 import org.docx4j.wml.Color;
+import org.docx4j.wml.CTTrackChange;
 import org.docx4j.wml.ContentAccessor;
 import org.docx4j.wml.P;
 import org.docx4j.wml.R;
@@ -175,9 +178,14 @@ public class RevisionsAsRuns {
 		static final State NONE = new State(Revision.NONE, null);
 		final Revision revision;
 		final String author;
+		final CTTrackChange change;
 		State(Revision revision, String author) {
+			this(revision, author, null);
+		}
+		State(Revision revision, String author, CTTrackChange change) {
 			this.revision = revision;
 			this.author = author;
+			this.change = change;
 		}
 	}
 
@@ -331,6 +339,8 @@ public class RevisionsAsRuns {
 					content.add(i + 2, end);
 					i += 2;
 				}
+			} else if (v instanceof CTOMath || v instanceof CTOMathPara) {
+				markMath(v, state);
 			} else if (v instanceof SdtRun) {
 				if (((SdtRun) v).getSdtContent() != null) {
 					n += unwrap(((SdtRun) v).getSdtContent().getContent(), ((SdtRun) v).getSdtContent(), state, depth + 1,
@@ -497,15 +507,61 @@ public class RevisionsAsRuns {
 	}
 
 	private static State stateOf(Object o, Object v) {
-		String author = v instanceof org.docx4j.wml.CTTrackChange ? ((org.docx4j.wml.CTTrackChange) v).getAuthor() : null;
-		if (v instanceof RunIns) return new State(Revision.INSERTED, author);
-		if (v instanceof RunDel) return new State(Revision.DELETED, author);
+		String author = v instanceof CTTrackChange ? ((CTTrackChange) v).getAuthor() : null;
+		CTTrackChange change = v instanceof CTTrackChange ? (CTTrackChange) v : null;
+		if (v instanceof RunIns) return new State(Revision.INSERTED, author, change);
+		if (v instanceof RunDel) return new State(Revision.DELETED, author, change);
 		String name = o instanceof JAXBElement ? ((JAXBElement<?>) o).getName().getLocalPart() : null;
-		if ("ins".equals(name)) return new State(Revision.INSERTED, author);
-		if ("del".equals(name)) return new State(Revision.DELETED, author);
-		if ("moveFrom".equals(name)) return new State(Revision.MOVED_FROM, author);
-		if ("moveTo".equals(name)) return new State(Revision.MOVED_TO, author);
+		if ("ins".equals(name)) return new State(Revision.INSERTED, author, change);
+		if ("del".equals(name)) return new State(Revision.DELETED, author, change);
+		if ("moveFrom".equals(name)) return new State(Revision.MOVED_FROM, author, change);
+		if ("moveTo".equals(name)) return new State(Revision.MOVED_TO, author, change);
 		return State.NONE;
+	}
+
+	/**
+	 * An equation held by a revision is given a wrapper inside its {@code m:oMath} content, which
+	 * {@link org.docx4j.convert.out.mathml.OmmlToMathML} reads as the enclosing revision.  A move is
+	 * drawn as its deletion or insertion.  A paragraph-level wrapper holds the whole equation, which
+	 * the FO writers read as a run; this keeps the revision on the equation itself.
+	 */
+	private static void markMath(Object v, State state) {
+		if (state.revision == Revision.NONE) return;
+		boolean deleted = state.revision == Revision.DELETED || state.revision == Revision.MOVED_FROM;
+		if (v instanceof CTOMath) {
+			wrapMath((CTOMath) v, deleted, state);
+		} else if (v instanceof CTOMathPara) {
+			for (CTOMath oMath : ((CTOMathPara) v).getOMath()) {
+				wrapMath(oMath, deleted, state);
+			}
+		}
+	}
+
+	private static void wrapMath(CTOMath oMath, boolean deleted, State state) {
+		List<Object> content = oMath.getEGOMathElements();
+		if (content.isEmpty()) return;
+		CTTrackChange wrapper = deleted
+				? Context.getWmlObjectFactory().createRunDel()
+				: Context.getWmlObjectFactory().createRunIns();
+		wrapper.setAuthor(state.author != null ? state.author
+				: state.change != null ? state.change.getAuthor() : null);
+		if (state.change != null) {
+			wrapper.setId(state.change.getId());
+			wrapper.setDate(state.change.getDate());
+			wrapper.setDateUtc(state.change.getDateUtc());
+		}
+		List<Object> held = deleted
+				? ((RunDel) wrapper).getCustomXmlOrSmartTagOrSdt()
+				: ((RunIns) wrapper).getCustomXmlOrSmartTagOrSdt();
+		List<Object> move = new ArrayList<Object>(content);
+		content.clear();
+		held.addAll(move);
+		for (Object item : held) {
+			Object iv = XmlUtils.unwrap(item);
+			if (iv instanceof Child) ((Child) iv).setParent(wrapper);
+		}
+		if (wrapper instanceof Child) ((Child) wrapper).setParent(oMath);
+		content.add(wrapper);
 	}
 
 	/**
