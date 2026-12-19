@@ -100,7 +100,8 @@ public class WhitespaceTreatmentTest extends AbstractXSLFOTest {
 			Element b = (Element) blocks.item(i);
 			if (!b.getTextContent().contains("Indented by spaces")) continue;
 			found = true;
-			assertEquals("the leading spaces must be a leader, not text", "Indented by spaces",
+			// the zero-width space: the line may break after the leader, as Word's may after the spaces (17.3.10)
+			assertEquals("the leading spaces must be a leader, not text", "​Indented by spaces",
 					b.getTextContent());
 			org.w3c.dom.NodeList leaders = b.getElementsByTagNameNS(FO_NS, "leader");
 			assertEquals("one leader, of the width of the five spaces", 1, leaders.getLength());

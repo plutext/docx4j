@@ -9907,6 +9907,23 @@ public final class WordLayoutFixups {
 	 * <p>The empty-paragraph placeholder (&#xa7;2.5), whose whole content is one space, is
 	 * left alone: that space is the line, not an indent.</p>
 	 *
+	 * <p>Word may still break the line after that whitespace, and does where the word after it does not fit beside
+	 * it: the spaces keep the first line, and the word starts the second at the paragraph's indent.  Bench ndb
+	 * ee7b597379..e91ecb9efa (Word for Mac, markup inline): a 76.75pt cell with no margins holds an inserted
+	 * Calibri 12 space and then a deleted Arial 12 word 76.69pt wide; Word draws the word on the cell's second
+	 * line at the cell's edge (x 269.3, where the cell above, whose first word fits after its space, starts at
+	 * 272.0) and the row is three lines high (45.4pt), where the leader, which is no break opportunity, kept the
+	 * word on the first line past the cell's edge and the row at two (32.5pt).  So a zero-width space follows the
+	 * leader where text follows it, as after an inline picture ({@link #breakAfterInlinePictures}).  A word too
+	 * long for any line is still broken where it was (what Word does with one after a leading space is not
+	 * measured), and so is whitespace before a picture.  @since 17.3.10</p>
+	 *
+	 * <p>Not in a face whose U+200B has an advance: Consolas, like most monospaced faces (Inconsolata, Noto Mono,
+	 * Droid Sans Mono), maps it to a glyph a whole cell wide (1126 of 2048 units), and the renderer measures a
+	 * space by its glyph where the face has one.  Corpus real2 8695, gate x916: a code paragraph's lines after a
+	 * {@code w:br}, in Consolas 11, each gained 6.05pt, which showed at the end of the run (a gap before the next
+	 * run where Word has none), 37 lines.  There the whitespace stays no break opportunity, as it was.</p>
+	 *
 	 * @since 17.1.0
 	 */
 	static void leadingWhitespaceLeader(Document doc) {
@@ -9934,8 +9951,63 @@ public final class WordLayoutFixups {
 						org.docx4j.fonts.WordLineMetrics.format(widths.get(i).doubleValue()));
 				text0.getParentNode().insertBefore(leader, text0);
 				text0.setNodeValue(text0.getNodeValue().substring(counts.get(i).intValue()));
+				Character next = firstCharFrom(text0, block);
+				if (next != null && !Character.isWhitespace(next.charValue()) && next.charValue() != '\u00a0'
+						&& next.charValue() != '\u200b' && next.charValue() != '\ufeff'
+						&& zeroWidthSpaceHasNoWidth(block, text0)) {
+					text0.setNodeValue('\u200b' + text0.getNodeValue()); // the line may break after the whitespace
+				}
 			}
 			block.removeAttribute("white-space-treatment");
+		}
+	}
+
+	/** Whether a zero-width space in this text node's font takes no room: the face has no glyph for U+200B (the
+	 *  renderer then gives it none), or one of no advance.  False where the font cannot be told. */
+	private static boolean zeroWidthSpaceHasNoWidth(Element block, Node text) {
+		String family = null;
+		for (Node p = text.getParentNode(); p instanceof Element; p = p.getParentNode()) {
+			Element el = (Element) p;
+			if (el.getAttribute("font-family").length() > 0) {
+				family = el.getAttribute("font-family");
+				break;
+			}
+			if (el == block) break;
+		}
+		if (family == null) return false;
+		org.docx4j.fonts.PhysicalFont pf = ConversionFonts.physicalFontNamed(family);
+		if (pf == null) return false;
+		try {
+			org.docx4j.fonts.fop.fonts.Typeface tf = org.docx4j.fonts.TextMeasurer.typeface(pf);
+			if (tf == null) return false;
+			synchronized (tf) {
+				if (!tf.hasChar('\u200b')) return true;
+			}
+			return org.docx4j.fonts.TextMeasurer.glyphWidthPt(tf, '\u200b', 1000) == 0;
+		} catch (RuntimeException e) {
+			return false;
+		}
+	}
+
+	/** The first character of the block's text at or after this text node, in document order, through inlines and
+	 *  links only: null where a block, a graphic, a leader or the block's end comes first. */
+	private static Character firstCharFrom(Node text, Element block) {
+		Node n = text;
+		while (true) {
+			if (n instanceof org.w3c.dom.Text) {
+				String v = n.getNodeValue();
+				if (v != null && v.length() > 0) return Character.valueOf(v.charAt(0));
+			} else if (n instanceof Element) {
+				Element e = (Element) n;
+				if (!(isFo(e, "inline") || isFo(e, "basic-link"))) return null;
+				if (e.getFirstChild() != null) {
+					n = e.getFirstChild();
+					continue;
+				}
+			}
+			while (n != block && n.getNextSibling() == null) n = n.getParentNode();
+			if (n == block || n == null) return null;
+			n = n.getNextSibling();
 		}
 	}
 

@@ -34,6 +34,7 @@ Changes in Version 17.3.10
 ### PDF output
 - On Apache FOP 2.12 in place of the docx4j FO renderer (the module README's recipe), PDF output works again: in 17.3.9 every conversion failed with `NoClassDefFoundError: org/apache/fop/fonts/ExactAdvances`. The `-Papache-fop` build compiles again too.
 - A floating table as wide as the column that goes to the top of a page keeps its `w:tblpY` there, as in Word: the gap had been left at the foot of the page before, the table (and the pages after it) that much too high.
+- A line may break after the spaces a paragraph begins with: a word which does not fit beside them starts the next line, as in Word; it stayed on the first line, past the right edge (in a narrow table cell, the row a line short).
 
 
 
