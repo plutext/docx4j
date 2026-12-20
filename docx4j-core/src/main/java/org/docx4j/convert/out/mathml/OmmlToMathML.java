@@ -91,8 +91,8 @@ public class OmmlToMathML {
 
 	private Document doc;
 
-	/** The conversion's revision view (markup unless the caller sets another). */
-	private TextView view = TextView.MARKUP;
+	/** The conversion's revision view (accepted unless the caller sets another; markup only via configure/setView). */
+	private TextView view = TextView.ACCEPTED;
 
 	/** Each author's ink where revisions are drawn by author; null for the fixed colours. */
 	private AuthorInks inks;
@@ -121,9 +121,9 @@ public class OmmlToMathML {
 		setAuthorInks(inks);
 	}
 
-	/** The revision view to read the equation in: markup (the default), accepted or original. */
+	/** The revision view to read the equation in: accepted (the default), original or markup. */
 	public OmmlToMathML setView(TextView view) {
-		this.view = view == null ? TextView.MARKUP : view;
+		this.view = view == null ? TextView.ACCEPTED : view;
 		return this;
 	}
 

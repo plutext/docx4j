@@ -83,10 +83,29 @@ public class MathTrackedChangesTest {
 				new ByteArrayInputStream(mathML.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 	}
 
+	/** The no-argument constructor reads the accepted view (public API behaviour since 17.0.5, issue #348). */
+	@Test
+	public void defaultConstructorReadsTheAcceptedView() throws Exception {
+		String mathML = new OmmlToMathML().toMathMLString(unmarshal());
+		String text = visibleText(mathML);
+		assertTrue("kept text missing: " + text, text.contains("kept"));
+		assertTrue("inserted math kept in accepted view: " + text, text.contains("inserted"));
+		assertFalse("deleted math omitted in accepted view: " + text, text.contains("deleted"));
+		assertFalse("default view has no revision mark: " + mathML,
+				mathML.contains("menclose") || mathML.contains("mathcolor"));
+
+		String reset = new OmmlToMathML(TextView.MARKUP).setView(null).toMathMLString(unmarshal());
+		String resetText = visibleText(reset);
+		assertTrue("inserted math kept after setView(null): " + resetText, resetText.contains("inserted"));
+		assertFalse("deleted math omitted after setView(null): " + resetText, resetText.contains("deleted"));
+		assertFalse("setView(null) resets to the accepted view: " + reset,
+				reset.contains("menclose") || reset.contains("mathcolor"));
+	}
+
 	/** The markup view keeps both revisions and marks them as body revisions are marked. */
 	@Test
 	public void markupViewKeepsAndMarksInsertionsAndDeletions() throws Exception {
-		String mathML = new OmmlToMathML().toMathMLString(unmarshal());
+		String mathML = new OmmlToMathML(TextView.MARKUP).toMathMLString(unmarshal());
 		String text = visibleText(mathML);
 		assertTrue("kept text missing: " + text, text.contains("kept"));
 		assertTrue("w:ins content missing from markup MathML: " + text, text.contains("inserted"));
@@ -205,7 +224,7 @@ public class MathTrackedChangesTest {
 	/** Structures deleted/inserted through m:ctrlPr follow the same three views. */
 	@Test
 	public void structuresFollowTheRevisionView() throws Exception {
-		String markup = new OmmlToMathML().toMathMLString(unmarshalStructures());
+		String markup = new OmmlToMathML(TextView.MARKUP).toMathMLString(unmarshalStructures());
 		String text = visibleText(markup);
 		assertTrue("deleted radical kept: " + text, text.contains("x"));
 		assertTrue("inserted phantom kept: " + text, text.contains("y"));
@@ -559,7 +578,7 @@ public class MathTrackedChangesTest {
 	/** An inserted run is drawn in the insertion colour alone, with no underline and no underscore character. */
 	@Test
 	public void insertedMathUnderlineHasNoUnderscoreCharacter() throws Exception {
-		String mathML = new OmmlToMathML().toMathMLString(unmarshal());
+		String mathML = new OmmlToMathML(TextView.MARKUP).toMathMLString(unmarshal());
 		assertTrue("inserted run drawn in the insertion colour: " + mathML,
 				mathML.contains("mathcolor=\"#0000FF\""));
 		assertFalse("inserted run has no underline: " + mathML,
@@ -586,7 +605,7 @@ public class MathTrackedChangesTest {
 	public void deletedFractionCtrlPrMarksOnlyTheBar() throws Exception {
 		CTOMath oMath = (CTOMath) XmlUtils.unwrap(
 				XmlUtils.unmarshalString(CTRLPR_DELETED_FRACTION_XML, Context.jc, CTOMath.class));
-		String mathML = new OmmlToMathML().toMathMLString(oMath);
+		String mathML = new OmmlToMathML(TextView.MARKUP).toMathMLString(oMath);
 		assertEquals("only the fraction bar is struck: " + mathML,
 				1, count(mathML, "notation=\"horizontalstrike\""));
 		Document doc = parse(mathML);
