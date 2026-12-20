@@ -1,10 +1,10 @@
 # CR-102: CSS lengths in docx4j's property classes: every absolute unit read, and `line-height` given its rule
 
-Status: ACCEPTED 2026-12-20 (Jason: "D5 (b); others as recommended"): D1 (a), D2 (a), D3 (a), D4 (c), D5 (b), D6 (a),
-D7 (a) (§4). Proposed the same day (Jason: "draft the CR"), from docx4j-ImportXHTML's finding, sent under its CR-010 D3
-(a) ("Send them to the docx4j session as a finding, for a docx4j CR of its own"; Jason accepted that CR the same day:
-"CR-010 decisions as recommended"). Phase 0 done the same day (§10): D4 is at-least. It reopens D3 and §3.3's em in
-`line-height`, for Jason (§10.3). Phase 1 not started.
+Status: ACCEPTED 2026-12-20 (Jason: "D5 (b); others as recommended"): D1 (a), D2 (a), D4 (c), D5 (b), D6 (a), D7 (a);
+D3 (b) and em in `line-height` a length, after phase 0 (Jason: "re-opened decisions as now recommended") (§4, §10.3).
+Proposed the same day (Jason: "draft the CR"), from docx4j-ImportXHTML's finding, sent under its CR-010 D3 (a) ("Send
+them to the docx4j session as a finding, for a docx4j CR of its own"; Jason accepted that CR the same day: "CR-010
+decisions as recommended"). Phase 0 done the same day (§10): D4 is at-least. Phase 1 next.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -29,7 +29,8 @@ Reading the classes for this CR turned up three more defects:
 This CR proposes:
 - every absolute unit (in, cm, mm, pt, pc, px), read exactly in every length class, through one converter;
 - `font-size` in % read against the document's default size, as its em already is;
-- one meaning of em, and rem read as the same size;
+- em outside `font-size` a fixed 12pt in every class, as Word's HTML import takes it, and rem the document's default
+  size;
 - an unread unit writes nothing rather than 0;
 - `line-height` given the rule its unit means.
 
@@ -134,18 +135,15 @@ All the absolute units are read. % is read against the document's default size, 
 
 ### 3.3 `line-height`
 
-- **%, em, ex and a unitless number**: written as now, as a multiple: 240 per 1, `w:lineRule` auto, written out.
-  They no longer go through 16px, so D3's em doesn't touch them.
-- **An absolute length**: written in twips, with the rule phase 0 finds Word's HTML import gives (D4): at-least.
-- Phase 0 found that Word writes em and ex as lengths, with at-least, not as multiples (§10.1). Open (§10.3).
-- **rem**: an absolute length, the document's default size times the number, so written as one (D4's rule). CSS
-  makes rem the root's size, the same for every element, where em is the element's own; so em stays a multiple and
-  rem doesn't.
+- **% and a unitless number**: written as now, as a multiple: 240 per 1, `w:lineRule` auto, written out.
+- **An absolute length, em, ex and rem**: written in twips with `w:lineRule` at-least, as Word's HTML import writes
+  them (D4, §10.1). em is 12pt and ex 6pt (§3.4); rem is the document's default size (D5).
 
 ### 3.4 em
 
-One meaning in every class (D3): the document's default size, and half of it for ex. rem is the default size too
-(D5), in every class, `line-height` included (§3.3).
+Outside `font-size`, em is a fixed 12pt (240 twips) and ex 6pt in every class, `line-height` included, as Word's
+HTML import takes them (D3 (b), §10.3). They no longer go through 16px and `docx4j.DPI`. In `font-size`, em and ex
+stay the document's default size and half of it, as % is (D2). rem is the default size in every class (D5).
 
 rem reaches docx4j as openhtmltopdf's code 26, which W3C's `CSSPrimitiveValue` doesn't define. The converter names it
 in a constant of its own, with openhtmltopdf's name (`CSS_REMS`), since docx4j-core doesn't depend on openhtmltopdf.
@@ -182,7 +180,8 @@ writing 0. A unitless 0 stays 0.
   Recommended: (a). One meaning of em. It changes what an em margin gives: 1em is 11pt in a document whose default is
   11pt, not 12pt. The element's own size, which CSS means, is out of reach here. ImportXHTML could resolve em to
   points itself when it knows the element's computed size. **Decided: (a). Reopened by phase 0 (§10.3): Word's
-  import takes em here as a fixed 12pt, which is (b).**
+  import takes em here as a fixed 12pt, which is (b).** **Decided again after phase 0: (b), as a fixed 12pt and 6pt
+  rather than 16px and 8px (Jason: "re-opened decisions as now recommended").**
 - **D4. `line-height` in an absolute unit.**
   - (a) `w:lineRule` exact. CSS's line box is that height; Word clips what is taller.
   - (b) atLeast. Word grows a line round taller content.
@@ -226,15 +225,16 @@ writing 0. A unitless 0 stays 0.
   Read the `w:spacing`, `w:ind` and `w:sz` Word writes.
 - **Phase 1: docx4j.** The converter and the classes (§3), as D1 to D7 decide. The tests (§6). CHANGELOG.
 - **Phase 2: hand-offs.**
-  - ImportXHTML: D3, D5 and D6 change what its em and rem margins and its unread units give, and its tests may
-    move. Its `CssLengths` takes em and rem outside `font-size` as 16px, as docx4j's classes did; under D3 and D5 it
-    follows them to the document's default size, so a length comes out the same inside `calc()` and outside.
+  - ImportXHTML: D4, D5 and D6 change what its `line-height`s, its rem lengths and its unread units give, and its
+    tests may move. Its `CssLengths` takes em outside `font-size` as 12pt, as docx4j does under D3 (b). Its rem
+    outside `font-size`, 12pt today, follows docx4j to the document's default size (D5), so a length comes out the
+    same inside `calc()` and outside.
   - ImportXHTML's `line-height` from `calc()`: it passes every one to `LineSpacing` in inches, read today as a
-    multiple (§1.3), so `calc(1.5em)` and a plain `1.5em` both give 1.5 lines. After phase 1 an absolute length gets
-    D4's rule, so a `calc()` made only of em, ex, % and numbers would become a fixed height while the same plain value
-    stays a multiple. ImportXHTML passes such a `calc()` as a % instead, which `LineSpacing` reads as a multiple now
-    and after phase 1 (ImportXHTML's finding, 20 December 2026). A `calc()` with an absolute length or rem in it
-    (rem is a length here, §3.3) stays a length and gets D4's rule. Nothing changes in docx4j for this.
+    multiple (§1.3). After phase 1 em, ex, rem and the absolute units are lengths with at-least (§3.3), and so is a
+    `calc()` with any of them in it. Only a `calc()` of % and numbers alone would become a length where the same
+    plain value stays a multiple, so ImportXHTML passes that as a %, which `LineSpacing` reads as a multiple now and
+    after phase 1 (ImportXHTML's finding, 20 December 2026, narrowed by the em ruling). Nothing changes in docx4j for
+    this.
   - Timing (Jason, 20 December 2026, through ImportXHTML): ImportXHTML 17.3.9 ships its CR-010 against docx4j 17.3.9,
     with `CssLengths`' em still 12pt. A later ImportXHTML release, against docx4j 17.3.10, takes this hand-off. The
     same release resolves % margins and padding against the containing block (its CR-010 D6 follow-up), so a % margin
@@ -247,16 +247,18 @@ writing 0. A unitless 0 stays 0.
 `CssLengthUnitsTest` in docx4j-core-tests, with a `CSSPrimitiveValue` stub, as `CssLengthRangeWarnTest` has:
 - Every unit against every class, written or not, with its twips. 1in, 2.54cm, 25.4mm, 72pt, 6pc and 96px each give
   1440 in every class that takes a length.
-- `font-size` %, em and rem against a set `mediumHalfPts`; em, ex and rem in every other class against it too.
-- rem in `line-height` as an absolute length, em as a multiple.
-- `line-height`: each unit's `w:line` and `w:lineRule`, as phase 0 measures them.
+- `font-size` %, em, ex and rem against a set `mediumHalfPts`. rem in every other class against it too. em and ex
+  in every other class 240 and 120 twips per 1, whatever `mediumHalfPts` and `docx4j.DPI`.
+- `line-height`: % and a number as multiples (auto); em, ex, rem and the absolute units as lengths with at-least, as
+  phase 0 measured them.
 - An unread unit writes nothing: no `w:ind` and no `w:spacing`.
 - `ParagraphSpacingPropertiesTest`'s and `CssLengthRangeWarnTest`'s present cases kept.
 
 ## 7. Risks
 
-- **D3 and D6 change output for input that works today.** An em margin moves by a twelfth at an 11pt default. A
-  margin in an unread unit stops overriding its style. Both are what the CR is for, but an ImportXHTML user comparing
+- **D4, the em ruling and D6 change output for input that works today.** A `line-height` in em, ex, in or mm, read
+  today as a multiple, becomes a height with at-least: `line-height: 1.5em` goes from 1.5 lines to at least 18pt, and
+  `0.25in` from 1.5 lines to at least 18pt. A margin in an unread unit stops overriding its style. Both are what the CR is for, but an ImportXHTML user comparing
   old and new output will see them. The CHANGELOG says so.
 - **D4 (a) clips.** An exact rule cuts what is taller than the line, an inline picture among it. Phase 0 is there so
   the rule is Word's, not a guess.
@@ -339,9 +341,12 @@ So D4 (c) is at-least.
 - In `line-height`, Word takes em and ex as lengths with D4's rule (§10.1), where §3.3 keeps them as multiples.
   docx4j today writes the same `w:line` for 1.5em (360) with no rule, so it is read as 1.5 lines.
 
-Both are for Jason:
+Both were for Jason:
 - D3: (a), as decided, or (b), as Word does it.
-- em and ex in `line-height`: a multiple, as §3.3 says, or a length with at-least, as Word writes it.
+- em and ex in `line-height`: a multiple, as §3.3 said, or a length with at-least, as Word writes it.
+
+Jason, the same day: "re-opened decisions as now recommended". D3 is (b), as a fixed 12pt and 6pt; em and ex in
+`line-height` are lengths with at-least. §3.3, §3.4, §5 and §6 follow.
 
 ### 10.4 The rest
 
