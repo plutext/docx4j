@@ -270,10 +270,10 @@ public class XsltHTMLFunctions {
 		return kind == null ? null : new String[] { kind, author };
 	}
 
-	/** The OMML converter set to this conversion's revision view and (where byAuthor) its authors' inks. */
+	/** The OMML converter set to this conversion's revision view, marking revisions with CSS classes. */
 	private static org.docx4j.convert.out.mathml.OmmlToMathML mathConverter(HTMLConversionContext context) {
 		org.docx4j.convert.out.mathml.OmmlToMathML converter =
-				new org.docx4j.convert.out.mathml.OmmlToMathML();
+				new org.docx4j.convert.out.mathml.OmmlToMathML().setHtml(true);
 		if (context == null) {
 			return converter;
 		}

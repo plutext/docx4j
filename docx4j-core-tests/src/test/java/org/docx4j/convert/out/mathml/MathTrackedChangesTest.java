@@ -245,6 +245,31 @@ public class MathTrackedChangesTest {
 		return n;
 	}
 
+	/** The number of MathML token elements (mi/mn/mo/mtext) carrying {@code class="<cls>"}. */
+	private static int countMathTokensWithClass(String html, String cls) {
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+				"<(?:mi|mn|mo|mtext)\\b[^>]*\\bclass=\"" + cls + "\"").matcher(html);
+		int n = 0;
+		while (m.find()) {
+			n++;
+		}
+		return n;
+	}
+
+	/** The HTML stylesheet marks math revisions with the CSS classes the review specifies. */
+	private static void assertMathCssRules(String html) {
+		assertTrue("stylesheet has the math .del rule: " + html, html.contains(
+				"math .del { text-decoration: none; color: red; background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 100% 1px; }"));
+		assertTrue("stylesheet has the math .ins rule: " + html, html.contains(
+				"math .ins { background: #c0ffc0; }"));
+	}
+
+	/** HTML leaves revision marks to its stylesheet, with no FO MathML menclose/mathcolor. */
+	private static void assertNoFoMathMarks(String html) {
+		assertFalse("HTML has no menclose: " + html, html.contains("menclose"));
+		assertFalse("HTML has no mathcolor: " + html, html.contains("mathcolor"));
+	}
+
 	private static final String REPRO_P_XML =
 			"<w:p " + NS + ">"
 			+ "<w:del w:id=\"1\" w:author=\"A\" w:date=\"2026-01-01T00:00:00Z\">"
@@ -273,8 +298,10 @@ public class MathTrackedChangesTest {
 			String text = visibleText(html);
 			assertTrue("deletion text drawn: " + text, text.contains("Case1:"));
 			assertTrue("deleted formula drawn: " + text, text.contains("a+b"));
-			assertTrue("deleted formula struck through: " + html, html.contains("horizontalstrike"));
-			assertTrue("deleted formula in the deletion colour: " + html, html.contains("mathcolor=\"#FF0000\""));
+			assertEquals("deleted formula tokens marked .del: " + html,
+					3, countMathTokensWithClass(html, "del"));
+			assertNoFoMathMarks(html);
+			assertMathCssRules(html);
 		}
 	}
 
@@ -359,11 +386,12 @@ public class MathTrackedChangesTest {
 			String text = visibleText(html);
 			assertTrue("deleted formula drawn: " + text, text.contains("DELMATH"));
 			assertTrue("inserted formula drawn: " + text, text.contains("INSMATH"));
-			assertTrue("deleted formula struck through: " + html, html.contains("horizontalstrike"));
-			assertEquals("each deleted run and structure symbol struck: " + html, 5, count(html, "horizontalstrike"));
-			assertTrue("deleted formula in the deletion colour: " + html, html.contains("mathcolor=\"#FF0000\""));
-			assertFalse("inserted formula has no underline: " + html, html.contains("notation=\"bottom\""));
-			assertTrue("inserted formula in the insertion colour: " + html, html.contains("mathcolor=\"#0000FF\""));
+			assertEquals("deleted formula tokens marked .del: " + html,
+					9, countMathTokensWithClass(html, "del"));
+			assertEquals("inserted formula tokens marked .ins: " + html,
+					9, countMathTokensWithClass(html, "ins"));
+			assertNoFoMathMarks(html);
+			assertMathCssRules(html);
 			assertFalse("insertion mark leaves no stray underscore: " + text, text.contains("_"));
 		}
 	}
@@ -375,15 +403,17 @@ public class MathTrackedChangesTest {
 			String acceptedText = visibleText(accepted);
 			assertTrue("accepted keeps the inserted formula: " + acceptedText, acceptedText.contains("INSMATH"));
 			assertFalse("accepted hides the deleted formula: " + acceptedText, acceptedText.contains("DELMATH"));
-			assertFalse("accepted equation is plain: " + accepted,
-					accepted.contains("horizontalstrike") || accepted.contains("mathcolor"));
+			assertNoFoMathMarks(accepted);
+			assertEquals("accepted equation has no revision token class: " + accepted,
+					0, countMathTokensWithClass(accepted, "del") + countMathTokensWithClass(accepted, "ins"));
 
 			String original = html(paragraphPackage(OUTER_XML), flag, TextView.ORIGINAL);
 			String originalText = visibleText(original);
 			assertTrue("original keeps the deleted formula: " + originalText, originalText.contains("DELMATH"));
 			assertFalse("original hides the inserted formula: " + originalText, originalText.contains("INSMATH"));
-			assertFalse("original equation is plain: " + original,
-					original.contains("horizontalstrike") || original.contains("mathcolor"));
+			assertNoFoMathMarks(original);
+			assertEquals("original equation has no revision token class: " + original,
+					0, countMathTokensWithClass(original, "del") + countMathTokensWithClass(original, "ins"));
 		}
 	}
 
@@ -394,19 +424,27 @@ public class MathTrackedChangesTest {
 			String text = visibleText(markup);
 			assertTrue("moved-from formula drawn: " + text, text.contains("MOVEFROM"));
 			assertTrue("moved-to formula drawn: " + text, text.contains("MOVETO"));
-			assertEquals("moved-from formula struck through: " + markup, 1, count(markup, "horizontalstrike"));
-			assertFalse("moved-to formula has no underline: " + markup, markup.contains("notation=\"bottom\""));
+			assertEquals("moved-from formula tokens marked .del: " + markup,
+					8, countMathTokensWithClass(markup, "del"));
+			assertEquals("moved-to formula tokens marked .ins: " + markup,
+					6, countMathTokensWithClass(markup, "ins"));
+			assertNoFoMathMarks(markup);
+			assertMathCssRules(markup);
 			assertFalse("move mark leaves no stray underscore: " + text, text.contains("_"));
-			assertTrue("move colours: " + markup,
-					markup.contains("mathcolor=\"#FF0000\"") && markup.contains("mathcolor=\"#0000FF\""));
 
-			String accepted = visibleText(html(paragraphPackage(OUTER_MOVES_XML), flag, TextView.ACCEPTED));
+			String acceptedHtml = html(paragraphPackage(OUTER_MOVES_XML), flag, TextView.ACCEPTED);
+			String accepted = visibleText(acceptedHtml);
 			assertTrue("accepted keeps the moved-to formula: " + accepted, accepted.contains("MOVETO"));
 			assertFalse("accepted hides the moved-from formula: " + accepted, accepted.contains("MOVEFROM"));
+			assertEquals("accepted move equation has no token class: " + acceptedHtml, 0,
+					countMathTokensWithClass(acceptedHtml, "del") + countMathTokensWithClass(acceptedHtml, "ins"));
 
-			String original = visibleText(html(paragraphPackage(OUTER_MOVES_XML), flag, TextView.ORIGINAL));
+			String originalHtml = html(paragraphPackage(OUTER_MOVES_XML), flag, TextView.ORIGINAL);
+			String original = visibleText(originalHtml);
 			assertTrue("original keeps the moved-from formula: " + original, original.contains("MOVEFROM"));
 			assertFalse("original hides the moved-to formula: " + original, original.contains("MOVETO"));
+			assertEquals("original move equation has no token class: " + originalHtml, 0,
+					countMathTokensWithClass(originalHtml, "del") + countMathTokensWithClass(originalHtml, "ins"));
 		}
 	}
 
@@ -417,12 +455,11 @@ public class MathTrackedChangesTest {
 			String text = visibleText(markup);
 			assertTrue("both formulas drawn: " + text, text.contains("BOTHDEL") && text.contains("BOTHINS"));
 			assertEquals("a deletion wins over an insertion inside or outside: " + markup,
-					2, count(markup, "horizontalstrike"));
-			assertEquals("no insertion mark where deletion wins: " + markup, 0, count(markup, "notation=\"bottom\""));
-			assertEquals("both in the deletion colour: " + markup,
-					2, count(markup, "mathcolor=\"#FF0000\""));
-			assertFalse("no insertion colour where deletion wins: " + markup,
-					markup.contains("mathcolor=\"#0000FF\""));
+					14, countMathTokensWithClass(markup, "del"));
+			assertEquals("no insertion class where deletion wins: " + markup,
+					0, countMathTokensWithClass(markup, "ins"));
+			assertNoFoMathMarks(markup);
+			assertMathCssRules(markup);
 
 			String accepted = html(paragraphPackage(OUTER_AND_INNER_VIEWS_XML), flag, TextView.ACCEPTED);
 			String acceptedText = visibleText(accepted);
@@ -432,8 +469,9 @@ public class MathTrackedChangesTest {
 					acceptedText.contains("DELKEPT") || acceptedText.contains("DELINNERINS"));
 			assertFalse("accepted hides the deletion inside an insertion: " + acceptedText,
 					acceptedText.contains("INSINNERDEL"));
-			assertFalse("accepted result is plain: " + accepted,
-					accepted.contains("horizontalstrike") || accepted.contains("mathcolor"));
+			assertNoFoMathMarks(accepted);
+			assertEquals("accepted result has no token class: " + accepted, 0,
+					countMathTokensWithClass(accepted, "del") + countMathTokensWithClass(accepted, "ins"));
 
 			String original = html(paragraphPackage(OUTER_AND_INNER_VIEWS_XML), flag, TextView.ORIGINAL);
 			String originalText = visibleText(original);
@@ -443,8 +481,9 @@ public class MathTrackedChangesTest {
 					originalText.contains("INSKEPT") || originalText.contains("INSINNERDEL"));
 			assertFalse("original hides the insertion inside a deletion: " + originalText,
 					originalText.contains("DELINNERINS"));
-			assertFalse("original result is plain: " + original,
-					original.contains("horizontalstrike") || original.contains("mathcolor"));
+			assertNoFoMathMarks(original);
+			assertEquals("original result has no token class: " + original, 0,
+					countMathTokensWithClass(original, "del") + countMathTokensWithClass(original, "ins"));
 		}
 	}
 
@@ -470,28 +509,28 @@ public class MathTrackedChangesTest {
 			String text = visibleText(markup);
 			assertTrue("deleted formula drawn: " + text, text.contains("SDTDEL"));
 			assertTrue("inserted formula drawn: " + text, text.contains("SDTINS"));
-			assertEquals("deleted formula struck through once: " + markup,
-					1, count(markup, "horizontalstrike"));
-			assertFalse("inserted formula has no underline: " + markup,
-					markup.contains("notation=\"bottom\""));
-			assertTrue("deleted formula in the deletion colour: " + markup,
-					markup.contains("mathcolor=\"#FF0000\""));
-			assertTrue("inserted formula in the insertion colour: " + markup,
-					markup.contains("mathcolor=\"#0000FF\""));
+			assertEquals("deleted formula tokens marked .del: " + markup,
+					6, countMathTokensWithClass(markup, "del"));
+			assertEquals("inserted formula tokens marked .ins: " + markup,
+					6, countMathTokensWithClass(markup, "ins"));
+			assertNoFoMathMarks(markup);
+			assertMathCssRules(markup);
 
 			String accepted = html(paragraphPackage(OUTER_AROUND_SDT_XML), flag, TextView.ACCEPTED);
 			String acceptedText = visibleText(accepted);
 			assertTrue("accepted keeps the inserted formula: " + acceptedText, acceptedText.contains("SDTINS"));
 			assertFalse("accepted hides the deleted formula: " + acceptedText, acceptedText.contains("SDTDEL"));
-			assertFalse("accepted equation is plain: " + accepted,
-					accepted.contains("horizontalstrike") || accepted.contains("mathcolor"));
+			assertNoFoMathMarks(accepted);
+			assertEquals("accepted equation has no token class: " + accepted, 0,
+					countMathTokensWithClass(accepted, "del") + countMathTokensWithClass(accepted, "ins"));
 
 			String original = html(paragraphPackage(OUTER_AROUND_SDT_XML), flag, TextView.ORIGINAL);
 			String originalText = visibleText(original);
 			assertTrue("original keeps the deleted formula: " + originalText, originalText.contains("SDTDEL"));
 			assertFalse("original hides the inserted formula: " + originalText, originalText.contains("SDTINS"));
-			assertFalse("original equation is plain: " + original,
-					original.contains("horizontalstrike") || original.contains("mathcolor"));
+			assertNoFoMathMarks(original);
+			assertEquals("original equation has no token class: " + original, 0,
+					countMathTokensWithClass(original, "del") + countMathTokensWithClass(original, "ins"));
 		}
 	}
 
@@ -560,6 +599,55 @@ public class MathTrackedChangesTest {
 					"#000000", arg.getAttribute("mathcolor"));
 			assertEquals("numerator/denominator are not struck: " + mathML,
 					0, arg.getElementsByTagNameNS(MML_NS, "menclose").getLength());
+		}
+	}
+
+	/**
+	 * The FO colour property (and FOSettings) gives the FO converter author inks; the HTML
+	 * routes leave revision colours to the stylesheet.
+	 */
+	@Test
+	public void htmlRoutesIgnoreFoRevisionColourPropertyWhileFoUsesIt() throws Exception {
+		String key = "docx4j.convert.out.fo.revisions.colour";
+		String previous = org.docx4j.Docx4jProperties.getProperty(key);
+		org.docx4j.Docx4jProperties.setProperty(key, "byAuthor");
+		try {
+			WordprocessingMLPackage pkg = paragraphPackage(OUTER_XML);
+			String authorInk = "#" + AuthorInks.of(pkg).hex("A");
+
+			HTMLSettings htmlSettings = new HTMLSettings();
+			htmlSettings.setOpcPackage(pkg);
+			String htmlSettingsMath = new OmmlToMathML().configure(htmlSettings, pkg)
+					.toMathMLString(unmarshalStructures());
+			assertFalse("HTML settings do not take the FO author ink: " + htmlSettingsMath,
+					htmlSettingsMath.contains(authorInk));
+			assertTrue("HTML settings keep the fixed colours: " + htmlSettingsMath,
+					htmlSettingsMath.contains("mathcolor=\"#FF0000\"")
+					&& htmlSettingsMath.contains("mathcolor=\"#0000FF\""));
+
+			org.docx4j.convert.out.FOSettings foSettings = org.docx4j.Docx4J.createFOSettings();
+			foSettings.setWmlPackage(pkg);
+			String foMath = new OmmlToMathML().configure(foSettings, pkg)
+					.toMathMLString(unmarshalStructures());
+			assertTrue("FO settings take the author's ink from the FO property: " + foMath,
+					foMath.contains("mathcolor=\"" + authorInk + "\"")
+					&& !foMath.contains("mathcolor=\"#FF0000\""));
+
+			for (int flag : new int[] { Docx4J.FLAG_EXPORT_PREFER_NONXSL, Docx4J.FLAG_EXPORT_PREFER_XSL }) {
+				String html = html(paragraphPackage(OUTER_XML), flag, TextView.MARKUP);
+				assertNoFoMathMarks(html);
+				assertFalse("HTML does not draw the author's ink: " + html, html.contains(authorInk));
+				assertEquals("deleted formula tokens marked .del: " + html,
+						9, countMathTokensWithClass(html, "del"));
+				assertEquals("inserted formula tokens marked .ins: " + html,
+						9, countMathTokensWithClass(html, "ins"));
+			}
+		} finally {
+			if (previous == null) {
+				org.docx4j.Docx4jProperties.getProperties().remove(key);
+			} else {
+				org.docx4j.Docx4jProperties.setProperty(key, previous);
+			}
 		}
 	}
 

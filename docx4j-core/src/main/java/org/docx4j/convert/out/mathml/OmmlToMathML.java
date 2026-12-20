@@ -100,6 +100,9 @@ public class OmmlToMathML {
 	/** Whether moved text/math takes its author's ink rather than Word's green ({@link AuthorInks#MOVED}). */
 	private boolean movesInAuthorInk;
 
+	/** Whether marks are CSS classes on the tokens (HTML routes) rather than MathML menclose/mathcolor (FO). */
+	private boolean html;
+
 	/** An enclosing tracked change around the whole equation (w:ins/w:del/move), or NONE. */
 	private Revision enclosing = Revision.NONE;
 	private String enclosingAuthor;
@@ -137,6 +140,16 @@ public class OmmlToMathML {
 	}
 
 	/**
+	 * Draw revision marks as CSS classes ({@code .del}/{@code .ins}) on the MathML tokens and
+	 * release no {@code mathcolor} or {@code menclose}, for the HTML routes; the FO route keeps
+	 * the MathML marks.
+	 */
+	public OmmlToMathML setHtml(boolean html) {
+		this.html = html;
+		return this;
+	}
+
+	/**
 	 * Render the whole equation as enclosed by a tracked change: an outer w:del (deletion) or w:ins
 	 * (insertion), by {@code author}.  In markup an insertion is drawn in the revision colour alone
 	 * and a deletion struck through in it; in the accepted and original views it is hidden or shown
@@ -150,9 +163,10 @@ public class OmmlToMathML {
 	}
 
 	/**
-	 * Set this converter to a conversion's revision view, and its authors' inks where
-	 * {@code docx4j.convert.out.fo.revisions.colour} (or {@code FOSettings#setRevisionColour}) is
-	 * {@code byAuthor}, from the original package {@code pkg}.
+	 * Set this converter to a conversion's revision view, and for the FO route its authors' inks
+	 * where {@code docx4j.convert.out.fo.revisions.colour} (or {@code FOSettings#setRevisionColour})
+	 * is {@code byAuthor}, from the original package {@code pkg}.  The HTML routes leave revision
+	 * colours to their stylesheet.
 	 */
 	public OmmlToMathML configure(org.docx4j.convert.out.AbstractConversionSettings settings,
 			org.docx4j.openpackaging.packages.WordprocessingMLPackage pkg) {
@@ -160,14 +174,16 @@ public class OmmlToMathML {
 			return this;
 		}
 		setView(settings.getView());
-		String colour = settings instanceof org.docx4j.convert.out.FOSettings
-				? ((org.docx4j.convert.out.FOSettings) settings).getRevisionColour() : null;
-		if (colour == null) {
-			colour = org.docx4j.Docx4jProperties.getProperty(
-					"docx4j.convert.out.fo.revisions.colour", "fixed");
-		}
-		if (colour != null && "byauthor".equals(colour.trim().toLowerCase(java.util.Locale.ROOT))) {
-			setAuthorInks(org.docx4j.model.revisions.AuthorInks.of(pkg));
+		if (settings instanceof org.docx4j.convert.out.FOSettings) {
+			String colour = ((org.docx4j.convert.out.FOSettings) settings).getRevisionColour();
+			if (colour == null) {
+				colour = org.docx4j.Docx4jProperties.getProperty(
+						"docx4j.convert.out.fo.revisions.colour", "fixed");
+			}
+			String value = colour == null ? "fixed" : colour.trim().toLowerCase(java.util.Locale.ROOT);
+			if ("byauthor".equals(value)) {
+				setAuthorInks(org.docx4j.model.revisions.AuthorInks.of(pkg));
+			}
 		}
 		return this;
 	}
@@ -518,20 +534,25 @@ public class OmmlToMathML {
 				continue;
 			}
 			Resolved res = combine(enclosing, enclosingAuthor, segment.revision, segment.author);
-			if (marks(res.revision)) {
+			if (html) {
+				appendTokens(parent, s, segment.rPr, cssClass(res.revision));
+			} else if (marks(res.revision)) {
 				Element content = el("mrow");
-				appendTokens(content, s, segment.rPr);
+				appendTokens(content, s, segment.rPr, null);
 				appendMark(parent, res.revision, res.author, content);
 			} else {
-				appendTokens(parent, s, segment.rPr);
+				appendTokens(parent, s, segment.rPr, null);
 			}
 		}
 	}
 
-	private void appendTokens(Element parent, String s, CTRPR rPr) {
+	private void appendTokens(Element parent, String s, CTRPR rPr, String cssClass) {
 		// normal (non-italic) text: a literal string, not tokenised maths
 		if (rPr != null && rPr.getNor() != null) {
 			Element mtext = el("mtext");
+			if (cssClass != null) {
+				mtext.setAttribute("class", cssClass);
+			}
 			mtext.appendChild(doc.createTextNode(s));
 			parent.appendChild(mtext);
 			return;
@@ -561,6 +582,9 @@ public class OmmlToMathML {
 			}
 			if (variant != null) {
 				token.setAttribute("mathvariant", variant);
+			}
+			if (cssClass != null) {
+				token.setAttribute("class", cssClass);
 			}
 			parent.appendChild(token);
 		}
@@ -628,12 +652,23 @@ public class OmmlToMathML {
 		}
 	}
 
-	/** Whether {@code revision} is drawn in the markup view (moves are unmarked with the fixed colours). */
+	/** Whether {@code revision} is drawn in the markup view (moves are unmarked with the fixed colours in FO). */
 	private boolean marks(Revision revision) {
 		if (view != TextView.MARKUP || revision == Revision.NONE) {
 			return false;
 		}
+		if (html) {
+			return true;
+		}
 		return !((revision == Revision.MOVED_FROM || revision == Revision.MOVED_TO) && inks == null);
+	}
+
+	/** The HTML stylesheet class for a revision mark, or null when it is not drawn in markup. */
+	private String cssClass(Revision revision) {
+		if (view != TextView.MARKUP || revision == Revision.NONE) {
+			return null;
+		}
+		return revision == Revision.INSERTED || revision == Revision.MOVED_TO ? "ins" : "del";
 	}
 
 	/**
@@ -691,6 +726,13 @@ public class OmmlToMathML {
 		if (!marks(mark)) {
 			return symbol;
 		}
+		if (html) {
+			String cssClass = cssClass(mark);
+			if (cssClass != null) {
+				symbol.setAttribute("class", cssClass);
+			}
+			return symbol;
+		}
 		String colour = colour(mark, author);
 		if (mark == Revision.DELETED || mark == Revision.MOVED_FROM) {
 			Element outer = strikeElement(colour);
@@ -717,6 +759,13 @@ public class OmmlToMathML {
 		if (!marks(mark)) {
 			return structure;
 		}
+		if (html) {
+			String cssClass = cssClass(mark);
+			if (cssClass != null) {
+				structure.setAttribute("class", cssClass);
+			}
+			return structure;
+		}
 		String colour = colour(mark, author);
 		if (mark != Revision.DELETED && mark != Revision.MOVED_FROM) {
 			structure.setAttribute("mathcolor", colour);
@@ -733,8 +782,11 @@ public class OmmlToMathML {
 		return outer;
 	}
 
-	/** The default colour of unmarked argument content inside a marked structure. */
+	/** The default colour of unmarked argument content inside a marked structure (none in HTML). */
 	private String defaultBlack(Revision mark) {
+		if (html) {
+			return null;
+		}
 		return marks(mark) ? "#000000" : null;
 	}
 

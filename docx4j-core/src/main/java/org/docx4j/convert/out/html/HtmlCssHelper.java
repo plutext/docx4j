@@ -82,6 +82,8 @@ public class HtmlCssHelper {
 
 		result.append("/*element styles*/ .del  {text-decoration:line-through;color:red;} ");
 		result.append(".ins {text-decoration:none;background:#c0ffc0;padding:1px;}");
+		result.append(" math .del { text-decoration: none; color: red; background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 100% 1px; }");
+		result.append(" math .ins { background: #c0ffc0; }");
 
     }
 

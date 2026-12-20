@@ -314,10 +314,10 @@ public class HTMLExporterVisitorGenerator extends AbstractVisitorExporterGenerat
 		}
 	}
 
-	/** The OMML converter set to this conversion's revision view and (where byAuthor) its authors' inks. */
+	/** The OMML converter set to this conversion's revision view, marking revisions with CSS classes. */
 	private org.docx4j.convert.out.mathml.OmmlToMathML mathConverter() {
 		org.docx4j.convert.out.mathml.OmmlToMathML converter =
-				new org.docx4j.convert.out.mathml.OmmlToMathML();
+				new org.docx4j.convert.out.mathml.OmmlToMathML().setHtml(true);
 		org.docx4j.convert.out.AbstractConversionSettings settings = conversionContext.getConversionSettings();
 		org.docx4j.openpackaging.packages.WordprocessingMLPackage pkg = conversionContext.getWmlPackage();
 		if (settings != null && settings.getOpcPackage() instanceof org.docx4j.openpackaging.packages.WordprocessingMLPackage) {
