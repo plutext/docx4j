@@ -23,6 +23,7 @@ import java.math.BigInteger;
 
 import org.docx4j.UnitsOfMeasurement;
 import org.docx4j.jaxb.Context;
+import org.docx4j.model.properties.CssLength;
 import org.docx4j.wml.TblPr;
 import org.docx4j.wml.TblWidth;
 import org.docx4j.wml.TcPrInner;
@@ -49,27 +50,25 @@ public abstract class AbstractCellMargin extends AbstractTableProperty {
 		this.setObject(val);
 	}
 	
+	/**
+	 * A CSS padding as a cell margin, in twips: % as 240 to 100% (as before; CSS's containing block is out of
+	 * reach), and otherwise as CR-102 reads a length (every absolute unit exactly, em 12pt, ex 6pt, rem the
+	 * document's default size).  A unit docx4j doesn't read writes nothing.
+	 */
 	public AbstractCellMargin(CSSValue value, String suffix) {	
-		CSSPrimitiveValue cssPrimitiveValue = (CSSPrimitiveValue)value;
-		TblWidth tblWidth = Context.getWmlObjectFactory().createTblWidth();
-		short ignored = 1;
-		float fVal = cssPrimitiveValue.getFloatValue(ignored); // unit type ignored in cssparser
-
-		int twip;
-		
-		short type = cssPrimitiveValue.getPrimitiveType();
-		if (CSSPrimitiveValue.CSS_IN == type) {
-			twip = UnitsOfMeasurement.inchToTwip(fVal);
-		} else if (CSSPrimitiveValue.CSS_MM == type) {
-			twip = UnitsOfMeasurement.mmToTwip(fVal);		
-		} else if (CSSPrimitiveValue.CSS_PERCENTAGE == type) {
-			twip = twipFromPercentage(fVal);		
-		} else {
-			log.error("No support for unit " + type);
-			twip = 0;
-		}
 		init(suffix);
+		CSSPrimitiveValue cssPrimitiveValue = (CSSPrimitiveValue)value;
+		Integer twip;
+		if (cssPrimitiveValue.getPrimitiveType() == CSSPrimitiveValue.CSS_PERCENTAGE) {
+			twip = twipFromPercentage(CssLength.number(cssPrimitiveValue));
+		} else {
+			twip = CssLength.twips(cssPrimitiveValue, cssAttributeName);
+		}
+		if (twip == null) {
+			return; // nothing written (CR-102 D6); CssLength has warned
+		}
 		warnIfOutsideWordRange(cssAttributeName, value, twip, "twips", -32768, 32767, "a cell margin's w:w (dxa)"); // CR-066 D5: int16
+		TblWidth tblWidth = Context.getWmlObjectFactory().createTblWidth();
 		tblWidth.setW(BigInteger.valueOf(twip));
 		tblWidth.setType(TblWidth.TYPE_DXA);
 		this.setObject(tblWidth);

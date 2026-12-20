@@ -135,8 +135,8 @@ public class CssLengthRangeWarnTest {
 		Spacing spacing = new Spacing(length(30f, CSSPrimitiveValue.CSS_IN, "30in"));  // 43200
 		assertEquals(43200, ((CTSignedTwipsMeasure) spacing.getObject()).getVal().intValue());
 		assertTrue(warnings().get(1), warnings().get(1).contains("w:rPr/w:spacing/@w:val"));
-		CellMarginLeft margin = new CellMarginLeft(length(1000f, CSSPrimitiveValue.CSS_MM, "1000mm")); // 56736
-		assertEquals(56736, ((TblWidth) margin.getObject()).getW().intValue());
+		CellMarginLeft margin = new CellMarginLeft(length(1000f, CSSPrimitiveValue.CSS_MM, "1000mm")); // 56693 (CR-102 D7: 56736 to 17.3.9)
+		assertEquals(56693, ((TblWidth) margin.getObject()).getW().intValue());
 		assertTrue(warnings().get(2), warnings().get(2).contains("a cell margin's w:w (dxa)"));
 		FontSize size = new FontSize(length(40000f, CSSPrimitiveValue.CSS_PT, "40000pt"));  // 80000 half-points
 		assertEquals(80000, ((HpsMeasure) size.getObject()).getVal().intValue());

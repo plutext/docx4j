@@ -42,12 +42,14 @@ public class CellMarginTop extends AbstractCellMargin {
 
 	@Override
 	public void set(TcPrInner tcPr) {
+		if (getObject() == null) return; // a CSS unit docx4j doesn't read: nothing written (CR-102 D6)
 		ensureMargin(tcPr);
 		tcPr.getTcMar().setTop((TblWidth)getObject());
 	}
 
 	@Override
 	public void set(TblPr tblPr) {
+		if (getObject() == null) return; // a CSS unit docx4j doesn't read: nothing written (CR-102 D6)
 		ensureMargin(tblPr);
 		tblPr.getTblCellMar().setTop((TblWidth)getObject());
 	}

@@ -23,6 +23,7 @@ import java.math.BigInteger;
 
 import org.docx4j.UnitsOfMeasurement;
 import org.docx4j.jaxb.Context;
+import org.docx4j.model.properties.CssLength;
 import org.docx4j.wml.TblPr;
 import org.docx4j.wml.TblWidth;
 import org.w3c.dom.Element;
@@ -53,29 +54,13 @@ public class Indent extends AbstractTableProperty {
 		
 		debug(CSS_NAME, value);
 		
-		TblWidth tblWidth = Context.getWmlObjectFactory().createTblWidth();
-		
 		CSSPrimitiveValue cssPrimitiveValue = (CSSPrimitiveValue)value;	
-		short ignored = 1;
-		float fVal = cssPrimitiveValue.getFloatValue(ignored); // unit type ignored in cssparser
-
-		int twip;
-		
-		short type = cssPrimitiveValue.getPrimitiveType();
-		if (CSSPrimitiveValue.CSS_IN == type) {
-			twip = UnitsOfMeasurement.inchToTwip(fVal);
-		} else if (CSSPrimitiveValue.CSS_MM == type) {
-			twip = UnitsOfMeasurement.mmToTwip(fVal);
-		} else if (CSSPrimitiveValue.CSS_EMS == type) {
-			// TODO: Don't hardcode 1em == 16px, but make it depend on the paragraph font.
-			twip = UnitsOfMeasurement.pxToTwip(16.0f * fVal);
-		} else if (CSSPrimitiveValue.CSS_EXS == type) {
-			// TODO: Don't hardcode 1ex == 8px, but make it depend on the paragraph font.
-			twip = UnitsOfMeasurement.pxToTwip(8.0f * fVal);
-		} else {
-			log.error("No support for unit " + type);
-			twip = 0;
+		// CR-102: every absolute unit exactly, em 12pt, ex 6pt, rem the document's default size
+		Integer twip = CssLength.twips(cssPrimitiveValue, CSS_NAME);
+		if (twip == null) {
+			return; // nothing written (CR-102 D6); CssLength has warned
 		}
+		TblWidth tblWidth = Context.getWmlObjectFactory().createTblWidth();
 		warnIfOutsideWordRange(CSS_NAME, value, twip, "twips", -32768, 32767, "w:tblInd/@w:w"); // CR-066 D5: int16
 		tblWidth.setW(BigInteger.valueOf(twip) );		
 		tblWidth.setType("dxa");		
@@ -86,6 +71,7 @@ public class Indent extends AbstractTableProperty {
 	@Override
 	public String getCssProperty() {
 		
+		if (this.getObject() == null) return CSS_NULL; // a CSS unit docx4j doesn't read (CR-102 D6)
 		BigInteger left = ((TblWidth)this.getObject()).getW();		
 		if (left==null) {
 			log.warn("FIXME");
@@ -100,6 +86,7 @@ public class Indent extends AbstractTableProperty {
 	@Override
 	public void setXslFO(Element foElement) {
 
+		if (this.getObject() == null) return; // a CSS unit docx4j doesn't read (CR-102 D6)
 		BigInteger left = ((TblWidth)this.getObject()).getW();		
 		if (left==null) {
 			log.warn("FIXME");
@@ -111,6 +98,7 @@ public class Indent extends AbstractTableProperty {
 
 	@Override
 	public void set(TblPr tblPr) {
+		if (this.getObject() == null) return; // a CSS unit docx4j doesn't read: nothing written (CR-102 D6)
 		tblPr.setTblInd( (TblWidth)this.getObject() );
 	}
 	

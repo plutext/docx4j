@@ -66,9 +66,19 @@ public class UnitsOfMeasurement {
 		return twip / 56.6928f;		
 	}
 		
+	/**
+	 * 1440 twips to 25.4mm, exactly (CR-102 D7; to 17.3.9 it took 0.0394 inches to the millimetre, 0.07% high).
+	 */
 	public static int mmToTwip(float mm  ) {		
-		float inch = mm*0.0394f;
-		return inchToTwip(inch);
+		return (int) Math.round(mm * 1440d / 25.4d);
+	}
+
+	/**
+	 * 1440 twips to 2.54cm, exactly.
+	 * @since 17.3.10
+	 */
+	public static int cmToTwip(float cm  ) {
+		return (int) Math.round(cm * 1440d / 2.54d);
 	}
 
 	/**

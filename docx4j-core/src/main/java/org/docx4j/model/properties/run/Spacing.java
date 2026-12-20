@@ -24,6 +24,7 @@ import java.math.BigInteger;
 import org.docx4j.UnitsOfMeasurement;
 import org.docx4j.dml.CTTextCharacterProperties;
 import org.docx4j.jaxb.Context;
+import org.docx4j.model.properties.CssLength;
 import org.docx4j.wml.CTSignedTwipsMeasure;
 import org.docx4j.wml.RPr;
 import org.slf4j.Logger;
@@ -60,38 +61,15 @@ public class Spacing extends AbstractRunProperty {
 		debug(CSS_NAME, value);
 		
 		CSSPrimitiveValue cssPrimitiveValue = (CSSPrimitiveValue)value;	
-		short ignored = 1;
-		float fVal = cssPrimitiveValue.getFloatValue(ignored); // unit type ignored in cssparser
-		if (fVal==0f) {
+		if (CssLength.number(cssPrimitiveValue)==0f) {
 			this.setObject(null);
 			return;
 		}
-
-		int twip;
-		
-		short type = cssPrimitiveValue.getPrimitiveType();
-		if (CSSPrimitiveValue.CSS_IN == type) {
-			twip = UnitsOfMeasurement.inchToTwip(fVal);
-		} else if (CSSPrimitiveValue.CSS_MM == type) {
-			twip = UnitsOfMeasurement.mmToTwip(fVal);	
-		} else if (CSSPrimitiveValue.CSS_PT == type) {
-			twip = UnitsOfMeasurement.pointToTwip(fVal);	
-		} else if (CSSPrimitiveValue.CSS_EMS == type) {
-			// TODO: Don't hardcode 1em == 16px, but make it depend on the paragraph font.
-			twip = UnitsOfMeasurement.pxToTwip(16.0f * fVal);
-		} else if (CSSPrimitiveValue.CSS_EXS == type) {
-			// TODO: Don't hardcode 1ex == 8px, but make it depend on the paragraph font.
-			twip = UnitsOfMeasurement.pxToTwip(8.0f * fVal);
-		} else if (CSSPrimitiveValue.CSS_PX == type) {
-			twip = UnitsOfMeasurement.pxToTwip(fVal);
-		} else if (CSSPrimitiveValue.CSS_NUMBER == type) {
-			log.error("No support for unit: CSS_NUMBER ");
+		// CR-102: every absolute unit exactly, em 12pt, ex 6pt, rem the document's default size
+		Integer twip = CssLength.twips(cssPrimitiveValue, CSS_NAME);
+		if (twip == null) {
 			this.setObject(null);
-			return;
-		} else {
-			log.error("No support for unit " + type);
-			this.setObject(null);
-			return;
+			return; // nothing written (CR-102 D6); CssLength has warned
 		}
 		warnIfOutsideWordRange(CSS_NAME, value, twip, "twips", -32768, 32767, "w:rPr/w:spacing/@w:val"); // CR-066 D5: int16
 		CTSignedTwipsMeasure spacing = Context.getWmlObjectFactory().createCTSignedTwipsMeasure();

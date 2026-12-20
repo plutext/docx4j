@@ -22,6 +22,7 @@ package org.docx4j.model.properties.paragraph;
 import org.docx4j.UnitsOfMeasurement;
 import org.docx4j.XmlUtils;
 import org.docx4j.jaxb.Context;
+import org.docx4j.model.properties.CssLength;
 import org.docx4j.model.styles.StyleUtil;
 import org.docx4j.wml.PPr;
 import org.docx4j.wml.PPrBase.Ind;
@@ -100,69 +101,32 @@ public class Indent extends AbstractParagraphProperty {
 		
 	}
 	
+	/**
+	 * CSS's margin-left: w:ind/@w:left, in twips (CR-102: every absolute unit exactly, em 12pt, ex 6pt, rem the
+	 * document's default size).  A unit docx4j doesn't read writes nothing, so the style's indent holds.
+	 */
 	public Indent(CSSValue value) {	
 		
 		debug(CSS_NAME, value);
 		
-		Ind ind = Context.getWmlObjectFactory().createPPrBaseInd();
-		
 		CSSPrimitiveValue cssPrimitiveValue = (CSSPrimitiveValue)value;	
-		
-		int twip = getTwip(cssPrimitiveValue);
+		Integer twip = CssLength.twips(cssPrimitiveValue, CSS_NAME);
+		if (twip == null) {
+			return; // nothing written (CR-102 D6); CssLength has warned
+		}
+		Ind ind = Context.getWmlObjectFactory().createPPrBaseInd();
 		warnIfOutsideWordRange(CSS_NAME, value, twip, "twips", -32768, 32767, "w:ind/@w:left"); // CR-066 D5: int16
 		ind.setLeft(BigInteger.valueOf(twip) );		
 		this.setObject(ind);
 	}
 	
+	/**
+	 * A CSS length in twips, as the {@link #Indent(CSSValue)} reads it (CR-102); 0, after a WARN, for a unit
+	 * docx4j doesn't read.  ImportXHTML sums paddings with it.
+	 */
 	public static int getTwip(CSSPrimitiveValue cssPrimitiveValue) {
-
-		short ignored = 1;
-		float fVal = cssPrimitiveValue.getFloatValue(ignored); // unit type ignored in cssparser
-		log.debug("margin-left: " + fVal);
-		if (fVal==0f) {
-			return 0;
-		}
-		
-		int twip;
-		
-		short type = cssPrimitiveValue.getPrimitiveType();		
-		
-		if (CSSPrimitiveValue.CSS_PX == type) {
-			// Unit 5
-			twip = UnitsOfMeasurement.pxToTwip(fVal);
-		} else if (CSSPrimitiveValue.CSS_CM == type) { 
-			// Unit 6
-			twip = UnitsOfMeasurement.mmToTwip(fVal*10);		
-		} else if (CSSPrimitiveValue.CSS_MM == type) {
-			// Unit 7
-			twip = UnitsOfMeasurement.mmToTwip(fVal);		
-		} else if (CSSPrimitiveValue.CSS_IN == type) {
-			// Unit 8
-			twip = UnitsOfMeasurement.inchToTwip(fVal);
-		} else if (CSSPrimitiveValue.CSS_PT == type) {
-			// Unit 9
-			twip = UnitsOfMeasurement.pointToTwip(fVal);
-		} else if (CSSPrimitiveValue.CSS_EMS == type) {
-			// TODO: Don't hardcode 1em == 16px, but make it depend on the paragraph font.
-			twip = UnitsOfMeasurement.pxToTwip(16.0f * fVal);
-		} else if (CSSPrimitiveValue.CSS_EXS == type) {
-			// TODO: Don't hardcode 1ex == 8px, but make it depend on the paragraph font.
-			twip = UnitsOfMeasurement.pxToTwip(8.0f * fVal);
-		} else if (CSSPrimitiveValue.CSS_NUMBER == type) {
-			log.error("Indent: No support for unspecified unit: CSS_NUMBER "); 
-			// http://stackoverflow.com/questions/11479985/what-is-the-default-unit-for-margin-left
-			/*
-			 * In quirks mode (without a doctype), most browsers will try to correct the code by 
-			 * using the unit px. In standards compliance mode (with a proper doctype), most browsers 
-			 * will ignore the style.			
-			 **/
-			twip = 0; // TODO: should throw UnsupportedUnitException?
-		} else {
-			log.error("Indent: No support for unit " + type);
-			twip = 0;
-		}
-		
-		return twip;
+		Integer twip = CssLength.twips(cssPrimitiveValue, CSS_NAME);
+		return twip == null ? 0 : twip;
 	}
 
 	@Override
@@ -173,6 +137,7 @@ public class Indent extends AbstractParagraphProperty {
 		// We don't attempt to get the tab right in the HTML case,
 		// since without some research, I don't know what markup would be required.
 		
+		if (this.getObject() == null) return CSS_NULL; // a CSS unit docx4j doesn't read (CR-102 D6)
 		String prop = "position: relative; ";
 		
 		BigInteger left = ((Ind)this.getObject()).getLeft();
@@ -212,6 +177,7 @@ public class Indent extends AbstractParagraphProperty {
 
 		// <w:ind w:left="360" w:hanging="360"/>
 		
+		if (this.getObject() == null) return; // a CSS unit docx4j doesn't read (CR-102 D6)
 		boolean updated = false;
 		BigInteger left = ((Ind)this.getObject()).getLeft();
 		if (left !=null) {
@@ -354,6 +320,9 @@ public class Indent extends AbstractParagraphProperty {
 	
 	@Override
 	public void set(PPr pPr) {
+		if (this.getObject() == null) {
+			return; // a unit docx4j doesn't read: nothing written (CR-102 D6)
+		}
 		pPr.setInd( (Ind)this.getObject() );
 	}
 	

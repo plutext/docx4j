@@ -20,7 +20,8 @@ public class TrHeight extends AbstractTrProperty {
 	
 	public final static String CSS_NAME = "height"; // NB, not strictly what we want; since in HTML/CSS, you set it on td, not tr!
 	public final static String FO_NAME  = "height"; 
-	protected static final BigInteger DEFAULT_TWIPS_HEIGHT = BigInteger.valueOf(UnitsOfMeasurement.mmToTwip(5f));
+	/** 5mm as mmToTwip took it to 17.3.9 (284 twips; 283.46 exactly), kept so that ImportXHTML's rows don't move (CR-102 D7) */
+	protected static final BigInteger DEFAULT_TWIPS_HEIGHT = BigInteger.valueOf(284);
 	protected static final QName TRHEIGHT_NAME = new QName("http://schemas.openxmlformats.org/wordprocessingml/2006/main", "trHeight");
 	
 	public TrHeight() {

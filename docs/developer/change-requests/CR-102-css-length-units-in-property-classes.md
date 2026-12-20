@@ -4,7 +4,8 @@ Status: ACCEPTED 2026-12-20 (Jason: "D5 (b); others as recommended"): D1 (a), D2
 D3 (b) and em in `line-height` a length, after phase 0 (Jason: "re-opened decisions as now recommended") (§4, §10.3).
 Proposed the same day (Jason: "draft the CR"), from docx4j-ImportXHTML's finding, sent under its CR-010 D3 (a) ("Send
 them to the docx4j session as a finding, for a docx4j CR of its own"; Jason accepted that CR the same day: "CR-010
-decisions as recommended"). Phase 0 done the same day (§10): D4 is at-least. Phase 1 next.
+decisions as recommended"). Phase 0 done the same day (§10): D4 is at-least. Phase 1 done the same day (§11). Phase
+2, the hand-offs, next.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -124,10 +125,10 @@ The relative units, by property:
 
 ### 3.1 One converter
 
-A package-private `CssLength` in `org.docx4j.model.properties` would turn a `CSSPrimitiveValue` into twips, or null
-for a unit it can't read. It would take the class's em in twips. Each length class (§1.1, and §1.2 under D1) would
-call it, and keep its own range check (CR-066 D5) and its own writing. `UnitsOfMeasurement.mmToTwip` becomes exact
-(D7). A `cmToTwip` is added, and `FontSize` rounds px.
+`CssLength` in `org.docx4j.model.properties` turns a `CSSPrimitiveValue` into twips, or null for a unit it can't
+read. It is public, since the classes are in three subpackages. Each length class (§1.1, and §1.2 under D1) calls it,
+and keeps its own range check (CR-066 D5) and its own writing. `UnitsOfMeasurement.mmToTwip` becomes exact (D7). A
+`cmToTwip` is added, and `FontSize` rounds px. As built, §11.
 
 ### 3.2 `font-size`
 
@@ -240,6 +241,9 @@ writing 0. A unitless 0 stays 0.
     same release resolves % margins and padding against the containing block (its CR-010 D6 follow-up), so a % margin
     from ImportXHTML stops reaching `Indent`, `SpaceBefore` and `SpaceAfter`; D6 (a) still covers their other
     callers.
+  - ImportXHTML's `PPrCleanser` drops a paragraph's `w:line` where it equals its style's, without comparing
+    `w:lineRule`. With nothing else in `w:spacing`, an at-least height equal to the style's auto line would become
+    the style's auto. It should compare the rule too (found in phase 1).
   - The portfolio's registry.
 
 ## 6. Tests
@@ -356,3 +360,36 @@ Jason, the same day: "re-opened decisions as now recommended". D3 is (b), as a f
   nothing to compare against; it rests on CSS.
 - `margin-left: 10%` is 1190 twips, 10% of the page's width (A4, 11906), not the text's. Out of scope (§8).
 - Word drops a unitless `line-height`. docx4j's multiple stays, since it is what CSS means.
+
+## 11. Phase 1: docx4j, 20 December 2026
+
+- **`CssLength`**, in `org.docx4j.model.properties`. It is public, since the classes are in three subpackages.
+  - `twips(value, cssName)`: a length outside `font-size`.
+  - `absoluteTwips`: the absolute units.
+  - `CSS_REMS` (26); `EM_TWIPS` (240) and `EX_TWIPS` (120).
+  - `defaultHalfPoints()`: `FontSize.mediumHalfPts`, else 22.
+  - `unread()`: the one WARN.
+  - `number()`: asks for the value's own unit, since ImportXHTML's adaptor ignores the unit asked for.
+- **The classes:**
+  - `FontSize`: the absolute units are exact, rounded to the half-point; px is no longer truncated. em, rem and % are
+    of the default size, and ex is half of it. The keywords are unchanged.
+  - `LineSpacing`: a % or a number is a multiple, with `w:lineRule` auto; a length is written with at-least.
+    `getLineRule()` is new. It is null from the WordprocessingML constructor, which writes no rule, as before.
+    `getCssProperty` and `setXslFO` give a height for a length.
+  - Paragraph `Indent`, `SpaceBefore`, `SpaceAfter`, run `Spacing` and table `Indent` go through `CssLength`. For a
+    unit they don't read, `set()` writes nothing. `Indent.getTwip`, which ImportXHTML sums paddings with, gives 0 for
+    one, after the WARN.
+  - `AbstractCellMargin`: its % stays 240 to 100%; every other unit goes through `CssLength`. It read only in and mm
+    before. The four `CellMargin` classes write nothing for an unread unit.
+  - `TrHeight` has no CSS constructor: it is commented out. So §1.2 was wrong about it, and D1 has nothing to change
+    there. Its default height stays 284 twips, 5mm by the old `mmToTwip`, so ImportXHTML's rows don't move.
+- **`UnitsOfMeasurement`:** `mmToTwip` is exact, and `cmToTwip` is new. `mmToTwip`'s only callers are the property
+  classes and `TrHeight`'s default, which is now pinned.
+- **Tests:**
+  - `CssLengthUnitsTest`, 10 tests: §6, and phase 0's measurements as cases.
+  - `CssLengthRangeWarnTest`'s 1000mm cell margin is now 56693; it was 56736 by the old `mmToTwip`.
+- **Suites, all passing:**
+  - docx4j-core-tests: 3,622 run, 0 failures, 0 errors, 53 skipped.
+  - docx4j-export-fo-tests: 1,478 run, 0 failures, 0 errors, 4 skipped.
+  - docx4j-export-fo 216, docx4j-chart-render 371 and docx4j-markdown 185 run, none failing.
+- **CHANGELOG:** 17.3.10, "CSS lengths".

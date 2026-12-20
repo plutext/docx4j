@@ -23,6 +23,7 @@ import java.math.BigInteger;
 
 import org.docx4j.UnitsOfMeasurement;
 import org.docx4j.jaxb.Context;
+import org.docx4j.model.properties.CssLength;
 import org.docx4j.wml.PPr;
 import org.docx4j.wml.PPrBase.Spacing;
 import org.slf4j.Logger;
@@ -60,36 +61,10 @@ public class SpaceBefore extends AbstractParagraphProperty {
 		debug(CSS_NAME, value);
 				
 		CSSPrimitiveValue cssPrimitiveValue = (CSSPrimitiveValue)value;	
-		short ignored = 1;
-		float fVal = cssPrimitiveValue.getFloatValue(ignored); // unit type ignored in cssparser
-		if (fVal==0f) {
-			this.setObject(BigInteger.ZERO);
-			return;
-		}
-
-		int twip;
-		
-		short type = cssPrimitiveValue.getPrimitiveType();
-		if (CSSPrimitiveValue.CSS_IN == type) {
-			twip = UnitsOfMeasurement.inchToTwip(fVal);
-		} else if (CSSPrimitiveValue.CSS_MM == type) {
-			twip = UnitsOfMeasurement.mmToTwip(fVal);	
-		} else if (CSSPrimitiveValue.CSS_PT == type) {
-			twip = UnitsOfMeasurement.pointToTwip(fVal);	
-		} else if (CSSPrimitiveValue.CSS_EMS == type) {
-			// TODO: Don't hardcode 1em == 16px, but make it depend on the paragraph font.
-			twip = UnitsOfMeasurement.pxToTwip(16.0f * fVal);
-		} else if (CSSPrimitiveValue.CSS_EXS == type) {
-			// TODO: Don't hardcode 1ex == 8px, but make it depend on the paragraph font.
-			twip = UnitsOfMeasurement.pxToTwip(8.0f * fVal);
-		} else if (CSSPrimitiveValue.CSS_PX == type) {
-			twip = UnitsOfMeasurement.pxToTwip(fVal);
-		} else if (CSSPrimitiveValue.CSS_NUMBER == type) {
-			log.error("No support for unit: CSS_NUMBER ");
-			twip = 0;			
-		} else {
-			log.error("No support for unit " + type);
-			twip = 0;
+		// CR-102: every absolute unit exactly, em 12pt, ex 6pt, rem the document's default size
+		Integer twip = CssLength.twips(cssPrimitiveValue, CSS_NAME);
+		if (twip == null) {
+			return; // nothing written, so the style's spacing holds (CR-102 D6); CssLength has warned
 		}
 		warnIfOutsideWordRange(CSS_NAME, value, twip, "twips", 0, 65535, "w:spacing/@w:before"); // CR-066 D5: uint16
 		this.setObject(BigInteger.valueOf(twip) );
@@ -98,6 +73,7 @@ public class SpaceBefore extends AbstractParagraphProperty {
 
 	@Override
 	public String getCssProperty() {		
+		if (this.getObject() == null) return CSS_NULL;		
 		return  composeCss(CSS_NAME, UnitsOfMeasurement.twipToBest(
 				((BigInteger)this.getObject()).intValue()) );		
 	}
@@ -105,6 +81,7 @@ public class SpaceBefore extends AbstractParagraphProperty {
 
 	@Override
 	public void setXslFO(Element foElement) {
+		if (this.getObject() == null) return;
 
 		foElement.setAttribute(FO_NAME, UnitsOfMeasurement.twipToBest(
 				((BigInteger)this.getObject()).intValue()) );		
@@ -112,6 +89,9 @@ public class SpaceBefore extends AbstractParagraphProperty {
 
 	@Override
 	public void set(PPr pPr) {
+		if (this.getObject() == null) {
+			return; // a unit docx4j doesn't read: nothing written (CR-102 D6)
+		}
 		if (pPr.getSpacing()==  null) {
 			Spacing spacing = Context.getWmlObjectFactory().createPPrBaseSpacing();
 			pPr.setSpacing(spacing);

@@ -21,9 +21,9 @@ package org.docx4j.model.properties.run;
 
 import java.math.BigInteger;
 
-import org.docx4j.UnitsOfMeasurement;
 import org.docx4j.dml.CTTextCharacterProperties;
 import org.docx4j.jaxb.Context;
+import org.docx4j.model.properties.CssLength;
 import org.docx4j.wml.HpsMeasure;
 import org.docx4j.wml.RPr;
 import org.slf4j.Logger;
@@ -100,41 +100,31 @@ public class FontSize extends AbstractRunProperty {
 			}
 			this.setObject(hpsMeasure);				
 			
-		} else if(cssPrimitiveValue.getPrimitiveType() == CSSPrimitiveValue.CSS_PX){
-			
-		    float pxVal = cssPrimitiveValue.getFloatValue(CSSPrimitiveValue.CSS_PX);
-		    int iVal = UnitsOfMeasurement.pxToTwip(pxVal)/10;
-		    hpsMeasure.setVal(BigInteger.valueOf(iVal));
-		    this.setObject(hpsMeasure);
-		    
-		} else if (cssPrimitiveValue.getPrimitiveType() == CSSPrimitiveValue.CSS_EMS) {
-			
-			// TODO: Use the size of the font on the parent element rather than assuming 1em == medium.
-			float emVal = cssPrimitiveValue.getFloatValue(CSSPrimitiveValue.CSS_EMS);
-			hpsMeasure.setVal( BigInteger.valueOf( Math.round(emVal * mediumHP) ));
-		    this.setObject(hpsMeasure);
-			
-		} else if (cssPrimitiveValue.getPrimitiveType() ==CSSPrimitiveValue.CSS_EXS) {
-			
-			// TODO: Use the size of the font on the parent element rather than assuming 1ex == 0.5 * medium.
-			float exVal = cssPrimitiveValue.getFloatValue(CSSPrimitiveValue.CSS_EXS);
-			hpsMeasure.setVal( BigInteger.valueOf( Math.round(0.5 * exVal * mediumHP) ));
-		    this.setObject(hpsMeasure);
-			
-		} else  if (cssPrimitiveValue.getPrimitiveType() ==CSSPrimitiveValue.CSS_PT) {
-			
-			// CSS_PT points
-			short ignored = 1;
-			float fVal = cssPrimitiveValue.getFloatValue(ignored); // unit type ignored in cssparser
-			int iVal = Math.round(fVal*2);
-			
-			hpsMeasure.setVal( BigInteger.valueOf(iVal) );
-			this.setObject(hpsMeasure);
-			
-		} else { 
-			
-			log.error("TODO FontSize Handle units: " + cssPrimitiveValue.getPrimitiveType() );
-			debug(CSS_NAME, value);
+		} else {
+			// CR-102: every absolute unit exactly, rounded to the half-point as Word's HTML import rounds it;
+			// em, ex, % and rem of the document's default size (D2, D5), which stands in for the parent's
+			float number = CssLength.number(cssPrimitiveValue);
+			short unit = cssPrimitiveValue.getPrimitiveType();
+			Double twips = CssLength.absoluteTwips(number, unit);
+			Long halfPoints = null;
+			if (twips != null) {
+				halfPoints = Math.round(twips / 10);
+			} else if (unit == CSSPrimitiveValue.CSS_EMS || unit == CssLength.CSS_REMS) {
+				// TODO: Use the size of the font on the parent element rather than assuming 1em == medium.
+				halfPoints = Math.round((double) number * mediumHP);
+			} else if (unit == CSSPrimitiveValue.CSS_EXS) {
+				halfPoints = Math.round(0.5d * number * mediumHP);
+			} else if (unit == CSSPrimitiveValue.CSS_PERCENTAGE) {
+				halfPoints = Math.round(number * mediumHP / 100d);
+			} else if (number == 0f) {
+				halfPoints = 0L;
+			} else {
+				CssLength.unread(CSS_NAME, cssPrimitiveValue);
+			}
+			if (halfPoints != null) {
+				hpsMeasure.setVal(BigInteger.valueOf(halfPoints));
+				this.setObject(hpsMeasure);
+			}
 		}
 		if (hpsMeasure.getVal() != null) { // CR-066 D5: w:sz is uint16 (Word keeps 3277 and up; the UI's 1638 pt is not a limit on read)
 			warnIfOutsideWordRange(CSS_NAME, value, hpsMeasure.getVal().longValue(), "half-points", 0, 65535, "w:sz/@w:val");

@@ -39,6 +39,12 @@ Changes in Version 17.3.10
 - A floating table as wide as the column that goes to the top of a page keeps its `w:tblpY` there, as in Word: the gap had been left at the foot of the page before, the table (and the pages after it) that much too high.
 - A line may break after the spaces a paragraph begins with: a word which does not fit beside them starts the next line, as in Word; it stayed on the first line, past the right edge (in a narrow table cell, the row a line short).
 
+### CSS lengths (`org.docx4j.model.properties`, as docx4j-ImportXHTML uses them)
+- Every length property reads in, cm, mm, pt, pc and px, exactly. em is 12pt and ex 6pt outside `font-size`, rem the document's default size; `font-size` in % is of that size too (CR-102).
+- `line-height` in a length (a unit, em, ex or rem) is written with `w:lineRule="atLeast"`, as Word's own HTML import writes it; it had no rule, so Word read `0.25in` as 1.5 lines. A % or a number is a multiple, with `w:lineRule="auto"`.
+- A length in a unit docx4j doesn't read writes nothing, with a WARN; a margin had been written as 0, overriding its style.
+- `UnitsOfMeasurement.mmToTwip` is exact (it was 0.07% high); `cmToTwip` is new.
+
 
 
 Version 17.3.9
