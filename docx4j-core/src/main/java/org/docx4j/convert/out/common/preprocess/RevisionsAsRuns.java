@@ -521,44 +521,65 @@ public class RevisionsAsRuns {
 
 	/**
 	 * An equation held by a revision is given a wrapper inside its {@code m:oMath} content, which
-	 * {@link org.docx4j.convert.out.mathml.OmmlToMathML} reads as the enclosing revision.  A move is
-	 * drawn as its deletion or insertion.  A paragraph-level wrapper holds the whole equation, which
-	 * the FO writers read as a run; this keeps the revision on the equation itself.
+	 * {@link org.docx4j.convert.out.mathml.OmmlToMathML} reads as the enclosing revision.  A move
+	 * keeps its own kind (a w:moveFrom or w:moveTo wrapper) rather than becoming a deletion or an
+	 * insertion.  A paragraph-level wrapper holds the whole equation, which the FO writers read as
+	 * a run; this keeps the revision on the equation itself.
 	 */
 	private static void markMath(Object v, State state) {
 		if (state.revision == Revision.NONE) return;
-		boolean deleted = state.revision == Revision.DELETED || state.revision == Revision.MOVED_FROM;
 		if (v instanceof CTOMath) {
-			wrapMath((CTOMath) v, deleted, state);
+			wrapMath((CTOMath) v, state);
 		} else if (v instanceof CTOMathPara) {
 			for (CTOMath oMath : ((CTOMathPara) v).getOMath()) {
-				wrapMath(oMath, deleted, state);
+				wrapMath(oMath, state);
 			}
 		}
 	}
 
-	private static void wrapMath(CTOMath oMath, boolean deleted, State state) {
+	private static void wrapMath(CTOMath oMath, State state) {
 		List<Object> content = oMath.getEGOMathElements();
 		if (content.isEmpty()) return;
-		CTTrackChange wrapper = deleted
-				? Context.getWmlObjectFactory().createRunDel()
-				: Context.getWmlObjectFactory().createRunIns();
-		wrapper.setAuthor(state.author != null ? state.author
-				: state.change != null ? state.change.getAuthor() : null);
-		if (state.change != null) {
-			wrapper.setId(state.change.getId());
-			wrapper.setDate(state.change.getDate());
-			wrapper.setDateUtc(state.change.getDateUtc());
+		String author = state.author != null ? state.author
+				: state.change != null ? state.change.getAuthor() : null;
+		Object wrapper;
+		List<Object> held;
+		if (state.revision == Revision.MOVED_FROM || state.revision == Revision.MOVED_TO) {
+			RunTrackChange move = Context.getWmlObjectFactory().createRunTrackChange();
+			move.setAuthor(author);
+			if (state.change != null) {
+				move.setId(state.change.getId());
+				move.setDate(state.change.getDate());
+				move.setDateUtc(state.change.getDateUtc());
+			}
+			held = move.getAccOrBarOrBox();
+			wrapper = state.revision == Revision.MOVED_FROM
+					? Context.getWmlObjectFactory().createPMoveFrom(move)
+					: Context.getWmlObjectFactory().createPMoveTo(move);
+			if (move instanceof Child) ((Child) move).setParent(oMath);
+		} else {
+			boolean deleted = state.revision == Revision.DELETED;
+			CTTrackChange change = deleted
+					? Context.getWmlObjectFactory().createRunDel()
+					: Context.getWmlObjectFactory().createRunIns();
+			change.setAuthor(author);
+			if (state.change != null) {
+				change.setId(state.change.getId());
+				change.setDate(state.change.getDate());
+				change.setDateUtc(state.change.getDateUtc());
+			}
+			held = deleted
+					? ((RunDel) change).getCustomXmlOrSmartTagOrSdt()
+					: ((RunIns) change).getCustomXmlOrSmartTagOrSdt();
+			wrapper = change;
 		}
-		List<Object> held = deleted
-				? ((RunDel) wrapper).getCustomXmlOrSmartTagOrSdt()
-				: ((RunIns) wrapper).getCustomXmlOrSmartTagOrSdt();
 		List<Object> move = new ArrayList<Object>(content);
 		content.clear();
 		held.addAll(move);
+		Object holder = wrapper instanceof JAXBElement ? ((JAXBElement<?>) wrapper).getValue() : wrapper;
 		for (Object item : held) {
 			Object iv = XmlUtils.unwrap(item);
-			if (iv instanceof Child) ((Child) iv).setParent(wrapper);
+			if (iv instanceof Child) ((Child) iv).setParent(holder);
 		}
 		if (wrapper instanceof Child) ((Child) wrapper).setParent(oMath);
 		content.add(wrapper);

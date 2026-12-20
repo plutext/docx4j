@@ -97,15 +97,12 @@ public class OmmlToMathML {
 	/** Each author's ink where revisions are drawn by author; null for the fixed colours. */
 	private AuthorInks inks;
 
-	/** While a marked structure is rendered, its children are already marked by it. */
-	private boolean suppressMarks;
+	/** Whether moved text/math takes its author's ink rather than Word's green ({@link AuthorInks#MOVED}). */
+	private boolean movesInAuthorInk;
 
 	/** An enclosing tracked change around the whole equation (w:ins/w:del/move), or NONE. */
 	private Revision enclosing = Revision.NONE;
 	private String enclosingAuthor;
-
-	/** While testing a whole insertion's mark, whether a deletion inside it wins and needs its own mark. */
-	private boolean innerDeletionSeen;
 
 	// ---------------------------------------------------------------- public
 
@@ -133,12 +130,18 @@ public class OmmlToMathML {
 		return this;
 	}
 
+	/** Draw moved math in its author's ink (byAuthor) rather than Word's green ({@link AuthorInks#MOVED}). */
+	public OmmlToMathML setMovesInAuthorInk(boolean movesInAuthorInk) {
+		this.movesInAuthorInk = movesInAuthorInk;
+		return this;
+	}
+
 	/**
-	 * Render the whole equation as enclosed by a tracked change: an outer w:del or w:moveFrom
-	 * (deletion) or w:ins or w:moveTo (insertion), by {@code author}.  In markup it is drawn
-	 * struck through or underlined in the revision colour; in the accepted and original views it
-	 * is hidden or shown plain by the revision type.  Combined with revisions inside the equation,
-	 * a deletion wins and no mark is doubled.
+	 * Render the whole equation as enclosed by a tracked change: an outer w:del (deletion) or w:ins
+	 * (insertion), by {@code author}.  In markup an insertion is drawn in the revision colour alone
+	 * and a deletion struck through in it; in the accepted and original views it is hidden or shown
+	 * plain by the revision type.  Combined with revisions inside the equation, a deletion wins and
+	 * no mark is doubled.
 	 */
 	public OmmlToMathML setEnclosingRevision(boolean deletion, String author) {
 		this.enclosing = deletion ? Revision.DELETED : Revision.INSERTED;
@@ -209,7 +212,7 @@ public class OmmlToMathML {
 
 	// ------------------------------------------------------------- dispatch
 
-	private enum Revision { NONE, INSERTED, DELETED }
+	private enum Revision { NONE, INSERTED, DELETED, MOVED_FROM, MOVED_TO }
 
 	private static final class RunSegment {
 		final Revision revision;
@@ -224,45 +227,20 @@ public class OmmlToMathML {
 	}
 
 	/**
-	 * Renders elements inside an enclosing revision.  In markup one mark wraps the whole content
-	 * when the deletion or insertion applies to all of it; when an insertion holds a deletion, the
-	 * deletion wins there and the inner content gets its own mark re-rendered with the inner
-	 * revision taking part.
+	 * Renders elements inside an enclosing revision, as if each element inside held that revision:
+	 * each run gets its own mark, each structure marks its own symbols, and an inner deletion wins.
 	 */
 	private void appendEnclosedElements(Element parent, List<Object> elements,
 			Revision outer, String outerAuthor) throws MathConversionException {
 		Revision previousRevision = enclosing;
 		String previousAuthor = enclosingAuthor;
-		boolean previousSuppress = suppressMarks;
 		enclosing = outer;
 		enclosingAuthor = outerAuthor;
 		try {
-			if (view != TextView.MARKUP) {
-				appendElements(parent, elements);
-				return;
-			}
-			if (outer == Revision.DELETED) {
-				Element mrow = el("mrow");
-				suppressMarks = true;
-				appendElements(mrow, elements);
-				suppressMarks = previousSuppress;
-				appendMark(parent, Revision.DELETED, outerAuthor, mrow);
-				return;
-			}
-			innerDeletionSeen = false;
-			suppressMarks = true;
-			Element mrow = el("mrow");
-			appendElements(mrow, elements);
-			suppressMarks = previousSuppress;
-			if (!innerDeletionSeen) {
-				appendMark(parent, Revision.INSERTED, outerAuthor, mrow);
-				return;
-			}
 			appendElements(parent, elements);
 		} finally {
 			enclosing = previousRevision;
 			enclosingAuthor = previousAuthor;
-			suppressMarks = previousSuppress;
 		}
 	}
 
@@ -283,29 +261,9 @@ public class OmmlToMathML {
 			if (hidden(enclosing) || hidden(own)) {
 				continue;
 			}
-			if (own == Revision.DELETED) {
-				innerDeletionSeen = true;
-			}
 			Resolved res = combine(enclosing, enclosingAuthor, own, authorOf(ctrlPr, own));
-			if (view == TextView.MARKUP && res.revision != Revision.NONE && !suppressMarks) {
-				if (own != Revision.NONE || enclosing != Revision.INSERTED) {
-					Element mrow = el("mrow");
-					boolean previous = suppressMarks;
-					suppressMarks = true;
-					try {
-						appendStructure(mrow, u);
-					} finally {
-						suppressMarks = previous;
-					}
-					appendMark(parent, res.revision, res.author, mrow);
-				} else {
-					// inherited insertion over a structure with no revision of its own: pass it to the
-					// children so that an inner deletion wins there instead of being hidden by one mark
-					appendStructure(parent, u);
-				}
-			} else {
-				appendStructure(parent, u);
-			}
+			appendStructure(parent, u, view == TextView.MARKUP ? res.revision : Revision.NONE,
+					res.author);
 		}
 	}
 
@@ -332,27 +290,11 @@ public class OmmlToMathML {
 		}
 		String author = u instanceof CTTrackChange ? ((CTTrackChange) u).getAuthor() : null;
 		Resolved res = combine(enclosing, enclosingAuthor, revision, author);
-		if (revision == Revision.DELETED) {
-			innerDeletionSeen = true;
-		}
 		List<Object> content = wrapperContent(u);
 		if (content == null) {
 			return;
 		}
-		if (view == TextView.MARKUP && !suppressMarks) {
-			appendEnclosedElements(parent, content, res.revision, res.author);
-			return;
-		}
-		Revision previousRevision = enclosing;
-		String previousAuthor = enclosingAuthor;
-		enclosing = res.revision;
-		enclosingAuthor = res.author;
-		try {
-			appendElements(parent, content);
-		} finally {
-			enclosing = previousRevision;
-			enclosingAuthor = previousAuthor;
-		}
+		appendEnclosedElements(parent, content, res.revision, res.author);
 	}
 
 	private static Revision wrapperRevision(Object o, Object u) {
@@ -367,9 +309,15 @@ public class OmmlToMathML {
 		}
 		String name = ((JAXBElement<?>) o).getName().getLocalPart();
 		if ("moveTo".equals(name)) {
-			return Revision.INSERTED;
+			return Revision.MOVED_TO;
 		}
 		if ("moveFrom".equals(name)) {
+			return Revision.MOVED_FROM;
+		}
+		if ("ins".equals(name)) {
+			return Revision.INSERTED;
+		}
+		if ("del".equals(name)) {
 			return Revision.DELETED;
 		}
 		return Revision.NONE;
@@ -411,12 +359,13 @@ public class OmmlToMathML {
 		return new Resolved(outer, outerAuthor);
 	}
 
-	/** Renders a non-run math element (its own structure, without a revision mark). */
-	private void appendStructure(Element parent, Object u) throws MathConversionException {
+	/** Renders a non-run math element, marking only its own symbols for {@code mark}. */
+	private void appendStructure(Element parent, Object u, Revision mark, String author)
+			throws MathConversionException {
 		if (u instanceof CTF) {
-			appendFraction(parent, (CTF) u);
+			appendFraction(parent, (CTF) u, mark, author);
 		} else if (u instanceof CTRad) {
-			appendRadical(parent, (CTRad) u);
+			appendRadical(parent, (CTRad) u, mark, author);
 		} else if (u instanceof CTSSub) {
 			CTSSub s = (CTSSub) u;
 			script(parent, "msub", s.getE(), s.getSub(), null);
@@ -427,9 +376,9 @@ public class OmmlToMathML {
 			CTSSubSup s = (CTSSubSup) u;
 			script(parent, "msubsup", s.getE(), s.getSub(), s.getSup());
 		} else if (u instanceof CTNary) {
-			appendNary(parent, (CTNary) u);
+			appendNary(parent, (CTNary) u, mark, author);
 		} else if (u instanceof CTD) {
-			appendDelimiter(parent, (CTD) u);
+			appendDelimiter(parent, (CTD) u, mark, author);
 		} else if (u instanceof CTM) {
 			appendMatrix(parent, (CTM) u);
 		} else if (u instanceof CTEqArr) {
@@ -437,9 +386,9 @@ public class OmmlToMathML {
 		} else if (u instanceof CTSPre) {
 			appendPreScript(parent, (CTSPre) u);
 		} else if (u instanceof CTAcc) {
-			appendAccent(parent, (CTAcc) u);
+			appendAccent(parent, (CTAcc) u, mark, author);
 		} else if (u instanceof CTBar) {
-			appendBar(parent, (CTBar) u);
+			appendBar(parent, (CTBar) u, mark, author);
 		} else if (u instanceof CTLimLow) {
 			CTLimLow l = (CTLimLow) u;
 			script2(parent, "munder", l.getE(), l.getLim());
@@ -447,7 +396,7 @@ public class OmmlToMathML {
 			CTLimUpp l = (CTLimUpp) u;
 			script2(parent, "mover", l.getE(), l.getLim());
 		} else if (u instanceof CTGroupChr) {
-			appendGroupChr(parent, (CTGroupChr) u);
+			appendGroupChr(parent, (CTGroupChr) u, mark, author);
 		} else if (u instanceof CTPhant) {
 			Element mphantom = el("mphantom");
 			appendFlat(mphantom, ((CTPhant) u).getE());
@@ -461,7 +410,7 @@ public class OmmlToMathML {
 			appendFlat(menclose, ((CTBorderBox) u).getE());
 			parent.appendChild(menclose);
 		} else if (u instanceof org.docx4j.math.CTFunc) {
-			appendFunc(parent, (org.docx4j.math.CTFunc) u);
+			appendFunc(parent, (org.docx4j.math.CTFunc) u, mark, author);
 		} else if (u instanceof CTOMath) {
 			appendElements(parent, ((CTOMath) u).getEGOMathElements());
 		} else {
@@ -538,8 +487,10 @@ public class OmmlToMathML {
 	}
 
 	private boolean hidden(Revision revision) {
-		return (view == TextView.ACCEPTED && revision == Revision.DELETED)
-				|| (view == TextView.ORIGINAL && revision == Revision.INSERTED);
+		return (view == TextView.ACCEPTED
+				&& (revision == Revision.DELETED || revision == Revision.MOVED_FROM))
+				|| (view == TextView.ORIGINAL
+				&& (revision == Revision.INSERTED || revision == Revision.MOVED_TO));
 	}
 
 	private static Revision revisionOfWrapper(Object o) {
@@ -566,12 +517,8 @@ public class OmmlToMathML {
 			if (s.isEmpty() || hidden(enclosing) || hidden(segment.revision)) {
 				continue;
 			}
-			if (segment.revision == Revision.DELETED) {
-				innerDeletionSeen = true;
-			}
 			Resolved res = combine(enclosing, enclosingAuthor, segment.revision, segment.author);
-			boolean marked = view == TextView.MARKUP && res.revision != Revision.NONE && !suppressMarks;
-			if (marked) {
+			if (marks(res.revision)) {
 				Element content = el("mrow");
 				appendTokens(content, s, segment.rPr);
 				appendMark(parent, res.revision, res.author, content);
@@ -681,27 +628,114 @@ public class OmmlToMathML {
 		}
 	}
 
+	/** Whether {@code revision} is drawn in the markup view (moves are unmarked with the fixed colours). */
+	private boolean marks(Revision revision) {
+		if (view != TextView.MARKUP || revision == Revision.NONE) {
+			return false;
+		}
+		return !((revision == Revision.MOVED_FROM || revision == Revision.MOVED_TO) && inks == null);
+	}
+
 	/**
-	 * Applies a revision's mark to rendered MathML: color in mathcolor and, for a deletion,
-	 * a horizontal strike; for an insertion, a bottom enclosure rather than an underscore
-	 * character, so copied/extracted text and MathML carry no stray '_' and the underline is
-	 * a continuous line (PDF/JEuclid's lack of the bottom notation is handled in the FO port).
+	 * Applies a revision's mark to rendered MathML: an insertion is colour alone; a deletion
+	 * is a horizontal strike; a move away is a double strike and a move here colour alone;
+	 * with the fixed colours a move is unmarked.  Each run is marked separately so a
+	 * superscript, numerator or denominator gets its own strike at its own height.
 	 */
 	private void appendMark(Element parent, Revision revision, String author, Element content) {
 		String colour = colour(revision, author);
-		Element menclose = el("menclose");
-		menclose.setAttribute("notation",
-				revision == Revision.DELETED ? "horizontalstrike" : "bottom");
-		menclose.setAttribute("mathcolor", colour);
+		if (revision == Revision.INSERTED || revision == Revision.MOVED_TO) {
+			content.setAttribute("mathcolor", colour);
+			parent.appendChild(content);
+			return;
+		}
+		if (revision == Revision.MOVED_FROM) {
+			Element outer = strikeElement(colour);
+			Element inner = strikeElement(null);
+			inner.appendChild(content);
+			outer.appendChild(inner);
+			parent.appendChild(outer);
+			return;
+		}
+		Element menclose = strikeElement(colour);
 		menclose.appendChild(content);
 		parent.appendChild(menclose);
 	}
 
+	/** A horizontal-strike menclose with the given colour (none inherits), as MathML. */
+	private Element strikeElement(String colour) {
+		Element menclose = el("menclose");
+		menclose.setAttribute("notation", "horizontalstrike");
+		if (colour != null) {
+			menclose.setAttribute("mathcolor", colour);
+		}
+		return menclose;
+	}
+
+	/** The colour a mark draws in, as #RRGGBB; for moves Word's green unless drawn in the author's ink. */
 	private String colour(Revision revision, String author) {
+		if (revision == Revision.MOVED_FROM || revision == Revision.MOVED_TO) {
+			if (inks != null && movesInAuthorInk) {
+				return "#" + inks.hex(author);
+			}
+			return String.format("#%06X", AuthorInks.MOVED);
+		}
 		if (inks != null) {
 			return "#" + inks.hex(author);
 		}
 		return revision == Revision.INSERTED ? "#0000FF" : "#FF0000";
+	}
+
+	/** Marks a structure's own symbol element: colour alone, or struck for a deletion/move away. */
+	private Element ownSymbol(Element symbol, Revision mark, String author) {
+		if (!marks(mark)) {
+			return symbol;
+		}
+		String colour = colour(mark, author);
+		if (mark == Revision.DELETED || mark == Revision.MOVED_FROM) {
+			Element outer = strikeElement(colour);
+			Element inner = mark == Revision.MOVED_FROM ? strikeElement(null) : null;
+			if (inner != null) {
+				inner.appendChild(symbol);
+				outer.appendChild(inner);
+			} else {
+				outer.appendChild(symbol);
+			}
+			return outer;
+		}
+		symbol.setAttribute("mathcolor", colour);
+		return symbol;
+	}
+
+	/**
+	 * Marks a structure element whose own symbol is drawn by its layout (the fraction bar, the
+	 * radical sign): colour the element and, for a deletion/move away, strike it, returning the
+	 * node to append.  Its arguments are given the default black colour separately so only the
+	 * structure's own symbol takes the revision colour.
+	 */
+	private Element ownStructure(Element structure, Revision mark, String author) {
+		if (!marks(mark)) {
+			return structure;
+		}
+		String colour = colour(mark, author);
+		if (mark != Revision.DELETED && mark != Revision.MOVED_FROM) {
+			structure.setAttribute("mathcolor", colour);
+			return structure;
+		}
+		Element outer = strikeElement(colour);
+		Element inner = mark == Revision.MOVED_FROM ? strikeElement(null) : null;
+		if (inner != null) {
+			inner.appendChild(structure);
+			outer.appendChild(inner);
+		} else {
+			outer.appendChild(structure);
+		}
+		return outer;
+	}
+
+	/** The default colour of unmarked argument content inside a marked structure. */
+	private String defaultBlack(Revision mark) {
+		return marks(mark) ? "#000000" : null;
 	}
 
 	private static boolean isDigit(char c) {
@@ -739,16 +773,17 @@ public class OmmlToMathML {
 
 	// ----------------------------------------------------------- structures
 
-	private void appendFraction(Element parent, CTF f) throws MathConversionException {
+	private void appendFraction(Element parent, CTF f, Revision mark, String author)
+			throws MathConversionException {
 		STFType type = (f.getFPr() != null && f.getFPr().getType() != null)
 				? f.getFPr().getType().getVal() : null;
 		if (type == STFType.LIN) {
-			// linear fraction a/b
+			// linear fraction a/b: the slash is the structure's own symbol
 			Element mrow = el("mrow");
 			appendArg(mrow, f.getNum());
 			Element slash = el("mo");
 			slash.appendChild(doc.createTextNode("/"));
-			mrow.appendChild(slash);
+			mrow.appendChild(ownSymbol(slash, mark, author));
 			appendArg(mrow, f.getDen());
 			parent.appendChild(mrow);
 			return;
@@ -759,22 +794,25 @@ public class OmmlToMathML {
 		} else if (type == STFType.NO_BAR) {
 			mfrac.setAttribute("linethickness", "0");
 		}
-		appendArg(mfrac, f.getNum());
-		appendArg(mfrac, f.getDen());
-		parent.appendChild(mfrac);
+		String black = defaultBlack(mark);
+		appendArg(mfrac, f.getNum(), black);
+		appendArg(mfrac, f.getDen(), black);
+		parent.appendChild(ownStructure(mfrac, mark, author));
 	}
 
-	private void appendRadical(Element parent, CTRad rad) throws MathConversionException {
+	private void appendRadical(Element parent, CTRad rad, Revision mark, String author)
+			throws MathConversionException {
 		boolean degHidden = rad.getRadPr() != null && rad.getRadPr().getDegHide() != null;
+		String black = defaultBlack(mark);
 		if (!degHidden && hasContent(rad.getDeg())) {
 			Element mroot = el("mroot");
-			appendArg(mroot, rad.getE());     // base
-			appendArg(mroot, rad.getDeg());   // index
-			parent.appendChild(mroot);
+			appendArg(mroot, rad.getE(), black);     // base
+			appendArg(mroot, rad.getDeg(), black);   // index
+			parent.appendChild(ownStructure(mroot, mark, author));
 		} else {
 			Element msqrt = el("msqrt");
-			appendFlat(msqrt, rad.getE());
-			parent.appendChild(msqrt);
+			appendFlat(msqrt, rad.getE(), black);
+			parent.appendChild(ownStructure(msqrt, mark, author));
 		}
 	}
 
@@ -799,7 +837,8 @@ public class OmmlToMathML {
 		parent.appendChild(e);
 	}
 
-	private void appendNary(Element parent, CTNary nary) throws MathConversionException {
+	private void appendNary(Element parent, CTNary nary, Revision mark, String author)
+			throws MathConversionException {
 		String chr = (nary.getNaryPr() != null && nary.getNaryPr().getChr() != null)
 				? nary.getNaryPr().getChr().getVal() : "∫"; // OMML default: integral
 		boolean subHidden = nary.getNaryPr() != null && nary.getNaryPr().getSubHide() != null;
@@ -814,6 +853,7 @@ public class OmmlToMathML {
 
 		Element op = el("mo");
 		op.appendChild(doc.createTextNode(chr));
+		op = ownSymbol(op, mark, author);
 
 		Element wrapper;
 		if (hasSub && hasSup) {
@@ -846,7 +886,8 @@ public class OmmlToMathML {
 				&& chr.charAt(0) >= '∫' && chr.charAt(0) <= '∳';
 	}
 
-	private void appendDelimiter(Element parent, CTD d) throws MathConversionException {
+	private void appendDelimiter(Element parent, CTD d, Revision mark, String author)
+			throws MathConversionException {
 		String beg = (d.getDPr() != null && d.getDPr().getBegChr() != null)
 				? d.getDPr().getBegChr().getVal() : "(";
 		String end = (d.getDPr() != null && d.getDPr().getEndChr() != null)
@@ -856,18 +897,18 @@ public class OmmlToMathML {
 
 		Element mrow = el("mrow");
 		if (beg != null && !beg.isEmpty()) {
-			mrow.appendChild(fence(beg));
+			mrow.appendChild(ownSymbol(fence(beg), mark, author));
 		}
 		boolean first = true;
 		for (CTOMathArg arg : d.getE()) {
 			if (!first && sep != null && !sep.isEmpty()) {
-				mrow.appendChild(fence(sep));
+				mrow.appendChild(ownSymbol(fence(sep), mark, author));
 			}
 			first = false;
 			appendArg(mrow, arg);
 		}
 		if (end != null && !end.isEmpty()) {
-			mrow.appendChild(fence(end));
+			mrow.appendChild(ownSymbol(fence(end), mark, author));
 		}
 		parent.appendChild(mrow);
 	}
@@ -921,7 +962,8 @@ public class OmmlToMathML {
 		}
 	}
 
-	private void appendAccent(Element parent, CTAcc acc) throws MathConversionException {
+	private void appendAccent(Element parent, CTAcc acc, Revision mark, String author)
+			throws MathConversionException {
 		String chr = (acc.getAccPr() != null && acc.getAccPr().getChr() != null)
 				? acc.getAccPr().getChr().getVal() : "̂"; // default: combining circumflex
 		Element mover = el("mover");
@@ -929,11 +971,12 @@ public class OmmlToMathML {
 		appendArg(mover, acc.getE());
 		Element mo = el("mo");
 		mo.appendChild(doc.createTextNode(chr));
-		mover.appendChild(mo);
+		mover.appendChild(ownSymbol(mo, mark, author));
 		parent.appendChild(mover);
 	}
 
-	private void appendBar(Element parent, CTBar bar) throws MathConversionException {
+	private void appendBar(Element parent, CTBar bar, Revision mark, String author)
+			throws MathConversionException {
 		boolean top = bar.getBarPr() != null && bar.getBarPr().getPos() != null
 				&& bar.getBarPr().getPos().getVal() == STTopBot.TOP;
 		Element e = el(top ? "mover" : "munder");
@@ -942,23 +985,24 @@ public class OmmlToMathML {
 		Element mo = el("mo");
 		mo.appendChild(doc.createTextNode(top ? "‾" : "_")); // overline / low line
 		mo.setAttribute("stretchy", "true");
-		e.appendChild(mo);
+		e.appendChild(ownSymbol(mo, mark, author));
 		parent.appendChild(e);
 	}
 
 	/** Function application: name, U+2061 APPLY FUNCTION, argument. */
-	private void appendFunc(Element parent, org.docx4j.math.CTFunc fn)
-			throws MathConversionException {
+	private void appendFunc(Element parent, org.docx4j.math.CTFunc fn, Revision mark,
+			String author) throws MathConversionException {
 		Element mrow = el("mrow");
 		appendFlat(mrow, fn.getFName());
 		Element apply = el("mo");
 		apply.appendChild(doc.createTextNode("⁡"));
-		mrow.appendChild(apply);
+		mrow.appendChild(ownSymbol(apply, mark, author));
 		appendArg(mrow, fn.getE());
 		parent.appendChild(mrow);
 	}
 
-	private void appendGroupChr(Element parent, CTGroupChr gc) throws MathConversionException {
+	private void appendGroupChr(Element parent, CTGroupChr gc, Revision mark, String author)
+			throws MathConversionException {
 		String chr = (gc.getGroupChrPr() != null && gc.getGroupChrPr().getChr() != null)
 				? gc.getGroupChrPr().getChr().getVal() : "⏟"; // default: bottom brace
 		boolean top = gc.getGroupChrPr() != null && gc.getGroupChrPr().getPos() != null
@@ -968,7 +1012,7 @@ public class OmmlToMathML {
 		Element mo = el("mo");
 		mo.appendChild(doc.createTextNode(chr));
 		mo.setAttribute("stretchy", "true");
-		e.appendChild(mo);
+		e.appendChild(ownSymbol(mo, mark, author));
 		parent.appendChild(e);
 	}
 
@@ -977,11 +1021,20 @@ public class OmmlToMathML {
 	/** Render an argument as exactly one child of {@code parent} (wrapping in
 	 *  {@code <mrow>} unless it produces exactly one element). */
 	private void appendArg(Element parent, CTOMathArg arg) throws MathConversionException {
+		appendArg(parent, arg, null);
+	}
+
+	/** As {@link #appendArg(Element, CTOMathArg)}, with a default colour (keeping the wrapper). */
+	private void appendArg(Element parent, CTOMathArg arg, String colour)
+			throws MathConversionException {
 		Element mrow = el("mrow");
+		if (colour != null) {
+			mrow.setAttribute("mathcolor", colour);
+		}
 		if (arg != null) {
 			appendElements(mrow, arg.getEGOMathElements());
 		}
-		if (mrow.getChildNodes().getLength() == 1) {
+		if (colour == null && mrow.getChildNodes().getLength() == 1) {
 			parent.appendChild(mrow.getFirstChild()); // moves the single child
 		} else {
 			parent.appendChild(mrow); // 0 or >1 children stay wrapped
@@ -991,9 +1044,23 @@ public class OmmlToMathML {
 	/** Render an argument's elements directly into {@code parent} (an implicit
 	 *  mrow context such as msqrt, mtd, or an n-ary operand). */
 	private void appendFlat(Element parent, CTOMathArg arg) throws MathConversionException {
-		if (arg != null) {
-			appendElements(parent, arg.getEGOMathElements());
+		appendFlat(parent, arg, null);
+	}
+
+	/** As {@link #appendFlat(Element, CTOMathArg)}, with a default colour in a wrapper mrow. */
+	private void appendFlat(Element parent, CTOMathArg arg, String colour)
+			throws MathConversionException {
+		if (arg == null) {
+			return;
 		}
+		if (colour == null) {
+			appendElements(parent, arg.getEGOMathElements());
+			return;
+		}
+		Element mrow = el("mrow");
+		mrow.setAttribute("mathcolor", colour);
+		appendElements(mrow, arg.getEGOMathElements());
+		parent.appendChild(mrow);
 	}
 
 	private static boolean hasContent(CTOMathArg arg) {

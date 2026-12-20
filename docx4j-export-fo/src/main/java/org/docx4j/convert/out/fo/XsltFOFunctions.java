@@ -1751,17 +1751,15 @@ public class XsltFOFunctions {
     }
 
     /**
-     * Adapts the menclose notations JEuclid 3.1.14 cannot draw, so revisions are still drawn in PDF.
-     * JEuclid 3.1.14's Menclose implements only radical, longdiv, updiagonalstrike,
-     * downdiagonalstrike and actuarial (MathMLPdfTest records each notation's rendering): it logs
-     * "Unsupported notation" and lays the content out plain for both horizontalstrike and bottom.
-     * Word draws a horizontal strike for a deletion, but JEuclid cannot draw a horizontal line
-     * through arbitrary content (its mtable rowline draws only at row boundaries), so keep the
-     * standard horizontalstrike notation and put inside it the diagonal strikes JEuclid draws
-     * (updiagonalstrike downdiagonalstrike): the deleted part is crossed out in its revision
-     * colour.  For bottom (an inserted part's underline), wrap the content in a two-row table with
-     * a solid rowline and a zero-height second row: JEuclid draws that rowline as one continuous
-     * horizontal line, in the inherited mathcolor, with no underscore text character.
+     * Adapts horizontalstrike for JEuclid 3.1.14, which cannot draw it, so deletions are still
+     * struck in PDF.  JEuclid 3.1.14's Menclose implements only radical, longdiv,
+     * updiagonalstrike, downdiagonalstrike and actuarial (MathMLPdfTest records each notation's
+     * rendering): it logs "Unsupported notation" and lays the content out plain for
+     * horizontalstrike (and for box, which m:borderBox has always needed).  This keeps the
+     * standard horizontalstrike notation and puts inside it the diagonal strikes JEuclid draws
+     * (updiagonalstrike downdiagonalstrike), so the deleted run is crossed out in its revision
+     * colour.  This is a workaround for JEuclid 3.1.14 and goes once docx4j uses a JEuclid
+     * release that draws horizontalstrike (box likewise).
      */
     private static void addJEUclidNotations(Element math) {
 		String mml = org.docx4j.convert.out.mathml.OmmlToMathML.MML_NS;
@@ -1776,44 +1774,8 @@ public class XsltFOFunctions {
 					strike.appendChild(menclose.getFirstChild());
 				}
 				menclose.appendChild(strike);
-			} else if (notation.contains("bottom") && !hasRowLineTable(menclose, mml)) {
-				org.w3c.dom.Document owner = menclose.getOwnerDocument();
-				Element table = owner.createElementNS(mml, "mtable");
-				table.setAttribute("rowlines", "solid");
-				table.setAttribute("columnlines", "none");
-				table.setAttribute("frame", "none");
-				table.setAttribute("framespacing", "0");
-				table.setAttribute("rowspacing", "0");
-				table.setAttribute("columnspacing", "0");
-
-				Element contentRow = owner.createElementNS(mml, "mtr");
-				Element contentCell = owner.createElementNS(mml, "mtd");
-				while (menclose.getFirstChild() != null) {
-					contentCell.appendChild(menclose.getFirstChild());
-				}
-				contentRow.appendChild(contentCell);
-				table.appendChild(contentRow);
-
-				Element lineRow = owner.createElementNS(mml, "mtr");
-				Element lineCell = owner.createElementNS(mml, "mtd");
-				Element space = owner.createElementNS(mml, "mspace");
-				space.setAttribute("width", "0");
-				space.setAttribute("height", "0");
-				space.setAttribute("depth", "0");
-				lineCell.appendChild(space);
-				lineRow.appendChild(lineCell);
-				table.appendChild(lineRow);
-
-				menclose.appendChild(table);
 			}
 		}
-    }
-
-    private static boolean hasRowLineTable(Element menclose, String mml) {
-		org.w3c.dom.Node child = menclose.getFirstChild();
-		return child instanceof Element && mml.equals(child.getNamespaceURI())
-				&& "mtable".equals(child.getLocalName())
-				&& "solid".equals(((Element) child).getAttribute("rowlines"));
     }
 
     /** The OMML converter set to this conversion's revision view and (where byAuthor) its authors' inks. */

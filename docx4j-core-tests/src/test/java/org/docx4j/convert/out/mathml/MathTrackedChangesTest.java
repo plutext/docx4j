@@ -110,10 +110,21 @@ public class MathTrackedChangesTest {
 		assertEquals("#FF0000", strike.getAttribute("mathcolor"));
 		assertTrue("the stricken content is the deleted text: " + strike.getTextContent(),
 				strike.getTextContent().contains("deleted"));
-		assertTrue("inserted run underlined with a bottom enclosure: " + mathML, underline != null);
-		assertEquals("#0000FF", underline.getAttribute("mathcolor"));
-		assertTrue("the underlined content is the inserted text: " + underline.getTextContent(),
-				underline.getTextContent().contains("inserted"));
+		assertTrue("an insertion has no underline mark: " + mathML, underline == null);
+		Element inserted = coloured(doc, "#0000FF");
+		assertTrue("inserted run drawn in the insertion colour: " + mathML, inserted != null);
+		assertTrue("the coloured content is the inserted text: " + inserted.getTextContent(),
+				inserted.getTextContent().contains("inserted"));
+	}
+
+	/** The first element carrying {@code mathcolor}, or null. */
+	private static Element coloured(Document doc, String colour) {
+		NodeList all = doc.getElementsByTagNameNS(MML_NS, "*");
+		for (int i = 0; i < all.getLength(); i++) {
+			Element e = (Element) all.item(i);
+			if (colour.equals(e.getAttribute("mathcolor"))) return e;
+		}
+		return null;
 	}
 
 	/** The accepted-revisions view: ins in, del out. */
@@ -156,11 +167,13 @@ public class MathTrackedChangesTest {
 			Element e = (Element) encloses.item(i);
 			if (expected.equals(e.getAttribute("mathcolor"))
 					&& "horizontalstrike".equals(e.getAttribute("notation"))) strike = true;
-			if (expected.equals(e.getAttribute("mathcolor"))
-					&& "bottom".equals(e.getAttribute("notation"))) inserted = true;
+			if ("bottom".equals(e.getAttribute("notation"))) inserted = true;
 		}
 		assertTrue("deleted run in the author's ink: " + mathML, strike);
-		assertTrue("inserted run in the author's ink: " + mathML, inserted);
+		assertFalse("inserted run has no underline: " + mathML, inserted);
+		Element coloured = coloured(doc, expected);
+		assertTrue("inserted run in the author's ink: " + mathML,
+				coloured != null && coloured.getTextContent().contains("inserted"));
 	}
 
 	private static final String STRUCTURES_XML =
@@ -197,9 +210,9 @@ public class MathTrackedChangesTest {
 		assertTrue("deleted radical kept: " + text, text.contains("x"));
 		assertTrue("inserted phantom kept: " + text, text.contains("y"));
 		assertTrue("deleted fraction kept: " + text, text.contains("1") && text.contains("2"));
-		assertEquals("deleted radical and fraction struck through: " + markup,
-				2, count(markup, "notation=\"horizontalstrike\""));
-		assertTrue("inserted phantom underlined: " + markup, markup.contains("notation=\"bottom\""));
+		assertEquals("each deleted structure symbol and run struck through: " + markup,
+				5, count(markup, "notation=\"horizontalstrike\""));
+		assertFalse("an insertion has no underline mark: " + markup, markup.contains("notation=\"bottom\""));
 		assertFalse("no stray underscore in the equation text: " + text, text.contains("_"));
 		assertTrue("revision colours: " + markup,
 				markup.contains("mathcolor=\"#FF0000\"") && markup.contains("mathcolor=\"#0000FF\""));
@@ -347,12 +360,11 @@ public class MathTrackedChangesTest {
 			assertTrue("deleted formula drawn: " + text, text.contains("DELMATH"));
 			assertTrue("inserted formula drawn: " + text, text.contains("INSMATH"));
 			assertTrue("deleted formula struck through: " + html, html.contains("horizontalstrike"));
-			assertEquals("one deletion mark: " + html, 1, count(html, "horizontalstrike"));
+			assertEquals("each deleted run and structure symbol struck: " + html, 5, count(html, "horizontalstrike"));
 			assertTrue("deleted formula in the deletion colour: " + html, html.contains("mathcolor=\"#FF0000\""));
-			assertTrue("inserted formula underlined: " + html, html.contains("notation=\"bottom\""));
-			assertEquals("one insertion mark: " + html, 1, count(html, "notation=\"bottom\""));
+			assertFalse("inserted formula has no underline: " + html, html.contains("notation=\"bottom\""));
 			assertTrue("inserted formula in the insertion colour: " + html, html.contains("mathcolor=\"#0000FF\""));
-			assertFalse("insertion underline leaves no stray underscore: " + text, text.contains("_"));
+			assertFalse("insertion mark leaves no stray underscore: " + text, text.contains("_"));
 		}
 	}
 
@@ -383,8 +395,8 @@ public class MathTrackedChangesTest {
 			assertTrue("moved-from formula drawn: " + text, text.contains("MOVEFROM"));
 			assertTrue("moved-to formula drawn: " + text, text.contains("MOVETO"));
 			assertEquals("moved-from formula struck through: " + markup, 1, count(markup, "horizontalstrike"));
-			assertEquals("moved-to formula underlined: " + markup, 1, count(markup, "notation=\"bottom\""));
-			assertFalse("move underline leaves no stray underscore: " + text, text.contains("_"));
+			assertFalse("moved-to formula has no underline: " + markup, markup.contains("notation=\"bottom\""));
+			assertFalse("move mark leaves no stray underscore: " + text, text.contains("_"));
 			assertTrue("move colours: " + markup,
 					markup.contains("mathcolor=\"#FF0000\"") && markup.contains("mathcolor=\"#0000FF\""));
 
@@ -460,8 +472,8 @@ public class MathTrackedChangesTest {
 			assertTrue("inserted formula drawn: " + text, text.contains("SDTINS"));
 			assertEquals("deleted formula struck through once: " + markup,
 					1, count(markup, "horizontalstrike"));
-			assertEquals("inserted formula underlined once: " + markup,
-					1, count(markup, "notation=\"bottom\""));
+			assertFalse("inserted formula has no underline: " + markup,
+					markup.contains("notation=\"bottom\""));
 			assertTrue("deleted formula in the deletion colour: " + markup,
 					markup.contains("mathcolor=\"#FF0000\""));
 			assertTrue("inserted formula in the insertion colour: " + markup,
@@ -505,17 +517,50 @@ public class MathTrackedChangesTest {
 				visibleText(mathML).contains("_"));
 	}
 
-	/** An inserted run is underlined with menclose bottom, not an underscore character. */
+	/** An inserted run is drawn in the insertion colour alone, with no underline and no underscore character. */
 	@Test
 	public void insertedMathUnderlineHasNoUnderscoreCharacter() throws Exception {
 		String mathML = new OmmlToMathML().toMathMLString(unmarshal());
-		assertTrue("inserted run underlined with a bottom enclosure: " + mathML,
+		assertTrue("inserted run drawn in the insertion colour: " + mathML,
+				mathML.contains("mathcolor=\"#0000FF\""));
+		assertFalse("inserted run has no underline: " + mathML,
 				mathML.contains("notation=\"bottom\""));
 		assertFalse("insertion mark is not an munder: " + mathML, mathML.contains("<munder"));
-		assertFalse("no underscore character from the underline: " + mathML,
+		assertFalse("no underscore character from an underline: " + mathML,
 				mathML.contains(">_<"));
 		assertFalse("MathML text has no stray underscore: " + visibleText(mathML),
 				visibleText(mathML).contains("_"));
+	}
+
+	private static final String CTRLPR_DELETED_FRACTION_XML =
+			"<m:oMath " + NS + ">"
+			+ "<m:f><m:fPr><m:ctrlPr>"
+			+   "<w:del w:id=\"21\" w:author=\"A\" w:date=\"2026-01-01T00:00:00Z\"><w:rPr/></w:del>"
+			+ "</m:ctrlPr></m:fPr>"
+			+ "<m:num><m:r><m:t>1</m:t></m:r></m:num>"
+			+ "<m:den><m:r><m:t>2</m:t></m:r></m:den>"
+			+ "</m:f>"
+			+ "</m:oMath>";
+
+	/** A deleted fraction ctrlPr marks only the bar: numerator and denominator stay black and unstruck. */
+	@Test
+	public void deletedFractionCtrlPrMarksOnlyTheBar() throws Exception {
+		CTOMath oMath = (CTOMath) XmlUtils.unwrap(
+				XmlUtils.unmarshalString(CTRLPR_DELETED_FRACTION_XML, Context.jc, CTOMath.class));
+		String mathML = new OmmlToMathML().toMathMLString(oMath);
+		assertEquals("only the fraction bar is struck: " + mathML,
+				1, count(mathML, "notation=\"horizontalstrike\""));
+		Document doc = parse(mathML);
+		Element mfrac = (Element) doc.getElementsByTagNameNS(MML_NS, "mfrac").item(0);
+		assertEquals("the bar's strike is red: " + mathML, "#FF0000",
+				((Element) mfrac.getParentNode()).getAttribute("mathcolor"));
+		for (int i = 0; i < mfrac.getChildNodes().getLength(); i++) {
+			Element arg = (Element) mfrac.getChildNodes().item(i);
+			assertEquals("numerator/denominator stay black: " + mathML,
+					"#000000", arg.getAttribute("mathcolor"));
+			assertEquals("numerator/denominator are not struck: " + mathML,
+					0, arg.getElementsByTagNameNS(MML_NS, "menclose").getLength());
+		}
 	}
 
 	/** The Word-produced sample survives a full load -> save -> reload. */

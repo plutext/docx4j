@@ -214,6 +214,11 @@ public class MathMLPdfTest {
 
 	/** Renders the FO's MathML with JEuclid (as jeuclid-fop does) and checks the strike is drawn in red. */
 	private static void assertJEuclidDrawsTheStrike(String fo) throws Exception {
+		assertJEuclidDrawsTheStrike(fo, 1);
+	}
+
+	/** As {@link #assertJEuclidDrawsTheStrike(String)}, for {@code strikes} horizontalstrike marks. */
+	private static void assertJEuclidDrawsTheStrike(String fo, int strikes) throws Exception {
 		assertTrue("the FO keeps horizontalstrike and adds JEuclid's two diagonals inside it: " + fo,
 				fo.contains("notation=\"horizontalstrike\"")
 				&& fo.contains("notation=\"updiagonalstrike downdiagonalstrike\""));
@@ -222,31 +227,21 @@ public class MathMLPdfTest {
 		for (org.w3c.dom.Element line : svgLines(svgText)) {
 			if (isDiagonal(line)) diagonals++;
 		}
-		assertEquals("JEuclid draws the deleted formula's strike as the two fallback diagonals:\n"
-				+ svgText, 2, diagonals);
+		assertEquals("JEuclid draws each deleted strike as its two fallback diagonals:\n"
+				+ svgText, 2 * strikes, diagonals);
 		assertTrue("the strike is in red: " + svgText, svgText.contains("stroke=\"red\""));
 	}
 
-	/** JEuclid draws the inserted formula's underline as one horizontal line (not underscore glyphs). */
-	private static void assertJEuclidDrawsTheUnderline(String fo, String equationText) throws Exception {
+	/** JEuclid draws inserted math in the insertion colour alone, with no underline line. */
+	private static void assertJEuclidDrawsColourOnly(String fo, String equationText, String hex)
+			throws Exception {
 		String svgText = jeuclidSvg(fo, equationText);
-		javax.xml.parsers.DocumentBuilderFactory dbf = javax.xml.parsers.DocumentBuilderFactory.newInstance();
-		dbf.setNamespaceAware(true);
-		org.w3c.dom.Document svg = dbf.newDocumentBuilder().parse(
-				new ByteArrayInputStream(svgText.getBytes(StandardCharsets.UTF_8)));
-		org.w3c.dom.NodeList lines = svg.getElementsByTagNameNS("http://www.w3.org/2000/svg", "line");
-		boolean horizontal = false;
-		for (int i = 0; i < lines.getLength(); i++) {
-			org.w3c.dom.Element line = (org.w3c.dom.Element) lines.item(i);
-			if (line.getAttribute("y1").equals(line.getAttribute("y2"))
-					&& !line.getAttribute("x1").equals(line.getAttribute("x2"))) {
-				horizontal = true;
-			}
-		}
-		assertTrue("JEuclid draws the inserted formula's underline as a horizontal line:\n" + svgText,
-				horizontal);
-		assertTrue("the underline is in the insertion colour: " + svgText,
-				svgText.contains("stroke=\"blue\"") || svgText.contains("stroke=\"#0000ff\""));
+		String lower = svgText.toLowerCase(java.util.Locale.ROOT);
+		assertTrue("JEuclid draws the inserted formula in " + hex + ":\n" + svgText,
+				lower.contains(hex.replace("#", "").toLowerCase(java.util.Locale.ROOT))
+				|| ("#0000FF".equals(hex) && lower.contains("blue")));
+		assertTrue("JEuclid draws no underline line for the inserted formula:\n" + svgText,
+				svgLines(svgText).isEmpty());
 	}
 
 	/** The upstream issue's reproduction paragraph, in FO and PDF, both routes, and the views. */
@@ -428,6 +423,37 @@ public class MathMLPdfTest {
 			+ "</w:ins>"
 			+ "</w:p>";
 
+	private static final String CTRLPR_DELETED_FRACTION_XML =
+			"<w:p " + NS + ">"
+			+ "<m:oMath><m:f><m:fPr><m:ctrlPr>"
+			+   "<w:del w:id=\"20\" w:author=\"A\" w:date=\"2026-01-01T00:00:00Z\"><w:rPr/></w:del>"
+			+ "</m:ctrlPr></m:fPr>"
+			+   "<m:num><m:r><m:t>1</m:t></m:r></m:num>"
+			+   "<m:den><m:r><m:t>2</m:t></m:r></m:den>"
+			+ "</m:f></m:oMath>"
+			+ "</w:p>";
+
+	/** A deleted fraction ctrlPr: only the bar is red and struck, numerator/denominator black and unstruck. */
+	@Test
+	public void deletedFractionCtrlPrMarksOnlyTheBarInFoAndPdf() throws Exception {
+		for (int flag : new int[] { Docx4J.FLAG_EXPORT_PREFER_NONXSL, Docx4J.FLAG_EXPORT_PREFER_XSL }) {
+			String fo = fo(paragraphPackage(CTRLPR_DELETED_FRACTION_XML), flag, null, null);
+			assertEquals("only the fraction bar is struck: " + fo,
+					1, count(fo, "notation=\"horizontalstrike\""));
+			assertEquals("the bar's strike is red: " + fo,
+					1, count(fo, "mathcolor=\"#FF0000\""));
+			assertEquals("numerator and denominator stay black: " + fo,
+					2, count(fo, "mathcolor=\"#000000\""));
+			assertFalse("no insertion underline: " + fo, fo.contains("notation=\"bottom\""));
+			assertJEuclidDrawsTheStrike(fo, 1);
+			assertTrue("the numerator and denominator are drawn: " + text(fo),
+					text(fo).contains("1") && text(fo).contains("2"));
+		}
+		ByteArrayOutputStream pdf = new ByteArrayOutputStream();
+		Docx4J.toPDF(paragraphPackage(CTRLPR_DELETED_FRACTION_XML), pdf);
+		assertTrue("a PDF should be produced", pdf.size() > 3000);
+	}
+
 	private static final String OUTER_MOVES_XML =
 			"<w:p " + NS + ">"
 			+ "<w:moveFrom w:id=\"3\" w:author=\"A\" w:date=\"2026-01-01T00:00:00Z\">"
@@ -493,18 +519,18 @@ public class MathMLPdfTest {
 			String text = text(fo);
 			assertTrue("deleted formula drawn: " + text, text.contains("DELMATH"));
 			assertTrue("inserted formula drawn: " + text, text.contains("INSMATH"));
-			assertEquals("one deletion mark: " + fo, 1, count(fo, "horizontalstrike"));
-			assertEquals("one insertion mark: " + fo, 1, count(fo, "notation=\"bottom\""));
+			assertEquals("each deleted run and structure symbol struck: " + fo,
+					5, count(fo, "horizontalstrike"));
+			assertFalse("inserted formula has no underline: " + fo, fo.contains("notation=\"bottom\""));
 			assertTrue("deleted formula in red: " + fo, fo.contains("mathcolor=\"#FF0000\""));
 			assertTrue("inserted formula in blue: " + fo, fo.contains("mathcolor=\"#0000FF\""));
-			assertFalse("insertion underline leaves no underscore in FO text: " + text,
+			assertFalse("insertion mark leaves no underscore in FO text: " + text,
 					text.contains("_"));
-			assertJEuclidDrawsTheStrike(fo);
-			assertJEuclidDrawsTheUnderline(fo, "INSMATH");
+			assertJEuclidDrawsTheStrike(fo, 5);
 
 			String byAuthor = fo(paragraphPackage(OUTER_XML), flag, "byAuthor", null);
 			assertTrue("both formulas in the author's ink: " + byAuthor,
-					count(byAuthor, "mathcolor=\"#D13438\"") == 2
+					count(byAuthor, "mathcolor=\"#D13438\"") == 10
 					&& !byAuthor.contains("mathcolor=\"#FF0000\"")
 					&& !byAuthor.contains("mathcolor=\"#0000FF\""));
 
@@ -527,6 +553,7 @@ public class MathMLPdfTest {
 		assertTrue("a PDF should be produced", pdf.size() > 3000);
 	}
 
+	/** Moved math: unmarked with fixed colours; byAuthor Word's green, moved-away doubly struck, moved-here plain. */
 	@Test
 	public void outerMovesAreDrawnInFoAndPdf() throws Exception {
 		for (int flag : new int[] { Docx4J.FLAG_EXPORT_PREFER_NONXSL, Docx4J.FLAG_EXPORT_PREFER_XSL }) {
@@ -534,12 +561,30 @@ public class MathMLPdfTest {
 			String text = text(fo);
 			assertTrue("moved-from formula drawn: " + text, text.contains("MOVEFROM"));
 			assertTrue("moved-to formula drawn: " + text, text.contains("MOVETO"));
-			assertEquals("moved-from formula struck through: " + fo, 1, count(fo, "horizontalstrike"));
-			assertEquals("moved-to formula underlined: " + fo, 1, count(fo, "notation=\"bottom\""));
-			assertFalse("move underline leaves no underscore in FO text: " + text,
+			assertFalse("moved math is unmarked with fixed colours: " + fo,
+					fo.contains("horizontalstrike") || fo.contains("notation=\"bottom\"")
+					|| fo.contains("mathcolor"));
+			assertFalse("move mark leaves no underscore in FO text: " + text,
 					text.contains("_"));
-			assertTrue("move colours: " + fo,
-					fo.contains("mathcolor=\"#FF0000\"") && fo.contains("mathcolor=\"#0000FF\""));
+
+			String byAuthor = fo(paragraphPackage(OUTER_MOVES_XML), flag, "byAuthor", null);
+			assertTrue("moved formulas in Word's move colour: " + byAuthor,
+					count(byAuthor, "mathcolor=\"#2C6234\"") == 2
+					&& !byAuthor.contains("mathcolor=\"#FF0000\"")
+					&& !byAuthor.contains("mathcolor=\"#0000FF\""));
+			assertEquals("moved-away formula doubly struck, moved-here not lined: " + byAuthor,
+					2, count(byAuthor, "horizontalstrike"));
+			assertFalse("moved-here formula has no underline: " + byAuthor,
+					byAuthor.contains("notation=\"bottom\""));
+			String moveSvg = jeuclidSvg(byAuthor);
+			int moveDiagonals = 0;
+			for (org.w3c.dom.Element line : svgLines(moveSvg)) {
+				if (isDiagonal(line)) moveDiagonals++;
+			}
+			assertEquals("JEuclid draws the moved-away double strike as four diagonals:\n" + moveSvg,
+					4, moveDiagonals);
+			assertTrue("the moved-away strike is in Word's move colour: " + moveSvg,
+					moveSvg.contains("rgb(44,98,52)"));
 
 			String accepted = text(fo(paragraphPackage(OUTER_MOVES_XML), flag, null,
 					org.docx4j.model.text.TextView.ACCEPTED));
@@ -551,6 +596,9 @@ public class MathMLPdfTest {
 			assertTrue("original keeps the moved-from formula: " + original, original.contains("MOVEFROM"));
 			assertFalse("original hides the moved-to formula: " + original, original.contains("MOVETO"));
 		}
+		ByteArrayOutputStream pdf = new ByteArrayOutputStream();
+		Docx4J.toPDF(paragraphPackage(OUTER_MOVES_XML), pdf);
+		assertTrue("a PDF should be produced", pdf.size() > 3000);
 	}
 
 	private static final String INSERTED_P_XML =
@@ -563,20 +611,25 @@ public class MathMLPdfTest {
 			+ "</m:oMath>"
 			+ "</w:p>";
 
-	/** Inserted math is underlined by menclose bottom/one JEuclid line, with no underscore text. */
+	/** Inserted math is the insertion colour alone, with no underline and no underscore text. */
 	@Test
 	public void insertedMathUnderlineIsContinuousAndHasNoUnderscoreText() throws Exception {
 		for (int flag : new int[] { Docx4J.FLAG_EXPORT_PREFER_NONXSL, Docx4J.FLAG_EXPORT_PREFER_XSL }) {
 			String fo = fo(paragraphPackage(INSERTED_P_XML), flag, null, null);
-			assertTrue("inserted formula underlined: " + fo, fo.contains("notation=\"bottom\""));
+			assertTrue("inserted formula in the insertion colour: " + fo,
+					fo.contains("mathcolor=\"#0000FF\""));
+			assertFalse("inserted formula has no underline: " + fo, fo.contains("notation=\"bottom\""));
+			assertFalse("inserted formula is not struck: " + fo, fo.contains("horizontalstrike"));
 			assertFalse("no underscore character in MathML: " + fo, fo.contains(">_<"));
 			assertFalse("no stray underscore in FO text: " + text(fo), text(fo).contains("_"));
-			assertJEuclidDrawsTheUnderline(fo, "a+b");
+			assertJEuclidDrawsColourOnly(fo, "a+b", "#0000FF");
 
 			String byAuthor = fo(paragraphPackage(INSERTED_P_XML), flag, "byAuthor", null);
 			assertTrue("inserted formula in author's ink: " + byAuthor,
 					byAuthor.contains("mathcolor=\"#D13438\"")
 					&& !byAuthor.contains("mathcolor=\"#0000FF\""));
+			assertFalse("byAuthor inserted formula has no underline: " + byAuthor,
+					byAuthor.contains("notation=\"bottom\""));
 			assertFalse("no stray underscore in byAuthor FO text: " + text(byAuthor),
 					text(byAuthor).contains("_"));
 
@@ -585,14 +638,14 @@ public class MathMLPdfTest {
 			assertTrue("accepted keeps inserted formula: " + text(accepted),
 					text(accepted).contains("a+b"));
 			assertFalse("accepted formula is plain: " + accepted,
-					accepted.contains("notation=\"bottom\"") || accepted.contains("mathcolor"));
+					accepted.contains("horizontalstrike") || accepted.contains("mathcolor"));
 
 			String original = fo(paragraphPackage(INSERTED_P_XML), flag, null,
 					org.docx4j.model.text.TextView.ORIGINAL);
 			assertFalse("original hides inserted formula: " + text(original),
 					text(original).contains("a+b"));
 			assertFalse("original has no mark: " + original,
-					original.contains("notation=\"bottom\"") || original.contains("mathcolor"));
+					original.contains("horizontalstrike") || original.contains("mathcolor"));
 		}
 		ByteArrayOutputStream pdf = new ByteArrayOutputStream();
 		Docx4J.toPDF(paragraphPackage(INSERTED_P_XML), pdf);
