@@ -264,19 +264,25 @@ public final class TrackedChange {
 		CTTrackChange value() { return value; }
 	}
 
-	/** {@code w:ins} or {@code w:del} inside an {@code m:r}. */
+	/**
+	 * {@code w:ins} or {@code w:del} inside an {@code m:r}, or inside another such wrapper: Word's
+	 * {@code m:r/w:ins/w:del} for inserted math another author deleted (round mathrev-w1).
+	 */
 	static final class MathRunT extends Target {
 		final boolean ins;
 		final CTR run;
 		final Object item;
 		final CTMathRunTrackChange value;
+		/** The list {@link #item} was listed in: its {@code m:r}'s content, or the wrapper's around it. */
+		final List<Object> holder;
 		final Object runItem;
 		final List<Object> runOwner;
-		MathRunT(boolean ins, CTR run, Object item, Object runItem, List<Object> runOwner) {
+		MathRunT(boolean ins, CTR run, Object item, List<Object> holder, Object runItem, List<Object> runOwner) {
 			this.ins = ins;
 			this.run = run;
 			this.item = item;
 			this.value = (CTMathRunTrackChange) Trees.unwrap(item);
+			this.holder = holder;
 			this.runItem = runItem;
 			this.runOwner = runOwner;
 		}

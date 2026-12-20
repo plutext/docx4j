@@ -2047,7 +2047,7 @@ final class Extractor {
 				if (!keep.test(o)) continue;
 				Object ov = unwrap(o);
 				if (ov instanceof org.docx4j.wml.CTMathRunTrackChange) {
-					for (Object inner : ((org.docx4j.wml.CTMathRunTrackChange) ov).getRest()) mathItem(inner, sb);
+					mathRunItems(((org.docx4j.wml.CTMathRunTrackChange) ov).getRest(), sb, keep);
 					continue;
 				}
 				mathItem(o, sb);
@@ -2058,6 +2058,16 @@ final class Extractor {
 		for (Object child : children(v)) {
 			if (!keep.test(child)) continue;
 			mathText(unwrap(child), sb, depth + 1, keep);
+		}
+	}
+
+	/** A math run wrapper's content, the view's rule applied to what is nested in it too (m:r/w:ins/w:del). */
+	private static void mathRunItems(List<Object> items, StringBuilder sb, java.util.function.Predicate<Object> keep) {
+		for (Object inner : items) {
+			if (!keep.test(inner)) continue;
+			Object iv = unwrap(inner);
+			if (iv instanceof org.docx4j.wml.CTMathRunTrackChange) mathRunItems(((org.docx4j.wml.CTMathRunTrackChange) iv).getRest(), sb, keep);
+			else mathItem(inner, sb);
 		}
 	}
 

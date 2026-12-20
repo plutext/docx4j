@@ -64,11 +64,11 @@ final class Texts {
 		if (t instanceof ParaPropsT) return change.para == null ? "" : Trees.paragraphText(change.para.p, View.ACCEPTED);
 		if (t instanceof RowT) return rowText(((RowT) t).tr, ((RowT) t).ins ? View.ACCEPTED : View.ORIGINAL);
 		if (t instanceof MathRunT) {
+			// as a run's: an insertion's text as accepted, a deletion's as rejected, so a deletion nested in an
+			// insertion (m:r/w:ins/w:del) is that deletion's text, not the insertion's
+			MathRunT m = (MathRunT) t;
 			StringBuilder out = new StringBuilder();
-			for (Object item : ((MathRunT) t).value.getRest()) {
-				String s = Trees.itemText(item);
-				if (s != null) out.append(s);
-			}
+			Trees.appendMathRunText(m.value.getRest(), m.ins ? View.ACCEPTED : View.ORIGINAL, out);
 			return out.toString();
 		}
 		if (t instanceof TableT) return Tables.changeText(((TableT) t).tbl);

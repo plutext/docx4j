@@ -502,26 +502,28 @@ public final class DocumentDescription {
 		return s.toString();
 	}
 
+	/** An m:r's content: its text, and each w:ins/w:del in it as [name(author):text], one nested in another inside it. */
+	private static void mathRun(java.util.List<Object> items, StringBuilder s) {
+		for (Object c : items) {
+			Object cv = unwrap(c);
+			if (cv instanceof CTMathRunTrackChange) {
+				s.append('[').append(name(c)).append('(').append(((CTMathRunTrackChange) cv).getAuthor()).append("):");
+				mathRun(((CTMathRunTrackChange) cv).getRest(), s);
+				s.append(']');
+			} else {
+				String t = Trees.itemText(c);
+				if (t != null) s.append(t);
+			}
+		}
+	}
+
 	/** An equation: its text, structures by name, and the revisions in it. */
 	private String math(Object root, String context) {
 		StringBuilder s = new StringBuilder();
 		Trees.walk(root, new Trees.Visitor() {
 			@Override boolean enter(Object value, Object item) {
 				if (value instanceof CTR) {
-					for (Object c : ((CTR) value).getContent()) {
-						Object cv = unwrap(c);
-						if (cv instanceof CTMathRunTrackChange) {
-							s.append('[').append(name(c)).append('(').append(((CTMathRunTrackChange) cv).getAuthor()).append("):");
-							for (Object x : ((CTMathRunTrackChange) cv).getRest()) {
-								String t = Trees.itemText(x);
-								if (t != null) s.append(t);
-							}
-							s.append(']');
-						} else {
-							String t = Trees.itemText(c);
-							if (t != null) s.append(t);
-						}
-					}
+					mathRun(((CTR) value).getContent(), s);
 					return false;
 				}
 				if (value instanceof CTCtrlPr) {

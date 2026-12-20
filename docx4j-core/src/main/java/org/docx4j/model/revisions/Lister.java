@@ -798,6 +798,25 @@ final class Lister {
 	}
 
 	/**
+	 * A {@code w:ins} or {@code w:del} in an {@code m:r} ({@code holder} is the list it is in), then what is
+	 * nested in it: a revision inside a revision (Word's {@code m:r/w:ins/w:del}, inserted math another author
+	 * deleted: round mathrev-w1) is listed apart, as a run's is ({@link #revisionTokens}).
+	 */
+	private void mathRunChange(Para para, CTR run, Object c, List<Object> holder, Object runItem, List<Object> runOwner,
+			List<Object> out, Ctx ctx) {
+		out.add(change(new MathRunT("ins".equals(Trees.name(c)), run, c, holder, runItem, runOwner), para, ctx));
+		List<Object> rest = ((CTMathRunTrackChange) Trees.unwrap(c)).getRest();
+		boolean nested = false;
+		for (Object n : rest) {
+			if (!(Trees.unwrap(n) instanceof CTMathRunTrackChange)) continue;
+			if (!nested) out.add(BREAK);
+			nested = true;
+			mathRunChange(para, run, n, rest, runItem, runOwner, out, ctx);
+		}
+		if (nested) out.add(BREAK);
+	}
+
+	/**
 	 * An equation's pieces (CR-043 section 3.2): {@code w:ins}/{@code w:del} inside an {@code m:r}, a
 	 * structure inserted or deleted (its {@code m:ctrlPr}'s {@code w:ins}/{@code w:del}), and run-level
 	 * revisions holding math. {@code stack} holds {value, item, owner} of the objects above.
@@ -807,7 +826,7 @@ final class Lister {
 			CTR run = (CTR) value;
 			for (Object c : run.getContent()) {
 				Object cv = Trees.unwrap(c);
-				if (cv instanceof CTMathRunTrackChange) out.add(change(new MathRunT("ins".equals(Trees.name(c)), run, c, item, owner), para, ctx));
+				if (cv instanceof CTMathRunTrackChange) mathRunChange(para, run, c, run.getContent(), item, owner, out, ctx);
 				else if (Trees.itemText(c) != null) out.add(BREAK);
 			}
 			return;

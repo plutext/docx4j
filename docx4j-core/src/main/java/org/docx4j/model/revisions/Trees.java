@@ -267,6 +267,36 @@ final class Trees {
 		return null;
 	}
 
+	/**
+	 * The text of an {@code m:r}'s content, or of a {@code w:ins}/{@code w:del} in it, in a view: a wrapper's
+	 * content counts where the view keeps it, and a wrapper nested in another ({@code m:r/w:ins/w:del}, inserted
+	 * math another author deleted: round mathrev-w1) is read by its own kind, so neither view has that text.
+	 */
+	static void appendMathRunText(List<Object> items, View view, StringBuilder out) {
+		for (Object o : items) {
+			Object ov = unwrap(o);
+			if (ov instanceof CTMathRunTrackChange) {
+				if ("ins".equals(name(o)) == (view == View.ACCEPTED)) appendMathRunText(((CTMathRunTrackChange) ov).getRest(), view, out);
+				continue;
+			}
+			String s = itemText(o);
+			if (s != null) out.append(s);
+		}
+	}
+
+	/** Whether an {@code m:r}'s content (or a wrapper's in it) holds text, looking into its {@code w:ins}/{@code w:del}. */
+	static boolean mathRunHasText(List<Object> items) {
+		for (Object o : items) {
+			Object ov = unwrap(o);
+			if (ov instanceof CTMathRunTrackChange) {
+				if (mathRunHasText(((CTMathRunTrackChange) ov).getRest())) return true;
+			} else if (itemText(o) != null) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** True when a run (or math run) holds text: a comment reference alone does not. */
 	static boolean hasText(R run) {
 		for (Object item : run.getContent()) if (itemText(item) != null) return true;
@@ -290,16 +320,7 @@ final class Trees {
 			return;
 		}
 		if (v instanceof CTR) {
-			for (Object o : ((CTR) v).getContent()) {
-				Object ov = unwrap(o);
-				if (ov instanceof CTMathRunTrackChange) {
-					boolean ins = "ins".equals(name(o));
-					if (ins == (view == View.ACCEPTED)) for (Object inner : ((CTMathRunTrackChange) ov).getRest()) appendText(inner, view, out);
-					continue;
-				}
-				String s = itemText(o);
-				if (s != null) out.append(s);
-			}
+			appendMathRunText(((CTR) v).getContent(), view, out);
 			return;
 		}
 		if (v instanceof CTOMath || v instanceof CTOMathPara || (v != null && v.getClass().getPackage() == CTR.class.getPackage())) {

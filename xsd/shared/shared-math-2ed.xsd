@@ -502,6 +502,9 @@
 						</xsd:appinfo>
 					</xsd:annotation>
 				</xsd:element>
+				<!-- a w:del inside a w:ins: Word's form when one author deletes another's inserted math
+				     (round mathrev-w1, 20 December 2026); before, the w:del and its content were lost -->
+				<xsd:group ref="w:EG_MathRunTrackChanges"/>
 			</xsd:choice>
 		</xsd:sequence>
 	</xsd:group>

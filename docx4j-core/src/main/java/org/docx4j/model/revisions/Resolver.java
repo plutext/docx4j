@@ -266,28 +266,33 @@ final class Resolver {
 		 * not kept, it goes, and a run left with no text goes with it (CR-043 section 3.2).
 		 */
 		void mathRun(MathRunT t, boolean accept) {
-			List<Object> content = t.run.getContent();
+			// the list it is in now: its m:r's content, or a wrapper's around it (m:r/w:ins/w:del, round mathrev-w1),
+			// or the m:r's again once that wrapper was kept
+			List<Object> content = currentOwner(t.holder, t.item);
 			int i = Trees.indexOf(content, t.item);
 			if (i < 0) return;
 			if (t.ins == accept) {
+				boolean intoRun = content == t.run.getContent();
+				Object parent = intoRun ? t.run : Trees.parentOf(t.item);
 				List<Object> moved = new ArrayList<Object>();
-				for (Object item : t.value.getRest()) moved.add(asMathRunItem(item));
+				for (Object item : t.value.getRest()) moved.add(intoRun ? asMathRunItem(item) : item);
 				if (!t.ins) for (int k = 0; k < moved.size(); k++) moved.set(k, restoredText(moved.get(k)));
 				content.remove(i);
 				content.addAll(i, moved);
-				Trees.setParents(moved, t.run);
+				Trees.setParents(moved, parent);
+				// kept, but a deletion inside it was accepted first: nothing is left
+				if (!Trees.mathRunHasText(t.run.getContent()) && t.runOwner != null) dropRun(t);
 			} else {
 				removals.discard(story, t.item);
 				content.remove(i);
-				boolean text = false;
-				for (Object item : content) {
-					if (Trees.itemText(item) != null || Trees.unwrap(item) instanceof CTMathRunTrackChange) text = true;
-				}
-				if (!text && t.runOwner != null) {
-					remove(t.runOwner, t.runItem);
-					dropEmptiedEquation(t.runItem);
-				}
+				if (!Trees.mathRunHasText(t.run.getContent()) && t.runOwner != null) dropRun(t);
 			}
+		}
+
+		/** An {@code m:r} left with no text goes, and an equation left with nothing goes with it. */
+		private void dropRun(MathRunT t) {
+			remove(t.runOwner, t.runItem);
+			dropEmptiedEquation(t.runItem);
 		}
 
 		/**
@@ -626,6 +631,9 @@ final class Resolver {
 		if (list != null) return list;
 		if (parent instanceof org.docx4j.wml.SdtContent) return ((org.docx4j.wml.SdtContent) parent).getContent();
 		if (parent instanceof ContentAccessor) return ((ContentAccessor) parent).getContent();
+		// an m:r and the w:ins/w:del in it, for a wrapper nested in another (mathRun)
+		if (parent instanceof CTR) return ((CTR) parent).getContent();
+		if (parent instanceof CTMathRunTrackChange) return ((CTMathRunTrackChange) parent).getRest();
 		return null;
 	}
 
