@@ -3,7 +3,8 @@
 Status: ACCEPTED 2026-12-20 (Jason: "D5 (b); others as recommended"): D1 (a), D2 (a), D3 (a), D4 (c), D5 (b), D6 (a),
 D7 (a) (§4). Proposed the same day (Jason: "draft the CR"), from docx4j-ImportXHTML's finding, sent under its CR-010 D3
 (a) ("Send them to the docx4j session as a finding, for a docx4j CR of its own"; Jason accepted that CR the same day:
-"CR-010 decisions as recommended"). Phase 0 next; nothing built.
+"CR-010 decisions as recommended"). Phase 0 done the same day (§10): D4 is at-least. It reopens D3 and §3.3's em in
+`line-height`, for Jason (§10.3). Phase 1 not started.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
@@ -135,7 +136,8 @@ All the absolute units are read. % is read against the document's default size, 
 
 - **%, em, ex and a unitless number**: written as now, as a multiple: 240 per 1, `w:lineRule` auto, written out.
   They no longer go through 16px, so D3's em doesn't touch them.
-- **An absolute length**: written in twips, with the rule phase 0 finds Word's HTML import gives (D4).
+- **An absolute length**: written in twips, with the rule phase 0 finds Word's HTML import gives (D4): at-least.
+- Phase 0 found that Word writes em and ex as lengths, with at-least, not as multiples (§10.1). Open (§10.3).
 - **rem**: an absolute length, the document's default size times the number, so written as one (D4's rule). CSS
   makes rem the root's size, the same for every element, where em is the element's own; so em stays a multiple and
   rem doesn't.
@@ -179,13 +181,15 @@ writing 0. A unitless 0 stays 0.
 
   Recommended: (a). One meaning of em. It changes what an em margin gives: 1em is 11pt in a document whose default is
   11pt, not 12pt. The element's own size, which CSS means, is out of reach here. ImportXHTML could resolve em to
-  points itself when it knows the element's computed size. **Decided: (a).**
+  points itself when it knows the element's computed size. **Decided: (a). Reopened by phase 0 (§10.3): Word's
+  import takes em here as a fixed 12pt, which is (b).**
 - **D4. `line-height` in an absolute unit.**
   - (a) `w:lineRule` exact. CSS's line box is that height; Word clips what is taller.
   - (b) atLeast. Word grows a line round taller content.
   - (c) Whichever phase 0 finds that Word's own HTML import writes.
 
-  Recommended: (c), with (a) if Word's import can't be measured. **Decided: (c).**
+  Recommended: (c), with (a) if Word's import can't be measured. **Decided: (c), which phase 0 found to be
+  at-least (§10.1).**
 - **D5. rem (openhtmltopdf's 26).**
   - (a) ImportXHTML resolves it to points, as it does 27 to 32, since it knows the root's size. docx4j keeps to W3C's
     unit types.
@@ -283,3 +287,67 @@ writing 0. A unitless 0 stays 0.
 - ECMA-376 Part 1 §17.3.1.33 (`w:spacing`: a missing `w:lineRule` is auto).
 - CSS Values and Units Module Level 3 §6.2 (absolute lengths). CSS 2.1 §10.8.1 (`line-height`) and §15.7
   (`font-size`).
+
+## 10. Phase 0: Word's HTML import, 20 December 2026
+
+Two rounds through the Word bridge (958f35f), Word 16.0.20326.20440, every open silent:
+- **cr102-p0**, 11:48 AEDT: `cr102-units.html` (60 cases) and `cr102-rem625.html` (9 cases under
+  `html { font-size: 62.5% }`). Jason approved it at the VM, and ruled that built `.html` save inputs go under his
+  standing word from then on.
+- **cr102-p0-r2**, 11:55: `cr102-normal11.html`, with Word's own `p.MsoNormal` class at 11pt as its HTML export writes
+  it (the save's Normal style is `w:sz` 22), and `cr102-body11.html`, with the body at 11pt.
+
+The files are purpose-built, written by the session's scripts, and aren't in the repository. Read from Word's saves:
+document.xml and styles.xml. In each, Word's Normal style is 12pt unless the round sets it, and `w:docDefaults` is
+empty.
+
+### 10.1 `line-height`
+
+| CSS | Word writes |
+|---|---|
+| 18pt, 0.25in, 24px (on 11pt and on 20pt text) | `w:line` 360, at-least |
+| 10mm, 1cm | 567, at-least |
+| 2pc | 480, at-least |
+| 150% (on 11pt and on 20pt text) | 360, auto |
+| 1.5em (on 11pt and 20pt text; with Normal at 11pt; with the body at 11pt) | 360, at-least |
+| 1.5ex | 180, at-least |
+| 1.5, `normal` | nothing |
+| 1.5rem | nothing |
+| 18pt with Word's `mso-line-height-rule: exactly`, or `at-least` | 360 exact, or 360 at-least |
+| 12pt round a 30pt run | 240, at-least |
+
+So D4 (c) is at-least.
+
+### 10.2 `font-size`
+
+- %, em and ex are of the parent, as CSS says. In a 20pt `div`, 150% and 1.5em are 30pt, and 1.5ex is 15pt. With the
+  body at 11pt, 150% and 1.5em are 16.5pt. With nothing set they are 18pt: Word's base is 12pt. Word's `p.MsoNormal`
+  at 11pt doesn't move that base; 150% is still 18pt.
+- Absolute units are exact, rounded to the half-point: 1cm is `w:sz` 57, 5mm 28, 0.25in 36, 20px 30, 1pc 24.
+  11.25pt is 23.
+- rem is ignored: the size is inherited (20pt in the `div`, 12pt outside it, 7.5pt under the 62.5% root).
+- `medium` is 13.5pt.
+
+### 10.3 em outside `font-size`, reopened
+
+- `margin-left`, `margin-top` and `margin-bottom` at 2em are 480 twips, which is 24pt. That holds on 11pt and on 20pt
+  text, with the body at 11pt, with Word's Normal at 11pt, and under the 62.5% root. 2ex is 240. `letter-spacing:
+  0.1em` is 24 twips (1.2pt), on 11pt text and with the body or Normal at 11pt.
+- So Word takes em outside `font-size` as a fixed 12pt, and ex as 6pt. That isn't the element's size (as CSS says),
+  the body's, the root's, or the Normal style's. It is docx4j's em today: 16px, which is 12pt at `docx4j.DPI` 96. That
+  is D3 (b). D3 (a) gives the document's default size, which is 11pt in most documents.
+- In `line-height`, Word takes em and ex as lengths with D4's rule (§10.1), where §3.3 keeps them as multiples.
+  docx4j today writes the same `w:line` for 1.5em (360) with no rule, so it is read as 1.5 lines.
+
+Both are for Jason:
+- D3: (a), as decided, or (b), as Word does it.
+- em and ex in `line-height`: a multiple, as §3.3 says, or a length with at-least, as Word writes it.
+
+### 10.4 The rest
+
+- Absolute units in margins and `letter-spacing` are exact: 1pc is 240, 1cm and 10mm 567, 0.5in 720, 24px 360, 1mm
+  and 0.1cm 57, 1pt 20, 2px 30. That is D7 (a).
+- Word ignores rem everywhere: margins, `letter-spacing`, `line-height` and `font-size`. So Word's import gives D5 (b)
+  nothing to compare against; it rests on CSS.
+- `margin-left: 10%` is 1190 twips, 10% of the page's width (A4, 11906), not the text's. Out of scope (§8).
+- Word drops a unitless `line-height`. docx4j's multiple stays, since it is what CSS means.
