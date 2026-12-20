@@ -224,9 +224,18 @@ writing 0. A unitless 0 stays 0.
 - **Phase 2: hand-offs.**
   - ImportXHTML: D3, D5 and D6 change what its em and rem margins and its unread units give, and its tests may
     move. Its `CssLengths` takes em and rem outside `font-size` as 16px, as docx4j's classes did; under D3 and D5 it
-    follows them to the document's default size, so a length comes out the same inside `calc()` and outside. Its
-    `line-height` from `calc()`, which it passes in inches because `LineSpacing` doesn't read points, gets D4's rule
-    from phase 1, where it is now read as a multiple (§1.3).
+    follows them to the document's default size, so a length comes out the same inside `calc()` and outside.
+  - ImportXHTML's `line-height` from `calc()`: it passes every one to `LineSpacing` in inches, read today as a
+    multiple (§1.3), so `calc(1.5em)` and a plain `1.5em` both give 1.5 lines. After phase 1 an absolute length gets
+    D4's rule, so a `calc()` made only of em, ex, % and numbers would become a fixed height while the same plain value
+    stays a multiple. ImportXHTML passes such a `calc()` as a % instead, which `LineSpacing` reads as a multiple now
+    and after phase 1 (ImportXHTML's finding, 20 December 2026). A `calc()` with an absolute length or rem in it
+    (rem is a length here, §3.3) stays a length and gets D4's rule. Nothing changes in docx4j for this.
+  - Timing (Jason, 20 December 2026, through ImportXHTML): ImportXHTML 17.3.9 ships its CR-010 against docx4j 17.3.9,
+    with `CssLengths`' em still 12pt. A later ImportXHTML release, against docx4j 17.3.10, takes this hand-off. The
+    same release resolves % margins and padding against the containing block (its CR-010 D6 follow-up), so a % margin
+    from ImportXHTML stops reaching `Indent`, `SpaceBefore` and `SpaceAfter`; D6 (a) still covers their other
+    callers.
   - The portfolio's registry.
 
 ## 6. Tests
