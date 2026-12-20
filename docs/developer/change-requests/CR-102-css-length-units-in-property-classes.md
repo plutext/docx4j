@@ -1,11 +1,12 @@
 # CR-102: CSS lengths in docx4j's property classes: every absolute unit read, and `line-height` given its rule
 
-Status: ACCEPTED 2026-12-20 (Jason: "D5 (b); others as recommended"): D1 (a), D2 (a), D4 (c), D5 (b), D6 (a), D7 (a);
+Status: DONE 2026-12-20, all phases: phase 0 §10, phase 1 §11 (688e30bd2), phase 2 the hand-off to docx4j-ImportXHTML
+(§5), whose side is its own. ACCEPTED 2026-12-20 (Jason: "D5 (b); others as recommended"): D1 (a), D2 (a), D4 (c), D5
+(b), D6 (a), D7 (a);
 D3 (b) and em in `line-height` a length, after phase 0 (Jason: "re-opened decisions as now recommended") (§4, §10.3).
 Proposed the same day (Jason: "draft the CR"), from docx4j-ImportXHTML's finding, sent under its CR-010 D3 (a) ("Send
 them to the docx4j session as a finding, for a docx4j CR of its own"; Jason accepted that CR the same day: "CR-010
-decisions as recommended"). Phase 0 done the same day (§10): D4 is at-least. Phase 1 done the same day (§11). Phase
-2, the hand-offs, next.
+decisions as recommended"). Phase 0 found D4 to be at-least.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
 
