@@ -26,6 +26,7 @@ import jakarta.xml.bind.Unmarshaller;
 
 import org.docx4j.Docx4jProperties;
 import org.docx4j.XmlUtils;
+import org.docx4j.convert.out.FOSettings;
 import org.docx4j.convert.out.common.AbstractWmlConversionContext;
 import org.docx4j.convert.out.common.ConversionSectionWrapper;
 import org.docx4j.convert.out.common.HiddenText;
@@ -1778,7 +1779,7 @@ public class XsltFOFunctions {
 		}
     }
 
-    /** The OMML converter set to this conversion's revision view and (where byAuthor) its authors' inks. */
+    /** The OMML converter set to this conversion's revision view and (where byAuthor) its shared authors' inks. */
     private static org.docx4j.convert.out.mathml.OmmlToMathML mathConverter(FOConversionContext context) {
 		org.docx4j.convert.out.mathml.OmmlToMathML converter =
 				new org.docx4j.convert.out.mathml.OmmlToMathML();
@@ -1786,11 +1787,13 @@ public class XsltFOFunctions {
 			return converter;
 		}
 		org.docx4j.convert.out.AbstractConversionSettings settings = context.getConversionSettings();
-		WordprocessingMLPackage pkg = context.getWmlPackage();
-		if (settings != null && settings.getOpcPackage() instanceof WordprocessingMLPackage) {
-			pkg = (WordprocessingMLPackage) settings.getOpcPackage();
+		if (settings != null) {
+			converter.setView(settings.getView());
+			if (settings instanceof FOSettings) {
+				converter.setAuthorInks(context.getAuthorInks());
+			}
 		}
-		return converter.configure(settings, pkg);
+		return converter;
 	}
 
     /** Plain text of an OMath/OMathPara, for the no-renderer / failure fallback. */

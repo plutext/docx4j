@@ -2,6 +2,9 @@ package org.docx4j.convert.out.pdf;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.geom.Point2D;
@@ -20,8 +23,18 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImage;
 import org.docx4j.Docx4J;
+import org.docx4j.XmlUtils;
 import org.docx4j.convert.out.FOSettings;
+import org.docx4j.convert.out.fo.FOConversionContext;
+import org.docx4j.convert.out.fo.XsltFOFunctions;
+import org.docx4j.jaxb.Context;
+import org.docx4j.math.CTOMath;
+import org.docx4j.model.revisions.AuthorInks;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.docx4j.wml.P;
+import org.w3c.dom.DocumentFragment;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 import org.junit.Test;
 
 /**
@@ -242,6 +255,70 @@ public class MathMLPdfTest {
 				|| ("#0000FF".equals(hex) && lower.contains("blue")));
 		assertTrue("JEuclid draws no underline line for the inserted formula:\n" + svgText,
 				svgLines(svgText).isEmpty());
+	}
+
+	/**
+	 * With byAuthor, the conversion's AuthorInks are scanned once and shared by every equation's converter;
+	 * adding an earlier author to the package afterwards must not rescan for the next formula.
+	 */
+	@Test
+	public void byAuthorAuthorInksAreScannedOncePerConversionAndSharedByMathConverters()
+			throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		pkg.getMainDocumentPart().getContent().add((P) XmlUtils.unmarshalString(
+				"<w:p " + NS + "><w:ins w:id=\"1\" w:author=\"A\" w:date=\"2026-01-01T00:00:00Z\">"
+						+ "<w:r><w:t>A</w:t></w:r></w:ins></w:p>",
+				Context.jc, P.class));
+		FOSettings settings = Docx4J.createFOSettings();
+		settings.setWmlPackage(pkg);
+		settings.setRevisionColour("byAuthor");
+		FOConversionContext context = new FOConversionContext(settings, pkg, null);
+
+		CTOMath math = (CTOMath) XmlUtils.unwrap(XmlUtils.unmarshalString(
+				"<m:oMath " + NS + "><m:r>"
+						+ "<w:del w:id=\"2\" w:author=\"B\" w:date=\"2026-01-01T00:00:00Z\">"
+						+ "<w:rPr/><m:t>x</m:t></w:del></m:r></m:oMath>",
+				Context.jc, CTOMath.class));
+		// The first formula scans the package: A takes the first ink, the unseen B the second.
+		assertEquals("#0078D4", mathColor(XsltFOFunctions.mathToFO(context, math)));
+
+		AuthorInks inks = context.getAuthorInks();
+		assertNotNull("byAuthor has author inks", inks);
+		assertSame("the context keeps one AuthorInks instance", inks, context.getAuthorInks());
+
+		// Add a revision by B before A: a fresh scan would now give B the first ink (D13438).
+		pkg.getMainDocumentPart().getContent().add(0, (P) XmlUtils.unmarshalString(
+				"<w:p " + NS + "><w:ins w:id=\"3\" w:author=\"B\" w:date=\"2026-01-01T00:00:00Z\">"
+						+ "<w:r><w:t>B</w:t></w:r></w:ins></w:p>",
+				Context.jc, P.class));
+		assertSame("the context still has the one AuthorInks instance", inks, context.getAuthorInks());
+		assertEquals("the next formula shares the cached inks, not a fresh scan",
+				"#0078D4", mathColor(XsltFOFunctions.mathToFO(context, math)));
+
+		FOSettings fixedSettings = Docx4J.createFOSettings();
+		fixedSettings.setWmlPackage(pkg);
+		FOConversionContext fixedContext = new FOConversionContext(fixedSettings, pkg, null);
+		assertNull("fixed colours need no author inks", fixedContext.getAuthorInks());
+		assertNull("fixed colours keep no author inks", fixedContext.getAuthorInks());
+		assertEquals("#FF0000", mathColor(XsltFOFunctions.mathToFO(fixedContext, math)));
+	}
+
+	/** The first mathcolor attribute in the math element of an FO fragment, or null. */
+	private static String mathColor(DocumentFragment frag) {
+		Element ifo = (Element) frag.getFirstChild();
+		Element math = (Element) ifo.getFirstChild();
+		return firstMathColor(math);
+	}
+
+	private static String firstMathColor(Node node) {
+		if (node instanceof Element && ((Element) node).hasAttribute("mathcolor")) {
+			return ((Element) node).getAttribute("mathcolor");
+		}
+		for (Node child = node.getFirstChild(); child != null; child = child.getNextSibling()) {
+			String colour = firstMathColor(child);
+			if (colour != null) return colour;
+		}
+		return null;
 	}
 
 	/** The upstream issue's reproduction paragraph, in FO and PDF, both routes, and the views. */

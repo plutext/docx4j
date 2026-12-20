@@ -62,6 +62,10 @@ public class FOConversionContext extends AbstractWmlConversionContext {
 	protected boolean requires2PassChecked = false;
 	protected boolean requires2Pass = false;
 	protected FORenderer foRenderer;
+
+	/** The conversion's author inks under byAuthor, scanned lazily once; see {@link #getAuthorInks()}. */
+	private org.docx4j.model.revisions.AuthorInks authorInks;
+	private boolean authorInksScanned = false;
 	
 	//The model registry is per output type a singleton
 	protected static final AbstractWriterRegistry FO_WRITER_REGISTRY = 
@@ -123,6 +127,29 @@ public class FOConversionContext extends AbstractWmlConversionContext {
 		// which Word's fonts decide a line's metrics, and whether Windows' digit substitution applies (17.3.9)
 		if (settings!=null && getRunFontSelector()!=null) getRunFontSelector().setTarget(settings.getTarget());
 		this.foRenderer = initializeFoRenderer(settings);
+	}
+
+	/**
+	 * The inks this conversion draws tracked changes in where it draws them by author
+	 * ({@code docx4j.convert.out.fo.revisions.colour} or {@link FOSettings#setRevisionColour}); null with the fixed
+	 * colours. Scanned from the package lazily once per conversion, so every equation's MathML converter shares the
+	 * same instance rather than scanning the document for every equation.
+	 *
+	 * @since 17.3.10
+	 */
+	public org.docx4j.model.revisions.AuthorInks getAuthorInks() {
+		if (!authorInksScanned) {
+			authorInksScanned = true;
+			if (getConversionSettings() instanceof FOSettings
+					&& org.docx4j.convert.out.fo.comments.ChangeBars.byAuthor((FOSettings) getConversionSettings())) {
+				WordprocessingMLPackage pkg = getWmlPackage();
+				if (getConversionSettings().getOpcPackage() instanceof WordprocessingMLPackage) {
+					pkg = (WordprocessingMLPackage) getConversionSettings().getOpcPackage();
+				}
+				authorInks = org.docx4j.model.revisions.AuthorInks.of(pkg);
+			}
+		}
+		return authorInks;
 	}
 	
 	protected static RunFontSelector createRunFontSelector(WordprocessingMLPackage wmlPackage) {
