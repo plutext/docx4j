@@ -130,9 +130,10 @@ import org.slf4j.LoggerFactory;
  *
  * <p>The rule is Word's at row level (CR-098 &#xa7;2.3): rows are one table while they agree in those properties, so
  * Word also splits a table, where its rows read two layouts: a table that states no {@code w:tblLayout} takes its
- * tracked change's old one (fixed) for its rows, but a row inserted by tracked change has no old properties and is
- * autofit. That layout is written in here, and such a table split where its rows change between inserted and not,
- * as Word's re-saves write them (00f467c010, 5fbd8a7228).</p>
+ * tracked change's old one (fixed) for the rows that have old properties, those carrying a tracked change of their
+ * own or a cell's properties; its other rows, inserted ones among them, are autofit. That layout is written in here,
+ * and such a table split where its rows change between the two, as Word's re-saves write them (00f467c010,
+ * 5fbd8a7228; round rowsplit-w1).</p>
  *
  * <p>Runs before the tracked changes are accepted, rejected or drawn (Word decides on the document as it stands,
  * deleted rows and all) and after the {@code mc:AlternateContent} is resolved. A pair whose rows don't fit their
@@ -432,12 +433,15 @@ public class TouchingTables {
 	// ---------------------------------------------------------------- a table's rows with two layouts
 
 	/**
-	 * A table whose {@code w:tblPr} states no layout but whose tracked change's old one is fixed: Word reads its rows
-	 * fixed, except those inserted by tracked change, which have no old properties and so are autofit (CR-098
-	 * &#xa7;2.3: the rule at row level gives Word's re-save's table count for all 872 ndb documents; 00f467c010,
-	 * 5fbd8a7228).  Word draws the two as separate tables, and its re-save writes them so: the fixed rows with
-	 * {@code w:tblLayout} fixed written in and the tracked change kept, the inserted rows without either.  So here:
-	 * the layout written in, and the table split where its rows change between inserted and not.  Rows in a
+	 * A table whose {@code w:tblPr} states no layout but whose tracked change's old one is fixed: Word reads fixed the
+	 * rows that have old properties, those carrying a tracked change of their own properties or of a cell's
+	 * ({@link #hasOldProperties}), and autofit the others, inserted, deleted or plain (CR-098 &#xa7;2.3: the rule at
+	 * row level gives Word's re-save's table count for all 872 ndb documents; 00f467c010, 5fbd8a7228).  Word draws the
+	 * two as separate tables, and its re-save writes them so: the fixed rows with {@code w:tblLayout} fixed written in
+	 * and the tracked change kept, the others without either.  So here: the layout written in, and the table split
+	 * where its rows change between the two.  Until 17.3.10 the split was between inserted rows and the rest, which
+	 * agrees on a compare's tables, where every row not inserted carries a {@code w:trPrChange}, but not elsewhere
+	 * (core-ts's tt-0b-split, 2026-12-21: a plain row after the changed one autofit; round rowsplit-w1).  Rows in a
 	 * row-level content control or custom XML keep the table whole.  A floating table splits too, each part with the
 	 * table's {@code w:tblpPr}, as Word's re-save writes it (bridge round gold-w24, 2026-12-11: four tables at the one
 	 * position, text- and page-anchored alike); the export places them as Word does (CR-032 phase 6).  Until 17.3.9's
@@ -454,9 +458,9 @@ public class TouchingTables {
 		}
 		CTTblLayoutType old = p.getTblPrChange().getTblPr().getTblLayout();
 		if (old == null || old.getType() != STTblLayoutType.FIXED) return one;
-		// the rows, each with the markup before it; inserted or not
+		// the rows, each with the markup before it; fixed (it has old properties) or not
 		List<List<Object>> groups = new ArrayList<List<Object>>();
-		List<Boolean> inserted = new ArrayList<Boolean>();
+		List<Boolean> fixed = new ArrayList<Boolean>();
 		List<Object> pending = new ArrayList<Object>();
 		for (Object o : t.getContent()) {
 			Object u = XmlUtils.unwrap(o);
@@ -466,10 +470,10 @@ public class TouchingTables {
 			}
 			pending.add(o);
 			if (!(u instanceof Tr)) continue;
-			boolean ins = isInserted((Tr) u);
-			if (groups.isEmpty() || inserted.get(inserted.size() - 1) != ins) {
+			boolean f = hasOldProperties((Tr) u);
+			if (groups.isEmpty() || fixed.get(fixed.size() - 1) != f) {
 				groups.add(new ArrayList<Object>());
-				inserted.add(ins);
+				fixed.add(f);
 			}
 			groups.get(groups.size() - 1).addAll(pending);
 			pending.clear();
@@ -477,23 +481,26 @@ public class TouchingTables {
 		if (groups.isEmpty()) return one;
 		groups.get(groups.size() - 1).addAll(pending); // markup after the last row
 		if (groups.size() == 1) {
-			if (!inserted.get(0)) p.setTblLayout(XmlUtils.deepCopy(old));
+			if (fixed.get(0)) p.setTblLayout(XmlUtils.deepCopy(old));
 			return one;
 		}
 		List<Tbl> parts = new ArrayList<Tbl>();
 		boolean regrid = cellsFillWidth(t, rowsOf(t)); // read before the rows are shared out
 		TblPr pristine = XmlUtils.deepCopy(p); // each part's from the table's as it was
+		TblGrid pristineGrid = t.getTblGrid() == null ? null : XmlUtils.deepCopy(t.getTblGrid());
 		for (int g = 0; g < groups.size(); g++) {
 			Tbl part = g == 0 ? t : F.createTbl();
 			if (g > 0) {
 				part.setTblPr(XmlUtils.deepCopy(pristine));
-				if (t.getTblGrid() != null) part.setTblGrid(XmlUtils.deepCopy(t.getTblGrid()));
+				if (pristineGrid != null) part.setTblGrid(XmlUtils.deepCopy(pristineGrid));
 			}
-			if (inserted.get(g)) {
+			if (fixed.get(g)) {
+				part.getTblPr().setTblLayout(XmlUtils.deepCopy(old));
+			} else {
+				// as Word's re-save writes it (rowsplit-w1): neither the layout nor the tracked changes, the grid's too
 				part.getTblPr().setTblPrChange(null);
 				part.getTblPr().setTblLayout(null);
-			} else {
-				part.getTblPr().setTblLayout(XmlUtils.deepCopy(old));
+				if (part.getTblGrid() != null) part.getTblGrid().setTblGridChange(null);
 			}
 			parts.add(part);
 		}
@@ -507,8 +514,8 @@ public class TouchingTables {
 	}
 
 	/**
-	 * A part of a table split at its inserted rows, its grid as Word's re-save writes it: where every row's cells have
-	 * widths in twips that fill the table's width, the grid is their boundaries, every row's united; each cell spans
+	 * A part of a table split where its rows' layouts change, its grid as Word's re-save writes it: where every row's
+	 * cells have widths in twips that fill the table's width, the grid is their boundaries, every row's united; each cell spans
 	 * the columns it covers; and no row starts or ends inside the grid, the {@code w:gridBefore} and
 	 * {@code w:gridAfter} (and their widths) a compare's merged grid left on its rows gone.  Measured on ec4df76243's
 	 * re-save (2026-12-11): the compare's table, grid 1004 2607 5209 2981 2959, its kept rows' cells 1075 3870 8190 1625
@@ -628,8 +635,20 @@ public class TouchingTables {
 		return (grid ? 1 : 0) + (row ? 1 : 0) + (cell ? 1 : 0);
 	}
 
-	private static boolean isInserted(Tr tr) {
-		return tr.getTrPr() != null && tr.getTrPr().getIns() != null;
+	/**
+	 * Whether Word gives a row its table's old properties: where it carries a tracked change of its own properties
+	 * ({@code w:trPrChange}) or of one of its cells' ({@code w:tcPrChange}), whether or not it is inserted or deleted
+	 * (round rowsplit-w1, 2026-12-22: a deleted row with neither autofit, with a row change fixed; one cell's change
+	 * enough; an inserted row with a row change fixed; core-ts's tt-0b-split, 2026-12-21: plain rows autofit).
+	 */
+	private static boolean hasOldProperties(Tr tr) {
+		if (tr.getTrPr() != null && tr.getTrPr().getTrPrChange() != null) return true;
+		List<Tc> cells = new ArrayList<Tc>();
+		collectCells(tr.getContent(), cells);
+		for (Tc tc : cells) {
+			if (tc.getTcPr() != null && tc.getTcPr().getTcPrChange() != null) return true;
+		}
+		return false;
 	}
 
 	/** A new table for a block list, as a w:tbl element. */

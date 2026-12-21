@@ -39,6 +39,7 @@ Changes in Version 17.3.10
 - On Apache FOP 2.12 in place of the docx4j FO renderer (the module README's recipe), PDF output works again: in 17.3.9 every conversion failed with `NoClassDefFoundError: org/apache/fop/fonts/ExactAdvances`. The `-Papache-fop` build compiles again too.
 - A floating table as wide as the column that goes to the top of a page keeps its `w:tblpY` there, as in Word: the gap had been left at the foot of the page before, the table (and the pages after it) that much too high.
 - A line may break after the spaces a paragraph begins with: a word which does not fit beside them starts the next line, as in Word; it stayed on the first line, past the right edge (in a narrow table cell, the row a line short).
+- A table with no layout of its own, whose tracked change says it was fixed, is split as Word splits it (in HTML output too): the rows that carry a tracked change of their own or a cell's properties are fixed, and the others autofit, inserted or not. docx4j had split it between inserted rows and the rest, which agrees only on tables Word's compare writes (CR-098).
 
 ### CSS lengths (`org.docx4j.model.properties`, as docx4j-ImportXHTML uses them)
 - Every length property reads in, cm, mm, pt, pc and px, exactly. em is 12pt and ex 6pt outside `font-size`, rem the document's default size; `font-size` in % is of that size too (CR-102).

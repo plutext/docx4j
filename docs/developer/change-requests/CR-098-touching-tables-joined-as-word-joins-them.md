@@ -224,6 +224,34 @@ there are empty `w:tbl` elements with no rows, which Word drops.
 **R3 holds for the re-saves too.** Word's re-saves still have 98 touching pairs, and R3 keeps all 98 apart. That
 includes the 26 Word wrote itself (§2.1), which differ in effective layout.
 
+**Corrected 2026-12-22: which rows have old properties.** The split rule above takes inserted rows as the only ones
+without old properties. That is right for a compare's tables, where every row not inserted carries a `w:trPrChange`,
+and only there.
+- **core-ts's probe tt-0b-split** (its Office JS round core-ts-touching-tables-0b, 2026-12-21, Word
+  16.0.20326.20440). The rows were: the first with a `w:trPrChange` and one cell's `w:tcPrChange`; then plain;
+  inserted; inserted; plain. Word's re-save wrote two tables: the first row fixed, then the other four autofit. The
+  rule above gave three.
+- **gold-w24's no-trprchange** (CR-032 §4.6). The kept rows carry only their cells' `w:tcPrChange`, and Word reads
+  them fixed.
+- **Round rowsplit-w1** (2026-12-22, Word 16.0.20326.20440, golden, markup inline, both controls matched; purpose-built
+  tables, each with a `w:tblGridChange`). Word's re-saves:
+
+  | Rows | Tables | Fixed |
+  |---|---|---|
+  | changed (row and one cell), plain, inserted, inserted, plain | 2 | the first |
+  | changed (row), deleted, changed (row) | 3 | the first and last |
+  | inserted, deleted with a row change, inserted | 3 | the middle |
+  | plain, one cell's change, plain | 3 | the middle |
+  | plain, every cell's change, plain | 3 | the middle |
+  | plain, changed (row), changed (row), plain | 3 | the middle two |
+  | changed (row), inserted with a row change, changed (row) | 1 | all |
+
+**The rule:** a row has old properties, and reads the old layout, exactly when it carries a `w:trPrChange` or one
+of its cells a `w:tcPrChange`. Whether it is inserted or deleted doesn't matter. Each fixed part keeps the tracked
+changes; the other parts lose them, the `w:tblGridChange` included. On ndb's 44 tables of this shape (11
+documents), every row is classed the same by both rules, and no other fidelity corpus has the shape, so no corpus
+document moves. `TouchingTables` takes this rule from 17.3.10.
+
 ### 2.4 Measured: the gold-w19b probes (phase 1, 2026-12-09)
 
 **The round.** Eleven probes (`Corpus.java`): six untracked, cut with markup off; five tracked, cut in both views.
@@ -299,9 +327,10 @@ and text boxes.
 
 **What it does in each list:**
 1. **Writes in the layout Word reads, and splits where Word splits (§2.3).** A table with no `w:tblLayout`, whose
-   `w:tblPrChange` says fixed, gets `w:tblLayout` fixed. It is split where its rows change between inserted and not:
-   the inserted part loses the tracked change and the layout. Rows inside a row-level content control keep the
-   table whole, and so does a floating table (below).
+   `w:tblPrChange` says fixed, gets `w:tblLayout` fixed. It is split where its rows change between those with old
+   properties (a `w:trPrChange` of their own or a cell's `w:tcPrChange`) and the rest: each part of the rest loses
+   the tracked change and the layout. Until 17.3.10 the split was between inserted rows and the rest (§2.3,
+   "Corrected"). Rows inside a row-level content control keep the table whole, and so does a floating table (below).
 2. **Joins neighbours by R3.** Each decision is between neighbours as the document has them, so in A, B, C a B of
    another style keeps all three apart.
 3. **Builds the joined table:**

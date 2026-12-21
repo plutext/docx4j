@@ -476,6 +476,78 @@ public class TouchingTablesTest {
 		joined(withRows(compared(tbl("A", noLayoutChanged(1), HALVES, 2, null), true, false), inserted), 1);
 	}
 
+	/**
+	 * A table of no layout, its old one fixed, a tracked change of its grid, and rows of the kinds given: K plain, I
+	 * inserted, D deleted, then r for a w:trPrChange, c for every cell's w:tcPrChange, c1 for the first cell's.
+	 */
+	private static String rowsOfKinds(String kinds) {
+		StringBuilder sb = new StringBuilder("<w:tbl>").append(noLayoutChanged(1)).append("<w:tblGrid><w:gridCol w:w=\"4513\"/>"
+				+ "<w:gridCol w:w=\"4513\"/><w:tblGridChange w:id=\"90\"><w:tblGrid><w:gridCol w:w=\"4680\"/><w:gridCol w:w=\"4680\"/>"
+				+ "</w:tblGrid></w:tblGridChange></w:tblGrid>");
+		String rev = " w:author=\"Probe\" w:date=\"2026-12-22T00:00:00Z\"";
+		int r = 0, id = 100;
+		for (String k : kinds.split(" ")) {
+			r++;
+			sb.append("<w:tr><w:trPr>");
+			if (k.startsWith("I")) sb.append("<w:ins w:id=\"").append(id++).append("\"").append(rev).append("/>");
+			if (k.startsWith("D")) sb.append("<w:del w:id=\"").append(id++).append("\"").append(rev).append("/>");
+			if (k.substring(1).contains("r")) sb.append("<w:trPrChange w:id=\"").append(id++).append("\"").append(rev)
+					.append("><w:trPr><w:trHeight w:val=\"300\"/></w:trPr></w:trPrChange>");
+			sb.append("</w:trPr>");
+			int changed = k.endsWith("c1") ? 1 : k.endsWith("c") ? 2 : 0;
+			for (int c = 1; c <= 2; c++) {
+				sb.append("<w:tc><w:tcPr><w:tcW w:w=\"4513\" w:type=\"dxa\"/>");
+				if (c <= changed) sb.append("<w:tcPrChange w:id=\"").append(id++).append("\"").append(rev)
+						.append("><w:tcPr><w:tcW w:w=\"4680\" w:type=\"dxa\"/></w:tcPr></w:tcPrChange>");
+				sb.append("</w:tcPr><w:p><w:r><w:t>r").append(r).append("</w:t></w:r></w:p></w:tc>");
+			}
+			sb.append("</w:tr>");
+		}
+		return sb.append("</w:tbl>").toString();
+	}
+
+	/** Each part as F (fixed, the tracked changes of its properties and grid kept) or A (autofit, none of the three),
+	 *  with its rows' count. */
+	private static String parts(List<Tbl> tables) {
+		StringBuilder sb = new StringBuilder();
+		for (Tbl t : tables) {
+			boolean fixed = t.getTblPr().getTblLayout() != null;
+			if (fixed) {
+				assertEquals(org.docx4j.wml.STTblLayoutType.FIXED, t.getTblPr().getTblLayout().getType());
+				assertNotNull(t.getTblPr().getTblPrChange());
+				assertNotNull(t.getTblGrid().getTblGridChange());
+			} else {
+				assertNull(t.getTblPr().getTblPrChange());
+				assertNull("Word's re-save drops the grid's change too", t.getTblGrid().getTblGridChange());
+			}
+			sb.append(sb.length() == 0 ? "" : " ").append(fixed ? 'F' : 'A').append(rows(t).size());
+		}
+		return sb.toString();
+	}
+
+	/**
+	 * Word gives the old layout to the rows carrying a tracked change of their own properties or a cell's, and to no
+	 * other, whether inserted, deleted or plain: Word's re-saves in round rowsplit-w1 (2026-12-22; T0 is core-ts's
+	 * tt-0b-split, 2026-12-21).  Until 17.3.10 docx4j split between inserted rows and the rest: T0 was three tables.
+	 */
+	@Test
+	public void splitWhereOldPropertiesChange() throws Exception {
+		String[][] cases = {
+			{ "Krc1 K I I K", "F1 A4" }, // T0: plain rows autofit, as inserted ones are
+			{ "Kr D Kr", "F1 A1 F1" }, // T1: a deleted row with no change of its own autofit
+			{ "I Dr I", "A1 F1 A1" }, // T2: a deleted row with a row change fixed
+			{ "K Kc1 K", "A1 F1 A1" }, // T3: one cell's change enough, no row's anywhere
+			{ "K Kc K", "A1 F1 A1" }, // T4
+			{ "K Kr Kr K", "A1 F2 A1" }, // T5: plain rows first
+			{ "Kr Ir Kr", "F3" }, // T6: an inserted row with a row change fixed: one table
+		};
+		for (String[] c : cases) {
+			WordprocessingMLPackage pkg = pkg(rowsOfKinds(c[0]));
+			TouchingTables.process(pkg);
+			assertEquals(c[0], c[1], parts(body(pkg)));
+		}
+	}
+
 	/** The same table's state only (the layout stated): one table, as gold-w19b split-inserted asks. */
 	@Test
 	public void noSplitWhereLayoutStated() throws Exception {
