@@ -1,6 +1,7 @@
 package org.docx4j.model.datastorage;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -615,7 +616,8 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 	 * Put the generated content into the sdt, rebuilding the existing content's
 	 * structure as bind.xslt does: the generated runs land in the (first) paragraph
 	 * of whatever p / tc / tr / tbl skeleton the template content had; other
-	 * template content is replaced outright. Any w:p objects in the contents are a
+	 * template content is replaced outright, the control's later blocks included
+	 * (since 17.3.10; {@link #onlyFirst}). Any w:p objects in the contents are a
 	 * placeholder entry's further paragraphs (CR-063 D2), placed after that paragraph
 	 * (and dropped where the control is run-level, which shows the first paragraph).
 	 * @since 17.0.4
@@ -635,10 +637,14 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 			P p = (P)first;
 			p.getContent().clear();
 			p.getContent().addAll(runs);
-			sdtContent.addAll(sdtContent.indexOf(first) + 1, underPPrOf(p, paragraphs));
+			List<Object> further = underPPrOf(p, paragraphs);
+			if (!onlyFirst(sdtContent, first, further)) {
+				sdtContent.addAll(sdtContent.indexOf(first) + 1, further);
+			}
 
 		} else if (first instanceof Tc) {
 			fillTc((Tc)first, runs, paragraphs);
+			onlyFirst(sdtContent, first, Collections.emptyList());
 
 		} else if (first instanceof Tr) {
 			Tr tr = (Tr)first;
@@ -647,6 +653,7 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 			if (tc==null) tc = Context.getWmlObjectFactory().createTc();
 			fillTc(tc, runs, paragraphs);
 			tr.getContent().add(tc);
+			onlyFirst(sdtContent, first, Collections.emptyList());
 
 		} else if (first instanceof Tbl) {
 			Tbl tbl = (Tbl)first;
@@ -659,12 +666,36 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 			fillTc(tc, runs, paragraphs);
 			tr.getContent().add(tc);
 			tbl.getContent().add(tr);
+			onlyFirst(sdtContent, first, Collections.emptyList());
 
 		} else {
 			// run-level sdt (content is run(s) directly), or empty
 			sdtContent.clear();
 			sdtContent.addAll(runs);
 		}
+	}
+
+	/**
+	 * The control's content cut to its first block, now holding the value, then {@code further}: what bind.xslt
+	 * writes, one paragraph, cell, row or table.  Word won't open a document whose bound block control holds more
+	 * than one paragraph, or a table and a paragraph (Jason's runs of 2026-10-23; core-ts's check 56): until 17.3.10
+	 * the template's later blocks were kept after the value, so binding left such a template unopenable where bind.xslt
+	 * mended it.  Row- and cell-level controls follow bind.xslt too (Word not measured).
+	 * @return false, and nothing changed, where the first block came from inside an {@code mc:AlternateContent}
+	 */
+	private static boolean onlyFirst(List<Object> sdtContent, Object first, List<Object> further) {
+		Object item = null;
+		for (Object o : sdtContent) {
+			if (XmlUtils.unwrap(o) == first) {
+				item = o;
+				break;
+			}
+		}
+		if (item == null) return false;
+		sdtContent.clear();
+		sdtContent.add(item);
+		sdtContent.addAll(further);
+		return true;
 	}
 
 	private void fillTc(Tc tc, List<Object> contents, List<Object> paragraphs) {

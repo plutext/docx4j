@@ -40,8 +40,7 @@ import org.junit.Test;
 import org.xml.sax.InputSource;
 
 /**
- * A bound text control whose content is more than one paragraph, a table, a row or a cell, bound by bind.xslt
- * (BindingTraverserXSLT): the
+ * A bound text control whose content is more than one paragraph, a table, a row or a cell, bound by each binder: the
  * value is written into one paragraph (in one cell, one row, one table) with the first one's properties.  Before
  * 17.3.10 the table and row forms read the cell's w:tcPr from a w:trPr, where none is, so the cell lost it; and the
  * paragraph's (and the row's, and the table's) properties were copied from every one there was, so a w:p could hold
@@ -94,7 +93,7 @@ public class BoundControlShapesTest {
 				+ "</w:sdtContent></w:sdt>" + cell(4000) + "</w:tr></w:tbl><w:p/>";
 	}
 
-	private static WordprocessingMLPackage bound(boolean w15) throws Exception {
+	private static WordprocessingMLPackage bound(String implementation, boolean w15) throws Exception {
 		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
 		MainDocumentPart main = pkg.getMainDocumentPart();
 		main.setJaxbElement((org.docx4j.wml.Document) XmlUtils.unmarshalString("<w:document " + W + "><w:body>" + body(w15)
@@ -114,7 +113,7 @@ public class BoundControlShapesTest {
 		pkg = WordprocessingMLPackage.load(new ByteArrayInputStream(bos.toByteArray()));
 		// bind.xslt is BindingTraverserXSLT's; the default since 17.0.4 is BindingTraverserNonXSLT
 		String before = Docx4jProperties.getProperty(IMPLEMENTATION, "BindingTraverserNonXSLT");
-		Docx4jProperties.setProperty(IMPLEMENTATION, "BindingTraverserXSLT");
+		Docx4jProperties.setProperty(IMPLEMENTATION, implementation);
 		try {
 			Docx4J.bind(pkg, (org.w3c.dom.Document) null, Docx4J.FLAG_BIND_BIND_XML);
 		} finally {
@@ -162,9 +161,9 @@ public class BoundControlShapesTest {
 		assertTrue(alias + ": the first row's height: " + content, content.contains("<w:trHeight w:val=\"" + height + "\"/>"));
 	}
 
-	private static void check(boolean w15) throws Exception {
+	private static void check(String implementation, boolean w15) throws Exception {
 		String suffix = w15 ? "15" : "";
-		String xml = XmlUtils.marshaltoString(bound(w15).getMainDocumentPart().getJaxbElement(), true, false);
+		String xml = XmlUtils.marshaltoString(bound(implementation, w15).getMainDocumentPart().getJaxbElement(), true, false);
 
 		oneParagraph("Para" + suffix, content(xml, "Para" + suffix));
 
@@ -187,12 +186,32 @@ public class BoundControlShapesTest {
 	}
 
 	@Test
-	public void dataBinding() throws Exception {
-		check(false);
+	public void xsltDataBinding() throws Exception {
+		check("BindingTraverserXSLT", false);
 	}
 
 	@Test
-	public void w15DataBinding() throws Exception {
-		check(true);
+	public void xsltW15DataBinding() throws Exception {
+		check("BindingTraverserXSLT", true);
+	}
+
+	/**
+	 * The default binder writes what bind.xslt writes.  Until 17.3.10 it kept a control's later blocks after the
+	 * value: a block control of two paragraphs came out with both, the second unchanged, and Word won't open a
+	 * document whose bound block control holds more than one paragraph (Jason's runs of 2026-10-23; core-ts's check 56).
+	 */
+	@Test
+	public void nonXsltDataBinding() throws Exception {
+		check("BindingTraverserNonXSLT", false);
+	}
+
+	@Test
+	public void nonXsltW15DataBinding() throws Exception {
+		check("BindingTraverserNonXSLT", true);
+	}
+
+	@Test
+	public void staxDataBinding() throws Exception {
+		check("BindingTraverserStAX", false);
 	}
 }
