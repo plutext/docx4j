@@ -510,19 +510,26 @@ public class MathMLPdfTest {
 			+ "</m:f></m:oMath>"
 			+ "</w:p>";
 
-	/** A deleted fraction ctrlPr: only the bar is red and struck, numerator/denominator black and unstruck. */
+	/**
+	 * A deleted fraction ctrlPr: only the bar is red, numerator/denominator black and unstruck.  The bar
+	 * is not struck: a strike along it is the bar itself, and JEuclid's diagonal fallback around the
+	 * fraction would cross the numerator and denominator (round mathrev-w1, W11).
+	 */
 	@Test
 	public void deletedFractionCtrlPrMarksOnlyTheBarInFoAndPdf() throws Exception {
 		for (int flag : new int[] { Docx4J.FLAG_EXPORT_PREFER_NONXSL, Docx4J.FLAG_EXPORT_PREFER_XSL }) {
 			String fo = fo(paragraphPackage(CTRLPR_DELETED_FRACTION_XML), flag, null, null);
-			assertEquals("only the fraction bar is struck: " + fo,
-					1, count(fo, "notation=\"horizontalstrike\""));
-			assertEquals("the bar's strike is red: " + fo,
+			assertEquals("nothing is struck: " + fo, 0, count(fo, "horizontalstrike"));
+			assertEquals("the bar is red: " + fo,
 					1, count(fo, "mathcolor=\"#FF0000\""));
 			assertEquals("numerator and denominator stay black: " + fo,
 					2, count(fo, "mathcolor=\"#000000\""));
 			assertFalse("no insertion underline: " + fo, fo.contains("notation=\"bottom\""));
-			assertJEuclidDrawsTheStrike(fo, 1);
+			String svg = jeuclidSvg(fo);
+			assertTrue("JEuclid draws the bar in red: " + svg, svg.contains("stroke=\"red\""));
+			for (org.w3c.dom.Element line : svgLines(svg)) {
+				assertFalse("no diagonal strike: " + svg, isDiagonal(line));
+			}
 			assertTrue("the numerator and denominator are drawn: " + text(fo),
 					text(fo).contains("1") && text(fo).contains("2"));
 		}
@@ -596,14 +603,14 @@ public class MathMLPdfTest {
 			String text = text(fo);
 			assertTrue("deleted formula drawn: " + text, text.contains("DELMATH"));
 			assertTrue("inserted formula drawn: " + text, text.contains("INSMATH"));
-			assertEquals("each deleted run and structure symbol struck: " + fo,
-					5, count(fo, "horizontalstrike"));
+			assertEquals("each deleted run struck (the fraction bar coloured): " + fo,
+					4, count(fo, "horizontalstrike"));
 			assertFalse("inserted formula has no underline: " + fo, fo.contains("notation=\"bottom\""));
 			assertTrue("deleted formula in red: " + fo, fo.contains("mathcolor=\"#FF0000\""));
 			assertTrue("inserted formula in blue: " + fo, fo.contains("mathcolor=\"#0000FF\""));
 			assertFalse("insertion mark leaves no underscore in FO text: " + text,
 					text.contains("_"));
-			assertJEuclidDrawsTheStrike(fo, 5);
+			assertJEuclidDrawsTheStrike(fo, 4);
 
 			String byAuthor = fo(paragraphPackage(OUTER_XML), flag, "byAuthor", null);
 			assertTrue("both formulas in the author's ink: " + byAuthor,

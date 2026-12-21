@@ -229,8 +229,10 @@ public class MathTrackedChangesTest {
 		assertTrue("deleted radical kept: " + text, text.contains("x"));
 		assertTrue("inserted phantom kept: " + text, text.contains("y"));
 		assertTrue("deleted fraction kept: " + text, text.contains("1") && text.contains("2"));
-		assertEquals("each deleted structure symbol and run struck through: " + markup,
-				5, count(markup, "notation=\"horizontalstrike\""));
+		assertEquals("each deleted run struck through: " + markup,
+				3, count(markup, "notation=\"horizontalstrike\""));
+		assertTrue("the radical sign and the fraction bar in the deletion colour, not struck: " + markup,
+				markup.contains("<msqrt mathcolor=\"#FF0000\">") && markup.contains("<mfrac mathcolor=\"#FF0000\">"));
 		assertFalse("an insertion has no underline mark: " + markup, markup.contains("notation=\"bottom\""));
 		assertFalse("no stray underscore in the equation text: " + text, text.contains("_"));
 		assertTrue("revision colours: " + markup,
@@ -281,6 +283,9 @@ public class MathTrackedChangesTest {
 				"math .del { text-decoration: none; color: red; background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 100% 1px; }"));
 		assertTrue("stylesheet has the math .ins rule: " + html, html.contains(
 				"math .ins { background: #c0ffc0; }"));
+		assertTrue("stylesheet has the structure symbols' rules: " + html, html.contains(
+				"math .del-sym { color: red; } math .ins-sym { color: #008000; }")
+				&& html.contains("math .del-sym > :not(.del), math .ins-sym > :not(.del) { color: initial; }"));
 	}
 
 	/** HTML leaves revision marks to its stylesheet, with no FO MathML menclose/mathcolor. */
@@ -600,24 +605,81 @@ public class MathTrackedChangesTest {
 			+ "</m:f>"
 			+ "</m:oMath>";
 
-	/** A deleted fraction ctrlPr marks only the bar: numerator and denominator stay black and unstruck. */
+	/**
+	 * A deleted fraction ctrlPr marks only the bar, by its colour: a strike along the bar is the bar
+	 * itself, and one around the fraction would cross a numerator and denominator Word leaves black
+	 * and unstruck (round mathrev-w1, W11).  In HTML the bar takes the .del-sym class, whose rule
+	 * resets the arguments.
+	 */
 	@Test
 	public void deletedFractionCtrlPrMarksOnlyTheBar() throws Exception {
 		CTOMath oMath = (CTOMath) XmlUtils.unwrap(
 				XmlUtils.unmarshalString(CTRLPR_DELETED_FRACTION_XML, Context.jc, CTOMath.class));
 		String mathML = new OmmlToMathML(TextView.MARKUP).toMathMLString(oMath);
-		assertEquals("only the fraction bar is struck: " + mathML,
-				1, count(mathML, "notation=\"horizontalstrike\""));
+		assertEquals("nothing is struck: " + mathML, 0, count(mathML, "menclose"));
 		Document doc = parse(mathML);
 		Element mfrac = (Element) doc.getElementsByTagNameNS(MML_NS, "mfrac").item(0);
-		assertEquals("the bar's strike is red: " + mathML, "#FF0000",
-				((Element) mfrac.getParentNode()).getAttribute("mathcolor"));
+		assertEquals("the bar is red: " + mathML, "#FF0000", mfrac.getAttribute("mathcolor"));
 		for (int i = 0; i < mfrac.getChildNodes().getLength(); i++) {
 			Element arg = (Element) mfrac.getChildNodes().item(i);
 			assertEquals("numerator/denominator stay black: " + mathML,
 					"#000000", arg.getAttribute("mathcolor"));
-			assertEquals("numerator/denominator are not struck: " + mathML,
-					0, arg.getElementsByTagNameNS(MML_NS, "menclose").getLength());
+		}
+
+		String html = new OmmlToMathML(TextView.MARKUP).setHtml(true).toMathMLString(oMath);
+		assertTrue("the bar's class: " + html, html.contains("<mfrac class=\"del-sym\">"));
+		assertEquals("its arguments carry no class: " + html, 1, count(html, "class="));
+		assertFalse("no MathML marks in HTML: " + html, html.contains("mathcolor") || html.contains("menclose"));
+	}
+
+	/**
+	 * Word's form for inserted math another author deleted, {@code <m:r><w:ins><w:del>}: read by its
+	 * own kind, not as the insertion around it.  Hidden in both the accepted view (deleted) and the
+	 * original (inserted); in markup struck in the deleter's colour, as Word draws it (round
+	 * mathrev-w1, O5 re-saved).
+	 */
+	@Test
+	public void deletionInsideAnInsertionIsTheDeletion() throws Exception {
+		CTOMath oMath = (CTOMath) XmlUtils.unwrap(XmlUtils.unmarshalString("<m:oMath " + NS + ">"
+				+ "<m:r><m:t>x=</m:t></m:r>"
+				+ "<m:r><w:ins w:id=\"31\" w:author=\"B\" w:date=\"2026-01-01T00:00:00Z\">"
+				+   "<w:del w:id=\"32\" w:author=\"A\" w:date=\"2026-01-01T00:00:00Z\"><m:t>y</m:t></w:del>"
+				+ "</w:ins></m:r>"
+				+ "<m:r><m:t>+1</m:t></m:r></m:oMath>", Context.jc, CTOMath.class));
+		assertEquals("x=+1", visibleText(new OmmlToMathML(TextView.ACCEPTED).toMathMLString(oMath)));
+		assertEquals("x=+1", visibleText(new OmmlToMathML(TextView.ORIGINAL).toMathMLString(oMath)));
+
+		String mathML = new OmmlToMathML(TextView.MARKUP).toMathMLString(oMath);
+		assertEquals("x=y+1", visibleText(mathML));
+		Document doc = parse(mathML);
+		NodeList encloses = doc.getElementsByTagNameNS(MML_NS, "menclose");
+		assertEquals("y struck: " + mathML, 1, encloses.getLength());
+		Element strike = (Element) encloses.item(0);
+		assertEquals("horizontalstrike", strike.getAttribute("notation"));
+		assertEquals("in the deletion colour: " + mathML, "#FF0000", strike.getAttribute("mathcolor"));
+		assertEquals("y", strike.getTextContent().trim());
+		assertTrue("not drawn as an insertion: " + mathML, coloured(doc, "#0000FF") == null);
+
+		AuthorInks authors = AuthorInks.of(Arrays.asList("B", "A"), null, false);
+		String byAuthor = new OmmlToMathML(TextView.MARKUP, authors).toMathMLString(oMath);
+		assertTrue("in the deleter's ink: " + byAuthor,
+				byAuthor.contains("mathcolor=\"#" + authors.hex("A") + "\""));
+		assertFalse("not the inserter's: " + byAuthor, byAuthor.contains("#" + authors.hex("B")));
+
+		String html = new OmmlToMathML(TextView.MARKUP).setHtml(true).toMathMLString(oMath);
+		assertTrue("y's class is del in HTML: " + html, html.contains("<mi class=\"del\">y</mi>"));
+		assertFalse("and not ins: " + html, html.contains("class=\"ins\""));
+	}
+
+	/** A run's m:rPr, which Word writes outside its wrapper, holds for the wrapper's text in markup too. */
+	@Test
+	public void runPropertiesOutsideTheWrapperHold() throws Exception {
+		CTOMath oMath = (CTOMath) XmlUtils.unwrap(XmlUtils.unmarshalString("<m:oMath " + NS + ">"
+				+ "<m:r><m:rPr><m:nor/></m:rPr><w:ins w:id=\"33\" w:author=\"B\" w:date=\"2026-01-01T00:00:00Z\">"
+				+   "<m:t>if</m:t></w:ins></m:r></m:oMath>", Context.jc, CTOMath.class));
+		for (TextView view : new TextView[] { TextView.MARKUP, TextView.ACCEPTED }) {
+			String mathML = new OmmlToMathML(view).toMathMLString(oMath);
+			assertTrue(view + ": normal text is an mtext: " + mathML, mathML.contains(">if</mtext>"));
 		}
 	}
 

@@ -594,9 +594,33 @@ public class OmmlToMathML {
 	 * Collects the run's content in order, seeing through tracked-changes wrappers
 	 * (CR-010 / issue 348), according to the conversion's revision view: markup keeps and
 	 * marks both w:ins and w:del, accepted keeps w:ins only, original keeps w:del only.
+	 * The run's {@code m:rPr}, which Word writes outside its wrappers, holds for every piece.
 	 */
 	private void collectRunContent(List<Object> content, List<RunSegment> out) {
-		RunSegment plain = null;
+		collectRunContent(content, Revision.NONE, null, out);
+		CTRPR first = null;
+		for (RunSegment segment : out) {
+			if (segment.rPr != null) {
+				first = segment.rPr;
+				break;
+			}
+		}
+		for (RunSegment segment : out) {
+			if (segment.rPr == null) {
+				segment.rPr = first;
+			}
+		}
+	}
+
+	/**
+	 * Collects {@code content} held by a wrapper of revision {@code outer} (NONE at the run's own level).  A wrapper
+	 * inside a wrapper is read by its own kind: Word's {@code <m:r><w:ins><w:del>}, inserted math another author
+	 * deleted (round mathrev-w1), is hidden in the accepted view by its deletion and in the original by its
+	 * insertion, and in markup drawn as the two combine, the deletion winning.  Pieces of one revision and author
+	 * next to each other are one segment.
+	 */
+	private void collectRunContent(List<Object> content, Revision outer, String outerAuthor,
+			List<RunSegment> out) {
 		for (Object o : content) {
 			Object u = unwrap(o);
 			if (u instanceof org.docx4j.wml.CTMathRunTrackChange) {
@@ -605,39 +629,30 @@ public class OmmlToMathML {
 					continue;
 				}
 				org.docx4j.wml.CTMathRunTrackChange change = (org.docx4j.wml.CTMathRunTrackChange) u;
+				Revision mark = outer;
+				String author = outerAuthor;
 				if (view == TextView.MARKUP && revision != Revision.NONE) {
-					plain = null;
-					RunSegment segment = new RunSegment(revision, change.getAuthor());
-					collectInto(change.getRest(), segment);
-					out.add(segment);
-				} else {
-					if (plain == null) {
-						plain = new RunSegment(Revision.NONE, null);
-						out.add(plain);
-					}
-					collectInto(change.getRest(), plain);
+					Resolved res = combine(outer, outerAuthor, revision, change.getAuthor());
+					mark = res.revision;
+					author = res.author;
 				}
+				collectRunContent(change.getRest(), mark, author, out);
 			} else {
-				if (plain == null) {
-					plain = new RunSegment(Revision.NONE, null);
-					out.add(plain);
-				}
-				collectIntoItem(u, plain);
+				collectIntoItem(u, segmentFor(out, outer, outerAuthor));
 			}
 		}
+		// other run content (breaks etc.) is dropped by collectIntoItem
 	}
 
-	private static void collectInto(List<Object> content, RunSegment segment) {
-		for (Object o : content) {
-			Object u = unwrap(o);
-			if (u instanceof org.docx4j.wml.CTMathRunTrackChange) {
-				// a wrapper nested inside another: the outer mark already covers it
-				collectInto(((org.docx4j.wml.CTMathRunTrackChange) u).getRest(), segment);
-			} else {
-				collectIntoItem(u, segment);
-			}
+	/** The last segment where it has this revision and author, else a new one. */
+	private static RunSegment segmentFor(List<RunSegment> out, Revision revision, String author) {
+		RunSegment last = out.isEmpty() ? null : out.get(out.size() - 1);
+		if (last != null && last.revision == revision && java.util.Objects.equals(last.author, author)) {
+			return last;
 		}
-		// other run content (breaks etc.) is dropped
+		RunSegment segment = new RunSegment(revision, author);
+		out.add(segment);
+		return segment;
 	}
 
 	private static void collectIntoItem(Object u, RunSegment segment) {
@@ -751,9 +766,12 @@ public class OmmlToMathML {
 
 	/**
 	 * Marks a structure element whose own symbol is drawn by its layout (the fraction bar, the
-	 * radical sign): colour the element and, for a deletion/move away, strike it, returning the
-	 * node to append.  Its arguments are given the default black colour separately so only the
-	 * structure's own symbol takes the revision colour.
+	 * radical sign) by colour alone, returning the node to append.  Word colours just that symbol,
+	 * and for a deletion strikes it (round mathrev-w1); a strike along a fraction bar is the bar
+	 * itself, and MathML can't confine one to a radical sign, so a strike around the structure
+	 * would cross its arguments, which keep their own revisions.  In FO the arguments are given
+	 * the default black ({@link #defaultBlack}); in HTML the stylesheet's {@code .del-sym} and
+	 * {@code .ins-sym} rules reset them.
 	 */
 	private Element ownStructure(Element structure, Revision mark, String author) {
 		if (!marks(mark)) {
@@ -762,24 +780,12 @@ public class OmmlToMathML {
 		if (html) {
 			String cssClass = cssClass(mark);
 			if (cssClass != null) {
-				structure.setAttribute("class", cssClass);
+				structure.setAttribute("class", cssClass + "-sym");
 			}
 			return structure;
 		}
-		String colour = colour(mark, author);
-		if (mark != Revision.DELETED && mark != Revision.MOVED_FROM) {
-			structure.setAttribute("mathcolor", colour);
-			return structure;
-		}
-		Element outer = strikeElement(colour);
-		Element inner = mark == Revision.MOVED_FROM ? strikeElement(null) : null;
-		if (inner != null) {
-			inner.appendChild(structure);
-			outer.appendChild(inner);
-		} else {
-			outer.appendChild(structure);
-		}
-		return outer;
+		structure.setAttribute("mathcolor", colour(mark, author));
+		return structure;
 	}
 
 	/** The default colour of unmarked argument content inside a marked structure (none in HTML). */

@@ -84,6 +84,9 @@ public class HtmlCssHelper {
 		result.append(".ins {text-decoration:none;background:#c0ffc0;padding:1px;}");
 		result.append(" math .del { text-decoration: none; color: red; background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 100% 1px; }");
 		result.append(" math .ins { background: #c0ffc0; }");
+		// a fraction's bar or a radical's sign changed, its arguments not: the symbol coloured, the arguments reset
+		result.append(" math .del-sym { color: red; } math .ins-sym { color: #008000; }");
+		result.append(" math .del-sym > :not(.del), math .ins-sym > :not(.del) { color: initial; }");
 
     }
 
