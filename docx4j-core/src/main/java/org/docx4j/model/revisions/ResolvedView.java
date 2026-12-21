@@ -503,8 +503,15 @@ public final class ResolvedView {
 		void run() {
 			for (int i = halves.size() - 1; i >= 0; i--) {
 				TrackedChange change = halves.get(i);
-				Piece half = halfOf(((RunT) change.target).item);
-				if (half == null || done.contains(half)) continue;
+				RunT t = (RunT) change.target;
+				Piece half = halfOf(t.item);
+				if (half == null) {
+					// a half Moves doesn't index (one inside an equation): Resolver.runRevision resolves it as the
+					// plain revision it stands for, the source removed when accepted, the destination when rejected
+					if ((t.revision == Revision.MOVE_TO) != accepted) removeRevision(t.item, t.owner);
+					continue;
+				}
+				if (done.contains(half)) continue;
 				if (!half.names.isEmpty()) named(half);
 				else rangeless(half, change.para);
 			}

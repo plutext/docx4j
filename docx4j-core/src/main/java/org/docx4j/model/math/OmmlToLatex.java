@@ -112,16 +112,21 @@ public class OmmlToLatex {
 	private Predicate<Object> keep = OmmlToLatex::accepted;
 
 	private static boolean accepted(Object item) {
-		return !(item instanceof JAXBElement
-				&& ((JAXBElement<?>) item).getValue() instanceof org.docx4j.wml.CTMathRunTrackChange
-				&& "del".equals(((JAXBElement<?>) item).getName().getLocalPart()));
+		Object v = item instanceof JAXBElement ? ((JAXBElement<?>) item).getValue() : item;
+		if (v instanceof org.docx4j.wml.RunDel) return false;
+		if (!(item instanceof JAXBElement)) return true;
+		String name = ((JAXBElement<?>) item).getName().getLocalPart();
+		if (v instanceof org.docx4j.wml.CTMathRunTrackChange && "del".equals(name)) return false;
+		return !(v instanceof org.docx4j.wml.RunTrackChange && "moveFrom".equals(name));
 	}
 
 	/**
 	 * Which members of the equation's lists to read: each math element, each piece of a run's
-	 * content, and each {@code w:ins} or {@code w:del} inside a run (a {@code JAXBElement} of
-	 * {@code CTMathRunTrackChange}). By default everything but a {@code w:del}'s content, which is
-	 * the equation after Accept All; the text model gives the rule of its view (CR-046).
+	 * content, each {@code w:ins} or {@code w:del} inside a run (a {@code JAXBElement} of
+	 * {@code CTMathRunTrackChange}), and each {@code w:ins}, {@code w:del}, {@code w:moveFrom} or
+	 * {@code w:moveTo} around math elements (since 17.3.10). By default everything but a
+	 * {@code w:del}'s or a {@code w:moveFrom}'s content, which is the equation after Accept All; the
+	 * text model gives the rule of its view (CR-046).
 	 *
 	 * @return this converter
 	 * @since 17.3.4
@@ -167,6 +172,14 @@ public class OmmlToLatex {
 				|| u instanceof org.docx4j.wml.ProofErr;
 	}
 
+	/** The math elements a {@code w:ins}, {@code w:del}, {@code w:moveFrom} or {@code w:moveTo} holds; null for anything else. */
+	private static List<Object> wrapperContent(Object u) {
+		if (u instanceof org.docx4j.wml.RunIns) return ((org.docx4j.wml.RunIns) u).getCustomXmlOrSmartTagOrSdt();
+		if (u instanceof org.docx4j.wml.RunDel) return ((org.docx4j.wml.RunDel) u).getCustomXmlOrSmartTagOrSdt();
+		if (u instanceof org.docx4j.wml.RunTrackChange) return ((org.docx4j.wml.RunTrackChange) u).getAccOrBarOrBox();
+		return null;
+	}
+
 	private void elements(List<Object> elements, LatexBuilder builder, boolean inEqArr)
 			throws OmmlMathException {
 
@@ -177,6 +190,12 @@ public class OmmlToLatex {
 			Object u = (o instanceof JAXBElement) ? ((JAXBElement<?>) o).getValue() : o;
 
 			if (isMarker(u)) {
+				continue;
+			}
+			List<Object> held = wrapperContent(u);
+			if (held != null) {
+				// a w:ins, w:del, w:moveFrom or w:moveTo around math elements, which keep let through
+				elements(held, builder, inEqArr);
 				continue;
 			}
 			if (u instanceof CTR) {

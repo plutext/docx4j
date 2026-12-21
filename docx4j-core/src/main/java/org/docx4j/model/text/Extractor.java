@@ -2014,10 +2014,20 @@ final class Extractor {
 		return markupOriginal;
 	}
 
-	/** For a {@code w:ins} or {@code w:del} in an equation's run, whether it is an insertion; else null. */
+	/**
+	 * For a {@code w:ins} or {@code w:del} in an equation's run, or a {@code w:ins}, {@code w:del}, {@code w:moveTo} or
+	 * {@code w:moveFrom} around its elements, whether it is an insertion (a move's destination); else null.
+	 */
 	private static Boolean mathRevisionType(Object o) {
-		if (o instanceof JAXBElement && ((JAXBElement<?>) o).getValue() instanceof org.docx4j.wml.CTMathRunTrackChange) {
-			return "ins".equals(((JAXBElement<?>) o).getName().getLocalPart());
+		Object v = unwrap(o);
+		if (v instanceof org.docx4j.wml.RunIns) return Boolean.TRUE;
+		if (v instanceof org.docx4j.wml.RunDel) return Boolean.FALSE;
+		if (!(o instanceof JAXBElement)) return null;
+		String name = ((JAXBElement<?>) o).getName().getLocalPart();
+		if (v instanceof org.docx4j.wml.CTMathRunTrackChange) return "ins".equals(name);
+		if (v instanceof org.docx4j.wml.RunTrackChange) {
+			if ("moveTo".equals(name)) return Boolean.TRUE;
+			if ("moveFrom".equals(name)) return Boolean.FALSE;
 		}
 		return null;
 	}
@@ -2029,7 +2039,7 @@ final class Extractor {
 			@Override boolean item(Object item) {
 				Boolean ins = mathRevisionType(item);
 				if (ins != null) {
-					org.docx4j.wml.CTMathRunTrackChange tc = (org.docx4j.wml.CTMathRunTrackChange) ((JAXBElement<?>) item).getValue();
+					CTTrackChange tc = (CTTrackChange) unwrap(item);
 					int i = ins ? 1 : 0;
 					if (out[i] == null) out[i] = revision(tc, ins ? TextRevision.Type.INSERTION : TextRevision.Type.DELETION);
 				}
