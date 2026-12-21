@@ -599,24 +599,23 @@ public class TouchingTables {
 	}
 
 	/**
-	 * Word drops, on opening a document, a tracked change of a table's properties ({@code w:tblPrChange}) whose old
-	 * layout is fixed, where the table states no layout of its own and carries fewer than two of the tracked changes a
-	 * compare writes with it: of its grid ({@code w:tblGridChange}), of a row ({@code w:trPrChange}), of a cell
-	 * ({@code w:tcPrChange}).  Its re-save has no tracked change, and one table, autofit (bridge round gold-w24,
-	 * 2026-12-11: probe tblpr-only; the compare's markup, or it without any one of the three, splits into four).
-	 * Whether one of the three is enough is not measured, nor met in ndb, whose 45 such tables carry the grid's and
-	 * the cells' at the least.  So here: the tracked change dropped, as Word drops it, so that the table is read
-	 * autofit and kept whole.
+	 * Word drops, on opening a document, a tracked change of a table's properties ({@code w:tblPrChange}) where the
+	 * table carries fewer than two of the tracked changes a compare writes with it: of its grid
+	 * ({@code w:tblGridChange}), of a row ({@code w:trPrChange}), of a cell ({@code w:tcPrChange}).  Its re-save has
+	 * no tracked change.  Measured: bridge round gold-w24 (2026-12-11, probe tblpr-only: the old layout fixed, the
+	 * table stating none, one table and autofit; the compare's markup, or it without any one of the three, splits into
+	 * four); gold-w19's tracked-old and tracked-deleted; core-ts's Office JS rounds tt-b12 and td-07 (2026-12-21/22: a
+	 * table stating fixed whose old properties state no layout, the change dropped before any edit, and two such
+	 * touching tables joined).  Whether one of the three is enough is not measured, nor met in ndb, whose 45
+	 * compare-shaped tables carry the grid's and the cells' at the least.  So here: the tracked change dropped, as Word
+	 * drops it, before the table's layout and its neighbours are read.  Until 17.3.10 only one whose old layout was
+	 * fixed, in a table stating none, was dropped, so two touching tables each with such a change were kept apart.
 	 * @return whether it was dropped
 	 * @since 17.3.9 (CR-032 phase 6, step 3)
 	 */
 	static boolean dropsLoneChange(Tbl t) {
 		TblPr p = t.getTblPr();
-		if (p == null || p.getTblLayout() != null || p.getTblPrChange() == null || p.getTblPrChange().getTblPr() == null) {
-			return false;
-		}
-		CTTblLayoutType old = p.getTblPrChange().getTblPr().getTblLayout();
-		if (old == null || old.getType() != STTblLayoutType.FIXED) return false;
+		if (p == null || p.getTblPrChange() == null) return false;
 		if (structureChanges(t) >= 2) return false;
 		p.setTblPrChange(null);
 		return true;

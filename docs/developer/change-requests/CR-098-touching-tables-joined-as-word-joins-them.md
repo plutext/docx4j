@@ -252,6 +252,22 @@ changes; the other parts lose them, the `w:tblGridChange` included. On ndb's 44 
 documents), every row is classed the same by both rules, and no other fidelity corpus has the shape, so no corpus
 document moves. `TouchingTables` takes this rule from 17.3.10.
 
+**Corrected 2026-12-22: which tracked changes Word keeps.** R3's last clause, "each carries its own
+`w:tblPrChange`", holds only for changes Word keeps. Word drops a `w:tblPrChange` on open, whatever its layouts,
+from a table that carries fewer than two of the grid's, rows' and cells' tracked changes.
+- **The probes:** gold-w19's tracked-old and tracked-deleted, gold-w24's tblpr-only (§2.4, CR-032 §4.6), and
+  core-ts's Office JS rounds tt-b12 and td-07 (core-ts-touching-tables-0b and -delete, 21 and 22 December, Word
+  16.0.20326.20440). In td-07 each of two tables, A and B, states fixed and carries a change whose old properties
+  state no layout. Word's model had neither change before any edit, and deleting the paragraph between joined
+  them. Every Word save held of such a table has lost the change; only compare-shaped tables keep one.
+- **The census pairs** the clause rests on (61e3967518, 29379c07bf) carry the grid's and cells' changes, so it holds
+  for them.
+- **docx4j before 17.3.10** dropped only a change whose old layout was fixed, in a table stating none (gold-w24's
+  shape), so two touching tables with lone changes like td-07's were kept apart. From 17.3.10 `dropsLoneChange`
+  drops every lone change.
+- **The corpora:** 8 tables have a lone change (one document, none with an old fixed layout), and the 8 touching
+  pairs where both tables carry a change all have at least two structure changes. So no join moves.
+
 ### 2.4 Measured: the gold-w19b probes (phase 1, 2026-12-09)
 
 **The round.** Eleven probes (`Corpus.java`): six untracked, cut with markup off; five tracked, cut in both views.
@@ -372,7 +388,9 @@ and text boxes.
   - **Since 2026-12-11 (CR-032 phase 6 step 3) they split.** Their parts are placed as Word places them, and each
     part is re-gridded from its cells where every row fills the table. R3 is tightened too: a `w:tblPrChange` alone,
     with no two of the grid's, rows' and cells' tracked changes, is dropped as Word drops it on open, so it neither
-    splits a table nor writes its old layout in (bridge round gold-w24, CR-032 §4.6).
+    splits a table nor writes its old layout in (bridge round gold-w24, CR-032 §4.6). Until 17.3.10 only one whose
+    old layout was fixed; since then every one, so it no longer keeps touching tables apart either (§2.3,
+    "Corrected 2026-12-22: which tracked changes Word keeps").
 - **The usual gate needs no run.** The four corpora (real, real2, real3, real-c2) and the probes are Word's re-saves.
   Their 48 touching pairs all stay apart by R3, and no table there needs its layout written in. So the pre-pass
   changes nothing in them.

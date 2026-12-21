@@ -329,11 +329,29 @@ public class TouchingTablesTest {
 		joined(tbl("A", base().replace("</w:tblPr>", String.format(CHANGE, 1) + "</w:tblPr>"), HALVES, 2, null) + b(base()), 1);
 	}
 
-	/** Each with its own: kept apart (61e3967518, 29379c07bf). */
+	/** Each with its own, as a compare writes it (with its grid's and cells' changes, which Word keeps): kept apart
+	 *  (61e3967518, 29379c07bf). */
 	@Test
 	public void bothChanged() throws Exception {
-		joined(tbl("A", base().replace("</w:tblPr>", String.format(CHANGE, 1) + "</w:tblPr>"), HALVES, 2, null)
-				+ b(base().replace("</w:tblPr>", String.format(CHANGE, 2) + "</w:tblPr>")), 2);
+		joined(compared(tbl("A", base().replace("</w:tblPr>", String.format(CHANGE, 1) + "</w:tblPr>"), HALVES, 2, null))
+				+ compared(b(base().replace("</w:tblPr>", String.format(CHANGE, 2) + "</w:tblPr>"))), 2);
+	}
+
+	/**
+	 * Each with its own change alone, its old properties stating no layout: Word drops both changes on open, and joins
+	 * the tables (core-ts's Office JS round core-ts-touching-tables-delete, 2026-12-22, td-07: no change in Word's model
+	 * before any edit; the paragraph between deleted, one table).  Until 17.3.10 only a change whose old layout was
+	 * fixed was dropped, and these two were kept apart.
+	 */
+	@Test
+	public void loneChangesDroppedAndJoined() throws Exception {
+		String change = "<w:tblPrChange w:id=\"%d\" w:author=\"Probe\" w:date=\"2026-12-22T00:00:00Z\"><w:tblPr>"
+				+ "<w:tblW w:w=\"9000\" w:type=\"dxa\"/>" + BORDERS + LOOK + "</w:tblPr></w:tblPrChange>";
+		Tbl t = joined(tbl("A", base().replace("</w:tblPr>", String.format(change, 1) + "</w:tblPr>"), HALVES, 2, null)
+				+ b(base().replace("</w:tblPr>", String.format(change, 2) + "</w:tblPr>")), 1).get(0);
+		assertNull("dropped", t.getTblPr().getTblPrChange());
+		assertEquals(org.docx4j.wml.STTblLayoutType.FIXED, t.getTblPr().getTblLayout().getType());
+		assertEquals(4, rows(t).size());
 	}
 
 	/** 5fbd8a7228's shape: A states no layout but its old one is fixed, B fixed with deleted rows: joined. */
