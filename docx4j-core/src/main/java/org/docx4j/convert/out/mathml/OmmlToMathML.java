@@ -277,7 +277,9 @@ public class OmmlToMathML {
 			}
 			CTCtrlPr ctrlPr = ctrlPrOf(u);
 			Revision own = revisionOf(ctrlPr);
-			if (hidden(enclosing) || hidden(own)) {
+			// inserted and then deleted: gone from the original view (inserted) and the accepted one (deleted)
+			if (hidden(enclosing) || hidden(own)
+					|| (insertedThenDeleted(ctrlPr) && hidden(Revision.INSERTED))) {
 				continue;
 			}
 			Resolved res = combine(enclosing, enclosingAuthor, own, authorOf(ctrlPr, own));
@@ -498,11 +500,12 @@ public class OmmlToMathML {
 		return null;
 	}
 
+	/** A structure's own revision; one inserted and then deleted by another author is the deletion (round mathrev-w2). */
 	private static Revision revisionOf(CTCtrlPr ctrlPr) {
 		if (ctrlPr == null) {
 			return Revision.NONE;
 		}
-		if (ctrlPr.getDel() != null) {
+		if (ctrlPr.getDel() != null || insertedThenDeleted(ctrlPr)) {
 			return Revision.DELETED;
 		}
 		if (ctrlPr.getIns() != null) {
@@ -511,11 +514,17 @@ public class OmmlToMathML {
 		return Revision.NONE;
 	}
 
+	/** Whether the structure's {@code w:ins} holds a {@code w:del}: inserted, then deleted by another author. */
+	private static boolean insertedThenDeleted(CTCtrlPr ctrlPr) {
+		return ctrlPr != null && ctrlPr.getIns() != null && ctrlPr.getIns().getDel() != null;
+	}
+
 	private static String authorOf(CTCtrlPr ctrlPr, Revision revision) {
 		if (ctrlPr == null) {
 			return null;
 		}
-		org.docx4j.wml.CTRPrChange change = revision == Revision.DELETED ? ctrlPr.getDel()
+		org.docx4j.wml.CTRPrChange change = revision == Revision.DELETED
+				? (ctrlPr.getDel() != null ? ctrlPr.getDel() : insertedThenDeleted(ctrlPr) ? ctrlPr.getIns().getDel() : null)
 				: revision == Revision.INSERTED ? ctrlPr.getIns() : null;
 		return change == null ? null : change.getAuthor();
 	}

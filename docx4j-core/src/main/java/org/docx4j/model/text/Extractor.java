@@ -2022,6 +2022,19 @@ final class Extractor {
 		Object v = unwrap(o);
 		if (v instanceof org.docx4j.wml.RunIns) return Boolean.TRUE;
 		if (v instanceof org.docx4j.wml.RunDel) return Boolean.FALSE;
+		if (v instanceof org.docx4j.wml.CTRPrChange) {
+			// a structure's own: its m:ctrlPr's w:ins or w:del, or the w:del inside that w:ins (round mathrev-w2)
+			Object parent = ((Child) v).getParent();
+			if (parent instanceof org.docx4j.math.CTCtrlPr) {
+				org.docx4j.math.CTCtrlPr ctrlPr = (org.docx4j.math.CTCtrlPr) parent;
+				return ctrlPr.getIns() == v ? Boolean.TRUE : ctrlPr.getDel() == v ? Boolean.FALSE : null;
+			}
+			if (parent instanceof org.docx4j.wml.CTRPrChange && ((org.docx4j.wml.CTRPrChange) parent).getDel() == v
+					&& ((Child) parent).getParent() instanceof org.docx4j.math.CTCtrlPr) {
+				return Boolean.FALSE;
+			}
+			return null;
+		}
 		if (!(o instanceof JAXBElement)) return null;
 		String name = ((JAXBElement<?>) o).getName().getLocalPart();
 		if (v instanceof org.docx4j.wml.CTMathRunTrackChange) return "ins".equals(name);

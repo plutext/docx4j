@@ -289,11 +289,16 @@ public final class TrackedChange {
 		CTTrackChange value() { return value; }
 	}
 
-	/** A {@code w:ins} or {@code w:del} in an equation structure's {@code m:ctrlPr}. */
+	/**
+	 * A {@code w:ins} or {@code w:del} in an equation structure's {@code m:ctrlPr}; or the {@code w:del} inside its
+	 * {@code w:ins}, Word's form for a structure one author inserted and another deleted (round mathrev-w2).
+	 */
 	static final class MathStructT extends Target {
 		final boolean ins;
 		final CTCtrlPr ctrlPr;
 		final CTRPrChange value;
+		/** The {@code w:ins} a nested deletion is in; null for the {@code m:ctrlPr}'s own. */
+		final CTRPrChange nestedIn;
 		/** The structure and the list it is in; null when the {@code m:ctrlPr} is an argument's own. */
 		final Object structItem;
 		final List<Object> structOwner;
@@ -301,6 +306,16 @@ public final class TrackedChange {
 			this.ins = ins;
 			this.ctrlPr = ctrlPr;
 			this.value = ins ? ctrlPr.getIns() : ctrlPr.getDel();
+			this.nestedIn = null;
+			this.structItem = structItem;
+			this.structOwner = structOwner;
+		}
+		/** The deletion inside {@code nestedIn}, the {@code m:ctrlPr}'s {@code w:ins}. */
+		MathStructT(CTCtrlPr ctrlPr, CTRPrChange nestedIn, Object structItem, List<Object> structOwner) {
+			this.ins = false;
+			this.ctrlPr = ctrlPr;
+			this.value = nestedIn.getDel();
+			this.nestedIn = nestedIn;
 			this.structItem = structItem;
 			this.structOwner = structOwner;
 		}

@@ -338,6 +338,31 @@ final class Resolver {
 		 * (an inserted {@code m:sSup}, a deleted {@code m:acc}: {@code tracked-changes-equations.docx}).
 		 */
 		void mathStructure(MathStructT t, boolean accept) {
+			if (t.nestedIn != null) {
+				// the w:del inside the m:ctrlPr's w:ins (round mathrev-w2): accepted, the structure goes, as for any
+				// deletion; rejected, the insertion stays, its run properties the deletion's
+				if (accept && t.structItem != null) {
+					remove(t.structOwner, t.structItem);
+					dropEmptiedEquation(t.structItem);
+					return;
+				}
+				org.docx4j.wml.CTRPrChange del = t.nestedIn.getDel();
+				if (del != null && t.nestedIn.getRPr() == null && del.getRPr() != null) {
+					del.getRPr().setParent(t.nestedIn);
+					t.nestedIn.setRPr(del.getRPr());
+				}
+				t.nestedIn.setDel(null);
+				return;
+			}
+			org.docx4j.wml.CTRPrChange nested = t.ins && t.ctrlPr.getIns() != null ? t.ctrlPr.getIns().getDel() : null;
+			if (nested != null && accept) {
+				// an insertion holding another author's deletion, accepted: the deletion stays, now the structure's own
+				t.ctrlPr.getIns().setDel(null);
+				nested.setParent(t.ctrlPr);
+				t.ctrlPr.setIns(null);
+				t.ctrlPr.setDel(nested);
+				return;
+			}
 			if (t.ins == accept || t.structItem == null) {
 				org.docx4j.wml.CTRPrChange marker = t.ins ? t.ctrlPr.getIns() : t.ctrlPr.getDel();
 				if (marker != null && t.ctrlPr.getRPr() == null) {

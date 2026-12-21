@@ -3742,8 +3742,15 @@ PRINCIPLES:
 								</xsd:group>
 							</xsd:sequence>
 						</xsd:complexType>
-						
+
 					</xsd:element>
+					<!-- docx4j 17.3.10: in an equation structure's m:ctrlPr, a w:del inside the w:ins, in place of its
+					     w:rPr (ECMA-376's CT_MathCtrlIns holds a w:rPr or a w:del). It is Word's form for a structure one
+					     author inserted and another deleted: Word reads it, draws the structure deleted, and writes it
+					     for an outer w:ins around a deleted structure (round mathrev-w2, 22 December 2026). Before, the
+					     w:del was lost at load. Kept here, on the type m:ctrlPr's w:ins shares with w:rPrChange, so that
+					     CTCtrlPr's API is unchanged; never in a w:rPrChange. -->
+					<xsd:element name="del" type="CT_RPrChange" minOccurs="0"/>
 				</xsd:sequence>
 			</xsd:extension>
 		</xsd:complexContent>

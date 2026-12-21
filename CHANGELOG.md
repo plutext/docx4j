@@ -37,6 +37,7 @@ Changes in Version 17.3.10
 
 ### Reading documents
 - An equation's run holding a deletion inside an insertion (Word's `<m:r><w:ins><w:del>`, inserted math another author deleted) keeps the deletion and its text: loading lost both. Accept All and Reject All remove it, each of the two changes resolves on its own, and no view of the text has it.
+- An equation structure one author inserted and another deleted (its `m:ctrlPr`'s `w:ins` holding a `w:del`, which Word writes) keeps the deletion: loading lost it, and the structure read as inserted. It is drawn deleted, in the deleter's colour, Accept All and Reject All remove it, each change resolves on its own, and no view of the text has it. `CT_RPrChange` takes the optional `w:del`.
 - An `mc:AlternateContent` in run properties whose branch gives a property twice is read as Word reads it in every part (styles, the defaults, headers, footnotes, numbering) and in a tracked change's original: the later wins and two `w:rFonts` merge. Outside the main document part the later `w:rFonts` had replaced the earlier, and a tracked original kept both copies (CR-091).
 
 ### PDF output

@@ -850,6 +850,12 @@ final class Lister {
 				}
 			}
 			if (ctrlPr.getIns() != null) out.add(change(new MathStructT(true, ctrlPr, structItem, structOwner), para, ctx));
+			if (ctrlPr.getIns() != null && ctrlPr.getIns().getDel() != null) {
+				// a w:del inside the w:ins (round mathrev-w2): its own change, kept apart from the insertion, as a run's is
+				out.add(BREAK);
+				out.add(change(new MathStructT(ctrlPr, ctrlPr.getIns(), structItem, structOwner), para, ctx));
+				out.add(BREAK);
+			}
 			if (ctrlPr.getDel() != null) out.add(change(new MathStructT(false, ctrlPr, structItem, structOwner), para, ctx));
 			return;
 		}
