@@ -47,6 +47,9 @@ Changes in Version 17.3.10
 - A length in a unit docx4j doesn't read writes nothing, with a WARN; a margin had been written as 0, overriding its style.
 - `UnitsOfMeasurement.mmToTwip` is exact (it was 0.07% high); `cmToTwip` is new.
 
+### Math
+- Tracked changes in equations follow Word in PDF and HTML output: in PDF markup each deleted math run is struck through in the deletion colour (or the author's ink with `docx4j.convert.out.fo.revisions.colour=byAuthor`) at its own height, inserted math takes the insertion colour alone with no underline, a structure's `m:ctrlPr` colours (and, for a deletion, strikes) only the structure's own symbols while its runs follow their own revisions, and moves use Word's move colour with moved-away math doubly struck and moved-here unlined; in HTML each token of a revised math run carries the `.del`/`.ins` class styled by the new `math .del`/`math .ins` stylesheet rules, with no `menclose` or `mathcolor` (the author-colour setting applies only to PDF); the accepted and original views keep only insertions or only deletions. A whole equation wrapped in an outer `w:ins`, `w:del`, `w:moveTo` or `w:moveFrom` is drawn the same way (plutext/docx4j#710). The public `OmmlToMathML` no-argument constructor still reads the accepted view unless a view is set (`setView`/`configure`).
+
 
 
 Version 17.3.9

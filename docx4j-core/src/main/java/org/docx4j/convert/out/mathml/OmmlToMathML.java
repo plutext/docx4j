@@ -17,6 +17,7 @@
 package org.docx4j.convert.out.mathml;
 
 import java.io.StringWriter;
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -32,6 +33,7 @@ import org.docx4j.math.CTAcc;
 import org.docx4j.math.CTBar;
 import org.docx4j.math.CTBorderBox;
 import org.docx4j.math.CTBox;
+import org.docx4j.math.CTCtrlPr;
 import org.docx4j.math.CTD;
 import org.docx4j.math.CTEqArr;
 import org.docx4j.math.CTF;
@@ -58,6 +60,12 @@ import org.docx4j.math.STLimLoc;
 import org.docx4j.math.STScript;
 import org.docx4j.math.STStyle;
 import org.docx4j.math.STTopBot;
+import org.docx4j.model.revisions.AuthorInks;
+import org.docx4j.model.text.TextView;
+import org.docx4j.wml.CTTrackChange;
+import org.docx4j.wml.RunDel;
+import org.docx4j.wml.RunIns;
+import org.docx4j.wml.RunTrackChange;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
@@ -83,12 +91,111 @@ public class OmmlToMathML {
 
 	private Document doc;
 
+	/** The conversion's revision view (accepted unless the caller sets another; markup only via configure/setView). */
+	private TextView view = TextView.ACCEPTED;
+
+	/** Each author's ink where revisions are drawn by author; null for the fixed colours. */
+	private AuthorInks inks;
+
+	/** Whether moved text/math takes its author's ink rather than Word's green ({@link AuthorInks#MOVED}). */
+	private boolean movesInAuthorInk;
+
+	/** Whether marks are CSS classes on the tokens (HTML routes) rather than MathML menclose/mathcolor (FO). */
+	private boolean html;
+
+	/** An enclosing tracked change around the whole equation (w:ins/w:del/move), or NONE. */
+	private Revision enclosing = Revision.NONE;
+	private String enclosingAuthor;
+
 	// ---------------------------------------------------------------- public
+
+	public OmmlToMathML() {
+	}
+
+	public OmmlToMathML(TextView view) {
+		setView(view);
+	}
+
+	public OmmlToMathML(TextView view, AuthorInks inks) {
+		setView(view);
+		setAuthorInks(inks);
+	}
+
+	/** The revision view to read the equation in: accepted (the default), original or markup. */
+	public OmmlToMathML setView(TextView view) {
+		this.view = view == null ? TextView.ACCEPTED : view;
+		return this;
+	}
+
+	/** Draw revisions in their authors' inks (AuthorInks), or with the fixed colours when null. */
+	public OmmlToMathML setAuthorInks(AuthorInks inks) {
+		this.inks = inks;
+		return this;
+	}
+
+	/** Draw moved math in its author's ink (byAuthor) rather than Word's green ({@link AuthorInks#MOVED}). */
+	public OmmlToMathML setMovesInAuthorInk(boolean movesInAuthorInk) {
+		this.movesInAuthorInk = movesInAuthorInk;
+		return this;
+	}
+
+	/**
+	 * Draw revision marks as CSS classes ({@code .del}/{@code .ins}) on the MathML tokens and
+	 * release no {@code mathcolor} or {@code menclose}, for the HTML routes; the FO route keeps
+	 * the MathML marks.
+	 */
+	public OmmlToMathML setHtml(boolean html) {
+		this.html = html;
+		return this;
+	}
+
+	/**
+	 * Render the whole equation as enclosed by a tracked change: an outer w:del (deletion) or w:ins
+	 * (insertion), by {@code author}.  In markup an insertion is drawn in the revision colour alone
+	 * and a deletion struck through in it; in the accepted and original views it is hidden or shown
+	 * plain by the revision type.  Combined with revisions inside the equation, a deletion wins and
+	 * no mark is doubled.
+	 */
+	public OmmlToMathML setEnclosingRevision(boolean deletion, String author) {
+		this.enclosing = deletion ? Revision.DELETED : Revision.INSERTED;
+		this.enclosingAuthor = author;
+		return this;
+	}
+
+	/**
+	 * Set this converter to a conversion's revision view, and for the FO route its authors' inks
+	 * where {@code docx4j.convert.out.fo.revisions.colour} (or {@code FOSettings#setRevisionColour})
+	 * is {@code byAuthor}, from the original package {@code pkg}.  The HTML routes leave revision
+	 * colours to their stylesheet.
+	 */
+	public OmmlToMathML configure(org.docx4j.convert.out.AbstractConversionSettings settings,
+			org.docx4j.openpackaging.packages.WordprocessingMLPackage pkg) {
+		if (settings == null) {
+			return this;
+		}
+		setView(settings.getView());
+		if (settings instanceof org.docx4j.convert.out.FOSettings) {
+			String colour = ((org.docx4j.convert.out.FOSettings) settings).getRevisionColour();
+			if (colour == null) {
+				colour = org.docx4j.Docx4jProperties.getProperty(
+						"docx4j.convert.out.fo.revisions.colour", "fixed");
+			}
+			String value = colour == null ? "fixed" : colour.trim().toLowerCase(java.util.Locale.ROOT);
+			if ("byauthor".equals(value)) {
+				setAuthorInks(org.docx4j.model.revisions.AuthorInks.of(pkg));
+			}
+		}
+		return this;
+	}
 
 	public Document toMathMLDocument(CTOMath oMath) throws MathConversionException {
 		newDoc();
 		Element math = math(false);
-		appendElements(math, oMath.getEGOMathElements());
+		if (enclosing != Revision.NONE) {
+			appendEnclosedElements(math, oMath.getEGOMathElements(), enclosing, enclosingAuthor);
+		} else {
+			appendElements(math, oMath.getEGOMathElements());
+		}
 		doc.appendChild(math);
 		return doc;
 	}
@@ -96,8 +203,16 @@ public class OmmlToMathML {
 	public Document toMathMLDocument(CTOMathPara oMathPara) throws MathConversionException {
 		newDoc();
 		Element math = math(true);
-		for (CTOMath oMath : oMathPara.getOMath()) {
-			appendElements(math, oMath.getEGOMathElements());
+		if (enclosing != Revision.NONE) {
+			List<Object> elements = new ArrayList<Object>();
+			for (CTOMath oMath : oMathPara.getOMath()) {
+				elements.addAll(oMath.getEGOMathElements());
+			}
+			appendEnclosedElements(math, elements, enclosing, enclosingAuthor);
+		} else {
+			for (CTOMath oMath : oMathPara.getOMath()) {
+				appendElements(math, oMath.getEGOMathElements());
+			}
 		}
 		doc.appendChild(math);
 		return doc;
@@ -113,85 +228,331 @@ public class OmmlToMathML {
 
 	// ------------------------------------------------------------- dispatch
 
+	private enum Revision { NONE, INSERTED, DELETED, MOVED_FROM, MOVED_TO }
+
+	private static final class RunSegment {
+		final Revision revision;
+		final String author;
+		CTRPR rPr;
+		final StringBuilder text = new StringBuilder();
+
+		RunSegment(Revision revision, String author) {
+			this.revision = revision;
+			this.author = author;
+		}
+	}
+
+	/**
+	 * Renders elements inside an enclosing revision, as if each element inside held that revision:
+	 * each run gets its own mark, each structure marks its own symbols, and an inner deletion wins.
+	 */
+	private void appendEnclosedElements(Element parent, List<Object> elements,
+			Revision outer, String outerAuthor) throws MathConversionException {
+		Revision previousRevision = enclosing;
+		String previousAuthor = enclosingAuthor;
+		enclosing = outer;
+		enclosingAuthor = outerAuthor;
+		try {
+			appendElements(parent, elements);
+		} finally {
+			enclosing = previousRevision;
+			enclosingAuthor = previousAuthor;
+		}
+	}
+
 	private void appendElements(Element parent, List<Object> elements)
 			throws MathConversionException {
 		for (Object o : elements) {
 			Object u = unwrap(o);
+			if (isRevisionWrapper(o, u)) {
+				appendRevisionWrapper(parent, o, u);
+				continue;
+			}
 			if (u instanceof CTR) {
 				appendRun(parent, (CTR) u);
-			} else if (u instanceof CTF) {
-				appendFraction(parent, (CTF) u);
-			} else if (u instanceof CTRad) {
-				appendRadical(parent, (CTRad) u);
-			} else if (u instanceof CTSSub) {
-				CTSSub s = (CTSSub) u;
-				script(parent, "msub", s.getE(), s.getSub(), null);
-			} else if (u instanceof CTSSup) {
-				CTSSup s = (CTSSup) u;
-				script(parent, "msup", s.getE(), null, s.getSup());
-			} else if (u instanceof CTSSubSup) {
-				CTSSubSup s = (CTSSubSup) u;
-				script(parent, "msubsup", s.getE(), s.getSub(), s.getSup());
-			} else if (u instanceof CTNary) {
-				appendNary(parent, (CTNary) u);
-			} else if (u instanceof CTD) {
-				appendDelimiter(parent, (CTD) u);
-			} else if (u instanceof CTM) {
-				appendMatrix(parent, (CTM) u);
-			} else if (u instanceof CTEqArr) {
-				appendEqArr(parent, (CTEqArr) u);
-			} else if (u instanceof CTSPre) {
-				appendPreScript(parent, (CTSPre) u);
-			} else if (u instanceof CTAcc) {
-				appendAccent(parent, (CTAcc) u);
-			} else if (u instanceof CTBar) {
-				appendBar(parent, (CTBar) u);
-			} else if (u instanceof CTLimLow) {
-				CTLimLow l = (CTLimLow) u;
-				script2(parent, "munder", l.getE(), l.getLim());
-			} else if (u instanceof CTLimUpp) {
-				CTLimUpp l = (CTLimUpp) u;
-				script2(parent, "mover", l.getE(), l.getLim());
-			} else if (u instanceof CTGroupChr) {
-				appendGroupChr(parent, (CTGroupChr) u);
-			} else if (u instanceof CTPhant) {
-				Element mphantom = el("mphantom");
-				appendFlat(mphantom, ((CTPhant) u).getE());
-				parent.appendChild(mphantom);
-			} else if (u instanceof CTBox) {
-				// transparent grouping; render contents inline
-				appendFlat(parent, ((CTBox) u).getE());
-			} else if (u instanceof CTBorderBox) {
-				Element menclose = el("menclose");
-				menclose.setAttribute("notation", "box");
-				appendFlat(menclose, ((CTBorderBox) u).getE());
-				parent.appendChild(menclose);
-			} else if (u instanceof org.docx4j.math.CTFunc) {
-				appendFunc(parent, (org.docx4j.math.CTFunc) u);
-			} else if (u instanceof CTOMath) {
-				appendElements(parent, ((CTOMath) u).getEGOMathElements());
-			} else {
-				throw new MathConversionException(
-						"unsupported OMML element " + u.getClass().getSimpleName());
+				continue;
 			}
+			CTCtrlPr ctrlPr = ctrlPrOf(u);
+			Revision own = revisionOf(ctrlPr);
+			if (hidden(enclosing) || hidden(own)) {
+				continue;
+			}
+			Resolved res = combine(enclosing, enclosingAuthor, own, authorOf(ctrlPr, own));
+			appendStructure(parent, u, view == TextView.MARKUP ? res.revision : Revision.NONE,
+					res.author);
 		}
+	}
+
+	private static boolean isRevisionWrapper(Object o, Object u) {
+		if (u instanceof RunIns || u instanceof RunDel || u instanceof RunTrackChange) {
+			return true;
+		}
+		if (o instanceof JAXBElement) {
+			String name = ((JAXBElement<?>) o).getName().getLocalPart();
+			return "ins".equals(name) || "del".equals(name)
+					|| "moveTo".equals(name) || "moveFrom".equals(name);
+		}
+		return false;
+	}
+
+	private void appendRevisionWrapper(Element parent, Object o, Object u)
+			throws MathConversionException {
+		Revision revision = wrapperRevision(o, u);
+		if (revision == Revision.NONE) {
+			return;
+		}
+		if (hidden(enclosing) || hidden(revision)) {
+			return;
+		}
+		String author = u instanceof CTTrackChange ? ((CTTrackChange) u).getAuthor() : null;
+		Resolved res = combine(enclosing, enclosingAuthor, revision, author);
+		List<Object> content = wrapperContent(u);
+		if (content == null) {
+			return;
+		}
+		appendEnclosedElements(parent, content, res.revision, res.author);
+	}
+
+	private static Revision wrapperRevision(Object o, Object u) {
+		if (u instanceof RunIns) {
+			return Revision.INSERTED;
+		}
+		if (u instanceof RunDel) {
+			return Revision.DELETED;
+		}
+		if (!(u instanceof RunTrackChange) || !(o instanceof JAXBElement)) {
+			return Revision.NONE;
+		}
+		String name = ((JAXBElement<?>) o).getName().getLocalPart();
+		if ("moveTo".equals(name)) {
+			return Revision.MOVED_TO;
+		}
+		if ("moveFrom".equals(name)) {
+			return Revision.MOVED_FROM;
+		}
+		if ("ins".equals(name)) {
+			return Revision.INSERTED;
+		}
+		if ("del".equals(name)) {
+			return Revision.DELETED;
+		}
+		return Revision.NONE;
+	}
+
+	private static List<Object> wrapperContent(Object u) {
+		if (u instanceof RunIns) {
+			return ((RunIns) u).getCustomXmlOrSmartTagOrSdt();
+		}
+		if (u instanceof RunDel) {
+			return ((RunDel) u).getCustomXmlOrSmartTagOrSdt();
+		}
+		if (u instanceof RunTrackChange) {
+			return ((RunTrackChange) u).getAccOrBarOrBox();
+		}
+		return null;
+	}
+
+	/** A revision resolved against an enclosing one: a deletion wins, else the inner revision, else the outer. */
+	private static final class Resolved {
+		final Revision revision;
+		final String author;
+		Resolved(Revision revision, String author) {
+			this.revision = revision;
+			this.author = author;
+		}
+	}
+
+	private static Resolved combine(Revision outer, String outerAuthor, Revision inner, String innerAuthor) {
+		if (outer == Revision.DELETED) {
+			return new Resolved(outer, outerAuthor);
+		}
+		if (inner == Revision.DELETED) {
+			return new Resolved(inner, innerAuthor);
+		}
+		if (inner != Revision.NONE) {
+			return new Resolved(inner, innerAuthor);
+		}
+		return new Resolved(outer, outerAuthor);
+	}
+
+	/** Renders a non-run math element, marking only its own symbols for {@code mark}. */
+	private void appendStructure(Element parent, Object u, Revision mark, String author)
+			throws MathConversionException {
+		if (u instanceof CTF) {
+			appendFraction(parent, (CTF) u, mark, author);
+		} else if (u instanceof CTRad) {
+			appendRadical(parent, (CTRad) u, mark, author);
+		} else if (u instanceof CTSSub) {
+			CTSSub s = (CTSSub) u;
+			script(parent, "msub", s.getE(), s.getSub(), null);
+		} else if (u instanceof CTSSup) {
+			CTSSup s = (CTSSup) u;
+			script(parent, "msup", s.getE(), null, s.getSup());
+		} else if (u instanceof CTSSubSup) {
+			CTSSubSup s = (CTSSubSup) u;
+			script(parent, "msubsup", s.getE(), s.getSub(), s.getSup());
+		} else if (u instanceof CTNary) {
+			appendNary(parent, (CTNary) u, mark, author);
+		} else if (u instanceof CTD) {
+			appendDelimiter(parent, (CTD) u, mark, author);
+		} else if (u instanceof CTM) {
+			appendMatrix(parent, (CTM) u);
+		} else if (u instanceof CTEqArr) {
+			appendEqArr(parent, (CTEqArr) u);
+		} else if (u instanceof CTSPre) {
+			appendPreScript(parent, (CTSPre) u);
+		} else if (u instanceof CTAcc) {
+			appendAccent(parent, (CTAcc) u, mark, author);
+		} else if (u instanceof CTBar) {
+			appendBar(parent, (CTBar) u, mark, author);
+		} else if (u instanceof CTLimLow) {
+			CTLimLow l = (CTLimLow) u;
+			script2(parent, "munder", l.getE(), l.getLim());
+		} else if (u instanceof CTLimUpp) {
+			CTLimUpp l = (CTLimUpp) u;
+			script2(parent, "mover", l.getE(), l.getLim());
+		} else if (u instanceof CTGroupChr) {
+			appendGroupChr(parent, (CTGroupChr) u, mark, author);
+		} else if (u instanceof CTPhant) {
+			Element mphantom = el("mphantom");
+			appendFlat(mphantom, ((CTPhant) u).getE());
+			parent.appendChild(mphantom);
+		} else if (u instanceof CTBox) {
+			// transparent grouping; render contents inline
+			appendFlat(parent, ((CTBox) u).getE());
+		} else if (u instanceof CTBorderBox) {
+			Element menclose = el("menclose");
+			menclose.setAttribute("notation", "box");
+			appendFlat(menclose, ((CTBorderBox) u).getE());
+			parent.appendChild(menclose);
+		} else if (u instanceof org.docx4j.math.CTFunc) {
+			appendFunc(parent, (org.docx4j.math.CTFunc) u, mark, author);
+		} else if (u instanceof CTOMath) {
+			appendElements(parent, ((CTOMath) u).getEGOMathElements());
+		} else {
+			throw new MathConversionException(
+					"unsupported OMML element " + u.getClass().getSimpleName());
+		}
+	}
+
+	/** The m:ctrlPr of a math structure, or null for a run/argument or a structure without one. */
+	private static CTCtrlPr ctrlPrOf(Object u) {
+		if (u instanceof CTF) {
+			return ((CTF) u).getFPr() == null ? null : ((CTF) u).getFPr().getCtrlPr();
+		} else if (u instanceof CTRad) {
+			return ((CTRad) u).getRadPr() == null ? null : ((CTRad) u).getRadPr().getCtrlPr();
+		} else if (u instanceof CTSSub) {
+			return ((CTSSub) u).getSSubPr() == null ? null : ((CTSSub) u).getSSubPr().getCtrlPr();
+		} else if (u instanceof CTSSup) {
+			return ((CTSSup) u).getSSupPr() == null ? null : ((CTSSup) u).getSSupPr().getCtrlPr();
+		} else if (u instanceof CTSSubSup) {
+			return ((CTSSubSup) u).getSSubSupPr() == null ? null : ((CTSSubSup) u).getSSubSupPr().getCtrlPr();
+		} else if (u instanceof CTNary) {
+			return ((CTNary) u).getNaryPr() == null ? null : ((CTNary) u).getNaryPr().getCtrlPr();
+		} else if (u instanceof CTD) {
+			return ((CTD) u).getDPr() == null ? null : ((CTD) u).getDPr().getCtrlPr();
+		} else if (u instanceof CTM) {
+			return ((CTM) u).getMPr() == null ? null : ((CTM) u).getMPr().getCtrlPr();
+		} else if (u instanceof CTEqArr) {
+			return ((CTEqArr) u).getEqArrPr() == null ? null : ((CTEqArr) u).getEqArrPr().getCtrlPr();
+		} else if (u instanceof CTSPre) {
+			return ((CTSPre) u).getSPrePr() == null ? null : ((CTSPre) u).getSPrePr().getCtrlPr();
+		} else if (u instanceof CTAcc) {
+			return ((CTAcc) u).getAccPr() == null ? null : ((CTAcc) u).getAccPr().getCtrlPr();
+		} else if (u instanceof CTBar) {
+			return ((CTBar) u).getBarPr() == null ? null : ((CTBar) u).getBarPr().getCtrlPr();
+		} else if (u instanceof CTLimLow) {
+			return ((CTLimLow) u).getLimLowPr() == null ? null : ((CTLimLow) u).getLimLowPr().getCtrlPr();
+		} else if (u instanceof CTLimUpp) {
+			return ((CTLimUpp) u).getLimUppPr() == null ? null : ((CTLimUpp) u).getLimUppPr().getCtrlPr();
+		} else if (u instanceof CTGroupChr) {
+			return ((CTGroupChr) u).getGroupChrPr() == null ? null : ((CTGroupChr) u).getGroupChrPr().getCtrlPr();
+		} else if (u instanceof CTPhant) {
+			return ((CTPhant) u).getPhantPr() == null ? null : ((CTPhant) u).getPhantPr().getCtrlPr();
+		} else if (u instanceof CTBox) {
+			return ((CTBox) u).getBoxPr() == null ? null : ((CTBox) u).getBoxPr().getCtrlPr();
+		} else if (u instanceof CTBorderBox) {
+			return ((CTBorderBox) u).getBorderBoxPr() == null ? null : ((CTBorderBox) u).getBorderBoxPr().getCtrlPr();
+		} else if (u instanceof org.docx4j.math.CTFunc) {
+			return ((org.docx4j.math.CTFunc) u).getFuncPr() == null ? null
+					: ((org.docx4j.math.CTFunc) u).getFuncPr().getCtrlPr();
+		}
+		return null;
+	}
+
+	private static Revision revisionOf(CTCtrlPr ctrlPr) {
+		if (ctrlPr == null) {
+			return Revision.NONE;
+		}
+		if (ctrlPr.getDel() != null) {
+			return Revision.DELETED;
+		}
+		if (ctrlPr.getIns() != null) {
+			return Revision.INSERTED;
+		}
+		return Revision.NONE;
+	}
+
+	private static String authorOf(CTCtrlPr ctrlPr, Revision revision) {
+		if (ctrlPr == null) {
+			return null;
+		}
+		org.docx4j.wml.CTRPrChange change = revision == Revision.DELETED ? ctrlPr.getDel()
+				: revision == Revision.INSERTED ? ctrlPr.getIns() : null;
+		return change == null ? null : change.getAuthor();
+	}
+
+	private boolean hidden(Revision revision) {
+		return (view == TextView.ACCEPTED
+				&& (revision == Revision.DELETED || revision == Revision.MOVED_FROM))
+				|| (view == TextView.ORIGINAL
+				&& (revision == Revision.INSERTED || revision == Revision.MOVED_TO));
+	}
+
+	private static Revision revisionOfWrapper(Object o) {
+		if (!(o instanceof JAXBElement)) {
+			return Revision.NONE;
+		}
+		String name = ((JAXBElement<?>) o).getName().getLocalPart();
+		if ("ins".equals(name)) {
+			return Revision.INSERTED;
+		}
+		if ("del".equals(name)) {
+			return Revision.DELETED;
+		}
+		return Revision.NONE;
 	}
 
 	// ------------------------------------------------------------------ run
 
 	private void appendRun(Element parent, CTR r) {
-		CTRPR[] rPrHolder = { null };
-		StringBuilder text = new StringBuilder();
-		collectRunContent(r.getContent(), rPrHolder, text);
-		CTRPR rPr = rPrHolder[0];
-		String s = text.toString();
-		if (s.isEmpty()) {
-			return;
+		List<RunSegment> segments = new ArrayList<RunSegment>();
+		collectRunContent(r.getContent(), segments);
+		for (RunSegment segment : segments) {
+			String s = segment.text.toString();
+			if (s.isEmpty() || hidden(enclosing) || hidden(segment.revision)) {
+				continue;
+			}
+			Resolved res = combine(enclosing, enclosingAuthor, segment.revision, segment.author);
+			if (html) {
+				appendTokens(parent, s, segment.rPr, cssClass(res.revision));
+			} else if (marks(res.revision)) {
+				Element content = el("mrow");
+				appendTokens(content, s, segment.rPr, null);
+				appendMark(parent, res.revision, res.author, content);
+			} else {
+				appendTokens(parent, s, segment.rPr, null);
+			}
 		}
+	}
 
+	private void appendTokens(Element parent, String s, CTRPR rPr, String cssClass) {
 		// normal (non-italic) text: a literal string, not tokenised maths
 		if (rPr != null && rPr.getNor() != null) {
 			Element mtext = el("mtext");
+			if (cssClass != null) {
+				mtext.setAttribute("class", cssClass);
+			}
 			mtext.appendChild(doc.createTextNode(s));
 			parent.appendChild(mtext);
 			return;
@@ -222,42 +583,211 @@ public class OmmlToMathML {
 			if (variant != null) {
 				token.setAttribute("mathvariant", variant);
 			}
+			if (cssClass != null) {
+				token.setAttribute("class", cssClass);
+			}
 			parent.appendChild(token);
 		}
 	}
 
 	/**
-	 * Collects the run's rPr and text, seeing through tracked-changes
-	 * wrappers (CR-010 / issue 348): w:ins content is included, w:del
-	 * content excluded — the accepted-revisions view of the equation.
+	 * Collects the run's content in order, seeing through tracked-changes wrappers
+	 * (CR-010 / issue 348), according to the conversion's revision view: markup keeps and
+	 * marks both w:ins and w:del, accepted keeps w:ins only, original keeps w:del only.
 	 */
-	private void collectRunContent(List<Object> content, CTRPR[] rPrHolder,
-			StringBuilder text) {
+	private void collectRunContent(List<Object> content, List<RunSegment> out) {
+		RunSegment plain = null;
 		for (Object o : content) {
 			Object u = unwrap(o);
 			if (u instanceof org.docx4j.wml.CTMathRunTrackChange) {
-				if (isIns(o)) {
-					collectRunContent(((org.docx4j.wml.CTMathRunTrackChange) u).getRest(),
-							rPrHolder, text);
+				Revision revision = revisionOfWrapper(o);
+				if (hidden(revision)) {
+					continue;
 				}
-				// w:del: excluded
-			} else if (u instanceof CTRPR) {
-				if (rPrHolder[0] == null) {
-					rPrHolder[0] = (CTRPR) u;
+				org.docx4j.wml.CTMathRunTrackChange change = (org.docx4j.wml.CTMathRunTrackChange) u;
+				if (view == TextView.MARKUP && revision != Revision.NONE) {
+					plain = null;
+					RunSegment segment = new RunSegment(revision, change.getAuthor());
+					collectInto(change.getRest(), segment);
+					out.add(segment);
+				} else {
+					if (plain == null) {
+						plain = new RunSegment(Revision.NONE, null);
+						out.add(plain);
+					}
+					collectInto(change.getRest(), plain);
 				}
-			} else if (u instanceof CTText) {
-				text.append(((CTText) u).getValue());
-			} else if (u instanceof org.docx4j.wml.Text) {
-				text.append(((org.docx4j.wml.Text) u).getValue());
+			} else {
+				if (plain == null) {
+					plain = new RunSegment(Revision.NONE, null);
+					out.add(plain);
+				}
+				collectIntoItem(u, plain);
 			}
-			// other run content (breaks etc.) is dropped
 		}
 	}
 
-	/** whether the (wrapped) element is w:ins, as opposed to w:del */
-	private static boolean isIns(Object wrapped) {
-		return wrapped instanceof JAXBElement
-				&& "ins".equals(((JAXBElement<?>) wrapped).getName().getLocalPart());
+	private static void collectInto(List<Object> content, RunSegment segment) {
+		for (Object o : content) {
+			Object u = unwrap(o);
+			if (u instanceof org.docx4j.wml.CTMathRunTrackChange) {
+				// a wrapper nested inside another: the outer mark already covers it
+				collectInto(((org.docx4j.wml.CTMathRunTrackChange) u).getRest(), segment);
+			} else {
+				collectIntoItem(u, segment);
+			}
+		}
+		// other run content (breaks etc.) is dropped
+	}
+
+	private static void collectIntoItem(Object u, RunSegment segment) {
+		if (u instanceof CTRPR) {
+			if (segment.rPr == null) {
+				segment.rPr = (CTRPR) u;
+			}
+		} else if (u instanceof CTText) {
+			segment.text.append(((CTText) u).getValue());
+		} else if (u instanceof org.docx4j.wml.Text) {
+			segment.text.append(((org.docx4j.wml.Text) u).getValue());
+		}
+	}
+
+	/** Whether {@code revision} is drawn in the markup view (moves are unmarked with the fixed colours in FO). */
+	private boolean marks(Revision revision) {
+		if (view != TextView.MARKUP || revision == Revision.NONE) {
+			return false;
+		}
+		if (html) {
+			return true;
+		}
+		return !((revision == Revision.MOVED_FROM || revision == Revision.MOVED_TO) && inks == null);
+	}
+
+	/** The HTML stylesheet class for a revision mark, or null when it is not drawn in markup. */
+	private String cssClass(Revision revision) {
+		if (view != TextView.MARKUP || revision == Revision.NONE) {
+			return null;
+		}
+		return revision == Revision.INSERTED || revision == Revision.MOVED_TO ? "ins" : "del";
+	}
+
+	/**
+	 * Applies a revision's mark to rendered MathML: an insertion is colour alone; a deletion
+	 * is a horizontal strike; a move away is a double strike and a move here colour alone;
+	 * with the fixed colours a move is unmarked.  Each run is marked separately so a
+	 * superscript, numerator or denominator gets its own strike at its own height.
+	 */
+	private void appendMark(Element parent, Revision revision, String author, Element content) {
+		String colour = colour(revision, author);
+		if (revision == Revision.INSERTED || revision == Revision.MOVED_TO) {
+			content.setAttribute("mathcolor", colour);
+			parent.appendChild(content);
+			return;
+		}
+		if (revision == Revision.MOVED_FROM) {
+			Element outer = strikeElement(colour);
+			Element inner = strikeElement(null);
+			inner.appendChild(content);
+			outer.appendChild(inner);
+			parent.appendChild(outer);
+			return;
+		}
+		Element menclose = strikeElement(colour);
+		menclose.appendChild(content);
+		parent.appendChild(menclose);
+	}
+
+	/** A horizontal-strike menclose with the given colour (none inherits), as MathML. */
+	private Element strikeElement(String colour) {
+		Element menclose = el("menclose");
+		menclose.setAttribute("notation", "horizontalstrike");
+		if (colour != null) {
+			menclose.setAttribute("mathcolor", colour);
+		}
+		return menclose;
+	}
+
+	/** The colour a mark draws in, as #RRGGBB; for moves Word's green unless drawn in the author's ink. */
+	private String colour(Revision revision, String author) {
+		if (revision == Revision.MOVED_FROM || revision == Revision.MOVED_TO) {
+			if (inks != null && movesInAuthorInk) {
+				return "#" + inks.hex(author);
+			}
+			return String.format("#%06X", AuthorInks.MOVED);
+		}
+		if (inks != null) {
+			return "#" + inks.hex(author);
+		}
+		return revision == Revision.INSERTED ? "#0000FF" : "#FF0000";
+	}
+
+	/** Marks a structure's own symbol element: colour alone, or struck for a deletion/move away. */
+	private Element ownSymbol(Element symbol, Revision mark, String author) {
+		if (!marks(mark)) {
+			return symbol;
+		}
+		if (html) {
+			String cssClass = cssClass(mark);
+			if (cssClass != null) {
+				symbol.setAttribute("class", cssClass);
+			}
+			return symbol;
+		}
+		String colour = colour(mark, author);
+		if (mark == Revision.DELETED || mark == Revision.MOVED_FROM) {
+			Element outer = strikeElement(colour);
+			Element inner = mark == Revision.MOVED_FROM ? strikeElement(null) : null;
+			if (inner != null) {
+				inner.appendChild(symbol);
+				outer.appendChild(inner);
+			} else {
+				outer.appendChild(symbol);
+			}
+			return outer;
+		}
+		symbol.setAttribute("mathcolor", colour);
+		return symbol;
+	}
+
+	/**
+	 * Marks a structure element whose own symbol is drawn by its layout (the fraction bar, the
+	 * radical sign): colour the element and, for a deletion/move away, strike it, returning the
+	 * node to append.  Its arguments are given the default black colour separately so only the
+	 * structure's own symbol takes the revision colour.
+	 */
+	private Element ownStructure(Element structure, Revision mark, String author) {
+		if (!marks(mark)) {
+			return structure;
+		}
+		if (html) {
+			String cssClass = cssClass(mark);
+			if (cssClass != null) {
+				structure.setAttribute("class", cssClass);
+			}
+			return structure;
+		}
+		String colour = colour(mark, author);
+		if (mark != Revision.DELETED && mark != Revision.MOVED_FROM) {
+			structure.setAttribute("mathcolor", colour);
+			return structure;
+		}
+		Element outer = strikeElement(colour);
+		Element inner = mark == Revision.MOVED_FROM ? strikeElement(null) : null;
+		if (inner != null) {
+			inner.appendChild(structure);
+			outer.appendChild(inner);
+		} else {
+			outer.appendChild(structure);
+		}
+		return outer;
+	}
+
+	/** The default colour of unmarked argument content inside a marked structure (none in HTML). */
+	private String defaultBlack(Revision mark) {
+		if (html) {
+			return null;
+		}
+		return marks(mark) ? "#000000" : null;
 	}
 
 	private static boolean isDigit(char c) {
@@ -295,16 +825,17 @@ public class OmmlToMathML {
 
 	// ----------------------------------------------------------- structures
 
-	private void appendFraction(Element parent, CTF f) throws MathConversionException {
+	private void appendFraction(Element parent, CTF f, Revision mark, String author)
+			throws MathConversionException {
 		STFType type = (f.getFPr() != null && f.getFPr().getType() != null)
 				? f.getFPr().getType().getVal() : null;
 		if (type == STFType.LIN) {
-			// linear fraction a/b
+			// linear fraction a/b: the slash is the structure's own symbol
 			Element mrow = el("mrow");
 			appendArg(mrow, f.getNum());
 			Element slash = el("mo");
 			slash.appendChild(doc.createTextNode("/"));
-			mrow.appendChild(slash);
+			mrow.appendChild(ownSymbol(slash, mark, author));
 			appendArg(mrow, f.getDen());
 			parent.appendChild(mrow);
 			return;
@@ -315,22 +846,25 @@ public class OmmlToMathML {
 		} else if (type == STFType.NO_BAR) {
 			mfrac.setAttribute("linethickness", "0");
 		}
-		appendArg(mfrac, f.getNum());
-		appendArg(mfrac, f.getDen());
-		parent.appendChild(mfrac);
+		String black = defaultBlack(mark);
+		appendArg(mfrac, f.getNum(), black);
+		appendArg(mfrac, f.getDen(), black);
+		parent.appendChild(ownStructure(mfrac, mark, author));
 	}
 
-	private void appendRadical(Element parent, CTRad rad) throws MathConversionException {
+	private void appendRadical(Element parent, CTRad rad, Revision mark, String author)
+			throws MathConversionException {
 		boolean degHidden = rad.getRadPr() != null && rad.getRadPr().getDegHide() != null;
+		String black = defaultBlack(mark);
 		if (!degHidden && hasContent(rad.getDeg())) {
 			Element mroot = el("mroot");
-			appendArg(mroot, rad.getE());     // base
-			appendArg(mroot, rad.getDeg());   // index
-			parent.appendChild(mroot);
+			appendArg(mroot, rad.getE(), black);     // base
+			appendArg(mroot, rad.getDeg(), black);   // index
+			parent.appendChild(ownStructure(mroot, mark, author));
 		} else {
 			Element msqrt = el("msqrt");
-			appendFlat(msqrt, rad.getE());
-			parent.appendChild(msqrt);
+			appendFlat(msqrt, rad.getE(), black);
+			parent.appendChild(ownStructure(msqrt, mark, author));
 		}
 	}
 
@@ -355,7 +889,8 @@ public class OmmlToMathML {
 		parent.appendChild(e);
 	}
 
-	private void appendNary(Element parent, CTNary nary) throws MathConversionException {
+	private void appendNary(Element parent, CTNary nary, Revision mark, String author)
+			throws MathConversionException {
 		String chr = (nary.getNaryPr() != null && nary.getNaryPr().getChr() != null)
 				? nary.getNaryPr().getChr().getVal() : "∫"; // OMML default: integral
 		boolean subHidden = nary.getNaryPr() != null && nary.getNaryPr().getSubHide() != null;
@@ -370,6 +905,7 @@ public class OmmlToMathML {
 
 		Element op = el("mo");
 		op.appendChild(doc.createTextNode(chr));
+		op = ownSymbol(op, mark, author);
 
 		Element wrapper;
 		if (hasSub && hasSup) {
@@ -402,7 +938,8 @@ public class OmmlToMathML {
 				&& chr.charAt(0) >= '∫' && chr.charAt(0) <= '∳';
 	}
 
-	private void appendDelimiter(Element parent, CTD d) throws MathConversionException {
+	private void appendDelimiter(Element parent, CTD d, Revision mark, String author)
+			throws MathConversionException {
 		String beg = (d.getDPr() != null && d.getDPr().getBegChr() != null)
 				? d.getDPr().getBegChr().getVal() : "(";
 		String end = (d.getDPr() != null && d.getDPr().getEndChr() != null)
@@ -412,18 +949,18 @@ public class OmmlToMathML {
 
 		Element mrow = el("mrow");
 		if (beg != null && !beg.isEmpty()) {
-			mrow.appendChild(fence(beg));
+			mrow.appendChild(ownSymbol(fence(beg), mark, author));
 		}
 		boolean first = true;
 		for (CTOMathArg arg : d.getE()) {
 			if (!first && sep != null && !sep.isEmpty()) {
-				mrow.appendChild(fence(sep));
+				mrow.appendChild(ownSymbol(fence(sep), mark, author));
 			}
 			first = false;
 			appendArg(mrow, arg);
 		}
 		if (end != null && !end.isEmpty()) {
-			mrow.appendChild(fence(end));
+			mrow.appendChild(ownSymbol(fence(end), mark, author));
 		}
 		parent.appendChild(mrow);
 	}
@@ -477,7 +1014,8 @@ public class OmmlToMathML {
 		}
 	}
 
-	private void appendAccent(Element parent, CTAcc acc) throws MathConversionException {
+	private void appendAccent(Element parent, CTAcc acc, Revision mark, String author)
+			throws MathConversionException {
 		String chr = (acc.getAccPr() != null && acc.getAccPr().getChr() != null)
 				? acc.getAccPr().getChr().getVal() : "̂"; // default: combining circumflex
 		Element mover = el("mover");
@@ -485,11 +1023,12 @@ public class OmmlToMathML {
 		appendArg(mover, acc.getE());
 		Element mo = el("mo");
 		mo.appendChild(doc.createTextNode(chr));
-		mover.appendChild(mo);
+		mover.appendChild(ownSymbol(mo, mark, author));
 		parent.appendChild(mover);
 	}
 
-	private void appendBar(Element parent, CTBar bar) throws MathConversionException {
+	private void appendBar(Element parent, CTBar bar, Revision mark, String author)
+			throws MathConversionException {
 		boolean top = bar.getBarPr() != null && bar.getBarPr().getPos() != null
 				&& bar.getBarPr().getPos().getVal() == STTopBot.TOP;
 		Element e = el(top ? "mover" : "munder");
@@ -498,23 +1037,24 @@ public class OmmlToMathML {
 		Element mo = el("mo");
 		mo.appendChild(doc.createTextNode(top ? "‾" : "_")); // overline / low line
 		mo.setAttribute("stretchy", "true");
-		e.appendChild(mo);
+		e.appendChild(ownSymbol(mo, mark, author));
 		parent.appendChild(e);
 	}
 
 	/** Function application: name, U+2061 APPLY FUNCTION, argument. */
-	private void appendFunc(Element parent, org.docx4j.math.CTFunc fn)
-			throws MathConversionException {
+	private void appendFunc(Element parent, org.docx4j.math.CTFunc fn, Revision mark,
+			String author) throws MathConversionException {
 		Element mrow = el("mrow");
 		appendFlat(mrow, fn.getFName());
 		Element apply = el("mo");
 		apply.appendChild(doc.createTextNode("⁡"));
-		mrow.appendChild(apply);
+		mrow.appendChild(ownSymbol(apply, mark, author));
 		appendArg(mrow, fn.getE());
 		parent.appendChild(mrow);
 	}
 
-	private void appendGroupChr(Element parent, CTGroupChr gc) throws MathConversionException {
+	private void appendGroupChr(Element parent, CTGroupChr gc, Revision mark, String author)
+			throws MathConversionException {
 		String chr = (gc.getGroupChrPr() != null && gc.getGroupChrPr().getChr() != null)
 				? gc.getGroupChrPr().getChr().getVal() : "⏟"; // default: bottom brace
 		boolean top = gc.getGroupChrPr() != null && gc.getGroupChrPr().getPos() != null
@@ -524,7 +1064,7 @@ public class OmmlToMathML {
 		Element mo = el("mo");
 		mo.appendChild(doc.createTextNode(chr));
 		mo.setAttribute("stretchy", "true");
-		e.appendChild(mo);
+		e.appendChild(ownSymbol(mo, mark, author));
 		parent.appendChild(e);
 	}
 
@@ -533,11 +1073,20 @@ public class OmmlToMathML {
 	/** Render an argument as exactly one child of {@code parent} (wrapping in
 	 *  {@code <mrow>} unless it produces exactly one element). */
 	private void appendArg(Element parent, CTOMathArg arg) throws MathConversionException {
+		appendArg(parent, arg, null);
+	}
+
+	/** As {@link #appendArg(Element, CTOMathArg)}, with a default colour (keeping the wrapper). */
+	private void appendArg(Element parent, CTOMathArg arg, String colour)
+			throws MathConversionException {
 		Element mrow = el("mrow");
+		if (colour != null) {
+			mrow.setAttribute("mathcolor", colour);
+		}
 		if (arg != null) {
 			appendElements(mrow, arg.getEGOMathElements());
 		}
-		if (mrow.getChildNodes().getLength() == 1) {
+		if (colour == null && mrow.getChildNodes().getLength() == 1) {
 			parent.appendChild(mrow.getFirstChild()); // moves the single child
 		} else {
 			parent.appendChild(mrow); // 0 or >1 children stay wrapped
@@ -547,9 +1096,23 @@ public class OmmlToMathML {
 	/** Render an argument's elements directly into {@code parent} (an implicit
 	 *  mrow context such as msqrt, mtd, or an n-ary operand). */
 	private void appendFlat(Element parent, CTOMathArg arg) throws MathConversionException {
-		if (arg != null) {
-			appendElements(parent, arg.getEGOMathElements());
+		appendFlat(parent, arg, null);
+	}
+
+	/** As {@link #appendFlat(Element, CTOMathArg)}, with a default colour in a wrapper mrow. */
+	private void appendFlat(Element parent, CTOMathArg arg, String colour)
+			throws MathConversionException {
+		if (arg == null) {
+			return;
 		}
+		if (colour == null) {
+			appendElements(parent, arg.getEGOMathElements());
+			return;
+		}
+		Element mrow = el("mrow");
+		mrow.setAttribute("mathcolor", colour);
+		appendElements(mrow, arg.getEGOMathElements());
+		parent.appendChild(mrow);
 	}
 
 	private static boolean hasContent(CTOMathArg arg) {

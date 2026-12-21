@@ -26,6 +26,7 @@ import jakarta.xml.bind.Unmarshaller;
 
 import org.docx4j.Docx4jProperties;
 import org.docx4j.XmlUtils;
+import org.docx4j.convert.out.FOSettings;
 import org.docx4j.convert.out.common.AbstractWmlConversionContext;
 import org.docx4j.convert.out.common.ConversionSectionWrapper;
 import org.docx4j.convert.out.common.HiddenText;
@@ -1724,14 +1725,14 @@ public class XsltFOFunctions {
 
 		if (org.docx4j.convert.out.fo.renderers.FORendererApacheFOP.isMathMLRendererAvailable()) {
 			try {
-				org.docx4j.convert.out.mathml.OmmlToMathML converter =
-						new org.docx4j.convert.out.mathml.OmmlToMathML();
+				org.docx4j.convert.out.mathml.OmmlToMathML converter = mathConverter(context);
 				Document mathDoc;
 				if (omml instanceof org.docx4j.math.CTOMathPara) {
 					mathDoc = converter.toMathMLDocument((org.docx4j.math.CTOMathPara) omml);
 				} else {
 					mathDoc = converter.toMathMLDocument((org.docx4j.math.CTOMath) omml);
 				}
+				addJEUclidNotations(mathDoc.getDocumentElement());
 				Element ifo = document.createElementNS(
 						"http://www.w3.org/1999/XSL/Format", "fo:instream-foreign-object");
 				ifo.appendChild(document.importNode(mathDoc.getDocumentElement(), true));
@@ -1749,6 +1750,51 @@ public class XsltFOFunctions {
 		}
 		return frag;
     }
+
+    /**
+     * Adapts horizontalstrike for JEuclid 3.1.14, which cannot draw it, so deletions are still
+     * struck in PDF.  JEuclid 3.1.14's Menclose implements only radical, longdiv,
+     * updiagonalstrike, downdiagonalstrike and actuarial (MathMLPdfTest records each notation's
+     * rendering): it logs "Unsupported notation" and lays the content out plain for
+     * horizontalstrike (and for box, which m:borderBox has always needed).  This keeps the
+     * standard horizontalstrike notation and puts inside it the diagonal strikes JEuclid draws
+     * (updiagonalstrike downdiagonalstrike), so the deleted run is crossed out in its revision
+     * colour.  This is a workaround for JEuclid 3.1.14 and goes once docx4j uses a JEuclid
+     * release that draws horizontalstrike (box likewise).
+     */
+    private static void addJEUclidNotations(Element math) {
+		String mml = org.docx4j.convert.out.mathml.OmmlToMathML.MML_NS;
+		NodeList encloses = math.getElementsByTagNameNS(mml, "menclose");
+		for (int i = 0; i < encloses.getLength(); i++) {
+			Element menclose = (Element) encloses.item(i);
+			String notation = menclose.getAttribute("notation");
+			if (notation.contains("horizontalstrike") && !notation.contains("downdiagonalstrike")) {
+				Element strike = menclose.getOwnerDocument().createElementNS(mml, "menclose");
+				strike.setAttribute("notation", "updiagonalstrike downdiagonalstrike");
+				while (menclose.getFirstChild() != null) {
+					strike.appendChild(menclose.getFirstChild());
+				}
+				menclose.appendChild(strike);
+			}
+		}
+    }
+
+    /** The OMML converter set to this conversion's revision view and (where byAuthor) its shared authors' inks. */
+    private static org.docx4j.convert.out.mathml.OmmlToMathML mathConverter(FOConversionContext context) {
+		org.docx4j.convert.out.mathml.OmmlToMathML converter =
+				new org.docx4j.convert.out.mathml.OmmlToMathML();
+		if (context == null) {
+			return converter;
+		}
+		org.docx4j.convert.out.AbstractConversionSettings settings = context.getConversionSettings();
+		if (settings != null) {
+			converter.setView(settings.getView());
+			if (settings instanceof FOSettings) {
+				converter.setAuthorInks(context.getAuthorInks());
+			}
+		}
+		return converter;
+	}
 
     /** Plain text of an OMath/OMathPara, for the no-renderer / failure fallback. */
     private static String mathText(Object omml) {

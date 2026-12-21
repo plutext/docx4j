@@ -206,12 +206,15 @@ public class XsltHTMLFunctions {
 			return null;
 		}
 		try {
+			String[] enclosing = enclosingRevision(n);
 			Unmarshaller u = Context.jc.createUnmarshaller();
 			u.setEventHandler(new org.docx4j.jaxb.JaxbValidationEventHandler());
 			Object jaxb = XmlUtils.unwrap(u.unmarshal(n));
 
-			org.docx4j.convert.out.mathml.OmmlToMathML converter =
-					new org.docx4j.convert.out.mathml.OmmlToMathML();
+			org.docx4j.convert.out.mathml.OmmlToMathML converter = mathConverter(context);
+			if (enclosing != null) {
+				converter.setEnclosingRevision("del".equals(enclosing[0]), enclosing[1]);
+			}
 			org.w3c.dom.Document mathDoc;
 			if (jaxb instanceof org.docx4j.math.CTOMathPara) {
 				mathDoc = converter.toMathMLDocument((org.docx4j.math.CTOMathPara) jaxb);
@@ -231,6 +234,55 @@ public class XsltHTMLFunctions {
 			context.getLog().warn("OMML->MathML failed; omitting equation: " + e.getMessage());
 			return null;
 		}
+	}
+
+	/** The WML namespace, as the tracked-change ancestors of an equation are named. */
+	private static final String W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+	/**
+	 * The tracked changes enclosing math node {@code n}, as {kind, author} where kind is
+	 * {@code ins} or {@code del}; null where none encloses it.  A deletion wins, as the
+	 * enclosing revision of a run does (RevisionsAsRuns.within).
+	 */
+	private static String[] enclosingRevision(Node n) {
+		List<String[]> chain = new ArrayList<String[]>();
+		for (Node p = n == null ? null : n.getParentNode(); p != null; p = p.getParentNode()) {
+			if (p.getNodeType() != Node.ELEMENT_NODE || !W_NS.equals(p.getNamespaceURI())) continue;
+			String name = p.getLocalName();
+			if (!"ins".equals(name) && !"del".equals(name)
+					&& !"moveTo".equals(name) && !"moveFrom".equals(name)) continue;
+			boolean deletion = "del".equals(name) || "moveFrom".equals(name);
+			String author = ((Element) p).getAttributeNS(W_NS, "author");
+			chain.add(new String[] { deletion ? "del" : "ins", author });
+		}
+		String kind = null;
+		String author = null;
+		for (int i = chain.size() - 1; i >= 0; i--) {
+			String[] rev = chain.get(i);
+			if (kind == null) {
+				kind = rev[0];
+				author = rev[1];
+			} else if (!"del".equals(kind)) {
+				kind = rev[0];
+				author = rev[1];
+			}
+		}
+		return kind == null ? null : new String[] { kind, author };
+	}
+
+	/** The OMML converter set to this conversion's revision view, marking revisions with CSS classes. */
+	private static org.docx4j.convert.out.mathml.OmmlToMathML mathConverter(HTMLConversionContext context) {
+		org.docx4j.convert.out.mathml.OmmlToMathML converter =
+				new org.docx4j.convert.out.mathml.OmmlToMathML().setHtml(true);
+		if (context == null) {
+			return converter;
+		}
+		org.docx4j.convert.out.AbstractConversionSettings settings = context.getConversionSettings();
+		org.docx4j.openpackaging.packages.WordprocessingMLPackage pkg = context.getWmlPackage();
+		if (settings != null && settings.getOpcPackage() instanceof org.docx4j.openpackaging.packages.WordprocessingMLPackage) {
+			pkg = (org.docx4j.openpackaging.packages.WordprocessingMLPackage) settings.getOpcPackage();
+		}
+		return converter.configure(settings, pkg);
 	}
 
 	/**
