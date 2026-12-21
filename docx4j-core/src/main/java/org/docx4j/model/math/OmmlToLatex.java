@@ -151,6 +151,22 @@ public class OmmlToLatex {
 
 	// ---------------------------------------------------------------- walk
 
+	/**
+	 * A mark with no content of its own, which an equation may hold among its elements: a bookmark's, a comment's, a
+	 * move's or a custom XML range's start or end, a permission's start or end, a proofing error.  It adds nothing to
+	 * the LaTeX; before 17.3.10 one made the conversion fail.  A {@code w:ins}, {@code w:del}, {@code w:moveFrom} or
+	 * {@code w:moveTo} around math elements holds content, so it is not one.
+	 */
+	private static boolean isMarker(Object u) {
+		if (u instanceof org.docx4j.wml.RunIns || u instanceof org.docx4j.wml.RunDel
+				|| u instanceof org.docx4j.wml.RunTrackChange) {
+			return false;
+		}
+		return u instanceof org.docx4j.wml.CTMarkup || u instanceof org.docx4j.wml.CTPerm
+				|| u instanceof org.docx4j.wml.CommentRangeStart || u instanceof org.docx4j.wml.CommentRangeEnd
+				|| u instanceof org.docx4j.wml.ProofErr;
+	}
+
 	private void elements(List<Object> elements, LatexBuilder builder, boolean inEqArr)
 			throws OmmlMathException {
 
@@ -160,6 +176,9 @@ public class OmmlToLatex {
 			}
 			Object u = (o instanceof JAXBElement) ? ((JAXBElement<?>) o).getValue() : o;
 
+			if (isMarker(u)) {
+				continue;
+			}
 			if (u instanceof CTR) {
 				run((CTR) u, builder, inEqArr);
 			} else if (u instanceof CTF) {

@@ -268,6 +268,9 @@ public class OmmlToMathML {
 				appendRevisionWrapper(parent, o, u);
 				continue;
 			}
+			if (isMarker(u)) {
+				continue;
+			}
 			if (u instanceof CTR) {
 				appendRun(parent, (CTR) u);
 				continue;
@@ -281,6 +284,21 @@ public class OmmlToMathML {
 			appendStructure(parent, u, view == TextView.MARKUP ? res.revision : Revision.NONE,
 					res.author);
 		}
+	}
+
+	/**
+	 * A mark with no content of its own, which an equation may hold among its elements and Word draws nothing for: a
+	 * bookmark's, a comment's, a move's or a custom XML range's start or end ({@code CT_Markup} and its kinds), a
+	 * permission's start or end, a proofing error.  Before 17.3.10 one made the converter throw, and the equation was
+	 * drawn as plain text.  The revision wrappers, which hold content, are {@code CT_Markup} too, and are not marks.
+	 */
+	private static boolean isMarker(Object u) {
+		if (u instanceof RunIns || u instanceof RunDel || u instanceof RunTrackChange) {
+			return false;
+		}
+		return u instanceof org.docx4j.wml.CTMarkup || u instanceof org.docx4j.wml.CTPerm
+				|| u instanceof org.docx4j.wml.CommentRangeStart || u instanceof org.docx4j.wml.CommentRangeEnd
+				|| u instanceof org.docx4j.wml.ProofErr;
 	}
 
 	private static boolean isRevisionWrapper(Object o, Object u) {

@@ -51,6 +51,7 @@ Changes in Version 17.3.10
 
 ### Math
 - Tracked changes in equations are drawn in PDF and HTML output as Word draws them (#710): deleted math struck through run by run (in PDF as crossed diagonals until a JEuclid release draws a horizontal strike), inserted math in its colour alone, moved math in Word's move green, and a structure's own change on its symbol only (a fraction's bar, a radical's sign, brackets, an integral sign). An outer `w:ins`, `w:del`, `w:moveFrom` or `w:moveTo` around an equation is drawn as if each run held it, and a deletion inside an insertion as the deletion. HTML marks them with the `.del` and `.ins` classes; `byAuthor` colours apply to PDF only. `new OmmlToMathML()` still reads the accepted view.
+- An equation holding a bookmark, a range mark (a comment's, a move's, custom XML's), a permission mark or a proofing mark is converted, not written as plain text (PDF, HTML, Markdown and the text model).
 
 
 
