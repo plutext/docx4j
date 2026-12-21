@@ -32,6 +32,7 @@ Changes in Version 17.3.10
 - Without the reverter (`OpenDoPEReverter.Supported=false`), a false condition or a repeat of no items around a table cell leaves the cell, emptied, instead of taking it out of its row (#711).
 - A false condition or a repeat of no items around two or more table cells leaves every one of them, emptied, with the reverter or without; only one was left, and the row was a cell short for each of the others.
 - With `docx4j.jaxb.mc.onLoad=preserve`, a document with a content control directly in an `mc:Choice` or `mc:Fallback` now binds on the default (XSLT) path, where it failed with "Problems ensuring integrity". `XmlUtils.prepareJAXBResult` binds such a control as a part's unmarshal does.
+- With the XSLT binder (`BindingTraverserXSLT`), a bound text control holding a table, a row or a cell keeps its first cell's `w:tcPr`, which it lost; and the value takes the first paragraph's (row's, table's) properties, where bind.xslt wrote all of them and the last won.
 
 ### Reading documents
 - An equation's run holding a deletion inside an insertion (Word's `<m:r><w:ins><w:del>`, inserted math another author deleted) keeps the deletion and its text: loading lost both. Accept All and Reject All remove it, each of the two changes resolves on its own, and no view of the text has it.

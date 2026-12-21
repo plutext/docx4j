@@ -185,8 +185,8 @@
 					<xsl:choose>
 						<xsl:when test="w:sdtContent/w:tc">
 							<w:tc>
-								<xsl:if test="w:sdtContent/w:tc/w:tcPr">
-									<xsl:copy-of select="w:sdtContent/w:tc/w:tcPr"/>
+								<xsl:if test="w:sdtContent/w:tc[1]/w:tcPr">
+									<xsl:copy-of select="w:sdtContent/w:tc[1]/w:tcPr"/>
 								</xsl:if>
 								<!-- xsl:copy-of select="w:sdtContent/w:tc/w:p" /-->
 								<xsl:copy-of
@@ -334,8 +334,8 @@
 					<xsl:choose>
 						<xsl:when test="w:sdtContent/w:tc">
 							<w:tc>
-								<xsl:if test="w:sdtContent/w:tc/w:tcPr">
-									<xsl:copy-of select="w:sdtContent/w:tc/w:tcPr"/>
+								<xsl:if test="w:sdtContent/w:tc[1]/w:tcPr">
+									<xsl:copy-of select="w:sdtContent/w:tc[1]/w:tcPr"/>
 								</xsl:if>
 								<xsl:copy-of select="$shownDateContent" />
 							</w:tc>
@@ -545,7 +545,7 @@
 					<xsl:choose>
 				  		<xsl:when test="w:sdtContent/w:tc">
 							<w:tc>
-								<xsl:copy-of select="w:sdtContent/w:tc/w:tcPr"/>
+								<xsl:copy-of select="w:sdtContent/w:tc[1]/w:tcPr"/>
 								<xsl:copy-of
 								select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.convertFlatOPC(
 											$wmlPackage,
@@ -656,14 +656,14 @@
 				  	<xsl:choose>
 				  		<xsl:when test="w:sdtContent/w:tbl">
 				  			<w:tbl>
-				  				<xsl:copy-of select="w:sdtContent/w:tbl/w:tblPr"/>
-				  				<xsl:copy-of select="w:sdtContent/w:tbl/w:tblGrid"/>
+				  				<xsl:copy-of select="w:sdtContent/w:tbl[1]/w:tblPr"/>
+				  				<xsl:copy-of select="w:sdtContent/w:tbl[1]/w:tblGrid"/>
 					  			<w:tr>
-					  				<xsl:copy-of select="w:sdtContent/w:tbl/w:tr/w:trPr"/>
+					  				<xsl:copy-of select="w:sdtContent/w:tbl[1]/w:tr[1]/w:trPr"/>
 						  			<w:tc>
-						  				<xsl:copy-of select="w:sdtContent/w:tbl/w:tr/w:trPr/w:tc/w:tcPr"/>
+						  				<xsl:copy-of select="w:sdtContent/w:tbl[1]/w:tr[1]/w:tc[1]/w:tcPr"/>
 							  			<w:p>
-							  				<xsl:copy-of select="w:sdtContent/w:tbl/w:tr/w:tc/w:p/w:pPr"/>
+							  				<xsl:copy-of select="w:sdtContent/w:tbl[1]/w:tr[1]/w:tc[1]/w:p[1]/w:pPr"/>
 							  				
 											<xsl:copy-of
 											select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.xpathGenerateRuns(
@@ -683,11 +683,11 @@
 				  		</xsl:when>				  		
 				  		<xsl:when test="w:sdtContent/w:tr">
 				  			<w:tr>
-				  				<xsl:copy-of select="w:sdtContent/w:tr/w:trPr"/>
+				  				<xsl:copy-of select="w:sdtContent/w:tr[1]/w:trPr"/>
 					  			<w:tc>
-					  				<xsl:copy-of select="w:sdtContent/w:tr/w:trPr/w:tc/w:tcPr"/>
+					  				<xsl:copy-of select="w:sdtContent/w:tr[1]/w:tc[1]/w:tcPr"/>
 						  			<w:p>
-						  				<xsl:copy-of select="w:sdtContent/w:tr/w:tc/w:p/w:pPr"/>
+						  				<xsl:copy-of select="w:sdtContent/w:tr[1]/w:tc[1]/w:p[1]/w:pPr"/>
 						  				
 										<xsl:copy-of
 										select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.xpathGenerateRuns(
@@ -707,10 +707,10 @@
 				  		<xsl:when test="w:sdtContent/w:tc">
 				  			<w:tc>
 				  				<!--  preserve existing w:tcPr -->
-				  				<xsl:copy-of select="w:sdtContent/w:tc/w:tcPr"/>
+				  				<xsl:copy-of select="w:sdtContent/w:tc[1]/w:tcPr"/>
 					  			<w:p>
 					  				<!--  preserve existing w:pPr -->
-					  				<xsl:copy-of select="w:sdtContent/w:tc/w:p/w:pPr"/>
+					  				<xsl:copy-of select="w:sdtContent/w:tc[1]/w:p[1]/w:pPr"/>
 					  				
 					  				<!--  create runs -->
 									<xsl:copy-of
@@ -730,7 +730,7 @@
 				  		<xsl:when test="w:sdtContent/w:p">
 				  			<w:p>
 				  				<!--  preserve existing w:pPr -->
-				  				<xsl:copy-of select="w:sdtContent/w:p/w:pPr"/>
+				  				<xsl:copy-of select="w:sdtContent/w:p[1]/w:pPr"/>
 				  				
 				  				<!--  create runs -->
 								<xsl:copy-of
@@ -797,14 +797,14 @@
 				  	<xsl:choose>
 				  		<xsl:when test="w:sdtContent/w:tbl">
 				  			<w:tbl>
-				  				<xsl:copy-of select="w:sdtContent/w:tbl/w:tblPr"/>
-				  				<xsl:copy-of select="w:sdtContent/w:tbl/w:tblGrid"/>
+				  				<xsl:copy-of select="w:sdtContent/w:tbl[1]/w:tblPr"/>
+				  				<xsl:copy-of select="w:sdtContent/w:tbl[1]/w:tblGrid"/>
 					  			<w:tr>
-					  				<xsl:copy-of select="w:sdtContent/w:tbl/w:tr/w:trPr"/>
+					  				<xsl:copy-of select="w:sdtContent/w:tbl[1]/w:tr[1]/w:trPr"/>
 						  			<w:tc>
-						  				<xsl:copy-of select="w:sdtContent/w:tbl/w:tr/w:trPr/w:tc/w:tcPr"/>
+						  				<xsl:copy-of select="w:sdtContent/w:tbl[1]/w:tr[1]/w:tc[1]/w:tcPr"/>
 							  			<w:p>
-							  				<xsl:copy-of select="w:sdtContent/w:tbl/w:tr/w:tc/w:p/w:pPr"/>
+							  				<xsl:copy-of select="w:sdtContent/w:tbl[1]/w:tr[1]/w:tc[1]/w:p[1]/w:pPr"/>
 							  				
 											<xsl:copy-of
 											select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.xpathGenerateRuns(
@@ -826,11 +826,11 @@
 				  		</xsl:when>				  		
 				  		<xsl:when test="w:sdtContent/w:tr">
 				  			<w:tr>
-				  				<xsl:copy-of select="w:sdtContent/w:tr/w:trPr"/>
+				  				<xsl:copy-of select="w:sdtContent/w:tr[1]/w:trPr"/>
 					  			<w:tc>
-					  				<xsl:copy-of select="w:sdtContent/w:tr/w:trPr/w:tc/w:tcPr"/>
+					  				<xsl:copy-of select="w:sdtContent/w:tr[1]/w:tc[1]/w:tcPr"/>
 						  			<w:p>
-						  				<xsl:copy-of select="w:sdtContent/w:tr/w:tc/w:p/w:pPr"/>
+						  				<xsl:copy-of select="w:sdtContent/w:tr[1]/w:tc[1]/w:p[1]/w:pPr"/>
 						  				
 										<xsl:copy-of
 										select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.xpathGenerateRuns(
@@ -852,10 +852,10 @@
 				  		<xsl:when test="w:sdtContent/w:tc">
 				  			<w:tc>
 				  				<!--  preserve existing w:tcPr -->
-				  				<xsl:copy-of select="w:sdtContent/w:tc/w:tcPr"/>
+				  				<xsl:copy-of select="w:sdtContent/w:tc[1]/w:tcPr"/>
 					  			<w:p>
 					  				<!--  preserve existing w:pPr -->
-					  				<xsl:copy-of select="w:sdtContent/w:tc/w:p/w:pPr"/>
+					  				<xsl:copy-of select="w:sdtContent/w:tc[1]/w:p[1]/w:pPr"/>
 					  				
 					  				<!--  create runs -->
 									<xsl:copy-of
@@ -877,7 +877,7 @@
 				  		<xsl:when test="w:sdtContent/w:p">
 				  			<w:p>
 				  				<!--  preserve existing w:pPr -->
-				  				<xsl:copy-of select="w:sdtContent/w:p/w:pPr"/>
+				  				<xsl:copy-of select="w:sdtContent/w:p[1]/w:pPr"/>
 				  				
 				  				<!--  create runs -->
 								<xsl:copy-of
@@ -951,14 +951,14 @@
                     <xsl:choose>
                         <xsl:when test="w:sdtContent/w:tbl">
                             <w:tbl>
-                                <xsl:copy-of select="w:sdtContent/w:tbl/w:tblPr"/>
-                                <xsl:copy-of select="w:sdtContent/w:tbl/w:tblGrid"/>
+                                <xsl:copy-of select="w:sdtContent/w:tbl[1]/w:tblPr"/>
+                                <xsl:copy-of select="w:sdtContent/w:tbl[1]/w:tblGrid"/>
                                 <w:tr>
-                                    <xsl:copy-of select="w:sdtContent/w:tbl/w:tr/w:trPr"/>
+                                    <xsl:copy-of select="w:sdtContent/w:tbl[1]/w:tr[1]/w:trPr"/>
                                     <w:tc>
-                                        <xsl:copy-of select="w:sdtContent/w:tbl/w:tr/w:trPr/w:tc/w:tcPr"/>
+                                        <xsl:copy-of select="w:sdtContent/w:tbl[1]/w:tr[1]/w:tc[1]/w:tcPr"/>
                                         <w:p>
-                                            <xsl:copy-of select="w:sdtContent/w:tbl/w:tr/w:tc/w:p/w:pPr"/>
+                                            <xsl:copy-of select="w:sdtContent/w:tbl[1]/w:tr[1]/w:tc[1]/w:p[1]/w:pPr"/>
                                             
                                             <xsl:copy-of
                                             select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.xpathGenerateRuns(
@@ -980,11 +980,11 @@
                         </xsl:when>                     
                         <xsl:when test="w:sdtContent/w:tr">
                             <w:tr>
-                                <xsl:copy-of select="w:sdtContent/w:tr/w:trPr"/>
+                                <xsl:copy-of select="w:sdtContent/w:tr[1]/w:trPr"/>
                                 <w:tc>
-                                    <xsl:copy-of select="w:sdtContent/w:tr/w:trPr/w:tc/w:tcPr"/>
+                                    <xsl:copy-of select="w:sdtContent/w:tr[1]/w:tc[1]/w:tcPr"/>
                                     <w:p>
-                                        <xsl:copy-of select="w:sdtContent/w:tr/w:tc/w:p/w:pPr"/>
+                                        <xsl:copy-of select="w:sdtContent/w:tr[1]/w:tc[1]/w:p[1]/w:pPr"/>
                                         
                                         <xsl:copy-of
                                         select="java:org.docx4j.model.datastorage.BindingTraverserXSLT.xpathGenerateRuns(
@@ -1006,10 +1006,10 @@
                         <xsl:when test="w:sdtContent/w:tc">
                             <w:tc>
                                 <!--  preserve existing w:tcPr -->
-                                <xsl:copy-of select="w:sdtContent/w:tc/w:tcPr"/>
+                                <xsl:copy-of select="w:sdtContent/w:tc[1]/w:tcPr"/>
                                 <w:p>
                                     <!--  preserve existing w:pPr -->
-                                    <xsl:copy-of select="w:sdtContent/w:tc/w:p/w:pPr"/>
+                                    <xsl:copy-of select="w:sdtContent/w:tc[1]/w:p[1]/w:pPr"/>
                                     
                                     <!--  create runs -->
                                     <xsl:copy-of
@@ -1031,7 +1031,7 @@
                         <xsl:when test="w:sdtContent/w:p">
                             <w:p>
                                 <!--  preserve existing w:pPr -->
-                                <xsl:copy-of select="w:sdtContent/w:p/w:pPr"/>
+                                <xsl:copy-of select="w:sdtContent/w:p[1]/w:pPr"/>
                                 
                                 <!--  create runs -->
                                 <xsl:copy-of
