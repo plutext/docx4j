@@ -76,4 +76,5 @@ cd kyralaw-redline && uv run python eval/bench.py "$DATA" --redlines docx4j="$OU
 ```
 
 Add `--target mac` after `Compare` for the Mac target. The figures above are 17.3.9's, whose redlines were made with
-the same calls from a program of a few lines; the command is new in 17.3.10.
+the same calls from a program of a few lines; the command is new in 17.3.10. The command, run as above, gives the same
+figures on every test pair.
