@@ -40,6 +40,9 @@ Changes in Version 17.3.10
 - An equation structure one author inserted and another deleted (its `m:ctrlPr`'s `w:ins` holding a `w:del`, which Word writes) keeps the deletion: loading lost it, and the structure read as inserted. It is drawn deleted, in the deleter's colour, Accept All and Reject All remove it, each change resolves on its own, and no view of the text has it. `CT_RPrChange` takes the optional `w:del`.
 - An `mc:AlternateContent` in run properties whose branch gives a property twice is read as Word reads it in every part (styles, the defaults, headers, footnotes, numbering) and in a tracked change's original: the later wins and two `w:rFonts` merge. Outside the main document part the later `w:rFonts` had replaced the earlier, and a tracked original kept both copies (CR-091).
 
+### Inspector
+- When its element budget runs out while it reads the styles part, the inspector (`Inspect`) stops PARTIAL and lists what it did not inspect; it reported COMPLETE, having inspected nothing, so a document whose styles part alone was over the budget read as clean.
+
 ### Tracked changes
 - An emoji (Word's `w16se:symEx`, in a run's `mc:AlternateContent`) is text to `TrackedChanges`: an inserted, deleted or moved emoji's change had empty text, and an untracked emoji between two changes didn't keep them apart. `Texts.symExText` gives a `w16se:symEx`'s character.
 - A deleted emoji's text (its `mc:Fallback`) is `w:delText`, as Word writes it: `ManualRedline`, a broken move made a deletion and docx4j-diffx's deleted notes left `w:t`, and Reject All left `w:delText`.

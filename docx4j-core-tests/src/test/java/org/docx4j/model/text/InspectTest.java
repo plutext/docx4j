@@ -389,6 +389,34 @@ public class InspectTest {
 		assertEquals(Inspection.Status.COMPLETE, whole.status());
 	}
 
+	/**
+	 * The budget spent in the styles part, which the walk reads before the document: the inspection stops PARTIAL,
+	 * the document listed as not inspected. Until 17.3.10 it read COMPLETE, having inspected nothing, since the package
+	 * went on the walking stack only after its styles part was read.
+	 */
+	@Test
+	public void theElementsLimitStopsTheInspectionInTheStylesPart() throws Exception {
+		Doc d = new Doc();
+		d.p(hidden("HIDDEN"));
+		org.docx4j.wml.Styles styles = d.pkg.getMainDocumentPart().getStyleDefinitionsPart().getJaxbElement();
+		for (int n = 0; n < 300; n++) {
+			org.docx4j.wml.Style s = new org.docx4j.wml.Style();
+			s.setType("paragraph");
+			s.setStyleId("Many" + n);
+			org.docx4j.wml.Style.Name name = new org.docx4j.wml.Style.Name();
+			name.setVal("Many " + n);
+			s.setName(name);
+			styles.getStyle().add(s);
+		}
+		// fewer elements than the styles part alone has
+		Inspection i = Inspect.of(d.done(), new InspectRun(Inspect.MAX_FINDINGS, Inspect.MAX_PAYLOAD_BYTES, Inspect.MAX_TOTAL_BYTES, 200));
+		assertEquals(Inspection.Status.PARTIAL, i.status());
+		assertTrue(i.skipped().toString(), i.skipped().contains(new Inspection.Entry(Inspection.LIMIT_ELEMENTS, "|/word/document.xml|")));
+		Inspection whole = Inspect.of(d.pkg);
+		assertEquals(Inspection.Status.COMPLETE, whole.status());
+		assertEquals(1, of(whole, InspectFinding.TEXT_HIDDEN).size());
+	}
+
 	/** The skipped entries are listed to 1,000, and the rest counted. */
 	@Test
 	public void theSkippedEntriesAreBounded() throws Exception {

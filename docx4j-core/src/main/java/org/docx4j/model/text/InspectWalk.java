@@ -251,9 +251,15 @@ final class InspectWalk {
 	/** For an image finding: the pictures showing the part so far, its lines, and the first picture's raster copy. */
 	private final Map<String, Object[]> imageInfo = new HashMap<String, Object[]>();
 
+	/** Made to {@link #run()} at once: the package goes on the walking stack here, since reading its styles part can stop
+	 *  the inspection (the element budget), and a stop must find it there to list what was not inspected. */
 	InspectWalk(InspectPackage pkg, InspectRun run, int depth, Set<String> baseNeeds) {
 		this.pkg = pkg;
 		this.run = run;
+		// a global stop leaves this package on the stack, so that what it has not inspected is listed: pushed before
+		// the styles part below is read (until 17.3.10 it was pushed in run(), so a stop while reading it left the
+		// stack empty, and the inspection read COMPLETE having inspected nothing)
+		run.walking.addLast(pkg);
 		this.chain = pkg.chain;
 		this.depth = depth;
 		this.baseNeeds = new LinkedHashSet<String>(baseNeeds);
@@ -301,8 +307,7 @@ final class InspectWalk {
 	// --- the package --------------------------------------------------------------------------------
 
 	void run() {
-		// a global stop leaves this package on the stack, so that what it has not inspected is listed
-		run.walking.addLast(pkg);
+		// on the walking stack since the constructor
 		if (main != null) {
 			String ctype = pkg.contentType(main);
 			ctype = ctype == null ? "" : ctype;
