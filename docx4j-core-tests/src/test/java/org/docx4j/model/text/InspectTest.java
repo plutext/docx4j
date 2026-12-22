@@ -417,6 +417,70 @@ public class InspectTest {
 		assertEquals(1, of(whole, InspectFinding.TEXT_HIDDEN).size());
 	}
 
+	/** The package as these bytes, less some zip entries: parts its relationships name but the zip doesn't hold. */
+	private static WordprocessingMLPackage without(byte[] docx, String... entries) throws Exception {
+		Set<String> drop = new HashSet<String>(Arrays.asList(entries));
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		int dropped = 0;
+		try (java.util.zip.ZipInputStream in = new java.util.zip.ZipInputStream(new ByteArrayInputStream(docx));
+				java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(out)) {
+			for (java.util.zip.ZipEntry e; (e = in.getNextEntry()) != null; ) {
+				if (drop.contains(e.getName())) { dropped++; continue; }
+				zip.putNextEntry(new java.util.zip.ZipEntry(e.getName()));
+				in.transferTo(zip);
+				zip.closeEntry();
+			}
+		}
+		assertEquals("entries dropped", entries.length, dropped);
+		return WordprocessingMLPackage.load(new ByteArrayInputStream(out.toByteArray()));
+	}
+
+	/**
+	 * An OLE object whose binary, or embedded package, is missing from the zip: the object is still reported, and
+	 * the inspection is complete, since the binary is never inspected. It threw a PartContentMissingException
+	 * (core-ts check 83e), getBytes() having thrown for a part with no content since 17.3.8.
+	 */
+	@Test
+	public void anOleObjectWhosePartIsMissing() throws Exception {
+		Doc d = new Doc();
+		d.p(run("before"));
+		d.embed("/word/embeddings/inner.docx", new Doc().p(run("inner")).bytes());
+		org.docx4j.openpackaging.parts.WordprocessingML.OleObjectBinaryPart ole
+				= new org.docx4j.openpackaging.parts.WordprocessingML.OleObjectBinaryPart(new PartName("/word/embeddings/oleObject1.bin"));
+		ole.setBinaryData(new byte[] { 1, 2, 3, 4 });
+		String id = d.mdp.addTargetPart(ole).getId();
+		d.p("<w:r><w:object><o:OLEObject Type='Embed' ProgID='Package' ShapeID='_x0000_i2' DrawAspect='Icon' ObjectID='_2' r:id='"
+				+ id + "'/></w:object></w:r>");
+		WordprocessingMLPackage pkg = without(d.bytes(), "word/embeddings/inner.docx", "word/embeddings/oleObject1.bin");
+		Inspection i = Inspect.of(pkg);
+		assertEquals(i.skipped().toString(), Inspection.Status.COMPLETE, i.status());
+		assertEquals(2, of(i, InspectFinding.OBJECT_EMBEDDED).size());
+	}
+
+	/**
+	 * An altChunk whose part is missing from the zip, as HTML, MHT and a docx: each chunk is still reported, and is
+	 * skipped as unreadable, so the inspection is partial. It threw a PartContentMissingException (core-ts check 84e
+	 * to 84g).
+	 */
+	@Test
+	public void anAltChunkWhosePartIsMissing() throws Exception {
+		Doc d = new Doc();
+		d.p(run("before"));
+		d.chunk("/word/c1.htm", "text/html", "<html><body><p>chunk</p></body></html>".getBytes(StandardCharsets.UTF_8));
+		d.chunk("/word/c2.mht", "message/rfc822", ("MIME-Version: 1.0\r\nContent-Type: text/html\r\n\r\n<html><body>chunk</body></html>")
+				.getBytes(StandardCharsets.UTF_8));
+		d.chunk("/word/c3.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+				new Doc().p(run("inner")).bytes());
+		d.p(run("after"));
+		WordprocessingMLPackage pkg = without(d.bytes(), "word/c1.htm", "word/c2.mht", "word/c3.docx");
+		Inspection i = Inspect.of(pkg);
+		assertEquals(Inspection.Status.PARTIAL, i.status());
+		assertEquals(3, of(i, InspectFinding.ALTCHUNK).size());
+		for (String p : new String[] { "/word/c1.htm", "/word/c2.mht", "/word/c3.docx" }) {
+			assertTrue(i.skipped().toString(), i.skipped().contains(new Inspection.Entry(Inspection.UNREADABLE, "|" + p + "|")));
+		}
+	}
+
 	/** The skipped entries are listed to 1,000, and the rest counted. */
 	@Test
 	public void theSkippedEntriesAreBounded() throws Exception {

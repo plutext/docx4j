@@ -53,6 +53,7 @@ Changes in Version 17.3.10
 
 ### Inspector
 - When its element budget runs out while it reads the styles part, the inspector (`Inspect`) stops PARTIAL and lists what it did not inspect; it reported COMPLETE, having inspected nothing, so a document whose styles part alone was over the budget read as clean.
+- A document with an OLE object or an altChunk whose part is missing from the zip is inspected, not thrown on (`PartContentMissingException`, since 17.3.8): the object is still reported, and a missing chunk is listed as not inspected, so the inspection is partial.
 
 ### Tracked changes
 - An emoji (Word's `w16se:symEx`, in a run's `mc:AlternateContent`) is text to `TrackedChanges`: an inserted, deleted or moved emoji's change had empty text, and an untracked emoji between two changes didn't keep them apart. `Texts.symExText` gives a `w16se:symEx`'s character.

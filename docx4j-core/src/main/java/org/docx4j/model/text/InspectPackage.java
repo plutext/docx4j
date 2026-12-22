@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
+import org.docx4j.openpackaging.exceptions.PartContentMissingException;
 import org.docx4j.openpackaging.packages.OpcPackage;
 import org.docx4j.openpackaging.parts.CustomXmlDataStoragePart;
 import org.docx4j.openpackaging.parts.JaxbXmlPart;
@@ -211,10 +212,20 @@ final class InspectPackage {
 		}
 	}
 
-	/** A binary part's bytes, or null. */
+	/**
+	 * A binary part's bytes, or null. Null too for a part the package names but holds no content for (missing from the
+	 * zip), whose getBytes() throws a PartContentMissingException since 17.3.8: each caller reads null as nothing to
+	 * inspect, so a missing OLE binary leaves its object.embedded finding and a missing chunk is skipped as unreadable,
+	 * where the inspection threw (core-ts checks 83e and 84e to 84g).
+	 */
 	byte[] bytes(String name) {
 		Part p = parts.get(name);
-		return p instanceof BinaryPart ? ((BinaryPart) p).getBytes() : null;
+		if (!(p instanceof BinaryPart)) return null;
+		try {
+			return ((BinaryPart) p).getBytes();
+		} catch (PartContentMissingException e) {
+			return null;
+		}
 	}
 
 	/** The name of the relationships part of a part ({@code /} the package). */
