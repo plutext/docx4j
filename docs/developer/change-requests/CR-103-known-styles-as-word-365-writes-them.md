@@ -2,8 +2,8 @@
 
 Status: ACCEPTED 2026-12-23 (Jason: "D5 as recommended", the last open decision). D1-D4 decided by Jason on
 2026-12-22 (§4), answering four questions in docx4j-76 after round ks3; D6 and D5 decided 2026-12-23. Phase 0 (the
-Word rounds ks1-ks4) DONE 2026-12-22. Phases 1-3 DONE 2026-12-23 (§9), but for phase 2's Office-open check of the list
-styles. Phase 4 to come.
+Word rounds ks1-ks4) DONE 2026-12-22. Phases 1-3 DONE 2026-12-23 (§9), with phase 2's Office-open check (round
+cr103-ls). Phase 4 to come.
 
 Asked by Jason through docx4j-core-ts on 2026-12-22: "tell docx4j that KnownStyles.xml should switch to Word 365's
 form". The trigger was docx4j-ts-editor's Table Grid rounds. Then, in docx4j-76: "run one Word round on a docx4j
@@ -210,7 +210,18 @@ Asked in docx4j-76 on 2026-12-22, after round ks3 (Jason's answers quoted):
     definition through `NumberingDefinitionsPart.addAbstractListNumberingDefinition`, with a numbering part added if
     the package has none.
   - Tests: `KnownStylesTest` (6) and `KnownStyles1739Test` (1, the old set's 17.3.9 behaviour).
-  - The Office-open check of the list styles is not yet run.
+  - **The Office-open check, round cr103-ls** (Jason: "do the CR-103.2b round on the 13 list styles"; 2026-12-23,
+    Word 16.0.20326.20440, saved as docx, PDF and UTF-8 text). Two documents built with docx4j at d517fc0d3:
+    - ls1: each of the 13 list styles added to a new document, with a heading;
+    - ls2: the document's own lists 1-5, then List Bullet, List Number and 1 / a / i added (numIds 6, 7 and 8),
+      then a heading and the document's own list 3 again.
+    Both opened silently, with no repair. Word's saves keep every list at the numId docx4j gave it, each linked to
+    its style. Word numbers them as Word's own lists:
+    - List Bullet 1-5 bulleted, and List Number 1-5 each from 1;
+    - 1. / 1.1. / 1.1.1., 1) / a) / i), and Article I. / Section 1.01 / (a);
+    - the document's own lists untouched, its list 3 continuing at 33);
+    - the headings unnumbered.
+    Controls matched.
 - **Phase 3, 2026-12-23.** Tests that moved, each with its reason:
   - `DocumentDefaultsTest`: 22 → 24 half-points (12pt).
   - `ContinuousSectionColumnsTest`: the dropped break paragraph's space after, 200 → 160.
