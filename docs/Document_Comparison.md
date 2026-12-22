@@ -52,10 +52,12 @@ exit status is 0 when every redline was written, 1 when a comparison failed and 
 
 ### Reproducing the figures
 
-Get the dataset at the revision scored, and kyralaw-redline, whose scorer runs in its own environment through
-[uv](https://docs.astral.sh/uv/), at the commit used:
+Get docx4j-bundle from Maven Central (it runs on Java 11 or later), the dataset at the revision scored, and
+kyralaw-redline, whose scorer runs in its own environment through [uv](https://docs.astral.sh/uv/), at the commit
+used:
 
 ```sh
+curl -O https://repo1.maven.org/maven2/org/docx4j/docx4j-bundle/17.3.10/docx4j-bundle-17.3.10.jar
 hf download kyralaw/kyralaw-redline-bench --repo-type dataset \
   --revision 15e05ec5f189476ac8a4ea31e1f99b54ae438e7f --local-dir kyralaw-redline-bench
 DATA=$PWD/kyralaw-redline-bench
