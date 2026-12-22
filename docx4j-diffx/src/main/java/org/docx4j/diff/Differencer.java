@@ -492,18 +492,7 @@ public class Differencer {
 				org.docx4j.wml.R run = (org.docx4j.wml.R) o;
 				org.docx4j.wml.CTTrackChange revision;
 				if (deleted) {
-					List<Object> runContent = run.getContent();
-					for (int k = 0; k < runContent.size(); k++) {
-						Object c = runContent.get(k);
-						if (c instanceof jakarta.xml.bind.JAXBElement && ((jakarta.xml.bind.JAXBElement<?>) c).getValue() instanceof org.docx4j.wml.Text
-								&& "t".equals(((jakarta.xml.bind.JAXBElement<?>) c).getName().getLocalPart())) {
-							org.docx4j.wml.Text text = (org.docx4j.wml.Text) ((jakarta.xml.bind.JAXBElement<?>) c).getValue();
-							org.docx4j.wml.DelText delText = new org.docx4j.wml.DelText();
-							delText.setValue(text.getValue());
-							delText.setSpace(text.getSpace());
-							runContent.set(k, delText);
-						}
-					}
+					deleteText(run.getContent());
 					org.docx4j.wml.RunDel del = new org.docx4j.wml.RunDel();
 					del.getCustomXmlOrSmartTagOrSdt().add(run);
 					revision = del;
@@ -524,6 +513,30 @@ public class Differencer {
 				content.set(i, revision);
 			} else if (o instanceof org.docx4j.wml.ContentAccessor && !(o instanceof org.docx4j.wml.RunDel) && !(o instanceof org.docx4j.wml.RunIns)) {
 				markRuns(((org.docx4j.wml.ContentAccessor) o).getContent(), deleted, author, date);
+			}
+		}
+	}
+
+	/**
+	 * A deleted run's text become w:delText: its w:t, and those in each branch of an mc:AlternateContent in it (an
+	 * emoji's Fallback, which Word writes as w:delText in a deletion: round symex5, 2026-12-22).
+	 */
+	private static void deleteText(List<Object> runContent) {
+		for (int k = 0; k < runContent.size(); k++) {
+			Object c = runContent.get(k);
+			if (XmlUtils.unwrap(c) instanceof org.docx4j.mce.AlternateContent) {
+				org.docx4j.mce.AlternateContent ac = (org.docx4j.mce.AlternateContent) XmlUtils.unwrap(c);
+				for (org.docx4j.mce.AlternateContent.Choice choice : ac.getChoice()) deleteText(choice.getAny());
+				if (ac.getFallback() != null) deleteText(ac.getFallback().getAny());
+			} else if (c instanceof jakarta.xml.bind.JAXBElement ? ((jakarta.xml.bind.JAXBElement<?>) c).getValue() instanceof org.docx4j.wml.Text
+					&& "t".equals(((jakarta.xml.bind.JAXBElement<?>) c).getName().getLocalPart())
+					: c instanceof org.docx4j.wml.Text) {
+				// (a w:t in a branch is read as its @XmlRootElement class, not a JAXBElement)
+				org.docx4j.wml.Text text = (org.docx4j.wml.Text) XmlUtils.unwrap(c);
+				org.docx4j.wml.DelText delText = new org.docx4j.wml.DelText();
+				delText.setValue(text.getValue());
+				delText.setSpace(text.getSpace());
+				runContent.set(k, delText);
 			}
 		}
 	}

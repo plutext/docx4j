@@ -42,6 +42,7 @@ Changes in Version 17.3.10
 
 ### Tracked changes
 - An emoji (Word's `w16se:symEx`, in a run's `mc:AlternateContent`) is text to `TrackedChanges`: an inserted, deleted or moved emoji's change had empty text, and an untracked emoji between two changes didn't keep them apart. `Texts.symExText` gives a `w16se:symEx`'s character.
+- A deleted emoji's text (its `mc:Fallback`) is `w:delText`, as Word writes it: `ManualRedline`, a broken move made a deletion and docx4j-diffx's deleted notes left `w:t`, and Reject All left `w:delText`.
 
 ### PDF output
 - On Apache FOP 2.12 in place of the docx4j FO renderer (the module README's recipe), PDF output works again: in 17.3.9 every conversion failed with `NoClassDefFoundError: org/apache/fop/fonts/ExactAdvances`. The `-Papache-fop` build compiles again too.

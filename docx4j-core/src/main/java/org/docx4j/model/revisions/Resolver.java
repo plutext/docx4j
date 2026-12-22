@@ -32,6 +32,7 @@ import jakarta.xml.bind.JAXBElement;
 import org.docx4j.math.CTOMath;
 import org.docx4j.math.CTOMathPara;
 import org.docx4j.math.CTR;
+import org.docx4j.mce.AlternateContent;
 import org.docx4j.model.revisions.TrackedChange.FieldT;
 import org.docx4j.model.revisions.TrackedChange.GroupT;
 import org.docx4j.model.revisions.TrackedChange.HolderT;
@@ -720,16 +721,27 @@ final class Resolver {
 		for (Object item : items) {
 			Object v = Trees.unwrap(item);
 			if (v instanceof R) {
-				List<Object> content = ((R) v).getContent();
-				for (int i = 0; i < content.size(); i++) {
-					Object restored = restoredText(content.get(i));
-					if (restored != content.get(i)) {
-						content.set(i, restored);
-						Trees.setParent(restored, v);
-					}
-				}
+				restoreRunText(((R) v).getContent(), v);
 			} else if (Trees.revisionOf(item) == null) {
 				restoreText(Trees.runItems(v));
+			}
+		}
+	}
+
+	/** {@link #restoreText} in a run's content, and in each branch of an {@code mc:AlternateContent} in it (an emoji's Fallback). */
+	private static void restoreRunText(List<Object> content, Object parent) {
+		for (int i = 0; i < content.size(); i++) {
+			Object o = content.get(i);
+			if (Trees.unwrap(o) instanceof AlternateContent) {
+				AlternateContent ac = (AlternateContent) Trees.unwrap(o);
+				for (AlternateContent.Choice c : ac.getChoice()) restoreRunText(c.getAny(), c);
+				if (ac.getFallback() != null) restoreRunText(ac.getFallback().getAny(), ac.getFallback());
+				continue;
+			}
+			Object restored = restoredText(o);
+			if (restored != o) {
+				content.set(i, restored);
+				Trees.setParent(restored, parent);
 			}
 		}
 	}
@@ -748,30 +760,41 @@ final class Resolver {
 		return item;
 	}
 
-	/** Text become deleted text in every run under {@code items}. */
+	/**
+	 * Text become deleted text in every run under {@code items}, in the branches of an
+	 * {@code mc:AlternateContent} in a run too: an emoji's Fallback in a deletion is {@code w:delText}
+	 * in Word's save (round symex5, 2026-12-22).
+	 */
 	static void deleteText(List<Object> items) {
 		if (items == null) return;
 		for (Object item : items) {
 			Object v = Trees.unwrap(item);
 			if (v instanceof R) {
-				List<Object> content = ((R) v).getContent();
-				for (int i = 0; i < content.size(); i++) {
-					Object o = content.get(i);
-					Object ov = Trees.unwrap(o);
-					String name = Trees.name(o);
-					if ("t".equals(name) && ov instanceof Text) {
-						DelText d = new DelText();
-						d.setValue(((Text) ov).getValue());
-						d.setSpace(((Text) ov).getSpace());
-						d.setParent(v);
-						content.set(i, d);
-					} else if ("instrText".equals(name) && ov instanceof Text) {
-						JAXBElement<Text> d = WML.createRDelInstrText((Text) ov);
-						content.set(i, d);
-					}
-				}
+				deleteRunText(((R) v).getContent(), v);
 			} else if (Trees.revisionOf(item) == null) {
 				deleteText(Trees.runItems(v));
+			}
+		}
+	}
+
+	private static void deleteRunText(List<Object> content, Object parent) {
+		for (int i = 0; i < content.size(); i++) {
+			Object o = content.get(i);
+			Object ov = Trees.unwrap(o);
+			String name = Trees.name(o);
+			if (ov instanceof AlternateContent) {
+				AlternateContent ac = (AlternateContent) ov;
+				for (AlternateContent.Choice c : ac.getChoice()) deleteRunText(c.getAny(), c);
+				if (ac.getFallback() != null) deleteRunText(ac.getFallback().getAny(), ac.getFallback());
+			} else if ("t".equals(name) && ov instanceof Text) {
+				DelText d = new DelText();
+				d.setValue(((Text) ov).getValue());
+				d.setSpace(((Text) ov).getSpace());
+				d.setParent(parent);
+				content.set(i, d);
+			} else if ("instrText".equals(name) && ov instanceof Text) {
+				JAXBElement<Text> d = WML.createRDelInstrText((Text) ov);
+				content.set(i, d);
 			}
 		}
 	}

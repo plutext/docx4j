@@ -216,6 +216,39 @@ public class InsertedAndDeletedContentTest {
 		assertEquals(0, count(XmlUtils.marshaltoString(older.getMainDocumentPart().getFootnotesPart().getContents(), true, false), "<w:del "));
 	}
 
+	/**
+	 * An emoji in a deleted note: Word writes it as mc:AlternateContent in the run (round symex1), and the Fallback of
+	 * a deleted one as w:delText (round symex5, 2026-12-22).  Until 17.3.10 the composed note's emoji kept its w:t.
+	 */
+	@Test
+	public void aDeletedNotesEmojiIsDeletedText() throws Exception {
+		String emoji = "<w:r><mc:AlternateContent><mc:Choice Requires=\"w16se\"><w16se:symEx w16se:font=\"Segoe UI Emoji\" w16se:char=\"1F600\"/>"
+				+ "</mc:Choice><mc:Fallback><w:t>\uD83D\uDE00</w:t></mc:Fallback></mc:AlternateContent></w:r>";
+		WordprocessingMLPackage older = withFootnoteContent(t(" Nota of the older, one."), t(" Nota of the older, two ") + emoji);
+		WordprocessingMLPackage newer = withFootnotes("Nota of the newer.");
+		Differencer d = new Differencer();
+		redline(d, body(FIRST), body(FIRST, noteParagraph(2)), newer.getMainDocumentPart().getRelationshipsPart(), older.getMainDocumentPart().getRelationshipsPart());
+		d.addComposedParts(newer);
+		String note = noteXml(newer, 1);
+		assertEquals(note, 1, count(note, "<mc:Fallback>\\s*<w:delText[^>]*>\uD83D\uDE00</w:delText>\\s*</mc:Fallback>"));
+		assertEquals(note, 0, count(note, "<w:t[ >]"));
+	}
+
+	/** A package whose footnotes hold this run content, after each one's w:footnoteRef */
+	private static WordprocessingMLPackage withFootnoteContent(String... runs) throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		FootnotesPart part = new FootnotesPart();
+		CTFootnotes footnotes = new CTFootnotes();
+		for (int i = 0; i < runs.length; i++) {
+			footnotes.getFootnote().add((CTFtnEdn) XmlUtils.unwrap(XmlUtils.unmarshalString("<w:footnote " + NS
+					+ " xmlns:w16se=\"http://schemas.microsoft.com/office/word/2015/wordml/symex\" w:id=\"" + (i + 1) + "\"><w:p><w:r><w:footnoteRef/></w:r>"
+					+ runs[i] + "</w:p></w:footnote>", org.docx4j.jaxb.Context.jc, CTFtnEdn.class)));
+		}
+		part.setJaxbElement(footnotes);
+		pkg.getMainDocumentPart().addTargetPart(part);
+		return pkg;
+	}
+
 	/** The newer document has no notes part: one is made for the composed note, with the two separator notes */
 	@Test
 	public void aNoteComposedIntoAPackageWithNoNotesPart() throws Exception {

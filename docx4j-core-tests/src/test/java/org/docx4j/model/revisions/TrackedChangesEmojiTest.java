@@ -19,6 +19,10 @@
 package org.docx4j.model.revisions;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.time.Instant;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,9 +54,13 @@ public class TrackedChangesEmojiTest {
 
 	/** Word's emoji run (symex1, s03's save): a w16se:symEx for each code, and a Fallback of {@code fallbackTag} holding {@code fallback}. */
 	private static String emoji(String codes, String fallbackTag, String fallback) {
+		return emoji(RPR, codes, fallbackTag, fallback);
+	}
+
+	private static String emoji(String rPr, String codes, String fallbackTag, String fallback) {
 		StringBuilder choice = new StringBuilder();
 		for (String code : codes.split(" ")) choice.append("<w16se:symEx w16se:font=\"Segoe UI Emoji\" w16se:char=\"").append(code).append("\"/>");
-		return "<w:r>" + RPR + "<mc:AlternateContent><mc:Choice Requires=\"w16se\">" + choice + "</mc:Choice><mc:Fallback><w:"
+		return "<w:r>" + rPr + "<mc:AlternateContent><mc:Choice Requires=\"w16se\">" + choice + "</mc:Choice><mc:Fallback><w:"
 				+ fallbackTag + ">" + fallback + "</w:" + fallbackTag + "></mc:Fallback></mc:AlternateContent></w:r>";
 	}
 
@@ -75,6 +83,15 @@ public class TrackedChangesEmojiTest {
 			pkg.getMainDocumentPart().getContent().add((P) XmlUtils.unmarshalString(p, Context.jc, P.class));
 		}
 		return pkg;
+	}
+
+	private static String bodyXml(WordprocessingMLPackage pkg) {
+		return XmlUtils.marshaltoString(pkg.getMainDocumentPart().getJaxbElement(), true, false);
+	}
+
+	/** An emoji's Fallback in the body, as {@code w:t} or {@code w:delText}. */
+	private static boolean fallback(String xml, String tag) {
+		return xml.matches("(?s).*<mc:Fallback><w:" + tag + "( [^>]*)?>" + EMOJI + "</w:" + tag + "></mc:Fallback>.*");
 	}
 
 	private static List<String> texts(WordprocessingMLPackage pkg) {
@@ -132,4 +149,30 @@ public class TrackedChangesEmojiTest {
 		assertEquals("[ADDED a, ADDED b]", texts(pkg).toString());
 	}
 
+	// --- an emoji's Fallback in a deletion is w:delText, out of one w:t (round symex5, 2026-12-22) ---------------
+
+	@Test
+	public void aRejectedDeletionsEmojiFallbackIsText() throws Exception {
+		// Word's form of a deleted emoji (symex5's re-save) rejected: the Fallback is w:t, as an untracked emoji's (E0)
+		WordprocessingMLPackage pkg = pkg(wrap("del", 1, "Probe A", emoji("1F600", "delText", EMOJI)));
+		TrackedChanges.rejectAll(pkg);
+		String xml = bodyXml(pkg);
+		assertTrue(xml, fallback(xml, "t"));
+		assertFalse(xml, xml.contains("delText"));
+		assertEquals("[]", texts(pkg).toString());
+	}
+
+	@Test
+	public void aStruckEmojiBecomesDeletedText() throws Exception {
+		// a manual redline's deletion of an emoji: Word's save of a deleted emoji has its Fallback as w:delText
+		// (symex5 E2, E4, E7), where docx4j left the w:t until 17.3.10
+		String struck = emoji("<w:rPr>" + FONTS + "<w:strike/></w:rPr>", "1F600", "t", EMOJI);
+		WordprocessingMLPackage pkg = pkg(struck);
+		ManualRedline.toTrackedChanges(pkg, new ManualRedlineOptions().date(Instant.parse("2026-12-22T00:00:00Z")));
+		String xml = bodyXml(pkg);
+		assertTrue(xml, xml.contains("<w:del "));
+		assertTrue(xml, fallback(xml, "delText"));
+		assertFalse(xml, fallback(xml, "t"));
+		assertEquals("[DELETED " + EMOJI + "]", texts(pkg).toString());
+	}
 }
