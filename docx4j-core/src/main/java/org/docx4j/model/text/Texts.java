@@ -215,6 +215,17 @@ public final class Texts {
 				.replaceAll("[\\s\\p{Z}*_\\\\{}$]", "");
 	}
 
+	/**
+	 * A {@code w16se:symEx}'s character (Word's emoji; WD REQ-601), as the text model gives it: the code
+	 * point its {@code w16se:char} gives in hex, in either case and with leading zeros; empty where the
+	 * value names no character (missing, empty, not hex, a surrogate or past 10FFFF).
+	 *
+	 * @since 17.3.10
+	 */
+	public static String symExText(org.docx4j.w15symex.CTSymEx symEx) {
+		return symEx == null ? "" : Extractor.symExText(symEx);
+	}
+
 	private static String rId(WordprocessingMLPackage pkg, Part part) {
 		if (pkg == null || pkg.getMainDocumentPart() == null) return part.getPartName().getName();
 		RelationshipsPart rels = pkg.getMainDocumentPart().getRelationshipsPart(false);

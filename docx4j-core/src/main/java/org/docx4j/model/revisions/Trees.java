@@ -264,6 +264,18 @@ final class Trees {
 			String s = ((org.docx4j.math.CTText) v).getValue();
 			return s == null ? "" : s;
 		}
+		if (v instanceof org.docx4j.w15symex.CTSymEx) return org.docx4j.model.text.Texts.symExText((org.docx4j.w15symex.CTSymEx) v);
+		if (v instanceof AlternateContent) {
+			// Word's emoji (w16se:symEx in a Choice, its character as text in the Fallback): the branch Word reads
+			StringBuilder sb = null;
+			for (Object o : McSelection.select(McPurpose.TEXT, (AlternateContent) v)) {
+				String s = itemText(o);
+				if (s == null) continue;
+				if (sb == null) sb = new StringBuilder();
+				sb.append(s);
+			}
+			return sb == null ? null : sb.toString();
+		}
 		return null;
 	}
 
