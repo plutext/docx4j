@@ -14,8 +14,8 @@ import org.junit.Test;
 import org.w3c.dom.Element;
 
 /**
- * Paragraph borders and shading that come from the paragraph's style (Word's
- * default Title style has a bottom border) are grouped into a container like
+ * Paragraph borders and shading that come from the paragraph's style (Word 2010's
+ * Title style had a bottom border) are grouped into a container like
  * direct ones; and a border's w:space becomes padding (CR-001 §6.6 item 17).
  */
 public class ContainerizationStyleBordersTest {
@@ -24,7 +24,16 @@ public class ContainerizationStyleBordersTest {
 
 	@Test
 	public void titleStyleBorderIsContainerized() throws Exception {
-		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage(); // Word's default styles, Title has w:pBdr
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		// Word 2010's Title border, which docx4j's default styles had until 17.3.10 (Word 365's Title has none; CR-103)
+		CTBorder bottom = new CTBorder();
+		bottom.setVal(STBorder.SINGLE);
+		bottom.setSz(java.math.BigInteger.valueOf(8));
+		bottom.setSpace(java.math.BigInteger.valueOf(4));
+		bottom.setColor("4F81BD");
+		org.docx4j.wml.PPrBase.PBdr pBdr = new org.docx4j.wml.PPrBase.PBdr();
+		pBdr.setBottom(bottom);
+		pkg.getMainDocumentPart().getStyleDefinitionsPart().getStyleById("Title").getPPr().setPBdr(pBdr);
 		pkg.getMainDocumentPart().setJaxbElement((Document)XmlUtils.unmarshalString(
 				"<w:document " + W + "><w:body>"
 				+ "<w:p><w:r><w:t>plain</w:t></w:r></w:p>"

@@ -293,7 +293,8 @@ public class PropertyResolver {
 
 	/**
 	 * A resolver over the package's styles part.  Where the package has none, this constructor ADDS docx4j's default
-	 * styles part to it (which states Word 2010's document defaults), as it always has; a reader, which mustn't
+	 * styles part to it (which states Word 365's document defaults, since 17.3.10, and Word 2010's until then;
+	 * CR-103), as it always has; a reader, which mustn't
 	 * change the package it reads, uses {@link MainDocumentPart#getPropertyResolver()} instead, which since 17.3.9
 	 * adds nothing (CR-085 D3).
 	 */
@@ -1814,16 +1815,70 @@ public class PropertyResolver {
     	java.util.Map<String, org.docx4j.wml.Style> knownStyles
     		= StyleDefinitionsPart.getKnownStyles(); // NB KnownStyles.xml, not those in docx!
 
-    	org.docx4j.wml.Style s = knownStyles.get(styleId);
+    	org.docx4j.wml.Style known = knownStyles.get(styleId);
 
-    	if (s==null) {
+    	if (known==null) {
     		log.error("Unknown style: " + styleId);
     		return false;
     	}
 
+    	// A copy: the known style is docx4j's, shared by every document (until 17.3.10 it was added itself, so an
+    	// edit to it in one document changed it for every document that activated it later; CR-103)
+    	org.docx4j.wml.Style s = XmlUtils.deepCopy(known);
+    	addKnownList(s);
+
     	return activateStyle(s, false);
     		// false -> don't replace an existing live style with a template
 
+    }
+
+    /**
+     * A known list style (List Bullet 1-5, List Number 1-5, the list styles 1 / 1.1 / 1.1.1, 1 / a / i and
+     * Article / Section) brings its list, as Word adds it when such a style is first used: a copy of its list
+     * definition from {@link StyleDefinitionsPart#getKnownNumbering()}, added to the package's numbering part (which is
+     * added if the package has none) at the next free abstractNumId and numId, and the style's numPr given that numId.
+     * Nothing where there is no KnownNumbering.xml beside KnownStyles.xml (docx4j-17.3.9/'s styles), as until 17.3.10.
+     * CR-103.
+     */
+    private void addKnownList(org.docx4j.wml.Style s) {
+
+    	if (s.getPPr()==null || s.getPPr().getNumPr()==null || s.getPPr().getNumPr().getNumId()==null
+    			|| s.getPPr().getNumPr().getNumId().getVal()==null) {
+    		return;
+    	}
+    	org.docx4j.wml.Numbering known = StyleDefinitionsPart.getKnownNumbering();
+    	if (known==null || wordMLPackage==null || wordMLPackage.getMainDocumentPart()==null) {
+    		return;
+    	}
+    	BigInteger knownNumId = s.getPPr().getNumPr().getNumId().getVal();
+    	org.docx4j.wml.Numbering.Num num = null;
+    	for (org.docx4j.wml.Numbering.Num n : known.getNum()) {
+    		if (knownNumId.equals(n.getNumId())) num = n;
+    	}
+    	org.docx4j.wml.Numbering.AbstractNum abstractNum = null;
+    	if (num!=null && num.getAbstractNumId()!=null) {
+    		for (org.docx4j.wml.Numbering.AbstractNum a : known.getAbstractNum()) {
+    			if (num.getAbstractNumId().getVal().equals(a.getAbstractNumId())) abstractNum = a;
+    		}
+    	}
+    	if (abstractNum==null) {
+    		log.warn("Known style " + s.getStyleId() + " names list " + knownNumId + ", which KnownNumbering.xml doesn't define; its numId is left as it is");
+    		return;
+    	}
+    	try {
+    		MainDocumentPart main = wordMLPackage.getMainDocumentPart();
+    		NumberingDefinitionsPart ndp = main.getNumberingDefinitionsPart();
+    		if (ndp==null) {
+    			ndp = new NumberingDefinitionsPart();
+    			ndp.setJaxbElement(Context.getWmlObjectFactory().createNumbering());
+    			main.addTargetPart(ndp);
+    		}
+    		org.docx4j.wml.Numbering.Num added = ndp.addAbstractListNumberingDefinition(XmlUtils.deepCopy(abstractNum));
+    		s.getPPr().getNumPr().getNumId().setVal(added.getNumId());
+    		numberingDefinitionsPart = ndp;
+    	} catch (org.docx4j.openpackaging.exceptions.InvalidFormatException e) {
+    		log.error("Known style " + s.getStyleId() + ": its list couldn't be added: " + e.getMessage(), e);
+    	}
     }
 
     /**

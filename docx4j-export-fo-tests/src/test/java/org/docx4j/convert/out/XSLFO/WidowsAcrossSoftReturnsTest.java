@@ -61,7 +61,7 @@ public class WidowsAcrossSoftReturnsTest extends AbstractXSLFOTest {
 		}
 		body.append("<w:p>").append(PPR).append("<w:r><w:t>Entry text</w:t></w:r><w:r><w:br/></w:r></w:p>");
 		body.append("<w:p>").append(PPR).append("<w:r><w:t>After the entry</w:t></w:r></w:p>");
-		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		WordprocessingMLPackage pkg = Styles1739.createPackage(); // docx4j 17.3.9's styles, as measured (CR-103)
 		pkg.getMainDocumentPart().setJaxbElement((Document) XmlUtils.unmarshalString(
 				"<w:document " + W + "><w:body>" + body
 				+ "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"4000\"/>"

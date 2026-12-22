@@ -92,7 +92,8 @@ public class ParagraphMarkRunSizeTest {
 
 	/**
 	 * The paragraph mark is 24pt and the only run with a {@code w:rPr} is too, so the
-	 * block takes 24pt - but the run with no {@code w:rPr} keeps the default 11pt.
+	 * block takes 24pt - but the run with no {@code w:rPr} keeps the default 12pt (Word 365's, since 17.3.10;
+	 * 11pt until then, CR-103).
 	 */
 	@Test
 	public void aRunWithNoRPrKeepsTheStyleChainSize() throws Exception {
@@ -106,7 +107,7 @@ public class ParagraphMarkRunSizeTest {
 			// the dominant run sizes the block's lines, as Word sizes them
 			assertEquals("block", "24.0pt", b.getAttribute("font-size"));
 			// but the sizeless run is not resized with it
-			assertEquals("sizeless run", "11.0pt", effectiveSize(b, "plain"));
+			assertEquals("sizeless run", "12.0pt", effectiveSize(b, "plain"));
 			assertEquals("sized run", "24.0pt", effectiveSize(b, "BIG"));
 		}
 	}
@@ -146,13 +147,13 @@ public class ParagraphMarkRunSizeTest {
 			org.w3c.dom.Document doc = fo(body, flag);
 			Element b = block(doc, "one");
 			assertTrue("no block", b!=null);
-			assertEquals("11.0pt", b.getAttribute("font-size"));
-			assertEquals("11.0pt", effectiveSize(b, "two"));
+			assertEquals("12.0pt", b.getAttribute("font-size")); // the default: Word 365's since 17.3.10 (CR-103)
+			assertEquals("12.0pt", effectiveSize(b, "two"));
 			NodeList nl = b.getElementsByTagNameNS(FO, "inline");
 			for (int i = 0; i < nl.getLength(); i++) {
 				String v = ((Element) nl.item(i)).getAttribute("font-size");
 				assertTrue("an unnecessary font-size was added: " + v,
-						v==null || v.length()==0 || "11.0pt".equals(v));
+						v==null || v.length()==0 || "12.0pt".equals(v));
 			}
 		}
 	}

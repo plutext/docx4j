@@ -153,7 +153,7 @@ public class ContinuousSectionColumnsTest extends AbstractXSLFOTest {
 	@Test
 	public void anEmptyBreakParagraphStillSpacesTheBoundary() throws Exception {
 		for (int[] c : new int[][] { { 240, 0 }, { 0, 240 } }) { // the empty paragraph's before/after (twips), the expected excess retained on the columns' first block
-			WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+			WordprocessingMLPackage pkg = Styles1739.createPackage(); // docx4j 17.3.9's styles, as measured (CR-103)
 			pkg.getMainDocumentPart().setJaxbElement((Document) XmlUtils.unmarshalString(
 					"<w:document " + W + "><w:body>"
 					+ "<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"240\"/></w:pPr><w:r><w:t>END of the one-column part</w:t></w:r></w:p>"

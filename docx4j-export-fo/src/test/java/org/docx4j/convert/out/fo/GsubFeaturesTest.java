@@ -92,6 +92,18 @@ public class GsubFeaturesTest {
 	}
 
 	private static WordprocessingMLPackage pkg(String runs) throws Exception {
+		WordprocessingMLPackage pkg = word365Defaults(runs);
+		// the runs over document defaults that ask for no ligatures and no kerning, as docx4j's did until 17.3.10;
+		// Word 365's, which createPackage()'s are since (CR-103), ask for standard contextual ligatures and kern from
+		// 1pt (wordsDefaultsAskForLigatures)
+		org.docx4j.wml.RPr defaults = pkg.getMainDocumentPart().getStyleDefinitionsPart().getJaxbElement().getDocDefaults().getRPrDefault().getRPr();
+		defaults.setLigatures(null);
+		defaults.setKern(null);
+		return pkg;
+	}
+
+	/** The runs in a createPackage() document, with its document defaults as they are: Word 365's (CR-103) */
+	private static WordprocessingMLPackage word365Defaults(String runs) throws Exception {
 		String xml = "<w:document " + W + " " + W14 + "><w:body><w:p>" + runs + "</w:p>"
 				+ "<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/>"
 				+ "<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/>"
@@ -102,11 +114,27 @@ public class GsubFeaturesTest {
 	}
 
 	private static org.w3c.dom.Document fo(String runs, int flags) throws Exception {
-		FOSettings settings = new FOSettings(pkg(runs));
+		return fo(pkg(runs), flags);
+	}
+
+	private static org.w3c.dom.Document fo(WordprocessingMLPackage pkg, int flags) throws Exception {
+		FOSettings settings = new FOSettings(pkg);
 		settings.setApacheFopMime(FOSettings.INTERNAL_FO_MIME);
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
 		Docx4J.toFO(settings, baos, flags);
 		return XmlUtils.getNewDocumentBuilder().parse(new ByteArrayInputStream(baos.toByteArray()));
+	}
+
+	/**
+	 * createPackage()'s document defaults are Word 365's since 17.3.10 (CR-103), which ask for standard contextual
+	 * ligatures: a run that asks nothing of its own gets no delta; one asking for none still does.
+	 */
+	@Test
+	public void wordsDefaultsAskForLigatures() throws Exception {
+		Docx4jProperties.setProperty("docx4j.convert.out.fo.gsubFeatures", "true");
+		org.w3c.dom.Document doc = fo(word365Defaults(run("", "plain office") + run(lig("none"), "none office")), Docx4J.FLAG_NONE);
+		assertNull(delta(span(doc, "plain office")));
+		assertEquals(NO_LIGA, delta(span(doc, "none office")));
 	}
 
 	/**

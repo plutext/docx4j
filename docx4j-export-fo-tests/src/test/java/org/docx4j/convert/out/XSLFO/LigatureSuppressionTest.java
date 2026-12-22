@@ -56,7 +56,7 @@ public class LigatureSuppressionTest extends AbstractXSLFOTest {
 			+ "<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\"/></w:sectPr>";
 
 	private static WordprocessingMLPackage pkg(String runs) throws Exception {
-		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		WordprocessingMLPackage pkg = Styles1739.createPackage(); // docx4j 17.3.9's styles, as measured (CR-103)
 		pkg.getMainDocumentPart().setJaxbElement((Document)XmlUtils.unmarshalString(
 				"<w:document " + W + " " + W14 + "><w:body><w:p>" + runs + "</w:p>"
 				+ SECT_PR + "</w:body></w:document>"));
@@ -209,6 +209,31 @@ public class LigatureSuppressionTest extends AbstractXSLFOTest {
 					+ Integer.toHexString(c), c >= 0xE000 && c <= 0xF8FF);
 		}
 		assertTrue(painted.contains("attention"));
+	}
+
+	/**
+	 * A createPackage() document as it is since 17.3.10 (CR-103): Word 365's document defaults, which ask for standard
+	 * contextual ligatures, so FOP's "ti" and "tt" ligatures are drawn in Carlito, as Word draws Calibri's. The PDF's
+	 * text must still be the document's: each ligature's letters, not a private-use code point.
+	 */
+	@Test
+	public void word365DefaultsKeepTheTextInThePdf() throws Exception {
+		assumeTrueTypeCalibri();
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		pkg.getMainDocumentPart().setJaxbElement((Document)XmlUtils.unmarshalString(
+				"<w:document " + W + " " + W14 + "><w:body><w:p>" + run("", "attention notification institution") + "</w:p>"
+				+ SECT_PR + "</w:body></w:document>"));
+		ByteArrayOutputStream pdf = new ByteArrayOutputStream();
+		Docx4J.toPDF(pkg, pdf);
+		String text;
+		try (org.apache.pdfbox.pdmodel.PDDocument doc = org.apache.pdfbox.Loader.loadPDF(pdf.toByteArray())) {
+			text = new org.apache.pdfbox.text.PDFTextStripper().getText(doc);
+		}
+		assertTrue(text, text.contains("attention notification institution"));
+		for (int i = 0; i < text.length(); i++) {
+			char c = text.charAt(i);
+			assertFalse("a private-use code point in the PDF's text: U+" + Integer.toHexString(c), c >= 0xE000 && c <= 0xF8FF);
+		}
 	}
 
 	/** Every declared font-family the FO uses must be declared to FOP. */

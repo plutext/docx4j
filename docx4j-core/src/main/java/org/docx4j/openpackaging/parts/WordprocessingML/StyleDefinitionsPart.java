@@ -28,10 +28,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.Unmarshaller;
 
+import org.docx4j.Docx4jProperties;
 import org.docx4j.XmlUtils;
 import org.docx4j.jaxb.Context;
 import org.docx4j.jaxb.McIgnorableNamespaceDeclarator;
@@ -95,7 +95,13 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
     }
 	
 	// A variety of pre-defined styles, available for use in a StyleDefinitionsPart.
-	private static java.util.Map<String, org.docx4j.wml.Style>  knownStyles = null;
+	private static volatile java.util.Map<String, org.docx4j.wml.Style>  knownStyles = null;
+
+	// The list definitions KnownStyles' list styles bring (KnownNumbering.xml beside KnownStyles.xml), or null (CR-103)
+	private static org.docx4j.wml.Numbering knownNumbering = null;
+
+	private static final String KNOWN_STYLES_PROPERTY = "docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart.KnownStyles";
+	private static final String KNOWN_STYLES_DEFAULT = "org/docx4j/openpackaging/parts/WordprocessingML/KnownStyles.xml";
 	
 	// private PropertyResolver propertyResolver;
 	
@@ -168,39 +174,61 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
     	return unmarshal( is );    // side-effect is to set jaxbElement 	
     }
     
-    private static void initKnownStyles() {
+    /**
+     * KnownStyles.xml (the property's resource, else docx4j's), and the KnownNumbering.xml beside it, if there is one
+     * (CR-103: a folder is a set, so docx4j-17.3.9/'s KnownStyles.xml, which has none, brings no list definitions).
+     */
+    private static synchronized void initKnownStyles() {
 
-//    	Throwable t = new Throwable();
-//    	t.printStackTrace();
-    	
-		java.io.InputStream is = null;
+		if (knownStyles!=null) return; // another thread's
 		try {
-			is = ResourceUtils.getResourceViaProperty("docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart.KnownStyles",
-					"org/docx4j/openpackaging/parts/WordprocessingML/KnownStyles.xml");						
-			
-			JAXBContext jc = Context.jc;
-			Unmarshaller u = jc.createUnmarshaller();			
+			String path = Docx4jProperties.getProperty(KNOWN_STYLES_PROPERTY, KNOWN_STYLES_DEFAULT);
+			java.io.InputStream is = ResourceUtils.getResourceIfPresent(path);
+			if (is==null) {
+				log.warn("Property " + KNOWN_STYLES_PROPERTY + " resolved to missing resource " + path + "; using " + KNOWN_STYLES_DEFAULT);
+				path = KNOWN_STYLES_DEFAULT;
+				is = ResourceUtils.getResource(path);
+			}
+
+			Unmarshaller u = Context.jc.createUnmarshaller();
 			u.setEventHandler(new org.docx4j.jaxb.JaxbValidationEventHandler());
 
-			org.docx4j.wml.Styles styles = (org.docx4j.wml.Styles)u.unmarshal( is );			
-			
-			knownStyles = new java.util.HashMap<String, org.docx4j.wml.Style>();
-			
-			for ( org.docx4j.wml.Style s : styles.getStyle() ) {				
-				knownStyles.put(s.getStyleId(), s);				
+			org.docx4j.wml.Styles styles;
+			try {
+				styles = (org.docx4j.wml.Styles)u.unmarshal( is );
+			} finally {
+				is.close();
 			}
-			
+
+			java.util.Map<String, org.docx4j.wml.Style> map = new java.util.HashMap<String, org.docx4j.wml.Style>();
+			for ( org.docx4j.wml.Style s : styles.getStyle() ) {
+				map.put(s.getStyleId(), s);
+			}
+
+			String numberingPath = path.substring(0, path.lastIndexOf('/') + 1) + "KnownNumbering.xml";
+			java.io.InputStream nis = ResourceUtils.getResourceIfPresent(numberingPath);
+			if (nis==null) {
+				log.debug("No " + numberingPath + ": activating a list style adds no list definition");
+			} else {
+				try {
+					Object o = u.unmarshal(nis);
+					knownNumbering = (org.docx4j.wml.Numbering)XmlUtils.unwrap(o);
+				} finally {
+					nis.close();
+				}
+			}
+
+			knownStyles = map; // last: a reader that sees it sees knownNumbering
+
 		} catch (Exception e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		}    		
-    	
-		
+			log.error("KnownStyles.xml could not be read: " + e.getMessage(), e);
+		}
     }
 
 	/**
 	 * Returns a map of styles defined in docx4j's KnownStyles.xml
-	 * (not styles defined in your pkg)
+	 * (not styles defined in your pkg).  The styles are docx4j's, shared by every document: to use one, add a copy,
+	 * as {@code PropertyResolver.activateStyle} does since 17.3.10.
 	 * @return
 	 */
 	public static java.util.Map<String, org.docx4j.wml.Style> getKnownStyles() {
@@ -208,6 +236,21 @@ public final class StyleDefinitionsPart extends JaxbXmlPartXPathAware<Styles> {
 			initKnownStyles();
 		}
 		return knownStyles;
+	}
+
+	/**
+	 * The list definitions KnownStyles.xml's list styles bring (List Bullet 1-5, List Number 1-5, and the list styles
+	 * 1 / 1.1 / 1.1.1, 1 / a / i and Article / Section): docx4j's KnownNumbering.xml, from the folder KnownStyles.xml
+	 * was read from, whose w:num numIds those styles' w:numPr name.  Null where that folder has none (docx4j's
+	 * docx4j-17.3.9/ styles, or KnownStyles.xml of your own without one).  docx4j's, shared: copy what you use.
+	 *
+	 * @since 17.3.10
+	 */
+	public static org.docx4j.wml.Numbering getKnownNumbering() {
+		if (knownStyles==null) {
+			initKnownStyles();
+		}
+		return knownNumbering;
 	}
     
 	

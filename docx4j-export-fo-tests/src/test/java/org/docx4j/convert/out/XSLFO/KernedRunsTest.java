@@ -35,7 +35,7 @@ public class KernedRunsTest {
 	}
 
 	private static org.w3c.dom.Document fo(int flags) throws Exception {
-		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		WordprocessingMLPackage pkg = Styles1739.createPackage(); // docx4j 17.3.9's styles, as measured (CR-103)
 		pkg.getMainDocumentPart().setJaxbElement((Document)XmlUtils.unmarshalString(
 				"<w:document " + W + "><w:body>"
 				+ "<w:p>" + run("plain", 24, null) + run("below", 24, 28) + run("at", 28, 28) + run("above", 56, 28) + run("off", 24, 0) + "</w:p>"

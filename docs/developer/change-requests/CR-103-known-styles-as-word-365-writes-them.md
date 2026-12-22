@@ -2,7 +2,8 @@
 
 Status: ACCEPTED 2026-12-23 (Jason: "D5 as recommended", the last open decision). D1-D4 decided by Jason on
 2026-12-22 (§4), answering four questions in docx4j-76 after round ks3; D6 and D5 decided 2026-12-23. Phase 0 (the
-Word rounds ks1-ks4) DONE 2026-12-22.
+Word rounds ks1-ks4) DONE 2026-12-22. Phases 1-3 DONE 2026-12-23 (§9), but for phase 2's Office-open check of the list
+styles. Phase 4 to come.
 
 Asked by Jason through docx4j-core-ts on 2026-12-22: "tell docx4j that KnownStyles.xml should switch to Word 365's
 form". The trigger was docx4j-ts-editor's Table Grid rounds. Then, in docx4j-76: "run one Word round on a docx4j
@@ -45,7 +46,7 @@ Word does.
 
 | File | Now | Users |
 | --- | --- | --- |
-| `styles.xml` | 31 styles, UTF-16. docDefaults: 11pt theme minor font, 10pt after, line 276. docx4j's 267-entry latentStyles with 10 exceptions, hidden by default. | `StyleDefinitionsPart.unmarshalDefaultStyles`: every `createPackage()`, and `getStyleDefinitionsPart(true)` on a package without styles |
+| `styles.xml` | 22 styles, UTF-16, with 9 more in XML comments (Block Text, Footer, the footnote and endnote styles), never loaded. docDefaults: 11pt theme minor font, 10pt after, line 276. docx4j's 267-entry latentStyles with 10 exceptions, hidden by default. | `StyleDefinitionsPart.unmarshalDefaultStyles`: every `createPackage()`, and `getStyleDefinitionsPart(true)` on a package without styles |
 | `KnownStyles.xml` | 164 styles, Word 2007/2010 form | `PropertyResolver.activateStyle`: `MainDocumentPart.addStyledParagraphOfText`/`createStyledParagraphOfText`, the styles-in-use fix-up in `MainDocumentPart`, `BindingHyperlinkResolver`. Also `anon.Names`, which treats a known style's name as not personal. |
 
 Both are found through `docx4j.properties` keys (`...StyleDefinitionsPart.DefaultStyles`, `...KnownStyles`), so a
@@ -102,7 +103,8 @@ docx4j document, with no corpus document involved.
 
 Asked in docx4j-76 on 2026-12-22, after round ks3 (Jason's answers quoted):
 
-- **D1. The default `styles.xml` switches too.** Its 31 styles take Word 365's form, as `KnownStyles.xml`'s do.
+- **D1. The default `styles.xml` switches too.** Its 22 styles take Word 365's form, as `KnownStyles.xml`'s do. (The
+  question put to Jason said 31: that counted the 9 in comments, found in phase 1. They stay out.)
   Jason: "Switch both". So new documents look different (§6).
 - **D2. Header and Footer tab stops for A4, 4513/9026**, as Word wrote them for `createPackage()`'s own default page.
   Jason: "A4 4513/9026".
@@ -126,8 +128,8 @@ Asked in docx4j-76 on 2026-12-22, after round ks3 (Jason's answers quoted):
     encapsulate resources in it. A folder named `legacy` would be a package, and would need an `opens` line.
 
 - **D5. No List is added to the default `styles.xml`**, as Word writes it in every document as the default numbering
-  style. So the default set is Word's minimum four (Normal, Default Paragraph Font, Normal Table, No List) plus the 28
-  others. Jason, 2026-12-23: "D5 as recommended" (the recommendation was (a), add it; (b) was to leave it out).
+  style. So the default set is Word's minimum four (Normal, Default Paragraph Font, Normal Table, No List) plus the 19
+  others: 23 styles. Jason, 2026-12-23: "D5 as recommended" (the recommendation was (a), add it; (b) was to leave it out).
 
 ## 5. Approach
 
@@ -135,7 +137,7 @@ Asked in docx4j-76 on 2026-12-22, after round ks3 (Jason's answers quoted):
    stripped.
    - `KnownStyles.xml`: Word 365's 413 built-ins, the docDefaults and the `latentStyles`. Colour values are as Word
      cached them from the 2023 theme, the theme `createPackage()` adds.
-   - `styles.xml`: the same docDefaults and `latentStyles` (376 entries), with Word's forms of today's 31 styles (plus
+   - `styles.xml`: the same docDefaults and `latentStyles` (376 entries), with Word's forms of today's 22 styles (plus
      No List, D5). Normal Table without `qFormat`.
    - `KnownNumbering.xml`: a numbering part with the 13 `abstractNum`s and their `num`s, numIds 1-13 as KnownStyles'
      styles point at them.
@@ -190,3 +192,45 @@ Asked in docx4j-76 on 2026-12-22, after round ks3 (Jason's answers quoted):
   tests show any change. Word itself draws with both, so honouring them is closer to Word.
 - **Word's built-ins change between builds.** The files record one build, 16.0.20326.20440. A later Word may differ
   slightly, and documents already saved keep what they have.
+
+## 9. Record
+
+- **Phase 1, 2026-12-23.** `docs/developer/known-styles/generate.py` writes the three files from ks4's save.
+  - `KnownStyles.xml`: 413 styles, with the `docDefaults` and the 376 latent styles.
+  - `styles.xml`: 23 styles. These are the 22 that 17.3.9's file loaded, plus No List (D5). That file also held 9
+    styles in XML comments, never loaded (Block Text, Footer and Footer Char, and the footnote and endnote styles);
+    they stay out, and `activateStyle` adds them when a document uses them.
+  - `KnownNumbering.xml`: 13 `abstractNum`s and 13 `num`s.
+  - The old pair is moved byte for byte to `docx4j-17.3.9/`.
+  - Loaded through docx4j, the files raise no validation event.
+- **Phase 2, 2026-12-23.**
+  - `StyleDefinitionsPart`: `getKnownNumbering()` (`@since 17.3.10`) returns the `KnownNumbering.xml` beside the
+    configured `KnownStyles.xml`, read once with it, or null. The read is synchronised.
+  - `PropertyResolver.activateKnownStyle`: adds a deep copy; a style whose `numPr` names a list gets a copy of its
+    definition through `NumberingDefinitionsPart.addAbstractListNumberingDefinition`, with a numbering part added if
+    the package has none.
+  - Tests: `KnownStylesTest` (6) and `KnownStyles1739Test` (1, the old set's 17.3.9 behaviour).
+  - The Office-open check of the list styles is not yet run.
+- **Phase 3, 2026-12-23.** Tests that moved, each with its reason:
+  - `DocumentDefaultsTest`: 22 → 24 half-points (12pt).
+  - `ContinuousSectionColumnsTest`: the dropped break paragraph's space after, 200 → 160.
+  - `ContainerizationStyleBordersTest`: the test sets Word 2010's Title border itself (Word 365's Title has none).
+  - `AnonymizeProbesTest`: its probe word "figures" is now in Word's latent style "table of figures", a built-in name
+    the anonymiser rightly keeps, so the probe uses "quokkas".
+  - `GsubFeaturesTest` (docx4j-export-fo): Word 365's defaults ask for standard contextual ligatures and kern from
+    1pt. Its runs now stand over defaults with neither, as before, and `wordsDefaultsAskForLigatures` tests the new
+    defaults.
+  - docx4j-export-fo-tests, 20 tests in 10 classes. Where a test's numbers were measured against 17.3.9's defaults
+    (11pt, 10pt after, line 276), or its runs assume a document asking for no kerning or ligatures, it now builds its
+    package with docx4j 17.3.9's styles (`Styles1739`, a test helper over `docx4j-17.3.9/styles.xml`). That covers
+    `WidowsAcrossSoftReturnsTest`, `KernedRunsTest`, `EmptyHeaderPartTest`, `WordArtLigaturesFoTest`,
+    `FloatingDrawingLayoutTest` (one test), `ContinuousSectionColumnsTest` (one test), `TocUpdateFacadeTest` (a
+    kerned word's area carries `letter-adjust`), `LineBreakEmptyLineTest` and `LigatureSuppressionTest`.
+    `ParagraphMarkRunSizeTest`'s default size is now 12pt.
+  - **Ligatures in PDF output under Word 365's defaults:** the new `word365DefaultsKeepTheTextInThePdf` shows that a
+    createPackage() document's Carlito "ti" and "tt" ligatures keep their letters in the PDF's text, as extracted by
+    PDFBox, on the docx4j FO renderer. So §8's risk does not cost text extraction there.
+  - The larger default styles part also exposed a defect in `Inspect`, fixed separately in 3de8d48c5: a budget stop
+    while the walk read the styles part read COMPLETE, having inspected nothing.
+  - Suites: docx4j-core-tests 3,678/0 (51 skipped), docx4j-diffx-tests 245/0, docx4j-export-fo 217/0,
+    docx4j-export-fo-tests 1,488/0 (4 skipped).

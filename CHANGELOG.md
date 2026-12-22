@@ -28,6 +28,17 @@ Claude Fable 5.2
 Changes in Version 17.3.10
 --------------------------
 
+### Behaviour changes
+- **New documents have Word 365's styles** (CR-103). `createPackage()`'s styles part, and the built-in styles `addStyledParagraphOfText` and `PropertyResolver.activateStyle` add, are Word 365's own, as Word writes them; they were Word 2007/2010's. New documents look different, in Word and in PDF and HTML output:
+  - body text 12pt, 8pt after, line spacing 1.16 (was 11pt, 10pt after, 1.15);
+  - Heading 1 16pt and not bold (was 14pt bold), Headings 2-4 not bold, Title 28pt with no border, Caption italic rather than bold;
+  - all 413 of Word's built-in styles can be added (164 could), and Word's Styles gallery shows its usual styles.
+  - To keep 17.3.9's styles, set in `docx4j.properties`:
+    `docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart.DefaultStyles=org/docx4j/openpackaging/parts/WordprocessingML/docx4j-17.3.9/styles.xml` and
+    `docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart.KnownStyles=org/docx4j/openpackaging/parts/WordprocessingML/docx4j-17.3.9/KnownStyles.xml`.
+- An added list style (List Bullet 1-5, List Number 1-5, 1 / a / i, 1 / 1.1 / 1.1.1, Article / Section) brings its list, as Word adds it, at the next free numId. It named a list docx4j never added, so it had no bullets or numbers, or took a list the document already had under that number. An added heading is no longer numbered by a document's own list 3.
+- An added built-in style is the document's own copy: editing it changed it for every document it was added to later in the same JVM.
+
 ### OpenDoPE
 - Without the reverter (`OpenDoPEReverter.Supported=false`), a false condition or a repeat of no items around a table cell leaves the cell, emptied, instead of taking it out of its row (#711).
 - A false condition or a repeat of no items around two or more table cells leaves every one of them, emptied, with the reverter or without; only one was left, and the row was a cell short for each of the others.

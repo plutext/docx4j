@@ -405,7 +405,8 @@ public class DocumentDefaultsTest {
 		assertNotNull(pkg.getMainDocumentPart().getStyleDefinitionsPart().getStyleById("Heading1"));
 		PropertyResolver over = pkg.getMainDocumentPart().getPropertyResolver();
 		assertTrue("the resolver is now over the package's styles part", over != reading);
-		// docx4j's default styles part states Word 2010's defaults (createPackage's; out of CR-085's scope)
-		assertEquals(22, over.getEffectiveRPr((RPr) null, (PPr) null).getSz().getVal().intValue());
+		// docx4j's default styles part states Word 365's defaults since 17.3.10, 12pt (createPackage's; Word 2010's 11pt
+		// until then; CR-103 D4)
+		assertEquals(24, over.getEffectiveRPr((RPr) null, (PPr) null).getSz().getVal().intValue());
 	}
 }

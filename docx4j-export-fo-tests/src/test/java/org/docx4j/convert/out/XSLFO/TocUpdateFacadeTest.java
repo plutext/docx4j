@@ -47,7 +47,7 @@ public class TocUpdateFacadeTest {
 	 */
 	private static WordprocessingMLPackage createPkg() throws Exception {
 
-		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		WordprocessingMLPackage pkg = Styles1739.createPackage(); // docx4j 17.3.9's styles, as measured (CR-103)
 		MainDocumentPart mdp = pkg.getMainDocumentPart();
 
 		for (int i = 1; i < 10; i++) {

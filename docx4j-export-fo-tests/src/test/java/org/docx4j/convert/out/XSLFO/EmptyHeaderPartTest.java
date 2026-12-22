@@ -61,7 +61,7 @@ public class EmptyHeaderPartTest extends AbstractXSLFOTest {
 	/** A4 portrait, the given top margin, a 36pt header distance, and a header part holding
 	 *  one empty paragraph with no spacing before or after. */
 	private static WordprocessingMLPackage pkg(int topTwips) throws Exception {
-		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		WordprocessingMLPackage pkg = Styles1739.createPackage(); // docx4j 17.3.9's styles, as measured (CR-103)
 		HeaderPart header = new HeaderPart(new PartName("/word/header1.xml"));
 		header.setJaxbElement((Hdr)XmlUtils.unmarshalString(
 				"<w:hdr " + W + "><w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/></w:pPr></w:p></w:hdr>",

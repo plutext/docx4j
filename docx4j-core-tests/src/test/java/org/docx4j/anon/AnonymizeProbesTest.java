@@ -563,8 +563,8 @@ public class AnonymizeProbesTest {
 				+ "<v:f eqn=\"sum @0 0 1\"/><v:f eqn=\"prod @6 1 2\"/><v:f eqn=\"prod @7 21600 pixelWidth\"/>"
 				+ "<v:f eqn=\"sum @8 21600 0\"/><v:f eqn=\"prod @7 21600 pixelHeight\"/><v:f eqn=\"sum @10 21600 0\"/></v:formulas>"
 				+ "<v:path o:extrusionok=\"f\" gradientshapeok=\"t\" o:connecttype=\"rect\"/><o:lock v:ext=\"edit\" aspectratio=\"t\"/></v:shapetype>"
-				+ "<v:shape id=\"_x0000_i1025\" type=\"#_x0000_t75\" style=\"width:75.6pt;height:49.8pt\" o:ole=\"\" alt=\"Acme figures\">"
-				+ "<v:imagedata r:id=\"" + previewRel.getId() + "\" o:title=\"AcmeFigures\"/></v:shape>"
+				+ "<v:shape id=\"_x0000_i1025\" type=\"#_x0000_t75\" style=\"width:75.6pt;height:49.8pt\" o:ole=\"\" alt=\"Acme quokkas\">"
+				+ "<v:imagedata r:id=\"" + previewRel.getId() + "\" o:title=\"AcmeQuokkas\"/></v:shape>"
 				+ "<o:OLEObject Type=\"Embed\" ProgID=\"Word.Document.8\" ShapeID=\"_x0000_i1025\" DrawAspect=\"Icon\" ObjectID=\"_1833807432\" r:id=\"" + oleRel.getId() + "\"/>"
 				+ "</w:object></w:r></w:p>";
 		mdp.getContent().add(XmlUtils.unmarshalString(object));
@@ -632,7 +632,9 @@ public class AnonymizeProbesTest {
 		AnonymizeCorpusTest.reload(pkg);
 
 		String all = allXml(pkg);
-		assertGone(all, "Acme", "jane", "OrgChart", "SecretHtml", "<w:altChunk", "OLEObject", "Figures");
+		// the probe's word is one no Word style is named for: it was "figures", which since 17.3.10 docx4j's default
+		// styles part has in Word 365's latent "table of figures", a built-in name the anonymiser rightly keeps (CR-103)
+		assertGone(all, "Acme", "jane", "OrgChart", "SecretHtml", "<w:altChunk", "OLEObject", "Quokkas");
 
 		assertNull(pkg.getParts().get(new PartName("/word/media/image1.emf")));
 		assertNull(pkg.getParts().get(new PartName("/word/media/image2.emf")));

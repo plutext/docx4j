@@ -355,8 +355,9 @@ public class FloatingDrawingLayoutTest extends AbstractXSLFOTest {
 
 	@Test
 	public void aBoxThatFitsItsTextGrowsToHoldIt() throws Exception {
+		// docx4j 17.3.9's styles, as measured: the sums of rounded line heights are checked to 0.01 (CR-103)
 		for (int flags : FLAGS) {
-			org.w3c.dom.Document doc = fo(WordprocessingMLPackage.createPackage(), boxed("<a:spAutoFit/>"), flags);
+			org.w3c.dom.Document doc = fo(Styles1739.createPackage(), boxed("<a:spAutoFit/>"), flags);
 			Element box = textArea(doc);
 			NodeList nl = box.getElementsByTagNameNS(FO, "block");
 			double pitch = 0;
@@ -371,17 +372,17 @@ public class FloatingDrawingLayoutTest extends AbstractXSLFOTest {
 					pt(ifo.getAttribute("content-height")), 0.01);
 			assertEquals("its container too", 7.2 + 2 * pitch, pt(((Element) ifo.getParentNode().getParentNode()).getAttribute("height")), 0.01);
 			// one line needs its pitch too, which the stored 18.22pt less its insets is short of
-			doc = fo(WordprocessingMLPackage.createPackage(), boxed("<a:spAutoFit/>").replace(LABEL, "A LABEL"), flags);
+			doc = fo(Styles1739.createPackage(), boxed("<a:spAutoFit/>").replace(LABEL, "A LABEL"), flags);
 			nl = doc.getElementsByTagNameNS(FO, "instream-foreign-object");
 			assertEquals("one line: its insets and the line", 7.2 + pitch, pt(((Element) nl.item(0)).getAttribute("content-height")), 0.01);
 			/* a box stored taller than its text is shrunk to it, as Word draws it (round sizes1, Word for Mac: a box
 			 * stored 100pt high drawn round its one line, or its three, fz238, fz239); until 17.3.9 it only grew */
-			doc = fo(WordprocessingMLPackage.createPackage(), boxed("<a:spAutoFit/>", 635000), flags);
+			doc = fo(Styles1739.createPackage(), boxed("<a:spAutoFit/>", 635000), flags);
 			nl = doc.getElementsByTagNameNS(FO, "instream-foreign-object");
 			assertEquals("a box of 50pt its text fits: its insets and the two lines", 7.2 + 2 * pitch,
 					pt(((Element) nl.item(0)).getAttribute("content-height")), 0.01);
 			// and its last paragraph's space after counted, which FOP drops at the box's foot (fz259: 8pt after)
-			doc = fo(WordprocessingMLPackage.createPackage(), boxed("<a:spAutoFit/>", 635000).replace(
+			doc = fo(Styles1739.createPackage(), boxed("<a:spAutoFit/>", 635000).replace(
 					"<w:spacing w:before=\"0\" w:after=\"0\"/>", "<w:spacing w:before=\"0\" w:after=\"160\"/>"), flags);
 			nl = doc.getElementsByTagNameNS(FO, "instream-foreign-object");
 			assertEquals("with 8pt after: the insets, the two lines and the 8pt", 7.2 + 2 * pitch + 8,

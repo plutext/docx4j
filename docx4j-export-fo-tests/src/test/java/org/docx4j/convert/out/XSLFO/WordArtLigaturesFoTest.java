@@ -86,7 +86,7 @@ public class WordArtLigaturesFoTest extends AbstractXSLFOTest {
 	}
 
 	private static WordprocessingMLPackage pkg(String body) throws Exception {
-		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		WordprocessingMLPackage pkg = Styles1739.createPackage(); // docx4j 17.3.9's styles, as measured (CR-103)
 		pkg.getMainDocumentPart().setJaxbElement((Document) XmlUtils.unmarshalString("<w:document " + NS + "><w:body>" + body
 				+ "<w:p><w:r><w:t>body text</w:t></w:r></w:p>" + SECT_PR + "</w:body></w:document>"));
 		return pkg;
