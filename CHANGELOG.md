@@ -44,6 +44,10 @@ Changes in Version 17.3.10
 - An emoji (Word's `w16se:symEx`, in a run's `mc:AlternateContent`) is text to `TrackedChanges`: an inserted, deleted or moved emoji's change had empty text, and an untracked emoji between two changes didn't keep them apart. `Texts.symExText` gives a `w16se:symEx`'s character.
 - A deleted emoji's text (its `mc:Fallback`) is `w:delText`, as Word writes it: `ManualRedline`, a broken move made a deletion and docx4j-diffx's deleted notes left `w:t`, and Reject All left `w:delText`.
 
+### Document comparison (docx4j-diffx)
+- New command-line compare: `java -cp docx4j-bundle-17.3.10.jar org.docx4j.diff.Compare older.docx newer.docx redline.docx`, or many pairs in one process (`--batch`), with `--target`, `--no-moves`, `--author` and `--date`.
+- docx4j 17.3.9's compare scores 97.03 on kyralaw-redline-bench, and 97.10 with the Word for Mac target, with no integrity failures: see [docs/Document_Comparison.md](docs/Document_Comparison.md), which also gives the command to reproduce them.
+
 ### PDF output
 - On Apache FOP 2.12 in place of the docx4j FO renderer (the module README's recipe), PDF output works again: in 17.3.9 every conversion failed with `NoClassDefFoundError: org/apache/fop/fonts/ExactAdvances`. The `-Papache-fop` build compiles again too.
 - A floating table as wide as the column that goes to the top of a page keeps its `w:tblpY` there, as in Word: the gap had been left at the foot of the page before, the table (and the pages after it) that much too high.
