@@ -1,9 +1,10 @@
 # CR-103: KnownStyles.xml and the default styles.xml as Word 365 writes them, with the list definitions their list styles need
 
-Status: ACCEPTED 2026-12-23 (Jason: "D5 as recommended", the last open decision). D1-D4 decided by Jason on
+Status: DONE 2026-12-23, all phases (phase 4, the hand-off, §9). ACCEPTED 2026-12-23 (Jason: "D5 as recommended", the
+last open decision). D1-D4 decided by Jason on
 2026-12-22 (§4), answering four questions in docx4j-76 after round ks3; D6 and D5 decided 2026-12-23. Phase 0 (the
 Word rounds ks1-ks4) DONE 2026-12-22. Phases 1-3 DONE 2026-12-23 (§9), with phase 2's Office-open check (round
-cr103-ls). Phase 4 to come.
+cr103-ls). Phase 4 DONE 2026-12-23.
 
 Asked by Jason through docx4j-core-ts on 2026-12-22: "tell docx4j that KnownStyles.xml should switch to Word 365's
 form". The trigger was docx4j-ts-editor's Table Grid rounds. Then, in docx4j-76: "run one Word round on a docx4j
@@ -245,3 +246,9 @@ Asked in docx4j-76 on 2026-12-22, after round ks3 (Jason's answers quoted):
     while the walk read the styles part read COMPLETE, having inspected nothing.
   - Suites: docx4j-core-tests 3,678/0 (51 skipped), docx4j-diffx-tests 245/0, docx4j-export-fo 217/0,
     docx4j-export-fo-tests 1,488/0 (4 skipped).
+- **Phase 4, 2026-12-23.** The commits went to origin on Jason's word ("push"; edd8d90cd). docx4j-core-ts and
+  docx4j-python were sent the three files' hashes and the list rule. Whether and when each port follows is its own
+  decision, with Jason; core-ts's CR-002.41 (`styles.ensure`) reads KnownStyles.xml.
+  - KnownStyles.xml: git blob 41056aa4c02484aa, sha256 b4b4a9b79ceac26f.
+  - styles.xml: git blob ba2619c6a17f3ea9, sha256 512c583ce1872155.
+  - KnownNumbering.xml: git blob fd358086f9ce95ab, sha256 6184cc3ce8a2bf9e.
