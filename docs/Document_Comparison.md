@@ -38,7 +38,8 @@ The redline is the newer document with its changes from the older tracked, as `D
 composed parts added. The options:
 
 - `--target windows|mac`: whose Compare the redline follows, Word for Windows (the default) or Word for Mac.
-- `--no-moves`: moved text is marked as a deletion and an insertion, not as a move.
+- `--moves` or `--no-moves`: moved text is marked as a move, as Word's Compare marks it by default, or as a deletion
+  and an insertion.
 - `--author NAME` and `--date WHEN` (`now`, or an ISO 8601 date and time): the changes' author (default `docx4j`)
   and date (default a fixed date, so that one pair always gives the same redline).
 - `--batch`: compare pairs read from standard input, one per line, the older, newer and output paths separated by
@@ -51,14 +52,25 @@ exit status is 0 when every redline was written, 1 when a comparison failed and 
 
 ### Reproducing the figures
 
-With a copy of the dataset in `$DATA` (revision `15e05ec`) and kyralaw-redline's `eval/bench.py`:
+Get the dataset at the revision scored, and kyralaw-redline, whose scorer runs in its own environment through
+[uv](https://docs.astral.sh/uv/), at the commit used:
 
 ```sh
-mkdir redlines
+hf download kyralaw/kyralaw-redline-bench --repo-type dataset \
+  --revision 15e05ec5f189476ac8a4ea31e1f99b54ae438e7f --local-dir kyralaw-redline-bench
+DATA=$PWD/kyralaw-redline-bench
+git clone https://github.com/Kyra-Law/kyralaw-redline && git -C kyralaw-redline checkout 797ae98
+```
+
+Then compare the 685 test pairs in one process, and score the redlines:
+
+```sh
+OUT=$PWD/redlines
+mkdir "$OUT"
 for id in $(grep -o '"id": "[^"]*"' "$DATA/test.jsonl" | cut -d'"' -f4); do
-  printf '%s\t%s\t%s\n' "$DATA/pairs/$id/old.docx" "$DATA/pairs/$id/new.docx" "redlines/$id.docx"
+  printf '%s\t%s\t%s\n' "$DATA/pairs/$id/old.docx" "$DATA/pairs/$id/new.docx" "$OUT/$id.docx"
 done | java -cp docx4j-bundle-17.3.10.jar org.docx4j.diff.Compare --batch
-python eval/bench.py "$DATA" --redlines docx4j=redlines
+cd kyralaw-redline && uv run python eval/bench.py "$DATA" --redlines docx4j="$OUT"
 ```
 
 Add `--target mac` after `Compare` for the Mac target. The figures above are 17.3.9's, whose redlines were made with
