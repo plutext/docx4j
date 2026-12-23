@@ -38,6 +38,7 @@ Changes in Version 17.3.10
     `docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart.KnownStyles=org/docx4j/openpackaging/parts/WordprocessingML/docx4j-17.3.9/KnownStyles.xml`.
 - An added list style (List Bullet 1-5, List Number 1-5, 1 / a / i, 1 / 1.1 / 1.1.1, Article / Section) brings its list, as Word adds it, at the next free numId. It named a list docx4j never added, so it had no bullets or numbers, or took a list the document already had under that number. An added heading is no longer numbered by a document's own list 3.
 - An added built-in style is the document's own copy: editing it changed it for every document it was added to later in the same JVM.
+- docx4j-export-fo depends on docx4j-export-fo-fonts-theme2023 (4.2 MB), which was optional: Aptos, the font of Word 365's theme and of `createPackage()`'s documents, is drawn in Akasia, its metric clone, where it fell back to Carlito and could break lines elsewhere. Exclude the jar if your documents don't use Aptos.
 
 ### OpenDoPE
 - Without the reverter (`OpenDoPEReverter.Supported=false`), a false condition or a repeat of no items around a table cell leaves the cell, emptied, instead of taking it out of its row (#711).

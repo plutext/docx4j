@@ -165,6 +165,17 @@
 			<artifactId>docx4j-export-fo-fonts-croscore</artifactId>
 			<version>${project.version}</version>
 		</dependency>
+
+		<!-- Akasia, Intos Display and Intos Narrow: metric clones of Aptos, Aptos Display and
+		     Aptos Narrow, the faces of Word 365's default theme (and so of a document with no
+		     theme part, and of createPackage()'s documents since 17.2.0).  Microsoft ships
+		     Aptos only to Office installations, as a cloud font.  A dependency since 17.3.10;
+		     optional before.  -->
+		<dependency>
+            <groupId>org.docx4j</groupId>
+			<artifactId>docx4j-export-fo-fonts-theme2023</artifactId>
+			<version>${project.version}</version>
+		</dependency>
 		<!-- choose one of docx4j-export-fo-fonts-croscore and docx4j-export-fo-fonts-liberation;
 			 here we choose croscore. 
 	 	<dependency>
