@@ -106,9 +106,11 @@ public class CloudFamilyStandInTest {
 	@Test
 	public void aCloudFamilyIsDrawnInAStandInOfItsClass() throws Exception {
 		Assume.assumeTrue("the machine has none of them", PhysicalFonts.get("Roboto") == null && PhysicalFonts.get("Lato") == null
-				&& PhysicalFonts.get("Georgia Pro") == null && PhysicalFonts.get("Quire Sans") == null);
+				&& PhysicalFonts.get("Georgia Pro") == null && PhysicalFonts.get("Quire Sans") == null
+				&& PhysicalFonts.get("Bierstadt") == null && PhysicalFonts.get("Walbaum Display") == null
+				&& PhysicalFonts.get("Dreaming Outloud Pro") == null);
 		IdentityPlusMapper m = mapper();
-		Set<String> fonts = names("Roboto", "Lato", "Quire Sans", "Bierstadt", "Georgia Pro", "Walbaum Display", "Kristen ITC",
+		Set<String> fonts = names("Roboto", "Lato", "Quire Sans", "Bierstadt", "Georgia Pro", "Walbaum Display", "Dreaming Outloud Pro",
 				"Roboto, sans-serif", "Qzxa29", "\"Calibri\", Arial, sans-serif", "Qzx Other, sans-serif");
 		m.addCloudFamilySubstitutes(fonts);
 
@@ -125,7 +127,8 @@ public class CloudFamilyStandInTest {
 		assertEquals(FontFallback.FontClass.SERIF, FontFallback.classOf(m.get("Georgia Pro").getName()));
 		assertSame(times, m.get("Walbaum Display"));
 		// script: Calibri's
-		assertSame(calibri, m.get("Kristen ITC"));
+		// (not Kristen ITC, which Office installs on Windows: a machine with it needs no stand-in)
+		assertSame(calibri, m.get("Dreaming Outloud Pro"));
 
 		// the list's line is its first family's
 		assertEquals("Roboto", m.lineMetricsFamily("Roboto, sans-serif"));
