@@ -109,13 +109,15 @@ public class ChartImagesTest {
 		for (String s : new String[] { "Chart Title", "Category 1", "Category 4", "Series 1", "Series 3", "0", "6" }) {
 			assertTrue(s + " in " + strings, strings.contains(s));
 		}
-		// Calibri as the face docx4j's mapper gives FOP, then the chart's own face, then its class
+		// Calibri as the face docx4j's mapper gives FOP, then the chart's own face, then its class;
+		// or Calibri itself, where the machine has it
+		String calibri = org.docx4j.fonts.PhysicalFonts.get("Calibri") == null ? "'Carlito', 'Calibri', sans-serif" : "'Calibri'";
 		NodeList g = svg.getElementsByTagNameNS(SVG, "g");
 		boolean families = false;
 		for (int i = 0; i < g.getLength(); i++) {
-			if ("'Carlito', 'Calibri', sans-serif".equals(((Element) g.item(i)).getAttribute("font-family"))) families = true;
+			if (calibri.equals(((Element) g.item(i)).getAttribute("font-family"))) families = true;
 		}
-		assertTrue("font-family 'Carlito', 'Calibri', sans-serif", families);
+		assertTrue("font-family " + calibri, families);
 
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		ChartImages.writeSvg(chart, out);
@@ -283,8 +285,8 @@ public class ChartImagesTest {
 		assertTrue(div.group(), div.group().contains("aria-label=\"Chart "));
 		assertTrue(html.contains(">Category 1</text>"));
 		// PowerPoint's 2023 theme: Aptos, drawn as its metric clone (no generic family after it:
-		// FontFallback doesn't know Aptos's class, as for docx4j's HTML of an Aptos run)
-		assertTrue(html.contains("font-family=\"'Akasia', 'Aptos'"));
+		// FontFallback doesn't know Aptos's class, as for docx4j's HTML of an Aptos run); or itself, where installed
+		assertTrue(html.contains(org.docx4j.fonts.PhysicalFonts.get("Aptos") == null ? "font-family=\"'Akasia', 'Aptos'" : "font-family=\"'Aptos'"));
 	}
 
 	@Test

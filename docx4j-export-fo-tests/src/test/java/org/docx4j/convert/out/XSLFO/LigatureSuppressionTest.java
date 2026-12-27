@@ -125,7 +125,8 @@ public class LigatureSuppressionTest extends AbstractXSLFOTest {
 					family != null && family.endsWith(RunFontSelector.NOLIGA_SUFFIX));
 		}
 		// and it still resolves to the physical font
-		assertEquals(PhysicalFonts.get(CARLITO), PhysicalFonts.get(family));
+		org.docx4j.fonts.PhysicalFont calibri = PhysicalFonts.get("Calibri"); // itself, where the machine has it
+		assertEquals(calibri == null ? PhysicalFonts.get(CARLITO) : calibri, PhysicalFonts.get(family));
 	}
 
 	@Test

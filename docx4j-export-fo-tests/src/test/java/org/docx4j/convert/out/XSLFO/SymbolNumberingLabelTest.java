@@ -98,16 +98,32 @@ public class SymbolNumberingLabelTest extends AbstractXSLFOTest {
 		return w3cDomDocumentFromByteArray(baos.toByteArray());
 	}
 
-	/** the text of the fo:list-item-label's block */
-	private static String label(org.w3c.dom.Document doc) {
+	/** the fo:list-item-label */
+	private static Element label(org.w3c.dom.Document doc) {
 		NodeList labels = doc.getElementsByTagNameNS(FO, "list-item-label");
 		assertFalse("no fo:list-item-label", labels.getLength() == 0);
-		return ((Element) labels.item(0)).getTextContent();
+		return (Element) labels.item(0);
+	}
+
+	/** Whether the label is in the machine's own Symbol, which has a glyph at the code point itself (Windows with
+	 *  its fonts; SymbolRealFontTest) */
+	private static boolean inTheRealSymbol(Element label) {
+		if (org.docx4j.fonts.PhysicalFonts.get("Symbol") == null) return false;
+		NodeList all = label.getElementsByTagNameNS(FO, "*");
+		for (int i = 0; i < all.getLength(); i++) {
+			if ("Symbol".equals(org.docx4j.fonts.PhysicalFonts.stripSuffixes(((Element) all.item(i)).getAttribute("font-family")))) return true;
+		}
+		return false;
 	}
 
 	private void check(int flags) throws Exception {
-		String label = label(fo(flags));
+		Element drawn = label(fo(flags));
+		String label = drawn.getTextContent();
 		assertNotNull(label);
+		if (inTheRealSymbol(drawn)) {
+			org.junit.Assert.assertEquals("\uF0B7", label);
+			return;
+		}
 		assertFalse("the label must not reach FOP as an unmapped private-use code point"
 				+ " (it paints # there): " + Integer.toHexString(label.codePointAt(0)),
 				label.codePointAt(0) >= 0xF000 && label.codePointAt(0) <= 0xF8FF);

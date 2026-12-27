@@ -863,6 +863,11 @@ public class WordArtRendererTest {
 		assertFalse(d.getProblems().toString(), d.getProblems().contains(WordArtText.FLAT_3D));
 	}
 
+	/** The fill GOLD, to the compositing's rounding: 3 at one pixel of an edge, in the real Aptos */
+	private static boolean isGold(int c) {
+		return ((c >> 16) & 255) >= 0xFF - 3 && Math.abs(((c >> 8) & 255) - 0xC0) <= 3 && (c & 255) <= 3;
+	}
+
 	/** Text with no w14:props3d under the body's camera is projected flat and unlit: its fill's colour exactly (wa60-09) */
 	@Test
 	public void textWithout3dUnderTheCameraIsUnlit() throws Exception {
@@ -878,7 +883,7 @@ public class WordArtRendererTest {
 				if ((c >>> 24) < 255) continue;
 				opaque++;
 				// the fill, to the compositing's rounding (Word's own: 254 to 255, 190 to 192, 0)
-				assertTrue(Integer.toHexString(c), Math.abs(((c >> 16) & 255) - 0xFF) <= 2 && Math.abs(((c >> 8) & 255) - 0xC0) <= 2 && (c & 255) <= 2);
+				assertTrue(Integer.toHexString(c), isGold(c));
 			}
 		}
 		assertTrue(opaque > 1000);
@@ -990,7 +995,7 @@ public class WordArtRendererTest {
 		for (int y = 0; y < im.getHeight(); y++) {
 			for (int x = 0; x < im.getWidth(); x++) {
 				int c = im.getRGB(x, y);
-				if ((c >>> 24) == 255) assertTrue(Integer.toHexString(c), Math.abs(((c >> 16) & 255) - 0xFF) <= 2 && Math.abs(((c >> 8) & 255) - 0xC0) <= 2);
+				if ((c >>> 24) == 255) assertTrue(Integer.toHexString(c), isGold(c));
 			}
 		}
 	}

@@ -99,17 +99,19 @@ public class ChartRendererSpiTest {
 		assertEquals("0 0 432 252", root.getAttribute("viewBox"));
 		NodeList texts = svg.getElementsByTagNameNS("http://www.w3.org/2000/svg", "text");
 		StringBuilder all = new StringBuilder();
-		boolean carlito = false;
+		// Calibri, where the machine has it
+		String face = org.docx4j.fonts.PhysicalFonts.get("Calibri") == null ? "Carlito" : "Calibri";
+		boolean mapped = false;
 		for (int i = 0; i < texts.getLength(); i++) {
 			all.append(texts.item(i).getTextContent()).append('|');
 			Element e = (Element) texts.item(i);
 			for (org.w3c.dom.Node n = e; n instanceof Element; n = n.getParentNode()) {
-				if (((Element) n).getAttribute("font-family").contains("Carlito")) carlito = true;
+				if (((Element) n).getAttribute("font-family").startsWith("'" + face + "'")) mapped = true;
 			}
 		}
 		assertTrue(all.toString(), all.toString().contains("Chart Title|"));
 		assertTrue(all.toString(), all.toString().contains("Category 4|"));
-		assertTrue("Calibri drawn as Carlito, the family FOP is given", carlito);
+		assertTrue("Calibri drawn as " + face + ", the family FOP is given", mapped);
 	}
 
 	@Test
