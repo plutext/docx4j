@@ -854,6 +854,26 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
     	private PPr pPr; 
     	private RPr rPr;
 
+    	private final Map<String, Boolean> paragraphStyles = new HashMap<String, Boolean>();
+
+    	/**
+    	 * Whether this w:pStyle names a paragraph style.  One naming another kind of style, or none, is read as
+    	 * the default paragraph style, by Word and by PropertyResolver, so that style is in use: until 17.3.10
+    	 * it wasn't counted, and its font, where nothing else named it, was not mapped (Arial text was drawn in
+    	 * Times New Roman on a machine with Arial).
+    	 */
+    	private boolean isParagraphStyle(String styleId) {
+    		if (styleId == null) return false;
+    		if (styleDefinitionsPart == null || styleDefinitionsPart.getJaxbElement() == null) return true; // can't tell
+    		Boolean known = paragraphStyles.get(styleId);
+    		if (known == null) {
+    			Style style = styleDefinitionsPart.getStyleById(styleId);
+    			known = style != null && (style.getType() == null || "paragraph".equals(style.getType()));
+    			paragraphStyles.put(styleId, known);
+    		}
+    		return known;
+    	}
+
     	
     	public void finish() {
     		if (stylesInUse != null) {
@@ -889,7 +909,8 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
 						if (pPr.getPStyle() != null) {
 							// Note this paragraph style
 							// log.debug("put style " + pPr.getPStyle().getVal());
-							customPStyle = true;
+							// (one naming no paragraph style: the paragraph is set in the default one)
+							customPStyle = isParagraphStyle(pPr.getPStyle().getVal());
 							stylesInUse.add(pPr.getPStyle().getVal());
 						}
 						if ((pPr.getRPr() != null) && (pPr.getRPr().getRStyle() != null)) {

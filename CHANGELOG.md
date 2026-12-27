@@ -75,6 +75,7 @@ Changes in Version 17.3.10
 - A table with no layout of its own, whose tracked change says it was fixed, is split as Word splits it (in HTML output too): the rows that carry a tracked change of their own or a cell's properties are fixed, and the others autofit, inserted or not. docx4j had split it between inserted rows and the rest, which agrees only on tables Word's compare writes (CR-098).
 - Touching tables each with a tracked change of its properties alone (no tracked change of its grid, rows or cells) are joined as Word joins them: Word drops such a change on open, whatever its layout, and docx4j dropped only one whose old layout was fixed (CR-098).
 - An installed font family is no longer hidden by another whose typographic family name it shares: with Arial Narrow in a folder of its own (Office's private fonts), Arial's bold and italic were synthesised from the regular face, and Aptos Display, Grandview Display and Seaford Display, among Office's cloud fonts, were not found (since 17.3.9; #709).
+- A paragraph whose `w:pStyle` names no paragraph style (one that is missing, or a character or table style) is drawn in the default paragraph style's font: where nothing else used that font and it was installed, the text was drawn in Times New Roman.
 
 ### CSS lengths (`org.docx4j.model.properties`, as docx4j-ImportXHTML uses them)
 - Every length property reads in, cm, mm, pt, pc and px, exactly. em is 12pt and ex 6pt outside `font-size`, rem the document's default size; `font-size` in % is of that size too (CR-102).

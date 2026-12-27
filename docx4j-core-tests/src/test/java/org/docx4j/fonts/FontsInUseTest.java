@@ -110,4 +110,24 @@ public class FontsInUseTest {
 		assertFalse("the Office 2007 face is no longer the default: " + fonts,
 				fonts.contains("Calibri"));
 	}
+
+	/** A w:pStyle naming a character style, a table style or no style is read as the default paragraph style
+	 *  (Word, probes wps01 to wps04), so that style's font is in use though no paragraph names it. */
+	@Test
+	public void aStyleWhichIsNoParagraphStyleIsTheDefaultOne() throws Exception {
+		String styles = FontsTestSupport.styles("", "<w:style w:type=\"paragraph\" w:styleId=\"Real\"><w:name w:val=\"Real\"/></w:style>"
+				+ "<w:style w:type=\"character\" w:styleId=\"Char\"><w:name w:val=\"Char\"/></w:style>"
+				+ "<w:style w:type=\"table\" w:styleId=\"Table\"><w:name w:val=\"Table\"/></w:style>")
+				.replace("<w:name w:val=\"Normal\"/>", "<w:name w:val=\"Normal\"/><w:rPr><w:rFonts w:ascii=\"Normal Font\"/></w:rPr>");
+		for (String pStyle : new String[] { "Char", "Table", "Missing", "Real" }) {
+			WordprocessingMLPackage pkg = FontsTestSupport.packageWith(styles, null, null,
+					"<w:p><w:pPr><w:pStyle w:val=\"" + pStyle + "\"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p>");
+			boolean fallsBack = !pStyle.equals("Real");
+			Set<String> fonts = pkg.getMainDocumentPart().fontsInUse();
+			assertTrue(pStyle + ": " + fonts, fallsBack == fonts.contains("Normal Font"));
+			Set<String> inUse = pkg.getMainDocumentPart().getStylesInUse();
+			assertTrue(pStyle + ": " + inUse, fallsBack == inUse.contains("Normal"));
+			assertTrue(pStyle + ": " + inUse, inUse.contains(pStyle));
+		}
+	}
 }
