@@ -83,6 +83,17 @@ public class WordArtLigaturesTest {
 		return pkg;
 	}
 
+	/** The package with this w14:ligatures in its document defaults; null for none stated, as before Word 365 */
+	private static WordprocessingMLPackage defaulting(org.docx4j.w14.STLigatures val, WordprocessingMLPackage pkg) throws Exception {
+		org.docx4j.w14.CTLigatures l = null;
+		if (val != null) {
+			l = new org.docx4j.w14.CTLigatures();
+			l.setVal(val);
+		}
+		pkg.getMainDocumentPart().getStyleDefinitionsPart().getJaxbElement().getDocDefaults().getRPrDefault().getRPr().setLigatures(l);
+		return pkg;
+	}
+
 	private static WordArtRenderer.Drawn draw(WordprocessingMLPackage pkg) throws Exception {
 		org.docx4j.wml.P p = (org.docx4j.wml.P) pkg.getMainDocumentPart().getContent().get(0);
 		R r = (R) p.getContent().get(0);
@@ -108,7 +119,7 @@ public class WordArtLigaturesTest {
 
 	@Test
 	public void aRunAskingForNoLigaturesSaysSo() throws Exception {
-		WordArtRenderer.Drawn drawn = draw(pkg(run("", "office reflection")));
+		WordArtRenderer.Drawn drawn = draw(defaulting(null, pkg(run("", "office reflection"))));
 		// Latin with no combining mark: no ccmp either, as on a body run's inline
 		assertEquals("[office reflection|-liga -ccmp]", texts(drawn.toSvg(true)).toString());
 		assertEquals("none asked for: today's SVG", "[office reflection|]", texts(drawn.toSvg(false)).toString());
@@ -129,19 +140,21 @@ public class WordArtLigaturesTest {
 	/** Word 365 writes standardContextual in a new document's defaults: the run's effective setting counts */
 	@Test
 	public void theDocumentsDefaultsCount() throws Exception {
-		WordprocessingMLPackage pkg = pkg(run("", "office"));
-		org.docx4j.wml.RPr defaults = pkg.getMainDocumentPart().getStyleDefinitionsPart().getJaxbElement().getDocDefaults().getRPrDefault()
-				.getRPr();
-		org.docx4j.w14.CTLigatures l = new org.docx4j.w14.CTLigatures();
-		l.setVal(org.docx4j.w14.STLigatures.STANDARD_CONTEXTUAL);
-		defaults.setLigatures(l);
-		assertEquals("[office|]", texts(draw(pkg).toSvg(true)).toString());
+		assertEquals("[office|]", texts(draw(defaulting(org.docx4j.w14.STLigatures.STANDARD_CONTEXTUAL, pkg(run("", "office")))).toSvg(true)).toString());
+		assertEquals("[office|-liga -ccmp]", texts(draw(defaulting(org.docx4j.w14.STLigatures.NONE, pkg(run("", "office")))).toSvg(true)).toString());
+	}
+
+	/** createPackage()'s styles are Word 365's (CR-103), so a new document's WordArt has the standard ligatures */
+	@Test
+	public void aNewDocumentHasThem() throws Exception {
+		assertEquals("[office|]", texts(draw(pkg(run("", "office"))).toSvg(true)).toString());
+		assertEquals("unless the run says not", "[office|-liga -ccmp]", texts(draw(pkg(run(ligatures("none"), "office"))).toSvg(true)).toString());
 	}
 
 	/** Two runs of one font, one asking for ligatures and one not: a text element each */
 	@Test
 	public void runsThatDifferAreTwoTexts() throws Exception {
-		List<String> t = texts(draw(pkg(run("", "office ") + run(ligatures("standard"), "reflection"))).toSvg(true));
+		List<String> t = texts(draw(defaulting(null, pkg(run("", "office ") + run(ligatures("standard"), "reflection")))).toSvg(true));
 		assertEquals("[office |-liga -ccmp, reflection|]", t.toString());
 	}
 
