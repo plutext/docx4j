@@ -858,6 +858,20 @@ public class PhysicalFonts {
 				continue;
 			}
 				
+			if (isBlank(firstTripletName(fontInfo))) {
+				/* A font whose name table has no full name.  macOS has some (LucidaGrande.ttc's
+				 * .LucidaGrandeUI), for its own use: nothing can ask for one, and registered under
+				 * "" it answered for a document font named only with one of our suffixes ("+nobold"),
+				 * which FOP can't be given.  A document may embed one: that is called what the
+				 * document's font table calls it. @since 17.3.10 */
+				if (isBlank(nameAsInFontTablePart)) {
+					log.debug(fontInfo.getEmbedURI() + " has a font with no name ("
+							+ fontInfo.getPostScriptName() + "); ignoring it.");
+					continue;
+				}
+				fontInfo = named(fontInfo, nameAsInFontTablePart);
+			}
+
 			PhysicalFont pf; 
 			
 				FontTriplet triplet = (FontTriplet)fontInfo.getFontTriplets().get(0); 
@@ -969,6 +983,24 @@ public class PhysicalFonts {
 	 * @since 17.3.9
 	 */
 	public static final String UNICODE_PLATFORM_CMAP = "docx4j.fonts.PhysicalFonts.unicodePlatformCmap";
+
+	private static boolean isBlank(String s) {
+		return s==null || s.trim().isEmpty();
+	}
+
+	/** This font, by this name: a copy, since the original is the font cache's. */
+	private static EmbedFontInfo named(EmbedFontInfo info, String name) {
+		List<FontTriplet> triplets = new ArrayList<FontTriplet>();
+		triplets.add(new FontTriplet(name, "normal", 400));
+		EmbedFontInfo copy = new EmbedFontInfo(new org.docx4j.fonts.fop.fonts.FontUris(info.getEmbedURI(), null),
+				info.getKerning(), info.getAdvanced(), triplets, info.getSubFontName());
+		copy.setFamilyNames(info.getFamilyNames());
+		copy.setPanose(info.getPanose());
+		copy.setPostScriptName(info.getPostScriptName());
+		copy.setEmbeddable(info.isEmbeddable());
+		copy.setUnicodePlatformCmapOnly(info.isUnicodePlatformCmapOnly());
+		return copy;
+	}
 
 	private static String firstTripletName(EmbedFontInfo fontInfo) {
 		List<FontTriplet> triplets = fontInfo.getFontTriplets();

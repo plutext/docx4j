@@ -126,7 +126,10 @@ public abstract class AbstractFontPart extends BinaryPart {
 	}
 
 	protected File createFile(String fontFileName) throws IOException {
-		return File.createTempFile(fontFileName, ".ttf", getTmpFontDir());
+		// createTempFile wants 3 characters: a font named with 1 or 2 was lost (17.3.10)
+		String prefix = fontFileName==null ? "" : fontFileName;
+		while (prefix.length() < 3) prefix = prefix + "_";
+		return File.createTempFile(prefix, ".ttf", getTmpFontDir());
 		
 	}
 	
