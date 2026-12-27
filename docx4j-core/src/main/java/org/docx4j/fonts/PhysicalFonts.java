@@ -496,7 +496,8 @@ public class PhysicalFonts {
 	 *     are the same on every machine.  {@value #PREFER_INSTALLED}=true reverses it;</li>
 	 * <li>the folder's path, in order.</li>
 	 * </ol>
-	 * Of the four faces, one the chosen source lacks is taken from the next source that has it.
+	 * Of the four faces, one the chosen source lacks is taken from the next source that has it,
+	 * and so is any other face (a Light, a Condensed) of a name it has none of.
 	 * Within a source, faces sharing a name go to the plainest, then the first file by path.
 	 * The result does not depend on the order files are found in.</p>
 	 *
@@ -522,7 +523,7 @@ public class PhysicalFonts {
 			}
 			int styles() {
 				int s = 0;
-				for (PhysicalFont pf : faces) s |= styleOf(pf);
+				for (PhysicalFont pf : faces) s |= ownStyleOf(pf);
 				return s;
 			}
 		}
@@ -612,6 +613,23 @@ public class PhysicalFonts {
 			return italic ? (bold ? BOLD_ITALIC : ITALIC) : (bold ? BOLD : REGULAR);
 		}
 
+		private static final java.util.Set<String> STYLE_WORDS = new java.util.HashSet<String>(
+				java.util.Arrays.asList("regular", "book", "roman", "bold", "italic", "oblique"));
+
+		/** Which of the family's own four faces this is, or 0: a Condensed Bold in the family is bold and isn't
+		 *  its bold.  By style, not name, since one copy's "Carlito" is another's "Carlito Regular", and a
+		 *  document must not be drawn in the two. */
+		static int ownStyleOf(PhysicalFont pf) {
+			int style = styleOf(pf);
+			String family = familyOf(pf);
+			String name = pf.getName();
+			if (style == 0 || !name.regionMatches(true, 0, family, 0, family.length())) return style;
+			for (String word : name.substring(family.length()).toLowerCase().split("[\\s-]+")) {
+				if (!word.isEmpty() && !STYLE_WORDS.contains(word)) return 0;
+			}
+			return style;
+		}
+
 		/** The sources in order of preference. */
 		List<Source> ranked() {
 			final boolean installedFirst = preferInstalled();
@@ -628,16 +646,24 @@ public class PhysicalFonts {
 			return list;
 		}
 
+		private static boolean named(List<PhysicalFont> faces, String name) {
+			for (PhysicalFont pf : faces) {
+				if (pf.getName().equalsIgnoreCase(name)) return true;
+			}
+			return false;
+		}
+
 		/** The faces this family should have registered: the first source's, and from the next
-		 *  ones any of the four faces it lacks. */
+		 *  ones any of the four faces it lacks, and any other (a Light, a Condensed) whose name none so far has (since
+		 *  17.3.10: Office's private fonts have Segoe UI Semilight and not its italic, which
+		 *  Windows has, and which was then not found). */
 		List<PhysicalFont> wanted(List<Source> ranked) {
 			List<PhysicalFont> want = new ArrayList<PhysicalFont>(ranked.get(0).faces);
 			int have = ranked.get(0).styles();
 			for (int i = 1; i < ranked.size(); i++) {
 				int extra = ranked.get(i).styles() & ~have;
-				if (extra == 0) continue;
 				for (PhysicalFont pf : ranked.get(i).faces) {
-					if ((styleOf(pf) & extra) != 0) want.add(pf);
+					if ((ownStyleOf(pf) & extra) != 0 || ownStyleOf(pf) == 0 && !named(want, pf.getName())) want.add(pf);
 				}
 				have |= extra;
 			}
@@ -690,8 +716,14 @@ public class PhysicalFonts {
 					for (int i = 1; i < ranked.size(); i++) {
 						Source s = ranked.get(i);
 						int taken = 0;
-						for (PhysicalFont pf : s.faces) if (want.contains(pf)) taken |= styleOf(pf);
-						others.add((taken == 0 ? "not " : "its " + styleNames(taken) + " from ") + describe(s));
+						int more = 0;
+						for (PhysicalFont pf : s.faces) {
+							if (!want.contains(pf)) continue;
+							if (ownStyleOf(pf) == 0) more++;
+							taken |= ownStyleOf(pf);
+						}
+						String what = styleNames(taken) + (more == 0 ? "" : (taken == 0 ? "" : ", ") + more + " more");
+						others.add((what.isEmpty() ? "not " : "its " + what + " from ") + describe(s));
 					}
 					sb.append("; ").append(String.join("; ", others));
 					if (ranked.get(0).jar != ranked.get(ranked.size() - 1).jar) {

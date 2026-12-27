@@ -126,12 +126,13 @@ public class FamilySourcesTest {
 		for (String style : styles) {
 			byte[] font;
 			try (InputStream in = FamilySourcesTest.class.getResourceAsStream(
-					"/fonts/Carlito/Carlito-" + style.replace(" ", "") + ".ttf")) {
+					"/fonts/Carlito/Carlito-" + style.replace("Condensed", "").replace(" ", "") + ".ttf")) {
 				font = in.readAllBytes();
 			}
 			// the regular face's full name is the family's, as Arial's and Aptos's are; its PostScript name
 			// is Arial's shape (ArialMT), or for Famtwo Aptos's (Aptos)
-			String full = style.equals("Regular") ? family : family + " " + style;
+			// (in a folder "...-regular", it says Regular, as Carlito's does)
+			String full = style.equals("Regular") && !name.endsWith("-regular") ? family : family + " " + style;
 			java.util.TreeMap<Integer, String> names = new java.util.TreeMap<>();
 			names.put(1, family);
 			names.put(2, style);
@@ -205,6 +206,45 @@ public class FamilySourcesTest {
 		add(display);
 		assertEquals(uri(text), folderOf("Famtwo"));
 		assertEquals(uri(display), folderOf("Famtwo Display"));
+	}
+
+	/** Office's private fonts have Segoe UI Semilight, and Windows that and its italic: neither is one of the four
+	 *  faces, and the italic was lost. */
+	@Test
+	public void aFaceTheChosenFolderHasNoneOfComesFromTheNext() throws Exception {
+		File office = renamed("g1-office", "Famfour Light", "Famfour", "Regular");
+		File windows = renamed("g2-windows", "Famfour Light", "Famfour", "Regular", "Italic");
+		add(office);
+		add(windows);
+		assertEquals(uri(office), folderOf("Famfour Light"));
+		assertEquals(uri(windows), folderOf("Famfour Light Italic"));
+		assertEquals(PhysicalFonts.get("Famfour Light Italic"), PhysicalFonts.getItalicForm(PhysicalFonts.get("Famfour Light")));
+		String line = null;
+		for (String l : PhysicalFonts.familySources()) if (l.startsWith("Font family Famfour Light:")) line = l;
+		assertTrue(line, line.contains("its 1 more from " + uri(windows)));
+	}
+
+	/** A family with more than the four in it (Noto Sans Sinhala UI): its Condensed Bold isn't its Bold. */
+	@Test
+	public void anotherBoldOfTheFamilyIsNotItsBold() throws Exception {
+		File part = renamed("i1-part", "Famsix", null, "Regular", "Condensed Bold");
+		File whole = renamed("i2-whole", "Famsix", null, "Regular", "Bold", "Condensed Bold");
+		add(part);
+		add(whole);
+		for (String face : new String[] { "Famsix", "Famsix Bold", "Famsix Condensed Bold" }) {
+			assertEquals(face, uri(whole), folderOf(face));
+		}
+	}
+
+	/** Two copies of a family which name its regular face differently are still two copies: one is used. */
+	@Test
+	public void theSameFaceByAnotherNameIsNotTakenToo() throws Exception {
+		File first = renamed("h1-regular", "Famfive", null, STYLES);
+		File second = renamed("h2-plain", "Famfive", null, STYLES);
+		add(first);
+		add(second);
+		assertEquals(uri(first), folderOf("Famfive Regular"));
+		assertTrue(PhysicalFonts.get("Famfive") == null);
 	}
 
 	/** The regular face, whose full name is the family's (arial.ttf), comes from the same folder as the others. */
