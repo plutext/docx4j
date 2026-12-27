@@ -115,4 +115,107 @@ public class FamilySourcesTest {
 			System.clearProperty(PhysicalFonts.PREFER_INSTALLED);
 		}
 	}
+
+	private static final String[] STYLES = { "Regular", "Bold", "Italic", "Bold Italic" };
+
+	/** A folder holding faces of a family with these names: Carlito's, renamed. */
+	private static File renamed(String name, String family, String typographic, String... styles) throws Exception {
+		File dir = new File(root, name);
+		dir.mkdirs();
+		dir.deleteOnExit();
+		for (String style : styles) {
+			byte[] font;
+			try (InputStream in = FamilySourcesTest.class.getResourceAsStream(
+					"/fonts/Carlito/Carlito-" + style.replace(" ", "") + ".ttf")) {
+				font = in.readAllBytes();
+			}
+			// the regular face's full name is the family's, as Arial's and Aptos's are; its PostScript name
+			// is Arial's shape (ArialMT), or for Famtwo Aptos's (Aptos)
+			String full = style.equals("Regular") ? family : family + " " + style;
+			java.util.TreeMap<Integer, String> names = new java.util.TreeMap<>();
+			names.put(1, family);
+			names.put(2, style);
+			names.put(4, full);
+			names.put(6, family.replace(" ", "") + (style.equals("Regular") ? (family.startsWith("Famtwo") ? "" : "MT") : "-" + style.replace(" ", "")));
+			if (typographic != null) names.put(16, typographic);
+			File f = new File(dir, (family + "-" + style).replace(" ", "") + ".ttf");
+			Files.write(f.toPath(), rename(font, names));
+			f.deleteOnExit();
+		}
+		return dir;
+	}
+
+	/** The font with a name table of these names, appended, in place of its own. */
+	private static byte[] rename(byte[] font, java.util.SortedMap<Integer, String> names) {
+		java.io.ByteArrayOutputStream strings = new java.io.ByteArrayOutputStream();
+		java.nio.ByteBuffer table = java.nio.ByteBuffer.allocate(4096);
+		table.putShort((short) 0).putShort((short) names.size()).putShort((short) (6 + 12 * names.size()));
+		for (java.util.Map.Entry<Integer, String> n : names.entrySet()) {
+			byte[] b = n.getValue().getBytes(java.nio.charset.StandardCharsets.UTF_16BE);
+			table.putShort((short) 3).putShort((short) 1).putShort((short) 0x409).putShort(n.getKey().shortValue())
+					.putShort((short) b.length).putShort((short) strings.size());
+			strings.write(b, 0, b.length);
+		}
+		table.put(strings.toByteArray());
+		int at = (font.length + 3) & ~3;
+		byte[] out = java.util.Arrays.copyOf(font, at + ((table.position() + 3) & ~3));
+		System.arraycopy(table.array(), 0, out, at, table.position());
+		java.nio.ByteBuffer directory = java.nio.ByteBuffer.wrap(out);
+		int tables = directory.getShort(4);
+		for (int i = 0; i < tables; i++) {
+			int entry = 12 + 16 * i;
+			if (directory.getInt(entry) == 0x6e616d65) { // name
+				directory.putInt(entry + 8, at);
+				directory.putInt(entry + 12, table.position());
+			}
+		}
+		return out;
+	}
+
+	private static String uri(File dir) {
+		return dir.toURI().toString().replaceAll("/$", "");
+	}
+
+	/** Arial Narrow's typographic family name is Arial: a folder with it and not Arial (Office's
+	 *  private fonts) took Arial's bold and italic away. */
+	@Test
+	public void aNarrowFamilyIsNotACopyOfItsTypographicFamily() throws Exception {
+		File narrow = renamed("d1-narrow", "Famone Narrow", "Famone", STYLES);
+		File both = renamed("d2-both", "Famone", null, STYLES);
+		renamed("d2-both", "Famone Narrow", "Famone", STYLES);
+		add(narrow);
+		add(both);
+		PhysicalFont regular = PhysicalFonts.get("Famone");
+		assertNotNull(regular);
+		assertEquals(PhysicalFonts.get("Famone Bold"), PhysicalFonts.getBoldForm(regular));
+		for (String face : new String[] { "Famone", "Famone Bold", "Famone Italic", "Famone Bold Italic" }) {
+			assertEquals(face, uri(both), folderOf(face));
+		}
+		for (String style : new String[] { "", " Bold", " Italic", " Bold Italic" }) {
+			assertEquals(uri(narrow), folderOf("Famone Narrow" + style));
+		}
+	}
+
+	/** Office's cloud fonts: Aptos and Aptos Display, each in its own folder. */
+	@Test
+	public void aDisplayFamilyInTheNextFolderIsRegistered() throws Exception {
+		File text = renamed("e1-text", "Famtwo", null, STYLES);
+		File display = renamed("e2-display", "Famtwo Display", "Famtwo", "Regular");
+		add(text);
+		add(display);
+		assertEquals(uri(text), folderOf("Famtwo"));
+		assertEquals(uri(display), folderOf("Famtwo Display"));
+	}
+
+	/** The regular face, whose full name is the family's (arial.ttf), comes from the same folder as the others. */
+	@Test
+	public void theRegularFaceIsChosenWithItsFamily() throws Exception {
+		File partial = renamed("f1-partial", "Famthree", null, "Regular", "Italic");
+		File whole = renamed("f2-whole", "Famthree", null, STYLES);
+		add(partial);
+		add(whole);
+		for (String face : new String[] { "Famthree", "Famthree Bold", "Famthree Italic", "Famthree Bold Italic" }) {
+			assertEquals(face, uri(whole), folderOf(face));
+		}
+	}
 }

@@ -20,6 +20,10 @@ Adriano Meledina
 
 Lawrence Liu
 
+Arthur Souza Rodrigues
+
+Claude Opus 5.6
+
 Claude Opus 5.5
 
 Claude Fable 5.2
@@ -70,6 +74,7 @@ Changes in Version 17.3.10
 - A line may break after the spaces a paragraph begins with: a word which does not fit beside them starts the next line, as in Word; it stayed on the first line, past the right edge (in a narrow table cell, the row a line short).
 - A table with no layout of its own, whose tracked change says it was fixed, is split as Word splits it (in HTML output too): the rows that carry a tracked change of their own or a cell's properties are fixed, and the others autofit, inserted or not. docx4j had split it between inserted rows and the rest, which agrees only on tables Word's compare writes (CR-098).
 - Touching tables each with a tracked change of its properties alone (no tracked change of its grid, rows or cells) are joined as Word joins them: Word drops such a change on open, whatever its layout, and docx4j dropped only one whose old layout was fixed (CR-098).
+- An installed font family is no longer hidden by another whose typographic family name it shares: with Arial Narrow in a folder of its own (Office's private fonts), Arial's bold and italic were synthesised from the regular face, and Aptos Display, Grandview Display and Seaford Display, among Office's cloud fonts, were not found (since 17.3.9; #709).
 
 ### CSS lengths (`org.docx4j.model.properties`, as docx4j-ImportXHTML uses them)
 - Every length property reads in, cm, mm, pt, pc and px, exactly. em is 12pt and ex 6pt outside `font-size`, rem the document's default size; `font-size` in % is of that size too (CR-102).

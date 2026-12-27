@@ -500,6 +500,9 @@ public class PhysicalFonts {
 	 * Within a source, faces sharing a name go to the plainest, then the first file by path.
 	 * The result does not depend on the order files are found in.</p>
 	 *
+	 * <p>A family is what Word's font list calls one ({@link #familyOf}): Arial Narrow is not
+	 * Arial, nor Aptos Display Aptos, though each pair shares a typographic family name.</p>
+	 *
 	 * @since 17.3.9
 	 */
 	static final class FamilySources {
@@ -537,8 +540,7 @@ public class PhysicalFonts {
 
 		static void add(PhysicalFont pf) {
 			synchronized (FAMILIES) {
-				String family = pf.getFamilyName();
-				if (family == null) family = pf.getName();
+				String family = familyOf(pf);
 				FamilySources fs = FAMILIES.get(family.toLowerCase());
 				if (fs == null) {
 					fs = new FamilySources(family);
@@ -557,6 +559,36 @@ public class PhysicalFonts {
 				s.faces.add(pf);
 				fs.reselect();
 			}
+		}
+
+		/**
+		 * The family this face belongs to, as Word names it: the font's name ID 1 ("Arial
+		 * Narrow"), not its typographic family, name ID 16 ("Arial").  The font reader keeps the
+		 * two in one set, so this is the longest of them the face's full name starts with.
+		 *
+		 * <p>17.3.9 used {@link PhysicalFont#getFamilyName()}, which answers the typographic name
+		 * for such a font, so a folder holding Arial Narrow and not Arial was a rival copy of
+		 * Arial, and chosen, it left Arial's own bold and italic unregistered; and Aptos hid the
+		 * Aptos Display in Office's next cloud font folder.  It also answers "ArialMT" for
+		 * arial.ttf, so the regular face was chosen apart from the others.</p>
+		 *
+		 * @since 17.3.10
+		 */
+		static String familyOf(PhysicalFont pf) {
+			String full = pf.getName();
+			String family = null;
+			EmbedFontInfo info = pf.getEmbedFontInfo();
+			if (full != null && info != null && info.getFamilyNames() != null) {
+				for (Object o : info.getFamilyNames()) {
+					if (o == null) continue;
+					String name = o.toString().replace("'", ""); // as FontInfoFinder has the full name
+					if (name.length() > 0 && full.regionMatches(true, 0, name, 0, name.length())
+							&& (family == null || name.length() > family.length())) family = name;
+				}
+			}
+			if (family != null) return family;
+			family = pf.getFamilyName();
+			return family == null ? full : family;
 		}
 
 		/** The folder a font file is in: its URI less the file name. */
