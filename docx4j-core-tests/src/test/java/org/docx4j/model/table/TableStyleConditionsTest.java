@@ -113,10 +113,10 @@ public class TableStyleConditionsTest {
 		assertEquals(set(STTblStyleOverrideType.BAND_2_VERT), TableStyleConditions.fromCnf("000001000000"));
 		assertEquals(set(STTblStyleOverrideType.BAND_1_HORZ), TableStyleConditions.fromCnf("000000100000"));
 		assertEquals(set(STTblStyleOverrideType.BAND_2_HORZ), TableStyleConditions.fromCnf("000000010000"));
-		assertEquals(set(STTblStyleOverrideType.NW_CELL), TableStyleConditions.fromCnf("000000001000"));
-		assertEquals(set(STTblStyleOverrideType.NE_CELL), TableStyleConditions.fromCnf("000000000100"));
-		assertEquals(set(STTblStyleOverrideType.SW_CELL), TableStyleConditions.fromCnf("000000000010"));
-		assertEquals(set(STTblStyleOverrideType.SE_CELL), TableStyleConditions.fromCnf("000000000001"));
+		assertEquals(set(STTblStyleOverrideType.NE_CELL), TableStyleConditions.fromCnf("000000001000"));
+		assertEquals(set(STTblStyleOverrideType.NW_CELL), TableStyleConditions.fromCnf("000000000100"));
+		assertEquals(set(STTblStyleOverrideType.SE_CELL), TableStyleConditions.fromCnf("000000000010"));
+		assertEquals(set(STTblStyleOverrideType.SW_CELL), TableStyleConditions.fromCnf("000000000001"));
 		assertTrue(TableStyleConditions.fromCnf("000000000000").isEmpty());
 		assertTrue(TableStyleConditions.fromCnf((String) null).isEmpty());
 		assertTrue(TableStyleConditions.fromCnf((CTCnf) null).isEmpty());
@@ -254,6 +254,32 @@ public class TableStyleConditionsTest {
 		r = TableStyleConditions.resolve(Look.DEFAULT, 1, 1,
 				3, 9, 1, 1, 4, cnf("000000100000"), cnf("000000000000"), cnf("000000000000"));
 		assertEquals(set(STTblStyleOverrideType.BAND_1_HORZ), r);
+	}
+
+	/** ISO's twelve attributes (CR-088): alone, and beside a w:val that disagrees; and an element stating nothing. */
+	@Test
+	public void cnfAttributes() {
+		CTCnf attributes = Context.getWmlObjectFactory().createCTCnf();
+		attributes.setFirstRow(STOnOff.ONE); // the rest absent, as Word for Mac 2011 wrote a row's
+		assertEquals(set(STTblStyleOverrideType.FIRST_ROW), TableStyleConditions.fromCnf(attributes));
+
+		attributes.setVal("010000000000");
+		assertEquals("the attributes win", set(STTblStyleOverrideType.FIRST_ROW), TableStyleConditions.fromCnf(attributes));
+		attributes.setFirstRow(STOnOff.FALSE);
+		assertTrue("though all are off", TableStyleConditions.fromCnf(attributes).isEmpty());
+
+		CTCnf corners = Context.getWmlObjectFactory().createCTCnf();
+		corners.setFirstRowFirstColumn(STOnOff.ON);
+		assertEquals(set(STTblStyleOverrideType.NW_CELL), TableStyleConditions.fromCnf(corners));
+		corners = Context.getWmlObjectFactory().createCTCnf();
+		corners.setLastRowLastColumn(STOnOff.TRUE);
+		assertEquals(set(STTblStyleOverrideType.SE_CELL), TableStyleConditions.fromCnf(corners));
+
+		// neither form: the position decides, where the empty element used to say "no conditions"
+		CTCnf nothing = Context.getWmlObjectFactory().createCTCnf();
+		assertEquals(set(STTblStyleOverrideType.FIRST_ROW, STTblStyleOverrideType.FIRST_COL, STTblStyleOverrideType.NW_CELL),
+				TableStyleConditions.resolve(Look.DEFAULT, 1, 1, 0, 9, 0, 1, 4, nothing, nothing, nothing));
+		assertEquals(set(STTblStyleOverrideType.FIRST_ROW), TableStyleConditions.rowConditions(Look.DEFAULT, 1, 0, 9, nothing));
 	}
 
 	@Test

@@ -10067,13 +10067,27 @@ PRINCIPLES:
 			<xsd:pattern value="[01]*"/>
 		</xsd:restriction>
 	</xsd:simpleType>
+	<!-- CR-088: w:val, required in ECMA-376 1st edition, is optional in ISO/IEC 29500 transitional, which adds
+	     the twelve (Strict has them alone).  Nothing keeps the two forms in step -->
 	<xsd:complexType name="CT_Cnf">
-		<xsd:attribute name="val" type="ST_Cnf" use="required">
+		<xsd:attribute name="val" type="ST_Cnf" use="optional">
 			<xsd:annotation>
 				<xsd:documentation>Conditional Formatting Bit
 					Mask</xsd:documentation>
 			</xsd:annotation>
 		</xsd:attribute>
+		<xsd:attribute name="firstRow" type="s:ST_OnOff"/>
+		<xsd:attribute name="lastRow" type="s:ST_OnOff"/>
+		<xsd:attribute name="firstColumn" type="s:ST_OnOff"/>
+		<xsd:attribute name="lastColumn" type="s:ST_OnOff"/>
+		<xsd:attribute name="oddVBand" type="s:ST_OnOff"/>
+		<xsd:attribute name="evenVBand" type="s:ST_OnOff"/>
+		<xsd:attribute name="oddHBand" type="s:ST_OnOff"/>
+		<xsd:attribute name="evenHBand" type="s:ST_OnOff"/>
+		<xsd:attribute name="firstRowFirstColumn" type="s:ST_OnOff"/>
+		<xsd:attribute name="firstRowLastColumn" type="s:ST_OnOff"/>
+		<xsd:attribute name="lastRowFirstColumn" type="s:ST_OnOff"/>
+		<xsd:attribute name="lastRowLastColumn" type="s:ST_OnOff"/>
 	</xsd:complexType>
 	<xsd:complexType name="CT_TrPrBase">
 		<xsd:choice maxOccurs="unbounded">

@@ -234,8 +234,8 @@ public final class TableStyleConditions {
 	 * The conditions a {@code w:cnfStyle} bitmask names (ECMA-376-1 &#xa7;17.18.6): twelve
 	 * characters, in order firstRow, lastRow, firstColumn, lastColumn, oddVBand (band1Vert),
 	 * evenVBand (band2Vert), oddHBand (band1Horz), evenHBand (band2Horz), then the four
-	 * corners nw, ne, sw, se.  A short string is read as far as it goes; a null one is the
-	 * empty set.
+	 * corners ne, nw, se, sw (ECMA-376-4 2nd edition &#xa7;9.3.9; until 17.3.10 docx4j read
+	 * nw, ne, sw, se).  A short string is read as far as it goes; a null one is the empty set.
 	 */
 	public static EnumSet<STTblStyleOverrideType> fromCnf(String val) {
 		EnumSet<STTblStyleOverrideType> out = EnumSet.noneOf(STTblStyleOverrideType.class);
@@ -246,17 +246,50 @@ public final class TableStyleConditions {
 				STTblStyleOverrideType.FIRST_COL, STTblStyleOverrideType.LAST_COL,
 				STTblStyleOverrideType.BAND_1_VERT, STTblStyleOverrideType.BAND_2_VERT,
 				STTblStyleOverrideType.BAND_1_HORZ, STTblStyleOverrideType.BAND_2_HORZ,
-				STTblStyleOverrideType.NW_CELL, STTblStyleOverrideType.NE_CELL,
-				STTblStyleOverrideType.SW_CELL, STTblStyleOverrideType.SE_CELL };
+				STTblStyleOverrideType.NE_CELL, STTblStyleOverrideType.NW_CELL,
+				STTblStyleOverrideType.SE_CELL, STTblStyleOverrideType.SW_CELL };
 		for (int i = 0; i < bits.length && i < s.length(); i++) {
 			if (s.charAt(i) == '1') out.add(bits[i]);
 		}
 		return out;
 	}
 
-	/** As {@link #fromCnf(String)}, for the element; the empty set where there is none. */
+	/**
+	 * The conditions a {@code w:cnfStyle} element names; the empty set where there is none.
+	 * ISO's twelve attributes win where any of them is present (one absent is off), as
+	 * {@link Look#of} reads {@code w:tblLook}; otherwise {@code w:val}.  Where the two
+	 * disagree this is docx4j's choice: Word reads neither, it works the conditions out
+	 * again from the position (measured, CR-088 phase 0).
+	 */
 	public static EnumSet<STTblStyleOverrideType> fromCnf(CTCnf cnf) {
-		return fromCnf(cnf == null ? null : cnf.getVal());
+		if (cnf == null) return fromCnf((String) null);
+		STOnOff[] bits = attributes(cnf);
+		if (!anyStated(bits)) return fromCnf(cnf.getVal());
+		StringBuilder val = new StringBuilder();
+		for (STOnOff bit : bits) val.append(Look.on(bit) ? '1' : '0');
+		return fromCnf(val.toString());
+	}
+
+	/** ISO's twelve attributes, in {@code w:val}'s order (the corners ne, nw, se, sw). */
+	private static STOnOff[] attributes(CTCnf cnf) {
+		return new STOnOff[] {
+				cnf.getFirstRow(), cnf.getLastRow(), cnf.getFirstColumn(), cnf.getLastColumn(),
+				cnf.getOddVBand(), cnf.getEvenVBand(), cnf.getOddHBand(), cnf.getEvenHBand(),
+				cnf.getFirstRowLastColumn(), cnf.getFirstRowFirstColumn(),
+				cnf.getLastRowLastColumn(), cnf.getLastRowFirstColumn() };
+	}
+
+	private static boolean anyStated(STOnOff[] bits) {
+		for (STOnOff bit : bits) {
+			if (bit != null) return true;
+		}
+		return false;
+	}
+
+	/** Whether there is a cache here: an element with neither form says nothing, and is
+	 *  taken as absent, so that the position decides. */
+	private static boolean states(CTCnf cnf) {
+		return cnf != null && (cnf.getVal() != null || anyStated(attributes(cnf)));
 	}
 
 	/** The {@code w:cnfStyle} of a row, or null where the row states none. */
@@ -349,7 +382,7 @@ public final class TableStyleConditions {
 		EnumSet<STTblStyleOverrideType> rowBits = fromCnf(rowCnf);
 		rowBits.addAll(para);
 		rowBits.retainAll(ROW_AXIS);
-		if (rowCnf != null || (paraCnf != null && !rowBits.isEmpty())) {
+		if (states(rowCnf) || (paraCnf != null && !rowBits.isEmpty())) {
 			out.addAll(rowBits);
 		} else {
 			EnumSet<STTblStyleOverrideType> c = EnumSet.copyOf(computed);
@@ -361,7 +394,7 @@ public final class TableStyleConditions {
 		EnumSet<STTblStyleOverrideType> colBits = fromCnf(cellCnf);
 		colBits.addAll(para);
 		colBits.retainAll(COLUMN_AXIS);
-		if (cellCnf != null || (paraCnf != null && !colBits.isEmpty())) {
+		if (states(cellCnf) || (paraCnf != null && !colBits.isEmpty())) {
 			out.addAll(colBits);
 		} else {
 			EnumSet<STTblStyleOverrideType> c = EnumSet.copyOf(computed);
@@ -382,7 +415,7 @@ public final class TableStyleConditions {
 	public static EnumSet<STTblStyleOverrideType> rowConditions(Look look, int rowBandSize,
 			int row, int rowCount, CTCnf rowCnf) {
 		if (look == null) look = Look.DEFAULT;
-		EnumSet<STTblStyleOverrideType> out = (rowCnf == null)
+		EnumSet<STTblStyleOverrideType> out = !states(rowCnf)
 				? atPosition(look, rowBandSize, 1, row, rowCount, 1, 1, 3)
 				: fromCnf(rowCnf);
 		out.retainAll(ROW_AXIS);

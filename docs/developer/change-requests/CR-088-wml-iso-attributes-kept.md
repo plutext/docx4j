@@ -1,7 +1,8 @@
 # CR-088: ISO's password attributes, `w:cnfStyle`'s twelve and a custom numbering format, kept through a read and a save
 
-Status: IN PROGRESS. D1 to D9 decided as recommended (Jason, 2026-12-29: "yes, D1 to D9 as recommended"); D10 is open.
-Part 1 (phase 1) is done, D4's check included, ahead of phase 0's other rounds (§5). Proposed 2026-11-18. Drafted on Jason's word, relayed by the docx4j-generated-objects-ts session ("docx4j, on
+Status: IN PROGRESS. D1 to D9 decided as recommended (Jason, 2026-12-29: "yes, D1 to D9 as recommended"); D10 is not needed, as
+phase 2 covers it. Phase 0 is measured (`CR-088-notes/phase0-findings.md`) but for what became of p01's and p02's
+protection. Phases 1 and 2 (parts 1 and 2) are done; phase 3 is next. Proposed 2026-11-18. Drafted on Jason's word, relayed by the docx4j-generated-objects-ts session ("docx4j, on
 D4: have it draft it"), from that package's CR-019 §7 (D4) at 3e3fb3f and the portfolio's count of 12 November 2026.
 docx4j's side was measured here first (§1). Its decisions are in §6. `adding-a-schema.md` asks for a
 CR, reviewed and committed, before a schema changes; §4 names the departures from its recipe.
@@ -133,9 +134,9 @@ transitional saves do.
 | `w:documentProtection` with ISO's four | 132 | 146,005 with the element; 49,906 with the legacy `w:hash` form |
 | `w:writeProtection` with ISO's four | 0 | 2,861 with the element; 256 legacy |
 | `w:cnfStyle` with the twelve | 41,958 (6,363,324 elements) | |
-| `w:numFmt w:format` | 2,111 | |
-| `w:numFmt w:val="custom"` | 2,115 | |
-| `mc:AlternateContent` in a `w:lvl` | 2,098, every one `Requires="w14"` holding a `w:numFmt` | |
+| `w:numFmt w:format` | 2,111 levels, in at most about 1,140 documents | |
+| `w:numFmt w:val="custom"` | 2,115 levels | |
+| `mc:AlternateContent` in a `w:lvl` | 2,098 levels, every one `Requires="w14"` holding a `w:numFmt` | |
 | `w:tc w:id` | 0 | |
 
 Not counted:
@@ -242,7 +243,18 @@ schema to bring in, and no package, context, prefix or Part step. What applies:
   - Suites: core-tests, digsig (the settings part is signed content in a signed package), anon.
   - The Office check: Word opens docx4j's saves silently.
   - CHANGELOG. Hand-off to objects-ts.
-- **Phase 2, `w:cnfStyle`** (part 2).
+- **Phase 2, `w:cnfStyle`** (part 2). Done 2026-12-29:
+  - Word reads neither form (p03, p04, p09), so D5 is (a): the attributes where any is present, else `w:val`. An element
+    with neither counts as absent (D10's (b)); a Strict document keeps its twelve, and they are read (instead of (a)).
+  - `StyleUtil.apply` takes the source's element whole, so the two forms aren't mixed.
+  - `fromCnf`'s corner bits are in the standard's order, ne nw se sw (the portfolio's finding); no output uses them.
+  - Suites 0 failed: core-tests 3,701, export-fo-tests 1,490, digsig 138. Gate x925 vs x924 (r7910; the control is
+    744304582, before part 1): 0 movers, scoreboards and events identical.
+  - p03 and p09, converted before and after: their first table, whose caches are right, had no conditional formatting in
+    PDF, and now has all of it, as Word's; the HTML gains it too.
+  - The Office check (`cr088-w3`): Word opens docx4j's saves of p03, p04 and p09 silently and draws them as it drew the
+    originals; every `w:cnfStyle` in them is as the source had it.
+  - Left: where a cache is wrong, docx4j follows it (as it did with `w:val`), and Word doesn't.
   - The xsd, a clean regeneration, `TableStyleConditions` and `StyleUtil` (D5).
   - Tests: the twelve kept with the source's spelling; an element with `w:val` alone, the attributes alone, and the two
     disagreeing, each read as D5 says.
@@ -293,6 +305,9 @@ schema to bring in, and no package, context, prefix or Part step. What applies:
 - **D7. Which branch docx4j numbers, and which custom formats:** the Choice for the zero-padded family Word's dialog
   offers, else the Fallback, reported (`numbering.custom_format`). Phase 0's count of `w:format` values may add to
   the family. Recommendation: yes.
+  - Widened 2026-12-29, from phase 0 (Jason: "yes to both"): docx4j numbers every custom format of the count as Word
+    does (zero-padded to five digits; Greek numerals; the Turkish and Bulgarian alphabets) and `一, 二, 三, ...`. Any
+    other, and `custom` with no `w:format`, is decimal, as Word draws it, not the Fallback; reported.
 - **D8. `bahtText` and `dollarText`** in `NumberFormat`: bound (they are ISO's), numbered as decimal and reported, until
   phase 0 says what Word draws. Recommendation: yes.
 - **D9. `w:tc`'s `w:id`:** out. No document uses it. Recommendation: yes.

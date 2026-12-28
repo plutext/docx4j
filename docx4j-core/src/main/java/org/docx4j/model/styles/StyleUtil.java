@@ -620,7 +620,19 @@ public class StyleUtil {
 	public static boolean areEqual(CTCnf cnfStyle1, CTCnf cnfStyle2) {
 		return (cnfStyle1 == cnfStyle2) ||
 			   ((cnfStyle1 != null) && (cnfStyle2 != null) &&
-		       areEqual(cnfStyle1.getVal(), cnfStyle2.getVal())
+		       areEqual(cnfStyle1.getVal(), cnfStyle2.getVal()) &&
+		       areEqual(cnfStyle1.getFirstRow(), cnfStyle2.getFirstRow()) &&
+		       areEqual(cnfStyle1.getLastRow(), cnfStyle2.getLastRow()) &&
+		       areEqual(cnfStyle1.getFirstColumn(), cnfStyle2.getFirstColumn()) &&
+		       areEqual(cnfStyle1.getLastColumn(), cnfStyle2.getLastColumn()) &&
+		       areEqual(cnfStyle1.getOddVBand(), cnfStyle2.getOddVBand()) &&
+		       areEqual(cnfStyle1.getEvenVBand(), cnfStyle2.getEvenVBand()) &&
+		       areEqual(cnfStyle1.getOddHBand(), cnfStyle2.getOddHBand()) &&
+		       areEqual(cnfStyle1.getEvenHBand(), cnfStyle2.getEvenHBand()) &&
+		       areEqual(cnfStyle1.getFirstRowFirstColumn(), cnfStyle2.getFirstRowFirstColumn()) &&
+		       areEqual(cnfStyle1.getFirstRowLastColumn(), cnfStyle2.getFirstRowLastColumn()) &&
+		       areEqual(cnfStyle1.getLastRowFirstColumn(), cnfStyle2.getLastRowFirstColumn()) &&
+		       areEqual(cnfStyle1.getLastRowLastColumn(), cnfStyle2.getLastRowLastColumn())
 		       );
 	}
 
@@ -1409,7 +1421,19 @@ public class StyleUtil {
 
 	public static boolean isEmpty(CTCnf cnfStyle) {
 		return (cnfStyle == null) ||
-		       isEmpty(cnfStyle.getVal()
+		       (isEmpty(cnfStyle.getVal()) &&
+		       cnfStyle.getFirstRow() == null &&
+		       cnfStyle.getLastRow() == null &&
+		       cnfStyle.getFirstColumn() == null &&
+		       cnfStyle.getLastColumn() == null &&
+		       cnfStyle.getOddVBand() == null &&
+		       cnfStyle.getEvenVBand() == null &&
+		       cnfStyle.getOddHBand() == null &&
+		       cnfStyle.getEvenHBand() == null &&
+		       cnfStyle.getFirstRowFirstColumn() == null &&
+		       cnfStyle.getFirstRowLastColumn() == null &&
+		       cnfStyle.getLastRowFirstColumn() == null &&
+		       cnfStyle.getLastRowLastColumn() == null
 		       );
 	}
 
@@ -2670,11 +2694,27 @@ public class StyleUtil {
 		return destination;
 	}
 
+	/**
+	 * The source's, whole, where it states anything: w:val and the twelve attributes are two
+	 * forms of one value, so neither is merged with the destination's.
+	 */
 	public static CTCnf apply(CTCnf source, CTCnf destination) {
 		if (!isEmpty(source)) {
 			if (destination == null)
 				destination = Context.getWmlObjectFactory().createCTCnf();
-			destination.setVal(apply(source.getVal(), destination.getVal()));
+			destination.setVal(source.getVal());
+			destination.setFirstRow(source.getFirstRow());
+			destination.setLastRow(source.getLastRow());
+			destination.setFirstColumn(source.getFirstColumn());
+			destination.setLastColumn(source.getLastColumn());
+			destination.setOddVBand(source.getOddVBand());
+			destination.setEvenVBand(source.getEvenVBand());
+			destination.setOddHBand(source.getOddHBand());
+			destination.setEvenHBand(source.getEvenHBand());
+			destination.setFirstRowFirstColumn(source.getFirstRowFirstColumn());
+			destination.setFirstRowLastColumn(source.getFirstRowLastColumn());
+			destination.setLastRowFirstColumn(source.getLastRowFirstColumn());
+			destination.setLastRowLastColumn(source.getLastRowLastColumn());
 		}
 		return destination;
 	}

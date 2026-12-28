@@ -78,6 +78,8 @@ Changes in Version 17.3.10
 - A paragraph whose `w:pStyle` names no paragraph style (one that is missing, or a character or table style) is drawn in the default paragraph style's font: where nothing else used that font and it was installed, the text was drawn in Times New Roman.
 - An embedded font whose file has no name is drawn, where the conversion failed with a `NullPointerException`, and so is one the document names in one or two characters, which was drawn in Times. An installed font with no name (macOS has some, for its own use) is no longer registered (since 17.3.9).
 - A password on `w:documentProtection` or `w:writeProtection` in ISO's form (`w:algorithmName`, `w:hashValue`, `w:saltValue`, `w:spinCount`) is kept when docx4j reads the settings part and saves it: the restriction was kept and its password lost. `ProtectDocument.validateProtectionPassword` checks a password in that form too (CR-088).
+- `w:cnfStyle`'s twelve attributes (`w:firstRow`, `w:oddHBand`, ...) are kept when docx4j reads a part and saves it, and are read; they were lost. In a Strict document, or one with no `w:val`, that had cost the table its style's first-row, first-column and band formats in PDF and HTML output (CR-088).
+- `TableStyleConditions.fromCnf` reads the four corner bits in the standard's order (ne, nw, se, sw); it took each for its neighbour. Output is unaffected.
 
 ### CSS lengths (`org.docx4j.model.properties`, as docx4j-ImportXHTML uses them)
 - Every length property reads in, cm, mm, pt, pc and px, exactly. em is 12pt and ex 6pt outside `font-size`, rem the document's default size; `font-size` in % is of that size too (CR-102).
