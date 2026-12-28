@@ -2,7 +2,8 @@
 
 Status: IN PROGRESS. D1 to D9 decided as recommended (Jason, 2026-12-29: "yes, D1 to D9 as recommended"); D10 is not needed, as
 phase 2 covers it. Phase 0 is measured (`CR-088-notes/phase0-findings.md`) but for what became of p01's and p02's
-protection. Phases 1 and 2 (parts 1 and 2) are done; phase 3 is next. Proposed 2026-11-18. Drafted on Jason's word, relayed by the docx4j-generated-objects-ts session ("docx4j, on
+protection. Phases 1 to 3 (parts 1 to 3) are done; phase 4, the hand-offs, is
+under way. Proposed 2026-11-18. Drafted on Jason's word, relayed by the docx4j-generated-objects-ts session ("docx4j, on
 D4: have it draft it"), from that package's CR-019 §7 (D4) at 3e3fb3f and the portfolio's count of 12 November 2026.
 docx4j's side was measured here first (§1). Its decisions are in §6. `adding-a-schema.md` asks for a
 CR, reviewed and committed, before a schema changes; §4 names the departures from its recipe.
@@ -260,7 +261,21 @@ schema to bring in, and no package, context, prefix or Part step. What applies:
     disagreeing, each read as D5 says.
   - Suites, and a fidelity gate: `w:cnfStyle` feeds the table conditions, and 41,958 documents carry the attributes,
     though Word writes both forms alike, so movers should be none. The Office check.
-- **Phase 3, the numbering format** (part 3).
+- **Phase 3, the numbering format** (part 3). Done 2026-12-29:
+  - `ListLevel.numFmt(Lvl)` gives the `w:numFmt` Word reads: the level's own, else that of the branch Word takes
+    (`McSelection`, `McPurpose.TEXT`; `w14` is in the understood set). `NumFmt` has an `@XmlRootElement`, so a branch's is typed.
+  - `CustomNumberFormats` holds the formats Word knows (D7, widened); any other is decimal, reported as
+    `numbering.custom_format`. The anonymiser drops a `w:format` that isn't one of them, as it can be any text.
+  - `mc-preprocessor.xslt` and `McDeclarations` admit the element in `w:lvl`, so both branches and `xmlns:w14` are kept.
+  - A bare `custom`, `bahtText` or `dollarText` was saved as `<w:numFmt/>`, which is invalid; it is kept.
+  - Suites 0 failed: core-tests 3,710, export-fo-tests 1,490, digsig 138. In PDF, 435 of 435 labels of eight probes are
+    Word's (7 before).
+  - Gate x927 vs x926 (r7910; the control is part 2): 0 movers, scoreboards and events identical. No document of its
+    corpora has a custom format, so it shows only that nothing else moves.
+  - The Office check (`cr088-w5`): Word opens docx4j's saves of five probes silently, with the same labels.
+  - Not run yet: the load survey's sample of documents in the `w14` form.
+  - Not in this part: the built-in `japaneseCounting`, still decimal, which Word numbers as it does `一, 二, 三, ...`. To
+    follow as its own commit (Jason, 2026-12-29).
   - The xsd, a clean regeneration, `ListLevel` and `Adapter` through `McSelection` (D6, D7).
   - Tests:
     - p05's and p06's forms read, saved and compared, in both load modes;

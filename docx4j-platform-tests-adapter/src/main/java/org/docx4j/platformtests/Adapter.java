@@ -333,13 +333,24 @@ public final class Adapter {
 		p.getPPr().setNumPr(numPr);
 	}
 
+	/** The level's w:numFmt; for a custom one in Word's mc:AlternateContent, its Fallback's. */
+	private static String numFmt(Lvl lvl) {
+		org.docx4j.wml.NumFmt numFmt = lvl.getNumFmt();
+		if (numFmt == null && lvl.getAlternateContent() != null && lvl.getAlternateContent().getFallback() != null) {
+			for (Object o : lvl.getAlternateContent().getFallback().getAny()) {
+				if (o instanceof org.docx4j.wml.NumFmt) numFmt = (org.docx4j.wml.NumFmt) o;
+			}
+		}
+		return numFmt == null || numFmt.getVal() == null ? null : numFmt.getVal().value();
+	}
+
 	static String numIdWithFormat(Numbering numbering, String format) {
 		for (Numbering.Num num : numbering.getNum()) {
 			if (num.getAbstractNumId() == null) continue;
 			for (Numbering.AbstractNum a : numbering.getAbstractNum()) {
 				if (!a.getAbstractNumId().equals(num.getAbstractNumId().getVal())) continue;
 				for (Lvl lvl : a.getLvl()) {
-					if (lvl.getIlvl() != null && lvl.getIlvl().intValue() == 0 && lvl.getNumFmt() != null && format.equals(lvl.getNumFmt().getVal().value())) {
+					if (lvl.getIlvl() != null && lvl.getIlvl().intValue() == 0 && format.equals(numFmt(lvl))) {
 						return num.getNumId().toString();
 					}
 				}

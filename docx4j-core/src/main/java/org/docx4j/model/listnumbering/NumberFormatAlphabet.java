@@ -44,10 +44,25 @@ public class NumberFormatAlphabet extends LabelFormatter {
 	public static final NumberFormatAlphabet THAI_LETTERS = new NumberFormatAlphabet(
 			"กขคฆงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรลวศษสหฬอฮ");
 
+	/** The Turkish alphabet, Word's custom format {@code a, ç, ĝ, ...}.  Word repeats a letter up to 30
+	 *  times, then starts again (measured, CR-088).  @since 17.3.10 */
+	static final NumberFormatAlphabet TURKISH_LOWER = new NumberFormatAlphabet("abcçdefgğhıijklmnoöprsştuüvyz", 30);
+	/** {@code A, Ç, Ĝ, ...}. */
+	static final NumberFormatAlphabet TURKISH_UPPER = new NumberFormatAlphabet("ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ", 30);
+	/** The Bulgarian alphabet but for ь, Word's custom format {@code а, й, к, ...}. */
+	static final NumberFormatAlphabet BULGARIAN_LOWER = new NumberFormatAlphabet("абвгдежзийклмнопрстуфхцчшщъюя", 30);
+
 	private final String letters;
+	/** How often a letter is repeated before the count starts again; 0 for no limit. */
+	private final int maxRepeats;
 
 	public NumberFormatAlphabet(String letters) {
+		this(letters, 0);
+	}
+
+	private NumberFormatAlphabet(String letters, int maxRepeats) {
 		this.letters = letters;
+		this.maxRepeats = maxRepeats;
 	}
 
 	@Override
@@ -56,6 +71,7 @@ public class NumberFormatAlphabet extends LabelFormatter {
 			throw new NumberFormatException("No letter for " + in);
 		}
 		int len = letters.length();
+		if (maxRepeats > 0) in = (in - 1) % (len * maxRepeats) + 1;
 		char letter = letters.charAt((in - 1) % len);
 		int times = (in - 1) / len + 1;
 		StringBuilder sb = new StringBuilder(times);

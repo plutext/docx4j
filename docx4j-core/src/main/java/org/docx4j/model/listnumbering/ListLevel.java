@@ -215,16 +215,36 @@ public class ListLevel {
         }
 
         
-        NumFmt enumTypeNode = levelNode.getNumFmt();
-        if (enumTypeNode != null)
-        {
-        	this.numFmt =  enumTypeNode.getVal(); 
+        setNumFmt(levelNode);
 
-            // w:numFmt="bullet" indicates a bulleted list
-        	this.isBullet = numFmt.equals( NumberFormat.BULLET ); 
-        	
+    }
+
+    /** The number format of the {@code w:lvl}, where it states one. */
+    private void setNumFmt(Lvl levelNode) {
+        NumFmt node = numFmt(levelNode);
+        if (node == null) return;
+        this.numFmt = node.getVal();
+        this.customFormat = node.getFormat();
+        // w:numFmt="bullet" indicates a bulleted list
+        this.isBullet = numFmt == NumberFormat.BULLET;
+    }
+
+    /**
+     * The {@code w:numFmt} Word reads from a {@code w:lvl}: its own, else the one in the branch
+     * Word takes of its {@code mc:AlternateContent}, which Word writes around a custom format
+     * (a {@code Choice} {@code Requires="w14"} holding {@code w:val="custom"} and its
+     * {@code w:format}, and a {@code Fallback} holding {@code w:val="decimal"}).  Null where the
+     * level states none.
+     *
+     * @since 17.3.10 (CR-088)
+     */
+    public static NumFmt numFmt(Lvl lvl) {
+        if (lvl.getNumFmt() != null) return lvl.getNumFmt();
+        for (Object o : org.docx4j.jaxb.McSelection.select(org.docx4j.jaxb.McPurpose.TEXT, lvl.getAlternateContent())) {
+            Object x = org.docx4j.XmlUtils.unwrap(o);
+            if (x instanceof NumFmt) return (NumFmt) x;
         }
-
+        return null;
     }
 
     /** What Word makes of a {@code w:lvl} without {@code w:ilvl}: level 0, with no number. */
@@ -257,6 +277,7 @@ public class ListLevel {
         this.font = masterCopy.font;
         this.isBullet = masterCopy.isBullet;
         this.numFmt = masterCopy.numFmt;
+        this.customFormat = masterCopy.customFormat;
         this.lvlRestart = masterCopy.lvlRestart;
     }
 
@@ -297,14 +318,7 @@ public class ListLevel {
             this.font = fontNode.getHAnsi(); 
         }
 
-        NumFmt enumTypeNode = levelNode.getNumFmt();
-        if (enumTypeNode != null)
-        {
-        	this.numFmt =  enumTypeNode.getVal(); 
-
-            // w:numFmt="bullet" indicates a bulleted list
-        	this.isBullet = numFmt.equals( NumberFormat.BULLET ); 
-        }
+        setNumFmt(levelNode);
     }
     
     
@@ -373,7 +387,7 @@ public class ListLevel {
      *  as for {@link #getCurrentValueFormatted(String)}.  @since 17.2.0 */
     public String getCurrentValueFormatted(NumberingState state, String where)
     {
-    	return NumberFormatter.getCurrentValueFormatted(numFmt, counter(state).getCurrentValue().intValue(),
+    	return NumberFormatter.getCurrentValueFormatted(numFmt, customFormat, counter(state).getCurrentValue().intValue(),
     			where == null ? null : where + " ilvl " + id);
     }
     /** The current count at this level in the default state, as a decimal. */
@@ -510,6 +524,16 @@ public class ListLevel {
 	/** The level's {@code w:numFmt}, or null where it states none. */
 	public NumberFormat getNumFmt() {
 		return numFmt;
+	}
+
+	private String customFormat;
+
+	/**
+	 * The {@code w:numFmt/@w:format} of a level whose {@link #getNumFmt()} is custom, such as
+	 * {@code 001, 002, 003, ...}; null where it states none.  @since 17.3.10 (CR-088)
+	 */
+	public String getCustomFormat() {
+		return customFormat;
 	}
 
     private boolean isBullet;

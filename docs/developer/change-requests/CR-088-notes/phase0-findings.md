@@ -58,7 +58,7 @@ What Word draws, and what its save writes, for a level's `w:numFmt w:val="custom
 Each format of the count numbered from 1 to 70, and from 98, 700 and 1000. Word's save keeps all five as given.
 
 - `α, β, γ, ...` and `Α, Β, Γ, ...` are **Greek numerals**, not the alphabet: 6 is `στ` (`ΣΤ`), 10 `ι`, 11 `ια`, 20 `κ`,
-  90 `ϟ` (`Ϟ`), 100 `ρ`, 900 `ϡ` (`Ϡ`). Thousands are a mark (a comma, in the PDF's text) and their numeral: 2000 is
+  90 `ϟ` (`Ϟ`), 100 `ρ`, 900 `ϡ` (`Ϡ`). Thousands are a comma and their numeral: 2000 is
   the mark and `β`. 9999 is the last: 10000 is `α` again, 19999 too, and 20000 `β` (round `cr088-w3`, 60 values each
   of the small and the capital letters, to 32766; all follow this).
 - `a, ç, ĝ, ...` and `A, Ç, Ĝ, ...` are the **Turkish alphabet** (a b c ç d e f g ğ h ı i j ..., 29 letters), though the
@@ -66,3 +66,9 @@ Each format of the count numbered from 1 to 70, and from 98, 700 and 1000. Word'
 - `а, й, к, ...` is the **Bulgarian alphabet** (а to я without ы and э, and without ь: 29 letters).
 - The two alphabets repeat the letter each time round (`aa`, `bb`, ...), up to 30 letters, and then begin again: 870 is
   the last, and 1000 is the 130th, `kkkkk` and `ннннн`.
+
+Round `cr088-w4` (UTF-8 text, which has the labels' own characters):
+- The Greek mark is a plain comma, U+002C. 870 is `z` and `я` thirty times, and 871 `a` and `а`. `001, 002, 003, ...` from
+  0 is `000`.
+- `一, 二, 三, ...` and the built-in `japaneseCounting` number alike in all 66 values, to 32766: 10 `十`, 100 `百`, 1000 `千`,
+  10000 `一万`, 11000 `一万一千`; no zeros (101 is `百一`).

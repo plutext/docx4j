@@ -327,7 +327,7 @@ public final class McDeclarations {
 	/**
 	 * Where the walk for Choices starts: the root, but where {@link TraversalUtil} doesn't go down
 	 * to them, each {@code w:docPartBody} of a part of document building blocks, and each element
-	 * in a numbering part's {@code w:numPicBullet}.
+	 * in a numbering part's {@code w:numPicBullet} and {@code w:lvl} (its {@code w:numFmt}'s).
 	 */
 	private static List<Object> walkFrom(Object root) {
 		Object o = XmlUtils.unwrap(root);
@@ -342,6 +342,18 @@ public final class McDeclarations {
 		} else if (o instanceof org.docx4j.wml.Numbering) {
 			for (org.docx4j.wml.Numbering.NumPicBullet bullet : ((org.docx4j.wml.Numbering) o).getNumPicBullet()) {
 				if (bullet.getAlternateContent() != null) starts.add(bullet.getAlternateContent());
+			}
+			for (org.docx4j.wml.Numbering.AbstractNum abstractNum : ((org.docx4j.wml.Numbering) o).getAbstractNum()) {
+				for (org.docx4j.wml.Lvl lvl : abstractNum.getLvl()) {
+					if (lvl.getAlternateContent() != null) starts.add(lvl.getAlternateContent());
+				}
+			}
+			for (org.docx4j.wml.Numbering.Num num : ((org.docx4j.wml.Numbering) o).getNum()) {
+				for (org.docx4j.wml.Numbering.Num.LvlOverride override : num.getLvlOverride()) {
+					if (override.getLvl() != null && override.getLvl().getAlternateContent() != null) {
+						starts.add(override.getLvl().getAlternateContent());
+					}
+				}
 			}
 		} else {
 			starts.add(root);

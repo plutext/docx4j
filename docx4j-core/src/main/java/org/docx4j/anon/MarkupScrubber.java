@@ -278,6 +278,14 @@ public class MarkupScrubber implements JaxbGraphWalker.Visitor {
 			r.setVal(names.styleId(r.getVal()));
 			return Action.SKIP_CHILDREN;
 		}
+		if (o instanceof org.docx4j.wml.NumFmt) {
+			// a w:format Word doesn't know can hold any text, and is drawn in decimal with it or without
+			org.docx4j.wml.NumFmt r = (org.docx4j.wml.NumFmt) o;
+			if (r.getFormat() != null && org.docx4j.model.listnumbering.CustomNumberFormats.get(r.getFormat()) == null) {
+				r.setFormat(null);
+			}
+			return Action.SKIP_CHILDREN;
+		}
 		if (o instanceof Lvl.PStyle) {
 			Lvl.PStyle r = (Lvl.PStyle) o;
 			r.setVal(names.styleId(r.getVal()));

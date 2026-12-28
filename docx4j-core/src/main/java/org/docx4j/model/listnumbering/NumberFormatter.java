@@ -80,6 +80,13 @@ public class NumberFormatter {
 		register(NumberFormat.DECIMAL_ENCLOSED_CIRCLE_CHINESE, new NumberFormatDecimalEnclosedCircle());
 	}
 
+	/** A custom format Word doesn't know, or one with no {@code w:format}: numbered in decimal, as Word
+	 *  does.  A {@link org.docx4j.convert.out.ConversionReport} code.  @since 17.3.10 (CR-088) */
+	public static final String CUSTOM_FORMAT = "numbering.custom_format";
+
+	/** Custom formats warned about already. */
+	private static final Set<String> CUSTOM_WARNED = ConcurrentHashMap.newKeySet();
+
 	/** Adds or replaces the formatter for a {@code w:numFmt}.  @since 17.2.0 */
 	public static void register(NumberFormat numFmt, LabelFormatter formatter) {
 		REGISTRY.put(numFmt, formatter);
@@ -132,6 +139,32 @@ public class NumberFormatter {
 		} catch (NumberFormatException e) {
 			warnOnce(numFmt, "numFmt " + numFmt.value() + " cannot express " + current + " (" + e.getMessage()
 					+ "); decimal label used", where);
+			return Integer.toString(current);
+		}
+	}
+
+	/**
+	 * As {@link #getCurrentValueFormatted(NumberFormat, int, String)}, and where numFmt is custom, by
+	 * its {@code w:format}: the ones Word numbers ({@link CustomNumberFormats}), else decimal.
+	 *
+	 * @since 17.3.10 (CR-088)
+	 */
+	public static String getCurrentValueFormatted(NumberFormat numFmt, String customFormat, int current, String where) {
+		if (numFmt != NumberFormat.CUSTOM) return getCurrentValueFormatted(numFmt, current, where);
+		LabelFormatter f = CustomNumberFormats.get(customFormat);
+		if (f == null) {
+			String detail = customFormat == null ? "no w:format" : "'" + customFormat + "'";
+			org.docx4j.convert.out.ConversionReport.report(CUSTOM_FORMAT, detail);
+			if (CUSTOM_WARNED.size() < 100 && CUSTOM_WARNED.add(detail)) {
+				log.warn("custom numFmt with " + detail + ", which Word doesn't know either; decimal labels used"
+						+ (where == null ? "" : " (first at " + where + ")") + "; not reported again for this format");
+			}
+			return Integer.toString(current);
+		}
+		try {
+			return f.format(current);
+		} catch (NumberFormatException e) {
+			warnOnce(numFmt, "custom numFmt '" + customFormat + "' cannot express " + current + "; decimal label used", where);
 			return Integer.toString(current);
 		}
 	}

@@ -435,13 +435,13 @@
   	<xsl:choose>
   	
 	    <xsl:when test="not(parent::*) or parent::w:r or parent::w:p or parent::w:hyperlink or parent::w:fldSimple or parent::w:smartTag or parent::w:dir or parent::w:bdo
-	    		or parent::w:numPicBullet
+	    		or parent::w:numPicBullet or parent::w:lvl
 	    		or parent::w:rPr
 	    		or parent::w:body or parent::w:hdr or parent::w:ftr or parent::w:tc or parent::w:footnote or parent::w:endnote or parent::w:comment
 	    		or parent::w:txbxContent or parent::w:docPartBody or parent::w:tbl or parent::w:tr
 	    		or parent::w:sdtContent or parent::w:customXml
 	    		or parent::purlw:r or parent::purlw:p or parent::purlw:hyperlink or parent::purlw:fldSimple or parent::purlw:smartTag or parent::purlw:dir or parent::purlw:bdo
-	    		or parent::purlw:numPicBullet
+	    		or parent::purlw:numPicBullet or parent::purlw:lvl
 	    		or parent::purlw:rPr
 	    		or parent::purlw:body or parent::purlw:hdr or parent::purlw:ftr or parent::purlw:tc or parent::purlw:footnote or parent::purlw:endnote or parent::purlw:comment
 	    		or parent::purlw:txbxContent or parent::purlw:docPartBody or parent::purlw:tbl or parent::purlw:tr
@@ -459,7 +459,7 @@
 				     its VML and kept a w:objectEmbed, which Word refuses in a transitional package: the whole
 				     document (neurotic_docx_bench's strict01; bridge rounds ndb-17-w2, ndb-17-w3).
 				     The schema admits mc:AlternateContent here (w:r since 3.3.8; w:p and
-				     w:numPicBullet since 17.2.0, CR-021 phase 2; x:workbook, Excel's x15
+				     w:numPicBullet since 17.2.0, CR-021 phase 2; w:lvl since 17.3.10, CR-088; x:workbook, Excel's x15
 				     absPath, in sml.xsd all along), so JAXB keeps both branches and the
 				     consumers choose one through org.docx4j.jaxb.McSelection.
 				     Since 17.3.4 (CR-051, D3) the WordprocessingML list is a flat list of

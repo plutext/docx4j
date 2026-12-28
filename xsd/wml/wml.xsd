@@ -5499,6 +5499,22 @@ PRINCIPLES:
 					<xsd:documentation>Thai Counting System</xsd:documentation>
 				</xsd:annotation>
 			</xsd:enumeration>
+			<!-- CR-088: these three are in ISO/IEC 29500, not in ECMA-376 1st edition -->
+			<xsd:enumeration value="bahtText">
+				<xsd:annotation>
+					<xsd:documentation>Baht Text</xsd:documentation>
+				</xsd:annotation>
+			</xsd:enumeration>
+			<xsd:enumeration value="dollarText">
+				<xsd:annotation>
+					<xsd:documentation>Dollar Text</xsd:documentation>
+				</xsd:annotation>
+			</xsd:enumeration>
+			<xsd:enumeration value="custom">
+				<xsd:annotation>
+					<xsd:documentation>Custom Defined Number Format</xsd:documentation>
+				</xsd:annotation>
+			</xsd:enumeration>
 		</xsd:restriction>
 	</xsd:simpleType>
 	<xsd:simpleType name="ST_PageOrientation">
@@ -10721,11 +10737,19 @@ PRINCIPLES:
 		<xsd:annotation>
 			<xsd:appinfo>
 				<jaxb:class name="NumFmt"/>
+				<!-- CR-088: so that one in a w:lvl's mc:AlternateContent is typed -->
+				<annox:annotate target="class">@jakarta.xml.bind.annotation.XmlRootElement(name="numFmt")</annox:annotate>
 			</xsd:appinfo>
 		</xsd:annotation>
 		<xsd:attribute name="val" type="NumberFormat" use="required">
 			<xsd:annotation>
 				<xsd:documentation>Numbering Format Type</xsd:documentation>
+			</xsd:annotation>
+		</xsd:attribute>
+		<!-- CR-088: in ISO/IEC 29500, not in ECMA-376 1st edition -->
+		<xsd:attribute name="format" type="ST_String" use="optional">
+			<xsd:annotation>
+				<xsd:documentation>Custom Defined Number Format, for w:val custom</xsd:documentation>
 			</xsd:annotation>
 		</xsd:attribute>
 	</xsd:complexType>
@@ -13162,11 +13186,18 @@ PRINCIPLES:
 				</xsd:complexType>
 				
 			</xsd:element>
-			<xsd:element name="numFmt" type="CT_NumFmt" minOccurs="0">
-				<xsd:annotation>
-					<xsd:documentation>Numbering Format</xsd:documentation>
-				</xsd:annotation>
-			</xsd:element>
+			<!-- docx4j 17.3.10 (CR-088): Word writes mc:AlternateContent here for a custom format (a Choice
+			     Requires="w14" holding w:numFmt w:val="custom" w:format="...", a Fallback holding
+			     w:numFmt w:val="decimal"); admitted so that load keeps both branches.  A level has one or the
+			     other.  org.docx4j.model.listnumbering.ListLevel.numFmt takes the branch Word takes. -->
+			<xsd:choice minOccurs="0">
+				<xsd:element name="numFmt" type="CT_NumFmt">
+					<xsd:annotation>
+						<xsd:documentation>Numbering Format</xsd:documentation>
+					</xsd:annotation>
+				</xsd:element>
+				<xsd:element ref="mc:AlternateContent" />
+			</xsd:choice>
 			<xsd:element name="lvlRestart" minOccurs="0">
 				<xsd:annotation>
 					<xsd:documentation>Restart Numbering Level
