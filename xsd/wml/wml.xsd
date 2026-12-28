@@ -3046,7 +3046,30 @@ PRINCIPLES:
 			</xsd:enumeration>
 		</xsd:restriction>
 	</xsd:simpleType>
+	<!-- CR-088: ISO/IEC 29500's password attributes; ECMA-376 1st edition's are its AG_TransitionalPassword -->
 	<xsd:attributeGroup name="AG_Password">
+		<xsd:attribute name="algorithmName" type="ST_String" use="optional">
+			<xsd:annotation>
+				<xsd:documentation>Hashing Algorithm Name</xsd:documentation>
+			</xsd:annotation>
+		</xsd:attribute>
+		<xsd:attribute name="hashValue" type="xsd:base64Binary" use="optional">
+			<xsd:annotation>
+				<xsd:documentation>Password Hash</xsd:documentation>
+			</xsd:annotation>
+		</xsd:attribute>
+		<xsd:attribute name="saltValue" type="xsd:base64Binary" use="optional">
+			<xsd:annotation>
+				<xsd:documentation>Salt for Password Hash</xsd:documentation>
+			</xsd:annotation>
+		</xsd:attribute>
+		<xsd:attribute name="spinCount" type="ST_DecimalNumber" use="optional">
+			<xsd:annotation>
+				<xsd:documentation>Iterations of the Hashing Algorithm</xsd:documentation>
+			</xsd:annotation>
+		</xsd:attribute>
+	</xsd:attributeGroup>
+	<xsd:attributeGroup name="AG_TransitionalPassword">
 		<xsd:attribute name="cryptProviderType" type="ST_CryptProv">
 			<xsd:annotation>
 				<xsd:documentation>Cryptographic Provider Type</xsd:documentation>
@@ -3143,6 +3166,7 @@ PRINCIPLES:
 			</xsd:annotation>
 		</xsd:attribute>
 		<xsd:attributeGroup ref="AG_Password"></xsd:attributeGroup>
+		<xsd:attributeGroup ref="AG_TransitionalPassword"></xsd:attributeGroup>
 	</xsd:complexType>
 	<xsd:simpleType name="ST_MailMergeDocType">
 		<xsd:annotation>
@@ -12058,6 +12082,7 @@ PRINCIPLES:
 			</xsd:annotation>
 		</xsd:attribute>
 		<xsd:attributeGroup ref="AG_Password"></xsd:attributeGroup>
+		<xsd:attributeGroup ref="AG_TransitionalPassword"></xsd:attributeGroup>
 	</xsd:complexType>
 	<xsd:complexType name="CT_Settings">
 		<xsd:annotation>

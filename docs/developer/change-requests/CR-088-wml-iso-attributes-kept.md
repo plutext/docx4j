@@ -1,9 +1,9 @@
 # CR-088: ISO's password attributes, `w:cnfStyle`'s twelve and a custom numbering format, kept through a read and a save
 
-Status: PROPOSED 2026-11-18. Drafted on Jason's word, relayed by the docx4j-generated-objects-ts session ("docx4j, on
+Status: IN PROGRESS. D1 to D9 decided as recommended (Jason, 2026-12-29: "yes, D1 to D9 as recommended"); D10 is open.
+Part 1 (phase 1) is done, D4's check included, ahead of phase 0's other rounds (§5). Proposed 2026-11-18. Drafted on Jason's word, relayed by the docx4j-generated-objects-ts session ("docx4j, on
 D4: have it draft it"), from that package's CR-019 §7 (D4) at 3e3fb3f and the portfolio's count of 12 November 2026.
-docx4j's side was measured here first (§1). Its decisions are in §6, none taken yet. **To be reviewed** (Jason,
-2026-11-18: committed as a draft for review; no code before the review and Jason's decisions on D1 to D9). `adding-a-schema.md` asks for a
+docx4j's side was measured here first (§1). Its decisions are in §6. `adding-a-schema.md` asks for a
 CR, reviewed and committed, before a schema changes; §4 names the departures from its recipe.
 
 Owner: Jason Harrop. Drafted with Claude Opus 5.5.
@@ -155,6 +155,8 @@ Phase 0 asks for these.
   BigInteger), and keep their twelve.
 
 With them:
+- (added 2026-12-29) `DocumentSettingsPart.setProtectionPassword` clears ISO's four whenever a password is set or
+  removed, or the document would hold two passwords;
 - `MarkupScrubber` clears `w:hashValue` and `w:saltValue` (and `w:algorithmName` and `w:spinCount`, which say
   nothing without them), on both elements (CR-019's guarantee);
 - D4: `DocumentSettingsPart`'s password check verifies ISO's form too. docx4j carries POI's `CryptoFunctions.hashPassword`,
@@ -223,7 +225,17 @@ schema to bring in, and no package, context, prefix or Part step. What applies:
     - `w:cnfStyle` with the attributes and no `w:val`, and with the two disagreeing;
     - the app.xml producers of ISO's protection form.
   - **Gate:** the answers recorded in `CR-088-notes/phase0-findings.md`; D4 to D8 settled from them.
-- **Phase 1, the password attributes** (part 1).
+- **Phase 1, the password attributes** (part 1). Done 2026-12-29: suites 0 failed
+  (core-tests 3,696, export-fo-tests 1,490, digsig 138); no gate, as nothing in layout reads these.
+  - D4, measured by Jason in Word on the Windows VM, 2026-12-29, on four files docx4j had read and saved (SHA-512, spin
+    count 100,000, a known password). All four opened, and Word took the password in each:
+    - `w:documentProtection` in ISO's form, the hash of the password itself;
+    - the same, the hash of the password's legacy hash (the older form's way);
+    - ISO's form replaced by docx4j's older form (`restrictEditing`);
+    - `w:writeProtection` in ISO's form, the hash of the password itself.
+  - A wrong password is refused ("password is incorrect"; the optional check, on the file with the legacy hash's hash).
+  - So the check accepts either hash. Which form Word itself writes, and which it
+    keeps where a file has both (p01's save, p02), are still phase 0's.
   - The xsd, a clean regeneration, `MarkupScrubber`, the password check (D4).
   - Tests: p01 and p02's files read, saved and compared; the anonymiser's output holding no hash in either form;
     a password checked against each form.
@@ -248,6 +260,8 @@ schema to bring in, and no package, context, prefix or Part step. What applies:
   (§7).
 
 ## 6. Decisions (owner: Jason; recommendations)
+
+**D1 to D9: decided as recommended, 2026-12-29.** D10 is open.
 
 - **D1. One CR, three parts, landing in turn** (1 and 2 schema-only with their readers, 3 after phase 0's numbering
   questions). Recommendation: yes, as objects-ts proposed.
@@ -282,6 +296,8 @@ schema to bring in, and no package, context, prefix or Part step. What applies:
 - **D8. `bahtText` and `dollarText`** in `NumberFormat`: bound (they are ISO's), numbered as decimal and reported, until
   phase 0 says what Word draws. Recommendation: yes.
 - **D9. `w:tc`'s `w:id`:** out. No document uses it. Recommendation: yes.
+  - Noted 2026-12-29: ISO's `w:tcPr/w:headers`, which docx4j doesn't have either and which hasn't been counted, lists
+    header cells; if either is ever wanted, bind the two together.
 - **D10. A stop-gap for 17.3.8, ahead of this CR's review (added 2026-12-05, §1.1):**
   - (a) the Strict load writes `w:val` from the twelve;
   - (b) `TableStyleConditions` reads a `w:cnfStyle` with no `w:val` as absent;

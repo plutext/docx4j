@@ -483,6 +483,12 @@ public final class DocumentSettingsPart extends JaxbXmlPartXPathAware<CTSettings
      */
     private void setProtectionPassword(String password, HashAlgorithm hashAlgo) {
 
+    	// a password in ISO's form goes, whichever is written or removed below: the document would have two (CR-088)
+    	safeGetDocumentProtection().setAlgorithmName(null);
+    	safeGetDocumentProtection().setHashValue(null);
+    	safeGetDocumentProtection().setSaltValue(null);
+    	safeGetDocumentProtection().setSpinCount(null);
+
         if (password == null) {
         	// unset
             safeGetDocumentProtection().setCryptProviderType(null);
@@ -558,14 +564,42 @@ public final class DocumentSettingsPart extends JaxbXmlPartXPathAware<CTSettings
         }
     }
 
+    /** Word's limit on the iterations; a document may state more, and each costs a hash */
+    private static final BigInteger MAX_SPIN_COUNT = BigInteger.valueOf(10000000);
+
     /**
-     * Validates the existing password
+     * Whether this is the password in ISO's form (w:algorithmName, w:hashValue, w:saltValue, w:spinCount), where there
+     * is one.  Word takes the hash either of the password or, as in the older form, of its legacy hash (measured
+     * 2026-12-29, Word for Windows; CR-088 D4).
+     */
+    private static boolean isIsoPassword(CTDocProtect protection, String password) {
+        BigInteger spinCount = protection.getSpinCount();
+        if (password == null || protection.getAlgorithmName() == null || protection.getAlgorithmName().isEmpty()
+                || protection.getHashValue() == null || protection.getSaltValue() == null || spinCount == null
+                || spinCount.signum() < 0 || spinCount.compareTo(MAX_SPIN_COUNT) > 0) return false;
+        try {
+            HashAlgorithm hashAlgo = HashAlgorithm.fromString(protection.getAlgorithmName());
+            for (String hashed : new String[] { password, CryptoFunctions.xorHashPasswordReversed(password) }) {
+                if (Arrays.equals(protection.getHashValue(), CryptoFunctions.hashPassword(hashed, hashAlgo,
+                        protection.getSaltValue(), spinCount.intValue(), false))) return true;
+            }
+        } catch (EncryptedDocumentException e) {
+            log.warn("Can't check a password hashed with " + protection.getAlgorithmName() + ": " + e.getMessage());
+        }
+        return false;
+    }
+
+    /**
+     * Validates the existing password, in either of the forms a document may have it in (ISO's since 17.3.10)
      *
      * @param password
      * @return true, only if password was set and equals, false otherwise
 	 * @since 3.3.0
      */
     public boolean validateProtectionPassword(String password) {
+
+        if (isIsoPassword(safeGetDocumentProtection(), password)) return true;
+
         BigInteger sid = safeGetDocumentProtection().getCryptAlgorithmSid();
         byte hash[] = safeGetDocumentProtection().getHash();
         byte salt[] = safeGetDocumentProtection().getSalt();

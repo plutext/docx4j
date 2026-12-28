@@ -335,6 +335,10 @@ public class MarkupScrubber implements JaxbGraphWalker.Visitor {
 			p.setAlgIdExtSource(null);
 			p.setCryptProviderTypeExt(null);
 			p.setCryptProviderTypeExtSource(null);
+			p.setAlgorithmName(null); // ISO's four (CR-088)
+			p.setHashValue(null);
+			p.setSaltValue(null);
+			p.setSpinCount(null);
 			return Action.SKIP_CHILDREN;
 		}
 		if (o instanceof org.pptx4j.pml.CTModifyVerifier) {
@@ -358,6 +362,10 @@ public class MarkupScrubber implements JaxbGraphWalker.Visitor {
 			p.setAlgIdExtSource(null);
 			p.setCryptProviderTypeExt(null);
 			p.setCryptProviderTypeExtSource(null);
+			p.setAlgorithmName(null); // ISO's four (CR-088)
+			p.setHashValue(null);
+			p.setSaltValue(null);
+			p.setSpinCount(null);
 			return Action.SKIP_CHILDREN;
 		}
 
