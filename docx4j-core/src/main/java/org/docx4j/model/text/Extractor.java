@@ -1144,7 +1144,7 @@ final class Extractor {
 		if (pStyle == null && propertyResolver != null) pStyle = propertyResolver.getDefaultParagraphStyleId();
 		java.util.Set<String> seen = new java.util.HashSet<String>();
 		for (String id = pStyle; id != null && seen.add(id); ) {
-			if (linked.equals(id)) return false;
+			if (linked.equals(id) || propertyResolver != null && propertyResolver.isSameStyle(linked, id)) return false;
 			id = propertyResolver == null ? null : propertyResolver.getEffectiveBasedOn(id); // as Word has the styles once loaded
 		}
 		return true;

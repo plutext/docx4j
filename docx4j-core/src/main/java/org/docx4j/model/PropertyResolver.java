@@ -1841,6 +1841,8 @@ public class PropertyResolver {
     		// the last definition for both, so docx4j's here would restyle what the document has (round styleids-w1)
     		Style copy = XmlUtils.deepCopy(documents);
     		copy.setStyleId(styleId);
+    		// a default style may be based on this very id, which the document lacks (pandoc's Table, on TableNormal)
+    		if (copy.getBasedOn()!=null && styleId.equals(copy.getBasedOn().getVal())) copy.setBasedOn(null);
     		addStyle(copy, null);
     		return true;
     	}
@@ -1908,16 +1910,23 @@ public class PropertyResolver {
 
     	String name = builtInName(known);
     	Style sameId = getLiveStyle(known.getStyleId());
-    	if (sameId!=null && (sameId.getName()==null || name.equalsIgnoreCase(builtInName(sameId)))) return sameId;
+    	if (sameId!=null && type(known).equals(type(sameId))
+    			&& (sameId.getName()==null || name.equalsIgnoreCase(builtInName(sameId)))) return sameId;
 
-    	Style byDefault = null;
+    	// the last of them, since that is the definition Word uses; one with aliases only where there is no other
+    	Style byName = null, withAliases = null, byDefault = null;
     	synchronized (styles.getStyle()) { // the lock a scan takes (getLiveStyle)
     		for (Style s : styles.getStyle()) {
     			if (s==null || s.getStyleId()==null || !type(known).equals(type(s))) continue;
-    			if (name.equalsIgnoreCase(builtInName(s)) && (known.isCustomStyle() || !s.isCustomStyle())) return s;
+    			if (name.equalsIgnoreCase(builtInName(s)) && (known.isCustomStyle() || !s.isCustomStyle())) {
+    				if (s.getName().getVal().indexOf(',') < 0) byName = s;
+    				else withAliases = s;
+    			}
     			if (known.isDefault() && s.isDefault()) byDefault = s;
     		}
     	}
+    	if (byName!=null) return byName;
+    	if (withAliases!=null) return withAliases;
     	if (byDefault!=null) return byDefault;
 
     	if ("character".equals(type(known)) && known.getLink()!=null) {
@@ -1926,6 +1935,22 @@ public class PropertyResolver {
     		if (paragraph!=null && paragraph.getLink()!=null) return getLiveStyle(paragraph.getLink().getVal());
     	}
     	return null;
+    }
+
+    /**
+     * Whether two style ids are one style to Word: the same id, or two styles of one type and {@code w:name}, neither
+     * custom, which Word merges (round styleids-w1).  {@link #activateStyle(String)} makes such a pair where the
+     * document has the style under another id.
+     *
+     * @since 17.3.10
+     */
+    public boolean isSameStyle(String id1, String id2) {
+    	if (id1==null || id2==null) return false;
+    	if (id1.equals(id2)) return true;
+    	Style a = getLiveStyle(id1), b = getLiveStyle(id2);
+    	if (a==null || b==null || a.isCustomStyle() || b.isCustomStyle() || !type(a).equals(type(b))) return false;
+    	return a.getName()!=null && b.getName()!=null && a.getName().getVal()!=null
+    			&& a.getName().getVal().equalsIgnoreCase(b.getName().getVal());
     }
 
     private static String type(Style s) {

@@ -175,6 +175,50 @@ public class ActivateStyleOtherIdsTest {
 		assertTrue(added(pkg, before).isEmpty());
 	}
 
+	/** The list level names the document's own id (w:lvl/w:pStyle), and the copy under the English one is numbered too */
+	@Test
+	public void aCopiedListStyleKeepsItsBullet() throws Exception {
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		PropertyResolver resolver = pkg.getMainDocumentPart().getPropertyResolver();
+		resolver.activateStyle("ListBullet");
+		style(pkg, "ListBullet").setStyleId("Aufzhlungszeichen"); // as German Word has it
+		for (org.docx4j.wml.Numbering.AbstractNum a : pkg.getMainDocumentPart().getNumberingDefinitionsPart().getContents().getAbstractNum()) {
+			for (org.docx4j.wml.Lvl lvl : a.getLvl()) {
+				if (lvl.getPStyle() != null && "ListBullet".equals(lvl.getPStyle().getVal())) lvl.getPStyle().setVal("Aufzhlungszeichen");
+			}
+		}
+		java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+		pkg.save(out);
+		pkg = WordprocessingMLPackage.load(new java.io.ByteArrayInputStream(out.toByteArray()));
+		assertEquals("Aufzhlungszeichen", pkg.getMainDocumentPart().getPropertyResolver().activateStyleForId("ListBullet"));
+
+		pkg.getMainDocumentPart().getPropertyResolver().activateStyle("ListBullet");
+		for (String id : new String[] { "Aufzhlungszeichen", "ListBullet" }) {
+			org.docx4j.wml.PPr pPr = org.docx4j.jaxb.Context.getWmlObjectFactory().createPPr();
+			org.docx4j.wml.PPrBase.PStyle pStyle = org.docx4j.jaxb.Context.getWmlObjectFactory().createPPrBasePStyle();
+			pStyle.setVal(id);
+			pPr.setPStyle(pStyle);
+			assertNotNull(id, org.docx4j.model.listnumbering.Emulator.getNumber(pkg, pPr));
+			P p = pkg.getMainDocumentPart().createParagraphOfText(id + " text");
+			p.setPPr(pPr);
+			pkg.getMainDocumentPart().getContent().add(p);
+		}
+		for (org.docx4j.model.text.TextBlock b : org.docx4j.model.text.Texts.of(pkg,
+				new org.docx4j.model.text.TextOptions().listLabels(true)).blocks()) {
+			if (b.getText().endsWith(" text")) assertNotNull(b.getText(), b.getListLabel());
+		}
+	}
+
+	/** Two of one name: the later is the definition Word uses */
+	@Test
+	public void theLaterOfTwo() throws Exception {
+		WordprocessingMLPackage pkg = load("b0-german");
+		Style second = XmlUtils.deepCopy(style(pkg, "berschrift2"));
+		second.setStyleId("Zweite");
+		styles(pkg).add(second);
+		assertEquals("Zweite", pkg.getMainDocumentPart().getPropertyResolver().activateStyleForId("Heading2"));
+	}
+
 	@Test
 	public void noSuchStyle() throws Exception {
 		PropertyResolver resolver = load("b0-german").getMainDocumentPart().getPropertyResolver();
