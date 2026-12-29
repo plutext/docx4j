@@ -127,9 +127,11 @@
 
 		<!-- CR-106: a bound control round a row, or round several cells, is left as it is, since Word can't read one
 		     without repairing it whatever is written there; the controls inside it are bound. $parent is the control's
-		     nearest block, so 'tbl' is a control round rows. Not a repeating section, which wraps rows by design. -->
+		     nearest block, so 'tbl' is a control round rows. Not a repeating section, which wraps rows by design, nor an
+		     od:RptPosCon, whose w:dataBinding is a condition on the item's position. -->
   		<xsl:when test="(w:sdtPr/w:dataBinding or w:sdtPr/w15:dataBinding)
   						and not(w:sdtPr/w15:repeatingSection or w:sdtPr/w15:repeatingSectionItem)
+  						and not(contains($tag, 'od:RptPosCon'))
   						and ($parent='tbl' or ($parent='tr'
   							and count(w:sdtContent//w:tc[count(ancestor::w:tc)=count(current()/ancestor::w:tc)
   									and count(ancestor::mc:Fallback)=count(current()/ancestor::mc:Fallback)]) &gt; 1))">

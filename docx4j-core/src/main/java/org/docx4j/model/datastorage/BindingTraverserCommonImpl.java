@@ -724,13 +724,15 @@ public abstract class BindingTraverserCommonImpl implements BindingTraverserInte
 	 * are (CR-106). Word says it found unreadable content in a document with a bound control round a row, whatever the row
 	 * holds, one cell holding the value already included, and one round several cells (Word 365, docx4j-python's round
 	 * cr049-w0). Until 17.3.10 the value was written into the first cell and the others were taken out, which lost their
-	 * text and mended nothing. Not a {@code w15:repeatingSection}, which wraps rows by design.
+	 * text and mended nothing. Not a {@code w15:repeatingSection}, which wraps rows by design; nor an {@code od:RptPosCon},
+	 * whose {@code w:dataBinding} is a condition on the item's position, not a value.
 	 *
 	 * @since 17.3.10
 	 */
 	static boolean isBoundRowOrCells(SdtElement sdt) {
 		SdtPr sdtPr = sdt.getSdtPr();
 		if (sdtPr == null || sdtPr.getDataBinding() == null || sdt.getSdtContent() == null) return false;
+		if (sdtPr.getTag() != null && sdtPr.getTag().getVal() != null && sdtPr.getTag().getVal().contains(OpenDoPEHandler.BINDING_ROLE_RPT_POS_CON)) return false;
 		for (Object o : sdtPr.getRPrOrAliasOrLock()) {
 			if (o instanceof JAXBElement) {
 				String name = ((JAXBElement<?>) o).getName().getLocalPart();

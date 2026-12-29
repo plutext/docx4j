@@ -170,6 +170,7 @@ public class RptPosConShownInstancesTest {
 			+ xpath("beforeSecondLast", "position()&lt;last()-1")
 			+ xpath("secondLast", "position()=last()-1")
 			+ xpath("notLast", "position()&lt;last()")
+			+ xpath("last", "position()=last()")
 			+ "</xpaths>";
 
 	private static final String CONDITIONS = "<conditions xmlns=\"http://opendope.org/conditions\">"
@@ -468,6 +469,30 @@ public class RptPosConShownInstancesTest {
 			}
 		}
 		throw new IllegalStateException("no header");
+	}
+
+	// ---- a position condition with a w:dataBinding, as authoring tools write it, round rows, cells or a table
+
+	private String lastLinked(String content) {
+		return "<w:sdt><w:sdtPr><w:tag w:val=\"od:RptPosCon=last\"/><w:id w:val=\"" + (ids++) + "\"/>"
+				+ "<w:dataBinding w:xpath=\"position()=last()\" w:storeItemID=\"" + ITEM_ID + "\"/></w:sdtPr>"
+				+ "<w:sdtContent>" + content + "</w:sdtContent></w:sdt>";
+	}
+
+	private static String tc(String content) {
+		return "<w:tc>" + p(content) + "</w:tc>";
+	}
+
+	/** Its w:dataBinding is a condition, not a value, so it isn't a bound control round a row or several cells (CR-106). */
+	@Test
+	public void aLinkedPositionConditionRoundRowsCellsOrATable() throws Exception {
+		String data = fruit("apples+ bananas+ cherries+");
+		assertEquals("row", "apples;|bananas;|cherries;|the |end", textOf(data, tbl(sdt("od:repeat=fruits",
+				"<w:tr>" + tc(fruitName() + r(";")) + "</w:tr>" + lastLinked("<w:tr>" + tc(r("the ")) + tc(r("end")) + "</w:tr>")))));
+		assertEquals("cells", "apples;|bananas;|cherries;|the |end", textOf(data, tbl(sdt("od:repeat=fruits",
+				"<w:tr>" + tc(fruitName() + r(";")) + lastLinked(tc(r("the ")) + tc(r("end"))) + "</w:tr>"))));
+		assertEquals("table", "apples;|bananas;|cherries;|the end |cherries", textOf(data, sdt("od:repeat=fruits",
+				p(fruitName() + r(";")) + lastLinked(tbl("<w:tr>" + tc(r("the end ")) + tc(fruitName()) + "</w:tr>")))));
 	}
 
 	// ---- two repeats in one paragraph: each counts its own instances

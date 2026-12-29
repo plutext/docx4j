@@ -34,7 +34,8 @@ nothing. The template is already at fault: docx4j doesn't cause it.
 
 - `BindingTraverserCommonImpl.isBoundRowOrCells`: a control with a `w:dataBinding` or a `w15:dataBinding`, round a row or round
   more than one cell (through controls inside it; an `mc:AlternateContent`'s branches are versions of one thing). Not a
-  `w15:repeatingSection` or its item.
+  `w15:repeatingSection` or its item. Nor an `od:RptPosCon`, whose `w:dataBinding` is a condition on the item's position, not a
+  value (corrected 30 December 2026: until then bind.xslt showed a row for the last item only in every item).
 - All three binders (`bind.xslt`, the default, StAX) leave such a control as it is, properties and all, with one WARN naming
   it by its title, else its tag. The controls inside it are bound.
 - `UpdateXmlFromDocumentSurface` passes over it: its text is the template's, not data.
