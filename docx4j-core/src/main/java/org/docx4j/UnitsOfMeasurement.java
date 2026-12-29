@@ -96,6 +96,9 @@ public class UnitsOfMeasurement {
 	}
 
 	/**
+	 * A picture's own pixels, at {@code docx4j.DPI} to the inch (96 unless set).  Not for a CSS px, which is always
+	 * 1/96in: see {@link org.docx4j.model.properties.CssLength#pxToTwips}.
+	 *
 	 * @since 3.0.0
 	 */
 	public static int pxToTwip(float px) {
@@ -116,7 +119,8 @@ public class UnitsOfMeasurement {
 	/**
 	 * Convert a pixel value to twips and return as a double. This may be useful
 	 * where the returned value will then be converted to another unit, and we
-	 * don't want to lose precision due to rounding.
+	 * don't want to lose precision due to rounding.  A picture's own pixels, at
+	 * {@code docx4j.DPI} to the inch; not for a CSS px, as {@link #pxToTwip} says.
 	 */
 	public static double pxToTwipDouble(double px) {
 		double inch = px / DPI;

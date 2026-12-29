@@ -90,6 +90,7 @@ Changes in Version 17.3.10
 
 ### CSS lengths (`org.docx4j.model.properties`, as docx4j-ImportXHTML uses them)
 - Every length property reads in, cm, mm, pt, pc and px, exactly. em is 12pt and ex 6pt outside `font-size`, rem the document's default size; `font-size` in % is of that size too (CR-102).
+- A CSS px is always 1/96in. It followed `docx4j.DPI`, which is now only for a picture that states no size; at its default, 96, nothing changes. At another value, px font sizes, margins and spacing do, and a WARN says so once. If you set 72 to re-import HTML that docx4j 17.3.6 or earlier wrote, its images' sizes no longer come back right.
 - `line-height` in a length (a unit, em, ex or rem) is written with `w:lineRule="atLeast"`, as Word's own HTML import writes it; it had no rule, so Word read `0.25in` as 1.5 lines. A % or a number is a multiple, with `w:lineRule="auto"`.
 - A length in a unit docx4j doesn't read writes nothing, with a WARN; a margin had been written as 0, overriding its style.
 - `UnitsOfMeasurement.mmToTwip` is exact (it was 0.07% high); `cmToTwip` is new.

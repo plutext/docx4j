@@ -32,7 +32,7 @@ import org.w3c.dom.css.CSSPrimitiveValue;
  *
  * <ul>
  * <li>The absolute units are exact, as CSS Values and Units 3 §6.2 fixes them: 1in = 2.54cm = 25.4mm = 72pt = 6pc
- * = 96px. px follows {@code docx4j.DPI}, 96 unless set.</li>
+ * = 96px. Until 17.3.10 px followed {@code docx4j.DPI}, which is now only for a picture that states no size.</li>
  * <li>Outside {@code font-size}, 1em is a fixed 12pt and 1ex 6pt, as Word's own HTML import takes them, whatever
  * the element's size (CR-102 D3 (b), measured in its phase 0).</li>
  * <li>rem is the document's default size ({@link FontSize#mediumHalfPts}), in every property (D5 (b)). It reaches
@@ -83,9 +83,25 @@ public final class CssLength {
 			case CSSPrimitiveValue.CSS_MM: return number * 1440d / 25.4d;
 			case CSSPrimitiveValue.CSS_PT: return number * 20d;
 			case CSSPrimitiveValue.CSS_PC: return number * 240d;
-			case CSSPrimitiveValue.CSS_PX: return UnitsOfMeasurement.pxToTwipDouble(number);
+			case CSSPrimitiveValue.CSS_PX: return pxToTwips(number);
 			default: return null;
 		}
+	}
+
+	private static final java.util.concurrent.atomic.AtomicBoolean DPI_WARNED = new java.util.concurrent.atomic.AtomicBoolean();
+
+	/**
+	 * A CSS px in twips: 1/96in, so 15, whatever {@code docx4j.DPI} is. The first one converted where that isn't 96
+	 * logs a WARN, as until 17.3.10 it followed the setting.
+	 *
+	 * @since 17.3.10
+	 */
+	public static double pxToTwips(double px) {
+		if (UnitsOfMeasurement.DPI != 96 && DPI_WARNED.compareAndSet(false, true)) {
+			log.warn("docx4j.DPI is " + UnitsOfMeasurement.DPI + ", but since docx4j 17.3.10 a CSS px doesn't follow it: a px is 1/96in."
+					+ " The setting is for a picture which states no size.");
+		}
+		return px * 15d;
 	}
 
 	/**

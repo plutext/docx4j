@@ -113,7 +113,9 @@ CSS Values and Units Level 3 §6.2 fixes the absolute units against each other: 
 | pc | × 240 |
 | px | × 15 |
 
-px is 15 twips at `docx4j.DPI`'s default of 96. The property stays, so px keeps following it.
+px is 15 twips. As first built it was so at `docx4j.DPI`'s default of 96, and followed the property; since 29 December 2026
+(Jason: "do the docx4j half of the css pixels fix"; proposed by ImportXHTML) a px is 1/96in whatever the property says, and
+the property is only for a picture that states no size.
 
 The relative units, by property:
 - **`font-size`**: em, ex and % are relative to the parent's font size, and rem to the root's.
