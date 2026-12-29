@@ -1278,6 +1278,22 @@ the abstract definition where the `w:num` overrides the level; it takes them fro
 (`NumberingResult.getInstanceLvl`), so a `w:suff` the override doesn't state is a tab (unmeasured in Word). And in Markdown
 a struck code span of white space alone has no `~~`.
 
+**The markup view's numbers** (2026-12-29, round delcount-w1, Word 365, printed with markup inline). Word keeps two counts.
+A paragraph whose mark is deleted, or a move's source, prints its number in the original; any other prints its accepted
+number, with the old one struck before it where they differ. docx4j had one count for all, so a clause after a deleted one
+was too high, in PDF and HTML output too. `Emulator.getShownNumber` keeps both (`NumberingState.original`, made at the first
+tracked change to a numbered paragraph), and the text's markup view, PDF, HTML and `TocGenerator` use it: 83 of the round's
+86 paragraphs have Word's number (`TrackedNumberTest`).
+- The other three are deleted items of a list with a `w:startOverride`. Until a live item has met the override, Word applies
+  it again to a deleted item standing directly after another (1, 1, 1; two redlines of the ndb corpus print so), and not
+  where a paragraph stands between (A, B, C, in a third). docx4j gives the number in the original, 1, 2, 3.
+- A deleted paragraph with no number in the original, its `w:numPr` tracked as added: Word prints no number, but does print
+  a bullet; so does docx4j.
+- WD 0.64's rule, that a deleted paragraph shows the number its list stands at, came from CR-074's case T, which read
+  `ListString` and `REF` results, not a page. Word's printed redlines contradict it: 807 lines against 6.
+- Not done: the old number, struck, beside a changed one. Not measured: a mark both inserted and deleted.
+- `w:suff`: a level override that states none has a tab, whatever the level it overrides has (probe sm3), as built.
+
 **Left as it is:** the inspector's `text.hidden` reads the current formatting whatever the view, so text hidden with
 tracking on is reported as omitted under the original view, which now has it, and text that was hidden before isn't reported.
 

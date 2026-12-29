@@ -460,7 +460,8 @@ public class TocGenerator {
     		
     		if (p.getPPr()!=null) {
     			
-    			NumberingResult triple = Emulator.getNumber(wordMLPackage, p.getPPr(), state);
+    			// where headings are tracked as deleted, those after them have their own numbers (17.3.10)
+    			NumberingResult triple = Emulator.getShownNumber(wordMLPackage, p.getPPr(), state);
     			pNumbersMap.put(p, triple);
     		}
     	}

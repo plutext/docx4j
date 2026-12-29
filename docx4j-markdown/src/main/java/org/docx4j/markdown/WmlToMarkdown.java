@@ -688,7 +688,7 @@ class WmlToMarkdown {
 		for (TextBlock b : cell.getBlocks()) {
 			if (b.getKind() == TextBlock.Kind.TABLE) {
 				for (TextRow r : b.getRows()) for (TextCell c : r.getCells()) if (!isEmpty(c)) return false;
-			} else if (b.getKind() == TextBlock.Kind.PARAGRAPH && !isEmpty(b)) {
+			} else if (b.getKind() == TextBlock.Kind.PARAGRAPH && (!isEmpty(b) || hasListLabel(b))) {
 				return false;
 			}
 		}

@@ -124,6 +124,73 @@ public class Emulator {
     }
 
     /**
+     * The number a paragraph shows where tracked changes are shown, as Word prints them (round delcount-w1, Word 365,
+     * and 807 of 813 lines of real redlines): two counts run side by side. A paragraph whose mark is tracked as
+     * deleted, or is a move's source, has the number it has in the original, before the changes; any other, the number
+     * it has once they are accepted. (Word prints a live paragraph's old number too, struck, where the two differ.)
+     * Word departs from this for deleted items standing together in a list with a {@code w:startOverride}, which it prints
+     * 1, 1, 1; not followed here.
+     *
+     * <p>Without a tracked change to a numbered paragraph this is {@link #getNumber(WordprocessingMLPackage, PPr, NumberingState)}.</p>
+     *
+     * @param pPr the paragraph's own properties
+     * @since 17.3.10
+     */
+    public static ResultTriple getShownNumber(WordprocessingMLPackage wmlPackage, PPr pPr, NumberingState state) {
+    	return shownNumber(wmlPackage, pPr, state, s -> getNumber(wmlPackage, pPr, s));
+    }
+
+    /**
+     * {@link #getShownNumber(WordprocessingMLPackage, PPr, NumberingState)}, by the style, list and level.
+     *
+     * @param pPr the paragraph's own properties, for its tracked changes; may be null
+     * @since 17.3.10
+     */
+    public static ResultTriple getShownNumber(WordprocessingMLPackage wmlPackage, PPr pPr, String pStyleVal,
+    		String numId, String levelId, boolean directNumPr, NumberingState state) {
+    	return shownNumber(wmlPackage, pPr, state, s -> getNumber(wmlPackage, pStyleVal, numId, levelId, directNumPr, s));
+    }
+
+    private static ResultTriple shownNumber(WordprocessingMLPackage wmlPackage, PPr pPr, NumberingState state,
+    		java.util.function.Function<NumberingState, ResultTriple> count) {
+
+    	org.docx4j.wml.ParaRPr mark = pPr == null ? null : pPr.getRPr();
+    	boolean deleted = mark != null && (mark.getDel() != null || mark.getMoveFrom() != null);
+    	boolean inserted = mark != null && (mark.getIns() != null || mark.getMoveTo() != null);
+    	org.docx4j.wml.PPrBase recorded = pPr == null || pPr.getPPrChange() == null ? null : pPr.getPPrChange().getPPr();
+    	if (state == null) {
+    		org.docx4j.openpackaging.parts.WordprocessingML.NumberingDefinitionsPart ndp =
+    				wmlPackage.getMainDocumentPart().getNumberingDefinitionsPart();
+    		if (ndp == null) return null;
+    		state = ndp.getNumberingState();
+    	}
+    	if (state.original == null) {
+    		if (!deleted && !inserted && recorded == null) return count.apply(state); // the two counts are one so far
+    		state.original = state.copy();
+    	}
+    	if (deleted && inserted) return count.apply(state.original.copy()); // in neither; not measured
+
+    	ResultTriple original = null;
+    	if (!inserted) {
+    		if (recorded == null) {
+    			original = count.apply(state.original);
+    		} else {
+    			PPr before = new PPr();
+    			before.setPStyle(recorded.getPStyle());
+    			before.setNumPr(recorded.getNumPr());
+    			original = getNumber(wmlPackage, before, state.original);
+    		}
+    	}
+    	if (!deleted) return count.apply(state);
+    	if (original == null) {
+    		// not numbered in the original: Word prints no number, but a bullet it was given since, it does
+    		ResultTriple now = count.apply(state.original.copy());
+    		if (now != null && now.getBullet() != null) return now;
+    	}
+    	return original;
+    }
+
+    /**
      * The next number for a paragraph, counted in the given state: a traversal's
      * own, one per story (see {@link NumberingStates}), so that two exports at
      * once do not interleave and a footer's list does not continue the body's.

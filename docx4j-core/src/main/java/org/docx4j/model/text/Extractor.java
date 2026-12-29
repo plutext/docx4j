@@ -1302,7 +1302,9 @@ final class Extractor {
 		NumberingDefinitionsPart numbering = pkg.getMainDocumentPart() == null ? null : pkg.getMainDocumentPart().getNumberingDefinitionsPart();
 		if (numbering != null && !readable(numbering)) return null;
 		try {
-			return Emulator.getNumber(pkg, viewPPr(p), story.numbering());
+			// where the changes are shown, a deleted paragraph has its number in the original, any other the accepted one (REQ-510)
+			return view == TextView.MARKUP && mode == Mode.VIEW ? Emulator.getShownNumber(pkg, viewPPr(p), story.numbering())
+					: Emulator.getNumber(pkg, viewPPr(p), story.numbering());
 		} catch (RuntimeException e) {
 			log.debug("Couldn't count a paragraph's numbering: " + e.getMessage());
 			return null;

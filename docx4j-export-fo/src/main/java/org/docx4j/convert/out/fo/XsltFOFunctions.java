@@ -3536,8 +3536,8 @@ public class XsltFOFunctions {
 
 		String directNumId = numIdVal(pPrDirect);
 		if (directNumId != null) {
-			return org.docx4j.model.listnumbering.Emulator.getNumber(
-					wmlPackage, pStyleVal, directNumId, ilvlVal(pPrDirect.getNumPr()), true, state );
+			return org.docx4j.model.listnumbering.Emulator.getShownNumber(
+					wmlPackage, pPrDirect, pStyleVal, directNumId, ilvlVal(pPrDirect.getNumPr()), true, state );
 		}
 		// Get the effective values; since we already know this,
 		// save the effort of doing this again in Emulator
@@ -3545,8 +3545,8 @@ public class XsltFOFunctions {
 		if (numIdString == null) return null;
 		// not the paragraph's own w:numPr: a level linked to another paragraph style
 		// does not number it (§2.8)
-		return org.docx4j.model.listnumbering.Emulator.getNumber(
-				wmlPackage, pStyleVal, numIdString, ilvlVal(pPr.getNumPr()), false, state );
+		return org.docx4j.model.listnumbering.Emulator.getShownNumber(
+				wmlPackage, pPrDirect, pStyleVal, numIdString, ilvlVal(pPr.getNumPr()), false, state );
 	}
 
 	/**

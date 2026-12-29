@@ -132,6 +132,22 @@ public class RevisionLabelsFoTest {
 		return flags == Docx4J.FLAG_EXPORT_PREFER_XSL ? "XSLT" : "visitor";
 	}
 
+	/** A deleted paragraph has its number in the original, the one after it its accepted number (17.3.10; Word, round delcount-w1). */
+	@Test
+	public void aDeletedMarksParagraphDoesNotCount() throws Exception {
+		String plain = "<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr><w:r><w:t>";
+		String body = plain + "First</w:t></w:r></w:p>" + numbered(1, "del", DELETED_RUN) + plain + "Second</w:t></w:r></w:p>";
+		String cell = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"4000\"/></w:tblGrid><w:tr><w:tc>" + body + "</w:tc></w:tr></w:tbl><w:p/>";
+		for (int flags : ROUTES) {
+			for (String b : new String[] { body, cell }) {
+				String text = fo(b, null, null, flags).getDocumentElement().getTextContent().replaceAll("\\s+", "");
+				assertTrue(route(flags) + " " + text, text.contains("1.First2.Alpha2.Second"));
+				text = fo(b, null, TextView.ORIGINAL, flags).getDocumentElement().getTextContent().replaceAll("\\s+", "");
+				assertTrue(route(flags) + " " + text, text.contains("1.First2.Alpha3.Second"));
+			}
+		}
+	}
+
 	@Test
 	public void anInsertedMarksNumberIsInItsAuthorsInkAndUnderlined() throws Exception {
 		for (int flags : ROUTES) {

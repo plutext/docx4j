@@ -169,9 +169,11 @@ filled (D2); `bind-typed-formats` DF10, an empty date, reads as nothing where Wo
 **Departures from the text above:**
 - §3 has a repeating section's first item read N times. Word stores one item for each node, each bound to its own, and an
   item can hold text of its own; so a stored item is read as it is, the first is read again only for a node with no item,
-  and an item past the last node is left out.
+  and an item past the last node is left out, as Word leaves it out (round delcount-w2, sm1, 2026-12-29).
 - A rich-text or untyped control bound by `w15:dataBinding` keeps its surface. That is Word 2013's rich-text binding, whose
-  value is a Flat OPC document; RT1, which shows its escaped markup, is bound by `w:dataBinding`. Unmeasured.
+  value is a Flat OPC document; RT1, which shows its escaped markup, is bound by `w:dataBinding`. Measured since (round
+  delcount-w2, sm2, 2026-12-29): Word shows the Flat OPC document's content, so the surface is not Word's reading. Open: read
+  that content.
 - Items read again are bounded (5,000,000 objects a document, then a log warning), so that a small file with a large store
   can't make a text of any size.
 - Also read, as REQ-509 has it and the old rule for `w:text` did not: a cell-level control (REQ-509 applied; not measured in Word). A block-level control's value

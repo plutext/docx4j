@@ -326,6 +326,16 @@ public class MarkdownTextModelTest {
 				+ "<w:gridCol w:w=\"900\"/></w:tblGrid>" + rows + "</w:tbl>"));
 		String md = export(pkg);
 		assertTrue(md, md.replaceAll(" +", " ").contains("|1. |Bolt|\n|2. |Nut|\n|3. two<br>4. in one||"));
+
+		// a header of two rows, one of its cells only a number
+		pkg = twoLists();
+		String header = "<w:trPr><w:tblHeader/></w:trPr>";
+		pkg.getMainDocumentPart().getContent().add(XmlUtils.unmarshalString("<w:tbl " + W + "><w:tblPr/><w:tblGrid><w:gridCol w:w=\"900\"/></w:tblGrid>"
+				+ "<w:tr>" + header + "<w:tc><w:p><w:r><w:t>Part</w:t></w:r></w:p></w:tc></w:tr>"
+				+ "<w:tr>" + header + "<w:tc>" + numbered + "</w:p></w:tc></w:tr>"
+				+ "<w:tr><w:tc><w:p><w:r><w:t>body</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"));
+		md = export(pkg);
+		assertTrue(md, md.replaceAll(" +", " ").startsWith("|Part / 1. |\n"));
 	}
 
 	/** A decimal list, numId 1, levels 0 and 1 at 720 and 1440 (hanging 360); and numId 2, another list. */

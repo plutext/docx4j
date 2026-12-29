@@ -53,6 +53,9 @@ public final class NumberingState {
 	private final Map<String, ListLevel.Counter> counters = new HashMap<String, ListLevel.Counter>();
 	private final Set<String> startOverridesApplied = new HashSet<String>();
 
+	/** The count of the original's paragraphs, where a tracked change makes it another ({@link Emulator#getShownNumber}); else null. */
+	NumberingState original;
+
 	/** The counter of a level of an abstract list, created at {@code initial}
 	 *  (the level's start value less one) on first use. */
 	ListLevel.Counter counter(String abstractNumId, String ilvl, BigInteger initial) {
@@ -94,6 +97,7 @@ public final class NumberingState {
 	public void reset() {
 		counters.clear();
 		startOverridesApplied.clear();
+		original = null;
 	}
 
 	/** Nothing has been numbered in this state yet. */
@@ -108,6 +112,7 @@ public final class NumberingState {
 			c.counters.put(e.getKey(), e.getValue().copy());
 		}
 		c.startOverridesApplied.addAll(startOverridesApplied);
+		if (original != null) c.original = original.copy();
 		return c;
 	}
 

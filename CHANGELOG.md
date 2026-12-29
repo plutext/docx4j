@@ -83,6 +83,10 @@ Changes in Version 17.3.10
 - New command-line compare: `java -cp docx4j-bundle-17.3.10.jar org.docx4j.diff.Compare older.docx newer.docx redline.docx`, or many pairs in one process (`--batch`), with `--target`, `--no-moves`, `--author` and `--date`.
 - docx4j 17.3.9's compare scores 97.03 on kyralaw-redline-bench, and 97.10 with the Word for Mac target, with no integrity failures: see [docs/Document_Comparison.md](docs/Document_Comparison.md), which also gives the command to reproduce them.
 
+### Numbering
+- Where tracked changes are shown (PDF and HTML output by default, and the text's markup view), a paragraph tracked as deleted or moved away has the number it had in the original, and any other the number it has once the changes are accepted, as in Word. All were counted together, so every clause after a deleted one was numbered too high. A table of contents docx4j generates has the accepted numbers. New `Emulator.getShownNumber`.
+  - Word also prints a changed number's old value, struck, beside the new one; docx4j writes the new one.
+
 ### PDF output
 - On Apache FOP 2.12 in place of the docx4j FO renderer (the module README's recipe), PDF output works again: in 17.3.9 every conversion failed with `NoClassDefFoundError: org/apache/fop/fonts/ExactAdvances`. The `-Papache-fop` build compiles again too.
 - A floating table as wide as the column that goes to the top of a page keeps its `w:tblpY` there, as in Word: the gap had been left at the foot of the page before, the table (and the pages after it) that much too high.

@@ -819,8 +819,8 @@ public class XsltHTMLFunctions {
     	}
     	NumberingResult triple;
     	try {
-    		triple = org.docx4j.model.listnumbering.Emulator.getNumber(
-    				context.getWmlPackage(), pStyleVal, numId, levelId,
+    		triple = org.docx4j.model.listnumbering.Emulator.getShownNumber(
+    				context.getWmlPackage(), pPr, pStyleVal, numId, levelId,
     				numId != null && !numId.equals(""), context.getNumberingState());
     	} catch (Exception e) {
     		context.getLog().error(e.getMessage(), e);
