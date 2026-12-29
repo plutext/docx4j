@@ -2434,8 +2434,19 @@ final class InspectWalk {
 			if (store == null || pkg.xml(store) == null) continue;
 			String value = bound(pkg.xml(store).getOwnerDocument(), w(db, "xpath"), w(db, "prefixMappings"));
 			if (value == null) continue;
+			// what the control shows for the value, as the text model reads it: a date formatted, a list's item by its text
+			Object control = pkg.jaxb(sdt);
+			if (control instanceof org.docx4j.wml.SdtElement && pkg.pkg instanceof WordprocessingMLPackage) {
+				org.docx4j.wml.SdtPr pr = ((org.docx4j.wml.SdtElement) control).getSdtPr();
+				if (!BoundValues.showsText(pr)) continue;
+				String shown = BoundValues.shown(pr, value, (WordprocessingMLPackage) pkg.pkg, new TextOptions().getDefaultLanguage());
+				if (shown == null) continue;
+				value = shown;
+				if (value.isEmpty() && isOn(child(child(sdt, W, "sdtPr"), W, "showingPlcHdr"))) continue; // its placeholder is what is shown
+			}
+			// line ends and tabs aside: the surface's are elements, which text() doesn't give
 			String surface = text(child(sdt, W, "sdtContent"));
-			if (!surface.equals(value)) stale.add(sdt);
+			if (!surface.replaceAll("[\r\n\t]", "").equals(value.replaceAll("[\r\n\t]", ""))) stale.add(sdt);
 		}
 	}
 

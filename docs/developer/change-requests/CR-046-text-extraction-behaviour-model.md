@@ -1269,9 +1269,14 @@ this change, and fixed:
   original view's style, heading level and indent follow as well;
 - the count read the paragraph's own properties where the plan had given it others (section 17's emptied control);
 - a run's `w:rPrChange`, and a paragraph mark's, had no part in the original view: a strike, capitals or hidden text added
-  with tracking on still read as added. `ResolvedView.runPropertiesOf` gives what was recorded (REQ-408 of the WD 0.112 draft; `OriginalFormattingTest`);
+  with tracking on still read as added. `ResolvedView.runPropertiesOf` gives what was recorded (WD 0.112 REQ-408; `OriginalFormattingTest`);
 - text joined to the next paragraph kept its own paragraph style's strike, capitals and hiding, where the join gives it the
   next one's.
+
+**After core-ts's port** (2026-12-29, both found there): a label took its bullet's font, its picture and its `w:suff` from
+the abstract definition where the `w:num` overrides the level; it takes them from the override, whole
+(`NumberingResult.getInstanceLvl`), so a `w:suff` the override doesn't state is a tab (unmeasured in Word). And in Markdown
+a struck code span of white space alone has no `~~`.
 
 **Left as it is:** the inspector's `text.hidden` reads the current formatting whatever the view, so text hidden with
 tracking on is reported as omitted under the original view, which now has it, and text that was hidden before isn't reported.

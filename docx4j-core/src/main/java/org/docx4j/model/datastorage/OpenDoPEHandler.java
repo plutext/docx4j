@@ -1260,7 +1260,7 @@ public class OpenDoPEHandler {
 	 * @param xpath
 	 * @return
 	 */
-	protected static String getRepeatXpathBase(String xpath) {
+	public static String getRepeatXpathBase(String xpath) {
 		
 		String xpathBase;
 		

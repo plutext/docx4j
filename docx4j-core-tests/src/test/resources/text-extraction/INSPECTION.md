@@ -268,7 +268,7 @@ Each row: what is one finding, its location, its excerpt (where it is not the el
 | `header_footer` | a header or footer part a section uses | the part | |
 | `watermark` | a VML shape whose id starts `PowerPlusWaterMarkObject` | the shape | Excerpt: its `v:textpath` string. |
 | `glossary` | a `w:docPart` | it | Excerpt: its `w:docPartBody`'s text. |
-| `sdt.stored_surface` | a bound control (`w:dataBinding` resolving in its custom XML part) whose content's text is not the bound value | `w:sdtContent` | `visible` `no`: Word 365 shows the bound value on open (measured, case 67) **(phase 0: the CR had "yes until Word refreshes")**. |
+| `sdt.stored_surface` | a bound control (`w:dataBinding` resolving in its custom XML part) whose content's text is not what the control shows for the bound value: a date formatted, a list item's display text, a check box's character (CR-072; line ends and tabs aside) | `w:sdtContent` | `visible` `no`: Word 365 shows the bound value on open (measured, case 67) **(phase 0: the CR had "yes until Word refreshes")**. |
 | `sdt.placeholder` | a control with `w:showingPlcHdr` | `w:sdtContent` | |
 | `field.code` | every field: a complex field's instruction runs, every one between `begin` and `separate` (a nested field's too, and it is its own finding); a `w:fldSimple` | first instruction run to the last, range to the end of the last; or the `w:fldSimple` | Excerpt: the instruction as stored. |
 | `field.external` | a field whose keyword (case-insensitive) is INCLUDETEXT, INCLUDEPICTURE, LINK, IMPORT, DDE or DDEAUTO, or a HYPERLINK whose target is not `http`, `https` or `mailto`; `\l` is a bookmark, neither | as `field.code` | Arguments quoted (`\\` and `\"` unescaped) or bare. |

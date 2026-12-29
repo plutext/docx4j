@@ -27,14 +27,24 @@ import javax.xml.namespace.NamespaceContext;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 
+import jakarta.xml.bind.JAXBElement;
+
 import org.docx4j.XmlUtils;
 import org.docx4j.model.datastorage.BindingHandler;
+import org.docx4j.model.datastorage.BindingTraverserXSLT;
+import org.docx4j.model.datastorage.ListControls;
+import org.docx4j.model.datastorage.OpenDoPEHandler;
+import org.docx4j.model.sdt.QueryString;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.docx4j.openpackaging.parts.CustomXmlDataStoragePart;
 import org.docx4j.openpackaging.parts.CustomXmlPart;
 import org.docx4j.openpackaging.parts.JaxbXmlPart;
 import org.docx4j.utils.XPathFactoryUtil;
+import org.docx4j.w14.CTSdtCheckbox;
+import org.docx4j.w14.CTSdtCheckboxSymbol;
 import org.docx4j.wml.CTDataBinding;
+import org.docx4j.wml.CTSdtDate;
+import org.docx4j.wml.SdtPr;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Attr;
@@ -63,22 +73,89 @@ final class BoundValues {
 
 	/** The bound value, or null where the binding doesn't resolve. */
 	String value(CTDataBinding binding) {
-		if (pkg == null || binding == null || binding.getXpath() == null || binding.getStoreItemID() == null) return null;
+		return value(binding, binding == null ? null : binding.getXpath());
+	}
+
+	/** {@link #value(CTDataBinding)} by another XPath, the binding's own rewritten for a repeated item. */
+	String value(CTDataBinding binding, String path) {
+		NodeList nodes = nodes(binding, path);
+		if (nodes == null || nodes.getLength() == 0) return null;
+		Node n = nodes.item(0);
+		return n instanceof Attr ? ((Attr) n).getValue() : n.getTextContent();
+	}
+
+	/** The nodes a binding's store has at an XPath; null where the store or the XPath can't be read. */
+	NodeList nodes(CTDataBinding binding, String path) {
+		if (pkg == null || binding == null || path == null || binding.getStoreItemID() == null) return null;
 		org.w3c.dom.Document doc = document(binding);
 		if (doc == null) return null;
 		try {
 			XPath xpath = XPathFactoryUtil.newXPath();
 			xpath.setNamespaceContext(new Mappings(binding.getPrefixMappings()));
-			NodeList nodes;
 			synchronized (doc) {
-				nodes = (NodeList) xpath.evaluate(binding.getXpath(), doc, XPathConstants.NODESET);
+				return (NodeList) xpath.evaluate(path, doc, XPathConstants.NODESET);
 			}
-			if (nodes == null || nodes.getLength() == 0) return null;
-			Node n = nodes.item(0);
-			return n instanceof Attr ? ((Attr) n).getValue() : n.getTextContent();
 		} catch (Exception e) {
-			log.debug("The binding " + binding.getXpath() + " doesn't resolve: " + e.getMessage());
+			log.debug("The binding " + path + " doesn't resolve: " + e.getMessage());
 			return null;
+		}
+	}
+
+	// --- what Word shows for a value (CR-072) ------------------------------------------------------------
+
+	/** The types whose content isn't a value's text; Word's document property controls and the rest have none of these. */
+	private static final java.util.Set<String> NOT_TEXT = java.util.Set.of("picture", "group", "docPartObj", "docPartList",
+			"citation", "bibliography", "equation", "repeatingSection", "repeatingSectionItem", "entityPicker");
+
+	/**
+	 * Whether the control shows its bound value as text (REQ-509): with {@code w:text}, a list, a date or a check box; or
+	 * with {@code w:richText} or no type, which Word binds as plain text. Not a control whose tag says it holds OpenDoPE's
+	 * XHTML or Flat OPC, nor a rich-text one bound by {@code w15:dataBinding}, whose value is a document (Word 2013's
+	 * rich-text binding), not its text.
+	 */
+	static boolean showsText(SdtPr pr) {
+		if (pr == null || pr.getDataBinding() == null) return false;
+		boolean typed = false, w15 = false;
+		for (Object o : pr.getRPrOrAliasOrLock()) {
+			String name = Extractor.name(o);
+			if (NOT_TEXT.contains(name)) return false;
+			if ("text".equals(name) || "date".equals(name) || "dropDownList".equals(name) || "comboBox".equals(name) || "checkbox".equals(name)) typed = true;
+			if (o instanceof JAXBElement && ((JAXBElement<?>) o).getValue() == pr.getDataBinding()) {
+				w15 = !WML.equals(((JAXBElement<?>) o).getName().getNamespaceURI());
+			}
+		}
+		if (w15 && !typed) return false;
+		if (pr.getTag() == null || pr.getTag().getVal() == null || !pr.getTag().getVal().contains("od:")) return true;
+		Map<String, String> tag = QueryString.parseQueryString(pr.getTag().getVal(), true);
+		return !"application/xhtml+xml".equals(tag.get(OpenDoPEHandler.BINDING_CONTENTTYPE))
+				&& !"Word.Document".equals(tag.get(OpenDoPEHandler.BINDING_PROGID));
+	}
+
+	private static final String WML = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+	/**
+	 * What the control shows for a bound value: a date in its format, a list's item by its display text, a check box's
+	 * character, else the value itself. Null where that can't be said (a date control with no format).
+	 */
+	static String shown(SdtPr pr, String value, WordprocessingMLPackage pkg, String defaultLanguage) {
+		CTSdtCheckbox checkbox = (CTSdtCheckbox) pr.getByClass(CTSdtCheckbox.class);
+		if (checkbox != null) {
+			boolean checked = "true".equals(value) || "1".equals(value); // Word reads anything else as false
+			return checked ? character(checkbox.getCheckedState(), "\u2612") : character(checkbox.getUncheckedState(), "\u2610");
+		}
+		CTSdtDate date = (CTSdtDate) pr.getByClass(CTSdtDate.class);
+		if (date != null) return value.trim().isEmpty() ? "" : BindingTraverserXSLT.dateText(date, value, pkg, defaultLanguage);
+		return ListControls.displayTextFor(pr, value);
+	}
+
+	/** The character a check box declares for a state ({@code w14:val}, in hex), else Word's usual one. */
+	private static String character(CTSdtCheckboxSymbol state, String usual) {
+		if (state == null || state.getVal() == null) return usual;
+		try {
+			int cp = Integer.parseInt(state.getVal().trim(), 16);
+			return cp > 0 && Character.isValidCodePoint(cp) ? new String(Character.toChars(cp)) : usual;
+		} catch (NumberFormatException e) {
+			return usual;
 		}
 	}
 

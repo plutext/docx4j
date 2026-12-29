@@ -764,14 +764,12 @@ final class Extractor {
 				SdtElement sdt = (SdtElement) v;
 				String bound = bound(sdt, address);
 				if (bound != null) {
-					// a plain-text control bound at block level: its bound value as one paragraph (REQ-509)
-					TextBlock block = Embedded.paragraph(story.kind, address, bound);
-					block.section = story.sections == null ? 0 : story.sections.size();
+					// bound at block level: its value as one paragraph (REQ-509)
 					record(sdt, address);
-					sink.add(block);
-					flushIfOutsideTable(story, sink);
+					boundParagraph(sdt.getSdtContent() == null ? new ArrayList<Object>() : sdt.getSdtContent().getContent(), bound, address, story, sink, state);
 					continue;
 				}
+				if (repeated(sdt, address, content -> blocks(content, address, story, sink, state))) continue;
 				boolean placeholder = showingPlaceholder(sdt.getSdtPr());
 				if (placeholder && !options.isPlaceholders()) continue;
 				if (sdt.getSdtContent() != null) blocks(sdt.getSdtContent().getContent(), address, story, sink,
@@ -834,7 +832,10 @@ final class Extractor {
 			block.revisions += markRevisions(p);
 			Paragraph para = new Paragraph(block, p, addresses.get(c), story);
 			boolean startsInToc = inToc(story);
-			runs(p.getContent(), para, state);
+			String value = boundText;
+			boundText = null;
+			if (value != null) text(para, value, false, state);
+			else runs(p.getContent(), para, state);
 			if (startsInToc || para.toc || inToc(story)) toc = true;
 			if (para.monospace != null) monospace = monospace == null ? para.monospace : monospace && para.monospace;
 		}
@@ -987,18 +988,19 @@ final class Extractor {
 	// --- bound values (REQ-509) ------------------------------------------------------------------------
 
 	/**
-	 * A plain-text control's bound value where its binding resolves and is what Word shows: not where
-	 * the value is empty and the control shows its placeholder, nor under {@code bindings: surface}.
-	 * Null to read the surface. Raises {@code sdt.binding_differs} where the two differ.
+	 * What Word shows for a control's bound value, where its binding resolves (CR-072): not where the value is empty
+	 * and the control shows its placeholder, nor under {@code bindings: surface}. Null to read the surface. Raises
+	 * {@code sdt.binding_differs} where the two differ.
 	 */
 	private String bound(SdtElement sdt, String address) {
 		SdtPr pr = sdt.getSdtPr();
-		if (pkg == null || pr == null || !isPlainText(pr)) return null;
+		if (pkg == null || !BoundValues.showsText(pr)) return null;
 		CTDataBinding binding = pr.getDataBinding();
-		if (binding == null) return null;
 		String unreadable = pkg.getUnreadableStore(binding.getStoreItemID());
 		if (unreadable != null && options.isWarnings()) warn(new TextWarning(TextWarning.PART_NOT_READ, null, null, null, unreadable)); // WD 0.69 (c)
-		String value = boundValues().value(binding);
+		String value = boundValues().value(binding, itemPath(binding.getXpath()));
+		if (value == null) return null;
+		value = BoundValues.shown(pr, value, pkg, options.getDefaultLanguage());
 		if (value == null) return null;
 		boolean placeholder = showingPlaceholder(pr);
 		if (value.isEmpty() && placeholder) return null;
@@ -1007,10 +1009,137 @@ final class Extractor {
 		return options.getBindings() == TextOptions.Bindings.SURFACE ? null : value;
 	}
 
-	private static boolean isPlainText(SdtPr pr) {
-		for (Object o : pr.getRPrOrAliasOrLock()) {
-			if (o instanceof JAXBElement && "text".equals(((JAXBElement<?>) o).getName().getLocalPart())) return true;
+	/** A block-level or cell control's bound value as one paragraph, with the properties of the content's first. */
+	private void boundParagraph(List<Object> content, String value, String address, Story story, List<TextBlock> sink, RunState state) {
+		for (Object o : content) {
+			if (!(unwrap(o) instanceof P) || removes(o)) continue;
+			boundText = value;
+			try {
+				paragraph(java.util.Collections.singletonList((P) unwrap(o)), java.util.Collections.singletonList(address), story, sink, state, null, null);
+			} finally {
+				boundText = null;
+			}
+			return;
 		}
+		TextBlock block = Embedded.paragraph(story.kind, address, value);
+		block.section = story.sections == null ? 0 : story.sections.size();
+		sink.add(block);
+		flushIfOutsideTable(story, sink);
+	}
+
+	/** The bound value the paragraph being read shows in place of its content; the one the cell being read shows; or null. */
+	private String boundText, boundCell;
+
+	// --- repeating sections (REQ-509) -------------------------------------------------------------------
+
+	/** A repeated item being read: its section's XPath, and the node it is for. */
+	private static final class RepeatedItem {
+		final String base;
+		final int node;
+		RepeatedItem(String base, int node) {
+			this.base = base;
+			this.node = node;
+		}
+	}
+
+	/** The items being read that the document doesn't store, the outermost first: their bindings are for a node of their own. */
+	private final List<RepeatedItem> repeatedItems = new ArrayList<RepeatedItem>();
+	/** Members of a repeating section passed over, by identity. */
+	private final Set<Object> passedOver = java.util.Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+	/** How many objects may be read again for items the document doesn't store, so that a store can't make a text of any size. */
+	private long repeatBudget = 5000000;
+
+	/** An XPath as the item being read has it: rewritten to its node, as the generator rewrites a repeat's ({@code processRepeat}). */
+	private String itemPath(String xpath) {
+		if (xpath == null) return null;
+		for (RepeatedItem item : repeatedItems) {
+			try {
+				xpath = org.docx4j.model.datastorage.XPathEnhancerParser.enhanceXPath(item.base, item.node, xpath);
+			} catch (RuntimeException e) {
+				log.debug("Couldn't rewrite " + xpath + " for " + item.base + ": " + e.getMessage());
+			}
+		}
+		return xpath;
+	}
+
+	/** A {@code w:sym}'s character, or nothing where it names none. */
+	private static String symbol(R.Sym sym) {
+		String code = sym.getChar();
+		if (code == null || !code.matches("[0-9A-Fa-f]{1,6}")) return "";
+		int cp = Integer.parseInt(code, 16);
+		return Character.isValidCodePoint(cp) ? new String(Character.toChars(cp)) : "";
+	}
+
+	private interface Reader {
+		void read(List<Object> items);
+	}
+
+	/**
+	 * A {@code w15:repeatingSection}'s items as Word shows them: one for each node its binding selects. An item the
+	 * document stores is read as it is, its bindings being for its node already; for a node it stores none for, the
+	 * first is read again, its bindings rewritten to that node; an item past the last node isn't read. False, and
+	 * nothing read, for any other control, a binding that doesn't resolve, one that selects no node (Word leaves the
+	 * items it has), and {@code bindings: surface}.
+	 */
+	private boolean repeated(SdtElement sdt, String address, Reader reader) {
+		SdtPr pr = sdt.getSdtPr();
+		if (pkg == null || pr == null || pr.getDataBinding() == null || sdt.getSdtContent() == null || !has(pr, "repeatingSection")) return false;
+		String path = itemPath(pr.getDataBinding().getXpath());
+		if (path == null) return false;
+		String base = org.docx4j.model.datastorage.OpenDoPEHandler.getRepeatXpathBase(path);
+		org.w3c.dom.NodeList nodes = boundValues().nodes(pr.getDataBinding(), base);
+		if (nodes == null || nodes.getLength() == 0) return false;
+		List<Object> content = sdt.getSdtContent().getContent();
+		List<Object> items = new ArrayList<Object>();
+		for (Object o : content) {
+			Object v = unwrap(o);
+			if (v instanceof SdtElement && !removes(o) && has(((SdtElement) v).getSdtPr(), "repeatingSectionItem")) items.add(v);
+		}
+		if (items.isEmpty() || items.size() == nodes.getLength()) return false;
+		warn(TextWarning.SDT_BINDING_DIFFERS, address, null);
+		if (options.getBindings() == TextOptions.Bindings.SURFACE) return false;
+
+		List<Object> surplus = items.subList(Math.min(items.size(), nodes.getLength()), items.size());
+		passedOver.addAll(surplus);
+		try {
+			reader.read(content);
+		} finally {
+			passedOver.removeAll(surplus);
+		}
+		if (items.size() > nodes.getLength()) return true;
+		Object first = items.get(0);
+		List<Object> others = new ArrayList<Object>();
+		for (Object o : content) if (unwrap(o) != first) others.add(unwrap(o));
+		long[] size = { 1 };
+		walk(first, 0, new Visitor() {
+			@Override boolean item(Object item) {
+				size[0]++;
+				return true;
+			}
+		});
+		passedOver.addAll(others);
+		try {
+			for (int n = items.size() + 1; n <= nodes.getLength(); n++) {
+				repeatBudget -= size[0];
+				if (repeatBudget < 0) {
+					log.warn("Too many repeated items to read: those after node " + (n - 1) + " of " + base + " are left out");
+					break;
+				}
+				repeatedItems.add(new RepeatedItem(base, n));
+				try {
+					reader.read(content);
+				} finally {
+					repeatedItems.remove(repeatedItems.size() - 1);
+				}
+			}
+		} finally {
+			passedOver.removeAll(others);
+		}
+		return true;
+	}
+
+	private static boolean has(SdtPr pr, String name) {
+		if (pr != null) for (Object o : pr.getRPrOrAliasOrLock()) if (name.equals(name(o))) return true;
 		return false;
 	}
 
@@ -1028,6 +1157,7 @@ final class Extractor {
 					if ("t".equals(name) && v instanceof Text) sb.append(((Text) v).getValue());
 					else if ("tab".equals(name)) sb.append('\t');
 					else if ("br".equals(name) || "cr".equals(name)) sb.append('\n');
+					else if (v instanceof R.Sym) sb.append(symbol((R.Sym) v)); // a check box's, in a symbol font
 					return !"instrText".equals(name);
 				}
 			});
@@ -1179,12 +1309,12 @@ final class Extractor {
 			if (triple == null) return null;
 			String label = triple.getNumString();
 			if (label == null || label.isEmpty()) label = triple.getBullet();
-			org.docx4j.wml.Lvl lvl = triple.getLvl();
+			org.docx4j.wml.Lvl lvl = triple.getInstanceLvl(); // the w:num's own, where it overrides the level
 			if (lvl != null && isFontBullet(label, lvl, triple)) label = BULLET;
 			if (label == null || label.isEmpty()) return null;
 			String suffix = "\t";
-			if (triple.getLvl() != null && triple.getLvl().getSuff() != null && triple.getLvl().getSuff().getVal() != null) {
-				String s = triple.getLvl().getSuff().getVal();
+			if (lvl != null && lvl.getSuff() != null && lvl.getSuff().getVal() != null) {
+				String s = lvl.getSuff().getVal();
 				if ("space".equals(s)) suffix = " ";
 				else if ("nothing".equals(s)) suffix = "";
 			}
@@ -1272,6 +1402,7 @@ final class Extractor {
 				table.rows.add(row);
 			} else if (v instanceof SdtElement) {
 				SdtElement sdt = (SdtElement) v;
+				if (repeated(sdt, address, content -> rows(content, address, story, table, state))) continue;
 				if (sdt.getSdtContent() != null) rows(sdt.getSdtContent().getContent(), address, story, table, state);
 			} else {
 				List<Object> children = blockItems(v);
@@ -1309,11 +1440,22 @@ final class Extractor {
 						if (tcPr.getCellDel() != null) cellState = state.withRevision(revision(tcPr.getCellDel(), TextRevision.Type.DELETION), false);
 					}
 				}
-				blocks(tc.getContent(), address, story, cell.blocks, cellState);
+				String bound = boundCell;
+				boundCell = null; // not a nested table's cells
+				if (bound != null) boundParagraph(tc.getContent(), bound, address, story, cell.blocks, cellState);
+				else blocks(tc.getContent(), address, story, cell.blocks, cellState);
 				row.cells.add(cell);
 			} else if (v instanceof SdtElement) {
 				SdtElement sdt = (SdtElement) v;
-				if (sdt.getSdtContent() != null) cells(sdt.getSdtContent().getContent(), address, story, row, state);
+				if (sdt.getSdtContent() == null) continue;
+				String outer = boundCell;
+				String bound = bound(sdt, address);
+				if (bound != null) boundCell = bound; // its one cell's text
+				try {
+					cells(sdt.getSdtContent().getContent(), address, story, row, state);
+				} finally {
+					boundCell = outer;
+				}
 			} else {
 				List<Object> children = blockItems(v);
 				if (children != null) cells(children, address, story, row, state);
@@ -1565,13 +1707,7 @@ final class Extractor {
 			text(para, "­", hidden, state);
 			return;
 		case "sym": {
-			if (v instanceof R.Sym) {
-				String code = ((R.Sym) v).getChar();
-				if (code != null && code.matches("[0-9A-Fa-f]{1,6}")) {
-					int cp = Integer.parseInt(code, 16);
-					if (Character.isValidCodePoint(cp)) text(para, new String(Character.toChars(cp)), hidden, state);
-				}
-			}
+			if (v instanceof R.Sym) text(para, symbol((R.Sym) v), hidden, state);
 			return;
 		}
 		case "symEx": {
@@ -2815,6 +2951,7 @@ final class Extractor {
 
 	/** Whether the view removes a list member (always false in markup and on a resolved copy). */
 	boolean removes(Object item) {
+		if (!passedOver.isEmpty() && passedOver.contains(unwrap(item))) return true;
 		if (plan != null) return plan.removes(item);
 		if (mode == Mode.PLANLESS && view != TextView.MARKUP) {
 			CTTrackChange holder = revisionHolder(item);

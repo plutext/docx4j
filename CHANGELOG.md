@@ -66,6 +66,8 @@ Changes in Version 17.3.10
 
 ### Text and Markdown
 - The original view (`TextView.ORIGINAL`) reads a paragraph or run whose formatting was changed with tracking on by the formatting it had before, as Reject All leaves it: a paragraph's style, list and indent; a run's strike, capitals, bold, and whether it is hidden. It had the new formatting, so text hidden under tracking was missing.
+- A bound content control is read as Word shows it (CR-072): a control with no type or `w:richText` by its value; a date in its format; a drop-down's or combo box's item by its display text; a check box by its character; and a repeating section with one item for each XML node. They gave the text stored in the document, which can be out of date. `bindings: surface` still gives that, and the package isn't changed. A bound cell control is read too, and a bound paragraph keeps its style and number.
+- The inspector no longer reports `sdt.stored_surface` for a bound date, list or check box that shows its value.
 - In Markdown, neighbouring struck runs share one pair of `~~`, with spaces outside it; marked run by run, the tildes showed. Text struck by its paragraph's style, or by `w:dstrike`, is marked too.
 - In the accepted view, a paragraph in a content control whose mark was deleted has no list label, as after Accept All.
 

@@ -360,7 +360,7 @@ public class TextsPhase2Test {
 		return "<w:dataBinding w:prefixMappings=\"xmlns:t='urn:t'\" w:xpath=\"" + xpath + "\" w:storeItemID=\"" + store + "\"/>";
 	}
 
-	/** REQ-509: the bound value where the binding resolves; the surface where it doesn't, for other kinds of control, and under bindings: surface; the placeholder where the value is empty; sdt.binding_differs. */
+	/** REQ-509: the bound value where the binding resolves; the surface where it doesn't, and under bindings: surface; the placeholder where the value is empty; sdt.binding_differs. */
 	@Test
 	public void boundValues() throws Exception {
 		TextResult r = Texts.of(probe, new TextOptions());
@@ -374,14 +374,14 @@ public class TextsPhase2Test {
 				control("<w:text/>", binding("/t:d/t:a", STORE), false, "Bound A")                 // agrees: no warning
 				+ control("<w:text/>", binding("/t:d/t:empty", STORE), true, "Click here")      // empty, a placeholder shown
 				+ control("<w:text/>", binding("/t:d/t:missing", STORE), false, "Surface C")    // doesn't resolve
-				+ control("", binding("/t:d/t:a", STORE), false, "Rich D")                      // rich text: the surface
+				+ control("", binding("/t:d/t:a", STORE), false, "Rich D")                      // no type: bound as plain text, as Word does (CR-072)
 				+ control("<w:text/>", binding("/ns0:coreProperties[1]/ns1:title[1]", "{6C3C8BC8-F283-45AE-878A-BAB7291924A1}")
 						.replace("xmlns:t='urn:t'", "xmlns:ns0='http://schemas.openxmlformats.org/package/2006/metadata/core-properties' xmlns:ns1='http://purl.org/dc/elements/1.1/'"),
 						false, "Old title"));                                                    // the core properties
 		TextResult b = Texts.of(pkg, new TextOptions());
-		assertEquals("Bound A\nClick here\nSurface C\nRich D\nCore title\n", PlainText.of(b));
-		assertEquals(1, b.warnings().size());
-		assertEquals(new TextWarning(TextWarning.SDT_BINDING_DIFFERS, "body/4", null), b.warnings().get(0));
+		assertEquals("Bound A\nClick here\nSurface C\nBound A\nCore title\n", PlainText.of(b));
+		assertEquals(java.util.Arrays.asList(new TextWarning(TextWarning.SDT_BINDING_DIFFERS, "body/3", null),
+				new TextWarning(TextWarning.SDT_BINDING_DIFFERS, "body/4", null)), b.warnings());
 	}
 
 	private static TextBlock blockWith(TextResult result, String token) {

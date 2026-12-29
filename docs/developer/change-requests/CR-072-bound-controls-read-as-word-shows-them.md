@@ -4,6 +4,8 @@ Status: PROPOSED 2026-11-02. Drafted by Claude Opus 5.5 (session docx4j-12) on J
 portfolio paper's D34 ("i'd rule D34 for Word, unless it has any impact on our opendope processing???"; checked:
 none, §2; then "yes" to the ruling with the two exceptions of §4 and to this CR). WD 0.62 (docx4j-portfolio
 59a3ae0) rewrites REQ-509 to the ruling. Target 17.3.6.
+D1 to D6 decided as recommended, and phases 1 and 2 built, 2026-12-29, for 17.3.10 (Jason: "D1 to D6 as recommended;
+start it now"); phase 3, the hand-offs, to follow the commit (§8).
 Phase 0 DONE 2026-11-02 (Jason's Word run of bind-rich-explicit, §6): Word binds an explicit `w:richText`, so
 exception 1 goes (§4); a combo box shows the display text of the item its value matches (§3).
 
@@ -149,3 +151,33 @@ Both are in WD 0.62's NOTE to REQ-509. Exception 1 is this CR's one unmeasured r
   already reads long plain-text values.
 - The date text now depends on the package's opt-in (D1), as the generator's does; a reader who wants the stored
   text has `bindings: surface`.
+
+## 8. Built: phases 1 and 2 (2026-12-29)
+
+`BoundValues.showsText` and `shown` say which controls show a value and as what; `Extractor.bound` and the inspector's
+`loadBindings` both use them. The generator's date text is one method for both, `BindingTraverserXSLT.dateText`.
+Repeating sections are `Extractor.repeated`, whose rewriting of an XPath is the generator's own
+(`XPathEnhancerParser.enhanceXPath`, `OpenDoPEHandler.getRepeatXpathBase`, now public).
+
+**Checked against Word.** For each of the thirteen `bind-fun` probes Word saved, the text of the probe was compared with
+the text stored in Word's save. Nine are the same. The other four differ only in what is decided or explained: a stored
+time is not converted to the machine's zone (D1: `bind-typed-formats`, `bind-typed-twelve`); `bind-repeating`'s items are
+filled (D2); `bind-typed-formats` DF10, an empty date, reads as nothing where Word draws its five-space placeholder; and
+`bind-plain`'s B1 was typed into by hand during the run. The generator's output reads the same as the template
+(`BoundControlTextTest.theGeneratorAgrees`).
+
+**Departures from the text above:**
+- §3 has a repeating section's first item read N times. Word stores one item for each node, each bound to its own, and an
+  item can hold text of its own; so a stored item is read as it is, the first is read again only for a node with no item,
+  and an item past the last node is left out.
+- A rich-text or untyped control bound by `w15:dataBinding` keeps its surface. That is Word 2013's rich-text binding, whose
+  value is a Flat OPC document; RT1, which shows its escaped markup, is bound by `w:dataBinding`. Unmeasured.
+- Items read again are bounded (5,000,000 objects a document, then a log warning), so that a small file with a large store
+  can't make a text of any size.
+- Also read, as REQ-509 has it and the old rule for `w:text` did not: a cell-level control. A block-level control's value
+  takes its first paragraph's style and numbering, where it had none, so the numbers after it count.
+- The inspector no longer flags a control whose empty value shows its placeholder, nor one whose text differs only in line
+  ends or tabs, which its text of a surface doesn't have.
+
+**Left:** a row-level control bound to a value reads its surface. `inspect_oracle.py` still compares the raw value; no
+fixture of its tables has a typed bound control.

@@ -910,9 +910,10 @@ class WmlToMarkdown {
 			write();
 			endStruck();
 		}
-		/** A code span, in the struck text where it is struck. */
+		/** A code span, in the struck text where it is struck; one of white space alone isn't marked. */
 		void code(String s, boolean st, TextRun.VerticalAlignment v) {
 			write();
+			st = st && !s.chars().allMatch(c -> isSpace((char) c));
 			if (!st) endStruck();
 			// the tags around the code span, not in it, where they would be its text
 			append(st ? struck("") : parent, new Code(s), v);

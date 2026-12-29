@@ -85,6 +85,14 @@ public class MarkdownVerticalAlignTest {
 		assertEquals("<p>Revenue 48,210<sup><strong>3</strong></sup> and C<sub><del><em>x</em></del></sub></p>\n", render(md));
 	}
 
+	/** Struck white space has no marks, in a code span either (REQ-712). */
+	@Test
+	public void struckWhiteSpaceInCode() throws Exception {
+		String mono = "<w:rFonts w:ascii=\"Courier New\" w:hAnsi=\"Courier New\"/><w:strike/>";
+		String md = export(document(r("", "a") + r(mono, "  ") + r("", "b") + r(mono, "c")));
+		assertEquals("a`  `b~~`c`~~\n", md);
+	}
+
 	/** Raised runs of one formatting share their tags; the formatting changing inside them, each part has its own. */
 	@Test
 	public void runsShareTheirTagsAsTheyShareTheirEmphasis() throws Exception {

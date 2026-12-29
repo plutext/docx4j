@@ -91,4 +91,24 @@ public class ListLabelsAndStruckTest {
 		assertTrue(figures.getRuns().get(0).isStruck());
 		assertFalse(figures.getRuns().get(1).isStruck());
 	}
+
+	/** A w:num that overrides the level: its bullet's font, its suffix, not those of the level it replaces */
+	@Test
+	public void anOverriddenLevel() throws Exception {
+		String w = " xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'";
+		String number = "<w:lvl w:ilvl='0'><w:start w:val='1'/><w:numFmt w:val='decimal'/><w:suff w:val='space'/><w:lvlText w:val='%1.'/></w:lvl>";
+		String bullet = "<w:lvl w:ilvl='0'><w:numFmt w:val='bullet'/><w:suff w:val='nothing'/><w:lvlText w:val='\uF0B7'/><w:rPr><w:rFonts w:ascii='Symbol' w:hAnsi='Symbol'/></w:rPr></w:lvl>";
+		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();
+		org.docx4j.openpackaging.parts.WordprocessingML.NumberingDefinitionsPart ndp = new org.docx4j.openpackaging.parts.WordprocessingML.NumberingDefinitionsPart();
+		ndp.setJaxbElement((org.docx4j.wml.Numbering) org.docx4j.XmlUtils.unmarshalString("<w:numbering" + w + ">"
+				+ "<w:abstractNum w:abstractNumId='0'>" + number + "</w:abstractNum><w:abstractNum w:abstractNumId='1'>" + bullet + "</w:abstractNum>"
+				+ "<w:num w:numId='1'><w:abstractNumId w:val='0'/><w:lvlOverride w:ilvl='0'>" + bullet + "</w:lvlOverride></w:num>"
+				+ "<w:num w:numId='2'><w:abstractNumId w:val='1'/><w:lvlOverride w:ilvl='0'>" + number + "</w:lvlOverride></w:num></w:numbering>"));
+		pkg.getMainDocumentPart().addTargetPart(ndp);
+		for (int numId = 1; numId <= 2; numId++) {
+			pkg.getMainDocumentPart().getContent().add(org.docx4j.XmlUtils.unmarshalString("<w:p" + w + "><w:pPr><w:numPr><w:ilvl w:val='0'/><w:numId w:val='"
+					+ numId + "'/></w:numPr></w:pPr><w:r><w:t>item</w:t></w:r></w:p>"));
+		}
+		assertEquals("\u2022item\n1. item\n", Texts.plainText(pkg, new TextOptions()));
+	}
 }

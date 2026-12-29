@@ -313,6 +313,7 @@ public class Emulator {
 			 * @since 17.1.0 (the override's rPr followed in 17.2.0: labelRPr below) */
 			ListLevel listLevel = numberingPart.getInstanceListDefinitions().get(numId).getLevel(levelId);
 			triple.lvl = listLevel.getJaxbAbstractLvl();
+			triple.instanceLvl = listLevel.getJaxbOverrideLvl() != null ? listLevel.getJaxbOverrideLvl() : triple.lvl;
 			if (listLevel.counter(state).getCurrentValue() != null) {
 				triple.value = listLevel.counter(state).getCurrentValue().intValue();
 			}
@@ -748,6 +749,16 @@ public class Emulator {
 		 */
 		public Lvl getLvl() {
 			return lvl;
+		}
+
+		Lvl instanceLvl;
+		/**
+		 * The level definition the paragraph's {@code w:num} gives: its {@code w:lvlOverride/w:lvl} where it overrides
+		 * the level, which replaces the abstract level, else {@link #getLvl()}.
+		 * @since 17.3.10
+		 */
+		public Lvl getInstanceLvl() {
+			return instanceLvl;
 		}
     }
 

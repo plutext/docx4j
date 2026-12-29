@@ -2341,19 +2341,7 @@ public class BindingTraverserXSLT extends BindingTraverserCommonImpl {
 				return run; // the placeholder (Word 365 shows it; bind-plain's B5 for a text binding)
 			}
 
-			String format = sdtDate.getDateFormat().getVal();
-			String lang = dateLanguage(sdtDate, pkg);
-			log.debug("Using format: " + format + ", language " + lang);
-
-			String result;
-			try {
-				Date date = parseStoredDate(r, conversionZone(pkg));
-				result = FormattingSwitchHelper.formatDate(format, date, lang);
-			} catch (java.time.format.DateTimeParseException e) {
-				// Word 365 shows the stored text as it is (bind-typed-formats DF8, DF9)
-				log.warn("Bound value '" + r + "' of " + dataBinding.getXpath() + " is not a date: " + e.getMessage());
-				result = r;
-			}
+			String result = dateText(sdtDate, r, pkg, null);
 
 			org.docx4j.wml.Text text = factory.createText();
 			text.setValue(result);
@@ -2365,6 +2353,30 @@ public class BindingTraverserXSLT extends BindingTraverserCommonImpl {
 		} catch (Exception e) {
 			log.error(e.getMessage(), e);
 			return null;
+		}
+	}
+
+	/**
+	 * What a date control shows for a stored value (CR-058): the value in its {@code w:dateFormat} and language, or as
+	 * it is where it isn't a date. The generator's rule, which the text model reads a bound date by (CR-072).
+	 *
+	 * @param defaultLanguage for a control with no {@code w:lid} in a document with no default language; null for the
+	 *        platform's
+	 * @return the text; null where the control has no {@code w:dateFormat}
+	 * @since 17.3.10
+	 */
+	public static String dateText(CTSdtDate sdtDate, String stored, WordprocessingMLPackage pkg, String defaultLanguage) {
+		if (sdtDate.getDateFormat() == null || sdtDate.getDateFormat().getVal() == null) return null;
+		String format = sdtDate.getDateFormat().getVal();
+		String lang = dateLanguage(sdtDate, pkg);
+		if (lang == null) lang = defaultLanguage;
+		log.debug("Using format: " + format + ", language " + lang);
+		try {
+			return FormattingSwitchHelper.formatDate(format, parseStoredDate(stored, conversionZone(pkg)), lang);
+		} catch (java.time.format.DateTimeParseException e) {
+			// Word 365 shows the stored text as it is (bind-typed-formats DF8, DF9)
+			log.warn("Bound value '" + stored + "' is not a date: " + e.getMessage());
+			return stored;
 		}
 	}
 
