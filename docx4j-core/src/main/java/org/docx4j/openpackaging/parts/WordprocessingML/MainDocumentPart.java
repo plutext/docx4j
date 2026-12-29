@@ -1051,14 +1051,15 @@ public class MainDocumentPart extends DocumentPart<org.docx4j.wml.Document> impl
 			// an edit, which needs the style in the package: where it has no styles part, docx4j's default one
 			// is added, as getPropertyResolver() added it until 17.3.9
 			getStyleDefinitionsPart(true);
-			if (getPropertyResolver().activateStyle(styleId)) {
+			String documentsId = getPropertyResolver().activateStyleForId(styleId); // the document may have it under another id
+			if (documentsId!=null) {
 				// Style is available 
 				org.docx4j.wml.ObjectFactory factory = Context.getWmlObjectFactory();			
 				org.docx4j.wml.PPr  pPr = factory.createPPr();
 				p.setPPr(pPr);
 				org.docx4j.wml.PPrBase.PStyle pStyle = factory.createPPrBasePStyle();
 				pPr.setPStyle(pStyle);
-				pStyle.setVal(styleId);
+				pStyle.setVal(documentsId);
 			}
 		} catch (Docx4JException e) {
 			log.error(e.getMessage(), e);

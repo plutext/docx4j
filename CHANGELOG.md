@@ -42,6 +42,7 @@ Changes in Version 17.3.10
     `docx4j.openpackaging.parts.WordprocessingML.StyleDefinitionsPart.KnownStyles=org/docx4j/openpackaging/parts/WordprocessingML/docx4j-17.3.9/KnownStyles.xml`.
 - An added list style (List Bullet 1-5, List Number 1-5, 1 / a / i, 1 / 1.1 / 1.1.1, Article / Section) brings its list, as Word adds it, at the next free numId. It named a list docx4j never added, so it had no bullets or numbers, or took a list the document already had under that number. An added heading is no longer numbered by a document's own list 3.
 - An added built-in style is the document's own copy: editing it changed it for every document it was added to later in the same JVM.
+- Adding a built-in style to a document with other style ids, as one from a non-English Word has, uses the document's own styles, found by name as Word finds them; docx4j's Normal was added beside the document's, and Word then drew all its text in docx4j's. `addStyledParagraphOfText` gives the paragraph the document's id. New `PropertyResolver.activateStyleForId` says which id to use; `activateStyle("Heading2")` still makes `Heading2` usable, now with the document's own definition.
 - docx4j-export-fo depends on docx4j-export-fo-fonts-theme2023 (4.2 MB), which was optional: Aptos, the font of Word 365's theme and of `createPackage()`'s documents, is drawn in Akasia, its metric clone, where it fell back to Carlito and could break lines elsewhere. Exclude the jar if your documents don't use Aptos.
 
 ### OpenDoPE

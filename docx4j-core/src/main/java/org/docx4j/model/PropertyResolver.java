@@ -1769,6 +1769,11 @@ public class PropertyResolver {
      * resolver, which from then on is a different one, over that part: ask
      * {@code MainDocumentPart.getPropertyResolver()} again rather than keep this one.</p>
      *
+     * <p>Where the document has the style under another id, as one written by Word in another language does, the
+     * document's own definition is what is made available under this id.  To use the document's id instead, see
+     * {@link #activateStyleForId(String)}.  What an added style is based on is the document's own style too.  Until
+     * 17.3.10 docx4j's were added beside them, and Word took docx4j's Normal for the whole document.</p>
+     *
      * @param styleId
      * @return
      */
@@ -1804,6 +1809,23 @@ public class PropertyResolver {
     	return null;
     }
 
+    /**
+     * As {@link #activateStyle(String)}, and says which id the style has in this document, for the caller to use: a
+     * document written by Word in another language has the built-in styles under other ids (in German, heading 2 is
+     * {@code berschrift2}).  The document's own style is used where it has one; nothing is added for it.
+     *
+     * @param styleId the id the style has in KnownStyles.xml, such as Heading2, or that of a style in the document
+     * @return the id to refer to the style by, or null where there is no such style
+     * @since 17.3.10
+     */
+    public String activateStyleForId(String styleId) {
+
+    	PropertyResolver packages = packagesResolverForAnEdit();
+    	if (packages != null) return packages.activateStyleForId(styleId);
+    	if (getLiveStyle(styleId)!=null) return styleId;
+    	return knownStyleInDocument(styleId);
+    }
+
     /** {@link #activateStyle(String)} in the styles this resolver is over. */
     private boolean activateKnownStyle( String styleId  ) {
 
@@ -1811,25 +1833,110 @@ public class PropertyResolver {
     		// Its already live - nothing to do
     		return true;
     	}
-    	// Assumption here is that it doesn't exist in your styles part, so..
-    	java.util.Map<String, org.docx4j.wml.Style> knownStyles
-    		= StyleDefinitionsPart.getKnownStyles(); // NB KnownStyles.xml, not those in docx!
-
-    	org.docx4j.wml.Style known = knownStyles.get(styleId);
-
-    	if (known==null) {
-    		log.error("Unknown style: " + styleId);
-    		return false;
+    	Style known = StyleDefinitionsPart.getKnownStyles().get(styleId); // NB KnownStyles.xml, not those in docx!
+    	Style documents = known==null ? null : documentsOwn(known);
+    	if (documents!=null) {
+    		// The document has this built-in under another id, but the caller will use the one asked for.  So it gets
+    		// the document's own definition under that id too: Word reads two styles of one built-in name as one, taking
+    		// the last definition for both, so docx4j's here would restyle what the document has (round styleids-w1)
+    		Style copy = XmlUtils.deepCopy(documents);
+    		copy.setStyleId(styleId);
+    		addStyle(copy, null);
+    		return true;
     	}
+    	return knownStyleInDocument(styleId)!=null;
+    }
+
+    /**
+     * The id under which the document has this known style: its own, where it has one, else that of a copy of the
+     * known style, added now with what it is based on and linked to.  Null where there is no such known style.
+     */
+    private String knownStyleInDocument(String knownId) {
+
+    	Style known = StyleDefinitionsPart.getKnownStyles().get(knownId);
+    	if (known==null) {
+    		if (getLiveStyle(knownId)!=null) return knownId;
+    		log.error("Unknown style: " + knownId);
+    		return null;
+    	}
+    	Style documents = documentsOwn(known);
+    	if (documents!=null) return documents.getStyleId();
 
     	// A copy: the known style is docx4j's, shared by every document (until 17.3.10 it was added itself, so an
     	// edit to it in one document changed it for every document that activated it later; CR-103)
-    	org.docx4j.wml.Style s = XmlUtils.deepCopy(known);
+    	Style s = XmlUtils.deepCopy(known);
+    	// the id may be a style of another name's; Word then uses the id with a 1 after it
+    	String id = knownId;
+    	for (int i = 1; getLiveStyle(id)!=null; i++) id = knownId + i;
+    	s.setStyleId(id);
     	addKnownList(s);
+    	addStyle(s, null);
 
-    	return activateStyle(s, false);
-    		// false -> don't replace an existing live style with a template
+    	// what it is based on and linked to, by the ids they have here (added first, so that a style and its linked
+    	// one, which name each other, end)
+    	if (s.getBasedOn()!=null) {
+    		String basedOn = knownStyleInDocument(s.getBasedOn().getVal()); // KnownStyles.xml has no cycles
+    		if (basedOn!=null) s.getBasedOn().setVal(basedOn);
+    	}
+    	if (s.getLink()!=null) {
+    		String link = knownStyleInDocument(s.getLink().getVal());
+    		if (link!=null) {
+    			s.getLink().setVal(link);
+    			Style linked = getLiveStyle(link);
+    			if (linked!=null && linked.getLink()!=null && knownId.equals(linked.getLink().getVal())) linked.getLink().setVal(id);
+    		}
+    	}
+    	if (s.getNext()!=null) {
+    		Style next = StyleDefinitionsPart.getKnownStyles().get(s.getNext().getVal());
+    		next = next==null ? null : documentsOwn(next);
+    		if (next!=null) s.getNext().setVal(next.getStyleId());
+    	}
+    	return id;
+    }
 
+    /**
+     * The document's own style for a known one, or null: the style of its type and {@code w:name}, whatever its id
+     * (Word reads a built-in by its name, in any case), which isn't {@code w:customStyle="1"} unless the known one
+     * is.  Measured: rounds styleids-w1, normal-default, style-fallbacks.  A name's aliases after a comma ("heading
+     * 2,h2") are left aside, which is docx4j's choice, so as not to add a second heading 2: Word names that style
+     * heading 2 when it saves, but as a custom style, with no outline level.
+     * Also a style with the known one's id and no name; for a known default style, the document's own default of that
+     * type; and for the character style linked to a heading, say, the one the document's heading is linked to, whose
+     * name is in the document's language.
+     */
+    private Style documentsOwn(Style known) {
+
+    	String name = builtInName(known);
+    	Style sameId = getLiveStyle(known.getStyleId());
+    	if (sameId!=null && (sameId.getName()==null || name.equalsIgnoreCase(builtInName(sameId)))) return sameId;
+
+    	Style byDefault = null;
+    	synchronized (styles.getStyle()) { // the lock a scan takes (getLiveStyle)
+    		for (Style s : styles.getStyle()) {
+    			if (s==null || s.getStyleId()==null || !type(known).equals(type(s))) continue;
+    			if (name.equalsIgnoreCase(builtInName(s)) && (known.isCustomStyle() || !s.isCustomStyle())) return s;
+    			if (known.isDefault() && s.isDefault()) byDefault = s;
+    		}
+    	}
+    	if (byDefault!=null) return byDefault;
+
+    	if ("character".equals(type(known)) && known.getLink()!=null) {
+    		Style knownParagraph = StyleDefinitionsPart.getKnownStyles().get(known.getLink().getVal());
+    		Style paragraph = knownParagraph==null || "character".equals(type(knownParagraph)) ? null : documentsOwn(knownParagraph);
+    		if (paragraph!=null && paragraph.getLink()!=null) return getLiveStyle(paragraph.getLink().getVal());
+    	}
+    	return null;
+    }
+
+    private static String type(Style s) {
+    	return s.getType()==null ? "paragraph" : s.getType();
+    }
+
+    /** The style's w:name without any aliases after a comma; empty where it has none. */
+    private static String builtInName(Style s) {
+    	String name = s.getName()==null || s.getName().getVal()==null ? "" : s.getName().getVal();
+    	int comma = name.indexOf(',');
+    	return (comma < 0 ? name : name.substring(0, comma)).trim();
     }
 
     /**
@@ -1907,19 +2014,32 @@ public class PropertyResolver {
     private boolean activateStyle(org.docx4j.wml.Style s, boolean replace) {
 
     	Style existing = getLiveStyle(s.getStyleId());
-    	if (existing!=null) {
-    		// Its already live
-
-    		if (!replace) {
-    			return false;
-    		}
-
-    	}
+    	if (existing!=null && !replace) return false;
+    	addStyle(s, existing);
     	
+    	// Now, check that what it is based on is present, and any linked style (Word might expect it to be there).
+    	// These are ids: one the document has is that style's, else a known style's, which the document may have under
+    	// another id
+    	boolean result = true;
+    	if (s.getBasedOn()!=null && getLiveStyle(s.getBasedOn().getVal())==null) {
+    		String basedOn = knownStyleInDocument(s.getBasedOn().getVal());
+    		if (basedOn==null) result = false;
+    		else s.getBasedOn().setVal(basedOn);
+    	}
+    	if (s.getLink()!=null && getLiveStyle(s.getLink().getVal())==null) {
+    		String link = knownStyleInDocument(s.getLink().getVal());
+    		if (link==null) result = false;
+    		else s.getLink().setVal(link);
+    	}
+    	return result;
+    }
+
+    private void addStyle(Style s, Style replaces) {
+
     	synchronized (styles.getStyle()) { // the lock a scan takes (getLiveStyle)
-    		if (existing!=null) {
+    		if (replaces!=null) {
     			// Remove existing entry
-    			styles.getStyle().remove(existing);
+    			styles.getStyle().remove(replaces);
     		}
     		// Add it
     		// .. to the JAXB object
@@ -1929,36 +2049,6 @@ public class PropertyResolver {
     	}
     	basedOnChains.clear();
     	stylePositions = null;
-    	
-    	// Now, recursively check that what it is based on is present
-    	boolean result1;
-    	if (s.getBasedOn()!=null) {
-    		String basedOn = s.getBasedOn().getVal();
-    		result1 = activateKnownStyle( basedOn );  // we don't check for cycles here, since we assume your KnownStyles.xml is ok.
-    		
-    	} else if ( s.getStyleId().equals(defaultParagraphStyleId)
-    			|| s.getStyleId().equals(defaultCharacterStyleId) )
-    	{
-    		// stop condition
-    		result1 = true;
-    	} else {
-    		
-    		log.debug( s.getStyleId() + "  not w:basedOn anything, but that's ok");
-    		result1 = true;
-    	}
-    	
-    	// Also add the linked style, if any
-    	// .. Word might expect it to be there
-    	boolean result2 = true;
-    	if (s.getLink()!=null) {
-    		
-    		org.docx4j.wml.Style.Link link = s.getLink();
-    		result2 = activateKnownStyle(link.getVal());
-    		
-    	}
-    	
-    	return (result1 & result2);
-    	    	
     }
     
     public org.docx4j.wml.Style getStyle(String styleId) {
