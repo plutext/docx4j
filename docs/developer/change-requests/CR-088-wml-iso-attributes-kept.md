@@ -273,9 +273,13 @@ schema to bring in, and no package, context, prefix or Part step. What applies:
   - Gate x927 vs x926 (r7910; the control is part 2): 0 movers, scoreboards and events identical. No document of its
     corpora has a custom format, so it shows only that nothing else moves.
   - The Office check (`cr088-w5`): Word opens docx4j's saves of five probes silently, with the same labels.
-  - Not run yet: the load survey's sample of documents in the `w14` form.
-  - Not in this part: the built-in `japaneseCounting`, still decimal, which Word numbers as it does `一, 二, 三, ...`. To
-    follow as its own commit (Jason, 2026-12-29).
+  - The load survey's sample, 32 documents in the `w14` form, all eight formats: every custom level and its
+    `mc:AlternateContent` is kept through a read and a save, and every document converts to PDF. 13 documents number a
+    paragraph with such a level, and those labels alone changed (`555-2021` to `0555-2021`, `4)` to `ç)`).
+  - A count of documents that define a format is not one of documents that show it: none of the 11 Greek documents in
+    the sample uses its Greek level.
+  - Not in this part: the built-in `japaneseCounting`, still decimal, which Word numbers as it does `一, 二, 三, ...`. It
+    has its own commit, after this part (Jason, 2026-12-29): the same formatter; gate x929 vs x928, 0 movers.
   - The xsd, a clean regeneration, `ListLevel` and `Adapter` through `McSelection` (D6, D7).
   - Tests:
     - p05's and p06's forms read, saved and compared, in both load modes;

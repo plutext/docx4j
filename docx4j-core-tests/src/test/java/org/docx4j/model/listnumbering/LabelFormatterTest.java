@@ -93,8 +93,13 @@ public class LabelFormatterTest {
 		{ DECIMAL_ENCLOSED_CIRCLE, 21, "21" }, { DECIMAL_ENCLOSED_CIRCLE_CHINESE, 2, "\u2461" },
 		{ CHINESE_COUNTING, 1, "\u4e00" }, { CHINESE_LEGAL_SIMPLIFIED, 1, "\u58f9" },
 
+		// Word's labels, round cr088-w4
+		{ JAPANESE_COUNTING, 1, "\u4e00" }, { JAPANESE_COUNTING, 10, "\u5341" }, { JAPANESE_COUNTING, 21, "\u4e8c\u5341\u4e00" },
+		{ JAPANESE_COUNTING, 101, "\u767e\u4e00" }, { JAPANESE_COUNTING, 1000, "\u5343" },
+		{ JAPANESE_COUNTING, 11000, "\u4e00\u4e07\u4e00\u5343" }, { JAPANESE_COUNTING, 0, "0" },
+
 		// no formatter registered: the decimal label
-		{ JAPANESE_COUNTING, 7, "7" }, { KOREAN_DIGITAL, 3, "3" },
+		{ JAPANESE_LEGAL, 7, "7" }, { KOREAN_DIGITAL, 3, "3" },
 	};
 
 	@Test

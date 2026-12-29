@@ -19,8 +19,8 @@ import org.slf4j.LoggerFactory;
  * (Roman above 3999, a circled digit above 20), gives the decimal label instead
  * of an exception ending the export, as Word does, with one warning per format
  * naming where it first happened.  {@link #register} adds or replaces a
- * formatter, for the counting styles docx4j does not ship (Japanese, Korean,
- * Vietnamese and most of the ideographic ones).
+ * formatter, for the counting styles docx4j does not ship (Korean, Vietnamese,
+ * most of the Japanese and most of the ideographic ones).
  */
 public class NumberFormatter {
 	
@@ -70,6 +70,7 @@ public class NumberFormatter {
 		register(NumberFormat.ARABIC_ALPHA, NumberFormatAlphabet.ARABIC_ALPHA);
 		register(NumberFormat.THAI_LETTERS, NumberFormatAlphabet.THAI_LETTERS);
 		register(NumberFormat.HEBREW_1, new NumberFormatHebrew1());
+		register(NumberFormat.JAPANESE_COUNTING, new NumberFormatJapaneseCounting());
 		// These two are the same in Chinese, no need to be processed separately
 		register(NumberFormat.CHINESE_COUNTING, new NumberFormatChineseLower());
 		register(NumberFormat.CHINESE_COUNTING_THOUSAND, new NumberFormatChineseLower());
