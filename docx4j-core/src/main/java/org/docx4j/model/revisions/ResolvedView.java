@@ -224,6 +224,22 @@ public final class ResolvedView {
 	}
 
 	/**
+	 * The paragraph a paragraph's text ends up in: itself, or where its mark is gone, the paragraph it joins, whose
+	 * properties the joined one has.
+	 *
+	 * @since 17.3.10
+	 */
+	public P joinedInto(P p) {
+		P last = p;
+		while (last != null && removesMark(last)) {
+			Object next = nextBlock(last);
+			if (!(next instanceof P)) break;
+			last = (P) next;
+		}
+		return last;
+	}
+
+	/**
 	 * A run's formatting in this view: its {@code w:rPr}, or after Reject All what its {@code w:rPrChange} recorded
 	 * (null where it had none).
 	 *

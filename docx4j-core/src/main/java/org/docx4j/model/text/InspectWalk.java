@@ -54,6 +54,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -82,6 +83,7 @@ import org.docx4j.model.PropertyResolver;
 import org.docx4j.model.color.ResolvedColor;
 import org.docx4j.model.color.ThemeColors;
 import org.docx4j.model.color.WordColors;
+import org.docx4j.model.revisions.ResolvedView;
 import org.docx4j.model.styles.StyleUtil;
 import org.docx4j.model.table.CellContext;
 import org.docx4j.model.table.TableContext;
@@ -137,8 +139,8 @@ final class InspectWalk {
 		Object block;
 		/** An HTML, XHTML or MHT chunk's {@code altchunk} finding: how it was parsed ({@code html}), or null. */
 		String parsed;
-		/** {@code text.formatting_join}: whether at every boundary one side is struck and the other isn't (REQ-905). */
-		boolean struckApart;
+		/** {@code text.formatting_join}: the views in which at every boundary one side is struck and the other isn't, and in which the sides differ (REQ-905). */
+		Set<TextView> struckApart = Collections.emptySet(), setApart = Collections.emptySet();
 		/** What merging compares, the paragraph and the index of the last run merged, the runs' texts. */
 		List<Object> attrs;
 		Element para;
@@ -538,7 +540,7 @@ final class InspectWalk {
 				Set<String> n = contextNeeds(e, root, base);
 				if (n.contains(InspectFinding.NEVER)) continue;
 				Element r = InspectXml.ancestor(e, W, "r");
-				if (r != null && Boolean.TRUE.equals(on(prop(layers(paragraphOf(r), r), "vanish")))) n.add(InspectFinding.HIDDEN);
+				if (r != null) n = hiddenNeeds(n, hiddenViews(paragraphOf(r), r));
 				String key = (is(e, W, "footnoteReference") ? "footnote" : "endnote") + " " + w(e, "id");
 				int[] rank = reachRank(n, story);
 				int[] was = ranks.get(key);
@@ -563,7 +565,7 @@ final class InspectWalk {
 	 */
 	private static int[] reachRank(Set<String> needs, String story) {
 		int beyond = 0;
-		for (String n : needs) if (!InspectFinding.DEFAULT_ON.contains(n)) beyond++;
+		for (String n : needs) if (!InspectFinding.metByDefault(n)) beyond++;
 		int revision = needs.contains(InspectFinding.VIEW_MARKUP) ? 3 : needs.contains(InspectFinding.VIEW_ORIGINAL) ? 2
 				: needs.contains(InspectFinding.NOT_ORIGINAL) ? 1 : 0;
 		return new int[] { beyond, revision, STORY_ORDER.indexOf(story), needs.size() };
@@ -792,14 +794,19 @@ final class InspectWalk {
 			}
 			boolean markHidden = Boolean.TRUE.equals(on(prop(markLayers(para), "vanish")));
 			Map<Element, Boolean> hiddenRuns = new IdentityHashMap<Element, Boolean>();
+			Map<Element, Set<TextView>> hiddenViews = new IdentityHashMap<Element, Set<TextView>>();
+			Set<TextView> allHiddenIn = EnumSet.allOf(TextView.class);
 			boolean allHidden = !runs.isEmpty();
 			for (Element r : runs) {
-				boolean h = Boolean.TRUE.equals(on(prop(layers(para, r), "vanish")));
+				Set<TextView> in = hiddenViews(para, r);
+				hiddenViews.put(r, in);
+				allHiddenIn.retainAll(in);
+				boolean h = in.contains(TextView.MARKUP); // as the file is now
 				hiddenRuns.put(r, h);
 				allHidden &= h;
 			}
 			boolean whole = markHidden && allHidden;
-			if (whole) add(found("paragraph.hidden", p, path(para), String.join("", texts), plus(pneeds, InspectFinding.HIDDEN), para));
+			if (whole) add(found("paragraph.hidden", p, path(para), String.join("", texts), hiddenNeeds(pneeds, allHiddenIn), para));
 			Map<String, List<Found>> groups = new LinkedHashMap<String, List<Found>>();
 			for (int k = 0; k < runs.size(); k++) {
 				Element r = runs.get(k);
@@ -807,8 +814,8 @@ final class InspectWalk {
 				Set<String> rn = contextNeeds(r, root, needs);
 				List<Element> layers = layers(para, r);
 				boolean hid = hiddenRuns.get(r);
-				Set<String> inner = hid || whole ? plus(rn, InspectFinding.HIDDEN) : rn;
-				if (hid && !whole) emitRun(groups, "text.hidden", r, t, 0, t.length, plus(rn, InspectFinding.HIDDEN), Collections.emptyList(), null);
+				Set<String> inner = hiddenNeeds(rn, hiddenViews.get(r));
+				if (hid && !whole) emitRun(groups, "text.hidden", r, t, 0, t.length, inner, Collections.emptyList(), null);
 				if (Boolean.TRUE.equals(on(prop(layers, "webHidden")))) emitRun(groups, "text.web_hidden", r, t, 0, t.length, inner, Collections.emptyList(), null);
 				if (!allSpace(t)) {
 					Object[] nb = nearBackground(para, r, layers);
@@ -909,11 +916,16 @@ final class InspectWalk {
 			f.start = start;
 			if (toRun != fromRun) f.endPath = path(runs.get(toRun));
 			f.end = displayIndex(seqs.get(toRun), to) + 1;
-			f.struckApart = true;
+			f.struckApart = EnumSet.allOf(TextView.class);
+			f.setApart = EnumSet.allOf(TextView.class);
 			for (int r = fromRun; r < toRun; r++) {
 				int[] x = seqs.get(r), y = seqs.get(r + 1);
-				if (digit(x[x.length - 1]) && digit(y[0]) && !setApart(para, runs.get(r)).equals(setApart(para, runs.get(r + 1)))
-						&& struck(para, runs.get(r)) == struck(para, runs.get(r + 1))) f.struckApart = false;
+				if (!digit(x[x.length - 1]) || !digit(y[0]) || setApart(para, runs.get(r)).equals(setApart(para, runs.get(r + 1)))) continue;
+				for (TextView v : TextView.values()) {
+					List<Element> a1 = layers(para, runs.get(r), v), b1 = layers(para, runs.get(r + 1), v);
+					if (struck(a1) == struck(b1)) f.struckApart.remove(v);
+					if (setApart(a1).equals(setApart(b1))) f.setApart.remove(v);
+				}
 			}
 			groups.computeIfAbsent(InspectFinding.TEXT_FORMATTING_JOIN, x -> new ArrayList<Found>()).add(f);
 		}
@@ -925,14 +937,16 @@ final class InspectWalk {
 
 	/** What sets a run apart for {@code text.formatting_join}: struck, once or twice, and its vertical alignment. */
 	private String setApart(Element para, Element r) {
-		List<Element> layers = layers(para, r);
-		Element v = prop(layers, "vertAlign");
-		String vertAlign = v == null || w(v, "val") == null ? "baseline" : w(v, "val");
-		return struck(para, r) + "|" + vertAlign;
+		return setApart(layers(para, r));
 	}
 
-	private boolean struck(Element para, Element r) {
-		List<Element> layers = layers(para, r);
+	private static String setApart(List<Element> layers) {
+		Element v = prop(layers, "vertAlign");
+		String vertAlign = v == null || w(v, "val") == null ? "baseline" : w(v, "val");
+		return struck(layers) + "|" + vertAlign;
+	}
+
+	private static boolean struck(List<Element> layers) {
 		return isOn(prop(layers, "strike")) || isOn(prop(layers, "dstrike"));
 	}
 
@@ -1273,6 +1287,51 @@ final class InspectWalk {
 			layers.add(rPr);
 		}
 		return layers;
+	}
+
+	/**
+	 * {@link #layers(Element, Element)} by the formatting a view of the text reads (REQ-408): in the original, what a
+	 * tracked change of the run or the paragraph recorded; in the accepted and the original, the style of the paragraph
+	 * the text joins. What is stored now, which the markup view reads, where no tracked change bears on it.
+	 */
+	private List<Element> layers(Element p, Element r, TextView v) {
+		if (v == TextView.MARKUP || resolver == null || p == null || r == null || !(pkg.pkg instanceof WordprocessingMLPackage)) return layers(p, r);
+		Object po = pkg.jaxb(p), ro = pkg.jaxb(r);
+		if (!(po instanceof org.docx4j.wml.P) || !(ro instanceof org.docx4j.wml.R)) return layers(p, r);
+		org.docx4j.wml.P para = (org.docx4j.wml.P) po;
+		org.docx4j.wml.R run = (org.docx4j.wml.R) ro;
+		PPr pPr = para.getPPr();
+		org.docx4j.wml.ParaRPr mark = pPr == null ? null : pPr.getRPr();
+		if ((run.getRPr() == null || run.getRPr().getRPrChange() == null) && (pPr == null || pPr.getPPrChange() == null)
+				&& (mark == null || mark.getIns() == null && mark.getDel() == null && mark.getMoveFrom() == null && mark.getMoveTo() == null)) return layers(p, r);
+		try {
+			ResolvedView view = resolvedViews.get(v);
+			if (view == null) {
+				WordprocessingMLPackage wml = (WordprocessingMLPackage) pkg.pkg;
+				resolvedViews.put(v, view = v == TextView.ACCEPTED ? ResolvedView.accepted(wml) : ResolvedView.original(wml));
+			}
+			PPr in = view.paragraphPropertiesOf(view.joinedInto(para));
+			Element resolved = marshal(resolver.getEffectiveRPr(view.runPropertiesOf(run), in, cellContext(p, in)));
+			return resolved == null ? layers(p, r) : Collections.singletonList(resolved);
+		} catch (Exception e) {
+			return layers(p, r);
+		}
+	}
+
+	/** The text's accepted and original views, made when a tracked change of formatting first asks for one. */
+	private final Map<TextView, ResolvedView> resolvedViews = new java.util.EnumMap<TextView, ResolvedView>(TextView.class);
+
+	/** The views a run is hidden in; as the file is now, the markup view. */
+	private Set<TextView> hiddenViews(Element p, Element r) {
+		Set<TextView> in = EnumSet.noneOf(TextView.class);
+		for (TextView v : TextView.values()) if (Boolean.TRUE.equals(on(prop(layers(p, r, v), "vanish")))) in.add(v);
+		return in;
+	}
+
+	/** These needs, and {@code hidden: true} in the views named. */
+	private static Set<String> hiddenNeeds(Set<String> needs, Set<TextView> hiddenIn) {
+		String need = InspectFinding.hiddenIn(hiddenIn);
+		return need == null ? needs : plus(needs, need);
 	}
 
 	/** The rPr elements that apply to a paragraph's mark: its effective one alone, where the resolver gives it. */

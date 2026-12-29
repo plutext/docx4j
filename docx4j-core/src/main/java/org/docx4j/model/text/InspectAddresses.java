@@ -56,6 +56,7 @@ final class InspectAddresses {
 			InspectFinding.Location location = new InspectFinding.Location(f.chain, f.part, f.path, f.start, f.endPath, f.end);
 			InspectFinding finding = new InspectFinding(f.kind, location, null, f.visible, f.excerpt, f.summary, f.subject, f.parsed, f.needs);
 			finding.struckApart = f.struckApart;
+			finding.setApart = f.setApart;
 			if (addresses && addressable(f)) {
 				// one reading for each reveal: needs the defaults meet ask for no other options
 				String key = finding.getReveal().toString();
@@ -86,7 +87,7 @@ final class InspectAddresses {
 		if (needs.contains(InspectFinding.FOOTERS)) o.include(TextOptions.Include.FOOTERS);
 		if (needs.contains(InspectFinding.GLOSSARY_SCOPE)) o.include(TextOptions.Include.GLOSSARY);
 		if (needs.contains(InspectFinding.COMMENTS)) o.comments(true);
-		if (needs.contains(InspectFinding.HIDDEN)) o.hidden(true);
+		if (InspectFinding.needsHidden(needs, InspectFinding.revealView(needs))) o.hidden(true);
 		if (needs.contains(InspectFinding.FIELD_CODES)) o.fieldCodes(true);
 		if (needs.contains(InspectFinding.TOC)) o.toc(true);
 		if (needs.contains(InspectFinding.SURFACE)) o.bindings(TextOptions.Bindings.SURFACE);

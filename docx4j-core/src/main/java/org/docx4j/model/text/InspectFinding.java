@@ -176,6 +176,8 @@ public final class InspectFinding {
 	static final String NOTES = "notes";
 	static final String COMMENTS = "comments";
 	static final String HIDDEN = "hidden";
+	/** Hidden in some views only, their names after it ({@link #hiddenIn}): a tracked change made or undid the hiding. */
+	private static final String HIDDEN_IN = "hidden:";
 	static final String FIELD_CODES = "field_codes";
 	static final String TOC = "toc";
 	static final String PLACEHOLDERS = "placeholders";
@@ -200,6 +202,31 @@ public final class InspectFinding {
 	/** The needs the default options meet. */
 	static final Set<String> DEFAULT_ON = new HashSet<String>(Arrays.asList(NOTES, TEXT_BOXES, PLACEHOLDERS,
 			ALTCHUNKS, CHARTS, SMARTART, NOT_ORIGINAL));
+
+	/** What content hidden in these views needs: {@code hidden: true} in them; null where it is hidden in none. */
+	static String hiddenIn(Set<TextView> views) {
+		if (views.isEmpty()) return null;
+		if (views.size() == TextView.values().length) return HIDDEN;
+		StringBuilder sb = new StringBuilder(HIDDEN_IN);
+		for (TextView v : TextView.values()) if (views.contains(v)) sb.append(v.name()).append(',');
+		return sb.toString();
+	}
+
+	/** Whether these needs ask for {@code hidden: true} in a view. */
+	static boolean needsHidden(Set<String> needs, TextView view) {
+		for (String n : needs) if (n.equals(HIDDEN) || n.startsWith(HIDDEN_IN) && n.contains(view.name() + ",")) return true;
+		return false;
+	}
+
+	/** Whether the default options meet a need. */
+	static boolean metByDefault(String need) {
+		return DEFAULT_ON.contains(need) || need.startsWith(HIDDEN_IN) && !need.contains(TextView.ACCEPTED.name() + ",");
+	}
+
+	/** The view a finding's reveal names: the one its revision is in, else the default. */
+	static TextView revealView(Set<String> needs) {
+		return needs.contains(VIEW_MARKUP) ? TextView.MARKUP : needs.contains(VIEW_ORIGINAL) ? TextView.ORIGINAL : TextView.ACCEPTED;
+	}
 
 	/**
 	 * Where a finding is stored (WD REQ-901): the chain of containing packages, outermost first (empty
@@ -269,8 +296,10 @@ public final class InspectFinding {
 	private final String subject;
 	private final String parsed;
 	final Set<String> needs;
-	/** {@link #TEXT_FORMATTING_JOIN}: whether at every boundary one side is struck and the other isn't, so that {@code ~~} shows it. */
-	boolean struckApart;
+	/** {@link #TEXT_FORMATTING_JOIN}: the views in which at every boundary one side is struck and the other isn't, so that {@code ~~} shows it. */
+	Set<TextView> struckApart = Collections.emptySet();
+	/** {@link #TEXT_FORMATTING_JOIN}: the views in which at every boundary the two sides differ, so that Markdown and the block model show it. */
+	Set<TextView> setApart = Collections.emptySet();
 
 	InspectFinding(String kind, Location location, String address, Visible visible, String excerpt, String summary,
 			String subject, String parsed, Set<String> needs) {
@@ -296,6 +325,7 @@ public final class InspectFinding {
 	InspectFinding withAddress(String address) {
 		InspectFinding f = new InspectFinding(kind, location, address, visible, excerpt, excerptLength, summary, subject, parsed, needs);
 		f.struckApart = struckApart;
+		f.setApart = setApart;
 		return f;
 	}
 
@@ -317,7 +347,9 @@ public final class InspectFinding {
 	public Reveal getReveal() {
 		if (needs.contains(NEVER)) return Reveal.UNEXTRACTABLE;
 		List<String> options = new ArrayList<String>();
-		for (String[] r : REVEAL) if (needs.contains(r[0]) && !DEFAULT_ON.contains(r[0])) options.add(r[1]);
+		for (String[] r : REVEAL) {
+			if (r[0].equals(HIDDEN) ? needsHidden(needs, revealView(needs)) : needs.contains(r[0]) && !DEFAULT_ON.contains(r[0])) options.add(r[1]);
+		}
 		return Reveal.options(options);
 	}
 
@@ -379,7 +411,9 @@ public final class InspectFinding {
 			case METADATA: met = format == Inspection.Format.BLOCKS || o.isMetadata(); break;
 			case MARKUP_DETAIL: met = o.getMarkupDetail() != TextOptions.MarkupDetail.TYPE; break;
 			case HTML_READER: met = capabilities != null && capabilities.contains(Inspection.Capability.HTML_READER); break;
-			default: throw new IllegalStateException("Unknown need: " + need);
+			default:
+				if (!need.startsWith(HIDDEN_IN)) throw new IllegalStateException("Unknown need: " + need);
+				met = o.isHidden() || !need.contains(view.name() + ","); // by the formatting the view reads (REQ-408)
 			}
 			if (!met) return false;
 		}
@@ -398,8 +432,11 @@ public final class InspectFinding {
 		if (INVENTORY.contains(kind)) return Group.INFO;
 		boolean in = isIn(options, format, capabilities);
 		if (PROPERTIES.equals(kind)) return in ? Group.INFO : Group.OMITTED;
-		if (TEXT_FORMATTING_JOIN.equals(kind) && in && (format != Inspection.Format.PLAIN
-				|| struckApart && (options == null || options.getStruck() == TextOptions.Struck.MARK))) return Group.INFO;
+		if (TEXT_FORMATTING_JOIN.equals(kind) && in) {
+			TextView view = options == null ? TextView.ACCEPTED : options.getView();
+			if (format != Inspection.Format.PLAIN ? setApart.contains(view)
+					: struckApart.contains(view) && (options == null || options.getStruck() == TextOptions.Struck.MARK)) return Group.INFO;
+		}
 		if (in && (visible == Visible.NO || visible == Visible.DIFFERENTLY || visible == Visible.INDETERMINATE)) return Group.UNSEEN;
 		if (!in && excerptLength > 0) return Group.OMITTED;
 		return Group.INFO;

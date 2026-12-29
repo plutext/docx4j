@@ -1294,8 +1294,12 @@ tracked change to a numbered paragraph), and the text's markup view, PDF, HTML a
 - Not done: the old number, struck, beside a changed one. Not measured: a mark both inserted and deleted.
 - `w:suff`: a level override that states none has a tab, whatever the level it overrides has (probe sm3), as built.
 
-**Left as it is:** the inspector's `text.hidden` reads the current formatting whatever the view, so text hidden with
-tracking on is reported as omitted under the original view, which now has it, and text that was hidden before isn't reported.
+**The inspector** (2026-12-29; Jason, through the portfolio: "also do the inspector fix"; WD 0.114 REQ-905). A finding is still by
+the current formatting, as a person opening the file sees it; whether it is in an output is by the formatting that output's
+view reads (`InspectWalk.layers` with a view, over `ResolvedView`). So text hidden with tracking on is unseen in the original
+view, where it had been called omitted, and other findings in text that only the original hides are omitted there. The same
+goes for a note's reference, for text joined to another paragraph (`ResolvedView.joinedInto`), and for the marks that decide
+`text.formatting_join`'s group. Text that was hidden and no longer is has no finding of its own.
 
 **Goldens recut** (`GOLDENS.md`): the plain text of the main and structure probes, both sets, and `dpp`'s one; every
 changed line is a label or C03's and C04's `~~`. No Markdown golden changed. The broken-part family's label rows count 1
