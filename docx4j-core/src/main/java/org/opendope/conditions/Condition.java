@@ -204,7 +204,7 @@ public class Condition implements Evaluable {
 				String path = extractPath(tmpPath);
 				
 				// can we re-assemble?
-				if (tmpPath.startsWith("string(" + path + ")='")) {
+				if (comparesOnly(tmpPath, "string(" + path + ")='")) {
 					
 					String val = domToXPathMap.getPathMap().get(path);
 					if (val==null) {
@@ -333,6 +333,14 @@ public class Condition implements Evaluable {
 		return content().evaluate(pkg, customXmlDataStorageParts, conditionsMap, xpathsMap);
     }
 	
+	/**
+	 * Whether the expression is one comparison with a literal, and nothing after it. Until 17.3.10
+	 * string(/a[1])='x' and string(/b[1])='y' was taken for one, and so was always false.
+	 */
+	private static boolean comparesOnly(String xpath, String start) {
+		return xpath.startsWith(start) && xpath.indexOf('\'', start.length()) == xpath.length() - 1;
+	}
+
 	private  String extractPath(String xpath) {
 		
 		int firstBracket = xpath.indexOf("(");

@@ -57,6 +57,7 @@ Changes in Version 17.3.10
 - The default binder (`BindingTraverserNonXSLT`), and `BindingTraverserStAX`, write a bound text, date or checkbox control's value as bind.xslt does: one paragraph (cell, row, table). They kept the control's later paragraphs after the value, and Word won't open a document whose bound block control holds more than one.
 
 - A control with a `w:dataBinding` round a table row, or round several cells, is no longer bound: it is left as it is, with a WARN naming it, and the controls inside it are bound. Binding wrote the value into the first cell and took out the others, losing their text, and Word can't read a document with such a control without repairing it, whatever it holds (CR-106). Put a control in each cell instead. Repeating sections, and a control round one cell, are bound as before.
+- A condition whose XPath is a `string(..)='..'` followed by `and` or `or` is evaluated in full; it was always false.
 - A control its tag binds to XHTML, round a table cell, binds with every binder, and keeps the cell's `w:tcPr`. `Docx4J.bind` failed for the whole document, with the default binder where the XHTML was empty, and with bind.xslt where it wasn't. Round a table row, XHTML or a Word document (`od:progid=Word.Document`) can't be bound: `Docx4J.bind` now says which control it is, and `BindingTraverserStAX`, which lost the row, fails too.
 
 ### Comments
