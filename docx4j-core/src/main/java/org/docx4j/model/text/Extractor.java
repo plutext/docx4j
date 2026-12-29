@@ -766,7 +766,7 @@ final class Extractor {
 				if (bound != null) {
 					// bound at block level: its value as one paragraph (REQ-509)
 					record(sdt, address);
-					boundParagraph(sdt.getSdtContent() == null ? new ArrayList<Object>() : sdt.getSdtContent().getContent(), bound, address, story, sink, state);
+					boundParagraph(sdt.getSdtContent() == null ? new ArrayList<Object>() : sdt.getSdtContent().getContent(), bound, address, false, story, sink, state);
 					continue;
 				}
 				if (repeated(sdt, address, content -> blocks(content, address, story, sink, state))) continue;
@@ -1009,13 +1009,19 @@ final class Extractor {
 		return options.getBindings() == TextOptions.Bindings.SURFACE ? null : value;
 	}
 
-	/** A block-level or cell control's bound value as one paragraph, with the properties of the content's first. */
-	private void boundParagraph(List<Object> content, String value, String address, Story story, List<TextBlock> sink, RunState state) {
-		for (Object o : content) {
+	/**
+	 * A block-level or cell control's bound value as one paragraph, with the properties of the content's first.
+	 *
+	 * @param address the control's, for a block-level one; a cell's, whose paragraph has its own under it
+	 */
+	private void boundParagraph(List<Object> content, String value, String address, boolean inCell, Story story, List<TextBlock> sink, RunState state) {
+		for (int i = 0; i < content.size(); i++) {
+			Object o = content.get(i);
 			if (!(unwrap(o) instanceof P) || removes(o)) continue;
 			boundText = value;
+			String at = inCell ? address + "/" + i : address;
 			try {
-				paragraph(java.util.Collections.singletonList((P) unwrap(o)), java.util.Collections.singletonList(address), story, sink, state, null, null);
+				paragraph(java.util.Collections.singletonList((P) unwrap(o)), java.util.Collections.singletonList(at), story, sink, state, null, null);
 			} finally {
 				boundText = null;
 			}
@@ -1442,7 +1448,7 @@ final class Extractor {
 				}
 				String bound = boundCell;
 				boundCell = null; // not a nested table's cells
-				if (bound != null) boundParagraph(tc.getContent(), bound, address, story, cell.blocks, cellState);
+				if (bound != null) boundParagraph(tc.getContent(), bound, address, true, story, cell.blocks, cellState);
 				else blocks(tc.getContent(), address, story, cell.blocks, cellState);
 				row.cells.add(cell);
 			} else if (v instanceof SdtElement) {

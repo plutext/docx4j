@@ -310,6 +310,24 @@ public class MarkdownTextModelTest {
 		assertEquals(null, r.blocks().get(2).getNumbering());
 	}
 
+	/** GFM has no list in a table cell, so a numbered paragraph's label is text there, one with no text of its own too (REQ-510). */
+	@Test
+	public void aNumberedCellHasItsNumber() throws Exception {
+		WordprocessingMLPackage pkg = twoLists();
+		String numbered = "<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr>";
+		StringBuilder rows = new StringBuilder();
+		for (String name : new String[] { "Item", "Bolt", "Nut" }) {
+			rows.append("<w:tr><w:tc>").append(name.equals("Item") ? "<w:p><w:r><w:t>No</w:t></w:r></w:p>" : numbered + "</w:p>")
+					.append("</w:tc><w:tc><w:p><w:r><w:t>").append(name).append("</w:t></w:r></w:p></w:tc></w:tr>");
+		}
+		rows.append("<w:tr><w:tc>").append(numbered).append("<w:r><w:t>two</w:t></w:r></w:p>").append(numbered)
+				.append("<w:r><w:t>in one</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc></w:tr>");
+		pkg.getMainDocumentPart().getContent().add(XmlUtils.unmarshalString("<w:tbl " + W + "><w:tblPr/><w:tblGrid><w:gridCol w:w=\"900\"/>"
+				+ "<w:gridCol w:w=\"900\"/></w:tblGrid>" + rows + "</w:tbl>"));
+		String md = export(pkg);
+		assertTrue(md, md.replaceAll(" +", " ").contains("|1. |Bolt|\n|2. |Nut|\n|3. two<br>4. in one||"));
+	}
+
 	/** A decimal list, numId 1, levels 0 and 1 at 720 and 1440 (hanging 360); and numId 2, another list. */
 	private static WordprocessingMLPackage twoLists() throws Exception {
 		WordprocessingMLPackage pkg = WordprocessingMLPackage.createPackage();

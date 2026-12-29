@@ -207,6 +207,11 @@ public class BoundControlTextTest {
 		String table = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w='900'/><w:gridCol w:w='900'/></w:tblGrid><w:tr>"
 				+ control("", "/a/v", "<w:tc>" + p(r("old")) + p(r("older")) + "</w:tc>") + "<w:tc>" + p(r("beside")) + "</w:tc></w:tr></w:tbl>" + p("");
 		has(text(document(table, "<a><v>new</v></a>")), "new\tbeside\n");
+		// its block is at the paragraph's address, as the stored text's is
+		for (TextOptions o : new TextOptions[] { new TextOptions(), surface() }) {
+			TextBlock cells = Texts.of(document(table, "<a><v>new</v></a>"), o).blocks().get(0);
+			assertEquals("body/0/0/0/0/0", cells.getRows().get(0).getCells().get(0).getBlocks().get(0).getAddress());
+		}
 
 		WordprocessingMLPackage pkg = document(control("", "/a/v", "<w:p><w:pPr><w:pStyle w:val='Heading2'/></w:pPr>" + r("old") + "</w:p>"), "<a><v>new</v></a>");
 		TextBlock block = Texts.of(pkg, new TextOptions()).blocks().get(0);

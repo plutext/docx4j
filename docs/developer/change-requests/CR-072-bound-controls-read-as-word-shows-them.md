@@ -4,8 +4,8 @@ Status: PROPOSED 2026-11-02. Drafted by Claude Opus 5.5 (session docx4j-12) on J
 portfolio paper's D34 ("i'd rule D34 for Word, unless it has any impact on our opendope processing???"; checked:
 none, §2; then "yes" to the ruling with the two exceptions of §4 and to this CR). WD 0.62 (docx4j-portfolio
 59a3ae0) rewrites REQ-509 to the ruling. Target 17.3.6.
-D1 to D6 decided as recommended, and phases 1 and 2 built, 2026-12-29, for 17.3.10 (Jason: "D1 to D6 as recommended;
-start it now"); phase 3, the hand-offs, to follow the commit (§8).
+D1 to D6 decided as recommended, and phases 1 and 2 DONE 2026-12-29 (ff218c2e7), for 17.3.10 (Jason: "D1 to D6 as recommended;
+start it now"); phase 3, the hand-offs, under way (§8).
 Phase 0 DONE 2026-11-02 (Jason's Word run of bind-rich-explicit, §6): Word binds an explicit `w:richText`, so
 exception 1 goes (§4); a combo box shows the display text of the item its value matches (§3).
 
@@ -174,7 +174,7 @@ filled (D2); `bind-typed-formats` DF10, an empty date, reads as nothing where Wo
   value is a Flat OPC document; RT1, which shows its escaped markup, is bound by `w:dataBinding`. Unmeasured.
 - Items read again are bounded (5,000,000 objects a document, then a log warning), so that a small file with a large store
   can't make a text of any size.
-- Also read, as REQ-509 has it and the old rule for `w:text` did not: a cell-level control. A block-level control's value
+- Also read, as REQ-509 has it and the old rule for `w:text` did not: a cell-level control (REQ-509 applied; not measured in Word). A block-level control's value
   takes its first paragraph's style and numbering, where it had none, so the numbers after it count.
 - The inspector no longer flags a control whose empty value shows its placeholder, nor one whose text differs only in line
   ends or tabs, which its text of a surface doesn't have.

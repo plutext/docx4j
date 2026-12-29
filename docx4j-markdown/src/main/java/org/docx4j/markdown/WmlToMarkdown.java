@@ -734,11 +734,12 @@ class WmlToMarkdown {
 			cell.setAlignment(cellAlignment(paragraphs.get(0)));
 		}
 		for (TextBlock b : paragraphs) {
-			if (isEmpty(b)) continue;
+			if (isEmpty(b) && !hasListLabel(b)) continue; // a numbered cell with no text of its own shows its number
 			if (!first) {
 				sink.node(htmlBr());
 			}
 			first = false;
+			listLabel(b, sink); // GFM has no list in a cell
 			runs(b, sink);
 		}
 	}
@@ -1014,12 +1015,19 @@ class WmlToMarkdown {
 	private void inlines(TextBlock block, Node parent, boolean withListLabel) {
 		InlineSink sink = new InlineSink(parent);
 		// under list_labels: true, the label the numbering model computes leads a paragraph that
-		// isn't written as a list item (a numbered heading's "1.2")
-		if (withListLabel && block.getListLabel() != null && !block.getListLabel().trim().isEmpty()) {
-			sink.text(block.getListLabel().replace('\t', ' '), false, false, false);
-		}
+		// isn't written as a list item (a numbered heading's "1.2", a table cell's)
+		if (withListLabel) listLabel(block, sink);
 		runs(block, sink);
 		sink.flush();
+	}
+
+	private static boolean hasListLabel(TextBlock block) {
+		return block.getListLabel() != null && !block.getListLabel().trim().isEmpty();
+	}
+
+	/** The paragraph's list label as text, where it isn't written as a list item (REQ-510). */
+	private static void listLabel(TextBlock block, InlineSink sink) {
+		if (hasListLabel(block)) sink.text(block.getListLabel().replace('\t', ' '), false, false, false);
 	}
 
 	/** A block's runs, in {@code markup} each revision's between its CriticMarkup marks (REQ-703, REQ-702). */
