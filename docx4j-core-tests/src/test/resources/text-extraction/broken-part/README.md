@@ -50,7 +50,7 @@ to "update fields?".
 
 The counts are Word's reading after any repair:
 - `with_option` counts the token in Word's save; `BrokenPartTest` checks every one.
-- The default columns are the WD's default reading of the document as Word read it: hidden text out, labels out,
+- The default columns are the WD's default reading of the document as Word read it: hidden text out, labels in (since WD 0.111),
   fields cached, small capitals as stored, and comments in the markup view only.
 - The insertion and the deletion have no option: under the preset, the caller's view still applies.
 

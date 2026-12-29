@@ -264,11 +264,11 @@ public class TextsTest {
 		assertFalse(text(probe, new TextOptions().placeholders(false)).contains("PLC22_PLACEHOLDER"));
 	}
 
-	/** REQ-510: no list labels by default; the numbering model's under list_labels: true. */
+	/** REQ-510: the numbering model's list labels by default; none under list_labels: false. */
 	@Test
 	public void listLabels() {
-		assertTrue(text(probe, new TextOptions()).contains("\nLST29_ITEM_A\n"));
-		String labelled = text(probe, new TextOptions().listLabels(true));
+		assertTrue(text(probe, new TextOptions().listLabels(false)).contains("\nLST29_ITEM_A\n"));
+		String labelled = text(probe, new TextOptions());
 		assertTrue(labelled.contains("\n1.\tLST29_ITEM_A\n2.\tLST29_ITEM_B\n3.\tLST29_ITEM_C\n"));
 	}
 

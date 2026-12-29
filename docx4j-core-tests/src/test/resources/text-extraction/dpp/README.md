@@ -31,7 +31,8 @@ REQ-710 (`<sup>`, `<sub>`), section 9.2's `text.formatting_join`, and REQ-1002 (
 - `word-saves.tsv`: Word's saves against the text under `profile: word-text` (below).
 - `dpp-forks-word365.accepted.txt`, `dpp-forks-word365.md`: the whole fixture's plain text and Markdown in the default
   options, cut by hand on 31 October 2026 from docx4j 17.3.5-SNAPSHOT's output (1a0b5315c) with CR-069's three
-  changes made: the drop cap joined (`The C02_ modern`), `ROBERTS` in capitals, the tags in Markdown.
+  changes made: the drop cap joined (`The C02_ modern`), `ROBERTS` in capitals, the tags in Markdown. The struck
+  numbers of C03 and C04 are between `~~` in the plain text since WD 0.111 (REQ-712; 29 December 2026).
 
 ## How the rows are checked
 

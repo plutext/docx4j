@@ -86,10 +86,10 @@ case	token	accepted	original	markup	option	with_option	note
 28	CMT28_REPLY	0	0	cmt	comments: true	cmt	a reply (commentsExtended paraIdParent), after its parent
 28	CMT28_RESOLVED_COMMENT	0	0	cmt	comments: true	cmt	resolved (w15:done): a comment like any other; JSON adds resolved: true
 29	SYM29_MARK	1	1	1			then w:sym U+F0FC (Wingdings) and U+F061 (Symbol), as written (#14)
-29	LST29_ITEM_A	1	1	1			the labels 1. 2. 3. are not text by default (#9)
+29	LST29_ITEM_A	1	1	1			the labels 1. 2. 3. are in the text by default (WD 0.111; #9)
 29	LST29_ITEM_B	1	1	1			
 29	LST29_ITEM_C	1	1	1			
-29	LST29_BULLET_ONE	1	1	1			the bullet (Symbol U+F0B7) is not text by default
+29	LST29_BULLET_ONE	1	1	1			the bullet (Symbol U+F0B7) is a • before the item by default (WD 0.111)
 29	LST29_BULLET_TWO	1	1	1			
 30	BRK30_BEFORE	1	1	1			a text-wrapping w:br: \n (#11)
 30	BRK30_AFTER	1	1	1			

@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.docx4j.XmlUtils;
 import org.docx4j.model.revisions.Resolver.Moves;
 import org.docx4j.model.revisions.Resolver.Moves.Kind;
 import org.docx4j.model.revisions.Resolver.Moves.Piece;
@@ -49,6 +50,7 @@ import org.docx4j.wml.P;
 import org.docx4j.wml.Tbl;
 import org.docx4j.wml.PPr;
 import org.docx4j.wml.R;
+import org.docx4j.wml.RPr;
 
 /**
  * What Word's Accept All or Reject All would leave of a package, as {@link TrackedChanges#acceptAll}
@@ -62,8 +64,9 @@ import org.docx4j.wml.R;
  * text: a revision taken away, a move's halves and the text typed into a rejected move's destination,
  * an inserted field rejected whole, a row or cell taken away, an equation's run-level revision or
  * structure, a paragraph mark taken away, and an inserted content control rejected (its content left
- * in its place). What a resolution does to properties, range markers, comments' entries and parts is
- * not recorded. The agreement test ({@code ViewAgreementTest}, WD
+ * in its place). What a rejection does to a paragraph's properties is in
+ * {@link #paragraphPropertiesOf}, and to a run's formatting in {@link #runPropertiesOf}; what a resolution does to other properties, range markers, comments' entries and parts
+ * is not recorded. The agreement test ({@code ViewAgreementTest}, WD
  * REQ-406) holds a walk over this view equal to the text of a resolved copy; where they differ, this
  * class is wrong.</p>
  *
@@ -74,6 +77,7 @@ import org.docx4j.wml.R;
 public final class ResolvedView {
 
 	private final boolean accepted;
+	private final WordprocessingMLPackage pkg;
 	/** List members gone, by identity of their values (a {@code JAXBElement}'s value, or the member). */
 	private final Set<Object> removed = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
 	/** Content controls and custom XML elements gone, their content standing in their place. */
@@ -88,9 +92,14 @@ public final class ResolvedView {
 	/** The same, with the range's start and end in different paragraphs (CR-043 U23). */
 	private final List<SpanCandidate> spanCandidates = new ArrayList<SpanCandidate>();
 	private final Set<BigInteger> commentsGone = new LinkedHashSet<BigInteger>();
+	/** The properties a rejected {@code w:pPrChange} gives back, by paragraph. */
+	private final Map<P, PPr> recordedProperties = new IdentityHashMap<P, PPr>();
+	/** The formatting a rejected {@code w:rPrChange} gives back, by run; null where the run had none. */
+	private final Map<R, RPr> recordedFormatting = new IdentityHashMap<R, RPr>();
 
 	private ResolvedView(WordprocessingMLPackage pkg, boolean accepted) {
 		this.accepted = accepted;
+		this.pkg = pkg;
 		List<TrackedChange> changes = new Lister(pkg, false).list();
 		// moves first, story by story, in Resolver's order: their outcome depends on it
 		Map<Story, List<TrackedChange>> moves = new LinkedHashMap<Story, List<TrackedChange>>();
@@ -174,28 +183,57 @@ public final class ResolvedView {
 	 * The paragraph's properties in this view, where its mark is gone and no paragraph follows it in
 	 * its list (Word 365's Accept All, section 17, check 54): a block control next gives it the
 	 * control's first paragraph's properties, as a join would have (case 19); a control's last
-	 * paragraph, emptied, keeps a bare mark, its properties gone (case 13); otherwise its own.
+	 * paragraph, emptied, keeps a bare mark, its properties gone (case 13); otherwise its own.  After Reject All a
+	 * paragraph's own are those its {@code w:pPrChange} recorded (since 17.3.10).
 	 *
 	 * @since 17.3.5
 	 */
 	public PPr paragraphPropertiesOf(P p) {
 		if (p == null) return null;
-		if (!marksGone.contains(p)) return p.getPPr();
+		if (!marksGone.contains(p)) return ownPropertiesOf(p);
 		List<Object> container = Resolver.listOf(Trees.parentOf(p));
 		int k = indexOfValue(container, p);
-		if (k < 0) return p.getPPr();
+		if (k < 0) return ownPropertiesOf(p);
 		Object next = nextBlock(container, k);
-		if (next instanceof P) return p.getPPr(); // a join: the walk takes the chain's last
+		if (next instanceof P) return ownPropertiesOf(p); // a join: the walk takes the chain's last
 		if (next != null && Trees.isHolder(next)) {
 			List<Object> inner = Trees.children(next);
 			if (inner != null) for (Object o : inner) {
 				Object ov = Trees.unwrap(o);
-				if (ov instanceof P) return ((P) ov).getPPr();
+				if (ov instanceof P) return ownPropertiesOf((P) ov);
 				if (ov instanceof Tbl) break;
 			}
 		}
 		if (next == null && Trees.parentOf(p) instanceof org.docx4j.wml.SdtContent) return null; // a bare mark, text or not (probe case 2)
-		return p.getPPr();
+		return ownPropertiesOf(p);
+	}
+
+	/** A paragraph's own properties; after Reject All, what its {@code w:pPrChange} recorded (its style, its list) in their place. */
+	private PPr ownPropertiesOf(P p) {
+		PPr pPr = p.getPPr();
+		if (accepted || pPr == null) return pPr;
+		boolean markChanged = pPr.getRPr() != null && pPr.getRPr().getRPrChange() != null;
+		if (pPr.getPPrChange() == null && !markChanged) return pPr;
+		PPr recorded = recordedProperties.get(p);
+		if (recorded == null) {
+			recorded = pPr.getPPrChange() != null ? Props.restoredPPr(pPr, pPr.getPPrChange().getPPr(), pkg) : XmlUtils.deepCopy(pPr);
+			if (markChanged) recorded.setRPr(Props.restoredMark(pPr.getRPr(), pPr.getRPr().getRPrChange()));
+			recordedProperties.put(p, recorded);
+		}
+		return recorded;
+	}
+
+	/**
+	 * A run's formatting in this view: its {@code w:rPr}, or after Reject All what its {@code w:rPrChange} recorded
+	 * (null where it had none).
+	 *
+	 * @since 17.3.10
+	 */
+	public RPr runPropertiesOf(R r) {
+		RPr rPr = r.getRPr();
+		if (accepted || rPr == null || rPr.getRPrChange() == null) return rPr;
+		if (!recordedFormatting.containsKey(r)) recordedFormatting.put(r, Props.rPrOf(rPr.getRPrChange().getRPr()));
+		return recordedFormatting.get(r);
 	}
 
 	/**

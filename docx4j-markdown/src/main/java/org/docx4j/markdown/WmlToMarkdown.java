@@ -870,10 +870,17 @@ class WmlToMarkdown {
 
 	// ---------------------------------------------------------------- inlines
 
-	/** Accumulates same-formatted text, wrapping it on flush. */
+	/**
+	 * Accumulates same-formatted text, wrapping it on flush. Adjacent struck text shares one pair of {@code ~~},
+	 * whatever else differs, with the white space at either end outside it, and none round white space alone
+	 * (WD REQ-703, REQ-712): {@code ~~ one ~~~~two~~} wouldn't be read as struck.
+	 */
 	private static final class InlineSink {
 		final Node parent;
 		final StringBuilder buf = new StringBuilder();
+		/** The struck text being written, and white space that belongs in it only if more struck text follows. */
+		private Strikethrough struck;
+		private String space = "";
 		boolean bold;
 		boolean italic;
 		boolean strike;
@@ -886,7 +893,7 @@ class WmlToMarkdown {
 		}
 		void text(String s, boolean b, boolean i, boolean st, TextRun.VerticalAlignment v) {
 			if ((b != bold || i != italic || st != strike || v != vertical) && buf.length() > 0) {
-				flush();
+				write();
 			}
 			bold = b;
 			italic = i;
@@ -898,11 +905,71 @@ class WmlToMarkdown {
 			flush();
 			parent.appendChild(n);
 		}
+		/** Writes what there is, and ends any struck text. */
 		void flush() {
+			write();
+			endStruck();
+		}
+		/** A code span, in the struck text where it is struck. */
+		void code(String s, boolean st, TextRun.VerticalAlignment v) {
+			write();
+			if (!st) endStruck();
+			// the tags around the code span, not in it, where they would be its text
+			append(st ? struck("") : parent, new Code(s), v);
+		}
+		private void write() {
 			if (buf.length() == 0) {
 				return;
 			}
-			Node n = new Text(buf.toString());
+			String s = buf.toString();
+			buf.setLength(0);
+			if (!strike) {
+				endStruck();
+				append(parent, formatted(s), vertical);
+				return;
+			}
+			int from = 0, to = s.length();
+			while (from < to && isSpace(s.charAt(from))) from++;
+			while (to > from && isSpace(s.charAt(to - 1))) to--;
+			if (from == to) { // white space alone
+				if (struck == null) parent.appendChild(new Text(s));
+				else space += s;
+				return;
+			}
+			append(struck(s.substring(0, from)), formatted(s.substring(from, to)), vertical);
+			space = s.substring(to);
+		}
+		/** The struck text to add to, begun if need be; the white space goes before it, or in it. */
+		private Strikethrough struck(String before) {
+			Node to = struck == null ? parent : struck;
+			String s = space + before;
+			space = "";
+			if (!s.isEmpty()) to.appendChild(new Text(s));
+			if (struck == null) {
+				struck = new Strikethrough("~~");
+				parent.appendChild(struck);
+			}
+			return struck;
+		}
+		private void endStruck() {
+			if (struck != null) tagsOutside(struck);
+			struck = null;
+			if (!space.isEmpty()) parent.appendChild(new Text(space));
+			space = "";
+		}
+		/**
+		 * One raised or lowered text, struck: its tags go outside the {@code ~~}, as they do outside {@code **}
+		 * (REQ-710), since after a letter or digit and before a tag the {@code ~~} would not open.
+		 */
+		private static void tagsOutside(Strikethrough struck) {
+			Node open = struck.getFirstChild(), close = struck.getLastChild();
+			if (!(open instanceof HtmlInline) || !(close instanceof HtmlInline) || open == close) return;
+			for (Node n = open.getNext(); n != close; n = n.getNext()) if (n instanceof HtmlInline) return;
+			struck.insertBefore(open);
+			struck.insertAfter(close);
+		}
+		private Node formatted(String s) {
+			Node n = new Text(s);
 			// strong inside emphasis: the renderer then emits ***both*** rather
 			// than switching the inner marker to _underscores_
 			if (bold) {
@@ -915,18 +982,18 @@ class WmlToMarkdown {
 				em.appendChild(n);
 				n = em;
 			}
-			if (strike) {
-				Strikethrough st = new Strikethrough("~~");
-				st.appendChild(n);
-				n = st;
-			}
+			return n;
+		}
+		private static void append(Node to, Node n, TextRun.VerticalAlignment v) {
 			// the tags outside the emphasis: 48,210<sup>**3**</sup>, where a ** after the
 			// digit, before the tag, would not open
-			String tag = tag(vertical);
-			if (tag != null) parent.appendChild(raw("<" + tag + ">"));
-			parent.appendChild(n);
-			if (tag != null) parent.appendChild(raw("</" + tag + ">"));
-			buf.setLength(0);
+			String tag = tag(v);
+			if (tag != null) to.appendChild(raw("<" + tag + ">"));
+			to.appendChild(n);
+			if (tag != null) to.appendChild(raw("</" + tag + ">"));
+		}
+		private static boolean isSpace(char c) {
+			return Character.isWhitespace(c) || Character.isSpaceChar(c);
 		}
 	}
 
@@ -1043,13 +1110,9 @@ class WmlToMarkdown {
 			if (l > 0) sink.node(new HardLineBreak());
 			if (lines[l].isEmpty()) continue;
 			if (run.isMonospace()) {
-				// the tags around the code span, not in it, where they would be its text
-				String tag = tag(run.getVerticalAlignment());
-				if (tag != null) sink.node(raw("<" + tag + ">"));
-				sink.node(new Code(lines[l]));
-				if (tag != null) sink.node(raw("</" + tag + ">"));
+				sink.code(lines[l], run.isStruck(), run.getVerticalAlignment());
 			} else {
-				sink.text(lines[l], bold, run.isItalic(), run.isStrike(), run.getVerticalAlignment());
+				sink.text(lines[l], bold, run.isItalic(), run.isStruck(), run.getVerticalAlignment());
 			}
 		}
 	}

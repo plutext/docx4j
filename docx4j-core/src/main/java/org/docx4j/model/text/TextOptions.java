@@ -82,6 +82,14 @@ public final class TextOptions {
 	 */
 	public enum SmallCaps { ASIS, UPPER }
 
+	/**
+	 * {@code struck} (REQ-712): in plain text, text struck through by hand ({@code w:strike}, {@code w:dstrike})
+	 * between {@code ~~} marks ({@code MARK}), or with no mark ({@code ASIS}, Word's text, and docx4j's until 17.3.10).
+	 *
+	 * @since 17.3.10
+	 */
+	public enum Struck { MARK, ASIS }
+
 	/** {@code math} (REQ-604). */
 	public enum MathFormat { LATEX, UNICODEMATH }
 
@@ -100,7 +108,7 @@ public final class TextOptions {
 	 * options reach it: the accepted view, hidden text in, headers, footers and comments in, text boxes out, notes and
 	 * their references in, list labels in (Word's text save writes them; WD 0.75), fields cached, no field codes, the
 	 * table of contents in, a drop cap apart from
-	 * its word, placeholders in, bound values, chunks expanded, symbols as they are, small caps in capitals, tables as
+	 * its word, placeholders in, bound values, chunks expanded, symbols as they are, small caps in capitals, struck text unmarked, tables as
 	 * tab-separated rows, no page markers, no indentation, no alt text, no metadata, no charts, SmartArt or embedded
 	 * packages. What it does not reproduce: the notes' and comments'
 	 * forms, CRLF and CR cells, the one space Word writes after every list label (the level's {@code w:suff} here, as
@@ -114,7 +122,7 @@ public final class TextOptions {
 	public static final List<String> NAMES = Collections.unmodifiableList(java.util.Arrays.asList(
 			"view", "include", "text_boxes", "notes", "note_references", "comments", "hidden", "field_codes",
 			"fields", "toc", "drop_caps", "placeholders", "bindings", "list_labels", "charts", "smartart", "embedded", "altchunks",
-			"alt_text", "metadata", "symbols", "small_caps", "default_language", "math", "tables", "markup_detail", "page_markers", "layout",
+			"alt_text", "metadata", "symbols", "small_caps", "struck", "default_language", "math", "tables", "markup_detail", "page_markers", "layout",
 			"warnings", "profile"));
 
 	private TextView view = TextView.ACCEPTED;
@@ -130,7 +138,7 @@ public final class TextOptions {
 	private DropCaps dropCaps = DropCaps.JOIN;
 	private boolean placeholders = true;
 	private Bindings bindings = Bindings.BOUND;
-	private boolean listLabels = false;
+	private boolean listLabels = true;
 	private boolean charts = true;
 	private boolean smartart = true;
 	private boolean embedded = false;
@@ -139,6 +147,7 @@ public final class TextOptions {
 	private boolean metadata = false;
 	private Symbols symbols = Symbols.ASIS;
 	private SmallCaps smallCaps = SmallCaps.ASIS;
+	private Struck struck = Struck.MARK;
 	private String defaultLanguage = CaseMapping.DEFAULT_LANGUAGE;
 	private MathFormat math = MathFormat.LATEX;
 	private Tables tables = Tables.AUTO;
@@ -227,6 +236,7 @@ public final class TextOptions {
 		case "metadata": metadata = bool(n, value); break;
 		case "symbols": symbols = choice(n, value, Symbols.class); break;
 		case "small_caps": smallCaps = choice(n, value, SmallCaps.class); break;
+		case "struck": struck = choice(n, value, Struck.class); break;
 		case "default_language": defaultLanguage = languageTag(n, value); break;
 		case "math": math = choice(n, value, MathFormat.class); break;
 		case "tables": tables = choice(n, value, Tables.class); break;
@@ -247,7 +257,7 @@ public final class TextOptions {
 			{ "note_references", true }, { "comments", true }, { "hidden", true }, { "field_codes", false }, { "fields", "cached" },
 			{ "toc", true }, { "drop_caps", "asis" }, { "placeholders", true }, { "bindings", "bound" }, { "list_labels", true }, { "charts", false },
 			{ "smartart", false }, { "embedded", false }, { "altchunks", true }, { "alt_text", false }, { "metadata", false },
-			{ "symbols", "asis" }, { "small_caps", "upper" }, { "math", "latex" }, { "tables", "tsv" }, { "page_markers", false }, { "layout", "none" } };
+			{ "symbols", "asis" }, { "small_caps", "upper" }, { "struck", "asis" }, { "math", "latex" }, { "tables", "tsv" }, { "page_markers", false }, { "layout", "none" } };
 
 	/**
 	 * Applies a profile (REQ-1002): its values for every option the caller has not set by name; an option the caller
@@ -332,6 +342,8 @@ public final class TextOptions {
 	public TextOptions symbols(Symbols s) { this.symbols = s; explicit.add("symbols"); return this; }
 	/** {@code small_caps} (REQ-607): see {@link SmallCaps}. @since 17.3.5 */
 	public TextOptions smallCaps(SmallCaps s) { this.smallCaps = s; explicit.add("small_caps"); return this; }
+	/** {@code struck} (REQ-712): see {@link Struck}. @since 17.3.10 */
+	public TextOptions struck(Struck s) { this.struck = s; explicit.add("struck"); return this; }
 	/**
 	 * {@code default_language} (REQ-607, WD 0.80): the language a {@code w:caps} or {@code w:smallCaps} run is
 	 * cased by where neither the run, its styles nor the document defaults name one, a BCP 47 tag; {@code en-US}
@@ -411,6 +423,8 @@ public final class TextOptions {
 	public Symbols getSymbols() { return symbols; }
 	/** @since 17.3.5 */
 	public SmallCaps getSmallCaps() { return smallCaps; }
+	/** @since 17.3.10 */
+	public Struck getStruck() { return struck; }
 	/** {@code default_language}: see {@link #defaultLanguage(String)}. @since 17.3.6 */
 	public String getDefaultLanguage() { return defaultLanguage; }
 	public MathFormat getMath() { return math; }
@@ -449,6 +463,7 @@ public final class TextOptions {
 		o.metadata = metadata;
 		o.symbols = symbols;
 		o.smallCaps = smallCaps;
+		o.struck = struck;
 		o.defaultLanguage = defaultLanguage;
 		o.math = math;
 		o.tables = tables;
@@ -489,6 +504,7 @@ public final class TextOptions {
 		m.put("metadata", metadata);
 		m.put("symbols", lower(symbols));
 		m.put("small_caps", lower(smallCaps));
+		m.put("struck", lower(struck));
 		m.put("default_language", defaultLanguage);
 		m.put("math", lower(math));
 		m.put("tables", lower(tables));

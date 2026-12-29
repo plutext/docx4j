@@ -175,10 +175,49 @@ public final class PlainText {
 					sb.append(revision.getType() == TextRevision.Type.INSERTION ? "{++" : "{--");
 					detail(revision.getAuthor(), revision.getDate());
 				}
-				for (int k = i; k < j; k++) run(runs.get(k));
+				runs(runs.subList(i, j));
 				if (revision != null) sb.append(revision.getType() == TextRevision.Type.INSERTION ? "++}" : "--}");
 				i = j;
 			}
+		}
+
+		/** Runs under one marker or none, struck text between {@code ~~} marks (REQ-712). */
+		private void runs(List<TextRun> runs) {
+			StringBuilder struck = new StringBuilder();
+			for (TextRun run : runs) {
+				if (options.getStruck() == TextOptions.Struck.MARK && run.getKind() == TextRun.Kind.TEXT && run.isStruck() && !run.isMath()) {
+					struck.append(CaseMapping.written(run, options)); // adjacent struck runs share one pair
+					continue;
+				}
+				int at = sb.length();
+				run(run);
+				if (sb.length() > at && struck.length() > 0) { // a run that writes nothing parts nothing
+					String written = sb.substring(at);
+					sb.setLength(at);
+					struck(struck);
+					sb.append(written);
+				}
+			}
+			struck(struck);
+		}
+
+		/** Writes the struck text and empties it: a pair of marks a line, the white space at either end outside them. */
+		private void struck(StringBuilder text) {
+			String[] lines = text.toString().split("\n", -1);
+			text.setLength(0);
+			for (int l = 0; l < lines.length; l++) {
+				if (l > 0) sb.append('\n');
+				String line = lines[l];
+				int from = 0, to = line.length();
+				while (from < to && isSpace(line.charAt(from))) from++;
+				while (to > from && isSpace(line.charAt(to - 1))) to--;
+				if (from == to) sb.append(line);
+				else sb.append(line, 0, from).append("~~").append(line, from, to).append("~~").append(line, to, line.length());
+			}
+		}
+
+		private static boolean isSpace(char c) {
+			return Character.isWhitespace(c) || Character.isSpaceChar(c);
 		}
 
 		/** Runs under one marker: the same type, and the same author and date where the detail shows them. */

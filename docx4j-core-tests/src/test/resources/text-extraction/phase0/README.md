@@ -340,10 +340,10 @@ Golden conventions and baseline commands are in `../GOLDENS.md`.
 | Token | accepted | original | markup | option | with option | note | statements |
 |---|---|---|---|---|---|---|---|
 | `SYM29_MARK` | yes | yes | yes |  |  | then w:sym U+F0FC (Wingdings) and U+F061 (Symbol), as written (#14) | REQ-601, REQ-510 |
-| `LST29_ITEM_A` | yes | yes | yes |  |  | the labels 1. 2. 3. are not text by default (#9) | REQ-601, REQ-510 |
+| `LST29_ITEM_A` | yes | yes | yes |  |  | the labels 1. 2. 3. are in the text by default (WD 0.111; #9) | REQ-601, REQ-510 |
 | `LST29_ITEM_B` | yes | yes | yes |  |  |  | REQ-601, REQ-510 |
 | `LST29_ITEM_C` | yes | yes | yes |  |  |  | REQ-601, REQ-510 |
-| `LST29_BULLET_ONE` | yes | yes | yes |  |  | the bullet (Symbol U+F0B7) is not text by default | REQ-601, REQ-510 |
+| `LST29_BULLET_ONE` | yes | yes | yes |  |  | the bullet (Symbol U+F0B7) is a • before the item by default (WD 0.111) | REQ-601, REQ-510 |
 | `LST29_BULLET_TWO` | yes | yes | yes |  |  |  | REQ-601, REQ-510 |
 
 ### Case 30: breaks, a tab and hyphens
@@ -562,16 +562,16 @@ Golden conventions and baseline commands are in `../GOLDENS.md`.
 
 | Token | accepted | original | markup | option | with option | note | statements |
 |---|---|---|---|---|---|---|---|
-| `LST56_APPLES` | yes | yes | yes |  |  | one line each in plain text; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
-| `LST56_MARGIN_NOTE` | yes | yes | yes |  |  | one line each in plain text; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
-| `LST56_PEARS` | yes | yes | yes |  |  | one line each in plain text; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
-| `LST56_INDENTED_NOTE` | yes | yes | yes |  |  | one line each in plain text; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
-| `LST56_PLUMS` | yes | yes | yes |  |  | one line each in plain text; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
-| `LST56_QUINCES` | yes | yes | yes |  |  | one line each in plain text; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
-| `LST56_QUINCE_ONE` | yes | yes | yes |  |  | one line each in plain text; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
-| `LST56_NESTED_NOTE` | yes | yes | yes |  |  | one line each in plain text; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
-| `LST56_QUINCE_TWO` | yes | yes | yes |  |  | one line each in plain text; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
-| `LST56_OTHER_LIST` | yes | yes | yes |  |  | one line each in plain text; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
+| `LST56_APPLES` | yes | yes | yes |  |  | one line each in plain text, an item after its label; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
+| `LST56_MARGIN_NOTE` | yes | yes | yes |  |  | one line each in plain text, an item after its label; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
+| `LST56_PEARS` | yes | yes | yes |  |  | one line each in plain text, an item after its label; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
+| `LST56_INDENTED_NOTE` | yes | yes | yes |  |  | one line each in plain text, an item after its label; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
+| `LST56_PLUMS` | yes | yes | yes |  |  | one line each in plain text, an item after its label; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
+| `LST56_QUINCES` | yes | yes | yes |  |  | one line each in plain text, an item after its label; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
+| `LST56_QUINCE_ONE` | yes | yes | yes |  |  | one line each in plain text, an item after its label; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
+| `LST56_NESTED_NOTE` | yes | yes | yes |  |  | one line each in plain text, an item after its label; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
+| `LST56_QUINCE_TWO` | yes | yes | yes |  |  | one line each in plain text, an item after its label; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
+| `LST56_OTHER_LIST` | yes | yes | yes |  |  | one line each in plain text, an item after its label; the Markdown golden holds the list markers (REQ-703) | REQ-703, REQ-510 |
 
 ### Case 57: an embedded workbook with hidden sheets
 

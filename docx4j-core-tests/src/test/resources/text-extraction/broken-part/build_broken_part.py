@@ -343,10 +343,10 @@ def token_rows(reading):
                             ('DIRECT_LIST_1. first item', direct_list), ('DIRECT_LIST_2. second item', direct_list),
                             ('1. first heading', default_list), ('2. second heading', default_list),
                             ('1. first item', default_list), ('2. second item', default_list)):
-        rows.append((token, 0, 0, 0, int(labelled), 'REQ-510'))
+        rows.append((token,) + (int(labelled),) * 4 + ('REQ-510',))  # labels are in by default (WD 0.111)
     order = reading.lists == 'order'
     for token in ('1. heading one', '1. item one', '2. item two', '3. heading two', '4. item three'):
-        rows.append((token, 0, 0, 0, int(order), 'REQ-510'))
+        rows.append((token,) + (int(order),) * 4 + ('REQ-510',))
     hid = caps = reading.styles in ('all', 'prefix')
     small = reading.styles == 'all'
     rows += [('HIDDEN_BY_STYLE', int(not hid), int(not hid), int(not hid), 1, 'REQ-507'),

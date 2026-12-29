@@ -43,6 +43,10 @@ Changes in Version 17.3.10
 - An added list style (List Bullet 1-5, List Number 1-5, 1 / a / i, 1 / 1.1 / 1.1.1, Article / Section) brings its list, as Word adds it, at the next free numId. It named a list docx4j never added, so it had no bullets or numbers, or took a list the document already had under that number. An added heading is no longer numbered by a document's own list 3.
 - An added built-in style is the document's own copy: editing it changed it for every document it was added to later in the same JVM.
 - Adding a built-in style to a document with other style ids, as one from a non-English Word has, uses the document's own styles, found by name as Word finds them; docx4j's Normal was added beside the document's, and Word then drew all its text in docx4j's. `addStyledParagraphOfText` gives the paragraph the document's id. New `PropertyResolver.activateStyleForId` says which id to use; `activateStyle("Heading2")` still makes `Heading2` usable, now with the document's own definition.
+- **A document's text has its list numbers and bullets, and marks struck text** (`Texts`, `Docx4J.toMarkdown`; CR-046 section 12):
+  - a numbered or bulleted paragraph starts with its label, as on the page: `4.2<tab>Payment`; a bullet that is one only in its font (Symbol, Wingdings) is `•`. In Markdown a numbered heading has its number, `## 4.2 Payment`. `TextBlock.getText()` is unchanged, without the label (`getListLabel()`).
+  - text struck through by hand is between `~~`, in every view: a struck 1.316 beside 1.335 is `~~1.316~~1.335`, where it was `1.3161.335`. `TextRun.isStruck()` says so.
+  - For 17.3.9's text: `new TextOptions().listLabels(false).struck(TextOptions.Struck.ASIS)`, or `list_labels: false` and `struck: asis` by name.
 - docx4j-export-fo depends on docx4j-export-fo-fonts-theme2023 (4.2 MB), which was optional: Aptos, the font of Word 365's theme and of `createPackage()`'s documents, is drawn in Akasia, its metric clone, where it fell back to Carlito and could break lines elsewhere. Exclude the jar if your documents don't use Aptos.
 
 ### OpenDoPE
@@ -59,6 +63,11 @@ Changes in Version 17.3.10
 - An equation's run holding a deletion inside an insertion (Word's `<m:r><w:ins><w:del>`, inserted math another author deleted) keeps the deletion and its text: loading lost both. Accept All and Reject All remove it, each of the two changes resolves on its own, and no view of the text has it.
 - An equation structure one author inserted and another deleted (its `m:ctrlPr`'s `w:ins` holding a `w:del`, which Word writes) keeps the deletion: loading lost it, and the structure read as inserted. It is drawn deleted, in the deleter's colour, Accept All and Reject All remove it, each change resolves on its own, and no view of the text has it. `CT_RPrChange` takes the optional `w:del`.
 - An `mc:AlternateContent` in run properties whose branch gives a property twice is read as Word reads it in every part (styles, the defaults, headers, footnotes, numbering) and in a tracked change's original: the later wins and two `w:rFonts` merge. Outside the main document part the later `w:rFonts` had replaced the earlier, and a tracked original kept both copies (CR-091).
+
+### Text and Markdown
+- The original view (`TextView.ORIGINAL`) reads a paragraph or run whose formatting was changed with tracking on by the formatting it had before, as Reject All leaves it: a paragraph's style, list and indent; a run's strike, capitals, bold, and whether it is hidden. It had the new formatting, so text hidden under tracking was missing.
+- In Markdown, neighbouring struck runs share one pair of `~~`, with spaces outside it; marked run by run, the tildes showed. Text struck by its paragraph's style, or by `w:dstrike`, is marked too.
+- In the accepted view, a paragraph in a content control whose mark was deleted has no list label, as after Accept All.
 
 ### Inspector
 - When its element budget runs out while it reads the styles part, the inspector (`Inspect`) stops PARTIAL and lists what it did not inspect; it reported COMPLETE, having inspected nothing, so a document whose styles part alone was over the budget read as clean.

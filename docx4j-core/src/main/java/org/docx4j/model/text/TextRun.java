@@ -72,7 +72,7 @@ public final class TextRun {
 	String progId;
 	TextObject object;
 	int pageNumber;
-	boolean bold, italic, strike, monospace;
+	boolean bold, italic, strike, struck, monospace;
 	boolean caps, smallCaps;
 	VerticalAlignment verticalAlignment = VerticalAlignment.BASELINE;
 	String language;
@@ -147,6 +147,14 @@ public final class TextRun {
 	public boolean isStrike() { return strike; }
 
 	/**
+	 * True for text struck through, once or twice, whatever sets it, its paragraph's style included (WD REQ-712): what
+	 * the plain-text and Markdown writers put between {@code ~~} marks. {@link #getText()} holds no mark.
+	 *
+	 * @since 17.3.10
+	 */
+	public boolean isStruck() { return struck; }
+
+	/**
 	 * True for text in a monospaced font where its paragraph's style is not in one: code, as Markdown
 	 * writes it. A paragraph whose style is monospaced has {@link TextBlock#isMonospace()} instead.
 	 */
@@ -205,7 +213,7 @@ public final class TextRun {
 
 	/** Whether two runs' text can be one run: the same formatting, link and equation. */
 	boolean sameFormat(TextRun o) {
-		return bold == o.bold && italic == o.italic && strike == o.strike && monospace == o.monospace
+		return bold == o.bold && italic == o.italic && strike == o.strike && struck == o.struck && monospace == o.monospace
 				&& caps == o.caps && smallCaps == o.smallCaps && verticalAlignment == o.verticalAlignment
 				&& java.util.Objects.equals(language, o.language)
 				&& java.util.Objects.equals(link, o.link) && math == o.math && displayMath == o.displayMath;
@@ -215,6 +223,7 @@ public final class TextRun {
 		bold = from.bold;
 		italic = from.italic;
 		strike = from.strike;
+		struck = from.struck;
 		monospace = from.monospace;
 		caps = from.caps;
 		smallCaps = from.smallCaps;

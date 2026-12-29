@@ -55,6 +55,7 @@ final class InspectAddresses {
 		for (InspectWalk.Found f : run.found) {
 			InspectFinding.Location location = new InspectFinding.Location(f.chain, f.part, f.path, f.start, f.endPath, f.end);
 			InspectFinding finding = new InspectFinding(f.kind, location, null, f.visible, f.excerpt, f.summary, f.subject, f.parsed, f.needs);
+			finding.struckApart = f.struckApart;
 			if (addresses && addressable(f)) {
 				// one reading for each reveal: needs the defaults meet ask for no other options
 				String key = finding.getReveal().toString();

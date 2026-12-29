@@ -81,7 +81,7 @@ final class ExtractionStructureCases {
         body.append(item(2, 0, "LST56_OTHER_LIST"));                // another list, straight after
         for (String token : new String[] { "LST56_APPLES", "LST56_MARGIN_NOTE", "LST56_PEARS", "LST56_INDENTED_NOTE",
                 "LST56_PLUMS", "LST56_QUINCES", "LST56_QUINCE_ONE", "LST56_NESTED_NOTE", "LST56_QUINCE_TWO", "LST56_OTHER_LIST" })
-            b.always(token, "one line each in plain text; the Markdown golden holds the list markers (REQ-703)");
+            b.always(token, "one line each in plain text, an item after its label; the Markdown golden holds the list markers (REQ-703)");
 
         // 57: an embedded workbook whose second and third sheets are hidden and very hidden
         b.begin(57, "an embedded workbook with hidden sheets");

@@ -269,6 +269,8 @@ public final class InspectFinding {
 	private final String subject;
 	private final String parsed;
 	final Set<String> needs;
+	/** {@link #TEXT_FORMATTING_JOIN}: whether at every boundary one side is struck and the other isn't, so that {@code ~~} shows it. */
+	boolean struckApart;
 
 	InspectFinding(String kind, Location location, String address, Visible visible, String excerpt, String summary,
 			String subject, String parsed, Set<String> needs) {
@@ -292,7 +294,9 @@ public final class InspectFinding {
 	}
 
 	InspectFinding withAddress(String address) {
-		return new InspectFinding(kind, location, address, visible, excerpt, excerptLength, summary, subject, parsed, needs);
+		InspectFinding f = new InspectFinding(kind, location, address, visible, excerpt, excerptLength, summary, subject, parsed, needs);
+		f.struckApart = struckApart;
+		return f;
 	}
 
 	/** Its identifier (WD REQ-902): one of the constants of this class. */
@@ -386,7 +390,7 @@ public final class InspectFinding {
 	 * Its group for an output (REQ-905), in this order of precedence: active for the active kinds;
 	 * info for the inventory kinds; for the properties, info while in the output (labelled metadata)
 	 * and omitted otherwise; for {@link #TEXT_FORMATTING_JOIN}, info in the output in Markdown and the
-	 * block model, which show the parts apart (WD 9.2); unseen when in the output and not plainly seen;
+	 * block model, which show the parts apart (WD 9.2), and in plain text where {@code ~~} does (REQ-712); unseen when in the output and not plainly seen;
 	 * omitted when not in the output and it has text; else info.
 	 */
 	public Group group(TextOptions options, Inspection.Format format, Set<Inspection.Capability> capabilities) {
@@ -394,7 +398,8 @@ public final class InspectFinding {
 		if (INVENTORY.contains(kind)) return Group.INFO;
 		boolean in = isIn(options, format, capabilities);
 		if (PROPERTIES.equals(kind)) return in ? Group.INFO : Group.OMITTED;
-		if (TEXT_FORMATTING_JOIN.equals(kind) && in && format != Inspection.Format.PLAIN) return Group.INFO;
+		if (TEXT_FORMATTING_JOIN.equals(kind) && in && (format != Inspection.Format.PLAIN
+				|| struckApart && (options == null || options.getStruck() == TextOptions.Struck.MARK))) return Group.INFO;
 		if (in && (visible == Visible.NO || visible == Visible.DIFFERENTLY || visible == Visible.INDETERMINATE)) return Group.UNSEEN;
 		if (!in && excerptLength > 0) return Group.OMITTED;
 		return Group.INFO;

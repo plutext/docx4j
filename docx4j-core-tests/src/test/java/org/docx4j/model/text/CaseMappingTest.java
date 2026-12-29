@@ -215,7 +215,7 @@ public class CaseMappingTest {
 	public void theDefaultLanguageOption() {
 		assertEquals(CaseMapping.DEFAULT_LANGUAGE, new TextOptions().getDefaultLanguage());
 		assertEquals("en-US", new TextOptions().toMap().get("default_language"));
-		assertEquals(TextOptions.NAMES.indexOf("small_caps") + 1, TextOptions.NAMES.indexOf("default_language"));
+		assertEquals(TextOptions.NAMES.indexOf("struck") + 1, TextOptions.NAMES.indexOf("default_language"));
 		assertEquals("en-US", new TextOptions().profile(TextOptions.Profile.WORD_TEXT).getDefaultLanguage());
 		assertEquals("az-Latn-AZ", new TextOptions().defaultLanguage("az-Latn-AZ").profile(TextOptions.Profile.WORD_TEXT).copy().getDefaultLanguage());
 		for (String bad : new String[] { "not a tag", "" }) {

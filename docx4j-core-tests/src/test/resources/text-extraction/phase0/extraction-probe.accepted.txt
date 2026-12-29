@@ -91,11 +91,11 @@ Case 28: comments: one with a reply, and one resolved
 CMT28_ANCHOR and CMT28_RESOLVED_ANCHOR
 Case 29: symbols, a numbered list and a Symbol-font bulleted list
 SYM29_MARK  
-LST29_ITEM_A
-LST29_ITEM_B
-LST29_ITEM_C
-LST29_BULLET_ONE
-LST29_BULLET_TWO
+1.	LST29_ITEM_A
+2.	LST29_ITEM_B
+3.	LST29_ITEM_C
+•	LST29_BULLET_ONE
+•	LST29_BULLET_TWO
 Case 30: breaks, a tab and hyphens
 BRK30_BEFORE
 BRK30_AFTER

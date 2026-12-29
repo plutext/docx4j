@@ -315,10 +315,10 @@ Three cases had no rule in the paper when the probe was built; it has since rule
 | Token | accepted | original | markup | option | with option | note |
 |---|---|---|---|---|---|---|
 | `SYM29_MARK` | yes | yes | yes |  |  | then w:sym U+F0FC (Wingdings) and U+F061 (Symbol), as written (#14) |
-| `LST29_ITEM_A` | yes | yes | yes |  |  | the labels 1. 2. 3. are not text by default (#9) |
+| `LST29_ITEM_A` | yes | yes | yes |  |  | the labels 1. 2. 3. are in the text by default (WD 0.111; #9) |
 | `LST29_ITEM_B` | yes | yes | yes |  |  |  |
 | `LST29_ITEM_C` | yes | yes | yes |  |  |  |
-| `LST29_BULLET_ONE` | yes | yes | yes |  |  | the bullet (Symbol U+F0B7) is not text by default |
+| `LST29_BULLET_ONE` | yes | yes | yes |  |  | the bullet (Symbol U+F0B7) is a • before the item by default (WD 0.111) |
 | `LST29_BULLET_TWO` | yes | yes | yes |  |  |  |
 
 ### Case 30: breaks, a tab and hyphens

@@ -9,7 +9,8 @@ Phase 1 implemented 18 October 2026 (§4). Phase 2 implemented 18 October 2026 (
 spanning headers ruled the same day (§4), and proposed to the WD. Phase 3 implemented 18 October 2026 (§4);
 D12 decided the same day (§6). Phase 4 done 18 October 2026: the hand-offs sent and all five acknowledged (§4).
 Five phases (§4); decisions in §6. Addenda: §9 `profile` (WD 0.41, built 2026-10-29); §10 `part.not_read` (WD 0.66
-REQ-801, built 2026-11-03).
+REQ-801, built 2026-11-03); §11 `w16se:symEx` (REQ-601, built 2026-11-28); §12 list labels and struck text (WD 0.111,
+built 2026-12-29).
 
 The specification is the portfolio's *WordprocessingML Text Extraction*, working draft 0.8
 (`docx4j-portfolio/docs/text_extraction_specification_wd.md`, commit 2c00660), cited here as
@@ -1242,3 +1243,39 @@ s03's six cases with Word's text, six that name no character, Word's own save wi
 `mce.branches_differ` of a Fallback with other text, and drawing still taking the Fallback. docx4j's text of Word's
 save of s03 equals Word's text save, character for character. The WD change (REQ-601 to name `symEx`) and the ports
 go through the portfolio.
+
+## 12. Addendum: list labels by default, and struck text (WD 0.111 REQ-510, REQ-712, REQ-703; built 2026-12-29)
+
+For 17.3.10 (Jason, through the portfolio: "draft the change to the specification; we will also change docx4j 17.3.10";
+"wording approved; preserve ordinary character bullets"; on struck text, "sounds great"; and "add the Markdown wording to
+the specification, tell docx4j-ce to build it for 17.3.10"). D12's default for labels, off, is superseded.
+
+- **`list_labels` is true by default.** `Extractor.listLabel` writes a font bullet (a private-use character, a symbol font,
+  Courier New's `o`, a picture) as U+2022 and keeps any other; what follows the label is the level's `w:suff`, as before.
+  `TextBlock.getText()` has no label, so what finds or edits text is unaffected.
+- **`struck`: `mark` (default) or `asis`.** `TextRun.isStruck()` is the run's effective `w:strike` or `w:dstrike`, its
+  paragraph's style included, where `isStrike()` is only what the run adds. `PlainText` writes the `~~`; the `word-text`
+  preset has `asis`.
+- **Markdown** has one `Strikethrough` for neighbouring struck runs, white space outside it. Where all of one is raised or
+  lowered, the `<sup>` or `<sub>` goes outside the `~~`, as it goes outside `**` (REQ-710): `C~~<sub>x</sub>~~` isn't
+  read as struck, `C<sub>~~x~~</sub>` is.
+- **Inspector:** `text.formatting_join` is information, not unseen, under plain text for a join the `~~` sets apart (REQ-905).
+
+**What the default uncovered.** `ViewAgreementTest` compares under the defaults, so it had never compared labels. It
+found 134 differences, the first two kinds below; the last two no fixture showed (the portfolio asked about the third). All are older than
+this change, and fixed:
+- the original view took a paragraph's current numbering, where Reject All puts back what its `w:pPrChange` recorded.
+  `ResolvedView.paragraphPropertiesOf` now gives the recorded properties, made as `Props.restorePPr` makes them, so the
+  original view's style, heading level and indent follow as well;
+- the count read the paragraph's own properties where the plan had given it others (section 17's emptied control);
+- a run's `w:rPrChange`, and a paragraph mark's, had no part in the original view: a strike, capitals or hidden text added
+  with tracking on still read as added. `ResolvedView.runPropertiesOf` gives what was recorded (REQ-408 of the WD 0.112 draft; `OriginalFormattingTest`);
+- text joined to the next paragraph kept its own paragraph style's strike, capitals and hiding, where the join gives it the
+  next one's.
+
+**Left as it is:** the inspector's `text.hidden` reads the current formatting whatever the view, so text hidden with
+tracking on is reported as omitted under the original view, which now has it, and text that was hidden before isn't reported.
+
+**Goldens recut** (`GOLDENS.md`): the plain text of the main and structure probes, both sets, and `dpp`'s one; every
+changed line is a label or C03's and C04's `~~`. No Markdown golden changed. The broken-part family's label rows count 1
+by default where they counted 0.

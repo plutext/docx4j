@@ -573,10 +573,10 @@ public class ExtractionProbeBuilder {
 					+ "</w:numPr></w:pPr>" + r(item) + "</w:p>");
 		}
 		always("SYM29_MARK", "then w:sym U+F0FC (Wingdings) and U+F061 (Symbol), as written (#14)");
-		always("LST29_ITEM_A", "the labels 1. 2. 3. are not text by default (#9)");
+		always("LST29_ITEM_A", "the labels 1. 2. 3. are in the text by default (WD 0.111; #9)");
 		always("LST29_ITEM_B", "");
 		always("LST29_ITEM_C", "");
-		always("LST29_BULLET_ONE", "the bullet (Symbol U+F0B7) is not text by default");
+		always("LST29_BULLET_ONE", "the bullet (Symbol U+F0B7) is a • before the item by default (WD 0.111)");
 		always("LST29_BULLET_TWO", "");
 
 		begin(30, "breaks, a tab and hyphens");

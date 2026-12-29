@@ -135,20 +135,27 @@ final class Props {
 	static void restorePPr(Para para, PPrBase recorded, org.docx4j.openpackaging.packages.WordprocessingMLPackage pkg) {
 		PPr current = para.p.getPPr();
 		if (current == null) return;
-		ParaRPr rPr = current.getRPr();
-		SectPr sectPr = current.getSectPr();
-		PPr restored = recorded == null ? new PPr() : pPrOf(recorded);
-		if (restored == null) restored = new PPr();
-		restored.setRPr(rPr);
-		if (rPr != null) rPr.setParent(restored);
-		restored.setSectPr(sectPr);
-		if (sectPr != null) sectPr.setParent(restored);
-		restored.setPPrChange(null);
+		PPr restored = restoredPPr(current, recorded, pkg);
+		if (restored.getRPr() != null) restored.getRPr().setParent(restored);
+		if (restored.getSectPr() != null) restored.getSectPr().setParent(restored);
 		para.p.setPPr(restored);
 		restored.setParent(para.p);
-		dropLevelIndent(para, pkg);
-		writeRecordedLevel(para.p.getPPr());
 		pruneParagraph(para.p);
+	}
+
+	/**
+	 * What {@link #restorePPr} puts in place of {@code current}, neither it nor its paragraph touched: the mark's run
+	 * properties and the section are {@code current}'s own objects, their parent still {@code current}.
+	 */
+	static PPr restoredPPr(PPr current, PPrBase recorded, org.docx4j.openpackaging.packages.WordprocessingMLPackage pkg) {
+		PPr restored = recorded == null ? new PPr() : pPrOf(recorded);
+		if (restored == null) restored = new PPr();
+		restored.setRPr(current.getRPr());
+		restored.setSectPr(current.getSectPr());
+		restored.setPPrChange(null);
+		dropLevelIndent(restored, pkg);
+		writeRecordedLevel(restored);
+		return restored;
 	}
 
 	/**
@@ -158,7 +165,14 @@ final class Props {
 	static void restoreMarkProperties(Para para, org.docx4j.wml.ParaRPrChange change) {
 		PPr pPr = para.p.getPPr();
 		if (pPr == null || pPr.getRPr() == null) return;
-		ParaRPr current = pPr.getRPr();
+		ParaRPr restored = restoredMark(pPr.getRPr(), change);
+		pPr.setRPr(restored);
+		restored.setParent(pPr);
+		pruneParagraph(para.p);
+	}
+
+	/** What {@link #restoreMarkProperties} puts in place of {@code current}, which it leaves as it is. */
+	static ParaRPr restoredMark(ParaRPr current, org.docx4j.wml.ParaRPrChange change) {
 		ParaRPr restored = change.getRPr() == null ? new ParaRPr() : paraRPrOf(change.getRPr());
 		if (restored == null) restored = new ParaRPr();
 		restored.setIns(current.getIns());
@@ -166,9 +180,7 @@ final class Props {
 		restored.setMoveFrom(current.getMoveFrom());
 		restored.setMoveTo(current.getMoveTo());
 		restored.setRPrChange(null);
-		pPr.setRPr(restored);
-		restored.setParent(pPr);
-		pruneParagraph(para.p);
+		return restored;
 	}
 
 	/** Drops {@code w:pPr/w:rPr} and {@code w:pPr} once nothing is left in them, so that resolving leaves no husk. */
@@ -189,9 +201,8 @@ final class Props {
 	 * it, and on reject writes no indent back (check 18 section 9, check 25): a restored
 	 * {@code w:ind} whose every attribute is the level's is dropped, leaving the level to give it.
 	 */
-	private static void dropLevelIndent(Para para, org.docx4j.openpackaging.packages.WordprocessingMLPackage pkg) {
-		PPr pPr = para.p.getPPr();
-		if (pPr == null || pPr.getNumPr() == null || pPr.getInd() == null) return;
+	private static void dropLevelIndent(PPr pPr, org.docx4j.openpackaging.packages.WordprocessingMLPackage pkg) {
+		if (pPr.getNumPr() == null || pPr.getInd() == null) return;
 		NumberingDefinitionsPart ndp = null;
 		if (pkg != null && pkg.getMainDocumentPart() != null) ndp = pkg.getMainDocumentPart().getNumberingDefinitionsPart();
 		if (ndp == null) return;
@@ -229,7 +240,6 @@ final class Props {
 	 * (check 25's {@code 25e}, check 18 section 9).
 	 */
 	private static void writeRecordedLevel(PPr pPr) {
-		if (pPr == null) return;
 		PPrBase.NumPr numPr = pPr.getNumPr();
 		if (numPr == null || numPr.getNumId() == null || numPr.getIlvl() != null) return;
 		if (numPr.getNumId().getVal() == null || numPr.getNumId().getVal().signum() == 0) return;

@@ -23,8 +23,10 @@ import java.lang.reflect.Modifier;
 import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -791,6 +793,8 @@ final class Extractor {
 		}
 	}
 
+	/** Paragraphs whose mark is gone in the view, each to the paragraph it joins. */
+	private final Map<P, P> joinedInto = new java.util.IdentityHashMap<P, P>();
 	/** A paragraph chain whose deleted mark has a table next: it joins the first cell's first paragraph (CR-043 section 17). */
 	private List<P> pendingTableJoin;
 	private List<String> pendingTableJoinAddresses;
@@ -813,6 +817,7 @@ final class Extractor {
 			TextBlock dropCap, P dropCapP) {
 		P first = chain.get(0);
 		P last = chain.get(chain.size() - 1);
+		for (P p : chain) if (p != last) joinedInto.put(p, last);
 		TextBlock block = new TextBlock(TextBlock.Kind.PARAGRAPH, story.kind, addresses.get(0));
 		block.paraId = first.getParaId();
 		// a joined paragraph keeps the last one's properties (CR-043's join); under a plan, a paragraph
@@ -836,7 +841,7 @@ final class Extractor {
 		for (Bookmark b : openBookmarks.values()) b.paragraphEnded = true;
 		block.monospace = Boolean.TRUE.equals(monospace);
 		properties(block, last);
-		boolean markHidden = isHiddenMark(last.getPPr(), cellContext(story, last));
+		boolean markHidden = isHiddenMark(viewPPr(last), cellContext(story, last));
 		boolean anyVisible = false;
 		for (TextRun r : block.runs) if (!r.hidden) anyVisible = true;
 		boolean hiddenParagraph = markHidden && !anyVisible;
@@ -1161,19 +1166,22 @@ final class Extractor {
 		NumberingDefinitionsPart numbering = pkg.getMainDocumentPart() == null ? null : pkg.getMainDocumentPart().getNumberingDefinitionsPart();
 		if (numbering != null && !readable(numbering)) return null;
 		try {
-			return Emulator.getNumber(pkg, p.getPPr(), story.numbering());
+			return Emulator.getNumber(pkg, viewPPr(p), story.numbering());
 		} catch (RuntimeException e) {
 			log.debug("Couldn't count a paragraph's numbering: " + e.getMessage());
 			return null;
 		}
 	}
 
+	/** A paragraph's list label and what follows it (REQ-510); null for none, and for a level with no text and no picture. */
 	private static String listLabel(Emulator.NumberingResult triple) {
 		try {
 			if (triple == null) return null;
 			String label = triple.getNumString();
 			if (label == null || label.isEmpty()) label = triple.getBullet();
-			if (label == null) return null;
+			org.docx4j.wml.Lvl lvl = triple.getLvl();
+			if (lvl != null && isFontBullet(label, lvl, triple)) label = BULLET;
+			if (label == null || label.isEmpty()) return null;
 			String suffix = "\t";
 			if (triple.getLvl() != null && triple.getLvl().getSuff() != null && triple.getLvl().getSuff().getVal() != null) {
 				String s = triple.getLvl().getSuff().getVal();
@@ -1185,6 +1193,28 @@ final class Extractor {
 			log.debug("No list label for a paragraph: " + e.getMessage());
 			return null;
 		}
+	}
+
+	private static final String BULLET = "\u2022";
+	/** The fonts whose characters are pictures, whatever their code points. */
+	private static final Set<String> BULLET_FONTS = new HashSet<String>(Arrays.asList("symbol", "webdings", "wingdings", "wingdings 2", "wingdings 3"));
+
+	/**
+	 * Whether a level's bullet is one only in its font, or a picture, and so written U+2022 (REQ-510): a private-use
+	 * character, a character of a symbol font, the {@code o} in Courier New of Word's second level, a
+	 * {@code w:lvlPicBulletId}. One that is ordinary text (a dash, a box) is written as it stands.
+	 */
+	private static boolean isFontBullet(String label, org.docx4j.wml.Lvl lvl, Emulator.NumberingResult triple) {
+		if (lvl.getLvlPicBulletId() != null) return true;
+		org.docx4j.wml.NumFmt numFmt = org.docx4j.model.listnumbering.ListLevel.numFmt(lvl);
+		boolean bullet = numFmt == null ? triple.getBullet() != null : numFmt.getVal() == org.docx4j.wml.NumberFormat.BULLET;
+		if (!bullet || label == null || label.isEmpty()) return false;
+		if (label.codePoints().anyMatch(cp -> Character.getType(cp) == Character.PRIVATE_USE)) return true;
+		org.docx4j.wml.RFonts fonts = lvl.getRPr() == null ? null : lvl.getRPr().getRFonts();
+		String font = fonts == null ? null : fonts.getAscii() != null ? fonts.getAscii() : fonts.getHAnsi();
+		if (font == null) return false;
+		font = font.trim().toLowerCase(java.util.Locale.ROOT);
+		return BULLET_FONTS.contains(font) || label.equals("o") && font.equals("courier new");
 	}
 
 	// --- tables --------------------------------------------------------------------------------------
@@ -2805,9 +2835,14 @@ final class Extractor {
 		return plan != null && plan.removesMark(p);
 	}
 
-	/** The paragraph's properties in the view: its own, or what the plan gives a paragraph whose mark is gone with no paragraph next. */
+	/** The paragraph's properties in the view: its own (in the original view, those a tracked change recorded), or what the plan gives a paragraph whose mark is gone with no paragraph next. */
 	private PPr viewPPr(P p) {
 		return plan != null ? plan.paragraphPropertiesOf(p) : p.getPPr();
+	}
+
+	/** The run's formatting in the view: its own, or in the original view what a tracked change of it recorded. */
+	private RPr viewRPr(R r) {
+		return plan != null ? plan.runPropertiesOf(r) : r.getRPr();
 	}
 
 	/** The {@code w:ins}, {@code w:del}, {@code w:moveFrom} or {@code w:moveTo} a list member is, or null. */
@@ -2886,7 +2921,7 @@ final class Extractor {
 	// --- hidden text (REQ-507) ---------------------------------------------------------------------------
 
 	private boolean isHiddenRun(R r, P p, org.docx4j.model.table.CellContext cell) {
-		RPr rPr = r.getRPr();
+		RPr rPr = viewRPr(r);
 		if (rPr != null && rPr.getVanish() != null) return rPr.getVanish().isVal();
 		RPr style = styleRPr(r, p, cell);
 		return style != null && style.getVanish() != null && style.getVanish().isVal();
@@ -2900,7 +2935,7 @@ final class Extractor {
 	 * vertical alignment (REQ-710); and a cased run's language. A run carrying only that.
 	 */
 	private TextRun formatOf(R r, P p, org.docx4j.model.table.CellContext cell) {
-		RPr own = r.getRPr();
+		RPr own = viewRPr(r);
 		RPr styles = styleRPr(r, p, cell);
 		RPr paragraph = paragraphStyleRPr(p, cell);
 		TextRun f = new TextRun(TextRun.Kind.TEXT, "", null);
@@ -2909,9 +2944,9 @@ final class Extractor {
 		f.italic = on(own == null ? null : own.getI(), styles == null ? null : styles.getI())
 				&& !on(null, paragraph == null ? null : paragraph.getI());
 		// struck once or twice (w:dstrike: CR-069, so that Markdown's ~~ shows a text.formatting_join's parts)
-		f.strike = (on(own == null ? null : own.getStrike(), styles == null ? null : styles.getStrike())
-				|| on(own == null ? null : own.getDstrike(), styles == null ? null : styles.getDstrike()))
-				&& !(on(null, paragraph == null ? null : paragraph.getStrike()) || on(null, paragraph == null ? null : paragraph.getDstrike()));
+		f.struck = on(own == null ? null : own.getStrike(), styles == null ? null : styles.getStrike())
+				|| on(own == null ? null : own.getDstrike(), styles == null ? null : styles.getDstrike());
+		f.strike = f.struck && !(on(null, paragraph == null ? null : paragraph.getStrike()) || on(null, paragraph == null ? null : paragraph.getDstrike()));
 		f.monospace = isMonospace(runFont(r, p, cell)) && !isMonospace(asciiFont(paragraph));
 		f.caps = on(own == null ? null : own.getCaps(), styles == null ? null : styles.getCaps());
 		f.smallCaps = !f.caps && on(own == null ? null : own.getSmallCaps(), styles == null ? null : styles.getSmallCaps());
@@ -2947,7 +2982,7 @@ final class Extractor {
 
 	/** The run's font for {@code monospace}: its own {@code w:rFonts/@w:ascii}, else its styles'. */
 	private String runFont(R r, P p, org.docx4j.model.table.CellContext cell) {
-		String font = asciiFont(r.getRPr());
+		String font = asciiFont(viewRPr(r));
 		if (font != null) return font;
 		return asciiFont(styleRPr(r, p, cell));
 	}
@@ -2958,7 +2993,8 @@ final class Extractor {
 	 * null without styles.
 	 */
 	private RPr styleRPr(R r, P p, org.docx4j.model.table.CellContext cell) {
-		return styleRPr(r.getRPr() == null ? null : r.getRPr().getRStyle(), p, cell);
+		RPr rPr = viewRPr(r);
+		return styleRPr(rPr == null ? null : rPr.getRStyle(), p, cell);
 	}
 
 	/** The effective run properties of the paragraph's style alone (with the document defaults); null without styles. */
@@ -2969,7 +3005,8 @@ final class Extractor {
 	private RPr styleRPr(org.docx4j.wml.RStyle rStyleElement, P p, org.docx4j.model.table.CellContext cell) {
 		PropertyResolver resolver = resolver();
 		if (resolver == null) return null;
-		String pStyle = p.getPPr() != null && p.getPPr().getPStyle() != null ? p.getPPr().getPStyle().getVal() : null;
+		PPr pPr = viewPPr(joinedInto.getOrDefault(p, p)); // joined text is in the style of the paragraph it joins
+		String pStyle = pPr != null && pPr.getPStyle() != null ? pPr.getPStyle().getVal() : null;
 		String rStyle = rStyleElement == null ? null : rStyleElement.getVal();
 		String key = pStyle + "|" + rStyle;
 		if (cell == null && styleRPr.containsKey(key)) return styleRPr.get(key);
@@ -2983,7 +3020,7 @@ final class Extractor {
 			PPr pPrStyle = null;
 			if (pStyle != null) {
 				pPrStyle = new PPr();
-				pPrStyle.setPStyle(p.getPPr().getPStyle());
+				pPrStyle.setPStyle(pPr.getPStyle());
 			}
 			effective = cell == null ? resolver.getEffectiveRPr(styleOnly, pPrStyle) : resolver.getEffectiveRPr(styleOnly, pPrStyle, cell);
 		} catch (Exception e) {

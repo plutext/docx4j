@@ -145,7 +145,7 @@ public final class TextBlock {
 	public String getAlignment() { return alignment; }
 	/** True when every text run is in a monospaced font. */
 	public boolean isMonospace() { return monospace; }
-	/** The paragraph's list label from the numbering model, under {@code list_labels: true}; else null. */
+	/** The paragraph's list label from the numbering model, with what follows it (its {@code w:suff}); null where it has none, and under {@code list_labels: false}. Not part of the runs or the text. */
 	public String getListLabel() { return listLabel; }
 	/** The effective outline level ({@code w:outlineLvl}), 0 to 8, or null for body text (CR-046 phase 3). */
 	public Integer getOutlineLevel() { return outlineLevel; }

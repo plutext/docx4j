@@ -136,6 +136,11 @@ fixture is its own file so that the main probe is never rebuilt: the builder wri
 fixtures, but only the new one was copied in (the committed `extraction-probe.docx` and `.docm` are
 the files Word checked).
 
+**Recut 29 December 2026 for WD 0.111** (docx4j 17.3.10), whose REQ-510 has list labels in the text by default:
+the plain text of `extraction-probe` (case 29's five items, `1.`, `2.`, `3.` and `•` twice) and of
+`extraction-probe-structure` (case 56's seven items), in each view and in the second set below; nothing else
+differs, and no Markdown golden does. Neither fixture has struck text (REQ-712); `dpp/`'s C03 and C04 have.
+
 **The second set: an HTML reader present (cut 2 November 2026, Jason's ruling on the question open since
 19 October).** The twelve goldens again under scenario `html reader present`, an extractor of WD section 12.1's
 second class: jsoup 1.23.2 and docx4j-ImportXHTML-core 17.3.5 (from Maven Central, with its own dependencies:

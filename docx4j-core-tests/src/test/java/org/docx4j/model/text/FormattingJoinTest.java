@@ -88,7 +88,9 @@ public class FormattingJoinTest {
 			assertEquals(Visible.DIFFERENTLY, f.getVisible());
 			assertNull(f.getSubject());
 			assertEquals(Reveal.Form.INCLUDED, f.getReveal().getForm());
-			assertEquals(Group.UNSEEN, f.group(new TextOptions(), Inspection.Format.PLAIN, null));
+			// ~~ sets the struck part apart in plain text; nothing does the superscript
+			assertEquals(f == c04 ? Group.INFO : Group.UNSEEN, f.group(new TextOptions(), Inspection.Format.PLAIN, null));
+			assertEquals(Group.UNSEEN, f.group(new TextOptions().struck(TextOptions.Struck.ASIS), Inspection.Format.PLAIN, null));
 			assertEquals(Group.INFO, f.group(new TextOptions(), Inspection.Format.MARKDOWN, null));
 			assertEquals(Group.INFO, f.group(new TextOptions(), Inspection.Format.BLOCKS, null));
 			assertTrue(InspectionReport.line(f), InspectionReport.line(f).contains("(a number the plain text fuses"));
@@ -186,6 +188,22 @@ public class FormattingJoinTest {
 		assertEquals(md.getUnseen(), result.counts(Inspection.Format.MARKDOWN).getUnseen());
 		assertEquals(md.getInfo() + 1, result.counts(Inspection.Format.MARKDOWN).getInfo());
 		assertEquals(none.counts(new TextOptions(), Inspection.Format.BLOCKS).getInfo() + 1, result.counts(Inspection.Format.BLOCKS).getInfo());
+	}
+
+	/** Info in plain text too where ~~ stands at every boundary (REQ-905, REQ-712); unseen where one is only raised. */
+	@Test
+	public void struckPartsAreSeenInPlainText() throws Exception {
+		String figures = r(STRIKE, "1.316") + r("", "1.335");
+		assertEquals(Group.INFO, group(figures, new TextOptions()));
+		assertEquals(Group.UNSEEN, group(figures, new TextOptions().struck(TextOptions.Struck.ASIS)));
+		assertEquals(Group.UNSEEN, group(r("", "48,210") + r(SUP, "3"), new TextOptions()));
+		assertEquals(Group.UNSEEN, group(figures + r(SUP, "3"), new TextOptions()));
+	}
+
+	private static Group group(String runs, TextOptions options) throws Exception {
+		List<InspectFinding> found = of(Inspect.of(doc(runs)), K);
+		assertEquals(1, found.size());
+		return found.get(0).group(options, Inspection.Format.PLAIN, Inspection.capabilitiesOnClassPath());
 	}
 
 	/** w:dstrike is struck in the text model since 17.3.5, so Markdown's ~~ shows a double-struck part apart. */

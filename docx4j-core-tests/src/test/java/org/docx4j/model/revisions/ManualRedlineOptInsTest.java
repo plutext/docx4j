@@ -234,7 +234,7 @@ public class ManualRedlineOptInsTest {
 		ManualRedlineReport r = ManualRedline.toTrackedChanges(pkg, ManualRedlineTest.options().withinBookmark("Clause2"));
 		assertEquals(1, r.getDeletions());
 		assertEquals("inside", r.getChanges().get(0).getText());
-		assertEquals("before\nafter\n", ManualRedlineTest.accepted(pkg));
+		assertEquals("~~before~~\n~~after~~\n", ManualRedlineTest.accepted(pkg)); // still struck by hand (REQ-712)
 	}
 
 	@Test

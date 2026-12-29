@@ -137,6 +137,8 @@ final class InspectWalk {
 		Object block;
 		/** An HTML, XHTML or MHT chunk's {@code altchunk} finding: how it was parsed ({@code html}), or null. */
 		String parsed;
+		/** {@code text.formatting_join}: whether at every boundary one side is struck and the other isn't (REQ-905). */
+		boolean struckApart;
 		/** What merging compares, the paragraph and the index of the last run merged, the runs' texts. */
 		List<Object> attrs;
 		Element para;
@@ -907,6 +909,12 @@ final class InspectWalk {
 			f.start = start;
 			if (toRun != fromRun) f.endPath = path(runs.get(toRun));
 			f.end = displayIndex(seqs.get(toRun), to) + 1;
+			f.struckApart = true;
+			for (int r = fromRun; r < toRun; r++) {
+				int[] x = seqs.get(r), y = seqs.get(r + 1);
+				if (digit(x[x.length - 1]) && digit(y[0]) && !setApart(para, runs.get(r)).equals(setApart(para, runs.get(r + 1)))
+						&& struck(para, runs.get(r)) == struck(para, runs.get(r + 1))) f.struckApart = false;
+			}
 			groups.computeIfAbsent(InspectFinding.TEXT_FORMATTING_JOIN, x -> new ArrayList<Found>()).add(f);
 		}
 	}
@@ -918,10 +926,14 @@ final class InspectWalk {
 	/** What sets a run apart for {@code text.formatting_join}: struck, once or twice, and its vertical alignment. */
 	private String setApart(Element para, Element r) {
 		List<Element> layers = layers(para, r);
-		boolean struck = isOn(prop(layers, "strike")) || isOn(prop(layers, "dstrike"));
 		Element v = prop(layers, "vertAlign");
 		String vertAlign = v == null || w(v, "val") == null ? "baseline" : w(v, "val");
-		return struck + "|" + vertAlign;
+		return struck(para, r) + "|" + vertAlign;
+	}
+
+	private boolean struck(Element para, Element r) {
+		List<Element> layers = layers(para, r);
+		return isOn(prop(layers, "strike")) || isOn(prop(layers, "dstrike"));
 	}
 
 	/**

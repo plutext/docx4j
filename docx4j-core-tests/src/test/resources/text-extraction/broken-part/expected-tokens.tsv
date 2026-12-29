@@ -4,10 +4,10 @@ case	token	accepted	original	markup	option	with_option	note	fixture	statements
 100	İSTANBUL_THEME	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-intact.docx	REQ-607
 100	ISTANBUL_THEME	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-intact.docx	REQ-607
 100	İSTANBUL_LANG	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-intact.docx	REQ-607
-100	STYLE_LIST_1	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-intact.docx	REQ-510
-100	STYLE_LIST_2	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-intact.docx	REQ-510
-100	DIRECT_LIST_1. first item	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-intact.docx	REQ-510
-100	DIRECT_LIST_2. second item	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-intact.docx	REQ-510
+100	STYLE_LIST_1	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-intact.docx	REQ-510
+100	STYLE_LIST_2	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-intact.docx	REQ-510
+100	DIRECT_LIST_1. first item	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-intact.docx	REQ-510
+100	DIRECT_LIST_2. second item	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-intact.docx	REQ-510
 100	1. first heading	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-intact.docx	REQ-510
 100	2. second heading	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-intact.docx	REQ-510
 100	1. first item	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-intact.docx	REQ-510
@@ -33,8 +33,8 @@ case	token	accepted	original	markup	option	with_option	note	fixture	statements
 101	BP_END	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-styles.docx	REQ-501, REQ-801
 101	STYLE_LIST_1	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles.docx	REQ-510, REQ-801
 101	STYLE_LIST_2	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles.docx	REQ-510, REQ-801
-101	DIRECT_LIST_1. first item	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-styles.docx	REQ-510, REQ-801
-101	DIRECT_LIST_2. second item	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-styles.docx	REQ-510, REQ-801
+101	DIRECT_LIST_1. first item	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-styles.docx	REQ-510, REQ-801
+101	DIRECT_LIST_2. second item	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-styles.docx	REQ-510, REQ-801
 101	1. first heading	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles.docx	REQ-510, REQ-801
 101	2. second heading	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles.docx	REQ-510, REQ-801
 101	1. first item	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles.docx	REQ-510, REQ-801
@@ -48,8 +48,8 @@ case	token	accepted	original	markup	option	with_option	note	fixture	statements
 102	BP_END	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-styles-absent.docx	REQ-501, REQ-801
 102	STYLE_LIST_1	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles-absent.docx	REQ-510, REQ-801
 102	STYLE_LIST_2	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles-absent.docx	REQ-510, REQ-801
-102	DIRECT_LIST_1. first item	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-styles-absent.docx	REQ-510, REQ-801
-102	DIRECT_LIST_2. second item	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-styles-absent.docx	REQ-510, REQ-801
+102	DIRECT_LIST_1. first item	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-styles-absent.docx	REQ-510, REQ-801
+102	DIRECT_LIST_2. second item	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-styles-absent.docx	REQ-510, REQ-801
 102	1. first heading	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles-absent.docx	REQ-510, REQ-801
 102	2. second heading	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles-absent.docx	REQ-510, REQ-801
 102	1. first item	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles-absent.docx	REQ-510, REQ-801
@@ -65,20 +65,20 @@ case	token	accepted	original	markup	option	with_option	note	fixture	statements
 103	STYLE_LIST_2	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-numbering.docx	REQ-510, REQ-801
 103	DIRECT_LIST_1. first item	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-numbering.docx	REQ-510, REQ-801
 103	DIRECT_LIST_2. second item	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-numbering.docx	REQ-510, REQ-801
-103	1. first heading	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering.docx	REQ-510, REQ-801, WD 0.72 (2)
-103	2. second heading	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering.docx	REQ-510, REQ-801, WD 0.72 (2)
-103	1. first item	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering.docx	REQ-510, REQ-801, WD 0.72 (2)
-103	2. second item	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering.docx	REQ-510, REQ-801, WD 0.72 (2)
+103	1. first heading	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering.docx	REQ-510, REQ-801, WD 0.72 (2)
+103	2. second heading	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering.docx	REQ-510, REQ-801, WD 0.72 (2)
+103	1. first item	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering.docx	REQ-510, REQ-801, WD 0.72 (2)
+103	2. second item	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering.docx	REQ-510, REQ-801, WD 0.72 (2)
 104	BP_BEGIN	1	1	1	profile: word-text; list_labels: true; fields: update	1	Word: no repair; its default decimal list	broken-part-numbering-absent.docx	REQ-501, REQ-801
 104	BP_END	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-absent.docx	REQ-501, REQ-801
 104	STYLE_LIST_1	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-numbering-absent.docx	REQ-510, REQ-801
 104	STYLE_LIST_2	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-numbering-absent.docx	REQ-510, REQ-801
 104	DIRECT_LIST_1. first item	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-numbering-absent.docx	REQ-510, REQ-801
 104	DIRECT_LIST_2. second item	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-numbering-absent.docx	REQ-510, REQ-801
-104	1. first heading	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
-104	2. second heading	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
-104	1. first item	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
-104	2. second item	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
+104	1. first heading	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
+104	2. second heading	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
+104	1. first item	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
+104	2. second item	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
 105	BP_BEGIN	1	1	1	profile: word-text; list_labels: true; fields: update	1	Word: repaired (Summary Info): no settings, as absent	broken-part-settings.docx	REQ-501, REQ-801
 105	BP_END	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-settings.docx	REQ-501, REQ-801
 105	İSTANBUL_THEME	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-settings.docx	REQ-607, REQ-801
@@ -99,24 +99,24 @@ case	token	accepted	original	markup	option	with_option	note	fixture	statements
 107	2. second item	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-numbering-unneeded.docx	REQ-510, REQ-801
 108	BP_BEGIN	1	1	1	profile: word-text; list_labels: true; fields: update	1	Word: repaired (Lists): its default list, one counter that the items restart	broken-part-numbering-order.docx	REQ-501, REQ-801
 108	BP_END	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order.docx	REQ-501, REQ-801
-108	1. heading one	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order.docx	REQ-510, REQ-801, WD 0.72 (2)
-108	1. item one	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order.docx	REQ-510, REQ-801, WD 0.72 (2)
-108	2. item two	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order.docx	REQ-510, REQ-801, WD 0.72 (2)
-108	3. heading two	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order.docx	REQ-510, REQ-801, WD 0.72 (2)
-108	4. item three	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order.docx	REQ-510, REQ-801, WD 0.72 (2)
+108	1. heading one	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order.docx	REQ-510, REQ-801, WD 0.72 (2)
+108	1. item one	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order.docx	REQ-510, REQ-801, WD 0.72 (2)
+108	2. item two	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order.docx	REQ-510, REQ-801, WD 0.72 (2)
+108	3. heading two	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order.docx	REQ-510, REQ-801, WD 0.72 (2)
+108	4. item three	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order.docx	REQ-510, REQ-801, WD 0.72 (2)
 109	BP_BEGIN	1	1	1	profile: word-text; list_labels: true; fields: update	1	Word: no repair; its default list, one counter that the items restart	broken-part-numbering-order-absent.docx	REQ-501, REQ-801
 109	BP_END	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order-absent.docx	REQ-501, REQ-801
-109	1. heading one	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
-109	1. item one	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
-109	2. item two	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
-109	3. heading two	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
-109	4. item three	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
+109	1. heading one	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
+109	1. item one	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
+109	2. item two	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
+109	3. heading two	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
+109	4. item three	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-numbering-order-absent.docx	REQ-510, REQ-801, WD 0.72 (2)
 110	BP_BEGIN	1	1	1	profile: word-text; list_labels: true; fields: update	1	Word: repaired (Styles): the Hid and Caps styles before the break kept	broken-part-styles-late.docx	REQ-501, REQ-801
 110	BP_END	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-styles-late.docx	REQ-501, REQ-801
 110	STYLE_LIST_1	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles-late.docx	REQ-510, REQ-801
 110	STYLE_LIST_2	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles-late.docx	REQ-510, REQ-801
-110	DIRECT_LIST_1. first item	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-styles-late.docx	REQ-510, REQ-801
-110	DIRECT_LIST_2. second item	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-styles-late.docx	REQ-510, REQ-801
+110	DIRECT_LIST_1. first item	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-styles-late.docx	REQ-510, REQ-801
+110	DIRECT_LIST_2. second item	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-styles-late.docx	REQ-510, REQ-801
 110	1. first heading	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles-late.docx	REQ-510, REQ-801
 110	2. second heading	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles-late.docx	REQ-510, REQ-801
 110	1. first item	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles-late.docx	REQ-510, REQ-801
@@ -130,8 +130,8 @@ case	token	accepted	original	markup	option	with_option	note	fixture	statements
 111	BP_END	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-styles-invalid.docx	REQ-501, REQ-801
 111	STYLE_LIST_1	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles-invalid.docx	REQ-510, REQ-801
 111	STYLE_LIST_2	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles-invalid.docx	REQ-510, REQ-801
-111	DIRECT_LIST_1. first item	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-styles-invalid.docx	REQ-510, REQ-801
-111	DIRECT_LIST_2. second item	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-styles-invalid.docx	REQ-510, REQ-801
+111	DIRECT_LIST_1. first item	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-styles-invalid.docx	REQ-510, REQ-801
+111	DIRECT_LIST_2. second item	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-styles-invalid.docx	REQ-510, REQ-801
 111	1. first heading	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles-invalid.docx	REQ-510, REQ-801
 111	2. second heading	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles-invalid.docx	REQ-510, REQ-801
 111	1. first item	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-styles-invalid.docx	REQ-510, REQ-801
@@ -176,10 +176,10 @@ case	token	accepted	original	markup	option	with_option	note	fixture	statements
 119	BP_END	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-document-rels.docx	REQ-501, REQ-801
 119	İSTANBUL_THEME	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-document-rels.docx	REQ-607, REQ-801
 119	ISTANBUL_THEME	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-document-rels.docx	REQ-607, REQ-801
-119	STYLE_LIST_1	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-document-rels.docx	REQ-510, REQ-801, WD 0.73 (rels)
-119	STYLE_LIST_2	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-document-rels.docx	REQ-510, REQ-801, WD 0.73 (rels)
-119	DIRECT_LIST_1. first item	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-document-rels.docx	REQ-510, REQ-801, WD 0.73 (rels)
-119	DIRECT_LIST_2. second item	0	0	0	profile: word-text; list_labels: true; fields: update	1		broken-part-document-rels.docx	REQ-510, REQ-801, WD 0.73 (rels)
+119	STYLE_LIST_1	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-document-rels.docx	REQ-510, REQ-801, WD 0.73 (rels)
+119	STYLE_LIST_2	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-document-rels.docx	REQ-510, REQ-801, WD 0.73 (rels)
+119	DIRECT_LIST_1. first item	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-document-rels.docx	REQ-510, REQ-801, WD 0.73 (rels)
+119	DIRECT_LIST_2. second item	1	1	1	profile: word-text; list_labels: true; fields: update	1		broken-part-document-rels.docx	REQ-510, REQ-801, WD 0.73 (rels)
 119	1. first heading	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-document-rels.docx	REQ-510, REQ-801
 119	2. second heading	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-document-rels.docx	REQ-510, REQ-801
 119	1. first item	0	0	0	profile: word-text; list_labels: true; fields: update	0		broken-part-document-rels.docx	REQ-510, REQ-801
